@@ -1,3 +1,4 @@
+import { defineFeature } from "@/core/features/define"
 import { watch } from "@/core/hook"
 import { html } from "@/core/html"
 import { isId } from "@/core/pageInput"
@@ -75,3 +76,10 @@ export const addBookmarkButton = (signal: AbortSignal): void => {
 		{ signal },
 	)
 }
+
+export const gameBookmarkFeature = defineFeature({
+	id: "gameBookmark",
+	settings: "general.bookmarks",
+	pages: "gamedetails",
+	run: ({ signal }) => addBookmarkButton(signal),
+})

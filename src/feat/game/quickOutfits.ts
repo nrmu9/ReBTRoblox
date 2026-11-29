@@ -1,3 +1,6 @@
+import { defineFeature } from "@/core/features/define"
+import { isId } from "@/core/pageInput"
+import { loggedInUserPromise } from "@/pages/common"
 import { watch } from "@/core/hook"
 import { html } from "@/core/html"
 import { dialogMessage, openOutfitDialog, outfitCard, outfitGrid } from "@/feat/avatar/outfitDialog"
@@ -134,3 +137,16 @@ export const addQuickOutfits = (userId: number, signal: AbortSignal): void => {
 
 	signal.addEventListener("abort", () => button.remove(), { once: true })
 }
+
+export const quickOutfitsFeature = defineFeature({
+	id: "quickOutfits",
+	settings: "avatar.quickOutfits",
+	pages: "gamedetails",
+	async run({ signal }) {
+		const userId = await loggedInUserPromise
+
+		if (isId(userId) && !signal.aborted) {
+			addQuickOutfits(userId, signal)
+		}
+	},
+})

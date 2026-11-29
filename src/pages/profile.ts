@@ -3,14 +3,12 @@ import { html } from "@/core/html"
 import { expectFound } from "@/core/health"
 import { injectScript } from "@/core/messaging"
 import { isId, isRecord } from "@/core/pageInput"
-import { initInstantJoin } from "@/feat/instantJoin"
 import { initProfileExtras } from "@/feat/profile/extras"
 import {
 	addCommunityControls,
 	initRobloxLayoutCommunities,
 	type CommunityCard,
 } from "@/feat/profile/communityTools"
-import { showProfileHiddenGames } from "@/feat/hiddenGames/pages"
 import { initSendRobuxProfile } from "@/feat/robux/sendRobux"
 import { pageInit } from "@/core/page"
 import { delay, ready } from "@/core/util"
@@ -222,25 +220,6 @@ const foldHeaderButtons = (userId: number) => {
 }
 
 pageInit.profile = () => {
-	// Roblox's own header, so it doesn't depend on the profile layout.
-	if (SETTINGS.get("profile.instantJoin")) {
-		let instantJoin: AbortController | null = null
-
-		onPageLoad((userIdString: string) => {
-			const userId = Number(userIdString)
-			instantJoin?.abort()
-			const { signal } = (instantJoin = new AbortController())
-
-			void loggedInUserPromise.then((own) => {
-				if (isId(userId) && own !== userId && !signal.aborted) {
-					initInstantJoin(userId, signal)
-				}
-			})
-		})
-
-		onPageReset(() => instantJoin?.abort())
-	}
-
 	// In Roblox's own header and About, so also without the layout.
 	let extras: AbortController | null = null
 
@@ -257,23 +236,6 @@ pageInit.profile = () => {
 	})
 
 	onPageReset(() => extras?.abort())
-
-	// In either profile layout.
-	if (SETTINGS.get("profile.hiddenGames")) {
-		let hiddenGames: AbortController | null = null
-
-		onPageLoad((userIdString: string) => {
-			const userId = Number(userIdString)
-			hiddenGames?.abort()
-			hiddenGames = new AbortController()
-
-			if (isId(userId)) {
-				showProfileHiddenGames(userId, hiddenGames.signal)
-			}
-		})
-
-		onPageReset(() => hiddenGames?.abort())
-	}
 
 	// Roblox's own ... menu, so it doesn't depend on the profile layout either.
 	if (SETTINGS.get("general.sendRobux")) {

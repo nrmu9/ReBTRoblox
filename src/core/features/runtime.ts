@@ -1,0 +1,235 @@
+import {
+	isOnValue,
+	type Feature,
+	type FeatureContext,
+	type FeatureScope,
+	type PageHookName,
+	type SiteName,
+} from "@/core/features/define"
+
+/** What the runtime needs from the extension, so it runs without a DOM in tests. */
+export interface RuntimeDeps {
+	getSetting(path: string): unknown
+	onSettingChange(path: string, fn: (value: unknown) => void): () => void
+	callPageHook(name: PageHookName): void
+	watch(
+		selector: string,
+		fn: (element: Element) => void,
+		options: { signal: AbortSignal; once?: boolean },
+	): void
+	report(error: Error): void
+	warn(...args: unknown[]): void
+}
+
+export interface FeatureRuntime {
+	/** Starts what applies to this page; site-wide features start on the first call only. */
+	load(site: SiteName, page: string | null, params: readonly string[]): void
+	/** Stops every page feature, as onPageReset does. */
+	reset(): void
+	isRunning(id: string): boolean
+}
+
+/** Keeps the original stack and puts the feature id in the message the error log groups by. */
+export const featureError = (id: string, value: unknown): Error => {
+	const source = value instanceof Error ? value : null
+	let text = source?.message ?? ""
+
+	if (!source) {
+		try {
+			text = typeof value === "string" ? value : (JSON.stringify(value) ?? String(value))
+		} catch {
+			text = String(value)
+		}
+	}
+
+	const error = new Error(`[${id}] ${text}`)
+	error.name = source?.name ?? "Error"
+
+	if (source?.stack) {
+		error.stack = source.stack
+	}
+
+	return error
+}
+
+const isAbort = (signal: AbortSignal, error: unknown): boolean =>
+	signal.aborted &&
+	(error === signal.reason ||
+		(error instanceof Error && (error.name === "AbortError" || error.message === "aborted")))
+
+export const createFeatureRuntime = (features: readonly Feature[], deps: RuntimeDeps): FeatureRuntime => {
+	const seen = new Set<string>()
+
+	for (const feature of features) {
+		if (seen.has(feature.id)) {
+			throw new Error(`Feature "${feature.id}" is defined twice`)
+		}
+		seen.add(feature.id)
+	}
+
+	const running = new Map<string, AbortController>()
+	let site: SiteName | null = null
+	let page: { name: string; params: readonly string[] } | null = null
+
+	const report = (id: string, error: unknown) => deps.report(featureError(id, error))
+
+	// Off on a bad path, so one typo stops only its own feature.
+	const isOn = (feature: Feature): boolean =>
+		feature.settings.every((path) => {
+			try {
+				return isOnValue(deps.getSetting(path))
+			} catch (error) {
+				report(feature.id, error)
+				return false
+			}
+		})
+
+	const applies = (feature: Feature): boolean =>
+		feature.siteWide
+			? site !== null && feature.pages.includes(site)
+			: page !== null && feature.pages.includes(page.name as FeatureScope)
+
+	const guard =
+		<A extends unknown[]>(id: string, signal: AbortSignal, fn: (...args: A) => void) =>
+		(...args: A) => {
+			if (signal.aborted) {
+				return
+			}
+
+			try {
+				fn(...args)
+			} catch (error) {
+				report(id, error)
+			}
+		}
+
+	const contextFor = (feature: Feature, signal: AbortSignal): FeatureContext => {
+		const { id } = feature
+
+		return {
+			id,
+			pageName: (feature.siteWide ? site : page?.name) as FeatureScope,
+			params: feature.siteWide ? [] : (page?.params ?? []),
+			signal,
+			log: {
+				error: (...args) => report(id, args.find((arg) => arg instanceof Error) ?? args.join(" ")),
+				warn: (...args) => deps.warn(`[btr] ${id}:`, ...args),
+			},
+			settings: {
+				get: (path) => deps.getSetting(path),
+				isOn: (path) => isOnValue(deps.getSetting(path)),
+			},
+			watch: (selector, fn, options = {}) =>
+				deps.watch(selector, guard(id, signal, fn), { ...options, signal }),
+			on: (target, type, fn, options = {}) =>
+				target.addEventListener(type, guard(id, signal, fn as (event: Event) => void), {
+					...options,
+					signal,
+				}),
+			onSettingChange: (path, fn) => {
+				if (signal.aborted) {
+					return
+				}
+
+				const stop = deps.onSettingChange(path, guard(id, signal, fn))
+				signal.addEventListener("abort", stop, { once: true })
+			},
+		}
+	}
+
+	const start = (feature: Feature): void => {
+		if (running.has(feature.id)) {
+			return
+		}
+
+		const controller = new AbortController()
+		const { signal } = controller
+		running.set(feature.id, controller)
+
+		try {
+			if (feature.page) {
+				deps.callPageHook(feature.page.name)
+			}
+
+			const result = feature.run?.(contextFor(feature, signal))
+
+			if (result) {
+				Promise.resolve(result).catch((error: unknown) => {
+					if (!isAbort(signal, error)) {
+						report(feature.id, error)
+					}
+				})
+			}
+		} catch (error) {
+			report(feature.id, error)
+		}
+	}
+
+	const stop = (feature: Feature): void => {
+		const controller = running.get(feature.id)
+
+		if (controller) {
+			running.delete(feature.id)
+			controller.abort()
+		}
+	}
+
+	const update = (feature: Feature): void => {
+		if (!feature.live) {
+			return
+		}
+
+		if (!isOn(feature)) {
+			stop(feature)
+		} else if (applies(feature)) {
+			start(feature)
+		}
+	}
+
+	const watched = new Map<string, Feature[]>()
+
+	for (const feature of features) {
+		for (const path of feature.settings) {
+			watched.set(path, [...(watched.get(path) ?? []), feature])
+		}
+	}
+
+	for (const [path, users] of watched) {
+		try {
+			deps.onSettingChange(path, () => {
+				for (const feature of users) {
+					update(feature)
+				}
+			})
+		} catch (error) {
+			for (const feature of users) {
+				report(feature.id, error)
+			}
+		}
+	}
+
+	return {
+		load(newSite, pageName, params) {
+			site = newSite
+			page = pageName === null ? null : { name: pageName, params }
+
+			for (const feature of features) {
+				if (applies(feature) && isOn(feature)) {
+					start(feature)
+				}
+			}
+		},
+
+		reset() {
+			page = null
+
+			for (const feature of features) {
+				if (!feature.siteWide) {
+					stop(feature)
+				}
+			}
+		},
+
+		isRunning: (id) => running.has(id),
+	}
+}

@@ -1,5 +1,7 @@
+import { defineFeature } from "@/core/features/define"
 import { btrLocalStorage } from "@/core/storage"
 import { getJson } from "@/core/util"
+import { loggedInUserPromise } from "@/pages/common"
 
 // Subscribing or cancelling shows up within a day.
 const MEMBERSHIP_KEPT_FOR = 24 * 60 * 60e3
@@ -23,10 +25,19 @@ const hasPlus = async (userId: number): Promise<boolean | null> => {
 }
 
 /** Upsells are hidden by css under this class; a subscriber keeps everything Plus gives them. */
-export const initLessPlus = async (userId: number): Promise<void> => {
-	if (userId <= 0 || (await hasPlus(userId)) !== false) {
-		return
-	}
+export const lessPlusFeature = defineFeature({
+	id: "lessPlus",
+	settings: "navigation.lessPlus",
+	pages: "www",
+	async run({ signal }) {
+		const userId = await loggedInUserPromise
 
-	document.documentElement.classList.add("btr-less-plus")
-}
+		if (userId <= 0 || (await hasPlus(userId)) !== false || signal.aborted) {
+			return
+		}
+
+		const root = document.documentElement
+		root.classList.add("btr-less-plus")
+		signal.addEventListener("abort", () => root.classList.remove("btr-less-plus"), { once: true })
+	},
+})

@@ -1,0 +1,336 @@
+import { test } from "node:test"
+import assert from "node:assert/strict"
+import { defineFeature, type FeatureContext, type FeatureDefinition } from "@/core/features/define"
+import { createFeatureRuntime, featureError, type RuntimeDeps } from "@/core/features/runtime"
+import { EAGER_HOOKS } from "@/entries/inject/eagerHooks"
+import { eagerHookProblems } from "@/core/features/eager"
+import { cacheRobuxAmountFeature, higherRobuxPrecisionFeature } from "@/feat/robux/balanceHooks"
+
+const harness = (settings: Record<string, unknown> = {}) => {
+	const listeners = new Map<string, Set<(value: unknown) => void>>()
+	const reports: Error[] = []
+	const hooks: string[] = []
+	const watches: { selector: string; fn: (element: Element) => void; signal: AbortSignal }[] = []
+
+	const deps: RuntimeDeps = {
+		getSetting: (path) => {
+			if (!(path in settings)) {
+				throw new TypeError(`'${path}' is not a valid setting`)
+			}
+			return settings[path]
+		},
+		onSettingChange: (path, fn) => {
+			const set = listeners.get(path) ?? new Set()
+			listeners.set(path, set)
+			set.add(fn)
+			return () => set.delete(fn)
+		},
+		callPageHook: (name) => hooks.push(name),
+		watch: (selector, fn, { signal }) => watches.push({ selector, fn, signal }),
+		report: (error) => reports.push(error),
+		warn: () => {},
+	}
+
+	const set = (path: string, value: unknown) => {
+		settings[path] = value
+		for (const fn of listeners.get(path) ?? []) {
+			fn(value)
+		}
+	}
+
+	const listenerCount = (path: string) => listeners.get(path)?.size ?? 0
+
+	return { deps, reports, hooks, watches, set, listenerCount }
+}
+
+const feature = (overrides: Partial<FeatureDefinition> & Pick<FeatureDefinition, "id">) =>
+	defineFeature({ pages: "profile", ...overrides })
+
+const throws = (fn: () => unknown) => {
+	try {
+		fn()
+	} catch {
+		return true
+	}
+	return false
+}
+
+const flush = () => new Promise((resolve) => setTimeout(resolve, 0))
+
+test("a feature that throws or rejects stops only itself, and is reported by id", async () => {
+	const { deps, reports } = harness()
+	const ran: string[] = []
+
+	const runtime = createFeatureRuntime(
+		[
+			feature({
+				id: "sync",
+				run: () => {
+					throw new TypeError("boom")
+				},
+			}),
+			feature({
+				id: "async",
+				run: async () => {
+					await flush()
+					throw new Error("later")
+				},
+			}),
+			feature({ id: "fine", run: () => void ran.push("fine") }),
+		],
+		deps,
+	)
+
+	runtime.load("www", "profile", ["1"])
+	await flush()
+	await flush()
+
+	assert.deepEqual(ran, ["fine"])
+	assert.deepEqual(
+		reports.map((error) => `${error.name}: ${error.message}`),
+		["TypeError: [sync] boom", "Error: [async] later"],
+	)
+})
+
+test("features start in list order, each page hook before its run", () => {
+	const { deps, hooks } = harness()
+	const order: string[] = []
+
+	const runtime = createFeatureRuntime(
+		["a", "b", "c"].map((id) =>
+			feature({
+				id,
+				page: { name: "voiceStatus" },
+				run: () => void order.push(`${id}:${hooks.length}`),
+			}),
+		),
+		deps,
+	)
+
+	runtime.load("www", "profile", [])
+
+	assert.deepEqual(order, ["a:1", "b:2", "c:3"])
+})
+
+test("reset aborts page features and the next load starts them with its params", () => {
+	const { deps } = harness()
+	const runs: FeatureContext[] = []
+
+	const runtime = createFeatureRuntime(
+		[
+			feature({ id: "page", run: (ctx) => void runs.push(ctx) }),
+			defineFeature({ id: "site", pages: "www", run: (ctx) => void runs.push(ctx) }),
+		],
+		deps,
+	)
+
+	runtime.load("www", "profile", ["1"])
+	const [first, site] = runs
+
+	runtime.reset()
+	assert.equal(first.signal.aborted, true)
+	assert.equal(site.signal.aborted, false)
+
+	runtime.load("www", "profile", ["2"])
+
+	assert.equal(runs.length, 3, "the site-wide feature runs once per document")
+	assert.deepEqual(runs[2].params, ["2"])
+	assert.equal(runs[2].signal.aborted, false)
+})
+
+test("only features for this page or site start", () => {
+	const { deps } = harness()
+	const ran: string[] = []
+	const run = (ctx: FeatureContext) => void ran.push(ctx.id)
+
+	const runtime = createFeatureRuntime(
+		[
+			feature({ id: "profile", run }),
+			feature({ id: "game", pages: "gamedetails", run }),
+			defineFeature({ id: "create", pages: "create", run }),
+			defineFeature({ id: "www", pages: "www", run }),
+		],
+		deps,
+	)
+
+	runtime.load("www", "profile", [])
+	runtime.reset()
+	runtime.load("www", null, [])
+
+	assert.deepEqual(ran, ["profile", "www"])
+})
+
+test("a setting turned off stops the feature and turned on starts it again", () => {
+	const { deps, set } = harness({ "group.a": true, "group.b": true })
+	const runs: FeatureContext[] = []
+
+	const runtime = createFeatureRuntime(
+		[feature({ id: "both", settings: ["group.a", "group.b"], run: (ctx) => void runs.push(ctx) })],
+		deps,
+	)
+
+	runtime.load("www", "profile", ["1"])
+	assert.equal(runs.length, 1)
+
+	set("group.b", false)
+	assert.equal(runs[0].signal.aborted, true)
+	assert.equal(runtime.isRunning("both"), false)
+
+	set("group.a", false)
+	set("group.b", true)
+	assert.equal(runs.length, 1, "every setting must be on")
+
+	set("group.a", true)
+	assert.equal(runs.length, 2)
+	assert.deepEqual(runs[1].params, ["1"])
+})
+
+test("a setting turned on elsewhere waits until its page loads", () => {
+	const { deps, set } = harness({ "group.a": false })
+	let runs = 0
+
+	const runtime = createFeatureRuntime(
+		[feature({ id: "a", settings: "group.a", run: () => void runs++ })],
+		deps,
+	)
+
+	runtime.load("www", "home", [])
+	set("group.a", true)
+	assert.equal(runs, 0)
+
+	runtime.reset()
+	runtime.load("www", "profile", [])
+	assert.equal(runs, 1)
+})
+
+test("a feature that isn't live keeps running until the next load", () => {
+	const { deps, set } = harness({ "group.a": true })
+	const runs: FeatureContext[] = []
+
+	const runtime = createFeatureRuntime(
+		[feature({ id: "a", settings: "group.a", live: false, run: (ctx) => void runs.push(ctx) })],
+		deps,
+	)
+
+	runtime.load("www", "profile", [])
+	set("group.a", false)
+	assert.equal(runs[0].signal.aborted, false)
+
+	runtime.reset()
+	runtime.load("www", "profile", [])
+	assert.equal(runs.length, 1)
+})
+
+test("a setting of none is off, and an unknown setting is off and reported", () => {
+	const { deps, reports } = harness({ "group.choice": "none" })
+	let runs = 0
+
+	const runtime = createFeatureRuntime(
+		[
+			feature({ id: "choice", settings: "group.choice", run: () => void runs++ }),
+			feature({ id: "typo", settings: "group.missing", run: () => void runs++ }),
+		],
+		deps,
+	)
+
+	runtime.load("www", "profile", [])
+
+	assert.equal(runs, 0)
+	assert.equal(reports.length, 1)
+	assert.ok(reports[0].message.startsWith("[typo]"))
+})
+
+test("helpers clean up with the signal and report their errors by id", () => {
+	const { deps, reports, watches, set, listenerCount } = harness({ "group.a": true, "group.extra": 1 })
+	const target = new EventTarget()
+	const events: string[] = []
+
+	const runtime = createFeatureRuntime(
+		[
+			feature({
+				id: "helpers",
+				settings: "group.a",
+				run: (ctx) => {
+					ctx.on(target, "ping", () => void events.push("ping"))
+					ctx.onSettingChange("group.extra", (value) => void events.push(`extra ${value}`))
+					ctx.watch(".x", () => {
+						throw new Error("bad element")
+					})
+				},
+			}),
+		],
+		deps,
+	)
+
+	runtime.load("www", "profile", [])
+	target.dispatchEvent(new Event("ping"))
+	set("group.extra", 2)
+	watches[0].fn({} as Element)
+
+	assert.deepEqual(events, ["ping", "extra 2"])
+	assert.equal(reports[0].message, "[helpers] bad element")
+
+	set("group.a", false)
+	assert.equal(watches[0].signal.aborted, true)
+	assert.equal(listenerCount("group.extra"), 0)
+
+	target.dispatchEvent(new Event("ping"))
+	assert.deepEqual(events, ["ping", "extra 2"])
+})
+
+test("an abort that ends a run is not an error", async () => {
+	const { deps, reports } = harness()
+
+	const runtime = createFeatureRuntime(
+		[
+			feature({
+				id: "waits",
+				run: ({ signal }) =>
+					new Promise((_resolve, reject) =>
+						signal.addEventListener("abort", () => reject(new Error("aborted"))),
+					),
+			}),
+		],
+		deps,
+	)
+
+	runtime.load("www", "profile", [])
+	runtime.reset()
+	await flush()
+
+	assert.deepEqual(reports, [])
+})
+
+test("definitions are checked", () => {
+	assert.ok(throws(() => defineFeature({ id: "mixed", pages: ["www", "profile"] })))
+	assert.ok(throws(() => defineFeature({ id: "", pages: "profile" })))
+	assert.ok(
+		throws(() =>
+			createFeatureRuntime([feature({ id: "twice" }), feature({ id: "twice" })], harness().deps),
+		),
+	)
+})
+
+test("the error keeps its stack and says which feature", () => {
+	const source = new RangeError("too far")
+	const error = featureError("feat", source)
+
+	assert.equal(error.name, "RangeError")
+	assert.equal(error.message, "[feat] too far")
+	assert.equal(error.stack, source.stack)
+	assert.equal(featureError("feat", { a: 1 }).message, '[feat] {"a":1}')
+})
+
+test("eager page hooks match what the page world installs at document_start", () => {
+	// The full list pulls in the whole content script, which needs a DOM; the dev build checks it.
+	assert.deepEqual(
+		eagerHookProblems([cacheRobuxAmountFeature, higherRobuxPrecisionFeature], EAGER_HOOKS),
+		[],
+	)
+
+	const hooked = (settings: string[]) =>
+		defineFeature({ id: "x", pages: "www", settings, page: { name: "cacheRobuxAmount", eager: true } })
+
+	assert.equal(eagerHookProblems([hooked(["general.other"])], EAGER_HOOKS).length, 1)
+	assert.equal(eagerHookProblems([hooked(["general.cacheRobuxAmount"])], []).length, 1)
+})

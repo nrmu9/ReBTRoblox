@@ -1,4 +1,4 @@
-import { watch } from "@/core/hook"
+import { defineFeature } from "@/core/features/define"
 import { html } from "@/core/html"
 import { isId } from "@/core/pageInput"
 import { getJson } from "@/core/util"
@@ -164,7 +164,10 @@ const enrich = async (anchor: HTMLAnchorElement) => {
 	anchor.replaceChildren(chip)
 }
 
-export const initRichLinks = (): void => {
+export const richLinksFeature = defineFeature({
+	id: "richLinks",
+	settings: "general.richLinks",
+	pages: "www",
 	// Roblox marks the links it makes from text in descriptions with this class.
-	watch("a.text-link[href]", (anchor) => void enrich(anchor as HTMLAnchorElement))
-}
+	run: (ctx) => ctx.watch("a.text-link[href]", (anchor) => void enrich(anchor as HTMLAnchorElement)),
+})

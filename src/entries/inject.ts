@@ -14,6 +14,7 @@ import {
 import { injectedFunctions } from "@/entries/inject/functions"
 import type { CashOption, InitArgs, InjectedName, PageSettings } from "@/core/messages"
 import { leave } from "@/core/leave"
+import { EAGER_HOOKS } from "@/entries/inject/eagerHooks"
 
 // Runs at document_start: the content bundle can land after Roblox renders, too late for hooks.
 
@@ -22,45 +23,6 @@ markEarlyPages()
 let applySettings: ((...args: InitArgs) => void) | null = null
 
 const startInject = () => {
-	// Install-only hooks (DOM work here runs once on nothing); trailing names are setting gates.
-	const EAGER_HOOKS: [InjectedName, ...string[]][] = [
-		["avatar", "avatar.enabled"],
-		["fullRangeBodyColors", "avatar.enabled", "avatar.fullRangeBodyColors"],
-		["adjustAccessories", "avatar.enabled", "avatar.adjustAccessories"],
-		["showOwnedAssets", "catalog.enabled", "catalog.showOwnedAssets"],
-		["initReactRobuxToCash", "general.robuxToUSDRate"],
-		["cacheRobuxAmount", "general.cacheRobuxAmount"],
-		["higherRobuxPrecision", "general.higherRobuxPrecision"],
-		["hideFriendActivity", "home.hideFriendActivity"],
-		["homeRows"],
-		["accurateContinue", "home.accurateContinue"],
-		["robloxResponses"],
-		["friendActions", "profile.friendLog"],
-		["filterGames"],
-		["ignoreR6Warning"],
-		["hijackAuth"],
-		["webpackHook", "create.enabled"],
-		["removeAccessoryLimits", "avatar.removeAccessoryLimits"],
-		["createAssetOptions", "create.enabled", "create.assetOptions"],
-		["createDownloadVersion", "create.enabled", "create.downloadVersion"],
-		["marketplacePageChanged", "create.enabled"],
-		["gamedetails", "gamedetails.enabled"],
-		["groupsModifyLayout", "groups.enabled", "groups.modifyLayout"],
-		["showRecommendationPlayerCount", "home.showRecommendationPlayerCount"],
-		["instantGameHoverAction", "home.instantGameHoverAction"],
-		["inventoryTools", "inventory.enabled", "inventory.inventoryTools"],
-		["itemdetails", "itemdetails.enabled"],
-		["money", "general.robuxToUSDRate"],
-		["profile", "profile.enabled"],
-		["fastsearch", "general.fastSearch"],
-		["fixChatMessages"],
-		["markHydrated"],
-		["navigation", "navigation.enabled"],
-		["voiceStatus"],
-		["buyWithoutReload", "catalog.buyWithoutReload"],
-		["bookmarksRow", "general.bookmarks"],
-	]
-
 	const EAGER_HOOK_NAMES = EAGER_HOOKS.map(([name]) => name)
 
 	// "none" is how the robux conversion says off.

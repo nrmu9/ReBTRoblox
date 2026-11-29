@@ -1,3 +1,5 @@
+import { defineFeature } from "@/core/features/define"
+import { isId } from "@/core/pageInput"
 import { watch } from "@/core/hook"
 import { groupHiddenGames, userHiddenGames } from "@/feat/hiddenGames/lists"
 import { groupSection, nativeProfileSection, profileSection } from "@/feat/hiddenGames/section"
@@ -147,3 +149,17 @@ export const showProfileHiddenGames = (userId: number, signal: AbortSignal): voi
 		{ signal },
 	)
 }
+
+// In either profile layout.
+export const profileHiddenGamesFeature = defineFeature({
+	id: "profileHiddenGames",
+	settings: "profile.hiddenGames",
+	pages: "profile",
+	run({ params, signal }) {
+		const userId = Number(params[0])
+
+		if (isId(userId)) {
+			showProfileHiddenGames(userId, signal)
+		}
+	},
+})

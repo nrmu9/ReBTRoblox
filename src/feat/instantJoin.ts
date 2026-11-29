@@ -1,9 +1,12 @@
+import { defineFeature } from "@/core/features/define"
 import { watch } from "@/core/hook"
 import { html } from "@/core/html"
 import { backgroundScript, injectScript } from "@/core/messaging"
 import { SETTINGS } from "@/feat/settings"
 import { delay, getJson } from "@/core/util"
 import { getPresences, type RobloxPresence } from "@/rbx/requests"
+import { isId } from "@/core/pageInput"
+import { loggedInUserPromise } from "@/pages/common"
 
 /** The least time between two questions about where someone is. */
 const ASK_GAP = 50
@@ -323,7 +326,17 @@ export const initInstantJoin = (userId: number, signal: AbortSignal): void => {
 		render("idle", null)
 	}
 
-	signal.addEventListener("abort", () => waiting?.abort(), { once: true })
+	// Taken away too, as turning the setting off stops it without a page change.
+	signal.addEventListener(
+		"abort",
+		() => {
+			waiting?.abort()
+			for (const button of buttons) {
+				button.closest(".btr-instant-join-wrap")?.remove()
+			}
+		},
+		{ once: true },
+	)
 
 	const start = async () => {
 		if (waiting) {
@@ -388,3 +401,18 @@ export const initInstantJoin = (userId: number, signal: AbortSignal): void => {
 		{ signal },
 	)
 }
+
+// Roblox's own header, so it doesn't depend on the profile layout.
+export const instantJoinFeature = defineFeature({
+	id: "instantJoin",
+	settings: "profile.instantJoin",
+	pages: "profile",
+	async run({ params, signal }) {
+		const userId = Number(params[0])
+		const own = await loggedInUserPromise
+
+		if (isId(userId) && own !== userId && !signal.aborted) {
+			initInstantJoin(userId, signal)
+		}
+	},
+})

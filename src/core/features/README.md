@@ -1,0 +1,73 @@
+# Feature runtime
+
+A feature says when it applies and what it does; the runtime starts it, stops it, and keeps one
+failure from stopping the rest. It replaces hand wiring in `src/pages/*.ts` (`if (SETTINGS.get(...))`
+plus an `AbortController`, an `onPageLoad` and an `onPageReset` per feature).
+
+## Writing one
+
+Define it next to its code and add it to `FEATURES` in `src/feat/features.ts` (that list's order is
+the start order).
+
+```ts
+import { defineFeature } from "@/core/features/define"
+
+export const instantJoinFeature = defineFeature({
+	id: "instantJoin", // unique; shown in the error log as "[instantJoin] ..."
+	settings: "profile.instantJoin", // one path or a list; every one must be on
+	pages: "profile", // page ids from src/core/pages.json, or "www" / "create" for site-wide
+	async run({ params, signal }) {
+		const userId = Number(params[0]) // the page's route captures
+		const own = await loggedInUserPromise
+
+		if (isId(userId) && own !== userId && !signal.aborted) {
+			initInstantJoin(userId, signal)
+		}
+	},
+})
+```
+
+`run(ctx)` may be sync or async. `ctx` has:
+
+- `signal`: aborted when the page resets (Roblox swaps `#content`, which includes going to another
+  profile or game), or when an enabling setting turns off. Pass it to everything you start, or use
+  the helpers below, which already do.
+- `watch(selector, fn, { once })`: `src/core/hook.ts` `watch`, stopped with the signal.
+- `on(target, type, fn, options)`: `addEventListener`, removed with the signal.
+- `onSettingChange(path, fn)`: for secondary settings the feature reads itself.
+- `settings.get(path)`, `settings.isOn(path)`.
+- `log.error(...)` (goes to the error log with the feature id) and `log.warn(...)`.
+- `id`, `pageName`, `params` (always `[]` for site-wide features).
+
+Errors thrown by `run`, a rejected `run` promise, and errors inside `watch`/`on`/`onSettingChange`
+handlers are caught and logged as `[id] message`. A rejection caused by the feature's own abort
+(`AbortError`, or `waitFor`'s "aborted") is not an error.
+
+## Lifecycle
+
+- Page features start on every page load of a listed page, after that page's `pageInit` and before
+  its `onPageLoad` functions, and are aborted on the next reset.
+- Site-wide features (`"www"` or `"create"`) start once per document and run until their setting
+  turns off.
+- Settings are live: turning an enabling setting off aborts the feature; turning it on starts it
+  if its page is open. A feature that cannot undo itself sets `live: false`, so a change waits for
+  the next page load.
+- "On" means not `false` and not `"none"`, the same rule the page world's gates use.
+
+## Page world
+
+`page: { name: "cacheRobuxAmount" }` calls that `src/entries/inject` function (it must take no
+arguments) before `run`, each time the feature starts; the page side registers it only once. A
+feature can have just `page` and no `run`.
+
+`eager: true` means the hook must already be installed at `document_start`, before the content
+script and its feature list exist, so it must also be listed in `src/entries/inject/eagerHooks.ts`
+with the same settings. A dev build reports any mismatch in the console (`eagerHookProblems`).
+Deriving that list from the features at build time is left for later: the feature modules import
+the whole content script, which the page world bundle must not include, so it needs a build step
+that evaluates only the declarations.
+
+## Still old style
+
+`pageInit`, `onPageLoad` and `onPageReset` keep working and run alongside this. Move a feature over
+when you touch it: delete its wiring in the page file and add it to `FEATURES`.

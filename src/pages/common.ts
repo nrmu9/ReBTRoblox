@@ -37,11 +37,10 @@ import { query } from "@/core/query"
 import { onceFn } from "@/core/util"
 import { initPinnedFriends } from "@/feat/profile/pinnedFriends"
 import type { ItemPreviewer } from "@/rbx/Preview"
-import { initRichLinks } from "@/feat/richLinks"
-import { initLessPlus } from "@/feat/lessPlus"
 
 export const pageLoad: Record<string, any> = {}
 
+/** @deprecated use defineFeature (src/core/features) */
 export const onPageLoad = (fn: (...args: any[]) => void) => {
 	const pageName = currentPage?.name
 	assert(pageName)
@@ -50,6 +49,7 @@ export const onPageLoad = (fn: (...args: any[]) => void) => {
 	pageLoad[pageName].push(fn)
 }
 
+/** @deprecated use defineFeature (src/core/features) */
 export const onPageReset = (fn: (...args: any[]) => void) => {
 	const pageName = currentPage?.name
 	assert(pageName)
@@ -1351,14 +1351,6 @@ pageInit.www = () => {
 	void btrVoiceStatus.init()
 	void initPrivacyToggles()
 
-	if (SETTINGS.get("general.cacheRobuxAmount")) {
-		injectScript.call("cacheRobuxAmount")
-	}
-
-	if (SETTINGS.get("general.higherRobuxPrecision")) {
-		injectScript.call("higherRobuxPrecision")
-	}
-
 	if (SETTINGS.get("home.hideFriendActivity")) {
 		injectScript.call("hideFriendActivity")
 	}
@@ -1504,13 +1496,5 @@ pageInit.www = () => {
 
 	if (SETTINGS.get("profile.pinnedFriends")) {
 		void loggedInUserPromise.then(initPinnedFriends)
-	}
-
-	if (SETTINGS.get("general.richLinks")) {
-		initRichLinks()
-	}
-
-	if (SETTINGS.get("navigation.lessPlus")) {
-		void loggedInUserPromise.then(initLessPlus)
 	}
 }

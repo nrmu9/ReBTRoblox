@@ -14,6 +14,8 @@ import { SHARED_DATA } from "@/feat/sharedData"
 import { RobuxToCash } from "@/feat/robuxToCash"
 import { SettingsModal } from "@/feat/settingsModal"
 import { startRateLimitNotice } from "@/feat/rateLimitNotice"
+import { startFeatures } from "@/core/features/install"
+import { FEATURES } from "@/feat/features"
 
 import "@/feat/fastSearch"
 import "@/feat/navigation"
@@ -67,6 +69,7 @@ SETTINGS.load(() => {
 	)
 
 	const initialized: Record<string, boolean> = {}
+	const features = startFeatures(FEATURES)
 
 	const onPageChanged = () => {
 		if (currentPage) {
@@ -81,6 +84,7 @@ SETTINGS.load(() => {
 			}
 		}
 
+		features.reset()
 		setCurrentPage(getCurrentPage())
 
 		updatePageCSS()
@@ -103,6 +107,8 @@ SETTINGS.load(() => {
 			}
 		}
 
+		const site = location.host === "create.roblox.com" ? "create" : "www"
+
 		if (currentPage) {
 			const page = currentPage
 			if (!initialized[page.name]) {
@@ -117,6 +123,9 @@ SETTINGS.load(() => {
 				}
 			}
 
+			// Before onPageLoad, where these features used to sit, so their elements keep their places.
+			features.load(site, page.name, page.matches)
+
 			if (pageLoad[page.name]) {
 				for (const fn of pageLoad[page.name]) {
 					try {
@@ -126,6 +135,8 @@ SETTINGS.load(() => {
 					}
 				}
 			}
+		} else {
+			features.load(site, null, [])
 		}
 	}
 

@@ -40,8 +40,6 @@ import { addPlaceVersion } from "@/feat/game/placeVersion"
 import { addSubplaces } from "@/feat/game/subplaces"
 import { initRegionPlay } from "@/feat/servers/regionPlay"
 import { initServerFilters } from "@/feat/servers/serverFilters"
-import { addBookmarkButton } from "@/feat/bookmarks/gamePage"
-import { addQuickOutfits } from "@/feat/game/quickOutfits"
 import { initBadgeSort } from "@/feat/game/badgeSort"
 import { showStatDate } from "@/feat/game/statDates"
 import { initStoreSales } from "@/feat/game/storeSales"
@@ -381,27 +379,6 @@ pageInit.gamedetails = () => {
 				})
 			})
 	})
-
-	if (SETTINGS.get("general.bookmarks")) {
-		let bookmark: AbortController | null = null
-		onPageReset(() => bookmark?.abort())
-		onPageLoad(() => {
-			bookmark?.abort()
-			addBookmarkButton((bookmark = new AbortController()).signal)
-		})
-	}
-
-	if (SETTINGS.get("avatar.quickOutfits")) {
-		let outfits: AbortController | null = null
-		onPageReset(() => outfits?.abort())
-		onPageLoad(() => {
-			outfits?.abort()
-			const { signal } = (outfits = new AbortController())
-			void loggedInUserPromise.then(
-				(userId) => isId(userId) && !signal.aborted && addQuickOutfits(userId, signal),
-			)
-		})
-	}
 
 	if (!SETTINGS.get("gamedetails.enabled")) {
 		return
