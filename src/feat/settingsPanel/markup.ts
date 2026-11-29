@@ -759,7 +759,7 @@ export const settingsMarkup = () =>
 							label="Server Version"
 							path="serverVersion"
 							require="serverList"
-							desc="Shows which version of the game each server runs, and marks the newest"
+							desc="Shows which version of the game each server runs, and marks the latest and oldest"
 						></toggle>
 						<toggle
 							label="Show the Entire Server ID"

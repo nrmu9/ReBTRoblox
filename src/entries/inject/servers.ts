@@ -7,6 +7,7 @@ import {
 	cardOptions,
 	extendServerCard,
 	noteServerVersion,
+	placeOptions,
 	tagPrivateServerRows,
 	useServerVersions,
 } from "@/entries/inject/serverCards"
@@ -438,10 +439,7 @@ export const serversFunctions = {
 			}
 		})
 
-		const regionSetting = ((value: any) =>
-			value === true ? "both" : value === false || !value ? "none" : value)(
-			settings.gamedetails.showServerRegion,
-		)
+		const place = placeOptions(settings.gamedetails.showServerRegion)
 		const addServerPager = settings.gamedetails.addServerPager
 		// Server List Modifications, and whether the cards look each server up.
 		const extras = cardOptions(settings.gamedetails)
@@ -606,57 +604,7 @@ export const serversFunctions = {
 						joinBtn.props["data-btr-instance-id"] = jobId
 					}
 
-					const status =
-						regionSetting !== "none" &&
-						reactHook.queryElement(result, (x: any) =>
-							x.props.className?.includes("rbx-game-status"),
-						)
-					if (status) {
-						// Roblox leaves the ping out for some servers.
-						if (regionSetting !== "region" && typeof props.ping === "number" && props.ping >= 0) {
-							status.props.children += `\nPing: ${props.ping}ms`
-						}
-
-						if (regionSetting !== "ping") {
-							if (regionSetting === "combined") {
-								status.props.children += ` (${
-									!serverDetails
-										? "Loading"
-										: !serverDetails.location
-											? serverDetails.statusText
-											: serverDetails.location.country.code
-								})`
-							} else {
-								status.props.children += `\nRegion: ${
-									!serverDetails
-										? "Loading"
-										: !serverDetails.location
-											? serverDetails.statusText
-											: `${serverDetails.location.city}, ${
-													serverDetails.location.country.name === "United States"
-														? serverDetails.location.region.code
-														: serverDetails.location.country.code
-												}`
-								}`
-							}
-
-							status.props.title = !serverDetails
-								? "Loading"
-								: !serverDetails.location
-									? serverDetails.statusTextLong
-									: serverDetails.location.country.name === "United States"
-										? `${serverDetails.location.city}, ${serverDetails.location.region.name}, ${serverDetails.location.country.name}`
-										: `${serverDetails.location.city}, ${serverDetails.location.country.name}`
-
-							if (serverDetails?.address) {
-								status.props.title += ` (${serverDetails?.address})`
-							}
-						}
-					}
-
-					if (extras && versions) {
-						extendServerCard(result, props, serverDetails, extras, versions)
-					}
+					extendServerCard(result, props, serverDetails, extras, place, versions)
 				} catch (ex) {
 					console.error(ex)
 				}

@@ -312,7 +312,7 @@ export const addRecentServers = async (placeId: number) => {
 			show(up ? (details.status === 22 ? "Running, full" : "Still running") : "Ended")
 			join.disabled = !up
 
-			// Only a running server gets Copy Link, which follows this id.
+			// Only a running server gets Share, which follows this id.
 			if (up) {
 				join.dataset.btrInstanceId = jobId
 			}
