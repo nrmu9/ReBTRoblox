@@ -73,8 +73,14 @@ export const loadMeter = (signal: AbortSignal) => {
 	const meter = html`<div class="btr-speed-load" role="status">
 		<span class="btr-speed-dot" aria-hidden="true"></span>
 		<span class="btr-speed-load-text"></span>
-		<p class="btr-speed-warning"></p>
+		<p class="btr-speed-warning">
+			<span class="btr-speed-warning-text"></span
+			><button type="button" class="btr-speed-slower">Switch to Normal</button>
+		</p>
 	</div>`
+
+	const slower = meter.$req<HTMLButtonElement>(".btr-speed-slower")
+	slower.$on("click", () => setGlobalSpeed("normal"))
 
 	const update = () => {
 		const load = currentLoad()
@@ -82,8 +88,10 @@ export const loadMeter = (signal: AbortSignal) => {
 
 		meter.dataset.level = String(load.level)
 		meter.$req(".btr-speed-load-text").textContent = loadText(load)
-		meter.$req(".btr-speed-warning").textContent = notes.join(" ")
+		meter.$req(".btr-speed-warning-text").textContent = notes.join(" ")
 		meter.$req(".btr-speed-warning").hidden = !notes.length
+		// Only offered when Normal is actually slower than what's set.
+		slower.hidden = load.level < 2 || globalFactor() >= 1
 	}
 
 	const stop = onSpeedsChange(update)

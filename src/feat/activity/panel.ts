@@ -9,7 +9,7 @@ import { openActivity } from "@/feat/activity/dialog"
 import { burstLabel, peopleLabel } from "@/feat/activity/labels"
 import { chevron, faceStack, STACK_SIZE, thumbnails, timeRange } from "@/feat/activity/logs"
 import { burstKey, groupBursts, itemEvents, openTail } from "@/feat/activity/bursts"
-import { checkedAgo, checkNowButton, dayLabel, startOfDay } from "@/feat/activity/shared"
+import { checkedAgo, checkNowButton, dayHeading, startOfDay } from "@/feat/activity/shared"
 import { openShell, type Shell } from "@/feat/activity/shell"
 import { globalSpeedSelect, loadMeter, ownSpeedSelect } from "@/feat/activity/speedControl"
 import type { ActivityEvent } from "@/feat/activity/store"
@@ -207,7 +207,12 @@ const renderRecent = async (panel: HTMLElement, ownUserId: number | null) => {
 	let anyShown = false
 
 	const fetchMore = async () => {
-		const events = (await getRecentEvents(before, beforeId, RECENT_BATCH)) ?? []
+		const events = await getRecentEvents(before, beforeId, RECENT_BATCH)
+
+		if (!events) {
+			throw new Error("recent activity didn't load")
+		}
+
 		const last = events.at(-1)
 
 		if (last) {
@@ -251,7 +256,9 @@ const renderRecent = async (panel: HTMLElement, ownUserId: number | null) => {
 		const gameIds = owners.filter((owner) => owner.kind === "game").map((owner) => owner.id)
 		const groupIds = owners.filter((owner) => owner.kind === "group").map((owner) => owner.id)
 		const stacked = page.flatMap((item) =>
-			item.burst ? [...new Set(item.events.map((event) => event.otherId))].slice(0, STACK_SIZE) : [],
+			item.burst
+				? [...new Set(item.events.map((event) => event.otherId))].slice(0, STACK_SIZE)
+				: [item.event.otherId],
 		)
 
 		const [names, faces, games, groups] = await Promise.all([
@@ -267,7 +274,7 @@ const renderRecent = async (panel: HTMLElement, ownUserId: number | null) => {
 
 			if (day !== lastDay) {
 				lastDay = day
-				list.append(html`<h4 class="btr-panel-day">${dayLabel(day)}</h4>`)
+				list.append(dayHeading(day))
 			}
 
 			const owner = owners[i]
@@ -284,14 +291,18 @@ const renderRecent = async (panel: HTMLElement, ownUserId: number | null) => {
 							href: undefined,
 						})
 
+			// Your own people events lead with the other person; your name on each says nothing.
+			const theirs = (event: ActivityEvent) =>
+				owner.kind === "user" && owner.id === ownUserId && !!event.otherId
+
 			const eventRow = (event: ActivityEvent) =>
 				row({
-					image: info.icon,
+					image: theirs(event) ? faces(event.otherId!) : info.icon,
 					square: owner.kind !== "user",
-					title: info.name,
-					href: info.href,
+					title: theirs(event) ? otherName(event) : info.name,
+					href: theirs(event) ? `/users/${event.otherId}/profile` : info.href,
 					subtitle: new Date(event.at).$format(clockFormat()),
-					detail: summarize(event, ownUserId),
+					detail: theirs(event) ? peopleLabel(event, true) : summarize(event, ownUserId),
 					onOpen: () =>
 						owner.kind === "user"
 							? void openActivity(owner.id, info.name, () => false, {
@@ -593,15 +604,35 @@ export const openActivityPanel = (ownUserId: number | null): void => {
 				return
 			}
 
-			if (tab === "recent") {
-				void renderRecent(panel, ownUserId)
-			} else if (tab === "you") {
-				void renderYou(panel, ownUserId)
-			} else if (tab === "people") {
-				void renderPeople(panel, ownUserId, shell)
-			} else {
-				void renderTracked(panel, tab === "games" ? "game" : "group", shell)
+			const render = () =>
+				tab === "recent"
+					? renderRecent(panel, ownUserId)
+					: tab === "you"
+						? renderYou(panel, ownUserId)
+						: tab === "people"
+							? renderPeople(panel, ownUserId, shell)
+							: renderTracked(panel, tab === "games" ? "game" : "group", shell)
+
+			const load = () => {
+				panel.dataset.loading = ""
+
+				render()
+					.catch(() => {
+						const retry = html<HTMLButtonElement>`<button type="button" class="btr-activity-more">
+							Try again
+						</button>`
+						retry.$on("click", load)
+						panel.replaceChildren(
+							html`<p class="btr-activity-empty">
+								Couldn't load this. Roblox or the browser may be busy.
+							</p>`,
+							retry,
+						)
+					})
+					.finally(() => delete panel.dataset.loading)
 			}
+
+			load()
 		},
 	})
 

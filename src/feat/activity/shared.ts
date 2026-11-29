@@ -29,6 +29,10 @@ export const lastSeenAt = (segments: PresenceSegment[]): number | null => {
 }
 
 export const formatDuration = (ms: number) => {
+	if (ms <= 0) {
+		return "0m"
+	}
+
 	const minutes = Math.round(ms / 60e3)
 
 	if (minutes < 1) {

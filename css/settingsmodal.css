@@ -1728,6 +1728,21 @@ div.btr-setting-text {
 	display: none;
 }
 
+/* Without a picture, an image would show the browser's broken-image icon over its circle. */
+.btr-activity-modal img:not([src]) {
+	content: linear-gradient(transparent, transparent);
+}
+
+/* Over whatever the tab has drawn so far, until it's done. */
+.btr-activity-panel[data-loading]:not(:has(.btr-friendlog-row, .btr-activity-stat))::before {
+	content: "Loading…";
+	display: block;
+	padding: 24px 0;
+	color: var(--btr-content-muted);
+	font-size: 14px;
+	text-align: center;
+}
+
 /* Pills wrap rather than squeeze, which broke a count onto a line the pill can't fit. */
 .btr-friendlog-filters {
 	display: flex;
@@ -2911,10 +2926,24 @@ div.btr-setting-text {
 	vertical-align: baseline;
 	cursor: pointer;
 
+	&:hover:not(:disabled) {
+		background: var(--btr-hover);
+	}
+
 	&:disabled {
 		cursor: default;
 		opacity: 0.7;
 	}
+}
+
+/* Rows put it beside a speed dropdown, so it takes the dropdown's size. */
+.btr-panel-row .btr-track-check-now {
+	flex: none;
+	min-width: 96px;
+	height: 32px;
+	padding: 0 12px;
+	border-radius: 8px;
+	font-size: 13px;
 }
 
 .btr-panel-list {
@@ -2957,17 +2986,6 @@ div.btr-setting-text {
 	border-radius: 8px;
 }
 
-.btr-panel-day {
-	margin: 16px 8px 4px;
-	color: var(--btr-content-muted);
-	font-size: 13px;
-	font-weight: 600;
-
-	&:first-child {
-		margin-top: 4px;
-	}
-}
-
 .btr-activity-header .btr-activity-settings {
 	margin-left: auto;
 }
@@ -3008,6 +3026,22 @@ div.btr-setting-text {
 	box-shadow: 0 0 0 3px color-mix(in srgb, var(--btr-level) 22%, transparent);
 }
 
+.btr-speed-slower {
+	margin-left: 8px;
+	padding: 0;
+	background: none;
+	border: none;
+	color: inherit;
+	font: inherit;
+	font-weight: 700;
+	text-decoration: underline;
+	cursor: pointer;
+
+	&[hidden] {
+		display: none;
+	}
+}
+
 .btr-speed-warning {
 	grid-column: 1 / -1;
 	margin: 8px 0 0;
@@ -3028,7 +3062,7 @@ div.btr-setting-text {
 	display: flex;
 	flex-direction: column;
 	gap: 8px;
-	padding: 16px;
+	padding: 16px 0;
 
 	.btr-speed-load {
 		margin-top: 4px;
@@ -3175,6 +3209,11 @@ div.btr-setting-text {
 	.btr-speed-load {
 		flex: 1 1 260px;
 		justify-items: start;
+	}
+
+	/* A warning gets the full width under the speed, rather than squeezing beside it. */
+	.btr-speed-load:has(.btr-speed-warning:not([hidden])) {
+		flex-basis: 100%;
 	}
 }
 

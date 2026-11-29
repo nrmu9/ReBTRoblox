@@ -31,11 +31,16 @@ export const thumbnails = async (kind: "headshot" | "badge" | "place" | "asset",
 		missing,
 		BATCH.thumbnails,
 		async (batch) =>
-			(await getJson<{ data?: Array<{ targetId: number; imageUrl?: string }> }>(url(batch)))?.data,
+			(
+				await getJson<{ data?: Array<{ targetId: number; imageUrl?: string; state?: string }> }>(
+					url(batch),
+				)
+			)?.data,
 	)
 
+	// Blocked or pending ones come with a placeholder url that doesn't load.
 	for (const item of found) {
-		if (item.imageUrl) {
+		if (item.imageUrl && item.state === "Completed") {
 			imageCache.set(`${kind}:${item.targetId}`, item.imageUrl)
 		}
 	}
@@ -73,6 +78,7 @@ interface Burst {
 	rows: HTMLElement
 	entries: HTMLElement[] | null
 	searchOpen: boolean
+	matches: HTMLElement
 }
 
 const burstId = (events: ActivityEvent[]) => {
@@ -196,7 +202,11 @@ export const buildLog = (options: LogOptions) => {
 	}
 
 	const showBurst = (burst: Burst) => {
-		const isOpen = words.length ? burst.searchOpen && burst.events.some(found) : open.has(burst.key)
+		const matched = words.length ? burst.events.filter(found).length : 0
+		burst.matches.hidden = !matched
+		burst.matches.textContent = `${matched.toLocaleString("en-US")} ${matched === 1 ? "match" : "matches"}`
+
+		const isOpen = words.length ? burst.searchOpen && matched > 0 : open.has(burst.key)
 		burst.rows.hidden = !isOpen
 		burst.summary.setAttribute("aria-expanded", String(isOpen))
 
@@ -213,7 +223,10 @@ export const buildLog = (options: LogOptions) => {
 			rows: html`<div class="btr-burst-rows" hidden></div>`,
 			entries: null,
 			searchOpen: true,
+			matches: html`<span class="btr-burst-matches" hidden></span>`,
 		}
+
+		burst.summary.querySelector(".btr-burst-chevron")?.before(burst.matches)
 
 		burst.summary.$on("click", () => {
 			if (words.length) {
@@ -305,7 +318,13 @@ export const buildLog = (options: LogOptions) => {
 		bursts.forEach(showBurst)
 
 		for (const chip of chips) {
-			chip.setAttribute("aria-pressed", String(chip.dataset.group === state.group))
+			const group = chip.dataset.group
+			const count = events.filter(
+				(event) => (group === groups[0][0] || groupOf(event) === group) && found(event),
+			).length
+
+			chip.setAttribute("aria-pressed", String(group === state.group))
+			chip.$req("span").textContent = count.toLocaleString("en-US")
 		}
 
 		const left = items.slice(built).reduce((sum, item) => sum + itemEvents(item).filter(shows).length, 0)
@@ -555,8 +574,8 @@ export const renderFriends = async (panel: HTMLElement, userId: number, isOwn: b
 						: "No changes to their friends recorded yet."
 				}
 			</p>`,
-			intro,
 		)
+		panel.prepend(intro)
 		return
 	}
 

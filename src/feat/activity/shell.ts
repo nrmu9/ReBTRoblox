@@ -67,6 +67,29 @@ export const openShell = (options: {
 
 	trapScroll(root, { covers: true })
 
+	// A picture that fails leaves the empty circle behind it rather than a broken image.
+	// Most start loading before they're added, so a failure can come before the listener can see it.
+	const blank = (img: HTMLImageElement) => img.removeAttribute("src")
+	const guard = (img: HTMLImageElement) => {
+		if (img.getAttribute("src") && img.complete && !img.naturalWidth) {
+			blank(img)
+		}
+	}
+
+	root.addEventListener("error", (ev) => ev.target instanceof HTMLImageElement && blank(ev.target), true)
+
+	new MutationObserver((records) => {
+		for (const record of records) {
+			for (const node of record.addedNodes) {
+				if (node instanceof HTMLImageElement) {
+					guard(node)
+				} else if (node instanceof Element) {
+					node.querySelectorAll("img").forEach(guard)
+				}
+			}
+		}
+	}).observe(root, { childList: true, subtree: true })
+
 	const subtitle = root.$req(".btr-activity-subtitle")
 	if (options.subtitleHref) {
 		const link = html`<a class="btr-activity-subtitle-link" href="${options.subtitleHref}">
@@ -117,6 +140,34 @@ export const openShell = (options: {
 
 		options.onTab(name, panels[name])
 	}
+
+	// Only the selected tab is in the tab order; arrows move between them.
+	tabs.$on("keydown", (ev: KeyboardEvent) => {
+		const buttons = tabs.$findAll<HTMLElement>("[data-tab]")
+		let current = 0
+
+		buttons.forEach((button, i) => {
+			if (button.getAttribute("aria-selected") === "true") {
+				current = i
+			}
+		})
+		const next =
+			ev.key === "ArrowRight"
+				? (current + 1) % buttons.length
+				: ev.key === "ArrowLeft"
+					? (current - 1 + buttons.length) % buttons.length
+					: ev.key === "Home"
+						? 0
+						: ev.key === "End"
+							? buttons.length - 1
+							: -1
+
+		if (next >= 0) {
+			ev.preventDefault()
+			selectTab(buttons[next].dataset.tab!)
+			buttons[next].focus()
+		}
+	})
 
 	const closers: Array<() => void> = []
 	const lifetime = new AbortController()
