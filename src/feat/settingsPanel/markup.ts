@@ -390,6 +390,32 @@ export const settingsMarkup = () =>
 							</button>
 						</div>
 
+						<div
+							class="btr-setting-row"
+							data-search="activity panel watched tracked timeline recent"
+						>
+							<div class="btr-setting-text">
+								<span class="btr-setting-label">Activity Panel</span>
+								<span class="btr-setting-desc"
+									>Everyone and everything you keep an eye on, and what they did</span
+								>
+							</div>
+							<button type="button" class="btr-settings-button btr-activity-open-panel">
+								Open
+							</button>
+						</div>
+
+						<heading>Checking</heading>
+						<p class="btr-exp-intro">
+							How often ReBTRoblox checks on the people, games and communities below. Faster
+							notices changes sooner but asks Roblox more often. Each one can also have its own
+							speed.
+						</p>
+						<div
+							class="btr-setting-card btr-activity-speed"
+							data-search="checking speed frequency often interval rate limit"
+						></div>
+
 						<heading>Watched People</heading>
 						<p class="btr-exp-intro">
 							ReBTRoblox checks on these people in the background. It records where they are,

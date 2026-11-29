@@ -11,32 +11,97 @@ export type WatchChecks = Record<number, UserChecks>
 /** The presence check is everyone's at once. */
 export type CheckTimes = UserChecks & { presence?: number }
 
-/** By Roblox's presence type (0 offline, 1 online, 2 in game); online people change more. */
-export const intervalsFor = (presence: number | null | undefined): Record<CheckKind, number> => {
+export const SPEEDS = [
+	{ key: "slowest", label: "Slowest", factor: 4 },
+	{ key: "slow", label: "Slow", factor: 2 },
+	{ key: "normal", label: "Normal", factor: 1 },
+	{ key: "fast", label: "Fast", factor: 1 / 2 },
+	{ key: "faster", label: "Faster", factor: 1 / 4 },
+	{ key: "fastest", label: "Fastest", factor: 1 / 8 },
+] as const
+
+export type SpeedKey = (typeof SPEEDS)[number]["key"]
+
+export const SPEED_KEYS: SpeedKey[] = SPEEDS.map((speed) => speed.key)
+
+export const DEFAULT_SPEED: SpeedKey = "normal"
+
+export const speedOf = (key: string | undefined): (typeof SPEEDS)[number] =>
+	SPEEDS.find((speed) => speed.key === key) ?? SPEEDS.find((speed) => speed.key === DEFAULT_SPEED)!
+
+export type Watchable = "user" | "game" | "group"
+
+/** Speeds set for one person, game or community, by `${kind}:${id}`. */
+export type SpeedOverrides = Record<string, SpeedKey>
+
+export const parseOverrides = (json: string): SpeedOverrides => {
+	try {
+		const parsed: unknown = JSON.parse(json || "{}")
+
+		if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+			return {}
+		}
+
+		return Object.fromEntries(
+			Object.entries(parsed).filter((entry): entry is [string, SpeedKey] =>
+				SPEED_KEYS.includes(entry[1] as SpeedKey),
+			),
+		)
+	} catch {
+		return {}
+	}
+}
+
+export const overrideKey = (kind: Watchable, id: number) => `${kind}:${id}`
+
+export const factorFor = (
+	kind: Watchable,
+	id: number,
+	globalSpeed: string,
+	overrides: SpeedOverrides,
+): number => speedOf(overrides[overrideKey(kind, id)] ?? globalSpeed).factor
+
+const MINUTE = 60e3
+
+/** At Normal, by Roblox's presence type (0 offline, 1 online, 2 in game); online people change more. */
+export const intervalsFor = (presence: number | null | undefined, factor = 1): Record<CheckKind, number> => {
 	const online = !!presence
 	const playing = presence === 2
 
 	return {
-		friends: (online ? 20 : 60) * 60e3,
-		profile: 4 * 60 * 60e3,
-		badges: (playing ? 10 : online ? 30 : 60) * 60e3,
-		favorites: (online ? 2 : 4) * 60 * 60e3,
-		follows: (online ? 1 : 2) * 60 * 60e3,
+		friends: (online ? 10 : 30) * MINUTE * factor,
+		profile: 2 * 60 * MINUTE * factor,
+		badges: (playing ? 5 : online ? 15 : 30) * MINUTE * factor,
+		favorites: (online ? 60 : 120) * MINUTE * factor,
+		follows: (online ? 30 : 60) * MINUTE * factor,
 	}
 }
+
+export const TRACKED_INTERVALS = {
+	game: 5 * MINUTE,
+	group: 20 * MINUTE,
+	groupGames: 2 * 60 * MINUTE,
+}
+
+// Everyone at once, so these follow the global speed only, within limits.
+export const PRESENCE_EVERY = 2 * MINUTE
+export const QUICK_EVERY = 5 * MINUTE
+export const sharedInterval = (base: number, globalFactor: number) =>
+	Math.min(base * 2, Math.max(MINUTE, base * globalFactor))
 
 /** Overdue by how many of their intervals have passed. */
 export const mostOverdue = (
 	userIds: number[],
 	due: WatchChecks,
 	presenceOf: (userId: number) => number | null | undefined,
+	factorOf: (userId: number) => number,
 	now: number,
 	limit: number,
 ): Array<{ userId: number; kind: CheckKind }> => {
 	const overdue: Array<{ userId: number; kind: CheckKind; by: number }> = []
 
 	for (const userId of userIds) {
-		const intervals = intervalsFor(presenceOf(userId))
+		const intervals = intervalsFor(presenceOf(userId), factorOf(userId))
 
 		for (const kind of CHECK_KINDS) {
 			const by = (now - (due[userId]?.[kind] ?? 0)) / intervals[kind]
@@ -51,4 +116,86 @@ export const mostOverdue = (
 		.toSorted((a, b) => b.by - a.by)
 		.slice(0, limit)
 		.map(({ userId, kind }) => ({ userId, kind }))
+}
+
+// Rough requests each check makes, for the estimate only.
+const REQUESTS: Record<CheckKind, number> = {
+	friends: 2,
+	profile: 3,
+	badges: 1.5,
+	favorites: 15,
+	follows: 6,
+}
+const GAME_REQUESTS = 2
+const GROUP_REQUESTS = 2
+const GROUP_GAMES_REQUESTS = 1
+// Users, avatars and presence go a hundred at a time.
+const PER_BATCH = 100
+const GAMES_PER_BATCH = 50
+
+export const MIN_CHECKS_PER_TICK = 3
+export const MAX_CHECKS_PER_TICK = 20
+
+/** How many checks a minute's tick may run, so faster speeds aren't held back by a fixed cap. */
+export const checksPerTick = (checksPerMinute: number) =>
+	Math.min(MAX_CHECKS_PER_TICK, Math.max(MIN_CHECKS_PER_TICK, Math.ceil(checksPerMinute * 1.25)))
+
+export interface LoadInput {
+	userFactors: number[]
+	gameFactors: number[]
+	groupFactors: number[]
+	globalFactor: number
+}
+
+export interface Load {
+	requestsPerMinute: number
+	checksPerMinute: number
+	/** Over what one tick can run, so checks fall behind what was set. */
+	behind: boolean
+	level: 0 | 1 | 2 | 3
+}
+
+// Requests a minute where each level starts.
+export const LOAD_LEVELS = [0, 12, 30, 60] as const
+
+/** Assumes everyone is online but not playing, a middle case. */
+export const estimateLoad = ({ userFactors, gameFactors, groupFactors, globalFactor }: LoadInput): Load => {
+	let requests = 0
+	let checks = 0
+
+	for (const factor of userFactors) {
+		const intervals = intervalsFor(1, factor)
+
+		for (const kind of CHECK_KINDS) {
+			const perMinute = MINUTE / intervals[kind]
+			checks += perMinute
+			requests += perMinute * REQUESTS[kind]
+		}
+	}
+
+	if (userFactors.length) {
+		const batches = Math.ceil(userFactors.length / PER_BATCH)
+		requests += (batches * MINUTE) / sharedInterval(PRESENCE_EVERY, globalFactor)
+		requests += (2 * batches * MINUTE) / sharedInterval(QUICK_EVERY, globalFactor)
+	}
+
+	// Games due together share their requests.
+	for (const factor of new Set(gameFactors)) {
+		const batches = Math.ceil(gameFactors.filter((other) => other === factor).length / GAMES_PER_BATCH)
+		requests += (batches * GAME_REQUESTS * MINUTE) / (TRACKED_INTERVALS.game * factor)
+	}
+
+	for (const factor of groupFactors) {
+		requests += (GROUP_REQUESTS * MINUTE) / (TRACKED_INTERVALS.group * factor)
+		requests += (GROUP_GAMES_REQUESTS * MINUTE) / (TRACKED_INTERVALS.groupGames * factor)
+	}
+
+	const level = LOAD_LEVELS.findLastIndex((from) => requests >= from) as Load["level"]
+
+	return {
+		requestsPerMinute: requests,
+		checksPerMinute: checks,
+		behind: checks * 1.25 > MAX_CHECKS_PER_TICK,
+		level,
+	}
 }

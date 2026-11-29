@@ -1,5 +1,6 @@
 import { html } from "@/core/html"
 import { trapScroll } from "@/core/dom"
+import { selectUpgrader } from "@/feat/settingsPanel/select"
 
 export interface Shell {
 	root: HTMLElement
@@ -9,6 +10,10 @@ export interface Shell {
 	action: HTMLButtonElement
 	selectTab: (name: string) => void
 	onClose: (fn: () => void) => void
+	/** Aborts when the shell closes. */
+	signal: AbortSignal
+	/** Gives a select in the shell the settings panel's dropdown. */
+	upgradeSelect: (select: HTMLSelectElement) => void
 }
 
 interface Open {
@@ -114,6 +119,9 @@ export const openShell = (options: {
 	}
 
 	const closers: Array<() => void> = []
+	const lifetime = new AbortController()
+	closers.push(() => lifetime.abort())
+	const upgradeSelect = selectUpgrader(root, body, lifetime.signal)
 
 	const close = () => {
 		if (stack.at(-1)?.root !== root) {
@@ -138,7 +146,8 @@ export const openShell = (options: {
 	}
 
 	const onKey = (ev: KeyboardEvent) => {
-		if (ev.key === "Escape" && stack.at(-1)?.root === root) {
+		// Handled already when it closed an open dropdown.
+		if (ev.key === "Escape" && stack.at(-1)?.root === root && !ev.defaultPrevented) {
 			ev.stopPropagation()
 			close()
 		}
@@ -175,5 +184,7 @@ export const openShell = (options: {
 		action: root.$req<HTMLButtonElement>(".btr-activity-watch"),
 		selectTab,
 		onClose: (fn) => closers.push(fn),
+		signal: lifetime.signal,
+		upgradeSelect,
 	}
 }

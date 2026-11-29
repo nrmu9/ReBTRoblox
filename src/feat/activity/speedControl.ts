@@ -1,0 +1,199 @@
+import { html } from "@/core/html"
+import {
+	intervalsFor,
+	PRESENCE_EVERY,
+	sharedInterval,
+	SPEEDS,
+	speedOf,
+	type Load,
+	type SpeedKey,
+	type Watchable,
+} from "@/feat/activity/schedule"
+import {
+	currentLoad,
+	globalFactor,
+	globalSpeed,
+	onSpeedsChange,
+	ownSpeed,
+	setGlobalSpeed,
+	setOwnSpeed,
+} from "@/feat/activity/speeds"
+
+const LEVELS = [
+	{ name: "Light", note: "" },
+	{ name: "Moderate", note: "" },
+	{
+		name: "Heavy",
+		note: "Roblox may now and then ask ReBTRoblox to slow down. It waits as long as Roblox says, then carries on.",
+	},
+	{
+		name: "Very heavy",
+		note: "Expect Roblox to slow you down often, which can also make Roblox pages slower for you. Try a slower speed, or slower speeds for some people.",
+	},
+] as const
+
+const BEHIND = "That's more than ReBTRoblox runs in a minute, so some checks will come later than set."
+
+const span = (ms: number) => {
+	const minutes = Math.round(ms / 60e3)
+
+	if (minutes < 60) {
+		return `${minutes} min`
+	}
+
+	const hours = minutes / 60
+	return Number.isInteger(hours) ? `${hours} h` : `${hours.toFixed(1)} h`
+}
+
+const range = (low: number, high: number) =>
+	span(low) === span(high) ? span(low) : `${span(low)} to ${span(high)}`
+
+/** What a speed means, in the checks people notice most. */
+const describe = (factor: number) => {
+	const playing = intervalsFor(2, factor)
+	const offline = intervalsFor(0, factor)
+	const online = intervalsFor(1, factor)
+
+	return (
+		`Who's online every ${span(sharedInterval(PRESENCE_EVERY, globalFactor()))}, ` +
+		`friends every ${range(online.friends, offline.friends)}, ` +
+		`badges every ${range(playing.badges, offline.badges)}, ` +
+		`followers every ${range(online.follows, offline.follows)}`
+	)
+}
+
+const loadText = (load: Load) => {
+	const perMinute = load.requestsPerMinute
+	const amount = perMinute < 1 ? "Under 1 request" : `About ${Math.round(perMinute)} requests`
+	return `${amount} a minute to Roblox · ${LEVELS[load.level].name}`
+}
+
+/** The load line and its warning, kept current. */
+export const loadMeter = (signal: AbortSignal) => {
+	const meter = html`<div class="btr-speed-load" role="status">
+		<span class="btr-speed-dot" aria-hidden="true"></span>
+		<span class="btr-speed-load-text"></span>
+		<p class="btr-speed-warning"></p>
+	</div>`
+
+	const update = () => {
+		const load = currentLoad()
+		const notes = [LEVELS[load.level].note, load.behind ? BEHIND : ""].filter(Boolean)
+
+		meter.dataset.level = String(load.level)
+		meter.$req(".btr-speed-load-text").textContent = loadText(load)
+		meter.$req(".btr-speed-warning").textContent = notes.join(" ")
+		meter.$req(".btr-speed-warning").hidden = !notes.length
+	}
+
+	const stop = onSpeedsChange(update)
+	signal.addEventListener("abort", stop, { once: true })
+	update()
+
+	return meter
+}
+
+/** The speed everything follows unless set on its own. */
+export const globalSpeedControl = (signal: AbortSignal) => {
+	const control = html`<div class="btr-speed">
+		<div class="btr-speed-head">
+			<span class="btr-setting-label">Checking Speed</span>
+			<span class="btr-speed-value"></span>
+		</div>
+		<input
+			type="range"
+			class="btr-speed-range"
+			min="0"
+			max="${String(SPEEDS.length - 1)}"
+			step="1"
+			aria-label="Checking speed"
+		/>
+		<div class="btr-speed-ticks" aria-hidden="true"></div>
+		<span class="btr-setting-desc btr-speed-desc"></span>
+	</div>`
+
+	const input = control.$req<HTMLInputElement>(".btr-speed-range")
+	const ticks = control.$req(".btr-speed-ticks")
+
+	for (const [index, speed] of SPEEDS.entries()) {
+		const tick = html<HTMLButtonElement>`<button type="button" tabindex="-1">${speed.label}</button>`
+		tick.$on("click", () => setGlobalSpeed(SPEEDS[index].key))
+		ticks.append(tick)
+	}
+
+	const show = (index: number) => {
+		const speed = SPEEDS[index]
+		input.value = String(index)
+		input.style.setProperty("--btr-speed-fill", `${(index / (SPEEDS.length - 1)) * 100}%`)
+		control.$req(".btr-speed-value").textContent = speed.label
+		control.$req(".btr-speed-desc").textContent = describe(speed.factor)
+		ticks
+			.querySelectorAll("button")
+			.forEach((tick, i) => tick.toggleAttribute("data-current", i === index))
+	}
+
+	const indexOf = (key: SpeedKey) => SPEEDS.findIndex((speed) => speed.key === key)
+
+	// Dragging only previews; the setting is written once it's let go.
+	input.$on("input", () => show(Number(input.value)))
+	input.$on("change", () => setGlobalSpeed(SPEEDS[Number(input.value)].key))
+
+	const stop = onSpeedsChange(() => show(indexOf(globalSpeed())))
+	signal.addEventListener("abort", stop, { once: true })
+	show(indexOf(globalSpeed()))
+
+	control.append(loadMeter(signal))
+	return control
+}
+
+/** The global speed as a select, for places too small for the slider. */
+export const globalSpeedSelect = (signal: AbortSignal) => {
+	const select = html<HTMLSelectElement>`<select aria-label="Checking speed for everyone"></select>`
+	const wrap = html`<span class="btr-select btr-speed-global"></span>`
+	wrap.append(select)
+	select.append(
+		...SPEEDS.map(
+			(speed) => html<HTMLOptionElement>`<option value="${speed.key}">${speed.label}</option>`,
+		),
+	)
+
+	select.$on("change", () => setGlobalSpeed(select.value as SpeedKey))
+
+	const stop = onSpeedsChange(() => (select.value = globalSpeed()))
+	signal.addEventListener("abort", stop, { once: true })
+	select.value = globalSpeed()
+
+	return wrap
+}
+
+/** A select for one person, game or community; upgrade it to the panel's dropdown after adding it. */
+export const ownSpeedSelect = (kind: Watchable, id: number, signal: AbortSignal) => {
+	const select = html<HTMLSelectElement>`<select
+		class="btr-speed-select"
+		aria-label="Checking speed"
+	></select>`
+	const wrap = html`<span class="btr-select btr-speed-own"></span>`
+	wrap.append(select)
+
+	const fill = () => {
+		const own = ownSpeed(kind, id)
+		const options = [
+			html<HTMLOptionElement>`<option value="">Default (${speedOf(globalSpeed()).label})</option>`,
+			...SPEEDS.map(
+				(speed) => html<HTMLOptionElement>`<option value="${speed.key}">${speed.label}</option>`,
+			),
+		]
+
+		select.replaceChildren(...options)
+		select.value = own ?? ""
+		wrap.toggleAttribute("data-own", !!own)
+	}
+
+	select.$on("change", () => setOwnSpeed(kind, id, (select.value || null) as SpeedKey | null))
+
+	const stop = onSpeedsChange(fill)
+	signal.addEventListener("abort", stop, { once: true })
+	fill()
+
+	return wrap
+}

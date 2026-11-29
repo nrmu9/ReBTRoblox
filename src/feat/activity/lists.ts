@@ -1,5 +1,6 @@
 import { isId } from "@/core/pageInput"
 import { SETTINGS } from "@/feat/settings"
+import { overrideKey, parseOverrides } from "@/feat/activity/schedule"
 
 export const LIST_SETTINGS = {
 	watched: "profile.watchedUsers",
@@ -22,7 +23,17 @@ export const listIds = (list: ListName): number[] => idsAt(LIST_SETTINGS[list])
 
 export const onList = (list: ListName, id: number): boolean => listIds(list).includes(id)
 
+const SPEED_KIND = { watched: "user", game: "game", group: "group" } as const
+
 export const setOnList = (list: ListName, id: number, on: boolean): void => {
 	const ids = listIds(list).filter((other) => other !== id)
 	SETTINGS.set(LIST_SETTINGS[list], JSON.stringify(on ? [...ids, id] : ids))
+
+	const speeds = parseOverrides(SETTINGS.get("profile.checkSpeeds"))
+	const key = overrideKey(SPEED_KIND[list], id)
+
+	if (!on && key in speeds) {
+		delete speeds[key]
+		SETTINGS.set("profile.checkSpeeds", Object.keys(speeds).length ? JSON.stringify(speeds) : "")
+	}
 }

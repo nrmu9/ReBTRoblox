@@ -1205,8 +1205,9 @@ div.btr-setting-text {
 	display: flex;
 	flex-direction: column;
 
-	width: min(520px, 100%);
-	max-height: min(680px, 100%);
+	width: min(880px, 100%);
+	/* Fixed, so switching tabs doesn't resize it. */
+	height: min(780px, 100%);
 	overflow: hidden;
 
 	background: var(--btr-surface);
@@ -2757,6 +2758,242 @@ div.btr-setting-text {
 	&:first-child {
 		margin-top: 4px;
 	}
+}
+
+.btr-activity-header .btr-activity-settings {
+	margin-left: auto;
+}
+
+.btr-activity-header .btr-activity-settings + .btr-activity-close {
+	margin-left: -12px;
+}
+
+/* Checking speed */
+
+.btr-speed-load {
+	--btr-level: #02b757;
+	display: grid;
+	grid-template-columns: auto 1fr;
+	align-items: center;
+	column-gap: 8px;
+	color: var(--btr-content);
+	font-size: 13px;
+
+	&[data-level="1"] {
+		--btr-level: #e0a800;
+	}
+
+	&[data-level="2"] {
+		--btr-level: #f68802;
+	}
+
+	&[data-level="3"] {
+		--btr-level: var(--btr-alert-content);
+	}
+}
+
+.btr-speed-dot {
+	width: 10px;
+	height: 10px;
+	background: var(--btr-level);
+	border-radius: 50%;
+	box-shadow: 0 0 0 3px color-mix(in srgb, var(--btr-level) 22%, transparent);
+}
+
+.btr-speed-warning {
+	grid-column: 1 / -1;
+	margin: 8px 0 0;
+	padding: 8px 12px;
+	background: color-mix(in srgb, var(--btr-level) 12%, transparent);
+	border-left: 3px solid var(--btr-level);
+	border-radius: 4px 8px 8px 4px;
+	color: var(--btr-content-emphasis);
+	font-size: 13px;
+	line-height: 18px;
+
+	&[hidden] {
+		display: none;
+	}
+}
+
+.btr-speed {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	padding: 16px;
+
+	.btr-speed-load {
+		margin-top: 4px;
+	}
+}
+
+.btr-speed-head {
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 12px;
+}
+
+.btr-speed-value {
+	color: var(--btr-content-emphasis);
+	font-size: 14px;
+	font-weight: 700;
+}
+
+.btr-speed-range {
+	--btr-speed-fill: 50%;
+	width: 100%;
+	height: 24px;
+	margin: 0;
+	background: none;
+	cursor: pointer;
+	appearance: none;
+
+	&::-webkit-slider-runnable-track {
+		height: 4px;
+		background: linear-gradient(
+			to right,
+			var(--btr-content-emphasis) var(--btr-speed-fill),
+			var(--btr-standard) var(--btr-speed-fill)
+		);
+		border-radius: 2px;
+	}
+
+	&::-moz-range-track {
+		height: 4px;
+		background: var(--btr-standard);
+		border-radius: 2px;
+	}
+
+	&::-moz-range-progress {
+		height: 4px;
+		background: var(--btr-content-emphasis);
+		border-radius: 2px;
+	}
+
+	&::-webkit-slider-thumb {
+		width: 18px;
+		height: 18px;
+		margin-top: -7px;
+		background: var(--btr-surface);
+		border: 2px solid var(--btr-content-emphasis);
+		border-radius: 50%;
+		appearance: none;
+	}
+
+	&::-moz-range-thumb {
+		width: 14px;
+		height: 14px;
+		background: var(--btr-surface);
+		border: 2px solid var(--btr-content-emphasis);
+		border-radius: 50%;
+	}
+
+	&:focus-visible {
+		outline: 2px solid var(--btr-focus, #335fff);
+		outline-offset: 4px;
+		border-radius: 4px;
+	}
+}
+
+.btr-speed-ticks {
+	display: flex;
+	justify-content: space-between;
+	margin-top: -4px;
+
+	button {
+		width: 0;
+		padding: 0;
+		overflow: visible;
+		background: none;
+		border: none;
+		color: var(--btr-content-muted);
+		font: inherit;
+		font-size: 12px;
+		white-space: nowrap;
+		cursor: pointer;
+		display: flex;
+		justify-content: center;
+
+		&:first-child {
+			justify-content: flex-start;
+		}
+
+		&:last-child {
+			justify-content: flex-end;
+		}
+
+		&:hover,
+		&[data-current] {
+			color: var(--btr-content-emphasis);
+		}
+
+		&[data-current] {
+			font-weight: 700;
+		}
+	}
+}
+
+.btr-speed-desc {
+	margin-top: 4px;
+}
+
+.btr-speed-own {
+	flex: none;
+	width: 168px;
+
+	.btr-dropdown {
+		height: 32px;
+		padding: 0 10px 0 12px;
+		font-size: 13px;
+	}
+
+	&:not([data-own]) .btr-dropdown-label {
+		color: var(--btr-content-muted);
+	}
+}
+
+.btr-panel-checking {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px 16px;
+	margin-bottom: 12px;
+	padding: 12px 16px;
+	background: var(--btr-surface-raised);
+	border-radius: 12px;
+
+	.btr-speed-load {
+		flex: 1 1 260px;
+		justify-items: start;
+	}
+}
+
+.btr-panel-checking-speed {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+}
+
+.btr-panel-checking-label {
+	color: var(--btr-content-emphasis);
+	font-size: 14px;
+	font-weight: 600;
+}
+
+.btr-speed-global {
+	width: 140px;
+
+	.btr-dropdown {
+		height: 32px;
+		padding: 0 10px 0 12px;
+		font-size: 13px;
+	}
+}
+
+.btr-panel-row .btr-speed-own {
+	margin-left: auto;
 }
 
 .btr-settings-nav-editor {

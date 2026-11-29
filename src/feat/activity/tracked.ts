@@ -14,12 +14,11 @@ import {
 	type ActivityEvent,
 } from "@/feat/activity/store"
 import { SETTINGS } from "@/feat/settings"
+import { TRACKED_INTERVALS } from "@/feat/activity/schedule"
+import { factorOf } from "@/feat/activity/speeds"
+import { heldUntil, turnedAwayCount } from "@/core/rateLimit"
 
 // Checked from the background with read requests only; counts are kept as samples.
-
-const GAMES_EVERY = 15 * 60e3
-const GROUPS_EVERY = 60 * 60e3
-const GROUP_GAMES_EVERY = 4 * 60 * 60e3
 
 type NewEvent = Omit<ActivityEvent, "id">
 
@@ -221,7 +220,7 @@ const tick = async () => {
 	const games = listIds("game")
 	const groups = listIds("group")
 
-	if (running || (!games.length && !groups.length)) {
+	if (running || (!games.length && !groups.length) || heldUntil() > Date.now()) {
 		return
 	}
 
@@ -230,21 +229,51 @@ const tick = async () => {
 	try {
 		const due = (await getState<Record<string, number>>("trackChecks")) ?? {}
 		const now = Date.now()
+		const isDue = (key: string, every: number) => now - (due[key] ?? 0) >= every
+		const turnedAway = turnedAwayCount()
+		const ran: Array<[string, number | undefined]> = []
 
-		if (games.length && now - (due.games ?? 0) >= GAMES_EVERY) {
-			due.games = now
-			await checkGames(games)
+		const mark = (key: string) => {
+			ran.push([key, due[key]])
+			due[key] = now
+		}
+
+		// Due games still go together, a batch at a time.
+		const dueGames = games.filter((id) =>
+			isDue(`game:${id}`, TRACKED_INTERVALS.game * factorOf("game", id)),
+		)
+
+		if (dueGames.length) {
+			dueGames.forEach((id) => mark(`game:${id}`))
+			await checkGames(dueGames)
 		}
 
 		for (const groupId of groups) {
-			if (now - (due[`group:${groupId}`] ?? 0) >= GROUPS_EVERY) {
-				due[`group:${groupId}`] = now
+			if (turnedAwayCount() !== turnedAway) {
+				break
+			}
+
+			const factor = factorOf("group", groupId)
+
+			if (isDue(`group:${groupId}`, TRACKED_INTERVALS.group * factor)) {
+				mark(`group:${groupId}`)
 				await checkGroup(groupId)
 			}
 
-			if (now - (due[`groupGames:${groupId}`] ?? 0) >= GROUP_GAMES_EVERY) {
-				due[`groupGames:${groupId}`] = now
+			if (isDue(`groupGames:${groupId}`, TRACKED_INTERVALS.groupGames * factor)) {
+				mark(`groupGames:${groupId}`)
 				await checkGroupGames(groupId)
+			}
+		}
+
+		// Turned away: what ran stays due for after the hold.
+		if (turnedAwayCount() !== turnedAway) {
+			for (const [key, previous] of ran) {
+				if (previous === undefined) {
+					delete due[key]
+				} else {
+					due[key] = previous
+				}
 			}
 		}
 
@@ -276,6 +305,7 @@ export const forceTrackedCheck = async (kind: "game" | "group", id: number): Pro
 		const due = (await getState<Record<string, number>>("trackChecks")) ?? {}
 
 		if (kind === "game") {
+			due[`game:${id}`] = Date.now()
 			await checkGames([id])
 		} else {
 			due[`group:${id}`] = Date.now()

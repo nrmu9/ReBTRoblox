@@ -178,6 +178,12 @@ export const DEFAULT_SETTINGS = {
 		// JSON lists of the universe and community ids being tracked
 		trackedGames: { value: "", hidden: true, private: true },
 		trackedGroups: { value: "", hidden: true, private: true },
+		checkSpeed: {
+			value: "normal",
+			validValues: ["slowest", "slow", "normal", "fast", "faster", "fastest"],
+		},
+		// JSON map of `${kind}:${id}` to a speed, for anything not at checkSpeed.
+		checkSpeeds: { value: "", hidden: true, private: true },
 		activityLimit: { value: "250", validValues: ["100", "250", "500", "1000", "2000", "0"] },
 		mutualCommunities: { value: true },
 		instantJoin: { value: true },

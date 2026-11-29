@@ -27,16 +27,23 @@ import {
 	wearingDiff,
 	type ProfileSnapshot,
 } from "@/feat/activity/diff"
-import { CHECK_KINDS, mostOverdue, type CheckKind, type WatchChecks } from "@/feat/activity/schedule"
+import {
+	CHECK_KINDS,
+	checksPerTick,
+	intervalsFor,
+	mostOverdue,
+	PRESENCE_EVERY,
+	QUICK_EVERY,
+	sharedInterval,
+	type CheckKind,
+	type WatchChecks,
+} from "@/feat/activity/schedule"
+import { currentLoad, factorOf, globalFactor } from "@/feat/activity/speeds"
+import { heldUntil, turnedAwayCount } from "@/core/rateLimit"
 
-const PRESENCE_EVERY = 2 * 60e3
-// Names and avatars of everyone at once, in two requests.
-const QUICK_EVERY = 5 * 60e3
-const FOLLOWS_EVERY = 2 * 60 * 60e3
 // Opening someone's profile or activity runs any check older than this.
 const REFRESH_OLDER = 10 * 60e3
 const REFRESH_FAVORITES_OLDER = 60 * 60e3
-const CHECKS_PER_TICK = 3
 
 // Longer followers lists only have their top checked; reading them whole is too much.
 const FULL_FOLLOW_LIST = 1000
@@ -496,10 +503,41 @@ const exclusive = (run: () => Promise<void>) =>
 
 const askPresence = async (ids: number[]) => recordPresences(await getPresences(ids))
 
+/** False if Roblox turned it away; it then stays due, to run again once the hold is over. */
+const runCheck = async (due: WatchChecks, userId: number, kind: CheckKind) => {
+	const checks = (due[userId] ??= {})
+	const previous = checks[kind]
+	const turnedAway = turnedAwayCount()
+
+	checks[kind] = Date.now()
+	await CHECKS[kind](userId)
+
+	if (turnedAwayCount() === turnedAway) {
+		return true
+	}
+
+	if (previous === undefined) {
+		delete checks[kind]
+	} else {
+		checks[kind] = previous
+	}
+
+	return false
+}
+
+const waitOutHold = async () => {
+	const wait = heldUntil() - Date.now()
+
+	if (wait > 0) {
+		await delay(wait)
+	}
+}
+
 const tick = async () => {
 	const watched = listIds("watched")
 
-	if (busy || !SETTINGS.get("profile.lastSeen")) {
+	// Cooling off until Roblox's hold ends.
+	if (busy || !SETTINGS.get("profile.lastSeen") || heldUntil() > Date.now()) {
 		return
 	}
 
@@ -509,7 +547,10 @@ const tick = async () => {
 		// You too, so your own playtime and recent servers are known.
 		const presenceOf = [...new Set([...watched, ...(ownUserId ? [ownUserId] : [])])]
 
-		if (presenceOf.length && Date.now() - lastPresence >= PRESENCE_EVERY) {
+		if (
+			presenceOf.length &&
+			Date.now() - lastPresence >= sharedInterval(PRESENCE_EVERY, globalFactor())
+		) {
 			lastPresence = Date.now()
 
 			// Friends' presence comes live while connected, so only the rest are asked for.
@@ -525,7 +566,7 @@ const tick = async () => {
 
 		const due = (await getState<WatchChecks>("watchChecks")) ?? {}
 
-		if (watched.length && Date.now() - lastQuick >= QUICK_EVERY) {
+		if (watched.length && Date.now() - lastQuick >= sharedInterval(QUICK_EVERY, globalFactor())) {
 			lastQuick = Date.now()
 
 			for (const userId of await quickCheck(watched)) {
@@ -534,24 +575,27 @@ const tick = async () => {
 			}
 		}
 
+		let allowed = true
+
 		for (const { userId, kind } of mostOverdue(
 			watched,
 			due,
 			latestPresence,
+			(userId) => factorOf("user", userId),
 			Date.now(),
-			CHECKS_PER_TICK,
+			checksPerTick(currentLoad().checksPerMinute),
 		)) {
-			;(due[userId] ??= {})[kind] = Date.now()
-			await CHECKS[kind](userId)
+			if (!(allowed = await runCheck(due, userId, kind))) {
+				break
+			}
 		}
 
 		// Your own followers too, with the friend log, so unfollows show up.
-		if (ownUserId && SETTINGS.get("profile.friendLog") && !watched.includes(ownUserId)) {
-			const checks = (due[ownUserId] ??= {})
+		if (allowed && ownUserId && SETTINGS.get("profile.friendLog") && !watched.includes(ownUserId)) {
+			const every = intervalsFor(1, globalFactor()).follows
 
-			if (Date.now() - (checks.follows ?? 0) >= FOLLOWS_EVERY) {
-				checks.follows = Date.now()
-				await checkFollows(ownUserId)
+			if (Date.now() - (due[ownUserId]?.follows ?? 0) >= every) {
+				await runCheck(due, ownUserId, "follows")
 			}
 		}
 
@@ -581,9 +625,8 @@ const refresh = async (userId: number) => {
 		for (const kind of CHECK_KINDS) {
 			const older = kind === "favorites" ? REFRESH_FAVORITES_OLDER : REFRESH_OLDER
 
-			if (Date.now() - (checks[kind] ?? 0) >= older) {
-				checks[kind] = Date.now()
-				await CHECKS[kind](userId)
+			if (Date.now() - (checks[kind] ?? 0) >= older && !(await runCheck(due, userId, kind))) {
+				break
 			}
 		}
 
@@ -610,12 +653,14 @@ const forceUser = (userId: number) =>
 		await askPresence([userId])
 
 		const due = (await getState<WatchChecks>("watchChecks")) ?? {}
-		const checks = (due[userId] ??= {})
 		const kinds = userId === ownUserId ? (["follows"] as const) : CHECK_KINDS
 
 		for (const kind of kinds) {
-			checks[kind] = Date.now()
-			await CHECKS[kind](userId)
+			if (!(await runCheck(due, userId, kind))) {
+				await waitOutHold()
+				await runCheck(due, userId, kind)
+			}
+
 			await pause()
 		}
 
@@ -634,6 +679,7 @@ const forceAll = async () => {
 	try {
 		for (let i = 0; i < targets.length; i++) {
 			await saveProgress({ done: i, total: targets.length, running: true })
+			await waitOutHold()
 
 			const target = targets[i] as { kind: "user" | "game" | "group"; id: number }
 			lastForced.set(`${target.kind}:${target.id}`, Date.now())

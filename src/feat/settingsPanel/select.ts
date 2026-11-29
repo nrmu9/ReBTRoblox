@@ -3,10 +3,11 @@ import { trapScroll } from "@/core/dom"
 import type { SettingsModalState } from "@/feat/settingsPanel/state"
 
 // The hidden native select stays the one place the value lives; the menu mirrors it.
-export const upgradeSelects = (state: SettingsModalState) => {
-	const modal: HTMLElement = state.settingsDiv
-	const body: HTMLElement = modal.$req(".btr-settings-body")
-
+export const selectUpgrader = (
+	modal: HTMLElement,
+	body: HTMLElement,
+	signal: AbortSignal = new AbortController().signal,
+): ((select: HTMLSelectElement) => void) => {
 	const menu = html`<div class="btr-dropdown-menu" role="listbox" tabindex="-1" hidden></div>`
 	trapScroll(menu)
 	modal.append(menu)
@@ -162,7 +163,7 @@ export const upgradeSelects = (state: SettingsModalState) => {
 				ev.stopPropagation()
 			}
 		},
-		true,
+		{ capture: true, signal },
 	)
 
 	document.addEventListener(
@@ -172,11 +173,11 @@ export const upgradeSelects = (state: SettingsModalState) => {
 				close()
 			}
 		},
-		true,
+		{ capture: true, signal },
 	)
 
-	body.addEventListener("scroll", () => close(), { passive: true })
-	window.addEventListener("resize", () => close())
+	body.addEventListener("scroll", () => close(), { passive: true, signal })
+	window.addEventListener("resize", () => close(), { signal })
 
 	const nativeValue = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!
 
@@ -238,6 +239,13 @@ export const upgradeSelects = (state: SettingsModalState) => {
 
 		refresh()
 	}
+
+	return upgradeSelect
+}
+
+export const upgradeSelects = (state: SettingsModalState) => {
+	const modal: HTMLElement = state.settingsDiv
+	const upgradeSelect = selectUpgrader(modal, modal.$req(".btr-settings-body"))
 
 	for (const select of modal.$findAll<HTMLSelectElement>(".btr-select select")) {
 		upgradeSelect(select)

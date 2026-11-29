@@ -9,6 +9,8 @@ import { clearActivityBefore, exportActivity, formatBytes, getActivityUsage } fr
 import { setupImport } from "@/feat/settingsPanel/backup"
 import { confirmClick } from "@/feat/settingsPanel/rows"
 import type { SettingsModalState } from "@/feat/settingsPanel/state"
+import { globalSpeedControl, ownSpeedSelect } from "@/feat/activity/speedControl"
+import type { Watchable } from "@/feat/activity/schedule"
 
 export const setupStoredActivity = (modal: SettingsModalState) => {
 	const page: HTMLElement = modal.contentDivs.activity
@@ -44,6 +46,28 @@ export const setupStoredActivity = (modal: SettingsModalState) => {
 				: "Nearly full. Recording stops once it reaches the limit."
 	}
 
+	page.$req(".btr-activity-speed").append(globalSpeedControl(new AbortController().signal))
+
+	page.$req(".btr-activity-open-panel").$on("click", () => {
+		void import("@/feat/activity/panel").then(({ openActivityPanel }) =>
+			openActivityPanel(loggedInUser > 0 ? loggedInUser : null),
+		)
+	})
+
+	// Rows are rebuilt on every list change, so each build's pickers stop listening with it.
+	const pickers = { watched: new AbortController(), tracked: new AbortController() }
+
+	const speedPicker = (list: keyof typeof pickers, kind: Watchable, id: number) => {
+		const picker = ownSpeedSelect(kind, id, pickers[list].signal)
+		modal.upgradeSelect?.(picker.$req("select"))
+		return picker
+	}
+
+	const rebuilding = (list: keyof typeof pickers) => {
+		pickers[list].abort()
+		pickers[list] = new AbortController()
+	}
+
 	const watchedCard = page.$req(".btr-activity-watched")
 
 	const refreshWatched = async () => {
@@ -63,6 +87,7 @@ export const setupStoredActivity = (modal: SettingsModalState) => {
 		}
 
 		const names = await userNames(ids)
+		rebuilding("watched")
 
 		watchedCard.replaceChildren(
 			...ids.map((id) => {
@@ -82,6 +107,7 @@ export const setupStoredActivity = (modal: SettingsModalState) => {
 					void openActivity(id, user ? `@${user.name}` : `User ${id}`, () => false)
 				})
 				row.$req("button:last-child").$on("click", () => setOnList("watched", id, false))
+				row.$req(".btr-setting-text").after(speedPicker("watched", "user", id))
 				return row
 			}),
 		)
@@ -154,9 +180,11 @@ export const setupStoredActivity = (modal: SettingsModalState) => {
 
 			element.$req(".btr-activity-view").$on("click", () => openTracked(kind, id, name, known?.href))
 			element.$req("button:last-child").$on("click", () => setOnList(kind, id, false))
+			element.$req(".btr-setting-text").after(speedPicker("tracked", kind, id))
 			return element
 		}
 
+		rebuilding("tracked")
 		trackedCard.replaceChildren(
 			...games.map((id) => row("game", id)),
 			...groups.map((id) => row("group", id)),

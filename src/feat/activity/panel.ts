@@ -9,7 +9,8 @@ import { openActivity } from "@/feat/activity/dialog"
 import { peopleLabel } from "@/feat/activity/labels"
 import { thumbnails } from "@/feat/activity/logs"
 import { checkedAgo, checkNowButton, dayLabel, startOfDay } from "@/feat/activity/shared"
-import { openShell } from "@/feat/activity/shell"
+import { openShell, type Shell } from "@/feat/activity/shell"
+import { globalSpeedSelect, loadMeter, ownSpeedSelect } from "@/feat/activity/speedControl"
 import type { ActivityEvent } from "@/feat/activity/store"
 import { openTracked } from "@/feat/activity/trackDialog"
 import { renderYou } from "@/feat/activity/you"
@@ -280,7 +281,29 @@ const lastChecked = async (userId: number) => {
 	return times.length ? Math.max(...times) : null
 }
 
-const renderPeople = async (panel: HTMLElement, ownUserId: number | null) => {
+/** The speed everything follows and what it costs, above the lists it applies to. */
+const checkingBar = (shell: Shell) => {
+	const bar = html`<div class="btr-panel-checking">
+		<div class="btr-panel-checking-speed">
+			<span class="btr-panel-checking-label">Checking speed</span>
+		</div>
+	</div>`
+
+	const select = globalSpeedSelect(shell.signal)
+	bar.firstElementChild!.append(select)
+	bar.append(loadMeter(shell.signal))
+	shell.upgradeSelect(select.$req("select"))
+
+	return bar
+}
+
+const speedPicker = (shell: Shell, kind: "user" | "game" | "group", id: number) => {
+	const picker = ownSpeedSelect(kind, id, shell.signal)
+	picker.title = "How often this one is checked"
+	return picker
+}
+
+const renderPeople = async (panel: HTMLElement, ownUserId: number | null, shell: Shell) => {
 	const ids = listIds("watched")
 
 	if (!ids.length) {
@@ -293,7 +316,7 @@ const renderPeople = async (panel: HTMLElement, ownUserId: number | null) => {
 	}
 
 	const list = html`<div class="btr-panel-list"></div>`
-	panel.replaceChildren(list)
+	panel.replaceChildren(checkingBar(shell), list)
 	let shown = 0
 
 	const loadPage = async () => {
@@ -321,6 +344,9 @@ const renderPeople = async (panel: HTMLElement, ownUserId: number | null) => {
 			})
 
 			if (onList("watched", id)) {
+				const picker = speedPicker(shell, "user", id)
+				item.append(picker)
+				shell.upgradeSelect(picker.$req("select"))
 				item.append(
 					checkNowButton({ kind: "user", id }, async () => {
 						const at = await lastChecked(id)
@@ -342,7 +368,7 @@ const renderPeople = async (panel: HTMLElement, ownUserId: number | null) => {
 	}
 }
 
-const renderTracked = async (panel: HTMLElement, kind: "game" | "group") => {
+const renderTracked = async (panel: HTMLElement, kind: "game" | "group", shell: Shell) => {
 	const ids = listIds(kind)
 
 	if (!ids.length) {
@@ -355,7 +381,7 @@ const renderTracked = async (panel: HTMLElement, kind: "game" | "group") => {
 	}
 
 	const list = html`<div class="btr-panel-list"></div>`
-	panel.replaceChildren(list)
+	panel.replaceChildren(checkingBar(shell), list)
 	let shown = 0
 
 	const loadPage = async () => {
@@ -375,6 +401,9 @@ const renderTracked = async (panel: HTMLElement, kind: "game" | "group") => {
 			})
 
 			if (onList(kind, id)) {
+				const picker = speedPicker(shell, kind, id)
+				item.append(picker)
+				shell.upgradeSelect(picker.$req("select"))
 				item.append(checkNowButton({ kind, id }))
 			}
 
@@ -442,6 +471,35 @@ const setUpCheckAll = (button: HTMLButtonElement, onClose: (fn: () => void) => v
 	})
 }
 
+const addSettingsButton = (shell: Shell) => {
+	const button = html<HTMLButtonElement>`<button
+		type="button"
+		class="btr-settings-icon-button btr-activity-settings"
+		aria-label="Activity settings"
+		title="Activity settings"
+	>
+		<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+			<circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="2" />
+			<path
+				d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"
+				fill="none"
+				stroke="currentColor"
+				stroke-width="2"
+				stroke-linecap="round"
+				stroke-linejoin="round"
+			/>
+		</svg>
+	</button>`
+
+	// Closed first, as the settings panel opens beneath anything already open.
+	button.$on("click", () => {
+		shell.root.$req<HTMLButtonElement>(".btr-activity-close").click()
+		document.dispatchEvent(new CustomEvent("btr-open-settings", { detail: "activity" }))
+	})
+
+	shell.root.$req(".btr-activity-close").before(button)
+}
+
 export const openActivityPanel = (ownUserId: number | null): void => {
 	const shell = openShell({
 		title: "Activity",
@@ -463,13 +521,14 @@ export const openActivityPanel = (ownUserId: number | null): void => {
 			} else if (tab === "you") {
 				void renderYou(panel, ownUserId)
 			} else if (tab === "people") {
-				void renderPeople(panel, ownUserId)
+				void renderPeople(panel, ownUserId, shell)
 			} else {
-				void renderTracked(panel, tab === "games" ? "game" : "group")
+				void renderTracked(panel, tab === "games" ? "game" : "group", shell)
 			}
 		},
 	})
 
 	setUpCheckAll(shell.action, shell.onClose)
+	addSettingsButton(shell)
 	shell.selectTab("recent")
 }
