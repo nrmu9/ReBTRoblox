@@ -3,6 +3,7 @@ import type { DeferredPromise } from "@/core/deferred"
 import { setImmediate } from "@/core/dom"
 import { IS_BACKGROUND_PAGE, IS_CHROME } from "@/core/env"
 import { backgroundScript, contentScript } from "@/core/messaging"
+import { RULE_IDS } from "@/core/netRules"
 
 // Firefox only. @types/chrome types browser as chrome now, which has no
 // contentScripts, so the part used here is declared rather than cast to any.
@@ -35,13 +36,13 @@ export const SHARED_DATA = {
 			url.searchParams.set("data", dataString)
 
 			chrome.declarativeNetRequest.updateDynamicRules({
-				removeRuleIds: [9001],
+				removeRuleIds: [RULE_IDS.sharedData],
 				addRules: [
 					{
 						action: { type: "redirect", redirect: { url: url.toString() } },
 						// Any roblox.com address, as the pages on web. and create. ask their own.
 						condition: { urlFilter: "||roblox.com/?btr_settings|" },
-						id: 9001,
+						id: RULE_IDS.sharedData,
 					},
 				],
 			})

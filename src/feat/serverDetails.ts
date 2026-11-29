@@ -2,6 +2,11 @@ import { delay } from "@/core/util"
 import { IS_BACKGROUND_PAGE, IS_CHROME } from "@/core/env"
 import { backgroundScript, contentScript } from "@/core/messaging"
 import { btrLocalStorage } from "@/core/storage"
+import { RULE_IDS, updateSessionRules } from "@/core/netRules"
+
+/** Where a server's address comes from, as Roblox's client asks for it. */
+const JOIN_GAME_INSTANCE = "https://gamejoin.roblox.com/v1/join-game-instance"
+const CLIENT_USER_AGENT = "Roblox/WinInet"
 
 const serverRegions: Record<string, any> = {
 	Amsterdam: {
@@ -2029,64 +2034,75 @@ const awsRegions = {
 }
 
 if (IS_BACKGROUND_PAGE) {
-	let userAgentSwitcherEnabled = false
-	let userAgentSwitcherTimeout: ReturnType<typeof setTimeout> | undefined
+	// Roblox only answers a server lookup made with its client's user agent,
+	// which chrome doesn't let fetch set, so a rule sets it. It is in place
+	// before a lookup goes out, stays while any is running, and goes a little
+	// after the last, rather than changing every page's requests for good.
+	const AGENT_LINGER = 5e3
+	let lookups = 0
+	let agentSet = false
+	let agentRemoval: ReturnType<typeof setTimeout> | undefined
+
+	const holdClientAgent = async () => {
+		lookups++
+		clearTimeout(agentRemoval)
+
+		if (!agentSet) {
+			agentSet = true
+			await updateSessionRules({
+				removeRuleIds: [RULE_IDS.clientUserAgent],
+				addRules: [
+					{
+						id: RULE_IDS.clientUserAgent,
+						action: {
+							type: chrome.declarativeNetRequest.RuleActionType.MODIFY_HEADERS,
+							requestHeaders: [
+								{
+									header: "User-Agent",
+									operation: chrome.declarativeNetRequest.HeaderOperation.SET,
+									value: CLIENT_USER_AGENT,
+								},
+							],
+						},
+						condition: {
+							requestMethods: [chrome.declarativeNetRequest.RequestMethod.POST],
+							urlFilter: JOIN_GAME_INSTANCE,
+							initiatorDomains: [chrome.runtime.id],
+						},
+					},
+				],
+			})
+		}
+	}
+
+	const releaseClientAgent = () => {
+		if (--lookups > 0) {
+			return
+		}
+
+		agentRemoval = setTimeout(() => {
+			agentSet = false
+			void updateSessionRules({ removeRuleIds: [RULE_IDS.clientUserAgent] })
+		}, AGENT_LINGER)
+	}
 
 	if (IS_CHROME) {
-		chrome.declarativeNetRequest.updateSessionRules({
-			removeRuleIds: [9010],
-		})
+		void updateSessionRules({ removeRuleIds: [RULE_IDS.clientUserAgent] })
 	}
 
 	contentScript.listen({
 		async getServerAddress(info: any, respond: (value: any) => void) {
 			if (IS_CHROME) {
-				if (!userAgentSwitcherEnabled) {
-					userAgentSwitcherEnabled = true
-
-					chrome.declarativeNetRequest.updateSessionRules({
-						removeRuleIds: [9010],
-						addRules: [
-							{
-								action: {
-									type: "modifyHeaders",
-									requestHeaders: [
-										{
-											header: "User-Agent",
-											operation: "set",
-											value: "Roblox/WinInet",
-										},
-									],
-								},
-								condition: {
-									requestMethods: ["post"],
-									urlFilter: "https://gamejoin.roblox.com/v1/join-game-instance",
-									domains: [chrome.runtime.id],
-								},
-								id: 9010,
-							},
-						],
-					})
-				}
-
-				clearTimeout(userAgentSwitcherTimeout)
-
-				userAgentSwitcherTimeout = setTimeout(() => {
-					userAgentSwitcherEnabled = false
-
-					chrome.declarativeNetRequest.updateSessionRules({
-						removeRuleIds: [9010],
-					})
-				}, 5e3)
+				await holdClientAgent()
 			}
 
 			const request = () =>
-				fetch(`https://gamejoin.roblox.com/v1/join-game-instance`, {
+				fetch(JOIN_GAME_INSTANCE, {
 					method: "POST",
 					credentials: "include",
 					headers: {
 						"Content-Type": "application/json",
-						"User-Agent": "Roblox/WinInet",
+						"User-Agent": CLIENT_USER_AGENT,
 					},
 					body: JSON.stringify({ placeId: info.placeId, gameId: info.jobId }),
 				})
@@ -2106,6 +2122,10 @@ if (IS_BACKGROUND_PAGE) {
 			} catch {
 				respond({ success: false, status: null })
 				return
+			} finally {
+				if (IS_CHROME) {
+					releaseClientAgent()
+				}
 			}
 
 			const address = json?.joinScript?.UdmuxEndpoints?.[0]?.Address ?? json?.joinScript?.MachineAddress
