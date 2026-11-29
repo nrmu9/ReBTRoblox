@@ -1,0 +1,39 @@
+import { test } from "node:test"
+import assert from "node:assert/strict"
+import { parseVipServer, writeError } from "@/feat/servers/vipServers"
+import { readHidden } from "@/feat/servers/hidePrivateServers"
+
+test("a private server's link and permissions are read from Roblox's answer", () => {
+	assert.deepEqual(
+		parseVipServer({
+			id: 1,
+			active: true,
+			subscription: { expired: false },
+			permissions: { friendsAllowed: true, users: [] },
+			link: "https://www.roblox.com/share?code=abc&type=Server",
+		}),
+		{ link: "https://www.roblox.com/share?code=abc&type=Server", friendsAllowed: true, usable: true },
+	)
+
+	assert.deepEqual(
+		parseVipServer({ active: true, subscription: { expired: true }, permissions: {}, link: "" }),
+		{ link: null, friendsAllowed: false, usable: false },
+	)
+
+	assert.equal(parseVipServer({ errors: [{ code: 0 }] }), null)
+	assert.equal(parseVipServer(null), null)
+})
+
+test("write errors say what happened", () => {
+	assert.ok(/limiting/.test(writeError(429, false)))
+	assert.ok(/check it's you/.test(writeError(403, true)))
+	assert.ok(/didn't allow/.test(writeError(403, false)))
+	assert.ok(/Try again/.test(writeError(500, false)))
+})
+
+test("the hidden server list survives bad values", () => {
+	assert.deepEqual([...readHidden('["1",2]')], ["1", "2"])
+	assert.deepEqual([...readHidden("")], [])
+	assert.deepEqual([...readHidden("{nope")], [])
+	assert.deepEqual([...readHidden('{"a":1}')], [])
+})

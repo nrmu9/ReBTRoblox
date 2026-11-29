@@ -798,6 +798,36 @@ export const settingsMarkup = () =>
 							require="serverList"
 							desc="Filters and sorts the server list by uptime and game version. Needs Server Uptime or Server Version"
 						></toggle>
+						<toggle
+							label="Store Sales and Filters"
+							path="storeSales"
+							desc="Shows discounts with the old price crossed out, Roblox Shop offers, and filters for passes and products on sale, off sale, or in the in-experience shop"
+						></toggle>
+						<toggle
+							label="Exact Created and Updated Dates"
+							path="exactDates"
+							desc="Shows the date and time a game was made and last updated, with more when you point at them"
+						></toggle>
+						<toggle
+							label="Past Events and RSVPs"
+							path="gameEvents"
+							desc="Adds a game's past events and shows how many are going to each event"
+						></toggle>
+						<toggle
+							label="Private Server Tools"
+							path="privateServerTools"
+							desc="Adds a menu to your own private servers to copy the link, make a new link, or allow friends"
+						></toggle>
+						<toggle
+							label="Allow Friends on New Private Servers"
+							path="autoFriendsAllowed"
+							desc="Turns on Friends Allowed for private servers you make from a game page"
+						></toggle>
+						<toggle
+							label="Hide Private Servers"
+							path="hidePrivateServers"
+							desc="Adds a button to hide other people's private servers you don't use"
+						></toggle>
 					</page>
 
 					<page name="transactions" label="Transactions" icon="robux" path="transactions">

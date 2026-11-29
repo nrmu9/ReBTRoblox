@@ -853,3 +853,201 @@ html body .btr-badges-container.btr-badges-grid .badge-row .badge-stats-containe
 	padding: 0;
 	font-size: 12px;
 }
+
+/* Store sales */
+.btr-sale-price {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	column-gap: 4px;
+}
+
+.btr-sale-was {
+	font-size: 12px;
+	text-decoration: line-through;
+	opacity: 0.6;
+}
+
+.btr-sale-off {
+	padding: 0 4px;
+	border-radius: 4px;
+	font-size: 12px;
+	font-weight: 600;
+	line-height: 18px;
+	color: var(--color-system-success, #3fc679);
+	background: color-mix(in srgb, var(--color-system-success, #3fc679) 15%, transparent);
+}
+
+.btr-offsale-pass .gear-passes-asset img {
+	aspect-ratio: 1;
+}
+
+.btr-offsale-pass .gear-passes-asset img:not([src]) {
+	visibility: hidden;
+}
+
+#rbx-passes-container > li[hidden],
+.btr-shop-offers[hidden] {
+	display: none;
+}
+
+.btr-shop-offers {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	margin-bottom: 12px;
+}
+
+.btr-shop-offer {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 4px 8px;
+	padding: 8px 12px;
+	border-radius: 8px;
+	background: color-mix(in srgb, currentColor 6%, transparent);
+}
+
+.btr-shop-offer-ends {
+	margin-left: auto;
+}
+
+/* Exact dates */
+.btr-stat-time {
+	display: block;
+	font-size: 12px;
+	opacity: 0.7;
+}
+
+/* Events */
+.btr-event-footer {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	overflow: hidden;
+}
+
+.btr-event-footer > .info-label:first-child {
+	flex: 1;
+	min-width: 0;
+}
+
+.btr-event-rsvps {
+	display: flex;
+	flex: none;
+	align-items: center;
+}
+
+.btr-event-rsvps[hidden],
+.btr-past-events-more[hidden] {
+	display: none;
+}
+
+.btr-past-events .brief-game-icon img {
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+
+.btr-past-events .brief-game-icon img:not([src]) {
+	visibility: hidden;
+}
+
+/* Private server tools */
+[data-btr-private-server-owner="false"] .btr-ps-more {
+	display: none;
+}
+
+.btr-ps-more {
+	flex: none;
+}
+
+.btr-ps-menu {
+	position: fixed;
+	z-index: 1050;
+	width: 240px;
+}
+
+.btr-ps-note,
+.btr-ps-error {
+	padding: 4px 16px 8px;
+}
+
+.btr-ps-menu .foundation-web-menu-item:disabled {
+	cursor: default;
+	opacity: 0.5;
+}
+
+.btr-ps-switch {
+	position: relative;
+	flex: none;
+	width: 36px;
+	height: 20px;
+	border-radius: 10px;
+	background: color-mix(in srgb, currentColor 30%, transparent);
+	transition: background-color 0.15s;
+}
+
+.btr-ps-switch-thumb {
+	position: absolute;
+	top: 2px;
+	left: 2px;
+	width: 16px;
+	height: 16px;
+	border-radius: 50%;
+	background: #fff;
+	transition: transform 0.15s;
+}
+
+.btr-ps-on .btr-ps-switch {
+	background: var(--color-action-emphasis-background, #335fff);
+}
+
+.btr-ps-on .btr-ps-switch-thumb {
+	transform: translateX(16px);
+}
+
+.btr-ps-confirm {
+	max-width: 400px;
+}
+
+.btr-ps-confirm .foundation-web-button {
+	flex: 1;
+}
+
+.btr-ps-toast {
+	max-width: min(360px, calc(100vw - 48px));
+}
+
+/* Hidden private servers */
+.btr-ps-hide {
+	flex: none;
+}
+
+[data-btr-private-server-id].btr-ps-hidden {
+	display: none;
+}
+
+.btr-ps-show-hidden > [data-btr-private-server-id].btr-ps-hidden {
+	display: flex;
+	opacity: 0.5;
+}
+
+.btr-ps-hidden-note {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding-top: 8px;
+}
+
+.btr-ps-hidden-note[hidden] {
+	display: none;
+}
+
+.btr-ps-hidden-toggle {
+	padding: 0;
+	border: 0;
+	background: none;
+	text-decoration: underline;
+	cursor: pointer;
+}

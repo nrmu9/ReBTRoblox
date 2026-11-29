@@ -447,7 +447,11 @@ export const serversFunctions = {
 		const extras = cardOptions(settings.gamedetails)
 		const lookups = wantsServerLookups(settings.gamedetails)
 
-		if (extras && (settings.gamedetails.pinPrivateServers || settings.gamedetails.privateServerGrid)) {
+		if (
+			(extras && (settings.gamedetails.pinPrivateServers || settings.gamedetails.privateServerGrid)) ||
+			settings.gamedetails.privateServerTools ||
+			settings.gamedetails.hidePrivateServers
+		) {
 			tagPrivateServerRows()
 		}
 

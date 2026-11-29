@@ -165,6 +165,7 @@ export const tagPrivateServerRows = () => {
 				reactHook.canChangeProps()
 			) {
 				result.props["data-btr-private-server-id"] = String(id)
+				result.props["data-btr-private-server-owner"] = String(args[0]?.isOwner === true)
 			}
 
 			return result

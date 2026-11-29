@@ -42,6 +42,11 @@ import { initRegionPlay } from "@/feat/servers/regionPlay"
 import { initServerFilters } from "@/feat/servers/serverFilters"
 import { addBookmarkButton } from "@/feat/bookmarks/gamePage"
 import { initBadgeSort } from "@/feat/game/badgeSort"
+import { showStatDate } from "@/feat/game/statDates"
+import { initStoreSales } from "@/feat/game/storeSales"
+import { addGameEvents } from "@/feat/game/events"
+import { allowFriendsOnNewServers, initPrivateServerTools } from "@/feat/servers/privateServerTools"
+import { initHidePrivateServers } from "@/feat/servers/hidePrivateServers"
 
 // Votes carry the exact number in their title attribute; visits take one games API call.
 const exactText = (value: unknown) => {
@@ -476,7 +481,7 @@ pageInit.gamedetails = () => {
 				}
 
 				if (SETTINGS.get("gamedetails.devProducts")) {
-					addDevProducts(universeId, signal)
+					addDevProducts(universeId, signal, !!SETTINGS.get("gamedetails.storeSales"))
 				}
 
 				if (SETTINGS.get("gamedetails.subplaces")) {
@@ -856,7 +861,8 @@ pageInit.gamedetails = () => {
 							(
 								lead.closest(".game-stat-container,.game-stats-container") ?? container
 							).$findAll(".game-stat .text-lead"),
-							(stat: HTMLElement) => looksLikeDate(stat.textContent ?? ""),
+							(stat: HTMLElement) =>
+								!!stat.dataset.btrStatDate || looksLikeDate(stat.textContent ?? ""),
 						)
 
 					container
@@ -869,6 +875,11 @@ pageInit.gamedetails = () => {
 								return dates.length === 2 && dates[0] === x
 							},
 							(label: any) => {
+								if (SETTINGS.get("gamedetails.exactDates")) {
+									showStatDate(label, data.Created)
+									return
+								}
+
 								label.title = new Date(data.Created).$format(
 									`M/D/YYYY ${clockFormat(true)} (T)`,
 								)
@@ -878,6 +889,11 @@ pageInit.gamedetails = () => {
 							".game-stat .text-lead",
 							(x: HTMLElement) => dateStats(x).at(-1) === x,
 							(label: any) => {
+								if (SETTINGS.get("gamedetails.exactDates")) {
+									showStatDate(label, data.Updated)
+									return
+								}
+
 								label.classList.remove("date-time-i18n") // Otherwise roblox rewrites the label
 
 								label.title = new Date(data.Updated).$format(
@@ -899,4 +915,39 @@ pageInit.gamedetails = () => {
 			initBadgeSort((badgeSort = new AbortController()).signal)
 		}
 	})
+
+	let storeAndServers: AbortController | null = null
+	onPageReset(() => storeAndServers?.abort())
+	onPageLoad(() => {
+		storeAndServers?.abort()
+		const { signal } = (storeAndServers = new AbortController())
+
+		if (SETTINGS.get("gamedetails.privateServerTools")) {
+			initPrivateServerTools(signal)
+		}
+
+		if (SETTINGS.get("gamedetails.hidePrivateServers")) {
+			initHidePrivateServers(signal)
+		}
+
+		watch(
+			"#game-detail-meta-data",
+			(meta) => {
+				const universeId = Number((meta as HTMLElement).dataset.universeId)
+
+				if (isId(universeId) && SETTINGS.get("gamedetails.storeSales")) {
+					initStoreSales(universeId, signal)
+				}
+
+				if (isId(universeId) && SETTINGS.get("gamedetails.gameEvents")) {
+					void addGameEvents(universeId, signal)
+				}
+			},
+			{ signal, once: true },
+		)
+	})
+
+	if (SETTINGS.get("gamedetails.autoFriendsAllowed")) {
+		allowFriendsOnNewServers()
+	}
 }

@@ -275,6 +275,7 @@ export interface PageEvents {
 	continueOrder: [games: RecentGame[]]
 	robuxPostAnswer: [requestId: string, status: number, json: string]
 	purchaseClosed: [token: number, kind: string, id: string, price: number]
+	privateServerCreated: [vipServerId: number]
 }
 
 export type FromPage<T extends unknown[]> = { [I in keyof T]: unknown }

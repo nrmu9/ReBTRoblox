@@ -1,8 +1,17 @@
 import { watch } from "@/core/hook"
 import { html } from "@/core/html"
 import { formatNumber } from "@/core/util"
-import { allPages, cursorParam } from "@/rbx/requests"
 import { loadIcons } from "@/feat/game/icons"
+import { loadDevProducts, loadShopWidget } from "@/feat/game/storeData"
+import {
+	discountsById,
+	matchesSaleFilter,
+	parseShopCategories,
+	SALE_FILTERS,
+	type Discount,
+	type SaleFilter,
+} from "@/feat/game/sales"
+import { saleSelect, showDiscount } from "@/feat/game/storeSales"
 import {
 	matchesSearch,
 	parseDevProducts,
@@ -15,11 +24,13 @@ import {
 /** Cards shown at first and added by each See More: five rows of six. */
 const PAGE_SIZE = 30
 
-/** Roblox gives up to 400 products a page. */
-const productsUrl = (universeId: number) => (cursor: string) =>
-	`https://apis.roblox.com/developer-products/v2/universes/${universeId}/developerproducts?limit=400${cursorParam(cursor)}`
+interface SaleInfo {
+	discounts: Map<number, Discount>
+	shopIds: Map<string, Set<number>>
+	shopNames: Map<string, string>
+}
 
-const productCard = (product: DevProduct, universeId: number) => {
+const productCard = (product: DevProduct, universeId: number, discount: Discount | undefined) => {
 	const card = html`<li class="list-item btr-dev-product">
 		<div class="store-card">
 			<a
@@ -42,6 +53,10 @@ const productCard = (product: DevProduct, universeId: number) => {
 			html`<span class="icon-robux-16x16"></span>`,
 			html`<span class="text-robux">${formatNumber(product.price)}</span>`,
 		)
+
+		if (discount) {
+			showDiscount(price, discount)
+		}
 	} else {
 		price.append(html`<span class="text-label">Off Sale</span>`)
 	}
@@ -49,7 +64,12 @@ const productCard = (product: DevProduct, universeId: number) => {
 	return card
 }
 
-const buildSection = (products: DevProduct[], universeId: number, signal: AbortSignal) => {
+const buildSection = (
+	products: DevProduct[],
+	universeId: number,
+	signal: AbortSignal,
+	sales: SaleInfo | null,
+) => {
 	const section = html`<div class="container-list game-dev-store game-passes btr-dev-products">
 		<div class="container-header btr-store-header">
 			<h2>
@@ -69,7 +89,7 @@ const buildSection = (products: DevProduct[], universeId: number, signal: AbortS
 			</div>
 		</div>
 		<ul class="hlist store-cards gear-passes-container"></ul>
-		<p class="section-content-off btr-store-empty" hidden>No products match your search.</p>
+		<p class="section-content-off btr-store-empty" hidden>No products match.</p>
 		<button type="button" class="btn-control-md btn-full-width btr-store-more" hidden>See More</button>
 	</div>`
 
@@ -83,6 +103,21 @@ const buildSection = (products: DevProduct[], universeId: number, signal: AbortS
 		select.append(html`<option value="${value}">${label}</option>`)
 	}
 
+	const filter = sales
+		? saleSelect(
+				"Show products",
+				Object.entries(SALE_FILTERS).filter(
+					([value]) => value !== "discounted" || sales.discounts.size,
+				),
+				sales.shopNames,
+			)
+		: null
+
+	if (filter) {
+		search.after(filter.wrap)
+		filter.select.$on("change", () => update())
+	}
+
 	let matching: DevProduct[] = []
 	let shown = 0
 
@@ -91,7 +126,7 @@ const buildSection = (products: DevProduct[], universeId: number, signal: AbortS
 		const images = new Map<number, HTMLImageElement[]>()
 
 		for (const product of page) {
-			const card = productCard(product, universeId)
+			const card = productCard(product, universeId, sales?.discounts.get(product.id))
 			list.append(card)
 
 			if (product.iconId) {
@@ -115,8 +150,14 @@ const buildSection = (products: DevProduct[], universeId: number, signal: AbortS
 	}
 
 	const update = () => {
+		const picked = (filter?.select.value ?? "all") as SaleFilter
+
 		matching = sortProducts(
-			products.filter((product) => matchesSearch(product.name, search.value)),
+			products.filter(
+				(product) =>
+					matchesSearch(product.name, search.value) &&
+					(!sales || matchesSaleFilter(product, picked, sales.discounts, sales.shopIds)),
+			),
 			select.value as ProductSort,
 		)
 		shown = 0
@@ -133,7 +174,21 @@ const buildSection = (products: DevProduct[], universeId: number, signal: AbortS
 	return section
 }
 
-export const addDevProducts = (universeId: number, signal: AbortSignal) => {
+const loadSaleInfo = async (universeId: number, raw: unknown): Promise<SaleInfo> => {
+	const shopIds = new Map<string, Set<number>>()
+	const shopNames = new Map<string, string>()
+
+	parseShopCategories(await loadShopWidget(universeId)).forEach((category, index) => {
+		if (category.productIds.size) {
+			shopIds.set(`shop:${index}`, category.productIds)
+			shopNames.set(`shop:${index}`, category.name)
+		}
+	})
+
+	return { discounts: discountsById(raw, "ProductId"), shopIds, shopNames }
+}
+
+export const addDevProducts = (universeId: number, signal: AbortSignal, withSales: boolean) => {
 	let started = false
 
 	watch(
@@ -147,16 +202,16 @@ export const addDevProducts = (universeId: number, signal: AbortSignal) => {
 				started = true
 				observer.disconnect()
 
-				const products = parseDevProducts(
-					await allPages(productsUrl(universeId), { items: "developerProducts" }),
-				)
+				const raw = await loadDevProducts(universeId)
+				const products = parseDevProducts(raw)
+				const sales = withSales && products.length ? await loadSaleInfo(universeId, raw) : null
 
 				// Games without any, or whose list Roblox wouldn't give, get nothing added.
 				if (signal.aborted || !products.length) {
 					return
 				}
 
-				store.append(buildSection(products, universeId, signal))
+				store.append(buildSection(products, universeId, signal, sales))
 			}
 
 			// The Store tab's pane is marked active when it is opened.

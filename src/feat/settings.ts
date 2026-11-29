@@ -173,6 +173,15 @@ export const DEFAULT_SETTINGS = {
 		// The badge order and layout last picked on a game page.
 		badgeSortBy: { value: "default", hidden: true },
 		badgeGrid: { value: false, hidden: true },
+		storeSales: { value: true },
+		exactDates: { value: true },
+		gameEvents: { value: true },
+		privateServerTools: { value: true },
+		// Off by default: it changes a server's settings on Roblox without a click.
+		autoFriendsAllowed: { value: false },
+		hidePrivateServers: { value: false },
+		// Private server ids hidden from the list, as a JSON list.
+		hiddenPrivateServers: { value: "", hidden: true },
 	},
 	transactions: {
 		totalSpent: { value: true },

@@ -318,6 +318,7 @@ export const commonFunctions = {
 			/^https:\/\/friends\.roblox\.com\/v1\/my\/friends\/requests(?:\?|$)/i,
 			/^https:\/\/badges\.roblox\.com\/v1\/universes\/\d+\/badges\?/i,
 			/^https:\/\/catalog\.roblox\.com\/v1\/catalog\/items\/\d+\/details\?/i,
+			/^https:\/\/apis\.roblox\.com\/virtual-events\/v1\/universes\/\d+\/virtual-events\?/i,
 		]
 
 		// The content script can start listening after the first responses arrive.

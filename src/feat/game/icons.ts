@@ -3,12 +3,15 @@ import { BATCH, chunks } from "@/rbx/requests"
 
 // Roblox may still be making icons nobody looked at in a while, so they are asked again.
 
-export type IconKind = "asset" | "place"
+export type IconKind = "asset" | "place" | "event"
 
 const ICON_URL: Record<IconKind, (ids: number[]) => string> = {
 	// The size Roblox's own product cards in the store use.
 	asset: (ids) =>
 		`https://thumbnails.roblox.com/v1/assets?assetIds=${ids.join(",")}&size=150x150&format=Webp`,
+	// The size Roblox's own event cards use.
+	event: (ids) =>
+		`https://thumbnails.roblox.com/v1/assets?assetIds=${ids.join(",")}&size=384x216&format=Webp`,
 	// The size Roblox's own game cards use.
 	place: (ids) =>
 		`https://thumbnails.roblox.com/v1/places/gameicons?placeIds=${ids.join(",")}&size=256x256&format=Webp`,
