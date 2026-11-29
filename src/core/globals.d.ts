@@ -5,6 +5,8 @@ declare global {
 	const __DEV__: boolean
 	/** Build time twin of IS_MANIFEST_V3, so target-only code can be dropped. */
 	const __MV3__: boolean
+	/** Whether the manifest injects the stylesheets: release builds, not dev ones, which reload them. */
+	const __MANIFEST_CSS__: boolean
 
 	// Page world: provided by Roblox itself. $ is Roblox's jQuery, not
 	// ReBTRoblox's.

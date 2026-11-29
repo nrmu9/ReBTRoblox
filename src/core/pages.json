@@ -1,0 +1,76 @@
+{
+	"avatar": {
+		"matches": ["^/my/avatar"],
+		"paths": ["/my/avatar*"],
+		"css": ["avatar.css"]
+	},
+	"catalog": {
+		"matches": ["^/catalog/?$"],
+		"paths": ["/catalog", "/catalog/", "/catalog?*", "/catalog/?*"],
+		"css": ["catalog.css"]
+	},
+	"gamedetails": {
+		"matches": ["^/games/(\\d+)/"],
+		"paths": ["/games/*/*"],
+		"css": ["gamedetails.css"]
+	},
+	"games": {
+		"matches": ["^/(games|discover)/?$"],
+		"paths": ["/games", "/games/", "/games?*", "/discover", "/discover/", "/discover?*"],
+		"css": ["games.css"]
+	},
+	"groups": {
+		"matches": ["^/groups/(\\d+)/*", "^/communities/(\\d+)/*"],
+		"paths": ["/groups/*", "/communities/*"],
+		"excludePaths": ["/groups/configure*", "/communities/configure*"],
+		"css": ["groups.css"]
+	},
+	"groupadmin": {
+		"matches": ["^/groups/configure$", "^/communities/configure$"],
+		"css": []
+	},
+	"home": {
+		"matches": ["^/home"],
+		"paths": ["/home*"],
+		"css": ["home.css"]
+	},
+	"inventory": {
+		"matches": ["^/users/(\\d+)/inventory", "^/users/inventory"],
+		"paths": ["/users/*/inventory*", "/users/inventory*"],
+		"css": ["inventory.css"]
+	},
+	"itemdetails": {
+		"matches": ["^/(catalog|library|game-pass|badges|bundles)/(\\d+)/"],
+		"paths": ["/catalog/*/*", "/library/*/*", "/game-pass/*/*", "/badges/*/*", "/bundles/*/*"],
+		"css": ["itemdetails.css"]
+	},
+	"messages": {
+		"matches": ["^/my/messages"],
+		"paths": ["/my/messages*"],
+		"css": ["messages.css"]
+	},
+	"money": {
+		"matches": ["^/transactions"],
+		"css": []
+	},
+	"friends": {
+		"matches": ["^/users/(\\d+)/friends", "^/users/friends"],
+		"css": []
+	},
+	"profile": {
+		"matches": ["^/users/(\\d+)/profile"],
+		"paths": ["/users/*/profile*"],
+		"css": ["profile.css"]
+	},
+	"create_dashboard": {
+		"domainMatches": ["create.roblox.com"],
+		"matches": ["^/dashboard/"],
+		"css": []
+	},
+	"create_store": {
+		"domainMatches": ["create.roblox.com"],
+		"matches": ["^/store/"],
+		"paths": ["/store/*"],
+		"css": ["create_store.css"]
+	}
+}

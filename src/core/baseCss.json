@@ -1,0 +1,4 @@
+{
+	"default": ["main.css", "settingsmodal.css"],
+	"create.roblox.com": ["main.css", "settingsmodal.css", "create.css"]
+}

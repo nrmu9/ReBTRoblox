@@ -94,6 +94,51 @@ const TARGETS = {
 	},
 }
 
+// The pages and their stylesheets, shared with src/core/page.ts.
+const PAGES = JSON.parse(fs.readFileSync(path.join(ROOT, "src/core/pages.json"), "utf8"))
+const BASE_CSS = JSON.parse(fs.readFileSync(path.join(ROOT, "src/core/baseCss.json"), "utf8"))
+const DEFAULT_HOSTS = ["www.roblox.com", "web.roblox.com"]
+
+/**
+ * Has the browser put our stylesheets in, before the page first paints, rather
+ * than content.js adding them once main.js has loaded, when Roblox had already
+ * drawn what they hide: the base ones on every page, and each page's own on
+ * the paths in pages.json. page.ts leaves those alone.
+ */
+const addStylesheets = (manifest) => {
+	for (const entry of manifest.content_scripts) {
+		if (entry.world === "MAIN") {
+			continue
+		}
+
+		const host = entry.matches.every((match) => match.includes("create.roblox.com"))
+			? "create.roblox.com"
+			: "default"
+
+		entry.css = [...new Set([...(entry.css ?? []), ...BASE_CSS[host].map((file) => `css/${file}`)])]
+	}
+
+	for (const page of Object.values(PAGES)) {
+		if (!page.paths || !page.css.length) {
+			continue
+		}
+
+		const hosts = page.domainMatches ?? DEFAULT_HOSTS
+
+		manifest.content_scripts.push({
+			matches: hosts.flatMap((host) => page.paths.map((pattern) => `*://${host}${pattern}`)),
+			...(page.excludePaths && {
+				exclude_matches: hosts.flatMap((host) =>
+					page.excludePaths.map((pattern) => `*://${host}${pattern}`),
+				),
+			}),
+			css: page.css.map((file) => `css/${file}`),
+			run_at: "document_start",
+			all_frames: true,
+		})
+	}
+}
+
 const writeManifest = () => {
 	const shared = JSON.parse(fs.readFileSync(path.join(ROOT, "manifest.json"), "utf8"))
 	const { version } = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"))
@@ -130,6 +175,10 @@ const writeManifest = () => {
 
 	for (const entry of manifest.content_scripts) {
 		entry.js = entry.world === "MAIN" ? ["js/inject.js"] : ["js/content.js"]
+	}
+
+	if (!dev) {
+		addStylesheets(manifest)
 	}
 
 	if (dev) {
@@ -174,6 +223,9 @@ const shared = {
 		"process.env.NODE_ENV": JSON.stringify(dev ? "development" : "production"),
 		__DEV__: JSON.stringify(dev),
 		__MV3__: JSON.stringify(target === "chrome"),
+		// Release builds have the manifest put the stylesheets in, before the
+		// first paint. Dev builds add them from script, which reloads them.
+		__MANIFEST_CSS__: JSON.stringify(!dev),
 	},
 }
 

@@ -1,4 +1,7 @@
 import { SETTINGS } from "@/feat/settings"
+import PAGES from "@/core/pages.json"
+import BASE_CSS from "@/core/baseCss.json"
+import { manifestCovers } from "@/core/pathPattern"
 
 // Page registry and stylesheet management, split out of the legacy js/main.js.
 
@@ -12,72 +15,17 @@ export const setCurrentPage = (page: any): void => {
 export const pageInit: Record<string, (...args: any[]) => void> = {}
 export const pageReset: Record<string, ((...args: any[]) => void)[]> = {}
 
-export const PAGE_INFO: Record<string, any> = {
-	avatar: {
-		matches: ["^/my/avatar"],
-		css: ["avatar.css"],
-	},
-	catalog: {
-		matches: ["^/catalog/?$"],
-		css: ["catalog.css"],
-	},
-	gamedetails: {
-		matches: ["^/games/(\\d+)/"],
-		css: ["gamedetails.css"],
-	},
-	games: {
-		matches: ["^/(games|discover)/?$"],
-		css: ["games.css"],
-	},
-	groups: {
-		matches: ["^/groups/(\\d+)/*", "^/communities/(\\d+)/*"],
-		css: ["groups.css"],
-	},
-	groupadmin: {
-		matches: ["^/groups/configure$", "^/communities/configure$"],
-		css: [],
-	},
-	home: {
-		matches: ["^/home"],
-		css: ["home.css"],
-	},
-	inventory: {
-		// Your own is at /users/inventory, without the id, where the sidebar goes.
-		matches: ["^/users/(\\d+)/inventory", "^/users/inventory"],
-		css: ["inventory.css"],
-	},
-	itemdetails: {
-		matches: ["^/(catalog|library|game-pass|badges|bundles)/(\\d+)/"],
-		css: ["itemdetails.css"],
-	},
-	messages: {
-		matches: ["^/my/messages"],
-		css: ["messages.css"],
-	},
-	money: {
-		matches: ["^/transactions"],
-		css: [],
-	},
-	friends: {
-		matches: ["^/users/(\\d+)/friends", "^/users/friends"],
-		css: [],
-	},
-	profile: {
-		matches: ["^/users/(\\d+)/profile"],
-		css: ["profile.css"],
-	},
+/**
+ * Each page: the paths it is on (matches, regular expressions against the path,
+ * for routing) and its stylesheets. Release builds also put those in through
+ * the manifest, on the pages its `paths` (match pattern paths) cover, so they
+ * apply before the page first paints: dev/build.js reads the same file.
+ */
+export const PAGE_INFO: Record<string, any> = PAGES
 
-	create_dashboard: {
-		domainMatches: ["create.roblox.com"],
-		matches: ["^/dashboard/"],
-		css: [],
-	},
-	create_store: {
-		domainMatches: ["create.roblox.com"],
-		matches: ["^/store/"],
-		css: ["create_store.css"],
-	},
-}
+/** The stylesheets every page on this site has, before its own. dev/build.js reads the same file. */
+export const baseCSS = (host: string): string[] =>
+	(BASE_CSS as Record<string, string[]>)[host] ?? BASE_CSS.default
 
 const activeStyleSheets: Record<string, HTMLLinkElement> = {}
 const reloadingStyleSheets: Record<string, number> = {}
@@ -167,16 +115,15 @@ export const removeCSS = (...paths: string[]) => {
 
 let currentPageCSS: string[] = []
 
+// What the manifest put in when the tab loaded, in a release build: the base
+// stylesheets, and those of the page it loaded on if its paths cover the
+// address. They are in before the first paint and can't be taken out, so they
+// are never added again. Another page reached without a reload, or an address
+// the manifest's paths don't cover, gets its own the old way.
+let manifestCSS: Set<string> | null = null
+
 export const updatePageCSS = () => {
-	const cssFiles = ["main.css", "settingsmodal.css"]
-
-	if (location.host === "create.roblox.com") {
-		cssFiles.push("create.css")
-	}
-
-	if (currentPage?.css) {
-		cssFiles.push(...currentPage.css)
-	}
+	const cssFiles = [...baseCSS(location.host), ...(currentPage?.css ?? [])]
 
 	const theme = SETTINGS.get("general.theme")
 
@@ -184,10 +131,26 @@ export const updatePageCSS = () => {
 		cssFiles.push(...cssFiles.map((path) => `${theme}/${path}`))
 	}
 
-	insertCSS(...cssFiles.map((path) => `css/${path}`))
-	removeCSS(...currentPageCSS.filter((path) => !cssFiles.includes(path)).map((path) => `css/${path}`))
+	manifestCSS ??= new Set(
+		__MANIFEST_CSS__
+			? [
+					...baseCSS(location.host),
+					...(currentPage && manifestCovers(currentPage, location.pathname + location.search)
+						? currentPage.css
+						: []),
+				]
+			: [],
+	)
 
-	currentPageCSS = cssFiles
+	// Reloading a stylesheet as it changes needs one of our own to reload.
+	const added = SETTINGS.get("general.themeHotReload")
+		? cssFiles
+		: cssFiles.filter((path) => !manifestCSS!.has(path))
+
+	insertCSS(...added.map((path) => `css/${path}`))
+	removeCSS(...currentPageCSS.filter((path) => !added.includes(path)).map((path) => `css/${path}`))
+
+	currentPageCSS = added
 }
 
 export const getCurrentPage = (): any => {
