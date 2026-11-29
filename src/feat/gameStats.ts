@@ -1,3 +1,4 @@
+import { api, orNull } from "@/api"
 import { html } from "@/core/html"
 import { injectScript } from "@/core/messaging"
 import { getPresenceHistory } from "@/feat/activity/presence"
@@ -130,32 +131,26 @@ export const startLiveStats = (universeId: number, exact: boolean) => {
 	let visits = 0
 
 	const refresh = async () => {
-		const [games, votes] = await Promise.all(
-			[
-				`https://games.roblox.com/v1/games?universeIds=${universeId}`,
-				`https://games.roblox.com/v1/games/votes?universeIds=${universeId}`,
-			].map((url) =>
-				fetch(url, { credentials: "include" })
-					.then((res) => (res.ok ? res.json() : null))
-					.catch(() => null),
-			),
-		)
+		const [games, votes] = await Promise.all([
+			orNull(api.games.details({ universeIds: [universeId] })),
+			orNull(api.games.votes({ universeIds: [universeId] })),
+		])
 
 		const now = Date.now()
-		const game = games?.data?.find((entry: any) => entry.id === universeId)
-		const vote = votes?.data?.find((entry: any) => entry.id === universeId)
+		const game = games?.find((entry) => entry.id === universeId)
+		const vote = votes?.find((entry) => entry.id === universeId)
 
 		if (game) {
-			if (Number.isSafeInteger(game.playing)) {
+			if (game.playing !== null && Number.isSafeInteger(game.playing)) {
 				counts.playing.set(settle.playing(game.playing, now))
 			}
 
-			if (Number.isSafeInteger(game.favoritedCount)) {
+			if (game.favoritedCount !== null && Number.isSafeInteger(game.favoritedCount)) {
 				counts.favorites.set(settle.favorites(game.favoritedCount, now))
 			}
 
 			// Visits only go up, so an older cache's lower count is ignored.
-			if (Number.isSafeInteger(game.visits) && game.visits > visits) {
+			if (game.visits !== null && Number.isSafeInteger(game.visits) && game.visits > visits) {
 				const first = !visits
 				visits = game.visits
 				// A little longer than until the next sample, so the count never stops between them.
@@ -163,7 +158,7 @@ export const startLiveStats = (universeId: number, exact: boolean) => {
 			}
 		}
 
-		if (Number.isSafeInteger(vote?.upVotes) && Number.isSafeInteger(vote?.downVotes)) {
+		if (vote && Number.isSafeInteger(vote.upVotes) && Number.isSafeInteger(vote.downVotes)) {
 			const up = settle.up(vote.upVotes, now)
 			const down = settle.down(vote.downVotes, now)
 			counts.up.set(up)

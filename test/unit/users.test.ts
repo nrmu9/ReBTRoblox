@@ -9,16 +9,15 @@ test("names are asked for a hundred at a time, banned users included", async () 
 		const body = JSON.parse(String(init.body))
 		bodies.push(body)
 
-		return {
-			ok: true,
-			json: async () => ({
+		return new Response(
+			JSON.stringify({
 				data: body.userIds.map((id: number) => ({
 					id,
 					name: `user${id}`,
 					displayName: `User ${id}`,
 				})),
 			}),
-		}
+		)
 	}) as unknown as typeof fetch
 
 	const ids = Array.from({ length: 150 }, (_, i) => i + 1)

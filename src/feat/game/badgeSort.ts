@@ -131,7 +131,7 @@ const loadIcons = async (badgeIds: number[]) => {
 	const missing = badgeIds.filter((id) => !icons.has(id))
 
 	if (missing.length) {
-		for (const [id, url] of await getIcons("badges/icons", "badgeIds", missing)) {
+		for (const [id, url] of await getIcons("badges/icons", missing)) {
 			icons.set(id, url)
 		}
 	}

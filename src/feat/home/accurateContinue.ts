@@ -1,3 +1,4 @@
+import { api, orNull } from "@/api"
 import { watch } from "@/core/hook"
 import { html } from "@/core/html"
 import { injectScript } from "@/core/messaging"
@@ -42,12 +43,18 @@ const slug = (name: string) =>
 		.slice(0, 50) || "game"
 
 const loadIcon = async (card: HTMLElement, universeId: number) => {
-	const json = await getJson(
-		`https://thumbnails.roblox.com/v1/games/icons?universeIds=${universeId}&size=${ICON_SIZE}&format=Webp&isCircular=false`,
+	const thumbs = await orNull(
+		api.thumbnails.of({
+			kind: "games/icons",
+			ids: [universeId],
+			size: ICON_SIZE,
+			format: "Webp",
+			isCircular: false,
+		}),
 	)
-	const url = json?.data?.find((item: any) => item?.targetId === universeId)?.imageUrl
+	const url = thumbs?.find((item) => item.targetId === universeId)?.imageUrl
 
-	if (typeof url === "string" && url.startsWith("https://")) {
+	if (url?.startsWith("https://")) {
 		card.$req<HTMLImageElement>("img").src = url
 	}
 }

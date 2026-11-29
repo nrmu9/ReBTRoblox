@@ -1,5 +1,5 @@
+import { api, orNull } from "@/api"
 import { html } from "@/core/html"
-import { getJson } from "@/core/util"
 import { GROUP_LABELS, GROUP_ORDER, groupOfType } from "@/feat/avatar/itemTypes"
 import {
 	dialogMessage,
@@ -67,8 +67,8 @@ const openOutfits = async (userId: number) => {
 	const dialog = openOutfitDialog(title)
 	dialog.body.append(dialogMessage("Loading outfits…"))
 
-	void getJson(`https://users.roblox.com/v1/users/${userId}`).then((user) => {
-		if (typeof user?.name === "string") {
+	void orNull(api.users.byId({ userId })).then((user) => {
+		if (user) {
 			title = `${user.name}'s outfits`
 
 			if (!dialog.body.dataset.btrShowing) {

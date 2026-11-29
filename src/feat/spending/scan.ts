@@ -1,3 +1,4 @@
+import { api, orNull } from "@/api"
 import type { Responder } from "@/core/messages"
 import { IS_BACKGROUND_PAGE, STORAGE } from "@/core/env"
 import { everyMinute } from "@/core/everyMinute"
@@ -287,8 +288,7 @@ const scanAll = async () => {
 		return
 	}
 
-	const me = await getJson("https://users.roblox.com/v1/users/authenticated")
-	const userId = Number.isSafeInteger(me?.id) ? (me.id as number) : null
+	const userId = (await orNull(api.users.authenticated()))?.id ?? null
 
 	if (!userId) {
 		signedOutAt = Date.now()

@@ -2,11 +2,10 @@ import { delay } from "@/core/util"
 import { IS_BACKGROUND_PAGE } from "@/core/env"
 import { backgroundScript, contentScript } from "@/core/messaging"
 import { btrLocalStorage } from "@/core/storage"
-import { asRobloxClient, clearClientAgent, CLIENT_USER_AGENT } from "@/core/netRules"
+import { api, isApiError } from "@/api"
+import { asRobloxClient, clearClientAgent } from "@/core/netRules"
 import type { JoinLookup, ServerAddress, ServerDetails, ServerLocation } from "@/core/messages"
 import { joinAddress, parseJoinInfo } from "@/feat/servers/format"
-
-const JOIN_GAME_INSTANCE = "https://gamejoin.roblox.com/v1/join-game-instance"
 
 const serverRegions: Record<string, any> = {
 	Amsterdam: {
@@ -2033,34 +2032,33 @@ const awsRegions = {
 	},
 }
 
-const JOIN_SERVICE = "https://gamejoin.roblox.com/v1"
-
 /** One request, and one more only if Roblox asked us to slow down. */
-const askJoinService = async (url: string, body: object): Promise<ServerAddress> => {
-	const request = () =>
-		fetch(url, {
-			method: "POST",
-			credentials: "include",
-			headers: {
-				"Content-Type": "application/json",
-				"User-Agent": CLIENT_USER_AGENT,
-			},
-			body: JSON.stringify(body),
-		})
+const askJoinService = async (ask: () => Promise<unknown>): Promise<ServerAddress> => {
+	// A refused lookup still says why, in the same shape as an answer.
+	const answer = async (): Promise<{ status: number; json: any }> => {
+		try {
+			return { status: 200, json: await ask() }
+		} catch (err) {
+			if (isApiError(err) && err.status) {
+				return { status: err.status, json: err.data }
+			}
+			throw err
+		}
+	}
 
-	let json
+	let json: any
 
 	// Without an answer the page would wait on this server for good.
 	try {
 		json = await asRobloxClient(async () => {
-			let res = await request()
+			let result = await answer()
 
-			if (res.status === 429) {
+			if (result.status === 429) {
 				await delay(1000)
-				res = await request()
+				result = await answer()
 			}
 
-			return res.json()
+			return result.json
 		})
 	} catch {
 		return { success: false, status: null }
@@ -2080,21 +2078,18 @@ const askJoinService = async (url: string, body: object): Promise<ServerAddress>
 	}
 }
 
-const joinLookupRequest = (lookup: JoinLookup): [url: string, body: object] => {
+const joinLookup = (lookup: JoinLookup) => () => {
 	switch (lookup.kind) {
 		case "private":
-			return [
-				`${JOIN_SERVICE}/join-private-game`,
-				{
-					placeId: lookup.placeId,
-					accessCode: lookup.accessCode ?? undefined,
-					linkCode: lookup.linkCode ?? undefined,
-				},
-			]
+			return api.gamejoin.privateServer({
+				placeId: lookup.placeId,
+				accessCode: lookup.accessCode ?? undefined,
+				linkCode: lookup.linkCode ?? undefined,
+			})
 		case "follow":
-			return [`${JOIN_SERVICE}/play-with-user`, { userIdToFollow: lookup.userId }]
+			return api.gamejoin.friendServer({ userIdToFollow: lookup.userId })
 		case "game":
-			return [`${JOIN_SERVICE}/join-game`, { placeId: lookup.placeId }]
+			return api.gamejoin.anyServer({ placeId: lookup.placeId })
 	}
 }
 
@@ -2134,13 +2129,15 @@ if (IS_BACKGROUND_PAGE) {
 		async getServerAddress(info, respond) {
 			respond(
 				await inTurn(() =>
-					askJoinService(JOIN_GAME_INSTANCE, { placeId: info.placeId, gameId: info.jobId }),
+					askJoinService(() =>
+						api.gamejoin.serverInstance({ placeId: info.placeId, gameId: info.jobId }),
+					),
 				),
 			)
 		},
 
 		async getJoinInfo(lookup, respond) {
-			respond(await askJoinService(...joinLookupRequest(lookup)))
+			respond(await askJoinService(joinLookup(lookup)))
 		},
 	})
 }

@@ -1,8 +1,9 @@
 import { defineFeature } from "@/core/features/define"
 import { html } from "@/core/html"
-import { isId } from "@/core/pageInput"
+import { api, orNull } from "@/api"
+import type { CatalogItemType } from "@/api/endpoints/catalog"
+import type { ThumbnailKind, ThumbnailSize } from "@/api/endpoints/thumbnails"
 import { getJson } from "@/core/util"
-import { postWithXsrf } from "@/feat/profile/social"
 import { getPlaceInfo } from "@/feat/quickPlay/details"
 import { BATCH, chunks, getUsers } from "@/rbx/requests"
 import { parseRobloxLink, type LinkKind, type RobloxLink } from "@/feat/social/parse"
@@ -14,16 +15,19 @@ interface Found {
 
 type Lookup = (ids: number[]) => Promise<Map<number, Found>>
 
-const iconsFrom = async (url: string): Promise<Map<number, string>> => {
-	const json = await getJson(url)
+const iconsFrom = async (kind: ThumbnailKind, ids: number[], size: ThumbnailSize = "150x150") => {
+	const thumbs = await orNull(api.thumbnails.of({ kind, ids, size, format: "Webp", isCircular: false }))
 	return new Map(
-		(json?.data ?? [])
-			.filter((thumb: any) => isId(thumb?.targetId) && typeof thumb.imageUrl === "string")
-			.map((thumb: any) => [thumb.targetId, thumb.imageUrl]),
+		(thumbs ?? []).flatMap((thumb) => (thumb.imageUrl ? [[thumb.targetId, thumb.imageUrl]] : [])),
 	)
 }
 
-const THUMB = "size=150x150&format=Webp&isCircular=false"
+const itemNames = async (itemType: CatalogItemType, ids: number[]) =>
+	new Map(
+		((await orNull(api.catalog.itemDetails({ items: ids.map((id) => ({ itemType, id })) }))) ?? []).map(
+			(item) => [item.id, String(item.name ?? "")],
+		),
+	)
 
 const join = (names: Map<number, string>, icons: Map<number, string>) =>
 	new Map([...names].map(([id, name]) => [id, { name, icon: icons.get(id) ?? "" }]))
@@ -32,16 +36,14 @@ const LOOKUPS: Record<LinkKind, Lookup> = {
 	user: async (ids) => {
 		const [users, icons] = await Promise.all([
 			getUsers(ids),
-			iconsFrom(
-				`https://thumbnails.roblox.com/v1/users/avatar-headshot?userIds=${ids.join(",")}&size=48x48&format=Webp&isCircular=false`,
-			),
+			iconsFrom("users/avatar-headshot", ids, "48x48"),
 		])
 		return join(new Map(users.map((user) => [user.id, user.displayName || user.name])), icons)
 	},
 	group: async (ids) => {
 		const [groups, icons] = await Promise.all([
 			getJson(`https://groups.roblox.com/v2/groups?groupIds=${ids.join(",")}`),
-			iconsFrom(`https://thumbnails.roblox.com/v1/groups/icons?groupIds=${ids.join(",")}&${THUMB}`),
+			iconsFrom("groups/icons", ids),
 		])
 		const names = new Map<number, string>(
 			(groups?.data ?? []).map((group: any) => [group?.id, String(group?.name ?? "")]),
@@ -51,35 +53,20 @@ const LOOKUPS: Record<LinkKind, Lookup> = {
 	place: async (ids) => {
 		const [places, icons] = await Promise.all([
 			Promise.all(ids.map((id) => getPlaceInfo(id))),
-			iconsFrom(`https://thumbnails.roblox.com/v1/places/gameicons?placeIds=${ids.join(",")}&${THUMB}`),
+			iconsFrom("places/gameicons", ids),
 		])
 		return join(new Map(places.flatMap((place) => (place ? [[place.placeId, place.name]] : []))), icons)
 	},
 	asset: async (ids) => {
-		const [items, icons] = await Promise.all([
-			postWithXsrf("https://catalog.roblox.com/v1/catalog/items/details", {
-				items: ids.map((id) => ({ itemType: "Asset", id })),
-			}),
-			iconsFrom(`https://thumbnails.roblox.com/v1/assets?assetIds=${ids.join(",")}&${THUMB}`),
-		])
-		return join(
-			new Map((items?.data ?? []).map((item: any) => [item?.id, String(item?.name ?? "")])),
-			icons,
-		)
+		const [names, icons] = await Promise.all([itemNames("Asset", ids), iconsFrom("assets", ids)])
+		return join(names, icons)
 	},
 	bundle: async (ids) => {
-		const [items, icons] = await Promise.all([
-			postWithXsrf("https://catalog.roblox.com/v1/catalog/items/details", {
-				items: ids.map((id) => ({ itemType: "Bundle", id })),
-			}),
-			iconsFrom(
-				`https://thumbnails.roblox.com/v1/bundles/thumbnails?bundleIds=${ids.join(",")}&${THUMB}`,
-			),
+		const [names, icons] = await Promise.all([
+			itemNames("Bundle", ids),
+			iconsFrom("bundles/thumbnails", ids),
 		])
-		return join(
-			new Map((items?.data ?? []).map((item: any) => [item?.id, String(item?.name ?? "")])),
-			icons,
-		)
+		return join(names, icons)
 	},
 }
 

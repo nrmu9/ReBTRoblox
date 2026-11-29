@@ -1,3 +1,4 @@
+import { api, orNull } from "@/api"
 import { delay } from "@/core/util"
 
 export interface AssetLocation {
@@ -11,7 +12,6 @@ interface Remembered {
 	expires: number
 }
 
-const BATCH_URL = "https://assetdelivery.roblox.com/v2/assets/batch"
 const BATCH_SIZE = 50
 const BATCH_WAIT = 10
 const RETRIES = 3
@@ -137,16 +137,7 @@ const send = async (batch: Pending[]) => {
 			await delay(400 * 3 ** (attempt - 1))
 		}
 
-		const res = await fetch(BATCH_URL, {
-			method: "POST",
-			credentials: "include",
-			headers: { "Content-Type": "application/json" },
-			body: JSON.stringify(batch.map((pending) => pending.body)),
-		}).catch(() => null)
-
-		if (res?.ok) {
-			results = await res.json().catch(() => null)
-		}
+		results = await orNull(api.assets.locations({ requests: batch.map((pending) => pending.body) }))
 	}
 
 	const byId = new Map<string, any>(

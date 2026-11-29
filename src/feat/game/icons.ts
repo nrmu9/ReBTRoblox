@@ -1,20 +1,19 @@
-import { delay, getJson } from "@/core/util"
+import { api, orNull } from "@/api"
+import type { ThumbnailKind, ThumbnailSize } from "@/api/endpoints/thumbnails"
+import { delay } from "@/core/util"
 import { BATCH, chunks } from "@/rbx/requests"
 
 // Roblox may still be making icons nobody looked at in a while, so they are asked again.
 
 export type IconKind = "asset" | "place" | "event"
 
-const ICON_URL: Record<IconKind, (ids: number[]) => string> = {
+const ICONS: Record<IconKind, [ThumbnailKind, ThumbnailSize]> = {
 	// The size Roblox's own product cards in the store use.
-	asset: (ids) =>
-		`https://thumbnails.roblox.com/v1/assets?assetIds=${ids.join(",")}&size=150x150&format=Webp`,
+	asset: ["assets", "150x150"],
 	// The size Roblox's own event cards use.
-	event: (ids) =>
-		`https://thumbnails.roblox.com/v1/assets?assetIds=${ids.join(",")}&size=384x216&format=Webp`,
+	event: ["assets", "384x216"],
 	// The size Roblox's own game cards use.
-	place: (ids) =>
-		`https://thumbnails.roblox.com/v1/places/gameicons?placeIds=${ids.join(",")}&size=256x256&format=Webp`,
+	place: ["places/gameicons", "256x256"],
 }
 
 /** How many times icons still being made are asked for again, and how long apart. */
@@ -22,12 +21,6 @@ const PENDING_TRIES = 4
 const PENDING_WAIT = 1500
 
 const found = new Map<string, string>()
-
-interface ThumbnailAnswer {
-	targetId: number
-	state: string
-	imageUrl?: string | null
-}
 
 /** Icons Roblox can't give never call `show`. */
 export const loadIcons = async (
@@ -60,9 +53,12 @@ export const loadIcons = async (
 				return
 			}
 
-			const answer = await getJson<{ data?: ThumbnailAnswer[] }>(ICON_URL[kind](batch))
+			const [thumbKind, size] = ICONS[kind]
+			const answer = await orNull(
+				api.thumbnails.of({ kind: thumbKind, ids: batch, size, format: "Webp" }, { signal }),
+			)
 
-			for (const item of answer?.data ?? []) {
+			for (const item of answer ?? []) {
 				if (item.state === "Pending") {
 					pending.push(item.targetId)
 				} else if (item.imageUrl) {

@@ -1,5 +1,5 @@
 import { html } from "@/core/html"
-import { getJson } from "@/core/util"
+import { api, isApiError, orNull } from "@/api"
 import { SETTINGS } from "@/feat/settings"
 import {
 	readPrivacy,
@@ -9,12 +9,8 @@ import {
 	type PrivacyState,
 } from "@/feat/privacy/options"
 import { loggedInUserPromise } from "@/pages/common"
-import { xsrfFetch } from "@/rbx/RobloxApi"
 
 const SETTING = "general.privacyToggles"
-
-const SETTINGS_URL = "https://apis.roblox.com/user-settings-api/v1/user-settings"
-const OPTIONS_URL = `${SETTINGS_URL}/settings-and-options`
 
 const MENU_GAP = 4
 
@@ -59,7 +55,7 @@ const isOpen = () => !!menu?.isConnected
 const stateOf = (key: PrivacyKey) => states?.find((state) => state.key === key)
 
 const load = async () => {
-	const json = await getJson(OPTIONS_URL)
+	const json = await orNull(api.account.privacyOptions())
 	const read = json ? readPrivacy(json) : []
 
 	loadFailed = !read.length && !states
@@ -80,17 +76,13 @@ const load = async () => {
 
 const post = async (key: PrivacyKey, value: string): Promise<string | null> => {
 	try {
-		const res = await xsrfFetch(SETTINGS_URL, {
-			method: "POST",
-			credentials: "include",
-			xsrf: true,
-			headers: { "Content-Type": "application/json" },
-			body: JSON.stringify({ [key]: value }),
-		})
-
-		return res.ok ? null : saveError(res.status, await res.json().catch(() => null))
-	} catch {
-		return saveError(0, null)
+		await api.account.setPrivacy({ key, value })
+		return null
+	} catch (err) {
+		if (!isApiError(err)) {
+			throw err
+		}
+		return saveError(err.kind === "status" ? err.status : 0, err.data)
 	}
 }
 

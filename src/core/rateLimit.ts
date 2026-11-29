@@ -1,5 +1,6 @@
 import { STORAGE } from "@/core/env"
-import { delay } from "@/core/util"
+import { isOwn, isReadMethod, isRobloxHost, loadWriteGuard, noteBlocked, writesBlocked } from "@/api/guard"
+import { delay } from "@/core/delay"
 
 // A 429 holds all of our requests to that host, in every world; the page's own are untouched.
 
@@ -46,8 +47,6 @@ export const retryDelay = (
 
 	return FALLBACK[Math.min(inARow, FALLBACK.length - 1)]
 }
-
-const isRoblox = (host: string) => host === "roblox.com" || host.endsWith(".roblox.com")
 
 let limits: RateLimits = {}
 const listeners = new Set<(limits: RateLimits) => void>()
@@ -125,6 +124,7 @@ export const installRateLimit = (): void => {
 		}
 	}
 
+	void loadWriteGuard()
 	STORAGE.get(RATE_LIMITS_KEY, (data) => setLimits({ ...(data?.[RATE_LIMITS_KEY] ?? {}), ...limits }))
 	chrome.storage.onChanged.addListener((changes, area) => {
 		if (area === "local" && changes[RATE_LIMITS_KEY]) {
@@ -135,8 +135,24 @@ export const installRateLimit = (): void => {
 	globalThis.fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
 		const host = urlOf(input)?.hostname ?? ""
 
-		if (!isRoblox(host)) {
+		if (!isRobloxHost(host)) {
 			return fetchNow(input, init)
+		}
+
+		const method = (init?.method ?? (input instanceof Request ? input.method : "GET")).toUpperCase()
+
+		// Every write is meant to go through a registered endpoint; this catches any that doesn't.
+		if (!isReadMethod(method) && !isOwn(init)) {
+			const url = urlOf(input)?.href ?? ""
+
+			if (await writesBlocked()) {
+				noteBlocked(null, `raw ${method}`, url)
+				throw new DOMException(`Write blocked: ${method} ${url}`, "NotAllowedError")
+			}
+
+			if (__DEV__) {
+				console.warn(`[btr] raw ${method} ${url} bypasses the api client`)
+			}
 		}
 
 		const signal = init?.signal ?? (input instanceof Request ? input.signal : null)
@@ -170,8 +186,6 @@ export const installRateLimit = (): void => {
 		const ms = turnAway(res)
 
 		// Retrying a read changes nothing on Roblox's side.
-		const method = (init?.method ?? (input instanceof Request ? input.method : "GET")).toUpperCase()
-
 		if (method === "GET" && ms <= RETRY_WITHIN && !(input instanceof Request)) {
 			await delay(ms, signal)
 			const again = await fetchInTime(input, init)

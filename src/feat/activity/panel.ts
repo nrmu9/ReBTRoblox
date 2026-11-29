@@ -1,3 +1,4 @@
+import { api, orNull } from "@/api"
 import { BATCH, chunks } from "@/rbx/requests"
 import { getJson } from "@/core/util"
 import { userNames } from "@/feat/activity/users"
@@ -22,8 +23,7 @@ const gameInfo = async (ids: number[]) => {
 	const info = new Map<number, { name: string; icon?: string | undefined; href?: string }>()
 
 	for (const batch of chunks(ids, BATCH.games)) {
-		const json = await getJson(`https://games.roblox.com/v1/games?universeIds=${batch.join(",")}`)
-		const games: any[] = json?.data ?? []
+		const games = (await orNull(api.games.details({ universeIds: batch }))) ?? []
 		const iconOf = await thumbnails(
 			"place",
 			games.map((game) => game.rootPlaceId),
@@ -48,12 +48,10 @@ const groupInfo = async (ids: number[]) => {
 		const batch = group.join(",")
 		const [groups, icons] = await Promise.all([
 			getJson(`https://groups.roblox.com/v2/groups?groupIds=${batch}`),
-			getJson(
-				`https://thumbnails.roblox.com/v1/groups/icons?groupIds=${batch}&size=150x150&format=Png`,
-			),
+			orNull(api.thumbnails.of({ kind: "groups/icons", ids: group, size: "150x150" })),
 		])
-		const iconOf = new Map<number, string>(
-			(icons?.data ?? []).map((item: any) => [item.targetId, item.imageUrl]),
+		const iconOf = new Map(
+			(icons ?? []).flatMap((item) => (item.imageUrl ? [[item.targetId, item.imageUrl]] : [])),
 		)
 
 		for (const group of groups?.data ?? []) {

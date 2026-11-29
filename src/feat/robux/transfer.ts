@@ -1,24 +1,20 @@
+import { csrfStore } from "@/api/csrf"
+import { endpointRequest, type Endpoint } from "@/api/endpoint"
+import { INITIATE_URL, PARENT_REQUEST_URL, PROCESS_URL, transfer } from "@/api/endpoints/transfer"
+import { createClient, isApiError } from "@/api/request"
 import { formatRobux } from "@/feat/robux/amounts"
 
 // On the website `Post` is Roblox's own HTTP client, so its verification dialog still runs.
 
-const TRANSFER_API = "https://apis.roblox.com/transfer/v1/robux-transfer"
-
-export const LIMITS_URL = `${TRANSFER_API}/user-transfer-limit`
-export const INITIATE_URL = `${TRANSFER_API}/initiate-transfer`
-export const PARENT_REQUEST_URL = "https://apis.roblox.com/child-requests-api/v1/send-request-to-all-parents"
+export { INITIATE_URL, LIMITS_URL, PARENT_REQUEST_URL, processUrl } from "@/api/endpoints/transfer"
 
 const TRANSFER_ID = /^(?:RXT-)?(\d{1,30})$/
-
-export const processUrl = (transferId: string): string =>
-	`${TRANSFER_API}/process-transfer/${encodeURIComponent(transferId)}`
 
 /** Every address a transfer posts to, so the page side posts nowhere else. */
 export const isTransferPostUrl = (url: string): boolean =>
 	url === INITIATE_URL ||
 	url === PARENT_REQUEST_URL ||
-	(url.startsWith(`${TRANSFER_API}/process-transfer/`) &&
-		TRANSFER_ID.test(decodeURIComponent(url.slice(`${TRANSFER_API}/process-transfer/`.length))))
+	(url.startsWith(PROCESS_URL) && TRANSFER_ID.test(decodeURIComponent(url.slice(PROCESS_URL.length))))
 
 /** The least Roblox lets you send at once, as RoValra found from Roblox's apps. */
 export const MIN_TRANSFER = 10
@@ -36,7 +32,37 @@ export interface PostAnswer {
 	data: unknown
 }
 
-export type Post = (url: string, body: unknown) => Promise<PostAnswer>
+export type TransferStep = "initiate" | "process" | "askParents"
+
+export type StepParams<S extends TransferStep> =
+	(typeof transfer)[S] extends Endpoint<infer P, unknown> ? P : never
+
+/** Sends one step of a transfer, as the transfer endpoints in the api registry define it. */
+export type Post = <S extends TransferStep>(step: S, params: StepParams<S>) => Promise<PostAnswer>
+
+const stepEndpoint = <S extends TransferStep>(step: S) =>
+	transfer[step] as unknown as Endpoint<StepParams<S>, { json: unknown }>
+
+/** The address and body a step posts, for a client other than ours. */
+export const stepRequest = <S extends TransferStep>(step: S, params: StepParams<S>) => {
+	const request = endpointRequest(`transfer.${step}`, stepEndpoint(step), params)
+	return { url: request.url, body: request.json }
+}
+
+/** A failed request still says why, in its status and answer. */
+export const postAnswer = (answer: Promise<{ json: unknown }>): Promise<PostAnswer> =>
+	answer.then(
+		({ json }) => ({ status: 200, data: json }),
+		(err: unknown) => {
+			if (!isApiError(err)) {
+				throw err
+			}
+			return {
+				status: err.kind === "status" || err.kind === "invalid" ? err.status : 0,
+				data: err.data,
+			}
+		},
+	)
 
 export type TransferResult =
 	| { kind: "sent"; transferId: string }
@@ -95,7 +121,7 @@ export const sendRobuxTransfer = async (
 		return { kind: "failed", message: `You can send ${MIN_TRANSFER} Robux or more.`, unsure: false }
 	}
 
-	const started = await post(INITIATE_URL, { transferOrigin: TRANSFER_ORIGIN, recipientId })
+	const started = await post("initiate", { transferOrigin: TRANSFER_ORIGIN, recipientId })
 	// Sent back as Roblox gave it, RXT- prefix and all, as its apps do.
 	const given = isRecord(started.data) ? String(started.data.transferRequestId ?? "") : ""
 	const transferId = parseTransferId(given)
@@ -108,7 +134,7 @@ export const sendRobuxTransfer = async (
 		}
 	}
 
-	const sent = await post(processUrl(given), { robuxAmount: amount })
+	const sent = await post("process", { transferId: given, robuxAmount: amount })
 
 	if (ok(sent)) {
 		return { kind: "sent", transferId }
@@ -142,47 +168,22 @@ export const askParentsToSend = async (transferId: string, amount: number, post:
 		return false
 	}
 
-	return ok(
-		await post(PARENT_REQUEST_URL, {
-			requestType: "SendTransfer",
-			requestDetails: { transferType: "Robux", transferId: id, robuxTransferAmount: amount },
-		}),
-	)
+	return ok(await post("askParents", { transferId: id, amount }))
 }
 
-/** Knows nothing of Roblox's security checks, so only used where Roblox's own client isn't. */
+/** @deprecated use `api.transfer`; a client on its own fetch, for tests */
 export const fetchPost = (fetchImpl: typeof fetch, csrfToken: () => string): Post => {
-	// A token Roblox handed back is kept for the next request.
-	let given: string | null = null
+	const client = createClient({
+		fetch: () => fetchImpl,
+		csrf: csrfStore(csrfToken),
+		blocked: async () => false,
+	})
 
-	return async (url, body) => {
-		let token = given ?? csrfToken()
-
-		for (let attempt = 0; attempt < 2; attempt++) {
-			let res: Response
-
-			try {
-				res = await fetchImpl(url, {
-					method: "POST",
-					credentials: "include",
-					headers: { "Content-Type": "application/json", "X-CSRF-TOKEN": token },
-					body: JSON.stringify(body),
-				})
-			} catch {
-				return { status: 0, data: null }
-			}
-
-			const newToken = res.status === 403 ? res.headers.get("x-csrf-token") : null
-
-			if (newToken && attempt === 0) {
-				token = given = newToken
-				continue
-			}
-
-			return { status: res.status, data: await res.json().catch(() => null) }
-		}
-
-		return { status: 0, data: null }
+	return (step, params) => {
+		const endpoint = stepEndpoint(step)
+		return postAnswer(
+			client.request(endpointRequest(`transfer.${step}`, endpoint, params), endpoint.parse),
+		)
 	}
 }
 

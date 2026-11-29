@@ -2,6 +2,7 @@ import { html } from "@/core/html"
 import { injectScript } from "@/core/messaging"
 import { pageInit } from "@/core/page"
 import { SETTINGS } from "@/feat/settings"
+import { api, orNull } from "@/api"
 import { RobloxApi } from "@/rbx/RobloxApi"
 import { initAdjustAccessories } from "@/feat/adjustAccessories"
 import { initInventorySearch } from "@/feat/avatar/inventorySearch"
@@ -52,7 +53,7 @@ pageInit.avatar = () => {
 				}
 			}
 			const setBodyColors = async () => {
-				const json = await RobloxApi.avatar.setBodyColors(bodyColor3s)
+				const json = await orNull(api.avatar.setBodyColors({ bodyColor3s }))
 
 				if (json && !json.errors) {
 					injectScript.send("forceRefreshThumbnail")

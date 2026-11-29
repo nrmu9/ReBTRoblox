@@ -1,3 +1,4 @@
+import { api, orNull } from "@/api"
 import { BATCH, chunks } from "@/rbx/requests"
 import { everyMinute } from "@/core/everyMinute"
 import { delay, getJson } from "@/core/util"
@@ -49,14 +50,13 @@ const checkGames = async (universeIds: number[]) => {
 	const now = Date.now()
 
 	for (const batch of chunks(universeIds, BATCH.games)) {
-		const ids = batch.join(",")
-		const [json, votes] = await Promise.all([
-			getJson(`https://games.roblox.com/v1/games?universeIds=${ids}`),
-			getJson(`https://games.roblox.com/v1/games/votes?universeIds=${ids}`),
+		const [games, votes] = await Promise.all([
+			orNull(api.games.details({ universeIds: batch })),
+			orNull(api.games.votes({ universeIds: batch })),
 		])
-		const votesOf = new Map<number, any>((votes?.data ?? []).map((entry: any) => [entry.id, entry]))
+		const votesOf = new Map((votes ?? []).map((entry) => [entry.id, entry]))
 
-		for (const game of json?.data ?? []) {
+		for (const game of games ?? []) {
 			const userId = gameSubject(game.id)
 			const before = await getState<GameState>(`game:${game.id}`)
 
@@ -77,7 +77,7 @@ const checkGames = async (universeIds: number[]) => {
 
 			const vote = votesOf.get(game.id)
 
-			if (Number.isSafeInteger(vote?.upVotes) && Number.isSafeInteger(vote?.downVotes)) {
+			if (vote) {
 				events.push(
 					{ userId, at: now, kind: "sample", field: "likes", after: vote.upVotes },
 					{ userId, at: now, kind: "sample", field: "dislikes", after: vote.downVotes },

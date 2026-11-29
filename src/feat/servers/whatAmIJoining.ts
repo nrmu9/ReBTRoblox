@@ -1,7 +1,8 @@
+import { api, orNull } from "@/api"
 import { waitFor, watch } from "@/core/hook"
 import { html } from "@/core/html"
 import type { ServerDetails, ServerLocation } from "@/core/messages"
-import { delay, getJson } from "@/core/util"
+import { delay } from "@/core/util"
 import { getCachedServerDetails, getServerDetails, lookUpJoin } from "@/feat/serverDetails"
 import { formatUptime, parseLaunch, SERVER_BLOCK_TEXT, serverBlock, type Launch } from "@/feat/servers/format"
 import { SETTINGS } from "@/feat/settings"
@@ -160,18 +161,23 @@ const render = (panel: HTMLElement, state: Joining) => {
 
 const gameOf = async (placeId: number) => {
 	const [places, icons] = await Promise.all([
-		getJson(`https://games.roblox.com/v1/games/multiget-place-details?placeIds=${placeId}`),
-		getJson(
-			`https://thumbnails.roblox.com/v1/places/gameicons?placeIds=${placeId}&size=${ICON_SIZE}&format=Webp&isCircular=false`,
+		orNull(api.games.placeDetails({ placeIds: [placeId] })),
+		orNull(
+			api.thumbnails.of({
+				kind: "places/gameicons",
+				ids: [placeId],
+				size: ICON_SIZE,
+				format: "Webp",
+				isCircular: false,
+			}),
 		),
 	])
 
-	const name = places?.[0]?.name
-	const icon = icons?.data?.[0]
+	const icon = icons?.[0]
 
 	return {
-		name: typeof name === "string" ? name : null,
-		icon: icon?.state === "Completed" && typeof icon.imageUrl === "string" ? icon.imageUrl : null,
+		name: places?.[0]?.name || null,
+		icon: icon?.state === "Completed" ? icon.imageUrl : null,
 	}
 }
 

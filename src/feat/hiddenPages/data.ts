@@ -1,5 +1,5 @@
 import { getJson } from "@/core/util"
-import { postJson } from "@/rbx/requests"
+import { api, orNull } from "@/api"
 import { loggedInUserPromise } from "@/pages/common"
 import type { ItemRef } from "@/feat/hiddenPages/paths"
 import {
@@ -47,23 +47,16 @@ const getBundle = async (bundleId: number): Promise<HiddenItemInfo | null> => {
 		return info?.item ?? null
 	}
 
-	const json = await postJson<{ data?: { id?: unknown; name?: unknown; hasVerifiedBadge?: unknown }[] }>(
-		"https://users.roblox.com/v1/usernames/users",
-		{ usernames: [info.creatorName], excludeBannedUsers: false },
+	const found = await orNull(
+		api.users.byUsernames({ usernames: [info.creatorName], excludeBannedUsers: false }),
 	)
-	const user = json?.data?.[0]
+	const user = found?.[0]
 
 	return {
 		...info.item,
-		creator:
-			typeof user?.id === "number"
-				? {
-						type: "User",
-						id: user.id,
-						name: typeof user.name === "string" ? user.name : info.creatorName,
-						hasVerifiedBadge: user.hasVerifiedBadge === true,
-					}
-				: null,
+		creator: user
+			? { type: "User", id: user.id, name: user.name, hasVerifiedBadge: user.hasVerifiedBadge }
+			: null,
 	}
 }
 

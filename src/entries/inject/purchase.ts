@@ -1,3 +1,4 @@
+import { orNull, robloxRequest } from "@/api/request"
 import type { InjectedTable } from "@/entries/inject/functions"
 import { hijackXHR } from "@/entries/inject/hooks"
 import { contentScript } from "@/entries/inject/messaging"
@@ -46,10 +47,7 @@ const ours = new WeakSet<object>()
 
 const isOn = () => settings.catalog?.buyWithoutReload !== false
 
-const getJson = (url: string): Promise<any> =>
-	fetch(url, { credentials: "include" })
-		.then((res) => (res.ok ? res.json() : null))
-		.catch(() => null)
+const getJson = (url: string): Promise<any> => orNull(robloxRequest({ url }))
 
 const signedInUserId = () =>
 	Number(document.querySelector<HTMLElement>(`meta[name="user-data"]`)?.dataset.userid) || 0

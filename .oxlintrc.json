@@ -35,5 +35,14 @@
 		"eslint/no-await-in-loop": "off",
 		"eslint/no-extend-native": "off"
 	},
+	"jsPlugins": ["./dev/lint/btr.js"],
+	"overrides": [
+		{ "files": ["src/**"], "rules": { "btr/no-raw-write": "error" } },
+		{
+			// The api client is where writes are sent; the dev bridge only talks to localhost.
+			"files": ["src/api/**", "src/dev/**"],
+			"rules": { "btr/no-raw-write": "off" }
+		}
+	],
 	"ignorePatterns": ["dist/", "lib/", "res/", "node_modules/"]
 }

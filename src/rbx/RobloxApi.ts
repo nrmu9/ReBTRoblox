@@ -13,12 +13,13 @@ import type {
 	UserId,
 	VoiceSettingsResponse,
 } from "@/rbx/types"
+import { api, isApiError, orNull, succeeded } from "@/api"
+import type { BatchThumbnailRequest } from "@/api/endpoints/thumbnails"
+import { CSRF } from "@/api/csrf"
+import { robloxFetch, type Method } from "@/api/request"
 import { backgroundScript, contentScript } from "@/core/messaging"
 import { IS_BACKGROUND_PAGE, IS_CHROME } from "@/core/env"
 import { recordPresences } from "@/feat/activity/presence"
-
-const invalidXsrfTokens: Record<string, boolean> = {}
-let cachedXsrfToken: string | null = null
 
 const wrapArgs = async (args: unknown): Promise<unknown> => {
 	// Chrome messages carry only JSON-able data.
@@ -145,13 +146,7 @@ const backgroundCall = <F extends (...args: any[]) => unknown>(
 
 	if (IS_BACKGROUND_PAGE) {
 		contentScript.listen(messageId, ({ args, xsrf }, respond) => {
-			if (
-				xsrf &&
-				(!cachedXsrfToken || invalidXsrfTokens[cachedXsrfToken]) &&
-				!invalidXsrfTokens[xsrf]
-			) {
-				cachedXsrfToken = xsrf
-			}
+			CSRF.offer(xsrf)
 
 			Promise.resolve()
 				.then(async () => callback(...((await unwrapArgs(args)) as unknown[])))
@@ -166,15 +161,10 @@ const backgroundCall = <F extends (...args: any[]) => unknown>(
 
 	// Awaits stay outside the Promise executor, which would swallow what they throw.
 	return async (...args): Promise<Result> => {
-		if (!cachedXsrfToken) {
-			cachedXsrfToken =
-				document.querySelector<HTMLMetaElement>("meta[name='csrf-token']")?.dataset.token ?? null
-		}
-
 		const wrapped = await wrapArgs(args)
 
 		return new Promise<Result>((resolve, reject) => {
-			backgroundScript.send(messageId, { args: wrapped, xsrf: cachedXsrfToken }, (result) => {
+			backgroundScript.send(messageId, { args: wrapped, xsrf: CSRF.get() || null }, (result) => {
 				if (result?.success) {
 					Promise.resolve(unwrapArgs(result.result)).then(
 						(value) => resolve(value as Result),
@@ -199,58 +189,29 @@ export interface RemovalResult {
 	retryAfter: number | null
 }
 
-/** A failed removal often isn't JSON (a 429 is an HTML page). */
-const removalResult = async (res: Response): Promise<RemovalResult> => {
-	const retryAfter = Number(res.headers.get("retry-after"))
-	let refused = false
-
-	// A 200 can still say no, in its answer.
-	try {
-		const json = JSON.parse(await res.text())
-		refused = json?.isValid === false || (Array.isArray(json?.errors) && json.errors.length > 0)
-	} catch {}
-
-	return {
-		ok: res.ok && !refused,
-		status: res.status,
-		retryAfter: Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter : null,
-	}
-}
-
-export const xsrfFetch = (url: string, init: XsrfInit = {}) => {
-	init = { ...init }
-
-	const usingXsrf = init.xsrf
-
-	if (usingXsrf) {
-		delete init.xsrf
-
-		if (!init.headers) {
-			init.headers = {}
-		}
-
-		if (!cachedXsrfToken) {
-			cachedXsrfToken =
-				document.querySelector<HTMLMetaElement>("meta[name='csrf-token']")?.dataset.token ?? null
-		}
-
-		;(init.headers as Record<string, string>)["X-CSRF-TOKEN"] = cachedXsrfToken ?? ""
-	}
-
-	return fetch(url, init).then((res) => {
-		if (usingXsrf && !res.ok && res.status === 403 && res.headers.get("X-CSRF-TOKEN")) {
-			if ((init.headers as Record<string, string>)["X-CSRF-TOKEN"]) {
-				invalidXsrfTokens[(init.headers as Record<string, string>)["X-CSRF-TOKEN"]] = true
+const removalResult = (answer: Promise<unknown>): Promise<RemovalResult> =>
+	answer.then(
+		() => ({ ok: true, status: 200, retryAfter: null }),
+		(err: unknown) => {
+			if (!isApiError(err)) {
+				throw err
 			}
+			return { ok: false, status: err.status, retryAfter: err.retryAfter }
+		},
+	)
 
-			cachedXsrfToken = (init.headers as Record<string, string>)["X-CSRF-TOKEN"] =
-				res.headers.get("X-CSRF-TOKEN") ?? ""
-			return fetch(url, init)
-		}
-
-		return res
+/** @deprecated use a typed endpoint from `api` in "@/api" */
+export const xsrfFetch = (url: string, { xsrf, method, headers, body, credentials, cache }: XsrfInit = {}) =>
+	robloxFetch({
+		url,
+		method: method as Method | undefined,
+		// Every caller passes a plain object; Firefox content code can't iterate Headers safely.
+		headers: headers as Record<string, string> | undefined,
+		body: body ?? undefined,
+		credentials,
+		cache,
+		csrf: xsrf === true,
 	})
-}
 
 /** One of Roblox's oldest games, there to keep another from being asked for alone. */
 const GAME_DETAILS_COMPANION = 1818 as UniverseId
@@ -381,22 +342,12 @@ export const RobloxApi = {
 				credentials: "include",
 			}).then((res) => res.json()),
 
+		/** @deprecated use api.avatar.setBodyColors */
 		setBodyColors: (bodyColor3s: Record<string, string>) =>
-			xsrfFetch(`https://avatar.roblox.com/v2/avatar/set-body-colors`, {
-				method: "POST",
-				credentials: "include",
-				headers: { "Content-Type": "application/json" },
-				body: JSON.stringify(bodyColor3s),
-				xsrf: true,
-			}).then((res) => res.json()),
+			orNull(api.avatar.setBodyColors({ bodyColor3s })),
 
-		renderAvatar: (request: unknown) =>
-			xsrfFetch(`https://avatar.roblox.com/v1/avatar/render`, {
-				method: "POST",
-				credentials: "include",
-				body: JSON.stringify(request),
-				xsrf: true,
-			}).then((res) => res.json()),
+		/** @deprecated use api.avatar.render */
+		renderAvatar: (request: unknown) => api.avatar.render({ request }),
 	},
 	badges: {
 		getBadges: (userId: UserId, sortOrder?: string, limit?: number, cursor?: string) =>
@@ -421,12 +372,7 @@ export const RobloxApi = {
 				},
 			).then((res) => res.json()),
 
-		deleteBadge: (badgeId: BadgeId) =>
-			xsrfFetch(`https://badges.roblox.com/v1/user/badges/${badgeId}`, {
-				method: "DELETE",
-				credentials: "include",
-				xsrf: true,
-			}).then(removalResult),
+		deleteBadge: (badgeId: BadgeId) => removalResult(api.inventory.deleteBadge({ badgeId })),
 	},
 	catalog: {
 		getBundleDetails: cacheResult(10e3, (bundleId: BundleId) =>
@@ -453,16 +399,8 @@ export const RobloxApi = {
 	},
 	develop: {
 		// At most 50 at once. A read-only POST, so it works for any public place.
-		getLatestVersions: (assetIds: number[]) =>
-			xsrfFetch(`https://develop.roblox.com/v1/assets/latest-versions`, {
-				method: "POST",
-				credentials: "include",
-				headers: { "Content-Type": "application/json" },
-				xsrf: true,
-				body: JSON.stringify({ assetIds, versionStatus: "Published" }),
-			})
-				.then((res) => (res.ok ? res.json() : null))
-				.catch(() => null),
+		getLatestVersions: (assetIds: number[]): Promise<any> =>
+			orNull(api.assets.latestVersions({ assetIds })),
 	},
 	economy: {
 		getAssetDetails: cacheResult(10e3, (assetId: AssetId) =>
@@ -495,19 +433,11 @@ export const RobloxApi = {
 			}).then((res) => res.json()),
 		),
 
-		unfriend: (userId: UserId): Promise<boolean> =>
-			xsrfFetch(`https://friends.roblox.com/v1/users/${userId}/unfriend`, {
-				method: "POST",
-				credentials: "include",
-				xsrf: true,
-			}).then((res) => res.ok),
+		/** @deprecated use api.friends.unfriend */
+		unfriend: (userId: UserId): Promise<boolean> => succeeded(api.friends.unfriend({ userId })),
 
-		unfollow: (userId: UserId): Promise<boolean> =>
-			xsrfFetch(`https://friends.roblox.com/v1/users/${userId}/unfollow`, {
-				method: "POST",
-				credentials: "include",
-				xsrf: true,
-			}).then((res) => res.ok),
+		/** @deprecated use api.friends.unfollow */
+		unfollow: (userId: UserId): Promise<boolean> => succeeded(api.friends.unfollow({ userId })),
 	},
 	gamepasses: {
 		getGamepassProductInfo: cacheResult(
@@ -564,12 +494,9 @@ export const RobloxApi = {
 			}).then((res) => res.json()),
 
 		/** For yourself, this is leaving the community. */
+		/** @deprecated use api.groups.leave */
 		leave: (groupId: number, userId: UserId): Promise<boolean> =>
-			xsrfFetch(`https://groups.roblox.com/v1/groups/${groupId}/users/${userId}`, {
-				method: "DELETE",
-				credentials: "include",
-				xsrf: true,
-			}).then((res) => res.ok),
+			succeeded(api.groups.leave({ groupId, userId })),
 	},
 	inventory: {
 		canViewInventory: (userId: UserId): Promise<boolean | null> =>
@@ -597,42 +524,28 @@ export const RobloxApi = {
 			).then((res) => res.json()),
 
 		toggleInCollection: (itemType: CollectionItemType, assetId: AssetId, addToCollection = true) =>
-			xsrfFetch(`https://inventory.roblox.com/v1/collections/items/${itemType}/${assetId}`, {
-				method: addToCollection ? "POST" : "DELETE",
-				credentials: "include",
-				xsrf: true,
+			(addToCollection ? api.inventory.addToCollection : api.inventory.removeFromCollection)({
+				itemType,
+				id: assetId,
 			}).then(
-				async (res) => {
-					const result = await res.json()
-					const errorCode = result?.errors?.[0]?.code
-
-					if (res.ok || errorCode === 7 || errorCode === 8) {
-						// adding returns 7 if already in collection, delete returns 8 if not in collection
-						return { inCollection: addToCollection }
-					}
-
-					return null
-				},
-				() => null,
+				() => ({ inCollection: addToCollection }),
+				// Adding answers 7 if it's already in, removing 8 if it wasn't.
+				(err: unknown) =>
+					isApiError(err) && (err.code === 7 || err.code === 8)
+						? { inCollection: addToCollection }
+						: null,
 			),
 	},
 	presence: {
 		getPresence: (userIds: UserId[]) =>
-			xsrfFetch(`https://presence.roblox.com/v1/presence/users`, {
-				method: "POST",
-				credentials: "include",
-				headers: { "Content-Type": "application/json" },
-				body: JSON.stringify({ userIds }),
-			})
-				.then((res) => res.json())
-				.then((json) => {
-					// Every presence asked for feeds the profile's last seen.
-					if (!IS_BACKGROUND_PAGE && Array.isArray(json?.userPresences)) {
-						recordPresences(json.userPresences)
-					}
+			api.presence.ofUsers({ userIds }).then((userPresences) => {
+				// Every presence asked for feeds the profile's last seen.
+				if (!IS_BACKGROUND_PAGE) {
+					recordPresences(userPresences)
+				}
 
-					return json
-				}),
+				return { userPresences }
+			}),
 	},
 	privatemessages: {
 		getMessages: (pageNumber = 1, pageSize = 20, messageTab = "Inbox") =>
@@ -650,15 +563,8 @@ export const RobloxApi = {
 				cache: "no-store",
 			}).then((res) => res.json()),
 
-		markAsRead: (messageIds: number[]) =>
-			xsrfFetch(`https://privatemessages.roblox.com/v1/messages/mark-read`, {
-				method: "POST",
-				credentials: "include",
-				cache: "no-store",
-				headers: { "Content-Type": "application/json" },
-				xsrf: true,
-				body: JSON.stringify({ messageIds }),
-			}).then((res) => res.json()),
+		/** @deprecated use api.account.markMessagesRead */
+		markAsRead: (messageIds: number[]) => api.account.markMessagesRead({ messageIds }),
 	},
 	thumbnails: {
 		getAvatarHeadshots: batchable(100, (userIds: UserId[], size: ThumbnailSize = "150x150") =>
@@ -721,53 +627,26 @@ export const RobloxApi = {
 				).then((res) => res.json()),
 		),
 
-		batch: (requests: unknown[]) =>
-			xsrfFetch(`https://thumbnails.roblox.com/v1/batch`, {
-				credentials: "include",
-				method: "POST",
-				headers: { "Content-Type": "application/json" },
-				body: JSON.stringify(requests),
-			}).then((res) => res.json()),
+		/** @deprecated use api.thumbnails.batch */
+		batch: (requests: BatchThumbnailRequest[]) =>
+			api.thumbnails.batch({ requests }).then((data) => ({ data })),
 	},
 	users: {
-		getUserDetails: (userIds: UserId[]) =>
-			xsrfFetch(`https://users.roblox.com/v1/users`, {
-				method: "POST",
-				credentials: "include",
-				headers: { "Content-Type": "application/json" },
-				body: JSON.stringify({ userIds: userIds }),
-			}).then((res) => res.json()),
+		/** @deprecated use api.users.byIds */
+		getUserDetails: (userIds: UserId[]) => api.users.byIds({ userIds }).then((data) => ({ data })),
 
+		/** @deprecated use api.users.byUsernames */
 		getUsersByUsernames: (usernames: string[], excludeBannedUsers = true) =>
-			xsrfFetch(`https://users.roblox.com/v1/usernames/users`, {
-				method: "POST",
-				credentials: "include",
-				headers: { "Content-Type": "application/json" },
-				body: JSON.stringify({ usernames, excludeBannedUsers }),
-			}).then((res) => res.json()),
+			api.users.byUsernames({ usernames, excludeBannedUsers }).then((data) => ({ data })),
 	},
 	userProfiles: {
-		getProfiles: (userIds: UserId[], fields: string[]) =>
-			xsrfFetch(`https://apis.roblox.com/user-profile-api/v1/user/profiles/get-profiles`, {
-				method: "POST",
-				credentials: "include",
-				headers: { "Content-Type": "application/json" },
-				body: JSON.stringify({ userIds, fields }),
-			}).then((res) => res.json()),
+		/** @deprecated use api.profiles.details */
+		getProfiles: (userIds: UserId[], fields: string[]): Promise<any> =>
+			api.profiles.details({ userIds, fields }),
 
-		/** Some components are left out for viewers the user blocked. */
-		getComponents: (userId: UserId | string, components: string[]) =>
-			xsrfFetch(`https://apis.roblox.com/profile-platform-api/v1/profiles/get`, {
-				method: "POST",
-				credentials: "include",
-				xsrf: true,
-				headers: { "Content-Type": "application/json" },
-				body: JSON.stringify({
-					profileId: String(userId),
-					profileType: "User",
-					components: components.map((component) => ({ component })),
-				}),
-			}).then((res) => (res.ok ? res.json() : null)),
+		/** @deprecated use api.profiles.components */
+		getComponents: (userId: UserId, components: string[]): Promise<any> =>
+			orNull(api.profiles.components({ userId, components })),
 	},
 	voice: {
 		getSettings: (): Promise<VoiceSettingsResponse> =>
@@ -786,11 +665,6 @@ export const RobloxApi = {
 	},
 	www: {
 		// What the Creator Store's own Delete from Inventory calls.
-		deleteAssetFromInventory: (assetId: AssetId) =>
-			xsrfFetch(`https://inventory.roblox.com/v2/inventory/asset/${assetId}`, {
-				method: "DELETE",
-				credentials: "include",
-				xsrf: true,
-			}).then(removalResult),
+		deleteAssetFromInventory: (assetId: AssetId) => removalResult(api.inventory.deleteAsset({ assetId })),
 	},
 }

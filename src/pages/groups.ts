@@ -1,3 +1,4 @@
+import { api } from "@/api"
 import { html } from "@/core/html"
 import { injectScript } from "@/core/messaging"
 import { pageInit } from "@/core/page"
@@ -109,10 +110,7 @@ const showExactMemberCounts = (groupId: number) => {
 			const json =
 				(await waitForRobloxResponse((url) =>
 					url.includes(`groups.roblox.com/v1/users/${userId}/groups/roles`),
-				)) ??
-				(await fetch(`https://groups.roblox.com/v1/users/${userId}/groups/roles`, {
-					credentials: "include",
-				}).then((res) => res.json()))
+				)) ?? (await api.groups.rolesOf({ userId }).then((data) => ({ data })))
 
 			if (Array.isArray(json?.data)) {
 				btrLocalStorage.setItem(

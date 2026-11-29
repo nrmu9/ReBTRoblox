@@ -1,4 +1,5 @@
-import { delay, formatFileName, getJson } from "@/core/util"
+import { api, orNull } from "@/api"
+import { delay, formatFileName } from "@/core/util"
 import { avatarToast } from "@/feat/avatar/toast"
 import { addProfileMenuItem } from "@/feat/profile/profileMenu"
 import { startDownload } from "@/pages/common"
@@ -10,12 +11,12 @@ const PENDING_WAIT = 1500
 
 const renderUrl = async (userId: number): Promise<string | null> => {
 	for (let attempt = 0; attempt < PENDING_TRIES; attempt++) {
-		const json = await getJson(
-			`https://thumbnails.roblox.com/v1/users/avatar?userIds=${userId}&size=${RENDER_SIZE}&format=Png&isCircular=false`,
+		const thumbs = await orNull(
+			api.thumbnails.of({ kind: "users/avatar", ids: [userId], size: RENDER_SIZE, isCircular: false }),
 		)
-		const entry = json?.data?.[0]
+		const entry = thumbs?.[0]
 
-		if (entry?.state === "Completed" && typeof entry.imageUrl === "string") {
+		if (entry?.state === "Completed" && entry.imageUrl) {
 			return entry.imageUrl
 		}
 
@@ -30,10 +31,7 @@ const renderUrl = async (userId: number): Promise<string | null> => {
 }
 
 const download = async (userId: number) => {
-	const [url, user] = await Promise.all([
-		renderUrl(userId),
-		getJson(`https://users.roblox.com/v1/users/${userId}`),
-	])
+	const [url, user] = await Promise.all([renderUrl(userId), orNull(api.users.byId({ userId }))])
 	const image = url
 		? await fetch(url)
 				.then((res) => (res.ok ? res.blob() : null))
@@ -45,7 +43,7 @@ const download = async (userId: number) => {
 		return
 	}
 
-	const name = formatFileName(typeof user?.name === "string" ? user.name : "", String(userId))
+	const name = formatFileName(user?.name ?? "", String(userId))
 	const blobUrl = URL.createObjectURL(image)
 	startDownload(blobUrl, `${name}.png`)
 	setTimeout(() => URL.revokeObjectURL(blobUrl), 10e3)

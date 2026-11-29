@@ -3,6 +3,7 @@ import { html } from "@/core/html"
 import { pageInit } from "@/core/page"
 import { SETTINGS } from "@/feat/settings"
 import { onPageLoad, onPageReset } from "@/pages/common"
+import { api, isApiError } from "@/api"
 import { RobloxApi } from "@/rbx/RobloxApi"
 import { query } from "@/core/query"
 
@@ -64,7 +65,11 @@ class MarkAllAsReadAction {
 			return
 		}
 
-		const tryFetch = (): Promise<any> => RobloxApi.privatemessages.markAsRead(messageIds).catch(tryFetch)
+		// A blocked write would come back at once, forever.
+		const tryFetch = (): Promise<unknown> =>
+			api.account
+				.markMessagesRead({ messageIds })
+				.catch((err: unknown) => (isApiError(err) && err.kind === "blocked" ? null : tryFetch()))
 		return tryFetch()
 	}
 

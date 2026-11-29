@@ -1,3 +1,4 @@
+import { api } from "@/api"
 import { watch } from "@/core/hook"
 import { html } from "@/core/html"
 import { backgroundScript } from "@/core/messaging"
@@ -209,7 +210,7 @@ export const initBulkUnfriend = (me: number, signal: AbortSignal): void => {
 			write: (item) => {
 				// Said first, so the Friend Log knows this one was you.
 				backgroundScript.send("ownFriendAction", { otherId: item.id, action: "unfriend" })
-				return sendWrite(`https://friends.roblox.com/v1/users/${item.id}/unfriend`, "POST")
+				return sendWrite(() => api.friends.unfriend({ userId: item.id }))
 			},
 			onItemDone: (item) => {
 				removed.add(item.id)

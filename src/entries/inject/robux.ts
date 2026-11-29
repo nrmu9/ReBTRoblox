@@ -1,3 +1,4 @@
+import { noteBlocked, writesBlockedNow } from "@/api/guard"
 import type { InjectedTable } from "@/entries/inject/functions"
 import { contentScript } from "@/entries/inject/messaging"
 import { isTransferPostUrl } from "@/feat/robux/transfer"
@@ -24,6 +25,13 @@ export const robuxFunctions = {
 		// Only the transfer endpoints, whatever asks.
 		if (typeof url !== "string" || !isTransferPostUrl(url)) {
 			answer(requestId, 0, { errorMessage: "Not a transfer address" })
+			return
+		}
+
+		// The content side asks the guard first; this covers a page-world switch too.
+		if (writesBlockedNow()) {
+			noteBlocked("transfer", "a Robux transfer step", url)
+			answer(requestId, 0, { errorMessage: "Writes are blocked" })
 			return
 		}
 

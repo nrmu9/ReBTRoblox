@@ -245,10 +245,9 @@ export const loadStore = async (pane: HTMLElement, universeId: number, place: Pl
 	const [passIcons, assetIcons] = await Promise.all([
 		getIcons(
 			"game-passes",
-			"gamePassIds",
 			passes.map((pass) => pass.id),
 		),
-		getIcons("assets", "assetIds", [...new Set(assetIds)]),
+		getIcons("assets", [...new Set(assetIds)]),
 	])
 
 	pane.replaceChildren()

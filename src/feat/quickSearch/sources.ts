@@ -1,21 +1,15 @@
 import { btrLocalStorage } from "@/core/storage"
 import { isId, isRecord, isText } from "@/core/pageInput"
 import { getOwnFriendIds } from "@/feat/profile/social"
-import { BATCH, chunks, getUsers, postJson } from "@/rbx/requests"
+import { api, orNull } from "@/api"
+import { robloxRequest } from "@/api/request"
+import { BATCH, chunks, getUsers } from "@/rbx/requests"
 import { RobloxApi } from "@/rbx/RobloxApi"
 import { AnswerCache, type CatalogPrice, type Friend } from "@/feat/quickSearch/match"
 
 const CACHED_QUERIES = 50
 
-const fetchJson = async (url: string, signal: AbortSignal, init?: RequestInit): Promise<unknown> => {
-	const res = await fetch(url, { credentials: "include", signal, ...init })
-
-	if (!res.ok) {
-		throw new Error(`${res.status} from ${url}`)
-	}
-
-	return res.json()
-}
+const fetchJson = (url: string, signal: AbortSignal): Promise<unknown> => robloxRequest({ url, signal })
 
 const listOf = (value: unknown, key: string): unknown[] => {
 	const list = isRecord(value) ? value[key] : null
@@ -79,23 +73,20 @@ const userAsks = new Map<string, Promise<FoundUser | null>>()
 /** The user with exactly this name, current or past. */
 export const findUsername = (username: string, signal: AbortSignal): Promise<FoundUser | null> =>
 	shared(userAnswers, userAsks, username.toLowerCase(), async () => {
-		const json = await fetchJson("https://users.roblox.com/v1/usernames/users", signal, {
-			method: "POST",
-			headers: { "Content-Type": "application/json" },
-			body: JSON.stringify({ usernames: [username], excludeBannedUsers: false }),
-		})
+		const [user] = await api.users.byUsernames(
+			{ usernames: [username], excludeBannedUsers: false },
+			{ signal },
+		)
 
-		const user = listOf(json, "data")[0]
-
-		if (!isRecord(user) || !isId(user.id) || !isText(user.name, 50) || !user.name) {
+		if (!user || !isText(user.name, 50) || !user.name) {
 			return null
 		}
 
 		const found: FoundUser = {
 			id: user.id,
 			name: user.name,
-			displayName: isText(user.displayName, 100) && user.displayName ? user.displayName : user.name,
-			verified: user.hasVerifiedBadge === true,
+			displayName: isText(user.displayName, 100) ? user.displayName : user.name,
+			verified: user.hasVerifiedBadge,
 		}
 
 		if (user.name.toLowerCase() !== username.toLowerCase()) {
@@ -316,25 +307,23 @@ const PENDING_RETRY = 1500
 const thumbKey = (job: { type: ThumbType; id: number }) => `${job.type}:${job.id}`
 
 const askThumbs = async (jobs: readonly ThumbJob[]) => {
-	const json = await postJson(
-		"https://thumbnails.roblox.com/v1/batch",
-		jobs.map((job) => ({
-			requestId: thumbKey(job),
-			type: job.type,
-			targetId: job.id,
-			size: "150x150",
-			format: "Webp",
-			isCircular: false,
-		})),
+	const thumbs = await orNull(
+		api.thumbnails.batch({
+			requests: jobs.map((job) => ({
+				requestId: thumbKey(job),
+				type: job.type,
+				targetId: job.id,
+				size: "150x150",
+				format: "Webp",
+				isCircular: false,
+			})),
+		}),
 	)
 
 	const results = new Map<string, { state: string; url: string | null }>()
 
-	for (const entry of listOf(json, "data")) {
-		if (isRecord(entry) && typeof entry.requestId === "string") {
-			const url = typeof entry.imageUrl === "string" && entry.imageUrl ? entry.imageUrl : null
-			results.set(entry.requestId, { state: String(entry.state), url })
-		}
+	for (const entry of thumbs ?? []) {
+		results.set(entry.requestId, { state: entry.state, url: entry.imageUrl })
 	}
 
 	return results

@@ -1,3 +1,4 @@
+import { api } from "@/api"
 import { watch } from "@/core/hook"
 import { html } from "@/core/html"
 import { backgroundScript } from "@/core/messaging"
@@ -174,10 +175,7 @@ export const initBulkUnblock = (): void => {
 			gap: UNBLOCK_GAP,
 			write: (item) => {
 				backgroundScript.send("ownFriendAction", { otherId: item.id, action: "unblock" })
-				return sendWrite(
-					`https://apis.roblox.com/user-blocking-api/v1/users/${item.id}/unblock-user`,
-					"POST",
-				)
+				return sendWrite(() => api.account.unblock({ userId: item.id }))
 			},
 			onItemDone: (item) => {
 				unblocked.add(item.id)

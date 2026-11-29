@@ -1,4 +1,6 @@
-import { BATCH, inBatches, postJson } from "@/rbx/requests"
+import { api, orNull } from "@/api"
+import type { ThumbnailKind } from "@/api/endpoints/thumbnails"
+import { BATCH, inBatches } from "@/rbx/requests"
 import { getJson } from "@/core/util"
 import { RobloxApi } from "@/rbx/RobloxApi"
 
@@ -138,12 +140,8 @@ export const getVotes = async (universeId: number): Promise<{ up: number; down: 
 	return entry ? { up: num(entry.upVotes) ?? 0, down: num(entry.downVotes) ?? 0 } : null
 }
 
-const AGE_RECOMMENDATION =
-	"https://apis.roblox.com/experience-guidelines-api/experience-guidelines/get-age-recommendation"
-
 export const getMaturity = async (universeId: number): Promise<Maturity | null> => {
-	// A lookup, though a POST: it changes nothing.
-	const json: any = await postJson(AGE_RECOMMENDATION, { universeId })
+	const json: any = await orNull(api.games.ageRecommendation({ universeId }))
 	const details = json?.ageRecommendationDetails
 	const summary = details?.summary?.ageRecommendation
 	const label = str(summary?.displayNameWithHeaderShort)
@@ -203,24 +201,16 @@ export const getBadges = async (universeId: number): Promise<Badge[]> => {
 		: []
 }
 
-export const getIcons = async (
-	endpoint: string,
-	param: string,
-	ids: number[],
-): Promise<Map<number, string>> => {
-	const thumbs = await inBatches(ids, BATCH.thumbnails, async (batch) => {
-		const json: any = await getJson(
-			`https://thumbnails.roblox.com/v1/${endpoint}?${param}=${batch.join(",")}&size=150x150&format=Png`,
-		)
-		return Array.isArray(json?.data) ? json.data : null
-	})
+export const getIcons = async (kind: ThumbnailKind, ids: number[]): Promise<Map<number, string>> => {
+	const thumbs = await inBatches(ids, BATCH.thumbnails, (batch) =>
+		orNull(api.thumbnails.of({ kind, ids: batch, size: "150x150" })),
+	)
 
 	const icons = new Map<number, string>()
 
-	for (const thumb of thumbs as any[]) {
-		const url = str(thumb?.imageUrl)
-		if (url && num(thumb?.targetId) && thumb?.state !== "Blocked") {
-			icons.set(thumb.targetId, url)
+	for (const thumb of thumbs) {
+		if (thumb.imageUrl && thumb.targetId && thumb.state !== "Blocked") {
+			icons.set(thumb.targetId, thumb.imageUrl)
 		}
 	}
 

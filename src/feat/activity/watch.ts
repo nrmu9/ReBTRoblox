@@ -1,3 +1,4 @@
+import { api, orNull } from "@/api"
 import type { ForceTarget } from "@/feat/activity/data"
 import { everyMinute } from "@/core/everyMinute"
 import { delay, getJson } from "@/core/util"
@@ -14,6 +15,7 @@ import { compareFriendList } from "@/feat/activity/friends"
 import { userNames } from "@/feat/activity/users"
 import { isLive, latestPresence, recordPresences } from "@/feat/activity/presence"
 import { SETTINGS } from "@/feat/settings"
+import type { FollowList } from "@/api/endpoints/friends"
 import { allPages, BATCH, chunks, cursorParam, friendIdsOf, getPresences, getUsers } from "@/rbx/requests"
 import { forceTrackedCheck } from "@/feat/activity/tracked"
 import { listIds } from "@/feat/activity/lists"
@@ -53,31 +55,16 @@ const wearingOf = (userId: number): Promise<number[] | null> =>
 		Array.isArray(json?.assetIds) ? json.assetIds : null,
 	)
 
-/** The catalog wants a CSRF token it hands out on the first refusal. */
 const itemNames = async (assetIds: number[]): Promise<Map<number, string>> => {
 	const names = new Map<number, string>()
 
 	for (const batch of chunks(assetIds, BATCH.catalogItems)) {
-		const body = JSON.stringify({
-			items: batch.map((id) => ({ itemType: "Asset", id })),
-		})
-		const post = (token?: string) =>
-			fetch("https://catalog.roblox.com/v1/catalog/items/details", {
-				method: "POST",
-				credentials: "include",
-				headers: { "Content-Type": "application/json", ...(token ? { "X-CSRF-TOKEN": token } : {}) },
-				body,
-			}).catch(() => null)
+		const items = await orNull(
+			api.catalog.itemDetails({ items: batch.map((id) => ({ itemType: "Asset", id })) }),
+		)
 
-		let res = await post()
-		const token = res?.status === 403 ? res.headers.get("x-csrf-token") : null
-
-		if (token) {
-			res = await post(token)
-		}
-
-		for (const item of res?.ok ? ((await res.json())?.data ?? []) : []) {
-			names.set(item.id, item.name)
+		for (const item of items ?? []) {
+			names.set(item.id, String(item.name ?? ""))
 		}
 	}
 
@@ -86,9 +73,9 @@ const itemNames = async (assetIds: number[]): Promise<Map<number, string>> => {
 
 const profileOf = async (userId: number): Promise<ProfileSnapshot | null> => {
 	const [user, avatar, groups] = await Promise.all([
-		getJson(`https://users.roblox.com/v1/users/${userId}`),
-		getJson(`https://thumbnails.roblox.com/v1/users/avatar?userIds=${userId}&size=150x150&format=Png`),
-		getJson(`https://groups.roblox.com/v2/users/${userId}/groups/roles?includeLocked=true`),
+		orNull(api.users.byId({ userId })),
+		orNull(api.thumbnails.of({ kind: "users/avatar", ids: [userId], size: "150x150" })),
+		orNull(api.groups.rolesOf({ userId, includeLocked: true })),
 	])
 
 	if (!user?.name || !groups) {
@@ -98,13 +85,13 @@ const profileOf = async (userId: number): Promise<ProfileSnapshot | null> => {
 	return {
 		name: user.name,
 		displayName: user.displayName,
-		description: user.description ?? "",
-		isBanned: !!user.isBanned,
-		avatar: avatar?.data?.[0]?.state === "Completed" ? avatar.data[0].imageUrl : null,
+		description: user.description,
+		isBanned: user.isBanned,
+		avatar: avatar?.[0]?.state === "Completed" ? avatar[0].imageUrl : null,
 		groups: Object.fromEntries(
-			(groups.data ?? []).map((entry: any) => [
+			groups.map((entry) => [
 				entry.group.id,
-				{ name: entry.group.name, role: entry.role?.name ?? "", rank: entry.role?.rank ?? 0 },
+				{ name: entry.group.name, role: entry.role.name, rank: entry.role.rank },
 			]),
 		),
 	}
@@ -150,9 +137,7 @@ const quickCheck = async (userIds: number[]): Promise<number[]> => {
 	for (const ids of chunks(userIds, BATCH.users)) {
 		const [users, avatars, snapshots] = await Promise.all([
 			getUsers(ids),
-			getJson(
-				`https://thumbnails.roblox.com/v1/users/avatar?userIds=${ids.join(",")}&size=150x150&format=Png`,
-			),
+			orNull(api.thumbnails.of({ kind: "users/avatar", ids, size: "150x150" })),
 			Promise.all(ids.map((id) => getState<ProfileSnapshot>(`profile:${id}`))),
 		])
 
@@ -166,7 +151,7 @@ const quickCheck = async (userIds: number[]): Promise<number[]> => {
 			}
 		}
 
-		for (const thumb of avatars?.data ?? []) {
+		for (const thumb of avatars ?? []) {
 			const snapshot = before.get(thumb.targetId)
 
 			if (
@@ -370,20 +355,36 @@ interface FollowsSnapshot {
 	followings: number[] | null
 }
 
-const followList = (userId: number, list: "followers" | "followings", maxPages: number) =>
-	allPages(
-		(cursor) =>
-			`https://friends.roblox.com/v1/users/${userId}/${list}?limit=100&sortOrder=Desc${cursorParam(cursor)}`,
-		{ maxPages },
-	).then((items) => items?.map((item: any) => item.id).filter((id: number) => id > 0) ?? null)
+/** Null if a page failed. */
+const followList = async (userId: number, list: FollowList, maxPages: number): Promise<number[] | null> => {
+	const ids: number[] = []
+	let cursor = ""
+
+	for (let page = 0; page < maxPages; page++) {
+		const answer = await orNull(api.friends.follows({ userId, list, cursor }))
+
+		if (!answer) {
+			return null
+		}
+
+		ids.push(...answer.items)
+		cursor = answer.next
+
+		if (!cursor) {
+			break
+		}
+	}
+
+	return ids
+}
 
 const checkFollows = async (userId: number) => {
 	const [followersCount, followingsCount] = await Promise.all([
-		getJson(`https://friends.roblox.com/v1/users/${userId}/followers/count`),
-		getJson(`https://friends.roblox.com/v1/users/${userId}/followings/count`),
-	]).then((counts) => counts.map((json) => json?.count))
+		orNull(api.friends.count({ userId, list: "followers" })),
+		orNull(api.friends.count({ userId, list: "followings" })),
+	])
 
-	if (!Number.isSafeInteger(followersCount) || !Number.isSafeInteger(followingsCount)) {
+	if (followersCount === null || followingsCount === null) {
 		return
 	}
 
@@ -542,7 +543,7 @@ const tick = async () => {
 	}
 
 	await exclusive(async () => {
-		ownUserId ??= (await getJson("https://users.roblox.com/v1/users/authenticated"))?.id ?? null
+		ownUserId ??= (await orNull(api.users.authenticated()))?.id ?? null
 
 		// You too, so your own playtime and recent servers are known.
 		const presenceOf = [...new Set([...watched, ...(ownUserId ? [ownUserId] : [])])]
@@ -713,7 +714,7 @@ const forceCheck = async (target: ForceTarget) => {
 	}
 
 	if (target.kind === "user") {
-		ownUserId ??= (await getJson("https://users.roblox.com/v1/users/authenticated"))?.id ?? null
+		ownUserId ??= (await orNull(api.users.authenticated()))?.id ?? null
 
 		if (!listIds("watched").includes(target.id) && target.id !== ownUserId) {
 			return { ok: false, reason: "not watched" }

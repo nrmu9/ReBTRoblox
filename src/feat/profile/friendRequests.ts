@@ -1,10 +1,9 @@
 import { backgroundScript } from "@/core/messaging"
 import { onRobloxResponse } from "@/feat/robloxResponses"
 import { SETTINGS } from "@/feat/settings"
-import { postWithXsrf } from "@/feat/profile/social"
 import { readJoinDates, readRequests, type FriendRequest } from "@/feat/profile/friendRequestFacts"
-import { allPages, BATCH, chunks, cursorParam, postJson } from "@/rbx/requests"
-import { xsrfFetch } from "@/rbx/RobloxApi"
+import { api, orNull, succeeded } from "@/api"
+import { allPages, BATCH, chunks, cursorParam } from "@/rbx/requests"
 
 const REQUESTS = "https://friends.roblox.com/v1/my/friends/requests"
 const PAGE_LIMIT = 100
@@ -140,13 +139,7 @@ export const loadJoinDates = async (userIds: readonly number[]): Promise<Readonl
 	const missing = userIds.filter((userId) => !joinDates.has(userId))
 
 	for (const batch of chunks(missing, INSIGHTS_BATCH)) {
-		const json = await postWithXsrf(
-			"https://apis.roblox.com/profile-insights-api/v1/multiProfileInsights",
-			{
-				userIds: batch.map(String),
-				rankingStrategy: "tc_info_boost",
-			},
-		)
+		const json = await orNull(api.profiles.insights({ userIds: batch, rankingStrategy: "tc_info_boost" }))
 
 		// A failed batch is asked for again next time rather than remembered as unknown.
 		if (!json) {
@@ -185,23 +178,18 @@ export const loadNames = async (userIds: readonly number[]): Promise<ReadonlyMap
 	const missing = userIds.filter((userId) => !names.has(userId))
 
 	for (const batch of chunks(missing, BATCH.users)) {
-		const json = await postJson<{ data?: unknown }>("https://users.roblox.com/v1/users", {
-			userIds: batch,
-			excludeBannedUsers: false,
-		})
+		const users = await orNull(api.users.byIds({ userIds: batch }))
 
-		if (!json) {
+		if (!users) {
 			continue
 		}
 
-		for (const user of Array.isArray(json?.data) ? json.data : []) {
-			if (Number.isSafeInteger(user?.id) && typeof user.name === "string") {
-				names.set(user.id, {
-					name: user.name,
-					displayName: typeof user.displayName === "string" ? user.displayName : user.name,
-					verified: user.hasVerifiedBadge === true,
-				})
-			}
+		for (const user of users) {
+			names.set(user.id, {
+				name: user.name,
+				displayName: user.displayName,
+				verified: user.hasVerifiedBadge,
+			})
 		}
 
 		for (const userId of batch) {
@@ -225,12 +213,9 @@ export const loadNames = async (userIds: readonly number[]): Promise<ReadonlyMap
 }
 
 export const answerRequest = async (userId: number, accept: boolean): Promise<boolean> => {
-	const ok = await xsrfFetch(
-		`https://friends.roblox.com/v1/users/${userId}/${accept ? "accept" : "decline"}-friend-request`,
-		{ method: "POST", credentials: "include", xsrf: true },
+	const ok = await succeeded(
+		accept ? api.friends.acceptRequest({ userId }) : api.friends.declineRequest({ userId }),
 	)
-		.then((res) => res.ok)
-		.catch(() => false)
 
 	if (ok) {
 		forget(userId)

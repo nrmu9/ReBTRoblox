@@ -5,6 +5,7 @@ import { pageInit } from "@/core/page"
 import { delay, ready } from "@/core/util"
 import { SETTINGS } from "@/feat/settings"
 import { modifyAngularTemplate, loadPreviewer } from "@/pages/common"
+import { api, isApiError } from "@/api"
 import { RobloxApi } from "@/rbx/RobloxApi"
 import { query, queryAll } from "@/core/query"
 
@@ -250,19 +251,18 @@ pageInit.inventory = () => {
 						}
 
 						for (let attempt = 0; attempt < 4; attempt++) {
-							const result = item.isBadge
-								? await RobloxApi.badges.deleteBadge(item.id)
-								: await RobloxApi.www.deleteAssetFromInventory(item.id)
-
-							if (result?.ok) {
+							try {
+								await (item.isBadge
+									? api.inventory.deleteBadge({ badgeId: item.id })
+									: api.inventory.deleteAsset({ assetId: item.id }))
 								return "removed"
-							}
+							} catch (err) {
+								if (!isApiError(err) || err.status !== 429) {
+									return "failed"
+								}
 
-							if (result?.status !== 429) {
-								return "failed"
+								await delay((err.retryAfter ?? 2 ** (attempt + 1)) * 1000)
 							}
-
-							await delay((result.retryAfter ?? 2 ** (attempt + 1)) * 1000)
 						}
 					} catch (err) {
 						console.error("[btr] could not remove", item.id, err)

@@ -1,5 +1,5 @@
 import type { InjectedTable } from "@/entries/inject/functions"
-import { delay } from "@/core/util"
+import { delay } from "@/core/delay"
 import { settings } from "@/entries/inject/state"
 import { contentScript } from "@/entries/inject/messaging"
 import { reactHook } from "@/entries/inject/react"

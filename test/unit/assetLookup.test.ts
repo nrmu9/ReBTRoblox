@@ -13,9 +13,8 @@ globalThis.fetch = (async (_url: string, init: RequestInit) => {
 	const body = JSON.parse(String(init.body)) as Array<{ requestId: string; assetId: number }>
 	batches.push(body.map((entry) => entry.requestId))
 
-	return {
-		ok: true,
-		json: async () =>
+	return new Response(
+		JSON.stringify(
 			body.map((entry) => {
 				if (missing.has(entry.assetId)) {
 					return { requestId: entry.requestId, errors: [{ code: 404 }] }
@@ -36,7 +35,8 @@ globalThis.fetch = (async (_url: string, init: RequestInit) => {
 					],
 				}
 			}),
-	}
+		),
+	)
 }) as unknown as typeof fetch
 
 test("lookups go out together, at most fifty at a time", async () => {

@@ -1,28 +1,20 @@
 import { btrLocalStorage } from "@/core/storage"
 import { getJson } from "@/core/util"
+import { api, orNull } from "@/api"
+import { robloxRequest } from "@/api/request"
 import { BATCH, chunks, friendIdsOf } from "@/rbx/requests"
-import { xsrfFetch } from "@/rbx/RobloxApi"
 import { ageCheckFrom, mutualIds, readInsights, type FriendInsight } from "@/feat/profile/socialFacts"
 
 const FRIENDS_KEPT_FOR = 5 * 60e3
 
 const INSIGHTS_BATCH = 50
 
-export const postWithXsrf = async <T = any>(url: string, body: unknown): Promise<T | null> => {
-	try {
-		const res = await xsrfFetch(url, {
-			method: "POST",
-			credentials: "include",
-			xsrf: true,
-			headers: { "Content-Type": "application/json" },
-			body: JSON.stringify(body),
-		})
-
-		return res.ok ? ((await res.json()) as T) : null
-	} catch {
-		return null
-	}
-}
+/** @deprecated use a typed endpoint from `api` in "@/api"; this POST isn't registered, so the write guard blocks it */
+export const postWithXsrf = <T = any>(url: string, body: unknown): Promise<T | null> =>
+	robloxRequest({ url, method: "POST", json: body }).then(
+		(json) => json as T,
+		() => null,
+	)
 
 let ownFriends: { userId: number; ids: Promise<number[] | null> } | null = null
 
@@ -103,10 +95,9 @@ export const getFriendInsights = (userIds: readonly number[]): Map<number, Promi
 	const missing = [...new Set(userIds)].filter((id) => !insights.has(id))
 
 	for (const batch of chunks(missing, INSIGHTS_BATCH)) {
-		const answer = postWithXsrf("https://apis.roblox.com/profile-insights-api/v1/multiProfileInsights", {
-			userIds: batch.map(String),
-			rankingStrategy: "tc_info_boost",
-		}).then(readInsights)
+		const answer = orNull(
+			api.profiles.insights({ userIds: batch, rankingStrategy: "tc_info_boost" }),
+		).then(readInsights)
 
 		for (const id of batch) {
 			insights.set(
@@ -120,13 +111,8 @@ export const getFriendInsights = (userIds: readonly number[]): Map<number, Promi
 }
 
 export const followsYou = async (userId: number): Promise<boolean | null> => {
-	const json = await postWithXsrf<{ followings?: { userId: number; isFollowed: boolean }[] }>(
-		"https://friends.roblox.com/v1/user/following-exists",
-		{ targetUserIds: [userId] },
-	)
-	const entry = json?.followings?.find((following) => following.userId === userId)
-
-	return typeof entry?.isFollowed === "boolean" ? entry.isFollowed : null
+	const followings = await orNull(api.friends.followingExists({ userIds: [userId] }))
+	return followings?.find((following) => following.userId === userId)?.isFollowed ?? null
 }
 
 // Roblox gives these to everyone who completes its age check; both in case one is taken off.
@@ -167,12 +153,18 @@ export const getHeadshots = async (
 	const urls = new Map<number, string>()
 
 	for (const batch of chunks(userIds, BATCH.thumbnails)) {
-		const json = await getJson(
-			`https://thumbnails.roblox.com/v1/users/avatar-headshot?userIds=${batch.join(",")}&size=${size}&format=Webp&isCircular=false`,
+		const thumbs = await orNull(
+			api.thumbnails.of({
+				kind: "users/avatar-headshot",
+				ids: batch,
+				size,
+				format: "Webp",
+				isCircular: false,
+			}),
 		)
 
-		for (const thumb of json?.data ?? []) {
-			if (Number.isSafeInteger(thumb?.targetId) && typeof thumb.imageUrl === "string") {
+		for (const thumb of thumbs ?? []) {
+			if (thumb.imageUrl) {
 				urls.set(thumb.targetId, thumb.imageUrl)
 			}
 		}

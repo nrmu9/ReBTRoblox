@@ -1,3 +1,5 @@
+import { robloxRequest } from "@/api/request"
+
 export function assert(value: unknown, ...args: unknown[]): asserts value {
 	if (!value) {
 		throw new Error(args.map(String).join(" "))
@@ -88,31 +90,14 @@ export const onceFn = <T extends (...args: any[]) => any>(fn: T): T => {
 	} as T
 }
 
-/** Rejects with the signal's reason if it aborts first. */
-export const delay = (ms: number, signal?: AbortSignal | null): Promise<void> =>
-	new Promise((resolve, reject) => {
-		if (signal?.aborted) {
-			reject(signal.reason)
-			return
-		}
+export { delay } from "@/core/delay"
 
-		const timer = setTimeout(() => {
-			signal?.removeEventListener("abort", onAbort)
-			resolve()
-		}, ms)
-
-		const onAbort = () => {
-			clearTimeout(timer)
-			reject(signal!.reason)
-		}
-
-		signal?.addEventListener("abort", onAbort, { once: true })
-	})
-
+/** @deprecated use a typed endpoint from `api` in "@/api" */
 export const getJson = <T = any>(url: string): Promise<T | null> =>
-	fetch(url, { credentials: "include" })
-		.then((res) => (res.ok ? res.json() : null))
-		.catch(() => null)
+	robloxRequest({ url }).then(
+		(json) => json as T,
+		() => null,
+	)
 
 /** 1234567.5 becomes 1,234,567.5. */
 export const formatNumber = (num: number | string) =>

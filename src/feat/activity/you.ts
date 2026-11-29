@@ -1,5 +1,5 @@
+import { api, orNull } from "@/api"
 import { html } from "@/core/html"
-import { getJson } from "@/core/util"
 import { openActivity } from "@/feat/activity/dialog"
 import { renderFriends } from "@/feat/activity/logs"
 import { getPresenceHistory } from "@/feat/activity/presence"
@@ -8,16 +8,10 @@ import { fillGameIcons, gameRows, statCard, statsSince } from "@/feat/activity/s
 import { SETTINGS } from "@/feat/settings"
 
 /** With a + when it is at the most Roblox will say. */
-const count = (url: string, cap?: number) =>
-	getJson<{ count?: number }>(url).then((json) => {
-		const value = json?.count
-
-		if (!Number.isSafeInteger(value)) {
-			return "?"
-		}
-
-		return `${value!.toLocaleString()}${cap !== undefined && value! >= cap ? "+" : ""}`
-	})
+const count = (answer: Promise<number>, cap?: number) =>
+	orNull(answer).then((value) =>
+		value === null ? "?" : `${value.toLocaleString()}${cap !== undefined && value >= cap ? "+" : ""}`,
+	)
 
 export const renderYou = async (panel: HTMLElement, ownUserId: number | null): Promise<void> => {
 	if (!ownUserId) {
@@ -50,13 +44,12 @@ export const renderYou = async (panel: HTMLElement, ownUserId: number | null): P
 
 	panel.replaceChildren(view)
 
-	const base = `https://friends.roblox.com/v1/users/${ownUserId}`
 	const [friends, followers, following, requests, segments] = await Promise.all([
-		count(`${base}/friends/count`),
-		count(`${base}/followers/count`),
-		count(`${base}/followings/count`),
+		count(api.friends.count({ userId: ownUserId, list: "friends" })),
+		count(api.friends.count({ userId: ownUserId, list: "followers" })),
+		count(api.friends.count({ userId: ownUserId, list: "followings" })),
 		// Roblox stops counting requests at 500.
-		count("https://friends.roblox.com/v1/user/friend-requests/count", 500),
+		count(api.friends.requestCount(), 500),
 		SETTINGS.get("profile.lastSeen") ? getPresenceHistory(ownUserId) : Promise.resolve([]),
 	])
 

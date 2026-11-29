@@ -1,13 +1,11 @@
 import { html } from "@/core/html"
 import { formatNumber } from "@/core/util"
 import { getUsers } from "@/rbx/requests"
-import { xsrfFetch } from "@/rbx/RobloxApi"
+import { api, orNull } from "@/api"
 import { getIcons } from "@/feat/privateGames/data"
 import type { ItemRef } from "@/feat/hiddenPages/paths"
 import { parseOwners } from "@/feat/itemFacts/parse"
 import type { ShowFact } from "@/feat/itemFacts/rows"
-
-const SOCIAL_PROOF = "https://apis.roblox.com/social-proof-api/v1/social-proof/entity/connections"
 
 const STACK_SIZE = 3
 /** Roblox's friend limit, so a loop of cursors can't run on. */
@@ -19,20 +17,7 @@ const fetchOwners = async (item: ItemRef): Promise<{ ids: number[]; total: numbe
 	let cursor = ""
 
 	do {
-		const json = await xsrfFetch(SOCIAL_PROOF, {
-			method: "POST",
-			credentials: "include",
-			headers: { "Content-Type": "application/json" },
-			body: JSON.stringify({
-				entityType: item.type,
-				entityId: item.id,
-				connectionType: "Friend",
-				...(cursor && { cursor }),
-			}),
-			xsrf: true,
-		})
-			.then((res) => (res.ok ? res.json() : null))
-			.catch(() => null)
+		const json = await orNull(api.profiles.friendOwners({ type: item.type, id: item.id, cursor }))
 
 		const page = parseOwners(json)
 
@@ -148,7 +133,7 @@ export const showFriendOwners = async (item: ItemRef, show: ShowFact) => {
 
 	const [users, headshots] = await Promise.all([
 		getUsers(found.ids),
-		getIcons("users/avatar-headshot", "userIds", found.ids),
+		getIcons("users/avatar-headshot", found.ids),
 	])
 
 	const byId = new Map(users.map((user) => [user.id, user]))

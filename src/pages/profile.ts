@@ -33,6 +33,7 @@ import {
 	redirectEvents,
 } from "@/pages/common"
 import { AssetType } from "@/rbx/Constants"
+import { api, orNull } from "@/api"
 import { RobloxApi } from "@/rbx/RobloxApi"
 
 const ROUNDED_COUNT = /^[\d.,]+[KMB]\+?\s+(Friends|Followers|Following)$/
@@ -1741,7 +1742,7 @@ pageInit.profile = () => {
 
 				document.body.$on("click", ".btr-btn-toggle-profile", (ev) => {
 					const placeId = +ev.currentTarget.dataset.placeid!
-					RobloxApi.inventory.toggleInCollection("asset", placeId, false)
+					void orNull(api.inventory.removeFromCollection({ itemType: "asset", id: placeId }))
 					ev.preventDefault()
 				})
 			}

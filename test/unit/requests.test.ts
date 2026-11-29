@@ -9,9 +9,7 @@ const fakeFetch = (pages: Record<string, unknown>) => {
 		asked.push(url)
 		const json = pages[url]
 
-		return json === undefined
-			? { ok: false, json: async () => null }
-			: { ok: true, json: async () => json }
+		return json === undefined ? new Response("", { status: 404 }) : new Response(JSON.stringify(json))
 	}) as unknown as typeof fetch
 
 	return asked
@@ -86,12 +84,11 @@ test("presence is asked fifty people at a time", async () => {
 		const { userIds } = JSON.parse(String(init.body))
 		sizes.push(userIds.length)
 
-		return {
-			ok: true,
-			json: async () => ({
+		return new Response(
+			JSON.stringify({
 				userPresences: userIds.map((userId: number) => ({ userId, userPresenceType: 1 })),
 			}),
-		}
+		)
 	}) as unknown as typeof fetch
 
 	const presences = await getPresences(Array.from({ length: 120 }, (_, i) => i + 1))

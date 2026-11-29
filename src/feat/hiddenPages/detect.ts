@@ -1,5 +1,5 @@
+import { api, orNull } from "@/api"
 import { backgroundScript } from "@/core/messaging"
-import { getJson } from "@/core/util"
 import { SETTINGS } from "@/feat/settings"
 import {
 	type ItemRef,
@@ -14,7 +14,7 @@ import { isItemListed } from "@/feat/hiddenPages/listed"
 // Server redirects are noted by the background; Roblox's own script redirect leaves the item page as the referrer.
 
 const isBanned = async (userId: number): Promise<boolean> =>
-	(await getJson<{ isBanned?: unknown }>(`https://users.roblox.com/v1/users/${userId}`))?.isBanned === true
+	(await orNull(api.users.byId({ userId })))?.isBanned === true
 
 // Going back to the Marketplace keeps the referrer, which mustn't send you to the item again.
 const isFreshVisit = () => {

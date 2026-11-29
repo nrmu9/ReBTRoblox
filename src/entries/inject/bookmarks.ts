@@ -2,7 +2,7 @@ import type { InjectedTable } from "@/entries/inject/functions"
 import { hijackXHR } from "@/entries/inject/hooks"
 import { settings } from "@/entries/inject/state"
 import { addBookmarkRow, parseBookmarks, type GameStats } from "@/feat/bookmarks/list"
-import { BATCH, chunks } from "@/rbx/requests"
+import { BATCH, chunks } from "@/rbx/batches"
 
 const HOME_PATH = /^\/(?:[a-z]{2}(?:-[a-z]{2})?\/)?home\/?$/i
 

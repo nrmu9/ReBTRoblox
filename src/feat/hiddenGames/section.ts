@@ -1,11 +1,11 @@
+import { api, orNull } from "@/api"
 import { html } from "@/core/html"
-import { getJson } from "@/core/util"
 import { shortCount, votePercent } from "@/feat/home/continueOrder"
 import { createPager } from "@/pages/common"
 import type { HiddenGame } from "@/feat/hiddenGames/lists"
 import { BATCH, inBatches } from "@/rbx/requests"
 
-const ICON_SIZE = "150x150"
+const ICON_SIZE = "150x150" as const
 
 interface CardDetails {
 	universeId: number
@@ -29,42 +29,37 @@ const loadDetails = async (games: HiddenGame[]) => {
 		return
 	}
 
-	const list = (url: (batch: number[]) => string, size: number) =>
-		inBatches(
-			missing.map((game) => game.universeId),
-			size,
-			async (batch) => (await getJson<{ data?: any[] }>(url(batch)))?.data,
-		)
+	const ids = missing.map((game) => game.universeId)
 
 	const [infos, votes, icons] = await Promise.all([
-		list((batch) => `https://games.roblox.com/v1/games?universeIds=${batch.join(",")}`, BATCH.games),
-		list(
-			(batch) => `https://games.roblox.com/v1/games/votes?universeIds=${batch.join(",")}`,
-			BATCH.games,
-		),
-		list(
-			(batch) =>
-				`https://thumbnails.roblox.com/v1/games/icons?universeIds=${batch.join(",")}&size=${ICON_SIZE}&format=Webp&isCircular=false`,
-			BATCH.thumbnails,
+		inBatches(ids, BATCH.games, (batch) => orNull(api.games.details({ universeIds: batch }))),
+		inBatches(ids, BATCH.games, (batch) => orNull(api.games.votes({ universeIds: batch }))),
+		inBatches(ids, BATCH.thumbnails, (batch) =>
+			orNull(
+				api.thumbnails.of({
+					kind: "games/icons",
+					ids: batch,
+					size: ICON_SIZE,
+					format: "Webp",
+					isCircular: false,
+				}),
+			),
 		),
 	])
 
 	for (const game of missing) {
-		const info = infos.find((entry) => entry?.id === game.universeId)
-		const vote = votes.find((entry) => entry?.id === game.universeId)
-		const icon = icons.find((entry) => entry?.targetId === game.universeId)?.imageUrl
+		const info = infos.find((entry) => entry.id === game.universeId)
+		const vote = votes.find((entry) => entry.id === game.universeId)
+		const icon = icons.find((entry) => entry.targetId === game.universeId)?.imageUrl
 
 		details.set(game.universeId, {
 			universeId: game.universeId,
-			rootPlaceId:
-				Number.isSafeInteger(info?.rootPlaceId) && info.rootPlaceId > 0
-					? info.rootPlaceId
-					: game.rootPlaceId,
-			name: typeof info?.name === "string" && info.name ? info.name : game.name,
+			rootPlaceId: info?.rootPlaceId || game.rootPlaceId,
+			name: info?.name || game.name,
 			playing: isCount(info?.playing) ? info.playing : 0,
 			upVotes: isCount(vote?.upVotes) ? vote.upVotes : 0,
 			downVotes: isCount(vote?.downVotes) ? vote.downVotes : 0,
-			icon: typeof icon === "string" && icon.startsWith("https://") ? icon : null,
+			icon: icon?.startsWith("https://") ? icon : null,
 		})
 	}
 }

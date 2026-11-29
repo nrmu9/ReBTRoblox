@@ -1,14 +1,14 @@
+import { api, callApi, guardWrite, isApiError, orNull } from "@/api"
 import { injectScript } from "@/core/messaging"
 import { isText } from "@/core/pageInput"
 import { btrLocalStorage } from "@/core/storage"
 import { getJson } from "@/core/util"
 import { cursorParam } from "@/rbx/requests"
-import { RobloxApi } from "@/rbx/RobloxApi"
 import {
-	fetchPost,
-	LIMITS_URL,
 	lookBackSince,
 	parseLimits,
+	postAnswer,
+	stepRequest,
 	sentAmounts,
 	type Post,
 	type PostAnswer,
@@ -36,9 +36,7 @@ export const hasRobloxPlus = (userId: number): Promise<boolean> => {
 	let asking = plusAsked.get(userId)
 
 	if (!asking) {
-		asking = RobloxApi.userProfiles
-			.getComponents(userId, ["UserProfileHeader"])
-			.catch(() => null)
+		asking = orNull(api.profiles.components({ userId, components: ["UserProfileHeader"] }))
 			.then((json: any) => {
 				const header = json?.components?.UserProfileHeader
 
@@ -60,7 +58,7 @@ export const hasRobloxPlus = (userId: number): Promise<boolean> => {
 }
 
 export const getTransferLimits = async (): Promise<TransferLimits | null> =>
-	parseLimits(await getJson(LIMITS_URL))
+	parseLimits((await orNull(api.transfer.limits()))?.json)
 
 export const getSentAmounts = async (userId: number): Promise<SentAmounts | null> => {
 	const key = `robuxSent-${userId}`
@@ -116,44 +114,52 @@ export interface Recipient {
 
 export const getRecipient = async (me: number, userId: number): Promise<Recipient | null> => {
 	const [profiles, user, headshot, friends] = await Promise.all([
-		RobloxApi.userProfiles
-			.getProfiles([userId], ["names.combinedName", "names.username", "isVerified"])
-			.catch(() => null),
-		getJson(`https://users.roblox.com/v1/users/${userId}`),
-		getJson(
-			`https://thumbnails.roblox.com/v1/users/avatar-headshot?userIds=${userId}&size=150x150&format=Png&isCircular=false`,
+		orNull(
+			api.profiles.details({
+				userIds: [userId],
+				fields: ["names.combinedName", "names.username", "isVerified"],
+			}),
 		),
-		getJson(`https://friends.roblox.com/v1/users/${me}/friends/statuses?userIds=${userId}`),
+		orNull(api.users.byId({ userId })),
+		orNull(
+			api.thumbnails.of({
+				kind: "users/avatar-headshot",
+				ids: [userId],
+				size: "150x150",
+				isCircular: false,
+			}),
+		),
+		orNull(api.friends.statuses({ userId: me, userIds: [userId] })),
 	])
 
-	const profile = profiles?.profileDetails?.find((entry: any) => entry?.userId === userId)
+	const profile = (profiles?.profileDetails as any[] | undefined)?.find(
+		(entry: any) => entry?.userId === userId,
+	)
 	const username = profile?.names?.username ?? user?.name
 
 	if (typeof username !== "string") {
 		return null
 	}
 
-	const created = Date.parse(user?.created)
-	const status = friends?.data?.find((entry: any) => entry?.id === userId)?.status
+	const created = Date.parse(user?.created ?? "")
+	const status = friends?.find((entry) => entry.id === userId)?.status
 
 	return {
 		id: userId,
 		username,
 		displayName: String(profile?.names?.combinedName ?? user?.displayName ?? username),
 		verified: profile?.isVerified === true || user?.hasVerifiedBadge === true,
-		headshot: typeof headshot?.data?.[0]?.imageUrl === "string" ? headshot.data[0].imageUrl : null,
+		headshot: headshot?.[0]?.imageUrl ?? null,
 		created: Number.isFinite(created) ? new Date(created) : null,
 		friends: typeof status === "string" ? status === "Friends" : null,
 	}
 }
 
 export const findUserId = async (username: string): Promise<number | null> => {
-	const json = await RobloxApi.users.getUsersByUsernames([username], true).catch(() => null)
-	const id = json?.data?.find(
-		(entry: any) => String(entry?.requestedUsername).toLowerCase() === username.toLowerCase(),
-	)?.id
-
-	return Number.isSafeInteger(id) ? id : null
+	const found = await orNull(api.users.byUsernames({ usernames: [username], excludeBannedUsers: true }))
+	return (
+		found?.find((entry) => entry.requestedUsername.toLowerCase() === username.toLowerCase())?.id ?? null
+	)
 }
 
 const waiting = new Map<string, (answer: PostAnswer) => void>()
@@ -187,17 +193,29 @@ const listen = () => {
 	})
 }
 
-const csrfToken = () =>
-	document.querySelector<HTMLMetaElement>("meta[name='csrf-token']")?.dataset.token ?? ""
-
 /** Roblox's page client runs its security checks; status -1 means that client isn't there. */
-export const pagePost: Post = (url, body) => {
+export const pagePost: Post = async (step, params) => {
+	const { url, body } = stepRequest(step, params)
+
+	// Roblox's own client sends this one, so the guard is asked here.
+	try {
+		await guardWrite(`transfer.${step}`, url)
+	} catch (err) {
+		if (isApiError(err)) {
+			return { status: 0, data: null }
+		}
+		throw err
+	}
+
 	listen()
 
 	const requestId = crypto.randomUUID()
-
-	return new Promise<PostAnswer>((resolve) => {
+	const answer = await new Promise<PostAnswer>((resolve) => {
 		waiting.set(requestId, resolve)
 		injectScript.call("robuxPost", requestId, url, body)
-	}).then((answer) => (answer.status === -1 ? fetchPost(fetch.bind(window), csrfToken)(url, body) : answer))
+	})
+
+	return answer.status === -1
+		? postAnswer(callApi(`transfer.${step}`, params as never) as Promise<{ json: unknown }>)
+		: answer
 }

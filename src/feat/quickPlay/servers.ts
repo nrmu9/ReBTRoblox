@@ -1,3 +1,4 @@
+import { api, orNull } from "@/api"
 import { isId, isKey } from "@/core/pageInput"
 import { getJson } from "@/core/util"
 import { BATCH, chunks } from "@/rbx/requests"
@@ -102,16 +103,18 @@ export const getHeadshots = async (userIds: number[]): Promise<Map<number, strin
 	const missing = [...new Set(userIds)].filter((id) => !headshots.has(id))
 
 	for (const batch of chunks(missing, BATCH.thumbnails)) {
-		const json = await getJson(
-			`https://thumbnails.roblox.com/v1/users/avatar-headshot?userIds=${batch.join(",")}&size=${HEADSHOT_SIZE}&format=Webp&isCircular=true`,
+		const thumbs = await orNull(
+			api.thumbnails.of({
+				kind: "users/avatar-headshot",
+				ids: batch,
+				size: HEADSHOT_SIZE,
+				format: "Webp",
+				isCircular: true,
+			}),
 		)
 
-		for (const item of json?.data ?? []) {
-			if (
-				isId(item?.targetId) &&
-				typeof item.imageUrl === "string" &&
-				item.imageUrl.startsWith("https://")
-			) {
+		for (const item of thumbs ?? []) {
+			if (isId(item.targetId) && item.imageUrl?.startsWith("https://")) {
 				headshots.set(item.targetId, item.imageUrl)
 			}
 		}

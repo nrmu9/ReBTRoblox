@@ -1,3 +1,4 @@
+import { api, orNull } from "@/api"
 import { userNames } from "@/feat/activity/users"
 import { html } from "@/core/html"
 import { SETTINGS } from "@/feat/settings"
@@ -140,13 +141,7 @@ export const setupStoredActivity = (modal: SettingsModalState) => {
 		}
 
 		const [gameData, groupData] = await Promise.all([
-			games.length
-				? fetch(`https://games.roblox.com/v1/games?universeIds=${games.join(",")}`, {
-						credentials: "include",
-					})
-						.then((res) => res.json())
-						.catch(() => null)
-				: null,
+			games.length ? orNull(api.games.details({ universeIds: games })) : null,
 			groups.length
 				? fetch(`https://groups.roblox.com/v2/groups?groupIds=${groups.join(",")}`, {
 						credentials: "include",
@@ -158,7 +153,7 @@ export const setupStoredActivity = (modal: SettingsModalState) => {
 
 		const names = new Map<string, { name: string; href: string }>()
 
-		for (const game of gameData?.data ?? []) {
+		for (const game of gameData ?? []) {
 			names.set(`game:${game.id}`, { name: game.name, href: `/games/${game.rootPlaceId}` })
 		}
 

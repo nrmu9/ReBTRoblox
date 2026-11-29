@@ -1,3 +1,5 @@
+import type { FollowList } from "@/api/endpoints/friends"
+import { api, orNull } from "@/api"
 import { html } from "@/core/html"
 import { formatNumber, getJson } from "@/core/util"
 import { SETTINGS } from "@/feat/settings"
@@ -17,10 +19,8 @@ import {
 
 const CARDS_SHOWN = 8
 
-const count = async (path: string): Promise<number | null> => {
-	const json = await getJson<{ count?: unknown }>(`https://friends.roblox.com/v1/users/${path}/count`)
-	return typeof json?.count === "number" ? json.count : null
-}
+const count = (userId: number, list: "friends" | FollowList): Promise<number | null> =>
+	orNull(api.friends.count({ userId, list }))
 
 const pill = (value: number | null, label: string) =>
 	html`<span
@@ -184,16 +184,16 @@ export const renderBannedProfile = async (userId: number) => {
 	}
 
 	const [headshots, avatars, friends, followers, following] = await Promise.all([
-		getIcons("users/avatar-headshot", "userIds", [userId]),
-		getJson(`https://thumbnails.roblox.com/v1/users/avatar?userIds=${userId}&size=420x420&format=Png`),
-		count(`${userId}/friends`),
-		count(`${userId}/followers`),
-		count(`${userId}/followings`),
+		getIcons("users/avatar-headshot", [userId]),
+		orNull(api.thumbnails.of({ kind: "users/avatar", ids: [userId], size: "420x420" })),
+		count(userId, "friends"),
+		count(userId, "followers"),
+		count(userId, "followings"),
 	])
 
 	// A banned account comes back "Blocked", with a placeholder picture.
-	const avatar = avatars?.data?.[0]?.state === "Completed" ? avatars.data[0].imageUrl : undefined
-	const page = buildPage(user, headshots.get(userId), typeof avatar === "string" ? avatar : undefined)
+	const avatar = avatars?.[0]?.state === "Completed" ? avatars[0].imageUrl : null
+	const page = buildPage(user, headshots.get(userId), avatar ?? undefined)
 
 	page.$req(".btr-banned-pills").append(
 		pill(friends, "Friends"),
@@ -222,17 +222,17 @@ export const renderBannedProfile = async (userId: number) => {
 		getJson(`https://badges.roblox.com/v1/users/${userId}/badges?limit=10&sortOrder=Desc`).then(
 			parseBadges,
 		),
-		(ids) => getIcons("badges/icons", "badgeIds", ids),
+		(ids) => getIcons("badges/icons", ids),
 	)
 	void fillCards(
 		groups,
 		getJson(`https://groups.roblox.com/v1/users/${userId}/groups/roles`).then(parseGroups),
-		(ids) => getIcons("groups/icons", "groupIds", ids),
+		(ids) => getIcons("groups/icons", ids),
 	)
 	void fillCards(
 		games,
 		gameList.then((list) => list.map((game) => game.card)),
-		(ids) => getIcons("games/icons", "universeIds", ids),
+		(ids) => getIcons("games/icons", ids),
 	)
 
 	document.title = `${user.displayName} (@${user.name}) - Roblox`

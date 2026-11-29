@@ -1,3 +1,4 @@
+import { api } from "@/api"
 import { watch } from "@/core/hook"
 import { html } from "@/core/html"
 import { btrLocalStorage } from "@/core/storage"
@@ -141,8 +142,7 @@ export const initBulkLeave = (me: number): void => {
 			items: chosen,
 			icons: Promise.resolve(new Map(chosen.map((group) => [group.id, group.icon]))),
 			gap: LEAVE_GAP,
-			write: (group) =>
-				sendWrite(`https://groups.roblox.com/v1/groups/${group.id}/users/${me}`, "DELETE"),
+			write: (group) => sendWrite(() => api.groups.leave({ groupId: group.id, userId: me })),
 			onItemDone: (group) => {
 				left.add(group.id)
 				selected.delete(group.id)

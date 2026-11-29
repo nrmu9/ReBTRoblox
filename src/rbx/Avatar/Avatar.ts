@@ -21,7 +21,7 @@ import {
 	type Surface,
 } from "@/rbx/Avatar/Surface"
 import { AssetType, BrickColor } from "@/rbx/Constants"
-import { RobloxApi } from "@/rbx/RobloxApi"
+import { api, isApiError } from "@/api"
 import { AccessoryAssetTypeIds } from "@/pages/common"
 import { EventEmitter } from "@/rbx/EventEmitter"
 import type { Mesh } from "@/rbx/Parser/MeshParser"
@@ -2796,10 +2796,13 @@ export const RBXAvatar = (() => {
 					return
 				}
 
-				let json
+				let json: any
 
 				while (true) {
-					json = await RobloxApi.avatar.renderAvatar(body).catch(() => null)
+					// A refused render still names the assets it refused.
+					json = await api.avatar
+						.render({ request: body })
+						.catch((err: unknown) => (isApiError(err) ? err.data : null))
 					if (!json || request !== this.layeredCurrentRequest) {
 						return
 					}

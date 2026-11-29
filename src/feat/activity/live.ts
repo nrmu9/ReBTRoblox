@@ -1,3 +1,4 @@
+import { api, orNull } from "@/api"
 import { STORAGE } from "@/core/env"
 import { contentScript } from "@/core/messaging"
 import {
@@ -36,10 +37,7 @@ const enabled = () => SETTINGS.get("profile.lastSeen") && SETTINGS.get("profile.
 
 const send = (message: object) => socket?.send(JSON.stringify(message) + SEPARATOR)
 
-const signedInAs = (): Promise<{ id?: number } | null> =>
-	fetch("https://users.roblox.com/v1/users/authenticated", { credentials: "include" })
-		.then((res) => (res.ok ? res.json() : null))
-		.catch(() => null)
+const signedInAs = () => orNull(api.users.authenticated())
 
 /** The connection only pushes changes, so where everyone stands is read on open. */
 const recordFriends = async () => {

@@ -1,3 +1,4 @@
+import { api, orNull } from "@/api"
 import { defineFeature } from "@/core/features/define"
 import { watch } from "@/core/hook"
 import { html } from "@/core/html"
@@ -87,14 +88,19 @@ const searchGames = async (query: string, session: string): Promise<GameChoice[]
 	const shown = games.slice(0, 6)
 
 	if (shown.length) {
-		const icons = await getJson(
-			`https://thumbnails.roblox.com/v1/games/icons?universeIds=${shown.map((game) => game.universeId).join(",")}&size=50x50&format=Png&isCircular=false`,
+		const icons = await orNull(
+			api.thumbnails.of({
+				kind: "games/icons",
+				ids: shown.map((game) => game.universeId),
+				size: "50x50",
+				isCircular: false,
+			}),
 		)
 
-		for (const item of icons?.data ?? []) {
-			const game = shown.find((entry) => entry.universeId === item?.targetId)
+		for (const item of icons ?? []) {
+			const game = shown.find((entry) => entry.universeId === item.targetId)
 
-			if (game && typeof item.imageUrl === "string") {
+			if (game && item.imageUrl) {
 				game.icon = item.imageUrl
 			}
 		}

@@ -35,7 +35,6 @@ export const showBundles = async (assetId: number, show: ShowFact) => {
 
 	const icons = await getIcons(
 		"bundles/thumbnails",
-		"bundleIds",
 		bundles.map((bundle) => bundle.id),
 	)
 

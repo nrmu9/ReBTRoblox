@@ -2,8 +2,7 @@ import { watch } from "@/core/hook"
 import { html } from "@/core/html"
 import { isId } from "@/core/pageInput"
 import { btrLocalStorage } from "@/core/storage"
-import { getJson } from "@/core/util"
-import { postWithXsrf } from "@/feat/profile/social"
+import { api, orNull } from "@/api"
 import { mostPlayedTogether } from "@/feat/social/parse"
 
 // Roblox only gives the played together insight for this ranking.
@@ -18,19 +17,17 @@ interface Game {
 
 const gameOf = async (universeId: number): Promise<Game | null> => {
 	const [details, icons] = await Promise.all([
-		getJson(`https://games.roblox.com/v1/games?universeIds=${universeId}`),
-		getJson(
-			`https://thumbnails.roblox.com/v1/games/icons?universeIds=${universeId}&size=50x50&format=Webp&isCircular=false`,
-		),
+		orNull(api.games.details({ universeIds: [universeId] })),
+		orNull(api.thumbnails.of({ kind: "games/icons", ids: [universeId], size: "50x50", format: "Webp" })),
 	])
-	const game = details?.data?.find((entry: any) => entry?.id === universeId)
+	const game = details?.find((entry) => entry.id === universeId)
 
-	if (typeof game?.name !== "string" || !isId(game.rootPlaceId)) {
+	if (!game || !isId(game.rootPlaceId)) {
 		return null
 	}
 
-	const icon = icons?.data?.find((entry: any) => entry?.targetId === universeId)?.imageUrl
-	return { name: game.name, rootPlaceId: game.rootPlaceId, icon: typeof icon === "string" ? icon : "" }
+	const icon = icons?.find((entry) => entry.targetId === universeId)?.imageUrl
+	return { name: game.name, rootPlaceId: game.rootPlaceId, icon: icon ?? "" }
 }
 
 const findGame = async (userId: number): Promise<Game | null> => {
@@ -41,10 +38,7 @@ const findGame = async (userId: number): Promise<Game | null> => {
 		return cached || null
 	}
 
-	const json = await postWithXsrf("https://apis.roblox.com/profile-insights-api/v1/multiProfileInsights", {
-		userIds: [String(userId)],
-		rankingStrategy: RANKING,
-	})
+	const json = await orNull(api.profiles.insights({ userIds: [userId], rankingStrategy: RANKING }))
 
 	if (!json) {
 		return null

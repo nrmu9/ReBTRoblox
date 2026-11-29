@@ -1,5 +1,5 @@
+import { isApiError } from "@/api"
 import { delay } from "@/core/util"
-import { xsrfFetch } from "@/rbx/RobloxApi"
 
 /** Why a run ended before the last item, if it did. */
 export type StopReason = "rateLimit" | "challenge" | "cancelled"
@@ -25,20 +25,19 @@ export const readAnswer = (status: number, header: (name: string) => string | nu
 	return { ok: status >= 200 && status < 300, stop: null }
 }
 
-/** One write with Roblox's CSRF token; a network error is a failed item, not a stop. */
-export const sendWrite = async (url: string, method: "POST" | "DELETE"): Promise<WriteAnswer> => {
+/** One write through the api client; a network error is a failed item, not a stop. */
+export const sendWrite = async (write: () => Promise<unknown>): Promise<WriteAnswer> => {
 	try {
-		const res = await xsrfFetch(url, { method, credentials: "include", xsrf: true })
-		const answer = readAnswer(res.status, (name) => res.headers.get(name))
-
-		// In case the challenge headers aren't readable here, Roblox also says so in the answer.
-		if (res.status === 403 && !answer.stop && /challenge/i.test(await res.text().catch(() => ""))) {
-			return { ok: false, stop: "challenge" }
+		await write()
+		return { ok: true, stop: null }
+	} catch (err) {
+		if (!isApiError(err)) {
+			throw err
 		}
 
-		return answer
-	} catch {
-		return { ok: false, stop: null }
+		return err.status === 429
+			? { ok: false, stop: "rateLimit" }
+			: { ok: false, stop: err.challenged ? "challenge" : null }
 	}
 }
 

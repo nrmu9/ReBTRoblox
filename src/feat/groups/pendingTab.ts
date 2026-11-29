@@ -1,3 +1,4 @@
+import { api, orNull } from "@/api"
 import { watch } from "@/core/hook"
 import { html } from "@/core/html"
 import { isId, isRecord } from "@/core/pageInput"
@@ -82,14 +83,14 @@ const item = (group: Pending) => {
 }
 
 const fillIcons = async (list: HTMLElement, ids: number[]) => {
-	const json = await getJson(
-		`https://thumbnails.roblox.com/v1/groups/icons?groupIds=${ids.join(",")}&size=150x150&format=Webp&isCircular=false`,
+	const thumbs = await orNull(
+		api.thumbnails.of({ kind: "groups/icons", ids, size: "150x150", format: "Webp", isCircular: false }),
 	)
 
-	for (const thumb of json?.data ?? []) {
-		const img = list.querySelector<HTMLImageElement>(`[data-group="${thumb?.targetId}"] img`)
+	for (const thumb of thumbs ?? []) {
+		const img = list.querySelector<HTMLImageElement>(`[data-group="${thumb.targetId}"] img`)
 
-		if (img && typeof thumb.imageUrl === "string") {
+		if (img && thumb.imageUrl) {
 			img.src = thumb.imageUrl
 		}
 	}

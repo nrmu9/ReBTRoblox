@@ -1,9 +1,4 @@
-import { getJson } from "@/core/util"
-import { xsrfFetch } from "@/rbx/RobloxApi"
-
-// The endpoints Roblox's own private server configure page uses.
-
-const API = "https://games.roblox.com/v1/vip-servers"
+import { api, isApiError, orNull } from "@/api"
 
 export interface VipServer {
 	link: string | null
@@ -27,7 +22,7 @@ export const getVipServer = (id: number): Promise<VipServer | null> => {
 	let answer = cache.get(id)
 
 	if (!answer) {
-		answer = getJson(`${API}/${id}`).then(parseVipServer)
+		answer = orNull(api.privateServers.get({ id })).then(parseVipServer)
 		cache.set(id, answer)
 		void answer.then((server) => server || cache.delete(id))
 	}
@@ -49,7 +44,7 @@ export const writeError = (status: number, challenged: boolean): string =>
 let writing = false
 
 /** One write at a time, as Roblox's own page does. */
-const patch = async (url: string, body: Record<string, unknown>): Promise<WriteResult> => {
+const patch = async (write: () => Promise<Record<string, unknown>>): Promise<WriteResult> => {
 	if (writing) {
 		return { ok: false, error: "Still saving the last change." }
 	}
@@ -57,21 +52,12 @@ const patch = async (url: string, body: Record<string, unknown>): Promise<WriteR
 	writing = true
 
 	try {
-		const res = await xsrfFetch(url, {
-			method: "PATCH",
-			credentials: "include",
-			xsrf: true,
-			headers: { "Content-Type": "application/json" },
-			body: JSON.stringify(body),
-		})
-
-		if (!res.ok) {
-			return { ok: false, error: writeError(res.status, res.headers.has("rblx-challenge-id")) }
+		return { ok: true, json: await write() }
+	} catch (err) {
+		if (!isApiError(err)) {
+			throw err
 		}
-
-		return { ok: true, json: await res.json().catch(() => null) }
-	} catch {
-		return { ok: false, error: writeError(0, false) }
+		return { ok: false, error: writeError(err.kind === "status" ? err.status : 0, err.challenged) }
 	} finally {
 		writing = false
 	}
@@ -86,7 +72,7 @@ const remember = (id: number, server: VipServer | null) => {
 }
 
 export const newLink = async (id: number): Promise<WriteResult> => {
-	const result = await patch(`${API}/${id}`, { newJoinCode: true })
+	const result = await patch(() => api.privateServers.newLink({ id }))
 
 	if (result.ok) {
 		remember(id, parseVipServer(result.json))
@@ -96,7 +82,7 @@ export const newLink = async (id: number): Promise<WriteResult> => {
 }
 
 export const setFriendsAllowed = async (id: number, allowed: boolean): Promise<WriteResult> => {
-	const result = await patch(`${API}/${id}/permissions`, { friendsAllowed: allowed })
+	const result = await patch(() => api.privateServers.setFriendsAllowed({ id, allowed }))
 
 	if (result.ok) {
 		const known = await cache.get(id)

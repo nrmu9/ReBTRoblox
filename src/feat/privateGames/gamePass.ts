@@ -1,3 +1,4 @@
+import { api, orNull } from "@/api"
 import { html } from "@/core/html"
 import { formatNumber, getJson } from "@/core/util"
 import { SETTINGS } from "@/feat/settings"
@@ -71,10 +72,8 @@ const iconOf = async (assetId: number | null): Promise<string | null> => {
 	if (!assetId) {
 		return null
 	}
-	const json: any = await getJson(
-		`https://thumbnails.roblox.com/v1/assets?assetIds=${assetId}&size=420x420&format=Png`,
-	)
-	return text(json?.data?.[0]?.imageUrl) || null
+	const thumbs = await orNull(api.thumbnails.of({ kind: "assets", ids: [assetId], size: "420x420" }))
+	return thumbs?.[0]?.imageUrl || null
 }
 
 const creatorLink = (creator: NonNullable<PassInfo["creator"]>) =>
@@ -95,7 +94,7 @@ const relatedGame = async (passId: number) => {
 		return null
 	}
 
-	const icon = (await getIcons("games/icons", "universeIds", [place.universeId])).get(place.universeId)
+	const icon = (await getIcons("games/icons", [place.universeId])).get(place.universeId)
 	const href = `/private-games/${place.placeId}/${formatUrlName(place.name)}`
 
 	const related = html`<div class="related-asset-container">

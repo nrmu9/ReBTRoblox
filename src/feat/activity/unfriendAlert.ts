@@ -1,5 +1,5 @@
+import { api, orNull } from "@/api"
 import { STORAGE } from "@/core/env"
-import { getJson } from "@/core/util"
 import { SETTINGS } from "@/feat/settings"
 
 // The background half; the next Roblox page shows these once (src/feat/unfriendToast.ts).
@@ -25,8 +25,7 @@ const MOST_WAITING = 20
 export const endedByThem = (field: string | null | undefined): boolean =>
 	field !== "you" && field !== "blockedByYou"
 
-const signedInId = async () =>
-	(await getJson<{ id?: unknown }>("https://users.roblox.com/v1/users/authenticated"))?.id
+const signedInId = async () => (await orNull(api.users.authenticated()))?.id
 
 const addWaiting = (userId: number, alerts: UnfriendAlert[]) =>
 	new Promise<void>((resolve) => {
@@ -58,21 +57,19 @@ export const queueUnfriendAlerts = async (
 	const alerts: UnfriendAlert[] = []
 
 	for (const otherId of removed.slice(0, MOST_WAITING)) {
-		const user = await getJson<{ name?: unknown; displayName?: unknown; isBanned?: unknown }>(
-			`https://users.roblox.com/v1/users/${otherId}`,
-		)
+		const user = await orNull(api.users.byId({ userId: otherId }))
 
 		// A banned account leaves every friends list, which isn't them unfriending you.
-		if (user?.isBanned === true) {
+		if (user?.isBanned) {
 			continue
 		}
 
-		const name = typeof user?.name === "string" ? user.name : ""
+		const name = user?.name ?? ""
 
 		alerts.push({
 			userId: otherId,
 			name,
-			displayName: typeof user?.displayName === "string" ? user.displayName : name,
+			displayName: user?.displayName ?? name,
 			...(field === "blockedYou" ? { blocked: true } : {}),
 			at: Date.now(),
 		})

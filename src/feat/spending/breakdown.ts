@@ -2,7 +2,9 @@ import { watch } from "@/core/hook"
 import { html } from "@/core/html"
 import { backgroundScript } from "@/core/messaging"
 import { btrLocalStorage } from "@/core/storage"
-import { delay, formatNumber, getJson } from "@/core/util"
+import { api, orNull } from "@/api"
+import type { ThumbnailKind as ThumbnailType, ThumbnailSize } from "@/api/endpoints/thumbnails"
+import { delay, formatNumber } from "@/core/util"
 import {
 	byYear,
 	itemTypeLabel,
@@ -50,26 +52,19 @@ const compact = new Intl.NumberFormat(undefined, { notation: "compact", maximumF
 
 const thumbnails = new Map<string, string>()
 
-const THUMBNAIL_URLS = {
-	User: (ids: string) =>
-		`https://thumbnails.roblox.com/v1/users/avatar-headshot?userIds=${ids}&size=48x48&format=Png&isCircular=false`,
-	Group: (ids: string) =>
-		`https://thumbnails.roblox.com/v1/groups/icons?groupIds=${ids}&size=150x150&format=Png&isCircular=false`,
-	Game: (ids: string) =>
-		`https://thumbnails.roblox.com/v1/games/icons?universeIds=${ids}&size=50x50&format=Png&isCircular=false`,
-	Asset: (ids: string) =>
-		`https://thumbnails.roblox.com/v1/assets?assetIds=${ids}&size=150x150&format=Png&isCircular=false`,
-	GamePass: (ids: string) =>
-		`https://thumbnails.roblox.com/v1/game-passes?gamePassIds=${ids}&size=150x150&format=Png&isCircular=false`,
-	DeveloperProduct: (ids: string) =>
-		`https://thumbnails.roblox.com/v1/developer-products/icons?developerProductIds=${ids}&size=150x150&format=Png&isCircular=false`,
-	Bundle: (ids: string) =>
-		`https://thumbnails.roblox.com/v1/bundles/thumbnails?bundleIds=${ids}&size=150x150&format=Png&isCircular=false`,
-}
+const THUMBNAILS = {
+	User: ["users/avatar-headshot", "48x48"],
+	Group: ["groups/icons", "150x150"],
+	Game: ["games/icons", "50x50"],
+	Asset: ["assets", "150x150"],
+	GamePass: ["game-passes", "150x150"],
+	DeveloperProduct: ["developer-products/icons", "150x150"],
+	Bundle: ["bundles/thumbnails", "150x150"],
+} as const satisfies Record<string, [ThumbnailType, ThumbnailSize]>
 
-type ThumbnailKind = keyof typeof THUMBNAIL_URLS
+type ThumbnailKind = keyof typeof THUMBNAILS
 
-const isThumbnailKind = (kind: string): kind is ThumbnailKind => Object.hasOwn(THUMBNAIL_URLS, kind)
+const isThumbnailKind = (kind: string): kind is ThumbnailKind => Object.hasOwn(THUMBNAILS, kind)
 
 // Roblox answers Pending for a thumbnail it is still making, so those are retried.
 const THUMBNAIL_TRIES = 3
@@ -104,10 +99,13 @@ const loadThumbnails = async (kind: ThumbnailKind, images: Map<number, HTMLImage
 			}
 		}
 
-		const json = await getJson(THUMBNAIL_URLS[kind](missing.join(",")))
+		const [thumbKind, size] = THUMBNAILS[kind]
+		const thumbs = await orNull(
+			api.thumbnails.of({ kind: thumbKind, ids: missing, size, isCircular: false }),
+		)
 
-		for (const item of json?.data ?? []) {
-			if (typeof item?.imageUrl === "string" && item.imageUrl) {
+		for (const item of thumbs ?? []) {
+			if (item.imageUrl) {
 				thumbnails.set(`${kind}:${item.targetId}`, item.imageUrl)
 			}
 		}

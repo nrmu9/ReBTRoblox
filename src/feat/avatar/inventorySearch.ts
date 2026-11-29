@@ -1,3 +1,4 @@
+import { api, orNull } from "@/api"
 import { watch } from "@/core/hook"
 import { html } from "@/core/html"
 import { injectScript } from "@/core/messaging"
@@ -26,7 +27,6 @@ import { avatarToast } from "@/feat/avatar/toast"
 import { getThumb } from "@/feat/quickSearch/sources"
 import { formatNumber, formatUrlName, loggedInUserPromise } from "@/pages/common"
 import { BATCH, chunks } from "@/rbx/requests"
-import { xsrfFetch } from "@/rbx/RobloxApi"
 
 type ListSort = Exclude<InventorySort, "name">
 
@@ -114,18 +114,10 @@ const loadList = async (userId: number, sort: ListSort, list: InventoryList, onP
 }
 
 const askFacts = async (ids: number[]): Promise<[number, ItemFacts][]> => {
-	const res = await xsrfFetch("https://catalog.roblox.com/v1/catalog/items/details", {
-		method: "POST",
-		credentials: "include",
-		headers: { "Content-Type": "application/json" },
-		xsrf: true,
-		body: JSON.stringify({ items: ids.map((id) => ({ itemType: "Asset", id })) }),
-	}).catch(() => null)
-
-	const json = res?.ok ? await res.json().catch(() => null) : null
-	return Array.isArray(json?.data)
-		? json.data.map(parseItemFacts).filter((entry: unknown) => entry !== null)
-		: []
+	const items = await orNull(
+		api.catalog.itemDetails({ items: ids.map((id) => ({ itemType: "Asset", id })) }),
+	)
+	return (items ?? []).map(parseItemFacts).filter((entry) => entry !== null)
 }
 
 const itemLink = (item: InventoryItem) =>

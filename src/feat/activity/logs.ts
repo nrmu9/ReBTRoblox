@@ -1,4 +1,5 @@
-import { getJson } from "@/core/util"
+import { api, orNull } from "@/api"
+import type { ThumbnailKind, ThumbnailSize } from "@/api/endpoints/thumbnails"
 import { BATCH, inBatches } from "@/rbx/requests"
 import { burstLabel, namesLine, peopleLabel } from "@/feat/activity/labels"
 import { burstKey, groupBursts, itemEvents, type LogItem } from "@/feat/activity/bursts"
@@ -12,30 +13,18 @@ import { lineChart, type ChartPoint } from "@/feat/activity/chart"
 
 const imageCache = new Map<string, string>()
 
+const THUMBS: Record<"headshot" | "badge" | "place" | "asset", [ThumbnailKind, ThumbnailSize]> = {
+	headshot: ["users/avatar-headshot", "48x48"],
+	badge: ["badges/icons", "150x150"],
+	place: ["places/gameicons", "50x50"],
+	asset: ["assets", "150x150"],
+}
+
 export const thumbnails = async (kind: "headshot" | "badge" | "place" | "asset", ids: number[]) => {
 	const missing = [...new Set(ids)].filter((id) => !imageCache.has(`${kind}:${id}`))
-	const url =
-		kind === "headshot"
-			? (batch: number[]) =>
-					`https://thumbnails.roblox.com/v1/users/avatar-headshot?userIds=${batch.join(",")}&size=48x48&format=Png&isCircular=true`
-			: kind === "badge"
-				? (batch: number[]) =>
-						`https://thumbnails.roblox.com/v1/badges/icons?badgeIds=${batch.join(",")}&size=150x150&format=Png`
-				: kind === "place"
-					? (batch: number[]) =>
-							`https://thumbnails.roblox.com/v1/places/gameicons?placeIds=${batch.join(",")}&size=50x50&format=Png`
-					: (batch: number[]) =>
-							`https://thumbnails.roblox.com/v1/assets?assetIds=${batch.join(",")}&size=150x150&format=Png`
-
-	const found = await inBatches(
-		missing,
-		BATCH.thumbnails,
-		async (batch) =>
-			(
-				await getJson<{ data?: Array<{ targetId: number; imageUrl?: string; state?: string }> }>(
-					url(batch),
-				)
-			)?.data,
+	const [thumbKind, size] = THUMBS[kind]
+	const found = await inBatches(missing, BATCH.thumbnails, (batch) =>
+		orNull(api.thumbnails.of({ kind: thumbKind, ids: batch, size, isCircular: kind === "headshot" })),
 	)
 
 	// Blocked or pending ones come with a placeholder url that doesn't load.

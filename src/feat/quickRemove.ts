@@ -1,6 +1,6 @@
 import { backgroundScript } from "@/core/messaging"
 import { html } from "@/core/html"
-import { RobloxApi } from "@/rbx/RobloxApi"
+import { api, succeeded } from "@/api"
 import { waitForRobloxResponse } from "@/feat/robloxResponses"
 import { leave } from "@/core/leave"
 
@@ -197,7 +197,7 @@ export const addFriendListButtons = (ownUserId: number): void => {
 						name,
 						run: () => {
 							backgroundScript.send("ownFriendAction", { otherId: userId, action: "unfriend" })
-							return RobloxApi.friends.unfriend(userId)
+							return succeeded(api.friends.unfriend({ userId }))
 						},
 					}
 				: {
@@ -205,7 +205,7 @@ export const addFriendListButtons = (ownUserId: number): void => {
 						verb: "Unfollow",
 						done: "Unfollowed",
 						name,
-						run: () => RobloxApi.friends.unfollow(userId),
+						run: () => succeeded(api.friends.unfollow({ userId })),
 					},
 		)
 	}
@@ -234,7 +234,7 @@ export const addLeaveButtons = (userId: number): void => {
 	// Roblox's own answer for this list says which you are in, so others' lists get none.
 	const url = `https://groups.roblox.com/v1/users/${userId}/groups/roles`
 	const memberOf = waitForRobloxResponse((responseUrl) => responseUrl.includes(url))
-		.then((json) => json ?? fetch(url, { credentials: "include" }).then((res) => res.json()))
+		.then((json) => json ?? api.groups.rolesOf({ userId }).then((data) => ({ data })))
 		.then(
 			(json) =>
 				new Map<number, number>(
@@ -267,7 +267,7 @@ export const addLeaveButtons = (userId: number): void => {
 			verb: "Leave",
 			done: "Left",
 			name: () => item.$find(".text-title-medium")?.textContent?.trim() || "this community",
-			run: () => RobloxApi.groups.leave(groupId, userId),
+			run: () => succeeded(api.groups.leave({ groupId, userId })),
 		})
 	})
 }

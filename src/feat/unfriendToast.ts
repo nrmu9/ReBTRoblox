@@ -1,7 +1,7 @@
+import { api, orNull } from "@/api"
 import { STORAGE } from "@/core/env"
 import { html } from "@/core/html"
 import { leave } from "@/core/leave"
-import { getJson } from "@/core/util"
 import { SETTINGS } from "@/feat/settings"
 import { toastArea } from "@/feat/toasts"
 import { UNFRIEND_ALERTS_KEY, type UnfriendAlert, type UnfriendAlerts } from "@/feat/activity/unfriendAlert"
@@ -31,14 +31,20 @@ const stateLayer = () =>
 	></div>`
 
 const loadHeadshots = async (toast: HTMLElement, userIds: number[]) => {
-	const json = await getJson(
-		`https://thumbnails.roblox.com/v1/users/avatar-headshot?userIds=${userIds.join(",")}&size=${HEADSHOT_SIZE}&format=Webp&isCircular=false`,
+	const thumbs = await orNull(
+		api.thumbnails.of({
+			kind: "users/avatar-headshot",
+			ids: userIds,
+			size: HEADSHOT_SIZE,
+			format: "Webp",
+			isCircular: false,
+		}),
 	)
 
-	for (const item of json?.data ?? []) {
-		const img = toast.querySelector<HTMLImageElement>(`img[data-user-id="${Number(item?.targetId)}"]`)
+	for (const item of thumbs ?? []) {
+		const img = toast.querySelector<HTMLImageElement>(`img[data-user-id="${item.targetId}"]`)
 
-		if (img && typeof item.imageUrl === "string" && item.imageUrl.startsWith("https://")) {
+		if (img && item.imageUrl?.startsWith("https://")) {
 			img.src = item.imageUrl
 		}
 	}
