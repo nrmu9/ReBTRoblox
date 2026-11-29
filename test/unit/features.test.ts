@@ -1,6 +1,8 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import { defineFeature, type FeatureContext, type FeatureDefinition } from "@/core/features/define"
+import type { SettingPath } from "@/feat/settings"
+import type { FeatureId } from "@/feat/features"
 import { createFeatureRuntime, featureError, type RuntimeDeps } from "@/core/features/runtime"
 import { EAGER_HOOKS } from "@/entries/inject/eagerHooks"
 import { eagerHookProblems } from "@/core/features/eager"
@@ -12,24 +14,26 @@ const harness = (settings: Record<string, unknown> = {}) => {
 	const hooks: string[] = []
 	const watches: { selector: string; fn: (element: Element) => void; signal: AbortSignal }[] = []
 
-	const deps: RuntimeDeps = {
-		getSetting: (path) => {
+	// Made-up paths and loose values, so the runtime is tested apart from the real settings.
+	const deps = {
+		getSetting: (path: string) => {
 			if (!(path in settings)) {
 				throw new TypeError(`'${path}' is not a valid setting`)
 			}
 			return settings[path]
 		},
-		onSettingChange: (path, fn) => {
+		onSettingChange: (path: string, fn: (value: unknown) => void) => {
 			const set = listeners.get(path) ?? new Set()
 			listeners.set(path, set)
 			set.add(fn)
 			return () => set.delete(fn)
 		},
-		callPageHook: (name) => hooks.push(name),
-		watch: (selector, fn, { signal }) => watches.push({ selector, fn, signal }),
-		report: (error) => reports.push(error),
+		callPageHook: (name: string) => hooks.push(name),
+		watch: (selector: string, fn: (element: Element) => void, { signal }: { signal: AbortSignal }) =>
+			watches.push({ selector, fn, signal }),
+		report: (error: Error) => reports.push(error),
 		warn: () => {},
-	}
+	} as unknown as RuntimeDeps
 
 	const set = (path: string, value: unknown) => {
 		settings[path] = value
@@ -43,8 +47,17 @@ const harness = (settings: Record<string, unknown> = {}) => {
 	return { deps, reports, hooks, watches, set, listenerCount }
 }
 
-const feature = (overrides: Partial<FeatureDefinition> & Pick<FeatureDefinition, "id">) =>
-	defineFeature({ pages: "profile", ...overrides })
+const feature = (
+	overrides: Omit<Partial<FeatureDefinition>, "settings"> &
+		Pick<FeatureDefinition, "id"> & { settings?: string | string[] },
+) => {
+	const { settings, ...rest } = overrides
+	return defineFeature({
+		pages: "profile",
+		...rest,
+		...(settings ? { settings: settings as SettingPath | SettingPath[] } : {}),
+	})
+}
 
 const throws = (fn: () => unknown) => {
 	try {
@@ -252,7 +265,10 @@ test("helpers clean up with the signal and report their errors by id", () => {
 				settings: "group.a",
 				run: (ctx) => {
 					ctx.on(target, "ping", () => void events.push("ping"))
-					ctx.onSettingChange("group.extra", (value) => void events.push(`extra ${value}`))
+					ctx.onSettingChange(
+						"group.extra" as SettingPath,
+						(value) => void events.push(`extra ${value}`),
+					)
 					ctx.watch(".x", () => {
 						throw new Error("bad element")
 					})
@@ -329,8 +345,37 @@ test("eager page hooks match what the page world installs at document_start", ()
 	)
 
 	const hooked = (settings: string[]) =>
-		defineFeature({ id: "x", pages: "www", settings, page: { name: "cacheRobuxAmount", eager: true } })
+		defineFeature({
+			id: "x",
+			pages: "www",
+			settings: settings as SettingPath[],
+			page: { name: "cacheRobuxAmount", eager: true },
+		})
 
 	assert.equal(eagerHookProblems([hooked(["general.other"])], EAGER_HOOKS).length, 1)
 	assert.equal(eagerHookProblems([hooked(["general.cacheRobuxAmount"])], []).length, 1)
 })
+
+// Never called: these lines only have to fail the typecheck.
+export const typeChecks = () => {
+	// @ts-expect-error a setting that doesn't exist
+	defineFeature({ id: "x", pages: "www", settings: "profile.instantJion" })
+	// @ts-expect-error a page that doesn't exist
+	defineFeature({ id: "x", pages: "profil" })
+	defineFeature({
+		id: "x",
+		pages: "profile",
+		settings: "profile.instantJoin",
+		run: (ctx) => {
+			const on: boolean = ctx.settings.get("profile.instantJoin")
+			// @ts-expect-error a choice setting is a string
+			const wrong: boolean = ctx.settings.get("gamedetails.showServerRegion")
+			return void [on, wrong]
+		},
+	})
+
+	const known: FeatureId = "instantJoin"
+	// @ts-expect-error a feature id that doesn't exist
+	const typo: FeatureId = "instantJion"
+	return [known, typo]
+}

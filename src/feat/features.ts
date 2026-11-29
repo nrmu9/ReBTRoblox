@@ -8,7 +8,7 @@ import { richLinksFeature } from "@/feat/richLinks"
 import { cacheRobuxAmountFeature, higherRobuxPrecisionFeature } from "@/feat/robux/balanceHooks"
 
 /** Every feature on the feature runtime (src/core/features), started in this order. */
-export const FEATURES: readonly Feature[] = [
+export const FEATURES = [
 	// Site-wide
 	cacheRobuxAmountFeature,
 	higherRobuxPrecisionFeature,
@@ -22,4 +22,6 @@ export const FEATURES: readonly Feature[] = [
 	// Game details
 	quickOutfitsFeature,
 	gameBookmarkFeature,
-]
+] as const satisfies readonly Feature[]
+
+export type FeatureId = (typeof FEATURES)[number]["id"]

@@ -1,5 +1,6 @@
 import type PAGES from "@/core/pages.json"
 import type { InjectedFunctions } from "@/entries/inject/functions"
+import type { SettingPath, SettingValue } from "@/feat/settings"
 
 /** Site-wide scopes: a feature listing one runs once per document on that host. */
 export const SITES = ["www", "create"] as const
@@ -24,8 +25,8 @@ export interface FeatureContext {
 	readonly signal: AbortSignal
 	readonly log: FeatureLog
 	readonly settings: {
-		get(path: string): unknown
-		isOn(path: string): boolean
+		get<P extends SettingPath>(path: P): SettingValue<P>
+		isOn(path: SettingPath): boolean
 	}
 	/** hook.ts watch, stopped with the signal. */
 	watch(selector: string, fn: (element: Element) => void, options?: { once?: boolean }): void
@@ -37,7 +38,7 @@ export interface FeatureContext {
 		options?: AddEventListenerOptions,
 	): void
 	/** SETTINGS.onChange, removed with the signal. */
-	onSettingChange(path: string, fn: (value: unknown) => void): void
+	onSettingChange<P extends SettingPath>(path: P, fn: (value: SettingValue<P>) => void): void
 }
 
 /** Page world functions that take no arguments, which is every hook. */
@@ -51,10 +52,10 @@ export interface PageHook {
 	eager?: boolean
 }
 
-export interface FeatureDefinition {
-	id: string
+export interface FeatureDefinition<Id extends string = string> {
+	id: Id
 	/** Every one must be on. */
-	settings?: string | readonly string[]
+	settings?: SettingPath | readonly SettingPath[]
 	pages: FeatureScope | readonly FeatureScope[]
 	run?(ctx: FeatureContext): void | Promise<void>
 	/** A page world function called before run; a second call is a no-op on that side. */
@@ -63,9 +64,9 @@ export interface FeatureDefinition {
 	live?: boolean
 }
 
-export interface Feature {
-	readonly id: string
-	readonly settings: readonly string[]
+export interface Feature<Id extends string = string> {
+	readonly id: Id
+	readonly settings: readonly SettingPath[]
 	readonly pages: readonly FeatureScope[]
 	readonly siteWide: boolean
 	readonly live: boolean
@@ -76,7 +77,8 @@ export interface Feature {
 const list = <T>(value: T | readonly T[] | undefined): readonly T[] =>
 	value === undefined ? [] : Array.isArray(value) ? value : [value as T]
 
-export const defineFeature = (definition: FeatureDefinition): Feature => {
+/** The id is kept as its literal, so FEATURES can name every id as a type. */
+export const defineFeature = <const Id extends string>(definition: FeatureDefinition<Id>): Feature<Id> => {
 	const pages = list(definition.pages)
 
 	if (!definition.id || !pages.length) {

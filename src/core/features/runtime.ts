@@ -6,11 +6,12 @@ import {
 	type PageHookName,
 	type SiteName,
 } from "@/core/features/define"
+import type { SettingPath, SettingValue } from "@/feat/settings"
 
 /** What the runtime needs from the extension, so it runs without a DOM in tests. */
 export interface RuntimeDeps {
-	getSetting(path: string): unknown
-	onSettingChange(path: string, fn: (value: unknown) => void): () => void
+	getSetting<P extends SettingPath>(path: P): SettingValue<P>
+	onSettingChange<P extends SettingPath>(path: P, fn: (value: SettingValue<P>) => void): () => void
 	callPageHook(name: PageHookName): void
 	watch(
 		selector: string,
@@ -186,7 +187,7 @@ export const createFeatureRuntime = (features: readonly Feature[], deps: Runtime
 		}
 	}
 
-	const watched = new Map<string, Feature[]>()
+	const watched = new Map<SettingPath, Feature[]>()
 
 	for (const feature of features) {
 		for (const path of feature.settings) {
