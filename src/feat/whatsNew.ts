@@ -5,17 +5,122 @@ import { injectScript } from "@/core/messaging"
 import { SETTINGS } from "@/feat/settings"
 import { toastArea } from "@/feat/toasts"
 import { leave } from "@/core/leave"
+import { showMajorRelease, type Release } from "@/feat/whatsNewMajor"
 
 // Newest first; a release with nothing worth telling has no notes and shows no card.
 
-interface Note {
-	title: string
-	text: string
-	/** The settings page it is found on, which the card can open. */
-	page?: string
-}
-
-const NOTES: Array<{ version: string; notes: Note[] }> = [
+const NOTES: Release[] = [
+	{
+		version: "5.0.0",
+		headline: "The biggest update yet. Here's what's new.",
+		notes: [
+			{
+				section: "Profiles and friends",
+				title: "Instant Join",
+				text: "Wait for someone to join a game, and follow them in as soon as a spot opens. It's the play button on their profile.",
+				page: "profile",
+			},
+			{
+				section: "Profiles and friends",
+				title: "More about people",
+				text: "Profiles show if someone follows you, mutual friends with a Mutuals tab, how you became friends, and whether they're age checked or ID verified.",
+				page: "profile",
+			},
+			{
+				section: "Profiles and friends",
+				title: "Hidden experiences",
+				text: "See the games someone or a community made that aren't public, when their inventory is visible.",
+			},
+			{
+				section: "Profiles and friends",
+				title: "Friend requests",
+				text: "Every request shows when it was sent and where from. Filter and sort them by mutual friends, account age, origin or verified badge.",
+				page: "profile",
+			},
+			{
+				section: "Profiles and friends",
+				title: "Pinned friends and notes",
+				text: "Pin friends so they always come first, and keep private notes on any profile. Both are in the ... menu on a profile, and notes stay on your device.",
+				page: "profile",
+			},
+			{
+				section: "Profiles and friends",
+				title: "Unfriend alerts",
+				text: "Find out when someone unfriends you, and who it was.",
+				page: "activity",
+			},
+			{
+				section: "Games and servers",
+				title: "Play in a region",
+				text: "Pick a region next to Play, and ReBTRoblox finds a server there with room.",
+				page: "gamedetails",
+			},
+			{
+				section: "Games and servers",
+				title: "Better server list",
+				text: "Every server shows its region, uptime, version and performance. Filter by uptime or version, pin your private servers, and see what you're joining before the game opens.",
+				page: "gamedetails",
+			},
+			{
+				section: "Games and servers",
+				title: "Quick Play and bookmarks",
+				text: "Hover any game to play it right away or join one of your private servers. Bookmark games and find them in their own row on Home.",
+				page: "general",
+			},
+			{
+				section: "Games and servers",
+				title: "Game pages",
+				text: "Developer products in the Store tab, a Subplaces tab, the place version, badge sorting, and pages for private and moderated games.",
+				page: "gamedetails",
+			},
+			{
+				section: "Search",
+				title: "Quick search",
+				text: "Friends, games and items show up as you type in the search bar, and your recent searches are one click away.",
+				page: "general",
+			},
+			{
+				section: "Robux and purchases",
+				title: "No more reloading",
+				text: "Buying a pass or an item updates the page in place: your Robux go down and it shows as owned, without the page reloading.",
+				page: "itemdetails",
+			},
+			{
+				section: "Robux and purchases",
+				title: "Balance after purchase",
+				text: "Buy dialogs show how many Robux you'll have left.",
+			},
+			{
+				section: "Robux and purchases",
+				title: "Total spent",
+				text: "See everything you've spent, in Robux and money, with a breakdown by month, creator and experience on the Transactions page.",
+				page: "transactions",
+			},
+			{
+				section: "Robux and purchases",
+				title: "Send Robux",
+				text: "Roblox Plus members can send Robux right from someone's profile.",
+			},
+			{
+				section: "Activity",
+				title: "Checking speed",
+				text: "Choose how often people, games and communities are checked, for everyone or each one on its own, with a clear warning when it's a lot.",
+				page: "activity",
+			},
+			{
+				section: "Activity",
+				title: "A bigger panel",
+				text: "The Activity panel is bigger, groups bursts like 150 new followers into one line, and every log can be searched.",
+				page: "activity",
+			},
+			{
+				section: "Privacy",
+				title: "Privacy menu",
+				text: "A shield in the top bar changes who can see you online, join you, invite you and see your inventory, in one click.",
+				page: "general",
+			},
+		],
+	},
 	{
 		version: "4.7.4",
 		notes: [
@@ -211,11 +316,22 @@ export const recordUpdate = (details: chrome.runtime.InstalledDetails): void => 
 
 let card: HTMLElement | null = null
 
-const showReleases = (releases: typeof NOTES, onDismiss?: () => void): void => {
+const showReleases = (releases: Release[], onDismiss?: () => void): void => {
 	card?.remove()
 	card = null
 
 	if (!releases.length) {
+		return
+	}
+
+	const major = releases.find((release) => release.headline)
+
+	if (major) {
+		showMajorRelease(
+			major,
+			releases.filter((release) => release !== major),
+			onDismiss,
+		)
 		return
 	}
 

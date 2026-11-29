@@ -2615,3 +2615,145 @@ a:hover .btr-qp,
 	border-top: 1px solid color-mix(in srgb, currentColor 12%, transparent);
 	border-radius: 0;
 }
+
+/* What's new for a major release */
+
+.btr-major {
+	display: flex;
+	flex-direction: column;
+	width: min(880px, 100%);
+	max-height: calc(100vh - 48px);
+	overflow: hidden;
+}
+
+.btr-major:focus {
+	outline: none;
+}
+
+/* Only the body shrinks; the rest keeps its height in the capped dialog. */
+.btr-major-hero,
+.btr-major-chips,
+.btr-major-actions {
+	flex: none;
+}
+
+.btr-major-hero {
+	position: relative;
+	display: flex;
+	align-items: center;
+	gap: 24px;
+	padding: 32px 64px 20px 32px;
+	overflow: hidden;
+}
+
+/* The big number sits behind the title, faint, like a watermark. */
+.btr-major-version {
+	flex: none;
+	min-width: 112px;
+	font-size: 88px;
+	font-weight: 800;
+	line-height: 1;
+	letter-spacing: -0.04em;
+	color: transparent;
+	background: linear-gradient(135deg, #335fff, #00b06f);
+	background-clip: text;
+	-webkit-background-clip: text;
+}
+
+.btr-major-close {
+	position: absolute;
+	top: 16px;
+	right: 16px;
+}
+
+.btr-major-chips {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	padding: 0 32px 16px;
+	border-bottom: 1px solid color-mix(in srgb, currentColor 12%, transparent);
+}
+
+.btr-major-chip {
+	height: 32px;
+	padding: 0 14px;
+	border: 0;
+	cursor: pointer;
+	transition: filter 150ms;
+}
+
+.btr-major-chip:hover {
+	filter: brightness(0.94);
+}
+
+.dark-theme .btr-major-chip:hover {
+	filter: brightness(1.25);
+}
+
+.btr-major-body {
+	flex: 1;
+	min-height: 0;
+	padding: 8px 32px 24px;
+	overflow-y: auto;
+	overscroll-behavior: contain;
+}
+
+.btr-major-section {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+	padding-top: 20px;
+}
+
+.btr-major-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+	gap: 12px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.btr-major-card {
+	padding: 16px;
+}
+
+.btr-major-open {
+	align-self: flex-start;
+	margin-top: 6px;
+	padding: 0;
+	background: none;
+	border: 0;
+	color: var(--color-content-link, #335fff);
+	cursor: pointer;
+}
+
+.btr-major-open:hover {
+	text-decoration: underline;
+}
+
+.btr-major-actions {
+	justify-content: flex-end;
+	padding: 16px 32px 24px;
+	border-top: 1px solid color-mix(in srgb, currentColor 12%, transparent);
+}
+
+@media (max-width: 640px) {
+	.btr-major-hero {
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 8px;
+		padding: 24px 56px 16px 20px;
+	}
+
+	.btr-major-version {
+		font-size: 56px;
+	}
+
+	.btr-major-chips,
+	.btr-major-body,
+	.btr-major-actions {
+		padding-left: 20px;
+		padding-right: 20px;
+	}
+}
