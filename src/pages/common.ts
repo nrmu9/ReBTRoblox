@@ -33,6 +33,7 @@ import { watchGameErrorPage } from "@/feat/privateGames/detect"
 import { initQuickPlay } from "@/feat/quickPlay/tiles"
 import { query } from "@/core/query"
 import { onceFn } from "@/core/util"
+import { initPinnedFriends } from "@/feat/profile/pinnedFriends"
 import type { ItemPreviewer } from "@/rbx/Preview"
 
 export const pageLoad: Record<string, any> = {}
@@ -1477,5 +1478,9 @@ pageInit.www = () => {
 
 	if (SETTINGS.get("general.quickPlay")) {
 		initQuickPlay(loggedInUserPromise)
+	}
+
+	if (SETTINGS.get("profile.pinnedFriends")) {
+		void loggedInUserPromise.then(initPinnedFriends)
 	}
 }

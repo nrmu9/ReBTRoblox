@@ -6,6 +6,10 @@ import { idVerificationFact } from "@/feat/profile/idVerification"
 import { initMutualFriends } from "@/feat/profile/mutualFriends"
 import { initMutualsTab } from "@/feat/profile/mutualsTab"
 import { showProfileFacts } from "@/feat/profile/profileFacts"
+import { initRequestCards } from "@/feat/profile/friendRequestCards"
+import { initRequestFilters } from "@/feat/profile/friendRequestFilters"
+import { addPinMenuItem } from "@/feat/profile/pinnedFriends"
+import { initProfileNotes } from "@/feat/profile/profileNotes"
 
 export const initProfileExtras = (me: number, userId: number, signal: AbortSignal): void => {
 	const own = me === userId
@@ -26,6 +30,14 @@ export const initProfileExtras = (me: number, userId: number, signal: AbortSigna
 		].filter((fact) => fact !== null),
 		signal,
 	)
+
+	if (!own && SETTINGS.get("profile.pinnedFriends")) {
+		void addPinMenuItem(me, userId, signal)
+	}
+
+	if (!own && SETTINGS.get("profile.profileNotes")) {
+		void initProfileNotes(userId, signal)
+	}
 }
 
 export const initFriendsPageExtras = (me: number, userId: number | null): void => {
@@ -37,5 +49,16 @@ export const initFriendsPageExtras = (me: number, userId: number | null): void =
 
 	if (own && SETTINGS.get("profile.friendedFrom")) {
 		void initFriendedFromCards(me)
+	}
+
+	// The friends page loads afresh each time, so nothing stops these.
+	const page = new AbortController().signal
+
+	if (own && SETTINGS.get("profile.friendRequestDetails")) {
+		initRequestCards(page)
+	}
+
+	if (own && SETTINGS.get("profile.friendRequestFilters")) {
+		initRequestFilters(page)
 	}
 }

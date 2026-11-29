@@ -209,6 +209,12 @@ export const DEFAULT_SETTINGS = {
 		idVerifiedBadge: { value: true },
 		hiddenGames: { value: true },
 		unfriendAlert: { value: true },
+		friendRequestDetails: { value: true },
+		friendRequestFilters: { value: true },
+		pinnedFriends: { value: true },
+		// JSON list of the friends pinned first, in the order they were pinned
+		pinnedFriendIds: { value: "", hidden: true, private: true },
+		profileNotes: { value: true },
 	},
 }
 

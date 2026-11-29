@@ -1196,3 +1196,49 @@ html .btr-profile .btr-profile-hidden-games .game-card-info .info-label {
 		margin-right: 3px;
 	}
 }
+
+/* Private notes */
+
+.btr-glyph-note {
+	--btr-glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill-rule='evenodd' d='M5 3h10l4 4v14H5zm2 2v14h10V8h-3V5zm2 6h6v2H9zm0 4h6v2H9z'/%3E%3C/svg%3E");
+}
+
+.btr-note-pill {
+	max-width: 280px;
+
+	&[hidden] {
+		display: none;
+	}
+
+	.btr-note-text {
+		min-width: 0;
+	}
+}
+
+.btr-note-dialog {
+	width: min(440px, 100%);
+}
+
+.btr-note-actions > button {
+	flex: 1;
+
+	&[hidden] {
+		display: none;
+	}
+}
+
+/* Specific enough to outrank Roblox's own rules for inputs. */
+.btr-note-dialog textarea.btr-note-input {
+	box-sizing: border-box;
+	width: 100%;
+	min-height: 96px;
+	padding: 10px 12px;
+	color: inherit;
+	font: inherit;
+	resize: vertical;
+	outline: none;
+}
+
+.btr-note-dialog textarea.btr-note-input:focus-visible {
+	box-shadow: inset 0 0 0 2px color-mix(in srgb, currentColor 30%, transparent);
+}

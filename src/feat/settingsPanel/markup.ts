@@ -387,6 +387,30 @@ export const settingsMarkup = () =>
 							require="true"
 							desc="Shows the experiences someone made that aren't public, when their inventory is visible"
 						></toggle>
+						<toggle
+							label="Friend Request Details"
+							path="friendRequestDetails"
+							require="true"
+							desc="Shows when each friend request was sent and where from, such as search or an experience"
+						></toggle>
+						<toggle
+							label="Friend Request Filters"
+							path="friendRequestFilters"
+							require="true"
+							desc="Lets you sort and filter your friend requests by where they came from, mutual friends, account age and verified badge"
+						></toggle>
+						<toggle
+							label="Pinned Friends"
+							path="pinnedFriends"
+							require="true"
+							desc="Lets you pin friends so they come first on Home, your profile and your friends list. Pin from the ... menu on their profile or the pin on their tile"
+						></toggle>
+						<toggle
+							label="Private Notes"
+							path="profileNotes"
+							require="true"
+							desc="Lets you keep a note on someone's profile from its ... menu. Only you see it, and it stays in this browser"
+						></toggle>
 					</page>
 
 					<page name="activity" label="Activity" icon="clock" path="profile">

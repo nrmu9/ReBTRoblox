@@ -2492,3 +2492,63 @@ a:hover .btr-qp,
 .btr-bookmark-removed {
 	display: none !important;
 }
+
+/* Pinned friends */
+
+.btr-glyph {
+	display: inline-block;
+	flex-shrink: 0;
+	width: 16px;
+	height: 16px;
+	background-color: currentColor;
+	mask: var(--btr-glyph) center / contain no-repeat;
+}
+
+.btr-glyph-pin {
+	--btr-glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M8 3h8v2h-1v5l3 3v2h-5v6l-1 1-1-1v-6H6v-2l3-3V5H8z'/%3E%3C/svg%3E");
+}
+
+.friends-carousel-list-container > .btr-pinned-friend {
+	order: -1;
+}
+
+.friends-carousel-list-container > .friends-carousel-tile:has(.add-friends-icon-container) {
+	order: -2;
+}
+
+.btr-pin-host {
+	position: relative;
+}
+
+.btr-pin-toggle {
+	position: absolute;
+	top: 2px;
+	right: 2px;
+	z-index: 2;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 28px;
+	height: 28px;
+	padding: 0;
+	border: 0;
+	cursor: pointer;
+	opacity: 0;
+	transition: opacity 120ms ease-out;
+
+	.btr-pin-host:hover > &,
+	.btr-pin-host:focus-within > &,
+	&[aria-pressed="true"] {
+		opacity: 1;
+	}
+
+	@media (hover: none) {
+		opacity: 1;
+	}
+}
+
+/* Left of the quick remove button. */
+.avatar-card-container > .btr-pin-toggle {
+	top: 8px;
+	right: 44px;
+}
