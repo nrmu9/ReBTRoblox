@@ -1,3 +1,4 @@
+import { BATCH, chunks } from "@/rbx/requests"
 import { getJson } from "@/core/util"
 import { userNames } from "@/feat/activity/users"
 import { listIds, onList } from "@/feat/activity/lists"
@@ -23,10 +24,8 @@ const PAGE = 20
 const gameInfo = async (ids: number[]) => {
 	const info = new Map<number, { name: string; icon?: string | undefined; href?: string }>()
 
-	for (let i = 0; i < ids.length; i += 50) {
-		const json = await getJson(
-			`https://games.roblox.com/v1/games?universeIds=${ids.slice(i, i + 50).join(",")}`,
-		)
+	for (const batch of chunks(ids, BATCH.games)) {
+		const json = await getJson(`https://games.roblox.com/v1/games?universeIds=${batch.join(",")}`)
 		const games: any[] = json?.data ?? []
 		const iconOf = await thumbnails(
 			"place",
@@ -49,8 +48,8 @@ const gameInfo = async (ids: number[]) => {
 const groupInfo = async (ids: number[]) => {
 	const info = new Map<number, { name: string; icon?: string | undefined; href?: string }>()
 
-	for (let i = 0; i < ids.length; i += 50) {
-		const batch = ids.slice(i, i + 50).join(",")
+	for (const group of chunks(ids, BATCH.groups)) {
+		const batch = group.join(",")
 		const [groups, icons] = await Promise.all([
 			getJson(`https://groups.roblox.com/v2/groups?groupIds=${batch}`),
 			getJson(

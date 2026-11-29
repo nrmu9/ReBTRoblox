@@ -1,3 +1,4 @@
+import { getUsers } from "@/rbx/requests"
 import { isKey } from "@/core/pageInput"
 import { delay } from "@/core/util"
 import { html } from "@/core/html"
@@ -91,19 +92,8 @@ const names = new Map<number, string>()
 const loadNames = async (userIds: number[]) => {
 	const missing = [...new Set(userIds)].filter((id) => !names.has(id))
 
-	for (let i = 0; i < missing.length; i += 100) {
-		const json = await fetch("https://users.roblox.com/v1/users", {
-			method: "POST",
-			credentials: "include",
-			headers: { "Content-Type": "application/json" },
-			body: JSON.stringify({ userIds: missing.slice(i, i + 100), excludeBannedUsers: false }),
-		})
-			.then((res) => res.json())
-			.catch(() => null)
-
-		for (const user of json?.data ?? []) {
-			names.set(user.id, user.displayName || user.name)
-		}
+	for (const user of await getUsers(missing)) {
+		names.set(user.id, user.displayName || user.name)
 	}
 }
 

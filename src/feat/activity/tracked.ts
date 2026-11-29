@@ -1,3 +1,4 @@
+import { BATCH, chunks } from "@/rbx/requests"
 import { everyMinute } from "@/core/everyMinute"
 import { delay, getJson } from "@/core/util"
 import { listIds } from "@/feat/activity/lists"
@@ -52,8 +53,8 @@ const checkGames = async (universeIds: number[]) => {
 	const events: NewEvent[] = []
 	const now = Date.now()
 
-	for (let i = 0; i < universeIds.length; i += 50) {
-		const ids = universeIds.slice(i, i + 50).join(",")
+	for (const batch of chunks(universeIds, BATCH.games)) {
+		const ids = batch.join(",")
 		const [json, votes] = await Promise.all([
 			getJson(`https://games.roblox.com/v1/games?universeIds=${ids}`),
 			getJson(`https://games.roblox.com/v1/games/votes?universeIds=${ids}`),

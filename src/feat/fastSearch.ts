@@ -1,3 +1,4 @@
+import { BATCH, inBatches } from "@/rbx/requests"
 import { delay } from "@/core/util"
 import { html } from "@/core/html"
 import { injectScript } from "@/core/messaging"
@@ -44,17 +45,18 @@ const btrFriends = {
 					// Asked in batches, so a long friends list stays inside what one
 					// request may carry.
 					const ids: number[] = (json?.data ?? []).map((x: any) => x.id)
-					const details: any[] = []
-
-					for (let i = 0; i < ids.length; i += 100) {
-						const profiles = await RobloxApi.userProfiles.getProfiles(ids.slice(i, i + 100), [
-							"isVerified",
-							"names.username",
-							"names.displayName",
-						])
-
-						details.push(...(profiles?.profileDetails ?? []))
-					}
+					const details: any[] = await inBatches(
+						ids,
+						BATCH.users,
+						async (batch) =>
+							(
+								await RobloxApi.userProfiles.getProfiles(batch, [
+									"isVerified",
+									"names.username",
+									"names.displayName",
+								])
+							)?.profileDetails,
+					)
 
 					for (const profile of details) {
 						if (!profile?.names?.username) {

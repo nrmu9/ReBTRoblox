@@ -1,3 +1,5 @@
+import { getJson } from "@/core/util"
+import { BATCH, inBatches } from "@/rbx/requests"
 import { peopleLabel } from "@/feat/activity/labels"
 import { html } from "@/core/html"
 import { clockFormat } from "@/feat/clock"
@@ -28,15 +30,16 @@ export const thumbnails = async (kind: "headshot" | "badge" | "place" | "asset",
 					: (batch: number[]) =>
 							`https://thumbnails.roblox.com/v1/assets?assetIds=${batch.join(",")}&size=150x150&format=Png`
 
-	for (let i = 0; i < missing.length; i += 100) {
-		const json = await fetch(url(missing.slice(i, i + 100)))
-			.then((res) => res.json())
-			.catch(() => null)
+	const found = await inBatches(
+		missing,
+		BATCH.thumbnails,
+		async (batch) =>
+			(await getJson<{ data?: Array<{ targetId: number; imageUrl?: string }> }>(url(batch)))?.data,
+	)
 
-		for (const item of json?.data ?? []) {
-			if (item.imageUrl) {
-				imageCache.set(`${kind}:${item.targetId}`, item.imageUrl)
-			}
+	for (const item of found) {
+		if (item.imageUrl) {
+			imageCache.set(`${kind}:${item.targetId}`, item.imageUrl)
 		}
 	}
 

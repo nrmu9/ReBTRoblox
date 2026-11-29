@@ -14,6 +14,7 @@ import { compareFriendList } from "@/feat/activity/friends"
 import { userNames } from "@/feat/activity/users"
 import { isLive, latestPresence, recordPresences } from "@/feat/activity/presence"
 import { SETTINGS } from "@/feat/settings"
+import { allPages, BATCH, chunks, cursorParam, friendIdsOf, getPresences, getUsers } from "@/rbx/requests"
 import { forceTrackedCheck } from "@/feat/activity/tracked"
 import { listIds } from "@/feat/activity/lists"
 import { contentScript } from "@/core/messaging"
@@ -45,27 +46,6 @@ const CHECKS_PER_TICK = 3
 // top, as reading a large account's whole list every few hours is too much.
 const FULL_FOLLOW_LIST = 1000
 
-/** All of someone's friends, or null if any page failed, which would read as removals. */
-const friendsOf = async (userId: number): Promise<number[] | null> => {
-	const ids: number[] = []
-	let cursor = ""
-
-	do {
-		const page = await getJson(
-			`https://friends.roblox.com/v1/users/${userId}/friends/find?limit=50${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`,
-		)
-
-		if (!page) {
-			return null
-		}
-
-		ids.push(...(page.PageItems ?? []).map((item: any) => item.id))
-		cursor = page.NextCursor ?? ""
-	} while (cursor)
-
-	return ids
-}
-
 const wearingOf = (userId: number): Promise<number[] | null> =>
 	getJson(`https://avatar.roblox.com/v1/users/${userId}/currently-wearing`).then((json) =>
 		Array.isArray(json?.assetIds) ? json.assetIds : null,
@@ -75,9 +55,9 @@ const wearingOf = (userId: number): Promise<number[] | null> =>
 const itemNames = async (assetIds: number[]): Promise<Map<number, string>> => {
 	const names = new Map<number, string>()
 
-	for (let i = 0; i < assetIds.length; i += 100) {
+	for (const batch of chunks(assetIds, BATCH.catalogItems)) {
 		const body = JSON.stringify({
-			items: assetIds.slice(i, i + 100).map((id) => ({ itemType: "Asset", id })),
+			items: batch.map((id) => ({ itemType: "Asset", id })),
 		})
 		const post = (token?: string) =>
 			fetch("https://catalog.roblox.com/v1/catalog/items/details", {
@@ -171,17 +151,9 @@ const checkProfile = async (userId: number) => {
 const quickCheck = async (userIds: number[]): Promise<number[]> => {
 	const changed = new Set<number>()
 
-	for (let i = 0; i < userIds.length; i += 100) {
-		const ids = userIds.slice(i, i + 100)
+	for (const ids of chunks(userIds, BATCH.users)) {
 		const [users, avatars, snapshots] = await Promise.all([
-			fetch("https://users.roblox.com/v1/users", {
-				method: "POST",
-				credentials: "include",
-				headers: { "Content-Type": "application/json" },
-				body: JSON.stringify({ userIds: ids, excludeBannedUsers: false }),
-			})
-				.then((res) => (res.ok ? res.json() : null))
-				.catch(() => null),
+			getUsers(ids),
 			getJson(
 				`https://thumbnails.roblox.com/v1/users/avatar?userIds=${ids.join(",")}&size=150x150&format=Png`,
 			),
@@ -317,29 +289,6 @@ const logChanges = async (
 	announceChange([userId])
 }
 
-/** Every page of a list, or null if any page failed. */
-const allPages = async (url: (cursor: string) => string, maxPages: number) => {
-	const items: any[] = []
-	let cursor = ""
-
-	for (let page = 0; page < maxPages; page++) {
-		const json = await getJson(url(cursor))
-
-		if (!json) {
-			return null
-		}
-
-		items.push(...(json.data ?? []))
-		cursor = json.nextPageCursor ?? ""
-
-		if (!cursor) {
-			break
-		}
-	}
-
-	return items
-}
-
 // The catalog types the profile's favorites list offers, places aside as
 // games are read on their own.
 const FAVORITE_TYPES = [8, 24, 3, 13, 18, 19, 17, 40, 10, 12, 38, 11, 2]
@@ -366,8 +315,8 @@ const checkFavorites = async (userId: number) => {
 
 	const games = await allPages(
 		(cursor) =>
-			`https://games.roblox.com/v2/users/${userId}/favorite/games?limit=100&sortOrder=Desc${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`,
-		5,
+			`https://games.roblox.com/v2/users/${userId}/favorite/games?limit=100&sortOrder=Desc${cursorParam(cursor)}`,
+		{ maxPages: 5 },
 	)
 
 	if (games) {
@@ -379,8 +328,8 @@ const checkFavorites = async (userId: number) => {
 	for (const type of FAVORITE_TYPES) {
 		const items = await allPages(
 			(cursor) =>
-				`https://catalog.roblox.com/v1/favorites/users/${userId}/favorites/${type}/assets?limit=100${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`,
-			3,
+				`https://catalog.roblox.com/v1/favorites/users/${userId}/favorites/${type}/assets?limit=100${cursorParam(cursor)}`,
+			{ maxPages: 3 },
 		)
 
 		if (items) {
@@ -439,8 +388,8 @@ interface FollowsSnapshot {
 const followList = (userId: number, list: "followers" | "followings", maxPages: number) =>
 	allPages(
 		(cursor) =>
-			`https://friends.roblox.com/v1/users/${userId}/${list}?limit=100&sortOrder=Desc${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`,
-		maxPages,
+			`https://friends.roblox.com/v1/users/${userId}/${list}?limit=100&sortOrder=Desc${cursorParam(cursor)}`,
+		{ maxPages },
 	).then((items) => items?.map((item: any) => item.id).filter((id: number) => id > 0) ?? null)
 
 /** Logs people who followed and unfollowed, and how the counts changed. */
@@ -531,7 +480,7 @@ const checkFollows = async (userId: number) => {
 }
 
 const checkFriends = async (userId: number) => {
-	const ids = await friendsOf(userId)
+	const ids = await friendIdsOf(userId)
 
 	if (ids) {
 		await compareFriendList(userId, ids)
@@ -569,18 +518,8 @@ const exclusive = (run: () => Promise<void>) =>
 		}
 	}))
 
-const askPresence = async (ids: number[]) => {
-	const res = await fetch("https://presence.roblox.com/v1/presence/users", {
-		method: "POST",
-		credentials: "include",
-		headers: { "Content-Type": "application/json" },
-		body: JSON.stringify({ userIds: ids }),
-	}).catch(() => null)
-
-	if (res?.ok) {
-		recordPresences((await res.json())?.userPresences ?? [])
-	}
-}
+// More watched people than one request may ask about are asked in batches.
+const askPresence = async (ids: number[]) => recordPresences(await getPresences(ids))
 
 const tick = async () => {
 	const watched = listIds("watched")

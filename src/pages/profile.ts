@@ -1,3 +1,4 @@
+import { BATCH, chunks } from "@/rbx/requests"
 import { html } from "@/core/html"
 import { expectFound } from "@/core/health"
 import { injectScript } from "@/core/messaging"
@@ -1041,10 +1042,8 @@ pageInit.profile = () => {
 
 						const thumbIds = Object.keys(thumbs)
 
-						for (let i = 0; i < thumbIds.length; i += 100) {
-							const thumbData = await RobloxApi.thumbnails.getGroupIcons(
-								thumbIds.slice(i, i + 100),
-							)
+						for (const batch of chunks(thumbIds, BATCH.thumbnails)) {
+							const thumbData = await RobloxApi.thumbnails.getGroupIcons(batch)
 
 							for (const thumbInfo of thumbData.data) {
 								if (thumbInfo.imageUrl) {

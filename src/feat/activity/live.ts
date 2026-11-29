@@ -8,6 +8,7 @@ import {
 } from "@/feat/activity/friends"
 import { recordPresences, setLiveSince } from "@/feat/activity/presence"
 import { SETTINGS } from "@/feat/settings"
+import { friendIdsOf, getPresences } from "@/rbx/requests"
 
 // Keeps the background on Roblox's realtime connection, the one its pages
 // open, so friends' presence is recorded the moment it changes whether or not
@@ -46,26 +47,6 @@ const enabled = () => SETTINGS.get("profile.lastSeen") && SETTINGS.get("profile.
 
 const send = (message: object) => socket?.send(JSON.stringify(message) + SEPARATOR)
 
-// Asks Roblox where users are, 50 to a request.
-const presenceOf = async (userIds: number[]) => {
-	const presences: any[] = []
-
-	for (let i = 0; i < userIds.length; i += 50) {
-		const res = await fetch("https://presence.roblox.com/v1/presence/users", {
-			method: "POST",
-			credentials: "include",
-			headers: { "Content-Type": "application/json" },
-			body: JSON.stringify({ userIds: userIds.slice(i, i + 50) }),
-		})
-
-		if (res.ok) {
-			presences.push(...((await res.json())?.userPresences ?? []))
-		}
-	}
-
-	return presences
-}
-
 const signedInAs = (): Promise<{ id?: number } | null> =>
 	fetch("https://users.roblox.com/v1/users/authenticated", { credentials: "include" })
 		.then((res) => (res.ok ? res.json() : null))
@@ -84,25 +65,15 @@ const recordFriends = async () => {
 
 	ownUserId = me.id
 
-	const friendIds: number[] = []
-	let cursor = ""
-	let complete = true
+	const friendIds = await friendIdsOf(me.id)
 
-	do {
-		const page = await fetch(
-			`https://friends.roblox.com/v1/users/${me.id}/friends/find?limit=50${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`,
-			{ credentials: "include" },
-		).then((res) => (res.ok ? res.json() : null))
+	if (!friendIds) {
+		return
+	}
 
-		complete &&= !!page
-		friendIds.push(...(page?.PageItems ?? []).map((item: any) => item.id))
-		cursor = page?.NextCursor ?? ""
-	} while (cursor)
+	recordPresences(await getPresences(friendIds))
 
-	recordPresences(await presenceOf(friendIds))
-
-	// A list missing a page would read as friends removed.
-	if (complete && SETTINGS.get("profile.friendLog")) {
+	if (SETTINGS.get("profile.friendLog")) {
 		await compareFriendList(me.id, friendIds)
 		await compareRequests(me.id)
 	}
@@ -133,7 +104,7 @@ const onPresenceChanged = async (notifications: any[]) => {
 	}
 
 	if (missing.length) {
-		presences.push(...(await presenceOf(missing)))
+		presences.push(...(await getPresences(missing)))
 	}
 
 	recordPresences(presences, starts)

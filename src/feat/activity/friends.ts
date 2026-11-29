@@ -1,3 +1,4 @@
+import { allPages, cursorParam } from "@/rbx/requests"
 import type { FriendAction } from "@/core/messages"
 import { delay } from "@/core/util"
 import { friendDiff } from "@/feat/activity/diff"
@@ -112,38 +113,22 @@ interface IncomingRequest {
 
 /** Requests waiting for you, or null if they could not be read. */
 const incomingRequests = async (): Promise<IncomingRequest[] | null> => {
-	const requests: IncomingRequest[] = []
-	let cursor = ""
+	const entries = await allPages(
+		(cursor) =>
+			`https://friends.roblox.com/v1/my/friends/requests?limit=100&sortOrder=Desc${cursorParam(cursor)}`,
+		{ maxPages: 5 },
+	)
 
-	for (let page = 0; page < 5; page++) {
-		const json = await fetch(
-			`https://friends.roblox.com/v1/my/friends/requests?limit=100&sortOrder=Desc${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`,
-			{ credentials: "include" },
-		)
-			.then((res) => (res.ok ? res.json() : null))
-			.catch(() => null)
-
-		if (!json) {
-			return null
-		}
-
-		for (const entry of json.data ?? []) {
+	return (
+		entries?.map((entry) => {
 			const request = entry.friendRequest ?? {}
 
-			requests.push({
+			return {
 				senderId: request.senderId ?? entry.id,
 				sentAt: Date.parse(request.sentAt) || Date.now(),
-			})
-		}
-
-		cursor = json.nextPageCursor ?? ""
-
-		if (!cursor) {
-			break
-		}
-	}
-
-	return requests
+			}
+		}) ?? null
+	)
 }
 
 const logRequests = async (
