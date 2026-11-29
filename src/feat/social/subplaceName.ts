@@ -1,0 +1,87 @@
+import { watch } from "@/core/hook"
+import { html } from "@/core/html"
+import { isId } from "@/core/pageInput"
+import { btrLocalStorage } from "@/core/storage"
+import { getPlaceInfo } from "@/feat/quickPlay/details"
+
+// A place's name and game rarely change, so they're kept across pages for a day.
+const NAMES_KEY = "subplaceNames"
+const NAMES_KEPT_FOR = 24 * 60 * 60e3
+const NAMES_KEPT = 300
+
+type Known = Record<string, [rootPlaceId: number, name: string]>
+
+let known: Known | null = null
+const knownNames = (): Known => (known ??= btrLocalStorage.getItem<Known>(NAMES_KEY) ?? {})
+
+const remember = (placeId: number, rootPlaceId: number, name: string) => {
+	const all = knownNames()
+	all[placeId] = [rootPlaceId, name]
+
+	const kept = Object.fromEntries(Object.entries(all).slice(-NAMES_KEPT))
+	known = kept
+	btrLocalStorage.setItem(NAMES_KEY, kept, { expires: Date.now() + NAMES_KEPT_FOR })
+}
+
+/** The subplace's own name, or null for a game's start place. */
+export const subplaceName = async (placeId: unknown, rootPlaceId?: unknown): Promise<string | null> => {
+	if (!isId(placeId) || placeId === rootPlaceId) {
+		return null
+	}
+
+	const saved = knownNames()[placeId]
+
+	if (saved) {
+		return saved[0] === placeId ? null : saved[1]
+	}
+
+	const info = await getPlaceInfo(placeId)
+
+	if (!info?.name) {
+		return null
+	}
+
+	remember(placeId, info.rootPlaceId, info.name)
+	return info.rootPlaceId === placeId ? null : info.name
+}
+
+/** Shown after the game's name, as "Game › Subplace". */
+export const subplaceLabel = (name: string, className = ""): HTMLElement =>
+	html`<span class="btr-subplace ${className}" title="${name}"
+		><span class="btr-subplace-arrow" aria-hidden="true"> › </span>${name}</span
+	>`
+
+export const appendSubplace = async (
+	target: Element,
+	placeId: unknown,
+	rootPlaceId?: unknown,
+): Promise<void> => {
+	const name = await subplaceName(placeId, rootPlaceId)
+
+	if (name && target.isConnected && !target.querySelector(":scope > .btr-subplace")) {
+		target.append(subplaceLabel(name))
+	}
+}
+
+/** The card Home shows for a friend in a game, which links to the exact place they're in. */
+export const showFriendTileSubplaces = (): void => {
+	watch(".friend-tile-dropdown .friend-tile-game-name", async (gameName) => {
+		const placeId = Number(
+			gameName
+				.closest("a[href*='/games/']")
+				?.getAttribute("href")
+				?.match(/\/games\/(\d+)/)?.[1],
+		)
+		const name = await subplaceName(placeId)
+		const info = gameName.parentElement
+
+		if (name && info && !info.querySelector(".btr-subplace")) {
+			info.append(
+				subplaceLabel(
+					name,
+					"text-body-medium content-muted text-truncate-end text-no-wrap btr-subplace-line",
+				),
+			)
+		}
+	})
+}

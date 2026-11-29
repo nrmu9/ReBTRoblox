@@ -1,6 +1,8 @@
 import { userNames } from "@/feat/activity/users"
 import { html } from "@/core/html"
 import { clockFormat } from "@/feat/clock"
+import { SETTINGS } from "@/feat/settings"
+import { appendSubplace } from "@/feat/social/subplaceName"
 import { getPlayedTogether, type PresenceSegment } from "@/feat/activity/presence"
 import {
 	JOIN_GAP,
@@ -138,6 +140,10 @@ const entry = (segments: PresenceSegment[], index: number, online: boolean, toge
 		state.textContent = "Went offline"
 	} else if (segment.type === 2 && segment.location && segment.placeId) {
 		state.append("Playing ", html`<a href="/games/${segment.placeId}">${segment.location}</a>`)
+
+		if (segment.subplaceId && SETTINGS.get("profile.currentSubplace")) {
+			void appendSubplace(state, segment.subplaceId, segment.placeId)
+		}
 	} else {
 		state.textContent = stateText(segment)
 	}

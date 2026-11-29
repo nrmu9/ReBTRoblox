@@ -89,5 +89,9 @@
 		"matches": ["^/banned-users/(\\d+)/profile"],
 		"paths": ["/banned-users/*/profile*"],
 		"css": ["profile.css", "hiddenpages.css"]
+	},
+	"account": {
+		"matches": ["^/my/account"],
+		"css": []
 	}
 }

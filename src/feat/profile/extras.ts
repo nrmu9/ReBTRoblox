@@ -13,6 +13,9 @@ import { initProfileNotes } from "@/feat/profile/profileNotes"
 import { addAvatarDownload } from "@/feat/profile/avatarDownload"
 import { addOutfitsViewer } from "@/feat/profile/outfitsViewer"
 import { initWearingGroups } from "@/feat/profile/wearingGroups"
+import { showPlayedTogether } from "@/feat/profile/playedTogether"
+import { initBulkUnfriend } from "@/feat/profile/bulkUnfriend"
+import { showFriendCardSubplaces, showProfileSubplace } from "@/feat/social/subplace"
 
 export const initProfileExtras = (me: number, userId: number, signal: AbortSignal): void => {
 	const own = me === userId
@@ -53,6 +56,14 @@ export const initProfileExtras = (me: number, userId: number, signal: AbortSigna
 	if (SETTINGS.get("profile.outfitsViewer")) {
 		addOutfitsViewer(userId, signal)
 	}
+
+	if (!own && SETTINGS.get("profile.currentSubplace")) {
+		showProfileSubplace(userId, signal)
+	}
+
+	if (!own && SETTINGS.get("profile.playedTogether")) {
+		void showPlayedTogether(userId, signal)
+	}
 }
 
 export const initFriendsPageExtras = (me: number, userId: number | null): void => {
@@ -75,5 +86,13 @@ export const initFriendsPageExtras = (me: number, userId: number | null): void =
 
 	if (own && SETTINGS.get("profile.friendRequestFilters")) {
 		initRequestFilters(page)
+	}
+
+	if (SETTINGS.get("profile.currentSubplace")) {
+		showFriendCardSubplaces()
+	}
+
+	if (own && SETTINGS.get("profile.bulkUnfriend")) {
+		initBulkUnfriend(me, page)
 	}
 }

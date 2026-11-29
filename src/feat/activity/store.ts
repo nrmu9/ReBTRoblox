@@ -18,6 +18,8 @@ export interface PresenceRecord {
 	/** Experience or Studio place name. */
 	location?: string
 	placeId?: number
+	/** The place inside the game, when not its start place. */
+	subplaceId?: number
 	/** The server, which is how playing together is found. */
 	gameId?: string
 }
@@ -318,6 +320,7 @@ const cleanPresence = (record: any): PresenceRecord | null => {
 		...(record.exact === true ? { exact: true } : {}),
 		...(typeof record.location === "string" ? { location: record.location } : {}),
 		...(Number.isSafeInteger(record.placeId) ? { placeId: record.placeId } : {}),
+		...(Number.isSafeInteger(record.subplaceId) ? { subplaceId: record.subplaceId } : {}),
 		...(typeof record.gameId === "string" ? { gameId: record.gameId } : {}),
 	}
 }

@@ -5,6 +5,11 @@ import { injectScript } from "@/core/messaging"
 import { isId, isRecord } from "@/core/pageInput"
 import { initInstantJoin } from "@/feat/instantJoin"
 import { initProfileExtras } from "@/feat/profile/extras"
+import {
+	addCommunityControls,
+	initRobloxLayoutCommunities,
+	type CommunityCard,
+} from "@/feat/profile/communityTools"
 import { showProfileHiddenGames } from "@/feat/hiddenGames/pages"
 import { initSendRobuxProfile } from "@/feat/robux/sendRobux"
 import { pageInit } from "@/core/page"
@@ -287,6 +292,23 @@ pageInit.profile = () => {
 		})
 
 		onPageReset(() => sendRobux?.abort())
+	}
+
+	// The ReBTRoblox layout has its own communities section, which gets these below.
+	if (SETTINGS.get("profile.communityTools") && !SETTINGS.get("profile.enabled")) {
+		let communities: AbortController | null = null
+
+		onPageLoad((userIdString: string) => {
+			const userId = Number(userIdString)
+			communities?.abort()
+			communities = new AbortController()
+
+			if (isId(userId)) {
+				initRobloxLayoutCommunities(userId, communities.signal)
+			}
+		})
+
+		onPageReset(() => communities?.abort())
 	}
 
 	if (!SETTINGS.get("profile.enabled")) {
@@ -724,6 +746,12 @@ pageInit.profile = () => {
 				if (descText) {
 					desc.textContent = descText
 
+					// Linked as Roblox's own layout does, so its Roblox links can show what they point to.
+					if (SETTINGS.get("general.richLinks")) {
+						desc.dataset.btrLinkify = "profile"
+						injectScript.call("linkify", `[data-btr-linkify="profile"]`)
+					}
+
 					if (desc.scrollHeight > desc.offsetHeight) {
 						const descToggle = html`<span class="btr-toggle-description">Show More</span>`
 						desc.after(descToggle)
@@ -1005,7 +1033,16 @@ pageInit.profile = () => {
 				function loadPage(page: number) {
 					pager.setPage(page)
 
-					for (const [index, obj] of Array.from(list.children).entries()) {
+					// Cards the community filter leaves out take no place on any page.
+					const shown = Array.from(list.children).filter(
+						(obj) => !obj.classList.contains("btr-community-hidden"),
+					)
+
+					for (const obj of list.children) {
+						;(obj as HTMLElement).style.display = "none"
+					}
+
+					for (const [index, obj] of shown.entries()) {
 						;(obj as HTMLElement).style.display =
 							Math.floor(index / pageSize) + 1 === page ? "" : "none"
 					}
@@ -1039,6 +1076,7 @@ pageInit.profile = () => {
 						list.replaceChildren()
 
 						const thumbs: Record<string, any> = {}
+						const communityCards: CommunityCard[] = []
 						const rank = (entry: any) =>
 							entry.isPrimaryGroup ? 0 : mine.has(entry.group.id) ? 1 : 2
 						const groups = json.data.toSorted((a: any, b: any) => rank(a) - rank(b))
@@ -1082,6 +1120,26 @@ pageInit.profile = () => {
 							thumbs[group.id] = thumb
 
 							list.append(parent)
+							communityCards.push({
+								element: parent,
+								name: group.name,
+								role: role.name,
+								rank: role.rank,
+								members: group.memberCount,
+							})
+						}
+
+						if (SETTINGS.get("profile.communityTools") && communityCards.length > 1) {
+							addCommunityControls(
+								newCont.$req(".btr-profile-groups .container-header"),
+								() => communityCards,
+								(visible) => {
+									pager.setMaxPage(
+										Math.max(1, Math.floor((visible.length - 1) / pageSize) + 1),
+									)
+									loadPage(1)
+								},
+							)
 						}
 
 						list.style.minHeight = `${list.scrollHeight + 1}px`

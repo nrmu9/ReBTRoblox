@@ -21,6 +21,7 @@ import {
 	type ThumbType,
 } from "@/feat/quickSearch/sources"
 import { refreshSearchHistory, rememberSearch, watchSearchHistory } from "@/feat/quickSearch/history"
+import { appendSubplace } from "@/feat/social/subplaceName"
 
 const SEARCH_BOX = "#navbar-universal-search, .navbar-search"
 const CONTAINER_ID = "btr-fastsearch-container"
@@ -149,7 +150,12 @@ const showPresence = (row: Row, userId: number, presence: Presence) => {
 
 	if (presence.place) {
 		const sub = part(row, "sub")
-		sub.append(" · ", html`<span class="btr-qs-playing">${presence.place}</span>`)
+		const playing = html`<span class="btr-qs-playing">${presence.place}</span>`
+		sub.append(" · ", playing)
+
+		if (SETTINGS.get("profile.currentSubplace")) {
+			void appendSubplace(playing, presence.placeId)
+		}
 	}
 
 	if (presence.placeId) {

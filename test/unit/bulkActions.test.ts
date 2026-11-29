@@ -1,0 +1,91 @@
+import { test } from "node:test"
+import assert from "node:assert/strict"
+import { readAnswer, runPaced, type WriteAnswer } from "@/feat/bulk/run"
+import { summary } from "@/feat/bulk/dialog"
+import { readBlocked, readMemberships } from "@/feat/social/parse"
+
+const noHeaders = () => null
+
+test("a 429 or a challenge stops a run, other failures don't", () => {
+	assert.deepEqual(readAnswer(200, noHeaders), { ok: true, stop: null })
+	assert.deepEqual(readAnswer(400, noHeaders), { ok: false, stop: null })
+	assert.deepEqual(readAnswer(429, noHeaders), { ok: false, stop: "rateLimit" })
+	assert.deepEqual(
+		readAnswer(403, (name) => (name === "rblx-challenge-id" ? "abc" : null)),
+		{ ok: false, stop: "challenge" },
+	)
+})
+
+test("writes run one at a time with a pause between, and stop where Roblox says", async () => {
+	const order: string[] = []
+	const answers: Record<number, WriteAnswer> = {
+		1: { ok: true, stop: null },
+		2: { ok: false, stop: null },
+		3: { ok: false, stop: "rateLimit" },
+		4: { ok: true, stop: null },
+	}
+
+	const result = await runPaced(
+		[1, 2, 3, 4],
+		async (id) => {
+			order.push(`write ${id}`)
+			return answers[id]
+		},
+		{
+			gap: 500,
+			wait: async (ms) => order.push(`wait ${ms}`),
+		},
+	)
+
+	assert.deepEqual(order, ["write 1", "wait 500", "write 2", "wait 500", "write 3"])
+	assert.deepEqual(result, { done: 1, failed: 2, left: 1, stoppedBy: "rateLimit" })
+	assert.equal(summary(result, "Left"), "Left 1, 2 failed, 1 wasn't tried")
+})
+
+test("cancelling stops before the next write", async () => {
+	let cancelled = false
+	const result = await runPaced(
+		[1, 2, 3],
+		async () => {
+			cancelled = true
+			return { ok: true, stop: null }
+		},
+		{ gap: 0, cancelled: () => cancelled, wait: async () => {} },
+	)
+
+	assert.deepEqual(result, { done: 1, failed: 0, left: 2, stoppedBy: "cancelled" })
+	assert.equal(summary({ done: 0, failed: 1, left: 0, stoppedBy: null }, "Unfriended"), "1 failed")
+	assert.equal(summary({ done: 0, failed: 0, left: 0, stoppedBy: null }, "Unfriended"), "Unfriended 0")
+})
+
+test("blocked users are read from either list Roblox gives", () => {
+	assert.deepEqual(
+		readBlocked({
+			data: { blockedUsers: [{ blockedUserId: 5 }, { blockedUserId: "6" }, {}], cursor: "next" },
+		}),
+		{ ids: [5, 6], cursor: "next" },
+	)
+	assert.deepEqual(readBlocked({ data: { blockedUserIds: [7, 7, -1], cursor: null } }), {
+		ids: [7],
+		cursor: "",
+	})
+	assert.deepEqual(readBlocked(null), { ids: [], cursor: "" })
+})
+
+test("memberships keep each community's rank, role and whether it's primary", () => {
+	const memberships = readMemberships({
+		data: [
+			{ group: { id: 7 }, role: { name: "Member", rank: 1 }, isPrimaryGroup: true },
+			{ group: { id: 9 }, role: { name: "Owner", rank: 255 } },
+			{ group: { id: "x" }, role: { rank: 1 } },
+		],
+	})
+
+	assert.deepEqual(
+		[...memberships],
+		[
+			[7, { rank: 1, role: "Member", primary: true }],
+			[9, { rank: 255, role: "Owner", primary: false }],
+		],
+	)
+})

@@ -2881,3 +2881,192 @@ a:hover .btr-qp,
 	width: min(640px, calc(100vw - 32px));
 	max-width: none;
 }
+
+/* Bulk actions, subplace names, rich Roblox links and fewer Plus upsells */
+.btr-bulk-dialog [hidden],
+.btr-bulk-chip[hidden],
+.btr-bulk-bar[hidden],
+.btr-groups-bar [hidden],
+.btr-pending-list[hidden],
+.btr-unblock-picks[hidden] {
+	display: none !important;
+}
+
+.btr-bulk-dialog .btr-bulk-list {
+	max-height: min(50vh, 420px);
+	overflow-y: auto;
+}
+
+.btr-bulk-row {
+	min-height: 40px;
+}
+
+.btr-bulk-icon {
+	display: block;
+	width: 36px;
+	height: 36px;
+	overflow: hidden;
+}
+
+.btr-bulk-icon img {
+	display: block;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+
+.btr-bulk-go,
+.btr-bulk-go:hover {
+	color: #fff;
+}
+
+.btr-bulk-go:disabled {
+	opacity: 0.5;
+	cursor: default;
+}
+
+.btr-bulk-check {
+	display: none;
+	position: absolute;
+	top: 8px;
+	left: 8px;
+	z-index: 2;
+	width: 24px;
+	height: 24px;
+	align-items: center;
+	justify-content: center;
+	border-radius: 50%;
+	border: 2px solid color-mix(in srgb, currentColor 45%, transparent);
+	color: inherit;
+	box-sizing: border-box;
+	pointer-events: none;
+}
+
+.btr-bulk-check[aria-checked="true"] {
+	border-color: transparent;
+	color: #fff;
+}
+
+.btr-bulk-check[aria-checked="false"] .icon {
+	visibility: hidden;
+}
+
+.btr-bulk-selecting .btr-bulk-check {
+	display: flex;
+}
+
+.btr-bulk-selected {
+	outline: 2px solid var(--color-system-emphasis, currentColor);
+	outline-offset: -2px;
+}
+
+.btr-bulk-removed {
+	opacity: 0.4;
+	pointer-events: none;
+}
+
+.btr-bulk-dialog .foundation-web-button {
+	flex: 1;
+}
+
+.btr-bulk-bar {
+	margin: 12px 0;
+}
+
+.btr-bulk-bar .btr-bulk-go {
+	margin-left: auto;
+}
+
+.btr-subplace-arrow {
+	opacity: 0.7;
+}
+
+.btr-subplace-line {
+	display: block;
+	max-width: 200px;
+}
+
+.btr-rich-link-anchor {
+	text-decoration: none !important;
+}
+
+.btr-rich-link {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	max-width: 100%;
+	padding: 1px 8px 1px 2px;
+	border-radius: 999px;
+	background: color-mix(in srgb, currentColor 10%, transparent);
+	line-height: 20px;
+	vertical-align: bottom;
+}
+
+.btr-rich-link-anchor:hover .btr-rich-link {
+	background: color-mix(in srgb, currentColor 18%, transparent);
+}
+
+.btr-rich-link-icon {
+	width: 18px;
+	height: 18px;
+	flex-shrink: 0;
+	border-radius: 4px;
+	object-fit: cover;
+}
+
+.btr-rich-link-user .btr-rich-link-icon {
+	border-radius: 50%;
+}
+
+.btr-rich-link-name {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.btr-less-plus nav li.padding-top-xsmall:has(> a[href="/plus"]),
+.btr-less-plus .buy-robux-content > div:has(> .buy-robux-section-header .icon-regular-roblox-plus),
+.btr-less-plus .subscribe-upsell-container,
+.btr-less-plus #game-instances .padding-bottom-large:has(.icon-regular-roblox-plus) {
+	display: none !important;
+}
+
+.btr-unblock-bar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+	margin: 8px 0 12px;
+}
+
+.btr-unblock-picks {
+	display: inline-flex;
+	flex: 1;
+	align-items: center;
+	gap: 8px;
+}
+
+.btr-unblock-go {
+	margin-left: auto;
+}
+
+.blocked-users-item:has(> .btr-unblock-check:not([hidden])) {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+}
+
+.blocked-users-item:has(> .btr-unblock-check:not([hidden])) .blocked-user-name {
+	flex: 1;
+}
+
+.btr-unblock-check {
+	width: 18px;
+	height: 18px;
+	margin: 0;
+	flex-shrink: 0;
+}
+
+.btr-unblock-picked {
+	background: color-mix(in srgb, currentColor 6%, transparent);
+}

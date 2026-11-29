@@ -61,6 +61,8 @@ export const DEFAULT_SETTINGS = {
 		bookmarks: { value: true },
 		// JSON list of [universeId, rootPlaceId, name], newest first; not private, Home reads it early.
 		bookmarkedGames: { value: "", hidden: true },
+		richLinks: { value: true },
+		bulkUnblock: { value: true },
 	},
 	create: {
 		enabled: { value: true, version: 2 },
@@ -96,6 +98,8 @@ export const DEFAULT_SETTINGS = {
 		elements: { value: "", hidden: true },
 		order: { value: "", hidden: true },
 		hiddenItems: { value: "", hidden: true },
+		// Off by default: it hides parts of Roblox's own pages.
+		lessPlus: { value: false },
 	},
 	avatar: {
 		enabled: { value: true },
@@ -198,6 +202,9 @@ export const DEFAULT_SETTINGS = {
 		modifyLayout: { value: true },
 		exactCounts: { value: true },
 		hiddenGames: { value: true },
+		communityStats: { value: true },
+		pendingTab: { value: true },
+		bulkLeave: { value: true },
 	},
 	inventory: {
 		enabled: { value: true },
@@ -245,6 +252,10 @@ export const DEFAULT_SETTINGS = {
 		wearingGroups: { value: true },
 		avatarDownload: { value: true },
 		outfitsViewer: { value: true },
+		currentSubplace: { value: true },
+		playedTogether: { value: true },
+		communityTools: { value: true },
+		bulkUnfriend: { value: true },
 	},
 }
 

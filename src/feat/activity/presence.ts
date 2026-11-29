@@ -21,6 +21,7 @@ export interface Observation {
 	type: number
 	location?: string
 	placeId?: number
+	subplaceId?: number
 	gameId?: string
 	seen: number
 	start?: number
@@ -47,6 +48,7 @@ const sameState = (segment: PresenceSegment, observation: Observation) =>
 	segment.type === observation.type &&
 	segment.location === observation.location &&
 	segment.placeId === observation.placeId &&
+	segment.subplaceId === observation.subplaceId &&
 	segment.gameId === observation.gameId
 
 // Pages hand what they see to the background, which writes it in order.
@@ -111,6 +113,7 @@ if (IS_BACKGROUND_PAGE) {
 				...(observation.start ? { exact: true } : {}),
 				...(observation.location ? { location: observation.location } : {}),
 				...(observation.placeId ? { placeId: observation.placeId } : {}),
+				...(observation.subplaceId ? { subplaceId: observation.subplaceId } : {}),
 				...(observation.gameId ? { gameId: observation.gameId } : {}),
 			}
 
@@ -271,6 +274,9 @@ export const recordPresences = (presences: unknown[], starts?: Record<string, un
 				? { location: lastLocation.slice(0, 200) }
 				: {}),
 			...(type === 2 && isId(placeId) ? { placeId } : {}),
+			...(type === 2 && isId(presence.placeId) && presence.placeId !== placeId
+				? { subplaceId: presence.placeId }
+				: {}),
 			...(type === 2 && typeof gameId === "string" && gameId && gameId.length <= 64 ? { gameId } : {}),
 			// A start in the future or long gone is not one to trust.
 			...(typeof start === "number" && start > 0 && start <= seen && seen - start < 24 * 60 * 60e3

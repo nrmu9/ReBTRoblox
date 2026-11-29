@@ -9,6 +9,9 @@ import { openTracked } from "@/feat/activity/open"
 import { addLeaveButtons } from "@/feat/quickRemove"
 import { showGroupHiddenGames } from "@/feat/hiddenGames/pages"
 import { isId } from "@/core/pageInput"
+import { initBulkLeave } from "@/feat/groups/bulkLeave"
+import { showCommunityStats } from "@/feat/groups/communityStats"
+import { initPendingTab } from "@/feat/groups/pendingTab"
 import {
 	formatNumber,
 	loggedInUserPromise,
@@ -140,6 +143,31 @@ pageInit.groups = () => {
 
 	if (SETTINGS.get("general.quickRemove")) {
 		void loggedInUserPromise.then((userId) => userId > 0 && addLeaveButtons(userId))
+	}
+
+	// Roblox's own header and list, so they don't depend on the master switch.
+	if (SETTINGS.get("groups.pendingTab")) {
+		initPendingTab()
+	}
+
+	if (SETTINGS.get("groups.bulkLeave")) {
+		void loggedInUserPromise.then((userId) => userId > 0 && initBulkLeave(userId))
+	}
+
+	if (SETTINGS.get("groups.communityStats")) {
+		let stats: AbortController | null = null
+
+		onPageLoad((groupIdString: string) => {
+			const groupId = Number(groupIdString)
+			stats?.abort()
+			stats = new AbortController()
+
+			if (isId(groupId)) {
+				showCommunityStats(groupId, stats.signal)
+			}
+		})
+
+		onPageReset(() => stats?.abort())
 	}
 
 	if (!SETTINGS.get("groups.enabled")) {

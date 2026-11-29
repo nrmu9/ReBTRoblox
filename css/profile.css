@@ -1313,3 +1313,53 @@ html .btr-profile .btr-profile-hidden-games .game-card-info .info-label {
 .btr-currently-wearing {
 	background: var(--color-surface-200, rgb(31, 32, 36));
 }
+
+/* Played together and community sort and filter */
+.btr-played-together {
+	max-width: 380px;
+	text-decoration: none !important;
+}
+
+.btr-played-together-icon {
+	width: 20px;
+	height: 20px;
+	flex-shrink: 0;
+}
+
+.btr-profile-groups .container-header:has(.btr-community-tools) {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+}
+
+.btr-community-host {
+	position: relative;
+}
+
+.btr-community-host > .btr-community-tools {
+	position: absolute;
+	top: 0;
+	right: 0;
+}
+
+.btr-community-tools {
+	margin-left: auto;
+}
+
+.btr-community-tools .btr-community-filter {
+	width: 150px;
+	height: 28px;
+	padding: 2px 8px;
+	font-size: 14px;
+}
+
+.btr-community-tools .btr-community-sort {
+	width: auto;
+	height: 28px;
+	padding: 0 6px;
+	font-size: 14px;
+}
+
+.btr-community-hidden {
+	display: none !important;
+}

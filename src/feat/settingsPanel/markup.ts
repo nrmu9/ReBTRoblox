@@ -121,6 +121,16 @@ export const settingsMarkup = () =>
 							desc="Lets you unfriend, unfollow or leave straight from your friends, following and communities lists. It asks first"
 						></toggle>
 						<toggle
+							label="Unblock Several at Once"
+							path="bulkUnblock"
+							desc="Adds Select to your blocked users in Roblox's settings, to unblock several people in one go. It lists them and asks first"
+						></toggle>
+						<toggle
+							label="Rich Roblox Links"
+							path="richLinks"
+							desc="Shows Roblox links in descriptions as the game, person, community or item they point to, with its icon"
+						></toggle>
+						<toggle
 							label="Show What's New"
 							path="whatsNew"
 							desc="Shows what changed after an update. Click the version number at the top to see it again"
@@ -242,6 +252,12 @@ export const settingsMarkup = () =>
 							label="Activity in Account Menu"
 							path="activityMenu"
 							desc="Adds an Activity button to the gear menu that opens the activity panel"
+						></toggle>
+						<toggle
+							label="Fewer Roblox Plus Ads"
+							path="lessPlus"
+							require="true"
+							desc="Hides the Subscribe to Roblox Plus card in the sidebar and the Plus offers on the Robux page and private servers. Nothing changes if you have Plus"
 						></toggle>
 						<p class="btr-exp-note">
 							These are the top bar and sidebar of the current page. Drag an item by its handle
@@ -439,6 +455,30 @@ export const settingsMarkup = () =>
 							path="outfitsViewer"
 							require="true"
 							desc="Adds View outfits to the ... menu on profiles, which shows someone's saved outfits and what is in each"
+						></toggle>
+						<toggle
+							label="Exact Subplace"
+							path="currentSubplace"
+							require="true"
+							desc="When someone is in a game's other place, like a trading hub, shows its name after the game's on their profile, your friends list, quick search and activity"
+						></toggle>
+						<toggle
+							label="Played Together"
+							path="playedTogether"
+							require="true"
+							desc="Shows the game you and a friend play together most under their name, linking to it"
+						></toggle>
+						<toggle
+							label="Sort and Filter Communities"
+							path="communityTools"
+							require="true"
+							desc="Adds sorting by rank, members or name and a filter box to the communities on a profile, and shows each role"
+						></toggle>
+						<toggle
+							label="Unfriend Several at Once"
+							path="bulkUnfriend"
+							require="true"
+							desc="Adds Select to your friends list to pick several friends, or all offline ones or ones you share no friends with, and unfriend them in one go. It lists them and asks first"
 						></toggle>
 					</page>
 
@@ -1124,6 +1164,24 @@ export const settingsMarkup = () =>
 							label="Hidden Experiences"
 							path="hiddenGames"
 							desc="Shows a community's experiences that aren't public"
+						></toggle>
+						<toggle
+							label="Created Date and Visits"
+							path="communityStats"
+							require="true"
+							desc="Shows when a community was made and the total visits of its public experiences"
+						></toggle>
+						<toggle
+							label="Pending Requests"
+							path="pendingTab"
+							require="true"
+							desc="Adds Joined and Pending to your communities list, to see the communities you asked to join"
+						></toggle>
+						<toggle
+							label="Leave Several at Once"
+							path="bulkLeave"
+							require="true"
+							desc="Adds Select to your communities list to leave several in one go. Ones you own can't be picked. It lists them and asks first"
 						></toggle>
 					</page>
 

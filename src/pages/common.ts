@@ -37,6 +37,8 @@ import { query } from "@/core/query"
 import { onceFn } from "@/core/util"
 import { initPinnedFriends } from "@/feat/profile/pinnedFriends"
 import type { ItemPreviewer } from "@/rbx/Preview"
+import { initRichLinks } from "@/feat/richLinks"
+import { initLessPlus } from "@/feat/lessPlus"
 
 export const pageLoad: Record<string, any> = {}
 
@@ -1486,5 +1488,13 @@ pageInit.www = () => {
 
 	if (SETTINGS.get("profile.pinnedFriends")) {
 		void loggedInUserPromise.then(initPinnedFriends)
+	}
+
+	if (SETTINGS.get("general.richLinks")) {
+		initRichLinks()
+	}
+
+	if (SETTINGS.get("navigation.lessPlus")) {
+		void loggedInUserPromise.then(initLessPlus)
 	}
 }

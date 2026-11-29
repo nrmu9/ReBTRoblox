@@ -86,3 +86,55 @@
 .btr-hidden-games .game-card-info .info-label {
 	margin-right: 3px;
 }
+
+/* Pending requests, select mode and community stats */
+.btr-groups-bar {
+	margin: 12px 0 4px;
+}
+
+.btr-groups-bar-end {
+	margin-left: auto;
+}
+
+.btr-showing-pending > .groups-list-items-container,
+.btr-showing-pending > .padding-y-medium,
+.btr-showing-pending > .btr-groups-bulk,
+.btr-showing-pending .btr-bulk-toggle {
+	display: none !important;
+}
+
+.btr-pending-list {
+	padding-top: 8px;
+}
+
+[group-react-groups-list] .groups-list-item {
+	position: relative;
+}
+
+.btr-bulk-selecting .groups-list-item .btr-quick-remove {
+	display: none;
+}
+
+.btr-bulk-selecting .groups-list-item .btr-bulk-check {
+	top: 50%;
+	left: auto;
+	right: 8px;
+	transform: translateY(-50%);
+}
+
+.btr-bulk-locked {
+	opacity: 0.5;
+	cursor: not-allowed;
+}
+
+.btr-bulk-locked .btr-bulk-check {
+	display: none !important;
+}
+
+.btr-groups-bulk .btr-bulk-go {
+	flex-basis: 100%;
+}
+
+.btr-group-created {
+	display: block;
+}

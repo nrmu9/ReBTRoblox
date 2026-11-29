@@ -39,6 +39,7 @@ import "@/pages/money"
 import "@/pages/privateGame"
 import "@/pages/hiddenPages"
 import "@/pages/profile"
+import "@/pages/account"
 
 installExtensions()
 installRateLimit()

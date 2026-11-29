@@ -7,6 +7,7 @@ import { expectFound } from "@/core/health"
 import { SETTINGS } from "@/feat/settings"
 import { initAccurateContinue } from "@/feat/home/accurateContinue"
 import { syncBookmarkRow } from "@/feat/bookmarks/homeRow"
+import { showFriendTileSubplaces } from "@/feat/social/subplaceName"
 
 export const HOME_ROWS_KEY = "homeRows"
 
@@ -163,5 +164,9 @@ pageInit.home = () => {
 
 	if (SETTINGS.get("general.bookmarks")) {
 		syncBookmarkRow()
+	}
+
+	if (SETTINGS.get("profile.currentSubplace")) {
+		showFriendTileSubplaces()
 	}
 }
