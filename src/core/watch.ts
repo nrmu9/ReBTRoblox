@@ -35,10 +35,11 @@ export interface Watcher {
 	$promise(): Promise<any>
 }
 
+// A document is watched from its root element. A fragment is its own root:
+// it has no documentElement, and falling back to the page would watch
+// everything instead of what is in the fragment.
 const rootOf = (target: any): Element | Document =>
-	target instanceof Document || target instanceof DocumentFragment
-		? ((target as Document).documentElement ?? document)
-		: target
+	target instanceof Document ? (target.documentElement ?? document) : target
 
 const makeWatcher = (
 	targetPromise: Promise<any>,

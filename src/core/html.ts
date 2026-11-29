@@ -33,6 +33,24 @@ export const markupWithMarkers = (parts: readonly string[]) => {
 	return result.replace(/([^\s>])\n\s*(?=[^\s<])/g, "$1 ").replace(/\n[^\S ]*/g, "")
 }
 
+// Attributes whose value the browser follows as an address.
+const URL_ATTRIBUTES = new Set(["href", "src", "action", "formaction", "xlink:href", "poster"])
+
+/**
+ * Whether an address would run script rather than go somewhere: javascript:,
+ * vbscript:, or data: other than an image. Browsers ignore spaces, tabs and
+ * case in the scheme, so this does too.
+ */
+export const isUnsafeUrl = (value: string): boolean => {
+	// oxlint-disable-next-line no-control-regex
+	const url = value.replace(/[\u0000-\u0020]/g, "").toLowerCase()
+	return (
+		url.startsWith("javascript:") ||
+		url.startsWith("vbscript:") ||
+		(url.startsWith("data:") && !url.startsWith("data:image/"))
+	)
+}
+
 export const htmltemplate = function (
 	pieces: TemplateStringsArray | string,
 	...args: unknown[]
@@ -62,8 +80,15 @@ export const htmltemplate = function (
 				replaceInserts(child)
 			}
 		} else if (node.nodeType === Node.ATTRIBUTE_NODE) {
-			if (!node.nodeName.toLowerCase().startsWith("on")) {
-				node.nodeValue = node.nodeValue?.replace(replaceRegex, replaceFn) ?? null
+			const name = node.nodeName.toLowerCase()
+			const value = node.nodeValue ?? ""
+
+			if (!name.startsWith("on") && value.includes("!btr")) {
+				const filled = value.replace(replaceRegex, replaceFn)
+
+				// A value can't add markup, but an address made from one could still
+				// run script, so one that would goes nowhere instead.
+				node.nodeValue = URL_ATTRIBUTES.has(name) && isUnsafeUrl(filled) ? "#" : filled
 			}
 		} else if (node.nodeType === Node.TEXT_NODE) {
 			node.nodeValue = node.nodeValue?.replace(replaceRegex, replaceFn) ?? null

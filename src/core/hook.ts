@@ -208,6 +208,11 @@ const dispose = (registration: Registration): void => {
 
 /** Calls handler for every element matching selector, now and as they appear. */
 export const watch = (selector: string, handler: Handler, options: WatchOptions = {}): (() => void) => {
+	// Aborted already: nothing is delivered, not even what is on the page now.
+	if (options.signal?.aborted) {
+		return () => {}
+	}
+
 	const registration: Registration = {
 		selector: scopeSelector(selector),
 		handler,
@@ -262,6 +267,12 @@ export const waitFor = (
 	options: WatchOptions & { timeout?: number } = {},
 ): Promise<Element> =>
 	new Promise((resolve, reject) => {
+		// An abort listener added after the abort never runs.
+		if (options.signal?.aborted) {
+			reject(new Error("aborted"))
+			return
+		}
+
 		// Delivery is synchronous for elements already present, so neither the
 		// disposer nor the timer can be a const referenced from the handler.
 		let dispose: (() => void) | null = null
@@ -292,7 +303,8 @@ export const waitFor = (
 			return
 		}
 
-		if (options.timeout) {
+		// Zero is a timeout too, rather than none.
+		if (options.timeout !== undefined) {
 			timer = setTimeout(() => {
 				finish()
 				reject(new Error(`timed out waiting for "${selector}"`))
