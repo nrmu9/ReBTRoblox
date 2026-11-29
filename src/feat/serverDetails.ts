@@ -2103,13 +2103,48 @@ const joinLookupRequest = (lookup: JoinLookup): [url: string, body: object] => {
 	}
 }
 
+// The server cards ask about every server on screen at once, a dozen or more
+// as the list loads and grows, and Roblox's join service turns bursts away. So
+// the card lookups go out a few at a time, each slot freed a moment after its
+// answer. What Am I Joining's one lookup during a launch doesn't wait for them.
+const LOOKUPS_AT_ONCE = 3
+const LOOKUP_GAP = 150
+let lookupsRunning = 0
+const waitingLookups: Array<() => void> = []
+
+const inTurn = async <T>(run: () => Promise<T>): Promise<T> => {
+	if (lookupsRunning < LOOKUPS_AT_ONCE) {
+		lookupsRunning++
+	} else {
+		// The slot is handed over by the lookup that frees it.
+		await new Promise<void>((resume) => waitingLookups.push(resume))
+	}
+
+	try {
+		return await run()
+	} finally {
+		await delay(LOOKUP_GAP)
+		const next = waitingLookups.shift()
+
+		if (next) {
+			next()
+		} else {
+			lookupsRunning--
+		}
+	}
+}
+
 if (IS_BACKGROUND_PAGE) {
 	clearClientAgent()
 
 	contentScript.listenAll({
 		// Roblox only answers a server lookup made as its client.
 		async getServerAddress(info, respond) {
-			respond(await askJoinService(JOIN_GAME_INSTANCE, { placeId: info.placeId, gameId: info.jobId }))
+			respond(
+				await inTurn(() =>
+					askJoinService(JOIN_GAME_INSTANCE, { placeId: info.placeId, gameId: info.jobId }),
+				),
+			)
 		},
 
 		async getJoinInfo(lookup, respond) {
