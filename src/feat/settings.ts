@@ -32,6 +32,9 @@ export const DEFAULT_SETTINGS = {
 		fixChatMessages: { value: true },
 		chatSearch: { value: true },
 		fastSearch: { value: true },
+		fastSearchGames: { value: true },
+		fastSearchItems: { value: true },
+		fastSearchHistory: { value: true },
 		voiceChatStatus: { value: true },
 		// Only does anything for Roblox Plus subscribers, so it is on for everyone.
 		sendRobux: { value: true },

@@ -1033,97 +1033,175 @@ a:not(.disabled):hover > .btr-icon-content {
 	box-sizing: border-box;
 }
 
-#header .btr-fastsearch-anchor {
-	position: relative;
+#header .btr-qs-anchor {
 	display: flex;
 	align-items: center;
+	gap: 12px;
+	height: 56px;
+	padding: 0 12px;
+	color: inherit;
+	text-decoration: none;
+}
+
+#header .dropdown-menu:not(.new-dropdown-menu) .btr-qs-anchor {
 	height: 48px;
 }
 
-#header .new-dropdown-menu .btr-fastsearch-anchor {
-	height: 57px;
-}
-
-.btr-fastsearch-avatar {
+.btr-qs-thumb {
 	position: relative;
-	display: inline-block;
-	width: 36px;
-	height: 36px;
-	margin: -6px 6px -6px 0;
+	flex: none;
+	width: 40px;
+	height: 40px;
 }
 
-.btr-fastsearch-thumbnail-container {
+.btr-qs-thumb img {
 	display: block;
-	overflow: hidden;
 	width: 100%;
 	height: 100%;
-	border-radius: 20px;
-	border: 1px solid #a0a0a0;
-	background-color: rgba(0, 0, 0, 0.1);
+	object-fit: cover;
 }
 
-.btr-fastsearch-thumbnail {
-	width: 100%;
-	height: 100%;
-	opacity: 1;
-	transition: opacity 0.5s ease;
-}
-
-.btr-fastsearch-thumbnail.loading {
-	opacity: 0;
-}
-
-.btr-fastsearch-status {
-	display: none;
+.btr-qs-status {
 	position: absolute;
-	background: lightgray;
-	width: 12px;
-	height: 12px;
-	right: 0;
-	bottom: 0;
-	border: 1px solid #bebebe;
-	border-radius: 12px;
+	right: -2px;
+	bottom: -2px;
+	width: 14px;
+	height: 14px;
+	border-radius: 50%;
+	border: 2px solid var(--color-surface-100, #fff);
 }
 
-.btr-fastsearch-status.online {
-	display: block;
+.btr-qs-status-online {
 	background-color: #00a2ff;
 }
 
-.btr-fastsearch-status.game {
-	display: block;
+.btr-qs-status-game {
 	background-color: #02b757;
 }
 
-.btr-fastsearch-status.studio {
-	display: block;
+.btr-qs-status-studio {
 	background-color: #f68802;
 }
 
-.btr-fastsearch-text {
+.btr-qs-text {
+	display: flex;
 	flex: 1;
+	flex-direction: column;
+	gap: 2px;
+	min-width: 0;
 }
 
-.btr-fastsearch-anchor .btr-fastsearch-name {
+#header .btr-qs-title {
+	display: flex;
+	align-items: center;
+	min-width: 0;
 	font-size: 16px;
-	font-weight: 300;
+	line-height: 20px;
+	color: var(--color-content-emphasis, currentColor);
+	white-space: pre;
 }
 
-.btr-fastsearch-anchor .btr-fastsearch-name b {
-	font-weight: 500;
+.btr-qs-title b {
+	font-weight: 600;
 }
 
-.btr-fastsearch-anchor .btr-fastsearch-text .text-label:defined {
+#header .btr-qs-sub {
+	display: flex;
+	align-items: center;
+	min-width: 0;
 	font-size: 12px;
-	font-weight: 400;
+	line-height: 16px;
+	color: var(--color-content-default, currentColor);
+	opacity: 0.85;
+	white-space: pre;
 }
 
-.btr-fastsearch-follow {
-	flex: 0;
+.btr-qs-sub b {
+	font-weight: 600;
 }
 
-.btr-fastsearch-follow:not([disabled]):hover {
-	filter: brightness(125%);
+#header .btr-qs-icon {
+	flex: none;
+	width: 14px;
+	height: 14px;
+	margin-right: 2px;
+}
+
+.btr-qs-stat {
+	margin-right: 10px;
+}
+
+.btr-qs-verified {
+	flex: none;
+	width: 16px;
+	height: 16px;
+	margin-left: 4px;
+}
+
+.btr-qs-playing {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	color: #02b757;
+}
+
+/* Roblox's header rules make buttons in the menu full-width blocks. */
+#header .btr-qs-join {
+	display: flex;
+	flex: none;
+	width: auto;
+}
+
+.btr-qs-history {
+	margin-top: 12px;
+}
+
+.btr-qs-history-header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+}
+
+.btr-qs-history-clear {
+	padding: 4px 0;
+	border: 0;
+	background: none;
+	cursor: pointer;
+}
+
+.btr-qs-history-clear:hover {
+	text-decoration: underline;
+}
+
+.btr-qs-history-chips {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	padding: 4px 0 8px;
+}
+
+a.btr-qs-chip {
+	display: block;
+	max-width: 240px;
+	text-decoration: none;
+}
+
+.btr-qs-chip-body {
+	max-width: 100%;
+}
+
+.btr-qs-chip-thumb {
+	flex: none;
+	width: 20px;
+	height: 20px;
+	margin-left: -4px;
+	object-fit: cover;
+}
+
+.btr-qs-chip-icon {
+	flex: none;
+	width: 16px;
+	height: 16px;
+	margin-left: -2px;
 }
 
 .btr-item-owned {

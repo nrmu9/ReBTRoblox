@@ -68,9 +68,27 @@ export const settingsMarkup = () =>
 							desc="Hides games you disliked from Home, Charts and search. It picks up your dislikes as you vote on games"
 						></toggle>
 						<toggle
-							label="Fast User Search"
+							label="Quick Search"
 							path="fastSearch"
-							desc="Shows matching users as you type in search"
+							desc="Shows matching friends and users as you type in search"
+						></toggle>
+						<toggle
+							label="Search Experiences"
+							path="fastSearchGames"
+							require="fastSearch"
+							desc="Also shows the top experiences for what you type"
+						></toggle>
+						<toggle
+							label="Search Marketplace"
+							path="fastSearchItems"
+							require="fastSearch"
+							desc="Also shows the top Marketplace items for what you type"
+						></toggle>
+						<toggle
+							label="Recent Searches"
+							path="fastSearchHistory"
+							require="fastSearch"
+							desc="Lists your last searches when you click the empty search box"
 						></toggle>
 						<toggle
 							label="Voice Chat Status"

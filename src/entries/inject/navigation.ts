@@ -58,11 +58,14 @@ export const navigationFunctions = {
 		Roblox.GameLauncher.followPlayerIntoGame(userId)
 	},
 	fastsearch: () => {
+		// React 19 rewrites the inner HTML whenever this is a new object, wiping the rows.
+		const emptyHtml = { __html: "" }
+
 		reactHook.inject("#navbar-universal-search, .navbar-search", (elem: any) => {
 			elem.find("ul")?.prepend(
 				reactHook.createElement("div", {
 					id: "btr-fastsearch-container",
-					dangerouslySetInnerHTML: { __html: "" },
+					dangerouslySetInnerHTML: emptyHtml,
 				}),
 			)
 		})

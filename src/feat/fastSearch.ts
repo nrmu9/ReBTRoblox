@@ -1,768 +1,624 @@
-import { BATCH, inBatches } from "@/rbx/requests"
-import { delay } from "@/core/util"
 import { html } from "@/core/html"
+import { watch } from "@/core/hook"
 import { injectScript } from "@/core/messaging"
-import { btrLocalStorage } from "@/core/storage"
-import { RobloxApi } from "@/rbx/RobloxApi"
+import { formatNumber } from "@/core/util"
 import { loggedInUserPromise } from "@/pages/common"
-import { queryAll } from "@/core/query"
+import { SETTINGS } from "@/feat/settings"
+import { shortCount, votePercent } from "@/feat/home/continueOrder"
+import { itemPrice, matchFriends, splitMatch, type Friend, type HistoryEntry } from "@/feat/quickSearch/match"
+import {
+	findUsername,
+	getPresences,
+	getThumb,
+	knownFriends,
+	searchGames,
+	searchItems,
+	updateFriends,
+	type FoundGame,
+	type FoundItem,
+	type FoundUser,
+	type Presence,
+	type ThumbType,
+} from "@/feat/quickSearch/sources"
+import { refreshSearchHistory, rememberSearch, watchSearchHistory } from "@/feat/quickSearch/history"
 
-// Kept between pages so the list shows before Roblox has answered.
-const btrFriends = {
-	friendsPromise: null as Promise<Record<string, any>> | null,
-	friendsCached: null as Record<string, any> | null,
-	friendsLoaded: false,
+const SEARCH_BOX = "#navbar-universal-search, .navbar-search"
+const CONTAINER_ID = "btr-fastsearch-container"
 
-	getFriends() {
-		if (this.friendsCached) {
-			return this.friendsCached
+const MAX_FRIENDS = 4
+const MAX_GAMES = 2
+const MAX_ITEMS = 2
+// Like RoValra: a name lookup is cheap, the searches wait for a pause in typing.
+const USER_DELAY = 100
+const SEARCH_DELAY = 300
+const MIN_SEARCH_LENGTH = 2
+// 3 to 20 letters and digits, with at most one underscore inside.
+const USERNAME = /^(?=.{3,20}$)[a-zA-Z0-9]+(?:_[a-zA-Z0-9]+)?$/
+
+const PRESENCE_ONLINE = 1
+const PRESENCE_IN_GAME = 2
+const PRESENCE_STUDIO = 3
+
+const VERIFIED_BADGE =
+	"data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28' fill='none'%3E%3Cg clip-path='url(%23clip0_8_46)'%3E%3Crect x='5.88818' width='22.89' height='22.89' transform='rotate(15 5.88818 0)' fill='%230066FF'/%3E%3Cpath fill-rule='evenodd' clip-rule='evenodd' d='M20.543 8.7508L20.549 8.7568C21.15 9.3578 21.15 10.3318 20.549 10.9328L11.817 19.6648L7.45 15.2968C6.85 14.6958 6.85 13.7218 7.45 13.1218L7.457 13.1148C8.058 12.5138 9.031 12.5138 9.633 13.1148L11.817 15.2998L18.367 8.7508C18.968 8.1498 19.942 8.1498 20.543 8.7508Z' fill='white'/%3E%3C/g%3E%3Cdefs%3E%3CclipPath id='clip0_8_46'%3E%3Crect width='28' height='28' fill='white'/%3E%3C/clipPath%3E%3C/defs%3E%3C/svg%3E"
+
+interface SearchInfo {
+	input: HTMLInputElement
+	list: HTMLElement
+	container: HTMLElement
+	selectedClass: string
+}
+
+const getInfo = (): SearchInfo | null => {
+	// Roblox can render more than one search box; a narrow window gets its own.
+	const boxes = Array.from(document.querySelectorAll<HTMLElement>(SEARCH_BOX))
+	const box =
+		boxes.find((x) => x.contains(document.activeElement)) ??
+		boxes.find((x) => x.getClientRects().length > 0) ??
+		boxes[0]
+
+	const input = box?.querySelector<HTMLInputElement>("input")
+	const container = box?.querySelector<HTMLElement>(`#${CONTAINER_ID}`)
+	const list = container?.parentElement
+
+	if (!input || !container || !list) {
+		return null
+	}
+
+	return {
+		input,
+		list,
+		container,
+		selectedClass: list.classList.contains("new-dropdown-menu") ? "new-selected" : "selected",
+	}
+}
+
+const ourRows = (info: SearchInfo) => Array.from(info.container.children) as HTMLElement[]
+
+const selectedRow = (info: SearchInfo) =>
+	info.list.querySelector<HTMLElement>(
+		`:scope > .${info.selectedClass}, :scope > #${CONTAINER_ID} > .${info.selectedClass}`,
+	)
+
+const select = (info: SearchInfo, row: Element | null) => {
+	for (const other of Array.from(info.list.querySelectorAll(`.${info.selectedClass}`))) {
+		if (other !== row) {
+			other.classList.remove(info.selectedClass)
 		}
-		const friends: Record<string, any> = {}
+	}
 
-		try {
-			const data = btrLocalStorage.getItem("fastsearchCache")
+	row?.classList.add(info.selectedClass)
+}
 
-			if (data) {
-				for (const [id, friend] of Object.entries(data) as [string, any][]) {
-					friends[id] = friend
-				}
-			}
-		} catch (ex) {
-			console.error(ex)
+/** Text with the typed part in bold, as Roblox's own suggestions do. */
+const highlighted = (text: string, query: string): Node[] => {
+	const [before, match, after] = splitMatch(text, query)
+	const bold = document.createElement("b")
+	bold.textContent = match
+	return [document.createTextNode(before), bold, document.createTextNode(after)]
+}
+
+interface Row {
+	li: HTMLElement
+	entry: HistoryEntry
+}
+
+const makeRow = (key: string, entry: HistoryEntry, round: boolean): Row => {
+	const li = html`<li class="navbar-search-option rbx-clickable-li btr-qs-row" data-key="${key}">
+		<a class="btr-qs-anchor" href="${entry.url}">
+			<span class="btr-qs-thumb ${round ? "radius-circle" : "radius-medium"} bg-shift-200">
+				<img class="${round ? "radius-circle" : "radius-medium"}" alt="" hidden />
+			</span>
+			<span class="btr-qs-text">
+				<span class="btr-qs-title text-truncate-end"></span>
+				<span class="btr-qs-sub text-truncate-end"></span>
+			</span>
+		</a>
+	</li>`
+
+	return { li, entry }
+}
+
+const part = (row: Row, name: "thumb" | "title" | "sub" | "anchor") =>
+	row.li.querySelector(`.btr-qs-${name}`) as HTMLElement
+
+const loadThumb = (row: Row, type: ThumbType, id: number) => {
+	void getThumb(type, id).then((url) => {
+		const img = part(row, "thumb").querySelector("img")
+
+		if (url && img) {
+			img.src = url
+			img.hidden = false
+			row.entry.thumb = url
 		}
+	})
+}
 
-		this.friendsCached = friends
-		return friends
-	},
+const showPresence = (row: Row, userId: number, presence: Presence) => {
+	const status = ["", "online", "game", "studio"][presence.type]
 
-	loadFriends() {
-		if (!this.friendsPromise) {
-			this.friendsPromise = loggedInUserPromise.then((userId) => {
-				return RobloxApi.friends.getFriends(userId).then(async (json) => {
-					const friendsCached: Record<string, any> = {}
+	if (!status) {
+		return
+	}
 
-					// In batches, so a long friends list stays inside what one request may carry.
-					const ids: number[] = (json?.data ?? []).map((x: any) => x.id)
-					const details: any[] = await inBatches(
-						ids,
-						BATCH.users,
-						async (batch) =>
-							(
-								await RobloxApi.userProfiles.getProfiles(batch, [
-									"isVerified",
-									"names.username",
-									"names.displayName",
-								])
-							)?.profileDetails,
-					)
+	part(row, "thumb").append(html`<span class="btr-qs-status btr-qs-status-${status}"></span>`)
 
-					for (const profile of details) {
-						if (!profile?.names?.username) {
-							continue
-						}
+	if (presence.type !== PRESENCE_IN_GAME) {
+		return
+	}
 
-						const friend = {
-							name: profile.names.username,
-							displayName: profile.names.displayName,
-							verified: profile.isVerified,
-						}
+	if (presence.place) {
+		const sub = part(row, "sub")
+		sub.append(" · ", html`<span class="btr-qs-playing">${presence.place}</span>`)
+	}
 
-						if (friend.displayName === friend.name) {
-							delete friend.displayName
-						}
-						if (!friend.verified) {
-							delete friend.verified
-						}
+	if (presence.placeId) {
+		const join = html<HTMLButtonElement>`<button
+			type="button"
+			class="btr-qs-join foundation-web-button relative clip group/interactable cursor-pointer flex items-center justify-center stroke-none select-none radius-medium text-label-small height-600 padding-x-small bg-action-emphasis content-action-emphasis"
+		>
+			<span
+				aria-hidden="true"
+				class="absolute inset-[0] transition-colors group-hover/interactable:bg-[var(--color-state-hover)] group-active/interactable:bg-[var(--color-state-press)]"
+			></span>
+			<span class="text-no-wrap">Join</span>
+		</button>`
 
-						friendsCached[profile.userId] = friend
-					}
+		join.addEventListener("mousedown", (ev) => ev.preventDefault())
+		join.addEventListener("click", (ev) => {
+			ev.preventDefault()
+			ev.stopPropagation()
+			injectScript.call("fastsearchFollowPlayer", userId)
+		})
 
-					this.friendsCached = friendsCached
-					this.friendsLoaded = true
+		part(row, "anchor").append(join)
+	}
+}
 
-					btrLocalStorage.setItem("fastsearchCache", this.friendsCached)
+const userRow = (user: Friend | FoundUser, query: string, friend: boolean): Row => {
+	const row = makeRow(
+		`user:${user.id}`,
+		{
+			kind: "user",
+			label: user.displayName,
+			url: `https://www.roblox.com/users/${user.id}/profile`,
+		},
+		true,
+	)
 
-					return friendsCached
-				})
-			})
+	const title = part(row, "title")
+	title.append(...highlighted(user.displayName, query))
 
-			// A failure is not kept, so the next search tries again.
-			this.friendsPromise.catch(() => {
-				this.friendsPromise = null
-			})
-		}
+	if (user.verified) {
+		title.append(
+			html`<img class="btr-qs-verified" src="${VERIFIED_BADGE}" alt="Verified" title="Verified" />`,
+		)
+	}
 
-		return this.friendsPromise
-	},
+	const sub = part(row, "sub")
+	sub.append(
+		"@",
+		...highlighted(user.name, user.displayName.toLowerCase().includes(query.toLowerCase()) ? "" : query),
+	)
+
+	if ("formerName" in user && user.formerName) {
+		sub.append(" · Formerly ", html`<b>${user.formerName}</b>`)
+	}
+
+	if (friend) {
+		sub.append(" · Friend")
+	}
+
+	loadThumb(row, "AvatarHeadShot", user.id)
+	return row
+}
+
+// Foundation icons, as the older game card sprites aren't on Roblox's Next.js pages.
+const statsLabel = (icon: string, text: string) => [
+	html`<span class="icon icon-filled-${icon} btr-qs-icon"></span>`,
+	html`<span class="btr-qs-stat">${text}</span>`,
+]
+
+const gameRow = (game: FoundGame, query: string): Row => {
+	const row = makeRow(`game:${game.universeId}`, { kind: "game", label: game.name, url: game.url }, false)
+
+	part(row, "title").append(...highlighted(game.name, query))
+	part(row, "sub").append(
+		...statsLabel("thumb-up", votePercent(game.upVotes, game.downVotes)),
+		...statsLabel("person", shortCount(game.playing)),
+	)
+
+	loadThumb(row, "GameIcon", game.universeId)
+	return row
+}
+
+const itemRow = (item: FoundItem, query: string): Row => {
+	const row = makeRow(
+		`item:${item.bundle ? "bundle" : "asset"}:${item.id}`,
+		{
+			kind: "item",
+			label: item.name,
+			url: item.url,
+		},
+		false,
+	)
+
+	part(row, "title").append(...highlighted(item.name, query))
+
+	const sub = part(row, "sub")
+	const price = itemPrice(item)
+
+	if (typeof price === "number") {
+		sub.append(
+			html`<span class="icon icon-regular-robux btr-qs-icon"></span>`,
+			html`<span class="btr-qs-price">${formatNumber(price)}</span>`,
+		)
+	} else {
+		sub.append(html`<span class="btr-qs-price">${price}</span>`)
+	}
+
+	if (item.creator) {
+		sub.append(` · By ${item.creator}`)
+	}
+
+	loadThumb(row, item.bundle ? "BundleThumbnail" : "Asset", item.id)
+	return row
 }
 
 export const btrFastSearch = {
 	init() {
-		const usernameRegex = /^[a-zA-Z0-9]+(?:[ _.]?[a-zA-Z0-9]+)?$/
-		const userCache: Record<string, any> = {}
+		let query = ""
+		let friends = knownFriends()
+		let friendsAsked = false
+		let found: { query: string; user: FoundUser | null } | null = null
+		let shown: { query: string; games: FoundGame[]; items: FoundItem[] } | null = null
+		let userTimer: ReturnType<typeof setTimeout> | undefined
+		let searchTimer: ReturnType<typeof setTimeout> | undefined
+		let userAbort: AbortController | null = null
+		let searchAbort: AbortController | null = null
+		// Arrow keys or the mouse picked a row since the last keystroke.
+		let picked = false
+		const rows = new Map<HTMLElement, Row>()
 
-		let currentSearchText = ""
-		let lastResultsLoaded = 0
-
-		const thumbnailCache: Record<string, any> = {}
-
-		const presencesToRequest: any[] = []
-		const presenceCache: Record<string, any> = {}
-		let lastPresenceRequest = 0
-		let presencePromise: any = null
-
-		let shouldLoadFriends = !btrFriends.friendsLoaded
-
-		try {
-			for (const [idString, entry] of Object.entries(btrFriends.getFriends()) as [string, any][]) {
-				if (!entry?.name) {
-					continue
-				}
-
-				userCache[entry.name.toLowerCase()] = {
-					Username: entry.name,
-					DisplayName: entry.displayName ?? entry.name,
-					HasVerifiedBadge: entry.verified || false,
-					UserId: +idString,
-					IsFriend: true,
-				}
-			}
-		} catch (ex) {
-			console.error(ex)
-		}
-
-		const requestThumbnail = (userId: number) => {
-			if (thumbnailCache[userId]) {
-				return thumbnailCache[userId]
-			}
-
-			let numRetries = 0
-			const checkForThumb = (json: any) => {
-				const thumb = json.data.find((x: any) => x.targetId === +userId)
-
-				if (!thumb?.imageUrl) {
-					if (numRetries++ >= 1) {
-						delete thumbnailCache[userId]
-						return null
-					}
-
-					return delay(500).then(() =>
-						RobloxApi.thumbnails.getAvatarHeadshots.batch(userId).then(checkForThumb),
-					)
-				}
-
-				return thumb.imageUrl
-			}
-
-			return (thumbnailCache[userId] = RobloxApi.thumbnails.getAvatarHeadshots
-				.batch(userId)
-				.then(checkForThumb)
-				.catch(() => {
-					delete thumbnailCache[userId]
-					return null
-				}))
-		}
-
-		// Kept briefly: someone joining a game should show up on the next search.
-		const PRESENCE_TTL = 30e3
-
-		const requestPresence = (userId: number) => {
-			const cached = presenceCache[userId]
-
-			if (cached && Date.now() - cached.at < PRESENCE_TTL) {
-				return cached.promise
-			}
-
-			presencesToRequest.push(userId)
-
-			if (!presencePromise) {
-				presencePromise = new Promise((resolve) => {
-					setTimeout(
-						() => {
-							const userIds = presencesToRequest.splice(0, presencesToRequest.length)
-							presencePromise = null
-
-							lastPresenceRequest = Date.now()
-
-							RobloxApi.presence.getPresence(userIds).then(
-								(json) => {
-									const result: Record<string, any> = {}
-
-									for (const info of json?.userPresences ?? []) {
-										result[info.userId] = info
-									}
-
-									resolve(result)
-								},
-								() => {
-									for (const id of userIds) {
-										delete presenceCache[id]
-									}
-
-									resolve({})
-								},
-							)
-						},
-						Math.max(200, 1000 - (Date.now() - lastPresenceRequest)),
-					)
-				})
-			}
-
-			const promise = presencePromise.then((presences: any) => presences[userId])
-			presenceCache[userId] = { at: Date.now(), promise }
-			return promise
-		}
-
-		const getMatches = (search: any) => {
-			const matches: Record<string, any>[] = Object.entries(userCache)
-				.map(([name, user]) => {
-					const x: Record<string, any> = {
-						name,
-						user,
-						isAlias: name !== user.Username.toLowerCase(),
-					}
-
-					if (!x.user.Hidden && (name === search || (x.user.IsFriend && !x.isAlias))) {
-						const display = (user.DisplayName || "").toLowerCase()
-
-						const nameIndex = name.indexOf(search)
-						const displayIndex = display.indexOf(search)
-
-						if (nameIndex !== -1 || displayIndex !== -1) {
-							if (!user.DisplayName || user.DisplayName === user.Username) {
-								x.display = user.Username
-								x.index = nameIndex
-							} else {
-								x.display = `${user.DisplayName} (@${user.Username})`
-								x.index =
-									displayIndex !== -1
-										? displayIndex
-										: user.DisplayName.length + 3 + nameIndex
-							}
-
-							x.sort =
-								name === search
-									? 0
-									: (displayIndex !== -1 ? displayIndex : nameIndex) +
-										x.display.length / 200
-						}
-					}
-
-					if (x.display && !x.user.IsFriend) {
-						x.sort += 1000
-					}
-
-					return x
-				})
-				.filter((x) => x.display)
-				.toSorted((a, b) => a.sort - b.sort)
-				.slice(0, 4)
-
-			if (matches.length && matches[0].name === search && !matches[0].user.IsFriend) {
-				matches.push(matches.shift()!)
-			}
-
-			return matches
-		}
-
-		interface SearchInfo {
-			search: HTMLElement
-			input: HTMLInputElement
-			container: HTMLElement
-			list: HTMLElement
-			selectedClass: string
-		}
-
-		const getInfo = (): SearchInfo | null => {
-			// Roblox can render more than one search box; a narrow window gets its own.
-			const boxes = [...queryAll<HTMLElement>("#navbar-universal-search, .navbar-search")]
-			const search =
-				boxes.find((box) => box.contains(document.activeElement)) ??
-				boxes.find((box) => box.getClientRects().length > 0) ??
-				boxes[0]
-
-			if (!search) {
-				return null
-			}
-
-			const input = search.$find<HTMLInputElement>("input")
-			if (!input) {
-				return null
-			}
-
-			const container = search.$find("#btr-fastsearch-container")
-			if (!container) {
-				return null
-			}
-
-			const list = container.parentElement
-			if (!list) {
-				return null
-			}
-
-			return {
-				search,
-				input,
-				container,
-				list,
-				selectedClass: list.classList.contains("new-dropdown-menu") ? "new-selected" : "selected",
-			}
-		}
-
-		const clearResults = () => {
+		const render = (selectFirst: boolean) => {
 			const info = getInfo()
 			if (!info) {
 				return
 			}
 
-			const { list, container, selectedClass } = info
+			const previous = selectedRow(info)
+			const previousKey = previous && info.container.contains(previous) ? previous.dataset.key : null
+			const next: Row[] = []
 
-			for (const li of container.$findAll(`>li`)) {
-				li.remove()
+			if (query) {
+				const matches = matchFriends(friends, query, MAX_FRIENDS)
+				next.push(...matches.map((match) => userRow(match.friend, query, true)))
+
+				const user = found?.query === query.toLowerCase() ? found.user : null
+				if (user && !matches.some((match) => match.friend.id === user.id)) {
+					next.push(userRow(user, query, false))
+				}
+
+				if (shown) {
+					next.push(...shown.games.map((game) => gameRow(game, query)))
+					next.push(...shown.items.map((item) => itemRow(item, query)))
+				}
 			}
 
-			if (!list.$find(`>.${selectedClass}`)) {
-				list.$find(">li")?.classList.add(selectedClass)
+			rows.clear()
+			for (const row of next) {
+				rows.set(row.li, row)
+			}
+
+			info.container.replaceChildren(...next.map((row) => row.li))
+
+			const kept = previousKey ? next.find((row) => row.li.dataset.key === previousKey) : null
+
+			if (kept) {
+				select(info, kept.li)
+			} else if (selectFirst || (previousKey && !kept) || !selectedRow(info)) {
+				// Enter opens a person like Fast User Search did; for anything else it still searches.
+				const person = next.find((row) => row.entry.kind === "user")
+				select(info, person?.li ?? info.container.nextElementSibling)
+			}
+
+			const people = next.filter((row) => row.entry.kind === "user")
+			const presences = getPresences(people.map((row) => Number(row.li.dataset.key?.split(":")[1])))
+
+			for (const row of people) {
+				const userId = Number(row.li.dataset.key?.split(":")[1])
+
+				void presences.get(userId)?.then((presence) => {
+					if (
+						presence &&
+						row.li.isConnected &&
+						presence.type >= PRESENCE_ONLINE &&
+						presence.type <= PRESENCE_STUDIO
+					) {
+						showPresence(row, userId, presence)
+					}
+				})
 			}
 		}
 
-		const reloadSearchResults = (preserveSelection: boolean) => {
-			const info = getInfo()
-			if (!info) {
-				return
-			}
+		const lookUpUser = (text: string) => {
+			const abort = (userAbort = new AbortController())
 
-			const { container, list, selectedClass } = info
-
-			const now = Date.now()
-			lastResultsLoaded = now
-
-			if (currentSearchText.length === 0) {
-				return clearResults()
-			}
-
-			const searchResults: any[] = Array.from(container.$findAll(">li"))
-			const preservedIndex = searchResults.findIndex((x) => x.classList.contains(selectedClass))
-			const results: any[] = []
-
-			clearResults()
-
-			const matches = getMatches(currentSearchText)
-			for (let i = 0; i < matches.length; i++) {
-				const { name, user, display, index, isAlias } = matches[i]
-				const highlightStart = isAlias ? display.length : index
-				const highlightEnd = isAlias ? display.length : highlightStart + currentSearchText.length
-
-				const item = html` <li class="navbar-search-option rbx-clickable-li btr-fastsearch">
-					<a class="btr-fastsearch-anchor">
-						<div class="btr-fastsearch-avatar">
-							<span class="btr-fastsearch-thumbnail-container">
-								<img
-									class="btr-fastsearch-thumbnail"
-									src="data:image/gif;base64,R0lGODlhAQABAIAAAP///wAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw=="
-								/>
-							</span>
-							<div class="btr-fastsearch-status"></div>
-						</div>
-						<div class="btr-fastsearch-text">
-							<div class="btr-fastsearch-name">
-								${display.slice(0, highlightStart)}
-								<b>${display.slice(highlightStart, highlightEnd)}</b>
-								${display.slice(highlightEnd)}
-							</div>
-							<div class="text-label"></div>
-						</div>
-					</a>
-				</li>`
-
-				const label = item.$req(".text-label")
-
-				if (user.Temporary) {
-					item.dataset.searchurl = `/User.aspx?username=`
-					label.append(`${user.NotFound ? "User not found" : "Loading..."}`)
-
-					if (user.NotFound) {
-						item.$req(".btr-fastsearch-thumbnail").style.visibility = "hidden"
+			findUsername(text, abort.signal).then(
+				(user) => {
+					if (!abort.signal.aborted && text === query) {
+						found = { query: text.toLowerCase(), user }
+						render(false)
 					}
-				} else {
-					item.dataset.searchurl = `/User.aspx?userId=${user.UserId}&searchTerm=`
-					item.$req<HTMLAnchorElement>("a").href = `/users/${user.UserId}/profile`
-
-					if (user.HasVerifiedBadge) {
-						item.$req(".btr-fastsearch-name").append(
-							html` <img
-								src="data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28' fill='none'%3E%3Cg clip-path='url(%23clip0_8_46)'%3E%3Crect x='5.88818' width='22.89' height='22.89' transform='rotate(15 5.88818 0)' fill='%230066FF'/%3E%3Cpath fill-rule='evenodd' clip-rule='evenodd' d='M20.543 8.7508L20.549 8.7568C21.15 9.3578 21.15 10.3318 20.549 10.9328L11.817 19.6648L7.45 15.2968C6.85 14.6958 6.85 13.7218 7.45 13.1218L7.457 13.1148C8.058 12.5138 9.031 12.5138 9.633 13.1148L11.817 15.2998L18.367 8.7508C18.968 8.1498 19.942 8.1498 20.543 8.7508Z' fill='white'/%3E%3C/g%3E%3Cdefs%3E%3CclipPath id='clip0_8_46'%3E%3Crect width='28' height='28' fill='white'/%3E%3C/clipPath%3E%3C/defs%3E%3C/svg%3E"
-								title="Verified Badge Icon"
-								alt="Verified Badge Icon"
-								style="width:16px;height:16px;display:inline-block;margin-left:4px;"
-							/>`,
-						)
-					}
-
-					if (user.IsFriend) {
-						label.append(`You are friends`)
-					}
-
-					if (isAlias) {
-						if (user.IsFriend) {
-							label.append(`. `)
-						}
-
-						label.append(`Formerly '`, html`<b>${name}</b>`, `'`)
-					}
-				}
-
-				if (results.length) {
-					results[results.length - 1].after(item)
-				} else {
-					container.prepend(item)
-				}
-
-				results.push(item)
-
-				if (!user.Temporary) {
-					item.$req(".btr-fastsearch-thumbnail").classList.add("shimmer", "loading")
-
-					requestThumbnail(user.UserId).then((url: string) => {
-						if (lastResultsLoaded !== now) {
-							return
-						}
-
-						const thumb = item.$req<HTMLImageElement>(".btr-fastsearch-thumbnail")
-
-						if (url) {
-							thumb.src = url
-						} else {
-							thumb.src = `data:image/svg+xml;base64,PHN2ZyB2ZXJzaW9uPSIxLjEiIGlkPSJMYXllcl8xIiB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHg9IjAiIHk9IjAiIHdpZHRoPSI5MCIgaGVpZ2h0PSI5MCIgeG1sOnNwYWNlPSJwcmVzZXJ2ZSI+PHN0eWxlPi5zdDJ7ZmlsbDpub25lO3N0cm9rZTojMDAwO3N0cm9rZS13aWR0aDoyO3N0cm9rZS1saW5lY2FwOnJvdW5kO3N0cm9rZS1saW5lam9pbjpyb3VuZDtzdHJva2UtbWl0ZXJsaW1pdDoxMH08L3N0eWxlPjxnIGlkPSJ1bmFwcHJvdmVkXzFfIj48cGF0aCBpZD0iYmdfMl8iIGZpbGw9IiNmZmYiIGQ9Ik0wIDBoOTB2OTBIMHoiLz48ZyBpZD0idW5hcHByb3ZlZCIgb3BhY2l0eT0iLjEiPjxjaXJjbGUgY2xhc3M9InN0MiIgY3g9IjQ1IiBjeT0iNDguOCIgcj0iMTAiLz48cGF0aCBjbGFzcz0ic3QyIiBkPSJNMzggNDEuN2wxNCAxNC4xTTMyLjUgMjMuNWgtNHY0TTI4LjUgNjIuNXY0aDRNMjguNSAzMS44djZNMjguNSA0MnY2TTI4LjUgNTIuMnY2TTU3LjUgNjYuNWg0di00TTYxLjUgNTguMnYtNk02MS41IDQ4di02TTYxLjUgMzcuOHYtNE0zNi44IDY2LjVoNk00Ny4yIDY2LjVoNk0zNi44IDIzLjVoNk00Ny4yIDIzLjVoNE01MS40IDIzLjZsMy41IDMuNU01Ny45IDMwLjFsMy41IDMuNU01MS4yIDIzLjh2M001OC41IDMzLjhoM001MS4yIDMwLjJ2My42aDMuNiIvPjwvZz48L2c+PC9zdmc+`
-						}
-
-						const onload = () => {
-							thumb.classList.remove("shimmer", "loading")
-						}
-
-						if (thumb.complete) {
-							onload()
-						} else {
-							thumb.$on("load", onload, { once: true })
-						}
-					})
-
-					requestPresence(user.UserId).then((info: any) => {
-						if (lastResultsLoaded !== now) {
-							return
-						}
-
-						if (!info) {
-							return
-						}
-
-						const status = item.$req(".btr-fastsearch-status")
-						status.classList.remove("game", "studio", "online")
-
-						for (const x of item.$findAll(".btr-fastsearch-placename, .btr-fastsearch-follow")) {
-							x.remove()
-						}
-
-						switch (info.userPresenceType) {
-							case 0:
-								break
-							case 2: {
-								status.classList.add("game")
-
-								const placeName = html`<div
-									class="btr-fastsearch-placename"
-									style="font-size:80%;color:rgb(2,143,47);padding-right:8px"
-								>
-									${info.lastLocation || ""}
-								</div>`
-								const followBtn = html<HTMLButtonElement>`<button
-									class="btr-fastsearch-follow btn-primary-xs"
-								>
-									Join Game
-								</button>`
-
-								if (info.placeId) {
-									followBtn.$on("click", (ev: KeyboardEvent) => {
-										injectScript.call("fastsearchFollowPlayer", user.UserId)
-
-										ev.preventDefault()
-									})
-								} else {
-									followBtn.classList.add("disabled")
-								}
-
-								item.$req(".btr-fastsearch-anchor").append(placeName, followBtn)
-
-								break
-							}
-							case 3:
-								status.classList.add("studio")
-								break
-							default:
-								status.classList.add("online")
-						}
-					})
-				}
-			}
-
-			const lastSelection = list.$find(`.${selectedClass}`)
-
-			if (preserveSelection && preservedIndex === -1 && lastSelection) {
-				// Keep the default option that was selected.
-			} else {
-				const newSelection =
-					(preserveSelection && results[preservedIndex]) ||
-					results[0] ||
-					container.nextElementSibling
-
-				lastSelection?.classList.remove(selectedClass)
-				newSelection?.classList.add(selectedClass)
-			}
+				},
+				() => {},
+			)
 		}
 
-		const updateSearch = (search: any) => {
-			// Same text is skipped only while its results are still on screen.
-			if (currentSearchText === search && (search === "" || getInfo()?.container.firstElementChild)) {
+		const search = (text: string) => {
+			const abort = (searchAbort = new AbortController())
+			const none = Promise.resolve([])
+
+			void Promise.all([
+				SETTINGS.get("general.fastSearchGames")
+					? searchGames(text, MAX_GAMES, abort.signal).catch(() => [])
+					: none,
+				SETTINGS.get("general.fastSearchItems")
+					? searchItems(text, MAX_ITEMS, abort.signal).catch(() => [])
+					: none,
+			]).then(([games, items]) => {
+				if (!abort.signal.aborted && text === query) {
+					shown = { query: text, games, items }
+					render(!picked)
+				}
+			})
+		}
+
+		const loadFriends = () => {
+			if (friendsAsked) {
 				return
 			}
+			friendsAsked = true
 
-			currentSearchText = search
-			lastResultsLoaded = -1
-
-			if (search.length >= 3 && usernameRegex.test(search)) {
-				if (!userCache[search]) {
-					const temp: Record<string, any> = (userCache[search] = {
-						Temporary: true,
-						Hidden: search.length > 20 || search.includes(" "), // Uncommon parts of a name
-						Username: search,
-					})
-
-					RobloxApi.users.getUsersByUsernames([search], false).then(
-						(json) => {
-							if (userCache[search] !== temp) {
-								return
-							}
-
-							const data = json?.data?.[0]
-
-							if (!data?.name) {
-								temp.NotFound = true
-								reloadSearchResults(true)
-								return
-							}
-
-							const user = userCache[data.name.toLowerCase()]
-
-							if (user && !user.Temporary) {
-								userCache[search] = user
-							} else {
-								userCache[search] = {
-									Username: data.name,
-									DisplayName: data.displayName,
-									UserId: data.id,
-									HasVerifiedBadge: data.hasVerifiedBadge,
-								}
-							}
-
-							reloadSearchResults(true)
-						},
-						() => {
-							if (userCache[search] === temp) {
-								delete userCache[search]
-								reloadSearchResults(true)
-							}
-						},
-					)
+			void loggedInUserPromise.then((me) => {
+				if (me <= 0) {
+					return
 				}
-			}
 
-			if (shouldLoadFriends) {
-				shouldLoadFriends = false
-
-				// The old friends are only dropped once the new list is in hand.
-				btrFriends.loadFriends().then(
-					(friends: any) => {
-						for (const [name, entry] of Object.entries(userCache) as [string, any][]) {
-							if (entry.IsFriend) {
-								delete userCache[name]
-							}
+				updateFriends(me).then(
+					(list) => {
+						friends = list
+						if (query) {
+							render(false)
 						}
-
-						for (const [idString, entry] of Object.entries(friends) as [string, any][]) {
-							if (!entry?.name) {
-								continue
-							}
-
-							const user = (userCache[entry.name.toLowerCase()] = {
-								Username: entry.name,
-								DisplayName: entry.displayName ?? entry.name,
-								HasVerifiedBadge: entry.verified || false,
-								UserId: +idString,
-								IsFriend: true,
-							})
-
-							requestPresence(user.UserId)
-						}
-
-						reloadSearchResults(true)
 					},
 					() => {
-						shouldLoadFriends = true
+						friendsAsked = false
 					},
 				)
+			})
+		}
+
+		const update = () => {
+			const info = getInfo()
+			const text = info?.input.value.trim() ?? ""
+
+			// The same text is skipped only while its rows are still on screen.
+			if (text === query && (!text || info?.container.firstElementChild)) {
+				return
 			}
 
-			reloadSearchResults(false)
+			query = text
+			picked = false
+			clearTimeout(userTimer)
+			clearTimeout(searchTimer)
+			userAbort?.abort()
+			searchAbort?.abort()
+			loadFriends()
+
+			if (found && found.query !== text.toLowerCase()) {
+				found = null
+			}
+
+			const searching =
+				text.length >= MIN_SEARCH_LENGTH &&
+				(SETTINGS.get("general.fastSearchGames") || SETTINGS.get("general.fastSearchItems"))
+
+			// Older results stay until the new ones are in, so the list doesn't jump while typing.
+			if (!text || !searching) {
+				shown = null
+			}
+
+			render(true)
+
+			if (USERNAME.test(text)) {
+				userTimer = setTimeout(lookUpUser, USER_DELAY, text)
+			}
+
+			if (searching) {
+				searchTimer = setTimeout(search, SEARCH_DELAY, text)
+			}
+		}
+
+		const openRow = (row: Row) => {
+			rememberSearch({ ...row.entry })
+			window.location.href = row.entry.url
+		}
+
+		const rememberRobloxOption = (li: Element | null) => {
+			const info = getInfo()
+			const link = li?.querySelector<HTMLAnchorElement>("a[href]")
+			const text = info?.input.value.trim()
+
+			if (!link || !text || li?.closest(`#${CONTAINER_ID}`)) {
+				return
+			}
+
+			const icon = Array.from(li?.querySelector(".navbar-list-option-icon")?.classList ?? []).find(
+				(name) => /^icon-(regular|filled)-/.test(name),
+			)
+
+			rememberSearch({ kind: "text", label: text, url: new URL(link.href, location.href).href, icon })
 		}
 
 		const keyDown = (ev: KeyboardEvent) => {
-			if (ev.keyCode === 38 || ev.keyCode === 40 || ev.keyCode === 9) {
-				const info = getInfo()
-				if (!info) {
-					return
+			const info = getInfo()
+			const selected = info && selectedRow(info)
+
+			if (!info || !selected) {
+				return
+			}
+
+			const ours = ourRows(info)
+			const index = ours.indexOf(selected)
+
+			if (ev.key === "Enter") {
+				// Roblox would search instead; the row opens on keyup.
+				if (index !== -1) {
+					ev.preventDefault()
+					ev.stopImmediatePropagation()
 				}
+				return
+			}
 
-				const { list, container, selectedClass } = info
+			const up = ev.key === "ArrowUp" || (ev.key === "Tab" && ev.shiftKey)
+			const down = ev.key === "ArrowDown" || (ev.key === "Tab" && !ev.shiftKey)
 
-				const selected = list.$find(`.${selectedClass}`)
-				if (!selected) {
-					return
-				}
+			if (!up && !down) {
+				return
+			}
 
-				const searchResults = Array.from(container.$findAll(">li"))
-				const searchIndex = searchResults.indexOf(selected)
+			// Roblox keeps its own place in its rows; when it should move too, the key goes on to it.
+			let next: Element | null = null
+			let passOn = false
 
-				let prevent = true
-				let next
-
-				if (searchIndex !== -1) {
-					if (ev.keyCode === 38) {
-						if (searchIndex > 0) {
-							next = searchResults[searchIndex - 1]
-						} else {
-							next = list.lastElementChild
-							prevent = false
-						}
-					} else {
-						if (searchIndex < searchResults.length - 1) {
-							next = searchResults[searchIndex + 1]
-						} else {
-							next = container.nextElementSibling
-							prevent = true
-						}
-					}
+			if (index !== -1) {
+				if (up) {
+					next = index > 0 ? ours[index - 1] : info.list.lastElementChild
+					passOn = index === 0
 				} else {
-					if (ev.keyCode === 38) {
-						if (selected.previousElementSibling === container) {
-							next = searchResults[searchResults.length - 1]
-						}
-					} else {
-						if (!selected.nextElementSibling) {
-							next = searchResults[0]
-							prevent = false
-						}
-					}
+					next = index < ours.length - 1 ? ours[index + 1] : info.container.nextElementSibling
 				}
+			} else if (ours.length) {
+				if (up && selected.previousElementSibling === info.container) {
+					next = ours[ours.length - 1]
+				} else if (down && !selected.nextElementSibling) {
+					next = ours[0]
+					passOn = true
+				}
+			}
 
-				if (next) {
-					selected.classList.remove(selectedClass)
-					next.classList.add(selectedClass)
+			if (next) {
+				picked = true
+				select(info, next)
 
-					if (prevent) {
-						ev.stopImmediatePropagation()
-						ev.stopPropagation()
-						ev.preventDefault()
-					}
+				if (!passOn) {
+					ev.preventDefault()
+					ev.stopImmediatePropagation()
 				}
 			}
 		}
 
 		const keyUp = (ev: KeyboardEvent) => {
-			if (ev.keyCode === 13) {
-				const info = getInfo()
-				if (!info) {
-					return
-				}
-
-				const { container, selectedClass } = info
-
-				const selected = container.$find(`.${selectedClass}`)
-				if (!selected) {
-					return
-				}
-
-				const url = selected.$find<HTMLAnchorElement>("a")?.href
-				if (url) {
-					window.location.href = url
-				}
-
-				ev.stopImmediatePropagation()
-				ev.stopPropagation()
-				ev.preventDefault()
+			if (ev.key !== "Enter") {
+				return
 			}
-		}
 
-		const update = () => {
 			const info = getInfo()
-			if (!info) {
-				return
+			const selected = info && selectedRow(info)
+			const row = selected && rows.get(selected)
+
+			if (row) {
+				ev.preventDefault()
+				ev.stopImmediatePropagation()
+				openRow(row)
+			} else if (selected) {
+				rememberRobloxOption(selected)
 			}
-
-			const { input } = info
-
-			updateSearch(input.value.toLowerCase())
 		}
 
-		let requesting = false
-		const requestClassUpdate = () => {
-			if (requesting) {
+		// Roblox leaves its first row marked when ours is; one of them has to give way.
+		let fixing = false
+		const tidyList = () => {
+			if (fixing) {
 				return
 			}
-			requesting = true
+			fixing = true
 
 			setTimeout(() => {
-				requesting = false
+				fixing = false
 
 				const info = getInfo()
-				if (!info) {
-					return
+
+				// A remounted list comes back empty; the rows are still current.
+				if (info && query && rows.size && !info.container.firstElementChild) {
+					info.container.append(...rows.keys())
 				}
 
-				const { list, container, selectedClass } = info
+				const ours = info?.container.querySelector(`:scope > .${info.selectedClass}`)
+				const theirs = info?.list.querySelector(`:scope > .${info.selectedClass}`)
 
-				const selectedResult = container.$find(`>.${selectedClass}`)
-				const selectedDefault = list.$find(`>.${selectedClass}`)
-
-				if (selectedResult && selectedDefault) {
-					if (selectedDefault === container.nextElementSibling) {
-						selectedDefault.classList.remove(selectedClass)
+				if (info && ours && theirs) {
+					if (theirs === info.container.nextElementSibling) {
+						theirs.classList.remove(info.selectedClass)
 					} else {
-						selectedResult.classList.remove(selectedClass)
+						ours.classList.remove(info.selectedClass)
 					}
 				}
 			}, 0)
 		}
 
-		document
-			.$watch("#header")
-			.$then()
-			.$watch(
-				"#navbar-universal-search, .navbar-search",
-				(search: any) => {
-					search.$on("keydown", "input", keyDown)
-					search.$on("keyup", "input", keyUp, { capture: true })
-					search.$on("input", "input", update)
-					update()
+		watch(SEARCH_BOX, (box) => {
+			const isInput = (ev: Event) => ev.target instanceof HTMLInputElement
 
-					new MutationObserver(requestClassUpdate).observe(search, {
-						subtree: true,
-						attributes: true,
-						attributeFilter: ["class"],
-					})
+			box.addEventListener("keydown", (ev) => isInput(ev) && keyDown(ev as KeyboardEvent), true)
+			box.addEventListener("keyup", (ev) => isInput(ev) && keyUp(ev as KeyboardEvent), true)
+			box.addEventListener("input", (ev) => isInput(ev) && update())
+			box.addEventListener("focusin", (ev) => {
+				if (isInput(ev)) {
+					loadFriends()
+					refreshSearchHistory()
+				}
+			})
+
+			box.addEventListener("mouseover", (ev) => {
+				const info = getInfo()
+				const li = (ev.target as Element).closest?.(`#${CONTAINER_ID} > li`)
+
+				if (info && li && !li.classList.contains(info.selectedClass)) {
+					picked = true
+					select(info, li)
+				}
+			})
+
+			box.addEventListener(
+				"click",
+				(ev) => {
+					const li = (ev.target as Element).closest?.("li")
+					const row = li && rows.get(li as HTMLElement)
+
+					if (row) {
+						if (!(ev.target as Element).closest(".btr-qs-join")) {
+							rememberSearch({ ...row.entry })
+						}
+					} else if (li?.closest(".new-dropdown-menu, .dropdown-menu")) {
+						rememberRobloxOption(li)
+					}
 				},
-				{ continuous: true },
+				true,
 			)
 
+			new MutationObserver(tidyList).observe(box, {
+				subtree: true,
+				childList: true,
+				attributes: true,
+				attributeFilter: ["class"],
+			})
+
+			update()
+		})
+
+		watchSearchHistory()
 		injectScript.call("fastsearch")
 	},
 }
