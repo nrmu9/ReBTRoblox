@@ -49,7 +49,7 @@ export const currentLoad = (): Load =>
 	})
 
 export const onSpeedsChange = (fn: () => void): (() => void) => {
-	const stops = [GLOBAL, OVERRIDES, ...Object.values(LIST_SETTINGS)].map((path) =>
+	const stops = ([GLOBAL, OVERRIDES, ...Object.values(LIST_SETTINGS)] as const).map((path) =>
 		SETTINGS.onChange(path, fn),
 	)
 	return () => stops.forEach((stop) => stop())

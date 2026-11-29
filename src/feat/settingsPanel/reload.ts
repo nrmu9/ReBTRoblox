@@ -1,10 +1,10 @@
 import { html } from "@/core/html"
-import { SETTINGS } from "@/feat/settings"
+import { SETTING_PATHS, SETTINGS, type SettingPath } from "@/feat/settings"
 import type { SettingsModalState } from "@/feat/settingsPanel/state"
 
 // Anything listed as live must handle being switched off again, not just on.
 export const setupReloadPrompt = (modal: SettingsModalState) => {
-	const APPLIES_LIVE = new Set([
+	const APPLIES_LIVE: ReadonlySet<string> = new Set<SettingPath>([
 		"general.syncSettings",
 		"general.theme",
 		"general.enableContextMenus",
@@ -46,37 +46,19 @@ export const setupReloadPrompt = (modal: SettingsModalState) => {
 			)
 		}
 	}
-	const bootValues = new Map<string, any>()
-
-	// Objects never compare equal by identity, so values are compared serialised.
-	const stamp = (value: any) => (value instanceof Object ? JSON.stringify(value) : value)
-
-	const collect = (group: any, prefix: string) => {
-		for (const [key, value] of Object.entries(group) as [string, any][]) {
-			if (key.startsWith("_") || !(value instanceof Object)) {
-				continue
-			}
-
-			if ("value" in value) {
-				bootValues.set(prefix + key, stamp(value.value))
-			} else {
-				collect(value, prefix + key + ".")
-			}
-		}
-	}
-
-	collect(SETTINGS.loadedSettings, "")
+	// Settings hold only booleans and strings, so values compare directly.
+	const bootValues = new Map<string, unknown>(SETTING_PATHS.map((path) => [path, SETTINGS.get(path)]))
 
 	const dirty = new Set<string>()
 
 	bar.$req("button").$on("click", () => location.reload())
 
-	SETTINGS.onChange((value: any, _isDefault: boolean, settingPath: string) => {
+	SETTINGS.onChange((value, _isDefault, settingPath) => {
 		if (!settingPath || APPLIES_LIVE.has(settingPath)) {
 			return
 		}
 
-		if (bootValues.has(settingPath) && bootValues.get(settingPath) === stamp(value)) {
+		if (bootValues.get(settingPath) === value) {
 			dirty.delete(settingPath)
 		} else {
 			dirty.add(settingPath)

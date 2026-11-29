@@ -154,7 +154,7 @@ const restoreSettings = (settings: Record<string, Record<string, unknown>>) => {
 
 			try {
 				if (SETTINGS.get(path) !== value) {
-					SETTINGS.set(path, value)
+					SETTINGS.setDynamic(path, value)
 					changed++
 				}
 			} catch {
@@ -205,7 +205,9 @@ export const importBackup = async (
 		}
 	}
 
-	for (const [key, path] of Object.entries(LISTS) as Array<[keyof typeof LISTS, string]>) {
+	for (const [key, path] of Object.entries(LISTS) as Array<
+		[keyof typeof LISTS, (typeof LISTS)[keyof typeof LISTS]]
+	>) {
 		const incoming = backup.lists[key] ?? []
 		const current = idsAt(path)
 		const merged = [...new Set([...current, ...incoming])]

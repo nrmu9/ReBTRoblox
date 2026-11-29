@@ -10,7 +10,9 @@ export const LIST_SETTINGS = {
 
 export type ListName = keyof typeof LIST_SETTINGS
 
-export const idsAt = (path: string): number[] => {
+export type ListPath = (typeof LIST_SETTINGS)[ListName]
+
+export const idsAt = (path: ListPath): number[] => {
 	try {
 		const ids = JSON.parse(SETTINGS.get(path) || "[]")
 		return Array.isArray(ids) ? ids.filter(isId) : []

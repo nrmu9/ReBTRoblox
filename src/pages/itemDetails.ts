@@ -5,7 +5,7 @@ import { pageInit } from "@/core/page"
 import { RobuxToCash } from "@/feat/robuxToCash"
 import { clockFormat } from "@/feat/clock"
 import { waitForRobloxResponse } from "@/feat/robloxResponses"
-import { SETTINGS } from "@/feat/settings"
+import { SETTINGS, type SettingPath } from "@/feat/settings"
 import {
 	formatNumber,
 	initContentButton,
@@ -280,7 +280,7 @@ pageInit.itemdetails = () => {
 						// Each button returns nothing when its setting is off, so toggling needs no reload.
 						const attachButton = (
 							init: (id: any, typeId: any, bundle: any) => Promise<any>,
-							settingPath: string,
+							settingPath: SettingPath,
 							selector: string,
 						) => {
 							let attached: HTMLElement | null = null

@@ -135,7 +135,8 @@ export const createRows = () => {
 		row.append(makeReset(path), wrap)
 
 		// A mode is the live half of a feature that needs a reload; one switch sets both.
-		const mode = elem.getAttribute("mode")
+		const modeAttr = elem.getAttribute("mode")
+		const mode = modeAttr && SETTINGS.hasSetting(modeAttr) ? modeAttr : null
 
 		if (mode) {
 			settingsDone[mode] = true
@@ -184,13 +185,20 @@ export const createRows = () => {
 		const wrap = html`<span class="btr-select"></span>`
 		wrap.append(select)
 
+		if (!SETTINGS.hasSetting(path)) {
+			row.$req(".btr-setting-label").textContent += " (bad setting)"
+			select.disabled = true
+			row.append(wrap)
+			return row
+		}
+
 		row.dataset.path = path
 		row.append(makeReset(path), wrap)
 
 		select.$on("change", () => SETTINGS.set(path, select.value))
 
 		const update = () => {
-			select.value = SETTINGS.get(path)
+			select.value = String(SETTINGS.get(path))
 		}
 
 		SETTINGS.onChange(path, update)
@@ -216,6 +224,11 @@ export const bindResetButtons = (modal: SettingsModalState) => {
 		".btr-setting-reset[path]",
 	) as NodeListOf<HTMLButtonElement>) {
 		const path = btn.getAttribute("path")!
+
+		if (!SETTINGS.hasSetting(path)) {
+			continue
+		}
+
 		btn.title = "Reset to default"
 
 		const update = () => {

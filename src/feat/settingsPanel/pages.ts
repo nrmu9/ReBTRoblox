@@ -14,7 +14,8 @@ export const buildPages = (
 		const name = pageElem.getAttribute("name")!
 		const label = pageElem.getAttribute("label") ?? name
 		const groupPath = pageElem.getAttribute("path") ?? ""
-		const pageToggle = pageElem.hasAttribute("toggle") ? joinPaths(groupPath, "enabled") : null
+		const toggle = joinPaths(groupPath, "enabled")
+		const pageToggle = pageElem.hasAttribute("toggle") && SETTINGS.hasSetting(toggle) ? toggle : null
 
 		const page = html`<section class="btr-settings-page" role="tabpanel">
 			<h3 class="btr-settings-page-title">${label}</h3>

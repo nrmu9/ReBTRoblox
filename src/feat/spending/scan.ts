@@ -400,7 +400,7 @@ if (IS_BACKGROUND_PAGE) {
 			...EARNING_SETTINGS,
 			"gamedetails.totalSpent",
 			"gamedetails.enabled",
-		]) {
+		] as const) {
 			SETTINGS.onChange(path, runScan)
 		}
 	})

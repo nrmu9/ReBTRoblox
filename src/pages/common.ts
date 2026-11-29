@@ -1228,7 +1228,7 @@ pageInit.www = () => {
 
 	const bodyWatcher = document.$watch(">body", applyBodyClasses).$then()
 
-	for (const settingPath of ["navigation.noHamburger", "general.hideSponsored"]) {
+	for (const settingPath of ["navigation.noHamburger", "general.hideSponsored"] as const) {
 		SETTINGS.onChange(settingPath, () => {
 			if (document.body) {
 				applyBodyClasses(document.body)

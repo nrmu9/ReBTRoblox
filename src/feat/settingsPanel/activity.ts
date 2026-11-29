@@ -3,7 +3,7 @@ import { html } from "@/core/html"
 import { SETTINGS } from "@/feat/settings"
 import { loggedInUser } from "@/pages/common"
 import { openActivity } from "@/feat/activity/dialog"
-import { setOnList } from "@/feat/activity/lists"
+import { setOnList, type ListPath } from "@/feat/activity/lists"
 import { openTracked, type TrackedKind } from "@/feat/activity/trackDialog"
 import { clearActivityBefore, exportActivity, formatBytes, getActivityUsage } from "@/feat/activity/data"
 import { setupImport } from "@/feat/settingsPanel/backup"
@@ -117,7 +117,7 @@ export const setupStoredActivity = (modal: SettingsModalState) => {
 
 	const trackedCard = page.$req(".btr-activity-tracked")
 
-	const idsOf = (path: string): number[] => {
+	const idsOf = (path: ListPath): number[] => {
 		try {
 			const list = JSON.parse(SETTINGS.get(path) || "[]")
 			return Array.isArray(list) ? list : []
