@@ -8,6 +8,7 @@ import {
 	fetchPost,
 	INITIATE_URL,
 	isTransferPostUrl,
+	limitsText,
 	PARENT_REQUEST_URL,
 	parseLimits,
 	processUrl,
@@ -91,6 +92,35 @@ test("Limits come from Roblox's answer, and the smallest one wins", () => {
 	assert.deepEqual(allowance(limits, { day: 0, month: 900 }, 9000), { max: 100, reason: "monthly" })
 	assert.deepEqual(allowance(limits, { day: 0, month: 0 }, 9000), { max: 500, reason: "perTransfer" })
 	assert.deepEqual(allowance(limits, { day: 600, month: 0 }, 9000), { max: 0, reason: "daily" })
+})
+
+test("The limits line leads with what can be sent now", () => {
+	const limits = { perTransfer: 5000, daily: 5000, monthly: 10000, parentBound: false }
+
+	assert.equal(
+		limitsText(allowance(limits, { day: 0, month: 9383 }, 20000), false),
+		"You can send up to 617 Robux right now, what's left of your monthly limit.",
+	)
+	assert.equal(
+		limitsText(allowance(limits, { day: 0, month: 0 }, 20000), false),
+		"You can send up to 5,000 Robux right now, the most for one transfer.",
+	)
+	assert.equal(
+		limitsText(allowance(limits, { day: 4000, month: 4000 }, 20000), true),
+		"You can send up to 1,000 Robux right now, what's left of your daily limit. A parent has to approve each transfer.",
+	)
+	assert.equal(
+		limitsText(allowance(limits, { day: 0, month: 0 }, 40), false),
+		"You can send up to 40 Robux right now, all the Robux you have.",
+	)
+	assert.equal(
+		limitsText(allowance(limits, { day: 5000, month: 5000 }, 20000), false),
+		"You've reached your daily limit for sending Robux.",
+	)
+	assert.equal(
+		limitsText(allowance(limits, { day: 0, month: 0 }, 5), false),
+		"You need at least 10 Robux to send any.",
+	)
 })
 
 test("Amounts are checked before they can be sent", () => {

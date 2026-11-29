@@ -2067,23 +2067,7 @@ html
 	left: 12px;
 	bottom: 12px;
 	z-index: 1001;
-	padding: 4px 10px;
-	border: none;
-	border-radius: 999px;
-	background: rgba(24, 25, 28, 0.86);
-	color: #e8e8ea;
-	font:
-		500 12px/18px "Builder Sans",
-		system-ui,
-		sans-serif;
-	cursor: pointer;
-	opacity: 0.85;
-	transition: opacity 0.2s;
 	animation: btr-rate-limit-in 0.25s ease-out;
-}
-
-.btr-rate-limit-note:hover {
-	opacity: 1;
 }
 
 @keyframes btr-rate-limit-in {
@@ -2165,6 +2149,17 @@ html
 
 .btr-unfriend-more {
 	padding: 4px 8px;
+}
+
+.btr-unfriend-log {
+	padding: 0;
+	border: 0;
+	background: none;
+	cursor: pointer;
+
+	&:hover {
+		text-decoration: underline;
+	}
 }
 
 .btr-joining {

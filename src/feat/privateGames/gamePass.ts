@@ -165,15 +165,22 @@ const buildPage = (passId: number, pass: PassInfo, icon: string | null, owned: b
 				</div>`,
 	)
 
-	page.$req(".btr-private-pass-status").append(
-		owned
-			? html`<span class="text-label-medium content-default"
-					><span class="icon icon-regular-circle-check"></span> You own this pass</span
-				>`
-			: html`<span class="text-body-small content-muted"
-					>This pass's game isn't available, so it can't be bought here</span
-				>`,
-	)
+	if (owned) {
+		page.$req(".btr-private-pass-status").append(
+			html`<span class="text-label-medium content-default"
+				><span class="icon icon-regular-circle-check"></span> You own this pass</span
+			>`,
+		)
+	} else {
+		page.$req(".btr-private-pass-status").append(
+			html`<button type="button" class="btn-fixed-width-lg btn-primary-lg" disabled>Buy</button>`,
+		)
+		page.$req(".price-container-text").append(
+			html`<div class="item-first-line btr-private-pass-note">
+				This pass's game isn't available, so it can't be bought here.
+			</div>`,
+		)
+	}
 
 	if (pass.description) {
 		page.$req("#item-details").append(

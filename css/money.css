@@ -376,4 +376,23 @@
 	padding: 0;
 	border: 0;
 	font-size: 12px;
+	opacity: 0;
+}
+
+.btr-spending-row {
+	cursor: pointer;
+}
+
+.btr-spending-row:hover {
+	background-color: color-mix(in srgb, currentColor 4%, transparent);
+}
+
+.btr-spending-row:is(:hover, :focus-within) .btr-spending-view {
+	opacity: 1;
+}
+
+@media (hover: none) {
+	.btr-spending-table .btr-spending-view {
+		opacity: 1;
+	}
 }

@@ -181,7 +181,7 @@ const openPurchases = async (state: State, entry: GroupTotal, isCreator: boolean
 
 	const total = purchases.reduce((sum, record) => sum + record.robux, 0)
 	const summary = html`<p class="btr-spend-purchases-total text-body-medium margin-none">
-		${purchasesText(purchases.length)}${state.selected ? ` in ${formatPeriod(state.selected)}` : ""},
+		${purchasesText(purchases.length)}${state.selected ? ` in ${formatPeriod(state.selected)}` : ""} ·
 	</p>`
 	summary.append(robuxAmount(total))
 
@@ -306,7 +306,7 @@ const listTable = (state: State, title: string, entries: GroupTotal[], isCreator
 	if (!entries.length) {
 		body.append(
 			html`<tr>
-				<td class="text-secondary" colspan="2">Nothing in this time</td>
+				<td class="text-secondary" colspan="2">No purchases in this period</td>
 			</tr>`,
 		)
 	}
@@ -317,7 +317,7 @@ const listTable = (state: State, title: string, entries: GroupTotal[], isCreator
 		const groupImages = new Map<number, HTMLImageElement>()
 
 		for (const entry of entries.slice(shown, shown + LIST_STEP)) {
-			const row = html`<tr>
+			const row = html`<tr class="btr-spending-row">
 				<td class="btr-spending-name">
 					<span class="btr-spending-icon"><img alt="" /></span>
 					<span class="btr-spending-name-text">
@@ -339,7 +339,12 @@ const listTable = (state: State, title: string, entries: GroupTotal[], isCreator
 				nameLink(entry.name, groupLink(entry, isCreator), "btr-spending-link"),
 			)
 			row.$req(".amount").append(robuxAmount(entry.robux))
-			row.$req(".btr-spending-view").$on("click", () => void openPurchases(state, entry, isCreator))
+			// The name links to its page; the rest of the row opens the purchases.
+			row.$on("click", (ev: MouseEvent) => {
+				if (!(ev.target as Element).closest("a")) {
+					void openPurchases(state, entry, isCreator)
+				}
+			})
 			body.append(row)
 		}
 
@@ -376,7 +381,7 @@ export const initSpendingBreakdown = (userId: number, signal: AbortSignal): void
 
 		const text = root.$req(".btr-spending-caption-text")
 		text.replaceChildren(
-			`${state.selected ? formatPeriod(state.selected) : "All time"}: ${purchasesText(total.count)}, `,
+			`${state.selected ? formatPeriod(state.selected) : "All time"}: ${purchasesText(total.count)} · `,
 			robuxAmount(total.robux),
 		)
 		root.$req<HTMLElement>(".btr-spending-clear").hidden = !state.selected

@@ -5,6 +5,7 @@ import { getJson } from "@/core/util"
 import { SETTINGS } from "@/feat/settings"
 import { toastArea } from "@/feat/toasts"
 import { UNFRIEND_ALERTS_KEY, type UnfriendAlert, type UnfriendAlerts } from "@/feat/activity/unfriendAlert"
+import { openActivity } from "@/feat/activity/open"
 
 // Taken out of storage as shown, and only by a visible tab, so no other tab shows it again.
 
@@ -64,7 +65,7 @@ const personRow = (alert: UnfriendAlert) => {
 }
 
 /** Exported so it can be shown with real people to check its look. */
-export const showUnfriendToast = (alerts: UnfriendAlert[]): HTMLElement | null => {
+export const showUnfriendToast = (alerts: UnfriendAlert[], ownUserId: number): HTMLElement | null => {
 	const shown = alerts.filter(isAlert)
 
 	if (!shown.length) {
@@ -99,9 +100,17 @@ export const showUnfriendToast = (alerts: UnfriendAlert[]): HTMLElement | null =
 	if (shown.length > MOST_SHOWN) {
 		list.append(
 			html`<span class="text-body-small content-muted btr-unfriend-more"
-				>and ${shown.length - MOST_SHOWN} more, in your Friend Log</span
+				>and ${shown.length - MOST_SHOWN} more, in your${" "}
+				<button type="button" class="btr-unfriend-log content-link text-body-small">
+					Friend Log
+				</button></span
 			>`,
 		)
+
+		toast.$req(".btr-unfriend-log").$on("click", () => {
+			leave(toast)
+			void openActivity(ownUserId, "You", () => false, { tab: "friends", isOwn: true })
+		})
 	}
 
 	const close = toast.$req(".btr-unfriend-close")
@@ -152,7 +161,7 @@ export const watchUnfriendAlerts = (ownUserId: Promise<number>): void => {
 			const userId = await ownUserId
 
 			if (userId > 0) {
-				showUnfriendToast(await takeAlerts(userId))
+				showUnfriendToast(await takeAlerts(userId), userId)
 			}
 		} finally {
 			checking = false

@@ -5,6 +5,7 @@ import {
 	allowance,
 	amountProblem,
 	askParentsToSend,
+	limitsText,
 	MIN_TRANSFER,
 	sendRobuxTransfer,
 	type Allowance,
@@ -258,13 +259,10 @@ export const openSendRobux = (me: number, recipientId: number): void => {
 			quick.append(chip)
 		}
 
-		const limitsText = html`<div
+		const limitsLine = html`<div
 			class="text-caption-medium content-muted margin-none text-align-x-center"
 		>
-			You can send up to ${formatRobux(limits.perTransfer)} Robux at a time,
-			${formatRobux(Math.max(0, limits.daily - data.sent.day))} more today and
-			${formatRobux(Math.max(0, limits.monthly - data.sent.month))} more this month.
-			${limits.parentBound ? "A parent has to approve each transfer." : ""}
+			${limitsText(allowed, limits.parentBound)}
 		</div>`
 
 		const problem = html`<div
@@ -305,14 +303,14 @@ export const openSendRobux = (me: number, recipientId: number): void => {
 			}
 		})
 
-		const content = [personRow(person), field, limitsText, problem]
-
-		if (allowed.max < MIN_TRANSFER) {
-			content.splice(1, 1)
-		}
-
-		show(content, [cancel, next])
-		check(allowed.max < MIN_TRANSFER)
+		// With nothing left to send, the limits line already says why.
+		show(
+			allowed.max < MIN_TRANSFER
+				? [personRow(person), limitsLine]
+				: [personRow(person), field, limitsLine, problem],
+			[cancel, next],
+		)
+		check()
 		input.focus()
 	}
 

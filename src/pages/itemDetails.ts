@@ -321,7 +321,7 @@ pageInit.itemdetails = () => {
 						const originalText = elem.textContent
 						const robux = parseInt(originalText.replace(/\D/g, ""), 10)
 
-						if (Number.isSafeInteger(robux)) {
+						if (Number.isSafeInteger(robux) && RobuxToCash.isEnabled()) {
 							const cash = RobuxToCash.convert(robux)
 
 							elem.append(html`<span class="btr-robuxToCash-big"> (${cash})</span>`)

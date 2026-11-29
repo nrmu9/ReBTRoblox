@@ -295,6 +295,29 @@ export const allowance = (limits: TransferLimits, sent: SentAmounts, balance: nu
 	return { max: Math.max(0, smallest.max), reason: smallest.reason }
 }
 
+const LIMIT_REASONS: Record<Allowance["reason"], string> = {
+	perTransfer: "the most for one transfer",
+	daily: "what's left of your daily limit",
+	monthly: "what's left of your monthly limit",
+	balance: "all the Robux you have",
+}
+
+const SPENT_LIMITS: Record<Allowance["reason"], string> = {
+	perTransfer: "You can't send Robux right now.",
+	daily: "You've reached your daily limit for sending Robux.",
+	monthly: "You've reached your monthly limit for sending Robux.",
+	balance: `You need at least ${MIN_TRANSFER} Robux to send any.`,
+}
+
+export const limitsText = (allowed: Allowance, parentBound: boolean): string => {
+	const text =
+		allowed.max < MIN_TRANSFER
+			? SPENT_LIMITS[allowed.reason]
+			: `You can send up to ${formatRobux(allowed.max)} Robux right now, ${LIMIT_REASONS[allowed.reason]}.`
+
+	return parentBound ? `${text} A parent has to approve each transfer.` : text
+}
+
 export const amountProblem = (amount: number | null, allowed: Allowance): string | null => {
 	if (amount === null || !Number.isSafeInteger(amount)) {
 		return "Enter a whole number of Robux."

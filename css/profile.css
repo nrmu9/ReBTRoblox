@@ -1105,6 +1105,16 @@ body[data-btr-blocked="them"] .user-profile-header .button-container::before {
 	list-style: none;
 }
 
+/* Hidden Experiences can be added after the empty note is drawn. */
+.btr-no-public-games,
+.btr-profile-games:has(+ .btr-profile-hidden-games) .btr-no-games {
+	display: none;
+}
+
+.btr-profile-games:has(+ .btr-profile-hidden-games) .btr-no-public-games {
+	display: inline;
+}
+
 html .btr-profile .btr-profile-hidden-games {
 	margin-bottom: 18px;
 

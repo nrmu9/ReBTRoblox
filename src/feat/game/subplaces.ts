@@ -92,7 +92,7 @@ const fillPane = (pane: HTMLElement, places: UniversePlace[], withSort: boolean)
 
 	if (withSort) {
 		const group = html`<div class="rbx-select-group select-group"></div>`
-		group.append(select)
+		group.append(select, html`<span class="icon-arrow icon-down-16x16"></span>`)
 		content.$req(".btr-store-controls").append(group)
 	}
 

@@ -64,6 +64,7 @@ const buildSection = (products: DevProduct[], universeId: number, signal: AbortS
 				/>
 				<div class="rbx-select-group select-group">
 					<select class="input-field rbx-select select-option" aria-label="Sort products"></select>
+					<span class="icon-arrow icon-down-16x16"></span>
 				</div>
 			</div>
 		</div>

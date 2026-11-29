@@ -539,3 +539,7 @@ body .btr-bundle-animations .btr-bundle-btn-alt {
 #recommendations-container .recommended-item .item-card-price > h4 {
 	padding: 0;
 }
+
+.btr-private-pass-note {
+	margin-top: 4px;
+}

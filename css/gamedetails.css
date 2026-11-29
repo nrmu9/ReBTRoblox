@@ -416,8 +416,19 @@ html body .btr-universe-box {
 	gap: 8px;
 }
 
-.btr-store-controls .btr-store-search {
+/* Drawn like Roblox's sort selects, which .input-field's fill would cover. */
+.btr-store-controls input.btr-store-search {
 	width: 200px;
+	padding-left: 8px;
+	background-color: transparent;
+}
+
+.btr-store-controls input.btr-store-search:not(:focus) {
+	border-color: var(--color-extended-gray-500);
+}
+
+.dark-theme .btr-store-controls input.btr-store-search:not(:focus) {
+	border-color: var(--color-extended-gray-700);
 }
 
 .btr-store-empty[hidden],

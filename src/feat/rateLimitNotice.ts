@@ -26,7 +26,17 @@ export const startRateLimitNotice = (): void => {
 		}
 
 		if (!note) {
-			note = html`<button type="button" class="btr-rate-limit-note" role="status"></button>`
+			note = html`<button
+				type="button"
+				class="btr-rate-limit-note relative clip group/interactable cursor-pointer bg-surface-100 stroke-muted stroke-standard radius-circle shadow-transient-high text-body-small content-default padding-x-medium padding-y-xsmall"
+				role="status"
+			>
+				<div
+					aria-hidden="true"
+					class="absolute inset-[0] transition-colors group-hover/interactable:bg-[var(--color-state-hover)] group-active/interactable:bg-[var(--color-state-press)]"
+				></div>
+				<span class="relative btr-rate-limit-text"></span>
+			</button>`
 			note.title =
 				"Roblox is limiting requests, so ReBTRoblox is waiting before it sends more. Click to hide"
 			note.$on("click", () => {
@@ -36,7 +46,7 @@ export const startRateLimitNotice = (): void => {
 			;(document.body ?? document.documentElement).append(note)
 		}
 
-		note.textContent = `Rate limited by Roblox · ${remaining(left)}`
+		note.$req(".btr-rate-limit-text").textContent = `Rate limited by Roblox · ${remaining(left)}`
 	}
 
 	onRateLimits((limits) => {

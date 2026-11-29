@@ -1391,13 +1391,14 @@ pageInit.profile = () => {
 
 				if (!experiences.length) {
 					content.replaceChildren(
-						html`<div class="section-content-off btr-section-content-off">
-							${
-								listedExperiences.length
-									? "Could not load their experiences"
-									: "This user has no experiences"
-							}
-						</div>`,
+						listedExperiences.length
+							? html`<div class="section-content-off btr-section-content-off">
+									Could not load their experiences
+								</div>`
+							: html`<div class="section-content-off btr-section-content-off">
+									<span class="btr-no-games">This user has no experiences</span
+									><span class="btr-no-public-games">No public experiences</span>
+								</div>`,
 					)
 					return
 				}
