@@ -807,6 +807,24 @@ export const settingsMarkup = () =>
 							require="true"
 							desc="Shows the Robux you've spent over time, and on each creator and experience, on the transactions page. Click a month or year to see only that time, or View purchases to see what you bought"
 						></toggle>
+						<toggle
+							label="Total Earned"
+							path="totalEarned"
+							require="true"
+							desc="Adds a button to the transactions page showing all the Robux you've earned from sales, payouts and rewards, and been sent, from your transaction history"
+						></toggle>
+						<toggle
+							label="Revenue Breakdown"
+							path="revenueBreakdown"
+							require="true"
+							desc="Adds a Revenue tab beside Spending on the transactions page, with your earnings over time and your sales by item, experience and buyer"
+						></toggle>
+						<toggle
+							label="Pending Robux Soon"
+							path="pendingSoon"
+							require="true"
+							desc="Under Pending Robux on the transactions page and your communities' revenue page, shows how many become available in the next 24 hours, worked out from how long Roblox held past sales"
+						></toggle>
 					</page>
 
 					<page

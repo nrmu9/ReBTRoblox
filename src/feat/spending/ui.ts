@@ -11,6 +11,8 @@ export const robuxAmount = (robux: number): HTMLElement =>
 export const purchasesText = (count: number): string =>
 	count === 1 ? "1 purchase" : `${formatNumber(count)} purchases`
 
+export const salesText = (count: number): string => (count === 1 ? "1 sale" : `${formatNumber(count)} sales`)
+
 export const formatMoney = (amount: number, currency: string): string => {
 	try {
 		return new Intl.NumberFormat(undefined, { style: "currency", currency }).format(amount)
@@ -143,4 +145,9 @@ export const onScanChange = (
 export const scanningText = (status: ScanStatus): string =>
 	status.purchases
 		? `Still reading your transaction history: ${purchasesText(status.purchases)} so far`
+		: "Reading your transaction history. This can take a few minutes the first time"
+
+export const earningsScanningText = (status: ScanStatus): string =>
+	status.sales
+		? `Still reading your transaction history: ${salesText(status.sales)} so far`
 		: "Reading your transaction history. This can take a few minutes the first time"

@@ -2,6 +2,8 @@ import { THROW_DEV_WARNING } from "@/core/env"
 import { html } from "@/core/html"
 import { pageInit } from "@/core/page"
 import { RobuxToCash } from "@/feat/robuxToCash"
+import { SETTINGS } from "@/feat/settings"
+import { initGroupPendingSoon } from "@/feat/spending/pendingSoon"
 import { modifyAngularTemplate } from "@/pages/common"
 
 pageInit.groupadmin = () => {
@@ -33,5 +35,11 @@ pageInit.groupadmin = () => {
 				)
 			}
 		})
+	}
+
+	const groupId = Number(new URLSearchParams(location.search).get("id"))
+
+	if (SETTINGS.get("transactions.pendingSoon") && Number.isSafeInteger(groupId) && groupId > 0) {
+		initGroupPendingSoon(groupId, new AbortController().signal)
 	}
 }

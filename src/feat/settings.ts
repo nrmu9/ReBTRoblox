@@ -171,6 +171,9 @@ export const DEFAULT_SETTINGS = {
 	transactions: {
 		totalSpent: { value: true },
 		spendingBreakdown: { value: true },
+		totalEarned: { value: true },
+		revenueBreakdown: { value: true },
+		pendingSoon: { value: true },
 	},
 	groups: {
 		enabled: { value: true },

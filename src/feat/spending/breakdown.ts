@@ -1,6 +1,7 @@
 import { watch } from "@/core/hook"
 import { html } from "@/core/html"
 import { backgroundScript } from "@/core/messaging"
+import { btrLocalStorage } from "@/core/storage"
 import { delay, formatNumber, getJson } from "@/core/util"
 import {
 	byYear,
@@ -9,26 +10,34 @@ import {
 	periodRange,
 	type GroupTotal,
 	type MonthTotal,
+	type ScanStatus,
 	type SpendRecord,
+	type Total,
 } from "@/feat/spending/data"
+import { kindLabel, type RevenueList } from "@/feat/spending/earnData"
 import {
+	earningsScanningText,
 	formatDay,
 	formatPeriod,
 	onScanChange,
 	openDialog,
 	purchasesText,
 	robuxAmount,
+	salesText,
 	scanningText,
 } from "@/feat/spending/ui"
-import type { ScanStatus } from "@/feat/spending/data"
 
 const LIST_STEP = 5
 const PURCHASE_STEP = 50
+const SIDE_KEY = "spendingSide"
 
 type Mode = "month" | "year"
+export type Side = "spending" | "revenue"
+type ListKind = "creator" | RevenueList
 
 interface State {
 	userId: number
+	side: Side
 	mode: Mode
 	year: number
 	/** The month ("2025-03") or year ("2025") the lists are showing, or null for all time. */
@@ -48,9 +57,19 @@ const THUMBNAIL_URLS = {
 		`https://thumbnails.roblox.com/v1/groups/icons?groupIds=${ids}&size=150x150&format=Png&isCircular=false`,
 	Game: (ids: string) =>
 		`https://thumbnails.roblox.com/v1/games/icons?universeIds=${ids}&size=50x50&format=Png&isCircular=false`,
+	Asset: (ids: string) =>
+		`https://thumbnails.roblox.com/v1/assets?assetIds=${ids}&size=150x150&format=Png&isCircular=false`,
+	GamePass: (ids: string) =>
+		`https://thumbnails.roblox.com/v1/game-passes?gamePassIds=${ids}&size=150x150&format=Png&isCircular=false`,
+	DeveloperProduct: (ids: string) =>
+		`https://thumbnails.roblox.com/v1/developer-products/icons?developerProductIds=${ids}&size=150x150&format=Png&isCircular=false`,
+	Bundle: (ids: string) =>
+		`https://thumbnails.roblox.com/v1/bundles/thumbnails?bundleIds=${ids}&size=150x150&format=Png&isCircular=false`,
 }
 
 type ThumbnailKind = keyof typeof THUMBNAIL_URLS
+
+const isThumbnailKind = (kind: string): kind is ThumbnailKind => Object.hasOwn(THUMBNAIL_URLS, kind)
 
 // Roblox answers Pending for a thumbnail it is still making, so those are retried.
 const THUMBNAIL_TRIES = 3
@@ -97,101 +116,152 @@ const loadThumbnails = async (kind: ThumbnailKind, images: Map<number, HTMLImage
 	}
 }
 
-const groupLink = (entry: GroupTotal, isCreator: boolean) =>
-	isCreator
-		? entry.type === "Group"
-			? `https://www.roblox.com/communities/${entry.id}`
-			: `https://www.roblox.com/users/${entry.id}/profile`
-		: entry.placeId
-			? `https://www.roblox.com/games/${entry.placeId}`
-			: null
-
 const ITEM_PAGES: Record<string, string> = {
 	GamePass: "game-pass",
 	Asset: "catalog",
 	Bundle: "bundles",
 }
 
-const itemLink = (record: SpendRecord) => {
-	const page = record.itemType && ITEM_PAGES[record.itemType]
-	return page && record.itemId ? `https://www.roblox.com/${page}/${record.itemId}` : null
+const itemPage = (type: string | undefined, id: number | undefined, placeId?: number) => {
+	const page = type && ITEM_PAGES[type]
+	return page && id
+		? `https://www.roblox.com/${page}/${id}`
+		: placeId
+			? `https://www.roblox.com/games/${placeId}`
+			: null
 }
+
+const profileLink = (type: "User" | "Group" | undefined, id: number) =>
+	type === "Group"
+		? `https://www.roblox.com/communities/${id}`
+		: `https://www.roblox.com/users/${id}/profile`
+
+const entryLink = (entry: GroupTotal, list: ListKind) =>
+	list === "creator" || list === "buyer"
+		? profileLink(entry.type, entry.id)
+		: list === "item"
+			? itemPage(entry.itemType, entry.id, entry.placeId)
+			: entry.placeId
+				? `https://www.roblox.com/games/${entry.placeId}`
+				: null
+
+/** Which thumbnail an entry shows, or null for none. */
+const thumbnailOf = (entry: GroupTotal, list: ListKind): ThumbnailKind | null =>
+	list === "creator" || list === "buyer"
+		? entry.type === "Group"
+			? "Group"
+			: "User"
+		: list === "item"
+			? entry.itemType && isThumbnailKind(entry.itemType)
+				? entry.itemType
+				: null
+			: "Game"
 
 const nameLink = (name: string, url: string | null, className: string) =>
 	url
 		? html`<a class="${className} text-link" href="${url}">${name}</a>`
 		: html`<span class="${className}">${name}</span>`
 
-const openPurchases = async (state: State, entry: GroupTotal, isCreator: boolean) => {
+const countText = (side: Side, count: number) =>
+	side === "revenue" ? salesText(count) : purchasesText(count)
+
+const loadRecords = (state: State, entry: GroupTotal, list: ListKind, from?: number, to?: number) =>
+	list === "creator" || state.side === "spending"
+		? backgroundScript.ask("spendingPurchases", {
+				userId: state.userId,
+				creator: list === "creator" ? entry.key : undefined,
+				universeId: list === "creator" ? undefined : entry.id,
+				from,
+				to,
+			})
+		: backgroundScript.ask("earningsRecords", { userId: state.userId, list, key: entry.key, from, to })
+
+// A sale of one item is named by its buyer, as the dialog's title already names the item.
+const namedByBuyer = (state: State, list: ListKind) => state.side === "revenue" && list === "item"
+
+const recordName = (record: SpendRecord, state: State, list: ListKind) => {
+	if (namedByBuyer(state, list)) {
+		const { creatorId, creatorType, creatorName } = record
+		return nameLink(
+			creatorName ?? "Unknown buyer",
+			creatorId && creatorType ? profileLink(creatorType, creatorId) : null,
+			"btr-spend-purchase-link",
+		)
+	}
+
+	return nameLink(
+		record.itemName ?? kindLabel(record.kind) ?? "Unknown item",
+		itemPage(record.itemType, record.itemId),
+		"btr-spend-purchase-link",
+	)
+}
+
+const recordDetail = (record: SpendRecord, state: State, list: ListKind) => {
+	const type = record.itemType ? itemTypeLabel(record.itemType) : ""
+	const parts =
+		state.side === "spending"
+			? [type, list === "creator" ? record.gameName : record.creatorName]
+			: list === "item"
+				? [record.gameName]
+				: [type, list === "buyer" ? record.gameName : record.creatorName]
+
+	return [...parts, formatDay(record.at)].filter(Boolean).join(" · ")
+}
+
+const openRecords = async (state: State, entry: GroupTotal, list: ListKind) => {
 	const range = state.selected ? periodRange(state.selected) : null
 	const dialog = openDialog(entry.name)
+	const noun = state.side === "revenue" ? "sales" : "purchases"
 
 	dialog.body.append(html`<p class="text-body-medium content-muted margin-none">Loading...</p>`)
 
-	const purchases = await backgroundScript.ask("spendingPurchases", {
-		userId: state.userId,
-		creator: isCreator ? entry.key : undefined,
-		universeId: isCreator ? undefined : entry.id,
-		from: range?.from,
-		to: range?.to,
-	})
+	const records = await loadRecords(state, entry, list, range?.from, range?.to)
 
-	if (!purchases) {
+	if (!records) {
 		dialog.body.replaceChildren(
-			html`<p class="text-body-medium content-system-alert margin-none">
-				Couldn't read your purchases
-			</p>`,
+			html`<p class="text-body-medium content-system-alert margin-none">Couldn't read your ${noun}</p>`,
 		)
 		return
 	}
 
-	const list = html`<ul class="btr-spend-purchases"></ul>`
+	const listElement = html`<ul class="btr-spend-purchases"></ul>`
 	const more = html`<button type="button" class="btn-control-sm btr-spend-more">Show more</button>`
 	let shown = 0
 
 	const showMore = () => {
-		for (const record of purchases.slice(shown, shown + PURCHASE_STEP)) {
+		for (const record of records.slice(shown, shown + PURCHASE_STEP)) {
 			const item = html`<li class="btr-spend-purchase">
 				<span class="btr-spend-purchase-text">
 					<span class="btr-spend-purchase-name text-body-medium"></span>
-					<span class="text-body-small content-muted"
-						>${[
-							record.itemType ? itemTypeLabel(record.itemType) : "",
-							isCreator ? record.gameName : record.creatorName,
-							formatDay(record.at),
-						]
-							.filter(Boolean)
-							.join(" · ")}</span
-					>
+					<span class="text-body-small content-muted">${recordDetail(record, state, list)}</span>
 				</span>
 			</li>`
-			item.$req(".btr-spend-purchase-name").append(
-				nameLink(record.itemName ?? "Unknown item", itemLink(record), "btr-spend-purchase-link"),
-			)
+			item.$req(".btr-spend-purchase-name").append(recordName(record, state, list))
 			item.append(robuxAmount(record.robux))
-			list.append(item)
+			listElement.append(item)
 		}
 
 		shown += PURCHASE_STEP
-		more.hidden = shown >= purchases.length
+		more.hidden = shown >= records.length
 	}
 
 	more.$on("click", showMore)
 	showMore()
 
-	const total = purchases.reduce((sum, record) => sum + record.robux, 0)
+	const total = records.reduce((sum, record) => sum + record.robux, 0)
 	const summary = html`<p class="btr-spend-purchases-total text-body-medium margin-none">
-		${purchasesText(purchases.length)}${state.selected ? ` in ${formatPeriod(state.selected)}` : ""} ·
+		${countText(state.side, records.length)}${state.selected ? ` in ${formatPeriod(state.selected)}` : ""}
+		·
 	</p>`
 	summary.append(robuxAmount(total))
 
-	dialog.body.replaceChildren(summary, list, more)
+	dialog.body.replaceChildren(summary, listElement, more)
 }
 
-const sectionMarkup = () =>
-	html`<div class="btr-spending">
+const sectionMarkup = (sides: readonly Side[]) => {
+	const root = html`<div class="btr-spending">
 		<div class="btr-spending-head">
-			<h2 class="btr-spending-title">Spending</h2>
+			<div class="btr-spending-tabs"></div>
 			<div class="btr-spending-controls">
 				<div class="btr-spending-modes" role="group" aria-label="Group by">
 					<button type="button" class="btr-spending-mode" data-mode="month">Months</button>
@@ -217,21 +287,43 @@ const sectionMarkup = () =>
 		<div class="btr-spending-lists"></div>
 	</div>`
 
+	const tabs = root.$req(".btr-spending-tabs")
+	const titles: Record<Side, string> = { spending: "Spending", revenue: "Revenue" }
+
+	if (sides.length > 1) {
+		tabs.setAttribute("role", "tablist")
+		tabs.append(
+			...sides.map((side) => {
+				const tab = html`<button type="button" role="tab" class="btr-spending-title btr-spending-tab">
+					${titles[side]}
+				</button>`
+				tab.dataset.side = side
+				return tab
+			}),
+		)
+	} else {
+		tabs.append(html`<h2 class="btr-spending-title">${titles[sides[0]]}</h2>`)
+	}
+
+	return root
+}
+
 const bar = (
+	state: State,
 	period: string,
 	label: string,
-	robux: number,
-	count: number,
+	total: Total,
 	max: number,
 	selected: string | null,
 ) => {
+	const count = state.side === "spending" ? `, ${purchasesText(total.count)}` : ""
 	const item = html`<button
 		type="button"
 		class="btr-spending-bar"
 		role="listitem"
-		title="${formatPeriod(period)}: ${formatNumber(robux)} Robux, ${purchasesText(count)}"
+		title="${formatPeriod(period)}: ${formatNumber(total.robux)} Robux${count}"
 	>
-		<span class="btr-spending-bar-value">${robux ? compact.format(robux) : ""}</span>
+		<span class="btr-spending-bar-value">${total.robux ? compact.format(total.robux) : ""}</span>
 		<span class="btr-spending-bar-track"><span class="btr-spending-bar-fill"></span></span>
 		<span class="btr-spending-bar-label">${label}</span>
 	</button>`
@@ -239,7 +331,7 @@ const bar = (
 	item.dataset.period = period
 	item.classList.toggle("btr-selected", selected === period)
 	item.classList.toggle("btr-dimmed", !!selected && selected !== period)
-	item.$req<HTMLElement>(".btr-spending-bar-fill").style.height = `${max ? (robux / max) * 100 : 0}%`
+	item.$req<HTMLElement>(".btr-spending-bar-fill").style.height = `${max ? (total.robux / max) * 100 : 0}%`
 	return item
 }
 
@@ -250,6 +342,10 @@ const renderChart = (root: HTMLElement, state: State) => {
 
 	for (const button of root.$findAll<HTMLElement>(".btr-spending-mode")) {
 		button.setAttribute("aria-pressed", String(button.dataset.mode === state.mode))
+	}
+
+	for (const tab of root.$findAll<HTMLElement>(".btr-spending-tab")) {
+		tab.setAttribute("aria-selected", String(tab.dataset.side === state.side))
 	}
 
 	const years = root.$req<HTMLElement>(".btr-spending-years")
@@ -264,10 +360,10 @@ const renderChart = (root: HTMLElement, state: State) => {
 		chart.replaceChildren(
 			...months.map((entry) =>
 				bar(
+					state,
 					entry.month,
 					formatPeriod(entry.month, true).split(" ")[0],
-					entry.robux,
-					entry.count,
+					entry,
 					max,
 					state.selected,
 				),
@@ -278,7 +374,7 @@ const renderChart = (root: HTMLElement, state: State) => {
 		const max = Math.max(0, ...yearTotals.map((entry) => entry.robux))
 		chart.replaceChildren(
 			...yearTotals.map((entry) =>
-				bar(String(entry.year), String(entry.year), entry.robux, entry.count, max, state.selected),
+				bar(state, String(entry.year), String(entry.year), entry, max, state.selected),
 			),
 		)
 	}
@@ -286,7 +382,8 @@ const renderChart = (root: HTMLElement, state: State) => {
 	chart.dataset.mode = state.mode
 }
 
-const listTable = (state: State, title: string, entries: GroupTotal[], isCreator: boolean) => {
+const listTable = (state: State, title: string, entries: GroupTotal[], list: ListKind) => {
+	const view = state.side === "revenue" ? "View sales" : "View purchases"
 	const table = html`<div class="btr-spending-list">
 		<table class="table btr-spending-table">
 			<tbody>
@@ -306,15 +403,15 @@ const listTable = (state: State, title: string, entries: GroupTotal[], isCreator
 	if (!entries.length) {
 		body.append(
 			html`<tr>
-				<td class="text-secondary" colspan="2">No purchases in this period</td>
+				<td class="text-secondary" colspan="2">
+					No ${state.side === "revenue" ? "sales" : "purchases"} in this period
+				</td>
 			</tr>`,
 		)
 	}
 
 	const showMore = () => {
-		const images = new Map<number, HTMLImageElement>()
-		const kind: ThumbnailKind = isCreator ? "User" : "Game"
-		const groupImages = new Map<number, HTMLImageElement>()
+		const images = new Map<ThumbnailKind, Map<number, HTMLImageElement>>()
 
 		for (const entry of entries.slice(shown, shown + LIST_STEP)) {
 			const row = html`<tr class="btr-spending-row">
@@ -322,27 +419,35 @@ const listTable = (state: State, title: string, entries: GroupTotal[], isCreator
 					<span class="btr-spending-icon"><img alt="" /></span>
 					<span class="btr-spending-name-text">
 						<span class="btr-spending-name-line"></span>
-						<span class="btr-spending-count text-secondary">${purchasesText(entry.count)}</span>
+						<span class="btr-spending-count text-secondary"
+							>${countText(state.side, entry.count)}</span
+						>
 					</span>
 					<button type="button" class="btn-link summary-view-details btr-spending-view">
-						View purchases
+						${view}
 					</button>
 				</td>
 				<td class="amount icon-robux-container"></td>
 			</tr>`
 
 			const image = row.$req<HTMLImageElement>(".btr-spending-icon img")
-			image.parentElement!.classList.toggle("btr-round", isCreator && entry.type === "User")
-			;(isCreator && entry.type === "Group" ? groupImages : images).set(entry.id, image)
+			const kind = thumbnailOf(entry, list)
+			image.parentElement!.classList.toggle("btr-round", kind === "User")
+
+			if (kind) {
+				const forKind = images.get(kind) ?? new Map<number, HTMLImageElement>()
+				forKind.set(entry.id, image)
+				images.set(kind, forKind)
+			}
 
 			row.$req(".btr-spending-name-line").append(
-				nameLink(entry.name, groupLink(entry, isCreator), "btr-spending-link"),
+				nameLink(entry.name, entryLink(entry, list), "btr-spending-link"),
 			)
 			row.$req(".amount").append(robuxAmount(entry.robux))
 			// The name links to its page; the rest of the row opens the purchases.
 			row.$on("click", (ev: MouseEvent) => {
 				if (!(ev.target as Element).closest("a")) {
-					void openPurchases(state, entry, isCreator)
+					void openRecords(state, entry, list)
 				}
 			})
 			body.append(row)
@@ -350,8 +455,10 @@ const listTable = (state: State, title: string, entries: GroupTotal[], isCreator
 
 		shown += LIST_STEP
 		more.hidden = shown >= entries.length
-		void loadThumbnails(kind, images)
-		void loadThumbnails("Group", groupImages)
+
+		for (const [kind, forKind] of images) {
+			void loadThumbnails(kind, forKind)
+		}
 	}
 
 	more.$on("click", showMore)
@@ -359,10 +466,62 @@ const listTable = (state: State, title: string, entries: GroupTotal[], isCreator
 	return table
 }
 
+const captionText = (state: State, total: Total, sales: number) => {
+	const period = state.selected ? formatPeriod(state.selected) : "All time"
+
+	if (state.side === "spending") {
+		return `${period}: ${purchasesText(total.count)} · `
+	}
+
+	const payouts = total.count - sales
+	const parts = [
+		sales || !payouts ? salesText(sales) : "",
+		payouts === 1 ? "1 payout" : payouts ? `${formatNumber(payouts)} payouts` : "",
+	]
+	return `${period}: ${parts.filter(Boolean).join(", ")} · `
+}
+
+interface Lists {
+	total: Total
+	sales: number
+	tables: [string, GroupTotal[], ListKind][]
+}
+
+const loadListData = async (state: State, from?: number, to?: number): Promise<Lists | null> => {
+	if (state.side === "spending") {
+		const groups = await backgroundScript.ask("spendingGroups", { userId: state.userId, from, to })
+		return groups
+			? {
+					total: groups.total,
+					sales: 0,
+					tables: [
+						["By creator", groups.creators, "creator"],
+						["By experience", groups.experiences, "experience"],
+					],
+				}
+			: null
+	}
+
+	const groups = await backgroundScript.ask("earningsGroups", { userId: state.userId, from, to })
+	return groups
+		? {
+				total: groups.total,
+				sales: groups.sales,
+				tables: [
+					["By item", groups.items, "item"],
+					["By experience", groups.experiences, "experience"],
+					["By buyer", groups.buyers, "buyer"],
+				],
+			}
+		: null
+}
+
 /** Roblox redraws the summary when filters change; the breakdown keeps what was picked. */
-export const initSpendingBreakdown = (userId: number, signal: AbortSignal): void => {
+export const initSpendingBreakdown = (userId: number, sides: readonly Side[], signal: AbortSignal): void => {
+	const remembered = btrLocalStorage.getItem<Side>(SIDE_KEY)
 	const state: State = {
 		userId,
+		side: remembered && sides.includes(remembered) ? remembered : sides[0],
 		mode: "month",
 		year: new Date().getFullYear(),
 		selected: null,
@@ -373,57 +532,56 @@ export const initSpendingBreakdown = (userId: number, signal: AbortSignal): void
 	let root: HTMLElement | null = null
 	// Answers to older questions are dropped, as picking months quickly asks many.
 	let listsAsked = 0
-
-	const renderCaption = (total: { robux: number; count: number }) => {
-		if (!root) {
-			return
-		}
-
-		const text = root.$req(".btr-spending-caption-text")
-		text.replaceChildren(
-			`${state.selected ? formatPeriod(state.selected) : "All time"}: ${purchasesText(total.count)} · `,
-			robuxAmount(total.robux),
-		)
-		root.$req<HTMLElement>(".btr-spending-clear").hidden = !state.selected
-	}
+	let summaryAsked = 0
 
 	const loadLists = async () => {
 		const asked = ++listsAsked
 		const range = state.selected ? periodRange(state.selected) : null
-		const groups = await backgroundScript.ask("spendingGroups", {
-			userId,
-			from: range?.from,
-			to: range?.to,
-		})
+		const lists = await loadListData(state, range?.from, range?.to)
 
-		if (asked !== listsAsked || !root || !groups) {
+		if (asked !== listsAsked || !root || !lists) {
 			return
 		}
 
-		renderCaption(groups.total)
-		root.$req(".btr-spending-lists").replaceChildren(
-			listTable(state, "By creator", groups.creators, true),
-			listTable(state, "By experience", groups.experiences, false),
+		const text = root.$req(".btr-spending-caption-text")
+		text.replaceChildren(captionText(state, lists.total, lists.sales), robuxAmount(lists.total.robux))
+		root.$req<HTMLElement>(".btr-spending-clear").hidden = !state.selected
+
+		const holder = root.$req<HTMLElement>(".btr-spending-lists")
+		holder.dataset.count = String(lists.tables.length)
+		holder.replaceChildren(
+			...lists.tables.map(([title, entries, list]) => listTable(state, title, entries, list)),
 		)
 	}
 
 	const renderNote = () => {
 		const note = root?.$req<HTMLElement>(".btr-spending-note")
+		const status = state.status
 
-		if (!note || !state.status) {
+		if (!note || !status) {
 			return
 		}
 
-		note.hidden = state.status.complete && !state.status.reachedLimit
-		note.textContent = !state.status.complete
-			? scanningText(state.status)
-			: "Roblox only lets your history be read so far back, so the oldest purchases may be missing"
+		const revenue = state.side === "revenue"
+		const complete = revenue ? status.earningsComplete : status.complete
+		const reachedLimit = revenue ? status.earningsReachedLimit : status.reachedLimit
+
+		note.hidden = complete && !reachedLimit
+		note.textContent = !complete
+			? revenue
+				? earningsScanningText(status)
+				: scanningText(status)
+			: `Roblox only lets your history be read so far back, so the oldest ${revenue ? "sales" : "purchases"} may be missing`
 	}
 
 	const load = async () => {
-		const summary = await backgroundScript.ask("spendingSummary", userId)
+		const asked = ++summaryAsked
+		const summary =
+			state.side === "revenue"
+				? await backgroundScript.ask("earningsSummary", userId)
+				: await backgroundScript.ask("spendingSummary", userId)
 
-		if (!summary || signal.aborted) {
+		if (!summary || signal.aborted || asked !== summaryAsked) {
 			return
 		}
 
@@ -446,6 +604,21 @@ export const initSpendingBreakdown = (userId: number, signal: AbortSignal): void
 		}
 	}
 
+	const switchTo = (side: Side) => {
+		if (side === state.side || !root) {
+			return
+		}
+
+		state.side = side
+		state.selected = null
+		state.months = []
+		btrLocalStorage.setItem(SIDE_KEY, side)
+		renderChart(root, state)
+		root.$req(".btr-spending-lists").replaceChildren()
+		root.$req(".btr-spending-caption-text").replaceChildren()
+		void load()
+	}
+
 	const attach = (summaryTable: Element) => {
 		const holder = summaryTable.parentElement
 
@@ -453,9 +626,12 @@ export const initSpendingBreakdown = (userId: number, signal: AbortSignal): void
 			return
 		}
 
-		root = sectionMarkup()
+		root = sectionMarkup(sides)
 		holder.append(root)
 
+		root.$on("click", ".btr-spending-tab", (ev: Event) => {
+			switchTo((ev.currentTarget as HTMLElement).dataset.side as Side)
+		})
 		root.$on("click", ".btr-spending-mode", (ev: Event) => {
 			const mode = (ev.currentTarget as HTMLElement).dataset.mode as Mode
 			if (mode !== state.mode) {

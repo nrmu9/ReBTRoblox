@@ -396,3 +396,45 @@
 		opacity: 1;
 	}
 }
+
+.btr-total-spent + .btr-total-earned {
+	margin-left: 8px;
+}
+
+.dropdown-container .btr-total-earned {
+	align-self: flex-end;
+	height: 38px;
+}
+
+.dropdown-container .btr-total-earned:not(.btr-total-spent + *) {
+	margin-left: auto;
+}
+
+.btr-spending-tabs {
+	flex: 1;
+	display: flex;
+	align-items: baseline;
+	gap: 20px;
+}
+
+.btr-spending-tab {
+	flex: none;
+	border: 0;
+	background: none;
+	color: inherit;
+	cursor: pointer;
+	opacity: 0.5;
+}
+
+.btr-spending-tab:hover {
+	opacity: 0.8;
+}
+
+.btr-spending-tab[aria-selected="true"] {
+	opacity: 1;
+	cursor: default;
+}
+
+.btr-spending-lists[data-count="3"] {
+	grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+}

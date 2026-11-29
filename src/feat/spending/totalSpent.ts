@@ -36,7 +36,7 @@ const getPrices = async (): Promise<RobuxPrices | null> => {
 	return prices
 }
 
-const row = (label: string, detail: string, amount: Node | string) => {
+export const row = (label: string, detail: string, amount: Node | string) => {
 	const item = html`<li class="btr-spend-row">
 		<span class="btr-spend-row-label text-body-medium">${label}</span>
 		<span class="btr-spend-row-detail text-body-small content-muted">${detail}</span>
@@ -46,7 +46,7 @@ const row = (label: string, detail: string, amount: Node | string) => {
 	return item
 }
 
-const section = (title: string, rows: HTMLElement[], empty: string) => {
+export const section = (title: string, rows: HTMLElement[], empty: string) => {
 	const part = html`<section class="flex flex-col gap-small">
 		<h3 class="text-title-medium margin-none">${title}</h3>
 		<ul class="btr-spend-rows"></ul>
@@ -63,7 +63,7 @@ const section = (title: string, rows: HTMLElement[], empty: string) => {
 	return part
 }
 
-const stat = (label: string, value: Node | string, note: string) => {
+export const stat = (label: string, value: Node | string, note: string) => {
 	const card = html`<div
 		class="btr-spend-stat bg-shift-100 radius-medium padding-medium flex flex-col gap-xsmall"
 	>

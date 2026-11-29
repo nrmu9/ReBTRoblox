@@ -1,3 +1,5 @@
+import type { EarnKind } from "@/feat/spending/earnData"
+
 // No browser APIs here, so it can be unit tested on its own.
 
 /** Roblox's transaction type names; only Purchase is spending, the rest feed Total Spent. */
@@ -8,7 +10,7 @@ export interface SpendRecord {
 	userId: number
 	/** Roblox's purchase token, or the transaction's hash when it has none. */
 	id: string
-	kind: SpendKind
+	kind: SpendKind | EarnKind
 	/** Epoch ms. */
 	at: number
 	/** Robux spent, or for bought and Premium Robux, received. Never negative. */
@@ -35,6 +37,10 @@ export interface ScanStatus {
 	/** Roblox stopped paging before the end of your history. */
 	reachedLimit: boolean
 	purchases: number
+	/** The same for what you earned. */
+	earningsComplete: boolean
+	earningsReachedLimit: boolean
+	sales: number
 	at: number
 }
 
@@ -178,10 +184,11 @@ export interface GroupTotal extends Total {
 	type?: "User" | "Group"
 	name: string
 	placeId?: number
+	itemType?: string
 	last: number
 }
 
-const group = (
+export const groupBy = (
 	records: readonly SpendRecord[],
 	describe: (record: SpendRecord) => Omit<GroupTotal, "robux" | "count" | "last"> | null,
 ): GroupTotal[] => {
@@ -207,7 +214,7 @@ const group = (
 export const creatorKey = (type: string, id: number): string => `${type}:${id}`
 
 export const byCreator = (records: readonly SpendRecord[]): GroupTotal[] =>
-	group(records, (record) =>
+	groupBy(records, (record) =>
 		record.creatorId && record.creatorType
 			? {
 					key: creatorKey(record.creatorType, record.creatorId),
@@ -219,7 +226,7 @@ export const byCreator = (records: readonly SpendRecord[]): GroupTotal[] =>
 	)
 
 export const byExperience = (records: readonly SpendRecord[]): GroupTotal[] =>
-	group(records, (record) =>
+	groupBy(records, (record) =>
 		record.universeId
 			? {
 					key: String(record.universeId),

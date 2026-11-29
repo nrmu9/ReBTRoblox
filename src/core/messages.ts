@@ -147,6 +147,30 @@ export interface BackgroundMessages {
 		data: { userId: number; universeId: number }
 		answer: (Total & { last: number | null; complete: boolean }) | null
 	}
+	earningsRefresh: { data: number; answer: Nothing | null }
+	earningsSummary: { data: number; answer: import("@/feat/spending/earnings").EarningsSummary | null }
+	earningsGroups: {
+		data: { userId: number; from?: number | undefined; to?: number | undefined }
+		answer: import("@/feat/spending/earnings").EarningsGroups | null
+	}
+	/** Newest first; key is the entry's key in that list. */
+	earningsRecords: {
+		data: {
+			userId: number
+			list: import("@/feat/spending/earnData").RevenueList
+			key: string
+			from?: number | undefined
+			to?: number | undefined
+		}
+		answer: SpendRecord[] | null
+	}
+	/** refresh reads the newest sales again if they weren't read in the last few minutes. */
+	earningsPending: {
+		data: { userId: number; refresh: boolean }
+		answer: import("@/feat/spending/earnings").PendingAnswer | null
+	}
+	/** By community id; null when its sales can't be read. */
+	groupPending: { data: number; answer: import("@/feat/spending/earnData").PendingSoon | null }
 
 	/** RobloxApi calls only the background can make. */
 	[call: `RobloxApi.${string}`]: {

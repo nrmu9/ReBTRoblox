@@ -1,0 +1,276 @@
+import { IS_BACKGROUND_PAGE } from "@/core/env"
+import { contentScript } from "@/core/messaging"
+import { delay } from "@/core/util"
+import {
+	byMonth,
+	inRange,
+	type GroupTotal,
+	type ScanStatus,
+	totalOf,
+	type SpendRecord,
+	type Total,
+} from "@/feat/spending/data"
+import {
+	byBuyer,
+	byItem,
+	bySaleExperience,
+	bySource,
+	EARN_SOURCES,
+	holdFrom,
+	isEarned,
+	isIn,
+	isReceived,
+	isSale,
+	mergeHold,
+	PENDING_KINDS,
+	pendingSoon,
+	readPendingPage,
+	type EarnKind,
+	type Hold,
+	type PendingPage,
+	type PendingSoon,
+	type SourceTotal,
+} from "@/feat/spending/earnData"
+import { announce, answer, earnKindsOf, fetchPage, getScanStatus, refreshKind } from "@/feat/spending/scan"
+import { getPendingState, getRecords, setPendingState } from "@/feat/spending/store"
+import { SETTINGS } from "@/feat/settings"
+
+export interface EarningsSummary {
+	status: ScanStatus
+	earned: Total
+	received: Total
+	sources: SourceTotal[]
+	receivedSources: SourceTotal[]
+	months: ReturnType<typeof byMonth>
+	since: number | null
+	sales: number
+}
+
+export interface EarningsGroups {
+	total: Total
+	sales: number
+	items: GroupTotal[]
+	experiences: GroupTotal[]
+	buyers: GroupTotal[]
+}
+
+export interface PendingAnswer extends PendingSoon {
+	/** When the pending sales were last read, or 0 if never. */
+	checkedAt: number
+	checking: boolean
+}
+
+const earnedOf = async (userId: number) => (await getRecords(userId)).filter(isEarned)
+
+const summaryOf = async (userId: number): Promise<EarningsSummary> => {
+	const records = await getRecords(userId)
+	const earned = records.filter(isEarned)
+	const received = records.filter(isReceived)
+
+	return {
+		status: await getScanStatus(userId),
+		earned: totalOf(earned),
+		received: totalOf(received),
+		sources: bySource(earned),
+		receivedSources: bySource(received),
+		months: byMonth(earned),
+		since: earned[0]?.at ?? null,
+		sales: earned.filter(isSale).length,
+	}
+}
+
+const groupsOf = async (userId: number, from?: number, to?: number): Promise<EarningsGroups> => {
+	const shown = inRange(await earnedOf(userId), from, to)
+
+	return {
+		total: totalOf(shown),
+		sales: shown.filter(isSale).length,
+		items: byItem(shown),
+		experiences: bySaleExperience(shown),
+		buyers: byBuyer(shown),
+	}
+}
+
+// Pending sales are the newest, so reading stops this many pages after the last one.
+const PAGES_PAST_PENDING = 2
+const MAX_PENDING_PAGES = 500
+const PENDING_GAP = 1e3
+const PENDING_REFRESH = 10 * 60e3
+
+// The economy host, as RoValra does, so this doesn't wait behind the history scan's rate limit.
+const pendingUrl = (owner: "users" | "groups", id: number, kind: EarnKind, cursor: string) =>
+	`https://economy.roblox.com/v2/${owner}/${id}/transactions?limit=100&transactionType=${EARN_SOURCES[kind].type}${owner === "users" ? "&itemPricingType=PaidAndLimited" : ""}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`
+
+/** The pending ones of each kind and the newest released ones; null if Roblox refused. */
+const readPending = async (
+	owner: "users" | "groups",
+	id: number,
+	kinds: readonly EarnKind[],
+): Promise<PendingPage | null> => {
+	const result: PendingPage = { pending: [], seen: [] }
+	const readAt = Date.now()
+
+	for (const kind of kinds) {
+		let cursor = ""
+		let quiet = 0
+
+		for (let pages = 0; pages < MAX_PENDING_PAGES; pages++) {
+			if (pages > 0) {
+				await delay(PENDING_GAP)
+			}
+
+			const page = await fetchPage(pendingUrl(owner, id, kind, cursor))
+
+			if (page.type === "end") {
+				break
+			}
+
+			if (page.type !== "page") {
+				return null
+			}
+
+			const read = readPendingPage(page.data, kind, readAt)
+			result.pending.push(...read.pending)
+			result.seen.push(...read.seen)
+			quiet = read.pending.length ? 0 : quiet + 1
+
+			if (!page.next || quiet >= PAGES_PAST_PENDING) {
+				break
+			}
+
+			cursor = page.next
+		}
+	}
+
+	return result
+}
+
+const userRuns = new Map<number, Promise<void>>()
+
+const checkUserPending = (userId: number): void => {
+	if (userRuns.has(userId)) {
+		return
+	}
+
+	const run = (async () => {
+		const state = await getPendingState(userId)
+
+		if (Date.now() - state.checkedAt < PENDING_REFRESH) {
+			return
+		}
+
+		const had = await earnKindsOf(userId)
+
+		if (!had) {
+			return
+		}
+
+		const kinds = PENDING_KINDS.filter((kind) => had.includes(kind))
+		const read = kinds.length ? await readPending("users", userId, kinds) : { pending: [], seen: [] }
+
+		if (read) {
+			await setPendingState(userId, {
+				checkedAt: Date.now(),
+				hold: mergeHold(state.hold, holdFrom(read.seen)),
+				pending: read.pending,
+			})
+		}
+	})()
+		.catch((err) => console.error(err))
+		.finally(() => {
+			userRuns.delete(userId)
+			void announce(userId)
+		})
+
+	userRuns.set(userId, run)
+}
+
+const userPending = async (userId: number, refresh: boolean): Promise<PendingAnswer> => {
+	if (refresh) {
+		checkUserPending(userId)
+	}
+
+	const state = await getPendingState(userId)
+
+	return {
+		...pendingSoon(state.pending, state.hold, Date.now()),
+		checkedAt: state.checkedAt,
+		checking: userRuns.has(userId),
+	}
+}
+
+interface GroupPending {
+	checkedAt: number
+	hold: Hold | null
+	page: PendingPage
+}
+
+// Communities are read only while their revenue page is open, so this lives as long as the background.
+const groupCache = new Map<number, GroupPending>()
+const groupRuns = new Map<number, Promise<GroupPending | null>>()
+
+const groupPending = async (groupId: number): Promise<PendingSoon | null> => {
+	let cached = groupCache.get(groupId)
+
+	if (!cached || Date.now() - cached.checkedAt >= PENDING_REFRESH) {
+		let run = groupRuns.get(groupId)
+
+		if (!run) {
+			run = readPending("groups", groupId, ["Sale"])
+				.then((page) => {
+					if (!page) {
+						return null
+					}
+
+					const entry = {
+						checkedAt: Date.now(),
+						hold: mergeHold(groupCache.get(groupId)?.hold, holdFrom(page.seen)),
+						page,
+					}
+					groupCache.set(groupId, entry)
+					return entry
+				})
+				.finally(() => groupRuns.delete(groupId))
+			groupRuns.set(groupId, run)
+		}
+
+		cached = (await run) ?? undefined
+	}
+
+	return cached ? pendingSoon(cached.page.pending, cached.hold, Date.now()) : null
+}
+
+if (IS_BACKGROUND_PAGE) {
+	contentScript.listenAll({
+		earningsRefresh(userId, respond) {
+			answer(
+				SETTINGS.get("transactions.totalEarned") || SETTINGS.get("transactions.revenueBreakdown")
+					? refreshKind(userId, "Sale")
+					: Promise.resolve(),
+				respond,
+			)
+		},
+		earningsSummary(userId, respond) {
+			answer(summaryOf(userId), respond)
+		},
+		earningsGroups({ userId, from, to }, respond) {
+			answer(groupsOf(userId, from, to), respond)
+		},
+		earningsRecords({ userId, list, key, from, to }, respond) {
+			answer(
+				earnedOf(userId).then((records: SpendRecord[]) =>
+					inRange(records, from, to)
+						.filter((record) => isIn(record, list, key))
+						.toReversed(),
+				),
+				respond,
+			)
+		},
+		earningsPending({ userId, refresh }, respond) {
+			answer(userPending(userId, refresh), respond)
+		},
+		groupPending(groupId, respond) {
+			answer<PendingSoon | null>(groupPending(groupId), respond)
+		},
+	})
+}

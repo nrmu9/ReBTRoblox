@@ -1,4 +1,7 @@
 import type { SpendKind, SpendRecord } from "@/feat/spending/data"
+import type { EarnKind, Hold, PendingEntry } from "@/feat/spending/earnData"
+
+export type ScanKind = SpendKind | EarnKind
 
 // IndexedDB, as a heavy spender's thousands of purchases outgrow extension storage.
 
@@ -65,9 +68,9 @@ const committed = (tx: IDBTransaction): Promise<void> =>
 		tx.onabort = () => reject(tx.error)
 	})
 
-const scanKey = (userId: number, kind: SpendKind) => `${userId}:${kind}`
+const scanKey = (userId: number, kind: ScanKind | "pending") => `${userId}:${kind}`
 
-export const getScanState = async (userId: number, kind: SpendKind): Promise<ScanState> => {
+export const getScanState = async (userId: number, kind: ScanKind): Promise<ScanState> => {
 	const db = await openDb()
 	const state = await done<ScanState | undefined>(
 		db.transaction("scans").objectStore("scans").get(scanKey(userId, kind)),
@@ -75,10 +78,33 @@ export const getScanState = async (userId: number, kind: SpendKind): Promise<Sca
 	return { ...newScanState(), ...state }
 }
 
-export const setScanState = async (userId: number, kind: SpendKind, state: ScanState): Promise<void> => {
+export const setScanState = async (userId: number, kind: ScanKind, state: ScanState): Promise<void> => {
 	const db = await openDb()
 	const tx = db.transaction("scans", "readwrite")
 	tx.objectStore("scans").put(state, scanKey(userId, kind))
+	await committed(tx)
+}
+
+export interface PendingState {
+	/** When pending sales were last read through. */
+	checkedAt: number
+	hold: Hold | null
+	/** What was still pending then. */
+	pending: PendingEntry[]
+}
+
+export const getPendingState = async (userId: number): Promise<PendingState> => {
+	const db = await openDb()
+	const state = await done<PendingState | undefined>(
+		db.transaction("scans").objectStore("scans").get(scanKey(userId, "pending")),
+	)
+	return { checkedAt: 0, hold: null, pending: [], ...state }
+}
+
+export const setPendingState = async (userId: number, state: PendingState): Promise<void> => {
+	const db = await openDb()
+	const tx = db.transaction("scans", "readwrite")
+	tx.objectStore("scans").put(state, scanKey(userId, "pending"))
 	await committed(tx)
 }
 

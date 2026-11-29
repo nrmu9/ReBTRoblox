@@ -18,12 +18,28 @@ import {
 	type SpendKind,
 	type SpendRecord,
 } from "@/feat/spending/data"
-import { getRecords, getScanState, putRecords, setScanState, type ScanState } from "@/feat/spending/store"
+import {
+	EARN_SOURCES,
+	isEarnKind,
+	parseEarnTypes,
+	parseEarning,
+	type EarnKind,
+} from "@/feat/spending/earnData"
+import {
+	getRecords,
+	getScanState,
+	putRecords,
+	setScanState,
+	type ScanKind,
+	type ScanState,
+} from "@/feat/spending/store"
 import { SETTINGS } from "@/feat/settings"
 
 // Runs in the background, so it goes on with no Roblox tab open and only once at a time.
 
 const SPENDING_SETTINGS = ["transactions.totalSpent", "transactions.spendingBreakdown"] as const
+// Pending Robux alone reads only the newest sales, in earnings.ts.
+const EARNING_SETTINGS = ["transactions.totalEarned", "transactions.revenueBreakdown"] as const
 
 const PAGE_SIZE = 100
 // Paging fast would hit Roblox's rate limits for the whole extension.
@@ -45,13 +61,27 @@ const ERRORS_PER_RUN = 5
 const FAILED_RUNS = 3
 // Roblox's error code for paging further back than it allows.
 const PAST_PAGING_LIMIT = 29
+// Which kinds of earnings a history has changes rarely.
+const TYPES_EVERY = 60 * 60e3
 
 const isSpendingEnabled = (): boolean =>
 	SPENDING_SETTINGS.some((path) => SETTINGS.get(path)) ||
 	(SETTINGS.get("gamedetails.enabled") && SETTINGS.get("gamedetails.totalSpent"))
 
-const historyUrl = (userId: number, kind: SpendKind, cursor: string) =>
-	`https://apis.roblox.com/transaction-records/v1/users/${userId}/transactions?limit=${PAGE_SIZE}&transactionType=${kind}&itemPricingType=PaidAndLimited${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`
+export const isEarningEnabled = (): boolean => EARNING_SETTINGS.some((path) => SETTINGS.get(path))
+
+const isKindEnabled = (kind: ScanKind): boolean =>
+	isEarnKind(kind) ? isEarningEnabled() : isSpendingEnabled()
+
+const isScanEnabled = (): boolean => isSpendingEnabled() || isEarningEnabled()
+
+const typeOf = (kind: ScanKind): string => (isEarnKind(kind) ? EARN_SOURCES[kind].type : kind)
+
+const historyUrl = (userId: number, kind: ScanKind, cursor: string) =>
+	`https://apis.roblox.com/transaction-records/v1/users/${userId}/transactions?limit=${PAGE_SIZE}&transactionType=${typeOf(kind)}&itemPricingType=PaidAndLimited${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`
+
+const parseOf = (raw: unknown, kind: ScanKind, userId: number): SpendRecord | null =>
+	isEarnKind(kind) ? parseEarning(raw, kind, userId) : parseTransaction(raw, kind, userId)
 
 type PageResult =
 	| { type: "page"; data: unknown[]; next: string | null }
@@ -59,8 +89,8 @@ type PageResult =
 	| { type: "serverError" }
 	| { type: "failed" }
 
-const fetchPage = async (userId: number, kind: SpendKind, cursor: string): Promise<PageResult> => {
-	const res = await fetch(historyUrl(userId, kind, cursor), { credentials: "include" }).catch(() => null)
+export const fetchPage = async (url: string): Promise<PageResult> => {
+	const res = await fetch(url, { credentials: "include" }).catch(() => null)
 
 	if (!res) {
 		return { type: "failed" }
@@ -87,11 +117,39 @@ const fetchPage = async (userId: number, kind: SpendKind, cursor: string): Promi
 	}
 }
 
+let earnTypes: { userId: number; at: number; kinds: EarnKind[] } | null = null
+
+/** The kinds of earnings the history has at all, so the rest cost no requests; null if unknown. */
+export const earnKindsOf = async (userId: number): Promise<EarnKind[] | null> => {
+	if (earnTypes?.userId === userId && Date.now() - earnTypes.at < TYPES_EVERY) {
+		return earnTypes.kinds
+	}
+
+	const kinds = parseEarnTypes(
+		await getJson(`https://apis.roblox.com/transaction-records/v1/users/${userId}/transaction-types`),
+	)
+
+	if (kinds) {
+		earnTypes = { userId, at: Date.now(), kinds }
+	}
+
+	return kinds ?? (earnTypes?.userId === userId ? earnTypes.kinds : null)
+}
+
 let scanningUser: number | null = null
 
 const statusOf = async (userId: number): Promise<ScanStatus> => {
 	const purchases = await getScanState(userId, "Purchase")
 	const records = await getRecords(userId)
+	const earnKinds = earnTypes?.userId === userId ? earnTypes.kinds : null
+	let earningsComplete = earnKinds !== null
+	let earningsReachedLimit = false
+
+	for (const kind of earnKinds ?? []) {
+		const state = await getScanState(userId, kind)
+		earningsComplete &&= state.complete
+		earningsReachedLimit ||= state.reachedLimit
+	}
 
 	return {
 		userId,
@@ -99,14 +157,25 @@ const statusOf = async (userId: number): Promise<ScanStatus> => {
 		complete: purchases.complete,
 		reachedLimit: purchases.reachedLimit,
 		purchases: records.filter((record) => record.kind === "Purchase").length,
+		earningsComplete,
+		earningsReachedLimit,
+		sales: records.filter((record) => record.kind === "Sale").length,
 		at: Date.now(),
 	}
 }
 
-// Also keeps Chrome's background alive: it stops after 30 seconds with no extension calls.
-const announce = async (userId: number) => STORAGE.set({ [SCAN_STATUS_KEY]: await statusOf(userId) })
+export const getScanStatus = async (userId: number): Promise<ScanStatus> => {
+	if (isEarningEnabled()) {
+		await earnKindsOf(userId)
+	}
 
-const scanKind = async (userId: number, kind: SpendKind): Promise<void> => {
+	return statusOf(userId)
+}
+
+// Also keeps Chrome's background alive: it stops after 30 seconds with no extension calls.
+export const announce = async (userId: number) => STORAGE.set({ [SCAN_STATUS_KEY]: await statusOf(userId) })
+
+const scanKind = async (userId: number, kind: ScanKind): Promise<void> => {
 	const state = await getScanState(userId, kind)
 	const startedAt = state.cursor
 	const catchingUp = state.cursor !== null ? state.catchingUp : state.complete
@@ -117,8 +186,8 @@ const scanKind = async (userId: number, kind: SpendKind): Promise<void> => {
 	const finish = (changes: Partial<ScanState> = {}) =>
 		save({ cursor: null, catchingUp: false, checkedAt: Date.now(), failedRuns: 0, ...changes })
 
-	while (isSpendingEnabled()) {
-		const page = await fetchPage(userId, kind, cursor)
+	while (isKindEnabled(kind)) {
+		const page = await fetchPage(historyUrl(userId, kind, cursor))
 
 		if (page.type === "failed") {
 			// Signed out, or Roblox refused: tried again a little later.
@@ -152,7 +221,7 @@ const scanKind = async (userId: number, kind: SpendKind): Promise<void> => {
 
 		errors = 0
 		const records = page.data
-			.map((raw) => parseTransaction(raw, kind, userId))
+			.map((raw) => parseOf(raw, kind, userId))
 			.filter((record): record is SpendRecord => !!record)
 		const known = await putRecords(records)
 		const more = !!page.next && !(catchingUp && known > 0)
@@ -164,7 +233,7 @@ const scanKind = async (userId: number, kind: SpendKind): Promise<void> => {
 			await finish(page.next ? {} : { complete: true })
 		}
 
-		if (kind === "Purchase") {
+		if (kind === "Purchase" || kind === "Sale") {
 			await announce(userId)
 		}
 
@@ -182,18 +251,25 @@ let lastUserId: number | null = null
 let signedOutAt = 0
 let running: Promise<void> | null = null
 // Kinds a page asked to check now, rather than when they're next due.
-const wanted = new Set<SpendKind>()
+const wanted = new Set<ScanKind>()
+
+const checkEvery = (kind: ScanKind): number =>
+	isEarnKind(kind) ? EARN_SOURCES[kind].checkEvery : CHECK_EVERY[kind]
 
 // checkedAt only changes when a run ends, so one cut short by the background resumes at once.
-const isDue = (state: ScanState, kind: SpendKind) =>
+const isDue = (state: ScanState, kind: ScanKind) =>
 	wanted.has(kind) ||
 	Date.now() - state.checkedAt >=
-		(state.cursor !== null || !state.complete ? RETRY_AFTER : CHECK_EVERY[kind])
+		(state.cursor !== null || !state.complete ? RETRY_AFTER : checkEvery(kind))
 
-const dueKinds = async (userId: number): Promise<SpendKind[]> => {
-	const due: SpendKind[] = []
+const dueKinds = async (userId: number): Promise<ScanKind[]> => {
+	const due: ScanKind[] = []
+	const kinds: ScanKind[] = [
+		...(isSpendingEnabled() ? SPEND_KINDS : []),
+		...(isEarningEnabled() ? ((await earnKindsOf(userId)) ?? []) : []),
+	]
 
-	for (const kind of SPEND_KINDS) {
+	for (const kind of kinds) {
 		if (isDue(await getScanState(userId, kind), kind)) {
 			due.push(kind)
 		}
@@ -228,8 +304,8 @@ const scanAll = async () => {
 		for (const kind of await dueKinds(userId)) {
 			wanted.delete(kind)
 
-			if (!isSpendingEnabled()) {
-				break
+			if (!isKindEnabled(kind)) {
+				continue
 			}
 
 			await scanKind(userId, kind)
@@ -241,7 +317,7 @@ const scanAll = async () => {
 }
 
 const runScan = (): void => {
-	if (!running && isSpendingEnabled()) {
+	if (!running && isScanEnabled()) {
 		running = scanAll()
 			.catch((err) => console.error(err))
 			.finally(() => {
@@ -250,8 +326,9 @@ const runScan = (): void => {
 	}
 }
 
-const refresh = async (userId: number) => {
-	const state = await getScanState(userId, "Purchase")
+/** Checks a kind now, if it wasn't checked within the last minute. */
+export const refreshKind = async (userId: number, kind: ScanKind) => {
+	const state = await getScanState(userId, kind)
 
 	// A page signed in as someone else: the scan asks who it is again.
 	if (userId !== lastUserId) {
@@ -260,7 +337,7 @@ const refresh = async (userId: number) => {
 	}
 
 	if (Date.now() - state.checkedAt >= REFRESH_AFTER) {
-		wanted.add("Purchase")
+		wanted.add(kind)
 		runScan()
 	}
 }
@@ -284,7 +361,7 @@ const summaryOf = async (userId: number): Promise<SpendingSummary> => {
 	const purchases = records.filter((record) => record.kind === "Purchase")
 
 	return {
-		status: await statusOf(userId),
+		status: await getScanStatus(userId),
 		spent: totalOf(purchases),
 		trades: totalOf(records.filter((record) => record.kind === "TradeRobux")),
 		types: byItemType(purchases),
@@ -303,29 +380,34 @@ const isFrom = (record: SpendRecord, creator: string | undefined, universeId: nu
 			creatorKey(record.creatorType, record.creatorId) === creator)) &&
 	(!universeId || record.universeId === universeId)
 
+// A database that fails answers null, rather than leaving the page waiting.
+export const answer = <T>(promise: Promise<T>, respond: Responder<T | null>) =>
+	promise.then(
+		(result) => respond(result),
+		(err) => {
+			console.error(err)
+			respond(null)
+		},
+	)
+
 if (IS_BACKGROUND_PAGE) {
 	SETTINGS.load(() => {
 		everyMinute(runScan)
 		runScan()
 
-		for (const path of [...SPENDING_SETTINGS, "gamedetails.totalSpent", "gamedetails.enabled"]) {
+		for (const path of [
+			...SPENDING_SETTINGS,
+			...EARNING_SETTINGS,
+			"gamedetails.totalSpent",
+			"gamedetails.enabled",
+		]) {
 			SETTINGS.onChange(path, runScan)
 		}
 	})
 
-	// A database that fails answers null, rather than leaving the page waiting.
-	const answer = <T>(promise: Promise<T>, respond: Responder<T | null>) =>
-		promise.then(
-			(result) => respond(result),
-			(err) => {
-				console.error(err)
-				respond(null)
-			},
-		)
-
 	contentScript.listenAll({
 		spendingRefresh(userId, respond) {
-			answer(refresh(userId), respond)
+			answer(refreshKind(userId, "Purchase"), respond)
 		},
 		spendingSummary(userId, respond) {
 			answer(summaryOf(userId), respond)
