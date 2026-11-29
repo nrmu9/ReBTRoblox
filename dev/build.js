@@ -85,9 +85,10 @@ const TARGETS = {
 			manifest.minimum_chrome_version = String(CHROME_MIN)
 			manifest.incognito = "split"
 			manifest.action = { default_title: shared.action_title, default_icon: shared.icons }
-			// Chrome blocks ads through declarativeNetRequest rather than webRequest.
-			// Alarms wake the service worker should Chrome stop it, to reconnect the
-			// presence connection; the Firefox background page never stops.
+			// declarativeNetRequest answers the settings request at document_start
+			// and sets the user agent of server lookups (src/core/netRules.ts).
+			// Alarms run the activity checks: chrome stops an idle service worker,
+			// and its timers with it, while the Firefox background page never stops.
 			manifest.permissions = ["declarativeNetRequestWithHostAccess", "alarms", ...shared.permissions]
 			manifest.host_permissions = shared.host_permissions
 			// The content script reaches the optional features through dynamic

@@ -1,3 +1,4 @@
+import { everyMinute } from "@/core/everyMinute"
 import { delay, getJson } from "@/core/util"
 import {
 	announceChange,
@@ -776,7 +777,7 @@ const forceCheck = async (target: ForceTarget) => {
 }
 
 export const startWatching = (): void => {
-	setInterval(() => void tick(), 60e3)
+	everyMinute(() => void tick())
 
 	contentScript.listen("activityRefresh", (userId: number) => void refresh(userId))
 

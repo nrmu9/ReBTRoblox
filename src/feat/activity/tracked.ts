@@ -1,3 +1,4 @@
+import { everyMinute } from "@/core/everyMinute"
 import { delay, getJson } from "@/core/util"
 import { listIds } from "@/feat/activity/lists"
 import {
@@ -299,7 +300,7 @@ export const forceTrackedCheck = async (kind: "game" | "group", id: number): Pro
 }
 
 export const startTracking = (): void => {
-	setInterval(() => void tick(), 60e3)
+	everyMinute(() => void tick())
 
 	SETTINGS.load(() => {
 		void tick()

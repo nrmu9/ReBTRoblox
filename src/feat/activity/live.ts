@@ -263,15 +263,6 @@ setInterval(() => {
 	}
 }, PING_INTERVAL)
 
-// Chrome can still stop the service worker, which an alarm starts again.
-// Firefox has no alarms permission, as its background page never stops.
-chrome.alarms?.create("btr-presence-live", { periodInMinutes: 1 })
-chrome.alarms?.onAlarm.addListener((alarm) => {
-	if (alarm.name === "btr-presence-live") {
-		SETTINGS.load(connect)
-	}
-})
-
 // Friendship changes a Roblox tab's own connection pushed, for when this
 // background has none of its own. With one, it already heard them.
 contentScript.listen("friendshipLive", async (notifications: any[]) => {
