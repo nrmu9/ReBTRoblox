@@ -1,0 +1,114 @@
+/* Hidden items and banned profiles (feat/hiddenPages); Roblox's item and profile styles draw most of it. */
+
+#content > .request-error-page-content {
+	visibility: hidden;
+}
+
+.btr-hidden-page-none #content > .request-error-page-content {
+	visibility: visible;
+}
+
+.btr-hidden-loading {
+	margin: 120px auto;
+}
+
+.btr-hidden-item .btr-hidden-status {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin: 12px 0;
+	padding: 10px 12px;
+	border: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+}
+
+.btr-hidden-item .btr-hidden-status .icon,
+.btr-hidden-item .btr-hidden-owned .icon {
+	flex: none;
+	width: 20px;
+	height: 20px;
+	opacity: 0.8;
+}
+
+.btr-hidden-item .btr-hidden-owned {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	margin-top: 4px;
+}
+
+.btr-hidden-item .btr-hidden-verified {
+	position: relative;
+	display: inline-block;
+	width: 16px;
+	height: 16px;
+	margin-left: 4px;
+	vertical-align: -3px;
+}
+
+.btr-hidden-item .btr-hidden-verified .icon {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+}
+
+.btr-hidden-item .btr-hidden-verified .icon-filled-verified-check {
+	color: white;
+}
+
+.btr-hidden-item .description-content {
+	white-space: pre-wrap;
+	overflow-wrap: break-word;
+}
+
+/* Banned profiles reuse the ReBTRoblox profile layout from profile.css. */
+
+.btr-banned-profile .btr-banned-header {
+	margin-bottom: 24px;
+}
+
+.btr-banned-profile .btr-banned-headshot {
+	flex: none;
+	width: 128px;
+	height: 128px;
+	overflow: hidden;
+}
+
+.btr-banned-profile .btr-banned-headshot img {
+	width: 100%;
+	height: 100%;
+}
+
+.btr-banned-profile .btr-banned-chip {
+	flex: none;
+	height: 24px;
+	color: var(--color-system-alert, #e75959);
+	background: color-mix(in srgb, currentColor 14%, transparent);
+}
+
+.btr-banned-profile .btr-banned-avatar {
+	display: flex;
+	justify-content: center;
+	height: 300px;
+}
+
+.btr-banned-profile .btr-banned-avatar img {
+	height: 100%;
+}
+
+.btr-banned-profile .btr-banned-notice {
+	margin: 12px;
+	padding: 10px 12px;
+	border: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+}
+
+.btr-banned-profile .btr-banned-notice .icon {
+	flex: none;
+	width: 20px;
+	height: 20px;
+	opacity: 0.8;
+}
+
+.btr-banned-profile .btr-profile-games {
+	margin-bottom: 18px;
+}

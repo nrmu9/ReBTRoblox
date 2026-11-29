@@ -219,7 +219,7 @@ export const getIcons = async (
 
 	for (const thumb of thumbs as any[]) {
 		const url = str(thumb?.imageUrl)
-		if (url && num(thumb?.targetId)) {
+		if (url && num(thumb?.targetId) && thumb?.state !== "Blocked") {
 			icons.set(thumb.targetId, url)
 		}
 	}

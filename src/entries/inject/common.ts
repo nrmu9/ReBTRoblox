@@ -317,6 +317,7 @@ export const commonFunctions = {
 			/^https:\/\/economy\.roblox\.com\/v1\/users\/\d+\/currency(?:\?|$)/i,
 			/^https:\/\/friends\.roblox\.com\/v1\/my\/friends\/requests(?:\?|$)/i,
 			/^https:\/\/badges\.roblox\.com\/v1\/universes\/\d+\/badges\?/i,
+			/^https:\/\/catalog\.roblox\.com\/v1\/catalog\/items\/\d+\/details\?/i,
 		]
 
 		// The content script can start listening after the first responses arrive.

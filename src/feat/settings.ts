@@ -124,6 +124,12 @@ export const DEFAULT_SETTINGS = {
 		showCreatedAndUpdated: { value: true },
 		exactCounts: { value: true },
 		privateGamePasses: { value: true },
+		partOfBundle: { value: true },
+		previousPrice: { value: true },
+		ownedSince: { value: true },
+		lastEquipped: { value: true },
+		friendsOwn: { value: true },
+		hiddenItems: { value: true },
 	},
 	gamedetails: {
 		enabled: { value: true },
@@ -223,6 +229,7 @@ export const DEFAULT_SETTINGS = {
 		// JSON list of the friends pinned first, in the order they were pinned
 		pinnedFriendIds: { value: "", hidden: true, private: true },
 		profileNotes: { value: true },
+		bannedProfiles: { value: true },
 	},
 }
 

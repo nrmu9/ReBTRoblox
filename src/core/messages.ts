@@ -172,6 +172,9 @@ export interface BackgroundMessages {
 	/** By community id; null when its sales can't be read. */
 	groupPending: { data: number; answer: import("@/feat/spending/earnData").PendingSoon | null }
 
+	/** The banned profile or hidden item this tab was redirected away from, if any. */
+	hiddenPageRedirect: { data: Nothing; answer: import("@/feat/hiddenPages/paths").HiddenTarget | null }
+
 	/** RobloxApi calls only the background can make. */
 	[call: `RobloxApi.${string}`]: {
 		data: { args: unknown; xsrf: string | null }

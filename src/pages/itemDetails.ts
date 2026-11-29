@@ -20,6 +20,7 @@ import {
 import { RobloxApi } from "@/rbx/RobloxApi"
 import { query, queryAll } from "@/core/query"
 import { watchItemPage } from "@/feat/privateGames/gamePass"
+import { initItemFacts } from "@/feat/itemFacts"
 
 pageInit.itemdetails = () => {
 	if (SETTINGS.get("general.hoverPreview")) {
@@ -38,6 +39,8 @@ pageInit.itemdetails = () => {
 	injectScript.call("itemdetails")
 
 	onPageReset(() => {})
+
+	onPageLoad((category: string, itemId: string) => initItemFacts(category, Number.parseInt(itemId, 10)))
 
 	onPageLoad((category, assetIdString) => {
 		const assetId = Number.parseInt(assetIdString, 10)

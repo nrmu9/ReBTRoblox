@@ -32,6 +32,7 @@ import { btrVoiceStatus } from "@/feat/voiceStatus"
 import { initPrivacyToggles } from "@/feat/privacy/toggles"
 import { watchGameErrorPage } from "@/feat/privateGames/detect"
 import { initQuickPlay } from "@/feat/quickPlay/tiles"
+import { watchHiddenPages } from "@/feat/hiddenPages/detect"
 import { query } from "@/core/query"
 import { onceFn } from "@/core/util"
 import { initPinnedFriends } from "@/feat/profile/pinnedFriends"
@@ -1188,6 +1189,7 @@ pageInit.www = () => {
 	watchWhatsNew()
 	watchUnfriendAlerts(loggedInUserPromise)
 	void watchGameErrorPage()
+	void watchHiddenPages()
 
 	initReactFriends()
 	initReactRobuxToCash()

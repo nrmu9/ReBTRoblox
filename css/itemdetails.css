@@ -543,3 +543,115 @@ body .btr-bundle-animations .btr-bundle-btn-alt {
 .btr-private-pass-note {
 	margin-top: 4px;
 }
+
+/* Item facts (feat/itemFacts), rows like Roblox's own above. */
+/* A flex item like Roblox's values, which may shrink to fit a narrow window. */
+.btr-item-fact .btr-item-fact-value {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 4px;
+	min-width: 0;
+}
+
+.btr-item-fact-link > :last-child,
+.btr-item-fact-owners > :last-child {
+	min-width: 0;
+}
+
+.btr-item-fact-list {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	min-width: 0;
+	max-width: 100%;
+}
+
+.btr-item-fact-link {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	min-width: 0;
+}
+
+.btr-item-fact-thumb {
+	flex: none;
+	width: 32px;
+	height: 32px;
+	overflow: hidden;
+	background: color-mix(in srgb, currentColor 8%, transparent);
+}
+
+.btr-item-fact-thumb img {
+	width: 100%;
+	height: 100%;
+}
+
+.btr-item-fact-price {
+	display: inline-flex;
+	align-items: center;
+	gap: 2px;
+}
+
+.btr-item-fact-owners {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	min-width: 0;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: inherit;
+	font: inherit;
+	cursor: pointer;
+}
+
+.btr-item-fact-owners:hover > :last-child {
+	text-decoration: underline;
+}
+
+.btr-item-fact-stack {
+	display: flex;
+}
+
+.btr-item-fact-face {
+	width: 24px;
+	height: 24px;
+	overflow: hidden;
+	box-shadow: 0 0 0 2px var(--color-surface-0, transparent);
+}
+
+.btr-item-fact-face + .btr-item-fact-face {
+	margin-left: -6px;
+}
+
+.btr-item-fact-face img,
+.btr-item-owner-headshot img {
+	width: 100%;
+	height: 100%;
+}
+
+.btr-item-owners-dialog {
+	width: min(420px, 100%);
+}
+
+.btr-item-owners-list {
+	max-height: min(480px, 60vh);
+	overflow-y: auto;
+}
+
+.btr-item-owner {
+	color: inherit;
+}
+
+.btr-item-owner:hover {
+	background: color-mix(in srgb, currentColor 8%, transparent);
+	text-decoration: none;
+}
+
+.btr-item-owner-headshot {
+	flex: none;
+	width: 48px;
+	height: 48px;
+	overflow: hidden;
+}

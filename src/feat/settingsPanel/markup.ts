@@ -416,6 +416,12 @@ export const settingsMarkup = () =>
 							require="true"
 							desc="Lets you keep a note on someone's profile from its ... menu. Only you see it, and it stays in this browser"
 						></toggle>
+						<toggle
+							label="View Banned Profiles"
+							path="bannedProfiles"
+							require="true"
+							desc="Shows what's still public about a banned account, where Roblox shows an error"
+						></toggle>
 					</page>
 
 					<page name="activity" label="Activity" icon="clock" path="profile">
@@ -870,6 +876,37 @@ export const settingsMarkup = () =>
 							label="Content Button"
 							path="contentButton"
 							desc="Adds a button to open an item's template or texture"
+						></toggle>
+						<toggle
+							label="Part of Bundle"
+							path="partOfBundle"
+							desc="Shows which bundles an item comes in"
+						></toggle>
+						<toggle
+							label="Previous Price"
+							path="previousPrice"
+							desc="Shows what an off-sale item last cost"
+						></toggle>
+						<toggle
+							label="Owned Since"
+							path="ownedSince"
+							desc="Shows when you got an item you own"
+						></toggle>
+						<toggle
+							label="Last Equipped"
+							path="lastEquipped"
+							desc="Shows when you last wore an item you own"
+						></toggle>
+						<toggle
+							label="Friends Who Own It"
+							path="friendsOwn"
+							desc="Shows which of your friends own an item. Click to see them all"
+						></toggle>
+						<toggle
+							label="View Hidden Items"
+							path="hiddenItems"
+							require="true"
+							desc="Shows the page of a moderated or hidden item or bundle, where Roblox sends you back to the Marketplace"
 						></toggle>
 
 						<heading>Previewer</heading>

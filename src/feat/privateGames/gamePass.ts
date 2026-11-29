@@ -58,7 +58,7 @@ const ownsPass = async (passId: number): Promise<boolean> => {
 }
 
 // A badge page is an item page too, and every account has a badge to read one off.
-const anItemPage = async (): Promise<string | null> => {
+export const anItemPage = async (): Promise<string | null> => {
 	const userId = await loggedInUserPromise
 	const json: any = await getJson(
 		`https://badges.roblox.com/v1/users/${userId}/badges?limit=10&sortOrder=Desc`,
