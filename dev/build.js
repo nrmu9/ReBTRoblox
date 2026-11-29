@@ -20,13 +20,20 @@ const target = (args.find((arg) => arg.startsWith("--target=")) || "--target=fir
 // was whatever the developer had loaded in their browser.
 const OUT = path.join(ROOT, (args.find((arg) => arg.startsWith("--out=")) || "--out=dist").split("=")[1])
 
-// content is a classic-script loader that imports main; main is ESM so esbuild
-// can split the optional features, keeping three.js out of the initial download.
+// main is the content script proper, one classic script with the code of every
+// page in it, which the browser runs the moment the document starts: imported
+// as a module it came a few hundred milliseconds later in Firefox, after Roblox
+// had painted. content runs just before it and decides whether it may. What
+// main only imports when it is needed (three.js, the activity log, ...) is
+// built apart as modules, which use main's copy of the code they share with it.
 const CLASSIC = ["background", "content", "inject"]
-const MODULE = ["main"]
 const ASSETS = ["css", "res"]
 
-const entry = (name) => path.join(ROOT, "src/entries", `${name}.ts`)
+// Where the optional features go, under js/.
+const LAZY_DIR = "lazy"
+
+const SRC = path.join(ROOT, "src")
+const entry = (name) => path.join(SRC, "entries", `${name}.ts`)
 
 const copyAssets = () => {
 	for (const dir of ASSETS) {
@@ -79,14 +86,15 @@ const TARGETS = {
 			// presence connection; the Firefox background page never stops.
 			manifest.permissions = ["declarativeNetRequestWithHostAccess", "alarms", ...shared.permissions]
 			manifest.host_permissions = shared.host_permissions
-			// The content script reaches main.js through a dynamic import, and
-			// chrome only resolves those for web accessible resources: without
-			// this the import fails as chrome-extension://invalid. Firefox needs
-			// no such entry, and its MV2 list cannot be scoped to a site, so the
-			// scripts are exposed here only, and only to roblox.
+			// The content script reaches the optional features through dynamic
+			// imports, and chrome only resolves those for web accessible
+			// resources: without this the import fails as
+			// chrome-extension://invalid. Firefox needs no such entry, and its MV2
+			// list cannot be scoped to a site, so the scripts are exposed here
+			// only, and only to roblox.
 			manifest.web_accessible_resources = [
 				{
-					resources: [...shared.web_accessible_resources, "/js/main.js", "/js/chunk-*.js"],
+					resources: [...shared.web_accessible_resources, `/js/${LAZY_DIR}/*`],
 					matches: ["*://*.roblox.com/*"],
 				},
 			]
@@ -174,7 +182,7 @@ const writeManifest = () => {
 		target === "chrome" ? { service_worker: "js/background.js" } : { scripts: ["js/background.js"] }
 
 	for (const entry of manifest.content_scripts) {
-		entry.js = entry.world === "MAIN" ? ["js/inject.js"] : ["js/content.js"]
+		entry.js = entry.world === "MAIN" ? ["js/inject.js"] : ["js/content.js", "js/main.js"]
 	}
 
 	if (!dev) {
@@ -229,22 +237,320 @@ const shared = {
 	},
 }
 
-const configs = [
-	{ ...shared, entryPoints: CLASSIC.map(entry), format: "iife" },
-	{ ...shared, entryPoints: MODULE.map(entry), format: "esm", splitting: true, chunkNames: "chunk-[hash]" },
-]
+/** A module's name between the two builds: its path under src/, or null for anything else. */
+const moduleId = (file) => {
+	const relative = path.relative(SRC, file)
+
+	return relative.startsWith("..") || path.isAbsolute(relative) || !/\.tsx?$/.test(relative)
+		? null
+		: relative.split(path.sep).join("/")
+}
+
+const lazyFile = (id) => `js/${LAZY_DIR}/${id.replace(/\.tsx?$/, "")}.js`
+
+const LAZY_IMPORT = /import\("btr-lazy:([^"]+)"\)/g
+
+/**
+ * What the two builds learn from each other: the modules main.js has (and
+ * which of those it runs from the start), the modules it imports on demand,
+ * and which of its modules those use (null until that build has run, when
+ * every module is offered).
+ */
+const graph = {
+	startup: new Set(),
+	eager: new Set(),
+	lazy: new Set(),
+	used: null,
+}
+
+const sameSet = (a, b) => a?.size === b?.size && [...a].every((item) => b.has(item))
+
+/**
+ * The main.js build. Each module of ours in it that an optional feature uses
+ * puts itself in a registry as it runs, for that feature to use rather than
+ * having a copy of its own, which would keep its own settings, watchers and
+ * state. Only those, as a module in the registry keeps all its exports. A
+ * dynamic import of anything but a page's code stays a dynamic import, of the
+ * file the other build writes; a page's code is bundled in.
+ */
+const startupBundle = {
+	name: "startup-bundle",
+	setup(build) {
+		build.onLoad({ filter: /\.tsx?$/ }, (args) => {
+			const id = moduleId(args.path)
+
+			if (!id || (graph.used && !graph.used.has(id))) {
+				return undefined
+			}
+
+			const self = JSON.stringify(`./${path.basename(args.path)}`)
+			const contents =
+				fs.readFileSync(args.path, "utf8") +
+				`\nimport * as __btrSelf from ${self}\n` +
+				`;((globalThis as any).__btrModules ??= {})[${JSON.stringify(id)}] = __btrSelf\n`
+
+			return { contents, loader: args.path.endsWith("x") ? "tsx" : "ts" }
+		})
+
+		build.onResolve({ filter: /.*/ }, async (args) => {
+			if (args.kind !== "dynamic-import" || args.pluginData?.inner) {
+				return undefined
+			}
+
+			const resolved = await build.resolve(args.path, {
+				kind: args.kind,
+				importer: args.importer,
+				resolveDir: args.resolveDir,
+				pluginData: { inner: true },
+			})
+			const id = moduleId(resolved.path)
+
+			if (resolved.errors.length || !id || id.startsWith("pages/")) {
+				return undefined
+			}
+
+			graph.lazy.add(id)
+			return { path: `btr-lazy:${id}`, external: true }
+		})
+
+		build.onStart(() => {
+			graph.lazy.clear()
+		})
+
+		build.onEnd((result) => {
+			if (result.errors.length) {
+				return
+			}
+
+			for (const file of result.outputFiles) {
+				let text = file.text
+
+				if (file.path.endsWith(".js")) {
+					text = text.replace(
+						LAZY_IMPORT,
+						(_, id) => `import(chrome.runtime.getURL(${JSON.stringify(lazyFile(id))}))`,
+					)
+
+					if (text.includes("btr-lazy:")) {
+						throw new Error(`${path.basename(file.path)}: a dynamic import was left unresolved`)
+					}
+				}
+
+				fs.mkdirSync(path.dirname(file.path), { recursive: true })
+				fs.writeFileSync(file.path, text)
+			}
+
+			const { inputs } = result.metafile
+			graph.startup = new Set()
+			graph.eager = new Set()
+
+			for (const key of Object.keys(inputs)) {
+				const id = moduleId(path.join(ROOT, key))
+				if (id) {
+					graph.startup.add(id)
+				}
+			}
+
+			// What runs from the start, rather than when a page's code does.
+			const walk = (key) => {
+				const id = moduleId(path.join(ROOT, key))
+
+				if (!inputs[key] || (id && graph.eager.has(id))) {
+					return
+				}
+
+				if (id) {
+					graph.eager.add(id)
+				}
+
+				for (const imported of inputs[key].imports) {
+					if (imported.kind === "import-statement") {
+						walk(imported.path)
+					}
+				}
+			}
+
+			walk(path.relative(ROOT, entry("main")).split(path.sep).join("/"))
+
+			// The other build would make a second copy of it, with its own state.
+			const both = [...graph.lazy].filter((id) => graph.startup.has(id))
+
+			if (both.length) {
+				throw new Error(
+					`main.js has ${both.join(", ")} already, so import it statically rather than with import()`,
+				)
+			}
+		})
+	},
+}
+
+/**
+ * The optional features' build. A module main.js has is not bundled again
+ * but read from the registry. One main.js only runs once a page's code needs
+ * it would not be there yet, so the build refuses that.
+ */
+const shareStartup = {
+	name: "share-startup",
+	setup(build) {
+		let used = new Set()
+
+		build.onStart(() => {
+			used = new Set()
+		})
+
+		build.onEnd((result) => {
+			if (!result.errors.length) {
+				graph.used = used
+			}
+		})
+
+		build.onResolve({ filter: /.*/ }, async (args) => {
+			if (args.kind === "entry-point" || args.pluginData?.inner) {
+				return undefined
+			}
+
+			const resolved = await build.resolve(args.path, {
+				kind: args.kind,
+				importer: args.importer,
+				resolveDir: args.resolveDir,
+				pluginData: { inner: true },
+			})
+			const id = moduleId(resolved.path)
+
+			if (resolved.errors.length || !id || !graph.startup.has(id)) {
+				return undefined
+			}
+
+			if (!graph.eager.has(id)) {
+				return {
+					errors: [
+						{
+							text: `${id} is in main.js but only runs with a page's code, so an optional feature can't use it`,
+						},
+					],
+				}
+			}
+
+			used.add(id)
+			return { path: id, namespace: "btr-shared" }
+		})
+
+		build.onLoad({ filter: /.*/, namespace: "btr-shared" }, (args) => ({
+			contents: `module.exports = globalThis.__btrModules[${JSON.stringify(args.path)}]`,
+			loader: "js",
+		}))
+	},
+}
+
+const startupConfig = {
+	...shared,
+	entryPoints: [entry("main")],
+	format: "iife",
+	write: false,
+	metafile: true,
+	// content.js decides whether main.js runs: on a document it shouldn't
+	// touch, or one already set up, it leaves this unset. The directive comes
+	// first, as esbuild's own is no longer one inside the check, and main.js
+	// was strict as a module.
+	banner: { js: '"use strict";if(globalThis.__btrStart){' },
+	footer: { js: "}" },
+	plugins: [startupBundle],
+}
+
+const lazyConfig = () => ({
+	...shared,
+	entryPoints: Object.fromEntries(
+		[...graph.lazy].map((id) => [lazyFile(id).slice("js/".length, -".js".length), path.join(SRC, id)]),
+	),
+	format: "esm",
+	splitting: true,
+	chunkNames: `${LAZY_DIR}/chunk-[hash]`,
+	plugins: [shareStartup],
+})
 
 const run = async () => {
 	fs.rmSync(OUT, { recursive: true, force: true })
 	fs.mkdirSync(path.join(OUT, "js"), { recursive: true })
 
+	const classic = { ...shared, entryPoints: CLASSIC.map(entry), format: "iife" }
+
 	if (watch) {
-		for (const config of configs) {
-			const ctx = await esbuild.context(config)
-			await ctx.watch()
+		await (await esbuild.context(classic)).watch()
+
+		// The two builds depend on each other: the optional features on what
+		// main.js has, and main.js's registry on what they use. Each one that
+		// ends brings the other up to date if that changed, one at a time.
+		let startup = null
+		let lazy = null
+		let lazyIds = ""
+		let registered = null
+		let queue = Promise.resolve()
+
+		const serially = (task) => {
+			queue = queue.then(task).catch((err) => console.error(err))
 		}
+
+		const afterLazy = {
+			name: "after-lazy",
+			setup(build) {
+				build.onEnd((result) => {
+					if (!result.errors.length && graph.used && !sameSet(graph.used, registered)) {
+						serially(() => startup.rebuild().catch(() => {}))
+					}
+				})
+			},
+		}
+
+		const afterStartup = {
+			name: "after-startup",
+			setup(build) {
+				build.onStart(() => {
+					registered = graph.used && new Set(graph.used)
+				})
+				build.onEnd((result) => {
+					if (result.errors.length) {
+						return
+					}
+
+					serially(async () => {
+						const ids = [...graph.lazy].toSorted().join()
+
+						// Another set of optional features: a build of its own.
+						if (lazy && ids !== lazyIds) {
+							await lazy.dispose()
+							lazy = null
+						}
+
+						if (lazy) {
+							await lazy.rebuild().catch(() => {})
+							return
+						}
+
+						lazyIds = ids
+						const config = lazyConfig()
+						lazy = await esbuild.context({ ...config, plugins: [...config.plugins, afterLazy] })
+						await lazy.rebuild().catch(() => {})
+						await lazy.watch()
+					})
+				})
+			},
+		}
+
+		startup = await esbuild.context({
+			...startupConfig,
+			plugins: [...startupConfig.plugins, afterStartup],
+		})
+		await startup.watch()
 	} else {
-		await Promise.all(configs.map((config) => esbuild.build(config)))
+		await Promise.all([
+			esbuild.build(classic),
+			(async () => {
+				await esbuild.build(startupConfig)
+				await esbuild.build(lazyConfig())
+				// Again, with only what the optional features turned out to use.
+				await esbuild.build(startupConfig)
+			})(),
+		])
 	}
 
 	copyAssets()
@@ -274,8 +580,8 @@ const DEV_ONLY = [
 const checkNoDevCode = () => {
 	const found = []
 
-	for (const file of fs.readdirSync(path.join(OUT, "js"))) {
-		if (file.endsWith(".map")) {
+	for (const file of fs.readdirSync(path.join(OUT, "js"), { recursive: true })) {
+		if (!file.endsWith(".js")) {
 			continue
 		}
 

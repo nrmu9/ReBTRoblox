@@ -1,9 +1,7 @@
 // Content script entry.
 //
-// Content scripts cannot be ES modules, so this stays a small classic script. It
-// performs the document_start checks synchronously, then pulls in the real
-// bundle, which esbuild is free to code split. Loading the heavy optional
-// features on demand is what keeps three.js out of the initial download.
+// Runs just before main.js, at document_start, and decides whether it may: only
+// on an html document still loading, and only once per document.
 
 if (
 	document.contentType === "text/html" &&
@@ -56,7 +54,7 @@ if (
 		document.addEventListener("DOMContentLoaded", () => observer.disconnect(), { once: true })
 	}
 
-	void import(chrome.runtime.getURL("js/main.js")).catch((err) =>
-		console.error("[btr] failed to load main bundle", err),
-	)
+	// main.js runs right after this, as the manifest lists it, and only if this
+	// is set (dev/build.js wraps it in the check).
+	;(globalThis as any).__btrStart = true
 }

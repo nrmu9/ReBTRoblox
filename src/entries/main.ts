@@ -1,11 +1,11 @@
-// Real content bundle. Loaded by entries/content.ts, which owns the
-// document_start guard so this can be code split without losing timing.
-
-// Content script entry.
+// The content script. It runs at document_start, after entries/content.ts has
+// checked the document (dev/build.js makes it a classic script that only runs
+// once that check passes), so every hook is in before Roblox first paints.
 //
 // Import order matters: the $ extensions install first, then the feature
-// modules register themselves on import. Each page's own module is loaded only
-// on that page, and registers itself into pageInit when it arrives.
+// modules register themselves on import, and each page's module puts its code
+// in pageInit. All of it is here from the start, on every page, as fetching a
+// page's code once the page was known arrived after Roblox had painted.
 
 import { installExtensions } from "@/core/extend"
 import { installRateLimit } from "@/core/rateLimit"
@@ -30,37 +30,20 @@ import "@/feat/loadFeature"
 import "@/pages/common"
 import "@/pages/create"
 import { pageLoad } from "@/pages/common"
-
-const PAGE_MODULES: Record<string, () => Promise<unknown>> = {
-	avatar: () => import("@/pages/avatar"),
-	catalog: () => import("@/pages/catalog"),
-	create_dashboard: () => import("@/pages/createDashboard"),
-	create_store: () => import("@/pages/createStore"),
-	friends: () => import("@/pages/friends"),
-	gamedetails: () => import("@/pages/gameDetails"),
-	groupadmin: () => import("@/pages/groupAdmin"),
-	groups: () => import("@/pages/groups"),
-	home: () => import("@/pages/home"),
-	inventory: () => import("@/pages/inventory"),
-	itemdetails: () => import("@/pages/itemDetails"),
-	messages: () => import("@/pages/messages"),
-	money: () => import("@/pages/money"),
-	profile: () => import("@/pages/profile"),
-}
-
-const pageModules: Record<string, Promise<void>> = {}
-const loadedPages = new Set<string>()
-
-const loadPageModule = (name: string | undefined): Promise<void> =>
-	name && PAGE_MODULES[name]
-		? (pageModules[name] ??= PAGE_MODULES[name]()
-				.catch((err) => console.error(`[btr] failed to load the ${name} page`, err))
-				.then(() => void loadedPages.add(name)))
-		: Promise.resolve()
-
-// Started now, alongside reading the settings, which page code waits for
-// anyway, so the module is usually in by the time the page starts.
-void loadPageModule(getCurrentPage()?.name)
+import "@/pages/avatar"
+import "@/pages/catalog"
+import "@/pages/createDashboard"
+import "@/pages/createStore"
+import "@/pages/friends"
+import "@/pages/gameDetails"
+import "@/pages/groupAdmin"
+import "@/pages/groups"
+import "@/pages/home"
+import "@/pages/inventory"
+import "@/pages/itemDetails"
+import "@/pages/messages"
+import "@/pages/money"
+import "@/pages/profile"
 
 installExtensions()
 installRateLimit()
@@ -127,40 +110,26 @@ SETTINGS.load(() => {
 
 		if (currentPage) {
 			const page = currentPage
-			const start = () => {
-				// Moved on while its module loaded.
-				if (currentPage !== page) {
-					return
-				}
+			if (!initialized[page.name]) {
+				initialized[page.name] = true
 
-				if (!initialized[page.name]) {
-					initialized[page.name] = true
-
-					if (pageInit[page.name]) {
-						try {
-							pageInit[page.name]()
-						} catch (ex) {
-							console.error(ex)
-						}
-					}
-				}
-
-				if (pageLoad[page.name]) {
-					for (const fn of pageLoad[page.name]) {
-						try {
-							fn.apply(null, page.matches)
-						} catch (ex) {
-							console.error(ex)
-						}
+				if (pageInit[page.name]) {
+					try {
+						pageInit[page.name]()
+					} catch (ex) {
+						console.error(ex)
 					}
 				}
 			}
 
-			// At once when the module is in, as it is for the first page.
-			if (!PAGE_MODULES[page.name] || loadedPages.has(page.name)) {
-				start()
-			} else {
-				void loadPageModule(page.name).then(start)
+			if (pageLoad[page.name]) {
+				for (const fn of pageLoad[page.name]) {
+					try {
+						fn.apply(null, page.matches)
+					} catch (ex) {
+						console.error(ex)
+					}
+				}
 			}
 		}
 	}

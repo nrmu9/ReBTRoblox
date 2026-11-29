@@ -24,20 +24,23 @@ const ROUNDED_COUNT = /^([\d.,]+[KMB]?\+?)(\s.*)$/i
 // shows them as soon as Roblox draws its rounded ones, rather than once its
 // data comes in. Fresh answers replace them on every visit.
 const COUNTS_KEY = "memberCounts"
-const memberCounts = new Map<string, number>(
-	Object.entries(btrLocalStorage.getItem<Record<string, number>>(COUNTS_KEY) ?? {}),
-)
+// Read on first use: every page has this code, and only communities need it.
+let savedCounts: Map<string, number> | undefined
+const memberCounts = (): Map<string, number> =>
+	(savedCounts ??= new Map(
+		Object.entries(btrLocalStorage.getItem<Record<string, number>>(COUNTS_KEY) ?? {}),
+	))
 const countUpdaters = new Set<() => void>()
 
 const learnCounts = (entries: Iterable<[string, unknown]>) => {
 	for (const [id, count] of entries) {
 		if (typeof count === "number" && Number.isSafeInteger(count)) {
-			memberCounts.set(id, count)
+			memberCounts().set(id, count)
 		}
 	}
 
 	// Kept small: the last 200 communities seen.
-	const kept = Object.fromEntries([...memberCounts].slice(-200))
+	const kept = Object.fromEntries([...memberCounts()].slice(-200))
 	btrLocalStorage.setItem(COUNTS_KEY, kept, { expires: Date.now() + 30 * 86400e3 })
 
 	for (const update of countUpdaters) {
@@ -60,7 +63,7 @@ const showExactCount = (element: HTMLElement, groupId: string) => {
 	watchedCounts.add(element)
 
 	const apply = () => {
-		const count = memberCounts.get(groupId)
+		const count = memberCounts().get(groupId)
 		const match = ROUNDED_COUNT.exec(element.textContent?.trim() ?? "")
 
 		if (count === undefined || !match || element.childElementCount !== 0) {
