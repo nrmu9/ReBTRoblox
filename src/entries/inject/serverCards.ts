@@ -7,12 +7,21 @@ import {
 	serverBlock,
 	type ServerBlock,
 } from "@/feat/servers/format"
+import {
+	placeName,
+	placeTitle,
+	playerFill,
+	versionTag,
+	widenRange,
+	type VersionRange,
+} from "@/feat/servers/cardInfo"
+import { FLAG_VIEWBOX, flagParts } from "@/feat/servers/flags"
 
 // Page world: a changed React render survives rerenders, where DOM changes would be undone.
 
 const UPTIME_TICK = 30e3
 
-/** Row height plus gap, as css/gamedetails.css sets them. */
+/** Line height plus gap, as css/gamedetails.css sets them. */
 const INFO_ROW_HEIGHT = 20
 
 /** Read once at page start: hooks can't come and go between renders. */
@@ -39,9 +48,28 @@ export const cardOptions = (gamedetails: Record<string, unknown>): CardOptions |
 			}
 		: null
 
+/** Server Info's choice, which stands apart from Server List Modifications. */
+export interface PlaceOptions {
+	ping: boolean
+	region: boolean
+	countryOnly: boolean
+}
+
+export const placeOptions = (choice: unknown): PlaceOptions => {
+	// Older versions stored a plain on or off.
+	const value = choice === true ? "both" : typeof choice === "string" ? choice : "none"
+
+	return {
+		ping: value === "ping" || value === "both",
+		region: value === "region" || value === "both" || value === "combined",
+		countryOnly: value === "combined",
+	}
+}
+
 let versionState: any = null
 
-const versionRange = () => (versionState ??= reactHook.createGlobalState({ newest: 0, oldest: 0 }))
+const versionRange = () =>
+	(versionState ??= reactHook.createGlobalState({ newest: 0, oldest: 0 } satisfies VersionRange))
 
 export const noteServerVersion = (details: ServerDetails | null | undefined) => {
 	const version = details?.info?.placeVersion
@@ -51,12 +79,14 @@ export const noteServerVersion = (details: ServerDetails | null | undefined) => 
 	}
 
 	const state = versionRange()
-	const { newest, oldest } = state.value
+	const range: VersionRange = state.value
 
-	if (version > newest || !oldest || version < oldest) {
-		state.set({ newest: Math.max(newest, version), oldest: oldest ? Math.min(oldest, version) : version })
+	if (version > range.newest || !range.oldest || version < range.oldest) {
+		state.set(widenRange(range, version))
 	}
 }
+
+export const useServerVersions = (): VersionRange => reactHook.useGlobalState(versionRange())
 
 const Uptime = ({ startedAt }: { startedAt: number }) => {
 	const [now, setNow] = React.useState(Date.now())
@@ -69,13 +99,41 @@ const Uptime = ({ startedAt }: { startedAt: number }) => {
 	return formatUptime(now - startedAt)
 }
 
-const infoRow = (key: string, icon: string, text: unknown, title?: string) =>
-	React.createElement(
+const h = (type: unknown, props: Record<string, unknown> | null, ...children: unknown[]) =>
+	React.createElement(type, props, ...children)
+
+const icon = (name: string) => h("span", { className: `icon icon-${name}`, "aria-hidden": true })
+
+const infoLine = (key: string, iconName: string, text: unknown, title?: string) =>
+	h(
 		"div",
 		{ key, className: `btr-server-info-row btr-server-${key}`, title },
-		React.createElement("span", { className: `icon icon-${icon}`, "aria-hidden": true }),
-		React.createElement("span", { className: "btr-server-info-text text-overflow" }, text),
+		icon(iconName),
+		h("span", { className: "btr-server-info-text text-overflow" }, ...[text].flat()),
 	)
+
+const chip = (key: string, title: string | undefined, ...children: unknown[]) =>
+	h("span", { key, className: `btr-server-chip btr-server-${key}`, title }, ...children)
+
+const label = (text: string) => h("span", { className: "btr-server-chip-text" }, text)
+
+const flag = (code: string) => {
+	const parts = flagParts(code)
+
+	if (!parts) {
+		return h("span", { className: "btr-flag btr-flag-code", "aria-hidden": true }, code)
+	}
+
+	return h(
+		"svg",
+		{ className: "btr-flag", viewBox: FLAG_VIEWBOX, preserveAspectRatio: "none", "aria-hidden": true },
+		...parts.map(([paint, d, width], index) =>
+			width
+				? h("path", { key: index, d, fill: "none", stroke: paint, strokeWidth: width })
+				: h("path", { key: index, d, fill: paint }),
+		),
+	)
+}
 
 const BLOCK_ICON: Record<ServerBlock, string> = {
 	full: "regular-person",
@@ -96,59 +154,107 @@ const blockOf = (props: any, details: ServerDetails | null, options: CardOptions
 	return block && options.misc ? block : null
 }
 
-const infoRows = (
-	props: any,
+const infoLines = (
 	details: ServerDetails | null,
 	options: CardOptions,
-	versions: any,
-	block: any,
+	versions: VersionRange,
+	block: ServerBlock | null,
 ) => {
-	const rows: unknown[] = []
+	const lines: unknown[] = []
 	const info = details?.info
 
-	if (options.performance) {
-		const performance = performanceOf(props.fps)
-
-		if (performance) {
-			rows.push(
-				infoRow(
-					"performance",
-					performance.low ? "filled-wifi-signal-poor" : "filled-wifi-signal-good",
-					`${performance.percent}% performance`,
-					`The server runs at ${Math.round(props.fps)} frames a second`,
-				),
-			)
-		}
-	}
-
 	if (options.uptime && info?.startedAt) {
-		rows.push(
-			infoRow(
+		lines.push(
+			infoLine(
 				"uptime",
 				"regular-clock",
-				React.createElement(Uptime, { startedAt: info.startedAt }),
+				h(Uptime, { startedAt: info.startedAt }),
 				`Running since ${new Date(info.startedAt).toLocaleString()}`,
 			),
 		)
 	}
 
 	if (options.version && info?.placeVersion) {
-		const newest = versions.newest > versions.oldest && info.placeVersion === versions.newest
-		rows.push(
-			infoRow(
+		const tag = versionTag(info.placeVersion, versions)
+
+		lines.push(
+			infoLine(
 				"version",
 				"regular-tag",
-				`Version ${info.placeVersion}${newest ? " (newest)" : ""}`,
-				newest ? "Runs the newest version among the servers looked up here" : undefined,
+				[
+					`Version ${info.placeVersion}`,
+					tag &&
+						h(
+							"span",
+							{
+								key: "tag",
+								className: `btr-server-version-tag btr-server-${tag.toLowerCase()}`,
+							},
+							tag,
+						),
+				],
+				tag ? `The ${tag.toLowerCase()} version among the servers looked up here` : undefined,
 			),
 		)
 	}
 
 	if (block) {
-		rows.push(infoRow("block", BLOCK_ICON[block as ServerBlock], SERVER_BLOCK_TEXT[block as ServerBlock]))
+		lines.push(infoLine("block", BLOCK_ICON[block], SERVER_BLOCK_TEXT[block]))
 	}
 
-	return rows
+	return lines
+}
+
+const regionChip = (details: ServerDetails | null, countryOnly: boolean) => {
+	const location = details?.location
+
+	if (!location) {
+		return chip(
+			"region",
+			details?.statusTextLong ?? "Looking up where this server is",
+			icon("filled-globe-simplified"),
+			label(details ? (details.statusText ?? "Unknown") : "Loading"),
+		)
+	}
+
+	const title = placeTitle(location) + (details.address ? ` (${details.address})` : "")
+	return chip("region", title, flag(location.country.code), label(placeName(location, countryOnly)))
+}
+
+const placeChips = (
+	props: any,
+	details: ServerDetails | null,
+	options: CardOptions | null,
+	place: PlaceOptions,
+) => {
+	const chips: unknown[] = []
+	const performance = options?.performance ? performanceOf(props.fps) : null
+
+	if (performance) {
+		chips.push(
+			h(
+				"span",
+				{
+					key: "performance",
+					className: `btr-server-chip btr-server-performance${performance.low ? " btr-server-low" : ""}`,
+					title: `Runs at ${Math.round(props.fps)} frames a second`,
+				},
+				icon(performance.low ? "filled-wifi-signal-poor" : "filled-wifi-signal-good"),
+				`${performance.percent}%`,
+			),
+		)
+	}
+
+	// Roblox leaves the ping out for some servers.
+	if (place.ping && typeof props.ping === "number" && props.ping >= 0) {
+		chips.push(chip("ping", "Ping", `${props.ping}ms`))
+	}
+
+	if (place.region) {
+		chips.push(regionChip(details, place.countryOnly))
+	}
+
+	return chips
 }
 
 /** Roblox's private server list uses a different card; tag rows for the content script. */
@@ -201,95 +307,136 @@ const locate = (root: any, test: (element: any) => boolean, depth = 6): Found | 
 const hasClass = (name: string) => (element: any) =>
 	typeof element.props.className === "string" && element.props.className.split(/\s+/).includes(name)
 
-const insertAfter = ({ parent, element }: Found, addition: unknown) => {
+const insertAfter = ({ parent, element }: Found, additions: unknown[]) => {
 	const siblings = [parent.props.children].flat(16)
-	siblings.splice(siblings.indexOf(element) + 1, 0, reactHook.insertable(addition))
+	const inserted = additions.filter(Boolean).map((addition) => reactHook.insertable(addition))
+	siblings.splice(siblings.indexOf(element) + 1, 0, ...inserted)
 	parent.props.children = siblings
 }
 
-export const useServerVersions = () => reactHook.useGlobalState(versionRange())
+/** Roblox's own gauge is a component of its own, out of reach here, so the css hides it. */
+const fillBar = (props: any, block: ServerBlock | null) => {
+	const fill = playerFill(props.currentPlayersCount, props.maxPlayers)
 
-export const extendServerCard = (
-	result: any,
-	props: any,
-	details: ServerDetails | null,
-	options: CardOptions,
-	versions: { newest: number; oldest: number },
-) => {
-	const block = blockOf(props, details, options)
-	const rows = infoRows(props, details, options, versions, block)
-	const status = locate(result, hasClass("rbx-game-status"))
-
-	// Reserve the rows every server can have, so Join buttons in a line stay level.
-	const reserved = [options.performance, options.uptime, options.version].filter(Boolean).length
-
-	if ((rows.length || reserved) && status) {
-		insertAfter(
-			status,
-			React.createElement(
-				"div",
-				{
-					key: "btr-server-info",
-					className: "btr-server-info text-info",
-					style: { minHeight: `${reserved * INFO_ROW_HEIGHT}px` },
-				},
-				rows,
-			),
-		)
+	if (!fill) {
+		return null
 	}
 
+	// A full server only reads as full where Full Server Indicators asked for it.
+	const level = fill.level === "full" && block !== "full" ? "busy" : fill.level
+
+	return h(
+		"div",
+		{
+			key: "btr-server-fill",
+			className: `btr-server-fill btr-server-fill-${level}`,
+			"aria-hidden": true,
+		},
+		h("div", { className: "btr-server-fill-bar", style: { width: `${fill.percent}%` } }),
+	)
+}
+
+const extendServerId = (result: any, props: any, details: ServerDetails | null, options: CardOptions) => {
 	let id = locate(result, hasClass("server-id-text"))
 	const serverDetails =
 		!id && options.fullId && props.id ? locate(result, hasClass("game-server-details")) : null
 
 	// Friends' servers come without an ID line; they get one like the others.
 	if (serverDetails) {
-		const element = React.createElement("div", {
-			key: "btr-server-id",
-			className: "server-id-text text-info xsmall",
-		})
+		const element = h("div", { key: "btr-server-id", className: "server-id-text text-info xsmall" })
 
 		serverDetails.element.props.children = [serverDetails.element.props.children, element].flat(16)
 		id = { parent: serverDetails.element, element }
 	}
 
-	if (id && props.id) {
-		if (options.fullId) {
-			const friends = props.serverListType === "friends"
+	if (!id || !props.id) {
+		return
+	}
 
-			id.element.props.className += " btr-server-id-full"
-			// Someone could find a friend's server from its ID, as on a stream.
-			id.element.props.children = [
-				"ID: ",
-				React.createElement(
-					"span",
-					{
-						key: "id",
-						className: friends ? "btr-server-id-spoiler" : undefined,
-						title: friends ? "Point at it to show it" : undefined,
-					},
-					props.id,
-				),
-			]
-		}
+	if (options.fullId) {
+		const friends = props.serverListType === "friends"
 
-		if (options.address) {
-			const dataCenter = details?.info?.dataCenterId
+		id.element.props.className += " btr-server-id-full"
+		// Someone could find a friend's server from its ID, as on a stream.
+		id.element.props.children = [
+			"ID: ",
+			h(
+				"span",
+				{
+					key: "id",
+					className: friends ? "btr-server-id-spoiler" : undefined,
+					title: friends ? "Point at it to show it" : undefined,
+				},
+				props.id,
+			),
+		]
+	}
 
-			insertAfter(
-				id,
-				React.createElement(
+	if (options.address) {
+		const dataCenter = details?.info?.dataCenterId
+
+		insertAfter(id, [
+			h(
+				"div",
+				{ key: "btr-server-address", className: "btr-server-address text-info xsmall" },
+				h("span", { title: "Server IP" }, details?.address ?? "---"),
+				h("span", { title: "Datacenter ID" }, dataCenter ? `DC ${dataCenter}` : "---"),
+			),
+		])
+	}
+}
+
+export const extendServerCard = (
+	result: any,
+	props: any,
+	details: ServerDetails | null,
+	options: CardOptions | null,
+	place: PlaceOptions,
+	versions: VersionRange | null,
+) => {
+	const status = locate(result, hasClass("rbx-game-status"))
+
+	if (!status) {
+		return
+	}
+
+	const block = options ? blockOf(props, details, options) : null
+	const added: unknown[] = []
+
+	if (options && versions) {
+		const lines = infoLines(details, options, versions, block)
+		// Reserve the lines every server can have, so Join buttons in a row stay level.
+		const reserved = [options.uptime, options.version].filter(Boolean).length
+
+		if (lines.length || reserved) {
+			added.push(
+				h(
 					"div",
-					{ key: "btr-server-address", className: "btr-server-address text-info xsmall" },
-					React.createElement("span", { title: "Server IP" }, details?.address ?? "---"),
-					React.createElement(
-						"span",
-						{ title: "Datacenter ID" },
-						dataCenter ? `DC ${dataCenter}` : "---",
-					),
+					{
+						key: "btr-server-info",
+						className: "btr-server-info text-info",
+						style: { minHeight: `${reserved * INFO_ROW_HEIGHT}px` },
+					},
+					...lines,
 				),
 			)
 		}
+
+		added.push(fillBar(props, block))
+	}
+
+	const chips = placeChips(props, details, options, place)
+
+	if (chips.length || options?.performance || place.ping || place.region) {
+		added.push(h("div", { key: "btr-server-chips", className: "btr-server-chips" }, ...chips))
+	}
+
+	if (added.some(Boolean)) {
+		insertAfter(status, added)
+	}
+
+	if (options) {
+		extendServerId(result, props, details, options)
 	}
 
 	const join = block === "full" ? locate(result, hasClass("game-server-join-btn")) : null

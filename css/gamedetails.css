@@ -219,6 +219,14 @@ html body .btr-universe-box {
 	row-gap: 12px;
 }
 
+/* Narrow cards would stack the avatars one per line; the cards have no visible edge anyway. */
+@media (max-width: 1199px) {
+	.btr-gamedetails .server-list-section:not(#rbx-private-running-games) .card-list .card-item {
+		margin-right: 0;
+		margin-left: 0;
+	}
+}
+
 .btr-gamedetails .server-player-count-gauge {
 	display: none;
 }
@@ -307,14 +315,111 @@ html body .btr-universe-box {
 	flex: none;
 	width: 16px;
 	height: 16px;
+	margin: 0;
 }
 
 .btr-server-info-text {
 	min-width: 0;
 }
 
+.btr-server-version-tag {
+	margin-left: 6px;
+	font-size: 12px;
+	font-weight: 600;
+}
+
+.btr-server-latest {
+	color: var(--color-system-success, currentColor);
+}
+
+.btr-server-oldest {
+	opacity: 0.7;
+}
+
 .btr-server-block {
-	color: var(--color-content-system-alert, currentColor);
+	color: var(--color-system-alert, currentColor);
+}
+
+.btr-server-fill {
+	height: 4px;
+	margin: 6px 0 4px;
+	overflow: hidden;
+	border-radius: 2px;
+	background: color-mix(in srgb, currentColor 14%, transparent);
+}
+
+.btr-server-fill-bar {
+	height: 100%;
+	border-radius: inherit;
+	background: color-mix(in srgb, currentColor 60%, transparent);
+}
+
+.btr-server-fill-busy .btr-server-fill-bar {
+	background: var(--color-system-warning, currentColor);
+}
+
+.btr-server-fill-full .btr-server-fill-bar {
+	background: var(--color-system-alert, currentColor);
+}
+
+.btr-server-chips {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px;
+	min-width: 0;
+	min-height: 20px;
+	margin-top: 2px;
+}
+
+.btr-server-chip {
+	display: inline-flex;
+	align-items: center;
+	gap: 3px;
+	min-width: 0;
+	max-width: 100%;
+	height: 20px;
+	padding: 0 6px;
+	border-radius: 10px;
+	background: color-mix(in srgb, currentColor 9%, transparent);
+	font-size: 12px;
+	font-weight: 500;
+	line-height: 20px;
+	white-space: nowrap;
+}
+
+.btr-server-chip-text {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.btr-server-chip .icon {
+	flex: none;
+	width: 12px;
+	height: 12px;
+	margin: 0;
+}
+
+.btr-server-chip.btr-server-low {
+	color: var(--color-system-alert, currentColor);
+	background: color-mix(in srgb, var(--color-system-alert, currentColor) 14%, transparent);
+}
+
+.btr-flag {
+	flex: none;
+	width: 16px;
+	height: 11px;
+	border-radius: 2px;
+	box-shadow: 0 0 0 0.5px color-mix(in srgb, currentColor 35%, transparent);
+}
+
+.btr-flag.btr-flag-code {
+	width: auto;
+	height: auto;
+	box-shadow: none;
+	font-size: 10px;
+	font-weight: 700;
+	opacity: 0.75;
 }
 
 .btr-server-id-full {

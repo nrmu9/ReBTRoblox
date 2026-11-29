@@ -234,7 +234,7 @@ const addServerLinks = (placeId: number) => {
 			class="btn-control-xs btn-full-width btr-copy-server-link"
 			title="Copies a link that joins this server"
 		>
-			Copy Link
+			Share
 		</button>`
 
 		button.$on("click", async (ev: Event) => {
@@ -245,13 +245,13 @@ const addServerLinks = (placeId: number) => {
 
 			try {
 				await navigator.clipboard.writeText(link)
-				button.textContent = "Copied"
+				button.textContent = "Link copied"
 			} catch {
 				button.textContent = "Couldn't copy"
 			}
 
 			setTimeout(() => {
-				button.textContent = "Copy Link"
+				button.textContent = "Share"
 			}, 2000)
 		})
 
