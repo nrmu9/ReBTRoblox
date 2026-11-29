@@ -53,7 +53,8 @@ startErrorLog("content")
 // which cannot see module scope.
 window.ReBTRoblox = Object.assign(window.ReBTRoblox ?? {}, { SETTINGS, SettingsModal })
 
-if (IS_DEV_MODE) {
+// __DEV__ drops it, and the module it imports, from a release build.
+if (__DEV__ && IS_DEV_MODE) {
 	void import("@/dev/probe").then(({ startDevProbe }) => startDevProbe())
 }
 
