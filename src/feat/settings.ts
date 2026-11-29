@@ -77,6 +77,8 @@ export const DEFAULT_SETTINGS = {
 		hiddenSections: { value: "", hidden: true },
 		hideDisliked: { value: false },
 		showRecommendationPlayerCount: { value: true },
+		accurateContinue: { value: true },
+		accurateContinueRefresh: { value: false },
 	},
 	messages: {
 		enabled: { value: true },
@@ -137,6 +139,7 @@ export const DEFAULT_SETTINGS = {
 		enabled: { value: true },
 		modifyLayout: { value: true },
 		exactCounts: { value: true },
+		hiddenGames: { value: true },
 	},
 	inventory: {
 		enabled: { value: true },
@@ -167,6 +170,8 @@ export const DEFAULT_SETTINGS = {
 		friendedFrom: { value: true },
 		ageCheckBadge: { value: true },
 		idVerifiedBadge: { value: true },
+		hiddenGames: { value: true },
+		unfriendAlert: { value: true },
 	},
 }
 

@@ -240,6 +240,17 @@ export const settingsMarkup = () =>
 							path="instantGameHoverAction"
 							desc="Shows game details as soon as you hover a game"
 						></toggle>
+						<toggle
+							label="Accurate Continue"
+							path="accurateContinue"
+							desc="Sorts the Continue row by when you last played each game"
+						></toggle>
+						<toggle
+							label="Auto Refresh Continue"
+							path="accurateContinueRefresh"
+							require="accurateContinue"
+							desc="Sorts the Continue row again when you come back to Home after playing"
+						></toggle>
 						<heading>Sections</heading>
 						<div class="btr-settings-home-sections"></div>
 						<heading>Rows</heading>
@@ -328,6 +339,12 @@ export const settingsMarkup = () =>
 							path="fullFriends"
 							desc="Turns the friend count red when someone hits Roblox's limit of 1,000 friends"
 						></toggle>
+						<toggle
+							label="Hidden Experiences"
+							path="hiddenGames"
+							require="true"
+							desc="Shows the experiences someone made that aren't public, when their inventory is visible"
+						></toggle>
 					</page>
 
 					<page name="activity" label="Activity" icon="clock" path="profile">
@@ -348,6 +365,12 @@ export const settingsMarkup = () =>
 							path="friendLog"
 							require="liveTracking"
 							desc="Records friends you add and lose, friend requests, and who follows and unfollows you"
+						></toggle>
+						<toggle
+							label="Unfriend Alerts"
+							path="unfriendAlert"
+							require="friendLog"
+							desc="Tells you on Roblox when someone unfriends you, and who it was"
 						></toggle>
 						<div class="btr-setting-row" data-search="friend log unfriend removed added history">
 							<div class="btr-setting-text">
@@ -736,6 +759,11 @@ export const settingsMarkup = () =>
 							label="Exact Member Counts"
 							path="exactCounts"
 							desc="Shows exact member counts on community pages"
+						></toggle>
+						<toggle
+							label="Hidden Experiences"
+							path="hiddenGames"
+							desc="Shows a community's experiences that aren't public"
 						></toggle>
 					</page>
 

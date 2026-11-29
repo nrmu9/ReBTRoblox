@@ -2,6 +2,7 @@
 // injectScript.call. Its type is what lets that call check each name and the
 // arguments it takes.
 
+import { accurateContinueFunctions } from "@/entries/inject/accurateContinue"
 import { avatarFunctions } from "@/entries/inject/avatar"
 import { catalogFunctions } from "@/entries/inject/catalog"
 import { commonFunctions } from "@/entries/inject/common"
@@ -22,6 +23,7 @@ export const injectedFunctions = {
 	...commonFunctions,
 	...navigationFunctions,
 	...homeFunctions,
+	...accurateContinueFunctions,
 	...createFunctions,
 	...serversFunctions,
 	...gameDetailsFunctions,

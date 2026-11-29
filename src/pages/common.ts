@@ -16,6 +16,7 @@ import { recordExperimentPage } from "@/feat/experimentHints"
 import { SETTINGS } from "@/feat/settings"
 import { SettingsModal, watchSettingsMenu } from "@/feat/settingsModal"
 import { watchActivityWarning } from "@/feat/activity/warning"
+import { watchUnfriendAlerts } from "@/feat/unfriendToast"
 import { watchWhatsNew } from "@/feat/whatsNew"
 import { startChatSearch } from "@/feat/chatSearch"
 import { AssetCache } from "@/rbx/AssetCache"
@@ -1211,6 +1212,7 @@ pageInit.www = () => {
 	SettingsModal.enable()
 	watchActivityWarning()
 	watchWhatsNew()
+	watchUnfriendAlerts(loggedInUserPromise)
 
 	initReactFriends()
 	initReactRobuxToCash()

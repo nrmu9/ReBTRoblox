@@ -4,6 +4,7 @@ import { delay } from "@/core/util"
 import { friendDiff } from "@/feat/activity/diff"
 import { requestStep } from "@/feat/activity/requestStep"
 import { userNames } from "@/feat/activity/users"
+import { queueUnfriendAlerts } from "@/feat/activity/unfriendAlert"
 import {
 	announceChange,
 	committed,
@@ -45,6 +46,15 @@ const log = async (
 	if (!added.length && !removed.length) {
 		return
 	}
+
+	// Before the size check: a full history stops the log, not the alert.
+	// Friends you just unfriended or blocked here are left out, even when a
+	// comparison rather than Roblox's own event found them gone.
+	const theirs = removed.filter((otherId) => !["unfriend", "block"].includes(recentOwn(otherId) ?? ""))
+
+	await queueUnfriendAlerts(userId, theirs, field).catch((err) =>
+		console.warn("[btr] could not queue unfriend alerts", err),
+	)
 
 	if (await isFull()) {
 		return

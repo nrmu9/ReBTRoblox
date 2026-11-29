@@ -57,6 +57,7 @@ const startInject = () => {
 		["higherRobuxPrecision", "general.higherRobuxPrecision"],
 		["hideFriendActivity", "home.hideFriendActivity"],
 		["homeRows"],
+		["accurateContinue", "home.accurateContinue"],
 		["robloxResponses"],
 		["friendActions", "profile.friendLog"],
 		["filterGames"],
@@ -150,10 +151,10 @@ const startInject = () => {
 	// nothing.
 	document.addEventListener("click", (ev) => {
 		const close = (ev.target as Element | null)?.closest?.(
-			".btr-whatsnew-close, .btr-whatsnew-done, .btr-activity-toast-dismiss",
+			".btr-whatsnew-close, .btr-whatsnew-done, .btr-activity-toast-dismiss, .btr-unfriend-close",
 		)
 
-		leave(close?.closest(".btr-whatsnew, .btr-activity-toast"))
+		leave(close?.closest(".btr-whatsnew, .btr-activity-toast, .btr-unfriend-toast"))
 	})
 
 	// Dev builds: shows the What's new card, or the slow-down notice for a

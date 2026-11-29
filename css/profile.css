@@ -1152,3 +1152,89 @@ body[data-btr-blocked="them"] .user-profile-header .button-container::before {
 	padding: 0;
 	list-style: none;
 }
+
+/* Hidden Experiences, under Experiences, with cards like Favorites' */
+
+html .btr-profile .btr-profile-hidden-games {
+	margin-bottom: 18px;
+
+	.game-cards::after {
+		content: "";
+		display: block;
+		clear: both;
+	}
+
+	.game-card {
+		float: left;
+		width: 29.333%;
+		height: auto;
+		padding: 0 7px;
+		margin-top: 2px;
+		margin-bottom: 8px;
+		margin-left: 15px;
+	}
+
+	.game-card-thumb-container {
+		border-bottom: 1px solid light-dark(#e3e3e3, #656668);
+		width: 100%;
+		padding-top: 100%;
+		height: 0;
+	}
+
+	.game-card-thumb-container .game-card-thumb {
+		position: absolute;
+		left: 0;
+		top: 0;
+		width: 100%;
+		height: 100%;
+	}
+
+	.game-card .game-card-name {
+		font-size: 14px;
+	}
+}
+
+html .btr-profile .btr-profile-hidden-games .game-card-info .info-label {
+	margin-right: 3px;
+}
+
+/* Hidden Experiences on Roblox's own profile, under its Games */
+
+.btr-native-hidden-games {
+	/* The same space above as Roblox's own carousels here. */
+	padding-top: 24px;
+
+	.btr-native-hidden-games-header {
+		justify-content: space-between;
+		gap: 12px;
+		margin-bottom: 12px;
+	}
+
+	h2 {
+		flex: 1;
+		min-width: 0;
+	}
+
+	.pager-holder {
+		width: auto;
+		flex: none;
+	}
+
+	.pager-holder .pager {
+		margin: 0;
+	}
+}
+
+.btr-native-hidden-games-list {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, 150px);
+	gap: 12px;
+
+	.game-card-container {
+		width: 150px;
+	}
+
+	.game-card-info .info-label {
+		margin-right: 3px;
+	}
+}

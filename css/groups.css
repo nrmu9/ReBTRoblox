@@ -80,3 +80,13 @@
 .btr-redesign .group-profile-header:has(.btr-more-pill) .description-more-btn {
 	display: none;
 }
+
+/* Hidden Experiences goes with Experiences, which the payouts tab hides. */
+[group-about] .rbx-tab-content:has(> group-payouts:not(.ng-hide)) .btr-hidden-games {
+	display: none;
+}
+
+/* The gap Roblox's own cards get from the spaces between their labels. */
+.btr-hidden-games .game-card-info .info-label {
+	margin-right: 3px;
+}

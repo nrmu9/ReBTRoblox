@@ -5,6 +5,7 @@ import { btrLocalStorage } from "@/core/storage"
 import { html } from "@/core/html"
 import { expectFound } from "@/core/health"
 import { SETTINGS } from "@/feat/settings"
+import { initAccurateContinue } from "@/feat/home/accurateContinue"
 
 /** The Home rows seen so far, by topic id, for the settings to list. */
 export const HOME_ROWS_KEY = "homeRows"
@@ -152,6 +153,10 @@ pageInit.home = () => {
 
 			container.append(note)
 		})
+	}
+
+	if (SETTINGS.get("home.accurateContinue")) {
+		initAccurateContinue()
 	}
 
 	if (SETTINGS.get("home.favoritesAtTop")) {

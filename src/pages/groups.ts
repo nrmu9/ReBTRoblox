@@ -7,6 +7,8 @@ import { SETTINGS } from "@/feat/settings"
 import { keepTrackLabel } from "@/feat/activity/trackMenu"
 import { openTracked } from "@/feat/activity/open"
 import { addLeaveButtons } from "@/feat/quickRemove"
+import { showGroupHiddenGames } from "@/feat/hiddenGames/pages"
+import { isId } from "@/core/pageInput"
 import {
 	formatNumber,
 	loggedInUserPromise,
@@ -232,6 +234,22 @@ pageInit.groups = () => {
 				showExactMemberCounts(groupId)
 			}
 		})
+	}
+
+	if (SETTINGS.get("groups.hiddenGames")) {
+		let hiddenGames: AbortController | null = null
+
+		onPageLoad((groupIdString: string) => {
+			const groupId = Number(groupIdString)
+			hiddenGames?.abort()
+			hiddenGames = new AbortController()
+
+			if (isId(groupId)) {
+				showGroupHiddenGames(groupId, hiddenGames.signal)
+			}
+		})
+
+		onPageReset(() => hiddenGames?.abort())
 	}
 
 	if (SETTINGS.get("groups.modifyLayout")) {

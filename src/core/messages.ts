@@ -25,6 +25,7 @@ import type { ErrorReport } from "@/feat/errorLog"
 import type { RateOption } from "@/feat/robuxToCash"
 import type { GroupTotal, SpendRecord, Total } from "@/feat/spending/data"
 import type { SpendingSummary } from "@/feat/spending/scan"
+import type { RecentGame } from "@/feat/home/continueOrder"
 import type { InjectedFunctions } from "@/entries/inject/functions"
 
 /** Nothing: a message with no data, or no answer. */
@@ -211,6 +212,8 @@ export interface InjectEvents {
 	listenForTemplate: [key: string]
 	setServerRegion: [jobId: string, details: ServerDetails]
 	requestProfileData: [userId: string]
+	/** Accurate Continue: asks the page world for the Recently Visited list again. */
+	replayContinueOrder: []
 }
 
 /** What btroblox/init hands the page world, once. */
@@ -247,6 +250,8 @@ export interface PageEvents {
 	injectError: [name: string, stack: string]
 	devWhatsNew: [since: string | null]
 	devRateLimit: [seconds: number]
+	/** Accurate Continue: your recently visited games, newest visit first. */
+	continueOrder: [games: RecentGame[]]
 }
 
 /** A page event's arguments as the content script gets them: anything, to be checked. */

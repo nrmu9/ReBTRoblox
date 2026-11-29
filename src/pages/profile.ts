@@ -5,6 +5,7 @@ import { injectScript } from "@/core/messaging"
 import { isId, isRecord } from "@/core/pageInput"
 import { initInstantJoin } from "@/feat/instantJoin"
 import { initProfileExtras } from "@/feat/profile/extras"
+import { showProfileHiddenGames } from "@/feat/hiddenGames/pages"
 import { pageInit } from "@/core/page"
 import { delay, ready } from "@/core/util"
 import { btrLocalStorage } from "@/core/storage"
@@ -265,6 +266,23 @@ pageInit.profile = () => {
 	})
 
 	onPageReset(() => extras?.abort())
+
+	// In either profile layout.
+	if (SETTINGS.get("profile.hiddenGames")) {
+		let hiddenGames: AbortController | null = null
+
+		onPageLoad((userIdString: string) => {
+			const userId = Number(userIdString)
+			hiddenGames?.abort()
+			hiddenGames = new AbortController()
+
+			if (isId(userId)) {
+				showProfileHiddenGames(userId, hiddenGames.signal)
+			}
+		})
+
+		onPageReset(() => hiddenGames?.abort())
+	}
 
 	if (!SETTINGS.get("profile.enabled")) {
 		return
