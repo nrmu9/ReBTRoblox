@@ -1,3 +1,5 @@
+import type { FriendAction } from "@/core/messages"
+import type { InjectedTable } from "@/entries/inject/functions"
 import { settings, IS_DEV_MODE, RobuxToCash } from "@/entries/inject/state"
 import { onSet, hijackFunction, hijackXHR } from "@/entries/inject/hooks"
 import { contentScript } from "@/entries/inject/messaging"
@@ -6,7 +8,7 @@ import { reactHook } from "@/entries/inject/react"
 // Injected functions used across the site: robux to cash, popovers, experiments, and passing
 // on the responses Roblox fetches anyway.
 
-export const commonFunctions: Record<string, (...args: any[]) => any> = {
+export const commonFunctions = {
 	// Says when react has taken over a page Roblox rendered on the server, which
 	// only the page can see, as react marks each element it takes. The extension
 	// waits for this before changing such a page (see core/hydration).
@@ -290,7 +292,7 @@ export const commonFunctions: Record<string, (...args: any[]) => any> = {
 	// Accepting, declining, unfriending and blocking with Roblox's own buttons,
 	// so the friend log can say it was you. Roblox's events only say it ended.
 	friendActions: () => {
-		const ACTIONS: Array<[RegExp, string]> = [
+		const ACTIONS: Array<[RegExp, FriendAction]> = [
 			[/^https:\/\/friends\.roblox\.com\/v\d+\/users\/(\d+)\/unfriend$/i, "unfriend"],
 			[/^https:\/\/friends\.roblox\.com\/v\d+\/users\/(\d+)\/request-friendship$/i, "request"],
 			[/^https:\/\/friends\.roblox\.com\/v\d+\/users\/(\d+)\/accept-friend-request$/i, "accept"],
@@ -467,7 +469,7 @@ export const commonFunctions: Record<string, (...args: any[]) => any> = {
 		}
 
 		const populate = (experiment: string, key: string | symbol, value: any) => {
-			if (key === "then" || key === "toJSON") {
+			if (typeof key === "symbol" || key === "then" || key === "toJSON") {
 				return
 			}
 
@@ -582,4 +584,4 @@ export const commonFunctions: Record<string, (...args: any[]) => any> = {
 		Roblox?.BootstrapWidgets?.SetupPopover(null, null, selector)
 	},
 	linkify: (selector: string) => $(document.querySelectorAll(selector)).linkify(),
-}
+} satisfies InjectedTable

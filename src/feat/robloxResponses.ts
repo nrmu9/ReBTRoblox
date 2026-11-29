@@ -13,7 +13,8 @@ interface Response {
 const received: Response[] = []
 const waiters = new Set<(response: Response) => void>()
 
-injectScript.listen("robloxResponse", (url: string, json: any) => {
+// What Roblox answered is only read by the callbacks, each checking what it uses.
+injectScript.listen("robloxResponse", (url, json: any) => {
 	if (!isRobloxUrl(url)) {
 		return
 	}

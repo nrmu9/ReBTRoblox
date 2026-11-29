@@ -2,7 +2,8 @@ import { deferredPromise } from "@/core/deferred"
 import { IS_DEV_MODE } from "@/core/env"
 import { html } from "@/core/html"
 import { backgroundScript, injectScript } from "@/core/messaging"
-import { isId, isKey, isRecord, isText } from "@/core/pageInput"
+import { isId, isKey, isOneOf, isRecord, isText } from "@/core/pageInput"
+import { FRIEND_ACTIONS } from "@/core/messages"
 import { currentPage } from "@/core/page"
 import { assert, bufferToString, formatFileName, formatNumber, ready } from "@/core/util"
 import { loadOptionalFeature, type Feature } from "@/feat/loadFeature"
@@ -476,14 +477,14 @@ export const modifyAngularTemplate = (
 }
 
 const initAngularTemplates = () => {
-	injectScript.listen("initTemplate", (key: string, html: string) => {
+	injectScript.listen("initTemplate", (key, markup) => {
 		// Only templates asked for, and of a size a template could be.
-		if (!isKey(key) || !angularTemplateCache[key] || !isText(html, 2_000_000)) {
+		if (!isKey(key) || !angularTemplateCache[key] || !isText(markup, 2_000_000)) {
 			return
 		}
 
 		// self closing tag support
-		html = html.replace(/<([\w-:]+)([^>]*)\/>/gi, "<$1$2></$1>")
+		const html = markup.replace(/<([\w-:]+)([^>]*)\/>/gi, "<$1$2></$1>")
 
 		const cacheEntry = angularTemplateCache[key]
 		cacheEntry.body = new DOMParser().parseFromString(`<body>${html}</body>`, "text/html").body
@@ -1421,15 +1422,18 @@ pageInit.www = () => {
 		},
 	)
 
-	injectScript.listen("ownFriendAction", (otherId: number, action: string) => {
-		const known = ["unfriend", "request", "accept", "decline", "declineAll", "block", "unblock"]
-
-		if ((isId(otherId) || otherId === 0) && known.includes(action) && SETTINGS.get("profile.friendLog")) {
-			backgroundScript.send("ownFriendAction", otherId, action)
+	// Declining every request at once has no other person: 0.
+	injectScript.listen("ownFriendAction", (otherId, action) => {
+		if (
+			(isId(otherId) || otherId === 0) &&
+			isOneOf(action, FRIEND_ACTIONS) &&
+			SETTINGS.get("profile.friendLog")
+		) {
+			backgroundScript.send("ownFriendAction", { otherId, action })
 		}
 	})
 
-	injectScript.listen("robloxPresenceLive", (presences: any[], starts: Record<number, number>) => {
+	injectScript.listen("robloxPresenceLive", (presences, starts) => {
 		// Each presence is checked field by field where it is recorded.
 		if (
 			Array.isArray(presences) &&
@@ -1480,7 +1484,7 @@ pageInit.www = () => {
 		}
 	})
 
-	injectScript.listen("populateExperiment", (experiment: string, key: string, value: any) => {
+	injectScript.listen("populateExperiment", (experiment, key, value) => {
 		if (!isKey(experiment) || !isKey(key)) {
 			return
 		}

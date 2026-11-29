@@ -1,3 +1,4 @@
+import type { FriendAction } from "@/core/messages"
 import { delay } from "@/core/util"
 import { friendDiff } from "@/feat/activity/diff"
 import { requestStep } from "@/feat/activity/requestStep"
@@ -242,11 +243,11 @@ const compareRequestsNow = async (ownUserId: number) => {
 // the other. What is still unknown after that is logged as unknown.
 
 /** Friend actions you took here lately, by the other person. */
-const ownActions = new Map<number, { action: string; at: number }>()
+const ownActions = new Map<number, { action: FriendAction; at: number }>()
 let declinedAllAt = 0
 const OWN_WINDOW = 2 * 60e3
 
-export const noteOwnAction = (otherId: number, action: string): void => {
+export const noteOwnAction = (otherId: number, action: FriendAction): void => {
 	if (action === "declineAll") {
 		declinedAllAt = Date.now()
 	} else if (Number.isSafeInteger(otherId)) {

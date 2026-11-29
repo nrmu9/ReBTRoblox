@@ -1,3 +1,4 @@
+import type { ForceTarget } from "@/feat/activity/data"
 import { everyMinute } from "@/core/everyMinute"
 import { delay, getJson } from "@/core/util"
 import {
@@ -189,7 +190,7 @@ const quickCheck = async (userIds: number[]): Promise<number[]> => {
 
 		const before = new Map(ids.map((id, index) => [id, snapshots[index]]))
 
-		for (const user of users?.data ?? []) {
+		for (const user of users) {
 			const snapshot = before.get(user.id)
 
 			if (snapshot && (snapshot.name !== user.name || snapshot.displayName !== user.displayName)) {
@@ -687,8 +688,6 @@ const FORCE_PAUSE = 1500
 const lastForced = new Map<string, number>()
 let forcingAll = false
 
-export type ForceTarget = { kind: "user" | "game" | "group"; id: number } | { kind: "all" }
-
 /** Where "check all" has got to, which the activity panel shows. */
 const PROGRESS_KEY = "activityForceProgress"
 
@@ -779,18 +778,15 @@ const forceCheck = async (target: ForceTarget) => {
 export const startWatching = (): void => {
 	everyMinute(() => void tick())
 
-	contentScript.listen("activityRefresh", (userId: number) => void refresh(userId))
+	contentScript.listen("activityRefresh", (userId) => void refresh(userId))
 
-	contentScript.listen(
-		"activityForceCheck",
-		async (target: ForceTarget, respond: (value: unknown) => void) => {
-			respond(await forceCheck(target).catch(() => ({ ok: false })))
-		},
-	)
+	contentScript.listen("activityForceCheck", async (target, respond) => {
+		respond(await forceCheck(target).catch(() => ({ ok: false })))
+	})
 
 	/** When each of someone's checks last ran, for the dialogs to say. */
-	contentScript.listen("activityChecks", async (userId: number, respond: (value: unknown) => void) => {
-		const checks = (await getState<Record<number, Record<string, number>>>("watchChecks"))?.[userId] ?? {}
+	contentScript.listen("activityChecks", async (userId, respond) => {
+		const checks = (await getState<WatchChecks>("watchChecks"))?.[userId] ?? {}
 		const watched = listIds("watched").includes(userId)
 
 		respond({ ...checks, ...(watched && lastPresence ? { presence: lastPresence } : {}) })

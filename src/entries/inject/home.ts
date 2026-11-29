@@ -1,3 +1,4 @@
+import type { InjectedTable } from "@/entries/inject/functions"
 import { settings } from "@/entries/inject/state"
 import { hijackXHR } from "@/entries/inject/hooks"
 import { contentScript } from "@/entries/inject/messaging"
@@ -30,7 +31,7 @@ export const gameFilter = (): ((game: any) => boolean) | null => {
 	return (game: any) => !(hideSponsored && game?.isSponsored) && !disliked.has(String(game?.rootPlaceId))
 }
 
-export const homeFunctions: Record<string, (...args: any[]) => any> = {
+export const homeFunctions = {
 	initReactFriends: () => {
 		reactHook.hijackConstructor(
 			// FriendsCarouselContainer
@@ -417,4 +418,4 @@ export const homeFunctions: Record<string, (...args: any[]) => any> = {
 			})
 		})
 	},
-}
+} satisfies InjectedTable

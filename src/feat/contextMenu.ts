@@ -380,8 +380,8 @@ if (IS_BACKGROUND_PAGE) {
 		ContextMenu.update()
 	}
 
-	contentScript.listen({
-		setCustomContextMenuItems(items: any) {
+	contentScript.listenAll({
+		setCustomContextMenuItems(items) {
 			ContextMenu.customContextMenuItems = items
 			ContextMenu.update()
 		},

@@ -107,8 +107,8 @@ export const SHARED_DATA = {
 
 	async init() {
 		if (IS_BACKGROUND_PAGE) {
-			contentScript.listen({
-				getSharedData: (_: any, respond: (value?: any) => void) => {
+			contentScript.listenAll({
+				getSharedData: (_, respond) => {
 					respond(this.data)
 				},
 			})
@@ -144,9 +144,7 @@ export const SHARED_DATA = {
 				// background has the same data, so nothing is lost but a moment.
 				sessionStorage.setItem("syncLoadError", String(syncLoadErrorCounter + 1))
 
-				dataPayload = await new Promise((resolve) =>
-					backgroundScript.send("getSharedData", (data: any) => resolve(data)),
-				)
+				dataPayload = await backgroundScript.ask("getSharedData")
 			}
 
 			Object.assign(this.data, dataPayload)

@@ -1,19 +1,14 @@
 import { idsAt } from "@/feat/activity/lists"
 import { backgroundScript } from "@/core/messaging"
 import { SETTINGS } from "@/feat/settings"
-import type { ActivityEvent, ActivityUsage } from "@/feat/activity/store"
+import type { ActivityEvent } from "@/feat/activity/store"
 
 // The page side of the activity database, which only the background opens.
 
-const ask = <T>(name: string, data?: unknown): Promise<T> =>
-	new Promise((resolve) => backgroundScript.send(name, data ?? null, resolve))
-
-export const getActivityUsage = () => ask<ActivityUsage | null>("activityUsage")
+export const getActivityUsage = () => backgroundScript.ask("activityUsage")
 
 /** Everything last seen before `before`, or all of it with null. */
-export const clearActivityBefore = (before: number | null) => ask<boolean>("activityClear", before)
-
-export const clearUserActivity = (userId: number) => ask<boolean>("activityClearUser", userId)
+export const clearActivityBefore = (before: number | null) => backgroundScript.ask("activityClear", before)
 
 // Who is watched and what is tracked, which a backup carries with the activity.
 const LISTS = {
@@ -42,7 +37,7 @@ export const exportBackup = async (withSettings: boolean): Promise<Blob> => {
 		let first = true
 
 		for (;;) {
-			const page = await ask<Array<{ id: number }> | null>("activityExportPage", {
+			const page = await backgroundScript.ask("activityExportPage", {
 				store,
 				after,
 				limit: 5000,
@@ -72,17 +67,8 @@ export const exportBackup = async (withSettings: boolean): Promise<Blob> => {
 	return new Blob(parts, { type: "application/json" })
 }
 
-export interface WatchChecks {
-	presence?: number
-	friends?: number
-	profile?: number
-	badges?: number
-	favorites?: number
-	follows?: number
-}
-
 /** When each of a watched person's checks last ran. */
-export const getWatchChecks = (userId: number) => ask<WatchChecks | null>("activityChecks", userId)
+export const getWatchChecks = (userId: number) => backgroundScript.ask("activityChecks", userId)
 
 /** Asks for a watched person's checks to be brought up to date, as their page is open. */
 export const refreshWatched = (userId: number): void => backgroundScript.send("activityRefresh", userId)
@@ -217,7 +203,7 @@ export const importBackup = async (
 		const records = backup[store]
 
 		for (let i = 0; i < records.length; i += IMPORT_PAGE) {
-			const page = await ask<typeof result | null>("activityImportPage", {
+			const page = await backgroundScript.ask("activityImportPage", {
 				importId,
 				store,
 				records: records.slice(i, i + IMPORT_PAGE),
@@ -249,7 +235,7 @@ export const importBackup = async (
 }
 
 export const getActivityEvents = (userId: number, kinds?: ActivityEvent["kind"][], since?: number) =>
-	ask<ActivityEvent[] | null>("activityEvents", { userId, kinds, ...(since ? { since } : {}) })
+	backgroundScript.ask("activityEvents", { userId, kinds, ...(since ? { since } : {}) })
 
 // One decimal, dropped when it is a zero: 250 MB, 12.4 MB.
 const oneDecimal = (value: number) => String(Number(value.toFixed(1)))
@@ -272,8 +258,8 @@ export interface ForceResult {
 }
 
 /** Runs checks now, within the background's limits on how often. */
-export const forceCheck = (target: ForceTarget) => ask<ForceResult | null>("activityForceCheck", target)
+export const forceCheck = (target: ForceTarget) => backgroundScript.ask("activityForceCheck", target)
 
 /** The newest events across everything, a page at a time, older than the last one shown. */
 export const getRecentEvents = (before?: number, beforeId?: number, limit = 30) =>
-	ask<Array<ActivityEvent & { id: number }> | null>("activityRecent", { before, beforeId, limit })
+	backgroundScript.ask("activityRecent", { before, beforeId, limit })

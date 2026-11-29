@@ -23,6 +23,9 @@ export interface ErrorEntry {
 	version: string
 }
 
+/** One error as a world reports it, before the log counts it and adds the version. */
+export type ErrorReport = Omit<ErrorEntry, "count" | "version" | "first">
+
 /** One error with every time it happened, and the versions it happened in, oldest first. */
 export interface ErrorGroup extends ErrorEntry {
 	first: number
@@ -134,7 +137,7 @@ export const groupErrors = (log: ErrorEntry[]): ErrorGroup[] => {
 // The background keeps the log, one write at a time.
 let writing: Promise<void> = Promise.resolve()
 
-const record = (entry: Omit<ErrorEntry, "count" | "version">) => {
+const record = (entry: ErrorReport) => {
 	writing = writing
 		.then(async () => {
 			const log = await load()
@@ -178,7 +181,7 @@ export const logError = (where: string, value: unknown) => {
 const send = (where: string, value: unknown) => {
 	const { message, stack } = describe(value)
 
-	const entry = {
+	const entry: ErrorReport = {
 		at: Date.now(),
 		where,
 		message: clip(message, 500),
@@ -232,7 +235,7 @@ export const startErrorLog = (where: "content" | "background") => {
 	}
 
 	if (IS_BACKGROUND_PAGE) {
-		contentScript.listen("errorLog", (entry: ErrorEntry) => {
+		contentScript.listen("errorLog", (entry) => {
 			if (entry && typeof entry.message === "string" && typeof entry.where === "string") {
 				record({
 					at: Date.now(),

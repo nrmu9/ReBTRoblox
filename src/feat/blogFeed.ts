@@ -71,8 +71,8 @@ const loaded = new Promise<void>((resolve) => {
 // What the ButterCMS feed left behind.
 STORAGE.remove("cachedBlogFeedV2")
 
-contentScript.listen({
-	requestBlogFeed(_: any, respond: ((value?: any, hasMore?: boolean) => void) & { cancel: () => void }) {
+contentScript.listenAll({
+	requestBlogFeed(_, respond) {
 		void loaded.then(() => {
 			if (BlogFeed.cached) {
 				respond(BlogFeed.cached, true)

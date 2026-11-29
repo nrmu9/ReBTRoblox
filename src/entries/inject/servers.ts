@@ -1,3 +1,4 @@
+import type { InjectedTable } from "@/entries/inject/functions"
 import { delay } from "@/core/util"
 import { settings } from "@/entries/inject/state"
 import { contentScript } from "@/entries/inject/messaging"
@@ -5,7 +6,7 @@ import { reactHook } from "@/entries/inject/react"
 
 // Injected functions for the server list on game details: the pager and the region and ping labels.
 
-export const serversFunctions: Record<string, (...args: any[]) => any> = {
+export const serversFunctions = {
 	pagedServers: () => {
 		const largePageSize = 100
 		const pageSize = 12
@@ -601,4 +602,4 @@ export const serversFunctions: Record<string, (...args: any[]) => any> = {
 			},
 		)
 	},
-}
+} satisfies InjectedTable

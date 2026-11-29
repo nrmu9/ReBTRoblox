@@ -20,9 +20,7 @@ import { recordPresences } from "@/feat/activity/presence"
 const invalidXsrfTokens: Record<string, boolean> = {}
 let cachedXsrfToken: string | null = null
 
-let backgroundCallCounter = 0
-
-const wrapArgs = async (args: unknown[]) => {
+const wrapArgs = async (args: unknown): Promise<unknown> => {
 	// Chrome can only send json-able data, so we need to strip out
 	// everything else, I guess?
 	const valuePromises = new Map()
@@ -85,7 +83,7 @@ const wrapArgs = async (args: unknown[]) => {
 	return await wrapValue(args)
 }
 
-const unwrapArgs = async (args: unknown[]) => {
+const unwrapArgs = async (args: unknown): Promise<unknown> => {
 	const didCheck = new Set()
 
 	const unwrapValue = async (value: any): Promise<any> => {
@@ -140,37 +138,43 @@ const cacheResult = (duration: number, fn: (...args: any[]) => any) => {
 	return cachedFn
 }
 
-const backgroundCall = (callback: (...args: any[]) => any) => {
-	const messageId = `RobloxApi.${backgroundCallCounter}`
-	backgroundCallCounter++
+/**
+ * A call only the background can make, such as one that needs its cookies or
+ * its permissions. Content scripts send it there by name, which is the same
+ * whatever order either side loads its code in.
+ */
+const backgroundCall = <F extends (...args: any[]) => unknown>(
+	name: string,
+	callback: F,
+): ((...args: Parameters<F>) => Promise<Awaited<ReturnType<F>>>) => {
+	type Result = Awaited<ReturnType<F>>
+	const messageId = `RobloxApi.${name}` as const
 
 	if (IS_BACKGROUND_PAGE) {
-		contentScript.listen({
-			[messageId]({ args, xsrf }: { args: unknown[]; xsrf?: string }, respond: (value: any) => void) {
-				if (
-					xsrf &&
-					(!cachedXsrfToken || invalidXsrfTokens[cachedXsrfToken]) &&
-					!invalidXsrfTokens[xsrf]
-				) {
-					cachedXsrfToken = xsrf
-				}
+		contentScript.listen(messageId, ({ args, xsrf }, respond) => {
+			if (
+				xsrf &&
+				(!cachedXsrfToken || invalidXsrfTokens[cachedXsrfToken]) &&
+				!invalidXsrfTokens[xsrf]
+			) {
+				cachedXsrfToken = xsrf
+			}
 
-				Promise.resolve()
-					.then(async () => callback(...(await unwrapArgs(args))))
-					.then(
-						async (result) => respond({ success: true, result: await wrapArgs(result) }),
-						(err) => respond({ success: false, result: err.message }),
-					)
-			},
+			Promise.resolve()
+				.then(async () => callback(...((await unwrapArgs(args)) as unknown[])))
+				.then(
+					async (result) => respond({ success: true, result: await wrapArgs(result) }),
+					(err) => respond({ success: false, result: String(err?.message ?? err) }),
+				)
 		})
 
-		return callback
+		return (...args) => Promise.resolve(callback(...args)) as Promise<Result>
 	}
 
 	// The awaits used to sit inside the Promise executor, so anything they threw
 	// was swallowed and the promise never settled. Resolve the arguments first,
 	// and route an unwrap failure to reject rather than leaving the caller hanging.
-	return async (...args: unknown[]) => {
+	return async (...args): Promise<Result> => {
 		if (!cachedXsrfToken) {
 			cachedXsrfToken =
 				document.querySelector<HTMLMetaElement>("meta[name='csrf-token']")?.dataset.token ?? null
@@ -178,10 +182,13 @@ const backgroundCall = (callback: (...args: any[]) => any) => {
 
 		const wrapped = await wrapArgs(args)
 
-		return new Promise((resolve, reject) => {
-			backgroundScript.send(messageId, { args: wrapped, xsrf: cachedXsrfToken }, (result: any) => {
+		return new Promise<Result>((resolve, reject) => {
+			backgroundScript.send(messageId, { args: wrapped, xsrf: cachedXsrfToken }, (result) => {
 				if (result?.success) {
-					Promise.resolve(unwrapArgs(result.result)).then(resolve, reject)
+					Promise.resolve(unwrapArgs(result.result)).then(
+						(value) => resolve(value as Result),
+						reject,
+					)
 				} else {
 					reject(result ? result.result : new Error("No answer from the background"))
 				}
@@ -365,7 +372,7 @@ export const RobloxApi = {
 			}).then((res) => res.json())
 		},
 
-		requestAssetV2_bg: backgroundCall((...args: any[]) =>
+		requestAssetV2_bg: backgroundCall("requestAssetV2", (...args: any[]) =>
 			(RobloxApi.assetdelivery.requestAssetV2 as any)(...args),
 		),
 	},
@@ -512,7 +519,7 @@ export const RobloxApi = {
 	gamepasses: {
 		getGamepassProductInfo: cacheResult(
 			10e3,
-			backgroundCall((gamepassId: GamePassId) =>
+			backgroundCall("getGamepassProductInfo", (gamepassId: GamePassId) =>
 				xsrfFetch(`https://apis.roblox.com/game-passes/v1/game-passes/${gamepassId}/product-info`, {
 					credentials: "include",
 				}).then((res) => res.json()),

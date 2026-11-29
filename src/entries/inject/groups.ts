@@ -1,9 +1,10 @@
+import type { InjectedTable } from "@/entries/inject/functions"
 import { hijackFunction } from "@/entries/inject/hooks"
 import { angularHook } from "@/entries/inject/angular"
 
 // Injected functions for group pages.
 
-export const groupsFunctions: Record<string, (...args: any[]) => any> = {
+export const groupsFunctions = {
 	groupsModifyLayout: () => {
 		angularHook.hijackModule("group", {
 			groupController(target: any, thisArg: any, args: any[], argsMap: any) {
@@ -92,4 +93,4 @@ export const groupsFunctions: Record<string, (...args: any[]) => any> = {
 			},
 		})
 	},
-}
+} satisfies InjectedTable

@@ -79,7 +79,7 @@ const placeSection = (section: HTMLElement) => {
 }
 
 pageInit.home = () => {
-	injectScript.listen("homeRows", (rows: Array<{ id: string; title?: string; subtitle?: string }>) => {
+	injectScript.listen("homeRows", (rows) => {
 		const known = btrLocalStorage.getItem<Record<string, any>>(HOME_ROWS_KEY) ?? {}
 		let changed = false
 

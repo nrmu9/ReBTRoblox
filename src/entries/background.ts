@@ -79,15 +79,15 @@ browserAction.onClicked.addListener((tab: chrome.tabs.Tab) => {
 	)
 })
 
-contentScript.listen({
-	async checkPermissions(_: any, respond: (value?: any) => void) {
+contentScript.listenAll({
+	async checkPermissions(_, respond) {
 		// Can't check all at once because it doesn't handle overlapping permissions properly.
 		// i.e. checking for both *.roblox.com and www.roblox.com will return true even if
 		// we don't have www.roblox.com permission (which we explicitly need on Chrome to
 		// disable extension click-to-enable functionality).
 
 		for (const host of getRequiredPermissions().origins) {
-			const contains = await new Promise((resolve) =>
+			const contains = await new Promise<boolean>((resolve) =>
 				chrome.permissions.contains({ origins: [host] }, resolve),
 			)
 			if (!contains) {
@@ -98,8 +98,8 @@ contentScript.listen({
 		respond(true)
 	},
 
-	requestPermissions(_: any, respond: (value?: any) => void) {
-		chrome.permissions.request(getRequiredPermissions(), respond)
+	requestPermissions(_, respond) {
+		chrome.permissions.request(getRequiredPermissions(), (granted) => respond(granted))
 	},
 })
 // __DEV__ is a build time literal, so production drops this branch and the

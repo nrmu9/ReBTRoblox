@@ -2,6 +2,7 @@ import { html } from "@/core/html"
 import { trapScroll } from "@/core/dom"
 import { leave } from "@/core/leave"
 import { injectScript } from "@/core/messaging"
+import { isFlag, isId, isRecord, isText } from "@/core/pageInput"
 import { RobloxApi } from "@/rbx/RobloxApi"
 
 // The Adjust panel in the avatar editor: moves, turns and sizes the worn hats
@@ -14,20 +15,46 @@ interface Vector {
 	Z: number
 }
 
-interface Meta {
+export interface Meta {
 	position: Vector
 	rotation: Vector
 	scale: Vector
 	version: number
 }
 
-interface Worn {
+export interface Worn {
 	id: number
 	name: string
 	assetTypeId: number
 	assetTypeName: string
 	meta: Meta | null
 }
+
+const isVector = (value: unknown): value is Vector =>
+	isRecord(value) && [value.X, value.Y, value.Z].every((n) => typeof n === "number" && Number.isFinite(n))
+
+const isMeta = (value: unknown): value is Meta =>
+	isRecord(value) &&
+	isVector(value.position) &&
+	isVector(value.rotation) &&
+	isVector(value.scale) &&
+	typeof value.version === "number"
+
+/** What the page world says is worn, keeping only items of the right shape. */
+const wornList = (list: unknown): Worn[] =>
+	Array.isArray(list)
+		? list
+				.slice(0, 100)
+				.filter(
+					(item): item is Worn =>
+						isRecord(item) &&
+						isId(item.id) &&
+						isText(item.name) &&
+						isId(item.assetTypeId) &&
+						isText(item.assetTypeName) &&
+						(item.meta === null || isMeta(item.meta)),
+				)
+		: []
 
 type Bounds = Record<"position" | "rotation" | "scale", Record<"X" | "Y" | "Z", { min: number; max: number }>>
 
@@ -297,18 +324,22 @@ const openPanel = (list: Worn[]) => {
 }
 
 export const initAdjustAccessories = () => {
-	injectScript.listen("adjustOpen", (list: Worn[]) => openPanel(Array.isArray(list) ? list : []))
+	injectScript.listen("adjustOpen", (list) => openPanel(wornList(list)))
 
 	// Worn items changed in the editor while the panel is open.
-	injectScript.listen("adjustWorn", (list: Worn[]) => {
-		lastList = Array.isArray(list) ? list : []
+	injectScript.listen("adjustWorn", (list) => {
+		lastList = wornList(list)
 
 		if (panel && !panel.querySelector("input:active")) {
 			void render(lastList)
 		}
 	})
 
-	injectScript.listen("adjustResult", (assetId: number, ok: boolean) => {
+	injectScript.listen("adjustResult", (assetId, ok) => {
+		if (!isId(assetId) || !isFlag(ok)) {
+			return
+		}
+
 		setStatus(assetId, ok ? "Saved" : "Roblox didn't take that change", !ok)
 
 		if (!ok) {

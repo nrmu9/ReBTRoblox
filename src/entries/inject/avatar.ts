@@ -1,3 +1,4 @@
+import type { InjectedTable } from "@/entries/inject/functions"
 import { settings } from "@/entries/inject/state"
 import { onSet, hijackFunction, hijackXHR } from "@/entries/inject/hooks"
 import { contentScript } from "@/entries/inject/messaging"
@@ -5,7 +6,7 @@ import { reactHook } from "@/entries/inject/react"
 
 // Injected functions for the avatar editor.
 
-export const avatarFunctions: Record<string, (...args: any[]) => any> = {
+export const avatarFunctions = {
 	avatar: () => {
 		let openAdvancedAccessories: any
 
@@ -134,7 +135,7 @@ export const avatarFunctions: Record<string, (...args: any[]) => any> = {
 			)
 		})
 
-		contentScript.listen("adjustAsset", (assetId: number, meta: any) => {
+		contentScript.listen("adjustAsset", (assetId, meta) => {
 			const list = worn?.currentlyWornAssetsList
 
 			if (!actions || !Array.isArray(list) || !list.some((asset: any) => asset.id === assetId)) {
@@ -474,4 +475,4 @@ export const avatarFunctions: Record<string, (...args: any[]) => any> = {
 			},
 		)
 	},
-}
+} satisfies InjectedTable

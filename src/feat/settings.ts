@@ -586,8 +586,8 @@ export const SETTINGS: Record<string, any> = {
 }
 
 if (IS_BACKGROUND_PAGE) {
-	contentScript.listen({
-		setSetting(data: any, respond: (value?: any) => void) {
+	contentScript.listenAll({
+		setSetting(data, respond) {
 			SETTINGS.load(() => {
 				SETTINGS._set(data.path, data.value, data.default, true)
 			})

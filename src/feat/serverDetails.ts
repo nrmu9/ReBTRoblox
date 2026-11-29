@@ -3,6 +3,7 @@ import { IS_BACKGROUND_PAGE, IS_CHROME } from "@/core/env"
 import { backgroundScript, contentScript } from "@/core/messaging"
 import { btrLocalStorage } from "@/core/storage"
 import { RULE_IDS, updateSessionRules } from "@/core/netRules"
+import type { ServerAddress, ServerDetails, ServerLocation } from "@/core/messages"
 
 /** Where a server's address comes from, as Roblox's client asks for it. */
 const JOIN_GAME_INSTANCE = "https://gamejoin.roblox.com/v1/join-game-instance"
@@ -2090,8 +2091,8 @@ if (IS_BACKGROUND_PAGE) {
 		void updateSessionRules({ removeRuleIds: [RULE_IDS.clientUserAgent] })
 	}
 
-	contentScript.listen({
-		async getServerAddress(info: any, respond: (value: any) => void) {
+	contentScript.listenAll({
+		async getServerAddress(info, respond) {
 			if (IS_CHROME) {
 				await holdClientAgent()
 			}
@@ -2145,9 +2146,9 @@ if (IS_BACKGROUND_PAGE) {
 	})
 }
 
-const gettingServerDetails: Record<string, any> = {}
+const gettingServerDetails: Record<string, Promise<ServerDetails>> = {}
 
-const resolveServerDetails = (details: any) => {
+const resolveServerDetails = (details: ServerAddress): ServerDetails => {
 	if (!details.success) {
 		switch (details.status) {
 			case 22:
@@ -2218,19 +2219,23 @@ const resolveServerDetails = (details: any) => {
 }
 
 /** A server's region, written the way the server cards write it: states for the US. */
-export const regionLabel = (location: any): string =>
+export const regionLabel = (location: ServerLocation | null | undefined): string =>
 	location
 		? `${location.city}, ${location.country.name === "United States" ? location.region.code : location.country.code}`
 		: ""
 
 /** A server's location if it has been looked up already, without asking again. */
-export const getCachedServerLocation = (jobId: string): any => {
-	const cached = btrLocalStorage.getItem(`serverDetailsV2-${jobId}`)
+export const getCachedServerLocation = (jobId: string): ServerLocation | null => {
+	const cached = btrLocalStorage.getItem<ServerAddress>(`serverDetailsV2-${jobId}`)
 	return cached ? (resolveServerDetails(cached).location ?? null) : null
 }
 
-export const getServerDetails = (placeId: number, jobId: string, callback: (...args: any[]) => void) => {
-	const cached = btrLocalStorage.getItem(`serverDetailsV2-${jobId}`)
+export const getServerDetails = (
+	placeId: number,
+	jobId: string,
+	callback: (details: ServerDetails) => void,
+) => {
+	const cached = btrLocalStorage.getItem<ServerAddress>(`serverDetailsV2-${jobId}`)
 
 	if (cached) {
 		callback(resolveServerDetails(cached))
@@ -2241,7 +2246,7 @@ export const getServerDetails = (placeId: number, jobId: string, callback: (...a
 
 	if (!promise) {
 		promise = gettingServerDetails[jobId] = new Promise((resolve) => {
-			const finish = (details: any) => {
+			const finish = (details: ServerAddress) => {
 				clearTimeout(timeout)
 
 				if (gettingServerDetails[jobId] === promise) {
@@ -2254,7 +2259,7 @@ export const getServerDetails = (placeId: number, jobId: string, callback: (...a
 			// Not cached, so the next look asks again.
 			const timeout = setTimeout(() => finish({ success: false, status: null }), 20e3)
 
-			backgroundScript.send("getServerAddress", { placeId: placeId, jobId: jobId }, (details: any) => {
+			backgroundScript.send("getServerAddress", { placeId, jobId }, (details) => {
 				if (!details) {
 					finish({ success: false, status: null })
 					return

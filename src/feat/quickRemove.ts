@@ -209,7 +209,7 @@ export const addFriendListButtons = (ownUserId: number): void => {
 						done: "Unfriended",
 						name,
 						run: () => {
-							backgroundScript.send("ownFriendAction", userId, "unfriend")
+							backgroundScript.send("ownFriendAction", { otherId: userId, action: "unfriend" })
 							return RobloxApi.friends.unfriend(userId)
 						},
 					}

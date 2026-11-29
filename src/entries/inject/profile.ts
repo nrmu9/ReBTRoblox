@@ -1,3 +1,4 @@
+import type { InjectedTable } from "@/entries/inject/functions"
 import { IS_DEV_MODE } from "@/entries/inject/state"
 import { hijackXHR } from "@/entries/inject/hooks"
 import { contentScript } from "@/entries/inject/messaging"
@@ -5,7 +6,7 @@ import { reactHook } from "@/entries/inject/react"
 
 // Injected functions for profile pages.
 
-export const profileFunctions: Record<string, (...args: any[]) => any> = {
+export const profileFunctions = {
 	profile: () => {
 		// The classic layout moves the avatar into About, so it gets the same two
 		// wrappers as the sections below. Always, as this runs before the settings
@@ -110,4 +111,4 @@ export const profileFunctions: Record<string, (...args: any[]) => any> = {
 	profileEditPlace: (gameId: number, placeId: number) => {
 		Roblox.GameLauncher.editGameInStudio(placeId, gameId)
 	},
-}
+} satisfies InjectedTable

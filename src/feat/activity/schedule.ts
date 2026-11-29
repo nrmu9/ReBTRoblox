@@ -5,7 +5,14 @@ export type CheckKind = "friends" | "profile" | "badges" | "favorites" | "follow
 
 export const CHECK_KINDS: CheckKind[] = ["friends", "profile", "badges", "favorites", "follows"]
 
-export type WatchChecks = Record<number, Partial<Record<CheckKind, number>>>
+/** When each of someone's checks last ran. */
+export type UserChecks = Partial<Record<CheckKind, number>>
+
+/** When each watched person's checks last ran, by user id. */
+export type WatchChecks = Record<number, UserChecks>
+
+/** When each of someone's checks last ran, and the presence check, which is everyone's at once. */
+export type CheckTimes = UserChecks & { presence?: number }
 
 /**
  * How often each check runs, by Roblox's presence type (0 offline, 1 online,

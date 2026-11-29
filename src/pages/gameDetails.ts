@@ -1,3 +1,4 @@
+import { isId, isKey } from "@/core/pageInput"
 import { dateSince, looksLikeDate } from "@/core/date"
 import { html } from "@/core/html"
 import { btrLocalStorage } from "@/core/storage"
@@ -119,9 +120,7 @@ const trackDislike = () => {
 }
 
 const lookUpLocation = (placeId: number, jobId: string): Promise<any> =>
-	new Promise((resolve) =>
-		getServerDetails(placeId, jobId, (details: any) => resolve(details?.location ?? null)),
-	)
+	new Promise((resolve) => getServerDetails(placeId, jobId, (details) => resolve(details.location ?? null)))
 
 /** How many servers Join Smallest may look up to find one in the chosen region. */
 const REGION_LOOKUPS = 10
@@ -467,15 +466,15 @@ pageInit.gamedetails = () => {
 	const serverInfo = SETTINGS.get("gamedetails.showServerRegion")
 
 	if (serverInfo && serverInfo !== "none") {
-		const requesting: Record<string, any> = {}
+		const requesting: Record<string, boolean> = {}
 
-		injectScript.listen("getServerRegion", (placeId: number, jobId: string) => {
-			if (typeof jobId !== "string" || requesting[jobId]) {
+		injectScript.listen("getServerRegion", (placeId, jobId) => {
+			if (!isId(placeId) || !isKey(jobId, 64) || requesting[jobId]) {
 				return
 			}
 			requesting[jobId] = true
 
-			getServerDetails(placeId, jobId, (details: any) => {
+			getServerDetails(placeId, jobId, (details) => {
 				delete requesting[jobId]
 				injectScript.send("setServerRegion", jobId, details)
 			})
@@ -847,7 +846,7 @@ pageInit.gamedetails = () => {
 							</div>`
 
 							box.$req(".btr-universe-visit-button").$on("click", () => {
-								injectScript.call("gamedetailsPlayGame", rootPlaceId)
+								injectScript.call("gamedetailsPlayGame", Number(rootPlaceId))
 							})
 
 							newContainer.before(box)

@@ -1,3 +1,4 @@
+import type { BlogPost } from "@/core/messages"
 import { dateSince } from "@/core/date"
 import { html } from "@/core/html"
 import { expectFound } from "@/core/health"
@@ -636,7 +637,7 @@ export const Navigation = {
 					const blogfeed = node.$req("#btr-blogfeed")
 					const parser = new DOMParser()
 
-					const updateBlogFeed = (blogFeedData: any[]) => {
+					const updateBlogFeed = (blogFeedData: BlogPost[]) => {
 						blogfeed.replaceChildren()
 
 						for (const item of blogFeedData) {
@@ -658,7 +659,7 @@ export const Navigation = {
 						}
 					}
 
-					backgroundScript.send("requestBlogFeed", (data?: any[]) => data && updateBlogFeed(data))
+					backgroundScript.send("requestBlogFeed", (posts) => posts && updateBlogFeed(posts))
 
 					if (SHARED_DATA.get("blogfeed")) {
 						updateBlogFeed(SHARED_DATA.get("blogfeed"))

@@ -1,3 +1,4 @@
+import type { InjectedTable } from "@/entries/inject/functions"
 import { onSet, hijackFunction } from "@/entries/inject/hooks"
 import { contentScript } from "@/entries/inject/messaging"
 import { reactHook } from "@/entries/inject/react"
@@ -6,7 +7,7 @@ import { reactHook } from "@/entries/inject/react"
 
 const ReBTRoblox: Record<string, any> = {}
 
-export const createFunctions: Record<string, (...args: any[]) => any> = {
+export const createFunctions = {
 	webpackHook: () => {
 		const webpackHook = {
 			processedModules: new WeakSet(),
@@ -519,4 +520,4 @@ export const createFunctions: Record<string, (...args: any[]) => any> = {
 			return result
 		})
 	},
-}
+} satisfies InjectedTable

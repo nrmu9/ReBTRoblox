@@ -1,3 +1,4 @@
+import type { Responder } from "@/core/messages"
 import { IS_BACKGROUND_PAGE, STORAGE } from "@/core/env"
 import { contentScript } from "@/core/messaging"
 import { SETTINGS } from "@/feat/settings"
@@ -505,66 +506,50 @@ if (IS_BACKGROUND_PAGE) {
 		SETTINGS.onChange("profile.activityLimit", update)
 	})
 
-	const answer = (promise: Promise<unknown>, respond: (value: unknown) => void) =>
-		promise.then(respond, (err) => {
-			console.error(err)
-			respond(null)
-		})
+	// A database that fails answers null, rather than leaving the page waiting.
+	const answer = <T>(promise: Promise<T>, respond: Responder<T | null>) =>
+		promise.then(
+			(result) => respond(result),
+			(err) => {
+				console.error(err)
+				respond(null)
+			},
+		)
 
-	contentScript.listen({
-		activityUsage(_: unknown, respond: (value: unknown) => void) {
+	contentScript.listenAll({
+		activityUsage(_, respond) {
 			answer(getUsage(), respond)
 		},
-		activityClear(before: number | null, respond: (value: unknown) => void) {
+		activityClear(before, respond) {
 			answer(
 				clearActivity(before ?? undefined).then(() => checkLevel(true)),
 				respond,
 			)
 		},
-		activityClearUser(userId: number, respond: (value: unknown) => void) {
+		activityClearUser(userId, respond) {
 			answer(
 				clearUser(userId).then(() => checkLevel(true)),
 				respond,
 			)
 		},
-		activityEvents(
-			{ userId, kinds, since }: { userId: number; kinds?: string[]; since?: number },
-			respond: (value: unknown) => void,
-		) {
+		activityEvents({ userId, kinds, since }, respond) {
 			answer(getEvents(userId, kinds, since), respond)
 		},
-		activityRecent(
-			{ before, beforeId, limit }: { before?: number; beforeId?: number; limit?: number },
-			respond: (value: unknown) => void,
-		) {
+		activityRecent({ before, beforeId, limit }, respond) {
 			answer(
 				getRecentEvents(before ?? Infinity, beforeId ?? Infinity, Math.min(limit ?? 30, 100)),
 				respond,
 			)
 		},
-		activityExportPage(
-			{ store, after, limit }: { store: "presence" | "events"; after: number; limit: number },
-			respond: (value: unknown) => void,
-		) {
+		activityExportPage({ store, after, limit }, respond) {
 			answer(exportPage(store, after, limit), respond)
 		},
-		activityImportPage(
-			{
-				importId,
-				store,
-				records,
-			}: { importId: string; store: "presence" | "events"; records: unknown[] },
-			respond: (value: unknown) => void,
-		) {
+		activityImportPage({ importId, store, records }, respond) {
 			answer(
-				store === "presence" || store === "events"
-					? importPage(importId, store, Array.isArray(records) ? records : []).then(
-							async (result) => {
-								await checkLevel(true)
-								return result
-							},
-						)
-					: Promise.resolve(null),
+				importPage(importId, store, Array.isArray(records) ? records : []).then(async (result) => {
+					await checkLevel(true)
+					return result
+				}),
 				respond,
 			)
 		},

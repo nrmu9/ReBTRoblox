@@ -1,3 +1,4 @@
+import { isKey } from "@/core/pageInput"
 import { delay } from "@/core/util"
 import { html } from "@/core/html"
 import { clockFormat } from "@/feat/clock"
@@ -177,9 +178,11 @@ const jumpTo = (conversationId: string, messageId: string): Promise<boolean> =>
 	new Promise((resolve) => {
 		if (!listening) {
 			listening = true
-			injectScript.listen("chatJumpDone", (conversation: string, message: string, ok: boolean) => {
-				jumps.get(`${conversation}:${message}`)?.(!!ok)
-				jumps.delete(`${conversation}:${message}`)
+			injectScript.listen("chatJumpDone", (conversation, message, ok) => {
+				if (isKey(conversation) && isKey(message)) {
+					jumps.get(`${conversation}:${message}`)?.(ok === true)
+					jumps.delete(`${conversation}:${message}`)
+				}
 			})
 		}
 

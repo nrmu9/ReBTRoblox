@@ -265,7 +265,7 @@ setInterval(() => {
 
 // Friendship changes a Roblox tab's own connection pushed, for when this
 // background has none of its own. With one, it already heard them.
-contentScript.listen("friendshipLive", async (notifications: any[]) => {
+contentScript.listen("friendshipLive", async (notifications) => {
 	if ((USE_SOCKET && socket) || !SETTINGS.get("profile.friendLog")) {
 		return
 	}
@@ -280,7 +280,7 @@ contentScript.listen("friendshipLive", async (notifications: any[]) => {
 })
 
 // Friend actions taken in any tab, so the log can tell yours from theirs.
-contentScript.listen("ownFriendAction", (otherId: number, action: string) => noteOwnAction(otherId, action))
+contentScript.listen("ownFriendAction", ({ otherId, action }) => noteOwnAction(otherId, action))
 
 SETTINGS.load(() => {
 	connect()

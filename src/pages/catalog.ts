@@ -1,3 +1,4 @@
+import { isId } from "@/core/pageInput"
 import { delay } from "@/core/util"
 import { setImmediate } from "@/core/dom"
 import { STORAGE } from "@/core/env"
@@ -342,7 +343,11 @@ pageInit.catalog = () => {
 	if (SETTINGS.get("catalog.showOwnedAssets")) {
 		let currentRequest: any
 
-		injectScript.listen("checkOwnedAsset", (assetId: number) => {
+		injectScript.listen("checkOwnedAsset", (assetId) => {
+			if (!isId(assetId)) {
+				return
+			}
+
 			if (!currentRequest) {
 				currentRequest = []
 

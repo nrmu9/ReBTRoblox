@@ -1,3 +1,4 @@
+import type { InjectedTable } from "@/entries/inject/functions"
 import { settings } from "@/entries/inject/state"
 import { onSet, hijackFunction } from "@/entries/inject/hooks"
 import { reactHook } from "@/entries/inject/react"
@@ -6,7 +7,7 @@ import { shareChatRequests } from "@/entries/inject/chatRequests"
 
 // Injected functions for the navbar, its search and robux badge, and the chat.
 
-export const navigationFunctions: Record<string, (...args: any[]) => any> = {
+export const navigationFunctions = {
 	cacheRobuxAmount: () => {
 		reactHook.hijackConstructor(
 			(props: any) =>
@@ -602,4 +603,4 @@ export const navigationFunctions: Record<string, (...args: any[]) => any> = {
 			}
 		})
 	},
-}
+} satisfies InjectedTable

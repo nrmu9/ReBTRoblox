@@ -1,9 +1,10 @@
+import type { InjectedTable } from "@/entries/inject/functions"
 import { hijackFunction } from "@/entries/inject/hooks"
 import { reactHook } from "@/entries/inject/react"
 
 // Injected functions for the game details page, apart from its server list.
 
-export const gameDetailsFunctions: Record<string, (...args: any[]) => any> = {
+export const gameDetailsFunctions = {
 	// Sets up the ... menu ReBTRoblox adds to games that come without one.
 	gamedetailsSetupMenu: () => {
 		Roblox?.BootstrapWidgets?.SetupPopover(null, null, "[data-bind='game-context-menu']")
@@ -71,4 +72,4 @@ export const gameDetailsFunctions: Record<string, (...args: any[]) => any> = {
 	gamedetailsPlayGame: (placeId: number) => {
 		Roblox.GameLauncher.joinMultiplayerGame(placeId, true)
 	},
-}
+} satisfies InjectedTable

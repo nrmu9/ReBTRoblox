@@ -135,7 +135,6 @@ SETTINGS.load(() => {
 		}
 	}
 
-	injectScript.listen("onPageChanged", onPageChanged)
 	onPageChanged()
 
 	if (location.host !== "create.roblox.com") {
@@ -177,7 +176,7 @@ backgroundScript.send("checkPermissions", (hasPermissions?: boolean) => {
 
 		if (IS_CHROME) {
 			alert.$on("click", () => {
-				backgroundScript.send("requestPermissions", (wasGranted: boolean) => {
+				backgroundScript.send("requestPermissions", (wasGranted) => {
 					if (wasGranted) {
 						location.assign(location.pathname)
 					}

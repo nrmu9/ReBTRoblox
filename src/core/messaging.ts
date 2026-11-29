@@ -1,33 +1,68 @@
 import { IS_BACKGROUND_PAGE, IS_FIREFOX } from "@/core/env"
+import type {
+	BackgroundMessage,
+	FromPage,
+	InitArgs,
+	InjectEvents,
+	InjectedName,
+	MessageAnswer,
+	MessageData,
+	MessageHandler,
+	PageEvents,
+	Responder,
+} from "@/core/messages"
+import type { InjectedFunctions } from "@/entries/inject/functions"
 
-declare const cloneInto: any
+// The content script's ends of its two channels: a port to the background,
+// and CustomEvents to and from the page world. What each message carries is
+// in src/core/messages.ts.
 
-/** Anything crossing a port or a CustomEvent boundary is untyped by nature. */
-type MessageCallback = (...args: any[]) => void
+/** Firefox: copies a value into another scope, here the page's, for it to read. */
+declare const cloneInto: <T>(
+	value: T,
+	scope: object,
+	options?: { cloneFunctions?: boolean; wrapReflectors?: boolean },
+) => T
 
 /** Content script to background: a named call, with an id when a reply is wanted. */
 interface PortRequest {
 	name: string
-	data?: any
+	data?: unknown
 	id?: number
 }
 
 /** Background back to the content script. Replies may stream, hence `final`. */
 interface PortResponse {
 	id: number
-	data?: any
+	data?: unknown
 	final?: boolean
 	cancel?: boolean
 }
 
 interface PendingRequest {
 	request: PortRequest
-	callback: MessageCallback
+	callback: (answer: unknown) => void
 	answered: boolean
 	resent: boolean
 }
 
-export const backgroundScript: any = {
+/** Called with each part of the answer, or once with undefined if none will come. */
+type AnswerCallback<K extends BackgroundMessage> = (answer: MessageAnswer<K> | undefined) => void
+
+/** A message's data, which is left out when it has none, then what to call with its answer. */
+type SendArgs<K extends BackgroundMessage> = [MessageData<K>] extends [void]
+	? [callback?: AnswerCallback<K>]
+	: [data: MessageData<K>, callback?: AnswerCallback<K>]
+
+type AskArgs<K extends BackgroundMessage> = [MessageData<K>] extends [void] ? [] : [data: MessageData<K>]
+
+// The background stops when idle, and an unused port keeps it running, so it
+// is let go after this long without a request waiting.
+const PORT_IDLE = 10e3
+
+export const backgroundScript = {
+	port: null as chrome.runtime.Port | null,
+	portTimeout: null as ReturnType<typeof setTimeout> | null,
 	pending: {} as Record<number, PendingRequest>,
 	responseCounter: 0,
 
@@ -38,22 +73,20 @@ export const backgroundScript: any = {
 		}
 
 		if (this.port && Object.keys(this.pending).length === 0) {
-			this.portTimeout = setTimeout(() => this.disconnectPort(), 10e3)
+			this.portTimeout = setTimeout(() => this.disconnectPort(), PORT_IDLE)
 		}
 	},
 
 	initPort() {
-		if (this.port) {
+		// An extension reloaded under the page leaves no context to connect from.
+		if (this.port || !chrome.runtime?.id) {
 			return
 		}
-		if (!chrome.runtime?.id) {
-			return
-		} // dont try to create a port if extension context is invalidated
 
 		const port = chrome.runtime.connect()
 		this.port = port
 
-		port.onMessage.addListener((msg) => this.onPortMessage(port, msg))
+		port.onMessage.addListener((msg: PortResponse) => this.onPortMessage(msg))
 		port.onDisconnect.addListener(() => {
 			void chrome.runtime.lastError // reading it is what clears it
 
@@ -70,6 +103,7 @@ export const backgroundScript: any = {
 		if (!this.port) {
 			return
 		}
+
 		this.port.disconnect()
 		this.port = null
 
@@ -83,7 +117,7 @@ export const backgroundScript: any = {
 	 * good.
 	 */
 	onPortLost() {
-		const lost = Object.entries(this.pending as Record<number, PendingRequest>)
+		const lost = Object.entries(this.pending)
 		this.pending = {}
 
 		for (const [id, entry] of lost) {
@@ -110,8 +144,9 @@ export const backgroundScript: any = {
 		this.resetTimeout()
 	},
 
-	onPortMessage(port: chrome.runtime.Port, msg: PortResponse) {
+	onPortMessage(msg: PortResponse) {
 		const entry = this.pending[msg.id]
+
 		if (!entry) {
 			return
 		}
@@ -130,24 +165,22 @@ export const backgroundScript: any = {
 		entry.callback(msg.data)
 	},
 
-	send(name: string, data?: any, callback?: MessageCallback) {
-		if (typeof data === "function") {
-			callback = data
-			data = null
-		}
-
+	/** Sends a message to the background, and calls `callback` with its answer. */
+	send<K extends BackgroundMessage>(name: K, ...args: SendArgs<K>) {
+		const callback = (typeof args[0] === "function" ? args[0] : args[1]) as
+			((answer: unknown) => void) | undefined
+		const data = typeof args[0] === "function" ? null : (args[0] ?? null)
 		const info: PortRequest = { name, data }
 
 		if (!this.port) {
 			this.initPort()
 		}
 
-		if (typeof callback === "function") {
+		if (callback) {
 			// No port means the extension was reloaded under this page, and no
 			// answer will ever come.
 			if (!this.port) {
-				const done = callback
-				queueMicrotask(() => done(undefined))
+				queueMicrotask(() => callback(undefined))
 				return
 			}
 
@@ -160,79 +193,106 @@ export const backgroundScript: any = {
 			this.resetTimeout()
 		}
 	},
+
+	/**
+	 * Sends a message to the background, resolving with its first answer, or
+	 * undefined when none will come.
+	 */
+	ask<K extends BackgroundMessage>(name: K, ...data: AskArgs<K>): Promise<MessageAnswer<K> | undefined> {
+		return new Promise((resolve) => {
+			const send = this.send as (name: string, ...args: unknown[]) => void
+			send.call(this, name, ...data, resolve)
+		})
+	},
 }
 
-export const injectScript: any = {
-	messageListeners: {},
+/**
+ * A page event's arguments, copied into this script's own scope. In Firefox
+ * what the page sent stays the page's, read through a wrapper that hides
+ * anything but plain data and breaks spreading and iterating it, so it is
+ * copied first. Anything that won't copy, such as a function, drops the event.
+ */
+const pageArguments = (detail: unknown): unknown[] | null => {
+	let args = detail
 
-	/** Runs the inject.ts injectedFunctions entry of this name in the page. */
-	call(name: string, ...args: any[]) {
-		this.send("call", name, args)
+	if (IS_FIREFOX) {
+		try {
+			args = structuredClone(detail)
+		} catch {
+			return null
+		}
+	}
+
+	return Array.isArray(args) ? args : null
+}
+
+/**
+ * Copies what goes to the page world into its scope, which Firefox needs to
+ * let it read it, functions and DOM objects included.
+ */
+const forPage = <T>(value: T): T =>
+	IS_FIREFOX ? cloneInto(value, window, { cloneFunctions: true, wrapReflectors: true }) : value
+
+type PageListener = (...args: unknown[]) => void
+
+export const injectScript = {
+	messageListeners: {} as Record<string, PageListener[]>,
+
+	/** Runs the page world function of this name: see src/entries/inject/functions.ts. */
+	call<K extends InjectedName>(name: K, ...args: Parameters<InjectedFunctions[K]>) {
+		const send = this.send as (action: "call", ...rest: unknown[]) => void
+		send.call(this, "call", name, args)
 	},
 
-	send(action: string, ...args: any[]) {
-		document.dispatchEvent(
-			new CustomEvent(`btroblox/inject/${action}`, {
-				detail: IS_FIREFOX
-					? cloneInto(args, window, { cloneFunctions: true, wrapReflectors: true })
-					: args,
-			}),
-		)
+	send<K extends keyof InjectEvents>(action: K, ...args: InjectEvents[K]) {
+		document.dispatchEvent(new CustomEvent(`btroblox/inject/${action}`, { detail: forPage(args) }))
 	},
 
-	listen(action: string, callback: MessageCallback, params?: { once?: boolean | undefined }) {
+	/**
+	 * Calls `callback` with each event of this name from the page world. Any
+	 * script on the page can send one, so every argument is unknown until
+	 * checked (src/core/pageInput.ts).
+	 */
+	listen<K extends keyof PageEvents>(action: K, callback: (...args: FromPage<PageEvents[K]>) => void) {
 		let listeners = this.messageListeners[action]
 
 		if (!listeners) {
-			listeners = this.messageListeners[action] = []
+			const all: PageListener[] = (listeners = this.messageListeners[action] = [])
 
-			document.addEventListener(
-				`btroblox/content/${action}`,
-				(ev: Event) => {
-					let args
+			document.addEventListener(`btroblox/content/${action}`, (ev: Event) => {
+				const args = pageArguments((ev as CustomEvent).detail)
 
+				if (!args) {
+					return
+				}
+
+				for (let i = all.length; i--;) {
 					try {
-						args = IS_FIREFOX
-							? cloneInto((ev as CustomEvent).detail, window, {
-									cloneFunctions: true,
-									wrapReflectors: true,
-								})
-							: (ev as CustomEvent).detail
-					} catch (ex) {}
-
-					args = Array.isArray(args) ? args : []
-
-					for (let i = listeners.length; i--;) {
-						try {
-							listeners[i].apply(null, args)
-						} catch (ex) {
-							console.error(ex)
-						}
+						all[i](...args)
+					} catch (ex) {
+						console.error(ex)
 					}
-				},
-				{ once: params?.once ?? false },
-			)
+				}
+			})
 		}
 
-		listeners.push(callback)
+		listeners.push(callback as PageListener)
 	},
 
-	init(...args: any[]) {
-		document.dispatchEvent(
-			new CustomEvent(`btroblox/init`, {
-				detail: IS_FIREFOX
-					? cloneInto(args, window, { cloneFunctions: true, wrapReflectors: true })
-					: args,
-			}),
-		)
+	/** Hands the page world its settings, once, as btroblox/init. */
+	init(...args: InitArgs) {
+		document.dispatchEvent(new CustomEvent("btroblox/init", { detail: forPage(args) }))
 	},
 }
 
 // Background side. Content scripts connect to this over a port.
 
-export const contentScript: any = {
-	listenersByName: [],
-	ports: [],
+type AnyHandler = (data: unknown, respond: Responder<unknown>, port: chrome.runtime.Port) => unknown
+type Handlers = { [K in BackgroundMessage]?: MessageHandler<K> }
+
+export const contentScript = {
+	handlers: new Map<string, AnyHandler>(),
+	ports: [] as chrome.runtime.Port[],
 
 	onPortAdded(port: chrome.runtime.Port) {
 		this.ports.push(port)
@@ -243,41 +303,55 @@ export const contentScript: any = {
 
 	onPortRemoved(port: chrome.runtime.Port) {
 		const index = this.ports.indexOf(port)
+
 		if (index !== -1) {
 			this.ports.splice(index, 1)
 		}
 	},
 
 	onPortMessage(port: chrome.runtime.Port, msg: PortRequest) {
-		const listener = this.listenersByName[msg.name]
-
-		if (!listener) {
-			throw new Error(`Received unknown message ${msg.name}`)
-		}
-
+		const handler = this.handlers.get(msg.name)
 		let final = false
 
 		// A page closed while its answer was being worked out, such as a long
-		// history: there is no one to answer, and posting to the port throws.
-		const connected = () => this.ports.includes(port)
+		// history or a server lookup: there is no one to answer, and posting to
+		// the port throws. Firefox can close it after the check and before the
+		// post, so a failed post is let go too.
+		const post = (message: PortResponse) => {
+			if (!this.ports.includes(port)) {
+				return
+			}
 
-		const respond = (response: any, hasMore?: boolean) => {
-			if (!final && "id" in msg && connected()) {
-				final = !(hasMore === true)
-
-				port.postMessage({
-					id: msg.id,
-					data: response,
-					final,
-				})
+			try {
+				port.postMessage(message)
+			} catch {
+				this.onPortRemoved(port)
 			}
 		}
 
-		respond.cancel = () => {
-			if (!final && "id" in msg && connected()) {
-				final = true
-				port.postMessage({ id: msg.id, final, cancel: true })
-			}
+		const respond = Object.assign(
+			(answer: unknown, hasMore?: boolean) => {
+				if (!final && msg.id !== undefined) {
+					final = hasMore !== true
+					post({ id: msg.id, data: answer, final })
+				}
+			},
+			{
+				cancel() {
+					if (!final && msg.id !== undefined) {
+						final = true
+						post({ id: msg.id, final, cancel: true })
+					}
+				},
+			},
+		)
+
+		// A page from before an update can ask for something this version no
+		// longer has. It gets no answer rather than waiting for one.
+		if (!handler) {
+			console.warn(`[btr] no handler for the message ${msg.name}`)
+			respond(undefined)
+			return
 		}
 
 		// A handler that fails would otherwise leave the caller waiting for good.
@@ -287,9 +361,9 @@ export const contentScript: any = {
 		}
 
 		try {
-			const result: any = listener(msg.data, respond, port)
+			const result = handler(msg.data, respond, port)
 
-			if (typeof result?.then === "function") {
+			if (result instanceof Promise) {
 				result.then(undefined, fail)
 			}
 		} catch (err) {
@@ -297,18 +371,22 @@ export const contentScript: any = {
 		}
 	},
 
-	listen(name: string, callback: MessageCallback) {
-		if (typeof name === "object") {
-			for (const [key, fn] of Object.entries(name) as [string, any][]) {
-				this.listen(key, fn)
-			}
+	/** Answers the message of this name from content scripts. One handler each. */
+	listen<K extends BackgroundMessage>(name: K, handler: MessageHandler<K>): void {
+		if (this.handlers.has(name)) {
+			console.warn(`[btr] the message ${name} already has a handler`)
 			return
 		}
 
-		if (!this.listenersByName[name]) {
-			this.listenersByName[name] = callback
-		} else {
-			console.warn(`Listener '${name}' already exists`)
+		this.handlers.set(name, handler as unknown as AnyHandler)
+	},
+
+	/** Answers each of these messages, by name. */
+	listenAll(handlers: Handlers): void {
+		for (const [name, handler] of Object.entries(handlers)) {
+			if (handler) {
+				this.listen(name as BackgroundMessage, handler as MessageHandler<BackgroundMessage>)
+			}
 		}
 	},
 }

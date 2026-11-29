@@ -1,4 +1,4 @@
-import { isId } from "@/core/pageInput"
+import { isId, isRecord } from "@/core/pageInput"
 import { IS_BACKGROUND_PAGE, STORAGE } from "@/core/env"
 import { backgroundScript, contentScript } from "@/core/messaging"
 import {
@@ -20,7 +20,7 @@ import {
 
 export type PresenceSegment = Omit<PresenceRecord, "id" | "userId">
 
-interface Observation {
+export interface Observation {
 	userId: number
 	type: number
 	location?: string
@@ -174,7 +174,7 @@ if (IS_BACKGROUND_PAGE) {
 
 	contentScript.listen("recordPresences", (observations: Observation[]) => record(observations))
 
-	contentScript.listen("getPresenceHistory", async (userId: number, respond: (value: any) => void) => {
+	contentScript.listen("getPresenceHistory", async (userId, respond) => {
 		const db = await openDb()
 		const records = await done(
 			db.transaction("presence").objectStore("presence").index("user").getAll(userRange(userId)),
@@ -205,7 +205,7 @@ if (IS_BACKGROUND_PAGE) {
 	}
 
 	/** Everyone who shared a server with the user while they were both in it, by the user's session start. */
-	contentScript.listen("getPlayedTogether", async (userId: number, respond: (value: any) => void) => {
+	contentScript.listen("getPlayedTogether", async (userId, respond) => {
 		const db = await openDb()
 		const presence = db.transaction("presence").objectStore("presence")
 		const records = await done(presence.index("user").getAll(userRange(userId)))
@@ -260,40 +260,39 @@ if (IS_BACKGROUND_PAGE) {
  * Records presences as Roblox's api returns them. `starts` holds the exact
  * start Roblox's realtime connection gives, by user id.
  */
-export const recordPresences = (presences: any[], starts?: Record<number, number>): void => {
+export const recordPresences = (presences: unknown[], starts?: Record<string, unknown>): void => {
 	const seen = Date.now()
 	const observations: Observation[] = []
 
 	for (const presence of presences) {
-		const userId = presence?.userId
-		const type = presence?.userPresenceType
-
-		// Invisible and anything newer are not states to show.
-		if (!Number.isSafeInteger(userId) || !(type >= 0 && type <= 3)) {
+		if (!isRecord(presence)) {
 			continue
 		}
 
-		const start = starts?.[userId]
+		const { userId, userPresenceType: type, lastLocation, gameId } = presence
+		const placeId = presence.rootPlaceId || presence.placeId
+
+		// Invisible and anything newer are not states to show.
+		if (!Number.isSafeInteger(userId) || typeof type !== "number" || !(type >= 0 && type <= 3)) {
+			continue
+		}
+
+		const start = starts?.[userId as number]
 
 		observations.push({
-			userId,
+			userId: userId as number,
 			type,
 			seen,
 			// Website and Studio are all Roblox says when it has nothing more.
-			...(type >= 2 && !/^(Website|Studio)?$/.test(presence.lastLocation ?? "")
-				? { location: String(presence.lastLocation).slice(0, 200) }
+			...(type >= 2 && typeof lastLocation === "string" && !/^(Website|Studio)?$/.test(lastLocation)
+				? { location: lastLocation.slice(0, 200) }
 				: {}),
-			...(type === 2 && isId(presence.rootPlaceId || presence.placeId)
-				? { placeId: presence.rootPlaceId || presence.placeId }
-				: {}),
-			...(type === 2 &&
-			typeof presence.gameId === "string" &&
-			presence.gameId &&
-			presence.gameId.length <= 64
-				? { gameId: presence.gameId }
-				: {}),
+			...(type === 2 && isId(placeId) ? { placeId } : {}),
+			...(type === 2 && typeof gameId === "string" && gameId && gameId.length <= 64 ? { gameId } : {}),
 			// A start in the future or long gone is not one to trust.
-			...(start && start <= seen && seen - start < 24 * 60 * 60e3 ? { start } : {}),
+			...(typeof start === "number" && start > 0 && start <= seen && seen - start < 24 * 60 * 60e3
+				? { start }
+				: {}),
 		})
 	}
 
@@ -302,18 +301,14 @@ export const recordPresences = (presences: any[], starts?: Record<number, number
 	}
 }
 
-export const getPresenceHistory = (userId: number): Promise<PresenceSegment[]> =>
-	new Promise((resolve) =>
-		backgroundScript.send("getPresenceHistory", userId, (value: any) => resolve(value ?? [])),
-	)
+export const getPresenceHistory = async (userId: number): Promise<PresenceSegment[]> =>
+	(await backgroundScript.ask("getPresenceHistory", userId)) ?? []
 
 export type PlayedTogether = Record<number, Array<{ userId: number; from: number; to: number }>>
 
 /** Who shared a server with the user, by the start of each of their sessions. */
-export const getPlayedTogether = (userId: number): Promise<PlayedTogether> =>
-	new Promise((resolve) =>
-		backgroundScript.send("getPlayedTogether", userId, (value: any) => resolve(value ?? {})),
-	)
+export const getPlayedTogether = async (userId: number): Promise<PlayedTogether> =>
+	(await backgroundScript.ask("getPlayedTogether", userId)) ?? {}
 
 /** Calls back whenever the activity of any of `userIds` changes, until the returned function is called. */
 export const onActivityChange = (userIds: number[], callback: () => void): (() => void) => {
