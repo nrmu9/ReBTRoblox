@@ -19,6 +19,10 @@
 	overflow-y: auto;
 }
 
+.btr-spend-dialog:focus {
+	outline: none;
+}
+
 .btr-spend-stats {
 	display: grid;
 	grid-template-columns: 1fr 1fr;
@@ -71,6 +75,9 @@
 }
 
 .btr-spend-row-amount {
+	display: flex;
+	justify-content: flex-end;
+	align-items: center;
 	min-width: 90px;
 	text-align: right;
 }
