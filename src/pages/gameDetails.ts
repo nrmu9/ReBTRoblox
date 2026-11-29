@@ -38,6 +38,8 @@ import { watch } from "@/core/hook"
 import { addDevProducts } from "@/feat/game/devProducts"
 import { addPlaceVersion } from "@/feat/game/placeVersion"
 import { addSubplaces } from "@/feat/game/subplaces"
+import { initRegionPlay } from "@/feat/servers/regionPlay"
+import { initServerFilters } from "@/feat/servers/serverFilters"
 
 // Votes carry the exact number in their title attribute; visits take one games API call.
 const exactText = (value: unknown) => {
@@ -251,94 +253,6 @@ const addServerLinks = (placeId: number) => {
 	})
 }
 
-/** Reads the locations Server Info already looked up, so it asks Roblox for nothing more. */
-const addRegionFilter = () => {
-	document.$watchAll(`${PUBLIC_SERVERS} .server-list-options`, (options: HTMLElement) => {
-		if (options.$find(".btr-region-filter")) {
-			return
-		}
-
-		const group = html`<div class="select-group btr-region-filter">
-			<label class="select-label text-label">Region</label>
-			<div class="rbx-select-group select-group">
-				<select class="input-field rbx-select select-option">
-					<option value="">All regions</option>
-				</select>
-			</div>
-		</div>`
-
-		const select = group.$req<HTMLSelectElement>("select")
-		options.append(group)
-
-		const section = options.closest(PUBLIC_SERVERS)!
-		const empty = html`<p class="btr-server-filter-empty text-label">
-			No servers from this region on this page
-		</p>`
-
-		const apply = () => {
-			const list = section.$find(".rbx-public-game-server-item-container")
-			if (!list) {
-				return
-			}
-
-			const regions = new Set<string>()
-			let shown = 0
-
-			for (const item of list.$findAll<HTMLElement>(":scope > li")) {
-				const jobId = item.$find<HTMLElement>("[data-btr-instance-id]")?.dataset.btrInstanceId
-				const location = jobId ? getCachedServerLocation(jobId) : null
-				const region = regionLabel(location)
-
-				if (region) {
-					regions.add(region)
-				}
-
-				const hide = !!select.value && region !== select.value
-				item.classList.toggle("btr-server-filtered", hide)
-				shown += hide ? 0 : 1
-			}
-
-			// The chosen region stays listed even when this page has none of it.
-			if (select.value) {
-				regions.add(select.value)
-			}
-
-			const wanted = ["", ...[...regions].toSorted()]
-			const have = [...select.options].map((option) => option.value)
-
-			if (wanted.join("\n") !== have.join("\n")) {
-				const value = select.value
-				select.replaceChildren(
-					...wanted.map((region) => {
-						const option = document.createElement("option")
-						option.value = region
-						option.textContent = region || "All regions"
-						return option
-					}),
-				)
-				select.value = value
-			}
-
-			if (select.value && !shown) {
-				list.after(empty)
-			} else {
-				empty.remove()
-			}
-		}
-
-		select.$on("change", apply)
-
-		// Roblox rerenders the list on every page, sort and refresh, and regions arrive one by one.
-		new MutationObserver((mutations) => {
-			if (mutations.some((mutation) => !group.contains(mutation.target) && mutation.target !== empty)) {
-				apply()
-			}
-		}).observe(section, { childList: true, subtree: true, characterData: true })
-
-		apply()
-	})
-}
-
 pageInit.gamedetails = () => {
 	let gameSpent: AbortController | null = null
 	onPageReset(() => gameSpent?.abort())
@@ -382,10 +296,6 @@ pageInit.gamedetails = () => {
 		if (SETTINGS.get("gamedetails.serverTools")) {
 			addJoinSmallest(placeId)
 			addServerLinks(placeId)
-
-			if (["region", "both", "combined"].includes(SETTINGS.get("gamedetails.showServerRegion"))) {
-				addRegionFilter()
-			}
 		}
 
 		if (RobuxToCash.isEnabled()) {
@@ -522,6 +432,27 @@ pageInit.gamedetails = () => {
 
 		if (SETTINGS.get("gamedetails.placeVersion") && isId(placeId)) {
 			void addPlaceVersion(placeId, signal)
+		}
+
+		if (SETTINGS.get("gamedetails.regionPlay") && isId(placeId)) {
+			void loggedInUserPromise.then((userId) => userId > 0 && initRegionPlay(placeId, signal))
+		}
+
+		if (isId(placeId)) {
+			const cards = !!SETTINGS.get("gamedetails.serverList")
+			const filters = !!SETTINGS.get("gamedetails.serverFilters")
+
+			initServerFilters(
+				placeId,
+				{
+					region:
+						!!SETTINGS.get("gamedetails.serverTools") &&
+						["region", "both", "combined"].includes(SETTINGS.get("gamedetails.showServerRegion")),
+					uptime: filters && cards && !!SETTINGS.get("gamedetails.serverUptime"),
+					version: filters && cards && !!SETTINGS.get("gamedetails.serverVersion"),
+				},
+				signal,
+			)
 		}
 
 		watch(

@@ -2315,3 +2315,8 @@ export const getServerDetails = (
 
 	promise.then(callback)
 }
+
+/** Roblox's own data centers, where most servers run. */
+export const robloxDataCenters = (): ServerLocation[] => [
+	...new Set<ServerLocation>(Object.values(serverRegionsByIp)),
+]

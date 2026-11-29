@@ -485,3 +485,159 @@ html body .btr-universe-box {
 .btr-place-card .game-tile-thumb img:not([src]) {
 	visibility: hidden;
 }
+
+/* Play in a Region: a split button beside Play, in Play's own colours. */
+/* By :has, as React rewrites the container's classes. */
+#game-details-play-button-container:has(> .btr-region-play) {
+	display: flex;
+	flex-direction: row;
+	flex-wrap: nowrap;
+	align-items: stretch;
+}
+
+#game-details-play-button-container:has(> .btr-region-play) > [data-testid="play-button"] {
+	flex: 1 1 auto;
+	min-width: 0;
+}
+
+.btr-region-play {
+	display: flex;
+	flex: none;
+	margin-left: 8px;
+}
+
+.btr-region-play > .foundation-web-button {
+	height: auto;
+	border: 0;
+}
+
+.btr-region-play-go {
+	min-width: 56px;
+	padding: 0 12px;
+	border-top-right-radius: 0 !important;
+	border-bottom-right-radius: 0 !important;
+}
+
+.btr-region-play-more {
+	width: 32px;
+	padding: 0;
+	border-top-left-radius: 0 !important;
+	border-bottom-left-radius: 0 !important;
+	box-shadow: inset 1px 0 color-mix(in srgb, currentColor 35%, transparent);
+}
+
+.btr-region-play-code:empty,
+.btr-region-play-spinner {
+	display: none;
+}
+
+.btr-region-play[data-state="searching"] .btr-region-play-spinner {
+	display: block;
+	box-sizing: border-box;
+	width: 20px;
+	height: 20px;
+	margin: 2px;
+	border: 2px solid currentColor;
+	border-right-color: transparent;
+	border-radius: 50%;
+	animation: btr-region-play-spin 0.8s linear infinite;
+}
+
+.btr-region-play[data-state="searching"] .btr-region-play-globe {
+	display: none;
+}
+
+@keyframes btr-region-play-spin {
+	to {
+		transform: rotate(360deg);
+	}
+}
+
+.btr-region-play-status {
+	margin-top: 6px;
+	text-align: center;
+}
+
+.btr-region-play-status[hidden] {
+	display: none;
+}
+
+.btr-region-play-anyway {
+	margin-left: 4px;
+	padding: 0;
+	border: 0;
+	background: none;
+	font: inherit;
+	text-decoration: underline;
+	cursor: pointer;
+}
+
+.btr-region-menu {
+	position: absolute;
+	z-index: 1060;
+	width: 240px;
+	max-height: min(420px, 60vh);
+	overflow-y: auto;
+	padding: 4px 0;
+	overscroll-behavior: contain;
+}
+
+.btr-region-menu-head {
+	padding: 8px 12px 4px;
+}
+
+.btr-region-menu-group {
+	padding: 10px 12px 2px;
+	font-weight: 600;
+}
+
+.btr-region-menu-item {
+	height: 36px;
+	padding: 0 12px;
+	border: 0;
+	background: none;
+	text-align: left;
+}
+
+.btr-region-menu-item > .text-truncate-end {
+	flex: 1 1 auto;
+	min-width: 0;
+}
+
+.btr-region-menu-city {
+	padding-left: 28px;
+}
+
+.btr-region-menu-check {
+	flex: none;
+	visibility: hidden;
+}
+
+.btr-region-menu-item[aria-checked="true"] {
+	font-weight: 600;
+}
+
+.btr-region-menu-item[aria-checked="true"] > .btr-region-menu-check {
+	visibility: visible;
+}
+
+/* The filters sit with Roblox's Sort By, wrapping when one line is too short. */
+#rbx-public-running-games .server-list-options:has(> .btr-server-filter) {
+	flex-wrap: wrap;
+	gap: 8px 12px;
+}
+
+#rbx-public-running-games .server-list-options:has(> .btr-server-filter) > * {
+	flex: none;
+	margin-left: 0;
+}
+
+#rbx-public-running-games .server-list-options:has(> .btr-server-filter) label {
+	white-space: nowrap;
+}
+
+/* The list is a grid; its clearfix would sort first and take a cell. */
+.btr-gamedetails .server-list-section .card-list.btr-server-sorted::before,
+.btr-gamedetails .server-list-section .card-list.btr-server-sorted::after {
+	display: none;
+}

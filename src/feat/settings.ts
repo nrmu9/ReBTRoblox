@@ -151,6 +151,10 @@ export const DEFAULT_SETTINGS = {
 		subplaces: { value: true },
 		subplacesSort: { value: true },
 		placeVersion: { value: true },
+		regionPlay: { value: true },
+		// What Play in a Region looks for: "" for none, a country code, or "US/Los Angeles".
+		preferredRegion: { value: "", hidden: true },
+		serverFilters: { value: true },
 	},
 	transactions: {
 		totalSpent: { value: true },

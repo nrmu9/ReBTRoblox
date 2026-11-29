@@ -729,6 +729,17 @@ export const settingsMarkup = () =>
 							require="privateGames"
 							desc="Also finds them when Roblox sends a game link to its error page, by noting which game each tab was opening"
 						></toggle>
+						<toggle
+							label="Play in a Region"
+							path="regionPlay"
+							desc="Adds a button next to Play that finds a server with room in the region you choose and joins it"
+						></toggle>
+						<toggle
+							label="Uptime and Version Filters"
+							path="serverFilters"
+							require="serverList"
+							desc="Filters and sorts the server list by uptime and game version. Needs Server Uptime or Server Version"
+						></toggle>
 					</page>
 
 					<page name="transactions" label="Transactions" icon="robux" path="transactions">
