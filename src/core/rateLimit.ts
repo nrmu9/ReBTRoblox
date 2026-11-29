@@ -17,6 +17,11 @@ const FALLBACK = [10e3, 30e3, 60e3, 120e3]
 const LONGEST = 5 * 60e3
 // A GET turned away is asked again once, if the wait is this short.
 const RETRY_WITHIN = 30e3
+// How long Roblox has to start answering. One that never did left whatever
+// waited on it waiting for good: the activity checks take turns, so they all
+// stopped until the browser restarted. Reading the answer is not limited, as
+// some are large files.
+export const ANSWER_TIMEOUT = 30e3
 
 /**
  * How long a 429 asks us to wait: Retry-After in seconds or as a date, then
@@ -108,8 +113,28 @@ const urlOf = (input: RequestInfo | URL): URL | null => {
 
 /** Routes this world's fetch through the holds. Once per world, before anything asks. */
 export const installRateLimit = (): void => {
-	const original = globalThis.fetch.bind(globalThis)
+	const fetchNow = globalThis.fetch.bind(globalThis)
 	const inARow = new Map<string, number>()
+
+	// Fails with a TimeoutError if no answer has begun in time, as well as
+	// when the caller's own signal says to stop.
+	const fetchInTime = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+		const controller = new AbortController()
+		const timer = setTimeout(
+			() => controller.abort(new DOMException("Roblox didn't answer in time", "TimeoutError")),
+			ANSWER_TIMEOUT,
+		)
+		const own = init?.signal ?? (input instanceof Request ? input.signal : null)
+
+		try {
+			return await fetchNow(input, {
+				...init,
+				signal: own ? AbortSignal.any([own, controller.signal]) : controller.signal,
+			})
+		} finally {
+			clearTimeout(timer)
+		}
+	}
 
 	STORAGE.get(RATE_LIMITS_KEY, (data) => setLimits({ ...(data?.[RATE_LIMITS_KEY] ?? {}), ...limits }))
 	chrome.storage.onChanged.addListener((changes, area) => {
@@ -122,7 +147,7 @@ export const installRateLimit = (): void => {
 		const host = urlOf(input)?.hostname ?? ""
 
 		if (!isRoblox(host)) {
-			return original(input, init)
+			return fetchNow(input, init)
 		}
 
 		const wait = (limits[host] ?? 0) - Date.now()
@@ -131,7 +156,7 @@ export const installRateLimit = (): void => {
 			await delay(Math.min(wait, LONGEST))
 		}
 
-		const res = await original(input, init)
+		const res = await fetchInTime(input, init)
 
 		if (res.status !== 429) {
 			inARow.delete(host)
@@ -154,7 +179,7 @@ export const installRateLimit = (): void => {
 
 		if (method === "GET" && ms <= RETRY_WITHIN && !(input instanceof Request)) {
 			await delay(ms)
-			return original(input, init)
+			return fetchInTime(input, init)
 		}
 
 		return res
