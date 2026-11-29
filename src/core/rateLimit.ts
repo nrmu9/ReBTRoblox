@@ -51,6 +51,14 @@ const isRoblox = (host: string) => host === "roblox.com" || host.endsWith(".robl
 
 let limits: RateLimits = {}
 const listeners = new Set<(limits: RateLimits) => void>()
+let turnedAway = 0
+
+/** 429s handed back to callers in this world, so a caller can tell if its requests met one. */
+export const turnedAwayCount = () => turnedAway
+
+/** When the last of our holds on Roblox ends, or 0. */
+export const heldUntil = (now = Date.now()): number =>
+	Math.max(0, ...Object.values(limits).filter((until) => until > now))
 
 const setLimits = (next: RateLimits) => {
 	limits = next
@@ -144,25 +152,40 @@ export const installRateLimit = (): void => {
 			return res
 		}
 
-		const count = inARow.get(host) ?? 0
-		inARow.set(host, count + 1)
+		const turnAway = (answer: Response) => {
+			const count = inARow.get(host) ?? 0
+			inARow.set(host, count + 1)
 
-		const ms = retryDelay(
-			res.headers.get("retry-after"),
-			res.headers.get("x-ratelimit-reset"),
-			Date.now(),
-			count,
-		)
-		hold(host, Date.now() + ms)
+			const ms = retryDelay(
+				answer.headers.get("retry-after"),
+				answer.headers.get("x-ratelimit-reset"),
+				Date.now(),
+				count,
+			)
+			hold(host, Date.now() + ms)
+			return ms
+		}
+
+		const ms = turnAway(res)
 
 		// Retrying a read changes nothing on Roblox's side.
 		const method = (init?.method ?? (input instanceof Request ? input.method : "GET")).toUpperCase()
 
 		if (method === "GET" && ms <= RETRY_WITHIN && !(input instanceof Request)) {
 			await delay(ms)
-			return fetchInTime(input, init)
+			const again = await fetchInTime(input, init)
+
+			if (again.status !== 429) {
+				inARow.delete(host)
+				return again
+			}
+
+			turnAway(again)
+			turnedAway++
+			return again
 		}
 
+		turnedAway++
 		return res
 	}
 }
