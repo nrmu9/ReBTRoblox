@@ -943,3 +943,150 @@ body[data-btr-blocked="them"] .user-profile-header .button-container::before {
 .user-profile-header a.btr-friends-full span {
 	color: var(--color-system-alert, #df281f);
 }
+
+/*
+ * Instant Join: a button beside the ... in Roblox's profile header, and the
+ * dialog it opens. Roblox's own classes give both their colours and shapes;
+ * this only lays them out and shows each state of the button.
+ */
+.btr-instant-join-wrap {
+	display: flex;
+}
+
+/* One square in every state, as the row has no room to grow. */
+.btr-instant-join {
+	border: 0;
+}
+
+.btr-instant-join
+	> :is(.btr-instant-join-play, .btr-instant-join-game, .btr-instant-join-spinner, .btr-instant-join-stop) {
+	display: none;
+}
+
+.btr-instant-join[data-state="idle"] > .btr-instant-join-play,
+.btr-instant-join[data-state="waiting"] > .btr-instant-join-game:not([hidden]),
+.btr-instant-join:not([data-state="idle"]) > .btr-instant-join-spinner {
+	display: block;
+}
+
+/* While it waits, pointing at it shows what a click does. */
+.btr-instant-join[data-state="waiting"]:is(:hover, :focus-visible)
+	> :is(.btr-instant-join-game, .btr-instant-join-spinner) {
+	display: none;
+}
+
+.btr-instant-join[data-state="waiting"]:is(:hover, :focus-visible) > .btr-instant-join-stop {
+	display: block;
+}
+
+.btr-instant-join-game {
+	width: 22px;
+	height: 22px;
+	object-fit: cover;
+}
+
+.btr-instant-join-spinner {
+	box-sizing: border-box;
+	width: 20px;
+	height: 20px;
+	border: 2px solid currentColor;
+	border-right-color: transparent;
+	border-radius: 50%;
+	animation: btr-instant-join-spin 0.8s linear infinite;
+}
+
+/* Around the game it waits for, when there is one. */
+.btr-instant-join:has(> .btr-instant-join-game:not([hidden])) > .btr-instant-join-spinner {
+	position: absolute;
+	width: 32px;
+	height: 32px;
+}
+
+@keyframes btr-instant-join-spin {
+	to {
+		transform: rotate(360deg);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.btr-instant-join-spinner {
+		animation-duration: 2.4s;
+	}
+}
+
+.btr-instant-join-dialog {
+	width: min(440px, 100%);
+}
+
+/* Specific enough to outrank Roblox's own rules for inputs. */
+.btr-instant-join-dialog input.btr-instant-join-search {
+	box-sizing: border-box;
+	width: 100%;
+	height: 40px;
+	padding: 0 12px;
+	border: 0;
+	color: inherit;
+	outline: none;
+}
+
+.btr-instant-join-dialog input.btr-instant-join-search:focus-visible {
+	box-shadow: inset 0 0 0 2px color-mix(in srgb, currentColor 30%, transparent);
+}
+
+.btr-instant-join-search[hidden],
+.btr-instant-join-picked[hidden] {
+	display: none;
+}
+
+.btr-instant-join-results {
+	max-height: 240px;
+	overflow-y: auto;
+}
+
+.btr-instant-join-results:empty {
+	display: none;
+}
+
+.btr-instant-join-result,
+.btr-instant-join-unpick {
+	border: 0;
+	background: none;
+	color: inherit;
+	cursor: pointer;
+	text-align: left;
+}
+
+.btr-instant-join-result {
+	padding: 6px 8px;
+}
+
+.btr-instant-join-result:is(:hover, :focus-visible) {
+	background: color-mix(in srgb, currentColor 8%, transparent);
+}
+
+.btr-instant-join-icon {
+	flex: none;
+	width: 32px;
+	height: 32px;
+	object-fit: cover;
+}
+
+.btr-instant-join-picked {
+	padding: 8px;
+}
+
+.btr-instant-join-picked-name {
+	flex: 1;
+	min-width: 0;
+}
+
+.btr-instant-join-unpick {
+	padding: 4px;
+}
+
+.btr-instant-join-cancel,
+.btr-instant-join-start {
+	flex: 1 1 0;
+	min-width: 0;
+	border: 0;
+}

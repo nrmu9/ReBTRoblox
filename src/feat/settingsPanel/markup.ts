@@ -282,6 +282,18 @@ export const settingsMarkup = () =>
 							desc="Shows exact friend, follower and following counts"
 						></toggle>
 						<toggle
+							label="Instant Join"
+							path="instantJoin"
+							require="true"
+							desc="Adds a button to profiles that waits for someone to be in a game, then puts you in their server. They need joins open to everyone, or you need to be friends"
+						></toggle>
+						<toggle
+							label="Join Through Deeplinks"
+							path="instantJoinDeeplink"
+							require="instantJoin"
+							desc="Opens Roblox with a link straight to their server. Off, it joins through Roblox's own launcher instead"
+						></toggle>
+						<toggle
 							label="Full Friends Warning"
 							path="fullFriends"
 							desc="Turns the friend count red when someone hits Roblox's limit of 1,000 friends"

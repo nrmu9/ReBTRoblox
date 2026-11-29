@@ -155,6 +155,8 @@ export const DEFAULT_SETTINGS = {
 		trackedGroups: { value: "", hidden: true, private: true },
 		activityLimit: { value: "250", validValues: ["100", "250", "500", "1000", "2000", "0"] },
 		mutualCommunities: { value: true },
+		instantJoin: { value: true },
+		instantJoinDeeplink: { value: true },
 	},
 }
 

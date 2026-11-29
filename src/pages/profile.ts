@@ -2,7 +2,8 @@ import { BATCH, chunks } from "@/rbx/requests"
 import { html } from "@/core/html"
 import { expectFound } from "@/core/health"
 import { injectScript } from "@/core/messaging"
-import { isRecord } from "@/core/pageInput"
+import { isId, isRecord } from "@/core/pageInput"
+import { initInstantJoin } from "@/feat/instantJoin"
 import { pageInit } from "@/core/page"
 import { delay, ready } from "@/core/util"
 import { btrLocalStorage } from "@/core/storage"
@@ -228,6 +229,25 @@ const foldHeaderButtons = (userId: number) => {
 }
 
 pageInit.profile = () => {
+	// Roblox's own header, so it doesn't depend on the profile layout.
+	if (SETTINGS.get("profile.instantJoin")) {
+		let instantJoin: AbortController | null = null
+
+		onPageLoad((userIdString: string) => {
+			const userId = Number(userIdString)
+			instantJoin?.abort()
+			const { signal } = (instantJoin = new AbortController())
+
+			void loggedInUserPromise.then((own) => {
+				if (isId(userId) && own !== userId && !signal.aborted) {
+					initInstantJoin(userId, signal)
+				}
+			})
+		})
+
+		onPageReset(() => instantJoin?.abort())
+	}
+
 	if (!SETTINGS.get("profile.enabled")) {
 		return
 	}

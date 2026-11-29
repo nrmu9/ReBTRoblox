@@ -82,6 +82,8 @@ export interface BackgroundMessages {
 	requestBlogFeed: { data: Nothing; answer: BlogPost[] }
 	setCustomContextMenuItems: { data: ContextMenuItems | null; answer: Nothing }
 	getServerAddress: { data: { placeId: number; jobId: string }; answer: ServerAddress }
+	/** Keeps a place for you in this user's server, as Instant Join launches the client. */
+	instantJoinReserve: { data: number; answer: Nothing }
 
 	errorLog: { data: ErrorReport; answer: Nothing }
 	errorLogClear: { data: Nothing; answer: Nothing }

@@ -1,13 +1,12 @@
 import { delay } from "@/core/util"
-import { IS_BACKGROUND_PAGE, IS_CHROME } from "@/core/env"
+import { IS_BACKGROUND_PAGE } from "@/core/env"
 import { backgroundScript, contentScript } from "@/core/messaging"
 import { btrLocalStorage } from "@/core/storage"
-import { RULE_IDS, updateSessionRules } from "@/core/netRules"
+import { asRobloxClient, clearClientAgent, CLIENT_USER_AGENT } from "@/core/netRules"
 import type { ServerAddress, ServerDetails, ServerLocation } from "@/core/messages"
 
 /** Where a server's address comes from, as Roblox's client asks for it. */
 const JOIN_GAME_INSTANCE = "https://gamejoin.roblox.com/v1/join-game-instance"
-const CLIENT_USER_AGENT = "Roblox/WinInet"
 
 const serverRegions: Record<string, any> = {
 	Amsterdam: {
@@ -2035,68 +2034,11 @@ const awsRegions = {
 }
 
 if (IS_BACKGROUND_PAGE) {
-	// Roblox only answers a server lookup made with its client's user agent,
-	// which chrome doesn't let fetch set, so a rule sets it. It is in place
-	// before a lookup goes out, stays while any is running, and goes a little
-	// after the last, rather than changing every page's requests for good.
-	const AGENT_LINGER = 5e3
-	let lookups = 0
-	let agentSet = false
-	let agentRemoval: ReturnType<typeof setTimeout> | undefined
-
-	const holdClientAgent = async () => {
-		lookups++
-		clearTimeout(agentRemoval)
-
-		if (!agentSet) {
-			agentSet = true
-			await updateSessionRules({
-				removeRuleIds: [RULE_IDS.clientUserAgent],
-				addRules: [
-					{
-						id: RULE_IDS.clientUserAgent,
-						action: {
-							type: chrome.declarativeNetRequest.RuleActionType.MODIFY_HEADERS,
-							requestHeaders: [
-								{
-									header: "User-Agent",
-									operation: chrome.declarativeNetRequest.HeaderOperation.SET,
-									value: CLIENT_USER_AGENT,
-								},
-							],
-						},
-						condition: {
-							requestMethods: [chrome.declarativeNetRequest.RequestMethod.POST],
-							urlFilter: JOIN_GAME_INSTANCE,
-							initiatorDomains: [chrome.runtime.id],
-						},
-					},
-				],
-			})
-		}
-	}
-
-	const releaseClientAgent = () => {
-		if (--lookups > 0) {
-			return
-		}
-
-		agentRemoval = setTimeout(() => {
-			agentSet = false
-			void updateSessionRules({ removeRuleIds: [RULE_IDS.clientUserAgent] })
-		}, AGENT_LINGER)
-	}
-
-	if (IS_CHROME) {
-		void updateSessionRules({ removeRuleIds: [RULE_IDS.clientUserAgent] })
-	}
+	clearClientAgent()
 
 	contentScript.listenAll({
+		// Roblox only answers a server lookup made as its client.
 		async getServerAddress(info, respond) {
-			if (IS_CHROME) {
-				await holdClientAgent()
-			}
-
 			const request = () =>
 				fetch(JOIN_GAME_INSTANCE, {
 					method: "POST",
@@ -2112,21 +2054,19 @@ if (IS_BACKGROUND_PAGE) {
 
 			// Without an answer the page would wait on this server for good.
 			try {
-				let res = await request()
+				json = await asRobloxClient(async () => {
+					let res = await request()
 
-				if (res.status === 429) {
-					await delay(1000)
-					res = await request()
-				}
+					if (res.status === 429) {
+						await delay(1000)
+						res = await request()
+					}
 
-				json = await res.json()
+					return res.json()
+				})
 			} catch {
 				respond({ success: false, status: null })
 				return
-			} finally {
-				if (IS_CHROME) {
-					releaseClientAgent()
-				}
 			}
 
 			const address = json?.joinScript?.UdmuxEndpoints?.[0]?.Address ?? json?.joinScript?.MachineAddress
