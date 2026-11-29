@@ -19,6 +19,7 @@ import {
 } from "@/pages/common"
 import { RobloxApi } from "@/rbx/RobloxApi"
 import { query, queryAll } from "@/core/query"
+import { watchItemPage } from "@/feat/privateGames/gamePass"
 
 pageInit.itemdetails = () => {
 	if (SETTINGS.get("general.hoverPreview")) {
@@ -26,6 +27,9 @@ pageInit.itemdetails = () => {
 			HoverPreview.register(".item-card", ".item-card-thumb-container")
 		})
 	}
+
+	// Not one of the page features: it works with them off.
+	onPageLoad((category: string, itemId: string) => watchItemPage(category, Number.parseInt(itemId, 10)))
 
 	if (!SETTINGS.get("itemdetails.enabled")) {
 		return

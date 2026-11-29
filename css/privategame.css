@@ -1,0 +1,72 @@
+/* /private-games/<placeId>: our page for a game Roblox won't show. Roblox's own
+   game page stylesheets draw it (src/feat/privateGames/styles.ts); this only
+   covers what we add or leave out. */
+
+/* Roblox's error page stays hidden while ours loads, and comes back if there's nothing to show. */
+#content > .request-error-page-content {
+	visibility: hidden;
+}
+
+.btr-private-game-none #content > .request-error-page-content {
+	visibility: visible;
+}
+
+.btr-private-game-loading {
+	margin: 120px auto;
+}
+
+/* Where the Play button would be: why the game can't be played. */
+.btr-private-game .btr-private-game-status {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 4px;
+	min-height: 60px;
+	padding: 8px 12px;
+	box-sizing: border-box;
+	text-align: center;
+	border: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+}
+
+.btr-private-game .btr-private-game-status .icon {
+	width: 24px;
+	height: 24px;
+	opacity: 0.8;
+}
+
+/* The favorites and votes only show counts: you can't vote on a game you can't play. */
+.btr-private-game .btr-private-favorites,
+.btr-private-game .btr-private-votes .upvote,
+.btr-private-game .btr-private-votes .downvote {
+	cursor: default;
+	pointer-events: none;
+}
+
+/* Roblox's Notify button sits between the two, which this page has no use for. */
+.btr-private-game .favorite-follow-vote-share .btr-private-votes {
+	float: right;
+}
+
+.btr-private-game .btr-private-verified {
+	width: 16px;
+	height: 16px;
+	margin-left: 4px;
+	vertical-align: -2px;
+}
+
+/* Two tabs rather than Roblox's three. */
+.btr-private-game #horizontal-tabs > .rbx-tab {
+	width: 50%;
+}
+
+/* Cards of different heights, from a name that wraps, would leave gaps in Roblox's floated rows. */
+.btr-private-game #store .store-cards {
+	display: flex;
+	flex-wrap: wrap;
+	row-gap: 12px;
+}
+
+.btr-private-game .btr-private-badges-more[hidden] {
+	display: none;
+}

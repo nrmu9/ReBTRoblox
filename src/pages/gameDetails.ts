@@ -33,6 +33,7 @@ import { queryReq } from "@/core/query"
 import { addGameSpent } from "@/feat/spending/gameSpent"
 import { wantsServerLookups } from "@/feat/servers/format"
 import { initPrivateServers } from "@/feat/servers/privateServers"
+import { watchUnavailableGame } from "@/feat/privateGames/detect"
 
 // Roblox rounds the big numbers on this page: visits turn into "1.8M+" and the
 // like counts into "10K+". The votes already carry the real number in their
@@ -359,6 +360,7 @@ pageInit.gamedetails = () => {
 	onPageLoad((placeIdString: string) => {
 		const placeId = Number.parseInt(placeIdString, 10)
 
+		watchUnavailableGame(placeId)
 		trackDislike()
 
 		if (SETTINGS.get("gamedetails.liveStats")) {

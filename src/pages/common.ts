@@ -26,6 +26,7 @@ import { RobloxApi } from "@/rbx/RobloxApi"
 import { pageInit, pageReset } from "@/core/page"
 import { btrFastSearch } from "@/feat/fastSearch"
 import { btrVoiceStatus } from "@/feat/voiceStatus"
+import { watchGameErrorPage } from "@/feat/privateGames/detect"
 import { query } from "@/core/query"
 import { onceFn } from "@/core/util"
 import type { ItemPreviewer } from "@/rbx/Preview"
@@ -1214,6 +1215,7 @@ pageInit.www = () => {
 	watchActivityWarning()
 	watchWhatsNew()
 	watchUnfriendAlerts(loggedInUserPromise)
+	void watchGameErrorPage()
 
 	initReactFriends()
 	initReactRobuxToCash()

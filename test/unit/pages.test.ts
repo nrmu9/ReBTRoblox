@@ -23,6 +23,7 @@ const SAMPLES = [
 	"/catalog?Category=11",
 	"/catalog/1374269/Kitty-Ears",
 	"/games/920587237/Adopt-Me",
+	"/private-games/458486/Martian-Invasion",
 	"/games",
 	"/discover",
 	"/communities/7/Roblox",
@@ -35,6 +36,7 @@ const SAMPLES = [
 	"/my/messages",
 	"/bundles/123/Name",
 	"/game-pass/123/Name",
+	"/game-pass/123",
 	"/transactions",
 ]
 

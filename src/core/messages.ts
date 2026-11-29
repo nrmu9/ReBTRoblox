@@ -111,6 +111,8 @@ export interface BackgroundMessages {
 	getJoinInfo: { data: JoinLookup; answer: ServerAddress }
 	/** Keeps a place for you in this user's server, as Instant Join launches the client. */
 	instantJoinReserve: { data: number; answer: Nothing }
+	/** The game this tab was sent away from to Roblox's error page, if any. */
+	privateGameRedirect: { data: Nothing; answer: number | null }
 
 	errorLog: { data: ErrorReport; answer: Nothing }
 	errorLogClear: { data: Nothing; answer: Nothing }

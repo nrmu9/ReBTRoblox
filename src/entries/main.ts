@@ -43,6 +43,7 @@ import "@/pages/inventory"
 import "@/pages/itemDetails"
 import "@/pages/messages"
 import "@/pages/money"
+import "@/pages/privateGame"
 import "@/pages/profile"
 
 installExtensions()

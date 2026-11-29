@@ -646,6 +646,18 @@ export const settingsMarkup = () =>
 							path="compactBadgeStats"
 							desc="Shows badge stats in less space"
 						></toggle>
+						<toggle
+							label="View Private and Moderated Games"
+							path="privateGames"
+							require="true"
+							desc="Shows the page of a game Roblox won't show you, as it would look, with its passes and badges"
+						></toggle>
+						<toggle
+							label="Robust Private Game Detection"
+							path="privateGamesRobust"
+							require="privateGames"
+							desc="Also finds them when Roblox sends a game link to its error page, by noting which game each tab was opening"
+						></toggle>
 					</page>
 
 					<page name="transactions" label="Transactions" icon="robux" path="transactions">
@@ -685,6 +697,12 @@ export const settingsMarkup = () =>
 							label="Exact Favorite Count"
 							path="exactCounts"
 							desc="Shows the exact number of favorites"
+						></toggle>
+						<toggle
+							label="View Passes of Private Games"
+							path="privateGamePasses"
+							require="true"
+							desc="Shows the page of a pass whose game is private or moderated, where Roblox shows an error"
 						></toggle>
 						<toggle
 							label="Explorer Button"

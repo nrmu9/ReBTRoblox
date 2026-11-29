@@ -117,6 +117,7 @@ export const DEFAULT_SETTINGS = {
 		showSales: { value: true },
 		showCreatedAndUpdated: { value: true },
 		exactCounts: { value: true },
+		privateGamePasses: { value: true },
 	},
 	gamedetails: {
 		enabled: { value: true },
@@ -146,6 +147,9 @@ export const DEFAULT_SETTINGS = {
 		whatAmIJoining: { value: true },
 		joiningAlwaysLookUp: { value: true },
 		joiningCloseOnBackground: { value: true },
+		privateGames: { value: true },
+		// Off by default: the background then notes which game a tab was sent away from to an error page.
+		privateGamesRobust: { value: false },
 	},
 	transactions: {
 		totalSpent: { value: true },

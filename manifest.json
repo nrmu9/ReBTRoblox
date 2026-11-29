@@ -11,7 +11,7 @@
 		"128": "res/icon_128.png"
 	},
 	"action_title": "Open ReBTRoblox Settings",
-	"permissions": ["contextMenus", "scripting", "storage"],
+	"permissions": ["contextMenus", "scripting", "storage", "webRequest"],
 	"host_permissions": ["*://*.roblox.com/", "*://*.rbxcdn.com/"],
 	"web_accessible_resources": ["/res/*", "/css/*"],
 	"content_scripts": [
