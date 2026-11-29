@@ -1,7 +1,16 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import * as THREE from "three"
-import { evaluate, shapePoint, squashed, type EmitterSource } from "@/rbx/Avatar/Effects"
+import {
+	collectEffects,
+	evaluate,
+	flipbookFrame,
+	particleBudget,
+	prop,
+	shapePoint,
+	squashed,
+	type EmitterSource,
+} from "@/rbx/Avatar/Effects"
 
 const close = (actual: number, expected: number, message?: string) =>
 	assert.ok(Math.abs(actual - expected) < 1e-6, `${message ?? ""} ${actual} is not ${expected}`)
@@ -98,4 +107,74 @@ test("a box's points stay inside the part", () => {
 		shapePoint(source({}), box, point, out)
 		assert.ok(Math.abs(point.x) <= 2 && Math.abs(point.y) <= 1 && Math.abs(point.z) <= 3)
 	}
+})
+
+test("flipbook modes pick their cells", () => {
+	const loop = [0, 1, 2, 3, 4, 5].map((age) => flipbookFrame(0, 4, 0, age, 1, 0, 0))
+	assert.deepEqual(loop, [0, 1, 2, 3, 0, 1])
+
+	const pingPong = [0, 1, 2, 3, 4, 5, 6, 7].map((age) => flipbookFrame(2, 4, 0, age, 1, 0, 0))
+	assert.deepEqual(pingPong, [0, 1, 2, 3, 2, 1, 0, 1])
+
+	// OneShot spreads the whole book over the life, ignoring the framerate.
+	const oneShot = [0, 0.24, 0.26, 0.5, 0.99, 1].map((t) => flipbookFrame(1, 4, 0, 100, 30, t, 0))
+	assert.deepEqual(oneShot, [0, 0, 1, 2, 3, 3])
+
+	for (let age = 0; age < 20; age += 0.37) {
+		const cell = flipbookFrame(3, 16, 0, age, 4, 0, 0.42)
+		const stepStart = Math.floor(age * 4) / 4 + 0.01
+		assert.ok(Number.isInteger(cell) && cell >= 0 && cell < 16, `${cell} is not a cell`)
+		assert.equal(cell, flipbookFrame(3, 16, 0, stepStart, 4, 0, 0.42), "steady within a step")
+	}
+
+	assert.equal(flipbookFrame(2, 1, 0, 3, 1, 0.5, 0), 0, "no book, no cells")
+})
+
+test("a busy emitter is thinned evenly instead of dropped", () => {
+	const calm = particleBudget(20, 2, 8000)
+	assert.equal(calm.rate, 20)
+	assert.equal(calm.boost, 1)
+	assert.ok(calm.capacity >= 20 * 2)
+
+	const dense = particleBudget(1000, 5, 8000)
+	assert.ok(dense.capacity <= 2000, "kept to the per emitter cap")
+	assert.ok(dense.rate > 0 && dense.rate < 1000, "fewer spawns, still a stream")
+	assert.ok(dense.rate * 5 <= dense.capacity, "never runs out of room, so it never stutters")
+	close(dense.boost, 1000 / dense.rate)
+
+	const crowded = particleBudget(100, 4, 0)
+	assert.ok(crowded.capacity >= 64, "a late emitter still shows")
+	assert.ok(crowded.rate > 0)
+})
+
+test("numbers are read under their file names too", () => {
+	assert.equal(prop({ heat_xml: 8 }, ["Heat", "heat_xml"], 9), 8)
+	assert.equal(prop({ Heat: 3, heat_xml: 8 }, ["Heat", "heat_xml"], 9), 3)
+	assert.equal(prop({}, ["Heat", "heat_xml"], 9), 9)
+	assert.equal(prop({ Heat: "x" }, ["Heat"], 9), 9)
+})
+
+test("Fire takes its size and heat from the names files use", () => {
+	const fire = { ClassName: "Fire", size_xml: 3, heat_xml: 8, TimeScale: 0.5, Children: [] }
+	const [effect] = collectEffects({ Size: [1, 1, 1], Children: [fire] }) as EmitterSource[]
+
+	close(effect.size[0].Value, 3 * 0.28, "starting size")
+	close(effect.speed[1], 8 * 0.45, "upward speed from heat")
+	close(effect.timeScale, 0.5)
+})
+
+test("emitter properties come through, flipbook mode included", () => {
+	const emitter = {
+		ClassName: "ParticleEmitter",
+		Rate: 250000,
+		FlipbookMode: 2,
+		FlipbookLayout: 2,
+		Lifetime: [1, 2],
+		Children: [],
+	}
+	const [effect] = collectEffects({ Size: [1, 1, 1], Children: [emitter] }) as EmitterSource[]
+
+	assert.equal(effect.flipbookMode, 2)
+	assert.equal(effect.grid, 4)
+	assert.ok(effect.rate <= 5000, "a silly rate is kept sane")
 })

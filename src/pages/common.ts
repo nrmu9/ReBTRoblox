@@ -5,7 +5,7 @@ import { backgroundScript, injectScript } from "@/core/messaging"
 import { isId, isKey, isOneOf, isRecord, isText } from "@/core/pageInput"
 import { FRIEND_ACTIONS } from "@/core/messages"
 import { currentPage } from "@/core/page"
-import { assert, bufferToString, formatFileName, formatNumber, ready } from "@/core/util"
+import { assert, bufferToString, delay, formatFileName, formatNumber, ready } from "@/core/util"
 import { loadOptionalFeature, type Feature } from "@/feat/loadFeature"
 import { isNewShell } from "@/core/hydration"
 import { Navigation } from "@/feat/navigation"
@@ -496,6 +496,8 @@ export const loadPreviewer = async (): Promise<Feature<"previewer">> => {
 	return loadOptionalFeature("previewer")
 }
 
+const BUNDLE_RETRY_WAIT = 1500
+
 export const initPreview = async (assetId: number, assetTypeId: number | null, isBundle: boolean) => {
 	if (!SETTINGS.get("itemdetails.itemPreviewer") || (await loggedInUserPromise) <= 0) {
 		return
@@ -604,6 +606,7 @@ export const initPreview = async (assetId: number, assetTypeId: number | null, i
 		if (assetTypeId !== null && AnimationPreviewAssetTypeIds.includes(assetTypeId)) {
 			await loadPreview()
 			preview.setVisible(true)
+			preview.previewsAnimations = true
 
 			if (!autoLoading && (previewerMode === "always" || previewerMode === "animations")) {
 				autoLoading = true
@@ -695,16 +698,24 @@ export const initPreview = async (assetId: number, assetTypeId: number | null, i
 					for (const item of details.items) {
 						if (item.type === "UserOutfit") {
 							promises.push(
-								RobloxApi.avatar.getOutfitDetails(item.id).then((details) => {
-									if (details?.outfitType === "Avatar") {
-										resolve(details)
-									}
-								}),
+								RobloxApi.avatar
+									.getOutfitDetails(item.id)
+									.catch(() =>
+										delay(BUNDLE_RETRY_WAIT).then(() =>
+											RobloxApi.avatar.getOutfitDetails(item.id),
+										),
+									)
+									.then((details) => {
+										if (details?.outfitType === "Avatar") {
+											resolve(details)
+										}
+									}),
 							)
 						}
 					}
 
-					Promise.all(promises).then(() => resolve(null))
+					// Settled, not all: one failed lookup left every bundle item waiting forever.
+					Promise.allSettled(promises).then(() => resolve(null))
 				})
 
 				const bundlePromises: any[] = []
@@ -720,15 +731,19 @@ export const initPreview = async (assetId: number, assetTypeId: number | null, i
 				for (const item of details.items) {
 					if (item.type === "Asset") {
 						bundlePromises.push(
-							AssetCache.resolveAsset(item.id).then(async (assetRequest: any) => {
-								const outfit = await outfitPromise
-								return addAsset(
-									item.id,
-									assetRequest.assetTypeId,
-									item.name,
-									(outfit as any)?.assets.find((x: any) => x.id === item.id)?.meta,
+							AssetCache.resolveAsset(item.id)
+								.catch(() =>
+									delay(BUNDLE_RETRY_WAIT).then(() => AssetCache.resolveAsset(item.id)),
 								)
-							}),
+								.then(async (assetRequest: any) => {
+									const outfit = await outfitPromise
+									return addAsset(
+										item.id,
+										assetRequest.assetTypeId,
+										item.name,
+										(outfit as any)?.assets.find((x: any) => x.id === item.id)?.meta,
+									)
+								}),
 						)
 					}
 				}
@@ -764,7 +779,8 @@ export const initPreview = async (assetId: number, assetTypeId: number | null, i
 				}
 			}
 
-			if (!gotAnything && !currentOutfitId && !playedAnimation) {
+			// A failed load shows its Retry; only an item with nothing to show is hidden.
+			if (!gotAnything && !currentOutfitId && !playedAnimation && !preview.hasFailedLoads()) {
 				preview.setEnabled(false)
 				preview.setVisible(false)
 			}

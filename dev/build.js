@@ -33,6 +33,25 @@ const copyAssets = () => {
 			fs.cpSync(from, path.join(OUT, dir), { recursive: true })
 		}
 	}
+
+	// Chrome resolves urls in manifest-injected css against the page, so /res/ would ask roblox.com.
+	if (target === "chrome") {
+		for (const file of fs.readdirSync(path.join(OUT, "css"), { recursive: true })) {
+			const cssPath = path.join(OUT, "css", String(file))
+
+			if (cssPath.endsWith(".css")) {
+				const css = fs.readFileSync(cssPath, "utf8")
+				const fixed = css.replace(
+					/url\((["']?)\/res\//g,
+					"url($1chrome-extension://__MSG_@@extension_id__/res/",
+				)
+
+				if (fixed !== css) {
+					fs.writeFileSync(cssPath, fixed)
+				}
+			}
+		}
+	}
 }
 
 const TARGETS = {

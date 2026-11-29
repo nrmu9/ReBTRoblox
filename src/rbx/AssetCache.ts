@@ -37,6 +37,9 @@ interface AssetLoader<T> {
 	): Promise<T | null>
 }
 
+// Waits before each new try at a whole load, lookup included.
+const RETRY_DELAYS = [1500, 4000, 8000]
+
 /** Retries a dropped connection, 429 or 5xx twice. */
 const fetchWithRetry = async (url: string) => {
 	for (let attempt = 0; ; attempt++) {
@@ -163,8 +166,8 @@ export const AssetCache = (() => {
 					)
 				}
 
-				methodPromise = resolvePromise
-					.then((assetRequest: AssetRequest) =>
+				const attempt = (resolving: Promise<AssetRequest>) =>
+					resolving.then((assetRequest: AssetRequest) =>
 						load(assetRequest).catch((err: unknown) => {
 							const lookedUp = assetRequest.lookedUp
 
@@ -184,16 +187,28 @@ export const AssetCache = (() => {
 							return AssetCache.resolveAsset(strict, request, params).then(load)
 						}),
 					)
-					.catch((err: unknown) => {
-						console.error(err)
 
-						// Not cached: a failure is as likely a rate limit or dropped connection as a bad asset.
-						if (methodCache[cacheKey] === methodPromise) {
-							delete methodCache[cacheKey]
+				// Most failures are a busy moment, so a few spaced tries come before giving up.
+				const retrying = (tries: number, resolving: Promise<AssetRequest>): Promise<Awaited<T>> =>
+					attempt(resolving).catch(async (err: unknown) => {
+						if (tries >= RETRY_DELAYS.length) {
+							throw err
 						}
 
-						return null
+						await delay(RETRY_DELAYS[tries])
+						return retrying(tries + 1, AssetCache.resolveAsset(strict, request, params))
 					})
+
+				methodPromise = retrying(0, resolvePromise).catch((err: unknown) => {
+					console.error(err)
+
+					// Not cached: a failure is as likely a rate limit or dropped connection as a bad asset.
+					if (methodCache[cacheKey] === methodPromise) {
+						delete methodCache[cacheKey]
+					}
+
+					return null
+				})
 
 				if (params?.cache !== false) {
 					methodCache[cacheKey] = methodPromise

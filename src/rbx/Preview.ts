@@ -1,7 +1,7 @@
 import * as THREE from "three"
 import { IS_CHROME } from "@/core/env"
 import { html } from "@/core/html"
-import { ready } from "@/core/util"
+import { delay, ready } from "@/core/util"
 import { SETTINGS } from "@/feat/settings"
 import { AssetCache } from "@/rbx/AssetCache"
 import { RobloxApi } from "@/rbx/RobloxApi"
@@ -15,15 +15,49 @@ import {
 import { query } from "@/core/query"
 import { EventEmitter } from "@/rbx/EventEmitter"
 
-const outfitCache: Record<string, any> = {}
-let avatarRulePromise: Promise<any> | undefined
+const outfitCache: Record<string, Promise<any>> = {}
+// Waits before each new try at an avatar or outfit lookup.
+const LOOKUP_RETRY_DELAYS = [1000, 3000]
 
-function getAvatarRules() {
-	if (!avatarRulePromise) {
-		avatarRulePromise = RobloxApi.avatar.getAvatarRules()
+/** Only a good answer is kept; a failed one is tried again, and again on the next call. */
+const keepIfGood = (key: string, fetch: () => Promise<any>, isGood: (data: any) => boolean) => {
+	if (!outfitCache[key]) {
+		const tryFetch = async (tries: number): Promise<any> => {
+			const data = await fetch().catch(() => null)
+
+			if (isGood(data)) {
+				return data
+			}
+
+			if (tries >= LOOKUP_RETRY_DELAYS.length) {
+				throw new Error(`Could not load ${key}`)
+			}
+
+			await delay(LOOKUP_RETRY_DELAYS[tries])
+			return tryFetch(tries + 1)
+		}
+
+		const promise = tryFetch(0)
+		outfitCache[key] = promise
+		promise.catch(() => {
+			if (outfitCache[key] === promise) {
+				delete outfitCache[key]
+			}
+		})
 	}
 
-	return avatarRulePromise
+	return outfitCache[key]
+}
+
+const isAppearance = (data: any) =>
+	!!data && typeof data === "object" && Array.isArray(data.assets) && !!data.bodyColor3s
+
+function getAvatarRules() {
+	return keepIfGood(
+		"rules",
+		() => RobloxApi.avatar.getAvatarRules(),
+		(data) => !!data?.scales,
+	)
 }
 
 function solveBodyColors(bodyColor3s: any) {
@@ -38,8 +72,8 @@ function solveBodyColors(bodyColor3s: any) {
 }
 
 function getOutfitData(id: any) {
-	if (!outfitCache[id]) {
-		return (outfitCache[id] = RobloxApi.avatar.getOutfitDetails(id).then((data) => {
+	return keepIfGood(`outfit${id}`, () => RobloxApi.avatar.getOutfitDetails(id), isAppearance).then(
+		(data) => {
 			data = { ...data }
 
 			data.scales = data.scale
@@ -49,45 +83,42 @@ function getOutfitData(id: any) {
 			delete data.bodyColor3s
 
 			return data
-		}))
-	}
-
-	return outfitCache[id]
+		},
+	)
 }
 
 function getPlayerAppearance(userId: number) {
-	if (!outfitCache["user" + userId]) {
-		return (outfitCache["user" + userId] = RobloxApi.avatar.getUserAvatar(userId).then((data) => {
+	return keepIfGood(`user${userId}`, () => RobloxApi.avatar.getUserAvatar(userId), isAppearance).then(
+		(data) => {
 			data = { ...data }
 
 			data.bodyColors = solveBodyColors(data.bodyColor3s)
 			delete data.bodyColor3s
 
 			return data
-		}))
-	}
-
-	return outfitCache["user" + userId]
+		},
+	)
 }
 
 function getCurrentAppearance() {
-	if (!outfitCache.default) {
-		return (outfitCache.default = RobloxApi.avatar.getCurrentAvatar().then(async (data) => {
-			if (!data || data.errors) {
-				return getOutfitData(1116516198)
-			}
-
+	return keepIfGood("current", () => RobloxApi.avatar.getCurrentAvatar(), isAppearance).then(
+		(data) => {
 			data = { ...data }
 
 			data.bodyColors = solveBodyColors(data.bodyColor3s)
 			delete data.bodyColor3s
 
 			return data
-		}))
-	}
-
-	return outfitCache.default
+		},
+		// Signed out or refused: the default look still shows the item.
+		() => getOutfitData(1116516198),
+	)
 }
+
+const PREVIEW_BUTTON =
+	"foundation-web-button relative clip group/interactable focus-visible:outline-focus cursor-pointer flex items-center justify-center stroke-none padding-y-none select-none radius-medium text-label-medium height-1000 padding-x-medium"
+
+const CONTEXT_RESTORE_WAIT = 3000
 
 const SkippableAssetTypes = [
 	19, // Gear
@@ -155,6 +186,8 @@ class AvatarPreviewer extends EventEmitter {
 		this.currentAnim = null
 		this.loadingAnim = null
 		this.playingAnim = null
+
+		this.avatar.on("loadFailed", () => this.trigger("loadFailed"))
 
 		this.avatar.on("layeredRequestStateChanged", (state: any) => {
 			this.container.classList.toggle("btr-layered-loading", state === "fetching")
@@ -277,14 +310,64 @@ class AvatarPreviewer extends EventEmitter {
 			outfitPromise = getCurrentAppearance()
 		}
 
-		outfitPromise.then((result: any) => {
-			if (this.outfitDebounce !== debounce) {
-				return
-			}
+		this.outfitFailed = false
+		this.lastOutfitArgs = args
 
-			this.outfitDebounce = null
-			this.onOutfitLoaded(result)
-		})
+		outfitPromise.then(
+			(result: any) => {
+				if (this.outfitDebounce !== debounce) {
+					return
+				}
+
+				this.outfitDebounce = null
+				this.onOutfitLoaded(result)
+			},
+			() => {
+				if (this.outfitDebounce !== debounce) {
+					return
+				}
+
+				this.outfitDebounce = null
+				this.outfitFailed = true
+				this.trigger("loadFailed")
+			},
+		)
+	}
+
+	/** Everything that failed to load, tried again. */
+	retryFailed() {
+		this.avatar.retryBase()
+
+		if (this.outfitFailed) {
+			this._loadOutfit(...(<any[]>(this.lastOutfitArgs ?? [])))
+		}
+
+		for (const asset of [...this.outfitAssets, ...this.previewAssets]) {
+			asset.retry()
+		}
+
+		if (!this.playingAnim && !this.loadingAnim && this.animationFailedId) {
+			this.loadAnimation(this.animationFailedId)
+		}
+	}
+
+	/** Failed loads that leave the previewed item or the avatar missing. */
+	hasFailedLoads() {
+		if (this.avatar.baseFailed || this.outfitFailed) {
+			return true
+		}
+
+		if (this.previewsAnimations && this.animationFailedId) {
+			return true
+		}
+
+		for (const asset of this.previewAssets) {
+			if (asset.hasFailed(this.playerType)) {
+				return true
+			}
+		}
+
+		return false
 	}
 
 	onOutfitLoaded(data: any) {
@@ -386,6 +469,7 @@ class AvatarPreviewer extends EventEmitter {
 		}
 
 		asset.setPriority(2)
+		asset.on("loadFailed", () => this.trigger("loadFailed"))
 
 		this.previewAssets.add(asset)
 		this.updateOutfitAccessories()
@@ -409,9 +493,16 @@ class AvatarPreviewer extends EventEmitter {
 			// Playing null throws, leaving anything waiting on animationPlayed hanging.
 			if (!data) {
 				this.loadingAnim = null
+				this.animationFailedId = assetId
 				this.trigger("animationFailed", assetId)
+
+				if (this.previewsAnimations) {
+					this.trigger("loadFailed")
+				}
 				return
 			}
+
+			this.animationFailedId = null
 
 			if (this.playingAnim) {
 				this.scene.avatar.animator.stop(this.playingAnim.track, this.playingAnim.fadeSwitch)
@@ -806,6 +897,110 @@ export class ItemPreviewer extends AvatarPreviewer {
 		this.on("currentAnimationChanged", animationChanged)
 
 		this.addBundleAnimation(0, "NONE")
+		this.initLoadState()
+	}
+
+	/** Loading, ready or error on the container, and a Retry in place of a blank canvas. */
+	initLoadState() {
+		const errorBox = html`<div
+			class="btr-preview-error bg-surface-100 radius-medium padding-large"
+			role="alert"
+		>
+			<span class="icon icon-regular-triangle-exclamation size-600 content-default"></span>
+			<span class="text-body-medium content-default">Couldn't load the preview</span>
+			<button
+				type="button"
+				class="${PREVIEW_BUTTON} bg-action-standard content-action-standard btr-preview-retry"
+			>
+				Retry
+			</button>
+		</div>`
+
+		this.loadToken = 0
+
+		const setState = (state: "loading" | "ready" | "error") => {
+			this.container.dataset.btrState = state
+
+			if (state === "error") {
+				this.container.append(errorBox)
+			} else {
+				errorBox.remove()
+			}
+		}
+
+		this.watchLoad = () => {
+			const token = ++this.loadToken
+			setState("loading")
+
+			void this.waitForAppearance().then(() => {
+				if (token === this.loadToken) {
+					setState(this.hasFailedLoads() ? "error" : "ready")
+				}
+			})
+		}
+
+		this.on("loadFailed", () => {
+			if (this.hasFailedLoads()) {
+				this.loadToken++
+				setState("error")
+			}
+		})
+
+		// A lost context usually comes back by itself; only one that stays lost gets the Retry.
+		this.scene.on("contextLost", () => {
+			setTimeout(() => {
+				if (this.scene.contextLost && !this.destroyed) {
+					this.loadToken++
+					setState("error")
+				}
+			}, CONTEXT_RESTORE_WAIT)
+		})
+
+		this.scene.on("contextRestored", () => {
+			if (!this.destroyed && this.container.dataset.btrState === "error" && !this.hasFailedLoads()) {
+				this.watchLoad()
+			}
+		})
+
+		this.on("enabled", () => {
+			if (this.container.dataset.btrState !== "ready") {
+				this.watchLoad()
+			}
+		})
+
+		this.on("appearanceLoaded", () => {
+			if (this.enabled) {
+				this.watchLoad()
+			}
+		})
+
+		errorBox.$req(".btr-preview-retry").$on("click", () => {
+			if (this.scene.contextLost) {
+				this.scene.rebuildRenderer()
+			}
+
+			this.retryFailed()
+			this.watchLoad()
+		})
+
+		setState("loading")
+	}
+
+	/** For a page that moved on: stops drawing and frees the GPU. */
+	destroy() {
+		if (this.destroyed) {
+			return
+		}
+
+		this.destroyed = true
+		this.setEnabled(false)
+		this.setVisible(false)
+		this.avatar.disposeEffects()
+		this.scene.dispose()
+
+		if (window.scene === this.scene) {
+			window.scene = null
+		}
 	}
 
 	selectOutfit(target: any) {

@@ -38,7 +38,17 @@ pageInit.itemdetails = () => {
 
 	injectScript.call("itemdetails")
 
-	onPageReset(() => {})
+	// One previewer per page: the last one stops drawing and frees its WebGL context.
+	let livePreviewer: ItemPreviewer | null = null
+
+	const replacePreviewer = (next: ItemPreviewer | null) => {
+		if (livePreviewer !== next) {
+			livePreviewer?.destroy()
+			livePreviewer = next
+		}
+	}
+
+	onPageReset(() => replacePreviewer(null))
 
 	onPageLoad((category: string, itemId: string) => initItemFacts(category, Number.parseInt(itemId, 10)))
 
@@ -259,6 +269,7 @@ pageInit.itemdetails = () => {
 								}
 
 								previewer = preview
+								replacePreviewer(preview)
 								preview.setParent(parent)
 							})
 						}

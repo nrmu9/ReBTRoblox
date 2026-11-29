@@ -29,7 +29,14 @@ export const loadOptionalFeature = <K extends FeatureName>(name: K): Promise<Fea
 			insertCSS(...styles[name])
 		}
 
-		pending[name] = loader()
+		// A chunk that failed to load, say mid update, gets another go next time.
+		const loading = loader()
+		pending[name] = loading
+		loading.catch(() => {
+			if (pending[name] === loading) {
+				delete pending[name]
+			}
+		})
 	}
 
 	return pending[name] as Promise<Feature<K>>

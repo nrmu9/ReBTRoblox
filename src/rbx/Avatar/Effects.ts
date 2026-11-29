@@ -40,6 +40,8 @@ export interface EmitterSource {
 	grid: number
 	flipbookFps: Range
 	flipbookStartRandom: boolean
+	/** FlipbookMode: Loop, OneShot, PingPong, Random. */
+	flipbookMode: number
 	/** ParticleEmitterShape: Box, Sphere, Cylinder, Disc. Only for an emitter on the part. */
 	shape: number
 	/** Emitting from the whole shape, or only its outside. */
@@ -106,6 +108,9 @@ const NORMALS = [
 	new THREE.Vector3(0, 0, -1),
 ]
 
+// Past this, a rate is a typo or a trick; the budget thins anything busy anyway.
+const MAX_RATE = 5000
+
 const lit = (brightness: number, influence: number) => {
 	const k = Math.min(1, Math.max(0, influence))
 	return brightness * (1 - k) + k
@@ -171,6 +176,55 @@ const ribbon = (inst: any, handle: any): RibbonSource | null => {
 	}
 }
 
+/** The first of the names that holds a number; files keep some as name_xml. */
+export const prop = (inst: any, names: string[], fallback: number) => {
+	for (const name of names) {
+		const value = Number(inst?.[name])
+
+		if (inst?.[name] != null && Number.isFinite(value)) {
+			return value
+		}
+	}
+
+	return fallback
+}
+
+/** Fire, Sparkles and Smoke: emitters from a point, untextured. */
+const legacy = (inst: any, local: THREE.Matrix4, over: Partial<EmitterSource>): EmitterSource => ({
+	kind: "particles",
+	local,
+	box: null,
+	rate: 20,
+	lifetime: [1, 1],
+	speed: [1, 1],
+	spread: [0, 0],
+	direction: NORMALS[1].clone(),
+	acceleration: new THREE.Vector3(0, 0, 0),
+	drag: 0,
+	size: sequence(null, 1),
+	transparency: sequence(null, 0),
+	color: flat([1, 1, 1]),
+	rotation: [0, 360],
+	rotSpeed: [0, 0],
+	texture: null,
+	emission: 0,
+	brightness: 1,
+	orientation: 0,
+	zOffset: 0,
+	squash: null,
+	locked: false,
+	timeScale: prop(inst, ["TimeScale"], 1),
+	grid: 1,
+	flipbookFps: [1, 1],
+	flipbookStartRandom: false,
+	flipbookMode: 0,
+	shape: 0,
+	surface: false,
+	inOut: 0,
+	partial: 1,
+	...over,
+})
+
 const fromInstance = (
 	inst: any,
 	local: THREE.Matrix4,
@@ -187,7 +241,7 @@ const fromInstance = (
 				kind: "particles",
 				local,
 				box,
-				rate: Math.min(+(inst.Rate ?? 20), 400),
+				rate: Math.min(Math.max(0, prop(inst, ["Rate"], 20)), MAX_RATE),
 				lifetime: range(inst.Lifetime, [5, 10]),
 				speed: range(inst.Speed, [5, 5]),
 				spread: [+(inst.SpreadAngle?.[0] ?? 0), +(inst.SpreadAngle?.[1] ?? 0)],
@@ -215,6 +269,7 @@ const fromInstance = (
 				grid: [1, 2, 4, 8][inst.FlipbookLayout ?? 0] ?? 1,
 				flipbookFps: range(inst.FlipbookFramerate, [1, 1]),
 				flipbookStartRandom: !!inst.FlipbookStartRandom,
+				flipbookMode: +(inst.FlipbookMode ?? 0),
 				shape: +(inst.Shape ?? 0),
 				surface: +(inst.ShapeStyle ?? 0) === 1,
 				inOut: +(inst.ShapeInOut ?? 0),
@@ -222,17 +277,13 @@ const fromInstance = (
 			}
 
 		case "Fire": {
-			const size = +(inst.Size ?? 5)
-			const heat = +(inst.Heat ?? 9)
-			return {
-				kind: "particles",
-				local,
-				box: null,
+			const size = prop(inst, ["Size", "size_xml"], 5)
+			const heat = prop(inst, ["Heat", "heat_xml"], 9)
+			return legacy(inst, local, {
 				rate: 35,
 				lifetime: [0.45, 0.8],
 				speed: [heat * 0.3, heat * 0.45],
 				spread: [10, 10],
-				direction: NORMALS[1].clone(),
 				acceleration: new THREE.Vector3(0, heat * 0.25, 0),
 				drag: 1,
 				size: [
@@ -248,36 +299,17 @@ const fromInstance = (
 					{ Time: 0, Value: color3(inst.Color, [0.93, 0.6, 0.2]) },
 					{ Time: 1, Value: color3(inst.SecondaryColor, [0.55, 0.1, 0.05]) },
 				],
-				rotation: [0, 360],
 				rotSpeed: [-90, 90],
-				texture: null,
 				emission: 1,
-				brightness: 1,
-				orientation: 0,
-				zOffset: 0,
-				squash: null,
-				locked: false,
-				timeScale: 1,
-				grid: 1,
-				flipbookFps: [1, 1],
-				flipbookStartRandom: false,
-				shape: 0,
-				surface: false,
-				inOut: 0,
-				partial: 1,
-			}
+			})
 		}
 
 		case "Sparkles":
-			return {
-				kind: "particles",
-				local,
-				box: null,
+			return legacy(inst, local, {
 				rate: 25,
 				lifetime: [0.8, 1.4],
 				speed: [2, 4],
 				spread: [180, 180],
-				direction: NORMALS[1].clone(),
 				acceleration: new THREE.Vector3(0, -1, 0),
 				drag: 0.5,
 				size: [
@@ -289,39 +321,18 @@ const fromInstance = (
 					{ Time: 1, Value: 0.5 },
 				],
 				color: flat(color3(inst.SparkleColor, [0.56, 0.31, 1])),
-				rotation: [0, 360],
-				rotSpeed: [0, 0],
-				texture: null,
-				emission: 0,
 				brightness: 1.5,
-				orientation: 0,
-				zOffset: 0,
-				squash: null,
-				locked: false,
-				timeScale: 1,
-				grid: 1,
-				flipbookFps: [1, 1],
-				flipbookStartRandom: false,
-				shape: 0,
-				surface: false,
-				inOut: 0,
-				partial: 1,
-			}
+			})
 
 		case "Smoke": {
-			const size = +(inst.Size ?? 1)
-			const rise = +(inst.RiseVelocity ?? 1)
-			const opacity = +(inst.Opacity ?? 0.5)
-			return {
-				kind: "particles",
-				local,
-				box: null,
+			const size = prop(inst, ["Size", "size_xml"], 1)
+			const rise = prop(inst, ["RiseVelocity", "riseVelocity_xml"], 1)
+			const opacity = prop(inst, ["Opacity", "opacity_xml"], 0.5)
+			return legacy(inst, local, {
 				rate: 12,
 				lifetime: [3, 5],
 				speed: [rise * 0.8, rise],
 				spread: [20, 20],
-				direction: NORMALS[1].clone(),
-				acceleration: new THREE.Vector3(0, 0, 0),
 				drag: 0.2,
 				size: [
 					{ Time: 0, Value: size },
@@ -332,24 +343,8 @@ const fromInstance = (
 					{ Time: 1, Value: 1 },
 				],
 				color: flat(color3(inst.Color, [1, 1, 1])),
-				rotation: [0, 360],
 				rotSpeed: [-20, 20],
-				texture: null,
-				emission: 0,
-				brightness: 1,
-				orientation: 0,
-				zOffset: 0,
-				squash: null,
-				locked: false,
-				timeScale: 1,
-				grid: 1,
-				flipbookFps: [1, 1],
-				flipbookStartRandom: false,
-				shape: 0,
-				surface: false,
-				inOut: 0,
-				partial: 1,
-			}
+			})
 		}
 
 		case "PointLight":
@@ -665,6 +660,56 @@ export const shapePoint = (
 	}
 }
 
+/** Which cell of the flipbook a particle shows, by FlipbookMode. */
+export const flipbookFrame = (
+	mode: number,
+	cells: number,
+	start: number,
+	age: number,
+	fps: number,
+	t: number,
+	seed: number,
+) => {
+	if (cells <= 1) {
+		return 0
+	}
+
+	const steps = start + age * fps
+
+	switch (mode) {
+		case 1:
+			// OneShot plays the book once over the particle's life, whatever the framerate.
+			return Math.min(cells - 1, Math.floor(t * cells))
+		case 2: {
+			const period = 2 * (cells - 1)
+			const at = Math.floor(steps) % period
+			return at < cells ? at : period - at
+		}
+		case 3: {
+			// A new random cell every frame step, the same one for the whole step.
+			const n = Math.sin((Math.floor(steps) + 1) * 12.9898 + seed * 78.233) * 43758.5453
+			return Math.floor((n - Math.floor(n)) * cells)
+		}
+		default:
+			return Math.floor(steps) % cells
+	}
+}
+
+/** Most particles one emitter keeps, and all emitters together. */
+const EMITTER_CAP = 2000
+const TOTAL_CAP = 8000
+// The fewest one emitter gets, however busy the others are.
+const EMITTER_FLOOR = 64
+let liveCapacity = 0
+
+/** Past its share an emitter spawns fewer, more opaque particles, so it thins evenly instead of stuttering. */
+export const particleBudget = (rate: number, longestLife: number, available: number) => {
+	const wanted = Math.ceil(rate * longestLife * 1.2) + 8
+	const capacity = Math.max(8, Math.min(wanted, EMITTER_CAP, Math.max(EMITTER_FLOOR, available)))
+	const lod = Math.min(1, capacity / wanted)
+	return { capacity, rate: rate * lod, boost: 1 / lod }
+}
+
 /** Squash as width and height factors: above 0 narrower and taller, below 0 wider and shorter. */
 export const squashed = (squash: number): [number, number] =>
 	squash >= 0 ? [1 / (1 + squash), 1 + squash] : [1 - squash, 1 / (1 - squash)]
@@ -687,6 +732,11 @@ class Emitter {
 	private readonly squashEnvelope: Float32Array
 	private readonly frameStart: Float32Array
 	private readonly frameRate: Float32Array
+	private readonly seed: Float32Array
+	/** Spawns per second, after the budget. */
+	private readonly rate: number
+	/** How much more opaque each particle is when the budget thinned them. */
+	private readonly boost: number
 
 	/** Back to front, for emitters that are not purely additive. */
 	private readonly order: Uint32Array
@@ -698,7 +748,11 @@ class Emitter {
 
 	constructor(source: EmitterSource) {
 		this.source = source
-		this.capacity = Math.max(8, Math.min(2000, Math.ceil(source.rate * source.lifetime[1] * 1.2) + 8))
+		const budget = particleBudget(source.rate, source.lifetime[1], TOTAL_CAP - liveCapacity)
+		this.capacity = budget.capacity
+		this.rate = budget.rate
+		this.boost = budget.boost
+		liveCapacity += this.capacity
 
 		const n = this.capacity
 		this.position = new Float32Array(n * 3)
@@ -712,6 +766,7 @@ class Emitter {
 		this.squashEnvelope = new Float32Array(n)
 		this.frameStart = new Float32Array(n)
 		this.frameRate = new Float32Array(n)
+		this.seed = new Float32Array(n)
 		this.order = new Uint32Array(n)
 		this.depth = new Float32Array(n)
 
@@ -812,7 +867,7 @@ class Emitter {
 			i++
 		}
 
-		this.carry += source.rate * step
+		this.carry += this.rate * step
 
 		while (this.carry >= 1) {
 			this.carry -= 1
@@ -881,6 +936,7 @@ class Emitter {
 			? Math.floor(Math.random() * source.grid * source.grid)
 			: 0
 		this.frameRate[i] = between(source.flipbookFps)
+		this.seed[i] = Math.random()
 	}
 
 	private remove(i: number) {
@@ -906,6 +962,7 @@ class Emitter {
 			this.squashEnvelope,
 			this.frameStart,
 			this.frameRate,
+			this.seed,
 		]) {
 			array[i] = array[last]
 		}
@@ -988,7 +1045,9 @@ class Emitter {
 			size[k * 2] = s * w
 			size[k * 2 + 1] = s * h
 
-			alpha[k] = 1 - Math.min(1, Math.max(0, evaluate(source.transparency, t, this.fadeEnvelope[i])))
+			const opacity =
+				1 - Math.min(1, Math.max(0, evaluate(source.transparency, t, this.fadeEnvelope[i])))
+			alpha[k] = Math.min(1, opacity * this.boost)
 
 			evaluateColor(source.color, t, tempColor)
 			color[o] = tempColor.r * source.brightness
@@ -996,7 +1055,15 @@ class Emitter {
 			color[o + 2] = tempColor.b * source.brightness
 
 			rotation[k] = this.spin[i]
-			frame[k] = cells > 1 ? (this.frameStart[i] + this.age[i] * this.frameRate[i]) % cells : 0
+			frame[k] = flipbookFrame(
+				source.flipbookMode,
+				cells,
+				this.frameStart[i],
+				this.age[i],
+				this.frameRate[i],
+				t,
+				this.seed[i],
+			)
 		}
 
 		for (const attribute of Object.values(a)) {
@@ -1007,6 +1074,7 @@ class Emitter {
 	}
 
 	dispose() {
+		liveCapacity -= this.capacity
 		this.mesh.removeFromParent()
 		this.geometry.dispose()
 

@@ -7,6 +7,32 @@ import { IS_DEV_MODE } from "@/core/env"
 const LIGHT_COMPENSATION = Math.PI
 
 export const RBXScene = (() => {
+	const createRenderer = () => {
+		const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true })
+
+		// three's sRGB default (r152+) washes the avatar out; colours are already linear.
+		renderer.outputColorSpace = THREE.LinearSRGBColorSpace
+		// Checking shaders as they compile stalls the first frames.
+		renderer.debug.checkShaderErrors = IS_DEV_MODE
+		renderer.setClearAlpha(0)
+		renderer.shadowMap.enabled = true
+		// PCFSoftShadowMap is deprecated and silently becomes PCFShadowMap, which aliases.
+		renderer.shadowMap.type = THREE.VSMShadowMap
+
+		renderer.domElement.style.cssText = `
+			user-select: none !important;
+			-moz-user-select: none !important;
+			position: absolute !important;
+			left: 0 !important;
+			right: 0 !important;
+			top: 0 !important;
+			bottom: 0 !important;
+			width: 100% !important;
+			height: 100% !important;`
+
+		return renderer
+	}
+
 	class Scene extends EventEmitter {
 		[key: string]: any
 
@@ -27,32 +53,8 @@ export const RBXScene = (() => {
 			this.prevDragEvent = null
 			this.isDragging = false
 
-			const renderer = (this.renderer = new THREE.WebGLRenderer({
-				antialias: true,
-				alpha: true,
-			}))
-
-			// three's sRGB default (r152+) washes the avatar out; colours are already linear.
-			renderer.outputColorSpace = THREE.LinearSRGBColorSpace
-			// Checking shaders as they compile stalls the first frames.
-			renderer.debug.checkShaderErrors = IS_DEV_MODE
-			renderer.setClearAlpha(0)
-			renderer.shadowMap.enabled = true
-			// PCFSoftShadowMap is deprecated and silently becomes PCFShadowMap, which aliases.
-			renderer.shadowMap.type = THREE.VSMShadowMap
-
-			const canvas = (this.canvas = renderer.domElement)
-			canvas.style = `
-			user-select: none !important;
-			-moz-user-select: none !important;
-		
-			position: absolute !important;
-			left: 0 !important;
-			right: 0 !important;
-			top: 0 !important;
-			bottom: 0 !important;
-			width: 100% !important;
-			height: 100% !important;`
+			this.renderer = createRenderer()
+			const canvas = (this.canvas = this.renderer.domElement)
 
 			const scene = (this.scene = new THREE.Scene())
 			this.camera = new THREE.PerspectiveCamera(60, canvas.clientWidth / canvas.clientHeight, 0.1, 100)
@@ -174,6 +176,54 @@ export const RBXScene = (() => {
 					listener.target.addEventListener(...params)
 				}
 			}
+
+			this.contextLost = false
+			this.watchContext(canvas)
+		}
+
+		// three skips drawing while the context is gone and uploads everything again once it is back.
+		watchContext(canvas: HTMLCanvasElement) {
+			canvas.addEventListener("webglcontextlost", () => {
+				if (canvas === this.canvas) {
+					this.contextLost = true
+					this.trigger("contextLost")
+				}
+			})
+			canvas.addEventListener("webglcontextrestored", () => {
+				if (canvas === this.canvas) {
+					this.contextLost = false
+					this.trigger("contextRestored")
+				}
+			})
+		}
+
+		/** A fresh context for one the browser won't give back, as when a page holds too many. */
+		rebuildRenderer() {
+			const old = this.renderer
+			const renderer = createRenderer()
+			const canvas = renderer.domElement
+			renderer.clippingPlanes.push(...old.clippingPlanes)
+
+			for (const listener of this.listeners) {
+				if (listener.target === this.canvas) {
+					for (const params of Object.entries(listener.events) as [string, EventListener][]) {
+						listener.target.removeEventListener(...params)
+						canvas.addEventListener(...params)
+					}
+
+					listener.target = canvas
+				}
+			}
+
+			this.canvas.replaceWith(canvas)
+			this.canvas = canvas
+			this.renderer = renderer
+			this.watchContext(canvas)
+			this._prevRes = { width: -1, height: -1 }
+			old.dispose()
+
+			this.contextLost = false
+			this.trigger("contextRestored")
 		}
 
 		update() {
@@ -254,16 +304,66 @@ export const RBXScene = (() => {
 			}
 		}
 
+		/** Frees everything on the GPU; the scene can't be used after. */
+		dispose() {
+			this.remove()
+
+			const textures = new Set<THREE.Texture>()
+
+			this.scene.traverse((obj: any) => {
+				obj.geometry?.dispose()
+
+				for (const material of [obj.material].flat()) {
+					if (!material) {
+						continue
+					}
+
+					for (const value of Object.values(material)) {
+						if (value instanceof THREE.Texture) {
+							textures.add(value)
+						}
+					}
+
+					for (const uniform of Object.values(material.uniforms ?? {}) as any[]) {
+						if (uniform?.value instanceof THREE.Texture) {
+							textures.add(uniform.value)
+						}
+					}
+
+					material.dispose()
+				}
+			})
+
+			for (const texture of textures) {
+				texture.dispose()
+			}
+
+			this.renderer.dispose()
+			// Browsers cap live contexts per page and drop the oldest past it, which may be another preview.
+			this.renderer.forceContextLoss()
+		}
+
 		start() {
 			if (this.started) {
 				return
 			}
 			this.started = true
 
+			let reported = false
+
+			// Scheduled first, so one frame that throws can't stop the preview for good.
 			const innerUpdate = () => {
-				this.update()
-				this.render()
 				this._afId = requestAnimationFrame(innerUpdate)
+
+				try {
+					this.update()
+					this.render()
+				} catch (err) {
+					if (!reported) {
+						reported = true
+						console.error(err)
+					}
+				}
 			}
 
 			this._afId = requestAnimationFrame(innerUpdate)

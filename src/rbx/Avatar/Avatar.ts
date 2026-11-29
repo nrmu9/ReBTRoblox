@@ -12,6 +12,14 @@ import { AssetCache } from "@/rbx/AssetCache"
 import { RBXAnimator } from "@/rbx/Avatar/Animator"
 import { RBXAvatarRigs } from "@/rbx/Avatar/AvatarRigs"
 import { RBXComposites } from "@/rbx/Avatar/Composites"
+import {
+	emissiveColor,
+	fillFromPack,
+	parseTexturePack,
+	readSurface,
+	useSurfaceEmission,
+	type Surface,
+} from "@/rbx/Avatar/Surface"
 import { AssetType, BrickColor } from "@/rbx/Constants"
 import { RobloxApi } from "@/rbx/RobloxApi"
 import { AccessoryAssetTypeIds } from "@/pages/common"
@@ -294,6 +302,15 @@ export const RBXAvatar = (() => {
 		tracked.updateListeners = []
 
 		return img
+	}
+
+	// Up to this many pixels a side, as finer than that never shows in the preview.
+	const MAX_TEXTURE_SIZE = 1024
+
+	/** A power of two near the image's own size, so a detailed texture isn't blurred. */
+	function textureSize(img: HTMLImageElement) {
+		const side = Math.max(img.naturalWidth || img.width, img.naturalHeight || img.height, 1)
+		return Math.min(MAX_TEXTURE_SIZE, Math.max(256, 2 ** Math.ceil(Math.log2(side))))
 	}
 
 	function createTexture(img: HTMLImageElement) {
@@ -615,12 +632,17 @@ export const RBXAvatar = (() => {
 			}
 			state.loading = true
 
-			const finish = (_success: boolean) => {
+			const finish = (success: boolean) => {
 				state.loading = false
 				state.loaded = true
+				state.failed = !success
 
 				if (this.active) {
 					this.trigger("update")
+
+					if (!success) {
+						this.trigger("loadFailed")
+					}
 				}
 				state.loadPromise.$resolve()
 			}
@@ -634,6 +656,7 @@ export const RBXAvatar = (() => {
 				}
 
 				this.loaders = []
+				this.meshLoaders = []
 
 				switch (this.assetTypeId) {
 					case AssetType.TShirt:
@@ -718,11 +741,38 @@ export const RBXAvatar = (() => {
 						}
 				}
 
-				Promise.allSettled(this.loaders).then(() => finish(true))
+				// A missing texture still shows the item; a missing mesh, which loads as null, does not.
+				const meshes = this.meshLoaders
+				Promise.allSettled(this.loaders)
+					.then(() => Promise.all(meshes))
+					.then((loaded) => finish(loaded.every((mesh: unknown) => mesh !== null)))
 				delete this.loaders
+				delete this.meshLoaders
 			})
 
 			return state
+		}
+
+		hasFailed(playerType?: string) {
+			return !!this.get(playerType).failed
+		}
+
+		/** Forgets loads that failed, so the avatar asks for them again. */
+		retry() {
+			let retrying = false
+
+			for (const [key, state] of Object.entries(this.states) as [string, any][]) {
+				if (state.failed) {
+					delete this.states[key]
+					retrying = true
+				}
+			}
+
+			if (retrying && this.active) {
+				this.trigger("update")
+			}
+
+			return retrying
 		}
 
 		setEnabled(enabled: boolean) {
@@ -755,9 +805,12 @@ export const RBXAvatar = (() => {
 			}
 
 			switch (assetType) {
-				case "Mesh":
-					this.loaders.push(AssetCache.loadMesh(true, assetUrl))
+				case "Mesh": {
+					const loading = AssetCache.loadMesh(true, assetUrl)
+					this.loaders.push(loading)
+					this.meshLoaders.push(loading)
 					break
+				}
 				case "Image":
 					this.loaders.push(AssetCache.loadImage(true, assetUrl))
 					break
@@ -766,6 +819,51 @@ export const RBXAvatar = (() => {
 			}
 
 			return assetUrl
+		}
+
+		loadSurface(target: Record<string, any>, inst: any) {
+			const surface = readSurface(inst)
+
+			const apply = (from: Surface, preload: (url: string) => string | null) => {
+				target.colorMapId = preload(from.colorMap)
+				target.normalMapId = preload(from.normalMap)
+				target.roughnessMapId = preload(from.roughnessMap)
+				target.metalnessMapId = preload(from.metalnessMap)
+			}
+
+			target.pbrEnabled = true
+			target.pbrAlphaMode = surface.alphaMode
+			target.surfaceColor = surface.color
+			target.emission = surface.emission
+			target.emissionMaskId = surface.emission
+				? this.validateAndPreload("Image", surface.emission.mask)
+				: null
+
+			apply(surface, (url) => this.validateAndPreload("Image", url))
+
+			// Newer uploads may name their maps only through the pack.
+			if (!surface.colorMap && surface.texturePack && AssetCache.isValidAssetUrl(surface.texturePack)) {
+				this.loaders.push(
+					AssetCache.loadText(true, surface.texturePack).then((text) => {
+						const pack = text ? parseTexturePack(text) : null
+						if (!pack) {
+							return
+						}
+
+						const images: Promise<unknown>[] = []
+						apply(fillFromPack(surface, pack), (url) => {
+							if (!url || !AssetCache.isValidAssetUrl(url)) {
+								return null
+							}
+
+							images.push(AssetCache.loadImage(true, url))
+							return url
+						})
+
+						return Promise.all(images)
+					}),
+				)
+			}
 		}
 
 		loadHeadR6(state: any, mesh: any) {
@@ -867,13 +965,7 @@ export const RBXAvatar = (() => {
 				const surfaceAppearance = part.Children.find((x: any) => x.ClassName === "SurfaceAppearance")
 
 				if (surfaceAppearance) {
-					bp.pbrEnabled = true
-					bp.pbrAlphaMode = surfaceAppearance.AlphaMode ?? 0
-
-					bp.colorMapId = this.validateAndPreload("Image", surfaceAppearance.ColorMap)
-					bp.normalMapId = this.validateAndPreload("Image", surfaceAppearance.NormalMap)
-					bp.roughnessMapId = this.validateAndPreload("Image", surfaceAppearance.RoughnessMap)
-					bp.metalnessMapId = this.validateAndPreload("Image", surfaceAppearance.MetalnessMap)
+					this.loadSurface(bp, surfaceAppearance)
 				} else {
 					bp.texId = this.validateAndPreload("Image", part.TextureID || part.TextureId)
 				}
@@ -958,13 +1050,7 @@ export const RBXAvatar = (() => {
 					(x: any) => x.ClassName === "SurfaceAppearance",
 				)
 				if (surfaceAppearance) {
-					acc.pbrEnabled = true
-					acc.pbrAlphaMode = surfaceAppearance.AlphaMode ?? 0
-
-					acc.colorMapId = this.validateAndPreload("Image", surfaceAppearance.ColorMap)
-					acc.normalMapId = this.validateAndPreload("Image", surfaceAppearance.NormalMap)
-					acc.roughnessMapId = this.validateAndPreload("Image", surfaceAppearance.RoughnessMap)
-					acc.metalnessMapId = this.validateAndPreload("Image", surfaceAppearance.MetalnessMap)
+					this.loadSurface(acc, surfaceAppearance)
 				} else {
 					acc.texId = this.validateAndPreload("Image", hanInst.TextureID || hanInst.TextureId)
 				}
@@ -1265,23 +1351,45 @@ export const RBXAvatar = (() => {
 				textures.pbr[name] = new MergeTexture(1024, 1024, sources.bodyColors[limb], sources.pbr[name])
 			}
 
-			const loaders: any[] = []
-
-			loaders.push(
-				RBXAvatarRigs.load().then(() => {
-					this.shouldRefreshRig = true
-				}),
-			)
-
-			for (const composite of Object.values(this.composites) as any[]) {
-				loaders.push(...composite.loaders)
-			}
-
 			if (this.bodyColors) {
 				this.setBodyColors(this.bodyColors)
 			}
 
-			Promise.all(loaders).then(() => this.baseLoadedPromise.$resolve())
+			this.loadBase()
+		}
+
+		/** The rigs everything hangs on; without them nothing can show, so a failure is reported. */
+		loadBase() {
+			this.baseFailed = false
+
+			const composites = (Object.values(this.composites) as any[]).flatMap((x) => x.loaders)
+
+			RBXAvatarRigs.load()
+				.then(() => {
+					this.shouldRefreshRig = true
+					return Promise.all(composites)
+				})
+				.then(
+					() => this.baseLoadedPromise.$resolve(),
+					() => {
+						this.baseFailed = true
+						this.trigger("loadFailed")
+					},
+				)
+		}
+
+		retryBase() {
+			if (this.baseFailed) {
+				this.loadBase()
+			}
+		}
+
+		/** Stops the effects, which also hold a share of the particle budget. */
+		disposeEffects() {
+			for (const acc of this.accessories) {
+				acc.effectsRuntime?.dispose()
+				acc.effectsRuntime = null
+			}
 		}
 
 		async waitForAppearance() {
@@ -2005,8 +2113,17 @@ export const RBXAvatar = (() => {
 					[this.sources.pbr[part.name], null, bodypart.colorMapId],
 					[material, "normalMap", bodypart.normalMapId],
 					[material, "roughnessMap", bodypart.roughnessMapId],
-					[material, "metalnessMap", bodypart.metalnessMapIdId],
+					[material, "metalnessMap", bodypart.metalnessMapId],
+					[material, "emissiveMap", bodypart.pbrEnabled ? bodypart.emissionMaskId : null],
 				]
+
+				useSurfaceEmission(material)
+
+				material.color.setRGB(
+					...(<[number, number, number]>(
+						((bodypart.pbrEnabled && bodypart.surfaceColor) || [1, 1, 1])
+					)),
+				)
 
 				if (bodypart.pbrEnabled) {
 					const pbrMap = this.textures.pbr[part.name]
@@ -2042,6 +2159,11 @@ export const RBXAvatar = (() => {
 
 							if (img) {
 								target[prop] = createTexture(img)
+							}
+
+							// Not before the mask, as a maskless emissive lights the whole mesh.
+							if (prop === "emissiveMap") {
+								emissiveColor(img ? bodypart.emission : null, target.emissive)
 							}
 
 							target.needsUpdate = true
@@ -2244,6 +2366,23 @@ export const RBXAvatar = (() => {
 							map: new MergeTexture(1024, 1024, background, texture),
 						})
 
+						material.color.setRGB(...(<[number, number, number]>(acc.surfaceColor ?? [1, 1, 1])))
+
+						if (acc.emissionMaskId) {
+							useSurfaceEmission(material)
+
+							// Not before the mask, as a maskless emissive lights the whole mesh.
+							AssetCache.loadImage(true, acc.emissionMaskId, (img: HTMLImageElement | null) => {
+								if (!img) {
+									return
+								}
+
+								emissiveColor(acc.emission, material.emissive)
+								material.emissiveMap = createTexture(img)
+								material.needsUpdate = true
+							})
+						}
+
 						if (acc.colorMapId) {
 							AssetCache.loadImage(true, acc.colorMapId, (img: HTMLImageElement | null) => {
 								if (!img) {
@@ -2305,7 +2444,14 @@ export const RBXAvatar = (() => {
 									return
 								}
 
-								material.map = new MergeTexture(256, 256, img)
+								// Roblox shows the part's colour where the texture is see-through.
+								const size = textureSize(img)
+								material.map = new MergeTexture(
+									size,
+									size,
+									MergeSource.fromRGB(...(<[number, number, number]>acc.baseColor)),
+									img,
+								)
 
 								if (acc.neon) {
 									material.emissive.setRGB(1, 1, 1)
@@ -2789,6 +2935,11 @@ export const RBXAvatar = (() => {
 			groups.splice(groups.indexOf(anchor), 1)
 
 			const attachment = this.attachments.HatAttachment
+			// The rig may not be built yet, or rebuilt since the request went out.
+			if (!attachment?.parent) {
+				return
+			}
+
 			const scaleMod = this.getScaleMod(
 				attachment.parent.name,
 				"Classic",

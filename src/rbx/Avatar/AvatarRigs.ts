@@ -81,24 +81,35 @@ export const RBXAvatarRigs = (() => {
 		loadPromise: null as any,
 		loaded: false,
 
-		load() {
+		/** Rejects when the rigs can't be had; a later call tries again. */
+		load(): Promise<void> {
 			if (this.loadPromise) {
 				return this.loadPromise
 			}
 
-			return (this.loadPromise =
-				this.loadPromise ||
-				new Promise<void>((resolve) => {
-					const path = RBXAvatar.LocalAssets["res/previewer/characterModels.rbxm"]
+			const path = RBXAvatar.LocalAssets["res/previewer/characterModels.rbxm"]
 
-					AssetCache.loadModel(true, path, (model: any[]) => {
-						this.R6Tree = RecurseTree(model.find((x: any) => x.Name === "R6"))
-						this.R15Tree = RecurseTree(model.find((x: any) => x.Name === "R15"))
+			const promise = AssetCache.loadModel(true, path).then((model: any[] | null) => {
+				const r6 = model?.find((x: any) => x.Name === "R6")
+				const r15 = model?.find((x: any) => x.Name === "R15")
 
-						this.loaded = true
-						resolve()
-					})
-				}))
+				if (!r6 || !r15) {
+					throw new Error("Avatar rigs did not load")
+				}
+
+				this.R6Tree = RecurseTree(r6)
+				this.R15Tree = RecurseTree(r15)
+				this.loaded = true
+			})
+
+			this.loadPromise = promise
+			promise.catch(() => {
+				if (this.loadPromise === promise) {
+					this.loadPromise = null
+				}
+			})
+
+			return promise
 		},
 	}
 })()
