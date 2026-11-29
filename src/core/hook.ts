@@ -179,8 +179,17 @@ const dispose = (registration: Registration): void => {
 		return
 	}
 
+	// Exact names: a substring would take btr-hook-10 along with btr-hook-1.
 	for (let index = sheet.cssRules.length - 1; index >= 0; index--) {
-		if (sheet.cssRules[index].cssText.includes(registration.animation)) {
+		const rule = sheet.cssRules[index]
+		const name =
+			rule instanceof CSSKeyframesRule
+				? rule.name
+				: rule instanceof CSSStyleRule
+					? rule.style.animationName
+					: ""
+
+		if (name === registration.animation) {
 			sheet.deleteRule(index)
 		}
 	}

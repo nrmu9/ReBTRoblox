@@ -157,6 +157,10 @@ export const logError = (where: string, value: unknown) => {
 	}
 }
 
+// Each report is a storage read and write, so an error repeating on every change is sent once a minute.
+const REPEAT_GAP = 60e3
+const lastSent = new Map<string, number>()
+
 const send = (where: string, value: unknown) => {
 	const { message, stack } = describe(value)
 
@@ -167,6 +171,14 @@ const send = (where: string, value: unknown) => {
 		...(stack ? { stack: cleanStack(stack) } : {}),
 		...(typeof location === "object" && !IS_BACKGROUND_PAGE ? { page: location.pathname } : {}),
 	}
+
+	const key = errorKey(entry)
+
+	if (entry.at - (lastSent.get(key) ?? 0) < REPEAT_GAP) {
+		return
+	}
+
+	lastSent.set(key, entry.at)
 
 	if (IS_BACKGROUND_PAGE) {
 		record(entry)

@@ -139,10 +139,11 @@ export const installRateLimit = (): void => {
 			return fetchNow(input, init)
 		}
 
+		const signal = init?.signal ?? (input instanceof Request ? input.signal : null)
 		const wait = (limits[host] ?? 0) - Date.now()
 
 		if (wait > 0) {
-			await delay(Math.min(wait, LONGEST))
+			await delay(Math.min(wait, LONGEST), signal)
 		}
 
 		const res = await fetchInTime(input, init)
@@ -172,7 +173,7 @@ export const installRateLimit = (): void => {
 		const method = (init?.method ?? (input instanceof Request ? input.method : "GET")).toUpperCase()
 
 		if (method === "GET" && ms <= RETRY_WITHIN && !(input instanceof Request)) {
-			await delay(ms)
+			await delay(ms, signal)
 			const again = await fetchInTime(input, init)
 
 			if (again.status !== 429) {

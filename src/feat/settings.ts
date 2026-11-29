@@ -660,9 +660,24 @@ if (IS_BACKGROUND_PAGE) {
 		},
 	})
 
+	// Page scripts can request the same payload, so private settings stay out of it.
+	const withoutPrivate = () => {
+		const loaded = JSON.parse(JSON.stringify(SETTINGS.loadedSettings))
+
+		for (const [groupName, group] of Object.entries(DEFAULT_SETTINGS) as [string, any][]) {
+			for (const [name, setting] of Object.entries(group ?? {}) as [string, any][]) {
+				if (setting?.private) {
+					delete loaded[groupName]?.[name]
+				}
+			}
+		}
+
+		return loaded
+	}
+
 	// The payload makes settings readable synchronously at document_start, so it stays current.
-	SETTINGS.load(() => SHARED_DATA.set("settings", SETTINGS.loadedSettings))
-	SETTINGS.onChange(() => SHARED_DATA.set("settings", SETTINGS.loadedSettings))
+	SETTINGS.load(() => SHARED_DATA.set("settings", withoutPrivate()))
+	SETTINGS.onChange(() => SHARED_DATA.set("settings", withoutPrivate()))
 } else {
 	SHARED_DATA.load(() => {
 		const shared = SHARED_DATA.get("settings")
@@ -670,6 +685,13 @@ if (IS_BACKGROUND_PAGE) {
 		if (shared) {
 			SETTINGS._applyShared(shared)
 		}
+
+		// Private ones come from storage instead, a moment later; their listeners pick them up.
+		STORAGE.get(STORAGE_KEY, (data) => {
+			if (!chrome.runtime.lastError) {
+				SETTINGS._applyStored(data?.[STORAGE_KEY])
+			}
+		})
 	})
 }
 
@@ -696,8 +718,10 @@ chrome.storage.onChanged.addListener((changes, areaName) => {
 				continue
 			}
 
+			// Applied without saving, or every tab writes the change back and can undo a newer one.
 			if (!(`${groupName}.${settingName}` in stored.values)) {
-				SETTINGS.reset(`${groupName}.${settingName}`)
+				const path = `${groupName}.${settingName}`
+				SETTINGS._set(path, SETTINGS._getSetting(path, DEFAULT_SETTINGS)?.value, true, false)
 			}
 		}
 	}

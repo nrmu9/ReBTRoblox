@@ -17,6 +17,7 @@ import { lastSeenAt } from "@/feat/activity/shared"
 import { clockFormat } from "@/feat/clock"
 import { getPresenceHistory, onPresenceHistoryChange, type PresenceSegment } from "@/feat/activity/presence"
 import { waitForRobloxResponse } from "@/feat/robloxResponses"
+import { watch } from "@/core/hook"
 import { SETTINGS } from "@/feat/settings"
 import {
 	createPager,
@@ -360,7 +361,14 @@ pageInit.profile = () => {
 	}
 
 	if (SETTINGS.get("profile.fullFriends")) {
+		let fullFriends = new AbortController()
+		onPageReset(() => fullFriends.abort())
+
 		onPageLoad((userIdString: string) => {
+			fullFriends.abort()
+			fullFriends = new AbortController()
+			const { signal } = fullFriends
+
 			void waitForComponent(userIdString, "UserProfileHeader").then(async (json: any) => {
 				const header = json?.components?.UserProfileHeader
 				const count = header?.counts?.friendsCount
@@ -375,10 +383,15 @@ pageInit.profile = () => {
 					? `You have ${formatNumber(FRIEND_LIMIT)} friends, which is Roblox's limit. Remove a friend to accept new requests`
 					: `${name} has ${formatNumber(FRIEND_LIMIT)} friends, which is Roblox's limit. They can't accept new friend requests`
 
+				if (signal.aborted) {
+					return
+				}
+
 				// Found by where it leads, as its text is in the viewer's language.
-				document.$watch(
+				watch(
 					'.user-profile-header a[href*="#!/friends"]',
-					(link: HTMLElement) => {
+					(element) => {
+						const link = element as HTMLElement
 						// Setting even the same value is a change the watch sees, and it would run forever.
 						if (!link.classList.contains("btr-friends-full")) {
 							link.classList.add("btr-friends-full")
@@ -387,7 +400,7 @@ pageInit.profile = () => {
 							link.title = title
 						}
 					},
-					{ continuous: true },
+					{ signal },
 				)
 			})
 		})
