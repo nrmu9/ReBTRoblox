@@ -1,3 +1,4 @@
+import { watch } from "@/core/watch"
 import { getUsers } from "@/rbx/requests"
 import { isKey } from "@/core/pageInput"
 import { delay } from "@/core/util"
@@ -392,7 +393,7 @@ const attachSearch = (shell: HTMLElement, button: HTMLButtonElement) => {
 }
 
 export const startChatSearch = (): void => {
-	document.$watchAll(".react-chat-dialog-header-actions", (actions: HTMLElement) => {
+	watch<HTMLElement>(".react-chat-dialog-header-actions", (actions) => {
 		const shell = actions.closest<HTMLElement>(".react-chat-dialog-shell")
 		const template = actions.$find<HTMLButtonElement>("button")
 

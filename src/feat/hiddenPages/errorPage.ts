@@ -1,3 +1,4 @@
+import { watch } from "@/core/watch"
 import { html } from "@/core/html"
 import { query } from "@/core/query"
 
@@ -7,7 +8,7 @@ const ERROR_CONTENT = "#content > .request-error-page-content"
 
 export const showErrorPage = () => {
 	// The page code runs before there is a body, when the setting is off.
-	document.$watch(">body", (body: HTMLElement) => body.classList.add("btr-hidden-page-none"))
+	watch("body", (body) => body.classList.add("btr-hidden-page-none"), { once: true })
 	query(".btr-hidden-loading")?.remove()
 }
 

@@ -1,4 +1,4 @@
-import { watch } from "@/core/hook"
+import { observe, watch } from "@/core/watch"
 import { html } from "@/core/html"
 import { formatNumber } from "@/core/util"
 import { getHeadshots, getMutualFriendIds } from "@/feat/profile/social"
@@ -65,11 +65,8 @@ export const initMutualFriends = async (me: number, userId: number, signal: Abor
 
 			row.append(count)
 			hideRobloxMutualCount(row, count)
-			new MutationObserver(() => hideRobloxMutualCount(row, count)).observe(row, {
-				childList: true,
-				subtree: true,
-				characterData: true,
-			})
+			const options = { childList: true, subtree: true, characterData: true }
+			observe(row, options, () => hideRobloxMutualCount(row, count), { signal })
 		},
 		{ signal },
 	)

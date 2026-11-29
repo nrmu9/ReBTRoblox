@@ -1,4 +1,4 @@
-import { watch } from "@/core/hook"
+import { watch } from "@/core/watch"
 
 export interface ProfileMenuItem {
 	/** Marks the entry, so each menu gets it once. */

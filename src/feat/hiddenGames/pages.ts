@@ -1,6 +1,6 @@
 import { defineFeature } from "@/core/features/define"
 import { isId } from "@/core/pageInput"
-import { watch } from "@/core/hook"
+import { watch } from "@/core/watch"
 import { groupHiddenGames, userHiddenGames } from "@/feat/hiddenGames/lists"
 import { groupSection, nativeProfileSection, profileSection } from "@/feat/hiddenGames/section"
 

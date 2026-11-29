@@ -13,6 +13,8 @@ const harness = (settings: Record<string, unknown> = {}) => {
 	const reports: Error[] = []
 	const hooks: string[] = []
 	const watches: { selector: string; fn: (element: Element) => void; signal: AbortSignal }[] = []
+	const waits: { selector: string; signal: AbortSignal }[] = []
+	const observers: { target: Node; fn: (records: MutationRecord[]) => void; signal: AbortSignal }[] = []
 
 	// Made-up paths and loose values, so the runtime is tested apart from the real settings.
 	const deps = {
@@ -31,6 +33,16 @@ const harness = (settings: Record<string, unknown> = {}) => {
 		callPageHook: (name: string) => hooks.push(name),
 		watch: (selector: string, fn: (element: Element) => void, { signal }: { signal: AbortSignal }) =>
 			watches.push({ selector, fn, signal }),
+		waitFor: (selector: string, { signal }: { signal: AbortSignal }) => {
+			waits.push({ selector, signal })
+			return Promise.resolve(null)
+		},
+		observe: (
+			target: Node,
+			_options: MutationObserverInit,
+			fn: (records: MutationRecord[]) => void,
+			{ signal }: { signal: AbortSignal },
+		) => observers.push({ target, fn, signal }),
 		report: (error: Error) => reports.push(error),
 		warn: () => {},
 	} as unknown as RuntimeDeps
@@ -44,7 +56,7 @@ const harness = (settings: Record<string, unknown> = {}) => {
 
 	const listenerCount = (path: string) => listeners.get(path)?.size ?? 0
 
-	return { deps, reports, hooks, watches, set, listenerCount }
+	return { deps, reports, hooks, watches, waits, observers, set, listenerCount }
 }
 
 const feature = (
@@ -292,6 +304,42 @@ test("helpers clean up with the signal and report their errors by id", () => {
 
 	target.dispatchEvent(new Event("ping"))
 	assert.deepEqual(events, ["ping", "extra 2"])
+})
+
+test("waitFor and observe stop with the feature, and observer errors are reported by id", async () => {
+	const { deps, reports, waits, observers, set } = harness({ "group.a": true })
+	const target = {} as Node
+	let found: Element | null | undefined
+
+	const runtime = createFeatureRuntime(
+		[
+			feature({
+				id: "observing",
+				settings: "group.a",
+				run: async (ctx) => {
+					ctx.observe(target, { childList: true }, () => {
+						throw new Error("bad records")
+					})
+					found = await ctx.waitFor(".later")
+				},
+			}),
+		],
+		deps,
+	)
+
+	runtime.load("www", "profile", [])
+	await Promise.resolve()
+
+	assert.equal(found, null)
+	assert.equal(waits[0].selector, ".later")
+	assert.equal(observers[0].target, target)
+
+	observers[0].fn([])
+	assert.equal(reports[0].message, "[observing] bad records")
+
+	set("group.a", false)
+	assert.equal(waits[0].signal.aborted, true)
+	assert.equal(observers[0].signal.aborted, true)
 })
 
 test("an abort that ends a run is not an error", async () => {

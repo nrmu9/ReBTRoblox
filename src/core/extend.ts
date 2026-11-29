@@ -3,7 +3,7 @@
 import { dateFormat, dateSince } from "@/core/date"
 import { find, findAll, req } from "@/core/query"
 import { off, on } from "@/core/events"
-import { onRemove, watch, watchAll } from "@/core/watch"
+import { onRemove, watch, watchAll } from "@/core/watch/chain"
 
 const define = (targets: any[], props: Record<string, unknown>): void => {
 	for (const target of targets) {

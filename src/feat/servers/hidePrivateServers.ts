@@ -1,4 +1,4 @@
-import { watch } from "@/core/hook"
+import { observe, watch } from "@/core/watch"
 import { html } from "@/core/html"
 import { SETTINGS } from "@/feat/settings"
 
@@ -151,10 +151,8 @@ export const initHidePrivateServers = (signal: AbortSignal) => {
 			}
 
 			// React reuses rows for other servers, which changes these.
-			new MutationObserver(schedule).observe(row, {
-				attributes: true,
-				attributeFilter: ["data-btr-private-server-id", "data-btr-private-server-owner"],
-			})
+			const attributeFilter = ["data-btr-private-server-id", "data-btr-private-server-owner"]
+			observe(row, { attributes: true, attributeFilter }, schedule, { signal })
 			schedule()
 		},
 		{ signal },

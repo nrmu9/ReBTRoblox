@@ -1,5 +1,5 @@
 import { html } from "@/core/html"
-import { watch } from "@/core/hook"
+import { watch } from "@/core/watch"
 import { injectScript } from "@/core/messaging"
 import { formatNumber } from "@/core/util"
 import { loggedInUserPromise } from "@/pages/common"

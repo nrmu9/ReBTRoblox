@@ -1,4 +1,4 @@
-import { watch } from "@/core/hook"
+import { observe, watch } from "@/core/watch"
 import { html } from "@/core/html"
 import { backgroundScript } from "@/core/messaging"
 import { formatNumber } from "@/core/util"
@@ -185,13 +185,11 @@ const attach = (pendingRow: HTMLTableRowElement, signal: AbortSignal, load: Load
 		}
 
 		started = true
-		observer.disconnect()
+		stop()
 		start(pendingRow, signal, load, onChange)
 	}
 
-	const observer = new MutationObserver(check)
-	observer.observe(cell, { subtree: true, childList: true, characterData: true })
-	signal.addEventListener("abort", () => observer.disconnect(), { once: true })
+	const stop = observe(cell, { subtree: true, childList: true, characterData: true }, check, { signal })
 	check()
 }
 

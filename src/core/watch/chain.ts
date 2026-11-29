@@ -1,8 +1,15 @@
-import { watch as hookWatch } from "@/core/hook"
+// The older chainable $watch / $watchAll, kept as wrappers over @/core/watch until callers move.
+
+import { watch as watchElements } from "@/core/watch"
+import { firstMatch } from "@/core/watch/wait"
 import { onDomChanged } from "@/core/dom"
 
 export interface WatchProps {
 	continuous?: boolean
+	/** Stops the watch; a one-shot wait then never calls back. */
+	signal?: AbortSignal | undefined
+	/** One-shot waits only, as in waitFor: default 5 minutes of the tab being visible. */
+	timeout?: number
 }
 
 type Filter = ((element: Element) => boolean) | null
@@ -72,6 +79,9 @@ const makeWatcher = (
 	},
 })
 
+const never = new Promise<never>(() => {})
+
+/** @deprecated use watch or waitFor from @/core/watch */
 export const watch = (
 	target: any,
 	selectors: string | string[],
@@ -89,6 +99,7 @@ export const watch = (
 	const list = Array.isArray(selectors) ? selectors : [selectors]
 	const test = filter as Filter
 	const done = callback as Callback | undefined
+	const signal = props?.signal
 
 	let finishPromise: Promise<any> | null = null
 
@@ -97,15 +108,19 @@ export const watch = (
 			throw new TypeError("Multiple selectors with continuous watch")
 		}
 
-		// Delivery can be synchronous, so dispose can't be a const used in the handler.
+		// Delivery can be synchronous, so stop can't call a const assigned after it.
 		let dispose: (() => void) | null = null
+		let stopped = false
 
-		const stop = (): void => dispose?.()
+		const stop = (): void => {
+			stopped = true
+			dispose?.()
+		}
 
-		dispose = hookWatch(
+		dispose = watchElements(
 			list[0],
 			(element) => {
-				if (test && !test(element)) {
+				if (stopped || (test && !test(element))) {
 					return
 				}
 
@@ -115,40 +130,26 @@ export const watch = (
 					console.error("[btr] watch callback failed", err)
 				}
 			},
-			{ root },
+			{ root, signal },
 		)
+
+		if (stopped) {
+			dispose()
+		}
 	} else {
-		const promises = list.map(
-			(selector) =>
-				new Promise<Element>((resolve) => {
-					// Delivery can be synchronous, so dispose can't be a const used in the handler.
-					let dispose: (() => void) | null = null
-					let settled = false
+		const options = {
+			root,
+			signal,
+			...(props?.timeout === undefined ? {} : { timeout: props.timeout }),
+		}
 
-					dispose = hookWatch(
-						selector,
-						(element) => {
-							if (settled) {
-								return
-							}
-							if (test && !test(element)) {
-								return
-							}
+		const found = list.map((selector) => firstMatch(selector, options, test ?? undefined))
 
-							settled = true
-							dispose?.()
-							resolve(element)
-						},
-						{ root },
-					)
+		finishPromise = Promise.all(found).then((elements) => {
+			if (elements.includes(null)) {
+				return never
+			}
 
-					if (settled) {
-						dispose()
-					}
-				}),
-		)
-
-		finishPromise = Promise.all(promises).then((elements) => {
 			if (done) {
 				try {
 					done(...elements)
@@ -164,6 +165,7 @@ export const watch = (
 	return makeWatcher(Promise.resolve(target), finishPromise, null)
 }
 
+/** @deprecated use watch from @/core/watch */
 export const watchAll = (
 	target: any,
 	selector: string,

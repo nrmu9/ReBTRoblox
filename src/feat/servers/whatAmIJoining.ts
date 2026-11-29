@@ -1,5 +1,5 @@
 import { api, orNull } from "@/api"
-import { waitFor, watch } from "@/core/hook"
+import { observe, waitFor, watch } from "@/core/watch"
 import { html } from "@/core/html"
 import type { ServerDetails, ServerLocation } from "@/core/messages"
 import { delay } from "@/core/util"
@@ -377,11 +377,9 @@ const followRobloxDialog = async (
 	let wait = DIALOG_WAIT
 
 	while (!signal.aborted) {
-		let dialog: Element
+		const dialog = await waitFor(ROBLOX_DIALOG, { timeout: wait, signal })
 
-		try {
-			dialog = await waitFor(ROBLOX_DIALOG, { timeout: wait, signal })
-		} catch {
+		if (!dialog) {
 			// No dialog: some pages launch without one, or Roblox closed its own as the client started.
 			if (!signal.aborted) {
 				if (wait === REPLACED_WAIT) {
@@ -425,17 +423,16 @@ const followRobloxDialog = async (
 		}
 
 		const gone = new Promise<void>((resolve) => {
-			const observer = new MutationObserver(() => {
+			const update = () => {
 				if (!dialog.isConnected) {
-					observer.disconnect()
+					stop()
 					resolve()
 				} else {
 					loading = !!dialog.querySelector(ROBLOX_LOADING)
 				}
-			})
+			}
 
-			observer.observe(document.body, { childList: true, subtree: true })
-			signal.addEventListener("abort", () => observer.disconnect(), { once: true })
+			const stop = observe(document.body, { childList: true, subtree: true }, update, { signal })
 		})
 
 		for (const type of ["pointerdown", "mousedown", "click"]) {

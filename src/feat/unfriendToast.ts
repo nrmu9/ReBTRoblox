@@ -1,4 +1,5 @@
 import { api, orNull } from "@/api"
+import { watch } from "@/core/watch"
 import { STORAGE } from "@/core/env"
 import { html } from "@/core/html"
 import { leave } from "@/core/leave"
@@ -181,5 +182,5 @@ export const watchUnfriendAlerts = (ownUserId: Promise<number>): void => {
 	})
 
 	document.addEventListener("visibilitychange", () => void check())
-	document.$watch("body", () => void check())
+	watch("body", () => void check(), { once: true })
 }

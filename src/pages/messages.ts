@@ -1,6 +1,7 @@
 import { delay } from "@/core/util"
 import { html } from "@/core/html"
-import { pageInit } from "@/core/page"
+import { pageInit, pageSignal } from "@/core/page"
+import { watch } from "@/core/watch"
 import { SETTINGS } from "@/feat/settings"
 import { onPageLoad, onPageReset } from "@/pages/common"
 import { api, isApiError } from "@/api"
@@ -172,6 +173,8 @@ pageInit.messages = () => {
 	})
 
 	onPageLoad(() => {
+		const signal = pageSignal()
+
 		document.$watch("body", (body: HTMLElement) => body.classList.add("btr-messages"))
 
 		// Roblox only marks the current page as read.
@@ -201,7 +204,7 @@ pageInit.messages = () => {
 			bar.append(button)
 		}
 
-		document.$watchAll(".private-message-action-buttons", applyMarkAllButton, { continuous: true })
+		watch<HTMLElement>(".private-message-action-buttons", applyMarkAllButton, { signal })
 
 		SETTINGS.onChange("messages.markAllAsRead", () => {
 			for (const bar of document.querySelectorAll<HTMLElement>(".private-message-action-buttons")) {
@@ -250,16 +253,16 @@ pageInit.messages = () => {
 			}
 		}
 
-		document.$watchAll<HTMLElement>(
+		watch(
 			".private-message-page .icon-filled-chevron-large-right-to-line",
-			(icon: HTMLElement) => {
+			(icon) => {
 				const pager = icon.closest("button")?.parentElement
 
 				if (pager) {
 					applyPageJump(pager)
 				}
 			},
-			{ continuous: true },
+			{ signal },
 		)
 
 		SETTINGS.onChange("messages.pageJump", () => {

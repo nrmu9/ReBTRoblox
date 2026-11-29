@@ -1,5 +1,5 @@
 import { api } from "@/api"
-import { watch } from "@/core/hook"
+import { observe, watch } from "@/core/watch"
 import { html } from "@/core/html"
 import { backgroundScript } from "@/core/messaging"
 import { isId } from "@/core/pageInput"
@@ -259,7 +259,7 @@ export const initBulkUnfriend = (me: number, signal: AbortSignal): void => {
 
 	// Roblox reuses the cards when paging, giving each the next friend's id.
 	let queued = false
-	const ids = new MutationObserver(() => {
+	const onIds = () => {
 		if (!queued) {
 			queued = true
 			queueMicrotask(() => {
@@ -267,13 +267,10 @@ export const initBulkUnfriend = (me: number, signal: AbortSignal): void => {
 				refresh()
 			})
 		}
-	})
+	}
 
-	watch("#friends-web-app", (root) => ids.observe(root, { subtree: true, attributeFilter: ["id"] }), {
-		signal,
-		once: true,
-	})
-	signal.addEventListener("abort", () => ids.disconnect(), { once: true })
+	const ids = { subtree: true, attributeFilter: ["id"] }
+	watch("#friends-web-app", (root) => observe(root, ids, onIds, { signal }), { signal, once: true })
 
 	// While picking, a click on a card picks it instead of opening the profile.
 	document.addEventListener(

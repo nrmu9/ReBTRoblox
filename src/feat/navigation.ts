@@ -1,3 +1,4 @@
+import { watch } from "@/core/watch"
 import type { BlogPost } from "@/core/messages"
 import { dateSince } from "@/core/date"
 import { html } from "@/core/html"
@@ -184,7 +185,7 @@ export const Navigation = {
 
 				// Every match: react replaces nav nodes, a sidebar anchor whenever its badge changes.
 				if (element.selector) {
-					document.$watchAll(element.selector, (node: HTMLElement) => {
+					watch<HTMLElement>(element.selector, (node) => {
 						if (element.html) {
 							const newNode = element.html.cloneNode(true) as HTMLElement
 							node.replaceWith(newNode)
@@ -240,7 +241,7 @@ export const Navigation = {
 
 			init() {
 				// Any header: on a page react takes over from the server's HTML, it renders it again.
-				document.$watchAll("#header ul.rbx-navbar", (navbar: HTMLElement) => {
+				watch<HTMLElement>("#header ul.rbx-navbar", (navbar) => {
 					const button = html`<li class=cursor-pointer style="order:-1"><a class="font-header-2 nav-menu-title text-header" href=/home>Home</a></li>`
 					navbar.append(button)
 					this.addNode(button)
@@ -253,7 +254,7 @@ export const Navigation = {
 			enabled: false,
 
 			init() {
-				document.$watchAll("#header ul.rbx-navbar", (navbar: HTMLElement) => {
+				watch<HTMLElement>("#header ul.rbx-navbar", (navbar) => {
 					// Its item, which in the new shell is not the link's own parent.
 					const robuxBtn =
 						navbar
@@ -449,7 +450,7 @@ export const Navigation = {
 		) => {
 			const nodeClass = element.nodeSelector.slice(1)
 
-			document.$watchAll<HTMLAnchorElement>(after, (anchor) => {
+			watch<HTMLAnchorElement>(after, (anchor) => {
 				const item = anchor.parentElement
 
 				if (!item || item.nextElementSibling?.classList.contains(nodeClass)) {
@@ -627,7 +628,7 @@ export const Navigation = {
 			initNavOrder()
 
 			// The new shell keeps its react from the page script, so these go in directly.
-			document.$watchAll("#header ul.navbar-right", (list: HTMLElement) => {
+			watch<HTMLElement>("#header ul.navbar-right", (list) => {
 				if (!isNewShell()) {
 					return
 				}

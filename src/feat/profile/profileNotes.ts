@@ -1,5 +1,5 @@
 import { STORAGE } from "@/core/env"
-import { watch } from "@/core/hook"
+import { watch } from "@/core/watch"
 import { html } from "@/core/html"
 import { addProfileMenuItem } from "@/feat/profile/profileMenu"
 import { MAX_NOTE_LENGTH, normalizeNote, type NoteBook } from "@/feat/profile/noteBook"

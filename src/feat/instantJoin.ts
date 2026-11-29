@@ -1,6 +1,6 @@
 import { api, orNull } from "@/api"
 import { defineFeature } from "@/core/features/define"
-import { watch } from "@/core/hook"
+import { watch } from "@/core/watch"
 import { html } from "@/core/html"
 import { backgroundScript, injectScript } from "@/core/messaging"
 import { SETTINGS } from "@/feat/settings"

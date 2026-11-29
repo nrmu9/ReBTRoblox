@@ -1,3 +1,4 @@
+import { watch } from "@/core/watch"
 import { html } from "@/core/html"
 import { Navigation } from "@/feat/navigation"
 import {
@@ -458,7 +459,7 @@ export const addNavigationEditor = (modal: SettingsModalState) => {
 	}
 
 	for (const { selector } of NAV_LISTS) {
-		document.$watchAll(selector, (container: Element) => {
+		watch<Element>(selector, (container) => {
 			soon()
 			new MutationObserver(soon).observe(container, { childList: true })
 		})

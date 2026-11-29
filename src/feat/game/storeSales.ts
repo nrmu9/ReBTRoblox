@@ -1,4 +1,4 @@
-import { watch } from "@/core/hook"
+import { observe, watch } from "@/core/watch"
 import { html } from "@/core/html"
 import { formatNumber } from "@/core/util"
 import { dateFormat } from "@/core/date"
@@ -238,16 +238,14 @@ export const initStoreSales = (universeId: number, signal: AbortSignal) => {
 				}
 
 				started = true
-				observer.disconnect()
+				stop()
 				void markPasses(universeId, signal)
 				markProducts(universeId, signal)
 				void showOffers(store, signal)
 			}
 
 			// Loaded once the Store tab is opened, like the rest of the store's extras.
-			const observer = new MutationObserver(load)
-			observer.observe(store, { attributes: true, attributeFilter: ["class"] })
-			signal.addEventListener("abort", () => observer.disconnect(), { once: true })
+			const stop = observe(store, { attributes: true, attributeFilter: ["class"] }, load, { signal })
 			load()
 		},
 		{ signal, once: true },

@@ -9,6 +9,16 @@ export const setCurrentPage = (page: any): void => {
 	currentPage = page
 }
 
+let pageController = new AbortController()
+
+/** Aborted when Roblox swaps the page; for onPageLoad code that the feature runtime doesn't run. */
+export const pageSignal = (): AbortSignal => pageController.signal
+
+export const resetPageSignal = (): void => {
+	pageController.abort()
+	pageController = new AbortController()
+}
+
 // Populated by the page modules in src/pages.
 export const pageInit: Record<string, (...args: any[]) => void> = {}
 export const pageReset: Record<string, ((...args: any[]) => void)[]> = {}

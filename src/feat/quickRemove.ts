@@ -1,3 +1,4 @@
+import { watch } from "@/core/watch"
 import { backgroundScript } from "@/core/messaging"
 import { html } from "@/core/html"
 import { api, succeeded } from "@/api"
@@ -227,7 +228,7 @@ export const addFriendListButtons = (ownUserId: number): void => {
 
 	window.addEventListener("hashchange", retab)
 	window.addEventListener("popstate", retab)
-	document.$watchAll(cards, addTo)
+	watch(cards, addTo)
 }
 
 export const addLeaveButtons = (userId: number): void => {
@@ -244,7 +245,7 @@ export const addLeaveButtons = (userId: number): void => {
 		.catch(() => new Map<number, number>())
 
 	// The rows share one wrapper, so the button goes in the row's own link.
-	document.$watchAll("a.groups-list-item", async (item: HTMLAnchorElement) => {
+	watch<HTMLAnchorElement>("a.groups-list-item", async (item) => {
 		const groupId = Number(item.getAttribute("href")?.match(/\/communities\/(\d+)/)?.[1])
 
 		if (!Number.isSafeInteger(groupId) || item.$find(":scope > .btr-quick-remove")) {

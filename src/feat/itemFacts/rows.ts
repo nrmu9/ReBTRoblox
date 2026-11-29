@@ -1,5 +1,5 @@
 import { html } from "@/core/html"
-import { watch } from "@/core/hook"
+import { watch } from "@/core/watch"
 import { clockFormat } from "@/feat/clock"
 
 const ORDER = ["bundle", "price", "owned", "equipped", "friends"] as const

@@ -1,5 +1,5 @@
 import { api, orNull } from "@/api"
-import { watch } from "@/core/hook"
+import { watch } from "@/core/watch"
 import { html } from "@/core/html"
 import { isId, isRecord } from "@/core/pageInput"
 import { getJson } from "@/core/util"

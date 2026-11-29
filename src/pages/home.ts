@@ -1,3 +1,4 @@
+import { watch } from "@/core/watch"
 import { injectScript } from "@/core/messaging"
 import { isKey, isRecord, isText } from "@/core/pageInput"
 import { pageInit } from "@/core/page"
@@ -100,7 +101,7 @@ pageInit.home = () => {
 
 	const sections = new Set<HTMLElement>()
 
-	document.$watchAll(SECTIONS, (section: HTMLElement) => {
+	watch<HTMLElement>(SECTIONS, (section) => {
 		sections.add(section)
 
 		// A feed item can arrive empty, and only says what it is once filled in.

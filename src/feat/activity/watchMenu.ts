@@ -1,10 +1,11 @@
 import { onList, setOnList } from "@/feat/activity/lists"
+import { watch } from "@/core/watch"
 
-export const addWatchMenuItem = (userId: number): void => {
+export const addWatchMenuItem = (userId: number, signal: AbortSignal): void => {
 	// A React portal, found by its link addresses, as the labels are translated.
-	document.$watchAll(
+	watch<HTMLElement>(
 		`.foundation-web-menu:has(a[role=menuitem][href="/users/${userId}/inventory"])`,
-		(menu: HTMLElement) => {
+		(menu) => {
 			// One of Roblox's, not an entry the profile page added.
 			const template = menu.$find<HTMLElement>("button[role=menuitem]:not([class*=btr-])")
 			const links = menu.$findAll("a[role=menuitem]")
@@ -33,5 +34,6 @@ export const addWatchMenuItem = (userId: number): void => {
 
 			after.after(item)
 		},
+		{ signal },
 	)
 }

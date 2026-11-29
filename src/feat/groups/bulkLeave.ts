@@ -1,5 +1,5 @@
 import { api } from "@/api"
-import { watch } from "@/core/hook"
+import { watch } from "@/core/watch"
 import { html } from "@/core/html"
 import { btrLocalStorage } from "@/core/storage"
 import { getJson } from "@/core/util"

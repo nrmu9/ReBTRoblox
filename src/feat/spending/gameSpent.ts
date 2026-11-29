@@ -1,4 +1,4 @@
-import { watch } from "@/core/hook"
+import { watch } from "@/core/watch"
 import { html } from "@/core/html"
 import { backgroundScript } from "@/core/messaging"
 import { formatNumber } from "@/core/util"

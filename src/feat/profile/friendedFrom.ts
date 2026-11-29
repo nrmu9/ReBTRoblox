@@ -1,4 +1,4 @@
-import { watch } from "@/core/hook"
+import { watch } from "@/core/watch"
 import { html } from "@/core/html"
 import type { ProfileFact } from "@/feat/profile/profileFacts"
 import { getFriendInsights, getOwnFriendIds } from "@/feat/profile/social"

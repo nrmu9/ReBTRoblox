@@ -1,3 +1,4 @@
+import { watch } from "@/core/watch"
 import { expectFound } from "@/core/health"
 import { SETTINGS } from "@/feat/settings"
 
@@ -219,7 +220,7 @@ export const initNavOrder = () => {
 	}
 
 	for (const { name, selector } of NAV_LISTS) {
-		document.$watchAll(selector, (container: Element) => {
+		watch<Element>(selector, (container) => {
 			containers.push([name, container])
 			apply(name, container)
 

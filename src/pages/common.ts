@@ -5,6 +5,7 @@ import { backgroundScript, injectScript } from "@/core/messaging"
 import { isId, isKey, isOneOf, isRecord, isText } from "@/core/pageInput"
 import { FRIEND_ACTIONS } from "@/core/messages"
 import { currentPage } from "@/core/page"
+import { observe } from "@/core/watch"
 import { assert, bufferToString, delay, formatFileName, formatNumber, ready } from "@/core/util"
 import { loadOptionalFeature, type Feature } from "@/feat/loadFeature"
 import { isNewShell } from "@/core/hydration"
@@ -90,7 +91,12 @@ export const AccessoryAssetTypeIds = [
 export { formatNumber }
 
 /** Null leaves it as is. The observer runs before paint, so Roblox's own text is never seen. */
-export const keepText = (elem: HTMLElement, getText: () => string | null, attributeFilter?: string[]) => {
+export const keepText = (
+	elem: HTMLElement,
+	getText: () => string | null,
+	attributeFilter?: string[],
+	signal?: AbortSignal,
+) => {
 	const apply = () => {
 		const text = getText()
 
@@ -100,13 +106,14 @@ export const keepText = (elem: HTMLElement, getText: () => string | null, attrib
 		}
 	}
 
-	new MutationObserver(apply).observe(elem, {
+	const options = {
 		...(attributeFilter ? { attributes: true, attributeFilter } : {}),
 		characterData: true,
 		childList: true,
 		subtree: true,
-	})
+	}
 
+	observe(elem, options, apply, { signal })
 	apply()
 }
 

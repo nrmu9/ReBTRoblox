@@ -1,5 +1,6 @@
 import { api, orNull } from "@/api"
 import { html } from "@/core/html"
+import { watch } from "@/core/watch"
 import { formatNumber, getJson } from "@/core/util"
 import { SETTINGS } from "@/feat/settings"
 import { formatUrlName, loggedInUserPromise } from "@/pages/common"
@@ -227,14 +228,14 @@ const renderGamePass = async (passId: number) => {
 	document.$watch(ERROR_CONTENT, (error: HTMLElement) => error.replaceWith(page))
 }
 
-export const watchItemPage = (category: string, itemId: number) => {
+export const watchItemPage = (category: string, itemId: number, signal: AbortSignal) => {
 	if (!SETTINGS.get("itemdetails.privateGamePasses")) {
 		return
 	}
 
-	document.$watch(ITEM_PAGE, () => rememberPageStyles("item"))
+	watch(ITEM_PAGE, () => rememberPageStyles("item"), { signal, once: true })
 
 	if (category === "game-pass") {
-		document.$watch(ERROR_CONTENT, () => void renderGamePass(itemId))
+		watch(ERROR_CONTENT, () => void renderGamePass(itemId), { signal, once: true })
 	}
 }

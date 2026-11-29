@@ -1,7 +1,8 @@
 import { api } from "@/api"
 import { html } from "@/core/html"
 import { injectScript } from "@/core/messaging"
-import { pageInit } from "@/core/page"
+import { pageInit, pageSignal } from "@/core/page"
+import { observe, watch } from "@/core/watch"
 import { btrLocalStorage } from "@/core/storage"
 import { waitForRobloxResponse } from "@/feat/robloxResponses"
 import { SETTINGS } from "@/feat/settings"
@@ -52,7 +53,7 @@ const learnCounts = (entries: Iterable<[string, unknown]>) => {
 
 /** Only a count in Roblox's rounded form, or one already rewritten, is touched. */
 const watchedCounts = new WeakSet<HTMLElement>()
-const showExactCount = (element: HTMLElement, groupId: string) => {
+const showExactCount = (element: HTMLElement, groupId: string, signal: AbortSignal) => {
 	if (watchedCounts.has(element)) {
 		return
 	}
@@ -73,27 +74,37 @@ const showExactCount = (element: HTMLElement, groupId: string) => {
 		}
 	}
 
-	new MutationObserver(apply).observe(element, { characterData: true, childList: true, subtree: true })
+	observe(element, { characterData: true, childList: true, subtree: true }, apply, { signal })
 	countUpdaters.add(apply)
 	apply()
+
+	// React can keep the element for the next community's page, which watches it again.
+	signal.addEventListener("abort", () => {
+		watchedCounts.delete(element)
+		countUpdaters.delete(apply)
+	})
 }
 
 /** Both are answers Roblox asks for anyway, in before it draws the counts. */
-const showExactMemberCounts = (groupId: number) => {
+const showExactMemberCounts = (groupId: number, signal: AbortSignal) => {
 	const url = `https://groups.roblox.com/v1/groups/${groupId}`
 
-	document.$watchAll("button.radius-circle", (button: HTMLElement) => {
-		showExactCount(button, String(groupId))
-	})
+	watch("button.radius-circle", (button) => showExactCount(button, String(groupId), signal), { signal })
 
-	document.$watchAll(".groups-list-item", (item: HTMLAnchorElement) => {
-		const id = item.getAttribute("href")?.match(/\/communities\/(\d+)/)?.[1]
-		const label = item.$find<HTMLElement>(".text-body-medium .text-body-medium, span.text-body-medium")
+	watch<HTMLAnchorElement>(
+		".groups-list-item",
+		(item) => {
+			const id = item.getAttribute("href")?.match(/\/communities\/(\d+)/)?.[1]
+			const label = item.$find<HTMLElement>(
+				".text-body-medium .text-body-medium, span.text-body-medium",
+			)
 
-		if (id && label) {
-			showExactCount(label, id)
-		}
-	})
+			if (id && label) {
+				showExactCount(label, id, signal)
+			}
+		},
+		{ signal },
+	)
 
 	waitForRobloxResponse((responseUrl) => responseUrl === url)
 		.then((json) => json ?? fetch(url, { credentials: "include" }).then((res) => res.json()))
@@ -181,6 +192,7 @@ pageInit.groups = () => {
 
 		// Other menus look the same, so only one opened just after the header's button was pressed.
 		let pressed = 0
+		const signal = pageSignal()
 
 		document.addEventListener(
 			"click",
@@ -194,13 +206,13 @@ pageInit.groups = () => {
 					pressed = Date.now()
 				}
 			},
-			true,
+			{ capture: true, signal },
 		)
 
 		// Watched by entry, as the list can be drawn before its entries are.
-		document.$watch(
+		watch(
 			".MuiMenu-list > li:not(.btr-track-menu-item)",
-			(template: HTMLElement) => {
+			(template) => {
 				const list = template.parentElement!
 
 				if (Date.now() - pressed > 5000) {
@@ -233,7 +245,7 @@ pageInit.groups = () => {
 				// Last, after any entries drawn later.
 				list.append(item)
 			},
-			{ continuous: true },
+			{ signal },
 		)
 	})
 
@@ -242,7 +254,7 @@ pageInit.groups = () => {
 			const groupId = Number.parseInt(groupIdString, 10)
 
 			if (Number.isSafeInteger(groupId)) {
-				showExactMemberCounts(groupId)
+				showExactMemberCounts(groupId, pageSignal())
 			}
 		})
 	}
@@ -297,7 +309,7 @@ pageInit.groups = () => {
 		})
 
 		// The "more" link is found when the pill is clicked, as Roblox can draw it again.
-		document.$watchAll(".profile-insights-container", (insights: HTMLElement) => {
+		watch<HTMLElement>(".profile-insights-container", (insights) => {
 			const header = insights.closest(".group-profile-header")
 			if (!header || insights.$find(".btr-more-pill")) {
 				return

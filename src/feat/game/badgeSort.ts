@@ -1,4 +1,4 @@
-import { watch } from "@/core/hook"
+import { watch } from "@/core/watch"
 import { html } from "@/core/html"
 import { isId } from "@/core/pageInput"
 import { formatNumber, getJson } from "@/core/util"

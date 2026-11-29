@@ -1,4 +1,4 @@
-import { watch } from "@/core/hook"
+import { observe, watch } from "@/core/watch"
 import { html } from "@/core/html"
 import { clockFormat } from "@/feat/clock"
 import { findRequest, listenForRequests } from "@/feat/profile/friendRequests"
@@ -82,15 +82,18 @@ export const initRequestCards = (signal: AbortSignal): void => {
 			labelRequestCard(card, request)
 
 			// Roblox adds the experience a request came from once it has its name.
-			const footers = new MutationObserver(() => {
-				if (Number(card.id) === userId && card.isConnected) {
-					labelRequestCard(card, request)
-				} else {
-					footers.disconnect()
-				}
-			})
-			footers.observe(caption, { childList: true })
-			signal.addEventListener("abort", () => footers.disconnect())
+			const stop = observe(
+				caption,
+				{ childList: true },
+				() => {
+					if (Number(card.id) === userId && card.isConnected) {
+						labelRequestCard(card, request)
+					} else {
+						stop()
+					}
+				},
+				{ signal },
+			)
 		},
 		{ signal },
 	)

@@ -1,4 +1,4 @@
-import type { Watcher, WatchProps } from "@/core/watch"
+import type { Watcher, WatchProps } from "@/core/watch/chain"
 
 declare global {
 	/** Folded to a literal at build time, so dev-only code is tree shaken. */
@@ -31,7 +31,9 @@ declare global {
 		$find<T extends Element = HTMLElement>(selector: string): T | null
 		$req<T extends Element = HTMLElement>(selector: string): T
 		$findAll<T extends Element = HTMLElement>(selector: string): NodeListOf<T>
+		/** @deprecated use watch or waitFor from @/core/watch */
 		$watch(selector: string | string[], filter?: any, callback?: any, props?: WatchProps): Watcher
+		/** @deprecated use watch from @/core/watch */
 		$watchAll<T extends Element = HTMLElement>(
 			selector: string,
 			callback: (element: T, stop: () => void) => void,
@@ -43,7 +45,9 @@ declare global {
 		$find<T extends Element = HTMLElement>(selector: string): T | null
 		$req<T extends Element = HTMLElement>(selector: string): T
 		$findAll<T extends Element = HTMLElement>(selector: string): NodeListOf<T>
+		/** @deprecated use watch or waitFor from @/core/watch */
 		$watch(selector: string | string[], filter?: any, callback?: any, props?: WatchProps): Watcher
+		/** @deprecated use watch from @/core/watch */
 		$watchAll<T extends Element = HTMLElement>(
 			selector: string,
 			callback: (element: T, stop: () => void) => void,

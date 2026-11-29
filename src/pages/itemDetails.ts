@@ -1,7 +1,8 @@
 import { html } from "@/core/html"
 import { injectScript } from "@/core/messaging"
 import type { ItemPreviewer } from "@/rbx/Preview"
-import { pageInit } from "@/core/page"
+import { pageInit, pageSignal } from "@/core/page"
+import { watch } from "@/core/watch"
 import { RobuxToCash } from "@/feat/robuxToCash"
 import { clockFormat } from "@/feat/clock"
 import { waitForRobloxResponse } from "@/feat/robloxResponses"
@@ -30,7 +31,9 @@ pageInit.itemdetails = () => {
 	}
 
 	// Not one of the page features: it works with them off.
-	onPageLoad((category: string, itemId: string) => watchItemPage(category, Number.parseInt(itemId, 10)))
+	onPageLoad((category: string, itemId: string) =>
+		watchItemPage(category, Number.parseInt(itemId, 10), pageSignal()),
+	)
 
 	if (!SETTINGS.get("itemdetails.enabled")) {
 		return
@@ -59,6 +62,7 @@ pageInit.itemdetails = () => {
 			const kind = category === "bundles" ? "bundles" : "assets"
 
 			const url = `https://catalog.roblox.com/v1/favorites/${kind}/${assetId}/count`
+			const signal = pageSignal()
 
 			// Roblox asks for the count itself, and its answer is in before the button is drawn.
 			waitForRobloxResponse((responseUrl) => responseUrl === url)
@@ -68,8 +72,12 @@ pageInit.itemdetails = () => {
 						const exact = formatNumber(count)
 
 						// React writes its rounded count back whenever it renders the button again.
-						document.$watchAll(".favoriteCount", (label: HTMLElement) =>
-							keepText(label, () => exact),
+						watch<HTMLElement>(
+							".favoriteCount",
+							(label) => keepText(label, () => exact, undefined, signal),
+							{
+								signal,
+							},
 						)
 					}
 				})

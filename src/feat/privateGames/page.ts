@@ -1,3 +1,4 @@
+import { watch } from "@/core/watch"
 import { html } from "@/core/html"
 import { query } from "@/core/query"
 import { formatNumber } from "@/core/util"
@@ -36,7 +37,7 @@ const BADGES_MORE = 10
 
 const showErrorPage = () => {
 	// The page code runs before there is a body, when the setting is off.
-	document.$watch(">body", (body: HTMLElement) => body.classList.add("btr-private-game-none"))
+	watch("body", (body) => body.classList.add("btr-private-game-none"), { once: true })
 	query(".btr-private-game-loading")?.remove()
 }
 

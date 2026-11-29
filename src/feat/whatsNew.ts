@@ -1,3 +1,4 @@
+import { watch } from "@/core/watch"
 import { STORAGE } from "@/core/env"
 import { trapScroll } from "@/core/dom"
 import { html } from "@/core/html"
@@ -518,7 +519,7 @@ export const watchWhatsNew = (): void => {
 	})
 
 	SETTINGS.onChange("general.whatsNew", read)
-	document.$watch("body", read)
+	watch("body", read, { once: true })
 
 	// Dev builds: btrWhatsNew() or btrWhatsNew("4.3.0") in the page console. Nothing is stored.
 	if (__DEV__) {

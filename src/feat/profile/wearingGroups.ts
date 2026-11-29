@@ -1,4 +1,4 @@
-import { watch } from "@/core/hook"
+import { observe, watch } from "@/core/watch"
 import { html } from "@/core/html"
 import { isId, isRecord } from "@/core/pageInput"
 import { getJson } from "@/core/util"
@@ -206,8 +206,7 @@ export const initWearingGroups = (userId: number, signal: AbortSignal): void => 
 			}
 
 			// React re-renders the carousel when the list changes, so the copies follow it.
-			const observer = new MutationObserver(schedule)
-			observer.observe(carousel, { childList: true, subtree: true })
+			observe(carousel, { childList: true, subtree: true }, schedule, { signal })
 
 			carousel.after(container)
 			void build()
@@ -215,7 +214,6 @@ export const initWearingGroups = (userId: number, signal: AbortSignal): void => 
 			signal.addEventListener(
 				"abort",
 				() => {
-					observer.disconnect()
 					clearTimeout(timer)
 					container.remove()
 					section.classList.remove("btr-wearing-grouped")

@@ -1,4 +1,4 @@
-import { watch } from "@/core/hook"
+import { watch } from "@/core/watch"
 import { isId, isRecord } from "@/core/pageInput"
 import { onRobloxResponse } from "@/feat/robloxResponses"
 import { appendSubplace, subplaceLabel, subplaceName } from "@/feat/social/subplaceName"

@@ -1,6 +1,7 @@
 import type PAGES from "@/core/pages.json"
 import type { InjectedFunctions } from "@/entries/inject/functions"
 import type { SettingPath, SettingValue } from "@/feat/settings"
+import type { ElementOf, WaitOptions, WatchOptions } from "@/core/watch"
 
 /** Site-wide scopes: a feature listing one runs once per document on that host. */
 export const SITES = ["www", "create"] as const
@@ -15,6 +16,9 @@ export interface FeatureLog {
 	warn(...args: unknown[]): void
 }
 
+export type FeatureWatchOptions = Omit<WatchOptions, "signal">
+export type FeatureWaitOptions = Omit<WaitOptions, "signal">
+
 export interface FeatureContext {
 	readonly id: string
 	/** The page id from pages.json, or the site for a site-wide feature. */
@@ -28,8 +32,18 @@ export interface FeatureContext {
 		get<P extends SettingPath>(path: P): SettingValue<P>
 		isOn(path: SettingPath): boolean
 	}
-	/** hook.ts watch, stopped with the signal. */
-	watch(selector: string, fn: (element: Element) => void, options?: { once?: boolean }): void
+	/** @/core/watch watch, stopped with the signal. */
+	watch<S extends string>(
+		selector: S,
+		fn: (element: ElementOf<S>) => void,
+		options?: FeatureWatchOptions,
+	): void
+	watch<E extends Element>(selector: string, fn: (element: E) => void, options?: FeatureWatchOptions): void
+	/** @/core/watch waitFor, null once the signal aborts. */
+	waitFor<S extends string>(selector: S, options?: FeatureWaitOptions): Promise<ElementOf<S> | null>
+	waitFor<E extends Element>(selector: string, options?: FeatureWaitOptions): Promise<E | null>
+	/** A MutationObserver, disconnected with the signal. */
+	observe(target: Node, options: MutationObserverInit, fn: (records: MutationRecord[]) => void): void
 	/** addEventListener, removed with the signal. */
 	on<E extends Event = Event>(
 		target: EventTarget,

@@ -1,3 +1,4 @@
+import { watch } from "@/core/watch"
 import { SETTINGS } from "@/feat/settings"
 import type { SettingsModalState } from "@/feat/settingsPanel/state"
 
@@ -71,7 +72,7 @@ export const SettingsModal = {
 
 /** Found by the link, not its translated label: react renders the menu on demand. */
 export const watchSettingsMenu = (settingsLink: string, openActivity?: () => void): void => {
-	document.$watchAll(`.foundation-web-menu:has(${settingsLink})`, (menu: HTMLElement) => {
+	watch<HTMLElement>(`.foundation-web-menu:has(${settingsLink})`, (menu) => {
 		const link = menu.$find(settingsLink)
 
 		if (!link || menu.$find(".btr-settings-toggle")) {

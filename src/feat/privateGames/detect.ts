@@ -3,6 +3,7 @@ import { btrLocalStorage } from "@/core/storage"
 import { SETTINGS } from "@/feat/settings"
 import { gamePlaceId, privateGamePath } from "@/feat/privateGames/status"
 import { rememberPageStyles } from "@/feat/privateGames/styles"
+import { waitFor } from "@/core/watch"
 
 // Roblox's error page has no place id, so the last game link clicked tells which game it was.
 
@@ -16,13 +17,13 @@ const goToPrivateGame = (placeId: number) => {
 	location.replace(privateGamePath(placeId, location.pathname) + location.hash)
 }
 
-export const watchUnavailableGame = (placeId: number) => {
+export const watchUnavailableGame = (placeId: number, signal: AbortSignal) => {
 	if (!SETTINGS.get("gamedetails.privateGames")) {
 		return
 	}
 
-	document.$watch(UNAVAILABLE, () => {
-		if (gamePlaceId(location.pathname) === placeId) {
+	void waitFor(UNAVAILABLE, { signal }).then((unavailable) => {
+		if (unavailable && gamePlaceId(location.pathname) === placeId) {
 			// This page has every stylesheet a game page has, which ours reuses.
 			rememberPageStyles("game")
 			goToPrivateGame(placeId)

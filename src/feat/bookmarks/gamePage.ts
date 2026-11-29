@@ -1,5 +1,5 @@
 import { defineFeature } from "@/core/features/define"
-import { watch } from "@/core/hook"
+import { watch } from "@/core/watch"
 import { html } from "@/core/html"
 import { isId } from "@/core/pageInput"
 import { flipBookmark, isBookmarked, onBookmarksChange } from "@/feat/bookmarks/store"

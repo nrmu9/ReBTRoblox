@@ -2,6 +2,8 @@ import {
 	isOnValue,
 	type Feature,
 	type FeatureContext,
+	type FeatureWaitOptions,
+	type FeatureWatchOptions,
 	type FeatureScope,
 	type PageHookName,
 	type SiteName,
@@ -16,7 +18,14 @@ export interface RuntimeDeps {
 	watch(
 		selector: string,
 		fn: (element: Element) => void,
-		options: { signal: AbortSignal; once?: boolean },
+		options: FeatureWatchOptions & { signal: AbortSignal },
+	): void
+	waitFor(selector: string, options: FeatureWaitOptions & { signal: AbortSignal }): Promise<Element | null>
+	observe(
+		target: Node,
+		options: MutationObserverInit,
+		fn: (records: MutationRecord[]) => void,
+		scope: { signal: AbortSignal },
 	): void
 	report(error: Error): void
 	warn(...args: unknown[]): void
@@ -120,8 +129,15 @@ export const createFeatureRuntime = (features: readonly Feature[], deps: Runtime
 				get: (path) => deps.getSetting(path),
 				isOn: (path) => isOnValue(deps.getSetting(path)),
 			},
-			watch: (selector, fn, options = {}) =>
-				deps.watch(selector, guard(id, signal, fn), { ...options, signal }),
+			watch: (selector: string, fn: (element: never) => void, options: FeatureWatchOptions = {}) =>
+				deps.watch(selector, guard(id, signal, fn as (element: Element) => void), {
+					...options,
+					signal,
+				}),
+			waitFor: (selector: string, options: FeatureWaitOptions = {}) =>
+				deps.waitFor(selector, { ...options, signal }) as Promise<never>,
+			observe: (target, options, fn) =>
+				deps.observe(target, options, guard(id, signal, fn), { signal }),
 			on: (target, type, fn, options = {}) =>
 				target.addEventListener(type, guard(id, signal, fn as (event: Event) => void), {
 					...options,

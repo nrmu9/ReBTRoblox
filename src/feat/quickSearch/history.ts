@@ -1,5 +1,5 @@
 import { html } from "@/core/html"
-import { watch } from "@/core/hook"
+import { watch } from "@/core/watch"
 import { btrLocalStorage } from "@/core/storage"
 import { SETTINGS } from "@/feat/settings"
 import { addToHistory, parseHistory, type HistoryEntry } from "@/feat/quickSearch/match"

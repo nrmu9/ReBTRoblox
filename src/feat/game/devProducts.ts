@@ -1,4 +1,4 @@
-import { watch } from "@/core/hook"
+import { observe, watch } from "@/core/watch"
 import { html } from "@/core/html"
 import { formatNumber } from "@/core/util"
 import { loadIcons } from "@/feat/game/icons"
@@ -200,7 +200,7 @@ export const addDevProducts = (universeId: number, signal: AbortSignal, withSale
 				}
 
 				started = true
-				observer.disconnect()
+				stop()
 
 				const raw = await loadDevProducts(universeId)
 				const products = parseDevProducts(raw)
@@ -215,9 +215,7 @@ export const addDevProducts = (universeId: number, signal: AbortSignal, withSale
 			}
 
 			// The Store tab's pane is marked active when it is opened.
-			const observer = new MutationObserver(load)
-			observer.observe(store, { attributes: true, attributeFilter: ["class"] })
-			signal.addEventListener("abort", () => observer.disconnect(), { once: true })
+			const stop = observe(store, { attributes: true, attributeFilter: ["class"] }, load, { signal })
 			void load()
 		},
 		{ signal, once: true },

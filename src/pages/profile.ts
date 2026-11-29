@@ -10,7 +10,7 @@ import {
 	type CommunityCard,
 } from "@/feat/profile/communityTools"
 import { initSendRobuxProfile } from "@/feat/robux/sendRobux"
-import { pageInit } from "@/core/page"
+import { pageInit, pageSignal } from "@/core/page"
 import { delay, ready } from "@/core/util"
 import { btrLocalStorage } from "@/core/storage"
 import { openActivity } from "@/feat/activity/open"
@@ -20,7 +20,7 @@ import { lastSeenAt } from "@/feat/activity/shared"
 import { clockFormat } from "@/feat/clock"
 import { getPresenceHistory, onPresenceHistoryChange, type PresenceSegment } from "@/feat/activity/presence"
 import { waitForRobloxResponse } from "@/feat/robloxResponses"
-import { watch } from "@/core/hook"
+import { observe, waitFor, watch } from "@/core/watch"
 import { SETTINGS } from "@/feat/settings"
 import {
 	createPager,
@@ -48,10 +48,10 @@ const COUNT_FIELDS = {
 const FRIEND_LIMIT = 1000
 
 // Exact text no longer matches the pattern, so only a React re-render asks for it again.
-const showExactCounts = (userId: number, getCounts: () => Promise<any>) => {
-	document.$watch(
+const showExactCounts = (userId: number, getCounts: () => Promise<any>, signal: AbortSignal) => {
+	watch<HTMLElement>(
 		".user-profile-header a span",
-		(span: HTMLElement) => {
+		(span) => {
 			const update = async () => {
 				const label = ROUNDED_COUNT.exec(span.textContent ?? "")?.[1] as
 					keyof typeof COUNT_FIELDS | undefined
@@ -75,15 +75,12 @@ const showExactCounts = (userId: number, getCounts: () => Promise<any>) => {
 				span.textContent = `${formatNumber(count)} ${label}`
 			}
 
-			new MutationObserver(() => void update()).observe(span, {
-				characterData: true,
-				childList: true,
-				subtree: true,
-			})
+			const options = { characterData: true, childList: true, subtree: true }
+			observe(span, options, () => void update(), { signal })
 
 			void update()
 		},
-		{ continuous: true },
+		{ signal },
 	)
 }
 
@@ -108,26 +105,26 @@ const getOwnCommunities = async (me: number): Promise<Set<number>> => {
 // Roblox gives up on a 3D avatar it can't build and leaves the space empty, for some every time.
 const CANVAS_WAIT = 4000
 
-const showPictureIf3dFails = (userId: number) => {
-	document.$watch(
+const showPictureIf3dFails = (userId: number, signal: AbortSignal) => {
+	watch(
 		".profile-avatar-left .thumbnail-3d-container",
-		async (container: HTMLElement) => {
+		async (container) => {
 			await delay(CANVAS_WAIT)
 
-			if (!container.isConnected || container.$find("canvas")) {
+			if (signal.aborted || !container.isConnected || container.$find("canvas")) {
 				return
 			}
 
 			const json = await RobloxApi.thumbnails.getAvatarThumbnails.batch(userId, "720x720")
 			const url = json?.data?.find((thumb: any) => thumb.targetId === userId)?.imageUrl
 
-			if (url && !container.$find("canvas")) {
+			if (url && !signal.aborted && !container.$find("canvas")) {
 				const picture = html<HTMLImageElement>`<img class="btr-avatar-picture" src="${url}" alt="" />`
 				container.append(picture)
-				container.$watch("canvas", () => picture.remove())
+				watch("canvas", () => picture.remove(), { root: container, once: true, signal })
 			}
 		},
-		{ continuous: true },
+		{ signal },
 	)
 }
 
@@ -175,13 +172,13 @@ const keepMenuOffAvatar = () => {
 }
 
 /** The hidden header buttons stay where React put them; the ... menu clicks them. */
-const foldHeaderButtons = (userId: number) => {
+const foldHeaderButtons = (userId: number, signal: AbortSignal) => {
 	// The same menu opens from the mobile buttons, which still show them all.
 	const DESKTOP = ".buttons-show-on-desktop"
 
-	document.$watchAll(
+	watch<HTMLElement>(
 		`.foundation-web-menu:has(a[role=menuitem][href="/users/${userId}/inventory"])`,
-		(menu: HTMLElement) => {
+		(menu) => {
 			const dialog = menu.closest("[role=dialog]")
 			const trigger = dialog?.id ? document.querySelector(`[aria-controls="${dialog.id}"]`) : null
 			const group = menu.$find("[role=group]")
@@ -217,6 +214,7 @@ const foldHeaderButtons = (userId: number) => {
 				group.prepend(item)
 			}
 		},
+		{ signal },
 	)
 }
 
@@ -340,7 +338,7 @@ pageInit.profile = () => {
 					}),
 				])
 
-				showExactCounts(userId, () => counts)
+				showExactCounts(userId, () => counts, pageSignal())
 			}
 		})
 	}
@@ -404,6 +402,7 @@ pageInit.profile = () => {
 
 	onPageLoad((userIdString) => {
 		const userId = Number.parseInt(userIdString, 10)
+		const signal = pageSignal()
 
 		document.$watch("body", (body: HTMLElement) => {
 			body.classList.add("btr-profile")
@@ -412,24 +411,28 @@ pageInit.profile = () => {
 		})
 
 		if (Number.isSafeInteger(userId)) {
-			showPictureIf3dFails(userId)
+			showPictureIf3dFails(userId, signal)
 			keepMenuOffAvatar()
 
 			if (classicHeader) {
-				foldHeaderButtons(userId)
+				foldHeaderButtons(userId, signal)
 			}
 		}
 
 		if (SETTINGS.get("profile.lastSeen") && Number.isSafeInteger(userId)) {
 			void loggedInUserPromise.then((own) => {
 				if (own !== userId) {
-					addWatchMenuItem(userId)
+					addWatchMenuItem(userId, signal)
 				}
 			})
 		}
 
-		document.$watch(".profile-platform-container", async (profileContainer: HTMLElement) => {
-			await profileContainer.$watch(">*").$promise()
+		const platform = waitFor<HTMLElement>(".profile-platform-container", { signal })
+
+		void platform.then(async (profileContainer) => {
+			if (!profileContainer || !(await waitFor(">*", { root: profileContainer, signal }))) {
+				return
+			}
 
 			const newCont = html` <div class="btr-profile-container">
 				<div class="btr-profile-left">

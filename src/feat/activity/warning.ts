@@ -1,3 +1,4 @@
+import { watch } from "@/core/watch"
 import { STORAGE } from "@/core/env"
 import { html } from "@/core/html"
 import { formatBytes } from "@/feat/activity/data"
@@ -75,5 +76,5 @@ export const watchActivityWarning = (): void => {
 		}
 	})
 
-	document.$watch("body", read)
+	watch("body", read, { once: true })
 }

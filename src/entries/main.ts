@@ -6,8 +6,17 @@ import { startErrorLog } from "@/feat/errorLog"
 import { IS_CHROME, IS_DEV_MODE } from "@/core/env"
 import { html } from "@/core/html"
 import { backgroundScript, injectScript } from "@/core/messaging"
-import { currentPage, getCurrentPage, pageInit, pageReset, setCurrentPage, updatePageCSS } from "@/core/page"
+import {
+	currentPage,
+	getCurrentPage,
+	pageInit,
+	pageReset,
+	resetPageSignal,
+	setCurrentPage,
+	updatePageCSS,
+} from "@/core/page"
 import { query } from "@/core/query"
+import { observe, waitFor, watch } from "@/core/watch"
 
 import { SETTINGS } from "@/feat/settings"
 import { SHARED_DATA } from "@/feat/sharedData"
@@ -85,6 +94,7 @@ SETTINGS.load(() => {
 		}
 
 		features.reset()
+		resetPageSignal()
 		setCurrentPage(getCurrentPage())
 
 		updatePageCSS()
@@ -143,17 +153,21 @@ SETTINGS.load(() => {
 	onPageChanged()
 
 	if (location.host !== "create.roblox.com") {
-		document.$watch("#content", (content: HTMLElement) => {
-			const marker = html`<div id="btr-detect-content" style="display:none"></div>`
-			content.append(marker)
+		watch(
+			"#content",
+			(content) => {
+				const marker = html`<div id="btr-detect-content" style="display:none"></div>`
+				content.append(marker)
 
-			new MutationObserver(() => {
-				if (!marker.parentNode) {
-					content.append(marker)
-					onPageChanged()
-				}
-			}).observe(content, { childList: true })
-		})
+				observe(content, { childList: true }, () => {
+					if (!marker.parentNode) {
+						content.append(marker)
+						onPageChanged()
+					}
+				})
+			},
+			{ once: true },
+		)
 	}
 
 	SETTINGS.onChange("general.theme", () => updatePageCSS())
@@ -177,7 +191,7 @@ backgroundScript.send("checkPermissions", (hasPermissions?: boolean) => {
 			fix the issue.
 		</div>`
 
-		document.$watch(">body").$then((body) => body.append(alert))
+		void waitFor("body", { timeout: Infinity }).then((body) => body?.append(alert))
 
 		if (IS_CHROME) {
 			alert.$on("click", () => {

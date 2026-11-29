@@ -156,5 +156,5 @@ export const richLinksFeature = defineFeature({
 	settings: "general.richLinks",
 	pages: "www",
 	// Roblox marks the links it makes from text in descriptions with this class.
-	run: (ctx) => ctx.watch("a.text-link[href]", (anchor) => void enrich(anchor as HTMLAnchorElement)),
+	run: (ctx) => ctx.watch("a.text-link[href]", (anchor) => void enrich(anchor)),
 })

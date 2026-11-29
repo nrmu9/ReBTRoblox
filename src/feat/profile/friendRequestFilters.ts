@@ -1,4 +1,4 @@
-import { watch } from "@/core/hook"
+import { watch } from "@/core/watch"
 import { html } from "@/core/html"
 import { formatNumber } from "@/core/util"
 import { getHeadshots } from "@/feat/profile/social"

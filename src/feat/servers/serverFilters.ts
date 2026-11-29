@@ -1,4 +1,4 @@
-import { watch } from "@/core/hook"
+import { observe, watch } from "@/core/watch"
 import { html } from "@/core/html"
 import type { ServerJoinInfo } from "@/core/messages"
 import { getCachedServerDetails, regionLabel } from "@/feat/serverDetails"
@@ -185,7 +185,7 @@ const addFilters = (placeId: number, options: HTMLElement, wanted: FilterOptions
 		node === empty || (node instanceof Element && !!node.closest(".btr-server-filter"))
 
 	// Roblox rerenders the list on every page, sort and refresh, and lookups arrive one by one.
-	const observer = new MutationObserver((mutations) => {
+	const onMutations = (mutations: MutationRecord[]) => {
 		const theirs = mutations.some((mutation) => {
 			// Sliced by index: Firefox content scripts can't iterate page DOM lists.
 			const nodes: Node[] = [
@@ -199,10 +199,9 @@ const addFilters = (placeId: number, options: HTMLElement, wanted: FilterOptions
 		if (theirs) {
 			apply()
 		}
-	})
+	}
 
-	observer.observe(section, { childList: true, subtree: true, characterData: true })
-	signal.addEventListener("abort", () => observer.disconnect(), { once: true })
+	observe(section, { childList: true, subtree: true, characterData: true }, onMutations, { signal })
 
 	apply()
 }

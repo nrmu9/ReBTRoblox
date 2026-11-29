@@ -1,3 +1,4 @@
+import { watch } from "@/core/watch"
 import { html } from "@/core/html"
 import { api, isApiError, orNull } from "@/api"
 import { SETTINGS } from "@/feat/settings"
@@ -360,7 +361,7 @@ export const initPrivacyToggles = async (): Promise<void> => {
 	item.$req("button").$on("click", () => (isOpen() ? close() : open()))
 
 	// React can render the bar again without what it didn't make, so it goes back in.
-	document.$watchAll("ul.navbar-right", (list: HTMLElement) => {
+	watch<HTMLElement>("ul.navbar-right", (list) => {
 		attach(list)
 		new MutationObserver(() => attach(list)).observe(list, { childList: true })
 	})

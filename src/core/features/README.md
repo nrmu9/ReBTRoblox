@@ -32,14 +32,16 @@ export const instantJoinFeature = defineFeature({
 - `signal`: aborted when the page resets (Roblox swaps `#content`, which includes going to another
   profile or game), or when an enabling setting turns off. Pass it to everything you start, or use
   the helpers below, which already do.
-- `watch(selector, fn, { once })`: `src/core/hook.ts` `watch`, stopped with the signal.
+- `watch(selector, fn, { once, root })`, `waitFor(selector, { root, timeout })` (null on abort or
+  timeout) and `observe(target, options, fn)`: `src/core/watch`, stopped with the signal. The element
+  type follows the selector's tag (`"img.x"` gives an `HTMLImageElement`), or name it: `watch<HTMLElement>(...)`.
 - `on(target, type, fn, options)`: `addEventListener`, removed with the signal.
 - `onSettingChange(path, fn)`: for secondary settings the feature reads itself.
 - `settings.get(path)`, `settings.isOn(path)`.
 - `log.error(...)` (goes to the error log with the feature id) and `log.warn(...)`.
 - `id`, `pageName`, `params` (always `[]` for site-wide features).
 
-Errors thrown by `run`, a rejected `run` promise, and errors inside `watch`/`on`/`onSettingChange`
+Errors thrown by `run`, a rejected `run` promise, and errors inside `watch`/`observe`/`on`/`onSettingChange`
 handlers are caught and logged as `[id] message`. A rejection caused by the feature's own abort
 (`AbortError`, or `waitFor`'s "aborted") is not an error.
 

@@ -3,7 +3,7 @@ import { dateSince, looksLikeDate } from "@/core/date"
 import { html } from "@/core/html"
 import { btrLocalStorage } from "@/core/storage"
 import { injectScript } from "@/core/messaging"
-import { pageInit } from "@/core/page"
+import { pageInit, pageSignal } from "@/core/page"
 import { ContextMenu } from "@/feat/contextMenu"
 import { RobuxToCash } from "@/feat/robuxToCash"
 import { clockFormat } from "@/feat/clock"
@@ -34,7 +34,7 @@ import { addGameSpent } from "@/feat/spending/gameSpent"
 import { wantsServerLookups } from "@/feat/servers/format"
 import { initPrivateServers } from "@/feat/servers/privateServers"
 import { watchUnavailableGame } from "@/feat/privateGames/detect"
-import { watch } from "@/core/hook"
+import { waitFor, watch } from "@/core/watch"
 import { addDevProducts } from "@/feat/game/devProducts"
 import { addPlaceVersion } from "@/feat/game/placeVersion"
 import { addSubplaces } from "@/feat/game/subplaces"
@@ -53,18 +53,18 @@ const exactText = (value: unknown) => {
 	return typeof number === "number" && Number.isSafeInteger(number) ? formatNumber(number) : null
 }
 
-const showExactCounts = () => {
+const showExactCounts = (signal: AbortSignal) => {
 	for (const selector of ["#vote-up-text", "#vote-down-text"]) {
-		document.$watch(
+		watch<HTMLElement>(
 			selector,
 			// Voting rewrites the panel's text, and the title with it.
-			(elem: HTMLElement) => keepText(elem, () => exactText(elem.getAttribute("title")), ["title"]),
-			{ continuous: true },
+			(elem) => keepText(elem, () => exactText(elem.getAttribute("title")), ["title"], signal),
+			{ signal },
 		)
 	}
 
-	document.$watch("#game-detail-meta-data", (meta: HTMLElement) => {
-		const universeId = Number.parseInt(meta.dataset.universeId ?? "", 10)
+	void waitFor<HTMLElement>("#game-detail-meta-data", { signal }).then((meta) => {
+		const universeId = Number.parseInt(meta?.dataset.universeId ?? "", 10)
 
 		if (!Number.isSafeInteger(universeId)) {
 			return
@@ -84,10 +84,10 @@ const showExactCounts = () => {
 					return
 				}
 
-				document.$watch(
+				watch<HTMLElement>(
 					"#game-visits-count",
-					(elem: HTMLElement) => keepText(elem, () => exactText(liveCounts.visits ?? visits)),
-					{ continuous: true },
+					(elem) => keepText(elem, () => exactText(liveCounts.visits ?? visits), undefined, signal),
+					{ signal },
 				)
 			})
 	})
@@ -134,129 +134,137 @@ const lookUpLocation = (placeId: number, jobId: string): Promise<any> =>
 
 const REGION_LOOKUPS = 10
 
-const addJoinSmallest = (placeId: number) => {
-	document.$watchAll(`${PUBLIC_SERVERS} .server-list-container-header`, (header: HTMLElement) => {
-		if (header.$find(".btr-join-smallest")) {
-			return
-		}
+const addJoinSmallest = (placeId: number, signal: AbortSignal) => {
+	watch(
+		`${PUBLIC_SERVERS} .server-list-container-header`,
+		(header) => {
+			if (header.$find(".btr-join-smallest")) {
+				return
+			}
 
-		const button = html<HTMLButtonElement>`<button
-			type="button"
-			class="btn-control-xs btn-min-width btr-join-smallest"
-			title="Joins the public server with the fewest players"
-		>
-			Join Smallest
-		</button>`
+			const button = html<HTMLButtonElement>`<button
+				type="button"
+				class="btn-control-xs btn-min-width btr-join-smallest"
+				title="Joins the public server with the fewest players"
+			>
+				Join Smallest
+			</button>`
 
-		const reset = (text: string) => {
-			button.textContent = text
-			setTimeout(() => {
-				button.disabled = false
-				button.textContent = "Join Smallest"
-			}, 3000)
-		}
+			const reset = (text: string) => {
+				button.textContent = text
+				setTimeout(() => {
+					button.disabled = false
+					button.textContent = "Join Smallest"
+				}, 3000)
+			}
 
-		button.$on("click", async () => {
-			button.disabled = true
-			button.textContent = "Finding..."
+			button.$on("click", async () => {
+				button.disabled = true
+				button.textContent = "Finding..."
 
-			try {
-				const res = await fetch(
-					`https://games.roblox.com/v1/games/${placeId}/servers/Public?sortOrder=Asc&excludeFullGames=true&limit=25`,
-					{ credentials: "include" },
-				)
-				const json = await res.json()
+				try {
+					const res = await fetch(
+						`https://games.roblox.com/v1/games/${placeId}/servers/Public?sortOrder=Asc&excludeFullGames=true&limit=25`,
+						{ credentials: "include" },
+					)
+					const json = await res.json()
 
-				const candidates = ((json?.data ?? []) as any[])
-					.filter((server) => server.playing < server.maxPlayers)
-					.toSorted((a, b) => a.playing - b.playing || (a.ping ?? 999) - (b.ping ?? 999))
+					const candidates = ((json?.data ?? []) as any[])
+						.filter((server) => server.playing < server.maxPlayers)
+						.toSorted((a, b) => a.playing - b.playing || (a.ping ?? 999) - (b.ping ?? 999))
 
-				// Known regions are free; the rest take a lookup each, so only a few.
-				const region = document.querySelector<HTMLSelectElement>(
-					`${PUBLIC_SERVERS} .btr-region-filter select`,
-				)?.value
-				let smallest = region ? null : candidates[0]
+					// Known regions are free; the rest take a lookup each, so only a few.
+					const region = document.querySelector<HTMLSelectElement>(
+						`${PUBLIC_SERVERS} .btr-region-filter select`,
+					)?.value
+					let smallest = region ? null : candidates[0]
 
-				if (region) {
-					let lookups = 0
+					if (region) {
+						let lookups = 0
 
-					for (const server of candidates) {
-						let location = getCachedServerLocation(server.id)
+						for (const server of candidates) {
+							let location = getCachedServerLocation(server.id)
 
-						if (!location) {
-							if (lookups >= REGION_LOOKUPS) {
-								continue
+							if (!location) {
+								if (lookups >= REGION_LOOKUPS) {
+									continue
+								}
+
+								lookups++
+								button.textContent = `Checking ${lookups}/${REGION_LOOKUPS}...`
+								location = await lookUpLocation(placeId, server.id)
 							}
 
-							lookups++
-							button.textContent = `Checking ${lookups}/${REGION_LOOKUPS}...`
-							location = await lookUpLocation(placeId, server.id)
-						}
-
-						if (regionLabel(location) === region) {
-							smallest = server
-							break
+							if (regionLabel(location) === region) {
+								smallest = server
+								break
+							}
 						}
 					}
-				}
 
-				if (smallest) {
-					injectScript.call("gamedetailsJoinServer", placeId, smallest.id)
-					reset("Joining...")
-				} else {
-					reset(region ? "None in region" : "No servers")
+					if (smallest) {
+						injectScript.call("gamedetailsJoinServer", placeId, smallest.id)
+						reset("Joining...")
+					} else {
+						reset(region ? "None in region" : "No servers")
+					}
+				} catch {
+					reset("Try again")
 				}
-			} catch {
-				reset("Try again")
+			})
+
+			const refresh = header.$find(".rbx-refresh")
+			if (refresh) {
+				refresh.after(button)
+			} else {
+				header.append(button)
 			}
-		})
-
-		const refresh = header.$find(".rbx-refresh")
-		if (refresh) {
-			refresh.after(button)
-		} else {
-			header.append(button)
-		}
-	})
+		},
+		{ signal },
+	)
 }
 
 /** Roblox's start page takes the server's id. */
-const addServerLinks = (placeId: number) => {
-	document.$watchAll("[data-btr-instance-id]", (join: HTMLElement) => {
-		const jobId = join.dataset.btrInstanceId
+const addServerLinks = (placeId: number, signal: AbortSignal) => {
+	watch<HTMLElement>(
+		"[data-btr-instance-id]",
+		(join) => {
+			const jobId = join.dataset.btrInstanceId
 
-		if (!jobId || join.parentElement?.$find(":scope > .btr-copy-server-link")) {
-			return
-		}
-
-		const button = html<HTMLButtonElement>`<button
-			type="button"
-			class="btn-control-xs btn-full-width btr-copy-server-link"
-			title="Copies a link that joins this server"
-		>
-			Share
-		</button>`
-
-		button.$on("click", async (ev: Event) => {
-			ev.preventDefault()
-			ev.stopPropagation()
-
-			const link = `https://www.roblox.com/games/start?placeId=${placeId}&gameInstanceId=${jobId}`
-
-			try {
-				await navigator.clipboard.writeText(link)
-				button.textContent = "Link copied"
-			} catch {
-				button.textContent = "Couldn't copy"
+			if (!jobId || join.parentElement?.$find(":scope > .btr-copy-server-link")) {
+				return
 			}
 
-			setTimeout(() => {
-				button.textContent = "Share"
-			}, 2000)
-		})
+			const button = html<HTMLButtonElement>`<button
+				type="button"
+				class="btn-control-xs btn-full-width btr-copy-server-link"
+				title="Copies a link that joins this server"
+			>
+				Share
+			</button>`
 
-		join.after(button)
-	})
+			button.$on("click", async (ev: Event) => {
+				ev.preventDefault()
+				ev.stopPropagation()
+
+				const link = `https://www.roblox.com/games/start?placeId=${placeId}&gameInstanceId=${jobId}`
+
+				try {
+					await navigator.clipboard.writeText(link)
+					button.textContent = "Link copied"
+				} catch {
+					button.textContent = "Couldn't copy"
+				}
+
+				setTimeout(() => {
+					button.textContent = "Share"
+				}, 2000)
+			})
+
+			join.after(button)
+		},
+		{ signal },
+	)
 }
 
 pageInit.gamedetails = () => {
@@ -266,7 +274,7 @@ pageInit.gamedetails = () => {
 	onPageLoad((placeIdString: string) => {
 		const placeId = Number.parseInt(placeIdString, 10)
 
-		watchUnavailableGame(placeId)
+		watchUnavailableGame(placeId, pageSignal())
 		trackDislike()
 
 		if (SETTINGS.get("gamedetails.liveStats")) {
@@ -300,8 +308,8 @@ pageInit.gamedetails = () => {
 		}
 
 		if (SETTINGS.get("gamedetails.serverTools")) {
-			addJoinSmallest(placeId)
-			addServerLinks(placeId)
+			addJoinSmallest(placeId, pageSignal())
+			addServerLinks(placeId, pageSignal())
 		}
 
 		if (RobuxToCash.isEnabled()) {
@@ -415,7 +423,7 @@ pageInit.gamedetails = () => {
 	}
 
 	if (SETTINGS.get("gamedetails.exactCounts")) {
-		onPageLoad(() => showExactCounts())
+		onPageLoad(() => showExactCounts(pageSignal()))
 	}
 
 	let privateServers: AbortController | null = null
