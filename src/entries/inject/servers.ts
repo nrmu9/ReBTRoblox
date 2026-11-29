@@ -468,6 +468,61 @@ export const serversFunctions = {
 			},
 		)
 
+		// Roblox's server list refreshes from an effect whenever Sort By or Exclude
+		// Full Servers change, and its refresh throws while a load is running. A
+		// throw in an effect unmounts the whole Servers tab, so changing either
+		// during a load emptied it, with or without ReBTRoblox. Here a refresh
+		// asked for during a load waits, and the latest one runs when the load is
+		// done. A refresh just started counts as a load until React has drawn it,
+		// as two asked for in the same moment both still see the list idle.
+		reactHook.hijackConstructor(
+			(props: any) =>
+				typeof props.refreshGameInstances === "function" &&
+				typeof props.loadMoreGameInstances === "function" &&
+				"isLoading" in props,
+			(target: any, thisArg: any, args: any[]) => {
+				const props = args[0]
+				const latest = React.useRef(props)
+				const starting = React.useRef(false)
+				const waiting = React.useRef(null as { options: unknown } | null)
+				latest.current = props
+
+				const refresh = React.useCallback((options?: unknown) => {
+					const { isLoading, refreshGameInstances } = latest.current
+
+					if (isLoading || starting.current) {
+						waiting.current = { options }
+						return
+					}
+
+					starting.current = true
+
+					try {
+						refreshGameInstances(options)
+					} catch {
+						// Roblox still thought a load was running: tried again after it.
+						starting.current = false
+						waiting.current = { options }
+					}
+				}, [])
+
+				// After every render: the refresh just started now shows as loading,
+				// and one that waited goes once nothing is.
+				React.useEffect(() => {
+					starting.current = false
+
+					if (!latest.current.isLoading && waiting.current) {
+						const { options } = waiting.current
+						waiting.current = null
+						refresh(options)
+					}
+				})
+
+				args[0] = { ...props, refreshGameInstances: refresh }
+				return target.apply(thisArg, args)
+			},
+		)
+
 		reactHook.hijackConstructor(
 			(props: any) => props.loadMoreGameInstances && "headerTitle" in props,
 			(target: any, thisArg: any, args: any[]) => {
