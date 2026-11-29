@@ -29,6 +29,7 @@ import { RobloxApi } from "@/rbx/RobloxApi"
 import { pageInit, pageReset } from "@/core/page"
 import { btrFastSearch } from "@/feat/fastSearch"
 import { btrVoiceStatus } from "@/feat/voiceStatus"
+import { initPrivacyToggles } from "@/feat/privacy/toggles"
 import { watchGameErrorPage } from "@/feat/privateGames/detect"
 import { initQuickPlay } from "@/feat/quickPlay/tiles"
 import { query } from "@/core/query"
@@ -1328,6 +1329,7 @@ pageInit.www = () => {
 	injectScript.call("voiceStatus")
 
 	void btrVoiceStatus.init()
+	void initPrivacyToggles()
 
 	if (SETTINGS.get("general.cacheRobuxAmount")) {
 		injectScript.call("cacheRobuxAmount")

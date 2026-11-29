@@ -39,6 +39,7 @@ export const DEFAULT_SETTINGS = {
 		// Only does anything for Roblox Plus subscribers, so it is on for everyone.
 		sendRobux: { value: true },
 		sendRobuxOpenInApp: { value: false },
+		privacyToggles: { value: true },
 
 		robuxToUSDRate: { value: "none", hidden: true },
 		// The amount 1,000 Robux is worth on the Custom rate, in the chosen currency
@@ -162,6 +163,10 @@ export const DEFAULT_SETTINGS = {
 		// What Play in a Region looks for: "" for none, a country code, or "US/Los Angeles".
 		preferredRegion: { value: "", hidden: true },
 		serverFilters: { value: true },
+		badgeSort: { value: true },
+		// The badge order and layout last picked on a game page.
+		badgeSortBy: { value: "default", hidden: true },
+		badgeGrid: { value: false, hidden: true },
 	},
 	transactions: {
 		totalSpent: { value: true },

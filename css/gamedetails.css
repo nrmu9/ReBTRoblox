@@ -693,3 +693,163 @@ html body .btr-universe-box {
 		font-size: 12px;
 	}
 }
+
+.btr-badges-container > .container-header:has(.btr-badge-tools) {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.btr-badges-container > .container-header:has(.btr-badge-tools)::before,
+.btr-badges-container > .container-header:has(.btr-badge-tools)::after {
+	display: none;
+}
+
+.btr-badge-tools {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin-left: auto;
+}
+
+.btr-badge-tools .rbx-select-group {
+	width: 190px;
+}
+
+.btr-badge-layout {
+	display: flex;
+	border: 1px solid color-mix(in srgb, currentColor 25%, transparent);
+	border-radius: 8px;
+	overflow: hidden;
+}
+
+.btr-badge-layout button {
+	display: grid;
+	place-items: center;
+	width: 34px;
+	height: 32px;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: inherit;
+	opacity: 0.55;
+}
+
+.btr-badge-layout button:hover {
+	opacity: 0.85;
+}
+
+.btr-badge-layout button[aria-checked="true"] {
+	background: color-mix(in srgb, currentColor 12%, transparent);
+	opacity: 1;
+}
+
+.btr-badge-layout svg {
+	width: 16px;
+	height: 16px;
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 1.5;
+	stroke-linecap: round;
+}
+
+/* As specific as the grid's own rule, which would show Roblox's list again. */
+html body .btr-badges-container.btr-badges-sorted > .stack-list:not(.btr-badge-sorted-list),
+html body .btr-badges-container.btr-badges-sorted > li,
+html body .btr-badges-container:not(.btr-badges-sorted) > .btr-badge-sorted-list,
+.btr-badge-sorted-more[hidden],
+.btr-badge-sorted-status[hidden] {
+	display: none;
+}
+
+.btr-badge-sorted-status {
+	padding: 12px 0;
+}
+
+html body .btr-badges-container .btr-badge-date {
+	font-size: 12px;
+	white-space: nowrap;
+}
+
+html body .btr-badges-container.btr-badges-grid > .stack-list {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+	gap: 12px;
+}
+
+html body .btr-badges-container.btr-badges-grid > .stack-list::before,
+html body .btr-badges-container.btr-badges-grid > .stack-list::after {
+	display: none;
+}
+
+html body .btr-badges-container.btr-badges-grid .badge-row {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	width: auto;
+	min-height: 0;
+	margin: 0;
+	padding: 12px 8px;
+	text-align: center;
+}
+
+html body .btr-badges-container.btr-badges-grid .badge-row .badge-image {
+	float: none;
+	margin: 0 0 8px;
+}
+
+html body .btr-badges-container.btr-badges-grid .badge-row .badge-content {
+	float: none;
+	width: 100%;
+	min-height: 0;
+	padding: 0;
+	flex-direction: column;
+	align-items: center;
+}
+
+html body .btr-badges-container.btr-badges-grid .badge-row .badge-data-container {
+	width: 100%;
+	min-width: 0;
+}
+
+html body .btr-badges-container.btr-badges-grid .badge-row .badge-name {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+html body .btr-badges-container.btr-badges-grid .badge-row .badge-data-container > p,
+html body .btr-badges-container.btr-badges-grid .badge-row .btr-badge-more {
+	display: none;
+}
+
+html body .btr-badges-container.btr-badges-grid .badge-row .badge-stats-container {
+	display: flex;
+	justify-content: center;
+	width: auto;
+	min-width: 0;
+	height: auto;
+	margin-top: 2px;
+}
+
+html body .btr-badges-container.btr-badges-grid .badge-row .badge-stats-container::before {
+	display: none;
+}
+
+html body .btr-badges-container.btr-badges-grid .badge-row .badge-stats-container > li {
+	display: flex;
+	align-items: baseline;
+	gap: 4px;
+	width: auto;
+	padding: 0;
+}
+
+html body .btr-badges-container.btr-badges-grid .badge-row .badge-stats-container > li:not(:first-child) {
+	display: none;
+}
+
+html body .btr-badges-container.btr-badges-grid .badge-row .badge-stats-container > li > div {
+	margin: 0;
+	padding: 0;
+	font-size: 12px;
+}

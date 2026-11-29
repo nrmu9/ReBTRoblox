@@ -2552,3 +2552,66 @@ a:hover .btr-qp,
 	top: 8px;
 	right: 44px;
 }
+
+.btr-privacy-menu {
+	position: fixed;
+	z-index: 1050;
+	width: 320px;
+	max-height: calc(100vh - 64px);
+	overflow-y: auto;
+}
+
+.btr-privacy-title {
+	padding: 8px 16px 4px;
+}
+
+.btr-privacy-menu .foundation-web-menu-item:disabled {
+	cursor: default;
+}
+
+.btr-privacy-setting:disabled .foundation-web-menu-item-title {
+	opacity: 0.5;
+}
+
+.btr-privacy-chevron {
+	transition: transform 0.15s;
+}
+
+.btr-privacy-setting[aria-expanded="true"] .btr-privacy-chevron {
+	transform: rotate(180deg);
+}
+
+.btr-privacy-setting:disabled .btr-privacy-chevron {
+	visibility: hidden;
+}
+
+.btr-privacy-choices {
+	margin: 0 0 4px 12px;
+}
+
+.btr-privacy-choices .foundation-web-menu-item {
+	padding-top: 8px;
+	padding-bottom: 8px;
+}
+
+.btr-privacy-choice:disabled > .flex-col {
+	opacity: 0.5;
+}
+
+.btr-privacy-error,
+.btr-privacy-note {
+	padding: 4px 16px 8px;
+}
+
+.btr-privacy-retry {
+	padding: 0;
+	border: 0;
+	background: none;
+	text-decoration: underline;
+}
+
+.btr-privacy-all {
+	margin-top: 4px;
+	border-top: 1px solid color-mix(in srgb, currentColor 12%, transparent);
+	border-radius: 0;
+}

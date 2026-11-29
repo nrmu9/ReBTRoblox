@@ -238,7 +238,7 @@ const badgeRow = (badge: Badge, icon: string | undefined) => {
 			<ul class="badge-stats-container">
 				<li>
 					<div class="text-label">Rarity</div>
-					<div class="font-header-2 badge-stats-info">${badgeRarity(badge.winRate)}</div>
+					<div class="font-header-2 badge-stats-info">${badgeRarity(badge.winRate * 100)}</div>
 				</li>
 				<li>
 					<div class="text-label">Won Yesterday</div>

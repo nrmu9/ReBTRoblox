@@ -141,6 +141,11 @@ export const settingsMarkup = () =>
 							require="sendRobux"
 							desc="Keeps Roblox's own profile menu entry that sends Robux in the Roblox app"
 						></toggle>
+						<toggle
+							label="Privacy Menu"
+							path="privacyToggles"
+							desc="Adds a shield to the top bar to change who can see you online, join you, invite you to private servers and see your inventory. It only changes a setting when you pick a new value"
+						></toggle>
 
 						<heading>Chat</heading>
 						<toggle
@@ -758,6 +763,11 @@ export const settingsMarkup = () =>
 							label="Compact Badge Stats"
 							path="compactBadgeStats"
 							desc="Shows badge stats in less space"
+						></toggle>
+						<toggle
+							label="Badge Sorting"
+							path="badgeSort"
+							desc="Sorts a game's badges by rarity, date, how many won them, or the ones you own first, and shows them as a list or a grid"
 						></toggle>
 						<toggle
 							label="View Private and Moderated Games"

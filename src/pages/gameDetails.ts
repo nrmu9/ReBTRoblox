@@ -41,6 +41,7 @@ import { addSubplaces } from "@/feat/game/subplaces"
 import { initRegionPlay } from "@/feat/servers/regionPlay"
 import { initServerFilters } from "@/feat/servers/serverFilters"
 import { addBookmarkButton } from "@/feat/bookmarks/gamePage"
+import { initBadgeSort } from "@/feat/game/badgeSort"
 
 // Votes carry the exact number in their title attribute; visits take one games API call.
 const exactText = (value: unknown) => {
@@ -682,71 +683,67 @@ pageInit.gamedetails = () => {
 								})
 						}
 
-						badges
-							.$watch(">.stack-list")
-							.$then()
-							.$watchAll(".badge-row", (row: HTMLElement) => {
-								const url = row.$req<HTMLAnchorElement>(".badge-image>a").href
-								const label = row.$req(".badge-name")
-								const link = html<HTMLAnchorElement>`<a href="${url}"
-									>${label.textContent}</a
+						// Every list, as badge sorting adds one of its own.
+						badges.$watchAll(">.stack-list>.badge-row", (row: HTMLElement) => {
+							const url = row.$req<HTMLAnchorElement>(".badge-image>a").href
+							const label = row.$req(".badge-name")
+							const link = html<HTMLAnchorElement>`<a href="${url}">${label.textContent}</a>`
+
+							label.replaceChildren(link)
+
+							if (SETTINGS.get("gamedetails.compactBadgeStats")) {
+								for (const valueLabel of row.$findAll(
+									".badge-stats-container .badge-stats-info",
+								)) {
+									const rarity = valueLabel.textContent.match(
+										/^\s*(\d+\.\d+%)\s*\((.*)\)\s*$/,
+									)
+									if (rarity) {
+										valueLabel.textContent = rarity[1]
+										valueLabel.title = rarity[2]
+									}
+
+									const count = valueLabel.textContent.match(/^\d+$/)
+									if (count) {
+										valueLabel.textContent = Intl.NumberFormat().format(+count)
+									}
+								}
+							}
+
+							const desc = row.$req("p.para-overflow")
+							desc.classList.add("btr-desc-content")
+							desc.classList.remove("para-overflow")
+
+							if (desc.scrollHeight > desc.clientHeight) {
+								desc.classList.add("btr-desc-overflow")
+
+								const moreBtn = html`<span class="btr-badge-more text-link cursor-pointer"
+									>See More</span
 								>`
+								desc.after(moreBtn)
 
-								label.replaceChildren(link)
+								moreBtn.$on("click", () => {
+									const open = !desc.classList.contains("btr-desc-open")
+									desc.classList.toggle("btr-desc-open", open)
+									moreBtn.textContent = open ? `See Less` : `See More`
+								})
+							}
 
-								if (SETTINGS.get("gamedetails.compactBadgeStats")) {
-									for (const valueLabel of row.$findAll(
-										".badge-stats-container .badge-stats-info",
-									)) {
-										const rarity = valueLabel.textContent.match(
-											/^\s*(\d+\.\d+%)\s*\((.*)\)\s*$/,
-										)
-										if (rarity) {
-											valueLabel.textContent = rarity[1]
-											valueLabel.title = rarity[2]
-										}
-
-										const count = valueLabel.textContent.match(/^\d+$/)
-										if (count) {
-											valueLabel.textContent = Intl.NumberFormat().format(+count)
-										}
-									}
+							if (SETTINGS.get("gamedetails.showBadgeOwned")) {
+								const match = url.match(/(?:catalog|badges)\/(\d+)\//)
+								if (!match) {
+									return
 								}
 
-								const desc = row.$req("p.para-overflow")
-								desc.classList.add("btr-desc-content")
-								desc.classList.remove("para-overflow")
+								const badgeId = +match[1]
+								badgeQueue.push({ row, badgeId })
 
-								if (desc.scrollHeight > desc.clientHeight) {
-									desc.classList.add("btr-desc-overflow")
+								clearTimeout(ownedTimeout)
+								ownedTimeout = setTimeout(updateOwned, 10)
 
-									const moreBtn = html`<span class="btr-badge-more text-link cursor-pointer"
-										>See More</span
-									>`
-									desc.after(moreBtn)
-
-									moreBtn.$on("click", () => {
-										const open = !desc.classList.contains("btr-desc-open")
-										desc.classList.toggle("btr-desc-open", open)
-										moreBtn.textContent = open ? `See Less` : `See More`
-									})
-								}
-
-								if (SETTINGS.get("gamedetails.showBadgeOwned")) {
-									const match = url.match(/(?:catalog|badges)\/(\d+)\//)
-									if (!match) {
-										return
-									}
-
-									const badgeId = +match[1]
-									badgeQueue.push({ row, badgeId })
-
-									clearTimeout(ownedTimeout)
-									ownedTimeout = setTimeout(updateOwned, 10)
-
-									row.classList.add("btr-notowned")
-								}
-							})
+								row.classList.add("btr-notowned")
+							}
+						})
 
 						if (SETTINGS.get("gamedetails.showBadgeOwned")) {
 							// The rebuilt badges list uses h3.
@@ -891,5 +888,15 @@ pageInit.gamedetails = () => {
 						)
 				})
 			})
+	})
+
+	let badgeSort: AbortController | null = null
+	onPageReset(() => badgeSort?.abort())
+	onPageLoad(() => {
+		badgeSort?.abort()
+
+		if (SETTINGS.get("gamedetails.badgeSort")) {
+			initBadgeSort((badgeSort = new AbortController()).signal)
+		}
 	})
 }
