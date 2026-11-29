@@ -3,6 +3,14 @@ import { delay } from "@/core/util"
 import { settings } from "@/entries/inject/state"
 import { contentScript } from "@/entries/inject/messaging"
 import { reactHook } from "@/entries/inject/react"
+import {
+	cardOptions,
+	extendServerCard,
+	noteServerVersion,
+	tagPrivateServerRows,
+	useServerVersions,
+} from "@/entries/inject/serverCards"
+import { wantsServerLookups } from "@/feat/servers/format"
 
 // Injected functions for the server list on game details: the pager and the region and ping labels.
 
@@ -427,6 +435,7 @@ export const serversFunctions = {
 
 		contentScript.listen("setServerRegion", (jobId, details) => {
 			globalServerRegions[jobId] = details
+			noteServerVersion(details)
 
 			for (const fn of onRegionsChanged) {
 				;(fn as any)()
@@ -438,6 +447,13 @@ export const serversFunctions = {
 			settings.gamedetails.showServerRegion,
 		)
 		const addServerPager = settings.gamedetails.addServerPager
+		// Server List Modifications, and whether the cards look each server up.
+		const extras = cardOptions(settings.gamedetails)
+		const lookups = wantsServerLookups(settings.gamedetails)
+
+		if (extras && (settings.gamedetails.pinPrivateServers || settings.gamedetails.privateServerGrid)) {
+			tagPrivateServerRows()
+		}
 
 		reactHook.hijackConstructor(
 			(props: any) => props.getGameServers,
@@ -483,9 +499,11 @@ export const serversFunctions = {
 					if (servers) {
 						for (const server of [servers].flat()) {
 							if (server?.props) {
-								server.props.ping = props?.gameInstances?.find(
+								const instance = props?.gameInstances?.find(
 									(x: any) => x.id === server.props.id,
-								)?.ping
+								)
+								server.props.ping = instance?.ping
+								server.props.fps = instance?.fps
 							}
 						}
 					}
@@ -506,6 +524,32 @@ export const serversFunctions = {
 				const jobId = props.id
 
 				const result = target.apply(thisArg, args)
+
+				// The server's lookup, shared by its region and the Server List
+				// Modifications rows. Both settings are fixed for the page's life,
+				// so these hooks run on every render or on none.
+				let serverDetails: any = null
+
+				if (lookups) {
+					const [details, setDetails] = React.useState(null)
+					serverDetails = details
+
+					React.useEffect(() => {
+						const known = globalServerRegions[jobId]
+
+						setDetails(known)
+						if (!known?.location && !known?.info && jobId) {
+							contentScript.send("getServerRegion", placeId, jobId)
+						}
+
+						const callback = () => setDetails(globalServerRegions[jobId])
+
+						onRegionsChanged.add(callback)
+						return () => onRegionsChanged.delete(callback)
+					}, [placeId, jobId])
+				}
+
+				const versions = extras ? useServerVersions() : null
 
 				try {
 					// add context menu entry to copy jobid
@@ -530,24 +574,6 @@ export const serversFunctions = {
 						}
 
 						if (regionSetting !== "ping") {
-							const [serverDetails, setServerDetails] = React.useState(null)
-
-							React.useEffect(() => {
-								const details = globalServerRegions[jobId]
-
-								setServerDetails(globalServerRegions[jobId])
-								if (!details?.location) {
-									contentScript.send("getServerRegion", placeId, jobId)
-								}
-
-								const callback = () => {
-									setServerDetails(globalServerRegions[jobId])
-								}
-
-								onRegionsChanged.add(callback)
-								return () => onRegionsChanged.delete(callback)
-							}, [placeId, jobId])
-
 							if (regionSetting === "combined") {
 								status.props.children += ` (${
 									!serverDetails
@@ -582,6 +608,10 @@ export const serversFunctions = {
 								status.props.title += ` (${serverDetails?.address})`
 							}
 						}
+					}
+
+					if (extras && versions) {
+						extendServerCard(result, props, serverDetails, extras, versions)
 					}
 				} catch (ex) {
 					console.error(ex)

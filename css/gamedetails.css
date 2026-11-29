@@ -302,3 +302,109 @@ html body .btr-universe-box {
 .btr-copy-server-link {
 	margin-top: 4px;
 }
+
+/* Server List Modifications */
+
+.btr-server-info {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	min-width: 0;
+}
+
+.btr-server-info-row {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	min-width: 0;
+	font-size: 14px;
+	line-height: 18px;
+}
+
+.btr-server-info-row .icon {
+	flex: none;
+	width: 16px;
+	height: 16px;
+}
+
+.btr-server-info-text {
+	min-width: 0;
+}
+
+.btr-server-block {
+	color: var(--color-content-system-alert, currentColor);
+}
+
+.btr-server-id-full {
+	white-space: normal;
+	word-break: break-all;
+}
+
+/* A friend's server ID stays covered until pointed at. */
+.btr-server-id-spoiler {
+	border-radius: 2px;
+	background: currentColor;
+	transition: background-color 0.2s ease;
+}
+
+.btr-server-id-full:hover .btr-server-id-spoiler {
+	background: transparent;
+}
+
+.btr-server-address {
+	display: flex;
+	justify-content: space-between;
+	gap: 8px;
+	font-size: 10px;
+	word-break: break-all;
+}
+
+.btr-server-full-join {
+	opacity: 0.6;
+}
+
+/* Pin Private Servers and Private Server Grid */
+
+.btr-private-servers > .btr-private-head {
+	order: -2;
+}
+
+.btr-private-servers > .btr-private-pinned {
+	order: -1;
+}
+
+.btr-private-pin {
+	flex: none;
+}
+
+.btr-private-servers.btr-private-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+	gap: 12px;
+}
+
+.btr-private-grid > :not([data-btr-private-server-id]) {
+	grid-column: 1 / -1;
+}
+
+.btr-private-grid > [data-btr-private-server-id] {
+	flex-direction: column;
+	align-items: stretch;
+	gap: 12px;
+	padding: 12px;
+	border-radius: 12px;
+	background: color-mix(in srgb, currentColor 6%, transparent);
+}
+
+.btr-private-grid > [data-btr-private-server-id] > :last-child,
+.btr-private-grid > [data-btr-private-server-id] > :last-child > div {
+	width: 100%;
+}
+
+.btr-private-grid > [data-btr-private-server-id] > :last-child > div {
+	flex: 1;
+}
+
+.btr-private-grid > .btr-private-pinned {
+	box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 30%, transparent);
+}

@@ -550,6 +550,83 @@ export const settingsMarkup = () =>
 							path="serverTools"
 							desc="Adds a button to join the smallest server. With Server Info set to Region, you can also filter by region"
 						></toggle>
+						<toggle
+							label="Server List Modifications"
+							path="serverList"
+							desc="Adds more to the server list, also to Servers My Friends Are In and private servers. Regions are under Server Info"
+						></toggle>
+						<toggle
+							label="Private Server Grid"
+							path="privateServerGrid"
+							require="serverList"
+							desc="Shows private servers as a grid of cards"
+						></toggle>
+						<toggle
+							label="Pin Private Servers"
+							path="pinPrivateServers"
+							require="serverList"
+							desc="Adds a button to keep a private server at the top of the list"
+						></toggle>
+						<toggle
+							label="Server Uptime"
+							path="serverUptime"
+							require="serverList"
+							desc="Shows how long each server has been running"
+						></toggle>
+						<toggle
+							label="Server Version"
+							path="serverVersion"
+							require="serverList"
+							desc="Shows which version of the game each server runs, and marks the newest"
+						></toggle>
+						<toggle
+							label="Show the Entire Server ID"
+							path="fullServerId"
+							require="serverList"
+							desc="Shows the whole ID rather than part of it. Your friends' servers stay hidden until you point at them"
+						></toggle>
+						<toggle
+							label="Full Server Indicators"
+							path="fullServerIndicators"
+							require="serverList"
+							desc="Marks servers that are full, and their Join button"
+						></toggle>
+						<toggle
+							label="Server Performance"
+							path="serverPerformance"
+							require="serverList"
+							desc="Shows how smoothly each server runs, from its frame rate"
+						></toggle>
+						<toggle
+							label="Misc Indicators"
+							path="miscIndicators"
+							require="serverList"
+							desc="Marks servers you can't join, such as private ones or a game you have to buy"
+						></toggle>
+						<toggle
+							label="Datacenter ID and Server IP"
+							path="serverAddress"
+							require="serverList"
+							desc="Shows the datacenter and IP address of each server"
+						></toggle>
+						<toggle
+							label="What Am I Joining"
+							path="whatAmIJoining"
+							require="true"
+							desc="Shows the server's ID, region, version and uptime, and if it's a private server, in Roblox's dialog when you join a game"
+						></toggle>
+						<toggle
+							label="Always Get Server Info"
+							path="joiningAlwaysLookUp"
+							require="whatAmIJoining"
+							desc="Asks Roblox about the server when it isn't known yet. For a plain Play, Roblox can rarely pick another server"
+						></toggle>
+						<toggle
+							label="Close by Clicking the Background"
+							path="joiningCloseOnBackground"
+							require="whatAmIJoining"
+							desc="Clicking outside the dialog closes it"
+						></toggle>
 						<choice
 							label="Preview Videos"
 							path="previewVideos"

@@ -51,8 +51,30 @@ export interface FriendshipNotification {
 	EventArgs: { UserId1: number; UserId2: number }
 }
 
-/** What the background found for a server: its address, or Roblox's status for why not. */
-export type ServerAddress = { success: true; address: string } | { success: false; status: number | null }
+/** What a join answer from Roblox tells about a server besides its address. */
+export interface ServerJoinInfo {
+	jobId: string | null
+	placeId: number | null
+	dataCenterId: number | null
+	placeVersion: number | null
+	/** When Roblox gave the server out, in ms since 1970: how long it has been up. */
+	startedAt: number | null
+	rccVersion: string | null
+	/** Roblox's release channel for the server, empty for the normal one. */
+	channel: string | null
+	privateServerOwnerId: number | null
+}
+
+/** What the background found for a server: its address, or Roblox's status and message for why not. */
+export type ServerAddress =
+	| { success: true; address: string; info?: ServerJoinInfo }
+	| { success: false; status: number | null; message?: string | null }
+
+/** A join What Am I Joining asks about, as Roblox's client would ask to join it. */
+export type JoinLookup =
+	| { kind: "private"; placeId: number; accessCode: string | null; linkCode: string | null }
+	| { kind: "follow"; userId: number }
+	| { kind: "game"; placeId: number }
 
 /** A newsroom post, for the blog feed in the sidebar. */
 export interface BlogPost {
@@ -85,6 +107,8 @@ export interface BackgroundMessages {
 	requestBlogFeed: { data: Nothing; answer: BlogPost[] }
 	setCustomContextMenuItems: { data: ContextMenuItems | null; answer: Nothing }
 	getServerAddress: { data: { placeId: number; jobId: string }; answer: ServerAddress }
+	/** Asks Roblox's join service about a private server, a followed user's server or a new match. */
+	getJoinInfo: { data: JoinLookup; answer: ServerAddress }
 	/** Keeps a place for you in this user's server, as Instant Join launches the client. */
 	instantJoinReserve: { data: number; answer: Nothing }
 
@@ -194,6 +218,9 @@ export interface ServerDetails {
 	location?: ServerLocation
 	statusText?: string
 	statusTextLong?: string
+	info?: ServerJoinInfo
+	/** Roblox's reason when it won't let you in, which tells paid access from a private server. */
+	message?: string | null
 }
 
 export type InjectedName = keyof InjectedFunctions

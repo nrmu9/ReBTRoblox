@@ -31,6 +31,8 @@ import { addPlaytime, addRecentServers, liveCounts, startLiveStats } from "@/fea
 import { waitForRobloxResponse } from "@/feat/robloxResponses"
 import { queryReq } from "@/core/query"
 import { addGameSpent } from "@/feat/spending/gameSpent"
+import { wantsServerLookups } from "@/feat/servers/format"
+import { initPrivateServers } from "@/feat/servers/privateServers"
 
 // Roblox rounds the big numbers on this page: visits turn into "1.8M+" and the
 // like counts into "10K+". The votes already carry the real number in their
@@ -482,9 +484,17 @@ pageInit.gamedetails = () => {
 
 	injectScript.call("gamedetails")
 
-	const serverInfo = SETTINGS.get("gamedetails.showServerRegion")
-
-	if (serverInfo && serverInfo !== "none") {
+	// Server Info's regions and Server List Modifications look up servers the same way.
+	if (
+		wantsServerLookups({
+			showServerRegion: SETTINGS.get("gamedetails.showServerRegion"),
+			serverList: SETTINGS.get("gamedetails.serverList"),
+			serverUptime: SETTINGS.get("gamedetails.serverUptime"),
+			serverVersion: SETTINGS.get("gamedetails.serverVersion"),
+			miscIndicators: SETTINGS.get("gamedetails.miscIndicators"),
+			serverAddress: SETTINGS.get("gamedetails.serverAddress"),
+		})
+	) {
 		const requesting: Record<string, boolean> = {}
 
 		injectScript.listen("getServerRegion", (placeId, jobId) => {
@@ -504,7 +514,14 @@ pageInit.gamedetails = () => {
 		onPageLoad(() => showExactCounts())
 	}
 
+	let privateServers: AbortController | null = null
+	onPageLoad(() => {
+		privateServers?.abort()
+		initPrivateServers((privateServers = new AbortController()).signal)
+	})
+
 	onPageReset(() => {
+		privateServers?.abort()
 		document.body?.classList.remove("btr-gamedetails")
 	})
 

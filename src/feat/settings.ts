@@ -130,6 +130,22 @@ export const DEFAULT_SETTINGS = {
 		liveStats: { value: true },
 		yourPlaytime: { value: true },
 		totalSpent: { value: true },
+		// Server List Modifications and its parts, then What Am I Joining.
+		serverList: { value: true },
+		privateServerGrid: { value: false },
+		pinPrivateServers: { value: true },
+		serverUptime: { value: true },
+		serverVersion: { value: true },
+		fullServerId: { value: true },
+		fullServerIndicators: { value: true },
+		serverPerformance: { value: true },
+		miscIndicators: { value: true },
+		serverAddress: { value: false },
+		// Private server ids pinned to the top of the list, as a JSON list.
+		pinnedPrivateServers: { value: "", hidden: true },
+		whatAmIJoining: { value: true },
+		joiningAlwaysLookUp: { value: true },
+		joiningCloseOnBackground: { value: true },
 	},
 	transactions: {
 		totalSpent: { value: true },

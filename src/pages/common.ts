@@ -19,6 +19,7 @@ import { watchActivityWarning } from "@/feat/activity/warning"
 import { watchUnfriendAlerts } from "@/feat/unfriendToast"
 import { watchWhatsNew } from "@/feat/whatsNew"
 import { startChatSearch } from "@/feat/chatSearch"
+import { initWhatAmIJoining } from "@/feat/servers/whatAmIJoining"
 import { AssetCache } from "@/rbx/AssetCache"
 import { AssetType } from "@/rbx/Constants"
 import { RobloxApi } from "@/rbx/RobloxApi"
@@ -1216,6 +1217,10 @@ pageInit.www = () => {
 
 	initReactFriends()
 	initReactRobuxToCash()
+
+	if (SETTINGS.get("gamedetails.whatAmIJoining")) {
+		initWhatAmIJoining()
+	}
 
 	initAngularTemplates()
 

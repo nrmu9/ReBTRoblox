@@ -2256,3 +2256,72 @@ html
 .btr-unfriend-more {
 	padding: 4px 8px;
 }
+
+/* What Am I Joining */
+
+.btr-joining {
+	width: 100%;
+	text-align: left;
+}
+
+.btr-joining-card {
+	padding: 12px;
+}
+
+.btr-joining-icon {
+	flex: none;
+	width: 48px;
+	height: 48px;
+	object-fit: cover;
+}
+
+.btr-joining-rows {
+	margin: 0;
+}
+
+.btr-joining-rows:empty {
+	display: none;
+}
+
+.btr-joining-row {
+	display: flex;
+	gap: 12px;
+	min-width: 0;
+}
+
+.btr-joining-row dt {
+	flex: none;
+	width: 96px;
+	margin: 0;
+	font-weight: inherit;
+}
+
+.btr-joining-row dd {
+	flex: 1;
+	min-width: 0;
+	margin: 0;
+	overflow-wrap: anywhere;
+}
+
+.btr-joining-alert dd {
+	color: var(--color-content-system-alert, currentColor);
+}
+
+/* The server ID stays covered until pointed at. */
+.btr-joining-spoiler {
+	border-radius: 2px;
+	background: currentColor;
+	transition: background-color 0.2s ease;
+}
+
+.btr-joining-spoiler:hover {
+	background: transparent;
+}
+
+.btr-joining-dialog {
+	width: min(400px, 100%);
+}
+
+.btr-joining-dialog:focus {
+	outline: none;
+}

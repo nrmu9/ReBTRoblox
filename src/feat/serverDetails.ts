@@ -3,7 +3,8 @@ import { IS_BACKGROUND_PAGE } from "@/core/env"
 import { backgroundScript, contentScript } from "@/core/messaging"
 import { btrLocalStorage } from "@/core/storage"
 import { asRobloxClient, clearClientAgent, CLIENT_USER_AGENT } from "@/core/netRules"
-import type { ServerAddress, ServerDetails, ServerLocation } from "@/core/messages"
+import type { JoinLookup, ServerAddress, ServerDetails, ServerLocation } from "@/core/messages"
+import { joinAddress, parseJoinInfo } from "@/feat/servers/format"
 
 /** Where a server's address comes from, as Roblox's client asks for it. */
 const JOIN_GAME_INSTANCE = "https://gamejoin.roblox.com/v1/join-game-instance"
@@ -2033,62 +2034,103 @@ const awsRegions = {
 	},
 }
 
+/** Roblox's join service, where each kind of join What Am I Joining asks about goes. */
+const JOIN_SERVICE = "https://gamejoin.roblox.com/v1"
+
+/**
+ * Asks Roblox's join service, as its client, and reads the server out of the
+ * answer. One request, and one more only if Roblox asked us to slow down.
+ */
+const askJoinService = async (url: string, body: object): Promise<ServerAddress> => {
+	const request = () =>
+		fetch(url, {
+			method: "POST",
+			credentials: "include",
+			headers: {
+				"Content-Type": "application/json",
+				"User-Agent": CLIENT_USER_AGENT,
+			},
+			body: JSON.stringify(body),
+		})
+
+	let json
+
+	// Without an answer the page would wait on this server for good.
+	try {
+		json = await asRobloxClient(async () => {
+			let res = await request()
+
+			if (res.status === 429) {
+				await delay(1000)
+				res = await request()
+			}
+
+			return res.json()
+		})
+	} catch {
+		return { success: false, status: null }
+	}
+
+	const address = joinAddress(json?.joinScript)
+	const info = parseJoinInfo(json?.joinScript)
+
+	if (address) {
+		return info ? { success: true, address, info } : { success: true, address }
+	}
+
+	return {
+		success: false,
+		status: typeof json?.status === "number" ? json.status : null,
+		message: typeof json?.message === "string" ? json.message : null,
+	}
+}
+
+const joinLookupRequest = (lookup: JoinLookup): [url: string, body: object] => {
+	switch (lookup.kind) {
+		case "private":
+			return [
+				`${JOIN_SERVICE}/join-private-game`,
+				{
+					placeId: lookup.placeId,
+					accessCode: lookup.accessCode ?? undefined,
+					linkCode: lookup.linkCode ?? undefined,
+				},
+			]
+		case "follow":
+			return [`${JOIN_SERVICE}/play-with-user`, { userIdToFollow: lookup.userId }]
+		case "game":
+			return [`${JOIN_SERVICE}/join-game`, { placeId: lookup.placeId }]
+	}
+}
+
 if (IS_BACKGROUND_PAGE) {
 	clearClientAgent()
 
 	contentScript.listenAll({
 		// Roblox only answers a server lookup made as its client.
 		async getServerAddress(info, respond) {
-			const request = () =>
-				fetch(JOIN_GAME_INSTANCE, {
-					method: "POST",
-					credentials: "include",
-					headers: {
-						"Content-Type": "application/json",
-						"User-Agent": CLIENT_USER_AGENT,
-					},
-					body: JSON.stringify({ placeId: info.placeId, gameId: info.jobId }),
-				})
+			respond(await askJoinService(JOIN_GAME_INSTANCE, { placeId: info.placeId, gameId: info.jobId }))
+		},
 
-			let json
-
-			// Without an answer the page would wait on this server for good.
-			try {
-				json = await asRobloxClient(async () => {
-					let res = await request()
-
-					if (res.status === 429) {
-						await delay(1000)
-						res = await request()
-					}
-
-					return res.json()
-				})
-			} catch {
-				respond({ success: false, status: null })
-				return
-			}
-
-			const address = json?.joinScript?.UdmuxEndpoints?.[0]?.Address ?? json?.joinScript?.MachineAddress
-
-			if (address) {
-				respond({
-					success: true,
-					address: address,
-				})
-			} else {
-				respond({
-					success: false,
-					status: json?.status ?? null,
-				})
-			}
+		async getJoinInfo(lookup, respond) {
+			respond(await askJoinService(...joinLookupRequest(lookup)))
 		},
 	})
 }
 
 const gettingServerDetails: Record<string, Promise<ServerDetails>> = {}
 
-const resolveServerDetails = (details: ServerAddress): ServerDetails => {
+/** The answers are kept per server under this key. V3 added what the join answer says besides the address. */
+const cacheKey = (jobId: string) => `serverDetailsV3-${jobId}`
+
+/** How long a lookup is kept: a server stays where it is, a refusal may change soon. */
+const CACHE_FOUND = 60 * 60e3
+const CACHE_REFUSED = 15e3
+
+/** Waits this long for the background, which can stop before it answers. */
+const ANSWER_TIMEOUT = 20e3
+
+const locateServer = (details: ServerAddress): ServerDetails => {
 	if (!details.success) {
 		switch (details.status) {
 			case 22:
@@ -2158,6 +2200,47 @@ const resolveServerDetails = (details: ServerAddress): ServerDetails => {
 	}
 }
 
+const resolveServerDetails = (details: ServerAddress): ServerDetails =>
+	details.success
+		? { ...locateServer(details), ...(details.info ? { info: details.info } : {}) }
+		: { ...locateServer(details), message: details.message ?? null }
+
+const cacheAnswer = (jobId: string, details: ServerAddress) =>
+	btrLocalStorage.setItem(cacheKey(jobId), details, {
+		expires: Date.now() + (details.success ? CACHE_FOUND : CACHE_REFUSED),
+	})
+
+/** A server as it was last looked up, without asking again, or null. */
+export const getCachedServerDetails = (jobId: string): ServerDetails | null => {
+	const cached = btrLocalStorage.getItem<ServerAddress>(cacheKey(jobId))
+	return cached ? resolveServerDetails(cached) : null
+}
+
+/**
+ * Asks Roblox where a private server, a followed user or a new match would
+ * put you, as its client does when it joins. The server found is kept like
+ * any other lookup, so the server list can show it without asking again.
+ */
+export const lookUpJoin = (lookup: JoinLookup): Promise<ServerDetails> =>
+	new Promise((resolve) => {
+		const timeout = setTimeout(
+			() => resolve(resolveServerDetails({ success: false, status: null })),
+			ANSWER_TIMEOUT,
+		)
+
+		backgroundScript.send("getJoinInfo", lookup, (answer) => {
+			clearTimeout(timeout)
+			const details: ServerAddress = answer ?? { success: false, status: null }
+			const jobId = details.success ? details.info?.jobId : null
+
+			if (jobId) {
+				cacheAnswer(jobId, details)
+			}
+
+			resolve(resolveServerDetails(details))
+		})
+	})
+
 /** A server's region, written the way the server cards write it: states for the US. */
 export const regionLabel = (location: ServerLocation | null | undefined): string =>
 	location
@@ -2166,7 +2249,7 @@ export const regionLabel = (location: ServerLocation | null | undefined): string
 
 /** A server's location if it has been looked up already, without asking again. */
 export const getCachedServerLocation = (jobId: string): ServerLocation | null => {
-	const cached = btrLocalStorage.getItem<ServerAddress>(`serverDetailsV2-${jobId}`)
+	const cached = btrLocalStorage.getItem<ServerAddress>(cacheKey(jobId))
 	return cached ? (resolveServerDetails(cached).location ?? null) : null
 }
 
@@ -2175,7 +2258,7 @@ export const getServerDetails = (
 	jobId: string,
 	callback: (details: ServerDetails) => void,
 ) => {
-	const cached = btrLocalStorage.getItem<ServerAddress>(`serverDetailsV2-${jobId}`)
+	const cached = btrLocalStorage.getItem<ServerAddress>(cacheKey(jobId))
 
 	if (cached) {
 		callback(resolveServerDetails(cached))
@@ -2197,7 +2280,7 @@ export const getServerDetails = (
 
 			// The background can stop before it answers, which drops the reply.
 			// Not cached, so the next look asks again.
-			const timeout = setTimeout(() => finish({ success: false, status: null }), 20e3)
+			const timeout = setTimeout(() => finish({ success: false, status: null }), ANSWER_TIMEOUT)
 
 			backgroundScript.send("getServerAddress", { placeId, jobId }, (details) => {
 				if (!details) {
@@ -2205,10 +2288,7 @@ export const getServerDetails = (
 					return
 				}
 
-				btrLocalStorage.setItem(`serverDetailsV2-${jobId}`, details, {
-					expires: Date.now() + (details.success ? 60 * 60e3 : 15e3),
-				})
-
+				cacheAnswer(jobId, details)
 				finish(details)
 			})
 		})
