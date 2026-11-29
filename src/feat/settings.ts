@@ -104,6 +104,9 @@ export const DEFAULT_SETTINGS = {
 		fullRangeBodyColors: { value: true },
 		adjustAccessories: { value: true },
 		ignoreR6Warning: { value: false },
+		inventorySearch: { value: true },
+		stickyPreview: { value: true },
+		quickOutfits: { value: true },
 	},
 	catalog: {
 		enabled: { value: true },
@@ -239,6 +242,9 @@ export const DEFAULT_SETTINGS = {
 		pinnedFriendIds: { value: "", hidden: true, private: true },
 		profileNotes: { value: true },
 		bannedProfiles: { value: true },
+		wearingGroups: { value: true },
+		avatarDownload: { value: true },
+		outfitsViewer: { value: true },
 	},
 }
 

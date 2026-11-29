@@ -1051,3 +1051,24 @@ html body .btr-badges-container.btr-badges-grid .badge-row .badge-stats-containe
 	text-decoration: underline;
 	cursor: pointer;
 }
+
+/* Quick outfits, beside Play */
+
+#game-details-play-button-container:has(> .btr-play-outfits) {
+	display: flex;
+	flex-direction: row;
+	flex-wrap: nowrap;
+	align-items: stretch;
+}
+
+#game-details-play-button-container:has(> .btr-play-outfits) > [data-testid="play-button"] {
+	flex: 1 1 auto;
+	min-width: 0;
+}
+
+.btr-play-outfits {
+	flex: none;
+	width: 48px;
+	height: auto;
+	margin-left: 8px;
+}

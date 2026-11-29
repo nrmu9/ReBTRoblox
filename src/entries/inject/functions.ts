@@ -17,6 +17,7 @@ import { bookmarksFunctions } from "@/entries/inject/bookmarks"
 import { quickPlayFunctions } from "@/entries/inject/quickPlay"
 import { pinnedFriendsFunctions } from "@/entries/inject/pinnedFriends"
 import { privateServerCreatedFunctions } from "@/entries/inject/privateServerCreated"
+import { avatarSearchFunctions } from "@/entries/inject/avatarSearch"
 
 export type InjectedTable = Record<string, (...args: any[]) => unknown>
 
@@ -38,6 +39,7 @@ export const injectedFunctions = {
 	...quickPlayFunctions,
 	...pinnedFriendsFunctions,
 	...privateServerCreatedFunctions,
+	...avatarSearchFunctions,
 }
 
 export type InjectedFunctions = typeof injectedFunctions

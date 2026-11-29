@@ -299,7 +299,7 @@ export const updateFriends = (me: number): Promise<Friend[]> => {
 	return friendsUpdate
 }
 
-export type ThumbType = "AvatarHeadShot" | "GameIcon" | "Asset" | "BundleThumbnail"
+export type ThumbType = "AvatarHeadShot" | "GameIcon" | "Asset" | "BundleThumbnail" | "Outfit"
 
 interface ThumbJob {
 	type: ThumbType

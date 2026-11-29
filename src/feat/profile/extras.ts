@@ -10,6 +10,9 @@ import { initRequestCards } from "@/feat/profile/friendRequestCards"
 import { initRequestFilters } from "@/feat/profile/friendRequestFilters"
 import { addPinMenuItem } from "@/feat/profile/pinnedFriends"
 import { initProfileNotes } from "@/feat/profile/profileNotes"
+import { addAvatarDownload } from "@/feat/profile/avatarDownload"
+import { addOutfitsViewer } from "@/feat/profile/outfitsViewer"
+import { initWearingGroups } from "@/feat/profile/wearingGroups"
 
 export const initProfileExtras = (me: number, userId: number, signal: AbortSignal): void => {
 	const own = me === userId
@@ -37,6 +40,18 @@ export const initProfileExtras = (me: number, userId: number, signal: AbortSigna
 
 	if (!own && SETTINGS.get("profile.profileNotes")) {
 		void initProfileNotes(userId, signal)
+	}
+
+	if (SETTINGS.get("profile.wearingGroups")) {
+		initWearingGroups(userId, signal)
+	}
+
+	if (SETTINGS.get("profile.avatarDownload")) {
+		addAvatarDownload(userId, signal)
+	}
+
+	if (SETTINGS.get("profile.outfitsViewer")) {
+		addOutfitsViewer(userId, signal)
 	}
 }
 

@@ -322,3 +322,153 @@ html body .btr-color-selector input {
 		background: var(--btr-adjust-hover);
 	}
 }
+
+/* Inventory search, above the editor's breadcrumb */
+
+.btr-inventory-search {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	margin-bottom: 12px;
+}
+
+.btr-inventory-bar,
+.btr-inventory-filters {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+
+	/* Roblox sizes its input fields by their content box. */
+	input.form-control.input-field,
+	select.input-field.rbx-select {
+		box-sizing: border-box;
+		height: 40px;
+		margin: 0;
+	}
+}
+
+.btr-inventory-filters[hidden] {
+	display: none;
+}
+
+.btr-inventory-input {
+	position: relative;
+	flex: 1 1 auto;
+	min-width: 0;
+
+	input.btr-inventory-text {
+		width: 100%;
+		padding-left: 36px;
+	}
+}
+
+.btr-inventory-input-icon {
+	position: absolute;
+	top: 50%;
+	left: 10px;
+	width: 20px;
+	height: 20px;
+	transform: translateY(-50%);
+	color: color-mix(in srgb, currentColor 60%, transparent);
+	pointer-events: none;
+}
+
+/* Filled like Roblox's own search field beside them. */
+.btr-inventory-search select.input-field.rbx-select {
+	background-color: var(--color-shift-200);
+	border-color: var(--color-stroke-default);
+}
+
+.btr-inventory-search .rbx-select-group {
+	flex: 0 0 auto;
+	width: auto;
+	margin: 0;
+
+	select {
+		padding-right: 30px;
+	}
+}
+
+.btr-inventory-filters .rbx-select-group {
+	flex: 1 1 0;
+	min-width: 0;
+
+	select {
+		width: 100%;
+	}
+}
+
+.btr-inventory-filters input.btr-inventory-creator {
+	flex: 1 1 0;
+	min-width: 0;
+}
+
+.btr-inventory-filters-toggle {
+	flex: none;
+	height: 40px;
+
+	&.btr-inventory-filters-on {
+		box-shadow: inset 0 0 0 1px currentColor;
+	}
+}
+
+/* While searching, the results take the place of the open category. */
+.btr-inventory-active {
+	> .tab-pane,
+	> div:has(> .breadcrumb-container) {
+		display: none !important;
+	}
+}
+
+.btr-inventory-results[hidden],
+.btr-inventory-empty[hidden],
+.btr-inventory-card .item-card-equipped[hidden] {
+	display: none;
+}
+
+.btr-inventory-status {
+	display: flex;
+	align-items: baseline;
+	gap: 12px;
+	min-height: 20px;
+	margin-bottom: 8px;
+}
+
+.btr-inventory-clear {
+	cursor: pointer;
+	color: inherit;
+	text-decoration: underline;
+}
+
+.btr-inventory-card .item-card-container {
+	cursor: pointer;
+}
+
+.btr-inventory-more {
+	height: 1px;
+}
+
+/* Sticky avatar preview, so it stays in view while scrolling the items */
+
+.btr-sticky-avatar #avatar-react-container > div:not([role="status"]):has(> .left-wrapper-placeholder) {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-start;
+
+	> .avatar-editor-header {
+		flex: 0 0 100%;
+	}
+
+	> .left-wrapper-placeholder {
+		position: sticky;
+		top: 56px;
+		z-index: 1;
+		float: none;
+	}
+
+	> .right-panel {
+		float: none;
+		flex: 1 1 0;
+		min-width: 0;
+	}
+}

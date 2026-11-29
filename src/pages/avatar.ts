@@ -4,6 +4,7 @@ import { pageInit } from "@/core/page"
 import { SETTINGS } from "@/feat/settings"
 import { RobloxApi } from "@/rbx/RobloxApi"
 import { initAdjustAccessories } from "@/feat/adjustAccessories"
+import { initInventorySearch } from "@/feat/avatar/inventorySearch"
 
 pageInit.avatar = () => {
 	if (!SETTINGS.get("avatar.enabled")) {
@@ -83,5 +84,15 @@ pageInit.avatar = () => {
 				html`<hr style="margin-top:40px;margin-bottom:30px;" />`,
 			)
 		})
+	}
+
+	if (SETTINGS.get("avatar.inventorySearch")) {
+		injectScript.call("avatarSearch")
+		// The editor is a page of its own, so nothing has to stop this.
+		initInventorySearch(new AbortController().signal)
+	}
+
+	if (SETTINGS.get("avatar.stickyPreview")) {
+		document.documentElement.classList.add("btr-sticky-avatar")
 	}
 }

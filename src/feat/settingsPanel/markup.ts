@@ -422,6 +422,24 @@ export const settingsMarkup = () =>
 							require="true"
 							desc="Shows what's still public about a banned account, where Roblox shows an error"
 						></toggle>
+						<toggle
+							label="Group Currently Wearing"
+							path="wearingGroups"
+							require="true"
+							desc="Sorts the items someone is wearing under Accessories, Clothing, Body, Animations and Emotes"
+						></toggle>
+						<toggle
+							label="Download Avatar"
+							path="avatarDownload"
+							require="true"
+							desc="Adds Download avatar to the ... menu on profiles, which saves their full body picture as a PNG with a clear background"
+						></toggle>
+						<toggle
+							label="View Outfits"
+							path="outfitsViewer"
+							require="true"
+							desc="Adds View outfits to the ... menu on profiles, which shows someone's saved outfits and what is in each"
+						></toggle>
 					</page>
 
 					<page name="activity" label="Activity" icon="clock" path="profile">
@@ -1003,6 +1021,22 @@ export const settingsMarkup = () =>
 							label="Skip R6 Switch Warning"
 							path="ignoreR6Warning"
 							desc="Switches to R6 without asking first"
+						></toggle>
+						<toggle
+							label="Search and Filters"
+							path="inventorySearch"
+							desc="Adds a search bar to the avatar editor that finds your items across every category, with filters for type, creator, limiteds, UGC and off sale items, and sorting"
+						></toggle>
+						<toggle
+							label="Sticky Avatar Preview"
+							path="stickyPreview"
+							desc="Keeps your avatar in view while you scroll through your items"
+						></toggle>
+						<toggle
+							label="Quick Outfits"
+							path="quickOutfits"
+							require="true"
+							desc="Adds a button beside Play on game pages to change into one of your saved outfits before you join. You can undo it right after"
 						></toggle>
 					</page>
 

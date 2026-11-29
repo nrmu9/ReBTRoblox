@@ -2757,3 +2757,127 @@ a:hover .btr-qp,
 		padding-right: 20px;
 	}
 }
+
+/* Outfit dialogs (profile outfits and game page quick outfits) and the avatar toast */
+
+.btr-outfit-dialog {
+	display: flex;
+	flex-direction: column;
+	max-height: calc(100vh - 48px);
+
+	&:focus {
+		outline: none;
+	}
+
+	> div:last-child {
+		min-height: 0;
+	}
+}
+
+.btr-outfit-dialog-head {
+	min-height: 40px;
+	padding-right: 40px;
+}
+
+.btr-outfit-dialog-back {
+	flex: none;
+	margin-left: -8px;
+	color: inherit;
+
+	&[hidden] {
+		display: none;
+	}
+}
+
+.btr-outfit-dialog-body {
+	min-height: 0;
+	overflow-y: auto;
+	margin-right: -12px;
+	padding-right: 12px;
+}
+
+.btr-outfit-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(116px, 1fr));
+	gap: 16px 12px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.btr-outfit-card {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	width: 100%;
+	padding: 0;
+	border: none;
+	background: none;
+	color: inherit;
+	text-align: left;
+	cursor: pointer;
+
+	&:any-link {
+		color: inherit;
+		text-decoration: none;
+	}
+
+	&:hover .btr-outfit-thumb img {
+		transform: scale(1.04);
+	}
+
+	&:hover .btr-outfit-name {
+		text-decoration: underline;
+	}
+}
+
+.btr-outfit-thumb {
+	display: block;
+	overflow: hidden;
+	aspect-ratio: 1;
+
+	img {
+		display: block;
+		width: 100%;
+		height: 100%;
+		transition: transform 150ms ease-out;
+	}
+
+	img:not([src]) {
+		visibility: hidden;
+	}
+}
+
+.btr-outfit-name {
+	display: block;
+	max-width: 100%;
+}
+
+.btr-avatar-toast {
+	max-width: min(420px, calc(100vw - 48px));
+	padding: 8px 8px 8px 16px;
+	animation: btr-whatsnew-in 200ms cubic-bezier(0.2, 0, 0, 1);
+
+	@media (prefers-reduced-motion: reduce) {
+		animation: none;
+	}
+
+	.btr-avatar-toast-text {
+		flex: 1;
+		min-width: 0;
+	}
+
+	.btr-avatar-toast-action[hidden] {
+		display: none;
+	}
+
+	.btr-avatar-toast-close {
+		flex: none;
+		color: inherit;
+	}
+}
+
+.foundation-web-dialog-content.btr-outfit-dialog {
+	width: min(640px, calc(100vw - 32px));
+	max-width: none;
+}

@@ -276,6 +276,8 @@ export interface PageEvents {
 	robuxPostAnswer: [requestId: string, status: number, json: string]
 	purchaseClosed: [token: number, kind: string, id: string, price: number]
 	privateServerCreated: [vipServerId: number]
+	avatarSearchWorn: [assetIds: number[]]
+	avatarSearchClickFailed: [itemId: number]
 }
 
 export type FromPage<T extends unknown[]> = { [I in keyof T]: unknown }
