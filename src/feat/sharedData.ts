@@ -54,12 +54,23 @@ export const SHARED_DATA = {
 				this.payloadScript = null
 			}
 
-			const details = chrome.runtime.getManifest().content_scripts![0]
+			// Wherever content.js runs, so the settings are there first. Firefox
+			// gives the manifest's script paths back in its own form, not as written.
+			const entries = (chrome.runtime.getManifest().content_scripts ?? []).filter((entry) =>
+				entry.js?.some((file) => file.endsWith("js/content.js")),
+			)
+
+			if (!entries.length) {
+				console.error("[btr] no content script entry to give the settings to")
+				return
+			}
+
+			const details = entries[0]
 
 			;(browser as unknown as FirefoxBrowser).contentScripts
 				.register({
-					matches: details.matches,
-					excludeMatches: details.exclude_matches,
+					matches: [...new Set(entries.flatMap((entry) => entry.matches ?? []))],
+					excludeMatches: [...new Set(entries.flatMap((entry) => entry.exclude_matches ?? []))],
 					js: [
 						{
 							code: `const SHARED_DATA_PAYLOAD = ${dataString}; window.ReBTRoblox?.SHARED_DATA?.payloadPromise?.$resolve()`,
