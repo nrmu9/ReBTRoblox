@@ -2237,10 +2237,13 @@ html
 	width: 100%;
 }
 
+/* Inline, so the amount shares the sentence's baseline; a flex box takes it from the icon. */
 .btr-robux-after-amount {
-	display: inline-flex;
-	align-items: center;
 	margin-left: 0.25em;
+}
+
+.btr-robux-after-amount > .icon {
+	vertical-align: -3px;
 }
 
 .btr-send-robux-dialog {
