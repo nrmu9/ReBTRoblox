@@ -1,0 +1,383 @@
+/* Total Spent and Spending Breakdown, on the transactions page. */
+
+/* Amounts: Roblox's icon and the number, as in the summary table. */
+.btr-spend-robux {
+	display: inline-flex;
+	align-items: center;
+	white-space: nowrap;
+}
+
+.btr-spend-robux .icon-robux-16x16 {
+	margin: 0 2px 0 0;
+}
+
+/* Total Spent button, at the end of the filters, level with them. */
+.dropdown-container .btr-total-spent {
+	align-self: flex-end;
+	margin-left: auto;
+	height: 38px;
+}
+
+/* Dialogs */
+
+.btr-spend-dialog {
+	max-height: calc(100vh - 48px);
+	overflow-y: auto;
+}
+
+.btr-spend-stats {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 12px;
+}
+
+.btr-spend-stat-value .icon-robux-16x16 {
+	transform: scale(1.25);
+	margin-right: 6px;
+}
+
+.btr-spend-rows,
+.btr-spend-purchases {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.btr-spend-row,
+.btr-spend-purchase {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 8px 0;
+	border-bottom: 1px solid color-mix(in srgb, currentColor 12%, transparent);
+}
+
+.btr-spend-row:last-child,
+.btr-spend-purchase:last-child {
+	border-bottom: 0;
+}
+
+.btr-spend-row-label,
+.btr-spend-purchase-text {
+	flex: 1;
+	min-width: 0;
+}
+
+.btr-spend-purchase-text {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+}
+
+.btr-spend-purchase-text > *,
+.btr-spend-row-label {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.btr-spend-row-amount {
+	min-width: 90px;
+	text-align: right;
+}
+
+.btr-spend-purchases-total {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+}
+
+.btr-spend-purchase-link,
+.btr-spending-link {
+	color: inherit;
+}
+
+.btr-spend-purchase-link:hover,
+.btr-spending-link:hover {
+	text-decoration: underline;
+}
+
+/* Under its list, centred: Roblox's button styles would put it inline. */
+.btr-spending-list .btr-spend-more,
+.btr-spend-dialog .btr-spend-more {
+	align-self: center;
+	margin: 8px auto 0;
+	display: block;
+}
+
+.btr-spend-more[hidden] {
+	display: none;
+}
+
+/* Spending Breakdown, under the summary table */
+
+.btr-spending {
+	margin-top: 24px;
+}
+
+.btr-spending-head {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 12px;
+	padding: 5px;
+}
+
+.btr-spending-title {
+	flex: 1;
+	margin: 0;
+	padding: 0;
+	font-size: 20px;
+	font-weight: 700;
+}
+
+.btr-spending-controls,
+.btr-spending-years,
+.btr-spending-modes {
+	display: flex;
+	align-items: center;
+}
+
+.btr-spending-controls {
+	gap: 16px;
+}
+
+.btr-spending-years[hidden] {
+	display: none;
+}
+
+.btr-spending-modes {
+	padding: 2px;
+	border-radius: 8px;
+	background: color-mix(in srgb, currentColor 8%, transparent);
+}
+
+.btr-spending-mode,
+.btr-spending-step,
+.btr-spending-bar {
+	border: 0;
+	background: none;
+	color: inherit;
+	font: inherit;
+	cursor: pointer;
+}
+
+.btr-spending-mode {
+	padding: 5px 12px;
+	border-radius: 6px;
+	font-size: 14px;
+	font-weight: 500;
+}
+
+.btr-spending-mode[aria-pressed="true"] {
+	background: color-mix(in srgb, currentColor 14%, transparent);
+}
+
+.btr-spending-step {
+	display: flex;
+	padding: 6px;
+	border-radius: 8px;
+}
+
+.btr-spending-step:hover:not(:disabled) {
+	background: color-mix(in srgb, currentColor 8%, transparent);
+}
+
+.btr-spending-step:disabled {
+	cursor: default;
+	opacity: 0.35;
+}
+
+.btr-spending-year {
+	min-width: 44px;
+	text-align: center;
+	font-weight: 500;
+}
+
+.btr-spending-note {
+	margin: 4px 5px 0;
+	font-size: 14px;
+}
+
+.btr-spending-note[hidden] {
+	display: none;
+}
+
+/* The bars: each a button, its value above, its label below. */
+.btr-spending-chart {
+	display: flex;
+	align-items: stretch;
+	gap: 6px;
+	height: 190px;
+	margin-top: 12px;
+	padding: 0 5px;
+	border-bottom: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+}
+
+.btr-spending-bar {
+	flex: 1 1 0;
+	min-width: 0;
+	max-width: 96px;
+	display: flex;
+	flex-direction: column;
+	align-items: stretch;
+	gap: 4px;
+	padding: 0 0 6px;
+	border-radius: 6px 6px 0 0;
+}
+
+/* Years are few, so they get wider bars, centred. */
+.btr-spending-chart[data-mode="year"] {
+	justify-content: center;
+}
+
+.btr-spending-chart[data-mode="year"] .btr-spending-bar {
+	max-width: 140px;
+}
+
+.btr-spending-bar-value,
+.btr-spending-bar-label {
+	font-size: 12px;
+	line-height: 14px;
+	text-align: center;
+	white-space: nowrap;
+}
+
+.btr-spending-bar-value {
+	min-height: 14px;
+	color: color-mix(in srgb, currentColor 70%, transparent);
+}
+
+.btr-spending-bar-track {
+	flex: 1;
+	display: flex;
+	align-items: flex-end;
+}
+
+.btr-spending-bar-fill {
+	width: 100%;
+	min-height: 2px;
+	border-radius: 4px 4px 0 0;
+	background: color-mix(in srgb, currentColor 38%, transparent);
+	transition: background-color 0.1s;
+}
+
+.btr-spending-bar:hover .btr-spending-bar-fill {
+	background: color-mix(in srgb, currentColor 58%, transparent);
+}
+
+.btr-spending-bar.btr-selected .btr-spending-bar-fill {
+	background: color-mix(in srgb, currentColor 85%, transparent);
+}
+
+.btr-spending-bar.btr-dimmed:not(:hover) .btr-spending-bar-fill {
+	background: color-mix(in srgb, currentColor 18%, transparent);
+}
+
+.btr-spending-bar.btr-selected .btr-spending-bar-label {
+	font-weight: 700;
+}
+
+.btr-spending-caption {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	padding: 12px 5px 0;
+}
+
+.btr-spending-caption-text {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	font-weight: 500;
+}
+
+.btr-spending-clear {
+	font-size: 14px;
+}
+
+.btr-spending-clear[hidden] {
+	display: none;
+}
+
+/* The lists, side by side where there is room, as tables like the summary. */
+.btr-spending-lists {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+	gap: 24px;
+	margin-top: 12px;
+}
+
+.btr-spending-list {
+	min-width: 0;
+}
+
+.btr-spending-table {
+	margin-bottom: 0;
+	table-layout: fixed;
+}
+
+.btr-spending-table th.amount,
+.btr-spending-table td.amount {
+	width: 110px;
+}
+
+.btr-spending-table td {
+	vertical-align: middle;
+}
+
+.btr-spending-name {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+}
+
+/* A placeholder until the thumbnail comes, and if it never does. */
+.btr-spending-icon {
+	flex: none;
+	width: 36px;
+	height: 36px;
+	overflow: hidden;
+	border-radius: 8px;
+	background: color-mix(in srgb, currentColor 8%, transparent);
+}
+
+.btr-spending-icon img {
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+
+.btr-spending-icon img:not([src]) {
+	display: none;
+}
+
+.btr-spending-icon.btr-round {
+	border-radius: 50%;
+}
+
+.btr-spending-name-text {
+	display: flex;
+	flex: 1;
+	min-width: 0;
+	flex-direction: column;
+}
+
+.btr-spending-name-line {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.btr-spending-count {
+	font-size: 12px;
+}
+
+/* Sized like the summary's own View all. */
+.btr-spending-table .btr-spending-view {
+	flex: none;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	font-size: 12px;
+}

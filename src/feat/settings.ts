@@ -127,6 +127,11 @@ export const DEFAULT_SETTINGS = {
 		exactCounts: { value: true },
 		liveStats: { value: true },
 		yourPlaytime: { value: true },
+		totalSpent: { value: true },
+	},
+	transactions: {
+		totalSpent: { value: true },
+		spendingBreakdown: { value: true },
 	},
 	groups: {
 		enabled: { value: true },

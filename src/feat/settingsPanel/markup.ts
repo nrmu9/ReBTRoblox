@@ -472,6 +472,11 @@ export const settingsMarkup = () =>
 							desc="Shows how long you've played a game and which servers you were in recently"
 						></toggle>
 						<toggle
+							label="Total Spent on Experience"
+							path="totalSpent"
+							desc="Shows how many Robux you've spent in a game. Your transactions are read in the background and kept on this device, so it can take a few minutes after installing"
+						></toggle>
+						<toggle
 							label="Paged Server List"
 							path="addServerPager"
 							desc="Splits the server list into pages"
@@ -510,6 +515,21 @@ export const settingsMarkup = () =>
 							label="Compact Badge Stats"
 							path="compactBadgeStats"
 							desc="Shows badge stats in less space"
+						></toggle>
+					</page>
+
+					<page name="transactions" label="Transactions" icon="robux" path="transactions">
+						<toggle
+							label="Total Spent"
+							path="totalSpent"
+							require="true"
+							desc="Adds a button to the transactions page showing all the Robux and money you've spent, from your transaction history"
+						></toggle>
+						<toggle
+							label="Spending Breakdown"
+							path="spendingBreakdown"
+							require="true"
+							desc="Shows the Robux you've spent over time, and on each creator and experience, on the transactions page. Click a month or year to see only that time, or View purchases to see what you bought"
 						></toggle>
 					</page>
 

@@ -23,6 +23,8 @@ import type { CheckTimes } from "@/feat/activity/schedule"
 import type { Meta, Worn } from "@/feat/adjustAccessories"
 import type { ErrorReport } from "@/feat/errorLog"
 import type { RateOption } from "@/feat/robuxToCash"
+import type { GroupTotal, SpendRecord, Total } from "@/feat/spending/data"
+import type { SpendingSummary } from "@/feat/spending/scan"
 import type { InjectedFunctions } from "@/entries/inject/functions"
 
 /** Nothing: a message with no data, or no answer. */
@@ -118,6 +120,29 @@ export interface BackgroundMessages {
 	activityRefresh: { data: number; answer: Nothing }
 	activityForceCheck: { data: ForceTarget; answer: ForceResult }
 	activityChecks: { data: number; answer: CheckTimes }
+
+	/** The spending scan, by the signed in user's id. These answer null when the database fails. */
+	spendingRefresh: { data: number; answer: Nothing | null }
+	spendingSummary: { data: number; answer: SpendingSummary | null }
+	spendingGroups: {
+		data: { userId: number; from?: number | undefined; to?: number | undefined }
+		answer: { total: Total; creators: GroupTotal[]; experiences: GroupTotal[] } | null
+	}
+	/** Purchases, newest first, from one creator ("User:1") or experience if given. */
+	spendingPurchases: {
+		data: {
+			userId: number
+			creator?: string | undefined
+			universeId?: number | undefined
+			from?: number | undefined
+			to?: number | undefined
+		}
+		answer: SpendRecord[] | null
+	}
+	spendingGame: {
+		data: { userId: number; universeId: number }
+		answer: (Total & { last: number | null; complete: boolean }) | null
+	}
 
 	/** RobloxApi calls only the background can make, each by its name there. */
 	[call: `RobloxApi.${string}`]: {

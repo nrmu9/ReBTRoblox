@@ -30,6 +30,7 @@ import { getCachedServerLocation, getServerDetails, regionLabel } from "@/feat/s
 import { addPlaytime, addRecentServers, liveCounts, startLiveStats } from "@/feat/gameStats"
 import { waitForRobloxResponse } from "@/feat/robloxResponses"
 import { queryReq } from "@/core/query"
+import { addGameSpent } from "@/feat/spending/gameSpent"
 
 // Roblox rounds the big numbers on this page: visits turn into "1.8M+" and the
 // like counts into "10K+". The votes already carry the real number in their
@@ -350,6 +351,9 @@ const addRegionFilter = () => {
 }
 
 pageInit.gamedetails = () => {
+	let gameSpent: AbortController | null = null
+	onPageReset(() => gameSpent?.abort())
+
 	onPageLoad((placeIdString: string) => {
 		const placeId = Number.parseInt(placeIdString, 10)
 
@@ -368,6 +372,21 @@ pageInit.gamedetails = () => {
 		if (SETTINGS.get("gamedetails.yourPlaytime") && SETTINGS.get("profile.lastSeen")) {
 			void addPlaytime(placeId)
 			void addRecentServers(placeId)
+		}
+
+		if (SETTINGS.get("gamedetails.totalSpent")) {
+			gameSpent?.abort()
+			const { signal } = (gameSpent = new AbortController())
+
+			document.$watch("#game-detail-meta-data", (meta: HTMLElement) => {
+				const universeId = Number(meta.dataset.universeId)
+
+				void loggedInUserPromise.then((userId) => {
+					if (isId(universeId) && userId > 0 && !signal.aborted) {
+						void addGameSpent(userId, universeId, signal)
+					}
+				})
+			})
 		}
 
 		if (SETTINGS.get("gamedetails.serverTools")) {

@@ -51,7 +51,8 @@
 	},
 	"money": {
 		"matches": ["^/transactions"],
-		"css": []
+		"paths": ["/transactions*"],
+		"css": ["money.css"]
 	},
 	"friends": {
 		"matches": ["^/users/(\\d+)/friends", "^/users/friends"],
