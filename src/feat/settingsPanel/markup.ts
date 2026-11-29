@@ -530,6 +530,27 @@ export const settingsMarkup = () =>
 							desc="Shows how many Robux you've spent in a game. Your transactions are read in the background and kept on this device, so it can take a few minutes after installing"
 						></toggle>
 						<toggle
+							label="Experience Version"
+							path="placeVersion"
+							desc="Shows the version a place is on with the game's stats. Useful for developers"
+						></toggle>
+						<toggle
+							label="View Developer Products"
+							path="devProducts"
+							desc="Shows all of a game's developer products in its Store tab"
+						></toggle>
+						<toggle
+							label="Subplaces"
+							path="subplaces"
+							desc="Adds a tab that lists the other places in a game, with a link to each"
+						></toggle>
+						<toggle
+							label="Sorting"
+							path="subplacesSort"
+							require="subplaces"
+							desc="Lets you sort the Subplaces tab by name, date or last update"
+						></toggle>
+						<toggle
 							label="Paged Server List"
 							path="addServerPager"
 							desc="Splits the server list into pages"

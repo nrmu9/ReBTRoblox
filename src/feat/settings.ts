@@ -150,6 +150,10 @@ export const DEFAULT_SETTINGS = {
 		privateGames: { value: true },
 		// Off by default: the background then notes which game a tab was sent away from to an error page.
 		privateGamesRobust: { value: false },
+		devProducts: { value: true },
+		subplaces: { value: true },
+		subplacesSort: { value: true },
+		placeVersion: { value: true },
 	},
 	transactions: {
 		totalSpent: { value: true },

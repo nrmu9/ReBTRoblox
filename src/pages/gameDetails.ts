@@ -34,6 +34,10 @@ import { addGameSpent } from "@/feat/spending/gameSpent"
 import { wantsServerLookups } from "@/feat/servers/format"
 import { initPrivateServers } from "@/feat/servers/privateServers"
 import { watchUnavailableGame } from "@/feat/privateGames/detect"
+import { watch } from "@/core/hook"
+import { addDevProducts } from "@/feat/game/devProducts"
+import { addPlaceVersion } from "@/feat/game/placeVersion"
+import { addSubplaces } from "@/feat/game/subplaces"
 
 // Roblox rounds the big numbers on this page: visits turn into "1.8M+" and the
 // like counts into "10K+". The votes already carry the real number in their
@@ -525,6 +529,39 @@ pageInit.gamedetails = () => {
 	onPageReset(() => {
 		privateServers?.abort()
 		document.body?.classList.remove("btr-gamedetails")
+	})
+
+	// The place's version, all its developer products and its subplaces.
+	let gameExtras: AbortController | null = null
+	onPageReset(() => gameExtras?.abort())
+	onPageLoad((placeIdString: string) => {
+		gameExtras?.abort()
+		const { signal } = (gameExtras = new AbortController())
+		const placeId = Number.parseInt(placeIdString, 10)
+
+		if (SETTINGS.get("gamedetails.placeVersion") && isId(placeId)) {
+			void addPlaceVersion(placeId, signal)
+		}
+
+		watch(
+			"#game-detail-meta-data",
+			(meta) => {
+				const universeId = Number((meta as HTMLElement).dataset.universeId)
+
+				if (!isId(universeId)) {
+					return
+				}
+
+				if (SETTINGS.get("gamedetails.devProducts")) {
+					addDevProducts(universeId, signal)
+				}
+
+				if (SETTINGS.get("gamedetails.subplaces")) {
+					void addSubplaces(universeId, !!SETTINGS.get("gamedetails.subplacesSort"), signal)
+				}
+			},
+			{ signal, once: true },
+		)
 	})
 
 	onPageLoad((placeIdString: string) => {

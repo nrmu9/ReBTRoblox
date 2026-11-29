@@ -408,3 +408,92 @@ html body .btr-universe-box {
 .btr-private-grid > .btr-private-pinned {
 	box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 30%, transparent);
 }
+
+/* All developer products and subplaces */
+
+.btr-store-header {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px 12px;
+}
+
+/* Roblox's clearfix would take a place in the row. */
+.container-header.btr-store-header::before,
+.container-header.btr-store-header::after,
+#horizontal-tabs:has(> .btr-tab)::before,
+#horizontal-tabs:has(> .btr-tab)::after {
+	display: none;
+}
+
+.btr-store-count {
+	margin-left: 4px;
+	font-size: 16px;
+	font-weight: 400;
+}
+
+.btr-store-controls {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.btr-store-controls .btr-store-search {
+	width: 200px;
+}
+
+.btr-store-empty[hidden],
+.btr-store-more[hidden] {
+	display: none;
+}
+
+.btr-store-more {
+	margin-top: 6px;
+}
+
+/* The icon's room is kept while it loads, and when there is none. */
+.btr-dev-product .gear-passes-asset img {
+	aspect-ratio: 1;
+}
+
+.btr-dev-product .gear-passes-asset img:not([src]) {
+	visibility: hidden;
+}
+
+/* Room for a fourth tab beside Roblox's three. */
+#horizontal-tabs:has(> .btr-tab) {
+	display: flex;
+}
+
+#horizontal-tabs:has(> .btr-tab) > .rbx-tab {
+	flex: 1 1 0;
+	width: auto;
+	float: none;
+}
+
+.btr-subplaces-loading {
+	padding: 24px;
+	text-align: center;
+}
+
+.btr-place-cards {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, 150px);
+	justify-content: space-between;
+	gap: 18px 11px;
+}
+
+.btr-place-card {
+	width: 150px;
+	margin: 0;
+}
+
+.btr-place-info > span:not(:empty) + span:not(:empty)::before {
+	content: "·";
+	margin: 0 4px;
+}
+
+.btr-place-card .game-tile-thumb img:not([src]) {
+	visibility: hidden;
+}

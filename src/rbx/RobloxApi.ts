@@ -468,7 +468,20 @@ export const RobloxApi = {
 				},
 			).then((res) => res.json()),
 	},
-	develop: {},
+	develop: {
+		// The published version of each place, at most 50 at once. A POST that
+		// only reads, so it works for any public place.
+		getLatestVersions: (assetIds: number[]) =>
+			xsrfFetch(`https://develop.roblox.com/v1/assets/latest-versions`, {
+				method: "POST",
+				credentials: "include",
+				headers: { "Content-Type": "application/json" },
+				xsrf: true,
+				body: JSON.stringify({ assetIds, versionStatus: "Published" }),
+			})
+				.then((res) => (res.ok ? res.json() : null))
+				.catch(() => null),
+	},
 	economy: {
 		getAssetDetails: cacheResult(10e3, (assetId: AssetId) =>
 			xsrfFetch(`https://economy.roblox.com/v2/assets/${assetId}/details`, {
