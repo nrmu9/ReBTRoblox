@@ -10,6 +10,7 @@ import { groupsFunctions } from "@/entries/inject/groups"
 import { homeFunctions } from "@/entries/inject/home"
 import { navigationFunctions } from "@/entries/inject/navigation"
 import { profileFunctions } from "@/entries/inject/profile"
+import { purchaseFunctions } from "@/entries/inject/purchase"
 import { robuxFunctions } from "@/entries/inject/robux"
 import { serversFunctions } from "@/entries/inject/servers"
 
@@ -28,6 +29,7 @@ export const injectedFunctions = {
 	...groupsFunctions,
 	...profileFunctions,
 	...robuxFunctions,
+	...purchaseFunctions,
 }
 
 export type InjectedFunctions = typeof injectedFunctions

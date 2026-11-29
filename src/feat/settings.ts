@@ -102,6 +102,7 @@ export const DEFAULT_SETTINGS = {
 		enabled: { value: true },
 		showOwnedAssets: { value: false },
 		robuxAfterPurchase: { value: true },
+		buyWithoutReload: { value: true },
 	},
 	itemdetails: {
 		enabled: { value: true },

@@ -11,6 +11,7 @@ import { isNewShell } from "@/core/hydration"
 import { Navigation } from "@/feat/navigation"
 import { RobuxToCash } from "@/feat/robuxToCash"
 import { initRobuxAfterPurchase } from "@/feat/robux/afterPurchase"
+import { initBuyWithoutReload } from "@/feat/robux/buyWithoutReload"
 import { initSendRobuxSheet } from "@/feat/robux/sendRobux"
 import { recordPresences } from "@/feat/activity/presence"
 import { onRobloxResponse } from "@/feat/robloxResponses"
@@ -1316,6 +1317,10 @@ pageInit.www = () => {
 			initSendRobuxSheet(userId)
 		}
 	})
+
+	if (SETTINGS.get("catalog.buyWithoutReload")) {
+		void loggedInUserPromise.then((userId) => userId > 0 && initBuyWithoutReload(userId))
+	}
 
 	// Registered even when the setting is off, so turning it on needs no reload.
 	injectScript.call("voiceStatus")

@@ -247,6 +247,7 @@ export interface PageEvents {
 	/** Newest visit first. */
 	continueOrder: [games: RecentGame[]]
 	robuxPostAnswer: [requestId: string, status: number, json: string]
+	purchaseClosed: [token: number, kind: string, id: string, price: number]
 }
 
 export type FromPage<T extends unknown[]> = { [I in keyof T]: unknown }
