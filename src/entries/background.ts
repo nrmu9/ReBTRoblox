@@ -31,15 +31,21 @@ startTracking()
 chrome.runtime.onStartup.addListener(() => {})
 chrome.runtime.onInstalled.addListener((details) => recordUpdate(details))
 
-const getRequiredPermissions = (): any => {
+// The sites the extension reaches, and every one its scripts run on.
+const getRequiredPermissions = (): { origins: string[] } => {
 	const manifest = chrome.runtime.getManifest()
 
 	return {
 		origins: [
-			...(IS_MANIFEST_V3
-				? (manifest.host_permissions ?? [])
-				: (manifest.permissions ?? []).filter((x: string) => x.includes("://"))),
-			...(manifest.content_scripts?.[0]?.matches ?? []),
+			...new Set([
+				...(IS_MANIFEST_V3
+					? (manifest.host_permissions ?? [])
+					: (manifest.permissions ?? []).filter((x) => typeof x === "string" && x.includes("://"))),
+				// Only the site: some entries are for a page's path, which permissions don't take.
+				...(manifest.content_scripts ?? []).flatMap((entry) =>
+					(entry.matches ?? []).map((match) => match.replace(/^([^:]+:\/\/[^/]+)\/.*$/, "$1/*")),
+				),
+			]),
 		],
 	}
 }
