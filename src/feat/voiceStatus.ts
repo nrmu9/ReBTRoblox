@@ -12,11 +12,7 @@ const RETRY_INTERVAL = 60 * 1000
 /** How stale the last poll has to be before returning to the tab refetches. */
 const STALE_AFTER = 60 * 1000
 
-/**
- * After a ban ends, Roblox can go on answering isBanned with the end time that
- * has already passed. It is checked this often until the flag clears, and for
- * no more than this many checks, after which the normal interval takes over.
- */
+/** After a ban ends, Roblox can go on answering isBanned with the passed end time. */
 const EXPIRED_RECHECK = 20 * 1000
 const EXPIRED_RECHECK_LIMIT = 15
 
@@ -28,15 +24,11 @@ type VoiceStateKind = "enabled" | "off" | "ineligible" | "unavailable" | "banned
 interface VoiceState {
 	kind: VoiceStateKind
 	label: string
-	/** Ban end as an epoch timestamp, absent for a ban with no stated end. */
+	/** Absent for a ban with no stated end. */
 	until?: number | undefined
 }
 
-/**
- * A protobuf timestamp, so Seconds is a string and Nanos the sub second
- * remainder, far below anything a countdown shows. The lower case spelling and
- * a plain date string are accepted too, in case the serializer changes.
- */
+/** A protobuf timestamp (Seconds is a string); lower case and date strings accepted too. */
 const readBanEnd = (value: unknown): number | undefined => {
 	let ms = Number.NaN
 
@@ -56,15 +48,7 @@ const isStaleBan = (settings: VoiceSettingsResponse, now: number) => {
 	return !!settings.isBanned && until !== undefined && until <= now
 }
 
-/**
- * isVoiceEnabled is the answer, not a reason: it already folds in eligibility,
- * the opt in, the ban and whatever else. So the narrower fields are read first
- * to say why voice is off, and it only speaks for itself when none of them
- * explain it.
- *
- * Worked out from the response each time it is shown rather than once per
- * poll, so a countdown reaching zero is a ban ending on screen at that moment.
- */
+/** isVoiceEnabled folds in every reason, so the narrower fields are read first to say why. */
 const readState = (settings: VoiceSettingsResponse, now: number): VoiceState => {
 	const staleBan = isStaleBan(settings, now)
 
@@ -72,8 +56,7 @@ const readState = (settings: VoiceSettingsResponse, now: number): VoiceState => 
 		return { kind: "banned", label: "Voice chat banned", until: readBanEnd(settings.bannedUntil) }
 	}
 
-	// Roblox only prompts for age verification when it would actually grant
-	// voice, so an unverified user is told to verify only when it would help.
+	// Roblox only prompts for age verification when it would actually grant voice.
 	if (settings.isVerifiedForVoice === false) {
 		return settings.canVerifyAgeForVoice
 			? { kind: "ineligible", label: "Verify your age to use voice chat" }
@@ -116,8 +99,6 @@ const formatRemaining = (ms: number): string => {
 	return `${seconds}s`
 }
 
-// A status readout rather than a control, so it is not a link and carries none
-// of the navbar's clickable styling.
 const buildItem = () =>
 	html` <li id="btr-navbar-voice" class="navbar-icon-item">
 		<span class="btr-voice-status">
@@ -147,7 +128,6 @@ let tickTimer: ReturnType<typeof setInterval> | null = null
 let fetching = false
 let lastFetch = 0
 
-/** Checks made so far on a ban that has ended but not yet been cleared. */
 let staleChecks = 0
 
 const stopPolling = () => {
@@ -169,7 +149,6 @@ const schedulePoll = (delay: number) => {
 	)
 }
 
-/** The countdown only ticks while there is a countdown to tick. */
 const setTicking = (ticking: boolean) => {
 	if (ticking === !!tickTimer) {
 		return
@@ -219,12 +198,7 @@ function render(): void {
 	setTicking(!!countdown)
 }
 
-/**
- * When to ask again. A running ban is checked the moment it should end, so the
- * next state is shown without waiting out the interval. That is a timeout of
- * its own rather than the countdown noticing, which a background tab throttles
- * to once a minute and stops entirely once the countdown is hidden.
- */
+/** A ban's end gets a timeout of its own, as a background tab throttles the countdown. */
 const nextPollDelay = (now: number): number => {
 	if (!settings) {
 		return RETRY_INTERVAL
@@ -256,8 +230,7 @@ async function refresh(): Promise<void> {
 		settings = await RobloxApi.voice.getSettings()
 		lastFetch = Date.now()
 	} catch (ex) {
-		// A failed poll hides the icon rather than showing a state we cannot
-		// vouch for, and retries sooner.
+		// A failed poll hides the icon rather than showing a state we cannot vouch for.
 		settings = null
 	} finally {
 		fetching = false
@@ -303,8 +276,7 @@ export const btrVoiceStatus = {
 
 		SETTINGS.onChange(SETTING, apply)
 
-		// Roblox says live when your voice status changes, such as a suspension
-		// starting or ending early.
+		// Roblox says live when your voice status changes, such as a suspension ending early.
 		chrome.storage.onChanged.addListener((changes, areaName) => {
 			if (areaName === "local" && changes.voiceChangedAt && SETTINGS.get(SETTING)) {
 				void refresh()

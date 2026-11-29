@@ -3,7 +3,6 @@ import { assert, bufferToString, delay } from "@/core/util"
 import { dropFile, forgetAsset, lookUpAsset, readFile, storeFile } from "@/rbx/AssetLookup"
 import { RobloxApi } from "@/rbx/RobloxApi"
 
-/** A resolved asset location, plus how it was asked for. */
 interface AssetRequest {
 	strict?: boolean
 	location?: string
@@ -12,16 +11,11 @@ interface AssetRequest {
 	[key: string]: any
 }
 
-/** What a loader accepts as the thing to fetch. */
 type AssetLoaderRequest = string | number | Record<string, unknown> | URLSearchParams
 
 type AssetLoaderCallback<T> = (value: T | null) => void
 
-/**
- * Named rather than any, so a callback passed in the third position cannot
- * satisfy the params slot. That is what let a 3 argument call match the 4
- * argument overload and type the callback as any.
- */
+/** Not any, so a callback in the third position can't satisfy the params slot. */
 interface AssetLoadParams {
 	format?: string
 	cache?: boolean
@@ -30,10 +24,7 @@ interface AssetLoadParams {
 	onProgress?: (...args: any[]) => void
 }
 
-/**
- * strict and params are both optional and sorted out at runtime, so the shapes
- * are spelled out rather than collapsed into one signature with any holes.
- */
+/** strict and params are both optional and sorted out at runtime, hence the overloads. */
 interface AssetLoader<T> {
 	(request: AssetLoaderRequest, cb?: AssetLoaderCallback<T>): Promise<T | null>
 	(request: AssetLoaderRequest, params: AssetLoadParams, cb?: AssetLoaderCallback<T>): Promise<T | null>
@@ -46,7 +37,7 @@ interface AssetLoader<T> {
 	): Promise<T | null>
 }
 
-/** A dropped connection, a rate limit or a server error is tried again, twice. */
+/** Retries a dropped connection, 429 or 5xx twice. */
 const fetchWithRetry = async (url: string) => {
 	for (let attempt = 0; ; attempt++) {
 		const res = await fetch(url).catch((err: unknown) => {
@@ -114,18 +105,7 @@ export const AssetCache = (() => {
 		return urlParams
 	}
 
-	/**
-	 * Wraps a parser into the cached loader shape.
-	 *
-	 * Loaders resolve `T | null`: the catch below turns any failure, a dead
-	 * asset or a parser that throws, into null. That was invisible while these
-	 * were `any`, and callers dereferenced it.
-	 *
-	 * The overloads exist because the leading `strict` and trailing `params`
-	 * are both optional and shuffled at runtime. A single signature put the
-	 * callback in the `params` slot, where it typed as any, and the null went
-	 * unnoticed all over again.
-	 */
+	/** Loaders resolve null on any failure, a dead asset or a parser that throws. */
 	function createMethod<T>(
 		constructor: (buffer: ArrayBuffer, request: AssetRequest) => T | Promise<T>,
 	): AssetLoader<Awaited<T>> {
@@ -188,8 +168,7 @@ export const AssetCache = (() => {
 						load(assetRequest).catch((err: unknown) => {
 							const lookedUp = assetRequest.lookedUp
 
-							// A kept file that does not load is not kept, so a fresh
-							// download gets its chance.
+							// A kept file that does not load is dropped, so a fresh download gets its chance.
 							if (assetRequest.location) {
 								void dropFile(assetRequest.location)
 							}
@@ -198,8 +177,7 @@ export const AssetCache = (() => {
 								throw err
 							}
 
-							// A remembered link can stop working early, so the asset is
-							// looked up afresh once before giving up on it.
+							// A remembered link can stop working early, so look it up afresh once.
 							forgetAsset(lookedUp.id, lookedUp.version || undefined)
 							delete resolveCache[assetRequest.cacheKey]
 
@@ -209,9 +187,7 @@ export const AssetCache = (() => {
 					.catch((err: unknown) => {
 						console.error(err)
 
-						// A failure is not kept. It is as likely to be a rate limit or
-						// a dropped connection as a bad asset, and caching it left the
-						// asset broken until the page was reloaded.
+						// Not cached: a failure is as likely a rate limit or dropped connection as a bad asset.
 						if (methodCache[cacheKey] === methodPromise) {
 							delete methodCache[cacheKey]
 						}
@@ -276,8 +252,7 @@ export const AssetCache = (() => {
 				const plain =
 					Number.isSafeInteger(id) &&
 					Number.isSafeInteger(version) &&
-					// Read from the string: Firefox content scripts get a keys()
-					// iterator that cannot be spread.
+					// Firefox content scripts get a keys() iterator that can't be spread.
 					urlParams
 						.toString()
 						.split("&")
@@ -312,8 +287,7 @@ export const AssetCache = (() => {
 				if (params?.cache !== false) {
 					resolveCache[cacheKey] = resolvePromise
 
-					// Only a success is kept: a rate limited lookup comes back with no
-					// locations, and keeping that failed the asset for the whole page.
+					// Only successes are kept: a rate limited lookup comes back with no locations.
 					const cached = resolvePromise
 					cached.catch(() => {
 						if (resolveCache[cacheKey] === cached) {
@@ -333,7 +307,6 @@ export const AssetCache = (() => {
 			let cdnPromise = cdnCache[cdnUrl]
 
 			if (!cdnPromise) {
-				// Kept from an earlier download of the same content, or fetched and kept.
 				cdnPromise = readFile(cdnUrl).then(
 					(kept) =>
 						kept ??

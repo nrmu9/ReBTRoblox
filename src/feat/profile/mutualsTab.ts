@@ -5,11 +5,7 @@ import { MUTUALS_HASH } from "@/feat/profile/mutualFriends"
 import { getHeadshots, getMutualFriendIds } from "@/feat/profile/social"
 import { getPresences, getUsers, type RobloxPresence, type RobloxUser } from "@/rbx/requests"
 
-// A Mutuals tab on someone else's friends page, after Friends, Following and
-// Followers, listing the friends you have in common in cards like theirs. The
-// page's own tabs are react's, so this one is kept beside them rather than
-// in them: while it is open their panes are hidden by a class on the app, and
-// the address says #!/mutuals without the page's router hearing of it.
+// Kept beside React's own tabs: a class on the app hides their panes while this is open.
 
 /** As many cards as Roblox puts on a page of friends. */
 const PAGE_SIZE = 18
@@ -21,7 +17,6 @@ const DEFAULT_HASH = "#!/friends"
 
 const STATUS_ICONS: Record<number, string> = { 1: "icon-online", 2: "icon-game", 3: "icon-studio" }
 
-/** A card built like the page's own friend cards. */
 const card = (user: RobloxUser, headshot: string | undefined, presence: RobloxPresence | undefined) => {
 	const profile = `/users/${user.id}/profile`
 	const type = presence?.userPresenceType ?? 0
@@ -70,7 +65,6 @@ const card = (user: RobloxUser, headshot: string | undefined, presence: RobloxPr
 	return item
 }
 
-/** The pager the page puts under its own lists. */
 const pager = () =>
 	html`<div class="pager-holder">
 		<ul class="pager">
@@ -88,7 +82,6 @@ const pager = () =>
 		</ul>
 	</div>`
 
-/** Fills the tab's pane with everyone you have in common with `userId`. */
 const renderPane = async (pane: Element, me: number, userId: number) => {
 	const section = html`<div class="friends-content section">
 		<div>
@@ -155,10 +148,6 @@ const renderPane = async (pane: Element, me: number, userId: number) => {
 	show(0)
 }
 
-/**
- * Adds the Mutuals tab to `userId`'s friends page. It opens straight away when
- * the page was opened at #!/mutuals, as the mutual count on profiles links.
- */
 export const initMutualsTab = (me: number, userId: number): void => {
 	// Read now, before the page's router replaces an address it doesn't know.
 	let openOnLoad = location.hash === MUTUALS_HASH
@@ -269,9 +258,7 @@ export const initMutualsTab = (me: number, userId: number): void => {
 		}
 	})
 
-	// The page's router sends an address it doesn't know to Friends, and
-	// fetches that tab's list again each time, so the address is left as it
-	// wants it: Friends while this tab is open. Going to any other tab closes it.
+	// The router sends unknown addresses to Friends and refetches it, so the hash stays Friends here.
 	window.addEventListener("hashchange", () => {
 		if (location.hash === MUTUALS_HASH) {
 			open()

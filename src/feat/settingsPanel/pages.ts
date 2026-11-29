@@ -3,8 +3,6 @@ import { SETTINGS } from "@/feat/settings"
 import { joinPaths, makeReset, makeRow, makeSwitch, type Rows } from "@/feat/settingsPanel/rows"
 import type { SettingsModalState } from "@/feat/settingsPanel/state"
 
-// Turns each <page> of the markup into a page of cards with a tab to open it.
-
 export const buildPages = (
 	modal: SettingsModalState,
 	{ nextId, settingsDone, buildToggle, buildChoice }: Rows,
@@ -98,7 +96,6 @@ export const buildPages = (
 	return tabs
 }
 
-// Arrow keys move between sections, as in any tab list.
 export const followTabKeys = (modal: SettingsModalState, tabs: HTMLElement) => {
 	tabs.$on("keydown", (ev: KeyboardEvent) => {
 		const all = [...tabs.children] as HTMLElement[]

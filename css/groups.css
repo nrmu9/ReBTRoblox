@@ -1,5 +1,3 @@
-/* Groups redesign */
-
 .btr-redesign .tab-content {
 	float: none;
 }
@@ -53,8 +51,6 @@
 	font-weight: 300;
 	padding-right: 2px;
 }
-
-/* Paged group wall */
 
 .btr-comment-pager {
 	float: left;

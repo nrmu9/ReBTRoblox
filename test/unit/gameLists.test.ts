@@ -102,7 +102,6 @@ test("products sort by price with off sale ones last either way", () => {
 	assert.deepEqual(ids(sortProducts(products, "newest")), [3, 2, 1, 4])
 	assert.deepEqual(ids(sortProducts(products, "oldest")), [4, 1, 2, 3])
 	assert.deepEqual(ids(sortProducts(products, "name")), [2, 1, 3, 4])
-	// The list given is left as it was.
 	assert.deepEqual(ids(products), [1, 2, 3, 4])
 })
 

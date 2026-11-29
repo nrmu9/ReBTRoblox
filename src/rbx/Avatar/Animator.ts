@@ -1,11 +1,11 @@
-/** A parsed animation clip. Keyframe data stays loose: it comes from the parser. */
+/** Keyframe data stays loose: it comes from the parser. */
 interface AnimationClip {
 	loop?: boolean
 	priority?: number
 	[key: string]: any
 }
 
-/** Options for play(), or a bare number meaning fadeIn. */
+/** A bare number passed to play() means fadeIn. */
 interface PlayParams {
 	fadeIn?: number
 	fadeOut?: number
@@ -17,7 +17,7 @@ interface PlayParams {
 	onloop?: (anim: AnimationClip) => void
 }
 
-/** One clip currently playing, held in priority order. */
+/** Held in priority order. */
 interface PlayingAnimation {
 	playing: boolean
 	anim: AnimationClip
@@ -91,10 +91,6 @@ export const RBXAnimator = (() => {
 
 	const eulerToQuat = (x: number, y: number, z: number, order: string) => {
 		// https://github.com/mrdoob/three.js/blob/master/src/math/Quaternion.js
-
-		// http://www.mathworks.com/matlabcentral/fileexchange/
-		// 	20696-function-to-convert-between-dcm-euler-angles-quaternions-and-euler-vectors/
-		//	content/SpinCalc.m
 
 		const c1 = Math.cos(x / 2)
 		const c2 = Math.cos(y / 2)
@@ -242,7 +238,7 @@ export const RBXAnimator = (() => {
 		update() {
 			const time = performance.now()
 
-			// taking a slice of animations so callbacks can modify animations without breaking stuff
+			// copied, as callbacks can modify animations
 			for (const info of this.animations.slice()) {
 				if (info.removed) {
 					continue
@@ -380,7 +376,7 @@ export const RBXAnimator = (() => {
 									const theta = (info.timePosition - prev.time) / timediff
 
 									if (prev.interpolationMode === 2) {
-										// cubic hermite spline (interpolationMode = 2)
+										// cubic hermite spline
 										const p0 = prev.value
 										const m0 = prev.right_tangent * timediff
 
@@ -393,7 +389,7 @@ export const RBXAnimator = (() => {
 											(-2 * theta ** 3 + 3 * theta ** 2) * p1 +
 											(theta ** 3 - theta ** 2) * m1
 									} else {
-										// linear (interpolationMode = 1), we also default to this for unknown interpolation modes
+										// linear, also for unknown interpolation modes
 										output[key] = prev.value * (1 - theta) + next.value * theta
 									}
 								}

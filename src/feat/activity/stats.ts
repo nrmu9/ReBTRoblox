@@ -5,8 +5,6 @@ import { DAY, segmentEnd, formatDuration, startOfDay, nextDay, nextHour } from "
 import { thumbnails } from "@/feat/activity/logs"
 import { barChart, weekHeatmap, type ChartBar } from "@/feat/activity/chart"
 
-// The Stats tab: time online, most played games and the longest sessions.
-
 interface GameTime {
 	name: string
 	placeId?: number
@@ -17,18 +15,12 @@ interface GameTime {
 interface Session {
 	from: number
 	to: number
-	/** Time in each game during it, by name. */
 	games: Map<string, number>
 }
 
-// Switching games shows as a moment offline, so a session only ends at a
-// longer break than that.
+// Switching games shows as a moment offline, so only a longer break ends a session.
 const SESSION_BREAK = 10 * 60e3
 
-/**
- * Totals from `since` on: time online and in experiences, the days with any,
- * time per game, and sessions, each running until a break from playing.
- */
 export const statsSince = (segments: PresenceSegment[], online: boolean, since: number) => {
 	let onlineTime = 0
 	let gameTime = 0
@@ -95,7 +87,6 @@ export const statsSince = (segments: PresenceSegment[], online: boolean, since: 
 
 const HOUR = 60 * 60e3
 
-/** Calls back with each stretch online from `since`, cut at every hour, as start and end. */
 const eachOnlineHour = (
 	segments: PresenceSegment[],
 	online: boolean,
@@ -117,7 +108,6 @@ const eachOnlineHour = (
 	})
 }
 
-/** Hours online on each day from the first with any, days with none at zero. */
 const hoursPerDay = (segments: PresenceSegment[], online: boolean, since: number): ChartBar[] => {
 	const totals = new Map<number, number>()
 
@@ -238,7 +228,6 @@ const statsSection = (segments: PresenceSegment[], online: boolean, since: numbe
 	return section
 }
 
-/** The most played of `games`, each with a bar against the first. */
 export const gameRows = (games: ReturnType<typeof statsSince>["games"], limit: number): HTMLElement[] => {
 	const top = games[0]?.time ?? 1
 
@@ -265,7 +254,6 @@ export const gameRows = (games: ReturnType<typeof statsSince>["games"], limit: n
 	})
 }
 
-/** Puts each game's icon in once they are known. */
 export const fillGameIcons = async (root: HTMLElement): Promise<void> => {
 	const icons = [...root.$findAll<HTMLElement>(".btr-stats-game-icon")]
 	const urlOf = await thumbnails("place", icons.map((icon) => Number(icon.dataset.place)).filter(Boolean))
@@ -279,7 +267,7 @@ export const fillGameIcons = async (root: HTMLElement): Promise<void> => {
 	}
 }
 
-/** Stats for the period picked. Each is built the first time it is shown, as a long history takes a while. */
+/** Each period is built the first time it is shown, as a long history takes a while. */
 export const renderStats = (
 	panel: HTMLElement,
 	segments: PresenceSegment[],

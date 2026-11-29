@@ -3,24 +3,19 @@ import { backgroundScript } from "@/core/messaging"
 import { SETTINGS } from "@/feat/settings"
 import type { ActivityEvent } from "@/feat/activity/store"
 
-// The page side of the activity database, which only the background opens.
+// Page side of the activity database, which only the background opens.
 
 export const getActivityUsage = () => backgroundScript.ask("activityUsage")
 
-/** Everything last seen before `before`, or all of it with null. */
+/** Null clears all of it. */
 export const clearActivityBefore = (before: number | null) => backgroundScript.ask("activityClear", before)
 
-// Who is watched and what is tracked, which a backup carries with the activity.
 const LISTS = {
 	watchedUsers: "profile.watchedUsers",
 	trackedGames: "profile.trackedGames",
 	trackedGroups: "profile.trackedGroups",
 } as const
 
-/**
- * Everything recorded, and who is watched and tracked, as a JSON file built a
- * page of records at a time. A full backup carries every setting as well.
- */
 export const exportBackup = async (withSettings: boolean): Promise<Blob> => {
 	const lists = Object.fromEntries(Object.entries(LISTS).map(([key, path]) => [key, idsAt(path)]))
 	const parts: string[] = [
@@ -67,10 +62,8 @@ export const exportBackup = async (withSettings: boolean): Promise<Blob> => {
 	return new Blob(parts, { type: "application/json" })
 }
 
-/** When each of a watched person's checks last ran. */
 export const getWatchChecks = (userId: number) => backgroundScript.ask("activityChecks", userId)
 
-/** Asks for a watched person's checks to be brought up to date, as their page is open. */
 export const refreshWatched = (userId: number): void => backgroundScript.send("activityRefresh", userId)
 
 export const exportActivity = () => exportBackup(false)
@@ -79,16 +72,13 @@ export interface Backup {
 	presence: unknown[]
 	events: unknown[]
 	lists: Partial<Record<keyof typeof LISTS, number[]>>
-	/** Every setting by group and name, in a full backup. */
 	settings: Record<string, Record<string, unknown>> | null
 	exportedAt: string | null
-	/** The oldest and newest times in it. */
 	from: number | null
 	to: number | null
 	people: number
 }
 
-/** A backup file read and checked for its shape, or an error saying why it is not one. */
 export const readBackup = async (file: File): Promise<Backup> => {
 	let json: any
 
@@ -143,10 +133,7 @@ export const readBackup = async (file: File): Promise<Backup> => {
 
 const IMPORT_PAGE = 2000
 
-/**
- * Sets every setting a backup has that this version knows and accepts. The
- * watched and tracked lists are left to be merged, so none are lost.
- */
+/** Skips the watched and tracked lists, which are merged instead so none are lost. */
 const restoreSettings = (settings: Record<string, Record<string, unknown>>) => {
 	const lists = new Set<string>(Object.values(LISTS))
 	let changed = 0
@@ -179,10 +166,7 @@ const restoreSettings = (settings: Record<string, Record<string, unknown>>) => {
 	return { changed, ignored }
 }
 
-/**
- * Adds a backup to what is recorded, a page at a time, and its watched and
- * tracked lists to the current ones. Nothing here is replaced.
- */
+/** Adds to what is recorded and to the lists; nothing is replaced. */
 export const importBackup = async (
 	backup: Backup,
 	onProgress: (share: number) => void,
@@ -260,6 +244,5 @@ export interface ForceResult {
 /** Runs checks now, within the background's limits on how often. */
 export const forceCheck = (target: ForceTarget) => backgroundScript.ask("activityForceCheck", target)
 
-/** The newest events across everything, a page at a time, older than the last one shown. */
 export const getRecentEvents = (before?: number, beforeId?: number, limit = 30) =>
 	backgroundScript.ask("activityRecent", { before, beforeId, limit })

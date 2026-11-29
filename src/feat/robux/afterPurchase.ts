@@ -4,13 +4,6 @@ import { RobuxToCash } from "@/feat/robuxToCash"
 import { formatRobux, parseRobux, pickPrice, type ShownAmount } from "@/feat/robux/amounts"
 import { getBalance, onBalance } from "@/feat/robux/balance"
 
-// Robux After Purchase: Roblox's purchase dialog used to say what your balance
-// would be after buying, and its new one doesn't. This puts that line back,
-// under the price, in every dialog of that kind: items, bundles, game passes
-// and anything else Roblox sells through it. The price is read from the
-// dialog itself, so a sale or a Roblox Plus discount is what gets counted, and
-// it follows the dialog when the price changes.
-
 const LINE = "btr-robux-after"
 
 /** The cash conversion ReBTRoblox adds after amounts, which isn't part of them. */
@@ -31,7 +24,6 @@ const isStruck = (element: Element, stop: Element): boolean => {
 	return false
 }
 
-/** The text an icon's amount is written in, without any cash conversion after it. */
 const amountText = (holder: Element): string => {
 	const copy = holder.cloneNode(true) as Element
 
@@ -42,7 +34,6 @@ const amountText = (holder: Element): string => {
 	return copy.textContent ?? ""
 }
 
-/** The price in a dialog's item details, or null when it shows none, such as for a free item. */
 const readPrice = (details: Element): number | null => {
 	const amounts: ShownAmount[] = []
 
@@ -81,8 +72,7 @@ const fill = (line: Element, after: number) => {
 	const cash = line.$req<HTMLElement>(".btr-robuxToCash")
 	const text = formatRobux(after)
 
-	// Only changed when it differs, as each change is a mutation the dialog's
-	// observer sees.
+	// Only changed when it differs, as each change is a mutation the observer sees.
 	if (value.textContent !== text) {
 		value.textContent = text
 	}
@@ -160,11 +150,8 @@ const track = (dialog: Element, userId: number) => {
 	schedule()
 }
 
-/** Adds the balance after buying to each of Roblox's purchase dialogs. */
 export const initRobuxAfterPurchase = (userId: number): void => {
-	// Some of these dialogs carry Roblox's unified-purchase class and some don't,
-	// but all have this heading.
-	// A dialog draws a new heading when it changes step, and is followed once.
+	// Not all these dialogs have the unified-purchase class, but all have this heading.
 	const tracked = new WeakSet<Element>()
 
 	watch("#rbx-unified-purchase-heading", (heading) => {

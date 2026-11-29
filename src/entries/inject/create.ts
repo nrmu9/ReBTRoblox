@@ -3,7 +3,7 @@ import { onSet, hijackFunction } from "@/entries/inject/hooks"
 import { contentScript } from "@/entries/inject/messaging"
 import { reactHook } from "@/entries/inject/react"
 
-// Injected functions for create.roblox.com, a Next app reached through its webpack chunks.
+// create.roblox.com is a Next app, reached through its webpack chunks.
 
 const ReBTRoblox: Record<string, any> = {}
 

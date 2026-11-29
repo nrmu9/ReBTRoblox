@@ -47,16 +47,14 @@ pageInit.itemdetails = () => {
 
 			const url = `https://catalog.roblox.com/v1/favorites/${kind}/${assetId}/count`
 
-			// Roblox asks for the count itself, and its answer is in before the
-			// button is drawn.
+			// Roblox asks for the count itself, and its answer is in before the button is drawn.
 			waitForRobloxResponse((responseUrl) => responseUrl === url)
 				.then((json) => json ?? fetch(url, { credentials: "include" }).then((res) => res.json()))
 				.then((count) => {
 					if (typeof count === "number") {
 						const exact = formatNumber(count)
 
-						// React writes its rounded count back whenever it renders the
-						// button again, such as once your own favorite has loaded.
+						// React writes its rounded count back whenever it renders the button again.
 						document.$watchAll(".favoriteCount", (label: HTMLElement) =>
 							keepText(label, () => exact),
 						)
@@ -161,7 +159,6 @@ pageInit.itemdetails = () => {
 						}
 
 						if (SETTINGS.get("itemdetails.showCreatedAndUpdated") && category !== "bundles") {
-							// remove old created/updated label
 							if (isReactItemDetails) {
 								const oldLabel = Array.from(
 									queryAll("#item-details .wait-for-i18n-format-render"),
@@ -225,9 +222,7 @@ pageInit.itemdetails = () => {
 						const isBundle = itemType === "Bundle"
 						const assetTypeId = isBundle ? null : +buttons.dataset.btrAssetTypeId!
 
-						// setVisible(false) detaches the previewer and setVisible(true) puts
-						// it back, so it only has to be built once and the setting can be
-						// flipped either way without a reload.
+						// setVisible detaches and reattaches the previewer, so it's only built once.
 						let previewer: ItemPreviewer | null = null
 
 						const applyPreviewer = () => {
@@ -247,10 +242,10 @@ pageInit.itemdetails = () => {
 								}
 								if (!document.contains(buttons)) {
 									return
-								} // already changed page
+								}
 								if (!SETTINGS.get("itemdetails.itemPreviewer")) {
 									return
-								} // switched back off while it was loading
+								}
 
 								const parent = document.querySelector(
 									".item-thumbnail-container, #item-thumbnail-container-frontend",
@@ -268,10 +263,7 @@ pageInit.itemdetails = () => {
 						applyPreviewer()
 						SETTINGS.onChange("itemdetails.itemPreviewer", applyPreviewer)
 
-						// Each button builds itself and returns nothing when its setting is
-						// off, so switching one back on is just running it again, and
-						// switching it off is removing what it left behind. That is what
-						// lets these apply without a reload.
+						// Each button returns nothing when its setting is off, so toggling needs no reload.
 						const attachButton = (
 							init: (id: any, typeId: any, bundle: any) => Promise<any>,
 							settingPath: string,
@@ -292,8 +284,7 @@ pageInit.itemdetails = () => {
 								}
 
 								void init(assetId, assetTypeId, isBundle).then((btnCont) => {
-									// The setting may have been turned back off while this was
-									// still building.
+									// The setting may have been turned back off while this was still building.
 									if (!btnCont || !SETTINGS.get(settingPath)) {
 										return
 									}

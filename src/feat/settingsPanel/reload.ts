@@ -2,12 +2,7 @@ import { html } from "@/core/html"
 import { SETTINGS } from "@/feat/settings"
 import type { SettingsModalState } from "@/feat/settingsPanel/state"
 
-// The reload prompt, and the marks on settings that only apply after a reload.
-
-// The reload prompt. Settings that already re-read their value apply
-// live, so only the rest ask for one, and only while they differ from
-// what the page booted with. Anything listed as live must genuinely
-// handle being switched off again, not just on.
+// Anything listed as live must handle being switched off again, not just on.
 export const setupReloadPrompt = (modal: SettingsModalState) => {
 	const APPLIES_LIVE = new Set([
 		"general.syncSettings",
@@ -39,7 +34,6 @@ export const setupReloadPrompt = (modal: SettingsModalState) => {
 
 	const bar: HTMLElement = modal.settingsDiv.$req(".btr-settings-reload")
 
-	// Settings that wait for a reload say so up front, with a small mark.
 	for (const row of modal.settingsDiv.$findAll(".btr-setting-row[data-path]")) {
 		if (!APPLIES_LIVE.has(row.dataset.path)) {
 			row.$find(".btr-setting-label")?.append(
@@ -54,8 +48,7 @@ export const setupReloadPrompt = (modal: SettingsModalState) => {
 	}
 	const bootValues = new Map<string, any>()
 
-	// Objects never compare equal by identity, so values are compared
-	// serialised, which keeps the revert check working for them.
+	// Objects never compare equal by identity, so values are compared serialised.
 	const stamp = (value: any) => (value instanceof Object ? JSON.stringify(value) : value)
 
 	const collect = (group: any, prefix: string) => {

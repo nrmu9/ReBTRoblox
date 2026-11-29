@@ -7,14 +7,10 @@ import { createSettler, rampValue } from "@/feat/liveSample"
 import { getCachedServerLocation, getServerDetails, regionLabel } from "@/feat/serverDetails"
 import { formatNumber, loggedInUserPromise } from "@/pages/common"
 
-// A game page's numbers kept current while it is open, and your own time in
-// the game: how long you have played it, and the servers you were last in.
-
 /** The latest numbers, which the exact counts read too so neither undoes the other. */
 export const liveCounts: { visits: number | null } = { visits: null }
 
-// Visits move every few seconds on a busy game, so this is about as often as
-// there is something new to show.
+// Visits move every few seconds on a busy game, so sooner shows nothing new.
 const LIVE_EVERY = 10e3
 const ROLL = 800
 
@@ -25,7 +21,6 @@ const compact = (value: number) =>
 
 const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches
 
-/** A count on the page, moved to each new value rather than jumping there. */
 class LiveCount {
 	private target: number | null = null
 	private shown: number | null = null
@@ -38,7 +33,6 @@ class LiveCount {
 		private readonly onValue?: (value: number, element: HTMLElement) => void,
 	) {}
 
-	/** Counts from the shown value to `value` over `duration`, tinted by which way it went. */
 	set(value: number, duration = ROLL) {
 		const element = this.find()
 
@@ -93,12 +87,6 @@ class LiveCount {
 	}
 }
 
-/**
- * Players, visits, favorites and votes kept current while the page is in
- * view, and at once when it comes back into view. Visits count up smoothly
- * toward each new sample, so a busy game's visits keep moving rather than
- * jumping every few seconds.
- */
 export const startLiveStats = (universeId: number, exact: boolean) => {
 	const format = (value: number) => (exact ? formatNumber(value) : compact(value))
 	const vote = (id: string) =>
@@ -210,7 +198,6 @@ export const startLiveStats = (universeId: number, exact: boolean) => {
 	run()
 }
 
-/** Your own sessions in this game, oldest first, each with when it ended. */
 const sessionsIn = async (placeId: number) => {
 	const userId = await loggedInUserPromise
 
@@ -234,7 +221,6 @@ const sessionsIn = async (placeId: number) => {
 
 const when = (at: number) => new Date(at).$format(`MMM D, ${clockFormat()}`)
 
-/** "Your Playtime" with the game's other stats, once you have played it. */
 export const addPlaytime = async (placeId: number) => {
 	const sessions = await sessionsIn(placeId)
 	const total = sessions.reduce((sum, session) => sum + session.end - session.from, 0)
@@ -258,7 +244,6 @@ export const addPlaytime = async (placeId: number) => {
 	})
 }
 
-/** The servers you were last in here, newest first, with whether they are still up. */
 export const addRecentServers = async (placeId: number) => {
 	const sessions = await sessionsIn(placeId)
 	const servers = new Map<string, { from: number; time: number }>()

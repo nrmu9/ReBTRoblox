@@ -3,22 +3,15 @@ import { AssetCache } from "@/rbx/AssetCache"
 import { RBXAvatar } from "@/rbx/Avatar/Avatar"
 import type { Mesh } from "@/rbx/Parser/MeshParser"
 
-/** A texture producer that can tell its consumers when it has changed. */
 interface CompositeSource {
 	toTexture(): THREE.Texture
 	onUpdate(fn: () => void): void
 	[key: string]: any
 }
 
-/**
- * What an avatar hands its composites. Deliberately loose: the slots are not
- * uniform, some hold a texture source and others a nested group of them, so
- * naming them all would claim a shape the avatar does not actually keep.
- * The precision that matters is on applySourceToMaterial below.
- */
+/** Deliberately loose: some slots hold a texture source, others a nested group of them. */
 type CompositeSources = Record<string, any>
 
-/** The subset of a three material these composites actually touch. */
 type TexturedMaterial = THREE.Material & { map: THREE.Texture | null }
 
 export const RBXComposites = (() => {

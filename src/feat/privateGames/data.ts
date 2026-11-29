@@ -2,10 +2,6 @@ import { BATCH, inBatches, postJson } from "@/rbx/requests"
 import { getJson } from "@/core/util"
 import { RobloxApi } from "@/rbx/RobloxApi"
 
-// What the private game page shows, from the APIs that still answer for a
-// place Roblox won't show: its place details, the game's details, playability,
-// votes and maturity. Each is null when Roblox doesn't answer.
-
 export interface PlaceInfo {
 	placeId: number
 	universeId: number
@@ -104,11 +100,7 @@ export const getGameInfo = async (universeId: number): Promise<GameInfo | null> 
 	}
 }
 
-/**
- * A place's creator when the games API leaves the game out, from its place
- * details. Those don't say whether it's a user or a community: it's the user
- * if the user with that id has that name.
- */
+/** Place details don't say user or community: it's the user if that user id has that name. */
 export const creatorFromPlace = async (place: PlaceInfo): Promise<Creator | null> => {
 	if (!place.builderId) {
 		return null
@@ -149,7 +141,6 @@ export const getVotes = async (universeId: number): Promise<{ up: number; down: 
 const AGE_RECOMMENDATION =
 	"https://apis.roblox.com/experience-guidelines-api/experience-guidelines/get-age-recommendation"
 
-/** The maturity label Roblox's game page shows, unless the game was never rated. */
 export const getMaturity = async (universeId: number): Promise<Maturity | null> => {
 	// A lookup, though a POST: it changes nothing.
 	const json: any = await postJson(AGE_RECOMMENDATION, { universeId })
@@ -171,7 +162,6 @@ export const getMaturity = async (universeId: number): Promise<Maturity | null> 
 	return { label, descriptors }
 }
 
-/** The game's thumbnails, in Roblox's order, as image addresses. */
 export const getThumbnails = async (universeId: number, count: number): Promise<string[]> => {
 	const json: any = await RobloxApi.thumbnails.getGameThumbnails
 		.batch(universeId, "768x432", count, true)
@@ -194,7 +184,6 @@ export interface Badge {
 	wonEver: number
 }
 
-/** The game's badges, oldest first as Roblox's page has them, up to a hundred. */
 export const getBadges = async (universeId: number): Promise<Badge[]> => {
 	const json: any = await getJson(
 		`https://badges.roblox.com/v1/universes/${universeId}/badges?limit=100&sortOrder=Asc`,
@@ -214,7 +203,6 @@ export const getBadges = async (universeId: number): Promise<Badge[]> => {
 		: []
 }
 
-/** Image addresses by target id, from one of the thumbnails endpoints that take a list of ids. */
 export const getIcons = async (
 	endpoint: string,
 	param: string,

@@ -12,11 +12,6 @@ import {
 	type ProductSort,
 } from "@/feat/game/listSort"
 
-// View Developer Products: every developer product of the game in its Store
-// tab, as cards like Roblox's own, to look at only. Roblox shows just the few
-// the developer picked, if any. The list is asked for the first time the
-// Store tab is opened, and the icons a page of cards at a time.
-
 /** Cards shown at first and added by each See More: five rows of six. */
 const PAGE_SIZE = 30
 

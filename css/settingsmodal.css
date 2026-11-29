@@ -1,8 +1,4 @@
-/* The settings dialog, built from Roblox's own design tokens so it follows the
-   site theme the way its Foundation components do: surfaces, content and
-   stroke colours, the 4px spacing scale, 8 and 16px radii and Builder Sans.
-   Fallbacks cover pages without the tokens, such as older create.roblox.com
-   builds. */
+/* Roblox design tokens; fallbacks cover pages without them, like older create.roblox.com. */
 .btr-settings-modal {
 	--btr-surface-0: var(--color-surface-0, #ffffff);
 	--btr-surface: var(--color-surface-100, #f7f7f8);
@@ -55,11 +51,6 @@
 	--btr-inverse: var(--inverse-content-emphasis, #202227);
 }
 
-/* Shell */
-
-/* The settings and activity panels are controls, so dragging a row, a slider
-   or across a chart never paints the labels. What people copy stays
-   selectable: fields, activity entries and names, and error messages. */
 .btr-settings-modal {
 	user-select: none;
 
@@ -99,9 +90,7 @@
 	opacity: 0;
 	transition: opacity 100ms linear;
 
-	/* A swipe on the backdrop or a part that doesn't scroll moves nothing. The
-	   lists inside are scroll containers, so they still pan. The wheel and the
-	   keys are kept in by trapScroll. */
+	/* Lists inside still pan as scroll containers; trapScroll keeps the wheel and keys in. */
 	touch-action: none;
 }
 
@@ -159,13 +148,10 @@
 	mask-repeat: no-repeat;
 }
 
-/* Roblox only ships the icons a page uses, and a missing one would fill in
-   as a solid square. */
+/* Roblox only ships the icons a page uses; a missing one renders as a solid square. */
 .btr-settings .icon.btr-icon-missing {
 	visibility: hidden;
 }
-
-/* Sidebar */
 
 .btr-settings-sidebar {
 	display: flex;
@@ -242,7 +228,6 @@
 	font-size: 16px;
 }
 
-/* The browser's own clear button is replaced by one in Roblox's style. */
 .btr-settings-search input::-webkit-search-cancel-button {
 	appearance: none;
 }
@@ -286,7 +271,6 @@
 	opacity: 1;
 }
 
-/* The scrollbar gets a gutter of its own, so it never sits over the tabs. */
 .btr-settings-tabs {
 	display: flex;
 	flex-direction: column;
@@ -344,7 +328,6 @@
 	white-space: nowrap;
 }
 
-/* Roblox's own logo, from its icon set, linking to the author's profile. */
 .btr-settings-brand-link {
 	display: flex;
 	align-self: center;
@@ -367,8 +350,6 @@
 	width: 18px;
 	height: 18px;
 }
-
-/* Main column */
 
 .btr-settings-main {
 	display: flex;
@@ -454,8 +435,6 @@
 	outline: none;
 }
 
-/* Pages. Searching shows every page with a match, each under its name. */
-
 .btr-settings-page {
 	display: none;
 }
@@ -534,8 +513,6 @@
 	font-weight: 600;
 }
 
-/* Rows */
-
 .btr-setting-row {
 	display: flex;
 	align-items: center;
@@ -613,7 +590,6 @@ div.btr-setting-text {
 	width: 100%;
 }
 
-/* The amount for the Custom rate, under the currency and rate pickers. */
 .btr-robuxToCash-custom {
 	display: flex;
 	align-items: center;
@@ -636,8 +612,6 @@ div.btr-setting-text {
 	color: var(--btr-content-muted);
 	font-size: 14px;
 }
-
-/* Reset, shown only once a setting differs from its default. */
 
 .btr-setting-reset {
 	display: none;
@@ -666,8 +640,6 @@ div.btr-setting-text {
 	background: var(--btr-hover);
 	color: var(--btr-content-emphasis);
 }
-
-/* Switch */
 
 .btr-setting-switch {
 	position: relative;
@@ -757,7 +729,7 @@ div.btr-setting-text {
 	}
 }
 
-/* Dropdown. The native select is kept for its value and hidden. */
+/* The native select is kept for its value and hidden. */
 
 .btr-select {
 	display: block;
@@ -908,8 +880,6 @@ div.btr-setting-text {
 	}
 }
 
-/* Buttons */
-
 .btr-settings-button {
 	flex: none;
 	height: 40px;
@@ -951,8 +921,6 @@ div.btr-setting-text {
 	color: #ffffff;
 }
 
-/* Reload prompt */
-
 .btr-settings-reload {
 	display: flex;
 	align-items: center;
@@ -970,8 +938,6 @@ div.btr-setting-text {
 .btr-settings-reload[hidden] {
 	display: none;
 }
-
-/* Experiment editor */
 
 .btr-exp-toolbar {
 	display: flex;
@@ -1145,8 +1111,6 @@ div.btr-setting-text {
 	border-color: var(--btr-alert-content);
 }
 
-/* Narrow windows: the tabs run along the top instead. */
-
 @media (max-width: 720px) {
 	.btr-settings-modal {
 		padding: 0;
@@ -1200,8 +1164,6 @@ div.btr-setting-text {
 	}
 }
 
-/* A setting changed since the page loaded that only applies after a reload */
-
 .btr-setting-pending .btr-setting-label::after {
 	content: "Reload to apply";
 	margin-left: 8px;
@@ -1238,8 +1200,6 @@ div.btr-setting-text {
 	font-weight: 400;
 	cursor: help;
 }
-
-/* Activity, the timeline a profile's last seen opens */
 
 .btr-activity {
 	display: flex;
@@ -1290,7 +1250,6 @@ div.btr-setting-text {
 	font-size: 14px;
 }
 
-/* Their name, linking to their profile or page */
 .btr-activity-subtitle-link {
 	display: inline-flex;
 	align-items: center;
@@ -1348,7 +1307,6 @@ div.btr-setting-text {
 	white-space: nowrap;
 }
 
-/* Days share one grid, so every bar lines up with the hour scale above. */
 .btr-activity-timeline {
 	--btr-day-columns: 88px minmax(0, 1fr) 56px 16px;
 	margin-top: 16px;
@@ -1372,7 +1330,6 @@ div.btr-setting-text {
 		justify-self: start;
 	}
 
-	/* Each label sits centred on its quarter of the day, the first at the start. */
 	& > span:not(:first-child) {
 		transform: translateX(-50%);
 	}
@@ -1486,7 +1443,6 @@ div.btr-setting-text {
 	}
 }
 
-/* Folding animates the row height from nothing to its content's. */
 .btr-activity-details {
 	display: grid;
 	grid-template-rows: 0fr;
@@ -1518,7 +1474,6 @@ div.btr-setting-text {
 	}
 }
 
-/* Opening: the cards rise in, then each day's bar fills from the left. */
 @keyframes btr-activity-rise {
 	from {
 		opacity: 0;
@@ -1569,7 +1524,6 @@ div.btr-setting-text {
 	}
 }
 
-/* The line runs through every node but stops at the last one of the day. */
 .btr-activity-entry {
 	position: relative;
 	display: flex;
@@ -1674,8 +1628,6 @@ div.btr-setting-text {
 	}
 }
 
-/* Stored activity: the space it takes against the limit */
-
 .btr-activity-meter {
 	display: block;
 	height: 6px;
@@ -1697,7 +1649,6 @@ div.btr-setting-text {
 	}
 }
 
-/* Amber as it nears the limit, the alert colour once recording has stopped. */
 .btr-activity-usage-row[data-level="high"] .btr-activity-meter > span {
 	background: #f68802;
 }
@@ -1721,8 +1672,6 @@ div.btr-setting-text {
 		color: var(--btr-alert-content);
 	}
 }
-
-/* Activity tabs, under the header */
 
 .btr-activity-tabs {
 	display: flex;
@@ -1778,10 +1727,7 @@ div.btr-setting-text {
 	display: none;
 }
 
-/* Friend log */
-
-/* Pills wrap onto another row rather than squeezing, which broke a pill's
-   count onto a second line that its height can't fit. */
+/* Pills wrap rather than squeeze, which broke a count onto a line the pill can't fit. */
 .btr-friendlog-filters {
 	display: flex;
 	flex-wrap: wrap;
@@ -1913,8 +1859,6 @@ div.btr-setting-text {
 	}
 }
 
-/* Watching, from the activity dialog's header */
-
 .btr-activity-header {
 	align-items: center;
 }
@@ -1951,8 +1895,6 @@ div.btr-setting-text {
 		color: var(--btr-inverse);
 	}
 }
-
-/* Day headings in the logs: a quiet label and a rule, not a floating bar */
 
 .btr-log-day {
 	display: flex;
@@ -1994,8 +1936,6 @@ div.btr-setting-text {
 		background: var(--btr-press);
 	}
 }
-
-/* Profile changes: an icon for the kind of change, what it was, and when it was found */
 
 .btr-change-note {
 	margin: 4px 0 0;
@@ -2194,15 +2134,12 @@ div.btr-setting-text {
 	object-fit: cover;
 }
 
-/* Filters hide entries, headings and the more button by attribute, which the
-   display set on each would otherwise override. */
+/* [hidden] has to beat the display set on each entry, heading and more button. */
 .btr-log > [hidden],
 .btr-activity-more[hidden],
 .btr-activity-empty[hidden] {
 	display: none;
 }
-
-/* Stats */
 
 .btr-stats[hidden] {
 	display: none;
@@ -2373,8 +2310,7 @@ div.btr-setting-text {
 	color: var(--btr-alert-content);
 }
 
-/* Charts. The series green is a step per theme, each checked against its
-   surface for contrast and lightness. */
+/* The series green is a step per theme, each checked against its surface for contrast. */
 
 .btr-settings-modal {
 	--btr-chart: #008a47;
@@ -2450,7 +2386,6 @@ div.btr-setting-text {
 	fill: var(--btr-chart);
 }
 
-/* The hovered point stands off the line by a ring of the surface. */
 .btr-chart-focus {
 	stroke: var(--btr-surface);
 	stroke-width: 2;
@@ -2489,7 +2424,6 @@ div.btr-setting-text {
 	}
 }
 
-/* The chart title row: its name, then the zoom reset and view toggle */
 .btr-chart-head {
 	display: flex;
 	flex-wrap: wrap;
@@ -2555,7 +2489,6 @@ div.btr-setting-text {
 	}
 }
 
-/* Dragging across a plot picks the stretch to zoom into */
 .btr-chart-plot svg {
 	touch-action: pan-y;
 	user-select: none;
@@ -2574,7 +2507,6 @@ div.btr-setting-text {
 	fill: var(--btr-chart);
 }
 
-/* Updates and shouts: a hairline down the plot with a dot at the top */
 .btr-chart-marker {
 	stroke: var(--btr-content-muted);
 	stroke-width: 1;
@@ -2597,7 +2529,6 @@ div.btr-setting-text {
 	font-size: 13px;
 }
 
-/* The week grid: one green, from near the surface to full strength */
 .btr-heat-cell,
 .btr-heat-swatch {
 	fill: var(--btr-stroke-muted);
@@ -2659,8 +2590,6 @@ div.btr-setting-text {
 	color: var(--btr-inverse);
 }
 
-/* The table, in place of the plot: a box about its height that scrolls under
-   a header that stays put */
 .btr-chart-tablebox {
 	max-height: 240px;
 	overflow: auto;
@@ -2779,7 +2708,6 @@ div.btr-setting-text {
 	}
 }
 
-/* The activity panel: lists of rows like the friend log, without its coloured labels */
 .btr-panel-list {
 	display: flex;
 	flex-direction: column;
@@ -2808,7 +2736,6 @@ div.btr-setting-text {
 	}
 }
 
-/* A row's name goes to the profile or page, the rest of the row to its activity */
 .btr-panel-link {
 	text-decoration: none;
 
@@ -2832,7 +2759,6 @@ div.btr-setting-text {
 	}
 }
 
-/* The Navigation page: a card per bar, its items dragged by their handles */
 .btr-settings-nav-editor {
 	display: flex;
 	flex-direction: column;
@@ -3021,7 +2947,6 @@ div.btr-setting-text {
 	font-size: 13px;
 }
 
-/* Arriving on the page, the cards rise in one after another */
 .btr-nav-entering .btr-nav-card {
 	animation: btr-nav-in 280ms var(--btr-ease-out) backwards;
 
@@ -3065,7 +2990,6 @@ div.btr-setting-text {
 	}
 }
 
-/* Recent errors on the Experiments page */
 .btr-error-log-list {
 	display: flex;
 	flex-direction: column;
@@ -3101,7 +3025,6 @@ div.btr-setting-text {
 	font-size: 12px;
 }
 
-/* The activity panel's You tab: two ways into your full activity under the numbers. */
 .btr-panel-you-actions {
 	display: flex;
 	gap: 8px;

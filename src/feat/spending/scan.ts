@@ -21,35 +21,24 @@ import {
 import { getRecords, getScanState, putRecords, setScanState, type ScanState } from "@/feat/spending/store"
 import { SETTINGS } from "@/feat/settings"
 
-// One scan of your transaction history, for all three spending features, run
-// by the background so it carries on with no Roblox tab open and only ever
-// runs once at a time. The first run reads the whole history, newest first, a
-// page at a time; later ones read only what is new, stopping at the first
-// transaction they already have. A run cut short, by the browser closing or
-// Chrome stopping the background, picks up where it left off.
+// Runs in the background, so it goes on with no Roblox tab open and only once at a time.
 
-/** The settings that use the scan; it runs while any of them is on. */
 const SPENDING_SETTINGS = ["transactions.totalSpent", "transactions.spendingBreakdown"] as const
 
 const PAGE_SIZE = 100
-// The time between pages, as reading many thousands of purchases quickly would
-// soon run into Roblox's rate limits for the whole extension.
+// Paging fast would hit Roblox's rate limits for the whole extension.
 const PAGE_GAP = 5e3
-// How often each kind looks for new transactions. Purchases change most, and
-// opening the transactions page or a game page checks them sooner.
+// Opening the transactions page or a game page checks Purchase sooner.
 const CHECK_EVERY: Record<SpendKind, number> = {
 	Purchase: 10 * 60e3,
 	CurrencyPurchase: 60 * 60e3,
 	PremiumStipend: 60 * 60e3,
 	TradeRobux: 24 * 60 * 60e3,
 }
-// A page asking for fresh numbers gets them if the last check is older than this.
 const REFRESH_AFTER = 60e3
 // How long a scan that Roblox refused or kept failing waits before trying again.
 const RETRY_AFTER = 5 * 60e3
-// Roblox's history sometimes fails deep into it with 500s. Each failure waits
-// longer, up to a point; enough in a row end the run, to try again later, and
-// enough runs failing at the same place end the scan there.
+// Roblox's history sometimes 500s deep into it: back off, then end the run, then the scan.
 const ERROR_WAIT = 5e3
 const LONGEST_ERROR_WAIT = 60e3
 const ERRORS_PER_RUN = 5
@@ -98,8 +87,6 @@ const fetchPage = async (userId: number, kind: SpendKind, cursor: string): Promi
 	}
 }
 
-// Status
-
 let scanningUser: number | null = null
 
 const statusOf = async (userId: number): Promise<ScanStatus> => {
@@ -116,18 +103,9 @@ const statusOf = async (userId: number): Promise<ScanStatus> => {
 	}
 }
 
-// Also what keeps Chrome's background running through a long scan: it stops
-// after 30 seconds with no extension calls.
+// Also keeps Chrome's background alive: it stops after 30 seconds with no extension calls.
 const announce = async (userId: number) => STORAGE.set({ [SCAN_STATUS_KEY]: await statusOf(userId) })
 
-// Scanning
-
-/**
- * One run of a kind: from where the last one stopped, or from the newest
- * transaction. Ends at the end of the history, at a transaction it already
- * has when catching up, or when Roblox keeps failing, saving where it got to
- * after every page.
- */
 const scanKind = async (userId: number, kind: SpendKind): Promise<void> => {
 	const state = await getScanState(userId, kind)
 	const startedAt = state.cursor
@@ -198,7 +176,6 @@ const scanKind = async (userId: number, kind: SpendKind): Promise<void> => {
 	}
 }
 
-// Waited before asking who is signed in again, after finding no one was.
 const SIGNED_OUT_WAIT = 10 * 60e3
 
 let lastUserId: number | null = null
@@ -207,9 +184,7 @@ let running: Promise<void> | null = null
 // Kinds a page asked to check now, rather than when they're next due.
 const wanted = new Set<SpendKind>()
 
-// An unfinished scan goes on at the next check, unless its last run ended on
-// Roblox failing, which is given this long first. checkedAt only changes when
-// a run ends, so one cut short by the background stopping goes on at once.
+// checkedAt only changes when a run ends, so one cut short by the background resumes at once.
 const isDue = (state: ScanState, kind: SpendKind) =>
 	wanted.has(kind) ||
 	Date.now() - state.checkedAt >=
@@ -228,8 +203,6 @@ const dueKinds = async (userId: number): Promise<SpendKind[]> => {
 }
 
 const scanAll = async () => {
-	// Who is signed in is only asked when there may be something to do for them,
-	// and while signed out, only now and then.
 	if (lastUserId !== null && !(await dueKinds(lastUserId)).length) {
 		return
 	}
@@ -267,7 +240,6 @@ const scanAll = async () => {
 	}
 }
 
-/** Starts a scan if one isn't running and something is due. */
 const runScan = (): void => {
 	if (!running && isSpendingEnabled()) {
 		running = scanAll()
@@ -278,7 +250,6 @@ const runScan = (): void => {
 	}
 }
 
-/** Checks for new purchases now, unless that was done in the last minute. */
 const refresh = async (userId: number) => {
 	const state = await getScanState(userId, "Purchase")
 
@@ -294,15 +265,12 @@ const refresh = async (userId: number) => {
 	}
 }
 
-// Answers for pages
-
 export interface SpendingSummary {
 	status: ScanStatus
 	spent: { robux: number; count: number }
 	trades: { robux: number; count: number }
 	types: ReturnType<typeof byItemType>
 	months: ReturnType<typeof byMonth>
-	/** When the first purchase was, or null for none. */
 	since: number | null
 	/** Robux bought and Premium Robux, for working out the money spent. */
 	robuxIn: SpendRecord[]
@@ -340,7 +308,6 @@ if (IS_BACKGROUND_PAGE) {
 		everyMinute(runScan)
 		runScan()
 
-		// Turning a spending setting on starts the scan rather than waiting a minute.
 		for (const path of [...SPENDING_SETTINGS, "gamedetails.totalSpent", "gamedetails.enabled"]) {
 			SETTINGS.onChange(path, runScan)
 		}

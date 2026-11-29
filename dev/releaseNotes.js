@@ -1,15 +1,6 @@
 "use strict"
 
-// Writes the GitHub release notes for a tag: the commits since the last
-// release, grouped by kind, each linked, followed by GitHub's own generated
-// part, which credits pull requests and new contributors and links the full
-// changelog. Commits that change nothing for users (tests, docs, builds and
-// dev tooling) are left out.
-//
-//   node dev/releaseNotes.js v4.5.0 > notes.md
-//
-// The generated part needs gh signed in, or GH_TOKEN in CI. Without it only
-// the changelog link is added.
+// GitHub's generated part needs gh signed in, or GH_TOKEN in CI.
 
 const { execFileSync } = require("node:child_process")
 const path = require("node:path")

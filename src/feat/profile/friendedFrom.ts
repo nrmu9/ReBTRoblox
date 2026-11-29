@@ -10,9 +10,7 @@ const GATHER_FOR = 50
 const sinceTitle = (insight: FriendInsight) =>
 	insight.since ? `Friends since ${new Date(insight.since).$format("MMM D, YYYY")}` : ""
 
-/** Where you became friends with someone, as a fact for their About. Null unless you're friends. */
 export const friendedFromFact = async (me: number, userId: number): Promise<ProfileFact | null> => {
-	// Only a friend has anything to say, so nobody else is asked about.
 	if (!(await getOwnFriendIds(me))?.includes(userId)) {
 		return null
 	}
@@ -23,10 +21,6 @@ export const friendedFromFact = async (me: number, userId: number): Promise<Prof
 	return insight && origin ? { icon: origin.icon, text: origin.text, title: sinceTitle(insight) } : null
 }
 
-/**
- * Adds where you became friends to each of your friends' cards on your
- * friends page.
- */
 export const initFriendedFromCards = async (me: number): Promise<void> => {
 	const friends = new Set(await getOwnFriendIds(me))
 

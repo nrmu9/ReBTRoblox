@@ -135,12 +135,7 @@ export interface XmlParserState {
 	[key: string]: any
 }
 
-/**
- * Roblox now saves asset references as Content values (MeshContent) in place of
- * the old string properties (MeshId), so newer uploads carry only the Content
- * one. Each Content property here is also readable under its old names, which
- * is what the avatar renderer and the download button look up.
- */
+/** Newer uploads only have the Content property; callers still look up the old names. */
 const ContentLegacyNames: Record<string, string[]> = {
 	MeshContent: ["MeshId"],
 	TextureContent: ["TextureId", "Texture"],
@@ -165,7 +160,6 @@ for (const [contentName, legacyNames] of Object.entries(ContentLegacyNames)) {
 	}
 }
 
-/** The asset url in a Content value, or "" when it holds none. */
 export const contentUri = (value: any): string => {
 	if (typeof value === "string") {
 		return value
@@ -175,7 +169,6 @@ export const contentUri = (value: any): string => {
 }
 
 export class RBXInstance {
-	// setProperty mirrors properties onto the instance under their real names.
 	// Must lead the class body: a line starting with [ continues the previous one.
 	[key: string]: any
 
@@ -286,7 +279,6 @@ const RBXBinaryParser = {
 		reader.Jump(8)
 
 		const parser: BinaryParserState = {
-			// parser internal data
 			instances: new Array(instanceCount),
 			types: new Array(typeCount),
 			sharedStrings: [],
@@ -294,7 +286,6 @@ const RBXBinaryParser = {
 			arrays: [],
 			arrayIndex: 0,
 
-			// actual output data
 			result: new RBXInstanceArray(),
 			meta: {},
 		}
@@ -341,7 +332,7 @@ const RBXBinaryParser = {
 		assertWarn(reader.GetRemaining() === 0, "[RBXBinaryParser] unexpected data after END chunk")
 
 		const chunkBuffer = new Uint8Array(maxChunkSize)
-		const onProgress = params?.onProgress || null // cast falsy values to nill so we can do ?.()
+		const onProgress = params?.onProgress || null // falsy values to null, so ?.() works
 		const isAsync = params?.async
 
 		parser.promise = (async () => {
@@ -382,8 +373,6 @@ const RBXBinaryParser = {
 					case "META":
 						this.parseMETA(parser, chunkReader)
 						break
-					// case "SIGN":
-					// 	break
 					case "END\0":
 						break
 					default:
@@ -1028,12 +1017,10 @@ const RBXXmlParser = {
 		).documentElement
 
 		const parser: XmlParserState = {
-			// parser internal data
 			sharedStrings: {},
 			refWait: [],
 			refs: {},
 
-			// actual output data
 			result: new RBXInstanceArray(),
 			meta: {},
 		}
@@ -1051,7 +1038,7 @@ const RBXXmlParser = {
 						parser.meta[child.attributes.getNamedItem("name")?.value ?? ""] = child.textContent
 						break
 					case "External":
-						// Do nothing, we don't care about these
+						// not needed
 						break
 					default:
 						console.warn(`[RBXXmlParser] unknown node ${child.nodeName}`)
@@ -1289,9 +1276,7 @@ const RBXXmlParser = {
 						"Rect2D",
 					)
 					break
-				// The sequences are written as numbers in a row: time, value and
-				// envelope for numbers; time, red, green, blue and an unused 0 for
-				// colours.
+				// Flat numbers: time, value, envelope; for colours time, r, g, b and an unused 0.
 				case "NumberSequence": {
 					const numbers = value.trim().split(/\s+/).map(Number)
 					const sequence: any[] = []

@@ -71,8 +71,6 @@ const ContainerAssetTypeIds = {
 	[AssetType.Face]: (x: any) => x.findFirstChildOfClass("Decal")?.getProperty("Texture"),
 }
 
-// Ear (57) and eye (58) accessories were missing here, though the avatar has
-// always known how to wear them, so hovering one gave up without trying.
 export const WearableAssetTypeIds = [
 	2, 8, 11, 12, 17, 18, 27, 28, 29, 30, 31, 41, 42, 43, 44, 45, 46, 47, 57, 58, 64, 65, 66, 67, 68, 69, 70,
 	71, 72, 76, 77, 79,
@@ -84,12 +82,7 @@ export const AccessoryAssetTypeIds = [
 
 export { formatNumber }
 
-/**
- * Keeps an element showing the text `getText` gives, such as an exact count
- * in place of Roblox's rounded one, written back whenever Roblox renders it
- * again. Null leaves the element as it is. The observer runs before the page
- * paints, so Roblox's own text is never seen.
- */
+/** Null leaves it as is. The observer runs before paint, so Roblox's own text is never seen. */
 export const keepText = (elem: HTMLElement, getText: () => string | null, attributeFilter?: string[]) => {
 	const apply = () => {
 		const text = getText()
@@ -206,13 +199,7 @@ export function getAssetFileType(assetTypeId: number, input: ArrayBuffer | Uint8
 	}
 }
 
-/**
- * A pager element, augmented in place by createPager.
- *
- * setMaxPage and the total counter only exist on the selectable variant, but no
- * caller mixes the two, so they are declared unconditionally rather than forcing
- * optional chaining on every use.
- */
+/** setMaxPage and the total only exist on the selectable variant; no caller mixes the two. */
 export interface Pager extends HTMLElement {
 	curPage: number
 	maxPage: number
@@ -327,9 +314,7 @@ export function createPager(noSelect?: boolean, hideWhenEmpty?: boolean): Pager 
 			cur.addEventListener("input", updateInputWidth)
 			cur.addEventListener("change", updateInputWidth)
 
-			// Reflect width changes made through the value property itself, which
-			// neither event covers. The descriptor steps aside for each access so
-			// the native accessor still does the real work.
+			// Reflects width changes made through the value property, which neither event covers.
 			const descriptor: PropertyDescriptor = {
 				configurable: true,
 
@@ -401,11 +386,7 @@ const initReactRobuxToCash = () => {
 
 const angularTemplateCache: Record<string, any> = {}
 
-/**
- * A template's contents as markup, serialized as XML, which Angular reads as
- * HTML all the same. getHTML() would do it more plainly, but not in the Chrome
- * versions this still supports.
- */
+/** Serialized as XML, which Angular reads as HTML; getHTML() isn't in every supported Chrome. */
 const markupOf = (body: HTMLElement) => {
 	const serializer = new XMLSerializer()
 	return [...body.childNodes].map((node) => serializer.serializeToString(node)).join("")
@@ -424,8 +405,7 @@ export const modifyAngularTemplate = (
 
 		update() {
 			for (const key of keyArray) {
-				// Chrome can answer the first key while the rest are still being
-				// asked for, before they have an entry at all.
+				// Chrome can answer the first key before the rest have an entry at all.
 				if (!angularTemplateCache[key]?.body) {
 					return
 				}
@@ -500,11 +480,7 @@ const initAngularTemplates = () => {
 	})
 }
 
-/**
- * The previewer, for someone signed in. Roblox refuses every asset to anyone
- * signed out, so it would only show an avatar without the item. For them it
- * never loads, and Roblox's own picture stays.
- */
+/** Roblox refuses every asset to anyone signed out, so for them it never loads. */
 export const loadPreviewer = async (): Promise<Feature<"previewer">> => {
 	if ((await loggedInUserPromise) <= 0) {
 		return new Promise(() => {})
@@ -557,7 +533,6 @@ export const initPreview = async (assetId: number, assetTypeId: number | null, i
 			setOutfit(currentOutfitId)
 		}
 
-		// Add default animations
 		const disabledTypes = [
 			AssetType.ClimbAnimation,
 			AssetType.FallAnimation,
@@ -801,14 +776,12 @@ const canDownloadAsset = (assetId: number, assetTypeId: number) =>
 	(canDownloadAssetCache[assetId] =
 		canDownloadAssetCache[assetId] ||
 		(async () => {
-			// Roblox refuses every asset to anyone signed out, so the buttons that
-			// need one would only ever fail.
+			// Roblox refuses every asset to anyone signed out, so these buttons would only fail.
 			if ((await loggedInUserPromise) <= 0) {
 				return false
 			}
 
-			// NOTE: This assumes you have the marketplace/itemdetails page for the item open at the moment
-			// Marketplace pages for models you don't have access to are hidden, so we dont need to check those
+			// Assumes the item's page is open; pages for models you can't access are hidden.
 
 			if (
 				/*assetTypeId === AssetType.Model ||*/ assetTypeId === AssetType.Plugin ||
@@ -971,11 +944,7 @@ export const initDownloadButton = async (assetId: any, assetTypeId: any, isBundl
 
 	const downloadButton = btnCont.$req<HTMLAnchorElement>("a")
 
-	/**
-	 * Roblox reshuffles this page often and the old heading selector stopped
-	 * matching, which is why downloads were falling back to the bare asset id.
-	 * Try the markup, then the metadata, which does not depend on the layout.
-	 */
+	/** Tries the markup, then the metadata, which does not depend on the layout. */
 	const getItemName = () => {
 		const heading = query(
 			"#item-container .item-name-container h2, #item-details-container h1, .item-name-container h1",
@@ -1165,7 +1134,6 @@ export const initDownloadButton = async (assetId: any, assetTypeId: any, isBundl
 
 	if (downloadButton.dataset.toggle) {
 		setTimeout(() => {
-			// a bit ugly, but eh
 			injectScript.call("setupPopovers")
 		}, 0)
 	}
@@ -1210,8 +1178,6 @@ export const initContentButton = async (assetId: any, assetTypeId: any, _isBundl
 export const robloxExperiments: Record<string, any> = {}
 
 pageInit.www = () => {
-	// Init global features
-
 	Navigation.init()
 	SettingsModal.enable()
 	watchActivityWarning()
@@ -1230,8 +1196,7 @@ pageInit.www = () => {
 
 	const headWatcher = document.$watch(">head").$then()
 
-	// Pulled out so the listeners below can reapply it to the body that is
-	// already there; a class toggle is fully reversible, so these need no reload.
+	// A class toggle is fully reversible, so these need no reload.
 	const applyBodyClasses = (body: HTMLElement) => {
 		body.classList.toggle("btr-no-hamburger", SETTINGS.get("navigation.noHamburger"))
 		body.classList.toggle("btr-hide-sponsored", SETTINGS.get("general.hideSponsored"))
@@ -1254,8 +1219,7 @@ pageInit.www = () => {
 		loggedInUserPromise.$resolve(loggedInUser)
 	})
 
-	// The new shell has no user-data. Its top bar links to your own profile
-	// instead, by id, and its body says whether you are signed in.
+	// The new shell has no user-data; its top bar links to your own profile by id.
 	document.$watch(`#header a[href^="/users/"][href$="/profile"]`, (link: HTMLAnchorElement) => {
 		const userId = Number(link.getAttribute("href")?.split("/")[2])
 
@@ -1330,8 +1294,6 @@ pageInit.www = () => {
 			SETTINGS.onChange("general.robuxToCashCustom", redraw)
 		})
 
-	// Init optional features
-
 	if (SETTINGS.get("general.fastSearch")) {
 		try {
 			btrFastSearch.init()
@@ -1376,11 +1338,6 @@ pageInit.www = () => {
 		injectScript.call("removeAccessoryLimits")
 	}
 
-	// Chat
-
-	// Roblox replaced the angular chat with a react one, so the old container is
-	// just a leftover shell and hiding it no longer hides anything. Both settings
-	// target the react widget now.
 	const applyChatSettings = () => {
 		const hidden = SETTINGS.get("general.hideChat")
 		const minimized = !hidden && SETTINGS.get("general.smallChatButton")
@@ -1389,16 +1346,7 @@ pageInit.www = () => {
 		document.body?.classList.toggle("btr-minimize-chat", minimized)
 	}
 
-	/**
-	 * Marks the chat root while its list is collapsed.
-	 *
-	 * The collapsed list is narrower, but roblox positions open conversations
-	 * against the full width either way, so they sit adrift with a gap. Styling
-	 * that needs the root to know about the list's state, and :has() cannot
-	 * nest, so the state is put on the root here instead. Roblox does swap a
-	 * height class, but keying off a pixel value in a class name breaks the
-	 * first time the design changes; the list having no body does not.
-	 */
+	/** Open chats sit against the full width even when the list collapses, and :has() can't nest. */
 	const watchChatCollapse = (root: HTMLElement) => {
 		const update = () => {
 			const list = root.querySelector(":scope > section")
@@ -1409,8 +1357,7 @@ pageInit.www = () => {
 		update()
 	}
 
-	// Called on demand rather than listed as an eager hook: it queries the dom,
-	// and eager hooks run at document_start when there is nothing there yet.
+	// Not an eager hook: it queries the DOM, which is empty at document_start.
 	if (SETTINGS.get("general.fixChatMessages")) {
 		injectScript.call("fixChatMessages")
 	}
@@ -1435,10 +1382,6 @@ pageInit.www = () => {
 
 	applyChatSettings()
 
-	// Experiments
-
-	// Presence Roblox fetched itself or was pushed live, recorded for the
-	// profile's last seen and timeline.
 	onRobloxResponse(
 		(url) => url.includes("presence.roblox.com/v1/presence/users"),
 		(json) => {

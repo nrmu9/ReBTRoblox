@@ -1,7 +1,6 @@
 import type { ActivityEvent } from "@/feat/activity/store"
 
-// What changed between two looks at someone, kept apart from the fetching and
-// storing so it can be tested.
+// Kept apart from the fetching and storing so it can be tested.
 
 export interface GroupEntry {
 	name: string
@@ -24,7 +23,6 @@ export interface ProfileSnapshot {
 
 export type ProfileChange = Pick<ActivityEvent, "field" | "before" | "after" | "items">
 
-/** What is in `now` and not in `was`, and the other way round. */
 export const listDiff = (was: number[], now: number[]) => {
 	const wasSet = new Set(was)
 	const nowSet = new Set(now)
@@ -35,17 +33,14 @@ export const listDiff = (was: number[], now: number[]) => {
 	}
 }
 
-/** Friends added and removed. Friends someone hides from their list come as -1. */
+/** Friends someone hides from their list come as -1. */
 export const friendDiff = (was: number[], now: number[]) =>
 	listDiff(
 		was.filter((id) => id > 0),
 		now.filter((id) => id > 0),
 	)
 
-/**
- * New followers when only the top of a long list is read: whoever is above the
- * newest follower seen last time. With none of them in sight nothing is known.
- */
+/** Whoever is above the newest follower seen last time; with none in sight, nothing is known. */
 export const newAtTop = (recent: number[], top: number[]): number[] => {
 	const known = new Set(recent)
 	const firstKnown = top.findIndex((id) => known.has(id))
@@ -57,7 +52,6 @@ export const avatarHash = (url: string | null) => url?.match(/-([0-9A-F]{32})-/i
 
 const groupName = (entry: GroupEntry | string) => (typeof entry === "string" ? entry : entry.name)
 
-/** Items put on and taken off, when both looks know what was worn and the avatar changed. */
 export const wearingDiff = (before: ProfileSnapshot, after: ProfileSnapshot) =>
 	before.avatar &&
 	after.avatar &&
@@ -67,7 +61,6 @@ export const wearingDiff = (before: ProfileSnapshot, after: ProfileSnapshot) =>
 		? listDiff(before.wearing, after.wearing)
 		: null
 
-/** One change per field that differs, with worn items named from `itemNames`. */
 export const profileChanges = (
 	before: ProfileSnapshot,
 	after: ProfileSnapshot,
@@ -119,7 +112,7 @@ export const profileChanges = (
 	return changes
 }
 
-/** Badges new since the last look and awarded after it, so one let back into the newest hundred is not new. */
+/** Also awarded after the last look, so one let back into the newest hundred is not new. */
 export const earnedSince = <T extends { id: number }>(
 	badges: T[],
 	known: number[],

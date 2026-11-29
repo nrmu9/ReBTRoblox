@@ -7,18 +7,14 @@ import { expectFound } from "@/core/health"
 import { SETTINGS } from "@/feat/settings"
 import { initAccurateContinue } from "@/feat/home/accurateContinue"
 
-/** The Home rows seen so far, by topic id, for the settings to list. */
 export const HOME_ROWS_KEY = "homeRows"
 
-/** Home's other sections seen so far, by kind, for the settings to list. */
 export const HOME_SECTIONS_KEY = "homeSections"
 
-// Home's sections beside the game rows: the friends strip, and the items
-// Roblox sends to show in its feed, such as event banners. Each kind is
-// remembered the first time it shows, so new kinds can be hidden too.
+// Each kind is remembered the first time it shows, so new kinds can be hidden too.
 const SECTIONS = ".friend-carousel-container, .sdui-feed-item-container"
 
-/** What kind a section is, the same on every visit: Friends, or a feed item by its type. */
+/** The same on every visit: Friends, or a feed item by its type. */
 const sectionKey = (section: Element) => {
 	if (section.classList.contains("friend-carousel-container")) {
 		return "friends"
@@ -49,10 +45,7 @@ const hiddenSections = (): string[] => {
 	}
 }
 
-/**
- * Hides or shows a section, and remembers its kind with an example of what it
- * showed. False until both are known: a feed item fills in its title last.
- */
+/** False until kind and example are known: a feed item fills in its title last. */
 const placeSection = (section: HTMLElement) => {
 	const key = sectionKey(section)
 
@@ -63,7 +56,6 @@ const placeSection = (section: HTMLElement) => {
 	section.classList.toggle("btr-home-section-hidden", hiddenSections().includes(key))
 
 	const known = btrLocalStorage.getItem<Record<string, { example?: string }>>(HOME_SECTIONS_KEY) ?? {}
-	// The friends strip is always the friends strip, so it needs no example.
 	const example =
 		key === "friends"
 			? undefined
@@ -110,8 +102,6 @@ pageInit.home = () => {
 		sections.add(section)
 
 		// A feed item can arrive empty, and only says what it is once filled in.
-		// Until then it is placed again on every change, so hiding applies as
-		// soon as its kind shows.
 		if (!placeSection(section)) {
 			const observer = new MutationObserver(() => {
 				if (placeSection(section)) {
@@ -133,7 +123,6 @@ pageInit.home = () => {
 		}
 	})
 
-	// A quiet way back to rows you hid, at the bottom of Home.
 	let hidden: unknown[] = []
 
 	try {

@@ -1,8 +1,5 @@
 import type { SettingsModalState } from "@/feat/settingsPanel/state"
 
-// The search box in the sidebar.
-
-// Search, over every row's label and description and its page's name.
 export const setupSearch = (modal: SettingsModalState) => {
 	const input = modal.settingsDiv.$req(".btr-settings-search input") as HTMLInputElement
 	const empty = modal.settingsDiv.$req(".btr-settings-empty")

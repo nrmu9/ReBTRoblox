@@ -1,10 +1,3 @@
-// Optional feature loading.
-//
-// The legacy version asked the background page to executeScript a list of raw
-// files, which then defined globals. Bundled modules have no such globals, so
-// each feature is a dynamic import instead. Execution stays deferred until a
-// page actually needs the feature, and the resolved namespace is cached.
-
 import { insertCSS } from "@/core/page"
 
 const loaders = {
@@ -16,7 +9,6 @@ const loaders = {
 
 type FeatureName = keyof typeof loaders
 
-/** What the module actually resolves to, so callers get its exports typed. */
 export type Feature<K extends FeatureName> = Awaited<ReturnType<(typeof loaders)[K]>>
 
 const styles: Record<string, string[]> = {

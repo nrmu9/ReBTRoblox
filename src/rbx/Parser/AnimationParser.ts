@@ -3,35 +3,7 @@ import { ByteReader } from "@/rbx/Parser/ByteReader"
 import type { CFrameTuple, QuatTuple } from "@/rbx/types"
 import { RBXInstance } from "@/rbx/Parser/ModelParser"
 
-/*
-MarkerCurve.ValuesAndTimes {
-	u32 unknown = 1
-	u32 string_count
-	c_string strings[string_count] -- null terminated
-
-	u32 unknown = 1
-	u32 time_count
-	u32 times[time_count] -- actual time seems to be u32 / 2400
-}
-
-FloatCurve.ValuesAndtimes {
-	u32 unknown = 1
-	u32 value_count
-	
-	values[value_count] {
-		u8 interpolation_mode (0 = constant, 1 = linear, 2 = cubic)
-		u8 flags (bit 0: left_tangent is set, bit 1: right tangent is set)
-			(i dont think the bits being set actually affects playback at all)
-		f32 value
-		f32 left_tangent
-		f32 right_tangent
-	}
-	
-	u32 unknown = 1
-	u32 time_count
-	u32 times[time_count] -- actual time seems to be u32 / 2400
-}
-*/
+// ValuesAndTimes: each array follows an unknown u32 (always 1) and its count.
 
 export const RBXAnimationParser = {
 	CFrameToQuat(cf: CFrameTuple): QuatTuple {

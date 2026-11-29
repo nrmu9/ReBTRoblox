@@ -120,7 +120,6 @@ interface Call {
 	token: string | null
 }
 
-/** A fetch that answers from a script, one answer per call, and keeps what it was sent. */
 const fakeFetch = (answers: Array<{ status: number; body?: unknown; csrf?: string } | "network">) => {
 	const calls: Call[] = []
 

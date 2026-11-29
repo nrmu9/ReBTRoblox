@@ -5,18 +5,8 @@ import { SETTINGS } from "@/feat/settings"
 import { delay, getJson } from "@/core/util"
 import { getPresences, type RobloxPresence } from "@/rbx/requests"
 
-// Instant Join on a profile: waits for the person to be in a game you can see,
-// then puts you in their server. It asks where they are again as soon as each
-// answer is in, so it notices them joining within moments, then does what
-// joining someone from Roblox's client does: it asks Roblox's join service to
-// play with them, several times over a few seconds, which keeps a place for
-// you in their server while the client starts, and launches the client
-// straight into that server. A busy server fills in seconds, and the place
-// kept is what gets you in.
-
 /** The least time between two questions about where someone is. */
 const ASK_GAP = 50
-// Page: the button, the dialog that starts it, and the wait.
 
 interface GameChoice {
 	universeId: number
@@ -25,7 +15,6 @@ interface GameChoice {
 	icon: string | null
 }
 
-/** Whether a presence is someone in a game you can see, and in the chosen one if there is one. */
 const joinable = (
 	presence: RobloxPresence | undefined,
 	game: GameChoice | null,
@@ -36,7 +25,6 @@ const joinable = (
 	!!presence.placeId &&
 	(!game || presence.universeId === game.universeId || presence.rootPlaceId === game.rootPlaceId)
 
-/** Asks where `userId` is until they are somewhere joinable, or the wait is stopped. */
 const waitForGame = async (userId: number, game: GameChoice | null, signal: AbortSignal) => {
 	while (!signal.aborted) {
 		const asked = Date.now()
@@ -56,8 +44,6 @@ const waitForGame = async (userId: number, game: GameChoice | null, signal: Abor
 	return null
 }
 
-// Launched by a deep link straight into the server, or with the setting off,
-// by Roblox's own launcher, as its Join buttons do.
 const join = (userId: number, presence: RobloxPresence) => {
 	backgroundScript.send("instantJoinReserve", userId)
 
@@ -68,7 +54,6 @@ const join = (userId: number, presence: RobloxPresence) => {
 	}
 }
 
-/** Games for the dialog's search, with their icons, as Roblox's own search box finds them. */
 const searchGames = async (query: string, session: string): Promise<GameChoice[]> => {
 	const json = await getJson(
 		`https://apis.roblox.com/search-api/omni-search?searchQuery=${encodeURIComponent(query)}&sessionId=${session}&pageType=all`,
@@ -115,7 +100,6 @@ const searchGames = async (query: string, session: string): Promise<GameChoice[]
 	return shown
 }
 
-/** Roblox's own button state layer, which draws its hover and press. */
 const stateLayer = () =>
 	html`<div
 		aria-hidden="true"
@@ -125,10 +109,6 @@ const stateLayer = () =>
 const BUTTON =
 	"foundation-web-button relative clip group/interactable focus-visible:outline-focus disabled:outline-none cursor-pointer flex items-center justify-center stroke-none padding-y-none select-none radius-medium text-label-medium height-1000 padding-x-medium"
 
-/**
- * The dialog that starts a wait, built like Roblox's own: what it does, and a
- * game to wait for, if only one will do. Resolves with the choice, or false.
- */
 const askToStart = (): Promise<{ game: GameChoice | null } | false> =>
 	new Promise((resolve) => {
 		const session = crypto.randomUUID()
@@ -307,15 +287,12 @@ const askToStart = (): Promise<{ game: GameChoice | null } | false> =>
 		search.focus()
 	})
 
-/**
- * Adds Instant Join beside the ... button on someone's profile, until
- * `signal` says the page moved on. Not on your own profile.
- */
+/** Not on your own profile. */
 export const initInstantJoin = (userId: number, signal: AbortSignal): void => {
 	let waiting: AbortController | null = null
 	const buttons = new Set<HTMLButtonElement>()
 
-	// What every copy of the button shows: Roblox has one row for wide screens and one for narrow.
+	// Shared by every copy: Roblox has one row for wide screens and one for narrow.
 	let shown: { state: "idle" | "waiting" | "joining"; game: GameChoice | null } = {
 		state: "idle",
 		game: null,

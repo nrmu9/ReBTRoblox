@@ -31,8 +31,6 @@ import {
 import { AssetType } from "@/rbx/Constants"
 import { RobloxApi } from "@/rbx/RobloxApi"
 
-// Roblox rounds the counts once they get big, so a popular profile reads
-// "17M Followers", and a full friends list "1K Friends".
 const ROUNDED_COUNT = /^[\d.,]+[KMB]\+?\s+(Friends|Followers|Following)$/
 
 const COUNT_FIELDS = {
@@ -41,13 +39,10 @@ const COUNT_FIELDS = {
 	Following: ["followingsCount", "getFollowingCount"],
 } as const
 
-// The most friends Roblox allows (en.help.roblox.com, "How to make friends").
-// At that, nobody's request to them can be accepted, nor theirs.
+// The most friends Roblox allows; at that, no request to or from them can be accepted.
 const FRIEND_LIMIT = 1000
 
-// Writing the exact number leaves text the pattern no longer matches, so a
-// react re-render is what asks for the count again. The counts come from the
-// profile data Roblox loads anyway; only without it are they asked for.
+// Exact text no longer matches the pattern, so only a React re-render asks for it again.
 const showExactCounts = (userId: number, getCounts: () => Promise<any>) => {
 	document.$watch(
 		".user-profile-header a span",
@@ -87,7 +82,6 @@ const showExactCounts = (userId: number, getCounts: () => Promise<any>) => {
 	)
 }
 
-/** The ids of your own communities, kept for ten minutes between profiles. */
 const getOwnCommunities = async (me: number): Promise<Set<number>> => {
 	const cached = btrLocalStorage.getItem<number[]>(`ownCommunities-${me}`)
 
@@ -106,9 +100,7 @@ const getOwnCommunities = async (me: number): Promise<Set<number>> => {
 	}
 }
 
-// Roblox gives up on a 3D avatar it cannot build and leaves the space empty,
-// which for some accounts is every time. Their picture still exists, so it
-// shows there instead, leaving the choice of 2D or 3D as it was.
+// Roblox gives up on a 3D avatar it can't build and leaves the space empty, for some every time.
 const CANVAS_WAIT = 4000
 
 const showPictureIf3dFails = (userId: number) => {
@@ -134,9 +126,7 @@ const showPictureIf3dFails = (userId: number) => {
 	)
 }
 
-// Dragging with the right button turns the 3D avatar. The browser opens its
-// menu wherever the button comes back up, which can be well off the avatar,
-// so a right click that started on it never opens one.
+// The browser opens its menu where the right button comes up, which can be off the avatar.
 let rightClickOnAvatar = false
 let keepingMenuOff = false
 
@@ -150,12 +140,10 @@ const keepMenuOffAvatar = () => {
 	keepingMenuOff = true
 
 	document.addEventListener(
-		// Pointer, not mouse, as the viewer cancels the pointer event, which stops
-		// the mouse one from following.
+		// Pointer, not mouse, as the viewer cancels the pointer event, which stops the mouse one.
 		"pointerdown",
 		(event) => {
-			// In About, the avatar's events are copied to where Roblox put it, and
-			// from here a copy looks like it came from there.
+			// In About, the avatar's events are copied to where Roblox put it, which look like its own.
 			if (event.isTrusted) {
 				rightClickOnAvatar =
 					event.button === 2 && !!(event.target as Element | null)?.closest?.(AVATAR)
@@ -181,11 +169,7 @@ const keepMenuOffAvatar = () => {
 	)
 }
 
-/**
- * The classic header keeps only the first of Roblox's header buttons beside the
- * name, and hides the rest, such as Add trusted friend. They stay where react
- * put them and are offered in the ... menu instead, which clicks them.
- */
+/** The hidden header buttons stay where React put them; the ... menu clicks them. */
 const foldHeaderButtons = (userId: number) => {
 	// The same menu opens from the mobile buttons, which still show them all.
 	const DESKTOP = ".buttons-show-on-desktop"
@@ -251,7 +235,7 @@ pageInit.profile = () => {
 		onPageReset(() => instantJoin?.abort())
 	}
 
-	// Who they are to you, in Roblox's own header and About, so also without the layout.
+	// In Roblox's own header and About, so also without the layout.
 	let extras: AbortController | null = null
 
 	onPageLoad((userIdString: string) => {
@@ -313,15 +297,7 @@ pageInit.profile = () => {
 
 	injectScript.call("profile")
 
-	// Roblox asks for a profile in several requests, a few components each, in no
-	// fixed order. Taking whichever arrived first left the bio, join date or games
-	// empty whenever that one did not carry them. The page side merges them, and
-	// each reader here waits for the component it needs.
-	//
-	// There is no timeout. One was tried, and after the tab was frozen for a
-	// while the expired timer could run before the queued answer it was waiting
-	// for, declaring a bio empty that had in fact arrived. A section only waits
-	// on a component Roblox always sends for a profile page.
+	// No timeout: after a tab freeze, an expired timer could run before the queued answer.
 	const profileData: Record<string, any> = {}
 	const componentWaiters: Array<() => void> = []
 
@@ -364,8 +340,7 @@ pageInit.profile = () => {
 			const userId = Number.parseInt(userIdString, 10)
 
 			if (Number.isSafeInteger(userId)) {
-				// Usually in long before the counts are drawn; without it in a few
-				// seconds, they are asked for instead.
+				// Usually in long before the counts are drawn; without it in a few seconds, they're asked for.
 				const counts = Promise.race([
 					waitForComponent(userIdString, "UserProfileHeader").then(
 						(json: any) => json?.components?.UserProfileHeader?.counts,
@@ -404,8 +379,7 @@ pageInit.profile = () => {
 				document.$watch(
 					'.user-profile-header a[href*="#!/friends"]',
 					(link: HTMLElement) => {
-						// Only when they differ: setting even the same value is a change
-						// the watch sees, and it would run again forever.
+						// Setting even the same value is a change the watch sees, and it would run forever.
 						if (!link.classList.contains("btr-friends-full")) {
 							link.classList.add("btr-friends-full")
 						}
@@ -572,9 +546,7 @@ pageInit.profile = () => {
 				</div>
 			</div>`
 
-			// A profile that blocked you leaves About and Friends out of everything
-			// it sends, so waiting for them never ended. Without About a few seconds
-			// in, it is asked for directly, and whatever that returns is final.
+			// A profile that blocked you leaves About out of everything it sends, so it's asked directly.
 			const aboutPromise: Promise<any> = Promise.race([
 				waitForComponent(userIdString, "About"),
 				delay(4000).then(() => {
@@ -597,17 +569,12 @@ pageInit.profile = () => {
 			injectScript.send("requestProfileData", userIdString)
 
 			profileContainer
-				// Roblox renders the friends carousel inside the tab content this
-				// layout hides, where it measures 0px wide and shows nobody. The
-				// wrapper the profile hook puts around it is what moves: react never
-				// touches that node, so it survives the move. It leaves the react
-				// root, so its events are sent back to the wrapper it came out of.
+				// The carousel measures 0px in the hidden tab, so its wrapper, which React never touches, moves.
 				.$watch(".btr-wrapper-Friends", (friends: HTMLElement) => {
 					const container = friends.parentElement!
 
 					newCont.$find(".placeholder-friends")?.replaceWith(friends)
-					// The card a friend's tile opens on hover is react's pointer enter,
-					// which it only sees from events that bubble up to it.
+					// A friend tile's hover card is React's pointer enter, which only sees bubbling events.
 					redirectEvents(friends, container, true)
 				})
 				.$watch(".btr-wrapper-Avatar", (avatar: HTMLElement) => {
@@ -661,9 +628,7 @@ pageInit.profile = () => {
 						update()
 					})
 				})
-				// Moved next to the avatar. In the banner that is still inside the react
-				// root, so its events reach react on their own. In About the avatar's
-				// redirect carries them along with its own.
+				// In the banner it's still in the React root; in About the avatar's redirect carries its events.
 				.$watch(".btr-wrapper-CurrentlyWearing", (wearing: HTMLElement) => {
 					const toggleItems = html`<span class="btr-toggle-items btn-control btn-control-sm"
 						>Show Items</span
@@ -681,8 +646,7 @@ pageInit.profile = () => {
 					toggleItems.after(wearing)
 
 					const onClick = (ev: Event) => {
-						// In About, every click on the avatar is also sent on to where
-						// Roblox put it, and that copy looks like a click outside.
+						// In About, avatar clicks are copied to where Roblox put it, which looks like a click outside.
 						if (!ev.isTrusted) {
 							return
 						}
@@ -731,8 +695,7 @@ pageInit.profile = () => {
 				const descText = about?.description
 				const desc = newCont.$req(".btr-profile-description-content")
 
-				// Blocking leaves About out. Which way round shows in the menu
-				// Roblox offers: Unblock when you did it, only Block when they did.
+				// Roblox's menu shows who blocked: Unblock when you did, only Block when they did.
 				const actions = json?.components?.Actions ?? profileData[userIdString]?.components?.Actions
 				const canUnblock = actions?.contextual?.includes?.("Unblock")
 				const cannotAdd = actions?.buttons?.some?.(
@@ -790,8 +753,6 @@ pageInit.profile = () => {
 
 				newCont.$req(".btr-profile-stats").style.display = ""
 
-				// Under the description, its names listed on hover, as on the old
-				// profile. The rest of what Roblox's More dialog had is in About already.
 				const nameHistory = Array.isArray(about?.nameHistory)
 					? about.nameHistory.filter((name: unknown) => typeof name === "string")
 					: []
@@ -828,8 +789,7 @@ pageInit.profile = () => {
 						stat.style.display = ""
 					}
 
-					// The history is on this device, so the stat shows straight away. Whether
-					// they are online right now follows once their presence is in.
+					// The history is on this device, so the stat shows straight away.
 					void getPresenceHistory(userId).then((history) => {
 						segments = history
 						render()
@@ -1040,8 +1000,7 @@ pageInit.profile = () => {
 
 				pager.onsetpage = loadPage
 
-				// Your own communities, to mark the ones you share. Skipped on your
-				// own profile, where every one would match.
+				// Skipped on your own profile, where every one would match.
 				const mineReady: Promise<Set<number>> = SETTINGS.get("profile.mutualCommunities")
 					? loggedInUserPromise.then((me) =>
 							me > 0 && me !== userId ? getOwnCommunities(me) : new Set<number>(),
@@ -1049,8 +1008,7 @@ pageInit.profile = () => {
 					: Promise.resolve(new Set<number>())
 
 				ready(() => {
-					// Asked for directly: Roblox only loads this list for its own
-					// communities section, which this layout replaces.
+					// Roblox only loads this list for its own communities section, which this layout replaces.
 					RobloxApi.groups.getUserGroupRoles(userId).then(async (json) => {
 						const mine = await mineReady
 						const numGroups = json.data.length
@@ -1068,7 +1026,6 @@ pageInit.profile = () => {
 						list.replaceChildren()
 
 						const thumbs: Record<string, any> = {}
-						// The primary community first, then the ones you share.
 						const rank = (entry: any) =>
 							entry.isPrimaryGroup ? 0 : mine.has(entry.group.id) ? 1 : 2
 						const groups = json.data.toSorted((a: any, b: any) => rank(a) - rank(b))
@@ -1389,10 +1346,7 @@ pageInit.profile = () => {
 			}
 
 			const initGames = async () => {
-				// The Experiences component has the games added to the profile, whoever
-				// made them, so those go first, then the rest of their public games.
-				// Roblox does not always send it, so a few seconds in it is asked for
-				// directly.
+				// Experiences has the games added to the profile; Roblox doesn't always send it.
 				const listed: any = await Promise.race([
 					waitForComponent(userIdString, "Experiences"),
 					delay(4000).then(() =>
@@ -1767,9 +1721,7 @@ pageInit.profile = () => {
 				newCont.$req(".btr-profile-inventory").style.display = ""
 
 				ready(async () => {
-					// A private inventory gets a line saying so, rather than Roblox's
-					// whole "private" page in a frame. If Roblox doesn't answer, the
-					// frame loads as usual and shows whichever it is.
+					// If Roblox doesn't answer, the frame loads as usual and shows whichever it is.
 					if ((await RobloxApi.inventory.canViewInventory(userId)) === false) {
 						newCont
 							.$req(".placeholder-inventory")
@@ -1781,14 +1733,7 @@ pageInit.profile = () => {
 						return
 					}
 
-					// The inventory page frame busts:
-					//   if (top.location != self.location) top.location = self.location.href
-					// which navigates the whole tab to the inventory instead of
-					// embedding it. The frame is not allowed to navigate the tab at all.
-					// Letting it do so on user activation was not enough: a click on
-					// the profile while it loaded lent the frame that activation, and
-					// the frame code that removes the buster loads too late to win.
-					// Links in the frame ask this page to navigate instead.
+					// The inventory page busts out of frames, so the frame may not navigate the tab at all.
 					const iframe = html<HTMLIFrameElement>`<iframe
 						id="btr-injected-inventory"
 						src="/users/${userId}/inventory"

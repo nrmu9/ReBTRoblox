@@ -1,6 +1,3 @@
-/* Total Spent and Spending Breakdown, on the transactions page. */
-
-/* Amounts: Roblox's icon and the number, as in the summary table. */
 .btr-spend-robux {
 	display: inline-flex;
 	align-items: center;
@@ -11,14 +8,11 @@
 	margin: 0 2px 0 0;
 }
 
-/* Total Spent button, at the end of the filters, level with them. */
 .dropdown-container .btr-total-spent {
 	align-self: flex-end;
 	margin-left: auto;
 	height: 38px;
 }
-
-/* Dialogs */
 
 .btr-spend-dialog {
 	max-height: calc(100vh - 48px);
@@ -108,8 +102,6 @@
 .btr-spend-more[hidden] {
 	display: none;
 }
-
-/* Spending Breakdown, under the summary table */
 
 .btr-spending {
 	margin-top: 24px;
@@ -203,7 +195,6 @@
 	display: none;
 }
 
-/* The bars: each a button, its value above, its label below. */
 .btr-spending-chart {
 	display: flex;
 	align-items: stretch;
@@ -300,7 +291,6 @@
 	display: none;
 }
 
-/* The lists, side by side where there is room, as tables like the summary. */
 .btr-spending-lists {
 	display: grid;
 	grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
@@ -332,7 +322,6 @@
 	gap: 10px;
 }
 
-/* A placeholder until the thumbnail comes, and if it never does. */
 .btr-spending-icon {
 	flex: none;
 	width: 36px;

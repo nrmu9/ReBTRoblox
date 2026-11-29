@@ -1,14 +1,6 @@
 "use strict"
 
-// Regenerates src/rbx/ApiDump.data.json from Roblox's published data.
-//
-// Two sources are needed. The API dump gives classes, properties and enums.
-// Explorer ordering and icons are not in it; they live in ReflectionMetadata.xml
-// inside the Studio package, which is pulled out with ranged reads rather than
-// by downloading the whole 125MB archive.
-//
-//   node dev/apidump.js            rewrite the data file
-//   node dev/apidump.js --dry      report what would change
+// Regenerates src/rbx/ApiDump.data.json; --dry only reports what would change.
 
 const fs = require("node:fs")
 const path = require("node:path")
@@ -19,8 +11,7 @@ const SETUP = "https://setup.rbxcdn.com/"
 const OUT = path.join(__dirname, "..", "src", "rbx", "ApiDump.data.json")
 const ICONS_OUT = path.join(__dirname, "..", "res", "class_images.png")
 
-// ClassImages.PNG has moved between texture packages before, so they are tried
-// in turn rather than hardcoding one.
+// ClassImages.PNG has moved between texture packages before, so each is tried.
 const ICON_PACKAGES = [
 	"content-textures2.zip",
 	"content-textures3.zip",
@@ -32,8 +23,6 @@ const dryRun = process.argv.includes("--dry")
 
 const log = (...args) => console.log(...args)
 
-// ------------------------------------------------------------- zip over http
-
 const fetchRange = async (url, start, end) => {
 	const res = await fetch(url, { headers: { Range: `bytes=${start}-${end}` } })
 
@@ -44,7 +33,6 @@ const fetchRange = async (url, start, end) => {
 	return Buffer.from(await res.arrayBuffer())
 }
 
-/** Reads one file out of a remote zip without downloading the rest of it. */
 const readZipEntry = async (url, wanted) => {
 	const head = await fetch(url, { method: "HEAD" })
 	const size = Number(head.headers.get("content-length"))
@@ -82,8 +70,7 @@ const readZipEntry = async (url, wanted) => {
 		const name = central.toString("utf8", cursor + 46, cursor + 46 + nameLength)
 
 		if (name === wanted || name.endsWith("/" + wanted)) {
-			// The local header repeats the name and extra fields, and its extra
-			// length can differ from the central one, so it has to be read.
+			// The local header's extra length can differ from the central one's.
 			const local = await fetchRange(url, localOffset, localOffset + 29)
 			const localNameLength = local.readUInt16LE(26)
 			const localExtraLength = local.readUInt16LE(28)
@@ -99,21 +86,16 @@ const readZipEntry = async (url, wanted) => {
 	throw new Error(`${wanted} is not in the archive`)
 }
 
-// ------------------------------------------------------- reflection metadata
-
-/** ExplorerOrder and ExplorerImageIndex per class name. */
 const parseReflectionMetadata = (xml) => {
 	const out = {}
 
-	// Each class is an Item whose Properties carry Name plus the explorer fields.
 	const itemRe = /<Item class="ReflectionMetadataClass"[\s\S]*?<Properties>([\s\S]*?)<\/Properties>/g
 	let match
 
 	while ((match = itemRe.exec(xml))) {
 		const props = match[1]
 
-		// Roblox writes all of these as <string>, the numeric ones included, so
-		// the tag name cannot be used to pick them out.
+		// Roblox writes these as <string>, numeric ones included, so the tag can't pick them.
 		const read = (key) => {
 			const m = new RegExp(`<[a-z]+ name="${key}">([\\s\\S]*?)</[a-z]+>`).exec(props)
 			return m ? m[1].trim() : undefined
@@ -127,8 +109,7 @@ const parseReflectionMetadata = (xml) => {
 		const order = read("ExplorerOrder")
 		const icon = read("ExplorerImageIndex")
 
-		// Counting a class that carries neither would mask a parse failure as
-		// "metadata found", which is exactly how the string/int mismatch slipped by.
+		// Counting a class with neither would hide a parse failure as "metadata found".
 		if (order === undefined && icon === undefined) {
 			continue
 		}
@@ -141,8 +122,6 @@ const parseReflectionMetadata = (xml) => {
 
 	return out
 }
-
-// --------------------------------------------------------------------- build
 
 const build = (dump, metadata, previous) => {
 	const categories = []
@@ -161,8 +140,7 @@ const build = (dump, metadata, previous) => {
 	const enumIndex = {}
 	enums.forEach(([name], i) => (enumIndex[name] = i))
 
-	// Superclasses have to be emitted before their subclasses, because the
-	// decoder resolves a parent by looking it up as it goes.
+	// Superclasses go first: the decoder looks a parent up as it goes.
 	const byName = {}
 	for (const cls of dump.Classes) {
 		byName[cls.Name] = cls
@@ -224,9 +202,7 @@ const build = (dump, metadata, previous) => {
 			}
 		}
 
-		// Older dumps carried lowercase aliases such as size and shap, which old
-		// rbxm files still use. Current dumps dropped them, so they are carried
-		// over rather than lost.
+		// Current dumps lack lowercase aliases (size, shap) that old rbxm files still use.
 		const old = previousMembers[cls.Name]
 		if (old) {
 			for (const [name, value] of Object.entries(old.members)) {
@@ -274,8 +250,6 @@ const build = (dump, metadata, previous) => {
 	return { data: { Categories: categories, Enums: enums, Classes: classes }, carried }
 }
 
-// ---------------------------------------------------------------------- main
-
 const main = async () => {
 	log("resolving the current Studio version")
 	const version = await (await fetch(VERSION_URL)).json()
@@ -300,7 +274,6 @@ const main = async () => {
 
 	const previous = fs.existsSync(OUT) ? JSON.parse(fs.readFileSync(OUT, "utf8")) : null
 
-	// Nothing usable came back, so keep whatever the current file knows.
 	if (!Object.keys(metadata).length && previous) {
 		for (const entry of previous.Classes) {
 			const hasSuper = typeof entry[1] === "number"
@@ -332,8 +305,7 @@ const main = async () => {
 		log(`removed: ${removed.slice(0, 12).join(", ")}${removed.length > 12 ? ", ..." : ""}`)
 	}
 
-	// The explorer icon sheet is a 16px strip indexed by ExplorerImageIndex, so
-	// it has to come from the same deploy as the metadata above.
+	// ExplorerImageIndex indexes this sheet, so it must come from the same deploy.
 	log("")
 	log("looking for the explorer icon sheet")
 
@@ -376,8 +348,7 @@ const main = async () => {
 	log(`\nwrote ${path.relative(path.join(__dirname, ".."), OUT)}`)
 
 	if (icons) {
-		// Kept as png rather than re-encoded: canvas only produces lossy webp,
-		// which smears 16px icons, and the size difference is a few kilobytes.
+		// Kept as PNG: canvas only makes lossy webp, which smears 16px icons.
 		fs.writeFileSync(ICONS_OUT, icons)
 		log(`wrote ${path.relative(path.join(__dirname, ".."), ICONS_OUT)}`)
 	}

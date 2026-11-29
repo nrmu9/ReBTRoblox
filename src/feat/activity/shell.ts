@@ -1,20 +1,13 @@
 import { html } from "@/core/html"
 import { trapScroll } from "@/core/dom"
 
-// The frame the activity dialogs share: a title, an action button, tabs with
-// a panel each, and closing by button, Escape or a click outside. A dialog
-// opened from another goes on top of it, and closing it goes back to the one
-// below, on the tab and scroll position it was left at.
-
 export interface Shell {
 	root: HTMLElement
 	tabs: HTMLElement
-	/** The panel for each tab, by name. */
 	panels: Record<string, HTMLElement>
 	/** A button beside the close button, hidden until used. */
 	action: HTMLButtonElement
 	selectTab: (name: string) => void
-	/** Runs once the dialog closes. */
 	onClose: (fn: () => void) => void
 }
 
@@ -23,7 +16,6 @@ interface Open {
 	close: () => void
 }
 
-/** The open dialogs, the one in front last. */
 const stack: Open[] = []
 
 // How long the open and close fades take, from the stylesheet.
@@ -32,10 +24,9 @@ const FADE = 120
 export const openShell = (options: {
 	title: string
 	subtitle: string
-	/** Makes the subtitle a link, to the profile or page it names. */
 	subtitleHref?: string | undefined
 	tabs: ReadonlyArray<readonly [string, string]>
-	/** Called whenever a tab is shown, to fill its panel the first time. */
+	/** Called whenever a tab is shown. */
 	onTab: (name: string, panel: HTMLElement) => void
 }): Shell => {
 	const below = stack.at(-1)
@@ -135,7 +126,7 @@ export const openShell = (options: {
 			fn()
 		}
 
-		// The one below comes back as it was left, under this one fading out.
+		// The one below shows again under this one as it fades out.
 		if (below) {
 			below.root.style.display = ""
 		}
@@ -147,7 +138,6 @@ export const openShell = (options: {
 	}
 
 	const onKey = (ev: KeyboardEvent) => {
-		// Only the dialog in front answers.
 		if (ev.key === "Escape" && stack.at(-1)?.root === root) {
 			ev.stopPropagation()
 			close()
@@ -169,8 +159,7 @@ export const openShell = (options: {
 	// A later frame than the mount, or there is no start to transition from.
 	requestAnimationFrame(() => root.classList.add("btr-settings-open"))
 
-	// The one below stays in the page to come back to, hidden once this one
-	// covers it, as its backdrop would still catch clicks.
+	// The one below is hidden once covered, as its backdrop would still catch clicks.
 	if (below) {
 		setTimeout(() => {
 			if (stack.at(-1)?.root === root) {

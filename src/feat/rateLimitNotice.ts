@@ -4,9 +4,6 @@ import { injectScript } from "@/core/messaging"
 import { devHold, onRateLimits } from "@/core/rateLimit"
 import { SETTINGS } from "@/feat/settings"
 
-// A small notice in the corner while Roblox is rate limiting us, so a
-// check that seems slow, or numbers that stop moving, show why.
-
 const remaining = (seconds: number) =>
 	seconds < 60 ? `${seconds}s` : `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`
 

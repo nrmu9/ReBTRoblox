@@ -3,10 +3,7 @@ import { IS_BACKGROUND_PAGE, STORAGE } from "@/core/env"
 import { contentScript } from "@/core/messaging"
 import { SETTINGS } from "@/feat/settings"
 
-// Everything the activity features record, in an IndexedDB database the
-// background owns. Extension storage caps out at a few megabytes in Chrome,
-// and this history is meant to grow for as long as the user keeps it, so
-// nothing here is ever deleted except from the settings.
+// IndexedDB, as extension storage caps out at a few megabytes in Chrome.
 
 export interface PresenceRecord {
 	id?: number
@@ -25,8 +22,7 @@ export interface PresenceRecord {
 	gameId?: string
 }
 
-// Tracked games and communities keep their events with people's, under ids
-// that cannot be a user's: negative, odd for communities and even for games.
+// Ids no user can have: negative, odd for communities and even for games.
 export const groupSubject = (groupId: number): number => -(groupId * 2 + 1)
 export const gameSubject = (universeId: number): number => -(universeId * 2 + 2)
 
@@ -76,7 +72,6 @@ export const openDb = (): Promise<IDBDatabase> =>
 	(dbPromise ??= new Promise((resolve, reject) => {
 		const req = indexedDB.open(DB_NAME, 2)
 
-		// Each step brings a database from the version before it up to date.
 		req.onupgradeneeded = (ev) => {
 			const db = req.result
 
@@ -119,7 +114,6 @@ export const committed = (tx: IDBTransaction): Promise<void> =>
 		tx.onabort = () => reject(tx.error)
 	})
 
-/** Every key from a user's first record to their last, on a [userId, time] index. */
 export const userRange = (userId: number) => IDBKeyRange.bound([userId, -Infinity], [userId, Infinity])
 
 export const getState = async <T>(key: string): Promise<T | undefined> => {
@@ -133,8 +127,6 @@ export const setState = async (key: string, value: unknown): Promise<void> => {
 	tx.objectStore("state").put(value, key)
 	await committed(tx)
 }
-
-// Usage
 
 const MB = 1024 * 1024
 
@@ -154,8 +146,7 @@ export const setLimit = (megabytes: number): void => {
 	limitBytes = megabytes > 0 ? megabytes * MB : 0
 }
 
-// What the browser says the extension takes on disk, nearly all of it this
-// database. Asked at most once a minute, as it is not free.
+// The whole extension's usage, nearly all this database; cached, as asking isn't free.
 const usedBytes = async (fresh = false): Promise<number> => {
 	if (!fresh && cachedBytes && Date.now() - cachedBytes.at < 60e3) {
 		return cachedBytes.bytes
@@ -181,14 +172,11 @@ export const getUsage = async (): Promise<ActivityUsage> => {
 	return { bytes: await usedBytes(true), limitBytes, presence, events, oldest: first?.value.to ?? null }
 }
 
-/** Lets pages showing someone's activity know to read it again, everyone's with null. */
+/** Null means everyone's changed. */
 export const announceChange = (userIds: Iterable<number> | null): void => {
 	STORAGE.set({ activityChanged: { users: userIds && [...new Set(userIds)], at: Date.now() } })
 }
 
-// Clearing
-
-/** Drops everything last seen before `time`, or everything with no time given. */
 export const clearActivity = async (before?: number): Promise<void> => {
 	const db = await openDb()
 	const tx = db.transaction(["presence", "events", "state"], "readwrite")
@@ -239,7 +227,6 @@ export const clearUser = async (userId: number): Promise<void> => {
 	announceChange([userId])
 }
 
-/** A user's events, newest first, of the given kinds or all, and from `since` on if given. */
 export const getEvents = async (
 	userId: number,
 	kinds?: string[],
@@ -257,10 +244,6 @@ export const getEvents = async (
 	return events.filter((event) => !kinds || kinds.includes(event.kind)).toReversed()
 }
 
-/**
- * The newest events from everyone and everything, before `before` (and,
- * at that same time, before the id `beforeId`), leaving out count samples.
- */
 export const getRecentEvents = async (before = Infinity, beforeId = Infinity, limit = 30) => {
 	const db = await openDb()
 	const index = db.transaction("events").objectStore("events").index("at")
@@ -291,17 +274,11 @@ export const getRecentEvents = async (before = Infinity, beforeId = Infinity, li
 	return found
 }
 
-/**
- * A page of one store's records, those after the id `after`. Exports go a page
- * at a time, as one message holding all of it can pass what the browser lets
- * a message carry.
- */
+/** Paged, as one message holding all of it can pass the browser's message size limit. */
 export const exportPage = async (store: "presence" | "events", after: number, limit: number) => {
 	const db = await openDb()
 	return done(db.transaction(store).objectStore(store).getAll(IDBKeyRange.lowerBound(after, true), limit))
 }
-
-// Importing a backup
 
 const EVENT_KINDS = new Set<string>([
 	"friendAdded",
@@ -322,7 +299,6 @@ const EVENT_KINDS = new Set<string>([
 
 const isTime = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value)
 
-/** A presence record from a file with only the fields this keeps, or null if it is not one. */
 const cleanPresence = (record: any): PresenceRecord | null => {
 	if (
 		!Number.isSafeInteger(record?.userId) ||
@@ -346,7 +322,6 @@ const cleanPresence = (record: any): PresenceRecord | null => {
 	}
 }
 
-/** An event from a file without its id, or null if it is not one. */
 const cleanEvent = (record: any): ActivityEvent | null => {
 	if (!Number.isSafeInteger(record?.userId) || !isTime(record.at) || !EVENT_KINDS.has(record.kind)) {
 		return null
@@ -359,10 +334,7 @@ const cleanEvent = (record: any): ActivityEvent | null => {
 const eventKey = (event: ActivityEvent) =>
 	JSON.stringify([event.at, event.kind, event.field ?? null, event.otherId ?? null])
 
-/**
- * What one import already holds per person, read once and then kept up as it
- * adds, so a file can come in many pages without reading anyone twice.
- */
+/** Read once per person per import, so a file in many pages reads no one twice. */
 const importSeen = new Map<string, { id: string; byUser: Map<number, PresenceRecord[] | Set<string>> }>()
 
 const seenFor = async (importId: string, store: "presence" | "events", userId: number) => {
@@ -414,11 +386,7 @@ const overlaps = (sorted: PresenceRecord[], record: PresenceRecord) => {
 	)
 }
 
-/**
- * Adds a page of a backup's records. Ones already here are skipped, and so is
- * a presence record over time already recorded for that person, which keeps a
- * history from two browsers from showing the same hours twice.
- */
+/** Skips presence over time already recorded, so two browsers' histories don't double up. */
 export const importPage = async (
 	importId: string,
 	store: "presence" | "events",
@@ -476,15 +444,12 @@ export const importPage = async (
 	return { added: fresh.length, skipped: records.length - fresh.length - invalid, invalid }
 }
 
-// Warnings
-
 /** 0 fine, 1 nearly full, 2 full and no longer recording. */
 const levelOf = (bytes: number) =>
 	!limitBytes ? 0 : bytes >= limitBytes ? 2 : bytes >= limitBytes * 0.8 ? 1 : 0
 
 let lastLevel = -1
 
-/** Tells pages when the history nears or reaches its limit, so they can say so. */
 export const checkLevel = async (fresh = false): Promise<void> => {
 	const bytes = await usedBytes(fresh)
 	const level = levelOf(bytes)

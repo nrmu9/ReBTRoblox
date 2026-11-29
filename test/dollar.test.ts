@@ -16,7 +16,6 @@ const frag = (html: string): HTMLElement => {
 }
 
 const run = async () => {
-	// --- query ---
 	const box = frag(
 		`<ul class="list"><li class="a">1</li><li class="b">2<span class="deep">x</span></li></ul>`,
 	)
@@ -25,7 +24,6 @@ const run = async () => {
 	check("$findAll returns all", box.$findAll("li").length === 2)
 	check("$find returns null when absent", box.$find(".nope") === null)
 
-	// > means direct child, via :scope
 	const list = box.$find(".list")!
 	check("leading > scopes to direct children", list.$findAll(">li").length === 2)
 	check("leading > excludes descendants", list.$findAll(">span").length === 0)
@@ -33,7 +31,6 @@ const run = async () => {
 	check("module find matches prototype", find(box, ".a") === box.$find(".a"))
 	check("module findAll matches prototype", findAll(box, "li").length === box.$findAll("li").length)
 
-	// --- direct events ---
 	const btn = frag(`<button id="btn">go</button>`).$find("#btn")!
 	let direct = 0
 	const handler = () => direct++
@@ -45,7 +42,6 @@ const run = async () => {
 	btn.dispatchEvent(new Event("click", { bubbles: true }))
 	check("$off removes direct handler", direct === 1, "hits=" + direct)
 
-	// --- delegation ---
 	const root = frag(`<div id="root"><p class="item">a</p></div>`).$find("#root")!
 	let delegated = 0
 	let seenTarget: Element | null = null
@@ -58,14 +54,12 @@ const run = async () => {
 	check("delegated handler fires", delegated === 1, "hits=" + delegated)
 	check("currentTarget is the matched node", (seenTarget as any)?.className === "item")
 
-	// delegation covers nodes added later
 	const added = document.createElement("p")
 	added.className = "item"
 	root.append(added)
 	added.dispatchEvent(new Event("click", { bubbles: true }))
 	check("delegation covers later nodes", delegated === 2, "hits=" + delegated)
 
-	// --- bubbling through ancestors + stopPropagation ---
 	const nest = frag(`<div id="nest" class="lvl"><div class="lvl"><b class="leaf">x</b></div></div>`).$find(
 		"#nest",
 	)!
@@ -87,7 +81,6 @@ const run = async () => {
 	stopNest.$find(".leaf")!.dispatchEvent(new Event("click", { bubbles: true }))
 	check("stopPropagation halts the walk", stopCount === 1, "hits=" + stopCount)
 
-	// --- once ---
 	const onceEl = frag(`<div id="once"><i class="t">x</i></div>`).$find("#once")!
 	let onceHits = 0
 	onceEl.$on("click", ".t", () => onceHits++, { once: true })
@@ -95,7 +88,6 @@ const run = async () => {
 	onceEl.$find(".t")!.dispatchEvent(new Event("click", { bubbles: true }))
 	check("once fires a single time", onceHits === 1, "hits=" + onceHits)
 
-	// --- $watch ---
 	const host = frag(`<div id="host"></div>`).$find("#host")!
 	let watched: Element | null = null
 	host.$watch(".late", (el: Element) => {
@@ -107,7 +99,6 @@ const run = async () => {
 	await tick()
 	check("$watch resolves for later nodes", watched === late)
 
-	// --- $watch chaining ---
 	const chain = frag(`<div id="chain"></div>`).$find("#chain")!
 	let chained: Element | null = null
 	chain
@@ -126,7 +117,6 @@ const run = async () => {
 	await tick()
 	check("$watch().$then().$watch() chains", chained === inner)
 
-	// --- $watchAll ---
 	const many = frag(`<div id="many"></div>`).$find("#many")!
 	let seen = 0
 	many.$watchAll(".row", () => seen++)
@@ -138,7 +128,6 @@ const run = async () => {
 	await tick()
 	check("$watchAll fires per element", seen === 3, "hits=" + seen)
 
-	// --- $onRemove ---
 	const doomed = frag(`<div id="doomed"></div>`).$find("#doomed")!
 	let removed = false
 	doomed.$onRemove(() => {
@@ -148,12 +137,10 @@ const run = async () => {
 	await tick()
 	check("$onRemove fires on detach", removed)
 
-	// --- Date extensions ---
 	const d = new Date(2020, 0, 2, 3, 4, 5)
 	check("$format renders tokens", d.$format("YYYY-MM-DD") === "2020-01-02", d.$format("YYYY-MM-DD"))
 	check("$since reports elapsed", /ago|Just now/.test(new Date().$since()), new Date().$since())
 
-	// --- module on/off parity ---
 	const parity = frag(`<div id="parity"></div>`).$find("#parity")!
 	let parityHits = 0
 	const pf = () => parityHits++
@@ -163,8 +150,6 @@ const run = async () => {
 	parity.dispatchEvent(new Event("click"))
 	check("module on/off parity", parityHits === 1, "hits=" + parityHits)
 
-	// Regression: delivery is synchronous when the element already exists, which
-	// previously hit a TDZ on the disposer and the timeout handle.
 	const pre = frag(`<div id="pre"><b class="already">x</b></div>`).$find("#pre")!
 	let syncHit: Element | null = null
 	pre.$watch(".already", (el: Element) => {
@@ -180,7 +165,7 @@ const run = async () => {
 	await tick()
 	check("$watch chain resolves for existing nodes", syncChain)
 
-	// Regression: > scoped selectors must not reach querySelectorAll unscoped.
+	// > scoped selectors must not reach querySelectorAll unscoped.
 	const scoped = frag(`<div id="sc"><i class="kid">a</i><span><i class="kid">b</i></span></div>`).$find(
 		"#sc",
 	)!
@@ -201,8 +186,6 @@ const run = async () => {
 	await tick()
 	check("$watchAll handles > scoped selectors", lateScoped === 1, "hits=" + lateScoped)
 
-	// Regression: the continuous path delivers synchronously for existing nodes,
-	// and the callback receives its own stop function. Both hit a TDZ before.
 	const cont = frag(`<div id="cont"><u class="pre">a</u><u class="pre">b</u></div>`).$find("#cont")!
 	let contHits = 0
 	let stopFn: any = null
@@ -213,7 +196,6 @@ const run = async () => {
 	check("$watchAll delivers for existing nodes", contHits === 2, "hits=" + contHits)
 	check("$watchAll passes a usable stop", typeof stopFn === "function")
 
-	// calling the provided stop must halt further delivery
 	let stopped = 0
 	cont.$watchAll(".later", (el: Element, stop: any) => {
 		stopped++

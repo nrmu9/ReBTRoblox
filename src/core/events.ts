@@ -1,10 +1,3 @@
-// Event binding with optional delegation.
-//
-// Delegated handlers walk from the matched node up to the bound element, so one
-// listener covers descendants that do not exist yet. The legacy version proxied
-// stopPropagation and stopImmediatePropagation on every dispatch to detect
-// cancellation; event.cancelBubble already reports both, so no proxies are needed.
-
 type Handler = (event: Event, self: EventTarget) => void
 
 interface Registered {

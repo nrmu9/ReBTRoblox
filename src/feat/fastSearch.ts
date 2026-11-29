@@ -7,8 +7,7 @@ import { RobloxApi } from "@/rbx/RobloxApi"
 import { loggedInUserPromise } from "@/pages/common"
 import { queryAll } from "@/core/query"
 
-// Your friends for fast search to match against, kept between pages so the
-// list shows before Roblox has answered.
+// Kept between pages so the list shows before Roblox has answered.
 const btrFriends = {
 	friendsPromise: null as Promise<Record<string, any>> | null,
 	friendsCached: null as Record<string, any> | null,
@@ -42,8 +41,7 @@ const btrFriends = {
 				return RobloxApi.friends.getFriends(userId).then(async (json) => {
 					const friendsCached: Record<string, any> = {}
 
-					// Asked in batches, so a long friends list stays inside what one
-					// request may carry.
+					// In batches, so a long friends list stays inside what one request may carry.
 					const ids: number[] = (json?.data ?? []).map((x: any) => x.id)
 					const details: any[] = await inBatches(
 						ids,
@@ -260,7 +258,6 @@ export const btrFastSearch = {
 				.toSorted((a, b) => a.sort - b.sort)
 				.slice(0, 4)
 
-			// Move non-friend exacts to be last of the visible ones
 			if (matches.length && matches[0].name === search && !matches[0].user.IsFriend) {
 				matches.push(matches.shift()!)
 			}
@@ -268,7 +265,6 @@ export const btrFastSearch = {
 			return matches
 		}
 
-		/** Everything the search box needs, resolved together. */
 		interface SearchInfo {
 			search: HTMLElement
 			input: HTMLInputElement
@@ -277,11 +273,8 @@ export const btrFastSearch = {
 			selectedClass: string
 		}
 
-		// All or nothing: returning a bare {} on failure made every caller probe
-		// a different field to find out whether the lookup had worked.
 		const getInfo = (): SearchInfo | null => {
-			// Roblox can render more than one search box, a narrow window gets its
-			// own, so this is the one holding focus, else the one on screen.
+			// Roblox can render more than one search box; a narrow window gets its own.
 			const boxes = [...queryAll<HTMLElement>("#navbar-universal-search, .navbar-search")]
 			const search =
 				boxes.find((box) => box.contains(document.activeElement)) ??
@@ -515,8 +508,7 @@ export const btrFastSearch = {
 			const lastSelection = list.$find(`.${selectedClass}`)
 
 			if (preserveSelection && preservedIndex === -1 && lastSelection) {
-				// If we want to preserve selection and we had a default option
-				// selected, then do nothing
+				// Keep the default option that was selected.
 			} else {
 				const newSelection =
 					(preserveSelection && results[preservedIndex]) ||
@@ -587,8 +579,7 @@ export const btrFastSearch = {
 			if (shouldLoadFriends) {
 				shouldLoadFriends = false
 
-				// The old friends are only dropped once the new list is in hand, and a
-				// failed load is tried again on the next search.
+				// The old friends are only dropped once the new list is in hand.
 				btrFriends.loadFriends().then(
 					(friends: any) => {
 						for (const [name, entry] of Object.entries(userCache) as [string, any][]) {

@@ -2,8 +2,6 @@ import { onSet, hijackFunction } from "@/entries/inject/hooks"
 import { contentScript } from "@/entries/inject/messaging"
 import { healthKey, healthHit, health } from "@/entries/inject/health"
 
-// Hooks into Angular modules and template caches as Roblox registers them.
-
 export const angularHook: Record<string, any> = {
 	templateListeners: {},
 	cachedTemplates: {},
@@ -130,8 +128,6 @@ export const angularHook: Record<string, any> = {
 		this.loadedModules[module.name] = module
 
 		if (module.name === "ng") {
-			// Behold the monstrosity~
-
 			hijackFunction(module._configBlocks[0][2][0], 1, (target: any, thisArg: any, args: any[]) => {
 				hijackFunction(args[0], "provider", (target: any, thisArg: any, args: any[]) => {
 					if (args[0] instanceof Object && "$templateCache" in args[0]) {

@@ -1,9 +1,7 @@
 import { injectScript } from "@/core/messaging"
 import { isRobloxUrl } from "@/core/pageInput"
 
-// Responses to requests Roblox makes anyway, passed on by the page hook so a
-// feature can read them instead of asking Roblox again. Every saved request
-// counts against the same rate limits Roblox's own pages share.
+// Reused from the page hook, as every request counts against Roblox's shared rate limits.
 
 interface Response {
 	url: string
@@ -34,10 +32,7 @@ injectScript.listen("robloxResponse", (url, json: any) => {
 // The page hook keeps what it saw before this was listening.
 injectScript.send("replayRobloxResponses")
 
-/**
- * The first response Roblox gets that passes the test, or null once the wait
- * is over, in which case the caller asks for itself.
- */
+/** Null once the wait is over, in which case the caller asks for itself. */
 export const waitForRobloxResponse = (
 	test: (url: string, json: any) => boolean,
 	timeout = 6000,

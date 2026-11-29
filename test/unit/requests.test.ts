@@ -2,7 +2,6 @@ import { test } from "node:test"
 import assert from "node:assert/strict"
 import { allPages, chunks, cursorParam, friendIdsOf, getPresences, inBatches } from "@/rbx/requests"
 
-/** A fetch that answers each address from `pages`, and records what was asked. */
 const fakeFetch = (pages: Record<string, unknown>) => {
 	const asked: string[] = []
 

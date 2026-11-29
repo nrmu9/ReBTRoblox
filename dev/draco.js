@@ -1,14 +1,6 @@
 "use strict"
 
-// Checks the draco decoder against Google's own, which is the only way to know
-// it is right: a bitstream that decodes without complaint can still be decoding
-// nonsense, and did. Two octahedral normal bugs survived for exactly that
-// reason, both invisible until the output was compared against a reference.
-//
-//   node dev/draco.js            check the decoder against draco3d
-//   node dev/draco.js --keep     leave the generated bitstreams in artifacts/
-//
-// draco3d is a devDependency and is not shipped.
+// A draco decode can run clean and still be wrong, so this compares it with draco3d.
 
 const fs = require("node:fs")
 const os = require("node:os")
@@ -18,8 +10,7 @@ const esbuild = require("esbuild")
 const ROOT = path.join(__dirname, "..")
 const OUT = path.join(ROOT, "artifacts", ".draco")
 
-// A sphere gives every case that matters: shared vertices, a seam where the uv
-// wraps, and poles where many faces meet one vertex.
+// A sphere has shared vertices, a uv seam, and poles where many faces meet one vertex.
 const sphere = (rings, sectors) => {
 	const pos = []
 	const nrm = []
@@ -152,8 +143,7 @@ const reference = async (draco, name) => {
 	return out
 }
 
-// The decoder is bundled for node rather than imported: it reaches the
-// extension environment through its imports and will not load without one.
+// Bundled with stubs: the decoder's imports need an extension environment to load.
 const buildDecoder = (draco) => {
 	const entry = path.join(draco, "entry.ts")
 	const bundle = path.join(draco, "decoder.cjs")
@@ -164,8 +154,7 @@ const buildDecoder = (draco) => {
 			`export { ByteReader } from "@/rbx/Parser/ByteReader"\n`,
 	)
 
-	// The api rather than the bin, which is a js shim on windows but the native
-	// binary on linux, so running it through node only works on one of them.
+	// The api, not the bin: that is a js shim on Windows but a native binary on Linux.
 	esbuild.buildSync({
 		entryPoints: [entry],
 		bundle: true,
@@ -245,8 +234,7 @@ const run = async () => {
 				worst = Math.max(worst, Math.abs(attribute.output[i] - want.values[i]))
 			}
 
-			// Both sides dequantize the same way, so anything past rounding is a
-			// decode that disagrees with the reference.
+			// Both sides dequantize alike, so anything past rounding is a real disagreement.
 			if (worst > 1e-4) {
 				problems.push(`${attrName} differs by up to ${worst.toFixed(5)}`)
 			}

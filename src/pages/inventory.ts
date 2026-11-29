@@ -15,10 +15,7 @@ pageInit.inventory = () => {
 		) as HTMLIFrameElement | null
 
 		if (iframe?.contentWindow === window) {
-			// This frame may not navigate the tab, which is what keeps the page's
-			// frame buster from taking it over, so a link here asks the profile to
-			// follow it instead. Bubbling, so a link the page handles itself and
-			// cancels is left alone, and a modified click still opens a new tab.
+			// This frame may not navigate the tab (that stops the frame buster), so the profile follows it.
 			document.addEventListener("click", (ev: MouseEvent) => {
 				if (ev.defaultPrevented || ev.button !== 0) {
 					return
@@ -228,7 +225,7 @@ pageInit.inventory = () => {
 					const card = box.closest<HTMLElement>(".item-card")
 					const matches = card
 						?.$find<HTMLAnchorElement>(".item-card-link")
-						// Creator Store items link to store/asset now.
+						// Creator Store items link to store/asset.
 						?.href.match(/(?:\/(catalog|library|game-pass|badges|store\/asset)\/|[?&]id=)(\d+)/)
 
 					if (card && matches && Number.isSafeInteger(+matches[2])) {
@@ -241,9 +238,7 @@ pageInit.inventory = () => {
 					}
 				}
 
-				// One at a time, each waiting on its answer, so Roblox is not asked
-				// faster than it allows. A 429 is waited out and tried again. A card
-				// goes only once its item is gone, and whatever happens, the run ends.
+				// One at a time, so Roblox is not asked faster than it allows.
 				const removeOne = async (item: (typeof items)[number]) => {
 					try {
 						if (!item.isBadge) {

@@ -1,8 +1,4 @@
-// Installs the $ prototype extensions.
-//
-// The names are kept because roughly 500 call sites across feat/ and pages/ use
-// them, but every one now routes into a typed module rather than js/utility.js.
-// Import this once per entry point, before any module that uses them.
+// Call once per entry point, before any module that uses the $ extensions.
 
 import { dateFormat, dateSince } from "@/core/date"
 import { find, findAll, req } from "@/core/query"
@@ -27,12 +23,10 @@ const define = (targets: any[], props: Record<string, unknown>): void => {
 }
 
 export const installExtensions = (): void => {
-	// Firefox content scripts see two views of the DOM constructors: the sandbox
-	// globals and the ones reachable through self. Xray wrappers only pick up the
-	// patch when both are extended, which is why document.$on needs self.EventTarget.
+	// Firefox: Xray wrappers only see the patch if both sandbox and self constructors get it.
 	const scope = self as any
 
-	// A MV3 service worker has no DOM constructors to extend.
+	// MV3 service worker: no DOM.
 	if (typeof Element === "undefined") {
 		return
 	}

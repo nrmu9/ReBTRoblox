@@ -1,4 +1,3 @@
-/** Narrows the checked value, so callers do not need a second guard. */
 export function assert(value: unknown, ...args: unknown[]): asserts value {
 	if (!value) {
 		throw new Error(args.map(String).join(" "))
@@ -52,26 +51,19 @@ export const ready = (fn: () => void): void => {
 	}
 }
 
-/**
- * Turns an item name into something safe to write to disk: accents folded to
- * plain letters, emoji and control codes dropped, whitespace collapsed, and the
- * characters Windows refuses in a filename removed. Returns the fallback when
- * nothing printable survives, which is what happens for all emoji names.
- */
 export const formatFileName = (name: string, fallback: string): string => {
 	const cleaned = name
 		.normalize("NFKD")
-		// accents left as combining marks by the decomposition above, plus the
-		// variation and keycap marks that trail emoji
+		// accents split off by NFKD, plus the variation and keycap marks that trail emoji
 		.replace(/\p{M}/gu, "")
 		.replace(/\p{Extended_Pictographic}/gu, "")
 		// control and format codepoints
 		.replace(/\p{C}/gu, "")
 		// reserved in filenames on Windows
 		.replace(/[<>:"/\\|?*]/g, "")
-		// underscores rather than spaces, so the name survives a shell unquoted
+		// so the name survives a shell unquoted
 		.replace(/\s+/g, "_")
-		// a leading or trailing dot makes for a hidden or malformed file
+		// a leading or trailing dot makes a hidden or malformed file
 		.replace(/^[_.\s]+|[_.\s]+$/g, "")
 
 	// Reserved device names still resolve even with an extension appended.
@@ -82,7 +74,6 @@ export const formatFileName = (name: string, fallback: string): string => {
 	return cleaned.slice(0, 100)
 }
 
-/** Runs fn at most once, returning the cached result thereafter. */
 export const onceFn = <T extends (...args: any[]) => any>(fn: T): T => {
 	let called = false
 	let result: any
@@ -97,15 +88,13 @@ export const onceFn = <T extends (...args: any[]) => any>(fn: T): T => {
 	} as T
 }
 
-/** Waits this many milliseconds. */
 export const delay = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
 
-/** A GET with your cookies, read as JSON, or null when it fails in any way. */
 export const getJson = <T = any>(url: string): Promise<T | null> =>
 	fetch(url, { credentials: "include" })
 		.then((res) => (res.ok ? res.json() : null))
 		.catch(() => null)
 
-/** Adds thousands separators: 1234567.5 becomes 1,234,567.5. */
+/** 1234567.5 becomes 1,234,567.5. */
 export const formatNumber = (num: number | string) =>
 	String(num).replace(/(\d\d*?)(?=(?:\d{3})+(?:\.|$))/gy, "$1,")

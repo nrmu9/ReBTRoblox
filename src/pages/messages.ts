@@ -6,10 +6,7 @@ import { onPageLoad, onPageReset } from "@/pages/common"
 import { RobloxApi } from "@/rbx/RobloxApi"
 import { query } from "@/core/query"
 
-/**
- * The action bar buttons nest their label a couple of levels down, so write to
- * the node that actually holds the text and leave the structure alone.
- */
+/** The label is nested a couple of levels down, so write to the node holding the text. */
 const setButtonLabel = (button: HTMLElement, text: string) => {
 	let target: HTMLElement = button
 
@@ -160,8 +157,7 @@ pageInit.messages = () => {
 		markAllAsRead.execute().then(() => {
 			markAllAsRead = null
 
-			// The inbox is React now, so there is no scope left to digest. A reload
-			// is the only way to make the list reflect the read state we just wrote.
+			// A reload is the only way to make React's list show the read state just written.
 			location.reload()
 		})
 	})
@@ -173,13 +169,7 @@ pageInit.messages = () => {
 	onPageLoad(() => {
 		document.$watch("body", (body: HTMLElement) => body.classList.add("btr-messages"))
 
-		// Roblox rebuilt the inbox in React, so the messages-nav Angular template
-		// and the markAsUnread button it hung off are both gone. Anchor to the live
-		// action bar instead. Roblox only marks the current page, so marking every
-		// page in one go is still worth having.
-		//
-		// Kept as a named function so the settings listener below can apply it to
-		// what is already on screen, rather than waiting for a rerender.
+		// Roblox only marks the current page as read.
 		const applyMarkAllButton = (bar: HTMLElement) => {
 			const existing = bar.$find(".btr-markAllAsReadInbox")
 
@@ -192,9 +182,7 @@ pageInit.messages = () => {
 				return
 			}
 
-			// Clone a native button so the styling follows whatever Roblox ships.
-			// The clone carries no React fiber, so React ignores clicks on it and
-			// the delegated handler above is the only listener.
+			// The clone carries no React fiber, so the delegated handler above is its only listener.
 			const native = bar.$find<HTMLButtonElement>("button")
 			if (!native) {
 				return
@@ -216,9 +204,7 @@ pageInit.messages = () => {
 			}
 		})
 
-		// The pager only steps one page at a time, so put back a way to jump. The
-		// React app drives paging off the hash, so setting it is enough; nothing
-		// here touches a node React owns.
+		// React drives paging off the hash, so setting it is enough to jump.
 		const applyPageJump = (pager: HTMLElement) => {
 			const existing = pager.$find(".btr-page-jump")
 

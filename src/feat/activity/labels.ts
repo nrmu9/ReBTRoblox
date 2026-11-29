@@ -1,16 +1,11 @@
 import type { ActivityEvent } from "@/feat/activity/store"
 
-// How the friend log words what happened, kept apart from the log itself so the
-// wording can be checked on its own.
-
 /** What happened, read after the person's name. */
 export const peopleLabel = ({ kind, field }: ActivityEvent, isOwn: boolean) =>
 	({
 		requestReceived: "Sent you a request",
 		requestSent: "You sent a request",
-		// "you" and "them" are known, a block was checked, and the rest is not
-		// known. "byYou" and "byThem" were guessed from the request's direction
-		// before, so an older "byYou" only says their request ended.
+		// Older "byYou" and "byThem" were guessed from the request's direction, not known.
 		requestDeclined:
 			field === "you"
 				? "You declined"

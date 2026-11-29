@@ -4,8 +4,6 @@ import { onSet, hijackFunction, hijackXHR } from "@/entries/inject/hooks"
 import { contentScript } from "@/entries/inject/messaging"
 import { reactHook } from "@/entries/inject/react"
 
-// Injected functions for the avatar editor.
-
 export const avatarFunctions = {
 	avatar: () => {
 		let openAdvancedAccessories: any
@@ -65,9 +63,7 @@ export const avatarFunctions = {
 			}
 		})
 	},
-	// Adjusting accessories: the editor's own state and save are used, so its
-	// preview, its list and Roblox all agree, and its next save keeps the change.
-	// Both live in React contexts, read here as the editor renders.
+	// Uses the editor's own React context state and save, so its next save keeps the change.
 	adjustAccessories: () => {
 		// The types Roblox lets you move, turn and size (avatar-rules accessoryRefinementTypes).
 		const ADJUSTABLE = [8, 42, 43, 44, 45, 46]
@@ -89,8 +85,7 @@ export const avatarFunctions = {
 					meta: asset.meta ?? null,
 				}))
 
-		// Through the React hook, not a second trap on window.React: trapping it
-		// here as well stopped Remove Accessory Limits from working (issue 8).
+		// Not a second trap on window.React: that broke Remove Accessory Limits (issue 8).
 		reactHook.whenReady((React: any) => {
 			hijackFunction(React, "useContext", (target: any, thisArg: any, args: any[]) => {
 				const value = target.apply(thisArg, args)
@@ -169,12 +164,7 @@ export const avatarFunctions = {
 		const accessoryAssetTypeIds = [8, 41, 42, 43, 44, 45, 46, 47, 57, 58]
 		const layeredAssetTypeIds = [64, 65, 66, 67, 68, 69, 70, 71, 72]
 
-		// The editor used to read window.Roblox.AvatarAccoutrementService, so
-		// hijacking that object was enough. Roblox now bundles the rules module
-		// into the avatar bundle and calls its own copy, which the global never
-		// sees. Webpack builds that copy with defineProperty getters, so rewrite
-		// the descriptor as it is defined. Keep the global hooks below too: other
-		// pages still go through them.
+		// The avatar bundle has its own rules module copy; other pages still use the global one.
 		const LIMIT_KEY = "getAdvancedAccessoryLimit"
 		const LAYERED_KEY = "maxNumberOfLayeredClothingItems"
 		const TYPE_KEY = "getAssetTypeById"
@@ -183,20 +173,14 @@ export const avatarFunctions = {
 		// Raised rather than removed: the editor treats a missing maxNumber as 1.
 		const RAISED_LIMIT = 100
 
-		// Read per call rather than at registration: this hook installs at
-		// document_start, before init has delivered settings, so gating it
-		// up front would ignore the setting entirely.
+		// Read per call: this installs at document_start, before init delivers settings.
 		const bypassEnabled = () => settings.avatar?.removeAccessoryLimits !== false
 
 		const isBypassed = (assetTypeId: any) =>
 			bypassEnabled() &&
 			(accessoryAssetTypeIds.includes(+assetTypeId) || layeredAssetTypeIds.includes(+assetTypeId))
 
-		// Roblox added category caps (Tops, Bottoms, Outerwear all allow 1) that
-		// short circuit before maxNumber is read, and the table holding them is
-		// module private with no export to reach it. So let the original run and
-		// put back what it dropped, which is what the hook below does for the
-		// global copy.
+		// Module-private category caps (Tops etc. allow 1) skip maxNumber; put back what was dropped.
 		const keepDroppedAssets = (original: any) =>
 			function (this: any, ...args: any[]) {
 				const result = original.apply(this, args)
@@ -266,9 +250,7 @@ export const avatarFunctions = {
 			}
 
 			if (key === TYPE_KEY) {
-				// addAssetToAvatar derives its per type cap from this table, so raise
-				// maxNumber in place. Mutating keeps the entry identity, which the
-				// editor compares elsewhere.
+				// Mutated in place: the editor compares entry identity elsewhere.
 				return (assetTypeId: any) => {
 					const assetType = original(assetTypeId)
 
@@ -291,9 +273,7 @@ export const avatarFunctions = {
 
 			const isRulesKey = key === LIMIT_KEY || key === LAYERED_KEY || key === TYPE_KEY || key === ADD_KEY
 
-			// Roblox's new Next.js site is built with Turbopack, which defines an
-			// exported function as a plain value rather than a getter. The old
-			// site's webpack build uses getters for everything.
+			// Turbopack (Next.js site) defines exports as values; the old webpack build uses getters.
 			const isValue =
 				isRulesKey &&
 				!!descriptor &&
@@ -322,8 +302,7 @@ export const avatarFunctions = {
 					// Kept a value, as the module seals the namespace right after.
 					args[2] = { ...descriptor, value: read() }
 				} else {
-					// The layered count becomes a getter, so it reads the settings
-					// once init has delivered them, not at document_start.
+					// A getter so it reads settings after init, not at document_start.
 					const { enumerable, configurable } = descriptor
 					args[2] = { enumerable, configurable, get: read }
 				}
@@ -331,12 +310,7 @@ export const avatarFunctions = {
 				const result = target.apply(thisArg, args)
 
 				if (key === TYPE_KEY) {
-					// addAssetToAvatar reads the per type cap through the module's own
-					// binding, not through this namespace, so wrapping the getter alone
-					// never runs for it. The entries it gets back are shared with this
-					// table though, so walk every bypassed type once and raise
-					// maxNumber in place. Deferred because the binding is not
-					// initialised while the namespace is still being defined.
+					// addAssetToAvatar skips this namespace but shares its entries; deferred until bound.
 					const namespace = args[0]
 
 					setTimeout(() => {
@@ -437,10 +411,7 @@ export const avatarFunctions = {
 		let confirming = false
 
 		reactHook.hijackConstructor(
-			// The R6 downgrade dialog is rendered as jsx(ps, { closeDialog, isOpen })
-			// and takes nothing else. The outfit delete dialog reuses the same
-			// confirm button id, so the prop count is what keeps this away from
-			// the destructive ones.
+			// Prop count matters: the outfit delete dialog shares the confirm button id.
 			(props: any) => "closeDialog" in props && "isOpen" in props && Object.keys(props).length === 2,
 			(target: any, thisArg: any, args: any[]) => {
 				const result = target.apply(thisArg, args)
@@ -458,8 +429,7 @@ export const avatarFunctions = {
 				if (action) {
 					confirming = true
 
-					// Never during render: the click switches the avatar type and
-					// strips layered clothing, both of which set state.
+					// Never during render: the click sets state.
 					setTimeout(() => {
 						try {
 							action.props.onClick()

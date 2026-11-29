@@ -1,17 +1,6 @@
 import { formatRobux } from "@/feat/robux/amounts"
 
-// Robux transfers, the Roblox Plus perk Roblox's apps offer and its website
-// only links to: the endpoints its apps use, the one function that sends,
-// and the sums the dialog shows. Nothing here touches the page, so all of it
-// can be tested with the network faked.
-//
-// A transfer is two requests. initiate-transfer names who gets it and answers
-// with a transfer id; process-transfer sends the amount on that id. A
-// supervised account then needs a parent's consent, which is asked for with a
-// third request. Requests go through `Post`, which on the website is Roblox's
-// own HTTP client, so it brings Roblox's security checks: when Roblox wants
-// you to verify yourself first, its own verification dialog opens, and the
-// request goes on once you have.
+// On the website `Post` is Roblox's own HTTP client, so its verification dialog still runs.
 
 const TRANSFER_API = "https://apis.roblox.com/transfer/v1/robux-transfer"
 
@@ -60,7 +49,6 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 
 const ok = (answer: PostAnswer) => answer.status >= 200 && answer.status < 300
 
-/** What Roblox said went wrong, in any of the shapes its APIs answer with. */
 export const errorMessage = (data: unknown): string | null => {
 	if (!isRecord(data)) {
 		return null
@@ -83,7 +71,6 @@ export const errorMessage = (data: unknown): string | null => {
 	return null
 }
 
-/** The transfer id Roblox gave, without its RXT- prefix. */
 export const parseTransferId = (value: unknown): string | null =>
 	typeof value === "string" || typeof value === "number"
 		? (TRANSFER_ID.exec(String(value))?.[1] ?? null)
@@ -94,10 +81,7 @@ const needsParent = (data: unknown) =>
 	Array.isArray(data.ampRecourseActions) &&
 	data.ampRecourseActions.includes("ParentConsentRecourse")
 
-/**
- * Sends `amount` Robux to `recipientId`. The only function that does: the
- * dialog calls it once the amount and the person have been confirmed.
- */
+/** The only function that sends Robux. */
 export const sendRobuxTransfer = async (
 	recipientId: number,
 	amount: number,
@@ -151,7 +135,6 @@ export const sendRobuxTransfer = async (
 	}
 }
 
-/** Asks your parents to let a transfer that needs their consent go out. */
 export const askParentsToSend = async (transferId: string, amount: number, post: Post): Promise<boolean> => {
 	const id = parseTransferId(transferId)
 
@@ -167,11 +150,7 @@ export const askParentsToSend = async (transferId: string, amount: number, post:
 	)
 }
 
-/**
- * A `Post` made of plain fetch with your cookies, and Roblox's CSRF token,
- * fetched again when Roblox says it changed. It knows nothing of Roblox's
- * security checks, so it is only used where Roblox's own client isn't.
- */
+/** Knows nothing of Roblox's security checks, so only used where Roblox's own client isn't. */
 export const fetchPost = (fetchImpl: typeof fetch, csrfToken: () => string): Post => {
 	// A token Roblox handed back is kept for the next request.
 	let given: string | null = null
@@ -207,8 +186,6 @@ export const fetchPost = (fetchImpl: typeof fetch, csrfToken: () => string): Pos
 	}
 }
 
-// Limits
-
 export interface TransferLimits {
 	perTransfer: number
 	daily: number
@@ -241,10 +218,7 @@ export interface SentAmounts {
 	month: number
 }
 
-/**
- * The Robux you sent in the last day and the last 30, from your transfer
- * transactions. A refunded transfer counts as not sent.
- */
+/** A refunded transfer counts as not sent. */
 export const sentAmounts = (transactions: readonly unknown[], userId: number, now: number): SentAmounts => {
 	const byTransfer = new Map<string, { robux: number; at: number }>()
 
@@ -302,17 +276,13 @@ export const sentAmounts = (transactions: readonly unknown[], userId: number, no
 	return sent
 }
 
-/** The oldest time `sentAmounts` looks at. */
 export const lookBackSince = (now: number): number => now - MONTH_MS
 
 export interface Allowance {
-	/** The most you can send now. */
 	max: number
-	/** Why it is no more, to tell you when the amount is too high. */
 	reason: "perTransfer" | "daily" | "monthly" | "balance"
 }
 
-/** The most you can send now: the smallest of your limits left and your balance. */
 export const allowance = (limits: TransferLimits, sent: SentAmounts, balance: number): Allowance => {
 	const options: Allowance[] = [
 		{ max: limits.perTransfer, reason: "perTransfer" },
@@ -325,7 +295,6 @@ export const allowance = (limits: TransferLimits, sent: SentAmounts, balance: nu
 	return { max: Math.max(0, smallest.max), reason: smallest.reason }
 }
 
-/** Why an amount can't be sent, or null when it can. */
 export const amountProblem = (amount: number | null, allowed: Allowance): string | null => {
 	if (amount === null || !Number.isSafeInteger(amount)) {
 		return "Enter a whole number of Robux."

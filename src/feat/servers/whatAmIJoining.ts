@@ -7,20 +7,12 @@ import { formatUptime, parseLaunch, SERVER_BLOCK_TEXT, serverBlock, type Launch 
 import { SETTINGS } from "@/feat/settings"
 import { getPresences, getUsers } from "@/rbx/requests"
 
-// What Am I Joining: when Roblox's launcher starts the client, says which
-// server you're going to, in Roblox's own loading dialog. The launcher opens
-// the client through a hidden iframe#gamelaunch whose link names the join, so
-// watching for that frame sees every launch from any page without touching
-// it: the join goes ahead exactly as Roblox started it. Roblox closes its
-// dialog as soon as the client answers, so the info then stays in a dialog of
-// ours, built the same way, until you close it.
+// Roblox launches the client via a hidden iframe#gamelaunch whose src names the join.
 
-/** Roblox's loading dialog, a Foundation dialog Roblox's launcher draws as the client starts. */
 const ROBLOX_DIALOG = ".foundation-web-dialog-overlay > .download-dialog"
 /** Roblox's dialog shows a spinner while it waits for the client, which it then closes. */
 const ROBLOX_LOADING = ".foundation-web-loading-spinner"
 
-/** How long Roblox's dialog may take to appear after the launch. */
 const DIALOG_WAIT = 2e3
 /** Launching again swaps Roblox's dialog for a new one within this long. */
 const REPLACED_WAIT = 500
@@ -43,7 +35,6 @@ const stateLayer = () =>
 		class="absolute inset-[0] transition-colors group-hover/interactable:bg-[var(--color-state-hover)] group-active/interactable:bg-[var(--color-state-press)] group-disabled/interactable:bg-none"
 	></div>`
 
-/** Everything known about the join so far. */
 interface Joining {
 	launch: Launch
 	gameName: string | null
@@ -167,7 +158,6 @@ const render = (panel: HTMLElement, state: Joining) => {
 	panel.$req(".btr-joining-rows").replaceChildren(...rowsOf(state))
 }
 
-/** The game's name and icon, for the top of the panel. */
 const gameOf = async (placeId: number) => {
 	const [places, icons] = await Promise.all([
 		getJson(`https://games.roblox.com/v1/games/multiget-place-details?placeIds=${placeId}`),
@@ -194,7 +184,6 @@ const startingStatus = (launch: Launch) =>
 				? "Joining a server"
 				: "Roblox picks a server for you"
 
-/** Asks for a new match until Roblox has a server for it, a few times at most. */
 const lookUpMatch = async (placeId: number, signal: AbortSignal) => {
 	let details: ServerDetails | null = null
 
@@ -213,11 +202,6 @@ const lookUpMatch = async (placeId: number, signal: AbortSignal) => {
 	return details
 }
 
-/**
- * Finds out what it can about the join and updates the panel as it goes.
- * Roblox's join service is only asked with Always Get Server Info on, and a
- * server the server list already looked up isn't asked about again.
- */
 const gather = async (state: Joining, update: () => void, signal: AbortSignal) => {
 	const { launch } = state
 	const lookUp = !!SETTINGS.get("gamedetails.joiningAlwaysLookUp")
@@ -304,10 +288,7 @@ const gather = async (state: Joining, update: () => void, signal: AbortSignal) =
 	await Promise.all(games)
 }
 
-/**
- * A dialog of ours, built like Roblox's, that keeps the panel once Roblox's
- * own has closed. Background clicks close it if the setting says so.
- */
+/** Keeps the panel up once Roblox's own dialog has closed. */
 const openOwnDialog = (panel: HTMLElement, close: () => void, signal: AbortSignal) => {
 	const overlay = html`<div
 		class="foundation-web-dialog-overlay padding-medium foundation-web-portal-zindex bg-common-backdrop btr-joining-overlay"
@@ -380,11 +361,7 @@ const openOwnDialog = (panel: HTMLElement, close: () => void, signal: AbortSigna
 	overlay.$req<HTMLElement>(".btr-joining-dialog").focus()
 }
 
-/**
- * Puts the panel in Roblox's dialog, under its "Roblox is loading" line, and
- * follows the dialog: closed by you, the panel goes with it; closed by Roblox
- * because the client answered, the panel moves to a dialog of ours.
- */
+/** Closed by you, the panel goes with it; closed by Roblox, it moves to our dialog. */
 const followRobloxDialog = async (
 	panel: HTMLElement,
 	close: () => void,
@@ -399,8 +376,7 @@ const followRobloxDialog = async (
 		try {
 			dialog = await waitFor(ROBLOX_DIALOG, { timeout: wait, signal })
 		} catch {
-			// No dialog from Roblox, as on pages that launch without one, or no
-			// new one after Roblox closed its own because the client started.
+			// No dialog: some pages launch without one, or Roblox closed its own as the client started.
 			if (!signal.aborted) {
 				if (wait === REPLACED_WAIT) {
 					onClientStarted()
@@ -423,8 +399,7 @@ const followRobloxDialog = async (
 		let closedByYou = false
 		let loading = !!dialog.querySelector(ROBLOX_LOADING)
 
-		// Roblox's dialog closes on a click outside it; with the setting off,
-		// such clicks are kept from it, so the info stays up to read.
+		// Roblox's dialog closes on outside clicks; with the setting off they are kept from it.
 		const onPointer = (ev: Event) => {
 			if (ev.target !== overlay) {
 				closedByYou ||= !!(ev.target as Element).closest?.(".foundation-web-close-affordance")
@@ -476,9 +451,7 @@ const followRobloxDialog = async (
 			return
 		}
 
-		// Closed while still waiting for the client and not by you: Roblox saw the
-		// client start, so the info stays in our dialog. A dialog that had moved on
-		// to offering the download was closed by its own buttons.
+		// Closed by Roblox while loading means the client started; otherwise you closed it.
 		if (closedByYou || !loading) {
 			close()
 			return
@@ -542,7 +515,6 @@ const showJoining = (launch: Launch) => {
 	})
 }
 
-/** Watches for game launches on every page, for as long as the page is open. */
 export const initWhatAmIJoining = () => {
 	watch("iframe#gamelaunch", (frame) => {
 		const launch = parseLaunch(frame.getAttribute("src") ?? "")

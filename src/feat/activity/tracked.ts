@@ -15,10 +15,7 @@ import {
 } from "@/feat/activity/store"
 import { SETTINGS } from "@/feat/settings"
 
-// Games and communities you chose to track, checked from the background with
-// read requests only: player counts, visits and updates for games; members,
-// shouts and new games for communities. Counts are kept as samples, so the
-// dialog can draw them over time.
+// Checked from the background with read requests only; counts are kept as samples.
 
 const GAMES_EVERY = 15 * 60e3
 const GROUPS_EVERY = 60 * 60e3
@@ -48,7 +45,6 @@ interface GameState {
 	updated: string
 }
 
-/** Every tracked game in two requests per 50: counts as samples, and updates by Roblox's own time. */
 const checkGames = async (universeIds: number[]) => {
 	const events: NewEvent[] = []
 	const now = Date.now()
@@ -129,7 +125,6 @@ interface GroupState {
 	games?: number[]
 }
 
-/** A community's members as a sample, its shout by the time it was posted, and its name and description. */
 const checkGroup = async (groupId: number) => {
 	const group = await getJson(`https://groups.roblox.com/v1/groups/${groupId}`)
 
@@ -185,7 +180,6 @@ const checkGroup = async (groupId: number) => {
 	await write(events)
 }
 
-/** Games a community has published since the last look, by when each was made. */
 const checkGroupGames = async (groupId: number) => {
 	const json = await getJson(
 		`https://games.roblox.com/v2/groups/${groupId}/games?accessFilter=2&limit=50&sortOrder=Desc`,
@@ -262,7 +256,7 @@ const tick = async () => {
 	}
 }
 
-/** Checks one tracked game or community now, after any round already running. */
+/** Runs after any round already running. */
 export const forceTrackedCheck = async (kind: "game" | "group", id: number): Promise<boolean> => {
 	const list = kind === "game" ? listIds("game") : listIds("group")
 
@@ -306,8 +300,6 @@ export const startTracking = (): void => {
 	SETTINGS.load(() => {
 		void tick()
 
-		// Something just added is looked at straight away, rather than at the
-		// next round of checks.
 		const checkNew = (key: string) => () =>
 			void getState<Record<string, number>>("trackChecks").then(async (due = {}) => {
 				if (key === "games") {

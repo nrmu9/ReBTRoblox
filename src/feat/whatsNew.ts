@@ -6,9 +6,7 @@ import { SETTINGS } from "@/feat/settings"
 import { toastArea } from "@/feat/toasts"
 import { leave } from "@/core/leave"
 
-// A card on Roblox pages after an update, listing what is new since the
-// version updated from. Notes are written per release, newest first; a
-// release with nothing worth telling has none and shows no card.
+// Newest first; a release with nothing worth telling has no notes and shows no card.
 
 interface Note {
 	title: string
@@ -180,7 +178,6 @@ const compare = (a: string, b: string) => {
 	return 0
 }
 
-/** The notes of every release after `from`, up to and including `to`, newest first. */
 const notesBetween = (from: string, to: string) =>
 	NOTES.filter((release) => compare(release.version, from) > 0 && compare(release.version, to) <= 0)
 
@@ -189,10 +186,7 @@ interface Pending {
 	to: string
 }
 
-/**
- * Remembers an update for the pages to tell about. Several updates before a
- * page is seen keep the oldest version, so the card covers all of them.
- */
+/** Several updates before a page is seen keep the oldest version, so the card covers all. */
 export const recordUpdate = (details: chrome.runtime.InstalledDetails): void => {
 	const to = chrome.runtime.getManifest().version
 
@@ -217,7 +211,6 @@ export const recordUpdate = (details: chrome.runtime.InstalledDetails): void => 
 
 let card: HTMLElement | null = null
 
-/** Shows the notes of `releases`, newest first, until closed. */
 const showReleases = (releases: typeof NOTES, onDismiss?: () => void): void => {
 	card?.remove()
 	card = null
@@ -294,11 +287,9 @@ const showReleases = (releases: typeof NOTES, onDismiss?: () => void): void => {
 	toastArea().prepend(card)
 }
 
-/** The newest notes up to this version, for the settings to show again. */
 export const showCurrentNotes = (): void => {
 	const version = chrome.runtime.getManifest().version
-	// A build made before its version is bumped has no notes of its own yet,
-	// so it shows the newest there are rather than nothing.
+	// A build made before its version is bumped has no notes yet, so it shows the newest.
 	const current = NOTES.find((release) => compare(release.version, version) <= 0) ?? NOTES[0]
 
 	if (current) {
@@ -306,7 +297,6 @@ export const showCurrentNotes = (): void => {
 	}
 }
 
-/** Shows the card after an update until it is dismissed, on any open Roblox page. */
 export const watchWhatsNew = (): void => {
 	const read = () =>
 		STORAGE.get("whatsNew", (data) => {
@@ -331,8 +321,7 @@ export const watchWhatsNew = (): void => {
 	SETTINGS.onChange("general.whatsNew", read)
 	document.$watch("body", read)
 
-	// Dev builds: btrWhatsNew() in the page console shows the newest notes,
-	// btrWhatsNew("4.3.0") everything since that version. Nothing is stored.
+	// Dev builds: btrWhatsNew() or btrWhatsNew("4.3.0") in the page console. Nothing is stored.
 	if (__DEV__) {
 		injectScript.listen("devWhatsNew", (from: unknown) => {
 			showReleases(typeof from === "string" ? notesBetween(from, NOTES[0].version) : NOTES.slice(0, 1))

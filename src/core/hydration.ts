@@ -1,16 +1,7 @@
-// Roblox is moving pages to a new shell that it renders on the server and then
-// hands to react, which takes over the HTML it finds (hydration). If anything
-// in that HTML changed first, react throws all of it away and renders the page
-// again, and everything the extension added goes with it. So on such a page,
-// changes to it wait until react has it. The page script says when, by marking
-// the root element.
-//
-// The old shell renders in the browser, and its body is marked rbx-body from
-// the server, so pages that never hydrate are known as soon as there is a body.
+// React re-renders server HTML changed before it hydrates; the page script marks <html> after.
 
 const HYDRATED = "data-btr-hydrated"
 
-/** How long to wait for word from the page before going ahead anyway. */
 const GIVE_UP = 5000
 
 let released = false
@@ -33,7 +24,7 @@ const release = () => {
 	}
 }
 
-/** Whether this is a page in the new shell, rendered on the server. */
+/** Roblox's server-rendered page shell. */
 export const isNewShell = (): boolean => {
 	const body = document.body
 	return (
@@ -43,7 +34,6 @@ export const isNewShell = (): boolean => {
 	)
 }
 
-/** Settles it where it can be: marked by the page, or not a page that hydrates. */
 const settled = (): boolean => {
 	if (released) {
 		return true
@@ -76,7 +66,6 @@ const startWaiting = () => {
 		childList: true,
 	})
 
-	// Pages that are neither, like Roblox's other sites, do not wait at all.
 	const notNewShell = () => {
 		if (!isNewShell()) {
 			release()
@@ -90,7 +79,6 @@ const startWaiting = () => {
 	}
 }
 
-/** Whether changes to this element have to wait for react to take the page over. */
 export const mustWait = (element: Element): boolean => {
 	if (settled()) {
 		return false
@@ -98,8 +86,7 @@ export const mustWait = (element: Element): boolean => {
 
 	const body = document.body
 
-	// The head, and the body and root themselves, are not part of what react
-	// checks: only their attributes change, and those it lets be.
+	// React doesn't check the head, body or root, and only their attributes change.
 	if (!body || element === body || !body.contains(element) || !isNewShell()) {
 		return false
 	}
@@ -108,7 +95,6 @@ export const mustWait = (element: Element): boolean => {
 	return true
 }
 
-/** Calls back once react has the page, or at once where it never will. */
 export const whenHydrated = (callback: () => void): void => {
 	if (settled()) {
 		callback()

@@ -18,8 +18,6 @@ html body {
 	border-bottom-color: var(--btr-header-color);
 }
 
-/* Flip header text color */
-
 #header {
 	color: var(--btr-header-text-color);
 }
@@ -44,8 +42,6 @@ html body {
 	border-color: var(--btr-header-color) !important;
 	color: #000 !important;
 }
-
-/* Navigation */
 
 #navigation {
 	background-color: var(--btr-nav-color);
@@ -72,8 +68,6 @@ html body {
 	color: rgba(255, 255, 255, 0.75);
 }
 
-/* Footer */
-
 #footer-container {
 	background-color: var(--btr-header-color);
 	color: #fff;
@@ -86,8 +80,6 @@ html body {
 #footer-container .input-group-btn .input-dropdown-btn {
 	color: rgba(255, 255, 255, 0.75);
 }
-
-/* Body */
 
 #container-main > .content,
 #MasterContainer #BodyWrapper {

@@ -102,9 +102,7 @@ const poll = async (): Promise<void> => {
 				continue
 			}
 
-			// A job that never settles, such as one in a tab that navigated away
-			// mid run, would otherwise stop the loop and leave the bridge dead
-			// until the extension reloads. The server gives up at 30s anyway.
+			// A job that never settles (its tab navigated away) would otherwise kill the bridge loop.
 			const run = job.target === "bg" ? runInBackground(job.code) : runInTab(job.code)
 			const result = await Promise.race([
 				run,

@@ -1,7 +1,4 @@
-// Minimal event emitter, subclassed by Avatar, Scene and the previewer.
-//
-// Listener state lives in a WeakMap rather than a field so that subclasses are
-// free to define whatever instance properties they like without colliding.
+// Listeners live in a WeakMap, so subclasses can use any instance property name.
 
 type Listener = (...args: any[]) => void
 

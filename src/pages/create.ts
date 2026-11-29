@@ -8,8 +8,6 @@ import { loggedInUser, loggedInUserPromise } from "@/pages/common"
 import { setLoggedInUser } from "@/pages/common"
 
 pageInit.create = () => {
-	// Init global features
-
 	Navigation.init()
 	SettingsModal.enable()
 	// Reachable even with the create features off.

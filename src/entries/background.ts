@@ -1,6 +1,3 @@
-// Background entry. Owns the content-script port, settings storage, and the
-// permission flow; the feature modules register their listeners on import.
-
 import { IS_DEV_MODE, IS_MANIFEST_V3 } from "@/core/env"
 import { contentScript } from "@/core/messaging"
 
@@ -34,7 +31,6 @@ startTracking()
 chrome.runtime.onStartup.addListener(() => {})
 chrome.runtime.onInstalled.addListener((details) => recordUpdate(details))
 
-// The sites the extension reaches, and every one its scripts run on.
 const getRequiredPermissions = (): { origins: string[] } => {
 	const manifest = chrome.runtime.getManifest()
 
@@ -62,8 +58,7 @@ browserAction.onClicked.addListener((tab: chrome.tabs.Tab) => {
 		{
 			target: { tabId: tab.id! },
 			func: () => {
-				// window.ReBTRoblox is published by the content entry; the bundle no
-				// longer leaks these as content-script globals.
+				// window.ReBTRoblox is published by the content entry.
 				const btr = (window as any).ReBTRoblox
 
 				if (btr?.SettingsModal?.enabled) {
@@ -84,11 +79,7 @@ browserAction.onClicked.addListener((tab: chrome.tabs.Tab) => {
 
 contentScript.listenAll({
 	async checkPermissions(_, respond) {
-		// Can't check all at once because it doesn't handle overlapping permissions properly.
-		// i.e. checking for both *.roblox.com and www.roblox.com will return true even if
-		// we don't have www.roblox.com permission (which we explicitly need on Chrome to
-		// disable extension click-to-enable functionality).
-
+		// One at a time: checked together, *.roblox.com wrongly vouches for www (Chrome needs it).
 		for (const host of getRequiredPermissions().origins) {
 			const contains = await new Promise<boolean>((resolve) =>
 				chrome.permissions.contains({ origins: [host] }, resolve),
@@ -105,14 +96,7 @@ contentScript.listenAll({
 		chrome.permissions.request(getRequiredPermissions(), (granted) => respond(granted))
 	},
 })
-// __DEV__ is a build time literal, so production drops this branch and the
-// bridge module with it. IS_DEV_MODE alone is a runtime check and would not.
-//
-// MV2 only: the bridge runs code by string, which the MV3 extension CSP
-// forbids, and reaches pages through tabs.executeScript, which MV3 dropped.
-// Two builds polling the same port would also race each other for jobs.
-// __MV3__ rather than IS_MANIFEST_V3 for the same reason as __DEV__ above:
-// only a build time literal lets esbuild drop the module entirely.
+// Build-time literals let esbuild drop the bridge; MV3's CSP forbids its eval-by-string.
 if (__DEV__ && !__MV3__ && IS_DEV_MODE) {
 	void import("@/dev/bridge").then(({ startDevBridge }) => startDevBridge())
 }

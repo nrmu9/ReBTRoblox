@@ -14,13 +14,8 @@ import type { ActivityEvent } from "@/feat/activity/store"
 import { openTracked } from "@/feat/activity/trackDialog"
 import { renderYou } from "@/feat/activity/you"
 
-// Everything recorded, in one place: what happened lately across everyone and
-// everything, your own side of it, and the lists of who and what is watched,
-// each a page at a time.
-
 const PAGE = 20
 
-/** Names and icons for tracked games, by universe. */
 const gameInfo = async (ids: number[]) => {
 	const info = new Map<number, { name: string; icon?: string | undefined; href?: string }>()
 
@@ -44,7 +39,6 @@ const gameInfo = async (ids: number[]) => {
 	return info
 }
 
-/** Names and emblems for tracked communities. */
 const groupInfo = async (ids: number[]) => {
 	const info = new Map<number, { name: string; icon?: string | undefined; href?: string }>()
 
@@ -84,7 +78,6 @@ const otherName = (event: ActivityEvent) => event.displayName || event.name || `
 
 const named = (value: unknown) => (value as { name?: string } | undefined)?.name ?? "something"
 
-/** One line for what happened. */
 const summarize = (event: ActivityEvent, ownUserId: number | null): string => {
 	if (event.kind === "profileChanged") {
 		const before = event.before as any
@@ -137,13 +130,10 @@ const summarize = (event: ActivityEvent, ownUserId: number | null): string => {
 	return `${peopleLabel(event, event.userId === ownUserId)} · ${otherName(event)}`
 }
 
-/** A row that opens what it is about. */
 const row = (options: {
 	image?: string | undefined
-	/** Games and communities have square icons, people round faces. */
 	square?: boolean
 	title: string
-	/** Their profile, game or community page, which the name links to. */
 	href?: string | undefined
 	subtitle?: string
 	detail?: string
@@ -165,7 +155,6 @@ const row = (options: {
 		img.src = options.image
 	}
 
-	// The row opens their activity, and the name goes to their page.
 	if (options.href) {
 		const link = html`<a class="btr-friendlog-name btr-panel-link" href="${options.href}"></a>`
 		link.textContent = options.title
@@ -187,7 +176,6 @@ const row = (options: {
 	return item
 }
 
-/** A "Show more" that adds the next page, gone once there is nothing more. */
 const pager = (panel: HTMLElement, next: () => Promise<boolean>) => {
 	const more = html<HTMLButtonElement>`<button type="button" class="btr-activity-more">Show more</button>`
 
@@ -286,7 +274,6 @@ const renderRecent = async (panel: HTMLElement, ownUserId: number | null) => {
 	}
 }
 
-/** The newest of someone's checks. */
 const lastChecked = async (userId: number) => {
 	const checks = await getWatchChecks(userId)
 	const times = Object.values(checks ?? {}).filter((at): at is number => typeof at === "number")
@@ -410,7 +397,6 @@ interface Progress {
 	running: boolean
 }
 
-/** The panel's header button: checks everything, and says how far it has got. */
 const setUpCheckAll = (button: HTMLButtonElement, onClose: (fn: () => void) => void) => {
 	button.hidden = false
 	button.textContent = "Check all"
@@ -456,7 +442,6 @@ const setUpCheckAll = (button: HTMLButtonElement, onClose: (fn: () => void) => v
 	})
 }
 
-/** Opens the panel with everything recorded. */
 export const openActivityPanel = (ownUserId: number | null): void => {
 	const shell = openShell({
 		title: "Activity",

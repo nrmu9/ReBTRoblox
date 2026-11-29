@@ -21,8 +21,6 @@ import { SETTINGS } from "@/feat/settings"
 import { formatNumber } from "@/core/util"
 
 // Robux in each package, [website, app]. Buying on the website adds a bonus.
-// Roblox Plus has no monthly Robux and the old Premium bonus ended in May 2026,
-// so these are the only two ways to buy.
 const PACKAGES = [
 	[500, 400],
 	[1000, 800],
@@ -37,7 +35,7 @@ const PACKAGES = [
 // The packages every currency has a local price for ($4.99, $9.99, $19.99, $49.99, $99.99, $199.99).
 const CORE_PACKAGES = [0, 1, 3, 5, 6, 7]
 
-/** What a custom rate's text means: a positive amount, with a dot or a comma. */
+/** A positive amount, with a dot or a comma. */
 export const parseCustomRate = (text: unknown) => {
 	const amount = Number(
 		String(text ?? "")
@@ -104,8 +102,6 @@ export const RobuxToCash = {
 		AED: { symbol: "د.إ.‏", prices: [1799, 3699, 7499, 18499, 36999, 74999] },
 		ZAR: { symbol: "R", prices: [9999, 19999, 39999, 99999, 199999, 399999] },
 
-		// Pegged to the US dollar
-
 		AWG: { symbol: "", usdRate: 1.79, fixed: true },
 		BBD: { symbol: "$", usdRate: 2, fixed: true },
 		BHD: { symbol: "", usdRate: 0.376, fixed: true },
@@ -122,8 +118,6 @@ export const RobuxToCash = {
 		SVC: { symbol: "", usdRate: 8.75, fixed: true },
 		XCD: { symbol: "EC$", usdRate: 2.7, fixed: true },
 		XCG: { symbol: "", usdRate: 1.79, fixed: true },
-
-		// Floating exchange rates
 
 		AFN: { symbol: "", usdRate: 65.501863 },
 		ALL: { symbol: "", usdRate: 81.700112 },
@@ -236,8 +230,7 @@ export const RobuxToCash = {
 
 	Options: {} as Record<string, RateOption>,
 
-	// Maps a saved name from before the package change (usdRegular0, usdPremium2,
-	// usdSubscription1, angRegular3, ...) to today's option, or returns it as is.
+	// Maps a saved name from before the package change (usdRegular0, ...) to today's option.
 	resolveName(name: string) {
 		if (this.Options[name]) {
 			return name
@@ -262,8 +255,7 @@ export const RobuxToCash = {
 			return name
 		}
 
-		// Regular was the plain app price, Premium and Subscription got more Robux
-		// for the same money, which is what the website gives now.
+		// Regular was the app price; Premium and Subscription match what the website gives now.
 		const app = kind === "Regular" || kind === "App"
 		const resolved = `${currency}${app ? "App" : "Web"}${PACKAGES[tier][app ? 1 : 0]}`
 
@@ -305,8 +297,7 @@ for (const [name, currency] of Object.entries(RobuxToCash.Currencies)) {
 	currency.numFractions = 2
 
 	if (name === "None") {
-		// Leave the symbol empty. The defaulting below keys off a falsy symbol,
-		// so None would otherwise render as a literal "None " prefix.
+		// The defaulting below keys off a falsy symbol, so None would show a "None " prefix.
 		continue
 	}
 
@@ -348,9 +339,7 @@ for (const [name, currency] of Object.entries(RobuxToCash.Currencies)) {
 		}
 	}
 
-	// A rate of your own, such as a DevEx rate in your currency: the amount in
-	// general.robuxToCashCustom buys 1,000 Robux. The getter keeps it current
-	// when that setting changes.
+	// The amount in general.robuxToCashCustom buys 1,000 Robux; the getter keeps it current.
 	options.push({
 		name: `${name.toLowerCase()}Custom`,
 		label: "Custom",

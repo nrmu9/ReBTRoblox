@@ -18,13 +18,10 @@ import {
 	loadPreviewer,
 } from "@/pages/common"
 
-// A count Roblox shortened, "13.5M+ Members", split into the number and the
-// words after it, which stay as Roblox wrote them, translated or not.
+// A count Roblox shortened, "13.5M+ Members"; the words after stay as Roblox wrote them.
 const ROUNDED_COUNT = /^([\d.,]+[KMB]?\+?)(\s.*)$/i
 
-// Exact member counts by community id, remembered between visits so a page
-// shows them as soon as Roblox draws its rounded ones, rather than once its
-// data comes in. Fresh answers replace them on every visit.
+// Remembered so a page shows exact counts as soon as Roblox draws its rounded ones.
 const COUNTS_KEY = "memberCounts"
 // Read on first use: every page has this code, and only communities need it.
 let savedCounts: Map<string, number> | undefined
@@ -41,7 +38,6 @@ const learnCounts = (entries: Iterable<[string, unknown]>) => {
 		}
 	}
 
-	// Kept small: the last 200 communities seen.
 	const kept = Object.fromEntries([...memberCounts()].slice(-200))
 	btrLocalStorage.setItem(COUNTS_KEY, kept, { expires: Date.now() + 30 * 86400e3 })
 
@@ -50,12 +46,7 @@ const learnCounts = (entries: Iterable<[string, unknown]>) => {
 	}
 }
 
-/**
- * Keeps an element showing the exact count of a community. Only a count in
- * Roblox's rounded form, or one already rewritten, is touched, so anything
- * else Roblox puts there is left alone. One watcher per element, which reads
- * whatever count is newest.
- */
+/** Only a count in Roblox's rounded form, or one already rewritten, is touched. */
 const watchedCounts = new WeakSet<HTMLElement>()
 const showExactCount = (element: HTMLElement, groupId: string) => {
 	if (watchedCounts.has(element)) {
@@ -83,10 +74,7 @@ const showExactCount = (element: HTMLElement, groupId: string) => {
 	apply()
 }
 
-/**
- * The header's count from the community itself, the list's from your groups.
- * Both are answers Roblox asks for anyway, in before it draws the counts.
- */
+/** Both are answers Roblox asks for anyway, in before it draws the counts. */
 const showExactMemberCounts = (groupId: number) => {
 	const url = `https://groups.roblox.com/v1/groups/${groupId}`
 
@@ -114,8 +102,7 @@ const showExactMemberCounts = (groupId: number) => {
 				return null
 			}
 
-			// Roblox loads your communities for its own list; that answer is read
-			// rather than asked for again, and kept for the mutual marks on profiles.
+			// Roblox loads your communities for its own list; that answer is read, not asked again.
 			const json =
 				(await waitForRobloxResponse((url) =>
 					url.includes(`groups.roblox.com/v1/users/${userId}/groups/roles`),
@@ -159,7 +146,6 @@ pageInit.groups = () => {
 		return
 	}
 
-	// Opens the community's activity, where tracking it starts and stops.
 	onPageLoad((groupIdString: string) => {
 		const groupId = Number.parseInt(groupIdString, 10)
 
@@ -167,8 +153,7 @@ pageInit.groups = () => {
 			return
 		}
 
-		// The header's ... menu gets the entry. Other menus on the page look the
-		// same, so it goes only into one opened just after that button was pressed.
+		// Other menus look the same, so only one opened just after the header's button was pressed.
 		let pressed = 0
 
 		document.addEventListener(
@@ -258,15 +243,13 @@ pageInit.groups = () => {
 		modifyAngularTemplate(["group-base", "group-about"], (baseTemplate, aboutTemplate) => {
 			const tabs = baseTemplate.$req(".rbx-tabs-horizontal")
 
-			// Announcements go above the tabs. Events, the shout and the wall stay
-			// in the About tab where Roblox puts them.
+			// Announcements go above the tabs; events, the shout and the wall stay in About.
 			const announcements = aboutTemplate.$find("#group-announcements")
 			if (announcements) {
 				announcements.removeAttribute("ng-switch-when")
 				tabs.before(announcements)
 			}
 
-			// toggle games/payouts based on custom tab
 			const games = aboutTemplate.$find("group-games")
 			if (games) {
 				games.setAttribute("ng-show", `!btrCustomTab.name`)
@@ -287,9 +270,7 @@ pageInit.groups = () => {
 			}
 		})
 
-		// Roblox's "more" link under the description, as a pill next to the
-		// member count. The link is found when clicked, as Roblox can draw it
-		// again, and stays in the page so the pill can click it.
+		// The "more" link is found when the pill is clicked, as Roblox can draw it again.
 		document.$watchAll(".profile-insights-container", (insights: HTMLElement) => {
 			const header = insights.closest(".group-profile-header")
 			if (!header || insights.$find(".btr-more-pill")) {
@@ -337,9 +318,7 @@ pageInit.groups = () => {
 	})
 
 	onPageLoad(() => {
-		// The class half of this is reversible, so it reapplies on change. The
-		// template rewriting above still needs a reload, which is why the setting
-		// is not listed as fully live.
+		// The class half is reversible; the template rewriting above still needs a reload.
 		const applyLayoutClass = () => {
 			document.body?.classList.toggle("btr-redesign", SETTINGS.get("groups.modifyLayout"))
 		}

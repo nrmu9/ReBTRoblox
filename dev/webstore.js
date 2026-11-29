@@ -1,21 +1,7 @@
 "use strict"
 
-// Uploads the packaged chrome zip to the Chrome Web Store and submits it for
-// review. Run by the release workflow; `--auth` is for the one time setup.
-//
-// Run it as `node dev/webstore.js --auth`, or through the npm scripts that
-// carry the flags. `npm run <script> -- --auth` does not work: npm matches the
-// flag against its own --auth-type and exits before the script is reached.
-//
-// The store's own API is called directly rather than through a wrapper: it is
-// three requests, and the credentials are worth more than the lines a
-// dependency would save.
-//
-//   CWS_CLIENT_ID, CWS_CLIENT_SECRET, CWS_REFRESH_TOKEN   oauth client
-//   CWS_ITEM_ID                                           assigned by the store
-//
-// The item has to exist before any of this works. The API can only update a
-// listing, so the first version is uploaded by hand in the developer console.
+// Run --auth with node directly: through npm it is taken as npm's own --auth-type.
+// The API only updates an existing item: upload the first version by hand.
 
 const fs = require("node:fs")
 const path = require("node:path")
@@ -29,8 +15,7 @@ const API = process.env.CWS_API_URL || "https://www.googleapis.com"
 
 const SCOPE = "https://www.googleapis.com/auth/chromewebstore"
 
-// The store answers with these once the upload is in. Anything else is a
-// failure, including the ones that read like progress.
+// Anything else is a failure, including statuses that read like progress.
 const UPLOAD_OK = "SUCCESS"
 const PUBLISH_OK = new Set(["OK", "ITEM_PENDING_REVIEW"])
 
@@ -65,9 +50,7 @@ const getAccessToken = async ({ clientId, clientSecret, refreshToken }) => {
 	const json = await readJson(res)
 
 	if (!res.ok || !json.access_token) {
-		// invalid_grant is what an expired refresh token looks like, and it
-		// expires in seven days while the oauth consent screen is still in
-		// testing, which is the usual reason this breaks weeks later.
+		// invalid_grant: refresh tokens expire in 7 days while the consent screen is in testing.
 		fail(`could not get an access token: ${json.error || res.status} ${json.error_description || ""}`)
 	}
 
@@ -109,14 +92,12 @@ const publish = async (token, itemId) => {
 		fail(`publish rejected: ${status.join(", ") || res.status}`)
 	}
 
-	// A successful publish answers OK and says it is queued in statusDetail,
-	// not in status, so the review has to be read from there.
+	// A queued review shows in statusDetail, not in status.
 	const pending = [...status, ...(json.statusDetail ?? [])].includes("ITEM_PENDING_REVIEW")
 
 	console.log(pending ? "submitted for review" : "published")
 }
 
-/** Prints a refresh token for the values the developer pastes in. Local only. */
 const auth = async () => {
 	const ask = (question) => {
 		const rl = readline.createInterface({ input: process.stdin, output: process.stdout })
@@ -134,8 +115,7 @@ const auth = async () => {
 	url.searchParams.set("response_type", "code")
 	url.searchParams.set("scope", SCOPE)
 	url.searchParams.set("access_type", "offline")
-	// Google hands a refresh token back on the first consent only, so an
-	// account that has already approved this client would otherwise get none.
+	// Google only returns a refresh token on the first consent unless it is forced.
 	url.searchParams.set("prompt", "consent")
 
 	console.log(`\nopen this, approve, then copy the "code" out of the url you land on:\n\n${url}\n`)

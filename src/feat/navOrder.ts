@@ -1,11 +1,7 @@
 import { expectFound } from "@/core/health"
 import { SETTINGS } from "@/feat/settings"
 
-// The order of the top bar and sidebar items, as you set it. Roblox renders
-// these lists with react, so its nodes are left where they are and only their
-// CSS order changes: all three lists are flex containers. Items are told apart
-// by our own markers, or by where they link, which stays the same across
-// renders. Anything new keeps its place next to whatever came before it.
+// React renders these lists, so its nodes stay put and only their CSS order changes.
 
 export const NAV_LISTS = [
 	{ name: "links", label: "Top bar links", selector: "ul.rbx-navbar" },
@@ -25,8 +21,7 @@ export const linkKey = (href: string) => {
 			.filter((part) => part && !/^\d+$/.test(part))
 			.join("/")
 
-		// The sidebar shows a different featured game from time to time, in the
-		// same place, so any game link is the one item.
+		// The sidebar's featured game changes from time to time, so any game link is one item.
 		const slot = path.startsWith("games/") ? "games" : path
 		// The Plus referral banner links to the same page as Roblox Plus itself.
 		const query = url.searchParams.has("referrals") ? "?referrals" : ""
@@ -37,7 +32,7 @@ export const linkKey = (href: string) => {
 	}
 }
 
-/** What an item is, the same across renders: our marker, its link, its id, or its class. */
+/** The same across renders: our marker, its link, its id, or its class. */
 const keyOf = (item: Element): string => {
 	const marker = [...item.classList].find((name) => name.startsWith("btr-nav-node-"))
 
@@ -49,8 +44,7 @@ const keyOf = (item: Element): string => {
 	const href = anchor?.getAttribute("href")
 	const link = href && !href.startsWith("#") ? linkKey(href) : null
 
-	// The Subscribe card shown to those without Plus links to the same page
-	// as Roblox Plus itself, but is an item of its own, without a label.
+	// The Subscribe card links to /plus too, but is an item of its own, without a label.
 	if (link === "/plus" && !anchor!.querySelector(":scope > .text-truncate-end")) {
 		return "link:/plus?card"
 	}
@@ -67,7 +61,6 @@ const keyOf = (item: Element): string => {
 	return name ? `class:${name}` : `text:${(item.textContent ?? "").trim().toLowerCase().slice(0, 40)}`
 }
 
-/** Keys for a list's items in page order, made unique where two items look alike. */
 const keysOf = (items: Element[]) => {
 	const seen = new Map<string, number>()
 
@@ -100,10 +93,7 @@ export const saveOrder = (list: NavListName, keys: string[] | null) => {
 	SETTINGS.set("navigation.order", Object.keys(order).length ? JSON.stringify(order) : "")
 }
 
-/**
- * Keys in the order the items show before any of this: some already carry an
- * order of their own, like the Home link we add, which puts it first.
- */
+/** Some items already carry an order of their own, like our Home link, which goes first. */
 const naturalKeys = (items: HTMLElement[], keys: string[]) =>
 	items
 		.map((item, i) => ({
@@ -114,10 +104,7 @@ const naturalKeys = (items: HTMLElement[], keys: string[]) =>
 		.toSorted((a, b) => a.order - b.order || a.i - b.i)
 		.map(({ key }) => key)
 
-/**
- * The saved order with anything it does not know put back after the item it
- * follows on the page, or first if nothing does.
- */
+/** Unknown keys go after the item they follow on the page, or first if none does. */
 export const mergeOrder = (saved: string[], keys: string[]) => {
 	const result = saved.filter((key) => keys.includes(key))
 
@@ -143,7 +130,6 @@ export const mergeOrder = (saved: string[], keys: string[]) => {
 	return result
 }
 
-/** A list's items with their keys, in the order they show. */
 export const currentItems = (list: NavListName) => {
 	const selector = NAV_LISTS.find((entry) => entry.name === list)!.selector
 	// The copy on screen, where the top bar has one for each screen width.
@@ -161,7 +147,6 @@ export const currentItems = (list: NavListName) => {
 	return order.map((key) => ({ key, item: items[keys.indexOf(key)] }))
 }
 
-/** Items you hid, by list. */
 export const readHidden = (): Partial<Record<NavListName, string[]>> => {
 	try {
 		const hidden = JSON.parse(SETTINGS.get("navigation.hiddenItems") || "{}")
@@ -238,9 +223,7 @@ export const initNavOrder = () => {
 			containers.push([name, container])
 			apply(name, container)
 
-			// React adds and swaps items, and fills in or changes their links after
-			// they go in, and our own markers come later too, so any of those
-			// places them again. Only these: our own writes are to style.
+			// React adds, swaps and relinks items after they go in; our own writes are to style.
 			new MutationObserver(() => apply(name, container)).observe(container, {
 				childList: true,
 				subtree: true,

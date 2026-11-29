@@ -1,7 +1,3 @@
-// What Roblox's answers say about someone and you, read without touching the
-// page or the network so it can be tested on its own.
-
-/** What Roblox's profile insights say about a friendship. */
 export interface FriendInsight {
 	/** Where the friend request was sent from, as Roblox numbers it. */
 	origin: number | null
@@ -16,8 +12,7 @@ export interface FriendOrigin {
 	icon: string
 }
 
-// Roblox's numbers for where a friend request came from. Its own site names
-// only a few of them; the rest are as other extensions have worked them out.
+// Roblox's site names only a few of these; the rest are as other extensions worked them out.
 const FRIEND_ORIGINS: Record<number, FriendOrigin> = {
 	1: { text: "Friended from search", icon: "icon-filled-magnifying-glass" },
 	2: { text: "Friended in an experience", icon: "icon-regular-controller" },
@@ -33,7 +28,6 @@ const FRIEND_ORIGINS: Record<number, FriendOrigin> = {
 	12: { text: "Friended from the Friends page", icon: "icon-filled-two-people" },
 }
 
-/** How to say where a friendship started, or null for a source Roblox hasn't been seen to use. */
 export const friendOrigin = (origin: number | null): FriendOrigin | null =>
 	(origin !== null && FRIEND_ORIGINS[origin]) || null
 
@@ -45,10 +39,6 @@ const INSIGHT_FRIENDSHIP_AGE = 4
 const asRecord = (value: unknown): Record<string, any> | null =>
 	typeof value === "object" && value !== null ? (value as Record<string, any>) : null
 
-/**
- * The insights about each user in an answer from profile-insights-api's
- * multiProfileInsights, by user id. Anything malformed is left out.
- */
 export const readInsights = (json: unknown): Map<number, FriendInsight> => {
 	const byUser = new Map<number, FriendInsight>()
 	const users = asRecord(json)?.userInsights
@@ -91,16 +81,11 @@ export const readInsights = (json: unknown): Map<number, FriendInsight> => {
 	return byUser
 }
 
-/** The friends two lists have in common, in the order of the first. */
 export const mutualIds = (theirs: readonly number[], mine: readonly number[]): number[] => {
 	const own = new Set(mine)
 	return [...new Set(theirs)].filter((id) => own.has(id))
 }
 
-/**
- * Whether someone did Roblox's age check, from whether they own each of the
- * items Roblox gives for it: true if any says so, null if any couldn't be
- * told (a hidden inventory) and none said yes, otherwise false.
- */
+/** Null when an inventory couldn't be read (hidden) and none said yes. */
 export const ageCheckFrom = (owned: readonly (boolean | null)[]): boolean | null =>
 	owned.includes(true) ? true : owned.includes(null) ? null : false

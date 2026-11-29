@@ -10,9 +10,6 @@ import { setupImport } from "@/feat/settingsPanel/backup"
 import { confirmClick } from "@/feat/settingsPanel/rows"
 import type { SettingsModalState } from "@/feat/settingsPanel/state"
 
-// The Activity page's watched people and stored activity.
-
-// Stored activity: how much space it takes, and clearing or exporting it.
 export const setupStoredActivity = (modal: SettingsModalState) => {
 	const page: HTMLElement = modal.contentDivs.activity
 	const row = page.$req(".btr-activity-usage-row")

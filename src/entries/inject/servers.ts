@@ -12,8 +12,6 @@ import {
 } from "@/entries/inject/serverCards"
 import { wantsServerLookups } from "@/feat/servers/format"
 
-// Injected functions for the server list on game details: the pager and the region and ping labels.
-
 export const serversFunctions = {
 	pagedServers: () => {
 		const largePageSize = 100
@@ -31,9 +29,7 @@ export const serversFunctions = {
 		const btrPagerState = reactHook.createGlobalState(btrPager)
 		const serverParams = { sortOrder: "Desc", orderBy: "", excludeFullGames: false }
 
-		// Signed in, v2 lists servers in any of Roblox's sorts and carries what
-		// its cards show, ping, friends and language. Signed out it has no
-		// ping, and Roblox only offers the two v1 can do.
+		// Signed out, v2 has no ping and Roblox only offers the two sorts v1 can do.
 		const isSignedIn = () => !!document.querySelector(`meta[name="user-data"]`)
 
 		const serversUrl = (placeId: number, cursor: string) => {
@@ -468,13 +464,7 @@ export const serversFunctions = {
 			},
 		)
 
-		// Roblox's server list refreshes from an effect whenever Sort By or Exclude
-		// Full Servers change, and its refresh throws while a load is running. A
-		// throw in an effect unmounts the whole Servers tab, so changing either
-		// during a load emptied it, with or without ReBTRoblox. Here a refresh
-		// asked for during a load waits, and the latest one runs when the load is
-		// done. A refresh just started counts as a load until React has drawn it,
-		// as two asked for in the same moment both still see the list idle.
+		// Roblox's refresh throws during a load, and that throw in its effect unmounts the tab.
 		reactHook.hijackConstructor(
 			(props: any) =>
 				typeof props.refreshGameInstances === "function" &&
@@ -483,6 +473,7 @@ export const serversFunctions = {
 			(target: any, thisArg: any, args: any[]) => {
 				const props = args[0]
 				const latest = React.useRef(props)
+				// Two refreshes in the same moment both still see the list idle.
 				const starting = React.useRef(false)
 				const waiting = React.useRef(null as { options: unknown } | null)
 				latest.current = props
@@ -500,14 +491,13 @@ export const serversFunctions = {
 					try {
 						refreshGameInstances(options)
 					} catch {
-						// Roblox still thought a load was running: tried again after it.
+						// Roblox still thought a load was running; retry after it.
 						starting.current = false
 						waiting.current = { options }
 					}
 				}, [])
 
-				// After every render: the refresh just started now shows as loading,
-				// and one that waited goes once nothing is.
+				// After a render, a refresh just started shows as loading.
 				React.useEffect(() => {
 					starting.current = false
 
@@ -580,9 +570,7 @@ export const serversFunctions = {
 
 				const result = target.apply(thisArg, args)
 
-				// The server's lookup, shared by its region and the Server List
-				// Modifications rows. Both settings are fixed for the page's life,
-				// so these hooks run on every render or on none.
+				// Both settings are fixed for the page's life, so these hooks run every render or never.
 				let serverDetails: any = null
 
 				if (lookups) {
@@ -607,7 +595,6 @@ export const serversFunctions = {
 				const versions = extras ? useServerVersions() : null
 
 				try {
-					// add context menu entry to copy jobid
 					const joinBtn = reactHook.queryElement(result, (x: any) =>
 						x.props.className?.includes("game-server-join-btn"),
 					)
@@ -615,15 +602,13 @@ export const serversFunctions = {
 						joinBtn.props["data-btr-instance-id"] = jobId
 					}
 
-					// add region/ping label
 					const status =
 						regionSetting !== "none" &&
 						reactHook.queryElement(result, (x: any) =>
 							x.props.className?.includes("rbx-game-status"),
 						)
 					if (status) {
-						// Roblox leaves the ping out for some servers, which
-						// used to read as -1ms.
+						// Roblox leaves the ping out for some servers.
 						if (regionSetting !== "region" && typeof props.ping === "number" && props.ping >= 0) {
 							status.props.children += `\nPing: ${props.ping}ms`
 						}

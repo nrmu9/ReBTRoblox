@@ -5,10 +5,6 @@ import { robloxExperiments } from "@/pages/common"
 import { discoverExperimentHints, getExperimentPage } from "@/feat/experimentHints"
 import type { SettingsModalState } from "@/feat/settingsPanel/state"
 
-// The Roblox experiment editor on the Advanced page.
-
-// Experiment editor: a filter over experiments and parameters, and a
-// reset for all of them.
 export const setupExperimentToolbar = (modal: SettingsModalState) => {
 	const filter = modal.settingsDiv.$req(".btr-exp-filter input") as HTMLInputElement
 
@@ -52,7 +48,6 @@ export const getSavedExperiments = () => {
 	return saved instanceof Object && !Array.isArray(saved) ? saved : {}
 }
 
-/** Reads Roblox's scripts for what each parameter accepts, once, when Advanced opens. */
 export const loadExperimentHints = (modal: SettingsModalState) => {
 	if (modal.experimentHints || modal.loadingHints || !modal.settingsDiv) {
 		return
@@ -66,8 +61,7 @@ export const loadExperimentHints = (modal: SettingsModalState) => {
 
 	discoverExperimentHints(keys).then(
 		async (hints) => {
-			// Parameters that turned up while the scripts were being read are
-			// looked up too; the scripts are cached by now, so this is quick.
+			// Parameters that turned up while the scripts were read; they are cached by now.
 			const missing = Object.values(modal.experiments)
 				.flatMap((group: any) => Object.keys(group.entries))
 				.filter((key) => !(key in hints))
@@ -112,7 +106,6 @@ export const robloxExperimentsChanged = (modal: SettingsModalState) => {
 	const save = (experiment: string, key: string, value: string) => {
 		const data = modal.getSavedExperiments()
 
-		// Picking what is already saved is not a change.
 		if ((data[experiment]?.[key] || "") === value) {
 			return
 		}
@@ -145,8 +138,7 @@ export const robloxExperimentsChanged = (modal: SettingsModalState) => {
 
 		details.$req(".btr-exp-title").textContent = experiment
 
-		// Experiments only show up on the page that asked for them, so where
-		// one came from tells you where to look for its effect.
+		// Experiments only show up on the page that asked for them.
 		const page = getExperimentPage(experiment)
 		if (page) {
 			details.$req(".btr-exp-count").before(html`<span class="btr-exp-page">${page}</span>`)
@@ -159,7 +151,6 @@ export const robloxExperimentsChanged = (modal: SettingsModalState) => {
 			rows: details.$req(".btr-exp-rows"),
 			entries: {} as Record<string, any>,
 
-			/** Parameters the site reads first, then the rest, dimmed. */
 			sort() {
 				const entries = Object.values(this.entries).toSorted(
 					(a: any, b: any) => Number(a.unused) - Number(b.unused) || a.key.localeCompare(b.key),
@@ -216,8 +207,6 @@ export const robloxExperimentsChanged = (modal: SettingsModalState) => {
 				row.classList.toggle("btr-exp-unused", this.unused)
 				row.classList.toggle("btr-exp-edited", this.edited)
 
-				// Roblox's comparisons, or a boolean's two states, become a list;
-				// anything else stays a typed value.
 				const choices = new Set<string>(
 					hint?.flag || typeof current === "boolean" ? ["true", "false"] : (hint?.values ?? []),
 				)
@@ -298,8 +287,7 @@ export const robloxExperimentsChanged = (modal: SettingsModalState) => {
 		group.entries[key] = entry
 		entry.render()
 
-		// A parameter that turns up after the scripts were read is looked up on
-		// its own; the scripts themselves are cached by then.
+		// Looked up on its own; the scripts themselves are cached by then.
 		if (modal.experimentHints && !(key in modal.experimentHints)) {
 			void discoverExperimentHints([key]).then((hints) => {
 				Object.assign(modal.experimentHints!, hints)
@@ -334,7 +322,6 @@ export const robloxExperimentsChanged = (modal: SettingsModalState) => {
 	}
 }
 
-/** Puts every experiment back to what Roblox sends. */
 export const resetExperiments = (modal: SettingsModalState) => {
 	for (const [experiment, values] of Object.entries(modal.getSavedExperiments()) as [string, any][]) {
 		for (const key of Object.keys(values ?? {})) {

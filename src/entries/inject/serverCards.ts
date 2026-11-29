@@ -8,18 +8,14 @@ import {
 	type ServerBlock,
 } from "@/feat/servers/format"
 
-// What Server List Modifications adds to each server card, in the page world
-// because the cards are Roblox's React: changing what a card renders keeps the
-// additions through every render, where changing its DOM would be undone.
-// The public, friends and private lists all draw the same card.
+// Page world: a changed React render survives rerenders, where DOM changes would be undone.
 
-/** How often a card's uptime is written again. It shows minutes, so this is plenty. */
 const UPTIME_TICK = 30e3
 
-/** A row's height with the gap after it, as css/gamedetails.css sets them. */
+/** Row height plus gap, as css/gamedetails.css sets them. */
 const INFO_ROW_HEIGHT = 20
 
-/** Which parts are on, read once when the page starts: hooks can't come and go between renders. */
+/** Read once at page start: hooks can't come and go between renders. */
 export interface CardOptions {
 	uptime: boolean
 	version: boolean
@@ -43,13 +39,10 @@ export const cardOptions = (gamedetails: Record<string, unknown>): CardOptions |
 			}
 		: null
 
-// The newest and oldest version among the servers looked up on this page, so
-// a card can say it runs the newest. Shared, so every card hears of a newer one.
 let versionState: any = null
 
 const versionRange = () => (versionState ??= reactHook.createGlobalState({ newest: 0, oldest: 0 }))
 
-/** Takes note of a looked up server's version. */
 export const noteServerVersion = (details: ServerDetails | null | undefined) => {
 	const version = details?.info?.placeVersion
 
@@ -92,7 +85,6 @@ const BLOCK_ICON: Record<ServerBlock, string> = {
 	denied: "regular-circle-slash",
 }
 
-/** Why the server can't be joined, if the parts that say so are on. */
 const blockOf = (props: any, details: ServerDetails | null, options: CardOptions): ServerBlock | null => {
 	const block = serverBlock(details?.status, details?.message)
 	const full = block === "full" || (props.maxPlayers > 0 && props.currentPlayersCount >= props.maxPlayers)
@@ -159,10 +151,7 @@ const infoRows = (
 	return rows
 }
 
-/**
- * Puts each server's id on its row in Roblox's private server list, which is
- * not the card the other lists use, for the content script to pin and lay out.
- */
+/** Roblox's private server list uses a different card; tag rows for the content script. */
 export const tagPrivateServerRows = () => {
 	reactHook.hijackConstructor(
 		(props: any) => "vipServerId" in props && "onJoinClick" in props,
@@ -183,13 +172,11 @@ export const tagPrivateServerRows = () => {
 	)
 }
 
-/** An element in a render result, and the element whose children it is among. */
 interface Found {
 	parent: any
 	element: any
 }
 
-/** The first element under `root` that passes `test`, within a few levels. */
 const locate = (root: any, test: (element: any) => boolean, depth = 6): Found | null => {
 	for (const child of [root?.props?.children].flat(16)) {
 		if (!child?.props) {
@@ -213,22 +200,14 @@ const locate = (root: any, test: (element: any) => boolean, depth = 6): Found | 
 const hasClass = (name: string) => (element: any) =>
 	typeof element.props.className === "string" && element.props.className.split(/\s+/).includes(name)
 
-/** Puts `addition` right after a found element, among its siblings. */
 const insertAfter = ({ parent, element }: Found, addition: unknown) => {
 	const siblings = [parent.props.children].flat(16)
 	siblings.splice(siblings.indexOf(element) + 1, 0, reactHook.insertable(addition))
 	parent.props.children = siblings
 }
 
-/** A hook for a card: the newest and oldest version looked up on the page, kept current. */
 export const useServerVersions = () => reactHook.useGlobalState(versionRange())
 
-/**
- * Adds the info rows, the whole server ID with its address under it, and the
- * full mark to a card's render result. `details` is the server's lookup, or
- * null while it is on its way or when lookups are off; `versions` is from
- * useServerVersions.
- */
 export const extendServerCard = (
 	result: any,
 	props: any,
@@ -240,8 +219,7 @@ export const extendServerCard = (
 	const rows = infoRows(props, details, options, versions, block)
 	const status = locate(result, hasClass("rbx-game-status"))
 
-	// Room for the rows every server can have, so the Join buttons of a line of
-	// cards stay level while lookups arrive, or when one server lacks a row.
+	// Reserve the rows every server can have, so Join buttons in a line stay level.
 	const reserved = [options.performance, options.uptime, options.version].filter(Boolean).length
 
 	if ((rows.length || reserved) && status) {

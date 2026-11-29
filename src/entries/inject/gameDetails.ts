@@ -2,14 +2,11 @@ import type { InjectedTable } from "@/entries/inject/functions"
 import { hijackFunction } from "@/entries/inject/hooks"
 import { reactHook } from "@/entries/inject/react"
 
-// Injected functions for the game details page, apart from its server list.
-
 export const gameDetailsFunctions = {
-	// Sets up the ... menu ReBTRoblox adds to games that come without one.
 	gamedetailsSetupMenu: () => {
 		Roblox?.BootstrapWidgets?.SetupPopover(null, null, "[data-bind='game-context-menu']")
 	},
-	// Closes that menu, which clicking its button from a script does not.
+	// Clicking the menu's button from a script doesn't close it.
 	gamedetailsCloseMenu: () => {
 		;(window as any).jQuery?.("[data-bind='game-context-menu']").popover?.("hide")
 	},
@@ -42,10 +39,7 @@ export const gameDetailsFunctions = {
 			)
 		})
 
-		// Each link is now a component of its own, keyed by the social link id
-		// and taking its address as url, so it is matched by its classes
-		// rather than as a child of the list. The list keeps the links in its
-		// first state, which is what a match is checked against.
+		// Each link is its own component; the list's first state holds the links to match.
 		reactHook.inject(".btn-secondary-lg.border", (elem: any) => {
 			const socials = reactHook.renderTarget?.state[0]?.[0]
 			const entry = Array.isArray(socials)

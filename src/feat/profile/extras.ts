@@ -7,12 +7,6 @@ import { initMutualFriends } from "@/feat/profile/mutualFriends"
 import { initMutualsTab } from "@/feat/profile/mutualsTab"
 import { showProfileFacts } from "@/feat/profile/profileFacts"
 
-// Who someone is to you, on their profile and friends page: whether they
-// follow you, the friends you share, where you became friends, and whether
-// they did Roblox's age and ID checks. All of it is in Roblox's own header and
-// About, so it works whichever profile layout is on.
-
-/** `userId`'s profile, as `me`, until `signal` says the page moved on. */
 export const initProfileExtras = (me: number, userId: number, signal: AbortSignal): void => {
 	const own = me === userId
 
@@ -34,7 +28,6 @@ export const initProfileExtras = (me: number, userId: number, signal: AbortSigna
 	)
 }
 
-/** A friends page: `userId`'s, or your own when it has none in its address. */
 export const initFriendsPageExtras = (me: number, userId: number | null): void => {
 	const own = userId === null || userId === me
 

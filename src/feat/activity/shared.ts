@@ -2,17 +2,12 @@ import { html } from "@/core/html"
 import type { PresenceSegment } from "@/feat/activity/presence"
 import { forceCheck, type ForceTarget } from "@/feat/activity/data"
 
-// Time and layout helpers the activity dialog's tabs share.
-
-// Sightings of the same state closer together than this read as one stretch.
-// Pages only check now and then, so someone online all afternoon is seen every
-// quarter hour or so, which would otherwise list each sighting on its own.
+// Pages check only every quarter hour or so, so sightings this close are one stretch.
 export const JOIN_GAP = 30 * 60e3
 
 export const DAY = 24 * 60 * 60e3
 
-// When a segment ended: when the next one began if that was seen live,
-// otherwise the last time it was seen. The current one runs until now.
+// Ends when the next one began if that was seen live, otherwise when last seen.
 export const segmentEnd = (segments: PresenceSegment[], index: number, online: boolean) => {
 	const next = segments[index + 1]
 
@@ -23,7 +18,6 @@ export const segmentEnd = (segments: PresenceSegment[], index: number, online: b
 	return next?.exact ? next.from : segments[index].to
 }
 
-/** When the user was last seen online, or null if never. */
 export const lastSeenAt = (segments: PresenceSegment[]): number | null => {
 	for (let i = segments.length; i--;) {
 		if (segments[i].type > 0) {
@@ -45,7 +39,6 @@ export const formatDuration = (ms: number) => {
 	return hours ? `${hours}h ${minutes % 60}m` : `${minutes}m`
 }
 
-/** Time online that falls after `since`. */
 export const onlineSince = (segments: PresenceSegment[], online: boolean, since: number) => {
 	let total = 0
 
@@ -58,7 +51,6 @@ export const onlineSince = (segments: PresenceSegment[], online: boolean, since:
 	return total
 }
 
-/** How long ago, as words: just now, 12 minutes ago, 3 hours ago. */
 export const checkedAgo = (at: number) => {
 	const minutes = Math.round((Date.now() - at) / 60e3)
 
@@ -79,7 +71,6 @@ export const checkedAgo = (at: number) => {
 	return `on ${new Date(at).$format("MMM D")}`
 }
 
-/** "Friends checked 12 minutes ago, followers an hour ago", from what has run. */
 export const checkedLine = (parts: Array<[string, number | undefined]>): string | null => {
 	const ran = parts.filter((part): part is [string, number] => !!part[1])
 
@@ -98,11 +89,7 @@ export const checkedLine = (parts: Array<[string, number | undefined]>): string 
 
 export const startOfDay = (time: number) => new Date(time).setHours(0, 0, 0, 0)
 
-/**
- * When the next hour on the clock starts, always after `time`. Counted from
- * the minutes showing, as setting them to zero picks the first of the two
- * 2 o'clocks on the night the clocks go back, which can be no later than `time`.
- */
+/** Not by zeroing the minutes: when clocks go back, that can land at or before `time`. */
 export const nextHour = (time: number) => {
 	const date = new Date(time)
 	return time + 60 * 60e3 - (date.getMinutes() * 60e3 + date.getSeconds() * 1e3 + date.getMilliseconds())
@@ -124,14 +111,11 @@ export const dayLabel = (day: number) => {
 		return "Yesterday"
 	}
 
-	// The year only once it is not this one.
 	return new Date(day).$format(
 		new Date(day).getFullYear() === new Date().getFullYear() ? "DDD, MMM D" : "DDD, MMM D, YYYY",
 	)
 }
 
-// Long histories are built a page at a time, so a year of it opens as fast
-// as a week.
 export const PAGE_DAYS = 30
 export const PAGE_ROWS = 150
 export const shownDays = new WeakMap<HTMLElement, number>()
@@ -142,13 +126,9 @@ export const showMore = (label: string, onClick: () => void) => {
 	return button
 }
 
-/** A day heading in a log, a quiet label with a rule after it. */
 export const dayHeading = (day: number) => html`<h3 class="btr-log-day">${dayLabel(day)}</h3>`
 
-/**
- * A "Check now" button for a "checked ..." line. `onDone` redraws what it
- * belongs to, as a check that finds nothing new announces no change.
- */
+/** `onDone` redraws what it belongs to, as a check that finds nothing new announces no change. */
 export const checkNowButton = (target: ForceTarget, onDone?: () => void): HTMLButtonElement => {
 	const button = html<HTMLButtonElement>`<button type="button" class="btr-track-check-now">
 		Check now

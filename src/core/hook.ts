@@ -1,17 +1,4 @@
-// Dynamic element hooking.
-//
-// Roblox renders with React, so nodes appear long after page load. Detection uses
-// two paths that share one dedupe set:
-//
-//   1. CSS animation events. A rule per selector starts a zero-duration animation
-//      when a matching node is inserted, so the CSS engine does the matching and
-//      delivery is immediate. Costs nothing while idle.
-//   2. A microtask-batched MutationObserver re-querying each registration.
-//      Covers what path 1 cannot see: nodes inserted while display:none, since
-//      animations do not run on them, and selectors scoped to a root element,
-//      which a global stylesheet cannot express. Batching is a microtask rather
-//      than a frame so detection keeps working in background tabs, where
-//      requestAnimationFrame never fires.
+// CSS animation events find inserts; a microtask observer (rAF stops in hidden tabs) does the rest.
 
 import { scopeSelector } from "@/core/query"
 import { mustWait, whenHydrated } from "@/core/hydration"
@@ -40,8 +27,7 @@ const ANIMATION_PREFIX = "btr-hook-"
 
 const registrations = new Map<string, Registration>()
 
-// Dev only: matches per selector, read by dev/health.js alongside the page
-// world counts to find watchers that stopped matching.
+// Dev only: dev/health.js reads these to find watchers that stopped matching.
 const health: Record<string, number> | null = __DEV__ ? ((globalThis as any).__btrHealth ??= {}) : null
 
 let sheet: CSSStyleSheet | null = null
@@ -54,7 +40,6 @@ const contains = (root: Element | Document, element: Element): boolean =>
 
 let holding = false
 
-/** Everything held back goes out once react has the page, as a sweep finds it then. */
 const holdUntilHydrated = (): void => {
 	if (holding) {
 		return
@@ -73,14 +58,12 @@ const deliver = (registration: Registration, element: Element): void => {
 		return
 	}
 
-	// The stylesheet is global, so an animation event can arrive for a node
-	// outside a root-scoped watcher.
+	// The stylesheet is global, so animation events arrive from outside a root-scoped watcher.
 	if (!contains(registration.root, element)) {
 		return
 	}
 
-	// On a page react takes over from the server's HTML, nothing in it is
-	// touched before it has. Not marked as seen, so it is found again then.
+	// Not marked as seen, so the sweep after hydration finds it again.
 	if (mustWait(element)) {
 		holdUntilHydrated()
 		return
@@ -145,10 +128,7 @@ const onAnimationStart = (event: AnimationEvent): void => {
 		return
 	}
 
-	// redirectEvents re-dispatches a node's events onto another element so react
-	// keeps working after the about tab is moved, and animationstart is in that
-	// list. The clone carries the animation name with a target that never
-	// matched the selector, so the target has to be checked rather than trusted.
+	// redirectEvents re-dispatches animationstart onto elements that never matched.
 	try {
 		if (!event.target.matches(registration.selector)) {
 			return
@@ -206,9 +186,7 @@ const dispose = (registration: Registration): void => {
 	}
 }
 
-/** Calls handler for every element matching selector, now and as they appear. */
 export const watch = (selector: string, handler: Handler, options: WatchOptions = {}): (() => void) => {
-	// Aborted already: nothing is delivered, not even what is on the page now.
 	if (options.signal?.aborted) {
 		return () => {}
 	}
@@ -232,8 +210,7 @@ export const watch = (selector: string, handler: Handler, options: WatchOptions 
 
 	const target = ensureSheet()
 
-	// A stylesheet cannot express :scope, so root-relative selectors rely on the
-	// observer path alone.
+	// A stylesheet cannot express :scope, so those rely on the observer alone.
 	if (!registration.selector.includes(":scope")) {
 		try {
 			target.insertRule(
@@ -261,7 +238,6 @@ export const watch = (selector: string, handler: Handler, options: WatchOptions 
 	return () => dispose(registration)
 }
 
-/** Resolves with the first element matching selector. */
 export const waitFor = (
 	selector: string,
 	options: WatchOptions & { timeout?: number } = {},
@@ -273,8 +249,7 @@ export const waitFor = (
 			return
 		}
 
-		// Delivery is synchronous for elements already present, so neither the
-		// disposer nor the timer can be a const referenced from the handler.
+		// Delivery can be synchronous, so these can't be consts used in the handler.
 		let dispose: (() => void) | null = null
 		let timer: ReturnType<typeof setTimeout> | undefined
 		let settled = false
@@ -303,7 +278,7 @@ export const waitFor = (
 			return
 		}
 
-		// Zero is a timeout too, rather than none.
+		// Zero is a timeout too.
 		if (options.timeout !== undefined) {
 			timer = setTimeout(() => {
 				finish()

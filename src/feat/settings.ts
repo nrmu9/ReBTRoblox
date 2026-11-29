@@ -3,23 +3,14 @@ import { IS_BACKGROUND_PAGE, STORAGE } from "@/core/env"
 import { backgroundScript, contentScript } from "@/core/messaging"
 import { SHARED_DATA } from "@/feat/sharedData"
 
-/**
- * Only settings that differ from their default are written, keyed by path. A
- * new setting therefore needs no migration at all, a removed one disappears on
- * the next write, and the payload stays small enough to rewrite cheaply.
- */
+/** Only settings that differ from their default are written, keyed by path. */
 const STORAGE_KEY = "btrSettings"
 
-/**
- * The nested blob written by earlier versions, read once and converted. It is
- * left in place rather than deleted: it costs almost nothing and is the only
- * way back if a converted profile turns out wrong.
- */
+/** Left in place as the only way back if a converted profile turns out wrong. */
 const LEGACY_STORAGE_KEY = "settings"
 
 const STORAGE_FORMAT = 3
 
-/** Writes are coalesced over this window so a burst of changes costs one set. */
 const SAVE_DEBOUNCE_MS = 120
 
 export const DEFAULT_SETTINGS = {
@@ -135,7 +126,6 @@ export const DEFAULT_SETTINGS = {
 		liveStats: { value: true },
 		yourPlaytime: { value: true },
 		totalSpent: { value: true },
-		// Server List Modifications and its parts, then What Am I Joining.
 		serverList: { value: true },
 		privateServerGrid: { value: false },
 		pinPrivateServers: { value: true },
@@ -152,7 +142,7 @@ export const DEFAULT_SETTINGS = {
 		joiningAlwaysLookUp: { value: true },
 		joiningCloseOnBackground: { value: true },
 		privateGames: { value: true },
-		// Off by default: the background then notes which game a tab was sent away from to an error page.
+		// Off by default: the background notes which game a tab left for an error page.
 		privateGamesRobust: { value: false },
 		devProducts: { value: true },
 		subplaces: { value: true },
@@ -183,8 +173,7 @@ export const DEFAULT_SETTINGS = {
 		lastSeen: { value: true },
 		liveTracking: { value: true },
 		friendLog: { value: true },
-		// JSON list of the user ids being watched, managed from the activity dialog.
-		// Private ones never reach the page, where any script could read them.
+		// Private settings never reach the page, where any script could read them.
 		watchedUsers: { value: "", hidden: true, private: true },
 		// JSON lists of the universe and community ids being tracked
 		trackedGames: { value: "", hidden: true, private: true },
@@ -256,8 +245,6 @@ export const SETTINGS: Record<string, any> = {
 			return
 		}
 
-		// Coalesced: toggling several settings, or a nav list that rewrites itself
-		// per item, used to cost one full write each.
 		if (this._saveTimer) {
 			return
 		}
@@ -282,15 +269,13 @@ export const SETTINGS: Record<string, any> = {
 
 			console.warn("[btr] failed to save settings", error.message)
 
-			// One retry covers a transient quota or a write racing shutdown; past
-			// that, keep the in memory state rather than dropping the change.
+			// One retry covers a transient quota or a write racing shutdown.
 			if (!isRetry) {
 				setTimeout(() => this._flush(true, onSaved), 400)
 			}
 		})
 	},
 
-	/** Applies the sparse stored form. Unknown, stale or invalid entries are skipped. */
 	_applyStored(stored: any) {
 		if (!stored || stored.format !== STORAGE_FORMAT || !(stored.values instanceof Object)) {
 			return false
@@ -395,8 +380,7 @@ export const SETTINGS: Record<string, any> = {
 					if (this.loadError) {
 						console.warn("[btr] failed to read settings", this.loadError.message)
 					} else if (!this._applyStored(data?.[STORAGE_KEY])) {
-						// First run on the new format: fold the old blob in and write it
-						// back in the sparse form.
+						// First run on the new format.
 						if (this._applyLegacy(data?.[LEGACY_STORAGE_KEY])) {
 							this._markLoaded()
 							this._flush()
@@ -419,7 +403,6 @@ export const SETTINGS: Record<string, any> = {
 		const settings = JSON.parse(JSON.stringify(this.loadedSettings))
 		delete settings._version
 
-		// Change settings to be name: value
 		for (const group of Object.values(settings) as any[]) {
 			for (const [name, setting] of Object.entries(group) as [string, any][]) {
 				group[name] = setting.value
@@ -429,11 +412,7 @@ export const SETTINGS: Record<string, any> = {
 		return settings
 	},
 
-	/**
-	 * What the page side gets: everything but the private settings. It shares
-	 * the page with Roblox's scripts and anything else running there, and keeps
-	 * a copy in the page's own storage, so it only gets what it uses.
-	 */
+	/** No private settings: the page side shares the page with every script running there. */
 	serializeForPage() {
 		const settings = this.serialize()
 
@@ -611,7 +590,6 @@ export const SETTINGS: Record<string, any> = {
 		}
 	},
 
-	/** Calls fn when the setting changes, until the returned function is called. */
 	onChange(settingPath: string | ((...args: any[]) => void), fn?: (...args: any[]) => void): () => void {
 		if (typeof settingPath === "function") {
 			fn = settingPath
@@ -641,9 +619,7 @@ if (IS_BACKGROUND_PAGE) {
 		},
 	})
 
-	// The payload is what makes settings readable synchronously at
-	// document_start, so it is refreshed on every change rather than replaced by
-	// an async storage read in the content script.
+	// The payload makes settings readable synchronously at document_start, so it stays current.
 	SETTINGS.load(() => SHARED_DATA.set("settings", SETTINGS.loadedSettings))
 	SETTINGS.onChange(() => SHARED_DATA.set("settings", SETTINGS.loadedSettings))
 } else {
@@ -656,8 +632,6 @@ if (IS_BACKGROUND_PAGE) {
 	})
 }
 
-// Any context that is already running picks changes up here, so a setting
-// changed in one tab reaches the others without a reload.
 chrome.storage.onChanged.addListener((changes, areaName) => {
 	if (areaName !== "local" || !changes[STORAGE_KEY] || !SETTINGS.loaded) {
 		return

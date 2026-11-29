@@ -2,10 +2,7 @@ import { watch } from "@/core/hook"
 import { html } from "@/core/html"
 import { SETTINGS } from "@/feat/settings"
 
-// Private Server Grid and Pin Private Servers, on Roblox's private server list
-// of a game page. The page world puts each server's id on its row
-// (src/entries/inject/serverCards.ts); the rest is layout, done with classes on
-// the rows and their list, so Roblox's own order and markup stay as they are.
+// Rows are tagged by inject/serverCards.ts; layout is all CSS, leaving Roblox's markup.
 
 const ROW = "[data-btr-private-server-id]"
 const PINS = "gamedetails.pinnedPrivateServers"
@@ -32,10 +29,7 @@ const togglePin = (id: string) => {
 	SETTINGS.set(PINS, pins.size ? JSON.stringify([...pins]) : "")
 }
 
-/**
- * The rows sit in one list with Roblox's banner and Create row before them.
- * Those stay first, pinned servers come next, then the rest, by CSS order.
- */
+/** Roblox's banner and Create row share the list and must stay first. */
 const markList = (list: Element, grid: boolean) => {
 	list.classList.add("btr-private-servers")
 	list.classList.toggle("btr-private-grid", grid)

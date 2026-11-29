@@ -9,12 +9,10 @@ pageInit.create_dashboard = () => {
 		return
 	}
 
-	// Adjust options menu items
 	if (SETTINGS.get("create.assetOptions")) {
 		injectScript.call("createAssetOptions")
 	}
 
-	// Add download option to version history
 	if (SETTINGS.get("create.downloadVersion")) {
 		injectScript.call("createDownloadVersion")
 

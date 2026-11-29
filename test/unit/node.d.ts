@@ -1,5 +1,4 @@
-// The parts of Node's test modules the unit tests use, declared here so the
-// typecheck needs no Node type definitions for the extension's own code.
+// Declared here so the typecheck needs no Node type definitions for the extension's code.
 
 declare const process: { env: Record<string, string | undefined> }
 

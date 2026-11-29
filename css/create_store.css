@@ -36,8 +36,6 @@ a.disabled > .btr-icon-content {
 	filter: invert(70%);
 }
 
-/* just gonna try to replicate the button riple effect */
-
 .btr-explorer-button:hover::before,
 .btr-download-button:hover::before,
 .btr-content-button:hover::before {
@@ -82,8 +80,6 @@ a.disabled > .btr-icon-content {
 		opacity: 0;
 	}
 }
-
-/* mesh download dropdown style */
 
 .btr-download-button-container {
 	position: relative;

@@ -4,8 +4,6 @@ import { contentScript } from "@/entries/inject/messaging"
 import { angularHook } from "@/entries/inject/angular"
 import { reactHook } from "@/entries/inject/react"
 
-// Injected functions for catalog items, item details and the inventory.
-
 export const catalogFunctions = {
 	showOwnedAssets: () => {
 		const ownedAssets: Record<string, any> = {}

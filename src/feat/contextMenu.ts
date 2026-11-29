@@ -240,8 +240,6 @@ if (IS_BACKGROUND_PAGE) {
 						return
 					}
 
-					// Figure out which entries to enable
-
 					const enabledItemsById: Record<string, any> = {}
 					const enabledItems: any[] = []
 
@@ -275,8 +273,7 @@ if (IS_BACKGROUND_PAGE) {
 
 						if (!params.documentUrlPatterns) {
 							if (!(params.contexts[0] === "link" && navigator.clipboard?.writeText)) {
-								// We want to only show context menu stuff on roblox domains UNLESS we can use
-								// navigator.clipboard.writeText to set clipboard from the background script.
+								// Roblox domains only, unless the background can set the clipboard itself.
 								params.documentUrlPatterns = ["*://*.roblox.com/*", "*://*.rbxcdn.com/*"]
 							}
 						}
@@ -297,8 +294,6 @@ if (IS_BACKGROUND_PAGE) {
 						params.parentId = parent && parent !== params ? parent.id : null
 						delete params.menu
 					}
-
-					// Do not update if nothing changed
 
 					const lastEnabledItems = this._lastEnabledItems
 					let identical = lastEnabledItems && lastEnabledItems.length === enabledItems.length
@@ -341,8 +336,6 @@ if (IS_BACKGROUND_PAGE) {
 		},
 	}
 
-	// Add support for locale urls
-
 	for (const entry of ContextMenu.items) {
 		if (entry.targetUrlPatterns) {
 			for (let i = entry.targetUrlPatterns.length; i--;) {
@@ -355,8 +348,6 @@ if (IS_BACKGROUND_PAGE) {
 			}
 		}
 	}
-
-	// Add page versions for every item
 
 	for (let i = 0, len = ContextMenu.items.length; i < len; i++) {
 		const entry = ContextMenu.items[i]

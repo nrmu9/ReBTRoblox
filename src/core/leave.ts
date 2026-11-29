@@ -1,7 +1,3 @@
-// Closing panels, cards and menus: a short fade out, the reverse of how they
-// came in, before they are taken off the page.
-
-/** Plays the closing animation on `element`, then removes it. */
 export const leave = (element: Element | null | undefined): void => {
 	if (!element?.isConnected || element.classList.contains("btr-leaving")) {
 		return

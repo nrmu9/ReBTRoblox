@@ -6,10 +6,7 @@ import { SETTINGS } from "@/feat/settings"
 import { toastArea } from "@/feat/toasts"
 import { UNFRIEND_ALERTS_KEY, type UnfriendAlert, type UnfriendAlerts } from "@/feat/activity/unfriendAlert"
 
-// Unfriend alerts, the page half: a notice in the corner of a Roblox page
-// for each person the friend log found unfriended you, shown once. It is
-// taken out of storage as it is shown, so other tabs and later pages don't
-// show it again, and only a tab you are looking at takes it.
+// Taken out of storage as shown, and only by a visible tab, so no other tab shows it again.
 
 /** People named in one notice; the rest are counted. */
 const MOST_SHOWN = 3
@@ -26,7 +23,6 @@ const isAlert = (value: unknown): value is UnfriendAlert => {
 	)
 }
 
-/** Roblox's own button state layer, which draws its hover and press. */
 const stateLayer = () =>
 	html`<div
 		aria-hidden="true"
@@ -67,7 +63,7 @@ const personRow = (alert: UnfriendAlert) => {
 	return row
 }
 
-/** Draws the notice for `alerts`. Exported so it can be shown with real people to check its look. */
+/** Exported so it can be shown with real people to check its look. */
 export const showUnfriendToast = (alerts: UnfriendAlert[]): HTMLElement | null => {
 	const shown = alerts.filter(isAlert)
 
@@ -121,7 +117,6 @@ export const showUnfriendToast = (alerts: UnfriendAlert[]): HTMLElement | null =
 	return toast
 }
 
-/** Takes the alerts waiting for `ownUserId` out of storage, or none. */
 const takeAlerts = (ownUserId: number) =>
 	new Promise<UnfriendAlert[]>((resolve) => {
 		STORAGE.get(UNFRIEND_ALERTS_KEY, (data) => {

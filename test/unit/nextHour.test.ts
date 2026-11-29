@@ -43,7 +43,7 @@ for (const [zone, change] of CHANGES) {
 
 test("walking hour by hour over the night the clocks go back reaches the end", () => {
 	withTimeZone("Europe/Warsaw", () => {
-		// The second 2:30, where this used to go round forever.
+		// The second 2:30.
 		let from = Date.UTC(2026, 9, 25, 1, 30)
 		const end = from + 2 * HOUR
 		let steps = 0

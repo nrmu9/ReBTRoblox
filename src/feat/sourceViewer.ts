@@ -680,7 +680,6 @@ export const SourceViewer = (() => {
 			let scopeOut = ScopeOut.has(text)
 			let scopeIn = ScopeIn.has(text)
 
-			// stacking
 			if (text === "(" || text === "[" || text === "{" || text === "@[") {
 				stack.push(text)
 				scopeIn = true
@@ -704,7 +703,6 @@ export const SourceViewer = (() => {
 				}
 			}
 
-			// scopes
 			if (scopeOut) {
 				if (depth === current.depth) {
 					current.depth--
@@ -717,7 +715,6 @@ export const SourceViewer = (() => {
 				depth++
 			}
 
-			// indexing
 			if (text === "." || text === ":") {
 				if (indexState.length % 2 === 0) {
 					indexState.splice(0, indexState.length, null)

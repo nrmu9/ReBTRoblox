@@ -2,12 +2,6 @@ import { IS_BACKGROUND_PAGE } from "@/core/env"
 import { backgroundScript, contentScript, injectScript } from "@/core/messaging"
 import { isKey, isText } from "@/core/pageInput"
 
-// The last few things that went wrong in the extension, kept on this device
-// for a bug report. Only our own failures count: errors whose stack is in our
-// files, and what our code logs as an error. Pages are kept without their
-// query, stacks without the extension's id, which is unique to each install,
-// and nothing leaves the browser unless it is copied.
-
 export interface ErrorEntry {
 	at: number
 	/** Which side of the extension: content, page or background. */
@@ -16,17 +10,13 @@ export interface ErrorEntry {
 	stack?: string
 	/** The page's path, without its query. */
 	page?: string
-	/** How many times it happened, as repeats are kept as one. */
 	count: number
-	/** When it first happened, for one that happened more than once. */
 	first?: number
 	version: string
 }
 
-/** One error as a world reports it, before the log counts it and adds the version. */
 export type ErrorReport = Omit<ErrorEntry, "count" | "version" | "first">
 
-/** One error with every time it happened, and the versions it happened in, oldest first. */
 export interface ErrorGroup extends ErrorEntry {
 	first: number
 	versions: string[]
@@ -54,7 +44,6 @@ const clip = (text: string, max: number) => (text.length > max ? `${text.slice(0
 export const cleanStack = (stack: string) =>
 	clip(stack.replace(/(?:moz|chrome)-extension:\/\/[^/\s)]+\//g, "ext/"), 1500)
 
-/** Whether a stack runs through our own files. */
 const ours = (stack: string | undefined) => !!stack && /(?:moz|chrome)-extension:\/\//.test(stack)
 
 const describe = (value: unknown): { message: string; stack?: string } => {
@@ -73,19 +62,11 @@ const describe = (value: unknown): { message: string; stack?: string } => {
 	}
 }
 
-/**
- * What makes two errors the same one: where it happened, its message, and the
- * functions it went through. Line numbers are left out, as every release moves
- * them, and so is the page, as the same failure happens on many.
- */
+/** No line numbers (every release moves them) or page (one failure happens on many). */
 export const errorKey = (entry: Pick<ErrorEntry, "where" | "message" | "stack">) =>
 	[entry.where, entry.message, (entry.stack ?? "").replace(/:\d+:\d+/g, "").replace(/\s+/g, " ")].join("|")
 
-/**
- * The first function in a stack with a real name, which tells apart the same
- * message from different places. Minified one and two letter names say
- * nothing, so they are skipped.
- */
+/** Minified one and two letter names say nothing, so they are skipped. */
 export const stackFunction = (stack: string | undefined): string | null => {
 	for (const line of (stack ?? "").split("\n")) {
 		// Firefox writes name@file, Chrome "at name (file)".
@@ -100,7 +81,7 @@ export const stackFunction = (stack: string | undefined): string | null => {
 	return null
 }
 
-/** Each error once, with how often, the first and last time, and its versions. Newest first. */
+/** Newest first. */
 export const groupErrors = (log: ErrorEntry[]): ErrorGroup[] => {
 	const groups = new Map<string, ErrorGroup>()
 
@@ -145,8 +126,7 @@ const record = (entry: ErrorReport) => {
 			const key = errorKey(entry)
 			const index = log.findIndex((other) => errorKey(other) === key)
 
-			// A repeat, however long after the last one, only adds to the count and
-			// moves to the end, so the log keeps one entry per error.
+			// A repeat, however long after, only adds to the count and moves to the end.
 			if (index !== -1) {
 				const [same] = log.splice(index, 1)
 				log.push({ ...same, ...entry, count: same.count + 1, first: same.first ?? same.at, version })
@@ -163,7 +143,6 @@ const record = (entry: ErrorReport) => {
 // Set while an error is being sent, so one that sending causes is not sent too.
 let busy = false
 
-/** Sends an error to the log, from whichever side this is. */
 export const logError = (where: string, value: unknown) => {
 	if (busy) {
 		return
@@ -196,9 +175,7 @@ const send = (where: string, value: unknown) => {
 	}
 }
 
-/** Starts catching errors on this side of the extension. */
 export const startErrorLog = (where: "content" | "background") => {
-	// What our code logs as an error, passed on as before.
 	const original = console.error.bind(console)
 
 	console.error = (...args: unknown[]) => {
@@ -259,10 +236,6 @@ export const clearErrorLog = () => backgroundScript.send("errorLogClear")
 
 const minute = (at: number) => new Date(at).toISOString().slice(0, 16).replace("T", " ")
 
-/**
- * The log as text for a bug report: version and browser, then each error once,
- * newest first, with how often and when it happened, and in which versions.
- */
 export const errorReport = (log: ErrorEntry[]) =>
 	[
 		`ReBTRoblox ${chrome.runtime.getManifest().version} · ${navigator.userAgent}`,
@@ -286,7 +259,6 @@ export const errorReport = (log: ErrorEntry[]) =>
 		),
 	].join("\n\n")
 
-/** The browser and its major version, as a bug report asks for it. */
 export const browserName = (userAgent: string) => {
 	for (const [name, pattern] of [
 		["Firefox", /Firefox\/(\d+)/],
@@ -304,8 +276,7 @@ export const browserName = (userAgent: string) => {
 	return ""
 }
 
-// Only the version and browser go in the address. The report itself is
-// pasted, so nothing about the pages visited ends up in a link.
+// Only the version and browser go in the address; the report itself is pasted.
 export const bugReportUrl = (version: string, userAgent: string) =>
 	`https://github.com/nrmu9/ReBTRoblox/issues/new?${new URLSearchParams({
 		template: "bug_report.yml",

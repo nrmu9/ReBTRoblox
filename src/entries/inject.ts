@@ -15,38 +15,14 @@ import { injectedFunctions } from "@/entries/inject/functions"
 import type { CashOption, InitArgs, InjectedName, PageSettings } from "@/core/messages"
 import { leave } from "@/core/leave"
 
-// MAIN world script. Self-contained: it shares no module scope with the
-// content scripts and talks to them only over btroblox/* CustomEvents.
-
-// Registration cannot wait for the content bundle. That bundle is a dynamic
-// import, and on a cold cache it lands after Roblox has already rendered, at
-// which point a react hook registered too late never sees the components it was
-// meant to transform. So everything here runs at document_start, and only the
-// parts that actually read settings wait for btroblox/init.
+// Runs at document_start: the content bundle can land after Roblox renders, too late for hooks.
 
 markEarlyPages()
 
-/** Set once the body below has run, so init can hand over the real settings. */
 let applySettings: ((...args: InitArgs) => void) | null = null
 
 const startInject = () => {
-	// Hooks that install a react or angular interception. They must be
-	// registered before Roblox renders, and registering one twice would apply
-	// its transform twice, so the content script calling later is a no op.
-	//
-	// Only put a hook here if it installs something. Anything that acts on the
-	// current DOM belongs on demand: listing it here runs it once at
-	// document_start, when there is nothing to act on, and the dedupe below
-	// then swallows every later call. setupPopovers and refreshInventory
-	// were both silently dead that way.
-	//
-	// The entries after the name are the settings the content script gates
-	// the call on. A hook that transforms Roblox's own markup has to honour
-	// them: `profile` strips the About, Communities and description sections
-	// because the page code rebuilds them, so installing it while the profile
-	// feature is off removes them for good. Settings are only known here from
-	// the cache in state.ts, so an unknown setting counts as on, which is what
-	// happens on the first load after install.
+	// Install-only hooks (DOM work here runs once on nothing); trailing names are setting gates.
 	const EAGER_HOOKS: [InjectedName, ...string[]][] = [
 		["avatar", "avatar.enabled"],
 		["fullRangeBodyColors", "avatar.enabled", "avatar.fullRangeBodyColors"],
@@ -92,7 +68,7 @@ const startInject = () => {
 		return value !== false && value !== "none"
 	}
 
-	// These read settings, so they cannot run until init has delivered them.
+	// These read settings, so they wait for init.
 	const SETTINGS_HOOKS: InjectedName[] = [
 		"initReactFriends",
 		"experiments",
@@ -122,9 +98,7 @@ const startInject = () => {
 		try {
 			;(injectedFunctions[name] as (...args: readonly unknown[]) => unknown)(...args)
 		} catch (ex) {
-			// The dev probe hooks the content script's console, not this one,
-			// so a hook failing in here was invisible. Keep the failures where
-			// the bridge can read them.
+			// The dev probe only hooks the content script's console; keep failures for the bridge.
 			if (__DEV__) {
 				try {
 					const errors = ((globalThis as any).__btrInjectErrors ??= [])
@@ -145,10 +119,7 @@ const startInject = () => {
 		callInjected(name, Array.isArray(args) ? args : [])
 	})
 
-	// A notice's close buttons answer here as well. This world lasts through
-	// an extension reload or update, while the content script that drew the
-	// notice does not, and would leave it on the page with buttons that do
-	// nothing.
+	// This world outlives an extension reload; the content script that drew the notice doesn't.
 	document.addEventListener("click", (ev) => {
 		const close = (ev.target as Element | null)?.closest?.(
 			".btr-whatsnew-close, .btr-whatsnew-done, .btr-activity-toast-dismiss, .btr-unfriend-close",
@@ -157,8 +128,6 @@ const startInject = () => {
 		leave(close?.closest(".btr-whatsnew, .btr-activity-toast, .btr-unfriend-toast"))
 	})
 
-	// Dev builds: shows the What's new card, or the slow-down notice for a
-	// number of seconds, from the page console.
 	if (__DEV__) {
 		;(window as any).btrWhatsNew = (since?: string) => contentScript.send("devWhatsNew", since ?? null)
 		;(window as any).btrRateLimit = (seconds = 30) => contentScript.send("devRateLimit", seconds)
@@ -183,9 +152,7 @@ const startInject = () => {
 		}
 	}
 
-	// init only fires once, so without this the page world would keep running
-	// against the settings it booted with. Every hook that reads through the
-	// settings proxy per call picks changes up from here with no reload.
+	// init fires once; this keeps settings live without a reload.
 	contentScript.listen("updateSettings", (newSettings: PageSettings, cashOption: CashOption) => {
 		setPageSettings(newSettings)
 		writeCachedSettings(newSettings)

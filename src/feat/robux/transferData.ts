@@ -16,24 +16,15 @@ import {
 	type TransferLimits,
 } from "@/feat/robux/transfer"
 
-// What the Send Robux dialog reads from Roblox, all of it reading only, and
-// the way it posts, through Roblox's own client in the page.
-
-/** Whether you have Roblox Plus is asked at most this often. */
 const PLUS_KEEP_MS = 30 * 60e3
 
-/** Your transfers are looked through again after this long. */
 const SENT_KEEP_MS = 5 * 60e3
 
-/** At most this many pages of transfers, 100 each, are read for the limits. */
 const SENT_MAX_PAGES = 5
 
 const plusAsked = new Map<number, Promise<boolean>>()
 
-/**
- * Whether you have Roblox Plus, which transfers need. Read from your profile
- * header, as RoValra does, and kept for half an hour.
- */
+/** Read from the profile header, as RoValra does. */
 export const hasRobloxPlus = (userId: number): Promise<boolean> => {
 	const key = `robloxPlus-${userId}`
 	const kept = btrLocalStorage.getItem<boolean>(key)
@@ -68,11 +59,9 @@ export const hasRobloxPlus = (userId: number): Promise<boolean> => {
 	return asking
 }
 
-/** Roblox's limits on what you can send. */
 export const getTransferLimits = async (): Promise<TransferLimits | null> =>
 	parseLimits(await getJson(LIMITS_URL))
 
-/** What you sent in the last day and 30 days, kept for a few minutes. */
 export const getSentAmounts = async (userId: number): Promise<SentAmounts | null> => {
 	const key = `robuxSent-${userId}`
 	const kept = btrLocalStorage.getItem<SentAmounts>(key)
@@ -111,7 +100,6 @@ export const getSentAmounts = async (userId: number): Promise<SentAmounts | null
 	return sent
 }
 
-/** Forgets what was sent, after sending more. */
 export const forgetSentAmounts = (userId: number): void => {
 	btrLocalStorage.removeItem(`robuxSent-${userId}`)
 }
@@ -122,12 +110,10 @@ export interface Recipient {
 	displayName: string
 	verified: boolean
 	headshot: string | null
-	/** When they joined Roblox, or null if unknown. */
 	created: Date | null
 	friends: boolean | null
 }
 
-/** Who you're about to send to, as their profile shows them. */
 export const getRecipient = async (me: number, userId: number): Promise<Recipient | null> => {
 	const [profiles, user, headshot, friends] = await Promise.all([
 		RobloxApi.userProfiles
@@ -161,7 +147,6 @@ export const getRecipient = async (me: number, userId: number): Promise<Recipien
 	}
 }
 
-/** The id of the account with this username, or null. */
 export const findUserId = async (username: string): Promise<number | null> => {
 	const json = await RobloxApi.users.getUsersByUsernames([username], true).catch(() => null)
 	const id = json?.data?.find(
@@ -170,8 +155,6 @@ export const findUserId = async (username: string): Promise<number | null> => {
 
 	return Number.isSafeInteger(id) ? id : null
 }
-
-// Posting through the page
 
 const waiting = new Map<string, (answer: PostAnswer) => void>()
 let listening = false
@@ -207,11 +190,7 @@ const listen = () => {
 const csrfToken = () =>
 	document.querySelector<HTMLMetaElement>("meta[name='csrf-token']")?.dataset.token ?? ""
 
-/**
- * Posts through Roblox's own client in the page, so Roblox's security checks
- * and verification work as on its own pages. Where that client isn't there,
- * a plain fetch does.
- */
+/** Roblox's page client runs its security checks; status -1 means that client isn't there. */
 export const pagePost: Post = (url, body) => {
 	listen()
 

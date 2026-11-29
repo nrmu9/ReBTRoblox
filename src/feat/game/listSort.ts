@@ -1,6 +1,3 @@
-// The lists the game page's Store and Subplaces tabs show: read from Roblox's
-// answers, searched and sorted. Kept apart from the page so it can be tested.
-
 export interface DevProduct {
 	/** The product id Roblox's own product links use. */
 	id: number
@@ -30,7 +27,6 @@ const time = (value: unknown): number => {
 const id = (value: unknown): number | null =>
 	typeof value === "number" && Number.isSafeInteger(value) && value > 0 ? value : null
 
-/** Developer products as apis.roblox.com's developer product list gives them. */
 export const parseDevProducts = (list: unknown): DevProduct[] => {
 	if (!Array.isArray(list)) {
 		return []
@@ -59,7 +55,6 @@ export const parseDevProducts = (list: unknown): DevProduct[] => {
 	})
 }
 
-/** Places as develop.roblox.com's list of a universe's places gives them. */
 export const parsePlaces = (list: unknown): UniversePlace[] => {
 	if (!Array.isArray(list)) {
 		return []
@@ -82,7 +77,6 @@ export const parsePlaces = (list: unknown): UniversePlace[] => {
 	})
 }
 
-/** Whether a name has every word of a search in it, in any order and case. */
 export const matchesSearch = (name: string, search: string): boolean => {
 	const words = search.toLowerCase().split(/\s+/).filter(Boolean)
 	const lower = name.toLowerCase()
@@ -103,10 +97,7 @@ export type ProductSort = keyof typeof PRODUCT_SORTS
 const byName = (a: { name: string }, b: { name: string }) =>
 	a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" })
 
-/**
- * Products in the chosen order. Ties keep Roblox's order. Off sale products
- * go after the rest when sorting by price, as they have none to compare.
- */
+/** Ties keep Roblox's order; off sale products go last when sorting by price. */
 export const sortProducts = (products: readonly DevProduct[], sort: ProductSort): DevProduct[] => {
 	const price = (product: DevProduct) => (product.forSale ? product.price : null)
 
@@ -132,7 +123,7 @@ export const PLACE_SORTS = {
 
 export type PlaceSort = keyof typeof PLACE_SORTS
 
-/** Places in the chosen order. The default is Roblox's own, with the start place first. */
+/** The default is Roblox's own order, with the start place first. */
 export const sortPlaces = (places: readonly UniversePlace[], sort: PlaceSort): UniversePlace[] => {
 	const compare: Record<PlaceSort, (a: UniversePlace, b: UniversePlace) => number> = {
 		default: (a, b) => Number(b.isRoot) - Number(a.isRoot),

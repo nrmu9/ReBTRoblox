@@ -11,10 +11,7 @@ import {
 	type RecentGame,
 } from "@/feat/home/continueOrder"
 
-// Accurate Continue, in the page: the Recently Visited list is asked for the
-// moment Home starts loading, which is well before Roblox asks for its rows,
-// so Roblox's own answer can be put in that order before it draws the row.
-// If the list comes in later, the content script reorders the drawn row.
+// If the list arrives after Roblox draws the row, the content script reorders it.
 
 // Home, also under a language prefix such as /de/home.
 const HOME_PATH = /^\/(?:[a-z]{2}(?:-[a-z]{2})?\/)?home\/?$/i
@@ -30,7 +27,6 @@ const entryFor = (universeId: number) => ({
 	analyticsData: {},
 })
 
-/** Puts Roblox's Continue row in the order of `games`, in its answer for Home. */
 const reorderAnswer = (json: any, games: RecentGame[]) => {
 	const sort = Array.isArray(json?.sorts)
 		? json.sorts.find((entry: any) => entry?.topicId === CONTINUE_TOPIC_ID)

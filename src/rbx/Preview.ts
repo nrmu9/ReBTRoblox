@@ -135,7 +135,7 @@ class AvatarPreviewer extends EventEmitter {
 		this.initPlayerTypeFromPlayingAnimation = false
 		this.outfitAccessoriesVisible = true
 
-		// How many of each accessory type an avatar may wear, from Roblox's avatar rules.
+		// Max worn per accessory type, from Roblox's avatar rules.
 		this.wearingLimits = null as Record<number, number> | null
 		void getAvatarRules()
 			.then((rules) => {
@@ -232,10 +232,7 @@ class AvatarPreviewer extends EventEmitter {
 		this.updateOutfitAccessories()
 	}
 
-	// Roblox's try-on takes off what the outfit wears in a slot that holds one
-	// (hair, face, neck, back...) to make room for the item, so a previewed hair
-	// shows instead of two overlapping. Hats are left alone: the rules say three,
-	// but avatars wear more than that and showing them all is the point.
+	// Like Roblox's try-on, frees single-item slots (hair, face...); hats are left alone.
 	updateOutfitAccessories() {
 		const previewed = new Set<number>()
 
@@ -409,9 +406,7 @@ class AvatarPreviewer extends EventEmitter {
 				return
 			}
 
-			// A failed load hands back null. Playing that threw, so animationPlayed
-			// never fired and anything waiting on it, the hover preview included,
-			// waited forever.
+			// Playing null throws, leaving anything waiting on animationPlayed hanging.
 			if (!data) {
 				this.loadingAnim = null
 				this.trigger("animationFailed", assetId)
@@ -505,8 +500,7 @@ export class ItemPreviewer extends AvatarPreviewer {
 		super()
 
 		window.scene = this.scene
-		// One item at a time here, so accessory lights may cast shadows, which
-		// hover previews leave off as they open on every card.
+		// One item at a time here; hover previews leave these off as they open on every card.
 		this.avatar.lightShadows = true
 		this.currentOutfit = "current"
 		this.isVisible = false
@@ -676,7 +670,7 @@ export class ItemPreviewer extends AvatarPreviewer {
 					targetScales[scaleName] = +input.value
 
 					if (scaleName === "width") {
-						targetScales.depth = 0.5 + targetScales.width / 2 // What a surprise, undefined scaling behavior...
+						targetScales.depth = 0.5 + targetScales.width / 2 // Roblox's undocumented depth scaling
 					}
 
 					this.scene.avatar.setScales(targetScales)
@@ -1201,9 +1195,6 @@ export const HoverPreview = (() => {
 		const expandBox = () => {
 			preview.avatar.root.updateWorldMatrix(true, true)
 
-			// Typed rather than any: this walk called boneTransform for years
-			// after three renamed it, and an any parameter meant nothing said so
-			// until it threw at runtime and took the whole bounds pass with it.
 			const expandBy = (object: THREE.Object3D) => {
 				if (
 					object instanceof THREE.Mesh &&
@@ -1215,9 +1206,7 @@ export const HoverPreview = (() => {
 					for (let i = 0; i < position.count; i++) {
 						tempVector.fromBufferAttribute(position, i)
 
-						// Roblox rigid parts are SkinnedMesh with isSkinnedMesh off and
-						// no skinning attributes, and applyBoneTransform reads those,
-						// so the attribute is checked rather than just the flag.
+						// Rigid parts are SkinnedMesh with no skinning attributes, which applyBoneTransform reads.
 						if (
 							object instanceof THREE.SkinnedMesh &&
 							object.isSkinnedMesh &&
@@ -1249,7 +1238,6 @@ export const HoverPreview = (() => {
 		expandBox()
 
 		preview.scene.cameraFocus.copy(box.max).add(box.min).multiplyScalar(0.5)
-		// preview.scene.cameraFocus.y += (box.max.y - box.min.y) * 0.01
 		preview.scene.cameraZoom = Math.max(2.5, box.max.clone().sub(box.min).length() * 0.9)
 
 		setCameraDir(cameraDir || "Front")
@@ -1336,11 +1324,7 @@ export const HoverPreview = (() => {
 		}
 	}
 
-	// The first hover used to build the viewer's own avatar while they waited:
-	// the renderer, the outfit and every asset in it. On a cold cache that took
-	// seconds, and moving the mouse away threw the attempt out, so the preview
-	// looked like it only loaded after a few tries. It is built once the page is
-	// idle instead, leaving the first hover only the item itself to fetch.
+	// Builds the viewer's avatar while idle, as that takes seconds on a cold cache.
 	let warmUpScheduled = false
 
 	const scheduleWarmUp = () => {
@@ -1373,20 +1357,14 @@ export const HoverPreview = (() => {
 	}
 
 	return {
-		// Warming is opt in, and only the catalog asks: building the avatar is
-		// seconds of mesh and texture work, and every Roblox tab shares the
-		// process it runs in. Left on everywhere, the inventory every profile
-		// embeds built one on each profile load, and pages froze while it did.
-		// Never in a frame, whatever the caller asks.
+		// Warming is opt in: it is seconds of work in a process every Roblox tab shares.
 		register(selector: string, thumbContSelector: string, warm = false) {
 			if (warm && window.parent === window) {
 				scheduleWarmUp()
 			}
 
 			document.$on("mouseover", `${selector} ${thumbContSelector}`, async (ev) => {
-				// Checked here rather than at registration: the listener is delegated
-				// and cannot be detached, so testing it per event is what lets the
-				// mode change without a reload.
+				// Checked per event, as the delegated listener can't be detached.
 				if (SETTINGS.get("general.hoverPreviewMode") === "never") {
 					return
 				}
@@ -1442,10 +1420,7 @@ export const HoverPreview = (() => {
 				let targetOutfitId: any
 				let playingAnimId: any
 
-				// Nothing that fails in here marks the item invalid. That is decided
-				// from its type alone, before any loading: an empty result after
-				// loading is as likely a rate limit as an item with nothing to show,
-				// and marking it kept the item dead until the page was reloaded.
+				// Never marks the item invalid: an empty result is as likely a rate limit.
 				const finalizeLoad = () => {
 					if (debounceCounter !== debounce) {
 						return
@@ -1598,8 +1573,7 @@ export const HoverPreview = (() => {
 					finalizeLoad()
 				}
 
-				// A failed request leaves the card as it was, and the next hover tries
-				// again. Only the mouse leaving used to clear the spinner.
+				// Leaves the card as it was, so the next hover tries again.
 				const giveUp = () => {
 					if (debounceCounter === debounce) {
 						thumbCont.classList.remove("btr-preview-loading")
@@ -1618,8 +1592,7 @@ export const HoverPreview = (() => {
 						const details = await RobloxApi.catalog.getBundleDetails(assetId)
 						const promises: any[] = []
 
-						// A part that fails to resolve is left out rather than failing
-						// the whole bundle, so the rest of it still previews.
+						// A part that fails is left out, so the rest of the bundle still previews.
 						for (const item of details.items) {
 							if (item.type === "Asset") {
 								promises.push(
@@ -1656,9 +1629,7 @@ export const HoverPreview = (() => {
 						return giveUp()
 					}
 
-					// Gear, avatar backgrounds and the like have nothing to put on the
-					// avatar. Known from the type alone, so no spinner is shown for them
-					// and they are not looked up again.
+					// Gear, avatar backgrounds and the like have nothing to put on the avatar.
 					if (!isPreviewableType(info.AssetTypeId)) {
 						invalidAssets[assetId] = true
 						return giveUp()

@@ -1,11 +1,6 @@
 import { html } from "@/core/html"
 
-// The settings panel's markup, before init() turns its pages into tabs and rows.
-
-// Each <page> becomes a tab. A page with a path and toggle gets a switch
-// for its whole feature at the top, and its rows follow that switch.
-// <toggle> and <choice> are rows bound to a setting, relative to the page
-// path; `require` names the setting a row depends on, `!` inverting it.
+// Row paths are relative to the page path; `require` names a setting, `!` inverting it.
 export const settingsMarkup = () =>
 	html` <div class="btr-settings-modal">
 		<div class="btr-settings" role="dialog" aria-modal="true" aria-label="ReBTRoblox settings">

@@ -1,15 +1,6 @@
 "use strict"
 
-// Runs the chrome build in chrome, which nothing else does: the unit tests run
-// in node and day to day testing happens in firefox. Loads the release build,
-// waits for its service worker, opens a few public roblox pages and fails on
-// anything the extension's error log or the pages caught from it.
-//
-//   CHROME_PATH=/usr/bin/google-chrome node dev/chrome.js
-//   node dev/chrome.js --install      fetches chrome for testing into a cache first
-//
-// Signed out, so only what runs for everyone is covered. Pages that cannot be
-// reached are reported and skipped, as that is roblox or the network, not us.
+// The only run of the chrome build in chrome; signed out, so only public pages are covered.
 
 const { fork } = require("node:child_process")
 const os = require("node:os")
@@ -20,8 +11,7 @@ const OUT = "artifacts/.chrome-test"
 const CACHE = path.join(os.homedir(), ".cache", "rebtroblox-chrome")
 
 const PAGES = ["https://www.roblox.com/home", "https://www.roblox.com/games/920587237"]
-// Long enough for the content script, the page world hooks and their first
-// requests to have run.
+// Long enough for the content script, page hooks and their first requests.
 const SETTLE = 6000
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -97,8 +87,7 @@ const main = async () => {
 
 			await sleep(SETTLE)
 
-			// The content script marks the page, and the main bundle adds the
-			// stylesheet its element watchers run on.
+			// The content script sets btr-loaded; the main bundle adds the hook stylesheet.
 			const state = await page.evaluate(() => ({
 				marked: document.documentElement.getAttribute("btr-loaded") === "true",
 				bundle: !!document.querySelector("style[data-btr-hook]"),

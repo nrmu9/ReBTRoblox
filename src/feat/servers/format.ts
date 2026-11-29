@@ -1,8 +1,6 @@
 import type { ServerJoinInfo } from "@/core/messages"
 
-// Pure helpers the server list and What Am I Joining share: reading Roblox's
-// join answers and game launches, and writing what they say. No browser APIs,
-// so both the content script and the page world can use them.
+// No browser APIs, so both the content script and the page world can use them.
 
 const SECOND = 1e3
 const MINUTE = 60 * SECOND
@@ -33,7 +31,6 @@ export const joinAddress = (joinScript: unknown): string | null => {
 	return typeof address === "string" && address ? address : null
 }
 
-/** What a join answer's joinScript says about its server, or null if there is no joinScript. */
 export const parseJoinInfo = (joinScript: unknown): ServerJoinInfo | null => {
 	if (!joinScript || typeof joinScript !== "object") {
 		return null
@@ -54,7 +51,7 @@ export const parseJoinInfo = (joinScript: unknown): ServerJoinInfo | null => {
 	}
 }
 
-/** How long a server has been up, as "2d 3h 4m", with seconds when asked. */
+/** As "2d 3h 4m". */
 export const formatUptime = (ms: number, withSeconds = false): string => {
 	const total = Math.max(0, ms)
 	const parts: string[] = []
@@ -84,7 +81,6 @@ export const formatUptime = (ms: number, withSeconds = false): string => {
 	return parts.join(" ")
 }
 
-/** A server's frame rate as a share of full speed, and whether that is low. */
 export const performanceOf = (fps: unknown): { percent: number; low: boolean } | null => {
 	if (typeof fps !== "number" || !Number.isFinite(fps) || fps < 0) {
 		return null
@@ -94,11 +90,9 @@ export const performanceOf = (fps: unknown): { percent: number; low: boolean } |
 	return { percent, low: percent < LOW_PERFORMANCE }
 }
 
-/** Why a server can't be joined, read from Roblox's join status and message. */
 export type ServerBlock = "full" | "paid" | "private" | "ended" | "denied"
 
-// Roblox's join statuses: 6 and 22 for a full server, 5 for one that has
-// shut down, 12 for one you may not enter, whose message says why.
+// Roblox join statuses: 6 and 22 full, 5 shut down, 12 denied (the message says why).
 const STATUS_FULL = [6, 22]
 const STATUS_ENDED = 5
 const STATUS_DENIED = 12
@@ -138,17 +132,13 @@ export const SERVER_BLOCK_TEXT: Record<ServerBlock, string> = {
 	denied: "Can't join this server",
 }
 
-/** A game launch, read from the link Roblox's launcher opens the client with. */
 export type Launch =
 	| { kind: "server"; placeId: number; jobId: string }
 	| { kind: "private"; placeId: number; accessCode: string | null; linkCode: string | null }
 	| { kind: "follow"; userId: number }
 	| { kind: "game"; placeId: number }
 
-/**
- * Reads a launch from Roblox's protocol link, "roblox-player:1+launchmode:play+...
- * +placelauncherurl:<encoded url>+...". Null for anything but playing.
- */
+/** From "roblox-player:1+launchmode:play+...+placelauncherurl:<encoded url>+...". */
 export const parseLaunch = (link: string): Launch | null => {
 	const pieces = link.split("+")
 
@@ -224,7 +214,7 @@ export interface ServerListSettings {
 	serverAddress?: unknown
 }
 
-/** Whether the server cards need each server looked up, which costs a join request per server. */
+/** Each server lookup costs a join request. */
 export const wantsServerLookups = (settings: ServerListSettings): boolean =>
 	["region", "both", "combined"].includes(String(settings.showServerRegion)) ||
 	(!!settings.serverList &&

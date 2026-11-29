@@ -12,11 +12,7 @@ import {
 	userRange,
 } from "@/feat/activity/store"
 
-// What ReBTRoblox has seen each user doing, for the profile's last seen and
-// its timeline. Roblox no longer says when someone was last online, so this
-// keeps what Roblox's realtime connection pushes, to the background and to
-// pages, and the presence pages ask for anyway. Only the background writes it,
-// into the activity database, so tabs cannot race.
+// Roblox no longer reports last online; only the background writes, so tabs can't race.
 
 export type PresenceSegment = Omit<PresenceRecord, "id" | "userId">
 
@@ -30,26 +26,21 @@ export interface Observation {
 	start?: number
 }
 
-// A state seen again after this long without live updates in between may
-// have ended and started again unseen, so it starts a new segment. Pages
-// check presence every quarter hour or so, which this leaves room for.
+// Unseen this long, a state may have ended and restarted; pages poll every quarter hour or so.
 const GAP = 30 * 60e3
 
-/** Since when the background's live connection has missed nothing, or null while it is down. */
+/** Since when the live connection has missed nothing, or null while it is down. */
 let liveSince: number | null = null
 
 export const setLiveSince = (since: number | null): void => {
 	liveSince = since
 }
 
-/** Whether friends' presence is arriving live right now. */
 export const isLive = (): boolean => liveSince !== null
 
-// The background's latest look at each person, from pages, polls and the live
-// connection alike, so checks can follow who is online.
 const latest = new Map<number, { type: number; seen: number }>()
 
-/** What someone was last seen doing: 0 offline, 1 online, 2 in a game, 3 in Studio. */
+/** 0 offline, 1 online, 2 in a game, 3 in Studio. */
 export const latestPresence = (userId: number): number | null => latest.get(userId)?.type ?? null
 
 const sameState = (segment: PresenceSegment, observation: Observation) =>
@@ -147,8 +138,7 @@ if (IS_BACKGROUND_PAGE) {
 		queue = queue.then(() => apply(observations)).catch((err) => console.error(err))
 	}
 
-	// History from before the database, kept in extension storage one key per
-	// user, moved over once.
+	// Moves history kept in extension storage, one key per user, into the database once.
 	queue = queue
 		.then(async () => {
 			const all: Record<string, any> = await new Promise((resolve) => STORAGE.get(null, resolve))
@@ -183,9 +173,7 @@ if (IS_BACKGROUND_PAGE) {
 		respond(records.map(({ id: _id, userId: _userId, ...segment }) => segment))
 	})
 
-	// When a record's state ended: when the next one began if that was seen
-	// live, now if it is still going under the live connection, otherwise the
-	// last time it was seen.
+	// The next record's start if seen live, now if still live, otherwise when last seen.
 	const endGiven = (record: PresenceRecord, next: PresenceRecord | undefined) => {
 		if (next) {
 			return next.exact ? next.from : record.to
@@ -204,7 +192,6 @@ if (IS_BACKGROUND_PAGE) {
 		return endGiven(record, next?.value)
 	}
 
-	/** Everyone who shared a server with the user while they were both in it, by the user's session start. */
 	contentScript.listen("getPlayedTogether", async (userId, respond) => {
 		const db = await openDb()
 		const presence = db.transaction("presence").objectStore("presence")
@@ -229,7 +216,6 @@ if (IS_BACKGROUND_PAGE) {
 			let others = servers.get(session.gameId)
 
 			if (!others) {
-				// All asked for at once, rather than each waiting for the one before.
 				const inServer = (await done(presence.index("game").getAll(session.gameId))).filter(
 					(other: PresenceRecord) => other.userId !== userId,
 				)
@@ -256,10 +242,7 @@ if (IS_BACKGROUND_PAGE) {
 	})
 }
 
-/**
- * Records presences as Roblox's api returns them. `starts` holds the exact
- * start Roblox's realtime connection gives, by user id.
- */
+/** `starts` holds the exact start times Roblox's realtime connection gives, by user id. */
 export const recordPresences = (presences: unknown[], starts?: Record<string, unknown>): void => {
 	const seen = Date.now()
 	const observations: Observation[] = []
@@ -310,7 +293,6 @@ export type PlayedTogether = Record<number, Array<{ userId: number; from: number
 export const getPlayedTogether = async (userId: number): Promise<PlayedTogether> =>
 	(await backgroundScript.ask("getPlayedTogether", userId)) ?? {}
 
-/** Calls back whenever the activity of any of `userIds` changes, until the returned function is called. */
 export const onActivityChange = (userIds: number[], callback: () => void): (() => void) => {
 	const listener = (changes: Record<string, chrome.storage.StorageChange>, areaName: string) => {
 		const change = changes.activityChanged?.newValue as { users: number[] | null } | undefined
@@ -328,7 +310,6 @@ export const onActivityChange = (userIds: number[], callback: () => void): (() =
 	return () => chrome.storage.onChanged.removeListener(listener)
 }
 
-/** Calls back with the user's history whenever it changes, until the returned function is called. */
 export const onPresenceHistoryChange = (
 	userId: number,
 	callback: (segments: PresenceSegment[]) => void,

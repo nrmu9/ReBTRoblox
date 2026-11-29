@@ -1,8 +1,5 @@
 "use strict"
 
-// Builds the extension into dist/. Pass --dev for the bridge-enabled build,
-// --watch to rebuild on change, --target=chrome for the MV3 manifest.
-
 const esbuild = require("esbuild")
 const fs = require("node:fs")
 const path = require("node:path")
@@ -15,24 +12,15 @@ const dev = args.includes("--dev")
 const watch = args.includes("--watch")
 const target = (args.find((arg) => arg.startsWith("--target=")) || "--target=firefox").split("=")[1]
 
-// Both targets used to write to dist/, so building one after the other left
-// dist/ holding whichever ran last. Packaging does exactly that, and the loser
-// was whatever the developer had loaded in their browser.
 const OUT = path.join(ROOT, (args.find((arg) => arg.startsWith("--out=")) || "--out=dist").split("=")[1])
 
-// main is the content script proper, one classic script with the code of every
-// page in it, which the browser runs the moment the document starts: imported
-// as a module it came a few hundred milliseconds later in Firefox, after Roblox
-// had painted. content runs just before it and decides whether it may. What
-// main only imports when it is needed (three.js, the activity log, ...) is
-// built apart as modules, which use main's copy of the code they share with it.
+// main is a classic script too: as a module Firefox ran it after Roblox had painted.
 const CLASSIC = ["background", "content", "inject"]
 const ASSETS = ["css", "res"]
 // The oldest browsers the manifests install on, which the code is built for.
 const FIREFOX_MIN = 140
 const CHROME_MIN = 125
 
-// Where the optional features go, under js/.
 const LAZY_DIR = "lazy"
 
 const SRC = path.join(ROOT, "src")
@@ -47,19 +35,12 @@ const copyAssets = () => {
 	}
 }
 
-// One manifest.json in the repo root holds everything the two targets agree
-// on. The MV2/MV3 differences live here, and the version comes from
-// package.json, so a release is a single bump.
 const TARGETS = {
 	firefox: {
 		manifest_version: 2,
 		apply(manifest, shared) {
 			manifest.browser_action = { default_title: shared.action_title, default_icon: shared.icons }
-			// data_collection_permissions landed in 140 on desktop and 142 on
-			// android, and AMO warns when the floor predates the keys in the
-			// manifest. 128 was the previous esr and went end of life in
-			// September 2025, so nothing is lost by moving up to where the
-			// manifest is actually understood.
+			// data_collection_permissions needs 140 (142 on Android); AMO warns on a lower floor.
 			manifest.browser_specific_settings = {
 				gecko: {
 					id: "btroblox@nrmu.eu",
@@ -79,24 +60,14 @@ const TARGETS = {
 	chrome: {
 		manifest_version: 3,
 		apply(manifest, shared) {
-			// The oldest chrome with everything the extension uses: anchor
-			// positioning (125) on the profile, light-dark() (123) and nesting
-			// (120) in the stylesheets, Promise.withResolvers (119) in the code.
+			// 125 for anchor positioning on the profile, the newest feature used.
 			manifest.minimum_chrome_version = String(CHROME_MIN)
 			manifest.incognito = "split"
 			manifest.action = { default_title: shared.action_title, default_icon: shared.icons }
-			// declarativeNetRequest answers the settings request at document_start
-			// and sets the user agent of server lookups (src/core/netRules.ts).
-			// Alarms run the activity checks: chrome stops an idle service worker,
-			// and its timers with it, while the Firefox background page never stops.
+			// DNR: see src/core/netRules.ts. Alarms: Chrome stops an idle service worker's timers.
 			manifest.permissions = ["declarativeNetRequestWithHostAccess", "alarms", ...shared.permissions]
 			manifest.host_permissions = shared.host_permissions
-			// The content script reaches the optional features through dynamic
-			// imports, and chrome only resolves those for web accessible
-			// resources: without this the import fails as
-			// chrome-extension://invalid. Firefox needs no such entry, and its MV2
-			// list cannot be scoped to a site, so the scripts are exposed here
-			// only, and only to roblox.
+			// Chrome resolves dynamic imports only for web accessible resources.
 			manifest.web_accessible_resources = [
 				{
 					resources: [...shared.web_accessible_resources, `/js/${LAZY_DIR}/*`],
@@ -107,17 +78,12 @@ const TARGETS = {
 	},
 }
 
-// The pages and their stylesheets, shared with src/core/page.ts.
+// Shared with src/core/page.ts.
 const PAGES = JSON.parse(fs.readFileSync(path.join(ROOT, "src/core/pages.json"), "utf8"))
 const BASE_CSS = JSON.parse(fs.readFileSync(path.join(ROOT, "src/core/baseCss.json"), "utf8"))
 const DEFAULT_HOSTS = ["www.roblox.com", "web.roblox.com"]
 
-/**
- * Has the browser put our stylesheets in, before the page first paints, rather
- * than content.js adding them once main.js has loaded, when Roblox had already
- * drawn what they hide: the base ones on every page, and each page's own on
- * the paths in pages.json. page.ts leaves those alone.
- */
+/** The manifest adds CSS before first paint; from content.js Roblox had already drawn. */
 const addStylesheets = (manifest) => {
 	for (const entry of manifest.content_scripts) {
 		if (entry.world === "MAIN") {
@@ -169,8 +135,7 @@ const writeManifest = () => {
 		version,
 	}
 
-	// AMO rejects the submission outright past these, and it does so after a
-	// tag is already pushed, so the build refuses first.
+	// AMO rejects longer fields, and only after the release tag is pushed.
 	const LIMITS = { name: 45, short_name: 12, description: 132 }
 
 	for (const [key, limit] of Object.entries(LIMITS)) {
@@ -200,7 +165,7 @@ const writeManifest = () => {
 		manifest.name = "ReBTRoblox DEV"
 		manifest.short_name = "ReBTRoblox_DEV"
 
-		// Only the MV2 build talks to the bridge, so only it needs to reach it.
+		// Only the MV2 build talks to the bridge.
 		if (target === "firefox") {
 			manifest[hosts] = [...manifest[hosts], BRIDGE_ORIGIN]
 		}
@@ -217,32 +182,23 @@ const writeManifest = () => {
 const shared = {
 	bundle: true,
 	outdir: path.join(OUT, "js"),
-	// The oldest browser each manifest installs on: there is no point emitting
-	// syntax for one it refuses.
 	target: target === "chrome" ? `chrome${CHROME_MIN}` : `firefox${FIREFOX_MIN}`,
-	// Dev builds are minified too, with sourcemaps in separate files rather than
-	// inlined. An unminified eager bundle was roughly seven times the size, which
-	// delayed the content script past the point where Roblox has already rendered,
-	// so page hooks registered too late to catch anything.
+	// Unminified, the eager bundle loaded too late for page hooks to catch Roblox's render.
 	sourcemap: dev ? "linked" : false,
 	minify: true,
 	legalComments: "none",
 	logLevel: "info",
 	alias: { "@": path.join(ROOT, "src") },
-	// __DEV__ is folded at build time so esbuild can drop dev-only branches and the
-	// modules they import. IS_DEV_MODE is read from the manifest at runtime and can
-	// never be eliminated, so it alone would ship the dev bridge in production.
+	// __DEV__ is folded so dev-only code drops; runtime IS_DEV_MODE alone would ship the bridge.
 	define: {
 		"process.env.NODE_ENV": JSON.stringify(dev ? "development" : "production"),
 		__DEV__: JSON.stringify(dev),
 		__MV3__: JSON.stringify(target === "chrome"),
-		// Release builds have the manifest put the stylesheets in, before the
-		// first paint. Dev builds add them from script, which reloads them.
+		// Dev builds add the stylesheets from script, which reloads them.
 		__MANIFEST_CSS__: JSON.stringify(!dev),
 	},
 }
 
-/** A module's name between the two builds: its path under src/, or null for anything else. */
 const moduleId = (file) => {
 	const relative = path.relative(SRC, file)
 
@@ -255,12 +211,7 @@ const lazyFile = (id) => `js/${LAZY_DIR}/${id.replace(/\.tsx?$/, "")}.js`
 
 const LAZY_IMPORT = /import\("btr-lazy:([^"]+)"\)/g
 
-/**
- * What the two builds learn from each other: the modules main.js has (and
- * which of those it runs from the start), the modules it imports on demand,
- * and which of its modules those use (null until that build has run, when
- * every module is offered).
- */
+/** Shared by the two builds; used is null (every module offered) until the lazy build runs. */
 const graph = {
 	startup: new Set(),
 	eager: new Set(),
@@ -270,14 +221,7 @@ const graph = {
 
 const sameSet = (a, b) => a?.size === b?.size && [...a].every((item) => b.has(item))
 
-/**
- * The main.js build. Each module of ours in it that an optional feature uses
- * puts itself in a registry as it runs, for that feature to use rather than
- * having a copy of its own, which would keep its own settings, watchers and
- * state. Only those, as a module in the registry keeps all its exports. A
- * dynamic import of anything but a page's code stays a dynamic import, of the
- * file the other build writes; a page's code is bundled in.
- */
+/** Modules lazy features use register themselves, so features share their state, not a copy. */
 const startupBundle = {
 	name: "startup-bundle",
 	setup(build) {
@@ -389,11 +333,7 @@ const startupBundle = {
 	},
 }
 
-/**
- * The optional features' build. A module main.js has is not bundled again
- * but read from the registry. One main.js only runs once a page's code needs
- * it would not be there yet, so the build refuses that.
- */
+/** Lazy features read main.js's modules from its registry rather than bundling them again. */
 const shareStartup = {
 	name: "share-startup",
 	setup(build) {
@@ -453,10 +393,7 @@ const startupConfig = {
 	format: "iife",
 	write: false,
 	metafile: true,
-	// content.js decides whether main.js runs: on a document it shouldn't
-	// touch, or one already set up, it leaves this unset. The directive comes
-	// first, as esbuild's own is no longer one inside the check, and main.js
-	// was strict as a module.
+	// content.js sets __btrStart; "use strict" leads as esbuild's isn't a directive inside the if.
 	banner: { js: '"use strict";if(globalThis.__btrStart){' },
 	footer: { js: "}" },
 	plugins: [startupBundle],
@@ -482,9 +419,7 @@ const run = async () => {
 	if (watch) {
 		await (await esbuild.context(classic)).watch()
 
-		// The two builds depend on each other: the optional features on what
-		// main.js has, and main.js's registry on what they use. Each one that
-		// ends brings the other up to date if that changed, one at a time.
+		// The two builds depend on each other, so each one rebuilds the other when that changed.
 		let startup = null
 		let lazy = null
 		let lazyIds = ""
@@ -568,9 +503,7 @@ const run = async () => {
 	console.log(`built ${path.relative(ROOT, OUT)}/ (${target}${dev ? ", dev" : ""})`)
 }
 
-// Things only a dev build may contain: the bridge and the handles it pokes at.
-// They sit behind __DEV__, which drops them from a release; this fails the
-// build if a change ever lets one through anyway.
+// Markers of code that must sit behind __DEV__.
 const DEV_ONLY = [
 	"127.0.0.1:8787",
 	"startDevBridge",

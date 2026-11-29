@@ -1,4 +1,4 @@
-// Roblox API metadata. The Data literal below is generated upstream and kept verbatim.
+// ApiDump.data.json is generated upstream and kept verbatim.
 
 type RawEnum = [string, string[]]
 type RawMember = number | [number, number?]

@@ -14,12 +14,7 @@ import {
 	type RecentGame,
 } from "@/feat/home/continueOrder"
 
-// Accurate Continue, on the drawn row: the page script orders Roblox's answer
-// when the Recently Visited list is in first, and this keeps the drawn row in
-// that order otherwise, and after you come back from playing. Cards keep
-// their place in the page and are ordered with CSS, so Roblox's own drawing
-// of the row is never disturbed. A game played since the row was drawn gets a
-// card built like Roblox's.
+// Cards are ordered with CSS, so Roblox's own drawing of the row is never disturbed.
 
 // Every card in the row links with the row's topic, in any language.
 const CONTINUE_CARD = `a.game-card-link[href*="gameSetTypeId=${CONTINUE_TOPIC_ID}"]`
@@ -46,7 +41,6 @@ const slug = (name: string) =>
 		.replace(/^-+|-+$/g, "")
 		.slice(0, 50) || "game"
 
-/** Fills in a new card's icon once Roblox has it. */
 const loadIcon = async (card: HTMLElement, universeId: number) => {
 	const json = await getJson(
 		`https://thumbnails.roblox.com/v1/games/icons?universeIds=${universeId}&size=${ICON_SIZE}&format=Webp&isCircular=false`,
@@ -58,7 +52,6 @@ const loadIcon = async (card: HTMLElement, universeId: number) => {
 	}
 }
 
-/** A card for a game the row doesn't have, built like Roblox's own Continue cards. */
 const newCard = (game: RecentGame): HTMLElement => {
 	const href = `https://www.roblox.com/games/${game.rootPlaceId}/${slug(game.name)}?gameSetTypeId=${CONTINUE_TOPIC_ID}&universeId=${game.universeId}`
 
@@ -87,10 +80,7 @@ const newCard = (game: RecentGame): HTMLElement => {
 	return card
 }
 
-/**
- * Orders the drawn Continue row by `games`, adding cards for at most `maxNew`
- * games it lacks. Answers how many it added.
- */
+/** Answers how many cards it added. */
 const orderRow = (games: RecentGame[], maxNew: number) => {
 	const list = document.querySelector(CONTINUE_CARD)?.closest("ul")
 
@@ -138,8 +128,7 @@ const orderRow = (games: RecentGame[], maxNew: number) => {
 
 export const initAccurateContinue = (): void => {
 	let games: RecentGame[] | null = null
-	// Cards still allowed for the list in hand. The cards added match the
-	// watch below too, and ordering again for them adds no more.
+	// Cards added match the watch below too, and ordering again for them adds no more.
 	let newLeft = 0
 	let pending = false
 
@@ -172,7 +161,6 @@ export const initAccurateContinue = (): void => {
 
 	watch(CONTINUE_CARD, schedule)
 
-	// Back on the tab, such as after playing, the list is asked for again.
 	let lastAsked = Date.now()
 
 	const refresh = async () => {

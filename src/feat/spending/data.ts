@@ -1,22 +1,15 @@
-// The spending features' data, with no browser APIs, so it can be tested on
-// its own: a transaction from Roblox's history read into what is kept of it,
-// and the totals, months, creators and experiences worked out from those.
+// No browser APIs here, so it can be unit tested on its own.
 
-/**
- * The kinds of transaction scanned, by the name Roblox's history takes them
- * by. Purchase is what you spent Robux on; the others are Robux you bought,
- * got with Premium, or gave away in a trade, for the Total Spent dialog.
- */
+/** Roblox's transaction type names; only Purchase is spending, the rest feed Total Spent. */
 export const SPEND_KINDS = ["Purchase", "CurrencyPurchase", "PremiumStipend", "TradeRobux"] as const
 export type SpendKind = (typeof SPEND_KINDS)[number]
 
-/** A transaction as it is kept, one per row in the background's database. */
 export interface SpendRecord {
 	userId: number
 	/** Roblox's purchase token, or the transaction's hash when it has none. */
 	id: string
 	kind: SpendKind
-	/** When, epoch ms. */
+	/** Epoch ms. */
 	at: number
 	/** Robux spent, or for bought and Premium Robux, received. Never negative. */
 	robux: number
@@ -32,19 +25,15 @@ export interface SpendRecord {
 	gameName?: string
 }
 
-/** Where the background keeps the scan's status, in extension storage. */
 export const SCAN_STATUS_KEY = "spendingScan"
 
-/** What pages are told of the scan, so they can update as it goes. */
 export interface ScanStatus {
 	userId: number
-	/** A run is reading pages right now. */
 	scanning: boolean
 	/** Your whole purchase history has been read once. */
 	complete: boolean
 	/** Roblox stopped paging before the end of your history. */
 	reachedLimit: boolean
-	/** Purchases stored so far. */
 	purchases: number
 	at: number
 }
@@ -58,15 +47,9 @@ const idOf = (value: unknown): number | undefined =>
 const textOf = (value: unknown): string | undefined =>
 	typeof value === "string" && value.trim() ? value : undefined
 
-// Spending kinds take Robux away, so only their negative amounts count. A
-// positive one there would be Robux coming back, which isn't spending.
+// Only negative amounts count here; a positive one is Robux coming back.
 const SPENT_KINDS: ReadonlySet<SpendKind> = new Set(["Purchase", "TradeRobux"])
 
-/**
- * One entry of Roblox's transaction history, read into a record, or null if
- * it isn't one to keep. Roblox's JSON is checked field by field rather than
- * trusted.
- */
 export const parseTransaction = (raw: unknown, kind: SpendKind, userId: number): SpendRecord | null => {
 	if (!isRecord(raw) || !isRecord(raw.currency)) {
 		return null
@@ -102,7 +85,6 @@ export const parseTransaction = (raw: unknown, kind: SpendKind, userId: number):
 		gameName: textOf(place?.name),
 	}
 
-	// Absent fields are left out rather than stored as undefined.
 	return {
 		userId,
 		id,
@@ -112,8 +94,6 @@ export const parseTransaction = (raw: unknown, kind: SpendKind, userId: number):
 		...Object.fromEntries(Object.entries(optional).filter(([, value]) => value !== undefined)),
 	}
 }
-
-// Totals and groups
 
 export interface Total {
 	robux: number
@@ -146,7 +126,6 @@ export interface MonthTotal extends Total {
 	month: string
 }
 
-/** What was spent in each month that had any, oldest first. */
 export const byMonth = (records: readonly SpendRecord[]): MonthTotal[] => {
 	const months = new Map<string, MonthTotal>()
 
@@ -161,7 +140,6 @@ export const byMonth = (records: readonly SpendRecord[]): MonthTotal[] => {
 	return [...months.values()].toSorted((a, b) => (a.month < b.month ? -1 : 1))
 }
 
-/** Every month of `year`, January first, with nothing in those that had nothing. */
 export const monthsOfYear = (months: readonly MonthTotal[], year: number): MonthTotal[] =>
 	Array.from({ length: 12 }, (_, index) => {
 		const month = `${year}-${String(index + 1).padStart(2, "0")}`
@@ -172,7 +150,6 @@ export interface YearTotal extends Total {
 	year: number
 }
 
-/** Every year from the first with spending to `lastYear`, oldest first. */
 export const byYear = (months: readonly MonthTotal[], lastYear: number): YearTotal[] => {
 	if (!months.length) {
 		return []
@@ -200,9 +177,7 @@ export interface GroupTotal extends Total {
 	id: number
 	type?: "User" | "Group"
 	name: string
-	/** For an experience, a place in it to link to. */
 	placeId?: number
-	/** The newest purchase's time. */
 	last: number
 }
 
@@ -231,7 +206,6 @@ const group = (
 
 export const creatorKey = (type: string, id: number): string => `${type}:${id}`
 
-/** What went to each creator, most first. */
 export const byCreator = (records: readonly SpendRecord[]): GroupTotal[] =>
 	group(records, (record) =>
 		record.creatorId && record.creatorType
@@ -244,7 +218,6 @@ export const byCreator = (records: readonly SpendRecord[]): GroupTotal[] =>
 			: null,
 	)
 
-/** What was spent in each experience, most first. Purchases made outside one are left out. */
 export const byExperience = (records: readonly SpendRecord[]): GroupTotal[] =>
 	group(records, (record) =>
 		record.universeId
@@ -261,7 +234,6 @@ export interface TypeTotal extends Total {
 	type: string
 }
 
-/** What was spent on each kind of item, most first. */
 export const byItemType = (records: readonly SpendRecord[]): TypeTotal[] => {
 	const types = new Map<string, TypeTotal>()
 
@@ -276,28 +248,24 @@ export const byItemType = (records: readonly SpendRecord[]): TypeTotal[] => {
 	return [...types.values()].toSorted((a, b) => b.robux - a.robux)
 }
 
-/** "GamePass" as "Game Pass", for showing Roblox's item type names. */
+/** "GamePass" as "Game Pass". */
 export const itemTypeLabel = (type: string): string =>
 	type === "Other" ? "Other" : type.replace(/([a-z])([A-Z])/g, "$1 $2")
 
-/** Records from `from` up to but not including `to`, either left open. */
 export const inRange = (records: readonly SpendRecord[], from?: number, to?: number): SpendRecord[] =>
 	records.filter(
 		(record) => (from === undefined || record.at >= from) && (to === undefined || record.at < to),
 	)
 
-// Money
-
-/** Today's Robux prices, as Roblox's own Buy Robux page lists them. */
 export interface RobuxPrices {
 	currency: string
-	/** Robux packages, by how many Robux they give. */
+	/** Package prices, by how many Robux they give. */
 	packages: Map<number, number>
-	/** Premium plans, by how many Robux they give each month. */
+	/** Premium plan prices, by how many Robux they give each month. */
 	premium: Map<number, number>
 }
 
-/** premiumfeatures.roblox.com/v1/products, read into prices, or null if it isn't that. */
+/** Reads premiumfeatures.roblox.com/v1/products. */
 export const parsePrices = (json: unknown): RobuxPrices | null => {
 	const products = isRecord(json) && Array.isArray(json.products) ? json.products : null
 
@@ -328,15 +296,10 @@ export const parsePrices = (json: unknown): RobuxPrices | null => {
 	return prices.currency && prices.packages.size ? prices : null
 }
 
-// A Robux amount this far from every package was bought some other way, or at
-// prices too unlike today's to guess.
+// Further than this from every package, it was bought some other way or at old prices.
 const NEAREST_WITHIN = 0.25
 
-/**
- * Today's price for a package of `robux`: the package itself, or the nearest
- * one within a quarter of it, as bonus Robux and past package sizes differ
- * a little from today's. Null when none is that close.
- */
+/** Falls back to the nearest package, as bonus Robux and past package sizes differ a little. */
 export const priceOf = (robux: number, prices: ReadonlyMap<number, number>): number | null => {
 	const exact = prices.get(robux)
 
@@ -363,7 +326,7 @@ export interface MoneyLine extends Total {
 	kind: "CurrencyPurchase" | "PremiumStipend"
 	/** Robux in each, for a package or a month of Premium. */
 	each: number
-	/** Today's price of all of them, or null if not known. */
+	/** Today's price of all of them. */
 	price: number | null
 }
 
@@ -375,11 +338,7 @@ export interface MoneyEstimate {
 	unpriced: number
 }
 
-/**
- * What the Robux you bought and your Premium months would cost at today's
- * prices. Roblox's history keeps only how many Robux each gave, not what was
- * paid, so this is the closest it can tell.
- */
+/** At today's prices: Roblox's history keeps how many Robux each gave, not what was paid. */
 export const estimateMoney = (records: readonly SpendRecord[], prices: RobuxPrices): MoneyEstimate => {
 	const lines = new Map<string, MoneyLine>()
 
@@ -405,8 +364,7 @@ export const estimateMoney = (records: readonly SpendRecord[], prices: RobuxPric
 	let unpriced = 0
 
 	for (const line of lines.values()) {
-		// Roblox often lists no Premium plans, and each plan has cost about what
-		// a package of its Robux does, so that is the fallback.
+		// Roblox often lists no Premium plans; a plan costs about what its Robux package does.
 		const each =
 			(line.kind === "PremiumStipend" ? priceOf(line.each, prices.premium) : null) ??
 			priceOf(line.each, prices.packages)

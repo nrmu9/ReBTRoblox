@@ -1,5 +1,3 @@
-/* Style redraw and advanced buttons */
-
 .btr-redraw-avatar {
 	button.text-link {
 		margin: 0 !important;
@@ -15,8 +13,6 @@
 		margin-left: 12px !important;
 	}
 }
-
-/* Custom color selector */
 
 .btr-color-selector {
 	position: relative;
@@ -123,9 +119,6 @@ html body .btr-color-selector input {
 	top: 60%;
 	left: 50%;
 }
-
-/* The Adjust panel: beside the editor, so its preview stays in view. It is a
-   set of controls, so dragging a slider never selects the labels around it. */
 
 .btr-adjust {
 	--btr-adjust-ease: cubic-bezier(0.2, 0, 0, 1);
@@ -239,7 +232,6 @@ html body .btr-color-selector input {
 	font-size: 12px;
 }
 
-/* A chevron that turns to point down while its section is open. */
 .btr-adjust-chevron {
 	flex: none;
 	width: 8px;

@@ -1,9 +1,3 @@
-// Chainable element watching.
-//
-// The legacy implementation kept a MutationObserver per target and re-ran
-// querySelectorAll on every mutation. This delegates to core/hook, where the CSS
-// engine does the matching, and keeps the same chainable surface.
-
 import { watch as hookWatch } from "@/core/hook"
 import { onDomChanged } from "@/core/dom"
 
@@ -35,9 +29,7 @@ export interface Watcher {
 	$promise(): Promise<any>
 }
 
-// A document is watched from its root element. A fragment is its own root:
-// it has no documentElement, and falling back to the page would watch
-// everything instead of what is in the fragment.
+// A fragment is its own root; falling back to the page would watch everything.
 const rootOf = (target: any): Element | Document =>
 	target instanceof Document ? (target.documentElement ?? document) : target
 
@@ -105,8 +97,7 @@ export const watch = (
 			throw new TypeError("Multiple selectors with continuous watch")
 		}
 
-		// Delivery is synchronous for elements already present, so the disposer
-		// cannot be a const referenced from inside the handler.
+		// Delivery can be synchronous, so dispose can't be a const used in the handler.
 		let dispose: (() => void) | null = null
 
 		const stop = (): void => dispose?.()
@@ -130,8 +121,7 @@ export const watch = (
 		const promises = list.map(
 			(selector) =>
 				new Promise<Element>((resolve) => {
-					// Delivery is synchronous for elements already in the document, so the
-					// disposer cannot be a const referenced from inside the handler.
+					// Delivery can be synchronous, so dispose can't be a const used in the handler.
 					let dispose: (() => void) | null = null
 					let settled = false
 

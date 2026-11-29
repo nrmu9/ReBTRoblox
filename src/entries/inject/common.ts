@@ -5,13 +5,8 @@ import { onSet, hijackFunction, hijackXHR } from "@/entries/inject/hooks"
 import { contentScript } from "@/entries/inject/messaging"
 import { reactHook } from "@/entries/inject/react"
 
-// Injected functions used across the site: robux to cash, popovers, experiments, and passing
-// on the responses Roblox fetches anyway.
-
 export const commonFunctions = {
-	// Says when react has taken over a page Roblox rendered on the server, which
-	// only the page can see, as react marks each element it takes. The extension
-	// waits for this before changing such a page (see core/hydration).
+	// Only the page can see react's hydration marks; see core/hydration.
 	markHydrated: () => {
 		const started = Date.now()
 
@@ -30,9 +25,7 @@ export const commonFunctions = {
 			const main = header?.closest("main")
 			const all = main?.getElementsByTagName("*")
 
-			// Taken over once the last of it is. React is not done with it then, and
-			// drops anything it did not render from what it is finishing, so it
-			// gets a moment more.
+			// React still drops nodes it didn't render just after the last one hydrates.
 			if (taken(header) && all?.length && taken(all[all.length - 1])) {
 				setTimeout(() => document.documentElement.setAttribute("data-btr-hydrated", ""), 300)
 				return true
@@ -50,8 +43,7 @@ export const commonFunctions = {
 		}
 	},
 
-	// With bubbles, a copy goes on up to react's listener on the root, which is
-	// what onClick handlers need.
+	// With bubbles, the copy reaches react's root listener, which onClick handlers need.
 	redirectEvents: (fromSelector: string, toSelector: string, bubbles = false) => {
 		const from = document.querySelector(fromSelector)
 		const to = document.querySelector(toSelector)
@@ -154,8 +146,7 @@ export const commonFunctions = {
 		const redirected = new WeakSet<Event>()
 
 		const callback = (event: Event) => {
-			// dispatchEvent runs a capture phase, so a clone can re-enter this
-			// capture listener if `to` is inside `from`. Never redirect twice.
+			// A clone re-enters this capture listener if `to` is inside `from`.
 			if (redirected.has(event)) {
 				return
 			}
@@ -286,11 +277,7 @@ export const commonFunctions = {
 	setupPopovers: () => {
 		Roblox?.BootstrapWidgets?.SetupPopover(null, null, "[data-bind='popover-btr-download']")
 	},
-	// Passes on responses to requests Roblox makes anyway, so features read
-	// them instead of asking again. The last few are kept, as the content
-	// script can start listening after the first ones have come and gone.
-	// Accepting, declining, unfriending and blocking with Roblox's own buttons,
-	// so the friend log can say it was you. Roblox's events only say it ended.
+	// Roblox's friendship events don't say whether you ended it.
 	friendActions: () => {
 		const ACTIONS: Array<[RegExp, FriendAction]> = [
 			[/^https:\/\/friends\.roblox\.com\/v\d+\/users\/(\d+)\/unfriend$/i, "unfriend"],
@@ -330,6 +317,7 @@ export const commonFunctions = {
 			/^https:\/\/economy\.roblox\.com\/v1\/users\/\d+\/currency(?:\?|$)/i,
 		]
 
+		// The content script can start listening after the first responses arrive.
 		const kept: Array<[string, any]> = []
 
 		hijackXHR((request: any) => {
@@ -353,10 +341,7 @@ export const commonFunctions = {
 			}
 		})
 
-		// Presence changes Roblox's realtime connection pushes as they
-		// happen, each with the report Roblox would fetch and when the
-		// session began. Ones without a report make Roblox fetch it,
-		// which the hook above passes on.
+		// Pushes without a report make Roblox fetch it, which the hook above passes on.
 		let tries = 0
 		const subscribe = () => {
 			const client = (window as any).Roblox?.RealTime?.Factory?.GetClient?.()
@@ -393,8 +378,7 @@ export const commonFunctions = {
 				}
 			})
 
-			// Friends made, lost and asked for, for the friend log where the
-			// background cannot open this connection itself.
+			// The background can't open this connection itself.
 			client.Subscribe("FriendshipNotifications", (notifications: any) => {
 				const list = (Array.isArray(notifications) ? notifications : [notifications]).map(
 					(notification: any) => ({
@@ -503,8 +487,7 @@ export const commonFunctions = {
 									layers[experiment] ??= []
 									layers[experiment].push(layer)
 
-									// Features built on Roblox's own flags. A value
-									// set in the experiment editor still wins.
+									// A value set in the experiment editor still wins.
 									for (const [key, value] of Object.entries(
 										forcedExperiments(experiment),
 									)) {

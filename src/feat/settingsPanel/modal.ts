@@ -26,8 +26,6 @@ import { setupReloadPrompt } from "@/feat/settingsPanel/reload"
 import { upgradeSelects } from "@/feat/settingsPanel/select"
 import type { SettingsModalState } from "@/feat/settingsPanel/state"
 
-// The settings panel itself, loaded the first time it opens. What opens it is
-// in settingsModal.ts, which stays small as it is on every page.
 export const SettingsPanel: SettingsModalState = {
 	enabled: false,
 
@@ -35,9 +33,7 @@ export const SettingsPanel: SettingsModalState = {
 		assert(this.enabled, "not enabled")
 		this.init()
 
-		// Tracked rather than derived from the parent: the node stays attached
-		// while the close transition plays, so reopening inside that window used to
-		// read as still visible and toggle straight back off.
+		// Tracked, not derived from the parent: the node stays attached while it closes.
 		const visible = typeof force === "boolean" ? force : !this.visible
 		this.visible = visible
 
@@ -49,9 +45,7 @@ export const SettingsPanel: SettingsModalState = {
 
 				body.appendChild(this.settingsDiv)
 
-				// Once: the icons don't change. Every style is read before any class
-				// is set, as reading after a change makes the browser work out the
-				// styles of the whole panel again, once per icon.
+				// Every style is read before any class is set, or each read restyles the panel.
 				if (!this.iconsChecked) {
 					this.iconsChecked = true
 					const icons: HTMLElement[] = Array.prototype.slice.call(
@@ -61,8 +55,7 @@ export const SettingsPanel: SettingsModalState = {
 					icons.forEach((icon, i) => icon.classList.toggle("btr-icon-missing", missing[i]))
 				}
 
-				// The open class has to land on a later frame than the mount, or the
-				// starting state never paints and there is nothing to transition from.
+				// The open class lands a frame after the mount, or the starting state never paints.
 				requestAnimationFrame(() => {
 					if (this.visible) {
 						this.settingsDiv.classList.add("btr-settings-open")
@@ -109,8 +102,7 @@ export const SettingsPanel: SettingsModalState = {
 
 			sessionStorage.removeItem("btr-settings-open")
 
-			// Stay mounted until the fade out finishes. transitionend alone would
-			// strand the node if the animation never runs, so a timer backs it up.
+			// transitionend alone would strand the node if the animation never runs.
 			this.settingsDiv.classList.remove("btr-settings-open")
 
 			const unmount = () => {
@@ -184,27 +176,20 @@ export const SettingsPanel: SettingsModalState = {
 			)
 		}
 
-		// Closing
-
 		this.settingsDiv.$on("click", (ev: MouseEvent) => {
 			if (ev.target === this.settingsDiv) {
 				this.toggle(false)
 			}
 		})
 
-		// Real key presses only: the account menu item closes Roblox's menu with a
-		// synthetic Escape, which would take the panel down with it.
+		// Real key presses only: the account menu item closes Roblox's menu with a fake Escape.
 		document.addEventListener("keydown", (ev: KeyboardEvent) => {
 			if (ev.key === "Escape" && ev.isTrusted && this.visible && !ev.defaultPrevented) {
 				this.toggle(false)
 			}
 		})
 
-		// Rows
-
 		const rows = createRows()
-
-		// Pages
 
 		const tabs = buildPages(this, rows)
 		followTabKeys(this, tabs)

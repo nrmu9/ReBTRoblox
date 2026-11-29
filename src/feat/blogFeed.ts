@@ -8,9 +8,7 @@ const BlogFeed = {
 	fetching: null as Promise<any[]> | null,
 	cached: null as any[] | null,
 
-	// The index below is large, so it is fetched at most this often and the
-	// cached posts are shown in between. The time is stored with them, as the
-	// chrome background worker restarts far more often than that.
+	// The time is stored, as the Chrome background worker restarts far more often than this.
 	canRequest() {
 		return Date.now() > this.lastRequest + 30 * 60e3
 	},
@@ -19,8 +17,7 @@ const BlogFeed = {
 		if (!this.fetching && this.canRequest()) {
 			this.lastRequest = Date.now()
 
-			// The newsroom moved off ButterCMS, whose token now answers 403. The
-			// new site's search index lists every post with its date and summary.
+			// The newsroom's search index lists every post with its date and summary.
 			const feedUrl = "https://about.roblox.com/search-index/en.json"
 
 			this.fetching = fetch(feedUrl).then(async (res) => {
@@ -54,8 +51,7 @@ const BlogFeed = {
 	},
 }
 
-// Requests wait for this, or a worker that just woke would fetch again before
-// learning it fetched minutes ago.
+// Requests wait for this, or a worker that just woke would fetch again.
 const loaded = new Promise<void>((resolve) => {
 	STORAGE.get(["cachedBlogFeedV3", "blogFeedFetchedAt"], (data) => {
 		if (data.cachedBlogFeedV3 && !BlogFeed.cached) {
@@ -68,7 +64,6 @@ const loaded = new Promise<void>((resolve) => {
 	})
 })
 
-// What the ButterCMS feed left behind.
 STORAGE.remove("cachedBlogFeedV2")
 
 contentScript.listenAll({

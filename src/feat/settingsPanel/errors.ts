@@ -11,9 +11,6 @@ import {
 } from "@/feat/errorLog"
 import type { SettingsModalState } from "@/feat/settingsPanel/state"
 
-// The Recent Errors card on the Experiments page: each thing that went wrong,
-// once, newest first, with a way to copy it all for a bug report.
-
 const SHOWN = 10
 
 const entryRow = (entry: ErrorGroup) => {
@@ -25,7 +22,6 @@ const entryRow = (entry: ErrorGroup) => {
 		<div class="btr-error-log-message"></div>
 	</li>`
 
-	// Where it ran, the function it came from and the page, whichever are known.
 	row.$req(".btr-error-log-where").textContent = [entry.where, stackFunction(entry.stack), entry.page]
 		.filter(Boolean)
 		.join(" · ")

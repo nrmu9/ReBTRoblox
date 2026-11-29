@@ -14,34 +14,6 @@ import { contentUri } from "@/rbx/Parser/ModelParser"
 export const Explorer = (() => {
 	const GroupOrders = ["Appearance", "Data", "Transform", "Pivot", "Behavior", "Collision", "Part"]
 
-	/*
-	const HiddenProperties = {
-		UniqueId: true, HistoryId: true,
-		// AttributesSerialize: true, Tags: true, // keep disabled until we show these elsewhere?
-		Capabilities: true, DefinesCapabilities: true,
-		SourceAssetId: true,
-		
-		// Script
-		ScriptGuid: true,
-		
-		// Model
-		ModelMeshCFrame: true, ModelMeshSize: true, ModelMeshData: true,
-		NeedsPivotMigration: true,
-		
-		// BasePart
-		FormFactor: true,
-		HasJointOffset: true, HasSkinnedMesh: true,
-		AeroMeshData: true, FluidFidelityInternal: true,
-		PhysicalConfigData: true, PhysicsData: true,
-		
-		// Mesh
-		LODX: true, LODY: true,
-		
-		// Humanoid
-		InternalBodyScale: true, InternalHeadScale: true,
-	}
-	*/
-
 	const RenamedProperties: Record<string, string> = {
 		Color3uint8: "Color",
 		formFactorRaw: "FormFactor",
@@ -501,7 +473,7 @@ export const Explorer = (() => {
 
 				name = RenamedProperties[name] || name
 
-				if (/*HiddenProperties[name] ||*/ hidden[name]) {
+				if (hidden[name]) {
 					continue
 				}
 
@@ -774,8 +746,7 @@ export const Explorer = (() => {
 					} else if (name === "BrickColor" && type === "int") {
 						type = "BrickColor"
 					} else if (type === "Content" && contentUri(value)) {
-						// Newer uploads keep MeshContent and TextureContent rather than
-						// MeshId and TextureID, and their urls get the same asset link.
+						// Newer uploads use MeshContent and TextureContent instead of MeshId and TextureID.
 						type = "string"
 						value = contentUri(value)
 					}
@@ -980,7 +951,7 @@ export const Explorer = (() => {
 		}
 
 		setFilter(filter: any) {
-			this.filterInput.value = filter // we want leading spaces here so writing isnt jank
+			this.filterInput.value = filter // untrimmed, or typing a space would be eaten
 			this.currentFilter = filter.trim()
 		}
 

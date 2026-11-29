@@ -1,8 +1,4 @@
-/* Navigation */
-
-/* Colours and hover come from the Roblox button class these links wear. Only
-   the box is pinned here, since a link is not laid out like a button: left
-   inline around a block icon, it split into stacked line boxes 88px tall. */
+/* Inline around a block icon, a link split into stacked line boxes 88px tall. */
 #btr-navbar-messages > a,
 #btr-navbar-friends > a {
 	display: inline-block;
@@ -44,15 +40,12 @@
 	filter: invert(76%);
 }
 
-/* Like the badges in Roblox's sidebar, from the same variables, so it follows
-   the theme. The border is the header's own colour, which keeps the badge clear
-   of the icon it overlaps. */
+/* The border is the header's colour, keeping the badge clear of the icon it overlaps. */
 #header .btr-nav-notif {
 	box-sizing: border-box;
 	position: absolute;
 	display: block;
-	/* The header is only as tall as its buttons, so the ring is what goes past
-	   its top edge, never the blue. */
+	/* The header is only as tall as its buttons, so only the ring goes past its top. */
 	top: -2px;
 	right: -4px;
 
@@ -71,10 +64,7 @@
 	border: 2px solid var(--color-surface-100, #191a1f);
 }
 
-/* Voice chat status */
-
-/* Hidden until a poll says what to show, so there is no flash of a state we do
-   not know yet. */
+/* Hidden until a poll says what to show, so no unknown state flashes. */
 #btr-navbar-voice {
 	display: none;
 }
@@ -83,10 +73,7 @@
 	display: block;
 }
 
-/* The bell owns a 10px left margin that separates the icon group from the
-   search box, and nothing else in the row has one. Standing in front of it
-   means taking that margin over, so the pair sits flush like every other pair
-   and the group still starts where it always did. */
+/* Takes over the bell's 10px left margin, which separates the icons from search. */
 #btr-navbar-voice.btr-voice-shown {
 	margin-left: 10px;
 }
@@ -95,20 +82,16 @@
 	margin-left: 0;
 }
 
-/* Padding and icon size follow the other navbar items, so the row lines up. */
 #btr-navbar-voice .btr-voice-status {
 	display: flex;
 	align-items: center;
 	gap: 2px;
 	height: 36px;
 	padding: 4px;
-	/* The muted grey Roblox's own navbar icons are drawn in. */
 	color: var(--color-content-muted, #bcbec8);
 	cursor: default;
 }
 
-/* Every state other than "on" wears the slash, so the muted ones only differ
-   from it by being dimmed and the banned one by being red. */
 #btr-navbar-voice .btr-voice-status.btr-voice-muted {
 	opacity: 0.55;
 }
@@ -128,8 +111,7 @@
 	fill: currentColor;
 }
 
-/* Outlined at the weight of Roblox's own navbar icons: 1.5 in this 24 unit box
-   draws about 1.75px at 28px, like their 2 units in a 32 unit box. */
+/* 1.5 in this 24 unit box draws ~1.75px at 28px, like Roblox's 2 in a 32 unit box. */
 #btr-navbar-voice .btr-voice-stroke {
 	fill: none;
 	stroke: currentColor;
@@ -162,8 +144,7 @@
 	display: none !important;
 }
 
-/* The Plus referral banner in the sidebar. The item holding it goes too, or its
-   gap stays behind. The link alone is the fallback if it moves out of an item. */
+/* The item goes too, or its gap stays; the link alone is the fallback outside an item. */
 .btr-nav-node-sidebar_referral:not(.btr-nav-sidebar_referral) nav li:has(> a[href*="/plus?referrals"]),
 .btr-nav-node-sidebar_referral:not(.btr-nav-sidebar_referral) nav a[href*="/plus?referrals"] {
 	display: none !important;
@@ -174,12 +155,7 @@
 	margin-right: 0;
 }
 
-/* btr-no-hamburger (Keep Sidebar Open)
-
-   From 1141px wide Roblox shows its sidebar itself and reserves its width in
-   --left-nav-reserved-width, which the content, the footer and the communities
-   list all follow. Below that it hides the sidebar behind the menu button. This
-   keeps it out and reserves the same width, so nothing ends up under it. */
+/* Below 1141px Roblox hides the sidebar; this keeps it and reserves the same width. */
 
 @media (min-width: 768px) and (max-width: 1140px) {
 	body.btr-no-hamburger.logged-in,
@@ -197,8 +173,7 @@
 	}
 }
 
-/* Narrower than this, the search box sits 100px from the left, so the header
-   keeps Roblox's small logo there. */
+/* Narrower than this the search box sits 100px from the left, so keep the small logo. */
 @media (min-width: 992px) and (max-width: 1140px) {
 	.btr-no-hamburger #header .rbx-navbar-header {
 		max-width: 175px;
@@ -216,21 +191,14 @@
 	}
 }
 
-/* Chat.
-
-   Roblox rebuilt this in react and dropped the collapsed state the old rules
-   worked against, so hiding and minimising target the react widget. Minimised
-   means collapsed to its header, which the header itself toggles back open. */
+/* Minimised means the React chat collapsed to its header, which toggles it back open. */
 
 body.btr-hide-chat .react-chat-root,
 body.btr-hide-chat #chat-container {
 	display: none !important;
 }
 
-/* The chat collapses to its header on its own; this only narrows it while it
-   is collapsed, which is what the old compact chat did. btr-chat-collapsed is
-   put on the root by the content script, because the styling below needs the
-   root to know the list's state and :has() cannot nest. */
+/* The content script sets btr-chat-collapsed on the root, as :has() cannot nest. */
 
 :root {
 	--btr-chat-width: 286px;
@@ -242,14 +210,12 @@ body.btr-minimize-chat .react-chat-root.btr-chat-collapsed > section {
 	min-width: 0 !important;
 }
 
-/* Open conversations are positioned against the full list width, so a narrowed
-   list leaves them stranded with a gap. Slide them over by the difference. */
+/* Open conversations sit against the full list width, so slide them by the difference. */
 body.btr-minimize-chat .react-chat-root.btr-chat-collapsed > div {
 	transform: translateX(calc(var(--btr-chat-width) - var(--btr-chat-collapsed-width)));
 }
 
-/* The new chat button is what gave the header its height, so it keeps its own
-   once that goes, and the title centres in what is left of the row. */
+/* The new chat button gave the header its height, so it keeps its own once hidden. */
 body.btr-minimize-chat .react-chat-root.btr-chat-collapsed > section > div:first-child {
 	height: 48px;
 }
@@ -262,15 +228,12 @@ body.btr-minimize-chat .react-chat-root.btr-chat-collapsed > section > div:first
 	display: none;
 }
 
-/* Sidebar Blog Feed */
-
 #btr-blogfeed-container {
 	display: contents;
 
 	#btr-blogfeed {
 		margin-top: -3px;
-		/* The item it is in has no box of its own, so the place you put it in the
-		   sidebar order is set on the item but has to show on this. */
+		/* Its item has no box of its own, so the sidebar order set there must show here. */
 		order: inherit;
 
 		.btr-feed {
@@ -324,8 +287,6 @@ body.btr-minimize-chat .react-chat-root.btr-chat-collapsed > section > div:first
 	}
 }
 
-/* PAGER */
-
 .btr-pager-holder {
 	width: 100%;
 	text-align: center;
@@ -373,8 +334,6 @@ body.btr-minimize-chat .react-chat-root.btr-chat-collapsed > section > div:first
 	padding: 0;
 	margin: 0;
 }
-
-/* Switch */
 
 .btr-switch {
 	position: relative;
@@ -489,11 +448,7 @@ body.btr-minimize-chat .react-chat-root.btr-chat-collapsed > section > div:first
 	right: 0;
 }
 
-/* Explorer */
-
-/* The explorer panel used to be hardcoded light, which left a white sheet on
-   top of a dark page. Roblox toggles .dark-theme on body, so drive the panel
-   from variables and restate only those for dark. Light values are unchanged. */
+/* Roblox toggles .dark-theme on body, so the panel restates only its variables for dark. */
 :root {
 	--btr-explorer-bg: #fff;
 	--btr-explorer-text: #191919;
@@ -1069,8 +1024,6 @@ a:not(.disabled):hover > .btr-icon-content {
 	padding-right: 24px;
 }
 
-/* FastSearch */
-
 #header #btr-fastsearch-container {
 	display: contents;
 }
@@ -1190,8 +1143,6 @@ a:not(.disabled):hover > .btr-icon-content {
 	justify-content: center;
 }
 
-/* Robux to cash */
-
 .btr-robuxToCash {
 	font-size: 12px;
 	opacity: 0.85;
@@ -1216,8 +1167,6 @@ a:not(.disabled):hover > .btr-icon-content {
 .dark-theme #recommendations-container .btr-robuxToCash-tile {
 	opacity: 0.6;
 }
-
-/* Hover Preview? */
 
 .btr-preview-loading:after {
 	content: "";
@@ -1354,14 +1303,11 @@ body div.btr-invalid-layered:hover::after {
 	color: #333;
 }
 
-/* Ew */
-
 #downloadInstallerIFrame {
 	border: none;
 }
 
-/* Sponsored experiences. Roblox marks an ad tile in its link and its footer;
-   a row is only hidden once every tile in it is an ad. */
+/* Roblox marks an ad tile in its link and footer; a row hides once every tile is an ad. */
 .btr-hide-sponsored
 	li.list-item:has(
 		> .game-card-container :is(a[href*="isAd=true"], [data-testid="game-tile-sponsored-footer"])
@@ -1371,8 +1317,6 @@ body div.btr-invalid-layered:hover::after {
 .btr-hide-sponsored .game-sort-carousel-wrapper:has(a[href*="isAd=true"]):not(:has(a[href*="isAd=false"])) {
 	display: none !important;
 }
-
-/* react friends list */
 
 .btr-friends-secondRow {
 	--btr-friend-rows: 2;
@@ -1464,11 +1408,7 @@ html
 	overflow: hidden;
 }
 
-/* The notice that stored activity is nearly full, or full */
-
-/* A list in one of our popups doesn't hand the scroll on when it reaches its
-   end, for touch, which trapScroll doesn't see. Only on the lists themselves:
-   on a box that merely clips, it would stop the wheel reaching the list. */
+/* For touch, which trapScroll misses. Lists only: on a clipping box it blocks the wheel. */
 .btr-settings-tabs,
 .btr-settings-body,
 .btr-activity-body,
@@ -1482,8 +1422,6 @@ html
 	overscroll-behavior: contain;
 }
 
-/* Our cards, menus and previewers are controls rather than text, so clicking
-   around them or dragging to spin an avatar never selects the words nearby. */
 .btr-toasts,
 .btr-whatsnew,
 .btr-quick-menu,
@@ -1494,8 +1432,7 @@ html
 	user-select: none;
 }
 
-/* ReBTRoblox's notices, stacked in one corner. Above the settings, which
-   the What's new card can open. */
+/* Above the settings, which the What's new card can open. */
 .btr-toasts {
 	position: fixed;
 	left: 24px;
@@ -1568,8 +1505,6 @@ html
 	}
 }
 
-/* What's new after an update */
-
 .btr-whatsnew {
 	display: flex;
 	flex-direction: column;
@@ -1578,8 +1513,6 @@ html
 	min-height: 0;
 	padding: 16px;
 
-	/* An update is worth noticing: one border tinted Roblox's emphasis blue,
-	   and a soft glow of it under the usual shadow. */
 	background: var(--color-surface-100, light-dark(#fff, #191a1f));
 	border: 1px solid color-mix(in srgb, var(--color-action-emphasis-background, #335fff) 60%, transparent);
 	border-radius: 12px;
@@ -1709,7 +1642,6 @@ html
 	text-transform: uppercase;
 }
 
-/* Each change marked with a dot of the same blue */
 .btr-whatsnew-list li {
 	position: relative;
 	padding-left: 14px;
@@ -1748,9 +1680,6 @@ html
 	}
 }
 
-/* Unfriend and leave, from your own lists. The button shows on hover or
-   focus, always on touch screens, and asking covers the card it is on. */
-
 .btr-quick-host {
 	position: relative;
 }
@@ -1774,20 +1703,17 @@ html
 	}
 }
 
-/* Roblox's own three dots icon. Pages only carry the icons they use, and the
-   friends page does not use this one. */
+/* Pages only carry the icons they use, and the friends page lacks this one. */
 .btr-quick-remove .icon-regular-three-dots-horizontal {
 	--svg: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' width='32' height='32'%3E%3Cpath d='M7.5715 14.5226C7.67226 14.1466 8.05877 13.9234 8.4348 14.0242L10.4774 14.5715C10.8534 14.6723 11.0766 15.0588 10.9758 15.4348L10.4285 17.4774C10.3277 17.8534 9.94123 18.0766 9.5652 17.9758L7.52262 17.4285C7.14659 17.3277 6.92344 16.9412 7.02419 16.5652L7.5715 14.5226ZM14.5715 14.5226C14.6723 14.1466 15.0588 13.9234 15.4348 14.0242L17.4774 14.5715C17.8534 14.6723 18.0766 15.0588 17.9758 15.4348L17.4285 17.4774C17.3277 17.8534 16.9412 18.0766 16.5652 17.9758L14.5226 17.4285C14.1466 17.3277 13.9234 16.9412 14.0242 16.5652L14.5715 14.5226ZM22.4348 14.0242C22.0588 13.9234 21.6723 14.1466 21.5715 14.5226L21.0242 16.5652C20.9234 16.9412 21.1466 17.3277 21.5226 17.4285L23.5652 17.9758C23.9412 18.0766 24.3277 17.8534 24.4285 17.4774L24.9758 15.4348C25.0766 15.0588 24.8534 14.6723 24.4774 14.5715L22.4348 14.0242Z' fill='black'/%3E%3C/svg%3E");
 }
 
-/* In a community row it sits at the end, centred */
 .groups-list-item > .btr-quick-remove {
 	top: 50%;
 	right: 8px;
 	transform: translateY(-50%);
 }
 
-/* The menu opens under its button, lined up with its right edge */
 .btr-quick-menu {
 	position: absolute;
 	top: 46px;
@@ -1832,12 +1758,10 @@ html
 	}
 }
 
-/* On a friend card it takes the card's own colour */
 .avatar-card-container > .btr-quick-confirm {
 	background: inherit;
 }
 
-/* A community row is wide and short, so the question and buttons share a line */
 .groups-list-item > .btr-quick-confirm {
 	flex-direction: row;
 	justify-content: space-between;
@@ -1895,7 +1819,6 @@ html
 	color: var(--color-content-emphasis, inherit);
 }
 
-/* Done: the card fades, with a note of what happened */
 .btr-quick-removed {
 	> :not(.btr-quick-done) {
 		opacity: 0.4;
@@ -1920,10 +1843,6 @@ html
 		transform: translateY(-50%);
 	}
 }
-
-/* Searching a chat, over its messages below the header. The bar copies the
-   message box: a pill with a hairline border, 12px text and 12px around it.
-   Type and colours are Roblox's chat classes. */
 
 .btr-chat-search {
 	position: absolute;
@@ -2106,7 +2025,6 @@ html
 	color: inherit;
 }
 
-/* The result shown among the messages around it */
 .btr-chat-search-focus {
 	background: var(--color-state-hover, rgb(128 128 128 / 0.12));
 }
@@ -2130,7 +2048,6 @@ html
 	}
 }
 
-/* The header button stays shaded while its search is open */
 .btr-chat-search-button[aria-pressed="true"] {
 	background: var(--color-state-press, rgb(128 128 128 / 0.2));
 }
@@ -2140,14 +2057,11 @@ html
 	--svg: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' width='32' height='32'%3E%3Ccircle cx='16' cy='16' r='10.5' fill='none' stroke='black' stroke-width='2.5'/%3E%3Cpath d='M16 10v6.5l4 2.5' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 }
 
-/* Home sections and top bar or sidebar items you chose to hide */
 .btr-home-section-hidden,
 .btr-nav-item-hidden {
 	display: none !important;
 }
 
-/* Shown while Roblox has asked ReBTRoblox to wait. Out of the way of the chat
-   in the other corner, and quiet enough to ignore. */
 .btr-rate-limit-note {
 	position: fixed;
 	left: 12px;
@@ -2185,7 +2099,6 @@ html
 	}
 }
 
-/* Closing panels, cards and menus fade and sink a little on their way out. */
 .btr-leaving {
 	animation: btr-leave 160ms cubic-bezier(0.4, 0, 1, 1) forwards !important;
 	pointer-events: none;
@@ -2210,8 +2123,6 @@ html
 	}
 }
 
-/* Unfriend alert: who unfriended you, in the notice corner */
-
 .btr-unfriend-toast {
 	width: min(340px, calc(100vw - 48px));
 	padding: 12px 8px 8px 16px;
@@ -2233,7 +2144,6 @@ html
 	color: inherit;
 }
 
-/* The rows line up with the title, their hover reaching past it. */
 .btr-unfriend-list {
 	margin-left: -8px;
 }
@@ -2256,8 +2166,6 @@ html
 .btr-unfriend-more {
 	padding: 4px 8px;
 }
-
-/* What Am I Joining */
 
 .btr-joining {
 	width: 100%;
@@ -2307,7 +2215,6 @@ html
 	color: var(--color-content-system-alert, currentColor);
 }
 
-/* The server ID stays covered until pointed at. */
 .btr-joining-spoiler {
 	border-radius: 2px;
 	background: currentColor;
@@ -2325,8 +2232,6 @@ html
 .btr-joining-dialog:focus {
 	outline: none;
 }
-
-/* Robux after purchase and Send Robux */
 
 .btr-robux-after {
 	width: 100%;

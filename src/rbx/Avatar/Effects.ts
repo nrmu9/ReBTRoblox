@@ -1,10 +1,7 @@
 import * as THREE from "three"
 import { AssetCache } from "@/rbx/AssetCache"
 
-// An accessory's particles and lights. They are read from its Handle and the
-// attachments in it, and drawn on top of the avatar: particles simulated here
-// each frame and drawn as textured quads, lights as three's own. Fire,
-// Sparkles and Smoke, the older effects, become emitters shaped like them.
+// Fire, Sparkles and Smoke, the older effects, become emitters shaped like them.
 
 type Sequence = Array<{ Time: number; Value: number; Envelope?: number }>
 type ColorSequence = Array<{ Time: number; Value: [number, number, number] }>
@@ -147,11 +144,10 @@ const cframe = (value: any) => {
 const textureUrl = (value: unknown) =>
 	typeof value === "string" && value && AssetCache.isValidAssetUrl(value) ? value : null
 
-/** Where an attachment in the Handle sits, or null for one anywhere else, which cannot be followed. */
+/** Null for an attachment outside the Handle, which can't be followed. */
 const attachmentIn = (handle: any, attachment: any) =>
 	attachment?.ClassName === "Attachment" && attachment.Parent === handle ? cframe(attachment.CFrame) : null
 
-/** What beams and trails read alike, or null without both attachments. */
 const ribbon = (inst: any, handle: any): RibbonSource | null => {
 	const from = attachmentIn(handle, inst.Attachment0)
 	const to = attachmentIn(handle, inst.Attachment1)
@@ -404,7 +400,7 @@ const fromInstance = (
 	}
 }
 
-/** The effects under a Handle and its attachments, each placed in the Handle's space. */
+/** Each placed in the Handle's space. */
 export const collectEffects = (handle: any): EffectSource[] => {
 	const size = color3(handle.Size ?? handle.size, [1, 1, 1])
 	const effects: EffectSource[] = []
@@ -468,7 +464,7 @@ const evaluateColor = (points: ColorSequence, t: number, out: THREE.Color) => {
 
 const between = ([min, max]: Range) => min + Math.random() * (max - min)
 
-/** A soft round dot, for emitters with no texture of their own and while one loads. */
+/** For emitters with no texture of their own, and while one loads. */
 let softDot: THREE.Texture | null = null
 
 const defaultTexture = () => {
@@ -489,8 +485,7 @@ const defaultTexture = () => {
 	return softDot
 }
 
-// Each particle is a quad, placed and turned on the GPU: facing the camera,
-// standing up, or lined up with where it is going, as Orientation says.
+// Each particle is a quad, placed and turned on the GPU as Orientation says.
 const VERTEX = `
 	attribute vec3 iCenter;
 	attribute vec3 iVelocity;
@@ -557,8 +552,7 @@ const VERTEX = `
 	}
 `
 
-// Textures are premultiplied, so filtering does not leave dark edges, and
-// LightEmission moves from blending normally towards adding the colour on top.
+// Textures are premultiplied, so filtering does not leave dark edges.
 const FRAGMENT = `
 	uniform sampler2D uMap;
 	uniform float uGrid;
@@ -595,12 +589,7 @@ const tempVector = new THREE.Vector3()
 const tempColor = new THREE.Color()
 const tempQuat = new THREE.Quaternion()
 
-/**
- * A spawn point in the part's shape, and the way out of it there. The shape
- * fills the part: a sphere is stretched to its size, and a cylinder or disc
- * has its axis along the emission direction. Partial narrows a cylinder at
- * that end, opens a hole in a disc and limits a sphere to a cap.
- */
+/** Partial narrows a cylinder at the emission end, holes a disc and caps a sphere. */
 export const shapePoint = (
 	source: EmitterSource,
 	box: [number, number, number],
@@ -609,7 +598,6 @@ export const shapePoint = (
 ) => {
 	const half = new THREE.Vector3(box[0] / 2, box[1] / 2, box[2] / 2)
 	const axis = source.direction
-	// Two directions across the axis, along the part's own sides.
 	const across =
 		Math.abs(axis.x) > 0.5
 			? [new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 1)]
@@ -624,7 +612,7 @@ export const shapePoint = (
 
 	switch (source.shape) {
 		case 1: {
-			// Sphere: a direction within the cap, then out to the surface or anywhere inside.
+			// Sphere
 			const cos = 1 - Math.random() * (1 - Math.cos(Math.PI * source.partial))
 			out.copy(axis)
 				.multiplyScalar(cos)
@@ -635,7 +623,7 @@ export const shapePoint = (
 		}
 
 		case 2: {
-			// Cylinder: along the axis, out to a radius that narrows towards the emission end.
+			// Cylinder
 			const along = Math.random() * 2 - 1
 			const radius = 1 + (source.partial - 1) * ((along + 1) / 2)
 			const reach = (source.surface ? 1 : Math.sqrt(Math.random())) * radius
@@ -645,7 +633,7 @@ export const shapePoint = (
 		}
 
 		case 3: {
-			// Disc: flat across the axis, a ring once partial opens its middle.
+			// Disc
 			const inner = 1 - source.partial
 			const reach = source.surface ? 1 : Math.sqrt(inner * inner + Math.random() * (1 - inner * inner))
 			point.copy(radial).multiplyScalar(reach).multiply(half)
@@ -655,7 +643,7 @@ export const shapePoint = (
 
 		default:
 			if (source.surface) {
-				// Box surface: a face picked by its area, then anywhere on it.
+				// Box surface: a face picked by its area.
 				const areas = [box[1] * box[2], box[0] * box[2], box[0] * box[1]]
 				let pick = Math.random() * (areas[0] + areas[1] + areas[2])
 				const face = pick < areas[0] ? 0 : (pick -= areas[0]) < areas[1] ? 1 : 2
@@ -703,7 +691,6 @@ class Emitter {
 	/** Back to front, for emitters that are not purely additive. */
 	private readonly order: Uint32Array
 	private readonly depth: Float32Array
-	/** The camera last drawn with, which sorting goes by. */
 	private camera: THREE.Camera | null = null
 
 	private readonly geometry: THREE.InstancedBufferGeometry
@@ -798,7 +785,7 @@ class Emitter {
 		}
 	}
 
-	/** Spawns and moves particles. `world` is where the emitter is now, in the avatar's space. */
+	/** `world` is where the emitter is now, in the avatar's space. */
 	update(dt: number, world: THREE.Matrix4, scale: number) {
 		const source = this.source
 		const step = dt * source.timeScale
@@ -843,7 +830,6 @@ class Emitter {
 		const i = this.count++
 		const j = i * 3
 
-		// From a point, or from the part's shape for an emitter on the part itself.
 		const direction = source.direction.clone()
 		tempVector.set(0, 0, 0)
 
@@ -867,7 +853,6 @@ class Emitter {
 		this.position[j + 1] = tempVector.y
 		this.position[j + 2] = tempVector.z
 
-		// The emission direction, turned by up to the spread angles around two axes.
 		const sideways = Math.abs(direction.y) < 0.9 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(1, 0, 0)
 		const u = sideways.cross(direction).normalize()
 		const v = direction.clone().cross(u).normalize()
@@ -926,7 +911,7 @@ class Emitter {
 		}
 	}
 
-	/** Sorts back to front by the last camera, a frame behind, which does not show. */
+	/** By the last camera, a frame behind, which does not show. */
 	private sort(world: THREE.Matrix4) {
 		const order = this.order
 
@@ -1036,8 +1021,7 @@ class Emitter {
 	}
 }
 
-// Beams and trails are strips: two vertices across each point along them,
-// spread either along a fixed direction or across the line of sight.
+// Two vertices per point, spread along a fixed direction or across the line of sight.
 const RIBBON_VERTEX = `
 	attribute vec3 aSide;
 	attribute vec3 aTangent;
@@ -1090,7 +1074,7 @@ const RIBBON_FRAGMENT = `
 	}
 `
 
-/** Plain white, for a beam or trail drawn in its colour alone. */
+/** For a beam or trail drawn in its colour alone. */
 let white: THREE.Texture | null = null
 
 const whiteTexture = () => {
@@ -1102,14 +1086,13 @@ const whiteTexture = () => {
 	return white
 }
 
-/** One point along a strip. */
 interface Section {
 	center: THREE.Vector3
 	/** Half its width, pointing to one edge. */
 	side: THREE.Vector3
 	tangent: THREE.Vector3
 	u: number
-	/** How far along, or how old, for its colour and transparency. */
+	/** How far along, or how old, for colour and transparency. */
 	t: number
 }
 
@@ -1200,7 +1183,7 @@ class Ribbon {
 		this.material.uniforms.uOffset.value = value
 	}
 
-	/** Lays the strip through these points, at most as many as it was made for. */
+	/** At most as many points as it was made for. */
 	draw(sections: Section[]) {
 		const count = Math.min(sections.length, this.capacity)
 		const a = this.geometry.attributes
@@ -1255,11 +1238,7 @@ const tempB = new THREE.Vector3()
 const tempAxisA = new THREE.Vector3()
 const tempAxisB = new THREE.Vector3()
 
-/**
- * A curve between two attachments, bent along each one's X axis by its curve
- * size. Its width lies along the attachments' Y axes when it does not face
- * the camera.
- */
+/** Bent along each attachment's X axis by its curve size; width lies along their Y axes. */
 class BeamRuntime {
 	readonly ribbon: Ribbon
 	private readonly source: BeamSource
@@ -1321,7 +1300,6 @@ class BeamRuntime {
 
 			section.tangent.normalize()
 
-			// The attachments' up, turned to lie across the curve.
 			const width = (source.width[0] + (source.width[1] - source.width[0]) * t) * scale
 			section.side.copy(upA).lerp(upB, t)
 			section.side.addScaledVector(section.tangent, -section.side.dot(section.tangent))
@@ -1336,7 +1314,7 @@ class BeamRuntime {
 				distance += section.center.distanceTo(this.sections[i - 1].center)
 			}
 
-			// Stretch fits a number of repeats along it, the others repeat every so many studs.
+			// Stretch fits repeats along it; the others repeat every so many studs.
 			section.u =
 				source.textureMode === 0
 					? t * source.textureLength
@@ -1349,10 +1327,7 @@ class BeamRuntime {
 	}
 }
 
-/**
- * The path two attachments leave behind as they move, kept for its lifetime.
- * Its colour, transparency and width follow each point's age.
- */
+/** Colour, transparency and width follow each point's age. */
 class TrailRuntime {
 	readonly ribbon: Ribbon
 	private readonly source: TrailSource
@@ -1392,7 +1367,6 @@ class TrailRuntime {
 			}
 		}
 
-		// Newest first, from where the attachments are now.
 		const path = [{ a, b, age: 0, stamp: this.travelled }, ...this.points.toReversed()]
 		const sections: Section[] = []
 		let distance = 0
@@ -1453,14 +1427,9 @@ class TrailRuntime {
 	}
 }
 
-/**
- * Roblox's Brightness and Range as three light units. Range cuts the light
- * off, and the intensity is scaled so a light of brightness 1 lights what is
- * near it about as much as the scene's sun.
- */
+/** So a Roblox light of brightness 1 lights what is near it about as much as the scene's sun. */
 const LIGHT_SCALE = Math.PI * 2
 
-/** One accessory's effects in the avatar, following its Handle. */
 export class AccessoryEffects {
 	private readonly emitters: Array<{ emitter: Emitter; source: EmitterSource }> = []
 	private readonly lights: Array<{ light: THREE.PointLight | THREE.SpotLight; source: LightSource }> = []
@@ -1469,12 +1438,12 @@ export class AccessoryEffects {
 		source: BeamSource | TrailSource
 	}> = []
 	private readonly parent: THREE.Object3D
-	/** Whether a light here casts shadows, which the avatar then has to take. */
+	/** A light here casts shadows, so the avatar has to receive them. */
 	private readonly shadowing: boolean
 	private last = 0
 	private time = 0
 
-	/** `shadows` lets lights that ask for shadows cast them, which costs a render per light. */
+	/** `shadows` costs a render per shadow-casting light. */
 	constructor(sources: EffectSource[], parent: THREE.Object3D, options: { shadows?: boolean } = {}) {
 		this.parent = parent
 		let shadowing = false
@@ -1501,8 +1470,7 @@ export class AccessoryEffects {
 								1,
 							)
 
-				// Spot lights only: the scene's soft shadows are VSM, which three
-				// does not do for point lights.
+				// Spot lights only: three has no VSM shadows for point lights.
 				light.castShadow = !!options.shadows && source.shadows && source.type === "spot"
 
 				if (light.castShadow) {
@@ -1529,7 +1497,6 @@ export class AccessoryEffects {
 		this.shadowing = shadowing
 	}
 
-	/** Where a Handle-space attachment is in the avatar, at the avatar's scale. */
 	private place(out: THREE.Matrix4, local: THREE.Matrix4, handle: THREE.Matrix4, scale: number) {
 		out.copy(local)
 		out.elements[12] *= scale
@@ -1538,10 +1505,7 @@ export class AccessoryEffects {
 		return out.premultiply(handle)
 	}
 
-	/**
-	 * Moves the effects with the Handle, `handle` being its place in the
-	 * avatar's space without scale, and `scale` the avatar's scale on it.
-	 */
+	/** `handle` is the Handle's place in the avatar's space without scale. */
 	update(handle: THREE.Matrix4, scale: number, visible: boolean) {
 		const now = performance.now() / 1000
 		// After a pause the preview catches up gently instead of in one jump.
@@ -1556,8 +1520,7 @@ export class AccessoryEffects {
 			runtime.update(from, to, scale, runtime instanceof BeamRuntime ? this.time : visible ? dt : 0)
 		}
 
-		// Shadows from these lights only show on what takes them, so the avatar
-		// does while one is here. Its parts come and go, so this is kept up.
+		// Kept up each frame, as the avatar's parts come and go.
 		if (this.shadowing && visible) {
 			this.parent.traverse((obj) => {
 				if ((obj as THREE.Mesh).isMesh && obj.castShadow) {

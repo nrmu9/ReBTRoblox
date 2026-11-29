@@ -1,5 +1,4 @@
-/* Roblox rebuilt the inbox in React and themes it from its own tokens, so the
-   page jump box inherits colour rather than picking its own. */
+/* Roblox's React inbox themes from its own tokens, so this inherits colour. */
 .btr-messages .btr-page-jump {
 	width: 34px;
 	height: 28px;

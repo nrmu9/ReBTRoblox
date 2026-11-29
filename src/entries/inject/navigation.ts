@@ -5,8 +5,6 @@ import { reactHook } from "@/entries/inject/react"
 import { contentScript } from "@/entries/inject/messaging"
 import { shareChatRequests } from "@/entries/inject/chatRequests"
 
-// Injected functions for the navbar, its search and robux badge, and the chat.
-
 export const navigationFunctions = {
 	cacheRobuxAmount: () => {
 		reactHook.hijackConstructor(
@@ -21,8 +19,7 @@ export const navigationFunctions = {
 							localStorage.setItem("ReBTRoblox:cachedRobux", props.robuxAmount)
 						}
 					} else if (reactHook.canChangeProps()) {
-						// Not on Next.js pages: the server sent the loading state, and
-						// showing anything else breaks hydration.
+						// Not on Next.js: the server sent the loading state; anything else breaks hydration.
 						const cachedRobux = localStorage.getItem("ReBTRoblox:cachedRobux")
 
 						if (cachedRobux) {
@@ -43,17 +40,7 @@ export const navigationFunctions = {
 				CoreUtilities.abbreviateNumber,
 				"getTruncValue",
 				(target: any, thisArg: any, args: any[]) => {
-					// The navbar robux badge is the only caller that passes a lone
-					// value; the friend and message counters pass their own
-					// threshold. That alone identifies it, so this no longer waits
-					// on a react constructor hijack to set a flag, which is what
-					// stopped the feature working when the props moved.
-					//
-					// Read the setting per call: the hook installs before init has
-					// delivered settings, so it cannot be gated at registration.
-					// Optional: the hook installs at document_start, before init has
-					// delivered settings, and reading through the proxy would throw
-					// until then. Defaults on, which matches the setting.
+					// Only the robux badge passes a lone value. Settings may not have arrived yet.
 					if (args.length === 1 && settings.general?.higherRobuxPrecision !== false) {
 						try {
 							return target.apply(thisArg, [args[0], 100_000, null, 2])
@@ -89,8 +76,7 @@ export const navigationFunctions = {
 					dangerouslySetInnerHTML: { __html: "" },
 				})
 
-			// Sits between search and the notification bell. Falling back to
-			// robux only loses the placement, not the feature.
+			// Between search and the bell; falling back to robux only loses the placement.
 			const search = elem.find((x: any) => "toggleUniverseSearch" in x.props)
 
 			if (search) {
@@ -100,8 +86,7 @@ export const navigationFunctions = {
 			}
 		})
 	},
-	// Chat search needs to know which conversation each open chat window is,
-	// which only react knows, so each window is marked with its id.
+	// Only react knows each chat window's conversation, so chat search needs it marked.
 	chatConversationIds: () => {
 		const fiberOf = (node: any) => {
 			const key = Object.keys(node).find((k) => k.startsWith("__reactFiber$"))
@@ -122,8 +107,6 @@ export const navigationFunctions = {
 			return null
 		}
 
-		// Each conversation gets a window of its own, so only new ones are read,
-		// once per batch of changes.
 		let pending = false
 
 		const mark = () => {
@@ -147,9 +130,6 @@ export const navigationFunctions = {
 		}).observe(document.documentElement, { childList: true, subtree: true })
 		mark()
 	},
-	// Brings a message into view in its chat window, for chat search. It has
-	// the chat load older messages the way its own scrolling does until the
-	// message is there, then centres it and flashes a ring round it.
 	chatJumpTo: (conversationId: string, messageId: string) => {
 		const done = (ok: boolean) => contentScript.send("chatJumpDone", conversationId, messageId, ok)
 		const shell = document.querySelector<HTMLElement>(
@@ -184,15 +164,11 @@ export const navigationFunctions = {
 
 		const count = () => shell.querySelectorAll(".react-chat-message-bubble").length
 
-		// The message list's own props: what its scrolling calls to load older
-		// messages, and whether any are left. React keeps the list twice, as it
-		// is now and as it was, and the older copy's loader asks for the page
-		// already loaded. Each loader is used once, so the one not yet used is
-		// the current one.
+		// The fiber's alternate holds a stale loader too; the one not yet used is current.
 		const used = new Set<() => void>()
 
 		const list = () => {
-			// Looked up each time, as loading can draw the list anew.
+			// Looked up each time, as loading can remount the list.
 			let fiber = fiberOf(shell.querySelector(".react-chat-dialog-scroll") ?? scroll)
 
 			while (fiber && !fiber.memoizedProps?.onLoadMore) {
@@ -207,15 +183,14 @@ export const navigationFunctions = {
 			return copies.find((props) => !used.has(props.onLoadMore))
 		}
 
-		// The task after this one. A timer would do, but hidden tabs hold timers
-		// back for up to a minute.
+		// Not a timer: hidden tabs hold timers back for up to a minute.
 		const nextTask = (fn: () => void) => {
 			const channel = new MessageChannel()
 			channel.port1.onmessage = () => fn()
 			channel.port2.postMessage(null)
 		}
 
-		// Each load adds 20 older messages; past this many it gives up.
+		// Each load adds 20 older messages.
 		let pagesLeft = 100
 
 		const step = () => {
@@ -248,9 +223,7 @@ export const navigationFunctions = {
 
 			const before = count()
 
-			// Waits for the older page, or gives up when none comes. The next is
-			// asked for in the task after, as the chat only takes a new request
-			// once it has finished with the last, just after showing it.
+			// The chat only takes a new load request in the task after showing the last page.
 			const observer = new MutationObserver(() => {
 				if (count() > before) {
 					observer.disconnect()
@@ -270,15 +243,7 @@ export const navigationFunctions = {
 
 		step()
 	},
-	// Roblox's chat renders an open conversation from a react-query cache
-	// that nothing invalidates when a message arrives. The conversation
-	// object gets a fresh preview, so the list updates and the unread
-	// badge appears, while the messages themselves stay as they were
-	// until the page is reloaded.
-	//
-	// Refetching that query is all it takes, so this watches the open
-	// conversations and invalidates one when its preview moves on
-	// without its messages following.
+	// Roblox never invalidates an open chat's messages query when a message arrives.
 	fixChatMessages: () => {
 		// Before the chat asks for anything, so its first asks are shared too.
 		shareChatRequests()
@@ -292,7 +257,6 @@ export const navigationFunctions = {
 			return key ? node[key] : null
 		}
 
-		/** Walks up from a node until a fiber carries the named prop. */
 		const propAbove = (node: any, name: string, test?: (value: any) => boolean) => {
 			let fiber = fiberOf(node)
 
@@ -311,11 +275,9 @@ export const navigationFunctions = {
 
 		const conversationOf = (node: any) => propAbove(node, "conversation", (c) => !!c.id)
 
-		// Previews put a message on one line, and the conversation shows it as
-		// written, so both are compared with their whitespace collapsed.
+		// Previews put a message on one line; the conversation shows it as written.
 		const flatten = (text: string) => text.replace(/\s+/g, " ").trim()
 
-		/** Whether the open conversation shows a message of yours on its way out. */
 		const isSending = (shell: Element) =>
 			[...shell.querySelectorAll(".react-chat-message-bubble")].some(
 				(bubble) =>
@@ -327,17 +289,11 @@ export const navigationFunctions = {
 			query.queryKey.includes("conversationMessages") &&
 			query.queryKey.includes(conversationId)
 
-		// A message that lands before a conversation's history has loaded can
-		// become the whole history, which then counts as loaded: one message
-		// and nothing older to scroll to. A conversation found that short is
-		// asked for again once. What comes back is Roblox's own answer, so a
-		// chat that really is that short is not asked for with every message.
+		// A message landing before the history loads can become the whole history; refetch once.
 		const refetched = new Set<string>()
 		const SHORT = 2
 
-		// A chat that turned out to really be that short, by the messages it
-		// held, so other tabs and later pages do not ask again to find out. The
-		// broken history is the newest message alone, which never matches.
+		// Chats confirmed short, keyed to the message ids they held, shared across tabs.
 		const SHORT_CHATS = "ReBTRoblox:shortChats"
 
 		const shortChats = (): Record<string, string> => {
@@ -355,7 +311,7 @@ export const navigationFunctions = {
 				delete chats[conversationId]
 				chats[conversationId] = held
 
-				// The oldest go first, as objects keep their order.
+				// Objects keep insertion order, so the oldest go first.
 				const ids = Object.keys(chats)
 				for (const id of ids.slice(0, Math.max(0, ids.length - 100))) {
 					delete chats[id]
@@ -365,9 +321,7 @@ export const navigationFunctions = {
 			} catch {}
 		}
 
-		// Every ask of ours comes on top of the page's own, and Roblox turns
-		// away a chat that is asked for too often. One chat is asked for at
-		// most this often, however many messages arrive.
+		// Roblox rate limits a chat asked for too often, on top of the page's own asks.
 		const ASK_EVERY = 10e3
 		const askedAt = new Map<string, number>()
 
@@ -383,14 +337,10 @@ export const navigationFunctions = {
 			return true
 		}
 
-		// A history Roblox turned away, usually with a 429 for asking too
-		// often, is never asked for again, as its query does not retry. The
-		// chat then shows only what arrives live. It is asked for again after
-		// a pause that grows each time, and given up on after the last.
+		// Roblox's messages query never retries a failed history (usually a 429).
 		const RETRY_AFTER = [3e3, 10e3, 30e3, 60e3]
 		const retries = new Map<string, { tries: number; waiting: boolean }>()
 
-		/** How long a turned away answer says to wait, from its Retry-After. */
 		const askedToWait = (error: any) => {
 			const header = error?.headers?.["retry-after"] ?? error?.response?.headers?.["retry-after"]
 			const seconds = Number(header)
@@ -451,7 +401,6 @@ export const navigationFunctions = {
 				const { messages } = data
 
 				if (messages.length > SHORT || data.next_cursor) {
-					// Whole again, so a short history later is worth fixing too.
 					refetched.delete(conversation.id)
 					continue
 				}
@@ -459,7 +408,6 @@ export const navigationFunctions = {
 				const held = messages.map((message: any) => message?.id).join(",")
 
 				if (refetched.has(conversation.id)) {
-					// Asked again and still this short, so the chat really is.
 					if (query.state.dataUpdatedAt > (askedAt.get(conversation.id) ?? Infinity)) {
 						rememberShort(conversation.id, held)
 					}
@@ -478,13 +426,7 @@ export const navigationFunctions = {
 				checkHistories()
 			} catch {}
 
-			// Read from the list rows, not from the open conversation. The
-			// conversation is the component that is not re-rendering, so its
-			// props still describe the state before the message arrived. The
-			// rows do re-render, which is why the list and the unread badge
-			// are right while the messages are not.
-			// Falling back to the conversations themselves keeps this working,
-			// just not promptly, if the rows ever stop carrying one.
+			// The open chat doesn't re-render on new messages, so its props are stale; rows aren't.
 			const sources = document.querySelectorAll(ROW).length
 				? document.querySelectorAll(ROW)
 				: document.querySelectorAll(SHELL)
@@ -501,8 +443,6 @@ export const navigationFunctions = {
 						continue
 					}
 
-					// Only conversations that are open on screen can be showing
-					// stale messages.
 					const shell = [...document.querySelectorAll(SHELL)].find(
 						(s) => conversationOf(s)?.id === conversation.id,
 					)
@@ -516,9 +456,7 @@ export const navigationFunctions = {
 						continue
 					}
 
-					// A conversation that has not rendered anything yet is loading,
-					// not behind. Invalidating then would cancel its first fetch
-					// and race the thing it is meant to help.
+					// Nothing rendered means still loading; invalidating would cancel the first fetch.
 					const rendered = shell.querySelectorAll("li").length
 					// A long message's preview is cut short with an ellipsis.
 					const shown = preview.replace(/(\.\.\.|…)$/, "").trim()
@@ -527,36 +465,23 @@ export const navigationFunctions = {
 						continue
 					}
 
-					// Refetching while a message is being sent replaces the copy
-					// that is waiting on its answer, which then shows as sending
-					// for good. Left unrecorded, so it is checked again once sent.
+					// Refetching mid-send leaves the message stuck as sending; unrecorded, so rechecked.
 					if (client.isMutating?.() || isSending(shell)) {
 						continue
 					}
 
-					// Asked for too recently, it is left unrecorded and looked at
-					// again on the next change.
-					// Only the messages themselves. Other entries under the same
-					// conversation, like its failed and moderated messages, live
-					// only in the page, and refetching them empties them.
 					if (askAgain(conversation.id, client)) {
-						// Recorded with the ask, so the refetch this causes cannot
-						// come back around and ask again.
+						// Recorded with the ask, so the refetch it causes cannot ask again.
 						seen.set(conversation.id, preview)
 					}
 				} catch {}
 			}
 		}
 
-		// The list re-renders when a message lands even though the
-		// conversation does not, so watching the chat covers the case
-		// without polling for it.
 		let watched: Element | null = null
 
 		const inner = new MutationObserver(() => {
 			if (watched && !watched.isConnected) {
-				// The chat was torn down, so go back to waiting for a new one
-				// rather than holding an observer on a detached tree.
 				inner.disconnect()
 				watched = null
 				outer.observe(document, { childList: true, subtree: true })
@@ -566,8 +491,7 @@ export const navigationFunctions = {
 			check()
 		})
 
-		// Watching the whole document is only to find the chat once. It is
-		// the busiest observer on the page, so it stops as soon as it has.
+		// The busiest observer on the page, so it stops once the chat is found.
 		const outer = new MutationObserver(() => {
 			const root = document.querySelector(".react-chat-root")
 

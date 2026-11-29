@@ -4,10 +4,6 @@ import { RobloxApi } from "@/rbx/RobloxApi"
 import { waitForRobloxResponse } from "@/feat/robloxResponses"
 import { leave } from "@/core/leave"
 
-// A ... menu on your own friends, following and communities to unfriend,
-// unfollow or leave from the list, asking first in place. The button and menu
-// are built from Roblox's own Foundation classes, the way its top bar menu is.
-
 const ICON_BUTTON =
 	"relative clip group/interactable focus-visible:outline-focus cursor-pointer flex items-center justify-center padding-none stroke-none select-none size-800 radius-circle bg-none"
 const STATE_LAYER =
@@ -36,11 +32,6 @@ const contain = (element: HTMLElement) =>
 		event.stopPropagation()
 	})
 
-/**
- * Adds the ... button to `host`, which holds the card. Its menu has the one
- * action; picking it covers the card with the question and two buttons.
- * Escape or a click elsewhere backs out of either.
- */
 const addButton = (host: HTMLElement, removal: Removal) => {
 	host.classList.add("btr-quick-host")
 
@@ -165,10 +156,6 @@ const addButton = (host: HTMLElement, removal: Removal) => {
 	host.append(button)
 }
 
-/**
- * Buttons on your own friends list: unfriend on its Friends tab, unfollow on
- * Following. Other tabs and other people's lists get none.
- */
 export const addFriendListButtons = (ownUserId: number): void => {
 	const tab = (): "friends" | "following" | null => {
 		// Your list is /users/friends, or your own id in the address.
@@ -225,8 +212,7 @@ export const addFriendListButtons = (ownUserId: number): void => {
 
 	const cards = ".avatar-cards > li.avatar-card"
 
-	// The tabs share their cards, so a tab change takes the buttons off and
-	// gives the cards the new tab's.
+	// The tabs share their cards, so a tab change swaps the buttons.
 	const retab = () => {
 		for (const element of document.querySelectorAll(
 			".avatar-card .btr-quick-remove, .avatar-card .btr-quick-menu, .avatar-card .btr-quick-confirm",
@@ -244,10 +230,8 @@ export const addFriendListButtons = (ownUserId: number): void => {
 	document.$watchAll(cards, addTo)
 }
 
-/** Leave buttons on the communities list, for ones you are in and do not own. */
 export const addLeaveButtons = (userId: number): void => {
-	// Roblox asks for your communities for this list, and that answer says
-	// which you are in, so the buttons never go on someone else's list.
+	// Roblox's own answer for this list says which you are in, so others' lists get none.
 	const url = `https://groups.roblox.com/v1/users/${userId}/groups/roles`
 	const memberOf = waitForRobloxResponse((responseUrl) => responseUrl.includes(url))
 		.then((json) => json ?? fetch(url, { credentials: "include" }).then((res) => res.json()))

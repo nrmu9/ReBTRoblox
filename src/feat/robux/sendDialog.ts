@@ -21,11 +21,7 @@ import {
 	type Recipient,
 } from "@/feat/robux/transferData"
 
-// The Send Robux dialog, built like Roblox's own dialogs: the amount, with
-// your limits and balance, then a step that says exactly how much goes to
-// whom before anything is sent, then what Roblox answered. Only the Send
-// button on that second step sends anything.
-
+// Only the Send button on the confirm step sends anything.
 const QUICK_AMOUNTS = [25, 50, 100, 200]
 
 const BUTTON =
@@ -58,12 +54,10 @@ const button = (label: string, emphasis: boolean) => {
 	return element
 }
 
-/** The blue check Roblox puts next to verified names, drawn the same way. */
 const VERIFIED_BADGE = `data:image/svg+xml,${encodeURIComponent(
 	'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 12 12"><rect x="1.6" y="1.6" width="8.8" height="8.8" rx="0.6" transform="rotate(15 6 6)" fill="#06f"/><path d="M3.7 6.1l1.5 1.5 3.1-3.2" fill="none" stroke="#f7f7f8" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>',
 )}`
 
-/** A label with the Robux icon before an amount, as Roblox writes prices. */
 const robuxLabel = (before: string, robux: number) => {
 	const label = html`<span class="flex items-center gap-xsmall text-no-wrap"
 		>${before}<span class="flex items-center gap-xxsmall"></span
@@ -136,7 +130,6 @@ const load = async (me: number, recipientId: number): Promise<Loaded | string> =
 	return { me, person, balance, limits, sent, allowed: allowance(limits, sent, balance) }
 }
 
-/** Opens the dialog to send Robux to `recipientId`. */
 export const openSendRobux = (me: number, recipientId: number): void => {
 	let busy = false
 
@@ -228,7 +221,6 @@ export const openSendRobux = (me: number, recipientId: number): void => {
 		return ok
 	}
 
-	// Step one: how much.
 	const askAmount = (data: Loaded, amount: number | null) => {
 		const { person, allowed, limits } = data
 
@@ -324,7 +316,6 @@ export const openSendRobux = (me: number, recipientId: number): void => {
 		input.focus()
 	}
 
-	// Step two: exactly what is about to happen.
 	const askConfirm = (data: Loaded, amount: number) => {
 		const { person, balance } = data
 
@@ -377,7 +368,6 @@ export const openSendRobux = (me: number, recipientId: number): void => {
 		dialog.focus()
 	}
 
-	// Step three: sending, then what Roblox said.
 	const submit = async (data: Loaded, amount: number) => {
 		busy = true
 		show([html`<span class="spinner spinner-default"></span>`], [])

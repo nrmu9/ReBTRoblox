@@ -1,8 +1,6 @@
 import { SETTINGS } from "@/feat/settings"
 
-// Settings follow the browser's own sync, so they come back after a reinstall
-// and match on every computer signed in to it. Only the background writes, the
-// newest save wins, and activity stays on this device: sync holds about 100 KB.
+// Only the background writes, the newest save wins, and activity stays on this device.
 
 const LOCAL_KEY = "btrSettings"
 const HEADER = "btrSync"
@@ -28,7 +26,7 @@ interface LocalPayload {
 
 const area = () => (chrome.storage as typeof chrome.storage | undefined)?.sync ?? null
 
-/** A storage call as a promise, null when it failed or sync is not there. */
+/** Null when it failed or sync is not there. */
 const call = <T>(run: (done: (value: T) => void) => void) =>
 	new Promise<T | null>((resolve) => {
 		try {
@@ -38,7 +36,6 @@ const call = <T>(run: (done: (value: T) => void) => void) =>
 		}
 	})
 
-/** A storage write as a promise of whether it went through. */
 const act = (run: (done: () => void) => void) =>
 	new Promise<boolean>((resolve) => {
 		try {
@@ -55,13 +52,11 @@ const withoutOwn = (values: Record<string, unknown>) => {
 	return rest
 }
 
-/** Settings text cut into pieces that each fit sync's per-item limit. */
 export const toChunks = (text: string, size = CHUNK_CHARS): string[] =>
 	Array.from({ length: Math.max(1, Math.ceil(text.length / size)) }, (_, i) =>
 		text.slice(i * size, (i + 1) * size),
 	)
 
-/** The pieces put back together, or null if any is missing. */
 export const fromChunks = (data: Record<string, unknown>, count: number): string | null => {
 	let text = ""
 
@@ -78,10 +73,7 @@ export const fromChunks = (data: Record<string, unknown>, count: number): string
 	return text
 }
 
-/**
- * Whether the synced settings replace this device's: always on a device's
- * first sync, and after that when they were saved later, never across formats.
- */
+/** Always on a device's first sync, then when saved later, never across formats. */
 export const takesSynced = (
 	local: { format: number; savedAt?: number } | null,
 	synced: { format: number; savedAt: number },
@@ -94,7 +86,7 @@ export const takesSynced = (
 	return !local || !joined || (local.savedAt ?? 0) < synced.savedAt
 }
 
-/** The synced settings, with this device's own sync switch in place of any that came with them. */
+/** This device's own sync switch replaces any that came with them. */
 export const mergeSynced = (
 	synced: Record<string, unknown>,
 	local: Record<string, unknown> | undefined,
@@ -137,7 +129,7 @@ const readSync = async () => {
 	}
 }
 
-/** Sends this device's settings, once it has joined, so a fresh one never sends its defaults first. */
+/** Only once joined, so a fresh device never sends its defaults first. */
 const push = async (joining = false) => {
 	const sync = area()
 	const payload = await readLocal()
@@ -182,9 +174,7 @@ const push = async (joining = false) => {
 	sentChunks = chunks
 }
 
-// Set once this device has taken part in sync. Before that, what is in sync
-// wins: a fresh install may already have saved something, which is newer
-// but would put near defaults over the settings it should be getting.
+// Until set, sync wins: a fresh install's newer save would put near defaults over it.
 const JOINED_KEY = "btrSyncJoined"
 
 const hasJoined = () =>
@@ -194,7 +184,6 @@ const hasJoined = () =>
 
 const markJoined = () => act((done) => chrome.storage.local.set({ [JOINED_KEY]: true }, done))
 
-/** Takes the synced settings when they are newer than this device's, keeping its own sync switch. */
 const pull = async () => {
 	const synced = await readSync()
 
@@ -236,7 +225,6 @@ const schedulePush = () => {
 	}, PUSH_DELAY)
 }
 
-/** Newer from sync comes in, otherwise this device's goes out. */
 const reconcile = async () => {
 	if (!enabled()) {
 		return

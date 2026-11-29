@@ -1,11 +1,4 @@
-// The content script. It runs at document_start, after entries/content.ts has
-// checked the document (dev/build.js makes it a classic script that only runs
-// once that check passes), so every hook is in before Roblox first paints.
-//
-// Import order matters: the $ extensions install first, then the feature
-// modules register themselves on import, and each page's module puts its code
-// in pageInit. All of it is here from the start, on every page, as fetching a
-// page's code once the page was known arrived after Roblox had painted.
+// Import order matters: feature and page modules register themselves on import.
 
 import { installExtensions } from "@/core/extend"
 import { installRateLimit } from "@/core/rateLimit"
@@ -50,8 +43,7 @@ installExtensions()
 installRateLimit()
 startErrorLog("content")
 
-// The background page reaches these through chrome.scripting.executeScript,
-// which cannot see module scope.
+// For the background's chrome.scripting.executeScript, which can't see module scope.
 window.ReBTRoblox = Object.assign(window.ReBTRoblox ?? {}, { SETTINGS, SettingsModal })
 
 // __DEV__ drops it, and the module it imports, from a release build.
@@ -67,8 +59,7 @@ SETTINGS.load(() => {
 
 	injectScript.init(SETTINGS.serializeForPage(), IS_DEV_MODE, RobuxToCash.getSelectedOption())
 
-	// Keep the page world in step. Hooks there read their settings per call, so
-	// this is what lets them change without a reload.
+	// Page hooks read settings per call, so this applies changes without a reload.
 	SETTINGS.onChange(() =>
 		injectScript.send("updateSettings", SETTINGS.serializeForPage(), RobuxToCash.getSelectedOption()),
 	)

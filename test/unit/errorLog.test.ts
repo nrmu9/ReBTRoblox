@@ -56,8 +56,7 @@ test("a report lists the newest first, with where, how often and the stack", () 
 	assert.ok(report.includes("ext/js/background.js:1:1"))
 })
 
-// From a real report: the same failure on different days and versions, its line
-// numbers moved by each release.
+// From a real report: one failure across days and versions, its line numbers shifting.
 const disconnected = (at: number, line: string, version: string, count = 2): ErrorEntry => ({
 	at,
 	where: "background",

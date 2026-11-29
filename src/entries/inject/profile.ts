@@ -3,14 +3,9 @@ import { IS_DEV_MODE } from "@/entries/inject/state"
 import { hijackXHR } from "@/entries/inject/hooks"
 import { contentScript } from "@/entries/inject/messaging"
 import { reactHook } from "@/entries/inject/react"
-
-// Injected functions for profile pages.
-
 export const profileFunctions = {
 	profile: () => {
-		// The classic layout moves the avatar into About, so it gets the same two
-		// wrappers as the sections below. Always, as this runs before the settings
-		// are known; the page code decides whether anything moves.
+		// Always wrapped: this runs before the settings are known.
 		reactHook.inject(".currently-wearing-avatar-with-background", (avatar: any) => {
 			const children = avatar[0].props.children
 
@@ -47,12 +42,7 @@ export const profileFunctions = {
 					case "Collections":
 					case "Friends":
 					case "Store":
-						// The page code moves these into the profile layout. Moving a
-						// section's own nodes breaks react, which throws on its next
-						// update and unmounts the whole profile. Two wrappers of our
-						// own sit between them: react never touches the inner one,
-						// which is what gets moved, and everything the section
-						// updates is inside it and moves along with it.
+						// Moving react's own nodes unmounts the profile; the inner wrapper is moved instead.
 						if (!child.props.children?.props?.className?.startsWith("btr-wrapper-")) {
 							child.props.children = reactHook.createElement("div", {
 								className: `btr-wrapper-container-${child.key}`,
@@ -71,10 +61,7 @@ export const profileFunctions = {
 			}
 		})
 
-		// Kept as well as sent. On a cold load the content script starts
-		// listening after Roblox has already answered, and a message nobody
-		// hears is gone, which left the bio, join date and visits empty until
-		// a refresh. So the content script asks again once it is listening.
+		// On a cold load the content script starts listening after Roblox has answered.
 		const profileResponses: Record<string, unknown> = {}
 
 		hijackXHR((request: any) => {
@@ -84,8 +71,7 @@ export const profileFunctions = {
 						return
 					}
 
-					// Each request carries a few components, so they are merged rather
-					// than replaced, and the merged profile is what gets sent.
+					// Each response carries only a few components.
 					const prev: any = profileResponses[json.profileId]
 					const merged = prev
 						? { ...prev, ...json, components: { ...prev.components, ...json.components } }

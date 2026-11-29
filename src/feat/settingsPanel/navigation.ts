@@ -12,11 +12,7 @@ import {
 import { SETTINGS } from "@/feat/settings"
 import type { SettingsModalState } from "@/feat/settingsPanel/state"
 
-// The Navigation page: one list per bar, as the bars are on the page settings
-// opened over. Items are dragged into place, or moved with the arrow keys on
-// their handle, and shown or hidden with their eye. Our own items keep their
-// switches in navigation.elements; anything else, Roblox's included, is hidden
-// through the order lists' own record.
+// Our items keep their switches in navigation.elements; others hide via the order lists.
 
 // Names for the items Roblox gives no text, by their key.
 const ITEM_NAMES: Record<string, string> = {
@@ -32,10 +28,7 @@ const ITEM_NAMES: Record<string, string> = {
 	"link:/plus?card": "Roblox Plus banner",
 }
 
-/**
- * Our item behind a bar entry, marked on the entry or, for a sidebar link we
- * only hide, on the link inside it.
- */
+/** Marked on the entry or, for a sidebar link we only hide, on the link inside it. */
 const elementOf = (key: string, item?: HTMLElement) => {
 	if (key.startsWith("btr:")) {
 		return Navigation.elements[key.slice(4).replace(/#\d+$/, "")] ?? null
@@ -116,7 +109,7 @@ const eyeIcon = () =>
 		<path class="btr-nav-eye-slash" d="M4 4l16 16" />
 	</svg>`
 
-/** An eye that shows or hides something, pressed while it is shown. */
+/** Pressed while it is shown. */
 export const eyeButton = (name: string, shown: boolean, onToggle: () => void) => {
 	const button = html<HTMLButtonElement>`<button type="button" class="btr-nav-eye"></button>`
 	button.append(eyeIcon())
@@ -127,7 +120,6 @@ export const eyeButton = (name: string, shown: boolean, onToggle: () => void) =>
 	return button
 }
 
-/** The small switches an item of ours has, such as showing its count. */
 const optionsOf = (element: any) => {
 	const options = Object.values(element?.settings ?? {}) as any[]
 
@@ -155,7 +147,6 @@ const rowsIn = (root: HTMLElement) => [...root.querySelectorAll<HTMLElement>(".b
 
 const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches
 
-/** Runs `change`, then slides each of `elements` from where it was to where it is now. */
 const glide = (elements: HTMLElement[], change: () => void) => {
 	const before = new Map(elements.map((element) => [element, element.getBoundingClientRect().top]))
 	change()
@@ -176,11 +167,6 @@ const glide = (elements: HTMLElement[], change: () => void) => {
 	}
 }
 
-/**
- * Lets the list's items be dragged into a new order from their handles, which
- * also move them one place with the arrow keys. `save` gets the keys in the
- * new order.
- */
 export const sortable = (
 	list: HTMLElement,
 	save: (keys: string[]) => void,
@@ -405,8 +391,6 @@ export const addNavigationEditor = (modal: SettingsModalState) => {
 			cards.push(card)
 		}
 
-		// Where each row was and whether it was shown, so the new ones can slide
-		// from there, and fade when they changed between shown and hidden.
 		const before = new Map(
 			(rowsIn(host) as HTMLElement[]).map((row) => [
 				row.dataset.key,
@@ -457,9 +441,7 @@ export const addNavigationEditor = (modal: SettingsModalState) => {
 	SETTINGS.onChange("navigation.elements", render)
 	render()
 
-	// The panel can be built, or opened again after a reload, before Roblox
-	// draws its bars, so the lists are read again whenever the page is shown
-	// and whenever a bar turns up or changes while it is.
+	// The panel can be built before Roblox draws its bars, so the lists are read again.
 	const page = host.closest(".btr-settings-page")
 	const selected = () => !!page?.classList.contains("selected")
 	let pending: ReturnType<typeof setTimeout> | undefined

@@ -1,14 +1,9 @@
 import { IS_BACKGROUND_PAGE } from "@/core/env"
 
-// Background work that comes round about once a minute, such as the activity
-// checks. Chrome stops an idle service worker, and its timers with it, after
-// about 30 seconds, so a minute's timer there never fires: an alarm wakes it
-// instead. The Firefox background page never stops, so a timer does there, and
-// it has no alarms permission.
+// Chrome kills an idle worker and its timers after ~30s; Firefox has no alarms permission.
 
 const ALARM = "btr-every-minute"
 
-// Earlier versions woke the worker with this one, for the same reason.
 const OLD_ALARMS = ["btr-presence-live"]
 
 const tasks = new Set<() => void>()
@@ -31,7 +26,7 @@ if (IS_BACKGROUND_PAGE) {
 			void chrome.alarms.clear(name)
 		}
 
-		// Listened to at once, as the worker starts, or chrome drops the alarm that woke it.
+		// Must be added synchronously at worker start, or Chrome drops the alarm that woke it.
 		chrome.alarms.onAlarm.addListener((alarm) => {
 			if (alarm.name === ALARM) {
 				runAll()
@@ -42,11 +37,7 @@ if (IS_BACKGROUND_PAGE) {
 	}
 }
 
-/**
- * Runs `task` about once a minute in the background, for as long as the
- * extension runs. It should also run once at startup itself, which on Chrome
- * is every time the worker starts again.
- */
+/** Callers should also run `task` at startup, which on Chrome is every worker restart. */
 export const everyMinute = (task: () => void): void => {
 	tasks.add(task)
 }

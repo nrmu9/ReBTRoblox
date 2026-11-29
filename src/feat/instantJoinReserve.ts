@@ -3,9 +3,7 @@ import { contentScript } from "@/core/messaging"
 import { asRobloxClient, CLIENT_USER_AGENT } from "@/core/netRules"
 import { delay } from "@/core/util"
 
-// The background half of Instant Join (src/feat/instantJoin.ts): asking
-// Roblox's join service to play with someone, as its client does when you join
-// them, which keeps a place for you in their server while the client starts.
+// Asking to play with someone keeps a place in their server while the client starts.
 
 /** How many times, a second apart, the join service is asked to keep a place. */
 const RESERVATIONS = 10
@@ -13,8 +11,7 @@ const RESERVATION_GAP = 1000
 
 const PLAY_WITH_USER = "https://gamejoin.roblox.com/v2/play-with-user"
 
-// Only the client's user agent gets an answer, so they are made here, where a
-// rule can set it in Chrome.
+// Only the client's user agent gets an answer, which in Chrome only a rule here can set.
 
 if (IS_BACKGROUND_PAGE) {
 	const reserve = async (userId: number) => {

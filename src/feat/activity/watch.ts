@@ -29,10 +29,6 @@ import {
 } from "@/feat/activity/diff"
 import { CHECK_KINDS, mostOverdue, type CheckKind, type WatchChecks } from "@/feat/activity/schedule"
 
-// People you chose to watch, checked from the background: where they are,
-// whose friends they add and lose, and what changes on their profile. Roblox
-// only pushes your friends' presence, so for anyone else it is asked for.
-
 const PRESENCE_EVERY = 2 * 60e3
 // Names and avatars of everyone at once, in two requests.
 const QUICK_EVERY = 5 * 60e3
@@ -42,8 +38,7 @@ const REFRESH_OLDER = 10 * 60e3
 const REFRESH_FAVORITES_OLDER = 60 * 60e3
 const CHECKS_PER_TICK = 3
 
-// Followers lists longer than this are only checked for new followers at the
-// top, as reading a large account's whole list every few hours is too much.
+// Longer followers lists only have their top checked; reading them whole is too much.
 const FULL_FOLLOW_LIST = 1000
 
 const wearingOf = (userId: number): Promise<number[] | null> =>
@@ -51,7 +46,7 @@ const wearingOf = (userId: number): Promise<number[] | null> =>
 		Array.isArray(json?.assetIds) ? json.assetIds : null,
 	)
 
-/** Item names, from the catalog, which wants a token it hands out on the first refusal. */
+/** The catalog wants a CSRF token it hands out on the first refusal. */
 const itemNames = async (assetIds: number[]): Promise<Map<number, string>> => {
 	const names = new Map<number, string>()
 
@@ -108,7 +103,6 @@ const profileOf = async (userId: number): Promise<ProfileSnapshot | null> => {
 	}
 }
 
-/** Logs what differs between two looks at a profile, one event per change. */
 const compareProfile = async (userId: number, before: ProfileSnapshot, after: ProfileSnapshot) => {
 	const worn = wearingDiff(before, after)
 	const names = worn ? await itemNames([...worn.added, ...worn.removed]) : undefined
@@ -125,8 +119,7 @@ const checkProfile = async (userId: number) => {
 
 	const before = await getState<ProfileSnapshot>(`profile:${userId}`)
 
-	// What they wear is read when the avatar looks different, and once to
-	// start from, rather than on every check.
+	// What they wear is read only when the avatar looks different, and once to start from.
 	const avatarChanged =
 		!before?.avatar || (after.avatar && avatarHash(before.avatar) !== avatarHash(after.avatar))
 	const wearing = (avatarChanged ? await wearingOf(userId) : null) ?? before?.wearing
@@ -135,8 +128,7 @@ const checkProfile = async (userId: number) => {
 		after.wearing = wearing
 	}
 
-	// An avatar that failed to render keeps the last one, so it is not seen
-	// as changed twice.
+	// An avatar that failed to render keeps the last one, so it isn't seen as changed twice.
 	await setState(`profile:${userId}`, { ...after, avatar: after.avatar ?? before?.avatar ?? null })
 
 	if (before) {
@@ -144,10 +136,7 @@ const checkProfile = async (userId: number) => {
 	}
 }
 
-/**
- * Who of these has a new name, display name or avatar, from two requests for
- * everyone, so their full profile is looked at within minutes rather than hours.
- */
+/** Cheap check so a changed profile is looked at within minutes rather than hours. */
 const quickCheck = async (userIds: number[]): Promise<number[]> => {
 	const changed = new Set<number>()
 
@@ -191,12 +180,7 @@ interface BadgeSnapshot {
 	checkedAt: number
 }
 
-/**
- * Logs badges earned since the last look, at the time each was awarded. The
- * newest hundred are compared, and only those awarded after the last look
- * count, so a badge someone deletes, which lets an older one into the
- * hundred, does not read as new. A hidden inventory lists none and is skipped.
- */
+/** Only awards after the last look count: a deleted badge lets an older one into the 100. */
 const checkBadges = async (userId: number) => {
 	const list = await getJson(`https://badges.roblox.com/v1/users/${userId}/badges?limit=100&sortOrder=Desc`)
 
@@ -268,7 +252,6 @@ const checkBadges = async (userId: number) => {
 	announceChange([userId])
 }
 
-/** Logs profile changes, one event each, at once. */
 const logChanges = async (
 	userId: number,
 	changes: Array<Pick<ActivityEvent, "field" | "before" | "after" | "items">>,
@@ -289,8 +272,7 @@ const logChanges = async (
 	announceChange([userId])
 }
 
-// The catalog types the profile's favorites list offers, places aside as
-// games are read on their own.
+// Catalog types the profile's favorites list offers; places are read as games instead.
 const FAVORITE_TYPES = [8, 24, 3, 13, 18, 19, 17, 40, 10, 12, 38, 11, 2]
 
 interface FavoriteEntry {
@@ -304,11 +286,7 @@ interface FavoritesSnapshot {
 	items: Record<string, Record<string, FavoriteEntry>>
 }
 
-/**
- * Logs games and catalog items favorited and unfavorited. A list that fails to
- * load keeps what was seen before, so a bad request never reads as everything
- * being unfavorited.
- */
+/** A list that fails to load keeps what was seen, so it never reads as all unfavorited. */
 const checkFavorites = async (userId: number) => {
 	const before = await getState<FavoritesSnapshot>(`favorites:${userId}`)
 	const after: FavoritesSnapshot = { games: before?.games ?? {}, items: { ...before?.items } }
@@ -392,7 +370,6 @@ const followList = (userId: number, list: "followers" | "followings", maxPages: 
 		{ maxPages },
 	).then((items) => items?.map((item: any) => item.id).filter((id: number) => id > 0) ?? null)
 
-/** Logs people who followed and unfollowed, and how the counts changed. */
 const checkFollows = async (userId: number) => {
 	const [followersCount, followingsCount] = await Promise.all([
 		getJson(`https://friends.roblox.com/v1/users/${userId}/followers/count`),
@@ -495,8 +472,7 @@ const CHECKS: Record<CheckKind, (userId: number) => Promise<void>> = {
 	follows: checkFollows,
 }
 
-// One tick a minute does the few checks most overdue, so a dozen watched
-// people never means a dozen requests at once.
+// Each tick does the few most overdue checks, so a dozen people never means a dozen requests.
 let lastPresence = 0
 let lastQuick = 0
 let ownUserId: number | null = null
@@ -518,7 +494,6 @@ const exclusive = (run: () => Promise<void>) =>
 		}
 	}))
 
-// More watched people than one request may ask about are asked in batches.
 const askPresence = async (ids: number[]) => recordPresences(await getPresences(ids))
 
 const tick = async () => {
@@ -537,8 +512,7 @@ const tick = async () => {
 		if (presenceOf.length && Date.now() - lastPresence >= PRESENCE_EVERY) {
 			lastPresence = Date.now()
 
-			// Friends' presence comes live while the connection is up, so only
-			// the rest are asked for. Without it, everyone is.
+			// Friends' presence comes live while connected, so only the rest are asked for.
 			const friends = new Set(
 				(isLive() && ownUserId && (await getState<number[]>(`friends:${ownUserId}`))) || [],
 			)
@@ -587,7 +561,6 @@ const tick = async () => {
 
 const lastRefresh = new Map<number, number>()
 
-/** Brings someone's checks up to date, for when their profile or activity is open. */
 const refresh = async (userId: number) => {
 	if (!SETTINGS.get("profile.lastSeen") || !listIds("watched").includes(userId)) {
 		return
@@ -618,16 +591,13 @@ const refresh = async (userId: number) => {
 	})
 }
 
-// Checks asked for by hand: each person or thing once a minute at most, and
-// everything once every ten minutes, with a pause between checks so a long
-// list is spread out rather than sent at once.
+// Checks asked for by hand, paused between so a long list is spread out.
 const FORCE_EACH = 60e3
 const FORCE_ALL = 10 * 60e3
 const FORCE_PAUSE = 1500
 const lastForced = new Map<string, number>()
 let forcingAll = false
 
-/** Where "check all" has got to, which the activity panel shows. */
 const PROGRESS_KEY = "activityForceProgress"
 
 const pause = () => delay(FORCE_PAUSE)
@@ -635,7 +605,6 @@ const pause = () => delay(FORCE_PAUSE)
 const saveProgress = (value: object) =>
 	new Promise<void>((resolve) => chrome.storage.local.set({ [PROGRESS_KEY]: value }, () => resolve()))
 
-/** Every check for one person, or just your followers for yourself. */
 const forceUser = (userId: number) =>
 	exclusive(async () => {
 		await askPresence([userId])
@@ -677,10 +646,7 @@ const forceAll = async () => {
 	}
 }
 
-/**
- * Runs checks now. One person or thing answers once it is checked; everything
- * answers as soon as it starts, and reports how far it has got in storage.
- */
+/** "all" answers as soon as it starts and reports progress in storage; others once done. */
 const forceCheck = async (target: ForceTarget) => {
 	if (!SETTINGS.get("profile.lastSeen")) {
 		return { ok: false, reason: "off" }
@@ -723,7 +689,6 @@ export const startWatching = (): void => {
 		respond(await forceCheck(target).catch(() => ({ ok: false })))
 	})
 
-	/** When each of someone's checks last ran, for the dialogs to say. */
 	contentScript.listen("activityChecks", async (userId, respond) => {
 		const checks = (await getState<WatchChecks>("watchChecks"))?.[userId] ?? {}
 		const watched = listIds("watched").includes(userId)

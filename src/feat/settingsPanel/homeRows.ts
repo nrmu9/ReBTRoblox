@@ -7,12 +7,6 @@ import { btrLocalStorage } from "@/core/storage"
 import { applyRowOrder, parseRowOrder } from "@/feat/homeOrder"
 import { eyeButton, gripIcon, sortable } from "@/feat/settingsPanel/navigation"
 
-// The row switches on the Home page.
-
-// Home rows, listed as Home has shown them, in the order Home will show them.
-// They are dragged into place like the bars on the Navigation page, and shown
-// or hidden with their eye. The order is kept in home.rowOrder and the hidden
-// ones in home.hiddenRows, both as topic ids.
 export const addHomeRows = (modal: SettingsModalState, { settingsDone }: Rows) => {
 	const placeholder = modal.settingsDiv.$req(".btr-settings-home-rows")
 	const card = html`<div class="btr-setting-card btr-home-rows">
@@ -123,8 +117,6 @@ export const addHomeRows = (modal: SettingsModalState, { settingsDone }: Rows) =
 	settingsDone["home.rowOrder"] = true
 }
 
-// Home's other sections, such as the friends strip and event banners, a switch
-// for each kind seen, kept in home.hiddenSections.
 export const addHomeSections = (modal: SettingsModalState, { nextId, settingsDone }: Rows) => {
 	const placeholder = modal.settingsDiv.$req(".btr-settings-home-sections")
 	const card = html`<div class="btr-setting-card"></div>`

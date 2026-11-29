@@ -2,28 +2,21 @@ import { html } from "@/core/html"
 import { clockFormat } from "@/feat/clock"
 import { nextDay, startOfDay } from "@/feat/activity/shared"
 
-// Charts for the activity dialogs, drawn as SVG: a line of one count over time
-// that can also be read per day, plain per day bars, and a week of hours as a
-// grid. Each finds the nearest value under the pointer or arrow keys, and has a
-// table and a CSV of the same values.
-
 export interface ChartPoint {
 	at: number
 	value: number
 }
 
-/** Something that happened at a moment, like a game update, shown on the time axis. */
 export interface ChartMarker {
 	at: number
 	label: string
 }
 
-/** Writes an axis tick, with more decimals when asked so ticks close together differ. */
+/** Decimals are asked for so ticks close together still differ. */
 export type AxisFormat = (value: number, decimals?: number) => string
 
 export interface ChartOptions {
 	format?: (value: number) => string
-	/** The axis ticks, which are compacted numbers unless said otherwise. */
 	axis?: AxisFormat
 	markers?: ChartMarker[]
 	/** Holds each value until the next, for counts only known when they change. */
@@ -57,7 +50,7 @@ const svg = <K extends keyof SVGElementTagNameMap>(tag: K, attrs: Record<string,
 	return element
 }
 
-/** 1,234,567 as 1.2M, for axes where width matters, with more decimals when asked. */
+/** 1,234,567 as 1.2M. */
 export const compactNumber = (value: number, decimals?: number): string => {
 	const abs = Math.abs(value)
 	const unit = abs >= 1e9 ? [1e9, "B"] : abs >= 1e6 ? [1e6, "M"] : abs >= 1e3 ? [1e3, "K"] : null
@@ -70,10 +63,7 @@ export const compactNumber = (value: number, decimals?: number): string => {
 	return `${Number(scaled.toFixed(decimals ?? (Math.abs(scaled) < 10 ? 1 : 0)))}${unit[1]}`
 }
 
-/**
- * Tick labels that tell the ticks apart: a narrow range of big counts, like
- * visits, would otherwise label every tick 45B.
- */
+/** A narrow range of big counts, like visits, would otherwise label every tick 45B. */
 const tickLabels = (ticks: number[], axis: AxisFormat = compactNumber) => {
 	for (let decimals = 0; decimals <= 4; decimals++) {
 		const labels = ticks.map((tick) => axis(tick, decimals || undefined))
@@ -86,7 +76,6 @@ const tickLabels = (ticks: number[], axis: AxisFormat = compactNumber) => {
 	return ticks.map((tick) => tick.toLocaleString("en-US"))
 }
 
-/** Round tick steps that cover min to max in about four steps. */
 const niceTicks = (min: number, max: number) => {
 	if (min === max) {
 		min = min > 0 ? Math.max(0, min - 1) : min - 1
@@ -107,10 +96,6 @@ const niceTicks = (min: number, max: number) => {
 	return ticks
 }
 
-/**
- * Fewer points for a long history, so a year draws as fast as a day: each the
- * average of its slice of time, or for a step chart the value it ended on.
- */
 const downsample = (points: ChartPoint[], step: boolean): ChartPoint[] => {
 	if (points.length <= MAX_POINTS) {
 		return points
@@ -137,7 +122,6 @@ const downsample = (points: ChartPoint[], step: boolean): ChartPoint[] => {
 	)
 }
 
-/** Runs of points with no gap much longer than the usual spacing. */
 const runs = (points: ChartPoint[]) => {
 	const gaps = points.slice(1).map((point, i) => point.at - points[i].at)
 	const usual = gaps.toSorted((a, b) => a - b)[Math.floor(gaps.length / 2)] ?? 0
@@ -160,10 +144,6 @@ const timeLabel = (at: number, span: number) =>
 const fullTime = (at: number) => new Date(at).$format(`MMM D, YYYY, ${clockFormat()}`)
 const fullDay = (at: number) => new Date(at).$format("DDD, MMM D, YYYY")
 
-/**
- * A value per day: what it gained since the day before it with samples, or
- * the highest it reached that day.
- */
 const perDay = (points: ChartPoint[], mode: "gain" | "peak"): ChartBar[] => {
 	const days = new Map<number, ChartPoint[]>()
 
@@ -221,7 +201,6 @@ const csvOf = (header: [string, string], rows: Array<[string, string | number]>)
 		.map((row) => row.map((cell) => `"${String(cell).replaceAll('"', '""')}"`).join(","))
 		.join("\r\n")
 
-/** A button that saves the chart's values, named after it. */
 const csvLink = (label: string, rows: () => string) => {
 	const link = html<HTMLButtonElement>`<button type="button" class="btr-chart-tool" title="Download as CSV">
 		CSV
@@ -259,7 +238,6 @@ const figureOf = (label: string, valueHeader: string) =>
 		</div>
 	</figure>`
 
-/** A button that swaps the plot for its table, which scrolls in a box the plot's size. */
 const tableSwitch = (figure: HTMLElement) => {
 	const plot = figure.$req(".btr-chart-plot")
 	const box = figure.$req(".btr-chart-tablebox")
@@ -277,7 +255,6 @@ const tableSwitch = (figure: HTMLElement) => {
 	return button
 }
 
-/** A difference as +1,234 or -56, with nothing for none. */
 const changeText = (change: number, format: (value: number) => string) =>
 	change > 0 ? `+${format(change)}` : change < 0 ? `-${format(-change)}` : ""
 
@@ -289,11 +266,6 @@ interface Hover {
 	notes: string[]
 }
 
-/**
- * The parts every time chart shares: gridlines and both axes, a crosshair and
- * tooltip over the item nearest the pointer, arrow keys, and dragging across
- * the plot to pick a stretch of time.
- */
 const frame = (
 	plot: HTMLElement,
 	options: {
@@ -482,7 +454,6 @@ const frame = (
 	return { marks, x, y, low, high, innerHeight, innerWidth }
 }
 
-/** Markers that fall after `from` and up to `to`, as tooltip lines. */
 const notesBetween = (markers: ChartMarker[], from: number, to: number) =>
 	markers
 		.filter((marker) => marker.at > from && marker.at <= to)
@@ -588,8 +559,7 @@ const drawBars = (
 	const values = bars.map((bar) => bar.value)
 	const ticks = niceTicks(Math.min(0, ...values), Math.max(0, ...values))
 
-	// Each bar sits in the middle of its day, so the axis runs half a day past
-	// the first and last.
+	// Each bar sits mid-day, so the axis runs half a day past the first and last.
 	const first = bars[0].at
 	const last = nextDay(bars.at(-1)!.at)
 	const innerWidth = width - MARGIN.left - MARGIN.right
@@ -657,7 +627,6 @@ const segmented = (choices: Array<[string, string]>, value: string, onChange: (v
 	return group
 }
 
-/** A chart of `points`, oldest first, labelled `label`. */
 export const lineChart = (
 	label: string,
 	allPoints: ChartPoint[],
@@ -684,7 +653,6 @@ export const lineChart = (
 		Reset zoom
 	</button>`
 
-	/** The points inside the chosen stretch, with the value a step chart carried into it. */
 	const visible = () => {
 		const inside = allPoints.filter((point) => point.at >= state.from && point.at <= state.to)
 
@@ -762,7 +730,6 @@ export const lineChart = (
 		changeHeader.hidden = false
 		rows = points.toReversed().map((point) => [new Date(point.at).toISOString(), point.value])
 
-		// Newest first, each with how far it moved from the one before it.
 		points.toReversed().forEach((point, i, newest) => {
 			const older = newest[i + 1]
 			const change = older ? changeText(point.value - older.value, format) : ""
@@ -805,7 +772,6 @@ export const lineChart = (
 	return figure
 }
 
-/** Bars of a value per day, oldest first. */
 export const barChart = (
 	label: string,
 	bars: ChartBar[],
@@ -852,10 +818,7 @@ export const barChart = (
 const HEAT_STEPS = 5
 const CELL_HEIGHT = 18
 
-/**
- * A week as rows of days and columns of hours, each cell as dark as its value
- * against the busiest one. `cells[day][hour]` starts the week on Monday.
- */
+/** `cells[day][hour]`, with the week starting on Monday. */
 export const weekHeatmap = (
 	label: string,
 	cells: number[][],

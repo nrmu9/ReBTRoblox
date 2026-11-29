@@ -5,10 +5,6 @@ import { injectScript } from "@/core/messaging"
 import { isFlag, isId, isRecord, isText } from "@/core/pageInput"
 import { RobloxApi } from "@/rbx/RobloxApi"
 
-// The Adjust panel in the avatar editor: moves, turns and sizes the worn hats
-// and other accessories within the limits Roblox sets, as its app does. The
-// page script saves each change through the editor itself.
-
 interface Vector {
 	X: number
 	Y: number
@@ -40,7 +36,6 @@ const isMeta = (value: unknown): value is Meta =>
 	isVector(value.scale) &&
 	typeof value.version === "number"
 
-/** What the page world says is worn, keeping only items of the right shape. */
 const wornList = (list: unknown): Worn[] =>
 	Array.isArray(list)
 		? list
@@ -112,11 +107,7 @@ const getBounds = () => (rulesPromise ??= RobloxApi.avatar.getAvatarRules().then
 
 const EASE = "cubic-bezier(0.2, 0, 0, 1)"
 
-/**
- * Opens and closes a section by sliding its content, in every browser. CSS can
- * only animate to height: auto where interpolate-size is supported, which
- * Firefox isn't. The arrow follows the expanded class, which changes at once.
- */
+/** Slid by script: Firefox lacks interpolate-size, so CSS can't animate to height: auto. */
 const slideOpen = (item: HTMLDetailsElement) => {
 	const panel = item.$req(".btr-adjust-panel")
 	let running: Animation | null = null
@@ -326,7 +317,6 @@ const openPanel = (list: Worn[]) => {
 export const initAdjustAccessories = () => {
 	injectScript.listen("adjustOpen", (list) => openPanel(wornList(list)))
 
-	// Worn items changed in the editor while the panel is open.
 	injectScript.listen("adjustWorn", (list) => {
 		lastList = wornList(list)
 

@@ -10,9 +10,6 @@ import { gameSubject, groupSubject, type ActivityEvent } from "@/feat/activity/s
 import { clockFormat } from "@/feat/clock"
 import { SETTINGS } from "@/feat/settings"
 
-// A tracked game's or community's activity over the page: its counts drawn
-// over time, and a log of its updates, shouts and new games.
-
 export type TrackedKind = "game" | "group"
 
 export const isTracked = (kind: TrackedKind, id: number): boolean => onList(kind, id)
@@ -30,7 +27,7 @@ const pointsOf = (samples: ActivityEvent[], field: string): ChartPoint[] =>
 		.map((sample) => ({ at: sample.at, value: Number(sample.after) }))
 		.toReversed()
 
-/** Likes as a share of all votes, from the samples taken together. */
+/** Likes as a share of all votes. */
 const ratingOf = (samples: ActivityEvent[]): ChartPoint[] => {
 	const dislikes = new Map<number, number>()
 
@@ -297,10 +294,7 @@ const renderLog = async (
 	})
 }
 
-/**
- * The page a tracked dialog's name links to. A game page needs its place,
- * which only some openers know, and there is no link on the page itself.
- */
+/** A game page needs its place, which only some openers know. */
 const trackedHref = (kind: TrackedKind, id: number, href: string | undefined) => {
 	const path = location.pathname.toLowerCase()
 	if (kind === "group" && /^\/(communities|groups)\/(\d+)(\/|$)/.exec(path)?.[2] === String(id)) {
@@ -309,7 +303,7 @@ const trackedHref = (kind: TrackedKind, id: number, href: string | undefined) =>
 	return href ?? (kind === "group" ? `/communities/${id}` : undefined)
 }
 
-/** A tracked game's or community's activity, by universe or community id. */
+/** By universe or community id. */
 export const openTracked = (kind: TrackedKind, id: number, name: string, href?: string): void => {
 	const subject = kind === "game" ? gameSubject(id) : groupSubject(id)
 	const overviewState = { period: "7" }

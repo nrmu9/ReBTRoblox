@@ -22,15 +22,7 @@ import {
 } from "@/feat/spending/ui"
 import type { ScanStatus } from "@/feat/spending/data"
 
-// Spending Breakdown under the transactions page's summary: a timeline of the
-// Robux you spent, by month or by year, and what went to each creator and
-// each experience, all from the shared transaction scan. Clicking a month or
-// year shows only that time in the lists, and View purchases lists what you
-// bought from one of them.
-
-/** Rows each list shows at first, and adds with each Show more. */
 const LIST_STEP = 5
-/** Purchases a View purchases dialog shows at first, and adds with each Show more. */
 const PURCHASE_STEP = 50
 
 type Mode = "month" | "year"
@@ -47,8 +39,6 @@ interface State {
 
 const compact = new Intl.NumberFormat(undefined, { notation: "compact", maximumFractionDigits: 1 })
 
-// Thumbnails
-
 const thumbnails = new Map<string, string>()
 
 const THUMBNAIL_URLS = {
@@ -62,12 +52,10 @@ const THUMBNAIL_URLS = {
 
 type ThumbnailKind = keyof typeof THUMBNAIL_URLS
 
-// Roblox answers Pending for a thumbnail it is still making; those are asked
-// for again a few times, a little later each.
+// Roblox answers Pending for a thumbnail it is still making, so those are retried.
 const THUMBNAIL_TRIES = 3
 const THUMBNAIL_RETRY = 1500
 
-/** Fills in each image of `kind` in `images` keyed by target id, a batch request for the ones not known yet. */
 const loadThumbnails = async (kind: ThumbnailKind, images: Map<number, HTMLImageElement>) => {
 	const show = () => {
 		for (const [id, image] of images) {
@@ -109,8 +97,6 @@ const loadThumbnails = async (kind: ThumbnailKind, images: Map<number, HTMLImage
 	}
 }
 
-// Links
-
 const groupLink = (entry: GroupTotal, isCreator: boolean) =>
 	isCreator
 		? entry.type === "Group"
@@ -135,8 +121,6 @@ const nameLink = (name: string, url: string | null, className: string) =>
 	url
 		? html`<a class="${className} text-link" href="${url}">${name}</a>`
 		: html`<span class="${className}">${name}</span>`
-
-// View purchases
 
 const openPurchases = async (state: State, entry: GroupTotal, isCreator: boolean) => {
 	const range = state.selected ? periodRange(state.selected) : null
@@ -204,8 +188,6 @@ const openPurchases = async (state: State, entry: GroupTotal, isCreator: boolean
 	dialog.body.replaceChildren(summary, list, more)
 }
 
-// The section
-
 const sectionMarkup = () =>
 	html`<div class="btr-spending">
 		<div class="btr-spending-head">
@@ -235,7 +217,6 @@ const sectionMarkup = () =>
 		<div class="btr-spending-lists"></div>
 	</div>`
 
-/** One bar of the chart, a month or a year. */
 const bar = (
 	period: string,
 	label: string,
@@ -305,7 +286,6 @@ const renderChart = (root: HTMLElement, state: State) => {
 	chart.dataset.mode = state.mode
 }
 
-/** One list, By creator or By experience, as a table like the summary's. */
 const listTable = (state: State, title: string, entries: GroupTotal[], isCreator: boolean) => {
 	const table = html`<div class="btr-spending-list">
 		<table class="table btr-spending-table">
@@ -374,11 +354,7 @@ const listTable = (state: State, title: string, entries: GroupTotal[], isCreator
 	return table
 }
 
-/**
- * Adds the breakdown under the summary table, until `signal` aborts. Roblox
- * draws the summary again when the filters change, and the breakdown keeps
- * what was picked across that.
- */
+/** Roblox redraws the summary when filters change; the breakdown keeps what was picked. */
 export const initSpendingBreakdown = (userId: number, signal: AbortSignal): void => {
 	const state: State = {
 		userId,

@@ -1,10 +1,5 @@
 "use strict"
 
-// Runs the unit tests in test/unit with Node's own test runner. Each test is
-// bundled first, so it can import from src through the @ alias like the
-// extension does, with the few extension globals the code reads at load
-// stubbed in by test/unit/setup.js.
-
 const esbuild = require("esbuild")
 const fs = require("node:fs")
 const os = require("node:os")

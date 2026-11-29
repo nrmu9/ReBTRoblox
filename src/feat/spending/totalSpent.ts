@@ -16,16 +16,9 @@ import {
 	type Dialog,
 } from "@/feat/spending/ui"
 
-// Total Spent on the transactions page: a button beside the filters opening
-// what you have spent on your account all told, in Robux from your purchases,
-// and in money from the Robux you bought and your Premium months, priced as
-// Roblox's Buy Robux page prices them today. It reads the shared transaction
-// scan, so it opens at once and fills in as the scan goes.
-
 const PRICES_KEY = "spendingPrices"
 const PRICES_FOR = 24 * 60 * 60e3
 
-/** Today's Robux and Premium prices in your currency, kept for a day. */
 const getPrices = async (): Promise<RobuxPrices | null> => {
 	const cached = btrLocalStorage.getItem(PRICES_KEY)
 
@@ -43,7 +36,6 @@ const getPrices = async (): Promise<RobuxPrices | null> => {
 	return prices
 }
 
-/** A label and amount row, as in the transactions page's summary table. */
 const row = (label: string, detail: string, amount: Node | string) => {
 	const item = html`<li class="btr-spend-row">
 		<span class="btr-spend-row-label text-body-medium">${label}</span>
@@ -173,7 +165,6 @@ const openTotalSpent = (userId: number) => {
 	onScanChange(userId, () => void load(), controller.signal)
 }
 
-/** Adds the Total Spent button beside the transaction filters, until `signal` aborts. */
 export const initTotalSpent = (userId: number, signal: AbortSignal): void => {
 	watch(
 		"#transactions-web-app .dropdown-container.container-header",

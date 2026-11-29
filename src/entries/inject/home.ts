@@ -5,13 +5,7 @@ import { contentScript } from "@/entries/inject/messaging"
 import { reactHook } from "@/entries/inject/react"
 import { applyRowOrder, parseRowOrder } from "@/feat/homeOrder"
 
-// Injected functions for Home and the game lists: friends, rows and the game filter.
-
-/**
- * Whether a game stays in a list: sponsored ones go with Hide Sponsored,
- * disliked ones with Hide Disliked. Null when neither is on. Read per
- * response, so changes apply on the next load without a reload of this.
- */
+/** Read per response, so setting changes apply on the next load. */
 export const gameFilter = (): ((game: any) => boolean) | null => {
 	const hideSponsored = !!settings.general?.hideSponsored
 	let disliked = new Set<string>()
@@ -45,7 +39,7 @@ export const homeFunctions = {
 
 				const result = target.apply(thisArg, args)
 
-				// if MustHideConnect is enabled, communicate that to profile code somehow
+				// MustHideConnections is on: mark it for the profile code.
 				if (reactHook.renderTarget?.state?.[4]?.[0] === false) {
 					const noFriendsLabel = reactHook.querySelector(result, ".friends-carousel-0-friends")
 
@@ -232,7 +226,6 @@ export const homeFunctions = {
 			)
 		}
 	},
-	// The same filter on Charts and search, which list games their own way.
 	filterGames: () => {
 		hijackXHR((request: any) => {
 			const charts = /^https:\/\/apis\.roblox\.com\/explore-api\/v1\/get-sort/i.test(request.url)
@@ -268,8 +261,6 @@ export const homeFunctions = {
 			})
 		})
 	},
-	// Reports the rows Home loads, so the settings can list them, and drops
-	// the hidden ones from the response before Roblox renders any of it.
 	// Rows are matched by topic id, which unlike the title is not translated.
 	homeRows: () => {
 		hijackXHR((request: any) => {

@@ -1,19 +1,13 @@
 import { btrLocalStorage } from "@/core/storage"
 import { delay } from "@/core/util"
 
-// Our private game and pass pages are drawn where Roblox shows its error page,
-// which has none of the stylesheets of a game page or an item page. Rather than
-// copy those, the pages put Roblox's own in: read off a real page of that kind
-// as you pass by one, or off one fetched, at most once a day. So they look the
-// way Roblox's pages look today, in either theme.
+// Roblox's error page lacks a game or item page's stylesheets, so they're borrowed from one.
 
-/** The kinds of Roblox page whose stylesheets we borrow. */
 export type PageKind = "game" | "item"
 
 const STYLES_KEY = (kind: PageKind) => `privateGames.styles.${kind}`
 const STYLES_TTL = 24 * 60 * 60e3
 
-/** How long a page waits for the stylesheets before drawing anyway. */
 const STYLES_WAIT = 3e3
 
 /** Only Roblox's own stylesheets, as anything on the page could write the list. */
@@ -32,7 +26,6 @@ const stylesheetsOf = (doc: Document): string[] => {
 	return hrefs
 }
 
-/** Keeps the stylesheets of a page of this kind, this one or one fetched. */
 export const rememberPageStyles = (kind: PageKind, doc: Document = document): string[] => {
 	const hrefs = stylesheetsOf(doc)
 
@@ -70,10 +63,6 @@ const loaded = (link: HTMLLinkElement) =>
 		link.addEventListener("error", () => resolve(), { once: true })
 	})
 
-/**
- * Puts a kind of page's stylesheets on this page, and waits a little for them.
- * `source` names a page of that kind to read them off, if none are remembered.
- */
 export const applyPageStyles = async (
 	kind: PageKind,
 	source: () => Promise<string | null>,

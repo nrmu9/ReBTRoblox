@@ -11,8 +11,6 @@ div.page-content {
 	max-width: 1000px;
 }
 
-/* Main container */
-
 body .btr-game-main-container {
 	padding: 12px;
 	margin-top: 12px;
@@ -56,8 +54,6 @@ body .btr-game-main-container {
 	display: none;
 }
 
-/* Badges */
-
 html body .btr-badges-container {
 	margin-bottom: 18px;
 }
@@ -65,7 +61,7 @@ html body .btr-badges-container {
 html body .btr-badges-container .badge-row {
 	/* Badge height + 10px */
 	min-height: 110px;
-	max-height: unset; /* Regular height */
+	max-height: unset;
 	height: auto;
 }
 
@@ -180,8 +176,6 @@ html body .btr-badges-container .badge-row.btr-notowned {
 	opacity: 0.5;
 }
 
-/* Universe Box */
-
 html body .btr-universe-box {
 	height: 56px;
 	margin: 12px 0 0;
@@ -192,8 +186,6 @@ html body .btr-universe-box {
 	float: right;
 	margin-top: -5px;
 }
-
-/* Servers */
 
 .btr-gamedetails .server-list-section#rbx-private-running-games .card-list > li:not(:first-child) {
 	border-top: 1px solid #bdbebe;
@@ -221,10 +213,10 @@ html body .btr-universe-box {
 }
 
 .btr-gamedetails .server-list-section:not(#rbx-private-running-games) .card-list .card-item {
-	min-height: unset; /* we do scaling on the grid level now, no need for this */
+	min-height: unset;
 	width: 100%;
 
-	row-gap: 12px; /* looked a bit bad with no gap at all */
+	row-gap: 12px;
 }
 
 .btr-gamedetails .server-player-count-gauge {
@@ -236,8 +228,6 @@ html body .btr-universe-box {
 	margin: 0;
 }
 
-/* VIP Servers */
-
 .btr-gamedetails .rbx-private-server-details {
 	padding-top: 8px;
 }
@@ -245,8 +235,6 @@ html body .btr-universe-box {
 .btr-gamedetails .rbx-private-server-details .owner-avatar {
 	display: none !important;
 }
-
-/* Developer Store */
 
 #store .store-cards {
 	/* Fix stuff breaking when price or robuxtocash wraps to next line */
@@ -266,8 +254,6 @@ html body .btr-universe-box {
 	border-top-color: #656668;
 }
 
-/* Other */
-
 .btr-gamedetails .section-content-off {
 	background: transparent !important;
 }
@@ -280,8 +266,6 @@ html body .btr-universe-box {
 .btr-gamedetails #my-recommended-games .hlist {
 	text-align: center;
 }
-
-/* Server tools */
 
 .btr-join-smallest {
 	margin-left: 8px;
@@ -302,8 +286,6 @@ html body .btr-universe-box {
 .btr-copy-server-link {
 	margin-top: 4px;
 }
-
-/* Server List Modifications */
 
 .btr-server-info {
 	display: flex;
@@ -340,7 +322,6 @@ html body .btr-universe-box {
 	word-break: break-all;
 }
 
-/* A friend's server ID stays covered until pointed at. */
 .btr-server-id-spoiler {
 	border-radius: 2px;
 	background: currentColor;
@@ -362,8 +343,6 @@ html body .btr-universe-box {
 .btr-server-full-join {
 	opacity: 0.6;
 }
-
-/* Pin Private Servers and Private Server Grid */
 
 .btr-private-servers > .btr-private-head {
 	order: -2;
@@ -408,8 +387,6 @@ html body .btr-universe-box {
 .btr-private-grid > .btr-private-pinned {
 	box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 30%, transparent);
 }
-
-/* All developer products and subplaces */
 
 .btr-store-header {
 	display: flex;

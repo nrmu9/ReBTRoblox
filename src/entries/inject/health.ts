@@ -1,6 +1,4 @@
-// Dev only: how often each hook has matched, keyed by the injected function
-// that installed it. dev/health.js reads this to find hooks that stopped
-// matching after Roblox changed a page. Production drops all of it.
+// Dev only: hook match counts, read by dev/health.js to spot hooks Roblox broke.
 export const health: Record<string, number> | null = __DEV__ ? ((globalThis as any).__btrHealth = {}) : null
 let healthOwner = ""
 

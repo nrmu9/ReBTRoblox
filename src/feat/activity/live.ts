@@ -10,22 +10,12 @@ import { recordPresences, setLiveSince } from "@/feat/activity/presence"
 import { SETTINGS } from "@/feat/settings"
 import { friendIdsOf, getPresences } from "@/rbx/requests"
 
-// Keeps the background on Roblox's realtime connection, the one its pages
-// open, so friends' presence is recorded the moment it changes whether or not
-// a Roblox tab is open. It is SignalR over a websocket, signed in with the
-// Roblox cookies like any other request to roblox.com.
-//
-// Chrome sends those cookies with a websocket only from a Roblox tab itself,
-// never from an extension, so Roblox turns this one away every time. There it
-// is not opened, and the open Roblox tabs pass on what their own connection
-// pushes instead.
+// Chrome won't send Roblox cookies on an extension's websocket, so MV3 relies on Roblox tabs.
 
 const ENDPOINT = "wss://realtime-signalr.roblox.com/userhub"
 const USE_SOCKET = !__MV3__
 
-// Pushes that only tell pages something changed, by the time it did. Roblox's
-// website reads neither, so what they carry is left alone and any message
-// counts.
+// Pushes that only signal a change; Roblox's site reads neither, so any message counts.
 const SIGNALS: Record<string, string> = {
 	AvatarAssetOwnershipNotifications: "assetOwnershipChangedAt",
 	VoiceNotifications: "voiceChangedAt",
@@ -33,8 +23,7 @@ const SIGNALS: Record<string, string> = {
 // SignalR's json protocol ends every message with this.
 const SEPARATOR = "\u001e"
 const PING_INTERVAL = 15e3
-// Roblox pings every 15 seconds too, so this long without a word means the
-// connection died without closing.
+// Roblox pings every 15 seconds too, so this much silence means the connection died.
 const SILENCE_LIMIT = 40e3
 
 let socket: WebSocket | null = null
@@ -52,10 +41,7 @@ const signedInAs = (): Promise<{ id?: number } | null> =>
 		.then((res) => (res.ok ? res.json() : null))
 		.catch(() => null)
 
-/**
- * Where everyone stands when the connection opens, as it only pushes changes:
- * friends who were already online, or changed while nothing was listening.
- */
+/** The connection only pushes changes, so where everyone stands is read on open. */
 const recordFriends = async () => {
 	const me = await signedInAs()
 
@@ -112,8 +98,7 @@ const onPresenceChanged = async (notifications: any[]) => {
 
 const onMessage = (message: any) => {
 	if (message.type === 1 && message.target === "subscriptionStatus") {
-		// Signed in and listening: fill in where everyone stands, then count
-		// everything after as seen live.
+		// Signed in and listening: fill in where everyone stands, then count the rest as live.
 		attempts = 0
 		recordFriends()
 			.catch((err) => console.warn("[btr] could not read friends' presence", err))
@@ -154,8 +139,7 @@ const scheduleReconnect = () => {
 		return
 	}
 
-	// Backs off to five minutes while signed out or offline, with some spread
-	// so a restarted browser does not reconnect on the same beat as Roblox's tabs.
+	// Jittered, so a restarted browser doesn't reconnect on the same beat as Roblox's tabs.
 	const delay = Math.min(2e3 * 2 ** attempts, 300e3) * (1 + Math.random() / 2)
 	attempts++
 	reconnectTimer = setTimeout(connect, delay)
@@ -170,8 +154,7 @@ const connect = async () => {
 
 	clearTimeout(reconnectTimer)
 
-	// Signed out, Roblox refuses the socket, and each refusal is an error in
-	// the console. So it waits until there is someone to sign in as.
+	// Signed out, Roblox refuses the socket with a console error, so wait for a sign-in.
 	connecting = true
 	const me = await signedInAs()
 	connecting = false
@@ -234,8 +217,7 @@ setInterval(() => {
 	}
 }, PING_INTERVAL)
 
-// Friendship changes a Roblox tab's own connection pushed, for when this
-// background has none of its own. With one, it already heard them.
+// Relayed from a Roblox tab's own connection, for when the background has none.
 contentScript.listen("friendshipLive", async (notifications) => {
 	if ((USE_SOCKET && socket) || !SETTINGS.get("profile.friendLog")) {
 		return

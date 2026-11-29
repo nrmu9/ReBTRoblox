@@ -5,8 +5,7 @@ import { IS_BACKGROUND_PAGE, IS_CHROME } from "@/core/env"
 import { backgroundScript, contentScript } from "@/core/messaging"
 import { RULE_IDS } from "@/core/netRules"
 
-// Firefox only. @types/chrome types browser as chrome now, which has no
-// contentScripts, so the part used here is declared rather than cast to any.
+// Firefox only; @types/chrome types browser as chrome, which has no contentScripts.
 interface FirefoxBrowser {
 	contentScripts: {
 		register(details: Record<string, unknown>): Promise<{ unregister(): void }>
@@ -54,8 +53,7 @@ export const SHARED_DATA = {
 				this.payloadScript = null
 			}
 
-			// Wherever content.js runs, so the settings are there first. Firefox
-			// gives the manifest's script paths back in its own form, not as written.
+			// Firefox gives the manifest's script paths back in its own form, not as written.
 			const entries = (chrome.runtime.getManifest().content_scripts ?? []).filter((entry) =>
 				entry.js?.some((file) => file.endsWith("js/content.js")),
 			)
@@ -140,8 +138,7 @@ export const SHARED_DATA = {
 			if (dataPayload instanceof Object) {
 				sessionStorage.removeItem("syncLoadError")
 			} else {
-				// Some browsers, Brave among them, block the request above. The
-				// background has the same data, so nothing is lost but a moment.
+				// Some browsers, Brave among them, block the request above; the background has the data.
 				sessionStorage.setItem("syncLoadError", String(syncLoadErrorCounter + 1))
 
 				dataPayload = await backgroundScript.ask("getSharedData")
@@ -162,8 +159,7 @@ export const SHARED_DATA = {
 	},
 }
 
-// Published so the registered payload script, which cannot see module scope,
-// can resolve payloadPromise once it defines SHARED_DATA_PAYLOAD.
+// Published for the registered payload script, which cannot see module scope.
 if (!IS_BACKGROUND_PAGE) {
 	window.ReBTRoblox = Object.assign(window.ReBTRoblox ?? {}, { SHARED_DATA })
 }

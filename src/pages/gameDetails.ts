@@ -39,9 +39,7 @@ import { addDevProducts } from "@/feat/game/devProducts"
 import { addPlaceVersion } from "@/feat/game/placeVersion"
 import { addSubplaces } from "@/feat/game/subplaces"
 
-// Roblox rounds the big numbers on this page: visits turn into "1.8M+" and the
-// like counts into "10K+". The votes already carry the real number in their
-// title attribute, visits take one games API call.
+// Votes carry the exact number in their title attribute; visits take one games API call.
 const exactText = (value: unknown) => {
 	const number = typeof value === "string" ? Number.parseInt(value, 10) : value
 	return typeof number === "number" && Number.isSafeInteger(number) ? formatNumber(number) : null
@@ -89,11 +87,7 @@ const showExactCounts = () => {
 
 const PUBLIC_SERVERS = "#rbx-public-running-games"
 
-/**
- * Remembers whether you disliked this game, for Hide Disliked Games on Home.
- * Read from the vote buttons, as there is no list of your votes to ask for,
- * and again whenever they change.
- */
+/** Read from the vote buttons, as there is no list of your votes to ask for. */
 const trackDislike = () => {
 	document.$watch("#voting-section", (section: HTMLElement) => {
 		const placeId = section.dataset.targetId
@@ -130,10 +124,8 @@ const trackDislike = () => {
 const lookUpLocation = (placeId: number, jobId: string): Promise<any> =>
 	new Promise((resolve) => getServerDetails(placeId, jobId, (details) => resolve(details.location ?? null)))
 
-/** How many servers Join Smallest may look up to find one in the chosen region. */
 const REGION_LOOKUPS = 10
 
-/** A button beside Refresh that joins the emptiest public server with room. */
 const addJoinSmallest = (placeId: number) => {
 	document.$watchAll(`${PUBLIC_SERVERS} .server-list-container-header`, (header: HTMLElement) => {
 		if (header.$find(".btr-join-smallest")) {
@@ -167,13 +159,11 @@ const addJoinSmallest = (placeId: number) => {
 				)
 				const json = await res.json()
 
-				// Fewest players first, then the best connection among those.
 				const candidates = ((json?.data ?? []) as any[])
 					.filter((server) => server.playing < server.maxPlayers)
 					.toSorted((a, b) => a.playing - b.playing || (a.ping ?? 999) - (b.ping ?? 999))
 
-				// With a region picked in the filter, the smallest server in it. Known
-				// regions are free; the rest take a lookup each, so only a few.
+				// Known regions are free; the rest take a lookup each, so only a few.
 				const region = document.querySelector<HTMLSelectElement>(
 					`${PUBLIC_SERVERS} .btr-region-filter select`,
 				)?.value
@@ -222,10 +212,7 @@ const addJoinSmallest = (placeId: number) => {
 	})
 }
 
-/**
- * A button on every server card that copies a link straight into that server,
- * for sending to someone. Roblox's start page takes the server's id.
- */
+/** Roblox's start page takes the server's id. */
 const addServerLinks = (placeId: number) => {
 	document.$watchAll("[data-btr-instance-id]", (join: HTMLElement) => {
 		const jobId = join.dataset.btrInstanceId
@@ -264,11 +251,7 @@ const addServerLinks = (placeId: number) => {
 	})
 }
 
-/**
- * A region menu beside Sort By, listing the regions of the servers on screen.
- * It reads the locations Server Info already looked up, so it asks Roblox for
- * nothing more.
- */
+/** Reads the locations Server Info already looked up, so it asks Roblox for nothing more. */
 const addRegionFilter = () => {
 	document.$watchAll(`${PUBLIC_SERVERS} .server-list-options`, (options: HTMLElement) => {
 		if (options.$find(".btr-region-filter")) {
@@ -345,8 +328,7 @@ const addRegionFilter = () => {
 
 		select.$on("change", apply)
 
-		// Roblox renders the list again on every page, sort and refresh, and the
-		// regions arrive one by one, so any change in the list runs this again.
+		// Roblox rerenders the list on every page, sort and refresh, and regions arrive one by one.
 		new MutationObserver((mutations) => {
 			if (mutations.some((mutation) => !group.contains(mutation.target) && mutation.target !== empty)) {
 				apply()
@@ -531,7 +513,6 @@ pageInit.gamedetails = () => {
 		document.body?.classList.remove("btr-gamedetails")
 	})
 
-	// The place's version, all its developer products and its subplaces.
 	let gameExtras: AbortController | null = null
 	onPageReset(() => gameExtras?.abort())
 	onPageLoad((placeIdString: string) => {
@@ -569,9 +550,7 @@ pageInit.gamedetails = () => {
 
 		document.$watch("body", (body: HTMLElement) => body.classList.add("btr-gamedetails"))
 
-		// The game's activity, where tracking it starts and stops, is in its
-		// ... menu. Only games you can edit come with one, so the rest get one
-		// made the way Roblox makes it.
+		// Only games you can edit come with a ... menu, so the rest get one made Roblox's way.
 		document.$watch("#game-detail-meta-data", (meta: HTMLElement) => {
 			const universeId = Number.parseInt(meta.dataset.universeId ?? "", 10)
 
@@ -829,7 +808,7 @@ pageInit.gamedetails = () => {
 							})
 
 						if (SETTINGS.get("gamedetails.showBadgeOwned")) {
-							// h3 since the badges list was rebuilt.
+							// The rebuilt badges list uses h3.
 							badges.$watch(
 								".container-header h2, .container-header h3",
 								(header: HTMLElement) => {
@@ -874,8 +853,7 @@ pageInit.gamedetails = () => {
 							)
 						}
 					})
-					// The rebuilt carousel has no attribute to turn autoplay off, so the
-					// first play is paused unless it came from using the carousel.
+					// The carousel can't turn autoplay off, so a first play not from using it is paused.
 					.$watch("#game-details-carousel-container", (carousel: HTMLElement) => {
 						if (SETTINGS.get("gamedetails.previewVideos") !== "paused") {
 							return
@@ -933,11 +911,8 @@ pageInit.gamedetails = () => {
 						return
 					}
 
-					// The dates are told apart by their values, as the labels are in the
-					// viewer's language. Created only shows when signed in, and comes
-					// just before Updated.
-					// Array.prototype.filter rather than a spread: Firefox content
-					// scripts can't iterate page DOM lists.
+					// Told apart by value, as labels are localized; Created (signed in only) precedes Updated.
+					// Array.prototype.filter, as Firefox content scripts can't iterate page DOM lists.
 					const dateStats = (lead: HTMLElement): HTMLElement[] =>
 						Array.prototype.filter.call(
 							(

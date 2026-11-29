@@ -1,9 +1,6 @@
 import { onSet, hijackFunction, util } from "@/entries/inject/hooks"
 import { healthKey, healthHit } from "@/entries/inject/health"
 
-// Hooks into React element creation, rendering and state, with a small selector syntax to
-// find elements by.
-
 export const reactHook: Record<string, any> = {
 	cachedSelectors: {},
 	constructorProxies: new WeakMap(),
@@ -12,17 +9,11 @@ export const reactHook: Record<string, any> = {
 	globalHijackState: [],
 	renderTarget: null as any,
 	readyCallbacks: [] as ((React: any) => void)[],
-	// Set on Roblox's Next.js pages, whose HTML comes from the server and is
-	// hydrated: React expects the first render to match it exactly.
+	// Next.js pages are server-rendered then hydrated: the first render must match.
 	hydrates: false,
 	AfterHydration: null as any,
 
-	/**
-	 * Runs `fn` with the page's React as soon as it has loaded, or now if it has.
-	 * Hooks that need React itself use this rather than trapping window.React a
-	 * second time, which broke the hooks that trap module definitions, such as
-	 * Remove Accessory Limits.
-	 */
+	/** Use this, not a second window.React trap, which broke Remove Accessory Limits. */
 	whenReady(fn: (React: any) => void) {
 		if (this.React) {
 			fn(this.React)
@@ -501,21 +492,12 @@ export const reactHook: Record<string, any> = {
 		return elem?.btrIsWrapped ? elem[0] : elem
 	},
 
-	/**
-	 * Whether a feature may change a component's props as it renders. Not on a
-	 * hydrated page: React only knows hydration is over per part of the page,
-	 * and a changed prop in a part still hydrating throws the page away (418).
-	 */
+	/** Not on hydrated pages: a prop changed in a part still hydrating throws it away (418). */
 	canChangeProps() {
 		return !this.hydrates
 	},
 
-	/**
-	 * What goes into the tree for an element we add. On hydrated pages it waits
-	 * for the first effect: anything extra in the first render doesn't match the
-	 * server's HTML, and React throws the page away to render it again (error
-	 * 418). Old pages render on the client only, so there it goes in as it is.
-	 */
+	/** On hydrated pages, waits for the first effect: extras in the first render cause 418. */
 	insertable(elem: any) {
 		const element = this.unwrap(elem)
 
@@ -611,9 +593,7 @@ export const reactHook: Record<string, any> = {
 	inject(selector: string, callback: (...args: any[]) => any) {
 		const parsed = this.parseReactSelector(selector)
 
-		// One id or class per alternative that an element must carry to match
-		// it. Checking for that string first lets onCreateElement skip the
-		// full match for nearly every element React creates.
+		// A required id or class per alternative lets onCreateElement skip most full matches.
 		const tokens: string[] = []
 
 		for (const option of parsed) {
@@ -644,9 +624,7 @@ export const reactHook: Record<string, any> = {
 				continue
 			}
 
-			// React can invoke a component with no props. Every filter uses the `in`
-			// operator, which throws on a non object, and a throw here unmounts whatever
-			// React was rendering.
+			// React can pass no props; `in` filters would throw, which unmounts the render.
 			const props = args[0]
 			if (props === null || typeof props !== "object") {
 				continue
@@ -859,9 +837,7 @@ export const reactHook: Record<string, any> = {
 			}
 		}
 
-		// Where React keeps the hooks dispatcher of the component rendering now.
-		// React 18, on Roblox's old pages, has it at ReactCurrentDispatcher.current.
-		// React 19, on the Next.js ones, moved it to H of a renamed object.
+		// Hooks dispatcher: React 18 (old pages) ReactCurrentDispatcher.current, React 19 (Next.js) H.
 		const internals19 = this.React.__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE
 		const [dispatcher, dispatcherKey] = internals19
 			? [internals19, "H"]
@@ -924,7 +900,7 @@ export const reactHook: Record<string, any> = {
 			set(value) {
 				current = value
 
-				// According to ReactFiberHooks.js, current will be set to ContextOnlyDispatcher when not rendering
+				// ReactFiberHooks.js sets ContextOnlyDispatcher when not rendering.
 				if (current && current.useCallback !== current.useEffect) {
 					reactHook.renderTarget = {
 						state: [],
@@ -945,14 +921,7 @@ export const reactHook: Record<string, any> = {
 		hijackFunction(jsx, "jsx", this.onCreateElement.bind(this))
 	},
 
-	/**
-	 * Roblox's Next.js pages bundle React with Turbopack instead of putting it
-	 * on window. Every chunk pushes [script, id, factory, id, factory, ...] to
-	 * globalThis.TURBOPACK, a plain array until the runtime loads and replaces
-	 * it with its own { push }. Both are caught, and each module factory is
-	 * wrapped so React and its JSX runtime are handed over the moment they run,
-	 * as window.React and window.ReactJSX are on the old pages.
-	 */
+	/** Chunks push [script, id, factory, ...]; TURBOPACK is an array until its runtime loads. */
 	hookTurbopack() {
 		let foundReact = false
 		let foundJSX = false
@@ -999,8 +968,7 @@ export const reactHook: Record<string, any> = {
 
 						if (!foundReact || !foundJSX) {
 							try {
-								// (context, module, exports): CommonJS modules like React
-								// fill module.exports.
+								// (context, module, exports): CommonJS modules like React fill module.exports.
 								check(args[1]?.exports)
 							} catch (ex) {
 								console.error(ex)

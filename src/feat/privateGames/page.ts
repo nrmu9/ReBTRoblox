@@ -24,23 +24,16 @@ import { badgeRarity, playabilityText, statusIcon } from "@/feat/privateGames/st
 import { applyPageStyles } from "@/feat/privateGames/styles"
 import { loadStore } from "@/feat/privateGames/store"
 
-// Our page for a game Roblox won't show, at /private-games/<placeId>, an
-// address Roblox answers with its error page. It is built from Roblox's own
-// game page markup, styled by Roblox's own game page stylesheets (styles.ts),
-// so it looks like the real thing: About with the description, stats and
-// badges, and Store with the passes. There is no Play button, as the game
-// can't be played: in its place is Roblox's reason why.
-
+// Roblox answers /private-games/<placeId> with its error page, which this page replaces.
 const ERROR_CONTENT = "#content > .request-error-page-content"
 
-/** How many thumbnails the carousel shows, as many as Roblox's game page does. */
+/** As many as Roblox's game page shows. */
 const THUMBNAIL_COUNT = 10
 
-/** Badges shown at first, and how many more each See More shows, as Roblox's page does. */
+/** Badges shown at first and per See More, as Roblox's page does. */
 const BADGES_SHOWN = 3
 const BADGES_MORE = 10
 
-/** Shows Roblox's error page again, as there is nothing of ours to show. */
 const showErrorPage = () => {
 	// The page code runs before there is a body, when the setting is off.
 	document.$watch(">body", (body: HTMLElement) => body.classList.add("btr-private-game-none"))
@@ -54,7 +47,6 @@ const creatorUrl = (creator: Creator) =>
 		? `https://www.roblox.com/communities/${creator.id}/${formatUrlName(creator.name)}`
 		: `https://www.roblox.com/users/${creator.id}/profile`
 
-// Roblox's verified badge, drawn rather than fetched.
 const verifiedBadge = () =>
 	html`<svg class="btr-private-verified" viewBox="0 0 28 28" aria-label="Verified Badge Icon" role="img">
 		<rect
@@ -76,9 +68,7 @@ const verifiedBadge = () =>
 		></path>
 	</svg>`
 
-// Where the Play button would be: Roblox's reason the game can't be played.
-// A game Roblox calls playable can still be one it won't show you, such as
-// one for some ages only, and its game page would only send you back here.
+// A game Roblox calls playable can still be one it won't show you, such as one for some ages.
 const statusBox = (place: PlaceInfo, playability: Playability | null) => {
 	const status = playability?.status ?? place.reasonProhibited
 	const playable = playability?.isPlayable ?? place.isPlayable
@@ -92,8 +82,7 @@ const statusBox = (place: PlaceInfo, playability: Playability | null) => {
 	</div>`
 }
 
-// Where Roblox has its Favorite button: how many have favorited the game, as
-// Roblox used to show under the star. Favoriting a game you can't play isn't offered.
+// Favoriting a game you can't play isn't offered.
 const favoritesCount = (count: number) =>
 	html`<li class="game-favorite-button-container btr-private-favorites">
 		<div class="favorite-button" title="Favorites">
@@ -450,7 +439,6 @@ const buildPage = ({ place, game, creator, playability, votes, maturity }: PageD
 
 let renderedPlace: number | null = null
 
-/** Draws the private game page for a place, in place of Roblox's error page. */
 export const renderPrivateGame = async (placeId: number) => {
 	if (renderedPlace === placeId) {
 		return
@@ -482,8 +470,7 @@ export const renderPrivateGame = async (placeId: number) => {
 		getPlayability(universeId),
 		getVotes(universeId),
 		getMaturity(universeId),
-		// Roblox answers a private place's game address with a game page saying the
-		// game isn't available, which has every stylesheet a game page has.
+		// A private place's game address still gets a game page, with every game stylesheet.
 		applyPageStyles("game", async () => `/games/${placeId}`),
 	])
 

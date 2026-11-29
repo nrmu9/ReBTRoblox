@@ -1,16 +1,10 @@
-// Roblox answers game counts from caches that disagree, so polling it can flip
-// a count between an older and a newer value every few seconds. These keep a
-// shown count from bouncing, and move it smoothly between samples.
+// Roblox answers game counts from caches that disagree, so a polled count can flip.
 
 const RECENT = 60e3
 // This many samples in a row agreeing is believed, even on a value seen before.
 const AGREE = 4
 
-/**
- * Settles a count that can go up or down. A value seen within the last minute,
- * other than the one shown, is taken for a stale cache and ignored, unless the
- * last few samples all agree on it.
- */
+/** A recent value other than the shown one is a stale cache, unless samples agree on it. */
 export const createSettler = () => {
 	const seenAt = new Map<number, number>()
 	const lastFew: number[] = []
@@ -39,6 +33,5 @@ export const createSettler = () => {
 	}
 }
 
-/** Where a count moving from `from` to `to` over `duration` is at `elapsed`, in whole steps. */
 export const rampValue = (from: number, to: number, elapsed: number, duration: number): number =>
 	elapsed >= duration ? to : Math.round(from + (to - from) * Math.max(0, elapsed / duration))

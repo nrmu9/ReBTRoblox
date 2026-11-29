@@ -4,8 +4,6 @@ import { parseCustomRate, RobuxToCash } from "@/feat/robuxToCash"
 import { SETTINGS } from "@/feat/settings"
 import type { SettingsModalState } from "@/feat/settingsPanel/state"
 
-// Robux to cash: the currency and rate pickers on the General page.
-
 export const setupRobuxToCash = (modal: SettingsModalState) => {
 	const currencySelect = modal.settingsDiv.$req("#btr-robuxToCash-currency") as HTMLSelectElement
 	const rateSelect = modal.settingsDiv.$req("#btr-robuxToCash-rate") as HTMLSelectElement
@@ -33,13 +31,11 @@ export const setupRobuxToCash = (modal: SettingsModalState) => {
 	const customInput = customField.$req("input") as HTMLInputElement
 
 	const setRate = () => {
-		// Read first: saving the amount below redraws the list, which puts the
-		// picker back on the rate still saved.
+		// Read first: saving the amount below redraws the list back to the saved rate.
 		const value = rateSelect.value
 		const option = RobuxToCash.Options[value]
 
-		// Picking Custom for the first time starts it at the rate that was in use,
-		// so prices don't drop to nothing until an amount is typed.
+		// Custom starts at the rate in use, so prices don't drop to nothing meanwhile.
 		if (option?.label === "Custom" && !parseCustomRate(SETTINGS.get("general.robuxToCashCustom"))) {
 			const previous = RobuxToCash.getSelectedOption()
 

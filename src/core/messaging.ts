@@ -13,25 +13,21 @@ import type {
 } from "@/core/messages"
 import type { InjectedFunctions } from "@/entries/inject/functions"
 
-// The content script's ends of its two channels: a port to the background,
-// and CustomEvents to and from the page world. What each message carries is
-// in src/core/messages.ts.
-
-/** Firefox: copies a value into another scope, here the page's, for it to read. */
+/** Firefox only. */
 declare const cloneInto: <T>(
 	value: T,
 	scope: object,
 	options?: { cloneFunctions?: boolean; wrapReflectors?: boolean },
 ) => T
 
-/** Content script to background: a named call, with an id when a reply is wanted. */
+/** An id only when a reply is wanted. */
 interface PortRequest {
 	name: string
 	data?: unknown
 	id?: number
 }
 
-/** Background back to the content script. Replies may stream, hence `final`. */
+/** Replies may stream, hence `final`. */
 interface PortResponse {
 	id: number
 	data?: unknown
@@ -49,15 +45,13 @@ interface PendingRequest {
 /** Called with each part of the answer, or once with undefined if none will come. */
 type AnswerCallback<K extends BackgroundMessage> = (answer: MessageAnswer<K> | undefined) => void
 
-/** A message's data, which is left out when it has none, then what to call with its answer. */
 type SendArgs<K extends BackgroundMessage> = [MessageData<K>] extends [void]
 	? [callback?: AnswerCallback<K>]
 	: [data: MessageData<K>, callback?: AnswerCallback<K>]
 
 type AskArgs<K extends BackgroundMessage> = [MessageData<K>] extends [void] ? [] : [data: MessageData<K>]
 
-// The background stops when idle, and an unused port keeps it running, so it
-// is let go after this long without a request waiting.
+// An open port keeps the background alive, so idle ports are closed.
 const PORT_IDLE = 10e3
 
 export const backgroundScript = {
@@ -88,7 +82,7 @@ export const backgroundScript = {
 
 		port.onMessage.addListener((msg: PortResponse) => this.onPortMessage(msg))
 		port.onDisconnect.addListener(() => {
-			void chrome.runtime.lastError // reading it is what clears it
+			void chrome.runtime.lastError // reading it clears it
 
 			if (this.port === port) {
 				this.port = null
@@ -110,12 +104,7 @@ export const backgroundScript = {
 		this.onPortLost()
 	},
 
-	/**
-	 * The background stops when idle and takes its port along, with whatever it
-	 * had not answered yet. Those are asked once more on a new port; the rest,
-	 * and any whose reply had begun, end with no value rather than waiting for
-	 * good.
-	 */
+	/** Unanswered requests are resent once on a new port; the rest end with undefined. */
 	onPortLost() {
 		const lost = Object.entries(this.pending)
 		this.pending = {}
@@ -165,7 +154,6 @@ export const backgroundScript = {
 		entry.callback(msg.data)
 	},
 
-	/** Sends a message to the background, and calls `callback` with its answer. */
 	send<K extends BackgroundMessage>(name: K, ...args: SendArgs<K>) {
 		const callback = (typeof args[0] === "function" ? args[0] : args[1]) as
 			((answer: unknown) => void) | undefined
@@ -177,8 +165,7 @@ export const backgroundScript = {
 		}
 
 		if (callback) {
-			// No port means the extension was reloaded under this page, and no
-			// answer will ever come.
+			// No port means the extension was reloaded under this page.
 			if (!this.port) {
 				queueMicrotask(() => callback(undefined))
 				return
@@ -194,10 +181,7 @@ export const backgroundScript = {
 		}
 	},
 
-	/**
-	 * Sends a message to the background, resolving with its first answer, or
-	 * undefined when none will come.
-	 */
+	/** Resolves with the first answer only. */
 	ask<K extends BackgroundMessage>(name: K, ...data: AskArgs<K>): Promise<MessageAnswer<K> | undefined> {
 		return new Promise((resolve) => {
 			const send = this.send as (name: string, ...args: unknown[]) => void
@@ -206,12 +190,7 @@ export const backgroundScript = {
 	},
 }
 
-/**
- * A page event's arguments, copied into this script's own scope. In Firefox
- * what the page sent stays the page's, read through a wrapper that hides
- * anything but plain data and breaks spreading and iterating it, so it is
- * copied first. Anything that won't copy, such as a function, drops the event.
- */
+/** Firefox: page data is Xray-wrapped and can't be spread or iterated until cloned. */
 const pageArguments = (detail: unknown): unknown[] | null => {
 	let args = detail
 
@@ -226,10 +205,7 @@ const pageArguments = (detail: unknown): unknown[] | null => {
 	return Array.isArray(args) ? args : null
 }
 
-/**
- * Copies what goes to the page world into its scope, which Firefox needs to
- * let it read it, functions and DOM objects included.
- */
+/** Firefox: the page can't read content script objects unless cloned into its scope. */
 const forPage = <T>(value: T): T =>
 	IS_FIREFOX ? cloneInto(value, window, { cloneFunctions: true, wrapReflectors: true }) : value
 
@@ -238,7 +214,7 @@ type PageListener = (...args: unknown[]) => void
 export const injectScript = {
 	messageListeners: {} as Record<string, PageListener[]>,
 
-	/** Runs the page world function of this name: see src/entries/inject/functions.ts. */
+	/** See src/entries/inject/functions.ts. */
 	call<K extends InjectedName>(name: K, ...args: Parameters<InjectedFunctions[K]>) {
 		const send = this.send as (action: "call", ...rest: unknown[]) => void
 		send.call(this, "call", name, args)
@@ -248,11 +224,7 @@ export const injectScript = {
 		document.dispatchEvent(new CustomEvent(`btroblox/inject/${action}`, { detail: forPage(args) }))
 	},
 
-	/**
-	 * Calls `callback` with each event of this name from the page world. Any
-	 * script on the page can send one, so every argument is unknown until
-	 * checked (src/core/pageInput.ts).
-	 */
+	/** Any page script can send these, so check every argument (src/core/pageInput.ts). */
 	listen<K extends keyof PageEvents>(action: K, callback: (...args: FromPage<PageEvents[K]>) => void) {
 		let listeners = this.messageListeners[action]
 
@@ -279,13 +251,10 @@ export const injectScript = {
 		listeners.push(callback as PageListener)
 	},
 
-	/** Hands the page world its settings, once, as btroblox/init. */
 	init(...args: InitArgs) {
 		document.dispatchEvent(new CustomEvent("btroblox/init", { detail: forPage(args) }))
 	},
 }
-
-// Background side. Content scripts connect to this over a port.
 
 type AnyHandler = (data: unknown, respond: Responder<unknown>, port: chrome.runtime.Port) => unknown
 type Handlers = { [K in BackgroundMessage]?: MessageHandler<K> }
@@ -313,10 +282,7 @@ export const contentScript = {
 		const handler = this.handlers.get(msg.name)
 		let final = false
 
-		// A page closed while its answer was being worked out, such as a long
-		// history or a server lookup: there is no one to answer, and posting to
-		// the port throws. Firefox can close it after the check and before the
-		// post, so a failed post is let go too.
+		// Posting to a closed port throws, and Firefox can close it between the check and the post.
 		const post = (message: PortResponse) => {
 			if (!this.ports.includes(port)) {
 				return
@@ -346,15 +312,13 @@ export const contentScript = {
 			},
 		)
 
-		// A page from before an update can ask for something this version no
-		// longer has. It gets no answer rather than waiting for one.
+		// A page from before an update can ask for a message this version no longer has.
 		if (!handler) {
 			console.warn(`[btr] no handler for the message ${msg.name}`)
 			respond(undefined)
 			return
 		}
 
-		// A handler that fails would otherwise leave the caller waiting for good.
 		const fail = (err: unknown) => {
 			console.error(err)
 			respond(undefined)
@@ -371,7 +335,6 @@ export const contentScript = {
 		}
 	},
 
-	/** Answers the message of this name from content scripts. One handler each. */
 	listen<K extends BackgroundMessage>(name: K, handler: MessageHandler<K>): void {
 		if (this.handlers.has(name)) {
 			console.warn(`[btr] the message ${name} already has a handler`)
@@ -381,7 +344,6 @@ export const contentScript = {
 		this.handlers.set(name, handler as unknown as AnyHandler)
 	},
 
-	/** Answers each of these messages, by name. */
 	listenAll(handlers: Handlers): void {
 		for (const [name, handler] of Object.entries(handlers)) {
 			if (handler) {

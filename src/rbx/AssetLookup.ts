@@ -1,9 +1,4 @@
 import { delay } from "@/core/util"
-// Asset lookups: the step that turns an asset id into a link on Roblox's CDN.
-// An avatar needs dozens, so they go out together in batches, a refused one
-// is tried again, and each link is remembered until shortly before it
-// expires. The files themselves are kept too, by their content, so anything
-// seen before loads without downloading it again.
 
 export interface AssetLocation {
 	locations: Array<{ location: string }>
@@ -26,7 +21,7 @@ const DEFAULT_LIFE = 60 * 60e3
 
 const remembered = new Map<string, Remembered>()
 
-// Links and files are kept in the page's own database, so they last across pages.
+// The page's own database, so links and files last across pages.
 let dbPromise: Promise<IDBDatabase | null> | null = null
 
 const openDb = () =>
@@ -105,7 +100,7 @@ const writeStored = async (key: string, value: Remembered | null) => {
 	} catch {}
 }
 
-/** When a CDN link stops working, from its own Expires, in milliseconds. */
+/** In ms, from the link's own Expires. */
 const expiryOf = (location: string) => {
 	const seconds = Number(location.match(/[?&]Expires=(\d+)/)?.[1] ?? location.match(/exp=(\d+)/)?.[1])
 	return Number.isFinite(seconds) && seconds > 0 ? seconds * 1000 : Date.now() + DEFAULT_LIFE
@@ -170,8 +165,7 @@ const send = async (batch: Pending[]) => {
 		if (found) {
 			pending.resolve(found)
 		} else if (!final && ++pending.tries < RETRIES && results) {
-			// Refused on its own inside a batch that went through, such as a rate
-			// limit on that one asset, so it waits a little and goes again.
+			// Refused alone in a batch that went through, such as a rate limit on that asset.
 			again.push(pending)
 		} else {
 			pending.resolve(null)
@@ -201,7 +195,6 @@ const schedule = () => {
 	}
 }
 
-/** Where an asset can be downloaded, or null if Roblox would not say. */
 export const lookUpAsset = async (assetId: number, version?: number): Promise<AssetLocation | null> => {
 	const key = version ? `${assetId}@${version}` : String(assetId)
 	const known = remembered.get(key) ?? (await readStored(key))
@@ -222,16 +215,14 @@ export const lookUpAsset = async (assetId: number, version?: number): Promise<As
 	})
 }
 
-/** Forgets an asset's link, for when it stopped working before it should have. */
+/** For a link that stopped working before it should have. */
 export const forgetAsset = (assetId: number, version?: number) => {
 	const key = version ? `${assetId}@${version}` : String(assetId)
 	remembered.delete(key)
 	void writeStored(key, null)
 }
 
-// Files, kept by the content hash in their link, so a changed asset, which
-// gets a new hash, is never served from here. The oldest used go first past
-// the cap, and their sizes are kept apart so trimming never reads a file.
+// Files are keyed by content hash; sizes are kept apart so trimming never reads a file.
 const FILE_CAP = 200 * 1024 * 1024
 // How stale a file's last use may get before a hit writes it down again.
 const USED_SLACK = 24 * 60 * 60e3
@@ -241,7 +232,7 @@ interface FileInfo {
 	used: number
 }
 
-/** The file's identity in a CDN link: its hash, and how it is encoded. Null for any other link. */
+/** "hash:encoding" for a CDN link. */
 export const fileKey = (url: string) => {
 	try {
 		const parsed = new URL(url)
@@ -263,7 +254,6 @@ const request = <T>(req: IDBRequest<T>) =>
 		req.onerror = () => resolve(null)
 	})
 
-/** A file downloaded before from this link's content, or null. */
 export const readFile = async (url: string): Promise<ArrayBuffer | null> => {
 	const key = fileKey(url)
 	const db = key ? await openDb() : null
@@ -290,9 +280,7 @@ export const readFile = async (url: string): Promise<ArrayBuffer | null> => {
 				.put({ size: info.size, used: Date.now() }, key)
 		}
 
-		// A copy of our own: in a Firefox content script the stored one belongs to
-		// the page, which typed arrays and instanceof checks refuse. slice() would
-		// still be the page's, structuredClone is not.
+		// Firefox: the stored buffer is the page's; slice() would be too, structuredClone isn't.
 		return structuredClone(data)
 	} catch {
 		return null
@@ -301,7 +289,6 @@ export const readFile = async (url: string): Promise<ArrayBuffer | null> => {
 
 let trimming = false
 
-/** Drops the files used longest ago until what is kept fits the cap. */
 const trim = async (db: IDBDatabase) => {
 	if (trimming) {
 		return
@@ -339,7 +326,6 @@ const trim = async (db: IDBDatabase) => {
 
 let stored = 0
 
-/** Keeps a downloaded file for next time. */
 export const storeFile = async (url: string, data: ArrayBuffer) => {
 	const key = fileKey(url)
 	const db = key ? await openDb() : null
@@ -356,13 +342,11 @@ export const storeFile = async (url: string, data: ArrayBuffer) => {
 		return
 	}
 
-	// Checked now and then rather than on every file.
 	if (stored++ % 25 === 0) {
 		void trim(db)
 	}
 }
 
-/** Forgets a kept file, for one that did not load. */
 export const dropFile = async (url: string) => {
 	const key = fileKey(url)
 	const db = key ? await openDb() : null

@@ -1,10 +1,4 @@
-// Settings and the other state set at document_start from the cache, then replaced once
-// init delivers the real ones.
-
-// The hooks run before settings arrive, so the gates the content script would
-// have applied are unknown at that point. The last settings handed over are
-// kept on the page and read back here, so a disabled feature does not get its
-// hooks installed on the next load.
+// Hooks run before settings arrive; the cached copy keeps disabled features unhooked.
 const SETTINGS_CACHE_KEY = "ReBTRoblox:pageSettings"
 
 const readCachedSettings = () => {
@@ -24,10 +18,7 @@ export const writeCachedSettings = (value: any) => {
 
 export let pageSettings: any = readCachedSettings() ?? {}
 
-// Pages whose Roblox sections the page code replaces. css/early.css hides those
-// sections under this attribute, and the browser applies that stylesheet before
-// the first paint, so they never flash while the page code is still loading.
-// Set here because this runs at document_start with the cached settings.
+// css/early.css hides the sections these pages replace before first paint.
 const EARLY_PAGES: Array<[name: string, path: RegExp, group: string]> = [
 	["profile", /^(?:\/[a-z]{2}(?:-[a-z]{2,3})?)?\/users\/\d+\/profile/i, "profile"],
 ]
@@ -59,8 +50,7 @@ export const setSelectedRobuxToCashOption = (value: any) => {
 	selectedRobuxToCashOption = value
 }
 
-// Aliased so the body can keep reading `settings` while the outer binding
-// is what init replaces.
+// A proxy, so readers see pageSettings after init replaces it.
 export const settings = new Proxy({} as any, {
 	get: (_t, key) => pageSettings?.[key],
 })

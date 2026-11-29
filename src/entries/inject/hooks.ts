@@ -1,5 +1,3 @@
-// Function, property and network interception that the page world hooks are built on.
-
 export const util = {
 	ready(fn: (...args: any[]) => any) {
 		if (document.readyState === "loading") {
@@ -172,9 +170,7 @@ export const hijackXHR = (fn: (...args: any[]) => any) => {
 				}
 
 				if (request.onResponse.length) {
-					// The handlers run once, on whichever of responseText and
-					// response the page reads first. Angular reads response, so
-					// hooking responseText alone missed every Angular request.
+					// Both are hooked: Angular reads response, not responseText.
 					let transformed: { text: string; json: any } | null = null
 					const descriptors: Record<string, PropertyDescriptor> = {}
 
@@ -201,8 +197,7 @@ export const hijackXHR = (fn: (...args: any[]) => any) => {
 							return null
 						}
 
-						// Bare values pass too, such as the favorite count, which
-						// is a plain number.
+						// Bare values pass too, such as the favorite count.
 						if (json === null) {
 							return null
 						}

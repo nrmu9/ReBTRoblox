@@ -16,10 +16,7 @@ import { getPlaceVersions } from "@/feat/game/placeVersion"
 import { formatUrlName } from "@/pages/common"
 import { allPages, cursorParam } from "@/rbx/requests"
 
-// Subplaces: a tab beside Servers, Store and Recommended listing every place
-// in the game, each linking to its own page. The first page of places is
-// asked for with the page, to know whether there is more than the one place
-// at all; the rest, the icons and the versions when the tab is opened.
+// The first page is asked for with the page, to know if there is more than one place.
 
 /** Cards shown at first and added by each See More: two rows of six. */
 const PAGE_SIZE = 12
@@ -62,7 +59,6 @@ const placeCard = (place: UniversePlace) => {
 	return card
 }
 
-/** Puts the list of places in the tab's pane, in place of its spinner. */
 const fillPane = (pane: HTMLElement, places: UniversePlace[], withSort: boolean) => {
 	const content = html`<div class="btr-subplaces-content">
 		<div class="container-header btr-store-header">
@@ -155,15 +151,9 @@ const fillPane = (pane: HTMLElement, places: UniversePlace[], withSort: boolean)
 	pane.replaceChildren(content)
 }
 
-/**
- * Shows `pane` as the open tab, as Roblox's tabs switch. Roblox's own handler
- * does the same when it has bound itself to the tab, as it does to every tab
- * on the page when it sets them up; opening any other tab closes this one
- * through it too.
- */
+/** Roblox's own handler does the same once bound; any other tab closes this one through it. */
 const openTab = (tab: HTMLElement, pane: HTMLElement) => {
-	// Array.prototype rather than for...of: Firefox content scripts can't
-	// iterate page DOM lists.
+	// Array.prototype, not for...of: Firefox content scripts can't iterate page DOM lists.
 	for (const active of [tab, pane]) {
 		Array.prototype.forEach.call(active.parentElement?.children ?? [], (other: Element) =>
 			other.classList.toggle("active", other === active),

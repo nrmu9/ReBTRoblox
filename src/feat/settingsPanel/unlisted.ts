@@ -3,9 +3,6 @@ import { DEFAULT_SETTINGS, SETTINGS } from "@/feat/settings"
 import { makeReset, makeRow, makeSwitch, type Rows } from "@/feat/settingsPanel/rows"
 import type { SettingsModalState } from "@/feat/settingsPanel/state"
 
-// The Unlisted Settings card on the Advanced page.
-
-// Settings with no row of their own, listed so they can still be changed.
 export const addUnlistedSettings = (modal: SettingsModalState, { nextId, settingsDone }: Rows) => {
 	const wip = modal.settingsDiv.$req("#btr-settings-wip")
 

@@ -4,14 +4,7 @@ import { SETTINGS } from "@/feat/settings"
 import { gamePlaceId, privateGamePath } from "@/feat/privateGames/status"
 import { rememberPageStyles } from "@/feat/privateGames/styles"
 
-// Finding out you're opening a game Roblox won't show, and sending you to our
-// page for it instead, /private-games/<placeId>.
-//
-// Roblox draws a private or moderated game's address as its game page with
-// only "Content not accessible" in it, so that page is the usual way in. Some
-// addresses Roblox sends on to its error page instead, which has no place id
-// left: the last game link you clicked tells which game it was, and Robust
-// Detection asks the background, which saw where the tab was sent from.
+// Roblox's error page has no place id, so the last game link clicked tells which game it was.
 
 const UNAVAILABLE = "#game-details-unavailable-container"
 
@@ -23,7 +16,6 @@ const goToPrivateGame = (placeId: number) => {
 	location.replace(privateGamePath(placeId, location.pathname) + location.hash)
 }
 
-/** On a game page: if Roblox says the game isn't available, shows ours instead. */
 export const watchUnavailableGame = (placeId: number) => {
 	if (!SETTINGS.get("gamedetails.privateGames")) {
 		return
@@ -38,8 +30,7 @@ export const watchUnavailableGame = (placeId: number) => {
 	})
 }
 
-// Kept in localStorage, not sessionStorage, as a middle click opens the game in
-// a new tab, which starts with a session of its own.
+// Not sessionStorage, as a middle click opens a new tab with a session of its own.
 const noteGameClick = (event: MouseEvent) => {
 	if (event.type === "auxclick" && event.button !== 1) {
 		return
@@ -62,16 +53,11 @@ const lastClickedGame = (): number | null => {
 
 const isErrorPage = () => /^(?:\/[a-z]{2}(?:-[a-z]{2,3})?)?\/request-error\/?$/i.test(location.pathname)
 
-/** Whether Roblox sent the tab here from another address, as it does from a game it won't show. */
 const wasRedirected = () => {
 	const [navigation] = performance.getEntriesByType("navigation") as PerformanceNavigationTiming[]
 	return (navigation?.redirectCount ?? 0) > 0
 }
 
-/**
- * On every page: notes game links you click, and on Roblox's error page sends
- * you to the private game page of the game you were opening, if it can tell.
- */
 export const watchGameErrorPage = async () => {
 	if (!SETTINGS.get("gamedetails.privateGames")) {
 		return

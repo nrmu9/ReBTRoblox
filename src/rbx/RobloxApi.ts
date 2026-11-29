@@ -21,8 +21,7 @@ const invalidXsrfTokens: Record<string, boolean> = {}
 let cachedXsrfToken: string | null = null
 
 const wrapArgs = async (args: unknown): Promise<unknown> => {
-	// Chrome can only send json-able data, so we need to strip out
-	// everything else, I guess?
+	// Chrome messages carry only JSON-able data.
 	const valuePromises = new Map()
 
 	const wrapValue = async (value: any): Promise<any> => {
@@ -47,9 +46,7 @@ const wrapArgs = async (args: unknown): Promise<unknown> => {
 						promises.push(
 							wrapValue(oldValue).then((newValue) => {
 								if (newValue !== oldValue) {
-									// Clone lazily, on the first value that actually changed. The cast is
-									// because Object.entries gives string keys either way, including for
-									// the array branch.
+									// Cloned on the first change; Object.entries gives string keys for arrays too.
 									const target = (newObject ??= Array.isArray(value)
 										? [...value]
 										: { ...value }) as Record<string, any>
@@ -138,11 +135,7 @@ const cacheResult = (duration: number, fn: (...args: any[]) => any) => {
 	return cachedFn
 }
 
-/**
- * A call only the background can make, such as one that needs its cookies or
- * its permissions. Content scripts send it there by name, which is the same
- * whatever order either side loads its code in.
- */
+/** Background-only call, sent by name so load order on either side doesn't matter. */
 const backgroundCall = <F extends (...args: any[]) => unknown>(
 	name: string,
 	callback: F,
@@ -171,9 +164,7 @@ const backgroundCall = <F extends (...args: any[]) => unknown>(
 		return (...args) => Promise.resolve(callback(...args)) as Promise<Result>
 	}
 
-	// The awaits used to sit inside the Promise executor, so anything they threw
-	// was swallowed and the promise never settled. Resolve the arguments first,
-	// and route an unwrap failure to reject rather than leaving the caller hanging.
+	// Awaits stay outside the Promise executor, which would swallow what they throw.
 	return async (...args): Promise<Result> => {
 		if (!cachedXsrfToken) {
 			cachedXsrfToken =
@@ -208,11 +199,7 @@ export interface RemovalResult {
 	retryAfter: number | null
 }
 
-/**
- * How a removal went. Its answer is often not JSON when it fails, a 429 being
- * an HTML page, so only whether it worked, the status and how long to wait
- * are kept.
- */
+/** A failed removal often isn't JSON (a 429 is an HTML page). */
 const removalResult = async (res: Response): Promise<RemovalResult> => {
 	const retryAfter = Number(res.headers.get("retry-after"))
 	let refused = false
@@ -320,7 +307,6 @@ const batchable = (limit: number, callback: any) => {
 	return callback
 }
 
-/** URLSearchParams rejects non string values, so coerce the bag first. */
 const toSearchParams = (params?: UrlParams): URLSearchParams => {
 	if (params instanceof URLSearchParams) {
 		return params
@@ -344,9 +330,7 @@ const toSearchParams = (params?: UrlParams): URLSearchParams => {
 export const RobloxApi = {
 	assetdelivery: {
 		requestAssetV2: (urlParams: UrlParams, params?: any) => {
-			// Chrome holds a content script's requests to the page's CORS rules,
-			// and assetdelivery does not allow either header from www.roblox.com,
-			// so those go through the background, which is not held to them.
+			// Chrome applies page CORS to content scripts, and assetdelivery blocks these headers.
 			if (!IS_BACKGROUND_PAGE && (params?.browserAssetRequest || (IS_CHROME && params?.format))) {
 				return RobloxApi.assetdelivery.requestAssetV2_bg(urlParams, params)
 			}
@@ -382,7 +366,6 @@ export const RobloxApi = {
 				credentials: "include",
 			}).then((res) => res.json()),
 
-		// hits rate limits when requested from page, so doing backgroundCall
 		getOutfitDetails: (outfitId: OutfitId) =>
 			xsrfFetch(`https://avatar.roblox.com/v3/outfits/${outfitId}/details`, {
 				credentials: "include",
@@ -469,8 +452,7 @@ export const RobloxApi = {
 			).then((res) => res.json()),
 	},
 	develop: {
-		// The published version of each place, at most 50 at once. A POST that
-		// only reads, so it works for any public place.
+		// At most 50 at once. A read-only POST, so it works for any public place.
 		getLatestVersions: (assetIds: number[]) =>
 			xsrfFetch(`https://develop.roblox.com/v1/assets/latest-versions`, {
 				method: "POST",
@@ -513,7 +495,6 @@ export const RobloxApi = {
 			}).then((res) => res.json()),
 		),
 
-		/** Ends a friendship, saying whether Roblox did. */
 		unfriend: (userId: UserId): Promise<boolean> =>
 			xsrfFetch(`https://friends.roblox.com/v1/users/${userId}/unfriend`, {
 				method: "POST",
@@ -521,7 +502,6 @@ export const RobloxApi = {
 				xsrf: true,
 			}).then((res) => res.ok),
 
-		/** Stops following someone, saying whether Roblox did. */
 		unfollow: (userId: UserId): Promise<boolean> =>
 			xsrfFetch(`https://friends.roblox.com/v1/users/${userId}/unfollow`, {
 				method: "POST",
@@ -549,9 +529,7 @@ export const RobloxApi = {
 			).then((res) => res.json()),
 		),
 
-		// Asked for alone, a game can come back as a blank record with id 0 and
-		// "[TITLE UNAVAILABLE]". Asked for next to any other, it comes back whole,
-		// so one is never asked for alone. The extra one is left out of the answer.
+		// Asked for alone, a game can come back blank ("[TITLE UNAVAILABLE]", id 0).
 		getGameDetails: batchable(50, (universeIds: UniverseId[]) => {
 			const asked = new Set(universeIds.map(String))
 			const ids = universeIds.length === 1 ? [...universeIds, GAME_DETAILS_COMPANION] : universeIds
@@ -585,7 +563,7 @@ export const RobloxApi = {
 				credentials: "include",
 			}).then((res) => res.json()),
 
-		/** Takes `userId` out of a community, which for yourself is leaving it. */
+		/** For yourself, this is leaving the community. */
 		leave: (groupId: number, userId: UserId): Promise<boolean> =>
 			xsrfFetch(`https://groups.roblox.com/v1/groups/${groupId}/users/${userId}`, {
 				method: "DELETE",
@@ -594,7 +572,6 @@ export const RobloxApi = {
 			}).then((res) => res.ok),
 	},
 	inventory: {
-		/** Whether the signed in user may see someone's inventory, or null if Roblox didn't say. */
 		canViewInventory: (userId: UserId): Promise<boolean | null> =>
 			xsrfFetch(`https://inventory.roblox.com/v1/users/${userId}/can-view-inventory`, {
 				credentials: "include",
@@ -778,7 +755,7 @@ export const RobloxApi = {
 				body: JSON.stringify({ userIds, fields }),
 			}).then((res) => res.json()),
 
-		/** The profile page's own data, by component. Some are left out for viewers someone blocked. */
+		/** Some components are left out for viewers the user blocked. */
 		getComponents: (userId: UserId | string, components: string[]) =>
 			xsrfFetch(`https://apis.roblox.com/profile-platform-api/v1/profiles/get`, {
 				method: "POST",
@@ -808,8 +785,7 @@ export const RobloxApi = {
 			).then((res) => res.json()),
 	},
 	www: {
-		// What the Creator Store's own Delete from Inventory calls. The old
-		// www.roblox.com/asset/delete-from-inventory answers 404 now.
+		// What the Creator Store's own Delete from Inventory calls.
 		deleteAssetFromInventory: (assetId: AssetId) =>
 			xsrfFetch(`https://inventory.roblox.com/v2/inventory/asset/${assetId}`, {
 				method: "DELETE",

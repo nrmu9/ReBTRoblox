@@ -3,8 +3,7 @@ const describe = (value: unknown): string => {
 		return String(value.stack || value)
 	}
 
-	// DOMExceptions, and errors from the page's side, are not this world's
-	// Error, and JSON makes them {}.
+	// DOMExceptions and page-side errors aren't this world's Error, and JSON makes them {}.
 	const error = value as { name?: unknown; message?: unknown; stack?: unknown } | null
 
 	if (error && typeof error === "object" && ("message" in error || "name" in error)) {

@@ -2,9 +2,7 @@ import { STORAGE } from "@/core/env"
 import { getJson } from "@/core/util"
 import { SETTINGS } from "@/feat/settings"
 
-// Unfriend alerts, the background half: when the friend log finds that
-// someone ended your friendship, they are put in storage for the next Roblox
-// page you look at to show, once (src/feat/unfriendToast.ts).
+// The background half; the next Roblox page shows these once (src/feat/unfriendToast.ts).
 
 export const UNFRIEND_ALERTS_KEY = "unfriendAlerts"
 
@@ -17,25 +15,19 @@ export interface UnfriendAlert {
 	at: number
 }
 
-/** Alerts waiting to be shown, by the id of the account they are for. */
+/** By the id of the account they are for. */
 export type UnfriendAlerts = Record<string, UnfriendAlert[]>
 
 /** More than any page shows, so a flood of lost friends stays small. */
 const MOST_WAITING = 20
 
-/**
- * Whether a friendship that ended this way was ended by the other person, as
- * far as the log knows: not by you here, and not by you blocking them. One
- * ended while nothing was listening is put down to them, as Roblox doesn't
- * say who ended it.
- */
+/** Roblox doesn't say who ended it, so one ended while nothing was listening is theirs. */
 export const endedByThem = (field: string | null | undefined): boolean =>
 	field !== "you" && field !== "blockedByYou"
 
 const signedInId = async () =>
 	(await getJson<{ id?: unknown }>("https://users.roblox.com/v1/users/authenticated"))?.id
 
-/** Adds `alerts` to those waiting for `userId`, each person once. */
 const addWaiting = (userId: number, alerts: UnfriendAlert[]) =>
 	new Promise<void>((resolve) => {
 		STORAGE.get(UNFRIEND_ALERTS_KEY, (data) => {
@@ -49,10 +41,6 @@ const addWaiting = (userId: number, alerts: UnfriendAlert[]) =>
 		})
 	})
 
-/**
- * Called for every friend the log finds gone from `userId`'s list. Only your
- * own list counts, and only friendships the other person ended.
- */
 export const queueUnfriendAlerts = async (
 	userId: number,
 	removed: readonly number[],

@@ -7,10 +7,7 @@ import { getIcons } from "@/feat/privateGames/data"
 import { passPlace } from "@/feat/privateGames/store"
 import { applyPageStyles, rememberPageStyles } from "@/feat/privateGames/styles"
 
-// A game pass of a game Roblox won't show gets Roblox's error page at its own
-// address. This draws the pass's page there instead, in Roblox's own item page
-// markup and stylesheets, from the pass's product info, which still answers.
-// There is no Buy button: it says whether you own the pass instead.
+// A pass of a game Roblox won't show gets its error page, but its product info still answers.
 
 const ERROR_CONTENT = "#content > .request-error-page-content"
 const ITEM_PAGE = "#content > #item-container:not(.btr-private-pass)"
@@ -224,10 +221,6 @@ const renderGamePass = async (passId: number) => {
 	document.$watch(ERROR_CONTENT, (error: HTMLElement) => error.replaceWith(page))
 }
 
-/**
- * On an item page: draws a game pass's page when Roblox shows its error page
- * for it, and keeps the stylesheets of a real item page for doing so later.
- */
 export const watchItemPage = (category: string, itemId: number) => {
 	if (!SETTINGS.get("itemdetails.privateGamePasses")) {
 		return

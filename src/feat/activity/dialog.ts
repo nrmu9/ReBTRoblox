@@ -7,35 +7,22 @@ import { blocksByDay, joinSightings, loadTogether, render } from "@/feat/activit
 import { renderChanges, renderFriends } from "@/feat/activity/logs"
 import { renderStats } from "@/feat/activity/stats"
 
-// The activity a profile's last seen opens: everything ReBTRoblox saw the
-// user doing, over the page like the settings panel. Each day is a bar across
-// its 24 hours for the overview, and opens into a list for the details.
-
-// Watching
-
 const isWatched = (userId: number): boolean => onList("watched", userId)
-
-// The dialog
 
 type Tab = "activity" | "stats" | "friends" | "changes"
 
-/**
- * Someone's activity, over the page. `isOnline` is asked again on every
- * change, as the profile keeps it current.
- */
+/** `isOnline` is asked again on every change, as the profile keeps it current. */
 export const openActivity = async (
 	userId: number,
 	name: string,
 	isOnline: () => boolean,
 	options: { tab?: Tab; isOwn?: boolean } = {},
 ): Promise<void> => {
-	// What is shown should be current, so their checks catch up first.
 	refreshWatched(userId)
 
 	const statsState = { period: "30" }
 	const friendFilter = { group: "all" }
 	const changeFilter = { group: "all" }
-	// What the panels are drawn from, kept current by live changes.
 	let shown: PresenceSegment[] | null = null
 
 	const profilePath = `/users/${userId}/profile`
@@ -69,7 +56,7 @@ export const openActivity = async (
 
 	const { panels, tabs, action } = shell
 
-	// Until the history is in, only Activity shows, and it is empty.
+	// Until the history is in, only Activity shows.
 	const friendsTab = tabs.$req('[data-tab="friends"]')
 	const changesTab = tabs.$req('[data-tab="changes"]')
 	friendsTab.hidden = changesTab.hidden = true
@@ -83,14 +70,11 @@ export const openActivity = async (
 	const { segments, together } = joinSightings(history, playedTogether)
 	shown = segments
 
-	// The latest day starts open, the rest wait for a click.
 	const latest = Math.max(...blocksByDay(segments, isOnline()).keys())
 	const expanded = new Set(Number.isFinite(latest) ? [latest] : [])
 
 	render(panels.activity, segments, isOnline(), together, expanded, true)
 
-	// People shows for your own list and for people watched now or before,
-	// Changes for people watched now or before.
 	const updateTabs = () => {
 		const watched = !options.isOwn && isWatched(userId)
 		friendsTab.hidden =
@@ -100,7 +84,6 @@ export const openActivity = async (
 
 	updateTabs()
 
-	// Watching anyone but yourself.
 	if (!options.isOwn) {
 		const updateWatch = () => {
 			const watched = isWatched(userId)

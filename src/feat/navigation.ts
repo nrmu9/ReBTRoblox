@@ -10,10 +10,9 @@ import { query } from "@/core/query"
 import { initNavOrder } from "@/feat/navOrder"
 import { isNewShell } from "@/core/hydration"
 
-/** What a caller passes to Navigation.register to describe one nav item. */
 interface NavigationElementInfo {
 	label?: string
-	/** Where the item goes, watched for so it survives Roblox re-rendering. */
+	/** Watched for, so it survives Roblox re-rendering. */
 	selector?: string
 	/** Replacement markup, cloned over the matched node. */
 	html?: HTMLElement
@@ -26,11 +25,7 @@ interface NavigationElementInfo {
 	[key: string]: any
 }
 
-/**
- * A registered nav item: the descriptor above plus the bookkeeping register
- * adds. Settings are registered as elements too, which is why a parent link
- * lives here.
- */
+/** Settings are registered as elements too, which is why a parent link lives here. */
 interface NavigationElement extends NavigationElementInfo {
 	name: string
 	nodeSelector: string
@@ -103,9 +98,7 @@ export const Navigation = {
 			setEnabled(enabled: boolean | undefined) {
 				if (typeof enabled === "boolean") {
 					this.enabled = enabled
-					// Toggling back to where it started is the same state as never
-					// having touched it, so it should stop counting as changed and
-					// stop offering a reset.
+					// Toggled back to the default counts as untouched, so no reset is offered.
 					this.isDefault = enabled === this.enabledByDefault
 				} else {
 					this.enabled = this.enabledByDefault
@@ -189,9 +182,7 @@ export const Navigation = {
 					}
 				}
 
-				// Every match, not the first: react replaces nav nodes, a sidebar
-				// anchor whenever its badge count changes, and a replaced node has
-				// to be hidden or marked again.
+				// Every match: react replaces nav nodes, a sidebar anchor whenever its badge changes.
 				if (element.selector) {
 					document.$watchAll(element.selector, (node: HTMLElement) => {
 						if (element.html) {
@@ -217,7 +208,6 @@ export const Navigation = {
 		return element
 	},
 
-	/** Picks up switches changed in another tab, or in the settings, without a reload. */
 	followChanges() {
 		SETTINGS.onChange("navigation.elements", () => {
 			const states = Navigation.getElementStates()
@@ -249,8 +239,7 @@ export const Navigation = {
 			label: "Show Home",
 
 			init() {
-				// Any header, not the first one found: on a page react takes over
-				// from the server's HTML, it can render the header again.
+				// Any header: on a page react takes over from the server's HTML, it renders it again.
 				document.$watchAll("#header ul.rbx-navbar", (navbar: HTMLElement) => {
 					const button = html`<li class=cursor-pointer style="order:-1"><a class="font-header-2 nav-menu-title text-header" href=/home>Home</a></li>`
 					navbar.append(button)
@@ -279,8 +268,6 @@ export const Navigation = {
 			},
 		})
 
-		// Header
-
 		Navigation.register("header_agebracket", {
 			label: "Show Age Bracket",
 			selector: ".age-bracket-label",
@@ -298,7 +285,6 @@ export const Navigation = {
 		// Roblox's badge before and after it turned into the smaller blue one.
 		const NOTIF_BADGE = ".foundation-web-status-indicator, .foundation-web-badge"
 
-		/** Mirror href and unread count from a left menu entry onto our own item. */
 		const mirrorNavItem = (node: HTMLElement, linkSelector: string): void => {
 			const orig = query<HTMLAnchorElement>(linkSelector)
 			const origNotif = orig?.$find(NOTIF_BADGE)
@@ -313,22 +299,14 @@ export const Navigation = {
 			notif.style.display = origNotif ? "" : "none"
 		}
 
-		/**
-		 * Re-run a header item whenever the left menu changes.
-		 *
-		 * React replaces the menu anchor outright when its badge count arrives, so
-		 * an observer bound to the anchor we were handed dies with that node. Watch
-		 * a stable ancestor instead. Our own items live in the header, outside this
-		 * container, so the writes cannot feed back in.
-		 */
+		/** React replaces the menu anchor when its badge count arrives, so an ancestor is watched. */
 		const observedNavSources = new Map<string, Node>()
 
 		const observeNavSource = (node: HTMLElement, elementName: string): void => {
 			const update = () => Navigation.elements[elementName].updateAll()
 			const root = node.closest(".left-nav") ?? node.parentElement ?? node
 
-			// Each replaced anchor comes through here again, and one observer per
-			// root is all it takes.
+			// Each replaced anchor comes through here again; one observer per root is enough.
 			if (observedNavSources.get(elementName) === root) {
 				update()
 				return
@@ -346,17 +324,7 @@ export const Navigation = {
 			update()
 		}
 
-		/**
-		 * Our two header items wear Roblox's own button and icon classes, the same
-		 * ones its robux and settings items use, so they follow Roblox's colours,
-		 * hover and theme instead of copying them. The icons are the ones Roblox's
-		 * sidebar uses for the same pages.
-		 *
-		 * Both come from Roblox's navigation stylesheet. If a rename ever leaves an
-		 * icon without its mask, the item falls back to our own icon rather than
-		 * showing nothing. Checked once styles have loaded, since before then every
-		 * icon looks unstyled.
-		 */
+		/** If a Roblox rename leaves an icon without its mask, the item falls back to our own. */
 		const NAV_BUTTON_CLASS = "btn-navigation-nav-settings-md"
 		const navIconClass = (name: string) =>
 			`btr-nav-icon grow-0 shrink-0 basis-auto icon icon-regular-${name} size-[var(--icon-size-xlarge)] [vertical-align:middle]`
@@ -441,12 +409,7 @@ export const Navigation = {
 			},
 		})
 
-		// Sidebar
-
-		// Roblox Plus's "share to get Robux" banner, the second item in the
-		// sidebar. Hidden by a stylesheet rule keyed on a class here rather than on
-		// the node itself: react can recreate the node, and a rule that matches
-		// nothing is harmless if Roblox drops the banner.
+		// Hidden by a rule keyed on a class here, not the node: react can recreate the node.
 		Navigation.register("sidebar_referral", {
 			label: "Show Plus Referral Banner",
 			enabled: false,
@@ -458,11 +421,9 @@ export const Navigation = {
 			update() {},
 		})
 
-		// Roblox's sidebar links are found by where they point: its items carry
-		// no ids or keys. Hiding the item hides its list entry.
+		// Roblox's sidebar items carry no ids or keys, so they are found by where they point.
 		const SIDEBAR_ITEM = ".left-nav nav li"
-		// Links on this site are absolute in the old shell, and just the path in the
-		// new one, so a link to this site matches either way.
+		// Links on this site are absolute in the old shell, and just the path in the new one.
 		const sidebarLink = (path: string) =>
 			path.startsWith("roblox.com/")
 				? `${SIDEBAR_ITEM} > a:is([href*="${path}"], [href="${path.slice(10)}"])`
@@ -480,11 +441,7 @@ export const Navigation = {
 			})
 		}
 
-		/**
-		 * Puts one of our items after a Roblox sidebar link, copied from that link
-		 * so it keeps Roblox's look. React owns the list and can render it again
-		 * without the copy, so it goes back in whenever the link turns up anew.
-		 */
+		/** React can render the list again without the copy, so it goes back in each time. */
 		const addSidebarItem = (
 			element: any,
 			after: string,
@@ -505,7 +462,6 @@ export const Navigation = {
 			})
 		}
 
-		/** A copy of a sidebar link pointing somewhere else, with its own icon. */
 		const copySidebarLink = (anchor: HTMLAnchorElement, href: string, text: string, icon: string) => {
 			const item = html`<li></li>`
 			const link = anchor.cloneNode(true) as HTMLAnchorElement
@@ -532,8 +488,7 @@ export const Navigation = {
 
 		hideSidebarItem("sidebar_home", "Show Home", sidebarLink("roblox.com/home"), false)
 		hideSidebarItem("sidebar_trade", "Show Trade", sidebarLink("/trades"))
-		// The link itself, not the Subscribe card shown below the list to those
-		// without Plus, which links to the same page but has no label of its own.
+		// The link itself, not the Subscribe card below the list, which links to the same page.
 		hideSidebarItem(
 			"sidebar_plus",
 			"Show Roblox Plus",
@@ -546,8 +501,7 @@ export const Navigation = {
 		)
 		hideSidebarItem("sidebar_giftcards", "Show Gift Cards", sidebarLink("/giftcards"))
 
-		// A way into the activity panel, copied from the Inventory link, which
-		// carries no count. It opens the panel rather than going anywhere.
+		// Copied from the Inventory link, which carries no count.
 		Navigation.register("sidebar_activity", {
 			label: "Show Activity",
 			enabled: false,
@@ -672,9 +626,7 @@ export const Navigation = {
 			injectScript.call("navigation")
 			initNavOrder()
 
-			// The page script puts the places for our top bar items in through
-			// Roblox's react, which the new shell keeps to itself. There they go in
-			// directly, before the robux, and again whenever react renders the list.
+			// The new shell keeps its react from the page script, so these go in directly.
 			document.$watchAll("#header ul.navbar-right", (list: HTMLElement) => {
 				if (!isNewShell()) {
 					return
@@ -713,8 +665,7 @@ export const Navigation = {
 
 				place()
 
-				// React can drop what it did not render while it settles, so whatever
-				// goes missing goes back in.
+				// React can drop what it did not render while it settles, so it goes back in.
 				new MutationObserver(place).observe(list, { childList: true })
 			})
 		}

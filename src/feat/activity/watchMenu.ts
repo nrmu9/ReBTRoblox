@@ -1,12 +1,7 @@
 import { onList, setOnList } from "@/feat/activity/lists"
 
-// "Watch activity" in the ... menu on someone's profile, among Roblox's own
-// entries, so watching someone does not need their activity open first.
-
-/** Adds the entry to the profile menu of `userId` each time it opens. */
 export const addWatchMenuItem = (userId: number): void => {
-	// The menu is a portal react draws on demand, told apart by its links to
-	// this person's pages, whose labels are translated but whose addresses are not.
+	// A React portal, found by its link addresses, as the labels are translated.
 	document.$watchAll(
 		`.foundation-web-menu:has(a[role=menuitem][href="/users/${userId}/inventory"])`,
 		(menu: HTMLElement) => {
@@ -19,7 +14,6 @@ export const addWatchMenuItem = (userId: number): void => {
 				return
 			}
 
-			// A copy of Roblox's own entry keeps its look.
 			const item = template.cloneNode(true) as HTMLElement
 			item.classList.add("btr-watch-menu-item")
 			item.removeAttribute("data-radix-collection-item")
@@ -31,8 +25,7 @@ export const addWatchMenuItem = (userId: number): void => {
 
 			item.$on("click", () => {
 				setOnList("watched", userId, !onList("watched", userId))
-				// The menu only closes itself for its own entries. A tick later, as
-				// the item would no longer reach this handler once detached.
+				// The menu only closes for its own entries; deferred, as a detached item misses it.
 				setTimeout(() =>
 					menu.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })),
 				)

@@ -7,10 +7,7 @@ import { DAY, formatDuration, onlineSince, startOfDay } from "@/feat/activity/sh
 import { fillGameIcons, gameRows, statCard, statsSince } from "@/feat/activity/stats"
 import { SETTINGS } from "@/feat/settings"
 
-// The You tab of the activity panel: your own numbers at a glance, your week,
-// and everything the friend log recorded about you.
-
-/** A count from Roblox, with a + when it is at the most Roblox will say. */
+/** With a + when it is at the most Roblox will say. */
 const count = (url: string, cap?: number) =>
 	getJson<{ count?: number }>(url).then((json) => {
 		const value = json?.count

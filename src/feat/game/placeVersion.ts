@@ -3,13 +3,9 @@ import { html } from "@/core/html"
 import { chunks } from "@/rbx/requests"
 import { RobloxApi } from "@/rbx/RobloxApi"
 
-// Experience Version: the number of the place's latest published version,
-// with the game's other stats, so developers can tell which update is live.
-
 /** How many places Roblox gives the version of in one request. */
 const VERSIONS_BATCH = 50
 
-/** The published version of each place, by place id. Places Roblox won't say are left out. */
 export const getPlaceVersions = async (placeIds: readonly number[]): Promise<Map<number, number>> => {
 	const versions = new Map<number, number>()
 

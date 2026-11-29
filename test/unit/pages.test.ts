@@ -3,9 +3,7 @@ import assert from "node:assert/strict"
 import PAGES from "@/core/pages.json"
 import { manifestCovers, pathPatternMatches } from "@/core/pathPattern"
 
-// The page code routes by each page's regular expressions, the manifest puts its
-// stylesheets in by its match pattern paths. The two have to agree, or a page gets
-// another page's styles before the page code knows where it is.
+// Page regexes and manifest match paths must agree, or a page gets another's styles.
 const pages = PAGES as Record<
 	string,
 	{ matches: string[]; paths?: string[]; excludePaths?: string[]; css: string[] }

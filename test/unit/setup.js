@@ -1,6 +1,4 @@
-// What the extension code reads from the browser as it loads, stubbed for
-// Node: a manifest, extension storage that holds nothing, and a page address.
-// Tests that need more replace these themselves.
+// Browser globals the code reads as it loads, stubbed for Node; tests replace what they need.
 
 const listeners = { addListener() {}, removeListener() {} }
 const storageArea = {

@@ -2,10 +2,6 @@ import { html } from "@/core/html"
 import { formatNumber } from "@/core/util"
 import { SCAN_STATUS_KEY, type ScanStatus } from "@/feat/spending/data"
 
-// What the spending features' pages share: amounts shown as Roblox shows
-// them, dates, Roblox's own dialog, and hearing about the scan's progress.
-
-/** An amount of Robux with Roblox's icon, as the transactions page shows them. */
 export const robuxAmount = (robux: number): HTMLElement =>
 	html`<span class="btr-spend-robux"
 		><span class="icon-robux-16x16"></span
@@ -50,7 +46,6 @@ export interface Dialog {
 	close(): void
 }
 
-/** A dialog built like Roblox's own, with a title and a body to fill. */
 export const openDialog = (title: string, onClose?: () => void): Dialog => {
 	const overlay = html`<div
 		class="foundation-web-dialog-overlay padding-medium foundation-web-portal-zindex bg-common-backdrop"
@@ -109,11 +104,9 @@ export const openDialog = (title: string, onClose?: () => void): Dialog => {
 	return { body: overlay.$req(".btr-spend-dialog-body"), close }
 }
 
-// While the scan reads pages its status changes every few seconds; pages
-// read their numbers again at most this often.
+// The status changes every few seconds while scanning; pages reload at most this often.
 const RELOAD_GAP = 3e3
 
-/** Calls `onChange` when the scan stored something new for `userId`, until `signal` aborts. */
 export const onScanChange = (
 	userId: number,
 	onChange: (status: ScanStatus) => void,
@@ -147,7 +140,6 @@ export const onScanChange = (
 	)
 }
 
-/** What a status says while the first scan is still going. */
 export const scanningText = (status: ScanStatus): string =>
 	status.purchases
 		? `Still reading your transaction history: ${purchasesText(status.purchases)} so far`

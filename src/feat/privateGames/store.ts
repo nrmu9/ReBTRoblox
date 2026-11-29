@@ -4,9 +4,7 @@ import { formatNumber, getJson } from "@/core/util"
 import { formatUrlName } from "@/pages/common"
 import { type PlaceInfo, getIcons } from "@/feat/privateGames/data"
 
-// The private game page's Store tab: the game's subscriptions, passes and
-// developer products, from the APIs Roblox's own store tab uses, drawn in its
-// markup. Nothing here buys anything: there are no Buy buttons.
+// Nothing here buys anything: there are no Buy buttons.
 
 /** Pages of passes or products read at most, fifty or so each. */
 const MAX_PAGES = 10
@@ -122,10 +120,7 @@ export interface PassPlace {
 	name: string
 }
 
-/**
- * Remembers which game each pass belongs to, as nothing about a pass says so,
- * for the pass's own page: its "Use this Pass in" line.
- */
+/** Nothing about a pass says its game, which its page needs for "Use this Pass in". */
 const rememberPassPlaces = (passes: Pass[], place: PlaceInfo) => {
 	const known = btrLocalStorage.getItem<Record<string, PassPlace>>(PASS_PLACES_KEY)
 	const entries = Object.entries(known && typeof known === "object" ? known : {}).filter(
@@ -142,7 +137,7 @@ const rememberPassPlaces = (passes: Pass[], place: PlaceInfo) => {
 	btrLocalStorage.setItem(PASS_PLACES_KEY, Object.fromEntries(entries.slice(-MAX_PASS_PLACES)))
 }
 
-/** The game a pass belongs to, if its private game page was opened on this browser. */
+/** Only known if its private game page was opened on this browser. */
 export const passPlace = (passId: number): PassPlace | null => {
 	const entry: any = btrLocalStorage.getItem<Record<string, PassPlace>>(PASS_PLACES_KEY)?.[passId]
 	return entry && num(entry.placeId) && num(entry.universeId) ? { ...entry, name: text(entry.name) } : null
@@ -234,7 +229,6 @@ const subscriptionCard = (sub: Subscription, src: string | undefined) => {
 	return card
 }
 
-/** Fills the Store tab, once, the first time it's opened. */
 export const loadStore = async (pane: HTMLElement, universeId: number, place: PlaceInfo) => {
 	pane.classList.add("section-content")
 	pane.append(html`<div class="spinner spinner-default"></div>`)

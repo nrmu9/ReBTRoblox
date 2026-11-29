@@ -17,16 +17,9 @@ import {
 } from "@/feat/activity/store"
 import { RobloxApi } from "@/rbx/RobloxApi"
 
-// Friends added and removed, for your own list and for people you watch.
-// Live changes come from Roblox's realtime connection; anything that happened
-// while nothing was listening is found by comparing the list with the last
-// one seen, and timed by when it was noticed.
-
 const listKey = (userId: number) => `friends:${userId}`
 
-// Each change reads a saved list and then writes it, so two at once, such as
-// the pair of notifications Roblox can send for one unfriending, would both
-// log it. They run one after another instead.
+// One at a time, as Roblox can send a pair of notifications for one unfriending.
 let queue: Promise<unknown> = Promise.resolve()
 
 const inOrder = <T>(task: () => Promise<T>): Promise<T> => {
@@ -48,8 +41,6 @@ const log = async (
 	}
 
 	// Before the size check: a full history stops the log, not the alert.
-	// Friends you just unfriended or blocked here are left out, even when a
-	// comparison rather than Roblox's own event found them gone.
 	const theirs = removed.filter((otherId) => !["unfriend", "block"].includes(recentOwn(otherId) ?? ""))
 
 	await queueUnfriendAlerts(userId, theirs, field).catch((err) =>
@@ -88,10 +79,6 @@ const log = async (
 	announceChange([userId])
 }
 
-/**
- * Logs how `userId`'s friends changed since the list was last seen. The first
- * list seen for someone only becomes the one to compare against.
- */
 const compareNow = async (userId: number, allIds: number[]): Promise<void> => {
 	// Friends someone hides from their list come as -1.
 	const friendIds = allIds.filter((id) => id > 0)
@@ -106,9 +93,6 @@ const compareNow = async (userId: number, allIds: number[]): Promise<void> => {
 	await log(userId, added, removed, false)
 }
 
-/** A friendship Roblox's realtime connection says was made or ended, as it happened. */
-// Friend requests
-
 const REQUESTS_KEY = "requests"
 
 interface Requests {
@@ -121,7 +105,6 @@ interface IncomingRequest {
 	sentAt: number
 }
 
-/** Requests waiting for you, or null if they could not be read. */
 const incomingRequests = async (): Promise<IncomingRequest[] | null> => {
 	const entries = await allPages(
 		(cursor) =>
@@ -161,7 +144,7 @@ const logRequests = async (
 	announceChange([userId])
 }
 
-/** Puts right the newest request with someone in the last day, when it was logged the wrong way round. */
+/** Fixes the newest request in the last day when it was logged the wrong way round. */
 const correctRequest = async (
 	ownUserId: number,
 	otherId: number,
@@ -192,10 +175,6 @@ const correctRequest = async (
 	announceChange([ownUserId])
 }
 
-/**
- * Requests received while nothing was listening, found by comparing the ones
- * waiting with those seen before. Each is logged when it was sent.
- */
 const compareRequestsNow = async (ownUserId: number) => {
 	const incoming = await incomingRequests()
 
@@ -232,12 +211,7 @@ const compareRequestsNow = async (ownUserId: number) => {
 	}
 }
 
-// Who ended something. Roblox's events only say that a request or friendship
-// ended, and blocking ends both, so what you do in this browser is noted as it
-// happens, and anything else is checked against whether either of you blocked
-// the other. What is still unknown after that is logged as unknown.
-
-/** Friend actions you took here lately, by the other person. */
+// Roblox's events don't say who ended something, and blocking ends both kinds.
 const ownActions = new Map<number, { action: FriendAction; at: number }>()
 let declinedAllAt = 0
 const OWN_WINDOW = 2 * 60e3
@@ -255,10 +229,7 @@ const recentOwn = (otherId: number) => {
 	return own && Date.now() - own.at < OWN_WINDOW ? own.action : null
 }
 
-/**
- * Whether either of you blocked the other, from what their profile offers:
- * Unblock when you did it, and no About and no way to add them when they did.
- */
+/** Their profile offers Unblock if you blocked, and no About or Add Friend if they did. */
 const blockBetween = async (otherId: number): Promise<"blockedYou" | "blockedByYou" | null> => {
 	// The profile can lag the event that a block caused.
 	await delay(1500)
@@ -284,7 +255,6 @@ const blockBetween = async (otherId: number): Promise<"blockedYou" | "blockedByY
 	return null
 }
 
-/** How something between you and `otherId` ended: by you here, by a block, or not known. */
 const endedBy = async (otherId: number, yours: string) => {
 	const own = recentOwn(otherId)
 
@@ -299,7 +269,6 @@ const endedBy = async (otherId: number, yours: string) => {
 	return blockBetween(otherId)
 }
 
-/** A request sent or ended, which way read from the requests waiting for you and those seen before. */
 const onRequestNow = async (ownUserId: number, otherId: number, type: string) => {
 	const state = (await getState<Requests>(REQUESTS_KEY)) ?? { pending: {} }
 
@@ -307,10 +276,7 @@ const onRequestNow = async (ownUserId: number, otherId: number, type: string) =>
 		const findIncoming = async () =>
 			(await incomingRequests())?.find((request) => request.senderId === otherId) ?? null
 
-		// Their request waiting for you says it was theirs, even when you just
-		// pressed Add Friend, which accepts it through the same request. Roblox's
-		// list can lag its own event, so it is asked again before the request is
-		// put down as yours, unless you sent it from here.
+		// Add Friend can accept their request, and Roblox's list can lag its event, so ask again.
 		let received = await findIncoming()
 
 		if (recentOwn(otherId) !== "request") {
@@ -346,9 +312,7 @@ const onRequestNow = async (ownUserId: number, otherId: number, type: string) =>
 
 		const at = Date.now()
 		const declinedAll = direction === "received" && at - declinedAllAt < OWN_WINDOW
-		// A request you sent that ended without a block was declined. One you
-		// received that you did not decline here ended some other way, such as
-		// in the app, so it is not put down to you.
+		// A received request not declined here may have ended in the app, so it isn't put on you.
 		const field =
 			(declinedAll ? "you" : await endedBy(otherId, "decline")) ??
 			(direction === "sent" ? "them" : direction === "received" ? "ended" : null)
@@ -376,8 +340,7 @@ const onFriendshipNow = async (ownUserId: number, notification: any): Promise<vo
 		return
 	}
 
-	// A request that became a friendship is no longer waiting, and which way
-	// it went says who accepted.
+	// Which way the pending request went says who accepted.
 	let field: string | null = null
 
 	if (added) {

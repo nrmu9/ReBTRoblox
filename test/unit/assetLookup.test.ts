@@ -2,8 +2,7 @@ import { test } from "node:test"
 import assert from "node:assert/strict"
 import { fileKey, lookUpAsset } from "@/rbx/AssetLookup"
 
-// No IndexedDB in Node, so nothing is remembered across calls but what the
-// module keeps in memory, which is what these look at.
+// No IndexedDB in Node, so only the module's in-memory cache lasts between calls.
 
 const expires = Math.floor(Date.now() / 1000) + 86400
 let batches: string[][] = []

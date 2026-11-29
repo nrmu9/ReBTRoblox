@@ -3,14 +3,11 @@ import { html } from "@/core/html"
 import { formatNumber } from "@/core/util"
 import { getHeadshots, getMutualFriendIds } from "@/feat/profile/social"
 
-/** How many faces the count shows before the number. */
 const FACES_SHOWN = 3
 
-/** The hash of the friends page tab that lists them, added by mutualsTab.ts. */
 export const MUTUALS_HASH = "#!/mutuals"
 
-// Roblox's own count of mutual friends, which it shows only some of the time,
-// would sit in the same row. Ours always shows, so theirs is hidden beside it.
+// Roblox shows its own mutual count only some of the time, so it's hidden beside ours.
 const hideRobloxMutualCount = (row: Element, ours: Element) => {
 	// By index, as a content script can't iterate a page's list in Firefox.
 	for (let index = 0; index < row.children.length; index++) {
@@ -22,10 +19,6 @@ const hideRobloxMutualCount = (row: Element, ours: Element) => {
 	}
 }
 
-/**
- * Adds how many friends you have in common with `userId` after their friend,
- * follower and following counts, linking to them on their friends page.
- */
 export const initMutualFriends = async (me: number, userId: number, signal: AbortSignal): Promise<void> => {
 	const ids = await getMutualFriendIds(me, userId)
 
@@ -48,7 +41,6 @@ export const initMutualFriends = async (me: number, userId: number, signal: Abor
 				return
 			}
 
-			// Built like the counts beside it.
 			const count = html<HTMLAnchorElement>`<a
 				class="btr-mutual-friends relative clip group/interactable focus-visible:outline-focus cursor-pointer flex justify-center items-center radius-circle stroke-none padding-left-medium padding-right-medium height-800 text-label-medium bg-shift-300 content-action-utility"
 				href="/users/${userId}/friends${MUTUALS_HASH}"

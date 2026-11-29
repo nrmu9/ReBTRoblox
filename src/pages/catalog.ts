@@ -13,8 +13,7 @@ const OwnerAssetCache = {
 	markedDirty: undefined as any,
 	assetTypes: ["bundles", "assets"],
 	requestedAssetTypes: [
-		// had to split these into two batches because we were hitting max url length
-		// with how big the cursor was
+		// Two batches, as one hit the max URL length with how big the cursor was.
 		[
 			"Hat",
 			"Shirt",
@@ -187,10 +186,7 @@ const OwnerAssetCache = {
 
 				if (timeUntilPopulate <= 0) {
 					operation.promise = new Promise((resolve, reject) => {
-						// The body settles the promise and then keeps running, so it cannot
-						// simply become an async function that returns. Keep the executor
-						// synchronous and attach the async body, so a throw rejects rather
-						// than leaving the promise pending forever.
+						// The body settles the promise and keeps running; a throw must still reject it.
 						const run = async () => {
 							const removedSet = new Set(next.list)
 							let cursor = ""
@@ -245,10 +241,7 @@ const OwnerAssetCache = {
 					})
 				} else {
 					operation.promise = new Promise((resolve, reject) => {
-						// The body settles the promise and then keeps running, so it cannot
-						// simply become an async function that returns. Keep the executor
-						// synchronous and attach the async body, so a throw rejects rather
-						// than leaving the promise pending forever.
+						// The body settles the promise and keeps running; a throw must still reject it.
 						const run = async () => {
 							try {
 								const [newItems] = await this.request(next, false)
@@ -372,9 +365,7 @@ pageInit.catalog = () => {
 							injectScript.send("updateOwnedAssets", changes),
 						)
 
-					// Roblox says live when what you own changes, whether bought here,
-					// in another tab or in an experience. A full recheck finds items gone
-					// as well as new ones, which a normal update only does every 5 minutes.
+					// A full recheck finds items gone as well as new, which a normal update does every 5 min.
 					const recheck = () => {
 						for (const next of Object.values(OwnerAssetCache.data.types) as any[]) {
 							next.lastPopulate = 0

@@ -1,8 +1,6 @@
 "use strict"
 
-// Pulls the Roblox-targeting selectors out of the source so they can be checked
-// against live pages. ReBTRoblox's own markup is skipped: it is ours, so it cannot
-// drift out from under us.
+// Pulls the Roblox selectors out of src so they can be checked against live pages.
 
 const fs = require("node:fs")
 const path = require("node:path")
@@ -20,12 +18,10 @@ const CALLS = [
 ]
 const ALT = CALLS.map((c) => c.replace("$", String.raw`\$`)).join("|")
 
-// The three quote characters: " ' and backtick. Built from char codes so the
-// backtick cannot terminate a template literal here.
+// " ' and backtick, from char codes so the backtick can't end a template literal here.
 const QCH = String.fromCharCode(34, 39, 96)
 const Q = "[" + QCH + "]"
 const NOT_Q = "[^" + QCH + "]"
-// A quoted string, captured so the closing quote is matched to the opening one.
 const QUOTED = String.raw`(${Q})((?:(?!\1)[^\\])*)\1`
 
 const CALL_RE = new RegExp(String.raw`(?:${ALT})(?:<[^>]*>)?\(\s*${QUOTED}`, "g")
@@ -49,8 +45,7 @@ for (const file of walk("src")) {
 		continue
 	}
 
-	// Comments are blanked rather than removed so line numbers still line up.
-	// Angular's own $watch takes an expression, not a selector.
+	// Comments blanked to keep line numbers; Angular's $watch takes an expression.
 	const blank = (m) => " ".repeat(m.length)
 	const src = fs
 		.readFileSync(file, "utf8")
@@ -67,7 +62,6 @@ for (const file of walk("src")) {
 			if (!sel || isOurs(sel) || isDynamic(sel)) {
 				continue
 			}
-			// Skip bare tag names and anything that is clearly not a selector.
 			if (!/[.#[]/.test(sel)) {
 				continue
 			}

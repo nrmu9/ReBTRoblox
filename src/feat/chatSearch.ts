@@ -5,11 +5,6 @@ import { html } from "@/core/html"
 import { clockFormat } from "@/feat/clock"
 import { injectScript } from "@/core/messaging"
 
-// Search in a chat's history, from a button in its header. Roblox's chat has
-// none, so this pages back through the conversation the way its own scrolling
-// does, 20 messages a request, and keeps what it read for the next search.
-// The look is Roblox's own chat classes, so it follows its theme.
-
 interface ChatMessage {
 	id: string
 	content: string
@@ -24,7 +19,7 @@ interface History {
 	cursor: string | null
 	done: boolean
 	loading: Promise<void> | null
-	/** How many messages the running load reads up to, which a later search can raise. */
+	/** Messages the running load reads up to; a later search can raise it. */
 	want: number
 	/** Told of each page read: the newest search, so a reopened panel follows along. */
 	notify: (() => void) | null
@@ -48,7 +43,6 @@ const historyOf = (conversationId: string): History => {
 	return history
 }
 
-/** Reads older pages until `upTo` messages are loaded or none are left, calling back after each. */
 const loadMore = (conversationId: string, upTo: number, onPage: () => void): Promise<void> => {
 	const history = historyOf(conversationId)
 
@@ -88,7 +82,6 @@ const loadMore = (conversationId: string, upTo: number, onPage: () => void): Pro
 
 const names = new Map<number, string>()
 
-/** Display names for the senders, asked for once each. */
 const loadNames = async (userIds: number[]) => {
 	const missing = [...new Set(userIds)].filter((id) => !names.has(id))
 
@@ -108,7 +101,7 @@ const whenSent = (iso: string) => {
 	return date.$format(date.getFullYear() === now.getFullYear() ? "MMM D" : "MMM D, YYYY")
 }
 
-/** `text` with each match of `query` marked, built as nodes so nothing in it is read as markup. */
+/** Built as nodes so nothing in the text is read as markup. */
 const highlighted = (text: string, query: string) => {
 	const fragment = document.createDocumentFragment()
 	const lower = text.toLowerCase()
@@ -135,7 +128,6 @@ const highlighted = (text: string, query: string) => {
 const searchable = (message: ChatMessage) =>
 	message.type === "user" && !message.is_deleted && typeof message.content === "string"
 
-/** A message as a row: who, when, and the text with the query marked. */
 const messageRow = (message: ChatMessage, query: string, tag: "button" | "div") => {
 	const row: HTMLElement = document.createElement(tag)
 	row.className = "btr-chat-search-row"
@@ -160,10 +152,6 @@ const messageRow = (message: ChatMessage, query: string, tag: "button" | "div") 
 const jumps = new Map<string, (ok: boolean) => void>()
 let listening = false
 
-/**
- * Has the chat scroll to a message, loading older ones on the way, and says
- * whether it got there.
- */
 const jumpTo = (conversationId: string, messageId: string): Promise<boolean> =>
 	new Promise((resolve) => {
 		if (!listening) {
@@ -180,7 +168,6 @@ const jumpTo = (conversationId: string, messageId: string): Promise<boolean> =>
 		injectScript.call("chatJumpTo", conversationId, messageId)
 	})
 
-/** The search panel of one chat window, opened from `button`. */
 const attachSearch = (shell: HTMLElement, button: HTMLButtonElement) => {
 	const conversationId = () => shell.dataset.btrConversation ?? ""
 	let panel: HTMLElement | null = null
@@ -216,8 +203,6 @@ const attachSearch = (shell: HTMLElement, button: HTMLButtonElement) => {
 		const header = shell.$find<HTMLElement>(".react-chat-dialog-header")
 		shell.style.position = "relative"
 
-		// The bar is the message box's shape and colours, with the search icon
-		// inside it and a clear button at its end.
 		panel = html`<div class="btr-chat-search bg-surface-100" role="search">
 			<div class="btr-chat-search-bar">
 				<span class="icon icon-regular-magnifying-glass content-muted" aria-hidden="true"></span>
@@ -254,7 +239,6 @@ const attachSearch = (shell: HTMLElement, button: HTMLButtonElement) => {
 		let limit = BATCH
 		let timer: ReturnType<typeof setTimeout> | undefined
 
-		/** The messages around one result, with the way back to the list. */
 		const showContext = (message: ChatMessage, query: string) => {
 			const index = history.messages.indexOf(message)
 			// Newest first in the history, oldest first on screen.
@@ -407,7 +391,6 @@ const attachSearch = (shell: HTMLElement, button: HTMLButtonElement) => {
 	})
 }
 
-/** Adds the search button to every open chat window's header. */
 export const startChatSearch = (): void => {
 	document.$watchAll(".react-chat-dialog-header-actions", (actions: HTMLElement) => {
 		const shell = actions.closest<HTMLElement>(".react-chat-dialog-shell")
@@ -417,7 +400,6 @@ export const startChatSearch = (): void => {
 			return
 		}
 
-		// Roblox's own header button, so it looks and behaves the same.
 		const button = html<HTMLButtonElement>`<button
 			type="button"
 			aria-label="Search messages"

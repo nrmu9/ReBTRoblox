@@ -1,12 +1,8 @@
 import { exportBackup, importBackup, readBackup, type Backup } from "@/feat/activity/data"
 import type { SettingsModalState } from "@/feat/settingsPanel/state"
 
-// Backups: the Activity page's import of recorded activity, and the Backup
-// page's backup of everything, settings with activity.
-
 const count = (value: number) => value.toLocaleString("en-US")
 
-/** What a backup holds, in a line: its settings, entries, the time they cover, and its lists. */
 const describeBackup = (backup: Backup, full: boolean) => {
 	const entries = backup.presence.length + backup.events.length
 	const span =
@@ -24,7 +20,7 @@ const describeBackup = (backup: Backup, full: boolean) => {
 	return `${settings}${count(entries)} entries${span}${lists.length ? `, with ${lists.join(" and ")}` : ""}`
 }
 
-/** Pick a file, see what it holds, then add it. A full one restores settings too. */
+/** A full backup restores settings too. */
 export const setupImport = (options: {
 	text: HTMLElement
 	button: HTMLButtonElement
@@ -112,7 +108,6 @@ export const setupImport = (options: {
 	})
 }
 
-/** The Backup page's backup of everything, and restoring one. */
 export const setupBackup = (modal: SettingsModalState) => {
 	const page: HTMLElement = modal.contentDivs.backup
 	const text = page.$req(".btr-backup-export-text")

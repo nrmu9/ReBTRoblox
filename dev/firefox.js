@@ -1,19 +1,6 @@
 "use strict"
 
-// Runs the firefox build in firefox, signed out, the way dev/chrome.js does for
-// chrome. Firefox runs content scripts behind Xray wrappers, so code that works
-// in node and chrome can still throw there (spreading a page object's
-// iterator, using a page owned ArrayBuffer), and only a real firefox shows it.
-//
-// Installs the build as a temporary add-on, opens a few public roblox pages,
-// and fails on errors from the extension: the pages' own uncaught errors, and
-// the extension's error log, read from the settings panel.
-//
-//   FIREFOX_PATH=/usr/bin/firefox node dev/firefox.js
-//   node dev/firefox.js --install      fetches the latest stable firefox into a cache first
-//
-// Pages that cannot be reached are reported and skipped, as that is roblox or
-// the network, not us.
+// Firefox's Xray wrappers break code that works in node and chrome; only Firefox shows it.
 
 const { fork } = require("node:child_process")
 const os = require("node:os")
@@ -24,8 +11,7 @@ const OUT = "artifacts/.firefox-test-ci"
 const CACHE = path.join(os.homedir(), ".cache", "rebtroblox-firefox-ci")
 
 const PAGES = ["https://www.roblox.com/home", "https://www.roblox.com/games/920587237"]
-// Long enough for the content script, the page world hooks and their first
-// requests to have run.
+// Long enough for the content script, page hooks and their first requests.
 const SETTLE = 8000
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -75,8 +61,7 @@ const main = async () => {
 	try {
 		await browser.installExtension(path.join(ROOT, OUT))
 
-		// Opens a page and lets it settle. Roblox pages often never fire load
-		// under webdriver bidi, so it waits for the navigation to start instead.
+		// Roblox pages often never fire load under WebDriver BiDi, so wait for commit.
 		const visit = async (url) => {
 			const page = await browser.newPage()
 
@@ -104,8 +89,7 @@ const main = async () => {
 				continue
 			}
 
-			// The content script marks the page, and the main bundle adds the
-			// stylesheet its element watchers run on.
+			// The content script sets btr-loaded; the main bundle adds the hook stylesheet.
 			const state = await page.evaluate(() => ({
 				marked: document.documentElement.getAttribute("btr-loaded") === "true",
 				bundle: !!document.querySelector("style[data-btr-hook]"),
@@ -122,10 +106,7 @@ const main = async () => {
 			await page.close()
 		}
 
-		// The error log lives in the background, which this cannot reach in
-		// firefox, so it is read where the settings panel shows it: Recent Errors
-		// on the Experiments page. The panel reopens on the page it was left on.
-		// Home sends signed out visitors to the login page, so a game page it is.
+		// The background is unreachable here, so read the panel's log; home needs a sign-in.
 		const page = await visit(PAGES[1])
 		if (page) {
 			await page.evaluate(() => sessionStorage.setItem("btr-settings-open", "advanced"))

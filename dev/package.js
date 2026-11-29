@@ -1,12 +1,6 @@
 "use strict"
 
-// Builds each target and zips dist/ into artifacts/. Pass --target=chrome to
-// package one of them on its own.
-//
-// The zip is written here rather than shelled out to, because the only zip on
-// a windows box is not the one on a linux runner, and a release should not
-// depend on which. Entries are stored in sorted order with a fixed timestamp,
-// so the same tree always produces a byte identical archive.
+// Zipped here, sorted with a fixed timestamp, so any OS makes a byte-identical archive.
 
 const { fork } = require("node:child_process")
 const fs = require("node:fs")
@@ -16,14 +10,9 @@ const zlib = require("node:zlib")
 const ROOT = path.join(__dirname, "..")
 const OUT = path.join(ROOT, "artifacts")
 
-// Built here rather than in dist/, so packaging never replaces the build the
-// developer has loaded in their browser. Both targets share an output
-// directory, so whichever ran last used to win, and packaging always ended on
-// chrome: loading dist/ in firefox afterwards failed on background.service_worker.
+// Not dist/, so packaging never replaces the build loaded in the browser.
 const STAGE = "artifacts/.build"
 
-// Firefox wants the .xpi extension; a chrome upload is a plain zip. Both are
-// the same container.
 const EXTENSIONS = { firefox: "xpi", chrome: "zip" }
 
 // 1980-01-01 00:00:00, the earliest a dos timestamp can express.
@@ -45,7 +34,6 @@ const build = (target, out) =>
 		})
 	})
 
-/** Every file under dir, sorted, named relative to it with forward slashes. */
 const collect = (dir, prefix = "") => {
 	const entries = fs
 		.readdirSync(dir, { withFileTypes: true })

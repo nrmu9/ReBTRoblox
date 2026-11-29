@@ -2,10 +2,7 @@ import { IS_DEV_MODE } from "@/core/env"
 import { ByteReader } from "@/rbx/Parser/ByteReader"
 import { assert } from "@/core/util"
 
-/**
- * Any indexable numeric buffer. Draco writes into plain arrays and typed
- * arrays interchangeably, so the shared shape is what matters, not which.
- */
+/** Draco writes into plain and typed arrays interchangeably. */
 type NumArray = { [index: number]: number; length: number }
 
 export interface DracoAttribute {
@@ -17,9 +14,7 @@ export interface DracoAttribute {
 	decoderType: number | null
 	values?: ArrayLike<number>
 
-	// Assigned while decoding, per prediction scheme. Declared because the index
-	// signature below resolves to unknown, which is correct for anything we have
-	// not modelled but wrong for the fields the decoder itself writes.
+	// Assigned while decoding; declared, as the index signature below gives unknown.
 	output?: NumArray
 	input?: NumArray
 	predictionScheme?: number
@@ -138,7 +133,6 @@ export const DracoBitstream = {
 	parse(stream: any): DracoParser {
 		const parser = {} as DracoParser
 
-		// DecodeHeader
 		const { majorVersion, minorVersion, encoderType, encoderMethod, flags } = (parser.header =
 			this.parseHeader(stream))
 
@@ -157,16 +151,12 @@ export const DracoBitstream = {
 			throw "draco flags not implemented"
 		}
 
-		// DecodeConnectivityData
 		this.decodeConnectivityData(stream, parser, encoderMethod)
 
-		// DecodeAttributeData
 		this.decodeAttributeData(stream, parser, encoderMethod)
 
-		// GenerateSequence
 		this.generateSequence(parser, encoderMethod)
 
-		// DecodeAttributes
 		this.decodeAttributes(stream, parser)
 
 		parser.attributes = parser.decoders.at(-1)?.attributes ?? []
@@ -197,7 +187,6 @@ export const DracoBitstream = {
 	},
 
 	decodeConnectivityData(stream: ByteReader, parser: DracoParser, encoderMethod: number) {
-		// DecodeConnectivityData
 		if (encoderMethod === MESH_SEQUENTIAL_ENCODING) {
 			const numFaces = (parser.numFaces = this.LEB128(stream))
 			const numPoints = (parser.numPoints = this.LEB128(stream))
@@ -242,9 +231,7 @@ export const DracoBitstream = {
 			const numEncodedSymbols = this.LEB128(stream)
 			const numEncodedSplitSymbols = this.LEB128(stream)
 
-			// The header parses, but the connectivity below it does not yet. Say
-			// which variant was refused: standard and valence traversal decode
-			// their CLERS symbols differently, so both have to be implemented.
+			// Standard and valence traversal decode CLERS symbols differently, so name which.
 			parser.numFaces = numFaces
 			parser.numPoints = numEncodedVertices
 
@@ -259,7 +246,6 @@ export const DracoBitstream = {
 	},
 
 	decodeAttributeData(stream: ByteReader, parser: DracoParser, encoderMethod: number) {
-		// DecodeAttributeData
 		const numAttributeDecoders = stream.UInt8()
 		const decoders: DracoDecoder[] = (parser.decoders = [])
 
@@ -310,7 +296,6 @@ export const DracoBitstream = {
 	},
 
 	generateSequence(parser: DracoParser, encoderMethod: number) {
-		// GenerateSequence
 		if (encoderMethod === MESH_SEQUENTIAL_ENCODING) {
 			for (const decoder of parser.decoders) {
 				const pointIds = (decoder.pointIds = new Array(parser.numPoints))
@@ -327,7 +312,6 @@ export const DracoBitstream = {
 	decodeAttributes(stream: ByteReader, parser: DracoParser) {
 		parser.rans = this.createRans()
 
-		// initialize values for bits methods
 		parser.bits_value = 0
 		parser.bits_length = 0
 
@@ -344,8 +328,7 @@ export const DracoBitstream = {
 				}
 			}
 
-			// DecodeDataNeededByPortableTransforms()
-			// TransformAttributesToOriginalFormat()
+			// DecodeDataNeededByPortableTransforms() and TransformAttributesToOriginalFormat()
 
 			for (const attribute of decoder.attributes ?? []) {
 				const decoderType = attribute.decoderType
@@ -412,11 +395,7 @@ export const DracoBitstream = {
 		const predictionScheme = (attribute.predictionScheme = stream.UInt8())
 		let predictionTransformType
 
-		// Draco writes the transform type whenever the scheme is not NONE. The
-		// guard here used to also require predictionTransformType to be set,
-		// which is the variable this branch exists to assign, so it never ran:
-		// the byte stayed in the stream and every predicted attribute decoded
-		// from the wrong offset.
+		// Draco writes the transform type whenever the scheme is not NONE.
 		if (predictionScheme !== PREDICTION_NONE) {
 			predictionTransformType = attribute.predictionTransformType = stream.Int8()
 		}
@@ -479,11 +458,7 @@ export const DracoBitstream = {
 			}
 		}
 
-		// Same condition as above, and it went the same way: the prediction data
-		// was neither read nor applied, so the rest of the bitstream was left
-		// unconsumed and predicted values kept their residuals. The transform
-		// type is set exactly when the scheme is not NONE, so testing it both
-		// states that and narrows it for the calls below.
+		// The transform type is set exactly when the scheme is not NONE; testing it narrows it.
 		if (predictionScheme !== PREDICTION_NONE && predictionTransformType !== undefined) {
 			this.decodePredictionData(
 				stream,
@@ -557,8 +532,6 @@ export const DracoBitstream = {
 		predictionScheme: number,
 		predictionTransformType: number,
 	) {
-		// DecodePredictionData
-
 		if (predictionScheme === MESH_PREDICTION_CONSTRAINED_MULTI_PARALLELOGRAM) {
 			throw "draco edgebreaker not implemented"
 		} else if (predictionScheme === MESH_PREDICTION_TEX_COORDS_PORTABLE) {
@@ -571,9 +544,7 @@ export const DracoBitstream = {
 			attribute.wrapMin = stream.Int32LE()
 			attribute.wrapMax = stream.Int32LE()
 		} else if (predictionTransformType === PREDICTION_TRANSFORM_NORMAL_OCTAHEDRON_CANONICALIZED) {
-			// This is the max quantized value itself, 1023 for 10 bit normals,
-			// not a bit count. The second int is the centre value, which draco
-			// recomputes rather than trusting.
+			// The max quantized value itself (1023 for 10 bit normals), not a bit count.
 			attribute.octaMaxQ = stream.Int32LE()
 			stream.Int32LE() // centerValue, recomputed below
 		}
@@ -595,7 +566,6 @@ export const DracoBitstream = {
 		predictionTransformType: number,
 		output: NumArray,
 	) {
-		// ComputeOriginalValues
 		let computeOriginalValue
 
 		if (predictionTransformType === PREDICTION_TRANSFORM_WRAP) {
@@ -630,9 +600,7 @@ export const DracoBitstream = {
 		} else if (predictionTransformType === PREDICTION_TRANSFORM_NORMAL_OCTAHEDRON_CANONICALIZED) {
 			assert(attribute.octaMaxQ !== undefined, "draco: missing octahedral quantization")
 
-			// octaMaxQ is already the max quantized value. Shifting by it treated
-			// it as a bit count, and 1 << 1023 wraps to 1 << 31 in javascript, so
-			// every bound below was nonsense and normals decoded to a constant.
+			// octaMaxQ is already the max quantized value, not a bit count to shift by.
 			let maxQuantizedValue = attribute.octaMaxQ
 			let maxValue = maxQuantizedValue - 1
 			let centerValue = maxValue / 2
@@ -741,9 +709,7 @@ export const DracoBitstream = {
 					pred = rotatePoint(pred, rotationCount)
 				}
 
-				// Draco adds these as signed int32. Emulating unsigned wraparound
-				// pushed every sum outside modMax's range, so each normal after
-				// the first decoded from a corrupted prediction.
+				// Draco adds these as signed int32; unsigned wraparound corrupts later normals.
 				let orig = [modMax(pred[0] + corr[0]), modMax(pred[1] + corr[1])]
 
 				if (!isInBottomLeft) {
@@ -776,7 +742,6 @@ export const DracoBitstream = {
 		if (predictionScheme === PREDICTION_DIFFERENCE) {
 			const zeroValues = new Array(numComponents).fill(0)
 
-			// Decode the original value for the first element.
 			computeOriginalValue(zeroValues, 0, output, 0, output, 0)
 
 			// Decode data from the front using D(i) = D(i) + D(i - 1).
@@ -800,7 +765,6 @@ export const DracoBitstream = {
 		decoder: DracoDecoder,
 		attribute: DracoAttribute,
 	) {
-		// SequentialQuantizationAttributeDecoder::DecodeQuantizedDataInfo()
 		// AttributeQuantizationTransform::DecodeParameters
 		const numComponents = attribute.numComponents
 		assert(decoder.pointIds, "draco: decoder has no point ids")

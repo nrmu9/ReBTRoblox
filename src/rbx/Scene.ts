@@ -3,13 +3,7 @@ import { RBXAvatar } from "@/rbx/Avatar/Avatar"
 import { EventEmitter } from "@/rbx/EventEmitter"
 import { IS_DEV_MODE } from "@/core/env"
 
-/**
- * three r155 reinterpreted light intensity in physical units and r165 removed
- * the useLegacyLights escape hatch, so the intensities have to be restated.
- * PI is the compensation three documents for the change. Raise this to brighten
- * the previewer overall; it scales every light in the scene together, so the
- * balance between them is preserved.
- */
+/** three r155+ uses physical light units; PI is three's documented compensation. */
 const LIGHT_COMPENSATION = Math.PI
 
 export const RBXScene = (() => {
@@ -38,19 +32,13 @@ export const RBXScene = (() => {
 				alpha: true,
 			}))
 
-			// r145 rendered with LinearEncoding output; r152 changed the default to
-			// sRGB, which washes the avatar out because the colours and textures are
-			// already in the space this previewer expects.
+			// three's sRGB default (r152+) washes the avatar out; colours are already linear.
 			renderer.outputColorSpace = THREE.LinearSRGBColorSpace
-			// Checking every shader as it compiles stalls the first frames, so only
-			// development builds do it.
+			// Checking shaders as they compile stalls the first frames.
 			renderer.debug.checkShaderErrors = IS_DEV_MODE
 			renderer.setClearAlpha(0)
 			renderer.shadowMap.enabled = true
-			// PCFSoftShadowMap is deprecated: WebGLShadowMap warns and silently swaps
-			// in PCFShadowMap, whose edges alias badly here. VSM is the only soft
-			// path left, and it blurs the shadow map rather than the lookup, so the
-			// penumbra stays smooth at any zoom.
+			// PCFSoftShadowMap is deprecated and silently becomes PCFShadowMap, which aliases.
 			renderer.shadowMap.type = THREE.VSMShadowMap
 
 			const canvas = (this.canvas = renderer.domElement)
@@ -75,14 +63,11 @@ export const RBXScene = (() => {
 			const sunLight = new THREE.DirectionalLight(0xacacac, LIGHT_COMPENSATION)
 			sunLight.position.set(-0.474891931, 0.822536945, 0.312906593).multiplyScalar(15)
 			sunLight.castShadow = true
-			// The shadow camera spans 16 units, so 256 gave a texel every 0.06 units
-			// and the avatar cast a shapeless blob. 1024 resolves the silhouette;
-			// 2048 was indistinguishable at the sizes this canvas is displayed at.
+			// Over a 16 unit shadow camera, less blurs the silhouette and 2048 looks the same.
 			sunLight.shadow.mapSize.width = 1024
 			sunLight.shadow.mapSize.height = 1024
 			sunLight.shadow.radius = 2
-			// VSM also renders receiveShadow objects into the depth map, so the
-			// ground plane shadows itself into acne without this.
+			// VSM renders receivers into the depth map too, so the ground gets acne without this.
 			sunLight.shadow.normalBias = 0.05
 			sunLight.shadow.camera.left = -8
 			sunLight.shadow.camera.right = 8
@@ -248,7 +233,7 @@ export const RBXScene = (() => {
 			this.renderer.render(this.scene, this.camera)
 		}
 
-		/** Dev only handle, so the previewer can be inspected from the bridge. */
+		/** Dev only: lets the bridge inspect the previewer. */
 		exposeForDebug() {
 			if (!__DEV__ || !IS_DEV_MODE) {
 				return

@@ -1,11 +1,8 @@
-/* Main */
-
 /* What is left of the sections Roblox renders once ours replace them. */
 .btr-profile .profile-content {
 	display: none;
 }
 
-/* Up to 1072px, and no wider than the window allows. */
 .btr-profile .content {
 	max-width: 1072px;
 	width: 100%;
@@ -26,7 +23,6 @@
 	padding-left: 6px;
 }
 
-/* Too narrow for two columns side by side, so one goes under the other. */
 @media (max-width: 991px) {
 	.btr-profile .btr-profile-left,
 	.btr-profile .btr-profile-right {
@@ -93,7 +89,6 @@ html .dark-theme.btr-profile .btr-section-content-off {
 
 		text-align: justify;
 		white-space: pre-wrap;
-		/* A long link or a run without spaces wraps rather than widening the card. */
 		overflow-wrap: break-word;
 
 		.btr-profile-description-content {
@@ -137,7 +132,6 @@ html .dark-theme.btr-profile .btr-section-content-off {
 		}
 	}
 
-	/* A small line under the description, as on the old profile. */
 	.btr-name-history {
 		position: relative;
 		display: flex;
@@ -163,8 +157,7 @@ html .dark-theme.btr-profile .btr-section-content-off {
 		}
 	}
 
-	/* Out of the clock: its arrow points at the icon's middle, 7px in, and it
-	   fades and grows from there, like the old site's tooltips. */
+	/* Its arrow points at the clock icon's middle, 7px in. */
 	.btr-name-history-tip {
 		position: absolute;
 		z-index: 30;
@@ -213,8 +206,6 @@ html .dark-theme.btr-profile .btr-section-content-off {
 	}
 }
 
-/* Status */
-
 .btr-header-status-parent {
 	position: absolute;
 	left: 100%;
@@ -259,8 +250,6 @@ html .dark-theme.btr-profile .btr-section-content-off {
 	}
 }
 
-/* Currently Wearing */
-
 .btr-toggle-items {
 	position: absolute;
 	z-index: 25;
@@ -300,10 +289,7 @@ html .dark-theme.btr-profile .btr-section-content-off {
 	}
 }
 
-/* Header redesign */
-
-/* Scoped to .btr-profile: without the profile feature nothing puts the
-   description back, so hiding it here removed it outright. */
+/* Scoped to .btr-profile: without the profile feature nothing puts the description back. */
 .btr-profile .user-profile-header {
 	margin-bottom: 10px;
 
@@ -312,9 +298,7 @@ html .dark-theme.btr-profile .btr-section-content-off {
 	}
 }
 
-/* Classic header: a card like About, with the counts as plain links level with
-   the bottom of the avatar. Roblox's rows are flattened into one grid instead
-   of moved, as react owns them. */
+/* Roblox's rows are flattened into one grid instead of moved, as React owns them. */
 .btr-profile-classic-header .user-profile-header {
 	display: grid;
 	grid-template-columns: auto minmax(0, 1fr) auto;
@@ -344,16 +328,14 @@ html .dark-theme.btr-profile .btr-section-content-off {
 		margin-top: 12px;
 	}
 
-	/* Roblox nudges it down beside a game being played, which here would hang
-	   out of the card. */
+	/* Roblox nudges it down beside a game being played, out of the card here. */
 	.buttons-show-on-desktop {
 		grid-area: buttons;
 		align-self: start;
 		top: 0 !important;
 	}
 
-	/* In the ... menu instead, which leaves the name room. Roblox sizes the
-	   buttons for both, so then they are as wide as the one that is left. */
+	/* In the ... menu instead. Roblox sizes the row for both buttons, hence max-content. */
 	.buttons-show-on-desktop .button-container > button:not(:first-child) {
 		display: none;
 	}
@@ -373,7 +355,6 @@ html .dark-theme.btr-profile .btr-section-content-off {
 		flex-wrap: wrap;
 		gap: 4px 24px;
 
-		/* Wrapped onto a second line rather than cut short when narrow. */
 		> a {
 			flex-shrink: 0;
 			height: auto;
@@ -397,8 +378,6 @@ html .dark-theme.btr-profile .btr-section-content-off {
 		}
 	}
 }
-
-/* Classic layout: the avatar in About, no banner */
 
 .btr-profile-classic {
 	.content {
@@ -430,8 +409,7 @@ html .dark-theme.btr-profile .btr-section-content-off {
 		bottom: 12px;
 	}
 
-	/* Roblox sizes these cards only inside its own profile container, which
-	   About is outside of. */
+	/* Roblox sizes these cards only inside its own profile container, outside About. */
 	.btr-currently-wearing .profile-carousel .item-card {
 		width: 100%;
 		height: 100%;
@@ -476,8 +454,7 @@ html .dark-theme.btr-profile .btr-section-content-off {
 	}
 }
 
-/* As wide as the whole profile, like in the banner, rather than only About.
-   The avatar sits 15px into About, which is half the profile less 6px. */
+/* The avatar sits 15px into About, which is half the profile less 6px. */
 @media (min-width: 992px) {
 	.btr-profile-classic .btr-currently-wearing {
 		right: auto;
@@ -495,8 +472,6 @@ html .dark-theme.btr-profile .btr-section-content-off {
 	object-fit: contain;
 	pointer-events: none;
 }
-
-/* Lists */
 
 .btr-card-list {
 	display: flex;
@@ -565,8 +540,6 @@ html .dark-theme.btr-profile .btr-section-content-off {
 	}
 }
 
-/* Badges */
-
 .btr-profile .btr-profile-playerbadges {
 	margin-bottom: 18px;
 
@@ -584,8 +557,6 @@ html .dark-theme.btr-profile .btr-section-content-off {
 	}
 }
 
-/* Groups */
-
 .btr-profile .btr-profile-groups {
 	margin-bottom: 18px;
 
@@ -599,8 +570,6 @@ html .dark-theme.btr-profile .btr-section-content-off {
 		}
 	}
 }
-
-/* Games */
 
 .btr-profile .btr-profile-games {
 	margin-bottom: 18px;
@@ -765,8 +734,6 @@ html .dark-theme.btr-profile .btr-section-content-off {
 	}
 }
 
-/* Favorites */
-
 html .btr-profile .btr-profile-favorites {
 	margin-bottom: 18px;
 
@@ -861,8 +828,6 @@ html .btr-profile .btr-profile-favorites {
 	height: 0px;
 }
 
-/* Communities you share with the profile's owner */
-
 .btr-mutual-count {
 	margin-left: 6px;
 	font-size: 14px;
@@ -888,8 +853,6 @@ html .btr-profile .btr-profile-favorites {
 	line-height: 14px;
 }
 
-/* Last seen, which opens the activity timeline */
-
 .btr-lastseen-toggle {
 	display: inline-flex;
 	flex-direction: column;
@@ -913,8 +876,7 @@ html .btr-profile .btr-profile-favorites {
 	}
 }
 
-/* Who blocked whom, beside the Add Friend button that blocking greys out. Drawn
-   from CSS so it outlives the header's re-renders. */
+/* Drawn from CSS so it outlives the header's re-renders. */
 body[data-btr-blocked] .user-profile-header .button-container::before {
 	align-self: center;
 	flex: none;
@@ -944,11 +906,6 @@ body[data-btr-blocked="them"] .user-profile-header .button-container::before {
 	color: var(--color-system-alert, #df281f);
 }
 
-/*
- * Instant Join: a button beside the ... in Roblox's profile header, and the
- * dialog it opens. Roblox's own classes give both their colours and shapes;
- * this only lays them out and shows each state of the button.
- */
 .btr-instant-join-wrap {
 	display: flex;
 }
@@ -969,7 +926,6 @@ body[data-btr-blocked="them"] .user-profile-header .button-container::before {
 	display: block;
 }
 
-/* While it waits, pointing at it shows what a click does. */
 .btr-instant-join[data-state="waiting"]:is(:hover, :focus-visible)
 	> :is(.btr-instant-join-game, .btr-instant-join-spinner) {
 	display: none;
@@ -995,7 +951,6 @@ body[data-btr-blocked="them"] .user-profile-header .button-container::before {
 	animation: btr-instant-join-spin 0.8s linear infinite;
 }
 
-/* Around the game it waits for, when there is one. */
 .btr-instant-join:has(> .btr-instant-join-game:not([hidden])) > .btr-instant-join-spinner {
 	position: absolute;
 	width: 32px;
@@ -1091,9 +1046,6 @@ body[data-btr-blocked="them"] .user-profile-header .button-container::before {
 	border: 0;
 }
 
-/* Who someone is to you: Follows you by the username, the friends you share
-   after the counts, and facts such as the age check in About */
-
 .btr-username-row {
 	display: flex;
 	align-items: center;
@@ -1153,8 +1105,6 @@ body[data-btr-blocked="them"] .user-profile-header .button-container::before {
 	list-style: none;
 }
 
-/* Hidden Experiences, under Experiences, with cards like Favorites' */
-
 html .btr-profile .btr-profile-hidden-games {
 	margin-bottom: 18px;
 
@@ -1197,8 +1147,6 @@ html .btr-profile .btr-profile-hidden-games {
 html .btr-profile .btr-profile-hidden-games .game-card-info .info-label {
 	margin-right: 3px;
 }
-
-/* Hidden Experiences on Roblox's own profile, under its Games */
 
 .btr-native-hidden-games {
 	/* The same space above as Roblox's own carousels here. */

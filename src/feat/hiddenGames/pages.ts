@@ -2,11 +2,7 @@ import { watch } from "@/core/hook"
 import { groupHiddenGames, userHiddenGames } from "@/feat/hiddenGames/lists"
 import { groupSection, nativeProfileSection, profileSection } from "@/feat/hiddenGames/section"
 
-// Where the Hidden Experiences section goes. It is only drawn when there are
-// hidden experiences, so a community or person with none looks as before.
-
-// A community's About tab: under its Experiences, or where they would be when
-// the community doesn't show them.
+// A community's About tab: under its Experiences, or where they would be.
 const GROUP_ABOUT = "[group-about] .rbx-tab-content"
 
 const placeInAbout = (content: Element, section: HTMLElement) => {
@@ -72,8 +68,7 @@ export const showGroupHiddenGames = (groupId: number, signal: AbortSignal): void
 // A profile in ReBTRoblox's layout: under its Experiences.
 const BTR_PROFILE_GAMES = ".btr-profile-games"
 
-// Roblox's own profile: under its Games, or under what you're wearing when
-// it has none.
+// Roblox's own profile: under its Games, or under what you're wearing when it has none.
 const NATIVE_PROFILE = ".profile-platform-container .profile-content"
 const NATIVE_ANCHORS = ":scope > .profile-experiences, :scope > .profile-currently-wearing"
 
@@ -138,8 +133,7 @@ export const showProfileHiddenGames = (userId: number, signal: AbortSignal): voi
 		{ signal },
 	)
 
-	// Roblox draws the profile's sections one by one, and Games can come
-	// after the section went in, which then moves under it.
+	// Roblox draws the profile's sections one by one, and Games can come after ours.
 	watch(
 		`${NATIVE_PROFILE} > :is(.profile-experiences, .profile-currently-wearing)`,
 		(anchor) => {

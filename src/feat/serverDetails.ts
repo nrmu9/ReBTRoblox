@@ -6,7 +6,6 @@ import { asRobloxClient, clearClientAgent, CLIENT_USER_AGENT } from "@/core/netR
 import type { JoinLookup, ServerAddress, ServerDetails, ServerLocation } from "@/core/messages"
 import { joinAddress, parseJoinInfo } from "@/feat/servers/format"
 
-/** Where a server's address comes from, as Roblox's client asks for it. */
 const JOIN_GAME_INSTANCE = "https://gamejoin.roblox.com/v1/join-game-instance"
 
 const serverRegions: Record<string, any> = {
@@ -2034,13 +2033,9 @@ const awsRegions = {
 	},
 }
 
-/** Roblox's join service, where each kind of join What Am I Joining asks about goes. */
 const JOIN_SERVICE = "https://gamejoin.roblox.com/v1"
 
-/**
- * Asks Roblox's join service, as its client, and reads the server out of the
- * answer. One request, and one more only if Roblox asked us to slow down.
- */
+/** One request, and one more only if Roblox asked us to slow down. */
 const askJoinService = async (url: string, body: object): Promise<ServerAddress> => {
 	const request = () =>
 		fetch(url, {
@@ -2103,10 +2098,7 @@ const joinLookupRequest = (lookup: JoinLookup): [url: string, body: object] => {
 	}
 }
 
-// The server cards ask about every server on screen at once, a dozen or more
-// as the list loads and grows, and Roblox's join service turns bursts away. So
-// the card lookups go out a few at a time, each slot freed a moment after its
-// answer. What Am I Joining's one lookup during a launch doesn't wait for them.
+// Roblox's join service turns bursts away, so card lookups go out a few at a time.
 const LOOKUPS_AT_ONCE = 3
 const LOOKUP_GAP = 150
 let lookupsRunning = 0
@@ -2155,7 +2147,6 @@ if (IS_BACKGROUND_PAGE) {
 
 const gettingServerDetails: Record<string, Promise<ServerDetails>> = {}
 
-/** The answers are kept per server under this key. V3 added what the join answer says besides the address. */
 const cacheKey = (jobId: string) => `serverDetailsV3-${jobId}`
 
 /** How long a lookup is kept: a server stays where it is, a refusal may change soon. */
@@ -2245,17 +2236,12 @@ const cacheAnswer = (jobId: string, details: ServerAddress) =>
 		expires: Date.now() + (details.success ? CACHE_FOUND : CACHE_REFUSED),
 	})
 
-/** A server as it was last looked up, without asking again, or null. */
 export const getCachedServerDetails = (jobId: string): ServerDetails | null => {
 	const cached = btrLocalStorage.getItem<ServerAddress>(cacheKey(jobId))
 	return cached ? resolveServerDetails(cached) : null
 }
 
-/**
- * Asks Roblox where a private server, a followed user or a new match would
- * put you, as its client does when it joins. The server found is kept like
- * any other lookup, so the server list can show it without asking again.
- */
+/** Kept like any other lookup, so the server list can show it without asking again. */
 export const lookUpJoin = (lookup: JoinLookup): Promise<ServerDetails> =>
 	new Promise((resolve) => {
 		const timeout = setTimeout(
@@ -2276,13 +2262,12 @@ export const lookUpJoin = (lookup: JoinLookup): Promise<ServerDetails> =>
 		})
 	})
 
-/** A server's region, written the way the server cards write it: states for the US. */
+/** Written the way the server cards write it: states for the US. */
 export const regionLabel = (location: ServerLocation | null | undefined): string =>
 	location
 		? `${location.city}, ${location.country.name === "United States" ? location.region.code : location.country.code}`
 		: ""
 
-/** A server's location if it has been looked up already, without asking again. */
 export const getCachedServerLocation = (jobId: string): ServerLocation | null => {
 	const cached = btrLocalStorage.getItem<ServerAddress>(cacheKey(jobId))
 	return cached ? (resolveServerDetails(cached).location ?? null) : null
@@ -2313,8 +2298,7 @@ export const getServerDetails = (
 				}
 			}
 
-			// The background can stop before it answers, which drops the reply.
-			// Not cached, so the next look asks again.
+			// The background can stop before it answers, which drops the reply; not cached.
 			const timeout = setTimeout(() => finish({ success: false, status: null }), ANSWER_TIMEOUT)
 
 			backgroundScript.send("getServerAddress", { placeId, jobId }, (details) => {

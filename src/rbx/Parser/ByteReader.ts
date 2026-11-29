@@ -136,8 +136,6 @@ export class ByteReader extends Uint8Array {
 		return bufferToString(this.Array(n))
 	}
 
-	// Compression
-
 	Zstd(comLength: number, decomLength: number, output?: Uint8Array): Uint8Array {
 		assert(this.GetRemaining() >= comLength, "[ByteReader.Zstd] unexpected eof")
 
@@ -196,7 +194,7 @@ export class ByteReader extends Uint8Array {
 				} while (lastByte === 0xff)
 			}
 
-			matchLength += 4 // Minimum match is 4 bytes, so 4 is added to the length
+			matchLength += 4 // LZ4's minimum match length
 
 			assert(outputIndex + matchLength <= decomLength, "[ByteReader.LZ4] output size mismatch")
 
@@ -210,8 +208,6 @@ export class ByteReader extends Uint8Array {
 
 		return output
 	}
-
-	// Interleaved
 
 	RBXInterleavedUInt16(count: number, result: number[]): number[] {
 		for (let i = 0; i < count; i++) {

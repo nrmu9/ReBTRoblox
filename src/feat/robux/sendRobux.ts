@@ -2,26 +2,15 @@ import { watch } from "@/core/hook"
 import { SETTINGS } from "@/feat/settings"
 import { findUserId, hasRobloxPlus } from "@/feat/robux/transferData"
 
-// Send Robux: Roblox Plus lets you send Robux to people, but Roblox's website
-// only sends you to its app to do it, from the ... menu on a profile and from
-// the Send button on the Buy Robux page. With Roblox Plus, both open a dialog
-// here instead (see sendDialog.ts). Without it, nothing changes.
-
 const open = (me: number, userId: number) =>
 	void import("@/feat/robux/sendDialog").then(({ openSendRobux }) => openSendRobux(me, userId))
 
 const closeMenu = (menu: Element) =>
-	// The menu only closes itself for its own entries. A tick later, as the
-	// entry would no longer reach this handler once detached.
+	// The menu only closes itself for its own entries; deferred, as a detached entry can't reach it.
 	setTimeout(() => menu.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })))
 
 const titleOf = (item: Element) => item.querySelector(".foundation-web-menu-item-title")
 
-/**
- * The ... menu on `userId`'s profile. Roblox's own Send Robux entry, which
- * opens its app, sends here instead, or with Keep the Open In App button on,
- * stays as it is next to an entry that does.
- */
 export const initSendRobuxProfile = (me: number, userId: number, signal: AbortSignal): void => {
 	const plus = hasRobloxPlus(me)
 
@@ -32,8 +21,7 @@ export const initSendRobuxProfile = (me: number, userId: number, signal: AbortSi
 				return
 			}
 
-			// Found by its label, as it has nothing else of its own. Robux is
-			// Robux in every language.
+			// Found by its label, as it has nothing else of its own. Robux is Robux in every language.
 			const robloxItem = Array.from(menu.querySelectorAll("[role=menuitem]:not([class*=btr-])")).find(
 				(item) => /robux/i.test(titleOf(item)?.textContent ?? ""),
 			)
@@ -53,7 +41,6 @@ export const initSendRobuxProfile = (me: number, userId: number, signal: AbortSi
 				return
 			}
 
-			// One of Roblox's entries, copied for its look.
 			const template = menu.querySelector<HTMLElement>("button[role=menuitem]:not([class*=btr-])")
 
 			if (!template) {
@@ -85,17 +72,12 @@ export const initSendRobuxProfile = (me: number, userId: number, signal: AbortSi
 	)
 }
 
-/** The @username a row of Roblox's Send Robux list shows. */
 const usernameOf = (row: Element): string | null => {
 	const label = row.getAttribute("aria-label") ?? ""
 	const match = /@([A-Za-z0-9_]{3,20})$/.exec(label.trim())
 	return match?.[1] ?? null
 }
 
-/**
- * Roblox's Send Robux list, opened by the Send button on the Buy Robux page.
- * Picking someone opens the dialog rather than Roblox's app.
- */
 export const initSendRobuxSheet = (me: number): void => {
 	let plus: boolean | null = null
 	const checkPlus = () => hasRobloxPlus(me).then((answer) => (plus = answer))

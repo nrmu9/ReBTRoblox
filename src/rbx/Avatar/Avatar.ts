@@ -2,11 +2,7 @@ import { AccessoryEffects, collectEffects } from "@/rbx/Avatar/Effects"
 import { deferredPromise } from "@/core/deferred"
 import * as THREE from "three"
 
-// three r152 turned colour management on by default, which reinterprets every
-// hardcoded colour and texture as sRGB and renders the avatar noticeably
-// darker and desaturated. Roblox supplies its colours in the space this
-// previewer was built against, so opt out rather than restate every colour.
-// Revisit only as a deliberate visual change.
+// three r152+ colour management darkens the avatar; Roblox's colours are already in our space.
 THREE.ColorManagement.enabled = false
 import { IS_DEV_MODE } from "@/core/env"
 import { btrLocalStorage } from "@/core/storage"
@@ -55,29 +51,13 @@ export const RBXAvatar = (() => {
 		return mesh.firstLod ?? mesh
 	}
 
-	/**
-	 * Roblox body parts are rigid: each one is moved by its bone rather than
-	 * skinned per vertex, so they are SkinnedMesh instances with isSkinnedMesh
-	 * toggled off and no skinIndex/skinWeight attributes.
-	 *
-	 * three computes SkinnedMesh bounds by walking those attributes through
-	 * applyBoneTransform, and does so from the render loop regardless of the
-	 * isSkinnedMesh flag. With no skinning data that throws, which aborts the
-	 * scene traversal and drops every object after it. Fall back to plain
-	 * geometry bounds in exactly the case the flag already describes.
-	 */
-	/**
-	 * A rig part as the avatar actually uses it: a three SkinnedMesh plus the
-	 * bookkeeping attached to it, and with isSkinnedMesh writable because Roblox
-	 * parts are rigid and get the flag toggled off. Omit is needed because three
-	 * declares that flag readonly true.
-	 */
+	/** Omit, as three declares isSkinnedMesh readonly true and rigid parts turn it off. */
 	type RigMesh = Omit<
 		THREE.SkinnedMesh,
 		"isSkinnedMesh" | "boundingBox" | "boundingSphere" | "material"
 	> & {
 		isSkinnedMesh: boolean
-		/** Rig parts are always built with exactly one standard material. */
+		/** Always exactly one standard material. */
 		material: THREE.MeshStandardMaterial
 		boundingBox: THREE.Box3 | null
 		boundingSphere: THREE.Sphere | null
@@ -100,10 +80,10 @@ export const RBXAvatar = (() => {
 		[key: string]: any
 	}
 
-	/** A node in the rig tree. HumanoidRootPart is a bare Group, the rest are meshes. */
+	/** HumanoidRootPart is a bare Group, the rest are meshes. */
 	type RigPart = RigMesh
 
-	/** One Motor6D. Roblox CFrames arrive as matrices, so every C value is one. */
+	/** One Motor6D. */
 	type RigJoint = {
 		origC0: THREE.Matrix4
 		origC1: THREE.Matrix4
@@ -123,7 +103,7 @@ export const RBXAvatar = (() => {
 		[key: string]: any
 	}
 
-	/** A named attachment point, positioned relative to the part that owns it. */
+	/** Positioned relative to the part that owns it. */
 	type RigAttachment = {
 		origCFrame: THREE.Matrix4
 		cframe: THREE.Matrix4
@@ -133,6 +113,7 @@ export const RBXAvatar = (() => {
 		[key: string]: any
 	}
 
+	/** three computes SkinnedMesh bounds from skin data even when off; rigid parts have none. */
 	function useGeometryBoundsWhenUnskinned(obj: THREE.SkinnedMesh) {
 		const self = obj as unknown as RigMesh
 		const base = THREE.SkinnedMesh.prototype as any
@@ -235,11 +216,7 @@ export const RBXAvatar = (() => {
 		geom.boundingBox = null
 		geom.boundingSphere = null
 
-		// Only SkinnedMesh carries object level bounds. Setting them on a plain
-		// Mesh makes three take the skinned branch and call a method it does not
-		// have, which throws inside the render loop and kills it.
-		// The types declare these non null, but three initialises them to null and
-		// checks for it, which is how a recompute is requested.
+		// Only on SkinnedMesh: on a plain Mesh, three takes the skinned branch and throws.
 		if (obj instanceof THREE.SkinnedMesh) {
 			const bounded = obj as unknown as RigMesh
 			bounded.boundingBox = null
@@ -951,7 +928,7 @@ export const RBXAvatar = (() => {
 				baseColor: [...baseColor],
 				opacity: 1 - (hanInst.Transparency || 0),
 
-				// Particles and lights under the Handle, and Neon, which glows.
+				// Material 288 is Neon, which glows.
 				effects: collectEffects(hanInst),
 				neon: hanInst.Material === 288,
 
@@ -994,7 +971,7 @@ export const RBXAvatar = (() => {
 
 				const wrapLayer = hanInst.Children.find((x: any) => x.ClassName === "WrapLayer")
 				if (wrapLayer && wrapLayer.Enabled !== false) {
-					// Enabled defaults to true for some ungodly reason
+					// Enabled defaults to true
 					acc.wrapLayer = {
 						cageMeshId: wrapLayer.CageMeshId ?? "",
 						cageOrigin: RBXAvatar.CFrameToMatrix4(...(wrapLayer.CageOrigin as CFrameTuple)),
@@ -1113,10 +1090,7 @@ export const RBXAvatar = (() => {
 	class Avatar extends EventEmitter {
 		[key: string]: any
 
-		// Declared so the rig containers keep their element type through
-		// Object.values, which the index signature above otherwise widens away.
-		// declare emits nothing, which matters because ES2022 class fields would
-		// otherwise define these as undefined after the constructor sets them.
+		// declare, as ES2022 fields would reset these to undefined; typed for Object.values.
 		declare parts: Record<string, RigPart>
 		declare joints: Record<string, RigJoint>
 		declare attachments: Record<string, RigAttachment>
@@ -1163,8 +1137,7 @@ export const RBXAvatar = (() => {
 
 			if (!compositeRenderer) {
 				compositeRenderer = new THREE.WebGLRenderer({ alpha: true })
-				// Body textures are baked through this renderer, so it has to write
-				// them back in the same space the previewer reads them in.
+				// Bakes body textures, so it writes in the space the previewer reads.
 				compositeRenderer.outputColorSpace = THREE.LinearSRGBColorSpace
 				compositeRenderer.debug.checkShaderErrors = IS_DEV_MODE
 			}
@@ -1478,7 +1451,6 @@ export const RBXAvatar = (() => {
 				.makeRotationFromEuler(this.offsetRot)
 				.setPosition(0, this.hipHeight + (rootPart?.rbxSize[1] ?? 0) / 2, 0)
 
-			// Update joints
 			for (const joint of this.sortedJointsArray) {
 				const transform = this.animationsDisabled
 					? null
@@ -1500,13 +1472,11 @@ export const RBXAvatar = (() => {
 				joint.part1.matrixNoScale.multiplyMatrices(joint.matrixNoScale, joint.bakedC1Inverse)
 			}
 
-			// Update parts
 			for (const part of Object.values(this.parts)) {
 				part.matrix.copy(part.matrixNoScale).scale(part.scale)
 				part.matrixWorldNeedsUpdate = true
 			}
 
-			// Update accessories
 			this.hasInvalidAutoSkinnedAccessories = false
 
 			for (const acc of this.accessories) {
@@ -1561,7 +1531,6 @@ export const RBXAvatar = (() => {
 				}
 			}
 
-			// Update bones
 			for (const part of Object.values(this.parts)) {
 				if (part.rbxBones) {
 					this.updateBones(part)
@@ -1576,7 +1545,6 @@ export const RBXAvatar = (() => {
 				}
 			}
 
-			// Update composites
 			const activeComposites =
 				this.playerType === "R6"
 					? [this.composites.r6]
@@ -1594,7 +1562,6 @@ export const RBXAvatar = (() => {
 				}
 			}
 
-			// Update materials
 			for (const material of this.activeMaterials) {
 				if (!material) {
 					continue
@@ -1610,8 +1577,6 @@ export const RBXAvatar = (() => {
 					}
 				}
 			}
-
-			// update hasInvalidLayeredClothing
 
 			if (!!this.hasInvalidLayeredClothing !== !!hasInvalidLayeredClothing) {
 				this.hasInvalidLayeredClothing = hasInvalidLayeredClothing
@@ -1660,7 +1625,7 @@ export const RBXAvatar = (() => {
 		}
 
 		getScaleMod(partName: any, scaleType?: any, partScaleType?: any, result?: any) {
-			// Only use partScaleType with accessories! C:
+			// partScaleType is only for accessories.
 			if (!result) {
 				result = new THREE.Vector3()
 			}
@@ -1785,7 +1750,6 @@ export const RBXAvatar = (() => {
 				obj.matrixAutoUpdate = false
 				obj.name = tree.name
 
-				// Custom stuff
 				obj.rbxDefaultBodypart = {
 					meshId: tree.meshId,
 					wrapTarget: tree.wrapTarget,
@@ -1906,7 +1870,6 @@ export const RBXAvatar = (() => {
 				}
 			}
 
-			// Update clothing
 			for (const name of ["shirt", "pants", "tshirt", "face"]) {
 				const source = this.sources[name]
 				let texId = clothingOverride[name] || source.defaultImage || ""
@@ -1933,7 +1896,6 @@ export const RBXAvatar = (() => {
 				}
 			}
 
-			// Update attachments
 			if (this.playerType === "R15") {
 				for (const bodypart of Object.values(bodypartOverride) as any[]) {
 					for (const att of bodypart.attachments) {
@@ -1948,7 +1910,6 @@ export const RBXAvatar = (() => {
 				att.cframe.copy(override?.cframe || att.origCFrame)
 			}
 
-			// Update joints
 			for (const joint of this.sortedJointsArray) {
 				const overrideC0 = attachmentOverride[joint.part0.name]?.[`${joint.name}RigAttachment`]
 				const overrideC1 = attachmentOverride[joint.part1.name]?.[`${joint.name}RigAttachment`]
@@ -1957,7 +1918,6 @@ export const RBXAvatar = (() => {
 				joint.C1Inverse.copy(overrideC1?.cframe || joint.origC1).invert()
 			}
 
-			// Update parts
 			for (const part of Object.values(this.parts)) {
 				const bodypart = bodypartOverride[part.name] || part.rbxDefaultBodypart
 
@@ -1975,7 +1935,6 @@ export const RBXAvatar = (() => {
 					continue
 				}
 
-				// Update opacity
 				const material = part.material
 				const opacity = bodypart.opacity ?? 1
 
@@ -1985,7 +1944,6 @@ export const RBXAvatar = (() => {
 					material.needsUpdate = true
 				}
 
-				// Update mesh
 				const meshId = bodypart.meshId
 
 				if (part.rbxMeshId !== meshId) {
@@ -2002,9 +1960,7 @@ export const RBXAvatar = (() => {
 							if (part.rbxMeshLoading === meshId) {
 								delete part.rbxMeshLoading
 
-								// A mesh that failed to parse arrives as null. One bad
-								// asset should leave the rest of the avatar standing
-								// rather than taking the whole preview down.
+								// A mesh that failed to parse is null; one bad asset can't take the preview down.
 								if (!mesh) {
 									return
 								}
@@ -2042,7 +1998,6 @@ export const RBXAvatar = (() => {
 						break
 				}
 
-				// Update textures
 				const textures = [
 					[this.sources.base[part.name], null, bodypart.baseTexId],
 					[this.sources[part.name], null, textureId],
@@ -2114,9 +2069,7 @@ export const RBXAvatar = (() => {
 				this.activeMaterials.push(material)
 			}
 
-			// Humanoid scaling
 			const updateSizes = () => {
-				// Scale parts
 				for (const part of Object.values(this.parts)) {
 					const scaleMod = part.rbxScaleMod
 
@@ -2142,13 +2095,11 @@ export const RBXAvatar = (() => {
 					}
 				}
 
-				// Scale joints
 				for (const joint of Object.values(this.joints)) {
 					scalePosition(joint.bakedC0.copy(joint.C0), joint.part0.rbxScaleMod)
 					scalePosition(joint.bakedC1Inverse.copy(joint.C1Inverse), joint.part1.rbxScaleMod)
 				}
 
-				// Scale attachments
 				for (const att of Object.values(this.attachments)) {
 					scalePosition(att.bakedCFrame.copy(att.cframe), att.parent.rbxScaleMod)
 				}
@@ -2168,7 +2119,6 @@ export const RBXAvatar = (() => {
 
 			updateSizes()
 
-			// HipHeight and leg stretching
 			if (this.playerType === "R15") {
 				let leftLegSize =
 					-this.joints.LeftUpperLeg.bakedC1Inverse.elements[13] -
@@ -2220,7 +2170,6 @@ export const RBXAvatar = (() => {
 				this.hipHeight = 2
 			}
 
-			// Update accessories
 			for (const acc of this.accessories.splice(0, this.accessories.length)) {
 				if (accessories[acc.asset.id] !== acc) {
 					acc.attachment = null
@@ -2251,7 +2200,6 @@ export const RBXAvatar = (() => {
 					}
 				}
 
-				// Attach to correct attachment
 				const attCFrame = new THREE.Matrix4()
 				let attachment
 
@@ -2422,11 +2370,9 @@ export const RBXAvatar = (() => {
 					}
 				}
 
-				// Scale
 				this.getScaleMod(parent.name, acc.scaleType, parent.rbxScaleType, acc.obj.rbxScaleMod)
 
-				// An adjusted position follows the body's scale but not the
-				// accessory's own adjusted scale, so it is worked out first.
+				// First: an adjusted position follows the body's scale, not the accessory's own.
 				const offsetX = (meta?.position?.X ?? 0) * acc.obj.rbxScaleMod.x
 				const offsetY = (meta?.position?.Y ?? 0) * acc.obj.rbxScaleMod.y
 				const offsetZ = (meta?.position?.Z ?? 0) * acc.obj.rbxScaleMod.z
@@ -2439,7 +2385,6 @@ export const RBXAvatar = (() => {
 
 				acc.obj.scale.set(...(acc.scale || [1, 1, 1])).multiply(acc.obj.rbxScaleMod)
 
-				// Position
 				if (attachment) {
 					acc.bakedCFrame
 						.copy(attachment.bakedCFrame)
@@ -2523,17 +2468,15 @@ export const RBXAvatar = (() => {
 					}
 
 					if (acc.obj.rbxMeshLoading) {
-						// Don't request layered stuff if all meshes are not loaded yet
 						return false
 					}
 
 					if (acc.wrapLayer?.autoSkin && !acc.obj.visible) {
-						// Don't request hidden autoskinned accessories
 						continue
 					}
 
 					if (accessories.length >= 10) {
-						// if we have too many layereds, remove first one that has lower or equal priority
+						// too many: drop the first one of lower or equal priority
 						const index = accessories.findIndex(
 							(x) =>
 								!this.accessories.find(
@@ -2571,7 +2514,6 @@ export const RBXAvatar = (() => {
 					}
 
 					if (part.rbxMeshLoading) {
-						// Don't request layered stuff if mesh is not loaded yet
 						return false
 					}
 
@@ -2610,14 +2552,12 @@ export const RBXAvatar = (() => {
 					this.layeredFinishedRequest = null
 					this.layeredCurrentRequest = null
 
-					// reset bodyparts
 					for (const part of Object.values(this.parts)) {
 						if (part.rbxLayered) {
 							applyMesh(part, part.rbxMesh)
 						}
 					}
 
-					// reset accessories
 					for (const acc of this.accessories) {
 						if (acc.obj.rbxLayered) {
 							applyMesh(acc.obj, acc.obj.rbxMesh)
@@ -2640,7 +2580,6 @@ export const RBXAvatar = (() => {
 			this.layeredFinishedRequest = null
 			this.layeredCurrentRequest = request
 
-			// reset bodyparts
 			for (const part of Object.values(this.parts)) {
 				if (part.rbxLayered) {
 					applyMesh(part, part.rbxMesh)
@@ -2786,7 +2725,6 @@ export const RBXAvatar = (() => {
 				objCache[objHash] = objFile
 			}
 
-			// Read obj file
 			const lines = objFile.split("\n")
 			const groups: any[] = []
 
@@ -2827,15 +2765,12 @@ export const RBXAvatar = (() => {
 				}
 			}
 
-			// Calculate layeredMatrix for all parts
 			this.parts.HumanoidRootPart.layeredMatrix.copy(this.parts.HumanoidRootPart.matrixNoScale)
 
 			for (const joint of this.sortedJointsArray) {
 				joint.layeredMatrix.multiplyMatrices(joint.part0.layeredMatrix, joint.bakedC0)
 				joint.part1.layeredMatrix.multiplyMatrices(joint.layeredMatrix, joint.bakedC1Inverse)
 			}
-
-			// Find and locate anchor
 
 			const anchor = groups.find(
 				(x) =>
@@ -2895,13 +2830,11 @@ export const RBXAvatar = (() => {
 				.invert()
 				.premultiply(anchorMatrix)
 
-			// NOTE: As far as I can tell, the character seems to be consistently positioned at (0, 100.01 + characterAndAccessoriesAABB.Size.Y / 2, 0)
-			// so we could technically skip this anchor stuff and do the aabb calculation ourselves...
+			// The character seems to sit at (0, 100.01 + AABB.Size.Y / 2, 0), so the anchor may be skippable.
 
 			const transform = new THREE.Matrix4()
 			const vertex = new THREE.Matrix4()
 
-			// Resolve bodyparts
 			const uvBoxes: Record<string, UVBox> = {
 				full: [0, 0, 1, 1],
 				torso: [0 / 916, 296 / 568, 388 / 916, 272 / 568],
@@ -3013,9 +2946,7 @@ export const RBXAvatar = (() => {
 				}
 
 				if (matches.length >= 2) {
-					// If more than two match, somehow choose one of them
-					// My best idea atm is just to compare distance from
-					// vertices to where the part should be
+					// Several match: pick the one closest to where the part should be.
 
 					const px = part.layeredMatrix.elements[12]
 					const py = part.layeredMatrix.elements[13]
@@ -3055,10 +2986,9 @@ export const RBXAvatar = (() => {
 					const { group, mapping } = matches[0]
 					playerGroups.splice(playerGroups.indexOf(group), 1) // only match each group once
 
-					// apply transformed vertices and normals
 					transform.copy(part.layeredMatrix).invert().multiply(inverseRenderMatrix)
 
-					// Order of vertices matters for bones/skinnedmesh stuff, so update vertices in place rather than just replacing them all
+					// Vertex order matters for skinning, so vertices are updated in place.
 					const vertices = mesh.vertices.slice()
 					const normals = mesh.normals.slice()
 
@@ -3090,7 +3020,7 @@ export const RBXAvatar = (() => {
 						normals[mappedIndex + 2] = vertex.elements[14]
 					}
 
-					// Order of faces doesn't seem to matter though, so we can just directly use the group faces as long as we map the vertex indices
+					// Face order doesn't seem to matter, so the group's faces are used with mapped indices.
 					const faces = Uint32Array.from(group.faces)
 
 					for (let i = 0; i < faces.length; i++) {
@@ -3112,7 +3042,6 @@ export const RBXAvatar = (() => {
 				}
 			}
 
-			// Resolve accessories
 			const handleGroups = groups.filter((x) => x.name.startsWith("Handle"))
 			let numEmptyAccessoriesAccepted = request.accessories.length - handleGroups.length
 
@@ -3132,7 +3061,7 @@ export const RBXAvatar = (() => {
 					}
 				}
 
-				// sometimes autoskinned meshes have their uvs re-ordered, so I guess we'll do this?
+				// Autoskinned meshes sometimes come back with their uvs reordered.
 				const doAutoSkinHack =
 					matches.length === 0 &&
 					acc.wrapLayer.autoSkin &&
@@ -3160,9 +3089,7 @@ export const RBXAvatar = (() => {
 				}
 
 				if (matches.length >= 2) {
-					// If more than two match, somehow choose one of them
-					// My best idea atm is just to compare distance from
-					// vertices to where the part should be
+					// Several match: pick the one closest to where the part should be.
 
 					const px = obj.layeredMatrix.elements[12]
 					const py = obj.layeredMatrix.elements[13]
@@ -3201,7 +3128,6 @@ export const RBXAvatar = (() => {
 				if (group) {
 					handleGroups.splice(handleGroups.indexOf(group), 1) // only match each group once
 
-					// apply transformed vertices and normals
 					const vertices = mesh.vertices.slice()
 					const normals = mesh.normals.slice()
 
@@ -3220,60 +3146,6 @@ export const RBXAvatar = (() => {
 						vertices[i + 0] = vertex.elements[12]
 						vertices[i + 1] = vertex.elements[13]
 						vertices[i + 2] = vertex.elements[14]
-
-						/*
-						// Unapply skinning (doesnt work)
-						const p = {
-							x: vertices[i + 0] / obj.scale.x,
-							y: vertices[i + 1] / obj.scale.y,
-							z: vertices[i + 2] / obj.scale.z
-						}
-						
-						const x = { x: 0, y: 0, z: 0 }
-						const y = { x: 0, y: 0, z: 0 }
-						const z = { x: 0, y: 0, z: 0 }
-						
-						const skinIndex = i / 3 * 4
-						
-						for(let j = 0; j < 4; j++) {
-							const weight = mesh.skinWeights[skinIndex + j]
-							
-							if(weight !== 0) {
-								const boneIndex = mesh.skinIndices[skinIndex + j]
-								const bone = obj.rbxBones[boneIndex]
-								
-								tempMatrix.multiplyMatrices(bone.matrixWorld, bone.inverse)
-								
-								const e = tempMatrix.elements
-								
-								x.x += e[0] * weight
-								x.y += e[4] * weight
-								x.z += e[8] * weight
-								p.x -= e[12] * weight
-								
-								y.x += e[1] * weight
-								y.y += e[5] * weight
-								y.z += e[9] * weight
-								p.y -= e[13] * weight
-								
-								z.x += e[2] * weight
-								z.y += e[6] * weight
-								z.z += e[10] * weight
-								p.z -= e[14] * weight
-							}
-						}
-						
-						const det = x.z * (y.x * z.y - y.y * z.x) + x.y * (y.z * z.x - y.x * z.z) + x.x * (y.y * z.z - y.z * z.y)
-						
-						if(det === 0) {
-							console.log("det=0")
-							det = 1e-10
-						}
-						
-						vertices[i + 0] = (p.z * (x.y * y.z - x.z * y.y) + p.y * (x.z * z.y - x.y * z.z) + p.x * (y.y * z.z - y.z * z.y)) / det
-						vertices[i + 1] = (p.z * (x.z * y.x - x.x * y.z) + p.y * (x.x * z.z - x.z * z.x) + p.x * (y.z * z.x - y.x * z.z)) / det
-						vertices[i + 2] = (p.z * (x.x * y.y - x.y * y.x) + p.y * (x.y * z.x - x.x * z.y) + p.x * (y.x * z.y - y.y * z.x)) / det
-						*/
 
 						vertex
 							.makeTranslation(
@@ -3299,7 +3171,7 @@ export const RBXAvatar = (() => {
 						)
 					}
 
-					// disable hidden faces (order of faces doesn't matter, so we can just overwrite everything)
+					// drops hidden faces; face order doesn't matter
 					acc.obj.geometry.setIndex(new THREE.BufferAttribute(Uint32Array.from(group.faces), 1))
 				} else {
 					acc.obj.geometry.deleteAttribute("position")

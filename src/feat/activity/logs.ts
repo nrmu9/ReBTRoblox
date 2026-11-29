@@ -9,12 +9,8 @@ import type { ActivityEvent } from "@/feat/activity/store"
 import { checkedLine, checkNowButton, startOfDay, PAGE_ROWS, dayHeading } from "@/feat/activity/shared"
 import { lineChart, type ChartPoint } from "@/feat/activity/chart"
 
-// The Friends and Changes tabs: logs by day, filtered in place.
-
-// Images found once stay found, so a log built again shows them at once.
 const imageCache = new Map<string, string>()
 
-/** Thumbnail urls for ids of one kind, asked for 100 at a time and cached. */
 export const thumbnails = async (kind: "headshot" | "badge" | "place" | "asset", ids: number[]) => {
 	const missing = [...new Set(ids)].filter((id) => !imageCache.has(`${kind}:${id}`))
 	const url =
@@ -55,18 +51,12 @@ interface LogOptions {
 	entry: (event: ActivityEvent) => HTMLElement
 	/** Kept across rebuilds, so a live update stays on the chosen filter. */
 	state: { group: string }
-	/** Shown between the filters and the list. */
 	intro?: HTMLElement
-	/** Hides filters with nothing in them. */
 	hideEmpty?: boolean
-	/** Called with each page of entries once they are in the page. */
 	onPage?: (entries: HTMLElement[]) => void
 }
 
-/**
- * A log of events by day, built a page at a time. Filters only show and hide
- * what is built, so switching between them never reloads or redraws it.
- */
+/** Filters only show and hide what is built, so switching never reloads or redraws it. */
 export const buildLog = (options: LogOptions) => {
 	const { panel, events, groups, groupOf, entry, state } = options
 	const toolbar = html`<div class="btr-friendlog-filters" role="group" aria-label="Show"></div>`
@@ -223,10 +213,7 @@ const friendEntry = (event: ActivityEvent, isOwn: boolean) => {
 	return row
 }
 
-/**
- * A count over time from the changes logged to it, each holding until the
- * next. Its value before the first change starts the line.
- */
+/** Each change holds until the next; the first change's before value starts the line. */
 const countPoints = (changes: ActivityEvent[]): ChartPoint[] => {
 	const oldest = changes.toReversed()
 	const first = oldest[0]
@@ -241,7 +228,6 @@ const countPoints = (changes: ActivityEvent[]): ChartPoint[] => {
 	].filter((point) => Number.isFinite(point.value))
 }
 
-/** Followers and following over time, for people whose counts have changed while watched. */
 const countCharts = (changes: ActivityEvent[]) => {
 	const followers = countPoints(changes.filter((change) => change.field === "followers"))
 	const followings = countPoints(changes.filter((change) => change.field === "followings"))
@@ -264,7 +250,6 @@ const countCharts = (changes: ActivityEvent[]) => {
 	return charts
 }
 
-/** Friends made and lost, and followers and following gained and lost, newest first by day. */
 export const renderFriends = async (
 	panel: HTMLElement,
 	userId: number,
@@ -290,7 +275,6 @@ export const renderFriends = async (
 	)
 	const intro = html`<div class="btr-people-intro"></div>`
 
-	// Your own followers, or anyone watched, can be checked now.
 	if (isOwn || onList("watched", userId)) {
 		intro.append(html`<p class="btr-track-checked">${checked ?? "Not checked yet"}</p>`)
 		intro.lastElementChild!.append(
@@ -348,8 +332,6 @@ export const renderFriends = async (
 		},
 	})
 }
-
-// Profile changes
 
 const ICONS: Record<string, string> = {
 	names: "M4 20h4L18.5 9.5a2.1 2.1 0 0 0-4-4L4 16v4z",
@@ -410,7 +392,6 @@ export const icon = (name: string) =>
 		</svg>
 	</span>`
 
-/** "old → new", for a name. */
 export const swap = (before: unknown, after: unknown) => {
 	const line = html`<div class="btr-change-swap">
 		<span class="btr-change-old"></span>
@@ -572,7 +553,6 @@ const changeEntry = (event: ActivityEvent) => {
 	return item
 }
 
-/** What changed on someone's profile, newest first by day, filtered by kind of change. */
 export const renderChanges = async (panel: HTMLElement, userId: number, state: { group: string }) => {
 	const [events, checks] = await Promise.all([
 		getActivityEvents(userId, ["profileChanged"]).then((list) => list ?? []),

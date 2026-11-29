@@ -8,8 +8,6 @@ html {
 	border-bottom-color: var(--btr-header-color);
 }
 
-/* Flip header text color */
-
 #header {
 	color: var(--btr-header-text-color);
 }

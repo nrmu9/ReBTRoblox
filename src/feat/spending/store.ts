@@ -1,10 +1,7 @@
 import type { SpendKind, SpendRecord } from "@/feat/spending/data"
 
-// The transactions the spending scan has read, in an IndexedDB database the
-// background owns, like the activity history: a heavy spender's history runs
-// to many thousands of purchases, past what extension storage holds well.
+// IndexedDB, as a heavy spender's thousands of purchases outgrow extension storage.
 
-/** Where a kind's scan of one user's history stands. */
 export interface ScanState {
 	/** Where an unfinished run picks up, or null if none is under way. */
 	cursor: string | null
@@ -85,14 +82,10 @@ export const setScanState = async (userId: number, kind: SpendKind, state: ScanS
 	await committed(tx)
 }
 
-// Everything of one user's, read once and kept while nothing changes, as the
-// transactions page asks for it several ways at once.
+// Cached, as the transactions page asks for it several ways at once.
 let cached: { userId: number; records: Promise<SpendRecord[]> } | null = null
 
-/**
- * Stores a page of transactions, and says how many of them were already
- * stored, which is how catching up knows it has reached what it read before.
- */
+/** Returns how many were already stored, so catching up knows where it left off. */
 export const putRecords = async (records: readonly SpendRecord[]): Promise<number> => {
 	if (!records.length) {
 		return 0
@@ -112,7 +105,7 @@ export const putRecords = async (records: readonly SpendRecord[]): Promise<numbe
 	return known.filter((key) => key !== undefined).length
 }
 
-/** All of a user's stored transactions, oldest first. */
+/** Oldest first. */
 export const getRecords = (userId: number): Promise<SpendRecord[]> => {
 	if (cached?.userId !== userId) {
 		const records = openDb().then((db) =>

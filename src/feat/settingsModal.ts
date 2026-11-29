@@ -1,8 +1,7 @@
 import { SETTINGS } from "@/feat/settings"
 import type { SettingsModalState } from "@/feat/settingsPanel/state"
 
-// What opens the settings panel. The panel is a lot of code that only matters
-// once it is open, so it is loaded then rather than on every page.
+// The panel is a lot of code, so it is loaded once opened rather than on every page.
 
 let panel: SettingsModalState | null = null
 
@@ -70,12 +69,7 @@ export const SettingsModal = {
 	},
 }
 
-/**
- * Adds "BTR Settings" to Roblox's account menu, right under its own settings
- * link. Both sites open that menu in a portal react renders on demand, so the
- * menu is found by the link rather than by its label, which is translated.
- * The item is a copy of the link so it keeps Roblox's look.
- */
+/** Found by the link, not its translated label: react renders the menu on demand. */
 export const watchSettingsMenu = (settingsLink: string, openActivity?: () => void): void => {
 	document.$watchAll(`.foundation-web-menu:has(${settingsLink})`, (menu: HTMLElement) => {
 		const link = menu.$find(settingsLink)
@@ -84,8 +78,7 @@ export const watchSettingsMenu = (settingsLink: string, openActivity?: () => voi
 			return
 		}
 
-		// The menu stays open otherwise, over the settings panel. Closed a tick
-		// later, as a detached item would no longer reach the toggle handler.
+		// Closed a tick later, as a detached item would no longer reach the toggle handler.
 		const closeMenu = () =>
 			setTimeout(() => {
 				menu.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))
@@ -113,7 +106,6 @@ export const watchSettingsMenu = (settingsLink: string, openActivity?: () => voi
 		const item = copyOfLink("BTR Settings", "btr-settings-toggle")
 		link.after(item)
 
-		// The activity panel too, for Roblox's own pages, unless turned off.
 		if (openActivity && SETTINGS.get("navigation.activityMenu")) {
 			const activity = copyOfLink("Activity", "btr-activity-menu-item")
 			activity.$on("click", openActivity)

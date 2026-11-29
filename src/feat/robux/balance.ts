@@ -1,14 +1,9 @@
 import { getJson } from "@/core/util"
 import { onRobloxResponse } from "@/feat/robloxResponses"
 
-// Your Robux balance, read the way Roblox's top bar reads it: from the economy
-// API's answer Roblox's own page already fetched when there is one, and
-// otherwise by asking that API once. Roblox fetches it again after a purchase,
-// so whoever listens hears the new balance without asking.
-
+// Roblox refetches this after a purchase, so listeners hear the new balance for free.
 const CURRENCY = /^https:\/\/economy\.roblox\.com\/v1\/users\/(\d+)\/currency(?:\?|$)/i
 
-/** How long a balance is trusted before it is asked for again. */
 const FRESH_MS = 30e3
 
 let known: { userId: number; robux: number; at: number } | null = null
@@ -42,7 +37,6 @@ const listen = (userId: number) => {
 	)
 }
 
-/** Your balance, or null if Roblox would not say. */
 export const getBalance = (userId: number): Promise<number | null> => {
 	listen(userId)
 
@@ -62,7 +56,6 @@ export const getBalance = (userId: number): Promise<number | null> => {
 	return asking
 }
 
-/** Calls `listener` with each new balance until the returned function is called. */
 export const onBalance = (listener: (robux: number) => void): (() => void) => {
 	listeners.add(listener)
 	return () => listeners.delete(listener)

@@ -1,26 +1,12 @@
 import { settings } from "@/entries/inject/state"
 import { hijackFunction } from "@/entries/inject/hooks"
 
-// Roblox limits how often chats are asked for, and the limit is shared by
-// every tab. Each tab's chat asks on its own: two or three times as it loads,
-// and for every message that arrives, once for the chat's messages, once for
-// the chat list and once for its details. A few open tabs are enough to be
-// turned away with a 429 mid conversation.
-//
-// Tabs share what they ask for here instead. Roblox's realtime connection says
-// whenever something changes, so an answer stays good until it says so, and a
-// tab that has been listening can hand it to the others, and to tabs opened
-// later. One tab at a time asks Roblox for the same thing, and the rest use
-// its answer. While Roblox is turning requests away, every tab waits it out
-// instead of asking again and keeping the limit going.
-//
-// Roblox's chat asks through XMLHttpRequest, so a shared answer is handed to
-// the request as if it had come back from Roblox, and it never goes out.
+// Roblox's chat rate limit is shared by every tab, so tabs share chat answers to avoid 429s.
 
 const API = "/platform-chat-api/v1/"
 const MESSAGES = "get-conversation-messages"
 
-/** What can be shared, and which chat's messages each is, if any. */
+/** Shareable endpoints, mapped to the query param naming their chat, if any. */
 const SHARED: Record<string, string | null> = {
 	[MESSAGES]: "conversation_id",
 	"get-user-conversations": null,
@@ -28,7 +14,7 @@ const SHARED: Record<string, string | null> = {
 	metadata: null,
 }
 
-// The chat's own channels, as its realtime client is subscribed to them.
+// The channels Roblox's chat subscribes its realtime client to.
 const CHANNELS = [
 	"ChatNotifications",
 	"CommunicationChannels",
@@ -51,25 +37,18 @@ const ASK_WAIT = 150
 /** How long anything waits on another tab before asking Roblox itself. */
 const WAIT_LIMIT = 8000
 
-/**
- * The longest an answer is trusted with no word from the connection. Some
- * changes may never be announced, like a chat read on another device.
- */
+/** Max answer age: some changes are never announced, like a chat read on another device. */
 const CEILING = 5 * 60e3
 
-/**
- * How far apart tabs may hear the same change. One heard this close to a
- * request going out counts only if the answer says it already reflects it.
- */
+/** How far apart tabs may hear the same change. */
 const SKEW = 5000
 
 /** Changes that only touch the list and details, never a chat's messages. */
 const NOT_MESSAGES = /MarkedRead|MetadataUpdated|Typing/i
 
-/** How long to hold off after a 429 that does not say. */
+/** For a 429 without Retry-After. */
 const DEFAULT_BLOCK = 5000
 
-/** Any chat at all, for the list and details. */
 const EVERY = "*"
 
 interface Answer {
@@ -82,7 +61,6 @@ interface Answer {
 interface Entry {
 	scope: string
 	answer: Answer
-	/** When its request went out. */
 	startedAt: number
 	/** When a listening tab last said it was still current, or null if none could. */
 	vouchedAt: number | null
@@ -95,7 +73,6 @@ interface Change {
 	id: string
 	/** The chat it is about, or null for any. */
 	scope: string | null
-	/** Whether it can change a chat's messages, not just its list entry. */
 	messages: boolean
 	at: number
 }
@@ -112,7 +89,6 @@ type Message =
 
 const enabled = () => settings.general?.fixChatMessages !== false
 
-/** What is shared for a chat request, or null for anything else. */
 const describe = (method: string, url: string) => {
 	if (method !== "GET" || !url.includes(API)) {
 		return null
@@ -130,9 +106,7 @@ const describe = (method: string, url: string) => {
 		return {
 			key: parsed.href,
 			scope: (param && parsed.searchParams.get(param)) || EVERY,
-			// Only messages wait out a 429 with the other tabs, as the chat fix
-			// asks for them again after. The chat gives up on its list for good
-			// if that is turned away a few times in a row.
+			// Not the list: the chat gives up on it for good after a few 429s in a row.
 			waits: name === MESSAGES,
 		}
 	} catch {
@@ -150,27 +124,22 @@ export const shareChatRequests = () => {
 	const tab = Math.random().toString(36).slice(2)
 
 	const cache = new Map<string, Entry>()
-	// Keys this tab has had an answer for. Anything that dropped one dropped
-	// the others' too, and their newer answers reach here as they come.
+	// Keys this tab has had an answer for; once dropped here, the others dropped them too.
 	const seen = new Set<string>()
 	const others = new Set<string>()
 
-	// Since when this tab has heard every change, or null while it cannot.
 	let listeningSince: number | null = null
-	// The changes heard lately. Every tab hears the same ones a few moments
-	// apart, so they are told apart by Roblox's id for them, not by when.
+	// Tabs hear each change moments apart, so changes are matched by Roblox's id, not time.
 	const changes: Change[] = []
 	// Before this, anything may have changed: a message sent here, or a gap.
 	let everythingChangedAt = 0
 
-	/** The changes heard lately, for an answer to say it already reflects them. */
 	const knownChanges = (now = Date.now()) =>
 		changes.filter((change) => change.at > now - SKEW).map((change) => change.id)
 
 	const touches = (change: Change, scope: string) =>
 		scope === EVERY || change.scope === null || (change.scope === scope && change.messages)
 
-	/** Whether something it does not reflect has changed since its request went out. */
 	const outdated = (entry: Entry) =>
 		everythingChangedAt > entry.startedAt ||
 		changes.some(
@@ -191,7 +160,7 @@ export const shareChatRequests = () => {
 	const heard = (change: Change) => {
 		changes.push(change)
 
-		// Anything it made outdated goes now, so forgetting it later changes nothing.
+		// Now, so forgetting the change later changes nothing.
 		dropOutdated()
 
 		while (changes.length && changes[0].at < change.at - 60e3) {
@@ -199,13 +168,11 @@ export const shareChatRequests = () => {
 		}
 	}
 
-	/** Something changed that no event describes, so nothing from before will do. */
 	const changedEverything = (at = Date.now()) => {
 		everythingChangedAt = Math.max(everythingChangedAt, at)
 		dropOutdated()
 	}
 
-	/** Whether this tab can still vouch for an entry. */
 	const current = (entry: Entry, now = Date.now()) =>
 		listeningSince !== null &&
 		entry.vouchedAt !== null &&
@@ -213,7 +180,6 @@ export const shareChatRequests = () => {
 		now - entry.startedAt < CEILING &&
 		!outdated(entry)
 
-	/** Whether an entry will do for a request made at `requestedAt`. */
 	const usable = (entry: Entry | undefined, requestedAt: number) => {
 		if (!entry || outdated(entry)) {
 			return false
@@ -239,8 +205,7 @@ export const shareChatRequests = () => {
 		}
 	}
 
-	// Kept in the page's storage as well, as a tab opened while Roblox is
-	// turning requests away never heard the others say so.
+	// Also in storage, for tabs opened during a block that never heard it announced.
 	const BLOCKED_UNTIL = "ReBTRoblox:chatBlockedUntil"
 	let blockedAt = 0
 
@@ -276,7 +241,6 @@ export const shareChatRequests = () => {
 		body: JSON.stringify({ errors: [{ code: 0, message: "TooManyRequests" }] }),
 	})
 
-	// Asks the others for what this tab has never had.
 	const asking = new Map<string, (entry: Entry) => void>()
 
 	const ask = (key: string) =>
@@ -342,7 +306,6 @@ export const shareChatRequests = () => {
 	post({ type: "hello", tab })
 	window.addEventListener("pagehide", () => post({ type: "bye", tab }))
 
-	// Listening to the realtime connection the chat itself listens to.
 	const listen = (client: any) => {
 		let firstStart = true
 
@@ -350,9 +313,7 @@ export const shareChatRequests = () => {
 			const now = Date.now()
 
 			if (firstStart) {
-				// The chat asks for everything before the connection is up, and does
-				// not ask again once it is, so what it shows rests on those answers
-				// anyway. They count as heard over from the start.
+				// The chat never re-asks once connected, so answers from before count as heard.
 				firstStart = false
 				listeningSince = Math.min(now, performance.timeOrigin)
 
@@ -365,7 +326,6 @@ export const shareChatRequests = () => {
 				return
 			}
 
-			// Back after missing something, so nothing kept from before will do.
 			cache.clear()
 			listeningSince = now
 		}
@@ -399,12 +359,10 @@ export const shareChatRequests = () => {
 
 		for (const name of CHANNELS) {
 			client.Subscribe(name, onChange(name))
-			// Something was missed, so nothing heard before can be trusted.
 			client.SubscribeToGapEvent?.(name, startListening)
 		}
 
-		// Its connection events do not reach a listener that joins before it
-		// connects, so the connection is also checked on its own.
+		// Connection events miss listeners that subscribe before it connects, so it's polled too.
 		let connected = false
 
 		const check = () => {
@@ -440,7 +398,7 @@ export const shareChatRequests = () => {
 
 	findClient()
 
-	/** Hands the request an answer as if Roblox had sent it, without sending it. */
+	/** Fakes the XHR completing with this answer, without sending it. */
 	const answerWith = (xhr: XMLHttpRequest, url: string, answer: Answer) => {
 		let response: unknown = answer.body
 
@@ -477,7 +435,7 @@ export const shareChatRequests = () => {
 		xhr.getAllResponseHeaders = () => answer.headers
 		xhr.getResponseHeader = (name: string) => headers.get(String(name).toLowerCase()) ?? null
 
-		// Later, as a real answer would be, once the page is done sending.
+		// Async, as a real answer would be, once the page is done sending.
 		setTimeout(() => {
 			xhr.dispatchEvent(new Event("readystatechange"))
 			xhr.dispatchEvent(new ProgressEvent("load"))
@@ -485,7 +443,6 @@ export const shareChatRequests = () => {
 		})
 	}
 
-	/** Sends the request to Roblox, and shares what comes back. Resolves once it has. */
 	const sendToRoblox = (
 		xhr: XMLHttpRequest,
 		send: () => void,
@@ -536,7 +493,6 @@ export const shareChatRequests = () => {
 								}
 							: null
 
-					// Only good answers are shared, and only ones nothing has changed since.
 					if (entry && !outdated(entry)) {
 						keep(key, entry)
 						post({ type: "answer", key, entry })
@@ -564,9 +520,7 @@ export const shareChatRequests = () => {
 			return send()
 		}
 
-		// Anything that changes a chat, like sending or deleting a message. The
-		// asks for things go through POST too, but are named get, and neither
-		// read receipts nor Roblox's prompts change what is shared.
+		// Reads are POSTs too, named get-; read receipts and prompts change nothing shared.
 		if (request.method !== "GET") {
 			if (!/\/v\d+\/(get-|mark-|record-)|modal/.test(request.url)) {
 				const at = Date.now()
@@ -598,7 +552,7 @@ export const shareChatRequests = () => {
 		}
 
 		const decide = async () => {
-			// Another tab may have answered while this one waited its turn.
+			// Another tab may have answered while this one waited for the lock.
 			const now = cache.get(shared.key)
 
 			if (usable(now, requestedAt)) {
@@ -611,8 +565,6 @@ export const shareChatRequests = () => {
 				return
 			}
 
-			// Only what this tab never had is worth asking about. Anything it
-			// had and dropped, the others dropped too.
 			if (others.size && !seen.has(shared.key)) {
 				const offered = await ask(shared.key)
 
@@ -625,12 +577,10 @@ export const shareChatRequests = () => {
 
 			await sendToRoblox(xhr, send, shared.key, shared.scope, shared.waits)
 
-			// The answer goes to the other tabs separately from the turn passing
-			// on, so the next tab waiting its turn is given a moment to have it.
+			// Holds the lock briefly so the broadcast answer reaches the next waiting tab first.
 			await new Promise((resolve) => setTimeout(resolve, HANDOFF))
 		}
 
-		// One tab at a time asks for the same thing, so the rest can use its answer.
 		if (navigator.locks?.request) {
 			let done = false
 			const release = new Promise<void>((resolve) => setTimeout(resolve, WAIT_LIMIT))

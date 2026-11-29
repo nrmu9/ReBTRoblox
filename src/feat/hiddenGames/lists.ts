@@ -1,13 +1,9 @@
 import { getJson } from "@/core/util"
 import { allPages, cursorParam } from "@/rbx/requests"
 
-// Hidden experiences: the ones a community or person made that aren't public.
-// Roblox lists a community's games with every access level or only the public
-// ones, so the hidden ones are what the first list has and the second
-// doesn't. A person's list has no such filter, so their created places, which
-// their inventory shows when it is visible, stand in for the full list.
+// Hidden ones are the all-access list minus the public one; a person's has no such filter.
 
-/** A hidden experience as its list names it, for when Roblox won't say more about it. */
+/** As its list names it, for when Roblox won't say more about it. */
 export interface HiddenGame {
 	universeId: number
 	rootPlaceId: number
@@ -22,7 +18,6 @@ const MOST_PAGES = 20
 
 const isId = (value: unknown): value is number => Number.isSafeInteger(value) && (value as number) > 0
 
-/** The games in `all` that aren't in `publicIds`, in order, each once. */
 export const withoutPublic = (all: readonly HiddenGame[], publicIds: readonly number[]): HiddenGame[] => {
 	const skip = new Set(publicIds)
 
@@ -36,7 +31,6 @@ export const withoutPublic = (all: readonly HiddenGame[], publicIds: readonly nu
 	})
 }
 
-/** A game from a list, or null if it lacks an id. */
 const gameOf = (universeId: unknown, rootPlaceId: unknown, name: unknown): HiddenGame | null =>
 	isId(universeId) && isId(rootPlaceId)
 		? { universeId, rootPlaceId, name: typeof name === "string" ? name : "" }
@@ -44,8 +38,7 @@ const gameOf = (universeId: unknown, rootPlaceId: unknown, name: unknown): Hidde
 
 const present = <T>(items: (T | null)[]): T[] => items.filter((item): item is T => item !== null)
 
-// Lists already read on this page, so coming back to a community's About
-// tab, or one profile drawing twice, asks again for nothing.
+// Lists already read on this page, so coming back to a tab asks again for nothing.
 const known = new Map<string, Promise<HiddenGame[] | null>>()
 
 const remembered = (key: string, read: () => Promise<HiddenGame[] | null>) => {
@@ -67,7 +60,6 @@ interface ListedGame {
 	rootPlace?: { id?: unknown } | null
 }
 
-/** A community's hidden experiences, or null if a list could not be read. */
 export const groupHiddenGames = (groupId: number): Promise<HiddenGame[] | null> =>
 	remembered(`group:${groupId}`, async () => {
 		const list = (access: number) =>
@@ -87,10 +79,7 @@ export const groupHiddenGames = (groupId: number): Promise<HiddenGame[] | null> 
 			: null
 	})
 
-/**
- * Someone's hidden experiences: none when their inventory is private, as
- * their created places can't be read then, or null if a list could not be read.
- */
+/** None when their inventory is private, as their created places can't be read then. */
 export const userHiddenGames = (userId: number): Promise<HiddenGame[] | null> =>
 	remembered(`user:${userId}`, async () => {
 		const access = await getJson<{ canView?: unknown }>(
@@ -119,8 +108,7 @@ export const userHiddenGames = (userId: number): Promise<HiddenGame[] | null> =>
 			),
 		])
 
-		// A created place can be any place of its experience, not only the
-		// first; the details asked for later put the experience's own in.
+		// A created place can be any place of its experience; the details put the root in.
 		return created && shown
 			? withoutPublic(
 					present(created.map((place) => gameOf(place?.universeId, place?.placeId, place?.name))),

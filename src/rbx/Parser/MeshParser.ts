@@ -162,8 +162,7 @@ export const RBXMeshParser = {
 
 			vertexSize = 40
 		} else {
-			// The caller switches on version before dispatching here, so this only
-			// fires if the two ever drift apart.
+			// Only if the caller's version switch drifts from this one.
 			throw new Error(`Unsupported mesh version ${version}`)
 		}
 
@@ -207,8 +206,6 @@ export const RBXMeshParser = {
 			uvs: uvs,
 		}
 
-		// Vertex[vertexCount]
-
 		for (let i = 0; i < vertexCount; i++) {
 			vertices[i * 3] = reader.FloatLE()
 			vertices[i * 3 + 1] = reader.FloatLE()
@@ -222,15 +219,12 @@ export const RBXMeshParser = {
 			uvs[i * 2 + 1] = 1 - reader.FloatLE()
 
 			// tangents are mapped from [0, 254] to [-1, 1]
-			// byte tx, ty, tz, ts;
-
 			tangents[i * 4] = reader.UInt8() / 127 - 1
 			tangents[i * 4 + 1] = reader.UInt8() / 127 - 1
 			tangents[i * 4 + 2] = reader.UInt8() / 127 - 1
 			tangents[i * 4 + 3] = reader.UInt8() / 127 - 1
 
 			if (vertexColors) {
-				// byte r, g, b, a
 				vertexColors[i * 4] = reader.UInt8()
 				vertexColors[i * 4 + 1] = reader.UInt8()
 				vertexColors[i * 4 + 2] = reader.UInt8()
@@ -241,8 +235,6 @@ export const RBXMeshParser = {
 				reader.Jump(vertexSize - 36)
 			}
 		}
-
-		// Envelope[vertexCount]
 
 		if (boneCount > 0) {
 			mesh.skinIndices = new Uint16Array(vertexCount * 4)
@@ -260,8 +252,6 @@ export const RBXMeshParser = {
 			}
 		}
 
-		// Face[faceCount]
-
 		for (let i = 0; i < faceCount; i++) {
 			faces[i * 3] = reader.UInt32LE()
 			faces[i * 3 + 1] = reader.UInt32LE()
@@ -270,13 +260,8 @@ export const RBXMeshParser = {
 			reader.Jump(faceSize - 12)
 		}
 
-		// LodLevel[lodCount]
-
 		if (lodCount <= 2) {
-			// Lod levels are pretty much ignored if lodCount
-			// is not at least 3, so we can just skip reading
-			// them completely.
-
+			// Roblox ignores lod levels unless there are at least 3.
 			lods.push(0, faceCount)
 			reader.Jump(lodCount * lodSize)
 		} else {
@@ -285,8 +270,6 @@ export const RBXMeshParser = {
 				reader.Jump(lodSize - 4)
 			}
 		}
-
-		// Bone[boneCount]
 
 		if (boneCount > 0) {
 			const nameTableStart = reader.GetIndex() + boneCount * 60
@@ -317,13 +300,9 @@ export const RBXMeshParser = {
 			}
 		}
 
-		// byte[nameTableSize]
-
 		if (nameTableSize > 0) {
 			reader.Jump(nameTableSize)
 		}
-
-		// MeshSubset[subsetCount]
 
 		if (subsetCount > 0) {
 			const boneIndices: number[] = []
@@ -348,8 +327,6 @@ export const RBXMeshParser = {
 				}
 			}
 		}
-
-		// byte[facsDataSize]
 
 		if (facsDataSize > 0) {
 			reader.Jump(facsDataSize)
@@ -400,14 +377,11 @@ export const RBXMeshParser = {
 								uvs[i * 2 + 1] = 1 - chunk.FloatLE()
 
 								// tangents are mapped from [0, 254] to [-1, 1]
-								// byte tx, ty, tz, ts;
-
 								tangents[i * 4] = chunk.UInt8() / 127 - 1
 								tangents[i * 4 + 1] = chunk.UInt8() / 127 - 1
 								tangents[i * 4 + 2] = chunk.UInt8() / 127 - 1
 								tangents[i * 4 + 3] = chunk.UInt8() / 127 - 1
 
-								// byte r, g, b, a
 								vertexColors[i * 4] = chunk.UInt8()
 								vertexColors[i * 4 + 1] = chunk.UInt8()
 								vertexColors[i * 4 + 2] = chunk.UInt8()
@@ -507,10 +481,7 @@ export const RBXMeshParser = {
 							const numLods = chunk.UInt32LE()
 
 							if (numLods <= 2) {
-								// Lod levels are pretty much ignored if numLods
-								// is not at least 3, so we can just skip reading
-								// them completely.
-
+								// Roblox ignores lod levels unless there are at least 3.
 								chunk.Jump(numLods * 4)
 							} else {
 								const lods: number[] = (mesh.lods = [])

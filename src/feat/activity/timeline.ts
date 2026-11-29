@@ -17,12 +17,7 @@ import {
 	showMore,
 } from "@/feat/activity/shared"
 
-// The Activity tab: a bar across each day's 24 hours, and the day's details.
-
-/**
- * The history as it reads: back to back sightings of the same state joined
- * into one, and who played along moved to the joined start.
- */
+/** Back to back sightings of a state joined into one, who played along moved to its start. */
 export const joinSightings = (segments: PresenceSegment[], together: Together) => {
 	const joined: PresenceSegment[] = []
 	const startOf = new Map<number, number>()
@@ -223,8 +218,7 @@ const dayRow = (
 	const details = row.$req(".btr-activity-details")
 	const list = row.$req(".btr-activity-day-list")
 
-	// Filled the first time the day opens, as a long history has thousands of
-	// entries in days nobody unfolds.
+	// Filled on first open, as a long history has thousands of entries nobody unfolds.
 	const fillList = () => {
 		if (list.childElementCount) {
 			return
@@ -243,8 +237,7 @@ const dayRow = (
 		}
 	}
 
-	// Details stay in the page and fold away, so opening can animate, but
-	// nothing in a folded day is reachable.
+	// Folded details stay in the page so opening can animate, but must not be reachable.
 	const setOpen = (open: boolean) => {
 		if (open) {
 			fillList()

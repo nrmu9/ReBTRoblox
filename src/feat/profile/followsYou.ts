@@ -2,7 +2,6 @@ import { watch } from "@/core/hook"
 import { html } from "@/core/html"
 import { followsYou } from "@/feat/profile/social"
 
-/** Puts "Follows you" beside the username on the profile of someone who follows you. */
 export const initFollowsYou = async (userId: number, signal: AbortSignal): Promise<void> => {
 	if (!(await followsYou(userId)) || signal.aborted) {
 		return

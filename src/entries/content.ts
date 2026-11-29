@@ -1,8 +1,3 @@
-// Content script entry.
-//
-// Runs just before main.js, at document_start, and decides whether it may: only
-// on an html document still loading, and only once per document.
-
 if (
 	document.contentType === "text/html" &&
 	location.protocol !== "blob" &&
@@ -11,11 +6,7 @@ if (
 ) {
 	document.documentElement.setAttribute("btr-loaded", "true")
 
-	// The profile shows the inventory page in a sandboxed frame, which that
-	// page's frame buster (an inline top.location = self.location.href) may not
-	// navigate out of, so it threw and logged errors on every profile. It is
-	// turned off before it runs, which has to start here, as main.js loads too
-	// late: the parser hands a script to observers before running it.
+	// The sandboxed inventory frame's frame buster throws; main.js loads too late to stop it.
 	let frame: Element | null = null
 	try {
 		frame = window.frameElement
@@ -54,7 +45,6 @@ if (
 		document.addEventListener("DOMContentLoaded", () => observer.disconnect(), { once: true })
 	}
 
-	// main.js runs right after this, as the manifest lists it, and only if this
-	// is set (dev/build.js wraps it in the check).
+	// dev/build.js wraps main.js in a check for this.
 	;(globalThis as any).__btrStart = true
 }

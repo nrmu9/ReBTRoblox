@@ -1,7 +1,6 @@
 import type { TrackedKind } from "@/feat/activity/trackDialog"
 
-// The activity dialogs and their charts are only needed once one is opened,
-// so pages that offer them load them then.
+// Loaded on demand: the dialogs and charts are only needed once one is opened.
 
 export const openActivity = (...args: Parameters<typeof import("@/feat/activity/dialog").openActivity>) =>
 	import("@/feat/activity/dialog").then((module) => module.openActivity(...args))

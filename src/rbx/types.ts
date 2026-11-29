@@ -1,15 +1,6 @@
-// Shapes for the Roblox web APIs used in rbx/RobloxApi.
-//
-// These describe the fields this codebase actually reads, not the full payloads.
-// Anything not modelled here stays absent on purpose: adding speculative fields
-// would claim guarantees Roblox has not made, and the point of these types is to
-// fail loudly when a response Roblox changed stops matching what we consume.
+// Only the fields this codebase reads; speculative ones are left out on purpose.
 
-// Fixed-shape numeric data. These arrive from the parsers as plain arrays, but
-// their length is fixed by the format, so saying so lets indexing be checked
-// rather than assumed.
-
-/** Roblox CFrame: position xyz followed by a row major 3x3 rotation. */
+/** Position xyz, then a row-major 3x3 rotation. */
 export type CFrameTuple = readonly [
 	number,
 	number,
@@ -25,16 +16,15 @@ export type CFrameTuple = readonly [
 	number,
 ]
 
-/** A quaternion, x y z w. */
+/** x, y, z, w. */
 export type QuatTuple = readonly [number, number, number, number]
 
-/** A position or scale, x y z. */
 export type Vector3Tuple = readonly [number, number, number]
 
-/** A uv rectangle: x, y, width, height. */
+/** x, y, width, height. */
 export type UVBox = readonly [number, number, number, number]
 
-/** Colour channels, 0 to 255. */
+/** 0 to 255. */
 export type RGB = readonly [number, number, number]
 
 export type AssetId = number
@@ -47,20 +37,16 @@ export type BundleId = number
 export type OutfitId = number
 export type GamePassId = number
 
-/** Path segment for the collections endpoints. */
 export type CollectionItemType = "asset" | "bundle"
 
-/** Query values accepted by the endpoints that take a raw parameter bag. */
 export type UrlParams = URLSearchParams | Record<string, string | number | boolean> | string
 
-/** Cursor paged list, the standard envelope across the v1 and v2 APIs. */
 export interface Paged<T> {
 	data: T[]
 	nextPageCursor?: string | null
 	previousPageCursor?: string | null
 }
 
-/** Endpoints that return a bare list under `data` with no cursor. */
 export interface Listed<T> {
 	data: T[]
 }
@@ -284,24 +270,21 @@ export interface Conversation {
 	participants?: { targetId: UserId; name: string }[]
 }
 
-/**
- * Google.Protobuf.WellKnownTypes.Timestamp, so the fields are capitalised.
- * Seconds is an int64 and arrives as a string.
- */
+/** A protobuf Timestamp: capitalised fields, and the int64 Seconds arrives as a string. */
 export interface VoiceTimestamp {
 	Seconds: string | number
 	Nanos?: string | number
 }
 
-/** Roblox.Voice.Api.Models.VoiceSettingsResponse, an internal api. */
+/** An internal API. */
 export interface VoiceSettingsResponse {
-	/** Whether the user can use voice chat, weighing every other field. */
+	/** Weighs every other field. */
 	isVoiceEnabled: boolean
 	isUserOptIn: boolean
 	isUserEligible: boolean
 	/** Only worth offering the opt in when this is true. */
 	isVerifiedForVoice?: boolean
-	/** Whether verifying would actually grant voice, so worth prompting for. */
+	/** Whether verifying would actually grant voice. */
 	canVerifyAgeForVoice?: boolean
 	isBanned: boolean
 	bannedUntil: VoiceTimestamp | string | null

@@ -1,8 +1,4 @@
-// Accurate Continue: the order of Home's Continue row by when you last played
-// each game. Roblox's own row is ordered by its recommendations, while the
-// search page's Recently Visited list is ordered by your last visit, so that
-// list sets the order. Shared by the page script that reorders Roblox's
-// answer and the content script that reorders the row once it is drawn.
+// Roblox orders Continue by recommendation; Recently Visited is by your last visit.
 
 /** The Continue row's topic on Home, the same in every language. */
 export const CONTINUE_TOPIC_ID = 100000003
@@ -11,13 +7,11 @@ export const CONTINUE_TOPIC_ID = 100000003
 export const recentlyVisitedUrl = (sessionId: string): string =>
 	`https://apis.roblox.com/search-landing-page-api/v1?sessionId=${encodeURIComponent(sessionId)}`
 
-/** The search page's id for its Recently Visited list. */
 const RECENTLY_VISITED = "RecentlyVisited"
 
 /** More than Roblox ever lists, so a strange answer stays small. */
 const MOST_GAMES = 100
 
-/** A game from the Recently Visited list, with what a game card shows. */
 export interface RecentGame {
 	universeId: number
 	rootPlaceId: number
@@ -32,7 +26,6 @@ const isId = (value: unknown): value is number => Number.isSafeInteger(value) &&
 const count = (value: unknown) =>
 	Number.isSafeInteger(value) && (value as number) >= 0 ? (value as number) : 0
 
-/** The games in a list, checked, or null when it isn't a list. Bad entries are left out. */
 export const parseRecentGames = (list: unknown): RecentGame[] | null => {
 	if (!Array.isArray(list)) {
 		return null
@@ -62,7 +55,6 @@ export const parseRecentGames = (list: unknown): RecentGame[] | null => {
 	return games
 }
 
-/** The Recently Visited games in the search page's answer, or null if it has no such list. */
 export const recentGamesOf = (json: unknown): RecentGame[] | null => {
 	const sorts = (json as { sorts?: unknown } | null)?.sorts
 
@@ -74,10 +66,7 @@ export const recentGamesOf = (json: unknown): RecentGame[] | null => {
 	return sort ? parseRecentGames(sort.games) : null
 }
 
-/**
- * `items` in the order of `recent`, then those it doesn't list, as they were.
- * A recent id with no item gets one from `make`, at most `maxNew` of them.
- */
+/** Unlisted items follow as they were; at most `maxNew` missing ones come from `make`. */
 export const orderByRecent = <T>(
 	items: readonly T[],
 	idOf: (item: T) => number | null,
@@ -116,10 +105,9 @@ export const orderByRecent = <T>(
 	return [...ordered, ...items.filter((item) => !placed.has(item))]
 }
 
-/** A vote share as Roblox's cards show it, "90%", or "--" with no votes. */
+/** As Roblox's cards show it, "--" with no votes. */
 export const votePercent = (up: number, down: number): string =>
 	up + down > 0 ? `${Math.round((up / (up + down)) * 100)}%` : "--"
 
-/** A count as Roblox's cards show it: 950, 9.4K, 1.2M. */
 export const shortCount = (value: number): string =>
 	new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 }).format(value)

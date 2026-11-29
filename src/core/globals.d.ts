@@ -1,15 +1,14 @@
 import type { Watcher, WatchProps } from "@/core/watch"
 
 declare global {
-	/** Folded to a literal at build time so dev-only code can be tree shaken out. */
+	/** Folded to a literal at build time, so dev-only code is tree shaken. */
 	const __DEV__: boolean
-	/** Build time twin of IS_MANIFEST_V3, so target-only code can be dropped. */
+	/** Build-time IS_MANIFEST_V3. */
 	const __MV3__: boolean
-	/** Whether the manifest injects the stylesheets: release builds, not dev ones, which reload them. */
+	/** Release builds: the manifest injects the stylesheets; dev builds reload them. */
 	const __MANIFEST_CSS__: boolean
 
-	// Page world: provided by Roblox itself. $ is Roblox's jQuery, not
-	// ReBTRoblox's.
+	// Page world, from Roblox. $ is Roblox's jQuery.
 	const Roblox: any
 	const SHARED_DATA_PAYLOAD: any
 	const $: any
@@ -27,9 +26,7 @@ declare global {
 		angular?: any
 	}
 
-	// The $ prototype extensions, implemented in core/extend.ts and installed by
-	// each entry point. Declared globally because call sites reach them off DOM
-	// objects rather than by import.
+	// Installed at runtime by core/extend.ts.
 	interface Element {
 		$find<T extends Element = HTMLElement>(selector: string): T | null
 		$req<T extends Element = HTMLElement>(selector: string): T
@@ -60,11 +57,7 @@ declare global {
 		$findAll<T extends Element = HTMLElement>(selector: string): NodeListOf<T>
 	}
 
-	/**
-	 * What a $on handler receives. The delegated form redefines currentTarget to
-	 * the element the selector matched, so unlike the DOM it is always an
-	 * element rather than EventTarget | null.
-	 */
+	/** Delegated $on redefines currentTarget as the matched element. */
 	type BtrEvent<E extends Event = Event> = E & { readonly currentTarget: HTMLElement }
 
 	interface EventTarget {

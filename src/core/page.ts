@@ -3,8 +3,6 @@ import PAGES from "@/core/pages.json"
 import BASE_CSS from "@/core/baseCss.json"
 import { manifestCovers } from "@/core/pathPattern"
 
-// Page registry and stylesheet management, split out of the legacy js/main.js.
-
 export let currentPage: any = null
 
 export const setCurrentPage = (page: any): void => {
@@ -15,15 +13,10 @@ export const setCurrentPage = (page: any): void => {
 export const pageInit: Record<string, (...args: any[]) => void> = {}
 export const pageReset: Record<string, ((...args: any[]) => void)[]> = {}
 
-/**
- * Each page: the paths it is on (matches, regular expressions against the path,
- * for routing) and its stylesheets. Release builds also put those in through
- * the manifest, on the pages its `paths` (match pattern paths) cover, so they
- * apply before the page first paints: dev/build.js reads the same file.
- */
+/** `matches` are regexes for routing; `paths` are manifest match patterns (dev/build.js). */
 export const PAGE_INFO: Record<string, any> = PAGES
 
-/** The stylesheets every page on this site has, before its own. dev/build.js reads the same file. */
+/** dev/build.js reads the same file. */
 export const baseCSS = (host: string): string[] =>
 	(BASE_CSS as Record<string, string[]>)[host] ?? BASE_CSS.default
 
@@ -54,7 +47,7 @@ export const startReloadingCSS = (path: string, skipFirst?: boolean) => {
 		}
 		if (!chrome.runtime?.id) {
 			return
-		} // Stop if extension context is invalidated
+		} // extension context invalidated
 
 		const newUrl = `${chrome.runtime.getURL(path)}?_=${Date.now()}`
 
@@ -79,9 +72,7 @@ export const insertCSS = (...paths: string[]) => {
 			continue
 		}
 
-		// Firefox keeps a stylesheet by its address through reloads and even
-		// updates, which left new styles out. The address carries the version,
-		// and in dev builds the time, so a change always loads.
+		// Firefox caches stylesheets by address across reloads and even updates.
 		const styleSheet = document.createElement("link")
 		styleSheet.href =
 			__DEV__ || SETTINGS.get("general.themeHotReload")
@@ -115,11 +106,7 @@ export const removeCSS = (...paths: string[]) => {
 
 let currentPageCSS: string[] = []
 
-// What the manifest put in when the tab loaded, in a release build: the base
-// stylesheets, and those of the page it loaded on if its paths cover the
-// address. They are in before the first paint and can't be taken out, so they
-// are never added again. Another page reached without a reload, or an address
-// the manifest's paths don't cover, gets its own the old way.
+// Injected by the manifest at load; those can't be removed, so they are never added again.
 let manifestCSS: Set<string> | null = null
 
 export const updatePageCSS = () => {
@@ -142,7 +129,7 @@ export const updatePageCSS = () => {
 			: [],
 	)
 
-	// Reloading a stylesheet as it changes needs one of our own to reload.
+	// Hot reload needs a <link> of our own to reload.
 	const added = SETTINGS.get("general.themeHotReload")
 		? cssFiles
 		: cssFiles.filter((path) => !manifestCSS!.has(path))

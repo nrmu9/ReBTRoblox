@@ -1,25 +1,6 @@
 "use strict"
 
-// Finds hooks that stopped matching after Roblox changed a page.
-//
-// Opens its own browser window and walks it through a list of pages, reading
-// the match counts the dev build keeps for every hook: element watchers and
-// lookups inside them in the content script, and react injects, constructor
-// filters and angular modules in the page world. A hook that registers on
-// some page but never matches on any of them is the usual sign of a renamed
-// class or a page rebuilt in react.
-//
-//   node dev/health.js                  the default pages
-//   node dev/health.js URL…             your own pages
-//   node dev/health.js --tabs=1         one page at a time (default 3)
-//   node dev/health.js --wait=20        give a slow page up to 20s (default 15)
-//   node dev/health.js --verbose        also list misses per page
-//
-// Needs the dev build in firefox with the bridge connected (npm run dev).
-// Your own tabs are left alone. Each page is read once its counts stop
-// changing, so most take a few seconds rather than the full wait. Some hooks
-// only match after a click (popovers, menus) and are listed apart. Only a run
-// over every page says much: page specific hooks register everywhere.
+// Lists hooks that never match on any page; needs the Firefox dev build's bridge.
 
 const BRIDGE = `http://127.0.0.1:${Number(process.env.BTR_BRIDGE_PORT) || 8787}`
 
@@ -40,8 +21,7 @@ const PAGES = [
 	"https://create.roblox.com/dashboard/creations",
 ]
 
-// Hooks that only match after a click or on some accounts, matched by part of
-// their key. They are listed apart so the real misses stand out.
+// Hooks that only match after a click or on some accounts, by part of their key.
 const EXPECTED = [
 	["#buy-robux-popover", "after opening the robux menu"],
 	['/inventory"])', "while a profile's menu is open"],
@@ -82,8 +62,7 @@ const evaluate = async (code) => {
 	return json.value
 }
 
-// Unfocused, so it does not take over the screen. The window stays visible
-// behind yours, which keeps its pages rendering as if they were in front.
+// Unfocused but visible behind yours, so its pages keep rendering.
 const openWindow = () =>
 	evaluate(`browser.windows
 		.create({ url: "about:blank", focused: false, width: 1280, height: 900 })
@@ -94,9 +73,7 @@ const closeWindow = (windowId) => evaluate(`browser.windows.remove(${windowId}).
 const navigate = (tabId, url) =>
 	evaluate(`browser.tabs.update(${tabId}, { url: ${JSON.stringify(url)} }).then(() => "ok")`)
 
-// Runs in the tab's content script, which reaches the page world's counts
-// through wrappedJSObject. Copied out as JSON so nothing crosses as a live
-// object. A page read before is marked, so its counts are not read twice.
+// Copied out as JSON so no live page-world object crosses wrappedJSObject.
 const COLLECT = `(() => {
 	if (document.readyState !== "complete" || globalThis.__btrHealthRead) return null
 	return JSON.stringify({
@@ -114,7 +91,6 @@ const collect = (tabId, mark) =>
 			.catch(() => null)`,
 	)
 
-/** Loads `url` and returns its counts once they stop changing, or at the wait limit. */
 const check = async (tabId, url) => {
 	await navigate(tabId, url)
 
@@ -167,7 +143,7 @@ const main = async () => {
 	}
 
 	const list = pages.length ? pages : PAGES
-	const seen = new Map() // key -> { registered: Set<page>, matched: Set<page> }
+	const seen = new Map()
 	const failed = []
 	const errors = new Set()
 	const queue = [...list]
@@ -178,8 +154,7 @@ const main = async () => {
 
 	process.on("SIGINT", () => cleanUp().then(() => process.exit(130)))
 
-	// Each worker has a window of its own, as a tab behind another in the same
-	// window stops drawing and would miss whatever only appears on screen.
+	// A window per worker: a tab behind another stops drawing and misses on-screen hooks.
 	const worker = async () => {
 		const win = await openWindow()
 		windows.push(win)

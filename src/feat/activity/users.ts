@@ -1,6 +1,5 @@
 import { getUsers } from "@/rbx/requests"
-// Names for user ids, as they are now: asked for 100 at a time, banned users
-// included, so a log can show who someone was even after they are gone.
+// Banned users included, so a log can show who someone was even after they are gone.
 
 export type UserName = { name: string; displayName: string }
 

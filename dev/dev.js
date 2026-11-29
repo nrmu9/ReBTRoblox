@@ -1,12 +1,8 @@
 "use strict"
 
-// Runs the esbuild watcher and the bridge server together.
-
 const { fork } = require("node:child_process")
 const path = require("node:path")
 
-// Anything after the script name goes to the builder, so a target or an
-// output directory can be chosen without a script per combination.
 const args = process.argv.slice(2)
 
 const children = [

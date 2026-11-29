@@ -1,5 +1,3 @@
-// Microtask-scheduled callbacks, cancellable before they run.
-
 const immediates = new Map<number, () => void>()
 const resolved = Promise.resolve()
 
@@ -21,8 +19,6 @@ export const setImmediate = <A extends unknown[]>(fn: (...args: A) => void, ...a
 
 	return key
 }
-
-// A single shared observer fanning out to every listener.
 
 export interface DomListener {
 	connected: boolean
@@ -73,9 +69,6 @@ export const onDomChanged = (callback: () => void): DomListener => {
 	return listener
 }
 
-// Scrolling inside our popups.
-
-/** Whether `element` can scroll any further by `delta` along one axis. */
 const canScrollBy = (element: HTMLElement, delta: number, vertical: boolean): boolean => {
 	const overflow = getComputedStyle(element)[vertical ? "overflowY" : "overflowX"]
 
@@ -91,7 +84,7 @@ const canScrollBy = (element: HTMLElement, delta: number, vertical: boolean): bo
 	return delta < 0 ? position > 0 : position < room - 1
 }
 
-// Which way each scrolling key moves, down or right being positive.
+// Positive is down or right.
 const SCROLL_KEYS: Record<string, number> = {
 	ArrowDown: 1,
 	ArrowUp: -1,
@@ -102,15 +95,7 @@ const SCROLL_KEYS: Record<string, number> = {
 	" ": 1,
 }
 
-/**
- * Keeps the mouse wheel inside `root`. A list in it scrolls as usual, but at
- * its end, or over a part that doesn't scroll, nothing behind `root` moves:
- * neither the page nor, for a menu inside the settings, the settings.
- *
- * With `covers`, for a panel over the whole page, the scrolling keys are kept
- * in too while it shows. The page isn't locked by setting overflow on <html>:
- * Firefox rebuilds the whole page's layout for that, on every open and close.
- */
+/** Locks scrolling without overflow on <html>, which makes Firefox relayout the whole page. */
 export const trapScroll = (root: HTMLElement, options: { covers?: boolean } = {}): void => {
 	if (options.covers) {
 		const onKey = (ev: KeyboardEvent) => {
@@ -135,7 +120,6 @@ export const trapScroll = (root: HTMLElement, options: { covers?: boolean } = {}
 
 			const target = ev.target instanceof Element ? ev.target : null
 
-			// Typing, and Space pressing a button, are left alone.
 			if (
 				target?.closest("input, textarea, select, [contenteditable]") ||
 				(ev.key === " " &&
@@ -167,7 +151,7 @@ export const trapScroll = (root: HTMLElement, options: { covers?: boolean } = {}
 	root.addEventListener(
 		"wheel",
 		(ev: WheelEvent) => {
-			// Ctrl and the wheel zoom the page, which is not ours to stop.
+			// Ctrl+wheel zooms the page.
 			if (ev.ctrlKey || ev.defaultPrevented) {
 				return
 			}

@@ -5,10 +5,6 @@ import { createPager } from "@/pages/common"
 import type { HiddenGame } from "@/feat/hiddenGames/lists"
 import { BATCH, inBatches } from "@/rbx/requests"
 
-// The Hidden Experiences section: game cards for the hidden games, a page at
-// a time, under a heading and pager like the ones of the section next to it.
-// Each page's names, votes, players and icons are asked for as it is shown.
-
 const ICON_SIZE = "150x150"
 
 interface CardDetails {
@@ -25,11 +21,7 @@ const details = new Map<number, CardDetails>()
 
 const isCount = (value: unknown): value is number => Number.isSafeInteger(value) && (value as number) >= 0
 
-/**
- * Names, votes, players and icons of the games not yet known: three requests
- * a batch. Roblox answers about some hidden games with a blank entry, so
- * those keep the name and place their list gave.
- */
+/** Roblox answers some hidden games with a blank entry, so those keep their list's name. */
 const loadDetails = async (games: HiddenGame[]) => {
 	const missing = games.filter((game) => !details.has(game.universeId))
 
@@ -79,7 +71,6 @@ const loadDetails = async (games: HiddenGame[]) => {
 
 const gameUrl = (game: CardDetails) => `https://www.roblox.com/games/${game.rootPlaceId}`
 
-/** The votes and players line Roblox's game cards end with. */
 const stats = (game: CardDetails) =>
 	html`<div class="game-card-info">
 		<span class="info-label icon-votes-gray"></span>
@@ -98,7 +89,6 @@ const withIcon = (card: HTMLElement, game: CardDetails) => {
 	return card
 }
 
-/** A card like those of a community's Experiences. */
 const groupCard = (game: CardDetails) => {
 	const card = html`<li class="list-item">
 		<div class="game-card game-tile">
@@ -119,7 +109,6 @@ const groupCard = (game: CardDetails) => {
 	return withIcon(card, game)
 }
 
-/** A card like those of Favorites in ReBTRoblox's profile. */
 const profileCard = (game: CardDetails) => {
 	const card = html`<li class="list-item game-card">
 		<div class="card-item game-card-container">
@@ -136,10 +125,7 @@ const profileCard = (game: CardDetails) => {
 	return withIcon(card, game)
 }
 
-/**
- * Shows the games a page at a time in `list`, with cards from `makeCard`.
- * Answers the function that shows a page.
- */
+/** Answers the function that shows a page. */
 const pageThrough = (
 	games: HiddenGame[],
 	list: HTMLElement,
@@ -169,10 +155,7 @@ const pageThrough = (
 	}
 }
 
-/**
- * Roblox's pager from over a community's Experiences, which pages through
- * the games with `show`. Shows the first page.
- */
+/** Shows the first page. */
 const robloxPager = (pages: number, show: (page: number) => void) => {
 	const pager = html`<div class="pager-holder">
 		<ul class="pager">
@@ -209,10 +192,9 @@ const robloxPager = (pages: number, show: (page: number) => void) => {
 	return pager
 }
 
-/** Twelve, which fills whole rows at the widths a community page and a profile have. */
+/** Fills whole rows at the widths a community page and a profile have. */
 const PAGE_SIZE = 12
 
-/** The section for a community's About tab, built like its Experiences, pager included. */
 export const groupSection = (games: HiddenGame[]): HTMLElement => {
 	const section = html`<div class="section btr-hidden-games">
 		<div class="container-header">
@@ -229,7 +211,6 @@ export const groupSection = (games: HiddenGame[]): HTMLElement => {
 	return section
 }
 
-/** A card like those of Games on Roblox's own profile. */
 const nativeProfileCard = (game: CardDetails) => {
 	const card = html`<div class="grid-item-container game-card-container" data-testid="game-tile">
 		<a class="game-card-link" href="${gameUrl(game)}">
@@ -246,7 +227,6 @@ const nativeProfileCard = (game: CardDetails) => {
 	return withIcon(card, game)
 }
 
-/** The section for Roblox's own profile, built like its Games. */
 export const nativeProfileSection = (games: HiddenGame[]): HTMLElement => {
 	const section = html`<div class="btr-native-hidden-games">
 		<div class="btr-native-hidden-games-header flex items-center">
@@ -271,7 +251,6 @@ export const nativeProfileSection = (games: HiddenGame[]): HTMLElement => {
 /** The same page size as Favorites next to it. */
 const PROFILE_PAGE_SIZE = 6
 
-/** The section for a profile in ReBTRoblox's layout, built like its Favorites. */
 export const profileSection = (games: HiddenGame[]): HTMLElement => {
 	const section = html`<div class="btr-profile-hidden-games">
 		<div class="container-header">

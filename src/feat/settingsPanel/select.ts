@@ -2,11 +2,7 @@ import { html } from "@/core/html"
 import { trapScroll } from "@/core/dom"
 import type { SettingsModalState } from "@/feat/settingsPanel/state"
 
-// The dropdown that stands in for each select in the panel.
-
-// Dropdowns, in the style of Roblox's own menus. The native select stays,
-// hidden, as the one place the value lives, so everything that reads or
-// sets it keeps working; the button and menu only mirror it.
+// The hidden native select stays the one place the value lives; the menu mirrors it.
 export const upgradeSelects = (state: SettingsModalState) => {
 	const modal: HTMLElement = state.settingsDiv
 	const body: HTMLElement = modal.$req(".btr-settings-body")
@@ -87,8 +83,6 @@ export const upgradeSelects = (state: SettingsModalState) => {
 			menu.append(item)
 		}
 
-		// Below the button, or above when that has more room, and never
-		// narrower than the button itself.
 		const rect = button.getBoundingClientRect()
 		const below = innerHeight - rect.bottom - 16
 		const above = rect.top - 16
@@ -217,8 +211,7 @@ export const upgradeSelects = (state: SettingsModalState) => {
 			button.disabled = select.disabled
 		}
 
-		// The rest of the panel sets the value directly, which fires no
-		// event, so the setter itself tells the button.
+		// The rest of the panel sets the value directly, which fires no event.
 		Object.defineProperty(select, "value", {
 			configurable: true,
 			get: () => nativeValue.get!.call(select),

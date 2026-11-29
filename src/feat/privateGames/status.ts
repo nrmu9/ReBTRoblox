@@ -1,7 +1,3 @@
-// Pure helpers for the private game pages: what Roblox's playability statuses
-// mean, badge rarity, and the place id in a game address.
-
-/** What each of Roblox's playability statuses means, worded for the page. */
 const PLAYABILITY_TEXT: Record<string, string> = {
 	UnplayableOtherReason: "This experience is unavailable",
 	Playable: "This experience is playable",
@@ -36,10 +32,6 @@ const PLAYABILITY_TEXT: Record<string, string> = {
 
 const UNKNOWN_STATUS = "This experience is unavailable"
 
-/**
- * Roblox's reason a game can't be played, as a sentence: its own text when it
- * gives one, else ours for the status.
- */
 export const playabilityText = (status: unknown, displayText?: unknown): string => {
 	if (typeof displayText === "string" && displayText.trim()) {
 		return displayText.trim()
@@ -48,7 +40,6 @@ export const playabilityText = (status: unknown, displayText?: unknown): string 
 	return (typeof status === "string" && PLAYABILITY_TEXT[status]) || UNKNOWN_STATUS
 }
 
-/** The statuses Roblox gives a game moderation took down or is looking at. */
 const MODERATED = new Set(["GameUnapproved", "UnderReview", "ContextualPlayabilityGeneral"])
 
 export const isModeratedStatus = (status: unknown): boolean =>
@@ -59,7 +50,6 @@ const isPrivateStatus = (status: unknown): boolean =>
 	status === "UniverseRootPlaceIsPrivate" ||
 	(typeof status === "string" && status.startsWith("InsufficientPermission"))
 
-/** Roblox's icon for a status: a lock for private games, a warning for moderated ones. */
 export const statusIcon = (status: unknown): string =>
 	isModeratedStatus(status)
 		? "icon-regular-triangle-exclamation"
@@ -79,7 +69,6 @@ const RARITY = [
 	[1, "Insane"],
 ] as const
 
-/** A badge's rarity as Roblox's game pages show it, such as "12.5% (Hard)". */
 export const badgeRarity = (winRatePercentage: number): string => {
 	const percent = Number.isFinite(winRatePercentage) ? Math.max(0, winRatePercentage) : 0
 	const label = RARITY.find(([min]) => percent >= min)?.[1] ?? "Impossible"
@@ -99,15 +88,11 @@ const idFrom = (pattern: RegExp, path: string): number | null => {
 	return Number.isSafeInteger(id) && id > 0 ? id : null
 }
 
-/** The place in a game page's path, /games/<placeId>/..., with or without a locale. */
 export const gamePlaceId = (path: string): number | null => idFrom(GAME_PATH, path)
 
-/** The place in one of our private game pages' path, /private-games/<placeId>/... */
 export const privateGamePlaceId = (path: string): number | null => idFrom(PRIVATE_GAME_PATH, path)
 
-/** The locale part of a path, "/de" or "", so a page we send you to keeps your language. */
 export const localePrefix = (path: string): string => new RegExp(`^${LOCALE}(?=/)`, "i").exec(path)?.[0] ?? ""
 
-/** Where we draw a place's page. */
 export const privateGamePath = (placeId: number, currentPath = ""): string =>
 	`${localePrefix(currentPath)}/private-games/${placeId}`

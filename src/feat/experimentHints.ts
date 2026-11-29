@@ -1,12 +1,5 @@
-/**
- * Reads Roblox's own scripts for how each experiment parameter is used, so the
- * editor can offer real choices: whether the site reads a parameter at all,
- * whether it treats it as an on/off flag, and the values it compares it
- * against, including every member of an enum it falls back to. They are
- * suggestions, read from minified code, and only gathered on demand.
- */
+/** Read from Roblox's minified scripts, so only suggestions. */
 export interface ExperimentHint {
-	/** Some loaded script reads it. */
 	used: boolean
 	/** Compared to true or false, or negated. */
 	flag: boolean
@@ -76,18 +69,13 @@ const enumMembers = (text: string, name: string): string[] => {
 
 const scripts = new Map<string, Promise<string>>()
 
-/**
- * Every Roblox script the page has loaded, each read once from the cache. The
- * list is taken again on every call, as Roblox keeps loading scripts after the
- * page has, and the first call can come while it still is.
- */
+/** Listed again on every call, as Roblox keeps loading scripts after the page has. */
 const loadSources = async () => {
 	if (document.readyState !== "complete") {
 		await new Promise((resolve) => window.addEventListener("load", resolve, { once: true }))
 	}
 
-	// The timing log stops at 250 entries, which Roblox pages pass, so the
-	// script tags count too.
+	// The timing log stops at 250 entries, which Roblox pages pass, so script tags count too.
 	const urls = [
 		...performance.getEntriesByType("resource").map((entry) => entry.name),
 		...[...document.querySelectorAll<HTMLScriptElement>("script[src]")].map((script) => script.src),
@@ -165,7 +153,6 @@ export const discoverExperimentHints = async (keys: string[]): Promise<Record<st
 
 const PAGES_KEY = "ReBTRoblox:experimentPages"
 
-/** Remembers the first page an experiment turned up on, numbers left out. */
 export const recordExperimentPage = (experiment: string): void => {
 	try {
 		const pages = JSON.parse(localStorage.getItem(PAGES_KEY) || "{}")

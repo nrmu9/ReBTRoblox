@@ -1,9 +1,3 @@
-// Externally-resolvable promise.
-//
-// Replaces the legacy global Promise proxy, which wrapped every promise
-// construction on the page just to expose $resolve/$reject. The method names are
-// kept so existing call sites read the same.
-
 export type DeferredPromise<T = void> = Promise<T> & {
 	$resolve: (value: T | PromiseLike<T>) => void
 	$reject: (reason?: unknown) => void

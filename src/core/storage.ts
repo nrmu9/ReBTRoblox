@@ -93,7 +93,6 @@ export const btrLocalStorage = {
 				key.startsWith("btr-") ||
 				key === "ReBTRoblox:homeShowSecondRow"
 			) {
-				// Remove legacy data
 				if (key === "btr-sv-settings") {
 					try {
 						this.setItem("svSettings", JSON.parse(localStorage.getItem(key) ?? "null"))
@@ -113,10 +112,7 @@ export const btrLocalStorage = {
 	},
 }
 
-// This module reaches the MV3 background through feat/serverDetails, and a
-// service worker has no localStorage, so the migration below threw on import
-// and took the whole worker down before it registered anything. The store is
-// only meaningful on a page; where there is none there is nothing to migrate.
+// The MV3 worker imports this and has no localStorage; throwing here kills the worker.
 if (typeof localStorage !== "undefined") {
 	btrLocalStorage.refresh()
 }

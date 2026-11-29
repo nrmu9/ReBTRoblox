@@ -1,6 +1,4 @@
-// Everything the content script can run in the page world, by name, through
-// injectScript.call. Its type is what lets that call check each name and the
-// arguments it takes.
+// The table's type is what lets injectScript.call check each name and its arguments.
 
 import { accurateContinueFunctions } from "@/entries/inject/accurateContinue"
 import { avatarFunctions } from "@/entries/inject/avatar"
@@ -15,7 +13,6 @@ import { profileFunctions } from "@/entries/inject/profile"
 import { robuxFunctions } from "@/entries/inject/robux"
 import { serversFunctions } from "@/entries/inject/servers"
 
-/** What each module's table of page world functions has to be. */
 export type InjectedTable = Record<string, (...args: any[]) => unknown>
 
 export const injectedFunctions = {

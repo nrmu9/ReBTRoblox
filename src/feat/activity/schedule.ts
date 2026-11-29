@@ -1,6 +1,3 @@
-// When each check on a watched person is due, kept apart from the checks so
-// it can be tested.
-
 export type CheckKind = "friends" | "profile" | "badges" | "favorites" | "follows"
 
 export const CHECK_KINDS: CheckKind[] = ["friends", "profile", "badges", "favorites", "follows"]
@@ -8,17 +5,13 @@ export const CHECK_KINDS: CheckKind[] = ["friends", "profile", "badges", "favori
 /** When each of someone's checks last ran. */
 export type UserChecks = Partial<Record<CheckKind, number>>
 
-/** When each watched person's checks last ran, by user id. */
+/** By user id. */
 export type WatchChecks = Record<number, UserChecks>
 
-/** When each of someone's checks last ran, and the presence check, which is everyone's at once. */
+/** The presence check is everyone's at once. */
 export type CheckTimes = UserChecks & { presence?: number }
 
-/**
- * How often each check runs, by Roblox's presence type (0 offline, 1 online,
- * 2 in game). Someone online is checked sooner: friends are added and badges
- * earned while they play, and little changes while they are away.
- */
+/** By Roblox's presence type (0 offline, 1 online, 2 in game); online people change more. */
 export const intervalsFor = (presence: number | null | undefined): Record<CheckKind, number> => {
 	const online = !!presence
 	const playing = presence === 2
@@ -32,7 +25,7 @@ export const intervalsFor = (presence: number | null | undefined): Record<CheckK
 	}
 }
 
-/** The `limit` checks most overdue, by how many of their intervals have passed. */
+/** Overdue by how many of their intervals have passed. */
 export const mostOverdue = (
 	userIds: number[],
 	due: WatchChecks,

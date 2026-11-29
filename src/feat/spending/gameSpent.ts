@@ -4,12 +4,6 @@ import { backgroundScript } from "@/core/messaging"
 import { formatNumber } from "@/core/util"
 import { formatDay, purchasesText } from "@/feat/spending/ui"
 
-// Total Spent on Experience: how many Robux you have spent in a game, among
-// its stats beside Your Playtime, from the shared transaction scan. Shown once
-// you have spent something there, or while the first scan is still reading
-// your history, so it never claims nothing was spent before it knows.
-
-/** Adds the stat for the game `universeId`, until `signal` aborts. */
 export const addGameSpent = async (
 	userId: number,
 	universeId: number,

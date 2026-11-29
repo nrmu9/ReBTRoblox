@@ -1,9 +1,7 @@
 import { delay, getJson } from "@/core/util"
 import { BATCH, chunks } from "@/rbx/requests"
 
-// Icons for the cards the Store and Subplaces tabs add: asked for a batch at a
-// time, kept once found, and asked again for a while when Roblox is still
-// making them, as it does for icons nobody has looked at in a long time.
+// Roblox may still be making icons nobody looked at in a while, so they are asked again.
 
 export type IconKind = "asset" | "place"
 
@@ -28,10 +26,7 @@ interface ThumbnailAnswer {
 	imageUrl?: string | null
 }
 
-/**
- * Calls `show` with each icon's address as soon as it is known, from what was
- * found before or from Roblox. Icons Roblox can't give never call it.
- */
+/** Icons Roblox can't give never call `show`. */
 export const loadIcons = async (
 	kind: IconKind,
 	ids: readonly number[],
