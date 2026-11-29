@@ -6,6 +6,7 @@ import { html } from "@/core/html"
 import { expectFound } from "@/core/health"
 import { SETTINGS } from "@/feat/settings"
 import { initAccurateContinue } from "@/feat/home/accurateContinue"
+import { syncBookmarkRow } from "@/feat/bookmarks/homeRow"
 
 export const HOME_ROWS_KEY = "homeRows"
 
@@ -158,5 +159,9 @@ pageInit.home = () => {
 
 	if (SETTINGS.get("home.instantGameHoverAction")) {
 		injectScript.call("instantGameHoverAction")
+	}
+
+	if (SETTINGS.get("general.bookmarks")) {
+		syncBookmarkRow()
 	}
 }

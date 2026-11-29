@@ -2398,3 +2398,97 @@ html
 .btr-robux-after .btr-robuxToCash {
 	margin-left: 0.25em;
 }
+
+/* Quick Play buttons on game tiles, and Bookmarks */
+
+.icon.btr-icon-bookmark {
+	display: inline-block;
+	background-color: currentColor;
+	mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7 3.5h10a1.5 1.5 0 0 1 1.5 1.5v15.1a.6.6 0 0 1-.95.49L12 16.6l-5.55 4a.6.6 0 0 1-.95-.49V5A1.5 1.5 0 0 1 7 3.5z' fill='none' stroke='black' stroke-width='1.75' stroke-linejoin='round'/%3E%3C/svg%3E")
+		center / 100% 100% no-repeat;
+}
+
+.icon.btr-icon-bookmark.btr-icon-bookmark-filled {
+	mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7 3.5h10a1.5 1.5 0 0 1 1.5 1.5v15.1a.6.6 0 0 1-.95.49L12 16.6l-5.55 4a.6.6 0 0 1-.95-.49V5A1.5 1.5 0 0 1 7 3.5z' fill='black' stroke='black' stroke-width='1.75' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+
+.btr-qp-thumb {
+	position: relative;
+}
+
+.btr-qp {
+	position: absolute;
+	left: 8px;
+	right: 8px;
+	bottom: 8px;
+	z-index: 3;
+	display: flex;
+	gap: 4px;
+	opacity: 0;
+	pointer-events: none;
+	transition: opacity 0.15s ease-out;
+}
+
+a:hover .btr-qp,
+.sdui-game-tile-wrapper:hover .btr-qp,
+.btr-qp:focus-within,
+.btr-qp.btr-qp-open {
+	opacity: 1;
+	pointer-events: auto;
+}
+
+/* The profile list's big thumbnail has the game icon in its bottom right corner. */
+.btr-game-thumb-container > .btr-qp {
+	right: auto;
+	width: min(280px, 55%);
+}
+
+.btr-qp-play {
+	flex: 1 1 auto;
+	min-width: 0;
+}
+
+.btr-qp-play:disabled {
+	opacity: 0.5;
+	cursor: not-allowed;
+}
+
+.btr-qp-servers,
+.btr-qp-bookmark {
+	flex: none;
+}
+
+.btr-qp-menu {
+	position: absolute;
+	z-index: 1100;
+	box-sizing: border-box;
+	max-height: 360px;
+	overflow-y: auto;
+	padding: 12px;
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+}
+
+.btr-qp-server {
+	padding: 4px 0;
+}
+
+.btr-qp-server-owner {
+	flex: none;
+	width: 36px;
+	height: 36px;
+}
+
+.btr-qp-server-text {
+	flex: 1 1 auto;
+	min-width: 0;
+}
+
+.btr-qp-server-join {
+	flex: none;
+}
+
+.btr-bookmark-removed {
+	display: none !important;
+}

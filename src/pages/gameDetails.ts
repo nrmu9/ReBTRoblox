@@ -40,6 +40,7 @@ import { addPlaceVersion } from "@/feat/game/placeVersion"
 import { addSubplaces } from "@/feat/game/subplaces"
 import { initRegionPlay } from "@/feat/servers/regionPlay"
 import { initServerFilters } from "@/feat/servers/serverFilters"
+import { addBookmarkButton } from "@/feat/bookmarks/gamePage"
 
 // Votes carry the exact number in their title attribute; visits take one games API call.
 const exactText = (value: unknown) => {
@@ -373,6 +374,15 @@ pageInit.gamedetails = () => {
 				})
 			})
 	})
+
+	if (SETTINGS.get("general.bookmarks")) {
+		let bookmark: AbortController | null = null
+		onPageReset(() => bookmark?.abort())
+		onPageLoad(() => {
+			bookmark?.abort()
+			addBookmarkButton((bookmark = new AbortController()).signal)
+		})
+	}
 
 	if (!SETTINGS.get("gamedetails.enabled")) {
 		return

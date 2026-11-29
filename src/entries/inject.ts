@@ -58,6 +58,7 @@ const startInject = () => {
 		["navigation", "navigation.enabled"],
 		["voiceStatus"],
 		["buyWithoutReload", "catalog.buyWithoutReload"],
+		["bookmarksRow", "general.bookmarks"],
 	]
 
 	const EAGER_HOOK_NAMES = EAGER_HOOKS.map(([name]) => name)

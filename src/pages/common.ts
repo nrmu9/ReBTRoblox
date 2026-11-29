@@ -30,6 +30,7 @@ import { pageInit, pageReset } from "@/core/page"
 import { btrFastSearch } from "@/feat/fastSearch"
 import { btrVoiceStatus } from "@/feat/voiceStatus"
 import { watchGameErrorPage } from "@/feat/privateGames/detect"
+import { initQuickPlay } from "@/feat/quickPlay/tiles"
 import { query } from "@/core/query"
 import { onceFn } from "@/core/util"
 import type { ItemPreviewer } from "@/rbx/Preview"
@@ -1473,4 +1474,8 @@ pageInit.www = () => {
 	})
 
 	injectScript.call("experiments")
+
+	if (SETTINGS.get("general.quickPlay")) {
+		initQuickPlay(loggedInUserPromise)
+	}
 }

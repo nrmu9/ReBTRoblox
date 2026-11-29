@@ -54,6 +54,12 @@ export const DEFAULT_SETTINGS = {
 		enableContextMenus: { value: true },
 
 		experiments: { value: "", hidden: true },
+
+		quickPlay: { value: true },
+		quickPlayServers: { value: true },
+		bookmarks: { value: true },
+		// JSON list of [universeId, rootPlaceId, name], newest first; not private, Home reads it early.
+		bookmarkedGames: { value: "", hidden: true },
 	},
 	create: {
 		enabled: { value: true, version: 2 },

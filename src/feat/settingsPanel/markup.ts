@@ -199,6 +199,24 @@ export const settingsMarkup = () =>
 								<span class="btr-robuxToCash-custom-unit"></span>
 							</label>
 						</div>
+
+						<heading>Game Tiles</heading>
+						<toggle
+							label="Quick Play"
+							path="quickPlay"
+							desc="Hover a game anywhere on the site to play it right away. Paid games show their price instead"
+						></toggle>
+						<toggle
+							label="Private Servers in Quick Play"
+							path="quickPlayServers"
+							require="quickPlay"
+							desc="Adds a menu next to Play with the private servers you can join"
+						></toggle>
+						<toggle
+							label="Bookmarks"
+							path="bookmarks"
+							desc="Bookmark games from their page or a game's hover buttons. They show in a Bookmarks row on Home, which you can move under Home rows"
+						></toggle>
 					</page>
 
 					<page

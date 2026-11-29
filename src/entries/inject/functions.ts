@@ -13,6 +13,8 @@ import { profileFunctions } from "@/entries/inject/profile"
 import { purchaseFunctions } from "@/entries/inject/purchase"
 import { robuxFunctions } from "@/entries/inject/robux"
 import { serversFunctions } from "@/entries/inject/servers"
+import { bookmarksFunctions } from "@/entries/inject/bookmarks"
+import { quickPlayFunctions } from "@/entries/inject/quickPlay"
 
 export type InjectedTable = Record<string, (...args: any[]) => unknown>
 
@@ -30,6 +32,8 @@ export const injectedFunctions = {
 	...profileFunctions,
 	...robuxFunctions,
 	...purchaseFunctions,
+	...bookmarksFunctions,
+	...quickPlayFunctions,
 }
 
 export type InjectedFunctions = typeof injectedFunctions
