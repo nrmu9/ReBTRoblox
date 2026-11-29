@@ -1,6 +1,7 @@
 import { getJson } from "@/core/util"
 import { BATCH, inBatches } from "@/rbx/requests"
-import { peopleLabel } from "@/feat/activity/labels"
+import { burstLabel, namesLine, peopleLabel } from "@/feat/activity/labels"
+import { burstKey, groupBursts, itemEvents, type LogItem } from "@/feat/activity/bursts"
 import { html } from "@/core/html"
 import { clockFormat } from "@/feat/clock"
 import { getActivityEvents, getWatchChecks } from "@/feat/activity/data"
@@ -42,6 +43,12 @@ export const thumbnails = async (kind: "headshot" | "badge" | "place" | "asset",
 	return (id: number) => imageCache.get(`${kind}:${id}`)
 }
 
+export interface LogState {
+	group: string
+	query?: string
+	open?: Set<string>
+}
+
 interface LogOptions {
 	panel: HTMLElement
 	events: ActivityEvent[]
@@ -49,41 +56,209 @@ interface LogOptions {
 	groups: ReadonlyArray<readonly [string, string]>
 	groupOf: (event: ActivityEvent) => string
 	entry: (event: ActivityEvent) => HTMLElement
-	/** Kept across rebuilds, so a live update stays on the chosen filter. */
-	state: { group: string }
+	/** Kept across rebuilds, so a live update stays on the chosen filter, search and open bursts. */
+	state: LogState
 	intro?: HTMLElement
 	hideEmpty?: boolean
 	onPage?: (entries: HTMLElement[]) => void
+	/** The row a burst folds into, which toggles it. */
+	burst?: (events: ActivityEvent[]) => HTMLElement
+	search?: { placeholder: string; text: (event: ActivityEvent) => string }
+}
+
+interface Burst {
+	key: string
+	events: ActivityEvent[]
+	summary: HTMLElement
+	rows: HTMLElement
+	entries: HTMLElement[] | null
+	searchOpen: boolean
+}
+
+const burstId = (events: ActivityEvent[]) => {
+	const oldest = events.at(-1)!
+	return `${oldest.kind}:${oldest.field ?? ""}:${oldest.id ?? oldest.at}`
+}
+
+export const timeRange = (events: ActivityEvent[]) => {
+	const times = events.map((event) => event.at)
+	const from = new Date(Math.min(...times)).$format(clockFormat())
+	const to = new Date(Math.max(...times)).$format(clockFormat())
+	return from === to ? from : `${from} – ${to}`
+}
+
+export const chevron = () =>
+	html`<span class="btr-burst-chevron" aria-hidden="true">
+		<svg viewBox="0 0 24 24" width="16" height="16">
+			<path
+				d="M6 9l6 6 6-6"
+				fill="none"
+				stroke="currentColor"
+				stroke-width="2"
+				stroke-linecap="round"
+				stroke-linejoin="round"
+			/>
+		</svg>
+	</span>`
+
+const wordsOf = (query: string) => query.toLowerCase().split(/\s+/).filter(Boolean)
+
+const searchBox = (placeholder: string, value: string, onInput: (value: string) => void) => {
+	const box = html`<label class="btr-log-search">
+		<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+			<path
+				d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4"
+				fill="none"
+				stroke="currentColor"
+				stroke-width="2"
+				stroke-linecap="round"
+			/>
+		</svg>
+		<input type="search" placeholder="${placeholder}" spellcheck="false" autocomplete="off" />
+		<button type="button" class="btr-log-search-clear" aria-label="Clear search" title="Clear search">
+			<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
+				<path
+					d="M6 6l12 12M18 6L6 18"
+					stroke="currentColor"
+					stroke-width="2"
+					stroke-linecap="round"
+				/>
+			</svg>
+		</button>
+	</label>`
+
+	const input = box.$req<HTMLInputElement>("input")
+	const clear = box.$req<HTMLButtonElement>(".btr-log-search-clear")
+	input.value = value
+	clear.hidden = !value
+
+	input.$on("input", () => {
+		clear.hidden = !input.value
+		onInput(input.value)
+	})
+	clear.$on("click", (ev: Event) => {
+		ev.preventDefault()
+		input.value = ""
+		clear.hidden = true
+		onInput("")
+		input.focus()
+	})
+
+	return box
 }
 
 /** Filters only show and hide what is built, so switching never reloads or redraws it. */
 export const buildLog = (options: LogOptions) => {
 	const { panel, events, groups, groupOf, entry, state } = options
+	const items: LogItem<ActivityEvent>[] = options.burst
+		? groupBursts(events, { keyOf: burstKey, dayOf: startOfDay })
+		: events.map((event) => ({ burst: false, event }))
 	const toolbar = html`<div class="btr-friendlog-filters" role="group" aria-label="Show"></div>`
 	const list = html`<div class="btr-log"></div>`
 	const empty = html`<p class="btr-activity-empty" hidden>Nothing here yet.</p>`
 	const more = html<HTMLButtonElement>`<button type="button" class="btr-activity-more">Show more</button>`
 	const chips: HTMLElement[] = []
+	const children: Array<{ element: HTMLElement; item?: LogItem<ActivityEvent> }> = []
+	const bursts: Burst[] = []
+	const texts = new Map<ActivityEvent, string>()
+	const open = (state.open ??= new Set())
+	let words: string[] = []
 	let built = 0
 	let lastDay = -1
 
-	const matches = (group: string) => state.group === groups[0][0] || group === state.group
+	const found = (event: ActivityEvent) => {
+		if (!words.length || !options.search) {
+			return true
+		}
+
+		let text = texts.get(event)
+
+		if (text === undefined) {
+			text = options.search.text(event).toLowerCase()
+			texts.set(event, text)
+		}
+
+		return words.every((word) => text.includes(word))
+	}
+
+	const shows = (event: ActivityEvent) =>
+		(state.group === groups[0][0] || groupOf(event) === state.group) && found(event)
+	const visible = (item: LogItem<ActivityEvent>) => itemEvents(item).some(shows)
+
+	const fill = (burst: Burst) => {
+		if (!burst.entries) {
+			burst.entries = burst.events.map(entry)
+			burst.rows.append(...burst.entries)
+			options.onPage?.(burst.entries)
+		}
+
+		return burst.entries
+	}
+
+	const showBurst = (burst: Burst) => {
+		const isOpen = words.length ? burst.searchOpen && burst.events.some(found) : open.has(burst.key)
+		burst.rows.hidden = !isOpen
+		burst.summary.setAttribute("aria-expanded", String(isOpen))
+
+		if (isOpen) {
+			fill(burst).forEach((row, i) => (row.hidden = !found(burst.events[i])))
+		}
+	}
+
+	const makeBurst = (events: ActivityEvent[]) => {
+		const burst: Burst = {
+			key: burstId(events),
+			events,
+			summary: options.burst!(events),
+			rows: html`<div class="btr-burst-rows" hidden></div>`,
+			entries: null,
+			searchOpen: true,
+		}
+
+		burst.summary.$on("click", () => {
+			if (words.length) {
+				burst.searchOpen = !burst.searchOpen
+			} else if (!open.delete(burst.key)) {
+				open.add(burst.key)
+			}
+
+			showBurst(burst)
+		})
+
+		bursts.push(burst)
+		return burst
+	}
 
 	const appendPage = () => {
-		const page = events.slice(built, built + PAGE_ROWS)
+		const page = items.slice(built, built + PAGE_ROWS)
 		const entries: HTMLElement[] = []
 
-		for (const event of page) {
-			const day = startOfDay(event.at)
+		for (const item of page) {
+			const first = itemEvents(item)[0]
+			const day = startOfDay(first.at)
 
 			if (day !== lastDay) {
 				lastDay = day
-				list.append(dayHeading(day))
+				const heading = dayHeading(day)
+				children.push({ element: heading })
+				list.append(heading)
 			}
 
-			const element = entry(event)
-			element.dataset.group = groupOf(event)
-			entries.push(element)
+			let element: HTMLElement
+
+			if (item.burst) {
+				const burst = makeBurst(item.events)
+				element = html`<div class="btr-burst"></div>`
+				element.append(burst.summary, burst.rows)
+				entries.push(burst.summary)
+				showBurst(burst)
+			} else {
+				element = entry(item.event)
+				entries.push(element)
+			}
+
+			element.dataset.group = groupOf(first)
+			children.push({ element, item })
 			list.append(element)
 		}
 
@@ -91,27 +266,35 @@ export const buildLog = (options: LogOptions) => {
 		options.onPage?.(entries)
 	}
 
-	const apply = () => {
-		// A filter with nothing built yet loads on until it has something.
-		while (built < events.length && !events.slice(0, built).some((event) => matches(groupOf(event)))) {
+	// Loads on until a page shows something, so a filter or search never stops at an empty page.
+	const appendShown = () => {
+		const from = built
+
+		do {
 			appendPage()
+		} while (built < items.length && !items.slice(from, built).some(visible))
+	}
+
+	const apply = () => {
+		if (built < items.length && !items.slice(0, built).some(visible)) {
+			appendShown()
 		}
 
 		let heading: HTMLElement | null = null
 		let headingShown = false
 		let anyShown = false
 
-		for (const child of list.children as HTMLCollectionOf<HTMLElement>) {
-			if (child.classList.contains("btr-log-day")) {
+		for (const { element, item } of children) {
+			if (!item) {
 				if (heading) {
 					heading.hidden = !headingShown
 				}
-				heading = child
+				heading = element
 				headingShown = false
 			} else {
-				child.hidden = !matches(child.dataset.group ?? "")
-				headingShown ||= !child.hidden
-				anyShown ||= !child.hidden
+				element.hidden = !visible(item)
+				headingShown ||= !element.hidden
+				anyShown ||= !element.hidden
 			}
 		}
 
@@ -119,13 +302,28 @@ export const buildLog = (options: LogOptions) => {
 			heading.hidden = !headingShown
 		}
 
+		bursts.forEach(showBurst)
+
 		for (const chip of chips) {
 			chip.setAttribute("aria-pressed", String(chip.dataset.group === state.group))
 		}
 
+		const left = items.slice(built).reduce((sum, item) => sum + itemEvents(item).filter(shows).length, 0)
 		empty.hidden = anyShown
-		more.hidden = built >= events.length
-		more.textContent = `Show more (${events.length - built})`
+		empty.textContent = words.length ? "No matches." : "Nothing here yet."
+		more.hidden = !left
+		more.textContent = `Show more (${left})`
+	}
+
+	const setQuery = (query: string) => {
+		state.query = query
+		words = wordsOf(query)
+
+		for (const burst of bursts) {
+			burst.searchOpen = true
+		}
+
+		apply()
 	}
 
 	for (const [group, label] of groups) {
@@ -149,8 +347,13 @@ export const buildLog = (options: LogOptions) => {
 		toolbar.append(chip)
 	}
 
+	if (options.search) {
+		toolbar.append(searchBox(options.search.placeholder, state.query ?? "", setQuery))
+		words = wordsOf(state.query ?? "")
+	}
+
 	more.$on("click", () => {
-		appendPage()
+		appendShown()
 		apply()
 	})
 
@@ -188,6 +391,63 @@ const peopleGroup = (event: ActivityEvent) =>
 				? "requests"
 				: "following"
 
+const personName = (event: ActivityEvent) => event.displayName || event.name || `User ${event.otherId}`
+
+export const STACK_SIZE = 5
+
+export const burstStack = (images: HTMLElement[]) => {
+	const stack = html`<span class="btr-burst-stack" aria-hidden="true"></span>`
+	stack.append(...images.slice(0, STACK_SIZE))
+	return stack
+}
+
+export const faceStack = (events: ActivityEvent[]) =>
+	burstStack(
+		[...new Set(events.map((event) => event.otherId))].map(
+			(id) => html`<img class="btr-friendlog-avatar" alt="" data-user="${id}" />`,
+		),
+	)
+
+const friendBurst = (events: ActivityEvent[], isOwn: boolean) => {
+	const summary = html`<button
+		type="button"
+		class="btr-friendlog-row btr-burst-summary"
+		data-kind="${events[0].kind}"
+		aria-expanded="false"
+	>
+		<span class="btr-friendlog-names">
+			<span class="btr-friendlog-name">${burstLabel(events[0], events.length, isOwn)}</span>
+			<span class="btr-friendlog-username"
+				>${namesLine(events.slice(0, 2).map(personName), events.length)}</span
+			>
+		</span>
+		<span class="btr-friendlog-time btr-burst-time">${timeRange(events)}</span>
+	</button>`
+
+	summary.prepend(faceStack(events))
+	summary.append(chevron())
+	return summary
+}
+
+const loadFaces = async (entries: HTMLElement[]) => {
+	const images: HTMLImageElement[] = []
+	entries.forEach((row) =>
+		row.$findAll<HTMLImageElement>("img[data-user]").forEach((img) => images.push(img)),
+	)
+
+	const urlOf = await thumbnails(
+		"headshot",
+		images.map((img) => Number(img.dataset.user)),
+	)
+
+	for (const img of images) {
+		const url = urlOf(Number(img.dataset.user))
+		if (url) {
+			img.src = url
+		}
+	}
+}
+
 const friendEntry = (event: ActivityEvent, isOwn: boolean) => {
 	const row = html`<a
 		class="btr-friendlog-row"
@@ -196,9 +456,7 @@ const friendEntry = (event: ActivityEvent, isOwn: boolean) => {
 	>
 		<img class="btr-friendlog-avatar" alt="" data-user="${event.otherId}" />
 		<span class="btr-friendlog-names">
-			<span class="btr-friendlog-name"
-				>${event.displayName || event.name || `User ${event.otherId}`}</span
-			>
+			<span class="btr-friendlog-name">${personName(event)}</span>
 			<span class="btr-friendlog-username">${event.name ? `@${event.name}` : ""}</span>
 		</span>
 		<span class="btr-friendlog-kind">${peopleLabel(event, isOwn)}</span>
@@ -250,12 +508,7 @@ const countCharts = (changes: ActivityEvent[]) => {
 	return charts
 }
 
-export const renderFriends = async (
-	panel: HTMLElement,
-	userId: number,
-	isOwn: boolean,
-	state: { group: string },
-) => {
+export const renderFriends = async (panel: HTMLElement, userId: number, isOwn: boolean, state: LogState) => {
 	const [events, counts, checks] = await Promise.all([
 		getActivityEvents(userId, PEOPLE_KINDS).then((list) => list ?? []),
 		getActivityEvents(userId, ["profileChanged"]).then((list) =>
@@ -315,21 +568,14 @@ export const renderFriends = async (
 		intro,
 		groupOf: peopleGroup,
 		entry: (event) => friendEntry(event, isOwn),
-		state,
-		onPage: async (entries) => {
-			const images = entries.map((row) => row.$req<HTMLImageElement>(".btr-friendlog-avatar"))
-			const urlOf = await thumbnails(
-				"headshot",
-				images.map((img) => Number(img.dataset.user)),
-			)
-
-			for (const img of images) {
-				const url = urlOf(Number(img.dataset.user))
-				if (url) {
-					img.src = url
-				}
-			}
+		burst: (run) => friendBurst(run, isOwn),
+		search: {
+			placeholder: "Search names",
+			text: (event) =>
+				`${event.displayName ?? ""} ${event.name ?? ""} @${event.name ?? ""} ${event.otherId}`,
 		},
+		state,
+		onPage: loadFaces,
 	})
 }
 
@@ -404,9 +650,70 @@ export const swap = (before: unknown, after: unknown) => {
 	return line
 }
 
+const changeIcon = (event: ActivityEvent) =>
+	event.field === "groupJoined" ? "joined" : event.field === "groupLeft" ? "left" : groupOf(event)
+
+const changeThumb = (event: ActivityEvent): ["badge" | "place" | "asset", number] | null => {
+	const value = (event.field === "favoriteRemoved" ? event.before : event.after) as
+		{ id: number; kind?: string; placeId?: number } | undefined
+
+	if (event.field === "badge" && value) {
+		return ["badge", value.id]
+	}
+
+	if (event.field === "favoriteAdded" || event.field === "favoriteRemoved") {
+		return value?.kind === "item" ? ["asset", value.id] : value?.placeId ? ["place", value.placeId] : null
+	}
+
+	return null
+}
+
+const changeName = (event: ActivityEvent) =>
+	(
+		(event.field === "favoriteRemoved" || event.field === "groupLeft" ? event.before : event.after) as
+			{ name?: string } | undefined
+	)?.name
+
+const changeBurst = (events: ActivityEvent[]) => {
+	const summary = html`<button type="button" class="btr-change btr-burst-summary" aria-expanded="false">
+		<span class="btr-change-body">
+			<span class="btr-change-title">${burstLabel(events[0], events.length, true)}</span>
+			<span class="btr-change-sub"></span>
+		</span>
+		<span class="btr-change-time">${timeRange(events)}</span>
+	</button>`
+
+	const names = events.map(changeName).filter((name): name is string => !!name)
+	summary.$req(".btr-change-sub").textContent = names.length
+		? namesLine(names.slice(0, 2), events.length)
+		: ""
+
+	const images: HTMLElement[] = []
+
+	for (const event of events) {
+		const thumb = changeThumb(event)
+
+		if (thumb) {
+			const img = html`<img class="btr-change-badge" alt="" />`
+			img.dataset[thumb[0]] = String(thumb[1])
+			img.classList.toggle("btr-change-thumb", thumb[0] !== "badge")
+			images.push(img)
+		} else if (event.field === "avatar" && typeof event.after === "string") {
+			images.push(html`<img class="btr-change-badge" alt="" src="${event.after}" />`)
+		}
+
+		if (images.length >= STACK_SIZE) {
+			break
+		}
+	}
+
+	summary.prepend(images.length ? burstStack(images) : icon(changeIcon(events[0])))
+	summary.append(chevron())
+	return summary
+}
+
 const changeEntry = (event: ActivityEvent) => {
-	const group = groupOf(event)
-	const iconName = event.field === "groupJoined" ? "joined" : event.field === "groupLeft" ? "left" : group
+	const iconName = changeIcon(event)
 
 	const item = html`<div class="btr-change" data-icon="${iconName}">
 		<div class="btr-change-body">
@@ -553,7 +860,7 @@ const changeEntry = (event: ActivityEvent) => {
 	return item
 }
 
-export const renderChanges = async (panel: HTMLElement, userId: number, state: { group: string }) => {
+export const renderChanges = async (panel: HTMLElement, userId: number, state: LogState) => {
 	const [events, checks] = await Promise.all([
 		getActivityEvents(userId, ["profileChanged"]).then((list) => list ?? []),
 		getWatchChecks(userId),
@@ -587,50 +894,64 @@ export const renderChanges = async (panel: HTMLElement, userId: number, state: {
 	</p>`
 	note.append(...checkNow())
 
+	// Searching reads the built row's text, and the row is kept for when it is shown.
+	const made = new Map<ActivityEvent, HTMLElement>()
+	const entryOf = (event: ActivityEvent) => {
+		let item = made.get(event)
+
+		if (!item) {
+			item = changeEntry(event)
+			made.set(event, item)
+		}
+
+		return item
+	}
+
 	buildLog({
 		panel,
 		events,
 		groups: CHANGE_GROUPS,
 		groupOf,
-		entry: changeEntry,
+		entry: (event) => entryOf(event),
+		burst: changeBurst,
+		search: {
+			placeholder: "Search changes",
+			text: (event) =>
+				entryOf(event).$find(".btr-change-body")?.textContent?.replace(/\s+/g, " ") ?? "",
+		},
 		state,
 		hideEmpty: true,
 		intro: note,
 		onPage: async (entries) => {
-			for (const [kind, key] of [
-				["place", "place"],
-				["asset", "asset"],
-			] as const) {
-				const withImage = entries.filter((item) => item.dataset[key])
-				const imageOf = await thumbnails(
-					kind,
-					withImage.map((item) => Number(item.dataset[key])),
+			for (const kind of ["place", "asset", "badge"] as const) {
+				const rows = entries.filter((item) => item.dataset[kind])
+				const stacked: HTMLImageElement[] = []
+				entries.forEach((item) =>
+					item
+						.$findAll<HTMLImageElement>(`.btr-burst-stack img[data-${kind}]`)
+						.forEach((img) => stacked.push(img)),
 				)
 
-				for (const item of withImage) {
-					const url = imageOf(Number(item.dataset[key]))
+				const urlOf = await thumbnails(kind, [
+					...rows.map((item) => Number(item.dataset[kind])),
+					...stacked.map((img) => Number(img.dataset[kind])),
+				])
+
+				for (const item of rows) {
+					const url = urlOf(Number(item.dataset[kind]))
 
 					if (url) {
-						item.$find(".btr-change-icon")?.replaceWith(
-							html`<img class="btr-change-badge btr-change-thumb" alt="" src="${url}" />`,
-						)
+						const img = html`<img class="btr-change-badge" alt="" src="${url}" />`
+						img.classList.toggle("btr-change-thumb", kind !== "badge")
+						item.$find(".btr-change-icon")?.replaceWith(img)
 					}
 				}
-			}
 
-			const badges = entries.filter((item) => item.dataset.badge)
-			const urlOf = await thumbnails(
-				"badge",
-				badges.map((item) => Number(item.dataset.badge)),
-			)
-
-			for (const item of badges) {
-				const url = urlOf(Number(item.dataset.badge))
-
-				if (url) {
-					item.$find(".btr-change-icon")?.replaceWith(
-						html`<img class="btr-change-badge" alt="" src="${url}" />`,
-					)
+				for (const img of stacked) {
+					const url = urlOf(Number(img.dataset[kind]))
+					if (url) {
+						img.src = url
+					}
 				}
 			}
 		},

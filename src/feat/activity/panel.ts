@@ -6,8 +6,9 @@ import { html } from "@/core/html"
 import { clockFormat } from "@/feat/clock"
 import { getRecentEvents, getWatchChecks, forceCheck, type ForceTarget } from "@/feat/activity/data"
 import { openActivity } from "@/feat/activity/dialog"
-import { peopleLabel } from "@/feat/activity/labels"
-import { thumbnails } from "@/feat/activity/logs"
+import { burstLabel, peopleLabel } from "@/feat/activity/labels"
+import { chevron, faceStack, STACK_SIZE, thumbnails, timeRange } from "@/feat/activity/logs"
+import { burstKey, groupBursts, itemEvents, openTail } from "@/feat/activity/bursts"
 import { checkedAgo, checkNowButton, dayLabel, startOfDay } from "@/feat/activity/shared"
 import { openShell, type Shell } from "@/feat/activity/shell"
 import { globalSpeedSelect, loadMeter, ownSpeedSelect } from "@/feat/activity/speedControl"
@@ -191,6 +192,9 @@ const pager = (panel: HTMLElement, next: () => Promise<boolean>) => {
 	return more
 }
 
+const RECENT_BATCH = 100
+const RECENT_BURSTS = { keyOf: burstKey, dayOf: startOfDay }
+
 const renderRecent = async (panel: HTMLElement, ownUserId: number | null) => {
 	const list = html`<div class="btr-panel-list"></div>`
 	panel.replaceChildren(list)
@@ -198,11 +202,39 @@ const renderRecent = async (panel: HTMLElement, ownUserId: number | null) => {
 	let before: number | undefined
 	let beforeId: number | undefined
 	let lastDay: number | null = null
+	let pending: ActivityEvent[] = []
+	let exhausted = false
+	let anyShown = false
+
+	const fetchMore = async () => {
+		const events = (await getRecentEvents(before, beforeId, RECENT_BATCH)) ?? []
+		const last = events.at(-1)
+
+		if (last) {
+			before = last.at
+			beforeId = last.id
+		}
+
+		pending.push(...events)
+		return events.length < RECENT_BATCH
+	}
+
+	// The last run is held back until it is known to have ended, so a burst never splits across pages.
+	const settledItems = () =>
+		groupBursts(exhausted ? pending : pending.slice(0, openTail(pending, RECENT_BURSTS)), RECENT_BURSTS)
 
 	const loadPage = async () => {
-		const events = (await getRecentEvents(before, beforeId, PAGE)) ?? []
+		let items = settledItems()
 
-		if (!events.length && before === undefined) {
+		while (!exhausted && items.length < PAGE) {
+			exhausted = await fetchMore()
+			items = settledItems()
+		}
+
+		const page = items.slice(0, PAGE)
+		pending = pending.slice(page.reduce((sum, item) => sum + itemEvents(item).length, 0))
+
+		if (!page.length && !anyShown) {
 			panel.replaceChildren(
 				html`<p class="btr-activity-empty">
 					Nothing recorded yet. Watch people, or track games and communities, and what they do shows
@@ -212,20 +244,26 @@ const renderRecent = async (panel: HTMLElement, ownUserId: number | null) => {
 			return false
 		}
 
-		const owners = events.map((event) => ownerOf(event.userId))
+		anyShown = true
+
+		const owners = page.map((item) => ownerOf(itemEvents(item)[0].userId))
 		const userIds = owners.filter((owner) => owner.kind === "user").map((owner) => owner.id)
 		const gameIds = owners.filter((owner) => owner.kind === "game").map((owner) => owner.id)
 		const groupIds = owners.filter((owner) => owner.kind === "group").map((owner) => owner.id)
+		const stacked = page.flatMap((item) =>
+			item.burst ? [...new Set(item.events.map((event) => event.otherId))].slice(0, STACK_SIZE) : [],
+		)
 
 		const [names, faces, games, groups] = await Promise.all([
 			userNames([...new Set(userIds)]),
-			thumbnails("headshot", userIds),
+			thumbnails("headshot", [...userIds, ...stacked.filter((id): id is number => !!id)]),
 			gameInfo([...new Set(gameIds)]),
 			groupInfo([...new Set(groupIds)]),
 		])
 
-		for (const [i, event] of events.entries()) {
-			const day = startOfDay(event.at)
+		for (const [i, item] of page.entries()) {
+			const first = itemEvents(item)[0]
+			const day = startOfDay(first.at)
 
 			if (day !== lastDay) {
 				lastDay = day
@@ -246,7 +284,7 @@ const renderRecent = async (panel: HTMLElement, ownUserId: number | null) => {
 							href: undefined,
 						})
 
-			list.append(
+			const eventRow = (event: ActivityEvent) =>
 				row({
 					image: info.icon,
 					square: owner.kind !== "user",
@@ -260,14 +298,53 @@ const renderRecent = async (panel: HTMLElement, ownUserId: number | null) => {
 									isOwn: owner.id === ownUserId,
 								})
 							: openTracked(owner.kind, owner.id, info.name, info.href),
-				}),
-			)
+				})
+
+			if (!item.burst) {
+				list.append(eventRow(first))
+				continue
+			}
+
+			const rows = html`<div class="btr-burst-rows" hidden></div>`
+			const summary = row({
+				image: info.icon,
+				square: owner.kind !== "user",
+				title: info.name,
+				href: info.href,
+				subtitle: timeRange(item.events),
+				detail: burstLabel(first, item.events.length, first.userId === ownUserId),
+				onOpen: () => {
+					if (!rows.childElementCount) {
+						rows.append(...item.events.map(eventRow))
+					}
+
+					rows.hidden = !rows.hidden
+					summary.setAttribute("aria-expanded", String(!rows.hidden))
+				},
+			})
+
+			summary.classList.add("btr-burst-summary")
+			summary.setAttribute("aria-expanded", "false")
+			summary.append(chevron())
+
+			if (first.otherId) {
+				const faceRow = faceStack(item.events)
+				faceRow.classList.add("btr-burst-stack-small")
+				faceRow.$findAll<HTMLImageElement>("img[data-user]").forEach((img) => {
+					const url = faces(Number(img.dataset.user))
+					if (url) {
+						img.src = url
+					}
+				})
+				summary.$req(".btr-friendlog-kind").before(faceRow)
+			}
+
+			const burst = html`<div class="btr-burst"></div>`
+			burst.append(summary, rows)
+			list.append(burst)
 		}
 
-		const last = events.at(-1)!
-		before = last.at
-		beforeId = last.id
-		return events.length === PAGE
+		return pending.length > 0 || !exhausted
 	}
 
 	if (await loadPage()) {

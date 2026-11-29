@@ -1767,6 +1767,214 @@ div.btr-setting-text {
 	}
 }
 
+/* Log search, and bursts: runs of one kind folded into a summary row. */
+.btr-log-search {
+	display: flex;
+	flex: 1 1 160px;
+	align-items: center;
+	gap: 6px;
+	max-width: 260px;
+	height: 32px;
+	margin-left: auto;
+	padding: 0 6px 0 12px;
+	border: 1px solid var(--btr-stroke);
+	border-radius: 16px;
+	color: var(--btr-content-muted);
+	cursor: text;
+	transition: border-color 150ms var(--btr-ease-out);
+
+	&:focus-within {
+		border-color: var(--btr-input-focus);
+	}
+
+	svg {
+		flex: none;
+	}
+
+	input {
+		flex: 1;
+		min-width: 0;
+		height: 100%;
+		padding: 0;
+		background: none;
+		border: none;
+		outline: none;
+		color: var(--btr-content-emphasis);
+		font: inherit;
+		font-size: 14px;
+
+		&::placeholder {
+			color: var(--btr-content-muted);
+			opacity: 1;
+		}
+
+		&::-webkit-search-cancel-button {
+			appearance: none;
+		}
+	}
+}
+
+.btr-log-search-clear {
+	display: flex;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	width: 22px;
+	height: 22px;
+	padding: 0;
+	background: none;
+	border: none;
+	border-radius: 50%;
+	color: inherit;
+	cursor: pointer;
+	transition: background-color 150ms var(--btr-ease-out);
+
+	&:hover {
+		background: var(--btr-hover);
+		color: var(--btr-content-emphasis);
+	}
+
+	&[hidden] {
+		display: none;
+	}
+}
+
+.btr-burst-summary {
+	width: 100%;
+	border: none;
+	background: none;
+	color: inherit;
+	font: inherit;
+	text-align: left;
+	cursor: pointer;
+
+	&:focus-visible {
+		outline: 2px solid var(--btr-focus, #335fff);
+		outline-offset: -2px;
+	}
+
+	/* A change row has no side padding, so the hover reaches past it instead. */
+	&.btr-change {
+		width: calc(100% + 16px);
+		margin: 0 -8px;
+		padding: 8px;
+		border-radius: 8px;
+		transition: background-color 150ms var(--btr-ease-out);
+
+		&:hover {
+			background: var(--btr-hover);
+		}
+
+		.btr-change-body > span {
+			display: block;
+			overflow: hidden;
+			text-overflow: ellipsis;
+			white-space: nowrap;
+		}
+	}
+
+	.btr-burst-time {
+		width: auto;
+		white-space: nowrap;
+	}
+}
+
+.btr-burst-chevron {
+	display: flex;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	width: 24px;
+	height: 24px;
+	margin-left: -4px;
+	color: var(--btr-content-muted);
+	transition: transform 200ms var(--btr-ease-out);
+
+	.btr-change & {
+		margin-top: 4px;
+	}
+
+	[aria-expanded="true"] > & {
+		transform: rotate(180deg);
+	}
+}
+
+/* Each face is cut where the one before it sits, so the gap shows whatever is behind. */
+.btr-burst-stack {
+	--btr-stack-size: 36px;
+	--btr-stack-step: 14px;
+	--btr-stack-gap: 2px;
+
+	display: flex;
+	flex: none;
+
+	& > * {
+		flex: none;
+		width: var(--btr-stack-size);
+		height: var(--btr-stack-size);
+		background: var(--btr-surface-raised);
+	}
+
+	& > * + * {
+		margin-left: calc(var(--btr-stack-step) - var(--btr-stack-size));
+		mask: radial-gradient(
+			circle at calc(50% - var(--btr-stack-step)) 50%,
+			transparent calc(var(--btr-stack-size) / 2 + var(--btr-stack-gap)),
+			#000 calc(var(--btr-stack-size) / 2 + var(--btr-stack-gap) + 0.5px)
+		);
+	}
+
+	/* Square game and item pictures stack like cards. */
+	& > .btr-change-thumb + .btr-change-thumb {
+		mask: linear-gradient(
+			to right,
+			transparent calc(var(--btr-stack-size) - var(--btr-stack-step) + var(--btr-stack-gap)),
+			#000 0
+		);
+	}
+
+	/* Chrome draws a broken image icon until the thumbnail arrives. */
+	& > img:not([src]) {
+		content: url("data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==");
+	}
+
+	.btr-change & {
+		--btr-stack-size: 32px;
+		--btr-stack-step: 12px;
+	}
+}
+
+.btr-burst-stack-small {
+	--btr-stack-size: 20px;
+	--btr-stack-step: 12px;
+	--btr-stack-gap: 1.5px;
+
+	margin-right: -4px;
+}
+
+.btr-burst-rows {
+	margin-left: 25px;
+	padding-left: 8px;
+	border-left: 2px solid var(--btr-stroke-muted);
+
+	.btr-change + & {
+		margin-left: 15px;
+		padding-left: 16px;
+	}
+
+	.btr-panel-list & {
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+		margin-top: 2px;
+	}
+}
+
+.btr-burst-rows[hidden],
+.btr-burst-rows > [hidden] {
+	display: none;
+}
+
 .btr-friendlog-row {
 	display: flex;
 	align-items: center;

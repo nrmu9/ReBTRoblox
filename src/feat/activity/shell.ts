@@ -146,6 +146,17 @@ export const openShell = (options: {
 	}
 
 	const onKey = (ev: KeyboardEvent) => {
+		const search = ev.target instanceof HTMLInputElement && ev.target.type === "search" ? ev.target : null
+
+		// A search with text clears first, then the next Escape closes.
+		if (ev.key === "Escape" && search?.value && root.contains(search)) {
+			ev.preventDefault()
+			ev.stopPropagation()
+			search.value = ""
+			search.dispatchEvent(new Event("input", { bubbles: true }))
+			return
+		}
+
 		// Handled already when it closed an open dropdown.
 		if (ev.key === "Escape" && stack.at(-1)?.root === root && !ev.defaultPrevented) {
 			ev.stopPropagation()
