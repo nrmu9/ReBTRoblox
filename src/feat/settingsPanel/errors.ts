@@ -1,13 +1,22 @@
 import { html } from "@/core/html"
-import { bugReportUrl, clearErrorLog, errorReport, readErrorLog, type ErrorEntry } from "@/feat/errorLog"
+import {
+	bugReportUrl,
+	clearErrorLog,
+	errorReport,
+	groupErrors,
+	readErrorLog,
+	stackFunction,
+	type ErrorEntry,
+	type ErrorGroup,
+} from "@/feat/errorLog"
 import type { SettingsModalState } from "@/feat/settingsPanel/state"
 
-// The Recent Errors card on the Experiments page: what went wrong lately, newest
-// first, with a way to copy it all for a bug report.
+// The Recent Errors card on the Experiments page: each thing that went wrong,
+// once, newest first, with a way to copy it all for a bug report.
 
 const SHOWN = 10
 
-const entryRow = (entry: ErrorEntry) => {
+const entryRow = (entry: ErrorGroup) => {
 	const row = html`<li class="btr-error-log-entry">
 		<div class="btr-error-log-head">
 			<span class="btr-error-log-where"></span>
@@ -16,9 +25,14 @@ const entryRow = (entry: ErrorEntry) => {
 		<div class="btr-error-log-message"></div>
 	</li>`
 
-	row.$req(".btr-error-log-where").textContent = entry.page ? `${entry.where} · ${entry.page}` : entry.where
+	// Where it ran, the function it came from and the page, whichever are known.
+	row.$req(".btr-error-log-where").textContent = [entry.where, stackFunction(entry.stack), entry.page]
+		.filter(Boolean)
+		.join(" · ")
 	row.$req(".btr-error-log-when").textContent =
-		new Date(entry.at).$since() + (entry.count > 1 ? ` · ${entry.count} times` : "")
+		entry.count > 1
+			? `${entry.count} times, last ${new Date(entry.at).$since()}`
+			: new Date(entry.at).$since()
 	row.$req(".btr-error-log-message").textContent = entry.message
 
 	return row
@@ -45,7 +59,7 @@ export const setupErrorLog = (modal: SettingsModalState) => {
 		summary.textContent = total ? `${total} error${total === 1 ? "" : "s"} lately` : "No errors"
 		copy.disabled = clear.disabled = !log.length
 
-		list.replaceChildren(...log.toReversed().slice(0, SHOWN).map(entryRow))
+		list.replaceChildren(...groupErrors(log).slice(0, SHOWN).map(entryRow))
 		list.hidden = !log.length
 	}
 

@@ -1,6 +1,15 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { browserName, bugReportUrl, cleanStack, errorReport, type ErrorEntry } from "@/feat/errorLog"
+import {
+	browserName,
+	bugReportUrl,
+	cleanStack,
+	errorKey,
+	errorReport,
+	groupErrors,
+	stackFunction,
+	type ErrorEntry,
+} from "@/feat/errorLog"
 
 test("stacks lose the extension's id, which is unique to each install", () => {
 	const stack = [
@@ -42,9 +51,51 @@ test("a report lists the newest first, with where, how often and the stack", () 
 
 	assert.ok(report.startsWith("ReBTRoblox "))
 	assert.ok(report.indexOf("Error: new") < report.indexOf("Error: old"), "newest first")
-	assert.ok(report.includes("[background] ×3"))
-	assert.ok(report.includes("[content] /home"))
+	assert.ok(report.includes("[background] · ×3, 2026-10-23 11:00 · 4.5.0"))
+	assert.ok(report.includes("[content] /home · 2026-10-23 10:00 · 4.5.0"))
 	assert.ok(report.includes("ext/js/background.js:1:1"))
+})
+
+// From a real report: the same failure on different days and versions, its line
+// numbers moved by each release.
+const disconnected = (at: number, line: string, version: string, count = 2): ErrorEntry => ({
+	at,
+	where: "background",
+	message: "Error: Attempt to postMessage on disconnected port",
+	stack: `r@ext/js/background.js:1:3012\ngetServerAddress@ext/js/background.js:${line}`,
+	count,
+	version,
+})
+
+test("the same error on different days and versions is one entry", () => {
+	const log = [
+		disconnected(Date.UTC(2026, 9, 23, 16, 50), "3:55012", "4.6.0"),
+		disconnected(Date.UTC(2026, 10, 17, 13, 2), "1:61692", "4.7.1"),
+		disconnected(Date.UTC(2026, 10, 24, 7, 24), "1:61692", "4.7.3"),
+		{
+			...disconnected(Date.UTC(2026, 10, 10, 15, 35), "1:62380", "4.7.0", 1),
+			stack: "r@ext/js/background.js:1:3012\nrequestBlogFeed/</<@ext/js/background.js:1:62380",
+		},
+	]
+	const groups = groupErrors(log)
+
+	assert.equal(groups.length, 2, "the blog feed one went through other code, so it stays apart")
+	assert.equal(groups[0].count, 6)
+	assert.equal(groups[0].first, Date.UTC(2026, 9, 23, 16, 50))
+	assert.equal(groups[0].at, Date.UTC(2026, 10, 24, 7, 24))
+	assert.deepEqual(groups[0].versions, ["4.6.0", "4.7.1", "4.7.3"])
+	assert.ok(groups[0].stack?.includes("1:61692"), "the newest stack is kept")
+
+	const report = errorReport(log)
+	assert.equal(report.split("Attempt to postMessage").length - 1, 2)
+	assert.ok(report.includes("×6, 2026-10-23 16:50 to 2026-11-24 07:24 · 4.6.0, 4.7.1, 4.7.3"))
+})
+
+test("errors differing in where or message stay apart", () => {
+	const base = disconnected(1, "1:1", "4.7.4")
+	assert.ok(errorKey(base) !== errorKey({ ...base, where: "content" }))
+	assert.ok(errorKey(base) !== errorKey({ ...base, message: "Error: other" }))
+	assert.equal(errorKey(base), errorKey({ ...base, stack: base.stack!.replace("1:1", "9:99") }))
 })
 
 test("a bug report names the browser and its major version", () => {
@@ -75,4 +126,21 @@ test("the bug report link fills in the version and browser, and nothing from the
 	assert.equal(url.searchParams.get("version"), "4.5.0")
 	assert.equal(url.searchParams.get("browser"), "Firefox 150")
 	assert.deepEqual([...url.searchParams.keys()].toSorted(), ["browser", "template", "version"])
+})
+
+test("the function an error came from is named, skipping minified ones", () => {
+	assert.equal(
+		stackFunction("r@ext/js/background.js:1:3012\ngetServerAddress@ext/js/background.js:1:61692"),
+		"getServerAddress",
+	)
+	assert.equal(
+		stackFunction("r@ext/js/background.js:1:3012\nrequestBlogFeed/</<@ext/js/background.js:1:62380"),
+		"requestBlogFeed",
+	)
+	assert.equal(
+		stackFunction("Error: x\n    at Object.loadModel (chrome-extension://id/js/a.js:1:2)"),
+		"loadModel",
+	)
+	assert.equal(stackFunction("e@ext/a.js:1:1\nt@ext/a.js:2:2"), null)
+	assert.equal(stackFunction(undefined), null)
 })

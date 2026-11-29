@@ -18,13 +18,19 @@ export interface ErrorEntry {
 	page?: string
 	/** How many times it happened, as repeats are kept as one. */
 	count: number
+	/** When it first happened, for one that happened more than once. */
+	first?: number
 	version: string
+}
+
+/** One error with every time it happened, and the versions it happened in, oldest first. */
+export interface ErrorGroup extends ErrorEntry {
+	first: number
+	versions: string[]
 }
 
 const KEY = "errorLog"
 const LIMIT = 50
-// The same error again within this long only adds to its count.
-const REPEAT_WINDOW = 10 * 60e3
 
 // Through callbacks: Firefox's chrome namespace under MV2 returns no promises.
 const load = () =>
@@ -64,6 +70,67 @@ const describe = (value: unknown): { message: string; stack?: string } => {
 	}
 }
 
+/**
+ * What makes two errors the same one: where it happened, its message, and the
+ * functions it went through. Line numbers are left out, as every release moves
+ * them, and so is the page, as the same failure happens on many.
+ */
+export const errorKey = (entry: Pick<ErrorEntry, "where" | "message" | "stack">) =>
+	[entry.where, entry.message, (entry.stack ?? "").replace(/:\d+:\d+/g, "").replace(/\s+/g, " ")].join("|")
+
+/**
+ * The first function in a stack with a real name, which tells apart the same
+ * message from different places. Minified one and two letter names say
+ * nothing, so they are skipped.
+ */
+export const stackFunction = (stack: string | undefined): string | null => {
+	for (const line of (stack ?? "").split("\n")) {
+		// Firefox writes name@file, Chrome "at name (file)".
+		const name = /^\s*at\s+([^\s(]+)\s+\(/.exec(line)?.[1] ?? /^([^@\s]+)@/.exec(line)?.[1]
+		const clean = name?.replace(/[/<]+$/, "").replace(/^.*[./]/, "")
+
+		if (clean && clean.length > 2 && clean !== "async" && clean !== "anonymous") {
+			return clean
+		}
+	}
+
+	return null
+}
+
+/** Each error once, with how often, the first and last time, and its versions. Newest first. */
+export const groupErrors = (log: ErrorEntry[]): ErrorGroup[] => {
+	const groups = new Map<string, ErrorGroup>()
+
+	for (const entry of log.toSorted((a, b) => a.at - b.at)) {
+		const key = errorKey(entry)
+		const group = groups.get(key)
+
+		if (!group) {
+			groups.set(key, { ...entry, first: entry.first ?? entry.at, versions: [entry.version] })
+			continue
+		}
+
+		// The newest occurrence says where and in which version it last happened.
+		group.count += entry.count
+		group.first = Math.min(group.first, entry.first ?? entry.at)
+		group.at = entry.at
+		group.version = entry.version
+		if (entry.page) {
+			group.page = entry.page
+		}
+
+		if (entry.stack) {
+			group.stack = entry.stack
+		}
+
+		if (!group.versions.includes(entry.version)) {
+			group.versions.push(entry.version)
+		}
+	}
+
+	return [...groups.values()].toSorted((a, b) => b.at - a.at)
+}
+
 // The background keeps the log, one write at a time.
 let writing: Promise<void> = Promise.resolve()
 
@@ -71,18 +138,17 @@ const record = (entry: Omit<ErrorEntry, "count" | "version">) => {
 	writing = writing
 		.then(async () => {
 			const log = await load()
-			const same = log.find(
-				(other) =>
-					other.message === entry.message &&
-					other.where === entry.where &&
-					entry.at - other.at < REPEAT_WINDOW,
-			)
+			const version = chrome.runtime.getManifest().version
+			const key = errorKey(entry)
+			const index = log.findIndex((other) => errorKey(other) === key)
 
-			if (same) {
-				same.count++
-				same.at = entry.at
+			// A repeat, however long after the last one, only adds to the count and
+			// moves to the end, so the log keeps one entry per error.
+			if (index !== -1) {
+				const [same] = log.splice(index, 1)
+				log.push({ ...same, ...entry, count: same.count + 1, first: same.first ?? same.at, version })
 			} else {
-				log.push({ ...entry, count: 1, version: chrome.runtime.getManifest().version })
+				log.push({ ...entry, count: 1, version })
 			}
 
 			await save(log.slice(-LIMIT))
@@ -188,22 +254,33 @@ export const readErrorLog = (): Promise<ErrorEntry[]> => load()
 
 export const clearErrorLog = () => backgroundScript.send("errorLogClear")
 
-/** The log as text for a bug report: version, browser, then each error, newest first. */
+const minute = (at: number) => new Date(at).toISOString().slice(0, 16).replace("T", " ")
+
+/**
+ * The log as text for a bug report: version and browser, then each error once,
+ * newest first, with how often and when it happened, and in which versions.
+ */
 export const errorReport = (log: ErrorEntry[]) =>
 	[
 		`ReBTRoblox ${chrome.runtime.getManifest().version} · ${navigator.userAgent}`,
 		"",
-		...log
-			.toReversed()
-			.map((entry) =>
+		...groupErrors(log).map((group) =>
+			[
 				[
-					`${new Date(entry.at).toISOString()} [${entry.where}]${entry.page ? ` ${entry.page}` : ""}${entry.count > 1 ? ` ×${entry.count}` : ""}`,
-					entry.message,
-					entry.stack ?? "",
-				]
-					.filter(Boolean)
-					.join("\n"),
-			),
+					`[${group.where}]${group.page ? ` ${group.page}` : ""}`,
+					group.count === 1
+						? minute(group.at)
+						: group.first === group.at
+							? `×${group.count}, ${minute(group.at)}`
+							: `×${group.count}, ${minute(group.first)} to ${minute(group.at)}`,
+					group.versions.join(", "),
+				].join(" · "),
+				group.message,
+				group.stack ?? "",
+			]
+				.filter(Boolean)
+				.join("\n"),
+		),
 	].join("\n\n")
 
 /** The browser and its major version, as a bug report asks for it. */
