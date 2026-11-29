@@ -1,0 +1,73 @@
+"use strict"
+
+// ReBTRoblox's own panels, opened on a page that has nothing else of ours to wait for.
+
+module.exports = [
+	{
+		name: "settings-panel",
+		async run(t) {
+			await t.open("/home")
+			await t.expectLoaded()
+			await t.dispatch("btr-open-settings", "general")
+			await t.expect([
+				".btr-settings-modal.btr-settings-open",
+				".btr-settings-sidebar .btr-settings-tab",
+				".btr-settings-search",
+				'.btr-settings-page.selected[data-label="General"]',
+			])
+
+			if ((await t.count(".btr-settings-tab")) < 10) {
+				t.fail("the settings panel has fewer tabs than it should")
+			}
+
+			// Switching pages renders each one; the profile page is a large one.
+			await t.click('.btr-settings-tab[data-page="profile"]')
+			await t.expect('.btr-settings-page.selected[data-label="Profile"] input[role="switch"]')
+			// The panel is ours alone, so it should look the same every replay.
+			await t.screenshot("profile-page", { selector: ".btr-settings", diff: 0.01 })
+		},
+	},
+	{
+		name: "activity-panel",
+		async run(t) {
+			await t.open("/transactions")
+			await t.expectLoaded()
+			await t.dispatch("btr-open-settings", "activity")
+			await t.click(".btr-activity-open-panel")
+			await t.expect([
+				".btr-activity-modal .btr-activity",
+				".btr-activity-tabs [data-tab]",
+				".btr-activity-close",
+			])
+
+			if ((await t.count(".btr-activity-tabs [data-tab]")) !== 5) {
+				t.fail("the Activity panel should have 5 tabs")
+			}
+
+			// Every tab renders, with its data or with an empty note, and none fails to load.
+			for (const tab of ["recent", "you", "people", "games", "groups"]) {
+				await t.click(`.btr-activity-tabs [data-tab="${tab}"]`)
+				await t.page.waitForFunction(
+					(tab) => {
+						const panel = document.querySelector(`.btr-activity-panel[data-tab="${tab}"]`)
+						return (
+							panel &&
+							!panel.hidden &&
+							!("loading" in panel.dataset) &&
+							panel.childElementCount > 0
+						)
+					},
+					{ timeout: 10000, signal: t.signal },
+					tab,
+				)
+
+				const failed = await t.page.$(`.btr-activity-panel[data-tab="${tab}"] .btr-activity-more`)
+				if (failed && /Try again/.test(await failed.evaluate((el) => el.textContent))) {
+					t.fail(`the Activity panel's ${tab} tab could not load`)
+				}
+			}
+
+			await t.screenshot("panel")
+		},
+	},
+]

@@ -3,6 +3,10 @@ dist/
 dist-chrome/
 artifacts/
 
+# Browser test recordings hold a real account's pages, so they stay on the machine that made them.
+test/e2e/.recordings/
+test/e2e/.output/
+
 # Local only notes and credentials, never committed.
 .env
 .env.*
