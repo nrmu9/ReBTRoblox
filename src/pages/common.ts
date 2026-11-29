@@ -10,6 +10,8 @@ import { loadOptionalFeature, type Feature } from "@/feat/loadFeature"
 import { isNewShell } from "@/core/hydration"
 import { Navigation } from "@/feat/navigation"
 import { RobuxToCash } from "@/feat/robuxToCash"
+import { initRobuxAfterPurchase } from "@/feat/robux/afterPurchase"
+import { initSendRobuxSheet } from "@/feat/robux/sendRobux"
 import { recordPresences } from "@/feat/activity/presence"
 import { onRobloxResponse } from "@/feat/robloxResponses"
 import { recordExperimentPage } from "@/feat/experimentHints"
@@ -1337,6 +1339,21 @@ pageInit.www = () => {
 			console.error(ex)
 		}
 	}
+
+	// Roblox's purchase dialogs and its Send Robux list can open on any page.
+	void loggedInUserPromise.then((userId) => {
+		if (userId <= 0) {
+			return
+		}
+
+		if (SETTINGS.get("catalog.robuxAfterPurchase")) {
+			initRobuxAfterPurchase(userId)
+		}
+
+		if (SETTINGS.get("general.sendRobux")) {
+			initSendRobuxSheet(userId)
+		}
+	})
 
 	// Registered even when the setting is off, so turning it on needs no reload.
 	injectScript.call("voiceStatus")

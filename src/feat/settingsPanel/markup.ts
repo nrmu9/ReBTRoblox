@@ -117,6 +117,17 @@ export const settingsMarkup = () =>
 							path="rateLimitNotice"
 							desc="Shows a small notice in the corner while Roblox is rate limiting ReBTRoblox"
 						></toggle>
+						<toggle
+							label="Send Robux"
+							path="sendRobux"
+							desc="With Roblox Plus, sends Robux right here on the website: pick Send Robux in the ... menu on someone's profile, or use the Send button on the Buy Robux page. It shows your limits and asks you to confirm the amount and person first"
+						></toggle>
+						<toggle
+							label="Keep the Open In App Button"
+							path="sendRobuxOpenInApp"
+							require="sendRobux"
+							desc="Keeps Roblox's own profile menu entry that sends Robux in the Roblox app"
+						></toggle>
 
 						<heading>Chat</heading>
 						<toggle
@@ -835,6 +846,12 @@ export const settingsMarkup = () =>
 							label="Show Owned Items"
 							path="showOwnedAssets"
 							desc="Marks items you already own"
+						></toggle>
+						<toggle
+							label="Robux After Purchase"
+							path="robuxAfterPurchase"
+							require="true"
+							desc="Shows what your balance will be after buying, in Roblox's purchase dialog for items, bundles and game passes"
 						></toggle>
 					</page>
 

@@ -281,6 +281,8 @@ export interface PageEvents {
 	devRateLimit: [seconds: number]
 	/** Accurate Continue: your recently visited games, newest visit first. */
 	continueOrder: [games: RecentGame[]]
+	/** What Roblox answered a transfer request, its data as JSON. */
+	robuxPostAnswer: [requestId: string, status: number, json: string]
 }
 
 /** A page event's arguments as the content script gets them: anything, to be checked. */

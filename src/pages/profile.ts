@@ -6,6 +6,7 @@ import { isId, isRecord } from "@/core/pageInput"
 import { initInstantJoin } from "@/feat/instantJoin"
 import { initProfileExtras } from "@/feat/profile/extras"
 import { showProfileHiddenGames } from "@/feat/hiddenGames/pages"
+import { initSendRobuxProfile } from "@/feat/robux/sendRobux"
 import { pageInit } from "@/core/page"
 import { delay, ready } from "@/core/util"
 import { btrLocalStorage } from "@/core/storage"
@@ -282,6 +283,25 @@ pageInit.profile = () => {
 		})
 
 		onPageReset(() => hiddenGames?.abort())
+	}
+
+	// Roblox's own ... menu, so it doesn't depend on the profile layout either.
+	if (SETTINGS.get("general.sendRobux")) {
+		let sendRobux: AbortController | null = null
+
+		onPageLoad((userIdString: string) => {
+			const userId = Number(userIdString)
+			sendRobux?.abort()
+			const { signal } = (sendRobux = new AbortController())
+
+			void loggedInUserPromise.then((own) => {
+				if (isId(userId) && isId(own) && own !== userId && !signal.aborted) {
+					initSendRobuxProfile(own, userId, signal)
+				}
+			})
+		})
+
+		onPageReset(() => sendRobux?.abort())
 	}
 
 	if (!SETTINGS.get("profile.enabled")) {

@@ -1,0 +1,236 @@
+import { test } from "node:test"
+import assert from "node:assert/strict"
+import { formatRobux, parseRobux, pickPrice } from "@/feat/robux/amounts"
+import {
+	allowance,
+	amountProblem,
+	askParentsToSend,
+	fetchPost,
+	INITIATE_URL,
+	isTransferPostUrl,
+	PARENT_REQUEST_URL,
+	parseLimits,
+	processUrl,
+	sendRobuxTransfer,
+	sentAmounts,
+} from "@/feat/robux/transfer"
+
+test("Robux amounts are read in any digit grouping", () => {
+	assert.equal(parseRobux("20"), 20)
+	assert.equal(parseRobux(" 1,234 "), 1234)
+	assert.equal(parseRobux("1.234.567"), 1234567)
+	assert.equal(parseRobux("1 234"), 1234)
+	assert.equal(parseRobux("1.2K"), null)
+	assert.equal(parseRobux("Free"), null)
+	assert.equal(parseRobux("12,34"), null)
+	assert.equal(parseRobux(""), null)
+})
+
+test("The price is the last amount that isn't crossed out", () => {
+	assert.equal(pickPrice([{ robux: 20, struck: false }]), 20)
+	assert.equal(
+		pickPrice([
+			{ robux: 100, struck: true },
+			{ robux: 90, struck: false },
+		]),
+		90,
+	)
+	assert.equal(pickPrice([{ robux: 100, struck: true }]), null)
+	assert.equal(pickPrice([]), null)
+})
+
+test("Amounts below zero keep their separators", () => {
+	assert.equal(formatRobux(-1234), "-1,234")
+	assert.equal(formatRobux(1234), "1,234")
+	assert.equal(formatRobux(0), "0")
+})
+
+const ME = 10
+const DAY = 24 * 60 * 60e3
+const NOW = Date.parse("2026-11-29T12:00:00Z")
+
+const transfer = (id: string, role: string, amount: number, ago: number, sender = ME) => ({
+	transactionType: "CurrencyTransfer",
+	created: new Date(NOW - ago).toISOString(),
+	details: { transferRequestId: id, transferRole: role, senderTargetId: String(sender) },
+	currency: { amount, type: "Robux" },
+})
+
+test("Sent Robux are counted per day and month, refunds taken off", () => {
+	const sent = sentAmounts(
+		[
+			transfer("1", "Sender", -100, DAY / 2),
+			transfer("2", "Sender", -50, 2 * DAY),
+			transfer("3", "Sender", -40, 10 * DAY),
+			transfer("3", "SenderRefund", 40, 9 * DAY),
+			transfer("4", "Sender", -500, 31 * DAY),
+			transfer("5", "Receiver", 100, DAY / 4, 99),
+			transfer("6", "Sender", -30, DAY / 3, 99),
+			{ broken: true },
+		],
+		ME,
+		NOW,
+	)
+
+	assert.deepEqual(sent, { day: 100, month: 150 })
+})
+
+test("Limits come from Roblox's answer, and the smallest one wins", () => {
+	const limits = parseLimits({
+		perTransferLimit: 500,
+		dailyLimit: 500,
+		monthlyLimit: 1000,
+		isParentBound: false,
+	})!
+
+	assert.deepEqual(limits, { perTransfer: 500, daily: 500, monthly: 1000, parentBound: false })
+	assert.equal(parseLimits({ perTransferLimit: 500 }), null)
+
+	assert.deepEqual(allowance(limits, { day: 0, month: 0 }, 40), { max: 40, reason: "balance" })
+	assert.deepEqual(allowance(limits, { day: 450, month: 450 }, 9000), { max: 50, reason: "daily" })
+	assert.deepEqual(allowance(limits, { day: 0, month: 900 }, 9000), { max: 100, reason: "monthly" })
+	assert.deepEqual(allowance(limits, { day: 0, month: 0 }, 9000), { max: 500, reason: "perTransfer" })
+	assert.deepEqual(allowance(limits, { day: 600, month: 0 }, 9000), { max: 0, reason: "daily" })
+})
+
+test("Amounts are checked before they can be sent", () => {
+	const allowed = { max: 300, reason: "daily" } as const
+
+	assert.equal(amountProblem(100, allowed), null)
+	assert.equal(amountProblem(300, allowed), null)
+	assert.ok(/10 Robux or more/.test(amountProblem(5, allowed) ?? ""))
+	assert.ok(/300 more Robux today/.test(amountProblem(301, allowed) ?? ""))
+	assert.ok(/whole number/.test(amountProblem(null, allowed) ?? ""))
+	assert.ok(/don't have that many/.test(amountProblem(50, { max: 40, reason: "balance" }) ?? ""))
+})
+
+test("The page side only posts to transfer addresses", () => {
+	assert.ok(isTransferPostUrl(INITIATE_URL))
+	assert.ok(isTransferPostUrl(PARENT_REQUEST_URL))
+	assert.ok(isTransferPostUrl(processUrl("RXT-123")))
+	assert.ok(isTransferPostUrl(processUrl("123")))
+	assert.ok(!isTransferPostUrl(processUrl("123/../../x")))
+	assert.ok(!isTransferPostUrl("https://economy.roblox.com/v1/purchases/products/1"))
+	assert.ok(!isTransferPostUrl(`${INITIATE_URL}?x=1`))
+})
+
+interface Call {
+	url: string
+	body: any
+	token: string | null
+}
+
+/** A fetch that answers from a script, one answer per call, and keeps what it was sent. */
+const fakeFetch = (answers: Array<{ status: number; body?: unknown; csrf?: string } | "network">) => {
+	const calls: Call[] = []
+
+	const fetchImpl = (async (url: string, init: RequestInit) => {
+		const headers = init.headers as Record<string, string>
+		calls.push({ url, body: JSON.parse(String(init.body)), token: headers["X-CSRF-TOKEN"] ?? null })
+
+		const answer = answers.shift()
+		if (!answer) {
+			throw new Error(`unexpected request to ${url}`)
+		}
+
+		if (answer === "network") {
+			throw new TypeError("Failed to fetch")
+		}
+
+		return new Response(answer.body === undefined ? "" : JSON.stringify(answer.body), {
+			status: answer.status,
+			headers: answer.csrf ? { "x-csrf-token": answer.csrf } : {},
+		})
+	}) as typeof fetch
+
+	return { calls, post: fetchPost(fetchImpl, () => "old-token") }
+}
+
+test("A transfer starts, then sends the amount on the id Roblox gave", async () => {
+	const { calls, post } = fakeFetch([
+		{ status: 200, body: { transferRequestId: "RXT-777", userRelationshipDetail: {} } },
+		{ status: 200, body: {} },
+	])
+
+	const result = await sendRobuxTransfer(156, 25, post)
+
+	assert.deepEqual(result, { kind: "sent", transferId: "777" })
+	assert.equal(calls.length, 2)
+	assert.equal(calls[0].url, INITIATE_URL)
+	assert.deepEqual(calls[0].body, { transferOrigin: 1, recipientId: 156 })
+	assert.equal(calls[1].url, processUrl("RXT-777"))
+	assert.deepEqual(calls[1].body, { robuxAmount: 25 })
+})
+
+test("A changed CSRF token is picked up and the request tried once more", async () => {
+	const { calls, post } = fakeFetch([
+		{ status: 403, csrf: "new-token" },
+		{ status: 200, body: { transferRequestId: "RXT-1" } },
+		{ status: 200, body: {} },
+	])
+
+	assert.equal((await sendRobuxTransfer(156, 10, post)).kind, "sent")
+	assert.deepEqual(
+		calls.map((call) => call.token),
+		["old-token", "new-token", "new-token"],
+	)
+})
+
+test("Nothing is sent when the transfer can't start or the amount is wrong", async () => {
+	const refused = fakeFetch([{ status: 400, body: { errors: [{ message: "Recipient not eligible" }] } }])
+	const result = await sendRobuxTransfer(156, 25, refused.post)
+
+	assert.deepEqual(result, { kind: "failed", message: "Recipient not eligible", unsure: false })
+	assert.equal(refused.calls.length, 1)
+
+	const none = fakeFetch([])
+	assert.equal((await sendRobuxTransfer(156, 9, none.post)).kind, "failed")
+	assert.equal((await sendRobuxTransfer(156, 10.5, none.post)).kind, "failed")
+	assert.equal((await sendRobuxTransfer(0, 25, none.post)).kind, "failed")
+	assert.equal(none.calls.length, 0)
+})
+
+test("A supervised account is sent to ask a parent", async () => {
+	const { calls, post } = fakeFetch([
+		{ status: 200, body: { transferRequestId: "RXT-42" } },
+		{ status: 403, body: { ampRecourseActions: ["ParentConsentRecourse"] } },
+		{ status: 200, body: {} },
+	])
+
+	const result = await sendRobuxTransfer(156, 30, post)
+	assert.deepEqual(result, { kind: "parentConsent", transferId: "42" })
+
+	assert.equal(
+		await askParentsToSend(result.kind === "parentConsent" ? result.transferId : "", 30, post),
+		true,
+	)
+	assert.equal(calls[2].url, PARENT_REQUEST_URL)
+	assert.deepEqual(calls[2].body, {
+		requestType: "SendTransfer",
+		requestDetails: { transferType: "Robux", transferId: "42", robuxTransferAmount: 30 },
+	})
+})
+
+test("A send with no answer says it may have gone through", async () => {
+	const { post } = fakeFetch([{ status: 200, body: { transferRequestId: "RXT-5" } }, "network"])
+	const result = await sendRobuxTransfer(156, 30, post)
+
+	assert.equal(result.kind, "failed")
+	assert.equal(result.kind === "failed" && result.unsure, true)
+})
+
+test("Roblox's reason for refusing a send is shown", async () => {
+	const { post } = fakeFetch([
+		{ status: 200, body: { transferRequestId: "RXT-5" } },
+		{
+			status: 400,
+			body: { failureReason: "DailyLimitExceeded", errorMessage: "You've reached your daily limit." },
+		},
+	])
+
+	assert.deepEqual(await sendRobuxTransfer(156, 30, post), {
+		kind: "failed",
+		message: "You've reached your daily limit.",
+		unsure: false,
+	})
+})

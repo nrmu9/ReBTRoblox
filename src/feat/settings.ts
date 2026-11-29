@@ -42,6 +42,9 @@ export const DEFAULT_SETTINGS = {
 		chatSearch: { value: true },
 		fastSearch: { value: true },
 		voiceChatStatus: { value: true },
+		// Only does anything for Roblox Plus subscribers, so it is on for everyone.
+		sendRobux: { value: true },
+		sendRobuxOpenInApp: { value: false },
 
 		robuxToUSDRate: { value: "none", hidden: true },
 		// The amount 1,000 Robux is worth on the Custom rate, in the chosen currency
@@ -104,6 +107,7 @@ export const DEFAULT_SETTINGS = {
 	catalog: {
 		enabled: { value: true },
 		showOwnedAssets: { value: false },
+		robuxAfterPurchase: { value: true },
 	},
 	itemdetails: {
 		enabled: { value: true },

@@ -12,6 +12,7 @@ import { groupsFunctions } from "@/entries/inject/groups"
 import { homeFunctions } from "@/entries/inject/home"
 import { navigationFunctions } from "@/entries/inject/navigation"
 import { profileFunctions } from "@/entries/inject/profile"
+import { robuxFunctions } from "@/entries/inject/robux"
 import { serversFunctions } from "@/entries/inject/servers"
 
 /** What each module's table of page world functions has to be. */
@@ -29,6 +30,7 @@ export const injectedFunctions = {
 	...gameDetailsFunctions,
 	...groupsFunctions,
 	...profileFunctions,
+	...robuxFunctions,
 }
 
 export type InjectedFunctions = typeof injectedFunctions

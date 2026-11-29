@@ -327,6 +327,7 @@ export const commonFunctions = {
 			/^https:\/\/games\.roblox\.com\/v1\/games\?universeIds=/i,
 			/^https:\/\/groups\.roblox\.com\/v1\/groups\/\d+$/i,
 			/^https:\/\/catalog\.roblox\.com\/v1\/favorites\/(?:assets|bundles)\/\d+\/count$/i,
+			/^https:\/\/economy\.roblox\.com\/v1\/users\/\d+\/currency(?:\?|$)/i,
 		]
 
 		const kept: Array<[string, any]> = []
