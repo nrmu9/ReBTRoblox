@@ -28,6 +28,9 @@ const OUT = path.join(ROOT, (args.find((arg) => arg.startsWith("--out=")) || "--
 // built apart as modules, which use main's copy of the code they share with it.
 const CLASSIC = ["background", "content", "inject"]
 const ASSETS = ["css", "res"]
+// The oldest browsers the manifests install on, which the code is built for.
+const FIREFOX_MIN = 140
+const CHROME_MIN = 125
 
 // Where the optional features go, under js/.
 const LAZY_DIR = "lazy"
@@ -60,7 +63,7 @@ const TARGETS = {
 			manifest.browser_specific_settings = {
 				gecko: {
 					id: "btroblox@nrmu.eu",
-					strict_min_version: "140.0",
+					strict_min_version: `${FIREFOX_MIN}.0`,
 					data_collection_permissions: { required: ["none"] },
 				},
 				gecko_android: {
@@ -76,9 +79,10 @@ const TARGETS = {
 	chrome: {
 		manifest_version: 3,
 		apply(manifest, shared) {
-			// 116 is where websocket traffic keeps the service worker running, which
-			// the background presence connection relies on.
-			manifest.minimum_chrome_version = "116"
+			// The oldest chrome with everything the extension uses: anchor
+			// positioning (125) on the profile, light-dark() (123) and nesting
+			// (120) in the stylesheets, Promise.withResolvers (119) in the code.
+			manifest.minimum_chrome_version = String(CHROME_MIN)
 			manifest.incognito = "split"
 			manifest.action = { default_title: shared.action_title, default_icon: shared.icons }
 			// Chrome blocks ads through declarativeNetRequest rather than webRequest.
@@ -212,9 +216,9 @@ const writeManifest = () => {
 const shared = {
 	bundle: true,
 	outdir: path.join(OUT, "js"),
-	// Matches strict_min_version above: there is no point emitting syntax for
-	// a firefox the manifest refuses to install on.
-	target: "firefox140",
+	// The oldest browser each manifest installs on: there is no point emitting
+	// syntax for one it refuses.
+	target: target === "chrome" ? `chrome${CHROME_MIN}` : `firefox${FIREFOX_MIN}`,
 	// Dev builds are minified too, with sourcemaps in separate files rather than
 	// inlined. An unminified eager bundle was roughly seven times the size, which
 	// delayed the content script past the point where Roblox has already rendered,
