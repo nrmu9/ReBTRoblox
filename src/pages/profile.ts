@@ -4,6 +4,7 @@ import { expectFound } from "@/core/health"
 import { injectScript } from "@/core/messaging"
 import { isId, isRecord } from "@/core/pageInput"
 import { initInstantJoin } from "@/feat/instantJoin"
+import { initProfileExtras } from "@/feat/profile/extras"
 import { pageInit } from "@/core/page"
 import { delay, ready } from "@/core/util"
 import { btrLocalStorage } from "@/core/storage"
@@ -247,6 +248,23 @@ pageInit.profile = () => {
 
 		onPageReset(() => instantJoin?.abort())
 	}
+
+	// Who they are to you, in Roblox's own header and About, so also without the layout.
+	let extras: AbortController | null = null
+
+	onPageLoad((userIdString: string) => {
+		const userId = Number(userIdString)
+		extras?.abort()
+		const { signal } = (extras = new AbortController())
+
+		void loggedInUserPromise.then((me) => {
+			if (isId(userId) && me > 0 && !signal.aborted) {
+				initProfileExtras(me, userId, signal)
+			}
+		})
+	})
+
+	onPageReset(() => extras?.abort())
 
 	if (!SETTINGS.get("profile.enabled")) {
 		return

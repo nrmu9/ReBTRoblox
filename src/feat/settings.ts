@@ -162,6 +162,11 @@ export const DEFAULT_SETTINGS = {
 		mutualCommunities: { value: true },
 		instantJoin: { value: true },
 		instantJoinDeeplink: { value: true },
+		followsYou: { value: true },
+		mutualFriends: { value: true },
+		friendedFrom: { value: true },
+		ageCheckBadge: { value: true },
+		idVerifiedBadge: { value: true },
 	},
 }
 

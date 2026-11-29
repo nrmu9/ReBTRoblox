@@ -1090,3 +1090,65 @@ body[data-btr-blocked="them"] .user-profile-header .button-container::before {
 	min-width: 0;
 	border: 0;
 }
+
+/* Who someone is to you: Follows you by the username, the friends you share
+   after the counts, and facts such as the age check in About */
+
+.btr-username-row {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	min-width: 0;
+}
+
+.btr-follows-you {
+	flex: none;
+	padding: 2px 6px;
+	white-space: nowrap;
+}
+
+/* Narrowed with the counts beside it when the row runs out of room. */
+.user-profile-header a.btr-mutual-friends {
+	min-width: 0;
+	gap: 6px;
+	text-decoration: none;
+}
+
+.btr-mutual-faces {
+	display: flex;
+	flex: none;
+
+	&:empty {
+		display: none;
+	}
+
+	> img {
+		width: 20px;
+		height: 20px;
+		object-fit: cover;
+		/* A ring the colour of the pill, so the faces read as a stack. */
+		box-shadow: 0 0 0 2px var(--color-shift-300, transparent);
+
+		& + img {
+			margin-left: -6px;
+		}
+	}
+}
+
+/* On a phone the row is too short for faces as well as the number. */
+@media (max-width: 600px) {
+	.btr-mutual-faces {
+		display: none;
+	}
+}
+
+/* The classic header's counts are plain links on its card. */
+.btr-profile-classic-header .btr-mutual-faces > img {
+	box-shadow: 0 0 0 2px var(--color-surface-300, transparent);
+}
+
+.btr-profile-facts {
+	margin: 12px 0 0;
+	padding: 0;
+	list-style: none;
+}

@@ -230,7 +230,7 @@ const removalResult = async (res: Response): Promise<RemovalResult> => {
 	}
 }
 
-const xsrfFetch = (url: string, init: XsrfInit = {}) => {
+export const xsrfFetch = (url: string, init: XsrfInit = {}) => {
 	init = { ...init }
 
 	const usingXsrf = init.xsrf

@@ -1,0 +1,18 @@
+/* The Mutuals tab on someone else's friends page. The page's own tabs share
+   the row evenly; with this one they are a quarter each. */
+
+#friends-web-app .nav-tabs:has(> .btr-mutuals-tab) > li.rbx-tab {
+	width: 25%;
+	min-width: 25%;
+}
+
+/* Its pane only shows while it is open, and theirs only while it isn't. The
+   panes are react's, so they are hidden from here rather than changed. */
+.rbx-tab-content > .btr-mutuals-pane,
+.btr-mutuals-active .rbx-tab-content > .tab-pane:not(.btr-mutuals-pane) {
+	display: none;
+}
+
+.btr-mutuals-active .rbx-tab-content > .btr-mutuals-pane {
+	display: block;
+}

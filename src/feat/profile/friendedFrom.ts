@@ -1,0 +1,79 @@
+import { watch } from "@/core/hook"
+import { html } from "@/core/html"
+import type { ProfileFact } from "@/feat/profile/profileFacts"
+import { getFriendInsights, getOwnFriendIds } from "@/feat/profile/social"
+import { friendOrigin, type FriendInsight } from "@/feat/profile/socialFacts"
+
+/** Cards that turn up together are asked about together, one request a page. */
+const GATHER_FOR = 50
+
+const sinceTitle = (insight: FriendInsight) =>
+	insight.since ? `Friends since ${new Date(insight.since).$format("MMM D, YYYY")}` : ""
+
+/** Where you became friends with someone, as a fact for their About. Null unless you're friends. */
+export const friendedFromFact = async (me: number, userId: number): Promise<ProfileFact | null> => {
+	// Only a friend has anything to say, so nobody else is asked about.
+	if (!(await getOwnFriendIds(me))?.includes(userId)) {
+		return null
+	}
+
+	const insight = await getFriendInsights([userId]).get(userId)
+	const origin = friendOrigin(insight?.origin ?? null)
+
+	return insight && origin ? { icon: origin.icon, text: origin.text, title: sinceTitle(insight) } : null
+}
+
+/**
+ * Adds where you became friends to each of your friends' cards on your
+ * friends page.
+ */
+export const initFriendedFromCards = async (me: number): Promise<void> => {
+	const friends = new Set(await getOwnFriendIds(me))
+
+	if (!friends.size) {
+		return
+	}
+
+	let waiting = new Map<number, Element>()
+	let timer: ReturnType<typeof setTimeout> | undefined
+
+	const label = async (cards: Map<number, Element>) => {
+		const insights = getFriendInsights([...cards.keys()])
+
+		for (const [userId, card] of cards) {
+			const insight = await insights.get(userId)
+			const origin = friendOrigin(insight?.origin ?? null)
+			const caption = card.querySelector(".avatar-card-caption > span")
+
+			if (!insight || !origin || !caption || caption.querySelector(".btr-friended-from")) {
+				continue
+			}
+
+			caption.append(
+				html`<div
+					class="avatar-card-label text-overflow btr-friended-from"
+					title="${sinceTitle(insight)}"
+				>
+					${origin.text}
+				</div>`,
+			)
+		}
+	}
+
+	// Each card is its friend's: Roblox gives it their id.
+	watch("#friends-web-app li.avatar-card", (card) => {
+		const userId = Number(card.id)
+
+		if (!friends.has(userId)) {
+			return
+		}
+
+		waiting.set(userId, card)
+		clearTimeout(timer)
+		timer = setTimeout(() => {
+			const cards = waiting
+			waiting = new Map()
+			void label(cards)
+		}, GATHER_FOR)
+	})
+}

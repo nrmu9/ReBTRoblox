@@ -56,7 +56,8 @@
 	},
 	"friends": {
 		"matches": ["^/users/(\\d+)/friends", "^/users/friends"],
-		"css": []
+		"paths": ["/users/*/friends*", "/users/friends*"],
+		"css": ["friends.css"]
 	},
 	"profile": {
 		"matches": ["^/users/(\\d+)/profile"],

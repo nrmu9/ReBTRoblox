@@ -294,6 +294,36 @@ export const settingsMarkup = () =>
 							desc="Opens Roblox with a link straight to their server. Off, it joins through Roblox's own launcher instead"
 						></toggle>
 						<toggle
+							label="Follows You"
+							path="followsYou"
+							require="true"
+							desc="Shows Follows you beside the username of someone who follows you"
+						></toggle>
+						<toggle
+							label="Mutual Friends"
+							path="mutualFriends"
+							require="true"
+							desc="Shows how many friends you share with someone after their follower counts. Click it to see them in a Mutuals tab on their friends page"
+						></toggle>
+						<toggle
+							label="Friended From"
+							path="friendedFrom"
+							require="true"
+							desc="Shows where you became friends with someone, such as in an experience or from search, in their About and on your friends page"
+						></toggle>
+						<toggle
+							label="Age Check"
+							path="ageCheckBadge"
+							require="true"
+							desc="Shows in About whether someone completed Roblox's age check"
+						></toggle>
+						<toggle
+							label="ID Verification"
+							path="idVerifiedBadge"
+							require="true"
+							desc="Shows in About whether someone verified their identity with an ID, when Roblox has a record of it"
+						></toggle>
+						<toggle
 							label="Full Friends Warning"
 							path="fullFriends"
 							desc="Turns the friend count red when someone hits Roblox's limit of 1,000 friends"
