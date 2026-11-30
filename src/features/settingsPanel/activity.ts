@@ -41,7 +41,7 @@ export const activityRows = {
 
 	checkSpeed: () => [
 		html`<p class="btr-exp-intro">
-			How often ReBTRoblox checks on the people, games and communities below. Faster notices changes
+			How often ReBTRoblox checks on the people, games and communities below. Faster spots changes
 			sooner but asks Roblox more often. Each one can also have its own speed.
 		</p>`,
 		html`<div

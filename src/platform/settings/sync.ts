@@ -254,10 +254,11 @@ export const startSettingsSync = (): void => {
 	}
 
 	chrome.storage.onChanged.addListener((changes, areaName) => {
+		// Either can wake the worker before its settings are read.
 		if (areaName === "local" && changes[LOCAL_KEY]) {
-			schedulePush()
+			SETTINGS.load(schedulePush)
 		} else if (areaName === "sync" && changes[HEADER]) {
-			void pull()
+			SETTINGS.load(() => void pull())
 		}
 	})
 

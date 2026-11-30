@@ -154,7 +154,11 @@ export const addHomeSections = (modal: OpenSettingsModal, { nextId }: Rows) => {
 		const inputId = nextId()
 		const elem = makeRow(
 			`Show ${sectionLabel(key)}`,
-			section.example && key !== "friends" ? `Like "${section.example}"` : null,
+			key === "friends"
+				? "Shows the row of friends at the top of Home"
+				: section.example
+					? `Like "${section.example}"`
+					: null,
 			inputId,
 		)
 		const { wrap, input } = makeSwitch(inputId)

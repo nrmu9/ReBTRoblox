@@ -4,6 +4,7 @@ export const navigationSettings = defineSettings("navigation", {
 	enabled: toggle({
 		default: true,
 		label: "Customize navigation",
+		desc: "Uses your order and hidden items below for the top bar and sidebar",
 		panel: { page: "navigation", master: true },
 	}),
 	noHamburger: toggle({

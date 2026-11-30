@@ -416,7 +416,7 @@ test("Insights keep to the range picked", () => {
 		assert.deepEqual(insights.years, [2024, 2025, 2026])
 		assert.equal(insights.highlights.spent.robux, 20)
 		assert.equal(insights.received.robux, 5)
-		assert.equal(insights.first?.name, "Old")
+		assert.equal(insights.first?.robux, 20)
 		assert.equal(insights.sales, 1)
 		assert.equal(insights.sold[0]?.name, "Pass")
 		assert.equal(insights.months.length, 11)

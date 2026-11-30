@@ -605,6 +605,8 @@ export interface RankEntry {
 	/** Beside the name, such as how many times it was bought. */
 	note: Node | string
 	value: number
+	/** The bar's length, when the list is ranked by something other than the value. */
+	bar?: number
 	icon?: HTMLImageElement
 }
 
@@ -614,7 +616,8 @@ export const rankList = (
 	color: SeriesColor,
 	amount: (value: number) => Node,
 ): HTMLElement => {
-	const max = Math.max(1, ...entries.map((entry) => entry.value))
+	const barOf = (entry: RankEntry) => entry.bar ?? entry.value
+	const max = Math.max(1, ...entries.map(barOf))
 	const list = html`<ol class="btr-rank"></ol>`
 
 	for (const entry of entries) {
@@ -644,7 +647,7 @@ export const rankList = (
 
 		const bar = item.querySelector<HTMLElement>(".btr-rank-bar")!
 		bar.dataset["color"] = color
-		bar.style.width = `${Math.max(1, (entry.value / max) * 100)}%`
+		bar.style.width = `${Math.max(1, (barOf(entry) / max) * 100)}%`
 		list.append(item)
 	}
 

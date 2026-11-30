@@ -4,6 +4,7 @@ export const itemDetailSettings = defineSettings("itemdetails", {
 	enabled: toggle({
 		default: true,
 		label: "Item page features",
+		desc: "Turns on ReBTRoblox's changes to item pages",
 		panel: { page: "itemdetails", master: true },
 	}),
 	showSales: toggle({

@@ -4,6 +4,7 @@ export const avatarSettings = defineSettings("avatar", {
 	enabled: toggle({
 		default: true,
 		label: "Avatar editor features",
+		desc: "Turns on ReBTRoblox's changes to the avatar editor",
 		panel: { page: "avatar", master: true },
 	}),
 	removeAccessoryLimits: toggle({

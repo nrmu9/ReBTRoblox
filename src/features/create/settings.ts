@@ -4,6 +4,7 @@ export const createSettings = defineSettings("create", {
 	enabled: toggle({
 		default: true,
 		label: "Creator Hub features",
+		desc: "Turns on ReBTRoblox's changes to the Creator Hub",
 		panel: { page: "create", master: true },
 	}),
 	assetOptions: toggle({

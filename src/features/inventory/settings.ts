@@ -4,6 +4,7 @@ export const inventorySettings = defineSettings("inventory", {
 	enabled: toggle({
 		default: true,
 		label: "Inventory features",
+		desc: "Turns on ReBTRoblox's changes to inventory pages",
 		panel: { page: "inventory", master: true },
 	}),
 	inventoryTools: toggle({

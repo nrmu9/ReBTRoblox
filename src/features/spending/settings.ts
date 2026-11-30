@@ -22,7 +22,7 @@ export const transactionSettings = defineSettings("transactions", {
 	totalEarned: toggle({
 		default: true,
 		label: "Total Earned",
-		desc: "Adds a button to the transactions page showing all the Robux you've earned from sales, payouts and rewards, and been sent, from your transaction history",
+		desc: "Adds a button to the transactions page showing all the Robux you've earned from sales, payouts and rewards, and the Robux others sent you, from your transaction history",
 		panel: { page: "transactions", order: 30 },
 	}),
 	revenueBreakdown: toggle({

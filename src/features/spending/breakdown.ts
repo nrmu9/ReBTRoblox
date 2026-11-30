@@ -18,6 +18,7 @@ import {
 	type Total,
 } from "@/features/spending/data"
 import { kindLabel, type RevenueList } from "@/features/spending/earnData"
+import type { SeriesColor } from "@/features/spending/insightsCharts"
 import {
 	earningsScanningText,
 	formatDay,
@@ -175,9 +176,17 @@ const thumbnailOf = (entry: GroupTotal, list: ListKind): ThumbnailKind | null =>
 				: null
 			: "Game"
 
+/** Holders whose image never got a picture show a placeholder instead. */
+const markMissing = (images: Iterable<HTMLImageElement>) => {
+	for (const image of images) {
+		image.parentElement?.classList.toggle("btr-no-icon", !image.src)
+	}
+}
+
 /** Loads each entry's thumbnail into its image, which sits in its round or square holder. */
 const showIcons = (list: ListKind, images: ReadonlyArray<readonly [GroupTotal, HTMLImageElement]>) => {
 	const byKind = new Map<ThumbnailKind, Map<number, HTMLImageElement>>()
+	const without: HTMLImageElement[] = []
 
 	for (const [entry, image] of images) {
 		const kind = thumbnailOf(entry, list)
@@ -187,11 +196,15 @@ const showIcons = (list: ListKind, images: ReadonlyArray<readonly [GroupTotal, H
 			const forKind = byKind.get(kind) ?? new Map<number, HTMLImageElement>()
 			forKind.set(entry.id, image)
 			byKind.set(kind, forKind)
+		} else {
+			without.push(image)
 		}
 	}
 
+	markMissing(without)
+
 	for (const [kind, forKind] of byKind) {
-		void loadThumbnails(kind, forKind)
+		void loadThumbnails(kind, forKind).finally(() => markMissing(forKind.values()))
 	}
 }
 
@@ -396,32 +409,36 @@ const renderChart = (root: HTMLElement, state: State) => {
 	req<HTMLButtonElement>(root, "[data-step='-1']").disabled = state.year <= firstYear
 	req<HTMLButtonElement>(root, "[data-step='1']").disabled = state.year >= lastYear
 
-	if (state.mode === "month") {
-		const months = monthsOfYear(state.months, state.year)
-		const max = Math.max(...months.map((entry) => entry.robux))
-		chart.replaceChildren(
-			...months.map((entry) =>
-				bar(
-					state,
-					entry.month,
-					formatPeriod(entry.month, true).split(" ")[0] ?? "",
-					entry,
-					max,
-					state.selected,
-				),
-			),
-		)
+	const bars =
+		state.mode === "month"
+			? monthsOfYear(state.months, state.year).map((entry) => ({
+					period: entry.month,
+					label: formatPeriod(entry.month, true).split(" ")[0] ?? "",
+					total: entry,
+				}))
+			: byYear(state.months, lastYear).map((entry) => ({
+					period: String(entry.year),
+					label: String(entry.year),
+					total: entry,
+				}))
+	const max = Math.max(0, ...bars.map((entry) => entry.total.robux))
+	const empty = max === 0
+
+	chart.replaceChildren(
+		...(empty
+			? [ui.statusLine(ui.EMPTY)]
+			: bars.map((entry) => bar(state, entry.period, entry.label, entry.total, max, state.selected))),
+	)
+	chart.toggleAttribute("data-empty", empty)
+
+	if (empty) {
+		chart.removeAttribute("role")
 	} else {
-		const yearTotals = byYear(state.months, lastYear)
-		const max = Math.max(0, ...yearTotals.map((entry) => entry.robux))
-		chart.replaceChildren(
-			...yearTotals.map((entry) =>
-				bar(state, String(entry.year), String(entry.year), entry, max, state.selected),
-			),
-		)
+		chart.setAttribute("role", "list")
 	}
 
 	chart.dataset["mode"] = state.mode
+	chart.dataset["color"] = (state.side === "revenue" ? "second" : "first") satisfies SeriesColor
 }
 
 const listTable = (state: State, title: string, entries: GroupTotal[], list: ListKind) => {

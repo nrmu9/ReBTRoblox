@@ -1,7 +1,12 @@
 import { defineSettings, toggle } from "@/platform/settings/declare"
 
 export const messageSettings = defineSettings("messages", {
-	enabled: toggle({ default: true, label: "Inbox features", panel: { page: "messages", master: true } }),
+	enabled: toggle({
+		default: true,
+		label: "Inbox features",
+		desc: "Turns on ReBTRoblox's changes to your inbox",
+		panel: { page: "messages", master: true },
+	}),
 	markAllAsRead: toggle({
 		default: true,
 		label: "Mark All as Read",

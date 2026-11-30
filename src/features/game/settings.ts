@@ -4,6 +4,7 @@ export const gameSettings = defineSettings("gamedetails", {
 	enabled: toggle({
 		default: true,
 		label: "Game page features",
+		desc: "Turns on ReBTRoblox's changes to game pages",
 		panel: { page: "gamedetails", master: true },
 	}),
 	exactCounts: toggle({

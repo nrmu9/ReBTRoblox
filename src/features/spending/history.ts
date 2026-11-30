@@ -412,7 +412,7 @@ export interface Insights {
 	months: MonthFlow[]
 	received: Total
 	highlights: Highlights
-	/** Your first purchase ever, whatever the range. */
+	/** The first purchase in the range. */
 	first: Moment | null
 	compare: YearCompare
 	top: TopLists
@@ -437,7 +437,7 @@ export const insightsOf = (records: readonly SpendRecord[], range: InsightsRange
 	const sales = shown.filter(isSale)
 	const thisYear = new Date(now).getFullYear()
 	const firstYear = records[0] ? new Date(records[0].at).getFullYear() : null
-	const first = purchases[0]
+	const first = shownPurchases[0]
 
 	return {
 		range: resolved,

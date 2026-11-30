@@ -4,6 +4,7 @@ export const groupSettings = defineSettings("groups", {
 	enabled: toggle({
 		default: true,
 		label: "Community page features",
+		desc: "Turns on ReBTRoblox's changes to community pages",
 		panel: { page: "groups", master: true },
 	}),
 	modifyLayout: toggle({

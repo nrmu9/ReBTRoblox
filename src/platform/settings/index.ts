@@ -373,6 +373,9 @@ export const SETTINGS = {
 }
 
 if (IS_BACKGROUND_PAGE) {
+	// A message can wake the worker, so its handler would otherwise run before the settings are read.
+	contentScript.whenReady = (run) => SETTINGS.load(run)
+
 	contentScript.listenAll({
 		setSetting(data, respond) {
 			SETTINGS.load(() => {

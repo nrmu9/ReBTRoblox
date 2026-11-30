@@ -147,7 +147,7 @@ export const profileSettings = defineSettings("profile", {
 	currentSubplace: toggle({
 		default: true,
 		label: "Exact Subplace",
-		desc: "When someone is in a game's other place, like a trading hub, shows its name after the game's on their profile, your friends list, quick search and activity",
+		desc: "When someone is in a game's other place, like a trading hub, shows that place's name after the game's name on their profile, your friends list, quick search and activity",
 		requires: "none",
 		panel: { page: "profile", order: 230 },
 	}),

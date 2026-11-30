@@ -162,7 +162,7 @@ const tilesOf = (data: InsightsAnswer) => {
 		tile(
 			"First purchase",
 			first ? ui.formatDay(first.at) : none,
-			first ? `${first.name} · ${formatNumber(first.robux)} Robux` : "You haven't bought anything yet",
+			first ? `${first.name} · ${formatNumber(first.robux)} Robux` : "Nothing bought in this time",
 		),
 	]
 }
@@ -398,8 +398,6 @@ const compareSection = (data: InsightsAnswer, width: number, tip: Tip): Section 
 	}
 }
 
-const timesAmount = (count: number): Node => document.createTextNode(ui.timesText(count))
-
 const iconFor = () => {
 	const image = document.createElement("img")
 	image.alt = ""
@@ -423,7 +421,8 @@ const topList = (
 			name: entry.name,
 			link: host.linkOf(entry, list),
 			note: note(entry),
-			value: by === "count" ? entry.count : entry.robux,
+			value: entry.robux,
+			...(by === "count" ? { bar: entry.count } : {}),
 			icon,
 		}
 	})
@@ -431,9 +430,7 @@ const topList = (
 	const part = html`<section class="btr-insights-list">
 		<h3 class="text-title-medium content-default margin-none">${title}</h3>
 	</section>`
-	part.append(
-		rows.length ? rankList(rows, color, by === "count" ? timesAmount : ui.robuxAmount) : ui.emptyLine(),
-	)
+	part.append(rows.length ? rankList(rows, color, ui.robuxAmount) : ui.emptyLine())
 	host.showIcons(list, images)
 	return part
 }
@@ -620,15 +617,7 @@ const render = (host: InsightsHost, data: InsightsAnswer, width: number, tables:
 			"first",
 		),
 		topList(host, "Top items", top.items, "item", timesText, "first"),
-		topList(
-			host,
-			"Most bought",
-			top.mostBought,
-			"item",
-			(entry) => ui.robuxAmount(entry.robux),
-			"first",
-			"count",
-		),
+		topList(host, "Most bought", top.mostBought, "item", timesText, "first", "count"),
 	)
 
 	const types = html`<section class="btr-insights-list">

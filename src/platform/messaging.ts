@@ -262,6 +262,8 @@ type Handlers = { [K in BackgroundMessage]?: MessageHandler<K> }
 export const contentScript = {
 	handlers: new Map<string, AnyHandler>(),
 	ports: [] as chrome.runtime.Port[],
+	/** Each handler runs through this; settings set it to wait until they're read. */
+	whenReady: (run: () => void): void => run(),
 
 	onPortAdded(port: chrome.runtime.Port) {
 		this.ports.push(port)
@@ -324,15 +326,17 @@ export const contentScript = {
 			respond(undefined)
 		}
 
-		try {
-			const result = handler(msg.data, respond, port)
+		this.whenReady(() => {
+			try {
+				const result = handler(msg.data, respond, port)
 
-			if (result instanceof Promise) {
-				void result.then(undefined, fail)
+				if (result instanceof Promise) {
+					void result.then(undefined, fail)
+				}
+			} catch (err) {
+				fail(err)
 			}
-		} catch (err) {
-			fail(err)
-		}
+		})
 	},
 
 	listen<K extends BackgroundMessage>(name: K, handler: MessageHandler<K>): void {

@@ -233,6 +233,12 @@
 	max-width: 140px;
 }
 
+/* As tall as with bars, so the lists don't jump while stepping through years. */
+.btr-spending-chart[data-empty] {
+	align-items: center;
+	justify-content: center;
+}
+
 .btr-spending-bar-value,
 .btr-spending-bar-label {
 	font-size: 12px;
@@ -256,20 +262,16 @@
 	width: 100%;
 	min-height: 2px;
 	border-radius: 4px 4px 0 0;
-	background: color-mix(in srgb, currentColor 38%, transparent);
+	background: var(--btr-color);
 	transition: background-color 0.1s;
 }
 
 .btr-spending-bar:hover .btr-spending-bar-fill {
-	background: color-mix(in srgb, currentColor 58%, transparent);
-}
-
-.btr-spending-bar.btr-selected .btr-spending-bar-fill {
-	background: color-mix(in srgb, currentColor 85%, transparent);
+	background: color-mix(in srgb, var(--btr-color) 80%, currentColor);
 }
 
 .btr-spending-bar.btr-dimmed:not(:hover) .btr-spending-bar-fill {
-	background: color-mix(in srgb, currentColor 18%, transparent);
+	background: color-mix(in srgb, var(--btr-color) 30%, transparent);
 }
 
 .btr-spending-bar.btr-selected .btr-spending-bar-label {
@@ -354,6 +356,20 @@
 
 .btr-spending-icon.btr-round {
 	border-radius: 50%;
+}
+
+.btr-spending-icon.btr-no-icon {
+	display: grid;
+	place-items: center;
+}
+
+.btr-spending-icon.btr-no-icon::before {
+	content: "";
+	width: 60%;
+	height: 60%;
+	background-color: color-mix(in srgb, currentColor 35%, transparent);
+	mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill-rule='evenodd' d='M4 5a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1zm2 1v9.6l3.5-3.5 3 3 2.5-2.5 3 3V6zm9 1a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z'/%3E%3C/svg%3E")
+		center / contain no-repeat;
 }
 
 .btr-spending-name-text {
@@ -454,10 +470,27 @@
 }
 
 /* Series colours from the validated categorical palette, stepped for each theme. */
-.btr-insights {
+.btr-spending {
 	--btr-series-1: #2a78d6;
 	--btr-series-2: #eb6834;
 	--btr-surface: var(--color-surface-0, #ffffff);
+}
+
+.dark-theme .btr-spending {
+	--btr-series-1: #3987e5;
+	--btr-series-2: #d95926;
+	--btr-surface: var(--color-surface-0, rgb(18, 18, 21));
+}
+
+.btr-spending [data-color="first"] {
+	--btr-color: var(--btr-series-1);
+}
+
+.btr-spending [data-color="second"] {
+	--btr-color: var(--btr-series-2);
+}
+
+.btr-insights {
 	display: flex;
 	flex-direction: column;
 	gap: 28px;
@@ -466,22 +499,8 @@
 	transition: opacity 0.15s;
 }
 
-.dark-theme .btr-insights {
-	--btr-series-1: #3987e5;
-	--btr-series-2: #d95926;
-	--btr-surface: var(--color-surface-0, rgb(18, 18, 21));
-}
-
 .btr-insights-loading {
 	opacity: 0.5;
-}
-
-.btr-insights [data-color="first"] {
-	--btr-color: var(--btr-series-1);
-}
-
-.btr-insights [data-color="second"] {
-	--btr-color: var(--btr-series-2);
 }
 
 .btr-insights [data-color="context"] {
