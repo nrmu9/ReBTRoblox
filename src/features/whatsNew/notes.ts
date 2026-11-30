@@ -170,7 +170,7 @@ export const NOTES: Release[] = [
 			{
 				section: "robux",
 				title: "Insights",
-				text: "A new tab on the Transactions page charts your balance over time, each month's spending, this year against last, your top games, creators and items, and when you buy most.",
+				text: "A new tab on the Transactions page charts your balance, every month and every day, where your Robux came from and went, which experiences you were into when, a zoomable map of what you bought, your top games, creators and items, and when you buy most.",
 				page: "transactions",
 				spotlight: "insights",
 			},
