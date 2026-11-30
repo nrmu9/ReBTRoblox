@@ -1,4 +1,4 @@
-import type * as THREE from "three"
+import * as THREE from "three"
 import { AssetCache } from "@/engine/AssetCache"
 import type { CFrameTuple, Vector3Tuple } from "@/engine/types"
 import { RBXAvatar } from "@/engine/Avatar/Avatar"
@@ -19,11 +19,65 @@ export interface RigTree {
 	origSize: Vector3Tuple
 	wrapTarget?: RigWrapTarget
 	meshId?: string | undefined
+	/** Its face decal is projected onto its front, as its uvs are laid out for a dynamic head. */
+	projectedFace?: boolean
 }
 
 /** A part joined to its parent by a Motor6D. */
 export type RigJointFields = { JointName: string; C0: THREE.Matrix4; C1: THREE.Matrix4 }
 export type RigTreeChild = RigTree & RigJointFields
+
+/** Roblox's bare R15 head (characterR15DynamicHeadV2.rbxm), less the TextureID its 2D renders leave off under a classic face. */
+const DefaultHeadR15 = {
+	meshId: "rbxassetid://123480233606534",
+	size: [1.196195125579834, 1.2029438018798828, 1.1979091167449951],
+	neck: [0, -0.586, 0],
+	attachments: {
+		FaceCenterAttachment: [0, -0.094, 0],
+		FaceFrontAttachment: [0, 0, -0.6],
+		HairAttachment: [0, 0.6, 0],
+		HatAttachment: [0, 0.6, 0],
+	},
+	cageMeshId: "rbxassetid://76523574292282",
+	cageOrigin: [0, 0.0353240966796875, 0.012235403060913086],
+} as const satisfies {
+	meshId: string
+	size: Vector3Tuple
+	neck: Vector3Tuple
+	attachments: Record<string, Vector3Tuple>
+	cageMeshId: string
+	cageOrigin: Vector3Tuple
+}
+
+const findChild = (tree: RigTree, name: string): RigTreeChild | null => {
+	for (const child of tree.children) {
+		const found = child.name === name ? child : findChild(child, name)
+
+		if (found) {
+			return found
+		}
+	}
+
+	return null
+}
+
+const useDefaultHead = (head: RigTreeChild) => {
+	const at = (position: Vector3Tuple) => new THREE.Matrix4().makeTranslation(...position)
+
+	head.meshId = DefaultHeadR15.meshId
+	head.projectedFace = true
+	head.origSize = [...DefaultHeadR15.size]
+	head.C1 = at(DefaultHeadR15.neck)
+	head.wrapTarget = {
+		cageMeshId: DefaultHeadR15.cageMeshId,
+		cageOrigin: at(DefaultHeadR15.cageOrigin),
+		stiffness: 0,
+	}
+
+	for (const [name, position] of Object.entries(DefaultHeadR15.attachments)) {
+		head.attachments[name] = at(position)
+	}
+}
 
 // Instances keep their properties as own fields, named as in the file.
 const field = (inst: RBXInstance, name: string): unknown => (inst as unknown as Record<string, unknown>)[name]
@@ -163,6 +217,12 @@ export const RBXAvatarRigs = (() => {
 
 				this.R6Tree = RecurseTree(r6)
 				this.R15Tree = RecurseTree(r15)
+
+				const head = this.R15Tree && findChild(this.R15Tree, "Head")
+				if (head) {
+					useDefaultHead(head)
+				}
+
 				this.loaded = true
 			})
 

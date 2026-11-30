@@ -167,6 +167,7 @@ export const RBXAvatar = (() => {
 		texId?: string | null
 		baseTexId?: string | null
 		disableFace?: boolean
+		projectedFace?: boolean | undefined
 		scale?: Vec3
 		size?: Vec3
 		scaleType?: string | null
@@ -712,6 +713,106 @@ export const RBXAvatar = (() => {
 		}
 	}
 
+	/** A face decal on a MeshPart head is projected onto its front, not laid out by its uvs. */
+	class ProjectedDecal implements MergeLayer {
+		declare source: MergeSource
+		declare listeners: ((layer: MergeLayer) => void)[]
+		declare mesh: Mesh | null
+		declare scene: THREE.Scene
+		declare camera: THREE.OrthographicCamera
+		declare decal: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>
+
+		constructor(source: MergeSource) {
+			this.source = source
+			this.listeners = []
+			this.mesh = null
+
+			this.scene = new THREE.Scene()
+			this.camera = new THREE.OrthographicCamera(0, 1, 1, 0, -1, 1)
+			this.decal = new THREE.Mesh(
+				new THREE.BufferGeometry(),
+				new THREE.MeshBasicMaterial({ transparent: true, side: THREE.DoubleSide }),
+			)
+			this.decal.frustumCulled = false
+			this.scene.add(this.decal)
+
+			source.onUpdate(() => this.update())
+		}
+
+		setMesh(mesh: Mesh | null) {
+			if (this.mesh === mesh) {
+				return
+			}
+			this.mesh = mesh
+
+			if (mesh) {
+				const { vertices, normals, uvs, faces } = mesh
+				const box = new THREE.Box3()
+
+				for (const index of faces) {
+					box.expandByPoint(tempVector.fromArray(vertices, index * 3))
+				}
+
+				const width = box.max.x - box.min.x || 1
+				const height = box.max.y - box.min.y || 1
+				const positions: number[] = []
+				const decalUvs: number[] = []
+
+				for (let i = 0; i + 2 < faces.length; i += 3) {
+					const corners = [faces[i] ?? 0, faces[i + 1] ?? 0, faces[i + 2] ?? 0]
+
+					if (corners.reduce((sum, index) => sum + (normals[index * 3 + 2] ?? 0), 0) >= 0) {
+						continue
+					}
+
+					for (const index of corners) {
+						positions.push(uvs[index * 2] ?? 0, uvs[index * 2 + 1] ?? 0, 0)
+						decalUvs.push(
+							(box.max.x - (vertices[index * 3] ?? 0)) / width,
+							((vertices[index * 3 + 1] ?? 0) - box.min.y) / height,
+						)
+					}
+				}
+
+				const geometry = this.decal.geometry
+				geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3))
+				geometry.setAttribute("uv", new THREE.Float32BufferAttribute(decalUvs, 2))
+			}
+
+			this.update()
+		}
+
+		drawImage(ctx: CanvasRenderingContext2D, canvas: HTMLCanvasElement) {
+			const image = this.source.getValue()
+			if (!this.mesh || !(image instanceof Image) || !compositeRenderer) {
+				return
+			}
+
+			const material = this.decal.material
+			if (material.map?.image !== image) {
+				material.map?.dispose()
+				material.map = new THREE.Texture(image)
+				material.map.minFilter = THREE.LinearFilter
+				material.map.needsUpdate = true
+				material.needsUpdate = true
+			}
+
+			compositeRenderer.setSize(canvas.width, canvas.height, false)
+			compositeRenderer.render(this.scene, this.camera)
+			ctx.drawImage(compositeRenderer.domElement, 0, 0, canvas.width, canvas.height)
+		}
+
+		update() {
+			for (const listener of this.listeners) {
+				listener(this)
+			}
+		}
+
+		onUpdate(listener: (layer: MergeLayer) => void) {
+			this.listeners.push(listener)
+		}
+	}
+
 	const emptyImage = createImage(
 		"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVQYV2NgYAAAAAMAAWgmWQ0AAAAASUVORK5CYII=",
 	)
@@ -949,20 +1050,17 @@ export const RBXAvatar = (() => {
 					case AssetType.LeftLeg:
 					case AssetType.RightLeg: {
 						const R15Folders: ModelInst[] = []
+						const isHead =
+							this.assetTypeId === AssetType.Head || this.assetTypeId === AssetType.DynamicHead
 
 						for (const child of model) {
 							if (child.ClassName === "SpecialMesh" && state.playerType === "R6") {
-								if (
-									this.assetTypeId === AssetType.Head ||
-									this.assetTypeId === AssetType.DynamicHead
-								) {
+								if (isHead) {
 									this.loadHeadR6(state, child)
 								}
-							} else if (child.ClassName === "MeshPart" && state.playerType === "R15") {
-								if (
-									this.assetTypeId === AssetType.Head ||
-									this.assetTypeId === AssetType.DynamicHead
-								) {
+							} else if (child.ClassName === "MeshPart") {
+								// R6 renders keep it too, at its own size where the classic head sits, on R6's attachments.
+								if (isHead) {
 									this.loadBodyPartsR15(state, [child])
 								}
 							} else if (child.ClassName === "Folder") {
@@ -1550,7 +1648,12 @@ export const RBXAvatar = (() => {
 		declare hasInit?: boolean
 		/** Set by init. */
 		declare sources: AvatarSources
-		declare textures: { pbr: Record<string, MergeTexture>; parts: Record<string, MergeTexture> }
+		declare textures: {
+			pbr: Record<string, MergeTexture>
+			parts: Record<string, MergeTexture>
+			projectedHead: MergeTexture
+		}
+		declare faceDecal: ProjectedDecal
 		declare composites: ReturnType<typeof createComposites>
 		declare shouldRefreshRig?: boolean
 		declare shouldRefreshBodyParts?: boolean
@@ -1669,23 +1772,35 @@ export const RBXAvatar = (() => {
 				parts: {},
 			})
 
+			sources.face.defaultImage = LocalAssets[`res/previewer/face.png`]
+
+			const headBase = (sources.base["Head"] = new MergeSource())
+			const headSource = (sources.parts["Head"] = new MergeSource())
+			const faceDecal = (this.faceDecal = new ProjectedDecal(sources.face))
+			const headTexture = (size: number, face: MergeLayer) =>
+				new MergeTexture(size, size, sources.bodyColors.head, headBase, headSource, face)
+
 			const textures = (this.textures = {
 				pbr: {} as Record<string, MergeTexture>,
-				parts: {} as Record<string, MergeTexture>,
+				parts: { Head: headTexture(256, sources.face) } as Record<string, MergeTexture>,
+				// Finer, as a dynamic head's uvs give its front less of the texture.
+				projectedHead: headTexture(512, faceDecal),
 			})
 
 			const composites = (this.composites = createComposites(sources))
 
-			sources.face.defaultImage = LocalAssets[`res/previewer/face.png`]
-
-			for (const name of ["Head", ...R6BodyPartNames]) {
+			for (const name of R6BodyPartNames) {
 				const base = (sources.base[name] = new MergeSource())
 				const source = (sources.parts[name] = new MergeSource())
 
-				textures.parts[name] =
-					name === "Head"
-						? new MergeTexture(256, 256, sources.bodyColors.head, base, source, sources.face)
-						: new MergeTexture(1024, 512, sources.bodyColors.R6, base, composites.r6, source)
+				textures.parts[name] = new MergeTexture(
+					1024,
+					512,
+					sources.bodyColors.R6,
+					base,
+					composites.r6,
+					source,
+				)
 			}
 
 			for (const name of R15BodyPartNames) {
@@ -2236,6 +2351,7 @@ export const RBXAvatar = (() => {
 
 				obj.rbxDefaultBodypart = {
 					meshId: tree.meshId,
+					projectedFace: tree.projectedFace,
 					wrapTarget: tree.wrapTarget,
 				}
 
@@ -2442,6 +2558,10 @@ export const RBXAvatar = (() => {
 
 					clearGeometry(part)
 
+					if (part.name === "Head") {
+						this.faceDecal.setMesh(null)
+					}
+
 					if (meshId) {
 						part.rbxMeshLoading = meshId
 
@@ -2457,6 +2577,10 @@ export const RBXAvatar = (() => {
 								const lod = (part.rbxMesh = getFirstLod(mesh))
 
 								applyMesh(part, lod)
+
+								if (part.name === "Head" && bodypart.projectedFace) {
+									this.faceDecal.setMesh(lod)
+								}
 							}
 						})
 					}
@@ -2518,7 +2642,9 @@ export const RBXAvatar = (() => {
 						material.transparent = true
 					}
 				} else {
-					material.map = this.textures.parts[part.name] ?? null
+					material.map = bodypart.projectedFace
+						? this.textures.projectedHead
+						: (this.textures.parts[part.name] ?? null)
 					material.needsUpdate = true
 				}
 
