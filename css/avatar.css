@@ -387,6 +387,11 @@ html body .btr-color-selector input {
 	select {
 		padding-right: 30px;
 	}
+
+	/* Roblox's arrow is placed for its 38px selects. */
+	.icon-arrow {
+		top: 12px;
+	}
 }
 
 .btr-inventory-filters .rbx-select-group {

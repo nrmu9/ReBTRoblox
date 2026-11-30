@@ -141,6 +141,12 @@
 	position: relative;
 }
 
+/* Roblox's hover and focus styles for links would drop the outline from the row just clicked. */
+[group-react-groups-list] .groups-list-item.btr-bulk-selected {
+	outline: 2px solid var(--color-system-emphasis, currentColor);
+	outline-offset: -2px;
+}
+
 .btr-bulk-selecting .groups-list-item .btr-quick-remove {
 	display: none;
 }

@@ -3307,8 +3307,9 @@ div.btr-setting-text {
 	border-radius: 8px;
 	transition: opacity 150ms var(--btr-ease-out);
 
+	/* Where a grip would be, so the names line up with the draggable rows'. */
 	&.btr-nav-item-fixed {
-		padding-left: 12px;
+		padding-left: 40px;
 	}
 
 	&.btr-nav-dragging {

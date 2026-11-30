@@ -112,6 +112,11 @@
 	margin-left: auto;
 }
 
+/* Indented like the chips above it. */
+#friends-web-app .btr-bulk-bar {
+	margin-left: 6px;
+}
+
 #friends-web-app .avatar-card-container {
 	position: relative;
 }
@@ -133,7 +138,6 @@
 #friends-web-app li.btr-bulk-selected .avatar-card-container {
 	outline: 2px solid var(--color-system-emphasis, currentColor);
 	outline-offset: -2px;
-	border-radius: 8px;
 }
 
 #friends-web-app .avatar-card-label:has(> .btr-subplace) {

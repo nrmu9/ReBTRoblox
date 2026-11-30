@@ -534,6 +534,11 @@ html body .server-id-text.btr-server-id-full {
 	gap: 8px 12px;
 }
 
+/* Roblox's store header has no gap, which left our controls touching the cards. */
+.game-dev-store .container-header.btr-store-header {
+	margin-bottom: 6px;
+}
+
 /* Roblox's clearfix would take a place in the row. */
 .container-header.btr-store-header::before,
 .container-header.btr-store-header::after,
@@ -834,8 +839,9 @@ html body .server-id-text.btr-server-id-full {
 	}
 }
 
+/* At the start of its cell, as Roblox places Favorite and Notify in theirs. */
 .btr-bookmark-item {
-	text-align: center;
+	text-align: start;
 
 	.btr-bookmark-toggle {
 		display: inline-flex;
