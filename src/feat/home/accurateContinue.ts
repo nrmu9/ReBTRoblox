@@ -1,4 +1,5 @@
 import { thumbnails } from "@/api/cache"
+import { defineFeature } from "@/core/features/define"
 import { watch } from "@/core/watch"
 import { html } from "@/core/html"
 import { injectScript } from "@/core/messaging"
@@ -184,3 +185,20 @@ export const initAccurateContinue = (): void => {
 	document.addEventListener("visibilitychange", refresh)
 	window.addEventListener("focus", refresh)
 }
+
+// Set up once a document: its page world listener can't be taken back.
+let started = false
+
+export const accurateContinueFeature = defineFeature({
+	id: "accurateContinue",
+	settings: "home.accurateContinue",
+	pages: "home",
+	page: { name: "accurateContinue", eager: true },
+	live: false,
+	run() {
+		if (!started) {
+			started = true
+			initAccurateContinue()
+		}
+	},
+})

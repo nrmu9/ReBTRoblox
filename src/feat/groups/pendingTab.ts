@@ -1,4 +1,5 @@
 import { thumbnails } from "@/api/cache"
+import { defineFeature } from "@/core/features/define"
 import { watch } from "@/core/watch"
 import { html } from "@/core/html"
 import { isId, isRecord } from "@/core/pageInput"
@@ -181,3 +182,20 @@ export const initPendingTab = (): void => {
 		show(saved === "pending" ? "pending" : "joined")
 	})
 }
+
+// Its watch lasts the whole document and skips a list that already has the chips.
+let started = false
+
+/** Roblox's own list, so it doesn't depend on the master switch. */
+export const pendingTabFeature = defineFeature({
+	id: "pendingTab",
+	settings: "groups.pendingTab",
+	pages: "groups",
+	live: false,
+	run() {
+		if (!started) {
+			started = true
+			initPendingTab()
+		}
+	},
+})

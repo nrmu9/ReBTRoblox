@@ -1,3 +1,5 @@
+import { defineFeature } from "@/core/features/define"
+import { isId } from "@/core/pageInput"
 import { watch } from "@/core/watch"
 import { html } from "@/core/html"
 import { btrLocalStorage } from "@/core/storage"
@@ -111,3 +113,18 @@ export const showCommunityStats = (groupId: number, signal: AbortSignal): void =
 		{ signal },
 	)
 }
+
+/** Roblox's own header, so it doesn't depend on the master switch. */
+export const communityStatsFeature = defineFeature({
+	id: "communityStats",
+	settings: "groups.communityStats",
+	pages: "groups",
+	live: false,
+	run({ params, signal }) {
+		const groupId = Number(params[0])
+
+		if (isId(groupId)) {
+			showCommunityStats(groupId, signal)
+		}
+	},
+})

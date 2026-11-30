@@ -33,15 +33,6 @@ import "@/feat/navigation"
 import "@/feat/contextMenu"
 import "@/feat/loadFeature"
 
-import "@/pages/createDashboard"
-import "@/pages/createStore"
-import "@/pages/groupAdmin"
-import "@/pages/groups"
-import "@/pages/home"
-import "@/pages/messages"
-import "@/pages/money"
-import "@/pages/account"
-
 installExtensions()
 installRateLimit()
 startErrorLog("content")

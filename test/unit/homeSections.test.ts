@@ -1,6 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { sectionLabel } from "@/pages/home"
+import { sectionLabel } from "@/feat/home/rowKeys"
 
 test("Home sections are named for the settings from their kind", () => {
 	assert.equal(sectionLabel("friends"), "Friends")

@@ -1,5 +1,6 @@
 import { api } from "@/api"
 import { users as userCache } from "@/api/cache"
+import { defineFeature } from "@/core/features/define"
 import { watch } from "@/core/watch"
 import { html } from "@/core/html"
 import { backgroundScript } from "@/core/messaging"
@@ -221,3 +222,19 @@ export const initBulkUnblock = (): void => {
 		}
 	})
 }
+
+// One bar for the document: the blocked list is drawn again on each visit to its tab.
+let started = false
+
+export const bulkUnblockFeature = defineFeature({
+	id: "bulkUnblock",
+	settings: "general.bulkUnblock",
+	pages: "account",
+	live: false,
+	run() {
+		if (!started) {
+			started = true
+			initBulkUnblock()
+		}
+	},
+})

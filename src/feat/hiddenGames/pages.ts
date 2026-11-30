@@ -67,6 +67,19 @@ export const showGroupHiddenGames = (groupId: number, signal: AbortSignal): void
 	)
 }
 
+export const groupHiddenGamesFeature = defineFeature({
+	id: "groupHiddenGames",
+	settings: ["groups.enabled", "groups.hiddenGames"],
+	pages: "groups",
+	run({ params, signal }) {
+		const groupId = Number(params[0])
+
+		if (isId(groupId)) {
+			showGroupHiddenGames(groupId, signal)
+		}
+	},
+})
+
 // A profile in ReBTRoblox's layout: under its Experiences.
 const BTR_PROFILE_GAMES = ".btr-profile-games"
 

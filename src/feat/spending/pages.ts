@@ -1,0 +1,127 @@
+import { defineFeature, type FeatureContext } from "@/core/features/define"
+import { backgroundScript } from "@/core/messaging"
+import { loggedInUserPromise } from "@/core/user"
+import { initSpendingBreakdown, type Side } from "@/feat/spending/breakdown"
+import { initGroupPendingSoon, initPendingSoon } from "@/feat/spending/pendingSoon"
+import { initTotalEarned } from "@/feat/spending/totalEarned"
+import { initTotalSpent } from "@/feat/spending/totalSpent"
+
+// Read once at page load, as the tables they draw can't be taken back out.
+
+/** Your user id, or null when signed out or the page has moved on. */
+const signedIn = async ({ signal }: FeatureContext): Promise<number | null> => {
+	const userId = await loggedInUserPromise
+	return userId > 0 && !signal.aborted ? userId : null
+}
+
+/** New purchases and sales show up soon after opening the page, rather than at the next check. */
+export const spendingRefreshFeature = defineFeature({
+	id: "spendingRefresh",
+	pages: "money",
+	async run(ctx) {
+		const userId = await signedIn(ctx)
+
+		if (userId === null) {
+			return
+		}
+
+		if (
+			ctx.settings.get("transactions.totalSpent") ||
+			ctx.settings.get("transactions.spendingBreakdown")
+		) {
+			backgroundScript.send("spendingRefresh", userId)
+		}
+
+		if (
+			ctx.settings.get("transactions.totalEarned") ||
+			ctx.settings.get("transactions.revenueBreakdown")
+		) {
+			backgroundScript.send("earningsRefresh", userId)
+		}
+	},
+})
+
+export const totalSpentFeature = defineFeature({
+	id: "totalSpent",
+	settings: "transactions.totalSpent",
+	pages: "money",
+	live: false,
+	async run(ctx) {
+		const userId = await signedIn(ctx)
+
+		if (userId !== null) {
+			initTotalSpent(userId, ctx.signal)
+		}
+	},
+})
+
+export const totalEarnedFeature = defineFeature({
+	id: "totalEarned",
+	settings: "transactions.totalEarned",
+	pages: "money",
+	live: false,
+	async run(ctx) {
+		const userId = await signedIn(ctx)
+
+		if (userId !== null) {
+			initTotalEarned(userId, ctx.signal)
+		}
+	},
+})
+
+/** Spending and Revenue share one table with a tab each, so either setting starts it. */
+export const spendingBreakdownFeature = defineFeature({
+	id: "spendingBreakdown",
+	pages: "money",
+	async run(ctx) {
+		const sides: Side[] = [
+			...(ctx.settings.get("transactions.spendingBreakdown") ? (["spending"] as const) : []),
+			...(ctx.settings.get("transactions.revenueBreakdown") ? (["revenue"] as const) : []),
+		]
+
+		if (!sides.length) {
+			return
+		}
+
+		const userId = await signedIn(ctx)
+
+		if (userId !== null) {
+			initSpendingBreakdown(userId, sides, ctx.signal)
+		}
+	},
+})
+
+export const pendingSoonFeature = defineFeature({
+	id: "pendingSoon",
+	settings: "transactions.pendingSoon",
+	pages: "money",
+	live: false,
+	async run(ctx) {
+		const userId = await signedIn(ctx)
+
+		if (userId !== null) {
+			initPendingSoon(userId, ctx.signal)
+		}
+	},
+})
+
+// Never stopped, as before: its row stays and a second start would add another.
+let groupPendingStarted = false
+
+/** The same, for a community's pending Robux on its configure page. */
+export const groupPendingSoonFeature = defineFeature({
+	id: "groupPendingSoon",
+	settings: "transactions.pendingSoon",
+	pages: "groupadmin",
+	live: false,
+	run() {
+		const groupId = Number(new URLSearchParams(location.search).get("id"))
+
+		if (groupPendingStarted || !Number.isSafeInteger(groupId) || groupId <= 0) {
+			return
+		}
+
+		groupPendingStarted = true
+		initGroupPendingSoon(groupId, new AbortController().signal)
+	},
+})

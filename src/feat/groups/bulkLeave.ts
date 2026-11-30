@@ -1,4 +1,6 @@
 import { api } from "@/api"
+import { defineFeature } from "@/core/features/define"
+import { loggedInUserPromise } from "@/core/user"
 import { watch } from "@/core/watch"
 import { html } from "@/core/html"
 import { btrLocalStorage } from "@/core/storage"
@@ -193,3 +195,25 @@ export const initBulkLeave = (me: number): void => {
 		true,
 	)
 }
+
+// Its state and watches last the whole document, as one Select per list.
+let started = false
+
+export const bulkLeaveFeature = defineFeature({
+	id: "bulkLeave",
+	settings: "groups.bulkLeave",
+	pages: "groups",
+	live: false,
+	async run() {
+		if (started) {
+			return
+		}
+
+		started = true
+		const userId = await loggedInUserPromise
+
+		if (userId > 0) {
+			initBulkLeave(userId)
+		}
+	},
+})

@@ -120,6 +120,41 @@ import { itemLegacyCashFeature } from "@/feat/itemDetails/legacyCash"
 import { itemPreviewerFeature } from "@/feat/itemDetails/previewer"
 import { itemSalesFeature } from "@/feat/itemDetails/sales"
 import { itemFactsFeature } from "@/feat/itemFacts"
+// Home, communities, transactions, messages, account and Creator pages
+import { homeBookmarkRowFeature } from "@/feat/bookmarks/homeRow"
+import { bulkUnblockFeature } from "@/feat/bulkUnblock"
+import { createAssetOptionsFeature, createDownloadVersionFeature } from "@/feat/create/dashboard"
+import { createStoreFeature } from "@/feat/create/store"
+import { bulkLeaveFeature } from "@/feat/groups/bulkLeave"
+import { communityStatsFeature } from "@/feat/groups/communityStats"
+import { groupHoverPreviewFeature } from "@/feat/groups/hoverPreview"
+import { groupLayoutClassFeature, groupLayoutFeature, groupMorePillFeature } from "@/feat/groups/layout"
+import { groupLeaveButtonsFeature } from "@/feat/groups/leaveButtons"
+import { exactMemberCountsFeature } from "@/feat/groups/memberCounts"
+import { pendingTabFeature } from "@/feat/groups/pendingTab"
+import { groupTrackMenuFeature } from "@/feat/groups/trackMenu"
+import { groupHiddenGamesFeature } from "@/feat/hiddenGames/pages"
+import { accurateContinueFeature } from "@/feat/home/accurateContinue"
+import { friendTileSubplacesFeature } from "@/feat/home/friendSubplaces"
+import {
+	favoritesAtTopFeature,
+	instantGameHoverActionFeature,
+	recommendationPlayerCountFeature,
+} from "@/feat/home/hooks"
+import { hiddenRowsNoteFeature, homeRowsFeature } from "@/feat/home/rows"
+import { homeSectionsFeature } from "@/feat/home/sections"
+import { messagesLayoutFeature } from "@/feat/messages/layout"
+import { markAllAsReadFeature } from "@/feat/messages/markAllAsRead"
+import { pageJumpFeature } from "@/feat/messages/pageJump"
+import { groupAdminCashFeature, transactionsCashFeature } from "@/feat/robux/pageCash"
+import {
+	groupPendingSoonFeature,
+	pendingSoonFeature,
+	spendingBreakdownFeature,
+	spendingRefreshFeature,
+	totalEarnedFeature,
+	totalSpentFeature,
+} from "@/feat/spending/pages"
 
 /** Every feature on the feature runtime (src/core/features), started in this order. */
 export const FEATURES = [
@@ -275,6 +310,55 @@ export const FEATURES = [
 	fullRangeBodyColorsFeature,
 	inventorySearchFeature,
 	stickyAvatarFeature,
+
+	// Home
+	homeRowsFeature,
+	homeSectionsFeature,
+	hiddenRowsNoteFeature,
+	accurateContinueFeature,
+	favoritesAtTopFeature,
+	recommendationPlayerCountFeature,
+	instantGameHoverActionFeature,
+	homeBookmarkRowFeature,
+	friendTileSubplacesFeature,
+
+	// Communities: what pageInit did first, then in the order the onPageLoad wiring ran
+	groupHoverPreviewFeature,
+	groupLeaveButtonsFeature,
+	pendingTabFeature,
+	bulkLeaveFeature,
+	groupLayoutFeature,
+	groupMorePillFeature,
+	communityStatsFeature,
+	groupTrackMenuFeature,
+	exactMemberCountsFeature,
+	groupHiddenGamesFeature,
+	groupLayoutClassFeature,
+
+	// Community configure
+	groupAdminCashFeature,
+	groupPendingSoonFeature,
+
+	// Transactions
+	transactionsCashFeature,
+	spendingRefreshFeature,
+	totalSpentFeature,
+	totalEarnedFeature,
+	spendingBreakdownFeature,
+	pendingSoonFeature,
+
+	// Messages
+	messagesLayoutFeature,
+	markAllAsReadFeature,
+	pageJumpFeature,
+
+	// Account
+	bulkUnblockFeature,
+
+	// Creator Dashboard and Store
+	createAssetOptionsFeature,
+	createDownloadVersionFeature,
+	createStoreFeature,
 ] as const satisfies readonly Feature[]
 
 export type FeatureId = (typeof FEATURES)[number]["id"]
