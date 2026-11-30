@@ -182,24 +182,6 @@ interface XsrfInit extends RequestInit {
 	xsrf?: boolean
 }
 
-export interface RemovalResult {
-	ok: boolean
-	status: number
-	/** Seconds to wait, when the answer was a 429 that said. */
-	retryAfter: number | null
-}
-
-const removalResult = (answer: Promise<unknown>): Promise<RemovalResult> =>
-	answer.then(
-		() => ({ ok: true, status: 200, retryAfter: null }),
-		(err: unknown) => {
-			if (!isApiError(err)) {
-				throw err
-			}
-			return { ok: false, status: err.status, retryAfter: err.retryAfter }
-		},
-	)
-
 /** @deprecated use a typed endpoint from `api` in "@/api" */
 export const xsrfFetch = (url: string, { xsrf, method, headers, body, credentials, cache }: XsrfInit = {}) =>
 	robloxFetch({
@@ -386,8 +368,6 @@ export const RobloxApi = {
 					credentials: "include",
 				},
 			).then((res) => res.json()),
-
-		deleteBadge: (badgeId: BadgeId) => removalResult(api.inventory.deleteBadge({ badgeId })),
 	},
 	catalog: {
 		getBundleDetails: cacheResult(10e3, (bundleId: BundleId) =>
@@ -630,8 +610,5 @@ export const RobloxApi = {
 				},
 			).then((res) => res.json()),
 	},
-	www: {
-		// What the Creator Store's own Delete from Inventory calls.
-		deleteAssetFromInventory: (assetId: AssetId) => removalResult(api.inventory.deleteAsset({ assetId })),
-	},
+	www: {},
 }

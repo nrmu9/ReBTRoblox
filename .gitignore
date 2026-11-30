@@ -12,3 +12,7 @@ test/e2e/.output/
 .env.*
 RELEASING.md
 AMO-LISTING.md
+
+# Local e2e recordings: never committed, they come from real Roblox pages
+test/e2e/.recordings/
+test/e2e/.output/

@@ -256,7 +256,6 @@ export interface PageEvents {
 	adjustWorn: [list: Worn[]]
 	adjustResult: [assetId: number, ok: boolean]
 	checkOwnedAsset: [assetId: number]
-	inventoryUpdateEnd: []
 	ownFriendAction: [otherId: number, action: FriendAction]
 	robloxResponse: [url: string, json: unknown]
 	robloxPresenceLive: [presences: unknown[], starts: Record<number, number>]

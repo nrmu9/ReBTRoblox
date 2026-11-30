@@ -33,12 +33,41 @@ body .page-content {
 	padding-top: 16px;
 }
 
-.btr-it-checkbox input[type="checkbox"] + label:before {
-	background-color: white;
+/* Select mode for removing several items at once */
+#inventory-container .container-header .btr-it-toggle {
+	float: right;
+	margin-left: 12px;
 }
 
-/* An item Remove could not remove, left checked to try again. */
-.btr-it-failed .item-card-thumb-container {
-	outline: 2px solid var(--color-system-alert, #e5484d);
+#inventory-container .btr-it-bar {
+	clear: both;
+	margin: 0 0 12px;
+}
+
+#inventory-container #assetsItems .item-card-container {
+	position: relative;
+}
+
+.btr-bulk-selecting #assetsItems .item-card {
+	cursor: pointer;
+	user-select: none;
+}
+
+#inventory-container #assetsItems li.btr-bulk-selected {
+	outline: none;
+}
+
+#inventory-container #assetsItems li.btr-bulk-selected .item-card-thumb-container {
+	outline: 2px solid var(--color-system-emphasis, currentColor);
 	outline-offset: -2px;
+}
+
+#inventory-container #assetsItems .btr-bulk-locked {
+	opacity: 0.5;
+	cursor: not-allowed;
+}
+
+#inventory-container #assetsItems .btr-bulk-locked .btr-bulk-check,
+#inventory-container #assetsItems .btr-bulk-removed .btr-bulk-check {
+	display: none;
 }
