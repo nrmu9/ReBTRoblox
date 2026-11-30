@@ -108,11 +108,13 @@ export const matchesFilter = (community: Community, filter: string): boolean => 
 
 export interface Membership {
 	rank: number
+	/** The community's owner is the one asking. */
+	owned: boolean
 	role: string
 	primary: boolean
 }
 
-export const readMemberships = (json: unknown): Map<number, Membership> => {
+export const readMemberships = (json: unknown, me = 0): Map<number, Membership> => {
 	const memberships = new Map<number, Membership>()
 
 	for (const entry of isRecord(json) && Array.isArray(json["data"]) ? json["data"] : []) {
@@ -122,6 +124,8 @@ export const readMemberships = (json: unknown): Map<number, Membership> => {
 		if (group && isId(group["id"]) && role) {
 			memberships.set(group["id"], {
 				rank: Number(role["rank"]) || 0,
+				// An owner can hold a lower role than the top one.
+				owned: !!me && isRecord(group["owner"]) && group["owner"]["userId"] === me,
 				role: typeof role["name"] === "string" ? role["name"] : "",
 				primary: (entry as Record<string, unknown>)["isPrimaryGroup"] === true,
 			})

@@ -80,7 +80,8 @@ export const SHARED_DATA = {
 				void (browser as unknown as FirefoxBrowser).contentScripts
 					.register({
 						matches: entry.matches ?? [],
-						excludeMatches: entry.exclude_matches ?? [],
+						// Firefox refuses an empty list.
+						...(entry.exclude_matches?.length && { excludeMatches: entry.exclude_matches }),
 						js: [
 							{
 								code: `const SHARED_DATA_PAYLOAD = ${dataString}; window.ReBTRoblox?.SHARED_DATA?.payloadPromise?.$resolve()`,

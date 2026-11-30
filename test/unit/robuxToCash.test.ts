@@ -6,6 +6,8 @@ import { parseCustomRate, RobuxToCash } from "@/features/robux/robuxToCash"
 test("Numbers get thousands separators", () => {
 	assert.equal(formatNumber(446605), "446,605")
 	assert.equal(formatNumber("1149.99"), "1,149.99")
+	assert.equal(formatNumber(-1204), "-1,204")
+	assert.equal(formatNumber(-12), "-12")
 	assert.equal(formatNumber("999"), "999")
 })
 

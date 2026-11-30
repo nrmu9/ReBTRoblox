@@ -17,6 +17,8 @@ const LEAVE_GAP = 800
 const OWNER_RANK = 255
 const COMMUNITIES = ["community", "communities"] as const
 
+const isOwned = (membership: Membership) => membership.owned || membership.rank >= OWNER_RANK
+
 const ITEMS = "[group-react-groups-list] .groups-list-items-container a.groups-list-item"
 
 const groupIdOf = (item: Element) =>
@@ -27,7 +29,7 @@ export const initBulkLeave = (me: number): void => {
 	const url = `https://groups.roblox.com/v1/users/${me}/groups/roles`
 	const memberships = waitForRobloxResponse((responseUrl) => responseUrl.startsWith(url))
 		.then(async (json) => json ?? { data: await orNull(api.groups.rolesOf({ userId: me })) })
-		.then(readMemberships)
+		.then((json) => readMemberships(json, me))
 
 	const selected = new Map<number, BulkItem & { icon: string; primary: boolean }>()
 	const left = new Set<number>()
@@ -48,7 +50,7 @@ export const initBulkLeave = (me: number): void => {
 	const items = () => findAll<HTMLAnchorElement>(document, ITEMS)
 	const canLeave = (id: number) => {
 		const membership = known.get(id)
-		return !!membership && membership.rank < OWNER_RANK && !left.has(id)
+		return !!membership && !isOwned(membership) && !left.has(id)
 	}
 
 	const refresh = () => {
@@ -56,7 +58,8 @@ export const initBulkLeave = (me: number): void => {
 
 		for (const item of items()) {
 			const id = groupIdOf(item)
-			const owned = (known.get(id)?.rank ?? 0) >= OWNER_RANK
+			const membership = known.get(id)
+			const owned = !!membership && isOwned(membership)
 			item.classList.toggle("btr-bulk-selected", selected.has(id))
 			item.classList.toggle("btr-bulk-removed", left.has(id))
 			item.classList.toggle("btr-bulk-locked", selecting && owned)

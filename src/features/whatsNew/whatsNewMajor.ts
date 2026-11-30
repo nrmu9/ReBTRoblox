@@ -246,6 +246,7 @@ export const showMajorRelease = (major: Release, others: Release[], onDismiss?: 
 
 	/** Each section, and the chip that is marked while it is at the top. */
 	const marks: { section: HTMLElement; chip: HTMLElement }[] = []
+	let picked: HTMLElement | null = null
 
 	const addSection = (chipLabel: string | undefined, accent: string | undefined, section: HTMLElement) => {
 		body.append(accented(section, accent))
@@ -262,9 +263,11 @@ export const showMajorRelease = (major: Release, others: Release[], onDismiss?: 
 		>
 			${chipLabel ?? ""}
 		</button>`
-		on(chip, "click", () =>
-			body.scrollTo({ top: section.offsetTop - body.offsetTop, behavior: "smooth" }),
-		)
+		on(chip, "click", () => {
+			picked = chip
+			markCurrent()
+			body.scrollTo({ top: section.offsetTop - body.offsetTop, behavior: "smooth" })
+		})
 		chips.append(accented(chip, accent))
 		marks.push({ section, chip })
 	}
@@ -293,12 +296,17 @@ export const showMajorRelease = (major: Release, others: Release[], onDismiss?: 
 		addSection(group.chip, group.accent, section)
 	}
 
-	const markCurrent = () => {
+	function markCurrent() {
 		const top = body.scrollTop + body.offsetTop + 48
 		const atEnd = body.scrollTop + body.clientHeight >= body.scrollHeight - 4
-		let current = marks[0]?.chip
+		// A clicked chip stays lit, even when its section is too near the end to reach the top.
+		let current = picked ?? marks[0]?.chip
 
 		for (const [index, mark] of marks.entries()) {
+			if (picked) {
+				break
+			}
+
 			if (mark.section.offsetTop <= top || (atEnd && index === marks.length - 1)) {
 				current = mark.chip
 			}
@@ -313,6 +321,18 @@ export const showMajorRelease = (major: Release, others: Release[], onDismiss?: 
 		}
 	}
 	on(body, "scroll", markCurrent, { passive: true })
+
+	// The reader scrolling on their own hands the chips back to the scroll position.
+	for (const type of ["wheel", "touchstart", "keydown", "pointerdown"] as const) {
+		on(
+			body,
+			type,
+			() => {
+				picked = null
+			},
+			{ passive: true },
+		)
+	}
 
 	const settings = button("Settings", false)
 	const done = button("Got it", true)

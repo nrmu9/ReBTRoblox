@@ -39,9 +39,14 @@ export const startDevProbe = (): void => {
 	for (const level of ["error", "warn"] as const) {
 		const original = console[level]
 
-		console[level] = function (...args: unknown[]) {
-			send(level, args.map(describe))
-			return original.apply(this, args)
+		// Firefox can make console's methods read-only in a content script.
+		try {
+			console[level] = function (...args: unknown[]) {
+				send(level, args.map(describe))
+				return original.apply(this, args)
+			}
+		} catch {
+			/* errors still arrive through the listeners below */
 		}
 	}
 

@@ -99,9 +99,12 @@ export const onceFn = <T extends (...args: never[]) => unknown>(fn: T): T => {
 
 export { delay } from "@/util/delay"
 
-/** 1234567.5 becomes 1,234,567.5. */
-export const formatNumber = (num: number | string) =>
-	String(num).replace(/(\d\d*?)(?=(?:\d{3})+(?:\.|$))/gy, "$1,")
+/** 1234567.5 becomes 1,234,567.5, and -1204 becomes -1,204. */
+export const formatNumber = (num: number | string) => {
+	const text = String(num)
+	const sign = text.startsWith("-") ? "-" : ""
+	return sign + text.slice(sign.length).replace(/(\d\d*?)(?=(?:\d{3})+(?:\.|$))/gy, "$1,")
+}
 
 /** A name as Roblox writes it in a page's address, such as /games/1/My-Game. */
 export const formatUrlName = (name: string, def = "Name") =>

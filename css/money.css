@@ -623,11 +623,10 @@
 .btr-insights-toggle {
 	flex: none;
 	padding: 2px 0;
-	opacity: 0.7;
+	color: var(--color-content-link, #335fff);
 }
 
 .btr-insights-toggle:hover {
-	opacity: 1;
 	text-decoration: underline;
 }
 
@@ -908,8 +907,11 @@
 	cursor: pointer;
 }
 
+.btr-insights-tree-up {
+	color: var(--color-content-link, #335fff);
+}
+
 .btr-insights-tree-up:hover {
-	color: var(--color-content-default, inherit);
 	text-decoration: underline;
 }
 

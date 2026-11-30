@@ -123,8 +123,23 @@ test("memberships keep each community's rank, role and whether it's primary", ()
 	assert.deepEqual(
 		[...memberships],
 		[
-			[7, { rank: 1, role: "Member", primary: true }],
-			[9, { rank: 255, role: "Owner", primary: false }],
+			[7, { rank: 1, role: "Member", primary: true, owned: false }],
+			[9, { rank: 255, role: "Owner", primary: false, owned: false }],
 		],
 	)
+})
+
+test("an owner holding a lower role still counts as owning the community", () => {
+	const memberships = readMemberships(
+		{
+			data: [
+				{ group: { id: 7, owner: { userId: 42 } }, role: { name: "Member", rank: 1 } },
+				{ group: { id: 9, owner: { userId: 5 } }, role: { name: "Member", rank: 1 } },
+			],
+		},
+		42,
+	)
+
+	assert.equal(memberships.get(7)?.owned, true)
+	assert.equal(memberships.get(9)?.owned, false)
 })
