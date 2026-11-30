@@ -22,7 +22,7 @@ export const monthsText = (count: number): string =>
 export const timesText = (count: number): string => `×${formatNumber(count)}`
 
 export const LOADING = "Loading…"
-export const EMPTY = "Nothing in this time"
+export const EMPTY = "Nothing in this period"
 export const CUT_OFF = "Roblox doesn't let the oldest part of your history be read"
 const FIRST_READ = "Reading your transaction history. This can take a few minutes the first time"
 

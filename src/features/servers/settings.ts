@@ -23,7 +23,7 @@ export const serverSettings = defineSettings("gamedetails", {
 	serverTools: toggle({
 		default: true,
 		label: "Server Tools",
-		desc: "Adds a button to join the smallest server. With Server Info set to Region, you can also filter by region",
+		desc: "Adds a button to join the smallest server. When Server Info shows regions, you can also filter by region",
 		panel: { page: "gamedetails", order: 110 },
 	}),
 	serverList: toggle({

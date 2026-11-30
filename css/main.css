@@ -2959,7 +2959,8 @@ a:hover .btr-qp,
 .btr-bulk-bar[hidden],
 .btr-groups-bar [hidden],
 .btr-pending-list[hidden],
-.btr-unblock-error[hidden] {
+.btr-unblock-error[hidden],
+.btr-unblock-bar[hidden] {
 	display: none !important;
 }
 
@@ -3110,7 +3111,7 @@ a:hover .btr-qp,
 	margin: 8px 0 12px;
 }
 
-.btr-unblock-bar + .btr-bulk-bar {
+.btr-unblock-bar:not([hidden]) + .btr-bulk-bar {
 	margin-top: 0;
 }
 

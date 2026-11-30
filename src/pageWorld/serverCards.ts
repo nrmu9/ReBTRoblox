@@ -196,6 +196,11 @@ const infoLines = (
 				`Running since ${new Date(info.startedAt).toLocaleString()}`,
 			),
 		)
+	} else if (options.uptime && info) {
+		// Keeps the card as tall as its neighbours, whose rows line up across the grid.
+		lines.push(
+			infoLine("uptime", "regular-clock", "Unknown", "Roblox didn't say when this server started"),
+		)
 	}
 
 	if (options.version && info?.placeVersion) {

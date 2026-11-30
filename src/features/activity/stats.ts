@@ -167,7 +167,7 @@ const statsSection = (segments: PresenceSegment[], online: boolean, since: numbe
 	const section = html`<div class="btr-stats"></div>`
 
 	if (!stats.onlineTime) {
-		section.append(html`<p class="btr-activity-empty">Not seen online in this time.</p>`)
+		section.append(html`<p class="btr-activity-empty">Not seen online in this period.</p>`)
 		return section
 	}
 

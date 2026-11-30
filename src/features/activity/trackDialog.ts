@@ -171,7 +171,7 @@ const renderOverview = async (
 			card(
 				"Favorites",
 				favorites.at(-1)?.value.toLocaleString("en-US") ?? "–",
-				favorites.length > 1 ? `${gainOf(favorites)} in this time` : "",
+				favorites.length > 1 ? `${gainOf(favorites)} in this period` : "",
 			),
 			card(
 				"Rating",

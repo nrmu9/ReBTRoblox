@@ -143,26 +143,26 @@ const tilesOf = (data: InsightsAnswer) => {
 			highlights.biggest ? ui.robuxAmount(highlights.biggest.robux) : none,
 			highlights.biggest
 				? `${highlights.biggest.name} · ${ui.formatDay(highlights.biggest.at)}`
-				: "Nothing bought in this time",
+				: "Nothing bought in this period",
 		),
 		tile(
 			"Biggest day",
 			highlights.biggestDay ? ui.robuxAmount(highlights.biggestDay.robux) : none,
 			highlights.biggestDay
 				? `${ui.formatDay(highlights.biggestDay.at)} · ${ui.purchasesText(highlights.biggestDay.count)}`
-				: "Nothing bought in this time",
+				: "Nothing bought in this period",
 		),
 		tile(
 			"Busiest month",
 			highlights.busiestMonth ? ui.robuxAmount(highlights.busiestMonth.robux) : none,
 			highlights.busiestMonth
 				? `${ui.formatPeriod(highlights.busiestMonth.month)} · ${ui.purchasesText(highlights.busiestMonth.count)}`
-				: "Nothing bought in this time",
+				: "Nothing bought in this period",
 		),
 		tile(
 			"First purchase",
 			first ? ui.formatDay(first.at) : none,
-			first ? `${first.name} · ${formatNumber(first.robux)} Robux` : "Nothing bought in this time",
+			first ? `${first.name} · ${formatNumber(first.robux)} Robux` : "Nothing bought in this period",
 		),
 	]
 }
@@ -268,7 +268,7 @@ const monthsSection = (data: InsightsAnswer, width: number, tip: Tip): Section =
 	const many = months.length > 24
 
 	if (!months.some((flow) => flow.spent || robuxIn(flow))) {
-		return emptySection("months", "Each month", "Nothing spent or received in this time")
+		return emptySection("months", "Each month", "Nothing spent or received in this period")
 	}
 
 	return {

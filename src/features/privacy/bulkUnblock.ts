@@ -136,6 +136,9 @@ export const initBulkUnblock = (): void => {
 		setChipPressed(toggle, active)
 		setLabel(toggle, active ? "Done" : "Select")
 		bar.hidden = !active
+		// While picking, Done sits on the bar as it does on the other bulk tools.
+		head.hidden = active
+		;(active ? bar : head).append(toggle)
 
 		if (!active) {
 			selected.clear()
