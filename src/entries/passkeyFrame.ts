@@ -1,43 +1,52 @@
 import {
-	CREATOR_HUB_ORIGIN,
+	parseAnswer,
 	parseGetOptions,
-	PORT_MESSAGE,
+	parseWireRequest,
+	PASSKEY_EVENTS,
+	popupToken,
+	readDetail,
 	toCredential,
 	toErrorName,
-	type FrameMessage,
+	toPlainCredential,
+	toRequestOptions,
+	toWireCredential,
+	toWireRequest,
+	type GetMessage,
+	type PasskeyErrorName,
+	type PopupMessage,
 } from "@/features/creatorHubPasskeys/protocol"
-import { isId, isRecord } from "@/platform/pageInput"
+import { isRecord } from "@/platform/pageInput"
 
-// The page world of www.roblox.com's 2-step frame (Firefox only): its roblox.com passkey requests
-// go to the create.roblox.com page around it, once that page hands this frame a port.
+// The page world of www.roblox.com's challenge page (Firefox only). In the Creator Hub's 2-step
+// frame, roblox.com passkey requests go to passkeyRelay.ts, which takes them only in a Creator Hub
+// tab; in our popup, the request it hands over is signed with the page's own credentials.get.
 
-const arm = (port: MessagePort) => {
+const refusal = (name: PasskeyErrorName) => new DOMException("The passkey request was not allowed.", name)
+
+const proxyFrame = () => {
 	const credentials = navigator.credentials
 	// Read now, after a password manager's shim has replaced it.
 	const previous = credentials.get
 	const waiting = new Map<number, { resolve(credential: Credential): void; reject(error: unknown): void }>()
 	let lastId = 0
 
-	port.onmessage = ({ data }: MessageEvent<unknown>) => {
-		const message = isRecord(data) ? data : {}
-		const id = message["id"]
-		const request = isId(id) ? waiting.get(id) : undefined
+	document.addEventListener(PASSKEY_EVENTS.answer, (ev) => {
+		const answer = parseAnswer(readDetail(ev))
+		const request = answer && waiting.get(answer.id)
 
-		if (!isId(id) || !request) {
+		if (!answer || !request) {
 			return
 		}
 
-		waiting.delete(id)
-		const credential = message["kind"] === "result" ? toCredential(message["credential"]) : null
+		waiting.delete(answer.id)
+		const credential = "credential" in answer ? toCredential(answer.credential) : null
 
 		if (credential) {
 			request.resolve(credential)
 		} else {
-			request.reject(
-				new DOMException("The passkey request was not allowed.", toErrorName(message["name"])),
-			)
+			request.reject(refusal("name" in answer ? answer.name : "NotAllowedError"))
 		}
-	}
+	})
 
 	credentials.get = function get(options) {
 		const publicKey = parseGetOptions(options)
@@ -46,35 +55,59 @@ const arm = (port: MessagePort) => {
 			return previous.call(credentials, options)
 		}
 
-		const message: FrameMessage = { kind: "get", id: ++lastId, publicKey }
-
-		return new Promise((resolve, reject) => {
-			waiting.set(message.id, { resolve, reject })
-			port.postMessage(message)
+		const message: GetMessage = { kind: "get", id: ++lastId, request: toWireRequest(publicKey) }
+		const event = new CustomEvent(PASSKEY_EVENTS.get, {
+			detail: JSON.stringify(message),
+			cancelable: true,
 		})
+
+		// The relay cancels the event when it takes the request: in a Creator Hub tab, one at a time.
+		if (document.dispatchEvent(event)) {
+			return previous.call(credentials, options)
+		}
+
+		return new Promise((resolve, reject) => waiting.set(message.id, { resolve, reject }))
 	}
 }
 
-if (window.parent !== window && window.parent === window.top) {
-	let armed = false
+const signInPopup = () => {
+	let signing = false
 
-	window.addEventListener("message", (ev) => {
-		const port = ev.ports[0]
+	const reply = (message: PopupMessage) =>
+		document.dispatchEvent(new CustomEvent(PASSKEY_EVENTS.signed, { detail: JSON.stringify(message) }))
 
-		if (
-			armed ||
-			ev.source !== window.parent ||
-			ev.origin !== CREATOR_HUB_ORIGIN ||
-			!isRecord(ev.data) ||
-			ev.data["type"] !== PORT_MESSAGE ||
-			ev.ports.length !== 1 ||
-			!port
-		) {
+	document.addEventListener(PASSKEY_EVENTS.sign, (ev) => {
+		const detail = readDetail(ev)
+		const request = isRecord(detail) ? parseWireRequest(detail["request"]) : null
+
+		if (signing || !request) {
 			return
 		}
 
-		armed = true
-		ev.stopImmediatePropagation()
-		arm(port)
+		signing = true
+
+		// The page's own: a password manager's shim, which works here as the page is top level.
+		navigator.credentials
+			.get({ publicKey: toRequestOptions(request) })
+			.then((credential) => {
+				const plain = toPlainCredential(credential)
+				reply(
+					plain
+						? { kind: "result", credential: toWireCredential(plain) }
+						: { kind: "error", name: "NotAllowedError" },
+				)
+			})
+			.catch((ex: unknown) => reply({ kind: "error", name: toErrorName(ex) }))
 	})
+}
+
+if (window.parent !== window && window.parent === window.top) {
+	// Bitwarden adds its shim to a frame once the frame's DOM is in; this goes on top of it.
+	if (document.readyState === "complete") {
+		proxyFrame()
+	} else {
+		window.addEventListener("load", proxyFrame, { once: true })
+	}
+} else if (window.top === window && popupToken(location.href)) {
+	signInPopup()
 }

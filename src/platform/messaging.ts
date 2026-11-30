@@ -358,5 +358,6 @@ export const contentScript = {
 }
 
 if (IS_BACKGROUND_PAGE) {
-	chrome.runtime.onConnect.addListener((port) => contentScript.onPortAdded(port))
+	// Named ports are a feature's own (src/features/creatorHubPasskeys).
+	chrome.runtime.onConnect.addListener((port) => !port.name && contentScript.onPortAdded(port))
 }

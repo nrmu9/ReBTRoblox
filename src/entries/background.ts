@@ -22,9 +22,13 @@ import { startErrorLog } from "@/platform/errorLog"
 import { installRateLimit } from "@/platform/rateLimit"
 import "@/engine/Constants"
 import { answerBackgroundCalls } from "@/api/background"
+import { startPasskeyBroker } from "@/features/creatorHubPasskeys/background"
 
 installRateLimit()
 answerBackgroundCalls()
+if (__PASSKEY_PROXY__) {
+	startPasskeyBroker()
+}
 startErrorLog("background")
 startWatching()
 startJoinService()

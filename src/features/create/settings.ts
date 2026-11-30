@@ -24,7 +24,7 @@ export const createSettings = defineSettings("create", {
 		label: "Fix Passkeys in Firefox",
 		desc: __MV3__
 			? "Firefox only. Chrome doesn't need it"
-			: "Lets a passkey saved in Bitwarden or another password manager pass the Creator Hub's 2-step verification",
+			: "Lets a passkey saved in Bitwarden or another password manager pass the Creator Hub's 2-step verification, from a small roblox.com window",
 		search: "security key bitwarden 2sv two step",
 		panel: { page: "create", order: 30 },
 	}),
