@@ -15,6 +15,9 @@ import { initRobuxAfterPurchase } from "@/feat/robux/afterPurchase"
 import { initBuyWithoutReload } from "@/feat/robux/buyWithoutReload"
 import { initSendRobuxSheet } from "@/feat/robux/sendRobux"
 import { recordPresences } from "@/feat/activity/presence"
+import { presence as presenceCache } from "@/api/cache"
+import { listOf } from "@/api/check"
+import { readPresence } from "@/api/endpoints/presence"
 import { onRobloxResponse } from "@/feat/robloxResponses"
 import { recordExperimentPage } from "@/feat/experimentHints"
 import { SETTINGS } from "@/feat/settings"
@@ -1410,14 +1413,22 @@ pageInit.www = () => {
 
 	applyChatSettings()
 
+	// Every presence Roblox's page or a feature asks for feeds the profile's last seen.
+	const recordSeen = (presences: unknown[]) => {
+		if (SETTINGS.get("profile.lastSeen")) {
+			recordPresences(presences)
+		}
+	}
+
 	onRobloxResponse(
 		(url) => url.includes("presence.roblox.com/v1/presence/users"),
 		(json) => {
-			if (SETTINGS.get("profile.lastSeen") && Array.isArray(json?.userPresences)) {
-				recordPresences(json.userPresences)
-			}
+			const presences = listOf(json, "userPresences", readPresence) ?? []
+			presenceCache.remember(presences)
+			recordSeen(presences)
 		},
 	)
+	presenceCache.onFetched(recordSeen)
 
 	// Declining every request at once has no other person: 0.
 	injectScript.listen("ownFriendAction", (otherId, action) => {

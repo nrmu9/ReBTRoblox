@@ -4,7 +4,7 @@ import { query } from "@/core/query"
 import { formatNumber } from "@/core/util"
 import { SETTINGS } from "@/feat/settings"
 import { formatUrlName } from "@/pages/common"
-import { RobloxApi } from "@/rbx/RobloxApi"
+import { thumbnails } from "@/api/cache"
 import {
 	type Badge,
 	type Creator,
@@ -267,11 +267,11 @@ const loadBadges = async (section: HTMLElement, universeId: number) => {
 		return
 	}
 
-	const json: any = await RobloxApi.thumbnails.getBadgeIcons
-		.batch(badges.map((badge) => badge.id))
-		.catch(() => null)
-	const icons = new Map<number, string>(
-		(Array.isArray(json?.data) ? json.data : []).map((x: any) => [x?.targetId, x?.imageUrl]),
+	const icons = await thumbnails.getMany(
+		"BadgeIcon",
+		badges.map((badge) => badge.id),
+		"150x150",
+		{ placeholders: true },
 	)
 
 	const list = section.$req(".stack-list")

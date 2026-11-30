@@ -3,7 +3,6 @@ import type {
 	BadgeId,
 	BundleId,
 	GamePassId,
-	GroupId,
 	CollectionItemType,
 	OutfitId,
 	PlaceId,
@@ -14,12 +13,13 @@ import type {
 	VoiceSettingsResponse,
 } from "@/rbx/types"
 import { api, isApiError, orNull, succeeded } from "@/api"
+import { games, places, presence, thumbnails, users, type ThumbType } from "@/api/cache"
+import type { ThumbnailFormat, ThumbnailSize as ApiThumbnailSize } from "@/api/endpoints/thumbnails"
 import type { BatchThumbnailRequest } from "@/api/endpoints/thumbnails"
 import { CSRF } from "@/api/csrf"
 import { robloxFetch, type Method } from "@/api/request"
 import { backgroundScript, contentScript } from "@/core/messaging"
 import { IS_BACKGROUND_PAGE, IS_CHROME } from "@/core/env"
-import { recordPresences } from "@/feat/activity/presence"
 
 const wrapArgs = async (args: unknown): Promise<unknown> => {
 	// Chrome messages carry only JSON-able data.
@@ -213,8 +213,23 @@ export const xsrfFetch = (url: string, { xsrf, method, headers, body, credential
 		csrf: xsrf === true,
 	})
 
-/** One of Roblox's oldest games, there to keep another from being asked for alone. */
-const GAME_DETAILS_COMPANION = 1818 as UniverseId
+const asList = <T>(ids: T | T[]): T[] => (Array.isArray(ids) ? ids : [ids])
+
+// The old answers' shapes, over the shared caches; loosely typed, as the old ones were.
+const legacyPlaces = (placeIds: PlaceId | PlaceId[]): Promise<any> => places.list(asList(placeIds))
+const legacyGames = (universeIds: UniverseId | UniverseId[]) =>
+	games.list(asList(universeIds)).then((data) => ({ data }))
+// Roblox's own pages send "webp"; the cache keys on one spelling.
+const formatOf = (format: string | undefined): ThumbnailFormat =>
+	format?.toLowerCase() === "webp" ? "Webp" : format?.toLowerCase() === "jpeg" ? "Jpeg" : "Png"
+
+const legacyThumbs = (type: ThumbType) => {
+	const ask = (ids: number | (number | string)[], size: ThumbnailSize = "150x150") =>
+		thumbnails
+			.lookupMany(type, asList(ids).map(Number), size as ApiThumbnailSize)
+			.then((data) => ({ data }))
+	return Object.assign(ask, { batch: ask })
+}
 
 const batchable = (limit: number, callback: any) => {
 	const batches: any[] = []
@@ -450,29 +465,11 @@ export const RobloxApi = {
 		),
 	},
 	games: {
-		getPlaceDetails: batchable(50, (placeIds: PlaceId[]) =>
-			xsrfFetch(
-				`https://games.roblox.com/v1/games/multiget-place-details?placeIds=${placeIds.join("&placeIds=")}`,
-				{
-					credentials: "include",
-				},
-			).then((res) => res.json()),
-		),
+		/** @deprecated use places from "@/api/cache" */
+		getPlaceDetails: Object.assign(legacyPlaces, { batch: legacyPlaces }),
 
-		// Asked for alone, a game can come back blank ("[TITLE UNAVAILABLE]", id 0).
-		getGameDetails: batchable(50, (universeIds: UniverseId[]) => {
-			const asked = new Set(universeIds.map(String))
-			const ids = universeIds.length === 1 ? [...universeIds, GAME_DETAILS_COMPANION] : universeIds
-
-			return xsrfFetch(`https://games.roblox.com/v1/games?universeIds=${ids.join("&universeIds=")}`, {
-				credentials: "include",
-			})
-				.then((res) => res.json())
-				.then((json) => ({
-					...json,
-					data: json?.data?.filter((game: any) => asked.has(String(game.id))),
-				}))
-		}),
+		/** @deprecated use games from "@/api/cache" */
+		getGameDetails: Object.assign(legacyGames, { batch: legacyGames }),
 
 		getFavorites: (userId: UserId, limit = 10, cursor = "") =>
 			xsrfFetch(
@@ -537,15 +534,9 @@ export const RobloxApi = {
 			),
 	},
 	presence: {
+		/** @deprecated use presence from "@/api/cache" */
 		getPresence: (userIds: UserId[]) =>
-			api.presence.ofUsers({ userIds }).then((userPresences) => {
-				// Every presence asked for feeds the profile's last seen.
-				if (!IS_BACKGROUND_PAGE) {
-					recordPresences(userPresences)
-				}
-
-				return { userPresences }
-			}),
+			presence.list(userIds).then((userPresences) => ({ userPresences })),
 	},
 	privatemessages: {
 		getMessages: (pageNumber = 1, pageSize = 20, messageTab = "Inbox") =>
@@ -567,23 +558,8 @@ export const RobloxApi = {
 		markAsRead: (messageIds: number[]) => api.account.markMessagesRead({ messageIds }),
 	},
 	thumbnails: {
-		getAvatarHeadshots: batchable(100, (userIds: UserId[], size: ThumbnailSize = "150x150") =>
-			xsrfFetch(
-				`https://thumbnails.roblox.com/v1/users/avatar-headshot?userIds=${userIds.join(",")}&size=${size}&format=Png`,
-				{
-					credentials: "include",
-				},
-			).then((res) => res.json()),
-		),
-
-		getAvatarThumbnails: batchable(100, (userIds: UserId[], size: ThumbnailSize = "150x150") =>
-			xsrfFetch(
-				`https://thumbnails.roblox.com/v1/users/avatar?userIds=${userIds.join(",")}&size=${size}&format=Png`,
-				{
-					credentials: "include",
-				},
-			).then((res) => res.json()),
-		),
+		/** @deprecated use thumbnails from "@/api/cache" */
+		getAvatarThumbnails: legacyThumbs("Avatar"),
 
 		getGameThumbnails: batchable(
 			100,
@@ -596,44 +572,35 @@ export const RobloxApi = {
 				).then((res) => res.json()),
 		),
 
-		getGroupIcons: batchable(
-			100,
-			(groupIds: GroupId[], size: ThumbnailSize = "150x150", isCircular = false) =>
-				xsrfFetch(
-					`https://thumbnails.roblox.com/v1/groups/icons?groupIds=${groupIds.join(",")}&size=${size}&format=Png&isCircular=${isCircular}`,
-					{
-						credentials: "include",
-					},
-				).then((res) => res.json()),
-		),
+		/** @deprecated use thumbnails from "@/api/cache" */
+		getGroupIcons: legacyThumbs("GroupIcon"),
 
-		getBadgeIcons: batchable(100, (badgeIds: BadgeId[], size: ThumbnailSize = "150x150") =>
-			xsrfFetch(
-				`https://thumbnails.roblox.com/v1/badges/icons?badgeIds=${badgeIds.join(",")}&size=${size}&format=Png`,
-				{
-					credentials: "include",
-				},
-			).then((res) => res.json()),
-		),
+		/** @deprecated use thumbnails from "@/api/cache" */
+		getBadgeIcons: legacyThumbs("BadgeIcon"),
 
-		getPlaceIcons: batchable(
-			100,
-			(placeIds: PlaceId[], size: ThumbnailSize = "150x150", isCircular = false) =>
-				xsrfFetch(
-					`https://thumbnails.roblox.com/v1/places/gameicons?placeIds=${placeIds.join(",")}&size=${size}&format=Png&isCircular=${isCircular}`,
-					{
-						credentials: "include",
-					},
-				).then((res) => res.json()),
-		),
+		/** @deprecated use thumbnails from "@/api/cache" */
+		getPlaceIcons: legacyThumbs("PlaceIcon"),
 
-		/** @deprecated use api.thumbnails.batch */
-		batch: (requests: BatchThumbnailRequest[]) =>
-			api.thumbnails.batch({ requests }).then((data) => ({ data })),
+		/** @deprecated use thumbnails from "@/api/cache" */
+		batch: async (requests: BatchThumbnailRequest[]) => {
+			const data = await Promise.all(
+				requests.map(async (request) => {
+					const thumb = await thumbnails.lookup({
+						type: request.type,
+						id: request.targetId,
+						size: request.size,
+						format: formatOf(request.format),
+						circular: request.isCircular === true,
+					})
+					return thumb && { ...thumb, requestId: request.requestId }
+				}),
+			)
+			return { data: data.filter((thumb) => thumb !== null) }
+		},
 	},
 	users: {
-		/** @deprecated use api.users.byIds */
-		getUserDetails: (userIds: UserId[]) => api.users.byIds({ userIds }).then((data) => ({ data })),
+		/** @deprecated use users from "@/api/cache" */
+		getUserDetails: (userIds: UserId[]) => users.list(userIds).then((data) => ({ data })),
 
 		/** @deprecated use api.users.byUsernames */
 		getUsersByUsernames: (usernames: string[], excludeBannedUsers = true) =>

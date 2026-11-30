@@ -1,7 +1,6 @@
-import { api, orNull } from "@/api"
+import { thumbnails } from "@/api/cache"
 import { isId, isKey } from "@/core/pageInput"
 import { getJson } from "@/core/util"
-import { BATCH, chunks } from "@/rbx/requests"
 
 export interface PrivateServer {
 	vipServerId: number
@@ -97,28 +96,9 @@ export const getPrivateServers = (placeId: number, myId: number): Promise<Server
 	return list
 }
 
-const headshots = new Map<number, string>()
-
-export const getHeadshots = async (userIds: number[]): Promise<Map<number, string>> => {
-	const missing = [...new Set(userIds)].filter((id) => !headshots.has(id))
-
-	for (const batch of chunks(missing, BATCH.thumbnails)) {
-		const thumbs = await orNull(
-			api.thumbnails.of({
-				kind: "users/avatar-headshot",
-				ids: batch,
-				size: HEADSHOT_SIZE,
-				format: "Webp",
-				isCircular: true,
-			}),
-		)
-
-		for (const item of thumbs ?? []) {
-			if (isId(item.targetId) && item.imageUrl?.startsWith("https://")) {
-				headshots.set(item.targetId, item.imageUrl)
-			}
-		}
-	}
-
-	return headshots
-}
+export const getHeadshots = (userIds: number[]): Promise<Map<number, string>> =>
+	thumbnails.getMany("AvatarHeadShot", userIds, HEADSHOT_SIZE, {
+		format: "Webp",
+		circular: true,
+		placeholders: true,
+	})

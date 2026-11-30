@@ -3,7 +3,7 @@ import { html } from "@/core/html"
 import { injectScript } from "@/core/messaging"
 import { SETTINGS } from "@/feat/settings"
 import { addProfileMenuItem } from "@/feat/profile/profileMenu"
-import { getOwnFriendIds } from "@/feat/profile/social"
+import { ownFriends } from "@/api/cache"
 import { parsePinned } from "@/feat/profile/pinOrder"
 
 const PINNED = "profile.pinnedFriendIds"
@@ -150,7 +150,7 @@ export const initPinnedFriends = (me: number): void => {
 }
 
 export const addPinMenuItem = async (me: number, userId: number, signal: AbortSignal): Promise<void> => {
-	if (!(await getOwnFriendIds(me))?.includes(userId) || signal.aborted) {
+	if (!(await ownFriends.ids(me))?.includes(userId) || signal.aborted) {
 		return
 	}
 

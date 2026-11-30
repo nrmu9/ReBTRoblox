@@ -1,4 +1,4 @@
-import { api, orNull } from "@/api"
+import { games as gameCache } from "@/api/cache"
 import { userNames } from "@/feat/activity/users"
 import { html } from "@/core/html"
 import { SETTINGS } from "@/feat/settings"
@@ -141,7 +141,7 @@ export const setupStoredActivity = (modal: SettingsModalState) => {
 		}
 
 		const [gameData, groupData] = await Promise.all([
-			games.length ? orNull(api.games.details({ universeIds: games })) : null,
+			games.length ? gameCache.list(games) : null,
 			groups.length
 				? fetch(`https://groups.roblox.com/v2/groups?groupIds=${groups.join(",")}`, {
 						credentials: "include",

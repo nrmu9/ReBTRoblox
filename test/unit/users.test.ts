@@ -36,6 +36,7 @@ test("a failed request gives what it has rather than throwing", async () => {
 		throw new Error("offline")
 	}) as unknown as typeof fetch
 
-	const names = await userNames([1, 2])
+	// Ones the first test didn't keep.
+	const names = await userNames([1001, 1002])
 	assert.equal(names.size, 0)
 })

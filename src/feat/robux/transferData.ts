@@ -1,4 +1,5 @@
 import { api, callApi, guardWrite, isApiError, orNull } from "@/api"
+import { thumbnails } from "@/api/cache"
 import { injectScript } from "@/core/messaging"
 import { isText } from "@/core/pageInput"
 import { btrLocalStorage } from "@/core/storage"
@@ -121,14 +122,7 @@ export const getRecipient = async (me: number, userId: number): Promise<Recipien
 			}),
 		),
 		orNull(api.users.byId({ userId })),
-		orNull(
-			api.thumbnails.of({
-				kind: "users/avatar-headshot",
-				ids: [userId],
-				size: "150x150",
-				isCircular: false,
-			}),
-		),
+		thumbnails.lookup({ type: "AvatarHeadShot", id: userId, size: "150x150" }),
 		orNull(api.friends.statuses({ userId: me, userIds: [userId] })),
 	])
 
@@ -149,7 +143,7 @@ export const getRecipient = async (me: number, userId: number): Promise<Recipien
 		username,
 		displayName: String(profile?.names?.combinedName ?? user?.displayName ?? username),
 		verified: profile?.isVerified === true || user?.hasVerifiedBadge === true,
-		headshot: headshot?.[0]?.imageUrl ?? null,
+		headshot: headshot?.imageUrl || null,
 		created: Number.isFinite(created) ? new Date(created) : null,
 		friends: typeof status === "string" ? status === "Friends" : null,
 	}

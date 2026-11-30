@@ -43,7 +43,7 @@ export const allPages = async <T = any>(
 	return all
 }
 
-/** Null if any page failed. */
+/** Null if any page failed. Uncached; for the signed-in user, `ownFriends` in "@/api/cache" keeps it. */
 export const friendIdsOf = async (userId: number): Promise<number[] | null> => {
 	const ids: number[] = []
 	let cursor = ""
@@ -62,9 +62,10 @@ export const friendIdsOf = async (userId: number): Promise<number[] | null> => {
 	return ids
 }
 
-/** Banned users included, so a log can name someone gone. */
+/** Uncached, for change checks; anything else uses `users` in "@/api/cache". Banned users included. */
 export const getUsers = (userIds: readonly number[]) =>
 	inBatches(userIds, BATCH.users, (batch) => orNull(api.users.byIds({ userIds: batch })))
 
+/** Uncached, for change checks; anything else uses `presence` in "@/api/cache". */
 export const getPresences = (userIds: readonly number[]) =>
 	inBatches(userIds, BATCH.presence, (batch) => orNull(api.presence.ofUsers({ userIds: batch })))

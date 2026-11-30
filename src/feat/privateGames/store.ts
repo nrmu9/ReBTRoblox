@@ -244,10 +244,10 @@ export const loadStore = async (pane: HTMLElement, universeId: number, place: Pl
 		.filter((id): id is number => id !== null)
 	const [passIcons, assetIcons] = await Promise.all([
 		getIcons(
-			"game-passes",
+			"GamePass",
 			passes.map((pass) => pass.id),
 		),
-		getIcons("assets", [...new Set(assetIds)]),
+		getIcons("Asset", [...new Set(assetIds)]),
 	])
 
 	pane.replaceChildren()

@@ -1,6 +1,5 @@
 import { api, orNull } from "@/api"
-import type { ThumbnailKind } from "@/api/endpoints/thumbnails"
-import { BATCH, inBatches } from "@/rbx/requests"
+import { games, places, thumbnails, users, type ThumbType } from "@/api/cache"
 import { getJson } from "@/core/util"
 import { RobloxApi } from "@/rbx/RobloxApi"
 
@@ -51,54 +50,51 @@ const num = (value: unknown): number | null =>
 const str = (value: unknown): string | null => (typeof value === "string" && value ? value : null)
 
 export const getPlaceInfo = async (placeId: number): Promise<PlaceInfo | null> => {
-	const json: unknown = await RobloxApi.games.getPlaceDetails.batch(placeId).catch(() => null)
-	const place: any = Array.isArray(json) ? json.find((x: any) => x?.placeId === placeId) : null
-	const universeId = num(place?.universeId)
+	const place = await places.get(placeId)
 
-	if (!place || !universeId) {
+	if (!place?.universeId) {
 		return null
 	}
 
 	return {
 		placeId,
-		universeId,
-		name: str(place.name) ?? "",
-		description: typeof place.description === "string" ? place.description : "",
-		builder: str(place.builder) ?? "",
-		builderId: num(place.builderId) ?? 0,
-		hasVerifiedBadge: place.hasVerifiedBadge === true,
-		isPlayable: place.isPlayable === true,
+		universeId: place.universeId,
+		name: place.name,
+		description: place.description,
+		builder: place.builder,
+		builderId: place.builderId,
+		hasVerifiedBadge: place.hasVerifiedBadge,
+		isPlayable: place.isPlayable,
 		reasonProhibited: str(place.reasonProhibited),
 	}
 }
 
 export const getGameInfo = async (universeId: number): Promise<GameInfo | null> => {
-	const json: any = await RobloxApi.games.getGameDetails.batch(universeId).catch(() => null)
-	const game = json?.data?.find((x: any) => x?.id === universeId)
+	const game = await games.get(universeId)
 
 	if (!game) {
 		return null
 	}
 
-	const creatorId = num(game.creator?.id)
+	const { creator } = game
 
 	return {
-		creator: creatorId
+		creator: creator
 			? {
-					id: creatorId,
-					name: str(game.creator.name) ?? "",
-					type: game.creator.type === "Group" ? "Group" : "User",
-					hasVerifiedBadge: game.creator.hasVerifiedBadge === true,
+					id: creator.id,
+					name: creator.name,
+					type: creator.type === "Group" ? "Group" : "User",
+					hasVerifiedBadge: creator.hasVerifiedBadge,
 				}
 			: null,
-		playing: num(game.playing),
-		visits: num(game.visits),
-		favorites: num(game.favoritedCount),
-		maxPlayers: num(game.maxPlayers) || null,
+		playing: game.playing,
+		visits: game.visits,
+		favorites: game.favoritedCount,
+		maxPlayers: game.maxPlayers || null,
 		created: str(game.created),
 		updated: str(game.updated),
-		genre: str(game.genre_l1),
-		subgenre: str(game.genre_l2),
+		genre: str(game.genre),
+		subgenre: str(game.subgenre),
 	}
 }
 
@@ -108,7 +104,7 @@ export const creatorFromPlace = async (place: PlaceInfo): Promise<Creator | null
 		return null
 	}
 
-	const user: any = await getJson(`https://users.roblox.com/v1/users/${place.builderId}`)
+	const user = await users.get(place.builderId)
 
 	return {
 		id: place.builderId,
@@ -201,18 +197,5 @@ export const getBadges = async (universeId: number): Promise<Badge[]> => {
 		: []
 }
 
-export const getIcons = async (kind: ThumbnailKind, ids: number[]): Promise<Map<number, string>> => {
-	const thumbs = await inBatches(ids, BATCH.thumbnails, (batch) =>
-		orNull(api.thumbnails.of({ kind, ids: batch, size: "150x150" })),
-	)
-
-	const icons = new Map<number, string>()
-
-	for (const thumb of thumbs) {
-		if (thumb.imageUrl && thumb.targetId && thumb.state !== "Blocked") {
-			icons.set(thumb.targetId, thumb.imageUrl)
-		}
-	}
-
-	return icons
-}
+export const getIcons = (type: ThumbType, ids: number[]): Promise<Map<number, string>> =>
+	thumbnails.getMany(type, ids, "150x150")

@@ -4,6 +4,7 @@ import { html } from "@/core/html"
 import { isId } from "@/core/pageInput"
 import { btrLocalStorage } from "@/core/storage"
 import { api, orNull } from "@/api"
+import { games, thumbnails } from "@/api/cache"
 import { mostPlayedTogether } from "@/feat/social/parse"
 
 // Roblox only gives the played together insight for this ranking.
@@ -17,18 +18,16 @@ interface Game {
 }
 
 const gameOf = async (universeId: number): Promise<Game | null> => {
-	const [details, icons] = await Promise.all([
-		orNull(api.games.details({ universeIds: [universeId] })),
-		orNull(api.thumbnails.of({ kind: "games/icons", ids: [universeId], size: "50x50", format: "Webp" })),
+	const [game, icon] = await Promise.all([
+		games.get(universeId),
+		thumbnails.lookup({ type: "GameIcon", id: universeId, size: "50x50", format: "Webp" }),
 	])
-	const game = details?.find((entry) => entry.id === universeId)
 
 	if (!game || !isId(game.rootPlaceId)) {
 		return null
 	}
 
-	const icon = icons?.find((entry) => entry.targetId === universeId)?.imageUrl
-	return { name: game.name, rootPlaceId: game.rootPlaceId, icon: icon ?? "" }
+	return { name: game.name, rootPlaceId: game.rootPlaceId, icon: icon?.imageUrl ?? "" }
 }
 
 const findGame = async (userId: number): Promise<Game | null> => {

@@ -1,8 +1,7 @@
+import { places } from "@/api/cache"
 import { isId } from "@/core/pageInput"
-import { getJson } from "@/core/util"
-import { BATCH, chunks } from "@/rbx/requests"
 
-// Asked for only once a tile is hovered, a few at a time, and kept for the page's life.
+// Asked for only once a tile is hovered; tiles hovered close together share a request.
 
 export type PlayState = "play" | "buy" | "blocked"
 
@@ -19,9 +18,6 @@ export interface PlaceInfo {
 }
 
 const PURCHASE_REQUIRED = "PurchaseRequired"
-
-/** Tiles hovered this close together go in one request. */
-const GATHER_MS = 40
 
 export const parsePlaceDetails = (json: unknown): Map<number, PlaceInfo> => {
 	const places = new Map<number, PlaceInfo>()
@@ -51,43 +47,7 @@ export const parsePlaceDetails = (json: unknown): Map<number, PlaceInfo> => {
 	return places
 }
 
-const known = new Map<number, Promise<PlaceInfo | null>>()
-const waiting = new Map<number, (info: PlaceInfo | null) => void>()
-let timer: ReturnType<typeof setTimeout> | null = null
-
-const flush = () => {
-	timer = null
-	const batch = new Map(waiting)
-	waiting.clear()
-
-	for (const ids of chunks([...batch.keys()], BATCH.games)) {
-		void getJson(
-			`https://games.roblox.com/v1/games/multiget-place-details?${ids.map((id) => `placeIds=${id}`).join("&")}`,
-		).then((json) => {
-			const places = parsePlaceDetails(json)
-
-			for (const id of ids) {
-				const info = places.get(id) ?? null
-
-				// A failed answer is asked again on the next hover.
-				if (!json) {
-					known.delete(id)
-				}
-
-				batch.get(id)?.(info)
-			}
-		})
-	}
-}
-
-export const getPlaceInfo = (placeId: number): Promise<PlaceInfo | null> => {
-	let info = known.get(placeId)
-
-	if (!info) {
-		info = new Promise((resolve) => waiting.set(placeId, resolve))
-		known.set(placeId, info)
-		timer ??= setTimeout(flush, GATHER_MS)
-	}
-
-	return info
+export const getPlaceInfo = async (placeId: number): Promise<PlaceInfo | null> => {
+	const place = await places.get(placeId)
+	return place && (parsePlaceDetails([place]).get(placeId) ?? null)
 }

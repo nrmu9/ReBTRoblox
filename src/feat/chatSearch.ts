@@ -1,5 +1,5 @@
 import { watch } from "@/core/watch"
-import { getUsers } from "@/rbx/requests"
+import { users } from "@/api/cache"
 import { isKey } from "@/core/pageInput"
 import { delay } from "@/core/util"
 import { html } from "@/core/html"
@@ -84,9 +84,7 @@ const loadMore = (conversationId: string, upTo: number, onPage: () => void): Pro
 const names = new Map<number, string>()
 
 const loadNames = async (userIds: number[]) => {
-	const missing = [...new Set(userIds)].filter((id) => !names.has(id))
-
-	for (const user of await getUsers(missing)) {
+	for (const user of await users.list(userIds.filter((id) => !names.has(id)))) {
 		names.set(user.id, user.displayName || user.name)
 	}
 }

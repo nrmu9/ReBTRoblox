@@ -1,9 +1,9 @@
 import { api } from "@/api"
+import { ownFriends, presence, users as userCache } from "@/api/cache"
 import { observe, watch } from "@/core/watch"
 import { html } from "@/core/html"
 import { backgroundScript } from "@/core/messaging"
 import { isId } from "@/core/pageInput"
-import { btrLocalStorage } from "@/core/storage"
 import { openBulkDialog, type BulkItem } from "@/feat/bulk/dialog"
 import { sendWrite } from "@/feat/bulk/run"
 import {
@@ -15,8 +15,7 @@ import {
 	setChipPressed,
 	setLabel,
 } from "@/feat/bulk/select"
-import { getFriendInsights, getHeadshots, getOwnFriendIds } from "@/feat/profile/social"
-import { getPresences, getUsers } from "@/rbx/requests"
+import { getFriendInsights, getHeadshots } from "@/feat/profile/social"
 
 // Roblox has no stated limit for unfriending; this keeps a long list from looking like a burst.
 const UNFRIEND_GAP = 800
@@ -25,7 +24,9 @@ const OFFLINE = 0
 const onFriendsTab = () => !location.hash || /^#!\/friends(\/|$)/.test(location.hash)
 
 const offlineFriends = async (ids: number[]): Promise<number[]> =>
-	(await getPresences(ids)).filter((presence) => presence.userPresenceType === OFFLINE).map((p) => p.userId)
+	(await presence.list(ids))
+		.filter((presence) => presence.userPresenceType === OFFLINE)
+		.map((p) => p.userId)
 
 // Roblox lists the friends two people share; none listed means none in common.
 const friendsWithoutMutuals = async (ids: number[]): Promise<number[]> => {
@@ -165,7 +166,7 @@ export const initBulkUnfriend = (me: number, signal: AbortSignal): void => {
 			note.textContent = `${filter.busy}...`
 			refresh()
 
-			const ids = ((await getOwnFriendIds(me)) ?? []).filter((id) => !removed.has(id))
+			const ids = ((await ownFriends.ids(me)) ?? []).filter((id) => !removed.has(id))
 			const found = ids.length ? await filter.find(ids) : []
 
 			busy = false
@@ -186,7 +187,7 @@ export const initBulkUnfriend = (me: number, signal: AbortSignal): void => {
 
 	const confirm = async () => {
 		const ids = [...selected.keys()]
-		const users = new Map((await getUsers(ids)).map((user) => [user.id, user]))
+		const users = new Map((await userCache.list(ids)).map((user) => [user.id, user]))
 
 		const items: BulkItem[] = ids.map((id) => {
 			const user = users.get(id)
@@ -218,7 +219,7 @@ export const initBulkUnfriend = (me: number, signal: AbortSignal): void => {
 				refresh()
 			},
 			onFinish: () => {
-				btrLocalStorage.removeItem(`friendIds-${me}`)
+				ownFriends.forget()
 				refresh()
 			},
 		})

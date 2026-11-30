@@ -1,4 +1,5 @@
 import { api, orNull } from "@/api"
+import { places as placeDetails } from "@/api/cache"
 import type { ForceTarget } from "@/feat/activity/data"
 import { everyMinute } from "@/core/everyMinute"
 import { delay, getJson } from "@/core/util"
@@ -212,12 +213,7 @@ const checkBadges = async (userId: number) => {
 
 	// The game each was earned in, by the place that awarded it.
 	const placeIds = [...new Set(earned.map((badge: any) => badge.awarder?.id).filter(Boolean))]
-	const places = await getJson(
-		`https://games.roblox.com/v1/games/multiget-place-details?placeIds=${placeIds.join(",")}`,
-	)
-	const gameNames = new Map<number, string>(
-		(Array.isArray(places) ? places : []).map((place: any) => [place.placeId, place.name]),
-	)
+	const gameNames = new Map((await placeDetails.list(placeIds)).map((place) => [place.placeId, place.name]))
 
 	const db = await openDb()
 	const tx = db.transaction("events", "readwrite")

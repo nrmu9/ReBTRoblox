@@ -1,4 +1,5 @@
 import { api, orNull } from "@/api"
+import { games as gameCache, thumbnails } from "@/api/cache"
 import { html } from "@/core/html"
 import { shortCount, votePercent } from "@/feat/home/continueOrder"
 import { createPager } from "@/pages/common"
@@ -32,25 +33,15 @@ const loadDetails = async (games: HiddenGame[]) => {
 	const ids = missing.map((game) => game.universeId)
 
 	const [infos, votes, icons] = await Promise.all([
-		inBatches(ids, BATCH.games, (batch) => orNull(api.games.details({ universeIds: batch }))),
+		gameCache.getMany(ids),
 		inBatches(ids, BATCH.games, (batch) => orNull(api.games.votes({ universeIds: batch }))),
-		inBatches(ids, BATCH.thumbnails, (batch) =>
-			orNull(
-				api.thumbnails.of({
-					kind: "games/icons",
-					ids: batch,
-					size: ICON_SIZE,
-					format: "Webp",
-					isCircular: false,
-				}),
-			),
-		),
+		thumbnails.getMany("GameIcon", ids, ICON_SIZE, { format: "Webp", placeholders: true }),
 	])
 
 	for (const game of missing) {
-		const info = infos.find((entry) => entry.id === game.universeId)
+		const info = infos.get(game.universeId)
 		const vote = votes.find((entry) => entry.id === game.universeId)
-		const icon = icons.find((entry) => entry.targetId === game.universeId)?.imageUrl
+		const icon = icons.get(game.universeId)
 
 		details.set(game.universeId, {
 			universeId: game.universeId,

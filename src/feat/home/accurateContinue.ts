@@ -1,4 +1,4 @@
-import { api, orNull } from "@/api"
+import { thumbnails } from "@/api/cache"
 import { watch } from "@/core/watch"
 import { html } from "@/core/html"
 import { injectScript } from "@/core/messaging"
@@ -43,16 +43,13 @@ const slug = (name: string) =>
 		.slice(0, 50) || "game"
 
 const loadIcon = async (card: HTMLElement, universeId: number) => {
-	const thumbs = await orNull(
-		api.thumbnails.of({
-			kind: "games/icons",
-			ids: [universeId],
-			size: ICON_SIZE,
-			format: "Webp",
-			isCircular: false,
-		}),
-	)
-	const url = thumbs?.find((item) => item.targetId === universeId)?.imageUrl
+	const thumb = await thumbnails.lookup({
+		type: "GameIcon",
+		id: universeId,
+		size: ICON_SIZE,
+		format: "Webp",
+	})
+	const url = thumb?.imageUrl
 
 	if (url?.startsWith("https://")) {
 		card.$req<HTMLImageElement>("img").src = url

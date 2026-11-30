@@ -1,6 +1,4 @@
-import { api, orNull } from "@/api"
-import type { ThumbnailKind, ThumbnailSize } from "@/api/endpoints/thumbnails"
-import { BATCH, inBatches } from "@/rbx/requests"
+import { thumbnails as thumbs, type ThumbRequest } from "@/api/cache"
 import { burstLabel, namesLine, peopleLabel } from "@/feat/activity/labels"
 import { burstKey, groupBursts, itemEvents, type LogItem } from "@/feat/activity/bursts"
 import { html } from "@/core/html"
@@ -11,30 +9,19 @@ import type { ActivityEvent } from "@/feat/activity/store"
 import { checkedLine, checkNowButton, startOfDay, PAGE_ROWS, dayHeading } from "@/feat/activity/shared"
 import { lineChart, type ChartPoint } from "@/feat/activity/chart"
 
-const imageCache = new Map<string, string>()
+type LogThumb = "headshot" | "badge" | "place" | "asset"
 
-const THUMBS: Record<"headshot" | "badge" | "place" | "asset", [ThumbnailKind, ThumbnailSize]> = {
-	headshot: ["users/avatar-headshot", "48x48"],
-	badge: ["badges/icons", "150x150"],
-	place: ["places/gameicons", "50x50"],
-	asset: ["assets", "150x150"],
+const THUMBS: Record<LogThumb, Omit<ThumbRequest, "id">> = {
+	headshot: { type: "AvatarHeadShot", size: "48x48", circular: true },
+	badge: { type: "BadgeIcon", size: "150x150" },
+	place: { type: "PlaceIcon", size: "50x50" },
+	asset: { type: "Asset", size: "150x150" },
 }
 
-export const thumbnails = async (kind: "headshot" | "badge" | "place" | "asset", ids: number[]) => {
-	const missing = [...new Set(ids)].filter((id) => !imageCache.has(`${kind}:${id}`))
-	const [thumbKind, size] = THUMBS[kind]
-	const found = await inBatches(missing, BATCH.thumbnails, (batch) =>
-		orNull(api.thumbnails.of({ kind: thumbKind, ids: batch, size, isCircular: kind === "headshot" })),
-	)
-
-	// Blocked or pending ones come with a placeholder url that doesn't load.
-	for (const item of found) {
-		if (item.imageUrl && item.state === "Completed") {
-			imageCache.set(`${kind}:${item.targetId}`, item.imageUrl)
-		}
-	}
-
-	return (id: number) => imageCache.get(`${kind}:${id}`)
+export const thumbnails = async (kind: LogThumb, ids: number[]) => {
+	const { type, size, ...options } = THUMBS[kind]
+	const urls = await thumbs.getMany(type, ids, size, options)
+	return (id: number) => urls.get(id)
 }
 
 export interface LogState {

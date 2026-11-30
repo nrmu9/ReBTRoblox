@@ -1,3 +1,4 @@
+import { countRequest } from "@/api/counts"
 import { robloxRequest, type Method, type Query, type RequestOptions } from "@/api/request"
 
 interface Common<P, T> {
@@ -69,7 +70,13 @@ export const callEndpoint = <P, T>(
 	endpoint: Endpoint<P, T>,
 	params: P,
 	options?: CallOptions,
-): Promise<T> => robloxRequest(endpointRequest(name, endpoint, params, options), endpoint.parse)
+): Promise<T> => {
+	if (__DEV__) {
+		countRequest(name)
+	}
+
+	return robloxRequest(endpointRequest(name, endpoint, params, options), endpoint.parse)
+}
 
 /** No answer needed past its status. */
 export const ignoreBody = (): true => true

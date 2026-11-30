@@ -3,8 +3,9 @@ import { html } from "@/core/html"
 import { formatNumber } from "@/core/util"
 import { MUTUALS_HASH } from "@/feat/profile/mutualFriends"
 import { getHeadshots, getMutualFriendIds } from "@/feat/profile/social"
-import { getPresences, getUsers, type RobloxPresence, type RobloxUser } from "@/rbx/requests"
 import { pager } from "@/ui/pager"
+import { presence, users as userCache } from "@/api/cache"
+import type { RobloxPresence, RobloxUser } from "@/rbx/requests"
 
 // Kept beside React's own tabs: a class on the app hides their panes while this is open.
 
@@ -93,9 +94,9 @@ const renderPane = async (pane: Element, me: number, userId: number) => {
 	section.$req("h2").textContent = `Mutual Friends (${formatNumber(ids.length)})`
 
 	const [users, headshots, presences] = await Promise.all([
-		getUsers(ids),
+		userCache.list(ids),
 		getHeadshots(ids, "150x150"),
-		getPresences(ids),
+		presence.list(ids),
 	])
 
 	const byId = new Map(users.map((user) => [user.id, user]))

@@ -1,10 +1,8 @@
 import { btrLocalStorage } from "@/core/storage"
 import { isId, isRecord, isText } from "@/core/pageInput"
-import { getOwnFriendIds } from "@/feat/profile/social"
-import { api, orNull } from "@/api"
+import { api } from "@/api"
+import { ownFriends, presence, thumbnails, users, type ThumbType as AnyThumbType } from "@/api/cache"
 import { robloxRequest } from "@/api/request"
-import { BATCH, chunks, getUsers } from "@/rbx/requests"
-import { RobloxApi } from "@/rbx/RobloxApi"
 import { AnswerCache, type CatalogPrice, type Friend } from "@/feat/quickSearch/match"
 
 const CACHED_QUERIES = 50
@@ -256,7 +254,7 @@ export const knownFriends = (): Friend[] => {
 /** Brings the list up to date, only asking names for friends it hasn't seen. */
 export const updateFriends = (me: number): Promise<Friend[]> => {
 	friendsUpdate ??= (async () => {
-		const ids = await getOwnFriendIds(me)
+		const ids = await ownFriends.ids(me)
 
 		if (!ids) {
 			throw new Error("friends list failed")
@@ -267,13 +265,12 @@ export const updateFriends = (me: number): Promise<Friend[]> => {
 		const fresh = Date.now() - at < NAMES_FRESH_FOR
 		const byId = new Map(fresh ? known.map((friend) => [friend.id, friend]) : [])
 
-		for (const user of await getUsers(ids.filter((id) => !byId.has(id)))) {
-			const verified = (user as { hasVerifiedBadge?: unknown }).hasVerifiedBadge === true
+		for (const user of await users.list(ids.filter((id) => !byId.has(id)))) {
 			byId.set(user.id, {
 				id: user.id,
 				name: user.name,
 				displayName: user.displayName || user.name,
-				verified,
+				verified: user.hasVerifiedBadge,
 			})
 		}
 
@@ -290,95 +287,14 @@ export const updateFriends = (me: number): Promise<Friend[]> => {
 	return friendsUpdate
 }
 
-export type ThumbType = "AvatarHeadShot" | "GameIcon" | "Asset" | "BundleThumbnail" | "Outfit"
-
-interface ThumbJob {
-	type: ThumbType
-	id: number
-	done: (url: string | null) => void
-}
-
-const thumbs = new Map<string, Promise<string | null>>()
-const queued = new Map<string, ThumbJob>()
-let flushQueued = false
-// A thumbnail Roblox is still making is asked for once more after this.
-const PENDING_RETRY = 1500
-
-const thumbKey = (job: { type: ThumbType; id: number }) => `${job.type}:${job.id}`
-
-const askThumbs = async (jobs: readonly ThumbJob[]) => {
-	const thumbs = await orNull(
-		api.thumbnails.batch({
-			requests: jobs.map((job) => ({
-				requestId: thumbKey(job),
-				type: job.type,
-				targetId: job.id,
-				size: "150x150",
-				format: "Webp",
-				isCircular: false,
-			})),
-		}),
-	)
-
-	const results = new Map<string, { state: string; url: string | null }>()
-
-	for (const entry of thumbs ?? []) {
-		results.set(entry.requestId, { state: entry.state, url: entry.imageUrl })
-	}
-
-	return results
-}
-
-const flushThumbs = async () => {
-	const jobs = [...queued.values()]
-	queued.clear()
-	flushQueued = false
-
-	for (const batch of chunks(jobs, BATCH.thumbnails)) {
-		const results = await askThumbs(batch)
-		const pending = batch.filter((job) => results.get(thumbKey(job))?.state === "Pending")
-
-		for (const job of batch) {
-			if (!pending.includes(job)) {
-				job.done(results.get(thumbKey(job))?.url ?? null)
-			}
-		}
-
-		if (pending.length) {
-			setTimeout(async () => {
-				const again = await askThumbs(pending)
-
-				for (const job of pending) {
-					job.done(again.get(thumbKey(job))?.url ?? null)
-				}
-			}, PENDING_RETRY)
-		}
-	}
-}
+export type ThumbType = Extract<
+	AnyThumbType,
+	"AvatarHeadShot" | "GameIcon" | "Asset" | "BundleThumbnail" | "Outfit"
+>
 
 /** Every thumbnail asked for in the same moment goes in one request. */
-export const getThumb = (type: ThumbType, id: number): Promise<string | null> => {
-	const key = thumbKey({ type, id })
-	let promise = thumbs.get(key)
-
-	if (!promise) {
-		promise = new Promise((resolve) => queued.set(key, { type, id, done: resolve }))
-		thumbs.set(key, promise)
-
-		void promise.then((url) => {
-			if (!url) {
-				thumbs.delete(key)
-			}
-		})
-
-		if (!flushQueued) {
-			flushQueued = true
-			setTimeout(flushThumbs, 0)
-		}
-	}
-
-	return promise
-}
+export const getThumb = (type: ThumbType, id: number): Promise<string | null> =>
+	thumbnails.get({ type, id, size: "150x150", format: "Webp" })
 
 export interface Presence {
 	type: number
@@ -386,52 +302,22 @@ export interface Presence {
 	placeId: number | null
 }
 
-// Kept briefly: someone joining a game should show on the next search.
-const PRESENCE_TTL = 30e3
-const presences = new Map<number, { at: number; promise: Promise<Presence | null> }>()
-
 export const getPresences = (userIds: readonly number[]): Map<number, Promise<Presence | null>> => {
-	const now = Date.now()
-	const stale = userIds.filter((id) => now - (presences.get(id)?.at ?? 0) > PRESENCE_TTL)
+	const found = presence.getMany(userIds)
 
-	for (const batch of chunks(stale, BATCH.presence)) {
-		const answer = (RobloxApi.presence.getPresence(batch) as Promise<unknown>).then(
-			(json) => {
-				const byId = new Map<number, Presence>()
-
-				for (const info of listOf(json, "userPresences")) {
-					if (isRecord(info) && isId(info.userId)) {
-						byId.set(info.userId, {
-							type: numberOr(info.userPresenceType, 0),
+	return new Map(
+		userIds.map((id) => [
+			id,
+			found.then((byId) => {
+				const info = byId.get(id)
+				return info
+					? {
+							type: info.userPresenceType,
 							place: isText(info.lastLocation, 200) ? info.lastLocation : "",
 							placeId: isId(info.placeId) ? info.placeId : null,
-						})
-					}
-				}
-
-				return byId
-			},
-			() => {
-				for (const id of batch) {
-					presences.delete(id)
-				}
-				return new Map<number, Presence>()
-			},
-		)
-
-		for (const id of batch) {
-			presences.set(id, { at: now, promise: answer.then((byId) => byId.get(id) ?? null) })
-		}
-	}
-
-	const result = new Map<number, Promise<Presence | null>>()
-
-	for (const id of userIds) {
-		const known = presences.get(id)
-		if (known) {
-			result.set(id, known.promise)
-		}
-	}
-
-	return result
+						}
+					: null
+			}),
+		]),
+	)
 }

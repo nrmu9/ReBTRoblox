@@ -1,4 +1,4 @@
-import { api, orNull } from "@/api"
+import { places, presence as presenceCache, thumbnails, users } from "@/api/cache"
 import { observe, waitFor, watch } from "@/core/watch"
 import { html } from "@/core/html"
 import type { ServerDetails, ServerLocation } from "@/core/messages"
@@ -6,7 +6,6 @@ import { delay } from "@/core/util"
 import { getCachedServerDetails, getServerDetails, lookUpJoin } from "@/feat/serverDetails"
 import { formatUptime, parseLaunch, SERVER_BLOCK_TEXT, serverBlock, type Launch } from "@/feat/servers/format"
 import { SETTINGS } from "@/feat/settings"
-import { getPresences, getUsers } from "@/rbx/requests"
 import { button } from "@/ui/button"
 import { dialogFrame } from "@/ui/dialog"
 
@@ -153,25 +152,12 @@ const render = (panel: HTMLElement, state: Joining) => {
 }
 
 const gameOf = async (placeId: number) => {
-	const [places, icons] = await Promise.all([
-		orNull(api.games.placeDetails({ placeIds: [placeId] })),
-		orNull(
-			api.thumbnails.of({
-				kind: "places/gameicons",
-				ids: [placeId],
-				size: ICON_SIZE,
-				format: "Webp",
-				isCircular: false,
-			}),
-		),
+	const [place, icon] = await Promise.all([
+		places.get(placeId),
+		thumbnails.get({ type: "PlaceIcon", id: placeId, size: ICON_SIZE, format: "Webp" }),
 	])
 
-	const icon = icons?.[0]
-
-	return {
-		name: places?.[0]?.name || null,
-		icon: icon?.state === "Completed" ? icon.imageUrl : null,
-	}
+	return { name: place?.name || null, icon }
 }
 
 const startingStatus = (launch: Launch) =>
@@ -216,7 +202,7 @@ const gather = async (state: Joining, update: () => void, signal: AbortSignal) =
 	const games: Promise<void>[] = placeId ? [showGame(placeId)] : []
 
 	if (launch.kind === "follow") {
-		const [user] = await getUsers([launch.userId])
+		const user = await users.get(launch.userId)
 		state.followed = user ? `${user.displayName} (@${user.name})` : `User ${launch.userId}`
 		update()
 	}
@@ -246,7 +232,7 @@ const gather = async (state: Joining, update: () => void, signal: AbortSignal) =
 					: await lookUpMatch(launch.placeId, signal)
 	} else if (launch.kind === "follow") {
 		// Where they are, as anyone may see it, costs no join request.
-		const [presence] = await getPresences([launch.userId])
+		const presence = await presenceCache.get(launch.userId, { fresh: true })
 
 		if (presence?.gameId) {
 			state.jobId = presence.gameId
@@ -279,7 +265,7 @@ const gather = async (state: Joining, update: () => void, signal: AbortSignal) =
 	}
 
 	if (info?.privateServerOwnerId) {
-		const [owner] = await getUsers([info.privateServerOwnerId])
+		const owner = await users.get(info.privateServerOwnerId)
 		state.owner = owner ?? null
 	}
 

@@ -1,5 +1,6 @@
 import { getJson } from "@/core/util"
 import { api, orNull } from "@/api"
+import { users } from "@/api/cache"
 import { loggedInUserPromise } from "@/pages/common"
 import type { ItemRef } from "@/feat/hiddenPages/paths"
 import {
@@ -14,11 +15,12 @@ const creatorName = async (creator: HiddenItemInfo["creator"]) => {
 		return creator
 	}
 
-	const json = await getJson<{ name?: unknown; hasVerifiedBadge?: unknown }>(
+	const json =
 		creator.type === "Group"
-			? `https://groups.roblox.com/v1/groups/${creator.id}`
-			: `https://users.roblox.com/v1/users/${creator.id}`,
-	)
+			? await getJson<{ name?: unknown; hasVerifiedBadge?: unknown }>(
+					`https://groups.roblox.com/v1/groups/${creator.id}`,
+				)
+			: await users.get(creator.id)
 
 	return {
 		...creator,

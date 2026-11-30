@@ -1,5 +1,6 @@
 import type { FollowList } from "@/api/endpoints/friends"
 import { api, orNull } from "@/api"
+import { thumbnails } from "@/api/cache"
 import { html } from "@/core/html"
 import { formatNumber, getJson } from "@/core/util"
 import { SETTINGS } from "@/feat/settings"
@@ -183,16 +184,15 @@ export const renderBannedProfile = async (userId: number) => {
 		return
 	}
 
-	const [headshots, avatars, friends, followers, following] = await Promise.all([
-		getIcons("users/avatar-headshot", [userId]),
-		orNull(api.thumbnails.of({ kind: "users/avatar", ids: [userId], size: "420x420" })),
+	// A banned account's avatar comes back "Blocked", with a placeholder picture, which reads as none.
+	const [headshots, avatar, friends, followers, following] = await Promise.all([
+		getIcons("AvatarHeadShot", [userId]),
+		thumbnails.get({ type: "Avatar", id: userId, size: "420x420" }),
 		count(userId, "friends"),
 		count(userId, "followers"),
 		count(userId, "followings"),
 	])
 
-	// A banned account comes back "Blocked", with a placeholder picture.
-	const avatar = avatars?.[0]?.state === "Completed" ? avatars[0].imageUrl : null
 	const page = buildPage(user, headshots.get(userId), avatar ?? undefined)
 
 	page.$req(".btr-banned-pills").append(
@@ -222,17 +222,17 @@ export const renderBannedProfile = async (userId: number) => {
 		getJson(`https://badges.roblox.com/v1/users/${userId}/badges?limit=10&sortOrder=Desc`).then(
 			parseBadges,
 		),
-		(ids) => getIcons("badges/icons", ids),
+		(ids) => getIcons("BadgeIcon", ids),
 	)
 	void fillCards(
 		groups,
 		getJson(`https://groups.roblox.com/v1/users/${userId}/groups/roles`).then(parseGroups),
-		(ids) => getIcons("groups/icons", ids),
+		(ids) => getIcons("GroupIcon", ids),
 	)
 	void fillCards(
 		games,
 		gameList.then((list) => list.map((game) => game.card)),
-		(ids) => getIcons("games/icons", ids),
+		(ids) => getIcons("GameIcon", ids),
 	)
 
 	document.title = `${user.displayName} (@${user.name}) - Roblox`

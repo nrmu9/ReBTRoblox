@@ -1,6 +1,6 @@
 import { html } from "@/core/html"
 import { formatNumber } from "@/core/util"
-import { getUsers } from "@/rbx/requests"
+import { users as userCache } from "@/api/cache"
 import { api, orNull } from "@/api"
 import { getIcons } from "@/feat/privateGames/data"
 import type { ItemRef } from "@/feat/hiddenPages/paths"
@@ -88,8 +88,8 @@ export const showFriendOwners = async (item: ItemRef, show: ShowFact) => {
 	}
 
 	const [users, headshots] = await Promise.all([
-		getUsers(found.ids),
-		getIcons("users/avatar-headshot", found.ids),
+		userCache.list(found.ids),
+		getIcons("AvatarHeadShot", found.ids),
 	])
 
 	const byId = new Map(users.map((user) => [user.id, user]))

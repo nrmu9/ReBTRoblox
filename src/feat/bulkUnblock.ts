@@ -1,4 +1,5 @@
 import { api } from "@/api"
+import { users as userCache } from "@/api/cache"
 import { watch } from "@/core/watch"
 import { html } from "@/core/html"
 import { backgroundScript } from "@/core/messaging"
@@ -7,7 +8,7 @@ import { openBulkDialog, type BulkItem } from "@/feat/bulk/dialog"
 import { sendWrite } from "@/feat/bulk/run"
 import { countText } from "@/feat/bulk/select"
 import { getHeadshots } from "@/feat/profile/social"
-import { cursorParam, getUsers } from "@/rbx/requests"
+import { cursorParam } from "@/rbx/requests"
 import { readBlocked } from "@/feat/social/parse"
 
 // Unblocking is limited more tightly than most writes, so these go slower.
@@ -75,7 +76,7 @@ export const initBulkUnblock = (): void => {
 		}
 
 		const ids = await blockedIds()
-		const found = ids ? await getUsers(ids) : []
+		const found = ids ? await userCache.list(ids) : []
 
 		users = new Map(
 			found.map((user) => [

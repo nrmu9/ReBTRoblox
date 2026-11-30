@@ -7,6 +7,7 @@ export interface GameCreator {
 	id: number
 	name: string
 	type: string
+	hasVerifiedBadge: boolean
 }
 
 export interface GameDetails {
@@ -23,6 +24,8 @@ export interface GameDetails {
 	created: string
 	updated: string
 	creator: GameCreator | null
+	genre: string
+	subgenre: string
 }
 
 export interface GameVotes {
@@ -49,7 +52,12 @@ export interface PlaceDetails {
 
 const readCreator = (json: unknown): GameCreator | null =>
 	isRecord(json) && isId(json.id)
-		? { id: json.id, name: str(json.name) ?? "", type: str(json.type) ?? "" }
+		? {
+				id: json.id,
+				name: str(json.name) ?? "",
+				type: str(json.type) ?? "",
+				hasVerifiedBadge: json.hasVerifiedBadge === true,
+			}
 		: null
 
 const readGame = (json: unknown): GameDetails | null =>
@@ -67,6 +75,8 @@ const readGame = (json: unknown): GameDetails | null =>
 				created: str(json.created) ?? "",
 				updated: str(json.updated) ?? "",
 				creator: readCreator(json.creator),
+				genre: str(json.genre_l1) ?? "",
+				subgenre: str(json.genre_l2) ?? "",
 			}
 		: null
 

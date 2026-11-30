@@ -1,4 +1,4 @@
-import { api, orNull } from "@/api"
+import { thumbnails } from "@/api/cache"
 import { html } from "@/core/html"
 import { watch } from "@/core/watch"
 import { formatNumber, getJson } from "@/core/util"
@@ -73,8 +73,8 @@ const iconOf = async (assetId: number | null): Promise<string | null> => {
 	if (!assetId) {
 		return null
 	}
-	const thumbs = await orNull(api.thumbnails.of({ kind: "assets", ids: [assetId], size: "420x420" }))
-	return thumbs?.[0]?.imageUrl || null
+	const thumb = await thumbnails.lookup({ type: "Asset", id: assetId, size: "420x420" })
+	return thumb?.imageUrl || null
 }
 
 const creatorLink = (creator: NonNullable<PassInfo["creator"]>) =>
@@ -95,7 +95,7 @@ const relatedGame = async (passId: number) => {
 		return null
 	}
 
-	const icon = (await getIcons("games/icons", [place.universeId])).get(place.universeId)
+	const icon = (await getIcons("GameIcon", [place.universeId])).get(place.universeId)
 	const href = `/private-games/${place.placeId}/${formatUrlName(place.name)}`
 
 	const related = html`<div class="related-asset-container">

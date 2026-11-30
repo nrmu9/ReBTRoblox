@@ -1,4 +1,5 @@
 import { api, orNull } from "@/api"
+import { games as gameCache } from "@/api/cache"
 import { html } from "@/core/html"
 import { injectScript } from "@/core/messaging"
 import { getPresenceHistory } from "@/feat/activity/presence"
@@ -131,13 +132,12 @@ export const startLiveStats = (universeId: number, exact: boolean) => {
 	let visits = 0
 
 	const refresh = async () => {
-		const [games, votes] = await Promise.all([
-			orNull(api.games.details({ universeIds: [universeId] })),
+		const [game, votes] = await Promise.all([
+			gameCache.get(universeId, { fresh: true }),
 			orNull(api.games.votes({ universeIds: [universeId] })),
 		])
 
 		const now = Date.now()
-		const game = games?.find((entry) => entry.id === universeId)
 		const vote = votes?.find((entry) => entry.id === universeId)
 
 		if (game) {

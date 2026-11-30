@@ -1,4 +1,4 @@
-import { api, orNull } from "@/api"
+import { thumbnails } from "@/api/cache"
 import { watch } from "@/core/watch"
 import { html } from "@/core/html"
 import { isId, isRecord } from "@/core/pageInput"
@@ -83,15 +83,16 @@ const item = (group: Pending) => {
 }
 
 const fillIcons = async (list: HTMLElement, ids: number[]) => {
-	const thumbs = await orNull(
-		api.thumbnails.of({ kind: "groups/icons", ids, size: "150x150", format: "Webp", isCircular: false }),
-	)
+	const icons = await thumbnails.getMany("GroupIcon", ids, "150x150", {
+		format: "Webp",
+		placeholders: true,
+	})
 
-	for (const thumb of thumbs ?? []) {
-		const img = list.querySelector<HTMLImageElement>(`[data-group="${thumb.targetId}"] img`)
+	for (const [id, url] of icons) {
+		const img = list.querySelector<HTMLImageElement>(`[data-group="${id}"] img`)
 
-		if (img && thumb.imageUrl) {
-			img.src = thumb.imageUrl
+		if (img) {
+			img.src = url
 		}
 	}
 }

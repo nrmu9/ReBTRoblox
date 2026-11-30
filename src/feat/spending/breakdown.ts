@@ -3,7 +3,8 @@ import { html } from "@/core/html"
 import { backgroundScript } from "@/core/messaging"
 import { btrLocalStorage } from "@/core/storage"
 import { api, orNull } from "@/api"
-import type { ThumbnailKind as ThumbnailType, ThumbnailSize } from "@/api/endpoints/thumbnails"
+import { thumbnails as thumbs, type ThumbType } from "@/api/cache"
+import type { ThumbnailSize } from "@/api/endpoints/thumbnails"
 import { delay, formatNumber } from "@/core/util"
 import {
 	byYear,
@@ -50,17 +51,18 @@ interface State {
 
 const compact = new Intl.NumberFormat(undefined, { notation: "compact", maximumFractionDigits: 1 })
 
-const thumbnails = new Map<string, string>()
-
 const THUMBNAILS = {
-	User: ["users/avatar-headshot", "48x48"],
-	Group: ["groups/icons", "150x150"],
-	Game: ["games/icons", "50x50"],
-	Asset: ["assets", "150x150"],
-	GamePass: ["game-passes", "150x150"],
-	DeveloperProduct: ["developer-products/icons", "150x150"],
-	Bundle: ["bundles/thumbnails", "150x150"],
-} as const satisfies Record<string, [ThumbnailType, ThumbnailSize]>
+	User: ["AvatarHeadShot", "48x48"],
+	Group: ["GroupIcon", "150x150"],
+	Game: ["GameIcon", "50x50"],
+	Asset: ["Asset", "150x150"],
+	GamePass: ["GamePass", "150x150"],
+	DeveloperProduct: null,
+	Bundle: ["BundleThumbnail", "150x150"],
+} as const satisfies Record<string, [ThumbType, ThumbnailSize] | null>
+
+// The batch endpoint has no kind for developer products, so theirs are asked by id and kept here.
+const productIcons = new Map<number, string>()
 
 type ThumbnailKind = keyof typeof THUMBNAILS
 
@@ -71,9 +73,9 @@ const THUMBNAIL_TRIES = 3
 const THUMBNAIL_RETRY = 1500
 
 const loadThumbnails = async (kind: ThumbnailKind, images: Map<number, HTMLImageElement>) => {
-	const show = () => {
+	const show = (urls: ReadonlyMap<number, string>) => {
 		for (const [id, image] of images) {
-			const url = thumbnails.get(`${kind}:${id}`)
+			const url = urls.get(id)
 
 			if (url && !image.src) {
 				image.src = url
@@ -81,10 +83,18 @@ const loadThumbnails = async (kind: ThumbnailKind, images: Map<number, HTMLImage
 		}
 	}
 
-	show()
+	const known = THUMBNAILS[kind]
+
+	if (known) {
+		// The cache asks pending ones again itself.
+		show(await thumbs.getMany(known[0], [...images.keys()], known[1], { placeholders: true }))
+		return
+	}
+
+	show(productIcons)
 
 	for (let attempt = 1; attempt <= THUMBNAIL_TRIES; attempt++) {
-		const missing = [...images.keys()].filter((id) => !thumbnails.has(`${kind}:${id}`))
+		const missing = [...images.keys()].filter((id) => !productIcons.has(id))
 
 		if (!missing.length) {
 			break
@@ -99,18 +109,22 @@ const loadThumbnails = async (kind: ThumbnailKind, images: Map<number, HTMLImage
 			}
 		}
 
-		const [thumbKind, size] = THUMBNAILS[kind]
-		const thumbs = await orNull(
-			api.thumbnails.of({ kind: thumbKind, ids: missing, size, isCircular: false }),
+		const found = await orNull(
+			api.thumbnails.of({
+				kind: "developer-products/icons",
+				ids: missing,
+				size: "150x150",
+				isCircular: false,
+			}),
 		)
 
-		for (const item of thumbs ?? []) {
+		for (const item of found ?? []) {
 			if (item.imageUrl) {
-				thumbnails.set(`${kind}:${item.targetId}`, item.imageUrl)
+				productIcons.set(item.targetId, item.imageUrl)
 			}
 		}
 
-		show()
+		show(productIcons)
 	}
 }
 

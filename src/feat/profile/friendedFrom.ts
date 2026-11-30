@@ -1,7 +1,8 @@
 import { watch } from "@/core/watch"
 import { html } from "@/core/html"
 import type { ProfileFact } from "@/feat/profile/profileFacts"
-import { getFriendInsights, getOwnFriendIds } from "@/feat/profile/social"
+import { ownFriends } from "@/api/cache"
+import { getFriendInsights } from "@/feat/profile/social"
 import { friendOrigin, type FriendInsight } from "@/feat/profile/socialFacts"
 
 /** Cards that turn up together are asked about together, one request a page. */
@@ -11,7 +12,7 @@ const sinceTitle = (insight: FriendInsight) =>
 	insight.since ? `Friends since ${new Date(insight.since).$format("MMM D, YYYY")}` : ""
 
 export const friendedFromFact = async (me: number, userId: number): Promise<ProfileFact | null> => {
-	if (!(await getOwnFriendIds(me))?.includes(userId)) {
+	if (!(await ownFriends.ids(me))?.includes(userId)) {
 		return null
 	}
 
@@ -22,7 +23,7 @@ export const friendedFromFact = async (me: number, userId: number): Promise<Prof
 }
 
 export const initFriendedFromCards = async (me: number): Promise<void> => {
-	const friends = new Set(await getOwnFriendIds(me))
+	const friends = new Set(await ownFriends.ids(me))
 
 	if (!friends.size) {
 		return

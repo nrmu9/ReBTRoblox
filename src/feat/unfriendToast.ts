@@ -1,4 +1,4 @@
-import { api, orNull } from "@/api"
+import { thumbnails } from "@/api/cache"
 import { watch } from "@/core/watch"
 import { STORAGE } from "@/core/env"
 import { html } from "@/core/html"
@@ -27,21 +27,16 @@ const isAlert = (value: unknown): value is UnfriendAlert => {
 }
 
 const loadHeadshots = async (toast: HTMLElement, userIds: number[]) => {
-	const thumbs = await orNull(
-		api.thumbnails.of({
-			kind: "users/avatar-headshot",
-			ids: userIds,
-			size: HEADSHOT_SIZE,
-			format: "Webp",
-			isCircular: false,
-		}),
-	)
+	const urls = await thumbnails.getMany("AvatarHeadShot", userIds, HEADSHOT_SIZE, {
+		format: "Webp",
+		placeholders: true,
+	})
 
-	for (const item of thumbs ?? []) {
-		const img = toast.querySelector<HTMLImageElement>(`img[data-user-id="${item.targetId}"]`)
+	for (const [id, url] of urls) {
+		const img = toast.querySelector<HTMLImageElement>(`img[data-user-id="${id}"]`)
 
-		if (img && item.imageUrl?.startsWith("https://")) {
-			img.src = item.imageUrl
+		if (img && url.startsWith("https://")) {
+			img.src = url
 		}
 	}
 }

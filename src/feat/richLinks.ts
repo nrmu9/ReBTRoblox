@@ -2,10 +2,11 @@ import { defineFeature } from "@/core/features/define"
 import { html } from "@/core/html"
 import { api, orNull } from "@/api"
 import type { CatalogItemType } from "@/api/endpoints/catalog"
-import type { ThumbnailKind, ThumbnailSize } from "@/api/endpoints/thumbnails"
+import { thumbnails, users as userCache, type ThumbType } from "@/api/cache"
+import type { ThumbnailSize } from "@/api/endpoints/thumbnails"
 import { getJson } from "@/core/util"
 import { getPlaceInfo } from "@/feat/quickPlay/details"
-import { BATCH, chunks, getUsers } from "@/rbx/requests"
+import { BATCH, chunks } from "@/rbx/requests"
 import { parseRobloxLink, type LinkKind, type RobloxLink } from "@/feat/social/parse"
 
 interface Found {
@@ -15,12 +16,8 @@ interface Found {
 
 type Lookup = (ids: number[]) => Promise<Map<number, Found>>
 
-const iconsFrom = async (kind: ThumbnailKind, ids: number[], size: ThumbnailSize = "150x150") => {
-	const thumbs = await orNull(api.thumbnails.of({ kind, ids, size, format: "Webp", isCircular: false }))
-	return new Map(
-		(thumbs ?? []).flatMap((thumb) => (thumb.imageUrl ? [[thumb.targetId, thumb.imageUrl]] : [])),
-	)
-}
+const iconsFrom = (type: ThumbType, ids: number[], size: ThumbnailSize = "150x150") =>
+	thumbnails.getMany(type, ids, size, { format: "Webp", placeholders: true })
 
 const itemNames = async (itemType: CatalogItemType, ids: number[]) =>
 	new Map(
@@ -35,15 +32,15 @@ const join = (names: Map<number, string>, icons: Map<number, string>) =>
 const LOOKUPS: Record<LinkKind, Lookup> = {
 	user: async (ids) => {
 		const [users, icons] = await Promise.all([
-			getUsers(ids),
-			iconsFrom("users/avatar-headshot", ids, "48x48"),
+			userCache.list(ids),
+			iconsFrom("AvatarHeadShot", ids, "48x48"),
 		])
 		return join(new Map(users.map((user) => [user.id, user.displayName || user.name])), icons)
 	},
 	group: async (ids) => {
 		const [groups, icons] = await Promise.all([
 			getJson(`https://groups.roblox.com/v2/groups?groupIds=${ids.join(",")}`),
-			iconsFrom("groups/icons", ids),
+			iconsFrom("GroupIcon", ids),
 		])
 		const names = new Map<number, string>(
 			(groups?.data ?? []).map((group: any) => [group?.id, String(group?.name ?? "")]),
@@ -53,18 +50,18 @@ const LOOKUPS: Record<LinkKind, Lookup> = {
 	place: async (ids) => {
 		const [places, icons] = await Promise.all([
 			Promise.all(ids.map((id) => getPlaceInfo(id))),
-			iconsFrom("places/gameicons", ids),
+			iconsFrom("PlaceIcon", ids),
 		])
 		return join(new Map(places.flatMap((place) => (place ? [[place.placeId, place.name]] : []))), icons)
 	},
 	asset: async (ids) => {
-		const [names, icons] = await Promise.all([itemNames("Asset", ids), iconsFrom("assets", ids)])
+		const [names, icons] = await Promise.all([itemNames("Asset", ids), iconsFrom("Asset", ids)])
 		return join(names, icons)
 	},
 	bundle: async (ids) => {
 		const [names, icons] = await Promise.all([
 			itemNames("Bundle", ids),
-			iconsFrom("bundles/thumbnails", ids),
+			iconsFrom("BundleThumbnail", ids),
 		])
 		return join(names, icons)
 	},

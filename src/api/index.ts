@@ -68,13 +68,32 @@ export const endpointOf = <N extends EndpointName>(name: N): SpecOf<N> => {
 	return (ENDPOINTS[group] as Record<string, unknown>)[key] as SpecOf<N>
 }
 
+const writeListeners = new Set<(name: EndpointName) => void>()
+
+/** Told after each of our writes that went through, so caches can drop what it changed. */
+export const onWrite = (listener: (name: EndpointName) => void): (() => void) => {
+	writeListeners.add(listener)
+	return () => writeListeners.delete(listener)
+}
+
 /** Calls one endpoint by name; a cache or batcher can wrap this, or `api`'s functions. */
 export const callApi = <N extends EndpointName>(
 	name: N,
 	params: ParamsOf<N>,
 	options?: CallOptions,
-): Promise<ResultOf<N>> =>
-	callEndpoint(name, endpointOf(name) as Endpoint<ParamsOf<N>, ResultOf<N>>, params, options)
+): Promise<ResultOf<N>> => {
+	const endpoint = endpointOf(name) as Endpoint<ParamsOf<N>, ResultOf<N>>
+	const answer = callEndpoint(name, endpoint, params, options)
+
+	if (endpoint.write) {
+		void answer.then(
+			() => writeListeners.forEach((listener) => listener(name)),
+			() => {},
+		)
+	}
+
+	return answer
+}
 
 /** For a write sent some other way (Roblox's own page client): throws if the guard is on. */
 export const guardWrite = async (name: EndpointName, url: string): Promise<void> => {

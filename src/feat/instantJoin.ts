@@ -1,11 +1,11 @@
-import { api, orNull } from "@/api"
+import { presence as presenceCache, thumbnails } from "@/api/cache"
 import { defineFeature } from "@/core/features/define"
 import { watch } from "@/core/watch"
 import { html } from "@/core/html"
 import { backgroundScript, injectScript } from "@/core/messaging"
 import { SETTINGS } from "@/feat/settings"
 import { delay, getJson } from "@/core/util"
-import { getPresences, type RobloxPresence } from "@/rbx/requests"
+import type { RobloxPresence } from "@/rbx/requests"
 import { isId } from "@/core/pageInput"
 import { loggedInUserPromise } from "@/pages/common"
 import { button } from "@/ui/button"
@@ -23,7 +23,7 @@ interface GameChoice {
 }
 
 const joinable = (
-	presence: RobloxPresence | undefined,
+	presence: RobloxPresence | null | undefined,
 	game: GameChoice | null,
 ): presence is RobloxPresence =>
 	!!presence &&
@@ -35,7 +35,7 @@ const joinable = (
 const waitForGame = async (userId: number, game: GameChoice | null, signal: AbortSignal) => {
 	while (!signal.aborted) {
 		const asked = Date.now()
-		const [presence] = await getPresences([userId])
+		const presence = await presenceCache.get(userId, { fresh: true })
 
 		if (signal.aborted) {
 			return null
@@ -91,20 +91,18 @@ const searchGames = async (query: string, session: string): Promise<GameChoice[]
 	const shown = games.slice(0, 6)
 
 	if (shown.length) {
-		const icons = await orNull(
-			api.thumbnails.of({
-				kind: "games/icons",
-				ids: shown.map((game) => game.universeId),
-				size: "50x50",
-				isCircular: false,
-			}),
+		const icons = await thumbnails.getMany(
+			"GameIcon",
+			shown.map((game) => game.universeId),
+			"50x50",
+			{ placeholders: true },
 		)
 
-		for (const item of icons ?? []) {
-			const game = shown.find((entry) => entry.universeId === item.targetId)
+		for (const game of shown) {
+			const icon = icons.get(game.universeId)
 
-			if (game && item.imageUrl) {
-				game.icon = item.imageUrl
+			if (icon) {
+				game.icon = icon
 			}
 		}
 	}

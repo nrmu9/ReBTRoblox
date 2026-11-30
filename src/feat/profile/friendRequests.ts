@@ -3,7 +3,8 @@ import { onRobloxResponse } from "@/feat/robloxResponses"
 import { SETTINGS } from "@/feat/settings"
 import { readJoinDates, readRequests, type FriendRequest } from "@/feat/profile/friendRequestFacts"
 import { api, orNull, succeeded } from "@/api"
-import { allPages, BATCH, chunks, cursorParam } from "@/rbx/requests"
+import { users } from "@/api/cache"
+import { allPages, chunks, cursorParam } from "@/rbx/requests"
 
 const REQUESTS = "https://friends.roblox.com/v1/my/friends/requests"
 const PAGE_LIMIT = 100
@@ -172,41 +173,11 @@ export interface RequesterName {
 	verified: boolean
 }
 
-const names = new Map<number, RequesterName | null>()
-
 export const loadNames = async (userIds: readonly number[]): Promise<ReadonlyMap<number, RequesterName>> => {
-	const missing = userIds.filter((userId) => !names.has(userId))
-
-	for (const batch of chunks(missing, BATCH.users)) {
-		const users = await orNull(api.users.byIds({ userIds: batch }))
-
-		if (!users) {
-			continue
-		}
-
-		for (const user of users) {
-			names.set(user.id, {
-				name: user.name,
-				displayName: user.displayName,
-				verified: user.hasVerifiedBadge,
-			})
-		}
-
-		for (const userId of batch) {
-			if (!names.has(userId)) {
-				names.set(userId, null)
-			}
-		}
-	}
-
 	const found = new Map<number, RequesterName>()
 
-	for (const userId of userIds) {
-		const name = names.get(userId)
-
-		if (name) {
-			found.set(userId, name)
-		}
+	for (const [userId, user] of await users.getMany(userIds)) {
+		found.set(userId, { name: user.name, displayName: user.displayName, verified: user.hasVerifiedBadge })
 	}
 
 	return found

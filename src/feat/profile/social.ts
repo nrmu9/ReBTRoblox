@@ -1,8 +1,9 @@
 import { btrLocalStorage } from "@/core/storage"
 import { getJson } from "@/core/util"
 import { api, orNull } from "@/api"
+import { ownFriends, thumbnails } from "@/api/cache"
 import { robloxRequest } from "@/api/request"
-import { BATCH, chunks, friendIdsOf } from "@/rbx/requests"
+import { chunks, friendIdsOf } from "@/rbx/requests"
 import { ageCheckFrom, mutualIds, readInsights, type FriendInsight } from "@/feat/profile/socialFacts"
 
 const FRIENDS_KEPT_FOR = 5 * 60e3
@@ -15,30 +16,6 @@ export const postWithXsrf = <T = any>(url: string, body: unknown): Promise<T | n
 		(json) => json as T,
 		() => null,
 	)
-
-let ownFriends: { userId: number; ids: Promise<number[] | null> } | null = null
-
-export const getOwnFriendIds = (me: number): Promise<number[] | null> => {
-	if (ownFriends?.userId !== me) {
-		const key = `friendIds-${me}`
-		const cached = btrLocalStorage.getItem<number[]>(key)
-
-		const ids = cached
-			? Promise.resolve(cached)
-			: friendIdsOf(me).then((ids) => {
-					if (ids) {
-						btrLocalStorage.setItem(key, ids, { expires: Date.now() + FRIENDS_KEPT_FOR })
-					} else {
-						ownFriends = null
-					}
-					return ids
-				})
-
-		ownFriends = { userId: me, ids }
-	}
-
-	return ownFriends.ids
-}
 
 const mutuals = new Map<string, Promise<number[] | null>>()
 
@@ -69,7 +46,7 @@ export const getMutualFriendIds = (me: number, userId: number): Promise<number[]
 				return []
 			}
 
-			const mine = await getOwnFriendIds(me)
+			const mine = await ownFriends.ids(me)
 			const theirs = mine?.length ? await friendIdsOf(userId) : []
 
 			if (!mine || !theirs) {
@@ -149,26 +126,5 @@ export const isIdVerified = async (userId: number): Promise<boolean | null> => {
 export const getHeadshots = async (
 	userIds: readonly number[],
 	size: "48x48" | "150x150",
-): Promise<Map<number, string>> => {
-	const urls = new Map<number, string>()
-
-	for (const batch of chunks(userIds, BATCH.thumbnails)) {
-		const thumbs = await orNull(
-			api.thumbnails.of({
-				kind: "users/avatar-headshot",
-				ids: batch,
-				size,
-				format: "Webp",
-				isCircular: false,
-			}),
-		)
-
-		for (const thumb of thumbs ?? []) {
-			if (thumb.imageUrl) {
-				urls.set(thumb.targetId, thumb.imageUrl)
-			}
-		}
-	}
-
-	return urls
-}
+): Promise<Map<number, string>> =>
+	thumbnails.getMany("AvatarHeadShot", userIds, size, { format: "Webp", placeholders: true })

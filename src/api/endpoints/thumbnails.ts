@@ -21,6 +21,23 @@ export const THUMBNAIL_KINDS = {
 
 export type ThumbnailKind = keyof typeof THUMBNAIL_KINDS
 
+/** What the batch endpoint calls the kinds it makes. */
+export const BATCH_TYPES = {
+	"users/avatar-headshot": "AvatarHeadShot",
+	"users/avatar": "Avatar",
+	"users/avatar-bust": "AvatarBust",
+	"users/outfits": "Outfit",
+	"groups/icons": "GroupIcon",
+	"games/icons": "GameIcon",
+	"places/gameicons": "PlaceIcon",
+	assets: "Asset",
+	"badges/icons": "BadgeIcon",
+	"bundles/thumbnails": "BundleThumbnail",
+	"game-passes": "GamePass",
+} as const satisfies Partial<Record<ThumbnailKind, string>>
+
+export type BatchThumbnailType = (typeof BATCH_TYPES)[keyof typeof BATCH_TYPES]
+
 export type ThumbnailSize = `${number}x${number}`
 
 export type ThumbnailFormat = "Png" | "Webp" | "Jpeg"
@@ -38,7 +55,7 @@ export interface BatchThumbnail extends Thumbnail {
 
 export interface BatchThumbnailRequest {
 	requestId: string
-	type: string
+	type: BatchThumbnailType
 	targetId: number
 	size: ThumbnailSize
 	format?: ThumbnailFormat

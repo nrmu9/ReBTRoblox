@@ -728,7 +728,11 @@ export class ItemPreviewer extends AvatarPreviewer {
 
 		loggedInUserPromise.then((userId) => {
 			RobloxApi.thumbnails.getAvatarThumbnails([userId]).then((json: any) => {
-				buttons.$find(`.btr-body-outfit-btn[data-outfit="current"] img`).src = json.data[0].imageUrl
+				const url = json.data[0]?.imageUrl
+
+				if (url) {
+					buttons.$find(`.btr-body-outfit-btn[data-outfit="current"] img`).src = url
+				}
 			})
 		})
 
