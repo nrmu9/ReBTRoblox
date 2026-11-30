@@ -2,6 +2,7 @@ import { test } from "node:test"
 import assert from "node:assert/strict"
 import { readAnswer, runPaced, type WriteAnswer } from "@/features/bulk/run"
 import { resultTitle, summary } from "@/features/bulk/dialog"
+import { selectedText } from "@/features/bulk/select"
 import { readBlocked, readMemberships } from "@/features/social/parse"
 
 const noHeaders = () => null
@@ -39,7 +40,22 @@ test("writes run one at a time with a pause between, and stop where Roblox says"
 
 	assert.deepEqual(order, ["write 1", "wait 500", "write 2", "wait 500", "write 3"])
 	assert.deepEqual(result, { done: 1, failed: 2, left: 1, stoppedBy: "rateLimit" })
-	assert.equal(summary(result, "Left"), "Left 1, 2 failed, 1 wasn't tried")
+	assert.equal(summary(result), "2 failed, 1 wasn't tried")
+})
+
+test("a write that throws is a failed item, not a broken run", async () => {
+	const result = await runPaced(
+		[1, 2],
+		async (id) => {
+			if (id === 1) {
+				throw new Error("boom")
+			}
+			return { ok: true, stop: null }
+		},
+		{ gap: 0, wait: async () => {} },
+	)
+
+	assert.deepEqual(result, { done: 1, failed: 1, left: 0, stoppedBy: null })
 })
 
 test("cancelling stops before the next write", async () => {
@@ -54,8 +70,14 @@ test("cancelling stops before the next write", async () => {
 	)
 
 	assert.deepEqual(result, { done: 1, failed: 0, left: 2, stoppedBy: "cancelled" })
-	assert.equal(summary({ done: 0, failed: 1, left: 0, stoppedBy: null }, "Unfriended"), "1 failed")
-	assert.equal(summary({ done: 0, failed: 0, left: 0, stoppedBy: null }, "Unfriended"), "Unfriended 0")
+	assert.equal(summary({ done: 0, failed: 1, left: 0, stoppedBy: null }), "1 failed")
+	assert.equal(summary({ done: 2, failed: 0, left: 0, stoppedBy: null }), "", "the title says it all")
+})
+
+test("every bulk bar counts what it picks the same way", () => {
+	assert.equal(selectedText(3, ["friend", "friends"]), "3 friends selected")
+	assert.equal(selectedText(1, ["community", "communities"]), "1 community selected")
+	assert.equal(selectedText(12, ["person", "people"]), "12 people selected")
 })
 
 test("a finished run's title says what happened", () => {

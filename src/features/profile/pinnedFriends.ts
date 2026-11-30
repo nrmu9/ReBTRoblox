@@ -1,7 +1,9 @@
 import { defineFeature } from "@/runtime/define"
 import { loggedInUserPromise } from "@/runtime/user"
 import { profileViewer } from "@/features/profile/viewer"
-import { watch } from "@/dom/watch"
+import { observe, watch } from "@/dom/watch"
+import { findAll } from "@/dom/query"
+import { isId } from "@/platform/pageInput"
 import { html } from "@/dom/html"
 import { injectScript } from "@/platform/messaging"
 import { SETTINGS } from "@/platform/settings"
@@ -46,13 +48,18 @@ const isOwnList = (me: number, element: Element): boolean => {
 	return path.startsWith("/home") || path === `/users/${me}/profile`
 }
 
-const toggleFor = (userId: number) => {
+/** Read each time, as Roblox reuses the cards when paging, giving each the next friend's id. */
+const userIdOf = (element: Element): number =>
+	element.matches(CARD) ? Number(element.id) : profileId(element)
+
+const toggleFor = (element: Element) => {
 	const button = html<HTMLButtonElement>`<button type="button">
 		<span class="btr-glyph btr-glyph-pin" aria-hidden="true"></span>
 	</button>`
 
 	const update = () => {
-		const pinned = isPinned(userId)
+		const userId = userIdOf(element)
+		const pinned = isId(userId) && isPinned(userId)
 		button.className = `btr-pin-toggle radius-circle ${pinned ? PINNED_LOOK : UNPINNED_LOOK}`
 		button.setAttribute("aria-pressed", String(pinned))
 		button.setAttribute("aria-label", pinned ? "Unpin friend" : "Pin friend")
@@ -63,7 +70,11 @@ const toggleFor = (userId: number) => {
 	button.addEventListener("click", (event) => {
 		event.preventDefault()
 		event.stopPropagation()
-		setPinned(userId, !isPinned(userId))
+		const userId = userIdOf(element)
+
+		if (isId(userId)) {
+			setPinned(userId, !isPinned(userId))
+		}
 	})
 	button.addEventListener("pointerdown", (event) => event.stopPropagation())
 
@@ -88,28 +99,28 @@ const orderTarget = (tile: Element): Element | null => {
 	return null
 }
 
-const marked = new Map<Element, { userId: number; update: () => void }>()
+const marked = new Map<Element, { update: () => void }>()
 
 const mark = (me: number, element: Element) => {
-	const userId = element.matches(CARD) ? Number(element.id) : profileId(element)
 	const host = element.matches(CARD) ? element.querySelector(".avatar-card-container") : element
 
-	if (!Number.isSafeInteger(userId) || userId <= 0 || !host || !isOwnList(me, element)) {
+	if (marked.has(element) || !isId(userIdOf(element)) || !host || !isOwnList(me, element)) {
 		return
 	}
 
-	const toggle = toggleFor(userId)
+	const toggle = toggleFor(element)
 	host.classList.add("btr-pin-host")
 	host.append(toggle.button)
 
 	const update = () => {
 		toggle.update()
-		const pinned = isPinned(userId)
+		const userId = userIdOf(element)
+		const pinned = isId(userId) && isPinned(userId)
 		element.classList.toggle("btr-pinned-friend", pinned)
 		orderTarget(element)?.classList.toggle("btr-pinned-friend", pinned)
 	}
 
-	marked.set(element, { userId, update })
+	marked.set(element, { update })
 	update()
 }
 
@@ -141,6 +152,21 @@ export const initPinnedFriends = (me: number): void => {
 
 	watch(TILE, (tile) => mark(me, tile))
 	watch(CARD, (card) => mark(me, card))
+
+	// A reused card holds another friend, so its pin shows that friend's state.
+	let queued = false
+	const onIds = () => {
+		if (!queued) {
+			queued = true
+			queueMicrotask(() => {
+				queued = false
+				findAll(document, CARD).forEach((card) => mark(me, card))
+				refresh()
+			})
+		}
+	}
+
+	watch("#friends-web-app", (root) => observe(root, { subtree: true, attributeFilter: ["id"] }, onIds))
 	window.addEventListener("hashchange", () => {
 		// Roblox reuses the cards between tabs, so the toggles follow the tab.
 		document.querySelectorAll(`${CARD} .btr-pin-toggle`).forEach((button) => button.remove())

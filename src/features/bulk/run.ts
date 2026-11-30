@@ -76,7 +76,8 @@ export const runPaced = async <T>(
 		}
 
 		onStart?.(item, index)
-		const answer = await write(item)
+		// Anything else that goes wrong is that item failing, so the run still ends with a result.
+		const answer = await write(item).catch((): WriteAnswer => ({ ok: false, stop: null }))
 		result.left--
 
 		if (answer.ok) {

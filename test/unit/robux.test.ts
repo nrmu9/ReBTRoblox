@@ -269,6 +269,17 @@ test("A send with no answer says it may have gone through", async () => {
 	assert.equal(result.kind === "failed" && result.unsure, true)
 })
 
+test("A server error on the send may have gone through, so there's no Back to send again", async () => {
+	const { post } = fakeFetch([
+		{ status: 200, body: { transferRequestId: "RXT-5" } },
+		{ status: 503, body: { errors: [{ message: "InternalServerError" }] } },
+	])
+	const result = await sendRobuxTransfer(156, 30, post)
+
+	assert.equal(result.kind === "failed" && result.unsure, true)
+	assert.ok(result.kind === "failed" && result.message.includes("Check your transactions"))
+})
+
 test("Roblox's reason for refusing a send is shown", async () => {
 	const { post } = fakeFetch([
 		{ status: 200, body: { transferRequestId: "RXT-5" } },

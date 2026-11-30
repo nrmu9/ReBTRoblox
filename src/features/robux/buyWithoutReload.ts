@@ -1,6 +1,7 @@
 import { defineFeature } from "@/runtime/define"
 import { loggedInUserPromise } from "@/runtime/user"
 import { html } from "@/dom/html"
+import { findAll } from "@/dom/query"
 import { injectScript } from "@/platform/messaging"
 import { isId, isKey, isOneOf } from "@/platform/pageInput"
 import { getBalance, onBalance } from "@/features/robux/balance"
@@ -13,7 +14,8 @@ const BALANCE_WAIT_MS = 6000
 const markStoreCards = (productId: string): boolean => {
 	let matched = false
 
-	for (const button of document.querySelectorAll(
+	for (const button of findAll(
+		document,
 		`.store-card-footer .PurchaseButton[data-product-id="${productId}"]`,
 	)) {
 		button.parentElement?.replaceChildren(html`<h5>Owned</h5>`)

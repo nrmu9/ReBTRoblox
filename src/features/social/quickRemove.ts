@@ -1,5 +1,5 @@
 import { defineFeature } from "@/runtime/define"
-import { watch } from "@/dom/watch"
+import { observe, watch } from "@/dom/watch"
 import { STATE_LAYER } from "@/ui/stateLayer"
 import { loggedInUserPromise } from "@/runtime/user"
 import { backgroundScript } from "@/platform/messaging"
@@ -7,9 +7,10 @@ import { html } from "@/dom/html"
 import { api, succeeded } from "@/api"
 import { waitForRobloxResponse } from "@/api/robloxResponses"
 import { leave } from "@/dom/leave"
-import { req, find } from "@/dom/query"
+import { req, find, findAll } from "@/dom/query"
 import { on } from "@/dom/events"
 import { field, listOf } from "@/api/check"
+import { isId } from "@/platform/pageInput"
 
 const ICON_BUTTON =
 	"relative clip group/interactable focus-visible:outline-focus cursor-pointer flex items-center justify-center padding-none stroke-none select-none size-800 radius-circle bg-none"
@@ -18,6 +19,11 @@ const MENU =
 const MENU_ITEM =
 	"relative clip group/interactable focus-visible:outline-focus foundation-web-menu-item flex items-center text-truncate-split cursor-pointer stroke-none bg-none text-align-x-left width-full text-body-large padding-x-large padding-y-medium gap-x-large radius-medium"
 
+interface Target {
+	name: string
+	run: () => Promise<boolean>
+}
+
 interface Removal {
 	/** Unfriend, Unfollow, Leave community: the menu item. */
 	item: string
@@ -25,9 +31,9 @@ interface Removal {
 	verb: string
 	/** Unfriended, Unfollowed, Left: what the card says once done. */
 	done: string
-	/** Read when asked, as the card can show a placeholder until names load. */
-	name: () => string
-	run: () => Promise<boolean>
+	/** Read when asked, so the name shown and the id acted on come from the card at that moment. */
+	target: () => Target | null
+	onDone?: () => void
 }
 
 /** Keeps clicks inside `element` from reaching the card, which can be a link. */
@@ -37,7 +43,18 @@ const contain = (element: HTMLElement) =>
 		event.stopPropagation()
 	})
 
-const addButton = (host: HTMLElement, removal: Removal) => {
+const removeDone = (host: HTMLElement) => {
+	host.classList.remove("btr-quick-removed")
+	find(host, ":scope > .btr-quick-done")?.remove()
+}
+
+const showDone = (host: HTMLElement, text: string) => {
+	host.classList.add("btr-quick-host", "btr-quick-removed")
+	host.append(html`<span class="btr-quick-done">${text}</span>`)
+}
+
+/** Adds the menu button; the returned function takes it, and anything it showed, off again. */
+const addButton = (host: HTMLElement, removal: Removal): (() => void) => {
 	host.classList.add("btr-quick-host")
 
 	const button = html<HTMLButtonElement>`<button
@@ -86,6 +103,13 @@ const addButton = (host: HTMLElement, removal: Removal) => {
 	}
 
 	const ask = () => {
+		const target = removal.target()
+
+		if (!target) {
+			dismiss()
+			return
+		}
+
 		const confirm = html`<div class="btr-quick-confirm" role="group">
 			<span class="btr-quick-question"></span>
 			<div class="btr-quick-actions">
@@ -96,8 +120,8 @@ const addButton = (host: HTMLElement, removal: Removal) => {
 
 		contain(confirm)
 
-		req(confirm, ".btr-quick-question").textContent = `${removal.verb} ${removal.name()}?`
-		confirm.setAttribute("aria-label", `${removal.verb} ${removal.name()}?`)
+		req(confirm, ".btr-quick-question").textContent = `${removal.verb} ${target.name}?`
+		confirm.setAttribute("aria-label", `${removal.verb} ${target.name}?`)
 
 		const yes = req<HTMLButtonElement>(confirm, ".btr-quick-yes")
 		const no = req<HTMLButtonElement>(confirm, ".btr-quick-no")
@@ -111,13 +135,21 @@ const addButton = (host: HTMLElement, removal: Removal) => {
 			yes.disabled = no.disabled = true
 			yes.textContent = "..."
 
-			const ok = await removal.run().catch(() => false)
+			const ok = await target.run().catch(() => false)
+
+			if (ok) {
+				removal.onDone?.()
+			}
+
+			// Taken off while sending, as the card now holds someone else.
+			if (!confirm.isConnected) {
+				return
+			}
 
 			if (ok) {
 				dismiss()
 				button.remove()
-				host.classList.add("btr-quick-removed")
-				host.append(html`<span class="btr-quick-done">${removal.done}</span>`)
+				showDone(host, removal.done)
 			} else {
 				req(confirm, ".btr-quick-question").textContent = `Couldn't ${removal.verb.toLowerCase()}`
 				yes.textContent = "Retry"
@@ -159,6 +191,12 @@ const addButton = (host: HTMLElement, removal: Removal) => {
 	})
 
 	host.append(button)
+
+	return () => {
+		dismiss()
+		button.remove()
+		removeDone(host)
+	}
 }
 
 export const addFriendListButtons = (ownUserId: number, signal: AbortSignal): void => {
@@ -177,62 +215,96 @@ export const addFriendListButtons = (ownUserId: number, signal: AbortSignal): vo
 		return /^#!\/following(\/|$)/.test(location.hash) ? "following" : null
 	}
 
+	// Done this visit, by tab and id, so a reused card shows whoever it now holds.
+	const done = new Set<string>()
+	const shown = new WeakMap<HTMLElement, { key: string; remove: () => void }>()
+
 	const addTo = (card: HTMLElement) => {
 		const userId = Number(card.id)
 		const box = find<HTMLElement>(card, ".avatar-card-container")
 		const current = tab()
+		const key = `${current}:${userId}`
+		const old = shown.get(card)
 
-		if (!current || !Number.isSafeInteger(userId) || userId <= 0 || !box) {
+		if (old?.key === key) {
 			return
 		}
 
-		if (find(box, ":scope > .btr-quick-remove")) {
+		old?.remove()
+		shown.delete(card)
+
+		if (!current || !isId(userId) || !box) {
 			return
 		}
 
-		const name = () => find(card, ".avatar-name")?.textContent?.trim() || "them"
+		if (done.has(key)) {
+			showDone(box, current === "friends" ? "Unfriended" : "Unfollowed")
+			shown.set(card, { key, remove: () => removeDone(box) })
+			return
+		}
 
-		addButton(
+		// Checked again when sent, in case the card was given someone else since.
+		const target = (run: () => Promise<boolean>): Target | null =>
+			Number(card.id) === userId
+				? {
+						name: find(card, ".avatar-name")?.textContent?.trim() || "them",
+						run: () => (Number(card.id) === userId ? run() : Promise.resolve(false)),
+					}
+				: null
+
+		const remove = addButton(
 			box,
 			current === "friends"
 				? {
 						item: "Unfriend",
 						verb: "Unfriend",
 						done: "Unfriended",
-						name,
-						run: () => {
-							backgroundScript.send("ownFriendAction", { otherId: userId, action: "unfriend" })
-							return succeeded(api.friends.unfriend({ userId }))
-						},
+						target: () =>
+							target(() => {
+								backgroundScript.send("ownFriendAction", {
+									otherId: userId,
+									action: "unfriend",
+								})
+								return succeeded(api.friends.unfriend({ userId }))
+							}),
+						onDone: () => done.add(key),
 					}
 				: {
 						item: "Unfollow",
 						verb: "Unfollow",
 						done: "Unfollowed",
-						name,
-						run: () => succeeded(api.friends.unfollow({ userId })),
+						target: () => target(() => succeeded(api.friends.unfollow({ userId }))),
+						onDone: () => done.add(key),
 					},
 		)
+
+		shown.set(card, { key, remove })
 	}
 
 	const cards = ".avatar-cards > li.avatar-card"
+	const refresh = () => findAll<HTMLElement>(document, cards).forEach(addTo)
 
-	// The tabs share their cards, so a tab change swaps the buttons.
-	const retab = () => {
-		for (const element of document.querySelectorAll(
-			".avatar-card .btr-quick-remove, .avatar-card .btr-quick-menu, .avatar-card .btr-quick-confirm",
-		)) {
-			element.remove()
-		}
-
-		for (const card of document.querySelectorAll<HTMLElement>(cards)) {
-			addTo(card)
+	// Roblox reuses the cards when paging, giving each the next friend's id.
+	let queued = false
+	const onIds = () => {
+		if (!queued) {
+			queued = true
+			queueMicrotask(() => {
+				queued = false
+				refresh()
+			})
 		}
 	}
 
-	window.addEventListener("hashchange", retab, { signal })
-	window.addEventListener("popstate", retab, { signal })
+	// The tabs share their cards too, so a tab change swaps the buttons.
+	window.addEventListener("hashchange", refresh, { signal })
+	window.addEventListener("popstate", refresh, { signal })
 	watch(cards, addTo, { signal })
+	watch(
+		".avatar-cards",
+		(list) => observe(list, { subtree: true, attributeFilter: ["id"] }, onIds, { signal }),
+		{ signal },
+	)
 }
 
 export const quickRemoveFriendsFeature = defineFeature({
@@ -267,7 +339,8 @@ export const addLeaveButtons = (userId: number): void => {
 
 	// The rows share one wrapper, so the button goes in the row's own link.
 	watch<HTMLAnchorElement>("a.groups-list-item", async (item) => {
-		const groupId = Number(item.getAttribute("href")?.match(/\/communities\/(\d+)/)?.[1])
+		const href = item.getAttribute("href")
+		const groupId = Number(href?.match(/\/communities\/(\d+)/)?.[1])
 
 		if (!Number.isSafeInteger(groupId) || find(item, ":scope > .btr-quick-remove")) {
 			return
@@ -284,12 +357,23 @@ export const addLeaveButtons = (userId: number): void => {
 			return
 		}
 
+		// The row's link is read again, in case Roblox reused it for another community.
+		const same = () => item.getAttribute("href") === href
+
 		addButton(item, {
 			item: "Leave community",
 			verb: "Leave",
 			done: "Left",
-			name: () => find(item, ".text-title-medium")?.textContent?.trim() || "this community",
-			run: () => succeeded(api.groups.leave({ groupId, userId })),
+			target: () =>
+				same()
+					? {
+							name: find(item, ".text-title-medium")?.textContent?.trim() || "this community",
+							run: () =>
+								same()
+									? succeeded(api.groups.leave({ groupId, userId }))
+									: Promise.resolve(false),
+						}
+					: null,
 		})
 	})
 }

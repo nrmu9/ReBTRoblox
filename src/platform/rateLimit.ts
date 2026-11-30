@@ -157,6 +157,15 @@ export const installRateLimit = (): void => {
 		const signal = init?.signal ?? (input instanceof Request ? input.signal : null)
 		const wait = (limits[host] ?? 0) - Date.now()
 
+		// A held write is turned away, not sent minutes later after whoever asked has stopped.
+		if (wait > 0 && !isReadMethod(method)) {
+			turnedAway++
+			return new Response(null, {
+				status: 429,
+				headers: { "retry-after": String(Math.ceil(wait / 1000)) },
+			})
+		}
+
 		if (wait > 0) {
 			await delay(Math.min(wait, LONGEST), signal)
 		}

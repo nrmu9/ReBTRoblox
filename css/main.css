@@ -2945,7 +2945,7 @@ a:hover .btr-qp,
 .btr-bulk-bar[hidden],
 .btr-groups-bar [hidden],
 .btr-pending-list[hidden],
-.btr-unblock-picks[hidden] {
+.btr-unblock-error[hidden] {
 	display: none !important;
 }
 
@@ -3034,6 +3034,10 @@ a:hover .btr-qp,
 	margin-left: auto;
 }
 
+.btr-bulk-note:empty {
+	display: none;
+}
+
 .btr-subplace-arrow {
 	opacity: 0.7;
 }
@@ -3092,8 +3096,8 @@ a:hover .btr-qp,
 	margin: 8px 0 12px;
 }
 
-.btr-unblock-picks .btr-bulk-go {
-	margin-left: auto;
+.btr-unblock-bar + .btr-bulk-bar {
+	margin-top: 0;
 }
 
 .blocked-users-item.btr-unblock-selecting {

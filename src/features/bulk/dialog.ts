@@ -42,8 +42,9 @@ const STOP_TEXT = {
 
 const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`
 
-export const summary = (result: RunResult, done: string): string => {
-	const parts = result.done || (!result.failed && !result.left) ? [`${done} ${result.done}`] : []
+/** What went wrong, under the title that already says how many were done; empty when all went through. */
+export const summary = (result: RunResult): string => {
+	const parts: string[] = []
 
 	if (result.failed) {
 		parts.push(`${result.failed} failed`)
@@ -168,37 +169,45 @@ export const openBulkDialog = (job: BulkJob): void => {
 		cancelLabel.textContent = "Stop"
 		closeButton.hidden = true
 
-		const result = await runPaced(job.items, job.write, {
-			gap: job.gap,
-			cancelled: () => stopping,
-			onStart: (item, index) => {
-				setStatus(item.id, `${job.doing}...`, "doing")
-				progress.textContent = `${job.doing} ${index + 1} of ${count}`
-				rows.get(item.id)?.scrollIntoView({ block: "nearest" })
-			},
-			onResult: (item, _index, ok) => {
-				setStatus(item.id, ok ? job.done : "Failed", ok ? "done" : "failed")
+		// Kept as it goes, so a run that throws still says what it did.
+		let result: RunResult = { done: 0, failed: 0, left: count, stoppedBy: null }
 
-				if (ok) {
-					job.onItemDone?.(item)
-				}
-			},
-		})
+		try {
+			result = await runPaced(job.items, job.write, {
+				gap: job.gap,
+				cancelled: () => stopping,
+				onStart: (item, index) => {
+					setStatus(item.id, `${job.doing}...`, "doing")
+					progress.textContent = `${job.doing} ${index + 1} of ${count}`
+					rows.get(item.id)?.scrollIntoView({ block: "nearest" })
+				},
+				onResult: (item, _index, ok) => {
+					result = { ...result, left: result.left - 1 }
+					result[ok ? "done" : "failed"]++
+					setStatus(item.id, ok ? job.done : "Failed", ok ? "done" : "failed")
 
-		running = false
-		finished = true
-		shown.heading.textContent = resultTitle(result, count, job.done, job.noun)
-		progress.textContent = summary(result, job.done)
+					if (ok) {
+						job.onItemDone?.(item)
+					}
+				},
+			})
+		} finally {
+			running = false
+			finished = true
+			shown.heading.textContent = resultTitle(result, count, job.done, job.noun)
+			progress.textContent = summary(result)
 
-		if (result.stoppedBy) {
-			progress.append(html`<br />`, STOP_TEXT[result.stoppedBy])
+			if (result.stoppedBy) {
+				progress.append(...(progress.textContent ? [html`<br />`] : []), STOP_TEXT[result.stoppedBy])
+			}
+
+			progress.hidden = !progress.textContent
+			go.hidden = true
+			cancelLabel.textContent = "Done"
+			cancel.disabled = false
+			closeButton.hidden = false
+			job.onFinish?.(result)
 		}
-
-		go.hidden = true
-		cancelLabel.textContent = "Done"
-		cancel.disabled = false
-		closeButton.hidden = false
-		job.onFinish?.(result)
 	}
 
 	on(go, "click", () => {

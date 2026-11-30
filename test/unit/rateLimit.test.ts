@@ -59,3 +59,25 @@ test("a GET turned away waits as long as asked, asks once more, and holds the si
 	assert.ok(second - first >= 950, `asked again after ${second - first}ms`)
 	assert.ok((held["friends.roblox.com"] ?? 0) > first, "the site was held")
 })
+
+test("a write to a held site is turned away at once, not sent later", async () => {
+	let calls = 0
+	globalThis.fetch = (async () => {
+		calls++
+		return new Response("", { status: 429, headers: { "retry-after": "60" } })
+	}) as typeof fetch
+
+	const { installRateLimit } = await import("@/platform/rateLimit")
+	installRateLimit()
+
+	const url = "https://groups.roblox.com/v1/groups/1/users/2"
+	const first = await fetch(url, { method: "DELETE" })
+	const started = Date.now()
+	const second = await fetch(url, { method: "DELETE" })
+
+	assert.equal(first.status, 429)
+	assert.equal(second.status, 429)
+	assert.equal(calls, 1, "the held write never reached Roblox")
+	assert.ok(Date.now() - started < 1000, "and didn't wait for the hold")
+	assert.ok(Number(second.headers.get("retry-after")) > 0)
+})

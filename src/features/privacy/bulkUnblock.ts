@@ -6,7 +6,7 @@ import { html } from "@/dom/html"
 import { backgroundScript } from "@/platform/messaging"
 import { openBulkDialog, type BulkItem } from "@/features/bulk/dialog"
 import { sendWrite } from "@/features/bulk/run"
-import { alertButton, checkMark, chip, countText, setChecked, setLabel } from "@/features/bulk/select"
+import { bulkBar, checkMark, chip, countText, setChecked, setLabel } from "@/features/bulk/select"
 import { setChipPressed } from "@/ui/chip"
 import { getHeadshots } from "@/features/profile/social"
 import { readBlocked } from "@/features/social/parse"
@@ -17,6 +17,7 @@ import { findAll, req } from "@/dom/query"
 const UNBLOCK_GAP = 1200
 // Roblox caps how many people you can block well below this.
 const MAX_PAGES = 20
+const PEOPLE = ["person", "people"] as const
 
 const blockedIds = async (): Promise<number[] | null> => {
 	const ids: number[] = []
@@ -47,20 +48,20 @@ export const initBulkUnblock = (): void => {
 	const selected = new Set<number>()
 	const unblocked = new Set<number>()
 	let selecting = false
+	let loading = false
 	let users: Map<string, BulkItem> | null = null
 
-	// The same controls as the friends and communities lists.
-	const bar = html`<div class="btr-unblock-bar flex flex-wrap items-center gap-small">
-		<span class="btr-unblock-picks flex grow-1 items-center gap-small" hidden>
-			<span class="btr-unblock-count text-label-medium content-default"></span>
+	// Select sits on the right above the bar, as on the friends and communities lists.
+	const head = html`<div class="btr-unblock-bar flex flex-wrap items-center justify-end gap-small">
+		<span class="btr-unblock-error text-body-medium content-system-alert" hidden>
+			Couldn't load who you've blocked.
+			<button type="button" class="btr-privacy-retry content-link text-body-medium">Try again</button>
 		</span>
 	</div>`
 	const toggle = chip("Select")
-	const all = chip("All")
-	const none = chip("None")
-	const go = alertButton("Unblock")
-	bar.prepend(toggle)
-	req(bar, ".btr-unblock-picks").append(all, none, go)
+	head.append(toggle)
+	const error = req(head, ".btr-unblock-error")
+	const { bar, page, none, go, update } = bulkBar("Unblock")
 
 	const rows = () => findAll<HTMLElement>(document, ".blocked-list > .blocked-users-item")
 	const usernameOf = (row: Element) =>
@@ -71,13 +72,18 @@ export const initBulkUnblock = (): void => {
 			.toLowerCase() ?? ""
 	const idOf = (row: Element) => users?.get(usernameOf(row))?.id ?? 0
 
-	const loadUsers = async () => {
+	// A failed load isn't kept, so the next try asks again.
+	const loadUsers = async (): Promise<boolean> => {
 		if (users) {
-			return users
+			return true
 		}
 
 		const ids = await blockedIds()
-		const found = ids ? await userCache.list(ids) : []
+		const found = ids?.length ? await userCache.list(ids) : []
+
+		if (!ids || (ids.length && !found.length)) {
+			return false
+		}
 
 		users = new Map(
 			found.map((user) => [
@@ -86,13 +92,11 @@ export const initBulkUnblock = (): void => {
 			]),
 		)
 
-		return users
+		return true
 	}
 
 	const refresh = () => {
-		setLabel(go, selected.size ? `Unblock ${selected.size.toLocaleString()}` : "Unblock")
-		go.disabled = !selected.size
-		req(bar, ".btr-unblock-count").textContent = `${selected.size.toLocaleString()} selected`
+		update(selected.size, PEOPLE)
 
 		for (const row of rows()) {
 			const id = idOf(row)
@@ -109,14 +113,29 @@ export const initBulkUnblock = (): void => {
 	}
 
 	const setSelecting = async (active: boolean) => {
+		if (loading) {
+			return
+		}
+
+		error.hidden = true
+
 		if (active) {
-			await loadUsers()
+			loading = true
+			toggle.disabled = true
+			const loaded = await loadUsers()
+			loading = false
+			toggle.disabled = false
+
+			if (!loaded) {
+				error.hidden = false
+				return
+			}
 		}
 
 		selecting = active
 		setChipPressed(toggle, active)
 		setLabel(toggle, active ? "Done" : "Select")
-		req<HTMLElement>(bar, ".btr-unblock-picks").hidden = !active
+		bar.hidden = !active
 
 		if (!active) {
 			selected.clear()
@@ -126,8 +145,9 @@ export const initBulkUnblock = (): void => {
 	}
 
 	on(toggle, "click", () => void setSelecting(!selecting))
+	on(req(error, "button"), "click", () => void setSelecting(true))
 
-	on(all, "click", () => {
+	on(page, "click", () => {
 		for (const row of rows()) {
 			const id = idOf(row)
 
@@ -153,8 +173,8 @@ export const initBulkUnblock = (): void => {
 		}
 
 		openBulkDialog({
-			title: `Unblock ${countText(items.length, "person", "people")}?`,
-			noun: ["person", "people"],
+			title: `Unblock ${countText(items.length, ...PEOPLE)}?`,
+			noun: PEOPLE,
 			intro: "They'll be able to find you, message you and join you in experiences again, as your settings allow.",
 			action: "Unblock",
 			doing: "Unblocking",
@@ -207,7 +227,7 @@ export const initBulkUnblock = (): void => {
 	)
 
 	watch(".blocked-list", (list) => {
-		list.before(bar)
+		list.before(head, bar)
 		refresh()
 	})
 

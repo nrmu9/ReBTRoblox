@@ -5,7 +5,7 @@ import { html } from "@/dom/html"
 import { RobuxToCash } from "@/features/robux/robuxToCash"
 import { formatRobux, parseRobux, pickPrice, type ShownAmount } from "@/features/robux/amounts"
 import { getBalance, onBalance } from "@/features/robux/balance"
-import { req } from "@/dom/query"
+import { findAll, req } from "@/dom/query"
 
 const LINE = "btr-robux-after"
 
@@ -30,7 +30,7 @@ const isStruck = (element: Element, stop: Element): boolean => {
 const amountText = (holder: Element): string => {
 	const copy = holder.cloneNode(true) as Element
 
-	for (const cash of copy.querySelectorAll(CASH)) {
+	for (const cash of findAll(copy, CASH)) {
 		cash.remove()
 	}
 
@@ -40,7 +40,7 @@ const amountText = (holder: Element): string => {
 const readPrice = (details: Element): number | null => {
 	const amounts: ShownAmount[] = []
 
-	for (const icon of details.querySelectorAll(ROBUX_ICON)) {
+	for (const icon of findAll(details, ROBUX_ICON)) {
 		const holder = icon.parentElement
 
 		if (!holder || icon.closest(`.${LINE}`)) {

@@ -2,11 +2,10 @@ import { api, orNull } from "@/api"
 import { defineFeature } from "@/runtime/define"
 import { loggedInUserPromise } from "@/runtime/user"
 import { watch } from "@/dom/watch"
-import { html } from "@/dom/html"
 import { btrLocalStorage } from "@/platform/localStorage"
 import { openBulkDialog, type BulkItem } from "@/features/bulk/dialog"
 import { sendWrite } from "@/features/bulk/run"
-import { alertButton, checkMark, chip, countText, setChecked, setLabel } from "@/features/bulk/select"
+import { bulkBar, checkMark, chip, countText, setChecked, setLabel } from "@/features/bulk/select"
 import { setChipPressed } from "@/ui/chip"
 import { GROUPS_SEARCH, groupsListBar } from "@/features/groups/listBar"
 import { waitForRobloxResponse } from "@/api/robloxResponses"
@@ -16,6 +15,7 @@ import { findAll, req } from "@/dom/query"
 
 const LEAVE_GAP = 800
 const OWNER_RANK = 255
+const COMMUNITIES = ["community", "communities"] as const
 
 const ITEMS = "[group-react-groups-list] .groups-list-items-container a.groups-list-item"
 
@@ -42,16 +42,8 @@ export const initBulkLeave = (me: number): void => {
 	const toggle = chip("Select")
 	toggle.classList.add("btr-bulk-toggle")
 
-	const bar = html`<div class="btr-bulk-bar btr-groups-bulk flex flex-wrap items-center gap-small" hidden>
-		<span class="btr-bulk-count text-label-medium content-default"></span>
-		<span class="btr-bulk-picks flex items-center gap-small"></span>
-	</div>`
-	const leave = alertButton("Leave")
-	bar.append(leave)
-
-	const all = chip("All")
-	const none = chip("None")
-	req(bar, ".btr-bulk-picks").append(all, none)
+	const { bar, page, none, go: leave, update } = bulkBar("Leave")
+	bar.classList.add("btr-groups-bulk")
 
 	const items = () => findAll<HTMLAnchorElement>(document, ITEMS)
 	const canLeave = (id: number) => {
@@ -60,9 +52,7 @@ export const initBulkLeave = (me: number): void => {
 	}
 
 	const refresh = () => {
-		req(bar, ".btr-bulk-count").textContent = `${selected.size.toLocaleString()} selected`
-		setLabel(leave, selected.size ? `Leave ${selected.size.toLocaleString()}` : "Leave")
-		leave.disabled = !selected.size
+		update(selected.size, COMMUNITIES)
 
 		for (const item of items()) {
 			const id = groupIdOf(item)
@@ -108,7 +98,7 @@ export const initBulkLeave = (me: number): void => {
 
 	on(toggle, "click", () => setSelecting(!selecting))
 
-	on(all, "click", () => {
+	on(page, "click", () => {
 		items().forEach(pick)
 		refresh()
 	})
@@ -127,8 +117,8 @@ export const initBulkLeave = (me: number): void => {
 		}
 
 		openBulkDialog({
-			title: `Leave ${countText(chosen.length, "community", "communities")}?`,
-			noun: ["community", "communities"],
+			title: `Leave ${countText(chosen.length, ...COMMUNITIES)}?`,
+			noun: COMMUNITIES,
 			intro: "You'll stop being a member. Joining again may need a new request, and you'll lose your rank.",
 			warning: primary
 				? `${primary.name} is your primary community. Leaving it takes it off your profile.`

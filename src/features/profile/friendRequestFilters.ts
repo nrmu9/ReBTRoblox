@@ -213,6 +213,7 @@ const makeCard = (request: FriendRequest, name: RequesterName | undefined, image
 	const buttons = req(card, ".avatar-card-btns")
 	const answer = async (accept: boolean) => {
 		buttons.querySelectorAll("button").forEach((button) => (button.disabled = true))
+		find(buttons, ":scope > .btr-request-answered")?.remove()
 
 		if (await answerRequest(request.userId, accept)) {
 			buttons.replaceChildren(

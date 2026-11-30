@@ -22,6 +22,9 @@ const SENT_KEEP_MS = 5 * 60e3
 
 const SENT_MAX_PAGES = 5
 
+// Long enough for Roblox's own verification prompt, which the post waits on.
+const PAGE_POST_TIMEOUT_MS = 5 * 60e3
+
 const plusAsked = new Map<number, Promise<boolean>>()
 
 /** Read from the profile header, as RoValra does. */
@@ -203,7 +206,16 @@ export const pagePost: Post = async (step, params) => {
 
 	const requestId = crypto.randomUUID()
 	const answer = await new Promise<PostAnswer>((resolve) => {
-		waiting.set(requestId, resolve)
+		// A page that never answers counts as no answer, so the dialog can close.
+		const timer = setTimeout(() => {
+			waiting.delete(requestId)
+			resolve({ status: 0, data: null })
+		}, PAGE_POST_TIMEOUT_MS)
+
+		waiting.set(requestId, (answer) => {
+			clearTimeout(timer)
+			resolve(answer)
+		})
 		injectScript.call("robuxPost", requestId, url, body)
 	})
 

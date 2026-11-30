@@ -37,3 +37,47 @@ export const setChecked = (element: Element | null | undefined, checked: boolean
 
 export const countText = (count: number, one: string, many: string): string =>
 	`${count.toLocaleString()} ${count === 1 ? one : many}`
+
+/** What the bar says, e.g. "3 friends selected". */
+export const selectedText = (count: number, [one, many]: readonly [string, string]): string =>
+	`${countText(count, one, many)} selected`
+
+export interface BulkBar {
+	bar: HTMLElement
+	/** Picks what's on screen; the tool wires it up. */
+	page: HTMLButtonElement
+	none: HTMLButtonElement
+	/** For a status line or a hint, after the chips. */
+	note: HTMLElement
+	go: HTMLButtonElement
+	/** Sets the count and the action button for this many picked. */
+	update: (count: number, noun: readonly [string, string]) => void
+}
+
+/** The bar every bulk tool shows while picking: count, This page, the tool's own chips, None, then the action. */
+export const bulkBar = (action: string, extra: readonly HTMLElement[] = []): BulkBar => {
+	const bar = html`<div class="btr-bulk-bar flex flex-wrap items-center gap-small" hidden>
+		<span class="btr-bulk-count text-label-medium content-default"></span>
+		<span class="btr-bulk-picks flex flex-wrap items-center gap-small"></span>
+		<span class="btr-bulk-note text-caption-medium content-muted"></span>
+	</div>`
+	const page = chip("This page")
+	const none = chip("None")
+	const go = alertButton(action)
+
+	req(bar, ".btr-bulk-picks").append(page, ...extra, none)
+	bar.append(go)
+
+	return {
+		bar,
+		page,
+		none,
+		note: req(bar, ".btr-bulk-note"),
+		go,
+		update: (count, noun) => {
+			req(bar, ".btr-bulk-count").textContent = selectedText(count, noun)
+			setLabel(go, count ? `${action} ${count.toLocaleString()}` : action)
+			go.disabled = !count
+		},
+	}
+}

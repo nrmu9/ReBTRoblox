@@ -2,10 +2,9 @@ import { api } from "@/api"
 import { defineFeature } from "@/runtime/define"
 import { loggedInUserPromise } from "@/runtime/user"
 import { watch } from "@/dom/watch"
-import { html } from "@/dom/html"
 import { openBulkDialog, type BulkItem } from "@/features/bulk/dialog"
 import { sendWrite, type WriteAnswer } from "@/features/bulk/run"
-import { alertButton, checkMark, chip, countText, setChecked, setLabel } from "@/features/bulk/select"
+import { bulkBar, checkMark, chip, countText, setChecked, setLabel } from "@/features/bulk/select"
 import { setChipPressed } from "@/ui/chip"
 import {
 	isBadgeType,
@@ -16,7 +15,7 @@ import {
 	type Removable,
 } from "@/features/inventory/removable"
 import { on } from "@/dom/events"
-import { findAll, req } from "@/dom/query"
+import { findAll } from "@/dom/query"
 
 // Roblox states no limit for deleting; this keeps a long list from looking like a burst.
 const REMOVE_GAP = 600
@@ -64,23 +63,16 @@ export const initInventoryTools = (): void => {
 	toggle.classList.add("btr-bulk-toggle", "btr-it-toggle")
 	toggle.hidden = true
 
-	const bar = html`<div class="btr-bulk-bar btr-it-bar flex flex-wrap items-center gap-small" hidden>
-		<span class="btr-bulk-count text-label-medium content-default"></span>
-		<span class="btr-bulk-picks flex flex-wrap items-center gap-small"></span>
-		<span class="text-caption-medium content-muted">Shift-click to pick a range</span>
-	</div>`
-	const remove = alertButton("Remove")
-	bar.append(remove)
+	const { bar, page, none, note, go: remove, update } = bulkBar("Remove")
+	bar.classList.add("btr-it-bar")
+	note.textContent = "Shift-click to pick a range"
 
 	const cards = () => findAll<HTMLElement>(document, CARDS)
 	const nouns = () =>
 		isBadgeType(assetType) ? (["badge", "badges"] as const) : (["item", "items"] as const)
 
 	const refresh = () => {
-		const [one, many] = nouns()
-		req(bar, ".btr-bulk-count").textContent = `${countText(selected.size, one, many)} selected`
-		setLabel(remove, selected.size ? `Remove ${selected.size.toLocaleString()}` : "Remove")
-		remove.disabled = !selected.size
+		update(selected.size, nouns())
 		let pickable = false
 
 		for (const card of cards()) {
@@ -156,8 +148,7 @@ export const initInventoryTools = (): void => {
 		refresh()
 	}
 
-	const pageButton = chip("This page")
-	on(pageButton, "click", () => {
+	on(page, "click", () => {
 		for (const card of cards()) {
 			pick(card, true)
 		}
@@ -165,13 +156,10 @@ export const initInventoryTools = (): void => {
 		refresh()
 	})
 
-	const noneButton = chip("None")
-	on(noneButton, "click", () => {
+	on(none, "click", () => {
 		selected.clear()
 		refresh()
 	})
-
-	req(bar, ".btr-bulk-picks").append(pageButton, noneButton)
 
 	const removeIntro = (kind: "badge" | "asset", count: number) => {
 		const [them, they] = count === 1 ? ["it", "It"] : ["them", "They"]
@@ -285,6 +273,7 @@ export const initInventoryTools = (): void => {
 /** Select and remove items on your own inventory page; not in the profile's embedded copy. */
 export const inventoryToolsFeature = defineFeature({
 	id: "inventoryTools",
+	settings: ["inventory.enabled", "inventory.inventoryTools"],
 	pages: "inventory",
 	live: false,
 	async run() {

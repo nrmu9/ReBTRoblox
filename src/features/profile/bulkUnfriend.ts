@@ -3,20 +3,20 @@ import { ownFriends, presence, users as userCache } from "@/api/cache"
 import { defineFeature } from "@/runtime/define"
 import { observe, watch } from "@/dom/watch"
 import { friendsViewer } from "@/features/profile/viewer"
-import { html } from "@/dom/html"
 import { backgroundScript } from "@/platform/messaging"
 import { isId } from "@/platform/pageInput"
 import { openBulkDialog, type BulkItem } from "@/features/bulk/dialog"
 import { sendWrite } from "@/features/bulk/run"
-import { alertButton, checkMark, chip, countText, setChecked, setLabel } from "@/features/bulk/select"
+import { bulkBar, checkMark, chip, countText, setChecked, setLabel } from "@/features/bulk/select"
 import { setChipPressed } from "@/ui/chip"
 import { getFriendInsights, getHeadshots } from "@/features/profile/social"
 import { on } from "@/dom/events"
-import { findAll, req } from "@/dom/query"
+import { findAll } from "@/dom/query"
 
 // Roblox has no stated limit for unfriending; this keeps a long list from looking like a burst.
 const UNFRIEND_GAP = 800
 const OFFLINE = 0
+const FRIENDS = ["friend", "friends"] as const
 
 const onFriendsTab = () => !location.hash || /^#!\/friends(\/|$)/.test(location.hash)
 
@@ -68,29 +68,34 @@ export const initBulkUnfriend = (me: number, signal: AbortSignal): void => {
 	const removed = new Set<number>()
 	let selecting = false
 	let busy = false
+	let opening = false
+	// Bumped on Done, so a filter that answers later doesn't pick anyone.
+	let round = 0
 
 	const app = () => document.querySelector("#friends-web-app")
 
 	const toggle = chip("Select")
 	toggle.classList.add("btr-bulk-toggle")
-	const bar = html`<div class="btr-bulk-bar flex flex-wrap items-center gap-small" hidden>
-		<span class="btr-bulk-count text-label-medium content-default"></span>
-		<span class="btr-bulk-picks flex flex-wrap items-center gap-small"></span>
-		<span class="btr-bulk-note text-caption-medium content-muted"></span>
-	</div>`
-	const unfriend = alertButton("Unfriend")
-	bar.append(unfriend)
 
-	const picks = req(bar, ".btr-bulk-picks")
-	const note = req(bar, ".btr-bulk-note")
+	const filterButtons = FILTERS.map((filter) => ({ filter, button: chip(filter.label) }))
+	const {
+		bar,
+		page,
+		none,
+		note,
+		go: unfriend,
+		update,
+	} = bulkBar(
+		"Unfriend",
+		filterButtons.map(({ button }) => button),
+	)
 
 	const cards = () => findAll<HTMLElement>(document, "#friends-web-app li.avatar-card")
 	const nameOf = (card: Element) => card.querySelector(".avatar-name")?.textContent?.trim() ?? ""
 
 	const refresh = () => {
-		req(bar, ".btr-bulk-count").textContent = `${countText(selected.size, "friend", "friends")} selected`
-		setLabel(unfriend, selected.size ? `Unfriend ${selected.size.toLocaleString()}` : "Unfriend")
-		unfriend.disabled = !selected.size || busy
+		update(selected.size, FRIENDS)
+		unfriend.disabled ||= busy || opening
 
 		for (const card of cards()) {
 			const id = Number(card.id)
@@ -108,7 +113,9 @@ export const initBulkUnfriend = (me: number, signal: AbortSignal): void => {
 		app()?.classList.toggle("btr-bulk-selecting", selecting)
 
 		if (!selecting) {
+			round++
 			selected.clear()
+			note.textContent = ""
 		}
 
 		refresh()
@@ -130,8 +137,7 @@ export const initBulkUnfriend = (me: number, signal: AbortSignal): void => {
 		refresh()
 	}
 
-	const pageButton = chip("This page")
-	on(pageButton, "click", () => {
+	on(page, "click", () => {
 		for (const card of cards()) {
 			const id = Number(card.id)
 
@@ -143,44 +149,51 @@ export const initBulkUnfriend = (me: number, signal: AbortSignal): void => {
 		refresh()
 	})
 
-	const noneButton = chip("None")
-	on(noneButton, "click", () => {
+	on(none, "click", () => {
 		selected.clear()
 		refresh()
 	})
 
-	picks.append(pageButton)
-
-	for (const filter of FILTERS) {
-		const button = chip(filter.label)
-
+	for (const { filter, button } of filterButtons) {
 		on(button, "click", async () => {
 			if (busy) {
 				return
 			}
 
+			const started = round
 			busy = true
 			note.textContent = `${filter.busy}...`
 			refresh()
 
-			const ids = ((await ownFriends.ids(me)) ?? []).filter((id) => !removed.has(id))
-			const found = ids.length ? await filter.find(ids) : []
+			let found: number[] | null = null
+
+			try {
+				const ids = ((await ownFriends.ids(me)) ?? []).filter((id) => !removed.has(id))
+				found = ids.length ? await filter.find(ids) : []
+			} catch {}
 
 			busy = false
-			selected.clear()
 
-			for (const id of found) {
-				selected.set(id, "")
+			if (started !== round || !selecting) {
+				refresh()
+				return
 			}
 
-			note.textContent = `${countText(found.length, "friend", "friends")} ${filter.found(found.length)}`
+			if (found) {
+				selected.clear()
+
+				for (const id of found) {
+					selected.set(id, "")
+				}
+
+				note.textContent = `${countText(found.length, "friend", "friends")} ${filter.found(found.length)}`
+			} else {
+				note.textContent = "Couldn't check your friends. Try again."
+			}
+
 			refresh()
 		})
-
-		picks.append(button)
 	}
-
-	picks.append(noneButton)
 
 	const confirm = async () => {
 		const ids = [...selected.keys()]
@@ -223,9 +236,15 @@ export const initBulkUnfriend = (me: number, signal: AbortSignal): void => {
 		})
 	}
 
+	// Names load before the dialog opens, so a second click meanwhile is ignored.
 	on(unfriend, "click", () => {
-		if (selected.size && !busy) {
-			void confirm()
+		if (selected.size && !busy && !opening) {
+			opening = true
+			refresh()
+			void confirm().finally(() => {
+				opening = false
+				refresh()
+			})
 		}
 	})
 

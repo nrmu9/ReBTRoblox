@@ -143,11 +143,12 @@ export const sendRobuxTransfer = async (
 		return { kind: "parentConsent", transferId }
 	}
 
-	if (sent.status === 0) {
+	// A server error can come after the Robux went out, so it's as unsure as no answer.
+	if (sent.status === 0 || sent.status >= 500) {
 		return {
 			kind: "failed",
 			message:
-				errorMessage(sent.data) ??
+				(sent.status === 0 ? errorMessage(sent.data) : null) ??
 				"Roblox didn't say whether it went through. Check your transactions before you try again.",
 			unsure: true,
 		}
