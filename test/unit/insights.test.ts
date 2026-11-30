@@ -6,22 +6,28 @@ import {
 	balanceInRange,
 	compareYears,
 	cumulativeYear,
+	dayGridOf,
 	dayIndex,
 	destinationsOf,
 	dayStart,
+	erasOf,
 	flowOf,
 	highlightsOf,
 	insightsOf,
+	MARKETPLACE,
 	monthlyFlow,
 	netOf,
 	resolveRange,
+	robuxFlowOf,
 	robuxIn,
 	sourcesOf,
+	spendTreeOf,
 	topListsOf,
+	TREE_LIMIT,
 	weekHours,
 	type InsightsRange,
 } from "@/features/spending/history"
-import { heatStep, niceTicks, valueScale } from "@/features/spending/insightsCharts"
+import { heatStep, niceTicks, squarify, valueScale } from "@/features/spending/insightsCharts"
 import { changeText } from "@/features/spending/insightsDates"
 
 const withTimeZone = (zone: string, fn: () => void) => {
@@ -457,4 +463,225 @@ test("A year far ahead of the last reads as times as much, not a huge percent", 
 	assert.equal(changeText(60, 100), "40% less than")
 	assert.equal(changeText(100, 100), "the same as")
 	assert.equal(changeText(100, 0), "")
+})
+
+test("Robux flow in by how they came and out by where they went, the tail as Other", () => {
+	const game = (universeId: number, gameName: string) => ({ universeId, gameName })
+	const records = [
+		record("CurrencyPurchase", 0, 1000),
+		record("PremiumStipend", 0, 450),
+		record("Sale", 0, 70, { itemType: "GamePass" }),
+		record("CurrencyTransfer", 0, 100),
+		record("Returned", 0, 5),
+		...Array.from({ length: 7 }, (_, index) =>
+			record("Purchase", 1, 100 + index, game(index + 1, `Game ${index}`)),
+		),
+		record("Purchase", 1, 50, { itemName: "Hat" }),
+		record("TradeRobux", 1, 30),
+		record("DevEx", 1, 20),
+	]
+	const flow = robuxFlowOf(records, 3)
+
+	assert.deepEqual(
+		flow.sources.map((source) => [source.key, source.robux]),
+		[
+			["bought", 1000],
+			["premium", 450],
+			["received", 105],
+			["earned", 70],
+		],
+	)
+	assert.deepEqual(
+		flow.targets.map((target) => [target.target, target.label, target.robux]),
+		[
+			["experience", "Game 6", 106],
+			["experience", "Game 5", 105],
+			["experience", "Game 4", 104],
+			["other", "Other", 100 + 101 + 102 + 103 + 50 + 30 + 20],
+		],
+	)
+	assert.equal(flow.targets.at(-1)!.count, 7)
+	assert.deepEqual(flow.targets[0]!.link, { list: "experience", id: 7 })
+	assert.equal(flow.targets.at(-1)!.link, undefined)
+	assert.equal(flow.net, 1625 - 721 - 100)
+
+	// One past the limit isn't worth an Other of its own.
+	assert.equal(robuxFlowOf(records.slice(0, 9), 3).targets.length, 4)
+	assert.deepEqual(robuxFlowOf([], 3), { sources: [], targets: [], net: 0 })
+})
+
+test("Experience lanes keep to the top ones, a column per month of the range", () => {
+	withTimeZone("UTC", () => {
+		const months = ["2026-01", "2026-02", "2026-03"]
+		const purchases = [
+			record("Purchase", local(2026, 1, 3), 100, { universeId: 1, gameName: "Big" }),
+			record("Purchase", local(2026, 3, 9), 50, { universeId: 1, gameName: "Big" }),
+			record("Purchase", local(2026, 3, 10), 25, { universeId: 1, gameName: "Big" }),
+			record("Purchase", local(2026, 2, 1), 60, { universeId: 2, gameName: "Small" }),
+			record("Purchase", local(2026, 2, 1), 5, { universeId: 3, gameName: "Tiny" }),
+			record("Purchase", local(2026, 2, 1), 500, { itemName: "Hat" }),
+		]
+		const lanes = erasOf(purchases, months, 2)
+
+		assert.deepEqual(
+			lanes.map((lane) => [lane.name, lane.months.map((month) => [month.robux, month.count])]),
+			[
+				[
+					"Big",
+					[
+						[100, 1],
+						[0, 0],
+						[75, 2],
+					],
+				],
+				[
+					"Small",
+					[
+						[0, 0],
+						[60, 1],
+						[0, 0],
+					],
+				],
+			],
+		)
+	})
+})
+
+test("The day grid is the picked year, or the last 12 months, up to today", () => {
+	withTimeZone("UTC", () => {
+		const now = local(2026, 11, 30, 15)
+		const year = dayGridOf([], { type: "year", year: 2024 }, now, null)
+		assert.equal(year.year, 2024)
+		assert.equal(year.from, local(2024, 1, 1, 0))
+		assert.equal(year.length, 366)
+		assert.equal(year.robux.length, 366)
+
+		const thisYear = dayGridOf([], { type: "year", year: 2026 }, now, null)
+		assert.equal(thisYear.length, 365)
+		assert.equal(thisYear.robux.length, 334)
+
+		for (const range of [{ type: "last12" }, { type: "all" }] as const) {
+			const grid = dayGridOf([], range, now, null)
+			assert.equal(grid.year, null)
+			assert.equal(grid.from, local(2025, 12, 1, 0))
+			assert.equal(grid.robux.length, 365)
+		}
+	})
+})
+
+test("Day grid days are local, even across the night the clocks change", () => {
+	withTimeZone("Europe/London", () => {
+		const now = local(2026, 4, 2, 12)
+		const purchases = [
+			record("Purchase", local(2026, 3, 28, 23, 30), 10),
+			record("Purchase", local(2026, 3, 29, 0, 30), 20),
+			record("Purchase", local(2026, 3, 30, 23, 59), 30),
+		]
+		const grid = dayGridOf(purchases, { type: "year", year: 2026 }, now, null)
+		const index = dayIndex(local(2026, 3, 28)) - 1
+		assert.deepEqual(grid.robux.slice(index, index + 3), [10, 20, 30])
+		assert.equal(grid.robux.length, index + 6)
+	})
+})
+
+test("Streaks are the longest runs with and without a purchase, from when the history starts", () => {
+	withTimeZone("UTC", () => {
+		const now = local(2026, 1, 31, 12)
+		const day = (date: number) => local(2026, 1, date, 0)
+		const purchases = [3, 4, 5, 9, 10, 25].map((date) => record("Purchase", local(2026, 1, date), 10))
+		const grid = dayGridOf(purchases, { type: "year", year: 2026 }, now, local(2026, 1, 2))
+
+		assert.deepEqual(grid.spending, { from: day(3), to: day(5), days: 3 })
+		assert.deepEqual(grid.resting, { from: day(11), to: day(24), days: 14 })
+
+		// Before the history starts isn't a break.
+		const late = dayGridOf(purchases, { type: "year", year: 2026 }, now, local(2026, 1, 25))
+		assert.deepEqual(late.resting, { from: day(26), to: day(31), days: 6 })
+		assert.equal(dayGridOf([], { type: "year", year: 2026 }, now, null).spending, null)
+	})
+})
+
+test("The spending tree goes creator, experience, item, with a long tail under Other", () => {
+	const creator = {
+		creatorId: 1,
+		creatorType: "Group",
+		creatorName: "Studio",
+		universeId: 5,
+		gameName: "Game",
+	} as const
+	const purchases = [
+		record("Purchase", 2, 100, { ...creator, itemId: 1, itemType: "GamePass", itemName: "VIP" }),
+		record("Purchase", 3, 25, { ...creator, itemId: 2, itemType: "DeveloperProduct", itemName: "Coins" }),
+		record("Purchase", 4, 25, { ...creator, itemId: 2, itemType: "DeveloperProduct", itemName: "Coins" }),
+		record("Purchase", 1, 40, { itemName: "Hat" }),
+		...Array.from({ length: TREE_LIMIT + 2 }, (_, index) =>
+			record("Purchase", 0, 1, {
+				creatorId: 100 + index,
+				creatorType: "User",
+				creatorName: `Maker ${index}`,
+				itemId: 100 + index,
+				itemType: "Asset",
+			}),
+		),
+	]
+	const tree = spendTreeOf(purchases)
+	const children = tree.children!
+
+	assert.equal(tree.robux, 190 + TREE_LIMIT + 2)
+	assert.equal(children.length, TREE_LIMIT)
+	assert.deepEqual(
+		children.slice(0, 2).map((node) => [node.key, node.name, node.robux]),
+		[
+			["Group:1", "Studio", 150],
+			["creator:none", "Unknown creator", 40],
+		],
+	)
+
+	const game = children[0]!.children![0]!
+	assert.deepEqual([game.key, game.name], ["game:5", "Game"])
+	assert.deepEqual(children[0]!.link, { list: "creator", id: 1, type: "Group" })
+	assert.deepEqual(game.link, { list: "experience", id: 5 })
+	assert.deepEqual(game.children![0]!.link, { list: "item", id: 1, itemType: "GamePass" })
+	assert.equal(children[1]!.link, undefined)
+	assert.deepEqual(
+		game.children!.map((item) => [item.name, item.count, item.robux, item.children]),
+		[
+			["VIP", 1, 100, undefined],
+			["Coins", 2, 50, undefined],
+		],
+	)
+	assert.equal(children[1]!.children![0]!.name, MARKETPLACE)
+
+	const other = children.at(-1)!
+	assert.equal(other.other, true)
+	assert.equal(other.robux, 5)
+	assert.equal(other.children!.length, 5)
+	assert.deepEqual(spendTreeOf([]), { key: "", name: "", robux: 0, count: 0 })
+})
+
+test("Squarified boxes fill the space in proportion, without long slivers", () => {
+	const values = [6, 6, 4, 3, 2, 2, 1]
+	const box = { x: 10, y: 20, width: 600, height: 400 }
+	const rects = squarify(values, box)
+	const total = values.reduce((sum, value) => sum + value)
+
+	for (const [index, rect] of rects.entries()) {
+		assert.ok(Math.abs(rect.width * rect.height - (values[index]! / total) * 240_000) < 1e-6)
+		assert.ok(rect.x >= 10 - 1e-9 && rect.y >= 20 - 1e-9)
+		assert.ok(rect.x + rect.width <= 610 + 1e-9 && rect.y + rect.height <= 420 + 1e-9)
+		assert.ok(Math.max(rect.width / rect.height, rect.height / rect.width) < 3)
+	}
+
+	assert.deepEqual(squarify([0, 0], box), [
+		{ x: 10, y: 20, width: 0, height: 0 },
+		{ x: 10, y: 20, width: 0, height: 0 },
+	])
+	assert.equal(squarify([5, 0], box)[1]!.width, 0)
+})
+
+test("The root heat scale spreads small amounts out", () => {
+	assert.equal(heatStep(25, 2700), 1)
+	assert.equal(heatStep(450, 2700, "root"), 3)
+	assert.equal(heatStep(2700, 2700, "root"), 5)
+	assert.equal(heatStep(0, 2700, "root"), 0)
 })

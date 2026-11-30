@@ -2,6 +2,7 @@ import {
 	byCreator,
 	byExperience,
 	byItemType,
+	creatorKey,
 	itemTypeLabel,
 	monthKey,
 	totalOf,
@@ -16,6 +17,7 @@ import {
 	isEarnKind,
 	isReceived,
 	isSale,
+	itemKey,
 	type PendingEntry,
 	type SourceTotal,
 } from "@/features/spending/earnData"
@@ -405,6 +407,345 @@ export const topListsOf = (purchases: readonly SpendRecord[], limit = TOP_COUNT)
 	}
 }
 
+/** Robux in, by the way they came. */
+export type InFlow = Extract<Flow, "bought" | "premium" | "earned" | "received">
+
+const IN_FLOW_LABELS: Record<InFlow, string> = {
+	bought: "Robux bought",
+	premium: "Premium",
+	earned: "Earned",
+	received: "Sent to you",
+}
+
+export type FlowTarget = "experience" | "marketplace" | "trades" | "moved" | "other"
+
+export interface FlowNode extends Total {
+	key: string
+	label: string
+}
+
+/** Enough to find the page of a creator, experience or item, as the top lists link them. */
+export interface PageLink {
+	list: "creator" | "experience" | "item"
+	id: number
+	type?: "User" | "Group"
+	itemType?: string
+	placeId?: number
+}
+
+export interface FlowOut extends FlowNode {
+	target: FlowTarget
+	link?: PageLink
+}
+
+export interface RobuxFlow {
+	sources: (FlowNode & { key: InFlow })[]
+	/** The biggest, then the rest together as Other. */
+	targets: FlowOut[]
+	/** Robux in less Robux out over the period. */
+	net: number
+}
+
+const FLOW_TARGETS = 6
+export const MARKETPLACE = "Marketplace"
+
+const sumInto = <T extends Total>(map: Map<string, T>, key: string, make: () => T, robux: number) => {
+	const entry = map.get(key) ?? make()
+	entry.robux += robux
+	entry.count++
+	map.set(key, entry)
+}
+
+const experienceLink = (entry: { id: number; placeId?: number }): PageLink => ({
+	list: "experience",
+	id: entry.id,
+	...(entry.placeId && { placeId: entry.placeId }),
+})
+
+const sumTotals = (totals: readonly Total[]): Total => ({
+	robux: totals.reduce((sum, total) => sum + total.robux, 0),
+	count: totals.reduce((sum, total) => sum + total.count, 0),
+})
+
+/** Robux in by how they came, and out by where they went: each experience, the Marketplace, trades and so on. */
+export const robuxFlowOf = (records: readonly SpendRecord[], limit = FLOW_TARGETS): RobuxFlow => {
+	const sources = new Map<string, FlowNode & { key: InFlow }>()
+	const targets = new Map<string, FlowOut>()
+	const experiences = new Map(byExperience(records.filter(isPurchase)).map((entry) => [entry.key, entry]))
+	let net = 0
+
+	for (const record of records) {
+		const flow = flowOf(record)
+		net += netOf(record)
+
+		if (flow !== "spent" && flow !== "out") {
+			sumInto(
+				sources,
+				flow,
+				() => ({ key: flow, label: IN_FLOW_LABELS[flow], robux: 0, count: 0 }),
+				record.robux,
+			)
+			continue
+		}
+
+		const experience = record.universeId ? experiences.get(String(record.universeId)) : undefined
+		const [target, key, label]: [FlowTarget, string, string] =
+			record.kind === "TradeRobux"
+				? ["trades", "trades", "Trades"]
+				: isMovedKind(record.kind)
+					? ["moved", record.kind, MOVED_LABELS[record.kind]]
+					: experience
+						? ["experience", experience.key, experience.name]
+						: ["marketplace", "marketplace", MARKETPLACE]
+		sumInto(
+			targets,
+			key,
+			() => ({
+				target,
+				key,
+				label,
+				robux: 0,
+				count: 0,
+				...(experience && target === "experience" && { link: experienceLink(experience) }),
+			}),
+			record.robux,
+		)
+	}
+
+	const sorted = [...targets.values()].toSorted((a, b) => b.robux - a.robux)
+	const rest = sorted.length > limit + 1 ? sorted.slice(limit) : []
+
+	return {
+		sources: [...sources.values()].toSorted((a, b) => b.robux - a.robux),
+		targets: rest.length
+			? [
+					...sorted.slice(0, limit),
+					{ target: "other", key: "other", label: "Other", ...sumTotals(rest) },
+				]
+			: sorted,
+		net,
+	}
+}
+
+export interface EraLane extends GroupTotal {
+	/** Robux and purchases in each month of the range, in order. */
+	months: Total[]
+}
+
+/** The experiences most spent in, and how much in each month: when you were into which. */
+export const erasOf = (
+	purchases: readonly SpendRecord[],
+	months: readonly string[],
+	limit = TOP_COUNT,
+): EraLane[] => {
+	const lanes = byExperience(purchases)
+		.slice(0, limit)
+		.map((entry): EraLane => Object.assign(entry, { months: months.map(() => ({ robux: 0, count: 0 })) }))
+	const byKey = new Map(lanes.map((lane) => [lane.key, lane]))
+	const column = new Map(months.map((month, index) => [month, index]))
+
+	for (const record of purchases) {
+		const month = byKey.get(String(record.universeId))?.months[column.get(monthKey(record.at)) ?? -1]
+
+		if (month) {
+			month.robux += record.robux
+			month.count++
+		}
+	}
+
+	return lanes
+}
+
+export interface Streak {
+	/** Local midnight of its first and last day. */
+	from: number
+	to: number
+	days: number
+}
+
+export interface DayGrid {
+	/** The year picked, or null for the last 12 months. */
+	year: number | null
+	/** Local midnight of the first day. */
+	from: number
+	/** Days the grid covers, including any yet to come. */
+	length: number
+	/** Robux and purchases each day up to today, from the first. */
+	robux: number[]
+	count: number[]
+	/** The most days in a row with a purchase, and without one, since the history starts. */
+	spending: Streak | null
+	resting: Streak | null
+}
+
+/** A picked year as itself; otherwise the last 12 months, as the whole history won't fit one grid. */
+const calendarRange = (range: InsightsRange, now: number): { from: number; to: number } => {
+	if (range.type === "year") {
+		return { from: new Date(range.year, 0, 1).getTime(), to: new Date(range.year + 1, 0, 1).getTime() }
+	}
+
+	const { from, to } = resolveRange({ type: "last12" }, now, null)
+	return { from, to }
+}
+
+/** Local midnight a number of days on. */
+const dayAt = (from: number, days: number): number => {
+	const date = new Date(from)
+	return new Date(date.getFullYear(), date.getMonth(), date.getDate() + days).getTime()
+}
+
+/** Days between two local midnights, whatever the clocks did in between. */
+const daysBetween = (from: number, to: number) => Math.round((to - from) / 864e5)
+
+const longestRun = (days: readonly number[], from: number, start: number, spent: boolean): Streak | null => {
+	let best: { at: number; days: number } | null = null
+	let run = 0
+
+	for (let index = start; index < days.length; index++) {
+		run = days[index]! > 0 === spent ? run + 1 : 0
+
+		if (run && (!best || run > best.days)) {
+			best = { at: index - run + 1, days: run }
+		}
+	}
+
+	return (
+		best && {
+			from: dayAt(from, best.at),
+			to: dayAt(from, best.at + best.days - 1),
+			days: best.days,
+		}
+	)
+}
+
+/** Records oldest first; since is when the history starts, so the time before it isn't a break. */
+export const dayGridOf = (
+	purchases: readonly SpendRecord[],
+	range: InsightsRange,
+	now: number,
+	since: number | null,
+): DayGrid => {
+	const { from, to } = calendarRange(range, now)
+	const length = daysBetween(from, to)
+	const shown = Math.max(0, Math.min(length, daysBetween(from, dayStart(now)) + 1))
+	const robux = Array.from({ length: shown }, () => 0)
+	const count = [...robux]
+
+	for (const record of purchases) {
+		const index = daysBetween(from, dayStart(record.at))
+
+		if (index >= 0 && index < shown) {
+			robux[index]! += record.robux
+			count[index]!++
+		}
+	}
+
+	const start = since === null ? shown : Math.max(0, daysBetween(from, dayStart(since)))
+
+	return {
+		year: range.type === "year" ? range.year : null,
+		from,
+		length,
+		robux,
+		count,
+		spending: longestRun(robux, from, start, true),
+		resting: longestRun(robux, from, start, false),
+	}
+}
+
+export interface SpendNode extends Total {
+	key: string
+	name: string
+	/** Biggest first; past TREE_LIMIT, the rest are together under Other. */
+	children?: SpendNode[]
+	/** That Other, which only holds the rest of its siblings. */
+	other?: true
+	link?: PageLink
+}
+
+export const TREE_LIMIT = 12
+
+// Keys only need to differ from their siblings', as a zoom is a path of them from the top.
+const foldTail = (nodes: readonly SpendNode[]): SpendNode[] => {
+	const sorted = nodes.toSorted((a, b) => b.robux - a.robux || b.count - a.count)
+
+	if (sorted.length <= TREE_LIMIT) {
+		return sorted
+	}
+
+	const rest = sorted.slice(TREE_LIMIT - 1)
+	return [
+		...sorted.slice(0, TREE_LIMIT - 1),
+		{ key: "other", name: "Other", ...sumTotals(rest), children: foldTail(rest), other: true },
+	]
+}
+
+/** Purchases by creator, then experience, then item. */
+export const spendTreeOf = (purchases: readonly SpendRecord[]): SpendNode => {
+	interface Branch extends SpendNode {
+		branches: Map<string, Branch>
+	}
+
+	const branch = (key: string, name: string, link?: PageLink): Branch => ({
+		key,
+		name,
+		robux: 0,
+		count: 0,
+		...(link && { link }),
+		branches: new Map(),
+	})
+	const root = branch("", "")
+
+	// Newest first, so each keeps the name and place it has now.
+	for (const record of purchases.toSorted((a, b) => b.at - a.at)) {
+		const place = record.placeId ? { placeId: record.placeId } : {}
+		const path: [string, string, PageLink?][] = [
+			record.creatorId && record.creatorType
+				? [
+						creatorKey(record.creatorType, record.creatorId),
+						record.creatorName ?? `${record.creatorType} ${record.creatorId}`,
+						{ list: "creator", id: record.creatorId, type: record.creatorType },
+					]
+				: ["creator:none", "Unknown creator"],
+			record.universeId
+				? [
+						`game:${record.universeId}`,
+						record.gameName ?? `Experience ${record.universeId}`,
+						experienceLink({ id: record.universeId, ...place }),
+					]
+				: ["marketplace", MARKETPLACE],
+			record.itemId && record.itemType
+				? [
+						itemKey(record.itemType, record.itemId),
+						record.itemName ?? itemTypeLabel(record.itemType),
+						{ list: "item", id: record.itemId, itemType: record.itemType, ...place },
+					]
+				: [`name:${record.itemName ?? ""}`, record.itemName ?? "Unknown item"],
+		]
+		let node = root
+		root.robux += record.robux
+		root.count++
+
+		for (const [key, name, link] of path) {
+			let next = node.branches.get(key)
+
+			if (!next) {
+				next = branch(key, name, link)
+				node.branches.set(key, next)
+			}
+
+			next.robux += record.robux
+			next.count++
+			node = next
+		}
+	}
+
+	const settle = ({ branches, ...node }: Branch): SpendNode =>
+		branches.size ? { ...node, children: foldTail([...branches.values()].map(settle)) } : node
+
+	return settle(root)
+}
+
 export interface Insights {
 	range: ResolvedRange
 	/** From the first transaction's year to now, oldest first, for picking one; empty with none. */
@@ -423,6 +764,10 @@ export interface Insights {
 	/** Your best selling items. */
 	sold: GroupTotal[]
 	sales: number
+	flow: RobuxFlow
+	eras: EraLane[]
+	days: DayGrid
+	tree: SpendNode
 }
 
 /** Records oldest first, as the store gives them. */
@@ -456,6 +801,10 @@ export const insightsOf = (records: readonly SpendRecord[], range: InsightsRange
 		destinations: destinationsOf(outgoing),
 		sold: byItem(sales).slice(0, TOP_COUNT),
 		sales: sales.length,
+		flow: robuxFlowOf(shown),
+		eras: erasOf(shownPurchases, resolved.months),
+		days: dayGridOf(purchases, range, now, records[0]?.at ?? null),
+		tree: spendTreeOf(shownPurchases),
 	}
 }
 

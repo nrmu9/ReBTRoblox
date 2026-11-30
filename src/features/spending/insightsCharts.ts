@@ -1,6 +1,7 @@
 import { html } from "@/dom/html"
 import { on } from "@/dom/events"
 import { formatNumber, must } from "@/util"
+import { WEEKDAYS } from "@/features/spending/insightsDates"
 
 // Hand-drawn SVG charts for the Insights tab. Colours come from money.css, by series.
 
@@ -214,13 +215,20 @@ const chartElement = (width: number, height: number, label: string) => {
 }
 
 /** Moves a highlight with the arrow keys, so a keyboard gets what hovering shows. */
-const keyboard = (root: Element, count: number, show: (index: number) => void, hide: () => void, row = 1) => {
+const keyboard = (
+	root: Element,
+	count: number,
+	show: (index: number) => void,
+	hide: () => void,
+	row = 1,
+	across = 1,
+) => {
 	let index = -1
 
 	on(root, "keydown", (ev: KeyboardEvent) => {
 		const moves: Record<string, number> = {
-			ArrowRight: 1,
-			ArrowLeft: -1,
+			ArrowRight: across,
+			ArrowLeft: -across,
 			ArrowDown: row,
 			ArrowUp: -row,
 			Home: -count,
@@ -525,15 +533,32 @@ export interface HeatMap {
 	labelEvery: number
 	/** By row times columns plus column. */
 	values: readonly number[]
+	scale?: HeatScale
 	tip: Tip
 	tipAt(index: number): TipContent
 }
 
 export const HEAT_STEPS = 5
+// Past this many columns the cells are too thin for a full gap between them.
+const DENSE_COLUMNS = 40
+
+/** Root spreads out amounts where one big one would leave the rest in the lightest step. */
+export type HeatScale = "linear" | "root"
 
 /** Which of the steps a value falls in, 0 for none at all. */
-export const heatStep = (value: number, max: number): number =>
-	value <= 0 || max <= 0 ? 0 : Math.max(1, Math.ceil((value / max) * HEAT_STEPS))
+export const heatStep = (
+	value: number,
+	max: number,
+	scale: HeatScale = "linear",
+	steps = HEAT_STEPS,
+): number => {
+	if (value <= 0 || max <= 0) {
+		return 0
+	}
+
+	const share = scale === "root" ? Math.sqrt(value / max) : value / max
+	return Math.max(1, Math.ceil(share * steps))
+}
 
 /** A grid of cells, darker for more. */
 export const heatMap = (chart: HeatMap): HTMLElement => {
@@ -541,18 +566,21 @@ export const heatMap = (chart: HeatMap): HTMLElement => {
 	const root = html`<div class="btr-insights-heat" role="img" tabindex="0"></div>`
 	root.setAttribute("aria-label", chart.label)
 	root.style.setProperty("--btr-insights-heat-columns", String(chart.columns.length))
+	root.classList.toggle("btr-dense", chart.columns.length > DENSE_COLUMNS)
 
 	const cells: HTMLElement[] = []
 
 	for (const [row, rowLabel] of chart.rows.entries()) {
-		root.append(
-			html`<span class="btr-insights-heat-row text-caption-small content-muted">${rowLabel}</span>`,
-		)
+		const label = html`<span class="btr-insights-heat-row text-caption-small content-muted"
+			>${rowLabel}</span
+		>`
+		label.title = rowLabel
+		root.append(label)
 
 		for (let column = 0; column < chart.columns.length; column++) {
 			const index = row * chart.columns.length + column
 			const cell = html`<span class="btr-insights-heat-cell"></span>`
-			cell.dataset["step"] = String(heatStep(chart.values[index] ?? 0, max))
+			cell.dataset["step"] = String(heatStep(chart.values[index] ?? 0, max, chart.scale))
 			cell.dataset["index"] = String(index)
 			cells.push(cell)
 			root.append(cell)
@@ -597,6 +625,689 @@ export const heatMap = (chart: HeatMap): HTMLElement => {
 	keyboard(root, cells.length, show, hide, chart.columns.length)
 
 	return root
+}
+
+// About how wide a character of a 12px label is.
+const CHAR_WIDTH = 7
+
+/** Text cut to fit a width, or nothing when too little of it would show. */
+const fitText = (text: string, room: number): string => {
+	const chars = Math.floor(room / CHAR_WIDTH)
+	return text.length <= chars ? text : chars < 4 ? "" : `${text.slice(0, chars - 1).trimEnd()}…`
+}
+
+export interface Calendar {
+	width: number
+	label: string
+	/** Local midnight of the first day. */
+	from: number
+	/** Days the grid covers; those past the last value are yet to come. */
+	length: number
+	values: readonly number[]
+	/** Monday first. */
+	weekdays: readonly string[]
+	monthLabel(at: number): string
+	tip: Tip
+	tipAt(index: number): TipContent
+}
+
+const CALENDAR_CELL = 16
+const CALENDAR_MIN_CELL = 6
+const CALENDAR_GAP = 3
+const CALENDAR_LABELS = 36
+
+/** A year of days, a column for each week from Monday, darker for more. */
+export const calendar = (chart: Calendar): HTMLElement => {
+	const first = new Date(chart.from)
+	const offset = (first.getDay() + 6) % WEEKDAYS
+	const weeks = Math.ceil((offset + chart.length) / WEEKDAYS)
+	const cell = Math.max(
+		CALENDAR_MIN_CELL,
+		Math.min(CALENDAR_CELL, Math.floor((chart.width - CALENDAR_LABELS) / weeks) - CALENDAR_GAP),
+	)
+	const max = Math.max(0, ...chart.values)
+	const root = html`<div class="btr-insights-calendar" role="img" tabindex="0"></div>`
+	root.setAttribute("aria-label", chart.label)
+	root.style.setProperty("--btr-insights-calendar-weeks", String(weeks))
+	root.style.setProperty("--btr-insights-calendar-cell", `${cell}px`)
+
+	const place = (element: HTMLElement, column: number, row: number) => {
+		element.style.gridColumn = String(column + 2)
+		element.style.gridRow = String(row + 2)
+		root.append(element)
+	}
+
+	// Monday, Wednesday and Friday, as a reminder of which row is which.
+	for (const [day, name] of chart.weekdays.entries()) {
+		if (day % 2 === 0 && day < WEEKDAYS - 1) {
+			place(
+				html`<span class="btr-insights-heat-row text-caption-small content-muted">${name}</span>`,
+				-1,
+				day,
+			)
+		}
+	}
+
+	const cells: HTMLElement[] = []
+
+	for (const [index, value] of chart.values.entries()) {
+		const at = new Date(first.getFullYear(), first.getMonth(), first.getDate() + index)
+		const column = Math.floor((offset + index) / WEEKDAYS)
+
+		if (at.getDate() === 1 || index === 0) {
+			const month = html`<span class="btr-insights-calendar-month text-caption-small content-muted"
+				>${chart.monthLabel(at.getTime())}</span
+			>`
+			place(month, column, -1)
+		}
+
+		const square = html`<span class="btr-insights-heat-cell"></span>`
+		square.dataset["step"] = String(heatStep(value, max, "root"))
+		square.dataset["index"] = String(index)
+		cells.push(square)
+		place(square, column, (offset + index) % WEEKDAYS)
+	}
+
+	let shown: HTMLElement | null = null
+
+	const show = (index: number) => {
+		const square = cells[index]
+
+		if (!square) {
+			return
+		}
+
+		shown?.classList.remove("btr-hover")
+		square.classList.add("btr-hover")
+		shown = square
+		chart.tip.show(chart.tipAt(index), square, square.offsetWidth / 2, square.offsetHeight / 2)
+	}
+
+	const hide = () => {
+		shown?.classList.remove("btr-hover")
+		shown = null
+		chart.tip.hide()
+	}
+
+	on(root, "pointerover", ".btr-insights-heat-cell", (ev) =>
+		show(Number(ev.currentTarget.dataset["index"])),
+	)
+	on(root, "pointerleave", hide)
+	keyboard(root, cells.length, show, hide, 1, WEEKDAYS)
+
+	return root
+}
+
+export interface SankeyNode {
+	label: string
+	value: number
+	color: SeriesColor
+	/** Where its label goes. */
+	link?: string | null
+}
+
+/** The pool in the middle is the one node that isn't on a side. */
+export type SankeySide = "sources" | "pool" | "targets"
+
+export interface Sankey {
+	width: number
+	label: string
+	/** Both sides add up to the same. */
+	sources: readonly SankeyNode[]
+	targets: readonly SankeyNode[]
+	amount(value: number): string
+	tip: Tip
+	tipAt(side: SankeySide, index: number): TipContent
+}
+
+// The pool is thin, so hovering it has some room either side.
+const POOL_HIT = 24
+
+const NODE_WIDTH = 10
+const NODE_GAP = 10
+// Two lines of label, the name then the amount, centred on the node.
+const LABEL_ROW = 32
+// How tall all the Robux are together, before the room labels need.
+const SANKEY_FLOW = 240
+const SANKEY_PAD = 4
+const LABEL_SPACE = 8
+
+/** Node tops down a side, spaced so each label has a row of its own beside its node. */
+const stackNodes = (sizes: readonly number[]): { tops: number[]; height: number } => {
+	const tops: number[] = []
+
+	for (const [index, size] of sizes.entries()) {
+		const before = sizes[index - 1]
+		tops.push(
+			before === undefined
+				? Math.max(0, (LABEL_ROW - size) / 2)
+				: tops[index - 1]! + before + Math.max(NODE_GAP, LABEL_ROW - (before + size) / 2),
+		)
+	}
+
+	const last = sizes.at(-1) ?? 0
+	return { tops, height: (tops.at(-1) ?? 0) + last + Math.max(0, (LABEL_ROW - last) / 2) }
+}
+
+const ribbonPath = (x0: number, y0: number, x1: number, y1: number, height: number): string => {
+	const mid = (x0 + x1) / 2
+	return (
+		`M${x0},${y0}C${mid},${y0} ${mid},${y1} ${x1},${y1}` +
+		`V${y1 + height}C${mid},${y1 + height} ${mid},${y0 + height} ${x0},${y0 + height}Z`
+	)
+}
+
+/** Where amounts came from, pooled in the middle, and where they went. */
+export const sankey = (chart: Sankey): SVGSVGElement => {
+	const sides = [chart.sources, chart.targets] as const
+	const total = Math.max(1, ...sides.map((nodes) => nodes.reduce((sum, node) => sum + node.value, 0)))
+	const scale = SANKEY_FLOW / total
+	const stacks = sides.map((nodes) => stackNodes(nodes.map((node) => node.value * scale)))
+	const height = Math.max(SANKEY_FLOW, ...stacks.map((stack) => stack.height)) + SANKEY_PAD * 2
+	const longest = Math.max(
+		...sides.flatMap((nodes) =>
+			nodes.map((node) => Math.max(node.label.length, chart.amount(node.value).length)),
+		),
+	)
+	const room = Math.min(chart.width * 0.3, longest * CHAR_WIDTH + LABEL_SPACE * 2)
+	const middle = (chart.width - NODE_WIDTH) / 2
+	const across = {
+		sources: room,
+		pool: middle,
+		targets: chart.width - room - NODE_WIDTH,
+	} satisfies Record<SankeySide, number>
+	const pooledTop = (height - SANKEY_FLOW) / 2
+	const root = chartElement(chart.width, height, chart.label)
+	const parts: { side: SankeySide; index: number; group: SVGGElement; x: number; y: number }[] = []
+
+	for (const [sideIndex, nodes] of sides.entries()) {
+		const side: SankeySide = sideIndex ? "targets" : "sources"
+
+		// Between the two sides, so the arrow keys go left to right.
+		if (side === "targets") {
+			const pool = svg("g", { class: "btr-insights-sankey-node btr-insights-sankey-pool" }, root)
+			pool.dataset["part"] = String(parts.length)
+			svg(
+				"rect",
+				{
+					x: middle + NODE_WIDTH / 2 - POOL_HIT / 2,
+					y: pooledTop,
+					width: POOL_HIT,
+					height: SANKEY_FLOW,
+					fill: "transparent",
+				},
+				pool,
+			)
+			svg(
+				"rect",
+				{
+					x: middle,
+					y: pooledTop,
+					width: NODE_WIDTH,
+					height: SANKEY_FLOW,
+					rx: 2,
+					class: "btr-insights-chart-bar",
+					"data-color": "context",
+				},
+				pool,
+			)
+			parts.push({ side: "pool", index: 0, group: pool, x: middle + NODE_WIDTH, y: height / 2 })
+		}
+
+		const x = across[side]
+		const stack = stacks[sideIndex]!
+		const offset = (height - stack.height) / 2
+		const label = side === "sources" ? x - LABEL_SPACE : x + NODE_WIDTH + LABEL_SPACE
+		let into = pooledTop
+
+		for (const [index, node] of nodes.entries()) {
+			const size = node.value * scale
+			const top = offset + stack.tops[index]!
+			const group = svg("g", { class: "btr-insights-sankey-node", "data-color": node.color }, root)
+			group.dataset["part"] = String(parts.length)
+			svg(
+				"path",
+				{
+					d:
+						side === "sources"
+							? ribbonPath(x + NODE_WIDTH, top, middle, into, size)
+							: ribbonPath(middle + NODE_WIDTH, into, x, top, size),
+					class: "btr-insights-sankey-ribbon",
+				},
+				group,
+			)
+			svg(
+				"rect",
+				{
+					x,
+					y: top,
+					width: NODE_WIDTH,
+					height: Math.max(1, size),
+					rx: 2,
+					class: "btr-insights-chart-bar",
+				},
+				group,
+			)
+			const text = svg(
+				"text",
+				{
+					x: label,
+					y: top + size / 2,
+					class: "btr-insights-chart-label",
+					"text-anchor": side === "sources" ? "end" : "start",
+				},
+				node.link ? svg("a", { href: node.link, class: "btr-insights-sankey-link" }, group) : group,
+			)
+			svg("tspan", { x: label, dy: "-0.3em", class: "btr-insights-sankey-name" }, text).textContent =
+				fitText(node.label, room - LABEL_SPACE)
+			svg("tspan", { x: label, dy: "1.25em" }, text).textContent = chart.amount(node.value)
+			parts.push({ side, index, group, x: side === "sources" ? x + NODE_WIDTH : x, y: top + size / 2 })
+			into += size
+		}
+	}
+
+	let shown: SVGGElement | null = null
+
+	const show = (index: number) => {
+		const part = parts[index]
+
+		if (!part) {
+			return
+		}
+
+		shown?.classList.remove("btr-hover")
+		part.group.classList.add("btr-hover")
+		shown = part.group
+		chart.tip.show(chart.tipAt(part.side, part.index), root, part.x, part.y)
+	}
+
+	const hide = () => {
+		shown?.classList.remove("btr-hover")
+		shown = null
+		chart.tip.hide()
+	}
+
+	on(root, "pointerover", ".btr-insights-sankey-node", (ev) =>
+		show(Number(ev.currentTarget.dataset["part"])),
+	)
+	on(root, "pointerleave", hide)
+	keyboard(root, parts.length, show, hide)
+
+	return root
+}
+
+export interface Rect {
+	x: number
+	y: number
+	width: number
+	height: number
+}
+
+/** Boxes for values, biggest first, as close to square as they can be (Bruls, Huizing and van Wijk). */
+export const squarify = (values: readonly number[], box: Rect): Rect[] => {
+	const total = values.reduce((sum, value) => sum + Math.max(0, value), 0)
+	const rects: Rect[] = values.map(() => ({ x: box.x, y: box.y, width: 0, height: 0 }))
+
+	if (total <= 0 || box.width <= 0 || box.height <= 0) {
+		return rects
+	}
+
+	const areas = values.map((value) => (Math.max(0, value) / total) * box.width * box.height)
+	let { x, y, width, height } = box
+	let row: number[] = []
+
+	const worst = (indexes: readonly number[], side: number) => {
+		const sum = indexes.reduce((all, index) => all + areas[index]!, 0)
+		const most = Math.max(...indexes.map((index) => areas[index]!))
+		const least = Math.min(...indexes.map((index) => areas[index]!))
+		return Math.max((side * side * most) / (sum * sum), (sum * sum) / (side * side * least))
+	}
+
+	const lay = (indexes: readonly number[]) => {
+		const sum = indexes.reduce((all, index) => all + areas[index]!, 0)
+		const tall = width >= height
+		const thickness = sum / (tall ? height : width)
+		let along = tall ? y : x
+
+		for (const index of indexes) {
+			const length = areas[index]! / thickness
+			rects[index] = tall
+				? { x, y: along, width: thickness, height: length }
+				: { x: along, y, width: length, height: thickness }
+			along += length
+		}
+
+		if (tall) {
+			x += thickness
+			width -= thickness
+		} else {
+			y += thickness
+			height -= thickness
+		}
+	}
+
+	for (const [index, area] of areas.entries()) {
+		if (area <= 0) {
+			continue
+		}
+
+		const side = Math.min(width, height)
+
+		if (row.length && worst([...row, index], side) > worst(row, side)) {
+			lay(row)
+			row = []
+		}
+
+		row.push(index)
+	}
+
+	if (row.length) {
+		lay(row)
+	}
+
+	return rects
+}
+
+export interface TreeNode<N> {
+	key: string
+	name: string
+	robux: number
+	/** Biggest first. */
+	children?: readonly N[]
+}
+
+export interface Treemap<N extends TreeNode<N>> {
+	width: number
+	height: number
+	label: string
+	root: N
+	/** Keys from the root to the box zoomed into. */
+	path: readonly string[]
+	/** The first step of the way back out. */
+	rootName: string
+	amount(value: number): string
+	tip: Tip
+	tipAt(node: N, parent: N): TipContent
+	/** Its page, for the path above, as a click on a box zooms. */
+	linkOf(node: N): string | null
+	onZoom(path: readonly string[]): void
+}
+
+const TREE_HEAD = 22
+const TREE_INSET = 1
+const TREE_PAD = 3
+// Smaller boxes than this show what's in them only on zooming in.
+const TREE_NEST_WIDTH = 56
+const TREE_NEST_HEIGHT = TREE_HEAD + 28
+const TREE_LINE = 16
+// Fewer than the calendar's, as each needs a label colour that reads on it.
+const TREE_STEPS = 4
+
+const insetBy = (rect: Rect, by: number): Rect => ({
+	x: rect.x + by,
+	y: rect.y + by,
+	width: Math.max(0, rect.width - by * 2),
+	height: Math.max(0, rect.height - by * 2),
+})
+
+/** Past boxes with only one box in them, which would just frame it. */
+const throughSingles = <N extends TreeNode<N>>(node: N, nodes: N[]): N => {
+	let at = node
+
+	while (at.children?.length === 1 && at.children[0]!.children?.length) {
+		at = at.children[0]!
+		nodes.push(at)
+	}
+
+	return at
+}
+
+/** Boxes sized by amount, with what's in each nested inside; a click zooms in, the path above zooms out. */
+export const treemap = <N extends TreeNode<N>>(chart: Treemap<N>): HTMLElement => {
+	const holder = html`<div class="btr-insights-tree">
+		<nav class="btr-insights-tree-path text-caption-medium content-muted" aria-label="Zoomed into"></nav>
+	</div>`
+	const nav = holder.querySelector("nav")!
+	let drawn: SVGSVGElement | null = null
+
+	const zoom = (keys: readonly string[], focus = false) => {
+		const nodes = [chart.root]
+
+		for (const key of keys) {
+			const next = nodes.at(-1)!.children?.find((child) => child.key === key)
+
+			if (!next) {
+				break
+			}
+
+			nodes.push(next)
+		}
+
+		const at = throughSingles(nodes.at(-1)!, nodes)
+		const path = nodes.slice(1).map((node) => node.key)
+		// A box with one box in it is passed through on the way in, so it's no stop on the way out.
+		const stops = nodes.flatMap((node, depth) =>
+			depth < nodes.length - 1 && node.children?.length === 1 ? [] : [depth],
+		)
+		chart.onZoom(path)
+		nav.replaceChildren()
+
+		for (const [depth, node] of nodes.entries()) {
+			const name = depth ? node.name : chart.rootName
+
+			if (depth) {
+				nav.append(html`<span aria-hidden="true">›</span>`)
+			}
+
+			if (depth === nodes.length - 1 || !stops.includes(depth)) {
+				const link = depth ? chart.linkOf(node) : null
+				const text = link
+					? html`<a class="btr-spending-link text-link" href="${link}">${name}</a>`
+					: html`<span>${name}</span>`
+
+				if (depth === nodes.length - 1) {
+					text.classList.toggle("content-default", !link)
+					text.setAttribute("aria-current", "true")
+				}
+
+				nav.append(text)
+			} else {
+				const button = html`<button type="button" class="btn-link btr-insights-tree-up">
+					${name}
+				</button>`
+				on(button, "click", () => zoom(path.slice(0, depth), true))
+				nav.append(button)
+			}
+		}
+
+		const out = stops.at(-2)
+		const next = draw(at, path, out === undefined ? null : path.slice(0, out))
+		drawn?.replaceWith(next)
+
+		if (!drawn) {
+			holder.append(next)
+		}
+
+		drawn = next
+
+		if (focus) {
+			next.focus()
+		}
+	}
+
+	const draw = (focus: N, path: readonly string[], out: readonly string[] | null): SVGSVGElement => {
+		const root = chartElement(chart.width, chart.height, chart.label)
+		const groups = focus.children ?? []
+		const boxes = squarify(
+			groups.map((group) => group.robux),
+			{ x: 0, y: 0, width: chart.width, height: chart.height },
+		)
+		const hits: { node: N; parent: N; mark: SVGRectElement; into: string[] | null }[] = []
+		const tops: number[] = []
+
+		const hit = (mark: SVGRectElement, node: N, parent: N, into: string[] | null) => {
+			mark.dataset["hit"] = String(hits.length)
+
+			if (into) {
+				mark.dataset["zoom"] = ""
+			}
+
+			hits.push({ node, parent, mark, into })
+		}
+
+		// Shaded once all are drawn, by the biggest of them.
+		const shaded: { robux: number; marks: SVGElement[] }[] = []
+
+		const leaf = (node: N, parent: N, box: Rect, into: string[] | null, parentOf: SVGElement) => {
+			const mark = svg("rect", { ...box, rx: 3, class: "btr-insights-tree-leaf" }, parentOf)
+			const marks: SVGElement[] = [mark]
+			hit(mark, node, parent, into)
+			shaded.push({ robux: node.robux, marks })
+			const name = box.height >= TREE_LINE + 2 ? fitText(node.name, box.width - 12) : ""
+
+			if (name) {
+				const text = svg(
+					"text",
+					{ x: box.x + 6, y: box.y + 15, class: "btr-insights-tree-label" },
+					parentOf,
+				)
+				marks.push(text)
+				text.textContent = name
+
+				if (box.height >= TREE_LINE * 2 + 4) {
+					svg(
+						"tspan",
+						{ x: box.x + 6, dy: TREE_LINE, class: "btr-insights-tree-amount" },
+						text,
+					).textContent = fitText(chart.amount(node.robux), box.width - 12)
+				}
+			}
+		}
+
+		for (const [index, group] of groups.entries()) {
+			const box = insetBy(boxes[index]!, TREE_INSET)
+
+			if (box.width < 1 || box.height < 1) {
+				continue
+			}
+
+			tops.push(hits.length)
+
+			const nodes: N[] = [group]
+			const inner = throughSingles(group, nodes)
+			const into = nodes.map((node) => node.key)
+			const layer = svg("g", {}, root)
+
+			if (!inner.children?.length || box.width < TREE_NEST_WIDTH || box.height < TREE_NEST_HEIGHT) {
+				leaf(group, focus, box, group.children?.length ? into : null, layer)
+				continue
+			}
+
+			hit(svg("rect", { ...box, rx: 4, class: "btr-insights-tree-group" }, layer), group, focus, into)
+
+			const amount = chart.amount(group.robux)
+			const head = svg("text", { x: box.x + 6, y: box.y + 15, class: "btr-insights-tree-head" }, layer)
+			const nameRoom = box.width - 12 - (amount.length + 2) * CHAR_WIDTH
+			const name = fitText(group.name, nameRoom)
+			head.textContent = name || fitText(group.name, box.width - 12)
+
+			if (name) {
+				svg("tspan", { class: "btr-insights-tree-amount", dx: 8 }, head).textContent = amount
+			}
+
+			const area: Rect = {
+				x: box.x + TREE_PAD,
+				y: box.y + TREE_HEAD,
+				width: box.width - TREE_PAD * 2,
+				height: box.height - TREE_HEAD - TREE_PAD,
+			}
+			const children = inner.children
+
+			for (const [childIndex, rect] of squarify(
+				children.map((child) => child.robux),
+				area,
+			).entries()) {
+				const child = children[childIndex]!
+				const childBox = insetBy(rect, TREE_INSET)
+
+				if (childBox.width >= 1 && childBox.height >= 1) {
+					leaf(child, inner, childBox, child.children?.length ? [...into, child.key] : into, layer)
+				}
+			}
+		}
+
+		const most = Math.max(0, ...shaded.map((entry) => entry.robux))
+
+		for (const { robux, marks } of shaded) {
+			const step = String(Math.max(1, heatStep(robux, most, "root", TREE_STEPS)))
+			marks.forEach((mark) => mark.setAttribute("data-step", step))
+		}
+
+		let shown: SVGRectElement | null = null
+		let current = -1
+
+		const show = (hit: number) => {
+			const found = hits[hit]
+
+			if (!found) {
+				return
+			}
+
+			shown?.classList.remove("btr-hover")
+			found.mark.classList.add("btr-hover")
+			shown = found.mark
+			const box = found.mark.getBBox()
+			chart.tip.show(
+				chart.tipAt(found.node, found.parent),
+				root,
+				box.x + box.width / 2,
+				box.y + Math.min(box.height / 2, 24),
+			)
+		}
+
+		const hide = () => {
+			shown?.classList.remove("btr-hover")
+			shown = null
+			current = -1
+			chart.tip.hide()
+		}
+
+		on(root, "pointerover", "[data-hit]", (ev) => show(Number(ev.currentTarget.dataset["hit"])))
+		on(root, "pointerleave", hide)
+		on(root, "click", "[data-hit]", (ev) => {
+			const into = hits[Number(ev.currentTarget.dataset["hit"])]?.into
+
+			if (into) {
+				chart.tip.hide()
+				zoom([...path, ...into])
+			}
+		})
+		on(root, "keydown", (ev: KeyboardEvent) => {
+			const into = hits[tops[current] ?? -1]?.into
+
+			if (ev.key === "Enter" && into) {
+				ev.preventDefault()
+				zoom([...path, ...into], true)
+			} else if ((ev.key === "Escape" || ev.key === "Backspace") && out) {
+				ev.preventDefault()
+				zoom(out, true)
+			}
+		})
+		keyboard(
+			root,
+			tops.length,
+			(index) => {
+				current = index
+				show(tops[index]!)
+			},
+			hide,
+		)
+
+		return root
+	}
+
+	zoom(chart.path)
+	return holder
 }
 
 export interface RankEntry {
@@ -655,7 +1366,12 @@ export const rankList = (
 }
 
 /** The same numbers as a chart, for screen readers and anyone who'd rather read them. */
-export const dataTable = (headers: readonly string[], rows: readonly (readonly (Node | string)[])[]) => {
+export const dataTable = (
+	headers: readonly string[],
+	rows: readonly (readonly (Node | string)[])[],
+	/** Columns of names before the numbers. */
+	names = 1,
+) => {
 	const table = html`<table class="table btr-insights-table">
 		<thead>
 			<tr></tr>
@@ -666,7 +1382,7 @@ export const dataTable = (headers: readonly string[], rows: readonly (readonly (
 	const body = table.querySelector("tbody")!
 
 	for (const [index, header] of headers.entries()) {
-		head.append(html`<th class="${index ? "amount" : ""}">${header}</th>`)
+		head.append(html`<th class="${index >= names ? "amount" : ""}">${header}</th>`)
 	}
 
 	for (const row of rows) {
@@ -674,7 +1390,7 @@ export const dataTable = (headers: readonly string[], rows: readonly (readonly (
 
 		for (const [index, cell] of row.entries()) {
 			const td = document.createElement("td")
-			td.className = index ? "amount" : ""
+			td.className = index >= names ? "amount" : ""
 			td.append(cell)
 			line.append(td)
 		}

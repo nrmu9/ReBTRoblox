@@ -6,7 +6,7 @@ import { btrLocalStorage } from "@/platform/localStorage"
 import { formatNumber } from "@/util"
 import type { GroupTotal } from "@/features/spending/data"
 import type { ListKind } from "@/features/spending/breakdown"
-import type { BalancePoint, InsightsRange } from "@/features/spending/history"
+import type { BalancePoint, InsightsRange, PageLink, SpendNode } from "@/features/spending/history"
 import {
 	DAYS_IN_YEAR,
 	changeText,
@@ -19,6 +19,7 @@ import {
 import type { InsightsAnswer } from "@/features/spending/insightsSource"
 import {
 	barChart,
+	calendar,
 	createTip,
 	dataTable,
 	heatMap,
@@ -26,7 +27,11 @@ import {
 	legend,
 	lineChart,
 	rankList,
+	sankey,
+	treemap,
 	type RankEntry,
+	type SankeyNode,
+	type SankeySide,
 	type SeriesColor,
 	type Tick,
 	type Tip,
@@ -262,10 +267,32 @@ const emptySection = (id: string, title: string, text: string): Section => ({
 	chart: html`<p class="text-body-medium content-muted margin-none">${text}</p>`,
 })
 
-const monthsSection = (data: InsightsAnswer, width: number, tip: Tip): Section => {
-	const months = data.months
+/** A label for each month there's room for, Januaries by their year once the year changes. */
+const monthLabels = (months: readonly string[], width: number): string[] => {
 	const everyOther = months.length * MONTH_ROOM > width
 	const many = months.length > 24
+
+	return months.map((month, index) => {
+		const [year = "", number = ""] = month.split("-")
+		const january = number === "01"
+		return many
+			? january
+				? year
+				: ""
+			: everyOther && index % 2
+				? ""
+				: january && index > 0
+					? year
+					: monthLabel(month)
+	})
+}
+
+const monthsSection = (data: InsightsAnswer, width: number, tip: Tip): Section => {
+	const months = data.months
+	const labels = monthLabels(
+		months.map((flow) => flow.month),
+		width,
+	)
 
 	if (!months.some((flow) => flow.spent || robuxIn(flow))) {
 		return emptySection("months", "Each month", "Nothing spent or received in this period")
@@ -281,20 +308,10 @@ const monthsSection = (data: InsightsAnswer, width: number, tip: Tip): Section =
 			height: CHART_HEIGHT,
 			label: "Robux spent and received each month",
 			series: FLOW_SERIES,
-			groups: months.map((flow, index) => {
-				const [year = "", month = ""] = flow.month.split("-")
-				const january = month === "01"
-				const label = many
-					? january
-						? year
-						: ""
-					: everyOther && index % 2
-						? ""
-						: january && index > 0
-							? year
-							: monthLabel(flow.month)
-				return { label, values: [flow.spent, robuxIn(flow)] }
-			}),
+			groups: months.map((flow, index) => ({
+				label: labels[index]!,
+				values: [flow.spent, robuxIn(flow)],
+			})),
 			tip,
 			tipAt: (index) => monthTip(months[index]!),
 		}),
@@ -437,20 +454,17 @@ const topList = (
 
 const timesText = (entry: GroupTotal) => (entry.count > 1 ? ui.timesText(entry.count) : "")
 
-const weekSection = (data: InsightsAnswer, tip: Tip): Section => {
+/** Monday first. */
+const weekdayNames = (weekday: "short" | "long") => {
 	const monday = new Date(2024, 0, 8)
-	const days = Array.from({ length: WEEKDAYS }, (_, day) =>
-		new Date(monday.getTime() + day * 864e5).toLocaleDateString(undefined, { weekday: "short" }),
+	return Array.from({ length: WEEKDAYS }, (_, day) =>
+		new Date(monday.getTime() + day * 864e5).toLocaleDateString(undefined, { weekday }),
 	)
-	const longDays = Array.from({ length: WEEKDAYS }, (_, day) =>
-		new Date(monday.getTime() + day * 864e5).toLocaleDateString(undefined, { weekday: "long" }),
-	)
-	const hours = Array.from({ length: HOURS }, (_, hour) =>
-		new Date(2024, 0, 7, hour).toLocaleTimeString(undefined, { hour: "numeric" }),
-	)
-	const { count, robux } = data.week
+}
+
+const heatScale = (less: string, more: string) => {
 	const scale = html`<div class="btr-insights-heat-scale text-caption-medium content-muted">
-		Fewer<span class="btr-insights-heat-steps"></span>More
+		${less}<span class="btr-insights-heat-steps"></span>${more}
 	</div>`
 
 	for (let step = 1; step <= HEAT_STEPS; step++) {
@@ -459,11 +473,22 @@ const weekSection = (data: InsightsAnswer, tip: Tip): Section => {
 		scale.querySelector(".btr-insights-heat-steps")!.append(swatch)
 	}
 
+	return scale
+}
+
+const weekSection = (data: InsightsAnswer, tip: Tip): Section => {
+	const days = weekdayNames("short")
+	const longDays = weekdayNames("long")
+	const hours = Array.from({ length: HOURS }, (_, hour) =>
+		new Date(2024, 0, 7, hour).toLocaleTimeString(undefined, { hour: "numeric" }),
+	)
+	const { count, robux } = data.week
+
 	return {
 		id: "week",
 		title: "When you buy",
 		subtitle: "Purchases by day of the week and hour, in your time zone",
-		legend: scale,
+		legend: heatScale("Fewer", "More"),
 		chart: heatMap({
 			label: "Purchases by day of the week and hour",
 			rows: days,
@@ -493,6 +518,345 @@ const weekSection = (data: InsightsAnswer, tip: Tip): Section => {
 			holder.append(table)
 			return holder
 		},
+	}
+}
+
+const share = (part: number, whole: number) => {
+	const percent = whole ? Math.round((part / whole) * 100) : 0
+	return percent === 0 && part > 0 ? "<1%" : `${percent}%`
+}
+
+/** A table too long to show whole, scrolled within. */
+const tallTable = (table: HTMLElement) => {
+	const holder = html`<div class="btr-insights-scroll btr-insights-tall"></div>`
+	holder.append(table)
+	return holder
+}
+
+const dayOf = (from: number, index: number) => {
+	const date = new Date(from)
+	return new Date(date.getFullYear(), date.getMonth(), date.getDate() + index).getTime()
+}
+
+const dayRange = (from: number, to: number) =>
+	from === to
+		? ui.formatDay(from)
+		: new Intl.DateTimeFormat(undefined, { year: "numeric", month: "short", day: "numeric" }).formatRange(
+				from,
+				to,
+			)
+
+const daysText = (days: number) => (days === 1 ? "1 day" : `${formatNumber(days)} days`)
+
+const daysSection = (data: InsightsAnswer, width: number, tip: Tip): Section => {
+	const { year, from, length, robux, count, spending, resting } = data.days
+	const period = year === null ? "the last 12 months" : String(year)
+	const title = "Each day"
+
+	if (!robux.some((value) => value > 0)) {
+		return emptySection("days", title, `Nothing bought in ${period}`)
+	}
+
+	return {
+		id: "days",
+		title,
+		subtitle: `Robux spent each day in ${period}`,
+		legend: heatScale("Less", "More"),
+		chart: calendar({
+			width,
+			label: `Robux spent each day in ${period}`,
+			from,
+			length,
+			values: robux,
+			weekdays: weekdayNames("short"),
+			monthLabel: (at) => {
+				const date = new Date(at)
+				return date.getMonth() === 0 && year === null
+					? String(date.getFullYear())
+					: shortMonth(date.getFullYear(), date.getMonth())
+			},
+			tip,
+			tipAt: (index) => ({
+				title: ui.formatDay(dayOf(from, index)),
+				rows: [
+					{
+						color: null,
+						label: ui.purchasesText(count[index]!),
+						value: ui.robuxAmount(robux[index]!),
+					},
+				],
+			}),
+		}),
+		table: () =>
+			tallTable(
+				dataTable(
+					["Day", "Purchases", "Robux"],
+					robux
+						.flatMap((value, index) =>
+							value > 0
+								? [
+										[
+											ui.formatDay(dayOf(from, index)),
+											formatNumber(count[index]!),
+											ui.robuxAmount(value),
+										],
+									]
+								: [],
+						)
+						.toReversed(),
+				),
+			),
+		notes: [
+			spending
+				? `Longest spending streak: ${daysText(spending.days)} (${dayRange(spending.from, spending.to)}).`
+				: "",
+			resting
+				? `Longest break: ${daysText(resting.days)} (${dayRange(resting.from, resting.to)}).`
+				: "",
+		].filter(Boolean),
+	}
+}
+
+// Room the experience names take beside the lanes.
+const LANE_NAMES = 180
+
+const erasSection = (data: InsightsAnswer, width: number, tip: Tip): Section => {
+	const lanes = data.eras
+	const months = data.range.months
+	const title = "Experiences over time"
+
+	if (!lanes.length) {
+		return emptySection("eras", title, "Nothing bought in experiences in this period")
+	}
+
+	return {
+		id: "eras",
+		title,
+		subtitle: "Robux spent each month in the experiences you spent the most in",
+		legend: heatScale("Less", "More"),
+		chart: heatMap({
+			label: "Robux spent each month in your top experiences",
+			rows: lanes.map((lane) => lane.name),
+			columns: monthLabels(months, width - LANE_NAMES),
+			labelEvery: 1,
+			values: lanes.flatMap((lane) => lane.months.map((month) => month.robux)),
+			scale: "root",
+			tip,
+			tipAt: (index) => {
+				const lane = lanes[Math.floor(index / months.length)]!
+				const column = index % months.length
+				const month = lane.months[column]!
+				return {
+					title: `${lane.name}, ${ui.formatPeriod(months[column]!)}`,
+					rows: [
+						{
+							color: null,
+							label: ui.purchasesText(month.count),
+							value: ui.robuxAmount(month.robux),
+						},
+					],
+				}
+			},
+		}),
+		table: () => {
+			const table = dataTable(
+				["Month", ...lanes.map((lane) => lane.name)],
+				months.flatMap((month, column) =>
+					lanes.some((lane) => lane.months[column]!.robux)
+						? [
+								[
+									ui.formatPeriod(month),
+									...lanes.map((lane) => ui.robuxAmount(lane.months[column]!.robux)),
+								],
+							]
+						: [],
+				),
+			)
+			return tallTable(table)
+		},
+	}
+}
+
+const BALANCE_IN = "From your balance"
+const BALANCE_OUT = "Added to your balance"
+
+/** The page a creator, experience or item links to, worked out as the top lists do. */
+const pageOf = (host: InsightsHost, name: string, link: PageLink | undefined): string | null =>
+	link ? host.linkOf({ key: "", name, robux: 0, count: 0, last: 0, ...link }, link.list) : null
+
+const linkedName = (name: string, link: string | null): Node | string =>
+	link ? html`<a class="btr-spending-link text-link" href="${link}">${name}</a>` : name
+
+const flowSection = (host: InsightsHost, data: InsightsAnswer, width: number, tip: Tip): Section => {
+	const { sources, targets, net } = data.flow
+	const title = "Robux in and out"
+
+	if (!sources.length && !targets.length) {
+		return emptySection("flow", title, "Nothing spent or received in this period")
+	}
+
+	const left: SankeyNode[] = sources.map((source) => ({
+		label: source.label,
+		value: source.robux,
+		color: "second",
+	}))
+	const right: SankeyNode[] = targets.map((target) => ({
+		label: target.label,
+		value: target.robux,
+		color: "first",
+		link: pageOf(host, target.label, target.link),
+	}))
+	const robuxIn = sources.reduce((sum, source) => sum + source.robux, 0)
+	const robuxOut = targets.reduce((sum, target) => sum + target.robux, 0)
+
+	if (net < 0) {
+		left.push({ label: BALANCE_IN, value: -net, color: "context" })
+	} else if (net > 0) {
+		right.push({ label: BALANCE_OUT, value: net, color: "context" })
+	}
+
+	const total = left.reduce((sum, node) => sum + node.value, 0)
+	const countText = (side: SankeySide, index: number) => {
+		const node = side === "sources" ? sources[index] : targets[index]
+
+		if (!node) {
+			return net < 0 ? "More went out than came in" : "More came in than went out"
+		}
+
+		const kind = "target" in node ? node.target : node.key
+		return kind === "premium"
+			? ui.monthsText(node.count)
+			: kind === "experience" || kind === "marketplace" || kind === "other"
+				? ui.purchasesText(node.count)
+				: ""
+	}
+
+	const rowsOf = (nodes: readonly SankeyNode[]) =>
+		nodes.map((node) => [linkedName(node.label, node.link ?? null), ui.robuxAmount(node.value)])
+
+	return {
+		id: "flow",
+		title,
+		subtitle: "Where your Robux came from, and where they went",
+		chart: sankey({
+			width,
+			label: "Where your Robux came from, and where they went",
+			sources: left,
+			targets: right,
+			amount: formatNumber,
+			tip,
+			tipAt: (side, index) => {
+				if (side === "pool") {
+					return {
+						title: "In and out",
+						rows: [
+							{ color: "second", label: "Robux in", value: ui.robuxAmount(robuxIn) },
+							{ color: "first", label: "Robux out", value: ui.robuxAmount(robuxOut) },
+							...(net
+								? [
+										{
+											color: "context" as const,
+											label: net > 0 ? BALANCE_OUT : BALANCE_IN,
+											value: ui.robuxAmount(Math.abs(net)),
+										},
+									]
+								: []),
+						],
+					}
+				}
+
+				const node = (side === "sources" ? left : right)[index]!
+				const note = countText(side, index)
+				return {
+					title: node.label,
+					rows: [
+						{ color: node.color, label: note, value: ui.robuxAmount(node.value) },
+						{
+							color: null,
+							label: side === "sources" ? "of Robux in" : "of Robux out",
+							value: share(node.value, total),
+						},
+					],
+				}
+			},
+		}),
+		table: () => {
+			const tables = html`<div class="btr-insights-lists"></div>`
+			tables.append(
+				dataTable(["Came from", "Robux"], rowsOf(left)),
+				dataTable(["Went to", "Robux"], rowsOf(right)),
+			)
+			return tables
+		},
+	}
+}
+
+const TREE_HEIGHT = 340
+// Kept across redraws, as the scan redraws the tab every few seconds while it reads.
+let treePath: readonly string[] = []
+
+const treeSection = (host: InsightsHost, data: InsightsAnswer, width: number, tip: Tip): Section => {
+	const { tree } = data
+	const title = "What you spent on"
+
+	if (!tree.children?.length) {
+		return emptySection("tree", title, "Nothing bought in this period")
+	}
+
+	/** Each item with its creator and experience, the biggest first. */
+	const itemRows = () => {
+		const rows: { robux: number; cells: (Node | string)[] }[] = []
+		const walk = (node: SpendNode, names: (Node | string)[]) => {
+			const path =
+				node.other || node === tree
+					? names
+					: [...names, linkedName(node.name, pageOf(host, node.name, node.link))]
+
+			if (node.children) {
+				node.children.forEach((child) => walk(child, path))
+			} else {
+				rows.push({
+					robux: node.robux,
+					cells: [...path, formatNumber(node.count), ui.robuxAmount(node.robux)],
+				})
+			}
+		}
+
+		walk(tree, [])
+		return rows.toSorted((a, b) => b.robux - a.robux).map((row) => row.cells)
+	}
+
+	return {
+		id: "tree",
+		title,
+		subtitle: "By creator, then experience, then item. Click a box to zoom in",
+		chart: treemap({
+			width,
+			height: TREE_HEIGHT,
+			label: "Robux spent by creator, experience and item",
+			root: tree,
+			path: treePath,
+			rootName: "Everything",
+			amount: formatNumber,
+			tip,
+			tipAt: (node, parent) => ({
+				title: node.name,
+				rows: [
+					{ color: null, label: ui.purchasesText(node.count), value: ui.robuxAmount(node.robux) },
+					{
+						color: null,
+						label: parent === tree ? "of everything" : `of ${parent.name}`,
+						value: share(node.robux, parent.robux),
+					},
+				],
+			}),
+			linkOf: (node) => pageOf(host, node.name, node.link),
+			onZoom: (path) => {
+				treePath = path
+			},
+		}),
+		table: () =>
+			tallTable(dataTable(["Creator", "Experience", "Item", "Purchases", "Robux"], itemRows(), 3)),
 	}
 }
 
@@ -561,10 +925,22 @@ const flowList = (title: string, entries: RankEntry[], color: "first" | "second"
 	return list
 }
 
+/** Charts that share a tooltip, one after another. */
+const chartGroup = (tables: Set<string>, ...make: ((tip: Tip) => Section | null)[]) => {
+	const holder = html`<div class="btr-insights-charts"></div>`
+	const tip = createTip(holder)
+
+	for (const section of make.map((build) => build(tip))) {
+		if (section) {
+			holder.append(sectionElement(section, tables))
+		}
+	}
+
+	return holder
+}
+
 const render = (host: InsightsHost, data: InsightsAnswer, width: number, tables: Set<string>) => {
 	const parts: HTMLElement[] = []
-	const chartHolder = html`<div class="btr-insights-charts"></div>`
-	const tip = createTip(chartHolder)
 
 	if (!data.years.length) {
 		parts.push(
@@ -583,19 +959,20 @@ const render = (host: InsightsHost, data: InsightsAnswer, width: number, tables:
 	tiles.append(...tilesOf(data))
 	parts.push(tiles)
 
-	const sections = [
-		balanceSection(data, width, tip),
-		monthsSection(data, width, tip),
-		compareSection(data, width, tip),
-	]
-
-	for (const section of sections) {
-		if (section) {
-			chartHolder.append(sectionElement(section, tables))
-		}
-	}
-
-	parts.push(chartHolder)
+	parts.push(
+		chartGroup(
+			tables,
+			(tip) => balanceSection(data, width, tip),
+			(tip) => monthsSection(data, width, tip),
+			(tip) => daysSection(data, width, tip),
+			(tip) => compareSection(data, width, tip),
+		),
+		chartGroup(
+			tables,
+			(tip) => treeSection(host, data, width, tip),
+			(tip) => erasSection(data, width, tip),
+		),
+	)
 
 	const { top } = data
 	const lists = html`<div class="btr-insights-lists"></div>`
@@ -640,10 +1017,13 @@ const render = (host: InsightsHost, data: InsightsAnswer, width: number, tables:
 	lists.append(types)
 	parts.push(lists)
 
-	const week = html`<div class="btr-insights-charts"></div>`
-	const weekTip = createTip(week)
-	week.append(sectionElement(weekSection(data, weekTip), tables))
-	parts.push(week)
+	parts.push(
+		chartGroup(
+			tables,
+			(tip) => weekSection(data, tip),
+			(tip) => flowSection(host, data, width, tip),
+		),
+	)
 
 	if (data.sources.length || data.destinations.length) {
 		const flows = html`<div class="btr-insights-lists"></div>`
@@ -776,6 +1156,7 @@ export const showInsights = (host: InsightsHost): void => {
 
 	const pick = (next: InsightsRange) => {
 		range = next
+		treePath = []
 		btrLocalStorage.setItem(RANGE_KEY, range)
 		void load()
 	}

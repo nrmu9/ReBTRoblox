@@ -774,7 +774,19 @@
 }
 
 .btr-insights-heat-row {
+	max-width: 180px;
 	padding-right: 8px;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.btr-insights-heat.btr-dense {
+	column-gap: 1px;
+}
+
+.btr-insights-heat.btr-dense .btr-insights-heat-cell {
+	border-radius: 1px;
 }
 
 .btr-insights-heat-column {
@@ -830,6 +842,159 @@
 	height: 14px;
 }
 
+.btr-insights-calendar {
+	display: grid;
+	grid-template-columns: auto repeat(var(--btr-insights-calendar-weeks), var(--btr-insights-calendar-cell));
+	grid-template-rows: auto repeat(7, var(--btr-insights-calendar-cell));
+	gap: 3px;
+	width: max-content;
+	border-radius: 4px;
+}
+
+.btr-insights-calendar .btr-insights-heat-cell {
+	height: auto;
+}
+
+.btr-insights-calendar .btr-insights-heat-row {
+	line-height: 1;
+}
+
+.btr-insights-calendar-month {
+	padding-bottom: 2px;
+	white-space: nowrap;
+}
+
+.btr-insights-calendar:focus {
+	outline: none;
+}
+
+.btr-insights-calendar:focus-visible {
+	outline: 2px solid color-mix(in srgb, currentColor 50%, transparent);
+	outline-offset: 2px;
+}
+
+.btr-insights-sankey-ribbon {
+	fill: var(--btr-color);
+	fill-opacity: 0.25;
+	transition: fill-opacity 0.15s;
+}
+
+.btr-insights-sankey-node.btr-hover .btr-insights-sankey-ribbon {
+	fill-opacity: 0.5;
+}
+
+.btr-insights-sankey-name {
+	fill: var(--color-content-default, currentColor);
+	font-size: 13px;
+	font-weight: 500;
+	font-variant-numeric: normal;
+}
+
+.btr-insights-tree-path {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px;
+	min-height: 20px;
+	margin-bottom: 6px;
+}
+
+.btr-insights-tree-up {
+	padding: 0;
+	border: 0;
+	background: none;
+	color: inherit;
+	font: inherit;
+	cursor: pointer;
+}
+
+.btr-insights-tree-up:hover {
+	color: var(--color-content-default, inherit);
+	text-decoration: underline;
+}
+
+.btr-insights-tree-group {
+	fill: color-mix(in srgb, var(--btr-series-1) 12%, var(--btr-surface));
+}
+
+/* Darker for more, on the series blue; four steps, so each has a label colour that reads on it. */
+.btr-insights-tree-leaf {
+	fill: var(--btr-series-1);
+}
+
+.btr-insights-tree-leaf[data-step="1"] {
+	fill: color-mix(in srgb, var(--btr-series-1) 30%, var(--btr-surface));
+}
+
+.btr-insights-tree-leaf[data-step="2"] {
+	fill: color-mix(in srgb, var(--btr-series-1) 54%, var(--btr-surface));
+}
+
+.btr-insights-tree-leaf[data-step="3"] {
+	fill: color-mix(in srgb, var(--btr-series-1) 78%, var(--btr-surface));
+}
+
+.btr-insights-tree [data-zoom] {
+	cursor: pointer;
+}
+
+.btr-insights-tree-group.btr-hover,
+.btr-insights-tree-leaf.btr-hover {
+	stroke: var(--color-content-default, currentColor);
+	stroke-width: 2px;
+}
+
+.btr-insights-tree-head,
+.btr-insights-tree-label {
+	font-size: 12px;
+	font-weight: 500;
+	pointer-events: none;
+}
+
+.btr-insights-tree-head {
+	fill: var(--color-content-default, currentColor);
+}
+
+.btr-insights-tree-head .btr-insights-tree-amount {
+	fill: currentColor;
+	font-weight: 400;
+}
+
+/* White on the darker steps, near-black on the two light ones; in the dark theme every step is dark. */
+.btr-insights-tree-label {
+	fill: #fff;
+}
+
+.btr-insights-tree-label:is([data-step="1"], [data-step="2"]) {
+	fill: #0b0b0b;
+}
+
+.dark-theme .btr-insights-tree-label[data-step] {
+	fill: #fff;
+}
+
+.btr-insights-tree-label .btr-insights-tree-amount {
+	font-weight: 400;
+}
+
+.btr-insights-tree-path a[aria-current] {
+	font-weight: 500;
+}
+
+.btr-insights-sankey-pool.btr-hover .btr-insights-chart-bar {
+	stroke: var(--color-content-default, currentColor);
+	stroke-width: 1px;
+}
+
+.btr-insights-sankey-link:hover .btr-insights-sankey-name {
+	text-decoration: underline;
+}
+
+.btr-insights-tall {
+	max-height: 420px;
+	overflow-y: auto;
+}
+
 .btr-insights-lists {
 	display: grid;
 	grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
@@ -838,6 +1003,10 @@
 
 .btr-insights-list {
 	min-width: 0;
+}
+
+.btr-insights-body > .btr-insights-lists {
+	align-items: start;
 }
 
 .btr-rank {
