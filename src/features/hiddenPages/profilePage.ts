@@ -60,6 +60,13 @@ const header = (user: BannedUser, headshot: string | undefined) => {
 
 	if (headshot) {
 		req(element, ".btr-banned-headshot").append(html`<img src="${headshot}" alt="${user.displayName}" />`)
+	} else {
+		req(element, ".btr-banned-headshot").append(
+			html`<span class="btr-banned-no-headshot content-muted">
+				<span class="icon icon-regular-circle-slash size-800"></span>
+				<span class="text-body-small">Image removed</span>
+			</span>`,
+		)
 	}
 
 	return element

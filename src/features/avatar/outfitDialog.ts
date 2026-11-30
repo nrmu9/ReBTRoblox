@@ -1,6 +1,6 @@
 import { html } from "@/dom/html"
 import type { Outfit, OutfitItem } from "@/features/avatar/outfits"
-import { getThumb } from "@/features/search/sources"
+import { thumbnails, type ThumbType } from "@/api/cache"
 import { roundButton } from "@/ui/button"
 import { dialog } from "@/ui/dialog"
 import { formatUrlName } from "@/util"
@@ -53,11 +53,24 @@ export const dialogMessage = (text: string): HTMLElement =>
 
 export const outfitGrid = (): HTMLElement => html`<ul class="btr-outfit-grid"></ul>`
 
-const fillThumb = (img: HTMLImageElement, url: Promise<string | null>) => {
-	void url.then((src) => {
-		if (src) {
-			img.src = src
+type CardThumb = Extract<ThumbType, "Outfit" | "Asset">
+
+const fillThumb = (thumb: HTMLElement, type: CardThumb, id: number) => {
+	void thumbnails.lookup({ type, id, size: "150x150", format: "Webp" }).then((answer) => {
+		if (answer?.state === "Completed" && answer.imageUrl) {
+			req<HTMLImageElement>(thumb, "img").src = answer.imageUrl
+			return
 		}
+
+		const removed = answer?.state === "Blocked"
+		thumb.replaceChildren(
+			html`<span class="btr-outfit-no-image content-muted">
+				<span
+					class="icon ${removed ? "icon-regular-circle-slash" : "icon-regular-circle-i"} size-600"
+				></span>
+				<span class="text-body-small">${removed ? "Image removed" : "No image"}</span>
+			</span>`,
+		)
 	})
 }
 
@@ -69,7 +82,7 @@ export const outfitCard = (outfit: Outfit): HTMLElement => {
 		</button>
 	</li>`
 
-	fillThumb(req(card, "img"), getThumb("Outfit", outfit.id))
+	fillThumb(req(card, ".btr-outfit-thumb"), "Outfit", outfit.id)
 	return card
 }
 
@@ -85,6 +98,6 @@ export const itemCard = (item: OutfitItem): HTMLElement => {
 		</a>
 	</li>`
 
-	fillThumb(req(card, "img"), getThumb("Asset", item.id))
+	fillThumb(req(card, ".btr-outfit-thumb"), "Asset", item.id)
 	return card
 }

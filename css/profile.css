@@ -910,6 +910,21 @@ body[data-btr-blocked="them"] .user-profile-header .button-container::before {
 	display: flex;
 }
 
+/* Roblox fixes the row at 331px, room for its own buttons only, so ours cut its labels short. */
+.user-profile-header .buttons-show-on-desktop:has(.btr-instant-join-wrap) {
+	width: auto;
+	/* Back down to Roblox's width before the name beside it gets cut. */
+	min-width: 331px;
+	flex-shrink: 1000;
+
+	/* Its buttons are width 100% inline, which splits the row's width rather than fitting their labels. */
+	.button-container {
+		display: grid;
+		grid-auto-flow: column;
+		grid-auto-columns: minmax(0, 1fr);
+	}
+}
+
 /* One square in every state, as the row has no room to grow. */
 .btr-instant-join {
 	border: 0;
@@ -1346,7 +1361,9 @@ html .btr-profile .btr-profile-hidden-games .game-card-info .info-label {
 	margin-left: auto;
 }
 
+/* Roblox's input is content-box, so its padding and border would add to the height. */
 .btr-community-tools .btr-community-filter {
+	box-sizing: border-box;
 	width: 150px;
 	height: 28px;
 	padding: 2px 8px;

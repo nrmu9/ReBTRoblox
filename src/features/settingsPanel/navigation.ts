@@ -55,6 +55,24 @@ const elementOf = (key: string, item?: HTMLElement) => {
 const elementName = (element: NavigationElement) =>
 	String(element.label ?? element.name).replace(/^Show /, "")
 
+// Counts and "New" badges are elements of their own, and only whole ones are left out, so names keep their digits.
+const BADGE_TEXT = /^(\d[\d,.]*[KMB+]?|New)$/
+
+const labelText = (item: HTMLElement) => {
+	const parts: string[] = []
+	const walker = document.createTreeWalker(item, NodeFilter.SHOW_TEXT)
+
+	for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+		const text = (node.textContent ?? "").trim()
+
+		if (text && !BADGE_TEXT.test(text)) {
+			parts.push(text)
+		}
+	}
+
+	return parts.join(" ").replace(/\s+/g, " ")
+}
+
 const itemName = (key: string, item: HTMLElement) => {
 	const element = elementOf(key, item)
 
@@ -73,18 +91,12 @@ const itemName = (key: string, item: HTMLElement) => {
 		return "Featured experience"
 	}
 
-	// Counts and "New" badges are not part of the name.
-	const text = (item.textContent ?? "")
-		.replace(/\d[\d,.]*[KMB+]?/g, "")
-		.replace(/New$/, "")
-		.replace(/\s+/g, " ")
-		.trim()
-
 	const control = item.querySelector("a, button")
 	return (
-		text ||
+		labelText(item) ||
 		control?.getAttribute("aria-label") ||
 		control?.getAttribute("title") ||
+		(item.textContent ?? "").replace(/\s+/g, " ").trim() ||
 		key.replace(/^\w+:/, "")
 	)
 }

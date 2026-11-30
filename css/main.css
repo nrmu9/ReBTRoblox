@@ -2855,6 +2855,20 @@ a:hover .btr-qp,
 	}
 }
 
+.btr-outfit-no-image {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 4px;
+	height: 100%;
+	text-align: center;
+
+	.icon {
+		opacity: 0.6;
+	}
+}
+
 .btr-outfit-name {
 	display: block;
 	max-width: 100%;

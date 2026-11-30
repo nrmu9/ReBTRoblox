@@ -3,6 +3,7 @@ import assert from "node:assert/strict"
 import { Batcher, type BatcherOptions } from "@/api/cache/batcher"
 import { thumbnails } from "@/api/cache/thumbnails"
 import { games } from "@/api/cache/games"
+import { ownFriends } from "@/api/cache/friends"
 import type { ThumbRequest } from "@/api/cache"
 
 const tick = (ms = 5) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -308,5 +309,40 @@ test("a game asked for alone is asked with a companion, which isn't returned", a
 		assert.equal(games.peek(1818), undefined)
 	} finally {
 		globalThis.fetch = original
+	}
+})
+
+test("an empty friends list isn't shared across tabs, and a shared empty one is asked again", async () => {
+	const stored = new Map<string, string>()
+	const asked: number[] = []
+	const friendsOf: Record<number, number[]> = { 31: [], 32: [7, 8] }
+	const original = globalThis.fetch
+
+	Object.assign(globalThis, {
+		localStorage: {
+			getItem: (key: string) => stored.get(key) ?? null,
+			setItem: (key: string, value: string) => void stored.set(key, value),
+			removeItem: (key: string) => void stored.delete(key),
+		},
+	})
+	globalThis.fetch = (async (url: string) => {
+		const userId = Number(/users\/(\d+)\/friends\/find/.exec(url)?.[1])
+		asked.push(userId)
+		const PageItems = (friendsOf[userId] ?? []).map((id) => ({ id }))
+		return new Response(JSON.stringify({ PageItems, NextCursor: null }), { status: 200 })
+	}) as typeof fetch
+
+	try {
+		assert.deepEqual(await ownFriends.ids(31), [])
+		assert.equal(stored.has("ReBTRoblox:friendIds-31"), false)
+
+		// One left by an older version, or another tab, before the friends list grew.
+		stored.set("ReBTRoblox:friendIds-32", `expires=${Date.now() + 60e3};[]`)
+		assert.deepEqual(await ownFriends.ids(32), [7, 8])
+		assert.deepEqual(asked, [31, 32])
+		assert.ok(stored.get("ReBTRoblox:friendIds-32")?.endsWith(";[7,8]"))
+	} finally {
+		globalThis.fetch = original
+		Reflect.deleteProperty(globalThis, "localStorage")
 	}
 })

@@ -28,16 +28,17 @@ onWrite((name) => {
 	}
 })
 
+// An empty list isn't shared: a first friend added on Roblox's own pages would stay out for minutes.
 const load = async (me: number): Promise<number[] | null> => {
 	const stored = hasStorage() ? btrLocalStorage.getItem<number[]>(storageKey(me)) : null
 
-	if (stored) {
+	if (stored?.length) {
 		return stored
 	}
 
 	const ids = await friendIdsOf(me)
 
-	if (ids && hasStorage() && current?.me === me) {
+	if (ids?.length && hasStorage() && current?.me === me) {
 		btrLocalStorage.setItem(storageKey(me), ids, { expires: Date.now() + FRIENDS_TTL })
 	}
 

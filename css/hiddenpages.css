@@ -79,6 +79,19 @@
 	height: 100%;
 }
 
+.btr-banned-profile .btr-banned-no-headshot {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	align-items: center;
+	justify-content: center;
+	height: 100%;
+}
+
+.btr-banned-profile .btr-banned-no-headshot .icon {
+	opacity: 0.6;
+}
+
 .btr-banned-profile .btr-banned-chip {
 	flex: none;
 	height: 24px;
