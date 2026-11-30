@@ -20,6 +20,8 @@ export interface MonthFlow {
 	premium: number
 	earned: number
 	received: number
+	/** Cashed out, sent to others or taken by Roblox. */
+	out: number
 }
 
 export const robuxIn = (flow: MonthFlow): number => flow.bought + flow.premium + flow.earned + flow.received

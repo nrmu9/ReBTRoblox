@@ -1,5 +1,6 @@
 import type { StorageKey } from "@/platform/extensionStorage"
 import type { EarnKind } from "@/features/spending/earnData"
+import type { MovedKind } from "@/features/spending/moveData"
 import { must } from "@/util"
 
 // No browser APIs here, so it can be unit tested on its own.
@@ -12,10 +13,10 @@ export interface SpendRecord {
 	userId: number
 	/** Roblox's purchase token, or the transaction's hash when it has none. */
 	id: string
-	kind: SpendKind | EarnKind
+	kind: SpendKind | EarnKind | MovedKind
 	/** Epoch ms. */
 	at: number
-	/** Robux spent, or for bought and Premium Robux, received. Never negative. */
+	/** Robux spent, received, or for moved kinds sent; the kind says which. Never negative. */
 	robux: number
 	itemId?: number
 	itemName?: string

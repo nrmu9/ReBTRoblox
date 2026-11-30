@@ -49,6 +49,7 @@ export const backupScanState = (state: ScanState): ScanState =>
 				reachedLimit: false,
 				checkedAt: 0,
 				failedRuns: 0,
+				...(state.version !== undefined && { version: state.version }),
 			}
 
 export const encodeBackup = async (

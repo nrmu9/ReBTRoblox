@@ -7,6 +7,7 @@ import {
 	compareYears,
 	cumulativeYear,
 	dayIndex,
+	destinationsOf,
 	dayStart,
 	flowOf,
 	highlightsOf,
@@ -60,6 +61,34 @@ test("Each kind moves the balance the way it should", () => {
 	assert.equal(flowOf(record("CurrencyTransfer", 0, 5)), "received")
 	assert.equal(netOf(record("Purchase", 0, 5)), -5)
 	assert.equal(netOf(record("GroupPayout", 0, 5)), 5)
+})
+
+test("DevEx, sent Robux and the like leave the balance; what Roblox gives back joins it", () => {
+	assert.equal(flowOf(record("DevEx", 0, 5)), "out")
+	assert.equal(flowOf(record("CurrencyTransferSent", 0, 5)), "out")
+	assert.equal(flowOf(record("Returned", 0, 5)), "received")
+	assert.equal(netOf(record("DevEx", 0, 5)), -5)
+	assert.equal(netOf(record("Returned", 0, 5)), 5)
+
+	// Paid out 3,000, cashed out 2,000, sent 500, bought 100: the line never dips below zero.
+	const records = [
+		record("GroupPayout", 1, 3000),
+		record("DevEx", 2, 2000),
+		record("CurrencyTransferSent", 3, 500),
+		record("Purchase", 4, 100),
+	]
+	const history = balanceHistory(records, 400, 10)
+	assert.equal(history.opening, 0)
+	assert.equal(history.lowest, 0)
+
+	assert.deepEqual(
+		destinationsOf(records).map((entry) => [entry.label, entry.robux]),
+		[
+			["DevEx", 2000],
+			["Sent to people", 500],
+			["Purchases", 100],
+		],
+	)
 })
 
 test("The balance is walked back from now, a point at the end of each day", () => {
@@ -187,6 +216,7 @@ test("Each month splits what came in by where it came from", () => {
 			premium: 450,
 			earned: 7,
 			received: 3,
+			out: 0,
 		})
 		assert.equal(robuxIn(flow!), 860)
 	})

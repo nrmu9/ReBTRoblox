@@ -20,6 +20,7 @@ import {
 	type SourceTotal,
 } from "@/features/spending/earnData"
 import { DAYS_IN_YEAR, HOURS, WEEKDAYS, dayIndex, type MonthFlow } from "@/features/spending/insightsDates"
+import { MOVED_LABELS, isMovedKind, isMovedOut } from "@/features/spending/moveData"
 
 export {
 	DAYS_IN_YEAR,
@@ -35,9 +36,13 @@ export {
 export type InsightsRange = { type: "last12" } | { type: "all" } | { type: "year"; year: number }
 
 /** Which way a transaction moved Robux, and why. */
-export type Flow = "spent" | "bought" | "premium" | "earned" | "received"
+export type Flow = "spent" | "bought" | "premium" | "earned" | "received" | "out"
 
 export const flowOf = (record: SpendRecord): Flow => {
+	if (isMovedKind(record.kind)) {
+		return isMovedOut(record) ? "out" : "received"
+	}
+
 	switch (record.kind) {
 		case "Purchase":
 		case "TradeRobux":
@@ -52,8 +57,13 @@ export const flowOf = (record: SpendRecord): Flow => {
 }
 
 /** What a transaction did to the balance. */
-export const netOf = (record: SpendRecord): number =>
-	flowOf(record) === "spent" ? -record.robux : record.robux
+export const netOf = (record: SpendRecord): number => (isOutflow(record) ? -record.robux : record.robux)
+
+/** Robux that left the account, bought with or not. */
+export const isOutflow = (record: SpendRecord): boolean => {
+	const flow = flowOf(record)
+	return flow === "spent" || flow === "out"
+}
 
 export const isPurchase = (record: SpendRecord): boolean => record.kind === "Purchase"
 
@@ -104,7 +114,7 @@ export const monthlyFlow = (records: readonly SpendRecord[], months: readonly st
 	const flows = new Map(
 		months.map((month) => [
 			month,
-			{ month, spent: 0, purchases: 0, bought: 0, premium: 0, earned: 0, received: 0 },
+			{ month, spent: 0, purchases: 0, bought: 0, premium: 0, earned: 0, received: 0, out: 0 },
 		]),
 	)
 
@@ -334,10 +344,36 @@ export const sourcesOf = (records: readonly SpendRecord[]): SourceTotal[] => {
 	return [
 		own("bought", "Robux bought", "CurrencyPurchase"),
 		own("premium", "Premium", "PremiumStipend"),
+		own("returned", MOVED_LABELS.Returned, "Returned"),
 		...bySource(records),
 	]
 		.filter((source) => source.count > 0)
 		.toSorted((a, b) => b.robux - a.robux)
+}
+
+/** Purchases and trades, then each way Robux left without buying anything. */
+export const destinationsOf = (records: readonly SpendRecord[]): SourceTotal[] => {
+	const groups = new Map<string, SourceTotal>()
+
+	for (const record of records) {
+		const [key, label] =
+			record.kind === "Purchase"
+				? ["purchases", "Purchases"]
+				: record.kind === "TradeRobux"
+					? ["trades", "Trades"]
+					: isMovedKind(record.kind)
+						? [record.kind, MOVED_LABELS[record.kind]]
+						: [null, ""]
+
+		if (key) {
+			const group = groups.get(key) ?? { key, label, robux: 0, count: 0 }
+			group.robux += record.robux
+			group.count++
+			groups.set(key, group)
+		}
+	}
+
+	return [...groups.values()].toSorted((a, b) => b.robux - a.robux)
 }
 
 export const TOP_COUNT = 8
@@ -372,6 +408,8 @@ export interface Insights {
 	top: TopLists
 	week: WeekHours
 	sources: SourceTotal[]
+	/** Where Robux went: purchases, DevEx, sent to others and so on. */
+	destinations: SourceTotal[]
 	/** Your best selling items. */
 	sold: GroupTotal[]
 	sales: number
@@ -384,7 +422,8 @@ export const insightsOf = (records: readonly SpendRecord[], range: InsightsRange
 	const shown = records.filter((record) => record.at >= resolved.from && record.at < resolved.to)
 	const shownPurchases = shown.filter(isPurchase)
 	const months = monthlyFlow(shown, resolved.months)
-	const incoming = shown.filter((record) => flowOf(record) !== "spent")
+	const incoming = shown.filter((record) => !isOutflow(record))
+	const outgoing = shown.filter(isOutflow)
 	const sales = shown.filter(isSale)
 	const thisYear = new Date(now).getFullYear()
 	const firstYear = records[0] ? new Date(records[0].at).getFullYear() : thisYear
@@ -401,6 +440,7 @@ export const insightsOf = (records: readonly SpendRecord[], range: InsightsRange
 		top: topListsOf(shownPurchases),
 		week: weekHours(shownPurchases),
 		sources: sourcesOf(incoming),
+		destinations: destinationsOf(outgoing),
 		sold: byItem(sales).slice(0, TOP_COUNT),
 		sales: sales.length,
 	}

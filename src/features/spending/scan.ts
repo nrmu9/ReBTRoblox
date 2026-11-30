@@ -32,6 +32,7 @@ import {
 	backupSavedAt,
 	getRecords,
 	getScanState,
+	newScanState,
 	putRecords,
 	saveBackup,
 	setScanState,
@@ -41,6 +42,14 @@ import {
 import { SETTINGS } from "@/platform/settings"
 import { isRecord, type Page } from "@/api/check"
 import { insightsFor } from "@/features/spending/insightsSource"
+import {
+	MOVE_SOURCES,
+	isMoveKind,
+	parseMove,
+	parseMoveTypes,
+	type MoveKind,
+	type TransferKind,
+} from "@/features/spending/moveData"
 
 // Runs in the background, so it goes on with no Roblox tab open and only once at a time.
 
@@ -85,19 +94,33 @@ const isSpendingEnabled = (): boolean =>
 
 export const isEarningEnabled = (): boolean => EARNING_SETTINGS.some((path) => SETTINGS.get(path))
 
+// DevEx, sent Robux and the like only matter to the balance line.
+const isBalanceEnabled = (): boolean => SETTINGS.get("transactions.insights")
+
 const isKindEnabled = (kind: ScanKind): boolean =>
-	isEarnKind(kind) ? isEarningEnabled() : isSpendingEnabled()
+	isMoveKind(kind) ? isBalanceEnabled() : isEarnKind(kind) ? isEarningEnabled() : isSpendingEnabled()
 
 const isScanEnabled = (): boolean => isSpendingEnabled() || isEarningEnabled()
 
-const typeOf = (kind: ScanKind): string => (isEarnKind(kind) ? EARN_SOURCES[kind].type : kind)
+const typeOf = (kind: ScanKind): string =>
+	isMoveKind(kind) ? MOVE_SOURCES[kind].type : isEarnKind(kind) ? EARN_SOURCES[kind].type : kind
+
+const isTransfer = (kind: ScanKind): kind is TransferKind =>
+	kind === "CurrencyTransfer" || kind === "RobloxSelectTransfer"
+
+// Kinds that started keeping records they used to skip, here Robux you sent, are read again once.
+const KIND_VERSIONS: Partial<Record<ScanKind, number>> = { CurrencyTransfer: 2, RobloxSelectTransfer: 2 }
 
 // Not tried again here: a failed page is noted and the scan goes on later.
 const historyPage = (userId: number, kind: ScanKind, cursor: string) =>
 	api.transactions.list({ userId, transactionType: typeOf(kind), limit: PAGE_SIZE, cursor }, { retries: 0 })
 
 const parseOf = (raw: unknown, kind: ScanKind, userId: number): SpendRecord | null =>
-	isEarnKind(kind) ? parseEarning(raw, kind, userId) : parseTransaction(raw, kind, userId)
+	isMoveKind(kind)
+		? parseMove(raw, kind, userId)
+		: isEarnKind(kind)
+			? (parseEarning(raw, kind, userId) ?? (isTransfer(kind) ? parseMove(raw, kind, userId) : null))
+			: parseTransaction(raw, kind, userId)
 
 type PageResult =
 	| { type: "page"; data: unknown[]; next: string | null }
@@ -133,21 +156,32 @@ export const fetchPage = async (answer: Promise<Page<Record<string, unknown>>>):
 	}
 }
 
-let earnTypes: { userId: number; at: number; kinds: EarnKind[] } | null = null
+let historyTypes: { userId: number; at: number; flags: Record<string, unknown> } | null = null
+
+/** Roblox's flags for which kinds of transactions the history has at all; null if unknown. */
+const typesOf = async (userId: number): Promise<Record<string, unknown> | null> => {
+	if (historyTypes?.userId === userId && Date.now() - historyTypes.at < TYPES_EVERY) {
+		return historyTypes.flags
+	}
+
+	const flags = await orNull(api.transactions.types({ userId }))
+
+	if (flags) {
+		historyTypes = { userId, at: Date.now(), flags }
+	}
+
+	return flags ?? (historyTypes?.userId === userId ? historyTypes.flags : null)
+}
 
 /** The kinds of earnings the history has at all, so the rest cost no requests; null if unknown. */
 export const earnKindsOf = async (userId: number): Promise<EarnKind[] | null> => {
-	if (earnTypes?.userId === userId && Date.now() - earnTypes.at < TYPES_EVERY) {
-		return earnTypes.kinds
-	}
+	const flags = await typesOf(userId)
+	return flags && parseEarnTypes(flags)
+}
 
-	const kinds = parseEarnTypes(await orNull(api.transactions.types({ userId })))
-
-	if (kinds) {
-		earnTypes = { userId, at: Date.now(), kinds }
-	}
-
-	return kinds ?? (earnTypes?.userId === userId ? earnTypes.kinds : null)
+const moveKindsOf = async (userId: number): Promise<MoveKind[]> => {
+	const flags = await typesOf(userId)
+	return flags ? parseMoveTypes(flags) : []
 }
 
 let scanningUser: number | null = null
@@ -155,7 +189,7 @@ let scanningUser: number | null = null
 const statusOf = async (userId: number): Promise<ScanStatus> => {
 	const purchases = await getScanState(userId, "Purchase")
 	const records = await getRecords(userId)
-	const earnKinds = earnTypes?.userId === userId ? earnTypes.kinds : null
+	const earnKinds = historyTypes?.userId === userId ? parseEarnTypes(historyTypes.flags) : null
 	let earningsComplete = earnKinds !== null
 	let earningsReachedLimit = false
 
@@ -191,6 +225,13 @@ export const announce = async (userId: number) => storage.set(SCAN_STATUS_KEY, a
 
 const scanKind = async (userId: number, kind: ScanKind): Promise<void> => {
 	const state = await getScanState(userId, kind)
+	const version = KIND_VERSIONS[kind]
+
+	if (version && (state.version ?? 1) < version) {
+		Object.assign(state, newScanState(), { version })
+		await setScanState(userId, kind, state)
+	}
+
 	const startedAt = state.cursor
 	const catchingUp = state.cursor !== null ? state.catchingUp : state.complete
 	let cursor = state.cursor ?? ""
@@ -291,7 +332,11 @@ let running: Promise<void> | null = null
 const wanted = new Set<ScanKind>()
 
 const checkEvery = (kind: ScanKind): number =>
-	isEarnKind(kind) ? EARN_SOURCES[kind].checkEvery : CHECK_EVERY[kind]
+	isMoveKind(kind)
+		? MOVE_SOURCES[kind].checkEvery
+		: isEarnKind(kind)
+			? EARN_SOURCES[kind].checkEvery
+			: CHECK_EVERY[kind]
 
 // checkedAt only changes when a run ends, so one cut short by the background resumes at once.
 const isDue = (state: ScanState, kind: ScanKind) =>
@@ -304,6 +349,7 @@ const dueKinds = async (userId: number): Promise<ScanKind[]> => {
 	const kinds: ScanKind[] = [
 		...(isSpendingEnabled() ? SPEND_KINDS : []),
 		...(isEarningEnabled() ? ((await earnKindsOf(userId)) ?? []) : []),
+		...(isBalanceEnabled() ? await moveKindsOf(userId) : []),
 	]
 
 	for (const kind of kinds) {
@@ -480,6 +526,7 @@ if (IS_BACKGROUND_PAGE) {
 					const kinds = [
 						...(spending ? SPEND_KINDS : []),
 						...(earnings ? ((await earnKindsOf(userId)) ?? []) : []),
+						...(isBalanceEnabled() ? await moveKindsOf(userId) : []),
 					]
 					return insightsFor(userId, range, { spending, earnings, kinds, status })
 				}),

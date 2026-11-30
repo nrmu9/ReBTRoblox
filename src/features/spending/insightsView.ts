@@ -261,6 +261,7 @@ const monthTip = (flow: MonthFlow): TipContent => ({
 			value: ui.robuxAmount(flow.spent),
 		},
 		{ color: "second", label: "Received", value: ui.robuxAmount(robuxIn(flow)) },
+		...(flow.out ? [{ color: null, label: "Cashed out or sent", value: ui.robuxAmount(flow.out) }] : []),
 	],
 })
 
@@ -308,11 +309,12 @@ const monthsSection = (data: InsightsAnswer, width: number, tip: Tip): Section =
 		}),
 		table: () =>
 			dataTable(
-				["Month", "Spent", "Received", "Purchases"],
+				["Month", "Spent", "Received", "Cashed out or sent", "Purchases"],
 				months.map((flow) => [
 					ui.formatPeriod(flow.month),
 					ui.robuxAmount(flow.spent),
 					ui.robuxAmount(robuxIn(flow)),
+					ui.robuxAmount(flow.out),
 					formatNumber(flow.purchases),
 				]),
 			),
@@ -554,6 +556,22 @@ const sourceEntries = (data: InsightsAnswer): RankEntry[] =>
 		value: source.robux,
 	}))
 
+const destinationEntries = (data: InsightsAnswer): RankEntry[] =>
+	data.destinations.map((destination) => ({
+		name: destination.label,
+		link: null,
+		note: destination.key === "purchases" ? ui.purchasesText(destination.count) : "",
+		value: destination.robux,
+	}))
+
+const flowList = (title: string, entries: RankEntry[], color: "first" | "second") => {
+	const list = html`<section class="btr-insights-list">
+		<h3 class="text-title-medium content-default margin-none">${title}</h3>
+	</section>`
+	list.append(rankList(entries, color, ui.robuxAmount))
+	return list
+}
+
 const render = (host: InsightsHost, data: InsightsAnswer, width: number, tables: Set<string>) => {
 	const parts: HTMLElement[] = []
 	const chartHolder = html`<div class="btr-insights-charts"></div>`
@@ -641,27 +659,32 @@ const render = (host: InsightsHost, data: InsightsAnswer, width: number, tables:
 	week.append(sectionElement(weekSection(data, weekTip), tables))
 	parts.push(week)
 
-	if (data.sources.length || data.sold.length) {
-		const revenue = html`<div class="btr-insights-lists"></div>`
-		const sources = html`<section class="btr-insights-list">
-			<h3 class="text-title-medium content-default margin-none">Where your Robux came from</h3>
-		</section>`
-		sources.append(rankList(sourceEntries(data), "second", ui.robuxAmount))
-		revenue.append(sources)
+	if (data.sources.length || data.destinations.length) {
+		const flows = html`<div class="btr-insights-lists"></div>`
 
-		if (data.sold.length) {
-			revenue.append(
-				topList(
-					host,
-					"Top selling items",
-					data.sold,
-					"item",
-					(entry) => ui.salesText(entry.count),
-					"second",
-				),
-			)
+		if (data.destinations.length) {
+			flows.append(flowList("Where your Robux went", destinationEntries(data), "first"))
 		}
 
+		if (data.sources.length) {
+			flows.append(flowList("Where your Robux came from", sourceEntries(data), "second"))
+		}
+
+		parts.push(flows)
+	}
+
+	if (data.sold.length) {
+		const revenue = html`<div class="btr-insights-lists"></div>`
+		revenue.append(
+			topList(
+				host,
+				"Top selling items",
+				data.sold,
+				"item",
+				(entry) => ui.salesText(entry.count),
+				"second",
+			),
+		)
 		parts.push(revenue)
 	}
 

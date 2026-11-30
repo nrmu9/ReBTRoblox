@@ -100,6 +100,12 @@ export const insightsFor = async (
 		dev ? null : getPendingState(userId),
 	])
 	const cutoff = dev ? null : await cutoffOf(userId, records, scope.kinds)
+	// Covers the kinds only the balance reads, which the scan status leaves out.
+	const unread =
+		!dev &&
+		(await Promise.all(scope.kinds.map((kind) => getScanState(userId, kind)))).some(
+			(state) => !state.complete,
+		)
 	// Older than any wait Roblox was seen holding a sale: released since it was read.
 	const longest = pendingState?.hold?.max ?? Infinity
 	const stillPending = pendingState?.pending.filter((entry) => now - entry.at < longest) ?? []
@@ -124,9 +130,10 @@ export const insightsFor = async (
 		balance,
 		notes: {
 			scanning:
-				!dev &&
-				((scope.spending && !scope.status.complete) ||
-					(scope.earnings && !scope.status.earningsComplete)),
+				unread ||
+				(!dev &&
+					((scope.spending && !scope.status.complete) ||
+						(scope.earnings && !scope.status.earningsComplete))),
 			spendingOff: !scope.spending,
 			earningsOff: !scope.earnings,
 			cutoff,

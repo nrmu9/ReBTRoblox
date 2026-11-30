@@ -1,9 +1,10 @@
 import type { SpendKind, SpendRecord } from "@/features/spending/data"
 import type { EarnKind, Hold, PendingEntry } from "@/features/spending/earnData"
+import type { MoveKind } from "@/features/spending/moveData"
 import { storage } from "@/platform/extensionStorage"
 import { backupAtKey, backupKey, decodeBackup, encodeBackup } from "@/features/spending/backup"
 
-export type ScanKind = SpendKind | EarnKind
+export type ScanKind = SpendKind | EarnKind | MoveKind
 
 // IndexedDB, as a heavy spender's thousands of purchases outgrow extension storage.
 
@@ -20,6 +21,8 @@ export interface ScanState {
 	checkedAt: number
 	/** Runs in a row that ended on Roblox failing at the same cursor. */
 	failedRuns: number
+	/** Bumped when a kind starts keeping records it used to skip, so its history is read again once. */
+	version?: number
 }
 
 export const newScanState = (): ScanState => ({
