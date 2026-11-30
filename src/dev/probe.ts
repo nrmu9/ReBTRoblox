@@ -25,7 +25,11 @@ const describe = (value: unknown): string => {
 
 const send = (level: string, parts: string[]): void => {
 	try {
-		chrome.runtime.sendMessage({ btrDevLog: { level, url: location.href, parts } })
+		// The callback reads lastError, else a missing listener rejects and gets forwarded again.
+		chrome.runtime.sendMessage(
+			{ btrDevLog: { level, url: location.href, parts } },
+			() => void chrome.runtime.lastError,
+		)
 	} catch (err) {
 		/* background not ready */
 	}
