@@ -13,6 +13,131 @@ import type { SettingsModalState } from "@/feat/settingsPanel/state"
 import { globalSpeedControl, ownSpeedSelect } from "@/feat/activity/speedControl"
 import type { Watchable } from "@/feat/activity/schedule"
 
+/** The Activity page's own rows, wired up by setupStoredActivity. */
+export const activityRows = {
+	friendLog: () =>
+		html`<div class="btr-setting-row" data-search="friend log unfriend removed added history">
+			<div class="btr-setting-text">
+				<span class="btr-setting-label">View Friend Log</span>
+				<span class="btr-setting-desc">Everyone added to or removed from your friends</span>
+			</div>
+			<button type="button" class="btr-settings-button btr-activity-friendlog">View</button>
+		</div>`,
+
+	activityPanel: () =>
+		html`<div class="btr-setting-row" data-search="activity panel watched tracked timeline recent">
+			<div class="btr-setting-text">
+				<span class="btr-setting-label">Activity Panel</span>
+				<span class="btr-setting-desc"
+					>Everyone and everything you keep an eye on, and what they did</span
+				>
+			</div>
+			<button type="button" class="btr-settings-button btr-activity-open-panel">Open</button>
+		</div>`,
+
+	checkSpeed: () => [
+		html`<p class="btr-exp-intro">
+			How often ReBTRoblox checks on the people, games and communities below. Faster notices changes
+			sooner but asks Roblox more often. Each one can also have its own speed.
+		</p>`,
+		html`<div
+			class="btr-setting-card btr-activity-speed"
+			data-search="checking speed frequency often interval rate limit"
+		></div>`,
+	],
+
+	watched: () => [
+		html`<p class="btr-exp-intro">
+			ReBTRoblox checks on these people in the background. It records where they are, friends they add
+			or remove, and changes to their profile. To watch someone, pick Watch activity in the ... menu on
+			their profile.
+		</p>`,
+		html`<div class="btr-setting-card btr-activity-watched"></div>`,
+	],
+
+	tracked: () => [
+		html`<p class="btr-exp-intro">
+			ReBTRoblox checks these in the background. For games it records players, visits and updates. For
+			communities it records members, shouts and new games. To track one, pick Track activity in the ...
+			menu on its page.
+		</p>`,
+		html`<div class="btr-setting-card btr-activity-tracked"></div>`,
+	],
+
+	activityUsage: () =>
+		html`<div class="btr-setting-row btr-activity-usage-row" data-search="storage size usage space">
+			<div class="btr-setting-text">
+				<span class="btr-setting-label">Space Used</span>
+				<span class="btr-setting-desc btr-activity-usage-text">Checking…</span>
+				<span class="btr-activity-meter" aria-hidden="true"><span></span></span>
+				<span class="btr-activity-warning" hidden></span>
+			</div>
+		</div>`,
+
+	activityClearOld: () =>
+		html`<div class="btr-setting-row" data-search="clear old entries delete">
+			<div class="btr-setting-text">
+				<span class="btr-setting-label">Clear Old Entries</span>
+				<span class="btr-setting-desc">Deletes activity last seen before then</span>
+			</div>
+			<div class="btr-activity-clear-controls">
+				<span class="btr-select"
+					><select class="btr-activity-age" aria-label="Clear entries older than">
+						<option value="7">Older than a week</option>
+						<option value="30" selected>Older than a month</option>
+						<option value="90">Older than 3 months</option>
+						<option value="180">Older than 6 months</option>
+						<option value="365">Older than a year</option>
+					</select></span
+				>
+				<button type="button" class="btr-settings-button btr-activity-clear-old">Clear</button>
+			</div>
+		</div>`,
+
+	activityExport: () =>
+		html`<div class="btr-setting-row" data-search="export download backup json">
+			<div class="btr-setting-text">
+				<span class="btr-setting-label">Export</span>
+				<span class="btr-setting-desc btr-activity-export-text"
+					>Downloads everything recorded, and who you watch and track, as a JSON file. It holds what
+					you recorded about other people, so keep it to yourself</span
+				>
+			</div>
+			<button type="button" class="btr-settings-button btr-activity-export">Export</button>
+		</div>`,
+
+	activityImport: () =>
+		html`<div class="btr-setting-row" data-search="import restore backup json">
+			<div class="btr-setting-text">
+				<span class="btr-setting-label">Import</span>
+				<span class="btr-setting-desc btr-activity-import-text"
+					>Adds activity from an export, keeping what is already here</span
+				>
+			</div>
+			<div class="btr-activity-clear-controls">
+				<button type="button" class="btr-settings-button btr-activity-import-cancel" hidden>
+					Cancel
+				</button>
+				<button type="button" class="btr-settings-button btr-activity-import">Import</button>
+			</div>
+			<input type="file" class="btr-activity-import-file" accept=".json,application/json" hidden />
+		</div>`,
+
+	activityClearAll: () =>
+		html`<div class="btr-setting-row" data-search="clear all activity delete everything">
+			<div class="btr-setting-text">
+				<span class="btr-setting-label">Clear All Activity</span>
+				<span class="btr-setting-desc">Deletes everything recorded. Settings are kept</span>
+			</div>
+			<button
+				type="button"
+				class="btr-settings-button btr-settings-button-alert btr-activity-clear-all"
+			>
+				Clear all
+			</button>
+		</div>`,
+}
+
 export const setupStoredActivity = (modal: SettingsModalState) => {
 	const page: HTMLElement = modal.contentDivs.activity
 	const row = page.$req(".btr-activity-usage-row")

@@ -1,5 +1,6 @@
 import { html } from "@/core/html"
-import { SETTINGS } from "@/feat/settings"
+import { SETTINGS, type SettingPath } from "@/feat/settings"
+import type { PanelEntry, Requires } from "@/feat/settingsPanel/plan"
 import type { SettingsModalState } from "@/feat/settingsPanel/state"
 
 /** Runs `action` on a second click within three seconds, the first one counting down. */
@@ -38,26 +39,6 @@ export const confirmClick = (button: HTMLButtonElement, action: () => void) => {
 	})
 }
 
-export const joinPaths = (group: string, path: string) =>
-	!group || path.includes(".") ? path : `${group}.${path}`
-
-const requirement = (groupPath: string, attr: string | null) => {
-	const requireAttr = attr ?? "enabled"
-
-	if (requireAttr === "true" || requireAttr === "false") {
-		return null
-	}
-
-	const path = joinPaths(groupPath, requireAttr.replace(/^!/, ""))
-
-	if (!SETTINGS.hasSetting(path)) {
-		return null
-	}
-
-	const invert = requireAttr.startsWith("!")
-	return { path, get: () => !!SETTINGS.get(path) !== invert }
-}
-
 export const makeRow = (labelText: string, descText: string | null, id?: string) => {
 	const row = html`<div class="btr-setting-row">
 		<label class="btr-setting-text">
@@ -93,65 +74,59 @@ export const makeSwitch = (id: string) => {
 export const makeReset = (path: string) =>
 	html<HTMLButtonElement>`<button type="button" class="btr-setting-reset" path=${path}>Reset</button>`
 
-const followRequirement = (row: HTMLElement, control: HTMLElement, req: ReturnType<typeof requirement>) => {
-	if (!req) {
+const followRequirement = (row: HTMLElement, control: HTMLElement, requires: Requires | null) => {
+	if (!requires) {
 		return
 	}
 
 	const update = () => {
-		const on = req.get()
+		const on = !!SETTINGS.get(requires.path) !== requires.inverted
 		row.classList.toggle("btr-setting-disabled", !on)
 		control.toggleAttribute("disabled", !on)
 	}
 
-	SETTINGS.onChange(req.path, update)
+	SETTINGS.onChange(requires.path, update)
 	update()
 }
+
+/** Indented under the setting it depends on, unless that is the page's own switch. */
+const indent = (row: HTMLElement, requires: Requires | null, pageToggle: SettingPath | null) => {
+	if (requires && requires.path !== pageToggle) {
+		row.classList.add("btr-setting-child")
+	}
+}
+
+type Entry<K extends PanelEntry["kind"]> = Extract<PanelEntry, { kind: K }>
 
 export const createRows = () => {
 	let inputCounter = 0
 	const nextId = () => `btr-settings-input-${inputCounter++}`
 
-	const settingsDone: Record<string, boolean> = {}
-
-	const buildToggle = (elem: HTMLElement, groupPath: string, pageToggle: string | null) => {
-		const attr = elem.getAttribute("path")!
-		const path = joinPaths(groupPath, attr.replace(/^!/, ""))
-		const invert = attr.startsWith("!")
-		settingsDone[path] = true
+	const buildToggle = ({ path, row: decl, requires }: Entry<"toggle">, pageToggle: SettingPath | null) => {
+		const inverted = !!decl.inverted
+		const mode = (decl.mode as SettingPath | undefined) ?? null
 
 		const id = nextId()
-		const row = makeRow(elem.getAttribute("label") ?? path, elem.getAttribute("desc"), id)
+		const row = makeRow(decl.label, decl.desc ?? null, id)
 		const { wrap, input } = makeSwitch(id)
 
-		if (!SETTINGS.hasSetting(path)) {
-			row.$req(".btr-setting-label").textContent += " (bad setting)"
-			input.disabled = true
-			row.append(wrap)
-			return row
-		}
-
 		row.dataset.path = path
+		if (decl.search) {
+			row.dataset.search = decl.search
+		}
 		row.append(makeReset(path), wrap)
 
 		// A mode is the live half of a feature that needs a reload; one switch sets both.
-		const modeAttr = elem.getAttribute("mode")
-		const mode = modeAttr && SETTINGS.hasSetting(modeAttr) ? modeAttr : null
-
-		if (mode) {
-			settingsDone[mode] = true
-		}
-
 		input.$on("change", () => {
-			SETTINGS.set(path, input.checked !== invert)
+			SETTINGS.setDynamic(path, input.checked !== inverted)
 
 			if (mode) {
-				SETTINGS.set(mode, input.checked ? "always" : "never")
+				SETTINGS.setDynamic(mode, input.checked ? "always" : "never")
 			}
 		})
 
 		const update = () => {
-			input.checked = !!SETTINGS.get(path) !== invert && (!mode || SETTINGS.get(mode) !== "never")
+			input.checked = !!SETTINGS.get(path) !== inverted && (!mode || SETTINGS.get(mode) !== "never")
 		}
 
 		SETTINGS.onChange(path, update)
@@ -160,42 +135,31 @@ export const createRows = () => {
 		}
 		update()
 
-		const reqAttr = elem.getAttribute("require")
-		const req = requirement(groupPath, reqAttr)
-
-		// Indented under the setting it depends on, unless that is the page's own switch.
-		if (req && req.path !== pageToggle) {
-			row.classList.add("btr-setting-child")
-		}
-
-		followRequirement(row, input, req)
+		indent(row, requires, pageToggle)
+		followRequirement(row, input, requires)
 		return row
 	}
 
-	const buildChoice = (elem: HTMLElement, groupPath: string, pageToggle: string | null) => {
-		const path = joinPaths(groupPath, elem.getAttribute("path")!)
-		settingsDone[path] = true
-
+	const buildChoice = ({ path, row: decl, requires }: Entry<"choice">, pageToggle: SettingPath | null) => {
 		const id = nextId()
-		const row = makeRow(elem.getAttribute("label") ?? path, elem.getAttribute("desc"), id)
+		const row = makeRow(decl.label, decl.desc ?? null, id)
 		const select = html<HTMLSelectElement>`<select></select>`
 		select.id = id
-		select.append(...elem.querySelectorAll("option"))
+
+		for (const [value, label] of decl.options) {
+			select.append(html<HTMLOptionElement>`<option value="${value}">${label}</option>`)
+		}
 
 		const wrap = html`<span class="btr-select"></span>`
 		wrap.append(select)
 
-		if (!SETTINGS.hasSetting(path)) {
-			row.$req(".btr-setting-label").textContent += " (bad setting)"
-			select.disabled = true
-			row.append(wrap)
-			return row
-		}
-
 		row.dataset.path = path
+		if (decl.search) {
+			row.dataset.search = decl.search
+		}
 		row.append(makeReset(path), wrap)
 
-		select.$on("change", () => SETTINGS.set(path, select.value))
+		select.$on("change", () => SETTINGS.setDynamic(path, select.value))
 
 		const update = () => {
 			select.value = String(SETTINGS.get(path))
@@ -204,17 +168,12 @@ export const createRows = () => {
 		SETTINGS.onChange(path, update)
 		update()
 
-		const req = requirement(groupPath, elem.getAttribute("require"))
-
-		if (req && req.path !== pageToggle) {
-			row.classList.add("btr-setting-child")
-		}
-
-		followRequirement(row, select, req)
+		indent(row, requires, pageToggle)
+		followRequirement(row, select, requires)
 		return row
 	}
 
-	return { nextId, settingsDone, buildToggle, buildChoice }
+	return { nextId, buildToggle, buildChoice }
 }
 
 export type Rows = ReturnType<typeof createRows>

@@ -1,14 +1,7 @@
 import type { DEFAULT_SETTINGS } from "@/feat/settings/defaults"
+import type { SettingDef } from "@/feat/settings/declare"
 
-/** One setting's default and what it accepts. */
-export interface SettingDef {
-	readonly value: boolean | string
-	readonly validValues?: readonly string[]
-	/** Left out of the panel's list of settings it has no row for. */
-	readonly hidden?: boolean
-	/** Never handed to the page, where any script could read it. */
-	readonly private?: boolean
-}
+export type { SettingDef }
 
 /** Group name to setting name to its definition. */
 export type SettingsSchema = Readonly<Record<string, Readonly<Record<string, SettingDef>>>>

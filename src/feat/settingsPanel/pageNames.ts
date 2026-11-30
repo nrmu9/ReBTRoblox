@@ -1,24 +1,9 @@
-/** The settings panel's pages, by the name each <page> has in markup.ts (test/unit/settingsPages.test.ts). */
-export const SETTINGS_PAGES = [
-	"general",
-	"navigation",
-	"home",
-	"profile",
-	"activity",
-	"gamedetails",
-	"transactions",
-	"itemdetails",
-	"avatar",
-	"inventory",
-	"catalog",
-	"messages",
-	"groups",
-	"create",
-	"advanced",
-	"backup",
-] as const
+import { PANEL_PAGES, type SettingsPageName } from "@/feat/settingsPanel/layout"
 
-export type SettingsPageName = (typeof SETTINGS_PAGES)[number]
+export type { SettingsPageName }
+
+/** The settings panel's pages, in tab order. */
+export const SETTINGS_PAGES = Object.keys(PANEL_PAGES) as readonly SettingsPageName[]
 
 export const isSettingsPage = (name: unknown): name is SettingsPageName =>
 	(SETTINGS_PAGES as readonly unknown[]).includes(name)

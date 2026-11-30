@@ -7,7 +7,11 @@ import { btrLocalStorage } from "@/core/storage"
 import { applyRowOrder, parseRowOrder } from "@/feat/homeOrder"
 import { eyeButton, gripIcon, sortable } from "@/feat/settingsPanel/navigation"
 
-export const addHomeRows = (modal: SettingsModalState, { settingsDone }: Rows) => {
+/** Placeholders, replaced by addHomeSections and addHomeRows. */
+export const homeSectionsRow = () => html`<div class="btr-settings-home-sections"></div>`
+export const homeRowsRow = () => html`<div class="btr-settings-home-rows"></div>`
+
+export const addHomeRows = (modal: SettingsModalState) => {
 	const placeholder = modal.settingsDiv.$req(".btr-settings-home-rows")
 	const card = html`<div class="btr-setting-card btr-home-rows">
 		<div class="btr-setting-row">
@@ -112,12 +116,9 @@ export const addHomeRows = (modal: SettingsModalState, { settingsDone }: Rows) =
 	SETTINGS.onChange("home.rowOrder", render)
 	SETTINGS.onChange("home.hiddenRows", render)
 	render()
-
-	settingsDone["home.hiddenRows"] = true
-	settingsDone["home.rowOrder"] = true
 }
 
-export const addHomeSections = (modal: SettingsModalState, { nextId, settingsDone }: Rows) => {
+export const addHomeSections = (modal: SettingsModalState, { nextId }: Rows) => {
 	const placeholder = modal.settingsDiv.$req(".btr-settings-home-sections")
 	const card = html`<div class="btr-setting-card"></div>`
 	placeholder.replaceWith(card)
@@ -177,6 +178,4 @@ export const addHomeSections = (modal: SettingsModalState, { nextId, settingsDon
 		SETTINGS.onChange("home.hiddenSections", update)
 		update()
 	}
-
-	settingsDone["home.hiddenSections"] = true
 }

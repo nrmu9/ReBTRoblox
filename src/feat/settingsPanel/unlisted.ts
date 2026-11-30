@@ -1,18 +1,20 @@
 import { html } from "@/core/html"
-import { getSettingDef, SETTING_PATHS, SETTINGS } from "@/feat/settings"
+import { getSettingDef, SETTINGS } from "@/feat/settings"
+import { unlistedSettings, type PanelPagePlan } from "@/feat/settingsPanel/plan"
 import { makeReset, makeRow, makeSwitch, type Rows } from "@/feat/settingsPanel/rows"
 import type { SettingsModalState } from "@/feat/settingsPanel/state"
 
-export const addUnlistedSettings = (modal: SettingsModalState, { nextId, settingsDone }: Rows) => {
+export const unlistedCard = () => html`<div id="btr-settings-wip" class="btr-setting-card"></div>`
+
+export const addUnlistedSettings = (
+	modal: SettingsModalState,
+	plan: readonly PanelPagePlan[],
+	{ nextId }: Rows,
+) => {
 	const wip = modal.settingsDiv.$req("#btr-settings-wip")
 
-	for (const path of SETTING_PATHS) {
+	for (const path of unlistedSettings(plan)) {
 		const def = getSettingDef(path)!
-
-		if (settingsDone[path] || def.hidden) {
-			continue
-		}
-
 		const value = SETTINGS.get(path)
 		const id = nextId()
 		const row = makeRow(path, null, id)
@@ -22,7 +24,7 @@ export const addUnlistedSettings = (modal: SettingsModalState, { nextId, setting
 			const { wrap, input } = makeSwitch(id)
 			row.append(makeReset(path), wrap)
 
-			input.$on("change", () => SETTINGS.set(path, input.checked))
+			input.$on("change", () => SETTINGS.setDynamic(path, input.checked))
 			const update = () => {
 				input.checked = !!SETTINGS.get(path)
 			}
@@ -40,7 +42,7 @@ export const addUnlistedSettings = (modal: SettingsModalState, { nextId, setting
 			wrap.append(select)
 			row.append(makeReset(path), wrap)
 
-			select.$on("change", () => SETTINGS.set(path, select.value))
+			select.$on("change", () => SETTINGS.setDynamic(path, select.value))
 			const update = () => {
 				select.value = String(SETTINGS.get(path))
 			}

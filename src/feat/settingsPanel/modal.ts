@@ -17,9 +17,10 @@ import {
 	setupExperimentToolbar,
 } from "@/feat/settingsPanel/experiments"
 import { addHomeRows, addHomeSections } from "@/feat/settingsPanel/homeRows"
-import { settingsMarkup } from "@/feat/settingsPanel/markup"
 import { bindResetButtons, confirmClick, createRows } from "@/feat/settingsPanel/rows"
 import { buildPages, followTabKeys } from "@/feat/settingsPanel/pages"
+import { planPanel } from "@/feat/settingsPanel/plan"
+import { settingsShell } from "@/feat/settingsPanel/shell"
 import { addUnlistedSettings } from "@/feat/settingsPanel/unlisted"
 import { setupSearch } from "@/feat/settingsPanel/search"
 import { setupReloadPrompt } from "@/feat/settingsPanel/reload"
@@ -177,7 +178,7 @@ export const SettingsPanel: SettingsModalState = {
 			return
 		}
 
-		this.settingsDiv = settingsMarkup()
+		this.settingsDiv = settingsShell()
 		trapScroll(this.settingsDiv, { covers: true })
 
 		const body: HTMLElement = this.settingsDiv.$req(".btr-settings-body")
@@ -195,12 +196,13 @@ export const SettingsPanel: SettingsModalState = {
 		})
 
 		const rows = createRows()
+		const plan = planPanel()
 
-		const tabs = buildPages(this, rows)
+		const tabs = buildPages(this, plan, rows)
 		followTabKeys(this, tabs)
 
 		addNavigationEditor(this)
-		addHomeRows(this, rows)
+		addHomeRows(this)
 		addHomeSections(this, rows)
 		setupRobuxToCash(this)
 
@@ -210,7 +212,7 @@ export const SettingsPanel: SettingsModalState = {
 		setupBackup(this)
 		setupErrorLog(this)
 		this.settingsDiv.$req(".btr-settings-brand-version").$on("click", () => showCurrentNotes())
-		addUnlistedSettings(this, rows)
+		addUnlistedSettings(this, plan, rows)
 		bindResetButtons(this)
 		setupSearch(this)
 		setupReloadPrompt(this)

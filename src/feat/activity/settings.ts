@@ -1,0 +1,60 @@
+import { choice, defineSettings, hidden, setting, toggle } from "@/feat/settings/declare"
+
+export const activitySettings = defineSettings("profile", {
+	lastSeen: toggle({
+		default: true,
+		label: "Last Seen Online",
+		desc: "Shows when someone was last online and what they were doing. It's based on what ReBTRoblox has seen on this device",
+		requires: "none",
+		panel: { page: "activity", order: 10 },
+	}),
+	liveTracking: toggle({
+		default: true,
+		label: "Track Friends in the Background",
+		desc: "Keeps recording your friends' activity while your browser is open, even without a Roblox tab",
+		requires: "profile.lastSeen",
+		panel: { page: "activity", order: 20 },
+	}),
+	friendLog: toggle({
+		default: true,
+		label: "Friend Log",
+		desc: "Records friends you add and lose, friend requests, and who follows and unfollows you",
+		requires: "profile.liveTracking",
+		panel: { page: "activity", order: 30 },
+	}),
+	unfriendAlert: toggle({
+		default: true,
+		label: "Unfriend Alerts",
+		desc: "Tells you on Roblox when someone unfriends you, and who it was",
+		requires: "profile.friendLog",
+		panel: { page: "activity", order: 40 },
+	}),
+
+	// Private settings never reach the page, where any script could read them.
+	watchedUsers: hidden({ default: "", private: true }),
+	// JSON lists of the universe and community ids being tracked
+	trackedGames: hidden({ default: "", private: true }),
+	trackedGroups: hidden({ default: "", private: true }),
+	// Set by the Checking speed row; it has no row of its own, so it is also under Unlisted Settings.
+	checkSpeed: setting({
+		default: "normal",
+		validValues: ["slowest", "slow", "normal", "fast", "faster", "fastest"],
+	}),
+	// JSON map of `${kind}:${id}` to a speed, for anything not at checkSpeed.
+	checkSpeeds: hidden({ default: "", private: true }),
+	activityLimit: choice({
+		default: "250",
+		options: [
+			["100", "100 MB"],
+			["250", "250 MB"],
+			["500", "500 MB"],
+			["1000", "1 GB"],
+			["2000", "2 GB"],
+			["0", "No limit"],
+		],
+		label: "Storage Limit",
+		desc: "Recording stops when it reaches this size. Nothing is deleted automatically",
+		requires: "none",
+		panel: { page: "activity", section: "stored", order: 10 },
+	}),
+})

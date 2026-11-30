@@ -35,6 +35,27 @@ const entryRow = (entry: ErrorGroup) => {
 	return row
 }
 
+export const errorLogCard = () =>
+	html`<div class="btr-setting-card btr-error-log">
+		<div class="btr-setting-row" data-search="errors bug report copy log github issue">
+			<div class="btr-setting-text">
+				<span class="btr-setting-label btr-error-log-summary">No errors</span>
+				<span class="btr-setting-desc"
+					>Recent errors, saved on this device. Report on GitHub copies them and opens a bug report
+					to paste them into</span
+				>
+			</div>
+			<div class="btr-activity-clear-controls">
+				<button type="button" class="btr-settings-button btr-error-log-clear">Clear</button>
+				<button type="button" class="btr-settings-button btr-error-log-copy">Copy report</button>
+				<button type="button" class="btr-settings-button btr-error-log-report">
+					Report on GitHub
+				</button>
+			</div>
+		</div>
+		<ol class="btr-error-log-list"></ol>
+	</div>`
+
 export const setupErrorLog = (modal: SettingsModalState) => {
 	const card: HTMLElement | null = modal.contentDivs.advanced?.$find(".btr-error-log") ?? null
 

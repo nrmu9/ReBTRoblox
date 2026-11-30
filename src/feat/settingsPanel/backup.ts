@@ -1,4 +1,5 @@
 import { exportBackup, importBackup, readBackup, type Backup } from "@/feat/activity/data"
+import { html } from "@/core/html"
 import type { SettingsModalState } from "@/feat/settingsPanel/state"
 
 const count = (value: number) => value.toLocaleString("en-US")
@@ -107,6 +108,53 @@ export const setupImport = (options: {
 		void options.onDone?.()
 	})
 }
+
+export const backupCard = () =>
+	html`<div class="btr-setting-card">
+		<div class="btr-setting-row" data-search="backup export everything settings activity json">
+			<div class="btr-setting-text">
+				<span class="btr-setting-label">Back Up Everything</span>
+				<span class="btr-setting-desc btr-backup-export-text"
+					>Downloads your settings and all recorded activity as one file. It holds what you recorded
+					about other people, so keep it to yourself</span
+				>
+			</div>
+			<button type="button" class="btr-settings-button btr-backup-export">Back up</button>
+		</div>
+		<div class="btr-setting-row" data-search="restore import backup settings activity json">
+			<div class="btr-setting-text">
+				<span class="btr-setting-label">Restore</span>
+				<span class="btr-setting-desc btr-backup-import-text"
+					>Brings back settings and activity from a backup. Activity already here is kept</span
+				>
+			</div>
+			<div class="btr-activity-clear-controls">
+				<button type="button" class="btr-settings-button btr-backup-import-cancel" hidden>
+					Cancel
+				</button>
+				<button type="button" class="btr-settings-button btr-backup-import">Restore</button>
+			</div>
+			<input type="file" class="btr-backup-import-file" accept=".json,application/json" hidden />
+		</div>
+	</div>`
+
+/** Its button is wired up by the panel, which resets every setting on a confirmed click. */
+export const resetAllCard = () =>
+	html`<div class="btr-setting-card">
+		<div class="btr-setting-row" data-search="reset default all">
+			<div class="btr-setting-text">
+				<span class="btr-setting-label">Reset All Settings</span>
+				<span class="btr-setting-desc">Puts every setting back to its default</span>
+			</div>
+			<button
+				type="button"
+				id="btr-reset-settings"
+				class="btr-settings-button btr-settings-button-alert"
+			>
+				Reset
+			</button>
+		</div>
+	</div>`
 
 export const setupBackup = (modal: SettingsModalState) => {
 	const page: HTMLElement = modal.contentDivs.backup

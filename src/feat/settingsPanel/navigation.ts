@@ -264,6 +264,14 @@ export const sortable = (
 	})
 }
 
+export const navigationEditorRows = () => [
+	html`<p class="btr-exp-note">
+		These are the top bar and sidebar of the current page. Drag an item by its handle to move it, or click
+		the eye to hide it. New items that Roblox adds later stay next to the item before them.
+	</p>`,
+	html`<div class="btr-settings-nav-editor"></div>`,
+]
+
 export const addNavigationEditor = (modal: SettingsModalState) => {
 	const host = modal.settingsDiv.$find(".btr-settings-nav-editor")
 

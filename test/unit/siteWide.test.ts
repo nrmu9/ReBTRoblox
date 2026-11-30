@@ -1,13 +1,12 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { readFileSync } from "node:fs"
-import { resolve } from "node:path"
 import { storage, type StorageChanges } from "@/core/extensionStorage"
 import { emit, listen } from "@/core/btrEvents"
 import { eagerHookProblems } from "@/core/features/eager"
 import { EAGER_HOOKS } from "@/entries/inject/eagerHooks"
 import type { FeatureId } from "@/feat/features"
 import { SETTINGS_PAGES, type SettingsPageName } from "@/feat/settingsPanel/pageNames"
+import { planPanel } from "@/feat/settingsPanel/plan"
 import {
 	createWebpackHookFeature,
 	fixChatMessagesFeature,
@@ -109,10 +108,10 @@ test("btr events carry a checked detail; one a page script made up opens the gen
 })
 
 test("the settings page names are the panel's pages", () => {
-	const markup = readFileSync(resolve("src/feat/settingsPanel/markup.ts"), "utf8")
-	const names = [...markup.matchAll(/<page\b[^>]*?\sname="([^"]+)"/g)].map((match) => match[1])
-
-	assert.deepEqual(names, [...SETTINGS_PAGES])
+	assert.deepEqual(
+		planPanel().map((page) => page.name),
+		[...SETTINGS_PAGES],
+	)
 })
 
 test("site-wide eager hooks match EAGER_HOOKS", () => {

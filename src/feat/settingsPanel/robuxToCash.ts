@@ -4,6 +4,35 @@ import { parseCustomRate, RobuxToCash } from "@/feat/robuxToCash"
 import { SETTINGS } from "@/feat/settings"
 import type { SettingsModalState } from "@/feat/settingsPanel/state"
 
+export const robuxToCashRow = () =>
+	html`<div
+		class="btr-setting-row btr-setting-row-block"
+		data-search="robux cash currency conversion rate price money"
+	>
+		<div class="btr-setting-text">
+			<span class="btr-setting-label">Conversion Rate</span>
+			<span class="btr-setting-desc">Shows Robux prices in real money</span>
+		</div>
+		<button type="button" class="btr-setting-reset" path="general.robuxToUSDRate">Reset</button>
+		<div class="btr-setting-selects">
+			<span class="btr-select"
+				><select id="btr-robuxToCash-currency" aria-label="Currency"></select
+			></span>
+			<span class="btr-select"><select id="btr-robuxToCash-rate" aria-label="Rate"></select></span>
+		</div>
+		<label class="btr-robuxToCash-custom" hidden>
+			<input
+				id="btr-robuxToCash-custom"
+				class="btr-exp-input"
+				type="text"
+				inputmode="decimal"
+				spellcheck="false"
+				autocomplete="off"
+			/>
+			<span class="btr-robuxToCash-custom-unit"></span>
+		</label>
+	</div>`
+
 export const setupRobuxToCash = (modal: SettingsModalState) => {
 	const currencySelect = modal.settingsDiv.$req("#btr-robuxToCash-currency") as HTMLSelectElement
 	const rateSelect = modal.settingsDiv.$req("#btr-robuxToCash-rate") as HTMLSelectElement

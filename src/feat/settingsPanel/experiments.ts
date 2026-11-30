@@ -5,6 +5,25 @@ import { robloxExperiments } from "@/feat/robloxExperiments"
 import { discoverExperimentHints, getExperimentPage } from "@/feat/experimentHints"
 import type { SettingsModalState } from "@/feat/settingsPanel/state"
 
+export const experimentRows = () => [
+	html`<div class="btr-exp-toolbar">
+		<label class="btr-settings-search btr-exp-filter">
+			<span class="icon icon-regular-magnifying-glass" aria-hidden="true"></span>
+			<input type="search" placeholder="Filter experiments" spellcheck="false" autocomplete="off" />
+		</label>
+		<button type="button" id="btr-exp-edited" class="btr-settings-button" aria-pressed="false">
+			Edited only
+		</button>
+		<button type="button" id="btr-exp-reset" class="btr-settings-button">Reset all</button>
+	</div>`,
+	html`<p class="btr-exp-intro">
+		Some of these are only used by Roblox's apps, not the website. Those are greyed out because changing
+		them does nothing here. Most changes apply after you reload.
+	</p>`,
+	html`<p class="btr-exp-note"></p>`,
+	html`<div id="btr-settings-experiments"></div>`,
+]
+
 export const setupExperimentToolbar = (modal: SettingsModalState) => {
 	const filter = modal.settingsDiv.$req(".btr-exp-filter input") as HTMLInputElement
 

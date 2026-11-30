@@ -1,0 +1,17 @@
+import { defineSettings, toggle } from "@/feat/settings/declare"
+
+export const messageSettings = defineSettings("messages", {
+	enabled: toggle({ default: true, label: "Inbox features", panel: { page: "messages", master: true } }),
+	markAllAsRead: toggle({
+		default: true,
+		label: "Mark All as Read",
+		desc: "Adds a button to mark all messages as read",
+		panel: { page: "messages", order: 10 },
+	}),
+	pageJump: toggle({
+		default: true,
+		label: "Jump to Page",
+		desc: "Lets you type a page number to jump to it",
+		panel: { page: "messages", order: 20 },
+	}),
+})
