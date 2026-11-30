@@ -52,14 +52,14 @@ export const initBulkUnblock = (): void => {
 	let users: Map<string, BulkItem> | null = null
 
 	// Select sits on the right above the bar, as on the friends and communities lists.
-	const head = html`<div class="btr-unblock-bar flex flex-wrap items-center justify-end gap-small">
+	const head = html`<div class="btr-unblock-bar">
 		<span class="btr-unblock-error text-body-medium content-system-alert" hidden>
 			Couldn't load who you've blocked.
 			<button type="button" class="btr-privacy-retry content-link text-body-medium">Try again</button>
 		</span>
 	</div>`
 	const toggle = chip("Select")
-	head.append(toggle)
+	toggle.classList.add("btr-unblock-toggle")
 	const error = req(head, ".btr-unblock-error")
 	const { bar, page, none, go, update } = bulkBar("Unblock")
 
@@ -136,9 +136,6 @@ export const initBulkUnblock = (): void => {
 		setChipPressed(toggle, active)
 		setLabel(toggle, active ? "Done" : "Select")
 		bar.hidden = !active
-		// While picking, Done sits on the bar as it does on the other bulk tools.
-		head.hidden = active
-		;(active ? bar : head).append(toggle)
 
 		if (!active) {
 			selected.clear()
@@ -231,6 +228,10 @@ export const initBulkUnblock = (): void => {
 
 	watch(".blocked-list", (list) => {
 		list.before(head, bar)
+		// Select sits on the "Blocked users" heading, like the other bulk tools' headings.
+		const title = list.closest(".settings-container-v2")?.querySelector("h3.back-link")
+		title?.classList.add("btr-unblock-title")
+		;(title ?? head).append(toggle)
 		refresh()
 	})
 

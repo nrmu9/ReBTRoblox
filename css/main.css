@@ -2959,8 +2959,7 @@ a:hover .btr-qp,
 .btr-bulk-bar[hidden],
 .btr-groups-bar [hidden],
 .btr-pending-list[hidden],
-.btr-unblock-error[hidden],
-.btr-unblock-bar[hidden] {
+.btr-unblock-error[hidden] {
 	display: none !important;
 }
 
@@ -3111,33 +3110,57 @@ a:hover .btr-qp,
 	margin: 8px 0 12px;
 }
 
-.btr-unblock-bar:not([hidden]) + .btr-bulk-bar {
-	margin-top: 0;
+/* Only the load error lives here; Select is on the heading. */
+.btr-unblock-bar:not(:has(> :not([hidden]))) {
+	display: none;
+}
+
+.btr-unblock-title {
+	display: flex;
+	align-items: center;
+
+	.btr-unblock-toggle {
+		margin-left: auto;
+	}
 }
 
 .blocked-users-item.btr-unblock-selecting {
 	display: flex;
 	align-items: center;
 	gap: 12px;
+	min-height: 52px;
+	padding: 8px 12px;
+	margin-bottom: 4px;
+	border-radius: 12px;
+	box-sizing: border-box;
 	cursor: pointer;
-}
+	transition: background-color 0.1s;
 
-.blocked-users-item.btr-unblock-selecting .blocked-user-name {
-	flex: 1;
-}
+	&:hover {
+		background: var(--color-state-hover, color-mix(in srgb, currentColor 6%, transparent));
+	}
 
-.blocked-users-item.btr-unblock-selecting > .btr-bulk-check {
-	display: flex;
-	position: static;
-	flex-shrink: 0;
+	.blocked-user-name {
+		flex: 1;
+	}
+
+	/* The bar's button unblocks; a row click picks. */
+	.user-blocking-btn {
+		display: none;
+	}
+
+	> .btr-bulk-check {
+		display: flex;
+		position: static;
+		flex-shrink: 0;
+	}
 }
 
 .blocked-users-item > .btr-bulk-check {
 	display: none;
 }
 
-.btr-unblock-picked {
-	outline: 2px solid var(--color-system-emphasis, currentColor);
-	outline-offset: -2px;
-	background: color-mix(in srgb, currentColor 6%, transparent);
+.blocked-users-item.btr-unblock-selecting.btr-unblock-picked {
+	background: color-mix(in srgb, var(--color-system-emphasis, #335fff) 12%, transparent);
+	box-shadow: inset 0 0 0 2px var(--color-system-emphasis, #335fff);
 }
