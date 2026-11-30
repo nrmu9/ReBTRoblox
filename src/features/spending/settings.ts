@@ -13,6 +13,12 @@ export const transactionSettings = defineSettings("transactions", {
 		desc: "Shows the Robux you've spent over time, and on each creator and experience, on the transactions page. Click a month or year to see only that time, or View purchases to see what you bought",
 		panel: { page: "transactions", order: 20 },
 	}),
+	insights: toggle({
+		default: true,
+		label: "Robux Insights",
+		desc: "Adds an Insights tab beside Spending on the transactions page, with charts of your Robux balance over time, what you spent and got each month, your top experiences and items, and when you buy",
+		panel: { page: "transactions", order: 25 },
+	}),
 	totalEarned: toggle({
 		default: true,
 		label: "Total Earned",

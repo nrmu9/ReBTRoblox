@@ -438,3 +438,460 @@
 .btr-spending-lists[data-count="3"] {
 	grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
 }
+
+/* Insights tab */
+
+.btr-spending.btr-show-insights
+	> :is(.btr-spending-note, .btr-spending-chart, .btr-spending-caption, .btr-spending-lists),
+.btr-spending.btr-show-insights > .btr-spending-head > .btr-spending-controls,
+.btr-spending:not(.btr-show-insights) > .btr-spending-insights,
+.btr-spending:not(.btr-show-insights) > .btr-spending-head > .btr-spending-insights-controls {
+	display: none;
+}
+
+/* Series colours from the validated categorical palette, stepped for each theme. */
+.btr-insights {
+	--btr-series-1: #2a78d6;
+	--btr-series-2: #eb6834;
+	--btr-surface: #ffffff;
+	display: flex;
+	flex-direction: column;
+	gap: 28px;
+	margin-top: 12px;
+	padding: 0 5px;
+	transition: opacity 0.15s;
+}
+
+.dark-theme .btr-insights {
+	--btr-series-1: #3987e5;
+	--btr-series-2: #d95926;
+	--btr-surface: rgb(18, 18, 21);
+}
+
+.btr-insights-loading {
+	opacity: 0.5;
+}
+
+.btr-insights [data-color="first"] {
+	--btr-color: var(--btr-series-1);
+}
+
+.btr-insights [data-color="second"] {
+	--btr-color: var(--btr-series-2);
+}
+
+.btr-insights [data-color="context"] {
+	--btr-color: color-mix(in srgb, currentColor 40%, transparent);
+}
+
+.btr-insights-controls,
+.btr-insights-modes,
+.btr-insights-years {
+	display: flex;
+	align-items: center;
+}
+
+.btr-insights-controls {
+	gap: 16px;
+}
+
+.btr-insights-years[hidden] {
+	display: none;
+}
+
+.btr-insights-modes {
+	padding: 2px;
+	border-radius: 8px;
+	background: color-mix(in srgb, currentColor 8%, transparent);
+}
+
+.btr-insights-mode,
+.btr-insights-step,
+.btr-insights-toggle {
+	border: 0;
+	background: none;
+	color: inherit;
+	font: inherit;
+	cursor: pointer;
+}
+
+.btr-insights-mode {
+	padding: 5px 12px;
+	border-radius: 6px;
+	font-size: 14px;
+	font-weight: 500;
+}
+
+.btr-insights-mode[aria-pressed="true"] {
+	background: color-mix(in srgb, currentColor 14%, transparent);
+}
+
+.btr-insights-step {
+	display: flex;
+	padding: 6px;
+	border-radius: 8px;
+}
+
+.btr-insights-step:hover:not(:disabled) {
+	background: color-mix(in srgb, currentColor 8%, transparent);
+}
+
+.btr-insights-step:disabled {
+	cursor: default;
+	opacity: 0.35;
+}
+
+.btr-insights-year {
+	min-width: 44px;
+	text-align: center;
+	font-weight: 500;
+}
+
+.btr-insights-tiles {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+	gap: 12px;
+}
+
+.btr-insights-tile {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	min-width: 0;
+}
+
+.btr-insights-tile-value .icon-robux-16x16 {
+	transform: scale(1.25);
+	margin-right: 6px;
+}
+
+.btr-insights-tile-note {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.btr-insights-charts {
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	gap: 28px;
+}
+
+.btr-insights-section {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+}
+
+.btr-insights-section-head {
+	display: flex;
+	align-items: flex-start;
+	justify-content: space-between;
+	gap: 12px;
+}
+
+.btr-insights-section-text {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+}
+
+.btr-insights-toggle {
+	flex: none;
+	padding: 2px 0;
+	opacity: 0.7;
+}
+
+.btr-insights-toggle:hover {
+	opacity: 1;
+	text-decoration: underline;
+}
+
+.btr-chart {
+	display: block;
+	overflow: visible;
+	border-radius: 4px;
+}
+
+.btr-chart:focus,
+.btr-heat:focus {
+	outline: none;
+}
+
+.btr-chart:focus-visible,
+.btr-heat:focus-visible {
+	outline: 2px solid color-mix(in srgb, currentColor 50%, transparent);
+	outline-offset: 2px;
+}
+
+.btr-chart-label {
+	fill: currentColor;
+	font-size: 12px;
+	font-variant-numeric: tabular-nums;
+}
+
+.btr-chart-grid,
+.btr-chart-baseline,
+.btr-chart-cross {
+	stroke-width: 1px;
+	shape-rendering: crispEdges;
+}
+
+.btr-chart-grid {
+	stroke: color-mix(in srgb, currentColor 15%, transparent);
+}
+
+.btr-chart-baseline {
+	stroke: color-mix(in srgb, currentColor 40%, transparent);
+}
+
+.btr-chart-cross {
+	stroke: color-mix(in srgb, currentColor 50%, transparent);
+	pointer-events: none;
+}
+
+.btr-chart-band {
+	fill: color-mix(in srgb, currentColor 7%, transparent);
+	pointer-events: none;
+}
+
+.btr-chart-line {
+	fill: none;
+	stroke: var(--btr-color);
+	stroke-width: 2px;
+	stroke-linejoin: round;
+	stroke-linecap: round;
+}
+
+.btr-chart-area {
+	fill: var(--btr-color);
+	fill-opacity: 0.1;
+}
+
+.btr-chart-dot {
+	fill: var(--btr-color);
+	stroke: var(--btr-surface);
+	stroke-width: 2px;
+	pointer-events: none;
+}
+
+.btr-chart-bar {
+	fill: var(--btr-color);
+}
+
+.btr-chart-tip {
+	position: absolute;
+	z-index: 10;
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	min-width: 140px;
+	padding: 8px 12px;
+	border: 1px solid color-mix(in srgb, currentColor 15%, transparent);
+	border-radius: 8px;
+	background: var(--btr-surface);
+	box-shadow: 0 4px 16px rgb(0 0 0 / 0.18);
+	pointer-events: none;
+}
+
+.btr-chart-tip[hidden] {
+	display: none;
+}
+
+.btr-chart-tip-row {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	white-space: nowrap;
+}
+
+.btr-chart-key {
+	flex: none;
+	width: 12px;
+	height: 2px;
+	border-radius: 1px;
+	background: var(--btr-color);
+}
+
+.btr-chart-legend {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 16px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.btr-chart-legend li {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+}
+
+.btr-chart-swatch {
+	width: 10px;
+	height: 10px;
+	border-radius: 2px;
+	background: var(--btr-color);
+}
+
+.btr-chart-swatch[data-shape="line"] {
+	width: 14px;
+	height: 2px;
+	border-radius: 1px;
+}
+
+.btr-heat {
+	display: grid;
+	grid-template-columns: auto repeat(var(--btr-heat-columns), minmax(0, 1fr));
+	gap: 2px;
+	align-items: center;
+	border-radius: 4px;
+}
+
+.btr-heat-row {
+	padding-right: 8px;
+}
+
+.btr-heat-column {
+	overflow: visible;
+	white-space: nowrap;
+}
+
+.btr-heat-cell {
+	height: 20px;
+	border-radius: 3px;
+	background: color-mix(in srgb, currentColor 6%, transparent);
+}
+
+/* One hue, from the surface to full strength, so more reads as stronger in either theme. */
+.btr-heat-cell[data-step="1"] {
+	background: color-mix(in srgb, var(--btr-series-1) 28%, var(--btr-surface));
+}
+
+.btr-heat-cell[data-step="2"] {
+	background: color-mix(in srgb, var(--btr-series-1) 47%, var(--btr-surface));
+}
+
+.btr-heat-cell[data-step="3"] {
+	background: color-mix(in srgb, var(--btr-series-1) 65%, var(--btr-surface));
+}
+
+.btr-heat-cell[data-step="4"] {
+	background: color-mix(in srgb, var(--btr-series-1) 83%, var(--btr-surface));
+}
+
+.btr-heat-cell[data-step="5"] {
+	background: var(--btr-series-1);
+}
+
+.btr-heat-cell.btr-hover {
+	outline: 2px solid currentColor;
+	outline-offset: -1px;
+}
+
+.btr-heat-scale {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+}
+
+.btr-heat-steps {
+	display: flex;
+	gap: 2px;
+}
+
+.btr-heat-steps .btr-heat-cell {
+	width: 14px;
+	height: 14px;
+}
+
+.btr-insights-lists {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+	gap: 28px 40px;
+}
+
+.btr-insights-list {
+	min-width: 0;
+}
+
+.btr-rank {
+	margin: 8px 0 0;
+	padding: 0;
+	list-style: none;
+}
+
+.btr-rank-item {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto auto;
+	grid-template-areas:
+		"name note value"
+		"bar bar bar";
+	align-items: center;
+	gap: 4px 8px;
+	padding: 6px 0;
+}
+
+.btr-rank-item.btr-with-icon {
+	grid-template-columns: 36px minmax(0, 1fr) auto auto;
+	grid-template-areas:
+		"icon name note value"
+		"icon bar bar bar";
+	column-gap: 10px;
+}
+
+.btr-rank-icon {
+	grid-area: icon;
+}
+
+.btr-rank-name {
+	grid-area: name;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.btr-rank-note {
+	grid-area: note;
+	white-space: nowrap;
+}
+
+.btr-rank-value {
+	grid-area: value;
+	display: flex;
+	justify-content: flex-end;
+	min-width: 72px;
+}
+
+.btr-rank-track {
+	grid-area: bar;
+	height: 6px;
+	border-radius: 3px;
+	background: color-mix(in srgb, currentColor 7%, transparent);
+}
+
+.btr-rank-bar {
+	display: block;
+	height: 100%;
+	border-radius: 3px;
+	background: var(--btr-color);
+}
+
+.btr-insights-table {
+	margin: 0;
+}
+
+.btr-insights-table .amount {
+	text-align: right;
+	font-variant-numeric: tabular-nums;
+}
+
+.btr-insights-table .btr-spend-robux {
+	justify-content: flex-end;
+}
+
+.btr-insights-scroll {
+	overflow-x: auto;
+}

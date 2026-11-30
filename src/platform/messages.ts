@@ -143,6 +143,10 @@ export interface BackgroundMessages {
 		}
 		answer: SpendRecord[] | null
 	}
+	spendingInsights: {
+		data: { userId: number; range: import("@/features/spending/history").InsightsRange }
+		answer: import("@/features/spending/insightsSource").InsightsAnswer | null
+	}
 	spendingGame: {
 		data: { userId: number; universeId: number }
 		answer:

@@ -29,6 +29,7 @@ import {
 	salesText,
 	scanningText,
 } from "@/features/spending/ui"
+import * as ui from "@/features/spending/ui"
 import { on } from "@/dom/events"
 import { req, findAll, find } from "@/dom/query"
 
@@ -38,11 +39,14 @@ const SIDE_KEY = "spendingSide"
 
 type Mode = "month" | "year"
 export type Side = "spending" | "revenue"
-type ListKind = "creator" | RevenueList
+export type ListKind = "creator" | RevenueList
+type Tab = Side | "insights"
 
 interface State {
 	userId: number
 	side: Side
+	/** The Insights tab is showing rather than the side's. */
+	insights: boolean
 	mode: Mode
 	year: number
 	/** The month ("2025-03") or year ("2025") the lists are showing, or null for all time. */
@@ -171,6 +175,26 @@ const thumbnailOf = (entry: GroupTotal, list: ListKind): ThumbnailKind | null =>
 				: null
 			: "Game"
 
+/** Loads each entry's thumbnail into its image, which sits in its round or square holder. */
+const showIcons = (list: ListKind, images: ReadonlyArray<readonly [GroupTotal, HTMLImageElement]>) => {
+	const byKind = new Map<ThumbnailKind, Map<number, HTMLImageElement>>()
+
+	for (const [entry, image] of images) {
+		const kind = thumbnailOf(entry, list)
+		must(image.parentElement, "image holder").classList.toggle("btr-round", kind === "User")
+
+		if (kind) {
+			const forKind = byKind.get(kind) ?? new Map<number, HTMLImageElement>()
+			forKind.set(entry.id, image)
+			byKind.set(kind, forKind)
+		}
+	}
+
+	for (const [kind, forKind] of byKind) {
+		void loadThumbnails(kind, forKind)
+	}
+}
+
 const nameLink = (name: string, url: string | null, className: string) =>
 	url
 		? html`<a class="${className} text-link" href="${url}">${name}</a>`
@@ -272,7 +296,7 @@ const openRecords = async (state: State, entry: GroupTotal, list: ListKind) => {
 	dialog.body.replaceChildren(summary, listElement, more)
 }
 
-const sectionMarkup = (sides: readonly Side[]) => {
+const sectionMarkup = (sides: readonly Tab[]) => {
 	const root = html`<div class="btr-spending">
 		<div class="btr-spending-head">
 			<div class="btr-spending-tabs"></div>
@@ -291,6 +315,7 @@ const sectionMarkup = (sides: readonly Side[]) => {
 					</button>
 				</div>
 			</div>
+			<div class="btr-spending-insights-controls"></div>
 		</div>
 		<p class="btr-spending-note text-secondary" hidden></p>
 		<div class="btr-spending-chart" role="list"></div>
@@ -299,10 +324,11 @@ const sectionMarkup = (sides: readonly Side[]) => {
 			<button type="button" class="btn-link btr-spending-clear" hidden>Show all time</button>
 		</div>
 		<div class="btr-spending-lists"></div>
+		<div class="btr-spending-insights"></div>
 	</div>`
 
 	const tabs = req(root, ".btr-spending-tabs")
-	const titles: Record<Side, string> = { spending: "Spending", revenue: "Revenue" }
+	const titles: Record<Tab, string> = { spending: "Spending", revenue: "Revenue", insights: "Insights" }
 
 	if (sides.length > 1) {
 		tabs.setAttribute("role", "tablist")
@@ -360,7 +386,10 @@ const renderChart = (root: HTMLElement, state: State) => {
 	}
 
 	for (const tab of findAll<HTMLElement>(root, ".btr-spending-tab")) {
-		tab.setAttribute("aria-selected", String(tab.dataset["side"] === state.side))
+		tab.setAttribute(
+			"aria-selected",
+			String(tab.dataset["side"] === (state.insights ? "insights" : state.side)),
+		)
 	}
 
 	const years = req<HTMLElement>(root, ".btr-spending-years")
@@ -426,7 +455,7 @@ const listTable = (state: State, title: string, entries: GroupTotal[], list: Lis
 	}
 
 	const showMore = () => {
-		const images = new Map<ThumbnailKind, Map<number, HTMLImageElement>>()
+		const images: [GroupTotal, HTMLImageElement][] = []
 
 		for (const entry of entries.slice(shown, shown + LIST_STEP)) {
 			const row = html`<tr class="btr-spending-row">
@@ -445,16 +474,7 @@ const listTable = (state: State, title: string, entries: GroupTotal[], list: Lis
 				<td class="amount icon-robux-container"></td>
 			</tr>`
 
-			const image = req<HTMLImageElement>(row, ".btr-spending-icon img")
-			const kind = thumbnailOf(entry, list)
-			must(image.parentElement, "image holder").classList.toggle("btr-round", kind === "User")
-
-			if (kind) {
-				const forKind = images.get(kind) ?? new Map<number, HTMLImageElement>()
-				forKind.set(entry.id, image)
-				images.set(kind, forKind)
-			}
-
+			images.push([entry, req<HTMLImageElement>(row, ".btr-spending-icon img")])
 			req(row, ".btr-spending-name-line").append(
 				nameLink(entry.name, entryLink(entry, list), "btr-spending-link"),
 			)
@@ -471,9 +491,7 @@ const listTable = (state: State, title: string, entries: GroupTotal[], list: Lis
 		shown += LIST_STEP
 		more.hidden = shown >= entries.length
 
-		for (const [kind, forKind] of images) {
-			void loadThumbnails(kind, forKind)
-		}
+		showIcons(list, images)
 	}
 
 	on(more, "click", showMore)
@@ -532,11 +550,19 @@ const loadListData = async (state: State, from?: number, to?: number): Promise<L
 }
 
 /** Roblox redraws the summary when filters change; the breakdown keeps what was picked. */
-export const initSpendingBreakdown = (userId: number, sides: readonly Side[], signal: AbortSignal): void => {
-	const remembered = btrLocalStorage.getItem<Side>(SIDE_KEY)
+export const initSpendingBreakdown = (
+	userId: number,
+	sides: readonly Side[],
+	insights: boolean,
+	signal: AbortSignal,
+): void => {
+	const remembered = btrLocalStorage.getItem<Tab>(SIDE_KEY)
+	const tabs: Tab[] = [...sides, ...(insights ? (["insights"] as const) : [])]
+	const opened = remembered && tabs.includes(remembered) ? remembered : must(tabs[0], "tab")
 	const state: State = {
 		userId,
-		side: remembered && sides.includes(remembered) ? remembered : must(sides[0], "side"),
+		side: opened !== "insights" ? opened : (sides[0] ?? "spending"),
+		insights: opened === "insights",
 		mode: "month",
 		year: new Date().getFullYear(),
 		selected: null,
@@ -619,15 +645,57 @@ export const initSpendingBreakdown = (userId: number, sides: readonly Side[], si
 		}
 	}
 
-	const switchTo = (side: Side) => {
-		if (side === state.side || !root) {
+	// Its code loads the first time it's opened, and again for each new breakdown Roblox makes us draw.
+	let insightsShown: AbortController | null = null
+
+	const showInsights = () => {
+		if (!root) {
 			return
 		}
 
-		state.side = side
+		root.classList.toggle("btr-show-insights", state.insights)
+
+		if (!state.insights || insightsShown) {
+			return
+		}
+
+		const shown = new AbortController()
+		const section = root
+		insightsShown = shown
+		signal.addEventListener("abort", () => shown.abort(), { once: true })
+
+		void import("@/features/spending/insightsView").then((view) => {
+			if (!shown.signal.aborted) {
+				view.showInsights({
+					userId,
+					signal: shown.signal,
+					ui,
+					controls: req(section, ".btr-spending-insights-controls"),
+					holder: req(section, ".btr-spending-insights"),
+					showIcons,
+					linkOf: entryLink,
+				})
+			}
+		})
+	}
+
+	const switchTo = (tab: Tab) => {
+		if (!root) {
+			return
+		}
+
+		btrLocalStorage.setItem(SIDE_KEY, tab)
+		state.insights = tab === "insights"
+		showInsights()
+
+		if (tab === "insights" || tab === state.side) {
+			renderChart(root, state)
+			return
+		}
+
+		state.side = tab
 		state.selected = null
 		state.months = []
-		btrLocalStorage.setItem(SIDE_KEY, side)
 		renderChart(root, state)
 		req(root, ".btr-spending-lists").replaceChildren()
 		req(root, ".btr-spending-caption-text").replaceChildren()
@@ -641,11 +709,13 @@ export const initSpendingBreakdown = (userId: number, sides: readonly Side[], si
 			return
 		}
 
-		root = sectionMarkup(sides)
+		root = sectionMarkup(tabs)
 		holder.append(root)
+		insightsShown?.abort()
+		insightsShown = null
 
 		on(root, "click", ".btr-spending-tab", (ev: Event) => {
-			switchTo((ev.currentTarget as HTMLElement).dataset["side"] as Side)
+			switchTo((ev.currentTarget as HTMLElement).dataset["side"] as Tab)
 		})
 		on(root, "click", ".btr-spending-mode", (ev: Event) => {
 			const mode = (ev.currentTarget as HTMLElement).dataset["mode"] as Mode
@@ -665,10 +735,17 @@ export const initSpendingBreakdown = (userId: number, sides: readonly Side[], si
 
 		renderNote()
 		renderChart(root, state)
-		void loadLists()
+		showInsights()
+
+		if (sides.length) {
+			void loadLists()
+		}
 	}
 
 	watch("#transactions-web-app .summary table.summary", attach, { signal })
-	void load()
-	onScanChange(userId, () => void load(), signal)
+
+	if (sides.length) {
+		void load()
+		onScanChange(userId, () => void load(), signal)
+	}
 }

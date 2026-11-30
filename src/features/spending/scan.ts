@@ -40,12 +40,21 @@ import {
 } from "@/features/spending/store"
 import { SETTINGS } from "@/platform/settings"
 import { isRecord, type Page } from "@/api/check"
+import { insightsFor } from "@/features/spending/insightsSource"
 
 // Runs in the background, so it goes on with no Roblox tab open and only once at a time.
 
-const SPENDING_SETTINGS = ["transactions.totalSpent", "transactions.spendingBreakdown"] as const
+const SPENDING_SETTINGS = [
+	"transactions.totalSpent",
+	"transactions.spendingBreakdown",
+	"transactions.insights",
+] as const
 // Pending Robux alone reads only the newest sales, in earnings.ts.
-const EARNING_SETTINGS = ["transactions.totalEarned", "transactions.revenueBreakdown"] as const
+const EARNING_SETTINGS = [
+	"transactions.totalEarned",
+	"transactions.revenueBreakdown",
+	"transactions.insights",
+] as const
 
 const PAGE_SIZE = 100
 // Paging fast would hit Roblox's rate limits for the whole extension.
@@ -460,6 +469,20 @@ if (IS_BACKGROUND_PAGE) {
 						.filter((record) => isFrom(record, creator, universeId))
 						.toReversed(),
 				),
+				respond,
+			)
+		},
+		spendingInsights({ userId, range }, respond) {
+			answer(
+				getScanStatus(userId).then(async (status) => {
+					const spending = isSpendingEnabled()
+					const earnings = isEarningEnabled()
+					const kinds = [
+						...(spending ? SPEND_KINDS : []),
+						...(earnings ? ((await earnKindsOf(userId)) ?? []) : []),
+					]
+					return insightsFor(userId, range, { spending, earnings, kinds, status })
+				}),
 				respond,
 			)
 		},

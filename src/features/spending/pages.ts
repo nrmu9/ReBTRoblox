@@ -25,16 +25,20 @@ export const spendingRefreshFeature = defineFeature({
 			return
 		}
 
+		const insights = ctx.settings.get("transactions.insights")
+
 		if (
 			ctx.settings.get("transactions.totalSpent") ||
-			ctx.settings.get("transactions.spendingBreakdown")
+			ctx.settings.get("transactions.spendingBreakdown") ||
+			insights
 		) {
 			backgroundScript.send("spendingRefresh", userId)
 		}
 
 		if (
 			ctx.settings.get("transactions.totalEarned") ||
-			ctx.settings.get("transactions.revenueBreakdown")
+			ctx.settings.get("transactions.revenueBreakdown") ||
+			insights
 		) {
 			backgroundScript.send("earningsRefresh", userId)
 		}
@@ -69,7 +73,7 @@ export const totalEarnedFeature = defineFeature({
 	},
 })
 
-/** Spending and Revenue share one table with a tab each, so either setting starts it. */
+/** Spending, Revenue and Insights share one table with a tab each, so any of their settings starts it. */
 export const spendingBreakdownFeature = defineFeature({
 	id: "spendingBreakdown",
 	pages: "money",
@@ -79,14 +83,16 @@ export const spendingBreakdownFeature = defineFeature({
 			...(ctx.settings.get("transactions.revenueBreakdown") ? (["revenue"] as const) : []),
 		]
 
-		if (!sides.length) {
+		const insights = ctx.settings.get("transactions.insights")
+
+		if (!sides.length && !insights) {
 			return
 		}
 
 		const userId = await signedIn(ctx)
 
 		if (userId !== null) {
-			initSpendingBreakdown(userId, sides, ctx.signal)
+			initSpendingBreakdown(userId, sides, insights, ctx.signal)
 		}
 	},
 })
