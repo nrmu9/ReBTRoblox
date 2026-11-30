@@ -1,3 +1,6 @@
+import { defineFeature } from "@/core/features/define"
+import { isId } from "@/core/pageInput"
+import { routePlaceId } from "@/feat/game/dom"
 import { watch } from "@/core/watch"
 import { html } from "@/core/html"
 import { chunks } from "@/rbx/requests"
@@ -46,3 +49,17 @@ export const addPlaceVersion = async (placeId: number, signal: AbortSignal) => {
 		{ signal },
 	)
 }
+
+export const placeVersionFeature = defineFeature({
+	id: "placeVersion",
+	settings: ["gamedetails.enabled", "gamedetails.placeVersion"],
+	pages: "gamedetails",
+	live: false,
+	async run(ctx) {
+		const placeId = routePlaceId(ctx)
+
+		if (isId(placeId)) {
+			await addPlaceVersion(placeId, ctx.signal)
+		}
+	},
+})

@@ -1,3 +1,5 @@
+import { defineFeature } from "@/core/features/define"
+import { gameUniverseId } from "@/feat/game/dom"
 import { watch } from "@/core/watch"
 import { html } from "@/core/html"
 import { delay, formatNumber, getJson } from "@/core/util"
@@ -224,3 +226,17 @@ export const addGameEvents = async (universeId: number, signal: AbortSignal) => 
 		placePast(pastSection(past, signal), signal)
 	}
 }
+
+export const gameEventsFeature = defineFeature({
+	id: "gameEvents",
+	settings: ["gamedetails.enabled", "gamedetails.gameEvents"],
+	pages: "gamedetails",
+	live: false,
+	async run(ctx) {
+		const universeId = await gameUniverseId(ctx)
+
+		if (universeId) {
+			await addGameEvents(universeId, ctx.signal)
+		}
+	},
+})

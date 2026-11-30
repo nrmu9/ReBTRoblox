@@ -1,4 +1,4 @@
-import { watch } from "@/core/watch"
+import { defineFeature } from "@/core/features/define"
 import { STATE_LAYER } from "@/ui/stateLayer"
 import { html } from "@/core/html"
 import { SETTINGS } from "@/feat/settings"
@@ -83,32 +83,34 @@ const showPin = (row: HTMLElement, pins: Set<string>) => {
 	}
 }
 
-export const initPrivateServers = (signal: AbortSignal) => {
-	const grid = !!SETTINGS.get("gamedetails.privateServerGrid")
-	const pin = !!SETTINGS.get("gamedetails.pinPrivateServers")
+export const privateServerListFeature = defineFeature({
+	id: "privateServerList",
+	settings: ["gamedetails.enabled", "gamedetails.serverList"],
+	pages: "gamedetails",
+	live: false,
+	run(ctx) {
+		const grid = !!ctx.settings.get("gamedetails.privateServerGrid")
+		const pin = !!ctx.settings.get("gamedetails.pinPrivateServers")
 
-	if (!SETTINGS.get("gamedetails.serverList") || !(grid || pin)) {
-		return
-	}
+		if (!(grid || pin)) {
+			return
+		}
 
-	const rows = new Set<HTMLElement>()
+		const rows = new Set<HTMLElement>()
 
-	const showAll = () => {
-		const pins = readPins()
+		const showAll = () => {
+			const pins = readPins()
 
-		for (const row of rows) {
-			if (row.isConnected) {
-				showPin(row, pins)
-			} else {
-				rows.delete(row)
+			for (const row of rows) {
+				if (row.isConnected) {
+					showPin(row, pins)
+				} else {
+					rows.delete(row)
+				}
 			}
 		}
-	}
 
-	watch(
-		ROW,
-		(element) => {
-			const row = element as HTMLElement
+		ctx.watch<HTMLElement>(ROW, (row) => {
 			const list = row.parentElement
 
 			if (list) {
@@ -123,12 +125,10 @@ export const initPrivateServers = (signal: AbortSignal) => {
 			row.querySelector("button")?.parentElement?.parentElement?.prepend(pinButton(row))
 			rows.add(row)
 			showPin(row, readPins())
-		},
-		{ signal },
-	)
+		})
 
-	if (pin) {
-		const stop = SETTINGS.onChange(PINS, showAll)
-		signal.addEventListener("abort", stop, { once: true })
-	}
-}
+		if (pin) {
+			ctx.onSettingChange(PINS, showAll)
+		}
+	},
+})

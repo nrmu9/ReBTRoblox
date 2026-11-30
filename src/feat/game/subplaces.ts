@@ -1,3 +1,5 @@
+import { defineFeature } from "@/core/features/define"
+import { gameUniverseId } from "@/feat/game/dom"
 import { dateSince } from "@/core/date"
 import { watch } from "@/core/watch"
 import { html } from "@/core/html"
@@ -225,3 +227,17 @@ export const addSubplaces = async (universeId: number, withSort: boolean, signal
 		{ signal, once: true },
 	)
 }
+
+export const subplacesFeature = defineFeature({
+	id: "subplaces",
+	settings: ["gamedetails.enabled", "gamedetails.subplaces"],
+	pages: "gamedetails",
+	live: false,
+	async run(ctx) {
+		const universeId = await gameUniverseId(ctx)
+
+		if (universeId) {
+			await addSubplaces(universeId, !!ctx.settings.get("gamedetails.subplacesSort"), ctx.signal)
+		}
+	},
+})

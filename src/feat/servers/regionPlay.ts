@@ -1,3 +1,7 @@
+import { defineFeature } from "@/core/features/define"
+import { isId } from "@/core/pageInput"
+import { routePlaceId } from "@/feat/game/dom"
+import { loggedInUserPromise } from "@/pages/common"
 import { watch } from "@/core/watch"
 import { html } from "@/core/html"
 import { injectScript } from "@/core/messaging"
@@ -314,3 +318,17 @@ export const initRegionPlay = (placeId: number, signal: AbortSignal) => {
 		{ signal },
 	)
 }
+
+export const regionPlayFeature = defineFeature({
+	id: "regionPlay",
+	settings: ["gamedetails.enabled", "gamedetails.regionPlay"],
+	pages: "gamedetails",
+	live: false,
+	async run(ctx) {
+		const placeId = routePlaceId(ctx)
+
+		if (isId(placeId) && (await loggedInUserPromise) > 0) {
+			initRegionPlay(placeId, ctx.signal)
+		}
+	},
+})

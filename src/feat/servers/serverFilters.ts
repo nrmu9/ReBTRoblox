@@ -1,3 +1,6 @@
+import { defineFeature } from "@/core/features/define"
+import { isId } from "@/core/pageInput"
+import { routePlaceId } from "@/feat/game/dom"
 import { observe, watch } from "@/core/watch"
 import { html } from "@/core/html"
 import type { ServerJoinInfo } from "@/core/messages"
@@ -217,3 +220,34 @@ export const initServerFilters = (placeId: number, wanted: FilterOptions, signal
 		{ signal },
 	)
 }
+
+const REGION_CHOICES = ["region", "both", "combined"]
+
+export const serverFiltersFeature = defineFeature({
+	id: "serverFilters",
+	settings: "gamedetails.enabled",
+	pages: "gamedetails",
+	live: false,
+	run(ctx) {
+		const placeId = routePlaceId(ctx)
+		const get = ctx.settings.get
+		const cards = !!get("gamedetails.serverList")
+		const filters = !!get("gamedetails.serverFilters")
+
+		if (!isId(placeId)) {
+			return
+		}
+
+		initServerFilters(
+			placeId,
+			{
+				region:
+					!!get("gamedetails.serverTools") &&
+					REGION_CHOICES.includes(get("gamedetails.showServerRegion")),
+				uptime: filters && cards && !!get("gamedetails.serverUptime"),
+				version: filters && cards && !!get("gamedetails.serverVersion"),
+			},
+			ctx.signal,
+		)
+	},
+})

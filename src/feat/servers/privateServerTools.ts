@@ -1,3 +1,4 @@
+import { defineFeature } from "@/core/features/define"
 import { watch } from "@/core/watch"
 import { html } from "@/core/html"
 import { injectScript } from "@/core/messaging"
@@ -180,3 +181,20 @@ export const allowFriendsOnNewServers = () => {
 		)
 	})
 }
+
+export const privateServerToolsFeature = defineFeature({
+	id: "privateServerTools",
+	settings: ["gamedetails.enabled", "gamedetails.privateServerTools"],
+	pages: "gamedetails",
+	live: false,
+	run: (ctx) => initPrivateServerTools(ctx.signal),
+})
+
+export const autoFriendsAllowedFeature = defineFeature({
+	id: "autoFriendsAllowed",
+	settings: ["gamedetails.enabled", "gamedetails.autoFriendsAllowed"],
+	pages: "gamedetails",
+	// Its listener stays for the rest of the document.
+	live: false,
+	run: () => allowFriendsOnNewServers(),
+})

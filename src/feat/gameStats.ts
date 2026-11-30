@@ -1,5 +1,8 @@
 import { api, orNull } from "@/api"
 import { games as gameCache } from "@/api/cache"
+import { defineFeature } from "@/core/features/define"
+import { waitFor } from "@/core/watch"
+import { gameUniverseId, routePlaceId } from "@/feat/game/dom"
 import { html } from "@/core/html"
 import { injectScript } from "@/core/messaging"
 import { getPresenceHistory } from "@/feat/activity/presence"
@@ -89,7 +92,7 @@ class LiveCount {
 	}
 }
 
-export const startLiveStats = (universeId: number, exact: boolean) => {
+const startLiveStats = (universeId: number, exact: boolean, signal: AbortSignal) => {
 	const format = (value: number) => (exact ? formatNumber(value) : compact(value))
 	const vote = (id: string) =>
 		new LiveCount(
@@ -182,12 +185,17 @@ export const startLiveStats = (universeId: number, exact: boolean) => {
 		}
 	}
 
-	document.addEventListener("visibilitychange", () => {
-		if (document.visibilityState === "visible") {
-			void refresh()
-		}
-		run()
-	})
+	document.addEventListener(
+		"visibilitychange",
+		() => {
+			if (document.visibilityState === "visible") {
+				void refresh()
+			}
+			run()
+		},
+		{ signal },
+	)
+	signal.addEventListener("abort", () => clearInterval(timer), { once: true })
 
 	void refresh()
 	run()
@@ -216,7 +224,7 @@ const sessionsIn = async (placeId: number) => {
 
 const when = (at: number) => new Date(at).$format(`MMM D, ${clockFormat()}`)
 
-export const addPlaytime = async (placeId: number) => {
+const addPlaytime = async (placeId: number, signal: AbortSignal) => {
 	const sessions = await sessionsIn(placeId)
 	const total = sessions.reduce((sum, session) => sum + session.end - session.from, 0)
 
@@ -232,14 +240,14 @@ export const addPlaytime = async (placeId: number) => {
 
 	stat.title = `${sessions.length === 1 ? "1 session" : `${sessions.length} sessions`}, last on ${when(last.from)}`
 
-	document.$watch(".game-stat-container", (list: HTMLElement) => {
-		if (!list.$find(".btr-playtime")) {
+	void waitFor(".game-stat-container", { signal }).then((list) => {
+		if (list && !list.querySelector(".btr-playtime")) {
 			list.append(stat)
 		}
 	})
 }
 
-export const addRecentServers = async (placeId: number) => {
+const addRecentServers = async (placeId: number, signal: AbortSignal) => {
 	const sessions = await sessionsIn(placeId)
 	const servers = new Map<string, { from: number; time: number }>()
 
@@ -321,9 +329,39 @@ export const addRecentServers = async (placeId: number) => {
 		list.append(card)
 	}
 
-	document.$watch("#rbx-friends-running-games", (friends: HTMLElement) => {
-		if (!document.querySelector(".btr-recent-servers")) {
+	void waitFor("#rbx-friends-running-games", { signal }).then((friends) => {
+		if (friends && !document.querySelector(".btr-recent-servers")) {
 			friends.before(section)
 		}
 	})
 }
+
+export const liveStatsFeature = defineFeature({
+	id: "liveStats",
+	settings: "gamedetails.liveStats",
+	pages: "gamedetails",
+	live: false,
+	async run(ctx) {
+		const universeId = await gameUniverseId(ctx)
+
+		if (universeId && !ctx.signal.aborted) {
+			startLiveStats(universeId, ctx.settings.get("gamedetails.exactCounts"), ctx.signal)
+		}
+	},
+})
+
+export const yourPlaytimeFeature = defineFeature({
+	id: "yourPlaytime",
+	settings: ["gamedetails.yourPlaytime", "profile.lastSeen"],
+	pages: "gamedetails",
+	live: false,
+	run: (ctx) => addPlaytime(routePlaceId(ctx), ctx.signal),
+})
+
+export const recentServersFeature = defineFeature({
+	id: "recentServers",
+	settings: ["gamedetails.yourPlaytime", "profile.lastSeen"],
+	pages: "gamedetails",
+	live: false,
+	run: (ctx) => addRecentServers(routePlaceId(ctx), ctx.signal),
+})

@@ -1,3 +1,4 @@
+import { defineFeature } from "@/core/features/define"
 import { watch } from "@/core/watch"
 import { html } from "@/core/html"
 import { isId } from "@/core/pageInput"
@@ -388,3 +389,11 @@ export const initBadgeSort = (signal: AbortSignal): void => {
 		{ signal, once: true },
 	)
 }
+
+export const badgeSortFeature = defineFeature({
+	id: "badgeSort",
+	settings: ["gamedetails.enabled", "gamedetails.badgeSort"],
+	pages: "gamedetails",
+	live: false,
+	run: (ctx) => initBadgeSort(ctx.signal),
+})

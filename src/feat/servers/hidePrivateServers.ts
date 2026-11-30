@@ -1,3 +1,4 @@
+import { defineFeature } from "@/core/features/define"
 import { observe, watch } from "@/core/watch"
 import { STATE_LAYER } from "@/ui/stateLayer"
 import { html } from "@/core/html"
@@ -160,3 +161,11 @@ export const initHidePrivateServers = (signal: AbortSignal) => {
 	const stop = SETTINGS.onChange(HIDDEN, schedule)
 	signal.addEventListener("abort", stop, { once: true })
 }
+
+export const hidePrivateServersFeature = defineFeature({
+	id: "hidePrivateServers",
+	settings: ["gamedetails.enabled", "gamedetails.hidePrivateServers"],
+	pages: "gamedetails",
+	live: false,
+	run: (ctx) => initHidePrivateServers(ctx.signal),
+})

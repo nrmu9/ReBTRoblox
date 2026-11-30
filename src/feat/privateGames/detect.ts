@@ -4,7 +4,7 @@ import { btrLocalStorage } from "@/core/storage"
 import { SETTINGS } from "@/feat/settings"
 import { gamePlaceId, privateGamePath } from "@/feat/privateGames/status"
 import { rememberPageStyles } from "@/feat/privateGames/styles"
-import { waitFor } from "@/core/watch"
+import { routePlaceId } from "@/feat/game/dom"
 
 // Roblox's error page has no place id, so the last game link clicked tells which game it was.
 
@@ -18,19 +18,22 @@ const goToPrivateGame = (placeId: number) => {
 	location.replace(privateGamePath(placeId, location.pathname) + location.hash)
 }
 
-export const watchUnavailableGame = (placeId: number, signal: AbortSignal) => {
-	if (!SETTINGS.get("gamedetails.privateGames")) {
-		return
-	}
+/** A game page Roblox says is unavailable goes to our private game page instead. */
+export const unavailableGameFeature = defineFeature({
+	id: "unavailableGame",
+	settings: "gamedetails.privateGames",
+	pages: "gamedetails",
+	async run(ctx) {
+		const placeId = routePlaceId(ctx)
+		const unavailable = await ctx.waitFor(UNAVAILABLE)
 
-	void waitFor(UNAVAILABLE, { signal }).then((unavailable) => {
 		if (unavailable && gamePlaceId(location.pathname) === placeId) {
 			// This page has every stylesheet a game page has, which ours reuses.
 			rememberPageStyles("game")
 			goToPrivateGame(placeId)
 		}
-	})
-}
+	},
+})
 
 // Not sessionStorage, as a middle click opens a new tab with a session of its own.
 const noteGameClick = (event: MouseEvent) => {

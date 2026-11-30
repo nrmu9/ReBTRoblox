@@ -1,4 +1,5 @@
-import { watch } from "@/core/watch"
+import { defineFeature } from "@/core/features/define"
+import { waitFor, watch } from "@/core/watch"
 import { html } from "@/core/html"
 import { query } from "@/core/query"
 import { formatNumber } from "@/core/util"
@@ -440,7 +441,7 @@ const buildPage = ({ place, game, creator, playability, votes, maturity }: PageD
 
 let renderedPlace: number | null = null
 
-export const renderPrivateGame = async (placeId: number) => {
+const renderPrivateGame = async (placeId: number, signal: AbortSignal) => {
 	if (renderedPlace === placeId) {
 		return
 	}
@@ -451,8 +452,8 @@ export const renderPrivateGame = async (placeId: number) => {
 		return
 	}
 
-	document.$watch("#content", (content: HTMLElement) => {
-		if (!content.$find(".btr-private-game-loading")) {
+	void waitFor("#content", { signal }).then((content) => {
+		if (content && !content.querySelector(".btr-private-game-loading")) {
 			content.prepend(html`<div class="spinner spinner-default btr-private-game-loading"></div>`)
 		}
 	})
@@ -485,14 +486,31 @@ export const renderPrivateGame = async (placeId: number) => {
 		`${location.pathname.replace(/(\/private-games\/\d+).*$/i, "$1")}/${formatUrlName(place.name)}${location.search}${location.hash}`,
 	)
 
-	document.$watch(ERROR_CONTENT, (error: HTMLElement) => {
-		query(".btr-private-game-loading")?.remove()
-		error.replaceWith(page)
+	const error = await waitFor(ERROR_CONTENT, { signal })
 
-		void getThumbnails(universeId, THUMBNAIL_COUNT).then((images) =>
-			carousel(page.$req(".game-details-carousel-container"), images, place.name),
-		)
-		void loadBadges(page.$req(".game-badges-list"), universeId)
-		tabs(page, universeId, place)
-	})
+	if (!error) {
+		return
+	}
+
+	query(".btr-private-game-loading")?.remove()
+	error.replaceWith(page)
+
+	void getThumbnails(universeId, THUMBNAIL_COUNT).then((images) =>
+		carousel(page.$req(".game-details-carousel-container"), images, place.name),
+	)
+	void loadBadges(page.$req(".game-badges-list"), universeId)
+	tabs(page, universeId, place)
 }
+
+/** Roblox's error page for a game it won't show becomes the game's page. */
+export const privateGameFeature = defineFeature({
+	id: "privateGame",
+	pages: "privategame",
+	async run(ctx) {
+		const placeId = Number.parseInt(ctx.params[0] ?? "", 10)
+
+		if (Number.isSafeInteger(placeId) && placeId > 0) {
+			await renderPrivateGame(placeId, ctx.signal)
+		}
+	},
+})

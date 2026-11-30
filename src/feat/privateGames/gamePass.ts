@@ -1,8 +1,8 @@
 import { thumbnails } from "@/api/cache"
 import { html } from "@/core/html"
-import { watch } from "@/core/watch"
+import { defineFeature } from "@/core/features/define"
+import { waitFor } from "@/core/watch"
 import { formatNumber, getJson } from "@/core/util"
-import { SETTINGS } from "@/feat/settings"
 import { formatUrlName, loggedInUserPromise } from "@/pages/common"
 import { RobloxApi } from "@/rbx/RobloxApi"
 import { getIcons } from "@/feat/privateGames/data"
@@ -196,7 +196,7 @@ const buildPage = (passId: number, pass: PassInfo, icon: string | null, owned: b
 
 let renderedPass: number | null = null
 
-const renderGamePass = async (passId: number) => {
+const renderGamePass = async (passId: number, signal: AbortSignal) => {
 	if (renderedPass === passId) {
 		return
 	}
@@ -225,17 +225,28 @@ const renderGamePass = async (passId: number) => {
 
 	document.title = `${pass.name} - Roblox`
 
-	document.$watch(ERROR_CONTENT, (error: HTMLElement) => error.replaceWith(page))
+	void waitFor(ERROR_CONTENT, { signal }).then((error) => error?.replaceWith(page))
 }
 
-export const watchItemPage = (category: string, itemId: number, signal: AbortSignal) => {
-	if (!SETTINGS.get("itemdetails.privateGamePasses")) {
-		return
-	}
+/** Not one of the item page features: it works with them off. */
+export const privateGamePassFeature = defineFeature({
+	id: "privateGamePass",
+	settings: "itemdetails.privateGamePasses",
+	pages: "itemdetails",
+	live: false,
+	run(ctx) {
+		const [category, itemId] = ctx.params
 
-	watch(ITEM_PAGE, () => rememberPageStyles("item"), { signal, once: true })
+		ctx.watch(ITEM_PAGE, () => rememberPageStyles("item"), { once: true })
 
-	if (category === "game-pass") {
-		watch(ERROR_CONTENT, () => void renderGamePass(itemId), { signal, once: true })
-	}
-}
+		if (category === "game-pass") {
+			ctx.watch(
+				ERROR_CONTENT,
+				() => void renderGamePass(Number.parseInt(itemId ?? "", 10), ctx.signal),
+				{
+					once: true,
+				},
+			)
+		}
+	},
+})

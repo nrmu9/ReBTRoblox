@@ -1,3 +1,5 @@
+import { defineFeature } from "@/core/features/define"
+import { gameUniverseId } from "@/feat/game/dom"
 import { observe, watch } from "@/core/watch"
 import { html } from "@/core/html"
 import { formatNumber } from "@/core/util"
@@ -221,3 +223,17 @@ export const addDevProducts = (universeId: number, signal: AbortSignal, withSale
 		{ signal, once: true },
 	)
 }
+
+export const devProductsFeature = defineFeature({
+	id: "devProducts",
+	settings: ["gamedetails.enabled", "gamedetails.devProducts"],
+	pages: "gamedetails",
+	live: false,
+	async run(ctx) {
+		const universeId = await gameUniverseId(ctx)
+
+		if (universeId) {
+			addDevProducts(universeId, ctx.signal, !!ctx.settings.get("gamedetails.storeSales"))
+		}
+	},
+})

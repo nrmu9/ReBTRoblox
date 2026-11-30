@@ -1,4 +1,7 @@
+import { defineFeature } from "@/core/features/define"
 import { watch } from "@/core/watch"
+import { gameUniverseId } from "@/feat/game/dom"
+import { loggedInUserPromise } from "@/pages/common"
 import { html } from "@/core/html"
 import { backgroundScript } from "@/core/messaging"
 import { formatNumber } from "@/core/util"
@@ -39,3 +42,18 @@ export const addGameSpent = async (
 		{ signal },
 	)
 }
+
+export const gameSpentFeature = defineFeature({
+	id: "gameSpent",
+	settings: "gamedetails.totalSpent",
+	pages: "gamedetails",
+	live: false,
+	async run(ctx) {
+		const universeId = await gameUniverseId(ctx)
+		const userId = await loggedInUserPromise
+
+		if (universeId && userId > 0 && !ctx.signal.aborted) {
+			await addGameSpent(userId, universeId, ctx.signal)
+		}
+	},
+})
