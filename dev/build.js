@@ -81,8 +81,8 @@ const TARGETS = {
 					strict_min_version: "142.0",
 				},
 			}
-			// MV2 has no host_permissions: hosts go in permissions.
-			manifest.permissions = [...shared.host_permissions, ...shared.permissions]
+			// MV2 has no host_permissions: hosts go in permissions. unlimitedStorage asks existing users again on update.
+			manifest.permissions = [...shared.host_permissions, "unlimitedStorage", ...shared.permissions]
 			manifest.web_accessible_resources = shared.web_accessible_resources
 		},
 	},
