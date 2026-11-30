@@ -7,6 +7,7 @@ import type { PresenceSegment } from "@/features/activity/presence"
 import type { InventoryIndex } from "@/features/itemFacts/parse"
 import type { NoteBook } from "@/features/profile/noteBook"
 import type { ScanStatus } from "@/features/spending/data"
+import type { HistoryBackup } from "@/features/spending/backup"
 
 export interface ActivityLevel {
 	level: number
@@ -54,6 +55,9 @@ export interface StorageValues {
 	presencePrunedAt: number
 	[key: `presence:${number}`]: PresenceSegment[]
 	[key: `avatarInventoryTimes.${number}`]: InventoryIndex
+	/** The transaction history's copy (src/features/spending/backup.ts), and when it was saved. */
+	[key: `spendingBackup:${number}`]: HistoryBackup
+	[key: `spendingBackupAt:${number}`]: number
 }
 
 export type StorageKey = keyof StorageValues

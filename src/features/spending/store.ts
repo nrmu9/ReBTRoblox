@@ -1,5 +1,7 @@
 import type { SpendKind, SpendRecord } from "@/features/spending/data"
 import type { EarnKind, Hold, PendingEntry } from "@/features/spending/earnData"
+import { storage } from "@/platform/extensionStorage"
+import { backupAtKey, backupKey, decodeBackup, encodeBackup } from "@/features/spending/backup"
 
 export type ScanKind = SpendKind | EarnKind
 
@@ -69,8 +71,92 @@ const committed = (tx: IDBTransaction): Promise<void> =>
 	})
 
 const scanKey = (userId: number, kind: ScanKind | "pending") => `${userId}:${kind}`
+const userScans = (userId: number) => IDBKeyRange.bound(`${userId}:`, `${userId}:￿`)
+
+/** Puts the backup back when the database has nothing for this user, as after the browser cleared it. */
+const restoreBackup = async (userId: number): Promise<void> => {
+	const db = await openDb()
+
+	if (await done(db.transaction("scans").objectStore("scans").count(userScans(userId)))) {
+		return
+	}
+
+	const key = backupKey(userId)
+	const backup = (await storage.get(key))[key]
+	const records = await decodeBackup(backup, userId)
+
+	if (!backup || !records) {
+		return
+	}
+
+	const tx = db.transaction(["transactions", "scans"], "readwrite")
+
+	for (const record of records) {
+		tx.objectStore("transactions").put(record)
+	}
+
+	for (const [kind, state] of Object.entries(backup.scans)) {
+		tx.objectStore("scans").put(state, scanKey(userId, kind as ScanKind))
+	}
+
+	await committed(tx)
+	cached = null
+}
+
+const restoring = new Map<number, Promise<void>>()
+
+// Once per user and background start; a failed restore leaves an ordinary first read.
+const restored = (userId: number): Promise<void> => {
+	let promise = restoring.get(userId)
+
+	if (!promise) {
+		promise = restoreBackup(userId).catch((error: unknown) =>
+			console.warn("[btr] history restore failed", error),
+		)
+		restoring.set(userId, promise)
+	}
+
+	return promise
+}
+
+/** Saves the copy; the caller decides how often, as it rereads and packs the whole history. */
+export const saveBackup = async (userId: number): Promise<void> => {
+	await restored(userId)
+	const db = await openDb()
+	const store = db.transaction("scans").objectStore("scans")
+	const [keys, states] = await Promise.all([
+		done(store.getAllKeys(userScans(userId))),
+		done<ScanState[]>(store.getAll(userScans(userId))),
+	])
+	const scans: Partial<Record<ScanKind, ScanState>> = {}
+
+	keys.forEach((key, i) => {
+		const kind = String(key).slice(String(userId).length + 1)
+
+		if (kind !== "pending" && states[i]) {
+			scans[kind as ScanKind] = states[i]
+		}
+	})
+
+	const records = await getRecords(userId)
+	const now = Date.now()
+
+	if (!records.length) {
+		await storage.set(backupAtKey(userId), now)
+		return
+	}
+
+	await storage.set(backupKey(userId), await encodeBackup(records, scans, now))
+	await storage.set(backupAtKey(userId), now)
+}
+
+export const backupSavedAt = async (userId: number): Promise<number> => {
+	const key = backupAtKey(userId)
+	return (await storage.get(key))[key] ?? 0
+}
 
 export const getScanState = async (userId: number, kind: ScanKind): Promise<ScanState> => {
+	await restored(userId)
 	const db = await openDb()
 	const state = await done<ScanState | undefined>(
 		db.transaction("scans").objectStore("scans").get(scanKey(userId, kind)),
@@ -134,7 +220,7 @@ export const putRecords = async (records: readonly SpendRecord[]): Promise<numbe
 /** Oldest first. */
 export const getRecords = (userId: number): Promise<SpendRecord[]> => {
 	if (cached?.userId !== userId) {
-		const records = openDb().then((db) =>
+		const records = Promise.all([openDb(), restored(userId)]).then(([db]) =>
 			done<SpendRecord[]>(
 				db
 					.transaction("transactions")

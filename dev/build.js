@@ -95,7 +95,13 @@ const TARGETS = {
 			manifest.incognito = "split"
 			manifest.action = { default_title: shared.action_title, default_icon: shared.icons }
 			// DNR: see src/platform/netRules.ts. Alarms: Chrome stops an idle service worker's timers.
-			manifest.permissions = ["declarativeNetRequestWithHostAccess", "alarms", ...shared.permissions]
+			// unlimitedStorage: the transaction history and its backup outgrow 10 MB, and it shows no warning.
+			manifest.permissions = [
+				"declarativeNetRequestWithHostAccess",
+				"alarms",
+				"unlimitedStorage",
+				...shared.permissions,
+			]
 			manifest.host_permissions = shared.host_permissions
 			// Chrome resolves dynamic imports only for web accessible resources.
 			manifest.web_accessible_resources = [

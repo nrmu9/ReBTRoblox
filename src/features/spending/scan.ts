@@ -29,9 +29,11 @@ import {
 	type EarnKind,
 } from "@/features/spending/earnData"
 import {
+	backupSavedAt,
 	getRecords,
 	getScanState,
 	putRecords,
+	saveBackup,
 	setScanState,
 	type ScanKind,
 	type ScanState,
@@ -227,6 +229,10 @@ const scanKind = async (userId: number, kind: ScanKind): Promise<void> => {
 			.map((raw) => parseOf(raw, kind, userId))
 			.filter((record): record is SpendRecord => !!record)
 		const known = await putRecords(records)
+
+		if (known < records.length) {
+			unsaved.add(userId)
+		}
 		const more = !!page.next && !(catchingUp && known > 0)
 
 		if (page.next && more) {
@@ -249,6 +255,25 @@ const scanKind = async (userId: number, kind: ScanKind): Promise<void> => {
 }
 
 const SIGNED_OUT_WAIT = 10 * 60e3
+const BACKUP_EVERY = 10 * 60e3
+
+// Users whose new transactions aren't in the backup yet.
+const unsaved = new Set<number>()
+
+const backUp = async (userId: number) => {
+	const savedAt = await backupSavedAt(userId)
+
+	// No backup yet covers updating from a version without them.
+	if (savedAt && (!unsaved.has(userId) || Date.now() - savedAt < BACKUP_EVERY)) {
+		return
+	}
+
+	unsaved.delete(userId)
+	await saveBackup(userId).catch((error: unknown) => {
+		unsaved.add(userId)
+		console.warn("[btr] history backup failed", error)
+	})
+}
 
 let lastUserId: number | null = null
 let signedOutAt = 0
@@ -315,6 +340,7 @@ const scanAll = async () => {
 	} finally {
 		scanningUser = null
 		await announce(userId)
+		await backUp(userId)
 	}
 }
 
