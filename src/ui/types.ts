@@ -14,12 +14,18 @@ export type IconName =
 	| "circle-x"
 	| "clock"
 	| "controller"
+	| "globe-simplified"
 	| "magnifying-glass"
+	| "person"
 	| "play-large"
 	| "robux"
 	| "roblox-plus"
+	| "shield-check"
+	| "tag"
 	| "three-dots-horizontal"
 	| "triangle-exclamation"
+	| "two-people"
+	| "verified-check"
 	| "x"
 
 export type Icon = `${"regular" | "filled"}-${IconName}`
