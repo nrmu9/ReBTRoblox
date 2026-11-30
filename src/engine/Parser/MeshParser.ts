@@ -1,6 +1,7 @@
 import { assert, assertWarn, bufferToString, must } from "@/util"
 import { ByteReader } from "@/engine/Parser/ByteReader"
 import { DracoBitstream } from "@/engine/Parser/DracoBitstream"
+import { parseFacs, type FacsData } from "@/engine/Parser/FacsParser"
 
 export interface MeshBone {
 	name?: string
@@ -21,6 +22,8 @@ export interface Mesh {
 	skinIndices?: Uint16Array
 	skinWeights?: Float32Array
 	bones?: MeshBone[]
+	/** A dynamic head's face rig. */
+	facs?: FacsData
 
 	/** Highest detail level, extracted lazily by the avatar when lods allow. */
 	firstLod?: Mesh
@@ -35,6 +38,15 @@ const remapBones = (
 ) => {
 	for (let i = vertsBegin * 4; i < vertsEnd * 4; i++) {
 		skinIndices[i] = boneIndices[skinIndices[i] ?? 0] ?? 0
+	}
+}
+
+/** A face rig that fails to read leaves the head in its neutral pose. */
+const readFacs = (mesh: Mesh, data: Uint8Array) => {
+	try {
+		mesh.facs = parseFacs(data)
+	} catch (err) {
+		console.warn("[RBXMeshParser] Bad FACS data", err)
 	}
 }
 
@@ -117,6 +129,7 @@ export const RBXMeshParser = {
 		let faceSize = 12
 		let lodSize = 4
 		let nameTableSize = 0
+		let facsDataFormat = 0
 		let facsDataSize = 0
 
 		let lodCount = 0
@@ -169,7 +182,7 @@ export const RBXMeshParser = {
 			nameTableSize = reader.UInt32LE()
 			subsetCount = reader.UInt16LE()
 			reader.Jump(2) // byte numHighQualityLODs, unused;
-			reader.Jump(4) // uint32 facsDataFormat;
+			facsDataFormat = reader.UInt32LE()
 			facsDataSize = reader.UInt32LE()
 
 			vertexSize = 40
@@ -338,7 +351,11 @@ export const RBXMeshParser = {
 		}
 
 		if (facsDataSize > 0) {
-			reader.Jump(facsDataSize)
+			const facsData = reader.Array(facsDataSize)
+
+			if (facsDataFormat === 1) {
+				readFacs(mesh, facsData)
+			}
 		}
 
 		return mesh
@@ -588,7 +605,13 @@ export const RBXMeshParser = {
 					break
 				}
 				case "FACS\0\0\0\0": {
-					// face stuff not supported
+					const chunk = new ByteReader(chunkData)
+
+					if (chunkVersion === 1) {
+						readFacs(mesh, chunk.Array(chunk.UInt32LE()))
+					} else {
+						console.warn(`[RBXMeshParser] Unknown FACS version ${chunkVersion}`)
+					}
 					break
 				}
 				case "HSRAVIS\0": {

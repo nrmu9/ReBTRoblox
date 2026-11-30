@@ -222,6 +222,10 @@ export const initPreview = async (assetId: number, assetTypeId: number | null, i
 					}
 				}
 			}
+		} else if (assetTypeId === AssetType.MoodAnimation) {
+			// Only from bundles: a dynamic head's bundle brings the mood it shows with.
+			const preview = await loadPreview()
+			preview.avatar.face.setMood("preview", assetId)
 		} else if (assetTypeId !== null && WearableAssetTypeIds.includes(assetTypeId)) {
 			const preview = await loadPreview()
 

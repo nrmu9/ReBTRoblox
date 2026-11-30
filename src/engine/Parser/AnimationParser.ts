@@ -35,6 +35,14 @@ export interface CurveKeyframes {
 	rotationOrder?: string | undefined
 }
 
+/** A FaceControls NumberPose. */
+export interface FaceKeyframe {
+	time: number
+	value: number
+	easingdir: number | undefined
+	easingstyle: number | undefined
+}
+
 interface ClipBase {
 	priority: number
 	loop: boolean
@@ -46,12 +54,14 @@ export interface PoseClip extends ClipBase {
 	isCurveAnimation?: false
 	authoredHipHeight: number | null
 	keyframes: Record<string, PoseKeyframe[]>
+	faceControls?: Record<string, FaceKeyframe[]>
 }
 
 /** A CurveAnimation: position and rotation curves by "Parent.Part". */
 export interface CurveClip extends ClipBase {
 	isCurveAnimation: true
 	keyframes: Record<string, CurveKeyframes>
+	faceControls?: Record<string, CurveKey[]>
 }
 
 export type AnimationClip = PoseClip | CurveClip
@@ -135,6 +145,10 @@ export const RBXAnimationParser = {
 				keyframes.sort((a, b) => a.time - b.time)
 			}
 
+			for (const keyframes of Object.values(result.faceControls ?? {})) {
+				keyframes.sort((a, b) => a.time - b.time)
+			}
+
 			return result
 		}
 
@@ -151,10 +165,52 @@ export const RBXAnimationParser = {
 		throw new TypeError(`Invalid instance of class '${sequence.ClassName}' passed to parseAnimation`)
 	},
 
+	/** A FloatCurve's keys, which also stretch the clip to its last one. */
+	readCurveKeys(result: ClipBase, valuesAndTimes: unknown): CurveKey[] {
+		const reader = new ByteReader(stringToBuffer(String(valuesAndTimes)))
+		const curves: CurveKey[] = []
+
+		reader.Jump(4)
+		const valueCount = reader.UInt32LE()
+
+		for (let i = 0; i < valueCount; i++) {
+			curves[i] = {
+				time: -1,
+				interpolationMode: reader.UInt8(),
+				flags: reader.UInt8(),
+				value: reader.FloatLE(),
+				left_tangent: reader.FloatLE(),
+				right_tangent: reader.FloatLE(),
+			}
+		}
+
+		reader.Jump(4)
+		const timeCount = reader.UInt32LE()
+
+		assert(timeCount === valueCount, "value and time count do not match")
+
+		for (let i = 0; i < timeCount; i++) {
+			const time = (must(curves[i], "curve key").time = reader.UInt32LE() / 2400)
+
+			if (time > result.length) {
+				result.length = time
+			}
+		}
+
+		return curves
+	},
+
 	parseCurves(result: CurveClip, target: RBXInstance) {
 		for (const child of target.Children) {
 			if (child.ClassName === "Folder") {
 				this.parseCurves(result, child)
+			} else if (target.Name === "FaceControls" && child.ClassName === "FloatCurve") {
+				if (child["ValuesAndTimes"]) {
+					;(result.faceControls ??= {})[child.Name] = this.readCurveKeys(
+						result,
+						child["ValuesAndTimes"],
+					)
+				}
 			} else if (
 				(child.ClassName === "Vector3Curve" && child.Name === "Position") ||
 				(child.ClassName === "EulerRotationCurve" && child.Name === "Rotation")
@@ -180,38 +236,9 @@ export const RBXAnimationParser = {
 					}
 
 					const axis = component.Name.toLowerCase()
-					const curves = axis === "x" || axis === "y" || axis === "z" ? axes[axis] : null
-					if (!curves) {
-						continue
-					}
 
-					const reader = new ByteReader(stringToBuffer(String(valuesAndTimes)))
-
-					reader.Jump(4)
-					const valueCount = reader.UInt32LE()
-
-					for (let i = 0; i < valueCount; i++) {
-						curves[i] = {
-							time: -1,
-							interpolationMode: reader.UInt8(),
-							flags: reader.UInt8(),
-							value: reader.FloatLE(),
-							left_tangent: reader.FloatLE(),
-							right_tangent: reader.FloatLE(),
-						}
-					}
-
-					reader.Jump(4)
-					const timeCount = reader.UInt32LE()
-
-					assert(timeCount === valueCount, "value and time count do not match")
-
-					for (let i = 0; i < timeCount; i++) {
-						const time = (must(curves[i], "curve key").time = reader.UInt32LE() / 2400)
-
-						if (time > result.length) {
-							result.length = time
-						}
+					if (axis === "x" || axis === "y" || axis === "z") {
+						axes[axis] = this.readCurveKeys(result, valuesAndTimes)
 					}
 				}
 			}
@@ -220,6 +247,11 @@ export const RBXAnimationParser = {
 
 	parsePoses(result: PoseClip, rootPose: RBXInstance, time: number) {
 		for (const pose of rootPose.Children) {
+			if (pose.ClassName === "Folder" && pose.Name === "FaceControls") {
+				this.parseFacePoses(result, pose, time)
+				continue
+			}
+
 			if (pose.ClassName !== "Pose") {
 				continue
 			}
@@ -238,6 +270,27 @@ export const RBXAnimationParser = {
 			}
 
 			this.parsePoses(result, pose, time)
+		}
+	},
+
+	parseFacePoses(result: PoseClip, folder: RBXInstance, time: number) {
+		for (const pose of folder.Children) {
+			const value = numberOf(pose["Value"])
+
+			if (
+				pose.ClassName !== "NumberPose" ||
+				value === undefined ||
+				!((numberOf(pose["Weight"]) ?? 0) > 0)
+			) {
+				continue
+			}
+
+			;((result.faceControls ??= {})[pose.Name] ??= []).push({
+				time,
+				value,
+				easingdir: numberOf(pose["EasingDirection"]),
+				easingstyle: numberOf(pose["EasingStyle"]),
+			})
 		}
 	},
 }

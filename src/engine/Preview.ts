@@ -8,6 +8,7 @@ import { bundleDetails, thumbnails } from "@/api/cache"
 import { isId, isRecord } from "@/api/check"
 import { api, orNull } from "@/api"
 import { RBXScene } from "@/engine/Scene"
+import { AssetType } from "@/engine/Constants"
 import {
 	AccessoryAssetTypeIds,
 	AnimationPreviewAssetTypeIds,
@@ -505,6 +506,9 @@ class AvatarPreviewer extends EventEmitter {
 				this.addAsset(asset.id, asset.assetType.id, asset.meta)
 			}
 		}
+
+		const mood = data.assets.find((x) => x.assetType.id === AssetType.MoodAnimation)
+		this.avatar.face.setMood("outfit", mood?.id ?? null)
 
 		this.outfitLoaded = true
 		this.trigger("appearanceLoaded")

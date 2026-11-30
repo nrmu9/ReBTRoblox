@@ -27,6 +27,14 @@ export interface CurveKeyframes {
 	rotationOrder?: string | undefined
 }
 
+/** One NumberPose of a FaceControls property. */
+export interface FaceKeyframe {
+	time: number
+	value: number
+	easingdir?: number | undefined
+	easingstyle?: number | undefined
+}
+
 /** What the animation parser gives: pose lists, or curves when isCurveAnimation. */
 export interface AnimationClip {
 	loop?: boolean
@@ -34,6 +42,8 @@ export interface AnimationClip {
 	length: number
 	isCurveAnimation?: boolean
 	keyframes: Record<string, PoseKeyframe[] | CurveKeyframes>
+	/** FaceControls properties by name: NumberPoses, or FloatCurve keys when isCurveAnimation. */
+	faceControls?: Record<string, FaceKeyframe[] | CurveKey[]>
 }
 
 /** A joint's blended pose, and the priority level being blended into it. */
@@ -204,17 +214,101 @@ export const RBXAnimator = (() => {
 	const tempPos2 = new THREE.Vector3()
 	const tempQuat2 = new THREE.Quaternion()
 
+	/** A FloatCurve's value at time, or undefined before its first key. */
+	const sampleCurve = (keyframes: CurveKey[], time: number) => {
+		const index = keyframes.findIndex((x) => x.time > time)
+
+		if (index === 0 || keyframes.length === 0) {
+			return undefined
+		}
+
+		const prev = keyframes[index === -1 ? keyframes.length - 1 : index - 1]
+		const next = index === -1 ? null : (keyframes[index] ?? null)
+
+		if (!prev) {
+			return undefined
+		}
+
+		if (!next || time === prev.time || prev.interpolationMode === 0) {
+			return prev.value
+		}
+
+		const timediff = next.time - prev.time
+		const theta = (time - prev.time) / timediff
+
+		if (prev.interpolationMode === 2) {
+			// cubic hermite spline
+			const p0 = prev.value
+			const m0 = prev.right_tangent * timediff
+
+			const p1 = next.value
+			const m1 = next.left_tangent * timediff
+
+			return (
+				(2 * theta ** 3 - 3 * theta ** 2 + 1) * p0 +
+				(theta ** 3 - 2 * theta ** 2 + theta) * m0 +
+				(-2 * theta ** 3 + 3 * theta ** 2) * p1 +
+				(theta ** 3 - theta ** 2) * m1
+			)
+		}
+
+		// linear, also for unknown interpolation modes
+		return prev.value * (1 - theta) + next.value * theta
+	}
+
+	/** A FaceControls property's NumberPoses at time, or undefined before the first. */
+	const sampleFacePoses = (keyframes: FaceKeyframe[], time: number) => {
+		const index = keyframes.findIndex((x) => x.time > time)
+
+		if (index === 0 || keyframes.length === 0) {
+			return undefined
+		}
+
+		const prev = keyframes[index === -1 ? keyframes.length - 1 : index - 1]
+		const next = index === -1 ? null : (keyframes[index] ?? null)
+
+		if (!prev) {
+			return undefined
+		}
+
+		if (!next || time === prev.time) {
+			return prev.value
+		}
+
+		const style = EasingStyles[prev.easingstyle ?? 0] ?? linear
+		const easing = style[prev.easingdir || 0] ?? style[0]
+		const theta = easing((time - prev.time) / (next.time - prev.time))
+
+		return prev.value + (next.value - prev.value) * theta
+	}
+
+	const playingWeight = (info: PlayingAnimation) =>
+		Math.max(0, Math.min(1, info.weight)) *
+		(info.fadeIn ? info.fadeIn.elapsed / info.fadeIn.duration : 1) *
+		(info.fadeOut ? 1 - info.fadeOut.elapsed / info.fadeOut.duration : 1)
+
 	class Animator {
 		declare rootScale: number
 		declare animations: PlayingAnimation[]
 		declare transforms: Map<string, JointTransform>
+		/** FaceControls values the playing animations set, weighted by how much of each they cover. */
+		declare faceValues: Map<string, number>
+		declare faceWeights: Map<string, number>
 		declare onstop?: (anim: AnimationClip) => void
 		declare onloop?: (anim: AnimationClip) => void
+
+		static sampleFace(keyframes: FaceKeyframe[] | CurveKey[], time: number, isCurve: boolean) {
+			return isCurve
+				? sampleCurve(keyframes as CurveKey[], time)
+				: sampleFacePoses(keyframes as FaceKeyframe[], time)
+		}
 
 		constructor() {
 			this.rootScale = 1
 			this.animations = []
 			this.transforms = new Map()
+			this.faceValues = new Map()
+			this.faceWeights = new Map()
 		}
 
 		stop(info: PlayingAnimation, fadeOut?: number) {
@@ -340,10 +434,7 @@ export const RBXAnimator = (() => {
 			const transforms: Record<string, JointTransform> = {}
 
 			for (const info of this.animations) {
-				const weight =
-					Math.max(0, Math.min(1, info.weight)) *
-					(info.fadeIn ? info.fadeIn.elapsed / info.fadeIn.duration : 1) *
-					(info.fadeOut ? 1 - info.fadeOut.elapsed / info.fadeOut.duration : 1)
+				const weight = playingWeight(info)
 
 				if (weight === 0) {
 					continue
@@ -413,46 +504,10 @@ export const RBXAnimator = (() => {
 
 						const set = (input: Record<string, CurveKey[]>, output: Record<string, number>) => {
 							for (const [key, keyframes] of Object.entries(input)) {
-								const index = keyframes.findIndex((x) => x.time > info.timePosition)
+								const value = sampleCurve(keyframes, info.timePosition)
 
-								if (index === 0 || keyframes.length === 0) {
-									continue
-								}
-
-								const prev = keyframes[index === -1 ? keyframes.length - 1 : index - 1]
-								const next = index === -1 ? null : (keyframes[index] ?? null)
-
-								if (!prev) {
-									continue
-								}
-
-								if (
-									!next ||
-									info.timePosition === prev.time ||
-									prev.interpolationMode === 0
-								) {
-									output[key] = prev.value
-								} else {
-									const timediff = next.time - prev.time
-									const theta = (info.timePosition - prev.time) / timediff
-
-									if (prev.interpolationMode === 2) {
-										// cubic hermite spline
-										const p0 = prev.value
-										const m0 = prev.right_tangent * timediff
-
-										const p1 = next.value
-										const m1 = next.left_tangent * timediff
-
-										output[key] =
-											(2 * theta ** 3 - 3 * theta ** 2 + 1) * p0 +
-											(theta ** 3 - 2 * theta ** 2 + theta) * m0 +
-											(-2 * theta ** 3 + 3 * theta ** 2) * p1 +
-											(theta ** 3 - theta ** 2) * m1
-									} else {
-										// linear, also for unknown interpolation modes
-										output[key] = prev.value * (1 - theta) + next.value * theta
-									}
+								if (value !== undefined) {
+									output[key] = value
 								}
 							}
 						}
@@ -535,6 +590,41 @@ export const RBXAnimator = (() => {
 					transform.quaternion.slerp(tempQuat.set(0, 0, 0, 1), 1 - transform.weight)
 
 					this.transforms.set(name, transform)
+				}
+			}
+
+			this.updateFace()
+		}
+
+		/** Higher priorities fill each property first; what they leave is for lower ones, then the mood. */
+		updateFace() {
+			this.faceValues.clear()
+			this.faceWeights.clear()
+
+			for (let i = this.animations.length; i--;) {
+				const info = must(this.animations[i], "animation")
+				const tracks = info.anim.faceControls
+				const weight = tracks ? playingWeight(info) : 0
+
+				if (!tracks || weight === 0) {
+					continue
+				}
+
+				for (const [name, keyframes] of Object.entries(tracks)) {
+					const covered = this.faceWeights.get(name) ?? 0
+					const value = Animator.sampleFace(
+						keyframes,
+						info.timePosition,
+						!!info.anim.isCurveAnimation,
+					)
+
+					if (covered >= 1 || value === undefined) {
+						continue
+					}
+
+					const share = Math.min(weight, 1 - covered)
+					this.faceValues.set(name, (this.faceValues.get(name) ?? 0) + value * share)
+					this.faceWeights.set(name, covered + share)
 				}
 			}
 		}

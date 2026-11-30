@@ -11,6 +11,7 @@ import { SETTINGS } from "@/platform/settings"
 import { AssetCache } from "@/engine/AssetCache"
 import { RBXAnimator } from "@/engine/Avatar/Animator"
 import { RBXAvatarRigs, type RigTree } from "@/engine/Avatar/AvatarRigs"
+import { AvatarFace, faceRigOf } from "@/engine/Avatar/FaceControls"
 import { RBXComposites } from "@/engine/Avatar/Composites"
 import {
 	emissiveColor,
@@ -1530,6 +1531,7 @@ export const RBXAvatar = (() => {
 		// declare, as ES2022 fields would reset what the constructor and init set.
 		declare root: THREE.Group
 		declare animator: InstanceType<typeof RBXAnimator>
+		declare face: AvatarFace
 		declare assets: AvatarAsset[]
 		declare baseLoadedPromise: DeferredPromise<unknown>
 		declare baseFailed?: boolean
@@ -1566,6 +1568,7 @@ export const RBXAvatar = (() => {
 			super()
 			this.root = new THREE.Group()
 			this.animator = new RBXAnimator()
+			this.face = new AvatarFace()
 			this.assets = []
 
 			this.baseLoadedPromise = deferredPromise<unknown>()
@@ -1890,6 +1893,10 @@ export const RBXAvatar = (() => {
 					scalePosition(bone.inverse, obj.rbxScaleMod).scale(obj.scale)
 				}
 			}
+
+			if (obj.rbxBodypart && obj.rbxBones) {
+				faceRigOf(obj.rbxMesh)?.pose(this.face.read, obj.rbxBones, (name) => name in this.joints)
+			}
 		}
 
 		update() {
@@ -1908,6 +1915,7 @@ export const RBXAvatar = (() => {
 			let hasInvalidLayeredClothing = this.layeredFinishedRequest?.failedToResolveAllAccessories
 
 			this.animator.update()
+			this.face.update(this.animator)
 
 			this.root.position.copy(this.offset)
 
