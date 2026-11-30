@@ -26,7 +26,10 @@ export const PASSKEY_EVENTS = {
 	signed: "btroblox/passkey/signed",
 } as const
 
-const POPUP_HASH = /^#btr-passkey=([0-9a-f]{32})$/
+const POPUP_HASH = /^#btr-passkey=([0-9a-f]{32})(?:&theme=(light|dark))?$/
+
+const THEMES = ["light", "dark"] as const
+export type Theme = (typeof THEMES)[number]
 
 const USER_VERIFICATION = ["required", "preferred", "discouraged"] as const
 const TRANSPORTS = ["usb", "nfc", "ble", "hybrid", "internal"] as const satisfies AuthenticatorTransport[]
@@ -114,12 +117,16 @@ export interface WireCredential {
 /** Frame to background: one request, by an id the frame picks. */
 export type GetMessage = { readonly kind: "get"; readonly id: number; readonly request: WireRequest }
 
+/** Frame to background: bring that request's popup to the front. */
+export type FocusMessage = { readonly kind: "focus"; readonly id: number }
+
 export type Answer =
 	| { readonly kind: "result"; readonly id: number; readonly credential: WireCredential }
 	| { readonly kind: "error"; readonly id: number; readonly name: PasskeyErrorName }
 
-/** Background to the frame's content script. */
-export type FrameReply = { readonly kind: "armed" } | Answer
+/** Background to the frame's content script; "opened" once the request's popup is up. */
+export type FrameReply =
+	{ readonly kind: "armed" } | { readonly kind: "opened"; readonly id: number } | Answer
 
 /** Popup to background, and back. */
 export type PopupMessage =
@@ -149,18 +156,33 @@ export const isChallengeFrameUrl = (src: unknown): boolean => {
 
 export const isCreatorHubUrl = (value: unknown): boolean => parseUrl(value)?.origin === CREATOR_HUB_ORIGIN
 
-/** The popup's page: Roblox's challenge page with no challenge, which shows nothing and asks nothing. */
-export const popupUrl = (token: string): string => `${CHALLENGE_ORIGIN}${CHALLENGE_PATH}#btr-passkey=${token}`
+/** The Creator Hub's theme, as it tells its 2-step frame. */
+export const frameTheme = (src: unknown): Theme | null => {
+	const dark = parseUrl(src)?.searchParams.get("dark-mode")
+	return dark === "true" ? "dark" : dark === "false" ? "light" : null
+}
 
-/** The token in a popup's address, or null for any other page. */
-export const popupToken = (href: unknown): string | null => {
+/** The popup's page: Roblox's challenge page with no challenge, which shows nothing and asks nothing. */
+export const popupUrl = (token: string, theme: Theme | null = null): string =>
+	`${CHALLENGE_ORIGIN}${CHALLENGE_PATH}#btr-passkey=${token}${theme ? `&theme=${theme}` : ""}`
+
+const popupHash = (href: unknown): RegExpExecArray | null => {
 	const url = parseUrl(href)
 
 	if (url?.origin !== CHALLENGE_ORIGIN || url.pathname !== CHALLENGE_PATH || url.search) {
 		return null
 	}
 
-	return POPUP_HASH.exec(url.hash)?.[1] ?? null
+	return POPUP_HASH.exec(url.hash)
+}
+
+/** The token in a popup's address, or null for any other page. */
+export const popupToken = (href: unknown): string | null => popupHash(href)?.[1] ?? null
+
+/** The theme in a popup's address, when the frame gave one. */
+export const popupTheme = (href: unknown): Theme | null => {
+	const theme = popupHash(href)?.[2]
+	return isOneOf(theme, THEMES) ? theme : null
 }
 
 interface Sender {
@@ -423,6 +445,10 @@ export const isAssertionFor = (credential: PlainCredential, request: PasskeyRequ
 		return false
 	}
 }
+
+/** The request id of a frame's focus message. */
+export const parseFocusMessage = (value: unknown): number | null =>
+	isRecord(value) && value["kind"] === "focus" && isId(value["id"]) ? value["id"] : null
 
 export const parseGetMessage = (value: unknown): { id: number; request: PasskeyRequest } | null => {
 	if (!isRecord(value) || value["kind"] !== "get" || !isId(value["id"])) {

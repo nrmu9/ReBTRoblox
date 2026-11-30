@@ -1,20 +1,27 @@
+import { showFrameNote } from "@/features/creatorHubPasskeys/frameNote"
+import { showPopupView } from "@/features/creatorHubPasskeys/popupView"
 import {
 	FRAME_PORT,
+	frameTheme,
 	parseAnswer,
 	parseGetMessage,
 	parseWireCredential,
 	parseWireRequest,
 	PASSKEY_EVENTS,
 	POPUP_PORT,
+	popupTheme,
 	popupToken,
 	readDetail,
 	toErrorName,
 	toWireCredential,
 	toWireRequest,
 	type Answer,
+	type FocusMessage,
 	type GetMessage,
-	type PasskeyRequest,
+	type PasskeyErrorName,
 	type PopupMessage,
+	type Theme,
+	type WireRequest,
 } from "@/features/creatorHubPasskeys/protocol"
 import { isRecord } from "@/platform/pageInput"
 
@@ -29,10 +36,17 @@ const relayFrame = () => {
 	// Only once the background has checked this is a 2-step frame in a Creator Hub tab.
 	let armed = false
 	let pending: number | null = null
+	let removeNote: (() => void) | null = null
+
+	const hideNote = () => {
+		removeNote?.()
+		removeNote = null
+	}
 
 	const answer = (message: Answer) => {
 		if (message.id === pending) {
 			pending = null
+			hideNote()
 			toPage(PASSKEY_EVENTS.answer, message)
 		}
 	}
@@ -40,6 +54,15 @@ const relayFrame = () => {
 	port.onMessage.addListener((message: unknown) => {
 		if (isRecord(message) && message["kind"] === "armed") {
 			armed = true
+			return
+		}
+
+		if (isRecord(message) && message["kind"] === "opened") {
+			if (pending !== null && message["id"] === pending && !removeNote) {
+				const focus: FocusMessage = { kind: "focus", id: pending }
+				removeNote = showFrameNote(frameTheme(location.href), () => port.postMessage(focus))
+			}
+
 			return
 		}
 
@@ -59,6 +82,7 @@ const relayFrame = () => {
 	port.onDisconnect.addListener(() => {
 		void chrome.runtime.lastError
 		armed = false
+		hideNote()
 
 		if (pending !== null) {
 			answer({ kind: "error", id: pending, name: "NotAllowedError" })
@@ -79,34 +103,6 @@ const relayFrame = () => {
 	})
 }
 
-const PROMPT_CSS = `
-:host { all: initial; position: fixed; inset: 0; z-index: 2147483647; }
-div { box-sizing: border-box; height: 100%; display: flex; flex-direction: column; justify-content: center;
-	gap: 10px; padding: 24px; background: #fff; color: #1a1a1a; font: 15px/1.4 system-ui, sans-serif; text-align: center; }
-strong { font-size: 17px; }
-small { color: #5f6368; }
-@media (prefers-color-scheme: dark) { div { background: #1f2023; color: #f2f2f2; } small { color: #a8abb0; } }
-`
-
-const showPrompt = () => {
-	const host = document.createElement("div")
-	const shadow = host.attachShadow({ mode: "closed" })
-	const style = document.createElement("style")
-	const box = document.createElement("div")
-	const title = document.createElement("strong")
-	const note = document.createElement("small")
-
-	style.textContent = PROMPT_CSS
-	title.textContent = "Confirm your passkey for Roblox's 2-step verification…"
-	note.textContent = "ReBTRoblox opened this window for the Creator Hub. It closes by itself."
-	box.append(title, note)
-	shadow.append(style, box)
-	document.documentElement.append(host)
-	// The challenge page under it would otherwise show a scrollbar.
-	document.documentElement.style.setProperty("overflow", "hidden", "important")
-	document.title = "Confirm your passkey"
-}
-
 /** WebAuthn needs the document focused, and the password manager's shim needs the page loaded. */
 const whenReady = (run: () => void) => {
 	const focused = () => {
@@ -124,10 +120,13 @@ const whenReady = (run: () => void) => {
 	}
 }
 
-const relayPopup = (token: string) => {
+const relayPopup = (token: string, theme: Theme | null) => {
 	const port = chrome.runtime.connect({ name: POPUP_PORT })
-	let request: PasskeyRequest | null = null
+	let request: WireRequest | null = null
 	let done = false
+	let cancelled = false
+	let signing = false
+	let failure: PasskeyErrorName = "NotAllowedError"
 
 	const reply = (message: PopupMessage) => {
 		if (!done) {
@@ -136,42 +135,73 @@ const relayPopup = (token: string) => {
 		}
 	}
 
+	const sign = (wire: WireRequest) => {
+		signing = true
+		view.show({ kind: "waiting" })
+		whenReady(() => toPage(PASSKEY_EVENTS.sign, { request: wire }))
+	}
+
+	const view = showPopupView(theme, {
+		// As closing the window would: the background refuses the request and closes it.
+		cancel() {
+			if (!request) {
+				cancelled = true
+			} else {
+				reply({ kind: "error", name: signing ? "NotAllowedError" : failure })
+			}
+		},
+		retry() {
+			if (request && !signing && !done) {
+				sign(request)
+			}
+		},
+	})
+
+	view.show({ kind: "waiting" })
+
 	port.onMessage.addListener((message: unknown) => {
 		if (request || !isRecord(message) || message["kind"] !== "sign") {
 			return
 		}
 
-		request = parseWireRequest(message["request"])
+		const parsed = parseWireRequest(message["request"])
 
-		if (!request) {
+		if (!parsed || cancelled) {
 			reply({ kind: "error", name: "NotAllowedError" })
 			return
 		}
 
-		const wire = toWireRequest(request)
-		showPrompt()
-		whenReady(() => toPage(PASSKEY_EVENTS.sign, { request: wire }))
+		request = toWireRequest(parsed)
+		sign(request)
 	})
 
 	port.onDisconnect.addListener(() => {
 		void chrome.runtime.lastError
 		done = true
+
+		// Not a window the background opened: the page is left as it was.
+		if (!request) {
+			view.remove()
+		}
 	})
 
 	document.addEventListener(PASSKEY_EVENTS.signed, (ev) => {
-		const message = request ? readDetail(ev) : null
+		const message = signing ? readDetail(ev) : null
 
 		if (!isRecord(message)) {
 			return
 		}
 
+		signing = false
 		const credential = message["kind"] === "result" ? parseWireCredential(message["credential"]) : null
 
-		reply(
-			credential
-				? { kind: "result", credential: toWireCredential(credential) }
-				: { kind: "error", name: toErrorName(message["name"]) },
-		)
+		if (credential) {
+			view.show({ kind: "signed" })
+			reply({ kind: "result", credential: toWireCredential(credential) })
+		} else {
+			failure = toErrorName(message["name"])
+			view.show({ kind: "failed", name: failure })
+		}
 	})
 
 	const ready: PopupMessage = { kind: "ready", token }
@@ -184,6 +214,6 @@ if (window.parent !== window && window.parent === window.top) {
 	const token = popupToken(location.href)
 
 	if (token) {
-		relayPopup(token)
+		relayPopup(token, popupTheme(location.href))
 	}
 }

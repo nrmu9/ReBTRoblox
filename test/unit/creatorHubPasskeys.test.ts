@@ -2,14 +2,17 @@ import { test } from "node:test"
 import assert from "node:assert/strict"
 import {
 	base64url,
+	frameTheme,
 	isAssertionFor,
 	isChallengeFrameUrl,
 	isFrameSender,
 	parseAnswer,
+	parseFocusMessage,
 	parseGetMessage,
 	parseGetOptions,
 	parseWireCredential,
 	parseWireRequest,
+	popupTheme,
 	popupToken,
 	popupUrl,
 	toCredential,
@@ -23,10 +26,12 @@ import {
 } from "@/features/creatorHubPasskeys/protocol"
 import {
 	createBroker,
+	SIGNED_CLOSE_DELAY,
 	type BrokerHost,
 	type BrokerPort,
 	type Popup,
 } from "@/features/creatorHubPasskeys/broker"
+import { POPUP_SIZE, popupPosition } from "@/features/creatorHubPasskeys/placement"
 
 const bytes = (...values: number[]) => new Uint8Array(values).buffer
 const filled = (length: number, value = 7) => new Uint8Array(length).fill(value).buffer
@@ -80,6 +85,70 @@ test("the popup's address carries a token, and only that address does", () => {
 	assert.equal(popupToken(`${popupUrl(TOKEN)}&more`), null)
 	assert.equal(popupToken(FRAME), null)
 	assert.equal(popupToken("https://www.roblox.com/home"), null)
+})
+
+test("the popup follows the Creator Hub's theme, as its 2-step frame was told", () => {
+	assert.equal(frameTheme(FRAME), "dark")
+	assert.equal(frameTheme(FRAME.replace("dark-mode=true", "dark-mode=false")), "light")
+	assert.equal(frameTheme(FRAME.replace("dark-mode=true", "dark-mode=1")), null)
+	assert.equal(frameTheme(FRAME.replace("dark-mode=true&", "")), null)
+	assert.equal(frameTheme("not a url"), null)
+
+	const dark = popupUrl(TOKEN, "dark")
+	assert.equal(dark, `https://www.roblox.com/challenge/cdn/hybrid#btr-passkey=${TOKEN}&theme=dark`)
+	assert.equal(popupToken(dark), TOKEN)
+	assert.equal(popupTheme(dark), "dark")
+	assert.equal(popupTheme(popupUrl(TOKEN, "light")), "light")
+	assert.equal(popupTheme(popupUrl(TOKEN)), null)
+	assert.equal(popupToken(dark.replace("dark", "blue")), null)
+	assert.equal(popupTheme(dark.replace("dark", "blue")), null)
+	assert.equal(popupToken(`${dark}&theme=light`), null)
+	assert.equal(popupTheme(dark.replace("www.", "web.")), null)
+})
+
+test("the popup sits over the Creator Hub's window, a little above the middle", () => {
+	const size = { width: 380, height: 290 }
+	const opener = { left: 100, top: 50, width: 1400, height: 1000 }
+	const screen = { left: 0, top: 0, width: 1920, height: 1040 }
+
+	assert.deepEqual(popupPosition(size, opener, screen), { left: 610, top: 334 })
+	assert.deepEqual(popupPosition(size, opener, null), { left: 610, top: 334 })
+	// A maximised Windows window reaches a few pixels past the screen.
+	assert.deepEqual(popupPosition(size, { left: -8, top: -8, width: 1936, height: 1056 }, screen), {
+		left: 770,
+		top: 298,
+	})
+})
+
+test("the popup never opens off the screen or outside a window it can't see past", () => {
+	const size = { width: 380, height: 290 }
+	const screen = { left: 0, top: 0, width: 1920, height: 1040 }
+
+	// Hanging off the screen's bottom right: kept inside the work area.
+	assert.deepEqual(popupPosition(size, { left: 1500, top: 800, width: 600, height: 400 }, screen), {
+		left: 1540,
+		top: 750,
+	})
+	assert.deepEqual(popupPosition(size, { left: -100, top: -50, width: 300, height: 300 }, screen), {
+		left: 0,
+		top: 0,
+	})
+	// On another screen (left of the primary): kept inside the window, not pulled to the primary one.
+	assert.deepEqual(popupPosition(size, { left: -1600, top: 100, width: 1200, height: 800 }, screen), {
+		left: -1190,
+		top: 304,
+	})
+	// Narrower than the popup there: its left edge wins.
+	assert.deepEqual(popupPosition(size, { left: -1600, top: 100, width: 300, height: 800 }, screen), {
+		left: -1600,
+		top: 304,
+	})
+	// Bounds windows.get didn't give: the browser places it.
+	assert.equal(popupPosition(size, { left: 0, top: 0, width: 800 }, screen), null)
+	assert.equal(popupPosition(size, { left: 0, top: Number.NaN, width: 800, height: 600 }, screen), null)
+	assert.equal(popupPosition(size, { left: 0, top: 0, width: 0, height: 600 }, screen), null)
+	assert.equal(popupPosition(size, undefined, screen), null)
+	assert.equal(POPUP_SIZE.width <= 400 && POPUP_SIZE.height <= 300, true)
 })
 
 test("a port counts as the 2-step frame only inside a Creator Hub tab", () => {
@@ -480,6 +549,7 @@ const setup = () => {
 		popup: POPUP as Popup | null,
 		opened: [] as { url: string; windowId: number | undefined }[],
 		closed: [] as number[],
+		focused: [] as number[],
 		timers: [] as { ms: number; run(): void; cleared: boolean }[],
 	}
 
@@ -491,6 +561,7 @@ const setup = () => {
 			return state.popup
 		},
 		closePopup: (windowId) => void state.closed.push(windowId),
+		focusPopup: (windowId) => void state.focused.push(windowId),
 		after: (ms, run) => {
 			const timer = { ms, run, cleared: false }
 			state.timers.push(timer)
@@ -522,7 +593,7 @@ const setup = () => {
 	const popup = async (sender: BrokerPort["sender"] = {}, ready = token()) => {
 		const port = new FakePort({
 			frameId: 0,
-			url: popupUrl(token() ?? ""),
+			url: state.opened.at(-1)?.url ?? "",
 			tab: { id: POPUP.tabId },
 			...sender,
 		})
@@ -565,11 +636,12 @@ test("a request is signed in the popup and the assertion goes back to the frame"
 	assert.equal(state.opened.length, 1)
 	assert.equal(state.opened[0]?.windowId, 1)
 	assert.ok(
-		/^https:\/\/www\.roblox\.com\/challenge\/cdn\/hybrid#btr-passkey=[0-9a-f]{32}$/.test(
+		/^https:\/\/www\.roblox\.com\/challenge\/cdn\/hybrid#btr-passkey=[0-9a-f]{32}&theme=dark$/.test(
 			state.opened[0]?.url ?? "",
 		),
 	)
 	assert.equal(state.timers[0]?.ms, 60000)
+	assert.deepEqual(port.last(), { kind: "opened", id: 4 })
 
 	const signer = await popup()
 	assert.deepEqual(signer.sent, [{ kind: "sign", request: toWireRequest(robloxRequest()) }])
@@ -577,15 +649,19 @@ test("a request is signed in the popup and the assertion goes back to the frame"
 	signer.receive({ kind: "result", credential: signed() })
 	await settle()
 
+	// The frame hears at once; the popup shows its check mark a moment, then closes.
 	assert.deepEqual(port.last(), { kind: "result", id: 4, credential: signed() })
-	assert.deepEqual(state.closed, [POPUP.windowId])
 	assert.ok(state.timers[0]?.cleared)
+	assert.deepEqual(state.closed, [])
+	assert.equal(state.timers[1]?.ms, SIGNED_CLOSE_DELAY)
+	state.timers[1]?.run()
+	assert.deepEqual(state.closed, [POPUP.windowId])
 
 	// Done: a late answer changes nothing, and the next request opens a new popup with a new token.
 	const before = port.sent.length
 	signer.receive({ kind: "error", name: "AbortError" })
 	await ask(port, 5)
-	assert.equal(port.sent.length, before)
+	assert.deepEqual(port.sent.slice(before), [{ kind: "opened", id: 5 }])
 	assert.equal(state.opened.length, 2)
 	assert.ok(state.opened[0]?.url !== state.opened[1]?.url)
 })
@@ -599,6 +675,8 @@ test("each popup token opens the request once, and only in the popup's own tab",
 		await popup({ tab: { id: 99 } }),
 		await popup({ frameId: 2 }),
 		await popup({ url: popupUrl("f".repeat(32)) }),
+		// The right token, but not the address with the theme the popup was opened on.
+		await popup({ url: popupUrl(popupToken(state.opened[0]?.url) ?? "") }),
 		await popup({}, "f".repeat(32)),
 	]
 
@@ -616,8 +694,52 @@ test("each popup token opens the request once, and only in the popup's own tab",
 	// A stranger's answer is ignored; the request still waits for the real popup.
 	strangers[0]?.receive({ kind: "result", credential: signed() })
 	await settle()
-	assert.equal(port.sent.length, 1)
+	assert.deepEqual(port.sent, [{ kind: "armed" }, { kind: "opened", id: 1 }])
 	assert.deepEqual(state.closed, [])
+})
+
+test("only the frame that asked can bring its popup to the front", async () => {
+	const { state, frame, ask, popup } = setup()
+	const port = await frame()
+	const other = await frame({ frameId: 9 })
+
+	// Nothing open yet.
+	port.receive({ kind: "focus", id: 1 })
+	assert.deepEqual(state.focused, [])
+
+	await ask(port, 3)
+	other.receive({ kind: "focus", id: 3 })
+	port.receive({ kind: "focus", id: 2 })
+	port.receive({ kind: "focus", id: "3" })
+	port.receive({ kind: "focus" })
+	assert.deepEqual(state.focused, [])
+
+	port.receive({ kind: "focus", id: 3 })
+	assert.deepEqual(state.focused, [POPUP.windowId])
+
+	// Done: its popup is on its way out.
+	;(await popup()).receive({ kind: "result", credential: signed() })
+	await settle()
+	port.receive({ kind: "focus", id: 3 })
+	assert.deepEqual(state.focused, [POPUP.windowId])
+
+	assert.equal(parseFocusMessage({ kind: "focus", id: 3 }), 3)
+	assert.equal(parseFocusMessage({ kind: "focus", id: 0 }), null)
+	assert.equal(parseFocusMessage({ kind: "get", id: 3 }), null)
+})
+
+test("the frame hears when the popup is up, and only then", async () => {
+	const { state, frame, ask } = setup()
+	const port = await frame()
+
+	state.popup = null
+	await ask(port, 1)
+	assert.deepEqual(port.sent.slice(1), [{ kind: "error", id: 1, name: "NotAllowedError" }])
+
+	state.popup = POPUP
+	state.showing = false
+	await ask(port, 2)
+	assert.deepEqual(port.sent.slice(2), [{ kind: "error", id: 2, name: "NotAllowedError" }])
 })
 
 test("closing the popup refuses the request, so Roblox offers to try again", async () => {
@@ -627,7 +749,7 @@ test("closing the popup refuses the request, so Roblox offers to try again", asy
 	const signer = await popup()
 
 	broker.onWindowRemoved(12345)
-	assert.equal(port.sent.length, 1)
+	assert.deepEqual(port.last(), { kind: "opened", id: 2 })
 
 	broker.onWindowRemoved(POPUP.windowId)
 	assert.deepEqual(port.last(), { kind: "error", id: 2, name: "NotAllowedError" })
@@ -635,7 +757,7 @@ test("closing the popup refuses the request, so Roblox offers to try again", asy
 
 	signer.receive({ kind: "result", credential: signed() })
 	await settle()
-	assert.equal(port.sent.length, 2)
+	assert.equal(port.sent.length, 3)
 })
 
 test("a popup that navigates away or fails refuses the request and closes", async () => {
@@ -732,6 +854,7 @@ test("a frame that leaves while the popup opens still gets it closed", async () 
 			return POPUP
 		},
 		closePopup: (windowId) => void closed.push(windowId),
+		focusPopup: () => {},
 		after: () => () => {},
 	})
 

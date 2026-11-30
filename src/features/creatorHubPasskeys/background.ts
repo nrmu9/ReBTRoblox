@@ -1,9 +1,7 @@
 import { createBroker, type Opener, type Popup } from "@/features/creatorHubPasskeys/broker"
+import { POPUP_SIZE, popupPosition, type Rect } from "@/features/creatorHubPasskeys/placement"
 import { FRAME_PORT, POPUP_PORT, SHOWING_QUERY } from "@/features/creatorHubPasskeys/protocol"
 import { SETTINGS } from "@/platform/settings"
-
-const POPUP_WIDTH = 440
-const POPUP_HEIGHT = 300
 
 const isOn = () =>
 	new Promise<boolean>((resolve) =>
@@ -18,7 +16,20 @@ const isFrameShowing = (tabId: number) =>
 		}),
 	)
 
-/** Centred on the Creator Hub's window, where there is one. */
+/** The primary screen's work area: Firefox's background page has a screen, Chrome's worker doesn't. */
+const workArea = (): Rect | null => {
+	const screen = (globalThis as { screen?: Screen & { availLeft?: number; availTop?: number } }).screen
+
+	return screen
+		? {
+				left: screen.availLeft ?? 0,
+				top: screen.availTop ?? 0,
+				width: screen.availWidth,
+				height: screen.availHeight,
+			}
+		: null
+}
+
 const placement = (opener: Opener) =>
 	new Promise<{ left?: number; top?: number }>((resolve) => {
 		if (opener.windowId === undefined) {
@@ -27,15 +38,8 @@ const placement = (opener: Opener) =>
 		}
 
 		chrome.windows.get(opener.windowId, (win) => {
-			if (chrome.runtime.lastError || win?.left === undefined || win.top === undefined) {
-				resolve({})
-				return
-			}
-
-			resolve({
-				left: Math.max(0, Math.round(win.left + ((win.width ?? POPUP_WIDTH) - POPUP_WIDTH) / 2)),
-				top: Math.max(0, Math.round(win.top + ((win.height ?? POPUP_HEIGHT) - POPUP_HEIGHT) / 3)),
-			})
+			void chrome.runtime.lastError
+			resolve(popupPosition(POPUP_SIZE, win, workArea()) ?? {})
 		})
 	})
 
@@ -47,8 +51,8 @@ const openPopup = async (url: string, opener: Opener): Promise<Popup | null> => 
 			{
 				url,
 				type: "popup",
-				width: POPUP_WIDTH,
-				height: POPUP_HEIGHT,
+				width: POPUP_SIZE.width,
+				height: POPUP_SIZE.height,
 				focused: true,
 				...position,
 				...(opener.incognito && { incognito: true }),
@@ -73,6 +77,8 @@ export const startPasskeyBroker = (): void => {
 		isFrameShowing,
 		openPopup,
 		closePopup: (windowId) => chrome.windows.remove(windowId, () => void chrome.runtime.lastError),
+		focusPopup: (windowId) =>
+			chrome.windows.update(windowId, { focused: true }, () => void chrome.runtime.lastError),
 		after: (ms, run) => {
 			const timer = setTimeout(run, ms)
 			return () => clearTimeout(timer)

@@ -98,6 +98,8 @@ const signInPopup = () => {
 				)
 			})
 			.catch((ex: unknown) => reply({ kind: "error", name: toErrorName(ex) }))
+			// One at a time; the popup's Try again asks again.
+			.finally(() => (signing = false))
 	})
 }
 

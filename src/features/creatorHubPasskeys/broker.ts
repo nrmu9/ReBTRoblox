@@ -1,8 +1,10 @@
 import {
 	DEFAULT_TIMEOUT,
+	frameTheme,
 	isAssertionFor,
 	isFrameSender,
 	MAX_TIMEOUT,
+	parseFocusMessage,
 	parseGetMessage,
 	parseWireCredential,
 	popupUrl,
@@ -14,6 +16,7 @@ import {
 	type PasskeyErrorName,
 	type PasskeyRequest,
 	type PopupReply,
+	type Theme,
 } from "@/features/creatorHubPasskeys/protocol"
 import { isRecord } from "@/platform/pageInput"
 
@@ -54,6 +57,7 @@ export interface BrokerHost {
 	isFrameShowing(tabId: number): Promise<boolean>
 	openPopup(url: string, opener: Opener): Promise<Popup | null>
 	closePopup(windowId: number): void
+	focusPopup(windowId: number): void
 	/** setTimeout; returns what clears it. */
 	after(ms: number, run: () => void): () => void
 }
@@ -70,6 +74,9 @@ interface Session {
 	clearTimer: (() => void) | null
 	done: boolean
 }
+
+/** How long the popup shows its check mark before it closes. */
+export const SIGNED_CLOSE_DELAY = 800
 
 const newToken = (): string =>
 	Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, "0")).join(
@@ -88,7 +95,7 @@ const post = (port: BrokerPort, message: FrameReply | PopupReply) => {
 export const createBroker = (host: BrokerHost) => {
 	let active: Session | null = null
 
-	const finish = (session: Session, answer: Answer | null) => {
+	const finish = (session: Session, answer: Answer | null, closeDelay = 0) => {
 		if (session.done) {
 			return
 		}
@@ -104,15 +111,25 @@ export const createBroker = (host: BrokerHost) => {
 			post(session.frame, answer)
 		}
 
-		if (session.popup) {
-			host.closePopup(session.popup.windowId)
+		const { popup } = session
+
+		if (popup && closeDelay > 0) {
+			host.after(closeDelay, () => host.closePopup(popup.windowId))
+		} else if (popup) {
+			host.closePopup(popup.windowId)
 		}
 	}
 
 	const refuse = (session: Session, name: PasskeyErrorName = "NotAllowedError") =>
 		finish(session, { kind: "error", id: session.id, name })
 
-	const start = async (frame: BrokerPort, opener: Opener, id: number, request: PasskeyRequest) => {
+	const start = async (
+		frame: BrokerPort,
+		opener: Opener,
+		id: number,
+		request: PasskeyRequest,
+		theme: Theme | null,
+	) => {
 		if (active || opener.id === undefined) {
 			post(frame, { kind: "error", id, name: "NotAllowedError" })
 			return
@@ -125,7 +142,7 @@ export const createBroker = (host: BrokerHost) => {
 			id,
 			request,
 			token,
-			url: popupUrl(token),
+			url: popupUrl(token, theme),
 			opened: new Promise((resolve) => (opened = resolve)),
 			popup: null,
 			popupPort: null,
@@ -157,6 +174,8 @@ export const createBroker = (host: BrokerHost) => {
 			refuse(session)
 		} else if (session.done) {
 			host.closePopup(popup.windowId)
+		} else {
+			post(frame, { kind: "opened", id })
 		}
 	}
 
@@ -185,7 +204,16 @@ export const createBroker = (host: BrokerHost) => {
 				const get = parseGetMessage(message)
 
 				if (get) {
-					void start(port, opener, get.id, get.request)
+					void start(port, opener, get.id, get.request, frameTheme(sender?.url))
+					return
+				}
+
+				// Only the frame that asked can raise its popup.
+				const focus = parseFocusMessage(message)
+				const session = active
+
+				if (focus !== null && session?.frame === port && session.id === focus && session.popup) {
+					host.focusPopup(session.popup.windowId)
 				}
 			})
 
@@ -250,11 +278,11 @@ export const createBroker = (host: BrokerHost) => {
 					const credential = parseWireCredential(message["credential"])
 
 					if (credential && isAssertionFor(credential, session.request)) {
-						finish(session, {
-							kind: "result",
-							id: session.id,
-							credential: toWireCredential(credential),
-						})
+						finish(
+							session,
+							{ kind: "result", id: session.id, credential: toWireCredential(credential) },
+							SIGNED_CLOSE_DELAY,
+						)
 					} else {
 						refuse(session)
 					}
