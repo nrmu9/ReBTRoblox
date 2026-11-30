@@ -6,7 +6,16 @@ export interface Discount {
 	percent: number
 	/** Roblox's own wording for the sale, when it gives one. */
 	label: string
+	/** "plus" when all of it is the buyer's Roblox Plus perk, which every game gets, rather than a sale. */
+	kind: "sale" | "plus"
 }
+
+const PLUS = "RobloxPlusSubscription"
+
+export const isSale = (discount: Discount | undefined): boolean => discount?.kind === "sale"
+
+export const hasSales = (discounts: ReadonlyMap<number, Discount>): boolean =>
+	[...discounts.values()].some(isSale)
 
 export interface StorePass {
 	id: number
@@ -93,7 +102,9 @@ export const readDiscount = (entry: unknown): Discount | null => {
 		? (given as number[]).reduce((sum, value) => sum + value, 0)
 		: Math.round(((original - price) / original) * 100)
 
-	return { price, original, percent, label }
+	const kind = details.every((detail) => either(detail, "Type", "type") === PLUS) ? "plus" : "sale"
+
+	return { price, original, percent, label, kind }
 }
 
 export const discountsById = (list: unknown, idKey: string): Map<number, Discount> => {
@@ -192,7 +203,7 @@ export const matchesSaleFilter = (
 		case "offSale":
 			return !forSale
 		case "discounted":
-			return forSale && discounts.has(item.id)
+			return forSale && isSale(discounts.get(item.id))
 		default:
 			return !!shopIds?.get(filter)?.has(item.id)
 	}

@@ -7,6 +7,7 @@ import { loadIcons } from "@/features/game/icons"
 import { loadDevProducts, loadShopWidget } from "@/features/game/storeData"
 import {
 	discountsById,
+	hasSales,
 	matchesSaleFilter,
 	parseShopCategories,
 	SALE_FILTERS,
@@ -111,7 +112,7 @@ const buildSection = (
 		? saleSelect(
 				"Show products",
 				Object.entries(SALE_FILTERS).filter(
-					([value]) => value !== "discounted" || sales.discounts.size,
+					([value]) => value !== "discounted" || hasSales(sales.discounts),
 				),
 				sales.shopNames,
 			)

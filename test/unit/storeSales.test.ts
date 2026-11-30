@@ -2,6 +2,7 @@ import { test } from "node:test"
 import assert from "node:assert/strict"
 import {
 	discountsById,
+	hasSales,
 	matchesSaleFilter,
 	parsePasses,
 	parseShopCategories,
@@ -18,7 +19,7 @@ test("a developer product's discount uses Roblox's percent and base price", () =
 				{ AmountInRobux: 20, Percent: 40, Type: "Sale", localizedDiscountAttribution: "Winter sale" },
 			],
 		}),
-		{ price: 29, original: 49, percent: 40, label: "Winter sale" },
+		{ price: 29, original: 49, percent: 40, label: "Winter sale", kind: "sale" },
 	)
 })
 
@@ -28,8 +29,40 @@ test("a game pass's discount adds up its parts when the base price is missing", 
 			price: 70,
 			priceDiscountDetails: [{ amountInRobux: 20 }, { amountInRobux: 10 }],
 		}),
-		{ price: 70, original: 100, percent: 30, label: "" },
+		{ price: 70, original: 100, percent: 30, label: "", kind: "sale" },
 	)
+})
+
+test("a Roblox Plus discount alone is the buyer's perk, not a sale", () => {
+	const plus = readDiscount({
+		price: 267,
+		userBasePriceInRobux: 333,
+		priceDiscountDetails: [
+			{ Type: "RobloxPlusSubscription", AmountInRobux: 66, Percent: 20, EndTime: null },
+		],
+	})
+	const both = readDiscount({
+		price: 200,
+		userBasePriceInRobux: 333,
+		priceDiscountDetails: [
+			{ Type: "RobloxPlusSubscription", AmountInRobux: 66, Percent: 20 },
+			{ Type: "Sale", AmountInRobux: 67, Percent: 20 },
+		],
+	})
+
+	assert.equal(plus?.kind, "plus")
+	assert.equal(plus?.percent, 20)
+	assert.equal(both?.kind, "sale")
+	assert.equal(both?.percent, 40)
+
+	const discounts = new Map([
+		[1, plus!],
+		[2, both!],
+	])
+	const item = (id: number) => ({ id, price: 1, forSale: true })
+	assert.equal(matchesSaleFilter(item(1), "discounted", discounts), false)
+	assert.equal(matchesSaleFilter(item(2), "discounted", discounts), true)
+	assert.equal(hasSales(new Map([[1, plus!]])), false)
 })
 
 test("no discount without details, or when nothing is taken off", () => {
@@ -130,7 +163,9 @@ test("shop offers that are available and not yet over", () => {
 })
 
 test("sale filters", () => {
-	const discounts = new Map([[1, { price: 5, original: 10, percent: 50, label: "" }]])
+	const discounts = new Map([
+		[1, { price: 5, original: 10, percent: 50, label: "", kind: "sale" as const }],
+	])
 	const shop = new Map([["shop:0", new Set([2])]])
 	const onSale = { id: 1, price: 5, forSale: true }
 	const full = { id: 2, price: 10, forSale: true }

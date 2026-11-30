@@ -9,6 +9,7 @@ import { loadIcons } from "@/features/game/icons"
 import { loadDevProducts, loadGamePasses, loadShopOffers } from "@/features/game/storeData"
 import {
 	discountsById,
+	hasSales,
 	matchesSaleFilter,
 	parsePasses,
 	parseShopOffers,
@@ -34,10 +35,16 @@ export const showDiscount = (price: HTMLElement, discount: Discount) => {
 	}
 
 	price.classList.add("btr-sale-price")
-	price.title = `${discount.percent}% off, was ${formatNumber(discount.original)}${discount.label ? ` (${discount.label})` : ""}`
+	const plus = discount.kind === "plus"
+	const was = `${discount.percent}% off, was ${formatNumber(discount.original)}`
+	price.title = plus
+		? `Your Roblox Plus discount: ${was}`
+		: `${was}${discount.label ? ` (${discount.label})` : ""}`
 	price.append(
 		html`<span class="btr-sale-was">${formatNumber(discount.original)}</span>`,
-		html`<span class="btr-sale-off">-${discount.percent}%</span>`,
+		plus
+			? html`<span class="btr-sale-off btr-sale-plus">Plus -${discount.percent}%</span>`
+			: html`<span class="btr-sale-off">-${discount.percent}%</span>`,
 	)
 }
 
@@ -99,13 +106,13 @@ const addPassFilter = (list: HTMLElement, passes: StorePass[], signal: AbortSign
 	const discounts = new Map(passes.flatMap((pass) => (pass.discount ? [[pass.id, pass.discount]] : [])))
 	const byId = new Map(passes.map((pass) => [pass.id, pass]))
 
-	if (!header || header.querySelector(".btr-store-filter") || (!offSale.length && !discounts.size)) {
+	if (!header || header.querySelector(".btr-store-filter") || (!offSale.length && !hasSales(discounts))) {
 		return
 	}
 
 	const { wrap, select } = saleSelect(
 		"Show passes",
-		PASS_FILTERS.filter((value) => value !== "discounted" || discounts.size).map(
+		PASS_FILTERS.filter((value) => value !== "discounted" || hasSales(discounts)).map(
 			(value) => [value, SALE_FILTERS[value as keyof typeof SALE_FILTERS]] as const,
 		),
 	)

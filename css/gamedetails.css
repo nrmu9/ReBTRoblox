@@ -985,6 +985,12 @@ html body .btr-badges-container.btr-badges-grid .badge-row .badge-stats-containe
 	background: color-mix(in srgb, var(--color-system-success, #3fc679) 15%, transparent);
 }
 
+/* Every game gets the Plus perk, so it stays quieter than a real sale. */
+.btr-sale-off.btr-sale-plus {
+	color: inherit;
+	background: color-mix(in srgb, currentColor 12%, transparent);
+}
+
 .btr-offsale-pass .gear-passes-asset img {
 	aspect-ratio: 1;
 }
