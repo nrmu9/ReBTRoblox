@@ -25,3 +25,18 @@ export interface MonthFlow {
 }
 
 export const robuxIn = (flow: MonthFlow): number => flow.bought + flow.premium + flow.earned + flow.received
+
+/** How now compares to before, as a percent, or as times as much once that reads better. */
+export const changeText = (now: number, before: number): string => {
+	if (!before) {
+		return ""
+	}
+
+	if (now >= before * 2) {
+		const times = now / before
+		return `${times < 10 ? Math.round(times * 10) / 10 : Math.round(times)} times as much as`
+	}
+
+	const change = Math.round(((now - before) / before) * 100)
+	return change === 0 ? "the same as" : `${Math.abs(change)}% ${change > 0 ? "more than" : "less than"}`
+}

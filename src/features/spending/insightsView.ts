@@ -8,6 +8,7 @@ import type { ListKind } from "@/features/spending/breakdown"
 import type { BalancePoint, InsightsRange } from "@/features/spending/history"
 import {
 	DAYS_IN_YEAR,
+	changeText,
 	HOURS,
 	WEEKDAYS,
 	dayIndex,
@@ -74,15 +75,6 @@ const monthLabel = (month: string) => {
 }
 
 const rounded = (robux: number) => ui.robuxAmount(Math.round(robux))
-
-const percentChange = (now: number, before: number): string => {
-	if (!before) {
-		return ""
-	}
-
-	const change = Math.round(((now - before) / before) * 100)
-	return change === 0 ? "the same as" : `${Math.abs(change)}% ${change > 0 ? "more than" : "less than"}`
-}
 
 /** Month starts across a time span, spaced so their labels fit, each January named by its year. */
 const timeTicks = (from: number, to: number, width: number): Tick[] => {
@@ -330,7 +322,7 @@ const compareSection = (data: InsightsAnswer, width: number, tip: Tip): Section 
 	const { current, previous, robux, previousRobux } = data.compare
 	const xs = Array.from({ length: DAYS_IN_YEAR }, (_, index) => index)
 	const thisYear = current.through < DAYS_IN_YEAR - 1
-	const change = percentChange(robux, previousRobux)
+	const change = changeText(robux, previousRobux)
 	const subtitle = thisYear
 		? `${formatNumber(robux)} Robux so far${change ? `, ${change} by this date in ${previous.year}` : ""}`
 		: `${formatNumber(robux)} Robux in all${change ? `, ${change} in ${previous.year}` : ""}`

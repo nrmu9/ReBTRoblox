@@ -22,6 +22,7 @@ import {
 	type InsightsRange,
 } from "@/features/spending/history"
 import { heatStep, niceTicks } from "@/features/spending/insightsCharts"
+import { changeText } from "@/features/spending/insightsDates"
 
 const withTimeZone = (zone: string, fn: () => void) => {
 	const before = process.env["TZ"]
@@ -432,4 +433,13 @@ test("A range that doesn't exist fails the typecheck", () => {
 	// @ts-expect-error a year range needs its year
 	const noYear: InsightsRange = { type: "year" }
 	assert.ok(wrong && noYear)
+})
+
+test("A year far ahead of the last reads as times as much, not a huge percent", () => {
+	assert.equal(changeText(919907, 5094), "181 times as much as")
+	assert.equal(changeText(250, 100), "2.5 times as much as")
+	assert.equal(changeText(105, 100), "5% more than")
+	assert.equal(changeText(60, 100), "40% less than")
+	assert.equal(changeText(100, 100), "the same as")
+	assert.equal(changeText(100, 0), "")
 })
