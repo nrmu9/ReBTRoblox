@@ -36,19 +36,26 @@ export const showDiscount = (price: HTMLElement, discount: Discount) => {
 
 	price.classList.add("btr-sale-price")
 	const was = `${discount.percent}% off, was ${formatNumber(discount.original)}`
+	const off = html`<span class="btr-sale-off">-${discount.percent}%</span>`
 
-	// The old price stays in the title for the longer Plus chip, which has no room for both on a card.
 	if (discount.kind === "plus") {
 		price.title = `Your Roblox Plus discount: ${was}`
-		price.append(html`<span class="btr-sale-off btr-sale-plus">Plus -${discount.percent}%</span>`)
-		return
+		off.classList.add("btr-sale-plus")
+		off.prepend(
+			html`<span class="icon icon-regular-roblox-plus" role="img" aria-label="Roblox Plus"></span>`,
+		)
+	} else {
+		price.title = `${was}${discount.label ? ` (${discount.label})` : ""}`
 	}
 
-	price.title = `${was}${discount.label ? ` (${discount.label})` : ""}`
-	price.append(
-		html`<span class="btr-sale-was">${formatNumber(discount.original)}</span>`,
-		html`<span class="btr-sale-off">-${discount.percent}%</span>`,
-	)
+	const old = html`<span class="btr-sale-was">${formatNumber(discount.original)}</span>`
+	price.append(old, off)
+
+	// Dropped whole, as it's still in the title, on a card too narrow for all of it.
+	new ResizeObserver(() => {
+		old.hidden = false
+		old.hidden = price.scrollWidth > price.clientWidth
+	}).observe(price)
 }
 
 /** Drawn like the store's sort select. */

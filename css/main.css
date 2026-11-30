@@ -3414,8 +3414,6 @@ a:hover .btr-qp,
 }
 
 .btr-wn-pulse {
-	width: 30px;
-	padding: 0;
 	animation: btr-wn-ring 1.6s ease-out infinite;
 }
 

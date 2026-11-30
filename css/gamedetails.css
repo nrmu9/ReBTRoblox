@@ -1039,11 +1039,8 @@ html body .btr-badges-container.btr-badges-grid .badge-row .badge-stats-containe
 	flex: none;
 }
 
-.btr-sale-price > .btr-sale-was {
-	flex: 0 1 auto;
-	min-width: 0;
-	overflow: hidden;
-	text-overflow: ellipsis;
+.btr-sale-was[hidden] {
+	display: none;
 }
 
 .btr-sale-was {
@@ -1064,8 +1061,18 @@ html body .btr-badges-container.btr-badges-grid .badge-row .badge-stats-containe
 
 /* Every game gets the Plus perk, so it stays quieter than a real sale. */
 .btr-sale-off.btr-sale-plus {
+	display: flex;
+	align-items: center;
+	gap: 2px;
 	color: inherit;
 	background: color-mix(in srgb, currentColor 12%, transparent);
+
+	> .icon {
+		flex: none;
+		width: 12px;
+		height: 12px;
+		background-color: currentColor;
+	}
 }
 
 .btr-offsale-pass .gear-passes-asset img {

@@ -10,7 +10,7 @@ export const NOTES: Release[] = [
 			{
 				section: "people",
 				title: "Instant Join",
-				text: "Wait for someone to join a game, and follow them in as soon as a spot opens. It's the play button on their profile.",
+				text: "Wait for someone to join a game, and follow them in as soon as a spot opens. It's the Wait & join button with a clock on their profile.",
 				page: "profile",
 				spotlight: "instantJoin",
 			},

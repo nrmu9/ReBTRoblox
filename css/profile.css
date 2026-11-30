@@ -906,8 +906,12 @@ body[data-btr-blocked="them"] .user-profile-header .button-container::before {
 	color: var(--color-system-alert, #df281f);
 }
 
+/* Gives way before Roblox's buttons do: first its label, then all but the icon. */
 .btr-instant-join-wrap {
 	display: flex;
+	/* So large that not even a fraction of a pixel comes off Roblox's labels, which only just fit. */
+	flex-shrink: 100000;
+	min-width: 40px;
 }
 
 /* Roblox fixes the row at 331px, room for its own buttons only, so ours cut its labels short. */
@@ -922,31 +926,50 @@ body[data-btr-blocked="them"] .user-profile-header .button-container::before {
 		display: grid;
 		grid-auto-flow: column;
 		grid-auto-columns: minmax(0, 1fr);
+		/* Not Roblox's 100%, which would keep the room our label gives way from. */
+		width: auto;
 	}
 }
 
-/* One square in every state, as the row has no room to grow. */
-.btr-instant-join {
+/* A label that doesn't fit wraps onto a second line, out of sight, leaving the icon. */
+.btr-instant-join-wrap > .btr-instant-join {
+	flex-wrap: wrap;
+	align-content: flex-start;
+	column-gap: 8px;
+	width: auto;
+	min-width: 40px;
+	padding: 0 8px;
 	border: 0;
 }
 
-.btr-instant-join
-	> :is(.btr-instant-join-play, .btr-instant-join-game, .btr-instant-join-spinner, .btr-instant-join-stop) {
-	display: none;
+.btr-instant-join-glyph {
+	position: relative;
+	display: grid;
+	flex: none;
+	place-items: center;
+	width: 24px;
+	height: 24px;
+	margin: 8px 0;
 }
 
-.btr-instant-join[data-state="idle"] > .btr-instant-join-play,
-.btr-instant-join[data-state="waiting"] > .btr-instant-join-game:not([hidden]),
-.btr-instant-join:not([data-state="idle"]) > .btr-instant-join-spinner {
+/* Two classes, to outrank Roblox's display on its icons. */
+.btr-instant-join .btr-instant-join-glyph > * {
+	display: none;
+	grid-area: 1 / 1;
+}
+
+.btr-instant-join[data-state="idle"] .btr-instant-join-clock,
+.btr-instant-join[data-state="waiting"] .btr-instant-join-game:not([hidden]),
+.btr-instant-join:not([data-state="idle"]) .btr-instant-join-spinner {
 	display: block;
 }
 
 .btr-instant-join[data-state="waiting"]:is(:hover, :focus-visible)
-	> :is(.btr-instant-join-game, .btr-instant-join-spinner) {
+	:is(.btr-instant-join-game, .btr-instant-join-spinner) {
 	display: none;
 }
 
-.btr-instant-join[data-state="waiting"]:is(:hover, :focus-visible) > .btr-instant-join-stop {
+.btr-instant-join[data-state="waiting"]:is(:hover, :focus-visible) .btr-instant-join-stop {
 	display: block;
 }
 
@@ -966,10 +989,32 @@ body[data-btr-blocked="them"] .user-profile-header .button-container::before {
 	animation: btr-instant-join-spin 0.8s linear infinite;
 }
 
-.btr-instant-join:has(> .btr-instant-join-game:not([hidden])) > .btr-instant-join-spinner {
+.btr-instant-join-glyph:has(> .btr-instant-join-game:not([hidden])) > .btr-instant-join-spinner {
 	position: absolute;
+	top: -4px;
+	left: -4px;
 	width: 32px;
 	height: 32px;
+}
+
+/* Every state's text in one cell, so the button keeps its width as it changes. */
+.btr-instant-join-label {
+	display: grid;
+	align-items: center;
+	height: 40px;
+	margin-right: 4px;
+
+	> * {
+		grid-area: 1 / 1;
+		visibility: hidden;
+	}
+}
+
+.btr-instant-join[data-state="idle"] [data-for="idle"],
+.btr-instant-join[data-state="waiting"]:not(:hover, :focus-visible) [data-for="waiting"],
+.btr-instant-join[data-state="waiting"]:is(:hover, :focus-visible) [data-for="stop"],
+.btr-instant-join[data-state="joining"] [data-for="joining"] {
+	visibility: visible;
 }
 
 @keyframes btr-instant-join-spin {

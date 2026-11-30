@@ -279,7 +279,7 @@ export const initInstantJoin = (userId: number, signal: AbortSignal): void => {
 					? `Waiting for them to join ${game ? game.name : "a game"}. Click to stop`
 					: state === "joining"
 						? "Joining their server"
-						: "Instant Join"
+						: "Instant Join: join automatically once they're playing"
 			button.setAttribute("aria-label", button.title)
 
 			const icon = req<HTMLImageElement>(button, ".btr-instant-join-game")
@@ -345,16 +345,20 @@ export const initInstantJoin = (userId: number, signal: AbortSignal): void => {
 			const wrap = html`<div class="btr-instant-join-wrap">
 				<button
 					type="button"
-					class="btr-instant-join foundation-web-icon-button relative clip group/interactable focus-visible:outline-focus cursor-pointer flex items-center justify-center padding-none stroke-none select-none size-1000 radius-medium bg-action-standard"
+					class="btr-instant-join foundation-web-icon-button relative clip group/interactable focus-visible:outline-focus cursor-pointer flex items-center justify-center padding-none stroke-none select-none size-1000 radius-medium bg-action-standard content-action-standard"
 				>
-					<span
-						class="icon icon-filled-play-large size-600 content-action-standard btr-instant-join-play"
-					></span>
-					<img class="btr-instant-join-game radius-small" alt="" hidden />
-					<span class="btr-instant-join-spinner content-action-standard" aria-hidden="true"></span>
-					<span
-						class="icon icon-filled-x size-600 content-action-standard btr-instant-join-stop"
-					></span>
+					<span class="btr-instant-join-glyph">
+						<span class="icon icon-regular-clock size-600 btr-instant-join-clock"></span>
+						<img class="btr-instant-join-game radius-small" alt="" hidden />
+						<span class="btr-instant-join-spinner" aria-hidden="true"></span>
+						<span class="icon icon-filled-x size-600 btr-instant-join-stop"></span>
+					</span>
+					<span class="btr-instant-join-label text-label-medium text-no-wrap" aria-hidden="true">
+						<span data-for="idle">Wait &amp; join</span>
+						<span data-for="waiting">Waiting…</span>
+						<span data-for="joining">Joining…</span>
+						<span data-for="stop">Stop waiting</span>
+					</span>
 				</button>
 			</div>`
 

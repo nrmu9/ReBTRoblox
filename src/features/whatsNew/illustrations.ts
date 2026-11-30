@@ -204,8 +204,7 @@ const instantJoin = () => {
 				<span class="btr-wn-status">Online</span>
 			</div>
 			<div class="btr-wn-actions">
-				<span class="btr-wn-button">Message</span>
-				<span class="btr-wn-button btr-wn-emphasis btr-wn-pulse"></span>
+				<span class="btr-wn-button btr-wn-pulse">Wait &amp; join</span>
 			</div>
 		</div>
 		<div class="btr-wn-window btr-wn-toast">
@@ -218,7 +217,7 @@ const instantJoin = () => {
 	</div>`
 
 	req(element, ".btr-wn-profile").prepend(avatar(0))
-	req(element, ".btr-wn-pulse").append(icon("filled-play-large"))
+	req(element, ".btr-wn-pulse").prepend(icon("regular-clock"))
 	return element
 }
 
