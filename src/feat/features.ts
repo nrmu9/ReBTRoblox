@@ -94,6 +94,32 @@ import { serverFiltersFeature } from "@/feat/servers/serverFilters"
 import { pagedServersFeature, serverRegionsFeature } from "@/feat/servers/serverHooks"
 import { serverLinksFeature } from "@/feat/servers/serverLinks"
 import { gameSpentFeature } from "@/feat/spending/gameSpent"
+// Item details, catalog, inventory, avatar editor and hidden item pages
+import { adjustAccessoriesFeature } from "@/feat/adjustAccessories"
+import {
+	catalogHoverPreviewFeature,
+	inventoryHoverPreviewFeature,
+	itemHoverPreviewFeature,
+} from "@/feat/assetTools/hoverPreview"
+import { fullRangeBodyColorsFeature } from "@/feat/avatar/bodyColors"
+import { avatarHooksFeature, stickyAvatarFeature } from "@/feat/avatar/editorHooks"
+import { inventorySearchFeature } from "@/feat/avatar/inventorySearch"
+import { catalogOwnedAssetsFeature } from "@/feat/catalog/ownedAssets"
+import { hiddenItemPageFeature } from "@/feat/hiddenPages/itemPage"
+import { inventoryEmbedFeature } from "@/feat/inventory/embed"
+import { inventoryToolsFeature } from "@/feat/inventory/tools"
+import {
+	itemContentButtonFeature,
+	itemDownloadButtonFeature,
+	itemExplorerButtonFeature,
+} from "@/feat/itemDetails/assetButtons"
+import { itemDatesFeature } from "@/feat/itemDetails/dates"
+import { itemFavoriteCountFeature } from "@/feat/itemDetails/favoriteCount"
+import { itemDetailsHooksFeature } from "@/feat/itemDetails/hooks"
+import { itemLegacyCashFeature } from "@/feat/itemDetails/legacyCash"
+import { itemPreviewerFeature } from "@/feat/itemDetails/previewer"
+import { itemSalesFeature } from "@/feat/itemDetails/sales"
+import { itemFactsFeature } from "@/feat/itemFacts"
 
 /** Every feature on the feature runtime (src/core/features), started in this order. */
 export const FEATURES = [
@@ -217,8 +243,38 @@ export const FEATURES = [
 	// Private game
 	privateGameFeature,
 
-	// Item details
+	// Item details: what pageInit did first, then in the order the onPageLoad wiring ran
+	itemHoverPreviewFeature,
+	itemDetailsHooksFeature,
 	privateGamePassFeature,
+	itemFactsFeature,
+	itemFavoriteCountFeature,
+	itemSalesFeature,
+	itemDatesFeature,
+	itemPreviewerFeature,
+	itemExplorerButtonFeature,
+	itemDownloadButtonFeature,
+	itemContentButtonFeature,
+	itemLegacyCashFeature,
+
+	// Hidden item
+	hiddenItemPageFeature,
+
+	// Catalog
+	catalogHoverPreviewFeature,
+	catalogOwnedAssetsFeature,
+
+	// Inventory
+	inventoryEmbedFeature,
+	inventoryHoverPreviewFeature,
+	inventoryToolsFeature,
+
+	// Avatar editor
+	avatarHooksFeature,
+	adjustAccessoriesFeature,
+	fullRangeBodyColorsFeature,
+	inventorySearchFeature,
+	stickyAvatarFeature,
 ] as const satisfies readonly Feature[]
 
 export type FeatureId = (typeof FEATURES)[number]["id"]

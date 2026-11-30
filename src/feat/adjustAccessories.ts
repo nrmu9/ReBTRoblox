@@ -1,5 +1,6 @@
 import { html } from "@/core/html"
 import { trapScroll } from "@/core/dom"
+import { defineFeature } from "@/core/features/define"
 import { leave } from "@/core/leave"
 import { injectScript } from "@/core/messaging"
 import { isFlag, isId, isRecord, isText } from "@/core/pageInput"
@@ -314,7 +315,14 @@ const openPanel = (list: Worn[]) => {
 	void render(list)
 }
 
-export const initAdjustAccessories = () => {
+let listening = false
+
+const initAdjustAccessories = () => {
+	if (listening) {
+		return
+	}
+
+	listening = true
 	injectScript.listen("adjustOpen", (list) => openPanel(wornList(list)))
 
 	injectScript.listen("adjustWorn", (list) => {
@@ -337,3 +345,14 @@ export const initAdjustAccessories = () => {
 		}
 	})
 }
+
+/** An Adjust panel to move, rotate and resize worn accessories, saved through the editor. */
+export const adjustAccessoriesFeature = defineFeature({
+	id: "adjustAccessories",
+	settings: ["avatar.enabled", "avatar.adjustAccessories"],
+	pages: "avatar",
+	// The page world's hook stays in the editor once installed.
+	live: false,
+	page: { name: "adjustAccessories", eager: true },
+	run: initAdjustAccessories,
+})

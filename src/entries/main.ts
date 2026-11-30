@@ -33,18 +33,13 @@ import "@/feat/navigation"
 import "@/feat/contextMenu"
 import "@/feat/loadFeature"
 
-import "@/pages/avatar"
-import "@/pages/catalog"
 import "@/pages/createDashboard"
 import "@/pages/createStore"
 import "@/pages/groupAdmin"
 import "@/pages/groups"
 import "@/pages/home"
-import "@/pages/inventory"
-import "@/pages/itemDetails"
 import "@/pages/messages"
 import "@/pages/money"
-import "@/pages/hiddenPages"
 import "@/pages/account"
 
 installExtensions()

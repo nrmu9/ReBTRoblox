@@ -1,4 +1,5 @@
 import { api, orNull } from "@/api"
+import { defineFeature } from "@/core/features/define"
 import { watch } from "@/core/watch"
 import { STATE_LAYER } from "@/ui/stateLayer"
 import { html } from "@/core/html"
@@ -288,7 +289,27 @@ const fillTypeChoices = (select: HTMLSelectElement, items: readonly InventoryIte
 	}
 }
 
-export const initInventorySearch = (signal: AbortSignal): void => {
+let hooked = false
+
+/** A search bar over every item you own, with filters and sorts, above the editor's tabs. */
+export const inventorySearchFeature = defineFeature({
+	id: "inventorySearch",
+	settings: ["avatar.enabled", "avatar.inventorySearch"],
+	pages: "avatar",
+	// Its page world listeners can't be taken back.
+	live: false,
+	run({ signal }) {
+		// Not an eager hook, so the page world would install it again on a second call.
+		if (!hooked) {
+			hooked = true
+			injectScript.call("avatarSearch")
+		}
+
+		initInventorySearch(signal)
+	},
+})
+
+const initInventorySearch = (signal: AbortSignal): void => {
 	watch(
 		".tab-content.rbx-tab-content",
 		(tabContent) => {

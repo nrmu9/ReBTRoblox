@@ -1,3 +1,4 @@
+import { defineFeature } from "@/core/features/define"
 import { html } from "@/core/html"
 import { formatNumber } from "@/core/util"
 import { clockFormat } from "@/feat/clock"
@@ -211,3 +212,17 @@ export const renderHiddenItem = async (item: ItemRef) => {
 
 	hideErrorPage(page)
 }
+
+/** Our page for an item Roblox won't show; with itemdetails.hiddenItems off it is Roblox's error page. */
+export const hiddenItemPageFeature = defineFeature({
+	id: "hiddenItemPage",
+	pages: "hiddenitem",
+	live: false,
+	run({ params }) {
+		const id = Number.parseInt(params[1] ?? "", 10)
+
+		if (Number.isSafeInteger(id) && id > 0) {
+			void renderHiddenItem({ type: params[0]?.toLowerCase() === "bundles" ? "Bundle" : "Asset", id })
+		}
+	},
+})

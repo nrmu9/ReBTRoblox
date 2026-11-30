@@ -16,4 +16,11 @@ export const catalog = {
 		parse: (json) =>
 			listOf(json, "data", (item) => (isRecord(item) && isId(item.id) ? (item as CatalogItem) : null)),
 	}),
+
+	/** The exact number of favorites, which the item page rounds. */
+	favoriteCount: defineEndpoint({
+		url: (p: { kind: "assets" | "bundles"; id: number }) =>
+			`https://catalog.roblox.com/v1/favorites/${p.kind}/${p.id}/count`,
+		parse: (json) => (typeof json === "number" ? json : null),
+	}),
 }

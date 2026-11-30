@@ -1,5 +1,6 @@
-import { SETTINGS } from "@/feat/settings"
+import { defineFeature } from "@/core/features/define"
 import type { ItemRef } from "@/feat/hiddenPages/paths"
+import { itemRoute } from "@/feat/itemDetails/dom"
 import { showBundles } from "@/feat/itemFacts/bundles"
 import { getItemDetails } from "@/feat/itemFacts/details"
 import { showFriendOwners } from "@/feat/itemFacts/friendOwners"
@@ -7,41 +8,43 @@ import { showOwnership } from "@/feat/itemFacts/ownership"
 import { showPreviousPrice } from "@/feat/itemFacts/price"
 import { factRows } from "@/feat/itemFacts/rows"
 
-let current: AbortController | null = null
+/** Facts rows on catalog items and bundles: part of bundle, previous price, owned since, friends. */
+export const itemFactsFeature = defineFeature({
+	id: "itemFacts",
+	settings: "itemdetails.enabled",
+	pages: "itemdetails",
+	run(ctx) {
+		const route = itemRoute(ctx)
 
-export const initItemFacts = (category: string, id: number) => {
-	current?.abort()
-	current = null
+		if (!route || (route.category !== "catalog" && route.category !== "bundles") || route.id <= 0) {
+			return
+		}
 
-	if ((category !== "catalog" && category !== "bundles") || !Number.isSafeInteger(id) || id <= 0) {
-		return
-	}
+		const { settings, signal } = ctx
+		const item: ItemRef = { type: route.category === "bundles" ? "Bundle" : "Asset", id: route.id }
+		const show = factRows(signal)
 
-	const item: ItemRef = { type: category === "bundles" ? "Bundle" : "Asset", id }
-	const controller = new AbortController()
-	const show = factRows(controller.signal)
-	current = controller
+		if (item.type === "Asset" && settings.get("itemdetails.partOfBundle")) {
+			void showBundles(item.id, show)
+		}
 
-	if (item.type === "Asset" && SETTINGS.get("itemdetails.partOfBundle")) {
-		void showBundles(item.id, show)
-	}
+		if (settings.get("itemdetails.friendsOwn")) {
+			void showFriendOwners(item, show)
+		}
 
-	if (SETTINGS.get("itemdetails.friendsOwn")) {
-		void showFriendOwners(item, show)
-	}
+		const wantsDetails =
+			settings.get("itemdetails.previousPrice") ||
+			settings.get("itemdetails.ownedSince") ||
+			settings.get("itemdetails.lastEquipped")
 
-	const wantsDetails =
-		SETTINGS.get("itemdetails.previousPrice") ||
-		SETTINGS.get("itemdetails.ownedSince") ||
-		SETTINGS.get("itemdetails.lastEquipped")
+		if (wantsDetails) {
+			void getItemDetails(item).then((details) => {
+				if (settings.get("itemdetails.previousPrice")) {
+					showPreviousPrice(details, show)
+				}
 
-	if (wantsDetails) {
-		void getItemDetails(item).then((details) => {
-			if (SETTINGS.get("itemdetails.previousPrice")) {
-				showPreviousPrice(details, show)
-			}
-
-			void showOwnership(item, details, show, controller.signal)
-		})
-	}
-}
+				void showOwnership(item, details, show, signal)
+			})
+		}
+	},
+})

@@ -1,12 +1,11 @@
-import { isId } from "@/core/pageInput"
-import { delay } from "@/core/util"
 import { setImmediate } from "@/core/dom"
-import { STORAGE } from "@/core/env"
+import { storage } from "@/core/extensionStorage"
+import { defineFeature } from "@/core/features/define"
 import { injectScript } from "@/core/messaging"
-import { pageInit } from "@/core/page"
+import { isId } from "@/core/pageInput"
 import { btrLocalStorage } from "@/core/storage"
-import { SETTINGS } from "@/feat/settings"
-import { loggedInUser, loadPreviewer } from "@/pages/common"
+import { loggedInUser } from "@/core/user"
+import { delay } from "@/core/util"
 import { RobloxApi } from "@/rbx/RobloxApi"
 
 const OwnerAssetCache = {
@@ -322,82 +321,87 @@ const OwnerAssetCache = {
 	},
 }
 
-pageInit.catalog = () => {
-	if (SETTINGS.get("general.hoverPreview")) {
-		loadPreviewer().then(({ HoverPreview }) => {
-			HoverPreview.register(".catalog-item-container", ".item-card-thumb-container", true)
-		})
+const sendChanges = (changes: Record<string, boolean>) => injectScript.send("updateOwnedAssets", changes)
+
+const update = () => OwnerAssetCache.update(sendChanges)
+
+// A full recheck finds items gone as well as new, which a normal update does every 5 min.
+const recheck = () => {
+	for (const next of Object.values(OwnerAssetCache.data.types) as any[]) {
+		next.lastPopulate = 0
 	}
 
-	if (!SETTINGS.get("catalog.enabled")) {
+	void update()
+}
+
+let watchingChanges = false
+
+const answerBatch = (assetIds: number[]) => {
+	OwnerAssetCache.init()
+
+	const initData: Record<string, boolean> = {}
+
+	for (const assetId of assetIds) {
+		if ((OwnerAssetCache.assetMap as Record<string, any>)[assetId]) {
+			initData[assetId] = true
+		}
+	}
+
+	sendChanges(initData)
+
+	void storage.get("assetOwnershipChangedAt").then(({ assetOwnershipChangedAt }) => {
+		const changedAt = assetOwnershipChangedAt ?? 0
+		const types = Object.values(OwnerAssetCache.data.types) as any[]
+
+		if (types.some((next) => (next.lastPopulate ?? 0) < changedAt)) {
+			recheck()
+		} else {
+			void update()
+		}
+	})
+
+	if (!watchingChanges) {
+		watchingChanges = true
+		storage.onChanged("assetOwnershipChangedAt", recheck)
+	}
+}
+
+let listening = false
+
+// The page world asks per card as React draws them; one tick's asks are answered together.
+const listenForCards = () => {
+	if (listening) {
 		return
 	}
 
-	if (SETTINGS.get("catalog.showOwnedAssets")) {
-		let currentRequest: any
+	listening = true
+	let pending: number[] | null = null
 
-		injectScript.listen("checkOwnedAsset", (assetId) => {
-			if (!isId(assetId)) {
-				return
-			}
+	injectScript.listen("checkOwnedAsset", (assetId) => {
+		if (!isId(assetId)) {
+			return
+		}
 
-			if (!currentRequest) {
-				currentRequest = []
+		if (!pending) {
+			const batch: number[] = (pending = [])
 
-				setImmediate(() => {
-					const assetIds = currentRequest
-					currentRequest = null
+			setImmediate(() => {
+				pending = null
+				answerBatch(batch)
+			})
+		}
 
-					OwnerAssetCache.init()
-
-					const initData: Record<string, any> = {}
-
-					for (const assetId of assetIds) {
-						if ((OwnerAssetCache.assetMap as Record<string, any>)[assetId]) {
-							initData[assetId] = true
-						}
-					}
-
-					injectScript.send("updateOwnedAssets", initData)
-
-					const update = () =>
-						OwnerAssetCache.update((changes: any) =>
-							injectScript.send("updateOwnedAssets", changes),
-						)
-
-					// A full recheck finds items gone as well as new, which a normal update does every 5 min.
-					const recheck = () => {
-						for (const next of Object.values(OwnerAssetCache.data.types) as any[]) {
-							next.lastPopulate = 0
-						}
-
-						void update()
-					}
-
-					STORAGE.get("assetOwnershipChangedAt", (data) => {
-						const changedAt = Number(data.assetOwnershipChangedAt ?? 0)
-						const types = Object.values(OwnerAssetCache.data.types) as any[]
-
-						if (types.some((next) => (next.lastPopulate ?? 0) < changedAt)) {
-							recheck()
-						} else {
-							void update()
-						}
-					})
-
-					chrome.storage.onChanged.addListener((changes, areaName) => {
-						if (areaName === "local" && changes.assetOwnershipChangedAt) {
-							recheck()
-						}
-					})
-
-					currentRequest = null
-				})
-			}
-
-			currentRequest.push(assetId)
-		})
-
-		injectScript.call("showOwnedAssets")
-	}
+		pending.push(assetId)
+	})
 }
+
+/** A checkmark on Marketplace cards of items you own, from a cache of your inventory. */
+export const catalogOwnedAssetsFeature = defineFeature({
+	id: "catalogOwnedAssets",
+	settings: ["catalog.enabled", "catalog.showOwnedAssets"],
+	pages: "catalog",
+	// The page world's hook stays on the cards once installed.
+	live: false,
+	page: { name: "showOwnedAssets", eager: true },
+	run: listenForCards,
+})
