@@ -235,7 +235,7 @@ const isIn = (list: readonly AnimId[], id: AnimId) => list.includes(id)
 const R6AnimParts = ["Torso", "Left Arm", "Right Arm", "Left Leg", "Right Leg"]
 
 // declare, as ES2022 fields would emit and reset what the constructors set.
-class AvatarPreviewer extends EventEmitter {
+export class AvatarPreviewer extends EventEmitter {
 	declare enabled: boolean
 	declare initialized: boolean
 	declare scene: AvatarScene

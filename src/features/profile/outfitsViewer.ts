@@ -4,17 +4,29 @@ import { api, orNull } from "@/api"
 import { html } from "@/dom/html"
 import { GROUP_LABELS, GROUP_ORDER, groupOfType } from "@/features/avatar/itemTypes"
 import {
+	createRebuilder,
 	dialogMessage,
 	itemCard,
 	openOutfitDialog,
 	outfitCard,
 	outfitGrid,
+	outfitName,
+	outfitStage,
+	showRebuilt,
+	type MissingImage,
 	type OutfitDialog,
+	type Stage,
 } from "@/features/avatar/outfitDialog"
 import { getOutfitItems, getOutfits, type Outfit, type OutfitItem } from "@/features/avatar/outfits"
 import { addProfileMenuItem } from "@/features/profile/profileMenu"
-import { req } from "@/dom/query"
+import { loggedInUserPromise } from "@/runtime/user"
+import { find, req } from "@/dom/query"
 import { on } from "@/dom/events"
+
+const loadRenderer = () => import("@/features/avatar/outfitRender")
+
+/** Roblox gives item files only to someone signed in, so nothing could be built without. */
+const canRender = async () => (await loggedInUserPromise) > 0
 
 const groupedItems = (items: OutfitItem[]): HTMLElement[] =>
 	GROUP_ORDER.flatMap((group) => {
@@ -34,36 +46,81 @@ const groupedItems = (items: OutfitItem[]): HTMLElement[] =>
 		return [section]
 	})
 
-const showOutfit = async (dialog: OutfitDialog, outfit: Outfit, list: HTMLElement, title: () => string) => {
+const startStage = async (stage: Stage, outfitId: number, signal: AbortSignal) => {
+	if (!(await canRender())) {
+		stage.setState("failed", "Sign in to see outfits in 3D")
+		return
+	}
+
+	const shown = await loadRenderer()
+		.then(({ showOutfitStage }) =>
+			showOutfitStage(stage.element, outfitId, signal, () =>
+				stage.setState("failed", "The 3D view stopped. Open the outfit again to retry."),
+			),
+		)
+		.catch(() => null)
+
+	if (signal.aborted) {
+		return
+	}
+
+	if (shown) {
+		stage.onReset(shown.reset)
+		stage.setState("ready")
+	} else {
+		stage.setState("failed", "Couldn't show this outfit in 3D")
+	}
+}
+
+const showOutfit = async (
+	dialog: OutfitDialog,
+	outfit: Outfit,
+	card: HTMLElement,
+	list: HTMLElement,
+	title: () => string,
+) => {
 	const body = dialog.body
 	const scroll = body.scrollTop
+	const view = new AbortController()
+	const stop = () => view.abort()
 
+	dialog.signal.addEventListener("abort", stop, { once: true })
 	body.dataset["btrShowing"] = String(outfit.id)
-	dialog.setTitle(outfit.name)
+	dialog.setTitle(outfitName(outfit.name))
 	dialog.setBack(() => {
+		stop()
+		dialog.signal.removeEventListener("abort", stop)
 		delete body.dataset["btrShowing"]
 		dialog.setTitle(title())
 		dialog.setBack(null)
 		body.replaceChildren(list)
 		body.scrollTop = scroll
+		req(card, "button").focus({ preventScroll: true })
 	})
-	body.replaceChildren(dialogMessage("Loading items…"))
 
-	const items = await getOutfitItems(outfit.id)
+	const stage = outfitStage(outfit, find<HTMLImageElement>(card, ".btr-outfit-thumb img")?.src || null)
+	const items = html`<div class="flex flex-col gap-medium"></div>`
+	items.append(dialogMessage("Loading items…"))
+	body.replaceChildren(stage.element, items)
+	body.scrollTop = 0
+	stage.element.focus({ preventScroll: true })
+
+	void startStage(stage, outfit.id, view.signal)
+
+	const found = await getOutfitItems(outfit.id)
 
 	// Back may have been pressed while it loaded.
-	if (body.dataset["btrShowing"] !== String(outfit.id)) {
+	if (view.signal.aborted) {
 		return
 	}
 
-	body.replaceChildren(
-		...(!items
-			? [dialogMessage("Couldn't load this outfit. Try again later.")]
-			: items.length
-				? groupedItems(items)
+	items.replaceChildren(
+		...(!found
+			? [dialogMessage("Couldn't load this outfit's items. Try again later.")]
+			: found.length
+				? groupedItems(found)
 				: [dialogMessage("This outfit has no items.")]),
 	)
-	body.scrollTop = 0
 }
 
 const openOutfits = async (userId: number) => {
@@ -94,10 +151,32 @@ const openOutfits = async (userId: number) => {
 	}
 
 	const list = outfitGrid()
+	const rebuilder = createRebuilder(dialog.body, dialog.signal)
+
+	// Pictures Roblox removed or never made are built by our renderer instead.
+	const rebuild = (outfit: Outfit) => (thumb: HTMLElement, reason: MissingImage) => {
+		void canRender().then((signedIn) => {
+			if (!signedIn) {
+				return
+			}
+
+			rebuilder.add(thumb, async () => {
+				thumb.classList.add("btr-outfit-rebuilding")
+				const url = await loadRenderer()
+					.then(({ renderOutfitStill }) => renderOutfitStill(outfit.id))
+					.catch(() => null)
+				thumb.classList.remove("btr-outfit-rebuilding")
+
+				if (url) {
+					showRebuilt(thumb, url, reason)
+				}
+			})
+		})
+	}
 
 	for (const outfit of outfits) {
-		const card = outfitCard(outfit)
-		on(req(card, "button"), "click", () => void showOutfit(dialog, outfit, list, () => title))
+		const card = outfitCard(outfit, rebuild(outfit))
+		on(req(card, "button"), "click", () => void showOutfit(dialog, outfit, card, list, () => title))
 		list.append(card)
 	}
 

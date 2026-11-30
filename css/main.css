@@ -2528,6 +2528,7 @@ a:hover .btr-qp,
 }
 
 .btr-outfit-thumb {
+	position: relative;
 	display: block;
 	overflow: hidden;
 	aspect-ratio: 1;
@@ -2559,8 +2560,141 @@ a:hover .btr-qp,
 }
 
 .btr-outfit-name {
-	display: block;
+	display: -webkit-box;
 	max-width: 100%;
+	overflow: hidden;
+	overflow-wrap: anywhere;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+}
+
+.btr-outfit-unnamed .btr-outfit-name {
+	color: var(--color-content-muted);
+}
+
+.btr-outfit-rebuilding .btr-outfit-no-image {
+	animation: btr-outfit-pulse 1.2s ease-in-out infinite alternate;
+}
+
+@keyframes btr-outfit-pulse {
+	to {
+		opacity: 0.4;
+	}
+}
+
+.btr-outfit-rebuilt {
+	position: absolute;
+	right: 4px;
+	bottom: 4px;
+	display: flex;
+	padding: 3px;
+	border-radius: 50%;
+	background: var(--color-surface-100);
+	color: var(--color-content-muted);
+	cursor: help;
+
+	svg {
+		width: 14px;
+		height: 14px;
+	}
+}
+
+.btr-outfit-stage {
+	position: relative;
+	flex: none;
+	height: min(380px, 55vh);
+	overflow: hidden;
+	touch-action: none;
+	cursor: grab;
+	user-select: none;
+
+	&:active {
+		cursor: grabbing;
+	}
+
+	&[data-btr-state="failed"] {
+		cursor: default;
+	}
+
+	&:focus-visible {
+		outline: 2px solid var(--color-focus, currentColor);
+		outline-offset: 2px;
+	}
+}
+
+.btr-outfit-stage-picture {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	object-fit: contain;
+	transition: opacity 200ms ease-out;
+
+	&:not([src]) {
+		visibility: hidden;
+	}
+
+	[data-btr-state="loading"] > & {
+		opacity: 0.5;
+	}
+
+	[data-btr-state="ready"] > & {
+		opacity: 0;
+		pointer-events: none;
+	}
+}
+
+.btr-outfit-stage > .btr-preview-container {
+	transition: opacity 200ms ease-out;
+}
+
+.btr-outfit-stage:not([data-btr-state="ready"]) > .btr-preview-container {
+	visibility: hidden;
+	opacity: 0;
+}
+
+.btr-outfit-stage-spinner {
+	position: absolute;
+	inset: 0;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	pointer-events: none;
+
+	.btr-outfit-stage:not([data-btr-state="loading"]) > & {
+		display: none;
+	}
+}
+
+.btr-outfit-stage-reset {
+	position: absolute;
+	top: 8px;
+	right: 8px;
+	z-index: 3;
+
+	svg {
+		width: 20px;
+		height: 20px;
+	}
+
+	.btr-outfit-stage:not([data-btr-state="ready"]) > & {
+		display: none;
+	}
+}
+
+.btr-outfit-stage-hint,
+.btr-outfit-stage-note {
+	position: absolute;
+	left: 12px;
+	right: 56px;
+	bottom: 8px;
+	z-index: 3;
+	pointer-events: none;
+}
+
+.btr-outfit-stage:not([data-btr-state="ready"]) > .btr-outfit-stage-hint,
+.btr-outfit-stage:not([data-btr-state="failed"]) > .btr-outfit-stage-note {
+	display: none;
 }
 
 /* Shared UI (src/ui): toasts, confirms, menus, alert buttons */

@@ -200,6 +200,12 @@ export const NOTES: Release[] = [
 			},
 			{
 				section: "items",
+				title: "Outfits in 3D",
+				text: "Open anyone's saved outfit to turn and zoom it in 3D. Outfits whose picture Roblox removed get one rebuilt, and full names show under each.",
+				page: "profile",
+			},
+			{
+				section: "items",
 				title: "Better previews",
 				text: "Dynamic heads show their mood and move their face in emotes. Previews also show glowing textures and dense fire properly, and retry by themselves when Roblox is slow instead of staying blank.",
 				page: "itemdetails",
