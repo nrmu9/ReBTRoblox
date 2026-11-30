@@ -4,6 +4,7 @@ import { everyMinute } from "@/platform/everyMinute"
 import { delay } from "@/util"
 import { isId, isRecord, str } from "@/api/check"
 import { listIds } from "@/features/activity/lists"
+import { sampleDue, type Point } from "@/features/activity/samples"
 import {
 	announceChange,
 	committed,
@@ -47,11 +48,14 @@ interface GameState {
 	name: string
 	placeId: number
 	updated: string
+	/** Each count as last saved, by field. */
+	saved?: Record<string, Point>
 }
 
 const checkGames = async (universeIds: number[]) => {
 	const events: NewEvent[] = []
 	const now = Date.now()
+	const full = await isFull()
 
 	for (const batch of chunks(universeIds, BATCH.games)) {
 		const [games, votes] = await Promise.all([
@@ -63,29 +67,32 @@ const checkGames = async (universeIds: number[]) => {
 		for (const game of games ?? []) {
 			const userId = gameSubject(game.id)
 			const before = await getState<GameState>(`game:${game.id}`)
+			const vote = votesOf.get(game.id)
+			const counts: Record<string, number> = { visits: game.visits ?? 0 }
 
-			events.push(
-				{ userId, at: now, kind: "sample", field: "players", after: game.playing ?? 0 },
-				{ userId, at: now, kind: "sample", field: "visits", after: game.visits ?? 0 },
-			)
-
-			if (Number.isSafeInteger(game.favoritedCount)) {
-				events.push({
-					userId,
-					at: now,
-					kind: "sample",
-					field: "favorites",
-					after: game.favoritedCount,
-				})
+			if (game.favoritedCount !== null && Number.isSafeInteger(game.favoritedCount)) {
+				counts["favorites"] = game.favoritedCount
 			}
 
-			const vote = votesOf.get(game.id)
-
 			if (vote) {
-				events.push(
-					{ userId, at: now, kind: "sample", field: "likes", after: vote.upVotes },
-					{ userId, at: now, kind: "sample", field: "dislikes", after: vote.downVotes },
-				)
+				counts["likes"] = vote.upVotes
+				counts["dislikes"] = vote.downVotes
+			}
+
+			// Players every check, as the times the other counts are drawn at.
+			events.push({ userId, at: now, kind: "sample", field: "players", after: game.playing ?? 0 })
+
+			const saved = { ...before?.saved }
+
+			for (const [field, value] of Object.entries(counts)) {
+				if (sampleDue(saved[field], value, now)) {
+					events.push({ userId, at: now, kind: "sample", field, after: value })
+
+					// While full nothing is written, so the last saved count stays.
+					if (!full) {
+						saved[field] = { at: now, value }
+					}
+				}
 			}
 
 			if (before && before.updated !== game.updated && Date.parse(game.updated)) {
@@ -113,7 +120,8 @@ const checkGames = async (universeIds: number[]) => {
 				name: game.name,
 				placeId: game.rootPlaceId,
 				updated: game.updated,
-			})
+				saved,
+			} satisfies GameState)
 		}
 	}
 
@@ -236,7 +244,12 @@ const tick = async () => {
 	const games = listIds("game")
 	const groups = listIds("group")
 
-	if (running || (!games.length && !groups.length) || heldUntil() > Date.now()) {
+	if (
+		running ||
+		(!games.length && !groups.length) ||
+		!SETTINGS.get("profile.lastSeen") ||
+		heldUntil() > Date.now()
+	) {
 		return
 	}
 
@@ -348,9 +361,8 @@ export const startTracking = (): void => {
 
 		const checkNew = (key: string) => () =>
 			void getState<Record<string, number>>("trackChecks").then(async (due = {}) => {
-				if (key === "games") {
-					due["games"] = 0
-				} else {
+				// A game just added has no check time of its own, so it is due already.
+				if (key === "groups") {
 					for (const groupId of listIds("group")) {
 						due[`group:${groupId}`] ??= 0
 						due[`groupGames:${groupId}`] ??= 0

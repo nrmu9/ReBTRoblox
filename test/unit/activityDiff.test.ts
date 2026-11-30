@@ -3,9 +3,11 @@ import assert from "node:assert/strict"
 import {
 	avatarHash,
 	earnedSince,
+	favoriteDiff,
 	friendDiff,
 	newAtTop,
 	profileChanges,
+	unwatchedSnapshot,
 	wearingDiff,
 	type ProfileSnapshot,
 } from "@/features/activity/diff"
@@ -139,4 +141,26 @@ test("a badge let back into the newest hundred is not new", () => {
 
 test("a badge without an award date is not counted", () => {
 	assert.deepEqual(earnedSince([{ id: 1 }], [], new Map(), 1000), [])
+})
+
+test("a favorites list read up to its cap logs additions only", () => {
+	assert.deepEqual(favoriteDiff(["1", "2", "3"], ["4", "1", "2"], false), { added: ["4"], removed: ["3"] })
+	assert.deepEqual(
+		favoriteDiff(["1", "2", "3"], ["4", "1", "2"], true),
+		{ added: ["4"], removed: [] },
+		"3 was pushed out of the read, not unfavorited",
+	)
+})
+
+test("snapshots of people no longer watched are found, others kept", () => {
+	const keep = new Set([1, 2])
+
+	for (const kind of ["badges", "favorites", "follows", "friends", "profile"]) {
+		assert.equal(unwatchedSnapshot(`${kind}:3`, keep), true, kind)
+		assert.equal(unwatchedSnapshot(`${kind}:2`, keep), false, kind)
+	}
+
+	assert.equal(unwatchedSnapshot("game:3", keep), false)
+	assert.equal(unwatchedSnapshot("watchChecks", keep), false)
+	assert.equal(unwatchedSnapshot("friends:3:extra", keep), false)
 })

@@ -1,7 +1,7 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import { peopleLabel } from "@/features/activity/labels"
-import { requestStep } from "@/features/activity/requestStep"
+import { repeatedPush, requestStep } from "@/features/activity/requestStep"
 import type { ActivityEvent } from "@/features/activity/store"
 
 const event = (kind: ActivityEvent["kind"], field?: string) =>
@@ -47,4 +47,13 @@ test("follows read from whose log it is", () => {
 	assert.equal(peopleLabel(event("followerAdded"), false), "Followed them")
 	assert.equal(peopleLabel(event("followingRemoved"), true), "You unfollowed")
 	assert.equal(peopleLabel(event("followingRemoved"), false), "They unfollowed")
+})
+
+test("a push each open tab passes on is taken once", () => {
+	const seen = new Map<string, number>()
+
+	assert.equal(repeatedPush(seen, "FriendshipDeclined:1:2", 0), false)
+	assert.equal(repeatedPush(seen, "FriendshipDeclined:1:2", 500), true, "from a second tab")
+	assert.equal(repeatedPush(seen, "FriendshipDeclined:1:3", 600), false, "about someone else")
+	assert.equal(repeatedPush(seen, "FriendshipDeclined:1:2", 10e3), false, "a new one later")
 })

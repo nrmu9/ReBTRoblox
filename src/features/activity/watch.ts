@@ -26,9 +26,11 @@ import { contentScript } from "@/platform/messaging"
 import {
 	avatarHash,
 	earnedSince,
+	favoriteDiff,
 	listDiff,
 	newAtTop,
 	profileChanges,
+	unwatchedSnapshot,
 	wearingDiff,
 	type ProfileSnapshot,
 } from "@/features/activity/diff"
@@ -196,21 +198,25 @@ const checkBadges = async (userId: number) => {
 	const before = await getState<BadgeSnapshot>(`badges:${userId}`)
 	const now = Date.now()
 	const ids = badges.map((badge) => badge.id)
-	await setState(`badges:${userId}`, { ids, checkedAt: now })
+	const save = () => setState(`badges:${userId}`, { ids, checkedAt: now })
+	const fresh = before ? listDiff(before.ids, ids).added : []
 
-	if (!before) {
-		return true
-	}
-
-	const fresh = listDiff(before.ids, ids).added
-
-	if (!fresh.length || (await isFull())) {
+	if (!before || !fresh.length || (await isFull())) {
+		await save()
 		return true
 	}
 
 	const dates = await orNull(api.badges.awardedDates({ userId, badgeIds: fresh }))
+
+	// Without their dates the new ones stay new, for the next check to log.
+	if (!dates) {
+		return false
+	}
+
+	await save()
+
 	const awardedAt = new Map<number, number>(
-		(dates ?? []).map((entry) => [entry.badgeId, Date.parse(entry.awardedDate)]),
+		dates.map((entry) => [entry.badgeId, Date.parse(entry.awardedDate)]),
 	)
 
 	const earned = earnedSince(badges, before.ids, awardedAt, before.checkedAt)
@@ -271,6 +277,8 @@ const logChanges = async (
 
 // Catalog types the profile's favorites list offers; places are read as games instead.
 const FAVORITE_TYPES = [8, 24, 3, 13, 18, 19, 17, 40, 10, 12, 38, 11, 2]
+const FAVORITE_GAME_PAGES = 5
+const FAVORITE_ITEM_PAGES = 3
 
 interface FavoriteEntry {
 	name: string
@@ -295,23 +303,38 @@ const checkFavorites = async (userId: number) => {
 	const before = await getState<FavoritesSnapshot>(`favorites:${userId}`)
 	const after: FavoritesSnapshot = { games: before?.games ?? {}, items: { ...before?.items } }
 
-	const games = await pages(api.games.favorites, { userId, limit: 100, sortOrder: "Desc" }, { maxPages: 5 })
+	// Lists that filled every page read, so were cut off at the bottom.
+	const capped = new Set<string>()
+
+	const games = await pages(
+		api.games.favorites,
+		{ userId, limit: 100, sortOrder: "Desc" },
+		{ maxPages: FAVORITE_GAME_PAGES },
+	)
 
 	if (games) {
 		after.games = Object.fromEntries(games.map((game) => [String(game.id), favoriteGame(game)]))
+
+		if (games.length >= FAVORITE_GAME_PAGES * 100) {
+			capped.add("games")
+		}
 	}
 
 	for (const type of FAVORITE_TYPES) {
 		const items = await pages(
 			api.catalog.favorites,
 			{ userId, assetType: type, limit: 100 },
-			{ maxPages: 3 },
+			{ maxPages: FAVORITE_ITEM_PAGES },
 		)
 
 		if (items) {
 			after.items[type] = Object.fromEntries(
 				items.map((item) => [String(item.id), { name: String(item["name"] ?? "") }]),
 			)
+
+			if (items.length >= FAVORITE_ITEM_PAGES * 100) {
+				capped.add(String(type))
+			}
 		}
 	}
 
@@ -327,26 +350,25 @@ const checkFavorites = async (userId: number) => {
 		kind: "game" | "item",
 		was: Record<string, FavoriteEntry>,
 		now: Record<string, FavoriteEntry>,
+		cut: boolean,
 	) => {
-		for (const [id, entry] of Object.entries(now)) {
-			if (!(id in was)) {
-				changes.push({ field: "favoriteAdded", after: { kind, id: Number(id), ...entry } })
-			}
+		const { added, removed } = favoriteDiff(Object.keys(was), Object.keys(now), cut)
+
+		for (const id of added) {
+			changes.push({ field: "favoriteAdded", after: { kind, id: Number(id), ...now[id] } })
 		}
 
-		for (const [id, entry] of Object.entries(was)) {
-			if (!(id in now)) {
-				changes.push({ field: "favoriteRemoved", before: { kind, id: Number(id), ...entry } })
-			}
+		for (const id of removed) {
+			changes.push({ field: "favoriteRemoved", before: { kind, id: Number(id), ...was[id] } })
 		}
 	}
 
-	compare("game", before.games, after.games)
+	compare("game", before.games, after.games, capped.has("games"))
 
 	for (const type of FAVORITE_TYPES) {
 		// A type first read now has nothing to compare against.
 		if (before.items[type]) {
-			compare("item", before.items[type], after.items[type] ?? {})
+			compare("item", before.items[type], after.items[type] ?? {}, capped.has(String(type)))
 		}
 	}
 
@@ -475,10 +497,36 @@ const CHECKS: Record<CheckKind, (userId: number) => Promise<boolean>> = {
 }
 
 // Each tick does the few most overdue checks, so a dozen people never means a dozen requests.
-let lastPresence = 0
-let presenceAnswered = 0
-let lastQuick = 0
+// Saved, as Chrome's worker can restart between ticks.
+const TIMES_KEY = "watchTimes"
+
+interface WatchTimes {
+	/** When presence was last asked for, and last answered. */
+	presence?: number
+	answered?: number
+	quick?: number
+}
+
+// Who is signed in, saved for an hour so it isn't asked on every tick.
+const OWN_USER_KEY = "watchOwnUser"
+const OWN_USER_EVERY = 60 * 60e3
 let ownUserId: number | null = null
+
+const ownUser = async (): Promise<number | null> => {
+	const saved = await getState<{ id: number; at: number }>(OWN_USER_KEY)
+
+	if (saved && Date.now() - saved.at < OWN_USER_EVERY) {
+		return (ownUserId = saved.id)
+	}
+
+	const id = (await orNull(api.users.authenticated()))?.id ?? null
+
+	if (id) {
+		await setState(OWN_USER_KEY, { id, at: Date.now() })
+	}
+
+	return (ownUserId = id ?? saved?.id ?? ownUserId)
+}
 
 // Ticks and refreshes take turns, as both rewrite when each check last ran.
 let turns: Promise<void> = Promise.resolve()
@@ -558,17 +606,31 @@ const tick = async () => {
 	}
 
 	await exclusive(async () => {
-		ownUserId ??= (await orNull(api.users.authenticated()))?.id ?? null
+		await ownUser()
 
 		// You too, so your own playtime and recent servers are known.
 		const presenceOf = [...new Set([...watched, ...(ownUserId ? [ownUserId] : [])])]
+		const times = (await getState<WatchTimes>(TIMES_KEY)) ?? {}
+		const now = Date.now()
+		const askNow =
+			presenceOf.length > 0 &&
+			now - (times.presence ?? 0) >= sharedInterval(PRESENCE_EVERY, globalFactor())
+		const quickNow =
+			watched.length > 0 && now - (times.quick ?? 0) >= sharedInterval(QUICK_EVERY, globalFactor())
 
-		if (
-			presenceOf.length &&
-			Date.now() - lastPresence >= sharedInterval(PRESENCE_EVERY, globalFactor())
-		) {
-			lastPresence = Date.now()
+		if (askNow) {
+			times.presence = now
+		}
 
+		if (quickNow) {
+			times.quick = now
+		}
+
+		if (askNow || quickNow) {
+			await setState(TIMES_KEY, times)
+		}
+
+		if (askNow) {
 			// Friends' presence comes live while connected, so only the rest are asked for.
 			const friends = new Set(
 				(isLive() && ownUserId && (await getState<number[]>(`friends:${ownUserId}`))) || [],
@@ -576,15 +638,14 @@ const tick = async () => {
 			const ids = presenceOf.filter((id) => !friends.has(id))
 
 			if (!ids.length || (await askPresence(ids))) {
-				presenceAnswered = lastPresence
+				times.answered = now
+				await setState(TIMES_KEY, times)
 			}
 		}
 
 		const due = (await getState<WatchChecks>("watchChecks")) ?? {}
 
-		if (watched.length && Date.now() - lastQuick >= sharedInterval(QUICK_EVERY, globalFactor())) {
-			lastQuick = Date.now()
-
+		if (quickNow) {
 			for (const userId of await quickCheck(watched)) {
 				const at = ((due[userId] ??= {}).profile = Date.now())
 
@@ -729,9 +790,7 @@ const forceCheck = async (target: ForceTarget) => {
 	}
 
 	if (target.kind === "user") {
-		ownUserId ??= (await orNull(api.users.authenticated()))?.id ?? null
-
-		if (!listIds("watched").includes(target.id) && target.id !== ownUserId) {
+		if (!listIds("watched").includes(target.id) && target.id !== (await ownUser())) {
 			return { ok: false, reason: "not watched" }
 		}
 
@@ -742,36 +801,74 @@ const forceCheck = async (target: ForceTarget) => {
 	return { ok: await forceTrackedCheck(target.kind, target.id) }
 }
 
+/** So watching someone again starts afresh rather than from an old snapshot. */
+const forgetUnwatched = async () => {
+	const own = await ownUser()
+
+	// Your own friends and followers stay for the friend log, so who you are must be known.
+	if (!own) {
+		return
+	}
+
+	const keep = new Set([...listIds("watched"), own])
+	const db = await openDb()
+	const tx = db.transaction("state", "readwrite")
+	const store = tx.objectStore("state")
+
+	store.getAllKeys().onsuccess = function () {
+		for (const key of this.result) {
+			if (typeof key === "string" && unwatchedSnapshot(key, keep)) {
+				store.delete(key)
+			}
+		}
+	}
+
+	await committed(tx)
+}
+
+const settingsLoaded = () => new Promise<void>((resolve) => SETTINGS.load(resolve))
+
 export const startWatching = (): void => {
 	everyMinute(() => void tick())
 
-	contentScript.listen("activityRefresh", (userId) => void refresh(userId))
+	contentScript.listen("activityRefresh", (userId) => void settingsLoaded().then(() => refresh(userId)))
 
 	contentScript.listen("activityForceCheck", async (target, respond) => {
+		await settingsLoaded()
 		respond(await forceCheck(target).catch(() => ({ ok: false })))
 	})
 
 	contentScript.listen("activityChecks", async (userId, respond) => {
+		await settingsLoaded()
+
 		const due = (await getState<WatchChecks>("watchChecks")) ?? {}
 		const tried = due[userId] ?? {}
 		const times = checkTimes(tried, ((await answeredChecks()) ?? due)[userId] ?? {})
+		const { presence = 0, answered = 0 } = (await getState<WatchTimes>(TIMES_KEY)) ?? {}
 
 		if (listIds("watched").includes(userId)) {
-			if (presenceAnswered) {
-				times.presence = presenceAnswered
+			if (answered) {
+				times.presence = answered
 			}
 
-			if (lastPresence > presenceAnswered) {
-				times.failedAt = Math.max(times.failedAt ?? 0, lastPresence)
+			if (presence > answered) {
+				times.failedAt = Math.max(times.failedAt ?? 0, presence)
 			}
 		}
 
 		respond(times)
 	})
 
+	// A worker stopped part way through "check all" never cleared it.
+	void storage.get("activityForceProgress").then(({ activityForceProgress: progress }) => {
+		if (progress?.running && !forcingAll) {
+			void saveProgress({ ...progress, running: false })
+		}
+	})
+
 	SETTINGS.load(() => {
 		void tick()
 		// Someone just added is looked at straight away.
-		SETTINGS.onChange("profile.watchedUsers", () => void tick())
+		SETTINGS.onChange("profile.watchedUsers", () => void exclusive(forgetUnwatched).then(() => tick()))
 	})
 }

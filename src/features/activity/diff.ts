@@ -47,6 +47,23 @@ export const newAtTop = (recent: number[], top: number[]): number[] => {
 	return top.slice(0, firstKnown === -1 ? 0 : firstKnown)
 }
 
+/** A list read up to its cap is cut off at the bottom, so what fell out isn't known to be removed. */
+export const favoriteDiff = (was: string[], now: string[], capped: boolean) => {
+	const wasSet = new Set(was)
+	const nowSet = new Set(now)
+
+	return {
+		added: now.filter((id) => !wasSet.has(id)),
+		removed: capped ? [] : was.filter((id) => !nowSet.has(id)),
+	}
+}
+
+/** Whether a saved snapshot of someone belongs to a person no longer watched. */
+export const unwatchedSnapshot = (key: string, keep: Set<number>): boolean => {
+	const match = key.match(/^(?:badges|favorites|follows|friends|profile):(\d+)$/)
+	return !!match && !keep.has(Number(match[1]))
+}
+
 /** The part of an avatar image's address that changes with the avatar. */
 export const avatarHash = (url: string | null) => url?.match(/-([0-9A-F]{32})-/i)?.[1] ?? url
 

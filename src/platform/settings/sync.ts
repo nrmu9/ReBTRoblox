@@ -145,6 +145,16 @@ const push = async (joining = false) => {
 		return
 	}
 
+	// A restarted worker has forgotten what it sent, so it asks sync what it holds.
+	if (lastSent === null) {
+		const synced = await readSync()
+
+		if (synced?.text === text && synced.header.format === payload.format) {
+			lastSent = text
+			return
+		}
+	}
+
 	if (text.length > MAX_CHARS) {
 		console.warn("[btr] settings are too large to sync")
 		return

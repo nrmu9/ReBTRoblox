@@ -9,6 +9,7 @@ import {
 	onFriendshipChanged,
 } from "@/features/activity/friends"
 import { recordPresences, setLiveSince } from "@/features/activity/presence"
+import { repeatedPush } from "@/features/activity/requestStep"
 import { SETTINGS } from "@/platform/settings"
 import { friendIdsOf, getPresences } from "@/api/helpers"
 
@@ -232,8 +233,14 @@ setInterval(() => {
 	}
 }, PING_INTERVAL)
 
+// Every open Roblox tab passes on the same push, so one seen lately is dropped.
+const relayed = new Map<string, number>()
+
 // Relayed from a Roblox tab's own connection, for when the background has none.
 contentScript.listen("friendshipLive", async (notifications) => {
+	// A message can wake the worker before its settings are read.
+	await new Promise<void>((resolve) => SETTINGS.load(resolve))
+
 	if ((USE_SOCKET && socket) || !SETTINGS.get("profile.friendLog")) {
 		return
 	}
@@ -242,7 +249,13 @@ contentScript.listen("friendshipLive", async (notifications) => {
 
 	if (ownUserId) {
 		for (const notification of notifications) {
-			void onFriendshipChanged(ownUserId, notification)
+			const args: unknown = isRecord(notification) ? notification["EventArgs"] : null
+			const users = isRecord(args) ? `${args["UserId1"]}:${args["UserId2"]}` : ""
+			const type: unknown = isRecord(notification) ? notification["Type"] : null
+
+			if (!repeatedPush(relayed, `${String(type)}:${users}`, Date.now())) {
+				void onFriendshipChanged(ownUserId, notification)
+			}
 		}
 	}
 })

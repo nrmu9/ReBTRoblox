@@ -1,4 +1,5 @@
 import { IS_BACKGROUND_PAGE } from "@/platform/env"
+import { SETTINGS } from "@/platform/settings"
 
 // Chrome kills an idle worker and its timers after ~30s; Firefox has no alarms permission.
 
@@ -8,7 +9,7 @@ const OLD_ALARMS = ["btr-presence-live"]
 
 const tasks = new Set<() => void>()
 
-const runAll = () => {
+const runTasks = () => {
 	for (const task of tasks) {
 		try {
 			task()
@@ -17,6 +18,9 @@ const runAll = () => {
 		}
 	}
 }
+
+// The alarm can wake a cold worker before its settings are read, which tasks read.
+const runAll = () => SETTINGS.load(runTasks)
 
 if (IS_BACKGROUND_PAGE) {
 	if (__MV3__) {

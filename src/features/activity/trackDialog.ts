@@ -5,6 +5,7 @@ import { LIST_SETTINGS, onList, setOnList } from "@/features/activity/lists"
 import { lineChart, type ChartMarker, type ChartPoint } from "@/features/activity/chart"
 import { buildLog, icon, swap } from "@/features/activity/logs"
 import { onActivityChange } from "@/features/activity/presence"
+import { heldAt, SAMPLE_HOLD } from "@/features/activity/samples"
 import { checkedAgo, checkNowButton, DAY } from "@/features/activity/shared"
 import { openShell } from "@/features/activity/shell"
 import { gameSubject, groupSubject, type ActivityEvent } from "@/features/activity/store"
@@ -26,31 +27,34 @@ const PERIODS = [
 	["all", "All time"],
 ] as const
 
-const pointsOf = (samples: ActivityEvent[], field: string): ChartPoint[] =>
+const savedOf = (samples: ActivityEvent[], field: string): ChartPoint[] =>
 	samples
 		.filter((sample) => sample.field === field)
 		.map((sample) => ({ at: sample.at, value: Number(sample.after) }))
 		.toReversed()
 
+/** A count saved on every check. */
+const pointsOf = (samples: ActivityEvent[], field: string, since: number): ChartPoint[] =>
+	savedOf(samples, field).filter((point) => point.at >= since)
+
+/** A game's count saved only when it changed, put back at each check's time. */
+const heldOf = (samples: ActivityEvent[], field: string, since: number): ChartPoint[] =>
+	heldAt(
+		savedOf(samples, field),
+		pointsOf(samples, "players", since).map((point) => point.at),
+	)
+
 /** Likes as a share of all votes. */
-const ratingOf = (samples: ActivityEvent[]): ChartPoint[] => {
-	const dislikes = new Map<number, number>()
+const ratingOf = (samples: ActivityEvent[], since: number): ChartPoint[] => {
+	const dislikes = new Map(heldOf(samples, "dislikes", since).map((point) => [point.at, point.value]))
 
-	for (const sample of samples) {
-		if (sample.field === "dislikes") {
-			dislikes.set(sample.at, Number(sample.after))
-		}
-	}
-
-	return samples
-		.filter((sample) => sample.field === "likes" && dislikes.has(sample.at))
-		.map((sample) => {
-			const up = Number(sample.after)
-			const total = up + must(dislikes.get(sample.at), "dislikes")
-			return { at: sample.at, value: total ? (up / total) * 100 : 0 }
+	return heldOf(samples, "likes", since)
+		.filter((point) => dislikes.has(point.at))
+		.map((point) => {
+			const total = point.value + must(dislikes.get(point.at), "dislikes")
+			return { at: point.at, value: total ? (point.value / total) * 100 : 0 }
 		})
 		.filter((point) => Number.isFinite(point.value))
-		.toReversed()
 }
 
 const percent = (value: number, decimals = 1) => `${Number(value.toFixed(decimals))}%`
@@ -84,11 +88,15 @@ const renderOverview = async (
 	state: { period: string },
 ) => {
 	const since = state.period === "all" ? undefined : Date.now() - Number(state.period) * DAY
+	const from = since ?? -Infinity
 
 	// Refetching keeps what is drawn, faded, rather than blanking it.
 	panel.classList.add("btr-track-loading")
 	const [samples, happenings] = await Promise.all([
-		getActivityEvents(subject, ["sample"], since).then((events) => events ?? []),
+		// From further back, for the counts last saved before the period.
+		getActivityEvents(subject, ["sample"], since === undefined ? undefined : since - SAMPLE_HOLD).then(
+			(events) => events ?? [],
+		),
 		getActivityEvents(subject, kind === "game" ? ["gameUpdated"] : ["shoutChanged"], since).then(
 			(events) => events ?? [],
 		),
@@ -135,10 +143,10 @@ const renderOverview = async (
 	const charts = html`<div class="btr-track-charts"></div>`
 
 	if (kind === "game") {
-		const players = pointsOf(samples, "players")
-		const visits = pointsOf(samples, "visits")
-		const favorites = pointsOf(samples, "favorites")
-		const rating = ratingOf(samples)
+		const players = pointsOf(samples, "players", from)
+		const visits = heldOf(samples, "visits", from)
+		const favorites = heldOf(samples, "favorites", from)
+		const rating = ratingOf(samples, from)
 		const values = players.map((point) => point.value)
 		const peak = players.find((point) => point.value === Math.max(...values))
 		const likes = samples.find((sample) => sample.field === "likes")?.after as number | undefined
@@ -181,7 +189,7 @@ const renderOverview = async (
 			lineChart("Rating", rating, { markers, format: percent, axis: percent }),
 		)
 	} else {
-		const members = pointsOf(samples, "members")
+		const members = pointsOf(samples, "members", from)
 
 		cards.append(
 			card("Members", members.at(-1)?.value.toLocaleString("en-US") ?? "–"),
