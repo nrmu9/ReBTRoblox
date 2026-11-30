@@ -18,6 +18,7 @@ import { quickPlayFunctions } from "@/pageWorld/quickPlay"
 import { pinnedFriendsFunctions } from "@/pageWorld/pinnedFriends"
 import { privateServerCreatedFunctions } from "@/pageWorld/privateServerCreated"
 import { avatarSearchFunctions } from "@/pageWorld/avatarSearch"
+import { creatorHubPasskeyFunctions } from "@/pageWorld/creatorHubPasskeys"
 
 export type InjectedTable = Record<string, (...args: never[]) => unknown>
 
@@ -40,6 +41,7 @@ export const injectedFunctions = {
 	...pinnedFriendsFunctions,
 	...privateServerCreatedFunctions,
 	...avatarSearchFunctions,
+	...creatorHubPasskeyFunctions,
 }
 
 export type InjectedFunctions = typeof injectedFunctions

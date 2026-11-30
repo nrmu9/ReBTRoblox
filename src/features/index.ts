@@ -37,6 +37,7 @@ import {
 import { unfriendAlertsFeature } from "@/features/activity/unfriendToast"
 import { voiceStatusFeature } from "@/features/chat/voiceStatus"
 import { whatsNewFeature } from "@/features/whatsNew/whatsNew"
+import { creatorHubPasskeysFeature } from "@/features/creatorHubPasskeys/feature"
 
 /** Site-wide features, in main.js from the start and started in this order. */
 export const SITE_FEATURES = [
@@ -81,6 +82,7 @@ export const SITE_FEATURES = [
 	createSettingsModalFeature,
 	createSettingsMenuFeature,
 	createWebpackHookFeature,
+	creatorHubPasskeysFeature,
 ] as const satisfies readonly Feature<string, SiteName>[]
 
 type PageFeature = { [P in PageWithFeatures]: PageFeatureList<P>[number] }[PageWithFeatures]

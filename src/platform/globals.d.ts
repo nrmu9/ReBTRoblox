@@ -4,6 +4,8 @@ declare const __DEV__: boolean
 declare const __MV3__: boolean
 /** Release builds: the manifest injects the stylesheets; dev builds reload them. */
 declare const __MANIFEST_CSS__: boolean
+/** Firefox builds, and Chrome dev builds made with --passkey-proxy: see src/features/creatorHubPasskeys. */
+declare const __PASSKEY_PROXY__: boolean
 
 // Page world, from Roblox: only the parts we call, unchecked.
 

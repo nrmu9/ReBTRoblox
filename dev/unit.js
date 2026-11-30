@@ -23,7 +23,7 @@ const run = async () => {
 			target: "node20",
 			alias: { "@": path.join(ROOT, "src") },
 			inject: [path.join(TESTS, "setup.js")],
-			define: { __DEV__: "false", __MV3__: "false" },
+			define: { __DEV__: "false", __MV3__: "false", __PASSKEY_PROXY__: "false" },
 			logLevel: "error",
 		})
 

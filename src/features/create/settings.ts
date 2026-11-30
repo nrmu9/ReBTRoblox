@@ -19,4 +19,13 @@ export const createSettings = defineSettings("create", {
 		desc: "Lets you download older versions of your places and assets",
 		panel: { page: "create", order: 10 },
 	}),
+	fixPasskeys: toggle({
+		default: true,
+		label: "Fix Passkeys in Firefox",
+		desc: __MV3__
+			? "Firefox only. Chrome doesn't need it"
+			: "Lets a passkey saved in Bitwarden or another password manager pass the Creator Hub's 2-step verification",
+		search: "security key bitwarden 2sv two step",
+		panel: { page: "create", order: 30 },
+	}),
 })

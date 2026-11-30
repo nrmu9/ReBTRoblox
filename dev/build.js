@@ -20,8 +20,12 @@ const MAPS = path.join(
 	args.find((arg) => arg.startsWith("--maps="))?.split("=")[1] ?? `${path.relative(ROOT, OUT)}.maps`,
 )
 
+// Bitwarden's Firefox passkeys fail in Creator Hub's 2-step frame; Chrome dev builds can opt in to test it.
+const PASSKEY_PROXY = target === "firefox" || (dev && args.includes("--passkey-proxy"))
+const PASSKEY_FRAME = "passkeyFrame"
+
 // main is a classic script too: as a module Firefox ran it after Roblox had painted.
-const CLASSIC = ["background", "content", "inject"]
+const CLASSIC = ["background", "content", "inject", ...(PASSKEY_PROXY ? [PASSKEY_FRAME] : [])]
 const ASSETS = ["css", "res"]
 // The oldest browsers the manifests install on, which the code is built for.
 const FIREFOX_MIN = 140
@@ -240,6 +244,17 @@ const writeManifest = (layout) => {
 	addFramePages(manifest, layout.framePages)
 	addPageEntries(manifest, layout)
 
+	// Only the frame itself: the www.roblox.com entries above stay in the top frame.
+	if (PASSKEY_PROXY) {
+		manifest.content_scripts.push({
+			matches: ["https://www.roblox.com/challenge/cdn/hybrid*"],
+			js: [`js/${PASSKEY_FRAME}.js`],
+			run_at: "document_start",
+			all_frames: true,
+			world: "MAIN",
+		})
+	}
+
 	if (dev) {
 		const hosts = target === "chrome" ? "host_permissions" : "permissions"
 
@@ -277,6 +292,7 @@ const shared = {
 		__MV3__: JSON.stringify(target === "chrome"),
 		// Dev builds add the stylesheets from script, which reloads them.
 		__MANIFEST_CSS__: JSON.stringify(!dev),
+		__PASSKEY_PROXY__: JSON.stringify(PASSKEY_PROXY),
 	},
 }
 
