@@ -192,31 +192,6 @@ interface XsrfInit extends RequestInit {
 	xsrf?: boolean
 }
 
-export interface RemovalResult {
-	ok: boolean
-	status: number
-	/** Seconds to wait, when the answer was a 429 that said. */
-	retryAfter: number | null
-}
-
-/** A failed removal often isn't JSON (a 429 is an HTML page). */
-const removalResult = async (res: Response): Promise<RemovalResult> => {
-	const retryAfter = Number(res.headers.get("retry-after"))
-	let refused = false
-
-	// A 200 can still say no, in its answer.
-	try {
-		const json = JSON.parse(await res.text())
-		refused = json?.isValid === false || (Array.isArray(json?.errors) && json.errors.length > 0)
-	} catch {}
-
-	return {
-		ok: res.ok && !refused,
-		status: res.status,
-		retryAfter: Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter : null,
-	}
-}
-
 export const xsrfFetch = (url: string, init: XsrfInit = {}) => {
 	init = { ...init }
 
@@ -420,13 +395,6 @@ export const RobloxApi = {
 					credentials: "include",
 				},
 			).then((res) => res.json()),
-
-		deleteBadge: (badgeId: BadgeId) =>
-			xsrfFetch(`https://badges.roblox.com/v1/user/badges/${badgeId}`, {
-				method: "DELETE",
-				credentials: "include",
-				xsrf: true,
-			}).then(removalResult),
 	},
 	catalog: {
 		getBundleDetails: cacheResult(10e3, (bundleId: BundleId) =>
@@ -783,14 +751,5 @@ export const RobloxApi = {
 					credentials: "include",
 				},
 			).then((res) => res.json()),
-	},
-	www: {
-		// What the Creator Store's own Delete from Inventory calls.
-		deleteAssetFromInventory: (assetId: AssetId) =>
-			xsrfFetch(`https://inventory.roblox.com/v2/inventory/asset/${assetId}`, {
-				method: "DELETE",
-				credentials: "include",
-				xsrf: true,
-			}).then(removalResult),
 	},
 }

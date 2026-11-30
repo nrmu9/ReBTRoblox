@@ -48,7 +48,6 @@ const startInject = () => {
 		["groupsModifyLayout", "groups.enabled", "groups.modifyLayout"],
 		["showRecommendationPlayerCount", "home.showRecommendationPlayerCount"],
 		["instantGameHoverAction", "home.instantGameHoverAction"],
-		["inventoryTools", "inventory.enabled", "inventory.inventoryTools"],
 		["itemdetails", "itemdetails.enabled"],
 		["money", "general.robuxToUSDRate"],
 		["profile", "profile.enabled"],

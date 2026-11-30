@@ -1,12 +1,10 @@
 import { onDomChanged, setImmediate } from "@/core/dom"
-import { html } from "@/core/html"
-import { injectScript } from "@/core/messaging"
 import { pageInit } from "@/core/page"
-import { delay, ready } from "@/core/util"
+import { ready } from "@/core/util"
 import { SETTINGS } from "@/feat/settings"
-import { modifyAngularTemplate, loadPreviewer } from "@/pages/common"
-import { RobloxApi } from "@/rbx/RobloxApi"
-import { query, queryAll } from "@/core/query"
+import { isOwnInventory } from "@/feat/inventory/removable"
+import { initInventoryTools } from "@/feat/inventory/tools"
+import { loadPreviewer, loggedInUserPromise } from "@/pages/common"
 
 pageInit.inventory = () => {
 	if (window.parent !== window) {
@@ -113,202 +111,13 @@ pageInit.inventory = () => {
 		})
 	}
 
-	if (!SETTINGS.get("inventory.enabled")) {
-		return
-	}
+	const embedded = window.parent !== window
 
-	if (SETTINGS.get("inventory.inventoryTools")) {
-		const validAssetTypes = [10, 13, 40, 3, 24, 2, 11, 12, 21]
-
-		modifyAngularTemplate("assets-explorer", (template) => {
-			const visibility = `$ctrl.staticData.isOwnPage && (${validAssetTypes
-				.map((x) => `$ctrl.currentData.AssetTypeId === ${x}`)
-				.join(" || ")})`
-
-			for (const title of template.$findAll(".assets-explorer-title")) {
-				title.after(
-					html` <div class="header-content" ng-show="${visibility}">
-						<a
-							class="btn btn-secondary-sm btr-it-btn btr-it-remove disabled"
-							style="float:right;margin-left:10px;"
-							>Remove</a
-						>
-					</div>`,
-				)
-			}
-
-			for (const cont of template.$findAll("#assetsItems .item-card-container")) {
-				cont.append(
-					html` <span
-						class="checkbox btr-it-checkbox"
-						ng-if="item.Creator.Id !== 1 && ${visibility}"
-					>
-						<input
-							type="checkbox"
-							id="btr-it-box{{$index}}"
-							class="btr-it-box"
-							data-index="{{$index}}"
-						/>
-						<label
-							for="btr-it-box{{$index}}"
-							style="position:absolute;left:6px;top:6px;width:auto;"
-						></label>
-					</span>`,
-				)
+	if (SETTINGS.get("inventory.enabled") && SETTINGS.get("inventory.inventoryTools") && !embedded) {
+		void loggedInUserPromise.then((me) => {
+			if (me > 0 && isOwnInventory(location.pathname, me)) {
+				initInventoryTools()
 			}
 		})
-
-		let isRemoving = false
-		let lastPressed: any = null
-
-		const updateButtons = function () {
-			query(".btr-it-btn")?.classList.toggle("disabled", !query(".btr-it-box:checked"))
-		}
-
-		injectScript.listen("inventoryUpdateEnd", updateButtons)
-
-		injectScript.call("inventoryTools")
-
-		document
-			.$on("change", ".btr-it-box", (_e) => {
-				updateButtons()
-			})
-			.$on<MouseEvent>("click", ".btr-it-checkbox", (e) => {
-				const checkbox = e.currentTarget.$req<HTMLInputElement>(".btr-it-box")
-				const id = +checkbox.dataset.index!
-
-				if (e.shiftKey && lastPressed != null && id !== lastPressed) {
-					const from = Math.min(id, lastPressed)
-					const to = Math.max(id, lastPressed)
-					const value = !checkbox.checked
-
-					for (let i = from; i <= to; i++) {
-						const box = query<HTMLInputElement>(`#btr-it-box${i}`)
-						if (box) {
-							box.checked = value
-						}
-					}
-
-					updateButtons()
-					e.preventDefault()
-				}
-
-				lastPressed = id
-			})
-			.$on("click", ".item-card-link", () => {
-				if (query(".btr-it-box:checked") != null) {
-					return false
-				}
-			})
-			.$on("click", ".btr-it-remove", async () => {
-				if (isRemoving) {
-					return
-				}
-
-				const checked = queryAll<HTMLInputElement>(".btr-it-box:checked")
-				if (!checked.length) {
-					return
-				}
-
-				isRemoving = true
-
-				const button = query<HTMLElement>(".btr-it-remove")
-				const label = button?.textContent ?? "Remove"
-				const items: Array<{
-					card: HTMLElement
-					box: HTMLInputElement
-					isBadge: boolean
-					id: number
-				}> = []
-
-				for (const box of checked) {
-					const card = box.closest<HTMLElement>(".item-card")
-					const matches = card
-						?.$find<HTMLAnchorElement>(".item-card-link")
-						// Creator Store items link to store/asset.
-						?.href.match(/(?:\/(catalog|library|game-pass|badges|store\/asset)\/|[?&]id=)(\d+)/)
-
-					if (card && matches && Number.isSafeInteger(+matches[2])) {
-						items.push({
-							card,
-							box,
-							isBadge: matches[1]?.toLowerCase() === "badges",
-							id: +matches[2],
-						})
-					}
-				}
-
-				// One at a time, so Roblox is not asked faster than it allows.
-				const removeOne = async (item: (typeof items)[number]) => {
-					try {
-						if (!item.isBadge) {
-							const data = await RobloxApi.economy.getAssetDetails(item.id)
-
-							if (!validAssetTypes.includes(data?.AssetTypeId)) {
-								return "skipped"
-							}
-						}
-
-						for (let attempt = 0; attempt < 4; attempt++) {
-							const result = item.isBadge
-								? await RobloxApi.badges.deleteBadge(item.id)
-								: await RobloxApi.www.deleteAssetFromInventory(item.id)
-
-							if (result?.ok) {
-								return "removed"
-							}
-
-							if (result?.status !== 429) {
-								return "failed"
-							}
-
-							await delay((result.retryAfter ?? 2 ** (attempt + 1)) * 1000)
-						}
-					} catch (err) {
-						console.error("[btr] could not remove", item.id, err)
-					}
-
-					return "failed"
-				}
-
-				let removed = 0
-				let failed = 0
-
-				for (const [index, item] of items.entries()) {
-					if (button) {
-						button.textContent = `Removing ${index + 1}/${items.length}`
-					}
-
-					const outcome = await removeOne(item)
-					item.card.classList.toggle("btr-it-failed", outcome === "failed")
-
-					if (outcome === "removed") {
-						item.card.remove()
-						removed++
-						await delay(300)
-					} else if (outcome === "skipped") {
-						// Not a type the inventory tools handle.
-						item.box.checked = false
-					} else {
-						failed++
-					}
-				}
-
-				isRemoving = false
-
-				if (button) {
-					button.textContent = failed ? `Couldn't remove ${failed}` : label
-
-					if (failed) {
-						setTimeout(() => (button.textContent = label), 4000)
-					}
-				}
-
-				updateButtons()
-
-				if (removed) {
-					injectScript.call("refreshInventory")
-				}
-			})
 	}
 }

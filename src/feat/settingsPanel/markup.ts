@@ -1091,7 +1091,7 @@ export const settingsMarkup = () =>
 						<toggle
 							label="Inventory Tools"
 							path="inventoryTools"
-							desc="Lets you remove several items at once"
+							desc="Adds Select to your own inventory, to remove several badges, decals, models or clothes at once"
 						></toggle>
 					</page>
 
