@@ -1,6 +1,7 @@
 import { html } from "@/core/html"
 import { injectScript } from "@/core/messaging"
 import { getHeadshots, getPrivateServers, type PrivateServer } from "@/feat/quickPlay/servers"
+import { stateLayer as uiStateLayer } from "@/ui/stateLayer"
 
 const MENU_WIDTH = 300
 const EDGE = 8
@@ -8,11 +9,8 @@ const EDGE = 8
 const BUTTON =
 	"foundation-web-button relative clip group/interactable focus-visible:outline-focus disabled:outline-none cursor-pointer flex items-center justify-center stroke-none padding-y-none select-none radius-medium text-label-small height-800 padding-x-small bg-action-standard content-action-standard"
 
-export const stateLayer = () =>
-	html`<div
-		aria-hidden="true"
-		class="absolute inset-[0] transition-colors group-hover/interactable:bg-[var(--color-state-hover)] group-active/interactable:bg-[var(--color-state-press)] group-disabled/interactable:bg-none"
-	></div>`
+/** @deprecated use stateLayer from @/ui/stateLayer */
+export const stateLayer = uiStateLayer
 
 let current: { menu: HTMLElement; close: () => void } | null = null
 
@@ -38,7 +36,7 @@ const serverRow = (server: PrivateServer, placeId: number, done: () => void) => 
 	</li>`
 
 	const join = row.$req("button")
-	join.prepend(stateLayer())
+	join.prepend(uiStateLayer())
 	join.setAttribute("aria-label", `Join ${server.name || server.ownerName}`)
 	join.$on("click", () => {
 		injectScript.call("quickPlayJoinPrivate", placeId, server.accessCode)

@@ -1,4 +1,5 @@
 import { watch } from "@/core/watch"
+import { STATE_LAYER } from "@/ui/stateLayer"
 import { html } from "@/core/html"
 import { SETTINGS } from "@/feat/settings"
 
@@ -46,10 +47,7 @@ const markList = (list: Element, grid: boolean) => {
 
 const pinButton = (row: HTMLElement) => {
 	const button = html<HTMLButtonElement>`<button type="button" class="${BUTTON} btr-private-pin">
-		<div
-			aria-hidden="true"
-			class="absolute inset-[0] transition-colors group-hover/interactable:bg-[var(--color-state-hover)] group-active/interactable:bg-[var(--color-state-press)] group-disabled/interactable:bg-none"
-		></div>
+		<div aria-hidden="true" class="${STATE_LAYER}"></div>
 		<span class="flex items-center min-width-0 gap-xsmall">
 			<span class="padding-y-xsmall text-truncate-end text-no-wrap btr-private-pin-label">Pin</span>
 		</span>

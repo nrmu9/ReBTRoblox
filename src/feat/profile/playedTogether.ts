@@ -1,4 +1,5 @@
 import { watch } from "@/core/watch"
+import { STATE_LAYER } from "@/ui/stateLayer"
 import { html } from "@/core/html"
 import { isId } from "@/core/pageInput"
 import { btrLocalStorage } from "@/core/storage"
@@ -74,10 +75,7 @@ export const showPlayedTogether = async (userId: number, signal: AbortSignal): P
 			}
 
 			const pill = html`<a class="${PILL}" href="/games/${game.rootPlaceId}/-" title="${game.name}">
-				<div
-					aria-hidden="true"
-					class="absolute inset-[0] transition-colors group-hover/interactable:bg-[var(--color-state-hover)] group-active/interactable:bg-[var(--color-state-press)]"
-				></div>
+				<div aria-hidden="true" class="${STATE_LAYER}"></div>
 				<img class="btr-played-together-icon radius-small" alt="" hidden />
 				<span class="padding-y-xsmall text-no-wrap text-truncate-end"
 					>You play <span class="btr-played-together-name"></span> together most</span

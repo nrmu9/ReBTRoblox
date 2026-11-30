@@ -1,5 +1,7 @@
 import { html } from "@/core/html"
 import { runPaced, type RunResult, type WriteAnswer } from "@/feat/bulk/run"
+import { button } from "@/ui/button"
+import { dialog } from "@/ui/dialog"
 
 export interface BulkItem {
 	id: number
@@ -25,11 +27,6 @@ export interface BulkJob {
 	onItemDone?: (item: BulkItem) => void
 	onFinish?: (result: RunResult) => void
 }
-
-const STATE_LAYER =
-	"absolute inset-[0] transition-colors group-hover/interactable:bg-[var(--color-state-hover)] group-active/interactable:bg-[var(--color-state-press)] group-disabled/interactable:bg-none"
-const BUTTON =
-	"foundation-web-button relative clip group/interactable focus-visible:outline-focus disabled:outline-none cursor-pointer flex items-center justify-center stroke-none padding-y-none select-none radius-medium text-label-medium height-1000 padding-x-medium flex-1"
 
 const STOP_TEXT = {
 	rateLimit: "Roblox asked to slow down, so it stopped here. Try the rest again in a few minutes.",
@@ -70,61 +67,45 @@ const row = (item: BulkItem, round: boolean) =>
 
 export const openBulkDialog = (job: BulkJob): void => {
 	const count = job.items.length
-	const overlay = html`<div
-		class="foundation-web-dialog-overlay padding-medium foundation-web-portal-zindex bg-common-backdrop btr-bulk-overlay"
-		data-state="open"
+	let running = false
+	let stopping = false
+	let finished = false
+
+	const intro = html`<p class="text-body-medium content-default margin-none">${job.intro}</p>`
+	const warning = html`<div
+		class="btr-bulk-warning flex items-start gap-small text-body-medium content-system-alert"
+		hidden
 	>
-		<div
-			role="dialog"
-			aria-modal="true"
-			aria-labelledby="btr-bulk-title"
-			class="relative radius-large bg-surface-100 stroke-muted stroke-standard foundation-web-dialog-content shadow-transient-high btr-bulk-dialog"
-			data-size="Medium"
-			tabindex="-1"
-		>
-			<div class="absolute foundation-web-dialog-close-container">
-				<button
-					type="button"
-					class="foundation-web-close-affordance flex stroke-none bg-none cursor-pointer relative clip group/interactable focus-visible:outline-focus bg-over-media-100 padding-small radius-circle btr-bulk-close"
-					aria-label="Close"
-				>
-					<span class="icon icon-regular-x size-[var(--icon-size-medium)]"></span>
-				</button>
-			</div>
-			<div class="padding-x-xlarge padding-top-xlarge flex flex-col gap-medium">
-				<h2 id="btr-bulk-title" class="text-heading-small margin-none">${job.title}</h2>
-				<p class="text-body-medium content-default margin-none">${job.intro}</p>
-				<div
-					class="btr-bulk-warning flex items-start gap-small text-body-medium content-system-alert"
-					hidden
-				>
-					<span
-						class="icon icon-regular-triangle-exclamation size-[var(--icon-size-small)] shrink-0"
-					></span>
-					<span>${job.warning ?? ""}</span>
-				</div>
-				<ul class="btr-bulk-list flex flex-col gap-small list-none margin-none padding-none"></ul>
-				<p class="btr-bulk-progress text-body-medium content-default margin-none" role="status"></p>
-			</div>
-			<div class="padding-xlarge flex flex-row gap-small">
-				<button
-					type="button"
-					class="${BUTTON} bg-action-standard content-action-standard btr-bulk-cancel"
-				>
-					<span class="text-truncate-end text-no-wrap">Cancel</span>
-				</button>
-				<button type="button" class="${BUTTON} bg-system-alert btr-bulk-go">
-					<span class="text-truncate-end text-no-wrap">${job.action} ${count}</span>
-				</button>
-			</div>
-		</div>
+		<span class="icon icon-regular-triangle-exclamation size-[var(--icon-size-small)] shrink-0"></span>
+		<span>${job.warning ?? ""}</span>
 	</div>`
+	const list = html`<ul
+		class="btr-bulk-list flex flex-col gap-small list-none margin-none padding-none"
+	></ul>`
+	const progress = html`<p
+		class="btr-bulk-progress text-body-medium content-default margin-none"
+		role="status"
+	></p>`
 
-	for (const button of overlay.$findAll("button")) {
-		button.prepend(html`<div aria-hidden="true" class="${STATE_LAYER}"></div>`)
-	}
+	const cancel = button({ label: "Cancel", fill: true, className: "btr-bulk-cancel" })
+	const go = button({
+		label: `${job.action} ${count}`,
+		variant: "alert",
+		fill: true,
+		className: "btr-bulk-go",
+	})
 
-	const list = overlay.$req(".btr-bulk-list")
+	const shown = dialog({
+		title: job.title,
+		body: [intro, warning, list, progress],
+		actions: [cancel, go],
+		size: "medium",
+		className: "btr-bulk-dialog",
+		overlayClass: "btr-bulk-overlay",
+		canClose: () => !running,
+	})
+
+	const closeButton = shown.closeButton!
 	const rows = new Map<number, HTMLElement>()
 
 	for (const item of job.items) {
@@ -134,7 +115,7 @@ export const openBulkDialog = (job: BulkJob): void => {
 		list.append(element)
 	}
 
-	overlay.$req<HTMLElement>(".btr-bulk-warning").hidden = !job.warning
+	warning.hidden = !job.warning
 
 	void job.icons?.then((icons) => {
 		for (const [id, element] of rows) {
@@ -148,31 +129,8 @@ export const openBulkDialog = (job: BulkJob): void => {
 		}
 	})
 
-	const progress = overlay.$req(".btr-bulk-progress")
-	const cancel = overlay.$req<HTMLButtonElement>(".btr-bulk-cancel")
-	const go = overlay.$req<HTMLButtonElement>(".btr-bulk-go")
 	const goLabel = go.$req("span")
 	const cancelLabel = cancel.$req("span")
-
-	let running = false
-	let stopping = false
-	let finished = false
-
-	const close = () => {
-		if (running) {
-			return
-		}
-
-		document.removeEventListener("keydown", onKey, true)
-		overlay.remove()
-	}
-
-	const onKey = (ev: KeyboardEvent) => {
-		if (ev.key === "Escape") {
-			ev.stopPropagation()
-			close()
-		}
-	}
 
 	const setStatus = (id: number, text: string, state: "doing" | "done" | "failed" | "") => {
 		const status = rows.get(id)?.$find<HTMLElement>(".btr-bulk-status")
@@ -191,7 +149,7 @@ export const openBulkDialog = (job: BulkJob): void => {
 		go.disabled = true
 		goLabel.textContent = `${job.doing}...`
 		cancelLabel.textContent = "Stop"
-		overlay.$req(".btr-bulk-close").hidden = true
+		closeButton.hidden = true
 
 		const result = await runPaced(job.items, job.write, {
 			gap: job.gap,
@@ -221,7 +179,7 @@ export const openBulkDialog = (job: BulkJob): void => {
 		go.hidden = true
 		cancelLabel.textContent = "Done"
 		cancel.disabled = false
-		overlay.$req(".btr-bulk-close").hidden = false
+		closeButton.hidden = false
 		job.onFinish?.(result)
 	}
 
@@ -237,18 +195,7 @@ export const openBulkDialog = (job: BulkJob): void => {
 			cancel.disabled = true
 			cancelLabel.textContent = "Stopping..."
 		} else {
-			close()
+			void shown.close()
 		}
 	})
-
-	overlay.$req(".btr-bulk-close").$on("click", close)
-	overlay.$on("mousedown", (ev: MouseEvent) => {
-		if (ev.target === overlay) {
-			close()
-		}
-	})
-
-	document.addEventListener("keydown", onKey, true)
-	document.body.append(overlay)
-	overlay.$req<HTMLElement>("[role=dialog]").focus()
 }

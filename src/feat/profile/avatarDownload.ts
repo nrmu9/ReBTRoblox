@@ -1,6 +1,6 @@
 import { api, orNull } from "@/api"
 import { delay, formatFileName } from "@/core/util"
-import { avatarToast } from "@/feat/avatar/toast"
+import { toast } from "@/ui/toast"
 import { addProfileMenuItem } from "@/feat/profile/profileMenu"
 import { startDownload } from "@/pages/common"
 
@@ -39,7 +39,7 @@ const download = async (userId: number) => {
 		: null
 
 	if (!image) {
-		avatarToast("Couldn't download the avatar. Try again in a moment.")
+		toast({ text: "Couldn't download the avatar. Try again in a moment." })
 		return
 	}
 

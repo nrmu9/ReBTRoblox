@@ -1,8 +1,9 @@
 import { html } from "@/core/html"
 import type { Outfit, OutfitItem } from "@/feat/avatar/outfits"
 import { getThumb } from "@/feat/quickSearch/sources"
-import { stateLayer } from "@/feat/spending/ui"
 import { formatUrlName } from "@/pages/common"
+import { roundButton } from "@/ui/button"
+import { dialog } from "@/ui/dialog"
 
 export interface OutfitDialog {
 	body: HTMLElement
@@ -13,84 +14,28 @@ export interface OutfitDialog {
 }
 
 export const openOutfitDialog = (title: string): OutfitDialog => {
-	const overlay = html`<div
-		class="foundation-web-dialog-overlay padding-medium foundation-web-portal-zindex bg-common-backdrop"
-		data-state="open"
-	>
-		<div
-			role="dialog"
-			aria-modal="true"
-			aria-labelledby="btr-outfit-dialog-title"
-			class="relative radius-large bg-surface-100 stroke-muted stroke-standard foundation-web-dialog-content shadow-transient-high btr-outfit-dialog"
-			data-size="Large"
-			tabindex="-1"
-		>
-			<div class="absolute foundation-web-dialog-close-container">
-				<button
-					type="button"
-					class="foundation-web-close-affordance flex stroke-none bg-none cursor-pointer relative clip group/interactable focus-visible:outline-focus bg-over-media-100 padding-small radius-circle btr-outfit-dialog-close"
-					aria-label="Close"
-				>
-					<span class="icon icon-regular-x size-[var(--icon-size-medium)]"></span>
-				</button>
-			</div>
-			<div class="padding-x-xlarge padding-top-xlarge padding-bottom-xlarge flex flex-col gap-medium">
-				<div class="flex items-center gap-small btr-outfit-dialog-head">
-					<button
-						type="button"
-						class="flex stroke-none bg-none cursor-pointer relative clip group/interactable focus-visible:outline-focus padding-small radius-circle btr-outfit-dialog-back"
-						aria-label="Back"
-						hidden
-					>
-						<span
-							class="icon icon-regular-chevron-large-left size-[var(--icon-size-medium)]"
-						></span>
-					</button>
-					<h2
-						id="btr-outfit-dialog-title"
-						class="text-heading-small margin-none text-truncate-end"
-					></h2>
-				</div>
-				<div class="btr-outfit-dialog-body flex flex-col gap-medium"></div>
-			</div>
-		</div>
-	</div>`
-
-	const closeButton = overlay.$req(".btr-outfit-dialog-close")
-	const backButton = overlay.$req<HTMLButtonElement>(".btr-outfit-dialog-back")
-	const heading = overlay.$req("#btr-outfit-dialog-title")
 	let back: (() => void) | null = null
 
-	closeButton.prepend(stateLayer())
-	backButton.prepend(stateLayer())
-	heading.textContent = title
+	// The shared stack already ignores the made-up Escape the profile menu closes itself with.
+	const shown = dialog({ title, size: "large", className: "btr-outfit-dialog" })
+	const { heading, body } = shown
 
-	// Untrusted: the profile menu closes itself with a made-up Escape just after this opens.
-	const onKey = (ev: KeyboardEvent) => {
-		if (ev.key === "Escape" && ev.isTrusted) {
-			ev.stopPropagation()
-			close()
-		}
-	}
-
-	const close = () => {
-		document.removeEventListener("keydown", onKey, true)
-		overlay.remove()
-	}
-
-	closeButton.$on("click", close)
-	backButton.$on("click", () => back?.())
-	overlay.$on("mousedown", (ev: MouseEvent) => {
-		if (ev.target === overlay) {
-			close()
-		}
+	const backButton = roundButton({
+		icon: "regular-chevron-large-left",
+		label: "Back",
+		className: "btr-outfit-dialog-back",
+		onClick: () => back?.(),
 	})
-	document.addEventListener("keydown", onKey, true)
-	document.body.append(overlay)
-	overlay.$req<HTMLElement>("[role=dialog]").focus()
+	backButton.hidden = true
+
+	const head = html`<div class="flex items-center gap-small btr-outfit-dialog-head"></div>`
+	heading.replaceWith(head)
+	heading.classList.add("text-truncate-end")
+	head.append(backButton, heading)
+	body.classList.add("btr-outfit-dialog-body")
 
 	return {
-		body: overlay.$req(".btr-outfit-dialog-body"),
+		body,
 		setTitle: (text) => {
 			heading.textContent = text
 		},
@@ -98,7 +43,7 @@ export const openOutfitDialog = (title: string): OutfitDialog => {
 			back = next
 			backButton.hidden = !next
 		},
-		close,
+		close: () => void shown.close(),
 	}
 }
 

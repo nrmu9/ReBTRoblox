@@ -1,3 +1,4 @@
+import { STATE_LAYER } from "@/ui/stateLayer"
 import { BATCH, chunks } from "@/rbx/requests"
 import { html } from "@/core/html"
 import { expectFound } from "@/core/health"
@@ -1510,9 +1511,7 @@ pageInit.profile = () => {
 
 					const item = html` <div class="btr-game">
 						<div class="btr-game-button clip group/interactable">
-							<div
-								class="absolute inset-[0] transition-colors group-hover/interactable:bg-[var(--color-state-hover)] group-active/interactable:bg-[var(--color-state-press)] group-disabled/interactable:bg-none"
-							></div>
+							<div class="${STATE_LAYER}"></div>
 							<span class="btr-game-title shimmer">&nbsp;</span>
 						</div>
 						<div class="btr-game-content" style="max-height:0">

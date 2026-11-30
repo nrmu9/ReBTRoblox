@@ -1,6 +1,7 @@
 import { trapScroll } from "@/core/dom"
 import { html } from "@/core/html"
-import { leave } from "@/core/leave"
+import { dialogFrame } from "@/ui/dialog"
+import { stateLayer } from "@/ui/stateLayer"
 
 export interface Note {
 	title: string
@@ -21,12 +22,7 @@ export interface Release {
 const BUTTON =
 	"foundation-web-button relative clip group/interactable focus-visible:outline-focus cursor-pointer flex items-center justify-center stroke-none select-none radius-medium text-label-medium height-1000 padding-x-large"
 
-const stateLayer = () =>
-	html`<span
-		aria-hidden="true"
-		class="absolute inset-[0] transition-colors group-hover/interactable:bg-[var(--color-state-hover)] group-active/interactable:bg-[var(--color-state-press)]"
-	></span>`
-
+// Not the shared button: this one has wider sides than Roblox's medium size.
 const button = (label: string, emphasis: boolean) => {
 	const element = html<HTMLButtonElement>`<button
 		type="button"
@@ -81,62 +77,39 @@ const sectionsOf = (major: Release, others: Release[]) => {
 	return sections
 }
 
-export const showMajorRelease = (major: Release, others: Release[], onDismiss?: () => void): void => {
-	document.querySelector(".btr-major-overlay")?.remove()
+/** Replaces the one showing, without counting it as dismissed. */
+let replaceShown: (() => void) | null = null
 
-	const opener = document.activeElement as HTMLElement | null
-	const overlay = html`<div
-		class="foundation-web-dialog-overlay padding-medium foundation-web-portal-zindex bg-common-backdrop btr-major-overlay"
-		data-state="open"
-	>
-		<div
-			role="dialog"
-			aria-modal="true"
-			aria-labelledby="btr-major-title"
-			class="relative radius-large bg-surface-100 stroke-muted stroke-standard foundation-web-dialog-content shadow-transient-high btr-major"
-			tabindex="-1"
-		>
-			<div class="btr-major-hero">
-				<span class="btr-major-version" aria-hidden="true">${major.version.replace(/\.0$/, "")}</span>
-				<div class="flex flex-col gap-xsmall">
-					<span class="text-label-medium content-muted">What's new</span>
-					<h2 id="btr-major-title" class="text-heading-medium content-default margin-none">
-						ReBTRoblox ${major.version}
-					</h2>
-					<p class="text-body-large content-muted margin-none">${major.headline ?? ""}</p>
-				</div>
-				<button
-					type="button"
-					class="foundation-web-close-affordance flex stroke-none bg-none cursor-pointer clip group/interactable focus-visible:outline-focus padding-small radius-circle btr-major-close"
-					aria-label="Close"
-				>
-					<span class="icon icon-regular-x size-[var(--icon-size-medium)]"></span>
-				</button>
+export const showMajorRelease = (major: Release, others: Release[], onDismiss?: () => void): void => {
+	replaceShown?.()
+
+	const parts = html`<div>
+		<div class="btr-major-hero">
+			<span class="btr-major-version" aria-hidden="true">${major.version.replace(/\.0$/, "")}</span>
+			<div class="flex flex-col gap-xsmall">
+				<span class="text-label-medium content-muted">What's new</span>
+				<h2 class="text-heading-medium content-default margin-none">ReBTRoblox ${major.version}</h2>
+				<p class="text-body-large content-muted margin-none">${major.headline ?? ""}</p>
 			</div>
-			<div class="btr-major-chips" role="navigation" aria-label="Sections"></div>
-			<div class="btr-major-body"></div>
-			<div class="btr-major-actions flex gap-small"></div>
+			<button
+				type="button"
+				class="foundation-web-close-affordance flex stroke-none bg-none cursor-pointer clip group/interactable focus-visible:outline-focus padding-small radius-circle btr-major-close"
+				aria-label="Close"
+			>
+				<span class="icon icon-regular-x size-[var(--icon-size-medium)]"></span>
+			</button>
 		</div>
+		<div class="btr-major-chips" role="navigation" aria-label="Sections"></div>
+		<div class="btr-major-body"></div>
+		<div class="btr-major-actions flex gap-small"></div>
 	</div>`
 
-	const dialog = overlay.$req<HTMLElement>("[role=dialog]")
-	const chips = overlay.$req(".btr-major-chips")
-	const body = overlay.$req(".btr-major-body")
+	const chips = parts.$req(".btr-major-chips")
+	const body = parts.$req(".btr-major-body")
 	trapScroll(body)
 
-	const close = () => {
-		document.removeEventListener("keydown", onKey, true)
-		leave(overlay)
-		opener?.focus?.()
-		onDismiss?.()
-	}
-
-	const onKey = (ev: KeyboardEvent) => {
-		if (ev.key === "Escape") {
-			ev.stopPropagation()
-			close()
-		}
-	}
+	const replaced = new AbortController()
+	const close = () => void shown.close()
 
 	for (const [name, notes] of sectionsOf(major, others)) {
 		const section = html`<section class="btr-major-section">
@@ -166,13 +139,27 @@ export const showMajorRelease = (major: Release, others: Release[], onDismiss?: 
 		openSettings("general")
 	})
 	done.$on("click", close)
-	overlay.$req(".btr-major-actions").append(settings, done)
+	parts.$req(".btr-major-actions").append(settings, done)
 
-	overlay.$req(".btr-major-close").prepend(stateLayer())
-	overlay.$req(".btr-major-close").$on("click", close)
-	overlay.$on("mousedown", (ev: MouseEvent) => ev.target === overlay && close())
-	document.addEventListener("keydown", onKey, true)
+	const closeButton = parts.$req(".btr-major-close")
+	closeButton.prepend(stateLayer())
+	closeButton.$on("click", close)
 
-	document.body.append(overlay)
-	dialog.focus()
+	const shown = dialogFrame(Array.from(parts.children), {
+		title: parts.$req("h2"),
+		className: "btr-major",
+		overlayClass: "btr-major-overlay",
+		closeButton: false,
+		fade: true,
+		signal: replaced.signal,
+		onClose: () => {
+			replaceShown = null
+
+			if (!replaced.signal.aborted) {
+				onDismiss?.()
+			}
+		},
+	})
+
+	replaceShown = () => replaced.abort()
 }

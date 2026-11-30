@@ -1,3 +1,4 @@
+import { STATE_LAYER } from "@/ui/stateLayer"
 import { html } from "@/core/html"
 import { watch } from "@/core/watch"
 import { injectScript } from "@/core/messaging"
@@ -163,10 +164,7 @@ const showPresence = (row: Row, userId: number, presence: Presence) => {
 			type="button"
 			class="btr-qs-join foundation-web-button relative clip group/interactable cursor-pointer flex items-center justify-center stroke-none select-none radius-medium text-label-small height-600 padding-x-small bg-action-emphasis content-action-emphasis"
 		>
-			<span
-				aria-hidden="true"
-				class="absolute inset-[0] transition-colors group-hover/interactable:bg-[var(--color-state-hover)] group-active/interactable:bg-[var(--color-state-press)]"
-			></span>
+			<span aria-hidden="true" class="${STATE_LAYER}"></span>
 			<span class="text-no-wrap">Join</span>
 		</button>`
 

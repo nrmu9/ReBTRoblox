@@ -1,3 +1,4 @@
+import { STATE_LAYER } from "@/ui/stateLayer"
 import { html } from "@/core/html"
 import { watch } from "@/core/watch"
 import { btrLocalStorage } from "@/core/storage"
@@ -30,10 +31,7 @@ const chip = (entry: HistoryEntry) => {
 		<span
 			class="btr-qs-chip-body bg-shift-300 content-action-utility relative clip group/interactable flex items-center gap-xsmall radius-circle padding-left-medium padding-right-medium height-800 text-label-medium"
 		>
-			<span
-				aria-hidden="true"
-				class="absolute inset-[0] transition-colors group-hover/interactable:bg-[var(--color-state-hover)] group-active/interactable:bg-[var(--color-state-press)]"
-			></span>
+			<span aria-hidden="true" class="${STATE_LAYER}"></span>
 			<span class="btr-qs-chip-label text-no-wrap text-truncate-end">${entry.label}</span>
 		</span>
 	</a>`

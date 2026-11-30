@@ -1,4 +1,5 @@
 import { watch } from "@/core/watch"
+import { STATE_LAYER } from "@/ui/stateLayer"
 import { html } from "@/core/html"
 import { api, isApiError, orNull } from "@/api"
 import { SETTINGS } from "@/feat/settings"
@@ -20,8 +21,6 @@ const MENU_CLASS =
 	"btr-privacy-menu foundation-web-menu bg-surface-100 stroke-standard stroke-default shadow-transient-high radius-large"
 const ITEM_CLASS =
 	"relative clip group/interactable focus-visible:outline-focus disabled:outline-none foundation-web-menu-item flex items-center content-default text-truncate-split cursor-pointer stroke-none bg-none text-align-x-left width-full text-body-large padding-x-large padding-y-medium gap-x-large radius-medium"
-const STATE_LAYER =
-	"absolute inset-[0] transition-colors group-hover/interactable:bg-[var(--color-state-hover)] group-active/interactable:bg-[var(--color-state-press)] group-disabled/interactable:bg-none"
 const ICON = (name: string, size = "medium") =>
 	`grow-0 shrink-0 basis-auto icon icon-regular-${name} size-[var(--icon-size-${size})] [vertical-align:middle]`
 

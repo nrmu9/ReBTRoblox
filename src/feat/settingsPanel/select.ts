@@ -1,6 +1,7 @@
 import { html } from "@/core/html"
 import { trapScroll } from "@/core/dom"
 import type { SettingsModalState } from "@/feat/settingsPanel/state"
+import { onEscape } from "@/ui/layers"
 
 // The hidden native select stays the one place the value lives; the menu mirrors it.
 export const selectUpgrader = (
@@ -16,6 +17,7 @@ export const selectUpgrader = (
 	let ownerButton: HTMLButtonElement | null = null
 	let active = -1
 	let closeTimer: ReturnType<typeof setTimeout> | undefined
+	let removeEscape = () => {}
 
 	const options = () => [...menu.children] as HTMLElement[]
 
@@ -33,6 +35,7 @@ export const selectUpgrader = (
 		}
 
 		ownerButton!.setAttribute("aria-expanded", "false")
+		removeEscape()
 
 		if (focusButton) {
 			ownerButton!.focus()
@@ -64,9 +67,12 @@ export const selectUpgrader = (
 
 	const open = (select: HTMLSelectElement, button: HTMLButtonElement) => {
 		clearTimeout(closeTimer)
+		removeEscape()
 		owner = select
 		ownerButton = button
 		button.setAttribute("aria-expanded", "true")
+		// Above the dialog's own layer, so Escape closes the menu first.
+		removeEscape = onEscape(() => close(true), signal)
 
 		menu.replaceChildren()
 
@@ -105,7 +111,7 @@ export const selectUpgrader = (
 		})
 	}
 
-	// Capture, so Escape closes the menu before it can close the dialog.
+	// Capture, so these keys work the menu rather than the page under it.
 	document.addEventListener(
 		"keydown",
 		(ev: KeyboardEvent) => {
@@ -132,9 +138,6 @@ export const selectUpgrader = (
 				case "Enter":
 				case " ":
 					choose(active)
-					break
-				case "Escape":
-					close(true)
 					break
 				case "Tab":
 					close()

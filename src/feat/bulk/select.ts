@@ -1,32 +1,15 @@
 import { html } from "@/core/html"
-
-const STATE_LAYER =
-	"absolute inset-[0] transition-colors group-hover/interactable:bg-[var(--color-state-hover)] group-active/interactable:bg-[var(--color-state-press)] group-disabled/interactable:bg-none"
-const CHIP =
-	"relative clip group/interactable focus-visible:outline-focus disabled:outline-none cursor-pointer flex justify-center items-center radius-circle stroke-none padding-left-medium padding-right-medium height-800 text-label-medium btr-bulk-chip"
-const CHIP_OFF = ["bg-shift-300", "content-action-utility"]
-const CHIP_ON = ["bg-inverse-surface-0", "content-inverse-emphasis"]
+import { chip as uiChip, setChipPressed as uiSetChipPressed } from "@/ui/chip"
+import { STATE_LAYER } from "@/ui/stateLayer"
 
 /** Roblox's filter chip, as on the friends page; pressed shows it the way Roblox shows its picked one. */
-export const chip = (label: string): HTMLButtonElement => {
-	const button = html<HTMLButtonElement>`<button
-		type="button"
-		class="${CHIP} ${CHIP_OFF.join(" ")}"
-		aria-pressed="false"
-	>
-		<div aria-hidden="true" class="${STATE_LAYER}"></div>
-		<span class="padding-y-xsmall text-no-wrap text-truncate-end">${label}</span>
-	</button>`
+export const chip = (label: string): HTMLButtonElement =>
+	uiChip({ label, pressed: false, className: "btr-bulk-chip" })
 
-	return button
-}
+/** @deprecated use setChipPressed from @/ui/chip */
+export const setChipPressed = uiSetChipPressed
 
-export const setChipPressed = (button: HTMLButtonElement, pressed: boolean): void => {
-	button.setAttribute("aria-pressed", String(pressed))
-	button.classList.remove(...(pressed ? CHIP_OFF : CHIP_ON))
-	button.classList.add(...(pressed ? CHIP_ON : CHIP_OFF))
-}
-
+/** For a chip or the alert button. */
 export const setLabel = (button: HTMLElement, label: string): void => {
 	button.$req(".text-no-wrap").textContent = label
 }

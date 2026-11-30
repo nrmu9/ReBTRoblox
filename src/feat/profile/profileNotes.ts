@@ -3,16 +3,12 @@ import { watch } from "@/core/watch"
 import { html } from "@/core/html"
 import { addProfileMenuItem } from "@/feat/profile/profileMenu"
 import { MAX_NOTE_LENGTH, normalizeNote, type NoteBook } from "@/feat/profile/noteBook"
+import { button } from "@/ui/button"
+import { chip, setChipLabel } from "@/ui/chip"
+import { dialog } from "@/ui/dialog"
 
 // Kept on this device only: not a setting, so it never syncs and never reaches the page.
 const NOTES_KEY = "profileNotes"
-
-const BUTTON =
-	"foundation-web-button relative clip group/interactable focus-visible:outline-focus disabled:outline-none cursor-pointer flex items-center justify-center stroke-none padding-y-none select-none radius-medium text-label-medium height-1000 padding-x-medium"
-const PILL =
-	"relative clip group/interactable focus-visible:outline-focus cursor-pointer flex justify-center items-center radius-circle stroke-none padding-left-medium padding-right-medium height-800 text-label-medium bg-shift-300 content-action-utility gap-xsmall"
-const STATE_LAYER =
-	"absolute inset-[0] transition-colors group-hover/interactable:bg-[var(--color-state-hover)] group-active/interactable:bg-[var(--color-state-press)] group-disabled/interactable:bg-none"
 
 const readBook = (): Promise<NoteBook> =>
 	new Promise((resolve) =>
@@ -38,105 +34,53 @@ export const setNote = async (userId: number, text: string): Promise<void> => {
 	await new Promise<void>((resolve) => STORAGE.set({ [NOTES_KEY]: book }, () => resolve()))
 }
 
-const stateLayer = () => html`<div aria-hidden="true" class="${STATE_LAYER}"></div>`
-
 const editNote = (userId: number, name: string, current: string) => {
-	const overlay = html`<div
-		class="foundation-web-dialog-overlay padding-medium foundation-web-portal-zindex bg-common-backdrop btr-note-overlay"
-		data-state="open"
-	>
-		<div
-			role="dialog"
-			aria-modal="true"
-			aria-labelledby="btr-note-title"
-			class="relative radius-large bg-surface-100 stroke-muted stroke-standard foundation-web-dialog-content shadow-transient-high btr-note-dialog"
-			data-size="Medium"
-			tabindex="-1"
-		>
-			<div class="absolute foundation-web-dialog-close-container">
-				<button
-					type="button"
-					class="foundation-web-close-affordance flex stroke-none bg-none cursor-pointer relative clip group/interactable focus-visible:outline-focus bg-over-media-100 padding-small radius-circle btr-note-close"
-					aria-label="Close"
-				>
-					<span class="icon icon-regular-x size-[var(--icon-size-medium)]"></span>
-				</button>
-			</div>
-			<div class="padding-x-xlarge padding-top-xlarge padding-bottom-large flex flex-col gap-medium">
-				<h2 id="btr-note-title" class="text-heading-small margin-none">Note about ${name}</h2>
-				<p class="text-body-medium content-muted margin-none">
-					Only you can see this. It stays in this browser and is never sent anywhere.
-				</p>
-				<textarea
-					class="btr-note-input radius-medium bg-shift-100 text-body-medium content-default"
-					rows="4"
-					maxlength="${MAX_NOTE_LENGTH}"
-					placeholder="Write a note"
-					aria-label="Note"
-				></textarea>
-			</div>
-			<div class="padding-x-xlarge padding-bottom-xlarge flex flex-row gap-small btr-note-actions">
-				<button
-					type="button"
-					class="${BUTTON} bg-action-standard content-system-alert btr-note-delete"
-					hidden
-				>
-					<span class="text-truncate-end text-no-wrap">Delete</span>
-				</button>
-				<button
-					type="button"
-					class="${BUTTON} bg-action-standard content-action-standard btr-note-cancel"
-				>
-					<span class="text-truncate-end text-no-wrap">Cancel</span>
-				</button>
-				<button
-					type="button"
-					class="${BUTTON} bg-action-emphasis content-action-emphasis btr-note-save"
-				>
-					<span class="text-truncate-end text-no-wrap">Save</span>
-				</button>
-			</div>
-		</div>
-	</div>`
-
-	overlay.$findAll("button").forEach((button) => button.prepend(stateLayer()))
-
-	const input = overlay.$req<HTMLTextAreaElement>(".btr-note-input")
+	const input = html<HTMLTextAreaElement>`<textarea
+		class="btr-note-input radius-medium bg-shift-100 text-body-medium content-default"
+		rows="4"
+		maxlength="${MAX_NOTE_LENGTH}"
+		placeholder="Write a note"
+		aria-label="Note"
+	></textarea>`
 	input.value = current
-
-	const close = () => {
-		document.removeEventListener("keydown", onKey, true)
-		overlay.remove()
-	}
 
 	const save = async (text = input.value) => {
 		await setNote(userId, text)
-		close()
+		void shown.close()
 	}
 
-	const remove = overlay.$req<HTMLButtonElement>(".btr-note-delete")
+	const remove = button({ label: "Delete", variant: "alertText", onClick: () => void save("") })
 	remove.hidden = !current
-	remove.$on("click", () => save(""))
 
-	const onKey = (event: KeyboardEvent) => {
-		if (event.key === "Escape") {
-			event.stopPropagation()
-			close()
-		} else if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
+	const shown = dialog({
+		title: `Note about ${name}`,
+		body: [
+			html`<p class="text-body-medium content-muted margin-none">
+				Only you can see this. It stays in this browser and is never sent anywhere.
+			</p>`,
+			input,
+		],
+		actions: [
+			remove,
+			button({ label: "Cancel", onClick: () => void shown.close() }),
+			button({ label: "Save", variant: "emphasis", onClick: () => void save() }),
+		],
+		bottom: "large",
+		size: "medium",
+		className: "btr-note-dialog",
+		overlayClass: "btr-note-overlay",
+		initialFocus: input,
+	})
+
+	shown.actions!.classList.add("btr-note-actions")
+	input.setSelectionRange(input.value.length, input.value.length)
+
+	shown.content.$on("keydown", (event: KeyboardEvent) => {
+		if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
 			event.preventDefault()
 			void save()
 		}
-	}
-
-	overlay.$on("click", (event: MouseEvent) => event.target === overlay && close())
-	overlay.$req(".btr-note-close").$on("click", close)
-	overlay.$req(".btr-note-cancel").$on("click", close)
-	overlay.$req(".btr-note-save").$on("click", () => save())
-	document.addEventListener("keydown", onKey, true)
-
-	document.body.append(overlay)
-	input.focus()
-	input.setSelectionRange(input.value.length, input.value.length)
+	})
 }
 
 const headerName = () =>
@@ -154,7 +98,7 @@ export const initProfileNotes = async (userId: number, signal: AbortSignal): Pro
 	const showPill = (pill: HTMLElement) => {
 		pill.hidden = !note
 		pill.title = note
-		pill.$req(".btr-note-text").textContent = note
+		setChipLabel(pill, note)
 	}
 
 	addProfileMenuItem(
@@ -177,12 +121,13 @@ export const initProfileNotes = async (userId: number, signal: AbortSignal): Pro
 				return
 			}
 
-			const pill = html`<button type="button" class="${PILL} btr-note-pill" aria-label="Your note">
-				<span class="btr-glyph btr-glyph-note" aria-hidden="true"></span>
-				<span class="btr-note-text text-no-wrap text-truncate-end"></span>
-			</button>`
-			pill.prepend(stateLayer())
-			pill.$on("click", () => editNote(userId, headerName(), note))
+			const pill = chip({
+				label: "",
+				leading: html`<span class="btr-glyph btr-glyph-note" aria-hidden="true"></span>`,
+				className: "btr-note-pill",
+				onClick: () => editNote(userId, headerName(), note),
+			})
+			pill.setAttribute("aria-label", "Your note")
 
 			pills.add(pill)
 			showPill(pill)

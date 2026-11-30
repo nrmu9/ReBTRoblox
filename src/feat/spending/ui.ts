@@ -1,6 +1,8 @@
 import { html } from "@/core/html"
 import { formatNumber } from "@/core/util"
 import { SCAN_STATUS_KEY, type ScanStatus } from "@/feat/spending/data"
+import { dialog } from "@/ui/dialog"
+import { stateLayer as uiStateLayer } from "@/ui/stateLayer"
 
 export const robuxAmount = (robux: number): HTMLElement =>
 	html`<span class="btr-spend-robux"
@@ -36,12 +38,8 @@ export const formatPeriod = (period: string, short = false): string => {
 		: String(year)
 }
 
-/** Roblox's own button state layer, which draws its hover and press. */
-export const stateLayer = (): HTMLElement =>
-	html`<div
-		aria-hidden="true"
-		class="absolute inset-[0] transition-colors group-hover/interactable:bg-[var(--color-state-hover)] group-active/interactable:bg-[var(--color-state-press)] group-disabled/interactable:bg-none"
-	></div>`
+/** @deprecated use stateLayer from @/ui/stateLayer */
+export const stateLayer = uiStateLayer
 
 export interface Dialog {
 	body: HTMLElement
@@ -49,61 +47,15 @@ export interface Dialog {
 }
 
 export const openDialog = (title: string, onClose?: () => void): Dialog => {
-	const overlay = html`<div
-		class="foundation-web-dialog-overlay padding-medium foundation-web-portal-zindex bg-common-backdrop"
-		data-state="open"
-	>
-		<div
-			role="dialog"
-			aria-modal="true"
-			aria-labelledby="btr-spend-dialog-title"
-			class="relative radius-large bg-surface-100 stroke-muted stroke-standard foundation-web-dialog-content shadow-transient-high btr-spend-dialog"
-			data-size="Medium"
-			tabindex="-1"
-		>
-			<div class="absolute foundation-web-dialog-close-container">
-				<button
-					type="button"
-					class="foundation-web-close-affordance flex stroke-none bg-none cursor-pointer relative clip group/interactable focus-visible:outline-focus bg-over-media-100 padding-small radius-circle btr-spend-dialog-close"
-					aria-label="Close"
-				>
-					<span class="icon icon-regular-x size-[var(--icon-size-medium)]"></span>
-				</button>
-			</div>
-			<div class="padding-x-xlarge padding-top-xlarge padding-bottom-xlarge flex flex-col gap-medium">
-				<h2 id="btr-spend-dialog-title" class="text-heading-small margin-none">${title}</h2>
-				<div class="btr-spend-dialog-body flex flex-col gap-medium"></div>
-			</div>
-		</div>
-	</div>`
-
-	const closeButton = overlay.$req(".btr-spend-dialog-close")
-	closeButton.prepend(stateLayer())
-
-	const onKey = (ev: KeyboardEvent) => {
-		if (ev.key === "Escape") {
-			ev.stopPropagation()
-			close()
-		}
-	}
-
-	const close = () => {
-		document.removeEventListener("keydown", onKey, true)
-		overlay.remove()
-		onClose?.()
-	}
-
-	closeButton.$on("click", close)
-	overlay.$on("mousedown", (ev: MouseEvent) => {
-		if (ev.target === overlay) {
-			close()
-		}
+	const shown = dialog({
+		title,
+		size: "medium",
+		className: "btr-spend-dialog",
+		...(onClose && { onClose }),
 	})
-	document.addEventListener("keydown", onKey, true)
-	document.body.append(overlay)
-	overlay.$req<HTMLElement>("[role=dialog]").focus()
 
-	return { body: overlay.$req(".btr-spend-dialog-body"), close }
+	shown.body.classList.add("btr-spend-dialog-body")
+	return { body: shown.body, close: () => void shown.close() }
 }
 
 // The status changes every few seconds while scanning; pages reload at most this often.

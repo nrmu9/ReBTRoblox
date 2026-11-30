@@ -1,4 +1,5 @@
 import { observe, watch } from "@/core/watch"
+import { STATE_LAYER } from "@/ui/stateLayer"
 import { html } from "@/core/html"
 import { formatNumber } from "@/core/util"
 import { getHeadshots, getMutualFriendIds } from "@/feat/profile/social"
@@ -45,10 +46,7 @@ export const initMutualFriends = async (me: number, userId: number, signal: Abor
 				class="btr-mutual-friends relative clip group/interactable focus-visible:outline-focus cursor-pointer flex justify-center items-center radius-circle stroke-none padding-left-medium padding-right-medium height-800 text-label-medium bg-shift-300 content-action-utility"
 				href="/users/${userId}/friends${MUTUALS_HASH}"
 				title="${ids.length === 1 ? "A friend" : "Friends"} you have in common"
-				><div
-					aria-hidden="true"
-					class="absolute inset-[0] transition-colors group-hover/interactable:bg-[var(--color-state-hover)] group-active/interactable:bg-[var(--color-state-press)] group-disabled/interactable:bg-none"
-				></div>
+				><div aria-hidden="true" class="${STATE_LAYER}"></div>
 				<span class="btr-mutual-faces" aria-hidden="true"></span>
 				<span class="padding-y-xsmall text-no-wrap text-truncate-end">${label}</span></a
 			>`

@@ -1,4 +1,5 @@
 import { observe, watch } from "@/core/watch"
+import { STATE_LAYER } from "@/ui/stateLayer"
 import { html } from "@/core/html"
 import { SETTINGS } from "@/feat/settings"
 
@@ -8,8 +9,6 @@ const HIDDEN = "gamedetails.hiddenPrivateServers"
 
 const BUTTON =
 	"foundation-web-button relative clip group/interactable focus-visible:outline-focus disabled:outline-none cursor-pointer flex items-center justify-center stroke-none padding-y-none select-none radius-medium text-label-small height-800 padding-x-small bg-action-standard content-action-standard"
-const STATE_LAYER =
-	"absolute inset-[0] transition-colors group-hover/interactable:bg-[var(--color-state-hover)] group-active/interactable:bg-[var(--color-state-press)] group-disabled/interactable:bg-none"
 
 export const readHidden = (value: string): Set<string> => {
 	try {

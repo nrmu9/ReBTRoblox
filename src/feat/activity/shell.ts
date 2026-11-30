@@ -1,6 +1,7 @@
 import { html } from "@/core/html"
 import { trapScroll } from "@/core/dom"
 import { selectUpgrader } from "@/feat/settingsPanel/select"
+import { onEscape, trapFocus } from "@/ui/layers"
 
 export interface Shell {
 	root: HTMLElement
@@ -191,31 +192,24 @@ export const openShell = (options: {
 		}
 
 		root.classList.remove("btr-settings-open")
-		document.removeEventListener("keydown", onKey, true)
 		setTimeout(() => root.remove(), 320)
 		opener?.focus()
 	}
 
-	const onKey = (ev: KeyboardEvent) => {
+	// An open dropdown is a layer of its own, so it takes Escape before this does.
+	onEscape((ev) => {
 		const search = ev.target instanceof HTMLInputElement && ev.target.type === "search" ? ev.target : null
 
 		// A search with text clears first, then the next Escape closes.
-		if (ev.key === "Escape" && search?.value && root.contains(search)) {
-			ev.preventDefault()
-			ev.stopPropagation()
+		if (search?.value && root.contains(search)) {
 			search.value = ""
 			search.dispatchEvent(new Event("input", { bubbles: true }))
-			return
-		}
-
-		// Handled already when it closed an open dropdown.
-		if (ev.key === "Escape" && stack.at(-1)?.root === root && !ev.defaultPrevented) {
-			ev.stopPropagation()
+		} else {
 			close()
 		}
-	}
+	}, lifetime.signal)
+	trapFocus(root, lifetime.signal)
 
-	document.addEventListener("keydown", onKey, true)
 	root.$req(".btr-activity-close").$on("click", close)
 	root.$on("click", (ev: MouseEvent) => {
 		if (ev.target === root) {

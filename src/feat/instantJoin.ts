@@ -8,6 +8,9 @@ import { delay, getJson } from "@/core/util"
 import { getPresences, type RobloxPresence } from "@/rbx/requests"
 import { isId } from "@/core/pageInput"
 import { loggedInUserPromise } from "@/pages/common"
+import { button } from "@/ui/button"
+import { dialog } from "@/ui/dialog"
+import { stateLayer } from "@/ui/stateLayer"
 
 /** The least time between two questions about where someone is. */
 const ASK_GAP = 50
@@ -109,122 +112,88 @@ const searchGames = async (query: string, session: string): Promise<GameChoice[]
 	return shown
 }
 
-const stateLayer = () =>
-	html`<div
-		aria-hidden="true"
-		class="absolute inset-[0] transition-colors group-hover/interactable:bg-[var(--color-state-hover)] group-active/interactable:bg-[var(--color-state-press)] group-disabled/interactable:bg-none"
-	></div>`
-
-const BUTTON =
-	"foundation-web-button relative clip group/interactable focus-visible:outline-focus disabled:outline-none cursor-pointer flex items-center justify-center stroke-none padding-y-none select-none radius-medium text-label-medium height-1000 padding-x-medium"
-
 const askToStart = (): Promise<{ game: GameChoice | null } | false> =>
 	new Promise((resolve) => {
 		const session = crypto.randomUUID()
 		let chosen: GameChoice | null = null
 		let searchTimer: ReturnType<typeof setTimeout> | undefined
 		let lastQuery = ""
+		let answer: { game: GameChoice | null } | false = false
 
-		const overlay = html`<div
-			class="foundation-web-dialog-overlay padding-medium foundation-web-portal-zindex bg-common-backdrop btr-instant-join-overlay"
-			data-state="open"
-		>
+		const intro = html`<p class="text-body-medium content-default margin-none">
+			Waits for them to be in a game, then puts you in their server, keeping a place for you while
+			Roblox starts. They need joins open to everyone, or you need to be friends.
+		</p>`
+
+		const picker = html`<div class="flex flex-col gap-small">
+			<label class="text-title-medium" for="btr-instant-join-search">Only in this game</label>
 			<div
-				role="dialog"
-				aria-modal="true"
-				aria-labelledby="btr-instant-join-title"
-				class="relative radius-large bg-surface-100 stroke-muted stroke-standard foundation-web-dialog-content shadow-transient-high btr-instant-join-dialog"
-				data-size="Medium"
-				tabindex="-1"
+				class="btr-instant-join-picked radius-medium bg-shift-100 flex items-center gap-medium"
+				hidden
 			>
-				<div class="absolute foundation-web-dialog-close-container">
-					<button
-						type="button"
-						class="foundation-web-close-affordance flex stroke-none bg-none cursor-pointer relative clip group/interactable focus-visible:outline-focus bg-over-media-100 padding-small radius-circle btr-instant-join-close"
-						aria-label="Close"
-					>
-						<span class="icon icon-regular-x size-[var(--icon-size-medium)]"></span>
-					</button>
-				</div>
-				<div
-					class="padding-x-xlarge padding-top-xlarge padding-bottom-xlarge flex flex-col gap-medium"
+				<img class="btr-instant-join-icon radius-small" alt="" />
+				<span
+					class="btr-instant-join-picked-name text-label-medium text-truncate-end text-no-wrap"
+				></span>
+				<button
+					type="button"
+					class="btr-instant-join-unpick relative clip group/interactable flex stroke-none bg-none cursor-pointer radius-circle"
+					aria-label="Any game"
 				>
-					<h2 id="btr-instant-join-title" class="text-heading-small margin-none">Instant Join</h2>
-					<p class="text-body-medium content-default margin-none">
-						Waits for them to be in a game, then puts you in their server, keeping a place for you
-						while Roblox starts. They need joins open to everyone, or you need to be friends.
-					</p>
-					<div class="flex flex-col gap-small">
-						<label class="text-title-medium" for="btr-instant-join-search"
-							>Only in this game</label
-						>
-						<div
-							class="btr-instant-join-picked radius-medium bg-shift-100 flex items-center gap-medium"
-							hidden
-						>
-							<img class="btr-instant-join-icon radius-small" alt="" />
-							<span
-								class="btr-instant-join-picked-name text-label-medium text-truncate-end text-no-wrap"
-							></span>
-							<button
-								type="button"
-								class="btr-instant-join-unpick flex stroke-none bg-none cursor-pointer radius-circle"
-								aria-label="Any game"
-							>
-								<span class="icon icon-regular-x size-[var(--icon-size-small)]"></span>
-							</button>
-						</div>
-						<input
-							id="btr-instant-join-search"
-							class="btr-instant-join-search radius-medium bg-shift-100 text-body-medium content-default"
-							type="text"
-							placeholder="Any game, or search for one"
-							autocomplete="off"
-						/>
-						<ul
-							class="btr-instant-join-results flex flex-col list-none margin-none padding-none"
-							role="listbox"
-						></ul>
-					</div>
-				</div>
-				<div class="padding-x-xlarge padding-bottom-xlarge flex flex-row gap-small">
-					<button
-						type="button"
-						class="${BUTTON} bg-action-standard content-action-standard flex-1 btr-instant-join-cancel"
-					>
-						<span class="text-truncate-end text-no-wrap">Cancel</span>
-					</button>
-					<button
-						type="button"
-						class="${BUTTON} bg-action-emphasis content-action-emphasis flex-1 btr-instant-join-start"
-					>
-						<span class="text-truncate-end text-no-wrap">Start waiting</span>
-					</button>
-				</div>
+					<span class="icon icon-regular-x size-[var(--icon-size-small)]"></span>
+				</button>
 			</div>
+			<input
+				id="btr-instant-join-search"
+				class="btr-instant-join-search radius-medium bg-shift-100 text-body-medium content-default"
+				type="text"
+				placeholder="Any game, or search for one"
+				autocomplete="off"
+			/>
+			<ul
+				class="btr-instant-join-results flex flex-col list-none margin-none padding-none"
+				role="listbox"
+			></ul>
 		</div>`
 
-		for (const button of overlay.$findAll("button")) {
-			button.prepend(stateLayer())
+		const search = picker.$req<HTMLInputElement>(".btr-instant-join-search")
+		const results = picker.$req(".btr-instant-join-results")
+		const picked = picker.$req(".btr-instant-join-picked")
+		const unpick = picker.$req(".btr-instant-join-unpick")
+		unpick.prepend(stateLayer())
+
+		const close = (chosenAnswer: { game: GameChoice | null } | false) => {
+			answer = chosenAnswer
+			void shown.close()
 		}
 
-		const search = overlay.$req<HTMLInputElement>(".btr-instant-join-search")
-		const results = overlay.$req(".btr-instant-join-results")
-		const picked = overlay.$req(".btr-instant-join-picked")
-
-		const close = (answer: { game: GameChoice | null } | false) => {
-			clearTimeout(searchTimer)
-			document.removeEventListener("keydown", onKey, true)
-			overlay.remove()
-			resolve(answer)
-		}
-
-		const onKey = (ev: KeyboardEvent) => {
-			if (ev.key === "Escape") {
-				ev.stopPropagation()
-				close(false)
-			}
-		}
+		const shown = dialog({
+			title: "Instant Join",
+			body: [intro, picker],
+			actions: [
+				button({
+					label: "Cancel",
+					fill: true,
+					className: "btr-instant-join-cancel",
+					onClick: () => close(false),
+				}),
+				button({
+					label: "Start waiting",
+					variant: "emphasis",
+					fill: true,
+					className: "btr-instant-join-start",
+					onClick: () => close({ game: chosen }),
+				}),
+			],
+			size: "medium",
+			className: "btr-instant-join-dialog",
+			overlayClass: "btr-instant-join-overlay",
+			initialFocus: search,
+			onClose: () => {
+				clearTimeout(searchTimer)
+				resolve(answer)
+			},
+		})
 
 		const pick = (game: GameChoice | null) => {
 			chosen = game
@@ -281,19 +250,7 @@ const askToStart = (): Promise<{ game: GameChoice | null } | false> =>
 			}, 250)
 		})
 
-		overlay.$req(".btr-instant-join-unpick").$on("click", () => pick(null))
-		overlay.$req(".btr-instant-join-close").$on("click", () => close(false))
-		overlay.$req(".btr-instant-join-cancel").$on("click", () => close(false))
-		overlay.$req(".btr-instant-join-start").$on("click", () => close({ game: chosen }))
-		overlay.$on("mousedown", (ev: MouseEvent) => {
-			if (ev.target === overlay) {
-				close(false)
-			}
-		})
-		document.addEventListener("keydown", onKey, true)
-
-		document.body.append(overlay)
-		search.focus()
+		unpick.$on("click", () => pick(null))
 	})
 
 /** Not on your own profile. */

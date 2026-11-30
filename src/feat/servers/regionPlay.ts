@@ -5,6 +5,7 @@ import { btrLocalStorage } from "@/core/storage"
 import { SETTINGS } from "@/feat/settings"
 import { getCachedServerLocation, robloxDataCenters } from "@/feat/serverDetails"
 import { findServerInRegion } from "@/feat/servers/regionFinder"
+import { stateLayer } from "@/ui/stateLayer"
 import {
 	groupRegions,
 	pickName,
@@ -26,12 +27,6 @@ const STATUS_TIME = 8e3
 /** Roblox takes a moment to start, so a second click soon after doesn't join twice. */
 const JOIN_COOLDOWN = 4e3
 const PLAY_BUTTON = `[data-testid="play-button"]`
-
-const stateLayer = () =>
-	html`<div
-		aria-hidden="true"
-		class="absolute inset-[0] transition-colors group-hover/interactable:bg-[var(--color-state-hover)] group-active/interactable:bg-[var(--color-state-press)] group-disabled/interactable:bg-none"
-	></div>`
 
 const BUTTON =
 	"foundation-web-button relative clip group/interactable focus-visible:outline-focus disabled:outline-none cursor-pointer flex items-center justify-center stroke-none padding-y-none select-none text-label-large height-1200 bg-action-emphasis content-action-emphasis"

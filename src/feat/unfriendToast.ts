@@ -2,9 +2,10 @@ import { api, orNull } from "@/api"
 import { watch } from "@/core/watch"
 import { STORAGE } from "@/core/env"
 import { html } from "@/core/html"
-import { leave } from "@/core/leave"
 import { SETTINGS } from "@/feat/settings"
-import { toastArea } from "@/feat/toasts"
+import { roundButton } from "@/ui/button"
+import { stateLayer } from "@/ui/stateLayer"
+import { toast as showToast } from "@/ui/toast"
 import { UNFRIEND_ALERTS_KEY, type UnfriendAlert, type UnfriendAlerts } from "@/feat/activity/unfriendAlert"
 import { openActivity } from "@/feat/activity/open"
 
@@ -24,12 +25,6 @@ const isAlert = (value: unknown): value is UnfriendAlert => {
 		typeof alert.displayName === "string"
 	)
 }
-
-const stateLayer = () =>
-	html`<div
-		aria-hidden="true"
-		class="absolute inset-[0] transition-colors group-hover/interactable:bg-[var(--color-state-hover)] group-active/interactable:bg-[var(--color-state-press)] group-disabled/interactable:bg-none"
-	></div>`
 
 const loadHeadshots = async (toast: HTMLElement, userIds: number[]) => {
 	const thumbs = await orNull(
@@ -79,26 +74,24 @@ export const showUnfriendToast = (alerts: UnfriendAlert[], ownUserId: number): H
 		return null
 	}
 
-	const toast = html`<div
-		class="btr-unfriend-toast bg-surface-100 stroke-muted stroke-standard radius-large shadow-transient-high flex flex-col gap-small"
-		role="status"
-	>
-		<div class="btr-unfriend-head flex items-center gap-small">
-			<span class="text-heading-small content-emphasis"
-				>${shown.length === 1 ? "Someone unfriended you" : `${shown.length} people unfriended you`}</span
-			>
-			<button
-				type="button"
-				class="btr-unfriend-close flex stroke-none bg-none cursor-pointer relative clip group/interactable focus-visible:outline-focus padding-small radius-circle"
-				aria-label="Dismiss"
-			>
-				<span class="icon icon-regular-x size-[var(--icon-size-medium)]"></span>
-			</button>
-		</div>
-		<div class="btr-unfriend-list flex flex-col"></div>
+	const head = html`<div class="btr-unfriend-head flex items-center gap-small">
+		<span class="text-heading-small content-emphasis"
+			>${shown.length === 1 ? "Someone unfriended you" : `${shown.length} people unfriended you`}</span
+		>
 	</div>`
+	const list = html`<div class="btr-unfriend-list flex flex-col"></div>`
 
-	const list = toast.$req(".btr-unfriend-list")
+	// The page world closes it by this class too, after an extension reload.
+	const close = roundButton({
+		icon: "regular-x",
+		label: "Dismiss",
+		className: "btr-unfriend-close",
+		onClick: () => void shownToast.close(),
+	})
+	head.append(close)
+
+	const shownToast = showToast({ content: [head, list], duration: null, className: "btr-unfriend-toast" })
+	const toast = shownToast.element
 
 	for (const alert of shown.slice(0, MOST_SHOWN)) {
 		list.append(personRow(alert))
@@ -115,21 +108,16 @@ export const showUnfriendToast = (alerts: UnfriendAlert[], ownUserId: number): H
 		)
 
 		toast.$req(".btr-unfriend-log").$on("click", () => {
-			leave(toast)
+			void shownToast.close()
 			void openActivity(ownUserId, "You", () => false, { tab: "friends", isOwn: true })
 		})
 	}
-
-	const close = toast.$req(".btr-unfriend-close")
-	close.prepend(stateLayer())
-	close.$on("click", () => leave(toast))
 
 	void loadHeadshots(
 		toast,
 		shown.slice(0, MOST_SHOWN).map((alert) => alert.userId),
 	)
 
-	toastArea().append(toast)
 	return toast
 }
 

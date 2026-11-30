@@ -3,6 +3,8 @@ import { leave } from "@/core/leave"
 import { injectScript } from "@/core/messaging"
 import { devHold, onRateLimits } from "@/core/rateLimit"
 import { SETTINGS } from "@/feat/settings"
+import { stateLayer } from "@/ui/stateLayer"
+import { toastArea } from "@/ui/toast"
 
 const remaining = (seconds: number) =>
 	seconds < 60 ? `${seconds}s` : `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`
@@ -31,19 +33,16 @@ export const startRateLimitNotice = (): void => {
 				class="btr-rate-limit-note relative clip group/interactable cursor-pointer bg-surface-100 stroke-muted stroke-standard radius-circle shadow-transient-high text-body-small content-default padding-x-medium padding-y-xsmall"
 				role="status"
 			>
-				<div
-					aria-hidden="true"
-					class="absolute inset-[0] transition-colors group-hover/interactable:bg-[var(--color-state-hover)] group-active/interactable:bg-[var(--color-state-press)]"
-				></div>
 				<span class="relative btr-rate-limit-text"></span>
 			</button>`
+			note.prepend(stateLayer())
 			note.title =
 				"Roblox is limiting requests, so ReBTRoblox is waiting before it sends more. Click to hide"
 			note.$on("click", () => {
 				dismissed = until
 				render()
 			})
-			;(document.body ?? document.documentElement).append(note)
+			toastArea().append(note)
 		}
 
 		note.$req(".btr-rate-limit-text").textContent = `Rate limited by Roblox · ${remaining(left)}`

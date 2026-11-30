@@ -5,8 +5,8 @@ import { watch } from "@/core/watch"
 import { html } from "@/core/html"
 import { dialogMessage, openOutfitDialog, outfitCard, outfitGrid } from "@/feat/avatar/outfitDialog"
 import { getOutfits, type AvatarLook, type Outfit } from "@/feat/avatar/outfits"
-import { avatarToast, type AvatarToast } from "@/feat/avatar/toast"
-import { stateLayer } from "@/feat/spending/ui"
+import { toast as showToast, type Toast } from "@/ui/toast"
+import { stateLayer } from "@/ui/stateLayer"
 import { putOnLook, readCurrentLook, readOutfitLook, type WearResult } from "@/feat/avatar/wearOutfit"
 
 let busy = false
@@ -18,7 +18,7 @@ const failureText = (result: Extract<WearResult, { ok: false }>, failed: string)
 			? "Too many changes at once. Try again in a minute."
 			: failed
 
-const undo = async (toast: AvatarToast, previous: AvatarLook, outfitLook: AvatarLook) => {
+const undo = async (toast: Toast, previous: AvatarLook, outfitLook: AvatarLook) => {
 	if (busy) {
 		return
 	}
@@ -41,7 +41,7 @@ const wear = async (outfit: Outfit) => {
 	}
 
 	busy = true
-	const toast = avatarToast(`Changing into ${outfit.name}…`)
+	const toast = showToast({ text: `Changing into ${outfit.name}…` })
 
 	// Read before writing, so Undo has the avatar as it was.
 	const [previous, look] = await Promise.all([readCurrentLook(), readOutfitLook(outfit.id)])

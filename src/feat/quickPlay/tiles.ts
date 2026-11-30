@@ -4,7 +4,8 @@ import { isId } from "@/core/pageInput"
 import { SETTINGS } from "@/feat/settings"
 import { flipBookmark, isBookmarked, onBookmarksChange } from "@/feat/bookmarks/store"
 import { getPlaceInfo, type PlaceInfo } from "@/feat/quickPlay/details"
-import { closeServerMenu, openServerMenu, stateLayer } from "@/feat/quickPlay/menu"
+import { closeServerMenu, openServerMenu } from "@/feat/quickPlay/menu"
+import { stateLayer } from "@/ui/stateLayer"
 
 // One listener on the document; a tile gets its buttons the first time it's hovered.
 

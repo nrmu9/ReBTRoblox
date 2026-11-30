@@ -3,7 +3,7 @@ import { STORAGE } from "@/core/env"
 import { html } from "@/core/html"
 import { formatBytes } from "@/feat/activity/data"
 import { SETTINGS } from "@/feat/settings"
-import { toastArea } from "@/feat/toasts"
+import { toastArea } from "@/ui/toast"
 import { leave } from "@/core/leave"
 
 // Dismissing a notice hides it until the next level.

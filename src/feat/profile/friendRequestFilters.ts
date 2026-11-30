@@ -1,4 +1,5 @@
 import { watch } from "@/core/watch"
+import { stateLayer } from "@/ui/stateLayer"
 import { html } from "@/core/html"
 import { formatNumber } from "@/core/util"
 import { getHeadshots } from "@/feat/profile/social"
@@ -28,8 +29,6 @@ const CHIP =
 	"relative clip group/interactable focus-visible:outline-focus cursor-pointer flex justify-center items-center radius-circle stroke-none padding-left-medium padding-right-medium height-800 text-label-medium gap-xsmall"
 const CHIP_ON = "bg-inverse-surface-0 content-inverse-emphasis"
 const CHIP_OFF = "bg-shift-300 content-action-utility"
-const STATE_LAYER =
-	"absolute inset-[0] transition-colors group-hover/interactable:bg-[var(--color-state-hover)] group-active/interactable:bg-[var(--color-state-press)]"
 const MENU =
 	"foundation-web-menu bg-surface-100 stroke-standard stroke-default shadow-transient-high radius-large"
 const MENU_ITEM =
@@ -67,8 +66,6 @@ const AGES: Choice<number>[] = [
 
 // Kept while the page is open, so coming back to the tab shows the same view.
 let view: RequestView = { ...DEFAULT_VIEW }
-
-const stateLayer = () => html`<div aria-hidden="true" class="${STATE_LAYER}"></div>`
 
 const setChip = (chip: HTMLElement, on: boolean) => {
 	chip.className = `${CHIP} ${on ? CHIP_ON : CHIP_OFF} btr-request-chip`

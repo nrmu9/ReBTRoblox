@@ -7,6 +7,8 @@ import { getCachedServerDetails, getServerDetails, lookUpJoin } from "@/feat/ser
 import { formatUptime, parseLaunch, SERVER_BLOCK_TEXT, serverBlock, type Launch } from "@/feat/servers/format"
 import { SETTINGS } from "@/feat/settings"
 import { getPresences, getUsers } from "@/rbx/requests"
+import { button } from "@/ui/button"
+import { dialogFrame } from "@/ui/dialog"
 
 // Roblox launches the client via a hidden iframe#gamelaunch whose src names the join.
 
@@ -26,15 +28,6 @@ const STATUS_WAITING = [0, 1]
 
 const UPTIME_TICK = 1e3
 const ICON_SIZE = "150x150"
-
-const BUTTON =
-	"foundation-web-button relative clip group/interactable focus-visible:outline-focus disabled:outline-none cursor-pointer flex items-center justify-center stroke-none padding-y-none select-none radius-medium text-label-medium height-1000 padding-x-medium"
-
-const stateLayer = () =>
-	html`<div
-		aria-hidden="true"
-		class="absolute inset-[0] transition-colors group-hover/interactable:bg-[var(--color-state-hover)] group-active/interactable:bg-[var(--color-state-press)] group-disabled/interactable:bg-none"
-	></div>`
 
 interface Joining {
 	launch: Launch
@@ -296,75 +289,26 @@ const gather = async (state: Joining, update: () => void, signal: AbortSignal) =
 
 /** Keeps the panel up once Roblox's own dialog has closed. */
 const openOwnDialog = (panel: HTMLElement, close: () => void, signal: AbortSignal) => {
-	const overlay = html`<div
-		class="foundation-web-dialog-overlay padding-medium foundation-web-portal-zindex bg-common-backdrop btr-joining-overlay"
-		data-state="open"
-	>
-		<div
-			role="dialog"
-			aria-modal="true"
-			aria-labelledby="btr-joining-title"
-			class="relative radius-large bg-surface-100 stroke-muted stroke-standard foundation-web-dialog-content shadow-transient-high btr-joining-dialog"
-			data-size="Medium"
-			tabindex="-1"
-		>
-			<div class="absolute foundation-web-dialog-close-container">
-				<button
-					type="button"
-					class="foundation-web-close-affordance flex stroke-none bg-none cursor-pointer relative clip group/interactable focus-visible:outline-focus bg-over-media-100 padding-small radius-circle btr-joining-close"
-					aria-label="Close"
-				>
-					<span class="icon icon-regular-x size-[var(--icon-size-medium)]"></span>
-				</button>
-			</div>
-			<div class="padding-x-xlarge padding-top-xlarge padding-bottom-large">
-				<h2 id="btr-joining-title" class="text-heading-small margin-none">What you're joining</h2>
-			</div>
-			<div class="btr-joining-slot"></div>
-			<div class="padding-x-xlarge padding-bottom-xlarge flex">
-				<button
-					type="button"
-					class="${BUTTON} bg-action-standard content-action-standard grow btr-joining-done"
-				>
-					<span class="text-truncate-end text-no-wrap">Close</span>
-				</button>
-			</div>
-		</div>
-	</div>`
+	const title = html`<h2 class="text-heading-small margin-none">What you're joining</h2>`
+	const head = html`<div class="padding-x-xlarge padding-top-xlarge padding-bottom-large"></div>`
+	head.append(title)
 
-	for (const button of overlay.$findAll("button")) {
-		button.prepend(stateLayer())
-	}
+	const done = button({ label: "Close", className: "btr-joining-done" })
+	done.classList.add("grow")
+	const foot = html`<div class="padding-x-xlarge padding-bottom-xlarge flex"></div>`
+	foot.append(done)
 
-	overlay.$req(".btr-joining-slot").replaceWith(panel)
-
-	const onKey = (ev: KeyboardEvent) => {
-		if (ev.key === "Escape") {
-			ev.stopPropagation()
-			close()
-		}
-	}
-
-	overlay.$req(".btr-joining-close").$on("click", close)
-	overlay.$req(".btr-joining-done").$on("click", close)
-	overlay.$on("mousedown", (ev: MouseEvent) => {
-		if (ev.target === overlay && SETTINGS.get("gamedetails.joiningCloseOnBackground")) {
-			close()
-		}
+	const shown = dialogFrame([head, panel, foot], {
+		title,
+		size: "medium",
+		className: "btr-joining-dialog",
+		overlayClass: "btr-joining-overlay",
+		backdrop: () => SETTINGS.get("gamedetails.joiningCloseOnBackground"),
+		signal,
+		onClose: close,
 	})
-	document.addEventListener("keydown", onKey, true)
 
-	signal.addEventListener(
-		"abort",
-		() => {
-			document.removeEventListener("keydown", onKey, true)
-			overlay.remove()
-		},
-		{ once: true },
-	)
-
-	document.body.append(overlay)
-	overlay.$req<HTMLElement>(".btr-joining-dialog").focus()
+	done.$on("click", () => void shown.close())
 }
 
 /** Closed by you, the panel goes with it; closed by Roblox, it moves to our dialog. */

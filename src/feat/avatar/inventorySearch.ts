@@ -1,5 +1,6 @@
 import { api, orNull } from "@/api"
 import { watch } from "@/core/watch"
+import { STATE_LAYER } from "@/ui/stateLayer"
 import { html } from "@/core/html"
 import { injectScript } from "@/core/messaging"
 import { isId } from "@/core/pageInput"
@@ -23,7 +24,7 @@ import {
 	type ShowFilter,
 } from "@/feat/avatar/inventory"
 import { ASSET_TYPES, GROUP_LABELS, GROUP_ORDER } from "@/feat/avatar/itemTypes"
-import { avatarToast } from "@/feat/avatar/toast"
+import { toast } from "@/ui/toast"
 import { getThumb } from "@/feat/quickSearch/sources"
 import { formatNumber, formatUrlName, loggedInUserPromise } from "@/pages/common"
 import { BATCH, chunks } from "@/rbx/requests"
@@ -198,10 +199,7 @@ const buildBar = () =>
 				class="foundation-web-button relative clip group/interactable focus-visible:outline-focus cursor-pointer flex items-center justify-center stroke-none padding-y-none select-none radius-medium text-label-medium height-1000 padding-x-medium bg-action-standard content-action-standard btr-inventory-filters-toggle"
 				aria-expanded="false"
 			>
-				<div
-					aria-hidden="true"
-					class="absolute inset-[0] transition-colors group-hover/interactable:bg-[var(--color-state-hover)] group-active/interactable:bg-[var(--color-state-press)]"
-				></div>
+				<div aria-hidden="true" class="${STATE_LAYER}"></div>
 				<span class="btr-inventory-filters-label">Filters</span>
 			</button>
 		</div>
@@ -536,7 +534,7 @@ const mountSearch = (tabContent: HTMLElement, userId: number, signal: AbortSigna
 	})
 
 	injectScript.listen("avatarSearchClickFailed", () => {
-		avatarToast("The editor isn't ready for that yet. Try again in a moment.")
+		toast({ text: "The editor isn't ready for that yet. Try again in a moment." })
 	})
 
 	tabContent.prepend(bar)

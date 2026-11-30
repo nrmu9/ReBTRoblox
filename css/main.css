@@ -2140,11 +2140,8 @@ html
 	display: none !important;
 }
 
+/* In the toast corner, with the other notices. */
 .btr-rate-limit-note {
-	position: fixed;
-	left: 12px;
-	bottom: 12px;
-	z-index: 1001;
 	animation: btr-rate-limit-in 0.25s ease-out;
 }
 
@@ -2758,7 +2755,7 @@ a:hover .btr-qp,
 	}
 }
 
-/* Outfit dialogs (profile outfits and game page quick outfits) and the avatar toast */
+/* Outfit dialogs (profile outfits and game page quick outfits) */
 
 .btr-outfit-dialog {
 	display: flex;
@@ -2853,28 +2850,72 @@ a:hover .btr-qp,
 	max-width: 100%;
 }
 
-.btr-avatar-toast {
-	max-width: min(420px, calc(100vw - 48px));
-	padding: 8px 8px 8px 16px;
+/* Shared UI (src/ui): toasts, confirms, menus, alert buttons */
+.btr-toast {
 	animation: btr-whatsnew-in 200ms cubic-bezier(0.2, 0, 0, 1);
 
 	@media (prefers-reduced-motion: reduce) {
 		animation: none;
 	}
+}
 
-	.btr-avatar-toast-text {
+.btr-toast-line {
+	max-width: min(420px, calc(100vw - 48px));
+	padding: 8px 8px 8px 16px;
+
+	/* Text alone gets even room around it. */
+	&:not(:has(> button:not([hidden]))) {
+		padding: 12px 16px;
+	}
+
+	.btr-toast-text {
 		flex: 1;
 		min-width: 0;
 	}
 
-	.btr-avatar-toast-action[hidden] {
+	.btr-toast-action[hidden] {
 		display: none;
 	}
 
-	.btr-avatar-toast-close {
+	.btr-toast-close {
 		flex: none;
 		color: inherit;
 	}
+}
+
+.btr-dialog:focus {
+	outline: none;
+}
+
+.btr-confirm {
+	max-width: 400px;
+}
+
+.btr-confirm-list {
+	max-height: min(240px, 40vh);
+	overflow-y: auto;
+}
+
+.btr-menu {
+	position: fixed;
+	z-index: 1050;
+	min-width: 200px;
+}
+
+.btr-button-alert,
+.btr-button-alert:hover {
+	color: #fff;
+}
+
+.btr-button-alert:disabled {
+	opacity: 0.5;
+	cursor: default;
+}
+
+/* Roblox has no flex-1 class, so a filled button shares its row by this. */
+.btr-button-fill {
+	flex: 1 1 0;
+	min-width: 0;
 }
 
 .foundation-web-dialog-content.btr-outfit-dialog {

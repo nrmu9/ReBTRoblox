@@ -4,6 +4,7 @@ import { formatNumber } from "@/core/util"
 import { MUTUALS_HASH } from "@/feat/profile/mutualFriends"
 import { getHeadshots, getMutualFriendIds } from "@/feat/profile/social"
 import { getPresences, getUsers, type RobloxPresence, type RobloxUser } from "@/rbx/requests"
+import { pager } from "@/ui/pager"
 
 // Kept beside React's own tabs: a class on the app hides their panes while this is open.
 
@@ -65,23 +66,6 @@ const card = (user: RobloxUser, headshot: string | undefined, presence: RobloxPr
 	return item
 }
 
-const pager = () =>
-	html`<div class="pager-holder">
-		<ul class="pager">
-			<li class="pager-prev">
-				<button type="button" class="btn-generic-left-sm" title="Previous page">
-					<span class="icon-left"></span>
-				</button>
-			</li>
-			<li class="pager-cur"><span class="btr-mutuals-page"></span></li>
-			<li class="pager-next">
-				<button type="button" class="btn-generic-right-sm" title="Next page">
-					<span class="icon-right"></span>
-				</button>
-			</li>
-		</ul>
-	</div>`
-
 const renderPane = async (pane: Element, me: number, userId: number) => {
 	const section = html`<div class="friends-content section">
 		<div>
@@ -125,27 +109,14 @@ const renderPane = async (pane: Element, me: number, userId: number) => {
 	body.replaceChildren(list)
 
 	const pages = Math.ceil(cards.length / PAGE_SIZE)
-	const controls = pages > 1 ? pager() : null
-	let page = 0
+	const show = (page: number) =>
+		list.replaceChildren(...cards.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE))
 
-	const show = (index: number) => {
-		page = Math.max(0, Math.min(pages - 1, index))
-		list.replaceChildren(...cards.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE))
-
-		if (controls) {
-			controls.$req(".btr-mutuals-page").textContent = String(page + 1)
-			controls.$req<HTMLButtonElement>(".pager-prev button").disabled = page === 0
-			controls.$req<HTMLButtonElement>(".pager-next button").disabled = page === pages - 1
-		}
+	if (pages > 1) {
+		section.after(pager({ pages, show }).element)
+	} else {
+		show(1)
 	}
-
-	if (controls) {
-		controls.$req(".pager-prev button").$on("click", () => show(page - 1))
-		controls.$req(".pager-next button").$on("click", () => show(page + 1))
-		section.after(controls)
-	}
-
-	show(0)
 }
 
 export const initMutualsTab = (me: number, userId: number): void => {

@@ -1210,7 +1210,7 @@ html .btr-profile .btr-profile-hidden-games .game-card-info .info-label {
 		display: none;
 	}
 
-	.btr-note-text {
+	.btr-chip-label {
 		min-width: 0;
 	}
 }

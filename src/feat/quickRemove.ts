@@ -1,4 +1,5 @@
 import { watch } from "@/core/watch"
+import { STATE_LAYER } from "@/ui/stateLayer"
 import { backgroundScript } from "@/core/messaging"
 import { html } from "@/core/html"
 import { api, succeeded } from "@/api"
@@ -7,8 +8,6 @@ import { leave } from "@/core/leave"
 
 const ICON_BUTTON =
 	"relative clip group/interactable focus-visible:outline-focus cursor-pointer flex items-center justify-center padding-none stroke-none select-none size-800 radius-circle bg-none"
-const STATE_LAYER =
-	"absolute inset-[0] transition-colors group-hover/interactable:bg-[var(--color-state-hover)] group-active/interactable:bg-[var(--color-state-press)]"
 const MENU =
 	"foundation-web-menu bg-surface-100 stroke-standard stroke-default shadow-transient-high radius-large"
 const MENU_ITEM =

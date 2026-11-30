@@ -1112,18 +1112,6 @@ html body .btr-badges-container.btr-badges-grid .badge-row .badge-stats-containe
 	transform: translateX(16px);
 }
 
-.btr-ps-confirm {
-	max-width: 400px;
-}
-
-.btr-ps-confirm .foundation-web-button {
-	flex: 1;
-}
-
-.btr-ps-toast {
-	max-width: min(360px, calc(100vw - 48px));
-}
-
 /* Hidden private servers */
 .btr-ps-hide {
 	flex: none;

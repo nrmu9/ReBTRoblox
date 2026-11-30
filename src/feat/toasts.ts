@@ -1,11 +1,4 @@
-export const toastArea = (): HTMLElement => {
-	let area = document.querySelector<HTMLElement>(".btr-toasts")
+import { toastArea as uiToastArea } from "@/ui/toast"
 
-	if (!area) {
-		area = document.createElement("div")
-		area.className = "btr-toasts"
-		document.body.append(area)
-	}
-
-	return area
-}
+/** @deprecated use toastArea or toast from @/ui/toast */
+export const toastArea = uiToastArea

@@ -25,6 +25,10 @@ import { setupSearch } from "@/feat/settingsPanel/search"
 import { setupReloadPrompt } from "@/feat/settingsPanel/reload"
 import { upgradeSelects } from "@/feat/settingsPanel/select"
 import type { SettingsModalState } from "@/feat/settingsPanel/state"
+import { onEscape, trapFocus } from "@/ui/layers"
+
+/** Ends when the panel closes, taking its Escape layer and focus trap with it. */
+let openLayer: AbortController | null = null
 
 export const SettingsPanel: SettingsModalState = {
 	enabled: false,
@@ -37,7 +41,15 @@ export const SettingsPanel: SettingsModalState = {
 		const visible = typeof force === "boolean" ? force : !this.visible
 		this.visible = visible
 
+		openLayer?.abort()
+		openLayer = null
+
 		if (visible) {
+			// On the shared stack, so a dialog over the panel takes Escape first.
+			openLayer = new AbortController()
+			onEscape(() => this.toggle(false), openLayer.signal)
+			trapFocus(this.settingsDiv, openLayer.signal)
+
 			document.$watch(">body", (body: HTMLElement) => {
 				if (!this.visible) {
 					return
@@ -178,13 +190,6 @@ export const SettingsPanel: SettingsModalState = {
 
 		this.settingsDiv.$on("click", (ev: MouseEvent) => {
 			if (ev.target === this.settingsDiv) {
-				this.toggle(false)
-			}
-		})
-
-		// Real key presses only: the account menu item closes Roblox's menu with a fake Escape.
-		document.addEventListener("keydown", (ev: KeyboardEvent) => {
-			if (ev.key === "Escape" && ev.isTrusted && this.visible && !ev.defaultPrevented) {
 				this.toggle(false)
 			}
 		})
