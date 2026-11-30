@@ -132,6 +132,12 @@ export const NOTES: Release[] = [
 				page: "general",
 			},
 			{
+				section: "site",
+				title: "Passkeys in the Creator Hub",
+				text: "In Firefox, a passkey saved in Bitwarden or another password manager now passes the Creator Hub's 2-step verification. You confirm it in a small roblox.com window.",
+				page: "create",
+			},
+			{
 				section: "search",
 				title: "Quick search",
 				text: "Friends, games and items show up as you type in the search bar, and your recent searches are one click away.",
