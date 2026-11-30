@@ -4,7 +4,7 @@ import { loggedInUser } from "@/runtime/user"
 import { watch } from "@/dom/watch"
 import { SETTINGS } from "@/platform/settings"
 import type { SettingsModalState } from "@/features/settingsPanel/state"
-import { find } from "@/dom/query"
+import { find, findAll } from "@/dom/query"
 import { on } from "@/dom/events"
 
 // The panel is a lot of code, so it is loaded once opened rather than on every page.
@@ -22,7 +22,7 @@ export const SettingsModal = {
 	enabled: false,
 
 	toggle(force?: boolean) {
-		void loadPanel().then((loaded) => loaded.toggle(force))
+		void loadPanel().then((loaded) => loaded["toggle"](force))
 	},
 
 	enable() {
@@ -32,8 +32,8 @@ export const SettingsModal = {
 		// Opens on a given page, for links elsewhere such as Home's hidden rows.
 		listen("btr-open-settings", (page) => {
 			void loadPanel().then((loaded) => {
-				loaded.toggle(true)
-				loaded.switchContent(page ?? "general")
+				loaded["toggle"](true)
+				loaded["switchContent"](page ?? "general")
 			})
 		})
 
@@ -71,7 +71,7 @@ export const SettingsModal = {
 
 	/** Only the open panel shows experiments, so there is nothing to update before it loads. */
 	robloxExperimentsChanged() {
-		panel?.robloxExperimentsChanged()
+		panel?.["robloxExperimentsChanged"]()
 	},
 }
 
@@ -97,7 +97,7 @@ export const watchSettingsMenu = (settingsLink: string, openActivity?: () => voi
 
 			const title =
 				find(item, ".foundation-web-menu-item-title") ??
-				[...item.querySelectorAll("span, div")].findLast(
+				findAll(item, "span, div").findLast(
 					(node) => !node.children.length && node.textContent?.trim(),
 				)
 

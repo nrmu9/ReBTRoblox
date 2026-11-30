@@ -2,14 +2,56 @@ import { setImmediate } from "@/dom/util"
 import { storage } from "@/platform/extensionStorage"
 import { defineFeature } from "@/runtime/define"
 import { injectScript } from "@/platform/messaging"
-import { isId } from "@/platform/pageInput"
+import { field, isId, listOf } from "@/api/check"
 import { btrLocalStorage } from "@/platform/localStorage"
 import { loggedInUser } from "@/runtime/user"
 import { delay } from "@/util"
 import { RobloxApi } from "@/api/RobloxApi"
 
+type Changes = Record<string, boolean>
+
+interface Operation {
+	onchange: Array<(changes: Changes) => void>
+	promise: Promise<boolean> | null
+}
+
+/** One kind of item; only list and lastPopulate are saved, the rest is defined non-enumerable. */
+interface TypeData {
+	list: Set<number>
+	lastPopulate: number
+	type: string
+	lastUpdate: number
+	currentOperation: Operation | null
+}
+
+interface CacheData {
+	lastUserId: number | null
+	types: Record<string, TypeData>
+}
+
+interface SavedCache {
+	lastUserId?: number | null
+	types?: Record<string, { list?: unknown; lastPopulate?: number }>
+}
+
+/** Bundles take one cursor; assets one per batch of types, or null once each is done. */
+type Cursor = string | string[] | null
+
+const readIds = (json: unknown, key: string): number[] => {
+	const ids = listOf(json, "data", (item) => {
+		const id = field(item, key)
+		return isId(id) ? id : null
+	})
+
+	if (!ids) {
+		throw new TypeError("Could not read the inventory page")
+	}
+
+	return ids
+}
+
 const OwnerAssetCache = {
-	markedDirty: undefined as any,
+	markedDirty: false,
 	assetTypes: ["bundles", "assets"],
 	requestedAssetTypes: [
 		// Two batches, as one hit the max URL length with how big the cursor was.
@@ -41,22 +83,21 @@ const OwnerAssetCache = {
 			"DressSkirtAccessory",
 		],
 	],
-	assetMap: {},
-	data: null as any,
+	assetMap: {} as Record<string, true>,
+	data: { lastUserId: null, types: {} } as CacheData,
 
 	initialized: false,
 
 	resetData() {
 		this.data = {
-			lastUserId: null as number | null,
+			lastUserId: null,
 			types: {},
 		}
 
 		for (const assetType of this.assetTypes) {
-			const typeData = (this.data.types[assetType] = {
-				list: new Set(),
-				lastPopulate: 0,
-			})
+			// The rest of TypeData is defined right after, out of what gets saved.
+			const typeData = { list: new Set<number>(), lastPopulate: 0 } as TypeData
+			this.data.types[assetType] = typeData
 
 			Object.defineProperties(typeData, {
 				type: { configurable: true, value: assetType },
@@ -68,15 +109,13 @@ const OwnerAssetCache = {
 		this.assetMap = {}
 	},
 
-	markAsset(next: any, id: any, owned: any, copyTo?: any) {
-		if (next.type === "bundles") {
-			id = "b" + id
-		}
+	markAsset(next: TypeData, assetId: number, owned: boolean, copyTo?: Changes) {
+		const id = next.type === "bundles" ? `b${assetId}` : String(assetId)
 
 		if (owned) {
-			;(this.assetMap as Record<string, any>)[id] = true
+			this.assetMap[id] = true
 		} else {
-			delete (this.assetMap as Record<string, any>)[id]
+			delete this.assetMap[id]
 		}
 
 		if (copyTo) {
@@ -97,53 +136,50 @@ const OwnerAssetCache = {
 		}
 	},
 
-	async request(next: any, populate = false, cursor?: any) {
-		let nextPageCursor: any[] | null
-		let newItems
+	async request(next: TypeData, populate = false, cursor?: Cursor): Promise<[number[], Cursor]> {
+		const userId = this.data.lastUserId ?? 0
 
 		if (next.type === "bundles") {
-			const json = await RobloxApi.catalog.getUserBundles(this.data.lastUserId, {
+			const json = await RobloxApi.catalog.getUserBundles(userId, {
 				sortOrder: "Desc",
 				limit: populate ? 100 : 10,
-				cursor: populate ? cursor || "" : "",
+				cursor: populate && typeof cursor === "string" ? cursor : "",
 			})
 
-			newItems = json.data.map((x: any) => x.id)
-			nextPageCursor = json.nextPageCursor
-		} else {
-			newItems = []
-			nextPageCursor = []
+			const nextCursor = field(json, "nextPageCursor")
+			return [readIds(json, "id"), typeof nextCursor === "string" ? nextCursor : null]
+		}
 
-			for (const [index, assetTypes] of Object.entries(this.requestedAssetTypes) as [string, any][]) {
-				if (cursor && !cursor[index]) {
-					continue
-				}
+		const newItems: number[] = []
+		const nextPageCursor: string[] = []
+		const cursors = Array.isArray(cursor) ? cursor : []
 
-				const json = await RobloxApi.inventory.getUserInventory(this.data.lastUserId, {
-					assetTypes: assetTypes.join(","),
-					sortOrder: "Desc",
-					limit: populate ? 100 : 10,
-					cursor: populate ? cursor[index] || "" : "",
-				})
-
-				newItems.push(...json.data.map((x: any) => x.assetId))
-
-				if (json.nextPageCursor) {
-					;(nextPageCursor as Record<string, any>)[index] = json.nextPageCursor
-				}
+		for (const [index, assetTypes] of this.requestedAssetTypes.entries()) {
+			if (cursor && !cursors[index]) {
+				continue
 			}
 
-			if (nextPageCursor.length === 0) {
-				nextPageCursor = null
+			const json = await RobloxApi.inventory.getUserInventory(userId, {
+				assetTypes: assetTypes.join(","),
+				sortOrder: "Desc",
+				limit: populate ? 100 : 10,
+				cursor: populate ? cursors[index] || "" : "",
+			})
+
+			newItems.push(...readIds(json, "assetId"))
+
+			const nextCursor = field(json, "nextPageCursor")
+			if (typeof nextCursor === "string" && nextCursor) {
+				nextPageCursor[index] = nextCursor
 			}
 		}
 
-		return [newItems, nextPageCursor]
+		return [newItems, nextPageCursor.length === 0 ? null : nextPageCursor]
 	},
 
-	async update(onchange: (...args: any[]) => void) {
+	update(onchange: (changes: Changes) => void) {
 		if (loggedInUser === -1) {
-			return
+			return Promise.resolve(undefined)
 		}
 
 		if (this.data.lastUserId && this.data.lastUserId !== loggedInUser) {
@@ -152,10 +188,9 @@ const OwnerAssetCache = {
 
 		this.data.lastUserId = loggedInUser
 
-		const list: any[] = Object.values(this.data.types)
-		const promises: any[] = []
+		const promises: Array<Promise<boolean> | null> = []
 
-		for (const next of list as any[]) {
+		for (const next of Object.values(this.data.types)) {
 			let operation = next.currentOperation
 
 			if (!operation) {
@@ -166,16 +201,19 @@ const OwnerAssetCache = {
 					continue
 				}
 
-				operation = next.currentOperation = {
-					onchange: [],
-					promise: null,
-				}
+				const current: Operation =
+					(operation =
+					next.currentOperation =
+						{
+							onchange: [],
+							promise: null,
+						})
 
-				let changes: Record<string, any> = {}
+				let changes: Changes = {}
 
 				const pushChanges = () => {
 					if (Object.keys(changes).length) {
-						for (const fn of operation.onchange) {
+						for (const fn of current.onchange) {
 							fn(changes)
 						}
 
@@ -184,18 +222,18 @@ const OwnerAssetCache = {
 				}
 
 				if (timeUntilPopulate <= 0) {
-					operation.promise = new Promise((resolve, reject) => {
+					current.promise = new Promise((resolve, reject) => {
 						// The body settles the promise and keeps running; a throw must still reject it.
 						const run = async () => {
 							const removedSet = new Set(next.list)
-							let cursor = ""
+							let cursor: Cursor = ""
 
 							while (true) {
-								let newItems, newCursor
+								let page: [number[], Cursor] | null = null
 
 								for (let i = 0; i < 3; i++) {
 									try {
-										;[newItems, newCursor] = await this.request(next, true, cursor)
+										page = await this.request(next, true, cursor)
 										break
 									} catch (ex) {
 										console.error(ex)
@@ -203,11 +241,13 @@ const OwnerAssetCache = {
 									}
 								}
 
-								if (!newItems) {
+								if (!page) {
 									next.currentOperation = null
 									resolve(false)
 									break
 								}
+
+								const [newItems, newCursor] = page
 
 								for (const id of newItems) {
 									removedSet.delete(id)
@@ -239,7 +279,7 @@ const OwnerAssetCache = {
 						run().catch(reject)
 					})
 				} else {
-					operation.promise = new Promise((resolve, reject) => {
+					current.promise = new Promise((resolve, reject) => {
 						// The body settles the promise and keeps running; a throw must still reject it.
 						const run = async () => {
 							try {
@@ -287,20 +327,21 @@ const OwnerAssetCache = {
 		this.resetData()
 
 		try {
-			const savedCache = btrLocalStorage.getItem<{ types?: Record<string, any> }>("ownerAssetCache")
+			const savedCache = btrLocalStorage.getItem<SavedCache>("ownerAssetCache")
 
 			if (savedCache) {
 				if (savedCache.types) {
-					for (const [type, next] of Object.entries(this.data.types) as [string, any][]) {
+					for (const [type, next] of Object.entries(this.data.types)) {
 						const savedNext = savedCache.types[type]
 						if (!savedNext) {
 							continue
 						}
 
-						Object.assign(next, savedNext)
+						const { list, ...rest } = savedNext
+						Object.assign(next, rest)
 
-						if (Array.isArray(next.list)) {
-							next.list = new Set(next.list)
+						if (Array.isArray(list)) {
+							next.list = new Set(list.filter(isId))
 						}
 
 						for (const id of next.list) {
@@ -327,7 +368,7 @@ const update = () => OwnerAssetCache.update(sendChanges)
 
 // A full recheck finds items gone as well as new, which a normal update does every 5 min.
 const recheck = () => {
-	for (const next of Object.values(OwnerAssetCache.data.types) as any[]) {
+	for (const next of Object.values(OwnerAssetCache.data.types)) {
 		next.lastPopulate = 0
 	}
 
@@ -342,7 +383,7 @@ const answerBatch = (assetIds: number[]) => {
 	const initData: Record<string, boolean> = {}
 
 	for (const assetId of assetIds) {
-		if ((OwnerAssetCache.assetMap as Record<string, any>)[assetId]) {
+		if (OwnerAssetCache.assetMap[assetId]) {
 			initData[assetId] = true
 		}
 	}
@@ -351,7 +392,7 @@ const answerBatch = (assetIds: number[]) => {
 
 	void storage.get("assetOwnershipChangedAt").then(({ assetOwnershipChangedAt }) => {
 		const changedAt = assetOwnershipChangedAt ?? 0
-		const types = Object.values(OwnerAssetCache.data.types) as any[]
+		const types = Object.values(OwnerAssetCache.data.types)
 
 		if (types.some((next) => (next.lastPopulate ?? 0) < changedAt)) {
 			recheck()

@@ -84,7 +84,7 @@ const showPlay = (tile: Tile) => {
 	const info = tile.info
 
 	button.disabled = info?.state === "blocked"
-	button.dataset.state = info?.state ?? "play"
+	button.dataset["state"] = info?.state ?? "play"
 
 	if (info?.state === "buy") {
 		label.replaceChildren(

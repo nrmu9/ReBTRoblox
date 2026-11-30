@@ -34,10 +34,10 @@ const BODY_PARTS = [
 const SCALES = ["height", "width", "head", "depth", "proportion", "bodyType"]
 
 export const parseOutfits = (json: unknown): Outfit[] =>
-	isRecord(json) && Array.isArray(json.data)
-		? json.data.flatMap((entry: unknown) =>
-				isRecord(entry) && isId(entry.id) && typeof entry.name === "string"
-					? [{ id: entry.id, name: entry.name }]
+	isRecord(json) && Array.isArray(json["data"])
+		? json["data"].flatMap((entry: unknown) =>
+				isRecord(entry) && isId(entry["id"]) && typeof entry["name"] === "string"
+					? [{ id: entry["id"], name: entry["name"] }]
 					: [],
 			)
 		: []
@@ -59,7 +59,7 @@ export const getOutfits = async (userId: number): Promise<Outfit[] | null> => {
 		}
 
 		outfits.push(...parseOutfits(json))
-		token = typeof json.paginationToken === "string" ? json.paginationToken : ""
+		token = typeof json["paginationToken"] === "string" ? json["paginationToken"] : ""
 
 		if (!token) {
 			break
@@ -70,10 +70,19 @@ export const getOutfits = async (userId: number): Promise<Outfit[] | null> => {
 }
 
 export const parseOutfitItems = (json: unknown): OutfitItem[] =>
-	isRecord(json) && Array.isArray(json.assets)
-		? json.assets.flatMap((asset: unknown) =>
-				isRecord(asset) && isId(asset.id) && isRecord(asset.assetType) && isId(asset.assetType.id)
-					? [{ id: asset.id, name: String(asset.name ?? ""), assetTypeId: asset.assetType.id }]
+	isRecord(json) && Array.isArray(json["assets"])
+		? json["assets"].flatMap((asset: unknown) =>
+				isRecord(asset) &&
+				isId(asset["id"]) &&
+				isRecord(asset["assetType"]) &&
+				isId(asset["assetType"]["id"])
+					? [
+							{
+								id: asset["id"],
+								name: String(asset["name"] ?? ""),
+								assetTypeId: asset["assetType"]["id"],
+							},
+						]
 					: [],
 			)
 		: []
@@ -107,19 +116,19 @@ const pickColors = (value: unknown): Record<string, string> | null =>
 
 /** The avatarModel of v4/avatar or the outfitModel of v4 outfit details, which share a shape. */
 export const parseLook = (model: unknown): AvatarLook | null => {
-	if (!isRecord(model) || !Array.isArray(model.assets)) {
+	if (!isRecord(model) || !Array.isArray(model["assets"])) {
 		return null
 	}
 
-	const type = model.playerAvatarType
+	const type = model["playerAvatarType"]
 
 	return {
-		bodyColors: pickColors(model.bodyColors),
-		scales: pickNumbers(model.scales ?? model.scale, SCALES),
+		bodyColors: pickColors(model["bodyColors"]),
+		scales: pickNumbers(model["scales"] ?? model["scale"], SCALES),
 		playerAvatarType: type === "R6" || type === "R15" ? type : null,
-		assets: model.assets.flatMap((asset: unknown) =>
-			isRecord(asset) && isId(asset.id)
-				? [asset.meta ? { id: asset.id, meta: asset.meta } : { id: asset.id }]
+		assets: model["assets"].flatMap((asset: unknown) =>
+			isRecord(asset) && isId(asset["id"])
+				? [asset["meta"] ? { id: asset["id"], meta: asset["meta"] } : { id: asset["id"] }]
 				: [],
 		),
 	}
@@ -157,12 +166,13 @@ export const refusedAssets = (json: unknown): number[] => {
 		return []
 	}
 
-	if (Array.isArray(json.invalidAssetIds)) {
-		return json.invalidAssetIds.filter(isId)
+	if (Array.isArray(json["invalidAssetIds"])) {
+		return json["invalidAssetIds"].filter(isId)
 	}
 
-	const invalid = json.invalidAssets ?? (isRecord(json.validation) ? json.validation.invalidAssets : null)
+	const invalid =
+		json["invalidAssets"] ?? (isRecord(json["validation"]) ? json["validation"]["invalidAssets"] : null)
 	return Array.isArray(invalid)
-		? invalid.flatMap((asset) => (isRecord(asset) && isId(asset.id) ? [asset.id] : []))
+		? invalid.flatMap((asset) => (isRecord(asset) && isId(asset["id"]) ? [asset["id"]] : []))
 		: []
 }

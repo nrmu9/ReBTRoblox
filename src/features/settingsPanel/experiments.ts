@@ -3,7 +3,14 @@ import { injectScript } from "@/platform/messaging"
 import { SETTINGS } from "@/platform/settings"
 import { robloxExperiments } from "@/features/settingsPanel/robloxExperiments"
 import { discoverExperimentHints, getExperimentPage } from "@/features/settingsPanel/experimentHints"
-import type { SettingsModalState } from "@/features/settingsPanel/state"
+import type {
+	ExperimentEntry,
+	ExperimentGroup,
+	OpenSettingsModal,
+	SavedExperiments,
+	SettingsModalState,
+} from "@/features/settingsPanel/state"
+import { isRecord } from "@/api/check"
 import { on } from "@/dom/events"
 import { find, req } from "@/dom/query"
 
@@ -26,17 +33,17 @@ export const experimentRows = () => [
 	html`<div id="btr-settings-experiments"></div>`,
 ]
 
-export const setupExperimentToolbar = (modal: SettingsModalState) => {
+export const setupExperimentToolbar = (modal: OpenSettingsModal) => {
 	const filter = req(modal.settingsDiv, ".btr-exp-filter input") as HTMLInputElement
 
 	on(filter, "input", () => {
 		const words = filter.value.toLowerCase().split(/\s+/).filter(Boolean)
 
-		for (const group of Object.values(modal.experiments) as any[]) {
+		for (const group of Object.values(modal.experiments)) {
 			const groupHit = words.every((word) => group.name.toLowerCase().includes(word))
 			let shown = 0
 
-			for (const entry of Object.values(group.entries) as any[]) {
+			for (const entry of Object.values(group.entries)) {
 				const hit = groupHit || words.every((word) => entry.key.toLowerCase().includes(word))
 				entry.row.hidden = !hit
 				shown += hit ? 1 : 0
@@ -56,9 +63,9 @@ export const setupExperimentToolbar = (modal: SettingsModalState) => {
 	})
 }
 
-export const getSavedExperiments = () => {
+export const getSavedExperiments = (): SavedExperiments => {
 	const data = SETTINGS.get("general.experiments")
-	let saved
+	let saved: unknown
 
 	try {
 		saved = JSON.parse(data || "{}")
@@ -66,7 +73,13 @@ export const getSavedExperiments = () => {
 		console.error(ex)
 	}
 
-	return saved instanceof Object && !Array.isArray(saved) ? saved : {}
+	return isRecord(saved)
+		? Object.fromEntries(
+				Object.entries(saved).filter((entry): entry is [string, Record<string, unknown>] =>
+					isRecord(entry[1]),
+				),
+			)
+		: {}
 }
 
 export const loadExperimentHints = (modal: SettingsModalState) => {
@@ -78,13 +91,13 @@ export const loadExperimentHints = (modal: SettingsModalState) => {
 	const note: HTMLElement = req(modal.settingsDiv, ".btr-exp-note")
 	note.textContent = "Reading Roblox's scripts for the values each parameter accepts..."
 
-	const keys = Object.values(modal.experiments).flatMap((group: any) => Object.keys(group.entries))
+	const keys = Object.values(modal.experiments).flatMap((group) => Object.keys(group.entries))
 
-	discoverExperimentHints(keys).then(
+	void discoverExperimentHints(keys).then(
 		async (hints) => {
 			// Parameters that turned up while the scripts were read; they are cached by now.
 			const missing = Object.values(modal.experiments)
-				.flatMap((group: any) => Object.keys(group.entries))
+				.flatMap((group) => Object.keys(group.entries))
 				.filter((key) => !(key in hints))
 
 			if (missing.length) {
@@ -94,8 +107,8 @@ export const loadExperimentHints = (modal: SettingsModalState) => {
 			modal.experimentHints = hints
 			note.textContent = ""
 
-			for (const group of Object.values(modal.experiments) as any[]) {
-				for (const entry of Object.values(group.entries) as any[]) {
+			for (const group of Object.values(modal.experiments)) {
+				for (const entry of Object.values(group.entries)) {
 					entry.render()
 				}
 				group.sort()
@@ -126,20 +139,20 @@ export const robloxExperimentsChanged = (modal: SettingsModalState) => {
 
 	const save = (experiment: string, key: string, value: string) => {
 		const data = modal.getSavedExperiments()
+		const known = data[experiment]
 
-		if ((data[experiment]?.[key] || "") === value) {
+		if ((known?.[key] || "") === value) {
 			return
 		}
 
 		injectScript.send("updateExperiment", experiment, key, value)
 
 		if (value) {
-			data[experiment] ??= {}
-			data[experiment][key] = value
-		} else if (data[experiment]) {
-			delete data[experiment][key]
+			;(data[experiment] ??= {})[key] = value
+		} else if (known) {
+			delete known[key]
 
-			if (Object.keys(data[experiment]).length === 0) {
+			if (Object.keys(known).length === 0) {
 				delete data[experiment]
 			}
 		}
@@ -166,33 +179,33 @@ export const robloxExperimentsChanged = (modal: SettingsModalState) => {
 		}
 		details.title = experiment
 
-		const group = {
+		const group: ExperimentGroup = {
 			name: experiment,
 			details,
 			rows: req(details, ".btr-exp-rows"),
-			entries: {} as Record<string, any>,
+			entries: {},
 
 			sort() {
 				const entries = Object.values(this.entries).toSorted(
-					(a: any, b: any) => Number(a.unused) - Number(b.unused) || a.key.localeCompare(b.key),
+					(a, b) => Number(a.unused) - Number(b.unused) || a.key.localeCompare(b.key),
 				)
 
-				this.rows.append(...entries.map((entry: any) => entry.row))
+				this.rows.append(...entries.map((entry) => entry.row))
 
-				const edited = entries.filter((entry: any) => entry.edited).length
-				const used = entries.filter((entry: any) => !entry.unused).length
+				const edited = entries.filter((entry) => entry.edited).length
+				const used = entries.filter((entry) => !entry.unused).length
 
 				req(details, ".btr-exp-count").textContent = edited ? `${edited} edited` : ""
 				details.classList.toggle("btr-exp-unused", !!modal.experimentHints && used === 0)
 
 				const groups = Object.values(modal.experiments).toSorted(
-					(a: any, b: any) =>
+					(a, b) =>
 						Number(a.details.classList.contains("btr-exp-unused")) -
 							Number(b.details.classList.contains("btr-exp-unused")) ||
 						a.name.localeCompare(b.name),
 				)
 
-				root.append(...groups.map((other: any) => other.details))
+				root.append(...groups.map((other) => other.details))
 			},
 		}
 
@@ -201,7 +214,7 @@ export const robloxExperimentsChanged = (modal: SettingsModalState) => {
 		return group
 	}
 
-	const addEntry = (group: any, key: string) => {
+	const addEntry = (group: ExperimentGroup, key: string) => {
 		const row = html`<div class="btr-exp-row">
 			<span class="btr-exp-name"></span>
 			<span class="btr-exp-control"></span>
@@ -210,7 +223,7 @@ export const robloxExperimentsChanged = (modal: SettingsModalState) => {
 		req(row, ".btr-exp-name").textContent = key
 		req(row, ".btr-exp-name").title = key
 
-		const entry = {
+		const entry: ExperimentEntry = {
 			key,
 			row,
 			unused: false,
@@ -220,7 +233,7 @@ export const robloxExperimentsChanged = (modal: SettingsModalState) => {
 				const experiment = group.name
 				const hint = modal.experimentHints?.[key]
 				const current = robloxExperiments[experiment]?.[key]
-				const saved: string = modal.getSavedExperiments()[experiment]?.[key] || ""
+				const saved = String(modal.getSavedExperiments()[experiment]?.[key] || "")
 				const currentJson = current === undefined ? "" : JSON.stringify(current)
 
 				this.unused = !!hint && !hint.used
@@ -309,9 +322,11 @@ export const robloxExperimentsChanged = (modal: SettingsModalState) => {
 		entry.render()
 
 		// Looked up on its own; the scripts themselves are cached by then.
-		if (modal.experimentHints && !(key in modal.experimentHints)) {
+		const known = modal.experimentHints
+
+		if (known && !(key in known)) {
 			void discoverExperimentHints([key]).then((hints) => {
-				Object.assign(modal.experimentHints!, hints)
+				Object.assign(known, hints)
 				entry.render()
 				group.sort()
 			})
@@ -321,7 +336,7 @@ export const robloxExperimentsChanged = (modal: SettingsModalState) => {
 	const all: Record<string, Set<string>> = {}
 
 	for (const source of [robloxExperiments, modal.getSavedExperiments()]) {
-		for (const [experiment, values] of Object.entries(source) as [string, any][]) {
+		for (const [experiment, values] of Object.entries(source)) {
 			for (const key of Object.keys(values ?? {})) {
 				;(all[experiment] ??= new Set()).add(key)
 			}
@@ -332,8 +347,10 @@ export const robloxExperimentsChanged = (modal: SettingsModalState) => {
 		const group = modal.experiments[experiment] ?? addGroup(experiment)
 
 		for (const key of keys) {
-			if (group.entries[key]) {
-				group.entries[key].render()
+			const entry = group.entries[key]
+
+			if (entry) {
+				entry.render()
 			} else {
 				addEntry(group, key)
 			}
@@ -344,7 +361,7 @@ export const robloxExperimentsChanged = (modal: SettingsModalState) => {
 }
 
 export const resetExperiments = (modal: SettingsModalState) => {
-	for (const [experiment, values] of Object.entries(modal.getSavedExperiments()) as [string, any][]) {
+	for (const [experiment, values] of Object.entries(modal.getSavedExperiments())) {
 		for (const key of Object.keys(values ?? {})) {
 			injectScript.send("updateExperiment", experiment, key, "")
 		}

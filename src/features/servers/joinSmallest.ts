@@ -4,21 +4,44 @@ import { injectScript } from "@/platform/messaging"
 import { GAME, routePlaceId } from "@/features/game/dom"
 import { getCachedServerLocation, getServerDetails, regionLabel } from "@/features/servers/serverDetails"
 import { on } from "@/dom/events"
+import { robloxFetch } from "@/api/request"
+import { isRecord, listOf } from "@/api/check"
+import type { ServerLocation } from "@/platform/messages"
 
 const REGION_LOOKUPS = 10
 const RESET_AFTER = 3000
 
-const lookUpLocation = (placeId: number, jobId: string): Promise<any> =>
+interface PublicServer {
+	id: string
+	playing: number
+	maxPlayers: number
+	ping?: number
+}
+
+const readServer = (json: unknown): PublicServer | null => {
+	if (!isRecord(json)) {
+		return null
+	}
+
+	const { id, playing, maxPlayers, ping } = json
+
+	return typeof id === "string" && typeof playing === "number" && typeof maxPlayers === "number"
+		? { id, playing, maxPlayers, ...(typeof ping === "number" ? { ping } : {}) }
+		: null
+}
+
+const lookUpLocation = (placeId: number, jobId: string): Promise<ServerLocation | null> =>
 	new Promise((resolve) => getServerDetails(placeId, jobId, (details) => resolve(details.location ?? null)))
 
 const smallestServer = async (placeId: number, button: HTMLButtonElement) => {
-	const res = await fetch(
-		`https://games.roblox.com/v1/games/${placeId}/servers/Public?sortOrder=Asc&excludeFullGames=true&limit=25`,
-		{ credentials: "include" },
-	)
-	const json = await res.json()
+	const res = await robloxFetch({
+		url: `https://games.roblox.com/v1/games/${placeId}/servers/Public?sortOrder=Asc&excludeFullGames=true&limit=25`,
+		credentials: "include",
+		retries: 0,
+	})
+	const json: unknown = await res.json()
 
-	const candidates = ((json?.data ?? []) as any[])
+	const candidates = (listOf(json, "data", readServer) ?? [])
 		.filter((server) => server.playing < server.maxPlayers)
 		.toSorted((a, b) => a.playing - b.playing || (a.ping ?? 999) - (b.ping ?? 999))
 

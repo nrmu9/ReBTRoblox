@@ -1,7 +1,7 @@
 import { defineFeature } from "@/runtime/define"
 import { watch } from "@/dom/watch"
 import { html } from "@/dom/html"
-import { isId, isRecord } from "@/platform/pageInput"
+import { field, isId, listOf } from "@/api/check"
 import { getJson } from "@/util"
 import { waitForRobloxResponse } from "@/api/robloxResponses"
 import {
@@ -12,7 +12,7 @@ import {
 	type CommunitySort,
 } from "@/features/social/parse"
 import { on } from "@/dom/events"
-import { req } from "@/dom/query"
+import { findAll, req } from "@/dom/query"
 
 export interface CommunityCard extends Community {
 	element: HTMLElement
@@ -85,20 +85,22 @@ interface Role {
 
 const readRoles = (json: unknown): Map<number, Role> =>
 	new Map(
-		(isRecord(json) && Array.isArray(json.data) ? json.data : []).flatMap((entry: any) =>
-			isId(entry?.group?.id)
+		(listOf(json, "data", (entry) => entry) ?? []).flatMap((entry): Array<[number, Role]> => {
+			const groupId = field(entry, "group", "id")
+
+			return isId(groupId)
 				? [
 						[
-							entry.group.id,
+							groupId,
 							{
-								role: String(entry.role?.name ?? ""),
-								rank: Number(entry.role?.rank) || 0,
-								members: Number(entry.group.memberCount) || 0,
+								role: String(field(entry, "role", "name") ?? ""),
+								rank: Number(field(entry, "role", "rank")) || 0,
+								members: Number(field(entry, "group", "memberCount")) || 0,
 							},
 						],
 					]
-				: [],
-		),
+				: []
+		}),
 	)
 
 // Roblox's own profile shows communities as a row of tiles.
@@ -122,7 +124,7 @@ export const initRobloxLayoutCommunities = (userId: number, signal: AbortSignal)
 		)
 
 	const cards = (): CommunityCard[] =>
-		[...document.querySelectorAll<HTMLElement>(`.profile-communities :is(${TILE})`)].flatMap((tile) => {
+		findAll<HTMLElement>(document, `.profile-communities :is(${TILE})`).flatMap((tile) => {
 			const role = byGroup.get(groupIdOf(tile))
 			const name = tile.querySelector(".base-tile-title")?.textContent?.trim() ?? ""
 			return role ? [{ element: tile, name, ...role }] : []

@@ -1,4 +1,5 @@
 import { btrLocalStorage } from "@/platform/localStorage"
+import { fetchFile } from "@/api/files"
 import { delay } from "@/util"
 
 // Roblox's error page lacks a game or item page's stylesheets, so they're borrowed from one.
@@ -49,7 +50,7 @@ const rememberedStyles = (kind: PageKind): string[] | null => {
 const fetchPageStyles = async (kind: PageKind, path: string | null): Promise<string[]> => {
 	const text = path
 		? // Whole: Firefox reads a content script's relative address against the extension.
-			await fetch(new URL(path, location.origin).href, { credentials: "include" })
+			await fetchFile(new URL(path, location.origin).href, { credentials: "include" })
 				.then((res) => (res.ok ? res.text() : null))
 				.catch(() => null)
 		: null

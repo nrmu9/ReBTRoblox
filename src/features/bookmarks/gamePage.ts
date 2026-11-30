@@ -13,8 +13,8 @@ export const addBookmarkButton = (signal: AbortSignal): void => {
 		".favorite-follow-vote-share .game-follow-button-container",
 		(follow) => {
 			const meta = document.querySelector<HTMLElement>("#game-detail-meta-data")
-			const universeId = Number(meta?.dataset.universeId)
-			const rootPlaceId = Number(meta?.dataset.rootPlaceId)
+			const universeId = Number(meta?.dataset["universeId"])
+			const rootPlaceId = Number(meta?.dataset["rootPlaceId"])
 			const row = follow.parentElement
 
 			if (
@@ -37,7 +37,7 @@ export const addBookmarkButton = (signal: AbortSignal): void => {
 			</li>`
 
 			const toggle = req<HTMLAnchorElement>(item, ".btr-bookmark-toggle")
-			const name = (meta.dataset.placeName ?? "").trim()
+			const name = (meta.dataset["placeName"] ?? "").trim()
 
 			const show = () => {
 				const saved = isBookmarked(universeId)

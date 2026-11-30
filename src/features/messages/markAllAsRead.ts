@@ -3,6 +3,7 @@ import { defineFeature } from "@/runtime/define"
 import { find } from "@/dom/query"
 import { delay } from "@/util"
 import { RobloxApi } from "@/api/RobloxApi"
+import { field, isId, listOf, readCount } from "@/api/check"
 
 const BUTTON = ".btr-markAllAsReadInbox"
 const LABEL = "Mark All As Read"
@@ -31,6 +32,18 @@ interface MessagePage {
 	totalPages: number
 }
 
+const readMessagePage = (json: unknown): MessagePage | null => {
+	const collection = listOf(json, "collection", (message) => {
+		const id = field(message, "id")
+		return isId(id) ? { id, isRead: field(message, "isRead") === true } : null
+	})
+	const totalPages = field(json, "totalPages")
+
+	return collection
+		? { collection, totalPages: Number.isSafeInteger(totalPages) ? (totalPages as number) : 0 }
+		: null
+}
+
 class MarkAllAsReadAction {
 	unreadMessagesTotal = 0
 	unreadMessagesLeft = 0
@@ -46,9 +59,9 @@ class MarkAllAsReadAction {
 		}
 	}
 
-	async markAsRead(messageIds: number[]) {
+	markAsRead(messageIds: number[]): Promise<unknown> {
 		if (!messageIds.length) {
-			return
+			return Promise.resolve(null)
 		}
 
 		// A blocked write would come back at once, forever.
@@ -60,9 +73,13 @@ class MarkAllAsReadAction {
 	}
 
 	async loadPage(pageNum: number): Promise<MessagePage> {
-		const tryFetch = (): Promise<MessagePage> =>
+		const tryFetch = (): Promise<unknown> =>
 			RobloxApi.privatemessages.getMessages(pageNum).catch(tryFetch)
-		const json = await tryFetch()
+		const json = readMessagePage(await tryFetch())
+
+		if (!json) {
+			throw new TypeError("Could not read the messages page")
+		}
 
 		for (const msg of json.collection) {
 			if (!msg.isRead) {
@@ -80,7 +97,13 @@ class MarkAllAsReadAction {
 
 	async initThread() {
 		while (this.unreadMessagesLeft > 0 && this.pagesToCheck.length) {
-			await this.loadPage(this.pagesToCheck.shift()!)
+			const page = this.pagesToCheck.shift()
+
+			if (page === undefined) {
+				break
+			}
+
+			await this.loadPage(page)
 
 			if (this.unreadMessageIds.length >= PER_READ_REQUEST) {
 				await this.markAsRead(this.unreadMessageIds.splice(0, PER_READ_REQUEST))
@@ -93,10 +116,9 @@ class MarkAllAsReadAction {
 	async execute() {
 		this.setButtonText("Processing...")
 
-		const tryFetch = (): Promise<{ count: number }> =>
-			RobloxApi.privatemessages.getUnreadCount().catch(tryFetch)
+		const tryFetch = (): Promise<unknown> => RobloxApi.privatemessages.getUnreadCount().catch(tryFetch)
 
-		this.unreadMessagesTotal = (await tryFetch()).count
+		this.unreadMessagesTotal = readCount(await tryFetch()) ?? 0
 		this.unreadMessagesLeft = this.unreadMessagesTotal
 
 		const threads: Promise<void>[] = []

@@ -1,4 +1,5 @@
 import { api, orNull } from "@/api"
+import { isRecord, str } from "@/api/check"
 import { delay } from "@/util"
 
 export interface AssetLocation {
@@ -116,21 +117,42 @@ interface Pending {
 const queue: Pending[] = []
 let timer: ReturnType<typeof setTimeout> | null = null
 
-const remember = (key: string, entry: any) => {
-	const location = entry?.locations?.[0]?.location
+const firstLocation = (entry: Record<string, unknown>) => {
+	const locations = entry["locations"]
+	const first: unknown = Array.isArray(locations) ? locations[0] : undefined
+	return isRecord(first) ? str(first["location"]) : null
+}
 
-	if (typeof location !== "string") {
+const remember = (key: string, entry: unknown) => {
+	const location = isRecord(entry) ? firstLocation(entry) : null
+
+	if (!isRecord(entry) || location === null) {
 		return null
 	}
 
-	const value: Remembered = { location, assetTypeId: entry.assetTypeId, expires: expiryOf(location) }
+	// Kept as Roblox sent it; readers treat it as a number.
+	const assetTypeId = entry["assetTypeId"] as number | undefined
+	const value: Remembered = { location, assetTypeId, expires: expiryOf(location) }
 	remembered.set(key, value)
 	void writeStored(key, value)
-	return { locations: [{ location }], assetTypeId: entry.assetTypeId }
+	return { locations: [{ location }], assetTypeId }
+}
+
+/** A 4xx other than a rate limit: a missing or moderated asset, which stays that way. */
+const isFinal = (entry: unknown) => {
+	const errors = isRecord(entry) ? entry["errors"] : null
+
+	return (
+		Array.isArray(errors) &&
+		errors.some((error: unknown) => {
+			const code = isRecord(error) ? error["code"] : null
+			return typeof code === "number" && code >= 400 && code < 500 && code !== 429
+		})
+	)
 }
 
 const send = async (batch: Pending[]) => {
-	let results: any[] | null = null
+	let results: unknown[] | null = null
 
 	for (let attempt = 0; attempt < RETRIES && !results; attempt++) {
 		if (attempt) {
@@ -140,18 +162,15 @@ const send = async (batch: Pending[]) => {
 		results = await orNull(api.assets.locations({ requests: batch.map((pending) => pending.body) }))
 	}
 
-	const byId = new Map<string, any>(
-		(Array.isArray(results) ? results : []).map((entry) => [entry?.requestId, entry]),
+	const byId = new Map<unknown, unknown>(
+		(results ?? []).map((entry) => [isRecord(entry) ? entry["requestId"] : undefined, entry]),
 	)
 	const again: Pending[] = []
 
 	for (const pending of batch) {
 		const entry = byId.get(pending.body.requestId)
 		const found = remember(pending.key, entry)
-		// A missing or moderated asset says so with a 4xx and stays that way.
-		const final = entry?.errors?.some(
-			(error: any) => error?.code >= 400 && error.code < 500 && error.code !== 429,
-		)
+		const final = isFinal(entry)
 
 		if (found) {
 			pending.resolve(found)
@@ -305,9 +324,15 @@ const trim = async (db: IDBDatabase) => {
 		const tx = db.transaction(["files", "fileInfo"], "readwrite")
 
 		for (let i = 0; i < keys.length && total > FILE_CAP * 0.9; i++) {
-			tx.objectStore("files").delete(keys[i])
-			tx.objectStore("fileInfo").delete(keys[i])
-			total -= infos[i].size
+			const key = keys[i]
+
+			if (key === undefined) {
+				break
+			}
+
+			tx.objectStore("files").delete(key)
+			tx.objectStore("fileInfo").delete(key)
+			total -= (infos[i] as FileInfo | undefined)?.size ?? 0
 		}
 	} catch {
 	} finally {

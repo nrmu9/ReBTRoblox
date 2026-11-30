@@ -2,6 +2,30 @@ import { html } from "@/dom/html"
 import { ApiDump } from "@/engine/ApiDump"
 import { on } from "@/dom/events"
 import { req } from "@/dom/query"
+import { must } from "@/util"
+
+type TextType =
+	| "text"
+	| "comment"
+	| "string"
+	| "attribute"
+	| "operator"
+	| "number"
+	| "whitespace"
+	| "keyword"
+	| "nilbool"
+	| "global"
+	| "property"
+	| "method"
+
+interface Line {
+	lineNumber: number
+	templist?: HTMLSpanElement
+	list: HTMLSpanElement
+	elem: HTMLDivElement
+	depth: number
+	scopeOpen?: boolean
+}
 
 export const SourceViewer = (() => {
 	const NumberRegex =
@@ -46,6 +70,8 @@ export const SourceViewer = (() => {
 		"export",
 		"type",
 	])
+
+	const Enums: Record<string, Set<string>> = {}
 
 	const Globals = {
 		math: new Set([
@@ -319,7 +345,7 @@ export const SourceViewer = (() => {
 		Rect: new Set(["new"]),
 		Axes: new Set(["new"]),
 		Ray: new Set(["new"]),
-		Enum: {}, // filled programmatically
+		Enum: Enums, // filled programmatically
 
 		_G: true,
 		_VERSION: true,
@@ -380,12 +406,8 @@ export const SourceViewer = (() => {
 		ypcall: true,
 	}
 
-	for (const [name, enumItems] of Object.entries(ApiDump.getEnums()) as [string, any][]) {
-		const set = ((Globals.Enum as Record<string, any>)[name] = new Set())
-
-		for (const name of Object.values(enumItems) as any[]) {
-			set.add(name)
-		}
+	for (const [name, enumItems] of Object.entries(ApiDump.getEnums())) {
+		Enums[name] = new Set(Object.values(enumItems))
 	}
 
 	const Operators = new Set([
@@ -427,13 +449,14 @@ export const SourceViewer = (() => {
 	const ScopeIn = new Set(["then", "do", "repeat", "function", "else"])
 	const ScopeOut = new Set(["end", "elseif", "until", "else"])
 
-	async function parseSource(source: any, parent: HTMLElement) {
+	async function parseSource(source: string, parent: HTMLElement) {
 		const ParseRegex = new RegExp(_ParseRegex)
 		const allLines = source.split("\n")
 
-		const lineObjects: any[] = []
+		const lineObjects: Line[] = []
 		let lineNumber = 0
-		let current: any
+		let current: Line | null = null
+		const cur = () => must(current, "source line")
 
 		const content = html` <div class="btr-sourceviewer-source-container">
 			<div class="btr-sourceviewer-linenumbers">
@@ -450,7 +473,7 @@ export const SourceViewer = (() => {
 			ev.preventDefault()
 		})
 
-		const toggleScope = (startLine: any) => {
+		const toggleScope = (startLine: Line) => {
 			let endLineNumber = startLine.lineNumber
 
 			while (true) {
@@ -473,7 +496,7 @@ export const SourceViewer = (() => {
 				startLine.elem.classList.add("closed")
 
 				for (let i = startLine.lineNumber + 1; i < endLineNumber; i++) {
-					lineObjects[i].elem.classList.add("btr-collapsed")
+					lineObjects[i]?.elem.classList.add("btr-collapsed")
 				}
 			} else {
 				startLine.scopeOpen = true
@@ -481,10 +504,10 @@ export const SourceViewer = (() => {
 				startLine.elem.classList.add("open")
 				startLine.elem.classList.remove("closed")
 
-				let closedDepth: any = null
+				let closedDepth: number | null = null
 
 				for (let i = startLine.lineNumber + 1; i < endLineNumber; i++) {
-					const line = lineObjects[i]
+					const line = must(lineObjects[i], "source line")
 
 					if (closedDepth !== null) {
 						if (line.depth > closedDepth) {
@@ -503,7 +526,7 @@ export const SourceViewer = (() => {
 			}
 		}
 
-		const matchUntil = (...matches: any[]) => {
+		const matchUntil = (...matches: string[]) => {
 			const startIndex = ParseRegex.lastIndex
 			let lastIndex = startIndex
 
@@ -544,13 +567,13 @@ export const SourceViewer = (() => {
 			return source.slice(startIndex, lastIndex)
 		}
 
-		const nextToken = () => {
+		const nextToken = (): [string, TextType] | [null, null] => {
 			let text = ParseRegex.exec(source)?.[0]
 			if (!text) {
 				return [null, null]
 			}
 
-			let textType = "text"
+			let textType: TextType = "text"
 
 			if (text[0] === "-" && text[1] === "-") {
 				textType = "comment"
@@ -589,7 +612,7 @@ export const SourceViewer = (() => {
 
 			current.list.append("\n")
 
-			current.templist.replaceWith(current.list)
+			current.templist?.replaceWith(current.list)
 			delete current.templist
 
 			const last = lineObjects[lineNumber - 1]
@@ -613,7 +636,7 @@ export const SourceViewer = (() => {
 			finishLine()
 			lineNumber += 1
 
-			current = lineObjects[lineNumber]
+			current = must(lineObjects[lineNumber], "source line")
 			current.depth = depth
 		}
 
@@ -631,7 +654,8 @@ export const SourceViewer = (() => {
 			const list = document.createElement("span")
 			list.classList.add("btr-linetext")
 
-			const templist = list.cloneNode(true)
+			const templist = document.createElement("span")
+			templist.classList.add("btr-linetext")
 			templist.textContent = lineText + "\n"
 
 			elem.append(ln, templist)
@@ -649,8 +673,8 @@ export const SourceViewer = (() => {
 
 		lineNumber = 0
 
-		const indexState: any[] = []
-		const stack: any[] = []
+		const indexState: (string | null)[] = []
+		const stack: string[] = []
 
 		let nextYield = performance.now() + 10
 		let parented = false
@@ -706,8 +730,8 @@ export const SourceViewer = (() => {
 			}
 
 			if (scopeOut) {
-				if (depth === current.depth) {
-					current.depth--
+				if (depth === cur().depth) {
+					cur().depth--
 				}
 
 				depth--
@@ -730,15 +754,18 @@ export const SourceViewer = (() => {
 
 				indexState.push(text)
 
-				let global = Globals
+				let global: unknown = Globals
 
+				// Looked up as plain properties, so a lookup lands where the original object lookup did.
 				for (let i = 0; i < indexState.length; i += 2) {
+					const key = indexState[i]
+
 					global =
 						global instanceof Set
-							? global.has((indexState as Record<string, any>)[i])
-							: (global as Record<string, any> | undefined)?.[
-									(indexState as Record<string, any>)[i]
-								]
+							? key != null && global.has(key)
+							: global == null
+								? undefined
+								: (global as Record<string, unknown>)[String(key)]
 				}
 
 				if (indexState.length === 1) {
@@ -788,27 +815,27 @@ export const SourceViewer = (() => {
 					if (index === 0) {
 						depth++
 					} else if (index === textLines.length - 1) {
-						current.depth--
+						cur().depth--
 						depth--
 					}
 				}
 
 				if (textType === "text") {
-					current.list.append(text)
+					cur().list.append(text)
 				} else if (textType === "whitespace") {
 					for (let i = 0; i < line.length; i++) {
 						if (line[i] === "\t") {
 							const span = document.createElement("span")
 							span.className = "btr-sourceviewer-tab"
-							span.textContent = line[i]
+							span.textContent = line[i] ?? ""
 
-							current.list.append(span)
+							cur().list.append(span)
 						} else {
 							const span = document.createElement("span")
 							span.className = "btr-sourceviewer-space"
-							span.textContent = line[i]
+							span.textContent = line[i] ?? ""
 
-							current.list.append(span)
+							cur().list.append(span)
 						}
 					}
 				} else {
@@ -816,7 +843,7 @@ export const SourceViewer = (() => {
 					span.className = "btr-sourceviewer-" + textType
 					span.textContent = line
 
-					current.list.append(span)
+					cur().list.append(span)
 				}
 			}
 		}
@@ -832,7 +859,7 @@ export const SourceViewer = (() => {
 	}
 
 	return {
-		init(parent: HTMLElement, source: any) {
+		init(parent: HTMLElement, source: string) {
 			return parseSource(source, parent)
 		},
 	}

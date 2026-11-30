@@ -1,6 +1,6 @@
 import { html } from "@/dom/html"
 import { trapScroll } from "@/dom/util"
-import type { SettingsModalState } from "@/features/settingsPanel/state"
+import type { OpenSettingsModal } from "@/features/settingsPanel/state"
 import { onEscape } from "@/ui/layers"
 import { req, findAll } from "@/dom/query"
 import { on } from "@/dom/events"
@@ -21,7 +21,7 @@ export const selectUpgrader = (
 	let closeTimer: ReturnType<typeof setTimeout> | undefined
 	let removeEscape = () => {}
 
-	const options = () => [...menu.children] as HTMLElement[]
+	const options = () => findAll<HTMLElement>(menu, "> *")
 
 	const setActive = (index: number) => {
 		const items = options()
@@ -61,8 +61,8 @@ export const selectUpgrader = (
 
 		close(true)
 
-		if (select && item && select.value !== item.dataset.value) {
-			select.value = item.dataset.value!
+		if (select && item && select.value !== item.dataset["value"]) {
+			select.value = item.dataset["value"]!
 			select.dispatchEvent(new Event("change"))
 		}
 	}
@@ -83,7 +83,7 @@ export const selectUpgrader = (
 				<span class="btr-dropdown-option-label">${option.textContent?.trim() ?? ""}</span>
 			</div>`
 
-			item.dataset.value = option.value
+			item.dataset["value"] = option.value
 			item.setAttribute("aria-selected", String(option.selected))
 			item.title = option.title || option.textContent?.trim() || ""
 
@@ -248,7 +248,7 @@ export const selectUpgrader = (
 	return upgradeSelect
 }
 
-export const upgradeSelects = (state: SettingsModalState) => {
+export const upgradeSelects = (state: OpenSettingsModal) => {
 	const modal: HTMLElement = state.settingsDiv
 	const upgradeSelect = selectUpgrader(modal, req(modal, ".btr-settings-body"))
 
@@ -256,5 +256,5 @@ export const upgradeSelects = (state: SettingsModalState) => {
 		upgradeSelect(select)
 	}
 
-	state.upgradeSelect = upgradeSelect
+	state["upgradeSelect"] = upgradeSelect
 }

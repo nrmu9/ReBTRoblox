@@ -10,7 +10,7 @@ export const dislikeTrackingFeature = defineFeature({
 		ctx.watch<HTMLElement>(
 			GAME.voting,
 			(section) => {
-				const placeId = section.dataset.targetId
+				const placeId = section.dataset["targetId"]
 
 				if (!placeId) {
 					return

@@ -1,4 +1,5 @@
 import { api, isApiError, orNull } from "@/api"
+import { isRecord } from "@/api/check"
 
 export interface VipServer {
 	link: string | null
@@ -7,14 +8,21 @@ export interface VipServer {
 	usable: boolean
 }
 
-export const parseVipServer = (json: any): VipServer | null =>
-	json && typeof json === "object" && json.permissions
-		? {
-				link: typeof json.link === "string" && json.link ? json.link : null,
-				friendsAllowed: json.permissions.friendsAllowed === true,
-				usable: json.active !== false && json.subscription?.expired !== true,
-			}
-		: null
+export const parseVipServer = (json: unknown): VipServer | null => {
+	if (!isRecord(json) || !json["permissions"]) {
+		return null
+	}
+
+	const link = json["link"]
+	const permissions = isRecord(json["permissions"]) ? json["permissions"] : {}
+	const subscription = isRecord(json["subscription"]) ? json["subscription"] : null
+
+	return {
+		link: typeof link === "string" && link ? link : null,
+		friendsAllowed: permissions["friendsAllowed"] === true,
+		usable: json["active"] !== false && subscription?.["expired"] !== true,
+	}
+}
 
 const cache = new Map<number, Promise<VipServer | null>>()
 
@@ -30,7 +38,7 @@ export const getVipServer = (id: number): Promise<VipServer | null> => {
 	return answer
 }
 
-export type WriteResult = { ok: true; json: any } | { ok: false; error: string }
+export type WriteResult = { ok: true; json: Record<string, unknown> } | { ok: false; error: string }
 
 export const writeError = (status: number, challenged: boolean): string =>
 	challenged
@@ -86,7 +94,7 @@ export const setFriendsAllowed = async (id: number, allowed: boolean): Promise<W
 
 	if (result.ok) {
 		const known = await cache.get(id)
-		const friendsAllowed = result.json?.friendsAllowed
+		const friendsAllowed = result.json["friendsAllowed"]
 
 		remember(id, known && typeof friendsAllowed === "boolean" ? { ...known, friendsAllowed } : null)
 	}

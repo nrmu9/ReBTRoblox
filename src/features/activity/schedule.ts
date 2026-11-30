@@ -1,3 +1,4 @@
+import { must } from "@/util"
 export type CheckKind = "friends" | "profile" | "badges" | "favorites" | "follows"
 
 export const CHECK_KINDS: CheckKind[] = ["friends", "profile", "badges", "favorites", "follows"]
@@ -27,7 +28,11 @@ export const SPEED_KEYS: SpeedKey[] = SPEEDS.map((speed) => speed.key)
 export const DEFAULT_SPEED: SpeedKey = "normal"
 
 export const speedOf = (key: string | undefined): (typeof SPEEDS)[number] =>
-	SPEEDS.find((speed) => speed.key === key) ?? SPEEDS.find((speed) => speed.key === DEFAULT_SPEED)!
+	SPEEDS.find((speed) => speed.key === key) ??
+	must(
+		SPEEDS.find((speed) => speed.key === DEFAULT_SPEED),
+		"default speed",
+	)
 
 export type Watchable = "user" | "game" | "group"
 

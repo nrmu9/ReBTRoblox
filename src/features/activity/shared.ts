@@ -3,6 +3,7 @@ import type { PresenceSegment } from "@/features/activity/presence"
 import { forceCheck, type ForceTarget } from "@/features/activity/data"
 import { on } from "@/dom/events"
 import { dateFormat } from "@/util/date"
+import { must } from "@/util"
 
 // Pages check only every quarter hour or so, so sightings this close are one stretch.
 export const JOIN_GAP = 30 * 60e3
@@ -11,18 +12,19 @@ export const DAY = 24 * 60 * 60e3
 
 // Ends when the next one began if that was seen live, otherwise when last seen.
 export const segmentEnd = (segments: PresenceSegment[], index: number, online: boolean) => {
+	const segment = must(segments[index], "segment")
 	const next = segments[index + 1]
 
-	if (!next && online && segments[index].type > 0) {
+	if (!next && online && segment.type > 0) {
 		return Date.now()
 	}
 
-	return next?.exact ? next.from : segments[index].to
+	return next?.exact ? next.from : segment.to
 }
 
 export const lastSeenAt = (segments: PresenceSegment[]): number | null => {
 	for (let i = segments.length; i--;) {
-		if (segments[i].type > 0) {
+		if ((segments[i]?.type ?? 0) > 0) {
 			return segmentEnd(segments, i, false)
 		}
 	}
@@ -88,7 +90,7 @@ export const checkedLine = (parts: Array<[string, number | undefined]>): string 
 		.map(([what, at], i) =>
 			i
 				? `${what} ${checkedAgo(at)}`
-				: `${what[0].toUpperCase()}${what.slice(1)} checked ${checkedAgo(at)}`,
+				: `${what.charAt(0).toUpperCase()}${what.slice(1)} checked ${checkedAgo(at)}`,
 		)
 		.join(", ")
 }

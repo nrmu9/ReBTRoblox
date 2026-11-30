@@ -5,20 +5,75 @@ declare const __MV3__: boolean
 /** Release builds: the manifest injects the stylesheets; dev builds reload them. */
 declare const __MANIFEST_CSS__: boolean
 
-// Page world, from Roblox. $ is Roblox's jQuery.
-declare const Roblox: any
-declare const SHARED_DATA_PAYLOAD: any
-declare const $: any
-declare const React: any
-declare const angular: any
+// Page world, from Roblox: only the parts we call, unchecked.
+
+interface RobloxRealTimeClient {
+	Subscribe(name: string, callback: (notifications: unknown) => void): void
+	SubscribeToGapEvent?(name: string, callback: () => void): void
+	SubscribeToConnectionEvents?(
+		onConnected: () => void,
+		onReconnected: () => void,
+		onDisconnected: () => void,
+		name: string | undefined,
+	): void
+	IsConnected?(): boolean
+}
+
+interface RobloxGlobal {
+	GameLauncher: {
+		joinGameInstance(placeId: number, jobId: string): void
+		joinMultiplayerGame(placeId: number, isPlayTogetherGame: boolean): void
+		joinPrivateGame(placeId: number, accessCode: string, linkCode: string | null): void
+		followPlayerIntoGame(userId: number): void
+		editGameInStudio(placeId: number, universeId: number): void
+	}
+	BootstrapWidgets: {
+		SetupPopover(a: null, b: null, selector: string): void
+		ToggleSystemMessage(target: unknown, delay: number, duration: number, message: string): void
+	}
+	RealTime?: { Factory?: { GetClient?(): RobloxRealTimeClient | undefined } }
+	ExperimentationService?: unknown
+}
+
+/** $ is Roblox's jQuery, with its linkify plugin. */
+interface RobloxJQuery {
+	linkify(): unknown
+	popover?(action: string): unknown
+}
+
+interface AngularModule {
+	name: string
+	/** [provider, method, [name, factory or [...injected names, factory]]] */
+	_invokeQueue: [unknown, string, unknown[]][]
+	/** [provider, method, [[...injected names, config fn]]] */
+	_configBlocks: [unknown, string, [unknown[]]][]
+}
+
+interface AngularGlobal {
+	module(name: string, requires?: string[]): AngularModule
+}
+
+declare const Roblox: RobloxGlobal
+declare const SHARED_DATA_PAYLOAD: Record<string, unknown> | undefined
+declare const $: (target: string | ArrayLike<Element>) => RobloxJQuery
+declare const React: import("@/pageWorld/types").ReactLike
+declare const angular: AngularGlobal
+
+// Ours, on globalThis: dev hook counts, the content script's start flag, and Next.js's chunk list.
+declare var __btrHealth: Record<string, number> | undefined
+declare var __btrStart: boolean | undefined
+declare var __btrInjectErrors: string[] | undefined
+declare var TURBOPACK: unknown
 
 interface Window {
-	next?: any
-	explorer?: any
-	preview?: any
-	ReBTRoblox?: any
-	scene?: any
-	Roblox?: any
-	jQuery?: any
-	angular?: any
+	next?: { router?: { push(url: string): unknown } }
+	explorer?: unknown
+	preview?: unknown
+	ReBTRoblox?: Record<string, unknown>
+	scene?: unknown
+	Roblox?: RobloxGlobal
+	jQuery?: (target: string | ArrayLike<Element>) => RobloxJQuery
+	angular?: AngularGlobal
+	/** Roblox's http client on its older pages. */
+	CoreUtilities?: { httpService?: unknown }
 }

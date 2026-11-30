@@ -3,7 +3,7 @@ import { defineFeature } from "@/runtime/define"
 import { observe, waitFor } from "@/dom/watch"
 import { html } from "@/dom/html"
 import type { ServerDetails, ServerLocation } from "@/platform/messages"
-import { delay } from "@/util"
+import { delay, must } from "@/util"
 import { getCachedServerDetails, getServerDetails, lookUpJoin } from "@/features/servers/serverDetails"
 import {
 	formatUptime,
@@ -54,7 +54,7 @@ const regionText = (location: ServerLocation | undefined) =>
 	!location
 		? null
 		: location.country.name === "United States"
-			? `${location.city}, ${location.region.name}, United States`
+			? `${location.city}, ${location.region?.name}, United States`
 			: `${location.city}, ${location.country.name}`
 
 const row = (label: string, value: string | Node, className = "") => {
@@ -111,7 +111,7 @@ const rowsOf = (state: Joining): HTMLElement[] => {
 
 	if (info?.startedAt) {
 		const uptime = html`<span class="btr-joining-uptime"></span>`
-		uptime.dataset.startedAt = String(info.startedAt)
+		uptime.dataset["startedAt"] = String(info.startedAt)
 		uptime.textContent = formatUptime(Date.now() - info.startedAt, true)
 		rows.push(row("Uptime", uptime))
 	}
@@ -330,7 +330,7 @@ const followRobloxDialog = async (
 			return
 		}
 
-		const overlay = dialog.parentElement!
+		const overlay = must(dialog.parentElement, "overlay")
 		const heading = dialog.querySelector("h2")?.parentElement
 
 		if (heading) {
@@ -436,7 +436,7 @@ const showJoining = (launch: Launch) => {
 
 	const ticker = setInterval(() => {
 		const uptime = panel.querySelector<HTMLElement>(".btr-joining-uptime")
-		const startedAt = Number(uptime?.dataset.startedAt)
+		const startedAt = Number(uptime?.dataset["startedAt"])
 
 		if (uptime && startedAt) {
 			uptime.textContent = formatUptime(Date.now() - startedAt, true)

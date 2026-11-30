@@ -157,8 +157,9 @@ test("numbers are read under their file names too", () => {
 test("Fire takes its size and heat from the names files use", () => {
 	const fire = { ClassName: "Fire", size_xml: 3, heat_xml: 8, TimeScale: 0.5, Children: [] }
 	const [effect] = collectEffects({ Size: [1, 1, 1], Children: [fire] }) as EmitterSource[]
+	assert.ok(effect)
 
-	close(effect.size[0].Value, 3 * 0.28, "starting size")
+	close(effect.size[0]!.Value, 3 * 0.28, "starting size")
 	close(effect.speed[1], 8 * 0.45, "upward speed from heat")
 	close(effect.timeScale, 0.5)
 })
@@ -173,6 +174,7 @@ test("emitter properties come through, flipbook mode included", () => {
 		Children: [],
 	}
 	const [effect] = collectEffects({ Size: [1, 1, 1], Children: [emitter] }) as EmitterSource[]
+	assert.ok(effect)
 
 	assert.equal(effect.flipbookMode, 2)
 	assert.equal(effect.grid, 4)

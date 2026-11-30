@@ -33,11 +33,19 @@ export function req(root: ParentNode, selector: string): Element {
 export function findAll<S extends string>(root: ParentNode, selector: S): Found<S>[]
 export function findAll<E extends Element>(root: ParentNode, selector: string): E[]
 export function findAll(root: ParentNode, selector: string): Element[] {
-	const list = root.querySelectorAll(scopeSelector(selector))
-	const result: Element[] = []
+	return toArray(root.querySelectorAll(scopeSelector(selector)))
+}
+
+/** A DOM list (children, classList, a NodeList) as an array, read by index rather than its iterator. */
+export const toArray = <T>(list: { readonly length: number; item(index: number): T | null }): T[] => {
+	const result: T[] = []
 
 	for (let index = 0; index < list.length; index++) {
-		result.push(list[index])
+		const item = list.item(index)
+
+		if (item !== null) {
+			result.push(item)
+		}
 	}
 
 	return result

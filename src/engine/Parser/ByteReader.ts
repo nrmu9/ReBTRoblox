@@ -2,19 +2,19 @@ import { assert, bufferToString } from "@/util"
 import * as fzstd from "fzstd"
 
 export class ByteReader extends Uint8Array {
-	[key: string]: any
-
 	static Converter = new DataView(new ArrayBuffer(8))
 
 	index = 0
 	view: DataView
 
 	// Permissive signature: Uint8Array methods like subarray construct via species.
-	constructor(...args: any[]) {
-		if (args[0] instanceof Uint8Array) {
-			args[1] = args[0].byteOffset
-			args[2] = args[0].byteLength
-			args[0] = args[0].buffer
+	constructor(...args: unknown[]) {
+		const source = args[0]
+
+		if (source instanceof Uint8Array) {
+			args[1] = source.byteOffset
+			args[2] = source.byteLength
+			args[0] = source.buffer
 		}
 
 		assert(
@@ -164,12 +164,12 @@ export class ByteReader extends Uint8Array {
 		let lastByte = 0
 
 		while (true) {
-			const token = this[this.index++]
+			const token = this[this.index++] ?? 0
 			let literalLength = token >> 4
 
 			if (literalLength === 0xf) {
 				do {
-					lastByte = this[this.index++]
+					lastByte = this[this.index++] ?? 0
 					literalLength += lastByte
 				} while (lastByte === 0xff)
 			}
@@ -177,7 +177,7 @@ export class ByteReader extends Uint8Array {
 			assert(this.index + literalLength <= endIndex, "[ByteReader.LZ4] unexpected eof")
 
 			for (let i = 0; i < literalLength; i++) {
-				output[outputIndex++] = this[this.index++]
+				output[outputIndex++] = this[this.index++] ?? 0
 			}
 
 			if (this.index === endIndex) {
@@ -189,7 +189,7 @@ export class ByteReader extends Uint8Array {
 
 			if (matchLength === 0xf) {
 				do {
-					lastByte = this[this.index++]
+					lastByte = this[this.index++] ?? 0
 					matchLength += lastByte
 				} while (lastByte === 0xff)
 			}
@@ -199,7 +199,7 @@ export class ByteReader extends Uint8Array {
 			assert(outputIndex + matchLength <= decomLength, "[ByteReader.LZ4] output size mismatch")
 
 			for (let i = 0; i < matchLength; i++) {
-				output[outputIndex++] = output[matchIndex++]
+				output[outputIndex++] = output[matchIndex++] ?? 0
 			}
 		}
 
@@ -211,7 +211,8 @@ export class ByteReader extends Uint8Array {
 
 	RBXInterleavedUInt16(count: number, result: number[]): number[] {
 		for (let i = 0; i < count; i++) {
-			result[i] = this[this.index + i + count * 0] * 256 + this[this.index + i + count * 1]
+			result[i] =
+				(this[this.index + i + count * 0] ?? 0) * 256 + (this[this.index + i + count * 1] ?? 0)
 		}
 
 		this.Jump(count * 2)
@@ -221,10 +222,10 @@ export class ByteReader extends Uint8Array {
 	RBXInterleavedUInt32(count: number, result: number[]): number[] {
 		for (let i = 0; i < count; i++) {
 			result[i] =
-				this[this.index + i + count * 0] * 16777216 +
-				this[this.index + i + count * 1] * 65536 +
-				this[this.index + i + count * 2] * 256 +
-				this[this.index + i + count * 3]
+				(this[this.index + i + count * 0] ?? 0) * 16777216 +
+				(this[this.index + i + count * 1] ?? 0) * 65536 +
+				(this[this.index + i + count * 2] ?? 0) * 256 +
+				(this[this.index + i + count * 3] ?? 0)
 		}
 
 		this.Jump(count * 4)
@@ -235,17 +236,17 @@ export class ByteReader extends Uint8Array {
 		for (let i = 0; i < count; i++) {
 			result[i] =
 				(BigInt(
-					this[this.index + i + count * 0] * 16777216 +
-						this[this.index + i + count * 1] * 65536 +
-						this[this.index + i + count * 2] * 256 +
-						this[this.index + i + count * 3],
+					(this[this.index + i + count * 0] ?? 0) * 16777216 +
+						(this[this.index + i + count * 1] ?? 0) * 65536 +
+						(this[this.index + i + count * 2] ?? 0) * 256 +
+						(this[this.index + i + count * 3] ?? 0),
 				) <<
 					32n) |
 				BigInt(
-					this[this.index + i + count * 4] * 16777216 +
-						this[this.index + i + count * 5] * 65536 +
-						this[this.index + i + count * 6] * 256 +
-						this[this.index + i + count * 7],
+					(this[this.index + i + count * 4] ?? 0) * 16777216 +
+						(this[this.index + i + count * 5] ?? 0) * 65536 +
+						(this[this.index + i + count * 6] ?? 0) * 256 +
+						(this[this.index + i + count * 7] ?? 0),
 				)
 		}
 
@@ -257,7 +258,7 @@ export class ByteReader extends Uint8Array {
 		this.RBXInterleavedUInt16(count, result)
 
 		for (let i = 0; i < count; i++) {
-			const value = result[i]
+			const value = result[i] ?? 0
 			result[i] = value % 2 ? -(value + 1) / 2 : value / 2
 		}
 
@@ -268,7 +269,7 @@ export class ByteReader extends Uint8Array {
 		this.RBXInterleavedUInt32(count, result)
 
 		for (let i = 0; i < count; i++) {
-			const value = result[i]
+			const value = result[i] ?? 0
 			result[i] = value % 2 ? -(value + 1) / 2 : value / 2
 		}
 
@@ -279,7 +280,7 @@ export class ByteReader extends Uint8Array {
 		this.RBXInterleavedUInt64(count, result)
 
 		for (let i = 0; i < count; i++) {
-			const value = result[i]
+			const value = result[i] ?? 0n
 			result[i] = value % 2n ? -(value + 1n) / 2n : value / 2n
 		}
 
@@ -290,39 +291,11 @@ export class ByteReader extends Uint8Array {
 		this.RBXInterleavedUInt32(count, result)
 
 		for (let i = 0; i < count; i++) {
-			const uint32 = result[i]
+			const uint32 = result[i] ?? 0
 			ByteReader.Converter.setUint32(0, (uint32 << 31) | (uint32 >>> 1))
 			result[i] = ByteReader.Converter.getFloat32(0)
 		}
 
 		return result
-	}
-}
-
-{
-	const peekMethods = [
-		"Byte",
-		"UInt8",
-		"UInt16LE",
-		"UInt16BE",
-		"UInt32LE",
-		"UInt32BE",
-		"FloatLE",
-		"FloatBE",
-		"DoubleLE",
-		"DoubleBE",
-		"Array",
-		"String",
-	]
-
-	for (const key of peekMethods) {
-		const fn = ByteReader.prototype[key]
-
-		ByteReader.prototype["Peek" + key] = function (...args: any[]) {
-			const index = this.GetIndex()
-			const result = fn.apply(this, args)
-			this.SetIndex(index)
-			return result
-		}
 	}
 }

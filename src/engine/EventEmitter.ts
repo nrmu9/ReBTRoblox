@@ -1,6 +1,14 @@
 // Listeners live in a WeakMap, so subclasses can use any instance property name.
 
-type Listener = (...args: any[]) => void
+/** Each event's name and its listeners' arguments; the default allows any name and arguments. */
+export type EventArgs = Record<string, unknown[]>
+
+/** An untyped emitter takes listeners of any shape, as the arguments aren't known. */
+export type ListenerOf<E extends EventArgs, K extends keyof E> = string extends keyof E
+	? (...args: never[]) => void
+	: (...args: E[K]) => void
+
+type Listener = (...args: unknown[]) => void
 
 interface ListenerOptions {
 	once?: boolean
@@ -34,24 +42,22 @@ function getEventProps(item: object, init?: boolean): EventProps | null {
 	return null
 }
 
-export class EventEmitter {
-	[key: string]: any
-
-	on(eventName: string, fn: Listener, opt: ListenerOptions = {}): this {
+export class EventEmitter<E extends EventArgs = EventArgs> {
+	on<K extends keyof E & string>(eventName: K, fn: ListenerOf<E, K>, opt: ListenerOptions = {}): this {
 		const props = getEventProps(this, true)
 		const listeners = (props.listeners[eventName] ??= [])
 
-		listeners.push({ fn, opt })
+		listeners.push({ fn: fn as Listener, opt })
 
 		return this
 	}
 
-	once(eventName: string, fn: Listener, opt: ListenerOptions = {}): this {
+	once<K extends keyof E & string>(eventName: K, fn: ListenerOf<E, K>, opt: ListenerOptions = {}): this {
 		opt.once = true
 		return this.on(eventName, fn, opt)
 	}
 
-	off(eventName: string, fn: Listener): this {
+	off<K extends keyof E & string>(eventName: K, fn: ListenerOf<E, K>): this {
 		const props = getEventProps(this)
 		const listeners = props?.listeners[eventName]
 		if (!listeners) {
@@ -59,16 +65,19 @@ export class EventEmitter {
 		}
 
 		for (let i = listeners.length; i--;) {
-			if (listeners[i].fn === fn) {
-				listeners[i] = listeners[listeners.length - 1]
-				listeners.pop()
+			if (listeners[i]?.fn === fn) {
+				const last = listeners.pop()
+
+				if (last && i < listeners.length) {
+					listeners[i] = last
+				}
 			}
 		}
 
 		return this
 	}
 
-	trigger(eventName: string, ...args: unknown[]): void {
+	trigger<K extends keyof E & string>(eventName: K, ...args: E[K]): void {
 		const props = getEventProps(this)
 		const listeners = props?.listeners[eventName]
 		if (!listeners) {

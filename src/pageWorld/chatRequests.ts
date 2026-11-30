@@ -1,5 +1,6 @@
 import { settings } from "@/pageWorld/state"
 import { hijackFunction } from "@/pageWorld/hooks"
+import { fields } from "@/pageWorld/types"
 
 // Roblox's chat rate limit is shared by every tab, so tabs share chat answers to avoid 429s.
 
@@ -163,7 +164,7 @@ export const shareChatRequests = () => {
 		// Now, so forgetting the change later changes nothing.
 		dropOutdated()
 
-		while (changes.length && changes[0].at < change.at - 60e3) {
+		while ((changes[0]?.at ?? Infinity) < change.at - 60e3) {
 			changes.shift()
 		}
 	}
@@ -180,7 +181,7 @@ export const shareChatRequests = () => {
 		now - entry.startedAt < CEILING &&
 		!outdated(entry)
 
-	const usable = (entry: Entry | undefined, requestedAt: number) => {
+	const usable = (entry: Entry | undefined, requestedAt: number): entry is Entry => {
 		if (!entry || outdated(entry)) {
 			return false
 		}
@@ -306,7 +307,7 @@ export const shareChatRequests = () => {
 	post({ type: "hello", tab })
 	window.addEventListener("pagehide", () => post({ type: "bye", tab }))
 
-	const listen = (client: any) => {
+	const listen = (client: RobloxRealTimeClient) => {
 		let firstStart = true
 
 		const startListening = () => {
@@ -336,17 +337,17 @@ export const shareChatRequests = () => {
 
 		const onChange = (name: string) => (notifications: unknown) => {
 			for (const notification of Array.isArray(notifications) ? notifications : [notifications]) {
-				const record = notification && typeof notification === "object" ? (notification as any) : {}
+				const record = fields(notification) ?? {}
 				const id =
-					record.conversationId ??
-					record.conversation_id ??
-					record.ConversationId ??
-					record.channelId ??
-					record.channel_id ??
-					record.ChannelId
+					record["conversationId"] ??
+					record["conversation_id"] ??
+					record["ConversationId"] ??
+					record["channelId"] ??
+					record["channel_id"] ??
+					record["ChannelId"]
 
-				const type = String(record.Type ?? record.type ?? "")
-				const identity = record.RealtimeMessageIdentifier ?? record.SequenceNumber
+				const type = String(record["Type"] ?? record["type"] ?? "")
+				const identity = record["RealtimeMessageIdentifier"] ?? record["SequenceNumber"]
 
 				heard({
 					id: `${name}:${type}:${identity ?? JSON.stringify(record)}`,
@@ -385,7 +386,7 @@ export const shareChatRequests = () => {
 	let tries = 0
 
 	const findClient = () => {
-		const client = (window as any).Roblox?.RealTime?.Factory?.GetClient?.()
+		const client = window.Roblox?.RealTime?.Factory?.GetClient?.()
 
 		if (client?.Subscribe) {
 			try {
@@ -507,12 +508,13 @@ export const shareChatRequests = () => {
 
 	const opened = new WeakMap<XMLHttpRequest, { method: string; url: string }>()
 
-	hijackFunction(XMLHttpRequest.prototype, "open", (target: any, xhr: any, args: any[]) => {
-		opened.set(xhr, { method: String(args[0]).toUpperCase(), url: String(args[1]) })
+	hijackFunction(XMLHttpRequest.prototype, "open", (target, xhr, args) => {
+		opened.set(xhr as XMLHttpRequest, { method: String(args[0]).toUpperCase(), url: String(args[1]) })
 		return target.apply(xhr, args)
 	})
 
-	hijackFunction(XMLHttpRequest.prototype, "send", (target: any, xhr: any, args: any[]) => {
+	hijackFunction(XMLHttpRequest.prototype, "send", (target, thisArg, args) => {
+		const xhr = thisArg as XMLHttpRequest
 		const request = opened.get(xhr)
 		const send = () => target.apply(xhr, args)
 
@@ -541,14 +543,14 @@ export const shareChatRequests = () => {
 
 		if (shared.waits && requestedAt < blockedUntil()) {
 			answerWith(xhr, request.url, tooManyRequests())
-			return
+			return undefined
 		}
 
 		const kept = cache.get(shared.key)
 
 		if (usable(kept, requestedAt)) {
-			answerWith(xhr, request.url, kept!.answer)
-			return
+			answerWith(xhr, request.url, kept.answer)
+			return undefined
 		}
 
 		const decide = async () => {
@@ -556,7 +558,7 @@ export const shareChatRequests = () => {
 			const now = cache.get(shared.key)
 
 			if (usable(now, requestedAt)) {
-				answerWith(xhr, request.url, now!.answer)
+				answerWith(xhr, request.url, now.answer)
 				return
 			}
 
@@ -602,5 +604,8 @@ export const shareChatRequests = () => {
 		} else {
 			void decide()
 		}
+
+		// Answered later, from the cache, another tab or Roblox.
+		return undefined
 	})
 }

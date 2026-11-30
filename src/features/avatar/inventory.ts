@@ -54,15 +54,18 @@ export interface InventoryQuery {
 const ROBLOX_USER = 1
 
 const outfitAssets = (detail: unknown): OutfitAsset[] =>
-	isRecord(detail) && Array.isArray(detail.assets)
-		? detail.assets.flatMap((asset: unknown) =>
-				isRecord(asset) && isId(asset.id) && isRecord(asset.assetType) && isId(asset.assetType.id)
+	isRecord(detail) && Array.isArray(detail["assets"])
+		? detail["assets"].flatMap((asset: unknown) =>
+				isRecord(asset) &&
+				isId(asset["id"]) &&
+				isRecord(asset["assetType"]) &&
+				isId(asset["assetType"]["id"])
 					? [
 							{
-								id: asset.id,
+								id: asset["id"],
 								assetType: {
-									id: asset.assetType.id,
-									name: String(asset.assetType.name ?? ""),
+									id: asset["assetType"]["id"],
+									name: String(asset["assetType"]["name"] ?? ""),
 								},
 							},
 						]
@@ -72,24 +75,24 @@ const outfitAssets = (detail: unknown): OutfitAsset[] =>
 
 /** One avatar-inventory entry: item type 1 is an asset, 2 a bundle the editor wears as an outfit. */
 export const parseInventoryItem = (entry: unknown): InventoryItem | null => {
-	if (!isRecord(entry) || !isId(entry.itemId) || !isRecord(entry.itemCategory)) {
+	if (!isRecord(entry) || !isId(entry["itemId"]) || !isRecord(entry["itemCategory"])) {
 		return null
 	}
 
-	const name = typeof entry.itemName === "string" ? entry.itemName : ""
-	const { itemType, itemSubType } = entry.itemCategory
+	const name = typeof entry["itemName"] === "string" ? entry["itemName"] : ""
+	const { itemType, itemSubType } = entry["itemCategory"]
 
 	if (itemType === 1 && isId(itemSubType)) {
-		return { id: entry.itemId, name, kind: "Asset", assetTypeId: itemSubType }
+		return { id: entry["itemId"], name, kind: "Asset", assetTypeId: itemSubType }
 	}
 
 	if (itemType === 2) {
 		return {
-			id: entry.itemId,
+			id: entry["itemId"],
 			name,
 			kind: "Bundle",
 			assetTypeId: 0,
-			assets: outfitAssets(entry.outfitDetail),
+			assets: outfitAssets(entry["outfitDetail"]),
 		}
 	}
 
@@ -97,21 +100,21 @@ export const parseInventoryItem = (entry: unknown): InventoryItem | null => {
 }
 
 export const parseItemFacts = (detail: unknown): [number, ItemFacts] | null => {
-	if (!isRecord(detail) || !isId(detail.id)) {
+	if (!isRecord(detail) || !isId(detail["id"])) {
 		return null
 	}
 
-	const restrictions = Array.isArray(detail.itemRestrictions) ? detail.itemRestrictions : []
+	const restrictions = Array.isArray(detail["itemRestrictions"]) ? detail["itemRestrictions"] : []
 	const limited = ["Limited", "LimitedUnique", "Collectible"].some((name) => restrictions.includes(name))
 
 	return [
-		detail.id,
+		detail["id"],
 		{
-			creator: typeof detail.creatorName === "string" ? detail.creatorName : "",
+			creator: typeof detail["creatorName"] === "string" ? detail["creatorName"] : "",
 			limited,
-			ugc: !(detail.creatorType === "User" && detail.creatorTargetId === ROBLOX_USER),
+			ugc: !(detail["creatorType"] === "User" && detail["creatorTargetId"] === ROBLOX_USER),
 			// A limited is off sale but still resold, as RoValra also counts it.
-			offsale: !limited && (detail.isOffSale === true || detail.priceStatus === "Off Sale"),
+			offsale: !limited && (detail["isOffSale"] === true || detail["priceStatus"] === "Off Sale"),
 		},
 	]
 }

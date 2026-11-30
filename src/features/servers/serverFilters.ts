@@ -16,6 +16,7 @@ import {
 	versionPasses,
 	type UptimeChoice,
 } from "@/features/servers/filterRules"
+import { must } from "@/util"
 
 // Reads what the cards already looked up, so filtering asks Roblox for nothing more.
 
@@ -96,8 +97,8 @@ const addFilters = (placeId: number, options: HTMLElement, wanted: FilterOptions
 
 		// By index: Firefox content scripts can't iterate page DOM lists.
 		for (let index = 0; index < items.length; index++) {
-			const item = items[index]!
-			const jobId = item.querySelector<HTMLElement>("[data-btr-instance-id]")?.dataset.btrInstanceId
+			const item = must(items[index], "server")
+			const jobId = item.querySelector<HTMLElement>("[data-btr-instance-id]")?.dataset["btrInstanceId"]
 			const details = jobId ? getCachedServerDetails(jobId) : null
 			const label = regionLabel(details?.location)
 

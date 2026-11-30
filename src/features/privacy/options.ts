@@ -1,3 +1,5 @@
+import { field } from "@/api/check"
+
 // Roblox's own wording for each value, from its Privacy settings page.
 const AUDIENCE = {
 	AllUsers: "Everyone",
@@ -87,8 +89,9 @@ export const readPrivacy = (json: unknown): PrivacyState[] => {
 	}
 
 	return PRIVACY_SETTINGS.flatMap((setting): PrivacyState[] => {
-		const entry = (json as Record<string, any>)[setting.key]
-		const value = entry?.currentValue
+		const entry = (json as Record<string, unknown>)[setting.key]
+		const value = field(entry, "currentValue")
+		const options = field(entry, "options")
 
 		if (typeof value !== "string" || !value) {
 			return []
@@ -97,19 +100,19 @@ export const readPrivacy = (json: unknown): PrivacyState[] => {
 		const labels: Record<string, string> = setting.labels
 		const offered = new Map<string, unknown>()
 
-		for (const option of Array.isArray(entry.options) ? entry.options : []) {
-			const optionValue = option?.option?.optionValue
+		for (const option of Array.isArray(options) ? options : []) {
+			const optionValue = field(option, "option", "optionValue")
 			if (typeof optionValue === "string") {
-				offered.set(optionValue, option.requirement)
+				offered.set(optionValue, field(option, "requirement"))
 			}
 		}
 
 		// Roblox's order, and only values it offers that have a known meaning.
-		const choices = Object.keys(labels)
-			.filter((choice) => offered.has(choice))
-			.map((choice) => ({
+		const choices = Object.entries(labels)
+			.filter(([choice]) => offered.has(choice))
+			.map(([choice, label]) => ({
 				value: choice,
-				label: labels[choice],
+				label,
 				locked: choice === value ? null : lockReason(offered.get(choice), setting.key),
 			}))
 
@@ -130,7 +133,8 @@ export const readPrivacy = (json: unknown): PrivacyState[] => {
 
 /** Roblox's error text when it gives one, so a refusal says why. */
 export const saveError = (status: number, json: unknown): string => {
-	const message = (json as any)?.errors?.[0]?.message
+	const errors = field(json, "errors")
+	const message = Array.isArray(errors) ? field(errors[0], "message") : undefined
 
 	// Some changes need a check (2-step verification and the like) only Roblox's own page runs.
 	if (typeof message === "string" && /challenge/i.test(message)) {

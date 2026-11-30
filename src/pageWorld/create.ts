@@ -2,112 +2,77 @@ import type { InjectedTable } from "@/pageWorld/functions"
 import { onSet, hijackFunction } from "@/pageWorld/hooks"
 import { contentScript } from "@/pageWorld/messaging"
 import { reactHook } from "@/pageWorld/react"
+import { isElement, str, type PageFn, type ReactElement } from "@/pageWorld/types"
 
 // create.roblox.com is a Next app, reached through its webpack chunks.
 
-const ReBTRoblox: Record<string, any> = {}
+type Jsx = (type: unknown, props: object) => ReactElement
+
+/** What the webpack hook found in the site's modules. */
+interface CreateObjects {
+	jsx?: unknown
+	React?: unknown
+	Mui: { MenuItem?: unknown; Button?: unknown; Divider?: unknown }
+}
+
+type ModuleHandler = (module: object, factory: PageFn) => void
+
+let webpackObjects: CreateObjects | null = null
+
+/** The webpack hook's finds; it is installed first, as an eager hook. */
+const requireObjects = (): CreateObjects => {
+	if (!webpackObjects) {
+		throw new TypeError("webpackHook has not run")
+	}
+
+	return webpackObjects
+}
+
+/** The site's own jsx, which throws like a missing function would until its module loads. */
+const jsxOf = (objects: CreateObjects): Jsx => objects.jsx as Jsx
+
+/** Roblox's creation menu props, unchecked. */
+interface CreationMenuProps {
+	itemType?: unknown
+	updateItem?: unknown
+	creation: { assetId: unknown; universeId: unknown }
+}
+
+interface VersionProps {
+	version: { assetVersionNumber: unknown; assetId: unknown }
+}
 
 export const createFunctions = {
 	webpackHook: () => {
-		const webpackHook = {
-			processedModules: new WeakSet(),
-			propertyHandlers: new Map(),
-			moduleHandlers: [] as any[],
-			objects: {},
+		const objects: CreateObjects = { Mui: {} }
 
-			onModule(fn: (...args: any[]) => any) {
+		const webpackHook = {
+			processedModules: new WeakSet<object>(),
+			moduleHandlers: [] as ModuleHandler[],
+			objects,
+
+			onModule(fn: ModuleHandler) {
 				this.moduleHandlers.push(fn)
 			},
 
-			onProperty(keys: any, fn: (...args: any[]) => any) {
-				if (!Array.isArray(keys)) {
-					keys = [keys]
-				}
-
-				const callback =
-					keys.length >= 2
-						? (obj: any) => {
-								for (const key of keys) {
-									if (!Object.hasOwn(obj, key)) {
-										return
-									}
-								}
-
-								fn(obj)
-							}
-						: fn
-
-				for (const key of keys) {
-					let list = this.propertyHandlers.get(key)
-
-					if (!list) {
-						list = []
-
-						Object.defineProperty(Object.prototype, key, {
-							configurable: true,
-							set(value) {
-								Object.defineProperty(this, key, {
-									configurable: true,
-									enumerable: true,
-									writable: true,
-									value: value,
-								})
-
-								for (const fn of list) {
-									try {
-										fn(this)
-									} catch (ex) {
-										console.error(ex)
-									}
-								}
-							},
-						})
-
-						if (!this.propertyHandlers.size) {
-							const propertyHandlers = this.propertyHandlers
-
-							Object.defineProperty = new Proxy(Object.defineProperty, {
-								apply(target: any, thisArg: any, args: any[]) {
-									const result = target.apply(thisArg, args as any)
-
-									const list = propertyHandlers.get(args[1])
-									if (list) {
-										for (const fn of list) {
-											try {
-												fn(args[0])
-											} catch (ex) {
-												console.error(ex)
-											}
-										}
-									}
-
-									return result
-								},
-							})
-						}
-
-						this.propertyHandlers.set(key, list)
-					}
-
-					list.push(callback)
-				}
-			},
-
 			init() {
-				onSet(window, "webpackChunk_N_E", (chunks: any) => {
-					const addChunk = (chunk: any) => {
+				onSet<unknown[][]>(window, "webpackChunk_N_E", (chunks) => {
+					const addChunk = (chunk: object) => {
 						for (const id of Object.keys(chunk)) {
-							hijackFunction(chunk, id, (target: any, thisArg: any, args: any[]) => {
+							hijackFunction(chunk, id, (target, thisArg, args) => {
 								const result = target.apply(thisArg, args)
 
 								try {
-									const module = args[0].exports
-									if (typeof module === "object" && !this.processedModules.has(module)) {
-										this.processedModules.add(module)
+									const module: unknown = (args[0] as { exports: unknown }).exports
+									if (
+										typeof module === "object" &&
+										!this.processedModules.has(module as object)
+									) {
+										this.processedModules.add(module as object)
 
 										for (const fn of this.moduleHandlers) {
 											try {
-												;(fn as any)(module, target)
+												fn(module as object, target)
 											} catch (ex) {
 												console.error(ex)
 											}
@@ -122,12 +87,12 @@ export const createFunctions = {
 						}
 					}
 
-					const override = (pushfn: (...args: any[]) => any) =>
+					const override = (pushfn: PageFn) =>
 						new Proxy(pushfn, {
-							apply: (target: any, thisArg: any, args: any[]) => {
+							apply: (target, thisArg, args: unknown[]) => {
 								for (const chunk of args) {
 									try {
-										addChunk(chunk[1])
+										addChunk((chunk as unknown[])[1] as object)
 									} catch (ex) {
 										console.error(ex)
 									}
@@ -137,12 +102,12 @@ export const createFunctions = {
 							},
 						})
 
-					let pushoverride = override(chunks.push)
+					let pushoverride = override(chunks.push as PageFn)
 
 					Object.defineProperty(chunks, "push", {
 						enumerable: false,
 						configurable: true,
-						set(fn) {
+						set(fn: PageFn) {
 							pushoverride = override(fn)
 						},
 						get() {
@@ -152,7 +117,7 @@ export const createFunctions = {
 
 					for (const chunk of chunks) {
 						try {
-							addChunk(chunk[1])
+							addChunk(chunk[1] as object)
 						} catch (ex) {
 							console.error(ex)
 						}
@@ -161,47 +126,46 @@ export const createFunctions = {
 			},
 		}
 
-		const objects: Record<string, any> = webpackHook.objects
+		webpackHook.onModule((module, target) => {
+			const exports = module as Record<string, unknown>
 
-		objects.Mui = {}
-
-		webpackHook.onModule((module: any, target: any) => {
-			if ("jsx" in module && "jsxs" in module) {
-				hijackFunction(module, "jsx", reactHook.onCreateElement.bind(reactHook))
-				hijackFunction(module, "jsxs", reactHook.onCreateElement.bind(reactHook))
-				objects.jsx = module.jsx
-			} else if ("useState" in module && "useCallback" in module) {
-				reactHook.onReact(module)
-				objects.React = module
+			if ("jsx" in exports && "jsxs" in exports) {
+				hijackFunction(exports, "jsx", reactHook.onCreateElement.bind(reactHook))
+				hijackFunction(exports, "jsxs", reactHook.onCreateElement.bind(reactHook))
+				objects.jsx = exports["jsx"]
+			} else if ("useState" in exports && "useCallback" in exports) {
+				reactHook.onReact(exports)
+				objects.React = exports
 			}
 
 			const moduleCode = target.toString()
 
 			if (moduleCode.includes(`name:"MenuItem"`)) {
-				objects.Mui.MenuItem = Object.values(module)[0]
+				objects.Mui.MenuItem = Object.values(exports)[0]
 			} else if (moduleCode.includes(`name:"Button"`)) {
-				objects.Mui.Button = Object.values(module)[0]
+				objects.Mui.Button = Object.values(exports)[0]
 			} else if (moduleCode.includes(`name:"Divider"`)) {
-				objects.Mui.Divider = Object.values(module)[0]
+				objects.Mui.Divider = Object.values(exports)[0]
 			}
 		})
 
-		ReBTRoblox.webpackHook = webpackHook
+		webpackObjects = objects
 
 		webpackHook.init()
 	},
 	createAssetOptions: () => {
-		const { webpackHook } = ReBTRoblox
-		const objects: Record<string, any> = webpackHook.objects
+		const objects = requireObjects()
 
-		const Link = (url: string, entry: any) =>
-			objects.jsx("a", {
+		const Link = (url: string, entry: ReactElement) =>
+			jsxOf(objects)("a", {
 				href: url,
 				style: { all: "unset", display: "contents" },
 				className: "btr-next-anchor",
 				children: entry,
 				key: entry.key,
 			})
+
+		const MenuItem = (children: string) => jsxOf(objects)(objects.Mui.MenuItem, { children })
 
 		document.addEventListener("click", (ev) => {
 			const anchor =
@@ -217,23 +181,25 @@ export const createFunctions = {
 			}
 		})
 
-		reactHook.hijackConstructor(
-			(props: any) => props.itemType && props.updateItem,
-			(target: any, thisArg: any, args: any[]) => {
+		reactHook.hijackConstructor<CreationMenuProps>(
+			(props) => props.itemType && props.updateItem,
+			(target, thisArg, args) => {
 				const result = target.apply(thisArg, args)
 
 				try {
-					if (result?.props["data-testid"] === "experience-options-menu") {
-						const children = [result.props.children].flat(10).filter((x) => x)
+					if (isElement(result) && result.props["data-testid"] === "experience-options-menu") {
+						// The menu's entries are elements; a missing one throws and is logged, as before.
+						const children = [result.props.children].flat(10).filter((x) => x) as ReactElement[]
 						result.props.children = children
+						const { creation } = args[0]
 
 						if (args[0].itemType === "Game") {
 							let index = children.findIndex(
 								(x) =>
-									x?.props?.onClick &&
+									x?.props?.["onClick"] &&
 									reactHook.queryElement(
 										x,
-										(x: any) => x?.props?.itemKey === "Action.CopyURL",
+										(x) => x?.props?.["itemKey"] === "Action.CopyURL",
 									),
 							)
 							if (index !== -1) {
@@ -255,81 +221,74 @@ export const createFunctions = {
 								children.splice(index, 1)
 							}
 
-							index = children.findIndex((x) => x?.props.itemKey === "Action.CopyStartPlaceID")
+							index = children.findIndex(
+								(x) => x?.props["itemKey"] === "Action.CopyStartPlaceID",
+							)
 							if (index !== -1) {
-								children[index].props.style = { display: "none" }
+								;(children[index] as ReactElement).props["style"] = { display: "none" }
 							} // HACK: Keep in dom for styling purposes
 
-							index = children.findIndex((x) => x?.key === "Action.OpenExperienceDetails")
-							if (index !== -1) {
-								const entry = children[index]
-								delete entry.props.onClick
+							const replaceWithLink = (key: string, url: string) => {
+								const at = children.findIndex((x) => x?.key === key)
+								const entry = children[at]
 
-								children[index] = Link(
-									`https://www.roblox.com/games/${args[0].creation.assetId}/`,
-									entry,
-								)
+								if (entry) {
+									delete entry.props["onClick"]
+									children[at] = Link(url, entry)
+								}
+
+								return at
 							}
 
-							index = children.findIndex((x) => x?.key === "Action.ConfigureLocalization")
-							if (index !== -1) {
-								const entry = children[index]
-								delete entry.props.onClick
+							replaceWithLink(
+								"Action.OpenExperienceDetails",
+								`https://www.roblox.com/games/${String(creation.assetId)}/`,
+							)
 
-								children[index] = Link(
-									`/dashboard/creations/experiences/${args[0].creation.universeId}/localization`,
-									entry,
-								)
-							}
+							replaceWithLink(
+								"Action.ConfigureLocalization",
+								`/dashboard/creations/experiences/${String(creation.universeId)}/localization`,
+							)
 
 							index = children.findIndex((x) => x?.key === "Action.ViewRealTimeStats")
-							if (index !== -1) {
-								const entry = children[index]
-								delete entry.props.onClick
+							const stats = children[index]
+
+							if (stats) {
+								delete stats.props["onClick"]
 
 								children[index] = Link(
-									`/dashboard/creations/experiences/${args[0].creation.universeId}/analytics/performance`,
-									entry,
+									`/dashboard/creations/experiences/${String(creation.universeId)}/analytics/performance`,
+									stats,
 								)
 
 								// HACK: Make a copy for styling purposes
 								children.splice(index + 1, 0, {
-									...entry,
+									...stats,
 									key: undefined,
 									props: {
-										...entry.props,
+										...stats.props,
 										children: null,
 										style: { display: "none" },
 									},
 								})
 							}
 
-							index = children.findIndex((x) => x?.key === "Action.CreateBadge")
-							if (index !== -1) {
-								const entry = children[index]
-								delete entry.props.onClick
-
-								children[index] = Link(
-									`/dashboard/creations/experiences/${args[0].creation.universeId}/badges/create`,
-									entry,
-								)
-							}
+							replaceWithLink(
+								"Action.CreateBadge",
+								`/dashboard/creations/experiences/${String(creation.universeId)}/badges/create`,
+							)
 
 							index = children.findIndex((x) => x?.key === "Action.OpenExperienceDetails")
 							children.splice(
 								index + 1,
 								0,
 								Link(
-									`/dashboard/creations/experiences/${args[0].creation.universeId}/overview`,
-									objects.jsx(objects.Mui.MenuItem, {
-										children: "Configure Experience",
-									}),
+									`/dashboard/creations/experiences/${String(creation.universeId)}/overview`,
+									MenuItem("Configure Experience"),
 								),
 								Link(
-									`/dashboard/creations/experiences/${args[0].creation.universeId}/places/${args[0].creation.assetId}/configure`,
-									objects.jsx(objects.Mui.MenuItem, {
-										children: "Configure Start Place",
-									}),
+									`/dashboard/creations/experiences/${String(creation.universeId)}/places/${String(creation.assetId)}/configure`,
+									MenuItem("Configure Start Place"),
 								),
 							)
 						} else if (args[0].itemType === "CatalogAsset") {
@@ -342,25 +301,24 @@ export const createFunctions = {
 								0,
 								0,
 								Link(
-									`https://www.roblox.com/catalog/${args[0].creation.assetId}/`,
-									objects.jsx(objects.Mui.MenuItem, { children: "View on Roblox" }),
+									`https://www.roblox.com/catalog/${String(creation.assetId)}/`,
+									MenuItem("View on Roblox"),
 								),
 								Link(
-									`/dashboard/creations/catalog/${args[0].creation.assetId}/configure`,
-									objects.jsx(objects.Mui.MenuItem, {
-										children: "Configure Asset",
-									}),
+									`/dashboard/creations/catalog/${String(creation.assetId)}/configure`,
+									MenuItem("Configure Asset"),
 								),
 							)
 
-							index = children.findIndex((x) => x?.props?.itemKey === "Action.Analytics")
-							if (index !== -1) {
-								const entry = children[index]
-								delete entry.props.onClick
+							index = children.findIndex((x) => x?.props?.["itemKey"] === "Action.Analytics")
+							const analytics = children[index]
+
+							if (analytics) {
+								delete analytics.props["onClick"]
 
 								children[index] = Link(
-									`/dashboard/creations/catalog/${args[0].creation.assetId}/analytics`,
-									entry,
+									`/dashboard/creations/catalog/${String(creation.assetId)}/analytics`,
+									analytics,
 								)
 							}
 
@@ -388,22 +346,25 @@ export const createFunctions = {
 			},
 		)
 
-		reactHook.hijackConstructor(
-			(props: any) => props.menuItems && props.setMenuOpen,
-			(target: any, thisArg: any, args: any[]) => {
+		reactHook.hijackConstructor<{ menuItems?: unknown; setMenuOpen?: unknown }>(
+			(props) => props.menuItems && props.setMenuOpen,
+			(target, thisArg, args) => {
 				const result = target.apply(thisArg, args)
 
 				try {
-					const parent = result?.props.children?.[1]
-					if (parent?.props) {
-						const children = [parent.props.children].flat(10).filter((x) => x)
+					const parent = (
+						(result as ReactElement | null)?.props.children as unknown[] | undefined
+					)?.[1]
+
+					if (isElement(parent)) {
+						const children = [parent.props.children].flat(10).filter((x) => x) as ReactElement[]
 						parent.props.children = children
 
 						const assetDetail = children.find((x) => x?.key === "open-asset-detail")
 						if (assetDetail) {
-							const assetId = assetDetail.props.assetId
+							const assetId = assetDetail.props["assetId"]
 
-							let index = children.findIndex((x) => x?.key === "copy-asset-id")
+							const index = children.findIndex((x) => x?.key === "copy-asset-id")
 							if (index !== -1) {
 								children.splice(index, 1)
 							}
@@ -412,10 +373,8 @@ export const createFunctions = {
 								children.indexOf(assetDetail) + 1,
 								0,
 								Link(
-									`/dashboard/creations/store/${assetId}/configure`,
-									objects.jsx(objects.Mui.MenuItem, {
-										children: "Configure Asset",
-									}),
+									`/dashboard/creations/store/${String(assetId)}/configure`,
+									MenuItem("Configure Asset"),
 								),
 							)
 						}
@@ -429,35 +388,41 @@ export const createFunctions = {
 		)
 	},
 	createDownloadVersion: () => {
-		const { webpackHook } = ReBTRoblox
-		const objects: Record<string, any> = webpackHook.objects
+		const objects = requireObjects()
 
-		reactHook.hijackConstructor(
-			(props: any) => "version" in props,
-			(target: any, thisArg: any, args: any[]) => {
+		reactHook.hijackConstructor<VersionProps>(
+			(props) => "version" in props,
+			(target, thisArg, args) => {
 				const result = target.apply(thisArg, args)
 
 				try {
-					if (result?.props["data-testid"]?.startsWith("version-history")) {
+					if (
+						isElement(result) &&
+						str(result.props["data-testid"])?.startsWith("version-history")
+					) {
+						const jsx = jsxOf(objects)
 						const version = args[0].version
-						const right = result.props.children[3]
+						// The fourth child is the row's right side, an element.
+						const right = (result.props.children as ReactElement[])[3] as ReactElement
 
 						if (!Array.isArray(right.props.children)) {
 							right.props.children = [right.props.children]
 						}
 
-						right.props.children.unshift(
-							objects.jsx(objects.Mui.Button, {
+						const rightChildren = right.props.children as unknown[]
+
+						rightChildren.unshift(
+							jsx(objects.Mui.Button, {
 								className: "btr-download-version",
 								btrVersion: version.assetVersionNumber,
 								btrAssetId: version.assetId,
 								size: "small",
 								color: "secondary",
 								style: {
-									"margin-right": right.props.children[0] ? "5px" : "",
+									"margin-right": rightChildren[0] ? "5px" : "",
 								},
 								children: [
-									objects.jsx("span", {
+									jsx("span", {
 										className: "btr-mui-circular-progress-root",
 										style: {
 											width: "20px",
@@ -466,11 +431,11 @@ export const createFunctions = {
 											left: "7px",
 											display: "none",
 										},
-										children: objects.jsx("svg", {
+										children: jsx("svg", {
 											className: "btr-mui-circular-progress-svg",
 											focusable: false,
 											viewBox: "22 22 44 44",
-											children: objects.jsx("circle", {
+											children: jsx("circle", {
 												className: "btr-mui-circular-progress",
 												"stroke-width": 3.6,
 												fill: "none",
@@ -480,7 +445,7 @@ export const createFunctions = {
 											}),
 										}),
 									}),
-									objects.jsx("svg", {
+									jsx("svg", {
 										className: "MuiSvgIcon-root btr-download-icon",
 										focusable: false,
 										viewBox: "0 0 24 24",
@@ -489,7 +454,7 @@ export const createFunctions = {
 											"margin-right": "5px",
 											fill: "currentcolor",
 										},
-										children: objects.jsx("path", {
+										children: jsx("path", {
 											d: "M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z",
 										}),
 									}),
@@ -508,13 +473,13 @@ export const createFunctions = {
 		)
 	},
 	marketplacePageChanged: () => {
-		hijackFunction(history, "pushState", (target: any, thisArg: any, args: any[]) => {
+		hijackFunction(history, "pushState", (target, thisArg, args) => {
 			const result = target.apply(thisArg, args)
 			contentScript.send("stateChange")
 			return result
 		})
 
-		hijackFunction(history, "replaceState", (target: any, thisArg: any, args: any[]) => {
+		hijackFunction(history, "replaceState", (target, thisArg, args) => {
 			const result = target.apply(thisArg, args)
 			contentScript.send("stateChange")
 			return result

@@ -6,6 +6,9 @@ export const pathPatternMatches = (pattern: string, url: string): boolean => {
 	return new RegExp(`^${escaped.join(".*")}$`).test(url)
 }
 
-export const manifestCovers = (page: { paths?: string[]; excludePaths?: string[] }, url: string): boolean =>
+export const manifestCovers = (
+	page: { paths?: readonly string[] | undefined; excludePaths?: readonly string[] | undefined },
+	url: string,
+): boolean =>
 	!!page.paths?.some((pattern) => pathPatternMatches(pattern, url)) &&
 	!page.excludePaths?.some((pattern) => pathPatternMatches(pattern, url))

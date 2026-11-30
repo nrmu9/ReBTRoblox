@@ -10,9 +10,12 @@ interface SearchItem {
 	assets?: unknown[]
 }
 
+/** The editor's own item, as it builds them from avatar-inventory. */
+type EditorItem = Record<string, unknown>
+
 interface EditorProps {
-	onItemClicked: (item: any, event: { preventDefault(): void }) => void
-	isItemSelected: (item: any) => boolean
+	onItemClicked: (item: EditorItem, event: { preventDefault(): void }) => void
+	isItemSelected: (item: EditorItem) => unknown
 }
 
 // Each render brings new handlers, so the latest props are the ones that see the current avatar.
@@ -21,7 +24,7 @@ let shown: SearchItem[] = []
 let reportTimer: ReturnType<typeof setTimeout> | undefined
 
 // The editor's own item shapes, as it builds them from avatar-inventory.
-const toEditorItem = (item: SearchItem): any =>
+const toEditorItem = (item: SearchItem): EditorItem =>
 	item.kind === "Asset"
 		? {
 				assetType: { id: item.assetTypeId },
@@ -44,13 +47,15 @@ const report = () => {
 
 	// Never during render: the editor reads its state then.
 	reportTimer = setTimeout(() => {
-		if (!editor || !shown.length) {
+		const current = editor
+
+		if (!current || !shown.length) {
 			return
 		}
 
 		const worn = shown.filter((item) => {
 			try {
-				return !!editor!.isItemSelected(toEditorItem(item))
+				return !!current.isItemSelected(toEditorItem(item))
 			} catch {
 				return false
 			}
@@ -65,12 +70,12 @@ const report = () => {
 
 export const avatarSearchFunctions = {
 	avatarSearch: () => {
-		reactHook.hijackConstructor(
-			(props: any) =>
+		reactHook.hijackConstructor<EditorProps>(
+			(props) =>
 				typeof props.onItemClicked === "function" &&
 				typeof props.isItemSelected === "function" &&
 				"openAdvancedAccessories" in props,
-			(target: any, thisArg: any, args: any[]) => {
+			(target, thisArg, args) => {
 				editor = args[0]
 				report()
 				return target.apply(thisArg, args)
@@ -91,7 +96,7 @@ export const avatarSearchFunctions = {
 		const editorItem = toEditorItem(item)
 
 		try {
-			editorItem.selected = !!editor.isItemSelected(editorItem)
+			editorItem["selected"] = !!editor.isItemSelected(editorItem)
 			editor.onItemClicked(editorItem, { preventDefault() {} })
 		} catch (ex) {
 			console.error(ex)

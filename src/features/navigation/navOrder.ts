@@ -1,6 +1,7 @@
 import { watch } from "@/dom/watch"
 import { expectFound } from "@/dev/health"
 import { SETTINGS } from "@/platform/settings"
+import { findAll, toArray } from "@/dom/query"
 
 // React renders these lists, so its nodes stay put and only their CSS order changes.
 
@@ -35,7 +36,7 @@ export const linkKey = (href: string) => {
 
 /** The same across renders: our marker, its link, its id, or its class. */
 const keyOf = (item: Element): string => {
-	const marker = [...item.classList].find((name) => name.startsWith("btr-nav-node-"))
+	const marker = toArray(item.classList).find((name) => name.startsWith("btr-nav-node-"))
 
 	if (marker) {
 		return `btr:${marker.slice(13)}`
@@ -46,7 +47,7 @@ const keyOf = (item: Element): string => {
 	const link = href && !href.startsWith("#") ? linkKey(href) : null
 
 	// The Subscribe card links to /plus too, but is an item of its own, without a label.
-	if (link === "/plus" && !anchor!.querySelector(":scope > .text-truncate-end")) {
+	if (link === "/plus" && !anchor?.querySelector(":scope > .text-truncate-end")) {
 		return "link:/plus?card"
 	}
 
@@ -58,18 +59,19 @@ const keyOf = (item: Element): string => {
 		return `id:${item.id}`
 	}
 
-	const name = [...item.classList].find((name) => !name.startsWith("btr-"))
+	const name = toArray(item.classList).find((name) => !name.startsWith("btr-"))
 	return name ? `class:${name}` : `text:${(item.textContent ?? "").trim().toLowerCase().slice(0, 40)}`
 }
 
-const keysOf = (items: Element[]) => {
+/** Each item with its key, repeats numbered. */
+const keysOf = (items: HTMLElement[]) => {
 	const seen = new Map<string, number>()
 
 	return items.map((item) => {
 		const key = keyOf(item)
 		const count = seen.get(key) ?? 0
 		seen.set(key, count + 1)
-		return count ? `${key}#${count}` : key
+		return { item, key: count ? `${key}#${count}` : key }
 	})
 }
 
@@ -95,12 +97,12 @@ export const saveOrder = (list: NavListName, keys: string[] | null) => {
 }
 
 /** Some items already carry an order of their own, like our Home link, which goes first. */
-const naturalKeys = (items: HTMLElement[], keys: string[]) =>
-	items
-		.map((item, i) => ({
-			key: keys[i],
+const naturalKeys = (keyed: Array<{ item: HTMLElement; key: string }>) =>
+	keyed
+		.map(({ item, key }, i) => ({
+			key,
 			i,
-			order: Number(item.dataset.btrOrigOrder ?? item.style.order) || 0,
+			order: Number(item.dataset["btrOrigOrder"] ?? item.style.order) || 0,
 		}))
 		.toSorted((a, b) => a.order - b.order || a.i - b.i)
 		.map(({ key }) => key)
@@ -114,38 +116,27 @@ export const mergeOrder = (saved: string[], keys: string[]) => {
 			return
 		}
 
-		let at = 0
-
-		for (let j = i - 1; j >= 0; j--) {
-			const index = result.indexOf(keys[j])
-
-			if (index !== -1) {
-				at = index + 1
-				break
-			}
-		}
-
-		result.splice(at, 0, key)
+		const before = keys.slice(0, i).findLast((other) => result.includes(other))
+		result.splice(before === undefined ? 0 : result.indexOf(before) + 1, 0, key)
 	})
 
 	return result
 }
 
 export const currentItems = (list: NavListName) => {
-	const selector = NAV_LISTS.find((entry) => entry.name === list)!.selector
+	const selector = NAV_LISTS.find((entry) => entry.name === list)?.selector
 	// The copy on screen, where the top bar has one for each screen width.
-	const found = [...document.querySelectorAll<HTMLElement>(selector)]
+	const found = selector ? findAll<HTMLElement>(document, selector) : []
 	const container = found.find((element) => element.offsetParent !== null) ?? found[0]
 
 	if (!container) {
 		return null
 	}
 
-	const items = [...container.children] as HTMLElement[]
-	const keys = keysOf(items)
-	const order = mergeOrder(readOrder()[list] ?? [], naturalKeys(items, keys))
+	const keyed = keysOf(toArray(container.children) as HTMLElement[])
+	const order = mergeOrder(readOrder()[list] ?? [], naturalKeys(keyed))
 
-	return order.map((key) => ({ key, item: items[keys.indexOf(key)] }))
+	return order.flatMap((key) => keyed.filter((entry) => entry.key === key).slice(0, 1))
 }
 
 export const readHidden = (): Partial<Record<NavListName, string[]>> => {
@@ -177,34 +168,35 @@ export const setHidden = (list: NavListName, key: string, hide: boolean) => {
 }
 
 const apply = (list: NavListName, container: Element) => {
-	const items = [...container.children] as HTMLElement[]
+	const keyed = keysOf(toArray(container.children) as HTMLElement[])
 	const saved = readOrder()[list]
 	const hidden = readHidden()[list] ?? []
-	const keys = keysOf(items)
 
-	items.forEach((item, i) => item.classList.toggle("btr-nav-item-hidden", hidden.includes(keys[i])))
+	for (const { item, key } of keyed) {
+		item.classList.toggle("btr-nav-item-hidden", hidden.includes(key))
+	}
 
 	if (!saved?.length) {
 		// Back to how it was, including an order we had set before this did.
-		for (const item of items) {
+		for (const { item } of keyed) {
 			if ("btrOrigOrder" in item.dataset) {
-				item.style.order = item.dataset.btrOrigOrder ?? ""
-				delete item.dataset.btrOrigOrder
+				item.style.order = item.dataset["btrOrigOrder"] ?? ""
+				delete item.dataset["btrOrigOrder"]
 			}
 		}
 
 		return
 	}
 
-	const order = mergeOrder(saved, naturalKeys(items, keys))
+	const order = mergeOrder(saved, naturalKeys(keyed))
 
-	items.forEach((item, i) => {
+	for (const { item, key } of keyed) {
 		if (!("btrOrigOrder" in item.dataset)) {
-			item.dataset.btrOrigOrder = item.style.order
+			item.dataset["btrOrigOrder"] = item.style.order
 		}
 
-		item.style.order = String(order.indexOf(keys[i]))
-	})
+		item.style.order = String(order.indexOf(key))
+	}
 }
 
 export const initNavOrder = () => {

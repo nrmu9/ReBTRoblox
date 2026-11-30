@@ -202,7 +202,7 @@ test("Creators are grouped by who they are, named as they are now, most spent fi
 			{ key: "User:1", name: "New Name", robux: 125, count: 2 },
 		],
 	)
-	assert.equal(creators[0].last, at("2026-02-10T12:00"))
+	assert.equal(creators[0]?.last, at("2026-02-10T12:00"))
 })
 
 test("Experiences leave out purchases made outside one", () => {

@@ -2,6 +2,7 @@ import { api, callApi, guardWrite, isApiError, orNull } from "@/api"
 import { thumbnails } from "@/api/cache"
 import { injectScript } from "@/platform/messaging"
 import { isText } from "@/platform/pageInput"
+import { field } from "@/api/check"
 import { btrLocalStorage } from "@/platform/localStorage"
 import { getJson } from "@/util"
 import { cursorParam } from "@/api/helpers"
@@ -38,15 +39,15 @@ export const hasRobloxPlus = (userId: number): Promise<boolean> => {
 
 	if (!asking) {
 		asking = orNull(api.profiles.components({ userId, components: ["UserProfileHeader"] }))
-			.then((json: any) => {
-				const header = json?.components?.UserProfileHeader
+			.then((json) => {
+				const header = field(json, "components", "UserProfileHeader")
 
 				// No answer is not a no: it is asked again next time.
 				if (!header) {
 					return false
 				}
 
-				const plus = header.isRobloxPlus === true
+				const plus = field(header, "isRobloxPlus") === true
 				btrLocalStorage.setItem(key, plus, { expires: Date.now() + PLUS_KEEP_MS })
 				return plus
 			})
@@ -80,14 +81,17 @@ export const getSentAmounts = async (userId: number): Promise<SentAmounts | null
 			`https://apis.roblox.com/transaction-records/v1/users/${userId}/transactions?limit=100&transactionType=CurrencyTransfer&itemPricingType=PaidAndLimited${cursorParam(cursor)}`,
 		)
 
-		if (!Array.isArray(json?.data)) {
+		const data = field(json, "data")
+
+		if (!Array.isArray(data)) {
 			return null
 		}
 
-		transactions.push(...json.data)
+		transactions.push(...data)
 
-		const oldest = Date.parse(String(json.data[json.data.length - 1]?.created))
-		cursor = typeof json.nextPageCursor === "string" ? json.nextPageCursor : ""
+		const oldest = Date.parse(String(field(data.at(-1), "created")))
+		const next = field(json, "nextPageCursor")
+		cursor = typeof next === "string" ? next : ""
 
 		if (!cursor || oldest < since) {
 			break
@@ -126,10 +130,9 @@ export const getRecipient = async (me: number, userId: number): Promise<Recipien
 		orNull(api.friends.statuses({ userId: me, userIds: [userId] })),
 	])
 
-	const profile = (profiles?.profileDetails as any[] | undefined)?.find(
-		(entry: any) => entry?.userId === userId,
-	)
-	const username = profile?.names?.username ?? user?.name
+	const list = profiles?.["profileDetails"]
+	const profile = Array.isArray(list) ? list.find((entry) => field(entry, "userId") === userId) : undefined
+	const username = field(profile, "names", "username") ?? user?.name
 
 	if (typeof username !== "string") {
 		return null
@@ -141,8 +144,8 @@ export const getRecipient = async (me: number, userId: number): Promise<Recipien
 	return {
 		id: userId,
 		username,
-		displayName: String(profile?.names?.combinedName ?? user?.displayName ?? username),
-		verified: profile?.isVerified === true || user?.hasVerifiedBadge === true,
+		displayName: String(field(profile, "names", "combinedName") ?? user?.displayName ?? username),
+		verified: field(profile, "isVerified") === true || user?.hasVerifiedBadge === true,
 		headshot: headshot?.imageUrl || null,
 		created: Number.isFinite(created) ? new Date(created) : null,
 		friends: typeof status === "string" ? status === "Friends" : null,

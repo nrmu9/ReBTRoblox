@@ -145,7 +145,7 @@ test("a quick look stops where the last scan began", () => {
 
 	assert.equal(mergePage(index, "recentEquipped", first, []), false)
 	const heads = newHeads(first, [])
-	assert.deepEqual(heads, first.map(signature))
+	assert.deepEqual(heads, first?.map(signature))
 
 	// Item 2 was worn again; item 1 is where the last scan began.
 	const later = pageEntries(
@@ -170,7 +170,7 @@ test("a quick look stops where the last scan began", () => {
 		{ acquired: null, equipped: null },
 		"not read past the stop",
 	)
-	assert.equal(newHeads(later, heads)[0], signature(later[0]))
+	assert.equal(newHeads(later, heads)[0], signature(later[0]!))
 })
 
 test("a stored index is only used when it's whole", () => {

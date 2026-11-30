@@ -18,6 +18,7 @@ import { getPlaceVersions } from "@/features/game/placeVersion"
 import { allPages, cursorParam } from "@/api/helpers"
 import { on } from "@/dom/events"
 import { find, req } from "@/dom/query"
+import { field } from "@/api/check"
 
 // The first page is asked for with the page, to know if there is more than one place.
 
@@ -173,10 +174,10 @@ const openTab = (tab: HTMLElement, pane: HTMLElement) => {
 export const addSubplaces = async (universeId: number, withSort: boolean, signal: AbortSignal) => {
 	const url = placesUrl(universeId)
 	const first = await getJson(url(""))
-	const firstPlaces = parsePlaces(first?.data)
+	const firstPlaces = parsePlaces(field(first, "data"))
 
 	// A game of one place has nothing to list.
-	if (signal.aborted || (firstPlaces.length < 2 && !first?.nextPageCursor)) {
+	if (signal.aborted || (firstPlaces.length < 2 && !field(first, "nextPageCursor"))) {
 		return
 	}
 
@@ -198,7 +199,7 @@ export const addSubplaces = async (universeId: number, withSort: boolean, signal
 		loaded = true
 
 		// The first page again only when there are more, to keep the list in one order.
-		const places = first?.nextPageCursor ? parsePlaces(await allPages(url)) : firstPlaces
+		const places = field(first, "nextPageCursor") ? parsePlaces(await allPages(url)) : firstPlaces
 
 		if (!signal.aborted) {
 			fillPane(pane, places, withSort)

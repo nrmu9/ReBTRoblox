@@ -2,10 +2,28 @@ import { SETTINGS } from "@/platform/settings"
 import PAGES from "@/runtime/pages.json"
 import BASE_CSS from "@/runtime/baseCss.json"
 import { manifestCovers } from "@/runtime/pathPattern"
+import type { PageName } from "@/runtime/define"
+import { fetchFile } from "@/api/files"
 
-export let currentPage: any = null
+interface PageInfo {
+	/** Regexes for routing. */
+	matches: readonly string[]
+	/** Manifest match patterns (dev/build.js). */
+	paths?: readonly string[]
+	excludePaths?: readonly string[]
+	css: readonly string[]
+	domainMatches?: readonly string[]
+}
 
-export const setCurrentPage = (page: any): void => {
+export interface CurrentPage extends Omit<PageInfo, "matches"> {
+	name: PageName
+	/** What the matching route captured from the path. */
+	matches: string[]
+}
+
+export let currentPage: CurrentPage | null = null
+
+export const setCurrentPage = (page: CurrentPage | null): void => {
 	currentPage = page
 }
 
@@ -19,8 +37,7 @@ export const resetPageSignal = (): void => {
 	pageController = new AbortController()
 }
 
-/** `matches` are regexes for routing; `paths` are manifest match patterns (dev/build.js). */
-export const PAGE_INFO: Record<string, any> = PAGES
+export const PAGE_INFO: Readonly<Record<PageName, PageInfo>> = PAGES
 
 /** dev/build.js reads the same file. */
 export const baseCSS = (host: string): string[] =>
@@ -57,7 +74,7 @@ export const startReloadingCSS = (path: string, skipFirst?: boolean) => {
 
 		const newUrl = `${chrome.runtime.getURL(path)}?_=${Date.now()}`
 
-		const res = await fetch(newUrl)
+		const res = await fetchFile(newUrl)
 		const cssText = await res.text()
 
 		if (reloadingStyleSheets[path] !== key) {
@@ -124,7 +141,7 @@ export const updatePageCSS = () => {
 		cssFiles.push(...cssFiles.map((path) => `${theme}/${path}`))
 	}
 
-	manifestCSS ??= new Set(
+	const manifest = (manifestCSS ??= new Set(
 		__MANIFEST_CSS__
 			? [
 					...baseCSS(location.host),
@@ -133,12 +150,12 @@ export const updatePageCSS = () => {
 						: []),
 				]
 			: [],
-	)
+	))
 
 	// Hot reload needs a <link> of our own to reload.
 	const added = SETTINGS.get("general.themeHotReload")
 		? cssFiles
-		: cssFiles.filter((path) => !manifestCSS!.has(path))
+		: cssFiles.filter((path) => !manifest.has(path))
 
 	insertCSS(...added.map((path) => `css/${path}`))
 	removeCSS(...currentPageCSS.filter((path) => !added.includes(path)).map((path) => `css/${path}`))
@@ -146,8 +163,8 @@ export const updatePageCSS = () => {
 	currentPageCSS = added
 }
 
-export const getCurrentPage = (): any => {
-	for (const [name, page] of Object.entries(PAGE_INFO) as [string, any][]) {
+export const getCurrentPage = (): CurrentPage | null => {
+	for (const [name, page] of Object.entries(PAGE_INFO) as [PageName, PageInfo][]) {
 		const domainMatches = page.domainMatches ?? ["www.roblox.com", "web.roblox.com"]
 
 		if (!domainMatches.includes(location.hostname)) {

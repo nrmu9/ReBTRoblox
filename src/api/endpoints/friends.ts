@@ -40,8 +40,8 @@ export const friends = {
 		body: (p: { userIds: readonly number[] }) => ({ targetUserIds: p.userIds }),
 		parse: (json) =>
 			listOf(json, "followings", (item) =>
-				isRecord(item) && isId(item.userId) && typeof item.isFollowed === "boolean"
-					? { userId: item.userId, isFollowed: item.isFollowed }
+				isRecord(item) && isId(item["userId"]) && typeof item["isFollowed"] === "boolean"
+					? { userId: item["userId"], isFollowed: item["isFollowed"] }
 					: null,
 			),
 	}),
@@ -53,7 +53,9 @@ export const friends = {
 		query: (p) => ({ userIds: p.userIds.join(",") }),
 		parse: (json) =>
 			listOf(json, "data", (item) =>
-				isRecord(item) && isId(item.id) ? { id: item.id, status: str(item.status) ?? "" } : null,
+				isRecord(item) && isId(item["id"])
+					? { id: item["id"], status: str(item["status"]) ?? "" }
+					: null,
 			),
 	}),
 

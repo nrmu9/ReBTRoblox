@@ -28,7 +28,7 @@ export const showOwnership = async (
 ) => {
 	const wantsOwned = SETTINGS.get("itemdetails.ownedSince")
 	const wantsEquipped = SETTINGS.get("itemdetails.lastEquipped")
-	const key = details?.owned === true ? inventoryKeyOf(item, details) : null
+	const key = details?.["owned"] === true ? inventoryKeyOf(item, details) : null
 
 	if (!key || !(wantsOwned || wantsEquipped)) {
 		return

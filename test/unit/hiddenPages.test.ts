@@ -65,7 +65,7 @@ test("the new pages' stylesheets reach exactly their addresses", () => {
 		["/hidden-catalog/1028585/jacob", "hiddenitem"],
 		["/hidden-bundles/61", "hiddenitem"],
 		["/banned-users/18/profile", "bannedprofile"],
-	]) {
+	] as const) {
 		for (const [other, page] of Object.entries(pages)) {
 			const routed = page.matches.some((pattern) => new RegExp(pattern, "i").test(path))
 			assert.equal(routed, other === name, `${path} routes to ${other}`)

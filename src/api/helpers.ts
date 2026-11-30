@@ -1,6 +1,7 @@
 import { api, orNull } from "@/api"
 import { robloxRequest } from "@/api/request"
 import { BATCH, inBatches } from "@/api/batches"
+import { isRecord } from "@/api/check"
 
 export { BATCH, chunks, inBatches } from "@/api/batches"
 export type { RobloxUser } from "@/api/endpoints/users"
@@ -11,7 +12,7 @@ export type { RobloxPresence } from "@/api/endpoints/presence"
 export const cursorParam = (cursor: string): string => (cursor ? `&cursor=${encodeURIComponent(cursor)}` : "")
 
 /** Null if any page failed: a list missing a page would read as its items removed. */
-export const allPages = async <T = any>(
+export const allPages = async <T = unknown>(
 	url: (cursor: string) => string,
 	{ maxPages = Infinity, items = "data", next = "nextPageCursor" } = {},
 ): Promise<T[] | null> => {
@@ -19,14 +20,20 @@ export const allPages = async <T = any>(
 	let cursor = ""
 
 	for (let page = 0; page < maxPages; page++) {
-		const json = await orNull(robloxRequest<Record<string, any> | null>({ url: url(cursor) }))
+		const json = await orNull(robloxRequest({ url: url(cursor) }))
 
-		if (!json) {
+		if (!isRecord(json)) {
 			return null
 		}
 
-		all.push(...((json[items] as T[] | undefined) ?? []))
-		cursor = json[next] ?? ""
+		const list = json[items]
+		const nextCursor = json[next]
+
+		if (Array.isArray(list)) {
+			all.push(...(list as T[]))
+		}
+
+		cursor = typeof nextCursor === "string" ? nextCursor : ""
 
 		if (!cursor) {
 			break

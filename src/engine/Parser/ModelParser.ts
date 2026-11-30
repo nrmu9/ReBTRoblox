@@ -1,4 +1,4 @@
-import { assert, assertWarn, bufferToString } from "@/util"
+import { assert, assertWarn, bufferToString, must } from "@/util"
 import { ByteReader } from "@/engine/Parser/ByteReader"
 
 const RBXDataTypes = [
@@ -37,10 +37,89 @@ const RBXDataTypes = [
 	"Font",
 	"SecurityCapabilities",
 	"Content",
+] as const
+
+export type RBXDataType = (typeof RBXDataTypes)[number]
+
+export type RBXVector2 = [number, number]
+export type RBXVector3 = [number, number, number]
+/** Position xyz, then a row-major 3x3 rotation. */
+export type RBXCFrame = [
+	number,
+	number,
+	number,
+	number,
+	number,
+	number,
+	number,
+	number,
+	number,
+	number,
+	number,
+	number,
 ]
+/** Scale, offset. */
+export type RBXUDim = [number, number]
+
+export interface RBXNumberKey {
+	Time: number
+	Value: number
+	Envelope: number
+}
+
+export interface RBXColorKey {
+	Time: number
+	Value: RBXVector3
+}
+
+export interface RBXContent {
+	SourceType: number
+	Uri?: string
+	Object?: number
+}
+
+export interface RBXFont {
+	Family: string
+	Weight: number
+	Style: number
+	CachedFaceId: string
+}
+
+export interface RBXPhysicalProperties {
+	Density: number
+	Friction: number
+	Elasticity: number
+	FrictionWeight: number
+	ElasticityWeight: number
+	AcousticAbsorption?: number
+}
+
+/** A property's value as the parsers store it: Color3 and vectors as arrays, flags (Faces, Axes) as records. */
+export type RBXValue =
+	| string
+	| number
+	| boolean
+	| bigint
+	| RBXInstance
+	| number[]
+	| RBXCFrame
+	| number[][]
+	| RBXNumberKey[]
+	| RBXColorKey[]
+	| RBXContent
+	| RBXFont
+	| RBXPhysicalProperties
+	| Record<string, boolean>
+
+export interface RBXProperty {
+	type: RBXDataType
+	value: RBXValue
+}
+
+const isDataType = (type: string): type is RBXDataType => (RBXDataTypes as readonly string[]).includes(type)
 
 const RBXInstanceUtils = {
-	findFirstChild(target: RBXInstance | RBXInstance[], name: string, recursive = false) {
+	findFirstChild(target: RBXInstance | RBXInstance[], name: string, recursive = false): RBXInstance | null {
 		const children = target instanceof RBXInstance ? target.Children : target
 
 		for (const child of children) {
@@ -68,7 +147,11 @@ const RBXInstanceUtils = {
 		return null
 	},
 
-	findFirstChildOfClass(target: RBXInstance | RBXInstance[], className: string, recursive = false) {
+	findFirstChildOfClass(
+		target: RBXInstance | RBXInstance[],
+		className: string,
+		recursive = false,
+	): RBXInstance | null {
 		const children = target instanceof RBXInstance ? target.Children : target
 
 		for (const child of children) {
@@ -97,42 +180,63 @@ const RBXInstanceUtils = {
 	},
 }
 
-class RBXInstanceArray extends Array {
-	[key: string]: any
-
-	findFirstChild(...args: any[]) {
-		return (RBXInstanceUtils.findFirstChild as any)(this, ...args)
+/** A parsed model's top level instances. */
+export class RBXInstanceArray extends Array<RBXInstance> {
+	findFirstChild(name: string, recursive = false) {
+		return RBXInstanceUtils.findFirstChild(this, name, recursive)
 	}
-	findFirstChildOfClass(...args: any[]) {
-		return (RBXInstanceUtils.findFirstChildOfClass as any)(this, ...args)
+	findFirstChildOfClass(className: string, recursive = false) {
+		return RBXInstanceUtils.findFirstChildOfClass(this, className, recursive)
 	}
 }
 
-export interface RBXProperty {
-	type: string
-	value: any
+interface SharedString {
+	md5: Uint8Array | string
+	value: string
+}
+
+interface BinaryType {
+	className: string
+	instances: RBXInstance[]
 }
 
 export interface BinaryParserState {
-	instances: any[]
-	types: any[]
-	sharedStrings: any[]
-	arrays: any[]
+	instances: RBXInstance[]
+	types: BinaryType[]
+	sharedStrings: SharedString[]
+	/** Scratch arrays the interleaved readers fill, reused for every chunk. */
+	arrays: number[][]
 	arrayIndex: number
-	result: RBXInstance[]
-	meta: Record<string, any>
-	promise?: Promise<unknown>
-	[key: string]: any
+	result: RBXInstanceArray
+	meta: Record<string, string>
+}
+
+interface RefWait {
+	inst: RBXInstance
+	name: string
+	ref: string
 }
 
 export interface XmlParserState {
-	sharedStrings: Record<string, any>
-	refWait: any[]
-	refs: Record<string, any>
-	result: RBXInstance[]
-	meta: Record<string, any>
-	promise?: Promise<unknown>
-	[key: string]: any
+	sharedStrings: Record<string, SharedString>
+	refWait: RefWait[]
+	refs: Record<string, RBXInstance>
+	result: RBXInstanceArray
+	meta: Record<string, string | null>
+}
+
+/** What both formats give: the top level instances and the file's metadata. */
+export interface ModelParserState {
+	result: RBXInstanceArray
+	meta: Record<string, string | null>
+}
+
+/** The state, filled once `promise` settles (at once unless parsed with async). */
+export type Parsed<S> = S & { promise: Promise<S> }
+
+export interface ModelParseParams {
+	async?: boolean
+	onProgress?: ((progress: number) => void) | null
 }
 
 /** Newer uploads only have the Content property; callers still look up the old names. */
@@ -160,17 +264,33 @@ for (const [contentName, legacyNames] of Object.entries(ContentLegacyNames)) {
 	}
 }
 
-export const contentUri = (value: any): string => {
+export const contentUri = (value: unknown): string => {
 	if (typeof value === "string") {
 		return value
 	}
 
-	return value?.SourceType === 1 && typeof value.Uri === "string" ? value.Uri : ""
+	if (typeof value !== "object" || value === null) {
+		return ""
+	}
+
+	const content = value as Partial<RBXContent>
+	return content.SourceType === 1 && typeof content.Uri === "string" ? content.Uri : ""
 }
 
 export class RBXInstance {
-	// Must lead the class body: a line starting with [ continues the previous one.
-	[key: string]: any
+	// Every property is mirrored onto the instance by name, so any key can hold a value.
+	[key: string]: unknown
+
+	declare ClassName: string
+	declare Name: string
+	declare Parent?: RBXInstance
+	declare CFrame?: RBXCFrame
+	declare C0?: RBXCFrame
+	declare C1?: RBXCFrame
+	declare Part0?: RBXInstance
+	declare Part1?: RBXInstance
+	declare MeshId?: string
+	declare TextureId?: string
 
 	Children: RBXInstance[] = []
 	Properties: Record<string, RBXProperty> = {}
@@ -193,13 +313,15 @@ export class RBXInstance {
 		}
 	}
 
-	setProperty(name: string, value: any, type: string | null) {
+	setProperty(name: string, value: RBXValue, type: RBXDataType): void
+	setProperty(name: string, value: null, type: null): void
+	setProperty(name: string, value: RBXValue | null, type: RBXDataType | null) {
 		assert(type != null || value == null, "type cant be null")
-		assert(type == null || RBXDataTypes.includes(type), `invalid type ${type}`)
+		assert(type == null || isDataType(type), `invalid type ${type}`)
 
 		const canSet = name !== "Children" && name !== "Properties" && !(name in Object.getPrototypeOf(this))
 
-		if (type != null) {
+		if (type != null && value != null) {
 			this.Properties[name] = { type, value }
 			if (canSet) {
 				this[name] = value
@@ -218,13 +340,13 @@ export class RBXInstance {
 			}
 		} else {
 			const contentName = LegacyContentName[name.toLowerCase()]
-			if (contentName && ContentLegacyNames[contentName].includes(name)) {
+			if (contentName && ContentLegacyNames[contentName]?.includes(name)) {
 				this.syncLegacyName(name, contentName)
 			}
 		}
 	}
 
-	getProperty(name: string, caseInsensitive = false) {
+	getProperty(name: string, caseInsensitive = false): RBXValue | undefined {
 		const property =
 			this.Properties[name] ||
 			(caseInsensitive &&
@@ -234,7 +356,7 @@ export class RBXInstance {
 
 		if (!value) {
 			const contentName = LegacyContentName[name.toLowerCase()]
-			if (contentName && (caseInsensitive || ContentLegacyNames[contentName].includes(name))) {
+			if (contentName && (caseInsensitive || ContentLegacyNames[contentName]?.includes(name))) {
 				return contentUri(this.Properties[contentName]?.value) || value
 			}
 		}
@@ -242,13 +364,51 @@ export class RBXInstance {
 		return value
 	}
 
-	findFirstChild(...args: any[]) {
-		return (RBXInstanceUtils.findFirstChild as any)(this, ...args)
+	findFirstChild(name: string, recursive = false) {
+		return RBXInstanceUtils.findFirstChild(this, name, recursive)
 	}
-	findFirstChildOfClass(...args: any[]) {
-		return (RBXInstanceUtils.findFirstChildOfClass as any)(this, ...args)
+	findFirstChildOfClass(className: string, recursive = false) {
+		return RBXInstanceUtils.findFirstChildOfClass(this, className, recursive)
 	}
 }
+
+/** The chunk's next scratch array. */
+const scratch = (parser: BinaryParserState): number[] => (parser.arrays[parser.arrayIndex++] ??= [])
+
+type PropSlot = RBXValue | null | undefined
+
+const int16be = (x: number) => (((x << 8) | (x >>> 8)) & 0x7fff) - ((x << 8) & 0x8000)
+
+const SECURITY_CAPABILITIES = {
+	RunClientScript: 256n,
+	RunServerScript: 512n,
+	AccessOutsideWrite: 2048n,
+	AssetRequire: 65536n,
+	LoadString: 131072n,
+	ScriptGlobals: 262144n,
+	CreateInstances: 524288n,
+	Basic: 1048576n,
+	Audio: 2097152n,
+	DataStore: 4194304n,
+	Network: 8388608n,
+	Physics: 16777216n,
+	UI: 33554432n,
+	CSG: 67108864n,
+	Chat: 134217728n,
+	Animation: 268435456n,
+	Avatar: 536870912n,
+	Input: 1073741824n,
+	Environment: 2147483648n,
+	RemoteEvent: 4294967296n,
+	LegacySound: 8589934592n,
+	Players: 17179869184n,
+	CapabilityControl: 34359738368n,
+}
+
+const securityCapabilities = (value: bigint): Record<string, boolean> =>
+	Object.fromEntries(
+		Object.entries(SECURITY_CAPABILITIES).map(([name, bit]) => [name, (value & bit) !== 0n]),
+	)
 
 // http://www.classy-studios.com/Downloads/RobloxFileSpec.pdf
 
@@ -256,7 +416,7 @@ const RBXBinaryParser = {
 	HeaderBytes: [
 		0x3c, 0x72, 0x6f, 0x62, 0x6c, 0x6f, 0x78, 0x21, 0x89, 0xff, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00,
 	],
-	Faces: [
+	Faces: <RBXVector3[]>[
 		[1, 0, 0],
 		[0, 1, 0],
 		[0, 0, 1],
@@ -265,7 +425,7 @@ const RBXBinaryParser = {
 		[0, 0, -1],
 	],
 
-	parse(buffer: any, params?: any) {
+	parse(buffer: ArrayBuffer | Uint8Array, params?: ModelParseParams): Parsed<BinaryParserState> {
 		const reader = new ByteReader(buffer)
 
 		assert(reader.Match("<roblox"), "[RBXBinaryParser] Not a valid RBXM file")
@@ -295,7 +455,12 @@ const RBXBinaryParser = {
 		}
 
 		// preallocate a buffer that fits the biggest decompressed chunk
-		const chunks: any[] = []
+		const chunks: {
+			chunkType: string
+			comLength: number
+			decomLength: number
+			dataStartIndex: number
+		}[] = []
 		let maxChunkSize = 0
 
 		while (true) {
@@ -335,13 +500,11 @@ const RBXBinaryParser = {
 		const onProgress = params?.onProgress || null // falsy values to null, so ?.() works
 		const isAsync = params?.async
 
-		parser.promise = (async () => {
+		const promise = (async () => {
 			let lastYielded = performance.now()
 
 			onProgress?.(0)
-			for (let i = 0; i < chunks.length; i++) {
-				const { chunkType, comLength, decomLength, dataStartIndex } = chunks[i]
-
+			for (const [i, { chunkType, comLength, decomLength, dataStartIndex }] of chunks.entries()) {
 				let data
 
 				reader.SetIndex(dataStartIndex)
@@ -381,7 +544,7 @@ const RBXBinaryParser = {
 
 				if (isAsync && performance.now() > lastYielded + 33) {
 					onProgress?.(i / chunks.length)
-					lastYielded = await new Promise((resolve) => requestAnimationFrame(resolve))
+					lastYielded = await new Promise<number>((resolve) => requestAnimationFrame(resolve))
 				}
 			}
 			onProgress?.(1)
@@ -389,7 +552,7 @@ const RBXBinaryParser = {
 			return parser
 		})()
 
-		return parser
+		return Object.assign(parser, { promise })
 	},
 
 	parseMETA(parser: BinaryParserState, chunk: ByteReader) {
@@ -430,21 +593,21 @@ const RBXBinaryParser = {
 		const isService = chunk.UInt8()
 		const count = chunk.UInt32LE()
 
-		const type = {
+		const type: BinaryType = {
 			className: className,
-			instances: [] as any[],
+			instances: [],
 		}
 
 		parser.types[typeId] = type
 
-		const instanceIds = chunk.RBXInterleavedInt32(count, parser.arrays[parser.arrayIndex++])
+		const instanceIds = chunk.RBXInterleavedInt32(count, scratch(parser))
 		let instanceId = 0
 
 		for (let i = 0; i < count; i++) {
 			const inst = new RBXInstance(className)
 			type.instances.push(inst)
 
-			instanceId += instanceIds[i]
+			instanceId += instanceIds[i] ?? 0
 			parser.instances[instanceId] = inst
 		}
 
@@ -478,16 +641,20 @@ const RBXBinaryParser = {
 	},
 
 	parsePROP(parser: BinaryParserState, chunk: ByteReader) {
-		const type = parser.types[chunk.UInt32LE()]
+		const type = must(parser.types[chunk.UInt32LE()], "[RBXBinaryParser] PROP chunk's type")
 		const name = chunk.String(chunk.UInt32LE())
 
 		assert(chunk.GetRemaining() > 0, "[RBXBinaryParser] PROP chunk is empty??")
 
 		const count = type.instances.length
-		const parseProperties = (values: any) => {
+		const parseProperties = (values: PropSlot[]): [PropSlot[], RBXDataType] => {
+			// The interleaved readers fill the same scratch array with numbers before they become values.
+			const numbers = values as number[]
+			const bigints = values as bigint[]
+
 			const typeIndex = chunk.UInt8()
 			const typeName = RBXDataTypes[typeIndex] || "Unknown"
-			let valueType = typeName
+			let valueType: RBXDataType = typeName
 
 			switch (typeName) {
 				case "string":
@@ -501,10 +668,10 @@ const RBXBinaryParser = {
 					}
 					break
 				case "int":
-					chunk.RBXInterleavedInt32(count, values)
+					chunk.RBXInterleavedInt32(count, numbers)
 					break
 				case "float":
-					chunk.RBXInterleavedFloat(count, values)
+					chunk.RBXInterleavedFloat(count, numbers)
 					break
 				case "double":
 					for (let i = 0; i < count; i++) {
@@ -512,22 +679,22 @@ const RBXBinaryParser = {
 					}
 					break
 				case "UDim": {
-					const scale = chunk.RBXInterleavedFloat(count, parser.arrays[parser.arrayIndex++])
-					const offset = chunk.RBXInterleavedInt32(count, parser.arrays[parser.arrayIndex++])
+					const scale = chunk.RBXInterleavedFloat(count, scratch(parser))
+					const offset = chunk.RBXInterleavedInt32(count, scratch(parser))
 					for (let i = 0; i < count; i++) {
-						values[i] = [scale[i], offset[i]]
+						values[i] = [scale[i] ?? 0, offset[i] ?? 0]
 					}
 					break
 				}
 				case "UDim2": {
-					const scaleX = chunk.RBXInterleavedFloat(count, parser.arrays[parser.arrayIndex++])
-					const scaleY = chunk.RBXInterleavedFloat(count, parser.arrays[parser.arrayIndex++])
-					const offsetX = chunk.RBXInterleavedInt32(count, parser.arrays[parser.arrayIndex++])
-					const offsetY = chunk.RBXInterleavedInt32(count, parser.arrays[parser.arrayIndex++])
+					const scaleX = chunk.RBXInterleavedFloat(count, scratch(parser))
+					const scaleY = chunk.RBXInterleavedFloat(count, scratch(parser))
+					const offsetX = chunk.RBXInterleavedInt32(count, scratch(parser))
+					const offsetY = chunk.RBXInterleavedInt32(count, scratch(parser))
 					for (let i = 0; i < count; i++) {
 						values[i] = [
-							[scaleX[i], offsetX[i]],
-							[scaleY[i], offsetY[i]],
+							[scaleX[i] ?? 0, offsetX[i] ?? 0],
+							[scaleY[i] ?? 0, offsetY[i] ?? 0],
 						]
 					}
 					break
@@ -567,78 +734,84 @@ const RBXBinaryParser = {
 					}
 					break
 				case "BrickColor":
-					chunk.RBXInterleavedUInt32(count, values)
+					chunk.RBXInterleavedUInt32(count, numbers)
 					break
 				case "Color3": {
-					const r = chunk.RBXInterleavedFloat(count, parser.arrays[parser.arrayIndex++])
-					const g = chunk.RBXInterleavedFloat(count, parser.arrays[parser.arrayIndex++])
-					const b = chunk.RBXInterleavedFloat(count, parser.arrays[parser.arrayIndex++])
+					const r = chunk.RBXInterleavedFloat(count, scratch(parser))
+					const g = chunk.RBXInterleavedFloat(count, scratch(parser))
+					const b = chunk.RBXInterleavedFloat(count, scratch(parser))
 
 					for (let i = 0; i < count; i++) {
-						values[i] = [r[i], g[i], b[i]]
+						values[i] = [r[i] ?? 0, g[i] ?? 0, b[i] ?? 0]
 					}
 					break
 				}
 				case "Vector2": {
-					const vecX = chunk.RBXInterleavedFloat(count, parser.arrays[parser.arrayIndex++])
-					const vecY = chunk.RBXInterleavedFloat(count, parser.arrays[parser.arrayIndex++])
+					const vecX = chunk.RBXInterleavedFloat(count, scratch(parser))
+					const vecY = chunk.RBXInterleavedFloat(count, scratch(parser))
 					for (let i = 0; i < count; i++) {
-						values[i] = [vecX[i], vecY[i]]
+						values[i] = [vecX[i] ?? 0, vecY[i] ?? 0]
 					}
 					break
 				}
 				case "Vector3": {
-					const vecX = chunk.RBXInterleavedFloat(count, parser.arrays[parser.arrayIndex++])
-					const vecY = chunk.RBXInterleavedFloat(count, parser.arrays[parser.arrayIndex++])
-					const vecZ = chunk.RBXInterleavedFloat(count, parser.arrays[parser.arrayIndex++])
+					const vecX = chunk.RBXInterleavedFloat(count, scratch(parser))
+					const vecY = chunk.RBXInterleavedFloat(count, scratch(parser))
+					const vecZ = chunk.RBXInterleavedFloat(count, scratch(parser))
 					for (let i = 0; i < count; i++) {
-						values[i] = [vecX[i], vecY[i], vecZ[i]]
+						values[i] = [vecX[i] ?? 0, vecY[i] ?? 0, vecZ[i] ?? 0]
 					}
 					break
 				}
 				case "Vector2int16": {
 					// Best guess, not used anywhere
-					const vecX = chunk.RBXInterleavedUInt16(count, parser.arrays[parser.arrayIndex++])
-					const vecY = chunk.RBXInterleavedUInt16(count, parser.arrays[parser.arrayIndex++])
-
-					const int16be = (x: any) => (((x << 8) | (x >>> 8)) & 0x7fff) - ((x << 8) & 0x8000)
+					const vecX = chunk.RBXInterleavedUInt16(count, scratch(parser))
+					const vecY = chunk.RBXInterleavedUInt16(count, scratch(parser))
 
 					for (let i = 0; i < count; i++) {
-						values[i] = [int16be(vecX[i]), int16be(vecY[i])]
+						values[i] = [int16be(vecX[i] ?? 0), int16be(vecY[i] ?? 0)]
 					}
 					break
 				}
 				case "Vector3int16": {
-					const vecX = chunk.RBXInterleavedUInt16(count, parser.arrays[parser.arrayIndex++])
-					const vecY = chunk.RBXInterleavedUInt16(count, parser.arrays[parser.arrayIndex++])
-					const vecZ = chunk.RBXInterleavedUInt16(count, parser.arrays[parser.arrayIndex++])
-
-					const int16be = (x: any) => (((x << 8) | (x >>> 8)) & 0x7fff) - ((x << 8) & 0x8000)
+					const vecX = chunk.RBXInterleavedUInt16(count, scratch(parser))
+					const vecY = chunk.RBXInterleavedUInt16(count, scratch(parser))
+					const vecZ = chunk.RBXInterleavedUInt16(count, scratch(parser))
 
 					for (let i = 0; i < count; i++) {
-						values[i] = [int16be(vecX[i]), int16be(vecY[i]), int16be(vecZ[i])]
+						values[i] = [int16be(vecX[i] ?? 0), int16be(vecY[i] ?? 0), int16be(vecZ[i] ?? 0)]
 					}
 					break
 				}
 				case "CFrame": {
+					const frames: RBXCFrame[] = []
+
 					for (let vi = 0; vi < count; vi++) {
-						const value = (values[vi] = [0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1])
+						const value: RBXCFrame = [0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1]
 						const type = chunk.UInt8()
 
-						if (type !== 0) {
-							const right = this.Faces[Math.floor((type - 1) / 6)]
-							const up = this.Faces[Math.floor(type - 1) % 6]
-							const back = [
-								right[1] * up[2] - up[1] * right[2],
-								right[2] * up[0] - up[2] * right[0],
-								right[0] * up[1] - up[0] * right[1],
-							]
+						frames.push(value)
+						values[vi] = value
 
-							for (let i = 0; i < 3; i++) {
-								value[3 + i * 3] = right[i]
-								value[4 + i * 3] = up[i]
-								value[5 + i * 3] = back[i]
-							}
+						if (type !== 0) {
+							const right = must(
+								this.Faces[Math.floor((type - 1) / 6)],
+								"[RBXBinaryParser] CFrame face",
+							)
+							const up = must(
+								this.Faces[Math.floor(type - 1) % 6],
+								"[RBXBinaryParser] CFrame face",
+							)
+
+							value[3] = right[0]
+							value[4] = up[0]
+							value[5] = right[1] * up[2] - up[1] * right[2]
+							value[6] = right[1]
+							value[7] = up[1]
+							value[8] = right[2] * up[0] - up[2] * right[0]
+							value[9] = right[2]
+							value[10] = up[2]
+							value[11] = right[0] * up[1] - up[0] * right[1]
 						} else {
 							for (let i = 3; i < 12; i++) {
 								value[i] = chunk.FloatLE()
@@ -646,25 +819,26 @@ const RBXBinaryParser = {
 						}
 					}
 
-					const vecX = chunk.RBXInterleavedFloat(count, parser.arrays[parser.arrayIndex++])
-					const vecY = chunk.RBXInterleavedFloat(count, parser.arrays[parser.arrayIndex++])
-					const vecZ = chunk.RBXInterleavedFloat(count, parser.arrays[parser.arrayIndex++])
-					for (let i = 0; i < count; i++) {
-						values[i][0] = vecX[i]
-						values[i][1] = vecY[i]
-						values[i][2] = vecZ[i]
-					}
+					const vecX = chunk.RBXInterleavedFloat(count, scratch(parser))
+					const vecY = chunk.RBXInterleavedFloat(count, scratch(parser))
+					const vecZ = chunk.RBXInterleavedFloat(count, scratch(parser))
+					frames.forEach((frame, i) => {
+						frame[0] = vecX[i] ?? 0
+						frame[1] = vecY[i] ?? 0
+						frame[2] = vecZ[i] ?? 0
+					})
 					break
 				}
 				case "Enum":
-					chunk.RBXInterleavedUInt32(count, values)
+					chunk.RBXInterleavedUInt32(count, numbers)
 					break
 				case "Instance": {
-					const refIds = chunk.RBXInterleavedInt32(count, parser.arrays[parser.arrayIndex++])
+					const refIds = chunk.RBXInterleavedInt32(count, scratch(parser))
 
 					let refId = 0
 					for (let i = 0; i < count; i++) {
-						refId += refIds[i]
+						refId += refIds[i] ?? 0
+						// -1 is a nil reference.
 						values[i] = parser.instances[refId]
 					}
 					break
@@ -672,7 +846,7 @@ const RBXBinaryParser = {
 				case "NumberSequence": {
 					for (let i = 0; i < count; i++) {
 						const length = chunk.UInt32LE()
-						const sequence: any[] = []
+						const sequence: RBXNumberKey[] = []
 
 						for (let j = 0; j < length; j++) {
 							sequence.push({
@@ -689,7 +863,7 @@ const RBXBinaryParser = {
 				case "ColorSequence":
 					for (let i = 0; i < count; i++) {
 						const length = chunk.UInt32LE()
-						const sequence: any[] = []
+						const sequence: RBXColorKey[] = []
 
 						for (let j = 0; j < length; j++) {
 							sequence.push({
@@ -709,15 +883,15 @@ const RBXBinaryParser = {
 					}
 					break
 				case "Rect2D": {
-					const x0 = chunk.RBXInterleavedFloat(count, parser.arrays[parser.arrayIndex++])
-					const y0 = chunk.RBXInterleavedFloat(count, parser.arrays[parser.arrayIndex++])
-					const x1 = chunk.RBXInterleavedFloat(count, parser.arrays[parser.arrayIndex++])
-					const y1 = chunk.RBXInterleavedFloat(count, parser.arrays[parser.arrayIndex++])
+					const x0 = chunk.RBXInterleavedFloat(count, scratch(parser))
+					const y0 = chunk.RBXInterleavedFloat(count, scratch(parser))
+					const x1 = chunk.RBXInterleavedFloat(count, scratch(parser))
+					const y1 = chunk.RBXInterleavedFloat(count, scratch(parser))
 
 					for (let i = 0; i < count; i++) {
 						values[i] = [
-							[x0[i], y0[i]],
-							[x1[i], y1[i]],
+							[x0[i] ?? 0, y0[i] ?? 0],
+							[x1[i] ?? 0, y1[i] ?? 0],
 						]
 					}
 					break
@@ -747,7 +921,11 @@ const RBXBinaryParser = {
 					const rgbs = chunk.Array(count * 3)
 
 					for (let i = 0; i < count; i++) {
-						values[i] = [rgbs[i] / 255, rgbs[i + count] / 255, rgbs[i + count * 2] / 255]
+						values[i] = [
+							(rgbs[i] ?? 0) / 255,
+							(rgbs[i + count] ?? 0) / 255,
+							(rgbs[i + count * 2] ?? 0) / 255,
+						]
 					}
 
 					valueType = "Color3"
@@ -764,53 +942,30 @@ const RBXBinaryParser = {
 					}
 					break
 				case "int64":
-					chunk.RBXInterleavedInt64(count, values)
+					chunk.RBXInterleavedInt64(count, bigints)
 					break
 				case "SecurityCapabilities":
-					chunk.RBXInterleavedInt64(count, values)
+					chunk.RBXInterleavedInt64(count, bigints)
 
 					for (let i = 0; i < count; i++) {
-						const value = values[i]
-
-						values[i] = {
-							RunClientScript: (value & 256n) !== 0n,
-							RunServerScript: (value & 512n) !== 0n,
-							AccessOutsideWrite: (value & 2048n) !== 0n,
-							AssetRequire: (value & 65536n) !== 0n,
-							LoadString: (value & 131072n) !== 0n,
-							ScriptGlobals: (value & 262144n) !== 0n,
-							CreateInstances: (value & 524288n) !== 0n,
-							Basic: (value & 1048576n) !== 0n,
-							Audio: (value & 2097152n) !== 0n,
-							DataStore: (value & 4194304n) !== 0n,
-							Network: (value & 8388608n) !== 0n,
-							Physics: (value & 16777216n) !== 0n,
-							UI: (value & 33554432n) !== 0n,
-							CSG: (value & 67108864n) !== 0n,
-							Chat: (value & 134217728n) !== 0n,
-							Animation: (value & 268435456n) !== 0n,
-							Avatar: (value & 536870912n) !== 0n,
-							Input: (value & 1073741824n) !== 0n,
-							Environment: (value & 2147483648n) !== 0n,
-							RemoteEvent: (value & 4294967296n) !== 0n,
-							LegacySound: (value & 8589934592n) !== 0n,
-							Players: (value & 17179869184n) !== 0n,
-							CapabilityControl: (value & 34359738368n) !== 0n,
-						}
+						values[i] = securityCapabilities(bigints[i] ?? 0n)
 					}
 
 					break
 				case "SharedString":
-					chunk.RBXInterleavedUInt32(count, values)
+					chunk.RBXInterleavedUInt32(count, numbers)
 					for (let i = 0; i < count; i++) {
-						values[i] = parser.sharedStrings[values[i]].value
+						values[i] = must(
+							parser.sharedStrings[numbers[i] ?? -1],
+							"[RBXBinaryParser] SharedString index",
+						).value
 					}
 					valueType = "string"
 					break
 				case "Optional": {
 					;[, valueType] = parseProperties(values)
 
-					const [mask] = parseProperties(parser.arrays[parser.arrayIndex++])
+					const [mask] = parseProperties(scratch(parser))
 
 					for (let i = 0; i < count; i++) {
 						if (!mask[i]) {
@@ -826,7 +981,7 @@ const RBXBinaryParser = {
 						let result = ""
 
 						for (let j = 0; j < 16; j++) {
-							const byte = bytes[j * count + i]
+							const byte = bytes[j * count + i] ?? 0
 							result += ("0" + byte.toString(16)).slice(-2)
 						}
 
@@ -835,20 +990,20 @@ const RBXBinaryParser = {
 					break
 				}
 				case "Content": {
-					const sourceTypes = chunk.RBXInterleavedInt32(count, parser.arrays[parser.arrayIndex++])
+					const sourceTypes = chunk.RBXInterleavedInt32(count, scratch(parser))
 
 					const numUris = chunk.UInt32LE()
-					const uris = parser.arrays[parser.arrayIndex++]
+					const uris: string[] = []
 
 					for (let i = 0; i < numUris; i++) {
 						uris[i] = chunk.String(chunk.UInt32LE())
 					}
 
 					const numObjects = chunk.UInt32LE()
-					const objects = chunk.RBXInterleavedInt32(numObjects, parser.arrays[parser.arrayIndex++])
+					const objects = chunk.RBXInterleavedInt32(numObjects, scratch(parser))
 
 					const numObjectsExternal = chunk.UInt32LE()
-					chunk.RBXInterleavedInt32(numObjectsExternal, parser.arrays[parser.arrayIndex++])
+					chunk.RBXInterleavedInt32(numObjectsExternal, scratch(parser))
 
 					let uriCounter = 0
 					let objectCounter = 0
@@ -856,15 +1011,15 @@ const RBXBinaryParser = {
 					let objectRef = 0
 
 					for (let i = 0; i < count; i++) {
-						const sourceType = sourceTypes[i]
+						const sourceType = sourceTypes[i] ?? 0
 
 						if (sourceType === 1) {
 							values[i] = {
 								SourceType: sourceType,
-								Uri: uris[uriCounter++],
+								Uri: uris[uriCounter++] ?? "",
 							}
 						} else if (sourceType === 2) {
-							objectRef += objects[objectCounter++]
+							objectRef += objects[objectCounter++] ?? 0
 
 							values[i] = {
 								SourceType: sourceType,
@@ -900,16 +1055,15 @@ const RBXBinaryParser = {
 			return [values, valueType]
 		}
 
-		const [values, valueType] = parseProperties(parser.arrays[parser.arrayIndex++])
+		const [values, valueType] = parseProperties(scratch(parser))
 
-		for (let i = 0; i < count; i++) {
-			const inst = type.instances[i]
+		type.instances.forEach((inst, i) => {
 			const value = values[i]
 
 			if (value != null) {
 				inst.setProperty(name, value, valueType)
 			}
-		}
+		})
 
 		assertWarn(
 			chunk.GetRemaining() === 0,
@@ -921,18 +1075,18 @@ const RBXBinaryParser = {
 		chunk.UInt8()
 		const count = chunk.UInt32LE()
 
-		const childIds = chunk.RBXInterleavedInt32(count, parser.arrays[parser.arrayIndex++])
-		const parentIds = chunk.RBXInterleavedInt32(count, parser.arrays[parser.arrayIndex++])
+		const childIds = chunk.RBXInterleavedInt32(count, scratch(parser))
+		const parentIds = chunk.RBXInterleavedInt32(count, scratch(parser))
 
 		let childId = 0
 		let parentId = 0
 		for (let i = 0; i < count; i++) {
-			childId += childIds[i]
-			parentId += parentIds[i]
+			childId += childIds[i] ?? 0
+			parentId += parentIds[i] ?? 0
 
-			const child = parser.instances[childId]
+			const child = must(parser.instances[childId], "[RBXBinaryParser] PRNT child")
 			if (parentId >= 0) {
-				const parent = parser.instances[parentId]
+				const parent = must(parser.instances[parentId], "[RBXBinaryParser] PRNT parent")
 
 				child.setProperty("Parent", parent, "Instance")
 				parent.Children.push(child)
@@ -945,14 +1099,33 @@ const RBXBinaryParser = {
 	},
 }
 
+interface XmlTree {
+	node: Element
+	children: Record<string, XmlTree>
+}
+
+/** An element's children by name, all the way down. */
+const xmlTree = (node: Element): XmlTree => {
+	const children: Record<string, XmlTree> = {}
+
+	for (const child of node.children) {
+		children[child.nodeName] = xmlTree(child)
+	}
+
+	return { node, children }
+}
+
+const xmlText = <D>(node: XmlTree | Element | undefined, def: D): string | D =>
+	(node ? (node instanceof Node ? node : node.node).childNodes[0]?.nodeValue : null) ?? def
+
 const RBXXmlParser = {
-	escapeXml(value: any) {
+	escapeXml(value: string) {
 		return value
 			.replace(/&amp;/g, "&amp;&amp;")
 			.replace(/&#((?!0?0?38;)\d{1,4}|(?!0?0?26;)x[0-9a-fA-F]{1,4});/g, "&amp;#$1;")
 	},
 
-	unescapeXml(value: any) {
+	unescapeXml(value: string) {
 		if (value.startsWith("<![CDATA[")) {
 			// https://github.com/niklasvh/base64-arraybuffer/blob/master/src/index.ts
 
@@ -968,10 +1141,6 @@ const RBXXmlParser = {
 				let len = endIndex - startIndex
 				let i = startIndex
 				let p = 0
-				let encoded1
-				let encoded2
-				let encoded3
-				let encoded4
 
 				if (base64[base64.length - 1] === "=") {
 					bufferLength--
@@ -983,10 +1152,10 @@ const RBXXmlParser = {
 				const bytes = new Uint8Array(bufferLength)
 
 				for (; i < len; i += 4) {
-					encoded1 = lookup[base64.charCodeAt(i)]
-					encoded2 = lookup[base64.charCodeAt(i + 1)]
-					encoded3 = lookup[base64.charCodeAt(i + 2)]
-					encoded4 = lookup[base64.charCodeAt(i + 3)]
+					const encoded1 = lookup[base64.charCodeAt(i)] ?? 0
+					const encoded2 = lookup[base64.charCodeAt(i + 1)] ?? 0
+					const encoded3 = lookup[base64.charCodeAt(i + 2)] ?? 0
+					const encoded4 = lookup[base64.charCodeAt(i + 3)] ?? 0
 
 					bytes[p++] = (encoded1 << 2) | (encoded2 >> 4)
 					bytes[p++] = ((encoded2 & 15) << 4) | (encoded3 >> 2)
@@ -1010,7 +1179,7 @@ const RBXXmlParser = {
 			.replace(/&&/g, "&")
 	},
 
-	parse(buffer: any, _params?: any) {
+	parse(buffer: ArrayBuffer | Uint8Array, _params?: ModelParseParams): Parsed<XmlParserState> {
 		const xml = new DOMParser().parseFromString(
 			this.escapeXml(bufferToString(buffer)),
 			"text/xml",
@@ -1025,7 +1194,8 @@ const RBXXmlParser = {
 			meta: {},
 		}
 
-		parser.promise = (async () => {
+		// Parsed now, like the binary parser; a failure rejects the promise.
+		try {
 			for (const child of xml.children) {
 				switch (child.nodeName) {
 					case "Item":
@@ -1044,15 +1214,15 @@ const RBXXmlParser = {
 						console.warn(`[RBXXmlParser] unknown node ${child.nodeName}`)
 				}
 			}
+		} catch (err) {
+			return Object.assign(parser, { promise: Promise.reject<XmlParserState>(err) })
+		}
 
-			return parser
-		})()
-
-		return parser
+		return Object.assign(parser, { promise: Promise.resolve(parser) })
 	},
 
-	parseSharedStrings(parser: XmlParserState, sharedStrings: any) {
-		for (const child of Object.values(sharedStrings.children) as any[]) {
+	parseSharedStrings(parser: XmlParserState, sharedStrings: Element) {
+		for (const child of Object.values(sharedStrings.children)) {
 			if (child.nodeName !== "SharedString") {
 				continue
 			}
@@ -1060,7 +1230,7 @@ const RBXXmlParser = {
 			let value
 
 			try {
-				value = window.atob(child.textContent.trim())
+				value = window.atob((child.textContent ?? "").trim())
 			} catch (ex) {
 				console.error(ex)
 			}
@@ -1071,7 +1241,7 @@ const RBXXmlParser = {
 		}
 	},
 
-	parseItem(parser: XmlParserState, node: any) {
+	parseItem(parser: XmlParserState, node: Element): RBXInstance {
 		const inst = new RBXInstance(node.className)
 		const referent = node.getAttribute("referent")
 
@@ -1103,26 +1273,14 @@ const RBXXmlParser = {
 		return inst
 	},
 
-	parseProperties(parser: XmlParserState, inst: RBXInstance, targetNode: any) {
-		const getChildren = (node: any) => {
-			const children: Record<string, any> = {}
-
-			for (const child of node.children) {
-				const descendants = (children[child.nodeName] = getChildren(child))
-				descendants._node = child
-			}
-
-			return children
-		}
-
-		const getValue = (node: any, def?: any) =>
-			(node ? (node instanceof Node ? node : node._node).childNodes[0]?.nodeValue : null) ?? def
-
+	parseProperties(parser: XmlParserState, inst: RBXInstance, targetNode: Element) {
 		for (const propNode of targetNode.children) {
-			const name = propNode.attributes.getNamedItem("name")?.value
+			const name = propNode.attributes.getNamedItem("name")?.value ?? ""
 
-			const children = getChildren(propNode)
-			let value = getValue(propNode, "")
+			const children = xmlTree(propNode)
+			const value = xmlText(propNode, "")
+			const field = <D extends string | number | null>(key: string, def: D) =>
+				xmlText(children.children[key], def)
 
 			switch (propNode.nodeName) {
 				case "string":
@@ -1133,7 +1291,7 @@ const RBXXmlParser = {
 				case "Content":
 					inst.setProperty(
 						name,
-						this.unescapeXml(getValue(children.url ?? children.uri, "")),
+						this.unescapeXml(xmlText(children.children["url"] ?? children.children["uri"], "")),
 						"string",
 					)
 					break
@@ -1157,7 +1315,7 @@ const RBXXmlParser = {
 					break
 				case "Color3": {
 					// Older files write a colour as one number, packed as ARGB.
-					if (!children.R && /^\d+$/.test(value.trim())) {
+					if (!children.children["R"] && /^\d+$/.test(value.trim())) {
 						const packed = Number(value.trim()) >>> 0
 						inst.setProperty(
 							name,
@@ -1171,11 +1329,7 @@ const RBXXmlParser = {
 						break
 					}
 
-					inst.setProperty(
-						name,
-						[+getValue(children.R, 0), +getValue(children.G, 0), +getValue(children.B, 0)],
-						"Color3",
-					)
+					inst.setProperty(name, [+field("R", 0), +field("G", 0), +field("B", 0)], "Color3")
 					break
 				}
 				case "Color3uint8":
@@ -1186,24 +1340,26 @@ const RBXXmlParser = {
 					)
 					break
 				case "OptionalCoordinateFrame":
-					if (children.CFrame) {
-						const target = children.CFrame
+					const target = children.children["CFrame"]
+
+					if (target) {
+						const part = (key: string) => +xmlText(target.children[key], 0)
 
 						inst.setProperty(
 							name,
 							[
-								+getValue(target.X, 0),
-								+getValue(target.Y, 0),
-								+getValue(target.Z, 0),
-								+getValue(target.R00, 0),
-								+getValue(target.R01, 0),
-								+getValue(target.R02, 0),
-								+getValue(target.R10, 0),
-								+getValue(target.R11, 0),
-								+getValue(target.R12, 0),
-								+getValue(target.R20, 0),
-								+getValue(target.R21, 0),
-								+getValue(target.R22, 0),
+								part("X"),
+								part("Y"),
+								part("Z"),
+								part("R00"),
+								part("R01"),
+								part("R02"),
+								part("R10"),
+								part("R11"),
+								part("R12"),
+								part("R20"),
+								part("R21"),
+								part("R22"),
 							],
 							"CFrame",
 						)
@@ -1213,55 +1369,43 @@ const RBXXmlParser = {
 					inst.setProperty(
 						name,
 						[
-							+getValue(children.X, 0),
-							+getValue(children.Y, 0),
-							+getValue(children.Z, 0),
-							+getValue(children.R00, 0),
-							+getValue(children.R01, 0),
-							+getValue(children.R02, 0),
-							+getValue(children.R10, 0),
-							+getValue(children.R11, 0),
-							+getValue(children.R12, 0),
-							+getValue(children.R20, 0),
-							+getValue(children.R21, 0),
-							+getValue(children.R22, 0),
+							+field("X", 0),
+							+field("Y", 0),
+							+field("Z", 0),
+							+field("R00", 0),
+							+field("R01", 0),
+							+field("R02", 0),
+							+field("R10", 0),
+							+field("R11", 0),
+							+field("R12", 0),
+							+field("R20", 0),
+							+field("R21", 0),
+							+field("R22", 0),
 						],
 						"CFrame",
 					)
 					break
 				case "Vector2":
-					inst.setProperty(name, [+getValue(children.X, 0), +getValue(children.Y, 0)], "Vector2")
+					inst.setProperty(name, [+field("X", 0), +field("Y", 0)], "Vector2")
 					break
 				case "Vector2int16":
-					inst.setProperty(
-						name,
-						[+getValue(children.X, 0), +getValue(children.Y, 0)],
-						"Vector2int16",
-					)
+					inst.setProperty(name, [+field("X", 0), +field("Y", 0)], "Vector2int16")
 					break
 				case "Vector3":
-					inst.setProperty(
-						name,
-						[+getValue(children.X, 0), +getValue(children.Y, 0), +getValue(children.Z, 0)],
-						"Vector3",
-					)
+					inst.setProperty(name, [+field("X", 0), +field("Y", 0), +field("Z", 0)], "Vector3")
 					break
 				case "Vector3int16":
-					inst.setProperty(
-						name,
-						[+getValue(children.X, 0), +getValue(children.Y, 0), +getValue(children.Z, 0)],
-						"Vector3int16",
-					)
+					inst.setProperty(name, [+field("X", 0), +field("Y", 0), +field("Z", 0)], "Vector3int16")
 					break
 				case "UDim":
-					inst.setProperty(name, [+getValue(children.S, 0), +getValue(children.O, 0)], "UDim")
+					inst.setProperty(name, [+field("S", 0), +field("O", 0)], "UDim")
 					break
 				case "UDim2":
 					inst.setProperty(
 						name,
 						[
-							[+getValue(children.XS, 0), +getValue(children.XO, 0)],
-							[+getValue(children.YS, 0), +getValue(children.YO, 0)],
+							[+field("XS", 0), +field("XO", 0)],
+							[+field("YS", 0), +field("YO", 0)],
 						],
 						"UDim2",
 					)
@@ -1270,8 +1414,14 @@ const RBXXmlParser = {
 					inst.setProperty(
 						name,
 						[
-							[+getValue(children.min?.X, 0), +getValue(children.min?.Y, 0)],
-							[+getValue(children.max?.X, 0), +getValue(children.max?.Y, 0)],
+							[
+								+xmlText(children.children["min"]?.children["X"], 0),
+								+xmlText(children.children["min"]?.children["Y"], 0),
+							],
+							[
+								+xmlText(children.children["max"]?.children["X"], 0),
+								+xmlText(children.children["max"]?.children["Y"], 0),
+							],
 						],
 						"Rect2D",
 					)
@@ -1279,10 +1429,14 @@ const RBXXmlParser = {
 				// Flat numbers: time, value, envelope; for colours time, r, g, b and an unused 0.
 				case "NumberSequence": {
 					const numbers = value.trim().split(/\s+/).map(Number)
-					const sequence: any[] = []
+					const sequence: RBXNumberKey[] = []
 
 					for (let i = 0; i + 2 < numbers.length; i += 3) {
-						sequence.push({ Time: numbers[i], Value: numbers[i + 1], Envelope: numbers[i + 2] })
+						sequence.push({
+							Time: numbers[i] ?? 0,
+							Value: numbers[i + 1] ?? 0,
+							Envelope: numbers[i + 2] ?? 0,
+						})
 					}
 
 					inst.setProperty(name, sequence, "NumberSequence")
@@ -1290,12 +1444,12 @@ const RBXXmlParser = {
 				}
 				case "ColorSequence": {
 					const numbers = value.trim().split(/\s+/).map(Number)
-					const sequence: any[] = []
+					const sequence: RBXColorKey[] = []
 
 					for (let i = 0; i + 3 < numbers.length; i += 5) {
 						sequence.push({
-							Time: numbers[i],
-							Value: [numbers[i + 1], numbers[i + 2], numbers[i + 3]],
+							Time: numbers[i] ?? 0,
+							Value: [numbers[i + 1] ?? 0, numbers[i + 2] ?? 0, numbers[i + 3] ?? 0],
 						})
 					}
 
@@ -1308,15 +1462,15 @@ const RBXXmlParser = {
 					break
 				}
 				case "PhysicalProperties":
-					if (getValue(children.CustomPhysics) === "true") {
+					if (field("CustomPhysics", null) === "true") {
 						inst.setProperty(
 							name,
 							{
-								Density: +getValue(children.Density, 1),
-								Friction: +getValue(children.Friction, 0),
-								Elasticity: +getValue(children.Elasticity, 0),
-								FrictionWeight: +getValue(children.FrictionWeight, 1),
-								ElasticityWeight: +getValue(children.ElasticityWeight, 1),
+								Density: +field("Density", 1),
+								Friction: +field("Friction", 0),
+								Elasticity: +field("Elasticity", 0),
+								FrictionWeight: +field("FrictionWeight", 1),
+								ElasticityWeight: +field("ElasticityWeight", 1),
 							},
 							"PhysicalProperties",
 						)
@@ -1328,56 +1482,33 @@ const RBXXmlParser = {
 					inst.setProperty(
 						name,
 						{
-							Family: getValue(children.Family, ""),
-							Weight: +getValue(children.Weight, 500),
-							Style: +getValue(children.Style, 0),
-							CachedFaceId: getValue(children.CachedFaceId, ""),
+							Family: field("Family", ""),
+							Weight: +field("Weight", 500),
+							Style: +field("Style", 0),
+							CachedFaceId: field("CachedFaceId", ""),
 						},
 						"Font",
 					)
 					break
-				case "Ref":
-					if (parser.refs[value]) {
-						inst.setProperty(name, parser.refs[value], "Instance")
+				case "Ref": {
+					const ref = parser.refs[value]
+
+					if (ref) {
+						inst.setProperty(name, ref, "Instance")
 					} else {
 						parser.refWait.push({ inst, name, ref: value })
 					}
 					break
+				}
 				case "SharedString":
-					inst.setProperty(name, parser.sharedStrings[value].value, "string")
-					break
-				case "SecurityCapabilities":
-					value = BigInt(value)
-
 					inst.setProperty(
 						name,
-						{
-							RunClientScript: (value & 256n) !== 0n,
-							RunServerScript: (value & 512n) !== 0n,
-							AccessOutsideWrite: (value & 2048n) !== 0n,
-							AssetRequire: (value & 65536n) !== 0n,
-							LoadString: (value & 131072n) !== 0n,
-							ScriptGlobals: (value & 262144n) !== 0n,
-							CreateInstances: (value & 524288n) !== 0n,
-							Basic: (value & 1048576n) !== 0n,
-							Audio: (value & 2097152n) !== 0n,
-							DataStore: (value & 4194304n) !== 0n,
-							Network: (value & 8388608n) !== 0n,
-							Physics: (value & 16777216n) !== 0n,
-							UI: (value & 33554432n) !== 0n,
-							CSG: (value & 67108864n) !== 0n,
-							Chat: (value & 134217728n) !== 0n,
-							Animation: (value & 268435456n) !== 0n,
-							Avatar: (value & 536870912n) !== 0n,
-							Input: (value & 1073741824n) !== 0n,
-							Environment: (value & 2147483648n) !== 0n,
-							RemoteEvent: (value & 4294967296n) !== 0n,
-							LegacySound: (value & 8589934592n) !== 0n,
-							Players: (value & 17179869184n) !== 0n,
-							CapabilityControl: (value & 34359738368n) !== 0n,
-						},
-						"SecurityCapabilities",
+						must(parser.sharedStrings[value], "[RBXXmlParser] SharedString").value,
+						"string",
 					)
+					break
+				case "SecurityCapabilities":
+					inst.setProperty(name, securityCapabilities(BigInt(value)), "SecurityCapabilities")
 					break
 				case "UniqueId":
 					inst.setProperty(name, value, "UniqueId")
@@ -1393,7 +1524,7 @@ const RBXXmlParser = {
 }
 
 export const RBXModelParser = {
-	parse(buffer: any, params?: any) {
+	parse(buffer: ArrayBuffer | Uint8Array, params?: ModelParseParams): Parsed<ModelParserState> {
 		const reader = new ByteReader(buffer)
 		assert(reader.String(7) === "<roblox", "Not a valid RBXM file")
 

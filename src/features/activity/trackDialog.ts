@@ -1,3 +1,4 @@
+import { isRecord } from "@/api/check"
 import { html } from "@/dom/html"
 import { getActivityEvents } from "@/features/activity/data"
 import { LIST_SETTINGS, onList, setOnList } from "@/features/activity/lists"
@@ -12,6 +13,7 @@ import { SETTINGS } from "@/platform/settings"
 import { req } from "@/dom/query"
 import { dateFormat } from "@/util/date"
 import { on } from "@/dom/events"
+import { must } from "@/util"
 
 export type TrackedKind = "game" | "group"
 
@@ -44,7 +46,7 @@ const ratingOf = (samples: ActivityEvent[]): ChartPoint[] => {
 		.filter((sample) => sample.field === "likes" && dislikes.has(sample.at))
 		.map((sample) => {
 			const up = Number(sample.after)
-			const total = up + dislikes.get(sample.at)!
+			const total = up + must(dislikes.get(sample.at), "dislikes")
 			return { at: sample.at, value: total ? (up / total) * 100 : 0 }
 		})
 		.filter((point) => Number.isFinite(point.value))
@@ -62,6 +64,18 @@ const card = (label: string, value: string, detail = "") =>
 
 const signed = (value: number) =>
 	value > 0 ? `+${value.toLocaleString("en-US")}` : value.toLocaleString("en-US")
+
+/** From the first point to the last, or a dash with fewer than two. */
+const gainOf = (points: ChartPoint[]) => {
+	const first = points[0]
+	const last = points.at(-1)
+	return points.length > 1 && first && last ? signed(last.value - first.value) : "–"
+}
+
+const lastOf = (points: ChartPoint[], format: (value: number) => string) => {
+	const last = points.at(-1)
+	return last ? format(last.value) : "–"
+}
 
 const renderOverview = async (
 	panel: HTMLElement,
@@ -131,7 +145,7 @@ const renderOverview = async (
 		const dislikes = samples.find((sample) => sample.field === "dislikes")?.after as number | undefined
 
 		cards.append(
-			card("Playing", players.length ? players.at(-1)!.value.toLocaleString("en-US") : "–"),
+			card("Playing", players.at(-1)?.value.toLocaleString("en-US") ?? "–"),
 			card(
 				"Peak",
 				peak ? peak.value.toLocaleString("en-US") : "–",
@@ -145,17 +159,15 @@ const renderOverview = async (
 						).toLocaleString("en-US")
 					: "–",
 			),
-			card("Visits gained", visits.length > 1 ? signed(visits.at(-1)!.value - visits[0].value) : "–"),
+			card("Visits gained", gainOf(visits)),
 			card(
 				"Favorites",
-				favorites.length ? favorites.at(-1)!.value.toLocaleString("en-US") : "–",
-				favorites.length > 1
-					? `${signed(favorites.at(-1)!.value - favorites[0].value)} in this time`
-					: "",
+				favorites.at(-1)?.value.toLocaleString("en-US") ?? "–",
+				favorites.length > 1 ? `${gainOf(favorites)} in this time` : "",
 			),
 			card(
 				"Rating",
-				rating.length ? percent(rating.at(-1)!.value) : "–",
+				lastOf(rating, percent),
 				likes !== undefined && dislikes !== undefined
 					? `${likes.toLocaleString("en-US")} likes, ${dislikes.toLocaleString("en-US")} dislikes`
 					: "",
@@ -172,8 +184,8 @@ const renderOverview = async (
 		const members = pointsOf(samples, "members")
 
 		cards.append(
-			card("Members", members.length ? members.at(-1)!.value.toLocaleString("en-US") : "–"),
-			card("Change", members.length > 1 ? signed(members.at(-1)!.value - members[0].value) : "–"),
+			card("Members", members.at(-1)?.value.toLocaleString("en-US") ?? "–"),
+			card("Change", gainOf(members)),
 		)
 
 		charts.append(lineChart("Members", members, { markers, daily: "gain" }))
@@ -209,7 +221,7 @@ const logEntry = (event: ActivityEvent) => {
 
 	const title = req(item, ".btr-change-title")
 	const body = req(item, ".btr-change-body")
-	const after = event.after as any
+	const after = isRecord(event.after) ? event.after : null
 
 	if (event.kind === "gameUpdated") {
 		item.prepend(icon("updates"))
@@ -218,23 +230,23 @@ const logEntry = (event: ActivityEvent) => {
 		item.prepend(icon("shouts"))
 		title.append("Shout")
 
-		if (after?.posterId) {
+		if (after?.["posterId"]) {
 			title.append(
 				" by ",
-				html`<a href="/users/${after.posterId}/profile">${after.posterName ?? "someone"}</a>`,
+				html`<a href="/users/${after["posterId"]}/profile">${after["posterName"] ?? "someone"}</a>`,
 			)
 		}
 
 		const text = html`<div class="btr-change-shout"></div>`
-		text.textContent = String(after?.body ?? "")
+		text.textContent = String(after?.["body"] ?? "")
 		body.append(text)
 	} else if (event.kind === "groupGameAdded") {
 		item.prepend(icon("games"))
 		title.append(
 			"Published ",
-			after?.placeId
-				? html`<a href="/games/${after.placeId}">${after.name}</a>`
-				: String(after?.name ?? "a game"),
+			after?.["placeId"]
+				? html`<a href="/games/${after["placeId"]}">${after["name"]}</a>`
+				: String(after?.["name"] ?? "a game"),
 		)
 	} else if (event.field === "name") {
 		item.prepend(icon("names"))

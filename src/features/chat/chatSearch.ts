@@ -2,6 +2,8 @@ import { defineFeature } from "@/runtime/define"
 import { watch } from "@/dom/watch"
 import { users } from "@/api/cache"
 import { isKey } from "@/platform/pageInput"
+import { field, isRecord, listOf, str } from "@/api/check"
+import { robloxFetch } from "@/api/request"
 import { delay } from "@/util"
 import { html } from "@/dom/html"
 import { clockFormat } from "@/util/clock"
@@ -12,12 +14,24 @@ import { dateFormat } from "@/util/date"
 
 interface ChatMessage {
 	id: string
-	content: string
+	content: string | null
 	sender_user_id: number
 	created_at: string
 	type: string
 	is_deleted?: boolean
 }
+
+const readMessage = (item: unknown): ChatMessage | null =>
+	isRecord(item)
+		? {
+				id: String(item["id"]),
+				content: typeof item["content"] === "string" ? item["content"] : null,
+				sender_user_id: Number(item["sender_user_id"]),
+				created_at: String(item["created_at"]),
+				type: String(item["type"]),
+				is_deleted: item["is_deleted"] === true,
+			}
+		: null
 
 interface History {
 	messages: ChatMessage[]
@@ -59,23 +73,25 @@ const loadMore = (conversationId: string, upTo: number, onPage: () => void): Pro
 			const url = `${API}?conversation_id=${encodeURIComponent(conversationId)}${
 				history.cursor ? `&cursor=${encodeURIComponent(history.cursor)}` : ""
 			}`
-			let res = await fetch(url, { credentials: "include" }).catch(() => null)
+			const ask = () => robloxFetch({ url, credentials: "include", retries: 0 }).catch(() => null)
+			let res = await ask()
 
 			// Roblox's own requests share the limit, so a refusal waits a little.
 			if (res?.status === 429) {
 				await delay(2000)
-				res = await fetch(url, { credentials: "include" }).catch(() => null)
+				res = await ask()
 			}
 
-			const json = res?.ok ? await res.json().catch(() => null) : null
+			const json: unknown = res?.ok ? await res.json().catch(() => null) : null
+			const messages = listOf(json, "messages", readMessage)
 
-			if (!json || !Array.isArray(json.messages)) {
+			if (!messages) {
 				break
 			}
 
-			history.messages.push(...json.messages)
-			history.cursor = json.next_cursor || null
-			history.done = !history.cursor || !json.messages.length
+			history.messages.push(...messages)
+			history.cursor = str(field(json, "next_cursor")) || null
+			history.done = !history.cursor || !messages.length
 			history.notify?.()
 		}
 	})().finally(() => {
@@ -128,10 +144,12 @@ const highlighted = (text: string, query: string) => {
 	return fragment
 }
 
-const searchable = (message: ChatMessage) =>
+type Searchable = ChatMessage & { content: string }
+
+const searchable = (message: ChatMessage): message is Searchable =>
 	message.type === "user" && !message.is_deleted && typeof message.content === "string"
 
-const messageRow = (message: ChatMessage, query: string, tag: "button" | "div") => {
+const messageRow = (message: Searchable, query: string, tag: "button" | "div") => {
 	const row: HTMLElement = document.createElement(tag)
 	row.className = "btr-chat-search-row"
 
@@ -172,7 +190,7 @@ const jumpTo = (conversationId: string, messageId: string): Promise<boolean> =>
 	})
 
 const attachSearch = (shell: HTMLElement, button: HTMLButtonElement) => {
-	const conversationId = () => shell.dataset.btrConversation ?? ""
+	const conversationId = () => shell.dataset["btrConversation"] ?? ""
 	let panel: HTMLElement | null = null
 
 	// Slides out, then goes; another open in the meantime gets a panel of its own.
@@ -279,7 +297,8 @@ const attachSearch = (shell: HTMLElement, button: HTMLButtonElement) => {
 			}
 
 			const found = history.messages.filter(
-				(message) => searchable(message) && message.content.toLowerCase().includes(query),
+				(message): message is Searchable =>
+					searchable(message) && message.content.toLowerCase().includes(query),
 			)
 			const oldest = history.messages.at(-1)
 			const reach = history.done
@@ -325,8 +344,9 @@ const attachSearch = (shell: HTMLElement, button: HTMLButtonElement) => {
 
 			void loadNames(found.slice(0, 200).map((message) => message.sender_user_id)).then(() => {
 				for (const [i, row] of rows.entries()) {
+					const message = found[i]
 					req(row, ".content-emphasis").textContent =
-						names.get(found[i].sender_user_id) ?? "Someone"
+						(message && names.get(message.sender_user_id)) ?? "Someone"
 				}
 			})
 		}

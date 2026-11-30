@@ -1,6 +1,6 @@
 import type { InjectEvents, PageEvents } from "@/platform/messages"
 
-type Listener = (...args: any[]) => void
+type Listener = (...args: unknown[]) => void
 
 export const contentScript = {
 	messageListeners: {} as Record<string, Listener[]>,
@@ -22,7 +22,7 @@ export const contentScript = {
 
 				for (let i = all.length; i--;) {
 					try {
-						all[i](...args)
+						all[i]?.(...args)
 					} catch (ex) {
 						console.error(ex)
 					}

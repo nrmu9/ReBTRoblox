@@ -1,5 +1,6 @@
 import * as THREE from "three"
 import { AssetCache } from "@/engine/AssetCache"
+import { must } from "@/util"
 
 // Fire, Sparkles and Smoke, the older effects, become emitters shaped like them.
 
@@ -106,7 +107,7 @@ const NORMALS = [
 	new THREE.Vector3(-1, 0, 0),
 	new THREE.Vector3(0, -1, 0),
 	new THREE.Vector3(0, 0, -1),
-]
+] as const
 
 // Past this, a rate is a typo or a trick; the budget thins anything busy anyway.
 const MAX_RATE = 5000
@@ -116,10 +117,20 @@ const lit = (brightness: number, influence: number) => {
 	return brightness * (1 - k) + k
 }
 
-const range = (value: any, fallback: Range): Range =>
+/** An instance as the model parser gives it: its properties as fields, and its children. */
+type Inst = { readonly [name: string]: unknown; readonly Children?: readonly object[] }
+
+const view = (inst: object) => inst as Inst
+
+const childrenOf = (inst: Inst): readonly Inst[] => (inst.Children ?? []).map(view)
+
+/** value[index] of a list property, as the files keep Vector2 and NumberRange. */
+const item = (value: unknown, index: number): unknown => (Array.isArray(value) ? value[index] : undefined)
+
+const range = (value: unknown, fallback: Range): Range =>
 	Array.isArray(value) && value.length === 2 ? [+value[0], +value[1]] : fallback
 
-const sequence = (value: any, fallback: number): Sequence =>
+const sequence = (value: unknown, fallback: number): Sequence =>
 	Array.isArray(value) && value.length
 		? value
 		: [
@@ -127,7 +138,7 @@ const sequence = (value: any, fallback: number): Sequence =>
 				{ Time: 1, Value: fallback },
 			]
 
-const color3 = (value: any, fallback: [number, number, number] = [1, 1, 1]): [number, number, number] =>
+const color3 = (value: unknown, fallback: [number, number, number] = [1, 1, 1]): [number, number, number] =>
 	Array.isArray(value) && value.length === 3 ? [+value[0], +value[1], +value[2]] : fallback
 
 const flat = (rgb: [number, number, number]): ColorSequence => [
@@ -135,7 +146,10 @@ const flat = (rgb: [number, number, number]): ColorSequence => [
 	{ Time: 1, Value: rgb },
 ]
 
-const cframe = (value: any) => {
+const colorSequence = (value: unknown): ColorSequence =>
+	Array.isArray(value) && value.length ? value : flat([1, 1, 1])
+
+const cframe = (value: unknown) => {
 	const matrix = new THREE.Matrix4()
 
 	if (Array.isArray(value) && value.length === 12) {
@@ -149,13 +163,21 @@ const cframe = (value: any) => {
 const textureUrl = (value: unknown) =>
 	typeof value === "string" && value && AssetCache.isValidAssetUrl(value) ? value : null
 
-/** Null for an attachment outside the Handle, which can't be followed. */
-const attachmentIn = (handle: any, attachment: any) =>
-	attachment?.ClassName === "Attachment" && attachment.Parent === handle ? cframe(attachment.CFrame) : null
+/** A NormalId property as a direction. */
+const normal = (value: unknown, fallback: 1 | 5) =>
+	(NORMALS[Number(value ?? fallback)] ?? NORMALS[fallback]).clone()
 
-const ribbon = (inst: any, handle: any): RibbonSource | null => {
-	const from = attachmentIn(handle, inst.Attachment0)
-	const to = attachmentIn(handle, inst.Attachment1)
+/** Null for an attachment outside the Handle, which can't be followed. */
+const attachmentIn = (handle: Inst, value: unknown) => {
+	const attachment = typeof value === "object" && value !== null ? view(value) : null
+	return attachment?.["ClassName"] === "Attachment" && attachment["Parent"] === handle
+		? cframe(attachment["CFrame"])
+		: null
+}
+
+const ribbon = (inst: Inst, handle: Inst): RibbonSource | null => {
+	const from = attachmentIn(handle, inst["Attachment0"])
+	const to = attachmentIn(handle, inst["Attachment1"])
 
 	if (!from || !to) {
 		return null
@@ -164,20 +186,22 @@ const ribbon = (inst: any, handle: any): RibbonSource | null => {
 	return {
 		from,
 		to,
-		faceCamera: !!inst.FaceCamera,
-		texture: textureUrl(inst.Texture),
-		textureLength: Math.max(0.001, +(inst.TextureLength ?? 1)),
-		textureMode: +(inst.TextureMode ?? 0),
-		color: Array.isArray(inst.Color) && inst.Color.length ? inst.Color : flat([1, 1, 1]),
-		transparency: sequence(inst.Transparency, 0.5),
-		emission: Math.min(1, Math.max(0, +(inst.LightEmission ?? 0))),
-		brightness: lit(+(inst.Brightness ?? 1), +(inst.LightInfluence ?? 0)),
-		zOffset: +(inst.ZOffset ?? 0),
+		faceCamera: !!inst["FaceCamera"],
+		texture: textureUrl(inst["Texture"]),
+		textureLength: Math.max(0.001, +(inst["TextureLength"] ?? 1)),
+		textureMode: +(inst["TextureMode"] ?? 0),
+		color: colorSequence(inst["Color"]),
+		transparency: sequence(inst["Transparency"], 0.5),
+		emission: Math.min(1, Math.max(0, +(inst["LightEmission"] ?? 0))),
+		brightness: lit(+(inst["Brightness"] ?? 1), +(inst["LightInfluence"] ?? 0)),
+		zOffset: +(inst["ZOffset"] ?? 0),
 	}
 }
 
 /** The first of the names that holds a number; files keep some as name_xml. */
-export const prop = (inst: any, names: string[], fallback: number) => {
+export const prop = (instance: object | null | undefined, names: string[], fallback: number) => {
+	const inst = instance && view(instance)
+
 	for (const name of names) {
 		const value = Number(inst?.[name])
 
@@ -190,7 +214,7 @@ export const prop = (inst: any, names: string[], fallback: number) => {
 }
 
 /** Fire, Sparkles and Smoke: emitters from a point, untextured. */
-const legacy = (inst: any, local: THREE.Matrix4, over: Partial<EmitterSource>): EmitterSource => ({
+const legacy = (inst: Inst, local: THREE.Matrix4, over: Partial<EmitterSource>): EmitterSource => ({
 	kind: "particles",
 	local,
 	box: null,
@@ -225,56 +249,63 @@ const legacy = (inst: any, local: THREE.Matrix4, over: Partial<EmitterSource>): 
 	...over,
 })
 
+const FLIPBOOK_GRIDS = [1, 2, 4, 8]
+
 const fromInstance = (
-	inst: any,
+	inst: Inst,
 	local: THREE.Matrix4,
 	box: EmitterSource["box"],
-	handle: any,
+	handle: Inst,
 ): EffectSource | null => {
-	if (inst.Enabled === false) {
+	if (inst["Enabled"] === false) {
 		return null
 	}
 
-	switch (inst.ClassName) {
-		case "ParticleEmitter":
+	switch (inst["ClassName"]) {
+		case "ParticleEmitter": {
+			const squash = inst["Squash"]
+
 			return {
 				kind: "particles",
 				local,
 				box,
 				rate: Math.min(Math.max(0, prop(inst, ["Rate"], 20)), MAX_RATE),
-				lifetime: range(inst.Lifetime, [5, 10]),
-				speed: range(inst.Speed, [5, 5]),
-				spread: [+(inst.SpreadAngle?.[0] ?? 0), +(inst.SpreadAngle?.[1] ?? 0)],
-				direction: NORMALS[inst.EmissionDirection ?? 1]?.clone() ?? NORMALS[1].clone(),
-				acceleration: new THREE.Vector3(...color3(inst.Acceleration, [0, 0, 0])),
-				drag: +(inst.Drag ?? 0),
-				size: sequence(inst.Size, 1),
-				transparency: sequence(inst.Transparency, 0),
-				color: Array.isArray(inst.Color) && inst.Color.length ? inst.Color : flat([1, 1, 1]),
-				rotation: range(inst.Rotation, [0, 0]),
-				rotSpeed: range(inst.RotSpeed, [0, 0]),
-				texture: textureUrl(inst.Texture),
-				emission: Math.min(1, Math.max(0, +(inst.LightEmission ?? 0))),
+				lifetime: range(inst["Lifetime"], [5, 10]),
+				speed: range(inst["Speed"], [5, 5]),
+				spread: [+(item(inst["SpreadAngle"], 0) ?? 0), +(item(inst["SpreadAngle"], 1) ?? 0)],
+				direction: normal(inst["EmissionDirection"], 1),
+				acceleration: new THREE.Vector3(...color3(inst["Acceleration"], [0, 0, 0])),
+				drag: +(inst["Drag"] ?? 0),
+				size: sequence(inst["Size"], 1),
+				transparency: sequence(inst["Transparency"], 0),
+				color: colorSequence(inst["Color"]),
+				rotation: range(inst["Rotation"], [0, 0]),
+				rotSpeed: range(inst["RotSpeed"], [0, 0]),
+				texture: textureUrl(inst["Texture"]),
+				emission: Math.min(1, Math.max(0, +(inst["LightEmission"] ?? 0))),
 				// Brightness only counts as far as world lighting does not.
-				brightness: lit(+(inst.Brightness ?? 1), +(inst.LightInfluence ?? 0)),
-				orientation: +(inst.Orientation ?? 0),
-				zOffset: +(inst.ZOffset ?? 0),
+				brightness: lit(+(inst["Brightness"] ?? 1), +(inst["LightInfluence"] ?? 0)),
+				orientation: +(inst["Orientation"] ?? 0),
+				zOffset: +(inst["ZOffset"] ?? 0),
 				squash:
-					Array.isArray(inst.Squash) &&
-					inst.Squash.some((point: any) => point.Value || point.Envelope)
-						? inst.Squash
+					Array.isArray(squash) &&
+					squash.some(
+						(point: { Value?: unknown; Envelope?: unknown }) => point.Value || point.Envelope,
+					)
+						? squash
 						: null,
-				locked: !!inst.LockedToPart,
-				timeScale: +(inst.TimeScale ?? 1),
-				grid: [1, 2, 4, 8][inst.FlipbookLayout ?? 0] ?? 1,
-				flipbookFps: range(inst.FlipbookFramerate, [1, 1]),
-				flipbookStartRandom: !!inst.FlipbookStartRandom,
-				flipbookMode: +(inst.FlipbookMode ?? 0),
-				shape: +(inst.Shape ?? 0),
-				surface: +(inst.ShapeStyle ?? 0) === 1,
-				inOut: +(inst.ShapeInOut ?? 0),
-				partial: Math.min(1, Math.max(0, +(inst.ShapePartial ?? 1))),
+				locked: !!inst["LockedToPart"],
+				timeScale: +(inst["TimeScale"] ?? 1),
+				grid: FLIPBOOK_GRIDS[Number(inst["FlipbookLayout"] ?? 0)] ?? 1,
+				flipbookFps: range(inst["FlipbookFramerate"], [1, 1]),
+				flipbookStartRandom: !!inst["FlipbookStartRandom"],
+				flipbookMode: +(inst["FlipbookMode"] ?? 0),
+				shape: +(inst["Shape"] ?? 0),
+				surface: +(inst["ShapeStyle"] ?? 0) === 1,
+				inOut: +(inst["ShapeInOut"] ?? 0),
+				partial: Math.min(1, Math.max(0, +(inst["ShapePartial"] ?? 1))),
 			}
+		}
 
 		case "Fire": {
 			const size = prop(inst, ["Size", "size_xml"], 5)
@@ -296,8 +327,8 @@ const fromInstance = (
 					{ Time: 1, Value: 1 },
 				],
 				color: [
-					{ Time: 0, Value: color3(inst.Color, [0.93, 0.6, 0.2]) },
-					{ Time: 1, Value: color3(inst.SecondaryColor, [0.55, 0.1, 0.05]) },
+					{ Time: 0, Value: color3(inst["Color"], [0.93, 0.6, 0.2]) },
+					{ Time: 1, Value: color3(inst["SecondaryColor"], [0.55, 0.1, 0.05]) },
 				],
 				rotSpeed: [-90, 90],
 				emission: 1,
@@ -320,7 +351,7 @@ const fromInstance = (
 					{ Time: 0, Value: 0 },
 					{ Time: 1, Value: 0.5 },
 				],
-				color: flat(color3(inst.SparkleColor, [0.56, 0.31, 1])),
+				color: flat(color3(inst["SparkleColor"], [0.56, 0.31, 1])),
 				brightness: 1.5,
 			})
 
@@ -342,7 +373,7 @@ const fromInstance = (
 					{ Time: 0, Value: 1 - opacity },
 					{ Time: 1, Value: 1 },
 				],
-				color: flat(color3(inst.Color, [1, 1, 1])),
+				color: flat(color3(inst["Color"], [1, 1, 1])),
 				rotSpeed: [-20, 20],
 			})
 		}
@@ -352,14 +383,14 @@ const fromInstance = (
 		case "SurfaceLight":
 			return {
 				kind: "light",
-				type: inst.ClassName === "PointLight" ? "point" : "spot",
+				type: inst["ClassName"] === "PointLight" ? "point" : "spot",
 				local,
-				color: new THREE.Color(...color3(inst.Color)),
-				brightness: +(inst.Brightness ?? 1),
-				range: Math.min(+(inst.Range ?? (inst.ClassName === "PointLight" ? 8 : 16)), 60),
-				angle: +(inst.Angle ?? 90),
-				direction: NORMALS[inst.Face ?? 5]?.clone() ?? NORMALS[5].clone(),
-				shadows: !!inst.Shadows,
+				color: new THREE.Color(...color3(inst["Color"])),
+				brightness: +(inst["Brightness"] ?? 1),
+				range: Math.min(+(inst["Range"] ?? (inst["ClassName"] === "PointLight" ? 8 : 16)), 60),
+				angle: +(inst["Angle"] ?? 90),
+				direction: normal(inst["Face"], 5),
+				shadows: !!inst["Shadows"],
 			}
 
 		case "Beam": {
@@ -368,10 +399,10 @@ const fromInstance = (
 				? {
 						...shared,
 						kind: "beam",
-						curve: [+(inst.CurveSize0 ?? 0), +(inst.CurveSize1 ?? 0)],
-						width: [+(inst.Width0 ?? 1), +(inst.Width1 ?? 1)],
-						segments: Math.min(100, Math.max(1, Math.round(+(inst.Segments ?? 10)))),
-						textureSpeed: +(inst.TextureSpeed ?? 1),
+						curve: [+(inst["CurveSize0"] ?? 0), +(inst["CurveSize1"] ?? 0)],
+						width: [+(inst["Width0"] ?? 1), +(inst["Width1"] ?? 1)],
+						segments: Math.min(100, Math.max(1, Math.round(+(inst["Segments"] ?? 10)))),
+						textureSpeed: +(inst["TextureSpeed"] ?? 1),
 					}
 				: null
 		}
@@ -382,10 +413,10 @@ const fromInstance = (
 				? {
 						...shared,
 						kind: "trail",
-						lifetime: Math.min(20, Math.max(0.01, +(inst.Lifetime ?? 2))),
-						minLength: Math.max(0, +(inst.MinLength ?? 0.1)),
-						maxLength: Math.max(0, +(inst.MaxLength ?? 0)),
-						widthScale: sequence(inst.WidthScale, 1),
+						lifetime: Math.min(20, Math.max(0.01, +(inst["Lifetime"] ?? 2))),
+						minLength: Math.max(0, +(inst["MinLength"] ?? 0.1)),
+						maxLength: Math.max(0, +(inst["MaxLength"] ?? 0)),
+						widthScale: sequence(inst["WidthScale"], 1),
 					}
 				: null
 		}
@@ -395,16 +426,17 @@ const fromInstance = (
 	}
 }
 
-/** Each placed in the Handle's space. */
-export const collectEffects = (handle: any): EffectSource[] => {
-	const size = color3(handle.Size ?? handle.size, [1, 1, 1])
+/** Each placed in the Handle's space; handle is the accessory's Handle instance. */
+export const collectEffects = (handleInstance: object): EffectSource[] => {
+	const handle = view(handleInstance)
+	const size = color3(handle["Size"] ?? handle["size"], [1, 1, 1])
 	const effects: EffectSource[] = []
 
-	for (const child of handle.Children ?? []) {
-		if (child.ClassName === "Attachment") {
-			const local = cframe(child.CFrame)
+	for (const child of childrenOf(handle)) {
+		if (child["ClassName"] === "Attachment") {
+			const local = cframe(child["CFrame"])
 
-			for (const inner of child.Children ?? []) {
+			for (const inner of childrenOf(child)) {
 				const effect = fromInstance(inner, local, null, handle)
 				if (effect) {
 					effects.push(effect)
@@ -422,29 +454,41 @@ export const collectEffects = (handle: any): EffectSource[] => {
 }
 
 export const evaluate = (points: Sequence, t: number, envelope: number) => {
+	let prev = points[0]
+
 	for (let i = 1; i < points.length; i++) {
 		const next = points[i]
 
+		if (!prev || !next) {
+			break
+		}
+
 		if (t <= next.Time) {
-			const prev = points[i - 1]
 			const span = next.Time - prev.Time || 1
 			const k = (t - prev.Time) / span
 			const value = prev.Value + (next.Value - prev.Value) * k
 			const spread = (prev.Envelope ?? 0) + ((next.Envelope ?? 0) - (prev.Envelope ?? 0)) * k
 			return value + spread * envelope
 		}
+
+		prev = next
 	}
 
-	const last = points.at(-1)!
+	const last = must(prev, "sequence point")
 	return last.Value + (last.Envelope ?? 0) * envelope
 }
 
 const evaluateColor = (points: ColorSequence, t: number, out: THREE.Color) => {
+	let prev = points[0]
+
 	for (let i = 1; i < points.length; i++) {
 		const next = points[i]
 
+		if (!prev || !next) {
+			break
+		}
+
 		if (t <= next.Time) {
-			const prev = points[i - 1]
 			const k = (t - prev.Time) / (next.Time - prev.Time || 1)
 			return out.setRGB(
 				prev.Value[0] + (next.Value[0] - prev.Value[0]) * k,
@@ -452,9 +496,11 @@ const evaluateColor = (points: ColorSequence, t: number, out: THREE.Color) => {
 				prev.Value[2] + (next.Value[2] - prev.Value[2]) * k,
 			)
 		}
+
+		prev = next
 	}
 
-	return out.setRGB(...points.at(-1)!.Value)
+	return out.setRGB(...must(prev, "colour point").Value)
 }
 
 const between = ([min, max]: Range) => min + Math.random() * (max - min)
@@ -466,7 +512,7 @@ const defaultTexture = () => {
 	if (!softDot) {
 		const canvas = document.createElement("canvas")
 		canvas.width = canvas.height = 64
-		const ctx = canvas.getContext("2d")!
+		const ctx = must(canvas.getContext("2d"), "particle canvas")
 		const gradient = ctx.createRadialGradient(32, 32, 0, 32, 32, 32)
 		gradient.addColorStop(0, "rgba(255,255,255,1)")
 		gradient.addColorStop(0.4, "rgba(255,255,255,0.6)")
@@ -593,7 +639,7 @@ export const shapePoint = (
 ) => {
 	const half = new THREE.Vector3(box[0] / 2, box[1] / 2, box[2] / 2)
 	const axis = source.direction
-	const across =
+	const across: [THREE.Vector3, THREE.Vector3] =
 		Math.abs(axis.x) > 0.5
 			? [new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 1)]
 			: Math.abs(axis.y) > 0.5
@@ -639,7 +685,7 @@ export const shapePoint = (
 		default:
 			if (source.surface) {
 				// Box surface: a face picked by its area.
-				const areas = [box[1] * box[2], box[0] * box[2], box[0] * box[1]]
+				const areas: [number, number, number] = [box[1] * box[2], box[0] * box[2], box[0] * box[1]]
 				let pick = Math.random() * (areas[0] + areas[1] + areas[2])
 				const face = pick < areas[0] ? 0 : (pick -= areas[0]) < areas[1] ? 1 : 2
 				point.set(
@@ -742,9 +788,19 @@ class Emitter {
 	private readonly order: Uint32Array
 	private readonly depth: Float32Array
 	private camera: THREE.Camera | null = null
+	private readonly uniforms: {
+		uMap: { value: THREE.Texture }
+		uGrid: { value: number }
+		uEmission: { value: number }
+		uOrientation: { value: number }
+		uZOffset: { value: number }
+	}
 
 	private readonly geometry: THREE.InstancedBufferGeometry
-	private readonly attributes: Record<string, THREE.InstancedBufferAttribute>
+	private readonly attributes: Record<
+		"iCenter" | "iVelocity" | "iSize" | "iAlpha" | "iColor" | "iRotation" | "iFrame",
+		THREE.InstancedBufferAttribute
+	>
 
 	constructor(source: EmitterSource) {
 		this.source = source
@@ -797,16 +853,19 @@ class Emitter {
 
 		this.geometry.instanceCount = 0
 
+		// three keeps this very object as material.uniforms.
+		const uniforms = (this.uniforms = {
+			uMap: { value: defaultTexture() },
+			uGrid: { value: 1 },
+			uEmission: { value: source.emission },
+			uOrientation: { value: source.orientation },
+			uZOffset: { value: source.zOffset },
+		})
+
 		const material = new THREE.ShaderMaterial({
 			vertexShader: VERTEX,
 			fragmentShader: FRAGMENT,
-			uniforms: {
-				uMap: { value: defaultTexture() },
-				uGrid: { value: 1 },
-				uEmission: { value: source.emission },
-				uOrientation: { value: source.orientation },
-				uZOffset: { value: source.zOffset },
-			},
+			uniforms,
 			transparent: true,
 			depthWrite: false,
 			side: THREE.DoubleSide,
@@ -834,8 +893,8 @@ class Emitter {
 				texture.premultiplyAlpha = true
 				texture.anisotropy = 4
 				texture.needsUpdate = true
-				material.uniforms.uMap.value = texture
-				material.uniforms.uGrid.value = source.grid
+				uniforms.uMap.value = texture
+				uniforms.uGrid.value = source.grid
 			})
 		}
 	}
@@ -848,22 +907,25 @@ class Emitter {
 		// Drag is how quickly speed halves.
 		const damp = 0.5 ** (source.drag * step)
 
-		for (let i = 0; i < this.count;) {
-			this.age[i] += step
+		// Indexes below count are always in the arrays, so ?? 0 never applies.
+		const { age, life, velocity, position, spin, turn } = this
 
-			if (this.age[i] >= this.life[i]) {
+		for (let i = 0; i < this.count;) {
+			age[i] = (age[i] ?? 0) + step
+
+			if ((age[i] ?? 0) >= (life[i] ?? 0)) {
 				this.remove(i)
 				continue
 			}
 
 			const j = i * 3
-			this.velocity[j] = (this.velocity[j] + source.acceleration.x * step) * damp
-			this.velocity[j + 1] = (this.velocity[j + 1] + source.acceleration.y * step) * damp
-			this.velocity[j + 2] = (this.velocity[j + 2] + source.acceleration.z * step) * damp
-			this.position[j] += this.velocity[j] * step
-			this.position[j + 1] += this.velocity[j + 1] * step
-			this.position[j + 2] += this.velocity[j + 2] * step
-			this.spin[i] += this.turn[i] * step
+			velocity[j] = ((velocity[j] ?? 0) + source.acceleration.x * step) * damp
+			velocity[j + 1] = ((velocity[j + 1] ?? 0) + source.acceleration.y * step) * damp
+			velocity[j + 2] = ((velocity[j + 2] ?? 0) + source.acceleration.z * step) * damp
+			position[j] = (position[j] ?? 0) + (velocity[j] ?? 0) * step
+			position[j + 1] = (position[j + 1] ?? 0) + (velocity[j + 1] ?? 0) * step
+			position[j + 2] = (position[j + 2] ?? 0) + (velocity[j + 2] ?? 0) * step
+			spin[i] = (spin[i] ?? 0) + (turn[i] ?? 0) * step
 			i++
 		}
 
@@ -947,9 +1009,9 @@ class Emitter {
 		}
 
 		for (const array of [this.position, this.velocity]) {
-			array[i * 3] = array[last * 3]
-			array[i * 3 + 1] = array[last * 3 + 1]
-			array[i * 3 + 2] = array[last * 3 + 2]
+			array[i * 3] = array[last * 3] ?? 0
+			array[i * 3 + 1] = array[last * 3 + 1] ?? 0
+			array[i * 3 + 2] = array[last * 3 + 2] ?? 0
 		}
 
 		for (const array of [
@@ -964,7 +1026,7 @@ class Emitter {
 			this.frameRate,
 			this.seed,
 		]) {
-			array[i] = array[last]
+			array[i] = array[last] ?? 0
 		}
 	}
 
@@ -988,13 +1050,15 @@ class Emitter {
 
 		const e = sortMatrix.elements
 
+		const { depth, position } = this
+
 		for (let i = 0; i < this.count; i++) {
 			const j = i * 3
-			this.depth[i] =
-				e[2] * this.position[j] + e[6] * this.position[j + 1] + e[10] * this.position[j + 2]
+			depth[i] =
+				e[2] * (position[j] ?? 0) + e[6] * (position[j + 1] ?? 0) + e[10] * (position[j + 2] ?? 0)
 		}
 
-		order.subarray(0, this.count).sort((a, b) => this.depth[a] - this.depth[b])
+		order.subarray(0, this.count).sort((a, b) => (depth[a] ?? 0) - (depth[b] ?? 0))
 	}
 
 	private write(world: THREE.Matrix4) {
@@ -1012,13 +1076,16 @@ class Emitter {
 		tempQuat.setFromRotationMatrix(world)
 		this.sort(world)
 
+		// Indexes below count are always in the arrays, so ?? 0 never applies.
+		const { position, age, life, spin } = this
+
 		for (let k = 0; k < this.count; k++) {
-			const i = this.order[k]
+			const i = this.order[k] ?? 0
 			const j = i * 3
 			const o = k * 3
-			const t = this.age[i] / this.life[i]
+			const t = (age[i] ?? 0) / (life[i] ?? 1)
 
-			tempVector.set(this.position[j], this.position[j + 1], this.position[j + 2])
+			tempVector.set(position[j] ?? 0, position[j + 1] ?? 0, position[j + 2] ?? 0)
 
 			if (source.locked) {
 				tempVector.applyMatrix4(world)
@@ -1028,7 +1095,7 @@ class Emitter {
 			center[o + 1] = tempVector.y
 			center[o + 2] = tempVector.z
 
-			tempVector.set(this.velocity[j], this.velocity[j + 1], this.velocity[j + 2])
+			tempVector.set(this.velocity[j] ?? 0, this.velocity[j + 1] ?? 0, this.velocity[j + 2] ?? 0)
 
 			if (source.locked) {
 				tempVector.applyQuaternion(tempQuat)
@@ -1038,15 +1105,15 @@ class Emitter {
 			velocity[o + 1] = tempVector.y
 			velocity[o + 2] = tempVector.z
 
-			const s = Math.max(0, evaluate(source.size, t, this.sizeEnvelope[i]))
+			const s = Math.max(0, evaluate(source.size, t, this.sizeEnvelope[i] ?? 0))
 			const [w, h] = source.squash
-				? squashed(evaluate(source.squash, t, this.squashEnvelope[i]))
+				? squashed(evaluate(source.squash, t, this.squashEnvelope[i] ?? 0))
 				: [1, 1]
 			size[k * 2] = s * w
 			size[k * 2 + 1] = s * h
 
 			const opacity =
-				1 - Math.min(1, Math.max(0, evaluate(source.transparency, t, this.fadeEnvelope[i])))
+				1 - Math.min(1, Math.max(0, evaluate(source.transparency, t, this.fadeEnvelope[i] ?? 0)))
 			alpha[k] = Math.min(1, opacity * this.boost)
 
 			evaluateColor(source.color, t, tempColor)
@@ -1054,15 +1121,15 @@ class Emitter {
 			color[o + 1] = tempColor.g * source.brightness
 			color[o + 2] = tempColor.b * source.brightness
 
-			rotation[k] = this.spin[i]
+			rotation[k] = spin[i] ?? 0
 			frame[k] = flipbookFrame(
 				source.flipbookMode,
 				cells,
-				this.frameStart[i],
-				this.age[i],
-				this.frameRate[i],
+				this.frameStart[i] ?? 0,
+				age[i] ?? 0,
+				this.frameRate[i] ?? 0,
 				t,
-				this.seed[i],
+				this.seed[i] ?? 0,
 			)
 		}
 
@@ -1079,7 +1146,7 @@ class Emitter {
 		this.geometry.dispose()
 
 		const material = this.mesh.material as THREE.ShaderMaterial
-		const map = material.uniforms.uMap.value
+		const map = this.uniforms.uMap.value
 
 		if (map && map !== softDot) {
 			map.dispose()
@@ -1170,6 +1237,17 @@ class Ribbon {
 	private readonly capacity: number
 	private readonly geometry: THREE.BufferGeometry
 	private readonly material: THREE.ShaderMaterial
+	private readonly attributes: Record<
+		"position" | "aSide" | "aTangent" | "aEdge" | "uv" | "aColor",
+		THREE.BufferAttribute
+	>
+	private readonly uniforms: {
+		uMap: { value: THREE.Texture }
+		uEmission: { value: number }
+		uOffset: { value: number }
+		uFaceCamera: { value: number }
+		uZOffset: { value: number }
+	}
 
 	constructor(source: RibbonSource, capacity: number) {
 		this.source = source
@@ -1178,20 +1256,26 @@ class Ribbon {
 		const vertices = capacity * 2
 		this.geometry = new THREE.BufferGeometry()
 
-		for (const [name, size] of [
-			["position", 3],
-			["aSide", 3],
-			["aTangent", 3],
-			["aEdge", 1],
-			["uv", 2],
-			["aColor", 4],
-		] as const) {
+		const dynamic = (size: number) => {
 			const attribute = new THREE.BufferAttribute(new Float32Array(vertices * size), size)
 			attribute.setUsage(THREE.DynamicDrawUsage)
+			return attribute
+		}
+
+		this.attributes = {
+			position: dynamic(3),
+			aSide: dynamic(3),
+			aTangent: dynamic(3),
+			aEdge: dynamic(1),
+			uv: dynamic(2),
+			aColor: dynamic(4),
+		}
+
+		for (const [name, attribute] of Object.entries(this.attributes)) {
 			this.geometry.setAttribute(name, attribute)
 		}
 
-		const edge = this.geometry.attributes.aEdge.array as Float32Array
+		const edge = this.attributes.aEdge.array as Float32Array
 		const index: number[] = []
 
 		for (let i = 0; i < capacity; i++) {
@@ -1207,16 +1291,19 @@ class Ribbon {
 		this.geometry.setIndex(index)
 		this.geometry.setDrawRange(0, 0)
 
+		// three keeps this very object as material.uniforms.
+		this.uniforms = {
+			uMap: { value: whiteTexture() },
+			uEmission: { value: source.emission },
+			uOffset: { value: 0 },
+			uFaceCamera: { value: source.faceCamera ? 1 : 0 },
+			uZOffset: { value: source.zOffset },
+		}
+
 		this.material = new THREE.ShaderMaterial({
 			vertexShader: RIBBON_VERTEX,
 			fragmentShader: RIBBON_FRAGMENT,
-			uniforms: {
-				uMap: { value: whiteTexture() },
-				uEmission: { value: source.emission },
-				uOffset: { value: 0 },
-				uFaceCamera: { value: source.faceCamera ? 1 : 0 },
-				uZOffset: { value: source.zOffset },
-			},
+			uniforms: this.uniforms,
 			transparent: true,
 			depthWrite: false,
 			side: THREE.DoubleSide,
@@ -1242,19 +1329,19 @@ class Ribbon {
 				texture.wrapS = THREE.RepeatWrapping
 				texture.anisotropy = 4
 				texture.needsUpdate = true
-				this.material.uniforms.uMap.value = texture
+				this.uniforms.uMap.value = texture
 			})
 		}
 	}
 
 	set offset(value: number) {
-		this.material.uniforms.uOffset.value = value
+		this.uniforms.uOffset.value = value
 	}
 
 	/** At most as many points as it was made for. */
 	draw(sections: Section[]) {
 		const count = Math.min(sections.length, this.capacity)
-		const a = this.geometry.attributes
+		const a = this.attributes
 		const position = a.position.array as Float32Array
 		const side = a.aSide.array as Float32Array
 		const tangent = a.aTangent.array as Float32Array
@@ -1263,6 +1350,11 @@ class Ribbon {
 
 		for (let i = 0; i < count; i++) {
 			const section = sections[i]
+
+			if (!section) {
+				break
+			}
+
 			const alpha = 1 - Math.min(1, Math.max(0, evaluate(this.source.transparency, section.t, 0)))
 			evaluateColor(this.source.color, section.t, tempColor)
 
@@ -1291,7 +1383,7 @@ class Ribbon {
 		this.mesh.removeFromParent()
 		this.geometry.dispose()
 
-		const map = this.material.uniforms.uMap.value
+		const map = this.uniforms.uMap.value
 
 		if (map && map !== white) {
 			map.dispose()
@@ -1342,10 +1434,10 @@ class BeamRuntime {
 		const upB = tempAxisB.setFromMatrixColumn(to, 1).normalize()
 
 		let distance = 0
+		let previous: Section | null = null
 
-		for (let i = 0; i < this.sections.length; i++) {
+		for (const [i, section] of this.sections.entries()) {
 			const t = i / source.segments
-			const section = this.sections[i]
 			const s = 1 - t
 
 			section.center
@@ -1378,8 +1470,8 @@ class BeamRuntime {
 
 			section.side.normalize().multiplyScalar(width / 2)
 
-			if (i > 0) {
-				distance += section.center.distanceTo(this.sections[i - 1].center)
+			if (previous) {
+				distance += section.center.distanceTo(previous.center)
 			}
 
 			// Stretch fits repeats along it; the others repeat every so many studs.
@@ -1388,6 +1480,7 @@ class BeamRuntime {
 					? t * source.textureLength
 					: distance / (source.textureLength * scale)
 			section.t = t
+			previous = section
 		}
 
 		this.ribbon.offset = time * source.textureSpeed
@@ -1416,7 +1509,7 @@ class TrailRuntime {
 			point.age += dt
 		}
 
-		while (this.points.length && this.points[0].age >= source.lifetime) {
+		while (this.points[0] && this.points[0].age >= source.lifetime) {
 			this.points.shift()
 		}
 
@@ -1439,12 +1532,13 @@ class TrailRuntime {
 		const sections: Section[] = []
 		let distance = 0
 
-		for (let i = 0; i < path.length; i++) {
-			const point = path[i]
+		for (const [i, point] of path.entries()) {
 			const center = point.a.clone().add(point.b).multiplyScalar(0.5)
+			// Each point before this one made a section, so this is the one before.
+			const previous = sections.at(-1)
 
-			if (i > 0) {
-				const step = center.distanceTo(sections[i - 1].center)
+			if (previous) {
+				const step = center.distanceTo(previous.center)
 
 				if (source.maxLength > 0 && distance + step > source.maxLength * scale) {
 					break
@@ -1477,13 +1571,17 @@ class TrailRuntime {
 
 		const total = distance || 1
 
-		for (let i = 0, along = 0; i < sections.length; i++) {
-			if (i > 0) {
-				along += sections[i].center.distanceTo(sections[i - 1].center)
+		let along = 0
+		let previous: Section | null = null
+
+		for (const [i, section] of sections.entries()) {
+			if (previous) {
+				along += section.center.distanceTo(previous.center)
 			}
 
-			const stamp = path[i].stamp
-			sections[i].u =
+			const stamp = path[i]?.stamp ?? 0
+			previous = section
+			section.u =
 				source.textureMode === 0
 					? (along / total) * source.textureLength
 					: source.textureMode === 1

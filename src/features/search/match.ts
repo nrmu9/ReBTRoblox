@@ -21,7 +21,7 @@ const rankOf = (text: string, index: number, query: string): number => {
 		return text.length === query.length ? 0 : 1
 	}
 
-	return WORD_START.test(text[index - 1]) ? 2 : 3
+	return WORD_START.test(text.charAt(index - 1)) ? 2 : 3
 }
 
 /** Best first: a whole-name match, then names that start with the text, then words that do. */
@@ -155,24 +155,29 @@ export const parseHistory = (value: unknown, max: number): HistoryEntry[] => {
 	const entries: HistoryEntry[] = []
 
 	for (const item of value) {
-		if (!isRecord(item) || !isRobloxUrl(item.url) || !isText(item.label, 200) || !item.label.trim()) {
+		if (
+			!isRecord(item) ||
+			!isRobloxUrl(item["url"]) ||
+			!isText(item["label"], 200) ||
+			!item["label"].trim()
+		) {
 			continue
 		}
 
-		const kind = HISTORY_KINDS.find((x) => x === item.kind)
+		const kind = HISTORY_KINDS.find((x) => x === item["kind"])
 
 		if (!kind) {
 			continue
 		}
 
-		const entry: HistoryEntry = { kind, label: item.label, url: item.url }
+		const entry: HistoryEntry = { kind, label: item["label"], url: item["url"] }
 
-		if (isThumbUrl(item.thumb)) {
-			entry.thumb = item.thumb
+		if (isThumbUrl(item["thumb"])) {
+			entry.thumb = item["thumb"]
 		}
 
-		if (typeof item.icon === "string" && ICON_CLASS.test(item.icon)) {
-			entry.icon = item.icon
+		if (typeof item["icon"] === "string" && ICON_CLASS.test(item["icon"])) {
+			entry.icon = item["icon"]
 		}
 
 		entries.push(entry)

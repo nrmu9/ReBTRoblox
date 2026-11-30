@@ -6,6 +6,13 @@ import { IS_DEV_MODE } from "@/platform/env"
 /** three r155+ uses physical light units; PI is three's documented compensation. */
 const LIGHT_COMPENSATION = Math.PI
 
+type Avatar = InstanceType<typeof RBXAvatar.Avatar>
+
+interface ListenerGroup {
+	target: EventTarget
+	events: Record<string, EventListener>
+}
+
 export const RBXScene = (() => {
 	const createRenderer = () => {
 		const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true })
@@ -33,8 +40,32 @@ export const RBXScene = (() => {
 		return renderer
 	}
 
+	// declare, as ES2022 fields would emit and reset what the constructors set.
 	class Scene extends EventEmitter {
-		[key: string]: any
+		declare _prevRes: { width: number; height: number }
+		declare cameraControlsEnabled: boolean
+		declare cameraMinZoom: number
+		declare cameraMaxZoom: number
+		declare cameraZoom: number
+		declare cameraSlide: number
+		declare cameraSlideEnabled: boolean
+		declare cameraFocus: THREE.Vector3
+		declare cameraOffset: THREE.Vector3
+		declare cameraRotation: THREE.Euler
+		declare cameraDir: THREE.Vector3
+		declare prevDragEvent: MouseEvent | null
+		declare isDragging: boolean
+		declare dragButton?: number | null
+		declare renderer: THREE.WebGLRenderer
+		declare canvas: HTMLCanvasElement
+		declare scene: THREE.Scene
+		declare camera: THREE.PerspectiveCamera
+		declare listeners: ListenerGroup[]
+		declare contextLost: boolean
+		declare started?: boolean
+		declare _afId?: number
+		/** Only an AvatarScene has one. */
+		declare avatar?: Avatar
 
 		constructor() {
 			super()
@@ -88,7 +119,7 @@ export const RBXScene = (() => {
 				{
 					target: canvas,
 					events: {
-						mousedown: (event: any) => {
+						mousedown: ((event: MouseEvent) => {
 							if (!this.cameraControlsEnabled) {
 								return
 							}
@@ -104,14 +135,14 @@ export const RBXScene = (() => {
 							}
 
 							event.preventDefault()
-						},
-						contextmenu: (event: any) => {
+						}) as EventListener,
+						contextmenu: (event: Event) => {
 							if (!this.cameraControlsEnabled) {
 								return
 							}
 							event.preventDefault()
 						},
-						wheel: (event: any) => {
+						wheel: ((event: WheelEvent) => {
 							if (!this.cameraControlsEnabled) {
 								return
 							}
@@ -125,22 +156,23 @@ export const RBXScene = (() => {
 							}
 
 							event.preventDefault()
-						},
+						}) as EventListener,
 					},
 				},
 				{
 					target: window,
 					events: {
-						mousemove: (event: any) => {
+						mousemove: ((event: MouseEvent) => {
 							if (!this.cameraControlsEnabled) {
 								return
 							}
 
-							if (!this.isDragging) {
+							const prev = this.prevDragEvent
+							if (!this.isDragging || !prev) {
 								return
 							}
-							const moveX = event.clientX - this.prevDragEvent.clientX
-							const moveY = event.clientY - this.prevDragEvent.clientY
+							const moveX = event.clientX - prev.clientX
+							const moveY = event.clientY - prev.clientY
 							this.prevDragEvent = event
 
 							if (this.dragButton === 1) {
@@ -151,13 +183,13 @@ export const RBXScene = (() => {
 								this.cameraRotation.x = Math.max(-1.4, Math.min(1.4, rotX))
 								this.cameraRotation.y -= (2 * Math.PI * moveX) / this.canvas.clientWidth
 							}
-						},
-						mouseup: (event: any) => {
+						}) as EventListener,
+						mouseup: ((event: MouseEvent) => {
 							if (this.isDragging && event.button === this.dragButton) {
 								this.isDragging = false
 							}
-						},
-						contextmenu: (event: any) => {
+						}) as EventListener,
+						contextmenu: ((event: MouseEvent) => {
 							if (!this.cameraControlsEnabled) {
 								return
 							}
@@ -166,7 +198,7 @@ export const RBXScene = (() => {
 								this.dragButton = null
 								event.preventDefault()
 							}
-						},
+						}) as EventListener,
 					},
 				},
 			]
@@ -206,7 +238,7 @@ export const RBXScene = (() => {
 
 			for (const listener of this.listeners) {
 				if (listener.target === this.canvas) {
-					for (const params of Object.entries(listener.events) as [string, EventListener][]) {
+					for (const params of Object.entries(listener.events)) {
 						listener.target.removeEventListener(...params)
 						canvas.addEventListener(...params)
 					}
@@ -227,7 +259,7 @@ export const RBXScene = (() => {
 		}
 
 		update() {
-			const parent = this.canvas.parentNode
+			const parent = this.canvas.parentElement
 			if (parent) {
 				const width = parent.clientWidth
 				const height = parent.clientHeight
@@ -249,14 +281,19 @@ export const RBXScene = (() => {
 				let minSlide = 1
 				let maxSlide = 6.5
 
-				if (this.avatar.playerType === "R15" && this.avatar.joints.LowerTorso) {
+				const avatar = this.avatar
+				const lowerTorso = avatar?.joints["LowerTorso"]
+				const head = avatar?.joints["Head"]
+				const rootPart = avatar?.parts["HumanoidRootPart"]
+
+				if (avatar?.playerType === "R15" && lowerTorso && head && rootPart) {
 					maxSlide =
-						this.avatar.hipHeight +
-						this.avatar.parts.HumanoidRootPart.rbxSize[1] / 2 +
-						this.avatar.joints.LowerTorso.bakedC0.elements[13] +
-						this.avatar.joints.LowerTorso.bakedC1Inverse.elements[13] +
-						this.avatar.joints.Head.bakedC0.elements[13] +
-						this.avatar.joints.Head.bakedC1Inverse.elements[13] +
+						avatar.hipHeight +
+						rootPart.rbxSize[1] / 2 +
+						lowerTorso.bakedC0.elements[13] +
+						lowerTorso.bakedC1Inverse.elements[13] +
+						head.bakedC0.elements[13] +
+						head.bakedC1Inverse.elements[13] +
 						1
 				}
 
@@ -288,7 +325,7 @@ export const RBXScene = (() => {
 			if (!__DEV__ || !IS_DEV_MODE) {
 				return
 			}
-			;(window as any).__btrScene = this
+			;(window as Window & { __btrScene?: Scene }).__btrScene = this
 		}
 
 		remove() {
@@ -310,21 +347,24 @@ export const RBXScene = (() => {
 
 			const textures = new Set<THREE.Texture>()
 
-			this.scene.traverse((obj: any) => {
-				obj.geometry?.dispose()
+			this.scene.traverse((obj) => {
+				const mesh = obj as Partial<THREE.Mesh>
+				mesh.geometry?.dispose()
 
-				for (const material of [obj.material].flat()) {
+				for (const material of [mesh.material].flat()) {
 					if (!material) {
 						continue
 					}
 
-					for (const value of Object.values(material)) {
+					for (const value of Object.values(material) as unknown[]) {
 						if (value instanceof THREE.Texture) {
 							textures.add(value)
 						}
 					}
 
-					for (const uniform of Object.values(material.uniforms ?? {}) as any[]) {
+					const uniforms = (material as Partial<THREE.ShaderMaterial>).uniforms
+
+					for (const uniform of Object.values(uniforms ?? {})) {
 						if (uniform?.value instanceof THREE.Texture) {
 							textures.add(uniform.value)
 						}
@@ -376,13 +416,17 @@ export const RBXScene = (() => {
 			}
 			this.started = false
 
-			cancelAnimationFrame(this._afId)
+			if (this._afId !== undefined) {
+				cancelAnimationFrame(this._afId)
+			}
 			delete this._afId
 		}
 	}
 
 	class AvatarScene extends Scene {
-		[key: string]: any
+		declare avatar: Avatar
+		declare avatarOffset: { position: THREE.Vector3; rotation: THREE.Euler }
+		declare hasInit?: boolean
 
 		constructor() {
 			super()

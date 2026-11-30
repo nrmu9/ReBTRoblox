@@ -4,11 +4,11 @@ import { contentScript } from "@/pageWorld/messaging"
 import { reactHook } from "@/pageWorld/react"
 import {
 	markEarlyPages,
-	pageSettings,
 	RobuxToCash,
 	setDevMode,
 	setPageSettings,
 	setSelectedRobuxToCashOption,
+	settingValue,
 	writeCachedSettings,
 } from "@/pageWorld/state"
 import { injectedFunctions } from "@/pageWorld/functions"
@@ -29,8 +29,8 @@ const startInject = () => {
 
 	// "none" is how the robux conversion says off.
 	const isSettingOn = (path: string) => {
-		const [group, key] = path.split(".")
-		const value = pageSettings?.[group]?.[key]
+		const [group = "", key = ""] = path.split(".")
+		const value = settingValue(group, key)
 		return value !== false && value !== "none"
 	}
 
@@ -67,7 +67,7 @@ const startInject = () => {
 			// The dev probe only hooks the content script's console; keep failures for the bridge.
 			if (__DEV__) {
 				try {
-					const errors = ((globalThis as any).__btrInjectErrors ??= [])
+					const errors = ((globalThis as { __btrInjectErrors?: string[] }).__btrInjectErrors ??= [])
 					errors.push(name + ": " + ((ex as Error)?.stack || ex))
 				} catch {}
 			}
@@ -105,8 +105,10 @@ const startInject = () => {
 	})
 
 	if (__DEV__) {
-		;(window as any).btrWhatsNew = (since?: string) => contentScript.send("devWhatsNew", since ?? null)
-		;(window as any).btrRateLimit = (seconds = 30) => contentScript.send("devRateLimit", seconds)
+		Object.assign(window, {
+			btrWhatsNew: (since?: string) => contentScript.send("devWhatsNew", since ?? null),
+			btrRateLimit: (seconds = 30) => contentScript.send("devRateLimit", seconds),
+		})
 	}
 
 	for (const [name, ...gates] of EAGER_HOOKS) {
@@ -137,8 +139,8 @@ const startInject = () => {
 		RobuxToCash.selectedRobuxToCashOption = cashOption
 	})
 
-	reactHook.init()
-	angularHook.init()
+	reactHook["init"]()
+	angularHook["init"]()
 }
 
 startInject()

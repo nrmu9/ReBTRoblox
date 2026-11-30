@@ -33,10 +33,12 @@ if (
 
 		const observer = new MutationObserver((records) => {
 			for (let i = 0; i < records.length; i++) {
-				const added = records[i].addedNodes
+				const added = records[i]?.addedNodes ?? []
 
 				for (let j = 0; j < added.length; j++) {
-					if (disarm(added[j])) {
+					const node = added[j]
+
+					if (node && disarm(node)) {
 						observer.disconnect()
 						return
 					}
@@ -49,5 +51,5 @@ if (
 	}
 
 	// dev/build.js wraps main.js in a check for this.
-	;(globalThis as any).__btrStart = true
+	;(globalThis as { __btrStart?: boolean }).__btrStart = true
 }

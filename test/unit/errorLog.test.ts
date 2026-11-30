@@ -79,11 +79,11 @@ test("the same error on different days and versions is one entry", () => {
 	const groups = groupErrors(log)
 
 	assert.equal(groups.length, 2, "the blog feed one went through other code, so it stays apart")
-	assert.equal(groups[0].count, 6)
-	assert.equal(groups[0].first, Date.UTC(2026, 9, 23, 16, 50))
-	assert.equal(groups[0].at, Date.UTC(2026, 10, 24, 7, 24))
-	assert.deepEqual(groups[0].versions, ["4.6.0", "4.7.1", "4.7.3"])
-	assert.ok(groups[0].stack?.includes("1:61692"), "the newest stack is kept")
+	assert.equal(groups[0]?.count, 6)
+	assert.equal(groups[0]?.first, Date.UTC(2026, 9, 23, 16, 50))
+	assert.equal(groups[0]?.at, Date.UTC(2026, 10, 24, 7, 24))
+	assert.deepEqual(groups[0]?.versions, ["4.6.0", "4.7.1", "4.7.3"])
+	assert.ok(groups[0]?.stack?.includes("1:61692"), "the newest stack is kept")
 
 	const report = errorReport(log)
 	assert.equal(report.split("Attempt to postMessage").length - 1, 2)

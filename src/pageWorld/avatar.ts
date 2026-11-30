@@ -3,20 +3,44 @@ import { settings } from "@/pageWorld/state"
 import { onSet, hijackFunction, hijackXHR } from "@/pageWorld/hooks"
 import { contentScript } from "@/pageWorld/messaging"
 import { reactHook } from "@/pageWorld/react"
+import { fields, isElement, type PageFn } from "@/pageWorld/types"
+import type { Meta, Worn } from "@/features/avatar/adjustAccessories"
+
+/** An asset as the avatar editor keeps it, unchecked. */
+interface EditorAsset {
+	id: number
+	name: string
+	assetType: { id: number; name: string }
+	meta?: Meta | null
+}
+
+/** The editor's React contexts that adjustAccessories reads. */
+interface WornContext {
+	currentlyWornAssetsList: EditorAsset[]
+}
+
+interface WearingActions {
+	setWearingAssets(assets: EditorAsset[]): unknown
+}
+
+type Callback = () => unknown
+
+const hasType = (list: readonly number[], assetTypeId: unknown) =>
+	typeof assetTypeId === "number" && list.includes(assetTypeId)
 
 export const avatarFunctions = {
 	avatar: () => {
-		let openAdvancedAccessories: any
+		let openAdvancedAccessories: Callback | undefined
 
-		reactHook.hijackConstructor(
-			(props: any) => !openAdvancedAccessories && "openAdvancedAccessories" in props,
-			(target: any, thisArg: any, args: any[]) => {
+		reactHook.hijackConstructor<{ openAdvancedAccessories: Callback }>(
+			(props) => !openAdvancedAccessories && "openAdvancedAccessories" in props,
+			(target, thisArg, args) => {
 				openAdvancedAccessories = args[0].openAdvancedAccessories
 				return target.apply(thisArg, args)
 			},
 		)
 
-		reactHook.inject(".redraw-avatar", (redraw: any) => {
+		reactHook.inject(".redraw-avatar", (redraw) => {
 			redraw.classList.add("btr-redraw-avatar")
 
 			redraw.append(
@@ -24,7 +48,7 @@ export const avatarFunctions = {
 					"a",
 					{
 						className: "text-link btr-advanced-button",
-						onClick: () => openAdvancedAccessories(),
+						onClick: () => (openAdvancedAccessories as Callback)(),
 					},
 					"Advanced",
 				),
@@ -32,11 +56,11 @@ export const avatarFunctions = {
 		})
 	},
 	fullRangeBodyColors: () => {
-		let forceRefreshThumbnail: any
+		let forceRefreshThumbnail: Callback | undefined
 
-		reactHook.hijackConstructor(
-			(props: any) => !forceRefreshThumbnail && "forceRefreshThumbnail" in props,
-			(target: any, thisArg: any, args: any[]) => {
+		reactHook.hijackConstructor<{ forceRefreshThumbnail: Callback }>(
+			(props) => !forceRefreshThumbnail && "forceRefreshThumbnail" in props,
+			(target, thisArg, args) => {
 				forceRefreshThumbnail = args[0].forceRefreshThumbnail
 				return target.apply(thisArg, args)
 			},
@@ -55,7 +79,7 @@ export const avatarFunctions = {
 			)
 		})
 
-		hijackXHR((request: any) => {
+		hijackXHR((request) => {
 			if (request.url.endsWith("/set-body-colors")) {
 				request.onResponse.push(() => {
 					contentScript.send("updateBodyColors")
@@ -68,15 +92,15 @@ export const avatarFunctions = {
 		// The types Roblox lets you move, turn and size (avatar-rules accessoryRefinementTypes).
 		const ADJUSTABLE = [8, 42, 43, 44, 45, 46]
 
-		let actions: any
-		let worn: any
-		let lastList: any
-		let refreshThumbnail: any
+		let actions: WearingActions | undefined
+		let worn: WornContext | undefined
+		let lastList: unknown
+		let refreshThumbnail: Callback | undefined
 		let pending: ReturnType<typeof setTimeout> | undefined
 
-		const adjustable = () =>
-			((worn?.currentlyWornAssetsList ?? []) as any[])
-				.filter((asset) => ADJUSTABLE.includes(asset?.assetType?.id))
+		const adjustable = (): Worn[] =>
+			(worn?.currentlyWornAssetsList ?? [])
+				.filter((asset) => hasType(ADJUSTABLE, asset?.assetType?.id))
 				.map((asset) => ({
 					id: asset.id,
 					name: asset.name,
@@ -86,19 +110,20 @@ export const avatarFunctions = {
 				}))
 
 		// Not a second trap on window.React: that broke Remove Accessory Limits (issue 8).
-		reactHook.whenReady((React: any) => {
-			hijackFunction(React, "useContext", (target: any, thisArg: any, args: any[]) => {
+		reactHook.whenReady((React) => {
+			hijackFunction(React, "useContext", (target, thisArg, args) => {
 				const value = target.apply(thisArg, args)
+				const context = fields(value)
 
-				if (value && typeof value === "object") {
-					if (typeof value.setWearingAssets === "function") {
-						actions = value
-					} else if (Array.isArray(value.currentlyWornAssetsList)) {
-						worn = value
+				if (context) {
+					if (typeof context["setWearingAssets"] === "function") {
+						actions = context as unknown as WearingActions
+					} else if (Array.isArray(context["currentlyWornAssetsList"])) {
+						worn = context as unknown as WornContext
 
 						// Never during render: tell the panel once the list settles.
-						if (value.currentlyWornAssetsList !== lastList) {
-							lastList = value.currentlyWornAssetsList
+						if (worn.currentlyWornAssetsList !== lastList) {
+							lastList = worn.currentlyWornAssetsList
 							clearTimeout(pending)
 							pending = setTimeout(() => contentScript.send("adjustWorn", adjustable()), 50)
 						}
@@ -109,15 +134,15 @@ export const avatarFunctions = {
 			})
 		})
 
-		reactHook.hijackConstructor(
-			(props: any) => !refreshThumbnail && "forceRefreshThumbnail" in props,
-			(target: any, thisArg: any, args: any[]) => {
+		reactHook.hijackConstructor<{ forceRefreshThumbnail: Callback }>(
+			(props) => !refreshThumbnail && "forceRefreshThumbnail" in props,
+			(target, thisArg, args) => {
 				refreshThumbnail = args[0].forceRefreshThumbnail
 				return target.apply(thisArg, args)
 			},
 		)
 
-		reactHook.inject(".redraw-avatar", (redraw: any) => {
+		reactHook.inject(".redraw-avatar", (redraw) => {
 			redraw.append(
 				reactHook.createElement(
 					"a",
@@ -132,23 +157,22 @@ export const avatarFunctions = {
 
 		contentScript.listen("adjustAsset", (assetId, meta) => {
 			const list = worn?.currentlyWornAssetsList
+			const editor = actions
 
-			if (!actions || !Array.isArray(list) || !list.some((asset: any) => asset.id === assetId)) {
+			if (!editor || !Array.isArray(list) || !list.some((asset) => asset.id === assetId)) {
 				contentScript.send("adjustResult", assetId, false)
 				return
 			}
 
 			// A copy of the changed entry: the editor's own objects stay as they are.
-			const next = list.map((asset: any) =>
+			const next = list.map((asset) =>
 				asset.id === assetId ? Object.assign({}, asset, { meta }) : asset,
 			)
 
-			Promise.resolve(actions.setWearingAssets(next))
+			Promise.resolve(editor.setWearingAssets(next))
 				.then(() => {
 					// The editor puts the old list back when Roblox turns it down.
-					const saved = (worn?.currentlyWornAssetsList ?? []).find(
-						(asset: any) => asset.id === assetId,
-					)
+					const saved = (worn?.currentlyWornAssetsList ?? []).find((asset) => asset.id === assetId)
 					const ok = JSON.stringify(saved?.meta) === JSON.stringify(meta)
 
 					if (ok) {
@@ -176,72 +200,75 @@ export const avatarFunctions = {
 		// Read per call: this installs at document_start, before init delivers settings.
 		const bypassEnabled = () => settings.avatar?.removeAccessoryLimits !== false
 
-		const isBypassed = (assetTypeId: any) =>
+		const isBypassed = (assetTypeId: unknown) =>
 			bypassEnabled() &&
-			(accessoryAssetTypeIds.includes(+assetTypeId) || layeredAssetTypeIds.includes(+assetTypeId))
+			(accessoryAssetTypeIds.includes(Number(assetTypeId)) ||
+				layeredAssetTypeIds.includes(Number(assetTypeId)))
+
+		/** addAssetToAvatar's (asset, current assets) and what it kept: puts back what the caps dropped. */
+		const keptAssets = (result: unknown[], args: unknown[]) => {
+			const assets = [args[0], ...(args[1] as unknown[])]
+
+			let accessoriesLeft = 10
+			let layeredLeft = 10
+
+			for (let i = 0; i < assets.length; i++) {
+				const asset = assets[i]
+				const assetTypeId = fields(fields(asset)?.["assetType"])?.["id"]
+
+				const isAccessory = hasType(accessoryAssetTypeIds, assetTypeId)
+				const isLayered = hasType(layeredAssetTypeIds, assetTypeId) || assetTypeId === 41
+
+				let valid = true
+
+				if (isAccessory || isLayered) {
+					if (isAccessory && accessoriesLeft <= 0) {
+						valid = false
+					}
+
+					if (isLayered && layeredLeft <= 0) {
+						valid = false
+					}
+
+					if (!settings.avatar?.removeLayeredLimits && hasType(layeredAssetTypeIds, assetTypeId)) {
+						if (!result.includes(asset)) {
+							valid = false
+						}
+					}
+				} else {
+					valid = result.includes(asset)
+				}
+
+				if (valid) {
+					if (isAccessory) {
+						accessoriesLeft--
+					}
+					if (isLayered) {
+						layeredLeft--
+					}
+				} else {
+					assets.splice(i--, 1)
+				}
+			}
+
+			return assets
+		}
 
 		// Module-private category caps (Tops etc. allow 1) skip maxNumber; put back what was dropped.
-		const keepDroppedAssets = (original: any) =>
-			function (this: any, ...args: any[]) {
-				const result = original.apply(this, args)
+		const keepDroppedAssets = (original: PageFn) =>
+			function (this: unknown, ...args: unknown[]) {
+				const result = original.apply(this, args) as unknown[]
 
 				if (!bypassEnabled()) {
 					return result
 				}
 
-				const assets = [args[0], ...args[1]]
-
-				let accessoriesLeft = 10
-				let layeredLeft = 10
-
-				for (let i = 0; i < assets.length; i++) {
-					const asset = assets[i]
-					const assetTypeId = asset?.assetType?.id
-
-					const isAccessory = accessoryAssetTypeIds.includes(assetTypeId)
-					const isLayered = layeredAssetTypeIds.includes(assetTypeId) || assetTypeId === 41
-
-					let valid = true
-
-					if (isAccessory || isLayered) {
-						if (isAccessory && accessoriesLeft <= 0) {
-							valid = false
-						}
-
-						if (isLayered && layeredLeft <= 0) {
-							valid = false
-						}
-
-						if (
-							!settings.avatar?.removeLayeredLimits &&
-							layeredAssetTypeIds.includes(assetTypeId)
-						) {
-							if (!result.includes(asset)) {
-								valid = false
-							}
-						}
-					} else {
-						valid = result.includes(asset)
-					}
-
-					if (valid) {
-						if (isAccessory) {
-							accessoriesLeft--
-						}
-						if (isLayered) {
-							layeredLeft--
-						}
-					} else {
-						assets.splice(i--, 1)
-					}
-				}
-
-				return assets
+				return keptAssets(result, args)
 			}
 
-		const replaceValue = (key: string, original: any) => {
+		const replaceValue = (key: string, original: unknown) => {
 			if (key === ADD_KEY) {
-				return keepDroppedAssets(original)
+				return keepDroppedAssets(original as PageFn)
 			}
 
 			if (key === LAYERED_KEY) {
@@ -249,10 +276,12 @@ export const avatarFunctions = {
 				return settings.avatar?.removeLayeredLimits ? RAISED_LIMIT : original
 			}
 
+			const lookup = original as (assetTypeId: unknown) => unknown
+
 			if (key === TYPE_KEY) {
 				// Mutated in place: the editor compares entry identity elsewhere.
-				return (assetTypeId: any) => {
-					const assetType = original(assetTypeId)
+				return (assetTypeId: unknown) => {
+					const assetType = lookup(assetTypeId) as { id?: unknown; maxNumber: number } | undefined
 
 					if (assetType && isBypassed(assetType.id ?? assetTypeId)) {
 						if (assetType.maxNumber < RAISED_LIMIT) {
@@ -264,12 +293,12 @@ export const avatarFunctions = {
 				}
 			}
 
-			return (assetTypeId: any) => (isBypassed(assetTypeId) ? undefined : original(assetTypeId))
+			return (assetTypeId: unknown) => (isBypassed(assetTypeId) ? undefined : lookup(assetTypeId))
 		}
 
-		hijackFunction(Object, "defineProperty", (target: any, thisArg: any, args: any[]) => {
+		hijackFunction(Object, "defineProperty", (target, thisArg, args) => {
 			const key = args[1]
-			const descriptor = args[2]
+			const descriptor = args[2] as PropertyDescriptor | undefined
 
 			const isRulesKey = key === LIMIT_KEY || key === LAYERED_KEY || key === TYPE_KEY || key === ADD_KEY
 
@@ -282,12 +311,14 @@ export const avatarFunctions = {
 					? typeof descriptor.value === "number"
 					: typeof descriptor.value === "function")
 
-			if (isRulesKey && (typeof descriptor?.get === "function" || isValue)) {
-				const readOriginal = isValue ? () => descriptor.value : descriptor.get
-				let replacement: any
+			const getter = descriptor?.get
+
+			if (isRulesKey && descriptor && (typeof getter === "function" || isValue)) {
+				const readOriginal = isValue ? () => descriptor.value as unknown : (getter as () => unknown)
+				let replacement: unknown
 				let resolved = false
 
-				const read = function (this: any) {
+				const read = function (this: unknown) {
 					if (!resolved) {
 						resolved = true
 						replacement = replaceValue(key, readOriginal.call(this))
@@ -311,11 +342,11 @@ export const avatarFunctions = {
 
 				if (key === TYPE_KEY) {
 					// addAssetToAvatar skips this namespace but shares its entries; deferred until bound.
-					const namespace = args[0]
+					const namespace = args[0] as Record<string, unknown>
 
 					setTimeout(() => {
 						try {
-							const getAssetType = namespace[TYPE_KEY]
+							const getAssetType = namespace[TYPE_KEY] as (assetTypeId: number) => unknown
 
 							for (const assetTypeId of [...accessoryAssetTypeIds, ...layeredAssetTypeIds]) {
 								getAssetType(assetTypeId)
@@ -332,15 +363,15 @@ export const avatarFunctions = {
 			return target.apply(thisArg, args)
 		})
 
-		onSet(window, "Roblox", (Roblox: any) => {
-			onSet(Roblox, "AvatarAccoutrementService", (AvatarAccoutrementService: any) => {
+		onSet<object>(window, "Roblox", (Roblox) => {
+			onSet<object>(Roblox, "AvatarAccoutrementService", (AvatarAccoutrementService) => {
 				hijackFunction(
 					AvatarAccoutrementService,
 					"getAdvancedAccessoryLimit",
-					(target: any, thisArg: any, args: any[]) => {
+					(target, thisArg, args) => {
 						if (
-							accessoryAssetTypeIds.includes(+args[0]) ||
-							layeredAssetTypeIds.includes(+args[0])
+							accessoryAssetTypeIds.includes(Number(args[0])) ||
+							layeredAssetTypeIds.includes(Number(args[0]))
 						) {
 							return
 						}
@@ -349,60 +380,8 @@ export const avatarFunctions = {
 					},
 				)
 
-				hijackFunction(
-					AvatarAccoutrementService,
-					"addAssetToAvatar",
-					(target: any, thisArg: any, args: any[]) => {
-						const result = target.apply(thisArg, args)
-						const assets = [args[0], ...args[1]]
-
-						let accessoriesLeft = 10
-						let layeredLeft = 10
-
-						for (let i = 0; i < assets.length; i++) {
-							const asset = assets[i]
-							const assetTypeId = asset?.assetType?.id
-
-							const isAccessory = accessoryAssetTypeIds.includes(assetTypeId)
-							const isLayered = layeredAssetTypeIds.includes(assetTypeId) || assetTypeId === 41
-
-							let valid = true
-
-							if (isAccessory || isLayered) {
-								if (isAccessory && accessoriesLeft <= 0) {
-									valid = false
-								}
-
-								if (isLayered && layeredLeft <= 0) {
-									valid = false
-								}
-
-								if (
-									!settings.avatar?.removeLayeredLimits &&
-									layeredAssetTypeIds.includes(assetTypeId)
-								) {
-									if (!result.includes(asset)) {
-										valid = false
-									}
-								}
-							} else {
-								valid = result.includes(asset)
-							}
-
-							if (valid) {
-								if (isAccessory) {
-									accessoriesLeft--
-								}
-								if (isLayered) {
-									layeredLeft--
-								}
-							} else {
-								assets.splice(i--, 1)
-							}
-						}
-
-						return assets
-					},
+				hijackFunction(AvatarAccoutrementService, "addAssetToAvatar", (target, thisArg, args) =>
+					keptAssets(target.apply(thisArg, args) as unknown[], args),
 				)
 			})
 		})
@@ -410,10 +389,10 @@ export const avatarFunctions = {
 	ignoreR6Warning: () => {
 		let confirming = false
 
-		reactHook.hijackConstructor(
+		reactHook.hijackConstructor<{ isOpen?: unknown }>(
 			// Prop count matters: the outfit delete dialog shares the confirm button id.
-			(props: any) => "closeDialog" in props && "isOpen" in props && Object.keys(props).length === 2,
-			(target: any, thisArg: any, args: any[]) => {
+			(props) => "closeDialog" in props && "isOpen" in props && Object.keys(props).length === 2,
+			(target, thisArg, args) => {
 				const result = target.apply(thisArg, args)
 
 				if (confirming || !args[0]?.isOpen || !settings.avatar?.ignoreR6Warning) {
@@ -422,17 +401,19 @@ export const avatarFunctions = {
 
 				const action = reactHook.queryElement(
 					result,
-					(elem: any) =>
-						elem.props?.variant === "Emphasis" && typeof elem.props?.onClick === "function",
+					(elem) =>
+						elem.props?.["variant"] === "Emphasis" &&
+						typeof elem.props?.["onClick"] === "function",
 				)
+				const onClick = isElement(action) ? (action.props["onClick"] as Callback) : null
 
-				if (action) {
+				if (onClick) {
 					confirming = true
 
 					// Never during render: the click sets state.
 					setTimeout(() => {
 						try {
-							action.props.onClick()
+							onClick.call(action?.props)
 						} catch (ex) {
 							console.error(ex)
 						} finally {

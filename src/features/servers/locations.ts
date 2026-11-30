@@ -3,8 +3,7 @@ import type { ServerLocation } from "@/platform/messages"
 // About 2000 lines of tables, kept out of main.js: the background places servers, and only the
 // game page's region picker reads them in a tab.
 
-// Moved as is: a few places have no region, which the ServerLocation type does not allow for.
-const serverRegions: Record<string, any> = {
+const serverRegions = {
 	Amsterdam: {
 		city: "Amsterdam",
 		country: { name: "Netherlands", code: "NL" },
@@ -496,7 +495,9 @@ const serverRegions: Record<string, any> = {
 		country: { name: "United States (AWS)", code: "US" },
 		region: { name: "Kansas", code: "KS" },
 	},
-}
+} satisfies Record<string, ServerLocation>
+
+const regionsByName: Readonly<Partial<Record<string, ServerLocation>>> = serverRegions
 
 const serverRegionsByIp: Record<string, ServerLocation> = {
 	// "128.116.0.0": serverRegions.SanJose,
@@ -544,6 +545,10 @@ const serverRegionsByIp: Record<string, ServerLocation> = {
 	"128.116.120.0": serverRegions.Tokyo,
 	"128.116.123.0": serverRegions.Frankfurt,
 	"128.116.127.0": serverRegions.Miami,
+}
+
+interface Ranges {
+	readonly [octet: number]: Ranges | number
 }
 
 const awsRegions = {
@@ -1996,11 +2001,11 @@ const awsRegions = {
 			return null
 		}
 
-		const [a, b, c, d] = match.slice(1).map((x: any) => +x)
+		const [a = 0, b = 0, c = 0, d = 0] = match.slice(1).map((x) => +x)
 		const ip_number = a * 256 ** 3 + b * 256 ** 2 + c * 256 + d
 
-		const get_first = (list: any, ...args: any[]) => {
-			let result = list
+		const get_first = (list: Ranges, ...args: number[]) => {
+			let result: Ranges | number | undefined = list
 			for (const arg of args) {
 				result = result[arg]
 				if (typeof result !== "object") break
@@ -2021,7 +2026,7 @@ const awsRegions = {
 			)
 
 			if (regionIndex != null) {
-				return this.regions[regionIndex]
+				return typeof regionIndex === "number" ? this.regions[regionIndex] : undefined
 			}
 		}
 
@@ -2041,7 +2046,7 @@ export const locateAddress = (address: string): ServerLocation | null => {
 		return null
 	}
 
-	const location = serverRegions[`AWS_${awsRegionName}`]
+	const location = regionsByName[`AWS_${awsRegionName}`]
 
 	if (!location && __DEV__) {
 		console.warn("[btr] no location for AWS region", awsRegionName)

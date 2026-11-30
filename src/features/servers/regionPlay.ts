@@ -175,7 +175,7 @@ export const initRegionPlay = (placeId: number, signal: AbortSignal) => {
 		const name = pick ? pickName(pick, knownPlaces()) : ""
 		const searching = !!search
 
-		control.dataset.state = searching ? "searching" : "idle"
+		control.dataset["state"] = searching ? "searching" : "idle"
 		req(control, ".btr-region-play-code").textContent = pick ? shortPick(pick) : ""
 		go.title = searching
 			? "Stop finding a server"
@@ -221,7 +221,7 @@ export const initRegionPlay = (placeId: number, signal: AbortSignal) => {
 			const item = (ev.target as Element).closest<HTMLElement>(".btr-region-menu-item")
 
 			if (item) {
-				SETTINGS.set(PICK, item.dataset.pick ?? "")
+				SETTINGS.set(PICK, item.dataset["pick"] ?? "")
 				showStatus("")
 				closeMenu()
 				render()

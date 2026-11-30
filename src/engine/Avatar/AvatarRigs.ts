@@ -1,84 +1,148 @@
+import type * as THREE from "three"
 import { AssetCache } from "@/engine/AssetCache"
-import type { CFrameTuple } from "@/engine/types"
+import type { CFrameTuple, Vector3Tuple } from "@/engine/types"
 import { RBXAvatar } from "@/engine/Avatar/Avatar"
+import type { RBXInstance } from "@/engine/Parser/ModelParser"
+import { must } from "@/util"
+
+export interface RigWrapTarget {
+	cageMeshId: string
+	cageOrigin: THREE.Matrix4
+	stiffness: number
+}
+
+/** A part of the default rig, as read from characterModels.rbxm. */
+export interface RigTree {
+	name: string
+	children: RigTreeChild[]
+	attachments: Record<string, THREE.Matrix4>
+	origSize: Vector3Tuple
+	wrapTarget?: RigWrapTarget
+	meshId?: string | undefined
+}
+
+/** A part joined to its parent by a Motor6D. */
+export type RigJointFields = { JointName: string; C0: THREE.Matrix4; C1: THREE.Matrix4 }
+export type RigTreeChild = RigTree & RigJointFields
+
+// Instances keep their properties as own fields, named as in the file.
+const field = (inst: RBXInstance, name: string): unknown => (inst as unknown as Record<string, unknown>)[name]
+
+const textField = (inst: RBXInstance, name: string): string | undefined => {
+	const value = field(inst, name)
+	return typeof value === "string" ? value : undefined
+}
+
+const listField = <T extends readonly unknown[]>(inst: RBXInstance, name: string): T => {
+	const value = field(inst, name)
+
+	if (!Array.isArray(value)) {
+		throw new TypeError(`${name} is not a list`)
+	}
+
+	return value as unknown as T
+}
+
+const instField = (inst: RBXInstance, name: string): RBXInstance => {
+	const value = field(inst, name)
+
+	if (typeof value !== "object" || value === null) {
+		throw new TypeError(`${name} is not an instance`)
+	}
+
+	return value as RBXInstance
+}
+
+const matrixOf = (inst: RBXInstance, name: string) =>
+	RBXAvatar.CFrameToMatrix4(...listField<CFrameTuple>(inst, name))
 
 export const RBXAvatarRigs = (() => {
-	const RecurseTree = (model: any) => {
-		const parts: Record<string, any> = {}
+	// Read when used: Avatar imports this module, so RBXAvatar is unset while it first runs.
+	const localAsset = (name: string): string | undefined =>
+		(RBXAvatar.LocalAssets as Record<string, string | undefined>)[name]
 
-		const recursePart = (part: any) => {
-			if (part.Name in parts) {
-				return parts[part.Name]
+	const RecurseTree = (model: RBXInstance) => {
+		const parts: Record<string, RigTree> = {}
+
+		const recursePart = (part: RBXInstance): RigTree => {
+			const partName = textField(part, "Name") ?? ""
+			const known = parts[partName]
+
+			if (known) {
+				return known
 			}
 
-			const partData = <Record<string, any>>{
-				name: part.Name,
+			const partData: RigTree = {
+				name: partName,
 				children: [],
 				attachments: {},
-				origSize: [...(part.size || part.Size)],
+				origSize: [...listField<Vector3Tuple>(part, field(part, "size") ? "size" : "Size")],
 			}
 
-			parts[part.Name] = partData
+			parts[partName] = partData
 
 			for (const item of part.Children) {
-				if (item.ClassName === "Attachment" && !item.Name.endsWith("RigAttachment")) {
-					partData.attachments[item.Name] = RBXAvatar.CFrameToMatrix4(
-						...(item.CFrame as CFrameTuple),
-					)
-				} else if (item.ClassName === "WrapTarget") {
+				const className = textField(item, "ClassName")
+				const itemName = textField(item, "Name") ?? ""
+
+				if (className === "Attachment" && !itemName.endsWith("RigAttachment")) {
+					partData.attachments[itemName] = matrixOf(item, "CFrame")
+				} else if (className === "WrapTarget") {
+					const stiffness = field(item, "Stiffness")
+
 					partData.wrapTarget = {
-						cageMeshId: item.CageMeshId ?? "",
-						cageOrigin: RBXAvatar.CFrameToMatrix4(...(item.CageOrigin as CFrameTuple)),
-						stiffness: item.Stiffness ?? 0,
+						cageMeshId: textField(item, "CageMeshId") ?? "",
+						cageOrigin: matrixOf(item, "CageOrigin"),
+						stiffness: typeof stiffness === "number" ? stiffness : 0,
 					}
-				} else if (item.ClassName === "Motor6D") {
-					const part0Data = recursePart(item.Part0)
-					const part1Data = recursePart(item.Part1)
+				} else if (className === "Motor6D") {
+					const part0Data = recursePart(instField(item, "Part0"))
+					const part1Data = recursePart(instField(item, "Part1"))
 
-					part1Data.JointName = item.Name
-					part1Data.C0 = RBXAvatar.CFrameToMatrix4(...(item.C0 as CFrameTuple))
-					part1Data.C1 = RBXAvatar.CFrameToMatrix4(...(item.C1 as CFrameTuple))
+					const joint: RigJointFields = {
+						JointName: itemName,
+						C0: matrixOf(item, "C0"),
+						C1: matrixOf(item, "C1"),
+					}
 
-					part0Data.children.push(part1Data)
+					part0Data.children.push(Object.assign(part1Data, joint))
 
-					if (item.Name === "Root" || item.Name === "Neck") {
-						part0Data.attachments[`${item.Name}RigAttachment`] = RBXAvatar.CFrameToMatrix4(
-							...(item.C0 as CFrameTuple),
-						)
+					if (itemName === "Root" || itemName === "Neck") {
+						part0Data.attachments[`${itemName}RigAttachment`] = matrixOf(item, "C0")
 					} else {
-						part1Data.attachments[`${item.Name}RigAttachment`] = RBXAvatar.CFrameToMatrix4(
-							...(item.C1 as CFrameTuple),
-						)
+						part1Data.attachments[`${itemName}RigAttachment`] = matrixOf(item, "C1")
 					}
 				}
 			}
 
-			if (part.ClassName === "MeshPart") {
-				partData.meshId = part.MeshID ?? part.MeshId
-			} else if (part.Name === "Head") {
-				partData.meshId = RBXAvatar.LocalAssets[`res/previewer/heads/head.mesh`]
-			} else if (RBXAvatar.R6BodyPartNames.indexOf(part.Name) !== -1) {
-				const fname = part.Name.toLowerCase().replace(/\s/g, "")
-				partData.meshId = RBXAvatar.LocalAssets[`res/previewer/meshes/${fname}.mesh`]
+			if (textField(part, "ClassName") === "MeshPart") {
+				partData.meshId = textField(part, "MeshID") ?? textField(part, "MeshId")
+			} else if (partName === "Head") {
+				partData.meshId = localAsset(`res/previewer/heads/head.mesh`)
+			} else if (RBXAvatar.R6BodyPartNames.indexOf(partName) !== -1) {
+				const fname = partName.toLowerCase().replace(/\s/g, "")
+				partData.meshId = localAsset(`res/previewer/meshes/${fname}.mesh`)
 			}
 
 			return partData
 		}
 
 		for (const item of model.Children) {
-			if (item.ClassName === "Part" || item.ClassName === "MeshPart") {
+			const className = textField(item, "ClassName")
+
+			if (className === "Part" || className === "MeshPart") {
 				recursePart(item)
 			}
 		}
 
-		return parts.HumanoidRootPart
+		return parts["HumanoidRootPart"] ?? null
 	}
 
 	return {
-		R6Tree: null as any,
-		R15Tree: null as any,
+		R6Tree: null as RigTree | null,
+		R15Tree: null as RigTree | null,
 
-		loadPromise: null as any,
+		loadPromise: null as Promise<void> | null,
 		loaded: false,
 
 		/** Rejects when the rigs can't be had; a later call tries again. */
@@ -87,11 +151,11 @@ export const RBXAvatarRigs = (() => {
 				return this.loadPromise
 			}
 
-			const path = RBXAvatar.LocalAssets["res/previewer/characterModels.rbxm"]
+			const path = must(localAsset("res/previewer/characterModels.rbxm"), "rig models")
 
-			const promise = AssetCache.loadModel(true, path).then((model: any[] | null) => {
-				const r6 = model?.find((x: any) => x.Name === "R6")
-				const r15 = model?.find((x: any) => x.Name === "R15")
+			const promise = AssetCache.loadModel(true, path).then((model: readonly RBXInstance[] | null) => {
+				const r6 = model?.find((x) => textField(x, "Name") === "R6")
+				const r15 = model?.find((x) => textField(x, "Name") === "R15")
 
 				if (!r6 || !r15) {
 					throw new Error("Avatar rigs did not load")

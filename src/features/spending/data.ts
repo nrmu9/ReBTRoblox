@@ -1,5 +1,6 @@
 import type { StorageKey } from "@/platform/extensionStorage"
 import type { EarnKind } from "@/features/spending/earnData"
+import { must } from "@/util"
 
 // No browser APIs here, so it can be unit tested on its own.
 
@@ -58,13 +59,13 @@ const textOf = (value: unknown): string | undefined =>
 const SPENT_KINDS: ReadonlySet<SpendKind> = new Set(["Purchase", "TradeRobux"])
 
 export const parseTransaction = (raw: unknown, kind: SpendKind, userId: number): SpendRecord | null => {
-	if (!isRecord(raw) || !isRecord(raw.currency)) {
+	if (!isRecord(raw) || !isRecord(raw["currency"])) {
 		return null
 	}
 
-	const id = textOf(raw.purchaseToken) ?? textOf(raw.idHash)
-	const at = typeof raw.created === "string" ? Date.parse(raw.created) : Number.NaN
-	const amount = raw.currency.amount
+	const id = textOf(raw["purchaseToken"]) ?? textOf(raw["idHash"])
+	const at = typeof raw["created"] === "string" ? Date.parse(raw["created"]) : Number.NaN
+	const amount = raw["currency"]["amount"]
 
 	if (!id || !Number.isFinite(at) || typeof amount !== "number" || !Number.isFinite(amount)) {
 		return null
@@ -74,22 +75,22 @@ export const parseTransaction = (raw: unknown, kind: SpendKind, userId: number):
 		return null
 	}
 
-	const agent = isRecord(raw.agent) ? raw.agent : null
-	const details = isRecord(raw.details) ? raw.details : null
-	const place = details && isRecord(details.place) ? details.place : null
-	const creatorId = idOf(agent?.id)
-	const creatorType = agent?.type === "User" || agent?.type === "Group" ? agent.type : undefined
+	const agent = isRecord(raw["agent"]) ? raw["agent"] : null
+	const details = isRecord(raw["details"]) ? raw["details"] : null
+	const place = details && isRecord(details["place"]) ? details["place"] : null
+	const creatorId = idOf(agent?.["id"])
+	const creatorType = agent?.["type"] === "User" || agent?.["type"] === "Group" ? agent["type"] : undefined
 
 	const optional = {
-		itemId: idOf(details?.id),
-		itemName: textOf(details?.name),
-		itemType: textOf(details?.type),
+		itemId: idOf(details?.["id"]),
+		itemName: textOf(details?.["name"]),
+		itemType: textOf(details?.["type"]),
 		creatorId: creatorType && creatorId,
 		creatorType: creatorId && creatorType,
-		creatorName: creatorId && creatorType ? textOf(agent?.name) : undefined,
-		universeId: idOf(place?.universeId),
-		placeId: idOf(place?.placeId),
-		gameName: textOf(place?.name),
+		creatorName: creatorId && creatorType ? textOf(agent?.["name"]) : undefined,
+		universeId: idOf(place?.["universeId"]),
+		placeId: idOf(place?.["placeId"]),
+		gameName: textOf(place?.["name"]),
 	}
 
 	return {
@@ -120,7 +121,7 @@ export const monthKey = (at: number): string => {
 
 /** The local start and end of a month key, or of a year given as "2025". */
 export const periodRange = (period: string): { from: number; to: number } => {
-	const [year, month] = period.split("-").map(Number)
+	const [year = NaN, month] = period.split("-").map(Number)
 
 	if (month) {
 		return { from: new Date(year, month - 1, 1).getTime(), to: new Date(year, month, 1).getTime() }
@@ -162,7 +163,7 @@ export const byYear = (months: readonly MonthTotal[], lastYear: number): YearTot
 		return []
 	}
 
-	const first = Number(months[0].month.slice(0, 4))
+	const first = Number(must(months[0], "month").month.slice(0, 4))
 	const years: YearTotal[] = []
 
 	for (let year = first; year <= Math.max(first, lastYear); year++) {
@@ -275,7 +276,7 @@ export interface RobuxPrices {
 
 /** Reads premiumfeatures.roblox.com/v1/products. */
 export const parsePrices = (json: unknown): RobuxPrices | null => {
-	const products = isRecord(json) && Array.isArray(json.products) ? json.products : null
+	const products = isRecord(json) && Array.isArray(json["products"]) ? json["products"] : null
 
 	if (!products) {
 		return null
@@ -284,10 +285,11 @@ export const parsePrices = (json: unknown): RobuxPrices | null => {
 	const prices: RobuxPrices = { currency: "", packages: new Map(), premium: new Map() }
 
 	for (const product of products) {
-		const price = isRecord(product) && isRecord(product.price) ? product.price : null
-		const amount = price?.amount
-		const robux = isRecord(product) ? product.robuxAmount : null
-		const currency = price && isRecord(price.currency) ? textOf(price.currency.currencyCode) : undefined
+		const price = isRecord(product) && isRecord(product["price"]) ? product["price"] : null
+		const amount = price?.["amount"]
+		const robux = isRecord(product) ? product["robuxAmount"] : null
+		const currency =
+			price && isRecord(price["currency"]) ? textOf(price["currency"]["currencyCode"]) : undefined
 
 		if (typeof amount !== "number" || !(amount > 0) || typeof robux !== "number" || !(robux > 0)) {
 			continue
@@ -295,7 +297,7 @@ export const parsePrices = (json: unknown): RobuxPrices | null => {
 
 		prices.currency ||= currency ?? ""
 		const list =
-			isRecord(product) && product.premiumFeatureTypeName === "Subscription"
+			isRecord(product) && product["premiumFeatureTypeName"] === "Subscription"
 				? prices.premium
 				: prices.packages
 		list.set(robux, amount)

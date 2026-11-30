@@ -1,7 +1,7 @@
 import { deferredPromise } from "@/util/deferred"
 import { find } from "@/dom/query"
 import { loggedInUserPromise } from "@/runtime/user"
-import { delay, onceFn, ready } from "@/util"
+import { delay, must, onceFn, ready } from "@/util"
 import { loadOptionalFeature, type Feature } from "@/engine/loadFeature"
 import { SETTINGS } from "@/platform/settings"
 import { AssetCache } from "@/engine/AssetCache"
@@ -10,6 +10,8 @@ import { AssetType } from "@/engine/Constants"
 import type { ItemPreviewer } from "@/engine/Preview"
 import { RobloxApi } from "@/api/RobloxApi"
 import { on } from "@/dom/events"
+import type { RBXInstance } from "@/engine/Parser/ModelParser"
+import { readAvatarOutfit, readBundleDetails, type AvatarOutfit } from "@/features/assetTools/bundle"
 
 /** Roblox refuses every asset to anyone signed out, so for them it never loads. */
 export const loadPreviewer = async (): Promise<Feature<"previewer">> => {
@@ -21,6 +23,16 @@ export const loadPreviewer = async (): Promise<Feature<"previewer">> => {
 }
 
 const BUNDLE_RETRY_WAIT = 1500
+
+type AssetMeta = Parameters<ItemPreviewer["addAssetPreview"]>[2]
+
+type AnimCategory = "run" | "walk" | "swim" | "swimidle" | "jump" | "fall" | "climb"
+type DefaultAnims = Record<AnimCategory, number[]> & { idle: [number, ...number[]] }
+
+const animationIdOf = (animation: RBXInstance) => {
+	const url = animation["AnimationId"]
+	return typeof url === "string" ? AssetCache.getAssetIdFromUrl(url) : null
+}
 
 export const initPreview = async (assetId: number, assetTypeId: number | null, isBundle: boolean) => {
 	if (!SETTINGS.get("itemdetails.itemPreviewer") || (await loggedInUserPromise) <= 0) {
@@ -37,15 +49,15 @@ export const initPreview = async (assetId: number, assetTypeId: number | null, i
 	const previewerMode = SETTINGS.get("itemdetails.itemPreviewerMode")
 	let autoLoading = false
 
-	const assetPromises: any[] = []
-	let currentOutfitId: any
-	let playedAnimation: any
-	let bundleType: string | undefined
-	let preview: any
+	const assetPromises: Promise<unknown>[] = []
+	let currentOutfitId: number | undefined
+	let playedAnimation = false
+	let bundleType: string | null | undefined
+	let preview: ItemPreviewer | null = null
 
 	let previewPromise = deferredPromise<ItemPreviewer | null>()
 
-	const setOutfit = (outfitId: any) => {
+	const setOutfit = (outfitId: number | undefined) => {
 		if (!preview) {
 			currentOutfitId = outfitId
 			return
@@ -60,7 +72,8 @@ export const initPreview = async (assetId: number, assetTypeId: number | null, i
 
 	const loadPreview = onceFn(async () => {
 		const { ItemPreviewer } = await loadOptionalFeature("previewer")
-		preview = new ItemPreviewer()
+		const created = new ItemPreviewer()
+		preview = created
 
 		if (currentOutfitId) {
 			setOutfit(currentOutfitId)
@@ -82,7 +95,7 @@ export const initPreview = async (assetId: number, assetTypeId: number | null, i
 			(assetTypeId === null || !disabledTypes.includes(assetTypeId)) &&
 			bundleType !== "AvatarAnimations"
 		) {
-			const defaultAnimsR15 = {
+			const defaultAnimsR15: DefaultAnims = {
 				run: [913376220],
 				walk: [913402848],
 				swim: [913384386],
@@ -93,7 +106,7 @@ export const initPreview = async (assetId: number, assetTypeId: number | null, i
 				climb: [507765644],
 			}
 
-			const defaultAnimsR6 = {
+			const defaultAnimsR6: DefaultAnims = {
 				run: [180426354],
 				walk: [],
 				swim: [],
@@ -105,30 +118,36 @@ export const initPreview = async (assetId: number, assetTypeId: number | null, i
 			}
 
 			const applyAnimation = () => {
-				const anims = preview.playerType === "R6" ? defaultAnimsR6 : defaultAnimsR15
+				const anims = created.playerType === "R6" ? defaultAnimsR6 : defaultAnimsR15
 
-				for (const [category, assetIds] of Object.entries(anims) as [string, any][]) {
-					preview.removeBundleAnimations(category)
+				for (const [category, assetIds] of Object.entries(anims)) {
+					created.removeBundleAnimations(category)
 
 					for (const assetId of assetIds) {
-						preview.addBundleAnimation(assetId, category, "")
+						created.addBundleAnimation(assetId, category, "")
 					}
 				}
 
-				preview.playAnimation(anims.idle[0])
-				preview.canStopAnimationIfAutoSkin = true
+				created.playAnimation(anims.idle[0])
+				created.canStopAnimationIfAutoSkin = true
 			}
 
-			preview.on("playerTypeChanged", applyAnimation)
+			created.on("playerTypeChanged", applyAnimation)
 			applyAnimation()
 		}
 
-		previewPromise.$resolve(preview)
+		previewPromise.$resolve(created)
+		return created
 	})
 
-	const addAsset = async (assetId: number, assetTypeId: number | null, assetName: string, meta: any) => {
+	const addAsset = async (
+		assetId: number,
+		assetTypeId: number | null,
+		assetName: string,
+		meta: AssetMeta,
+	) => {
 		if (assetTypeId !== null && AnimationPreviewAssetTypeIds.includes(assetTypeId)) {
-			await loadPreview()
+			const preview = await loadPreview()
 			preview.setVisible(true)
 			preview.previewsAnimations = true
 
@@ -148,9 +167,16 @@ export const initPreview = async (assetId: number, assetTypeId: number | null, i
 				}
 			} else if (assetTypeId === 61) {
 				// Emote asset, contains an Animation
-				const model = await AssetCache.loadModel(assetId)
-				const animation = model.find((x: any) => x.ClassName === "Animation")
-				const animationId = AssetCache.getAssetIdFromUrl(animation.AnimationId)
+				const model = must(await AssetCache.loadModel(assetId), "emote model")
+				const animation = must(
+					model.find((x) => x.ClassName === "Animation"),
+					"emote animation",
+				)
+				const animationId = animationIdOf(animation)
+
+				if (animationId === null) {
+					return
+				}
 
 				preview.addAnimation(animationId, assetName)
 
@@ -161,8 +187,11 @@ export const initPreview = async (assetId: number, assetTypeId: number | null, i
 				}
 			} else {
 				// Avatar animation
-				const model = await AssetCache.loadModel(assetId)
-				const folder = model.find((x: any) => x.Name === "R15Anim")
+				const model = must(await AssetCache.loadModel(assetId), "animation model")
+				const folder = must(
+					model.find((x) => x.Name === "R15Anim"),
+					"R15Anim folder",
+				)
 
 				for (const value of folder.Children) {
 					if (value.ClassName !== "StringValue") {
@@ -176,7 +205,11 @@ export const initPreview = async (assetId: number, assetTypeId: number | null, i
 							continue
 						}
 
-						const animationId = AssetCache.getAssetIdFromUrl(animation.AnimationId)
+						const animationId = animationIdOf(animation)
+
+						if (animationId === null) {
+							continue
+						}
 
 						preview.addBundleAnimation(animationId, value.Name, assetName)
 
@@ -189,7 +222,7 @@ export const initPreview = async (assetId: number, assetTypeId: number | null, i
 				}
 			}
 		} else if (assetTypeId !== null && WearableAssetTypeIds.includes(assetTypeId)) {
-			await loadPreview()
+			const preview = await loadPreview()
 
 			const asset = preview.addAssetPreview(assetId, assetTypeId, meta)
 			if (!asset) {
@@ -213,11 +246,12 @@ export const initPreview = async (assetId: number, assetTypeId: number | null, i
 
 	if (isBundle) {
 		assetPromises.push(
-			RobloxApi.catalog.getBundleDetails(assetId).then(async (details: any) => {
+			RobloxApi.catalog.getBundleDetails(assetId).then((json) => {
+				const details = must(readBundleDetails(json), "bundle details")
 				bundleType = details.bundleType
 
-				const outfitPromise = new Promise((resolve) => {
-					const promises: any[] = []
+				const outfitPromise = new Promise<AvatarOutfit | null>((resolve) => {
+					const promises: Promise<void>[] = []
 
 					for (const item of details.items) {
 						if (item.type === "UserOutfit") {
@@ -230,8 +264,10 @@ export const initPreview = async (assetId: number, assetTypeId: number | null, i
 										),
 									)
 									.then((details) => {
-										if (details?.outfitType === "Avatar") {
-											resolve(details)
+										const outfit = readAvatarOutfit(details)
+
+										if (outfit) {
+											resolve(outfit)
 										}
 									}),
 							)
@@ -239,13 +275,13 @@ export const initPreview = async (assetId: number, assetTypeId: number | null, i
 					}
 
 					// Settled, not all: one failed lookup left every bundle item waiting forever.
-					Promise.allSettled(promises).then(() => resolve(null))
+					void Promise.allSettled(promises).then(() => resolve(null))
 				})
 
-				const bundlePromises: any[] = []
+				const bundlePromises: Promise<unknown>[] = []
 
 				bundlePromises.push(
-					outfitPromise.then((outfit: any) => {
+					outfitPromise.then((outfit) => {
 						if (outfit) {
 							setOutfit(outfit.id)
 						}
@@ -259,13 +295,13 @@ export const initPreview = async (assetId: number, assetTypeId: number | null, i
 								.catch(() =>
 									delay(BUNDLE_RETRY_WAIT).then(() => AssetCache.resolveAsset(item.id)),
 								)
-								.then(async (assetRequest: any) => {
+								.then(async (assetRequest) => {
 									const outfit = await outfitPromise
 									return addAsset(
 										item.id,
-										assetRequest.assetTypeId,
+										assetRequest.assetTypeId ?? null,
 										item.name,
-										(outfit as any)?.assets.find((x: any) => x.id === item.id)?.meta,
+										outfit?.assets.find((x) => x.id === item.id)?.meta,
 									)
 								}),
 						)
@@ -280,16 +316,16 @@ export const initPreview = async (assetId: number, assetTypeId: number | null, i
 			addAsset(
 				assetId,
 				assetTypeId,
-				find<HTMLElement>(document, "#item-container")?.dataset.itemName || "Asset",
+				find<HTMLElement>(document, "#item-container")?.dataset["itemName"] || "Asset",
 				undefined,
 			),
 		)
 	}
 
-	Promise.all(assetPromises)
+	void Promise.all(assetPromises)
 		.then(async () => {
 			if (!preview) {
-				return null
+				return
 			}
 
 			await preview.waitForAppearance()

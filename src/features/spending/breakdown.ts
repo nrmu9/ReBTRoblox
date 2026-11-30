@@ -5,7 +5,7 @@ import { btrLocalStorage } from "@/platform/localStorage"
 import { api, orNull } from "@/api"
 import { thumbnails as thumbs, type ThumbType } from "@/api/cache"
 import type { ThumbnailSize } from "@/api/endpoints/thumbnails"
-import { delay, formatNumber } from "@/util"
+import { delay, formatNumber, must } from "@/util"
 import {
 	byYear,
 	itemTypeLabel,
@@ -311,12 +311,12 @@ const sectionMarkup = (sides: readonly Side[]) => {
 				const tab = html`<button type="button" role="tab" class="btr-spending-title btr-spending-tab">
 					${titles[side]}
 				</button>`
-				tab.dataset.side = side
+				tab.dataset["side"] = side
 				return tab
 			}),
 		)
 	} else {
-		tabs.append(html`<h2 class="btr-spending-title">${titles[sides[0]]}</h2>`)
+		tabs.append(html`<h2 class="btr-spending-title">${titles[must(sides[0], "side")]}</h2>`)
 	}
 
 	return root
@@ -342,7 +342,7 @@ const bar = (
 		<span class="btr-spending-bar-label">${label}</span>
 	</button>`
 
-	item.dataset.period = period
+	item.dataset["period"] = period
 	item.classList.toggle("btr-selected", selected === period)
 	item.classList.toggle("btr-dimmed", !!selected && selected !== period)
 	req<HTMLElement>(item, ".btr-spending-bar-fill").style.height = `${max ? (total.robux / max) * 100 : 0}%`
@@ -351,15 +351,16 @@ const bar = (
 
 const renderChart = (root: HTMLElement, state: State) => {
 	const lastYear = new Date().getFullYear()
-	const firstYear = state.months.length ? Number(state.months[0].month.slice(0, 4)) : lastYear
+	const firstMonth = state.months[0]
+	const firstYear = firstMonth ? Number(firstMonth.month.slice(0, 4)) : lastYear
 	const chart = req(root, ".btr-spending-chart")
 
 	for (const button of findAll<HTMLElement>(root, ".btr-spending-mode")) {
-		button.setAttribute("aria-pressed", String(button.dataset.mode === state.mode))
+		button.setAttribute("aria-pressed", String(button.dataset["mode"] === state.mode))
 	}
 
 	for (const tab of findAll<HTMLElement>(root, ".btr-spending-tab")) {
-		tab.setAttribute("aria-selected", String(tab.dataset.side === state.side))
+		tab.setAttribute("aria-selected", String(tab.dataset["side"] === state.side))
 	}
 
 	const years = req<HTMLElement>(root, ".btr-spending-years")
@@ -376,7 +377,7 @@ const renderChart = (root: HTMLElement, state: State) => {
 				bar(
 					state,
 					entry.month,
-					formatPeriod(entry.month, true).split(" ")[0],
+					formatPeriod(entry.month, true).split(" ")[0] ?? "",
 					entry,
 					max,
 					state.selected,
@@ -393,7 +394,7 @@ const renderChart = (root: HTMLElement, state: State) => {
 		)
 	}
 
-	chart.dataset.mode = state.mode
+	chart.dataset["mode"] = state.mode
 }
 
 const listTable = (state: State, title: string, entries: GroupTotal[], list: ListKind) => {
@@ -446,7 +447,7 @@ const listTable = (state: State, title: string, entries: GroupTotal[], list: Lis
 
 			const image = req<HTMLImageElement>(row, ".btr-spending-icon img")
 			const kind = thumbnailOf(entry, list)
-			image.parentElement!.classList.toggle("btr-round", kind === "User")
+			must(image.parentElement, "image holder").classList.toggle("btr-round", kind === "User")
 
 			if (kind) {
 				const forKind = images.get(kind) ?? new Map<number, HTMLImageElement>()
@@ -535,7 +536,7 @@ export const initSpendingBreakdown = (userId: number, sides: readonly Side[], si
 	const remembered = btrLocalStorage.getItem<Side>(SIDE_KEY)
 	const state: State = {
 		userId,
-		side: remembered && sides.includes(remembered) ? remembered : sides[0],
+		side: remembered && sides.includes(remembered) ? remembered : must(sides[0], "side"),
 		mode: "month",
 		year: new Date().getFullYear(),
 		selected: null,
@@ -562,7 +563,7 @@ export const initSpendingBreakdown = (userId: number, sides: readonly Side[], si
 		req<HTMLElement>(root, ".btr-spending-clear").hidden = !state.selected
 
 		const holder = req<HTMLElement>(root, ".btr-spending-lists")
-		holder.dataset.count = String(lists.tables.length)
+		holder.dataset["count"] = String(lists.tables.length)
 		holder.replaceChildren(
 			...lists.tables.map(([title, entries, list]) => listTable(state, title, entries, list)),
 		)
@@ -644,21 +645,21 @@ export const initSpendingBreakdown = (userId: number, sides: readonly Side[], si
 		holder.append(root)
 
 		on(root, "click", ".btr-spending-tab", (ev: Event) => {
-			switchTo((ev.currentTarget as HTMLElement).dataset.side as Side)
+			switchTo((ev.currentTarget as HTMLElement).dataset["side"] as Side)
 		})
 		on(root, "click", ".btr-spending-mode", (ev: Event) => {
-			const mode = (ev.currentTarget as HTMLElement).dataset.mode as Mode
+			const mode = (ev.currentTarget as HTMLElement).dataset["mode"] as Mode
 			if (mode !== state.mode) {
 				state.mode = mode
-				renderChart(root!, state)
+				renderChart(must(root, "breakdown"), state)
 			}
 		})
 		on(root, "click", ".btr-spending-step", (ev: Event) => {
-			state.year += Number((ev.currentTarget as HTMLElement).dataset.step)
-			renderChart(root!, state)
+			state.year += Number((ev.currentTarget as HTMLElement).dataset["step"])
+			renderChart(must(root, "breakdown"), state)
 		})
 		on(root, "click", ".btr-spending-bar", (ev: Event) => {
-			select((ev.currentTarget as HTMLElement).dataset.period ?? null)
+			select((ev.currentTarget as HTMLElement).dataset["period"] ?? null)
 		})
 		on(root, "click", ".btr-spending-clear", () => select(null))
 

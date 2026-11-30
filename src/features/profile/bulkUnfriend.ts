@@ -12,7 +12,7 @@ import { alertButton, checkMark, chip, countText, setChecked, setLabel } from "@
 import { setChipPressed } from "@/ui/chip"
 import { getFriendInsights, getHeadshots } from "@/features/profile/social"
 import { on } from "@/dom/events"
-import { req } from "@/dom/query"
+import { findAll, req } from "@/dom/query"
 
 // Roblox has no stated limit for unfriending; this keeps a long list from looking like a burst.
 const UNFRIEND_GAP = 800
@@ -84,7 +84,7 @@ export const initBulkUnfriend = (me: number, signal: AbortSignal): void => {
 	const picks = req(bar, ".btr-bulk-picks")
 	const note = req(bar, ".btr-bulk-note")
 
-	const cards = () => [...document.querySelectorAll<HTMLElement>("#friends-web-app li.avatar-card")]
+	const cards = () => findAll<HTMLElement>(document, "#friends-web-app li.avatar-card")
 	const nameOf = (card: Element) => card.querySelector(".avatar-name")?.textContent?.trim() ?? ""
 
 	const refresh = () => {

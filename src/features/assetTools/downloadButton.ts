@@ -3,7 +3,7 @@ import { IS_DEV_MODE } from "@/platform/env"
 import { html } from "@/dom/html"
 import { injectScript } from "@/platform/messaging"
 import { req, find } from "@/dom/query"
-import { formatFileName } from "@/util"
+import { formatFileName, must } from "@/util"
 import { canDownloadAsset } from "@/features/assetTools/canDownload"
 import { SETTINGS } from "@/platform/settings"
 import { AssetCache } from "@/engine/AssetCache"
@@ -11,14 +11,14 @@ import { AccessoryAssetTypeIds, getAssetFileType, InvalidDownloadableAssetTypeId
 import { AssetType } from "@/engine/Constants"
 import { on } from "@/dom/events"
 
-export const initDownloadButton = async (assetId: any, assetTypeId: any, isBundle?: any) => {
+export const initDownloadButton = async (assetId: number, assetTypeId: number | null, isBundle?: boolean) => {
 	if (isBundle) {
 		return
 	}
 
 	if (
 		!SETTINGS.get("itemdetails.downloadButton") ||
-		InvalidDownloadableAssetTypeIds.includes(assetTypeId)
+		(assetTypeId !== null && InvalidDownloadableAssetTypeIds.includes(assetTypeId))
 	) {
 		return
 	}
@@ -50,9 +50,8 @@ export const initDownloadButton = async (assetId: any, assetTypeId: any, isBundl
 		)
 	}
 
-	const download = (data: any, fileType?: any, suffix?: string) => {
+	const download = (data: BlobPart, extension: string, suffix?: string) => {
 		const name = formatFileName(getItemName(), assetId.toString())
-		const extension = fileType || getAssetFileType(assetTypeId, data)
 		const fileName = `${name}${suffix ? `_${suffix}` : ""}.${extension}`
 
 		const blobUrl = URL.createObjectURL(new Blob([data], { type: "binary/octet-stream" }))
@@ -75,11 +74,12 @@ export const initDownloadButton = async (assetId: any, assetTypeId: any, isBundl
 		const suffix = (target as HTMLElement).getAttribute("suffix") ?? undefined
 
 		if (format === "obj") {
-			AssetCache.loadMesh(assetId, (mesh: any) => {
+			AssetCache.loadMesh(assetId, (loaded) => {
 				downloadButton.classList.remove("disabled")
 				downloadButton.classList.remove("loading")
 
-				const lines: any[] = []
+				const mesh = must(loaded, "mesh")
+				const lines: string[] = []
 
 				lines.push("o Mesh")
 
@@ -102,12 +102,12 @@ export const initDownloadButton = async (assetId: any, assetTypeId: any, isBundl
 				lines.push("")
 
 				// only use the first lod
-				const faces = mesh.faces.subarray(mesh.lods[0] * 3, mesh.lods[1] * 3)
+				const faces = mesh.faces.subarray((mesh.lods[0] ?? 0) * 3, (mesh.lods[1] ?? 0) * 3)
 
 				for (let i = 0, len = faces.length; i < len; i += 3) {
-					const a = faces[i] + 1
-					const b = faces[i + 1] + 1
-					const c = faces[i + 2] + 1
+					const a = (faces[i] ?? 0) + 1
+					const b = (faces[i + 1] ?? 0) + 1
+					const c = (faces[i + 2] ?? 0) + 1
 					lines.push(`f ${a}/${a}/${a} ${b}/${b}/${b} ${c}/${c}/${c}`)
 				}
 
@@ -126,7 +126,8 @@ export const initDownloadButton = async (assetId: any, assetTypeId: any, isBundl
 						return
 					}
 
-					download(buffer, undefined, suffix)
+					// No case matches 0, the same as an unknown type.
+					download(buffer, getAssetFileType(assetTypeId ?? 0, buffer), suffix)
 				},
 			)
 		}
@@ -154,7 +155,7 @@ export const initDownloadButton = async (assetId: any, assetTypeId: any, isBundl
 			)
 
 			on(btnCont, "click", ".btr-log-mesh", () => {
-				AssetCache.loadMesh(assetId, (mesh: any) => {
+				AssetCache.loadMesh(assetId, (mesh) => {
 					console.log(mesh)
 				})
 			})
@@ -175,8 +176,8 @@ export const initDownloadButton = async (assetId: any, assetTypeId: any, isBundl
 		downloadButton.after(popoverTemplate)
 		on(btnCont, "click", ".btr-download", doNamedDownload)
 	} else if (assetTypeId === AssetType.Head || assetTypeId === AssetType.DynamicHead) {
-		downloadButton.dataset.toggle = "popover"
-		downloadButton.dataset.bind = "popover-btr-download"
+		downloadButton.dataset["toggle"] = "popover"
+		downloadButton.dataset["bind"] = "popover-btr-download"
 
 		const popoverTemplate = html` <div class="rbx-popover-content" data-toggle="popover-btr-download">
 			<ul class="dropdown-menu" role="menu">
@@ -193,10 +194,10 @@ export const initDownloadButton = async (assetId: any, assetTypeId: any, isBundl
 
 		downloadButton.after(popoverTemplate)
 		on(btnCont, "click", ".btr-download", doNamedDownload)
-	} else if (AccessoryAssetTypeIds.includes(assetTypeId)) {
+	} else if (assetTypeId !== null && AccessoryAssetTypeIds.includes(assetTypeId)) {
 		if (assetTypeId <= AssetType.WaistAccessory) {
-			downloadButton.dataset.toggle = "popover"
-			downloadButton.dataset.bind = "popover-btr-download"
+			downloadButton.dataset["toggle"] = "popover"
+			downloadButton.dataset["bind"] = "popover-btr-download"
 
 			const popoverTemplate = html` <div class="rbx-popover-content" data-toggle="popover-btr-download">
 				<ul class="dropdown-menu" role="menu">
@@ -227,7 +228,7 @@ export const initDownloadButton = async (assetId: any, assetTypeId: any, isBundl
 		on(downloadButton, "click", doNamedDownload)
 	}
 
-	if (downloadButton.dataset.toggle) {
+	if (downloadButton.dataset["toggle"]) {
 		setTimeout(() => {
 			injectScript.call("setupPopovers")
 		}, 0)

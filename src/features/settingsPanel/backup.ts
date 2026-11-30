@@ -1,9 +1,10 @@
 import { exportBackup, importBackup, readBackup, type Backup } from "@/features/activity/data"
 import { html } from "@/dom/html"
-import type { SettingsModalState } from "@/features/settingsPanel/state"
+import type { OpenSettingsModal } from "@/features/settingsPanel/state"
 import { req } from "@/dom/query"
 import { on } from "@/dom/events"
 import { dateFormat } from "@/util/date"
+import { must } from "@/util"
 
 const count = (value: number) => value.toLocaleString("en-US")
 
@@ -159,8 +160,8 @@ export const resetAllCard = () =>
 		</div>
 	</div>`
 
-export const setupBackup = (modal: SettingsModalState) => {
-	const page: HTMLElement = modal.contentDivs.backup
+export const setupBackup = (modal: OpenSettingsModal) => {
+	const page = must(modal.contentDivs["backup"], "backup page")
 	const text = req(page, ".btr-backup-export-text")
 	const defaultText = text.textContent
 
@@ -183,6 +184,6 @@ export const setupBackup = (modal: SettingsModalState) => {
 		cancel: req<HTMLButtonElement>(page, ".btr-backup-import-cancel"),
 		input: req<HTMLInputElement>(page, ".btr-backup-import-file"),
 		full: true,
-		onDone: () => modal.refreshActivity?.(),
+		onDone: () => modal["refreshActivity"]?.(),
 	})
 }

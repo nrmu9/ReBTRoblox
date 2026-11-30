@@ -23,13 +23,7 @@ export interface ShownAmount {
 
 /** The price a dialog charges is the last amount it shows that isn't crossed out. */
 export const pickPrice = (amounts: readonly ShownAmount[]): number | null => {
-	for (let index = amounts.length - 1; index >= 0; index--) {
-		if (!amounts[index].struck) {
-			return amounts[index].robux
-		}
-	}
-
-	return null
+	return amounts.findLast((amount) => !amount.struck)?.robux ?? null
 }
 
 export const formatRobux = (robux: number): string =>

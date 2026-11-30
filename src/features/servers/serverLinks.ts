@@ -46,7 +46,7 @@ export const serverLinksFeature = defineFeature({
 		const placeId = routePlaceId(ctx)
 
 		ctx.watch<HTMLElement>("[data-btr-instance-id]", (join) => {
-			const jobId = join.dataset.btrInstanceId
+			const jobId = join.dataset["btrInstanceId"]
 
 			if (
 				jobId &&

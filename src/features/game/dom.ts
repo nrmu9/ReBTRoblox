@@ -27,6 +27,6 @@ export const gameMeta = (ctx: FeatureContext): Promise<HTMLElement | null> =>
 
 /** The universe id from the meta element, or null once the page goes away. */
 export const gameUniverseId = async (ctx: FeatureContext): Promise<number | null> => {
-	const universeId = Number((await gameMeta(ctx))?.dataset.universeId)
+	const universeId = Number((await gameMeta(ctx))?.dataset["universeId"])
 	return isId(universeId) ? universeId : null
 }

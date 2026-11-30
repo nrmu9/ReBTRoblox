@@ -39,17 +39,17 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 
 /** Only what Roblox's own dialog treats as done; a delayed grant still reloads. */
 export const isPurchaseSuccess = (json: unknown): boolean => {
-	if (!isRecord(json) || json.purchased !== true || json.pending === true) {
+	if (!isRecord(json) || json["purchased"] !== true || json["pending"] === true) {
 		return false
 	}
 
-	const status = json.statusCode ?? json.status
+	const status = json["statusCode"] ?? json["status"]
 
 	if (typeof status === "number" && status >= 400) {
 		return false
 	}
 
-	return json.failureReason === undefined && json.FailureReason === undefined
+	return json["failureReason"] === undefined && json["FailureReason"] === undefined
 }
 
 export const expectedPriceOf = (body: unknown): number | null => {
@@ -63,6 +63,6 @@ export const expectedPriceOf = (body: unknown): number | null => {
 		}
 	}
 
-	const price = isRecord(parsed) ? parsed.expectedPrice : null
+	const price = isRecord(parsed) ? parsed["expectedPrice"] : null
 	return Number.isSafeInteger(price) && (price as number) >= 0 ? (price as number) : null
 }

@@ -10,7 +10,8 @@ export const RATE_LIMITS_KEY = "rateLimits" satisfies StorageKey
 export type RateLimits = Record<string, number>
 
 // For a 429 that gives no wait, longer each time in a row.
-const FALLBACK = [10e3, 30e3, 60e3, 120e3]
+const LONGEST_FALLBACK = 120e3
+const FALLBACK = [10e3, 30e3, 60e3, LONGEST_FALLBACK]
 const LONGEST = 5 * 60e3
 // A GET turned away is retried once if the wait is this short.
 const RETRY_WITHIN = 30e3
@@ -45,7 +46,7 @@ export const retryDelay = (
 		return clamp(reset * 1000)
 	}
 
-	return FALLBACK[Math.min(inARow, FALLBACK.length - 1)]
+	return FALLBACK[Math.min(inARow, FALLBACK.length - 1)] ?? LONGEST_FALLBACK
 }
 
 let limits: RateLimits = {}

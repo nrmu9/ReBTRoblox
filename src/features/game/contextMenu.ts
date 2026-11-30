@@ -20,10 +20,10 @@ export const gameContextMenuFeature = defineFeature({
 			"#game-instances",
 			(games) =>
 				onMouseEnter(games, ".game-server-join-btn", (btn: HTMLElement) => {
-					const instanceId = btn.dataset.btrInstanceId
+					const instanceId = btn.dataset["btrInstanceId"]
 
 					if (instanceId) {
-						ContextMenu.setCustomContextMenu(btn, { instanceId })
+						ContextMenu?.setCustomContextMenu(btn, { instanceId })
 					}
 				}),
 			{ root: page, once: true },
@@ -32,10 +32,10 @@ export const gameContextMenuFeature = defineFeature({
 		const meta = await gameMeta(ctx)
 
 		if (meta) {
-			ContextMenu.setCustomContextMenu(document.documentElement, {
+			ContextMenu?.setCustomContextMenu(document.documentElement, {
 				copyParent: true,
-				placeLink: meta.dataset.placeId,
-				universeLink: meta.dataset.universeId,
+				placeLink: meta.dataset["placeId"],
+				universeLink: meta.dataset["universeId"],
 			})
 		}
 	},

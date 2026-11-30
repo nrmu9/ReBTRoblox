@@ -180,44 +180,44 @@ const TARGET_USER = 1
 
 /** The agent is who paid: the buyer of a sale, or the community paying out. */
 export const parseEarning = (raw: unknown, kind: EarnKind, userId: number): SpendRecord | null => {
-	if (!isRecord(raw) || !isRecord(raw.currency)) {
+	if (!isRecord(raw) || !isRecord(raw["currency"])) {
 		return null
 	}
 
-	const id = textOf(raw.purchaseToken) ?? textOf(raw.idHash)
-	const at = typeof raw.created === "string" ? Date.parse(raw.created) : Number.NaN
-	const amount = raw.currency.amount
+	const id = textOf(raw["purchaseToken"]) ?? textOf(raw["idHash"])
+	const at = typeof raw["created"] === "string" ? Date.parse(raw["created"]) : Number.NaN
+	const amount = raw["currency"]["amount"]
 
 	if (!id || !Number.isFinite(at) || typeof amount !== "number" || !(amount > 0)) {
 		return null
 	}
 
-	const agent = isRecord(raw.agent) ? raw.agent : null
-	const details = isRecord(raw.details) ? raw.details : null
-	const place = details && isRecord(details.place) ? details.place : null
+	const agent = isRecord(raw["agent"]) ? raw["agent"] : null
+	const details = isRecord(raw["details"]) ? raw["details"] : null
+	const place = details && isRecord(details["place"]) ? details["place"] : null
 
 	// A transfer's agent is Roblox itself; the sender is in its details.
 	const transfer = kind === "CurrencyTransfer" && details
-	const creatorId = transfer ? idOf(details.senderTargetId) : idOf(agent?.id)
+	const creatorId = transfer ? idOf(details["senderTargetId"]) : idOf(agent?.["id"])
 	const creatorType = transfer
-		? details.senderTargetType === TARGET_USER
+		? details["senderTargetType"] === TARGET_USER
 			? "User"
 			: "Group"
-		: agent?.type === "User" || agent?.type === "Group"
-			? agent.type
+		: agent?.["type"] === "User" || agent?.["type"] === "Group"
+			? agent["type"]
 			: undefined
-	const creatorName = transfer ? textOf(details.counterPartyName) : textOf(agent?.name)
+	const creatorName = transfer ? textOf(details["counterPartyName"]) : textOf(agent?.["name"])
 
 	const optional = {
-		itemId: transfer ? undefined : idOf(details?.id),
-		itemName: transfer ? undefined : textOf(details?.name),
-		itemType: transfer ? undefined : textOf(details?.type),
+		itemId: transfer ? undefined : idOf(details?.["id"]),
+		itemName: transfer ? undefined : textOf(details?.["name"]),
+		itemType: transfer ? undefined : textOf(details?.["type"]),
 		creatorId: creatorType && creatorId,
 		creatorType: creatorId && creatorType,
 		creatorName: creatorId && creatorType ? creatorName : undefined,
-		universeId: idOf(place?.universeId),
-		placeId: idOf(place?.placeId),
-		gameName: textOf(place?.name),
+		universeId: idOf(place?.["universeId"]),
+		placeId: idOf(place?.["placeId"]),
+		gameName: textOf(place?.["name"]),
 	}
 
 	return {
@@ -375,7 +375,7 @@ export const readPendingPage = (data: readonly unknown[], kind: EarnKind, readAt
 		const record = parseEarning(raw, kind, 0)
 
 		if (record) {
-			const pending = isRecord(raw) && raw.isPending === true
+			const pending = isRecord(raw) && raw["isPending"] === true
 			page.seen.push({ age: readAt - record.at, pending })
 
 			if (pending) {

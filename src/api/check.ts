@@ -45,7 +45,7 @@ export const recordWith = <K extends string>(
 
 /** A count answer: `{ count: n }`. */
 export const readCount = (json: unknown): number | null =>
-	isRecord(json) && Number.isSafeInteger(json.count) ? (json.count as number) : null
+	isRecord(json) && Number.isSafeInteger(json["count"]) ? (json["count"] as number) : null
 
 /** Cursor pages: the items and the next cursor ("" at the end). */
 export interface Page<T> {
@@ -62,4 +62,20 @@ export const readPage = <T>(
 	return list && isRecord(json) ? { items: list, next: str(json[next]) ?? "" } : null
 }
 
-export const readIdItem = (item: unknown): number | null => (isRecord(item) && isId(item.id) ? item.id : null)
+export const readIdItem = (item: unknown): number | null =>
+	isRecord(item) && isId(item["id"]) ? item["id"] : null
+
+/** json.a.b.c, or undefined as soon as a step isn't an object: what `json?.a?.b?.c` read from `any`. */
+export const field = (json: unknown, ...path: string[]): unknown => {
+	let value = json
+
+	for (const key of path) {
+		if (!isRecord(value)) {
+			return undefined
+		}
+
+		value = value[key]
+	}
+
+	return value
+}

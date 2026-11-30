@@ -154,9 +154,9 @@ const carousel = (container: HTMLElement, images: string[], name: string) => {
 
 	let current = 0
 	const show = (step: number) => {
-		slides[current].classList.remove("carousel-item-active")
+		slides[current]?.classList.remove("carousel-item-active")
 		current = (current + step + slides.length) % slides.length
-		slides[current].classList.add("carousel-item-active")
+		slides[current]?.classList.add("carousel-item-active")
 	}
 
 	const controls = html`<div class="carousel-controls-container">
@@ -393,7 +393,7 @@ const buildPage = ({ place, game, creator, playability, votes, maturity }: PageD
 		</div>
 	</div>`
 
-	page.dataset.placeId = String(place.placeId)
+	page.dataset["placeId"] = String(place.placeId)
 
 	if (creator) {
 		const byline = req(page, ".game-creator")
@@ -473,7 +473,7 @@ const renderPrivateGame = async (placeId: number, signal: AbortSignal) => {
 		getVotes(universeId),
 		getMaturity(universeId),
 		// A private place's game address still gets a game page, with every game stylesheet.
-		applyPageStyles("game", async () => `/games/${placeId}`),
+		applyPageStyles("game", () => Promise.resolve(`/games/${placeId}`)),
 	])
 
 	const creator = game?.creator ?? (await creatorFromPlace(place))

@@ -36,7 +36,9 @@ const ANIMATION_PREFIX = "btr-hook-"
 const registrations = new Map<string, Registration>()
 
 // Dev only: dev/health.js reads these to find watchers that stopped matching.
-const health: Record<string, number> | null = __DEV__ ? ((globalThis as any).__btrHealth ??= {}) : null
+const health: Record<string, number> | null = __DEV__
+	? ((globalThis as { __btrHealth?: Record<string, number> }).__btrHealth ??= {})
+	: null
 
 let sheet: CSSStyleSheet | null = null
 let nextId = 0
@@ -81,7 +83,8 @@ const deliver = (registration: Registration, element: Element): void => {
 	registration.seen.add(element)
 
 	if (health) {
-		health[`watch ${registration.selector}`]++
+		const key = `watch ${registration.selector}`
+		health[key] = (health[key] ?? 0) + 1
 	}
 
 	if (registration.once) {
@@ -98,7 +101,12 @@ const deliver = (registration: Registration, element: Element): void => {
 // Indexed, not for...of: Firefox content scripts see DOM lists through Xrays.
 const deliverAll = (registration: Registration, found: ArrayLike<Element>): void => {
 	for (let index = 0; index < found.length; index++) {
-		deliver(registration, found[index])
+		const element = found[index]
+
+		if (element) {
+			deliver(registration, element)
+		}
+
 		if (registration.disposed) {
 			return
 		}
@@ -162,11 +170,13 @@ const handleRecords = (
 	const added: Element[] = []
 
 	for (let at = 0; at < records.length; at++) {
-		const nodes = records[at].addedNodes
+		const nodes = records[at]?.addedNodes ?? []
 
 		for (let index = 0; index < nodes.length; index++) {
-			if (nodes[index].nodeType === Node.ELEMENT_NODE) {
-				added.push(nodes[index] as Element)
+			const node = nodes[index]
+
+			if (node?.nodeType === Node.ELEMENT_NODE) {
+				added.push(node as Element)
 			}
 		}
 	}
@@ -229,7 +239,7 @@ const ensureSheet = (): CSSStyleSheet => {
 	}
 
 	const style = document.createElement("style")
-	style.dataset.btrHook = ""
+	style.dataset["btrHook"] = ""
 	;(document.head ?? document.documentElement).append(style)
 
 	sheet = style.sheet as CSSStyleSheet

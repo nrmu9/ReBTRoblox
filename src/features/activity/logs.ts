@@ -1,6 +1,6 @@
 import { thumbnails as thumbs, type ThumbRequest } from "@/api/cache"
 import { burstLabel, namesLine, peopleLabel } from "@/features/activity/labels"
-import { burstKey, groupBursts, itemEvents, type LogItem } from "@/features/activity/bursts"
+import { burstKey, firstEvent, groupBursts, itemEvents, type LogItem } from "@/features/activity/bursts"
 import { html } from "@/dom/html"
 import { clockFormat } from "@/util/clock"
 import { getActivityEvents, getWatchChecks } from "@/features/activity/data"
@@ -11,6 +11,7 @@ import { lineChart, type ChartPoint } from "@/features/activity/chart"
 import { on } from "@/dom/events"
 import { req, findAll, find } from "@/dom/query"
 import { dateFormat } from "@/util/date"
+import { must } from "@/util"
 
 type LogThumb = "headshot" | "badge" | "place" | "asset"
 
@@ -61,7 +62,7 @@ interface Burst {
 }
 
 const burstId = (events: ActivityEvent[]) => {
-	const oldest = events.at(-1)!
+	const oldest = must(events.at(-1), "burst event")
 	return `${oldest.kind}:${oldest.field ?? ""}:${oldest.id ?? oldest.at}`
 }
 
@@ -135,6 +136,7 @@ const searchBox = (placeholder: string, value: string, onInput: (value: string) 
 /** Filters only show and hide what is built, so switching never reloads or redraws it. */
 export const buildLog = (options: LogOptions) => {
 	const { panel, events, groups, groupOf, entry, state } = options
+	const allGroup = groups[0]?.[0]
 	const items: LogItem<ActivityEvent>[] = options.burst
 		? groupBursts(events, { keyOf: burstKey, dayOf: startOfDay })
 		: events.map((event) => ({ burst: false, event }))
@@ -167,7 +169,7 @@ export const buildLog = (options: LogOptions) => {
 	}
 
 	const shows = (event: ActivityEvent) =>
-		(state.group === groups[0][0] || groupOf(event) === state.group) && found(event)
+		(state.group === allGroup || groupOf(event) === state.group) && found(event)
 	const visible = (item: LogItem<ActivityEvent>) => itemEvents(item).some(shows)
 
 	const fill = (burst: Burst) => {
@@ -190,7 +192,10 @@ export const buildLog = (options: LogOptions) => {
 		burst.summary.setAttribute("aria-expanded", String(isOpen))
 
 		if (isOpen) {
-			fill(burst).forEach((row, i) => (row.hidden = !found(burst.events[i])))
+			fill(burst).forEach((row, i) => {
+				const event = burst.events[i]
+				row.hidden = !event || !found(event)
+			})
 		}
 	}
 
@@ -226,7 +231,7 @@ export const buildLog = (options: LogOptions) => {
 		const entries: HTMLElement[] = []
 
 		for (const item of page) {
-			const first = itemEvents(item)[0]
+			const first = firstEvent(item)
 			const day = startOfDay(first.at)
 
 			if (day !== lastDay) {
@@ -249,7 +254,7 @@ export const buildLog = (options: LogOptions) => {
 				entries.push(element)
 			}
 
-			element.dataset.group = groupOf(first)
+			element.dataset["group"] = groupOf(first)
 			children.push({ element, item })
 			list.append(element)
 		}
@@ -297,9 +302,9 @@ export const buildLog = (options: LogOptions) => {
 		bursts.forEach(showBurst)
 
 		for (const chip of chips) {
-			const group = chip.dataset.group
+			const group = chip.dataset["group"]
 			const count = events.filter(
-				(event) => (group === groups[0][0] || groupOf(event) === group) && found(event),
+				(event) => (group === allGroup || groupOf(event) === group) && found(event),
 			).length
 
 			chip.setAttribute("aria-pressed", String(group === state.group))
@@ -326,9 +331,9 @@ export const buildLog = (options: LogOptions) => {
 
 	for (const [group, label] of groups) {
 		const count =
-			group === groups[0][0] ? events.length : events.filter((event) => groupOf(event) === group).length
+			group === allGroup ? events.length : events.filter((event) => groupOf(event) === group).length
 
-		if (options.hideEmpty && group !== groups[0][0] && !count) {
+		if (options.hideEmpty && group !== allGroup && !count) {
 			continue
 		}
 
@@ -407,14 +412,15 @@ export const faceStack = (events: ActivityEvent[]) =>
 	)
 
 const friendBurst = (events: ActivityEvent[], isOwn: boolean) => {
+	const first = must(events[0], "burst event")
 	const summary = html`<button
 		type="button"
 		class="btr-friendlog-row btr-burst-summary"
-		data-kind="${events[0].kind}"
+		data-kind="${first.kind}"
 		aria-expanded="false"
 	>
 		<span class="btr-friendlog-names">
-			<span class="btr-friendlog-name">${burstLabel(events[0], events.length, isOwn)}</span>
+			<span class="btr-friendlog-name">${burstLabel(first, events.length, isOwn)}</span>
 			<span class="btr-friendlog-username"
 				>${namesLine(events.slice(0, 2).map(personName), events.length)}</span
 			>
@@ -435,11 +441,11 @@ const loadFaces = async (entries: HTMLElement[]) => {
 
 	const urlOf = await thumbnails(
 		"headshot",
-		images.map((img) => Number(img.dataset.user)),
+		images.map((img) => Number(img.dataset["user"])),
 	)
 
 	for (const img of images) {
-		const url = urlOf(Number(img.dataset.user))
+		const url = urlOf(Number(img.dataset["user"]))
 		if (url) {
 			img.src = url
 		}
@@ -528,7 +534,7 @@ export const renderFriends = async (panel: HTMLElement, userId: number, isOwn: b
 
 	if (isOwn || onList("watched", userId)) {
 		intro.append(html`<p class="btr-track-checked">${checked ?? "Not checked yet"}</p>`)
-		intro.lastElementChild!.append(
+		must(intro.lastElementChild, "intro").append(
 			checkNowButton(
 				{ kind: "user", id: userId },
 				() => void renderFriends(panel, userId, isOwn, state),
@@ -673,9 +679,10 @@ const changeName = (event: ActivityEvent) =>
 	)?.name
 
 const changeBurst = (events: ActivityEvent[]) => {
+	const first = must(events[0], "burst event")
 	const summary = html`<button type="button" class="btr-change btr-burst-summary" aria-expanded="false">
 		<span class="btr-change-body">
-			<span class="btr-change-title">${burstLabel(events[0], events.length, true)}</span>
+			<span class="btr-change-title">${burstLabel(first, events.length, true)}</span>
 			<span class="btr-change-sub"></span>
 		</span>
 		<span class="btr-change-time">${timeRange(events)}</span>
@@ -705,7 +712,7 @@ const changeBurst = (events: ActivityEvent[]) => {
 		}
 	}
 
-	summary.prepend(images.length ? burstStack(images) : icon(changeIcon(events[0])))
+	summary.prepend(images.length ? burstStack(images) : icon(changeIcon(first)))
 	summary.append(chevron())
 	return summary
 }
@@ -808,7 +815,7 @@ const changeEntry = (event: ActivityEvent) => {
 			body.append(game)
 		}
 
-		item.dataset.badge = String(badge.id)
+		item.dataset["badge"] = String(badge.id)
 	} else if (event.field === "favoriteAdded" || event.field === "favoriteRemoved") {
 		const favorite = (event.field === "favoriteAdded" ? event.after : event.before) as {
 			kind: "game" | "item"
@@ -829,9 +836,9 @@ const changeEntry = (event: ActivityEvent) => {
 		)
 
 		if (favorite.kind === "game" && favorite.placeId) {
-			item.dataset.place = String(favorite.placeId)
+			item.dataset["place"] = String(favorite.placeId)
 		} else if (favorite.kind === "item") {
-			item.dataset.asset = String(favorite.id)
+			item.dataset["asset"] = String(favorite.id)
 		}
 	} else if (event.field === "followers" || event.field === "followings") {
 		const before = Number(event.before)

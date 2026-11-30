@@ -1,4 +1,5 @@
 import { allPages, cursorParam } from "@/api/helpers"
+import { isId, isRecord } from "@/api/check"
 import type { FriendAction } from "@/platform/messages"
 import { delay } from "@/util"
 import { friendDiff } from "@/features/activity/diff"
@@ -113,13 +114,17 @@ const incomingRequests = async (): Promise<IncomingRequest[] | null> => {
 	)
 
 	return (
-		entries?.map((entry) => {
-			const request = entry.friendRequest ?? {}
-
-			return {
-				senderId: request.senderId ?? entry.id,
-				sentAt: Date.parse(request.sentAt) || Date.now(),
+		entries?.flatMap((entry) => {
+			if (!isRecord(entry)) {
+				return []
 			}
+
+			const request = isRecord(entry["friendRequest"]) ? entry["friendRequest"] : {}
+			const senderId = request["senderId"] ?? entry["id"]
+
+			return isId(senderId)
+				? [{ senderId, sentAt: Date.parse(String(request["sentAt"])) || Date.now() }]
+				: []
 		}) ?? null
 	)
 }
@@ -235,18 +240,25 @@ const blockBetween = async (otherId: number): Promise<"blockedYou" | "blockedByY
 	await delay(1500)
 
 	const json = await orNull(api.profiles.components({ userId: otherId, components: ["About", "Actions"] }))
-	const components = json?.components as { About?: unknown; Actions?: any } | undefined
-	const actions = components?.Actions
+	const found = json?.["components"]
+	const components = isRecord(found) ? found : {}
+	const actions = components["Actions"]
 
-	if (!actions) {
+	if (!isRecord(actions)) {
 		return null
 	}
 
-	if (actions.contextual?.includes?.("Unblock")) {
+	const { contextual, buttons } = actions
+
+	if ((Array.isArray(contextual) || typeof contextual === "string") && contextual.includes("Unblock")) {
 		return "blockedByYou"
 	}
 
-	if (!components?.About && actions.buttons?.some?.((button: any) => button?.type === "CannotAddFriend")) {
+	if (
+		!components["About"] &&
+		Array.isArray(buttons) &&
+		buttons.some((button) => isRecord(button) && button["type"] === "CannotAddFriend")
+	) {
 		return "blockedYou"
 	}
 
@@ -264,7 +276,7 @@ const endedBy = async (otherId: number, yours: string) => {
 		return "blockedByYou"
 	}
 
-	return blockBetween(otherId)
+	return await blockBetween(otherId)
 }
 
 const onRequestNow = async (ownUserId: number, otherId: number, type: string) => {
@@ -319,18 +331,20 @@ const onRequestNow = async (ownUserId: number, otherId: number, type: string) =>
 	}
 }
 
-const onFriendshipNow = async (ownUserId: number, notification: any): Promise<void> => {
-	const added = notification?.Type === "FriendshipCreated"
-	const removed = notification?.Type === "FriendshipDestroyed"
-	const { UserId1, UserId2 } = notification?.EventArgs ?? {}
+const onFriendshipNow = async (ownUserId: number, notification: unknown): Promise<void> => {
+	const note = isRecord(notification) ? notification : {}
+	const type = note["Type"]
+	const added = type === "FriendshipCreated"
+	const removed = type === "FriendshipDestroyed"
+	const { UserId1, UserId2 } = isRecord(note["EventArgs"]) ? note["EventArgs"] : {}
 	const otherId = UserId1 === ownUserId ? UserId2 : UserId2 === ownUserId ? UserId1 : null
 
-	if (!Number.isSafeInteger(otherId)) {
+	if (typeof otherId !== "number" || !Number.isSafeInteger(otherId)) {
 		return
 	}
 
-	if (notification?.Type === "FriendshipRequested" || notification?.Type === "FriendshipDeclined") {
-		await onRequestNow(ownUserId, otherId, notification.Type)
+	if (type === "FriendshipRequested" || type === "FriendshipDeclined") {
+		await onRequestNow(ownUserId, otherId, type)
 		return
 	}
 
@@ -377,7 +391,7 @@ const onFriendshipNow = async (ownUserId: number, notification: any): Promise<vo
 export const compareFriendList = (userId: number, friendIds: number[]): Promise<void> =>
 	inOrder(() => compareNow(userId, friendIds))
 
-export const onFriendshipChanged = (ownUserId: number, notification: any): Promise<void> =>
+export const onFriendshipChanged = (ownUserId: number, notification: unknown): Promise<void> =>
 	inOrder(() => onFriendshipNow(ownUserId, notification))
 
 export const compareRequests = (ownUserId: number): Promise<void> =>

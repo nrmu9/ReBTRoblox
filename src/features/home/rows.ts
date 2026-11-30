@@ -15,16 +15,16 @@ const rememberRows = (rows: unknown) => {
 	let changed = false
 
 	for (const row of Array.isArray(rows) ? rows.slice(0, 200) : []) {
-		if (!isRecord(row) || !isKey(row.id) || !isText(row.title) || !isText(row.subtitle ?? "")) {
+		if (!isRecord(row) || !isKey(row["id"]) || !isText(row["title"]) || !isText(row["subtitle"] ?? "")) {
 			continue
 		}
 
 		if (
-			row.id &&
-			row.title &&
-			(known[row.id]?.title !== row.title || known[row.id]?.subtitle !== row.subtitle)
+			row["id"] &&
+			row["title"] &&
+			(known[row["id"]]?.title !== row["title"] || known[row["id"]]?.subtitle !== row["subtitle"])
 		) {
-			known[row.id] = { title: row.title, subtitle: row.subtitle }
+			known[row["id"]] = { title: row["title"], subtitle: row["subtitle"] }
 			changed = true
 		}
 	}

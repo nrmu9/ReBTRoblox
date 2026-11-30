@@ -1,9 +1,10 @@
 import { html } from "@/dom/html"
 import { SETTINGS, type SettingPath } from "@/platform/settings"
 import type { PanelEntry, Requires } from "@/features/settingsPanel/plan"
-import type { SettingsModalState } from "@/features/settingsPanel/state"
+import type { OpenSettingsModal } from "@/features/settingsPanel/state"
 import { req, findAll } from "@/dom/query"
 import { on } from "@/dom/events"
+import { must } from "@/util"
 
 /** Runs `action` on a second click within three seconds, the first one counting down. */
 export const confirmClick = (button: HTMLButtonElement, action: () => void) => {
@@ -112,9 +113,9 @@ export const createRows = () => {
 		const row = makeRow(decl.label, decl.desc ?? null, id)
 		const { wrap, input } = makeSwitch(id)
 
-		row.dataset.path = path
+		row.dataset["path"] = path
 		if (decl.search) {
-			row.dataset.search = decl.search
+			row.dataset["search"] = decl.search
 		}
 		row.append(makeReset(path), wrap)
 
@@ -155,9 +156,9 @@ export const createRows = () => {
 		const wrap = html`<span class="btr-select"></span>`
 		wrap.append(select)
 
-		row.dataset.path = path
+		row.dataset["path"] = path
 		if (decl.search) {
-			row.dataset.search = decl.search
+			row.dataset["search"] = decl.search
 		}
 		row.append(makeReset(path), wrap)
 
@@ -180,9 +181,9 @@ export const createRows = () => {
 
 export type Rows = ReturnType<typeof createRows>
 
-export const bindResetButtons = (modal: SettingsModalState) => {
+export const bindResetButtons = (modal: OpenSettingsModal) => {
 	for (const btn of findAll<HTMLButtonElement>(modal.settingsDiv, ".btr-setting-reset[path]")) {
-		const path = btn.getAttribute("path")!
+		const path = must(btn.getAttribute("path"), "path")
 
 		if (!SETTINGS.hasSetting(path)) {
 			continue

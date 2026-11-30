@@ -83,22 +83,19 @@ export const friendLogRecordingFeature = defineFeature({
 			}
 
 			// Only what the friend log reads, each checked.
-			const valid = notifications
-				.filter(
-					(notification) =>
-						isRecord(notification) &&
-						FRIENDSHIP_TYPES.includes(notification.Type as string) &&
-						isRecord(notification.EventArgs) &&
-						isId(notification.EventArgs.UserId1) &&
-						isId(notification.EventArgs.UserId2),
-				)
-				.map((notification: any) => ({
-					Type: notification.Type,
-					EventArgs: {
-						UserId1: notification.EventArgs.UserId1,
-						UserId2: notification.EventArgs.UserId2,
-					},
-				}))
+			const valid = notifications.flatMap((notification) => {
+				const type = isRecord(notification) ? notification["Type"] : null
+				const args = isRecord(notification) ? notification["EventArgs"] : null
+				const users = isRecord(args) ? [args["UserId1"], args["UserId2"]] : []
+				const [UserId1, UserId2] = users
+
+				return typeof type === "string" &&
+					FRIENDSHIP_TYPES.includes(type) &&
+					isId(UserId1) &&
+					isId(UserId2)
+					? [{ Type: type, EventArgs: { UserId1, UserId2 } }]
+					: []
+			})
 
 			if (valid.length) {
 				backgroundScript.send("friendshipLive", valid)

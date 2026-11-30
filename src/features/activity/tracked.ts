@@ -2,6 +2,7 @@ import { api, orNull } from "@/api"
 import { BATCH, chunks } from "@/api/helpers"
 import { everyMinute } from "@/platform/everyMinute"
 import { delay, getJson } from "@/util"
+import { isId, isRecord, str } from "@/api/check"
 import { listIds } from "@/features/activity/lists"
 import {
 	announceChange,
@@ -127,29 +128,35 @@ interface GroupState {
 const checkGroup = async (groupId: number) => {
 	const group = await getJson(`https://groups.roblox.com/v1/groups/${groupId}`)
 
-	if (!group?.name) {
+	const name = isRecord(group) ? str(group["name"]) : null
+
+	if (!isRecord(group) || !name) {
 		return
 	}
 
 	const userId = groupSubject(groupId)
 	const before = await getState<GroupState>(`group:${groupId}`)
 	const now = Date.now()
-	const shout = group.shout?.body ? String(group.shout.body) : null
-	const shoutAt = group.shout?.updated ?? null
+	const posted = isRecord(group["shout"]) ? group["shout"] : null
+	const poster = posted && isRecord(posted["poster"]) ? posted["poster"] : null
+	const shout = posted?.["body"] ? String(posted["body"]) : null
+	const shoutAt = str(posted?.["updated"])
 	const events: NewEvent[] = [
-		{ userId, at: now, kind: "sample", field: "members", after: group.memberCount ?? 0 },
+		{ userId, at: now, kind: "sample", field: "members", after: group["memberCount"] ?? 0 },
 	]
 
 	if (before && shout && (shout !== before.shout || shoutAt !== before.shoutAt)) {
+		const at = Date.parse(shoutAt ?? "")
+
 		events.push({
 			userId,
-			at: Date.parse(shoutAt) || now,
-			exact: !!Date.parse(shoutAt),
+			at: at || now,
+			exact: !!at,
 			kind: "shoutChanged",
 			after: {
 				body: shout,
-				posterId: group.shout.poster?.userId,
-				posterName: group.shout.poster?.displayName || group.shout.poster?.username,
+				posterId: poster?.["userId"],
+				posterName: poster?.["displayName"] || poster?.["username"],
 			},
 		})
 	}
@@ -171,8 +178,8 @@ const checkGroup = async (groupId: number) => {
 
 	await setState(`group:${groupId}`, {
 		...before,
-		name: group.name,
-		description: String(group.description ?? ""),
+		name,
+		description: String(group["description"] ?? ""),
 		shout,
 		shoutAt,
 	})
@@ -184,9 +191,13 @@ const checkGroupGames = async (groupId: number) => {
 		`https://games.roblox.com/v2/groups/${groupId}/games?accessFilter=2&limit=50&sortOrder=Desc`,
 	)
 
-	if (!Array.isArray(json?.data)) {
+	const list = isRecord(json) ? json["data"] : null
+
+	if (!Array.isArray(list)) {
 		return
 	}
+
+	const games = list.filter(isRecord)
 
 	const before = await getState<GroupState>(`group:${groupId}`)
 
@@ -195,22 +206,27 @@ const checkGroupGames = async (groupId: number) => {
 	}
 
 	const known = before.games ? new Set(before.games) : null
-	await setState(`group:${groupId}`, { ...before, games: json.data.map((game: any) => game.id) })
+	await setState(`group:${groupId}`, { ...before, games: games.map((game) => game["id"]).filter(isId) })
 
 	if (!known) {
 		return
 	}
 
 	await write(
-		json.data
-			.filter((game: any) => !known.has(game.id))
-			.map((game: any) => ({
-				userId: groupSubject(groupId),
-				at: Date.parse(game.created) || Date.now(),
-				exact: !!Date.parse(game.created),
-				kind: "groupGameAdded",
-				after: { id: game.id, name: game.name, placeId: game.rootPlace?.id },
-			})),
+		games
+			.filter((game) => !isId(game["id"]) || !known.has(game["id"]))
+			.map((game): NewEvent => {
+				const created = Date.parse(String(game["created"]))
+				const place = isRecord(game["rootPlace"]) ? game["rootPlace"] : null
+
+				return {
+					userId: groupSubject(groupId),
+					at: created || Date.now(),
+					exact: !!created,
+					kind: "groupGameAdded",
+					after: { id: game["id"], name: game["name"], placeId: place?.["id"] },
+				}
+			}),
 	)
 }
 
@@ -333,7 +349,7 @@ export const startTracking = (): void => {
 		const checkNew = (key: string) => () =>
 			void getState<Record<string, number>>("trackChecks").then(async (due = {}) => {
 				if (key === "games") {
-					due.games = 0
+					due["games"] = 0
 				} else {
 					for (const groupId of listIds("group")) {
 						due[`group:${groupId}`] ??= 0

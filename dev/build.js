@@ -3,6 +3,7 @@
 const esbuild = require("esbuild")
 const fs = require("node:fs")
 const path = require("node:path")
+const { shiftColumns } = require("./sourcemap")
 
 const ROOT = path.join(__dirname, "..")
 const BRIDGE_ORIGIN = "http://127.0.0.1:8787/*"
@@ -13,6 +14,11 @@ const watch = args.includes("--watch")
 const target = (args.find((arg) => arg.startsWith("--target=")) || "--target=firefox").split("=")[1]
 
 const OUT = path.join(ROOT, (args.find((arg) => arg.startsWith("--out=")) || "--out=dist").split("=")[1])
+// Release maps stay out of the package, beside it, so stacks in users' error logs can be decoded.
+const MAPS = path.join(
+	ROOT,
+	args.find((arg) => arg.startsWith("--maps="))?.split("=")[1] ?? `${path.relative(ROOT, OUT)}.maps`,
+)
 
 // main is a classic script too: as a module Firefox ran it after Roblox had painted.
 const CLASSIC = ["background", "content", "inject"]
@@ -253,7 +259,7 @@ const shared = {
 	outdir: path.join(OUT, "js"),
 	target: target === "chrome" ? `chrome${CHROME_MIN}` : `firefox${FIREFOX_MIN}`,
 	// Unminified, the eager bundle loaded too late for page hooks to catch Roblox's render.
-	sourcemap: dev ? "linked" : false,
+	sourcemap: dev ? "linked" : "external",
 	minify: true,
 	legalComments: "none",
 	logLevel: "info",
@@ -331,20 +337,40 @@ const lazyImports = {
 }
 
 const writeClassic = (result) => {
-	for (const file of result.outputFiles) {
-		let text = file.text
+	const edits = new Map()
 
-		if (file.path.endsWith(".js")) {
-			text = text.replace(
-				LAZY_IMPORT,
-				(_, id) => `import(chrome.runtime.getURL(${JSON.stringify(lazyFile(id))}))`,
-			)
+	for (const file of result.outputFiles.filter((file) => file.path.endsWith(".js"))) {
+		const fileEdits = []
+		let line = 0
+		let lineStart = 0
+		let scanned = 0
 
-			if (text.includes("btr-lazy:")) {
-				throw new Error(`${path.basename(file.path)}: a dynamic import was left unresolved`)
+		const text = file.text.replace(LAZY_IMPORT, (match, id, offset, whole) => {
+			for (; scanned < offset; scanned++) {
+				if (whole.charCodeAt(scanned) === 10) {
+					line++
+					lineStart = scanned + 1
+				}
 			}
+
+			const replaced = `import(chrome.runtime.getURL(${JSON.stringify(lazyFile(id))}))`
+			fileEdits.push({ line, column: offset - lineStart, delta: replaced.length - match.length })
+			return replaced
+		})
+
+		if (text.includes("btr-lazy:")) {
+			throw new Error(`${path.basename(file.path)}: a dynamic import was left unresolved`)
 		}
 
+		edits.set(`${file.path}.map`, fileEdits)
+		fs.mkdirSync(path.dirname(file.path), { recursive: true })
+		fs.writeFileSync(file.path, text)
+	}
+
+	for (const file of result.outputFiles.filter((file) => !file.path.endsWith(".js"))) {
+		const text = file.path.endsWith(".map")
+			? JSON.stringify(shiftColumns(JSON.parse(file.text), edits.get(file.path) ?? []))
+			: file.contents
 		fs.mkdirSync(path.dirname(file.path), { recursive: true })
 		fs.writeFileSync(file.path, text)
 	}
@@ -545,6 +571,7 @@ const readPageGroups = async () => {
 		throw new Error("src/features/pageGroups.ts may import types only")
 	}
 
+	// oxlint-disable-next-line eslint/no-new-func -- runs our own pageGroups.ts at build time
 	new Function("module", "exports", "require", result.outputFiles[0].text)(
 		module,
 		module.exports,
@@ -714,8 +741,51 @@ const printReport = () => {
 	}
 }
 
+/** Moves the release maps out of the package into MAPS, with sources named from the repository root. */
+const moveMaps = () => {
+	const js = path.join(OUT, "js")
+	let count = 0
+
+	for (const file of fs.readdirSync(js, { recursive: true }).map(String)) {
+		if (!file.endsWith(".map")) {
+			continue
+		}
+
+		const from = path.join(js, file)
+		const map = JSON.parse(fs.readFileSync(from, "utf8"))
+		map.sources = map.sources.map((source) =>
+			slash(path.relative(ROOT, path.resolve(path.dirname(from), source))),
+		)
+
+		const to = path.join(MAPS, "js", file)
+		fs.mkdirSync(path.dirname(to), { recursive: true })
+		fs.writeFileSync(to, JSON.stringify(map))
+		fs.rmSync(from)
+		count++
+	}
+
+	for (const file of fs.readdirSync(OUT, { recursive: true }).map(String)) {
+		if (
+			file.endsWith(".map") ||
+			(file.endsWith(".js") &&
+				/\/[/*][#@] sourceMappingURL=/.test(fs.readFileSync(path.join(OUT, file), "utf8")))
+		) {
+			throw new Error(`${file}: a source map would ship in the package`)
+		}
+	}
+
+	console.log(`${count} source maps in ${slash(path.relative(ROOT, MAPS))}/ (not packaged)`)
+}
+
 const run = async () => {
 	fs.rmSync(OUT, { recursive: true, force: true })
+	if (!dev) {
+		if (path.relative(MAPS, ROOT).split(path.sep)[0] !== ".." || MAPS === OUT) {
+			throw new Error(`--maps=${MAPS} would delete the repository or the build`)
+		}
+
+		fs.rmSync(MAPS, { recursive: true, force: true })
+	}
 	fs.mkdirSync(path.join(OUT, "js"), { recursive: true })
 
 	const classic = {
@@ -787,6 +857,7 @@ const run = async () => {
 	checkBudgets()
 
 	if (!dev) {
+		moveMaps()
 		checkNoDevCode()
 	}
 

@@ -5,14 +5,14 @@ import { isRobloxUrl } from "@/platform/pageInput"
 
 interface Response {
 	url: string
-	json: any
+	json: unknown
 }
 
 const received: Response[] = []
 const waiters = new Set<(response: Response) => void>()
 
 // What Roblox answered is only read by the callbacks, each checking what it uses.
-injectScript.listen("robloxResponse", (url, json: any) => {
+injectScript.listen("robloxResponse", (url, json: unknown) => {
 	if (!isRobloxUrl(url)) {
 		return
 	}
@@ -34,9 +34,9 @@ injectScript.send("replayRobloxResponses")
 
 /** Null once the wait is over, in which case the caller asks for itself. */
 export const waitForRobloxResponse = (
-	test: (url: string, json: any) => boolean,
+	test: (url: string, json: unknown) => boolean,
 	timeout = 6000,
-): Promise<any | null> =>
+): Promise<unknown> =>
 	new Promise((resolve) => {
 		const earlier = received.find((response) => test(response.url, response.json))
 
@@ -60,7 +60,7 @@ export const waitForRobloxResponse = (
 			done(null)
 		}, timeout)
 
-		const done = (json: any) => {
+		const done = (json: unknown) => {
 			clearTimeout(timer)
 			waiters.delete(waiter)
 			resolve(json)
@@ -70,7 +70,7 @@ export const waitForRobloxResponse = (
 	})
 
 /** Every response Roblox gets that passes the test, now and later. */
-export const onRobloxResponse = (test: (url: string) => boolean, handler: (json: any) => void): void => {
+export const onRobloxResponse = (test: (url: string) => boolean, handler: (json: unknown) => void): void => {
 	for (const response of received) {
 		if (test(response.url)) {
 			handler(response.json)

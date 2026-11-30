@@ -84,7 +84,7 @@ export const dialogFrame = (
 	}
 
 	if (options.size) {
-		content.dataset.size = SIZE_ATTRIBUTE[options.size]
+		content.dataset["size"] = SIZE_ATTRIBUTE[options.size]
 	}
 
 	if (options.className) {

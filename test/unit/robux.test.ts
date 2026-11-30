@@ -185,10 +185,10 @@ test("A transfer starts, then sends the amount on the id Roblox gave", async () 
 
 	assert.deepEqual(result, { kind: "sent", transferId: "777" })
 	assert.equal(calls.length, 2)
-	assert.equal(calls[0].url, INITIATE_URL)
-	assert.deepEqual(calls[0].body, { transferOrigin: 1, recipientId: 156 })
-	assert.equal(calls[1].url, processUrl("RXT-777"))
-	assert.deepEqual(calls[1].body, { robuxAmount: 25 })
+	assert.equal(calls[0]?.url, INITIATE_URL)
+	assert.deepEqual(calls[0]?.body, { transferOrigin: 1, recipientId: 156 })
+	assert.equal(calls[1]?.url, processUrl("RXT-777"))
+	assert.deepEqual(calls[1]?.body, { robuxAmount: 25 })
 })
 
 test("A changed CSRF token is picked up and the request tried once more", async () => {
@@ -233,8 +233,8 @@ test("A supervised account is sent to ask a parent", async () => {
 		await askParentsToSend(result.kind === "parentConsent" ? result.transferId : "", 30, post),
 		true,
 	)
-	assert.equal(calls[2].url, PARENT_REQUEST_URL)
-	assert.deepEqual(calls[2].body, {
+	assert.equal(calls[2]?.url, PARENT_REQUEST_URL)
+	assert.deepEqual(calls[2]?.body, {
 		requestType: "SendTransfer",
 		requestDetails: { transferType: "Robux", transferId: "42", robuxTransferAmount: 30 },
 	})

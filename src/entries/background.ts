@@ -52,22 +52,37 @@ const getRequiredPermissions = (): { origins: string[] } => {
 	}
 }
 
-const browserAction: any = IS_MANIFEST_V3 ? chrome.action : (chrome as any).browserAction
+// MV2 names it browserAction, with the same onClicked.
+const browserAction: typeof chrome.action = IS_MANIFEST_V3
+	? chrome.action
+	: (chrome as unknown as { browserAction: typeof chrome.action }).browserAction
+
+interface PageBtr {
+	SETTINGS: { load(callback: () => void): void }
+	SettingsModal?: { enabled?: boolean; toggle(open: boolean): void }
+}
 
 browserAction.onClicked.addListener((tab: chrome.tabs.Tab) => {
 	chrome.permissions.request(getRequiredPermissions(), () => {})
 
+	if (tab.id === undefined) {
+		return
+	}
+
 	chrome.scripting.executeScript(
 		{
-			target: { tabId: tab.id! },
+			target: { tabId: tab.id },
 			func: () => {
 				// window.ReBTRoblox is published by the content entry.
-				const btr = (window as any).ReBTRoblox
+				const btr = (window as unknown as { ReBTRoblox?: PageBtr }).ReBTRoblox
+				const modal = btr?.SettingsModal
 
-				if (btr?.SettingsModal?.enabled) {
-					btr.SETTINGS.load(() => btr.SettingsModal.toggle(true))
+				if (btr && modal?.enabled) {
+					btr.SETTINGS.load(() => modal.toggle(true))
 					return true
 				}
+
+				return false
 			},
 		},
 		(results) => {

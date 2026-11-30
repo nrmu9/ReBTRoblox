@@ -314,14 +314,15 @@ const addRecentServers = async (placeId: number, signal: AbortSignal) => {
 		show("Checking...")
 
 		// A server still up answers with where it is; one that has ended does not.
-		getServerDetails(placeId, jobId, (details: any) => {
-			const up = details?.success || details?.status === 22
-			show(up ? (details.status === 22 ? "Running, full" : "Still running") : "Ended")
+		getServerDetails(placeId, jobId, (details) => {
+			const full = !details.success && details.status === 22
+			const up = details.success || full
+			show(up ? (full ? "Running, full" : "Still running") : "Ended")
 			join.disabled = !up
 
 			// Only a running server gets Share, which follows this id.
 			if (up) {
-				join.dataset.btrInstanceId = jobId
+				join.dataset["btrInstanceId"] = jobId
 			}
 		})
 

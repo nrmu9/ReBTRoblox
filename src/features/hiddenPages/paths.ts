@@ -31,7 +31,7 @@ export const bannedProfileUserId = (path: string): number | null => toId(BANNED_
 const itemFrom = (pattern: RegExp, path: string): ItemRef | null => {
 	const match = pattern.exec(path)
 	const id = toId(match?.[2])
-	return match && id ? { type: match[1].toLowerCase() === "bundles" ? "Bundle" : "Asset", id } : null
+	return match && id ? { type: match[1]?.toLowerCase() === "bundles" ? "Bundle" : "Asset", id } : null
 }
 
 export const catalogItem = (path: string): ItemRef | null => itemFrom(ITEM_PATH, path)

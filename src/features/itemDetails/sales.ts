@@ -1,4 +1,5 @@
 import { defineFeature } from "@/runtime/define"
+import { field as fieldOf } from "@/api/check"
 import { formatNumber } from "@/util"
 import { ITEM, itemContainer, itemRoute, itemTypeField } from "@/features/itemDetails/dom"
 import { RobloxApi } from "@/api/RobloxApi"
@@ -57,14 +58,14 @@ export const itemSalesFeature = defineFeature({
 		}
 
 		if (category === "game-pass") {
-			const data: any = await RobloxApi.gamepasses.getGamepassProductInfo(id)
-			showSales(data?.Sales)
+			const data = await RobloxApi.gamepasses.getGamepassProductInfo(id)
+			showSales(fieldOf(data, "Sales"))
 		} else if (category === "badges") {
 			req(row, ".text-label").textContent = "Awarded"
 			show()
 
-			const data: any = await RobloxApi.badges.getBadgeDetails(id)
-			const awarded = data?.statistics?.awardedCount
+			const data = await RobloxApi.badges.getBadgeDetails(id)
+			const awarded = fieldOf(data, "statistics", "awardedCount")
 
 			if (Number.isSafeInteger(awarded)) {
 				show(awarded)
@@ -72,8 +73,8 @@ export const itemSalesFeature = defineFeature({
 				hide()
 			}
 		} else {
-			const data: any = await RobloxApi.economy.getAssetDetails(id)
-			showSales(data?.Sales)
+			const data = await RobloxApi.economy.getAssetDetails(id)
+			showSales(fieldOf(data, "Sales"))
 		}
 	},
 })

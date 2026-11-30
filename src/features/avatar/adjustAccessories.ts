@@ -6,7 +6,7 @@ import { injectScript } from "@/platform/messaging"
 import { isFlag, isId, isRecord, isText } from "@/platform/pageInput"
 import { RobloxApi } from "@/api/RobloxApi"
 import { on } from "@/dom/events"
-import { req } from "@/dom/query"
+import { req, findAll } from "@/dom/query"
 
 interface Vector {
 	X: number
@@ -30,14 +30,15 @@ export interface Worn {
 }
 
 const isVector = (value: unknown): value is Vector =>
-	isRecord(value) && [value.X, value.Y, value.Z].every((n) => typeof n === "number" && Number.isFinite(n))
+	isRecord(value) &&
+	[value["X"], value["Y"], value["Z"]].every((n) => typeof n === "number" && Number.isFinite(n))
 
 const isMeta = (value: unknown): value is Meta =>
 	isRecord(value) &&
-	isVector(value.position) &&
-	isVector(value.rotation) &&
-	isVector(value.scale) &&
-	typeof value.version === "number"
+	isVector(value["position"]) &&
+	isVector(value["rotation"]) &&
+	isVector(value["scale"]) &&
+	typeof value["version"] === "number"
 
 const wornList = (list: unknown): Worn[] =>
 	Array.isArray(list)
@@ -46,15 +47,26 @@ const wornList = (list: unknown): Worn[] =>
 				.filter(
 					(item): item is Worn =>
 						isRecord(item) &&
-						isId(item.id) &&
-						isText(item.name) &&
-						isId(item.assetTypeId) &&
-						isText(item.assetTypeName) &&
-						(item.meta === null || isMeta(item.meta)),
+						isId(item["id"]) &&
+						isText(item["name"]) &&
+						isId(item["assetTypeId"]) &&
+						isText(item["assetTypeName"]) &&
+						(item["meta"] === null || isMeta(item["meta"])),
 				)
 		: []
 
-type Bounds = Record<"position" | "rotation" | "scale", Record<"X" | "Y" | "Z", { min: number; max: number }>>
+interface Range {
+	min: number
+	max: number
+}
+
+/** By group (position, rotation, scale), then axis; Roblox may leave any out. */
+type Bounds = Partial<Record<string, Partial<Record<string, Range>>>>
+
+const recordAt = (value: unknown, key: string): Record<string, unknown> => {
+	const found = isRecord(value) ? value[key] : null
+	return isRecord(found) ? found : {}
+}
 
 const DEFAULT_META = (): Meta => ({
 	position: { X: 0, Y: 0, Z: 0 },
@@ -64,23 +76,28 @@ const DEFAULT_META = (): Meta => ({
 })
 
 /** avatar-rules gives the limits per type name without spaces, as xPosition and so on. */
-const readBounds = (rules: any): Record<string, Bounds> => {
+const readBounds = (rules: unknown): Record<string, Bounds> => {
 	const out: Record<string, Bounds> = {}
-	const lower = rules?.accessoryRefinementLowerBounds ?? {}
-	const upper = rules?.accessoryRefinementUpperBounds ?? {}
+	const lower = recordAt(rules, "accessoryRefinementLowerBounds")
+	const upper = recordAt(rules, "accessoryRefinementUpperBounds")
 
-	for (const [typeName, groups] of Object.entries(lower) as [string, any][]) {
-		const bounds: any = {}
+	for (const typeName of Object.keys(lower)) {
+		const bounds: Bounds = {}
+		const groups = recordAt(lower, typeName)
+		const upperGroups = recordAt(upper, typeName)
 
-		for (const [group, values] of Object.entries(groups ?? {}) as [string, any][]) {
-			bounds[group] = {}
+		for (const group of Object.keys(groups)) {
+			const ranges: Partial<Record<string, Range>> = {}
+			const upperValues = recordAt(upperGroups, group)
 
-			for (const [key, min] of Object.entries(values ?? {}) as [string, any][]) {
-				bounds[group][key.slice(0, 1).toUpperCase()] = {
-					min,
-					max: upper[typeName]?.[group]?.[key] ?? min,
+			for (const [key, min] of Object.entries(recordAt(groups, group))) {
+				ranges[key.slice(0, 1).toUpperCase()] = {
+					min: Number(min),
+					max: Number(upperValues[key] ?? min),
 				}
 			}
+
+			bounds[group] = ranges
 		}
 
 		out[typeName] = bounds
@@ -162,11 +179,9 @@ const render = async (list: Worn[]) => {
 	const bounds = await getBounds()
 	const body = req(panel, ".btr-adjust-body")
 	const open = new Set(
-		[...body.querySelectorAll<HTMLElement>(".btr-adjust-item.btr-adjust-expanded")].map(
-			(x) => x.dataset.id,
-		),
+		findAll<HTMLElement>(body, ".btr-adjust-item.btr-adjust-expanded").map((x) => x.dataset["id"]),
 	)
-	const focused = (document.activeElement as HTMLElement | null)?.dataset?.key
+	const focused = (document.activeElement as HTMLElement | null)?.dataset?.["key"]
 
 	body.replaceChildren()
 
@@ -194,7 +209,7 @@ const render = async (list: Worn[]) => {
 			</div>
 		</details>`
 
-		item.dataset.id = String(asset.id)
+		item.dataset["id"] = String(asset.id)
 		item.open = open.size ? open.has(String(asset.id)) : index === 0
 		item.classList.toggle("btr-adjust-expanded", item.open)
 		slideOpen(item)
@@ -219,7 +234,12 @@ const render = async (list: Worn[]) => {
 			const group = html`<fieldset class="btr-adjust-group"><legend>${slider.label}</legend></fieldset>`
 
 			for (const axis of slider.axes) {
-				const range = limits[slider.group][axis]
+				const range = limits?.[slider.group]?.[axis]
+
+				if (!range) {
+					continue
+				}
+
 				const key = `${asset.id}-${slider.group}-${axis}`
 				const value = meta[slider.group][axis]
 				const row = html`<label class="btr-adjust-row">
@@ -237,7 +257,7 @@ const render = async (list: Worn[]) => {
 
 				const input = req<HTMLInputElement>(row, "input")
 				const output = req(row, "output")
-				input.dataset.key = key
+				input.dataset["key"] = key
 
 				const show = () => {
 					const number = Number(input.value)

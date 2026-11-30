@@ -1,21 +1,32 @@
 import type { InjectedTable } from "@/pageWorld/functions"
 import { contentScript } from "@/pageWorld/messaging"
-import { reactHook } from "@/pageWorld/react"
+import { reactHook, type GlobalState } from "@/pageWorld/react"
+import { isElement, str } from "@/pageWorld/types"
+
+/** Roblox's ItemCard props, unchecked. */
+interface ItemCardProps {
+	type?: string
+	id?: number
+}
+
+interface ItemDetailsProps {
+	itemDetails: { id: unknown; assetType: unknown; itemType: unknown }
+}
 
 export const catalogFunctions = {
 	showOwnedAssets: () => {
-		const ownedAssets: Record<string, any> = {}
+		const ownedAssets: Record<number, GlobalState<boolean>> = {}
 
 		contentScript.listen("updateOwnedAssets", (changes) => {
-			for (const [assetId, isOwned] of Object.entries(changes) as [string, any][]) {
+			for (const [assetId, isOwned] of Object.entries(changes)) {
 				ownedAssets[+assetId]?.set(isOwned)
 			}
 		})
 
-		reactHook.hijackConstructor(
+		reactHook.hijackConstructor<ItemCardProps>(
 			// ItemCard
-			(props: any) => "unitsAvailableForConsumption" in props && "id" in props,
-			(target: any, thisArg: any, args: any[]) => {
+			(props) => "unitsAvailableForConsumption" in props && "id" in props,
+			(target, thisArg, args) => {
 				const props = args[0]
 				const result = target.apply(thisArg, args)
 
@@ -31,11 +42,11 @@ export const catalogFunctions = {
 
 					const owned = reactHook.useGlobalState(state)
 
-					if (owned) {
-						result.props.className = (result.props.className ?? "") + " btr-owned"
+					if (owned && isElement(result)) {
+						result.props.className = `${String(result.props.className ?? "")} btr-owned`
 
-						const parent = reactHook.queryElement(result, (x: any) =>
-							x.props.className?.includes("item-card-link"),
+						const parent = reactHook.queryElement(result, (x) =>
+							str(x.props.className)?.includes("item-card-link"),
 						)
 
 						if (parent) {
@@ -45,7 +56,7 @@ export const catalogFunctions = {
 								children = parent.props.children = children ? [children] : []
 							}
 
-							children.unshift(
+							;(children as unknown[]).unshift(
 								reactHook.createElement("span", {
 									className: "btr-item-owned",
 									children: reactHook.createElement("span", {
@@ -63,18 +74,21 @@ export const catalogFunctions = {
 		)
 	},
 	itemdetails: () => {
-		reactHook.hijackConstructor(
-			(props: any) => "itemDetails" in props,
-			(target: any, thisArg: any, args: any[]) => {
+		reactHook.hijackConstructor<ItemDetailsProps>(
+			(props) => "itemDetails" in props,
+			(target, thisArg, args) => {
 				const result = target.apply(thisArg, args)
 
 				try {
 					const props = args[0]
 
-					if (result?.props?.className?.includes("item-details-info-header")) {
+					if (
+						isElement(result) &&
+						str(result.props.className)?.includes("item-details-info-header")
+					) {
 						const { itemDetails } = props
 
-						result.props.children.splice(
+						;(result.props.children as unknown[]).splice(
 							1,
 							0,
 							reactHook.createElement("div", {

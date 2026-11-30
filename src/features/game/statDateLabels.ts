@@ -5,6 +5,7 @@ import { GAME, routePlaceId } from "@/features/game/dom"
 import { showStatDate } from "@/features/game/statDates"
 import { RobloxApi } from "@/api/RobloxApi"
 import { findAll } from "@/dom/query"
+import { field } from "@/api/check"
 
 const STAT = ".game-stat .text-lead"
 
@@ -39,11 +40,14 @@ export const statDatesFeature = defineFeature({
 	live: false,
 	async run(ctx) {
 		const page = await ctx.waitFor<HTMLElement>(GAME.page)
-		const data: any = page && (await RobloxApi.economy.getAssetDetails(routePlaceId(ctx)))
+		const details = page && (await RobloxApi.economy.getAssetDetails(routePlaceId(ctx)))
+		const updated = field(details, "Updated")
 
-		if (!page || !data?.Updated || ctx.signal.aborted) {
+		if (!page || !updated || ctx.signal.aborted) {
 			return
 		}
+
+		const data = { Created: String(field(details, "Created")), Updated: String(updated) }
 
 		const exact = ctx.settings.get("gamedetails.exactDates")
 
@@ -52,7 +56,7 @@ export const statDatesFeature = defineFeature({
 		const dateStats = (lead: HTMLElement): HTMLElement[] =>
 			Array.prototype.filter.call(
 				findAll(lead.closest(GAME.statLists) ?? page, STAT),
-				(stat: HTMLElement) => !!stat.dataset.btrStatDate || looksLikeDate(stat.textContent ?? ""),
+				(stat: HTMLElement) => !!stat.dataset["btrStatDate"] || looksLikeDate(stat.textContent ?? ""),
 			)
 
 		const stats = await ctx.waitFor<HTMLElement>(GAME.statLists, { root: page })

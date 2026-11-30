@@ -49,9 +49,9 @@ test("communities sort by rank, members or name, keeping ties in order", () => {
 	assert.deepEqual(names(sortCommunities(list, "members")), ["gamma", "beta", "delta", "Alpha"])
 	assert.deepEqual(names(sortCommunities(list, "name")), ["Alpha", "beta", "delta", "gamma"])
 
-	assert.equal(matchesFilter(list[1], "alp own"), true)
-	assert.equal(matchesFilter(list[1], "admin"), false)
-	assert.equal(matchesFilter(list[0], "  "), true)
+	assert.equal(matchesFilter(list[1]!, "alp own"), true)
+	assert.equal(matchesFilter(list[1]!, "admin"), false)
+	assert.equal(matchesFilter(list[0]!, "  "), true)
 })
 
 test("the most played together game comes from its own insight", () => {

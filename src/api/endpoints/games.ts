@@ -51,59 +51,59 @@ export interface PlaceDetails {
 }
 
 const readCreator = (json: unknown): GameCreator | null =>
-	isRecord(json) && isId(json.id)
+	isRecord(json) && isId(json["id"])
 		? {
-				id: json.id,
-				name: str(json.name) ?? "",
-				type: str(json.type) ?? "",
-				hasVerifiedBadge: json.hasVerifiedBadge === true,
+				id: json["id"],
+				name: str(json["name"]) ?? "",
+				type: str(json["type"]) ?? "",
+				hasVerifiedBadge: json["hasVerifiedBadge"] === true,
 			}
 		: null
 
 const readGame = (json: unknown): GameDetails | null =>
-	isRecord(json) && isId(json.id) && typeof json.name === "string"
+	isRecord(json) && isId(json["id"]) && typeof json["name"] === "string"
 		? {
-				id: json.id,
-				rootPlaceId: isId(json.rootPlaceId) ? json.rootPlaceId : 0,
-				name: json.name,
-				description: str(json.description) ?? "",
-				playing: num(json.playing),
-				visits: num(json.visits),
-				favoritedCount: num(json.favoritedCount),
-				maxPlayers: num(json.maxPlayers),
-				price: num(json.price),
-				created: str(json.created) ?? "",
-				updated: str(json.updated) ?? "",
-				creator: readCreator(json.creator),
-				genre: str(json.genre_l1) ?? "",
-				subgenre: str(json.genre_l2) ?? "",
+				id: json["id"],
+				rootPlaceId: isId(json["rootPlaceId"]) ? json["rootPlaceId"] : 0,
+				name: json["name"],
+				description: str(json["description"]) ?? "",
+				playing: num(json["playing"]),
+				visits: num(json["visits"]),
+				favoritedCount: num(json["favoritedCount"]),
+				maxPlayers: num(json["maxPlayers"]),
+				price: num(json["price"]),
+				created: str(json["created"]) ?? "",
+				updated: str(json["updated"]) ?? "",
+				creator: readCreator(json["creator"]),
+				genre: str(json["genre_l1"]) ?? "",
+				subgenre: str(json["genre_l2"]) ?? "",
 			}
 		: null
 
 const readVotes = (json: unknown): GameVotes | null =>
 	isRecord(json) &&
-	isId(json.id) &&
-	Number.isSafeInteger(json.upVotes) &&
-	Number.isSafeInteger(json.downVotes)
-		? { id: json.id, upVotes: json.upVotes as number, downVotes: json.downVotes as number }
+	isId(json["id"]) &&
+	Number.isSafeInteger(json["upVotes"]) &&
+	Number.isSafeInteger(json["downVotes"])
+		? { id: json["id"], upVotes: json["upVotes"] as number, downVotes: json["downVotes"] as number }
 		: null
 
 const readPlace = (json: unknown): PlaceDetails | null =>
-	isRecord(json) && isId(json.placeId)
+	isRecord(json) && isId(json["placeId"])
 		? {
-				placeId: json.placeId,
-				universeId: num(json.universeId) ?? 0,
-				universeRootPlaceId: num(json.universeRootPlaceId) ?? 0,
-				name: str(json.name) ?? "",
-				description: str(json.description) ?? "",
-				builder: str(json.builder) ?? "",
-				builderId: num(json.builderId) ?? 0,
-				isPlayable: json.isPlayable === true,
-				reasonProhibited: str(json.reasonProhibited) ?? "",
-				price: num(json.price) ?? 0,
-				imageToken: str(json.imageToken) ?? "",
-				url: str(json.url) ?? "",
-				hasVerifiedBadge: json.hasVerifiedBadge === true,
+				placeId: json["placeId"],
+				universeId: num(json["universeId"]) ?? 0,
+				universeRootPlaceId: num(json["universeRootPlaceId"]) ?? 0,
+				name: str(json["name"]) ?? "",
+				description: str(json["description"]) ?? "",
+				builder: str(json["builder"]) ?? "",
+				builderId: num(json["builderId"]) ?? 0,
+				isPlayable: json["isPlayable"] === true,
+				reasonProhibited: str(json["reasonProhibited"]) ?? "",
+				price: num(json["price"]) ?? 0,
+				imageToken: str(json["imageToken"]) ?? "",
+				url: str(json["url"]) ?? "",
+				hasVerifiedBadge: json["hasVerifiedBadge"] === true,
 			}
 		: null
 

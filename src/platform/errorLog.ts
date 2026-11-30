@@ -121,8 +121,9 @@ const record = (entry: ErrorReport) => {
 			const index = log.findIndex((other) => errorKey(other) === key)
 
 			// A repeat, however long after, only adds to the count and moves to the end.
-			if (index !== -1) {
-				const [same] = log.splice(index, 1)
+			const same = index === -1 ? undefined : log.splice(index, 1)[0]
+
+			if (same) {
 				log.push({ ...same, ...entry, count: same.count + 1, first: same.first ?? same.at, version })
 			} else {
 				log.push({ ...entry, count: 1, version })

@@ -15,7 +15,7 @@ import {
 	votePercent,
 	type RecentGame,
 } from "@/features/home/continueOrder"
-import { req } from "@/dom/query"
+import { req, toArray } from "@/dom/query"
 
 // Cards are ordered with CSS, so Roblox's own drawing of the row is never disturbed.
 
@@ -94,7 +94,7 @@ const orderRow = (games: RecentGame[], maxNew: number) => {
 		return 0
 	}
 
-	const cards = [...list.children].filter((child): child is HTMLElement => child instanceof HTMLElement)
+	const cards = toArray(list.children).filter((child): child is HTMLElement => child instanceof HTMLElement)
 	const byId = new Map(games.map((game) => [game.universeId, game]))
 	let added = 0
 

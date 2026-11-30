@@ -4,6 +4,7 @@ import { nextDay, startOfDay } from "@/features/activity/shared"
 import { req, findAll } from "@/dom/query"
 import { on } from "@/dom/events"
 import { dateFormat } from "@/util/date"
+import { must } from "@/util"
 
 export interface ChartPoint {
 	at: number
@@ -104,8 +105,8 @@ const downsample = (points: ChartPoint[], step: boolean): ChartPoint[] => {
 		return points
 	}
 
-	const from = points[0].at
-	const span = (points.at(-1)!.at - from) / MAX_POINTS
+	const from = must(points[0]).at
+	const span = (must(points.at(-1)).at - from) / MAX_POINTS
 	const buckets = new Map<number, ChartPoint[]>()
 
 	for (const point of points) {
@@ -117,7 +118,7 @@ const downsample = (points: ChartPoint[], step: boolean): ChartPoint[] => {
 
 	return [...buckets.values()].map((list) =>
 		step
-			? list.at(-1)!
+			? must(list.at(-1))
 			: {
 					at: list.reduce((sum, point) => sum + point.at, 0) / list.length,
 					value: list.reduce((sum, point) => sum + point.value, 0) / list.length,
@@ -126,15 +127,18 @@ const downsample = (points: ChartPoint[], step: boolean): ChartPoint[] => {
 }
 
 const runs = (points: ChartPoint[]) => {
-	const gaps = points.slice(1).map((point, i) => point.at - points[i].at)
+	const gaps = points.slice(1).map((point, i) => point.at - must(points[i]).at)
 	const usual = gaps.toSorted((a, b) => a - b)[Math.floor(gaps.length / 2)] ?? 0
 	const result: ChartPoint[][] = []
 
 	points.forEach((point, i) => {
-		if (i === 0 || point.at - points[i - 1].at > usual * 3) {
+		const before = points[i - 1]
+		const run = result.at(-1)
+
+		if (!before || !run || point.at - before.at > usual * 3) {
 			result.push([point])
 		} else {
-			result.at(-1)!.push(point)
+			run.push(point)
 		}
 	})
 
@@ -157,21 +161,20 @@ const perDay = (points: ChartPoint[], mode: "gain" | "peak"): ChartBar[] => {
 		days.set(day, list)
 	}
 
-	const keys = [...days.keys()].toSorted((a, b) => a - b)
+	const sorted = [...days].toSorted((a, b) => a[0] - b[0])
 
-	return keys.map((day, i) => {
-		const list = days.get(day)!
-
+	return sorted.map(([day, list], i) => {
 		if (mode === "peak") {
 			return { at: day, value: Math.max(...list.map((point) => point.value)) }
 		}
 
-		const previous = i > 0 ? days.get(keys[i - 1])!.at(-1)! : list[0]
-		const bar: ChartBar = { at: day, value: list.at(-1)!.value - previous.value }
+		const before = sorted[i - 1]
+		const previous = must(before ? before[1].at(-1) : list[0])
+		const bar: ChartBar = { at: day, value: must(list.at(-1)).value - previous.value }
 
 		// A day or more with no samples folds into the next one with any.
-		if (i > 0 && nextDay(keys[i - 1]) !== day) {
-			bar.detail = `Since ${dateFormat(new Date(keys[i - 1]), "MMM D")}`
+		if (before && nextDay(before[0]) !== day) {
+			bar.detail = `Since ${dateFormat(new Date(before[0]), "MMM D")}`
 		}
 
 		return bar
@@ -288,8 +291,8 @@ const frame = (
 	const span = last - first
 	const innerWidth = width - MARGIN.left - MARGIN.right
 	const innerHeight = HEIGHT - MARGIN.top - MARGIN.bottom
-	const low = ticks[0]
-	const high = ticks.at(-1)!
+	const low = ticks[0] ?? 0
+	const high = ticks.at(-1) ?? low
 	const x = (at: number) => MARGIN.left + ((at - first) / (span || 1)) * innerWidth
 	const y = (value: number) => MARGIN.top + innerHeight - ((value - low) / (high - low || 1)) * innerHeight
 	const timeAt = (px: number) => first + ((px - MARGIN.left) / innerWidth) * span
@@ -319,7 +322,7 @@ const frame = (
 			class: "btr-chart-axis",
 			"text-anchor": "end",
 		})
-		text.textContent = labels[i]
+		text.textContent = labels[i] ?? ""
 		chart.append(text)
 	})
 
@@ -351,13 +354,13 @@ const frame = (
 	const show = (index: number | null) => {
 		findAll(tooltip, ".btr-chart-note").forEach((note) => note.remove())
 
-		if (index === null) {
+		const hover = index === null ? undefined : options.hovers[index]
+
+		if (!hover) {
 			cross.style.display = dot.style.display = "none"
 			tooltip.hidden = true
 			return
 		}
-
-		const hover = options.hovers[index]
 		cross.setAttribute("x1", String(hover.x))
 		cross.setAttribute("x2", String(hover.x))
 		dot.setAttribute("cx", String(hover.x))
@@ -386,12 +389,16 @@ const frame = (
 
 	const nearest = (px: number) => {
 		let best = 0
+		let bestDistance = Infinity
 
-		for (let i = 1; i < options.hovers.length; i++) {
-			if (Math.abs(options.hovers[i].x - px) < Math.abs(options.hovers[best].x - px)) {
+		options.hovers.forEach((hover, i) => {
+			const distance = Math.abs(hover.x - px)
+
+			if (distance < bestDistance) {
 				best = i
+				bestDistance = distance
 			}
-		}
+		})
 
 		return best
 	}
@@ -468,12 +475,14 @@ const drawLine = (
 	options: Required<Pick<ChartOptions, "format">> & ChartOptions,
 	onSelect: (from: number, to: number) => void,
 ) => {
-	const until =
-		options.step && options.until ? Math.max(options.until, points.at(-1)!.at) : points.at(-1)!.at
-	const first = points[0].at
+	const lastAt = must(points.at(-1)).at
+	const until = options.step && options.until ? Math.max(options.until, lastAt) : lastAt
+	const first = must(points[0]).at
 	const values = points.map((point) => point.value)
 	const ticks = niceTicks(Math.min(...values), Math.max(...values))
 	const width = Math.max(240, plot.clientWidth || 456)
+	const tickLow = ticks[0] ?? 0
+	const tickHigh = ticks.at(-1) ?? tickLow
 	const markers = (options.markers ?? []).filter((marker) => marker.at >= first && marker.at <= until)
 
 	// Positions first, so the hover list can be built before drawing.
@@ -482,14 +491,14 @@ const drawLine = (
 	const px = (at: number) => MARGIN.left + ((at - first) / span) * innerWidth
 	const innerHeight = HEIGHT - MARGIN.top - MARGIN.bottom
 	const py = (value: number) =>
-		MARGIN.top + innerHeight - ((value - ticks[0]) / (ticks.at(-1)! - ticks[0] || 1)) * innerHeight
+		MARGIN.top + innerHeight - ((value - tickLow) / (tickHigh - tickLow || 1)) * innerHeight
 
 	const hovers: Hover[] = points.map((point, i) => ({
 		x: px(point.at),
 		y: py(point.value),
 		value: options.format(point.value),
 		time: fullTime(point.at),
-		notes: notesBetween(markers, i ? points[i - 1].at : -Infinity, point.at),
+		notes: notesBetween(markers, points[i - 1]?.at ?? -Infinity, point.at),
 	}))
 
 	const { marks, x, y, low } = frame(plot, {
@@ -527,13 +536,14 @@ const drawLine = (
 	const lineRuns = options.step ? [points] : runs(points)
 
 	lineRuns.forEach((run, i) => {
-		const end = options.step && i === lineRuns.length - 1 ? until : run.at(-1)!.at
+		const start = must(run[0])
+		const end = options.step && i === lineRuns.length - 1 ? until : must(run.at(-1)).at
 		const line = pathOf(run, end)
 
-		if (run.length > 1 || end > run[0].at) {
+		if (run.length > 1 || end > start.at) {
 			marks.append(
 				svg("path", {
-					d: `${line}L${x(end)},${y(low)}L${x(run[0].at)},${y(low)}Z`,
+					d: `${line}L${x(end)},${y(low)}L${x(start.at)},${y(low)}Z`,
 					class: "btr-chart-area",
 				}),
 			)
@@ -542,10 +552,8 @@ const drawLine = (
 		marks.append(svg("path", { d: line, class: "btr-chart-line" }))
 
 		// A lone sample between gaps is still shown.
-		if (run.length === 1 && end === run[0].at) {
-			marks.append(
-				svg("circle", { cx: x(run[0].at), cy: y(run[0].value), r: 4, class: "btr-chart-dot" }),
-			)
+		if (run.length === 1 && end === start.at) {
+			marks.append(svg("circle", { cx: x(start.at), cy: y(start.value), r: 4, class: "btr-chart-dot" }))
 		}
 	})
 }
@@ -561,17 +569,19 @@ const drawBars = (
 	const width = Math.max(240, plot.clientWidth || 456)
 	const values = bars.map((bar) => bar.value)
 	const ticks = niceTicks(Math.min(0, ...values), Math.max(0, ...values))
+	const tickLow = ticks[0] ?? 0
+	const tickHigh = ticks.at(-1) ?? tickLow
 
 	// Each bar sits mid-day, so the axis runs half a day past the first and last.
-	const first = bars[0].at
-	const last = nextDay(bars.at(-1)!.at)
+	const first = must(bars[0]).at
+	const last = nextDay(must(bars.at(-1)).at)
 	const innerWidth = width - MARGIN.left - MARGIN.right
 	const band = innerWidth / Math.max(1, (last - first) / (24 * 60 * 60e3))
 	const barWidth = Math.max(2, Math.min(BAR_MAX, band * 0.7))
 	const centre = (bar: ChartBar) => bar.at + (nextDay(bar.at) - bar.at) / 2
 	const innerHeight = HEIGHT - MARGIN.top - MARGIN.bottom
 	const py = (value: number) =>
-		MARGIN.top + innerHeight - ((value - ticks[0]) / (ticks.at(-1)! - ticks[0] || 1)) * innerHeight
+		MARGIN.top + innerHeight - ((value - tickLow) / (tickHigh - tickLow || 1)) * innerHeight
 
 	const hovers: Hover[] = bars.map((bar) => ({
 		x: MARGIN.left + ((centre(bar) - first) / (last - first)) * innerWidth,
@@ -583,7 +593,7 @@ const drawBars = (
 
 	// Labelled at days that have bars, as the axis runs on to the end of the last.
 	const labelled = [...new Set([0, 1, 2, 3].map((i) => Math.round(((bars.length - 1) * i) / 3)))]
-	const labelAt = labelled.map((i) => centre(bars[i]))
+	const labelAt = labelled.map((i) => centre(must(bars[i])))
 
 	const { marks, x, y } = frame(plot, {
 		width,
@@ -694,13 +704,13 @@ export const lineChart = (
 			return
 		}
 
-		const until = Math.min(state.to, options.until ?? points.at(-1)!.at)
+		const until = Math.min(state.to, options.until ?? must(points.at(-1)).at)
 		const header = req(figure, ".btr-chart-time-header")
 		const changeHeader = req(figure, ".btr-chart-change-header")
 		body.replaceChildren()
 
 		if (state.view === "daily") {
-			const bars = perDay(visible(), options.daily!)
+			const bars = perDay(visible(), must(options.daily, "daily mode"))
 			const byDay = options.daily === "gain" ? `${label} gained` : `Highest ${label.toLowerCase()}`
 
 			plot.setAttribute("aria-label", `${byDay} per day, ${bars.length} days`)
@@ -725,7 +735,7 @@ export const lineChart = (
 
 		plot.setAttribute(
 			"aria-label",
-			`${label}, from ${format(points[0].value)} to ${format(points.at(-1)!.value)} between ${fullTime(points[0].at)} and ${fullTime(until)}`,
+			`${label}, from ${format(must(points[0]).value)} to ${format(must(points.at(-1)).value)} between ${fullTime(must(points[0]).at)} and ${fullTime(until)}`,
 		)
 		drawLine(plot, points, { ...options, format, until }, select)
 
@@ -829,6 +839,7 @@ export const weekHeatmap = (
 ): HTMLElement => {
 	const format = options.format ?? defaultFormat
 	const cell = options.cell ?? format
+	const valueAt = (day: number, hour: number) => cells[day]?.[hour] ?? 0
 	const figure = html`<figure class="btr-chart">
 		<div class="btr-chart-head">
 			<figcaption class="btr-chart-title">${label}</figcaption>
@@ -891,7 +902,7 @@ export const weekHeatmap = (
 						height: CELL_HEIGHT - 2,
 						rx: 3,
 						class: "btr-heat-cell",
-						"data-step": stepOf(cells[day][hour]),
+						"data-step": stepOf(valueAt(day, hour)),
 					}),
 				)
 			}
@@ -931,7 +942,7 @@ export const weekHeatmap = (
 			focus.setAttribute("x", String(left + hour * cellWidth))
 			focus.setAttribute("y", String(top + day * CELL_HEIGHT))
 			focus.style.display = ""
-			req(tooltip, "strong").textContent = format(cells[day][hour])
+			req(tooltip, "strong").textContent = format(valueAt(day, hour))
 			req(tooltip, "span").textContent =
 				`${dayNames[day]}, ${hourName(hour)} to ${hourName((hour + 1) % 24)}`
 			tooltip.hidden = false
@@ -988,7 +999,7 @@ export const weekHeatmap = (
 			<td>${hourName(hour)}</td>
 		</tr>`
 		for (let day = 0; day < 7; day++) {
-			row.append(html`<td>${cells[day][hour] ? cell(cells[day][hour]) : ""}</td>`)
+			row.append(html`<td>${valueAt(day, hour) ? cell(valueAt(day, hour)) : ""}</td>`)
 		}
 		body.append(row)
 	}
@@ -1000,7 +1011,7 @@ export const weekHeatmap = (
 		csvLink(label, () =>
 			[
 				["day", ...[...Array(24)].map((_, hour) => String(hour))],
-				...dayNames.map((name, day) => [name].concat(cells[day].map(String))),
+				...dayNames.map((name, day) => [name].concat((cells[day] ?? []).map(String))),
 			]
 				.map((row) => row.join(","))
 				.join("\r\n"),

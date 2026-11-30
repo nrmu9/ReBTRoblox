@@ -355,6 +355,7 @@ const runBrowser = async (browserName, tests, recordings) => {
 		process.removeListener("SIGINT", stop)
 		await browser.close().catch(() => {})
 		fs.rmSync(extensionDir, { recursive: true, force: true })
+		fs.rmSync(`${extensionDir}.maps`, { recursive: true, force: true })
 	}
 
 	for (const problem of runProblems) {

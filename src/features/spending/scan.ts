@@ -36,6 +36,8 @@ import {
 	type ScanState,
 } from "@/features/spending/store"
 import { SETTINGS } from "@/platform/settings"
+import { robloxFetch } from "@/api/request"
+import { isRecord } from "@/api/check"
 
 // Runs in the background, so it goes on with no Roblox tab open and only once at a time.
 
@@ -92,7 +94,7 @@ type PageResult =
 	| { type: "failed" }
 
 export const fetchPage = async (url: string): Promise<PageResult> => {
-	const res = await fetch(url, { credentials: "include" }).catch(() => null)
+	const res = await robloxFetch({ url, credentials: "include", retries: 0 }).catch(() => null)
 
 	if (!res) {
 		return { type: "failed" }
@@ -102,20 +104,26 @@ export const fetchPage = async (url: string): Promise<PageResult> => {
 		return { type: "serverError" }
 	}
 
-	const json = await res.json().catch(() => null)
+	const json: unknown = await res.json().catch(() => null)
+	const answer = isRecord(json) ? json : {}
+	const { errors, data, nextPageCursor: next } = answer
 
-	if (res.status === 400 && json?.errors?.some((error: any) => error?.code === PAST_PAGING_LIMIT)) {
+	if (
+		res.status === 400 &&
+		Array.isArray(errors) &&
+		errors.some((error) => isRecord(error) && error["code"] === PAST_PAGING_LIMIT)
+	) {
 		return { type: "end" }
 	}
 
-	if (!res.ok || !Array.isArray(json?.data)) {
+	if (!res.ok || !Array.isArray(data)) {
 		return { type: "failed" }
 	}
 
 	return {
 		type: "page",
-		data: json.data,
-		next: typeof json.nextPageCursor === "string" && json.nextPageCursor ? json.nextPageCursor : null,
+		data,
+		next: typeof next === "string" && next ? next : null,
 	}
 }
 

@@ -33,6 +33,10 @@ const flushDom = (): void => {
 	for (let index = domListeners.length; index--;) {
 		const listener = domListeners[index]
 
+		if (!listener) {
+			continue
+		}
+
 		if (!listener.connected) {
 			domListeners.splice(index, 1)
 			continue

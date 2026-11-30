@@ -180,8 +180,8 @@ test("bad values are refused", () => {
 
 test("the page never gets private settings", () => {
 	assert.equal(SETTINGS.serialize().profile.watchedUsers, "[1]")
-	assert.equal(SETTINGS.serializeForPage().profile?.watchedUsers, undefined)
-	assert.equal(SETTINGS.serializeForPage().profile?.instantJoin, true)
+	assert.equal(SETTINGS.serializeForPage()["profile"]?.["watchedUsers"], undefined)
+	assert.equal(SETTINGS.serializeForPage()["profile"]?.["instantJoin"], true)
 })
 
 test("a write from another tab applies without being saved back", async () => {

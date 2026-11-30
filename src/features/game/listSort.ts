@@ -1,3 +1,5 @@
+import { isRecord } from "@/api/check"
+
 export interface DevProduct {
 	/** The product id Roblox's own product links use. */
 	id: number
@@ -32,24 +34,24 @@ export const parseDevProducts = (list: unknown): DevProduct[] => {
 		return []
 	}
 
-	return list.flatMap((entry: any): DevProduct[] => {
-		const productId = id(entry?.ProductId)
+	return list.filter(isRecord).flatMap((entry): DevProduct[] => {
+		const productId = id(entry["ProductId"])
 
 		if (!productId) {
 			return []
 		}
 
-		const price = entry.PriceInRobux
+		const price = entry["PriceInRobux"]
 
 		return [
 			{
 				id: productId,
-				name: typeof entry.Name === "string" ? entry.Name : "",
+				name: typeof entry["Name"] === "string" ? entry["Name"] : "",
 				price: typeof price === "number" && Number.isSafeInteger(price) && price >= 0 ? price : null,
-				forSale: entry.IsForSale !== false,
-				iconId: id(entry.IconImageAssetId) ?? 0,
-				created: time(entry.Created),
-				updated: time(entry.Updated),
+				forSale: entry["IsForSale"] !== false,
+				iconId: id(entry["IconImageAssetId"]) ?? 0,
+				created: time(entry["Created"]),
+				updated: time(entry["Updated"]),
 			},
 		]
 	})
@@ -60,17 +62,17 @@ export const parsePlaces = (list: unknown): UniversePlace[] => {
 		return []
 	}
 
-	return list.flatMap((entry: any): UniversePlace[] => {
-		const placeId = id(entry?.id)
+	return list.filter(isRecord).flatMap((entry): UniversePlace[] => {
+		const placeId = id(entry["id"])
 
 		return placeId
 			? [
 					{
 						id: placeId,
-						name: typeof entry.name === "string" ? entry.name : "",
-						isRoot: entry.isRootPlace === true,
-						created: time(entry.created),
-						updated: time(entry.updated),
+						name: typeof entry["name"] === "string" ? entry["name"] : "",
+						isRoot: entry["isRootPlace"] === true,
+						created: time(entry["created"]),
+						updated: time(entry["updated"]),
 					},
 				]
 			: []

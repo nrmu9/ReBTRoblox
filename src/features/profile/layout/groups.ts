@@ -9,9 +9,33 @@ import { BATCH, chunks } from "@/api/helpers"
 import { RobloxApi } from "@/api/RobloxApi"
 import { thumbnails } from "@/api/cache"
 import { req } from "@/dom/query"
+import { field, isId, isRecord, listOf } from "@/api/check"
 
 const PAGE_SIZE = 8
 const OWN_COMMUNITIES_KEPT = 10 * 60e3
+
+interface Membership {
+	group: { id: number; name: string; memberCount: number }
+	role: { name: string; rank: number }
+	isPrimaryGroup: boolean
+}
+
+const readMembership = (entry: unknown): Membership | null => {
+	const group = field(entry, "group")
+	const role = field(entry, "role")
+
+	return isRecord(group) && isId(group["id"]) && isRecord(role)
+		? {
+				group: {
+					id: group["id"],
+					name: String(group["name"]),
+					memberCount: Number(group["memberCount"]),
+				},
+				role: { name: String(role["name"]), rank: Number(role["rank"]) },
+				isPrimaryGroup: field(entry, "isPrimaryGroup") === true,
+			}
+		: null
+}
 
 const getOwnCommunities = async (me: number): Promise<Set<number>> => {
 	const cached = btrLocalStorage.getItem<number[]>(`ownCommunities-${me}`)
@@ -22,7 +46,7 @@ const getOwnCommunities = async (me: number): Promise<Set<number>> => {
 
 	try {
 		const json = await RobloxApi.groups.getUserGroupRoles(me)
-		const ids: number[] = (json?.data ?? []).map((entry: any) => entry.group.id)
+		const ids = (listOf(json, "data", readMembership) ?? []).map((entry) => entry.group.id)
 
 		btrLocalStorage.setItem(`ownCommunities-${me}`, ids, { expires: Date.now() + OWN_COMMUNITIES_KEPT })
 		return new Set(ids)
@@ -31,7 +55,7 @@ const getOwnCommunities = async (me: number): Promise<Set<number>> => {
 	}
 }
 
-const communityCard = ({ group, role }: any, mutual: boolean) => {
+const communityCard = ({ group, role }: Membership, mutual: boolean) => {
 	const card = html` <div class="card">
 		<a
 			class="card-link"
@@ -94,9 +118,15 @@ export const initGroups = ({ ctx, root, userId }: Layout): void => {
 
 	ready(() => {
 		// Roblox only loads this list for its own communities section, which this layout replaces.
-		RobloxApi.groups.getUserGroupRoles(userId).then(async (json) => {
+		void RobloxApi.groups.getUserGroupRoles(userId).then(async (json) => {
 			const mine = await mineReady
-			const numGroups = json.data.length
+			const memberships = listOf(json, "data", readMembership)
+
+			if (!memberships) {
+				throw new TypeError("Could not read their communities")
+			}
+
+			const numGroups = memberships.length
 
 			pager.setMaxPage(Math.floor((numGroups - 1) / PAGE_SIZE) + 1)
 			if (numGroups === 0) {
@@ -110,17 +140,17 @@ export const initGroups = ({ ctx, root, userId }: Layout): void => {
 
 			list.replaceChildren()
 
-			const thumbs: Record<string, any> = {}
+			const thumbs: Record<number, HTMLImageElement> = {}
 			const communityCards: CommunityCard[] = []
-			const rank = (entry: any) => (entry.isPrimaryGroup ? 0 : mine.has(entry.group.id) ? 1 : 2)
-			const sorted = json.data.toSorted((a: any, b: any) => rank(a) - rank(b))
+			const rank = (entry: Membership) => (entry.isPrimaryGroup ? 0 : mine.has(entry.group.id) ? 1 : 2)
+			const sorted = memberships.toSorted((a, b) => rank(a) - rank(b))
 
-			const mutual = sorted.filter((entry: any) => mine.has(entry.group.id)).length
+			const mutual = sorted.filter((entry) => mine.has(entry.group.id)).length
 			if (mutual) {
 				req(groups, "h2").append(html`<span class="btr-mutual-count">· ${mutual} mutual</span>`)
 			}
 
-			for (const [index, entry] of (sorted as any[]).entries()) {
+			for (const [index, entry] of sorted.entries()) {
 				const { group, role } = entry
 				const card = communityCard(entry, mine.has(group.id))
 
@@ -154,10 +184,12 @@ export const initGroups = ({ ctx, root, userId }: Layout): void => {
 				const found = await thumbnails.lookupMany("GroupIcon", batch.map(Number), "150x150")
 
 				for (const thumbInfo of found) {
-					if (thumbInfo.imageUrl) {
-						thumbs[thumbInfo.targetId].src = thumbInfo.imageUrl
+					const thumb = thumbs[thumbInfo.targetId]
+
+					if (thumb && thumbInfo.imageUrl) {
+						thumb.src = thumbInfo.imageUrl
 					} else {
-						thumbs[thumbInfo.targetId].parentNode.classList.add("icon-blocked")
+						thumb?.parentElement?.classList.add("icon-blocked")
 					}
 				}
 			}

@@ -15,6 +15,7 @@ import { loggedInUser } from "@/runtime/user"
 import { presence } from "@/api/cache"
 import { dateSince, dateFormat } from "@/util/date"
 import { req } from "@/dom/query"
+import { field, listOf } from "@/api/check"
 
 /** A segment that ended this recently is still going. */
 const CURRENT_FOR = 60e3
@@ -60,14 +61,11 @@ const showLastSeen = (ctx: FeatureContext, userId: number, stat: HTMLElement) =>
 	ctx.signal.addEventListener("abort", stop, { once: true })
 
 	void waitForRobloxResponse(
-		(url, json) =>
-			url.includes("presence.roblox.com/v1/presence/users") &&
-			json?.userPresences?.some((entry: any) => entry.userId === userId),
+		(url, json) => url.includes("presence.roblox.com/v1/presence/users") && !!presenceOf(json, userId),
 	)
 		.then((json) => json ?? presence.list([userId]).then((userPresences) => ({ userPresences })))
 		.then((presences) => {
-			presenceOnline =
-				presences?.userPresences?.find((entry: any) => entry.userId === userId)?.userPresenceType > 0
+			presenceOnline = Number(field(presenceOf(presences, userId), "userPresenceType")) > 0
 			render()
 		})
 
@@ -79,6 +77,9 @@ const showLastSeen = (ctx: FeatureContext, userId: number, stat: HTMLElement) =>
 		void openActivity(userId, name, isOnline, { isOwn: userId === loggedInUser })
 	})
 }
+
+const presenceOf = (json: unknown, userId: number) =>
+	listOf(json, "userPresences", (entry) => (field(entry, "userId") === userId ? entry : null))?.[0]
 
 /** When they were last online, in About, and a menu entry to watch them. */
 export const lastSeenFeature = defineFeature({

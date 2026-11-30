@@ -1,4 +1,5 @@
 import type { ActivityEvent } from "@/features/activity/store"
+import { must } from "@/util"
 
 export const BURST_GAP = 15 * 60e3
 export const BURST_MIN = 4
@@ -6,6 +7,10 @@ export const BURST_MIN = 4
 export type LogItem<T> = { burst: false; event: T } | { burst: true; events: T[] }
 
 export const itemEvents = <T>(item: LogItem<T>): T[] => (item.burst ? item.events : [item.event])
+
+/** A burst always holds at least one event. */
+export const firstEvent = <T>(item: LogItem<T>): T =>
+	item.burst ? must(item.events[0], "burst event") : item.event
 
 const BURST_FIELDS = new Set([
 	"badge",
@@ -53,6 +58,13 @@ const joins = <T extends { at: number }>(a: T, b: T, options: BurstOptions<T>) =
 	)
 }
 
+/** Whether events[i] joins the one before it; false past either end. */
+const joinsAt = <T extends { at: number }>(events: T[], i: number, options: BurstOptions<T>) => {
+	const before = events[i - 1]
+	const event = events[i]
+	return !!before && !!event && joins(before, event, options)
+}
+
 /** `events` sorted by time, either way; long enough runs become one burst. */
 export const groupBursts = <T extends { at: number }>(
 	events: T[],
@@ -63,7 +75,7 @@ export const groupBursts = <T extends { at: number }>(
 	let start = 0
 
 	for (let i = 1; i <= events.length; i++) {
-		if (i < events.length && joins(events[i - 1], events[i], options)) {
+		if (joinsAt(events, i, options)) {
 			continue
 		}
 
@@ -85,7 +97,7 @@ export const groupBursts = <T extends { at: number }>(
 export const openTail = <T extends { at: number }>(events: T[], options: BurstOptions<T>): number => {
 	let start = events.length - 1
 
-	while (start > 0 && joins(events[start - 1], events[start], options)) {
+	while (start > 0 && joinsAt(events, start, options)) {
 		start--
 	}
 

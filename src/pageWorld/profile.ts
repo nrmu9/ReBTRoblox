@@ -3,13 +3,19 @@ import { IS_DEV_MODE } from "@/pageWorld/state"
 import { hijackXHR } from "@/pageWorld/hooks"
 import { contentScript } from "@/pageWorld/messaging"
 import { reactHook } from "@/pageWorld/react"
+import { fields, isElement, str } from "@/pageWorld/types"
+
+/** Whether this is one of our wrappers already. */
+const isWrapper = (element: unknown) =>
+	isElement(element) && !!str(element.props.className)?.startsWith("btr-wrapper-")
+
 export const profileFunctions = {
 	profile: () => {
 		// Always wrapped: this runs before the settings are known.
-		reactHook.inject(".currently-wearing-avatar-with-background", (avatar: any) => {
+		reactHook.inject(".currently-wearing-avatar-with-background", (avatar) => {
 			const children = avatar[0].props.children
 
-			if (!children?.props?.className?.startsWith("btr-wrapper-")) {
+			if (!isWrapper(children)) {
 				avatar[0].props.children = reactHook.createElement("div", {
 					className: "btr-wrapper-container-Avatar",
 					children: reactHook.createElement("div", {
@@ -21,12 +27,19 @@ export const profileFunctions = {
 		})
 
 		// Roblox dropped the tabs for one long page, .profile-content.
-		reactHook.inject(">.profile-tab-content,>.profile-content", (tabContent: any) => {
-			if (!Array.isArray(tabContent[0].props.children)) {
+		reactHook.inject(">.profile-tab-content,>.profile-content", (tabContent) => {
+			const list = tabContent[0].props.children
+
+			if (!Array.isArray(list)) {
 				return
 			}
 
-			for (const child of tabContent[0].props.children) {
+			for (const child of list as unknown[]) {
+				// Sections left out by a condition are false or null.
+				if (!isElement(child)) {
+					continue
+				}
+
 				switch (child.key) {
 					case "About":
 					case "FavoriteExperiences":
@@ -43,11 +56,11 @@ export const profileFunctions = {
 					case "Friends":
 					case "Store":
 						// Moving react's own nodes unmounts the profile; the inner wrapper is moved instead.
-						if (!child.props.children?.props?.className?.startsWith("btr-wrapper-")) {
+						if (!isWrapper(child.props.children)) {
 							child.props.children = reactHook.createElement("div", {
-								className: `btr-wrapper-container-${child.key}`,
+								className: `btr-wrapper-container-${String(child.key)}`,
 								children: reactHook.createElement("div", {
-									className: `btr-wrapper-${child.key}`,
+									className: `btr-wrapper-${String(child.key)}`,
 									children: child.props.children,
 								}),
 							})
@@ -55,7 +68,7 @@ export const profileFunctions = {
 						break
 					default:
 						if (IS_DEV_MODE) {
-							console.log(`Unknown component '${child.key}'`)
+							console.log(`Unknown component '${String(child.key)}'`)
 						}
 				}
 			}
@@ -64,20 +77,30 @@ export const profileFunctions = {
 		// On a cold load the content script starts listening after Roblox has answered.
 		const profileResponses: Record<string, unknown> = {}
 
-		hijackXHR((request: any) => {
+		hijackXHR((request) => {
 			if (request.url === "https://apis.roblox.com/profile-platform-api/v1/profiles/get") {
-				request.onResponse.push((json: any) => {
-					if (json?.profileId == null) {
+				request.onResponse.push((json) => {
+					const answer = fields(json)
+					const profileId = answer?.["profileId"]
+
+					if (!answer || profileId == null) {
 						return
 					}
 
 					// Each response carries only a few components.
-					const prev: any = profileResponses[json.profileId]
+					const prev = fields(profileResponses[String(profileId)])
 					const merged = prev
-						? { ...prev, ...json, components: { ...prev.components, ...json.components } }
-						: json
+						? {
+								...prev,
+								...answer,
+								components: {
+									...fields(prev["components"]),
+									...fields(answer["components"]),
+								},
+							}
+						: answer
 
-					profileResponses[json.profileId] = merged
+					profileResponses[String(profileId)] = merged
 					contentScript.send("profileData", merged)
 				})
 			}

@@ -22,7 +22,7 @@ export const showStatDate = (label: HTMLElement, value: string) => {
 
 	// Roblox rewrites labels marked for its own date formatting.
 	label.classList.remove("date-time-i18n")
-	label.dataset.btrStatDate = "true"
+	label.dataset["btrStatDate"] = "true"
 	label.title = statDateTitle(date, clockFormat(true), Date.now())
 	label.replaceChildren(day, html`<span class="btr-stat-time">${time}</span>`)
 }

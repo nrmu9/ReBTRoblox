@@ -1,6 +1,6 @@
 import { watch } from "@/dom/watch"
 import { html } from "@/dom/html"
-import { Navigation } from "@/features/navigation/navigation"
+import { Navigation, type NavigationElement } from "@/features/navigation/navigation"
 import {
 	currentItems,
 	NAV_LISTS,
@@ -11,8 +11,8 @@ import {
 	type NavListName,
 } from "@/features/navigation/navOrder"
 import { SETTINGS } from "@/platform/settings"
-import type { SettingsModalState } from "@/features/settingsPanel/state"
-import { find, req } from "@/dom/query"
+import type { OpenSettingsModal } from "@/features/settingsPanel/state"
+import { find, findAll, req, toArray } from "@/dom/query"
 import { on } from "@/dom/events"
 
 // Our items keep their switches in navigation.elements; others hide via the order lists.
@@ -40,15 +40,20 @@ const elementOf = (key: string, item?: HTMLElement) => {
 
 	// Hidden by a rule on the page rather than a marker on the item.
 	if (key === "link:/plus?referrals") {
-		return Navigation.elements.sidebar_referral ?? null
+		return Navigation.elements["sidebar_referral"] ?? null
 	}
 
 	const marker = item?.querySelector('[class*="btr-nav-node-"]')
-	const name = marker && [...marker.classList].find((name) => name.startsWith("btr-nav-node-"))?.slice(13)
+	const name =
+		marker &&
+		toArray(marker.classList)
+			.find((name) => name.startsWith("btr-nav-node-"))
+			?.slice(13)
 	return name ? (Navigation.elements[name] ?? null) : null
 }
 
-const elementName = (element: any) => String(element.label ?? element.name).replace(/^Show /, "")
+const elementName = (element: NavigationElement) =>
+	String(element.label ?? element.name).replace(/^Show /, "")
 
 const itemName = (key: string, item: HTMLElement) => {
 	const element = elementOf(key, item)
@@ -124,10 +129,10 @@ export const eyeButton = (name: string, shown: boolean, onToggle: () => void) =>
 	return button
 }
 
-const optionsOf = (element: any) => {
-	const options = Object.values(element?.settings ?? {}) as any[]
+const optionsOf = (element: NavigationElement | null | undefined) => {
+	const options = Object.values(element?.settings ?? {})
 
-	if (!options.length) {
+	if (!element || !options.length) {
 		return null
 	}
 
@@ -147,7 +152,7 @@ const optionsOf = (element: any) => {
 
 const EASE = "cubic-bezier(0.2, 0, 0, 1)"
 
-const rowsIn = (root: HTMLElement) => [...root.querySelectorAll<HTMLElement>(".btr-nav-item[data-key]")]
+const rowsIn = (root: HTMLElement) => findAll<HTMLElement>(root, ".btr-nav-item[data-key]")
 
 const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches
 
@@ -177,7 +182,7 @@ export const sortable = (
 	focusAfter: (key: string) => void,
 ) => {
 	let dragging: HTMLElement | null = null
-	const keys = () => [...list.children].map((item) => (item as HTMLElement).dataset.key!)
+	const keys = () => findAll<HTMLElement>(list, "> *").flatMap((item) => item.dataset["key"] ?? [])
 
 	list.addEventListener("pointerdown", (ev) => {
 		const handle = (ev.target as Element).closest(".btr-nav-grip")
@@ -196,7 +201,7 @@ export const sortable = (
 			return
 		}
 
-		ev.dataTransfer?.setData("text/plain", dragging.dataset.key ?? "")
+		ev.dataTransfer?.setData("text/plain", dragging.dataset["key"] ?? "")
 
 		if (ev.dataTransfer) {
 			ev.dataTransfer.effectAllowed = "move"
@@ -227,7 +232,7 @@ export const sortable = (
 			return
 		}
 
-		glide([...list.children] as HTMLElement[], () => over[after ? "after" : "before"](moved))
+		glide(findAll<HTMLElement>(list, "> *"), () => over[after ? "after" : "before"](moved))
 	})
 
 	list.addEventListener("drop", (ev) => ev.preventDefault())
@@ -257,10 +262,10 @@ export const sortable = (
 		const sibling = ev.key === "ArrowUp" ? item.previousElementSibling : item.nextElementSibling
 
 		if (sibling) {
-			glide([...list.children] as HTMLElement[], () =>
+			glide(findAll<HTMLElement>(list, "> *"), () =>
 				sibling[ev.key === "ArrowUp" ? "before" : "after"](item),
 			)
-			focusAfter(item.dataset.key!)
+			focusAfter(item.dataset["key"]!)
 			save(keys())
 		}
 	})
@@ -274,7 +279,7 @@ export const navigationEditorRows = () => [
 	html`<div class="btr-settings-nav-editor"></div>`,
 ]
 
-export const addNavigationEditor = (modal: SettingsModalState) => {
+export const addNavigationEditor = (modal: OpenSettingsModal) => {
 	const host = find(modal.settingsDiv, ".btr-settings-nav-editor")
 
 	if (!host) {
@@ -327,7 +332,7 @@ export const addNavigationEditor = (modal: SettingsModalState) => {
 				</div>
 			</li>`
 
-			row.dataset.key = key
+			row.dataset["key"] = key
 			row.classList.toggle("btr-nav-item-off", !shownNow)
 
 			const grip = req<HTMLButtonElement>(row, ".btr-nav-grip")
@@ -368,7 +373,7 @@ export const addNavigationEditor = (modal: SettingsModalState) => {
 		const cards = NAV_LISTS.map((list) => listCard(list, shown))
 
 		// Our items that are not in a bar on this page, such as the Plus banner.
-		const others = (Object.values(Navigation.elements) as any[]).filter(
+		const others = Object.values(Navigation.elements).filter(
 			(element) => !element.parent && !shown.has(element.name),
 		)
 
@@ -387,7 +392,7 @@ export const addNavigationEditor = (modal: SettingsModalState) => {
 				</li>`
 
 				req(row, ".btr-nav-name").textContent = name
-				row.dataset.key = `element:${element.name}`
+				row.dataset["key"] = `element:${element.name}`
 				row.classList.toggle("btr-nav-item-off", !element.enabled)
 
 				const options = optionsOf(element)
@@ -405,7 +410,7 @@ export const addNavigationEditor = (modal: SettingsModalState) => {
 
 		const before = new Map(
 			(rowsIn(host) as HTMLElement[]).map((row) => [
-				row.dataset.key,
+				row.dataset["key"],
 				{ top: row.getBoundingClientRect().top, off: row.classList.contains("btr-nav-item-off") },
 			]),
 		)
@@ -414,7 +419,7 @@ export const addNavigationEditor = (modal: SettingsModalState) => {
 
 		if (!calm()) {
 			for (const row of rowsIn(host) as HTMLElement[]) {
-				const was = before.get(row.dataset.key)
+				const was = before.get(row.dataset["key"])
 
 				if (!was) {
 					continue

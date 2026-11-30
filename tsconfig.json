@@ -12,6 +12,9 @@
 		"exactOptionalPropertyTypes": true,
 		"noUnusedLocals": true,
 		"noFallthroughCasesInSwitch": true,
+		"noUncheckedIndexedAccess": true,
+		"noImplicitReturns": true,
+		"noPropertyAccessFromIndexSignature": true,
 
 		"noEmit": true,
 		"skipLibCheck": true,

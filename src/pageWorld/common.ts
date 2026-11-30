@@ -3,7 +3,29 @@ import type { InjectedTable } from "@/pageWorld/functions"
 import { settings, IS_DEV_MODE, RobuxToCash } from "@/pageWorld/state"
 import { onSet, hijackFunction, hijackXHR } from "@/pageWorld/hooks"
 import { contentScript } from "@/pageWorld/messaging"
-import { reactHook } from "@/pageWorld/react"
+import { reactHook, type Wrapped } from "@/pageWorld/react"
+import { fields, type PageFn } from "@/pageWorld/types"
+
+/** Adds the robux in a label's text, in the page's chosen currency, after it. */
+const appendCash = (className: string) => (elem: Wrapped) => {
+	const originalText = elem[0].props.children
+	if (typeof originalText !== "string") {
+		return
+	}
+
+	const robux = parseInt(originalText.replace(/\D/g, ""), 10)
+
+	if (Number.isSafeInteger(robux) && RobuxToCash.isEnabled()) {
+		const cash = RobuxToCash.convert(robux)
+
+		elem.append(
+			reactHook.createElement("span", {
+				className,
+				children: ` (${cash})`,
+			}),
+		)
+	}
+}
 
 export const commonFunctions = {
 	// Only the page can see react's hydration marks; see src/dom/hydration.ts.
@@ -151,13 +173,13 @@ export const commonFunctions = {
 				return
 			}
 
-			const clone = new (event.constructor as new (...args: any[]) => Event)(
+			const clone = new (event.constructor as new (type: string, init: object) => Event)(
 				event.type,
 				new Proxy(event, {
 					get(target, prop) {
 						return prop === "bubbles"
 							? bubbles && target.bubbles
-							: (target as unknown as Record<string | symbol, any>)[prop]
+							: (target as unknown as Record<string | symbol, unknown>)[prop]
 					},
 				}),
 			)
@@ -167,16 +189,18 @@ export const commonFunctions = {
 				bubbles: { value: event.bubbles },
 			})
 
-			const clonedAsRecord = clone as unknown as Record<string, any>
-			const eventAsRecord = event as unknown as Record<string, any>
+			const clonedAsRecord = clone as unknown as Record<string, unknown>
+			const eventAsRecord = event as unknown as Record<string, PageFn>
 
 			for (const method of methods) {
-				if (typeof clonedAsRecord[method] === "function") {
-					clonedAsRecord[method] = new Proxy(clonedAsRecord[method], {
-						apply(target: any, thisArg: any, args: any[]) {
+				const original = clonedAsRecord[method]
+
+				if (typeof original === "function") {
+					clonedAsRecord[method] = new Proxy(original as PageFn, {
+						apply(target, thisArg, args: unknown[]) {
 							if (thisArg === clone) {
 								target.apply(thisArg, args)
-								return eventAsRecord[method].apply(event, args)
+								return (eventAsRecord[method] as PageFn).apply(event, args)
 							}
 
 							return target.apply(thisArg, args)
@@ -197,71 +221,15 @@ export const commonFunctions = {
 		}
 	},
 	initReactRobuxToCash: () => {
-		reactHook.inject(".text-robux-lg", (elem: any) => {
-			const originalText = elem[0].props.children
-			if (typeof originalText !== "string") {
-				return
-			}
+		reactHook.inject(".text-robux-lg", appendCash("btr-robuxToCash-big"))
+		reactHook.inject(".text-robux-tile", appendCash("btr-robuxToCash-tile"))
+		reactHook.inject(".text-robux", appendCash("btr-robuxToCash"))
 
-			const robux = parseInt(originalText.replace(/\D/g, ""), 10)
-
-			if (Number.isSafeInteger(robux) && RobuxToCash.isEnabled()) {
-				const cash = RobuxToCash.convert(robux)
-
-				elem.append(
-					reactHook.createElement("span", {
-						className: "btr-robuxToCash-big",
-						children: ` (${cash})`,
-					}),
-				)
-			}
-		})
-
-		reactHook.inject(".text-robux-tile", (elem: any) => {
-			const originalText = elem[0].props.children
-			if (typeof originalText !== "string") {
-				return
-			}
-
-			const robux = parseInt(originalText.replace(/\D/g, ""), 10)
-
-			if (Number.isSafeInteger(robux) && RobuxToCash.isEnabled()) {
-				const cash = RobuxToCash.convert(robux)
-
-				elem.append(
-					reactHook.createElement("span", {
-						className: "btr-robuxToCash-tile",
-						children: ` (${cash})`,
-					}),
-				)
-			}
-		})
-
-		reactHook.inject(".text-robux", (elem: any) => {
-			const originalText = elem[0].props.children
-			if (typeof originalText !== "string") {
-				return
-			}
-
-			const robux = parseInt(originalText.replace(/\D/g, ""), 10)
-
-			if (Number.isSafeInteger(robux) && RobuxToCash.isEnabled()) {
-				const cash = RobuxToCash.convert(robux)
-
-				elem.append(
-					reactHook.createElement("span", {
-						className: "btr-robuxToCash",
-						children: ` (${cash})`,
-					}),
-				)
-			}
-		})
-
-		reactHook.inject(".icon-robux-container", (elem: any) => {
-			const child = elem.find((x: any) => "amount" in x.props)
+		reactHook.inject(".icon-robux-container", (elem) => {
+			const child = elem.find((x) => "amount" in x.props)
 
 			if (child && RobuxToCash.isEnabled()) {
-				const cash = RobuxToCash.convert(child[0].props.amount ?? 0)
+				const cash = RobuxToCash.convert((child[0].props["amount"] ?? 0) as number)
 
 				child.after(
 					reactHook.createElement("span", {
@@ -292,7 +260,7 @@ export const commonFunctions = {
 			],
 		]
 
-		hijackXHR((request: any) => {
+		hijackXHR((request) => {
 			if (String(request.method).toUpperCase() !== "POST") {
 				return
 			}
@@ -322,14 +290,14 @@ export const commonFunctions = {
 		]
 
 		// The content script can start listening after the first responses arrive.
-		const kept: Array<[string, any]> = []
+		const kept: Array<[string, unknown]> = []
 
-		hijackXHR((request: any) => {
+		hijackXHR((request) => {
 			if (!PATTERNS.some((pattern) => pattern.test(request.url))) {
 				return
 			}
 
-			request.onResponse.push((json: any) => {
+			request.onResponse.push((json) => {
 				kept.push([request.url, json])
 				if (kept.length > 40) {
 					kept.shift()
@@ -348,7 +316,7 @@ export const commonFunctions = {
 		// Pushes without a report make Roblox fetch it, which the hook above passes on.
 		let tries = 0
 		const subscribe = () => {
-			const client = (window as any).Roblox?.RealTime?.Factory?.GetClient?.()
+			const client = window.Roblox?.RealTime?.Factory?.GetClient?.()
 
 			if (!client) {
 				if (++tries < 30) {
@@ -357,23 +325,26 @@ export const commonFunctions = {
 				return
 			}
 
-			client.Subscribe("PresenceBulkNotifications", (notifications: any) => {
-				const presences: any[] = []
+			client.Subscribe("PresenceBulkNotifications", (notifications) => {
+				const presences: unknown[] = []
 				const starts: Record<number, number> = {}
 
-				for (const notification of Array.isArray(notifications) ? notifications : []) {
-					const report = notification?.PresenceReport
+				for (const item of Array.isArray(notifications) ? notifications : []) {
+					const notification = fields(item)
+					const report = fields(notification?.["PresenceReport"])
 
-					if (notification?.Type !== "PresenceChanged" || !report) {
+					if (!notification || notification["Type"] !== "PresenceChanged" || !report) {
 						continue
 					}
 
-					presences.push({ ...report, userId: report.userId ?? notification.UserId })
+					const userId = notification["UserId"]
+
+					presences.push({ ...report, userId: report["userId"] ?? userId })
 
 					// Going offline starts now, not when the last session did.
-					starts[notification.UserId] =
-						report.userPresenceType > 0
-							? Date.parse(notification.SessionStarted) || Date.now()
+					starts[userId as number] =
+						(report["userPresenceType"] as number) > 0
+							? Date.parse(notification["SessionStarted"] as string) || Date.now()
 							: Date.now()
 				}
 
@@ -383,15 +354,20 @@ export const commonFunctions = {
 			})
 
 			// The background can't open this connection itself.
-			client.Subscribe("FriendshipNotifications", (notifications: any) => {
+			client.Subscribe("FriendshipNotifications", (notifications) => {
 				const list = (Array.isArray(notifications) ? notifications : [notifications]).map(
-					(notification: any) => ({
-						Type: notification?.Type,
-						EventArgs: {
-							UserId1: notification?.EventArgs?.UserId1,
-							UserId2: notification?.EventArgs?.UserId2,
-						},
-					}),
+					(item: unknown) => {
+						const notification = fields(item)
+						const eventArgs = fields(notification?.["EventArgs"])
+
+						return {
+							Type: notification?.["Type"],
+							EventArgs: {
+								UserId1: eventArgs?.["UserId1"],
+								UserId2: eventArgs?.["UserId2"],
+							},
+						}
+					},
 				)
 
 				contentScript.send("robloxFriendshipLive", list)
@@ -401,7 +377,7 @@ export const commonFunctions = {
 		subscribe()
 	},
 	experiments: () => {
-		const forcedExperiments = (experiment: string): Record<string, any> => {
+		const forcedExperiments = (experiment: string): Record<string, unknown> => {
 			const game = settings.gamedetails
 
 			if (
@@ -415,27 +391,31 @@ export const commonFunctions = {
 			return {}
 		}
 
-		const modified: Record<string, any> = {}
-		const initial: Record<string, any> = {}
-		const layers: Record<string, any> = {}
+		type Values = Record<string, unknown>
 
-		const modify = (experiment: string, key: string, value: any) => {
-			modified[experiment] ??= {}
+		const modified: Record<string, Values> = {}
+		const initial: Record<string, Values> = {}
+		const layers: Record<string, Values[]> = {}
+
+		const modify = (experiment: string, key: string, value: unknown) => {
+			const values = (modified[experiment] ??= {})
 
 			if (typeof value === "string") {
 				try {
-					modified[experiment][key] = JSON.parse(value)
+					values[key] = JSON.parse(value)
 				} catch (ex) {
-					delete modified[experiment][key]
+					delete values[key]
 				}
 			} else {
-				delete modified[experiment][key]
+				delete values[key]
 			}
 
-			if (layers[experiment]) {
-				const modifiedValue = key in modified[experiment] ? modified[experiment][key] : value
+			const shown = layers[experiment]
 
-				for (const layer of layers[experiment]) {
+			if (shown) {
+				const modifiedValue = key in values ? values[key] : value
+
+				for (const layer of shown) {
 					layer[key] = modifiedValue
 				}
 			}
@@ -444,11 +424,11 @@ export const commonFunctions = {
 		contentScript.listen("updateExperiment", modify)
 
 		try {
-			const saved = JSON.parse(settings.general.experiments || "{}")
+			const saved: unknown = JSON.parse(settings.general?.experiments || "{}")
 
 			if (saved) {
-				for (const [experiment, values] of Object.entries(saved) as [string, any][]) {
-					for (const [key, value] of Object.entries(values) as [string, any][]) {
+				for (const [experiment, values] of Object.entries(saved)) {
+					for (const [key, value] of Object.entries(values as object)) {
 						modify(experiment, key, value)
 					}
 				}
@@ -457,89 +437,82 @@ export const commonFunctions = {
 			console.error(ex)
 		}
 
-		const populate = (experiment: string, key: string | symbol, value: any) => {
+		const populate = (experiment: string, key: string | symbol, value: unknown) => {
 			if (typeof key === "symbol" || key === "then" || key === "toJSON") {
 				return
 			}
 
-			initial[experiment] ??= {}
-			if (key in initial[experiment]) {
+			const seen = (initial[experiment] ??= {})
+			if (key in seen) {
 				return
 			}
 
-			initial[experiment][key] = value
+			seen[key] = value
 			contentScript.send("populateExperiment", experiment, key, value)
 		}
 
-		onSet(window, "Roblox", (Roblox: any) => {
-			onSet(Roblox, "ExperimentationService", (ExperimentationService: any) => {
-				hijackFunction(
-					ExperimentationService,
-					"getAllValuesForLayer",
-					(target: any, thisArg: any, args: any[]) => {
-						let result = target.apply(thisArg, args)
+		onSet<object>(window, "Roblox", (Roblox) => {
+			onSet<object>(Roblox, "ExperimentationService", (ExperimentationService) => {
+				hijackFunction(ExperimentationService, "getAllValuesForLayer", (target, thisArg, args) => {
+					let result = target.apply(thisArg, args)
 
-						if (result instanceof Promise) {
-							const experiment = args[0]
+					if (result instanceof Promise) {
+						const experiment = args[0] as string
 
-							result = result.then((layer) => {
-								try {
-									for (const [key, value] of Object.entries(layer) as [string, any][]) {
-										populate(experiment, key, value)
-									}
+						result = result.then((layer: Values) => {
+							try {
+								for (const [key, value] of Object.entries(layer)) {
+									populate(experiment, key, value)
+								}
 
-									layers[experiment] ??= []
-									layers[experiment].push(layer)
+								;(layers[experiment] ??= []).push(layer)
 
-									// A value set in the experiment editor still wins.
-									for (const [key, value] of Object.entries(
-										forcedExperiments(experiment),
-									)) {
-										if (!(key in (modified[experiment] ?? {}))) {
-											layer[key] = value
-										}
-									}
-
-									if (modified[experiment]) {
-										for (const [key, modifiedValue] of Object.entries(
-											modified[experiment],
-										) as [string, any][]) {
-											layer[key] = modifiedValue
-										}
-									}
-
-									return new Proxy(layer, {
-										get(target, key) {
-											populate(experiment, key, undefined)
-											return target[key]
-										},
-									})
-								} catch (ex) {
-									if (IS_DEV_MODE) {
-										console.error(ex)
+								// A value set in the experiment editor still wins.
+								for (const [key, value] of Object.entries(forcedExperiments(experiment))) {
+									if (!(key in (modified[experiment] ?? {}))) {
+										layer[key] = value
 									}
 								}
 
-								return layer
-							})
-						}
+								const values = modified[experiment]
 
-						return result
-					},
-				)
+								if (values) {
+									for (const [key, modifiedValue] of Object.entries(values)) {
+										layer[key] = modifiedValue
+									}
+								}
+
+								return new Proxy(layer, {
+									get(target, key) {
+										populate(experiment, key, undefined)
+										return target[key as string]
+									},
+								})
+							} catch (ex) {
+								if (IS_DEV_MODE) {
+									console.error(ex)
+								}
+							}
+
+							return layer
+						})
+					}
+
+					return result
+				})
 			})
 		})
 	},
 	hijackAuth: () => {
 		let didSendFirstAuth = false
 
-		hijackXHR((request: any) => {
+		hijackXHR((request) => {
 			if (
 				!didSendFirstAuth &&
 				request.method === "GET" &&
 				request.url === `https://users.roblox.com/v1/users/authenticated`
 			) {
-				request.onResponse.push((json: any) => {
+				request.onResponse.push((json) => {
 					if (!didSendFirstAuth) {
 						didSendFirstAuth = true
 						contentScript.send("onFirstAuth", json)
@@ -549,11 +522,13 @@ export const commonFunctions = {
 		})
 	},
 	money: () => {
-		reactHook.inject(".balance-label.icon-robux-container", (elem: any) => {
-			const list = elem[0].props.children[0]?.props.children
+		reactHook.inject(".balance-label.icon-robux-container", (elem) => {
+			const first = (elem[0].props.children as unknown[])[0] as
+				{ props: { children: unknown } } | undefined
+			const list = first?.props.children
 
 			if (Array.isArray(list)) {
-				const robux = parseInt(list.at(-1).replace(/\D/g, ""), 10)
+				const robux = parseInt((list.at(-1) as string).replace(/\D/g, ""), 10)
 
 				if (Number.isSafeInteger(robux) && RobuxToCash.isEnabled()) {
 					const cash = RobuxToCash.convert(robux)

@@ -20,6 +20,7 @@ import {
 } from "@/features/activity/speeds"
 import { on } from "@/dom/events"
 import { req } from "@/dom/query"
+import { must } from "@/util"
 
 const LEVELS = [
 	{ name: "Light", note: "" },
@@ -88,7 +89,7 @@ export const loadMeter = (signal: AbortSignal) => {
 		const load = currentLoad()
 		const notes = [LEVELS[load.level].note, load.behind ? BEHIND : ""].filter(Boolean)
 
-		meter.dataset.level = String(load.level)
+		meter.dataset["level"] = String(load.level)
 		req(meter, ".btr-speed-load-text").textContent = loadText(load)
 		req(meter, ".btr-speed-warning-text").textContent = notes.join(" ")
 		req(meter, ".btr-speed-warning").hidden = !notes.length
@@ -125,14 +126,14 @@ export const globalSpeedControl = (signal: AbortSignal) => {
 	const input = req<HTMLInputElement>(control, ".btr-speed-range")
 	const ticks = req(control, ".btr-speed-ticks")
 
-	for (const [index, speed] of SPEEDS.entries()) {
+	for (const speed of SPEEDS) {
 		const tick = html<HTMLButtonElement>`<button type="button" tabindex="-1">${speed.label}</button>`
-		on(tick, "click", () => setGlobalSpeed(SPEEDS[index].key))
+		on(tick, "click", () => setGlobalSpeed(speed.key))
 		ticks.append(tick)
 	}
 
 	const show = (index: number) => {
-		const speed = SPEEDS[index]
+		const speed = must(SPEEDS[index], "speed")
 		input.value = String(index)
 		input.style.setProperty("--btr-speed-fill", `${(index / (SPEEDS.length - 1)) * 100}%`)
 		req(control, ".btr-speed-value").textContent = speed.label
@@ -146,7 +147,7 @@ export const globalSpeedControl = (signal: AbortSignal) => {
 
 	// Dragging only previews; the setting is written once it's let go.
 	on(input, "input", () => show(Number(input.value)))
-	on(input, "change", () => setGlobalSpeed(SPEEDS[Number(input.value)].key))
+	on(input, "change", () => setGlobalSpeed(must(SPEEDS[Number(input.value)], "speed").key))
 
 	const stop = onSpeedsChange(() => show(indexOf(globalSpeed())))
 	signal.addEventListener("abort", stop, { once: true })

@@ -38,10 +38,10 @@ const showOutfit = async (dialog: OutfitDialog, outfit: Outfit, list: HTMLElemen
 	const body = dialog.body
 	const scroll = body.scrollTop
 
-	body.dataset.btrShowing = String(outfit.id)
+	body.dataset["btrShowing"] = String(outfit.id)
 	dialog.setTitle(outfit.name)
 	dialog.setBack(() => {
-		delete body.dataset.btrShowing
+		delete body.dataset["btrShowing"]
 		dialog.setTitle(title())
 		dialog.setBack(null)
 		body.replaceChildren(list)
@@ -52,7 +52,7 @@ const showOutfit = async (dialog: OutfitDialog, outfit: Outfit, list: HTMLElemen
 	const items = await getOutfitItems(outfit.id)
 
 	// Back may have been pressed while it loaded.
-	if (body.dataset.btrShowing !== String(outfit.id)) {
+	if (body.dataset["btrShowing"] !== String(outfit.id)) {
 		return
 	}
 
@@ -75,7 +75,7 @@ const openOutfits = async (userId: number) => {
 		if (user) {
 			title = `${user.name}'s outfits`
 
-			if (!dialog.body.dataset.btrShowing) {
+			if (!dialog.body.dataset["btrShowing"]) {
 				dialog.setTitle(title)
 			}
 		}

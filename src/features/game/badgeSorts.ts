@@ -1,3 +1,4 @@
+import { field, isRecord } from "@/api/check"
 export interface GameBadge {
 	id: number
 	name: string
@@ -28,23 +29,29 @@ export const parseBadges = (list: unknown): GameBadge[] => {
 		return []
 	}
 
-	return list.flatMap((entry: any): GameBadge[] => {
-		const id = entry?.id
+	return list.flatMap((entry: unknown): GameBadge[] => {
+		const id = field(entry, "id")
 
-		if (typeof id !== "number" || !Number.isSafeInteger(id) || id <= 0 || entry.enabled === false) {
+		if (
+			!isRecord(entry) ||
+			typeof id !== "number" ||
+			!Number.isSafeInteger(id) ||
+			id <= 0 ||
+			entry["enabled"] === false
+		) {
 			return []
 		}
 
 		return [
 			{
 				id,
-				name: text(entry.displayName, entry.name),
-				description: text(entry.displayDescription, entry.description),
-				created: time(entry.created),
-				updated: time(entry.updated),
-				winRate: count(entry.statistics?.winRatePercentage),
-				wonYesterday: count(entry.statistics?.pastDayAwardedCount),
-				wonEver: count(entry.statistics?.awardedCount),
+				name: text(entry["displayName"], entry["name"]),
+				description: text(entry["displayDescription"], entry["description"]),
+				created: time(entry["created"]),
+				updated: time(entry["updated"]),
+				winRate: count(field(entry, "statistics", "winRatePercentage")),
+				wonYesterday: count(field(entry, "statistics", "pastDayAwardedCount")),
+				wonEver: count(field(entry, "statistics", "awardedCount")),
 			},
 		]
 	})

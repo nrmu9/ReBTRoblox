@@ -19,7 +19,7 @@ import { pinnedFriendsFunctions } from "@/pageWorld/pinnedFriends"
 import { privateServerCreatedFunctions } from "@/pageWorld/privateServerCreated"
 import { avatarSearchFunctions } from "@/pageWorld/avatarSearch"
 
-export type InjectedTable = Record<string, (...args: any[]) => unknown>
+export type InjectedTable = Record<string, (...args: never[]) => unknown>
 
 export const injectedFunctions = {
 	...avatarFunctions,

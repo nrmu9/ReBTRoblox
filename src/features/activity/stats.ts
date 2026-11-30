@@ -7,6 +7,7 @@ import { barChart, weekHeatmap, type ChartBar } from "@/features/activity/chart"
 import { on } from "@/dom/events"
 import { dateFormat } from "@/util/date"
 import { req, findAll } from "@/dom/query"
+import { must } from "@/util"
 
 interface GameTime {
 	name: string
@@ -139,7 +140,8 @@ const minutesByHour = (segments: PresenceSegment[], online: boolean, since: numb
 
 	eachOnlineHour(segments, online, since, (from, to) => {
 		const date = new Date(from)
-		cells[(date.getDay() + 6) % 7][date.getHours()] += (to - from) / 60e3
+		const row = must(cells[(date.getDay() + 6) % 7], "weekday")
+		row[date.getHours()] = (row[date.getHours()] ?? 0) + (to - from) / 60e3
 	})
 
 	return cells
@@ -169,7 +171,7 @@ const statsSection = (segments: PresenceSegment[], online: boolean, since: numbe
 		return section
 	}
 
-	const longest = stats.sessions[0]
+	const longest = must(stats.sessions[0], "session")
 
 	section.append(
 		html`<div class="btr-activity-summary btr-stats-cards"></div>`,
@@ -257,10 +259,13 @@ export const gameRows = (games: ReturnType<typeof statsSince>["games"], limit: n
 
 export const fillGameIcons = async (root: HTMLElement): Promise<void> => {
 	const icons = [...findAll<HTMLElement>(root, ".btr-stats-game-icon")]
-	const urlOf = await thumbnails("place", icons.map((icon) => Number(icon.dataset.place)).filter(Boolean))
+	const urlOf = await thumbnails(
+		"place",
+		icons.map((icon) => Number(icon.dataset["place"])).filter(Boolean),
+	)
 
 	for (const icon of icons) {
-		const url = urlOf(Number(icon.dataset.place))
+		const url = urlOf(Number(icon.dataset["place"]))
 
 		if (url) {
 			icon.append(html`<img alt="" src="${url}" />`)
@@ -283,7 +288,7 @@ export const renderStats = (
 			const since = state.period === "all" ? 0 : Date.now() - Number(state.period) * DAY
 			const section = statsSection(segments, online, since)
 
-			section.dataset.period = state.period
+			section.dataset["period"] = state.period
 			sections.set(state.period, section)
 			panel.append(section)
 			void fillGameIcons(section)
@@ -294,7 +299,7 @@ export const renderStats = (
 		}
 
 		for (const chip of findAll<HTMLElement>(toolbar, "[data-period]")) {
-			chip.setAttribute("aria-pressed", String(chip.dataset.period === state.period))
+			chip.setAttribute("aria-pressed", String(chip.dataset["period"] === state.period))
 		}
 	}
 

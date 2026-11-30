@@ -4,6 +4,18 @@ import { setImmediate } from "@/dom/util"
 import { IS_BACKGROUND_PAGE, IS_CHROME } from "@/platform/env"
 import { backgroundScript, contentScript } from "@/platform/messaging"
 import { RULE_IDS } from "@/platform/netRules"
+import type { BlogPost } from "@/platform/messages"
+import type { LoadedSetting } from "@/platform/settings/types"
+
+/** What the background hands every tab before it can answer messages. */
+export interface SharedValues {
+	version: number
+	blogfeed?: BlogPost[]
+	/** The settings that aren't private, by group then name. */
+	settings?: Record<string, Record<string, LoadedSetting>>
+}
+
+type SharedKey = Exclude<keyof SharedValues, "version">
 
 // Firefox only; @types/chrome types browser as chrome, which has no contentScripts.
 interface FirefoxBrowser {
@@ -20,7 +32,7 @@ export const SHARED_DATA = {
 	_loaded: false,
 
 	lastDataString: null as string | null,
-	data: { version: 1 },
+	data: { version: 1 } as SharedValues,
 
 	updateData() {
 		const dataString = JSON.stringify(this.data)
@@ -88,20 +100,20 @@ export const SHARED_DATA = {
 		}
 	},
 
-	get(key: string) {
-		return (this.data as Record<string, any>)[key]
+	get<K extends SharedKey>(key: K): SharedValues[K] {
+		return this.data[key]
 	},
 
-	set(key: string, value: any) {
-		;(this.data as Record<string, any>)[key] = value
+	set<K extends SharedKey>(key: K, value: SharedValues[K]) {
+		this.data[key] = value
 
 		if (IS_BACKGROUND_PAGE && this._loaded) {
 			setImmediate(() => this.updateData())
 		}
 	},
 
-	load(fn: (...args: any[]) => void) {
-		this._loadPromise.then(fn)
+	load(fn: () => void) {
+		void this._loadPromise.then(fn)
 	},
 
 	async init() {
@@ -119,7 +131,7 @@ export const SHARED_DATA = {
 
 		if (IS_CHROME) {
 			let syncLoadErrorCounter = parseInt(sessionStorage.getItem("syncLoadError") ?? "", 10)
-			let dataPayload
+			let dataPayload: unknown
 
 			if (!Number.isSafeInteger(syncLoadErrorCounter)) {
 				syncLoadErrorCounter = 0

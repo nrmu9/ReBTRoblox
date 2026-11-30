@@ -18,7 +18,7 @@ export interface RateOption {
 }
 
 import { SETTINGS } from "@/platform/settings"
-import { formatNumber } from "@/util"
+import { formatNumber, must } from "@/util"
 
 // Robux in each package, [website, app]. Buying on the website adds a bonus.
 const PACKAGES = [
@@ -220,13 +220,7 @@ export const RobuxToCash = {
 		ZMW: { symbol: "K ", usdRate: 20.431723 },
 	},
 
-	OptionLists: {
-		None: [{ name: "none", cash: 1, robux: 1 }],
-		USD: [
-			{ name: "devex", label: "DevEx", cash: 380, robux: 1000 },
-			{ name: "devexUS18", label: "DevEx (US 18+)", cash: 540, robux: 1000 },
-		],
-	} as Record<string, any[]>,
+	OptionLists: {} as Record<string, RateOption[]>,
 
 	Options: {} as Record<string, RateOption>,
 
@@ -241,23 +235,25 @@ export const RobuxToCash = {
 			return name
 		}
 
-		const currency = REPLACED[match[1]] ?? match[1]
-		const kind = match[2]
+		const [, code = "", kind, amount] = match
+		const currency = REPLACED[code] ?? code
 		let tier: number | undefined
 
 		if (kind === "Web" || kind === "App") {
-			tier = PACKAGES.findIndex((amounts) => amounts[kind === "Web" ? 0 : 1] === Number(match[3]))
+			tier = PACKAGES.findIndex((amounts) => amounts[kind === "Web" ? 0 : 1] === Number(amount))
 		} else {
-			tier = CORE_PACKAGES[Number(match[3])]
+			tier = CORE_PACKAGES[Number(amount)]
 		}
 
-		if (tier === undefined || tier < 0) {
+		const amounts = tier === undefined ? undefined : PACKAGES[tier]
+
+		if (!amounts) {
 			return name
 		}
 
 		// Regular was the app price; Premium and Subscription match what the website gives now.
 		const app = kind === "Regular" || kind === "App"
-		const resolved = `${currency}${app ? "App" : "Web"}${PACKAGES[tier][app ? 1 : 0]}`
+		const resolved = `${currency}${app ? "App" : "Web"}${amounts[app ? 1 : 0]}`
 
 		return this.Options[resolved] ? resolved : name
 	},
@@ -265,18 +261,20 @@ export const RobuxToCash = {
 	isEnabled() {
 		// A Custom rate with no amount yet converts nothing.
 		const option = this.getSelectedOption()
-		return option !== this.Options.none && option.cash > 0
+		return option !== this.Options["none"] && option.cash > 0
 	},
 
-	getSelectedOption() {
+	getSelectedOption(): RateOption {
+		const none = must(this.Options["none"], "the none rate")
+
 		if (!SETTINGS.loaded) {
-			return this.Options.none
+			return none
 		}
 
-		return this.Options[this.resolveName(SETTINGS.get("general.robuxToUSDRate"))] || this.Options.none
+		return this.Options[this.resolveName(SETTINGS.get("general.robuxToUSDRate"))] || none
 	},
 
-	convertAngular(expr: any) {
+	convertAngular(expr: string) {
 		const option = this.getSelectedOption()
 
 		return `${option.currency.symbol}{{((${expr})*${option.cash}/${option.robux} + 0.4999)/100 | number: ${option.currency.numFractions}}}`
@@ -290,6 +288,15 @@ export const RobuxToCash = {
 
 		return `${option.currency.symbol}${cashString}`
 	},
+}
+
+// The rate options without their currency, which each gets once every currency is set up.
+const drafts: Record<string, Array<Omit<RateOption, "currency">>> = {
+	None: [{ name: "none", cash: 1, robux: 1 }],
+	USD: [
+		{ name: "devex", label: "DevEx", cash: 380, robux: 1000 },
+		{ name: "devexUS18", label: "DevEx (US 18+)", cash: 540, robux: 1000 },
+	],
 }
 
 for (const [name, currency] of Object.entries(RobuxToCash.Currencies)) {
@@ -313,8 +320,13 @@ for (const [name, currency] of Object.entries(RobuxToCash.Currencies)) {
 			}).resolvedOptions().maximumFractionDigits ?? 2
 	} catch (ex) {}
 
-	const options = (RobuxToCash.OptionLists[name] ??= [])
-	const prices = (currency.usdRate ? RobuxToCash.Currencies.USD : currency).prices!
+	const options = (drafts[name] ??= [])
+	const prices = (currency.usdRate ? RobuxToCash.Currencies["USD"] : currency)?.prices
+
+	if (!prices) {
+		continue
+	}
+
 	const tiers = prices.length === PACKAGES.length ? PACKAGES.map((_, i) => i) : CORE_PACKAGES
 
 	for (const [label, column] of [
@@ -322,20 +334,20 @@ for (const [name, currency] of Object.entries(RobuxToCash.Currencies)) {
 		["App", 1],
 	] as const) {
 		for (const [index, tier] of tiers.entries()) {
-			const robux = PACKAGES[tier][column]
-			const option: Record<string, any> = {
+			const robux = PACKAGES[tier]?.[column]
+			const cash = prices[index]
+
+			if (robux === undefined || cash === undefined) {
+				continue
+			}
+
+			options.push({
 				name: `${name.toLowerCase()}${column === 0 ? "Web" : "App"}${robux}`,
 				label,
-				cash: prices[index],
+				cash: currency.usdRate ? cash * currency.usdRate : cash,
 				robux,
-			}
-
-			if (currency.usdRate) {
-				option.usdCash = option.cash
-				option.cash *= currency.usdRate
-			}
-
-			options.push(option)
+				...(currency.usdRate ? { usdCash: cash } : {}),
+			})
 		}
 	}
 
@@ -350,11 +362,17 @@ for (const [name, currency] of Object.entries(RobuxToCash.Currencies)) {
 	})
 }
 
-for (const [name, options] of Object.entries(RobuxToCash.OptionLists)) {
+for (const [name, options] of Object.entries(drafts)) {
 	const currency = RobuxToCash.Currencies[name]
 
-	for (const option of options) {
-		option.currency = currency
-		RobuxToCash.Options[option.name] = option
+	if (!currency) {
+		continue
 	}
+
+	RobuxToCash.OptionLists[name] = options.map((draft) => {
+		// Assigned, not spread, so the Custom option keeps its getter.
+		const option = Object.assign(draft, { currency })
+		RobuxToCash.Options[option.name] = option
+		return option
+	})
 }

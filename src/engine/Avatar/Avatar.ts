@@ -1,16 +1,16 @@
 import { AccessoryEffects, collectEffects } from "@/engine/Avatar/Effects"
-import { deferredPromise } from "@/util/deferred"
+import { deferredPromise, type DeferredPromise } from "@/util/deferred"
 import * as THREE from "three"
 
 // three r152+ colour management darkens the avatar; Roblox's colours are already in our space.
 THREE.ColorManagement.enabled = false
 import { IS_DEV_MODE } from "@/platform/env"
 import { btrLocalStorage } from "@/platform/localStorage"
-import { assert, delay, hashString } from "@/util"
+import { assert, delay, hashString, must } from "@/util"
 import { SETTINGS } from "@/platform/settings"
 import { AssetCache } from "@/engine/AssetCache"
 import { RBXAnimator } from "@/engine/Avatar/Animator"
-import { RBXAvatarRigs } from "@/engine/Avatar/AvatarRigs"
+import { RBXAvatarRigs, type RigTree } from "@/engine/Avatar/AvatarRigs"
 import { RBXComposites } from "@/engine/Avatar/Composites"
 import {
 	emissiveColor,
@@ -22,6 +22,8 @@ import {
 } from "@/engine/Avatar/Surface"
 import { AssetType, BrickColor } from "@/engine/Constants"
 import { api, isApiError } from "@/api"
+import { isRecord, str } from "@/api/check"
+import { fetchFile } from "@/api/files"
 import { AccessoryAssetTypeIds } from "@/engine/assetTypes"
 import { EventEmitter } from "@/engine/EventEmitter"
 import type { Mesh } from "@/engine/Parser/MeshParser"
@@ -29,17 +31,19 @@ import type { CFrameTuple, UVBox, Vector3Tuple } from "@/engine/types"
 
 export const RBXAvatar = (() => {
 	function getFirstLod(mesh: Mesh) {
+		const [lodStart = 0, lodEnd = 0] = mesh.lods
+
 		if (!mesh.firstLod && mesh.lods.length > 2) {
 			const firstLod = (mesh.firstLod = {
 				...mesh,
-				faces: mesh.faces.subarray(mesh.lods[0] * 3, mesh.lods[1] * 3),
+				faces: mesh.faces.subarray(lodStart * 3, lodEnd * 3),
 				lods: mesh.lods.slice(0, 2),
 			})
 
 			let maxVertex = 0
 
 			for (let i = firstLod.faces.length; i--;) {
-				maxVertex = Math.max(maxVertex, firstLod.faces[i])
+				maxVertex = Math.max(maxVertex, firstLod.faces[i] ?? 0)
 			}
 
 			maxVertex += 1
@@ -59,37 +63,186 @@ export const RBXAvatar = (() => {
 		return mesh.firstLod ?? mesh
 	}
 
+	type PlayerType = "R6" | "R15"
+	type Vec3 = [number, number, number]
+
+	/** What the avatar reads off a model's instances; the parser sets them by Roblox's property names. */
+	interface ModelInst {
+		ClassName: string
+		Name: string
+		Children: ModelInst[]
+		Tags?: string[]
+		Value?: unknown
+		Graphic?: string
+		ShirtTemplate?: string
+		PantsTemplate?: string
+		Texture?: string
+		MeshId?: string
+		MeshID?: string
+		TextureId?: string
+		TextureID?: string
+		Scale?: Vector3Tuple
+		Offset?: Vector3Tuple
+		VertexColor?: Vector3Tuple
+		Size?: Vector3Tuple
+		size?: Vector3Tuple
+		InitialSize?: Vector3Tuple
+		Transparency?: number
+		CFrame?: CFrameTuple
+		CageOrigin?: CFrameTuple
+		ReferenceOrigin?: CFrameTuple
+		AttachmentPoint?: CFrameTuple
+		CageMeshId?: string
+		ReferenceMeshId?: string
+		Stiffness?: number
+		Puffiness?: number
+		Order?: number
+		AutoSkin?: number
+		Enabled?: boolean
+		Color?: Vector3Tuple
+		Color3uint8?: Vector3Tuple
+		BrickColor?: number
+		Material?: number
+	}
+
+	/** R6 CharacterMesh, whose asset ids are int64s. */
+	interface CharacterMeshInst {
+		BodyPart?: number
+		MeshId?: number | bigint
+		OverlayTextureId?: number | bigint
+		BaseTextureId?: number | bigint
+	}
+
+	/** The parser's instances, read as what the avatar uses of them. */
+	const asModel = (model: readonly object[]) => model as readonly ModelInst[]
+
+	const scaleTypeOf = (inst: ModelInst) => {
+		const value = inst.Children.find((x) => x.Name === "AvatarPartScaleType")?.Value
+		return typeof value === "string" ? value : null
+	}
+
+	interface WrapTarget {
+		cageMeshId: string
+		cageOrigin: THREE.Matrix4
+		stiffness: number
+	}
+
+	interface WrapLayer {
+		cageMeshId: string
+		cageOrigin: THREE.Matrix4
+		refMeshId: string
+		refOrigin: THREE.Matrix4
+		puffiness: number
+		order: number
+		autoSkin: number
+	}
+
+	/** The PBR maps of a SurfaceAppearance, set by loadSurface. */
+	interface SurfaceMaps {
+		pbrEnabled?: boolean
+		pbrAlphaMode?: number
+		surfaceColor?: Vec3
+		emission?: Surface["emission"]
+		emissionMaskId?: string | null
+		colorMapId?: string | null
+		normalMapId?: string | null
+		roughnessMapId?: string | null
+		metalnessMapId?: string | null
+	}
+
+	interface PartAttachment {
+		target: string
+		cframe: THREE.Matrix4
+		part: string
+		scaleType: string | null
+	}
+
+	/** A body part as an asset gives it, or the rig's default, which has only the mesh and wrap. */
+	interface BodyPart extends SurfaceMaps {
+		asset?: AvatarAsset
+		attachments?: PartAttachment[]
+		target?: string
+		meshId?: string | null | undefined
+		texId?: string | null
+		baseTexId?: string | null
+		disableFace?: boolean
+		scale?: Vec3
+		size?: Vec3
+		scaleType?: string | null
+		opacity?: number
+		wrapTarget?: WrapTarget | undefined
+	}
+
+	type AssetBodyPart = BodyPart & { asset: AvatarAsset; attachments: PartAttachment[]; target: string }
+
+	interface Clothing {
+		asset: AvatarAsset
+		target: string
+		texId: string | null
+	}
+
+	/** Fake bones: three only reads matrixWorld here, the rest is ours. */
+	interface SkinBone {
+		name: string | undefined
+		cframe: THREE.Matrix4
+		count: number
+		matrixWorld: THREE.Matrix4
+		inverse: THREE.Matrix4
+	}
+
+	type RigSkeleton = THREE.Skeleton & { btr_apply?: () => void }
+
+	interface Layered {
+		wrapTarget?: WrapTarget | undefined
+		wrapLayer?: WrapLayer | undefined
+		initialScale?: THREE.Vector3 | undefined
+	}
+
 	/** Omit, as three declares isSkinnedMesh readonly true and rigid parts turn it off. */
 	type RigMesh = Omit<
 		THREE.SkinnedMesh,
-		"isSkinnedMesh" | "boundingBox" | "boundingSphere" | "material"
+		| "isSkinnedMesh"
+		| "boundingBox"
+		| "boundingSphere"
+		| "material"
+		| "skeleton"
+		| "rbxMesh"
+		| "rbxMeshLoading"
+		| "rbxBones"
+		| "rbxScaleMod"
+		| "matrixNoScale"
+		| "layeredMatrix"
+		| "skinnedNoScale"
+		| "skinnedPoseMatrix"
 	> & {
 		isSkinnedMesh: boolean
 		/** Always exactly one standard material. */
 		material: THREE.MeshStandardMaterial
 		boundingBox: THREE.Box3 | null
 		boundingSphere: THREE.Sphere | null
-		rbxBodypart?: any
-		rbxBones?: any[]
-		rbxDefaultBodypart?: any
-		rbxLayered?: any
-		rbxMesh?: any
-		rbxMeshId?: any
-		rbxMeshLoading?: any
-		rbxOrigSize: Vector3Tuple
-		rbxScale: Vector3Tuple
-		rbxScaleMod?: any
-		rbxScaleType?: any
-		rbxSize: Vector3Tuple
-		layeredMatrix?: any
-		matrixNoScale?: any
-		skinnedNoScale?: any
-		skinnedPoseMatrix?: any
-		[key: string]: any
+		skeleton?: RigSkeleton
+		rbxBodypart?: BodyPart
+		rbxBones?: SkinBone[]
+		rbxLayered?: Layered
+		rbxMesh?: Mesh
+		rbxMeshLoading?: string
+		rbxScaleMod: THREE.Vector3
+		layeredMatrix: THREE.Matrix4
+		matrixNoScale: THREE.Matrix4
+		skinnedNoScale: THREE.Matrix4
+		skinnedPoseMatrix: THREE.Matrix4
 	}
 
 	/** HumanoidRootPart is a bare Group, the rest are meshes. */
-	type RigPart = RigMesh
+	type RigPart = RigMesh & {
+		rbxBodypart: BodyPart
+		rbxDefaultBodypart: BodyPart
+		rbxMeshId?: string | null | undefined
+		rbxOrigSize: Vector3Tuple
+		rbxScale: Vector3Tuple
+		rbxScaleType?: string | null | undefined
+		rbxSize: Vector3Tuple
+	}
 
 	/** One Motor6D. */
 	type RigJoint = {
@@ -104,11 +257,10 @@ export const RBXAvatar = (() => {
 		matrixNoScale: THREE.Matrix4
 		skinnedNoScale: THREE.Matrix4
 		skinnedPoseMatrix: THREE.Matrix4
-		parent?: RigJoint
+		parent: RigJoint | undefined
 		name: string
 		part0: RigPart
 		part1: RigPart
-		[key: string]: any
 	}
 
 	/** Positioned relative to the part that owns it. */
@@ -118,15 +270,42 @@ export const RBXAvatar = (() => {
 		bakedCFrame: THREE.Matrix4
 		parent: RigPart
 		name: string
-		[key: string]: any
 	}
+
+	/** An accessory as its asset gives it, and once worn, its mesh and where it sits. */
+	interface Accessory extends SurfaceMaps {
+		asset: AvatarAsset
+		attachments: { name: string; cframe: THREE.Matrix4 }[]
+		baseColor: Vec3
+		opacity: number
+		effects: ReturnType<typeof collectEffects>
+		neon: boolean
+		legacyHatCFrame: THREE.Matrix4
+		scaleType: string | null
+		scale?: Vec3 | null
+		meshId?: string | null
+		texId?: string | null
+		wrapLayer?: WrapLayer
+		vertexColor?: Vec3 | null
+		offset?: Vec3 | null
+		bakedCFrame: THREE.Matrix4
+		obj?: RigMesh
+		parent?: RigPart | null
+		attachment?: RigAttachment | null | undefined
+		effectsRuntime?: AccessoryEffects | null
+	}
+
+	type WornAccessory = Accessory & { obj: RigMesh }
+
+	const isWorn = (acc: Accessory): acc is WornAccessory => !!acc.obj
 
 	/** three computes SkinnedMesh bounds from skin data even when off; rigid parts have none. */
 	function useGeometryBoundsWhenUnskinned(obj: THREE.SkinnedMesh) {
 		const self = obj as unknown as RigMesh
-		const base = THREE.SkinnedMesh.prototype as any
+		const base: Partial<Pick<THREE.SkinnedMesh, "computeBoundingBox" | "computeBoundingSphere">> =
+			THREE.SkinnedMesh.prototype
 
-		self.computeBoundingBox = function () {
+		self.computeBoundingBox = function (this: RigMesh) {
 			if (this.isSkinnedMesh && base.computeBoundingBox) {
 				base.computeBoundingBox.call(this)
 				return
@@ -136,10 +315,12 @@ export const RBXAvatar = (() => {
 			if (!geometry.boundingBox) {
 				geometry.computeBoundingBox()
 			}
-			this.boundingBox = (this.boundingBox ?? new THREE.Box3()).copy(geometry.boundingBox!)
+			this.boundingBox = (this.boundingBox ?? new THREE.Box3()).copy(
+				must(geometry.boundingBox, "geometry bounds"),
+			)
 		}
 
-		self.computeBoundingSphere = function () {
+		self.computeBoundingSphere = function (this: RigMesh) {
 			if (this.isSkinnedMesh && base.computeBoundingSphere) {
 				base.computeBoundingSphere.call(this)
 				return
@@ -149,42 +330,50 @@ export const RBXAvatar = (() => {
 			if (!geometry.boundingSphere) {
 				geometry.computeBoundingSphere()
 			}
-			this.boundingSphere = (this.boundingSphere ?? new THREE.Sphere()).copy(geometry.boundingSphere!)
+			this.boundingSphere = (this.boundingSphere ?? new THREE.Sphere()).copy(
+				must(geometry.boundingSphere, "geometry bounds"),
+			)
 		}
 	}
 
-	function applyMesh(obj: any, mesh: Mesh) {
+	/** A rig part, an accessory, or a composite's plain mesh. */
+	type MeshTarget = Pick<THREE.Mesh, "geometry" | "visible"> & { rbxLayered?: Layered }
+
+	function applyMesh(obj: MeshTarget, mesh: Mesh) {
 		const geom = obj.geometry
 
 		if (obj instanceof THREE.SkinnedMesh) {
-			if (obj.skeleton) {
-				obj.skeleton.dispose()
-				delete (obj as any).skeleton
+			const rig = obj as unknown as RigMesh
+
+			if (rig.skeleton) {
+				rig.skeleton.dispose()
+				delete rig.skeleton
 			}
 
 			if (mesh.bones && mesh.skinIndices && mesh.skinWeights) {
-				const bones: any[] = []
+				const bones: SkinBone[] = []
 
-				const skinned = obj as unknown as RigMesh
-				skinned.isSkinnedMesh = true
-				obj.rbxBones = bones
+				rig.isSkinnedMesh = true
+				rig.rbxBones = bones
 
 				geom.setAttribute("skinIndex", new THREE.Uint16BufferAttribute(mesh.skinIndices, 4))
 				geom.setAttribute("skinWeight", new THREE.Float32BufferAttribute(mesh.skinWeights, 4))
 
-				const boneCount: Record<string, any> = {}
+				const boneCount: Record<string, number> = {}
 
 				for (let i = 0; i < mesh.skinIndices.length; i++) {
 					if ((mesh.skinWeights[i] ?? 0) > 0) {
-						const boneIndex = mesh.skinIndices[i]
+						const boneIndex = mesh.skinIndices[i] ?? 0
 						boneCount[boneIndex] = (boneCount[boneIndex] ?? 0) + 1
 					}
 				}
 
-				for (const [i, meshBone] of Object.entries(mesh.bones) as [string, any][]) {
+				for (const [i, meshBone] of Object.entries(mesh.bones)) {
 					const bone = {
 						name: meshBone.name,
-						cframe: CFrameToMatrix4(...(meshBone.cframe as CFrameTuple)),
+						cframe: CFrameToMatrix4(
+							...(must(meshBone.cframe, "bone cframe") as readonly number[] as CFrameTuple),
+						),
 						count: boneCount[i] ?? 0,
 
 						matrixWorld: new THREE.Matrix4(),
@@ -194,19 +383,19 @@ export const RBXAvatar = (() => {
 					bones.push(bone)
 				}
 
-				obj.skeleton = new THREE.Skeleton(
-					bones,
+				const skeleton: RigSkeleton = new THREE.Skeleton(
+					bones as unknown as THREE.Bone[],
 					bones.map((x) => x.inverse),
 				)
+				rig.skeleton = skeleton
 
-				obj.skeleton.btr_apply = obj.skeleton.update
-				obj.skeleton.update = () => {}
+				skeleton.btr_apply = skeleton.update
+				skeleton.update = () => {}
 
-				obj.bind(obj.skeleton, new THREE.Matrix4())
+				obj.bind(skeleton, new THREE.Matrix4())
 			} else {
-				const unskinned = obj as unknown as RigMesh
-				unskinned.isSkinnedMesh = false
-				delete obj.rbxBones
+				rig.isSkinnedMesh = false
+				delete rig.rbxBones
 
 				geom.deleteAttribute("skinIndex")
 				geom.deleteAttribute("skinWeight")
@@ -234,17 +423,19 @@ export const RBXAvatar = (() => {
 		obj.visible = true
 	}
 
-	function clearGeometry(obj: any) {
+	function clearGeometry(obj: RigMesh) {
 		const geom = obj.geometry
 
 		if (obj instanceof THREE.SkinnedMesh) {
-			if (obj.skeleton) {
-				obj.skeleton.dispose()
-				delete (obj as any).skeleton
+			const rig: RigMesh = obj
+
+			if (rig.skeleton) {
+				rig.skeleton.dispose()
+				delete rig.skeleton
 			}
 
-			;(obj as any).isSkinnedMesh = false
-			delete obj.rbxBones
+			rig.isSkinnedMesh = false
+			delete rig.rbxBones
 
 			geom.deleteAttribute("skinIndex")
 			geom.deleteAttribute("skinWeight")
@@ -282,7 +473,7 @@ export const RBXAvatar = (() => {
 		])
 	}
 
-	const scalePosition = (matrix: any, scale: any) => {
+	const scalePosition = (matrix: THREE.Matrix4, scale: THREE.Vector3) => {
 		const elements = matrix.elements
 		elements[12] *= scale.x
 		elements[13] *= scale.y
@@ -298,10 +489,8 @@ export const RBXAvatar = (() => {
 		const img = new Image()
 		img.src = src
 		img.crossOrigin = "anonymous"
-		const tracked = img as any
-		tracked.updateListeners = []
 
-		return img
+		return Object.assign(img, { updateListeners: [] })
 	}
 
 	// Up to this many pixels a side, as finer than that never shows in the preview.
@@ -323,18 +512,33 @@ export const RBXAvatar = (() => {
 		return texture
 	}
 
-	class MergeSource {
-		[key: string]: any
+	type DrawFn = (ctx: CanvasRenderingContext2D, canvas: HTMLCanvasElement) => void
+	type SourceValue = HTMLImageElement | string | DrawFn | null
 
-		static fromRGB(r: any, g?: any, b?: any) {
+	/** One layer of a MergeTexture: a source, or one of the composites. */
+	interface MergeLayer {
+		drawImage(ctx: CanvasRenderingContext2D, canvas: HTMLCanvasElement): void
+		onUpdate(listener: (layer: MergeLayer) => void): void
+		removeOnUpdate?(listener: (layer: MergeLayer) => void): void
+	}
+
+	class MergeSource {
+		declare _value: SourceValue
+		declare listeners: ((source: MergeSource) => void)[]
+		/** Shown when nothing is worn in the slot. */
+		declare defaultImage?: string | undefined
+		/** The texture asked for last, so a load for an older one is dropped. */
+		declare rbxTexId?: string
+
+		static fromRGB(r: number, g: number, b: number) {
 			return new MergeSource().setRGB(r, g, b)
 		}
 
-		static fromHex(hex?: any) {
+		static fromHex(hex: string) {
 			return new MergeSource().setHex(hex)
 		}
 
-		constructor(value?: any) {
+		constructor(value?: SourceValue) {
 			this._value = value || null
 			this.listeners = []
 		}
@@ -375,7 +579,7 @@ export const RBXAvatar = (() => {
 			return this._value
 		}
 
-		setValue(value: any) {
+		setValue(value: SourceValue) {
 			if (this._value !== (value || null)) {
 				this._value = value || null
 				this.update()
@@ -404,11 +608,11 @@ export const RBXAvatar = (() => {
 			}
 		}
 
-		onUpdate(listener: (...args: any[]) => void) {
+		onUpdate(listener: (source: MergeSource) => void) {
 			this.listeners.push(listener)
 		}
 
-		removeOnUpdate(listener: (...args: any[]) => void) {
+		removeOnUpdate(listener: (source: MergeSource) => void) {
 			const index = this.listeners.indexOf(listener)
 
 			if (index !== -1) {
@@ -417,10 +621,20 @@ export const RBXAvatar = (() => {
 		}
 	}
 
-	class MergeTexture extends THREE.Texture {
-		[key: string]: any
+	interface MergeEntry {
+		source: MergeLayer
+		dirty: boolean
+		enabled: boolean
+	}
 
-		constructor(width: number, height: number, ...sources: any[]) {
+	class MergeTexture extends THREE.Texture {
+		declare canvas: HTMLCanvasElement
+		declare context: CanvasRenderingContext2D
+		declare stack: MergeEntry[]
+		declare sourceListener: (source: MergeLayer) => void
+		declare btrNeedsUpdate: boolean
+
+		constructor(width: number, height: number, ...sources: (MergeLayer | HTMLImageElement)[]) {
 			const canvas = document.createElement("canvas")
 			canvas.width = width
 			canvas.height = height
@@ -432,10 +646,10 @@ export const RBXAvatar = (() => {
 			this.wrapT = THREE.RepeatWrapping
 
 			this.canvas = canvas
-			this.context = canvas.getContext("2d")
+			this.context = must(canvas.getContext("2d"), "merge canvas")
 			this.stack = []
 
-			this.sourceListener = (source: any) => {
+			this.sourceListener = (source) => {
 				for (const entry of this.stack) {
 					if (entry.source === source) {
 						entry.dirty = true
@@ -444,10 +658,8 @@ export const RBXAvatar = (() => {
 				}
 			}
 
-			for (let source of sources) {
-				if (source instanceof Image) {
-					source = new MergeSource(source)
-				}
+			for (const item of sources) {
+				const source = item instanceof Image ? new MergeSource(item) : item
 
 				this.stack.push({ source: source, dirty: true, enabled: true })
 				source.onUpdate(this.sourceListener)
@@ -457,7 +669,7 @@ export const RBXAvatar = (() => {
 		}
 
 		setSourceEnabled(index: number, isEnabled: boolean) {
-			const entry = this.stack[index]
+			const entry = must(this.stack[index], "merge layer")
 
 			if (entry.enabled !== isEnabled) {
 				entry.enabled = isEnabled
@@ -473,7 +685,7 @@ export const RBXAvatar = (() => {
 		update() {
 			this.btrNeedsUpdate = false
 
-			if (!this.stack.some((x: any) => x.dirty)) {
+			if (!this.stack.some((x) => x.dirty)) {
 				return
 			}
 
@@ -492,7 +704,7 @@ export const RBXAvatar = (() => {
 
 		override dispose() {
 			for (const entry of this.stack) {
-				entry.source.removeOnUpdate(this.sourceListener)
+				entry.source.removeOnUpdate?.(this.sourceListener)
 			}
 
 			super.dispose()
@@ -554,11 +766,52 @@ export const RBXAvatar = (() => {
 		AssetType.RightLeg,
 	]
 
-	class AvatarAsset extends EventEmitter {
-		[key: string]: any
+	interface MetaVector {
+		X?: number
+		Y?: number
+		Z?: number
+	}
 
-		constructor(assetId: number, assetTypeId: number, meta: any) {
-			assert(Number.isSafeInteger(assetTypeId), "no assetTypeId")
+	/** Roblox's per asset avatar meta: the adjusted position, rotation and scale, layering order and more. */
+	interface AssetMeta {
+		position?: MetaVector
+		rotation?: MetaVector
+		scale?: MetaVector
+		order?: number
+		version?: number
+		readonly [key: string]: unknown
+	}
+
+	interface AssetState {
+		playerType: PlayerType | undefined
+		request: { format?: string }
+
+		loaded: boolean
+		loading: boolean
+		failed?: boolean
+		loadPromise: DeferredPromise<unknown>
+
+		accessories: Accessory[]
+		bodyparts: AssetBodyPart[]
+		clothing: Clothing[]
+	}
+
+	class AvatarAsset extends EventEmitter {
+		declare id: number
+		declare assetTypeId: number
+		declare meta: AssetMeta | null
+		declare active: boolean
+		declare enabled: boolean
+		declare priority: number
+		declare states: Record<string, AssetState>
+		/** Where it was in the avatar's list, for a stable sort. */
+		declare lastIndex: number
+		/** Only while a model is read: what it waits for before counting as loaded. */
+		declare loaders?: Promise<unknown>[]
+		declare meshLoaders?: Promise<unknown>[]
+
+		constructor(assetId: number, assetTypeId: number | null, meta: AssetMeta | null) {
+			assert(assetTypeId !== null && Number.isSafeInteger(assetTypeId), "no assetTypeId")
 			super()
 
 			this.id = assetId
@@ -573,7 +826,7 @@ export const RBXAvatar = (() => {
 		}
 
 		isEmpty() {
-			for (const state of Object.values(this.states) as any[]) {
+			for (const state of Object.values(this.states)) {
 				if (state.accessories.length || state.bodyparts.length || state.clothing.length) {
 					return false
 				}
@@ -582,11 +835,10 @@ export const RBXAvatar = (() => {
 			return true
 		}
 
-		get(...args: any[]) {
-			const [requestedPlayerType] = args
-			let playerType
+		get(requestedPlayerType?: string | null) {
+			let playerType: PlayerType | undefined
 
-			const request: Record<string, any> = {}
+			const request: { format?: string } = {}
 
 			if (
 				BodyAssetTypeIds.includes(this.assetTypeId) ||
@@ -602,9 +854,10 @@ export const RBXAvatar = (() => {
 			}
 
 			const requestKey = `${playerType ?? ""}/${request.format ?? ""}`
+			let state = this.states[requestKey]
 
-			if (!this.states[requestKey]) {
-				this.states[requestKey] = {
+			if (!state) {
+				state = this.states[requestKey] = {
 					playerType: playerType,
 					request: request,
 
@@ -618,14 +871,11 @@ export const RBXAvatar = (() => {
 				}
 			}
 
-			return this.states[requestKey]
+			return state
 		}
 
-		load(...loadParams: any[]) {
-			const state = this.get(...(<any[]>loadParams))
-			if (!state) {
-				return null
-			}
+		load(playerType?: string | null) {
+			const state = this.get(playerType)
 
 			if (state.loaded || state.loading) {
 				return state
@@ -644,47 +894,49 @@ export const RBXAvatar = (() => {
 						this.trigger("loadFailed")
 					}
 				}
-				state.loadPromise.$resolve()
+				state.loadPromise.$resolve(undefined)
 			}
 
-			AssetCache.loadModel(this.id, state.request, (model: any) => {
+			AssetCache.loadModel(this.id, state.request, (result: readonly object[] | null) => {
 				if (!this.active) {
 					return
 				}
-				if (!model) {
+				if (!result) {
 					return finish(false)
 				}
 
-				this.loaders = []
-				this.meshLoaders = []
+				const model = asModel(result)
+				const root = () => must(model[0], "model root")
+				const loaders: Promise<unknown>[] = (this.loaders = [])
+				const meshes: Promise<unknown>[] = (this.meshLoaders = [])
 
 				switch (this.assetTypeId) {
 					case AssetType.TShirt:
-						state.clothing.push(<Record<string, any>>{
+						state.clothing.push({
 							asset: this,
 							target: "tshirt",
-							texId: this.validateAndPreload("Image", model[0].Graphic),
+							texId: this.validateAndPreload("Image", root().Graphic),
 						})
 						break
 					case AssetType.Shirt:
-						state.clothing.push(<Record<string, any>>{
+						state.clothing.push({
 							asset: this,
 							target: "shirt",
-							texId: this.validateAndPreload("Image", model[0].ShirtTemplate),
+							texId: this.validateAndPreload("Image", root().ShirtTemplate),
 						})
 						break
 					case AssetType.Pants:
-						state.clothing.push(<Record<string, any>>{
+						state.clothing.push({
 							asset: this,
 							target: "pants",
-							texId: this.validateAndPreload("Image", model[0].PantsTemplate),
+							texId: this.validateAndPreload("Image", root().PantsTemplate),
 						})
 						break
 					case AssetType.Face:
-						state.clothing.push(<Record<string, any>>{
+						state.clothing.push({
 							asset: this,
 							target: "face",
-							texId: this.validateAndPreload("Image", model[0].Texture),
+							texId: this.validateAndPreload("Image", root().Texture),
 						})
 						break
 
@@ -695,7 +947,7 @@ export const RBXAvatar = (() => {
 					case AssetType.LeftArm:
 					case AssetType.LeftLeg:
 					case AssetType.RightLeg: {
-						const R15Folders: any[] = []
+						const R15Folders: ModelInst[] = []
 
 						for (const child of model) {
 							if (child.ClassName === "SpecialMesh" && state.playerType === "R6") {
@@ -724,12 +976,12 @@ export const RBXAvatar = (() => {
 							}
 						}
 
-						if (R15Folders.length > 0) {
-							R15Folders.sort(
-								(a, b) =>
-									R15FolderPriority.indexOf(a.Name) - R15FolderPriority.indexOf(b.Name),
-							)
-							this.loadBodyPartsR15(state, R15Folders[0].Children)
+						const [folder] = R15Folders.toSorted(
+							(a, b) => R15FolderPriority.indexOf(a.Name) - R15FolderPriority.indexOf(b.Name),
+						)
+
+						if (folder) {
+							this.loadBodyPartsR15(state, folder.Children)
 						}
 
 						break
@@ -737,13 +989,12 @@ export const RBXAvatar = (() => {
 
 					default:
 						if (AccessoryAssetTypeIds.includes(this.assetTypeId)) {
-							this.loadAccessory(state, model[0])
+							this.loadAccessory(state, root())
 						}
 				}
 
 				// A missing texture still shows the item; a missing mesh, which loads as null, does not.
-				const meshes = this.meshLoaders
-				Promise.allSettled(this.loaders)
+				void Promise.allSettled(loaders)
 					.then(() => Promise.all(meshes))
 					.then((loaded) => finish(loaded.every((mesh: unknown) => mesh !== null)))
 				delete this.loaders
@@ -753,7 +1004,7 @@ export const RBXAvatar = (() => {
 			return state
 		}
 
-		hasFailed(playerType?: string) {
+		hasFailed(playerType?: string | null) {
 			return !!this.get(playerType).failed
 		}
 
@@ -761,7 +1012,7 @@ export const RBXAvatar = (() => {
 		retry() {
 			let retrying = false
 
-			for (const [key, state] of Object.entries(this.states) as [string, any][]) {
+			for (const [key, state] of Object.entries(this.states)) {
 				if (state.failed) {
 					delete this.states[key]
 					retrying = true
@@ -799,7 +1050,7 @@ export const RBXAvatar = (() => {
 			this.trigger("remove")
 		}
 
-		validateAndPreload(assetType: any, assetUrl: string | null) {
+		validateAndPreload(assetType: "Mesh" | "Image", assetUrl: string | null | undefined) {
 			if (!assetUrl || !AssetCache.isValidAssetUrl(assetUrl) || !this.loaders) {
 				return null
 			}
@@ -808,7 +1059,7 @@ export const RBXAvatar = (() => {
 				case "Mesh": {
 					const loading = AssetCache.loadMesh(true, assetUrl)
 					this.loaders.push(loading)
-					this.meshLoaders.push(loading)
+					this.meshLoaders?.push(loading)
 					break
 				}
 				case "Image":
@@ -821,7 +1072,7 @@ export const RBXAvatar = (() => {
 			return assetUrl
 		}
 
-		loadSurface(target: Record<string, any>, inst: any) {
+		loadSurface(target: SurfaceMaps, inst: ModelInst) {
 			const surface = readSurface(inst)
 
 			const apply = (from: Surface, preload: (url: string) => string | null) => {
@@ -843,7 +1094,7 @@ export const RBXAvatar = (() => {
 
 			// Newer uploads may name their maps only through the pack.
 			if (!surface.colorMap && surface.texturePack && AssetCache.isValidAssetUrl(surface.texturePack)) {
-				this.loaders.push(
+				this.loaders?.push(
 					AssetCache.loadText(true, surface.texturePack).then((text) => {
 						const pack = text ? parseTexturePack(text) : null
 						if (!pack) {
@@ -866,21 +1117,23 @@ export const RBXAvatar = (() => {
 			}
 		}
 
-		loadHeadR6(state: any, mesh: any) {
-			const scaleTypeValue = mesh.Children.find((x: any) => x.Name === "AvatarPartScaleType")
-			const scaleType = scaleTypeValue ? scaleTypeValue.Value : null
+		loadHeadR6(state: AssetState, mesh: ModelInst) {
+			const scaleType = scaleTypeOf(mesh)
 
-			const bp = <Record<string, any>>{
+			const bp: AssetBodyPart = {
 				asset: this,
 				attachments: [],
 				target: "Head",
 
-				meshId: this.validateAndPreload("Mesh", HeadMeshes[mesh.MeshId] || mesh.MeshId),
+				meshId: this.validateAndPreload(
+					"Mesh",
+					(mesh.MeshId && HeadMeshes[mesh.MeshId]) || mesh.MeshId,
+				),
 				texId: this.validateAndPreload("Image", mesh.TextureId),
 
 				disableFace: mesh.Tags?.includes("NoFace") || false,
 
-				scale: [...mesh.Scale],
+				scale: [...must(mesh.Scale, "Scale")],
 				scaleType: scaleType,
 			}
 
@@ -891,7 +1144,7 @@ export const RBXAvatar = (() => {
 
 				bp.attachments.push({
 					target: inst.Name,
-					cframe: new THREE.Matrix4().setPosition(...(<[number, number, number]>inst.Value)),
+					cframe: new THREE.Matrix4().setPosition(...(inst.Value as Vector3Tuple)),
 
 					part: "Head",
 					scaleType: scaleType,
@@ -901,48 +1154,41 @@ export const RBXAvatar = (() => {
 			state.bodyparts.push(bp)
 		}
 
-		loadBodyPartsR6(state: any, charmeshes: any) {
-			for (const charmesh of charmeshes) {
-				const target = BodyPartEnum[charmesh.BodyPart]
+		loadBodyPartsR6(state: AssetState, charmeshes: readonly object[]) {
+			const assetUrl = (id: number | bigint | undefined) =>
+				id ? AssetCache.toAssetUrl(Number(id)) : null
+
+			for (const charmesh of charmeshes as readonly CharacterMeshInst[]) {
+				const target = BodyPartEnum[charmesh.BodyPart ?? 0]
 				if (!target) {
 					continue
 				}
 
-				state.bodyparts.push(<Record<string, any>>{
+				state.bodyparts.push({
 					asset: this,
 					attachments: [],
 					target: target,
 
-					meshId: this.validateAndPreload(
-						"Mesh",
-						charmesh.MeshId ? AssetCache.toAssetUrl(charmesh.MeshId) : null,
-					),
-					texId: this.validateAndPreload(
-						"Image",
-						charmesh.OverlayTextureId ? AssetCache.toAssetUrl(charmesh.OverlayTextureId) : null,
-					),
+					meshId: this.validateAndPreload("Mesh", assetUrl(charmesh.MeshId)),
+					texId: this.validateAndPreload("Image", assetUrl(charmesh.OverlayTextureId)),
 
-					baseTexId: this.validateAndPreload(
-						"Image",
-						charmesh.BaseTextureId ? AssetCache.toAssetUrl(charmesh.BaseTextureId) : null,
-					),
+					baseTexId: this.validateAndPreload("Image", assetUrl(charmesh.BaseTextureId)),
 				})
 			}
 		}
 
-		loadBodyPartsR15(state: any, parts: any) {
+		loadBodyPartsR15(state: AssetState, parts: readonly ModelInst[]) {
 			for (const part of parts) {
 				if (part.ClassName !== "MeshPart") {
 					continue
 				}
 
-				const scaleTypeValue = part.Children.find((x: any) => x.Name === "AvatarPartScaleType")
-				const scaleType = scaleTypeValue ? scaleTypeValue.Value : null
+				const scaleType = scaleTypeOf(part)
 
-				const size = part.Size || part.size
-				const initialSize = part.InitialSize
+				const size = must(part.Size || part.size, "Size")
+				const initialSize = must(part.InitialSize, "InitialSize")
 
-				const bp = <Record<string, any>>{
+				const bp: AssetBodyPart = {
 					asset: this,
 					attachments: [],
 					target: part.Name,
@@ -958,11 +1204,11 @@ export const RBXAvatar = (() => {
 
 				if (this.assetTypeId === AssetType.Head || this.assetTypeId === AssetType.DynamicHead) {
 					bp.disableFace = !part.Children.find(
-						(x: any) => x.ClassName === "Decal" && x.Name.toLowerCase() === "face",
+						(x) => x.ClassName === "Decal" && x.Name.toLowerCase() === "face",
 					)
 				}
 
-				const surfaceAppearance = part.Children.find((x: any) => x.ClassName === "SurfaceAppearance")
+				const surfaceAppearance = part.Children.find((x) => x.ClassName === "SurfaceAppearance")
 
 				if (surfaceAppearance) {
 					this.loadSurface(bp, surfaceAppearance)
@@ -970,12 +1216,12 @@ export const RBXAvatar = (() => {
 					bp.texId = this.validateAndPreload("Image", part.TextureID || part.TextureId)
 				}
 
-				const wrapTarget = part.Children.find((x: any) => x.ClassName === "WrapTarget")
+				const wrapTarget = part.Children.find((x) => x.ClassName === "WrapTarget")
 
 				if (wrapTarget) {
 					bp.wrapTarget = {
 						cageMeshId: wrapTarget.CageMeshId ?? "",
-						cageOrigin: RBXAvatar.CFrameToMatrix4(...(wrapTarget.CageOrigin as CFrameTuple)),
+						cageOrigin: CFrameToMatrix4(...(wrapTarget.CageOrigin as CFrameTuple)),
 						stiffness: wrapTarget.Stiffness ?? 0,
 					}
 				}
@@ -987,7 +1233,7 @@ export const RBXAvatar = (() => {
 
 					bp.attachments.push({
 						target: inst.Name,
-						cframe: RBXAvatar.CFrameToMatrix4(...(inst.CFrame as CFrameTuple)),
+						cframe: CFrameToMatrix4(...(inst.CFrame as CFrameTuple)),
 
 						part: part.Name,
 						scaleType: scaleType,
@@ -998,22 +1244,25 @@ export const RBXAvatar = (() => {
 			}
 		}
 
-		loadAccessory(state: any, accInst: any) {
-			const hanInst = accInst.Children.find((x: any) => x.Name === "Handle")
+		loadAccessory(state: AssetState, accInst: ModelInst) {
+			const hanInst = accInst.Children.find((x) => x.Name === "Handle")
 			if (!hanInst) {
 				return
 			}
 
-			const scaleTypeValue = hanInst.Children.find((x: any) => x.Name === "AvatarPartScaleType")
-			const scaleType = scaleTypeValue ? scaleTypeValue.Value : null
+			const scaleType = scaleTypeOf(hanInst)
 
-			let baseColor = hanInst.Color || hanInst.Color3uint8
+			let baseColor: Vector3Tuple | undefined = hanInst.Color || hanInst.Color3uint8
 			if (!baseColor) {
-				const brickColor = BrickColor[hanInst.BrickColor] || BrickColor[194]
-				baseColor = brickColor.color.map((x) => x / 255)
+				const brickColor = must(
+					BrickColor[hanInst.BrickColor ?? -1] || BrickColor[194],
+					"brick color",
+				)
+				const [r, g, b] = brickColor.color
+				baseColor = [r / 255, g / 255, b / 255]
 			}
 
-			const acc = <Record<string, any>>{
+			const acc: Accessory = {
 				asset: this,
 				attachments: [],
 
@@ -1025,51 +1274,50 @@ export const RBXAvatar = (() => {
 				neon: hanInst.Material === 288,
 
 				legacyHatCFrame: accInst.AttachmentPoint
-					? RBXAvatar.CFrameToMatrix4(...(accInst.AttachmentPoint as CFrameTuple)).invert()
+					? CFrameToMatrix4(...accInst.AttachmentPoint).invert()
 					: new THREE.Matrix4(),
 				scaleType: scaleType,
+				bakedCFrame: new THREE.Matrix4(),
 			}
 
-			for (let att of hanInst.Children) {
+			for (const att of hanInst.Children) {
 				if (att.ClassName === "Attachment") {
 					acc.attachments.push({
 						name: att.Name,
-						cframe: RBXAvatar.CFrameToMatrix4(...(att.CFrame as CFrameTuple)).invert(),
+						cframe: CFrameToMatrix4(...(att.CFrame as CFrameTuple)).invert(),
 					})
 				}
 			}
 
 			if (hanInst.ClassName === "MeshPart") {
-				const size = hanInst.Size || hanInst.size
-				const initialSize = hanInst.InitialSize
+				const size = must(hanInst.Size || hanInst.size, "Size")
+				const initialSize = must(hanInst.InitialSize, "InitialSize")
 
 				acc.scale = [size[0] / initialSize[0], size[1] / initialSize[1], size[2] / initialSize[2]]
 				acc.meshId = this.validateAndPreload("Mesh", hanInst.MeshID || hanInst.MeshId)
 
-				const surfaceAppearance = hanInst.Children.find(
-					(x: any) => x.ClassName === "SurfaceAppearance",
-				)
+				const surfaceAppearance = hanInst.Children.find((x) => x.ClassName === "SurfaceAppearance")
 				if (surfaceAppearance) {
 					this.loadSurface(acc, surfaceAppearance)
 				} else {
 					acc.texId = this.validateAndPreload("Image", hanInst.TextureID || hanInst.TextureId)
 				}
 
-				const wrapLayer = hanInst.Children.find((x: any) => x.ClassName === "WrapLayer")
+				const wrapLayer = hanInst.Children.find((x) => x.ClassName === "WrapLayer")
 				if (wrapLayer && wrapLayer.Enabled !== false) {
 					// Enabled defaults to true
 					acc.wrapLayer = {
 						cageMeshId: wrapLayer.CageMeshId ?? "",
-						cageOrigin: RBXAvatar.CFrameToMatrix4(...(wrapLayer.CageOrigin as CFrameTuple)),
+						cageOrigin: CFrameToMatrix4(...(wrapLayer.CageOrigin as CFrameTuple)),
 						refMeshId: wrapLayer.ReferenceMeshId ?? "",
-						refOrigin: RBXAvatar.CFrameToMatrix4(...(wrapLayer.ReferenceOrigin as CFrameTuple)),
+						refOrigin: CFrameToMatrix4(...(wrapLayer.ReferenceOrigin as CFrameTuple)),
 						puffiness: wrapLayer.Puffiness ?? 0,
 						order: wrapLayer.Order ?? 0,
 						autoSkin: wrapLayer.AutoSkin ?? 0,
 					}
 				}
 			} else {
-				const meshInst = hanInst.Children.find((x: any) => x.ClassName === "SpecialMesh")
+				const meshInst = hanInst.Children.find((x) => x.ClassName === "SpecialMesh")
 				if (!meshInst) {
 					return
 				}
@@ -1104,7 +1352,7 @@ export const RBXAvatar = (() => {
 		"UpperTorso",
 	]
 
-	const ScaleMods: Record<string, Record<string, any>> = {
+	const ScaleMods: Record<"Default" | "Rthro" | "Proportion", Record<string, THREE.Vector3>> = {
 		Default: {
 			LeftFoot: new THREE.Vector3(1.0789999961853027, 1.2669999599456787, 1.128999948501587),
 			LeftHand: new THREE.Vector3(1.065999984741211, 1.1740000247955322, 1.2309999465942383),
@@ -1164,23 +1412,155 @@ export const RBXAvatar = (() => {
 
 	let compositeRenderer: THREE.WebGLRenderer | undefined
 
-	const invalidRenderMetaAssetIds: Record<string, any> = {}
-	const invalidLayeredAssetIds: Record<string, any> = {}
+	const invalidRenderMetaAssetIds: Record<number, boolean> = {}
+	const invalidLayeredAssetIds: Record<number, boolean> = {}
 
 	const skinnedWorld = new THREE.Matrix4()
 	const handleMatrix = new THREE.Matrix4()
 	const offsetMatrix = new THREE.Matrix4()
 
-	const objCache: Record<string, any> = {}
+	const objCache: Record<string, string> = {}
+
+	type Limb = "head" | "torso" | "leftArm" | "rightArm" | "leftLeg" | "rightLeg"
+
+	/** The body colour and R15 composite a part takes: LeftLowerArm is leftArm. */
+	const limbOf = (name: string) =>
+		name
+			.replace(/\s|Lower|Upper/g, "")
+			.replace(/Hand|Foot/, (x) => (x === "Hand" ? "Arm" : "Leg"))
+			.replace(/^./, (x) => x.toLowerCase()) as Limb
+
+	type BodyColors = Record<Limb, string>
+
+	interface Scales {
+		width: number
+		height: number
+		depth: number
+		head: number
+		proportion: number
+		bodyType: number
+	}
+
+	interface AvatarSources {
+		pants: MergeSource
+		shirt: MergeSource
+		tshirt: MergeSource
+		face: MergeSource
+		bodyColors: Record<"R6" | Limb, MergeSource>
+		pbr: Record<string, MergeSource>
+		base: Record<string, MergeSource>
+		/** One per body part, by name. */
+		parts: Record<string, MergeSource>
+	}
+
+	const createComposites = (sources: AvatarSources) => ({
+		r6: new RBXComposites.R6Composite(sources),
+		torso: new RBXComposites.R15TorsoComposite(sources),
+		leftArm: new RBXComposites.R15LeftArmComposite(sources),
+		leftLeg: new RBXComposites.R15LeftLegComposite(sources),
+		rightArm: new RBXComposites.R15RightArmComposite(sources),
+		rightLeg: new RBXComposites.R15RightLegComposite(sources),
+	})
+
+	interface LayeredAsset {
+		id: number
+		meta?: AssetMeta | null | undefined
+	}
+
+	interface LayeredRequest {
+		scales: Scales
+		accessories: LayeredAsset[]
+		bodyparts: LayeredAsset[]
+		hash: string
+		failedToResolveAllAccessories?: boolean
+	}
+
+	/** One g group of the render's obj file. */
+	interface ObjGroup {
+		name: string
+		vertices: number[]
+		uvs: number[]
+		faces: number[]
+		normals: number[]
+		vertexStartIndex: number
+	}
+
+	/** The texture id each slot of a part last asked for, so a late load for an older one is dropped. */
+	const shownTexIds = new WeakMap<object, Map<string, string | null | undefined>>()
+
+	const shownTexIdsOf = (target: object) => {
+		let ids = shownTexIds.get(target)
+
+		if (!ids) {
+			ids = new Map()
+			shownTexIds.set(target, ids)
+		}
+
+		return ids
+	}
+
+	type MaterialMap = "normalMap" | "roughnessMap" | "metalnessMap" | "emissiveMap"
+
+	/** Clears the slot, then shows texId's image once it loads, unless the slot moved on. */
+	const showTexture = (
+		target: object,
+		slot: string,
+		texId: string | null | undefined,
+		setImage: (img: HTMLImageElement | null) => void,
+	) => {
+		const shown = shownTexIdsOf(target)
+
+		if (shown.get(slot) === texId) {
+			return
+		}
+
+		shown.set(slot, texId)
+		setImage(null)
+
+		if (texId) {
+			AssetCache.loadImage(true, texId, (img: HTMLImageElement | null) => {
+				if (img && shown.get(slot) === texId) {
+					setImage(img)
+				}
+			})
+		}
+	}
 
 	class Avatar extends EventEmitter {
-		[key: string]: any
-
-		// declare, as ES2022 fields would reset these to undefined; typed for Object.values.
+		// declare, as ES2022 fields would reset what the constructor and init set.
+		declare root: THREE.Group
+		declare animator: InstanceType<typeof RBXAnimator>
+		declare assets: AvatarAsset[]
+		declare baseLoadedPromise: DeferredPromise<unknown>
+		declare baseFailed?: boolean
+		declare activeMaterials: THREE.MeshStandardMaterial[]
 		declare parts: Record<string, RigPart>
 		declare joints: Record<string, RigJoint>
 		declare attachments: Record<string, RigAttachment>
 		declare sortedJointsArray: RigJoint[]
+		declare accessories: WornAccessory[]
+		declare playerType: string | null
+		declare hipHeight: number
+		declare offset: THREE.Vector3
+		declare offsetRot: THREE.Euler
+		declare scales: Scales
+		declare bodyColors: BodyColors
+		declare hasInit?: boolean
+		/** Set by init. */
+		declare sources: AvatarSources
+		declare textures: { pbr: Record<string, MergeTexture>; parts: Record<string, MergeTexture> }
+		declare composites: ReturnType<typeof createComposites>
+		declare shouldRefreshRig?: boolean
+		declare shouldRefreshBodyParts?: boolean
+		declare shouldRefreshLayeredClothing?: boolean
+		declare layeredCurrentRequest?: LayeredRequest | null
+		declare layeredFinishedRequest?: LayeredRequest | null
+		declare layeredFailedRequest?: LayeredRequest | null
+		declare hasInvalidLayeredClothing?: boolean | undefined
+		declare hasInvalidAutoSkinnedAccessories?: boolean
+		/** Set by the previewer. */
+		declare animationsDisabled?: boolean
+		declare lightShadows?: boolean
 
 		constructor() {
 			super()
@@ -1193,9 +1573,9 @@ export const RBXAvatar = (() => {
 			this.activeMaterials = []
 			this.sortedJointsArray = []
 			this.accessories = []
-			this.attachments = {} as Record<string, any>
-			this.joints = {} as Record<string, any>
-			this.parts = {} as Record<string, any>
+			this.attachments = {}
+			this.joints = {}
+			this.parts = {}
 
 			this.playerType = null
 			this.hipHeight = 2
@@ -1235,7 +1615,7 @@ export const RBXAvatar = (() => {
 			}
 			this.hasInit = true
 
-			const sources: Record<string, any> = (this.sources = {
+			const sources: AvatarSources = (this.sources = {
 				pants: new MergeSource(),
 				shirt: new MergeSource(),
 				tshirt: new MergeSource(),
@@ -1283,72 +1663,49 @@ export const RBXAvatar = (() => {
 
 				pbr: {},
 				base: {},
+				parts: {},
 			})
 
-			const textures: Record<string, any> = (this.textures = {
-				pbr: {},
+			const textures = (this.textures = {
+				pbr: {} as Record<string, MergeTexture>,
+				parts: {} as Record<string, MergeTexture>,
 			})
 
-			const composites: Record<string, any> = (this.composites = {
-				r6: new RBXComposites.R6Composite(sources),
-				torso: new RBXComposites.R15TorsoComposite(sources),
-				leftArm: new RBXComposites.R15LeftArmComposite(sources),
-				leftLeg: new RBXComposites.R15LeftLegComposite(sources),
-				rightArm: new RBXComposites.R15RightArmComposite(sources),
-				rightLeg: new RBXComposites.R15RightLegComposite(sources),
-			})
+			const composites = (this.composites = createComposites(sources))
 
-			sources.face.defaultImage = RBXAvatar.LocalAssets[`res/previewer/face.png`]
+			sources.face.defaultImage = LocalAssets[`res/previewer/face.png`]
 
 			for (const name of ["Head", ...R6BodyPartNames]) {
-				sources.base[name] = new MergeSource()
-				sources[name] = new MergeSource()
+				const base = (sources.base[name] = new MergeSource())
+				const source = (sources.parts[name] = new MergeSource())
 
-				textures[name] =
+				textures.parts[name] =
 					name === "Head"
-						? new MergeTexture(
-								256,
-								256,
-								sources.bodyColors.head,
-								sources.base[name],
-								sources[name],
-								sources.face,
-							)
-						: new MergeTexture(
-								1024,
-								512,
-								sources.bodyColors.R6,
-								sources.base[name],
-								composites.r6,
-								sources[name],
-							)
+						? new MergeTexture(256, 256, sources.bodyColors.head, base, source, sources.face)
+						: new MergeTexture(1024, 512, sources.bodyColors.R6, base, composites.r6, source)
 			}
 
 			for (const name of R15BodyPartNames) {
-				const limb = name
-					.replace(/\s|Lower|Upper/g, "")
-					.replace(/Hand|Foot/, (x: string): string => ({ Hand: "Arm", Foot: "Leg" })[x] ?? x ?? x)
-					.replace(/^./, (x) => x.toLowerCase())
-				const composite = composites[limb]
+				const limb = limbOf(name)
+				if (limb === "head") {
+					continue
+				}
 
-				sources[name] = new MergeSource()
-				textures[name] = new MergeTexture(
+				const composite = composites[limb]
+				const source = (sources.parts[name] = new MergeSource())
+
+				textures.parts[name] = new MergeTexture(
 					composite.canvas.width,
 					composite.canvas.height,
 					sources.bodyColors[limb],
 					composite,
-					sources[name],
+					source,
 				)
 			}
 
 			for (const name of ["Head", ...R6BodyPartNames, ...R15BodyPartNames]) {
-				const limb = name
-					.replace(/\s|Lower|Upper/g, "")
-					.replace(/Hand|Foot/, (x: string): string => ({ Hand: "Arm", Foot: "Leg" })[x] ?? x ?? x)
-					.replace(/^./, (x) => x.toLowerCase())
-
-				sources.pbr[name] = new MergeSource()
-				textures.pbr[name] = new MergeTexture(1024, 1024, sources.bodyColors[limb], sources.pbr[name])
+				const source = (sources.pbr[name] = new MergeSource())
+				textures.pbr[name] = new MergeTexture(1024, 1024, sources.bodyColors[limbOf(name)], source)
 			}
 
 			if (this.bodyColors) {
@@ -1362,15 +1719,15 @@ export const RBXAvatar = (() => {
 		loadBase() {
 			this.baseFailed = false
 
-			const composites = (Object.values(this.composites) as any[]).flatMap((x) => x.loaders)
+			const composites = Object.values(this.composites).flatMap((x) => x.loaders)
 
-			RBXAvatarRigs.load()
+			void RBXAvatarRigs.load()
 				.then(() => {
 					this.shouldRefreshRig = true
 					return Promise.all(composites)
 				})
 				.then(
-					() => this.baseLoadedPromise.$resolve(),
+					() => this.baseLoadedPromise.$resolve(undefined),
 					() => {
 						this.baseFailed = true
 						this.trigger("loadFailed")
@@ -1431,7 +1788,7 @@ export const RBXAvatar = (() => {
 			}
 		}
 
-		addAsset(assetId: number, assetTypeId: number, meta = null) {
+		addAsset(assetId: number, assetTypeId: number | null, meta: AssetMeta | null = null) {
 			const asset = new AvatarAsset(assetId, assetTypeId, meta)
 			this.assets.push(asset)
 
@@ -1448,7 +1805,7 @@ export const RBXAvatar = (() => {
 			return asset
 		}
 
-		updateBones(obj: any, acc?: any) {
+		updateBones(obj: RigMesh, parent?: RigPart, attachedAt?: THREE.Matrix4) {
 			const isLayeredAccessory = obj.rbxLayered?.wrapLayer
 
 			for (const joint of this.sortedJointsArray) {
@@ -1481,9 +1838,9 @@ export const RBXAvatar = (() => {
 				}
 			}
 
-			if (acc) {
-				obj.skinnedPoseMatrix.multiplyMatrices(acc.parent.skinnedPoseMatrix, acc.bakedCFrame)
-				obj.skinnedNoScale.multiplyMatrices(acc.parent.skinnedNoScale, acc.bakedCFrame)
+			if (parent && attachedAt) {
+				obj.skinnedPoseMatrix.multiplyMatrices(parent.skinnedPoseMatrix, attachedAt)
+				obj.skinnedNoScale.multiplyMatrices(parent.skinnedNoScale, attachedAt)
 			}
 
 			if (!isLayeredAccessory) {
@@ -1494,8 +1851,8 @@ export const RBXAvatar = (() => {
 					.multiply(tempMatrix.copy(obj.skinnedNoScale).invert())
 			}
 
-			for (const bone of obj.rbxBones) {
-				const joint = this.joints[bone.name]
+			for (const bone of obj.rbxBones ?? []) {
+				const joint = this.joints[bone.name ?? ""]
 
 				if (!joint || bone.count === 0) {
 					bone.matrixWorld.identity()
@@ -1512,10 +1869,10 @@ export const RBXAvatar = (() => {
 						.invert()
 
 					// scale a bit with parent so it looks better when changing scales
-					const initialScale = obj.rbxLayered.initialScale
+					const initialScale = obj.rbxLayered?.initialScale
 
-					if (initialScale) {
-						bone.inverse.scale(tempVector.copy(acc.parent.rbxScaleMod).divide(initialScale))
+					if (initialScale && parent) {
+						bone.inverse.scale(tempVector.copy(parent.rbxScaleMod).divide(initialScale))
 					}
 				} else if (obj.rbxBodypart) {
 					bone.matrixWorld.multiplyMatrices(skinnedWorld, joint.skinnedNoScale)
@@ -1554,7 +1911,7 @@ export const RBXAvatar = (() => {
 
 			this.root.position.copy(this.offset)
 
-			const rootPart = this.parts.HumanoidRootPart
+			const rootPart = this.parts["HumanoidRootPart"]
 			rootPart?.matrixNoScale
 				.makeRotationFromEuler(this.offsetRot)
 				.setPosition(0, this.hipHeight + (rootPart?.rbxSize[1] ?? 0) / 2, 0)
@@ -1642,14 +1999,14 @@ export const RBXAvatar = (() => {
 			for (const part of Object.values(this.parts)) {
 				if (part.rbxBones) {
 					this.updateBones(part)
-					part.skeleton.btr_apply()
+					part.skeleton?.btr_apply?.()
 				}
 			}
 
 			for (const acc of this.accessories) {
 				if (acc.parent && acc.obj.rbxBones) {
-					this.updateBones(acc.obj, acc)
-					acc.obj.skeleton.btr_apply()
+					this.updateBones(acc.obj, acc.parent, acc.bakedCFrame)
+					acc.obj.skeleton?.btr_apply?.()
 				}
 			}
 
@@ -1665,7 +2022,7 @@ export const RBXAvatar = (() => {
 						]
 
 			for (const comp of activeComposites) {
-				if (comp.needsUpdate) {
+				if (comp.needsUpdate && compositeRenderer) {
 					comp.update(compositeRenderer)
 				}
 			}
@@ -1675,7 +2032,7 @@ export const RBXAvatar = (() => {
 					continue
 				}
 
-				for (const key of ["map", "normalMap", "roughnessMap", "metalnessMap"]) {
+				for (const key of ["map", "normalMap", "roughnessMap", "metalnessMap"] as const) {
 					const texture = material[key]
 
 					if (texture instanceof MergeTexture) {
@@ -1703,10 +2060,12 @@ export const RBXAvatar = (() => {
 			})
 		}
 
-		setScales(scales: any) {
-			for (const name of Object.keys(this.scales)) {
-				if (name in scales) {
-					this.scales[name] = scales[name]
+		setScales(scales: Partial<Scales>) {
+			for (const name of Object.keys(this.scales) as (keyof Scales)[]) {
+				const value = scales[name]
+
+				if (value !== undefined) {
+					this.scales[name] = value
 				}
 			}
 
@@ -1714,12 +2073,12 @@ export const RBXAvatar = (() => {
 			this.shouldRefreshLayeredClothing = true
 		}
 
-		setBodyColors(bodyColors: any) {
+		setBodyColors(bodyColors: BodyColors) {
 			this.bodyColors = bodyColors
 
 			this.sources?.bodyColors.R6.update()
 
-			for (const [key, value] of Object.entries(this.bodyColors) as [string, any][]) {
+			for (const [key, value] of Object.entries(this.bodyColors) as [Limb, string][]) {
 				this.sources?.bodyColors[key].setHex(value)
 			}
 		}
@@ -1732,11 +2091,14 @@ export const RBXAvatar = (() => {
 			this.shouldRefreshRig = true
 		}
 
-		getScaleMod(partName: any, scaleType?: any, partScaleType?: any, result?: any) {
+		getScaleMod(
+			partName: string,
+			scaleType?: string | null,
+			partScaleType?: string | null,
+			out?: THREE.Vector3,
+		) {
 			// partScaleType is only for accessories.
-			if (!result) {
-				result = new THREE.Vector3()
-			}
+			const result = out || new THREE.Vector3()
 
 			if (this.playerType !== "R15") {
 				return result.set(1, 1, 1)
@@ -1749,13 +2111,12 @@ export const RBXAvatar = (() => {
 			}
 
 			const defaultMod = ScaleMods.Default[partName]
-
-			if (!defaultMod) {
-				return result
-			}
-
 			const rthroMod = ScaleMods.Rthro[partName]
 			const propMod = ScaleMods.Proportion[partName]
+
+			if (!defaultMod || !rthroMod || !propMod) {
+				return result
+			}
 
 			const startScale = new THREE.Vector3()
 			const endScale = new THREE.Vector3()
@@ -1810,14 +2171,10 @@ export const RBXAvatar = (() => {
 			}
 			this.shouldRefreshRig = false
 
-			const recDispose = (tar: any) => {
-				if (tar.isMesh) {
-					if (tar.geometry) {
-						tar.geometry.dispose()
-					}
-					if (tar.material) {
-						tar.material.dispose()
-					}
+			const recDispose = (tar: THREE.Object3D) => {
+				if (tar instanceof THREE.Mesh) {
+					tar.geometry?.dispose()
+					;(tar.material as THREE.Material | null)?.dispose()
 				}
 
 				for (const child of tar.children) {
@@ -1827,33 +2184,44 @@ export const RBXAvatar = (() => {
 
 			for (let i = this.root.children.length; i--;) {
 				const child = this.root.children[i]
+				if (!child) {
+					continue
+				}
+
 				recDispose(child)
 				this.root.remove(child)
 			}
 
 			this.sortedJointsArray = []
 
-			const attachments: Record<string, any> = (this.attachments = {})
-			const joints: Record<string, any> = (this.joints = {})
-			const parts: Record<string, any> = (this.parts = {})
+			const attachments: Record<string, RigAttachment> = (this.attachments = {})
+			const joints: Record<string, RigJoint> = (this.joints = {})
+			const parts: Record<string, RigPart> = (this.parts = {})
 
-			const CreateModel = (tree: any, parentJoint?: any) => {
-				let obj: any
+			const CreateModel = (tree: RigTree, parentJoint?: RigJoint) => {
+				let base: THREE.Object3D
 
 				if (tree.name !== "HumanoidRootPart") {
-					obj = new THREE.SkinnedMesh(
+					const mesh = new THREE.SkinnedMesh(
 						undefined,
-						new THREE.MeshStandardMaterial({ map: this.textures[tree.name], transparent: false }),
+						new THREE.MeshStandardMaterial({
+							map: this.textures.parts[tree.name] ?? null,
+							transparent: false,
+						}),
 					)
-					const skinned = obj as unknown as RigMesh
+					const skinned = mesh as unknown as RigMesh
 					skinned.isSkinnedMesh = false
-					obj.bindMode = "detached"
-					useGeometryBoundsWhenUnskinned(obj)
-					obj.frustumCulled = false
-					obj.castShadow = true
+					mesh.bindMode = "detached"
+					useGeometryBoundsWhenUnskinned(mesh)
+					mesh.frustumCulled = false
+					mesh.castShadow = true
+					base = mesh
 				} else {
-					obj = new THREE.Group()
+					base = new THREE.Group()
 				}
+
+				// Becomes a RigPart with what is set here.
+				const obj = base as RigPart
 
 				obj.matrixAutoUpdate = false
 				obj.name = tree.name
@@ -1872,10 +2240,10 @@ export const RBXAvatar = (() => {
 				obj.skinnedNoScale = new THREE.Matrix4()
 				obj.skinnedPoseMatrix = new THREE.Matrix4()
 
-				this.root.add(obj)
+				this.root.add(base)
 				parts[tree.name] = obj
 
-				for (const [name, cframe] of Object.entries(tree.attachments) as [string, any][]) {
+				for (const [name, cframe] of Object.entries(tree.attachments)) {
 					attachments[name] = {
 						origCFrame: cframe,
 						cframe: cframe.clone(),
@@ -1886,15 +2254,18 @@ export const RBXAvatar = (() => {
 				}
 
 				for (const child of tree.children) {
-					const joint = (joints[child.name] = <RigJoint>{
-						origC0: child.C0,
-						origC1: child.C1,
+					const { C0, C1 } = child
 
-						C0: child.C0.clone(),
-						C1Inverse: child.C1.clone().invert(),
+					// part0 and part1 are set once the child part exists.
+					const joint = (joints[child.name] = {
+						origC0: C0,
+						origC1: C1,
 
-						bakedC0: child.C0.clone(),
-						bakedC1Inverse: child.C1.clone().invert(),
+						C0: C0.clone(),
+						C1Inverse: C1.clone().invert(),
+
+						bakedC0: C0.clone(),
+						bakedC1Inverse: C1.clone().invert(),
 
 						transform: new THREE.Matrix4(),
 
@@ -1905,7 +2276,7 @@ export const RBXAvatar = (() => {
 
 						parent: parentJoint,
 						name: child.JointName,
-					})
+					} as RigJoint)
 
 					const childObj = CreateModel(child, joint)
 
@@ -1918,10 +2289,15 @@ export const RBXAvatar = (() => {
 				return obj
 			}
 
-			if (this.playerType === "R6") {
-				CreateModel(RBXAvatarRigs.R6Tree)
-			} else if (this.playerType === "R15") {
-				CreateModel(RBXAvatarRigs.R15Tree)
+			const tree: RigTree | null =
+				this.playerType === "R6"
+					? RBXAvatarRigs.R6Tree
+					: this.playerType === "R15"
+						? RBXAvatarRigs.R15Tree
+						: null
+
+			if (tree) {
+				CreateModel(tree)
 			}
 
 			this.sortedJointsArray.reverse()
@@ -1936,11 +2312,11 @@ export const RBXAvatar = (() => {
 			this.shouldRefreshBodyParts = false
 			this.activeMaterials = []
 
-			const attachmentOverride: Record<string, any> = {}
-			const clothingOverride: Record<string, any> = {}
-			const bodypartOverride: Record<string, any> = {}
-			const accessories: Record<string, any> = {}
-			const assets: any[] = []
+			const attachmentOverride: Record<string, Record<string, PartAttachment>> = {}
+			const clothingOverride: Record<string, string | null> = {}
+			const bodypartOverride: Record<string, AssetBodyPart> = {}
+			const accessories: Record<number, Accessory> = {}
+			const assets: AvatarAsset[] = []
 
 			for (const asset of this.assets) {
 				if (!asset.enabled) {
@@ -1961,9 +2337,6 @@ export const RBXAvatar = (() => {
 
 			for (const asset of assets) {
 				const state = asset.get(this.playerType)
-				if (!state) {
-					continue
-				}
 
 				for (const bodypart of state.bodyparts) {
 					bodypartOverride[bodypart.target] = bodypart
@@ -1978,11 +2351,11 @@ export const RBXAvatar = (() => {
 				}
 			}
 
-			for (const name of ["shirt", "pants", "tshirt", "face"]) {
+			for (const name of ["shirt", "pants", "tshirt", "face"] as const) {
 				const source = this.sources[name]
 				let texId = clothingOverride[name] || source.defaultImage || ""
 
-				if (name === "face" && bodypartOverride.Head?.disableFace) {
+				if (name === "face" && bodypartOverride["Head"]?.disableFace) {
 					texId = ""
 				}
 
@@ -2005,7 +2378,7 @@ export const RBXAvatar = (() => {
 			}
 
 			if (this.playerType === "R15") {
-				for (const bodypart of Object.values(bodypartOverride) as any[]) {
+				for (const bodypart of Object.values(bodypartOverride)) {
 					for (const att of bodypart.attachments) {
 						const override = (attachmentOverride[att.part] = attachmentOverride[att.part] || {})
 						override[att.target] = att
@@ -2013,7 +2386,7 @@ export const RBXAvatar = (() => {
 				}
 			}
 
-			for (const [attName, att] of Object.entries(this.attachments) as [string, any][]) {
+			for (const [attName, att] of Object.entries(this.attachments)) {
 				const override = attachmentOverride[att.parent.name]?.[attName]
 				att.cframe.copy(override?.cframe || att.origCFrame)
 			}
@@ -2027,7 +2400,7 @@ export const RBXAvatar = (() => {
 			}
 
 			for (const part of Object.values(this.parts)) {
-				const bodypart = bodypartOverride[part.name] || part.rbxDefaultBodypart
+				const bodypart: BodyPart = bodypartOverride[part.name] || part.rbxDefaultBodypart
 
 				if (part.rbxBodypart !== bodypart) {
 					this.shouldRefreshLayeredClothing = true
@@ -2073,9 +2446,9 @@ export const RBXAvatar = (() => {
 									return
 								}
 
-								part.rbxMesh = getFirstLod(mesh)
+								const lod = (part.rbxMesh = getFirstLod(mesh))
 
-								applyMesh(part, part.rbxMesh)
+								applyMesh(part, lod)
 							}
 						})
 					}
@@ -2086,110 +2459,90 @@ export const RBXAvatar = (() => {
 
 				switch (part.name) {
 					case "LowerTorso":
-						textureId = bodypartOverride.UpperTorso?.texId
+						textureId = bodypartOverride["UpperTorso"]?.texId
 						break
 					case "LeftLowerArm":
 					case "LeftHand":
-						textureId = bodypartOverride.LeftUpperArm?.texId
+						textureId = bodypartOverride["LeftUpperArm"]?.texId
 						break
 					case "RightLowerArm":
 					case "RightHand":
-						textureId = bodypartOverride.RightUpperArm?.texId
+						textureId = bodypartOverride["RightUpperArm"]?.texId
 						break
 					case "LeftLowerLeg":
 					case "LeftFoot":
-						textureId = bodypartOverride.LeftUpperLeg?.texId
+						textureId = bodypartOverride["LeftUpperLeg"]?.texId
 						break
 					case "RightLowerLeg":
 					case "RightFoot":
-						textureId = bodypartOverride.RightUpperLeg?.texId
+						textureId = bodypartOverride["RightUpperLeg"]?.texId
 						break
 				}
 
-				const textures = [
-					[this.sources.base[part.name], null, bodypart.baseTexId],
-					[this.sources[part.name], null, textureId],
+				const sourceSlots: [MergeSource | undefined, string | null | undefined][] = [
+					[this.sources.base[part.name], bodypart.baseTexId],
+					[this.sources.parts[part.name], textureId],
+					[this.sources.pbr[part.name], bodypart.colorMapId],
+				]
 
-					[this.sources.pbr[part.name], null, bodypart.colorMapId],
-					[material, "normalMap", bodypart.normalMapId],
-					[material, "roughnessMap", bodypart.roughnessMapId],
-					[material, "metalnessMap", bodypart.metalnessMapId],
-					[material, "emissiveMap", bodypart.pbrEnabled ? bodypart.emissionMaskId : null],
+				const mapSlots: [MaterialMap, string | null | undefined][] = [
+					["normalMap", bodypart.normalMapId],
+					["roughnessMap", bodypart.roughnessMapId],
+					["metalnessMap", bodypart.metalnessMapId],
+					["emissiveMap", bodypart.pbrEnabled ? bodypart.emissionMaskId : null],
 				]
 
 				useSurfaceEmission(material)
 
-				material.color.setRGB(
-					...(<[number, number, number]>(
-						((bodypart.pbrEnabled && bodypart.surfaceColor) || [1, 1, 1])
-					)),
-				)
+				const [r, g, b] = (bodypart.pbrEnabled && bodypart.surfaceColor) || [1, 1, 1]
+				material.color.setRGB(r, g, b)
 
 				if (bodypart.pbrEnabled) {
 					const pbrMap = this.textures.pbr[part.name]
-					material.map = pbrMap
+					material.map = pbrMap ?? null
 					material.needsUpdate = true
 
 					// only draw bodycolor if alphamode = 0
-					pbrMap.setSourceEnabled(0, bodypart.pbrAlphaMode === 0)
+					pbrMap?.setSourceEnabled(0, bodypart.pbrAlphaMode === 0)
 
 					if (bodypart.pbrAlphaMode === 1) {
 						// Transparent
 						material.transparent = true
 					}
 				} else {
-					material.map = this.textures[part.name]
+					material.map = this.textures.parts[part.name] ?? null
 					material.needsUpdate = true
 				}
 
-				for (const [target, prop, texId] of textures) {
-					if (!target) {
-						continue
+				for (const [source, texId] of sourceSlots) {
+					if (source) {
+						showTexture(source, "texId", texId, (img) => source.setImage(img))
 					}
+				}
 
-					const key = `rbx${prop || "texId"}`
-					if (target[key] === texId) {
-						continue
-					}
+				for (const [prop, texId] of mapSlots) {
+					showTexture(material, prop, texId, (img) => {
+						material[prop]?.dispose()
+						material[prop] = null
 
-					const setImage = (img: HTMLImageElement | null) => {
-						if (prop) {
-							target[prop]?.dispose()
-							target[prop] = null
-
-							if (img) {
-								target[prop] = createTexture(img)
-							}
-
-							// Not before the mask, as a maskless emissive lights the whole mesh.
-							if (prop === "emissiveMap") {
-								emissiveColor(img ? bodypart.emission : null, target.emissive)
-							}
-
-							target.needsUpdate = true
-						} else {
-							target.setImage(img)
+						if (img) {
+							material[prop] = createTexture(img)
 						}
-					}
 
-					target[key] = texId
-					setImage(null)
+						// Not before the mask, as a maskless emissive lights the whole mesh.
+						if (prop === "emissiveMap") {
+							emissiveColor(img ? (bodypart.emission ?? null) : null, material.emissive)
+						}
 
-					if (texId) {
-						AssetCache.loadImage(true, texId, (img: HTMLImageElement | null) => {
-							if (!img) {
-								return
-							}
-
-							if (target[key] === texId) {
-								setImage(img)
-							}
-						})
-					}
+						material.needsUpdate = true
+					})
 				}
 
 				this.activeMaterials.push(material)
 			}
+
+			const jointNamed = (name: string) => must(this.joints[name], name)
+			const partNamed = (name: string) => must(this.parts[name], name)
 
 			const updateSizes = () => {
 				for (const part of Object.values(this.parts)) {
@@ -2228,9 +2581,9 @@ export const RBXAvatar = (() => {
 
 				// Scale rootjoint so that the lowest hip joint aligns with bottom of rootpart
 				if (this.playerType === "R15") {
-					const rootJoint = this.joints.LowerTorso
-					const rightHip = this.joints.RightUpperLeg
-					const leftHip = this.joints.LeftUpperLeg
+					const rootJoint = jointNamed("LowerTorso")
+					const rightHip = jointNamed("RightUpperLeg")
+					const leftHip = jointNamed("LeftUpperLeg")
 
 					rootJoint.bakedC0.elements[13] =
 						-rootJoint.bakedC1Inverse.elements[13] -
@@ -2243,33 +2596,33 @@ export const RBXAvatar = (() => {
 
 			if (this.playerType === "R15") {
 				let leftLegSize =
-					-this.joints.LeftUpperLeg.bakedC1Inverse.elements[13] -
-					this.joints.LeftLowerLeg.bakedC0.elements[13] -
-					this.joints.LeftLowerLeg.bakedC1Inverse.elements[13] -
-					this.joints.LeftFoot.bakedC0.elements[13] -
-					this.joints.LeftFoot.bakedC1Inverse.elements[13] +
-					Math.max(0.05, this.parts.LeftFoot.rbxSize[1]) / 2
+					-jointNamed("LeftUpperLeg").bakedC1Inverse.elements[13] -
+					jointNamed("LeftLowerLeg").bakedC0.elements[13] -
+					jointNamed("LeftLowerLeg").bakedC1Inverse.elements[13] -
+					jointNamed("LeftFoot").bakedC0.elements[13] -
+					jointNamed("LeftFoot").bakedC1Inverse.elements[13] +
+					Math.max(0.05, partNamed("LeftFoot").rbxSize[1]) / 2
 
 				let rightLegSize =
-					-this.joints.RightUpperLeg.bakedC1Inverse.elements[13] -
-					this.joints.RightLowerLeg.bakedC0.elements[13] -
-					this.joints.RightLowerLeg.bakedC1Inverse.elements[13] -
-					this.joints.RightFoot.bakedC0.elements[13] -
-					this.joints.RightFoot.bakedC1Inverse.elements[13] +
-					Math.max(0.05, this.parts.RightFoot.rbxSize[1]) / 2
+					-jointNamed("RightUpperLeg").bakedC1Inverse.elements[13] -
+					jointNamed("RightLowerLeg").bakedC0.elements[13] -
+					jointNamed("RightLowerLeg").bakedC1Inverse.elements[13] -
+					jointNamed("RightFoot").bakedC0.elements[13] -
+					jointNamed("RightFoot").bakedC1Inverse.elements[13] +
+					Math.max(0.05, partNamed("RightFoot").rbxSize[1]) / 2
 
 				if (leftLegSize >= 0.1 && rightLegSize >= 0.1) {
 					const scale = rightLegSize / leftLegSize
 
 					if (scale > 1) {
-						this.parts.LeftUpperLeg.rbxScaleMod.y *= scale
-						this.parts.LeftLowerLeg.rbxScaleMod.y *= scale
-						this.parts.LeftFoot.rbxScaleMod.y *= scale
+						partNamed("LeftUpperLeg").rbxScaleMod.y *= scale
+						partNamed("LeftLowerLeg").rbxScaleMod.y *= scale
+						partNamed("LeftFoot").rbxScaleMod.y *= scale
 						leftLegSize = rightLegSize
 					} else if (scale < 1) {
-						this.parts.RightUpperLeg.rbxScaleMod.y /= scale
-						this.parts.RightLowerLeg.rbxScaleMod.y /= scale
-						this.parts.RightFoot.rbxScaleMod.y /= scale
+						partNamed("RightUpperLeg").rbxScaleMod.y /= scale
+						partNamed("RightLowerLeg").rbxScaleMod.y /= scale
+						partNamed("RightFoot").rbxScaleMod.y /= scale
 						rightLegSize = leftLegSize
 					}
 
@@ -2277,12 +2630,12 @@ export const RBXAvatar = (() => {
 				}
 
 				const rootHeight =
-					-this.joints.LowerTorso.bakedC0.elements[13] -
-					this.joints.LowerTorso.bakedC1Inverse.elements[13] -
-					Math.max(0.05, this.parts.HumanoidRootPart.rbxSize[1]) / 2
+					-jointNamed("LowerTorso").bakedC0.elements[13] -
+					jointNamed("LowerTorso").bakedC1Inverse.elements[13] -
+					Math.max(0.05, partNamed("HumanoidRootPart").rbxSize[1]) / 2
 
-				let min = rootHeight - this.joints.LeftUpperLeg.bakedC0.elements[13] + leftLegSize
-				let max = rootHeight - this.joints.RightUpperLeg.bakedC0.elements[13] + rightLegSize
+				let min = rootHeight - jointNamed("LeftUpperLeg").bakedC0.elements[13] + leftLegSize
+				let max = rootHeight - jointNamed("RightUpperLeg").bakedC0.elements[13] + rightLegSize
 				if (min < max) {
 					;[min, max] = [max, min]
 				}
@@ -2309,7 +2662,7 @@ export const RBXAvatar = (() => {
 				}
 			}
 
-			for (const acc of Object.values(accessories) as any[]) {
+			for (const acc of Object.values(accessories)) {
 				const meta = acc.asset.meta
 
 				if (acc.wrapLayer) {
@@ -2323,17 +2676,19 @@ export const RBXAvatar = (() => {
 				}
 
 				const attCFrame = new THREE.Matrix4()
-				let attachment
+				let attachment: RigAttachment | undefined
 
 				for (const att of acc.attachments) {
-					if (this.attachments[att.name]) {
-						attachment = this.attachments[att.name]
+					const found = this.attachments[att.name]
+
+					if (found) {
+						attachment = found
 						attCFrame.copy(att.cframe)
 						break
 					}
 				}
 
-				const parent = attachment ? attachment.parent : this.parts.Head
+				const parent = attachment ? attachment.parent : this.parts["Head"]
 
 				if (!parent) {
 					acc.attachment = null
@@ -2341,7 +2696,7 @@ export const RBXAvatar = (() => {
 					acc.effectsRuntime?.dispose()
 					acc.effectsRuntime = null
 
-					if (acc.obj.parent) {
+					if (acc.obj?.parent) {
 						acc.obj.parent.remove(acc.obj)
 					}
 
@@ -2349,171 +2704,11 @@ export const RBXAvatar = (() => {
 				}
 
 				if (!acc.obj) {
-					const opacity = acc.opacity ?? 1
-					let material!: THREE.MeshStandardMaterial
+					acc.obj = this.createAccessoryMesh(acc)
+				}
 
-					if (acc.pbrEnabled) {
-						const background = new MergeSource()
-						const texture = new MergeSource()
-
-						if (acc.pbrAlphaMode === 0) {
-							background.setRGB(...(<[number, number, number]>acc.baseColor))
-						}
-
-						material = new THREE.MeshStandardMaterial({
-							transparent: opacity < 1 || acc.pbrAlphaMode === 1,
-							opacity: opacity,
-							map: new MergeTexture(1024, 1024, background, texture),
-						})
-
-						material.color.setRGB(...(<[number, number, number]>(acc.surfaceColor ?? [1, 1, 1])))
-
-						if (acc.emissionMaskId) {
-							useSurfaceEmission(material)
-
-							// Not before the mask, as a maskless emissive lights the whole mesh.
-							AssetCache.loadImage(true, acc.emissionMaskId, (img: HTMLImageElement | null) => {
-								if (!img) {
-									return
-								}
-
-								emissiveColor(acc.emission, material.emissive)
-								material.emissiveMap = createTexture(img)
-								material.needsUpdate = true
-							})
-						}
-
-						if (acc.colorMapId) {
-							AssetCache.loadImage(true, acc.colorMapId, (img: HTMLImageElement | null) => {
-								if (!img) {
-									return
-								}
-
-								texture.setImage(img)
-							})
-						}
-
-						if (acc.normalMapId) {
-							AssetCache.loadImage(true, acc.normalMapId, (img: HTMLImageElement | null) => {
-								if (!img) {
-									return
-								}
-
-								material.normalMap = createTexture(img)
-								material.needsUpdate = true
-							})
-						}
-
-						if (acc.metalnessMapId) {
-							AssetCache.loadImage(true, acc.metalnessMapId, (img: HTMLImageElement | null) => {
-								if (!img) {
-									return
-								}
-
-								material.metalnessMap = createTexture(img)
-								material.needsUpdate = true
-							})
-						}
-
-						if (acc.roughnessMapId) {
-							AssetCache.loadImage(true, acc.roughnessMapId, (img: HTMLImageElement | null) => {
-								if (!img) {
-									return
-								}
-
-								material.roughnessMap = createTexture(img)
-								material.needsUpdate = true
-							})
-						}
-					} else {
-						material = new THREE.MeshStandardMaterial({
-							transparent: opacity < 1,
-							opacity: opacity,
-							map: MergeSource.fromRGB(
-								...(<[number, number, number]>acc.baseColor),
-							).toTexture(),
-						})
-
-						if (acc.neon) {
-							material.emissive.setRGB(...(<[number, number, number]>acc.baseColor))
-						}
-
-						if (acc.texId) {
-							AssetCache.loadImage(true, acc.texId, (img: HTMLImageElement | null) => {
-								if (!img) {
-									return
-								}
-
-								// Roblox shows the part's colour where the texture is see-through.
-								const size = textureSize(img)
-								material.map = new MergeTexture(
-									size,
-									size,
-									MergeSource.fromRGB(...(<[number, number, number]>acc.baseColor)),
-									img,
-								)
-
-								if (acc.neon) {
-									material.emissive.setRGB(1, 1, 1)
-									material.emissiveMap = material.map
-								}
-
-								material.needsUpdate = true
-							})
-
-							if (acc.vertexColor) {
-								material.color = new THREE.Color(...acc.vertexColor)
-							}
-						}
-					}
-
-					const obj = (acc.obj = new THREE.SkinnedMesh(undefined, material))
-					const skinned = obj as unknown as RigMesh
-					skinned.isSkinnedMesh = false
-					obj.bindMode = "detached"
-					useGeometryBoundsWhenUnskinned(obj)
-					obj.matrixAutoUpdate = false
-					obj.frustumCulled = false
-					obj.visible = false
-					obj.castShadow = true
-
-					obj.rbxScaleMod = new THREE.Vector3(1, 1, 1)
-
-					obj.layeredMatrix = new THREE.Matrix4()
-					obj.matrixNoScale = new THREE.Matrix4()
-					obj.skinnedNoScale = new THREE.Matrix4()
-					obj.skinnedPoseMatrix = new THREE.Matrix4()
-
-					if (acc.meshId) {
-						obj.rbxMeshLoading = acc.meshId
-
-						AssetCache.loadMesh(true, acc.meshId, (mesh: Mesh | null) => {
-							delete obj.rbxMeshLoading
-
-							if (!mesh) {
-								return
-							}
-
-							obj.rbxMesh = getFirstLod(mesh)
-
-							if (acc.wrapLayer?.autoSkin) {
-								obj.rbxMesh = {
-									...obj.rbxMesh,
-									bones: null as any,
-									skinIndices: null as any,
-									skinWeights: null,
-								}
-							}
-
-							applyMesh(obj, obj.rbxMesh)
-						})
-					}
-
-					acc.bakedCFrame = new THREE.Matrix4()
-
-					if (acc.wrapLayer) {
-						this.shouldRefreshLayeredClothing = true
-					}
+				if (!isWorn(acc)) {
+					continue
 				}
 
 				this.getScaleMod(parent.name, acc.scaleType, parent.rbxScaleType, acc.obj.rbxScaleMod)
@@ -2568,9 +2763,7 @@ export const RBXAvatar = (() => {
 
 				// Mesh offset (not scaled)
 				if (acc.offset) {
-					acc.bakedCFrame.multiply(
-						tempMatrix.makeTranslation(...(<[number, number, number]>acc.offset)),
-					)
+					acc.bakedCFrame.multiply(tempMatrix.makeTranslation(...acc.offset))
 				}
 
 				acc.attachment = attachment
@@ -2585,7 +2778,176 @@ export const RBXAvatar = (() => {
 			}
 		}
 
-		getLayeredRequest() {
+		/** The accessory's mesh and material, its textures and mesh loading in. */
+		createAccessoryMesh(acc: Accessory) {
+			const opacity = acc.opacity ?? 1
+			let material: THREE.MeshStandardMaterial
+
+			if (acc.pbrEnabled) {
+				const background = new MergeSource()
+				const texture = new MergeSource()
+
+				if (acc.pbrAlphaMode === 0) {
+					background.setRGB(...acc.baseColor)
+				}
+
+				const pbrMaterial = new THREE.MeshStandardMaterial({
+					transparent: opacity < 1 || acc.pbrAlphaMode === 1,
+					opacity: opacity,
+					map: new MergeTexture(1024, 1024, background, texture),
+				})
+				material = pbrMaterial
+
+				material.color.setRGB(...(acc.surfaceColor ?? [1, 1, 1]))
+
+				if (acc.emissionMaskId) {
+					useSurfaceEmission(material)
+
+					// Not before the mask, as a maskless emissive lights the whole mesh.
+					AssetCache.loadImage(true, acc.emissionMaskId, (img: HTMLImageElement | null) => {
+						if (!img) {
+							return
+						}
+
+						emissiveColor(acc.emission ?? null, pbrMaterial.emissive)
+						pbrMaterial.emissiveMap = createTexture(img)
+						pbrMaterial.needsUpdate = true
+					})
+				}
+
+				if (acc.colorMapId) {
+					AssetCache.loadImage(true, acc.colorMapId, (img: HTMLImageElement | null) => {
+						if (!img) {
+							return
+						}
+
+						texture.setImage(img)
+					})
+				}
+
+				if (acc.normalMapId) {
+					AssetCache.loadImage(true, acc.normalMapId, (img: HTMLImageElement | null) => {
+						if (!img) {
+							return
+						}
+
+						pbrMaterial.normalMap = createTexture(img)
+						pbrMaterial.needsUpdate = true
+					})
+				}
+
+				if (acc.metalnessMapId) {
+					AssetCache.loadImage(true, acc.metalnessMapId, (img: HTMLImageElement | null) => {
+						if (!img) {
+							return
+						}
+
+						pbrMaterial.metalnessMap = createTexture(img)
+						pbrMaterial.needsUpdate = true
+					})
+				}
+
+				if (acc.roughnessMapId) {
+					AssetCache.loadImage(true, acc.roughnessMapId, (img: HTMLImageElement | null) => {
+						if (!img) {
+							return
+						}
+
+						pbrMaterial.roughnessMap = createTexture(img)
+						pbrMaterial.needsUpdate = true
+					})
+				}
+			} else {
+				const plainMaterial = new THREE.MeshStandardMaterial({
+					transparent: opacity < 1,
+					opacity: opacity,
+					map: MergeSource.fromRGB(...acc.baseColor).toTexture(),
+				})
+				material = plainMaterial
+
+				if (acc.neon) {
+					material.emissive.setRGB(...acc.baseColor)
+				}
+
+				if (acc.texId) {
+					AssetCache.loadImage(true, acc.texId, (img: HTMLImageElement | null) => {
+						if (!img) {
+							return
+						}
+
+						// Roblox shows the part's colour where the texture is see-through.
+						const size = textureSize(img)
+						plainMaterial.map = new MergeTexture(
+							size,
+							size,
+							MergeSource.fromRGB(...acc.baseColor),
+							img,
+						)
+
+						if (acc.neon) {
+							plainMaterial.emissive.setRGB(1, 1, 1)
+							plainMaterial.emissiveMap = plainMaterial.map
+						}
+
+						plainMaterial.needsUpdate = true
+					})
+
+					if (acc.vertexColor) {
+						material.color = new THREE.Color(...acc.vertexColor)
+					}
+				}
+			}
+
+			const mesh = new THREE.SkinnedMesh(undefined, material)
+			const skinned = mesh as unknown as RigMesh
+			skinned.isSkinnedMesh = false
+			mesh.bindMode = "detached"
+			useGeometryBoundsWhenUnskinned(mesh)
+			mesh.matrixAutoUpdate = false
+			mesh.frustumCulled = false
+			mesh.visible = false
+			mesh.castShadow = true
+
+			// Becomes a RigMesh with what is set here.
+			const obj = skinned
+
+			obj.rbxScaleMod = new THREE.Vector3(1, 1, 1)
+
+			obj.layeredMatrix = new THREE.Matrix4()
+			obj.matrixNoScale = new THREE.Matrix4()
+			obj.skinnedNoScale = new THREE.Matrix4()
+			obj.skinnedPoseMatrix = new THREE.Matrix4()
+
+			if (acc.meshId) {
+				obj.rbxMeshLoading = acc.meshId
+
+				AssetCache.loadMesh(true, acc.meshId, (loaded: Mesh | null) => {
+					delete obj.rbxMeshLoading
+
+					if (!loaded) {
+						return
+					}
+
+					let lod = getFirstLod(loaded)
+
+					if (acc.wrapLayer?.autoSkin) {
+						const { bones: _bones, skinIndices: _indices, skinWeights: _weights, ...rigid } = lod
+						lod = rigid
+					}
+
+					obj.rbxMesh = lod
+					applyMesh(obj, lod)
+				})
+			}
+
+			if (acc.wrapLayer) {
+				this.shouldRefreshLayeredClothing = true
+			}
+
+			return obj
+		}
+
+		getLayeredRequest(): LayeredRequest | false | null {
 			if (!SETTINGS.get("general.previewLayeredClothing")) {
 				return false
 			}
@@ -2605,7 +2967,7 @@ export const RBXAvatar = (() => {
 				}
 			}
 
-			const accessories: any[] = []
+			const accessories: LayeredAsset[] = []
 
 			for (const acc of this.accessories) {
 				if (acc.wrapLayer) {
@@ -2626,7 +2988,7 @@ export const RBXAvatar = (() => {
 						const index = accessories.findIndex(
 							(x) =>
 								!this.accessories.find(
-									(acc2: any) =>
+									(acc2) =>
 										acc2.asset.id === x.id && acc2.asset.priority > acc.asset.priority,
 								),
 						)
@@ -2649,13 +3011,13 @@ export const RBXAvatar = (() => {
 				return null
 			}
 
-			const bodyparts: any[] = []
+			const bodyparts: LayeredAsset[] = []
 
 			for (const part of Object.values(this.parts)) {
-				const bodypart = part.rbxBodypart
+				const asset = part.rbxBodypart.asset
 
-				if (bodypart.asset) {
-					if (invalidLayeredAssetIds[bodypart.asset.id]) {
+				if (asset) {
+					if (invalidLayeredAssetIds[asset.id]) {
 						continue
 					}
 
@@ -2663,24 +3025,22 @@ export const RBXAvatar = (() => {
 						return false
 					}
 
-					if (!bodyparts.find((x) => x.id === bodypart.asset.id)) {
+					if (!bodyparts.find((x) => x.id === asset.id)) {
 						// Multiple parts can share the same asset
-						bodyparts.push({ id: bodypart.asset.id })
+						bodyparts.push({ id: asset.id })
 					}
 				}
 			}
 
 			const scales = { ...this.scales }
 
-			const request: Record<string, any> = { scales, accessories, bodyparts }
-
 			// sort assets by id for hashing
 			accessories.sort((a, b) => b.id - a.id)
 			bodyparts.sort((a, b) => b.id - a.id)
 
-			request.hash = hashString(JSON.stringify(request))
+			const hashed = { scales, accessories, bodyparts }
 
-			return request
+			return { ...hashed, hash: hashString(JSON.stringify(hashed)) }
 		}
 
 		_refreshLayeredClothing() {
@@ -2699,13 +3059,13 @@ export const RBXAvatar = (() => {
 					this.layeredCurrentRequest = null
 
 					for (const part of Object.values(this.parts)) {
-						if (part.rbxLayered) {
+						if (part.rbxLayered && part.rbxMesh) {
 							applyMesh(part, part.rbxMesh)
 						}
 					}
 
 					for (const acc of this.accessories) {
-						if (acc.obj.rbxLayered) {
+						if (acc.obj.rbxLayered && acc.obj.rbxMesh) {
 							applyMesh(acc.obj, acc.obj.rbxMesh)
 						}
 					}
@@ -2727,14 +3087,14 @@ export const RBXAvatar = (() => {
 			this.layeredCurrentRequest = request
 
 			for (const part of Object.values(this.parts)) {
-				if (part.rbxLayered) {
+				if (part.rbxLayered && part.rbxMesh) {
 					applyMesh(part, part.rbxMesh)
 				}
 			}
 
 			this.trigger("layeredRequestStateChanged", "fetching")
 
-			this._fetchLayeredClothing(request).then((result) => {
+			void this._fetchLayeredClothing(request).then((result) => {
 				if (this.layeredCurrentRequest !== request) {
 					return
 				}
@@ -2757,7 +3117,7 @@ export const RBXAvatar = (() => {
 			})
 		}
 
-		async _fetchLayeredClothing(request: any) {
+		async _fetchLayeredClothing(request: LayeredRequest) {
 			let objHash = btrLocalStorage.getItem<string>(`btrLayeredCache-${request.hash}`)
 
 			if (!objHash) {
@@ -2796,7 +3156,7 @@ export const RBXAvatar = (() => {
 					return
 				}
 
-				let json: any
+				let json: unknown
 
 				while (true) {
 					// A refused render still names the assets it refused.
@@ -2807,24 +3167,27 @@ export const RBXAvatar = (() => {
 						return
 					}
 
-					if (json.errors) {
-						for (const error of json.errors) {
-							if (error.code === 2) {
-								const assetId = parseInt(error.field?.match(/AssetId: (\d+)/)?.[1], 10)
+					const errors = isRecord(json) ? json["errors"] : null
+
+					if (Array.isArray(errors)) {
+						for (const error of errors) {
+							if (isRecord(error) && error["code"] === 2) {
+								const field = str(error["field"])
+								const assetId = parseInt(field?.match(/AssetId: (\d+)/)?.[1] ?? "", 10)
 								if (!Number.isSafeInteger(assetId)) {
 									continue
 								}
 
-								if (error.field?.startsWith("InvalidAsset ")) {
+								if (field?.startsWith("InvalidAsset ")) {
 									invalidLayeredAssetIds[assetId] = true
-								} else if (error.field?.startsWith("InvalidMeta ")) {
+								} else if (field?.startsWith("InvalidMeta ")) {
 									invalidRenderMetaAssetIds[assetId] = true
 								}
 							}
 						}
 					}
 
-					if (json.state === "Pending") {
+					if (isRecord(json) && json["state"] === "Pending") {
 						await delay(1e3)
 						if (request !== this.layeredCurrentRequest) {
 							return
@@ -2835,16 +3198,17 @@ export const RBXAvatar = (() => {
 					break
 				}
 
-				if (!json?.imageUrl) {
+				const imageUrl = isRecord(json) ? json["imageUrl"] : null
+				if (!imageUrl || typeof imageUrl !== "string") {
 					return
 				}
 
-				const render = await fetch(json.imageUrl).then((res) => res.json())
+				const render: unknown = await fetchFile(imageUrl).then((res) => res.json())
 				if (request !== this.layeredCurrentRequest) {
 					return
 				}
 
-				objHash = render.obj
+				objHash = isRecord(render) ? str(render["obj"]) : null
 
 				if (objHash) {
 					btrLocalStorage.setItem(`btrLayeredCache-${request.hash}`, objHash, {
@@ -2860,7 +3224,7 @@ export const RBXAvatar = (() => {
 			let objFile = objCache[objHash]
 
 			if (!objFile) {
-				const objRes = await fetch(AssetCache.getHashUrl(objHash, "t"))
+				const objRes = await fetchFile(AssetCache.getHashUrl(objHash, "t"))
 				if (!objRes.ok) {
 					btrLocalStorage.removeItem(`btrLayeredCache-${request.hash}`)
 					return
@@ -2875,10 +3239,10 @@ export const RBXAvatar = (() => {
 			}
 
 			const lines = objFile.split("\n")
-			const groups: any[] = []
+			const groups: ObjGroup[] = []
 
 			let vertexCounter = 1
-			let group: any
+			let group: ObjGroup | undefined
 
 			for (const line of lines) {
 				if (line.startsWith("g ")) {
@@ -2893,28 +3257,31 @@ export const RBXAvatar = (() => {
 						vertexStartIndex: vertexCounter,
 					}
 					groups.push(group)
+				} else if (!group) {
+					continue
 				} else if (line.startsWith("f ")) {
 					const a = line.slice(2).trim().split(/ |\//g)
 
 					group.faces.push(
-						+a[0] - group.vertexStartIndex,
-						+a[3] - group.vertexStartIndex,
-						+a[6] - group.vertexStartIndex,
+						Number(a[0]) - group.vertexStartIndex,
+						Number(a[3]) - group.vertexStartIndex,
+						Number(a[6]) - group.vertexStartIndex,
 					)
 				} else if (line.startsWith("v ")) {
 					const pieces = line.split(" ")
-					group.vertices.push(+pieces[1], +pieces[2], +pieces[3])
+					group.vertices.push(Number(pieces[1]), Number(pieces[2]), Number(pieces[3]))
 					vertexCounter += 1
 				} else if (line.startsWith("vt ")) {
 					const pieces = line.split(" ")
-					group.uvs.push(+pieces[1], +pieces[2])
+					group.uvs.push(Number(pieces[1]), Number(pieces[2]))
 				} else if (line.startsWith("vn ")) {
 					const pieces = line.split(" ")
-					group.normals.push(+pieces[1], +pieces[2], +pieces[3])
+					group.normals.push(Number(pieces[1]), Number(pieces[2]), Number(pieces[3]))
 				}
 			}
 
-			this.parts.HumanoidRootPart.layeredMatrix.copy(this.parts.HumanoidRootPart.matrixNoScale)
+			const rootPart = must(this.parts["HumanoidRootPart"], "HumanoidRootPart")
+			rootPart.layeredMatrix.copy(rootPart.matrixNoScale)
 
 			for (const joint of this.sortedJointsArray) {
 				joint.layeredMatrix.multiplyMatrices(joint.part0.layeredMatrix, joint.bakedC0)
@@ -2937,7 +3304,7 @@ export const RBXAvatar = (() => {
 
 			groups.splice(groups.indexOf(anchor), 1)
 
-			const attachment = this.attachments.HatAttachment
+			const attachment = this.attachments["HatAttachment"]
 			// The rig may not be built yet, or rebuilt since the request went out.
 			if (!attachment?.parent) {
 				return
@@ -2962,13 +3329,13 @@ export const RBXAvatar = (() => {
 				.multiply(attachment.bakedCFrame)
 				.multiply(bakedCFrame)
 
-			const min = [Infinity, Infinity, Infinity]
-			const max = [-Infinity, -Infinity, -Infinity]
+			const min: Vec3 = [Infinity, Infinity, Infinity]
+			const max: Vec3 = [-Infinity, -Infinity, -Infinity]
 
 			for (let i = 0; i < anchor.vertices.length; i += 3) {
-				const x = anchor.vertices[i]
-				const y = anchor.vertices[i + 1]
-				const z = anchor.vertices[i + 2]
+				const x = anchor.vertices[i] ?? NaN
+				const y = anchor.vertices[i + 1] ?? NaN
+				const z = anchor.vertices[i + 2] ?? NaN
 
 				min[0] = Math.min(min[0], x)
 				min[1] = Math.min(min[1], y)
@@ -2989,8 +3356,8 @@ export const RBXAvatar = (() => {
 			const transform = new THREE.Matrix4()
 			const vertex = new THREE.Matrix4()
 
+			const fullBox: UVBox = [0, 0, 1, 1]
 			const uvBoxes: Record<string, UVBox> = {
-				full: [0, 0, 1, 1],
 				torso: [0 / 916, 296 / 568, 388 / 916, 272 / 568],
 				head: [132 / 916, 0 / 568, 256 / 916, 296 / 568],
 				leftarm: [388 / 916, 284 / 568, 264 / 916, 284 / 568],
@@ -2999,7 +3366,7 @@ export const RBXAvatar = (() => {
 				rightleg: [652 / 916, 0 / 568, 264 / 916, 284 / 568],
 			}
 
-			const getGroupMatch = (mesh: Mesh, group: any, box: UVBox) => {
+			const getGroupMatch = (mesh: Mesh, group: ObjGroup, box: UVBox) => {
 				if (group.uvs.length !== mesh.uvs.length) {
 					return null
 				}
@@ -3007,11 +3374,11 @@ export const RBXAvatar = (() => {
 				const [x0, y0, width, height] = box
 
 				for (let i = 0, len = group.uvs.length; i < len; i += 2) {
-					const u = (group.uvs[i] - x0) / width
-					const v = (group.uvs[i + 1] - y0) / height
+					const u = ((group.uvs[i] ?? NaN) - x0) / width
+					const v = ((group.uvs[i + 1] ?? NaN) - y0) / height
 
-					const u2 = mesh.uvs[i]
-					const v2 = mesh.uvs[i + 1]
+					const u2 = mesh.uvs[i] ?? NaN
+					const v2 = mesh.uvs[i + 1] ?? NaN
 
 					if (Math.abs(u2 - u) > 0.01 || Math.abs(v2 - v) > 0.01) {
 						return null
@@ -3021,23 +3388,23 @@ export const RBXAvatar = (() => {
 				return true
 			}
 
-			const getGroupMatchPartial = (mesh: Mesh, group: any, box: UVBox) => {
+			const getGroupMatchPartial = (mesh: Mesh, group: ObjGroup, box: UVBox) => {
 				if (group.uvs.length > mesh.uvs.length) {
 					return null
 				}
 
 				const [x0, y0, width, height] = box
-				const mapping: any[] = []
+				const mapping: number[] = []
 
 				let search = 0
 
 				outer: for (let i = 0, len = group.uvs.length; i < len; i += 2) {
-					const u = (group.uvs[i] - x0) / width
-					const v = (group.uvs[i + 1] - y0) / height
+					const u = ((group.uvs[i] ?? NaN) - x0) / width
+					const v = ((group.uvs[i + 1] ?? NaN) - y0) / height
 
 					while (search < mesh.uvs.length) {
-						const u2 = mesh.uvs[search]
-						const v2 = mesh.uvs[search + 1]
+						const u2 = mesh.uvs[search] ?? NaN
+						const v2 = mesh.uvs[search + 1] ?? NaN
 
 						search += 2
 
@@ -3051,6 +3418,25 @@ export const RBXAvatar = (() => {
 				}
 
 				return mapping
+			}
+
+			/** The group's centre, from up to about 50 of its vertices. */
+			const distanceTo = (group: ObjGroup, matrix: THREE.Matrix4) => {
+				const step = Math.max(1, Math.floor(group.vertices.length / 3 / 50)) * 3
+				let x = 0,
+					y = 0,
+					z = 0,
+					count = 0
+
+				for (let i = 0; i < group.vertices.length; i += step) {
+					x += group.vertices[i] ?? NaN
+					y += group.vertices[i + 1] ?? NaN
+					z += group.vertices[i + 2] ?? NaN
+					count += 1
+				}
+
+				const [px, py, pz] = [matrix.elements[12], matrix.elements[13], matrix.elements[14]]
+				return (x / count - px) ** 2 + (y / count - py) ** 2 + (z / count - pz) ** 2
 			}
 
 			const playerGroups = groups.filter((x) => x.name.startsWith("Player"))
@@ -3070,12 +3456,12 @@ export const RBXAvatar = (() => {
 							.replace(/Foot/g, "Leg")
 							.toLowerCase()
 					]
-				const matches: any[] = []
+				const matches: { group: ObjGroup; mapping: number[] }[] = []
 
 				for (const group of playerGroups) {
 					const mapping =
 						(partBox && getGroupMatchPartial(mesh, group, partBox)) ||
-						getGroupMatchPartial(mesh, group, uvBoxes.full)
+						getGroupMatchPartial(mesh, group, fullBox)
 
 					if (mapping) {
 						matches.push({ group, mapping })
@@ -3101,31 +3487,11 @@ export const RBXAvatar = (() => {
 
 				if (matches.length >= 2) {
 					// Several match: pick the one closest to where the part should be.
-
-					const px = part.layeredMatrix.elements[12]
-					const py = part.layeredMatrix.elements[13]
-					const pz = part.layeredMatrix.elements[14]
-
 					let closestDistance = Infinity
 					let closest
 
 					for (const match of matches) {
-						const { group } = match
-
-						const step = Math.max(1, Math.floor(group.vertices.length / 3 / 50)) * 3
-						let x = 0,
-							y = 0,
-							z = 0,
-							count = 0
-
-						for (let i = 0; i < group.vertices.length; i += step) {
-							x += group.vertices[i]
-							y += group.vertices[i + 1]
-							z += group.vertices[i + 2]
-							count += 1
-						}
-
-						const distance = (x / count - px) ** 2 + (y / count - py) ** 2 + (z / count - pz) ** 2
+						const distance = distanceTo(match.group, part.layeredMatrix)
 
 						if (distance < closestDistance) {
 							closestDistance = distance
@@ -3133,11 +3499,13 @@ export const RBXAvatar = (() => {
 						}
 					}
 
-					matches.splice(0, matches.length, closest)
+					matches.splice(0, matches.length, must(closest, "closest group"))
 				}
 
-				if (matches.length > 0) {
-					const { group, mapping } = matches[0]
+				const match = matches[0]
+
+				if (match) {
+					const { group, mapping } = match
 					playerGroups.splice(playerGroups.indexOf(group), 1) // only match each group once
 
 					transform.copy(part.layeredMatrix).invert().multiply(inverseRenderMatrix)
@@ -3147,13 +3515,18 @@ export const RBXAvatar = (() => {
 					const normals = mesh.normals.slice()
 
 					for (let index = 0; index < group.vertices.length; index += 3) {
-						const mappedIndex = mapping[index / 3] * 3
+						const mapped = mapping[index / 3]
+						if (mapped === undefined) {
+							continue
+						}
+
+						const mappedIndex = mapped * 3
 
 						vertex
 							.makeTranslation(
-								group.vertices[index + 0],
-								group.vertices[index + 1],
-								group.vertices[index + 2],
+								group.vertices[index + 0] ?? NaN,
+								group.vertices[index + 1] ?? NaN,
+								group.vertices[index + 2] ?? NaN,
 							)
 							.premultiply(transform)
 
@@ -3163,9 +3536,9 @@ export const RBXAvatar = (() => {
 
 						vertex
 							.makeTranslation(
-								group.normals[index + 0] - transform.elements[12],
-								group.normals[index + 1] - transform.elements[13],
-								group.normals[index + 2] - transform.elements[14],
+								(group.normals[index + 0] ?? NaN) - transform.elements[12],
+								(group.normals[index + 1] ?? NaN) - transform.elements[13],
+								(group.normals[index + 2] ?? NaN) - transform.elements[14],
 							)
 							.premultiply(transform)
 
@@ -3178,7 +3551,7 @@ export const RBXAvatar = (() => {
 					const faces = Uint32Array.from(group.faces)
 
 					for (let i = 0; i < faces.length; i++) {
-						faces[i] = mapping[faces[i]]
+						faces[i] = mapping[faces[i] ?? 0] ?? 0
 					}
 
 					part.geometry.setAttribute("position", new THREE.BufferAttribute(vertices, 3))
@@ -3200,28 +3573,23 @@ export const RBXAvatar = (() => {
 			let numEmptyAccessoriesAccepted = request.accessories.length - handleGroups.length
 
 			for (const acc of this.accessories) {
-				if (!acc.obj.rbxMesh || !request.accessories.find((x: any) => x.id === acc.asset.id)) {
-					continue
-				}
-
 				const obj = acc.obj
 				const mesh = obj.rbxMesh
 
-				const matches: any[] = []
+				if (!mesh || !request.accessories.find((x) => x.id === acc.asset.id)) {
+					continue
+				}
+
+				const matches: ObjGroup[] = []
 
 				for (const group of handleGroups) {
-					if (getGroupMatch(mesh, group, uvBoxes.full)) {
+					if (getGroupMatch(mesh, group, fullBox)) {
 						matches.push(group)
 					}
 				}
 
 				// Autoskinned meshes sometimes come back with their uvs reordered.
-				const doAutoSkinHack =
-					matches.length === 0 &&
-					acc.wrapLayer.autoSkin &&
-					!this.accessories.find(
-						(x: any) => x !== acc && x.wrapLayer && x.rbxMesh?.uvs.length === mesh.uvs.length,
-					)
+				const doAutoSkinHack = matches.length === 0 && !!acc.wrapLayer?.autoSkin
 
 				if (doAutoSkinHack) {
 					matches.push(...handleGroups.filter((x) => x.uvs.length === mesh.uvs.length))
@@ -3244,29 +3612,11 @@ export const RBXAvatar = (() => {
 
 				if (matches.length >= 2) {
 					// Several match: pick the one closest to where the part should be.
-
-					const px = obj.layeredMatrix.elements[12]
-					const py = obj.layeredMatrix.elements[13]
-					const pz = obj.layeredMatrix.elements[14]
-
 					let closestDistance = Infinity
 					let closest
 
 					for (const group of matches) {
-						const step = Math.max(1, Math.floor(group.vertices.length / 3 / 50)) * 3
-						let x = 0,
-							y = 0,
-							z = 0,
-							count = 0
-
-						for (let i = 0; i < group.vertices.length; i += step) {
-							x += group.vertices[i]
-							y += group.vertices[i + 1]
-							z += group.vertices[i + 2]
-							count += 1
-						}
-
-						const distance = (x / count - px) ** 2 + (y / count - py) ** 2 + (z / count - pz) ** 2
+						const distance = distanceTo(group, obj.layeredMatrix)
 
 						if (distance < closestDistance) {
 							closestDistance = distance
@@ -3274,7 +3624,10 @@ export const RBXAvatar = (() => {
 						}
 					}
 
-					matches.splice(0, matches.length, closest)
+					matches.length = 0
+					if (closest) {
+						matches.push(closest)
+					}
 				}
 
 				const group = matches[0]
@@ -3285,15 +3638,18 @@ export const RBXAvatar = (() => {
 					const vertices = mesh.vertices.slice()
 					const normals = mesh.normals.slice()
 
-					obj.layeredMatrix.multiplyMatrices(acc.parent.layeredMatrix, acc.bakedCFrame)
+					obj.layeredMatrix.multiplyMatrices(
+						must(acc.parent, "parent").layeredMatrix,
+						acc.bakedCFrame,
+					)
 					transform.copy(obj.layeredMatrix).invert().multiply(inverseRenderMatrix)
 
 					for (let i = 0; i < group.vertices.length; i += 3) {
 						vertex
 							.makeTranslation(
-								group.vertices[i + 0],
-								group.vertices[i + 1],
-								group.vertices[i + 2],
+								group.vertices[i + 0] ?? NaN,
+								group.vertices[i + 1] ?? NaN,
+								group.vertices[i + 2] ?? NaN,
 							)
 							.premultiply(transform)
 
@@ -3303,9 +3659,9 @@ export const RBXAvatar = (() => {
 
 						vertex
 							.makeTranslation(
-								group.normals[i + 0] - transform.elements[12],
-								group.normals[i + 1] - transform.elements[13],
-								group.normals[i + 2] - transform.elements[14],
+								(group.normals[i + 0] ?? NaN) - transform.elements[12],
+								(group.normals[i + 1] ?? NaN) - transform.elements[13],
+								(group.normals[i + 2] ?? NaN) - transform.elements[14],
 							)
 							.premultiply(transform)
 
@@ -3314,27 +3670,27 @@ export const RBXAvatar = (() => {
 						normals[i + 2] = vertex.elements[14]
 					}
 
-					acc.obj.geometry.setAttribute("position", new THREE.BufferAttribute(vertices, 3))
-					acc.obj.geometry.setAttribute("normal", new THREE.BufferAttribute(normals, 3))
+					obj.geometry.setAttribute("position", new THREE.BufferAttribute(vertices, 3))
+					obj.geometry.setAttribute("normal", new THREE.BufferAttribute(normals, 3))
 
 					if (doAutoSkinHack) {
 						// uvs got potentially scrambled, so overwrite them
-						acc.obj.geometry.setAttribute(
+						obj.geometry.setAttribute(
 							"uv",
 							new THREE.BufferAttribute(Float32Array.from(group.uvs), 2),
 						)
 					}
 
 					// drops hidden faces; face order doesn't matter
-					acc.obj.geometry.setIndex(new THREE.BufferAttribute(Uint32Array.from(group.faces), 1))
+					obj.geometry.setIndex(new THREE.BufferAttribute(Uint32Array.from(group.faces), 1))
 				} else {
-					acc.obj.geometry.deleteAttribute("position")
-					acc.obj.geometry.deleteAttribute("normal")
-					acc.obj.geometry.deleteAttribute("uv")
-					acc.obj.geometry.setIndex(null)
+					obj.geometry.deleteAttribute("position")
+					obj.geometry.deleteAttribute("normal")
+					obj.geometry.deleteAttribute("uv")
+					obj.geometry.setIndex(null)
 				}
 
-				acc.obj.rbxLayered = {
+				obj.rbxLayered = {
 					wrapLayer: acc.wrapLayer,
 					initialScale: acc.parent?.rbxScaleMod?.clone(),
 				}

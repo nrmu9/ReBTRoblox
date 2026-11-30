@@ -1,6 +1,6 @@
 {
 	"$schema": "./node_modules/oxlint/configuration_schema.json",
-	"plugins": ["eslint", "typescript", "unicorn", "oxc"],
+	"plugins": ["eslint", "typescript", "unicorn", "oxc", "promise"],
 	"categories": {
 		"correctness": "error",
 		"suspicious": "warn",
@@ -14,6 +14,13 @@
 		],
 		"eslint/eqeqeq": ["error", "always", { "null": "ignore" }],
 		"eslint/no-empty": ["error", { "allowEmptyCatch": true }],
+		"eslint/no-eval": "error",
+		"eslint/no-implied-eval": "error",
+		"eslint/no-new-func": "error",
+		"promise/catch-or-return": ["error", { "allowFinally": true }],
+		"promise/always-return": "off",
+		"promise/no-callback-in-promise": "off",
+		"promise/no-multiple-resolved": "off",
 
 		"typescript/no-explicit-any": "off",
 		"typescript/no-this-alias": "off",
@@ -37,11 +44,23 @@
 	},
 	"jsPlugins": ["./dev/lint/btr.js"],
 	"overrides": [
-		{ "files": ["src/**"], "rules": { "btr/no-raw-write": "error" } },
+		{
+			"files": ["src/**"],
+			"rules": {
+				"typescript/no-explicit-any": "error",
+				"eslint/require-await": "error",
+				"btr/no-raw-write": "error",
+				"btr/no-html-sink": "error",
+				"btr/no-dom-spread": "error",
+				"btr/no-raw-fetch": "error",
+				"btr/no-raw-storage": "error",
+				"btr/no-floating-promise": "error"
+			}
+		},
 		{
 			// The api client is where writes are sent; the dev bridge only talks to localhost.
 			"files": ["src/api/**", "src/dev/**"],
-			"rules": { "btr/no-raw-write": "off" }
+			"rules": { "btr/no-raw-write": "off", "btr/no-raw-fetch": "off" }
 		},
 		{
 			// Older helpers that moved into src/api but don't send writes, so they stay checked.
@@ -53,6 +72,21 @@
 				"src/api/types.ts"
 			],
 			"rules": { "btr/no-raw-write": "error" }
+		},
+		{
+			// The page world has no extension api, so it fetches as the page does.
+			"files": ["src/pageWorld/**"],
+			"rules": { "btr/no-raw-fetch": "off" }
+		},
+		{
+			// The typed storage wrappers themselves.
+			"files": ["src/platform/**"],
+			"rules": { "btr/no-raw-storage": "off" }
+		},
+		{
+			// Runs the code the dev bridge sends, in dev builds only.
+			"files": ["src/dev/bridge.ts"],
+			"rules": { "eslint/no-new-func": "off" }
 		}
 	],
 	"ignorePatterns": ["dist/", "lib/", "res/", "node_modules/"]

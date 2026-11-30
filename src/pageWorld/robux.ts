@@ -10,6 +10,11 @@ interface HttpAnswer {
 	data?: unknown
 }
 
+/** Roblox's CoreUtilities.httpService, unchecked. */
+interface HttpService {
+	post?: unknown
+}
+
 const answer = (requestId: string, status: number, data: unknown) => {
 	let json = "null"
 
@@ -35,17 +40,18 @@ export const robuxFunctions = {
 			return
 		}
 
-		const http = (window as any).CoreUtilities?.httpService
+		const http = window.CoreUtilities?.httpService as HttpService | undefined
+		const post = http?.post
 
-		if (typeof http?.post !== "function") {
+		if (typeof post !== "function") {
 			answer(requestId, -1, null)
 			return
 		}
 
-		http.post({ url, withCredentials: true }, body).then(
-			(res: HttpAnswer) => answer(requestId, Number(res?.status) || 200, res?.data),
+		void (post.call(http, { url, withCredentials: true }, body) as Promise<HttpAnswer | undefined>).then(
+			(res) => answer(requestId, Number(res?.status) || 200, res?.data),
 			// A closed or failed verification rejects with an error that has no status.
-			(err: HttpAnswer) => answer(requestId, Number(err?.status) || 0, err?.data),
+			(err: HttpAnswer | undefined) => answer(requestId, Number(err?.status) || 0, err?.data),
 		)
 	},
 } satisfies InjectedTable

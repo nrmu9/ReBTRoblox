@@ -1,8 +1,8 @@
 import { html } from "@/dom/html"
-import { formatNumber } from "@/util"
+import { formatNumber, must } from "@/util"
 import { parseCustomRate, RobuxToCash } from "@/features/robux/robuxToCash"
 import { SETTINGS } from "@/platform/settings"
-import type { SettingsModalState } from "@/features/settingsPanel/state"
+import type { OpenSettingsModal } from "@/features/settingsPanel/state"
 import { on } from "@/dom/events"
 import { req } from "@/dom/query"
 
@@ -35,11 +35,11 @@ export const robuxToCashRow = () =>
 		</label>
 	</div>`
 
-export const setupRobuxToCash = (modal: SettingsModalState) => {
+export const setupRobuxToCash = (modal: OpenSettingsModal) => {
 	const currencySelect = req(modal.settingsDiv, "#btr-robuxToCash-currency") as HTMLSelectElement
 	const rateSelect = req(modal.settingsDiv, "#btr-robuxToCash-rate") as HTMLSelectElement
 
-	const currencies: any[] = Object.values(RobuxToCash.Currencies)
+	const currencies = Object.values(RobuxToCash.Currencies)
 
 	for (const currency of currencies.filter((x) => !x.usdRate)) {
 		currencySelect.append(html<HTMLOptionElement>`<option>${currency.name}</option>`)
@@ -91,7 +91,7 @@ export const setupRobuxToCash = (modal: SettingsModalState) => {
 	on(currencySelect, "change", () => {
 		SETTINGS.set(
 			"general.robuxToUSDRate",
-			(RobuxToCash.OptionLists as Record<string, any>)[currencySelect.value][0].name,
+			must(RobuxToCash.OptionLists[currencySelect.value]?.[0], "rate option").name,
 		)
 	})
 
@@ -99,7 +99,7 @@ export const setupRobuxToCash = (modal: SettingsModalState) => {
 
 	const updateRate = () => {
 		const current = RobuxToCash.getSelectedOption()
-		const name = current.currency.name!
+		const name = must(current.currency.name, "currency name")
 		currencySelect.value = name
 
 		// A name saved before the package change resolves to today's option. Save that.
@@ -111,7 +111,7 @@ export const setupRobuxToCash = (modal: SettingsModalState) => {
 		rateSelect.replaceChildren()
 		let selected = false
 
-		for (const option of (RobuxToCash.OptionLists as Record<string, any>)[name]) {
+		for (const option of RobuxToCash.OptionLists[name] ?? []) {
 			let fullText = ""
 
 			if (option.name === "none") {
@@ -138,7 +138,7 @@ export const setupRobuxToCash = (modal: SettingsModalState) => {
 		if (selected) {
 			rateSelect.value = SETTINGS.get("general.robuxToUSDRate")
 		} else {
-			rateSelect.value = rateSelect.options[0].value
+			rateSelect.value = rateSelect.options[0]?.value ?? ""
 			setRate()
 		}
 

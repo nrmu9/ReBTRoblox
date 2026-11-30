@@ -41,22 +41,24 @@ const rgb = (value: unknown, fallback: RGB): RGB =>
 		? [+value[0], +value[1], +value[2]]
 		: fallback
 
-export const readSurface = (inst: any): Surface => {
-	const mask = uriOf(inst.EmissiveMaskContent ?? inst.EmissiveMask)
-	const strength = Number(inst.EmissiveStrength ?? 1)
+/** A SurfaceAppearance instance, whose properties are its own fields. */
+export const readSurface = (instance: object): Surface => {
+	const inst = instance as Readonly<Record<string, unknown>>
+	const mask = uriOf(inst["EmissiveMaskContent"] ?? inst["EmissiveMask"])
+	const strength = Number(inst["EmissiveStrength"] ?? 1)
 
 	return {
-		alphaMode: Number(inst.AlphaMode ?? 0),
-		color: rgb(inst.Color, [1, 1, 1]),
-		colorMap: uriOf(inst.ColorMap),
-		normalMap: uriOf(inst.NormalMap),
-		roughnessMap: uriOf(inst.RoughnessMap),
-		metalnessMap: uriOf(inst.MetalnessMap),
-		texturePack: uriOf(inst.TexturePack),
+		alphaMode: Number(inst["AlphaMode"] ?? 0),
+		color: rgb(inst["Color"], [1, 1, 1]),
+		colorMap: uriOf(inst["ColorMap"]),
+		normalMap: uriOf(inst["NormalMap"]),
+		roughnessMap: uriOf(inst["RoughnessMap"]),
+		metalnessMap: uriOf(inst["MetalnessMap"]),
+		texturePack: uriOf(inst["TexturePack"]),
 		// Without a mask nothing glows, whatever the strength says.
 		emission:
 			mask && Number.isFinite(strength) && strength > 0
-				? { mask, strength, tint: rgb(inst.EmissiveTint, [1, 1, 1]) }
+				? { mask, strength, tint: rgb(inst["EmissiveTint"], [1, 1, 1]) }
 				: null,
 	}
 }

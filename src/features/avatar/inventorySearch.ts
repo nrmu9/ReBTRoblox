@@ -5,6 +5,7 @@ import { STATE_LAYER } from "@/ui/stateLayer"
 import { html } from "@/dom/html"
 import { injectScript } from "@/platform/messaging"
 import { isId } from "@/platform/pageInput"
+import { isRecord, str } from "@/api/check"
 import { delay, formatNumber, formatUrlName, getJson } from "@/util"
 import {
 	filterItems,
@@ -87,14 +88,15 @@ const loadList = async (userId: number, sort: ListSort, list: InventoryList, onP
 
 	for (;;) {
 		const json = await getJson(inventoryUrl(sort, token))
+		const entries = isRecord(json) ? json["avatarInventoryItems"] : null
 
-		if (!json || !Array.isArray(json.avatarInventoryItems)) {
+		if (!isRecord(json) || !Array.isArray(entries)) {
 			list.failed = list.done = true
 			onPage()
 			return
 		}
 
-		for (const entry of json.avatarInventoryItems) {
+		for (const entry of entries) {
 			const item = parseInventoryItem(entry)
 
 			if (item && !seen.has(`${item.kind}:${item.id}`)) {
@@ -103,7 +105,7 @@ const loadList = async (userId: number, sort: ListSort, list: InventoryList, onP
 			}
 		}
 
-		token = typeof json.nextPageToken === "string" ? json.nextPageToken : ""
+		token = str(json["nextPageToken"]) ?? ""
 		list.done = !token
 		onPage()
 
@@ -273,7 +275,7 @@ const fillTypeChoices = (select: HTMLSelectElement, items: readonly InventoryIte
 		}
 
 		for (const type of types) {
-			optgroup.append(html`<option value="type:${type}">${ASSET_TYPES[type].label}</option>`)
+			optgroup.append(html`<option value="type:${type}">${ASSET_TYPES[type]?.label ?? ""}</option>`)
 		}
 
 		options.push(optgroup)

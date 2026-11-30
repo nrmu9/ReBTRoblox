@@ -21,6 +21,7 @@ import {
 import { on } from "@/dom/events"
 import { dateFormat, dateSince } from "@/util/date"
 import { req } from "@/dom/query"
+import { must } from "@/util"
 
 /** Back to back sightings of a state joined into one, who played along moved to its start. */
 export const joinSightings = (segments: PresenceSegment[], together: Together) => {
@@ -90,7 +91,7 @@ const stateText = (segment: PresenceSegment) =>
 		? `Playing ${segment.location}`
 		: segment.type === 3 && segment.location
 			? `In Studio, ${segment.location}`
-			: STATE_LABELS[segment.type]
+			: (STATE_LABELS[segment.type] ?? "")
 
 interface Block {
 	index: number
@@ -124,7 +125,7 @@ export const blocksByDay = (segments: PresenceSegment[], online: boolean) => {
 }
 
 const entry = (segments: PresenceSegment[], index: number, online: boolean, together: Together) => {
-	const segment = segments[index]
+	const segment = must(segments[index], "segment")
 	const from = new Date(segment.from)
 	const end = segmentEnd(segments, index, online)
 	const current = online && index === segments.length - 1 && segment.type > 0
@@ -236,7 +237,7 @@ const dayRow = (
 		const inBlocks = new Set(blocks.map((block) => block.index))
 
 		for (let i = segments.length; i--;) {
-			const segment = segments[i]
+			const segment = must(segments[i], "segment")
 			const inDay =
 				segment.type === 0 ? segment.from >= day && segment.from < day + length : inBlocks.has(i)
 
@@ -275,10 +276,10 @@ const dayRow = (
 	const bar = req(row, ".btr-activity-bar")
 
 	for (const block of blocks) {
-		const segment = segments[block.index]
+		const segment = must(segments[block.index], "segment")
 		const piece = document.createElement("span")
 		piece.className = "btr-activity-block"
-		piece.dataset.type = String(segment.type)
+		piece.dataset["type"] = String(segment.type)
 		const range = `${dateFormat(new Date(block.start), clockFormat())} – ${dateFormat(new Date(block.end), clockFormat())}`
 
 		piece.style.left = `${((block.start - day) / length) * 100}%`

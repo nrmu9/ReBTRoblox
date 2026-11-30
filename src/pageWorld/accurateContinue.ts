@@ -3,6 +3,7 @@ import { gameFilter } from "@/pageWorld/home"
 import { hijackXHR } from "@/pageWorld/hooks"
 import { contentScript } from "@/pageWorld/messaging"
 import { settings } from "@/pageWorld/state"
+import { fields } from "@/pageWorld/types"
 import {
 	CONTINUE_TOPIC_ID,
 	orderByRecent,
@@ -27,26 +28,33 @@ const entryFor = (universeId: number) => ({
 	analyticsData: {},
 })
 
-const reorderAnswer = (json: any, games: RecentGame[]) => {
-	const sort = Array.isArray(json?.sorts)
-		? json.sorts.find((entry: any) => entry?.topicId === CONTINUE_TOPIC_ID)
+/** Roblox's omni-recommendation answer, which this edits in place. */
+const reorderAnswer = (json: unknown, games: RecentGame[]) => {
+	const answer = fields(json)
+	const sorts = answer?.["sorts"]
+	const sort = Array.isArray(sorts)
+		? fields(sorts.find((entry) => fields(entry)?.["topicId"] === CONTINUE_TOPIC_ID))
 		: null
+	const list = sort?.["recommendationList"]
 
-	if (!Array.isArray(sort?.recommendationList)) {
+	if (!answer || !sort || !Array.isArray(list)) {
 		return
 	}
 
-	const metadata = (json.contentMetadata ??= {})
-	const known = (metadata.Game ??= {})
+	const metadata = (answer["contentMetadata"] ??= {}) as Record<string, unknown>
+	const known = (metadata["Game"] ??= {}) as Record<number, unknown>
 	const keep = gameFilter()
 	const byId = new Map(games.map((game) => [game.universeId, game]))
 
-	sort.recommendationList = orderByRecent(
-		sort.recommendationList,
-		(item: any) => (item?.contentType === "Game" ? Number(item.contentId) : null),
+	sort["recommendationList"] = orderByRecent<unknown>(
+		list,
+		(item) => {
+			const entry = fields(item)
+			return entry?.["contentType"] === "Game" ? Number(entry["contentId"]) : null
+		},
 		games.map((game) => game.universeId),
 		(universeId) => {
-			const game = byId.get(universeId)!
+			const game = byId.get(universeId)
 			const details = known[universeId] ?? { ...game }
 
 			if (keep && !keep(details)) {
@@ -68,7 +76,7 @@ export const accurateContinueFunctions = {
 		let games: RecentGame[] | null = null
 
 		void fetch(recentlyVisitedUrl(crypto.randomUUID()), { credentials: "include" })
-			.then((res) => (res.ok ? res.json() : null))
+			.then((res): Promise<unknown> | null => (res.ok ? res.json() : null))
 			.then((json) => {
 				games = recentGamesOf(json)
 
@@ -85,12 +93,12 @@ export const accurateContinueFunctions = {
 			}
 		})
 
-		hijackXHR((request: any) => {
+		hijackXHR((request) => {
 			if (request.method !== "POST" || !OMNI_RECOMMENDATION.test(request.url)) {
 				return
 			}
 
-			request.onResponse.push((json: any) => {
+			request.onResponse.push((json) => {
 				// Read per answer, so turning it off applies on the next load.
 				if (games && settings.home?.accurateContinue !== false) {
 					reorderAnswer(json, games)

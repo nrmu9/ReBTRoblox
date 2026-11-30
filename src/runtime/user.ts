@@ -27,7 +27,7 @@ const settle = (userId: number): void => {
 export const watchSignedInUser = (): void => {
 	void waitFor<HTMLMetaElement>('head meta[name="user-data"]').then((meta) => {
 		if (meta) {
-			const userId = Number(meta.dataset.userid)
+			const userId = Number(meta.dataset["userid"])
 			settle(Number.isSafeInteger(userId) ? userId : -1)
 		}
 	})
@@ -62,7 +62,7 @@ export const watchCreateSignedInUser = (): void => {
 		}
 
 		authed = true
-		const userId = isRecord(json) ? json.id : -1
+		const userId = isRecord(json) ? json["id"] : -1
 		settle(isId(userId) ? userId : -1)
 	})
 }

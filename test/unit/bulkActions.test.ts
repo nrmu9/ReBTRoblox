@@ -29,7 +29,7 @@ test("writes run one at a time with a pause between, and stop where Roblox says"
 		[1, 2, 3, 4],
 		async (id) => {
 			order.push(`write ${id}`)
-			return answers[id]
+			return answers[id]!
 		},
 		{
 			gap: 500,

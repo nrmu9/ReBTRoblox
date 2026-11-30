@@ -1,6 +1,6 @@
 // Stored in settings as [universeId, rootPlaceId, name] triples so they sync, newest first.
 
-import { isId } from "@/platform/pageInput"
+import { field, isId, isRecord } from "@/api/check"
 import { CONTINUE_TOPIC_ID } from "@/features/home/continueOrder"
 
 export interface Bookmark {
@@ -77,22 +77,37 @@ export interface GameStats {
 	totalDownVotes: number
 }
 
+/** The object at key, made when the key is empty, as `record[key] ??= {}` would. */
+const recordAt = (record: Record<string, unknown>, key: string): Record<string, unknown> => {
+	const value = record[key]
+
+	if (isRecord(value)) {
+		return value
+	}
+
+	const made: Record<string, unknown> = {}
+	record[key] ??= made
+	return made
+}
+
 /** The row as Roblox's Home answer lists one, games described like Roblox describes them. */
 export const addBookmarkRow = (
-	json: any,
+	json: unknown,
 	bookmarks: readonly Bookmark[],
 	stats: ReadonlyMap<number, GameStats>,
 ): boolean => {
-	if (!bookmarks.length || !Array.isArray(json?.sorts)) {
+	const sorts: unknown = field(json, "sorts")
+
+	if (!bookmarks.length || !isRecord(json) || !Array.isArray(sorts)) {
 		return false
 	}
 
-	if (json.sorts.some((sort: any) => sort?.topicId === BOOKMARKS_TOPIC_ID)) {
+	if (sorts.some((sort) => field(sort, "topicId") === BOOKMARKS_TOPIC_ID)) {
 		return false
 	}
 
-	const metadata = (json.contentMetadata ??= {})
-	const known = (metadata.Game ??= {})
+	const metadata = recordAt(json, "contentMetadata")
+	const known = recordAt(metadata, "Game")
 
 	for (const game of bookmarks) {
 		if (known[game.universeId]) {
@@ -134,9 +149,9 @@ export const addBookmarkRow = (
 		})),
 	}
 
-	const after = json.sorts.findIndex((entry: any) => entry?.topicId === CONTINUE_TOPIC_ID)
+	const after = sorts.findIndex((entry) => field(entry, "topicId") === CONTINUE_TOPIC_ID)
 	// Without Continue, after the first row, which is Friends or the top grid.
-	json.sorts.splice(after === -1 ? Math.min(1, json.sorts.length) : after + 1, 0, sort)
+	sorts.splice(after === -1 ? Math.min(1, sorts.length) : after + 1, 0, sort)
 
 	return true
 }

@@ -12,8 +12,8 @@ export const applyRowOrder = <T>(rows: T[], idOf: (row: T) => string, order: str
 	const rank = new Map(order.map((id, index) => [id, index]))
 	const ordered = rows
 		.filter((row) => rank.has(idOf(row)))
-		.toSorted((a, b) => rank.get(idOf(a))! - rank.get(idOf(b))!)
+		.toSorted((a, b) => (rank.get(idOf(a)) ?? 0) - (rank.get(idOf(b)) ?? 0))
 
 	let next = 0
-	return rows.map((row) => (rank.has(idOf(row)) ? ordered[next++]! : row))
+	return rows.map((row) => (rank.has(idOf(row)) ? (ordered[next++] ?? row) : row))
 }

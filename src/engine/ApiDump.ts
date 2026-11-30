@@ -2,6 +2,8 @@
 
 type RawEnum = [string, string[]]
 type RawMember = number | [number, number?]
+type RawMeta = number | [number, number?]
+/** Name, then the superclass index when there is one, members and explorer meta. */
 type RawClass = [string, unknown, unknown, unknown]
 
 export interface PropInfo {
@@ -14,25 +16,26 @@ export interface ClassInfo {
 	Name: string
 	Superclass: ClassInfo | null
 	Members?: Record<string, PropInfo> | undefined
-	ExplorerOrder?: number
-	ExplorerIcon?: number
+	ExplorerOrder?: number | undefined
+	ExplorerIcon?: number | undefined
 }
 
 import Data from "@/engine/ApiDump.data.json"
+import { must } from "@/util"
 
 export const ApiDump = (() => {
 	const categories = Data.Categories as string[]
 	const rawEnums = Data.Enums as unknown as RawEnum[]
 	const rawClasses = Data.Classes as unknown as RawClass[]
 
-	const ZeroClassName = rawClasses[0][0]
+	const ZeroClassName = must(rawClasses[0], "base class")[0]
 
 	const enumsByName: Record<string, string[]> = {}
 	const classesByName: Record<string, ClassInfo> = {}
 
 	let isPrepared = false
 
-	const groupOf = (index: number): string => (index === -1 ? "HIDDEN" : categories[index])
+	const groupOf = (index: number): string => (index === -1 ? "HIDDEN" : (categories[index] ?? "Unknown"))
 
 	const prepare = (): void => {
 		if (isPrepared) {
@@ -45,15 +48,12 @@ export const ApiDump = (() => {
 		}
 
 		for (const entry of rawClasses) {
-			let [className, superClass, members, rmd] = entry as [string, any, any, any]
+			const [className, second, third, fourth] = entry
+			const superClass = typeof second === "number" ? second : null
+			const members = (superClass === null ? second : third) as Record<string, RawMember> | undefined
+			const rmd = (superClass === null ? third : fourth) as RawMeta | undefined
 
-			if (typeof superClass !== "number") {
-				rmd = members
-				members = superClass
-				superClass = null
-			}
-
-			const parentName = rawClasses[superClass || 0][0]
+			const parentName = must(rawClasses[superClass || 0], "superclass")[0]
 			const parent = className === parentName ? null : (classesByName[parentName] ?? null)
 
 			let resolved: Record<string, PropInfo> | undefined
@@ -61,15 +61,12 @@ export const ApiDump = (() => {
 			if (members) {
 				resolved = {}
 
-				for (const [prop, value] of Object.entries(members as Record<string, RawMember>) as [
-					string,
-					any,
-				][]) {
+				for (const [prop, value] of Object.entries(members)) {
 					if (typeof value === "number") {
 						resolved[prop] = { Group: groupOf(value) }
 					} else {
 						const [cat, enumIndex] = value
-						const [enumType, enumItems] = rawEnums[enumIndex || 0]
+						const [enumType, enumItems] = must(rawEnums[enumIndex || 0], "enum")
 
 						resolved[prop] = {
 							Group: groupOf(cat ?? 0),

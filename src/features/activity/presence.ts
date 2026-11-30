@@ -12,6 +12,7 @@ import {
 	type PresenceRecord,
 	userRange,
 } from "@/features/activity/store"
+import { must } from "@/util"
 
 // Roblox no longer reports last online; only the background writes, so tabs can't race.
 
@@ -145,7 +146,7 @@ if (IS_BACKGROUND_PAGE) {
 	// Moves history kept in extension storage, one key per user, into the database once.
 	queue = queue
 		.then(async () => {
-			const all: Record<string, any> = await storage.getAll()
+			const all: Record<string, unknown> = await storage.getAll()
 			const keys = Object.keys(all).filter((key) => key.startsWith("presence:"))
 
 			if (!keys.length) {
@@ -226,7 +227,10 @@ if (IS_BACKGROUND_PAGE) {
 				const ends = await Promise.all(
 					inServer.map((other: PresenceRecord) => endOf(presence, other)),
 				)
-				others = inServer.map((other: PresenceRecord, i: number) => ({ other, end: ends[i] }))
+				others = inServer.map((other: PresenceRecord, i: number) => ({
+					other,
+					end: must(ends[i], "end"),
+				}))
 
 				servers.set(session.gameId, others)
 			}
@@ -257,7 +261,7 @@ export const recordPresences = (presences: unknown[], starts?: Record<string, un
 		}
 
 		const { userId, userPresenceType: type, lastLocation, gameId } = presence
-		const placeId = presence.rootPlaceId || presence.placeId
+		const placeId = presence["rootPlaceId"] || presence["placeId"]
 
 		// Invisible and anything newer are not states to show.
 		if (!Number.isSafeInteger(userId) || typeof type !== "number" || !(type >= 0 && type <= 3)) {
@@ -275,8 +279,8 @@ export const recordPresences = (presences: unknown[], starts?: Record<string, un
 				? { location: lastLocation.slice(0, 200) }
 				: {}),
 			...(type === 2 && isId(placeId) ? { placeId } : {}),
-			...(type === 2 && isId(presence.placeId) && presence.placeId !== placeId
-				? { subplaceId: presence.placeId }
+			...(type === 2 && isId(presence["placeId"]) && presence["placeId"] !== placeId
+				? { subplaceId: presence["placeId"] }
 				: {}),
 			...(type === 2 && typeof gameId === "string" && gameId && gameId.length <= 64 ? { gameId } : {}),
 			// A start in the future or long gone is not one to trust.

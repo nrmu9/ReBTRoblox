@@ -1,66 +1,98 @@
+import type { ApplyTrap, PageFn } from "@/pageWorld/types"
+
 export const util = {
-	ready(fn: (...args: any[]) => any) {
+	ready(fn: () => void) {
 		if (document.readyState === "loading") {
 			document.addEventListener("DOMContentLoaded", fn, { once: true })
 		} else {
-			Promise.resolve().then(fn)
+			void Promise.resolve().then(fn)
 		}
 	},
 
-	assert(bool: boolean, ...args: any[]) {
+	assert(bool: boolean, message?: string) {
 		if (!bool) {
-			throw new Error(...args)
+			throw new Error(message)
 		}
 		return bool
 	},
 }
 
-export const onSet = (a: any, b: any, c: any) => {
-	if (a[b]) {
-		return c(a[b])
+/** Calls back with obj[key] now if it's set, else the first time the page sets it. */
+export const onSet = <T = unknown>(obj: object, key: string, callback: (value: T) => void): void => {
+	const holder = obj as Record<string, T>
+	const now = holder[key]
+
+	if (now) {
+		return callback(now)
 	}
 
-	let descriptor: PropertyDescriptor
+	let descriptor: PropertyDescriptor | undefined
 	try {
-		descriptor = Object.getOwnPropertyDescriptor(a, b)!
+		descriptor = Object.getOwnPropertyDescriptor(obj, key)
 	} catch (ex) {}
 
-	Object.defineProperty(a, b, {
+	Object.defineProperty(obj, key, {
 		enumerable: false,
 		configurable: true,
-		set(v) {
-			delete a[b]
+		set(v: T) {
+			delete holder[key]
 			try {
-				Object.defineProperty(a, b, descriptor)
+				// Throws for undefined, the usual case, as before: the plain property then stays.
+				Object.defineProperty(obj, key, descriptor as PropertyDescriptor)
 			} catch (ex) {}
-			a[b] = v
-			c(v)
+			holder[key] = v
+			callback(v)
 		},
 	})
 }
 
-export const hijackFunction = (...args: any[]) => {
+/** A proxy of fn that runs apply instead; with a key, replaces obj[key] with it. */
+export function hijackFunction<F extends object>(fn: F, apply: ApplyTrap): F
+export function hijackFunction(obj: object, key: PropertyKey, apply: ApplyTrap): PageFn
+export function hijackFunction(...args: [object, ApplyTrap] | [object, PropertyKey, ApplyTrap]) {
 	if (args.length === 2) {
 		return new Proxy(args[0], { apply: args[1] })
 	}
 
-	return (args[0][args[1]] = new Proxy(args[0][args[1]], { apply: args[2] }))
+	const [obj, key, apply] = args
+	const holder = obj as Record<PropertyKey, PageFn>
+
+	return (holder[key] = new Proxy(holder[key] as PageFn, { apply }))
 }
 
-const xhrTransforms: any[] = []
+export interface PageRequest {
+	method: string
+	url: string
+	/** Set for XMLHttpRequest sends; fetch keeps its own fields alongside. */
+	body?: unknown
+	onRequest: ((request: PageRequest) => void)[]
+	onResponse: ((json: unknown, request: PageRequest) => void)[]
+}
 
-export const hijackXHR = (fn: (...args: any[]) => any) => {
+const xhrTransforms: ((request: PageRequest) => void)[] = []
+
+const runResponse = (request: PageRequest, json: unknown) => {
+	for (const fn of request.onResponse) {
+		try {
+			fn(json, request)
+		} catch (ex) {
+			console.error(ex)
+		}
+	}
+}
+
+export const hijackXHR = (fn: (request: PageRequest) => void) => {
 	xhrTransforms.push(fn)
 
 	if (xhrTransforms.length === 1) {
-		const xhrDetails = new WeakMap()
+		const xhrDetails = new WeakMap<XMLHttpRequest, PageRequest>()
 
-		hijackFunction(window, "fetch", (target: any, thisArg: any, args: any[]) => {
-			let [url, params] = args
+		hijackFunction(window, "fetch", (target, thisArg, args) => {
+			const [url, params] = args as [unknown, (RequestInit & Record<string, unknown>) | undefined]
 
 			if (typeof url === "string") {
-				const request = {
-					...(params || {}),
+				const request: PageRequest & Record<string, unknown> = {
+					...params,
 					method: params?.method || "GET",
 					url: url,
 					onRequest: [],
@@ -83,51 +115,40 @@ export const hijackXHR = (fn: (...args: any[]) => any) => {
 					}
 				}
 
-				args[1] = { ...request }
+				const init: Partial<PageRequest> & Record<string, unknown> = { ...request }
 
-				delete args[1].url
-				delete args[1].onRequest
-				delete args[1].onResponse
+				delete init.url
+				delete init.onRequest
+				delete init.onResponse
 
-				const hijackResponse = (res: any) => {
+				args[1] = init
+
+				const hijackResponse = (res: Response): Response => {
 					if (!request.onResponse.length) {
 						return res
 					}
 
-					hijackFunction(res, "clone", (target: any, thisArg: any, args: any[]) => {
-						return hijackResponse(target.apply(thisArg, args))
+					hijackFunction(res, "clone", (target, thisArg, args) => {
+						return hijackResponse(target.apply(thisArg, args) as Response)
 					})
 
-					hijackFunction(res, "json", (target: any, thisArg: any, args: any[]) => {
-						const promise = target.apply(thisArg, args)
+					hijackFunction(res, "json", (target, thisArg, args) => {
+						const promise = target.apply(thisArg, args) as Promise<unknown>
 
-						return promise.then((json: any) => {
-							for (const fn of request.onResponse) {
-								try {
-									;(fn as any)(json, request)
-								} catch (ex) {
-									console.error(ex)
-								}
-							}
-
+						return promise.then((json) => {
+							runResponse(request, json)
 							return json
 						})
 					})
 
-					hijackFunction(res, "text", (target: any, thisArg: any, args: any[]) => {
-						const promise = target.apply(thisArg, args)
+					hijackFunction(res, "text", (target, thisArg, args) => {
+						const promise = target.apply(thisArg, args) as Promise<string>
 
-						return promise.then((text: string) => {
+						return promise.then((text) => {
 							try {
-								const json = JSON.parse(text)
+								const json: unknown = JSON.parse(text)
 
-								for (const fn of request.onResponse) {
-									try {
-										;(fn as any)(json, request)
-									} catch (ex) {
-										console.error(ex)
-									}
-								}
+								runResponse(request, json)
 
 								text = JSON.stringify(json)
 							} catch (ex) {
@@ -141,20 +162,21 @@ export const hijackXHR = (fn: (...args: any[]) => any) => {
 					return res
 				}
 
-				return target.apply(thisArg, args).then(hijackResponse)
+				return (target.apply(thisArg, args) as Promise<Response>).then(hijackResponse)
 			}
 
 			return target.apply(thisArg, args)
 		})
 
-		hijackFunction(XMLHttpRequest.prototype, "open", (target: any, xhr: any, args: any[]) => {
+		hijackFunction(XMLHttpRequest.prototype, "open", (target, thisArg, args) => {
+			const xhr = thisArg as XMLHttpRequest & Record<string, unknown>
 			const method = args[0]
 			const url = args[1]
 
 			xhrDetails.delete(xhr)
 
 			if (typeof method === "string" && typeof url === "string") {
-				const request = {
+				const request: PageRequest = {
 					method: method,
 					url: url,
 					onRequest: [],
@@ -171,13 +193,13 @@ export const hijackXHR = (fn: (...args: any[]) => any) => {
 
 				if (request.onResponse.length) {
 					// Both are hooked: Angular reads response, not responseText.
-					let transformed: { text: string; json: any } | null = null
+					let transformed: { text: string; json: unknown } | null = null
 					const descriptors: Record<string, PropertyDescriptor> = {}
 
 					const native = (prop: string) => {
 						delete xhr[prop]
 						const value = xhr[prop]
-						Object.defineProperty(xhr, prop, descriptors[prop])
+						Object.defineProperty(xhr, prop, descriptors[prop] as PropertyDescriptor)
 						return value
 					}
 
@@ -186,13 +208,13 @@ export const hijackXHR = (fn: (...args: any[]) => any) => {
 							return transformed
 						}
 
-						let json: any
+						let json: unknown
 
 						try {
 							json =
 								xhr.responseType === "json"
 									? native("response")
-									: JSON.parse(native("responseText"))
+									: JSON.parse(native("responseText") as string)
 						} catch {
 							return null
 						}
@@ -202,13 +224,7 @@ export const hijackXHR = (fn: (...args: any[]) => any) => {
 							return null
 						}
 
-						for (const fn of request.onResponse) {
-							try {
-								;(fn as any)(json, request)
-							} catch (ex) {
-								console.error(ex)
-							}
-						}
+						runResponse(request, json)
 
 						transformed = { text: JSON.stringify(json), json }
 						return transformed
@@ -216,14 +232,14 @@ export const hijackXHR = (fn: (...args: any[]) => any) => {
 
 					const isText = () => xhr.responseType === "" || xhr.responseType === "text"
 
-					descriptors.responseText = {
+					const responseText: PropertyDescriptor = {
 						configurable: true,
 						get() {
 							return (isText() && transform()?.text) || native("responseText")
 						},
 					}
 
-					descriptors.response = {
+					const response: PropertyDescriptor = {
 						configurable: true,
 						get() {
 							if (isText()) {
@@ -238,8 +254,11 @@ export const hijackXHR = (fn: (...args: any[]) => any) => {
 						},
 					}
 
-					Object.defineProperty(xhr, "responseText", descriptors.responseText)
-					Object.defineProperty(xhr, "response", descriptors.response)
+					descriptors["responseText"] = responseText
+					descriptors["response"] = response
+
+					Object.defineProperty(xhr, "responseText", responseText)
+					Object.defineProperty(xhr, "response", response)
 				}
 
 				args[0] = request.method
@@ -253,7 +272,8 @@ export const hijackXHR = (fn: (...args: any[]) => any) => {
 			return target.apply(xhr, args)
 		})
 
-		hijackFunction(XMLHttpRequest.prototype, "send", (target: any, xhr: any, args: any[]) => {
+		hijackFunction(XMLHttpRequest.prototype, "send", (target, thisArg, args) => {
+			const xhr = thisArg as XMLHttpRequest
 			const request = xhrDetails.get(xhr)
 
 			if (request) {

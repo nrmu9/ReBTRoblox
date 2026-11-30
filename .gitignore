@@ -2,6 +2,9 @@ node_modules/
 dist/
 dist-chrome/
 artifacts/
+# Release source maps, kept beside builds and never shipped.
+sourcemaps/
+*.maps/
 
 # Browser test recordings hold a real account's pages, so they stay on the machine that made them.
 test/e2e/.recordings/

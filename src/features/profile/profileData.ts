@@ -1,9 +1,13 @@
 import { injectScript } from "@/platform/messaging"
 import { pageSignal } from "@/runtime/page"
-import { isRecord } from "@/platform/pageInput"
+import { field, isRecord } from "@/api/check"
 
 /** Roblox's profiles/get answer, merged per profile by the page world (src/pageWorld/profile.ts). */
-export type ProfileJson = Record<string, any>
+export type ProfileJson = Record<string, unknown>
+
+/** One of its components, as Roblox sent it. */
+export const componentOf = (json: ProfileJson | null | undefined, name: string): unknown =>
+	field(json, "components", name)
 
 const sent: Record<string, ProfileJson> = {}
 const waiters = new Set<() => void>()
@@ -31,17 +35,17 @@ const listen = () => {
 
 	listening = true
 
-	injectScript.listen("profileData", (json: any) => {
+	injectScript.listen("profileData", (json: unknown) => {
 		// A user id, as Roblox sends it as a string or a number.
 		if (
 			!isRecord(json) ||
-			!/^\d{1,20}$/.test(String(json.profileId)) ||
-			!isRecord(json.components ?? {})
+			!/^\d{1,20}$/.test(String(json["profileId"])) ||
+			!isRecord(json["components"] ?? {})
 		) {
 			return
 		}
 
-		sent[String(json.profileId)] = json
+		sent[String(json["profileId"])] = json
 
 		// A check removes itself, which a Set's iterator allows.
 		for (const check of waiters) {
@@ -62,9 +66,11 @@ export const waitForComponent = (profileId: string, component: string): Promise<
 
 	return new Promise((resolve) => {
 		const check = () => {
-			if (sent[profileId]?.components?.[component]) {
+			const json = sent[profileId]
+
+			if (json && componentOf(json, component)) {
 				waiters.delete(check)
-				resolve(sent[profileId])
+				resolve(json)
 			}
 		}
 

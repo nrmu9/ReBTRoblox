@@ -4,19 +4,51 @@ import { onSet, hijackFunction } from "@/pageWorld/hooks"
 import { reactHook } from "@/pageWorld/react"
 import { contentScript } from "@/pageWorld/messaging"
 import { shareChatRequests } from "@/pageWorld/chatRequests"
+import { fiberOf, fields, type Fiber } from "@/pageWorld/types"
+import { toArray } from "@/dom/query"
+
+interface RobuxProps {
+	isGetCurrencyCallDone: unknown
+	isExperimentCallDone: unknown
+	robuxAmount: unknown
+}
+
+/** A chat conversation as the chat's components hold it. */
+interface Conversation {
+	id: string
+	preview?: unknown
+}
+
+/** The chat's react-query client and queries, as far as these read them. */
+interface ChatQuery {
+	queryKey: unknown
+	state: {
+		data?: { messages?: unknown; next_cursor?: unknown }
+		status: string
+		fetchStatus: string
+		error: unknown
+		dataUpdatedAt: number
+	}
+}
+
+interface QueryClient {
+	invalidateQueries(filters: { predicate: (query: ChatQuery) => boolean }, options: object): unknown
+	isMutating?(): number
+	getQueryCache?(): { findAll(filters: { predicate: (query: ChatQuery) => boolean }): ChatQuery[] }
+}
 
 export const navigationFunctions = {
 	cacheRobuxAmount: () => {
-		reactHook.hijackConstructor(
-			(props: any) =>
+		reactHook.hijackConstructor<RobuxProps>(
+			(props) =>
 				"isGetCurrencyCallDone" in props && "isExperimentCallDone" in props && "robuxAmount" in props,
-			(target: any, thisArg: any, args: any[]) => {
+			(target, thisArg, args) => {
 				try {
 					const props = args[0]
 
 					if (props.isGetCurrencyCallDone && props.isExperimentCallDone) {
 						if (Number.isSafeInteger(props.robuxAmount)) {
-							localStorage.setItem("ReBTRoblox:cachedRobux", props.robuxAmount)
+							localStorage.setItem("ReBTRoblox:cachedRobux", String(props.robuxAmount))
 						}
 					} else if (reactHook.canChangeProps()) {
 						// Not on Next.js: the server sent the loading state; anything else breaks hydration.
@@ -35,23 +67,19 @@ export const navigationFunctions = {
 		)
 	},
 	higherRobuxPrecision: () => {
-		onSet(window, "CoreUtilities", (CoreUtilities: any) => {
-			hijackFunction(
-				CoreUtilities.abbreviateNumber,
-				"getTruncValue",
-				(target: any, thisArg: any, args: any[]) => {
-					// Only the robux badge passes a lone value. Settings may not have arrived yet.
-					if (args.length === 1 && settings.general?.higherRobuxPrecision !== false) {
-						try {
-							return target.apply(thisArg, [args[0], 100_000, null, 2])
-						} catch (ex) {
-							console.error(ex)
-						}
+		onSet<{ abbreviateNumber: object }>(window, "CoreUtilities", (CoreUtilities) => {
+			hijackFunction(CoreUtilities.abbreviateNumber, "getTruncValue", (target, thisArg, args) => {
+				// Only the robux badge passes a lone value. Settings may not have arrived yet.
+				if (args.length === 1 && settings.general?.higherRobuxPrecision !== false) {
+					try {
+						return target.apply(thisArg, [args[0], 100_000, null, 2])
+					} catch (ex) {
+						console.error(ex)
 					}
+				}
 
-					return target.apply(thisArg, args)
-				},
-			)
+				return target.apply(thisArg, args)
+			})
 		})
 	},
 	fastsearchFollowPlayer: (userId: number) => {
@@ -61,7 +89,7 @@ export const navigationFunctions = {
 		// React 19 rewrites the inner HTML whenever this is a new object, wiping the rows.
 		const emptyHtml = { __html: "" }
 
-		reactHook.inject("#navbar-universal-search, .navbar-search", (elem: any) => {
+		reactHook.inject("#navbar-universal-search, .navbar-search", (elem) => {
 			elem.find("ul")?.prepend(
 				reactHook.createElement("div", {
 					id: "btr-fastsearch-container",
@@ -71,7 +99,7 @@ export const navigationFunctions = {
 		})
 	},
 	voiceStatus: () => {
-		reactHook.inject("ul.navbar-right", (elem: any) => {
+		reactHook.inject("ul.navbar-right", (elem) => {
 			const placeholder = () =>
 				reactHook.createElement("div", {
 					id: "btr-placeholder-voice",
@@ -80,27 +108,22 @@ export const navigationFunctions = {
 				})
 
 			// Between search and the bell; falling back to robux only loses the placement.
-			const search = elem.find((x: any) => "toggleUniverseSearch" in x.props)
+			const search = elem.find((x) => "toggleUniverseSearch" in x.props)
 
 			if (search) {
 				search.after(placeholder())
 			} else {
-				elem.find((x: any) => "robuxAmount" in x.props)?.before(placeholder())
+				elem.find((x) => "robuxAmount" in x.props)?.before(placeholder())
 			}
 		})
 	},
 	// Only react knows each chat window's conversation, so chat search needs it marked.
 	chatConversationIds: () => {
-		const fiberOf = (node: any) => {
-			const key = Object.keys(node).find((k) => k.startsWith("__reactFiber$"))
-			return key ? node[key] : null
-		}
-
-		const conversationOf = (node: any): string | null => {
+		const conversationOf = (node: Element): string | null => {
 			let fiber = fiberOf(node)
 
 			for (let depth = 0; fiber && depth < 40; depth++) {
-				const id = fiber.memoizedProps?.conversation?.id
+				const id = fields(fiber.memoizedProps?.["conversation"])?.["id"]
 				if (typeof id === "string") {
 					return id
 				}
@@ -120,7 +143,7 @@ export const navigationFunctions = {
 			)) {
 				const id = conversationOf(shell)
 				if (id) {
-					shell.dataset.btrConversation = id
+					shell.dataset["btrConversation"] = id
 				}
 			}
 		}
@@ -145,17 +168,12 @@ export const navigationFunctions = {
 			return
 		}
 
-		const fiberOf = (node: any) => {
-			const key = Object.keys(node).find((k) => k.startsWith("__reactFiber$"))
-			return key ? node[key] : null
-		}
-
 		const find = () =>
-			[...shell.querySelectorAll<HTMLElement>(".react-chat-message-bubble")].find((bubble) => {
+			toArray(shell.querySelectorAll<HTMLElement>(".react-chat-message-bubble")).find((bubble) => {
 				let fiber = fiberOf(bubble)
 
 				for (let depth = 0; fiber && depth < 10; depth++) {
-					const id = fiber.memoizedProps?.message?.id
+					const id = fields(fiber.memoizedProps?.["message"])?.["id"]
 					if (id) {
 						return id === messageId
 					}
@@ -172,16 +190,16 @@ export const navigationFunctions = {
 
 		const list = () => {
 			// Looked up each time, as loading can remount the list.
-			let fiber = fiberOf(shell.querySelector(".react-chat-dialog-scroll") ?? scroll)
+			let fiber: Fiber | null = fiberOf(shell.querySelector(".react-chat-dialog-scroll") ?? scroll)
 
-			while (fiber && !fiber.memoizedProps?.onLoadMore) {
+			while (fiber && !fiber.memoizedProps?.["onLoadMore"]) {
 				fiber = fiber.return
 			}
 
 			type ListProps = { onLoadMore: () => void; hasNextPage?: boolean }
-			const copies: ListProps[] = [fiber?.memoizedProps, fiber?.alternate?.memoizedProps].filter(
-				(props) => typeof props?.onLoadMore === "function",
-			)
+			const copies = [fiber?.memoizedProps, fiber?.alternate?.memoizedProps].filter(
+				(props) => typeof props?.["onLoadMore"] === "function",
+			) as ListProps[]
 
 			return copies.find((props) => !used.has(props.onLoadMore))
 		}
@@ -255,12 +273,7 @@ export const navigationFunctions = {
 		const ROW = "button.react-chat-row"
 		const seen = new Map<string, string>()
 
-		const fiberOf = (node: any) => {
-			const key = Object.keys(node).find((k) => k.startsWith("__reactFiber$"))
-			return key ? node[key] : null
-		}
-
-		const propAbove = (node: any, name: string, test?: (value: any) => boolean) => {
+		const propAbove = (node: Element, name: string, test?: (value: unknown) => boolean): unknown => {
 			let fiber = fiberOf(node)
 
 			for (let depth = 0; fiber && depth < 40; depth++) {
@@ -276,18 +289,28 @@ export const navigationFunctions = {
 			return null
 		}
 
-		const conversationOf = (node: any) => propAbove(node, "conversation", (c) => !!c.id)
+		const conversationOf = (node: Element) =>
+			propAbove(node, "conversation", (c) => !!fields(c)?.["id"]) as Conversation | null
+
+		const clientOf = (node: Element) =>
+			propAbove(node, "client", (c) => !!fields(c)?.["invalidateQueries"]) as QueryClient | null
 
 		// Previews put a message on one line; the conversation shows it as written.
 		const flatten = (text: string) => text.replace(/\s+/g, " ").trim()
 
 		const isSending = (shell: Element) =>
-			[...shell.querySelectorAll(".react-chat-message-bubble")].some(
+			toArray(shell.querySelectorAll(".react-chat-message-bubble")).some(
 				(bubble) =>
-					propAbove(bubble, "message", (m) => typeof m === "object" && "isSending" in m)?.isSending,
+					fields(
+						propAbove(
+							bubble,
+							"message",
+							(m) => typeof m === "object" && "isSending" in (m as object),
+						),
+					)?.["isSending"],
 			)
 
-		const isMessages = (conversationId: string) => (query: any) =>
+		const isMessages = (conversationId: string) => (query: ChatQuery) =>
 			Array.isArray(query.queryKey) &&
 			query.queryKey.includes("conversationMessages") &&
 			query.queryKey.includes(conversationId)
@@ -301,8 +324,8 @@ export const navigationFunctions = {
 
 		const shortChats = (): Record<string, string> => {
 			try {
-				const value = JSON.parse(localStorage.getItem(SHORT_CHATS) ?? "{}")
-				return value && typeof value === "object" ? value : {}
+				const value: unknown = JSON.parse(localStorage.getItem(SHORT_CHATS) ?? "{}")
+				return value && typeof value === "object" ? (value as Record<string, string>) : {}
 			} catch {
 				return {}
 			}
@@ -328,7 +351,7 @@ export const navigationFunctions = {
 		const ASK_EVERY = 10e3
 		const askedAt = new Map<string, number>()
 
-		const askAgain = (conversationId: string, client: any) => {
+		const askAgain = (conversationId: string, client: QueryClient) => {
 			const wait = (askedAt.get(conversationId) ?? 0) + ASK_EVERY - Date.now()
 
 			if (wait > 0) {
@@ -344,14 +367,16 @@ export const navigationFunctions = {
 		const RETRY_AFTER = [3e3, 10e3, 30e3, 60e3]
 		const retries = new Map<string, { tries: number; waiting: boolean }>()
 
-		const askedToWait = (error: any) => {
-			const header = error?.headers?.["retry-after"] ?? error?.response?.headers?.["retry-after"]
+		const askedToWait = (error: unknown) => {
+			const header =
+				fields(fields(error)?.["headers"])?.["retry-after"] ??
+				fields(fields(fields(error)?.["response"])?.["headers"])?.["retry-after"]
 			const seconds = Number(header)
-			const at = Number.isFinite(seconds) ? Date.now() + seconds * 1000 : Date.parse(header)
+			const at = Number.isFinite(seconds) ? Date.now() + seconds * 1000 : Date.parse(String(header))
 			return Number.isFinite(at) ? Math.min(5 * 60e3, Math.max(0, at - Date.now())) : 0
 		}
 
-		const retryLater = (conversationId: string, client: any, error: any) => {
+		const retryLater = (conversationId: string, client: QueryClient, error: unknown) => {
 			const entry = retries.get(conversationId) ?? { tries: 0, waiting: false }
 			retries.set(conversationId, entry)
 
@@ -372,16 +397,16 @@ export const navigationFunctions = {
 					// A chat stuck like this may draw nothing new to set off a check.
 					setTimeout(check, 5e3)
 				},
-				Math.max(RETRY_AFTER[entry.tries], askedToWait(error)),
+				Math.max(RETRY_AFTER[entry.tries] ?? 0, askedToWait(error)),
 			)
 		}
 
 		const checkHistories = () => {
 			for (const shell of document.querySelectorAll(SHELL)) {
 				const conversation = conversationOf(shell)
-				const client = conversation && propAbove(shell, "client", (c) => !!c.invalidateQueries)
+				const client = conversation && clientOf(shell)
 
-				if (!client || client.isMutating?.() || isSending(shell)) {
+				if (!conversation || !client || client.isMutating?.() || isSending(shell)) {
 					continue
 				}
 
@@ -395,20 +420,20 @@ export const navigationFunctions = {
 					continue
 				}
 
-				if (!data || query.state.fetchStatus === "fetching" || !Array.isArray(data.messages)) {
+				const messages = data?.messages
+
+				if (!data || query.state.fetchStatus === "fetching" || !Array.isArray(messages)) {
 					continue
 				}
 
 				retries.delete(conversation.id)
-
-				const { messages } = data
 
 				if (messages.length > SHORT || data.next_cursor) {
 					refetched.delete(conversation.id)
 					continue
 				}
 
-				const held = messages.map((message: any) => message?.id).join(",")
+				const held = messages.map((message: unknown) => fields(message)?.["id"]).join(",")
 
 				if (refetched.has(conversation.id)) {
 					if (query.state.dataUpdatedAt > (askedAt.get(conversation.id) ?? Infinity)) {
@@ -441,12 +466,14 @@ export const navigationFunctions = {
 						continue
 					}
 
-					const preview = flatten(String(conversation.preview?.text ?? conversation.preview ?? ""))
+					const preview = flatten(
+						String(fields(conversation.preview)?.["text"] ?? conversation.preview ?? ""),
+					)
 					if (!preview || seen.get(conversation.id) === preview) {
 						continue
 					}
 
-					const shell = [...document.querySelectorAll(SHELL)].find(
+					const shell = toArray(document.querySelectorAll(SHELL)).find(
 						(s) => conversationOf(s)?.id === conversation.id,
 					)
 
@@ -454,7 +481,7 @@ export const navigationFunctions = {
 						continue
 					}
 
-					const client = propAbove(shell, "client", (c) => !!c.invalidateQueries)
+					const client = clientOf(shell)
 					if (!client) {
 						continue
 					}
@@ -511,8 +538,8 @@ export const navigationFunctions = {
 		outer.observe(document, { childList: true, subtree: true })
 	},
 	navigation: () => {
-		reactHook.inject("ul.navbar-right", (elem: any) => {
-			const robux = elem.find((x: any) => "robuxAmount" in x.props)
+		reactHook.inject("ul.navbar-right", (elem) => {
+			const robux = elem.find((x) => "robuxAmount" in x.props)
 
 			if (robux) {
 				robux.before(

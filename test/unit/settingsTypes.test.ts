@@ -1,6 +1,7 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import { SETTINGS, type SettingPath, type SettingValue } from "@/platform/settings"
+import { SHARED_DATA } from "@/platform/sharedData"
 
 // Checked by tsc, which fails if an expected error goes away; the calls themselves never run.
 const typeChecks = () => {
@@ -57,4 +58,16 @@ test("hasSetting knows real paths only", () => {
 	assert.ok(!SETTINGS.hasSetting("profile.instantJion"))
 	assert.ok(!SETTINGS.hasSetting("profile"))
 	assert.ok(!SETTINGS.hasSetting("toString.x"))
+})
+
+const sharedChecks = () => {
+	SHARED_DATA.set("blogfeed", [])
+	// @ts-expect-error a shared key that doesn't exist
+	SHARED_DATA.get("blogFeed")
+	// @ts-expect-error the blog feed is a list of posts
+	SHARED_DATA.set("blogfeed", "posts")
+}
+
+test("the shared data keys are typed (checked by tsc)", () => {
+	assert.equal(typeof sharedChecks, "function")
 })

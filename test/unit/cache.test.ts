@@ -239,7 +239,7 @@ test("thumbnails of every kind asked together go in one batch request", async ()
 
 		assert.equal(fake.bodies.length, 1)
 		assert.deepEqual(
-			fake.bodies[0].map((request) => [request.type, request.targetId, request.size]),
+			fake.bodies[0]?.map((request) => [request.type, request.targetId, request.size]),
 			[
 				["AvatarHeadShot", 11, "48x48"],
 				["AvatarHeadShot", 12, "48x48"],
@@ -280,7 +280,7 @@ test("pending thumbnails are asked again; blocked ones are passed on but never k
 		assert.equal(raw?.state, "Blocked")
 		assert.equal(fake.bodies.length, 2)
 		assert.deepEqual(
-			fake.bodies[1].map((request) => request.targetId),
+			fake.bodies[1]?.map((request) => request.targetId),
 			[21],
 		)
 

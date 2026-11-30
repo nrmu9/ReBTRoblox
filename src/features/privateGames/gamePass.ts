@@ -1,4 +1,5 @@
 import { thumbnails } from "@/api/cache"
+import { field, isRecord } from "@/api/check"
 import { html } from "@/dom/html"
 import { defineFeature } from "@/runtime/define"
 import { waitFor } from "@/dom/watch"
@@ -28,24 +29,24 @@ const num = (value: unknown): number | null =>
 const text = (value: unknown): string => (typeof value === "string" ? value : "")
 
 const getPassInfo = async (passId: number): Promise<PassInfo | null> => {
-	const info: any = await RobloxApi.gamepasses.getGamepassProductInfo(passId).catch(() => null)
+	const info = await RobloxApi.gamepasses.getGamepassProductInfo(passId).catch(() => null)
 
-	if (!info || num(info.TargetId) !== passId) {
+	if (!isRecord(info) || num(info["TargetId"]) !== passId) {
 		return null
 	}
 
-	const creatorId = num(info.Creator?.CreatorTargetId)
+	const creatorId = num(field(info, "Creator", "CreatorTargetId"))
 
 	return {
-		name: text(info.Name),
-		description: text(info.Description),
-		price: info.IsForSale ? (num(info.PriceInRobux) ?? 0) : null,
-		iconId: num(info.IconImageAssetId) || null,
+		name: text(info["Name"]),
+		description: text(info["Description"]),
+		price: info["IsForSale"] ? (num(info["PriceInRobux"]) ?? 0) : null,
+		iconId: num(info["IconImageAssetId"]) || null,
 		creator: creatorId
 			? {
 					id: creatorId,
-					name: text(info.Creator.Name),
-					type: info.Creator.CreatorType === "Group" ? "Group" : "User",
+					name: text(field(info, "Creator", "Name")),
+					type: field(info, "Creator", "CreatorType") === "Group" ? "Group" : "User",
 				}
 			: null,
 	}
@@ -63,10 +64,9 @@ const ownsPass = async (passId: number): Promise<boolean> => {
 // A badge page is an item page too, and every account has a badge to read one off.
 export const anItemPage = async (): Promise<string | null> => {
 	const userId = await loggedInUserPromise
-	const json: any = await getJson(
-		`https://badges.roblox.com/v1/users/${userId}/badges?limit=10&sortOrder=Desc`,
-	)
-	const badgeId = num(json?.data?.[0]?.id)
+	const json = await getJson(`https://badges.roblox.com/v1/users/${userId}/badges?limit=10&sortOrder=Desc`)
+	const data = field(json, "data")
+	const badgeId = num(Array.isArray(data) ? field(data[0], "id") : undefined)
 	return badgeId ? `/badges/${badgeId}` : null
 }
 
@@ -147,7 +147,7 @@ const buildPage = (passId: number, pass: PassInfo, icon: string | null, owned: b
 		</div>
 	</div>`
 
-	page.dataset.itemId = String(passId)
+	page.dataset["itemId"] = String(passId)
 
 	if (pass.creator) {
 		req(page, ".item-name-container .text-label").append(creatorLink(pass.creator))

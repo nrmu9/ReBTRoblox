@@ -77,9 +77,10 @@ const fill = async (menu: HTMLElement, placeId: number, myId: number, isOpen: ()
 
 	list.servers.forEach((server, index) => {
 		const url = faces.get(server.ownerId)
+		const row = rows[index]
 
-		if (url) {
-			req<HTMLImageElement>(rows[index]!, "img").src = url
+		if (url && row) {
+			req<HTMLImageElement>(row, "img").src = url
 		}
 	})
 }

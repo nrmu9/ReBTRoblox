@@ -3,7 +3,8 @@ import { defineEndpoint } from "@/api/endpoint"
 
 // A 200 can still say no, in its answer; such an answer fails the parse.
 const accepted = (json: unknown): true | null =>
-	isRecord(json) && (json.isValid === false || (Array.isArray(json.errors) && json.errors.length > 0))
+	isRecord(json) &&
+	(json["isValid"] === false || (Array.isArray(json["errors"]) && json["errors"].length > 0))
 		? null
 		: true
 

@@ -2,7 +2,8 @@ import { games as gameDetails, thumbnails as thumbs } from "@/api/cache"
 import { emit } from "@/dom/btrEvents"
 import { storage, type ActivityProgress } from "@/platform/extensionStorage"
 import { BATCH, chunks } from "@/api/helpers"
-import { getJson } from "@/util"
+import { getJson, must } from "@/util"
+import { isId, isRecord, listOf } from "@/api/check"
 import { userNames } from "@/features/activity/users"
 import { listIds, onList } from "@/features/activity/lists"
 import { html } from "@/dom/html"
@@ -11,7 +12,7 @@ import { getRecentEvents, getWatchChecks, forceCheck, type ForceTarget } from "@
 import { openActivity } from "@/features/activity/dialog"
 import { burstLabel, peopleLabel } from "@/features/activity/labels"
 import { chevron, faceStack, STACK_SIZE, thumbnails, timeRange } from "@/features/activity/logs"
-import { burstKey, groupBursts, itemEvents, openTail } from "@/features/activity/bursts"
+import { burstKey, firstEvent, groupBursts, itemEvents, openTail } from "@/features/activity/bursts"
 import { checkedAgo, checkNowButton, dayHeading, startOfDay } from "@/features/activity/shared"
 import { openShell, type Shell } from "@/features/activity/shell"
 import { globalSpeedSelect, loadMeter, ownSpeedSelect } from "@/features/activity/speedControl"
@@ -44,6 +45,9 @@ const gameInfo = async (ids: number[]) => {
 	return info
 }
 
+const readGroup = (json: unknown) =>
+	isRecord(json) && isId(json["id"]) ? { id: json["id"], name: String(json["name"]) } : null
+
 const groupInfo = async (ids: number[]) => {
 	const info = new Map<number, { name: string; icon?: string | undefined; href?: string }>()
 
@@ -54,7 +58,7 @@ const groupInfo = async (ids: number[]) => {
 			thumbs.getMany("GroupIcon", group, "150x150", { placeholders: true }),
 		])
 
-		for (const group of groups?.data ?? []) {
+		for (const group of listOf(groups, "data", readGroup) ?? []) {
 			info.set(group.id, {
 				name: group.name,
 				icon: iconOf.get(group.id),
@@ -80,8 +84,7 @@ const named = (value: unknown) => (value as { name?: string } | undefined)?.name
 
 const summarize = (event: ActivityEvent, ownUserId: number | null): string => {
 	if (event.kind === "profileChanged") {
-		const before = event.before as any
-		const after = event.after as any
+		const { before, after } = event
 
 		switch (event.field) {
 			case "name":
@@ -99,7 +102,7 @@ const summarize = (event: ActivityEvent, ownUserId: number | null): string => {
 			case "groupLeft":
 				return `Left ${named(before)}`
 			case "groupRole":
-				return `Now ${after?.role ?? "a new role"} in ${named(after)}`
+				return `Now ${(isRecord(after) ? after["role"] : undefined) ?? "a new role"} in ${named(after)}`
 			case "badge":
 				return `Earned ${named(after)}`
 			case "favoriteAdded":
@@ -249,7 +252,7 @@ const renderRecent = async (panel: HTMLElement, ownUserId: number | null) => {
 
 		anyShown = true
 
-		const owners = page.map((item) => ownerOf(itemEvents(item)[0].userId))
+		const owners = page.map((item) => ownerOf(firstEvent(item).userId))
 		const userIds = owners.filter((owner) => owner.kind === "user").map((owner) => owner.id)
 		const gameIds = owners.filter((owner) => owner.kind === "game").map((owner) => owner.id)
 		const groupIds = owners.filter((owner) => owner.kind === "group").map((owner) => owner.id)
@@ -267,7 +270,7 @@ const renderRecent = async (panel: HTMLElement, ownUserId: number | null) => {
 		])
 
 		for (const [i, item] of page.entries()) {
-			const first = itemEvents(item)[0]
+			const first = firstEvent(item)
 			const day = startOfDay(first.at)
 
 			if (day !== lastDay) {
@@ -275,7 +278,7 @@ const renderRecent = async (panel: HTMLElement, ownUserId: number | null) => {
 				list.append(dayHeading(day))
 			}
 
-			const owner = owners[i]
+			const owner = must(owners[i], "owner")
 			const info =
 				owner.kind === "user"
 					? {
@@ -340,7 +343,7 @@ const renderRecent = async (panel: HTMLElement, ownUserId: number | null) => {
 				const faceRow = faceStack(item.events)
 				faceRow.classList.add("btr-burst-stack-small")
 				findAll<HTMLImageElement>(faceRow, "img[data-user]").forEach((img) => {
-					const url = faces(Number(img.dataset.user))
+					const url = faces(Number(img.dataset["user"]))
 					if (url) {
 						img.src = url
 					}
@@ -376,7 +379,7 @@ const checkingBar = (shell: Shell) => {
 	</div>`
 
 	const select = globalSpeedSelect(shell.signal)
-	bar.firstElementChild!.append(select)
+	must(bar.firstElementChild, "bar").append(select)
 	bar.append(loadMeter(shell.signal))
 	shell.upgradeSelect(req(select, "select"))
 
@@ -600,7 +603,7 @@ export const openActivityPanel = (ownUserId: number | null): void => {
 							: renderTracked(panel, tab === "games" ? "game" : "group", shell)
 
 			const load = () => {
-				panel.dataset.loading = ""
+				panel.dataset["loading"] = ""
 
 				render()
 					.catch(() => {
@@ -615,7 +618,7 @@ export const openActivityPanel = (ownUserId: number | null): void => {
 							retry,
 						)
 					})
-					.finally(() => delete panel.dataset.loading)
+					.finally(() => delete panel.dataset["loading"])
 			}
 
 			load()

@@ -5,13 +5,13 @@ import { onEscape, trapFocus } from "@/ui/layers"
 import { on } from "@/dom/events"
 import { req, findAll } from "@/dom/query"
 
-export interface Shell {
+export interface Shell<T extends string = string> {
 	root: HTMLElement
 	tabs: HTMLElement
-	panels: Record<string, HTMLElement>
+	panels: Record<T, HTMLElement>
 	/** A button beside the close button, hidden until used. */
 	action: HTMLButtonElement
-	selectTab: (name: string) => void
+	selectTab(name: T): void
 	onClose: (fn: () => void) => void
 	/** Aborts when the shell closes. */
 	signal: AbortSignal
@@ -29,14 +29,14 @@ const stack: Open[] = []
 // How long the open and close fades take, from the stylesheet.
 const FADE = 120
 
-export const openShell = (options: {
+export const openShell = <const T extends string>(options: {
 	title: string
 	subtitle: string
 	subtitleHref?: string | undefined
-	tabs: ReadonlyArray<readonly [string, string]>
+	tabs: ReadonlyArray<readonly [T, string]>
 	/** Called whenever a tab is shown. */
-	onTab: (name: string, panel: HTMLElement) => void
-}): Shell => {
+	onTab: (name: T, panel: HTMLElement) => void
+}): Shell<T> => {
 	const below = stack.at(-1)
 	const opener = document.activeElement as HTMLElement | null
 	const root = html`<div class="btr-settings-modal btr-activity-modal">
@@ -119,25 +119,26 @@ export const openShell = (options: {
 
 	const tabs = req(root, ".btr-activity-tabs")
 	const body = req(root, ".btr-activity-body")
-	const panels: Record<string, HTMLElement> = {}
+	const panels = {} as Record<T, HTMLElement>
 
 	for (const [name, label] of options.tabs) {
 		const button = html`<button type="button" role="tab" data-tab="${name}">${label}</button>`
 		on(button, "click", () => selectTab(name))
 		tabs.append(button)
 
-		panels[name] = html`<div class="btr-activity-panel" data-tab="${name}" role="tabpanel"></div>`
-		body.append(panels[name])
+		const panel = html`<div class="btr-activity-panel" data-tab="${name}" role="tabpanel"></div>`
+		panels[name] = panel
+		body.append(panel)
 	}
 
-	const selectTab = (name: string) => {
+	const selectTab = (name: T) => {
 		for (const button of findAll<HTMLElement>(tabs, "[data-tab]")) {
-			const selected = button.dataset.tab === name
+			const selected = button.dataset["tab"] === name
 			button.setAttribute("aria-selected", String(selected))
 			button.tabIndex = selected ? 0 : -1
 		}
 
-		for (const [panelName, panel] of Object.entries(panels)) {
+		for (const [panelName, panel] of Object.entries<HTMLElement>(panels)) {
 			panel.hidden = panelName !== name
 		}
 
@@ -165,10 +166,13 @@ export const openShell = (options: {
 							? buttons.length - 1
 							: -1
 
-		if (next >= 0) {
+		const button = buttons[next]
+		const tab = button && options.tabs.find(([name]) => name === button.dataset["tab"])
+
+		if (button && tab) {
 			ev.preventDefault()
-			selectTab(buttons[next].dataset.tab!)
-			buttons[next].focus()
+			selectTab(tab[0])
+			button.focus()
 		}
 	})
 

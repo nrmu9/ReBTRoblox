@@ -13,7 +13,7 @@ import { GROUPS_SEARCH, groupsListBar } from "@/features/groups/listBar"
 import { waitForRobloxResponse } from "@/api/robloxResponses"
 import { readMemberships, type Membership } from "@/features/social/parse"
 import { on } from "@/dom/events"
-import { req } from "@/dom/query"
+import { findAll, req } from "@/dom/query"
 
 const LEAVE_GAP = 800
 const OWNER_RANK = 255
@@ -54,7 +54,7 @@ export const initBulkLeave = (me: number): void => {
 	const none = chip("None")
 	req(bar, ".btr-bulk-picks").append(all, none)
 
-	const items = () => [...document.querySelectorAll<HTMLAnchorElement>(ITEMS)]
+	const items = () => findAll<HTMLAnchorElement>(document, ITEMS)
 	const canLeave = (id: number) => {
 		const membership = known.get(id)
 		return !!membership && membership.rank < OWNER_RANK && !left.has(id)

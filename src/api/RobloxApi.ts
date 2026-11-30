@@ -11,6 +11,7 @@ import type {
 	VoiceSettingsResponse,
 } from "@/api/types"
 import { api, isApiError, orNull } from "@/api"
+import { isRecord } from "@/api/check"
 import { CSRF } from "@/api/csrf"
 import { robloxFetch, type Method } from "@/api/request"
 import { backgroundScript, contentScript } from "@/platform/messaging"
@@ -18,9 +19,10 @@ import { IS_BACKGROUND_PAGE, IS_CHROME } from "@/platform/env"
 
 const wrapArgs = async (args: unknown): Promise<unknown> => {
 	// Chrome messages carry only JSON-able data.
-	const valuePromises = new Map()
+	const valuePromises = new Map<object, Promise<unknown>>()
 
-	const wrapValue = async (value: any): Promise<any> => {
+	// oxlint-disable-next-line eslint/require-await -- async so the TypeError below rejects, as callers chain .then
+	const wrapValue = async (value: unknown): Promise<unknown> => {
 		if (typeof value === "object" && value !== null) {
 			if (value instanceof URLSearchParams) {
 				return {
@@ -36,16 +38,16 @@ const wrapArgs = async (args: unknown): Promise<unknown> => {
 
 				const valuePromise = Promise.resolve().then(async () => {
 					const promises: Promise<unknown>[] = []
-					let newObject: any[] | Record<string, any> | undefined
+					let newObject: Record<string, unknown> | undefined
 
-					for (const [key, oldValue] of Object.entries(value) as [string, any][]) {
+					for (const [key, oldValue] of Object.entries(value)) {
 						promises.push(
 							wrapValue(oldValue).then((newValue) => {
 								if (newValue !== oldValue) {
 									// Cloned on the first change; Object.entries gives string keys for arrays too.
-									const target = (newObject ??= Array.isArray(value)
-										? [...value]
-										: { ...value }) as Record<string, any>
+									const target = (newObject ??= (
+										Array.isArray(value) ? [...(value as unknown[])] : { ...value }
+									) as Record<string, unknown>)
 
 									target[key] = newValue
 								}
@@ -77,22 +79,24 @@ const wrapArgs = async (args: unknown): Promise<unknown> => {
 }
 
 const unwrapArgs = async (args: unknown): Promise<unknown> => {
-	const didCheck = new Set()
+	const didCheck = new Set<object>()
 
-	const unwrapValue = async (value: any): Promise<any> => {
+	const unwrapValue = async (value: unknown): Promise<unknown> => {
 		if (typeof value === "object" && value !== null) {
-			if (value.__btrType === "URLSearchParams") {
-				return new URLSearchParams(value.body)
+			const record = value as Record<string, unknown>
+
+			if (record["__btrType"] === "URLSearchParams") {
+				return new URLSearchParams(record["body"] as string)
 			}
 
 			if (!didCheck.has(value)) {
 				didCheck.add(value)
 
-				for (const [key, oldValue] of Object.entries(value) as [string, any][]) {
+				for (const [key, oldValue] of Object.entries(record)) {
 					const newValue = await unwrapValue(oldValue)
 
 					if (oldValue !== newValue) {
-						value[key] = newValue
+						record[key] = newValue
 					}
 				}
 			}
@@ -104,26 +108,22 @@ const unwrapArgs = async (args: unknown): Promise<unknown> => {
 	return await unwrapValue(args)
 }
 
-const cacheResult = (duration: number, fn: (...args: any[]) => any) => {
-	if (typeof duration === "function") {
-		fn = duration
-		duration = Infinity
-	}
+/** Keyed by the first argument, as an object key would be. */
+const cacheResult = <A extends [unknown, ...unknown[]], R>(duration: number, fn: (...args: A) => R) => {
+	const cache = new Map<string, { expires: number; result: R }>()
 
-	const cache: Record<string, any> = {}
+	const cachedFn = (...args: A): R => {
+		const key = String(args[0])
+		const cached = cache.get(key)
 
-	const cachedFn = (...args: any[]) => {
-		let cached = cache[args[0]]
 		if (cached && Date.now() < cached.expires) {
 			return cached.result
 		}
 
-		cached = cache[args[0]] = {
-			expires: Date.now() + duration,
-			result: fn(...args),
-		}
+		const result = fn(...args)
+		cache.set(key, { expires: Date.now() + duration, result })
 
-		return cached.result
+		return result
 	}
 
 	cachedFn.uncached = fn
@@ -132,7 +132,7 @@ const cacheResult = (duration: number, fn: (...args: any[]) => any) => {
 }
 
 /** Background-only call, sent by name so load order on either side doesn't matter. */
-const backgroundCall = <F extends (...args: any[]) => unknown>(
+const backgroundCall = <F extends (...args: never[]) => unknown>(
 	name: string,
 	callback: F,
 ): ((...args: Parameters<F>) => Promise<Awaited<ReturnType<F>>>) => {
@@ -143,11 +143,12 @@ const backgroundCall = <F extends (...args: any[]) => unknown>(
 		contentScript.listen(messageId, ({ args, xsrf }, respond) => {
 			CSRF.offer(xsrf)
 
-			Promise.resolve()
-				.then(async () => callback(...((await unwrapArgs(args)) as unknown[])))
+			void Promise.resolve()
+				.then(async () => callback(...((await unwrapArgs(args)) as Parameters<F>)))
 				.then(
 					async (result) => respond({ success: true, result: await wrapArgs(result) }),
-					(err) => respond({ success: false, result: String(err?.message ?? err) }),
+					(err: unknown) =>
+						respond({ success: false, result: String((err as Error | null)?.message ?? err) }),
 				)
 		})
 
@@ -161,7 +162,7 @@ const backgroundCall = <F extends (...args: any[]) => unknown>(
 		return new Promise<Result>((resolve, reject) => {
 			backgroundScript.send(messageId, { args: wrapped, xsrf: CSRF.get() || null }, (result) => {
 				if (result?.success) {
-					Promise.resolve(unwrapArgs(result.result)).then(
+					void Promise.resolve(unwrapArgs(result.result)).then(
 						(value) => resolve(value as Result),
 						reject,
 					)
@@ -189,24 +190,27 @@ const xsrfFetch = (url: string, { xsrf, method, headers, body, credentials, cach
 		csrf: xsrf === true,
 	})
 
-const batchable = (limit: number, callback: any) => {
-	const batches: any[] = []
+type Batch<T, A extends unknown[], R> = T[] & { args?: A; promise?: Promise<R> }
 
-	callback.batch = (list: any, ...args: any[]) => {
-		if (!Array.isArray(list)) {
-			list = [list]
-		}
+const batchable = <T, A extends unknown[], R>(limit: number, callback: (list: T[], ...args: A) => R) => {
+	const batches: Batch<T, A, Awaited<R>>[] = []
 
-		let batching = batches.find((x) => {
+	const batch = (item: T | T[], ...args: A): Promise<Awaited<R>> | undefined => {
+		const list = Array.isArray(item) ? item : [item]
+
+		const batching = batches.find((x) => {
 			if (x.length + list.length > limit) {
 				return false
 			}
-			if (x.args.length !== args.length) {
+
+			const other = x.args
+
+			if (!other || other.length !== args.length) {
 				return false
 			}
 
 			for (let i = 0; i < args.length; i++) {
-				if (args[i] !== x.args[i]) {
+				if (args[i] !== other[i]) {
 					return false
 				}
 			}
@@ -215,22 +219,22 @@ const batchable = (limit: number, callback: any) => {
 		})
 
 		if (!batching) {
-			const batch: any[] & { args?: any; promise?: Promise<any> } = [...list]
+			const next: Batch<T, A, Awaited<R>> = [...list]
 
-			batch.args = args
+			next.args = args
 
-			batch.promise = new Promise((resolve) => {
+			next.promise = new Promise((resolve) => {
 				setTimeout(() => {
-					batches.splice(batches.indexOf(batch), 1)
-					delete batch.promise
-					delete batch.args
-					resolve(callback(batch, ...args))
+					batches.splice(batches.indexOf(next), 1)
+					delete next.promise
+					delete next.args
+					resolve(Promise.resolve(callback(next, ...args)))
 				}, 0)
 			})
 
-			batches.push(batch)
+			batches.push(next)
 
-			return batch.promise
+			return next.promise
 		}
 
 		batching.push(...list)
@@ -238,7 +242,15 @@ const batchable = (limit: number, callback: any) => {
 		return batching.promise
 	}
 
-	return callback
+	return Object.assign(callback, { batch })
+}
+
+/** Roblox's JSON, unchecked: callers check the fields they read. */
+const readJson = (res: Response): Promise<unknown> => res.json()
+
+interface AssetRequestOptions {
+	format?: string
+	browserAssetRequest?: boolean
 }
 
 const toSearchParams = (params?: UrlParams): URLSearchParams => {
@@ -263,7 +275,7 @@ const toSearchParams = (params?: UrlParams): URLSearchParams => {
 
 export const RobloxApi = {
 	assetdelivery: {
-		requestAssetV2: (urlParams: UrlParams, params?: any) => {
+		requestAssetV2: (urlParams: UrlParams | number, params?: AssetRequestOptions): Promise<unknown> => {
 			// Chrome applies page CORS to content scripts, and assetdelivery blocks these headers.
 			if (!IS_BACKGROUND_PAGE && (params?.browserAssetRequest || (IS_CHROME && params?.format))) {
 				return RobloxApi.assetdelivery.requestAssetV2_bg(urlParams, params)
@@ -287,33 +299,35 @@ export const RobloxApi = {
 			return xsrfFetch(`https://assetdelivery.roblox.com/v2/asset/?${urlParams.toString()}`, {
 				credentials: "include",
 				headers: headers,
-			}).then((res) => res.json())
+			}).then(readJson)
 		},
 
-		requestAssetV2_bg: backgroundCall("requestAssetV2", (...args: any[]) =>
-			(RobloxApi.assetdelivery.requestAssetV2 as any)(...args),
+		requestAssetV2_bg: backgroundCall(
+			"requestAssetV2",
+			(urlParams: UrlParams | number, params?: AssetRequestOptions): Promise<unknown> =>
+				RobloxApi.assetdelivery.requestAssetV2(urlParams, params),
 		),
 	},
 	avatar: {
 		getAvatarRules: () =>
 			xsrfFetch(`https://avatar.roblox.com/v1/avatar-rules`, {
 				credentials: "include",
-			}).then((res) => res.json()),
+			}).then(readJson),
 
 		getOutfitDetails: (outfitId: OutfitId) =>
 			xsrfFetch(`https://avatar.roblox.com/v3/outfits/${outfitId}/details`, {
 				credentials: "include",
-			}).then((res) => res.json()),
+			}).then(readJson),
 
 		getUserAvatar: (userId: UserId) =>
 			xsrfFetch(`https://avatar.roblox.com/v2/avatar/users/${userId}/avatar`, {
 				credentials: "include",
-			}).then((res) => res.json()),
+			}).then(readJson),
 
 		getCurrentAvatar: () =>
 			xsrfFetch(`https://avatar.roblox.com/v2/avatar/avatar`, {
 				credentials: "include",
-			}).then((res) => res.json()),
+			}).then(readJson),
 	},
 	badges: {
 		getBadges: (userId: UserId, sortOrder?: string, limit?: number, cursor?: string) =>
@@ -322,12 +336,12 @@ export const RobloxApi = {
 				{
 					credentials: "include",
 				},
-			).then((res) => res.json()),
+			).then(readJson),
 
 		getBadgeDetails: cacheResult(10e3, (badgeId: BadgeId) =>
 			xsrfFetch(`https://badges.roblox.com/v1/badges/${badgeId}`, {
 				credentials: "include",
-			}).then((res) => res.json()),
+			}).then(readJson),
 		),
 
 		getAwardedDates: (userId: UserId, badgeIds: BadgeId[]) =>
@@ -336,13 +350,13 @@ export const RobloxApi = {
 				{
 					credentials: "include",
 				},
-			).then((res) => res.json()),
+			).then(readJson),
 	},
 	catalog: {
 		getBundleDetails: cacheResult(10e3, (bundleId: BundleId) =>
 			xsrfFetch(`https://catalog.roblox.com/v1/bundles/${bundleId}/details`, {
 				credentials: "include",
-			}).then((res) => res.json()),
+			}).then(readJson),
 		),
 
 		getUserBundles: (userId: UserId, urlParams?: UrlParams) =>
@@ -351,7 +365,7 @@ export const RobloxApi = {
 				{
 					credentials: "include",
 				},
-			).then((res) => res.json()),
+			).then(readJson),
 
 		getFavorites: (userId: UserId, assetType: number, limit = 10, cursor = "") =>
 			xsrfFetch(
@@ -359,42 +373,42 @@ export const RobloxApi = {
 				{
 					credentials: "include",
 				},
-			).then((res) => res.json()),
+			).then(readJson),
 	},
 	develop: {
 		// At most 50 at once. A read-only POST, so it works for any public place.
-		getLatestVersions: (assetIds: number[]): Promise<any> =>
+		getLatestVersions: (assetIds: number[]): Promise<Record<string, unknown> | null> =>
 			orNull(api.assets.latestVersions({ assetIds })),
 	},
 	economy: {
 		getAssetDetails: cacheResult(10e3, (assetId: AssetId) =>
 			xsrfFetch(`https://economy.roblox.com/v2/assets/${assetId}/details`, {
 				credentials: "include",
-			}).then((res) => res.json()),
+			}).then(readJson),
 		),
 	},
 	friends: {
 		getFriends: (userId: UserId) =>
 			xsrfFetch(`https://friends.roblox.com/v1/users/${userId}/friends`, {
 				credentials: "include",
-			}).then((res) => res.json()),
+			}).then(readJson),
 
 		getFriendCount: cacheResult(60e3, (userId: UserId) =>
 			xsrfFetch(`https://friends.roblox.com/v1/users/${userId}/friends/count`, {
 				credentials: "include",
-			}).then((res) => res.json()),
+			}).then(readJson),
 		),
 
 		getFollowerCount: cacheResult(60e3, (userId: UserId) =>
 			xsrfFetch(`https://friends.roblox.com/v1/users/${userId}/followers/count`, {
 				credentials: "include",
-			}).then((res) => res.json()),
+			}).then(readJson),
 		),
 
 		getFollowingCount: cacheResult(60e3, (userId: UserId) =>
 			xsrfFetch(`https://friends.roblox.com/v1/users/${userId}/followings/count`, {
 				credentials: "include",
-			}).then((res) => res.json()),
+			}).then(readJson),
 		),
 	},
 	gamepasses: {
@@ -403,7 +417,7 @@ export const RobloxApi = {
 			backgroundCall("getGamepassProductInfo", (gamepassId: GamePassId) =>
 				xsrfFetch(`https://apis.roblox.com/game-passes/v1/game-passes/${gamepassId}/product-info`, {
 					credentials: "include",
-				}).then((res) => res.json()),
+				}).then(readJson),
 			),
 		),
 	},
@@ -414,18 +428,18 @@ export const RobloxApi = {
 				{
 					credentials: "include",
 				},
-			).then((res) => res.json()),
+			).then(readJson),
 
 		getUserGames: (userId: UserId, limit = 10, cursor = "") =>
 			xsrfFetch(`https://games.roblox.com/v2/users/${userId}/games?limit=${limit}&cursor=${cursor}`, {
 				credentials: "include",
-			}).then((res) => res.json()),
+			}).then(readJson),
 	},
 	groups: {
 		getUserGroupRoles: (userId: UserId) =>
 			xsrfFetch(`https://groups.roblox.com/v1/users/${userId}/groups/roles`, {
 				credentials: "include",
-			}).then((res) => res.json()),
+			}).then(readJson),
 
 		/** For yourself, this is leaving the community. */
 	},
@@ -434,8 +448,11 @@ export const RobloxApi = {
 			xsrfFetch(`https://inventory.roblox.com/v1/users/${userId}/can-view-inventory`, {
 				credentials: "include",
 			})
-				.then((res) => (res.ok ? res.json() : null))
-				.then((json) => (typeof json?.canView === "boolean" ? json.canView : null))
+				.then((res) => (res.ok ? readJson(res) : null))
+				.then((json) => {
+					const canView = isRecord(json) ? json["canView"] : null
+					return typeof canView === "boolean" ? canView : null
+				})
 				.catch(() => null),
 
 		getUserInventory: (userId: UserId, urlParams?: UrlParams) =>
@@ -444,7 +461,7 @@ export const RobloxApi = {
 				{
 					credentials: "include",
 				},
-			).then((res) => res.json()),
+			).then(readJson),
 
 		getAssetOwners: (assetId: AssetId, limit?: number, cursor?: string) =>
 			xsrfFetch(
@@ -452,7 +469,7 @@ export const RobloxApi = {
 				{
 					credentials: "include",
 				},
-			).then((res) => res.json()),
+			).then(readJson),
 
 		toggleInCollection: (itemType: CollectionItemType, assetId: AssetId, addToCollection = true) =>
 			(addToCollection ? api.inventory.addToCollection : api.inventory.removeFromCollection)({
@@ -475,13 +492,13 @@ export const RobloxApi = {
 					credentials: "include",
 					cache: "no-store",
 				},
-			).then((res) => res.json()),
+			).then(readJson),
 
 		getUnreadCount: () =>
 			xsrfFetch(`https://privatemessages.roblox.com/v1/messages/unread/count`, {
 				credentials: "include",
 				cache: "no-store",
-			}).then((res) => res.json()),
+			}).then(readJson),
 	},
 	thumbnails: {
 		getGameThumbnails: batchable(
@@ -492,7 +509,7 @@ export const RobloxApi = {
 					{
 						credentials: "include",
 					},
-				).then((res) => res.json()),
+				).then(readJson),
 		),
 	},
 	userProfiles: {},
@@ -500,7 +517,15 @@ export const RobloxApi = {
 		getSettings: (): Promise<VoiceSettingsResponse> =>
 			xsrfFetch(`https://voice.roblox.com/v1/settings`, {
 				credentials: "include",
-			}).then((res) => res.json()),
+			})
+				.then(readJson)
+				.then((json) => {
+					if (!isRecord(json)) {
+						throw new TypeError("voice settings: not an object")
+					}
+
+					return json as unknown as VoiceSettingsResponse
+				}),
 	},
 	toolboxService: {
 		getFavorites: (userId: UserId, assetTypeId: number, limit = 10, cursor = "") =>
@@ -509,7 +534,7 @@ export const RobloxApi = {
 				{
 					credentials: "include",
 				},
-			).then((res) => res.json()),
+			).then(readJson),
 	},
 	www: {},
 }

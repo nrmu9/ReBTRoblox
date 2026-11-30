@@ -3,7 +3,8 @@ import { api, orNull } from "@/api"
 import { places as placeDetails } from "@/api/cache"
 import type { ForceTarget } from "@/features/activity/data"
 import { everyMinute } from "@/platform/everyMinute"
-import { delay, getJson } from "@/util"
+import { delay, getJson, must } from "@/util"
+import { isId, isRecord, listOf, num } from "@/api/check"
 import {
 	announceChange,
 	committed,
@@ -53,9 +54,10 @@ const REFRESH_FAVORITES_OLDER = 60 * 60e3
 const FULL_FOLLOW_LIST = 1000
 
 const wearingOf = (userId: number): Promise<number[] | null> =>
-	getJson(`https://avatar.roblox.com/v1/users/${userId}/currently-wearing`).then((json) =>
-		Array.isArray(json?.assetIds) ? json.assetIds : null,
-	)
+	getJson(`https://avatar.roblox.com/v1/users/${userId}/currently-wearing`).then((json) => {
+		const ids = isRecord(json) ? json["assetIds"] : null
+		return Array.isArray(ids) ? ids.filter(isId) : null
+	})
 
 const itemNames = async (assetIds: number[]): Promise<Map<number, string>> => {
 	const names = new Map<number, string>()
@@ -66,7 +68,7 @@ const itemNames = async (assetIds: number[]): Promise<Map<number, string>> => {
 		)
 
 		for (const item of items ?? []) {
-			names.set(item.id, String(item.name ?? ""))
+			names.set(item.id, String(item["name"] ?? ""))
 		}
 	}
 
@@ -174,26 +176,39 @@ interface BadgeSnapshot {
 	checkedAt: number
 }
 
+const readBadge = (json: unknown) => {
+	if (!isRecord(json) || !isId(json["id"])) {
+		return null
+	}
+
+	const awarder = isRecord(json["awarder"]) ? json["awarder"] : null
+	return { id: json["id"], name: json["displayName"] || json["name"], placeId: num(awarder?.["id"]) }
+}
+
+const readAwarded = (json: unknown) =>
+	isRecord(json) && isId(json["badgeId"])
+		? ([json["badgeId"], Date.parse(String(json["awardedDate"]))] as const)
+		: null
+
 /** Only awards after the last look count: a deleted badge lets an older one into the 100. */
 const checkBadges = async (userId: number) => {
 	const list = await getJson(`https://badges.roblox.com/v1/users/${userId}/badges?limit=100&sortOrder=Desc`)
+	const badges = listOf(list, "data", readBadge)
 
-	if (!Array.isArray(list?.data) || !list.data.length) {
+	if (!badges?.length) {
 		return
 	}
 
 	const before = await getState<BadgeSnapshot>(`badges:${userId}`)
 	const now = Date.now()
-	await setState(`badges:${userId}`, { ids: list.data.map((badge: any) => badge.id), checkedAt: now })
+	const ids = badges.map((badge) => badge.id)
+	await setState(`badges:${userId}`, { ids, checkedAt: now })
 
 	if (!before) {
 		return
 	}
 
-	const fresh = listDiff(
-		before.ids,
-		list.data.map((badge: any) => badge.id),
-	).added
+	const fresh = listDiff(before.ids, ids).added
 
 	if (!fresh.length || (await isFull())) {
 		return
@@ -202,34 +217,32 @@ const checkBadges = async (userId: number) => {
 	const dates = await getJson(
 		`https://badges.roblox.com/v1/users/${userId}/badges/awarded-dates?badgeIds=${fresh.join(",")}`,
 	)
-	const awardedAt = new Map<number, number>(
-		(dates?.data ?? []).map((entry: any) => [entry.badgeId, Date.parse(entry.awardedDate)]),
-	)
+	const awardedAt = new Map<number, number>(listOf(dates, "data", readAwarded) ?? [])
 
-	const earned = earnedSince<any>(list.data, before.ids, awardedAt, before.checkedAt)
+	const earned = earnedSince(badges, before.ids, awardedAt, before.checkedAt)
 
 	if (!earned.length) {
 		return
 	}
 
 	// The game each was earned in, by the place that awarded it.
-	const placeIds = [...new Set(earned.map((badge: any) => badge.awarder?.id).filter(Boolean))]
+	const placeIds = [...new Set(earned.map((badge) => badge.placeId).filter((id): id is number => !!id))]
 	const gameNames = new Map((await placeDetails.list(placeIds)).map((place) => [place.placeId, place.name]))
 
 	const db = await openDb()
 	const tx = db.transaction("events", "readwrite")
 
 	for (const badge of earned) {
-		const placeId = badge.awarder?.id
+		const placeId = badge.placeId
 		const event: ActivityEvent = {
 			userId,
-			at: awardedAt.get(badge.id)!,
+			at: must(awardedAt.get(badge.id), "award date"),
 			exact: true,
 			kind: "profileChanged",
 			field: "badge",
 			after: {
 				id: badge.id,
-				name: badge.displayName || badge.name,
+				name: badge.name,
 				...(placeId ? { placeId, gameName: gameNames.get(placeId) } : {}),
 			},
 		}
@@ -275,6 +288,13 @@ interface FavoritesSnapshot {
 	items: Record<string, Record<string, FavoriteEntry>>
 }
 
+const favoriteGame = (game: Record<string, unknown>): FavoriteEntry => {
+	const place = isRecord(game["rootPlace"]) ? game["rootPlace"] : null
+	const name = String(game["name"] ?? "")
+	const placeId = place?.["id"]
+	return isId(placeId) ? { name, placeId } : { name }
+}
+
 /** A list that fails to load keeps what was seen, so it never reads as all unfavorited. */
 const checkFavorites = async (userId: number) => {
 	const before = await getState<FavoritesSnapshot>(`favorites:${userId}`)
@@ -288,7 +308,7 @@ const checkFavorites = async (userId: number) => {
 
 	if (games) {
 		after.games = Object.fromEntries(
-			games.map((game: any) => [game.id, { name: game.name, placeId: game.rootPlace?.id }]),
+			games.filter(isRecord).map((game) => [String(game["id"]), favoriteGame(game)]),
 		)
 	}
 
@@ -300,7 +320,11 @@ const checkFavorites = async (userId: number) => {
 		)
 
 		if (items) {
-			after.items[type] = Object.fromEntries(items.map((item: any) => [item.id, { name: item.name }]))
+			after.items[type] = Object.fromEntries(
+				items
+					.filter(isRecord)
+					.map((item) => [String(item["id"]), { name: String(item["name"] ?? "") }]),
+			)
 		}
 	}
 

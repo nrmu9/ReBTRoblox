@@ -1,4 +1,5 @@
-import { reactHook } from "@/pageWorld/react"
+import { reactHook, type GlobalState } from "@/pageWorld/react"
+import { isElement, type ReactElement } from "@/pageWorld/types"
 import type { ServerDetails } from "@/platform/messages"
 import {
 	formatUptime,
@@ -24,6 +25,18 @@ const UPTIME_TICK = 30e3
 /** Line height plus gap, as css/gamedetails.css sets them. */
 const INFO_ROW_HEIGHT = 20
 
+/** Roblox's GameInstanceCard props that the cards read, unchecked. */
+export interface ServerCardProps {
+	id?: string
+	placeId?: number
+	maxPlayers?: number
+	currentPlayersCount?: number
+	fps?: unknown
+	ping?: unknown
+	serverListType?: string
+	gameServerStatus?: unknown
+}
+
 /** Read once at page start: hooks can't come and go between renders. */
 export interface CardOptions {
 	uptime: boolean
@@ -36,15 +49,15 @@ export interface CardOptions {
 }
 
 export const cardOptions = (gamedetails: Record<string, unknown>): CardOptions | null =>
-	gamedetails.serverList
+	gamedetails["serverList"]
 		? {
-				uptime: !!gamedetails.serverUptime,
-				version: !!gamedetails.serverVersion,
-				fullId: !!gamedetails.fullServerId,
-				fullIndicators: !!gamedetails.fullServerIndicators,
-				performance: !!gamedetails.serverPerformance,
-				misc: !!gamedetails.miscIndicators,
-				address: !!gamedetails.serverAddress,
+				uptime: !!gamedetails["serverUptime"],
+				version: !!gamedetails["serverVersion"],
+				fullId: !!gamedetails["fullServerId"],
+				fullIndicators: !!gamedetails["fullServerIndicators"],
+				performance: !!gamedetails["serverPerformance"],
+				misc: !!gamedetails["miscIndicators"],
+				address: !!gamedetails["serverAddress"],
 			}
 		: null
 
@@ -66,7 +79,7 @@ export const placeOptions = (choice: unknown): PlaceOptions => {
 	}
 }
 
-let versionState: any = null
+let versionState: GlobalState<VersionRange> | null = null
 
 const versionRange = () =>
 	(versionState ??= reactHook.createGlobalState({ newest: 0, oldest: 0 } satisfies VersionRange))
@@ -79,7 +92,7 @@ export const noteServerVersion = (details: ServerDetails | null | undefined) => 
 	}
 
 	const state = versionRange()
-	const range: VersionRange = state.value
+	const range = state.value
 
 	if (version > range.newest || !range.oldest || version < range.oldest) {
 		state.set(widenRange(range, version))
@@ -143,9 +156,14 @@ const BLOCK_ICON: Record<ServerBlock, string> = {
 	denied: "regular-circle-slash",
 }
 
-const blockOf = (props: any, details: ServerDetails | null, options: CardOptions): ServerBlock | null => {
+const blockOf = (
+	props: ServerCardProps,
+	details: ServerDetails | null,
+	options: CardOptions,
+): ServerBlock | null => {
 	const block = serverBlock(details?.status, details?.message)
-	const full = block === "full" || (props.maxPlayers > 0 && props.currentPlayersCount >= props.maxPlayers)
+	const { maxPlayers = 0, currentPlayersCount = 0 } = props
+	const full = block === "full" || (maxPlayers > 0 && currentPlayersCount >= maxPlayers)
 
 	if (full) {
 		return options.fullIndicators ? "full" : null
@@ -222,7 +240,7 @@ const regionChip = (details: ServerDetails | null, countryOnly: boolean) => {
 }
 
 const placeChips = (
-	props: any,
+	props: ServerCardProps,
 	details: ServerDetails | null,
 	options: CardOptions | null,
 	place: PlaceOptions,
@@ -237,7 +255,7 @@ const placeChips = (
 				{
 					key: "performance",
 					className: `btr-server-chip btr-server-performance${performance.low ? " btr-server-low" : ""}`,
-					title: `Runs at ${Math.round(props.fps)} frames a second`,
+					title: `Runs at ${Math.round(props.fps as number)} frames a second`,
 				},
 				icon(performance.low ? "filled-wifi-signal-poor" : "filled-wifi-signal-good"),
 				`${performance.percent}%`,
@@ -260,18 +278,18 @@ const placeChips = (
 /** Roblox's private server list uses a different card; tag rows for the content script. */
 export const tagPrivateServerRows = () => {
 	reactHook.hijackConstructor(
-		(props: any) => "vipServerId" in props && "onJoinClick" in props,
-		(target: any, thisArg: any, args: any[]) => {
+		(props) => "vipServerId" in props && "onJoinClick" in props,
+		(target, thisArg, args) => {
 			const result = target.apply(thisArg, args)
-			const id = args[0]?.vipServerId
+			const id = args[0]["vipServerId"]
 
 			if (
-				result?.props &&
+				isElement(result) &&
 				(typeof id === "number" || typeof id === "string") &&
 				reactHook.canChangeProps()
 			) {
 				result.props["data-btr-private-server-id"] = String(id)
-				result.props["data-btr-private-server-owner"] = String(args[0]?.isOwner === true)
+				result.props["data-btr-private-server-owner"] = String(args[0]["isOwner"] === true)
 			}
 
 			return result
@@ -280,13 +298,13 @@ export const tagPrivateServerRows = () => {
 }
 
 interface Found {
-	parent: any
-	element: any
+	parent: ReactElement
+	element: ReactElement
 }
 
-const locate = (root: any, test: (element: any) => boolean, depth = 6): Found | null => {
-	for (const child of [root?.props?.children].flat(16)) {
-		if (!child?.props) {
+const locate = (root: ReactElement, test: (element: ReactElement) => boolean, depth = 6): Found | null => {
+	for (const child of [root.props.children].flat(16)) {
+		if (!isElement(child)) {
 			continue
 		}
 
@@ -304,7 +322,7 @@ const locate = (root: any, test: (element: any) => boolean, depth = 6): Found | 
 	return null
 }
 
-const hasClass = (name: string) => (element: any) =>
+const hasClass = (name: string) => (element: ReactElement) =>
 	typeof element.props.className === "string" && element.props.className.split(/\s+/).includes(name)
 
 const insertAfter = ({ parent, element }: Found, additions: unknown[]) => {
@@ -315,7 +333,7 @@ const insertAfter = ({ parent, element }: Found, additions: unknown[]) => {
 }
 
 /** Roblox's own gauge is a component of its own, out of reach here, so the css hides it. */
-const fillBar = (props: any, block: ServerBlock | null) => {
+const fillBar = (props: ServerCardProps, block: ServerBlock | null) => {
 	const fill = playerFill(props.currentPlayersCount, props.maxPlayers)
 
 	if (!fill) {
@@ -336,7 +354,12 @@ const fillBar = (props: any, block: ServerBlock | null) => {
 	)
 }
 
-const extendServerId = (result: any, props: any, details: ServerDetails | null, options: CardOptions) => {
+const extendServerId = (
+	result: ReactElement,
+	props: ServerCardProps,
+	details: ServerDetails | null,
+	options: CardOptions,
+) => {
 	let id = locate(result, hasClass("server-id-text"))
 	const serverDetails =
 		!id && options.fullId && props.id ? locate(result, hasClass("game-server-details")) : null
@@ -356,7 +379,7 @@ const extendServerId = (result: any, props: any, details: ServerDetails | null, 
 	if (options.fullId) {
 		const friends = props.serverListType === "friends"
 
-		id.element.props.className += " btr-server-id-full"
+		id.element.props.className = `${id.element.props.className} btr-server-id-full`
 		// Someone could find a friend's server from its ID, as on a stream.
 		id.element.props.children = [
 			"ID: ",
@@ -387,16 +410,16 @@ const extendServerId = (result: any, props: any, details: ServerDetails | null, 
 }
 
 export const extendServerCard = (
-	result: any,
-	props: any,
+	result: unknown,
+	props: ServerCardProps,
 	details: ServerDetails | null,
 	options: CardOptions | null,
 	place: PlaceOptions,
 	versions: VersionRange | null,
 ) => {
-	const status = locate(result, hasClass("rbx-game-status"))
+	const status = isElement(result) ? locate(result, hasClass("rbx-game-status")) : null
 
-	if (!status) {
+	if (!status || !isElement(result)) {
 		return
 	}
 
@@ -443,6 +466,6 @@ export const extendServerCard = (
 
 	if (join && typeof join.element.props.children === "string") {
 		join.element.props.children = "Join (Full)"
-		join.element.props.className += " btr-server-full-join"
+		join.element.props.className = `${join.element.props.className} btr-server-full-join`
 	}
 }

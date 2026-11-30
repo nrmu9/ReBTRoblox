@@ -1,3 +1,4 @@
+import { isRecord } from "@/platform/pageInput"
 import type { ServerJoinInfo } from "@/platform/messages"
 
 // No browser APIs, so both the content script and the page world can use them.
@@ -26,8 +27,10 @@ const text = (value: unknown): string | null => (typeof value === "string" ? val
 
 /** The address Roblox's client would connect to, from a join answer's joinScript. */
 export const joinAddress = (joinScript: unknown): string | null => {
-	const script = joinScript as Record<string, any> | null | undefined
-	const address = script?.UdmuxEndpoints?.[0]?.Address ?? script?.MachineAddress
+	const script = isRecord(joinScript) ? joinScript : {}
+	const endpoints = script["UdmuxEndpoints"]
+	const endpoint = Array.isArray(endpoints) ? endpoints[0] : null
+	const address = (isRecord(endpoint) ? endpoint["Address"] : undefined) ?? script["MachineAddress"]
 	return typeof address === "string" && address ? address : null
 }
 
@@ -37,17 +40,17 @@ export const parseJoinInfo = (joinScript: unknown): ServerJoinInfo | null => {
 	}
 
 	const script = joinScript as Record<string, unknown>
-	const claimed = positiveInt(script.ServerClaimedTime)
+	const claimed = positiveInt(script["ServerClaimedTime"])
 
 	return {
-		jobId: isGuid(script.GameId) ? script.GameId.toLowerCase() : null,
-		placeId: positiveInt(script.PlaceId),
-		dataCenterId: positiveInt(script.DataCenterId),
-		placeVersion: positiveInt(script.PlaceVersion),
+		jobId: isGuid(script["GameId"]) ? script["GameId"].toLowerCase() : null,
+		placeId: positiveInt(script["PlaceId"]),
+		dataCenterId: positiveInt(script["DataCenterId"]),
+		placeVersion: positiveInt(script["PlaceVersion"]),
 		startedAt: claimed,
-		rccVersion: text(script.RccVersion),
-		channel: text(script.ChannelName),
-		privateServerOwnerId: positiveInt(script.PrivateServerOwnerID),
+		rccVersion: text(script["RccVersion"]),
+		channel: text(script["ChannelName"]),
+		privateServerOwnerId: positiveInt(script["PrivateServerOwnerID"]),
 	}
 }
 

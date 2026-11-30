@@ -1,7 +1,7 @@
 import { observe, watch } from "@/dom/watch"
 import { html } from "@/dom/html"
 import { backgroundScript } from "@/platform/messaging"
-import { formatNumber } from "@/util"
+import { formatNumber, must } from "@/util"
 import type { PendingSoon } from "@/features/spending/earnData"
 import { onScanChange } from "@/features/spending/ui"
 
@@ -13,9 +13,11 @@ const amountOf = (cell: Element | undefined): number =>
 
 const deepest = (element: Element): Element => {
 	let target = element
+	let only = target.firstElementChild
 
-	while (target.children.length === 1) {
-		target = target.children[0]
+	while (target.children.length === 1 && only) {
+		target = only
+		only = target.firstElementChild
 	}
 
 	return target
@@ -26,8 +28,10 @@ const numberHolder = (cell: Element): Element => {
 	const all = cell.getElementsByTagName("*")
 
 	for (let i = all.length - 1; i >= 0; i--) {
-		if (!all[i].children.length && /^[\d,.\s]+$/.test(all[i].textContent ?? "")) {
-			return all[i]
+		const element = all[i]
+
+		if (element && !element.children.length && /^[\d,.\s]+$/.test(element.textContent ?? "")) {
+			return element
 		}
 	}
 
@@ -36,7 +40,7 @@ const numberHolder = (cell: Element): Element => {
 
 const stripAttributes = (node: Element) => {
 	for (let i = node.attributes.length - 1; i >= 0; i--) {
-		const name = node.attributes[i].name
+		const name = node.attributes[i]?.name ?? ""
 
 		if (name.startsWith("ng-") || name === "id") {
 			node.removeAttribute(name)
@@ -50,7 +54,11 @@ const stripAngular = (element: Element) => {
 	const all = element.getElementsByTagName("*")
 
 	for (let i = 0; i < all.length; i++) {
-		stripAttributes(all[i])
+		const element = all[i]
+
+		if (element) {
+			stripAttributes(element)
+		}
 	}
 }
 
@@ -121,11 +129,11 @@ const makeRow = (pendingRow: HTMLTableRowElement) => {
 	stripAngular(row)
 	row.classList.add("btr-pending-soon")
 
-	const label = deepest(row.cells[0])
+	const label = deepest(must(row.cells[0], "label cell"))
 	label.textContent = LABEL
 	const when = html`<span class="btr-pending-soon-when" style="margin-left: 6px; font-size: 12px"></span>`
 	label.append(when)
-	const amount = numberHolder(row.cells[1])
+	const amount = numberHolder(must(row.cells[1], "amount cell"))
 
 	return {
 		row,
@@ -177,6 +185,10 @@ const start = (pendingRow: HTMLTableRowElement, signal: AbortSignal, load: Load,
 const attach = (pendingRow: HTMLTableRowElement, signal: AbortSignal, load: Load, onChange?: OnChange) => {
 	const cell = pendingRow.cells[1]
 	let started = false
+
+	if (!cell) {
+		return
+	}
 
 	// The total shows 0, or nothing on the community page, until Roblox's answer arrives.
 	const check = () => {

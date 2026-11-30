@@ -1,3 +1,5 @@
+import { field } from "@/api/check"
+
 export interface FriendInsight {
 	/** Where the friend request was sent from, as Roblox numbers it. */
 	origin: number | null
@@ -36,20 +38,20 @@ const INSIGHT_MUTUAL_FRIENDS = 1
 const INSIGHT_FRIEND_ORIGIN = 2
 const INSIGHT_FRIENDSHIP_AGE = 4
 
-const asRecord = (value: unknown): Record<string, any> | null =>
-	typeof value === "object" && value !== null ? (value as Record<string, any>) : null
+const asRecord = (value: unknown): Record<string, unknown> | null =>
+	typeof value === "object" && value !== null ? (value as Record<string, unknown>) : null
 
 export const readInsights = (json: unknown): Map<number, FriendInsight> => {
 	const byUser = new Map<number, FriendInsight>()
-	const users = asRecord(json)?.userInsights
+	const users = asRecord(json)?.["userInsights"]
 
 	if (!Array.isArray(users)) {
 		return byUser
 	}
 
 	for (const user of users) {
-		const userId = Number(asRecord(user)?.targetUser)
-		const insights = asRecord(user)?.profileInsights
+		const userId = Number(asRecord(user)?.["targetUser"])
+		const insights = asRecord(user)?.["profileInsights"]
 
 		if (!Number.isSafeInteger(userId) || userId <= 0 || !Array.isArray(insights)) {
 			continue
@@ -60,17 +62,19 @@ export const readInsights = (json: unknown): Map<number, FriendInsight> => {
 		for (const insight of insights) {
 			const entry = asRecord(insight)
 
-			if (entry?.insightCase === INSIGHT_MUTUAL_FRIENDS) {
+			if (entry?.["insightCase"] === INSIGHT_MUTUAL_FRIENDS) {
 				// Keyed by user id.
-				const ids = Object.keys(asRecord(entry.mutualFriendInsight?.mutualFriends) ?? {})
+				const ids = Object.keys(asRecord(field(entry["mutualFriendInsight"], "mutualFriends")) ?? {})
 					.map(Number)
 					.filter((id) => Number.isSafeInteger(id) && id > 0)
 				found.mutual = ids
-			} else if (entry?.insightCase === INSIGHT_FRIEND_ORIGIN) {
-				const origin = entry.friendRequestOriginInsight?.friendRequestOriginSource
-				found.origin = Number.isSafeInteger(origin) ? origin : null
-			} else if (entry?.insightCase === INSIGHT_FRIENDSHIP_AGE) {
-				const seconds = Number(entry.friendshipAgeInsight?.friendsSinceDateTime?.seconds)
+			} else if (entry?.["insightCase"] === INSIGHT_FRIEND_ORIGIN) {
+				const origin = field(entry["friendRequestOriginInsight"], "friendRequestOriginSource")
+				found.origin = Number.isSafeInteger(origin) ? (origin as number) : null
+			} else if (entry?.["insightCase"] === INSIGHT_FRIENDSHIP_AGE) {
+				const seconds = Number(
+					field(entry["friendshipAgeInsight"], "friendsSinceDateTime", "seconds"),
+				)
 				found.since = Number.isFinite(seconds) && seconds > 0 ? seconds * 1000 : null
 			}
 		}

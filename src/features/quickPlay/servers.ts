@@ -1,5 +1,6 @@
 import { thumbnails } from "@/api/cache"
-import { isId, isKey } from "@/platform/pageInput"
+import { isKey } from "@/platform/pageInput"
+import { field, isId, isRecord } from "@/api/check"
 import { getJson } from "@/util"
 
 export interface PrivateServer {
@@ -26,33 +27,41 @@ const KEEP_MS = 60_000
 
 const HEADSHOT_SIZE = "48x48"
 
-export const parsePrivateServers = (json: any): ServerList => {
+export const parsePrivateServers = (json: unknown): ServerList => {
 	const servers: PrivateServer[] = []
+	const data = field(json, "data")
 
-	for (const server of Array.isArray(json?.data) ? json.data : []) {
-		const owner = server?.owner
+	for (const server of Array.isArray(data) ? data : []) {
+		const vipServerId = field(server, "vipServerId")
+		const accessCode = field(server, "accessCode")
+		const ownerId = field(server, "owner", "id")
 
-		if (!isId(server?.vipServerId) || !isKey(server?.accessCode, 100) || !isId(owner?.id)) {
+		if (!isRecord(server) || !isId(vipServerId) || !isKey(accessCode, 100) || !isId(ownerId)) {
 			continue
 		}
 
+		const displayName = field(server, "owner", "displayName")
+		const players = server["players"]
+		const maxPlayers = server["maxPlayers"]
+
 		servers.push({
-			vipServerId: server.vipServerId,
-			accessCode: server.accessCode,
-			name: typeof server.name === "string" ? server.name : "",
-			ownerId: owner.id,
-			ownerName: typeof owner.displayName === "string" ? owner.displayName : String(owner.name ?? ""),
-			players: Array.isArray(server.players) ? server.players.length : 0,
-			maxPlayers: Number.isSafeInteger(server.maxPlayers) ? server.maxPlayers : 0,
+			vipServerId,
+			accessCode,
+			name: typeof server["name"] === "string" ? server["name"] : "",
+			ownerId,
+			ownerName:
+				typeof displayName === "string" ? displayName : String(field(server, "owner", "name") ?? ""),
+			players: Array.isArray(players) ? players.length : 0,
+			maxPlayers: Number.isSafeInteger(maxPlayers) ? (maxPlayers as number) : 0,
 		})
 	}
 
-	return { servers, restricted: json?.gameJoinRestricted === true }
+	return { servers, restricted: field(json, "gameJoinRestricted") === true }
 }
 
 /** Your own servers stay listed after they lapse, but can't be joined until renewed. */
-export const isActiveServer = (details: any): boolean =>
-	details?.active === true && details?.subscription?.expired !== true
+export const isActiveServer = (details: unknown): boolean =>
+	field(details, "active") === true && field(details, "subscription", "expired") !== true
 
 const lists = new Map<number, { at: number; list: Promise<ServerList | null> }>()
 

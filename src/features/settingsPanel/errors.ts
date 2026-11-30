@@ -10,7 +10,7 @@ import {
 	type ErrorEntry,
 	type ErrorGroup,
 } from "@/platform/errorLog"
-import type { SettingsModalState } from "@/features/settingsPanel/state"
+import type { OpenSettingsModal } from "@/features/settingsPanel/state"
 import { on } from "@/dom/events"
 import { dateSince } from "@/util/date"
 import { find, req } from "@/dom/query"
@@ -59,8 +59,8 @@ export const errorLogCard = () =>
 		<ol class="btr-error-log-list"></ol>
 	</div>`
 
-export const setupErrorLog = (modal: SettingsModalState) => {
-	const advanced = modal.contentDivs.advanced
+export const setupErrorLog = (modal: OpenSettingsModal) => {
+	const advanced = modal.contentDivs["advanced"]
 	const card = advanced ? find(advanced, ".btr-error-log") : null
 
 	if (!card) {

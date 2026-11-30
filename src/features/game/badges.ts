@@ -7,6 +7,7 @@ import { loggedInUserPromise } from "@/runtime/user"
 import { dateSince, dateFormat } from "@/util/date"
 import { on } from "@/dom/events"
 import { req, findAll, find } from "@/dom/query"
+import { field } from "@/api/check"
 
 // The game's badge list: links, room for long descriptions, compact stats and which you own.
 
@@ -22,8 +23,8 @@ const watchRows = (ctx: FeatureContext, badges: HTMLElement, fn: (row: HTMLEleme
 const badgeUrl = (row: HTMLElement) => req<HTMLAnchorElement>(row, ".badge-image>a").href
 
 const badgeIdOf = (row: HTMLElement): number | null => {
-	const match = badgeUrl(row).match(/(?:catalog|badges)\/(\d+)\//)
-	return match ? +match[1] : null
+	const id = badgeUrl(row).match(/(?:catalog|badges)\/(\d+)\//)?.[1]
+	return id ? +id : null
 }
 
 const addSeeMore = (row: HTMLElement) => {
@@ -92,8 +93,8 @@ export const compactBadgeStatsFeature = defineFeature({
 			for (const valueLabel of findAll(row, ".badge-stats-container .badge-stats-info")) {
 				const rarity = valueLabel.textContent.match(RARITY)
 				if (rarity) {
-					valueLabel.textContent = rarity[1]
-					valueLabel.title = rarity[2]
+					valueLabel.textContent = rarity[1] ?? null
+					valueLabel.title = rarity[2] ?? ""
 				}
 
 				const count = valueLabel.textContent.match(COUNT)
@@ -117,18 +118,22 @@ const showOwned = async (list: QueuedBadge[]) => {
 		list.map((x) => x.badgeId),
 	)
 
-	if (!json?.data) {
+	const awarded = field(json, "data")
+
+	if (!awarded) {
 		return
 	}
 
+	const entries = Array.isArray(awarded) ? awarded : []
+
 	for (const { row, badgeId } of list) {
-		const entry = json.data.find((x: any) => x.badgeId === badgeId)
+		const entry = entries.find((x) => field(x, "badgeId") === badgeId)
 
 		row.classList.toggle("btr-notowned", !entry)
 		find(row, ".btr-unlock-date")?.remove()
 
 		if (entry) {
-			const awardedDate = new Date(entry.awardedDate)
+			const awardedDate = new Date(String(field(entry, "awardedDate")))
 			find(row, ".badge-data-container")?.append(
 				html` <span class="btr-unlock-date" title="${dateSince(awardedDate)}">
 					Unlocked ${dateFormat(awardedDate, `MMM D, YYYY, ${clockFormat()}`)}

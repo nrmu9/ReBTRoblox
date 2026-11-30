@@ -55,6 +55,7 @@ test("a GET turned away waits as long as asked, asks once more, and holds the si
 
 	assert.equal(res.status, 200)
 	assert.equal(calls.length, 2)
-	assert.ok(calls[1] - calls[0] >= 950, `asked again after ${calls[1] - calls[0]}ms`)
-	assert.ok(held["friends.roblox.com"] > calls[0], "the site was held")
+	const [first = 0, second = 0] = calls
+	assert.ok(second - first >= 950, `asked again after ${second - first}ms`)
+	assert.ok((held["friends.roblox.com"] ?? 0) > first, "the site was held")
 })

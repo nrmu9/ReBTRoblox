@@ -1,6 +1,7 @@
 import type { InjectedTable } from "@/pageWorld/functions"
 import { hijackXHR } from "@/pageWorld/hooks"
 import { pinFirst } from "@/features/profile/pinOrder"
+import { fields } from "@/pageWorld/types"
 
 // Your own lists only: Home's row, your friends page and your profile's row.
 const FRIEND_LIST = /^https:\/\/friends\.roblox\.com\/v1\/users\/(\d+)\/friends(?:\/find|\/online)?(?:\?|$)/i
@@ -25,17 +26,21 @@ export const pinnedFriendsFunctions = {
 		}
 
 		hooked = true
-		hijackXHR((request: any) => {
+		hijackXHR((request) => {
 			const listOf = FRIEND_LIST.exec(String(request.url))?.[1]
 
 			if (!listOf || Number(listOf) !== owner) {
 				return
 			}
 
-			request.onResponse.push((json: any) => {
+			request.onResponse.push((json) => {
+				const answer = fields(json)
+
 				for (const key of ["data", "PageItems"]) {
-					if (pinned.length && Array.isArray(json?.[key])) {
-						json[key] = pinFirst(json[key], pinned)
+					const list = answer?.[key]
+
+					if (answer && pinned.length && Array.isArray(list)) {
+						answer[key] = pinFirst(list, pinned)
 					}
 				}
 			})

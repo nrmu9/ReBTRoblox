@@ -14,7 +14,7 @@ export interface CsrfStore {
 const fromPage = (): string =>
 	(typeof document === "undefined"
 		? null
-		: document.querySelector<HTMLMetaElement>("meta[name='csrf-token']")?.dataset.token) ?? ""
+		: document.querySelector<HTMLMetaElement>("meta[name='csrf-token']")?.dataset["token"]) ?? ""
 
 export const csrfStore = (initial: () => string = fromPage): CsrfStore => {
 	let token: string | null = null

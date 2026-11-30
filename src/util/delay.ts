@@ -13,7 +13,7 @@ export const delay = (ms: number, signal?: AbortSignal | null): Promise<void> =>
 
 		const onAbort = () => {
 			clearTimeout(timer)
-			reject(signal!.reason)
+			reject(signal?.reason)
 		}
 
 		signal?.addEventListener("abort", onAbort, { once: true })

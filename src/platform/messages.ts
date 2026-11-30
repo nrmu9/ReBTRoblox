@@ -80,7 +80,7 @@ export interface BackgroundMessages {
 	checkPermissions: { data: Nothing; answer: boolean }
 	requestPermissions: { data: Nothing; answer: boolean }
 
-	getSharedData: { data: Nothing; answer: Record<string, unknown> }
+	getSharedData: { data: Nothing; answer: import("@/platform/sharedData").SharedValues }
 	setSetting: { data: { path: string; value: unknown; default: boolean }; answer: Nothing }
 
 	/** Answers the cached posts first if there are any, then the fresh ones. */
@@ -207,7 +207,8 @@ export type CashOption = RateOption
 
 export interface ServerLocation {
 	city: string
-	region: { name: string; code: string }
+	/** Missing for a few places outside the US. */
+	region?: { name: string; code: string }
 	country: { name: string; code: string }
 }
 

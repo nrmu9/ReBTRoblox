@@ -91,7 +91,7 @@ test("what was worn is only compared when the avatar changed and both looks know
 	assert.equal(wearingDiff(profile(), profile({ avatar: AVATAR_B, wearing: [2] })), null)
 
 	const [change] = profileChanges(profile(), profile({ avatar: AVATAR_B, wearing: [2] }))
-	assert.equal(change.items, undefined)
+	assert.equal(change?.items, undefined)
 })
 
 test("communities joined, left and ranked up", () => {

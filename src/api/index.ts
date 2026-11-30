@@ -50,8 +50,8 @@ type SpecOf<N extends EndpointName> = N extends `${infer G extends Group}.${infe
 		: never
 	: never
 
-export type ParamsOf<N extends EndpointName> = SpecOf<N> extends Endpoint<infer P, any> ? P : never
-export type ResultOf<N extends EndpointName> = SpecOf<N> extends Endpoint<any, infer T> ? T : never
+export type ParamsOf<N extends EndpointName> = SpecOf<N> extends Endpoint<infer P, unknown> ? P : never
+export type ResultOf<N extends EndpointName> = SpecOf<N> extends Endpoint<never, infer T> ? T : never
 
 /** Endpoints without params can be called with none. */
 type Caller<S> =

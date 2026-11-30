@@ -1,4 +1,5 @@
 import { onDomChanged, type DomListener } from "@/dom/util"
+import { field } from "@/api/check"
 import { defineFeature } from "@/runtime/define"
 import { html } from "@/dom/html"
 import { injectScript } from "@/platform/messaging"
@@ -50,11 +51,12 @@ class AssetDetailsPage {
 	constructor(assetId: number) {
 		this.assetId = assetId
 
-		RobloxApi.economy.getAssetDetails(assetId).then((json: any) => {
+		void RobloxApi.economy.getAssetDetails(assetId).then((json) => {
 			if (this.assetId !== assetId) {
 				return
 			}
-			this.assetTypeId = json.AssetTypeId
+			const type = field(json, "AssetTypeId")
+			this.assetTypeId = typeof type === "number" ? type : null
 
 			this.updateButtons()
 		})
@@ -161,8 +163,8 @@ export const createStoreFeature = defineFeature({
 					? event.target.closest<HTMLElement>(".btr-download-popover li")
 					: null
 
-			if (item && !item.dataset.btrAddedRipple) {
-				item.dataset.btrAddedRipple = "true"
+			if (item && !item.dataset["btrAddedRipple"]) {
+				item.dataset["btrAddedRipple"] = "true"
 				addRipple(item, true)
 			}
 		})

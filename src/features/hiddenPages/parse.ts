@@ -1,3 +1,4 @@
+import { field, isRecord } from "@/api/check"
 import { AssetType } from "@/engine/Constants"
 
 export interface Creator {
@@ -22,6 +23,12 @@ export interface HiddenItemInfo {
 }
 
 const text = (value: unknown): string => (typeof value === "string" ? value : "")
+
+/** The records in json.data. */
+const listOf = (json: unknown): Record<string, unknown>[] => {
+	const data = field(json, "data")
+	return Array.isArray(data) ? data.filter(isRecord) : []
+}
 const isId = (value: unknown): value is number => Number.isSafeInteger(value) && (value as number) > 0
 const time = (value: unknown): number | null => {
 	const parsed = typeof value === "string" ? Date.parse(value) : Number.NaN
@@ -43,55 +50,60 @@ const base = (): HiddenItemInfo => ({
 })
 
 export const parseAssetDetails = (json: unknown): HiddenItemInfo | null => {
-	const details = json as Record<string, any> | null
-
-	if (!details || !isId(details.AssetId)) {
+	if (!isRecord(json) || !isId(json["AssetId"])) {
 		return null
 	}
 
-	const creatorId = details.Creator?.CreatorTargetId ?? details.Creator?.Id
-	const price = details.PriceInRobux
+	const details = json
+	const creator = details["Creator"]
+	const creatorId = field(creator, "CreatorTargetId") ?? field(creator, "Id")
+	const price = details["PriceInRobux"]
+	const assetTypeId = details["AssetTypeId"]
 
 	return {
 		...base(),
-		name: text(details.Name),
-		description: text(details.Description),
-		assetTypeId: isId(details.AssetTypeId) ? details.AssetTypeId : null,
-		created: time(details.Created),
-		updated: time(details.Updated),
+		name: text(details["Name"]),
+		description: text(details["Description"]),
+		assetTypeId: isId(assetTypeId) ? assetTypeId : null,
+		created: time(details["Created"]),
+		updated: time(details["Updated"]),
 		price: typeof price === "number" && Number.isFinite(price) ? price : null,
-		forSale: details.IsForSale === true,
-		limited: details.IsLimitedUnique ? "Limited U" : details.IsLimited ? "Limited" : null,
+		forSale: details["IsForSale"] === true,
+		limited: details["IsLimitedUnique"] ? "Limited U" : details["IsLimited"] ? "Limited" : null,
 		creator: isId(creatorId)
 			? {
-					type: details.Creator.CreatorType === "Group" ? "Group" : "User",
+					type: field(creator, "CreatorType") === "Group" ? "Group" : "User",
 					id: creatorId,
-					name: text(details.Creator.Name),
-					hasVerifiedBadge: details.Creator.HasVerifiedBadge === true,
+					name: text(field(creator, "Name")),
+					hasVerifiedBadge: field(creator, "HasVerifiedBadge") === true,
 				}
 			: null,
 	}
 }
 
 export const parseDevelopAsset = (json: unknown): HiddenItemInfo | null => {
-	const asset = (json as { data?: any[] } | null)?.data?.[0]
+	const asset = listOf(json)[0]
 
-	if (!asset || !isId(asset.id)) {
+	if (!asset || !isId(asset["id"])) {
 		return null
 	}
 
+	const typeId = asset["typeId"]
+	const moderated = asset["isModerated"]
+	const creatorId = field(asset, "creator", "targetId")
+
 	return {
 		...base(),
-		name: text(asset.name),
-		description: text(asset.description),
-		assetTypeId: isId(asset.typeId) ? asset.typeId : null,
-		created: time(asset.created),
-		updated: time(asset.updated),
-		moderated: typeof asset.isModerated === "boolean" ? asset.isModerated : null,
-		creator: isId(asset.creator?.targetId)
+		name: text(asset["name"]),
+		description: text(asset["description"]),
+		assetTypeId: isId(typeId) ? typeId : null,
+		created: time(asset["created"]),
+		updated: time(asset["updated"]),
+		moderated: typeof moderated === "boolean" ? moderated : null,
+		creator: isId(creatorId)
 			? {
-					type: asset.creator.type === "Group" ? "Group" : "User",
-					id: asset.creator.targetId,
+					type: field(asset, "creator", "type") === "Group" ? "Group" : "User",
+					id: creatorId,
 					name: "",
 					hasVerifiedBadge: false,
 				}
@@ -143,17 +155,17 @@ export interface BannedUser {
 export const parseBannedUser = (json: unknown): BannedUser | null => {
 	const user = json as Record<string, unknown> | null
 
-	if (!user || !isId(user.id) || !text(user.name)) {
+	if (!user || !isId(user["id"]) || !text(user["name"])) {
 		return null
 	}
 
 	return {
-		id: user.id,
-		name: text(user.name),
-		displayName: text(user.displayName) || text(user.name),
-		description: text(user.description),
-		created: time(user.created),
-		isBanned: user.isBanned === true,
+		id: user["id"],
+		name: text(user["name"]),
+		displayName: text(user["displayName"]) || text(user["name"]),
+		description: text(user["description"]),
+		created: time(user["created"]),
+		isBanned: user["isBanned"] === true,
 	}
 }
 
@@ -166,46 +178,62 @@ export interface ProfileCard {
 	lines: string[]
 }
 
-const listOf = (json: unknown): any[] => {
-	const data = (json as { data?: unknown } | null)?.data
-	return Array.isArray(data) ? data : []
-}
-
 export const parseBadges = (json: unknown): ProfileCard[] =>
-	listOf(json)
-		.filter((badge) => isId(badge?.id) && text(badge?.name))
-		.map((badge) => ({ id: badge.id, name: badge.name, path: `/badges/${badge.id}`, lines: [] }))
+	listOf(json).flatMap((badge) => {
+		const id = badge["id"]
+		const name = text(badge["name"])
+		return isId(id) && name ? [{ id, name, path: `/badges/${id}`, lines: [] }] : []
+	})
 
 export const parseGroups = (json: unknown): ProfileCard[] =>
-	listOf(json)
-		.filter((entry) => isId(entry?.group?.id) && text(entry?.group?.name))
-		.map((entry) => ({
-			id: entry.group.id,
-			name: entry.group.name,
-			path: `/communities/${entry.group.id}`,
-			lines: [
-				...(typeof entry.group.memberCount === "number"
-					? [`${entry.group.memberCount.toLocaleString("en-US")} Members`]
-					: []),
-				...(text(entry.role?.name) ? [entry.role.name] : []),
-			],
-		}))
+	listOf(json).flatMap((entry) => {
+		const id = field(entry, "group", "id")
+		const name = text(field(entry, "group", "name"))
+		const members = field(entry, "group", "memberCount")
+		const role = text(field(entry, "role", "name"))
+
+		return isId(id) && name
+			? [
+					{
+						id,
+						name,
+						path: `/communities/${id}`,
+						lines: [
+							...(typeof members === "number"
+								? [`${members.toLocaleString("en-US")} Members`]
+								: []),
+							...(role ? [role] : []),
+						],
+					},
+				]
+			: []
+	})
 
 export const parseGames = (json: unknown): { card: ProfileCard; visits: number }[] =>
-	listOf(json)
-		.filter((game) => isId(game?.id) && isId(game?.rootPlace?.id) && text(game?.name))
-		.map((game) => {
-			const visits = typeof game.placeVisits === "number" ? game.placeVisits : 0
-			return {
+	listOf(json).flatMap((game) => {
+		const id = game["id"]
+		const placeId = field(game, "rootPlace", "id")
+		const name = text(game["name"])
+
+		if (!isId(id) || !isId(placeId) || !name) {
+			return []
+		}
+
+		const placeVisits = game["placeVisits"]
+		const visits = typeof placeVisits === "number" ? placeVisits : 0
+
+		return [
+			{
 				card: {
-					id: game.id,
-					name: game.name,
-					path: `/games/${game.rootPlace.id}`,
+					id,
+					name,
+					path: `/games/${placeId}`,
 					lines: [`${visits.toLocaleString("en-US")} ${visits === 1 ? "Visit" : "Visits"}`],
 				},
 				visits,
-			}
-		})
+			},
+		]
+	})
 
 const TYPE_NAMES: Record<number, string> = {
 	[AssetType.TShirt]: "T-Shirt",

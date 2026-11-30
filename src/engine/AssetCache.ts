@@ -1,28 +1,37 @@
 import { loadOptionalFeature } from "@/engine/loadFeature"
-import { assert, bufferToString, delay } from "@/util"
+import { assert, bufferToString, delay, must } from "@/util"
 import { dropFile, forgetAsset, lookUpAsset, readFile, storeFile } from "@/engine/AssetLookup"
 import { RobloxApi } from "@/api/RobloxApi"
-
-interface AssetRequest {
-	strict?: boolean
-	location?: string
-	id?: number
-	hash?: string
-	[key: string]: any
-}
+import { isRecord, num, str } from "@/api/check"
+import { fetchFile } from "@/api/files"
+import type { RBXInstance } from "@/engine/Parser/ModelParser"
 
 type AssetLoaderRequest = string | number | Record<string, unknown> | URLSearchParams
 
 type AssetLoaderCallback<T> = (value: T | null) => void
 
 /** Not any, so a callback in the third position can't satisfy the params slot. */
-interface AssetLoadParams {
-	format?: string
-	cache?: boolean
-	async?: boolean
-	browserAssetRequest?: boolean
-	onProgress?: (...args: any[]) => void
+export interface AssetLoadParams {
+	format?: string | undefined
+	cache?: boolean | undefined
+	async?: boolean | undefined
+	browserAssetRequest?: boolean | undefined
+	onProgress?: ((progress: number) => void) | false | null | undefined
 }
+
+export interface AssetRequest {
+	strict: boolean
+	request: AssetLoaderRequest
+	params: AssetLoadParams | null | undefined
+	cacheKey: string
+	urlParams?: string
+	location?: string | undefined
+	assetTypeId?: number | undefined
+	/** A plain id (and version) lookup, which can be forgotten and asked again. */
+	lookedUp?: { id: number; version: number }
+}
+
+type ResolvePromise = Promise<AssetRequest> & { assetRequest: AssetRequest }
 
 /** strict and params are both optional and sorted out at runtime, hence the overloads. */
 interface AssetLoader<T> {
@@ -43,7 +52,7 @@ const RETRY_DELAYS = [1500, 4000, 8000]
 /** Retries a dropped connection, 429 or 5xx twice. */
 const fetchWithRetry = async (url: string) => {
 	for (let attempt = 0; ; attempt++) {
-		const res = await fetch(url).catch((err: unknown) => {
+		const res = await fetchFile(url).catch((err: unknown) => {
 			if (attempt >= 2) {
 				throw err
 			}
@@ -59,11 +68,40 @@ const fetchWithRetry = async (url: string) => {
 	}
 }
 
-export const AssetCache = (() => {
-	const resolveCache: Record<string, any> = {}
-	const cdnCache: Record<string, any> = {}
+/** A loader's arguments: [strict], request, [params], [callback]. */
+const loaderArgs = <T>(args: unknown[]) => {
+	const strict = typeof args[0] === "boolean" ? args[0] : false
+	const [request, second, third] = typeof args[0] === "boolean" ? args.slice(1) : args
+	const takesParams = typeof second !== "function"
 
-	function resolveAssetUrlParams(request: any, strict = false) {
+	return {
+		strict,
+		request: request as AssetLoaderRequest,
+		params: takesParams ? (second as AssetLoadParams | null | undefined) : null,
+		cb: (takesParams ? third : second) as AssetLoaderCallback<T> | undefined,
+	}
+}
+
+const findSequence = (array: RBXInstance[]): RBXInstance | null => {
+	for (const inst of array) {
+		if (inst["ClassName"] === "KeyframeSequence" || inst["ClassName"] === "CurveAnimation") {
+			return inst
+		}
+
+		const sequence = findSequence(inst.Children)
+		if (sequence) {
+			return sequence
+		}
+	}
+
+	return null
+}
+
+export const AssetCache = (() => {
+	const resolveCache: Record<string, ResolvePromise> = {}
+	const cdnCache: Record<string, Promise<ArrayBuffer>> = {}
+
+	function resolveAssetUrlParams(request: string, strict = false) {
 		let url = request.trim()
 
 		if (url.startsWith("rbxassetid://")) {
@@ -108,31 +146,156 @@ export const AssetCache = (() => {
 		return urlParams
 	}
 
+	function resolveAsset(request: AssetLoaderRequest, params?: AssetLoadParams | null): ResolvePromise
+	function resolveAsset(
+		strict: boolean,
+		request: AssetLoaderRequest,
+		params?: AssetLoadParams | null,
+	): ResolvePromise
+	function resolveAsset(...args: unknown[]): ResolvePromise {
+		const strict = typeof args[0] === "boolean" ? args[0] : false
+		const [request, rawParams] = (typeof args[0] === "boolean" ? args.slice(1) : args) as [
+			AssetLoaderRequest,
+			AssetLoadParams | null | undefined,
+		]
+		const params = rawParams
+
+		let urlParams: URLSearchParams | undefined
+
+		if (!strict && Number.isSafeInteger(Number(request))) {
+			urlParams = new URLSearchParams({ id: String(request) })
+		} else if (!strict && request instanceof Object) {
+			urlParams = new URLSearchParams(request as Record<string, string>)
+		} else if (typeof request === "string") {
+			urlParams = resolveAssetUrlParams(request, strict)
+		}
+
+		assert(urlParams, `Invalid request ${String(request)}`)
+		let cacheKey = urlParams.toString()
+
+		if (params?.format) {
+			cacheKey += "@f:" + params.format
+		}
+		if (params?.browserAssetRequest) {
+			cacheKey += "@bar"
+		}
+
+		let resolvePromise = resolveCache[cacheKey]
+
+		if (!resolvePromise) {
+			const assetRequest: AssetRequest = {
+				strict,
+				request,
+				params,
+				cacheKey,
+				urlParams: urlParams.toString(),
+			}
+
+			const id = Number(urlParams.get("id"))
+			const version = Number(urlParams.get("version") ?? 0)
+			const plain =
+				Number.isSafeInteger(id) &&
+				Number.isSafeInteger(version) &&
+				// Firefox content scripts get a keys() iterator that can't be spread.
+				urlParams
+					.toString()
+					.split("&")
+					.every((pair) => /^(id|version)=/.test(pair)) &&
+				!params?.format &&
+				!params?.browserAssetRequest
+
+			if (plain) {
+				assetRequest.lookedUp = { id, version }
+			}
+
+			const lookup: Promise<unknown> = plain
+				? lookUpAsset(id, version || undefined)
+				: RobloxApi.assetdelivery.requestAssetV2(urlParams, {
+						...(params?.format ? { format: params.format } : {}),
+						...(params?.browserAssetRequest ? { browserAssetRequest: true } : {}),
+					})
+
+			const resolving = lookup.then((json: unknown) => {
+				const locations = isRecord(json) ? json["locations"] : null
+
+				if (!Array.isArray(locations) || !locations.length) {
+					throw new Error(`Unable to download asset "${JSON.stringify(assetRequest)}"`)
+				}
+
+				const first: unknown = locations[0]
+				assetRequest.location = isRecord(first) ? (str(first["location"]) ?? undefined) : undefined
+				assetRequest.assetTypeId = isRecord(json)
+					? (num(json["assetTypeId"]) ?? undefined)
+					: undefined
+
+				return assetRequest
+			})
+
+			const attached = Object.assign(resolving, { assetRequest })
+			resolvePromise = attached
+
+			if (params?.cache !== false) {
+				resolveCache[cacheKey] = attached
+
+				// Only successes are kept: a rate limited lookup comes back with no locations.
+				attached.catch(() => {
+					if (resolveCache[cacheKey] === attached) {
+						delete resolveCache[cacheKey]
+					}
+				})
+			}
+		}
+
+		return resolvePromise
+	}
+
+	function loadDirect(cdnUrl: string, params?: AssetLoadParams | null): Promise<ArrayBuffer> {
+		const known = cdnCache[cdnUrl]
+
+		if (known) {
+			return known
+		}
+
+		const cdnPromise = readFile(cdnUrl).then(
+			(kept) =>
+				kept ??
+				fetchWithRetry(cdnUrl)
+					.then((res) => {
+						if (!res.ok) {
+							throw new Error(`Failed to download asset '${cdnUrl}'`)
+						}
+
+						return res.arrayBuffer()
+					})
+					.then((buffer) => {
+						void storeFile(cdnUrl, buffer)
+						return buffer
+					}),
+		)
+
+		if (params?.cache !== false) {
+			cdnCache[cdnUrl] = cdnPromise
+
+			cdnPromise.catch(() => {
+				if (cdnCache[cdnUrl] === cdnPromise) {
+					delete cdnCache[cdnUrl]
+				}
+			})
+		}
+
+		return cdnPromise
+	}
+
 	/** Loaders resolve null on any failure, a dead asset or a parser that throws. */
 	function createMethod<T>(
-		constructor: (buffer: ArrayBuffer, request: AssetRequest) => T | Promise<T>,
-	): AssetLoader<Awaited<T>> {
-		const methodCache: Record<string, Promise<Awaited<T> | null>> = {}
+		constructor: (buffer: ArrayBuffer, request: AssetRequest) => T | PromiseLike<T>,
+	): AssetLoader<T> {
+		const methodCache: Record<string, Promise<T | null>> = {}
 
-		return ((
-			strict?: any,
-			request?: any,
-			params?: any,
-			cb?: (value: Awaited<T> | null) => void,
-		): Promise<Awaited<T> | null> => {
-			if (typeof strict !== "boolean") {
-				cb = params
-				params = request
-				request = strict
-				strict = false
-			}
+		return ((...args: unknown[]): Promise<T | null> => {
+			const { strict, request, params, cb } = loaderArgs<T>(args)
 
-			if (typeof params === "function") {
-				cb = params
-				params = null
-			}
-
-			let resolvePromise: Promise<AssetRequest> & { assetRequest?: AssetRequest }
+			let resolvePromise: ResolvePromise
 
 			if (
 				!strict &&
@@ -147,21 +310,19 @@ export const AssetCache = (() => {
 					location: request,
 				}
 
-				resolvePromise = Promise.resolve(assetRequest)
-				resolvePromise.assetRequest = assetRequest
+				resolvePromise = Object.assign(Promise.resolve(assetRequest), { assetRequest })
 			} else {
-				resolvePromise = AssetCache.resolveAsset(strict, request, params)
+				resolvePromise = resolveAsset(strict, request, params)
 			}
 
-			assert(resolvePromise.assetRequest, "resolveAsset did not attach its request")
 			const cacheKey = resolvePromise.assetRequest.cacheKey
 			let methodPromise = methodCache[cacheKey]
 
 			if (!methodPromise) {
-				const load = (assetRequest: AssetRequest) => {
+				const load = (assetRequest: AssetRequest): Promise<T> => {
 					assert(assetRequest.location, "resolved asset has no location")
 
-					return AssetCache.loadDirect(assetRequest.location, params).then((buffer: ArrayBuffer) =>
+					return loadDirect(assetRequest.location, params).then((buffer: ArrayBuffer) =>
 						constructor(buffer, assetRequest),
 					)
 				}
@@ -184,211 +345,80 @@ export const AssetCache = (() => {
 							forgetAsset(lookedUp.id, lookedUp.version || undefined)
 							delete resolveCache[assetRequest.cacheKey]
 
-							return AssetCache.resolveAsset(strict, request, params).then(load)
+							return resolveAsset(strict, request, params).then(load)
 						}),
 					)
 
 				// Most failures are a busy moment, so a few spaced tries come before giving up.
-				const retrying = (tries: number, resolving: Promise<AssetRequest>): Promise<Awaited<T>> =>
+				const retrying = (tries: number, resolving: Promise<AssetRequest>): Promise<T> =>
 					attempt(resolving).catch(async (err: unknown) => {
-						if (tries >= RETRY_DELAYS.length) {
+						const wait = RETRY_DELAYS[tries]
+
+						if (wait === undefined) {
 							throw err
 						}
 
-						await delay(RETRY_DELAYS[tries])
-						return retrying(tries + 1, AssetCache.resolveAsset(strict, request, params))
+						await delay(wait)
+						return retrying(tries + 1, resolveAsset(strict, request, params))
 					})
 
-				methodPromise = retrying(0, resolvePromise).catch((err: unknown) => {
+				const loading: Promise<T | null> = retrying(0, resolvePromise).catch((err: unknown) => {
 					console.error(err)
 
 					// Not cached: a failure is as likely a rate limit or dropped connection as a bad asset.
-					if (methodCache[cacheKey] === methodPromise) {
+					if (methodCache[cacheKey] === loading) {
 						delete methodCache[cacheKey]
 					}
 
 					return null
 				})
+				methodPromise = loading
 
 				if (params?.cache !== false) {
-					methodCache[cacheKey] = methodPromise
+					methodCache[cacheKey] = loading
 				}
 			}
 
 			if (typeof cb === "function") {
-				methodPromise.then(cb)
+				void methodPromise.then(cb)
 			}
 
 			return methodPromise
-		}) as AssetLoader<Awaited<T>>
+		}) as AssetLoader<T>
 	}
 
 	return {
-		resolveAsset: (strict?: any, request?: any, params?: any) => {
-			if (typeof strict !== "boolean") {
-				params = request
-				request = strict
-				strict = false
-			}
-
-			let urlParams: URLSearchParams | undefined
-
-			if (!strict && Number.isSafeInteger(+request)) {
-				urlParams = new URLSearchParams({ id: request })
-			} else if (!strict && request instanceof Object) {
-				urlParams = new URLSearchParams(request)
-			} else if (typeof request === "string") {
-				urlParams = resolveAssetUrlParams(request, strict)
-			}
-
-			assert(urlParams, `Invalid request ${request}`)
-			let cacheKey = urlParams.toString()
-
-			if (params?.format) {
-				cacheKey += "@f:" + params.format
-			}
-			if (params?.browserAssetRequest) {
-				cacheKey += "@bar"
-			}
-
-			let resolvePromise = resolveCache[cacheKey]
-
-			if (!resolvePromise) {
-				const assetRequest: AssetRequest = {
-					strict,
-					request,
-					params,
-					cacheKey,
-					urlParams: urlParams.toString(),
-				}
-
-				const id = Number(urlParams.get("id"))
-				const version = Number(urlParams.get("version") ?? 0)
-				const plain =
-					Number.isSafeInteger(id) &&
-					Number.isSafeInteger(version) &&
-					// Firefox content scripts get a keys() iterator that can't be spread.
-					urlParams
-						.toString()
-						.split("&")
-						.every((pair) => /^(id|version)=/.test(pair)) &&
-					!params?.format &&
-					!params?.browserAssetRequest
-
-				if (plain) {
-					assetRequest.lookedUp = { id, version }
-				}
-
-				const lookup = plain
-					? lookUpAsset(id, version || undefined)
-					: RobloxApi.assetdelivery.requestAssetV2(urlParams, {
-							format: params?.format,
-							browserAssetRequest: params?.browserAssetRequest,
-						})
-
-				resolvePromise = lookup.then((json: any) => {
-					if (!json?.locations?.length) {
-						throw new Error(`Unable to download asset "${JSON.stringify(assetRequest)}"`)
-					}
-
-					assetRequest.location = json.locations[0].location
-					assetRequest.assetTypeId = json.assetTypeId
-
-					return assetRequest
-				})
-
-				resolvePromise.assetRequest = assetRequest
-
-				if (params?.cache !== false) {
-					resolveCache[cacheKey] = resolvePromise
-
-					// Only successes are kept: a rate limited lookup comes back with no locations.
-					const cached = resolvePromise
-					cached.catch(() => {
-						if (resolveCache[cacheKey] === cached) {
-							delete resolveCache[cacheKey]
-						}
-					})
-				}
-			}
-
-			return resolvePromise
-		},
-		loadDirect: (cdnUrl: string, params: any) => {
-			if (cdnCache[cdnUrl]) {
-				return cdnCache[cdnUrl]
-			}
-
-			let cdnPromise = cdnCache[cdnUrl]
-
-			if (!cdnPromise) {
-				cdnPromise = readFile(cdnUrl).then(
-					(kept) =>
-						kept ??
-						fetchWithRetry(cdnUrl)
-							.then((res) => {
-								if (!res.ok) {
-									throw new Error(`Failed to download asset '${cdnUrl}'`)
-								}
-
-								return res.arrayBuffer()
-							})
-							.then((buffer) => {
-								void storeFile(cdnUrl, buffer)
-								return buffer
-							}),
-				)
-
-				if (params?.cache !== false) {
-					cdnCache[cdnUrl] = cdnPromise
-
-					const cached = cdnPromise
-					cached.catch(() => {
-						if (cdnCache[cdnUrl] === cached) {
-							delete cdnCache[cdnUrl]
-						}
-					})
-				}
-			}
-
-			return cdnPromise
-		},
+		resolveAsset,
+		loadDirect,
 
 		loadAnimation: createMethod(async (buffer: ArrayBuffer, assetRequest: AssetRequest) => {
 			const { RBXAnimationParser, RBXModelParser } = await loadOptionalFeature("parser")
 
-			const findSequence = (array: any[]): any => {
-				for (const inst of array) {
-					if (inst.ClassName === "KeyframeSequence" || inst.ClassName === "CurveAnimation") {
-						return inst
-					}
-
-					const sequence = findSequence(inst.Children)
-					if (sequence) {
-						return sequence
-					}
-				}
-
-				return null
-			}
-
 			if (assetRequest.params?.async) {
-				return RBXModelParser.parse(buffer, {
+				const state = RBXModelParser.parse(buffer, {
 					async: true,
-					onProgress: assetRequest.params?.onProgress,
-				}).promise!.then((parser: any) => RBXAnimationParser.parse(findSequence(parser.result)))
+					onProgress: assetRequest.params.onProgress || null,
+				})
+
+				return must(state.promise, "parser promise").then(() =>
+					RBXAnimationParser.parse(must(findSequence(state.result), "animation sequence")),
+				)
 			}
 
-			return RBXAnimationParser.parse(findSequence(RBXModelParser.parse(buffer).result))
+			return RBXAnimationParser.parse(
+				must(findSequence(RBXModelParser.parse(buffer).result), "animation sequence"),
+			)
 		}),
 		loadModel: createMethod(async (buffer: ArrayBuffer, assetRequest: AssetRequest) => {
 			const { RBXModelParser } = await loadOptionalFeature("parser")
 
 			if (assetRequest.params?.async) {
-				return RBXModelParser.parse(buffer, {
+				const state = RBXModelParser.parse(buffer, {
 					async: true,
-					onProgress: assetRequest.params?.onProgress,
-				}).promise!.then((parser: any) => parser.result)
+					onProgress: assetRequest.params.onProgress || null,
+				})
+
+				return must(state.promise, "parser promise").then(() => state.result)
 			}
 
 			return RBXModelParser.parse(buffer).result
@@ -447,5 +477,5 @@ export const AssetCache = (() => {
 
 // Dev only handle, so lookups can be tried from the bridge.
 if (__DEV__) {
-	;(globalThis as any).__btrAssetCache = AssetCache
+	Object.assign(globalThis, { __btrAssetCache: AssetCache })
 }

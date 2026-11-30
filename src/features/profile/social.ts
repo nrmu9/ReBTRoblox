@@ -115,7 +115,7 @@ export const isIdVerified = async (userId: number): Promise<boolean | null> => {
 	return typeof entry?.isVerified === "boolean" ? entry.isVerified : null
 }
 
-export const getHeadshots = async (
+export const getHeadshots = (
 	userIds: readonly number[],
 	size: "48x48" | "150x150",
 ): Promise<Map<number, string>> =>

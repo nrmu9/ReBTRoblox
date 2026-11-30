@@ -1,11 +1,11 @@
-import { assert, assertWarn, bufferToString } from "@/util"
+import { assert, assertWarn, bufferToString, must } from "@/util"
 import { ByteReader } from "@/engine/Parser/ByteReader"
 import { DracoBitstream } from "@/engine/Parser/DracoBitstream"
 
 export interface MeshBone {
 	name?: string
-	parent?: MeshBone
-	lodParent?: MeshBone
+	parent?: MeshBone | undefined
+	lodParent?: MeshBone | undefined
 	culling?: number
 	cframe?: number[]
 }
@@ -24,6 +24,18 @@ export interface Mesh {
 
 	/** Highest detail level, extracted lazily by the avatar when lods allow. */
 	firstLod?: Mesh
+}
+
+/** Skin indices are per subset; this turns them into indices into the mesh's bones. */
+const remapBones = (
+	skinIndices: Uint16Array,
+	boneIndices: number[],
+	vertsBegin: number,
+	vertsEnd: number,
+) => {
+	for (let i = vertsBegin * 4; i < vertsEnd * 4; i++) {
+		skinIndices[i] = boneIndices[skinIndices[i] ?? 0] ?? 0
+	}
 }
 
 export const RBXMeshParser = {
@@ -57,7 +69,7 @@ export const RBXMeshParser = {
 
 		const version = lines[0]
 		const faceCount = Number(lines[1])
-		const data = lines[2]
+		const data = lines[2] ?? ""
 
 		const vectors = data.replace(/\s+/g, "").slice(1, -1).split("][")
 		assert(vectors.length === faceCount * 9, "Length mismatch")
@@ -71,20 +83,20 @@ export const RBXMeshParser = {
 
 		for (let i = 0; i < vertexCount; i++) {
 			const n = i * 3
-			const vertex = vectors[n].split(",")
-			const normal = vectors[n + 1].split(",")
-			const uv = vectors[n + 2].split(",")
+			const vertex = must(vectors[n], "vertex").split(",")
+			const normal = must(vectors[n + 1], "normal").split(",")
+			const uv = must(vectors[n + 2], "uv").split(",")
 
-			vertices[n] = +vertex[0] * scaleMultiplier
-			vertices[n + 1] = +vertex[1] * scaleMultiplier
-			vertices[n + 2] = +vertex[2] * scaleMultiplier
+			vertices[n] = Number(vertex[0]) * scaleMultiplier
+			vertices[n + 1] = Number(vertex[1]) * scaleMultiplier
+			vertices[n + 2] = Number(vertex[2]) * scaleMultiplier
 
-			normals[n] = +normal[0]
-			normals[n + 1] = +normal[1]
-			normals[n + 2] = +normal[2]
+			normals[n] = Number(normal[0])
+			normals[n + 1] = Number(normal[1])
+			normals[n + 2] = Number(normal[2])
 
-			uvs[i * 2] = +uv[0]
-			uvs[i * 2 + 1] = +uv[1]
+			uvs[i * 2] = Number(uv[0])
+			uvs[i * 2 + 1] = Number(uv[1])
 			faces[i] = i
 		}
 
@@ -237,18 +249,18 @@ export const RBXMeshParser = {
 		}
 
 		if (boneCount > 0) {
-			mesh.skinIndices = new Uint16Array(vertexCount * 4)
-			mesh.skinWeights = new Float32Array(vertexCount * 4)
+			const skinIndices = (mesh.skinIndices = new Uint16Array(vertexCount * 4))
+			const skinWeights = (mesh.skinWeights = new Float32Array(vertexCount * 4))
 
 			for (let i = 0; i < vertexCount; i++) {
-				mesh.skinIndices![i * 4 + 0] = reader.UInt8()
-				mesh.skinIndices![i * 4 + 1] = reader.UInt8()
-				mesh.skinIndices![i * 4 + 2] = reader.UInt8()
-				mesh.skinIndices![i * 4 + 3] = reader.UInt8()
-				mesh.skinWeights![i * 4 + 0] = reader.UInt8() / 255
-				mesh.skinWeights![i * 4 + 1] = reader.UInt8() / 255
-				mesh.skinWeights![i * 4 + 2] = reader.UInt8() / 255
-				mesh.skinWeights![i * 4 + 3] = reader.UInt8() / 255
+				skinIndices[i * 4 + 0] = reader.UInt8()
+				skinIndices[i * 4 + 1] = reader.UInt8()
+				skinIndices[i * 4 + 2] = reader.UInt8()
+				skinIndices[i * 4 + 3] = reader.UInt8()
+				skinWeights[i * 4 + 0] = reader.UInt8() / 255
+				skinWeights[i * 4 + 1] = reader.UInt8() / 255
+				skinWeights[i * 4 + 2] = reader.UInt8() / 255
+				skinWeights[i * 4 + 3] = reader.UInt8() / 255
 			}
 		}
 
@@ -319,11 +331,8 @@ export const RBXMeshParser = {
 				}
 
 				const vertsEnd = vertsBegin + vertsLength
-				for (let i = vertsBegin; i < vertsEnd; i++) {
-					mesh.skinIndices![i * 4 + 0] = boneIndices[mesh.skinIndices![i * 4 + 0]]
-					mesh.skinIndices![i * 4 + 1] = boneIndices[mesh.skinIndices![i * 4 + 1]]
-					mesh.skinIndices![i * 4 + 2] = boneIndices[mesh.skinIndices![i * 4 + 2]]
-					mesh.skinIndices![i * 4 + 3] = boneIndices[mesh.skinIndices![i * 4 + 3]]
+				if (vertsEnd > vertsBegin) {
+					remapBones(must(mesh.skinIndices, "skinIndices"), boneIndices, vertsBegin, vertsEnd)
 				}
 			}
 		}
@@ -432,7 +441,7 @@ export const RBXMeshParser = {
 										))
 
 										for (let i = 1; i < uvs.length; i += 2) {
-											uvs[i] = 1 - uvs[i]
+											uvs[i] = 1 - (uvs[i] ?? 0)
 										}
 										break
 									case 3: // Tangents?
@@ -441,7 +450,7 @@ export const RBXMeshParser = {
 										))
 
 										for (let i = 0; i < tangents.length; i++) {
-											tangents[i] = tangents[i] / 127 - 1
+											tangents[i] = (tangents[i] ?? 0) / 127 - 1
 										}
 										break
 									case 4: // Colors
@@ -553,7 +562,7 @@ export const RBXMeshParser = {
 							chunk.Jump(nameTableSize)
 
 							const numSubsets = chunk.UInt32LE()
-							const boneIndices: any[] = []
+							const boneIndices: number[] = []
 
 							for (let i = 0; i < numSubsets; i++) {
 								chunk.UInt32LE() // facesBegin
@@ -566,13 +575,7 @@ export const RBXMeshParser = {
 									boneIndices[i] = chunk.UInt16LE()
 								}
 
-								const vertsEnd = vertsBegin + vertsLength
-								for (let i = vertsBegin; i < vertsEnd; i++) {
-									skinIndices[i * 4 + 0] = boneIndices[skinIndices[i * 4 + 0]]
-									skinIndices[i * 4 + 1] = boneIndices[skinIndices[i * 4 + 1]]
-									skinIndices[i * 4 + 2] = boneIndices[skinIndices[i * 4 + 2]]
-									skinIndices[i * 4 + 3] = boneIndices[skinIndices[i * 4 + 3]]
-								}
+								remapBones(skinIndices, boneIndices, vertsBegin, vertsBegin + vertsLength)
 							}
 
 							break

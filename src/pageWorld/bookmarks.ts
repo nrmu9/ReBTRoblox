@@ -3,6 +3,7 @@ import { hijackXHR } from "@/pageWorld/hooks"
 import { settings } from "@/pageWorld/state"
 import { addBookmarkRow, parseBookmarks, type GameStats } from "@/features/bookmarks/list"
 import { BATCH, chunks } from "@/api/batches"
+import { fields } from "@/pageWorld/types"
 
 const HOME_PATH = /^\/(?:[a-z]{2}(?:-[a-z]{2})?\/)?home\/?$/i
 
@@ -23,10 +24,13 @@ const readStats = (): Map<number, GameStats> => {
 const count = (value: unknown) =>
 	Number.isSafeInteger(value) && (value as number) >= 0 ? (value as number) : 0
 
-const getData = (url: string): Promise<any[]> =>
+const getData = (url: string): Promise<Record<string, unknown>[]> =>
 	fetch(url, { credentials: "include" })
-		.then((res) => (res.ok ? res.json() : null))
-		.then((json) => (Array.isArray(json?.data) ? json.data : []))
+		.then((res): Promise<unknown> | null => (res.ok ? res.json() : null))
+		.then((json) => {
+			const data = fields(json)?.["data"]
+			return Array.isArray(data) ? data.map((item) => fields(item) ?? {}) : []
+		})
 		.catch(() => [])
 
 const fetchStats = async (universeIds: number[]): Promise<Map<number, GameStats>> => {
@@ -38,17 +42,20 @@ const fetchStats = async (universeIds: number[]): Promise<Map<number, GameStats>
 			getData(`https://games.roblox.com/v1/games?universeIds=${ids}`),
 			getData(`https://games.roblox.com/v1/games/votes?universeIds=${ids}`),
 		])
-		const votesById = new Map(votes.map((vote) => [vote?.id, vote]))
+		const votesById = new Map(votes.map((vote) => [vote["id"], vote]))
 
 		for (const game of games) {
-			const vote = votesById.get(game?.id)
+			const id = game["id"]
+			const vote = votesById.get(id)
 
-			if (Number.isSafeInteger(game?.id)) {
-				stats.set(game.id, {
-					name: typeof game.name === "string" ? game.name : undefined,
-					playerCount: count(game.playing),
-					totalUpVotes: count(vote?.upVotes),
-					totalDownVotes: count(vote?.downVotes),
+			if (typeof id === "number" && Number.isSafeInteger(id)) {
+				const name = game["name"]
+
+				stats.set(id, {
+					...(typeof name === "string" ? { name } : {}),
+					playerCount: count(game["playing"]),
+					totalUpVotes: count(vote?.["upVotes"]),
+					totalDownVotes: count(vote?.["downVotes"]),
 				})
 			}
 		}
@@ -81,14 +88,14 @@ export const bookmarksFunctions = {
 			}
 		})
 
-		hijackXHR((request: any) => {
+		hijackXHR((request) => {
 			if (request.method !== "POST" || !OMNI_RECOMMENDATION.test(request.url)) {
 				return
 			}
 
 			// First, so the Home rows list and the row order see it as one of Roblox's rows.
-			request.onResponse.unshift((json: any) => {
-				if (settings.general?.bookmarks !== false && json?.pageType === "Home") {
+			request.onResponse.unshift((json) => {
+				if (settings.general?.bookmarks !== false && fields(json)?.["pageType"] === "Home") {
 					addBookmarkRow(json, parseBookmarks(settings.general?.bookmarkedGames), stats)
 				}
 			})

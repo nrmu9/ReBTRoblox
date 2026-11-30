@@ -6,6 +6,15 @@ export function assert(value: unknown, ...args: unknown[]): asserts value {
 	}
 }
 
+/** A value the code knows is there (an index in range, a key just set); throws if it isn't. */
+export const must = <T>(value: T | null | undefined, what = "value"): T => {
+	if (value === null || value === undefined) {
+		throw new Error(`${what} is missing`)
+	}
+
+	return value
+}
+
 export const assertWarn = <T>(value: T, ...args: unknown[]): T => {
 	if (!value) {
 		console.warn(...args)
@@ -76,14 +85,14 @@ export const formatFileName = (name: string, fallback: string): string => {
 	return cleaned.slice(0, 100)
 }
 
-export const onceFn = <T extends (...args: any[]) => any>(fn: T): T => {
+export const onceFn = <T extends (...args: never[]) => unknown>(fn: T): T => {
 	let called = false
-	let result: any
+	let result: unknown
 
-	return function (this: any, ...args: any[]) {
+	return function (this: unknown, ...args: Parameters<T>) {
 		if (!called) {
 			called = true
-			result = fn.apply(this, args)
+			result = Reflect.apply(fn, this, args)
 		}
 
 		return result
@@ -93,7 +102,7 @@ export const onceFn = <T extends (...args: any[]) => any>(fn: T): T => {
 export { delay } from "@/util/delay"
 
 /** @deprecated use a typed endpoint from `api` in "@/api" */
-export const getJson = <T = any>(url: string): Promise<T | null> =>
+export const getJson = <T = unknown>(url: string): Promise<T | null> =>
 	robloxRequest({ url }).then(
 		(json) => json as T,
 		() => null,

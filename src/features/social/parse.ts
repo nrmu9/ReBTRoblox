@@ -1,4 +1,4 @@
-import { isId, isRecord } from "@/platform/pageInput"
+import { field, isId, isRecord } from "@/api/check"
 
 // Reading Roblox's answers for the social and community features, kept apart from the page code.
 
@@ -115,15 +115,15 @@ export interface Membership {
 export const readMemberships = (json: unknown): Map<number, Membership> => {
 	const memberships = new Map<number, Membership>()
 
-	for (const entry of isRecord(json) && Array.isArray(json.data) ? json.data : []) {
-		const group = isRecord(entry) && isRecord(entry.group) ? entry.group : null
-		const role = isRecord(entry) && isRecord(entry.role) ? entry.role : null
+	for (const entry of isRecord(json) && Array.isArray(json["data"]) ? json["data"] : []) {
+		const group = isRecord(entry) && isRecord(entry["group"]) ? entry["group"] : null
+		const role = isRecord(entry) && isRecord(entry["role"]) ? entry["role"] : null
 
-		if (group && isId(group.id) && role) {
-			memberships.set(group.id, {
-				rank: Number(role.rank) || 0,
-				role: typeof role.name === "string" ? role.name : "",
-				primary: (entry as Record<string, unknown>).isPrimaryGroup === true,
+		if (group && isId(group["id"]) && role) {
+			memberships.set(group["id"], {
+				rank: Number(role["rank"]) || 0,
+				role: typeof role["name"] === "string" ? role["name"] : "",
+				primary: (entry as Record<string, unknown>)["isPrimaryGroup"] === true,
 			})
 		}
 	}
@@ -135,17 +135,21 @@ export const readMemberships = (json: unknown): Map<number, Membership> => {
 const INSIGHT_PLAYED_TOGETHER = 8
 
 export const mostPlayedTogether = (json: unknown, userId: number): number | null => {
-	const users = isRecord(json) && Array.isArray(json.userInsights) ? json.userInsights : []
+	const users = isRecord(json) && Array.isArray(json["userInsights"]) ? json["userInsights"] : []
 
 	for (const user of users) {
-		if (!isRecord(user) || Number(user.targetUser) !== userId || !Array.isArray(user.profileInsights)) {
+		if (
+			!isRecord(user) ||
+			Number(user["targetUser"]) !== userId ||
+			!Array.isArray(user["profileInsights"])
+		) {
 			continue
 		}
 
-		for (const insight of user.profileInsights) {
-			const together = isRecord(insight) && insight.insightCase === INSIGHT_PLAYED_TOGETHER
+		for (const insight of user["profileInsights"]) {
+			const together = isRecord(insight) && insight["insightCase"] === INSIGHT_PLAYED_TOGETHER
 			const universeId = together
-				? (insight.playedTogetherInsight as any)?.mostFrequentUniverseId
+				? field(insight, "playedTogetherInsight", "mostFrequentUniverseId")
 				: null
 
 			if (isId(Number(universeId))) {
@@ -158,21 +162,21 @@ export const mostPlayedTogether = (json: unknown, userId: number): number | null
 }
 
 export const readBlocked = (json: unknown): { ids: number[]; cursor: string } => {
-	const data = isRecord(json) && isRecord(json.data) ? json.data : null
-	const listed = Array.isArray(data?.blockedUsers)
-		? data.blockedUsers.map((user: unknown) => (isRecord(user) ? user.blockedUserId : null))
-		: Array.isArray(data?.blockedUserIds)
-			? data.blockedUserIds
+	const data = isRecord(json) && isRecord(json["data"]) ? json["data"] : null
+	const listed = Array.isArray(data?.["blockedUsers"])
+		? data["blockedUsers"].map((user: unknown) => (isRecord(user) ? user["blockedUserId"] : null))
+		: Array.isArray(data?.["blockedUserIds"])
+			? data["blockedUserIds"]
 			: []
 
 	return {
 		ids: [...new Set(listed.map(Number).filter(isId))],
-		cursor: typeof data?.cursor === "string" ? data.cursor : "",
+		cursor: typeof data?.["cursor"] === "string" ? data["cursor"] : "",
 	}
 }
 
-export const sumVisits = (games: ReadonlyArray<{ placeVisits?: unknown }>): number =>
-	games.reduce(
-		(total, game) => total + (Number.isSafeInteger(game.placeVisits) ? (game.placeVisits as number) : 0),
-		0,
-	)
+export const sumVisits = (games: readonly unknown[]): number =>
+	games.reduce<number>((total, game) => {
+		const visits = isRecord(game) ? game["placeVisits"] : null
+		return total + (Number.isSafeInteger(visits) ? (visits as number) : 0)
+	}, 0)

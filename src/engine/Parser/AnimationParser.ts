@@ -1,9 +1,64 @@
-import { assert, stringToBuffer } from "@/util"
+import { assert, must, stringToBuffer } from "@/util"
 import { ByteReader } from "@/engine/Parser/ByteReader"
 import type { CFrameTuple, QuatTuple } from "@/engine/types"
 import { RBXInstance } from "@/engine/Parser/ModelParser"
 
 // ValuesAndTimes: each array follows an unknown u32 (always 1) and its count.
+
+export interface PoseKeyframe {
+	time: number
+	pos: [number, number, number]
+	rot: QuatTuple
+	easingdir: number | undefined
+	easingstyle: number | undefined
+}
+
+export interface CurveKey {
+	time: number
+	interpolationMode: number
+	flags: number
+	value: number
+	left_tangent: number
+	right_tangent: number
+}
+
+// A type, not an interface, so it also reads as a Record of curves by axis.
+export type AxisCurves = {
+	x: CurveKey[]
+	y: CurveKey[]
+	z: CurveKey[]
+}
+
+export interface CurveKeyframes {
+	position?: AxisCurves
+	rotation?: AxisCurves
+	rotationOrder?: string | undefined
+}
+
+interface ClipBase {
+	priority: number
+	loop: boolean
+	length: number
+}
+
+/** A KeyframeSequence: poses by "Parent.Part", sorted by time. */
+export interface PoseClip extends ClipBase {
+	isCurveAnimation?: false
+	authoredHipHeight: number | null
+	keyframes: Record<string, PoseKeyframe[]>
+}
+
+/** A CurveAnimation: position and rotation curves by "Parent.Part". */
+export interface CurveClip extends ClipBase {
+	isCurveAnimation: true
+	keyframes: Record<string, CurveKeyframes>
+}
+
+export type AnimationClip = PoseClip | CurveClip
+
+const ROTATION_ORDERS = ["XYZ", "XZY", "YZX", "YXZ", "ZXY", "ZYX"]
+
+const numberOf = (value: unknown): number | undefined => (typeof value === "number" ? value : undefined)
 
 export const RBXAnimationParser = {
 	CFrameToQuat(cf: CFrameTuple): QuatTuple {
@@ -39,57 +94,64 @@ export const RBXAnimationParser = {
 		return [qx, qy, qz, qw]
 	},
 
-	parse(sequence: any) {
-		if (Array.isArray(sequence)) {
-			sequence = sequence[0]
-		}
+	/** A KeyframeSequence or CurveAnimation, or a model whose first instance is one. */
+	parse(input: unknown): AnimationClip {
+		const sequence = Array.isArray(input) ? input[0] : input
 		assert(sequence instanceof RBXInstance, "sequence is not an Instance")
 
-		const priority = sequence.Priority ?? 1000 // 1000 is Core, the lowest priority
-
-		const result: Record<string, any> = {
+		const priority = numberOf(sequence["Priority"]) ?? 1000 // 1000 is Core, the lowest priority
+		const base: ClipBase = {
 			priority: (priority === 1000 ? -1 : priority) + 1,
-			loop: !!sequence.Loop,
+			loop: !!sequence["Loop"],
 			length: 0,
-			keyframes: {},
 		}
 
 		if (sequence.ClassName === "KeyframeSequence") {
-			result.authoredHipHeight = sequence.AuthoredHipHeight ?? null
+			const result: PoseClip = {
+				...base,
+				keyframes: {},
+				authoredHipHeight: numberOf(sequence["AuthoredHipHeight"]) ?? null,
+			}
 
 			for (const keyframe of sequence.Children) {
 				if (keyframe.ClassName !== "Keyframe") {
 					continue
 				}
 
-				if (keyframe.Time > result.length) {
-					result.length = keyframe.Time
+				const time = numberOf(keyframe["Time"]) ?? 0
+
+				if (time > result.length) {
+					result.length = time
 				}
 
 				for (const rootPose of keyframe.Children) {
 					if (rootPose.ClassName === "Pose") {
-						this.parsePoses(result, rootPose, keyframe.Time)
+						this.parsePoses(result, rootPose, time)
 					}
 				}
 			}
 
-			for (const keyframes of Object.values(result.keyframes) as any[]) {
-				;(keyframes as any[]).sort((a, b) => a.time - b.time)
+			for (const keyframes of Object.values(result.keyframes)) {
+				keyframes.sort((a, b) => a.time - b.time)
 			}
-		} else if (sequence.ClassName === "CurveAnimation") {
-			result.isCurveAnimation = true
+
+			return result
+		}
+
+		if (sequence.ClassName === "CurveAnimation") {
+			const result: CurveClip = { ...base, keyframes: {}, isCurveAnimation: true }
 
 			for (const child of sequence.Children) {
 				this.parseCurves(result, child)
 			}
-		} else {
-			throw new TypeError(`Invalid instance of class '${sequence.ClassName}' passed to parseAnimation`)
+
+			return result
 		}
 
-		return result
+		throw new TypeError(`Invalid instance of class '${sequence.ClassName}' passed to parseAnimation`)
 	},
 
-	parseCurves(result: Record<string, any>, target: any) {
+	parseCurves(result: CurveClip, target: RBXInstance) {
 		for (const child of target.Children) {
 			if (child.ClassName === "Folder") {
 				this.parseCurves(result, child)
@@ -97,32 +159,33 @@ export const RBXAnimationParser = {
 				(child.ClassName === "Vector3Curve" && child.Name === "Position") ||
 				(child.ClassName === "EulerRotationCurve" && child.Name === "Rotation")
 			) {
-				const curveType = child.Name.toLowerCase()
+				const curveType = child.Name === "Position" ? "position" : "rotation"
 
-				const keyframeName = `${target.Parent.Name}.${target.Name}`
-				const keyframes: Record<string, any> = (result.keyframes[keyframeName] =
-					result.keyframes[keyframeName] ?? {})
+				const keyframeName = `${target.Parent?.Name}.${target.Name}`
+				const keyframes = (result.keyframes[keyframeName] ??= {})
+				const axes: AxisCurves = { x: [], y: [], z: [] }
 
 				if (curveType === "position") {
-					keyframes.position = { x: [], y: [], z: [] }
-				} else if (curveType === "rotation") {
-					keyframes.rotationOrder = ["XYZ", "XZY", "YZX", "YXZ", "ZXY", "ZYX"][
-						child.RotationOrder ?? 0
-					]
-					keyframes.rotation = { x: [], y: [], z: [] }
+					keyframes.position = axes
+				} else {
+					keyframes.rotationOrder = ROTATION_ORDERS[numberOf(child["RotationOrder"]) ?? 0]
+					keyframes.rotation = axes
 				}
 
 				for (const component of child.Children) {
-					if (component.ClassName !== "FloatCurve" || !component.ValuesAndTimes) {
+					const valuesAndTimes = component["ValuesAndTimes"]
+
+					if (component.ClassName !== "FloatCurve" || !valuesAndTimes) {
 						continue
 					}
 
-					const curves = keyframes[curveType][component.Name.toLowerCase()]
+					const axis = component.Name.toLowerCase()
+					const curves = axis === "x" || axis === "y" || axis === "z" ? axes[axis] : null
 					if (!curves) {
 						continue
 					}
 
-					const reader = new ByteReader(stringToBuffer(component.ValuesAndTimes))
+					const reader = new ByteReader(stringToBuffer(String(valuesAndTimes)))
 
 					reader.Jump(4)
 					const valueCount = reader.UInt32LE()
@@ -144,7 +207,7 @@ export const RBXAnimationParser = {
 					assert(timeCount === valueCount, "value and time count do not match")
 
 					for (let i = 0; i < timeCount; i++) {
-						const time = (curves[i].time = reader.UInt32LE() / 2400)
+						const time = (must(curves[i], "curve key").time = reader.UInt32LE() / 2400)
 
 						if (time > result.length) {
 							result.length = time
@@ -155,26 +218,22 @@ export const RBXAnimationParser = {
 		}
 	},
 
-	parsePoses(result: Record<string, any>, rootPose: any, time: number) {
+	parsePoses(result: PoseClip, rootPose: RBXInstance, time: number) {
 		for (const pose of rootPose.Children) {
 			if (pose.ClassName !== "Pose") {
 				continue
 			}
 
-			if (pose.Weight > 0) {
+			if ((numberOf(pose["Weight"]) ?? 0) > 0) {
 				const name = `${rootPose.Name}.${pose.Name}`
-				const cf = pose.CFrame as CFrameTuple
+				const cf: CFrameTuple = must(pose.CFrame, "Pose CFrame")
 
-				if (!result.keyframes[name]) {
-					result.keyframes[name] = []
-				}
-
-				result.keyframes[name].push({
-					time: time,
+				;(result.keyframes[name] ??= []).push({
+					time,
 					pos: [cf[0], cf[1], cf[2]],
 					rot: this.CFrameToQuat(cf),
-					easingdir: pose.EasingDirection,
-					easingstyle: pose.EasingStyle,
+					easingdir: numberOf(pose["EasingDirection"]),
+					easingstyle: numberOf(pose["EasingStyle"]),
 				})
 			}
 

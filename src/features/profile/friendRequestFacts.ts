@@ -1,4 +1,5 @@
 import { dateFormat } from "@/util/date"
+import { field } from "@/api/check"
 
 export interface FriendRequest {
 	userId: number
@@ -58,13 +59,13 @@ export const ORIGIN_CHOICES: ReadonlyArray<{
 	{ value: "unknown", label: "From somewhere unknown", origins: [null] },
 ]
 
-const asRecord = (value: unknown): Record<string, any> | null =>
+const asRecord = (value: unknown): Record<string, unknown> | null =>
 	typeof value === "object" && value !== null && !Array.isArray(value)
-		? (value as Record<string, any>)
+		? (value as Record<string, unknown>)
 		: null
 
 export const readRequests = (json: unknown): FriendRequest[] => {
-	const entries = asRecord(json)?.data
+	const entries = asRecord(json)?.["data"]
 
 	if (!Array.isArray(entries)) {
 		return []
@@ -74,22 +75,22 @@ export const readRequests = (json: unknown): FriendRequest[] => {
 
 	for (const value of entries) {
 		const entry = asRecord(value)
-		const request = asRecord(entry?.friendRequest)
-		const userId = Number(entry?.id ?? request?.senderId)
+		const request = asRecord(entry?.["friendRequest"])
+		const userId = Number(entry?.["id"] ?? request?.["senderId"])
 
 		if (!Number.isSafeInteger(userId) || userId <= 0) {
 			continue
 		}
 
-		const sentAt = Date.parse(request?.sentAt)
-		const origin = ORIGIN_NUMBERS[String(request?.originSourceType)] ?? null
+		const sentAt = Date.parse(String(request?.["sentAt"]))
+		const origin = ORIGIN_NUMBERS[String(request?.["originSourceType"])] ?? null
 
 		requests.push({
 			userId,
 			sentAt: Number.isFinite(sentAt) ? sentAt : null,
 			origin,
-			fromExperience: Number(request?.sourceUniverseId) > 0,
-			mutuals: Array.isArray(entry?.mutualFriendsList) ? entry.mutualFriendsList.length : 0,
+			fromExperience: Number(request?.["sourceUniverseId"]) > 0,
+			mutuals: Array.isArray(entry?.["mutualFriendsList"]) ? entry["mutualFriendsList"].length : 0,
 		})
 	}
 
@@ -130,11 +131,11 @@ const INSIGHT_ACCOUNT_CREATED = 6
 
 export const readJoinDates = (json: unknown): Map<number, number> => {
 	const joined = new Map<number, number>()
-	const users = asRecord(json)?.userInsights
+	const users = asRecord(json)?.["userInsights"]
 
 	for (const user of Array.isArray(users) ? users : []) {
-		const userId = Number(asRecord(user)?.targetUser)
-		const insights = asRecord(user)?.profileInsights
+		const userId = Number(asRecord(user)?.["targetUser"])
+		const insights = asRecord(user)?.["profileInsights"]
 
 		if (!Number.isSafeInteger(userId) || userId <= 0 || !Array.isArray(insights)) {
 			continue
@@ -143,8 +144,10 @@ export const readJoinDates = (json: unknown): Map<number, number> => {
 		for (const insight of insights) {
 			const entry = asRecord(insight)
 
-			if (entry?.insightCase === INSIGHT_ACCOUNT_CREATED) {
-				const seconds = Number(entry.accountCreationDateInsight?.accountCreatedDateTime?.seconds)
+			if (entry?.["insightCase"] === INSIGHT_ACCOUNT_CREATED) {
+				const seconds = Number(
+					field(entry["accountCreationDateInsight"], "accountCreatedDateTime", "seconds"),
+				)
 
 				if (Number.isFinite(seconds) && seconds > 0) {
 					joined.set(userId, seconds * 1000)

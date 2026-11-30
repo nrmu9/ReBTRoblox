@@ -1,8 +1,10 @@
+import { isRecord } from "@/api/check"
 import { storage } from "@/platform/extensionStorage"
 import type { Responder } from "@/platform/messages"
 import { IS_BACKGROUND_PAGE } from "@/platform/env"
 import { contentScript } from "@/platform/messaging"
 import { SETTINGS } from "@/platform/settings"
+import { must } from "@/util"
 
 // IndexedDB, as extension storage caps out at a few megabytes in Chrome.
 
@@ -93,7 +95,7 @@ export const openDb = (): Promise<IDBDatabase> =>
 
 			if (ev.oldVersion < 2) {
 				// Who else was in a server, for playing together.
-				req.transaction!.objectStore("presence").createIndex("game", "gameId")
+				must(req.transaction, "upgrade").objectStore("presence").createIndex("game", "gameId")
 			}
 		}
 
@@ -302,37 +304,52 @@ const EVENT_KINDS = new Set<string>([
 
 const isTime = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value)
 
-const cleanPresence = (record: any): PresenceRecord | null => {
+const isInteger = (value: unknown): value is number =>
+	typeof value === "number" && Number.isSafeInteger(value)
+
+const cleanPresence = (json: unknown): PresenceRecord | null => {
+	const record = isRecord(json) ? json : {}
+	const { userId, type, from, to, placeId, subplaceId, location, gameId } = record
+
 	if (
-		!Number.isSafeInteger(record?.userId) ||
-		![0, 1, 2, 3].includes(record.type) ||
-		!isTime(record.from) ||
-		!isTime(record.to) ||
-		record.to < record.from
+		!isInteger(userId) ||
+		!(type === 0 || type === 1 || type === 2 || type === 3) ||
+		!isTime(from) ||
+		!isTime(to) ||
+		to < from
 	) {
 		return null
 	}
 
 	return {
-		userId: record.userId,
-		type: record.type,
-		from: record.from,
-		to: record.to,
-		...(record.exact === true ? { exact: true } : {}),
-		...(typeof record.location === "string" ? { location: record.location } : {}),
-		...(Number.isSafeInteger(record.placeId) ? { placeId: record.placeId } : {}),
-		...(Number.isSafeInteger(record.subplaceId) ? { subplaceId: record.subplaceId } : {}),
-		...(typeof record.gameId === "string" ? { gameId: record.gameId } : {}),
+		userId,
+		type,
+		from,
+		to,
+		...(record["exact"] === true ? { exact: true } : {}),
+		...(typeof location === "string" ? { location } : {}),
+		...(isInteger(placeId) ? { placeId } : {}),
+		...(isInteger(subplaceId) ? { subplaceId } : {}),
+		...(typeof gameId === "string" ? { gameId } : {}),
 	}
 }
 
-const cleanEvent = (record: any): ActivityEvent | null => {
-	if (!Number.isSafeInteger(record?.userId) || !isTime(record.at) || !EVENT_KINDS.has(record.kind)) {
+const cleanEvent = (json: unknown): ActivityEvent | null => {
+	const record = isRecord(json) ? json : {}
+	const kind = record["kind"]
+
+	if (
+		!isInteger(record["userId"]) ||
+		!isTime(record["at"]) ||
+		typeof kind !== "string" ||
+		!EVENT_KINDS.has(kind)
+	) {
 		return null
 	}
 
+	// Checked as far as the log reads it; the rest is kept as exported.
 	const { id: _id, ...event } = record
-	return event
+	return event as unknown as ActivityEvent
 }
 
 const eventKey = (event: ActivityEvent) =>
@@ -376,7 +393,7 @@ const overlaps = (sorted: PresenceRecord[], record: PresenceRecord) => {
 	// The first one starting at or after the record ends.
 	while (low < high) {
 		const mid = (low + high) >> 1
-		if (sorted[mid].from < record.to) {
+		if (must(sorted[mid], "record").from < record.to) {
 			low = mid + 1
 		} else {
 			high = mid
@@ -384,9 +401,10 @@ const overlaps = (sorted: PresenceRecord[], record: PresenceRecord) => {
 	}
 
 	const before = sorted[low - 1]
+	const after = sorted[low]
 	return (
 		(!!before && before.to > record.from) ||
-		(!!sorted[low] && sorted[low].from === record.from && sorted[low].to === record.to)
+		(!!after && after.from === record.from && after.to === record.to)
 	)
 }
 

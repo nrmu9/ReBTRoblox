@@ -6,7 +6,7 @@ import { backgroundScript, injectScript } from "@/platform/messaging"
 import { SETTINGS } from "@/platform/settings"
 import { delay, getJson } from "@/util"
 import type { RobloxPresence } from "@/api/helpers"
-import { isId } from "@/platform/pageInput"
+import { field, isId, listOf } from "@/api/check"
 import { button } from "@/ui/button"
 import { dialog } from "@/ui/dialog"
 import { stateLayer } from "@/ui/stateLayer"
@@ -24,10 +24,13 @@ interface GameChoice {
 	icon: string | null
 }
 
+/** In a server we can join. */
+type JoinablePresence = RobloxPresence & { placeId: number; gameId: string }
+
 const joinable = (
 	presence: RobloxPresence | null | undefined,
 	game: GameChoice | null,
-): presence is RobloxPresence =>
+): presence is JoinablePresence =>
 	!!presence &&
 	presence.userPresenceType === 2 &&
 	!!presence.gameId &&
@@ -53,13 +56,13 @@ const waitForGame = async (userId: number, game: GameChoice | null, signal: Abor
 	return null
 }
 
-const join = (userId: number, presence: RobloxPresence) => {
+const join = (userId: number, presence: JoinablePresence) => {
 	backgroundScript.send("instantJoinReserve", userId)
 
 	if (SETTINGS.get("profile.instantJoinDeeplink")) {
-		location.href = `roblox://experiences/start?placeId=${presence.placeId}&gameInstanceId=${encodeURIComponent(presence.gameId!)}`
+		location.href = `roblox://experiences/start?placeId=${presence.placeId}&gameInstanceId=${encodeURIComponent(presence.gameId)}`
 	} else {
-		injectScript.call("gamedetailsJoinServer", presence.placeId!, presence.gameId!)
+		injectScript.call("gamedetailsJoinServer", presence.placeId, presence.gameId)
 	}
 }
 
@@ -69,17 +72,20 @@ const searchGames = async (query: string, session: string): Promise<GameChoice[]
 	)
 	const games: GameChoice[] = []
 
-	for (const group of json?.searchResults ?? []) {
-		if (group?.contentGroupType !== "Game") {
+	for (const group of listOf(json, "searchResults", (entry) => entry) ?? []) {
+		if (field(group, "contentGroupType") !== "Game") {
 			continue
 		}
 
-		for (const game of group.contents ?? []) {
-			if (Number.isSafeInteger(game?.universeId) && Number.isSafeInteger(game?.rootPlaceId)) {
+		for (const game of listOf(group, "contents", (entry) => entry) ?? []) {
+			const universeId = field(game, "universeId")
+			const rootPlaceId = field(game, "rootPlaceId")
+
+			if (Number.isSafeInteger(universeId) && Number.isSafeInteger(rootPlaceId)) {
 				games.push({
-					universeId: game.universeId,
-					rootPlaceId: game.rootPlaceId,
-					name: String(game.name ?? ""),
+					universeId: universeId as number,
+					rootPlaceId: rootPlaceId as number,
+					name: String(field(game, "name") ?? ""),
 					icon: null,
 				})
 			}
@@ -268,7 +274,7 @@ export const initInstantJoin = (userId: number, signal: AbortSignal): void => {
 		shown = { state, game }
 
 		for (const button of buttons) {
-			button.dataset.state = state
+			button.dataset["state"] = state
 			button.title =
 				state === "waiting"
 					? `Waiting for them to join ${game ? game.name : "a game"}. Click to stop`

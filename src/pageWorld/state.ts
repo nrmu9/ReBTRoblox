@@ -1,64 +1,75 @@
+import type { CashOption, PageSettings } from "@/platform/messages"
+import type { SettingValues } from "@/platform/settings/types"
+
 // Hooks run before settings arrive; the cached copy keeps disabled features unhooked.
 const SETTINGS_CACHE_KEY = "ReBTRoblox:pageSettings"
 
-const readCachedSettings = () => {
+/** The content script's setting values; a group or value can be missing in an old cached copy. */
+export type PageWorldSettings = { [G in keyof SettingValues]?: Partial<SettingValues[G]> }
+
+const readCachedSettings = (): PageWorldSettings | null => {
 	try {
 		const json = localStorage.getItem(SETTINGS_CACHE_KEY)
-		return json ? JSON.parse(json) : null
+		return json ? (JSON.parse(json) as PageWorldSettings) : null
 	} catch {
 		return null
 	}
 }
 
-export const writeCachedSettings = (value: any) => {
+export const writeCachedSettings = (value: PageSettings) => {
 	try {
 		localStorage.setItem(SETTINGS_CACHE_KEY, JSON.stringify(value))
 	} catch {}
 }
 
-export let pageSettings: any = readCachedSettings() ?? {}
+export let pageSettings: PageWorldSettings = readCachedSettings() ?? {}
+
+/** One value by group and name, as unknown: for names that come as strings. */
+export const settingValue = (group: string, key: string): unknown =>
+	(pageSettings as PageSettings | undefined)?.[group]?.[key]
 
 // css/early.css hides the sections these pages replace before first paint.
-const EARLY_PAGES: Array<[name: string, path: RegExp, group: string]> = [
+const EARLY_PAGES: Array<[name: string, path: RegExp, group: keyof SettingValues]> = [
 	["profile", /^(?:\/[a-z]{2}(?:-[a-z]{2,3})?)?\/users\/\d+\/profile/i, "profile"],
 ]
 
 export const markEarlyPages = () => {
 	const pages = EARLY_PAGES.filter(
-		([, path, group]) => path.test(location.pathname) && pageSettings?.[group]?.enabled !== false,
+		([, path, group]) => path.test(location.pathname) && settingValue(group, "enabled") !== false,
 	).map(([name]) => name)
 
 	if (pages.length) {
-		document.documentElement.dataset.btrEarly = pages.join(" ")
+		document.documentElement.dataset["btrEarly"] = pages.join(" ")
 	} else {
-		delete document.documentElement.dataset.btrEarly
+		delete document.documentElement.dataset["btrEarly"]
 	}
 }
 
 export let IS_DEV_MODE = false
-export let selectedRobuxToCashOption: any = null
+export let selectedRobuxToCashOption: CashOption | null = null
 
-export const setPageSettings = (value: any) => {
-	pageSettings = value
+/** Sent by the content script as its setting values. */
+export const setPageSettings = (value: PageSettings) => {
+	pageSettings = value as PageWorldSettings
 }
 
 export const setDevMode = (value: boolean) => {
 	IS_DEV_MODE = value
 }
 
-export const setSelectedRobuxToCashOption = (value: any) => {
+export const setSelectedRobuxToCashOption = (value: CashOption | null) => {
 	selectedRobuxToCashOption = value
 }
 
 // A proxy, so readers see pageSettings after init replaces it.
-export const settings = new Proxy({} as any, {
-	get: (_t, key) => pageSettings?.[key],
+export const settings = new Proxy({} as PageWorldSettings, {
+	get: (_t, key) => (pageSettings as Record<PropertyKey, unknown> | undefined)?.[key],
 })
 
 const formatNumber = (num: number | string) => String(num).replace(/(\d\d*?)(?=(?:\d{3})+(?:\.|$))/gy, "$1,") // Intl.NumberFormat().format(num)
 
 export const RobuxToCash = {
-	selectedRobuxToCashOption: selectedRobuxToCashOption,
+	selectedRobuxToCashOption: null as CashOption | null,
 
 	getSelectedOption() {
 		return this.selectedRobuxToCashOption
@@ -67,8 +78,13 @@ export const RobuxToCash = {
 		const option = this.getSelectedOption()
 		return !!option && option.name !== "none" && option.cash > 0
 	},
+	/** Only when isEnabled(). */
 	convert(robux: number) {
 		const option = this.getSelectedOption()
+
+		if (!option) {
+			throw new TypeError("no robux to cash option")
+		}
 
 		const cash = Math.round((robux * option.cash) / option.robux + 0.4999) / 100
 		const cashString = formatNumber(cash.toFixed(option.currency.numFractions))

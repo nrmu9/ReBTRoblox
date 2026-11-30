@@ -1,3 +1,5 @@
+import { fetchFile } from "@/api/files"
+import { findAll } from "@/dom/query"
 /** Read from Roblox's minified scripts, so only suggestions. */
 export interface ExperimentHint {
 	used: boolean
@@ -48,11 +50,14 @@ const enumMembers = (text: string, name: string): string[] => {
 
 	const body = text.slice(head.index, head.index + 4000)
 	// The first member hangs off the parenthesis, (h=Name||{}).a="a", the rest off h.
-	const member = new RegExp(String.raw`(?:${escape(head[1])}|\))\.[\w$]+=("(?:[^"\\]|\\.)*"|-?\d+)`, "g")
+	const member = new RegExp(
+		String.raw`(?:${escape(head[1] ?? "")}|\))\.[\w$]+=("(?:[^"\\]|\\.)*"|-?\d+)`,
+		"g",
+	)
 	const values: string[] = []
 
 	for (let match = member.exec(body); match; match = member.exec(body)) {
-		const value = toJson(match[1])
+		const value = toJson(match[1] ?? "")
 
 		if (value) {
 			values.push(value)
@@ -78,14 +83,14 @@ const loadSources = async () => {
 	// The timing log stops at 250 entries, which Roblox pages pass, so script tags count too.
 	const urls = [
 		...performance.getEntriesByType("resource").map((entry) => entry.name),
-		...[...document.querySelectorAll<HTMLScriptElement>("script[src]")].map((script) => script.src),
+		...findAll<HTMLScriptElement>(document, "script[src]").map((script) => script.src),
 	].filter((url) => /\.js(?:\?|$)/.test(url) && /\.rbxcdn\.com\//.test(url))
 
 	for (const url of urls) {
 		if (!scripts.has(url)) {
 			scripts.set(
 				url,
-				fetch(url).then(
+				fetchFile(url).then(
 					(res) => (res.ok ? res.text() : ""),
 					() => "",
 				),
@@ -133,7 +138,7 @@ export const discoverExperimentHints = async (keys: string[]): Promise<Record<st
 				const fallback = AFTER_ENUM.exec(after)
 
 				if (fallback) {
-					for (const member of enumMembers(text, fallback[1])) {
+					for (const member of enumMembers(text, fallback[1] ?? "")) {
 						values.add(member)
 					}
 				}

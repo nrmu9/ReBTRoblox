@@ -5,6 +5,8 @@ import { createPager } from "@/ui/legacyPager"
 import { RobloxApi } from "@/api/RobloxApi"
 import { thumbnails } from "@/api/cache"
 import { req, find } from "@/dom/query"
+import { isId, isRecord, readPage, str } from "@/api/check"
+import type { Thumbnail } from "@/api/endpoints/thumbnails"
 
 const PAGE_SIZE = 8
 const BLANK = "data:image/gif;base64,R0lGODlhAQABAIAAAP///wAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw=="
@@ -16,20 +18,31 @@ const THUMB_CLASSES: Record<string, string> = {
 	Pending: "icon-pending",
 }
 
+interface PlayerBadge {
+	id: number
+	name: string
+	thumb?: Thumbnail
+	thumbUrl?: string
+	gettingThumb?: boolean
+}
+
+const readBadge = (item: unknown): PlayerBadge | null =>
+	isRecord(item) && isId(item["id"]) ? { id: item["id"], name: str(item["name"]) ?? "" } : null
+
 /** Their player badges, newest first, a page at a time. */
 export const initPlayerBadges = ({ root, userId }: Layout): void => {
 	const section = req(root, ".btr-profile-playerbadges")
 	const list = req(section, ".btr-card-list")
 	const pager = createPager(true, undefined)
 
-	const playerBadges: any[] = []
+	const playerBadges: PlayerBadge[] = []
 
 	let currentPage = 1
 	let isLoading = false
 	let hasMorePages = true
-	let nextPageCursor: any
+	let nextPageCursor = ""
 
-	const openPage = async (page: number) => {
+	const openPage = (page: number) => {
 		const pageStart = (page - 1) * PAGE_SIZE
 		const badges = playerBadges.slice(pageStart, pageStart + PAGE_SIZE)
 
@@ -95,13 +108,17 @@ export const initPlayerBadges = ({ root, userId }: Layout): void => {
 				.then((found) => {
 					for (const thumb of found) {
 						const badge = badges.find((x) => x.id === thumb.targetId)
+						if (!badge) {
+							continue
+						}
+
 						badge.thumb = thumb
 
 						const img = find<HTMLImageElement>(list, `img[data-badgeId="${badge.id}"]`)
 						if (img) {
-							const thumbClass = THUMB_CLASSES[badge.thumb.state] || ""
+							const thumbClass = THUMB_CLASSES[thumb.state] || ""
 
-							img.src = badge.thumb.imageUrl || BLANK
+							img.src = thumb.imageUrl || BLANK
 							if (thumbClass) {
 								img.classList.add(thumbClass)
 							}
@@ -121,17 +138,22 @@ export const initPlayerBadges = ({ root, userId }: Layout): void => {
 
 		const lastIndex = page * PAGE_SIZE
 		while (playerBadges.length < lastIndex && hasMorePages) {
-			const badges = await RobloxApi.badges.getBadges(userId, "Desc", 100, nextPageCursor || "")
+			const json = await RobloxApi.badges.getBadges(userId, "Desc", 100, nextPageCursor)
+			const badges = readPage(json, readBadge)
 
-			nextPageCursor = badges.nextPageCursor
+			if (!badges) {
+				throw new TypeError("Could not read the badges page")
+			}
+
+			nextPageCursor = badges.next
 			hasMorePages = !!nextPageCursor
 
-			playerBadges.push(...badges.data)
+			playerBadges.push(...badges.items)
 		}
 
 		page = Math.max(1, Math.min(Math.ceil(playerBadges.length / PAGE_SIZE), page))
 
-		await openPage(page)
+		openPage(page)
 		isLoading = false
 	}
 

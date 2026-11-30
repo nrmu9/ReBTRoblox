@@ -86,9 +86,9 @@ export const errorMessage = (data: unknown): string | null => {
 		}
 	}
 
-	const first = Array.isArray(data.errors) ? data.errors[0] : null
+	const first = Array.isArray(data["errors"]) ? data["errors"][0] : null
 	if (isRecord(first)) {
-		const message = first.userFacingMessage ?? first.message
+		const message = first["userFacingMessage"] ?? first["message"]
 		if (typeof message === "string" && message) {
 			return message
 		}
@@ -104,8 +104,8 @@ export const parseTransferId = (value: unknown): string | null =>
 
 const needsParent = (data: unknown) =>
 	isRecord(data) &&
-	Array.isArray(data.ampRecourseActions) &&
-	data.ampRecourseActions.includes("ParentConsentRecourse")
+	Array.isArray(data["ampRecourseActions"]) &&
+	data["ampRecourseActions"].includes("ParentConsentRecourse")
 
 /** The only function that sends Robux. */
 export const sendRobuxTransfer = async (
@@ -123,7 +123,7 @@ export const sendRobuxTransfer = async (
 
 	const started = await post("initiate", { transferOrigin: TRANSFER_ORIGIN, recipientId })
 	// Sent back as Roblox gave it, RXT- prefix and all, as its apps do.
-	const given = isRecord(started.data) ? String(started.data.transferRequestId ?? "") : ""
+	const given = isRecord(started.data) ? String(started.data["transferRequestId"] ?? "") : ""
 	const transferId = parseTransferId(given)
 
 	if (!ok(started) || !transferId) {
@@ -176,7 +176,7 @@ export const fetchPost = (fetchImpl: typeof fetch, csrfToken: () => string): Pos
 	const client = createClient({
 		fetch: () => fetchImpl,
 		csrf: csrfStore(csrfToken),
-		blocked: async () => false,
+		blocked: () => Promise.resolve(false),
 	})
 
 	return (step, params) => {
@@ -210,7 +210,7 @@ export const parseLimits = (json: unknown): TransferLimits | null => {
 		perTransfer: perTransferLimit as number,
 		daily: dailyLimit as number,
 		monthly: monthlyLimit as number,
-		parentBound: json.isParentBound === true,
+		parentBound: json["isParentBound"] === true,
 	}
 }
 
@@ -224,17 +224,21 @@ export const sentAmounts = (transactions: readonly unknown[], userId: number, no
 	const byTransfer = new Map<string, { robux: number; at: number }>()
 
 	for (const transaction of transactions) {
-		if (!isRecord(transaction) || !isRecord(transaction.details) || !isRecord(transaction.currency)) {
+		if (
+			!isRecord(transaction) ||
+			!isRecord(transaction["details"]) ||
+			!isRecord(transaction["currency"])
+		) {
 			continue
 		}
 
 		const { details } = transaction
-		const amount = Number(transaction.currency.amount)
-		const at = Date.parse(String(transaction.created))
-		const role = details.transferRole
+		const amount = Number(transaction["currency"]["amount"])
+		const at = Date.parse(String(transaction["created"]))
+		const role = details["transferRole"]
 
 		if (
-			String(details.senderTargetId) !== String(userId) ||
+			String(details["senderTargetId"]) !== String(userId) ||
 			!Number.isFinite(amount) ||
 			!Number.isFinite(at)
 		) {
@@ -245,7 +249,7 @@ export const sentAmounts = (transactions: readonly unknown[], userId: number, no
 			continue
 		}
 
-		const key = String(details.transferRequestId ?? transaction.idHash ?? `${at}:${amount}`)
+		const key = String(details["transferRequestId"] ?? transaction["idHash"] ?? `${at}:${amount}`)
 		const entry = byTransfer.get(key) ?? { robux: 0, at }
 
 		if (role === "Sender" && amount < 0) {

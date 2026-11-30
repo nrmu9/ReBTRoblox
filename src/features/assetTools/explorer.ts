@@ -8,11 +8,13 @@ import { AssetType } from "@/engine/Constants"
 import { RobloxApi } from "@/api/RobloxApi"
 import { on } from "@/dom/events"
 import { req } from "@/dom/query"
+import { must } from "@/util"
+import { readBundleDetails } from "@/features/assetTools/bundle"
 
-export const initExplorer = async (assetId: any, assetTypeId: any, isBundle?: any) => {
+export const initExplorer = async (assetId: number, assetTypeId: number | null, isBundle?: boolean) => {
 	if (
 		!SETTINGS.get("itemdetails.explorerButton") ||
-		(!isBundle && InvalidExplorableAssetTypeIds.includes(assetTypeId))
+		(!isBundle && assetTypeId !== null && InvalidExplorableAssetTypeIds.includes(assetTypeId))
 	) {
 		return
 	}
@@ -33,7 +35,7 @@ export const initExplorer = async (assetId: any, assetTypeId: any, isBundle?: an
 		</div>
 	</div>`
 
-	loadOptionalFeature("explorer").then((mod: any) => {
+	void loadOptionalFeature("explorer").then((mod) => {
 		const explorer = new mod.Explorer()
 		let explorerInitialized = false
 
@@ -59,13 +61,13 @@ export const initExplorer = async (assetId: any, assetTypeId: any, isBundle?: an
 
 				if (isBundle) {
 					let first = true
-					RobloxApi.catalog.getBundleDetails(assetId).then(async (details: any) => {
-						for (const item of details.items) {
+					void RobloxApi.catalog.getBundleDetails(assetId).then((json) => {
+						for (const item of must(readBundleDetails(json), "bundle details").items) {
 							if (item.type === "Asset") {
 								AssetCache.loadModel(
 									item.id,
 									{ async: true, onProgress: first && updateLoadingText },
-									(model: any) => explorer.addModel(item.name, model),
+									(model) => explorer.addModel(item.name, model),
 								)
 								first = false
 							}
@@ -75,21 +77,21 @@ export const initExplorer = async (assetId: any, assetTypeId: any, isBundle?: an
 					AssetCache.loadModel(
 						assetId,
 						{ async: true, onProgress: updateLoadingText, format: "avatar_meshpart_head" },
-						(model: any) => {
-							AssetCache.loadModel(assetId, { async: true }, (model: any) =>
+						(model) => {
+							AssetCache.loadModel(assetId, { async: true }, (model) =>
 								explorer.addModel("SpecialMesh", model),
 							)
 							explorer.addModel("MeshPart", model)
 						},
 					)
-				} else if (AccessoryAssetTypeIds.includes(assetTypeId)) {
+				} else if (assetTypeId !== null && AccessoryAssetTypeIds.includes(assetTypeId)) {
 					AssetCache.loadModel(
 						assetId,
 						{ async: true, onProgress: updateLoadingText, format: "avatar_meshpart_accessory" },
-						(model: any) => {
+						(model) => {
 							if (assetTypeId <= AssetType.WaistAccessory) {
 								// is not layered clothing
-								AssetCache.loadModel(assetId, { async: true }, (model: any) =>
+								AssetCache.loadModel(assetId, { async: true }, (model) =>
 									explorer.addModel("SpecialMesh", model),
 								)
 							}
@@ -97,11 +99,8 @@ export const initExplorer = async (assetId: any, assetTypeId: any, isBundle?: an
 						},
 					)
 				} else {
-					AssetCache.loadModel(
-						assetId,
-						{ async: true, onProgress: updateLoadingText },
-						(model: any) =>
-							explorer.addModel("Default", model, { open: assetTypeId !== AssetType.Place }),
+					AssetCache.loadModel(assetId, { async: true, onProgress: updateLoadingText }, (model) =>
+						explorer.addModel("Default", model, { open: assetTypeId !== AssetType.Place }),
 					)
 				}
 			}
@@ -115,10 +114,12 @@ export const initExplorer = async (assetId: any, assetTypeId: any, isBundle?: an
 		})
 
 		on(document.body, "mousedown", (ev) => {
+			const target = ev.target as Node | null
+
 			if (
 				popover.classList.contains("visible") &&
-				!btnCont.contains(ev.target as Node) &&
-				!explorer.getRootElement().contains(ev.target)
+				!btnCont.contains(target) &&
+				!explorer.getRootElement().contains(target)
 			) {
 				popover.classList.remove("visible")
 				explorer.setActive(false)

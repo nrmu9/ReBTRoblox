@@ -1,6 +1,6 @@
 import { html } from "@/dom/html"
 import { trapScroll } from "@/dom/util"
-import { assert } from "@/util"
+import { assert, must } from "@/util"
 import { addNavigationEditor } from "@/features/settingsPanel/navigation"
 import { setupRobuxToCash } from "@/features/settingsPanel/robuxToCash"
 import { SETTINGS } from "@/platform/settings"
@@ -8,7 +8,6 @@ import { setupStoredActivity } from "@/features/settingsPanel/activity"
 import { setupBackup } from "@/features/settingsPanel/backup"
 import { setupErrorLog } from "@/features/settingsPanel/errors"
 import { showCurrentNotes } from "@/features/whatsNew/whatsNew"
-import type { ExperimentHint } from "@/features/settingsPanel/experimentHints"
 import {
 	getSavedExperiments,
 	loadExperimentHints,
@@ -25,7 +24,7 @@ import { addUnlistedSettings } from "@/features/settingsPanel/unlisted"
 import { setupSearch } from "@/features/settingsPanel/search"
 import { setupReloadPrompt } from "@/features/settingsPanel/reload"
 import { upgradeSelects } from "@/features/settingsPanel/select"
-import type { SettingsModalState } from "@/features/settingsPanel/state"
+import type { OpenSettingsModal, SettingsModalState } from "@/features/settingsPanel/state"
 import { onEscape, trapFocus } from "@/ui/layers"
 import { on } from "@/dom/events"
 import { findAll, req } from "@/dom/query"
@@ -37,9 +36,9 @@ let openLayer: AbortController | null = null
 export const SettingsPanel: SettingsModalState = {
 	enabled: false,
 
-	toggle(force: boolean) {
+	toggle(force?: boolean) {
 		assert(this.enabled, "not enabled")
-		this.init()
+		const settingsDiv = this.init()
 
 		// Tracked, not derived from the parent: the node stays attached while it closes.
 		const visible = typeof force === "boolean" ? force : !this.visible
@@ -52,56 +51,49 @@ export const SettingsPanel: SettingsModalState = {
 			// On the shared stack, so a dialog over the panel takes Escape first.
 			openLayer = new AbortController()
 			onEscape(() => this.toggle(false), openLayer.signal)
-			trapFocus(this.settingsDiv, openLayer.signal)
+			trapFocus(settingsDiv, openLayer.signal)
 
 			void waitFor("body").then((body) => {
 				if (!body || !this.visible) {
 					return
 				}
 
-				body.appendChild(this.settingsDiv)
+				body.appendChild(settingsDiv)
 
 				// Every style is read before any class is set, or each read restyles the panel.
 				if (!this.iconsChecked) {
 					this.iconsChecked = true
-					const icons: HTMLElement[] = Array.prototype.slice.call(
-						(this.settingsDiv as HTMLElement).querySelectorAll(".icon"),
-					)
+					const icons = findAll(settingsDiv, ".icon")
 					const missing = icons.map((icon) => getComputedStyle(icon).maskImage === "none")
-					icons.forEach((icon, i) => icon.classList.toggle("btr-icon-missing", missing[i]))
+					icons.forEach((icon, i) => icon.classList.toggle("btr-icon-missing", !!missing[i]))
 				}
 
 				// The open class lands a frame after the mount, or the starting state never paints.
 				requestAnimationFrame(() => {
 					if (this.visible) {
-						this.settingsDiv.classList.add("btr-settings-open")
+						settingsDiv.classList.add("btr-settings-open")
 					}
 				})
 			})
 
 			if (location.hostname === "create.roblox.com") {
-				this.settingsDiv.classList.add("btr-dark-theme")
+				settingsDiv.classList.add("btr-dark-theme")
 			} else {
 				const copyThemeFromElement = (target: Element) => {
-					this.settingsDiv.classList.toggle(
-						"btr-light-theme",
-						target.classList.contains("light-theme"),
-					)
-					this.settingsDiv.classList.toggle(
-						"btr-dark-theme",
-						target.classList.contains("dark-theme"),
-					)
+					settingsDiv.classList.toggle("btr-light-theme", target.classList.contains("light-theme"))
+					settingsDiv.classList.toggle("btr-dark-theme", target.classList.contains("dark-theme"))
 				}
 
 				void waitFor(
 					".light-theme:not(.btr-settings-modal), .dark-theme:not(.btr-settings-modal)",
 				).then((target) => {
-					if (!target || this.themeObserver || !this.settingsDiv.parentNode) {
+					if (!target || this.themeObserver || !settingsDiv.parentNode) {
 						return
 					}
 
-					this.themeObserver = new MutationObserver(() => copyThemeFromElement(target))
-					this.themeObserver.observe(target, { attributeFilter: ["class"], attributes: true })
+					const observer = new MutationObserver(() => copyThemeFromElement(target))
+					this.themeObserver = observer
+					observer.observe(target, { attributeFilter: ["class"], attributes: true })
 					copyThemeFromElement(target)
 				})
 			}
@@ -118,15 +110,15 @@ export const SettingsPanel: SettingsModalState = {
 			sessionStorage.removeItem("btr-settings-open")
 
 			// transitionend alone would strand the node if the animation never runs.
-			this.settingsDiv.classList.remove("btr-settings-open")
+			settingsDiv.classList.remove("btr-settings-open")
 
 			const unmount = () => {
 				if (!this.visible) {
-					this.settingsDiv.remove()
+					settingsDiv.remove()
 				}
 			}
 
-			this.settingsDiv.addEventListener("transitionend", unmount, { once: true })
+			settingsDiv.addEventListener("transitionend", unmount, { once: true })
 			setTimeout(unmount, 320)
 
 			if (this.themeObserver) {
@@ -140,7 +132,7 @@ export const SettingsPanel: SettingsModalState = {
 		assert(this.enabled, "not enabled")
 
 		// "main" is what older sessions stored for the front page.
-		if (name === "main" || !this.contentDivs?.[name]) {
+		if (name === "main" || !this.contentDivs[name]) {
 			name = "general"
 		}
 
@@ -150,19 +142,22 @@ export const SettingsPanel: SettingsModalState = {
 
 		this.clearSearch?.()
 
-		for (const [pageName, page] of Object.entries(this.contentDivs) as [string, HTMLElement][]) {
-			page.classList.toggle("selected", pageName === name)
+		for (const [pageName, page] of Object.entries(this.contentDivs)) {
+			page?.classList.toggle("selected", pageName === name)
 		}
 
-		for (const tab of findAll(this.settingsDiv, ".btr-settings-tab")) {
-			const selected = tab.dataset.page === name
+		const settingsDiv = must(this.settingsDiv, "settings panel")
+
+		for (const tab of findAll(settingsDiv, ".btr-settings-tab")) {
+			const selected = tab.dataset["page"] === name
 			tab.classList.toggle("selected", selected)
 			tab.setAttribute("aria-selected", String(selected))
 			tab.tabIndex = selected ? 0 : -1
 		}
 
-		req(this.settingsDiv, ".btr-settings-title").textContent = this.contentDivs[name].dataset.label
-		req(this.settingsDiv, ".btr-settings-body").scrollTop = 0
+		req(settingsDiv, ".btr-settings-title").textContent =
+			must(this.contentDivs[name], "page").dataset["label"] ?? null
+		req(settingsDiv, ".btr-settings-body").scrollTop = 0
 
 		this.currentContent = name
 		sessionStorage.setItem("btr-settings-open", name)
@@ -177,13 +172,14 @@ export const SettingsPanel: SettingsModalState = {
 	init() {
 		assert(this.enabled, "not enabled")
 		if (this.settingsDiv) {
-			return
+			return this.settingsDiv
 		}
 
-		this.settingsDiv = settingsShell()
-		trapScroll(this.settingsDiv, { covers: true })
+		const settingsDiv = settingsShell()
+		const open: OpenSettingsModal = Object.assign(this, { settingsDiv })
+		trapScroll(settingsDiv, { covers: true })
 
-		const body: HTMLElement = req(this.settingsDiv, ".btr-settings-body")
+		const body: HTMLElement = req(settingsDiv, ".btr-settings-body")
 
 		if (SETTINGS.loadError) {
 			body.prepend(
@@ -191,8 +187,8 @@ export const SettingsPanel: SettingsModalState = {
 			)
 		}
 
-		on(this.settingsDiv, "click", (ev: MouseEvent) => {
-			if (ev.target === this.settingsDiv) {
+		on(settingsDiv, "click", (ev: MouseEvent) => {
+			if (ev.target === settingsDiv) {
 				this.toggle(false)
 			}
 		})
@@ -200,31 +196,34 @@ export const SettingsPanel: SettingsModalState = {
 		const rows = createRows()
 		const plan = planPanel()
 
-		const tabs = buildPages(this, plan, rows)
-		followTabKeys(this, tabs)
+		const tabs = buildPages(open, plan, rows)
+		followTabKeys(open, tabs)
 
-		addNavigationEditor(this)
-		addHomeRows(this)
-		addHomeSections(this, rows)
-		setupRobuxToCash(this)
+		addNavigationEditor(open)
+		addHomeRows(open)
+		addHomeSections(open, rows)
+		setupRobuxToCash(open)
 
-		confirmClick(req<HTMLButtonElement>(this.settingsDiv, "#btr-reset-settings"), () =>
+		confirmClick(req<HTMLButtonElement>(settingsDiv, "#btr-reset-settings"), () =>
 			SETTINGS.resetToDefault(),
 		)
 
-		setupStoredActivity(this)
-		setupBackup(this)
-		setupErrorLog(this)
-		on(req(this.settingsDiv, ".btr-settings-brand-version"), "click", () => showCurrentNotes())
-		addUnlistedSettings(this, plan, rows)
-		bindResetButtons(this)
-		setupSearch(this)
-		setupReloadPrompt(this)
-		upgradeSelects(this)
-		setupExperimentToolbar(this)
+		setupStoredActivity(open)
+		setupBackup(open)
+		setupErrorLog(open)
+		on(req(settingsDiv, ".btr-settings-brand-version"), "click", () => showCurrentNotes())
+		addUnlistedSettings(open, plan, rows)
+		bindResetButtons(open)
+		setupSearch(open)
+		setupReloadPrompt(open)
+		upgradeSelects(open)
+		setupExperimentToolbar(open)
 
 		this.robloxExperimentsChanged()
+		return settingsDiv
 	},
+
+	contentDivs: {},
 
 	experiments: {},
 
@@ -232,7 +231,7 @@ export const SettingsPanel: SettingsModalState = {
 		return getSavedExperiments()
 	},
 
-	experimentHints: null as Record<string, ExperimentHint> | null,
+	experimentHints: null,
 	loadingHints: false,
 
 	loadExperimentHints() {

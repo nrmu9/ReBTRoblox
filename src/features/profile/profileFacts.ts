@@ -42,6 +42,10 @@ const fill = (list: Element, slots: readonly FactSlot[], make: (fact: ProfileFac
 		void slot.then((fact) => {
 			const place = places[index]
 
+			if (!place) {
+				return
+			}
+
 			if (fact && place.isConnected) {
 				const node = make(fact)
 				node.classList.toggle("content-muted", !!fact.muted)

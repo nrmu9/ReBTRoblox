@@ -4,6 +4,7 @@ import { html } from "@/dom/html"
 import { SETTINGS } from "@/platform/settings"
 import { req } from "@/dom/query"
 import { on } from "@/dom/events"
+import { must } from "@/util"
 
 // Rows are tagged by inject/serverCards.ts; layout is all CSS, leaving Roblox's markup.
 
@@ -41,7 +42,7 @@ const markList = (list: Element, grid: boolean) => {
 
 	// By index: Firefox content scripts can't iterate page DOM lists.
 	for (let index = 0; index < list.children.length; index++) {
-		const child = list.children[index]!
+		const child = must(list.children[index], "row")
 		beforeRows &&= !child.matches(ROW)
 		child.classList.toggle("btr-private-head", beforeRows)
 	}
@@ -60,7 +61,7 @@ const pinButton = (row: HTMLElement) => {
 		ev.stopPropagation()
 
 		// Read at the click: React may hand the row to another server.
-		const id = row.dataset.btrPrivateServerId
+		const id = row.dataset["btrPrivateServerId"]
 
 		if (id) {
 			togglePin(id)
@@ -71,7 +72,7 @@ const pinButton = (row: HTMLElement) => {
 }
 
 const showPin = (row: HTMLElement, pins: Set<string>) => {
-	const pinned = pins.has(row.dataset.btrPrivateServerId ?? "")
+	const pinned = pins.has(row.dataset["btrPrivateServerId"] ?? "")
 	row.classList.toggle("btr-private-pinned", pinned)
 
 	const button = row.querySelector<HTMLButtonElement>(".btr-private-pin")

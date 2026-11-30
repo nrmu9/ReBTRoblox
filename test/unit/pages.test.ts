@@ -48,7 +48,7 @@ test("every page with stylesheets says where the manifest puts them", () => {
 
 test("the manifest covers exactly the addresses the routing sends to each page", () => {
 	for (const sample of SAMPLES) {
-		const [path] = sample.split("?")
+		const [path = ""] = sample.split("?")
 		const routed = routeOf(path)
 
 		for (const [name, page] of Object.entries(pages)) {

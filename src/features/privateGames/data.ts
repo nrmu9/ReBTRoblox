@@ -2,6 +2,7 @@ import { api, orNull } from "@/api"
 import { games, places, thumbnails, users, type ThumbType } from "@/api/cache"
 import { getJson } from "@/util"
 import { RobloxApi } from "@/api/RobloxApi"
+import { field } from "@/api/check"
 
 export interface PlaceInfo {
 	placeId: number
@@ -114,59 +115,61 @@ export const creatorFromPlace = async (place: PlaceInfo): Promise<Creator | null
 	}
 }
 
+/** The entry of a list whose key holds this value. */
+const findBy = (list: unknown, key: string, value: unknown): unknown =>
+	Array.isArray(list) ? list.find((entry) => field(entry, key) === value) : undefined
+
+const asList = (value: unknown): unknown[] => (Array.isArray(value) ? value : [])
+
 export const getPlayability = async (universeId: number): Promise<Playability | null> => {
-	const json: any = await getJson(
+	const json = await getJson(
 		`https://games.roblox.com/v1/games/multiget-playability-status?universeIds=${universeId}`,
 	)
-	const entry = Array.isArray(json) ? json.find((x: any) => x?.universeId === universeId) : null
+	const entry = findBy(json, "universeId", universeId)
 
 	return entry
 		? {
-				status: str(entry.playabilityStatus),
-				isPlayable: entry.isPlayable === true,
-				displayText: str(entry.unplayableDisplayText),
+				status: str(field(entry, "playabilityStatus")),
+				isPlayable: field(entry, "isPlayable") === true,
+				displayText: str(field(entry, "unplayableDisplayText")),
 			}
 		: null
 }
 
 export const getVotes = async (universeId: number): Promise<{ up: number; down: number } | null> => {
-	const json: any = await getJson(`https://games.roblox.com/v1/games/votes?universeIds=${universeId}`)
-	const entry = json?.data?.find((x: any) => x?.id === universeId)
+	const json = await getJson(`https://games.roblox.com/v1/games/votes?universeIds=${universeId}`)
+	const entry = findBy(field(json, "data"), "id", universeId)
 
-	return entry ? { up: num(entry.upVotes) ?? 0, down: num(entry.downVotes) ?? 0 } : null
+	return entry ? { up: num(field(entry, "upVotes")) ?? 0, down: num(field(entry, "downVotes")) ?? 0 } : null
 }
 
 export const getMaturity = async (universeId: number): Promise<Maturity | null> => {
-	const json: any = await orNull(api.games.ageRecommendation({ universeId }))
-	const details = json?.ageRecommendationDetails
-	const summary = details?.summary?.ageRecommendation
-	const label = str(summary?.displayNameWithHeaderShort)
+	const json = await orNull(api.games.ageRecommendation({ universeId }))
+	const details = field(json, "ageRecommendationDetails")
+	const summary = field(details, "summary", "ageRecommendation")
+	const label = str(field(summary, "displayNameWithHeaderShort"))
 
-	if (!label || summary?.contentMaturity === "unrated") {
+	if (!label || field(summary, "contentMaturity") === "unrated") {
 		return null
 	}
 
-	const descriptors: string[] = Array.isArray(details.descriptorUsages)
-		? details.descriptorUsages
-				.filter((usage: any) => usage?.contains !== false)
-				.map((usage: any) => str(usage?.descriptor?.displayName))
-				.filter((name: string | null): name is string => !!name)
-		: []
+	const descriptors = asList(field(details, "descriptorUsages"))
+		.filter((usage) => field(usage, "contains") !== false)
+		.map((usage) => str(field(usage, "descriptor", "displayName")))
+		.filter((name): name is string => !!name)
 
 	return { label, descriptors }
 }
 
 export const getThumbnails = async (universeId: number, count: number): Promise<string[]> => {
-	const json: any = await RobloxApi.thumbnails.getGameThumbnails
+	const json = await RobloxApi.thumbnails.getGameThumbnails
 		.batch(universeId, "768x432", count, true)
-		.catch(() => null)
-	const entry = json?.data?.find((x: any) => x?.universeId === universeId)
+		?.catch(() => null)
+	const entry = findBy(field(json, "data"), "universeId", universeId)
 
-	return Array.isArray(entry?.thumbnails)
-		? entry.thumbnails
-				.map((thumb: any) => str(thumb?.imageUrl))
-				.filter((url: string | null): url is string => !!url)
-		: []
+	return asList(field(entry, "thumbnails"))
+		.map((thumb) => str(field(thumb, "imageUrl")))
+		.filter((url): url is string => !!url)
 }
 
 export interface Badge {
@@ -179,22 +182,27 @@ export interface Badge {
 }
 
 export const getBadges = async (universeId: number): Promise<Badge[]> => {
-	const json: any = await getJson(
+	const json = await getJson(
 		`https://badges.roblox.com/v1/universes/${universeId}/badges?limit=100&sortOrder=Asc`,
 	)
 
-	return Array.isArray(json?.data)
-		? json.data
-				.filter((badge: any) => num(badge?.id) && badge.enabled !== false)
-				.map((badge: any) => ({
-					id: badge.id,
-					name: str(badge.displayName) ?? str(badge.name) ?? "",
-					description: str(badge.displayDescription) ?? str(badge.description) ?? "",
-					winRate: num(badge.statistics?.winRatePercentage) ?? 0,
-					wonYesterday: num(badge.statistics?.pastDayAwardedCount) ?? 0,
-					wonEver: num(badge.statistics?.awardedCount) ?? 0,
-				}))
-		: []
+	return asList(field(json, "data")).flatMap((badge): Badge[] => {
+		const id = num(field(badge, "id"))
+
+		return id && field(badge, "enabled") !== false
+			? [
+					{
+						id,
+						name: str(field(badge, "displayName")) ?? str(field(badge, "name")) ?? "",
+						description:
+							str(field(badge, "displayDescription")) ?? str(field(badge, "description")) ?? "",
+						winRate: num(field(badge, "statistics", "winRatePercentage")) ?? 0,
+						wonYesterday: num(field(badge, "statistics", "pastDayAwardedCount")) ?? 0,
+						wonEver: num(field(badge, "statistics", "awardedCount")) ?? 0,
+					},
+				]
+			: []
+	})
 }
 
 export const getIcons = (type: ThumbType, ids: number[]): Promise<Map<number, string>> =>

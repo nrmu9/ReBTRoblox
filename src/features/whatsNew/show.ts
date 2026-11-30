@@ -22,7 +22,9 @@ const showReleases = (releases: Release[], onDismiss?: () => void): void => {
 	card?.remove()
 	card = null
 
-	if (!releases.length) {
+	const first = releases[0]
+
+	if (!first) {
 		return
 	}
 
@@ -37,7 +39,7 @@ const showReleases = (releases: Release[], onDismiss?: () => void): void => {
 		return
 	}
 
-	const newest = releases[0].version
+	const newest = first.version
 	card = html`<div class="btr-whatsnew" role="dialog" aria-labelledby="btr-whatsnew-title">
 		<div class="btr-whatsnew-head">
 			<span class="btr-whatsnew-heading">
@@ -124,5 +126,7 @@ export const hideNotes = (): void => {
 }
 
 /** Dev builds: everything since a version, or just the newest. */
-export const showSince = (from: string | null): void =>
-	showReleases(from ? notesBetween(from, NOTES[0].version) : NOTES.slice(0, 1))
+export const showSince = (from: string | null): void => {
+	const latest = NOTES[0]
+	showReleases(latest && from ? notesBetween(from, latest.version) : NOTES.slice(0, 1))
+}

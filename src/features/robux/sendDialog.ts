@@ -41,10 +41,11 @@ const VERIFIED_BADGE = `data:image/svg+xml,${encodeURIComponent(
 )}`
 
 const robuxLabel = (before: string, robux: number) => {
-	const label = html`<span class="flex items-center gap-xsmall text-no-wrap"
-		>${before}<span class="flex items-center gap-xxsmall"></span
-	></span>`
-	label.lastElementChild!.append(robuxIcon(), formatRobux(robux))
+	const amount = html`<span class="flex items-center gap-xxsmall"></span>`
+	amount.append(robuxIcon(), formatRobux(robux))
+
+	const label = html`<span class="flex items-center gap-xsmall text-no-wrap">${before}</span>`
+	label.append(amount)
 	return label
 }
 

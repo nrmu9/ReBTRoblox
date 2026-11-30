@@ -84,7 +84,7 @@ test("storage.onChanged hears only its keys in the local area, until stopped or 
 
 	change({ errorLog: [] })
 	assert.equal(heard.length, 1)
-	assert.deepEqual(heard[0].errorLog?.newValue, [])
+	assert.deepEqual(heard[0]?.errorLog?.newValue, [])
 
 	change({ whatsNew: { from: "1", to: "2" } })
 	assert.equal(heard.length, 3)

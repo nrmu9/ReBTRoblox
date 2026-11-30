@@ -9,6 +9,7 @@ import { getPlaceInfo } from "@/features/quickPlay/details"
 import { BATCH, chunks } from "@/api/helpers"
 import { parseRobloxLink, type LinkKind, type RobloxLink } from "@/features/social/parse"
 import { req } from "@/dom/query"
+import { field, isId, listOf } from "@/api/check"
 
 interface Found {
 	name: string
@@ -23,7 +24,7 @@ const iconsFrom = (type: ThumbType, ids: number[], size: ThumbnailSize = "150x15
 const itemNames = async (itemType: CatalogItemType, ids: number[]) =>
 	new Map(
 		((await orNull(api.catalog.itemDetails({ items: ids.map((id) => ({ itemType, id })) }))) ?? []).map(
-			(item) => [item.id, String(item.name ?? "")],
+			(item) => [item.id, String(item["name"] ?? "")],
 		),
 	)
 
@@ -44,7 +45,10 @@ const LOOKUPS: Record<LinkKind, Lookup> = {
 			iconsFrom("GroupIcon", ids),
 		])
 		const names = new Map<number, string>(
-			(groups?.data ?? []).map((group: any) => [group?.id, String(group?.name ?? "")]),
+			(listOf(groups, "data", (group) => group) ?? []).flatMap((group): Array<[number, string]> => {
+				const id = field(group, "id")
+				return isId(id) ? [[id, String(field(group, "name") ?? "")]] : []
+			}),
 		)
 		return join(names, icons)
 	},

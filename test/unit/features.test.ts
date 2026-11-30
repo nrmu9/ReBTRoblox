@@ -156,14 +156,14 @@ test("reset aborts page features and the next load starts them with its params",
 	const [first, site] = runs
 
 	runtime.reset()
-	assert.equal(first.signal.aborted, true)
-	assert.equal(site.signal.aborted, false)
+	assert.equal(first?.signal.aborted, true)
+	assert.equal(site?.signal.aborted, false)
 
 	runtime.load("www", "profile", ["2"])
 
 	assert.equal(runs.length, 3, "the site-wide feature runs once per document")
-	assert.deepEqual(runs[2].params, ["2"])
-	assert.equal(runs[2].signal.aborted, false)
+	assert.deepEqual(runs[2]?.params, ["2"])
+	assert.equal(runs[2]?.signal.aborted, false)
 })
 
 test("only features for this page or site start", () => {
@@ -201,7 +201,7 @@ test("a setting turned off stops the feature and turned on starts it again", () 
 	assert.equal(runs.length, 1)
 
 	set("group.b", false)
-	assert.equal(runs[0].signal.aborted, true)
+	assert.equal(runs[0]?.signal.aborted, true)
 	assert.equal(runtime.isRunning("both"), false)
 
 	set("group.a", false)
@@ -210,7 +210,7 @@ test("a setting turned off stops the feature and turned on starts it again", () 
 
 	set("group.a", true)
 	assert.equal(runs.length, 2)
-	assert.deepEqual(runs[1].params, ["1"])
+	assert.deepEqual(runs[1]?.params, ["1"])
 })
 
 test("a setting turned on elsewhere waits until its page loads", () => {
@@ -242,7 +242,7 @@ test("a feature that isn't live keeps running until the next load", () => {
 
 	runtime.load("www", "profile", [])
 	set("group.a", false)
-	assert.equal(runs[0].signal.aborted, false)
+	assert.equal(runs[0]?.signal.aborted, false)
 
 	runtime.reset()
 	runtime.load("www", "profile", [])
@@ -265,7 +265,7 @@ test("a setting of none is off, and an unknown setting is off and reported", () 
 
 	assert.equal(runs, 0)
 	assert.equal(reports.length, 1)
-	assert.ok(reports[0].message.startsWith("[typo]"))
+	assert.ok(reports[0]?.message.startsWith("[typo]"))
 })
 
 test("helpers clean up with the signal and report their errors by id", () => {
@@ -296,13 +296,13 @@ test("helpers clean up with the signal and report their errors by id", () => {
 	runtime.load("www", "profile", [])
 	target.dispatchEvent(new Event("click"))
 	set("group.extra", 2)
-	watches[0].fn({} as Element)
+	watches[0]?.fn({} as Element)
 
 	assert.deepEqual(events, ["ping", "extra 2"])
-	assert.equal(reports[0].message, "[helpers] bad element")
+	assert.equal(reports[0]?.message, "[helpers] bad element")
 
 	set("group.a", false)
-	assert.equal(watches[0].signal.aborted, true)
+	assert.equal(watches[0]?.signal.aborted, true)
 	assert.equal(listenerCount("group.extra"), 0)
 
 	target.dispatchEvent(new Event("click"))
@@ -334,15 +334,15 @@ test("waitFor and observe stop with the feature, and observer errors are reporte
 	await Promise.resolve()
 
 	assert.equal(found, null)
-	assert.equal(waits[0].selector, ".later")
-	assert.equal(observers[0].target, target)
+	assert.equal(waits[0]?.selector, ".later")
+	assert.equal(observers[0]?.target, target)
 
-	observers[0].fn([])
-	assert.equal(reports[0].message, "[observing] bad records")
+	observers[0]?.fn([])
+	assert.equal(reports[0]?.message, "[observing] bad records")
 
 	set("group.a", false)
-	assert.equal(waits[0].signal.aborted, true)
-	assert.equal(observers[0].signal.aborted, true)
+	assert.equal(waits[0]?.signal.aborted, true)
+	assert.equal(observers[0]?.signal.aborted, true)
 })
 
 test("an abort that ends a run is not an error", async () => {

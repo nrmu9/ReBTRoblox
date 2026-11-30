@@ -1,11 +1,13 @@
 import * as THREE from "three"
 import { IS_CHROME } from "@/platform/env"
 import { html } from "@/dom/html"
-import { delay, ready } from "@/util"
+import { delay, must, ready } from "@/util"
 import { SETTINGS } from "@/platform/settings"
 import { AssetCache } from "@/engine/AssetCache"
 import { RobloxApi } from "@/api/RobloxApi"
 import { thumbnails } from "@/api/cache"
+import { isId, isRecord, str } from "@/api/check"
+import { robloxFetch } from "@/api/request"
 import { RBXScene } from "@/engine/Scene"
 import {
 	AccessoryAssetTypeIds,
@@ -16,31 +18,122 @@ import { loggedInUserPromise } from "@/runtime/user"
 import { find, findAll, req } from "@/dom/query"
 import { EventEmitter } from "@/engine/EventEmitter"
 import { on, off } from "@/dom/events"
+import type { RBXInstance } from "@/engine/Parser/ModelParser"
 
-const outfitCache: Record<string, Promise<any>> = {}
+type AvatarScene = InstanceType<typeof RBXScene.AvatarScene>
+type Avatar = AvatarScene["avatar"]
+type AvatarAsset = NonNullable<ReturnType<Avatar["addAsset"]>>
+type AssetMeta = Parameters<Avatar["addAsset"]>[2]
+type AnimationData = NonNullable<Awaited<ReturnType<typeof AssetCache.loadAnimation>>>
+type AnimationTrack = ReturnType<Avatar["animator"]["play"]>
+
+/** Animation ids are numbers here, but strings when read from a model's AnimationId. */
+type AnimId = number | string
+type PlayerType = "R6" | "R15"
+type OutfitType = "Outfit" | "Player"
+type OutfitArgs = [outfitId?: number | null | undefined, outfitType?: OutfitType | undefined]
+type OutfitChoice = "custom" | "current" | "bundle" | "default" | `plr-${string}`
+
+const SCALE_NAMES = ["height", "width", "head", "depth", "proportion", "bodyType"] as const
+type ScaleName = (typeof SCALE_NAMES)[number]
+type Scales = Record<ScaleName, number>
+
+interface AppearanceAsset {
+	id: number
+	assetType: { id: number }
+	meta?: AssetMeta
+}
+
+/** Roblox's avatar and outfit answers, as far as isAppearance checks them. */
+interface RawAppearance {
+	assets: AppearanceAsset[]
+	bodyColor3s: Record<string, string>
+	scale?: Scales
+	scales?: Scales
+	playerAvatarType: PlayerType
+}
+
+interface Appearance extends Omit<RawAppearance, "bodyColor3s" | "scale"> {
+	scales: Scales
+	bodyColors: Record<string, string>
+}
+
+interface AvatarRules {
+	scales: Record<string, { min: number; max: number; increment: number }>
+	wearableAssetTypes?: { id: number; maxNumber: number }[]
+}
+
+/** A bundle outfit from getOutfitDetails. */
+interface AvatarOutfit {
+	id: number
+	outfitType: "Avatar"
+	assets: { id: number; meta?: AssetMeta }[]
+}
+
+interface ItemRef {
+	AssetId: number
+	AssetTypeId: number | undefined
+}
+
+interface PlayingAnim {
+	id: AnimId
+	data: AnimationData
+	track?: AnimationTrack
+	fadeSwitch?: number
+}
+
+interface PreviewAnimation {
+	assetId: AnimId
+	name: string
+	isBundleAnim?: false
+}
+
+interface BundleAnimation {
+	assetId: AnimId
+	name?: string | undefined
+	animType: string
+	altText?: string | undefined
+	isAlt: boolean
+	isBundleAnim: true
+	selections: HTMLElement[]
+	btn: HTMLElement
+	onclick: (ev: Event) => void
+}
+
+type AnyAnimation = PreviewAnimation | BundleAnimation
+
+const outfitCache: Record<string, Promise<unknown> | undefined> = {}
 // Waits before each new try at an avatar or outfit lookup.
 const LOOKUP_RETRY_DELAYS = [1000, 3000]
 
 /** Only a good answer is kept; a failed one is tried again, and again on the next call. */
-const keepIfGood = (key: string, fetch: () => Promise<any>, isGood: (data: any) => boolean) => {
-	if (!outfitCache[key]) {
-		const tryFetch = async (tries: number): Promise<any> => {
-			const data = await fetch().catch(() => null)
+const keepIfGood = <T>(
+	key: string,
+	load: () => Promise<unknown>,
+	isGood: (data: unknown) => data is T,
+): Promise<T> => {
+	let cached = outfitCache[key] as Promise<T> | undefined
+
+	if (!cached) {
+		const tryFetch = async (tries: number): Promise<T> => {
+			const data = await load().catch(() => null)
 
 			if (isGood(data)) {
 				return data
 			}
 
-			if (tries >= LOOKUP_RETRY_DELAYS.length) {
+			const wait = LOOKUP_RETRY_DELAYS[tries]
+
+			if (wait === undefined) {
 				throw new Error(`Could not load ${key}`)
 			}
 
-			await delay(LOOKUP_RETRY_DELAYS[tries])
+			await delay(wait)
 			return tryFetch(tries + 1)
 		}
 
 		const promise = tryFetch(0)
-		outfitCache[key] = promise
+		outfitCache[key] = cached = promise
 		promise.catch(() => {
 			if (outfitCache[key] === promise) {
 				delete outfitCache[key]
@@ -48,24 +141,33 @@ const keepIfGood = (key: string, fetch: () => Promise<any>, isGood: (data: any) 
 		})
 	}
 
-	return outfitCache[key]
+	return cached
 }
 
-const isAppearance = (data: any) =>
-	!!data && typeof data === "object" && Array.isArray(data.assets) && !!data.bodyColor3s
+const isAppearance = (data: unknown): data is RawAppearance =>
+	isRecord(data) && Array.isArray(data["assets"]) && !!data["bodyColor3s"]
+
+const isRules = (data: unknown): data is AvatarRules => isRecord(data) && !!data["scales"]
+
+const isAvatarOutfit = (data: unknown): data is AvatarOutfit =>
+	isRecord(data) && data["outfitType"] === "Avatar"
+
+const isScaleName = (name: string | undefined): name is ScaleName =>
+	(SCALE_NAMES as readonly (string | undefined)[]).includes(name)
+
+const isOutfitChoice = (target: string): target is OutfitChoice =>
+	["custom", "current", "bundle", "default"].includes(target) || target.startsWith("plr-")
+
+const isBundleAnimation = (anim: AnyAnimation): anim is BundleAnimation => !!anim.isBundleAnim
 
 function getAvatarRules() {
-	return keepIfGood(
-		"rules",
-		() => RobloxApi.avatar.getAvatarRules(),
-		(data) => !!data?.scales,
-	)
+	return keepIfGood("rules", () => RobloxApi.avatar.getAvatarRules(), isRules)
 }
 
-function solveBodyColors(bodyColor3s: any) {
-	const bodyColors: Record<string, any> = {}
+function solveBodyColors(bodyColor3s: Record<string, string>) {
+	const bodyColors: Record<string, string> = {}
 
-	for (const [name, value] of Object.entries(bodyColor3s) as [string, any][]) {
+	for (const [name, value] of Object.entries(bodyColor3s)) {
 		const key = name.slice(0, -6) // remove Color3 from the end
 		bodyColors[key] = `#${value}`
 	}
@@ -73,45 +175,32 @@ function solveBodyColors(bodyColor3s: any) {
 	return bodyColors
 }
 
-function getOutfitData(id: any) {
+function getOutfitData(id: number): Promise<Appearance> {
 	return keepIfGood(`outfit${id}`, () => RobloxApi.avatar.getOutfitDetails(id), isAppearance).then(
-		(data) => {
-			data = { ...data }
-
-			data.scales = data.scale
-			delete data.scale
-
-			data.bodyColors = solveBodyColors(data.bodyColor3s)
-			delete data.bodyColor3s
-
-			return data
-		},
+		({ scale, bodyColor3s, ...data }) => ({
+			...data,
+			scales: scale as Scales,
+			bodyColors: solveBodyColors(bodyColor3s),
+		}),
 	)
 }
 
+/** The avatar answers carry `scales` already. */
+const withBodyColors = ({ bodyColor3s, ...data }: RawAppearance): Appearance => ({
+	...data,
+	scales: data.scales as Scales,
+	bodyColors: solveBodyColors(bodyColor3s),
+})
+
 function getPlayerAppearance(userId: number) {
 	return keepIfGood(`user${userId}`, () => RobloxApi.avatar.getUserAvatar(userId), isAppearance).then(
-		(data) => {
-			data = { ...data }
-
-			data.bodyColors = solveBodyColors(data.bodyColor3s)
-			delete data.bodyColor3s
-
-			return data
-		},
+		withBodyColors,
 	)
 }
 
 function getCurrentAppearance() {
 	return keepIfGood("current", () => RobloxApi.avatar.getCurrentAvatar(), isAppearance).then(
-		(data) => {
-			data = { ...data }
-
-			data.bodyColors = solveBodyColors(data.bodyColor3s)
-			delete data.bodyColor3s
-
-			return data
-		},
+		withBodyColors,
 		// Signed out or refused: the default look still shows the item.
 		() => getOutfitData(1116516198),
 	)
@@ -140,15 +229,43 @@ const SkippableAssetTypes = [
 
 const LayeredAssetTypes = [64, 65, 66, 67, 68, 69, 70, 71, 72]
 
-const R15Anims = [507766388, 507766951, 507766666]
-const R6Anims = [180435571, 180435792]
+const R15Anims = [507766388, 507766951, 507766666] as const
+const R6Anims = [180435571, 180435792] as const
+
+const isIn = (list: readonly AnimId[], id: AnimId) => list.includes(id)
 
 const R6AnimParts = ["Torso", "Left Arm", "Right Arm", "Left Leg", "Right Leg"]
 
+// declare, as ES2022 fields would emit and reset what the constructors set.
 class AvatarPreviewer extends EventEmitter {
-	[key: string]: any
+	declare enabled: boolean
+	declare initialized: boolean
+	declare scene: AvatarScene
+	declare avatar: Avatar
+	declare container: HTMLElement
+	declare outfitAssets: Set<AvatarAsset>
+	declare previewAssets: Set<AvatarAsset>
+	declare autoLoadPlayerType: boolean
+	declare defaultAnimationsDisabled: boolean
+	declare initPlayerTypeFromPlayingAnimation: boolean
+	declare outfitAccessoriesVisible: boolean
+	declare wearingLimits: Record<number, number> | null
+	declare outfitLoaded: boolean
+	declare shouldLoadOutfit?: OutfitArgs | null
+	declare outfitDebounce?: number | null
+	declare outfitFailed?: boolean
+	declare lastOutfitArgs?: OutfitArgs
+	declare appearance: Appearance | null
+	declare playerType: PlayerType | null
+	declare currentAnim: AnimId | null
+	declare loadingAnim: AnimId | null
+	declare playingAnim: PlayingAnim | null
+	declare animationFailedId?: AnimId | null
+	declare canStopAnimationIfAutoSkin?: boolean | null
+	/** Set by the item page when the item is an animation, so its failure counts. */
+	declare previewsAnimations?: boolean
 
-	constructor(opts = {}) {
+	constructor(opts: { autoLoadPlayerType?: boolean; defaultAnimationsDisabled?: boolean } = {}) {
 		super()
 
 		this.enabled = false
@@ -164,16 +281,16 @@ class AvatarPreviewer extends EventEmitter {
 		this.previewAssets = new Set()
 
 		this.autoLoadPlayerType = "autoLoadPlayerType" in opts ? !!opts.autoLoadPlayerType : true
-		this.defaultAnimationsDisabled = !!(opts as any).defaultAnimationsDisabled
+		this.defaultAnimationsDisabled = !!opts.defaultAnimationsDisabled
 		this.initPlayerTypeFromPlayingAnimation = false
 		this.outfitAccessoriesVisible = true
 
 		// Max worn per accessory type, from Roblox's avatar rules.
-		this.wearingLimits = null as Record<number, number> | null
+		this.wearingLimits = null
 		void getAvatarRules()
 			.then((rules) => {
 				this.wearingLimits = Object.fromEntries(
-					(rules?.wearableAssetTypes ?? []).map((x: any) => [x.id, x.maxNumber]),
+					(rules.wearableAssetTypes ?? []).map((x) => [x.id, x.maxNumber]),
 				)
 				this.updateOutfitAccessories()
 			})
@@ -191,7 +308,7 @@ class AvatarPreviewer extends EventEmitter {
 
 		this.avatar.on("loadFailed", () => this.trigger("loadFailed"))
 
-		this.avatar.on("layeredRequestStateChanged", (state: any) => {
+		this.avatar.on("layeredRequestStateChanged", (state: unknown) => {
 			this.container.classList.toggle("btr-layered-loading", state === "fetching")
 		})
 
@@ -224,7 +341,7 @@ class AvatarPreviewer extends EventEmitter {
 			}
 
 			if (!this.outfitLoaded) {
-				this._loadOutfit(...(<any[]>(this.shouldLoadOutfit ?? [])))
+				this._loadOutfit(...(this.shouldLoadOutfit ?? []))
 			}
 
 			if (!this.playingAnim) {
@@ -245,7 +362,7 @@ class AvatarPreviewer extends EventEmitter {
 		}
 	}
 
-	setPlayerType(playerType: string) {
+	setPlayerType(playerType: PlayerType) {
 		if (this.playerType === playerType) {
 			return
 		}
@@ -286,7 +403,7 @@ class AvatarPreviewer extends EventEmitter {
 		}
 	}
 
-	setOutfit(outfitId: any, outfitType?: any) {
+	setOutfit(outfitId: number | null | undefined, outfitType?: OutfitType) {
 		this.outfitLoaded = false
 
 		if (this.enabled) {
@@ -296,10 +413,10 @@ class AvatarPreviewer extends EventEmitter {
 		}
 	}
 
-	_loadOutfit(...args: any[]) {
+	_loadOutfit(...args: OutfitArgs) {
 		const [outfitId, outfitType] = args
 		const debounce = performance.now()
-		let outfitPromise
+		let outfitPromise: Promise<Appearance>
 
 		this.outfitDebounce = debounce
 		delete this.shouldLoadOutfit
@@ -315,8 +432,8 @@ class AvatarPreviewer extends EventEmitter {
 		this.outfitFailed = false
 		this.lastOutfitArgs = args
 
-		outfitPromise.then(
-			(result: any) => {
+		void outfitPromise.then(
+			(result) => {
 				if (this.outfitDebounce !== debounce) {
 					return
 				}
@@ -341,7 +458,7 @@ class AvatarPreviewer extends EventEmitter {
 		this.avatar.retryBase()
 
 		if (this.outfitFailed) {
-			this._loadOutfit(...(<any[]>(this.lastOutfitArgs ?? [])))
+			this._loadOutfit(...(this.lastOutfitArgs ?? []))
 		}
 
 		for (const asset of [...this.outfitAssets, ...this.previewAssets]) {
@@ -364,7 +481,7 @@ class AvatarPreviewer extends EventEmitter {
 		}
 
 		for (const asset of this.previewAssets) {
-			if (asset.hasFailed(this.playerType)) {
+			if (asset.hasFailed(this.playerType ?? undefined)) {
 				return true
 			}
 		}
@@ -372,7 +489,7 @@ class AvatarPreviewer extends EventEmitter {
 		return false
 	}
 
-	onOutfitLoaded(data: any) {
+	onOutfitLoaded(data: Appearance) {
 		this.appearance = JSON.parse(JSON.stringify(data))
 
 		this.avatar.setScales(data.scales)
@@ -405,7 +522,7 @@ class AvatarPreviewer extends EventEmitter {
 	}
 
 	waitForAppearance() {
-		const promises: any[] = []
+		const promises: Promise<unknown>[] = []
 
 		promises.push(
 			this.waitForOutfit().then(() => {
@@ -440,7 +557,7 @@ class AvatarPreviewer extends EventEmitter {
 		return Promise.all(promises)
 	}
 
-	addAsset(assetId: number, assetTypeId: number | null, meta: any) {
+	addAsset(assetId: number, assetTypeId: number, meta: AssetMeta) {
 		const asset = this.avatar.addAsset(assetId, assetTypeId, meta)
 		if (!asset) {
 			return
@@ -457,8 +574,8 @@ class AvatarPreviewer extends EventEmitter {
 		return asset
 	}
 
-	addAssetPreview(assetId: number, assetTypeId: number | null, meta: any) {
-		if (assetTypeId !== null && LayeredAssetTypes.includes(assetTypeId)) {
+	addAssetPreview(assetId: number, assetTypeId: number, meta?: AssetMeta) {
+		if (LayeredAssetTypes.includes(assetTypeId)) {
 			if (!meta) {
 				meta = { order: 1, version: 1 }
 			}
@@ -484,10 +601,10 @@ class AvatarPreviewer extends EventEmitter {
 		return asset
 	}
 
-	loadAnimation(assetId: any, fadeIn?: any) {
+	loadAnimation(assetId: AnimId, fadeIn?: number) {
 		this.loadingAnim = assetId
 
-		AssetCache.loadAnimation(assetId, (data: any) => {
+		void AssetCache.loadAnimation(assetId, (data) => {
 			if (this.loadingAnim !== assetId) {
 				return
 			}
@@ -507,42 +624,46 @@ class AvatarPreviewer extends EventEmitter {
 			this.animationFailedId = null
 
 			if (this.playingAnim) {
-				this.scene.avatar.animator.stop(this.playingAnim.track, this.playingAnim.fadeSwitch)
+				const { track, fadeSwitch } = this.playingAnim
+				if (track) {
+					this.scene.avatar.animator.stop(track, fadeSwitch)
+				}
 				this.playingAnim = null
 			}
 
 			this.loadingAnim = null
-			this.playingAnim = { id: assetId, data: data }
+			const playing: PlayingAnim = (this.playingAnim = { id: assetId, data: data })
 
-			this.playingAnim.track = this.scene.avatar.animator.play(data, {
+			playing.track = this.scene.avatar.animator.play(data, {
 				fadeIn: fadeIn ?? 0,
 				loop: true,
-				onloop:
-					!this.currentAnim &&
-					(() => {
-						if (this.loadingAnim) {
+				...(!this.currentAnim && {
+					onloop: () => {
+						const current = this.playingAnim
+						if (this.loadingAnim || !current) {
 							return
 						}
 						let animId
 
-						if (R15Anims.includes(this.playingAnim.id)) {
+						if (isIn(R15Anims, current.id)) {
 							const roll = Math.random()
 							animId = roll < 9 / 11 ? R15Anims[0] : roll < 10 / 11 ? R15Anims[1] : R15Anims[2]
-						} else if (R6Anims.includes(this.playingAnim.id)) {
+						} else if (isIn(R6Anims, current.id)) {
 							const roll = Math.random()
 							animId = roll < 9 / 10 ? R6Anims[0] : R6Anims[1]
 						}
 
-						if (animId && animId !== this.playingAnim.id) {
-							this.playingAnim.fadeSwitch = 0.15
+						if (animId && animId !== current.id) {
+							current.fadeSwitch = 0.15
 							this.loadAnimation(animId, 0.15)
 						}
-					}),
+					},
+				}),
 			})
 
 			if (this.currentAnim && this.initPlayerTypeFromPlayingAnimation) {
 				this.initPlayerTypeFromPlayingAnimation = false
-				this.setPlayerType(R6AnimParts.some((x: any) => x in data.keyframes) ? "R6" : "R15")
+				this.setPlayerType(R6AnimParts.some((x) => x in data.keyframes) ? "R6" : "R15")
 			}
 
 			this.trigger("animationPlayed", assetId)
@@ -564,7 +685,10 @@ class AvatarPreviewer extends EventEmitter {
 		this.canStopAnimationIfAutoSkin = null
 
 		if (this.playingAnim) {
-			this.scene.avatar.animator.stop(this.playingAnim.track)
+			const { track } = this.playingAnim
+			if (track) {
+				this.scene.avatar.animator.stop(track)
+			}
 			this.playingAnim = null
 
 			this.trigger("animationStopped")
@@ -573,7 +697,7 @@ class AvatarPreviewer extends EventEmitter {
 		this.trigger("currentAnimationChanged", null)
 	}
 
-	playAnimation(animId: any) {
+	playAnimation(animId: AnimId) {
 		this.stopAnimation()
 
 		this.currentAnim = animId
@@ -587,7 +711,24 @@ class AvatarPreviewer extends EventEmitter {
 }
 
 export class ItemPreviewer extends AvatarPreviewer {
-	[key: string]: any
+	declare currentOutfit: OutfitChoice
+	declare isVisible: boolean
+	declare animMap: Record<string, AnyAnimation>
+	declare typeSwitch: HTMLElement
+	declare dropdown: HTMLElement
+	declare dropdownMenu: HTMLElement
+	declare bundleAlts: Record<string, { list: HTMLElement[]; cont?: HTMLElement }>
+	declare bundleAnims: HTMLElement
+	declare animNameLabel: HTMLElement
+	declare buttons: HTMLElement
+	declare hatsBtn: HTMLElement
+	declare loadToken: number
+	declare watchLoad: () => void
+	declare parent?: HTMLElement | null
+	declare bundleOutfitId?: number | null | undefined
+	declare destroyed?: boolean
+	declare hasBundleAnims?: boolean
+	declare hasDropdown?: boolean
 
 	constructor() {
 		super()
@@ -597,7 +738,7 @@ export class ItemPreviewer extends AvatarPreviewer {
 		this.avatar.lightShadows = true
 		this.currentOutfit = "current"
 		this.isVisible = false
-		this.animMap = {} as Record<string, any>
+		this.animMap = {}
 
 		const container = html`<div class="btr-preview-container-itempage"></div>`
 		container.append(this.container)
@@ -728,7 +869,7 @@ export class ItemPreviewer extends AvatarPreviewer {
 			</div>
 		</div>`)
 
-		loggedInUserPromise.then((userId) => {
+		void loggedInUserPromise.then((userId) => {
 			void thumbnails.lookup({ type: "Avatar", id: userId, size: "150x150" }).then((thumb) => {
 				const url = thumb?.imageUrl
 
@@ -741,13 +882,18 @@ export class ItemPreviewer extends AvatarPreviewer {
 		container.append(this.dropdown, this.typeSwitch, this.bundleAnims, this.animNameLabel, this.buttons)
 
 		const bodyPopup = req(buttons, ".btr-body-popup")
-		const inputSliders: any[] = []
+		const inputSliders: { input: HTMLInputElement; update: () => void; scaleName: ScaleName }[] = []
 
-		const loadSliders = (rules: any) => {
+		const loadSliders = (rules: AvatarRules) => {
 			for (const input of findAll(bodyPopup, "input")) {
-				const scaleName = input.dataset.target!
-				const rule = rules.scales[scaleName]
-				const label = input.previousElementSibling!
+				const scaleName = input.dataset["target"]
+				const rule = isScaleName(scaleName) ? rules.scales[scaleName] : undefined
+
+				if (!isScaleName(scaleName) || !rule) {
+					continue
+				}
+
+				const label = must(input.previousElementSibling, "slider label")
 
 				const update = () => {
 					label.textContent = Math.floor(Number(input.value) * 100 + 0.5) + "%"
@@ -763,6 +909,10 @@ export class ItemPreviewer extends AvatarPreviewer {
 				on(input, "input", () => {
 					update()
 
+					if (!this.appearance) {
+						return
+					}
+
 					const targetScales = this.appearance.scales
 					targetScales[scaleName] = +input.value
 
@@ -774,9 +924,9 @@ export class ItemPreviewer extends AvatarPreviewer {
 					this.selectOutfit("custom")
 				})
 
-				input.min = rule.min
-				input.max = rule.max
-				input.step = rule.increment
+				input.min = String(rule.min)
+				input.max = String(rule.max)
+				input.step = String(rule.increment)
 
 				inputSliders.push({ input, update, scaleName })
 			}
@@ -788,12 +938,12 @@ export class ItemPreviewer extends AvatarPreviewer {
 			}
 
 			for (const slider of inputSliders) {
-				slider.input.value = this.appearance.scales[slider.scaleName]
+				slider.input.value = String(this.appearance.scales[slider.scaleName])
 				slider.update()
 			}
 		}
 
-		getAvatarRules().then((rules) => {
+		void getAvatarRules().then((rules) => {
 			loadSliders(rules)
 			updateSliders()
 		})
@@ -818,8 +968,8 @@ export class ItemPreviewer extends AvatarPreviewer {
 
 		on(buttons, "click", ".btr-body-outfit-btn", (ev) => {
 			const self = ev.currentTarget
-			const target = self.dataset.outfit
-			if (!target || self.classList.contains("selected")) {
+			const target = self.dataset["outfit"]
+			if (!target || !isOutfitChoice(target) || self.classList.contains("selected")) {
 				return
 			}
 			if (target === "bundle" && !this.bundleOutfitId) {
@@ -869,7 +1019,7 @@ export class ItemPreviewer extends AvatarPreviewer {
 		const animationChanged = () => {
 			const playingAnim = this.getAnimation(this.playingAnim?.id)
 
-			if (playingAnim && playingAnim.animType === "swim") {
+			if (playingAnim && isBundleAnimation(playingAnim) && playingAnim.animType === "swim") {
 				this.scene.avatarOffset.position.set(0, 0, 0.5)
 				this.scene.avatarOffset.rotation.set(-Math.PI / 2, 0, 0)
 			} else {
@@ -888,13 +1038,13 @@ export class ItemPreviewer extends AvatarPreviewer {
 					sel.classList.remove("selected")
 				}
 
-				if (anim?.isBundleAnim) {
+				if (anim && isBundleAnimation(anim)) {
 					for (const sel of anim.selections) {
 						sel.classList.add("selected")
 					}
 				}
 
-				this.animNameLabel.textContent = !anim ? "" : anim.name
+				this.animNameLabel.textContent = !anim ? "" : (anim.name ?? null)
 			}
 		}
 
@@ -925,7 +1075,7 @@ export class ItemPreviewer extends AvatarPreviewer {
 		this.loadToken = 0
 
 		const setState = (state: "loading" | "ready" | "error") => {
-			this.container.dataset.btrState = state
+			this.container.dataset["btrState"] = state
 
 			if (state === "error") {
 				this.container.append(errorBox)
@@ -963,13 +1113,13 @@ export class ItemPreviewer extends AvatarPreviewer {
 		})
 
 		this.scene.on("contextRestored", () => {
-			if (!this.destroyed && this.container.dataset.btrState === "error" && !this.hasFailedLoads()) {
+			if (!this.destroyed && this.container.dataset["btrState"] === "error" && !this.hasFailedLoads()) {
 				this.watchLoad()
 			}
 		})
 
 		this.on("enabled", () => {
-			if (this.container.dataset.btrState !== "ready") {
+			if (this.container.dataset["btrState"] !== "ready") {
 				this.watchLoad()
 			}
 		})
@@ -1009,7 +1159,7 @@ export class ItemPreviewer extends AvatarPreviewer {
 		}
 	}
 
-	selectOutfit(target: any) {
+	selectOutfit(target: OutfitChoice) {
 		if (this.currentOutfit === target) {
 			return
 		}
@@ -1084,7 +1234,7 @@ export class ItemPreviewer extends AvatarPreviewer {
 		}
 	}
 
-	setBundleOutfit(outfitId: any) {
+	setBundleOutfit(outfitId: number | null | undefined) {
 		this.bundleOutfitId = outfitId
 
 		const bundleOutfitBtn = req(this.buttons, `.btr-body-outfit-btn[data-outfit="bundle"]`)
@@ -1094,11 +1244,14 @@ export class ItemPreviewer extends AvatarPreviewer {
 			req(bundleOutfitBtn, "img").src = ``
 
 			const url = `https://thumbnails.roblox.com/v1/users/outfits?userOutfitIds=${outfitId}&size=150x150&format=Png&isCircular=false`
-			fetch(url).then(async (resp) => {
-				const result = (await resp.json()).data[0]
+			void robloxFetch({ url, credentials: "same-origin", retries: 0 }).then(async (resp) => {
+				const json: unknown = await resp.json()
+				const list = isRecord(json) ? json["data"] : null
+				const result: unknown = Array.isArray(list) ? list[0] : null
+				const imageUrl = isRecord(result) ? str(result["imageUrl"]) : null
 
-				if (result && result.imageUrl) {
-					req(bundleOutfitBtn, "img").src = result.imageUrl
+				if (imageUrl) {
+					req(bundleOutfitBtn, "img").src = imageUrl
 				}
 			})
 		} else {
@@ -1106,14 +1259,14 @@ export class ItemPreviewer extends AvatarPreviewer {
 		}
 	}
 
-	getAnimation(animId: any) {
-		return this.animMap[animId]
+	getAnimation(animId: AnimId | undefined) {
+		return animId === undefined ? undefined : this.animMap[animId]
 	}
 
 	updateAnimButtons() {
 		let numDropdownAnims = this.dropdownMenu.children.length
 		let numBundleAnims = Object.values(this.animMap).filter(
-			(x: any) => x.isBundleAnim && x.assetId !== 0,
+			(x) => x.isBundleAnim && x.assetId !== 0,
 		).length
 
 		if (numDropdownAnims + numBundleAnims >= 2) {
@@ -1122,8 +1275,7 @@ export class ItemPreviewer extends AvatarPreviewer {
 
 				this.bundleAnims.style.display = ""
 				this.animNameLabel.textContent =
-					(Object.values(this.animMap) as any[]).find((x: any) => x.assetId === this.currentAnim)
-						?.name || ""
+					Object.values(this.animMap).find((x) => x.assetId === this.currentAnim)?.name || ""
 
 				this.scene.cameraOffset.y -= 1
 			}
@@ -1149,8 +1301,8 @@ export class ItemPreviewer extends AvatarPreviewer {
 		}
 	}
 
-	addAnimation(assetId: number, name: string) {
-		const anims = Object.values(this.animMap).map((x: any) => x.name)
+	addAnimation(assetId: AnimId, name: string) {
+		const anims = Object.values(this.animMap).map((x) => x.name)
 
 		if (anims.includes(name)) {
 			for (let i = 2; i < Infinity; i++) {
@@ -1163,8 +1315,7 @@ export class ItemPreviewer extends AvatarPreviewer {
 			}
 		}
 
-		const anim: Record<string, any> = (this.animMap[assetId] = { assetId })
-		anim.name = name
+		const anim: PreviewAnimation = (this.animMap[assetId] = { assetId, name })
 
 		const btn = html`<li>
 			<a title="${anim.name}" style="text-overflow:ellipsis;overflow:hidden">${anim.name}</a>
@@ -1178,7 +1329,11 @@ export class ItemPreviewer extends AvatarPreviewer {
 	}
 
 	removeBundleAnimations(animType: string) {
-		for (const anim of Object.values(this.animMap).filter((x: any) => x.animType === animType) as any[]) {
+		for (const anim of Object.values(this.animMap).filter(isBundleAnimation)) {
+			if (anim.animType !== animType) {
+				continue
+			}
+
 			delete this.animMap[anim.assetId]
 
 			if (anim.isAlt) {
@@ -1190,7 +1345,7 @@ export class ItemPreviewer extends AvatarPreviewer {
 		}
 	}
 
-	addBundleAnimation(assetId: any, animType?: any, assetName?: any) {
+	addBundleAnimation(assetId: AnimId, animType: string, assetName?: string) {
 		let bundleType = animType
 		let isAlt = false
 		let altText
@@ -1222,51 +1377,52 @@ export class ItemPreviewer extends AvatarPreviewer {
 			altText = "ALT"
 		}
 
-		const anim = <Record<string, any>>{
-			assetId: assetId,
-			name: assetName,
-			animType: animType,
-			altText: altText,
-			isAlt: isAlt,
-			isBundleAnim: true,
-			selections: [root],
-		}
-
-		this.animMap[anim.assetId] = anim
+		const selections = [root]
 
 		if (isAlt) {
 			const alts = (this.bundleAlts[bundleType] = this.bundleAlts[bundleType] || { list: [] })
+			let cont = alts.cont
 
-			if (!alts.cont) {
-				alts.cont = html`<div class="btr-bundle-alt-container"></div>`
-				root.prepend(alts.cont)
+			if (!cont) {
+				cont = alts.cont = html`<div class="btr-bundle-alt-container"></div>`
+				root.prepend(cont)
 			}
 
-			btn = html`<div class="btr-bundle-btn-alt btn-control-xs">${anim.altText}</div>`
-			alts.cont.prepend(btn)
+			btn = html`<div class="btr-bundle-btn-alt btn-control-xs">${altText}</div>`
+			cont.prepend(btn)
 
 			if (btn.nextElementSibling?.textContent === "NONE") {
 				// keep NONE as topmost
 				btn.nextElementSibling.after(btn)
 			}
 
-			anim.selections.push(alts.cont, btn)
+			selections.push(cont, btn)
 		} else {
 			btn.removeAttribute("disabled")
 		}
 
-		anim.btn = btn
+		const anim: BundleAnimation = {
+			assetId: assetId,
+			name: assetName,
+			animType: animType,
+			altText: altText,
+			isAlt: isAlt,
+			isBundleAnim: true,
+			selections,
+			btn,
+			onclick: (ev: Event) => {
+				if (anim.assetId) {
+					this.playAnimation(anim.assetId)
+				} else {
+					this.stopAnimation()
+				}
 
-		anim.onclick = (ev: Event) => {
-			if (anim.assetId) {
-				this.playAnimation(anim.assetId)
-			} else {
-				this.stopAnimation()
-			}
-
-			ev.stopImmediatePropagation()
-			ev.preventDefault()
+				ev.stopImmediatePropagation()
+				ev.preventDefault()
+			},
 		}
+
+		this.animMap[anim.assetId] = anim
 
 		on(anim.btn, "click", anim.onclick)
 		this.updateAnimButtons()
@@ -1312,19 +1468,20 @@ export const HoverPreview = (() => {
 		face: ["Head"],
 	}
 
-	const isPreviewableType = (assetTypeId: number) =>
-		WearableAssetTypeIds.includes(assetTypeId) || AnimationPreviewAssetTypeIds.includes(assetTypeId)
+	const isPreviewableType = (assetTypeId: number | undefined) =>
+		assetTypeId !== undefined &&
+		(WearableAssetTypeIds.includes(assetTypeId) || AnimationPreviewAssetTypeIds.includes(assetTypeId))
 
-	const frontCameraRotation = [0.15, 0.25, 0]
-	const backCameraRotation = [0.15, 2.89, 0]
+	const frontCameraRotation = [0.15, 0.25, 0] as const
+	const backCameraRotation = [0.15, 2.89, 0] as const
 
-	const lastPreviewedAssets: any[] = []
-	const invalidAssets: Record<string, any> = {}
-	let preview: any
+	const lastPreviewedAssets: AvatarAsset[] = []
+	const invalidAssets: Record<number, boolean> = {}
+	let preview: AvatarPreviewer | undefined
 	let debounceCounter = 0
-	let currentTarget: any
+	let currentTarget: Element | null | undefined
 
-	const setCameraDir = (cameraDir: any) => {
+	const setCameraDir = (preview: AvatarPreviewer, cameraDir: "Front" | "Back") => {
 		if (cameraDir === "Back") {
 			preview.scene.cameraRotation.set(...backCameraRotation)
 		} else {
@@ -1332,9 +1489,9 @@ export const HoverPreview = (() => {
 		}
 	}
 
-	const updatePreviewCamera = () => {
+	const updatePreviewCamera = (preview: AvatarPreviewer) => {
 		const addedObjects = new Set<THREE.Object3D>()
-		let cameraDir
+		let cameraDir: "Front" | "Back" | undefined
 
 		for (const asset of lastPreviewedAssets) {
 			const state = asset.get(preview.avatar.playerType)
@@ -1441,27 +1598,29 @@ export const HoverPreview = (() => {
 		preview.scene.cameraFocus.copy(box.max).add(box.min).multiplyScalar(0.5)
 		preview.scene.cameraZoom = Math.max(2.5, box.max.clone().sub(box.min).length() * 0.9)
 
-		setCameraDir(cameraDir || "Front")
+		setCameraDir(preview, cameraDir || "Front")
 	}
 
-	const initPreview = () => {
-		preview = window.preview = new AvatarPreviewer() as any
+	const initPreview = (): AvatarPreviewer => {
+		const created = new AvatarPreviewer()
+		preview = created
+		window.preview = created
 
-		preview.avatar.on("layeredRequestStateChanged", () => {
-			if (preview.container.parentNode) {
-				updatePreviewCamera()
+		created.avatar.on("layeredRequestStateChanged", () => {
+			if (created.container.parentNode) {
+				updatePreviewCamera(created)
 			}
 		})
 
-		preview.container.style.pointerEvents = "none"
+		created.container.style.pointerEvents = "none"
 
-		preview.scene.cameraControlsEnabled = false
-		preview.scene.cameraSlideEnabled = false
-		preview.scene.cameraSlide = 0
-		preview.scene.cameraRotation.set(...frontCameraRotation)
+		created.scene.cameraControlsEnabled = false
+		created.scene.cameraSlideEnabled = false
+		created.scene.cameraSlide = 0
+		created.scene.cameraRotation.set(...frontCameraRotation)
 
 		const rotBtn = html`<span class="btr-hover-preview-camera-rotate"></span>`
-		preview.container.append(rotBtn)
+		created.container.append(rotBtn)
 
 		on(rotBtn, "mousedown", (ev) => {
 			if (ev.button !== 0) {
@@ -1474,7 +1633,7 @@ export const HoverPreview = (() => {
 				const elapsed = time - (last || time)
 				last = time
 
-				preview.scene.cameraRotation.y += elapsed / 1e3
+				created.scene.cameraRotation.y += elapsed / 1e3
 				reqId = requestAnimationFrame(update)
 			}
 
@@ -1509,6 +1668,8 @@ export const HoverPreview = (() => {
 			ev.preventDefault()
 			ev.stopImmediatePropagation()
 		})
+
+		return created
 	}
 
 	const clearTarget = () => {
@@ -1518,11 +1679,11 @@ export const HoverPreview = (() => {
 		if (preview) {
 			preview.setEnabled(false)
 
-			preview.container.parentNode?.classList.remove("btr-preview-container-parent")
+			preview.container.parentElement?.classList.remove("btr-preview-container-parent")
 			preview.container.remove()
 
 			while (lastPreviewedAssets.length) {
-				lastPreviewedAssets.pop().remove()
+				lastPreviewedAssets.pop()?.remove()
 			}
 		}
 	}
@@ -1541,14 +1702,14 @@ export const HoverPreview = (() => {
 				return
 			}
 
-			initPreview()
-			preview.setEnabled(true)
+			const warming = initPreview()
+			warming.setEnabled(true)
 
-			await preview.waitForAppearance()
+			await warming.waitForAppearance()
 
 			// A hover that started meanwhile owns the preview now.
 			if (!currentTarget) {
-				preview.setEnabled(false)
+				warming.setEnabled(false)
 			}
 		}
 
@@ -1557,6 +1718,70 @@ export const HoverPreview = (() => {
 		} else {
 			setTimeout(() => void warmUp(), 1000)
 		}
+	}
+
+	/** First, which wearable or animation each lookup found; then the bundle's own outfit, if any. */
+	const readBundle = async (assetId: number): Promise<[ItemRef[], AvatarOutfit | null]> => {
+		const details: unknown = await RobloxApi.catalog.getBundleDetails(assetId)
+		const list = isRecord(details) ? details["items"] : null
+
+		if (!Array.isArray(list)) {
+			throw new Error("bundle details have no items")
+		}
+		const refPromises: Promise<ItemRef | null>[] = []
+		const outfitPromises: Promise<unknown>[] = []
+
+		// A part that fails is left out, so the rest of the bundle still previews.
+		for (const item of list as unknown[]) {
+			const type = isRecord(item) ? item["type"] : null
+			const id = isRecord(item) ? item["id"] : null
+
+			if (!isId(id)) {
+				continue
+			}
+
+			if (type === "Asset") {
+				refPromises.push(
+					AssetCache.resolveAsset(id).then(
+						(assetRequest) => ({
+							AssetId: id,
+							AssetTypeId: assetRequest.assetTypeId,
+						}),
+						() => null,
+					),
+				)
+			} else if (type === "UserOutfit") {
+				outfitPromises.push(RobloxApi.avatar.getOutfitDetails(id).catch(() => null))
+			}
+		}
+
+		const [refs, outfits] = await Promise.all([Promise.all(refPromises), Promise.all(outfitPromises)])
+
+		return [refs.filter((ref) => ref !== null), outfits.find(isAvatarOutfit) ?? null]
+	}
+
+	/** The idle animation of an avatar animation's model: the heaviest one of its idle group. */
+	const idleAnimationOf = (model: RBXInstance[]): AnimId | null => {
+		const folder = model.find((x) => x["Name"] === "R15Anim" && x["ClassName"] === "Folder")
+		const group =
+			folder &&
+			(folder.Children.find((x) => String(x["Name"]).toLowerCase().includes("idle")) ||
+				folder.Children[0])
+		const anim =
+			group &&
+			group.Children.map((x) => ({
+				id: animationIdOf(x),
+				weight: Number(x.Children[0]?.["Value"]) || 0,
+			}))
+				.filter((x) => x.id)
+				.reduce((prev, cur) => (!prev || cur.weight > prev.weight ? cur : prev))
+
+		return anim ? anim.id : null
+	}
+
+	const animationIdOf = (inst: RBXInstance | undefined): string | null => {
+		const url: unknown = inst?.["AnimationId"]
+		return typeof url === "string" ? AssetCache.getAssetIdFromUrl(url) : null
 	}
 
 	return {
@@ -1621,8 +1846,8 @@ export const HoverPreview = (() => {
 				thumbCont.addEventListener("mouseleave", mouseLeave, { once: true })
 
 				const isBundle = anchor.href.includes("/bundles/")
-				let targetOutfitId: any
-				let playingAnimId: any
+				let targetOutfitId: number | undefined
+				let playingAnimId: AnimId | undefined
 
 				// Never marks the item invalid: an empty result is as likely a rate limit.
 				const finalizeLoad = () => {
@@ -1636,20 +1861,23 @@ export const HoverPreview = (() => {
 						return
 					}
 
-					preview.setOutfit(targetOutfitId, "Outfit")
-					preview.initPlayerTypeFromPlayingAnimation = true
+					// Adding an asset or animation made it, just before.
+					const shown = preview ?? initPreview()
 
-					if (preview.appearance) {
-						preview.setPlayerType(preview.appearance.playerAvatarType)
+					shown.setOutfit(targetOutfitId, "Outfit")
+					shown.initPlayerTypeFromPlayingAnimation = true
+
+					if (shown.appearance) {
+						shown.setPlayerType(shown.appearance.playerAvatarType)
 					}
 
 					if (playingAnimId) {
-						preview.playAnimation(playingAnimId)
+						shown.playAnimation(playingAnimId)
 					} else {
-						preview.loadDefaultAnimation()
+						shown.loadDefaultAnimation()
 					}
 
-					preview.waitForAppearance().then(() => {
+					void shown.waitForAppearance().then(() => {
 						if (debounceCounter !== debounce) {
 							return
 						}
@@ -1664,65 +1892,69 @@ export const HoverPreview = (() => {
 							}
 						}
 
-						updatePreviewCamera()
+						updatePreviewCamera(shown)
 
-						thumbCont.append(preview.container)
+						thumbCont.append(shown.container)
 						thumbCont.classList.add("btr-preview-container-parent")
 					})
 				}
 
-				const addAssetPreview = (assetId: any, assetTypeId?: any, meta?: any) => {
-					if (!preview) {
-						initPreview()
-					}
-
-					if (assetTypeId === 24) {
-						playingAnimId = assetId
-					} else {
-						const asset = preview.addAssetPreview(assetId, assetTypeId, meta)
-						if (!asset) {
-							return
-						}
-
-						lastPreviewedAssets.push(asset)
-					}
-
+				const showPreview = (shown: AvatarPreviewer) => {
 					if (isLibraryItem) {
 						thumbCont.classList.add("btr-preview-loading")
 					}
 
-					preview.setEnabled(true)
+					shown.setEnabled(true)
 				}
 
-				const addItems = async (items: any[]) => {
+				const addAnimationPreview = (animId: AnimId) => {
+					const shown = preview ?? initPreview()
+					playingAnimId = animId
+					showPreview(shown)
+				}
+
+				const addAssetPreview = (assetId: number, assetTypeId: number, meta?: AssetMeta) => {
+					if (assetTypeId === 24) {
+						addAnimationPreview(assetId)
+						return
+					}
+
+					const shown = preview ?? initPreview()
+					const asset = shown.addAssetPreview(assetId, assetTypeId, meta)
+					if (!asset) {
+						return
+					}
+
+					lastPreviewedAssets.push(asset)
+					showPreview(shown)
+				}
+
+				const addItems = async (items: ItemRef[], outfit: AvatarOutfit | null) => {
 					if (debounceCounter !== debounce) {
 						return
 					}
 
-					const outfit = items.find((x: any) => x?.outfitType === "Avatar")
 					if (outfit) {
 						targetOutfitId = outfit.id
 					}
 
-					let curAnim
+					let curAnim: (ItemRef & { AssetTypeId: number }) | undefined
 					for (const item of items) {
-						if (!item || item.outfitType) {
+						const type = item.AssetTypeId
+
+						if (type === undefined) {
 							continue
 						}
 
-						if (WearableAssetTypeIds.includes(item.AssetTypeId)) {
+						if (WearableAssetTypeIds.includes(type)) {
 							addAssetPreview(
 								item.AssetId,
-								item.AssetTypeId,
-								outfit?.assets.find((x: any) => x.id === item.AssetId)?.meta,
+								type,
+								outfit?.assets.find((x) => x.id === item.AssetId)?.meta,
 							)
-						} else if (AnimationPreviewAssetTypeIds.includes(item.AssetTypeId)) {
-							if (
-								!curAnim ||
-								item.AssetTypeId === 61 ||
-								(item.AssetTypeId === 51 && curAnim.AssetTypeId !== 61)
-							) {
-								curAnim = item
+						} else if (AnimationPreviewAssetTypeIds.includes(type)) {
+							if (!curAnim || type === 61 || (type === 51 && curAnim.AssetTypeId !== 61)) {
+								curAnim = { AssetId: item.AssetId, AssetTypeId: type }
 							}
 						}
 					}
@@ -1730,46 +1962,29 @@ export const HoverPreview = (() => {
 					if (curAnim) {
 						if (curAnim.AssetTypeId === 24) {
 							// Animation
-							addAssetPreview(curAnim.AssetId, 24)
+							addAnimationPreview(curAnim.AssetId)
 						} else if (curAnim.AssetTypeId === 61) {
 							// EmoteAnimation
 							const model = await AssetCache.loadModel(curAnim.AssetId)
-							if (debounceCounter !== debounce) {
+							if (debounceCounter !== debounce || !model) {
 								return
 							}
 
-							const anim = model.find((x: any) => x.ClassName === "Animation")
-							const animId = anim && AssetCache.getAssetIdFromUrl(anim.AnimationId)
+							const animId = animationIdOf(model.find((x) => x["ClassName"] === "Animation"))
 
 							if (animId) {
-								addAssetPreview(animId, 24)
+								addAnimationPreview(animId)
 							}
 						} else {
 							const model = await AssetCache.loadModel(curAnim.AssetId)
-							if (debounceCounter !== debounce) {
+							if (debounceCounter !== debounce || !model) {
 								return
 							}
 
-							const folder = model.find(
-								(x: any) => x.Name === "R15Anim" && x.ClassName === "Folder",
-							)
-							const group =
-								folder &&
-								(folder.Children.find((x: any) => x.Name.toLowerCase().includes("idle")) ||
-									folder.Children[0])
-							const anim =
-								group &&
-								group.Children.map((x: any) => ({
-									id: AssetCache.getAssetIdFromUrl(x.AnimationId),
-									weight: (x.Children.length && x.Children[0].Value) || 0,
-								}))
-									.filter((x: any) => x.id)
-									.reduce((prev: any, cur: any) =>
-										!prev || cur.weight > prev.weight ? cur : prev,
-									)
+							const animId = idleAnimationOf(model)
 
-							if (anim) {
-								addAssetPreview(anim.id, 24)
+							if (animId) {
+								addAnimationPreview(animId)
 							}
 						}
 					}
@@ -1790,38 +2005,21 @@ export const HoverPreview = (() => {
 						thumbCont.classList.add("btr-preview-loading")
 					}
 
-					let items: any[]
+					let bundle: [ItemRef[], AvatarOutfit | null]
 
 					try {
-						const details = await RobloxApi.catalog.getBundleDetails(assetId)
-						const promises: any[] = []
-
-						// A part that fails is left out, so the rest of the bundle still previews.
-						for (const item of details.items) {
-							if (item.type === "Asset") {
-								promises.push(
-									AssetCache.resolveAsset(item.id).then(
-										(assetRequest: any) => ({
-											AssetId: item.id,
-											AssetTypeId: assetRequest.assetTypeId,
-										}),
-										() => null,
-									),
-								)
-							} else if (item.type === "UserOutfit") {
-								promises.push(RobloxApi.avatar.getOutfitDetails(item.id).catch(() => null))
-							}
-						}
-
-						items = await Promise.all(promises)
+						bundle = await readBundle(assetId)
 					} catch {
 						return giveUp()
 					}
 
-					addItems(items)
+					void addItems(...bundle)
 				} else {
 					const info = await AssetCache.resolveAsset(assetId).then(
-						(assetRequest: any) => ({ AssetId: assetId, AssetTypeId: assetRequest.assetTypeId }),
+						(assetRequest): ItemRef => ({
+							AssetId: assetId,
+							AssetTypeId: assetRequest.assetTypeId,
+						}),
 						() => null,
 					)
 
@@ -1843,7 +2041,7 @@ export const HoverPreview = (() => {
 						thumbCont.classList.add("btr-preview-loading")
 					}
 
-					addItems([info])
+					void addItems([info], null)
 				}
 			})
 		},

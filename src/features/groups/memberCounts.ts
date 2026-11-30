@@ -6,6 +6,7 @@ import { formatNumber, getJson } from "@/util"
 import { observe, watch } from "@/dom/watch"
 import { waitForRobloxResponse } from "@/api/robloxResponses"
 import { find } from "@/dom/query"
+import { field, listOf } from "@/api/check"
 
 // A count Roblox shortened, "13.5M+ Members"; the words after stay as Roblox wrote them.
 const ROUNDED_COUNT = /^([\d.,]+[KMB]?\+?)(\s.*)$/i
@@ -97,7 +98,7 @@ const showExactMemberCounts = (groupId: number, signal: AbortSignal) => {
 
 	waitForRobloxResponse((responseUrl) => responseUrl === url)
 		.then((json) => json ?? getJson(url))
-		.then((group) => learnCounts([[String(groupId), group?.memberCount]]))
+		.then((group) => learnCounts([[String(groupId), field(group, "memberCount")]]))
 		.catch(() => {})
 
 	loggedInUserPromise
@@ -112,10 +113,12 @@ const showExactMemberCounts = (groupId: number, signal: AbortSignal) => {
 					url.includes(`groups.roblox.com/v1/users/${userId}/groups/roles`),
 				)) ?? (await api.groups.rolesOf({ userId }).then((data) => ({ data })))
 
-			if (Array.isArray(json?.data)) {
+			const entries = field(json, "data")
+
+			if (Array.isArray(entries)) {
 				btrLocalStorage.setItem(
 					`ownCommunities-${userId}`,
-					json.data.map((entry: any) => entry.group.id),
+					entries.map((entry: unknown) => field(entry, "group", "id")),
 					{ expires: Date.now() + OWN_COMMUNITIES_KEPT_FOR },
 				)
 			}
@@ -124,9 +127,13 @@ const showExactMemberCounts = (groupId: number, signal: AbortSignal) => {
 		})
 		.then((json) => {
 			learnCounts(
-				(json?.data ?? []).map(
-					(entry: any) => [String(entry.group?.id), entry.group?.memberCount] as [string, unknown],
-				),
+				listOf(json, "data", (entry) => entry)?.map(
+					(entry) =>
+						[String(field(entry, "group", "id")), field(entry, "group", "memberCount")] as [
+							string,
+							unknown,
+						],
+				) ?? [],
 			)
 		})
 		.catch(() => {})

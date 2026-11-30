@@ -14,7 +14,9 @@ export const catalog = {
 		url: () => "https://catalog.roblox.com/v1/catalog/items/details",
 		body: (p: { items: readonly { itemType: CatalogItemType; id: number }[] }) => ({ items: p.items }),
 		parse: (json) =>
-			listOf(json, "data", (item) => (isRecord(item) && isId(item.id) ? (item as CatalogItem) : null)),
+			listOf(json, "data", (item) =>
+				isRecord(item) && isId(item["id"]) ? (item as CatalogItem) : null,
+			),
 	}),
 
 	/** The exact number of favorites, which the item page rounds. */

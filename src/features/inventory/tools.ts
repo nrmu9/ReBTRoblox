@@ -16,7 +16,7 @@ import {
 	type Removable,
 } from "@/features/inventory/removable"
 import { on } from "@/dom/events"
-import { req } from "@/dom/query"
+import { findAll, req } from "@/dom/query"
 
 // Roblox states no limit for deleting; this keeps a long list from looking like a burst.
 const REMOVE_GAP = 600
@@ -72,7 +72,7 @@ export const initInventoryTools = (): void => {
 	const remove = alertButton("Remove")
 	bar.append(remove)
 
-	const cards = () => [...document.querySelectorAll<HTMLElement>(CARDS)]
+	const cards = () => findAll<HTMLElement>(document, CARDS)
 	const nouns = () =>
 		isBadgeType(assetType) ? (["badge", "badges"] as const) : (["item", "items"] as const)
 

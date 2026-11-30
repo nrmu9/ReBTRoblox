@@ -2,7 +2,7 @@ import { thumbnails } from "@/api/cache"
 import { defineFeature } from "@/runtime/define"
 import { watch } from "@/dom/watch"
 import { html } from "@/dom/html"
-import { isId, isRecord } from "@/platform/pageInput"
+import { field, isId, isRecord } from "@/api/check"
 import { formatNumber, formatUrlName, getJson } from "@/util"
 import { chip } from "@/features/bulk/select"
 import { setChipPressed } from "@/ui/chip"
@@ -20,14 +20,14 @@ interface Pending {
 }
 
 const readPending = (json: unknown): Pending[] =>
-	(isRecord(json) && Array.isArray(json.data) ? json.data : []).flatMap((group: unknown) =>
-		isRecord(group) && isId(group.id) && typeof group.name === "string"
+	(isRecord(json) && Array.isArray(json["data"]) ? json["data"] : []).flatMap((group: unknown) =>
+		isRecord(group) && isId(group["id"]) && typeof group["name"] === "string"
 			? [
 					{
-						id: group.id,
-						name: group.name,
-						members: Number.isSafeInteger(group.memberCount)
-							? (group.memberCount as number)
+						id: group["id"],
+						name: group["name"],
+						members: Number.isSafeInteger(group["memberCount"])
+							? (group["memberCount"] as number)
 							: null,
 					},
 				]
@@ -49,7 +49,8 @@ const loadPending = (): Promise<Pending[] | null> =>
 		for (const group of groups) {
 			if (group.members === null) {
 				const details = await getJson(`https://groups.roblox.com/v1/groups/${group.id}`)
-				group.members = Number.isSafeInteger(details?.memberCount) ? details.memberCount : null
+				const members = field(details, "memberCount")
+				group.members = Number.isSafeInteger(members) ? (members as number) : null
 			}
 		}
 
@@ -103,17 +104,17 @@ const fillIcons = async (list: HTMLElement, ids: number[]) => {
 const ICONS_PER_REQUEST = 100
 
 const showList = async (list: HTMLElement) => {
-	if (list.dataset.loaded) {
+	if (list.dataset["loaded"]) {
 		return
 	}
 
-	list.dataset.loaded = "true"
+	list.dataset["loaded"] = "true"
 	list.replaceChildren(html`<div class="padding-y-medium content-muted">Loading...</div>`)
 
 	const groups = await loadPending()
 
 	if (!groups) {
-		delete list.dataset.loaded
+		delete list.dataset["loaded"]
 		list.replaceChildren(
 			html`<div class="padding-y-medium content-muted">Couldn't load your requests.</div>`,
 		)

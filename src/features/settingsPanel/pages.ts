@@ -3,9 +3,10 @@ import { SETTINGS } from "@/platform/settings"
 import { CUSTOM_RENDERERS } from "@/features/settingsPanel/custom"
 import type { PanelPagePlan } from "@/features/settingsPanel/plan"
 import { makeReset, makeRow, makeSwitch, type Rows } from "@/features/settingsPanel/rows"
-import type { SettingsModalState } from "@/features/settingsPanel/state"
-import { req } from "@/dom/query"
+import type { OpenSettingsModal } from "@/features/settingsPanel/state"
+import { req, findAll } from "@/dom/query"
 import { on } from "@/dom/events"
+import { must } from "@/util"
 
 const buildMaster = (page: HTMLElement, master: NonNullable<PanelPagePlan["master"]>, { nextId }: Rows) => {
 	const { path, row: decl } = master
@@ -14,7 +15,7 @@ const buildMaster = (page: HTMLElement, master: NonNullable<PanelPagePlan["maste
 	const { wrap, input } = makeSwitch(id)
 
 	row.classList.add("btr-setting-master")
-	row.dataset.path = path
+	row.dataset["path"] = path
 	row.append(makeReset(path), wrap)
 
 	on(input, "change", () => SETTINGS.setDynamic(path, input.checked))
@@ -28,15 +29,15 @@ const buildMaster = (page: HTMLElement, master: NonNullable<PanelPagePlan["maste
 	update()
 
 	page.append(html`<div class="btr-setting-card btr-setting-card-master"></div>`)
-	page.lastElementChild!.append(row)
+	must(page.lastElementChild, "section").append(row)
 }
 
 const buildPage = (plan: PanelPagePlan, rows: Rows) => {
 	const page = html`<section class="btr-settings-page" role="tabpanel">
 		<h3 class="btr-settings-page-title">${plan.label}</h3>
 	</section>`
-	page.dataset.name = plan.name
-	page.dataset.label = plan.label
+	page.dataset["name"] = plan.name
+	page.dataset["label"] = plan.label
 
 	// Consecutive rows share a card; a heading or any other block starts a new one.
 	let card: HTMLElement | null = null
@@ -82,7 +83,7 @@ const buildPage = (plan: PanelPagePlan, rows: Rows) => {
 }
 
 /** Builds every page and its tab from the plan, before the "no results" note. */
-export const buildPages = (modal: SettingsModalState, plan: readonly PanelPagePlan[], rows: Rows) => {
+export const buildPages = (modal: OpenSettingsModal, plan: readonly PanelPagePlan[], rows: Rows) => {
 	modal.contentDivs = {}
 	const tabs = req(modal.settingsDiv, ".btr-settings-tabs")
 	const empty = req(modal.settingsDiv, ".btr-settings-empty")
@@ -96,19 +97,19 @@ export const buildPages = (modal: SettingsModalState, plan: readonly PanelPagePl
 			<span class="icon" aria-hidden="true"></span>
 			<span class="btr-settings-tab-label">${pagePlan.label}</span>
 		</button>`
-		tab.dataset.page = pagePlan.name
-		tab.firstElementChild!.classList.add(`icon-regular-${pagePlan.icon}`)
+		tab.dataset["page"] = pagePlan.name
+		must(tab.firstElementChild, "tab icon").classList.add(`icon-regular-${pagePlan.icon}`)
 		tab.tabIndex = -1
-		on(tab, "click", () => modal.switchContent(pagePlan.name))
+		on(tab, "click", () => modal["switchContent"](pagePlan.name))
 		tabs.append(tab)
 	}
 
 	return tabs
 }
 
-export const followTabKeys = (modal: SettingsModalState, tabs: HTMLElement) => {
+export const followTabKeys = (modal: OpenSettingsModal, tabs: HTMLElement) => {
 	on(tabs, "keydown", (ev: KeyboardEvent) => {
-		const all = [...tabs.children] as HTMLElement[]
+		const all = findAll<HTMLElement>(tabs, "> *")
 		const index = all.indexOf(document.activeElement as HTMLElement)
 
 		const target =
@@ -125,7 +126,7 @@ export const followTabKeys = (modal: SettingsModalState, tabs: HTMLElement) => {
 		if (index !== -1 && target) {
 			ev.preventDefault()
 			target.focus()
-			modal.switchContent(target.dataset.page!)
+			modal.switchContent(target.dataset["page"] ?? "")
 		}
 	})
 }

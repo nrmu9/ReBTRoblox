@@ -168,12 +168,12 @@ export const universeBoxFeature = defineFeature({
 	async run(ctx) {
 		const meta = await gameMeta(ctx)
 
-		if (!meta || meta.dataset.placeId === meta.dataset.rootPlaceId) {
+		if (!meta || meta.dataset["placeId"] === meta.dataset["rootPlaceId"]) {
 			return
 		}
 
-		const rootPlaceId = meta.dataset.rootPlaceId
-		const rootPlaceName = meta.dataset.placeName ?? ""
+		const rootPlaceId = meta.dataset["rootPlaceId"]
+		const rootPlaceName = meta.dataset["placeName"] ?? ""
 
 		const box = html` <div class="section-content btr-universe-box">
 			This place is part of

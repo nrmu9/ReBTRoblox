@@ -2,7 +2,9 @@ import { expectFound } from "@/dev/health"
 import { html } from "@/dom/html"
 import { injectScript } from "@/platform/messaging"
 import { delay, formatNumber } from "@/util"
-import { profileSent, waitForComponent, type ProfileJson } from "@/features/profile/profileData"
+import { componentOf, profileSent, waitForComponent, type ProfileJson } from "@/features/profile/profileData"
+import { field } from "@/api/check"
+import { sumVisits } from "@/features/social/parse"
 import type { Layout } from "@/features/profile/layout/types"
 import { api, orNull } from "@/api"
 import { dateFormat } from "@/util/date"
@@ -18,7 +20,7 @@ const loadAbout = ({ userId, profileId }: Layout): Promise<ProfileJson | null> =
 		waitForComponent(profileId, "About"),
 		delay(ABOUT_WAIT).then(() => {
 			// Settled already when the page sent it, so it is not asked for again.
-			const sent = expectFound("About sent by the page", profileSent(profileId)?.components?.About)
+			const sent = expectFound("About sent by the page", componentOf(profileSent(profileId), "About"))
 			return sent
 				? (profileSent(profileId) ?? null)
 				: orNull(api.profiles.components({ userId, components: ["About", "Actions"] }))
@@ -48,21 +50,24 @@ const addShowMore = (desc: HTMLElement) => {
 
 /** Roblox's menu shows who blocked: Unblock when you did, only Block when they did. */
 const markBlocked = (layout: Layout, json: ProfileJson | null) => {
-	const about = json?.components?.About
-	const actions = json?.components?.Actions ?? profileSent(layout.profileId)?.components?.Actions
-	const canUnblock = actions?.contextual?.includes?.("Unblock")
-	const cannotAdd = actions?.buttons?.some?.((button: any) => button?.type === "CannotAddFriend")
+	const about = componentOf(json, "About")
+	const actions = componentOf(json, "Actions") ?? componentOf(profileSent(layout.profileId), "Actions")
+	const contextual = field(actions, "contextual")
+	const buttons = field(actions, "buttons")
+	const canUnblock = Array.isArray(contextual) && contextual.includes("Unblock")
+	const cannotAdd =
+		Array.isArray(buttons) && buttons.some((button) => field(button, "type") === "CannotAddFriend")
 
 	if (canUnblock) {
-		document.body.dataset.btrBlocked = "them"
+		document.body.dataset["btrBlocked"] = "them"
 	} else if (json && !about && cannotAdd) {
-		document.body.dataset.btrBlocked = "you"
+		document.body.dataset["btrBlocked"] = "you"
 	}
 }
 
 const showDescription = ({ ctx, root }: Layout, json: ProfileJson | null) => {
-	const about = json?.components?.About
-	const descText = about?.description
+	const about = componentOf(json, "About")
+	const descText = field(about, "description")
 	const desc = req(root, ".btr-profile-description-content")
 
 	if (!descText) {
@@ -74,40 +79,39 @@ const showDescription = ({ ctx, root }: Layout, json: ProfileJson | null) => {
 		return
 	}
 
-	desc.textContent = descText
+	desc.textContent = String(descText)
 
 	// Linked as Roblox's own layout does, so its Roblox links can show what they point to.
 	if (ctx.settings.isOn("general.richLinks")) {
-		desc.dataset.btrLinkify = "profile"
+		desc.dataset["btrLinkify"] = "profile"
 		injectScript.call("linkify", `[data-btr-linkify="profile"]`)
 	}
 
 	addShowMore(desc)
 }
 
-const showSocialLinks = ({ root }: Layout, about: any) => {
-	const socialLinks = about?.socialLinks
+const showSocialLinks = ({ root }: Layout, about: unknown) => {
+	const socialLinks = field(about, "socialLinks")
 
 	if (!socialLinks) {
 		return
 	}
 
-	for (const [key, entry] of Object.entries(socialLinks) as [string, any][]) {
+	for (const [key, entry] of Object.entries(socialLinks)) {
 		if (!entry) {
 			continue
 		}
 
-		const link = html<HTMLAnchorElement>`<a class="btr-social-link" href=${entry?.url}
+		const link = html<HTMLAnchorElement>`<a class="btr-social-link" href=${field(entry, "url")}
 			><span class="icon icon-regular-${key === "x" ? "twitter" : key}"></span
 		></a>`
 		req(root, ".btr-profile-social-links").append(link)
 	}
 }
 
-const showNameHistory = ({ root }: Layout, about: any) => {
-	const nameHistory = Array.isArray(about?.nameHistory)
-		? about.nameHistory.filter((name: unknown) => typeof name === "string")
-		: []
+const showNameHistory = ({ root }: Layout, about: unknown) => {
+	const names = field(about, "nameHistory")
+	const nameHistory = Array.isArray(names) ? names.filter((name: unknown) => typeof name === "string") : []
 
 	if (nameHistory.length) {
 		const history = req(root, ".btr-name-history")
@@ -118,7 +122,7 @@ const showNameHistory = ({ root }: Layout, about: any) => {
 }
 
 /** The bio, links, name history and stats; the place visits add up their public games. */
-export const fillAbout = (layout: Layout, games: Promise<any>): void => {
+export const fillAbout = (layout: Layout, games: Promise<unknown>): void => {
 	const { root, platform } = layout
 
 	void loadAbout(layout).then((json) => {
@@ -126,7 +130,7 @@ export const fillAbout = (layout: Layout, games: Promise<any>): void => {
 			return
 		}
 
-		const about = json?.components?.About
+		const about = componentOf(json, "About")
 
 		markBlocked(layout, json)
 		showDescription(layout, json)
@@ -135,19 +139,17 @@ export const fillAbout = (layout: Layout, games: Promise<any>): void => {
 		req(root, ".btr-profile-stats").style.display = ""
 		showNameHistory(layout, about)
 
-		const joinDate = about?.joinDateTime
-		if (joinDate) {
+		const joinDate = field(about, "joinDateTime")
+		if (typeof joinDate === "string" && joinDate) {
 			req(root, ".btr-stats-joindate").textContent = dateFormat(new Date(joinDate), "M/D/YYYY")
 		}
 
 		void games.then((json) => {
-			let visits = 0
+			const list = field(json, "data")
 
-			for (const game of json.data) {
-				visits += game.placeVisits
+			if (Array.isArray(list)) {
+				req(root, ".btr-stats-placevisits").textContent = formatNumber(sumVisits(list))
 			}
-
-			req(root, ".btr-stats-placevisits").textContent = formatNumber(visits)
 		})
 
 		const friendsPlaceholder = find<HTMLElement>(root, ".placeholder-friends")

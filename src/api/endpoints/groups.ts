@@ -9,15 +9,15 @@ export interface GroupMembership {
 }
 
 const readMembership = (json: unknown): GroupMembership | null => {
-	if (!isRecord(json) || !isRecord(json.group) || !isId(json.group.id)) {
+	if (!isRecord(json) || !isRecord(json["group"]) || !isId(json["group"]["id"])) {
 		return null
 	}
 
-	const role = isRecord(json.role) ? json.role : {}
+	const role = isRecord(json["role"]) ? json["role"] : {}
 
 	return {
-		group: { ...json.group, id: json.group.id, name: String(json.group.name ?? "") },
-		role: { ...role, name: String(role.name ?? ""), rank: Number(role.rank) || 0 },
+		group: { ...json["group"], id: json["group"]["id"], name: String(json["group"]["name"] ?? "") },
+		role: { ...role, name: String(role["name"] ?? ""), rank: Number(role["rank"]) || 0 },
 	}
 }
 

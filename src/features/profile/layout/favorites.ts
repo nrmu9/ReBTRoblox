@@ -7,6 +7,7 @@ import { RobloxApi } from "@/api/RobloxApi"
 import { thumbnails, type ThumbRequest } from "@/api/cache"
 import { on } from "@/dom/events"
 import { req, find, findAll } from "@/dom/query"
+import { field, str } from "@/api/check"
 
 const PAGE_SIZE = 6
 const FETCH_SIZE = 100
@@ -45,66 +46,93 @@ const categoryMenu = () =>
 		</ul>
 	</div>`
 
-/** One page of their favorites in a category, as cards' data; places, creator store assets and catalog items each have their own API. */
-const fetchFavorites = (userId: number, category: number, cursor: string): Promise<any> => {
-	if (category === AssetType.Place) {
-		return RobloxApi.games.getFavorites(userId, FETCH_SIZE, cursor).then((json) => {
-			json.data = json.data.map((x: any) => ({
-				url: `/games/${x.rootPlace?.id}/`,
-				id: x.rootPlace?.id,
-				gameId: x.id,
-				assetTypeId: category,
-				name: x.name,
-				creator: {
-					id: x.creator.id,
-					type: x.creator.type,
-					name: x.creator.name,
-					verified: false,
-				},
-			}))
+interface Favorite {
+	url: string
+	id: number
+	gameId?: number
+	assetTypeId: unknown
+	name: unknown
+	creator: { id: unknown; type: unknown; name: unknown; verified: unknown }
+}
 
-			return json
-		})
+interface FavoritePage {
+	data: Favorite[]
+	nextPageCursor: string
+}
+
+const readFavorites = (json: unknown, read: (item: unknown) => Favorite): FavoritePage => {
+	const list = field(json, "data")
+
+	if (!Array.isArray(list)) {
+		throw new TypeError("Favorites are not a list")
+	}
+
+	return { data: list.map(read), nextPageCursor: str(field(json, "nextPageCursor")) ?? "" }
+}
+
+/** One page of their favorites in a category, as cards' data; places, creator store assets and catalog items each have their own API. */
+const fetchFavorites = (userId: number, category: number, cursor: string): Promise<FavoritePage> => {
+	if (category === AssetType.Place) {
+		return RobloxApi.games.getFavorites(userId, FETCH_SIZE, cursor).then((json) =>
+			readFavorites(json, (x) => {
+				const placeId = field(x, "rootPlace", "id")
+
+				return {
+					url: `/games/${placeId}/`,
+					id: Number(placeId),
+					gameId: Number(field(x, "id")),
+					assetTypeId: category,
+					name: field(x, "name"),
+					creator: {
+						id: field(x, "creator", "id"),
+						type: field(x, "creator", "type"),
+						name: field(x, "creator", "name"),
+						verified: false,
+					},
+				}
+			}),
+		)
 	}
 
 	if (CREATOR_STORE_TYPES.includes(category)) {
-		return RobloxApi.toolboxService.getFavorites(userId, category, FETCH_SIZE, cursor).then((json) => {
-			json.data = json.data.map((x: any) => ({
-				url: `https://create.roblox.com/store/asset/${x.asset.id}/`,
-				id: x.asset.id,
-				assetTypeId: x.asset.assetTypeId,
-				name: x.asset.name,
-				creator: {
-					id: x.creator.creator.match(/\/(\d+)/)?.[1],
-					type: x.creator.creator.includes("user/") ? "User" : "Group",
-					name: x.creator.name,
-					verified: x.creator.verified,
-				},
-			}))
+		return RobloxApi.toolboxService.getFavorites(userId, category, FETCH_SIZE, cursor).then((json) =>
+			readFavorites(json, (x) => {
+				const assetId = field(x, "asset", "id")
+				const creator = String(field(x, "creator", "creator"))
 
-			return json
-		})
+				return {
+					url: `https://create.roblox.com/store/asset/${assetId}/`,
+					id: Number(assetId),
+					assetTypeId: field(x, "asset", "assetTypeId"),
+					name: field(x, "asset", "name"),
+					creator: {
+						id: creator.match(/\/(\d+)/)?.[1],
+						type: creator.includes("user/") ? "User" : "Group",
+						name: field(x, "creator", "name"),
+						verified: field(x, "creator", "verified"),
+					},
+				}
+			}),
+		)
 	}
 
-	return RobloxApi.catalog.getFavorites(userId, category, FETCH_SIZE, cursor).then((json) => {
-		json.data = json.data.map((x: any) => ({
-			url: `/catalog/${x.id}/`,
-			id: x.id,
-			assetTypeId: x.assetType,
-			name: x.name,
+	return RobloxApi.catalog.getFavorites(userId, category, FETCH_SIZE, cursor).then((json) =>
+		readFavorites(json, (x) => ({
+			url: `/catalog/${field(x, "id")}/`,
+			id: Number(field(x, "id")),
+			assetTypeId: field(x, "assetType"),
+			name: field(x, "name"),
 			creator: {
-				id: x.creatorTargetId,
-				type: x.creatorType,
-				name: x.creatorName,
-				verified: x.creatorHasVerifiedBadge,
+				id: field(x, "creatorTargetId"),
+				type: field(x, "creatorType"),
+				name: field(x, "creatorName"),
+				verified: field(x, "creatorHasVerifiedBadge"),
 			},
-		}))
-
-		return json
-	})
+		})),
+	)
 }
 
-const favoriteCard = (item: any) =>
+const favoriteCard = (item: Favorite) =>
 	html` <li class="list-item game-card">
 		<div class="card-item game-card-container">
 			<a href="${item.url}" title="${item.name}">
@@ -128,6 +156,14 @@ const favoriteCard = (item: any) =>
 		</div>
 	</li>`
 
+interface CategoryData {
+	items: Favorite[]
+	nextPage: number
+	nextPageCursor: string
+	hasMore: boolean
+	totalItems: number
+}
+
 /** Their favorites, Places first, with a menu for the other categories. */
 export const initFavorites = ({ root, userId }: Layout): void => {
 	const favorites = req(root, ".btr-profile-favorites")
@@ -138,12 +174,12 @@ export const initFavorites = ({ root, userId }: Layout): void => {
 	hlist.after(pager)
 
 	let isLoading = false
-	let lastCategory: any = null
+	let lastCategory: number | null = null
 
 	const dropdown = categoryMenu()
 	req(favorites, ".container-header").append(dropdown)
 
-	const favoriteData: Record<string, any> = {}
+	const favoriteData: Record<number, CategoryData> = {}
 
 	const loadPage = async (category: number, page: number) => {
 		if (isLoading) {
@@ -162,6 +198,7 @@ export const initFavorites = ({ root, userId }: Layout): void => {
 				nextPage: 1,
 				nextPageCursor: "",
 				hasMore: true,
+				totalItems: 0,
 			}
 
 			favoriteData[category] = data
@@ -207,7 +244,7 @@ export const initFavorites = ({ root, userId }: Layout): void => {
 		}
 
 		const requests: ThumbRequest[] = []
-		const cards: any[] = []
+		const cards: HTMLElement[] = []
 
 		for (let i = pageStart; i < pageEnd; i++) {
 			const item = data.items[i]
@@ -220,7 +257,7 @@ export const initFavorites = ({ root, userId }: Layout): void => {
 			requests.push({
 				format: "Webp",
 				size: "150x150",
-				id: category === AssetType.Place ? item.gameId : item.id,
+				id: category === AssetType.Place ? (item.gameId ?? 0) : item.id,
 				type: category === AssetType.Place ? "GameIcon" : "Asset",
 			})
 			cards.push(card)
@@ -236,7 +273,11 @@ export const initFavorites = ({ root, userId }: Layout): void => {
 			requests.forEach((request, index) => {
 				void thumbnails.lookup(request).then((thumb) => {
 					if (thumb) {
-						req<HTMLImageElement>(cards[index], ".game-card-thumb").src = thumb.imageUrl ?? ""
+						const card = cards[index]
+
+						if (card) {
+							req<HTMLImageElement>(card, ".game-card-thumb").src = thumb.imageUrl ?? ""
+						}
 					}
 				})
 			})
@@ -245,7 +286,7 @@ export const initFavorites = ({ root, userId }: Layout): void => {
 
 	const onclick = (ev: Event) => {
 		ev.preventDefault()
-		const cat = +(ev.currentTarget as HTMLElement).getAttribute("data-value")!
+		const cat = Number((ev.currentTarget as HTMLElement).getAttribute("data-value"))
 		if (Number.isSafeInteger(cat)) {
 			void loadPage(cat, 1)
 		}
@@ -255,6 +296,6 @@ export const initFavorites = ({ root, userId }: Layout): void => {
 		on(btn, "click", onclick)
 	}
 
-	pager.onsetpage = (page) => loadPage(lastCategory, page)
+	pager.onsetpage = (page) => void loadPage(lastCategory ?? AssetType.Place, page)
 	ready(() => loadPage(AssetType.Place, 1))
 }

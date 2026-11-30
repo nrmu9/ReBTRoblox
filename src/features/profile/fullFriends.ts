@@ -1,5 +1,6 @@
 import { defineFeature } from "@/runtime/define"
-import { waitForComponent } from "@/features/profile/profileData"
+import { componentOf, waitForComponent } from "@/features/profile/profileData"
+import { field } from "@/api/check"
 import { formatNumber } from "@/util"
 import { loggedInUserPromise } from "@/runtime/user"
 
@@ -14,15 +15,17 @@ export const fullFriendsFeature = defineFeature({
 	async run(ctx) {
 		const profileId = ctx.params[0] ?? ""
 		const json = await waitForComponent(profileId, "UserProfileHeader")
-		const header = json?.components?.UserProfileHeader
-		const count = header?.counts?.friendsCount
+		const header = componentOf(json, "UserProfileHeader")
+		const count = field(header, "counts", "friendsCount")
 
-		if (!Number.isSafeInteger(count) || count < FRIEND_LIMIT) {
+		if (!Number.isSafeInteger(count) || (count as number) < FRIEND_LIMIT) {
 			return
 		}
 
 		const own = (await loggedInUserPromise) === Number(profileId)
-		const name = header?.names?.displayName || header?.names?.username || "This user"
+		const name = String(
+			field(header, "names", "displayName") || field(header, "names", "username") || "This user",
+		)
 		const title = own
 			? `You have ${formatNumber(FRIEND_LIMIT)} friends, which is Roblox's limit. Remove a friend to accept new requests`
 			: `${name} has ${formatNumber(FRIEND_LIMIT)} friends, which is Roblox's limit. They can't accept new friend requests`

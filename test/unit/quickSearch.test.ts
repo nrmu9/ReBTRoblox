@@ -30,12 +30,12 @@ test("a whole name comes first, then names starting with the text, then words, t
 
 test("display names and usernames both match, and say which one did", () => {
 	const [byName] = matchFriends(FRIENDS, "shed", 5)
-	assert.equal(byName.friend.id, 4)
-	assert.equal(byName.field, "name")
+	assert.equal(byName?.friend.id, 4)
+	assert.equal(byName?.field, "name")
 
 	const [byDisplay] = matchFriends(FRIENDS, "tela", 5)
-	assert.equal(byDisplay.field, "displayName")
-	assert.equal(byDisplay.start, 0)
+	assert.equal(byDisplay?.field, "displayName")
+	assert.equal(byDisplay?.start, 0)
 })
 
 test("matching ignores case and surrounding spaces, and an empty search matches no one", () => {
@@ -94,8 +94,8 @@ test("history keeps only the newest entries", () => {
 	const list = Array.from({ length: 8 }, (_, i) => text(String(i)))
 	const next = addToHistory(list, text("new"), 8)
 	assert.equal(next.length, 8)
-	assert.equal(next[0].label, "new")
-	assert.equal(next[7].label, "6")
+	assert.equal(next[0]?.label, "new")
+	assert.equal(next[7]?.label, "6")
 })
 
 test("stored history drops anything malformed or pointing off Roblox", () => {

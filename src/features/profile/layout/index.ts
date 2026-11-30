@@ -27,7 +27,7 @@ const markBody = async (ctx: FeatureContext, classic: boolean) => {
 		"abort",
 		() => {
 			body.classList.remove("btr-profile", "btr-profile-classic")
-			delete body.dataset.btrBlocked
+			delete body.dataset["btrBlocked"]
 		},
 		{ once: true },
 	)

@@ -1,6 +1,8 @@
 import { IS_DEV_MODE } from "@/platform/env"
 import { ByteReader } from "@/engine/Parser/ByteReader"
-import { assert } from "@/util"
+import { assert, must } from "@/util"
+
+type Point = [number, number]
 
 /** Draco writes into plain and typed arrays interchangeably. */
 type NumArray = { [index: number]: number; length: number }
@@ -33,7 +35,9 @@ export interface DracoDecoder {
 	attributes: DracoAttribute[] | null
 	pointIds: number[] | null
 	index: number
-	[key: string]: unknown
+	dataId?: number
+	decoderType?: number
+	traversalMethod?: number
 }
 
 export interface DracoHeader {
@@ -130,7 +134,7 @@ const DRACO_DATA_TYPE_SIZES = [0, 1, 1, 2, 2, 4, 4, 8, 8, 4, 8, 1]
 export const DRACO_ATTR_TYPES = ["POSITION", "NORMAL", "COLOR", "TEX_COORD", "GENERIC"]
 
 export const DracoBitstream = {
-	parse(stream: any): DracoParser {
+	parse(stream: ByteReader): DracoParser {
 		const parser = {} as DracoParser
 
 		const { majorVersion, minorVersion, encoderType, encoderMethod, flags } = (parser.header =
@@ -251,8 +255,8 @@ export const DracoBitstream = {
 
 		for (let i = 0; i < numAttributeDecoders; i++) {
 			decoders[i] = {
-				attributes: null as any,
-				pointIds: null as any,
+				attributes: null,
+				pointIds: null,
 				index: i,
 			}
 		}
@@ -585,8 +589,8 @@ export const DracoBitstream = {
 			) => {
 				for (let i = 0; i < numComponents; i++) {
 					let value =
-						Math.max(wrapMin, Math.min(wrapMax, predictedArray[predictedIndex + i])) +
-						corrArray[corrIndex + i]
+						Math.max(wrapMin, Math.min(wrapMax, predictedArray[predictedIndex + i] ?? 0)) +
+						(corrArray[corrIndex + i] ?? 0)
 
 					if (value > wrapMax) {
 						value -= maxDif
@@ -605,7 +609,7 @@ export const DracoBitstream = {
 			let maxValue = maxQuantizedValue - 1
 			let centerValue = maxValue / 2
 
-			const invertDiamond = (s: number, t: number) => {
+			const invertDiamond = (s: number, t: number): Point => {
 				let sign_s, sign_t
 
 				if (s >= 0 && t >= 0) {
@@ -633,7 +637,7 @@ export const DracoBitstream = {
 				return [(us + corner_point_s) / 2, (ut + corner_point_t) / 2]
 			}
 
-			const getRotationCount = (pred: number[]) => {
+			const getRotationCount = (pred: Point) => {
 				const sign_x = pred[0]
 				const sign_y = pred[1]
 
@@ -664,7 +668,7 @@ export const DracoBitstream = {
 				return rotation_count
 			}
 
-			const rotatePoint = (point: number[], rotationCount: number) => {
+			const rotatePoint = (point: Point, rotationCount: number): Point => {
 				switch (rotationCount) {
 					case 1:
 						return [point[1], -point[0]]
@@ -689,12 +693,12 @@ export const DracoBitstream = {
 				outputArray: NumArray,
 				outputIndex: number,
 			) => {
-				let pred = [
-					predictedArray[predictedIndex + 0] - centerValue,
-					predictedArray[predictedIndex + 1] - centerValue,
+				let pred: Point = [
+					(predictedArray[predictedIndex + 0] ?? 0) - centerValue,
+					(predictedArray[predictedIndex + 1] ?? 0) - centerValue,
 				]
 
-				const corr = [corrArray[corrIndex + 0], corrArray[corrIndex + 1]]
+				const corr: Point = [corrArray[corrIndex + 0] ?? 0, corrArray[corrIndex + 1] ?? 0]
 
 				const isInDiamond = Math.abs(pred[0]) + Math.abs(pred[1]) <= centerValue
 
@@ -710,7 +714,7 @@ export const DracoBitstream = {
 				}
 
 				// Draco adds these as signed int32; unsigned wraparound corrupts later normals.
-				let orig = [modMax(pred[0] + corr[0]), modMax(pred[1] + corr[1])]
+				let orig: Point = [modMax(pred[0] + corr[0]), modMax(pred[1] + corr[1])]
 
 				if (!isInBottomLeft) {
 					orig = rotatePoint(orig, (4 - rotationCount) % 4)
@@ -734,7 +738,7 @@ export const DracoBitstream = {
 			) => {
 				for (let i = 0; i < numComponents; i++) {
 					outputArray[outputIndex + i] =
-						predictedArray[predictedIndex + i] + corrArray[corrIndex + i]
+						(predictedArray[predictedIndex + i] ?? 0) + (corrArray[corrIndex + i] ?? 0)
 				}
 			}
 		}
@@ -786,7 +790,7 @@ export const DracoBitstream = {
 
 		for (let i = 0; i < numValues; i += numComponents) {
 			for (let j = 0; j < numComponents; j++) {
-				output[i + j] = minValues[j] + output[i + j] * delta
+				output[i + j] = (minValues[j] ?? 0) + (output[i + j] ?? 0) * delta
 			}
 		}
 	},
@@ -810,8 +814,8 @@ export const DracoBitstream = {
 		const dequantizationScale = 2 / maxValue
 
 		for (let i = 0; i < numValues; i += 2) {
-			const s = input[i]
-			const t = input[i + 1]
+			const s = input[i] ?? 0
+			const t = input[i + 1] ?? 0
 
 			let y = s * dequantizationScale - 1
 			let z = t * dequantizationScale - 1
@@ -842,13 +846,13 @@ export const DracoBitstream = {
 		if (attribute.dataType === 9) {
 			// DT_FLOAT32
 			for (let i = 0; i < output.length; i++) {
-				ByteReader.Converter.setUint32(0, output[i], true)
+				ByteReader.Converter.setUint32(0, output[i] ?? 0, true)
 				output[i] = ByteReader.Converter.getFloat32(0, true)
 			}
 		} else if (attribute.dataType === 10) {
 			// DT_FLOAT64
 			for (let i = 0; i < output.length; i++) {
-				ByteReader.Converter.setBigUint64(0, BigInt(output[i]), true)
+				ByteReader.Converter.setBigUint64(0, BigInt(output[i] ?? 0), true)
 				output[i] = ByteReader.Converter.getFloat64(0, true)
 			}
 		} else if (attribute.dataType === 11) {
@@ -940,30 +944,30 @@ export const DracoBitstream = {
 				this.base = base
 				this.precision = precision
 
-				const x = this.buffer[this.startIndex + offset - 1] >>> 6
+				const x = (this.buffer[this.startIndex + offset - 1] ?? 0) >>> 6
 				if (x === 0) {
 					this.offset = offset - 1
-					this.state = this.buffer[this.startIndex + offset - 1] & 0x3f
+					this.state = (this.buffer[this.startIndex + offset - 1] ?? 0) & 0x3f
 				} else if (x === 1) {
 					this.offset = offset - 2
 					this.state =
-						((this.buffer[this.startIndex + offset - 1] << 8) |
-							this.buffer[this.startIndex + offset - 2]) &
+						(((this.buffer[this.startIndex + offset - 1] ?? 0) << 8) |
+							(this.buffer[this.startIndex + offset - 2] ?? 0)) &
 						0x3fff
 				} else if (x === 2) {
 					this.offset = offset - 3
 					this.state =
-						((this.buffer[this.startIndex + offset - 1] << 16) |
-							(this.buffer[this.startIndex + offset - 2] << 8) |
-							this.buffer[this.startIndex + offset - 3]) &
+						(((this.buffer[this.startIndex + offset - 1] ?? 0) << 16) |
+							((this.buffer[this.startIndex + offset - 2] ?? 0) << 8) |
+							(this.buffer[this.startIndex + offset - 3] ?? 0)) &
 						0x3fffff
 				} else if (x === 3) {
 					this.offset = offset - 4
 					this.state =
-						((this.buffer[this.startIndex + offset - 1] << 24) |
-							(this.buffer[this.startIndex + offset - 2] << 16) |
-							(this.buffer[this.startIndex + offset - 3] << 8) |
-							this.buffer[this.startIndex + offset - 4]) &
+						(((this.buffer[this.startIndex + offset - 1] ?? 0) << 24) |
+							((this.buffer[this.startIndex + offset - 2] ?? 0) << 16) |
+							((this.buffer[this.startIndex + offset - 3] ?? 0) << 8) |
+							(this.buffer[this.startIndex + offset - 4] ?? 0)) &
 						0x3fffffff
 				}
 
@@ -972,14 +976,14 @@ export const DracoBitstream = {
 
 			read_symbol() {
 				while (this.state < this.base && this.offset > 0) {
-					this.state = (this.state << 8) | this.buffer[this.startIndex + --this.offset]
+					this.state = (this.state << 8) | (this.buffer[this.startIndex + --this.offset] ?? 0)
 				}
 
 				let quo = Math.floor(this.state / this.precision)
 				let rem = this.state % this.precision
 
-				let symbol = this.lookupTable[rem]
-				let { prob, cum_prob } = this.probabilityTable[symbol]
+				let symbol = must(this.lookupTable[rem], "draco: symbol")
+				let { prob, cum_prob } = must(this.probabilityTable[symbol], "draco: symbol")
 
 				this.state = quo * prob + rem - cum_prob
 				return symbol
@@ -1003,7 +1007,7 @@ export const DracoBitstream = {
 
 			read_bit() {
 				if (this.state < this.base && this.offset > 0) {
-					this.state = (this.state << 8) | this.buffer[this.startIndex + --this.offset]
+					this.state = (this.state << 8) | (this.buffer[this.startIndex + --this.offset] ?? 0)
 				}
 
 				let quot = Math.floor(this.state / this.precision)

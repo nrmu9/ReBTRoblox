@@ -49,7 +49,7 @@ const hideButton = (row: HTMLElement) => {
 		ev.stopPropagation()
 
 		// Read at the click: React may hand the row to another server.
-		const id = row.dataset.btrPrivateServerId
+		const id = row.dataset["btrPrivateServerId"]
 
 		if (id) {
 			setHidden(id, !row.classList.contains("btr-ps-hidden"))
@@ -98,8 +98,8 @@ export const initHidePrivateServers = (signal: AbortSignal) => {
 				}
 
 				const hide =
-					row.dataset.btrPrivateServerOwner === "false" &&
-					ids.has(row.dataset.btrPrivateServerId ?? "")
+					row.dataset["btrPrivateServerOwner"] === "false" &&
+					ids.has(row.dataset["btrPrivateServerId"] ?? "")
 				row.classList.toggle("btr-ps-hidden", hide)
 				count += Number(hide)
 

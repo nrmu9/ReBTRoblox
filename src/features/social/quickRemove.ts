@@ -9,6 +9,7 @@ import { waitForRobloxResponse } from "@/api/robloxResponses"
 import { leave } from "@/dom/leave"
 import { req, find } from "@/dom/query"
 import { on } from "@/dom/events"
+import { field, listOf } from "@/api/check"
 
 const ICON_BUTTON =
 	"relative clip group/interactable focus-visible:outline-focus cursor-pointer flex items-center justify-center padding-none stroke-none select-none size-800 radius-circle bg-none"
@@ -256,7 +257,10 @@ export const addLeaveButtons = (userId: number): void => {
 		.then(
 			(json) =>
 				new Map<number, number>(
-					(json?.data ?? []).map((entry: any) => [entry.group?.id, entry.role?.rank ?? 0]),
+					(listOf(json, "data", (entry) => entry) ?? []).map((entry): [number, number] => [
+						Number(field(entry, "group", "id")),
+						Number(field(entry, "role", "rank") ?? 0),
+					]),
 				),
 		)
 		.catch(() => new Map<number, number>())

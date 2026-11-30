@@ -51,12 +51,12 @@ const PLACEHOLDER_PRICE = 1
 export const previousPrice = (details: unknown, now = Date.now()): PreviousPrice | null => {
 	const item = details as Record<string, unknown> | null
 
-	if (!item || item.isOffSale !== true) {
+	if (!item || item["isOffSale"] !== true) {
 		return null
 	}
 
-	const restrictions = Array.isArray(item.itemRestrictions) ? item.itemRestrictions : []
-	const price = item.price
+	const restrictions = Array.isArray(item["itemRestrictions"]) ? item["itemRestrictions"] : []
+	const price = item["price"]
 
 	if (
 		restrictions.some((restriction) => RESOLD.has(restriction)) ||
@@ -68,7 +68,7 @@ export const previousPrice = (details: unknown, now = Date.now()): PreviousPrice
 		return null
 	}
 
-	const ended = time(item.offSaleDeadline)
+	const ended = time(item["offSaleDeadline"])
 
 	return { price, endedAt: ended !== null && ended <= now ? ended : null }
 }

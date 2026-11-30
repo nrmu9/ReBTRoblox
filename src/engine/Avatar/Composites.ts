@@ -2,19 +2,27 @@ import * as THREE from "three"
 import { AssetCache } from "@/engine/AssetCache"
 import { RBXAvatar } from "@/engine/Avatar/Avatar"
 import type { Mesh } from "@/engine/Parser/MeshParser"
+import { must } from "@/util"
 
-interface CompositeSource {
+export interface CompositeSource {
 	toTexture(): THREE.Texture
 	onUpdate(fn: () => void): void
-	[key: string]: any
+	getImage(): CanvasImageSource
 }
 
-/** Deliberately loose: some slots hold a texture source, others a nested group of them. */
-type CompositeSources = Record<string, any>
+/** The clothing slots the composites draw; the avatar's sources hold more than these. */
+export interface CompositeSources {
+	pants: CompositeSource
+	shirt: CompositeSource
+	tshirt: CompositeSource
+}
 
 type TexturedMaterial = THREE.Material & { map: THREE.Texture | null }
 
 export const RBXComposites = (() => {
+	const localAsset = (path: string) =>
+		must((RBXAvatar.LocalAssets as Readonly<Record<string, string | undefined>>)[path], path)
+
 	const applySourceToMaterial = (source: CompositeSource, material: TexturedMaterial) => {
 		material.map = source.toTexture()
 
@@ -24,11 +32,20 @@ export const RBXComposites = (() => {
 	}
 
 	class CompositeTexture {
-		[key: string]: any
+		declare canvas: HTMLCanvasElement
+		declare context: CanvasRenderingContext2D
+		declare scene: THREE.Scene
+		/** Set by each kind of composite. */
+		declare camera: THREE.OrthographicCamera
+		declare updateListeners: ((texture: CompositeTexture) => void)[]
+		declare loaders: Promise<unknown>[]
+		declare width: number
+		declare height: number
+		declare needsUpdate: boolean
 
-		constructor(width?: any, height?: any) {
+		constructor(width: number, height: number) {
 			this.canvas = document.createElement("canvas")
-			this.context = this.canvas.getContext("2d")
+			this.context = must(this.canvas.getContext("2d"), "composite canvas")
 
 			this.scene = new THREE.Scene()
 
@@ -83,13 +100,13 @@ export const RBXComposites = (() => {
 			ctx.drawImage(this.canvas, 0, 0, this.width, this.height, 0, 0, canvas.width, canvas.height)
 		}
 
-		onUpdate(fn: () => void) {
+		onUpdate(fn: (texture: CompositeTexture) => void) {
 			this.updateListeners.push(fn)
 		}
 	}
 
 	class R6Composite extends CompositeTexture {
-		[key: string]: any
+		declare sources: CompositeSources
 
 		constructor(sources: CompositeSources) {
 			super(1024, 512)
@@ -141,7 +158,7 @@ export const RBXComposites = (() => {
 			this.sources.shirt.onUpdate(() => this.requestUpdate())
 			this.sources.tshirt.onUpdate(() => this.requestUpdate())
 
-			let meshUrl = RBXAvatar.LocalAssets["res/previewer/compositing/CompositShirtTemplate.mesh"]
+			let meshUrl = localAsset("res/previewer/compositing/CompositShirtTemplate.mesh")
 			this.loaders.push(
 				AssetCache.loadMesh(
 					true,
@@ -150,7 +167,7 @@ export const RBXComposites = (() => {
 				),
 			)
 
-			meshUrl = RBXAvatar.LocalAssets["res/previewer/compositing/CompositPantsTemplate.mesh"]
+			meshUrl = localAsset("res/previewer/compositing/CompositPantsTemplate.mesh")
 			this.loaders.push(
 				AssetCache.loadMesh(
 					true,
@@ -159,7 +176,7 @@ export const RBXComposites = (() => {
 				),
 			)
 
-			meshUrl = RBXAvatar.LocalAssets["res/previewer/compositing/CompositTShirt.mesh"]
+			meshUrl = localAsset("res/previewer/compositing/CompositTShirt.mesh")
 			this.loaders.push(
 				AssetCache.loadMesh(
 					true,
@@ -171,7 +188,7 @@ export const RBXComposites = (() => {
 	}
 
 	class R15TorsoComposite extends CompositeTexture {
-		[key: string]: any
+		declare sources: CompositeSources
 
 		constructor(sources: CompositeSources) {
 			super(388, 272)
@@ -216,7 +233,7 @@ export const RBXComposites = (() => {
 			this.sources.shirt.onUpdate(() => this.requestUpdate())
 			this.sources.tshirt.onUpdate(() => this.requestUpdate())
 
-			const meshUrl = RBXAvatar.LocalAssets["res/previewer/compositing/R15CompositTorsoBase.mesh"]
+			const meshUrl = localAsset("res/previewer/compositing/R15CompositTorsoBase.mesh")
 			this.loaders.push(
 				AssetCache.loadMesh(true, meshUrl, (mesh: Mesh | null) => {
 					if (!mesh) {
@@ -235,8 +252,6 @@ export const RBXComposites = (() => {
 	}
 
 	class R15LimbComposite extends CompositeTexture {
-		[key: string]: any
-
 		constructor(source: CompositeSource, meshUrl: string) {
 			super(264, 284)
 
@@ -275,43 +290,23 @@ export const RBXComposites = (() => {
 	}
 
 	class R15LeftArmComposite extends R15LimbComposite {
-		[key: string]: any
-
 		constructor(sources: CompositeSources) {
-			super(
-				sources.shirt,
-				RBXAvatar.LocalAssets["res/previewer/compositing/R15CompositLeftArmBase.mesh"],
-			)
+			super(sources.shirt, localAsset("res/previewer/compositing/R15CompositLeftArmBase.mesh"))
 		}
 	}
 	class R15RightArmComposite extends R15LimbComposite {
-		[key: string]: any
-
 		constructor(sources: CompositeSources) {
-			super(
-				sources.shirt,
-				RBXAvatar.LocalAssets["res/previewer/compositing/R15CompositRightArmBase.mesh"],
-			)
+			super(sources.shirt, localAsset("res/previewer/compositing/R15CompositRightArmBase.mesh"))
 		}
 	}
 	class R15LeftLegComposite extends R15LimbComposite {
-		[key: string]: any
-
 		constructor(sources: CompositeSources) {
-			super(
-				sources.pants,
-				RBXAvatar.LocalAssets["res/previewer/compositing/R15CompositLeftArmBase.mesh"],
-			)
+			super(sources.pants, localAsset("res/previewer/compositing/R15CompositLeftArmBase.mesh"))
 		}
 	}
 	class R15RightLegComposite extends R15LimbComposite {
-		[key: string]: any
-
 		constructor(sources: CompositeSources) {
-			super(
-				sources.pants,
-				RBXAvatar.LocalAssets["res/previewer/compositing/R15CompositRightArmBase.mesh"],
-			)
+			super(sources.pants, localAsset("res/previewer/compositing/R15CompositRightArmBase.mesh"))
 		}
 	}
 

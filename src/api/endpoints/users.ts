@@ -22,15 +22,15 @@ export interface NamedUser extends RobloxUser {
 }
 
 export const readUser = (json: unknown): RobloxUser | null => {
-	if (!isRecord(json) || !isId(json.id) || typeof json.name !== "string") {
+	if (!isRecord(json) || !isId(json["id"]) || typeof json["name"] !== "string") {
 		return null
 	}
 
 	return {
-		id: json.id,
-		name: json.name,
-		displayName: str(json.displayName) || json.name,
-		hasVerifiedBadge: json.hasVerifiedBadge === true,
+		id: json["id"],
+		name: json["name"],
+		displayName: str(json["displayName"]) || json["name"],
+		hasVerifiedBadge: json["hasVerifiedBadge"] === true,
 	}
 }
 
@@ -40,9 +40,9 @@ const readDetails = (json: unknown): UserDetails | null => {
 	return user && isRecord(json)
 		? {
 				...user,
-				description: str(json.description) ?? "",
-				created: str(json.created) ?? "",
-				isBanned: bool(json.isBanned) ?? false,
+				description: str(json["description"]) ?? "",
+				created: str(json["created"]) ?? "",
+				isBanned: bool(json["isBanned"]) ?? false,
 			}
 		: null
 }
@@ -80,7 +80,7 @@ export const users = {
 			listOf(json, "data", (item) => {
 				const user = readUser(item)
 				return user && isRecord(item)
-					? { ...user, requestedUsername: str(item.requestedUsername) ?? "" }
+					? { ...user, requestedUsername: str(item["requestedUsername"]) ?? "" }
 					: null
 			}),
 	}),

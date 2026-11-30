@@ -8,7 +8,7 @@ import { SETTINGS } from "@/platform/settings"
 import { SHARED_DATA } from "@/platform/sharedData"
 import { loggedInUser, loggedInUserPromise } from "@/runtime/user"
 import { defineFeature } from "@/runtime/define"
-import { find, req } from "@/dom/query"
+import { find, findAll, req } from "@/dom/query"
 import { initNavOrder } from "@/features/navigation/navOrder"
 import { isNewShell } from "@/dom/hydration"
 import { on } from "@/dom/events"
@@ -20,37 +20,44 @@ interface NavigationElementInfo {
 	/** Replacement markup, cloned over the matched node. */
 	html?: HTMLElement
 	enabled?: boolean
-	settings?: Record<string, any>
+	settings?: Record<string, NavigationInfo>
 	class?: string
-	update?: (node: HTMLElement) => void
+	update?: ((node: HTMLElement) => void) | null
 	nodeAdded?: (node: HTMLElement) => void
 	init?: () => void
-	[key: string]: any
+	/** Set on a setting by the element it belongs to. */
+	nodeSelector?: string
+	parent?: NavigationElement
 }
 
+/** What register is given; its methods see the registered element as `this`. */
+type NavigationInfo = NavigationElementInfo & ThisType<NavigationElement>
+
 /** Settings are registered as elements too, which is why a parent link lives here. */
-interface NavigationElement extends NavigationElementInfo {
+export interface NavigationElement extends NavigationElementInfo {
 	name: string
 	nodeSelector: string
-	parent?: NavigationElement
+	class: string
+	enabled: boolean
+	settings: Record<string, NavigationElement>
 	enabledByDefault: boolean
 	isDefault: boolean
 	addNode: (node: HTMLElement) => void
+	updateNode: (node: HTMLElement) => void
 	updateAll: () => void
 	setEnabled: (enabled?: boolean) => void
 	saveState: () => void
 }
 
+/** A saved state, as true/false in older versions. */
+type ElementState = boolean | { enabled?: unknown } | undefined
+
 export const Navigation = {
-	enabled: undefined as any,
-	isDefault: undefined as any,
-	replacedTitle: undefined as any,
-	loadedFeed: undefined as any,
-	elements: {} as Record<string, any>,
+	elements: {} as Record<string, NavigationElement>,
 
 	getElementStates() {
 		const data = SETTINGS.get("navigation.elements")
-		let elements: Record<string, any> = {}
+		let elements: Record<string, ElementState> = {}
 
 		try {
 			elements = JSON.parse(data || "[]")
@@ -61,7 +68,7 @@ export const Navigation = {
 		return Array.isArray(elements) ? {} : elements
 	},
 
-	register(name: string, elementInfo: NavigationElementInfo) {
+	register(name: string, elementInfo: NavigationInfo) {
 		const enabledByDefault = elementInfo.enabled !== false
 
 		const element: NavigationElement = (this.elements[name] = {
@@ -113,7 +120,7 @@ export const Navigation = {
 			},
 
 			updateAll() {
-				for (const node of document.querySelectorAll(this.nodeSelector)) {
+				for (const node of findAll<HTMLElement>(document, this.nodeSelector)) {
 					this.updateNode(node)
 					this.update?.(node)
 				}
@@ -138,7 +145,7 @@ export const Navigation = {
 				this.nodeAdded?.(node)
 				this.update?.(node)
 
-				for (const setting of Object.values(this.settings) as any[]) {
+				for (const setting of Object.values(this.settings)) {
 					if (setting.nodeSelector === this.nodeSelector) {
 						setting.addNode?.(node)
 					}
@@ -157,7 +164,7 @@ export const Navigation = {
 		}
 
 		if (elementInfo.settings) {
-			for (const [name, setting] of Object.entries(elementInfo.settings) as [string, any][]) {
+			for (const [name, setting] of Object.entries(elementInfo.settings)) {
 				setting.nodeSelector = element.nodeSelector
 				setting.parent = element
 				setting.class ??= name
@@ -205,7 +212,7 @@ export const Navigation = {
 				}
 			}
 
-			attach()
+			void attach()
 		}
 
 		return element
@@ -262,7 +269,7 @@ export const Navigation = {
 						find(
 							navbar,
 							`.rbx-navbar a[href^="/robux"], .rbx-navbar a[href^="/upgrades/robux"]`,
-						)?.closest(".rbx-navbar > li") ||
+						)?.closest<HTMLElement>(".rbx-navbar > li") ||
 						find(navbar, `#navigation-robux-container, #navigation-robux-mobile-container`)
 
 					if (robuxBtn) {
@@ -307,7 +314,7 @@ export const Navigation = {
 		const observedNavSources = new Map<string, Node>()
 
 		const observeNavSource = (node: HTMLElement, elementName: string): void => {
-			const update = () => Navigation.elements[elementName].updateAll()
+			const update = () => Navigation.elements[elementName]?.updateAll()
 			const root = node.closest(".left-nav") ?? node.parentElement ?? node
 
 			// Each replaced anchor comes through here again; one observer per root is enough.
@@ -447,7 +454,7 @@ export const Navigation = {
 
 		/** React can render the list again without the copy, so it goes back in each time. */
 		const addSidebarItem = (
-			element: any,
+			element: NavigationElement,
 			after: string,
 			make: (anchor: HTMLAnchorElement) => HTMLElement,
 		) => {
@@ -589,8 +596,8 @@ export const Navigation = {
 			update(node: HTMLElement) {
 				node.style.display = this.enabled ? "" : "none"
 
-				if (this.enabled && !node.dataset.btrLoaded) {
-					node.dataset.btrLoaded = "true"
+				if (this.enabled && !node.dataset["btrLoaded"]) {
+					node.dataset["btrLoaded"] = "true"
 
 					const blogfeed = req(node, "#btr-blogfeed")
 					const parser = new DOMParser()
@@ -619,8 +626,9 @@ export const Navigation = {
 
 					backgroundScript.send("requestBlogFeed", (posts) => posts && updateBlogFeed(posts))
 
-					if (SHARED_DATA.get("blogfeed")) {
-						updateBlogFeed(SHARED_DATA.get("blogfeed"))
+					const shared = SHARED_DATA.get("blogfeed")
+					if (shared) {
+						updateBlogFeed(shared)
 					}
 				}
 			},

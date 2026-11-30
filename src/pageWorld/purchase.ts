@@ -4,6 +4,7 @@ import { hijackXHR } from "@/pageWorld/hooks"
 import { contentScript } from "@/pageWorld/messaging"
 import { reactHook } from "@/pageWorld/react"
 import { settings } from "@/pageWorld/state"
+import { fields, type PageFn } from "@/pageWorld/types"
 import {
 	expectedPriceOf,
 	isPurchaseSuccess,
@@ -31,6 +32,20 @@ interface Waiting {
 
 type Setter = (value: unknown) => void
 
+/** The item page app's props, unchecked. */
+interface ItemAppProps {
+	targetId: unknown
+	isBundle: unknown
+}
+
+/** The success dialog's props, unchecked. */
+interface DialogProps {
+	onDecline: () => void
+	isPlace?: unknown
+	isPrivateServer?: unknown
+	expectedPrice?: unknown
+}
+
 interface ItemApp {
 	targetId: number
 	isBundle: boolean
@@ -47,10 +62,11 @@ const ours = new WeakSet<object>()
 
 const isOn = () => settings.catalog?.buyWithoutReload !== false
 
-const getJson = (url: string): Promise<any> => orNull(robloxRequest({ url }))
+const getJson = (url: string): Promise<Record<string, unknown> | undefined> =>
+	orNull(robloxRequest({ url })).then(fields)
 
 const signedInUserId = () =>
-	Number(document.querySelector<HTMLElement>(`meta[name="user-data"]`)?.dataset.userid) || 0
+	Number(document.querySelector<HTMLElement>(`meta[name="user-data"]`)?.dataset["userid"]) || 0
 
 // Fetches what the item page's app fetched on load, now that the item is owned, and gives it to the app.
 const refreshItemDetails = async (): Promise<boolean> => {
@@ -70,24 +86,31 @@ const refreshItemDetails = async (): Promise<boolean> => {
 		`https://catalog.roblox.com/v1/catalog/items/${app.targetId}/details?itemType=${type}`,
 	)
 
-	if (details?.id !== app.targetId) {
+	if (details?.["id"] !== app.targetId) {
 		return false
 	}
 
 	let owned: unknown
 
-	if (typeof details.collectibleItemId === "string") {
+	const collectibleItemId = details?.["collectibleItemId"]
+
+	if (!details) {
+		return false
+	}
+
+	if (typeof collectibleItemId === "string") {
 		const json = await getJson(
-			`https://apis.roblox.com/marketplace-sales/v1/item/${encodeURIComponent(details.collectibleItemId)}/resellable-instances?cursor=&ownerType=User&ownerId=${userId}&limit=${OWNED_LIMIT}`,
+			`https://apis.roblox.com/marketplace-sales/v1/item/${encodeURIComponent(collectibleItemId)}/resellable-instances?cursor=&ownerType=User&ownerId=${userId}&limit=${OWNED_LIMIT}`,
 		)
-		owned = Array.isArray(json?.itemInstances)
-			? json.itemInstances.map((instance: unknown) => ({ collectibleItemInstance: instance }))
+		const instances = json?.["itemInstances"]
+		owned = Array.isArray(instances)
+			? instances.map((instance: unknown) => ({ collectibleItemInstance: instance }))
 			: null
 	} else {
 		const json = await getJson(
 			`https://inventory.roblox.com/v1/users/${userId}/items/${type}/${app.targetId}`,
 		)
-		owned = json?.data
+		owned = json?.["data"]
 	}
 
 	if (!Array.isArray(owned) || itemApp !== app) {
@@ -101,17 +124,18 @@ const refreshItemDetails = async (): Promise<boolean> => {
 
 // Keeps the setters of the item app's details and owned copies, in the order its code makes them.
 const watchItemApp = () => {
-	reactHook.hijackConstructor(
-		(props: any) =>
+	reactHook.hijackConstructor<ItemAppProps>(
+		(props) =>
 			"targetId" in props && "isBundle" in props && "permissions" in props && "translate" in props,
-		(target: any, thisArg: any, args: any[]) => {
-			const React = reactHook.React
+		(target, thisArg, args) => {
+			// Swapped for one render only, so its setters can be told apart by order.
+			const React = reactHook.react as unknown as { useState: PageFn }
 			const props = args[0]
 			const calls: Array<{ initial: unknown; pair: [unknown, Setter] }> = []
 			const useState = React.useState
 
 			React.useState = function (this: unknown, ...useArgs: unknown[]) {
-				const pair = useState.apply(this, useArgs)
+				const pair = useState.apply(this, useArgs) as [unknown, Setter]
 				calls.push({ initial: useArgs[0], pair })
 				return pair
 			}
@@ -121,13 +145,17 @@ const watchItemApp = () => {
 			} finally {
 				React.useState = useState
 
-				const details = calls.find(
-					({ pair: [value] }: any) => value?.id === props.targetId && "owned" in value,
-				)
+				const details = calls.find(({ pair: [value] }) => {
+					const state = fields(value)
+					return !!state && state["id"] === props.targetId && "owned" in state
+				})
 				const owned = calls.find(({ initial }) => Array.isArray(initial) && initial.length === 0)
 
 				itemApp =
-					details && owned && Number.isSafeInteger(props.targetId)
+					details &&
+					owned &&
+					typeof props.targetId === "number" &&
+					Number.isSafeInteger(props.targetId)
 						? {
 								targetId: props.targetId,
 								isBundle: !!props.isBundle,
@@ -181,7 +209,7 @@ const closeWithoutReload = (success: Success, reload: () => void) => {
 	contentScript.send("purchaseClosed", token, success.kind, success.id, success.price)
 }
 
-const replaceReload = (props: any): any => {
+const replaceReload = (props: DialogProps): DialogProps => {
 	const reload = props.onDecline
 
 	if (ours.has(reload)) {
@@ -216,7 +244,7 @@ const replaceReload = (props: any): any => {
 
 export const purchaseFunctions = {
 	buyWithoutReload: () => {
-		hijackXHR((request: any) => {
+		hijackXHR((request) => {
 			const target =
 				String(request.method).toUpperCase() === "POST" ? purchaseTarget(request.url) : null
 
@@ -237,13 +265,13 @@ export const purchaseFunctions = {
 
 		watchItemApp()
 
-		reactHook.hijackConstructor(
+		reactHook.hijackConstructor<DialogProps>(
 			// The success dialog, whose close reloads the page.
-			(props: any) =>
+			(props) =>
 				typeof props.onDecline === "function" &&
 				"transactionVerb" in props &&
 				"shouldShowUnifiedPurchaseCompletionModal" in props,
-			(target: any, thisArg: any, args: any[]) => {
+			(target, thisArg, args) => {
 				try {
 					args[0] = replaceReload(args[0])
 				} catch (ex) {

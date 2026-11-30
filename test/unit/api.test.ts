@@ -139,7 +139,7 @@ test("GETs never carry the token, writes and lookups do", async () => {
 			["POST", "old"],
 		],
 	)
-	assert.deepEqual(calls[1].body, { userIds: [1] })
+	assert.deepEqual(calls[1]?.body, { userIds: [1] })
 })
 
 test("a GET that failed on the way is tried again; a refused GET or a write never is", async () => {
@@ -191,7 +191,7 @@ test("BTR_BLOCK_WRITES stops api writes in this world", async () => {
 
 	try {
 		assert.equal((await failure(api.friends.unfriend({ userId: 5 }))).kind, "blocked")
-		assert.equal(await orNull(api.inventory.deleteBadge({ badgeId: 3 })), null)
+		assert.equal(await orNull(api.inventory?.deleteBadge({ badgeId: 3 })), null)
 		assert.equal(sent, 0)
 	} finally {
 		globalThis.BTR_BLOCK_WRITES = undefined

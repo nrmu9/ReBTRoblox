@@ -1,4 +1,5 @@
 import type { ServerLocation } from "@/platform/messages"
+import { must } from "@/util"
 
 // No browser APIs, so the unit tests can use them.
 
@@ -112,7 +113,7 @@ export const pickName = (pick: RegionPick, places: readonly RegionPlace[]): stri
 	const country = places.find((place) => place.code === code)
 
 	if (!city) {
-		return country?.country ?? code
+		return country?.country ?? code ?? ""
 	}
 
 	const place = places.find((entry) => entry.code === code && entry.city === city)
@@ -124,7 +125,7 @@ export const pickName = (pick: RegionPick, places: readonly RegionPlace[]): stri
 	return country ? `${city}, ${country.country}` : city
 }
 
-export const shortPick = (pick: RegionPick): string => pick.split("/", 1)[0]
+export const shortPick = (pick: RegionPick): string => pick.split("/", 1)[0] ?? ""
 
 const placeKey = (place: RegionPlace) => `${place.code}/${place.city}`
 
@@ -165,6 +166,6 @@ export const groupRegions = (places: Iterable<RegionPlace>): RegionContinent[] =
 
 	return CONTINENT_ORDER.filter((name) => continents.has(name)).map((name) => ({
 		name,
-		countries: [...continents.get(name)!.values()].toSorted((a, b) => byName(a.name, b.name)),
+		countries: [...must(continents.get(name), name).values()].toSorted((a, b) => byName(a.name, b.name)),
 	}))
 }

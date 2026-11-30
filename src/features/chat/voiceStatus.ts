@@ -40,7 +40,7 @@ const readBanEnd = (value: unknown): number | undefined => {
 		ms = Date.parse(value)
 	} else if (value && typeof value === "object") {
 		const record = value as Record<string, unknown>
-		ms = Number(record.Seconds ?? record.seconds) * 1000
+		ms = Number(record["Seconds"] ?? record["seconds"]) * 1000
 	}
 
 	return Number.isFinite(ms) && ms > 0 ? ms : undefined

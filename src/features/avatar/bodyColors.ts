@@ -3,6 +3,7 @@ import { defineFeature } from "@/runtime/define"
 import { html } from "@/dom/html"
 import { injectScript } from "@/platform/messaging"
 import { RobloxApi } from "@/api/RobloxApi"
+import { isRecord } from "@/api/check"
 import { on } from "@/dom/events"
 import { findAll, req } from "@/dom/query"
 
@@ -21,8 +22,16 @@ const listenForEditorChanges = () => {
 	}
 }
 
+/** The avatar's body colours as hex, by part ("headColor3" and so on). */
+const colorsOf = (json: unknown): Record<string, string> => {
+	const colors = isRecord(json) && isRecord(json["bodyColor3s"]) ? json["bodyColor3s"] : {}
+	return Object.fromEntries(
+		Object.entries(colors).filter((entry): entry is [string, string] => typeof entry[1] === "string"),
+	)
+}
+
 const mountPicker = async (container: HTMLElement, signal: AbortSignal) => {
-	const bodyColor3s: Record<string, string> = (await RobloxApi.avatar.getCurrentAvatar()).bodyColor3s
+	const bodyColor3s = colorsOf(await RobloxApi.avatar.getCurrentAvatar())
 
 	if (signal.aborted) {
 		return
@@ -44,15 +53,16 @@ const mountPicker = async (container: HTMLElement, signal: AbortSignal) => {
 
 	onEditorChange = async () => {
 		const deb = ++debounce
-		const newColor3s = (await RobloxApi.avatar.getCurrentAvatar()).bodyColor3s
+		const newColor3s = colorsOf(await RobloxApi.avatar.getCurrentAvatar())
 
 		if (debounce === deb) {
 			for (const [name, oldColor] of Object.entries(bodyColor3s)) {
 				const newColor = newColor3s[name]
+				const input = inputs[name.slice(0, -COLOR_SUFFIX.length)]
 
-				if (newColor.toLowerCase() !== oldColor.toLowerCase()) {
+				if (newColor && input && newColor.toLowerCase() !== oldColor.toLowerCase()) {
 					bodyColor3s[name] = newColor
-					inputs[name.slice(0, -COLOR_SUFFIX.length)].value = `#${newColor}`
+					input.value = `#${newColor}`
 				}
 			}
 		}
@@ -61,7 +71,7 @@ const mountPicker = async (container: HTMLElement, signal: AbortSignal) => {
 	const setBodyColors = async () => {
 		const json = await orNull(api.avatar.setBodyColors({ bodyColor3s }))
 
-		if (json && !json.errors) {
+		if (json && !json["errors"]) {
 			injectScript.send("forceRefreshThumbnail")
 		} else {
 			injectScript.send("skinColorError")
@@ -78,7 +88,7 @@ const mountPicker = async (container: HTMLElement, signal: AbortSignal) => {
 		on(input, "change", () => {
 			const color = input.value.slice(1)
 
-			if (bodyColor3s[key].toLowerCase() !== color.toLowerCase()) {
+			if (bodyColor3s[key]?.toLowerCase() !== color.toLowerCase()) {
 				bodyColor3s[key] = color
 				void setBodyColors()
 			}

@@ -112,7 +112,7 @@ export const lookUpJoin = (lookup: JoinLookup): Promise<ServerDetails> =>
 /** Written the way the server cards write it: states for the US. */
 export const regionLabel = (location: ServerLocation | null | undefined): string =>
 	location
-		? `${location.city}, ${location.country.name === "United States" ? location.region.code : location.country.code}`
+		? `${location.city}, ${location.country.name === "United States" ? location.region?.code : location.country.code}`
 		: ""
 
 export const getCachedServerLocation = (jobId: string): ServerLocation | null => {
@@ -160,5 +160,5 @@ export const getServerDetails = (
 		})
 	}
 
-	promise.then(callback)
+	void promise.then(callback)
 }

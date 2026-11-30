@@ -1,8 +1,52 @@
-/** Keyframe data stays loose: it comes from the parser. */
-interface AnimationClip {
+import type { QuatTuple, Vector3Tuple } from "@/engine/types"
+import { must } from "@/util"
+
+/** One pose of a KeyframeSequence. */
+export interface PoseKeyframe {
+	time: number
+	pos: Vector3Tuple
+	rot: QuatTuple
+	easingdir?: number | undefined
+	easingstyle?: number | undefined
+}
+
+/** One key of a CurveAnimation's FloatCurve. */
+export interface CurveKey {
+	time: number
+	interpolationMode: number
+	flags: number
+	value: number
+	left_tangent: number
+	right_tangent: number
+}
+
+/** A joint's curves, per axis. */
+export interface CurveKeyframes {
+	position?: Record<string, CurveKey[]>
+	rotation?: Record<string, CurveKey[]>
+	rotationOrder?: string | undefined
+}
+
+/** What the animation parser gives: pose lists, or curves when isCurveAnimation. */
+export interface AnimationClip {
 	loop?: boolean
 	priority?: number
-	[key: string]: any
+	length: number
+	isCurveAnimation?: boolean
+	keyframes: Record<string, PoseKeyframe[] | CurveKeyframes>
+}
+
+/** A joint's blended pose, and the priority level being blended into it. */
+export interface JointTransform {
+	position: THREE.Vector3
+	quaternion: THREE.Quaternion
+	weight: number
+	working: {
+		position: THREE.Vector3
+		quaternion: THREE.Quaternion
+		weight: number
+		priority: number
+	}
 }
 
 /** A bare number passed to play() means fadeIn. */
@@ -14,7 +58,8 @@ interface PlayParams {
 	weight?: number
 	speed?: number
 	onstop?: (anim: AnimationClip) => void
-	onloop?: (anim: AnimationClip) => void
+	/** false, as callers pass a condition. */
+	onloop?: ((anim: AnimationClip) => void) | false
 }
 
 /** Held in priority order. */
@@ -33,7 +78,6 @@ interface PlayingAnimation {
 	onloop?: (anim: AnimationClip) => void
 	fadeIn?: { duration: number; elapsed: number }
 	fadeOut?: { duration: number; elapsed: number }
-	[key: string]: any
 }
 
 import * as THREE from "three"
@@ -47,13 +91,14 @@ export const RBXAnimator = (() => {
 					? 7.5625 * (x - 0.81818181) ** 2 + 0.9375
 					: 7.5625 * (x - 0.95454545) ** 2 + 0.984375
 
-	const EasingStyles = [
-		[
-			// Linear
-			(x: number) => x, // In
-			(x: number) => x, // Out
-			(x: number) => x, // InOut
-		],
+	type Easing = (x: number) => number
+
+	type EasingStyle = readonly [easeIn: Easing, easeOut: Easing, easeInOut: Easing]
+
+	const linear: EasingStyle = [(x: number) => x, (x: number) => x, (x: number) => x]
+
+	const EasingStyles: readonly EasingStyle[] = [
+		linear,
 		[
 			// Constant
 			(x: number) => (x > 0 ? 1 : 0),
@@ -89,7 +134,12 @@ export const RBXAnimator = (() => {
 		],
 	]
 
-	const eulerToQuat = (x: number, y: number, z: number, order: string) => {
+	const eulerToQuat = (
+		x: number,
+		y: number,
+		z: number,
+		order: string | undefined,
+	): [number, number, number, number] | undefined => {
 		// https://github.com/mrdoob/three.js/blob/master/src/math/Quaternion.js
 
 		const c1 = Math.cos(x / 2)
@@ -143,6 +193,8 @@ export const RBXAnimator = (() => {
 					c1 * c2 * s3 + s1 * s2 * c3,
 					c1 * c2 * c3 + s1 * s2 * s3,
 				]
+			default:
+				return undefined
 		}
 	}
 
@@ -153,7 +205,11 @@ export const RBXAnimator = (() => {
 	const tempQuat2 = new THREE.Quaternion()
 
 	class Animator {
-		[key: string]: any
+		declare rootScale: number
+		declare animations: PlayingAnimation[]
+		declare transforms: Map<string, JointTransform>
+		declare onstop?: (anim: AnimationClip) => void
+		declare onloop?: (anim: AnimationClip) => void
 
 		constructor() {
 			this.rootScale = 1
@@ -281,7 +337,7 @@ export const RBXAnimator = (() => {
 				}
 			}
 
-			const transforms: Record<string, any> = {}
+			const transforms: Record<string, JointTransform> = {}
 
 			for (const info of this.animations) {
 				const weight =
@@ -293,7 +349,7 @@ export const RBXAnimator = (() => {
 					continue
 				}
 
-				for (const [name, keyframes] of Object.entries(info.anim.keyframes) as [string, any][]) {
+				for (const [name, keyframes] of Object.entries(info.anim.keyframes)) {
 					let transform = transforms[name]
 
 					if (
@@ -348,22 +404,27 @@ export const RBXAnimator = (() => {
 					}
 
 					if (info.anim.isCurveAnimation) {
+						if (Array.isArray(keyframes)) {
+							continue
+						}
+
 						const pos = { x: 0, y: 0, z: 0 }
 						const rot = { x: 0, y: 0, z: 0 }
 
-						const set = (input: Record<string, any>, output: Record<string, number>) => {
-							for (const [key, keyframes] of Object.entries(input) as [string, any][]) {
-								const index = keyframes.findIndex(
-									(x: { time: number }) => x.time > info.timePosition,
-								)
+						const set = (input: Record<string, CurveKey[]>, output: Record<string, number>) => {
+							for (const [key, keyframes] of Object.entries(input)) {
+								const index = keyframes.findIndex((x) => x.time > info.timePosition)
 
 								if (index === 0 || keyframes.length === 0) {
 									continue
 								}
 
-								const prev =
-									index === -1 ? keyframes[keyframes.length - 1] : keyframes[index - 1]
-								const next = index === -1 ? null : keyframes[index]
+								const prev = keyframes[index === -1 ? keyframes.length - 1 : index - 1]
+								const next = index === -1 ? null : (keyframes[index] ?? null)
+
+								if (!prev) {
+									continue
+								}
 
 								if (
 									!next ||
@@ -396,40 +457,50 @@ export const RBXAnimator = (() => {
 							}
 						}
 
-						set(keyframes.position, pos)
-						set(keyframes.rotation, rot)
+						// A joint can have a rotation curve without a position one, or the other way.
+						if (keyframes.position) {
+							set(keyframes.position, pos)
+						}
+						if (keyframes.rotation) {
+							set(keyframes.rotation, rot)
+						}
 
 						tempPos.set(pos.x, pos.y, pos.z)
 						tempQuat.set(
-							...(<[number, number, number, number]>(
-								eulerToQuat(rot.x, rot.y, rot.z, keyframes.rotationOrder)
-							)),
+							...must(
+								eulerToQuat(rot.x, rot.y, rot.z, keyframes.rotationOrder),
+								"rotation order",
+							),
 						)
 					} else {
-						const index = keyframes.findIndex((x: { time: number }) => x.time > info.timePosition)
+						if (!Array.isArray(keyframes)) {
+							continue
+						}
+
+						const index = keyframes.findIndex((x) => x.time > info.timePosition)
 
 						if (index === 0 || keyframes.length === 0) {
 							continue
 						}
 
-						const prev = index === -1 ? keyframes[keyframes.length - 1] : keyframes[index - 1]
-						const next = index === -1 ? null : keyframes[index]
+						const prev = keyframes[index === -1 ? keyframes.length - 1 : index - 1]
+						const next = index === -1 ? null : (keyframes[index] ?? null)
+
+						if (!prev) {
+							continue
+						}
 
 						if (!next || info.timePosition === prev.time) {
-							tempPos.set(...(<[number, number, number]>prev.pos))
-							tempQuat.set(...(<[number, number, number, number]>prev.rot))
+							tempPos.set(...prev.pos)
+							tempQuat.set(...prev.rot)
 						} else {
-							const easing = (EasingStyles[prev.easingstyle] || EasingStyles[0])[
-								prev.easingdir || 0
-							]
+							const style = EasingStyles[prev.easingstyle ?? 0] ?? linear
+							// An unknown direction eases like In.
+							const easing = style[prev.easingdir || 0] ?? style[0]
 							const theta = easing((info.timePosition - prev.time) / (next.time - prev.time))
 
-							tempPos
-								.set(...(<[number, number, number]>prev.pos))
-								.lerp(tempPos2.set(...(<[number, number, number]>next.pos)), theta)
-							tempQuat
-								.set(...(<[number, number, number, number]>prev.rot))
-								.slerp(tempQuat2.set(...(<[number, number, number, number]>next.rot)), theta)
+							tempPos.set(...prev.pos).lerp(tempPos2.set(...next.pos), theta)
+							tempQuat.set(...prev.rot).slerp(tempQuat2.set(...next.rot), theta)
 						}
 					}
 
@@ -444,7 +515,7 @@ export const RBXAnimator = (() => {
 
 			this.transforms.clear()
 
-			for (const [name, transform] of Object.entries(transforms) as [string, any][]) {
+			for (const [name, transform] of Object.entries(transforms)) {
 				if (transform.working.weight > 0) {
 					const newWeight = 1 - (1 - transform.weight) * (1 - Math.min(1, transform.working.weight))
 					const theta = (newWeight - transform.weight) / newWeight

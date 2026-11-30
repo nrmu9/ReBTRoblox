@@ -1,12 +1,24 @@
 import { storage } from "@/platform/extensionStorage"
 import { contentScript } from "@/platform/messaging"
 import { SHARED_DATA } from "@/platform/sharedData"
+import type { BlogPost } from "@/platform/messages"
+import { arrayOf, isRecord, str } from "@/api/check"
+import { fetchFile } from "@/api/files"
+
+const readPost = (post: unknown) => {
+	const url = isRecord(post) && post["page_type"] === "newsroom" ? post["url"] : null
+	const date = isRecord(post) ? post["publishDate"] : null
+
+	return isRecord(post) && typeof url === "string" && url && typeof date === "string" && date
+		? { url, date, title: str(post["title"]) ?? "", desc: str(post["description"]) ?? "" }
+		: null
+}
 
 const BlogFeed = {
 	lastRequest: 0,
 
-	fetching: null as Promise<any[]> | null,
-	cached: null as any[] | null,
+	fetching: null as Promise<BlogPost[]> | null,
+	cached: null as BlogPost[] | null,
 
 	// The time is stored, as the Chrome background worker restarts far more often than this.
 	canRequest() {
@@ -20,19 +32,14 @@ const BlogFeed = {
 			// The newsroom's search index lists every post with its date and summary.
 			const feedUrl = "https://about.roblox.com/search-index/en.json"
 
-			this.fetching = fetch(feedUrl).then(async (res) => {
-				const json: any[] = await res.json()
+			this.fetching = fetchFile(feedUrl).then(async (res) => {
+				const list = arrayOf(await res.json(), readPost)
 
-				const posts = json
-					.filter((post) => post.page_type === "newsroom" && post.publishDate && post.url)
-					.toSorted((a, b) => Date.parse(b.publishDate) - Date.parse(a.publishDate))
-					.slice(0, 3)
-					.map((post) => ({
-						url: post.url,
-						date: post.publishDate,
-						title: post.title ?? "",
-						desc: post.description ?? "",
-					}))
+				if (!list) {
+					throw new TypeError("The blog feed is not a list")
+				}
+
+				const posts = list.toSorted((a, b) => Date.parse(b.date) - Date.parse(a.date)).slice(0, 3)
 
 				this.cached = posts
 
@@ -42,7 +49,7 @@ const BlogFeed = {
 				return this.cached
 			})
 
-			this.fetching.finally(() => {
+			void this.fetching.finally(() => {
 				this.fetching = null
 			})
 		}
@@ -73,8 +80,8 @@ contentScript.listenAll({
 				respond(BlogFeed.cached, true)
 			}
 
-			BlogFeed.request().then(
-				(data: any) => respond(data),
+			void BlogFeed.request().then(
+				(data) => respond(data),
 				() => respond.cancel(),
 			)
 		})

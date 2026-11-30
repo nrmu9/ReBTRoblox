@@ -47,10 +47,10 @@ test("badges are read from Roblox's answer, preferring display names, and disabl
 	])
 
 	assert.equal(parsed.length, 1)
-	assert.equal(parsed[0].name, "Shown")
-	assert.equal(parsed[0].winRate, 0.175)
-	assert.equal(parsed[0].wonEver, 9)
-	assert.equal(parsed[0].created, Date.parse("2022-07-30T04:19:37.45+00:00"))
+	assert.equal(parsed[0]?.name, "Shown")
+	assert.equal(parsed[0]?.winRate, 0.175)
+	assert.equal(parsed[0]?.wonEver, 9)
+	assert.equal(parsed[0]?.created, Date.parse("2022-07-30T04:19:37.45+00:00"))
 })
 
 test("each sort orders the badges, the default keeping Roblox's order", () => {

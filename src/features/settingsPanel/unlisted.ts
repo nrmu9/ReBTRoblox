@@ -2,25 +2,26 @@ import { html } from "@/dom/html"
 import { getSettingDef, SETTINGS } from "@/platform/settings"
 import { unlistedSettings, type PanelPagePlan } from "@/features/settingsPanel/plan"
 import { makeReset, makeRow, makeSwitch, type Rows } from "@/features/settingsPanel/rows"
-import type { SettingsModalState } from "@/features/settingsPanel/state"
+import type { OpenSettingsModal } from "@/features/settingsPanel/state"
 import { on } from "@/dom/events"
 import { req } from "@/dom/query"
+import { must } from "@/util"
 
 export const unlistedCard = () => html`<div id="btr-settings-wip" class="btr-setting-card"></div>`
 
 export const addUnlistedSettings = (
-	modal: SettingsModalState,
+	modal: OpenSettingsModal,
 	plan: readonly PanelPagePlan[],
 	{ nextId }: Rows,
 ) => {
 	const wip = req(modal.settingsDiv, "#btr-settings-wip")
 
 	for (const path of unlistedSettings(plan)) {
-		const def = getSettingDef(path)!
+		const def = must(getSettingDef(path), path)
 		const value = SETTINGS.get(path)
 		const id = nextId()
 		const row = makeRow(path, null, id)
-		row.dataset.path = path
+		row.dataset["path"] = path
 
 		if (typeof value === "boolean") {
 			const { wrap, input } = makeSwitch(id)

@@ -6,6 +6,7 @@ import { thumbnails } from "@/api/cache"
 import { formatFileName } from "@/util"
 import { addProfileMenuItem } from "@/features/profile/profileMenu"
 import { startDownload } from "@/dom/download"
+import { fetchFile } from "@/api/files"
 
 // The largest full body render the thumbnails API makes; it comes with a clear background.
 const RENDER_SIZE = "720x720"
@@ -17,7 +18,7 @@ const renderUrl = (userId: number): Promise<string | null> =>
 const download = async (userId: number) => {
 	const [url, user] = await Promise.all([renderUrl(userId), orNull(api.users.byId({ userId }))])
 	const image = url
-		? await fetch(url)
+		? await fetchFile(url)
 				.then((res) => (res.ok ? res.blob() : null))
 				.catch(() => null)
 		: null

@@ -12,20 +12,61 @@ import {
 	useServerVersions,
 } from "@/pageWorld/serverCards"
 import { wantsServerLookups } from "@/features/servers/format"
+import type { ServerCardProps } from "@/pageWorld/serverCards"
+import { fields, isElement, str } from "@/pageWorld/types"
+import type { ServerDetails } from "@/platform/messages"
+
+interface Pager {
+	currentPage: number
+	targetPage: number
+	maxPage: number
+	loading: boolean
+	foundMaxPage?: boolean
+	hasMore?: boolean
+	updatingMaxPage?: boolean
+}
+
+/** A page of games.roblox.com's public servers. */
+interface ServerPage {
+	data: unknown[]
+	nextPageCursor?: unknown
+}
+
+const isServerPage = (json: unknown): json is ServerPage => Array.isArray(fields(json)?.["data"])
+
+/** Roblox's server list props, unchecked. */
+interface ServerListProps {
+	getGameServers?: unknown
+	type?: string
+	headerTitle?: unknown
+	loadMoreGameInstances?: unknown
+	refreshGameInstances?: (options?: unknown) => void
+	btrPagerEnabled?: boolean
+	showLoadMoreButton?: boolean
+	gameInstances?: { id?: unknown; ping?: unknown; fps?: unknown }[]
+}
+
+interface RefreshProps {
+	isLoading: unknown
+	refreshGameInstances: (options?: unknown) => void
+	loadMoreGameInstances: unknown
+}
+
+type Refresh = (options: { btrRefresh: boolean }) => void
 
 export const serversFunctions = {
 	pagedServers: () => {
 		const largePageSize = 100
 		const pageSize = 12
 
-		const btrPager = <Record<string, any>>{
+		const btrPager: Pager = {
 			currentPage: 1,
 			targetPage: 1,
 			maxPage: 1,
 			loading: false,
 		}
-		const promises: Record<string, any> = {}
-		const cursors: any[] = []
+		const promises: Record<string, Promise<unknown>> = {}
+		const cursors: unknown[] = []
 
 		const btrPagerState = reactHook.createGlobalState(btrPager)
 		const serverParams = { sortOrder: "Desc", orderBy: "", excludeFullGames: false }
@@ -52,7 +93,7 @@ export const serversFunctions = {
 				throw new Error("Tried to load page with no cursor")
 			}
 
-			const cursor = cursors[largePageIndex - 2] ?? ""
+			const cursor = String(cursors[largePageIndex - 2] ?? "")
 
 			const url = serversUrl(placeId, cursor)
 			let promise = promises[url]
@@ -60,7 +101,7 @@ export const serversFunctions = {
 			if (!promise) {
 				let numRetries = 0
 
-				const tryRetry = async (res: any) => {
+				const tryRetry = async (res: Response) => {
 					if (res.status === 429 && numRetries < 2) {
 						numRetries += 1
 						await delay(3e3)
@@ -72,7 +113,7 @@ export const serversFunctions = {
 
 				promise = promises[url] = fetch(url, { credentials: "include" })
 					.then(tryRetry)
-					.then((res) => (res.ok ? res.json() : null))
+					.then((res): Promise<unknown> | null => (res.ok ? res.json() : null))
 					.catch(() => null)
 					.finally(() => delete promises[url])
 			}
@@ -81,6 +122,10 @@ export const serversFunctions = {
 
 			if (!json) {
 				throw new Error("Failed to load")
+			}
+
+			if (!isServerPage(json)) {
+				throw new TypeError("Not a page of servers")
 			}
 
 			const maxServer = (largePageIndex - 1) * largePageSize + json.data.length
@@ -132,14 +177,14 @@ export const serversFunctions = {
 			btrPager.updatingMaxPage = true
 			btrPagerState.update()
 
-			return attemptFindMaxPage().finally(() => {
+			await attemptFindMaxPage().finally(() => {
 				btrPager.updatingMaxPage = false
 				btrPagerState.update()
 			})
 		}
 
 		const loadServers = async (placeId: number) => {
-			const largePages: Record<string, any> = {}
+			const largePages: Record<number, ServerPage> = {}
 
 			outer: while (true) {
 				const targetPage = btrPager.targetPage
@@ -179,14 +224,14 @@ export const serversFunctions = {
 				btrPager.currentPage = targetPage
 				btrPagerState.update()
 
-				const result: any[] = []
+				const result: unknown[] = []
 
 				for (let largePageIndex = largeFrom; largePageIndex <= largeTo; largePageIndex++) {
 					const json = largePages[largePageIndex]
 					const startIndex = (largePageIndex - 1) * largePageSize
 
 					result.push(
-						...json.data.slice(
+						...(json?.data ?? []).slice(
 							Math.max(0, serversFrom - 1 - startIndex),
 							Math.max(0, serversTo - startIndex),
 						),
@@ -194,19 +239,21 @@ export const serversFunctions = {
 				}
 
 				if (!btrPager.updatingMaxPage) {
-					updateMaxPage(placeId, largeTo)
+					void updateMaxPage(placeId, largeTo)
 				}
 
 				return result
 			}
 		}
 
-		let getGameInstancesPromise: Promise<any> | null = null
-		const btrGetPublicGameInstances = (placeId: number, cursor: string, params: any) => {
-			if (!params?.btrRefresh) {
-				const sortOrder = params?.sortOrder === "Asc" ? "Asc" : "Desc"
-				const orderBy = typeof params?.orderBy === "string" ? params.orderBy : ""
-				const excludeFullGames = !!params?.excludeFullGames
+		let getGameInstancesPromise: Promise<unknown> | null = null
+		const btrGetPublicGameInstances = (placeId: number, _cursor: string, params: unknown) => {
+			const options = fields(params)
+
+			if (!options?.["btrRefresh"]) {
+				const sortOrder = options?.["sortOrder"] === "Asc" ? "Asc" : "Desc"
+				const orderBy = str(options?.["orderBy"]) ?? ""
+				const excludeFullGames = !!options?.["excludeFullGames"]
 
 				if (
 					serverParams.sortOrder !== sortOrder ||
@@ -255,11 +302,7 @@ export const serversFunctions = {
 			return getGameInstancesPromise
 		}
 
-		const btrPagerConstructor = ({
-			refreshGameInstances,
-		}: {
-			refreshGameInstances: (...args: any[]) => any
-		}) => {
+		const btrPagerConstructor = ({ refreshGameInstances }: { refreshGameInstances: Refresh }) => {
 			const btrPager = reactHook.useGlobalState(btrPagerState)
 
 			const canPrev = !btrPager.loading && btrPager.currentPage > 1
@@ -267,27 +310,39 @@ export const serversFunctions = {
 				!btrPager.loading &&
 				(!btrPager.foundMaxPage || btrPager.currentPage < (btrPager.maxPage ?? 2))
 
-			const inputRef = React.useRef()
+			const inputRef = React.useRef<HTMLInputElement>()
 
 			const updateInputWidth = () => {
-				inputRef.current.style.width = "0px"
-				inputRef.current.style.width = `${Math.max(32, Math.min(100, inputRef.current.scrollWidth + 12))}px`
+				const input = inputRef.current
+
+				if (input) {
+					input.style.width = "0px"
+					input.style.width = `${Math.max(32, Math.min(100, input.scrollWidth + 12))}px`
+				}
 			}
 
 			React.useEffect(updateInputWidth, [])
 
 			React.useEffect(() => {
-				inputRef.current.value = btrPager.currentPage
+				if (inputRef.current) {
+					inputRef.current.value = String(btrPager.currentPage)
+				}
 			}, [btrPager.currentPage])
 
 			const submit = (pressedEnter: boolean) => {
-				const num = parseInt(inputRef.current.value, 10)
+				const input = inputRef.current
+
+				if (!input) {
+					return
+				}
+
+				const num = parseInt(input.value, 10)
 
 				if (Number.isSafeInteger(num) && (pressedEnter || btrPager.targetPage !== num)) {
 					btrPager.targetPage = Math.max(1, num)
 					refreshGameInstances({ btrRefresh: true })
 				} else {
-					inputRef.current.value = btrPager.currentPage
+					input.value = String(btrPager.currentPage)
 				}
 			}
 
@@ -351,14 +406,14 @@ export const serversFunctions = {
 								updateInputWidth()
 							},
 
-							onKeyDown(e: any) {
+							onKeyDown(e: { which: number; target: HTMLElement }) {
 								if (e.which === 13) {
 									submit(true)
 									e.target.blur()
 								}
 							},
 
-							onBlur(_e: any) {
+							onBlur() {
 								submit(false)
 							},
 						}),
@@ -427,35 +482,36 @@ export const serversFunctions = {
 			)
 		}
 
-		const globalServerRegions: Record<string, any> = {}
-		const onRegionsChanged = new Set()
+		const globalServerRegions: Record<string, ServerDetails> = {}
+		const onRegionsChanged = new Set<() => void>()
 
 		contentScript.listen("setServerRegion", (jobId, details) => {
 			globalServerRegions[jobId] = details
 			noteServerVersion(details)
 
 			for (const fn of onRegionsChanged) {
-				;(fn as any)()
+				fn()
 			}
 		})
 
-		const place = placeOptions(settings.gamedetails.showServerRegion)
-		const addServerPager = settings.gamedetails.addServerPager
+		const game = settings.gamedetails ?? {}
+		const place = placeOptions(game.showServerRegion)
+		const addServerPager = game.addServerPager
 		// Server List Modifications, and whether the cards look each server up.
-		const extras = cardOptions(settings.gamedetails)
-		const lookups = wantsServerLookups(settings.gamedetails)
+		const extras = cardOptions(game)
+		const lookups = wantsServerLookups(game)
 
 		if (
-			(extras && (settings.gamedetails.pinPrivateServers || settings.gamedetails.privateServerGrid)) ||
-			settings.gamedetails.privateServerTools ||
-			settings.gamedetails.hidePrivateServers
+			(extras && (game.pinPrivateServers || game.privateServerGrid)) ||
+			game.privateServerTools ||
+			game.hidePrivateServers
 		) {
 			tagPrivateServerRows()
 		}
 
-		reactHook.hijackConstructor(
-			(props: any) => props.getGameServers,
-			(target: any, thisArg: any, args: any[]) => {
+		reactHook.hijackConstructor<ServerListProps>(
+			(props) => props.getGameServers,
+			(target, thisArg, args) => {
 				const props = args[0]
 
 				if (addServerPager && props.type === "public") {
@@ -467,12 +523,12 @@ export const serversFunctions = {
 		)
 
 		// Roblox's refresh throws during a load, and that throw in its effect unmounts the tab.
-		reactHook.hijackConstructor(
-			(props: any) =>
+		reactHook.hijackConstructor<RefreshProps>(
+			(props) =>
 				typeof props.refreshGameInstances === "function" &&
 				typeof props.loadMoreGameInstances === "function" &&
 				"isLoading" in props,
-			(target: any, thisArg: any, args: any[]) => {
+			(target, thisArg, args) => {
 				const props = args[0]
 				const latest = React.useRef(props)
 				// Two refreshes in the same moment both still see the list idle.
@@ -515,9 +571,9 @@ export const serversFunctions = {
 			},
 		)
 
-		reactHook.hijackConstructor(
-			(props: any) => props.loadMoreGameInstances && "headerTitle" in props,
-			(target: any, thisArg: any, args: any[]) => {
+		reactHook.hijackConstructor<ServerListProps>(
+			(props) => props.loadMoreGameInstances && "headerTitle" in props,
+			(target, thisArg, args) => {
 				const props = args[0]
 
 				if (addServerPager && props.type === "public") {
@@ -528,29 +584,31 @@ export const serversFunctions = {
 				const result = target.apply(thisArg, args)
 
 				try {
-					const list = reactHook.queryElement(result, (x: any) =>
-						x.props.id?.includes("running-games"),
+					const list = reactHook.queryElement(result, (x) =>
+						str(x.props.id)?.includes("running-games"),
 					)
 
 					if (props.btrPagerEnabled) {
-						list.props.children.push(
+						if (!list) {
+							throw new TypeError("No running-games list to add the pager to")
+						}
+
+						;(list.props.children as unknown[]).push(
 							React.createElement(btrPagerConstructor, {
 								refreshGameInstances: props.refreshGameInstances,
 							}),
 						)
 					}
 
-					const ul = reactHook.queryElement(list, (x: any) => x.type === "ul", 5)
-					const servers = ul?.props?.children
+					const ul = reactHook.queryElement(list, (x) => x.type === "ul", 5)
+					const servers = ul?.props.children
 
 					if (servers) {
 						for (const server of [servers].flat()) {
-							if (server?.props) {
-								const instance = props?.gameInstances?.find(
-									(x: any) => x.id === server.props.id,
-								)
-								server.props.ping = instance?.ping
-								server.props.fps = instance?.fps
+							if (isElement(server)) {
+								const instance = props.gameInstances?.find((x) => x.id === server.props.id)
+								server.props["ping"] = instance?.ping
+								server.props["fps"] = instance?.fps
 							}
 						}
 					}
@@ -562,10 +620,10 @@ export const serversFunctions = {
 			},
 		)
 
-		reactHook.hijackConstructor(
+		reactHook.hijackConstructor<ServerCardProps>(
 			// GameInstanceCard
-			(props: any) => props.gameServerStatus,
-			(target: any, thisArg: any, args: any[]) => {
+			(props) => props.gameServerStatus,
+			(target, thisArg, args) => {
 				const props = args[0]
 				const placeId = props.placeId
 				const jobId = props.id
@@ -573,21 +631,23 @@ export const serversFunctions = {
 				const result = target.apply(thisArg, args)
 
 				// Both settings are fixed for the page's life, so these hooks run every render or never.
-				let serverDetails: any = null
+				let serverDetails: ServerDetails | null = null
 
 				if (lookups) {
-					const [details, setDetails] = React.useState(null)
-					serverDetails = details
+					const [details, setDetails] = React.useState<ServerDetails | null | undefined>(null)
+					serverDetails = details ?? null
 
 					React.useEffect(() => {
-						const known = globalServerRegions[jobId]
+						const regionOf = () => (jobId === undefined ? undefined : globalServerRegions[jobId])
+						const known = regionOf()
 
 						setDetails(known)
 						if (!known?.location && !known?.info && jobId) {
-							contentScript.send("getServerRegion", placeId, jobId)
+							// The content script drops a missing place id.
+							contentScript.send("getServerRegion", placeId as number, jobId)
 						}
 
-						const callback = () => setDetails(globalServerRegions[jobId])
+						const callback = () => setDetails(regionOf())
 
 						onRegionsChanged.add(callback)
 						return () => onRegionsChanged.delete(callback)
@@ -597,8 +657,8 @@ export const serversFunctions = {
 				const versions = extras ? useServerVersions() : null
 
 				try {
-					const joinBtn = reactHook.queryElement(result, (x: any) =>
-						x.props.className?.includes("game-server-join-btn"),
+					const joinBtn = reactHook.queryElement(result, (x) =>
+						str(x.props.className)?.includes("game-server-join-btn"),
 					)
 					if (joinBtn) {
 						joinBtn.props["data-btr-instance-id"] = jobId
@@ -614,8 +674,9 @@ export const serversFunctions = {
 		)
 
 		reactHook.hijackUseStateGlobal(
-			(value: any, _index: number) => ["tab-about", "tab-game-instances", "tab-store"].includes(value),
-			(value: any, _initial: any) => {
+			(value) =>
+				typeof value === "string" && ["tab-about", "tab-game-instances", "tab-store"].includes(value),
+			(value) => {
 				if (value === "tab-about" && window.location.hash !== "#!/about") {
 					return "tab-game-instances"
 				}

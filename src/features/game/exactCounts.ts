@@ -5,8 +5,12 @@ import { liveCounts } from "@/features/game/gameStats"
 import { gameUniverseId } from "@/features/game/dom"
 import { formatNumber } from "@/util"
 import { keepText } from "@/dom/elements"
+import { isRecord, listOf } from "@/api/check"
 
 const VOTES = ["#vote-up-text", "#vote-down-text"]
+
+const gameIn = (json: unknown, universeId: number) =>
+	listOf(json, "data", (game) => (isRecord(game) && game["id"] === universeId ? game : null))?.[0]
 
 const exactText = (value: unknown) => {
 	const number = typeof value === "string" ? Number.parseInt(value, 10) : value
@@ -36,13 +40,12 @@ export const exactCountsFeature = defineFeature({
 		}
 
 		// Roblox asks for the game's details itself; that answer carries the visits.
-		const json: any = await waitForRobloxResponse(
+		const json = await waitForRobloxResponse(
 			(url, json) =>
-				url.includes("games.roblox.com/v1/games?universeIds=") &&
-				json?.data?.some((game: any) => game.id === universeId),
+				url.includes("games.roblox.com/v1/games?universeIds=") && !!gameIn(json, universeId),
 		).then((json) => json ?? games.list([universeId]).then((data) => ({ data })))
 
-		const visits = json?.data?.find((x: any) => x.id === universeId)?.visits
+		const visits = gameIn(json, universeId)?.["visits"]
 
 		if (exactText(visits) === null || signal.aborted) {
 			return

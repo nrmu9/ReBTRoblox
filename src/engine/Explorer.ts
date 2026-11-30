@@ -2,16 +2,95 @@ import { IS_DEV_MODE } from "@/platform/env"
 import { trapScroll } from "@/dom/util"
 import { html } from "@/dom/html"
 import { btrLocalStorage } from "@/platform/localStorage"
-import { delay, stringToBuffer } from "@/util"
+import { delay, must, stringToBuffer } from "@/util"
 import { loadOptionalFeature } from "@/engine/loadFeature"
 import { SourceViewer } from "@/engine/sourceViewer"
 import { ApiDump } from "@/engine/ApiDump"
 import { AssetCache } from "@/engine/AssetCache"
 import { BrickColor } from "@/engine/Constants"
 import { ByteReader } from "@/engine/Parser/ByteReader"
-import { contentUri } from "@/engine/Parser/ModelParser"
+import {
+	contentUri,
+	type RBXColorKey,
+	type RBXContent,
+	type RBXFont,
+	type RBXInstance,
+	type RBXNumberKey,
+	type RBXPhysicalProperties,
+} from "@/engine/Parser/ModelParser"
 import { on } from "@/dom/events"
 import { findAll, req } from "@/dom/query"
+
+/** A row of the tree: the model's root, or one of its instances. */
+interface TreeNode {
+	children: TreeItem[]
+	numDescendants: number
+	width?: number
+	parent?: TreeNode
+}
+
+interface TreeItem extends TreeNode {
+	inst: RBXInstance
+	parent: TreeNode
+}
+
+interface Walk {
+	stack: number[]
+	current: TreeNode
+	index: number
+}
+
+interface Model extends TreeNode {
+	id: number
+	didLoad: boolean
+	isRoot: true
+	title: string
+	maxWidth?: number
+	calculatedWidths?: boolean
+	doingStuff?: boolean
+	widthCalc?: Walk
+}
+
+interface View {
+	query: string
+	model: Model | null
+	matches: Set<TreeNode>
+	visible: Set<TreeNode>
+	open: Set<TreeNode>
+	numOpenDescendants: Map<TreeNode, number>
+	maxOpenWidth: Map<TreeNode, TreeNode>
+	running?: Walk & { words: string[] }
+	doingStuff?: boolean
+}
+
+interface Line {
+	elem: HTMLElement
+	btn: HTMLElement
+	icon: HTMLElement
+	nameLabel: HTMLElement
+	item: TreeItem | null | undefined
+}
+
+interface SourceTab {
+	inst: RBXInstance
+	propName: string
+	btn: HTMLElement
+}
+
+/** A property as shown: the parser's, or an attribute read here. */
+interface ShownProperty {
+	type: string
+	value: unknown
+}
+
+interface PropertyGroup {
+	Name: string
+	Order: number
+	Properties: ([string] | [string, ShownProperty])[]
+}
+
+// Relational checks with a missing width are false, as they were with undefined.
+const widthOf = (node: TreeNode) => node.width ?? NaN
 
 export const Explorer = (() => {
 	const GroupOrders = ["Appearance", "Data", "Transform", "Pivot", "Behavior", "Collision", "Part"]
@@ -34,61 +113,77 @@ export const Explorer = (() => {
 	const fixNum = (v: number) => {
 		return Math.round(v * 1e3) / 1e3
 	}
-	const fixNums = (arr: number[]) => arr.map((x: any) => fixNum(x))
+	const fixNums = (arr: number[]) => arr.map((x) => fixNum(x))
 
-	const sortPropertyGroups = (a: any, b: any) =>
+	const sortPropertyGroups = (a: PropertyGroup, b: PropertyGroup) =>
 		a.Order === b.Order ? (a.Name < b.Name ? -1 : 1) : a.Order - b.Order
-	const sortChildren = (a: any, b: any) => {
+	const sortChildren = (a: TreeItem, b: TreeItem) => {
 		const ao = ApiDump.getExplorerOrder(a.inst.ClassName)
 		const bo = ApiDump.getExplorerOrder(b.inst.ClassName)
 		return ao !== bo ? ao - bo : a.inst.Name < b.inst.Name ? -1 : 1
 	}
 
 	const widthCalcCanvas = document.createElement("canvas")
-	const ctx = widthCalcCanvas.getContext("2d")
-	ctx!.font = `300 12px "Source Sans Pro", Arial, Helvetica, sans-serif`
+	const ctx = must(widthCalcCanvas.getContext("2d"), "canvas context")
+	ctx.font = `300 12px "Source Sans Pro", Arial, Helvetica, sans-serif`
 
 	const getLineWidth = (text: string, depth: number) => {
-		return ctx!.measureText(text).width + 47 + depth * 20
+		return ctx.measureText(text).width + 47 + depth * 20
 	}
 
 	return class {
-		[key: string]: any
+		models: Model[] = []
+		selection: TreeItem[] = []
+
+		sourceViewerTabs: SourceTab[] = []
+		selectedSourceViewerTab: SourceTab | null = null
+		sourceViewerModal: HTMLElement | null = null
+		sourceViewerLoadPromise: Promise<void> | null = null
+		originalParent: ParentNode | null = null
+
+		modelCounter = 0
+		lineHeight = 20
+		active = false
+		raf: number | null = null
+
+		currentFilter = ""
+		lines: Line[] = []
+
+		filterView: View = {
+			query: "",
+			model: null,
+			matches: new Set(),
+			visible: new Set(),
+			open: new Set(),
+			numOpenDescendants: new Map(),
+			maxOpenWidth: new Map(),
+		}
+
+		// Never filtered, so its query, matches and visible stay empty.
+		defaultView: View = {
+			query: "",
+			model: null,
+			matches: new Set(),
+			visible: new Set(),
+			numOpenDescendants: new Map(),
+			maxOpenWidth: new Map(),
+			open: new Set(),
+		}
+
+		activeView: View = this.defaultView
+		selectedModel: Model | null = null
+
+		loadingText = "Loading"
+
+		readonly element: HTMLElement
+		readonly dropdown: HTMLElement
+		readonly innerList: HTMLElement
+		readonly listElement: HTMLElement
+		readonly listStatus: HTMLElement
+		readonly filterInput: HTMLInputElement
 
 		constructor() {
-			this.models = []
-			this.selection = []
-
-			this.sourceViewerTabs = []
-			this.selectedSourceViewerTab = null
-			this.sourceViewerModal = null
-
-			this.modelCounter = 0
-			this.lineHeight = 20
-			this.active = false
-
-			this.currentFilter = ""
-			this.lines = []
-
 			window.explorer = this
-
-			this.filterView = {
-				query: "",
-				model: null as any,
-				matches: new Set(),
-				visible: new Set(),
-				open: new Set(),
-				numOpenDescendants: new Map(),
-				maxOpenWidth: new Map(),
-			}
-
-			this.defaultView = {
-				numOpenDescendants: new Map(),
-				maxOpenWidth: new Map(),
-				open: new Set(),
-			}
-
-			this.loadingText = "Loading"
 
 			const element = (this.element = html` <div class="btr-explorer-parent">
 					<div class="btr-explorer">
@@ -124,11 +219,12 @@ export const Explorer = (() => {
 			this.dropdown = req(this.element, ".btr-dropdown-container")
 			this.innerList = req(this.element, ".btr-explorer-inner-list")
 			this.listStatus = req(this.element, ".btr-explorer-list-status")
+			this.listElement = req(this.element, ".btr-explorer-list")
 
 			const dropdownBtn = req(element, ".btr-dropdown-btn")
 			const dropdownMenu = req(element, ".btr-dropdown-menu")
 
-			on(req(element, ".btr-explorer-list"), "click", () => {
+			on(this.listElement, "click", () => {
 				this.select([])
 			})
 
@@ -136,10 +232,13 @@ export const Explorer = (() => {
 				ev.stopPropagation()
 			})
 
-			this.filterInput = req(element, ".btr-explorer-filter-input")
+			const filterInput = (this.filterInput = req<HTMLInputElement>(
+				element,
+				".btr-explorer-filter-input",
+			))
 
-			on(this.filterInput, "input", () => {
-				this.setFilter(this.filterInput.value)
+			on(filterInput, "input", () => {
+				this.setFilter(filterInput.value)
 			})
 
 			on(dropdownBtn, "click", (ev: Event) => {
@@ -153,7 +252,7 @@ export const Explorer = (() => {
 				(ev) => {
 					if (
 						dropdownMenu.style.display !== "none" &&
-						!dropdownMenu.parentNode!.contains(ev.target as Node)
+						!dropdownMenu.parentNode?.contains(ev.target as Node)
 					) {
 						dropdownMenu.style.display = "none"
 					}
@@ -194,7 +293,7 @@ export const Explorer = (() => {
 
 			this.sourceViewerTabs.splice(0, this.sourceViewerTabs.length)
 
-			this.sourceViewerModal.remove()
+			this.sourceViewerModal?.remove()
 			this.sourceViewerModal = null
 
 			document.body.style.overflow = ""
@@ -202,7 +301,7 @@ export const Explorer = (() => {
 			req(this.element, ".btr-properties").classList.remove("keepopen")
 		}
 
-		async openSourceViewer(inst: any, propName: string) {
+		async openSourceViewer(inst: RBXInstance, propName: string) {
 			if (!this.sourceViewerLoadPromise) {
 				this.sourceViewerLoadPromise = loadOptionalFeature("sourceViewer").then(async () => {
 					await delay(16) // wait for styles to load in
@@ -211,8 +310,13 @@ export const Explorer = (() => {
 
 			await this.sourceViewerLoadPromise
 
-			if (!this.sourceViewerModal) {
-				this.sourceViewerModal = html`
+			let modal = this.sourceViewerModal
+
+			if (!modal) {
+				const created =
+					(modal =
+					this.sourceViewerModal =
+						html`
 				<div class=btr-sourceviewer-modal>
 					<div class=btr-sourceviewer-container>
 						<div class=btr-sourceviewer-header>
@@ -228,30 +332,30 @@ export const Explorer = (() => {
 						<div class=btr-sourceviewer-explorer>
 						</div>
 					</div>
-				</div>`
+				</div>`)
 
-				on(this.sourceViewerModal, "mousedown", (ev: Event) => {
+				on(created, "mousedown", (ev: Event) => {
 					ev.preventDefault()
 					ev.stopImmediatePropagation()
 
 					this.closeSourceViewer()
 				})
-				on(this.sourceViewerModal, "click", (ev: Event) => {
+				on(created, "click", (ev: Event) => {
 					ev.stopImmediatePropagation()
 				})
 
-				on(req(this.sourceViewerModal, ".btr-sourceviewer-container"), "mousedown", (ev: Event) => {
+				on(req(created, ".btr-sourceviewer-container"), "mousedown", (ev: Event) => {
 					ev.stopImmediatePropagation()
 				})
 
-				on(req(this.sourceViewerModal, ".btr-sourceviewer-settings-button"), "click", (ev: Event) => {
+				on(req(created, ".btr-sourceviewer-settings-button"), "click", (ev: Event) => {
 					ev.preventDefault()
 					ev.stopImmediatePropagation()
 
 					;(ev.target as HTMLElement).classList.toggle("active")
 				})
 
-				const svSettings: Record<string, any> = {
+				const svSettings: Record<string, unknown> = {
 					tabwidth: 4,
 					wrapping: true,
 					whitespace: true,
@@ -260,8 +364,8 @@ export const Explorer = (() => {
 				try {
 					const data = btrLocalStorage.getItem("svSettings")
 
-					if (data) {
-						for (const [key, value] of Object.entries(data) as [string, any][]) {
+					if (data && typeof data === "object") {
+						for (const [key, value] of Object.entries(data)) {
 							if (key in svSettings && typeof value === typeof svSettings[key]) {
 								svSettings[key] = value
 							}
@@ -271,34 +375,34 @@ export const Explorer = (() => {
 					console.error(ex)
 				}
 
-				const update = (_setting?: any) => {
+				const update = (_setting?: string) => {
 					btrLocalStorage.setItem("svSettings", svSettings)
 
-					req(this.sourceViewerModal, ".btr-sourceviewer-content").style = `
-					--sv-tabwidth:${svSettings.tabwidth};
-					${svSettings.wrapping ? "" : "--sv-wrapping:pre;"}
-					${svSettings.whitespace ? "" : "--sv-whitespace:none;"};`
+					req(created, ".btr-sourceviewer-content").style = `
+					--sv-tabwidth:${svSettings["tabwidth"]};
+					${svSettings["wrapping"] ? "" : "--sv-wrapping:pre;"}
+					${svSettings["whitespace"] ? "" : "--sv-whitespace:none;"};`
 				}
 
 				for (const setting of Object.keys(svSettings)) {
 					update(setting)
 				}
 
-				for (const input of findAll(
-					this.sourceViewerModal,
+				for (const input of findAll<HTMLInputElement>(
+					created,
 					".btr-sourceviewer-setting-value input",
 				)) {
-					const setting = input.dataset.svSetting!
+					const setting = input.dataset["svSetting"] ?? ""
 
 					if (input.type === "checkbox") {
-						input.checked = svSettings[setting]
+						input.checked = Boolean(svSettings[setting])
 
 						on(input, "change", () => {
 							svSettings[setting] = input.checked
 							update(setting)
 						})
 					} else {
-						input.value = svSettings[setting]
+						input.value = String(svSettings[setting])
 
 						on(input, "change", () => {
 							svSettings[setting] = input.value
@@ -307,8 +411,8 @@ export const Explorer = (() => {
 					}
 				}
 
-				trapScroll(this.sourceViewerModal)
-				document.body.append(this.sourceViewerModal)
+				trapScroll(created)
+				document.body.append(created)
 				document.body.style.overflow = "hidden"
 
 				req(this.element, ".btr-properties").classList.add("keepopen")
@@ -320,27 +424,29 @@ export const Explorer = (() => {
 				const top1 = list1.scrollTop
 
 				this.originalParent = this.element.parentNode
-				req(this.sourceViewerModal, ".btr-sourceviewer-explorer").append(this.element)
+				req(created, ".btr-sourceviewer-explorer").append(this.element)
 
 				list0.scrollTop = top0
 				list1.scrollTop = top1
 			}
 
-			let tab = this.sourceViewerTabs.find((x: any) => x.inst === inst && x.propName === propName)
+			let tab = this.sourceViewerTabs.find((x) => x.inst === inst && x.propName === propName)
 
 			if (!tab) {
 				const btn = html`<div class="btr-sourceviewer-tab">
 					${inst.Name}
 					<div class="btr-sourceviewer-tab-close">×</div>
 				</div>`
-				req(this.sourceViewerModal, ".btr-sourceviewer-header").append(btn)
+				req(modal, ".btr-sourceviewer-header").append(btn)
+
+				const created: SourceTab = { inst, propName, btn }
 
 				on(btn, "click", (ev) => {
 					ev.stopPropagation()
 					ev.preventDefault()
 
-					if (this.selectedSourceViewerTab !== tab) {
-						this.openSourceViewer(inst, propName)
+					if (this.selectedSourceViewerTab !== created) {
+						void this.openSourceViewer(inst, propName)
 					}
 				})
 
@@ -348,23 +454,23 @@ export const Explorer = (() => {
 					ev.stopPropagation()
 					ev.preventDefault()
 
-					const index = this.sourceViewerTabs.indexOf(tab)
+					const index = this.sourceViewerTabs.indexOf(created)
 					this.sourceViewerTabs.splice(index, 1)
 
-					tab.btn.remove()
+					created.btn.remove()
 
-					if (this.selectedSourceViewerTab === tab) {
+					if (this.selectedSourceViewerTab === created) {
 						const nextTab = this.sourceViewerTabs[index] || this.sourceViewerTabs[index - 1]
 
 						if (nextTab) {
-							this.openSourceViewer(nextTab.inst, nextTab.propName)
+							void this.openSourceViewer(nextTab.inst, nextTab.propName)
 						} else {
 							this.closeSourceViewer()
 						}
 					}
 				})
 
-				tab = { inst, propName, btn }
+				tab = created
 				this.sourceViewerTabs.push(tab)
 			}
 
@@ -375,13 +481,13 @@ export const Explorer = (() => {
 			tab.btn.classList.add("active")
 			this.selectedSourceViewerTab = tab
 
-			const content = req(this.sourceViewerModal, ".btr-sourceviewer-content")
+			const content = req(modal, ".btr-sourceviewer-content")
 			content.replaceChildren()
 
-			const source = inst.Properties[propName]?.value || ""
-			SourceViewer.init(content, source)
+			const source = inst.Properties[propName]?.value
+			void SourceViewer.init(content, typeof source === "string" ? source : "")
 
-			req(this.sourceViewerModal, ".btr-sourceviewer-content").scrollTop = 0
+			req(modal, ".btr-sourceviewer-content").scrollTop = 0
 		}
 
 		updateProperties() {
@@ -390,7 +496,9 @@ export const Explorer = (() => {
 			const propertyContainer = req(properties, ".btr-properties-container")
 			propertyContainer.replaceChildren()
 
-			if (!this.selection.length) {
+			const selected = this.selection[0]
+
+			if (!selected) {
 				header.textContent = "Properties"
 				properties.classList.add("closed")
 				return
@@ -398,23 +506,23 @@ export const Explorer = (() => {
 
 			properties.classList.remove("closed")
 
-			const target = this.selection[0].inst
+			const target = selected.inst
 			header.textContent = `Properties - ${target.ClassName} "${target.Name}"`
 
-			const hidden = <Record<string, any>>{
+			const hidden: Record<string, boolean> = {
 				AttributesSerialize: true,
 				Tags: true,
 			}
 
-			if (!target.DefinesCapabilities) {
-				hidden.Sandboxed = true
-				hidden.Capabilities = true
+			if (!target["DefinesCapabilities"]) {
+				hidden["Sandboxed"] = true
+				hidden["Capabilities"] = true
 			}
 
 			// oxlint-disable-next-line eslint/eqeqeq
-			if (target.SourceAssetId == -1) {
+			if (target["SourceAssetId"] == -1) {
 				// intentional == to account for bigints
-				hidden.SourceAssetId = true
+				hidden["SourceAssetId"] = true
 			}
 
 			if ("TopSurface" in target.Properties) {
@@ -454,25 +562,18 @@ export const Explorer = (() => {
 				}
 			}
 
-			const groups: Record<string, any> = {
-				Tags: {
-					Name: "Tags",
-					Order: 1001,
-					Properties: [] as any[],
-				},
-				Attributes: {
-					Name: "Attributes",
-					Order: 1002,
-					Properties: [] as any[],
-				},
-			}
+			const tagGroup: PropertyGroup = { Name: "Tags", Order: 1001, Properties: [] }
+			const attributeGroup: PropertyGroup = { Name: "Attributes", Order: 1002, Properties: [] }
+			const groups: Record<string, PropertyGroup> = { Tags: tagGroup, Attributes: attributeGroup }
 
-			for (let [name, prop] of Object.entries(target.Properties) as [string, any][]) {
-				if (RenamedProperties[name] && RenamedProperties[name] in target.Properties) {
+			for (const [rawName, prop] of Object.entries(target.Properties)) {
+				const renamed = RenamedProperties[rawName]
+
+				if (renamed && renamed in target.Properties) {
 					continue
 				}
 
-				name = RenamedProperties[name] || name
+				const name = renamed || rawName
 
 				if (hidden[name]) {
 					continue
@@ -498,24 +599,25 @@ export const Explorer = (() => {
 				groupData.Properties.push([name, prop])
 			}
 
-			if ("Tags" in target.Properties && target.Properties.Tags.value.length > 0) {
-				for (const tag of target.Properties.Tags.value.split("\0")) {
-					groups.Tags.Properties.push([tag] as any)
+			const tags = target.Properties["Tags"]?.value
+
+			if (typeof tags === "string" && tags.length > 0) {
+				for (const tag of tags.split("\0")) {
+					tagGroup.Properties.push([tag])
 				}
 			}
 
-			if (
-				"AttributesSerialize" in target.Properties &&
-				target.Properties.AttributesSerialize.value.length > 0
-			) {
-				const reader = new ByteReader(stringToBuffer(target.Properties.AttributesSerialize.value))
+			const attributes = target.Properties["AttributesSerialize"]?.value
+
+			if (typeof attributes === "string" && attributes.length > 0) {
+				const reader = new ByteReader(stringToBuffer(attributes))
 
 				const numAttributes = reader.UInt32LE()
 
 				outer: for (let i = 0; i < numAttributes; i++) {
 					const name = reader.String(reader.UInt32LE())
 					const type = reader.UInt8()
-					let value
+					let value: ShownProperty
 
 					switch (type) {
 						case 0x02:
@@ -563,33 +665,31 @@ export const Explorer = (() => {
 								value: [reader.FloatLE(), reader.FloatLE(), reader.FloatLE()],
 							}
 							break
-						case 0x14:
-							value = {
-								type: "CFrame",
-								value: [
-									reader.FloatLE(),
-									reader.FloatLE(),
-									reader.FloatLE(),
-									1,
-									0,
-									0,
-									0,
-									1,
-									0,
-									0,
-									0,
-									1,
-								],
-							}
+						case 0x14: {
+							const cframe = [
+								reader.FloatLE(),
+								reader.FloatLE(),
+								reader.FloatLE(),
+								1,
+								0,
+								0,
+								0,
+								1,
+								0,
+								0,
+								0,
+								1,
+							]
+							value = { type: "CFrame", value: cframe }
 
 							const id = reader.UInt8()
 
 							if (id === 0) {
 								for (let i = 3; i < 12; i++) {
-									value.value[i] = reader.FloatLE()
+									cframe[i] = reader.FloatLE()
 								}
 							} else {
-								const faces = [
+								const faces: [number, number, number][] = [
 									[1, 0, 0],
 									[0, 1, 0],
 									[0, 0, 1],
@@ -597,54 +697,59 @@ export const Explorer = (() => {
 									[0, -1, 0],
 									[0, 0, -1],
 								]
-								const right = faces[Math.floor((id - 1) / 6)]
-								const up = faces[(id - 1) % 6]
-								const back = [
+								const right = must(faces[Math.floor((id - 1) / 6)], "cframe face")
+								const up = must(faces[(id - 1) % 6], "cframe face")
+								const back: [number, number, number] = [
 									right[1] * up[2] - up[1] * right[2],
 									right[2] * up[0] - up[2] * right[0],
 									right[0] * up[1] - up[0] * right[1],
 								]
 
 								for (let i = 0; i < 3; i++) {
-									value.value[3 + i * 3] = right[i]
-									value.value[4 + i * 3] = up[i]
-									value.value[5 + i * 3] = back[i]
+									cframe[3 + i * 3] = right[i] ?? 0
+									cframe[4 + i * 3] = up[i] ?? 0
+									cframe[5 + i * 3] = back[i] ?? 0
 								}
 							}
 
 							break
+						}
 						case 0x15:
 							value = {
 								type: "EnumAttribute",
 								value: [reader.String(reader.UInt32LE()), reader.UInt32LE()],
 							}
 							break
-						case 0x17:
-							value = { type: "NumberSequence", value: [] as any[] }
+						case 0x17: {
+							const keys: RBXNumberKey[] = []
+							value = { type: "NumberSequence", value: keys }
 
 							const numberSequenceLength = reader.UInt32LE()
 
 							for (let i = 0; i < numberSequenceLength; i++) {
-								value.value.push({
+								keys.push({
 									Envelope: reader.FloatLE(),
 									Time: reader.FloatLE(),
 									Value: reader.FloatLE(),
 								})
 							}
 							break
-						case 0x19:
-							value = { type: "ColorSequence", value: [] as any[] }
+						}
+						case 0x19: {
+							const keys: (RBXColorKey & { Envelope: number })[] = []
+							value = { type: "ColorSequence", value: keys }
 
 							const colorSequenceLength = reader.UInt32LE()
 
 							for (let i = 0; i < colorSequenceLength; i++) {
-								value.value.push({
+								keys.push({
 									Envelope: reader.FloatLE(),
 									Time: reader.FloatLE(),
 									Value: [reader.FloatLE(), reader.FloatLE(), reader.FloatLE()],
 								})
 							}
 							break
+						}
 						case 0x1b:
 							value = { type: "NumberRange", value: [reader.FloatLE(), reader.FloatLE()] }
 							break
@@ -673,11 +778,11 @@ export const Explorer = (() => {
 							break outer
 					}
 
-					groups.Attributes.Properties.push([name, value] as any)
+					attributeGroup.Properties.push([name, value])
 				}
 			}
 
-			for (const group of Object.values(groups).toSorted(sortPropertyGroups) as any[]) {
+			for (const group of Object.values(groups).toSorted(sortPropertyGroups)) {
 				const titleButton = html`<div class="btr-property-group">
 					<div class="btr-property-group-more"></div>
 					${group.Name}
@@ -702,11 +807,9 @@ export const Explorer = (() => {
 				})
 
 				if (group.Name === "Attributes") {
-					group.Properties.sort((a: any, b: any) =>
-						a[0].toLowerCase() < b[0].toLowerCase() ? -1 : 1,
-					)
+					group.Properties.sort((a, b) => (a[0].toLowerCase() < b[0].toLowerCase() ? -1 : 1))
 				} else {
-					group.Properties.sort((a: any, b: any) => (a[0] < b[0] ? -1 : 1))
+					group.Properties.sort((a, b) => (a[0] < b[0] ? -1 : 1))
 				}
 
 				if (group.Properties.length === 0) {
@@ -739,6 +842,11 @@ export const Explorer = (() => {
 				}
 
 				for (const [name, prop] of group.Properties) {
+					if (!prop) {
+						continue
+					}
+
+					// The parsers pair each type with one value shape, which the cases below read.
 					let value = prop.value
 					let type = prop.type
 
@@ -763,28 +871,29 @@ export const Explorer = (() => {
 					switch (type) {
 						case "int64":
 						case "int":
-							valueItem.textContent = value
+							valueItem.textContent = String(value)
 							break
 						case "float":
 						case "double":
-							valueItem.textContent = String(fixNum(value))
+							valueItem.textContent = String(fixNum(value as number))
 							break
 						case "string":
 						case "UniqueId": {
 							const input = html<HTMLInputElement>`<input type="text" readonly />`
+							const text = value as string
 
-							const tooLong = value.length > 120
-							if (tooLong || value.includes("\n") || name.includes("Source")) {
-								input.value = input.title = tooLong ? value.slice(0, 117) + "..." : value
+							const tooLong = text.length > 120
+							if (tooLong || text.includes("\n") || name.includes("Source")) {
+								input.value = input.title = tooLong ? text.slice(0, 117) + "..." : text
 
 								const more = html<HTMLAnchorElement>`<a class="more" title="View Source"
 									>...</a
 								>`
-								on(more, "click", () => this.openSourceViewer(target, name))
+								on(more, "click", () => void this.openSourceViewer(target, name))
 
 								valueItem.append(more)
 							} else {
-								const id = AssetCache.getAssetIdFromUrl(value)
+								const id = AssetCache.getAssetIdFromUrl(text)
 								if (id) {
 									const more = html<HTMLAnchorElement>`<a
 										class="more"
@@ -796,7 +905,7 @@ export const Explorer = (() => {
 									valueItem.append(more)
 								}
 
-								input.value = input.title = value
+								input.value = input.title = text
 							}
 
 							valueItem.append(input)
@@ -804,24 +913,25 @@ export const Explorer = (() => {
 						}
 						case "bool": {
 							const input = html<HTMLInputElement>`<input type="checkbox" />`
-							input.checked = value
+							const checked = value as boolean
+							input.checked = checked
 							valueItem.append(input)
 
-							on(input, "change", () => (input.checked = value))
+							on(input, "change", () => (input.checked = checked))
 							break
 						}
 						case "Instance":
-							valueItem.textContent = value ? value.Name : ""
+							valueItem.textContent = value ? (value as RBXInstance).Name : ""
 							break
 						case "CFrame":
 						case "Vector2":
 						case "Vector3":
 						case "Vector2int16":
 						case "Vector3int16":
-							valueItem.textContent = fixNums(value).join(", ")
+							valueItem.textContent = fixNums(value as number[]).join(", ")
 							break
 						case "Color3": {
-							const rgb = value.map((x: any) => Math.round(x * 255))
+							const rgb = (value as number[]).map((x) => Math.round(x * 255))
 							valueItem.textContent = `[${rgb.join(", ")}]`
 							valueItem.prepend(
 								html`<span
@@ -831,60 +941,68 @@ export const Explorer = (() => {
 							)
 							break
 						}
-						case "BrickColor":
-							valueItem.textContent =
-								BrickColor[value]?.name || String(value) + " (Unknown BrickColor)"
-							if (BrickColor[value]) {
+						case "BrickColor": {
+							const brick = BrickColor[value as number]
+							valueItem.textContent = brick?.name || String(value) + " (Unknown BrickColor)"
+							if (brick) {
 								valueItem.prepend(
 									html`<span
 										class="btr-color3-preview"
-										style="background-color:rgb(${BrickColor[value].color.join(",")})"
+										style="background-color:rgb(${brick.color.join(",")})"
 									></span>`,
 								)
 							}
 							break
-						case "EnumAttribute":
-							valueItem.textContent = `${ApiDump.getEnumName(value[0], value[1]) || `Enum.${value[0]} ${value[1]}`}`
+						}
+						case "EnumAttribute": {
+							const [enumType, enumValue] = value as [string, number]
+							valueItem.textContent = `${ApiDump.getEnumName(enumType, enumValue) || `Enum.${enumType} ${enumValue}`}`
 							break
+						}
 						case "Enum":
-							valueItem.textContent = `${ApiDump.getPropertyEnumName(target.ClassName, name, value) || value}`
+							valueItem.textContent = `${ApiDump.getPropertyEnumName(target.ClassName, name, value as number) || value}`
 							break
 						case "Rect2D":
-							valueItem.textContent = `{${fixNums(value[0]).join(", ")}}, {${fixNums(value[1]).join(", ")}}`
-							break
-						case "UDim":
-							valueItem.textContent = `${fixNums(value).join(", ")}`
-							break
 						case "UDim2":
-							valueItem.textContent = `{${fixNums(value[0]).join(", ")}}, {${fixNums(value[1]).join(", ")}}`
+						case "Ray": {
+							const [first, second] = value as [number[], number[]]
+							valueItem.textContent = `{${fixNums(first).join(", ")}}, {${fixNums(second).join(", ")}}`
 							break
-						case "PhysicalProperties":
-							valueItem.textContent = value
+						}
+						case "UDim":
+							valueItem.textContent = `${fixNums(value as number[]).join(", ")}`
+							break
+						case "PhysicalProperties": {
+							const physical = value as RBXPhysicalProperties | false
+							valueItem.textContent = physical
 								? fixNums([
-										value.Density,
-										value.Friction,
-										value.Elasticity,
-										value.FrictionWeight,
-										value.ElasticityWeight,
-										value.AcousticAbsorption,
+										physical.Density,
+										physical.Friction,
+										physical.Elasticity,
+										physical.FrictionWeight,
+										physical.ElasticityWeight,
+										physical.AcousticAbsorption ?? NaN,
 									]).join(", ")
 								: "false"
 							break
-						case "Font":
-							valueItem.textContent = `{ Family = ${value.Family}, Weight = ${ApiDump.getEnumName("FontWeight", value.Weight) ?? value.Weight}, Style = ${ApiDump.getEnumName("FontStyle", value.Style) ?? value.Style} }`
+						}
+						case "Font": {
+							const font = value as RBXFont
+							valueItem.textContent = `{ Family = ${font.Family}, Weight = ${ApiDump.getEnumName("FontWeight", font.Weight) ?? font.Weight}, Style = ${ApiDump.getEnumName("FontStyle", font.Style) ?? font.Style} }`
 							break
+						}
 						case "NumberSequence":
-							valueItem.textContent = value
-								.map((x: any) => `(${fixNums([x.Time, x.Value]).join(", ")})`)
+							valueItem.textContent = (value as RBXNumberKey[])
+								.map((x) => `(${fixNums([x.Time, x.Value]).join(", ")})`)
 								.join(", ")
 							break
 						case "NumberRange":
-							valueItem.textContent = `${fixNums(value).join(", ")}`
+							valueItem.textContent = `${fixNums(value as number[]).join(", ")}`
 							break
 						case "ColorSequence":
-							valueItem.textContent = value
+							valueItem.textContent = (value as RBXColorKey[])
 								.map(
-									(x: any) =>
+									(x) =>
 										`(${fixNums([x.Time])[0]}, (${fixNums(x.Value)
 											.map((num) => Math.round(num * 255))
 											.join(", ")}))`,
@@ -893,28 +1011,27 @@ export const Explorer = (() => {
 							break
 						case "Axes":
 						case "Faces":
-							valueItem.textContent = Object.entries(value)
+							valueItem.textContent = Object.entries(value as Record<string, unknown>)
 								.filter((x) => x[1])
 								.map((x) => x[0])
 								.join(", ")
 							break
-						case "Ray":
-							valueItem.textContent = `{${fixNums(value[0]).join(", ")}}, {${fixNums(value[1]).join(", ")}}`
-							break
-						case "Content":
-							const sourceType = ApiDump.getEnumName("ContentSourceType", value.SourceType)
+						case "Content": {
+							const content = value as RBXContent
+							const sourceType = ApiDump.getEnumName("ContentSourceType", content.SourceType)
 
 							if (sourceType === "Uri") {
-								valueItem.textContent = value.Uri
+								valueItem.textContent = content.Uri ?? null
 							} else if (sourceType === "Object") {
-								valueItem.textContent = `{${value.Object}}`
+								valueItem.textContent = `{${content.Object}}`
 							} else {
 								valueItem.textContent = sourceType ?? ""
 							}
 
 							break
+						}
 						case "SecurityCapabilities":
-							valueItem.textContent = Object.entries(value)
+							valueItem.textContent = Object.entries(value as Record<string, unknown>)
 								.filter((x) => x[1])
 								.map((x) => x[0])
 								.join(" | ")
@@ -941,7 +1058,7 @@ export const Explorer = (() => {
 			}
 		}
 
-		select(items: any[]) {
+		select(items: TreeItem[]) {
 			this.selection.splice(0, this.selection.length)
 
 			for (const item of items) {
@@ -951,12 +1068,12 @@ export const Explorer = (() => {
 			this.updateProperties()
 		}
 
-		setFilter(filter: any) {
+		setFilter(filter: string) {
 			this.filterInput.value = filter // untrimmed, or typing a space would be eaten
 			this.currentFilter = filter.trim()
 		}
 
-		selectModel(model: any) {
+		selectModel(model: Model) {
 			this.selectedModel = model
 
 			req(this.dropdown, ".btr-dropdown-menu").style.display = "none"
@@ -973,7 +1090,7 @@ export const Explorer = (() => {
 			this.select([])
 		}
 
-		isItemVisible(item: any, view: any) {
+		isItemVisible(item: TreeNode, view: View) {
 			if (view === this.defaultView) {
 				return true
 			}
@@ -981,7 +1098,7 @@ export const Explorer = (() => {
 			return view.visible.has(item)
 		}
 
-		bubbleItem(item: any, view: any, canBubble = true) {
+		bubbleItem(item: TreeNode, view: View, canBubble = true) {
 			if (!this.isItemVisible(item, view)) {
 				return
 			}
@@ -998,7 +1115,7 @@ export const Explorer = (() => {
 						if (item.width && child.width) {
 							const childMaxOpenWidth = view.maxOpenWidth.get(child) ?? child
 
-							if (childMaxOpenWidth.width > maxOpenWidth.width) {
+							if (widthOf(childMaxOpenWidth) > widthOf(maxOpenWidth)) {
 								maxOpenWidth = childMaxOpenWidth
 							}
 						}
@@ -1027,8 +1144,8 @@ export const Explorer = (() => {
 			}
 		}
 
-		createItem(children?: any, open?: any) {
-			const item: Record<string, any> = {
+		createItem(children: readonly RBXInstance[], open: boolean): TreeNode {
+			const item: TreeNode = {
 				numDescendants: 0,
 				children: [],
 			}
@@ -1038,9 +1155,10 @@ export const Explorer = (() => {
 			}
 
 			for (const childInst of children) {
-				const child = this.createItem(childInst.Children, open)
-				child.inst = childInst
-				child.parent = item
+				const child = Object.assign(this.createItem(childInst.Children, open), {
+					inst: childInst,
+					parent: item,
+				})
 
 				this.bubbleItem(child, this.defaultView, false)
 
@@ -1054,7 +1172,7 @@ export const Explorer = (() => {
 			return item
 		}
 
-		setIsItemOpen(item: any, bool: boolean, view: any) {
+		setIsItemOpen(item: TreeNode, bool: boolean, view: View) {
 			if (view.open.has(item) === !!bool) {
 				return
 			}
@@ -1068,17 +1186,22 @@ export const Explorer = (() => {
 			this.bubbleItem(item, view)
 		}
 
-		addModel(title: string, modelContents: any, params = {}) {
+		addModel(
+			title: string,
+			modelContents: readonly RBXInstance[] | null | undefined,
+			params: { open?: boolean } = {},
+		) {
 			const modelId = this.modelCounter++
 
 			const btn = html`<li btr-model-id="${modelId}"><a title="${title}">${title}</a></li>`
 			const didModelLoad = Array.isArray(modelContents)
 
-			const model = this.createItem(didModelLoad ? modelContents : [], (params as any)?.open ?? true)
-			model.id = modelId
-			model.didLoad = didModelLoad
-			model.isRoot = true
-			model.title = title
+			const model: Model = Object.assign(this.createItem(modelContents ?? [], params.open ?? true), {
+				id: modelId,
+				didLoad: didModelLoad,
+				isRoot: true as const,
+				title,
+			})
 
 			this.setIsItemOpen(model, true, this.defaultView)
 
@@ -1116,8 +1239,8 @@ export const Explorer = (() => {
 			this.listStatus.style.display = "none"
 			this.innerList.style.display = ""
 
-			const visibleHeightPx = this.innerList.parentNode.clientHeight
-			const visibleOffsetPx = this.innerList.parentNode.scrollTop
+			const visibleHeightPx = this.listElement.clientHeight
+			const visibleOffsetPx = this.listElement.scrollTop
 
 			const addedLines = 5
 
@@ -1137,12 +1260,12 @@ export const Explorer = (() => {
 						</div>
 					</div>`
 
-					const line = {
+					const line: Line = {
 						elem: elem,
 						btn: req(elem, ".btr-explorer-item"),
 						icon: req(elem, ".btr-explorer-icon"),
 						nameLabel: req(elem, ".btr-explorer-item-name"),
-						item: null as any,
+						item: null,
 					}
 
 					let lastClick = 0
@@ -1162,7 +1285,7 @@ export const Explorer = (() => {
 									case "Script":
 									case "LocalScript":
 									case "ModuleScript":
-										this.openSourceViewer(line.item.inst, "Source")
+										void this.openSourceViewer(line.item.inst, "Source")
 										break
 									default:
 										line.btn.classList.toggle("closed")
@@ -1193,7 +1316,7 @@ export const Explorer = (() => {
 			} else if (this.lines.length > numVisibleLines) {
 				for (let i = numVisibleLines; i <= this.lines.length; i++) {
 					const line = this.lines.pop()
-					line.elem.remove()
+					line?.elem.remove()
 				}
 			}
 
@@ -1210,19 +1333,19 @@ export const Explorer = (() => {
 				filterView.maxOpenWidth.clear()
 
 				if (filterView.query) {
-					this.filterInput.parentNode.classList.add("loading")
+					this.filterInput.parentElement?.classList.add("loading")
 
 					filterView.running = {
 						words: filterView.query
 							.split(" ")
-							.filter((x: any) => x)
-							.map((x: any) => x.toLowerCase()),
+							.filter((x) => x)
+							.map((x) => x.toLowerCase()),
 						current: model,
 						stack: [],
 						index: 0,
 					}
 				} else {
-					this.filterInput.parentNode.classList.remove("loading")
+					this.filterInput.parentElement?.classList.remove("loading")
 
 					delete filterView.running
 				}
@@ -1263,17 +1386,18 @@ export const Explorer = (() => {
 								break outer
 							}
 
-							running.index = running.stack.pop()
-							running.current = running.current.parent
+							running.index = must(running.stack.pop(), "walk index")
+							running.current = must(running.current.parent, "walk parent")
 						}
 
-						const item = running.current.children[running.index]
+						const item = must(running.current.children[running.index], "walk item")
 						running.index += 1
 
-						item.width = getLineWidth(item.inst.Name, running.stack.length)
+						const width = getLineWidth(item.inst.Name, running.stack.length)
+						item.width = width
 
-						if (item.width > model.maxWidth) {
-							model.maxWidth = item.width
+						if (width > (model.maxWidth ?? Infinity)) {
+							model.maxWidth = width
 						}
 
 						if (item.children.length > 0) {
@@ -1285,7 +1409,9 @@ export const Explorer = (() => {
 				}, 0)
 			}
 
-			if (view.running && !view.doingStuff) {
+			const viewRunning = view.running
+
+			if (viewRunning && !view.doingStuff) {
 				view.doingStuff = true
 
 				setTimeout(() => {
@@ -1294,19 +1420,19 @@ export const Explorer = (() => {
 					const startTime = performance.now()
 					const endTime = startTime + 4
 
-					const running = view.running
+					const running = viewRunning
 
 					while (performance.now() < endTime) {
 						while (running.stack.length && running.index >= running.current.children.length) {
-							running.index = running.stack.pop()
-							running.current = running.current.parent
+							running.index = must(running.stack.pop(), "walk index")
+							running.current = must(running.current.parent, "walk parent")
 						}
 
 						const item = running.current.children[running.index]
 
 						if (!item) {
 							delete view.running
-							this.filterInput.parentNode.classList.remove("loading")
+							this.filterInput.parentElement?.classList.remove("loading")
 							break
 						}
 
@@ -1326,7 +1452,7 @@ export const Explorer = (() => {
 						if (matches) {
 							view.matches.add(item)
 
-							let bubble = item
+							let bubble: TreeNode | undefined = item
 							while (bubble && !view.visible.has(bubble)) {
 								view.visible.add(bubble)
 								view.open.add(bubble)
@@ -1353,7 +1479,7 @@ export const Explorer = (() => {
 			this.innerList.style.height = `${(view.numOpenDescendants.get(model) ?? 0) * this.lineHeight + 4}px`
 			this.innerList.style.width = `${model.calculatedWidths ? (view.maxOpenWidth.get(model) ?? model).width : model.maxWidth}px`
 
-			const setLineItem = (line: any, item: any, depth = 0) => {
+			const setLineItem = (line: Line, item: TreeItem | undefined, depth = 0) => {
 				if (item !== line.item) {
 					line.item = item
 
@@ -1376,26 +1502,30 @@ export const Explorer = (() => {
 				}
 
 				line.nameLabel.style.opacity =
-					view.query && !view.matches.has(item) ? (!view.visible.has(item) ? "0.2" : "0.5") : ""
+					view.query && !(item && view.matches.has(item))
+						? !(item && view.visible.has(item))
+							? "0.2"
+							: "0.5"
+						: ""
 				line.btn.classList.toggle("closed", item ? !this.activeView.open.has(item) : false)
 				line.btn.classList.toggle("selected", item ? this.selection.includes(item) : false)
 			}
 
-			const stack: any[] = []
+			const stack: number[] = []
 			let counter = 0
 
-			let current = model
+			let current: TreeNode = model
 			let currentIndex = 0
 
 			for (let i = 0; i < numVisibleLines; i++) {
 				const itemIndex = visibleStartOffset + i
-				const line = this.lines[i]
-				let selectedItem
+				const line = must(this.lines[i], "explorer line")
+				let selectedItem: TreeItem | undefined
 
 				while (true) {
 					while (stack.length && currentIndex >= current.children.length) {
-						currentIndex = stack.pop()
-						current = current.parent
+						currentIndex = must(stack.pop(), "walk index")
+						current = must(current.parent, "walk parent")
 					}
 
 					const item = current.children[currentIndex]
@@ -1445,7 +1575,9 @@ export const Explorer = (() => {
 
 					this.raf = requestAnimationFrame(updateLoop)
 				} else {
-					cancelAnimationFrame(this.raf)
+					if (this.raf !== null) {
+						cancelAnimationFrame(this.raf)
+					}
 					this.raf = null
 
 					if (this.sourceViewerModal) {

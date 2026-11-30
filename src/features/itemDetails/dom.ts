@@ -64,12 +64,12 @@ export const itemButtons = async (ctx: FeatureContext): Promise<ItemButtons | nu
 		return null
 	}
 
-	const isBundle = element.dataset.btrItemType === "Bundle"
+	const isBundle = element.dataset["btrItemType"] === "Bundle"
 
 	return {
 		element,
-		assetId: Number(element.dataset.btrAssetId),
-		assetTypeId: isBundle ? null : Number(element.dataset.btrAssetTypeId),
+		assetId: Number(element.dataset["btrAssetId"]),
+		assetTypeId: isBundle ? null : Number(element.dataset["btrAssetTypeId"]),
 		isBundle,
 	}
 }

@@ -32,7 +32,7 @@ export const keepText = (
 export function onMouseEnter(
 	element: HTMLElement,
 	selector: string | ((el: HTMLElement) => void),
-	callback: (...args: any[]) => void,
+	callback: (element: HTMLElement) => void,
 ) {
 	if (typeof selector === "function") {
 		on(element, "mouseenter", () => selector(element))
@@ -65,8 +65,8 @@ export const redirectEvents = (from: HTMLElement, to: HTMLElement, bubbles = fal
 	const redirectIndex = redirectIndexCounter
 	redirectIndexCounter += 2
 
-	from.dataset.redirectEvents = String(redirectIndex)
-	to.dataset.redirectEvents = String(redirectIndex + 1)
+	from.dataset["redirectEvents"] = String(redirectIndex)
+	to.dataset["redirectEvents"] = String(redirectIndex + 1)
 
 	injectScript.call(
 		"redirectEvents",

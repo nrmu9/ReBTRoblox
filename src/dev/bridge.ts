@@ -28,24 +28,26 @@ const bodyOf = (code: string): string => {
 }
 
 // Firefox MV2 exposes chrome.* as callback based, so do not await it directly.
-const call = <T>(fn: (...args: any[]) => void, ...args: any[]): Promise<T> =>
-	new Promise((resolve) => fn(...args, resolve))
+const call = <T>(run: (done: (result: T) => void) => void): Promise<T> => new Promise(run)
 
 const findTab = async (): Promise<chrome.tabs.Tab | null> => {
-	const query = chrome.tabs.query.bind(chrome.tabs)
+	const query = (info: chrome.tabs.QueryInfo) =>
+		call<chrome.tabs.Tab[]>((done) => chrome.tabs.query(info, done))
 
-	const active = await call<chrome.tabs.Tab[]>(query, { url: TAB_MATCHES, active: true })
+	const active = await query({ url: TAB_MATCHES, active: true })
 	if (active?.length) {
-		return active[0]
+		return active[0] ?? null
 	}
 
-	const any = await call<chrome.tabs.Tab[]>(query, { url: TAB_MATCHES })
-	return any?.length ? any[0] : null
+	const any = await query({ url: TAB_MATCHES })
+	return any?.[0] ?? null
 }
 
 const runInTab = async (code: string): Promise<Result> => {
 	const tab = await findTab()
-	if (!tab?.id) {
+	const tabId = tab?.id
+
+	if (!tabId) {
 		return { ok: false, error: "no roblox tab open" }
 	}
 
@@ -59,18 +61,18 @@ const runInTab = async (code: string): Promise<Result> => {
 		}
 	})()`
 
-	const tabs = chrome.tabs as typeof chrome.tabs & {
-		executeScript?: (id: number, details: { code: string }, cb?: any) => void
-	}
+	const executeScript = (
+		chrome.tabs as typeof chrome.tabs & {
+			executeScript?: (id: number, details: { code: string }, cb?: (results: unknown[]) => void) => void
+		}
+	).executeScript?.bind(chrome.tabs)
 
-	if (!tabs.executeScript) {
+	if (!executeScript) {
 		return { ok: false, error: "tabs.executeScript unavailable (mv3?)" }
 	}
 
 	try {
-		const results = await call<(string | undefined)[]>(tabs.executeScript!.bind(chrome.tabs), tab.id, {
-			code: wrapped,
-		})
+		const results = await call<unknown[]>((done) => executeScript(tabId, { code: wrapped }, done))
 		const raw = results?.[0]
 
 		if (typeof raw !== "string") {

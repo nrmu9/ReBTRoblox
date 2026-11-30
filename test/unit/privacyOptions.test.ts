@@ -33,12 +33,12 @@ test("each setting reads its value, and the values Roblox offers in its order", 
 		],
 	)
 	assert.deepEqual(
-		states[0].choices.map((choice) => choice.label),
+		states[0]?.choices.map((choice) => choice.label),
 		["Everyone", "Friends", "No one"],
 	)
 	// A value without a known meaning is left out.
 	assert.deepEqual(
-		states[1].choices.map((choice) => choice.value),
+		states[1]?.choices.map((choice) => choice.value),
 		["AllUsers", "Friends"],
 	)
 })
@@ -56,9 +56,9 @@ test("values Roblox wants more for are locked with the reason", () => {
 		},
 	})
 
-	assert.equal(join.locked, null)
+	assert.equal(join?.locked, null)
 	assert.deepEqual(
-		join.choices.map((choice) => [choice.value, choice.locked]),
+		join?.choices.map((choice) => [choice.value, choice.locked]),
 		[
 			["All", "Limited by your online status"],
 			["Friends", null],
@@ -77,8 +77,8 @@ test("a setting with nothing else to pick is locked as a whole", () => {
 		},
 	})
 
-	assert.equal(inventory.locked, "Can't be changed on your account")
-	assert.equal(online.locked, "Needs an age check")
+	assert.equal(inventory?.locked, "Can't be changed on your account")
+	assert.equal(online?.locked, "Needs an age check")
 })
 
 test("missing or broken settings are skipped", () => {

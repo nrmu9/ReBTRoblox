@@ -44,24 +44,24 @@ const migrated = (values: StoredValues, applied: readonly string[], migrations: 
  * They are recorded by the next save, which writes the migrated values with them.
  */
 export const readPayload = (stored: unknown, migrations = MIGRATIONS): Map<string, unknown> | null => {
-	if (!isObject(stored) || stored.format !== STORAGE_FORMAT || !isObject(stored.values)) {
+	if (!isObject(stored) || stored["format"] !== STORAGE_FORMAT || !isObject(stored["values"])) {
 		return null
 	}
 
 	const values: StoredValues = {}
 
-	for (const [path, entry] of Object.entries(stored.values)) {
+	for (const [path, entry] of Object.entries(stored["values"])) {
 		if (path !== MIGRATIONS_KEY && isObject(entry)) {
-			values[path] = { v: entry.v, ver: entry.ver }
+			values[path] = { v: entry["v"], ver: entry["ver"] }
 		}
 	}
 
-	return migrated(values, appliedIn(stored.values), migrations)
+	return migrated(values, appliedIn(stored["values"]), migrations)
 }
 
 /** The pre v3 nested blob, which stored every setting including defaults. */
 export const readLegacy = (data: unknown, migrations = MIGRATIONS): Map<string, unknown> | null => {
-	if (!isObject(data) || data._version !== LEGACY_VERSION) {
+	if (!isObject(data) || data["_version"] !== LEGACY_VERSION) {
 		return null
 	}
 
@@ -73,8 +73,8 @@ export const readLegacy = (data: unknown, migrations = MIGRATIONS): Map<string, 
 		}
 
 		for (const [name, setting] of Object.entries(settings)) {
-			if (isObject(setting) && !setting.default) {
-				values[`${group}.${name}`] = { v: setting.value, ver: setting.version }
+			if (isObject(setting) && !setting["default"]) {
+				values[`${group}.${name}`] = { v: setting["value"], ver: setting["version"] }
 			}
 		}
 	}

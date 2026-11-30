@@ -1,11 +1,11 @@
 import { html } from "@/dom/html"
 import { SETTING_PATHS, SETTINGS, type SettingPath } from "@/platform/settings"
-import type { SettingsModalState } from "@/features/settingsPanel/state"
+import type { OpenSettingsModal } from "@/features/settingsPanel/state"
 import { on } from "@/dom/events"
 import { req, findAll, find } from "@/dom/query"
 
 // Anything listed as live must handle being switched off again, not just on.
-export const setupReloadPrompt = (modal: SettingsModalState) => {
+export const setupReloadPrompt = (modal: OpenSettingsModal) => {
 	const APPLIES_LIVE: ReadonlySet<string> = new Set<SettingPath>([
 		"general.syncSettings",
 		"general.theme",
@@ -37,7 +37,7 @@ export const setupReloadPrompt = (modal: SettingsModalState) => {
 	const bar: HTMLElement = req(modal.settingsDiv, ".btr-settings-reload")
 
 	for (const row of findAll(modal.settingsDiv, ".btr-setting-row[data-path]")) {
-		if (!APPLIES_LIVE.has(row.dataset.path!)) {
+		if (!APPLIES_LIVE.has(row.dataset["path"] ?? "")) {
 			find(row, ".btr-setting-label")?.append(
 				html`<span
 					class="btr-setting-reload-mark"
@@ -69,7 +69,7 @@ export const setupReloadPrompt = (modal: SettingsModalState) => {
 		bar.hidden = dirty.size === 0
 
 		for (const row of findAll(modal.settingsDiv, ".btr-setting-row[data-path]")) {
-			row.classList.toggle("btr-setting-pending", dirty.has(row.dataset.path!))
+			row.classList.toggle("btr-setting-pending", dirty.has(row.dataset["path"] ?? ""))
 		}
 	})
 }

@@ -9,6 +9,7 @@ import { waitForRobloxResponse } from "@/api/robloxResponses"
 import { eventDay, eventTimeRange, parseEvents, pastEvents, type GameEvent } from "@/features/game/eventData"
 import { on } from "@/dom/events"
 import { req } from "@/dom/query"
+import { field } from "@/api/check"
 
 const API = "https://apis.roblox.com/virtual-events"
 const ROBLOX_EVENTS = ".virtual-event-game-details-container:not(.btr-past-events)"
@@ -29,7 +30,7 @@ const rsvpCount = (eventId: string): Promise<number | null> => {
 		count = queue.then(async () => {
 			const json = await getJson(`${API}/v1/virtual-events/${eventId}/rsvps/counters`)
 			await delay(COUNT_SPACING)
-			const going = json?.counters?.going
+			const going = field(json, "counters", "going")
 			return typeof going === "number" ? going : null
 		})
 		queue = count
@@ -186,8 +187,10 @@ const pastSection = (events: GameEvent[], signal: AbortSignal) => {
 			page.map((event) => event.thumbnailId).filter(Boolean),
 			(id, url) => {
 				page.forEach((event, index) => {
-					if (event.thumbnailId === id) {
-						req<HTMLImageElement>(cards[index]!, "img").src = url
+					const card = cards[index]
+
+					if (event.thumbnailId === id && card) {
+						req<HTMLImageElement>(card, "img").src = url
 					}
 				})
 			},

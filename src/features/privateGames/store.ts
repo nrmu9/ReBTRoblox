@@ -1,4 +1,5 @@
 import { html } from "@/dom/html"
+import { field, isRecord } from "@/api/check"
 import { btrLocalStorage } from "@/platform/localStorage"
 import { formatNumber, formatUrlName, getJson } from "@/util"
 import { type PlaceInfo, getIcons } from "@/features/privateGames/data"
@@ -35,27 +36,32 @@ const num = (value: unknown): number | null =>
 	typeof value === "number" && Number.isFinite(value) ? value : null
 const text = (value: unknown): string => (typeof value === "string" ? value : "")
 
+const records = (value: unknown): Record<string, unknown>[] =>
+	Array.isArray(value) ? value.filter(isRecord) : []
+
 const getPasses = async (universeId: number): Promise<Pass[]> => {
 	const passes: Pass[] = []
 	let token = ""
 
 	for (let page = 0; page < MAX_PAGES; page++) {
-		const json: any = await getJson(
+		const json = await getJson(
 			`https://apis.roblox.com/game-passes/v1/universes/${universeId}/game-passes?pageSize=50&passView=Full${token ? `&pageToken=${encodeURIComponent(token)}` : ""}`,
 		)
 
-		for (const pass of Array.isArray(json?.gamePasses) ? json.gamePasses : []) {
-			if (num(pass?.id)) {
+		for (const pass of records(field(json, "gamePasses"))) {
+			const id = num(pass["id"])
+
+			if (id) {
 				passes.push({
-					id: pass.id,
-					name: text(pass.displayName) || text(pass.name),
-					price: pass.isForSale ? num(pass.price) : null,
-					isOwned: pass.isOwned === true,
+					id,
+					name: text(pass["displayName"]) || text(pass["name"]),
+					price: pass["isForSale"] ? num(pass["price"]) : null,
+					isOwned: pass["isOwned"] === true,
 				})
 			}
 		}
 
-		token = text(json?.nextPageToken)
+		token = text(field(json, "nextPageToken"))
 		if (!token) {
 			break
 		}
@@ -70,22 +76,24 @@ const getProducts = async (universeId: number): Promise<Product[]> => {
 	let cursor = ""
 
 	for (let page = 0; page < MAX_PAGES; page++) {
-		const json: any = await getJson(
+		const json = await getJson(
 			`https://apis.roblox.com/experience-store/v1/universes/${universeId}/store?cursor=${encodeURIComponent(cursor)}&limit=200`,
 		)
 
-		for (const product of Array.isArray(json?.developerProducts) ? json.developerProducts : []) {
-			if (num(product?.ProductId)) {
+		for (const product of records(field(json, "developerProducts"))) {
+			const productId = num(product["ProductId"])
+
+			if (productId) {
 				products.push({
-					productId: product.ProductId,
-					name: text(product.displayName) || text(product.Name),
-					price: num(product.PriceInRobux),
-					iconId: num(product.displayIcon) ?? num(product.IconImageAssetId),
+					productId,
+					name: text(product["displayName"]) || text(product["Name"]),
+					price: num(product["PriceInRobux"]),
+					iconId: num(product["displayIcon"]) ?? num(product["IconImageAssetId"]),
 				})
 			}
 		}
 
-		cursor = text(json?.nextPageCursor)
+		cursor = text(field(json, "nextPageCursor"))
 		if (!cursor) {
 			break
 		}
@@ -95,18 +103,18 @@ const getProducts = async (universeId: number): Promise<Product[]> => {
 }
 
 const getSubscriptions = async (universeId: number): Promise<Subscription[]> => {
-	const json: any = await getJson(
+	const json = await getJson(
 		`https://apis.roblox.com/v1/subscriptions/active-subscription-products?subscriptionProductType=1&subscriptionProviderId=${universeId}`,
 	)
 
-	return (Array.isArray(json?.subscriptionProductsInfo) ? json.subscriptionProductsInfo : [])
-		.filter((sub: any) => sub?.isForSale !== false)
-		.map((sub: any) => ({
-			name: text(sub.name),
-			description: text(sub.description),
-			price: text(sub.displayPrice) || String(num(sub.priceInRobux) ?? ""),
-			period: text(sub.subscriptionPeriod).toLowerCase() || "month",
-			iconId: num(sub.iconImageAssetId),
+	return records(field(json, "subscriptionProductsInfo"))
+		.filter((sub) => sub["isForSale"] !== false)
+		.map((sub) => ({
+			name: text(sub["name"]),
+			description: text(sub["description"]),
+			price: text(sub["displayPrice"]) || String(num(sub["priceInRobux"]) ?? ""),
+			period: text(sub["subscriptionPeriod"]).toLowerCase() || "month",
+			iconId: num(sub["iconImageAssetId"]),
 		}))
 }
 
@@ -139,8 +147,10 @@ const rememberPassPlaces = (passes: Pass[], place: PlaceInfo) => {
 
 /** Only known if its private game page was opened on this browser. */
 export const passPlace = (passId: number): PassPlace | null => {
-	const entry: any = btrLocalStorage.getItem<Record<string, PassPlace>>(PASS_PLACES_KEY)?.[passId]
-	return entry && num(entry.placeId) && num(entry.universeId) ? { ...entry, name: text(entry.name) } : null
+	const entry: unknown = btrLocalStorage.getItem<Record<string, unknown>>(PASS_PLACES_KEY)?.[passId]
+	const placeId = num(field(entry, "placeId"))
+	const universeId = num(field(entry, "universeId"))
+	return placeId && universeId ? { placeId, universeId, name: text(field(entry, "name")) } : null
 }
 
 const price = (robux: number | null) =>

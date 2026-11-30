@@ -2,7 +2,9 @@ import { api, orNull } from "@/api"
 import { html } from "@/dom/html"
 import { injectScript } from "@/platform/messaging"
 import { delay, formatNumber, formatUrlName } from "@/util"
-import { profileSent, waitForComponent } from "@/features/profile/profileData"
+import { componentOf, profileSent, waitForComponent } from "@/features/profile/profileData"
+import { field, isId, listOf } from "@/api/check"
+import type { GameDetails } from "@/api/endpoints/games"
 import type { Layout } from "@/features/profile/layout/types"
 import { createPager } from "@/ui/legacyPager"
 import { loggedInUserPromise } from "@/runtime/user"
@@ -109,7 +111,7 @@ const ownerMenuItems = (universeId: number, placeId: number) => {
 	]
 }
 
-const transition = (item: any, open: boolean, instant = false) => {
+const transition = (item: HTMLElement, open: boolean, instant = false) => {
 	const content = req<HTMLElement & { _timeout?: ReturnType<typeof setTimeout> }>(item, ".btr-game-content")
 	const height = content.scrollHeight
 
@@ -154,7 +156,7 @@ const addShowMore = (desc: HTMLElement) => {
 }
 
 /** Fills one experience as its details come in. */
-const fillItem = async (item: HTMLElement, userId: number, universeId: number, gameDetails: any) => {
+const fillItem = async (item: HTMLElement, userId: number, universeId: number, gameDetails: GameDetails) => {
 	const placeId = gameDetails.rootPlaceId
 
 	req<HTMLAnchorElement>(item, ".btr-game-thumb-container").href =
@@ -168,8 +170,8 @@ const fillItem = async (item: HTMLElement, userId: number, universeId: number, g
 		}
 	})
 
-	req(item, ".slide-item-members-count").textContent = formatNumber(gameDetails.playing)
-	req(item, ".slide-item-visits").textContent = formatNumber(gameDetails.visits)
+	req(item, ".slide-item-members-count").textContent = formatNumber(String(gameDetails.playing))
+	req(item, ".slide-item-visits").textContent = formatNumber(String(gameDetails.visits))
 
 	void thumbnails.lookup({ type: "PlaceIcon", id: placeId, size: "150x150" }).then((thumb) => {
 		const url = thumb?.imageUrl
@@ -185,19 +187,19 @@ const fillItem = async (item: HTMLElement, userId: number, universeId: number, g
 	desc.textContent = placeDetails?.description || gameDetails.description || "This game has no description"
 
 	// By selector, as chrome cannot hand an element to the page.
-	desc.dataset.btrLinkify = String(placeId)
+	desc.dataset["btrLinkify"] = String(placeId)
 	injectScript.call("linkify", `[data-btr-linkify="${placeId}"]`)
 
 	addShowMore(desc)
 
-	if (placeDetails?.isPlayable ?? true) {
+	if (!placeDetails || placeDetails.isPlayable) {
 		req(item, ".btr-game-playbutton-container").replaceChildren(
 			html`<div class="btr-game-playbutton btn-primary-lg" data-placeid=${placeId}>Play</div>`,
 		)
 	} else {
 		req(item, ".btr-game-playbutton-container").replaceChildren(html`
 			<div
-				title="${PROHIBITED_REASONS[placeDetails!.reasonProhibited] || placeDetails!.reasonProhibited}"
+				title="${PROHIBITED_REASONS[placeDetails.reasonProhibited] || placeDetails.reasonProhibited}"
 				class="btr-place-prohibited btn-common-play-game-unplayable-lg btn-primary-lg"
 				disabled
 			>
@@ -215,33 +217,36 @@ const clicked = (ev: Event, selector: string) =>
 /** Their experiences: the ones added to the profile and every public one, five to a page. */
 export const initGames = async (
 	{ ctx, root, userId, profileId }: Layout,
-	games: Promise<any>,
+	games: Promise<unknown>,
 ): Promise<void> => {
 	// Experiences has the games added to the profile; Roblox doesn't always send it.
-	const listed: any = await Promise.race([
+	const listed = await Promise.race([
 		waitForComponent(profileId, "Experiences"),
 		delay(LISTED_WAIT).then(() =>
-			profileSent(profileId)?.components?.Experiences
+			componentOf(profileSent(profileId), "Experiences")
 				? profileSent(profileId)
 				: orNull(api.profiles.components({ userId, components: ["Experiences"] })),
 		),
 	])
 
-	const publicGames = (await games.catch(() => null))?.data ?? []
+	const listedIds = field(componentOf(listed, "Experiences"), "experiences")
+	const publicGames = field(await games.catch(() => null), "data")
 
 	const listedExperiences: { universeId: number }[] = [
-		...new Set<number>([
-			...(listed?.components?.Experiences?.experiences ?? []).map(
-				(experience: any) => experience.universeId,
-			),
-			...publicGames.map((game: any) => game.id),
-		]),
+		...new Set<number>(
+			[
+				...(Array.isArray(listedIds) ? listedIds : []).map((experience) =>
+					field(experience, "universeId"),
+				),
+				...(Array.isArray(publicGames) ? publicGames : []).map((game) => field(game, "id")),
+			].filter(isId),
+		),
 	].map((universeId) => ({ universeId }))
 
 	const content = req(root, ".btr-profile-games > .btr-games-content")
 
 	// Asked for first, as Roblox can leave any of them out of its answer.
-	const details = new Map<number, any>()
+	const details = new Map<number, GameDetails>()
 
 	await Promise.all(
 		listedExperiences.map(({ universeId }) =>
@@ -300,7 +305,11 @@ export const initGames = async (
 			obj.style.display = Math.floor(index / PAGE_SIZE) + 1 === page ? "" : "none"
 		}
 
-		select(items[(page - 1) * PAGE_SIZE], true)
+		const first = items[(page - 1) * PAGE_SIZE]
+
+		if (first) {
+			select(first, true)
+		}
 	}
 
 	pager.onsetpage = loadPage
@@ -330,15 +339,21 @@ export const initGames = async (
 		find(content, ">.spinner")?.remove()
 		item.classList.add("visible")
 
-		RobloxApi.thumbnails.getGameThumbnails.batch(universeId, "768x432").then((json: any) => {
-			const url = json?.data?.find((x: any) => x.universeId === universeId)?.thumbnails?.[0]?.imageUrl
+		void RobloxApi.thumbnails.getGameThumbnails.batch(universeId, "768x432")?.then((json) => {
+			const game = listOf(json, "data", (x) => (field(x, "universeId") === universeId ? x : null))?.[0]
+			const shots = field(game, "thumbnails")
+			const url = Array.isArray(shots) ? field(shots[0], "imageUrl") : undefined
 
-			if (url) {
+			if (typeof url === "string" && url) {
 				req<HTMLImageElement>(item, ".btr-game-thumb").src = url
 			}
 		})
 
-		void fillItem(item, userId, universeId, details.get(universeId))
+		const game = details.get(universeId)
+
+		if (game) {
+			void fillItem(item, userId, universeId, game)
+		}
 
 		content.append(item)
 		items.push(item)
@@ -350,11 +365,13 @@ export const initGames = async (
 		const remove = clicked(ev, ".btr-btn-toggle-profile")
 
 		if (play) {
-			injectScript.call("profilePlayGame", +play.placeid!)
+			injectScript.call("profilePlayGame", Number(play["placeid"]))
 		} else if (edit) {
-			injectScript.call("profileEditPlace", +edit.gameid!, +edit.placeid!)
+			injectScript.call("profileEditPlace", Number(edit["gameid"]), Number(edit["placeid"]))
 		} else if (remove) {
-			void orNull(api.inventory.removeFromCollection({ itemType: "asset", id: +remove.placeid! }))
+			void orNull(
+				api.inventory.removeFromCollection({ itemType: "asset", id: Number(remove["placeid"]) }),
+			)
 		} else {
 			return
 		}

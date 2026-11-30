@@ -111,8 +111,9 @@ const addPassFilter = (list: HTMLElement, passes: StorePass[], signal: AbortSign
 	)
 
 	header.classList.add("btr-store-header")
-	header.append(html`<div class="btr-store-controls"></div>`)
-	header.lastElementChild!.append(wrap)
+	const controls = html`<div class="btr-store-controls"></div>`
+	header.append(controls)
+	controls.append(wrap)
 
 	const cards = offSale.map(offSaleCard)
 
@@ -140,8 +141,10 @@ const addPassFilter = (list: HTMLElement, passes: StorePass[], signal: AbortSign
 		offSale.map((pass) => pass.iconId).filter(Boolean),
 		(iconId, url) => {
 			offSale.forEach((pass, index) => {
-				if (pass.iconId === iconId) {
-					req<HTMLImageElement>(cards[index]!, "img").src = url
+				const card = cards[index]
+
+				if (pass.iconId === iconId && card) {
+					req<HTMLImageElement>(card, "img").src = url
 				}
 			})
 		},

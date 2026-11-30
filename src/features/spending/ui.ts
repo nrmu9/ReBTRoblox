@@ -1,6 +1,6 @@
 import { storage } from "@/platform/extensionStorage"
 import { html } from "@/dom/html"
-import { formatNumber } from "@/util"
+import { formatNumber, must } from "@/util"
 import { SCAN_STATUS_KEY, type ScanStatus } from "@/features/spending/data"
 import { dialog } from "@/ui/dialog"
 
@@ -29,7 +29,7 @@ export const formatDay = (at: number): string =>
 
 /** "March 2025" for "2025-03", or the year itself for "2025". */
 export const formatPeriod = (period: string, short = false): string => {
-	const [year, month] = period.split("-").map(Number)
+	const [year = NaN, month] = period.split("-").map(Number)
 	return month
 		? new Date(year, month - 1, 1).toLocaleDateString(undefined, {
 				month: short ? "short" : "long",
@@ -76,7 +76,7 @@ export const onScanChange = (
 		latest = status
 		timer ??= setTimeout(() => {
 			timer = undefined
-			onChange(latest!)
+			onChange(must(latest, "status"))
 		}, RELOAD_GAP)
 	})
 

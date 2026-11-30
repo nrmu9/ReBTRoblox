@@ -1,4 +1,5 @@
 import { storage } from "@/platform/extensionStorage"
+import { isRecord } from "@/api/check"
 import { api, orNull } from "@/api"
 import { contentScript } from "@/platform/messaging"
 import {
@@ -63,27 +64,37 @@ const recordFriends = async () => {
 	}
 }
 
-const onPresenceChanged = async (notifications: any[]) => {
-	const presences: any[] = []
+const onPresenceChanged = async (notifications: unknown[]) => {
+	const presences: unknown[] = []
 	const starts: Record<number, number> = {}
 	const missing: number[] = []
 
 	for (const notification of notifications) {
-		if (notification?.Type !== "PresenceChanged" || !Number.isSafeInteger(notification.UserId)) {
+		const userId = isRecord(notification) ? notification["UserId"] : null
+
+		if (
+			!isRecord(notification) ||
+			notification["Type"] !== "PresenceChanged" ||
+			typeof userId !== "number" ||
+			!Number.isSafeInteger(userId)
+		) {
 			continue
 		}
 
-		const report = notification.PresenceReport
+		const report = notification["PresenceReport"]
+		const type = isRecord(report) ? report["userPresenceType"] : null
 
 		// Going offline starts now, not when the last session did.
-		starts[notification.UserId] =
-			report?.userPresenceType > 0 ? Date.parse(notification.SessionStarted) || Date.now() : Date.now()
+		starts[userId] =
+			typeof type === "number" && type > 0
+				? Date.parse(String(notification["SessionStarted"])) || Date.now()
+				: Date.now()
 
-		if (report) {
-			presences.push({ ...report, userId: report.userId ?? notification.UserId })
+		if (isRecord(report)) {
+			presences.push({ ...report, userId: report["userId"] ?? userId })
 		} else {
 			// Some changes leave the report out, and Roblox's pages ask for it.
-			missing.push(notification.UserId)
+			missing.push(userId)
 		}
 	}
 
@@ -94,37 +105,43 @@ const onPresenceChanged = async (notifications: any[]) => {
 	recordPresences(presences, starts)
 }
 
-const onMessage = (message: any) => {
-	if (message.type === 1 && message.target === "subscriptionStatus") {
+const onMessage = (message: unknown) => {
+	if (!isRecord(message)) {
+		return
+	}
+
+	if (message["type"] === 1 && message["target"] === "subscriptionStatus") {
 		// Signed in and listening: fill in where everyone stands, then count the rest as live.
 		attempts = 0
 		recordFriends()
 			.catch((err) => console.warn("[btr] could not read friends' presence", err))
 			.finally(() => socket && setLiveSince(Date.now()))
-	} else if (message.type === 1 && message.target === "notification") {
-		const [namespace, detail] = message.arguments ?? []
+	} else if (message["type"] === 1 && message["target"] === "notification") {
+		const args = message["arguments"]
+		const [namespace, detail]: unknown[] = Array.isArray(args) ? args : []
+		const signal = typeof namespace === "string" ? SIGNALS[namespace] : undefined
 
 		if (namespace === "PresenceBulkNotifications") {
 			try {
-				const notifications = JSON.parse(detail)
+				const notifications: unknown = JSON.parse(String(detail))
 				void onPresenceChanged(Array.isArray(notifications) ? notifications : [notifications])
 			} catch {}
-		} else if (SIGNALS[namespace]) {
-			void storage.set(SIGNALS[namespace], Date.now())
+		} else if (signal) {
+			void storage.set(signal, Date.now())
 		} else if (
 			namespace === "FriendshipNotifications" &&
 			ownUserId &&
 			SETTINGS.get("profile.friendLog")
 		) {
 			try {
-				const notifications = JSON.parse(detail)
+				const notifications: unknown = JSON.parse(String(detail))
 
 				for (const notification of Array.isArray(notifications) ? notifications : [notifications]) {
 					void onFriendshipChanged(ownUserId, notification)
 				}
 			} catch {}
 		}
-	} else if (message.type === 7) {
+	} else if (message["type"] === 7) {
 		// The server is closing the connection, to be opened again.
 		socket?.close()
 	}
@@ -234,11 +251,11 @@ contentScript.listen("friendshipLive", async (notifications) => {
 contentScript.listen("ownFriendAction", ({ otherId, action }) => noteOwnAction(otherId, action))
 
 SETTINGS.load(() => {
-	connect()
+	void connect()
 
 	SETTINGS.onChange(() => {
 		if (enabled()) {
-			connect()
+			void connect()
 		} else {
 			disconnect()
 		}

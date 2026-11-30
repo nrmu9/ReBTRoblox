@@ -40,7 +40,7 @@ const shared = <T>(
 		promise = started
 		asks.set(key, started)
 
-		started.then(
+		void started.then(
 			(value) => {
 				answers.set(key, value)
 				asks.delete(key)
@@ -120,32 +120,32 @@ export const searchGames = (query: string, limit: number, signal: AbortSignal): 
 		const games: FoundGame[] = []
 
 		for (const group of listOf(json, "searchResults")) {
-			if (!isRecord(group) || group.contentGroupType !== "Game") {
+			if (!isRecord(group) || group["contentGroupType"] !== "Game") {
 				continue
 			}
 
 			for (const game of listOf(group, "contents")) {
 				if (
 					!isRecord(game) ||
-					game.isSponsored === true ||
-					!isId(game.universeId) ||
-					!isId(game.rootPlaceId) ||
-					!isText(game.name, 200) ||
-					games.some((x) => x.universeId === game.universeId)
+					game["isSponsored"] === true ||
+					!isId(game["universeId"]) ||
+					!isId(game["rootPlaceId"]) ||
+					!isText(game["name"], 200) ||
+					games.some((x) => x.universeId === game["universeId"])
 				) {
 					continue
 				}
 
-				const path = typeof game.canonicalUrlPath === "string" ? game.canonicalUrlPath : ""
+				const path = typeof game["canonicalUrlPath"] === "string" ? game["canonicalUrlPath"] : ""
 
 				games.push({
-					universeId: game.universeId,
-					placeId: game.rootPlaceId,
-					name: game.name,
-					url: `https://www.roblox.com${GAME_PATH.test(path) ? path : `/games/${game.rootPlaceId}/`}`,
-					playing: numberOr(game.playerCount, 0),
-					upVotes: numberOr(game.totalUpVotes, 0),
-					downVotes: numberOr(game.totalDownVotes, 0),
+					universeId: game["universeId"],
+					placeId: game["rootPlaceId"],
+					name: game["name"],
+					url: `https://www.roblox.com${GAME_PATH.test(path) ? path : `/games/${game["rootPlaceId"]}/`}`,
+					playing: numberOr(game["playerCount"], 0),
+					upVotes: numberOr(game["totalUpVotes"], 0),
+					downVotes: numberOr(game["totalDownVotes"], 0),
 				})
 			}
 		}
@@ -176,24 +176,24 @@ export const searchItems = (query: string, limit: number, signal: AbortSignal): 
 		const items: FoundItem[] = []
 
 		for (const item of listOf(json, "data")) {
-			if (!isRecord(item) || !isId(item.id) || !isText(item.name, 200) || !item.name) {
+			if (!isRecord(item) || !isId(item["id"]) || !isText(item["name"], 200) || !item["name"]) {
 				continue
 			}
 
-			const bundle = item.itemType === "Bundle"
+			const bundle = item["itemType"] === "Bundle"
 
 			items.push({
-				id: item.id,
+				id: item["id"],
 				bundle,
-				name: item.name,
-				url: `https://www.roblox.com/${bundle ? "bundles" : "catalog"}/${item.id}/`,
-				creator: isText(item.creatorName, 100) ? item.creatorName : "",
-				price: optionalNumber(item.price),
-				lowestPrice: optionalNumber(item.lowestPrice),
-				lowestResalePrice: optionalNumber(item.lowestResalePrice),
-				hasResellers: item.hasResellers === true,
-				isOffSale: item.isOffSale === true,
-				priceStatus: typeof item.priceStatus === "string" ? item.priceStatus : undefined,
+				name: item["name"],
+				url: `https://www.roblox.com/${bundle ? "bundles" : "catalog"}/${item["id"]}/`,
+				creator: isText(item["creatorName"], 100) ? item["creatorName"] : "",
+				price: optionalNumber(item["price"]),
+				lowestPrice: optionalNumber(item["lowestPrice"]),
+				lowestResalePrice: optionalNumber(item["lowestResalePrice"]),
+				hasResellers: item["hasResellers"] === true,
+				isOffSale: item["isOffSale"] === true,
+				priceStatus: typeof item["priceStatus"] === "string" ? item["priceStatus"] : undefined,
 			})
 		}
 
@@ -210,19 +210,21 @@ interface StoredFriends {
 
 const isFriend = (value: unknown): value is Friend =>
 	isRecord(value) &&
-	isId(value.id) &&
-	isText(value.name, 50) &&
-	!!value.name &&
-	isText(value.displayName, 100)
+	isId(value["id"]) &&
+	isText(value["name"], 50) &&
+	!!value["name"] &&
+	isText(value["displayName"], 100)
 
 // Fast User Search kept names by id; at 0 they are asked again on the first update.
 const fromOldCache = (value: Record<string, unknown>): StoredFriends => ({
 	at: 0,
 	friends: Object.entries(value).flatMap(([id, entry]) => {
 		const friend = isRecord(entry)
-			? { id: Number(id), name: entry.name, displayName: entry.displayName ?? entry.name }
+			? { id: Number(id), name: entry["name"], displayName: entry["displayName"] ?? entry["name"] }
 			: null
-		return isFriend(friend) ? [{ ...friend, verified: isRecord(entry) && entry.verified === true }] : []
+		return isFriend(friend)
+			? [{ ...friend, verified: isRecord(entry) && entry["verified"] === true }]
+			: []
 	}),
 })
 
@@ -230,8 +232,8 @@ const readStoredFriends = (): StoredFriends | null => {
 	try {
 		const value = btrLocalStorage.getItem(FRIENDS_KEY)
 
-		if (isRecord(value) && typeof value.at === "number" && Array.isArray(value.friends)) {
-			return { at: value.at, friends: value.friends.filter(isFriend) }
+		if (isRecord(value) && typeof value["at"] === "number" && Array.isArray(value["friends"])) {
+			return { at: value["at"], friends: value["friends"].filter(isFriend) }
 		}
 
 		if (isRecord(value)) {

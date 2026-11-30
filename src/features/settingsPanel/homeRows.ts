@@ -1,7 +1,7 @@
 import { html } from "@/dom/html"
 import { SETTINGS } from "@/platform/settings"
 import { makeRow, makeSwitch, type Rows } from "@/features/settingsPanel/rows"
-import type { SettingsModalState } from "@/features/settingsPanel/state"
+import type { OpenSettingsModal } from "@/features/settingsPanel/state"
 import { HOME_ROWS_KEY, HOME_SECTIONS_KEY, sectionLabel } from "@/features/home/rowKeys"
 import { btrLocalStorage } from "@/platform/localStorage"
 import { applyRowOrder, parseRowOrder } from "@/features/home/homeOrder"
@@ -13,7 +13,7 @@ import { req, find } from "@/dom/query"
 export const homeSectionsRow = () => html`<div class="btr-settings-home-sections"></div>`
 export const homeRowsRow = () => html`<div class="btr-settings-home-rows"></div>`
 
-export const addHomeRows = (modal: SettingsModalState) => {
+export const addHomeRows = (modal: OpenSettingsModal) => {
 	const placeholder = req(modal.settingsDiv, ".btr-settings-home-rows")
 	const card = html`<div class="btr-setting-card btr-home-rows">
 		<div class="btr-setting-row">
@@ -27,7 +27,8 @@ export const addHomeRows = (modal: SettingsModalState) => {
 
 	const head = req(card, ".btr-setting-row")
 	const list = req(card, ".btr-nav-list")
-	const known = btrLocalStorage.getItem<Record<string, any>>(HOME_ROWS_KEY) ?? {}
+	const known =
+		btrLocalStorage.getItem<Record<string, { title: string; subtitle: unknown }>>(HOME_ROWS_KEY) ?? {}
 
 	const getHidden = (): string[] => {
 		try {
@@ -62,7 +63,7 @@ export const addHomeRows = (modal: SettingsModalState) => {
 			? "Drag rows to reorder Home. Click the eye to show or hide a row."
 			: "Open Home once and its rows show up here"
 		// Search matches the rows by name through this line.
-		head.dataset.search = `home row hide order move ${rows.map(([, row]) => row.title).join(" ")}`
+		head.dataset["search"] = `home row hide order move ${rows.map(([, row]) => row.title).join(" ")}`
 
 		find(head, ".btr-nav-reset")?.remove()
 
@@ -84,7 +85,7 @@ export const addHomeRows = (modal: SettingsModalState) => {
 					</div>
 				</li>`
 
-				item.dataset.key = id
+				item.dataset["key"] = id
 				item.classList.toggle("btr-nav-item-off", !shown)
 
 				if (row.subtitle) {
@@ -121,7 +122,7 @@ export const addHomeRows = (modal: SettingsModalState) => {
 	render()
 }
 
-export const addHomeSections = (modal: SettingsModalState, { nextId }: Rows) => {
+export const addHomeSections = (modal: OpenSettingsModal, { nextId }: Rows) => {
 	const placeholder = req(modal.settingsDiv, ".btr-settings-home-sections")
 	const card = html`<div class="btr-setting-card"></div>`
 	placeholder.replaceWith(card)
@@ -158,7 +159,7 @@ export const addHomeSections = (modal: SettingsModalState, { nextId }: Rows) => 
 		)
 		const { wrap, input } = makeSwitch(inputId)
 
-		elem.dataset.search = "home section banner hide"
+		elem.dataset["search"] = "home section banner hide"
 		elem.append(wrap)
 		card.append(elem)
 

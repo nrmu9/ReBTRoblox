@@ -1,4 +1,5 @@
 import { defineFeature } from "@/runtime/define"
+import { isRecord, listOf, str } from "@/api/check"
 import { isId } from "@/platform/pageInput"
 import { watch } from "@/dom/watch"
 import { html } from "@/dom/html"
@@ -24,7 +25,13 @@ const createdAt = async (groupId: number): Promise<number | null> => {
 	}
 
 	const json = await getJson(`https://groups.roblox.com/v2/groups?groupIds=${groupId}`)
-	const created = Date.parse(json?.data?.find((group: any) => group?.id === groupId)?.created ?? "")
+	const created = Date.parse(
+		str(
+			listOf(json, "data", (group) =>
+				isRecord(group) && group["id"] === groupId ? group : null,
+			)?.[0]?.["created"],
+		) ?? "",
+	)
 
 	if (!Number.isFinite(created)) {
 		return null

@@ -1,5 +1,6 @@
 import type { ServerDetails, ServerLocation } from "@/platform/messages"
-import { getJson } from "@/util"
+import { getJson, must } from "@/util"
+import { isRecord, str } from "@/api/check"
 import { getCachedServerDetails, getServerDetails } from "@/features/servers/serverDetails"
 import { matchesPick, type RegionPick } from "@/features/servers/regions"
 
@@ -22,14 +23,11 @@ interface PublicServer {
 	maxPlayers: number
 }
 
-const isPublicServer = (value: unknown): value is PublicServer => {
-	const server = value as Record<string, unknown> | null
-	return (
-		typeof server?.id === "string" &&
-		typeof server.playing === "number" &&
-		typeof server.maxPlayers === "number"
-	)
-}
+const isPublicServer = (value: unknown): value is PublicServer =>
+	isRecord(value) &&
+	typeof value["id"] === "string" &&
+	typeof value["playing"] === "number" &&
+	typeof value["maxPlayers"] === "number"
 
 const lookUp = (placeId: number, jobId: string) =>
 	new Promise<ServerDetails>((resolve) => getServerDetails(placeId, jobId, resolve))
@@ -38,12 +36,12 @@ const serversPage = async (placeId: number, cursor: string) => {
 	const json = await getJson(
 		`https://games.roblox.com/v1/games/${placeId}/servers/Public?sortOrder=Desc&excludeFullGames=true&limit=${PAGE_SIZE}&cursor=${encodeURIComponent(cursor)}`,
 	)
-	const servers = Array.isArray(json?.data) ? json.data.filter(isPublicServer) : null
+	const data = isRecord(json) ? json["data"] : null
 
-	return servers
+	return isRecord(json) && Array.isArray(data)
 		? {
-				servers: (servers as PublicServer[]).filter((server) => server.playing < server.maxPlayers),
-				cursor: typeof json.nextPageCursor === "string" ? json.nextPageCursor : null,
+				servers: data.filter(isPublicServer).filter((server) => server.playing < server.maxPlayers),
+				cursor: str(json["nextPageCursor"]),
 			}
 		: null
 }
@@ -85,7 +83,7 @@ export const findServerInRegion = async (
 
 		const worker = async () => {
 			while (!result.found && !signal.aborted && unknown.length && checked < MAX_LOOKUPS) {
-				const jobId = unknown.shift()!
+				const jobId = must(unknown.shift(), "job id")
 				checked++
 				const details = await lookUp(placeId, jobId)
 				onChecked(checked)

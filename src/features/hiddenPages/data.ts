@@ -1,4 +1,6 @@
 import { getJson } from "@/util"
+import { field, listOf } from "@/api/check"
+import { fetchFile } from "@/api/files"
 import { api, orNull } from "@/api"
 import { users } from "@/api/cache"
 import type { ItemRef } from "@/features/hiddenPages/paths"
@@ -36,7 +38,7 @@ const getAsset = async (assetId: number): Promise<HiddenItemInfo | null> =>
 
 // No API describes a hidden bundle, but its page still has the name and picture for link previews.
 const getBundle = async (bundleId: number): Promise<HiddenItemInfo | null> => {
-	const text = await fetch(new URL(`/bundles/${bundleId}`, location.origin).href, {
+	const text = await fetchFile(new URL(`/bundles/${bundleId}`, location.origin).href, {
 		credentials: "omit",
 		headers: { Accept: "text/html" },
 	})
@@ -70,11 +72,10 @@ export const getHiddenItem = async (item: ItemRef): Promise<HiddenItemInfo | nul
 export const getItemThumbnail = async (item: ItemRef): Promise<{ url: string; blocked: boolean } | null> => {
 	const kind = item.type === "Bundle" ? "bundles/thumbnails?bundleIds" : "assets?assetIds"
 	const json = await getJson(`https://thumbnails.roblox.com/v1/${kind}=${item.id}&size=420x420&format=Png`)
-	const thumb = json?.data?.[0]
+	const thumb = listOf(json, "data", (entry) => entry)?.[0]
+	const url = field(thumb, "imageUrl")
 
-	return typeof thumb?.imageUrl === "string" && thumb.imageUrl
-		? { url: thumb.imageUrl, blocked: thumb.state === "Blocked" }
-		: null
+	return typeof url === "string" && url ? { url, blocked: field(thumb, "state") === "Blocked" } : null
 }
 
 export const ownsItem = async (item: ItemRef): Promise<boolean> => {

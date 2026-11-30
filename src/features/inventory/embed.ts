@@ -91,7 +91,7 @@ const removeFrameBuster = () => {
 		for (let i = scripts.length; i--;) {
 			const script = scripts[i]
 
-			if (!checked.has(script)) {
+			if (script && !checked.has(script)) {
 				checked.add(script)
 
 				if (script.src) {

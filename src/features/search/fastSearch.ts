@@ -292,7 +292,7 @@ export const btrFastSearch = {
 			}
 
 			const previous = selectedRow(info)
-			const previousKey = previous && info.container.contains(previous) ? previous.dataset.key : null
+			const previousKey = previous && info.container.contains(previous) ? previous.dataset["key"] : null
 			const next: Row[] = []
 
 			if (query) {
@@ -317,7 +317,7 @@ export const btrFastSearch = {
 
 			info.container.replaceChildren(...next.map((row) => row.li))
 
-			const kept = previousKey ? next.find((row) => row.li.dataset.key === previousKey) : null
+			const kept = previousKey ? next.find((row) => row.li.dataset["key"] === previousKey) : null
 
 			if (kept) {
 				select(info, kept.li)
@@ -328,10 +328,10 @@ export const btrFastSearch = {
 			}
 
 			const people = next.filter((row) => row.entry.kind === "user")
-			const presences = getPresences(people.map((row) => Number(row.li.dataset.key?.split(":")[1])))
+			const presences = getPresences(people.map((row) => Number(row.li.dataset["key"]?.split(":")[1])))
 
 			for (const row of people) {
-				const userId = Number(row.li.dataset.key?.split(":")[1])
+				const userId = Number(row.li.dataset["key"]?.split(":")[1])
 
 				void presences.get(userId)?.then((presence) => {
 					if (
@@ -349,7 +349,7 @@ export const btrFastSearch = {
 		const lookUpUser = (text: string) => {
 			const abort = (userAbort = new AbortController())
 
-			findUsername(text, abort.signal).then(
+			void findUsername(text, abort.signal).then(
 				(user) => {
 					if (!abort.signal.aborted && text === query) {
 						found = { query: text.toLowerCase(), user }
@@ -390,7 +390,7 @@ export const btrFastSearch = {
 					return
 				}
 
-				updateFriends(me).then(
+				void updateFriends(me).then(
 					(list) => {
 						friends = list
 						if (query) {
@@ -499,16 +499,18 @@ export const btrFastSearch = {
 
 			if (index !== -1) {
 				if (up) {
-					next = index > 0 ? ours[index - 1] : info.list.lastElementChild
+					next = (index > 0 ? ours[index - 1] : info.list.lastElementChild) ?? null
 					passOn = index === 0
 				} else {
-					next = index < ours.length - 1 ? ours[index + 1] : info.container.nextElementSibling
+					next =
+						(index < ours.length - 1 ? ours[index + 1] : info.container.nextElementSibling) ??
+						null
 				}
 			} else if (ours.length) {
 				if (up && selected.previousElementSibling === info.container) {
-					next = ours[ours.length - 1]
+					next = ours.at(-1) ?? null
 				} else if (down && !selected.nextElementSibling) {
-					next = ours[0]
+					next = ours[0] ?? null
 					passOn = true
 				}
 			}

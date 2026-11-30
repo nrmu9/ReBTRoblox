@@ -14,7 +14,7 @@ export interface RobloxPresence {
 
 // Kept whole, as the activity log stores what Roblox sent.
 export const readPresence = (json: unknown): RobloxPresence | null =>
-	isRecord(json) && isId(json.userId) && typeof json.userPresenceType === "number"
+	isRecord(json) && isId(json["userId"]) && typeof json["userPresenceType"] === "number"
 		? (json as unknown as RobloxPresence)
 		: null
 

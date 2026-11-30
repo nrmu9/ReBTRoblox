@@ -20,8 +20,8 @@ const confirmNewLink = (): Promise<boolean> =>
 
 const flash = (item: HTMLButtonElement, text: string) => {
 	const title = req(item, ".foundation-web-menu-item-title")
-	const before = title.dataset.label ?? title.textContent ?? ""
-	title.dataset.label = before
+	const before = title.dataset["label"] ?? title.textContent ?? ""
+	title.dataset["label"] = before
 	title.textContent = text
 	setTimeout(() => (title.textContent = before), FEEDBACK_TIME)
 }
@@ -129,11 +129,11 @@ const moreButton = (row: HTMLElement) => {
 		ev.stopPropagation()
 
 		// Read at the click: React may hand the row to another server.
-		const id = Number(row.dataset.btrPrivateServerId)
+		const id = Number(row.dataset["btrPrivateServerId"])
 
 		if (button.getAttribute("aria-expanded") === "true") {
 			closeMenu()
-		} else if (isId(id) && row.dataset.btrPrivateServerOwner === "true") {
+		} else if (isId(id) && row.dataset["btrPrivateServerOwner"] === "true") {
 			menu(button, buildItems(id), { label: "Private server", className: "btr-ps-menu" })
 		}
 	})

@@ -92,7 +92,7 @@ const dropdownChip = <T>(choices: Choice<T>[], current: () => T, pick: (value: T
 		const value = current()
 		req(chip, ".btr-request-chip-text").textContent =
 			choices.find((choice) => choice.value === value)?.label ?? ""
-		setChip(chip, value !== choices[0].value)
+		setChip(chip, value !== choices[0]?.value)
 	}
 
 	on(chip, "click", (event: MouseEvent) => {
@@ -185,7 +185,7 @@ const makeCard = (request: FriendRequest, name: RequesterName | undefined, image
 		</div>
 	</li>`
 
-	card.dataset.userId = String(request.userId)
+	card.dataset["userId"] = String(request.userId)
 
 	if (!image) {
 		req(card, ".avatar-card-image").classList.add("shimmer")

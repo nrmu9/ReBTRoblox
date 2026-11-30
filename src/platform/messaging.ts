@@ -240,7 +240,7 @@ export const injectScript = {
 
 				for (let i = all.length; i--;) {
 					try {
-						all[i](...args)
+						all[i]?.(...args)
 					} catch (ex) {
 						console.error(ex)
 					}
@@ -328,7 +328,7 @@ export const contentScript = {
 			const result = handler(msg.data, respond, port)
 
 			if (result instanceof Promise) {
-				result.then(undefined, fail)
+				void result.then(undefined, fail)
 			}
 		} catch (err) {
 			fail(err)

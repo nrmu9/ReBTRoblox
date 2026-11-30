@@ -106,13 +106,13 @@ let lastSent: string | null = null
 let sentChunks = 0
 
 const readLocal = () =>
-	call<Record<string, any>>((done) => chrome.storage.local.get(LOCAL_KEY, done)).then(
+	call<Record<string, unknown>>((done) => chrome.storage.local.get(LOCAL_KEY, done)).then(
 		(data) => (data?.[LOCAL_KEY] as LocalPayload | undefined) ?? null,
 	)
 
 const readSync = async () => {
 	const sync = area()
-	const data = sync ? await call<Record<string, any>>((done) => sync.get(null, done)) : null
+	const data = sync ? await call<Record<string, unknown>>((done) => sync.get(null, done)) : null
 	const header = data?.[HEADER] as Header | undefined
 
 	if (!data || !header || !Number.isInteger(header.chunks)) {
@@ -179,7 +179,7 @@ const push = async (joining = false) => {
 const JOINED_KEY = "btrSyncJoined" satisfies StorageKey
 
 const hasJoined = () =>
-	call<Record<string, any>>((done) => chrome.storage.local.get(JOINED_KEY, done)).then(
+	call<Record<string, unknown>>((done) => chrome.storage.local.get(JOINED_KEY, done)).then(
 		(data) => !!data?.[JOINED_KEY],
 	)
 

@@ -32,8 +32,8 @@ const forget = (target: EventTarget, entry: Delegated): void => {
 	const list = delegated.get(target)
 	const index = list?.indexOf(entry) ?? -1
 
-	if (index !== -1) {
-		list!.splice(index, 1)
+	if (list && index !== -1) {
+		list.splice(index, 1)
 	}
 }
 
@@ -151,6 +151,7 @@ export function off(
 		const entry = list[index]
 
 		if (
+			entry &&
 			entry.type === type &&
 			entry.selector === selector &&
 			entry.fn === fn &&

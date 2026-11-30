@@ -60,7 +60,7 @@ export const btrLocalStorage = {
 			regex.lastIndex = startIndex
 
 			const match = regex.exec(value)
-			const expires = match ? parseInt(match[1], 10) : null
+			const expires = match ? parseInt(match[1] ?? "", 10) : null
 
 			if (expires === null || !Number.isSafeInteger(expires) || expires <= Date.now()) {
 				localStorage.removeItem(key)

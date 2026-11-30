@@ -6,16 +6,16 @@ const MINUTE = 60e3
 const HOUR = 60 * MINUTE
 
 const withTimeZone = (zone: string, fn: () => void) => {
-	const before = process.env.TZ
-	process.env.TZ = zone
+	const before = process.env["TZ"]
+	process.env["TZ"] = zone
 
 	try {
 		fn()
 	} finally {
 		if (before === undefined) {
-			delete process.env.TZ
+			delete process.env["TZ"]
 		} else {
-			process.env.TZ = before
+			process.env["TZ"] = before
 		}
 	}
 }

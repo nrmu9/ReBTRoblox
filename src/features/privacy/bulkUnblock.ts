@@ -12,7 +12,7 @@ import { getHeadshots } from "@/features/profile/social"
 import { cursorParam } from "@/api/helpers"
 import { readBlocked } from "@/features/social/parse"
 import { on } from "@/dom/events"
-import { req } from "@/dom/query"
+import { findAll, req } from "@/dom/query"
 
 // Unblocking is limited more tightly than most writes, so these go slower.
 const UNBLOCK_GAP = 1200
@@ -64,7 +64,7 @@ export const initBulkUnblock = (): void => {
 		</span>
 	</div>`
 
-	const rows = () => [...document.querySelectorAll<HTMLElement>(".blocked-list > .blocked-users-item")]
+	const rows = () => findAll<HTMLElement>(document, ".blocked-list > .blocked-users-item")
 	const usernameOf = (row: Element) =>
 		row
 			.querySelector(".blocked-user-name .text-secondary")

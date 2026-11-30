@@ -6,7 +6,7 @@ export const pinFirst = <T>(items: readonly T[], pinned: readonly number[]): T[]
 	const first = items.filter((item) => rank.has(idOf(item)))
 	const rest = items.filter((item) => !rank.has(idOf(item)))
 
-	first.sort((a, b) => rank.get(idOf(a))! - rank.get(idOf(b))!)
+	first.sort((a, b) => (rank.get(idOf(a)) ?? 0) - (rank.get(idOf(b)) ?? 0))
 	return [...first, ...rest]
 }
 

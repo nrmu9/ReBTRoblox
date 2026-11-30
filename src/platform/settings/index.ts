@@ -345,7 +345,11 @@ export const SETTINGS = {
 		requireLoaded()
 
 		for (const path of entries.keys()) {
-			apply(path, getSettingDef(path)!.value, true, true)
+			const def = getSettingDef(path)
+
+			if (def) {
+				apply(path, def.value, true, true)
+			}
 		}
 
 		if (IS_BACKGROUND_PAGE) {
@@ -418,8 +422,10 @@ chrome.storage.onChanged.addListener((changes, areaName) => {
 
 	// Applied without saving, or every tab writes the change back and can undo a newer one.
 	for (const [path, entry] of entries) {
-		if (!entry.default && !stored.has(path)) {
-			apply(path, getSettingDef(path)!.value, true, false)
+		const def = getSettingDef(path)
+
+		if (def && !entry.default && !stored.has(path)) {
+			apply(path, def.value, true, false)
 		}
 	}
 

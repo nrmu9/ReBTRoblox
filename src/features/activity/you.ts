@@ -39,7 +39,7 @@ export const renderYou = async (panel: HTMLElement, ownUserId: number | null): P
 		on(button, "click", () => {
 			void openActivity(ownUserId, "You", () => false, {
 				isOwn: true,
-				tab: button.dataset.tab as "activity" | "stats",
+				tab: button.dataset["tab"] as "activity" | "stats",
 			})
 		})
 	}

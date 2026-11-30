@@ -140,7 +140,7 @@ export const openBulkDialog = (job: BulkJob): void => {
 
 		if (status) {
 			status.textContent = text
-			status.dataset.state = state
+			status.dataset["state"] = state
 			status.classList.toggle("content-muted", state === "doing" || state === "")
 			status.classList.toggle("content-system-success", state === "done")
 			status.classList.toggle("content-system-alert", state === "failed")

@@ -1,20 +1,256 @@
 import { onSet, hijackFunction, util } from "@/pageWorld/hooks"
 import { healthKey, healthHit } from "@/pageWorld/health"
+import { fields, isElement, type PageFn, type ReactElement, type ReactLike } from "@/pageWorld/types"
 
-export const reactHook: Record<string, any> = {
-	cachedSelectors: {},
-	constructorProxies: new WeakMap(),
-	constructorReplaces: [],
-	injectedContent: [],
-	globalHijackState: [],
-	renderTarget: null as any,
-	readyCallbacks: [] as ((React: any) => void)[],
+/** A parsed piece of a selector such as `div.name > #id`. */
+export interface Selector {
+	type?: string
+	key?: unknown
+	hasProps?: string[]
+	props?: Record<string, unknown>
+	classList?: string[]
+	direct?: boolean
+	next?: Selector
+}
+
+export type QueryFn = (elem: ReactElement) => unknown
+export type Query = string | Selector | QueryFn
+type Parsed = Selector | QueryFn
+
+/** [the list the element sits in, ...the elements down to it]. */
+export type WrapPath = [unknown[], ...ReactElement[]]
+
+/** An element in a render's output, with DOM-like helpers that edit its parent's children. */
+export interface Wrapped {
+	0: ReactElement
+	path: WrapPath
+	btrIsWrapped: true
+	_flattened?: boolean
+	matches(selector: Query): boolean
+	parent(): Wrapped | null
+	_children(flatten?: boolean): unknown[]
+	prepend(elem: unknown): void
+	append(elem: unknown): void
+	before(...elems: unknown[]): void
+	after(...elems: unknown[]): void
+	replaceWith(...elems: unknown[]): void
+	remove(): void
+	find(selector: Query, depth?: number): Wrapped | null
+	classList: {
+		contains(name: string): boolean
+		add(...names: string[]): void
+		remove(...names: string[]): void
+		toggle(name: string, force?: boolean): void
+	}
+}
+
+export interface GlobalState<T> {
+	listeners: Set<(counter: number) => void>
+	value: T
+	counter: number
+	set(value: T): void
+	update(): void
+}
+
+/** Calls the next hook for this render (or the render itself) with the given this and args. */
+export type ConstructorHandler<P> = (next: PageFn, thisArg: unknown, args: [P, ...unknown[]]) => unknown
+
+interface ConstructorReplace<P = Record<string, unknown>> {
+	index: number
+	filter: (props: P) => unknown
+	handler: ConstructorHandler<P>
+	healthKey: string | false
+	removed?: boolean
+	remove(): void
+}
+
+interface StateHijack {
+	filter: (value: unknown, index: number) => unknown
+	transform?: ((value: unknown, initial: boolean) => unknown) | undefined
+	permanent?: boolean
+	resolved?: boolean
+}
+
+interface RenderTarget {
+	state: unknown[][]
+	hijackState?: StateHijack[]
+	permanent?: boolean
+}
+
+interface InjectedContent {
+	healthKey: string | false
+	selector: Parsed[]
+	tokens: string[] | null
+	callback: (elem: Wrapped) => void
+}
+
+interface ReactInternals {
+	__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE?: Record<string, unknown>
+	__SECRET_INTERNALS_DO_NOT_USE_OR_YOU_WILL_BE_FIRED: { ReactCurrentDispatcher: Record<string, unknown> }
+}
+
+// className is Roblox's prop: a string, or missing.
+const classNamesOf = (elem: ReactElement): string[] => ((elem.props.className ?? "") as string).split(" ")
+
+const wrappedProto: Omit<Wrapped, 0 | "path" | "classList"> & ThisType<Wrapped> = {
+	btrIsWrapped: true,
+
+	matches(selector) {
+		return reactHook.selectorMatches(this[0], selector)
+	},
+
+	parent() {
+		return this.path.length <= 2 ? null : reactHook.wrap(this.path.slice(0, -1) as WrapPath)
+	},
+
+	_children(flatten = false) {
+		const props = this[0].props
+		let children = props.children
+
+		if (!children) {
+			children = props.children = []
+		} else if (!Array.isArray(children)) {
+			children = props.children = [children]
+		}
+
+		let list = children as unknown[]
+
+		if (flatten && !this._flattened) {
+			this._flattened = true
+			list = props.children = list.flat(16)
+		}
+
+		return list
+	},
+
+	prepend(elem) {
+		this._children().unshift(reactHook.insertable(elem))
+	},
+
+	append(elem) {
+		this._children().push(reactHook.insertable(elem))
+	},
+
+	before(...elems) {
+		const parent = this.parent()
+
+		const children = parent ? parent._children(true) : this.path[0]
+		const index = children.indexOf(this[0])
+
+		if (index !== -1) {
+			children.splice(index, 0, ...elems.map((elem) => reactHook.insertable(elem)))
+		}
+	},
+
+	after(...elems) {
+		const parent = this.parent()
+
+		const children = parent ? parent._children(true) : this.path[0]
+		const index = children.indexOf(this[0])
+
+		if (index !== -1) {
+			children.splice(index + 1, 0, ...elems.map((elem) => reactHook.insertable(elem)))
+		}
+	},
+
+	replaceWith(...elems) {
+		const parent = this.parent()
+
+		const children = parent ? parent._children(true) : this.path[0]
+		const index = children.indexOf(this[0])
+
+		if (index !== -1) {
+			children.splice(index, 1, ...elems.map((elem) => reactHook.insertable(elem)))
+		}
+
+		this.path = [[], this[0]]
+	},
+
+	remove() {
+		this.replaceWith()
+	},
+
+	find(selector, depth = 5) {
+		const path = reactHook.queryPath(this[0], selector, depth)
+		if (!path) {
+			return null
+		}
+
+		return reactHook.wrap([...this.path, ...path.slice(1)])
+	},
+}
+
+Object.defineProperties(wrappedProto, {
+	classList: {
+		configurable: true,
+		get(this: Wrapped) {
+			const classList: Wrapped["classList"] = {
+				contains: (input) => {
+					return classNamesOf(this[0]).includes(input)
+				},
+				add: (...input) => {
+					const classNames = classNamesOf(this[0])
+
+					for (const className of input) {
+						if (!classNames.includes(className)) {
+							classNames.push(className)
+						}
+					}
+
+					this[0].props.className = classNames.join(" ")
+				},
+				remove: (...input) => {
+					const classNames = classNamesOf(this[0])
+
+					for (const className of input) {
+						const index = classNames.indexOf(className)
+						if (index !== -1) {
+							classNames.splice(index, 1)
+						}
+					}
+
+					this[0].props.className = classNames.join(" ")
+				},
+				toggle: (input, force) => {
+					if (force === true || (force !== false && !this.classList.contains(input))) {
+						this.classList.add(input)
+					} else {
+						this.classList.remove(input)
+					}
+				},
+			}
+
+			Object.defineProperty(this, "classList", { value: classList })
+
+			return this.classList
+		},
+	},
+})
+
+export const reactHook = {
+	cachedSelectors: {} as Record<string, Selector[]>,
+	constructorProxies: new WeakMap<object, boolean>(),
+	constructorReplaces: [] as ConstructorReplace[],
+	injectedContent: [] as InjectedContent[],
+	globalHijackState: [] as StateHijack[],
+	renderTarget: null as RenderTarget | null,
+	readyCallbacks: [] as ((React: ReactLike) => void)[],
+	React: undefined as ReactLike | undefined,
 	// Next.js pages are server-rendered then hydrated: the first render must match.
 	hydrates: false,
-	AfterHydration: null as any,
+	AfterHydration: null as ((props: { children: unknown }) => unknown) | null,
+
+	/** The page's React, once it has loaded; throws before. */
+	get react(): ReactLike {
+		if (!this.React) {
+			throw new TypeError("React is not loaded")
+		}
+
+		return this.React
+	},
 
 	/** Use this, not a second window.React trap, which broke Remove Accessory Limits. */
-	whenReady(fn: (React: any) => void) {
+	whenReady(fn: (React: ReactLike) => void) {
 		if (this.React) {
 			fn(this.React)
 		} else {
@@ -22,17 +258,18 @@ export const reactHook: Record<string, any> = {
 		}
 	},
 
-	parseReactStringSelector(selector: string) {
-		if (this.cachedSelectors[selector]) {
-			return this.cachedSelectors[selector]
+	parseReactStringSelector(selector: string): Selector[] {
+		const cached = this.cachedSelectors[selector]
+		if (cached) {
+			return cached
 		}
 
 		util.assert(!/[[+~]/.exec(selector), "complex selectors not supported")
-		const result: any[] = []
+		const result: Selector[] = []
 
 		for (const option of selector.split(/,/)) {
 			let nextIsDirect = false
-			let previous
+			let previous: Selector | undefined
 
 			for (let piece of option.split(/\s+|(?=>)/)) {
 				piece = piece.trim()
@@ -52,7 +289,7 @@ export const reactHook: Record<string, any> = {
 				}
 
 				const attributes = piece.split(/(?=[#.])/)
-				const obj: Record<string, any> = {}
+				const obj: Selector = {}
 
 				if (nextIsDirect) {
 					obj.direct = true
@@ -64,7 +301,7 @@ export const reactHook: Record<string, any> = {
 						obj.classList.push(attr.slice(1))
 					} else if (attr[0] === "#") {
 						obj.props = obj.props ?? {}
-						obj.props.id = attr.slice(1)
+						obj.props["id"] = attr.slice(1)
 					} else {
 						if (attr !== "*") {
 							// unset obj.type acts as universal selector
@@ -89,13 +326,11 @@ export const reactHook: Record<string, any> = {
 		return result
 	},
 
-	parseReactSelector(selectors: any) {
-		selectors = Array.isArray(selectors) ? selectors : [selectors]
-		const result: any[] = []
+	parseReactSelector(selectors: Query | readonly Query[]): Parsed[] {
+		const list = Array.isArray(selectors) ? selectors : [selectors]
+		const result: Parsed[] = []
 
-		for (let i = 0, len = selectors.length; i < len; i++) {
-			const selector = selectors[i]
-
+		for (const selector of list) {
 			if (typeof selector === "string") {
 				result.push(...reactHook.parseReactStringSelector(selector))
 				continue
@@ -107,12 +342,15 @@ export const reactHook: Record<string, any> = {
 		return result
 	},
 
-	selectorMatches(elem: any, selectors: any) {
-		if (!elem?.props) {
+	selectorMatches(elem: unknown, selectors: Query | readonly Query[]) {
+		if (!isElement(elem)) {
 			return false
 		}
 
-		main: for (const selector of this.parseReactSelector(selectors)) {
+		main: for (const parsed of this.parseReactSelector(selectors)) {
+			// A function here has none of these, so it matches anything.
+			const selector: Selector = typeof parsed === "function" ? {} : parsed
+
 			if (
 				selector.type &&
 				(typeof elem.type !== "string" || selector.type.toLowerCase() !== elem.type.toLowerCase())
@@ -157,112 +395,68 @@ export const reactHook: Record<string, any> = {
 		return false
 	},
 
+	/** The first element under targets (each included) that a query matches. */
 	queryElement(
-		targets: any,
-		queries: any,
-		depth: any = 5,
-		mustMatchRoot: any = false,
-		all: any = false,
-		path: any = false,
-	) {
-		if (all && path) {
-			throw Error("Can't do both all and path")
-		}
+		targets: unknown,
+		queries: Query | readonly Query[],
+		depth = 5,
+		mustMatchRoot = false,
+	): ReactElement | null {
+		const targetList: unknown[] = Array.isArray(targets) ? targets : [targets]
+		const queryList: readonly Query[] = Array.isArray(queries) ? queries : [queries]
 
-		if (!Array.isArray(targets)) {
-			targets = [targets]
-		}
-		if (!Array.isArray(queries)) {
-			queries = [queries]
-		}
-
-		const temp: any[] = all ? [] : []
-
-		for (const target of targets) {
-			if (!target?.props) {
+		for (const target of targetList) {
+			if (!isElement(target)) {
 				continue
 			}
 
-			for (const query of queries) {
+			for (const query of queryList) {
 				if (typeof query === "function") {
 					if (query(target)) {
-						if (all) {
-							temp.push(target)
-						} else if (path) {
-							return [target]
-						} else {
-							return target
-						}
+						return target
 					}
 				} else {
 					if (this.selectorMatches(target, query)) {
-						if (!query.next) {
-							if (all) {
-								if (!temp.includes(target)) {
-									temp.push(target)
-								}
-								continue
-							} else if (path) {
-								return [target]
-							} else {
-								return target
-							}
+						const next = typeof query === "string" ? undefined : query.next
+
+						if (!next) {
+							return target
 						}
 
 						const result = this.queryElement(
 							target.props.children,
-							query.next,
+							next,
 							depth - 1,
-							query.direct,
-							all,
-							path,
+							typeof query !== "string" && !!query.direct,
 						)
 
 						if (result) {
-							if (all) {
-								temp.push(...result)
-							} else if (path) {
-								result.unshift(target)
-								return result
-							} else {
-								return result
-							}
+							return result
 						}
 					}
 				}
 			}
 
 			if (depth >= 2 && !mustMatchRoot) {
-				const result = this.queryElement(
-					target.props.children,
-					queries,
-					depth - 1,
-					mustMatchRoot,
-					all,
-					path,
-				)
+				const result = this.queryElement(target.props.children, queryList, depth - 1, mustMatchRoot)
 
 				if (result) {
-					if (all) {
-						temp.push(...result)
-					} else if (path) {
-						result.unshift(target)
-						return result
-					} else {
-						return result
-					}
+					return result
 				}
 			}
-		}
-
-		if (all && temp.length > 0) {
-			return temp
 		}
 
 		return null
 	},
 
-	_queryList(list: any, selectors: any, depth?: any, all: any = false, path: any = false) {
+	/** all collects every match (as paths when path is given); otherwise the first match or its path. */
+	_queryList(
+		list: unknown[],
+		selectors: Parsed[],
+		depth: number,
+		all: unknown[] | false,
+		path: ReactElement[] | null,
+	): ReactElement | ReactElement[] | undefined {
 		for (const child of list) {
 			if (Array.isArray(child)) {
 				const result = this._queryList(child, selectors, depth, all, path)
@@ -270,8 +464,8 @@ export const reactHook: Record<string, any> = {
 				if (result) {
 					return result
 				}
-			} else if (child?.props) {
-				const newSelectors: any[] = []
+			} else if (isElement(child)) {
+				const newSelectors: Parsed[] = []
 				let matches = false
 
 				for (const selector of selectors) {
@@ -332,164 +526,57 @@ export const reactHook: Record<string, any> = {
 				}
 			}
 		}
+
+		return undefined
 	},
 
-	querySelector(element: any, selectors: any, depth = 5, path = false) {
-		if (!element?.props) {
+	querySelector(element: unknown, selectors: Query | readonly Query[], depth = 5): ReactElement | null {
+		if (!isElement(element)) {
 			return null
 		}
-		selectors = this.parseReactSelector(selectors)
 
-		return this._queryList([element.props.children], selectors, depth, false, path ? [element] : null)
+		const result = this._queryList(
+			[element.props.children],
+			this.parseReactSelector(selectors),
+			depth,
+			false,
+			null,
+		)
+
+		return result && !Array.isArray(result) ? result : null
 	},
 
-	querySelectorAll(element: any, selectors: any, depth = 5, path = false) {
-		if (!element?.props) {
+	/** Like querySelector, but the elements from element down to the match. */
+	queryPath(element: unknown, selectors: Query | readonly Query[], depth = 5): ReactElement[] | null {
+		if (!isElement(element)) {
 			return null
 		}
-		selectors = this.parseReactSelector(selectors)
 
-		const all: any[] = []
-		this._queryList([element.props.children], selectors, depth, all, path ? [element] : null)
+		const result = this._queryList(
+			[element.props.children],
+			this.parseReactSelector(selectors),
+			depth,
+			false,
+			[element],
+		)
+
+		return Array.isArray(result) ? result : null
+	},
+
+	/** Every match's path from element down. */
+	queryPathsAll(element: unknown, selectors: Query | readonly Query[], depth = 5): ReactElement[][] | null {
+		if (!isElement(element)) {
+			return null
+		}
+
+		const all: ReactElement[][] = []
+		this._queryList([element.props.children], this.parseReactSelector(selectors), depth, all, [element])
 
 		return all
 	},
 
-	wrappedProto: Object.defineProperties(
-		<Record<string, any>>{
-			btrIsWrapped: true,
-
-			matches(selector: string) {
-				return reactHook.selectorMatches(this[0], selector)
-			},
-
-			parent() {
-				return this.path.length <= 2 ? null : reactHook.wrap(this.path.slice(0, -1))
-			},
-
-			_children(flatten = false) {
-				let children = this[0].props.children
-
-				if (!children) {
-					children = this[0].props.children = []
-				} else if (!Array.isArray(children)) {
-					children = this[0].props.children = [children]
-				}
-
-				if (flatten && !this._flattened) {
-					this._flattened = true
-					children = this[0].props.children = children.flat(16)
-				}
-
-				return children
-			},
-
-			prepend(elem: any) {
-				this._children().unshift(reactHook.insertable(elem))
-			},
-
-			append(elem: any) {
-				this._children().push(reactHook.insertable(elem))
-			},
-
-			before(...elems: any[]) {
-				const parent = this.parent()
-
-				const children = parent ? parent._children(true) : this.path[0]
-				const index = children.indexOf(this[0])
-
-				if (index !== -1) {
-					children.splice(index, 0, ...elems.map((elem) => reactHook.insertable(elem)))
-				}
-			},
-
-			after(...elems: any[]) {
-				const parent = this.parent()
-
-				const children = parent ? parent._children(true) : this.path[0]
-				const index = children.indexOf(this[0])
-
-				if (index !== -1) {
-					children.splice(index + 1, 0, ...elems.map((elem) => reactHook.insertable(elem)))
-				}
-			},
-
-			replaceWith(...elems: any[]) {
-				const parent = this.parent()
-
-				const children = parent ? parent._children(true) : this.path[0]
-				const index = children.indexOf(this[0])
-
-				if (index !== -1) {
-					children.splice(index, 1, ...elems.map((elem) => reactHook.insertable(elem)))
-				}
-
-				this.path = [[], this[0]]
-			},
-
-			remove() {
-				this.replaceWith()
-			},
-
-			find(selector: string, depth = 5) {
-				const path = reactHook.querySelector(this[0], selector, depth, true)
-				if (!path) {
-					return null
-				}
-
-				return reactHook.wrap([...this.path, ...path.slice(1)])
-			},
-		},
-		{
-			classList: {
-				configurable: true,
-				get() {
-					Object.defineProperty(this, "classList", {
-						value: {
-							contains: (input: any) => {
-								return (this[0].props.className ?? "").split(" ").includes(input)
-							},
-							add: (...input: string[]) => {
-								const classNames = (this[0].props.className ?? "").split(" ")
-
-								for (const className of input) {
-									if (!classNames.includes(className)) {
-										classNames.push(className)
-									}
-								}
-
-								this[0].props.className = classNames.join(" ")
-							},
-							remove: (...input: string[]) => {
-								const classNames = (this[0].props.className ?? "").split(" ")
-
-								for (const className of input) {
-									const index = classNames.indexOf(className)
-									if (index !== -1) {
-										classNames.splice(index, 1)
-									}
-								}
-
-								this[0].props.className = classNames.join(" ")
-							},
-							toggle: (input: any, force: boolean) => {
-								if (force === true || (force !== false && !this.classList.contains(input))) {
-									this.classList.add(input)
-								} else {
-									this.classList.remove(input)
-								}
-							},
-						},
-					})
-
-					return this.classList
-				},
-			},
-		},
-	),
-
-	unwrap(elem: any) {
-		return elem?.btrIsWrapped ? elem[0] : elem
+	unwrap(elem: unknown): unknown {
+		return (elem as Partial<Wrapped> | null | undefined)?.btrIsWrapped ? (elem as Wrapped)[0] : elem
 	},
 
 	/** Not on hydrated pages: a prop changed in a part still hydrating throws it away (418). */
@@ -498,37 +585,42 @@ export const reactHook: Record<string, any> = {
 	},
 
 	/** On hydrated pages, waits for the first effect: extras in the first render cause 418. */
-	insertable(elem: any) {
+	insertable(elem: unknown): unknown {
 		const element = this.unwrap(elem)
 
 		if (!this.hydrates || element == null || typeof element === "boolean") {
 			return element
 		}
 
-		this.AfterHydration ??= ({ children }: { children: any }) => {
-			const [ready, setReady] = this.React.useState(false)
-			this.React.useEffect(() => setReady(true), [])
+		this.AfterHydration ??= ({ children }) => {
+			const [ready, setReady] = this.react.useState(false)
+			this.react.useEffect(() => setReady(true), [])
 			return ready ? children : null
 		}
 
-		return this.React.createElement(this.AfterHydration, { key: element?.key ?? undefined }, element)
+		return this.react.createElement(
+			this.AfterHydration,
+			{ key: fields(element)?.["key"] ?? undefined },
+			element,
+		)
 	},
 
-	wrap(path: any) {
+	wrap(path: WrapPath): Wrapped {
 		if (!Array.isArray(path)) {
 			throw new Error("path is not an array")
 		}
-		const wrapped = { [0]: path.at(-1), path: path, __proto__: this.wrappedProto }
-		return wrapped
+		// The prototype supplies every method.
+		const wrapped = { [0]: path.at(-1), path: path, __proto__: wrappedProto }
+		return wrapped as unknown as Wrapped
 	},
 
-	createGlobalState(value: any) {
+	createGlobalState<T>(value: T): GlobalState<T> {
 		return {
 			listeners: new Set(),
 			value: value,
 			counter: 0,
 
-			set(value: any) {
+			set(value) {
 				this.value = value
 				this.update()
 			},
@@ -537,16 +629,16 @@ export const reactHook: Record<string, any> = {
 				this.counter++
 
 				for (const setValue of this.listeners.values()) {
-					;(setValue as any)(this.counter)
+					setValue(this.counter)
 				}
 			},
 		}
 	},
 
-	useGlobalState(globalState: any) {
-		const [, setValue] = this.React.useState()
+	useGlobalState<T>(globalState: GlobalState<T>): T {
+		const [, setValue] = this.react.useState<number>()
 
-		this.React.useEffect(() => {
+		this.react.useEffect(() => {
 			globalState.listeners.add(setValue)
 			return () => {
 				globalState.listeners.delete(setValue)
@@ -556,8 +648,12 @@ export const reactHook: Record<string, any> = {
 		return globalState.value
 	},
 
-	hijackConstructor(filter: (...args: any[]) => any, handler: (...args: any[]) => any) {
-		const info = {
+	/** Props are Roblox's, unchecked: P describes the fields a hook reads. */
+	hijackConstructor<P extends object = Record<string, unknown>>(
+		filter: (props: P) => unknown,
+		handler: ConstructorHandler<P>,
+	) {
+		const info: ConstructorReplace<P> = {
 			index: this.constructorReplaces.length,
 			filter,
 			handler,
@@ -565,15 +661,15 @@ export const reactHook: Record<string, any> = {
 				__DEV__ && healthKey(`constructor ${String(filter).replace(/\s+/g, " ").slice(0, 90)}`),
 
 			remove() {
-				;(this as any).removed = true
+				this.removed = true
 			},
 		}
 
-		this.constructorReplaces.push(info)
+		this.constructorReplaces.push(info as unknown as ConstructorReplace)
 		return info
 	},
 
-	hijackUseState(filter: (...args: any[]) => any, transform: (...args: any[]) => any, permanent: boolean) {
+	hijackUseState(filter: StateHijack["filter"], transform: StateHijack["transform"], permanent: boolean) {
 		const renderTarget = this.renderTarget
 
 		if (!renderTarget) {
@@ -586,18 +682,19 @@ export const reactHook: Record<string, any> = {
 		renderTarget.hijackState.push({ filter, transform, permanent })
 	},
 
-	hijackUseStateGlobal(filter: (...args: any[]) => any, transform: (...args: any[]) => any) {
+	hijackUseStateGlobal(filter: StateHijack["filter"], transform: StateHijack["transform"]) {
 		this.globalHijackState.push({ filter, transform })
 	},
 
-	inject(selector: string, callback: (...args: any[]) => any) {
+	inject(selector: string, callback: (elem: Wrapped) => void) {
 		const parsed = this.parseReactSelector(selector)
 
 		// A required id or class per alternative lets onCreateElement skip most full matches.
 		const tokens: string[] = []
 
 		for (const option of parsed) {
-			const token = option.props?.id ?? option.classList?.[0]
+			const token =
+				typeof option === "function" ? undefined : (option.props?.["id"] ?? option.classList?.[0])
 
 			if (typeof token !== "string") {
 				tokens.length = 0
@@ -615,9 +712,13 @@ export const reactHook: Record<string, any> = {
 		})
 	},
 
-	nextConstructorReplace(render: any, index: any, thisArg?: any, args?: any) {
+	nextConstructorReplace(render: PageFn, index: number, thisArg: unknown, args: unknown[]): unknown {
 		for (; index < reactHook.constructorReplaces.length; index++) {
 			const info = reactHook.constructorReplaces[index]
+
+			if (!info) {
+				break
+			}
 
 			if (info.removed) {
 				reactHook.constructorReplaces.splice(index--, 1)
@@ -630,10 +731,10 @@ export const reactHook: Record<string, any> = {
 				continue
 			}
 
-			let matches = false
+			let matches: unknown = false
 
 			try {
-				matches = info.filter(props)
+				matches = info.filter(props as Record<string, unknown>)
 			} catch (err) {
 				console.error("[btr] constructor filter failed", err)
 				continue
@@ -641,15 +742,17 @@ export const reactHook: Record<string, any> = {
 
 			if (matches) {
 				if (__DEV__) {
-					healthHit(info.healthKey)
+					healthHit(info.healthKey || undefined)
 				}
 
+				const next = index + 1
+
 				return info.handler(
-					function (this: any, ...args: any[]) {
-						return reactHook.nextConstructorReplace(render, index + 1, this as any, args)
+					function (this: unknown, ...args: unknown[]) {
+						return reactHook.nextConstructorReplace(render, next, this, args)
 					},
 					thisArg,
-					args,
+					args as [Record<string, unknown>, ...unknown[]],
 				)
 			}
 		}
@@ -658,7 +761,7 @@ export const reactHook: Record<string, any> = {
 	},
 
 	renderProxyProps: {
-		apply(render: any, thisArg: any, args: any[]) {
+		apply(render: PageFn, thisArg: unknown, args: unknown[]) {
 			if (reactHook.renderTarget) {
 				return reactHook.nextConstructorReplace(render, 0, thisArg, args)
 			}
@@ -667,72 +770,78 @@ export const reactHook: Record<string, any> = {
 		},
 	},
 
-	applyProxy(result: any) {
-		const type = result.type
+	/** Proxies the render of a fiber or element's type, so hijackConstructor sees it run. */
+	applyProxy(result: Record<string, unknown>) {
+		const type = result["type"]
 		if (!type) {
 			return
 		}
 
-		let target: any, key!: string, render: any
+		let target: Record<string, unknown> | undefined
+		let key = ""
+		let render: unknown
 
 		if (typeof type === "function") {
-			if (type.prototype?.isReactComponent) {
-				target = type.prototype
+			const proto = fields(type.prototype)
+
+			if (proto?.["isReactComponent"]) {
+				target = proto
 				key = "render"
-				render = type.prototype.render
+				render = proto["render"]
 			} else {
 				target = result
 				key = "type"
 				render = type
 			}
 		} else if (typeof type === "object") {
-			if (typeof type.render === "function") {
-				target = type
+			const component = type as Record<string, unknown>
+
+			if (typeof component["render"] === "function") {
+				target = component
 				key = "render"
-				render = type.render
-			} else if (typeof type.type === "function") {
-				target = type
+				render = component["render"]
+			} else if (typeof component["type"] === "function") {
+				target = component
 				key = "type"
-				render = type.type
+				render = component["type"]
 			}
 		}
 
-		if (typeof render === "function" && !this.constructorProxies.get(render)) {
-			const proxy = new Proxy(render, this.renderProxyProps)
+		if (target && typeof render === "function" && !this.constructorProxies.get(render)) {
+			const proxy = new Proxy(render as PageFn, this.renderProxyProps)
 			this.constructorProxies.set(proxy, true)
 			target[key] = proxy
 		}
 	},
 
-	onCreateElement(target: any, thisArg: any, args: any[]) {
+	onCreateElement(target: PageFn, thisArg: unknown, args: unknown[]): unknown {
 		const result = target.apply(thisArg, args)
 
-		const props = result?.props
-
-		if (!props) {
+		if (!isElement(result)) {
 			return result
 		}
 
+		const props = result.props
 		const className = typeof props.className === "string" ? props.className : ""
 		const id = typeof props.id === "string" ? props.id : ""
 
-		const root = [result]
-		let wrapped
+		const root: unknown[] = [result]
+		let wrapped: Wrapped | undefined
 
 		outer: for (const content of this.injectedContent) {
 			if (
 				content.tokens &&
-				!content.tokens.some((token: string) => token === id || className.includes(token))
+				!content.tokens.some((token) => token === id || className.includes(token))
 			) {
 				continue
 			}
 
 			try {
-				const matching: any[] = []
+				const matching: Selector[] = []
 
 				for (const selector of content.selector) {
 					if (reactHook.selectorMatches(result, selector)) {
-						if (selector.next) {
+						if (typeof selector !== "function" && selector.next) {
 							matching.push(selector)
 						} else {
 							if (!wrapped) {
@@ -740,7 +849,7 @@ export const reactHook: Record<string, any> = {
 							}
 
 							if (__DEV__) {
-								healthHit(content.healthKey)
+								healthHit(content.healthKey || undefined)
 							}
 							content.callback(wrapped)
 
@@ -752,11 +861,11 @@ export const reactHook: Record<string, any> = {
 				}
 
 				if (matching.length > 0) {
-					for (const path of reactHook.querySelectorAll(result, matching, 5, true)) {
+					for (const path of reactHook.queryPathsAll(result, matching, 5) ?? []) {
 						const child = reactHook.wrap([root, ...path])
 
 						if (__DEV__) {
-							healthHit(content.healthKey)
+							healthHit(content.healthKey || undefined)
 						}
 						content.callback(child)
 
@@ -773,7 +882,7 @@ export const reactHook: Record<string, any> = {
 		return root.length >= 2 ? root : root[0]
 	},
 
-	onUseState(target: any, thisArg: any, args: any[]) {
+	onUseState(target: PageFn, thisArg: unknown, args: unknown[]): unknown {
 		const renderTarget = this.renderTarget
 
 		if (!renderTarget) {
@@ -781,9 +890,9 @@ export const reactHook: Record<string, any> = {
 		}
 
 		const stateIndex = renderTarget.state.length
-		const matching: any[] = []
+		const matching: StateHijack[] = []
 
-		const run = (list: any, canResolve?: any) => {
+		const run = (list: StateHijack[], canResolve?: boolean) => {
 			for (const filter of list) {
 				if (!filter.resolved && filter.filter(args[0], stateIndex)) {
 					if (canResolve) {
@@ -805,13 +914,15 @@ export const reactHook: Record<string, any> = {
 
 		run(this.globalHijackState)
 
-		const result = target.apply(thisArg, args)
+		const result = target.apply(thisArg, args) as [unknown, PageFn]
 
 		for (const filter of matching) {
-			if (filter.transform) {
+			const transform = filter.transform
+
+			if (transform) {
 				result[1] = new Proxy(result[1], {
-					apply(target: any, thisArg: any, args: any[]) {
-						args[0] = filter.transform(args[0], false)
+					apply(target, thisArg, args: unknown[]) {
+						args[0] = transform(args[0], false)
 						return target.apply(thisArg, args)
 					},
 				})
@@ -823,28 +934,26 @@ export const reactHook: Record<string, any> = {
 		return result
 	},
 
-	onReact(_react: any) {
-		this.React = _react
+	onReact(_react: unknown) {
+		const react = _react as ReactLike & ReactInternals
+		this.React = react
 
-		hijackFunction(this.React, "createElement", this.onCreateElement.bind(this))
-		hijackFunction(this.React, "useState", this.onUseState.bind(this))
+		hijackFunction(react, "createElement", this.onCreateElement.bind(this))
+		hijackFunction(react, "useState", this.onUseState.bind(this))
 
 		for (const fn of this.readyCallbacks.splice(0)) {
 			try {
-				fn(this.React)
+				fn(react)
 			} catch (ex) {
 				console.error(ex)
 			}
 		}
 
 		// Hooks dispatcher: React 18 (old pages) ReactCurrentDispatcher.current, React 19 (Next.js) H.
-		const internals19 = this.React.__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE
+		const internals19 = react.__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE
 		const [dispatcher, dispatcherKey] = internals19
 			? [internals19, "H"]
-			: [
-					this.React.__SECRET_INTERNALS_DO_NOT_USE_OR_YOU_WILL_BE_FIRED.ReactCurrentDispatcher,
-					"current",
-				]
+			: [react.__SECRET_INTERNALS_DO_NOT_USE_OR_YOU_WILL_BE_FIRED.ReactCurrentDispatcher, "current"]
 		let current = dispatcher[dispatcherKey]
 
 		Object.defineProperty(Object.prototype, "lanes", {
@@ -852,7 +961,7 @@ export const reactHook: Record<string, any> = {
 			get() {
 				return undefined
 			},
-			set(value) {
+			set(this: Record<string, unknown>, value) {
 				Object.defineProperty(this, "lanes", {
 					enumerable: true,
 					configurable: true,
@@ -863,10 +972,10 @@ export const reactHook: Record<string, any> = {
 				if ("tag" in this && "pendingProps" in this) {
 					const fiber = this
 
-					if (!fiber.btrAttached) {
-						fiber.btrAttached = true
+					if (!fiber["btrAttached"]) {
+						fiber["btrAttached"] = true
 
-						let type = fiber.type
+						let type = fiber["type"]
 						try {
 							reactHook.applyProxy(fiber)
 						} catch (ex) {
@@ -899,9 +1008,10 @@ export const reactHook: Record<string, any> = {
 			},
 			set(value) {
 				current = value
+				const hooks = fields(current)
 
 				// ReactFiberHooks.js sets ContextOnlyDispatcher when not rendering.
-				if (current && current.useCallback !== current.useEffect) {
+				if (hooks && hooks["useCallback"] !== hooks["useEffect"]) {
 					reactHook.renderTarget = {
 						state: [],
 					}
@@ -912,11 +1022,11 @@ export const reactHook: Record<string, any> = {
 		})
 	},
 
-	createElement(...args: any[]) {
-		return this.React.createElement(...args)
+	createElement(...args: Parameters<ReactLike["createElement"]>) {
+		return this.react.createElement(...args)
 	},
 
-	onJSX(jsx: any) {
+	onJSX(jsx: object) {
 		hijackFunction(jsx, "jsxs", this.onCreateElement.bind(this))
 		hijackFunction(jsx, "jsx", this.onCreateElement.bind(this))
 	},
@@ -927,24 +1037,26 @@ export const reactHook: Record<string, any> = {
 		let foundJSX = false
 		const wrapped = new WeakSet<object>()
 
-		const check = (exports: any) => {
-			if (!exports || typeof exports !== "object") {
+		const check = (value: unknown) => {
+			const exports = fields(value)
+
+			if (!exports) {
 				return
 			}
 
 			if (
 				!foundReact &&
-				typeof exports.createElement === "function" &&
-				typeof exports.useContext === "function" &&
-				typeof exports.version === "string"
+				typeof exports["createElement"] === "function" &&
+				typeof exports["useContext"] === "function" &&
+				typeof exports["version"] === "string"
 			) {
 				foundReact = true
 				this.hydrates = true
 				this.onReact(exports)
 			} else if (
 				!foundJSX &&
-				typeof exports.jsx === "function" &&
-				typeof exports.jsxs === "function" &&
+				typeof exports["jsx"] === "function" &&
+				typeof exports["jsxs"] === "function" &&
 				"Fragment" in exports
 			) {
 				foundJSX = true
@@ -960,16 +1072,16 @@ export const reactHook: Record<string, any> = {
 			wrapped.add(chunk)
 
 			for (let i = 1; i < chunk.length; i++) {
-				const factory = chunk[i]
+				const factory: unknown = chunk[i]
 
 				if (typeof factory === "function") {
-					chunk[i] = function (this: unknown, ...args: any[]) {
-						const result = factory.apply(this, args)
+					chunk[i] = function (this: unknown, ...args: unknown[]) {
+						const result: unknown = factory.apply(this, args)
 
 						if (!foundReact || !foundJSX) {
 							try {
 								// (context, module, exports): CommonJS modules like React fill module.exports.
-								check(args[1]?.exports)
+								check(fields(args[1])?.["exports"])
 							} catch (ex) {
 								console.error(ex)
 							}
@@ -981,19 +1093,21 @@ export const reactHook: Record<string, any> = {
 			}
 		}
 
-		const wrapPush = (target: any) => {
-			if (!target || typeof target.push !== "function" || wrapped.has(target)) {
+		const wrapPush = (value: unknown) => {
+			const target = fields(value)
+
+			if (!target || typeof target["push"] !== "function" || wrapped.has(target)) {
 				return
 			}
 
 			wrapped.add(target)
 
-			if (Array.isArray(target)) {
-				target.forEach(wrapChunk)
+			if (Array.isArray(value)) {
+				value.forEach(wrapChunk)
 			}
 
-			const push = target.push
-			target.push = function (this: unknown, ...chunks: unknown[]) {
+			const push = target["push"] as PageFn
+			target["push"] = function (this: unknown, ...chunks: unknown[]) {
 				if (!foundReact || !foundJSX) {
 					chunks.forEach(wrapChunk)
 				}
@@ -1002,14 +1116,14 @@ export const reactHook: Record<string, any> = {
 			}
 		}
 
-		let current = (globalThis as any).TURBOPACK
+		let current = globalThis.TURBOPACK
 		wrapPush(current)
 
 		Object.defineProperty(globalThis, "TURBOPACK", {
 			configurable: true,
 			enumerable: true,
 			get: () => current,
-			set: (value) => {
+			set: (value: unknown) => {
 				current = value
 				wrapPush(value)
 			},
@@ -1018,7 +1132,7 @@ export const reactHook: Record<string, any> = {
 
 	init() {
 		onSet(window, "React", this.onReact.bind(this))
-		onSet(window, "ReactJSX", this.onJSX.bind(this))
+		onSet<object>(window, "ReactJSX", this.onJSX.bind(this))
 		this.hookTurbopack()
 	},
 }

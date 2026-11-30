@@ -68,11 +68,11 @@ const readThumbnail = (json: unknown): Thumbnail | null => {
 		return null
 	}
 
-	const targetId = num(json.targetId)
+	const targetId = num(json["targetId"])
 
 	return targetId === null
 		? null
-		: { targetId, state: str(json.state) ?? "", imageUrl: str(json.imageUrl) || null }
+		: { targetId, state: str(json["state"]) ?? "", imageUrl: str(json["imageUrl"]) || null }
 }
 
 export const thumbnails = {
@@ -105,7 +105,7 @@ export const thumbnails = {
 		parse: (json) =>
 			listOf(json, "data", (item) => {
 				const thumb = readThumbnail(item)
-				const requestId = isRecord(item) ? str(item.requestId) : null
+				const requestId = isRecord(item) ? str(item["requestId"]) : null
 				return thumb && requestId !== null ? { ...thumb, requestId } : null
 			}),
 	}),
@@ -120,6 +120,6 @@ export const thumbnails = {
 			defaults: true,
 			format: "Png",
 		}),
-		parse: (json) => (isRecord(json) && Array.isArray(json.data) ? json : null),
+		parse: (json) => (isRecord(json) && Array.isArray(json["data"]) ? json : null),
 	}),
 }

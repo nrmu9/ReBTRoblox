@@ -1,6 +1,7 @@
 import { delay } from "@/util"
 import { contentScript } from "@/platform/messaging"
 import { api, isApiError } from "@/api"
+import { isRecord, num, str } from "@/api/check"
 import { asRobloxClient, clearClientAgent } from "@/platform/netRules"
 import type { JoinLookup, ServerAddress } from "@/platform/messages"
 import { joinAddress, parseJoinInfo } from "@/features/servers/format"
@@ -11,7 +12,7 @@ import { locateAddress } from "@/features/servers/locations"
 /** One request, and one more only if Roblox asked us to slow down. */
 const askJoinService = async (ask: () => Promise<unknown>): Promise<ServerAddress> => {
 	// A refused lookup still says why, in the same shape as an answer.
-	const answer = async (): Promise<{ status: number; json: any }> => {
+	const answer = async (): Promise<{ status: number; json: unknown }> => {
 		try {
 			return { status: 200, json: await ask() }
 		} catch (err) {
@@ -22,7 +23,7 @@ const askJoinService = async (ask: () => Promise<unknown>): Promise<ServerAddres
 		}
 	}
 
-	let json: any
+	let json: unknown
 
 	// Without an answer the page would wait on this server for good.
 	try {
@@ -40,8 +41,9 @@ const askJoinService = async (ask: () => Promise<unknown>): Promise<ServerAddres
 		return { success: false, status: null }
 	}
 
-	const address = joinAddress(json?.joinScript)
-	const info = parseJoinInfo(json?.joinScript)
+	const answered = isRecord(json) ? json : {}
+	const address = joinAddress(answered["joinScript"])
+	const info = parseJoinInfo(answered["joinScript"])
 
 	if (address) {
 		const location = locateAddress(address)
@@ -50,8 +52,8 @@ const askJoinService = async (ask: () => Promise<unknown>): Promise<ServerAddres
 
 	return {
 		success: false,
-		status: typeof json?.status === "number" ? json.status : null,
-		message: typeof json?.message === "string" ? json.message : null,
+		status: num(answered["status"]),
+		message: str(answered["message"]),
 	}
 }
 

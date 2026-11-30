@@ -1,8 +1,8 @@
-import type { SettingsModalState } from "@/features/settingsPanel/state"
+import type { OpenSettingsModal } from "@/features/settingsPanel/state"
 import { on } from "@/dom/events"
 import { req, findAll } from "@/dom/query"
 
-export const setupSearch = (modal: SettingsModalState) => {
+export const setupSearch = (modal: OpenSettingsModal) => {
 	const input = req(modal.settingsDiv, ".btr-settings-search input") as HTMLInputElement
 	const empty = req(modal.settingsDiv, ".btr-settings-empty")
 	const main = req(modal.settingsDiv, ".btr-settings")
@@ -12,8 +12,8 @@ export const setupSearch = (modal: SettingsModalState) => {
 	const run = () => {
 		clear.hidden = !input.value
 		const words = input.value.toLowerCase().split(/\s+/).filter(Boolean)
-		modal.searching = words.length > 0
-		main.classList.toggle("btr-settings-searching", modal.searching)
+		modal["searching"] = words.length > 0
+		main.classList.toggle("btr-settings-searching", modal["searching"])
 
 		let any = false
 
@@ -22,8 +22,8 @@ export const setupSearch = (modal: SettingsModalState) => {
 
 			for (const row of findAll<HTMLElement>(page, ".btr-setting-row")) {
 				const text =
-					`${row.textContent} ${row.dataset.search ?? ""} ${row.dataset.path ?? ""} ${page.dataset.label}`.toLowerCase()
-				const hit = !modal.searching || words.every((word) => text.includes(word))
+					`${row.textContent} ${row.dataset["search"] ?? ""} ${row.dataset["path"] ?? ""} ${page.dataset["label"]}`.toLowerCase()
+				const hit = !modal["searching"] || words.every((word) => text.includes(word))
 
 				row.classList.toggle("btr-setting-filtered", !hit)
 				pageHits += hit ? 1 : 0
@@ -32,18 +32,18 @@ export const setupSearch = (modal: SettingsModalState) => {
 			for (const card of findAll<HTMLElement>(page, ".btr-setting-card")) {
 				card.classList.toggle(
 					"btr-setting-filtered",
-					modal.searching && !card.querySelector(".btr-setting-row:not(.btr-setting-filtered)"),
+					modal["searching"] && !card.querySelector(".btr-setting-row:not(.btr-setting-filtered)"),
 				)
 			}
 
-			page.classList.toggle("btr-page-hit", modal.searching && pageHits > 0)
+			page.classList.toggle("btr-page-hit", modal["searching"] && pageHits > 0)
 			any ||= pageHits > 0
 		}
 
-		empty.hidden = !modal.searching || any
-		req(modal.settingsDiv, ".btr-settings-title").textContent = modal.searching
+		empty.hidden = !modal["searching"] || any
+		req(modal.settingsDiv, ".btr-settings-title").textContent = modal["searching"]
 			? "Search"
-			: (modal.contentDivs[modal.currentContent]?.dataset.label ?? "")
+			: ((modal.currentContent && modal.contentDivs[modal.currentContent]?.dataset["label"]) ?? "")
 	}
 
 	on(input, "input", run)
@@ -55,7 +55,7 @@ export const setupSearch = (modal: SettingsModalState) => {
 		input.focus()
 	})
 
-	modal.clearSearch = () => {
+	modal["clearSearch"] = () => {
 		if (input.value) {
 			input.value = ""
 			run()

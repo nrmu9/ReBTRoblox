@@ -19,11 +19,18 @@ const EXTENSIONS = { firefox: "xpi", chrome: "zip" }
 const DOS_DATE = 0x21
 const DOS_TIME = 0
 
-const build = (target, out) =>
+// Never inside artifacts/, which the release uploads: the maps decode users' stacks (dev/decodeStack.js).
+const mapsDir = (version, target) => `sourcemaps/${version}/${target}`
+
+const build = (target, out, maps) =>
 	new Promise((resolve, reject) => {
-		const child = fork(path.join(__dirname, "build.js"), [`--target=${target}`, `--out=${out}`], {
-			stdio: "inherit",
-		})
+		const child = fork(
+			path.join(__dirname, "build.js"),
+			[`--target=${target}`, `--out=${out}`, `--maps=${maps}`],
+			{
+				stdio: "inherit",
+			},
+		)
 
 		child.on("exit", (code) => {
 			if (code) {
@@ -139,7 +146,7 @@ const run = async () => {
 	const written = []
 
 	for (const target of targets) {
-		await build(target, STAGE)
+		await build(target, STAGE, mapsDir(version, target))
 
 		const name = `${pkgName}-${version}-${target}.${EXTENSIONS[target]}`
 		const archive = zip(collect(path.join(ROOT, STAGE)))

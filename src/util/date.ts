@@ -23,10 +23,8 @@ const Fixed = (num: number, len: number): string => {
 
 let DTF: Intl.DateTimeFormat | undefined
 
-export const dateFormat = (date: any, format: string): string => {
-	if (typeof date === "string") {
-		date = new Date(date)
-	}
+export const dateFormat = (input: Date | string, format: string): string => {
+	const date = typeof input === "string" ? new Date(input) : input
 
 	return format.replace(/a|A|Z|T|S(SS)?|ss?|mm?|HH?|hh?|D{1,4}|M{1,4}|YY(YY)?|'([^']|'')*'/g, (str) => {
 		switch (str[0]) {
@@ -46,19 +44,19 @@ export const dateFormat = (date: any, format: string): string => {
 				if (!DTF) {
 					DTF = new Intl.DateTimeFormat("en-us", { timeZoneName: "short" })
 				}
-				return DTF.format(date).split(" ")[1]
+				return String(DTF.format(date).split(" ")[1])
 			case "Y":
 				return ("" + date.getFullYear()).slice(-str.length)
 			case "M":
 				return str.length > 2
-					? Months[date.getMonth()].slice(0, str.length > 3 ? 9 : 3)
+					? (Months[date.getMonth()] ?? "").slice(0, str.length > 3 ? 9 : 3)
 					: Fixed(date.getMonth() + 1, str.length)
 			case "D":
 				return str.length > 2
-					? Days[date.getDay()].slice(0, str.length > 3 ? 9 : 3)
+					? (Days[date.getDay()] ?? "").slice(0, str.length > 3 ? 9 : 3)
 					: str.length === 2
 						? Fixed(date.getDate(), 2)
-						: date.getDate()
+						: String(date.getDate())
 			case "H":
 				return Fixed(date.getHours(), str.length)
 			case "h":
@@ -75,22 +73,17 @@ export const dateFormat = (date: any, format: string): string => {
 	})
 }
 
-export const dateSince = (date: any, relativeTo?: any, short = false): string => {
-	if (relativeTo instanceof Date) {
-		relativeTo = relativeTo.getTime()
-	} else if (typeof relativeTo === "string") {
-		relativeTo = new Date(relativeTo).getTime()
-	} else if (!relativeTo) {
-		relativeTo = Date.now()
-	}
+type DateLike = Date | string | number
 
-	if (date instanceof Date) {
-		date = date.getTime()
-	} else if (typeof date === "string") {
-		date = new Date(date).getTime()
-	}
+const timeOf = (date: DateLike): number =>
+	date instanceof Date ? date.getTime() : typeof date === "string" ? new Date(date).getTime() : date
 
-	const since = (relativeTo - date) / 1000
+export const dateSince = (date: DateLike, relativeTo?: DateLike, short = false): string => {
+	const now =
+		relativeTo instanceof Date || typeof relativeTo === "string" || relativeTo
+			? timeOf(relativeTo)
+			: Date.now()
+	const since = (now - timeOf(date)) / 1000
 
 	if (Math.floor(since) <= 0) {
 		return "Just now"

@@ -1,87 +1,125 @@
 import { onSet, hijackFunction } from "@/pageWorld/hooks"
 import { contentScript } from "@/pageWorld/messaging"
 import { healthKey, healthHit, health } from "@/pageWorld/health"
+import type { PageFn } from "@/pageWorld/types"
 
-export const angularHook: Record<string, any> = {
-	templateListeners: {},
-	cachedTemplates: {},
-	templateCaches: [],
+/** Runs instead of a controller, service or directive factory; argsMap has its injected args by name. */
+export type AngularHook = (
+	target: PageFn,
+	thisArg: unknown,
+	args: unknown[],
+	argsMap: Record<string, unknown>,
+) => unknown
 
-	moduleListeners: [],
-	loadedModules: {},
+/** Constants and components are handed over as their value instead. */
+export type AngularValueHook = (value: unknown) => void
 
-	applyEntry(module: any, entry: any, callback: (...args: any[]) => any) {
+export type ModuleHook = AngularHook | AngularValueHook
+
+interface TemplateCache {
+	get(key: string): unknown
+	put(key: string, html: unknown): unknown
+}
+
+interface ModuleListeners {
+	entries: Record<string, ModuleHook[]>
+	configs: AngularHook[]
+}
+
+/** Calls callback(target, thisArg, args, argsMap) in place of holder[key], naming args by injects. */
+const hijackInjected = (
+	holder: object,
+	key: PropertyKey,
+	injects: ArrayLike<unknown>,
+	callback: AngularHook,
+) => {
+	if (typeof (holder as Record<PropertyKey, unknown>)[key] !== "function") {
+		return
+	}
+
+	hijackFunction(holder, key, (target, thisArg, args) => {
+		const argsMap: Record<string, unknown> = {}
+
+		for (const [i, arg] of Object.entries(args)) {
+			argsMap[String(injects[Number(i)])] = arg
+		}
+
+		return callback(target, thisArg, args, argsMap)
+	})
+}
+
+export const angularHook = {
+	templateListeners: {} as Record<string, boolean>,
+	cachedTemplates: {} as Record<string, string>,
+	templateCaches: [] as TemplateCache[],
+
+	moduleListeners: {} as Record<string, ModuleListeners>,
+	loadedModules: {} as Record<string, AngularModule>,
+
+	listenersOf(moduleName: string): ModuleListeners {
+		return (this.moduleListeners[moduleName] ??= { entries: {}, configs: [] })
+	},
+
+	applyEntry(entry: AngularModule["_invokeQueue"][number], callback: ModuleHook) {
 		const [, type, data] = entry
 
 		if (type === "constant" || type === "component") {
 			try {
-				callback(data[1])
+				;(callback as AngularValueHook)(data[1])
 			} catch (ex) {
 				console.error(ex)
 			}
 			return
 		}
 
-		const hijack = (a: any, b: any, injects: any) => {
-			const fn = a[b]
+		const hook = callback as AngularHook
+		const factory = data[1]
 
-			if (typeof fn === "function") {
-				hijackFunction(a, b, (target: any, thisArg: any, args: any[]) => {
-					const argsMap: Record<string, any> = {}
-
-					for (const [i, arg] of Object.entries(args) as [string, any][]) {
-						argsMap[injects[i]] = arg
-					}
-
-					return callback(target, thisArg, args, argsMap)
-				})
-			}
-		}
-
-		if (typeof data[1] === "function") {
-			hijack(data, 1, data[1].$inject)
+		if (typeof factory === "function") {
+			// Annotated by name: fn.$inject = ["$scope", ...].
+			hijackInjected(data, 1, (factory as typeof factory & { $inject: string[] }).$inject, hook)
 		} else {
-			hijack(data, data.length - 1, data)
+			hijackInjected(data, data.length - 1, data, hook)
 		}
 	},
 
-	applyConfig(module: any, config: any, callback: (...args: any[]) => any) {
+	applyConfig(config: AngularModule["_configBlocks"][number], callback: AngularHook) {
 		const injects = config[2][0]
 
 		if (typeof injects[injects.length - 1] !== "function") {
 			return
 		}
 
-		hijackFunction(injects, injects.length - 1, (target: any, thisArg: any, args: any[]) => {
-			const argsMap: Record<string, any> = {}
+		hijackFunction(injects, injects.length - 1, (target, thisArg, args) => {
+			const argsMap: Record<string, unknown> = {}
 
 			for (let i = 0; i < injects.length - 1; i++) {
-				argsMap[injects[i]] = args[i]
+				argsMap[String(injects[i])] = args[i]
 			}
 
 			return callback(target, thisArg, args, argsMap)
 		})
 	},
 
-	hijackModule(moduleName: string, objects: any) {
+	hijackModule(moduleName: string, objects: Record<string, ModuleHook>) {
 		if (health) {
-			const counted: Record<string, any> = {}
+			const counted: Record<string, ModuleHook> = {}
 
-			for (const [name, callback] of Object.entries(objects) as [string, any][]) {
+			for (const [name, callback] of Object.entries(objects)) {
 				const key = healthKey(`angular ${moduleName}.${name}`)
 
-				counted[name] = function (this: any, ...args: any[]) {
+				counted[name] = function (this: unknown, ...args: unknown[]) {
 					if (__DEV__) {
 						healthHit(key)
 					}
-					return callback.apply(this, args)
+					return (callback as PageFn).apply(this, args)
 				}
 			}
 
 			objects = counted
 		}
 
-		let module
+		let module: AngularModule | undefined
 
 		try {
 			module = angular.module(moduleName)
@@ -89,22 +127,22 @@ export const angularHook: Record<string, any> = {
 
 		if (module) {
 			for (const entry of module._invokeQueue) {
-				const callback = objects[entry[2][0]]
+				const callback = objects[String(entry[2][0])]
 				if (callback) {
-					this.applyEntry(module, entry, callback)
+					this.applyEntry(entry, callback)
 				}
 			}
 		}
 
-		for (const [name, callback] of Object.entries(objects) as [string, any][]) {
-			this.moduleListeners[moduleName] = this.moduleListeners[moduleName] ?? {}
-			this.moduleListeners[moduleName][name] = this.moduleListeners[moduleName][name] ?? []
-			this.moduleListeners[moduleName][name].push(callback)
+		const { entries } = this.listenersOf(moduleName)
+
+		for (const [name, callback] of Object.entries(objects)) {
+			;(entries[name] ??= []).push(callback)
 		}
 	},
 
-	hijackConfig(moduleName: string, callback: (...args: any[]) => any) {
-		let module
+	hijackConfig(moduleName: string, callback: AngularHook) {
+		let module: AngularModule | undefined
 
 		try {
 			module = angular.module(moduleName)
@@ -112,39 +150,45 @@ export const angularHook: Record<string, any> = {
 
 		if (module) {
 			for (const config of module._configBlocks) {
-				this.applyConfig(module, config, callback)
+				this.applyConfig(config, callback)
 			}
 		}
 
-		this.moduleListeners[moduleName] = this.moduleListeners[moduleName] ?? {}
-		this.moduleListeners[moduleName].__configs = this.moduleListeners[moduleName].__configs ?? []
-		this.moduleListeners[moduleName].__configs.push(callback)
+		this.listenersOf(moduleName).configs.push(callback)
 	},
 
-	initModule(module: any) {
+	initModule(module: AngularModule) {
 		if (this.loadedModules[module.name] === module) {
 			return
 		}
 		this.loadedModules[module.name] = module
 
-		if (module.name === "ng") {
-			hijackFunction(module._configBlocks[0][2][0], 1, (target: any, thisArg: any, args: any[]) => {
-				hijackFunction(args[0], "provider", (target: any, thisArg: any, args: any[]) => {
-					if (args[0] instanceof Object && "$templateCache" in args[0]) {
-						args[0].$templateCache = new Proxy(args[0].$templateCache, {
+		const ngConfig = module.name === "ng" ? module._configBlocks[0]?.[2][0] : undefined
+
+		if (ngConfig) {
+			hijackFunction(ngConfig, 1, (target, thisArg, args) => {
+				hijackFunction(args[0] as object, "provider", (target, thisArg, args) => {
+					const providers = args[0]
+
+					if (providers instanceof Object && "$templateCache" in providers) {
+						const registry = providers as {
+							$templateCache: new (...args: unknown[]) => { $get: unknown[] }
+						}
+
+						registry.$templateCache = new Proxy(registry.$templateCache, {
 							construct: (target, args) => {
 								const result = new target(...args)
 
-								hijackFunction(result.$get, 1, (target: any, thisArg: any, args: any[]) => {
-									const cache = target.apply(thisArg, args)
+								hijackFunction(result.$get, 1, (target, thisArg, args) => {
+									const cache = target.apply(thisArg, args) as TemplateCache
 									this.templateCaches.push(cache)
 
-									hijackFunction(cache, "put", (target: any, thisArg: any, args: any[]) => {
-										const key = args[0]
+									hijackFunction(cache, "put", (target, thisArg, args) => {
+										const key = String(args[0])
 
 										if (this.templateListeners[key]) {
 											delete this.templateListeners[key]
-											contentScript.send("initTemplate", key, args[1])
+											contentScript.send("initTemplate", key, args[1] as string)
 										}
 
 										if (this.cachedTemplates[key]) {
@@ -169,44 +213,49 @@ export const angularHook: Record<string, any> = {
 			})
 		}
 
-		const route = (queue: any, callback: (...args: any[]) => any) => {
+		const route = <T>(queue: T[], callback: (entry: T) => void) => {
 			for (const entry of queue) {
 				callback(entry)
 			}
 
-			const init = (target: any, thisArg: any, args: any[]) => {
+			hijackFunction(queue, "unshift", (target, thisArg, args) => {
 				for (const entry of args) {
-					callback(entry)
+					callback(entry as T)
 				}
 
 				return target.apply(thisArg, args)
-			}
+			})
 
-			hijackFunction(queue, "unshift", init)
-			hijackFunction(queue, "push", init)
+			hijackFunction(queue, "push", (target, thisArg, args) => {
+				for (const entry of args) {
+					callback(entry as T)
+				}
+
+				return target.apply(thisArg, args)
+			})
 		}
 
 		route(module._configBlocks, (config) => {
-			const listeners = this.moduleListeners[module.name]?.__configs
+			const listeners = this.moduleListeners[module.name]?.configs
 			if (!listeners) {
 				return
 			}
 
 			for (const callback of listeners) {
-				this.applyConfig(module, config, callback)
+				this.applyConfig(config, callback)
 			}
 		})
 
-		route(module._invokeQueue, (entry: any) => {
-			const name = entry[2][0]
+		route(module._invokeQueue, (entry) => {
+			const name = String(entry[2][0])
 
-			const listeners = this.moduleListeners[module.name]?.[name]
+			const listeners = this.moduleListeners[module.name]?.entries[name]
 			if (!listeners) {
 				return
 			}
 
 			for (const callback of listeners) {
-				this.applyEntry(module, entry, callback)
+				this.applyEntry(entry, callback)
 			}
 		})
 	},
@@ -227,7 +276,7 @@ export const angularHook: Record<string, any> = {
 				const html = cache.get(key)
 
 				if (html) {
-					contentScript.send("initTemplate", key, html)
+					contentScript.send("initTemplate", key, html as string)
 					return
 				}
 			}
@@ -235,17 +284,17 @@ export const angularHook: Record<string, any> = {
 			this.templateListeners[key] = true
 		})
 
-		onSet(window, "angular", (angular: any) => {
+		onSet<AngularGlobal>(window, "angular", (angular) => {
 			onSet(angular, "module", () => {
 				let didInitNg = false
 
-				hijackFunction(angular, "module", (target: any, thisArg: any, args: any[]) => {
+				hijackFunction(angular, "module", (target, thisArg, args) => {
 					if (!didInitNg) {
 						didInitNg = true
-						this.initModule(target.call(angular, "ng"))
+						this.initModule(target.call(angular, "ng") as AngularModule)
 					}
 
-					const module = target.apply(thisArg, args)
+					const module = target.apply(thisArg, args) as AngularModule
 					this.initModule(module)
 					return module
 				})

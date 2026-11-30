@@ -45,9 +45,9 @@ export const parseRecentGames = (list: unknown): RecentGame[] | null => {
 				universeId,
 				rootPlaceId,
 				name: name.slice(0, 200),
-				playerCount: count((game as Record<string, unknown>).playerCount),
-				totalUpVotes: count((game as Record<string, unknown>).totalUpVotes),
-				totalDownVotes: count((game as Record<string, unknown>).totalDownVotes),
+				playerCount: count((game as Record<string, unknown>)["playerCount"]),
+				totalUpVotes: count((game as Record<string, unknown>)["totalUpVotes"]),
+				totalDownVotes: count((game as Record<string, unknown>)["totalDownVotes"]),
 			})
 		}
 	}

@@ -1,9 +1,10 @@
 import { loggedInUserPromise } from "@/runtime/user"
 import { AssetType } from "@/engine/Constants"
 import { RobloxApi } from "@/api/RobloxApi"
+import { isRecord } from "@/api/check"
 
-const canDownloadAssetCache: Record<string, any> = {}
-export const canDownloadAsset = (assetId: number, assetTypeId: number) =>
+const canDownloadAssetCache: Record<string, Promise<boolean>> = {}
+export const canDownloadAsset = (assetId: number, assetTypeId: number | null) =>
 	(canDownloadAssetCache[assetId] =
 		canDownloadAssetCache[assetId] ||
 		(async () => {
@@ -22,7 +23,7 @@ export const canDownloadAsset = (assetId: number, assetTypeId: number) =>
 					browserAssetRequest: true,
 				})
 
-				if (!json?.locations) {
+				if (!isRecord(json) || !json["locations"]) {
 					return false
 				}
 			}

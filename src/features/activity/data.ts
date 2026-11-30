@@ -1,7 +1,9 @@
+import { isRecord, str } from "@/api/check"
 import { idsAt } from "@/features/activity/lists"
 import { backgroundScript } from "@/platform/messaging"
 import { SETTINGS } from "@/platform/settings"
 import type { ActivityEvent } from "@/features/activity/store"
+import { must } from "@/util"
 
 // Page side of the activity database, which only the background opens.
 
@@ -52,7 +54,7 @@ export const exportBackup = async (withSettings: boolean): Promise<Blob> => {
 				break
 			}
 
-			after = page.at(-1)!.id
+			after = must(page.at(-1), "page").id
 		}
 
 		parts.push("]")
@@ -72,7 +74,7 @@ export interface Backup {
 	presence: unknown[]
 	events: unknown[]
 	lists: Partial<Record<keyof typeof LISTS, number[]>>
-	settings: Record<string, Record<string, unknown>> | null
+	settings: Record<string, unknown> | null
 	exportedAt: string | null
 	from: number | null
 	to: number | null
@@ -80,7 +82,7 @@ export interface Backup {
 }
 
 export const readBackup = async (file: File): Promise<Backup> => {
-	let json: any
+	let json: unknown
 
 	try {
 		json = JSON.parse(await file.text())
@@ -88,43 +90,46 @@ export const readBackup = async (file: File): Promise<Backup> => {
 		throw new Error("That file isn't JSON")
 	}
 
-	if (!json || !Array.isArray(json.presence) || !Array.isArray(json.events)) {
+	const presence = isRecord(json) ? json["presence"] : null
+	const events = isRecord(json) ? json["events"] : null
+
+	if (!isRecord(json) || !Array.isArray(presence) || !Array.isArray(events)) {
 		throw new Error("That file isn't a ReBTRoblox export")
 	}
 
 	const times: number[] = []
 	const people = new Set<number>()
 
-	for (const record of [...json.presence, ...json.events]) {
-		const at = record?.from ?? record?.at
+	for (const record of [...presence, ...events]) {
+		const item = isRecord(record) ? record : {}
+		const at = item["from"] ?? item["at"]
+		const userId = item["userId"]
 		if (typeof at === "number") {
 			times.push(at)
 		}
-		if (Number.isSafeInteger(record?.userId) && record.userId > 0) {
-			people.add(record.userId)
+		if (typeof userId === "number" && Number.isSafeInteger(userId) && userId > 0) {
+			people.add(userId)
 		}
 	}
 
 	const lists: Backup["lists"] = {}
+	const savedLists = isRecord(json["lists"]) ? json["lists"] : {}
 
 	for (const key of Object.keys(LISTS) as Array<keyof typeof LISTS>) {
-		const list = json.lists?.[key]
+		const list = savedLists[key]
 		if (Array.isArray(list)) {
-			lists[key] = list.filter((id: unknown) => Number.isSafeInteger(id))
+			lists[key] = list.filter((id): id is number => Number.isSafeInteger(id))
 		}
 	}
 
-	const settings =
-		json.settings && typeof json.settings === "object" && !Array.isArray(json.settings)
-			? json.settings
-			: null
+	const settings = isRecord(json["settings"]) ? json["settings"] : null
 
 	return {
-		presence: json.presence,
-		events: json.events,
+		presence,
+		events,
 		lists,
 		settings,
-		exportedAt: typeof json.exportedAt === "string" ? json.exportedAt : null,
+		exportedAt: str(json["exportedAt"]),
 		from: times.length ? times.reduce((a, b) => Math.min(a, b)) : null,
 		to: times.length ? times.reduce((a, b) => Math.max(a, b)) : null,
 		people: people.size,
@@ -134,13 +139,13 @@ export const readBackup = async (file: File): Promise<Backup> => {
 const IMPORT_PAGE = 2000
 
 /** Skips the watched and tracked lists, which are merged instead so none are lost. */
-const restoreSettings = (settings: Record<string, Record<string, unknown>>) => {
+const restoreSettings = (settings: Record<string, unknown>) => {
 	const lists = new Set<string>(Object.values(LISTS))
 	let changed = 0
 	let ignored = 0
 
 	for (const [group, values] of Object.entries(settings)) {
-		for (const [name, value] of Object.entries(values ?? {})) {
+		for (const [name, value] of Object.entries(isRecord(values) ? values : {})) {
 			const path = `${group}.${name}`
 
 			if (lists.has(path)) {

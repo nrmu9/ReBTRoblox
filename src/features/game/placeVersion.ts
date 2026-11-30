@@ -1,5 +1,5 @@
 import { defineFeature } from "@/runtime/define"
-import { isId } from "@/platform/pageInput"
+import { field, isId, listOf } from "@/api/check"
 import { routePlaceId } from "@/features/game/dom"
 import { watch } from "@/dom/watch"
 import { html } from "@/dom/html"
@@ -15,9 +15,12 @@ export const getPlaceVersions = async (placeIds: readonly number[]): Promise<Map
 	for (const batch of chunks([...new Set(placeIds)], VERSIONS_BATCH)) {
 		const answer = await RobloxApi.develop.getLatestVersions(batch)
 
-		for (const result of answer?.results ?? []) {
-			if (result?.status === "Success" && Number.isSafeInteger(result.versionNumber)) {
-				versions.set(result.assetId, result.versionNumber)
+		for (const result of listOf(answer, "results", (entry) => entry) ?? []) {
+			const version = field(result, "versionNumber")
+			const assetId = field(result, "assetId")
+
+			if (field(result, "status") === "Success" && Number.isSafeInteger(version) && isId(assetId)) {
+				versions.set(assetId, version as number)
 			}
 		}
 	}

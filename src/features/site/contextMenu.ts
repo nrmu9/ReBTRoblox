@@ -1,13 +1,58 @@
 import { onDomChanged, setImmediate } from "@/dom/util"
 import { IS_BACKGROUND_PAGE, IS_CHROME } from "@/platform/env"
 import { backgroundScript, contentScript } from "@/platform/messaging"
+import type { ContextMenuItems } from "@/platform/messages"
 import { SETTINGS } from "@/platform/settings"
 import { off, on } from "@/dom/events"
 
-export let ContextMenu: any
+type MenuContext = "link" | "page"
 
-if (IS_BACKGROUND_PAGE) {
-	ContextMenu = {
+/** One entry of the menu, as chrome.contextMenus.create takes it, plus when it shows. */
+interface MenuItem {
+	id: string
+	title: string
+	contexts: [MenuContext]
+	targetUrlPatterns?: string[]
+	documentUrlPatterns?: string[]
+	parentId?: string
+	disabledByDefault?: boolean
+	isParent?: boolean
+}
+
+/** What a page element adds to the menu, by item id: true to show it, or the value it copies. */
+export type MenuValues = Record<string, unknown>
+
+interface PageEntry {
+	type: MenuContext
+	element: Element
+	items: MenuValues
+	hoverState: boolean
+	alive: boolean
+	onHover: () => void
+	onHoverEnd: () => void
+	onContextMenu: (event: Event) => void
+	kill: () => void
+}
+
+const sameItem = (item: MenuItem, last: MenuItem) => {
+	const lastValues = new Map<string, unknown>(Object.entries(last))
+
+	return Object.entries(item).every(([key, value]) => {
+		const lastValue = lastValues.get(key)
+
+		return Array.isArray(value) && Array.isArray(lastValue) && value.length === lastValue.length
+			? value.every((entry, index) => lastValue[index] === entry)
+			: value === lastValue
+	})
+}
+
+const startBackgroundMenu = () => {
+	const menu = {
+		applying: false,
+		updating: false,
+		lastEnabledItems: null as MenuItem[] | null,
+		customContextMenuItems: null as ContextMenuItems | null,
+
 		items: [
 			{
 				id: "copyParent",
@@ -131,30 +176,33 @@ if (IS_BACKGROUND_PAGE) {
 				contexts: ["link"],
 				disabledByDefault: true,
 			},
-		],
+		] as MenuItem[],
 
-		onClick(info: any, tab: chrome.tabs.Tab) {
-			const copyToClipboard = async (text: string) => {
+		onClick(info: chrome.contextMenus.OnClickData, tab?: chrome.tabs.Tab) {
+			const copyToClipboard = (value: unknown) => {
+				const text = String(value)
+
 				if (navigator.clipboard?.writeText) {
-					navigator.clipboard.writeText(text)
-				} else {
-					chrome.scripting.executeScript({
-						target: { tabId: tab.id!, frameIds: [info.frameId] },
+					void navigator.clipboard.writeText(text)
+				} else if (tab?.id !== undefined) {
+					void chrome.scripting.executeScript({
+						target: { tabId: tab.id, frameIds: [info.frameId ?? 0] },
 						func: (text) => navigator.clipboard.writeText(text),
 						args: [text],
 					})
 				}
 			}
 
-			const linkUrl = info.linkUrl ?? info.pageUrl
+			const linkUrl = info.linkUrl ?? info.pageUrl ?? ""
 
-			let menuId = info.menuItemId
-			let data: any = null
+			let menuId = String(info.menuItemId)
+			let data: unknown = null
 
-			if (info.menuItemId.startsWith("custom!")) {
-				const [, _menuId, _data] = info.menuItemId.match(/^custom!([^!]+)!(.*)$/)
-				menuId = _menuId
-				data = JSON.parse(_data)
+			const custom = /^custom!([^!]+)!(.*)$/.exec(menuId)
+
+			if (menuId.startsWith("custom!") && custom) {
+				menuId = custom[1] ?? ""
+				data = JSON.parse(custom[2] ?? "")
 			}
 
 			switch (menuId.replace(/_page$/, "")) {
@@ -216,10 +264,8 @@ if (IS_BACKGROUND_PAGE) {
 				chrome.contextMenus.removeAll(() => {
 					this.applying = false
 
-					if (this._lastEnabledItems) {
-						for (const params of this._lastEnabledItems) {
-							chrome.contextMenus.create(params)
-						}
+					for (const params of this.lastEnabledItems ?? []) {
+						chrome.contextMenus.create(params)
 					}
 				})
 			}
@@ -236,28 +282,30 @@ if (IS_BACKGROUND_PAGE) {
 					this.updating = false
 
 					if (!SETTINGS.get("general.enableContextMenus")) {
-						delete this._lastEnabledItems
+						this.lastEnabledItems = null
 						this.apply()
 						return
 					}
 
-					const enabledItemsById: Record<string, any> = {}
-					const enabledItems: any[] = []
+					const enabledItemsById: Record<string, MenuItem> = {}
+					const enabledItems: MenuItem[] = []
+					const menuOf = new Map<MenuItem, MenuItem>()
 
-					for (const menu of this.items) {
-						const params = { ...menu, menu: menu }
+					for (const item of this.items) {
+						const params = { ...item }
+						menuOf.set(params, item)
 
 						delete params.disabledByDefault
 						delete params.isParent
 
-						let enabled = !menu.disabledByDefault
+						let enabled = !item.disabledByDefault
 
 						if (this.customContextMenuItems) {
-							const value = this.customContextMenuItems.items[menu.id]
+							const value = this.customContextMenuItems.items[item.id]
 
 							if (value !== null && value !== undefined && value !== false) {
-								if (!menu.isParent) {
-									params.id = `custom!${menu.id}!${JSON.stringify(value)}`
+								if (!item.isParent) {
+									params.id = `custom!${item.id}!${JSON.stringify(value)}`
 								}
 
 								delete params.documentUrlPatterns
@@ -268,7 +316,7 @@ if (IS_BACKGROUND_PAGE) {
 								enabled =
 									enabled &&
 									value !== false &&
-									!this.customContextMenuItems.types.includes(menu.contexts[0])
+									!this.customContextMenuItems.types.includes(item.contexts[0])
 							}
 						}
 
@@ -280,67 +328,48 @@ if (IS_BACKGROUND_PAGE) {
 						}
 
 						if (enabled) {
-							enabledItemsById[menu.id] = params
+							enabledItemsById[item.id] = params
 							enabledItems.push(params)
 						}
 					}
 
 					for (const params of enabledItems) {
+						const item = menuOf.get(params)
 						const suffix = params.contexts[0] === "page" ? "_page" : ""
 						const parent =
-							!params.menu.isParent && params.menu.id.startsWith("role")
+							!item?.isParent && item?.id.startsWith("role")
 								? enabledItemsById["roleParent" + suffix]
 								: enabledItemsById["copyParent" + suffix]
 
-						params.parentId = parent && parent !== params ? parent.id : null
-						delete params.menu
-					}
-
-					const lastEnabledItems = this._lastEnabledItems
-					let identical = lastEnabledItems && lastEnabledItems.length === enabledItems.length
-
-					if (identical) {
-						outer: for (let i = enabledItems.length; i--;) {
-							const item = enabledItems[i]
-							const lastItem = lastEnabledItems[i]
-
-							for (const [key, value] of Object.entries(item) as [string, any][]) {
-								const lastValue = lastItem[key]
-
-								if (
-									Array.isArray(value) &&
-									Array.isArray(lastValue) &&
-									value.length === lastValue.length
-								) {
-									for (const [index, value2] of Object.entries(value) as [string, any][]) {
-										if ((lastValue as Record<string, any>)[index] !== value2) {
-											identical = false
-											break outer
-										}
-									}
-								} else if (value !== lastValue) {
-									identical = false
-									break outer
-								}
-							}
+						// Left out rather than null for a top level item, which chrome reads the same.
+						if (parent && parent !== params) {
+							params.parentId = parent.id
 						}
 					}
+
+					const lastEnabledItems = this.lastEnabledItems
+					const identical =
+						!!lastEnabledItems &&
+						lastEnabledItems.length === enabledItems.length &&
+						enabledItems.every((item, i) => {
+							const last = lastEnabledItems[i]
+							return !!last && sameItem(item, last)
+						})
 
 					if (identical) {
 						return
 					}
 
-					this._lastEnabledItems = enabledItems
+					this.lastEnabledItems = enabledItems
 					this.apply()
 				})
 			}, 0)
 		},
 	}
 
-	for (const entry of ContextMenu.items) {
+	for (const entry of menu.items) {
 		if (entry.targetUrlPatterns) {
-			for (let i = entry.targetUrlPatterns.length; i--;) {
-				const pattern = entry.targetUrlPatterns[i]
+			for (const pattern of entry.targetUrlPatterns.toReversed()) {
 				const index = pattern.indexOf(".roblox.com/") + 11
 
 				if (index !== -1) {
@@ -350,48 +379,54 @@ if (IS_BACKGROUND_PAGE) {
 		}
 	}
 
-	for (let i = 0, len = ContextMenu.items.length; i < len; i++) {
-		const entry = ContextMenu.items[i]
-		const pageEntry = { ...entry }
+	for (const entry of menu.items.slice()) {
+		const pageEntry: MenuItem = { ...entry }
 
-		pageEntry.documentUrlPatterns = pageEntry.targetUrlPatterns
+		if (pageEntry.targetUrlPatterns) {
+			pageEntry.documentUrlPatterns = pageEntry.targetUrlPatterns
+		} else {
+			delete pageEntry.documentUrlPatterns
+		}
+
 		pageEntry.contexts = ["page"]
 		pageEntry.id = pageEntry.id + "_page"
 
 		delete pageEntry.targetUrlPatterns
-		ContextMenu.items.push(pageEntry)
+		menu.items.push(pageEntry)
 	}
 
-	chrome.contextMenus.onClicked.addListener((...args) => ContextMenu.onClick(...args))
-	SETTINGS.onChange("general.enableContextMenus", () => ContextMenu.update())
+	chrome.contextMenus.onClicked.addListener((info, tab) => menu.onClick(info, tab))
+	SETTINGS.onChange("general.enableContextMenus", () => menu.update())
 
 	if (IS_CHROME) {
-		chrome.runtime.onInstalled.addListener(() => ContextMenu.update())
-		chrome.runtime.onStartup.addListener(() => ContextMenu.update())
+		chrome.runtime.onInstalled.addListener(() => menu.update())
+		chrome.runtime.onStartup.addListener(() => menu.update())
 	} else {
-		ContextMenu.update()
+		menu.update()
 	}
 
 	contentScript.listenAll({
 		setCustomContextMenuItems(items) {
-			ContextMenu.customContextMenuItems = items
-			ContextMenu.update()
+			menu.customContextMenuItems = items
+			menu.update()
 		},
 	})
-} else {
-	ContextMenu = {
-		customContextMenus: new WeakMap(),
-		activeContextMenus: new Set(),
+}
+
+const createPageMenu = () => {
+	const menu = {
+		customContextMenus: new WeakMap<Element, PageEntry>(),
+		activeContextMenus: new Set<PageEntry>(),
 
 		needsUpdate: false,
 		hasFocus: false,
 
 		update() {
 			this.needsUpdate = false
-			let menuItems: any = null
+			let menuItems: ContextMenuItems | null = null
 
 			if (this.activeContextMenus.size > 0) {
-				const targets: Record<string, any> = {}
+				const targets: Partial<Record<MenuContext, PageEntry>> = {}
 
 				for (const entry of this.activeContextMenus) {
 					const lastEntry = targets[entry.type]
@@ -403,20 +438,19 @@ if (IS_BACKGROUND_PAGE) {
 					targets[entry.type] = entry
 				}
 
-				menuItems = {
-					types: [],
-					items: {},
-				}
+				const found: ContextMenuItems = { types: [], items: {} }
 
-				for (const entry of Object.values(targets) as any[]) {
-					menuItems.types.push(entry.type)
+				for (const entry of Object.values(targets)) {
+					found.types.push(entry.type)
 
 					const suffix = entry.type === "page" ? "_page" : ""
 
-					for (const [key, value] of Object.entries(entry.items) as [string, any][]) {
-						menuItems.items[key + suffix] = value
+					for (const [key, value] of Object.entries(entry.items)) {
+						found.items[key + suffix] = value
 					}
 				}
+
+				menuItems = found
 			}
 
 			backgroundScript.send("setCustomContextMenuItems", menuItems)
@@ -440,31 +474,25 @@ if (IS_BACKGROUND_PAGE) {
 			}
 		},
 
-		getCustomContextMenu(element: any) {
+		getCustomContextMenu(element: Element) {
 			return this.customContextMenus.get(element)
 		},
 
-		setCustomContextMenu(element: any, items: any) {
+		setCustomContextMenu(element: Element, items: MenuValues) {
 			const lastEntry = this.customContextMenus.get(element)
 			const type = element.nodeName === "A" ? "link" : "page"
 
 			if (lastEntry) {
-				const itemsArray = Array.from(Object.entries(items))
-				const lastItemsArray = Array.from(Object.entries(lastEntry.items))
+				const itemsArray = Object.entries(items)
+				const lastItemsArray = Object.entries(lastEntry.items)
 
-				let identical = lastEntry.type === type && itemsArray.length === lastItemsArray.length
-
-				if (identical) {
-					for (let i = itemsArray.length; i--;) {
-						const [lastKey, lastValue] = lastItemsArray[i]
-						const [key, value] = itemsArray[i]
-
-						if (lastKey !== key || lastValue !== value) {
-							identical = false
-							break
-						}
-					}
-				}
+				const identical =
+					lastEntry.type === type &&
+					itemsArray.length === lastItemsArray.length &&
+					itemsArray.every(([key, value], i) => {
+						const last = lastItemsArray[i]
+						return !!last && last[0] === key && last[1] === value
+					})
 
 				if (identical) {
 					return
@@ -473,7 +501,7 @@ if (IS_BACKGROUND_PAGE) {
 				lastEntry.kill()
 			}
 
-			const entry = {
+			const entry: PageEntry = {
 				type: type,
 				element: element,
 				items: items,
@@ -487,7 +515,7 @@ if (IS_BACKGROUND_PAGE) {
 					}
 					entry.hoverState = true
 
-					ContextMenu.onFocus()
+					menu.onFocus()
 					this.activeContextMenus.add(entry)
 
 					if (!this.needsUpdate) {
@@ -542,15 +570,15 @@ if (IS_BACKGROUND_PAGE) {
 		},
 
 		init() {
-			on(document.documentElement, "mouseenter", () => ContextMenu.onFocus())
-			on(document.documentElement, "mouseleave", () => ContextMenu.onFocusLost())
+			on(document.documentElement, "mouseenter", () => menu.onFocus())
+			on(document.documentElement, "mouseleave", () => menu.onFocusLost())
 
 			if (document.documentElement.matches(":hover")) {
-				ContextMenu.onFocus()
+				menu.onFocus()
 			}
 
 			onDomChanged(() => {
-				for (const entry of ContextMenu.activeContextMenus) {
+				for (const entry of menu.activeContextMenus) {
 					if (!document.documentElement.contains(entry.element)) {
 						entry.kill()
 					}
@@ -558,4 +586,13 @@ if (IS_BACKGROUND_PAGE) {
 			})
 		},
 	}
+
+	return menu
+}
+
+/** In a page, where its elements add to the menu; null in the background, which builds the menu. */
+export const ContextMenu = IS_BACKGROUND_PAGE ? null : createPageMenu()
+
+if (IS_BACKGROUND_PAGE) {
+	startBackgroundMenu()
 }

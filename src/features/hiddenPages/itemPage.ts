@@ -102,7 +102,7 @@ const buildPage = (
 		</div>
 	</div>`
 
-	page.dataset.itemId = String(item.id)
+	page.dataset["itemId"] = String(item.id)
 
 	const byline = req(page, ".btr-hidden-byline")
 

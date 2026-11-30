@@ -9,12 +9,15 @@ import { openTracked, type TrackedKind } from "@/features/activity/trackDialog"
 import { clearActivityBefore, exportActivity, formatBytes, getActivityUsage } from "@/features/activity/data"
 import { setupImport } from "@/features/settingsPanel/backup"
 import { confirmClick } from "@/features/settingsPanel/rows"
-import type { SettingsModalState } from "@/features/settingsPanel/state"
+import type { OpenSettingsModal } from "@/features/settingsPanel/state"
 import { globalSpeedControl, ownSpeedSelect } from "@/features/activity/speedControl"
 import type { Watchable } from "@/features/activity/schedule"
 import { on } from "@/dom/events"
 import { dateFormat } from "@/util/date"
 import { req } from "@/dom/query"
+import { must } from "@/util"
+import { robloxRequest } from "@/api/request"
+import { isRecord, listOf } from "@/api/check"
 
 /** The Activity page's own rows, wired up by setupStoredActivity. */
 export const activityRows = {
@@ -141,8 +144,8 @@ export const activityRows = {
 		</div>`,
 }
 
-export const setupStoredActivity = (modal: SettingsModalState) => {
-	const page: HTMLElement = modal.contentDivs.activity
+export const setupStoredActivity = (modal: OpenSettingsModal) => {
+	const page = must(modal.contentDivs["activity"], "activity page")
 	const row = req(page, ".btr-activity-usage-row")
 	const text = req(page, ".btr-activity-usage-text")
 	const meter = req(page, ".btr-activity-meter")
@@ -166,7 +169,7 @@ export const setupStoredActivity = (modal: SettingsModalState) => {
 
 		meter.hidden = !usage.limitBytes
 		req(meter, "span").style.width = `${Math.min(100, share * 100)}%`
-		row.dataset.level = share >= 1 ? "full" : share >= 0.8 ? "high" : ""
+		row.dataset["level"] = share >= 1 ? "full" : share >= 0.8 ? "high" : ""
 
 		warning.hidden = share < 0.8
 		warning.textContent =
@@ -188,7 +191,7 @@ export const setupStoredActivity = (modal: SettingsModalState) => {
 
 	const speedPicker = (list: keyof typeof pickers, kind: Watchable, id: number) => {
 		const picker = ownSpeedSelect(kind, id, pickers[list].signal)
-		modal.upgradeSelect?.(req(picker, "select"))
+		modal["upgradeSelect"]?.(req(picker, "select"))
 		return picker
 	}
 
@@ -271,11 +274,10 @@ export const setupStoredActivity = (modal: SettingsModalState) => {
 		const [gameData, groupData] = await Promise.all([
 			games.length ? gameCache.list(games) : null,
 			groups.length
-				? fetch(`https://groups.roblox.com/v2/groups?groupIds=${groups.join(",")}`, {
-						credentials: "include",
-					})
-						.then((res) => res.json())
-						.catch(() => null)
+				? robloxRequest({
+						url: `https://groups.roblox.com/v2/groups?groupIds=${groups.join(",")}`,
+						retries: 0,
+					}).catch(() => null)
 				: null,
 		])
 
@@ -285,8 +287,11 @@ export const setupStoredActivity = (modal: SettingsModalState) => {
 			names.set(`game:${game.id}`, { name: game.name, href: `/games/${game.rootPlaceId}` })
 		}
 
-		for (const group of groupData?.data ?? []) {
-			names.set(`group:${group.id}`, { name: group.name, href: `/communities/${group.id}` })
+		for (const group of listOf(groupData, "data", (json) => (isRecord(json) ? json : null)) ?? []) {
+			names.set(`group:${group["id"]}`, {
+				name: String(group["name"]),
+				href: `/communities/${group["id"]}`,
+			})
 		}
 
 		const row = (kind: TrackedKind, id: number) => {
@@ -317,7 +322,7 @@ export const setupStoredActivity = (modal: SettingsModalState) => {
 	SETTINGS.onChange("profile.trackedGames", () => void refreshTracked())
 	SETTINGS.onChange("profile.trackedGroups", () => void refreshTracked())
 
-	modal.refreshActivity = () => {
+	modal["refreshActivity"] = () => {
 		void refreshWatched()
 		void refreshTracked()
 		return refresh()

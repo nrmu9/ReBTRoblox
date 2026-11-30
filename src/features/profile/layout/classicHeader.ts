@@ -25,8 +25,7 @@ const foldHeaderButtons = (ctx: FeatureContext, userId: number) => {
 			)
 
 			// Backwards, as each goes in at the top, so they keep their order.
-			for (let index = buttons.length - 1; index >= 0; index--) {
-				const button = buttons[index]
+			for (const button of buttons.toReversed()) {
 				const item = template.cloneNode(true) as HTMLElement
 				item.classList.add("btr-folded-menu-item")
 				item.removeAttribute("data-radix-collection-item")

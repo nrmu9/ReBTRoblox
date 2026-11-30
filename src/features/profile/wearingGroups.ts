@@ -2,7 +2,8 @@ import { defineFeature } from "@/runtime/define"
 import { profileViewer } from "@/features/profile/viewer"
 import { observe, watch } from "@/dom/watch"
 import { html } from "@/dom/html"
-import { isId, isRecord } from "@/platform/pageInput"
+import { field, isId, isRecord } from "@/api/check"
+import { findAll } from "@/dom/query"
 import { getJson } from "@/util"
 import {
 	EMOTE_TYPE,
@@ -26,7 +27,7 @@ const MOST_LOOKUPS = 10
 const REBUILD_DEBOUNCE = 100
 
 const cardsIn = (carousel: Element): Card[] =>
-	[...carousel.querySelectorAll<HTMLElement>(".item-card")].flatMap((element) => {
+	findAll<HTMLElement>(carousel, ".item-card").flatMap((element) => {
 		const href = element.querySelector<HTMLAnchorElement>("a[href]")?.href ?? ""
 		const match = href.match(/\/(catalog|bundles)\/(\d+)/)
 		const id = Number(match?.[2])
@@ -41,15 +42,23 @@ const wornTypes = async (userId: number): Promise<Map<number, number>> => {
 	const json = await getJson(`https://avatar.roblox.com/v2/avatar/users/${userId}/avatar`)
 	const types = new Map<number, number>()
 
-	for (const asset of Array.isArray(json?.assets) ? json.assets : []) {
-		if (isRecord(asset) && isId(asset.id) && isRecord(asset.assetType) && isId(asset.assetType.id)) {
-			types.set(asset.id, asset.assetType.id)
+	const assets = field(json, "assets")
+	const emotes = field(json, "emotes")
+
+	for (const asset of Array.isArray(assets) ? assets : []) {
+		if (
+			isRecord(asset) &&
+			isId(asset["id"]) &&
+			isRecord(asset["assetType"]) &&
+			isId(asset["assetType"]["id"])
+		) {
+			types.set(asset["id"], asset["assetType"]["id"])
 		}
 	}
 
-	for (const emote of Array.isArray(json?.emotes) ? json.emotes : []) {
-		if (isRecord(emote) && isId(emote.assetId)) {
-			types.set(emote.assetId, EMOTE_TYPE)
+	for (const emote of Array.isArray(emotes) ? emotes : []) {
+		if (isRecord(emote) && isId(emote["assetId"])) {
+			types.set(emote["assetId"], EMOTE_TYPE)
 		}
 	}
 
@@ -58,7 +67,8 @@ const wornTypes = async (userId: number): Promise<Map<number, number>> => {
 
 const assetGroup = async (id: number): Promise<ItemGroup> => {
 	const json = await getJson(`https://economy.roblox.com/v2/assets/${id}/details`)
-	return isId(json?.AssetTypeId) ? groupOfType(json.AssetTypeId) : "other"
+	const type = field(json, "AssetTypeId")
+	return isId(type) ? groupOfType(type) : "other"
 }
 
 const bundleGroups = async (ids: number[]): Promise<Map<number, ItemGroup>> => {
@@ -73,8 +83,8 @@ const bundleGroups = async (ids: number[]): Promise<Map<number, ItemGroup>> => {
 	)
 
 	for (const bundle of Array.isArray(json) ? json : []) {
-		if (isRecord(bundle) && isId(bundle.id) && typeof bundle.bundleType === "string") {
-			groups.set(bundle.id, groupOfBundle(bundle.bundleType))
+		if (isRecord(bundle) && isId(bundle["id"]) && typeof bundle["bundleType"] === "string") {
+			groups.set(bundle["id"], groupOfBundle(bundle["bundleType"]))
 		}
 	}
 
