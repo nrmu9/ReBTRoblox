@@ -14,10 +14,6 @@ export const loggedInUserPromise = deferredPromise<number>()
 // The new shell takes this long at most to show the link to your own profile.
 const SHELL_LINK_WAIT = 10e3
 
-export const setLoggedInUser = (userId: number): void => {
-	loggedInUser = userId
-}
-
 const settle = (userId: number): void => {
 	loggedInUser = userId
 	loggedInUserPromise.$resolve(userId)

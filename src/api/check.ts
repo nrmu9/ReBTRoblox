@@ -36,13 +36,6 @@ export const num = (value: unknown): number | null =>
 
 export const bool = (value: unknown): boolean | null => (typeof value === "boolean" ? value : null)
 
-/** Keeps the record as Roblox sent it, once it has the fields the code needs. */
-export const recordWith = <K extends string>(
-	json: unknown,
-	...keys: K[]
-): (Record<K, unknown> & Record<string, unknown>) | null =>
-	isRecord(json) && keys.every((key) => key in json) ? (json as Record<K, unknown>) : null
-
 /** A count answer: `{ count: n }`. */
 export const readCount = (json: unknown): number | null =>
 	isRecord(json) && Number.isSafeInteger(json["count"]) ? (json["count"] as number) : null

@@ -253,7 +253,6 @@ body.btr-minimize-chat .react-chat-root.btr-chat-collapsed > section > div:first
 			background: rgba(0, 0, 0, 0.1);
 		}
 
-		.btr-feedcreator,
 		.btr-feeddate {
 			opacity: 0.85;
 			font-size: 10px;
@@ -2766,7 +2765,7 @@ a:hover .btr-qp,
 	}
 }
 
-/* Outfit dialogs (profile outfits and game page quick outfits) */
+/* Outfit dialogs on profiles */
 
 .btr-outfit-dialog {
 	display: flex;

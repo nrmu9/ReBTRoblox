@@ -44,22 +44,6 @@
 	flex: 1 1 auto;
 }
 
-.btr-redesign group-members-list .input-group-btn > button .btr-role-member-count {
-	float: right;
-	font-size: 16px;
-	line-height: 26px;
-	font-weight: 300;
-	padding-right: 2px;
-}
-
-.btr-comment-pager {
-	float: left;
-}
-
-.btr-comment-pager .pager-mid {
-	line-height: 32px;
-}
-
 .btr-redesign .group-wall ~ .loading {
 	margin-top: -12px;
 }
