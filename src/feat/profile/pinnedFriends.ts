@@ -1,5 +1,6 @@
 import { defineFeature } from "@/core/features/define"
 import { loggedInUserPromise } from "@/core/user"
+import { profileViewer } from "@/feat/profile/viewer"
 import { watch } from "@/core/watch"
 import { html } from "@/core/html"
 import { injectScript } from "@/core/messaging"
@@ -174,5 +175,18 @@ export const pinnedFriendsListsFeature = defineFeature({
 	live: false,
 	async run() {
 		initPinnedFriends(await loggedInUserPromise)
+	},
+})
+
+export const profilePinFriendFeature = defineFeature({
+	id: "profilePinFriend",
+	settings: "profile.pinnedFriends",
+	pages: "profile",
+	async run(ctx) {
+		const viewer = await profileViewer(ctx)
+
+		if (viewer && !viewer.own) {
+			await addPinMenuItem(viewer.me, viewer.userId, ctx.signal)
+		}
 	},
 })

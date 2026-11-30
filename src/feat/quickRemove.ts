@@ -1,5 +1,7 @@
+import { defineFeature } from "@/core/features/define"
 import { watch } from "@/core/watch"
 import { STATE_LAYER } from "@/ui/stateLayer"
+import { loggedInUserPromise } from "@/core/user"
 import { backgroundScript } from "@/core/messaging"
 import { html } from "@/core/html"
 import { api, succeeded } from "@/api"
@@ -156,7 +158,7 @@ const addButton = (host: HTMLElement, removal: Removal) => {
 	host.append(button)
 }
 
-export const addFriendListButtons = (ownUserId: number): void => {
+export const addFriendListButtons = (ownUserId: number, signal: AbortSignal): void => {
 	const tab = (): "friends" | "following" | null => {
 		// Your list is /users/friends, or your own id in the address.
 		const listOf = location.pathname.match(/^\/users\/(\d+)\/friends/)?.[1]
@@ -225,10 +227,24 @@ export const addFriendListButtons = (ownUserId: number): void => {
 		}
 	}
 
-	window.addEventListener("hashchange", retab)
-	window.addEventListener("popstate", retab)
-	watch(cards, addTo)
+	window.addEventListener("hashchange", retab, { signal })
+	window.addEventListener("popstate", retab, { signal })
+	watch(cards, addTo, { signal })
 }
+
+export const quickRemoveFriendsFeature = defineFeature({
+	id: "quickRemoveFriends",
+	settings: "general.quickRemove",
+	pages: "friends",
+	live: false,
+	async run({ signal }) {
+		const me = await loggedInUserPromise
+
+		if (me > 0 && !signal.aborted) {
+			addFriendListButtons(me, signal)
+		}
+	},
+})
 
 export const addLeaveButtons = (userId: number): void => {
 	// Roblox's own answer for this list says which you are in, so others' lists get none.

@@ -14,15 +14,39 @@ import { lessPlusFeature } from "@/feat/lessPlus"
 import { createNavigationFeature, navigationFeature } from "@/feat/navigation"
 import { privacyTogglesFeature } from "@/feat/privacy/toggles"
 import { privateGameRedirectFeature } from "@/feat/privateGames/detect"
-import { pinnedFriendsListsFeature } from "@/feat/profile/pinnedFriends"
+import { pinnedFriendsListsFeature, profilePinFriendFeature } from "@/feat/profile/pinnedFriends"
 import { quickPlayFeature } from "@/feat/quickPlay/tiles"
+import { bannedProfileFeature } from "@/feat/hiddenPages/profilePage"
+import { avatarDownloadFeature } from "@/feat/profile/avatarDownload"
+import { bulkUnfriendFeature } from "@/feat/profile/bulkUnfriend"
+import { robloxLayoutCommunitiesFeature } from "@/feat/profile/communityTools"
+import { profileExactCountsFeature } from "@/feat/profile/exactCounts"
+import { followsYouFeature } from "@/feat/profile/followsYou"
+import { friendedFromCardsFeature } from "@/feat/profile/friendedFrom"
+import { friendRequestCardsFeature } from "@/feat/profile/friendRequestCards"
+import { friendRequestFiltersFeature } from "@/feat/profile/friendRequestFilters"
+import { fullFriendsFeature } from "@/feat/profile/fullFriends"
+import { avatarMenuFeature, avatarPictureFeature } from "@/feat/profile/layout/avatar"
+import { classicHeaderFeature } from "@/feat/profile/layout/classicHeader"
+import { embedInventoryFeature } from "@/feat/profile/layout/embedInventory"
+import { profileLayoutFeature } from "@/feat/profile/layout/index"
+import { lastSeenFeature } from "@/feat/profile/layout/lastSeen"
+import { mutualFriendsFeature } from "@/feat/profile/mutualFriends"
+import { mutualsTabFeature } from "@/feat/profile/mutualsTab"
+import { outfitsViewerFeature } from "@/feat/profile/outfitsViewer"
+import { playedTogetherFeature } from "@/feat/profile/playedTogether"
+import { profileFactsFeature } from "@/feat/profile/profileFacts"
+import { profileNotesFeature } from "@/feat/profile/profileNotes"
+import { wearingGroupsFeature } from "@/feat/profile/wearingGroups"
+import { quickRemoveFriendsFeature } from "@/feat/quickRemove"
+import { friendCardSubplacesFeature, profileSubplaceFeature } from "@/feat/social/subplace"
 import { richLinksFeature } from "@/feat/richLinks"
 import { robloxExperimentsFeature } from "@/feat/robloxExperiments"
 import { robuxAfterPurchaseFeature } from "@/feat/robux/afterPurchase"
 import { cacheRobuxAmountFeature, higherRobuxPrecisionFeature } from "@/feat/robux/balanceHooks"
 import { buyWithoutReloadFeature } from "@/feat/robux/buyWithoutReload"
 import { navbarRobuxCashFeature, reactRobuxToCashFeature } from "@/feat/robux/navbarCash"
-import { sendRobuxSheetFeature } from "@/feat/robux/sendRobux"
+import { sendRobuxProfileFeature, sendRobuxSheetFeature } from "@/feat/robux/sendRobux"
 import { whatAmIJoiningFeature } from "@/feat/servers/whatAmIJoining"
 import {
 	createSettingsMenuFeature,
@@ -118,6 +142,38 @@ export const FEATURES = [
 	// Profile
 	instantJoinFeature,
 	profileHiddenGamesFeature,
+	followsYouFeature,
+	mutualFriendsFeature,
+	profileFactsFeature,
+	profilePinFriendFeature,
+	profileNotesFeature,
+	wearingGroupsFeature,
+	avatarDownloadFeature,
+	outfitsViewerFeature,
+	profileSubplaceFeature,
+	playedTogetherFeature,
+	sendRobuxProfileFeature,
+	robloxLayoutCommunitiesFeature,
+	profileExactCountsFeature,
+	fullFriendsFeature,
+	profileLayoutFeature,
+	avatarPictureFeature,
+	avatarMenuFeature,
+	classicHeaderFeature,
+	lastSeenFeature,
+	embedInventoryFeature,
+
+	// Friends
+	quickRemoveFriendsFeature,
+	mutualsTabFeature,
+	friendedFromCardsFeature,
+	friendRequestCardsFeature,
+	friendRequestFiltersFeature,
+	friendCardSubplacesFeature,
+	bulkUnfriendFeature,
+
+	// Banned profile
+	bannedProfileFeature,
 
 	// Game details: what pageInit did first, then in the order the onPageLoad wiring ran
 	pagedServersFeature,

@@ -1,9 +1,11 @@
+import { defineFeature } from "@/core/features/define"
+import { profileViewer } from "@/feat/profile/viewer"
 import { api, orNull } from "@/api"
 import { toast } from "@/ui/toast"
 import { thumbnails } from "@/api/cache"
 import { formatFileName } from "@/core/util"
 import { addProfileMenuItem } from "@/feat/profile/profileMenu"
-import { startDownload } from "@/pages/common"
+import { startDownload } from "@/core/download"
 
 // The largest full body render the thumbnails API makes; it comes with a clear background.
 const RENDER_SIZE = "720x720"
@@ -42,3 +44,16 @@ export const addAvatarDownload = (userId: number, signal: AbortSignal): void => 
 		signal,
 	)
 }
+
+export const avatarDownloadFeature = defineFeature({
+	id: "avatarDownload",
+	settings: "profile.avatarDownload",
+	pages: "profile",
+	async run(ctx) {
+		const viewer = await profileViewer(ctx)
+
+		if (viewer) {
+			addAvatarDownload(viewer.userId, ctx.signal)
+		}
+	},
+})

@@ -1,7 +1,9 @@
 import type { FollowList } from "@/api/endpoints/friends"
 import { api, orNull } from "@/api"
 import { thumbnails } from "@/api/cache"
+import { defineFeature } from "@/core/features/define"
 import { html } from "@/core/html"
+import { waitFor } from "@/core/watch"
 import { formatNumber, getJson } from "@/core/util"
 import { SETTINGS } from "@/feat/settings"
 import { formatUrlName } from "@/pages/common"
@@ -236,8 +238,20 @@ export const renderBannedProfile = async (userId: number) => {
 	)
 
 	document.title = `${user.displayName} (@${user.name}) - Roblox`
-	document.$watch(">body", (body: HTMLElement) =>
-		body.classList.add("btr-profile", "btr-banned-profile-page"),
-	)
+	void waitFor("body").then((body) => body?.classList.add("btr-profile", "btr-banned-profile-page"))
 	hideErrorPage(page)
 }
+
+// Not gated: with the setting off, the page still gets Roblox's own error page back.
+export const bannedProfileFeature = defineFeature({
+	id: "bannedProfile",
+	pages: "bannedprofile",
+	live: false,
+	async run({ params }) {
+		const id = Number.parseInt(params[0] ?? "", 10)
+
+		if (Number.isSafeInteger(id) && id > 0) {
+			await renderBannedProfile(id)
+		}
+	},
+})

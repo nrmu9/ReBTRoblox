@@ -1,3 +1,5 @@
+import { defineFeature } from "@/core/features/define"
+import { profileViewer } from "@/feat/profile/viewer"
 import { observe, watch } from "@/core/watch"
 import { html } from "@/core/html"
 import { isId, isRecord } from "@/core/pageInput"
@@ -224,3 +226,16 @@ export const initWearingGroups = (userId: number, signal: AbortSignal): void => 
 		{ signal },
 	)
 }
+
+export const wearingGroupsFeature = defineFeature({
+	id: "wearingGroups",
+	settings: "profile.wearingGroups",
+	pages: "profile",
+	async run(ctx) {
+		const viewer = await profileViewer(ctx)
+
+		if (viewer) {
+			initWearingGroups(viewer.userId, ctx.signal)
+		}
+	},
+})

@@ -1,6 +1,8 @@
 import { api } from "@/api"
 import { ownFriends, presence, users as userCache } from "@/api/cache"
+import { defineFeature } from "@/core/features/define"
 import { observe, watch } from "@/core/watch"
+import { friendsViewer } from "@/feat/profile/viewer"
 import { html } from "@/core/html"
 import { backgroundScript } from "@/core/messaging"
 import { isId } from "@/core/pageInput"
@@ -298,3 +300,17 @@ export const initBulkUnfriend = (me: number, signal: AbortSignal): void => {
 	window.addEventListener("hashchange", syncTab, { signal })
 	watch("#friends-web-app .rbx-tab-heading.active", () => setTimeout(syncTab), { signal })
 }
+
+export const bulkUnfriendFeature = defineFeature({
+	id: "bulkUnfriend",
+	settings: "profile.bulkUnfriend",
+	pages: "friends",
+	live: false,
+	async run(ctx) {
+		const viewer = await friendsViewer(ctx)
+
+		if (viewer?.own) {
+			initBulkUnfriend(viewer.me, ctx.signal)
+		}
+	},
+})

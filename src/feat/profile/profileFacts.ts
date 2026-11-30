@@ -1,5 +1,10 @@
+import { defineFeature } from "@/core/features/define"
 import { watch } from "@/core/watch"
 import { html } from "@/core/html"
+import { ageCheckFact } from "@/feat/profile/ageCheck"
+import { friendedFromFact } from "@/feat/profile/friendedFrom"
+import { idVerificationFact } from "@/feat/profile/idVerification"
+import { profileViewer } from "@/feat/profile/viewer"
 
 export interface ProfileFact {
 	icon: string
@@ -98,3 +103,29 @@ export const showProfileFacts = (slots: readonly FactSlot[], signal: AbortSignal
 		{ signal },
 	)
 }
+
+// One list for three settings, so each is checked here rather than gating the feature.
+export const profileFactsFeature = defineFeature({
+	id: "profileFacts",
+	pages: "profile",
+	live: false,
+	async run(ctx) {
+		const viewer = await profileViewer(ctx)
+
+		if (!viewer) {
+			return
+		}
+
+		const { me, userId, own } = viewer
+		const { settings } = ctx
+
+		showProfileFacts(
+			[
+				!own && settings.isOn("profile.friendedFrom") ? friendedFromFact(me, userId) : null,
+				settings.isOn("profile.ageCheckBadge") ? ageCheckFact(userId) : null,
+				settings.isOn("profile.idVerifiedBadge") ? idVerificationFact(userId) : null,
+			].filter((fact) => fact !== null),
+			ctx.signal,
+		)
+	},
+})

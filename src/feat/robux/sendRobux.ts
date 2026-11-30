@@ -2,6 +2,7 @@ import { defineFeature } from "@/core/features/define"
 import { loggedInUserPromise } from "@/core/user"
 import { watch } from "@/core/watch"
 import { SETTINGS } from "@/feat/settings"
+import { profileViewer } from "@/feat/profile/viewer"
 import { findUserId, hasRobloxPlus } from "@/feat/robux/transferData"
 
 const open = (me: number, userId: number) =>
@@ -73,6 +74,20 @@ export const initSendRobuxProfile = (me: number, userId: number, signal: AbortSi
 		{ signal },
 	)
 }
+
+// Roblox's own ... menu, so it doesn't depend on the profile layout.
+export const sendRobuxProfileFeature = defineFeature({
+	id: "sendRobuxProfile",
+	settings: "general.sendRobux",
+	pages: "profile",
+	async run(ctx) {
+		const viewer = await profileViewer(ctx)
+
+		if (viewer && !viewer.own) {
+			initSendRobuxProfile(viewer.me, viewer.userId, ctx.signal)
+		}
+	},
+})
 
 const usernameOf = (row: Element): string | null => {
 	const label = row.getAttribute("aria-label") ?? ""

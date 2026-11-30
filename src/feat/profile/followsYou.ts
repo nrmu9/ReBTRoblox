@@ -1,3 +1,5 @@
+import { defineFeature } from "@/core/features/define"
+import { profileViewer } from "@/feat/profile/viewer"
 import { watch } from "@/core/watch"
 import { html } from "@/core/html"
 import { followsYou } from "@/feat/profile/social"
@@ -27,3 +29,17 @@ export const initFollowsYou = async (userId: number, signal: AbortSignal): Promi
 		{ signal },
 	)
 }
+
+export const followsYouFeature = defineFeature({
+	id: "followsYou",
+	settings: "profile.followsYou",
+	pages: "profile",
+	live: false,
+	async run(ctx) {
+		const viewer = await profileViewer(ctx)
+
+		if (viewer && !viewer.own) {
+			await initFollowsYou(viewer.userId, ctx.signal)
+		}
+	},
+})

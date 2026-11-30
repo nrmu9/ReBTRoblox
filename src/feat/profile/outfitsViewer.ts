@@ -1,3 +1,5 @@
+import { defineFeature } from "@/core/features/define"
+import { profileViewer } from "@/feat/profile/viewer"
 import { api, orNull } from "@/api"
 import { html } from "@/core/html"
 import { GROUP_LABELS, GROUP_ORDER, groupOfType } from "@/feat/avatar/itemTypes"
@@ -111,3 +113,16 @@ export const addOutfitsViewer = (userId: number, signal: AbortSignal): void => {
 		signal,
 	)
 }
+
+export const outfitsViewerFeature = defineFeature({
+	id: "outfitsViewer",
+	settings: "profile.outfitsViewer",
+	pages: "profile",
+	async run(ctx) {
+		const viewer = await profileViewer(ctx)
+
+		if (viewer) {
+			addOutfitsViewer(viewer.userId, ctx.signal)
+		}
+	},
+})

@@ -1,3 +1,4 @@
+import { defineFeature } from "@/core/features/define"
 import { watch } from "@/core/watch"
 import { html } from "@/core/html"
 import { isId, isRecord } from "@/core/pageInput"
@@ -176,3 +177,18 @@ export const initRobloxLayoutCommunities = (userId: number, signal: AbortSignal)
 		}
 	})
 }
+
+// The ReBTRoblox layout has its own communities section, which gets these itself.
+export const robloxLayoutCommunitiesFeature = defineFeature({
+	id: "robloxLayoutCommunities",
+	settings: "profile.communityTools",
+	pages: "profile",
+	live: false,
+	run({ params, settings, signal }) {
+		const userId = Number(params[0])
+
+		if (isId(userId) && !settings.isOn("profile.enabled")) {
+			initRobloxLayoutCommunities(userId, signal)
+		}
+	},
+})

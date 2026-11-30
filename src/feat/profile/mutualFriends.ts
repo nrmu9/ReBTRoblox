@@ -1,3 +1,5 @@
+import { defineFeature } from "@/core/features/define"
+import { profileViewer } from "@/feat/profile/viewer"
 import { observe, watch } from "@/core/watch"
 import { STATE_LAYER } from "@/ui/stateLayer"
 import { html } from "@/core/html"
@@ -69,3 +71,17 @@ export const initMutualFriends = async (me: number, userId: number, signal: Abor
 		{ signal },
 	)
 }
+
+export const mutualFriendsFeature = defineFeature({
+	id: "mutualFriends",
+	settings: "profile.mutualFriends",
+	pages: "profile",
+	live: false,
+	async run(ctx) {
+		const viewer = await profileViewer(ctx)
+
+		if (viewer && !viewer.own) {
+			await initMutualFriends(viewer.me, viewer.userId, ctx.signal)
+		}
+	},
+})

@@ -1,4 +1,6 @@
+import { defineFeature } from "@/core/features/define"
 import { watch } from "@/core/watch"
+import { friendsViewer } from "@/feat/profile/viewer"
 import { stateLayer } from "@/ui/stateLayer"
 import { html } from "@/core/html"
 import { formatNumber } from "@/core/util"
@@ -419,7 +421,7 @@ const attach = (header: Element, signal: AbortSignal) => {
 		}
 	}
 
-	window.addEventListener("hashchange", switchTab)
+	window.addEventListener("hashchange", switchTab, { signal })
 	signal.addEventListener("abort", () => {
 		showNative(contentOf(bar))
 		bar.remove()
@@ -435,3 +437,14 @@ export const initRequestFilters = (signal: AbortSignal): void => {
 	listenForRequests()
 	watch("#friends-web-app .request-tab-header", (header) => attach(header, signal), { signal })
 }
+
+export const friendRequestFiltersFeature = defineFeature({
+	id: "friendRequestFilters",
+	settings: "profile.friendRequestFilters",
+	pages: "friends",
+	async run(ctx) {
+		if ((await friendsViewer(ctx))?.own) {
+			initRequestFilters(ctx.signal)
+		}
+	},
+})

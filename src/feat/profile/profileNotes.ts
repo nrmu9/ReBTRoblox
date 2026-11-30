@@ -1,4 +1,6 @@
+import { defineFeature } from "@/core/features/define"
 import { storage, type StorageKey } from "@/core/extensionStorage"
+import { profileViewer } from "@/feat/profile/viewer"
 import { watch } from "@/core/watch"
 import { html } from "@/core/html"
 import { addProfileMenuItem } from "@/feat/profile/profileMenu"
@@ -144,3 +146,16 @@ export const initProfileNotes = async (userId: number, signal: AbortSignal): Pro
 	)
 	signal.addEventListener("abort", () => pills.forEach((pill) => pill.remove()))
 }
+
+export const profileNotesFeature = defineFeature({
+	id: "profileNotes",
+	settings: "profile.profileNotes",
+	pages: "profile",
+	async run(ctx) {
+		const viewer = await profileViewer(ctx)
+
+		if (viewer && !viewer.own) {
+			await initProfileNotes(viewer.userId, ctx.signal)
+		}
+	},
+})

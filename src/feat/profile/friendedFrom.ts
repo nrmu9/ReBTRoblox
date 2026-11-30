@@ -1,4 +1,6 @@
+import { defineFeature } from "@/core/features/define"
 import { watch } from "@/core/watch"
+import { friendsViewer } from "@/feat/profile/viewer"
 import { html } from "@/core/html"
 import type { ProfileFact } from "@/feat/profile/profileFacts"
 import { ownFriends } from "@/api/cache"
@@ -22,10 +24,10 @@ export const friendedFromFact = async (me: number, userId: number): Promise<Prof
 	return insight && origin ? { icon: origin.icon, text: origin.text, title: sinceTitle(insight) } : null
 }
 
-export const initFriendedFromCards = async (me: number): Promise<void> => {
+export const initFriendedFromCards = async (me: number, signal: AbortSignal): Promise<void> => {
 	const friends = new Set(await ownFriends.ids(me))
 
-	if (!friends.size) {
+	if (!friends.size || signal.aborted) {
 		return
 	}
 
@@ -56,19 +58,39 @@ export const initFriendedFromCards = async (me: number): Promise<void> => {
 	}
 
 	// Each card is its friend's: Roblox gives it their id.
-	watch("#friends-web-app li.avatar-card", (card) => {
-		const userId = Number(card.id)
+	watch(
+		"#friends-web-app li.avatar-card",
+		(card) => {
+			const userId = Number(card.id)
 
-		if (!friends.has(userId)) {
-			return
-		}
+			if (!friends.has(userId)) {
+				return
+			}
 
-		waiting.set(userId, card)
-		clearTimeout(timer)
-		timer = setTimeout(() => {
-			const cards = waiting
-			waiting = new Map()
-			void label(cards)
-		}, GATHER_FOR)
-	})
+			waiting.set(userId, card)
+			clearTimeout(timer)
+			timer = setTimeout(() => {
+				const cards = waiting
+				waiting = new Map()
+				void label(cards)
+			}, GATHER_FOR)
+		},
+		{ signal },
+	)
+
+	signal.addEventListener("abort", () => clearTimeout(timer), { once: true })
 }
+
+export const friendedFromCardsFeature = defineFeature({
+	id: "friendedFromCards",
+	settings: "profile.friendedFrom",
+	pages: "friends",
+	live: false,
+	async run(ctx) {
+		const viewer = await friendsViewer(ctx)
+
+		if (viewer?.own) {
+			await initFriendedFromCards(viewer.me, ctx.signal)
+		}
+	},
+})

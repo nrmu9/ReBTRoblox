@@ -1,3 +1,5 @@
+import { defineFeature } from "@/core/features/define"
+import { profileViewer } from "@/feat/profile/viewer"
 import { watch } from "@/core/watch"
 import { STATE_LAYER } from "@/ui/stateLayer"
 import { html } from "@/core/html"
@@ -94,3 +96,17 @@ export const showPlayedTogether = async (userId: number, signal: AbortSignal): P
 		{ signal },
 	)
 }
+
+export const playedTogetherFeature = defineFeature({
+	id: "playedTogether",
+	settings: "profile.playedTogether",
+	pages: "profile",
+	live: false,
+	async run(ctx) {
+		const viewer = await profileViewer(ctx)
+
+		if (viewer && !viewer.own) {
+			await showPlayedTogether(viewer.userId, ctx.signal)
+		}
+	},
+})

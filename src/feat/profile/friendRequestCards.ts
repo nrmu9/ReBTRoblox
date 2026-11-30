@@ -1,5 +1,7 @@
+import { defineFeature } from "@/core/features/define"
 import { observe, watch } from "@/core/watch"
 import { html } from "@/core/html"
+import { friendsViewer } from "@/feat/profile/viewer"
 import { clockFormat } from "@/feat/clock"
 import { findRequest, listenForRequests } from "@/feat/profile/friendRequests"
 import { requestOriginText, sentText, type FriendRequest } from "@/feat/profile/friendRequestFacts"
@@ -98,3 +100,15 @@ export const initRequestCards = (signal: AbortSignal): void => {
 		{ signal },
 	)
 }
+
+export const friendRequestCardsFeature = defineFeature({
+	id: "friendRequestCards",
+	settings: "profile.friendRequestDetails",
+	pages: "friends",
+	live: false,
+	async run(ctx) {
+		if ((await friendsViewer(ctx))?.own) {
+			initRequestCards(ctx.signal)
+		}
+	},
+})

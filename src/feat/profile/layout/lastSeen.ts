@@ -1,0 +1,104 @@
+import { defineFeature, type FeatureContext } from "@/core/features/define"
+import { refreshWatched } from "@/feat/activity/data"
+import { openActivity } from "@/feat/activity/open"
+import { getPresenceHistory, onPresenceHistoryChange, type PresenceSegment } from "@/feat/activity/presence"
+import { lastSeenAt } from "@/feat/activity/shared"
+import { addWatchMenuItem } from "@/feat/activity/watchMenu"
+import { clockFormat } from "@/feat/clock"
+import { waitForRobloxResponse } from "@/feat/robloxResponses"
+import { profileViewer } from "@/feat/profile/viewer"
+import { loggedInUser } from "@/core/user"
+import { RobloxApi } from "@/rbx/RobloxApi"
+
+/** A segment that ended this recently is still going. */
+const CURRENT_FOR = 60e3
+
+/** The Last Seen Online stat in About, which opens their activity. */
+const showLastSeen = (ctx: FeatureContext, userId: number, stat: HTMLElement) => {
+	refreshWatched(userId)
+
+	let segments: PresenceSegment[] = []
+	let presenceOnline = false
+
+	// Live changes since the page loaded say more than its presence.
+	const isOnline = () => {
+		const current = segments.at(-1)
+		return current && current.to > Date.now() - CURRENT_FOR ? current.type > 0 : presenceOnline
+	}
+
+	const render = () => {
+		if (ctx.signal.aborted) {
+			return
+		}
+
+		const online = isOnline()
+
+		// Shown with no history too, as the dialog is where watching starts.
+		const when = lastSeenAt(segments)
+		const value = stat.$req(".btr-stats-lastseen")
+		value.textContent = online ? "Now" : when ? new Date(when).$since() : "Not seen yet"
+		value.title = online || !when ? "" : new Date(when).$format(`MMM D, YYYY, ${clockFormat()}`)
+		stat.style.display = ""
+	}
+
+	// The history is on this device, so the stat shows straight away.
+	void getPresenceHistory(userId).then((history) => {
+		segments = history
+		render()
+	})
+
+	const stop = onPresenceHistoryChange(userId, (history) => {
+		segments = history
+		render()
+	})
+	ctx.signal.addEventListener("abort", stop, { once: true })
+
+	void waitForRobloxResponse(
+		(url, json) =>
+			url.includes("presence.roblox.com/v1/presence/users") &&
+			json?.userPresences?.some((entry: any) => entry.userId === userId),
+	)
+		.then((json) => json ?? RobloxApi.presence.getPresence([userId]))
+		.then((presences) => {
+			presenceOnline =
+				presences?.userPresences?.find((entry: any) => entry.userId === userId)?.userPresenceType > 0
+			render()
+		})
+
+	ctx.on(stat.$req(".btr-lastseen-toggle"), "click", () => {
+		const name =
+			document.querySelector(".stylistic-alts-username")?.textContent?.trim() ||
+			document.title.replace(/ - Roblox$/, "")
+
+		void openActivity(userId, name, isOnline, { isOwn: userId === loggedInUser })
+	})
+}
+
+/** When they were last online, in About, and a menu entry to watch them. */
+export const lastSeenFeature = defineFeature({
+	id: "lastSeen",
+	settings: ["profile.enabled", "profile.lastSeen"],
+	pages: "profile",
+	live: false,
+	async run(ctx) {
+		const userId = Number.parseInt(ctx.params[0] ?? "", 10)
+
+		if (!Number.isSafeInteger(userId)) {
+			return
+		}
+
+		// Its row of stats stays hidden until About has loaded.
+		void ctx.waitFor<HTMLElement>(".btr-profile-about .btr-stats-lastseen-stat").then((stat) => {
+			if (stat) {
+				showLastSeen(ctx, userId, stat)
+			}
+		})
+
+		// After the same wait as the other menu entries, so it keeps its place among them.
+		const viewer = await profileViewer(ctx)
+
+		if (viewer && !viewer.own) {
+			addWatchMenuItem(userId, ctx.signal)
+		}
+	},
+})

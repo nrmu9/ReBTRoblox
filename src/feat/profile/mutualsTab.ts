@@ -1,4 +1,6 @@
-import { watch } from "@/core/watch"
+import { defineFeature } from "@/core/features/define"
+import { observe, watch } from "@/core/watch"
+import { friendsViewer } from "@/feat/profile/viewer"
 import { html } from "@/core/html"
 import { formatNumber } from "@/core/util"
 import { MUTUALS_HASH } from "@/feat/profile/mutualFriends"
@@ -120,7 +122,7 @@ const renderPane = async (pane: Element, me: number, userId: number) => {
 	}
 }
 
-export const initMutualsTab = (me: number, userId: number): void => {
+export const initMutualsTab = (me: number, userId: number, signal: AbortSignal): void => {
 	// Read now, before the page's router replaces an address it doesn't know.
 	let openOnLoad = location.hash === MUTUALS_HASH
 	let active = false
@@ -179,63 +181,90 @@ export const initMutualsTab = (me: number, userId: number): void => {
 		hidden = null
 	}
 
-	watch(`${APP} ul.nav.nav-tabs`, (nav) => {
-		const content = nav.closest(APP)?.querySelector(".rbx-tab-content")
+	watch(
+		`${APP} ul.nav.nav-tabs`,
+		(nav) => {
+			const content = nav.closest(APP)?.querySelector(".rbx-tab-content")
 
-		if (!content || nav.querySelector(".btr-mutuals-heading")) {
-			return
-		}
-
-		const tab = html`<li id="mutuals" role="tab" class="subtract-item rbx-tab btr-mutuals-tab">
-			<a class="rbx-tab-heading btr-mutuals-heading" href="${MUTUALS_HASH}">
-				<span class="text-lead">Mutuals</span><span class="rbx-tab-subtitle"></span>
-			</a>
-		</li>`
-
-		heading = tab.$req(".btr-mutuals-heading")
-		heading.$on("click", (ev: Event) => {
-			ev.preventDefault()
-			open()
-		})
-
-		// Before the page's own handler, so its tab opens with this one closed.
-		nav.addEventListener(
-			"click",
-			(ev) => {
-				const clicked = (ev.target as Element | null)?.closest?.(".rbx-tab-heading")
-
-				if (clicked && clicked !== heading) {
-					close()
-				}
-			},
-			true,
-		)
-
-		nav.append(tab)
-		new MutationObserver(() => {
-			// Kept last when react redraws its tabs.
-			if (nav.lastElementChild !== tab) {
-				nav.append(tab)
+			if (!content || nav.querySelector(".btr-mutuals-heading")) {
+				return
 			}
-			keepOthersClosed(nav)
-		}).observe(nav, { childList: true, subtree: true, attributeFilter: ["class"] })
 
-		pane = html`<div class="subtract-item tab-pane btr-mutuals-pane"></div>`
-		rendered = false
-		content.append(pane)
+			const tab = html`<li id="mutuals" role="tab" class="subtract-item rbx-tab btr-mutuals-tab">
+				<a class="rbx-tab-heading btr-mutuals-heading" href="${MUTUALS_HASH}">
+					<span class="text-lead">Mutuals</span><span class="rbx-tab-subtitle"></span>
+				</a>
+			</li>`
 
-		if (active || openOnLoad) {
-			openOnLoad = false
-			open()
-		}
-	})
+			heading = tab.$req(".btr-mutuals-heading")
+			heading.$on("click", (ev: Event) => {
+				ev.preventDefault()
+				open()
+			})
+
+			// Before the page's own handler, so its tab opens with this one closed.
+			nav.addEventListener(
+				"click",
+				(ev) => {
+					const clicked = (ev.target as Element | null)?.closest?.(".rbx-tab-heading")
+
+					if (clicked && clicked !== heading) {
+						close()
+					}
+				},
+				{ capture: true, signal },
+			)
+
+			nav.append(tab)
+			observe(
+				nav,
+				{ childList: true, subtree: true, attributeFilter: ["class"] },
+				() => {
+					// Kept last when react redraws its tabs.
+					if (nav.lastElementChild !== tab) {
+						nav.append(tab)
+					}
+					keepOthersClosed(nav)
+				},
+				{ signal },
+			)
+
+			pane = html`<div class="subtract-item tab-pane btr-mutuals-pane"></div>`
+			rendered = false
+			content.append(pane)
+
+			if (active || openOnLoad) {
+				openOnLoad = false
+				open()
+			}
+		},
+		{ signal },
+	)
 
 	// The router sends unknown addresses to Friends and refetches it, so the hash stays Friends here.
-	window.addEventListener("hashchange", () => {
-		if (location.hash === MUTUALS_HASH) {
-			open()
-		} else if (location.hash !== DEFAULT_HASH) {
-			close()
-		}
-	})
+	window.addEventListener(
+		"hashchange",
+		() => {
+			if (location.hash === MUTUALS_HASH) {
+				open()
+			} else if (location.hash !== DEFAULT_HASH) {
+				close()
+			}
+		},
+		{ signal },
+	)
 }
+
+export const mutualsTabFeature = defineFeature({
+	id: "mutualsTab",
+	settings: "profile.mutualFriends",
+	pages: "friends",
+	live: false,
+	async run(ctx) {
+		const viewer = await friendsViewer(ctx)
+
+		if (viewer && !viewer.own) {
+			initMutualsTab(viewer.me, viewer.userId, ctx.signal)
+		}
+	},
+})

@@ -1,0 +1,139 @@
+import { html } from "@/core/html"
+import type { Layout } from "@/feat/profile/layout/types"
+import { redirectEvents } from "@/core/elements"
+
+/** Each part once, when Roblox draws it. */
+const onPart = <E extends HTMLElement>(
+	{ ctx, platform }: Layout,
+	selector: string,
+	fn: (element: E) => void,
+) =>
+	void ctx.waitFor<E>(selector, { root: platform }).then((element) => {
+		if (element) {
+			fn(element)
+		}
+	})
+
+/** The game they're in, as a link under the name. */
+const showHeaderStatus = ({ ctx }: Layout, header: HTMLElement) =>
+	void ctx.waitFor<HTMLElement>(".avatar-status", { root: header }).then((first) => {
+		const cont = first?.parentElement
+
+		if (!cont) {
+			return
+		}
+
+		const statusDiv = html`<div class="btr-header-status-parent text-body-large"></div>`
+		cont.append(statusDiv)
+
+		let lastStatus: Element | null = null
+
+		const update = () => {
+			const status = cont.$find<HTMLAnchorElement>(".avatar-status")
+
+			if (status !== lastStatus) {
+				lastStatus = status
+
+				if (status) {
+					ctx.observe(
+						status,
+						{ childList: true, subtree: true, attributeFilter: ["class"] },
+						update,
+					)
+				}
+			}
+
+			const placeId = status?.href?.match(/PlaceId=(\d+)/)?.[1]
+			const game = status?.$find<HTMLElement>(".game")
+
+			if (game && placeId) {
+				statusDiv.replaceChildren(
+					html<HTMLAnchorElement>`<a href="/games/${placeId}/" title="${game.title}"
+						><span class="btr-header-status-text btr-status-ingame">${game.title}</span></a
+					>`,
+				)
+			} else {
+				statusDiv.replaceChildren()
+			}
+		}
+
+		ctx.observe(cont, { childList: true }, update)
+		update()
+	})
+
+// In the banner it's still in the React root; in About the avatar's redirect carries its events.
+const addWearingToggle = (layout: Layout, wearing: HTMLElement) => {
+	const { ctx, root, platform } = layout
+	const toggleItems = html`<span class="btr-toggle-items btn-control btn-control-sm">Show Items</span>`
+	const avatar = root.$find(".profile-avatar-left") ?? platform.$req(".profile-avatar-left")
+	avatar.parentElement!.append(toggleItems)
+
+	wearing.classList.add("btr-currently-wearing", "stroke-muted", "stroke-standard", "shadow-transient-high")
+	toggleItems.after(wearing)
+
+	const onClick = (ev: Event) => {
+		// In About, avatar clicks are copied to where Roblox put it, which looks like a click outside.
+		if (!ev.isTrusted) {
+			return
+		}
+
+		if (!ev.composedPath().includes(wearing) && ev.target !== toggleItems) {
+			toggle()
+		}
+	}
+
+	const toggle = () => {
+		wearing.classList.toggle("visible")
+		const visible = wearing.classList.contains("visible")
+		toggleItems.textContent = visible ? "Hide Items" : "Show Items"
+
+		if (visible) {
+			document.addEventListener("click", onClick, { signal: ctx.signal })
+		} else {
+			document.removeEventListener("click", onClick)
+		}
+	}
+
+	ctx.on(toggleItems, "click", toggle)
+}
+
+/** Moves Roblox's own parts into the layout, keeping React's events working where they land. */
+export const moveRobloxParts = (layout: Layout): void => {
+	const { root, classic } = layout
+
+	// The carousel measures 0px in the hidden tab, so its wrapper, which React never touches, moves.
+	onPart(layout, ".btr-wrapper-Friends", (friends) => {
+		const container = friends.parentElement!
+
+		root.$find(".placeholder-friends")?.replaceWith(friends)
+		// A friend tile's hover card is React's pointer enter, which only sees bubbling events.
+		redirectEvents(friends, container, true)
+	})
+
+	if (classic) {
+		onPart(layout, ".btr-wrapper-Avatar", (avatar) => {
+			const container = avatar.parentElement!
+
+			root.$find(".placeholder-avatar")?.replaceWith(avatar)
+			// Its 3D button is a react onClick, so the events have to bubble.
+			redirectEvents(avatar, container, true)
+		})
+	}
+
+	onPart(layout, ".user-profile-header", (header) => showHeaderStatus(layout, header))
+	onPart(layout, ".btr-wrapper-CurrentlyWearing", (wearing) => addWearingToggle(layout, wearing))
+
+	onPart(layout, ".btr-wrapper-Store", (store) => {
+		const container = store.parentElement!
+
+		root.$find(".placeholder-store")?.replaceWith(store)
+		redirectEvents(store, container)
+	})
+
+	onPart(layout, ".btr-wrapper-Collections", (collections) => {
+		const container = collections.parentElement!
+
+		root.$find(".placeholder-collections")?.replaceWith(collections)
+		redirectEvents(collections, container)
+	})
+}
