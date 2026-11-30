@@ -49,11 +49,4 @@ export const avatarSettings = defineSettings("avatar", {
 		desc: "Keeps your avatar in view while you scroll through your items",
 		panel: { page: "avatar", order: 70 },
 	}),
-	quickOutfits: toggle({
-		default: true,
-		label: "Quick Outfits",
-		desc: "Adds a button beside Play on game pages to change into one of your saved outfits before you join. You can undo it right after",
-		requires: "none",
-		panel: { page: "avatar", order: 80 },
-	}),
 })

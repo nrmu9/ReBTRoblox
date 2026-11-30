@@ -142,6 +142,10 @@ export const initRegionPlay = (placeId: number, signal: AbortSignal) => {
 			title="Choose a region"
 			aria-label="Choose a region"
 		>
+			<span
+				class="icon icon-filled-globe-simplified size-500 btr-region-play-more-globe"
+				aria-hidden="true"
+			></span>
 			<span class="icon icon-regular-chevron-large-down size-400" aria-hidden="true"></span>
 		</button>
 	</div>`
@@ -176,6 +180,9 @@ export const initRegionPlay = (placeId: number, signal: AbortSignal) => {
 		const searching = !!search
 
 		control.dataset["state"] = searching ? "searching" : "idle"
+		// With no region picked, the menu button alone stands beside Play.
+		control.toggleAttribute("data-picked", !!pick || searching)
+		more.title = pick ? "Choose a region" : "Play in a region you choose"
 		req(control, ".btr-region-play-code").textContent = pick ? shortPick(pick) : ""
 		go.title = searching
 			? "Stop finding a server"

@@ -633,6 +633,21 @@ html body .server-id-text.btr-server-id-full {
 	box-shadow: inset 1px 0 color-mix(in srgb, currentColor 35%, transparent);
 }
 
+.btr-region-play:not([data-picked]) .btr-region-play-go,
+.btr-region-play[data-picked] .btr-region-play-more-globe {
+	display: none;
+}
+
+.btr-region-play:not([data-picked]) .btr-region-play-more {
+	display: flex;
+	gap: 2px;
+	align-items: center;
+	width: auto;
+	padding: 0 10px;
+	border-radius: var(--radius-medium) !important;
+	box-shadow: none;
+}
+
 .btr-region-play-code:empty,
 .btr-region-play-spinner {
 	display: none;
@@ -1151,25 +1166,4 @@ html body .btr-badges-container.btr-badges-grid .badge-row .badge-stats-containe
 	background: none;
 	text-decoration: underline;
 	cursor: pointer;
-}
-
-/* Quick outfits, beside Play */
-
-#game-details-play-button-container:has(> .btr-play-outfits) {
-	display: flex;
-	flex-direction: row;
-	flex-wrap: nowrap;
-	align-items: stretch;
-}
-
-#game-details-play-button-container:has(> .btr-play-outfits) > [data-testid="play-button"] {
-	flex: 1 1 auto;
-	min-width: 0;
-}
-
-.btr-play-outfits {
-	flex: none;
-	width: 48px;
-	height: auto;
-	margin-left: 8px;
 }

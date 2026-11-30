@@ -11,7 +11,6 @@ import { gameLayoutFeature, gameReactHooksFeature, universeBoxFeature } from "@/
 import { placeDownloadFeature } from "@/features/game/placeDownload"
 import { placeVersionFeature } from "@/features/game/placeVersion"
 import { pausePreviewVideosFeature } from "@/features/game/previewVideos"
-import { quickOutfitsFeature } from "@/features/game/quickOutfits"
 import { statDatesFeature } from "@/features/game/statDateLabels"
 import { storeCashFeature } from "@/features/game/storeCash"
 import { storeSalesFeature } from "@/features/game/storeSales"
@@ -37,7 +36,6 @@ export const gamedetails = [
 	gameReactHooksFeature,
 	serverRegionsFeature,
 	autoFriendsAllowedFeature,
-	quickOutfitsFeature,
 	gameBookmarkFeature,
 	unavailableGameFeature,
 	dislikeTrackingFeature,

@@ -109,12 +109,6 @@ export const NOTES: Release[] = [
 				page: "gamedetails",
 			},
 			{
-				section: "Games and servers",
-				title: "Quick outfits",
-				text: "Wear one of your saved outfits from a game page before you play, with Undo.",
-				page: "avatar",
-			},
-			{
 				section: "Search",
 				title: "Quick search",
 				text: "Friends, games and items show up as you type in the search bar, and your recent searches are one click away.",
