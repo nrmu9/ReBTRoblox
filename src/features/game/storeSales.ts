@@ -30,21 +30,24 @@ export const showDiscount = (price: HTMLElement, discount: Discount) => {
 	const shown = digits ? Number(digits) : Number.NaN
 
 	// A card already showing the full price isn't on sale for this account.
-	if (price.querySelector(".btr-sale-was") || !(shown < discount.original)) {
+	if (price.querySelector(".btr-sale-off") || !(shown < discount.original)) {
 		return
 	}
 
 	price.classList.add("btr-sale-price")
-	const plus = discount.kind === "plus"
 	const was = `${discount.percent}% off, was ${formatNumber(discount.original)}`
-	price.title = plus
-		? `Your Roblox Plus discount: ${was}`
-		: `${was}${discount.label ? ` (${discount.label})` : ""}`
+
+	// The old price stays in the title for the longer Plus chip, which has no room for both on a card.
+	if (discount.kind === "plus") {
+		price.title = `Your Roblox Plus discount: ${was}`
+		price.append(html`<span class="btr-sale-off btr-sale-plus">Plus -${discount.percent}%</span>`)
+		return
+	}
+
+	price.title = `${was}${discount.label ? ` (${discount.label})` : ""}`
 	price.append(
 		html`<span class="btr-sale-was">${formatNumber(discount.original)}</span>`,
-		plus
-			? html`<span class="btr-sale-off btr-sale-plus">Plus -${discount.percent}%</span>`
-			: html`<span class="btr-sale-off">-${discount.percent}%</span>`,
+		html`<span class="btr-sale-off">-${discount.percent}%</span>`,
 	)
 }
 

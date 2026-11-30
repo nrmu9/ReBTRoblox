@@ -25,6 +25,7 @@ import { badgeRarity, playabilityText, statusIcon } from "@/features/privateGame
 import { applyPageStyles } from "@/features/privateGames/styles"
 import { loadStore } from "@/features/privateGames/store"
 import { on } from "@/dom/events"
+import { setStatDate, type StatDate } from "@/features/game/statDates"
 
 // Roblox answers /private-games/<placeId> with its error page, which this page replaces.
 const ERROR_CONTENT = "#content > .request-error-page-content"
@@ -181,29 +182,44 @@ const carousel = (container: HTMLElement, images: string[], name: string) => {
 	holder.append(controls)
 }
 
+type Stat = [label: string, value: string | null, date?: StatDate]
+
 const statsList = (game: GameInfo | null) => {
-	const stats: [string, string | null][] = [
+	const dates: Record<StatDate, string | null> = {
+		Created: game?.created ?? null,
+		Updated: game?.updated ?? null,
+	}
+
+	const stats: Stat[] = [
 		["Active", game?.playing != null ? formatNumber(game.playing) : null],
 		["Favorites", game?.favorites != null ? formatNumber(game.favorites) : null],
 		["Visits", game?.visits != null ? formatNumber(game.visits) : null],
-		["Created", formatDate(game?.created ?? null)],
-		["Updated", formatDate(game?.updated ?? null)],
+		["Created", formatDate(dates.Created), "Created"],
+		["Updated", formatDate(dates.Updated), "Updated"],
 		["Server Size", game?.maxPlayers != null ? formatNumber(game.maxPlayers) : null],
 		["Genre", game?.genre ?? null],
 		["Subgenre", game?.subgenre ?? null],
 	]
 
 	const list = html`<ul class="border-top border-bottom game-stat-container"></ul>`
+	const exact = SETTINGS.get("gamedetails.exactDates")
 
-	for (const [label, value] of stats) {
-		if (value) {
-			list.append(
-				html`<li class="game-stat">
-					<p class="text-label text-overflow font-caption-header">${label}</p>
-					<p class="text-lead font-caption-body">${value}</p>
-				</li>`,
-			)
+	for (const [label, value, date] of stats) {
+		if (!value) {
+			continue
 		}
+
+		const stat = html`<li class="game-stat">
+			<p class="text-label text-overflow font-caption-header">${label}</p>
+			<p class="text-lead font-caption-body">${value}</p>
+		</li>`
+		const iso = date ? dates[date] : null
+
+		if (date && iso) {
+			setStatDate(req(stat, ".text-lead"), date, iso, exact)
+		}
+
+		list.append(stat)
 	}
 
 	return list
@@ -422,6 +438,11 @@ const buildPage = ({ place, game, creator, playability, votes, maturity }: PageD
 
 	const description = req(page, ".game-description-container")
 	const footer = req(description, ".game-description-footer")
+
+	if (!place.description.trim()) {
+		req(description, ".container-header").remove()
+		req(description, ".game-description").remove()
+	}
 
 	if (maturity) {
 		req(page, "#game-age-recommendation-container").append(

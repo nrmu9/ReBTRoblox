@@ -5,7 +5,6 @@ import { shortCount, votePercent } from "@/features/home/continueOrder"
 import type { HiddenGame } from "@/features/hiddenGames/lists"
 import { BATCH, inBatches } from "@/api/helpers"
 import { createPager } from "@/ui/legacyPager"
-import { on } from "@/dom/events"
 import { req } from "@/dom/query"
 
 const ICON_SIZE = "150x150" as const
@@ -113,7 +112,7 @@ const profileCard = (game: CardDetails) => {
 	return withIcon(card, game)
 }
 
-/** Answers the function that shows a page. */
+/** Every layout pages the same way, with the pager under the cards; shows the first page. */
 const pageThrough = (
 	games: HiddenGame[],
 	list: HTMLElement,
@@ -122,7 +121,7 @@ const pageThrough = (
 ) => {
 	let shown = 0
 
-	return async (page: number) => {
+	const show = async (page: number) => {
 		const onPage = games.slice((page - 1) * pageSize, page * pageSize)
 		const request = ++shown
 
@@ -141,46 +140,20 @@ const pageThrough = (
 			}),
 		)
 	}
-}
 
-/** Shows the first page. */
-const robloxPager = (pages: number, show: (page: number) => void) => {
-	const pager = html`<div class="pager-holder">
-		<ul class="pager">
-			<li class="pager-prev">
-				<button type="button" class="btn-generic-left-sm" aria-label="Previous page">
-					<span class="icon-left"></span>
-				</button>
-			</li>
-			<li><span class="btr-hidden-games-page"></span></li>
-			<li class="pager-next">
-				<button type="button" class="btn-generic-right-sm" aria-label="Next page">
-					<span class="icon-right"></span>
-				</button>
-			</li>
-		</ul>
-	</div>`
+	const pager = createPager(false, true)
 
-	const prev = req<HTMLButtonElement>(pager, ".pager-prev button")
-	const next = req<HTMLButtonElement>(pager, ".pager-next button")
-	let current = 1
-
-	const go = (page: number) => {
-		current = Math.min(Math.max(page, 1), pages)
-		req(pager, ".btr-hidden-games-page").textContent = `Page ${current}`
-		prev.disabled = current <= 1
-		next.disabled = current >= pages
-		show(current)
+	pager.onsetpage = (page) => {
+		pager.setPage(page)
+		void show(page)
 	}
 
-	on(prev, "click", () => go(current - 1))
-	on(next, "click", () => go(current + 1))
-	go(1)
-
-	return pager
+	list.after(pager)
+	pager.setMaxPage(Math.ceil(games.length / pageSize))
+	pager.onsetpage(1)
 }
 
-/** Fills whole rows at the widths a community page and a profile have. */
+/** Whole rows of the four that fit on a community page and the six on Roblox's profile. */
 const PAGE_SIZE = 12
 
 export const groupSection = (games: HiddenGame[]): HTMLElement => {
@@ -193,9 +166,7 @@ export const groupSection = (games: HiddenGame[]): HTMLElement => {
 		</div>
 	</div>`
 
-	const show = pageThrough(games, req(section, "ul.game-cards"), PAGE_SIZE, groupCard)
-	req(section, ".container-header").append(robloxPager(Math.ceil(games.length / PAGE_SIZE), show))
-
+	pageThrough(games, req(section, "ul.game-cards"), PAGE_SIZE, groupCard)
 	return section
 }
 
@@ -223,16 +194,7 @@ export const nativeProfileSection = (games: HiddenGame[]): HTMLElement => {
 		<div class="btr-native-hidden-games-list"></div>
 	</div>`
 
-	const show = pageThrough(
-		games,
-		req(section, ".btr-native-hidden-games-list"),
-		PAGE_SIZE,
-		nativeProfileCard,
-	)
-	req(section, ".btr-native-hidden-games-header").append(
-		robloxPager(Math.ceil(games.length / PAGE_SIZE), show),
-	)
-
+	pageThrough(games, req(section, ".btr-native-hidden-games-list"), PAGE_SIZE, nativeProfileCard)
 	return section
 }
 
@@ -249,18 +211,6 @@ export const profileSection = (games: HiddenGame[]): HTMLElement => {
 		</div>
 	</div>`
 
-	const list = req(section, "ul")
-	const show = pageThrough(games, list, PROFILE_PAGE_SIZE, profileCard)
-	const pager = createPager(false, true)
-
-	pager.onsetpage = (page) => {
-		pager.setPage(page)
-		void show(page)
-	}
-
-	list.after(pager)
-	pager.setMaxPage(Math.ceil(games.length / PROFILE_PAGE_SIZE))
-	pager.onsetpage(1)
-
+	pageThrough(games, req(section, "ul"), PROFILE_PAGE_SIZE, profileCard)
 	return section
 }

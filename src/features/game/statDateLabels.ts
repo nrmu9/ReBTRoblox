@@ -1,8 +1,7 @@
 import { defineFeature, type FeatureContext } from "@/runtime/define"
-import { dateSince, looksLikeDate, dateFormat } from "@/util/date"
-import { clockFormat } from "@/util/clock"
+import { looksLikeDate } from "@/util/date"
 import { GAME, routePlaceId } from "@/features/game/dom"
-import { showStatDate } from "@/features/game/statDates"
+import { setStatDate } from "@/features/game/statDates"
 import { assetDetails } from "@/api/cache"
 import { findAll } from "@/dom/query"
 import { field } from "@/api/check"
@@ -29,8 +28,6 @@ const watchStat = (
 		{ root: stats },
 	)
 }
-
-const fullDate = (value: string) => dateFormat(new Date(value), `M/D/YYYY ${clockFormat(true)} (T)`)
 
 /** Created and Updated get their time on hover, or become exact dates. */
 export const statDatesFeature = defineFeature({
@@ -72,29 +69,14 @@ export const statDatesFeature = defineFeature({
 				const dates = dateStats(label)
 				return dates.length === 2 && dates[0] === label
 			},
-			(label) => {
-				if (exact) {
-					showStatDate(label, data.Created)
-				} else {
-					label.title = fullDate(data.Created)
-				}
-			},
+			(label) => setStatDate(label, "Created", data.Created, exact),
 		)
 
 		watchStat(
 			ctx,
 			stats,
 			(label) => dateStats(label).at(-1) === label,
-			(label) => {
-				if (exact) {
-					showStatDate(label, data.Updated)
-					return
-				}
-
-				label.classList.remove("date-time-i18n") // Otherwise roblox rewrites the label
-				label.title = fullDate(data.Updated)
-				label.textContent = dateSince(data.Updated)
-			},
+			(label) => setStatDate(label, "Updated", data.Updated, exact),
 		)
 	},
 })

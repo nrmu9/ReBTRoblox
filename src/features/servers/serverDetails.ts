@@ -4,6 +4,9 @@ import type { JoinLookup, ServerAddress, ServerDetails, ServerLocation } from "@
 
 const gettingServerDetails: Record<string, Promise<ServerDetails>> = {}
 
+/** Roblox opens address ranges before the tables have them, so each one is noted only once. */
+const unplacedAddresses = new Set<string>()
+
 /** V4 holds the location the background found, which content scripts can't work out themselves. */
 export const SERVER_DETAILS_KEY = "serverDetailsV4-"
 
@@ -56,7 +59,8 @@ const locateServer = (details: ServerAddress): ServerDetails => {
 	const { address, location } = details
 
 	if (!location) {
-		if (__DEV__) {
+		if (__DEV__ && !unplacedAddresses.has(address)) {
+			unplacedAddresses.add(address)
 			console.warn("[btr] no region for server address", address)
 		}
 

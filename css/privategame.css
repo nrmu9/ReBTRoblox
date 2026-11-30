@@ -63,6 +63,18 @@
 	row-gap: 12px;
 }
 
+/* With no description to head the tab, the stats keep the space it had. */
+.btr-private-game .game-description-container > :first-child:not(.container-header) {
+	margin-top: 12px;
+}
+
+/* As css/gamedetails.css draws exact dates, which this page doesn't load. */
+.btr-private-game .btr-stat-time {
+	display: block;
+	font-size: 12px;
+	opacity: 0.7;
+}
+
 .btr-private-game .btr-private-badges-more[hidden] {
 	display: none;
 }

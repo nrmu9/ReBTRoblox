@@ -387,10 +387,11 @@ html body .btr-universe-box {
 	background: var(--color-system-alert, currentColor);
 }
 
+/* One line on every card, so a row's chips line up; the place gives way first. */
 .btr-server-chips {
 	display: flex;
-	flex-wrap: wrap;
 	gap: 4px;
+	overflow: hidden;
 	min-width: 0;
 	min-height: 20px;
 	margin-top: 2px;
@@ -398,6 +399,7 @@ html body .btr-universe-box {
 
 .btr-server-chip {
 	display: inline-flex;
+	flex: none;
 	align-items: center;
 	gap: 3px;
 	min-width: 0;
@@ -410,6 +412,10 @@ html body .btr-universe-box {
 	font-weight: 500;
 	line-height: 20px;
 	white-space: nowrap;
+}
+
+.btr-server-chip.btr-server-region {
+	flex: 0 1 auto;
 }
 
 .btr-server-chip-text {
@@ -1014,11 +1020,24 @@ html body .btr-badges-container.btr-badges-grid .badge-row .badge-stats-containe
 }
 
 /* Store sales */
+/* One line, so a discounted card's Buy button stays level with the rest; a long old price gives way. */
 .btr-sale-price {
 	display: flex;
-	flex-wrap: wrap;
 	align-items: center;
 	column-gap: 4px;
+	min-width: 0;
+	white-space: nowrap;
+}
+
+.btr-sale-price > * {
+	flex: none;
+}
+
+.btr-sale-price > .btr-sale-was {
+	flex: 0 1 auto;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
 }
 
 .btr-sale-was {

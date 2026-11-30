@@ -1178,23 +1178,11 @@ html .btr-profile .btr-profile-hidden-games .game-card-info .info-label {
 	padding-top: 24px;
 
 	.btr-native-hidden-games-header {
-		justify-content: space-between;
-		gap: 12px;
 		margin-bottom: 12px;
 	}
 
-	h2 {
-		flex: 1;
-		min-width: 0;
-	}
-
-	.pager-holder {
-		width: auto;
-		flex: none;
-	}
-
-	.pager-holder .pager {
-		margin: 0;
+	.btr-pager-holder {
+		margin-top: 12px;
 	}
 }
 
@@ -1205,6 +1193,17 @@ html .btr-profile .btr-profile-hidden-games .game-card-info .info-label {
 
 	.game-card-container {
 		width: 150px;
+	}
+
+	/* The stats sit at the bottom of the row, under one- and two-line names alike. */
+	.game-card-link {
+		display: flex;
+		flex-direction: column;
+		height: 100%;
+	}
+
+	.game-card-link > .game-card-info {
+		margin-top: auto;
 	}
 
 	.game-card-info .info-label {

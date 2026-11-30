@@ -2,6 +2,8 @@ import { dateFormat, dateSince } from "@/util/date"
 import { html } from "@/dom/html"
 import { clockFormat } from "@/util/clock"
 
+export type StatDate = "Created" | "Updated"
+
 export const statDateText = (date: Date, clock: string) => ({
 	day: dateFormat(date, "MMM D, YYYY"),
 	time: dateFormat(date, clock),
@@ -25,4 +27,20 @@ export const showStatDate = (label: HTMLElement, value: string) => {
 	label.dataset["btrStatDate"] = "true"
 	label.title = statDateTitle(date, clockFormat(true), Date.now())
 	label.replaceChildren(day, html`<span class="btr-stat-time">${time}</span>`)
+}
+
+/** Exact dates, or else Created keeps its day and Updated reads as time since, with the full date on hover. */
+export const setStatDate = (label: HTMLElement, stat: StatDate, value: string, exact: boolean) => {
+	if (exact) {
+		showStatDate(label, value)
+		return
+	}
+
+	label.title = dateFormat(new Date(value), `M/D/YYYY ${clockFormat(true)} (T)`)
+
+	if (stat === "Updated") {
+		// Otherwise Roblox writes its own date back over it.
+		label.classList.remove("date-time-i18n")
+		label.textContent = dateSince(value)
+	}
 }

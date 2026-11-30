@@ -113,5 +113,7 @@ test("server addresses are placed in Roblox's and AWS's data centers", () => {
 	assert.equal(locateAddress("44.192.0.1")?.country.name, "United States (AWS)")
 	assert.equal(locateAddress("10.0.0.1"), null)
 	assert.equal(locateAddress("not an address"), null)
+	// Roblox opens ranges before the tables have them; these stay unplaced rather than guessed.
+	assert.equal(locateAddress("128.116.2.33"), null)
 	assert.ok(robloxDataCenters().some((place) => place.city === "Tokyo"))
 })
