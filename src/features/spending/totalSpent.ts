@@ -7,13 +7,17 @@ import { formatNumber } from "@/util"
 import { estimateMoney, itemTypeLabel, parsePrices, type RobuxPrices } from "@/features/spending/data"
 import type { SpendingSummary } from "@/features/spending/scan"
 import {
+	CUT_OFF,
 	formatDay,
 	formatMoney,
+	LOADING,
 	onScanChange,
 	openDialog,
 	purchasesText,
 	robuxAmount,
 	scanningText,
+	statusLine,
+	timesText,
 	type Dialog,
 } from "@/features/spending/ui"
 import { on } from "@/dom/events"
@@ -88,7 +92,7 @@ const render = (dialog: Dialog, summary: SpendingSummary, prices: RobuxPrices | 
 				line.kind === "PremiumStipend"
 					? `Premium, ${formatNumber(line.each)} Robux a month`
 					: `${formatNumber(line.each)} Robux`,
-				`x${formatNumber(line.count)}`,
+				timesText(line.count),
 				line.price === null ? "Unknown price" : formatMoney(line.price, money.currency),
 			),
 		) ?? []
@@ -98,9 +102,7 @@ const render = (dialog: Dialog, summary: SpendingSummary, prices: RobuxPrices | 
 	)
 
 	if (trades.count) {
-		typeRows.push(
-			row("Robux given in trades", `x${formatNumber(trades.count)}`, robuxAmount(trades.robux)),
-		)
+		typeRows.push(row("Robux given in trades", timesText(trades.count), robuxAmount(trades.robux)))
 	}
 
 	const intro = !status.complete
@@ -124,9 +126,7 @@ const render = (dialog: Dialog, summary: SpendingSummary, prices: RobuxPrices | 
 		money?.unpriced
 			? `${formatNumber(money.unpriced)} Robux bought in amounts Roblox doesn't sell today aren't priced.`
 			: "",
-		status.reachedLimit
-			? "Roblox doesn't let the oldest part of your history be read, so it isn't counted."
-			: "",
+		status.reachedLimit ? `${CUT_OFF}, so it isn't counted.` : "",
 	]
 
 	dialog.body.replaceChildren(
@@ -141,7 +141,7 @@ const render = (dialog: Dialog, summary: SpendingSummary, prices: RobuxPrices | 
 const openTotalSpent = (userId: number) => {
 	const controller = new AbortController()
 	const dialog = openDialog("Total Spent", () => controller.abort())
-	dialog.body.append(html`<p class="text-body-medium content-muted margin-none">Loading...</p>`)
+	dialog.body.append(statusLine(LOADING))
 
 	const prices = getPrices()
 
@@ -153,11 +153,7 @@ const openTotalSpent = (userId: number) => {
 		}
 
 		if (!summary) {
-			dialog.body.replaceChildren(
-				html`<p class="text-body-medium content-system-alert margin-none">
-					Couldn't read your spending
-				</p>`,
-			)
+			dialog.body.replaceChildren(statusLine("Couldn't read your spending", true))
 			return
 		}
 

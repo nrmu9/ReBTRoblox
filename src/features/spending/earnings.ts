@@ -38,10 +38,10 @@ import {
 	earnKindsOf,
 	fetchPage,
 	getScanStatus,
+	isEarningEnabled,
 	refreshKind,
 } from "@/features/spending/scan"
 import { getPendingState, getRecords, setPendingState } from "@/features/spending/store"
-import { SETTINGS } from "@/platform/settings"
 
 export interface EarningsSummary {
 	status: ScanStatus
@@ -251,12 +251,7 @@ const groupPending = async (groupId: number): Promise<PendingSoon | null> => {
 if (IS_BACKGROUND_PAGE) {
 	contentScript.listenAll({
 		earningsRefresh(userId, respond) {
-			answer(
-				SETTINGS.get("transactions.totalEarned") || SETTINGS.get("transactions.revenueBreakdown")
-					? refreshKind(userId, "Sale")
-					: Promise.resolve(),
-				respond,
-			)
+			answer(isEarningEnabled() ? refreshKind(userId, "Sale") : Promise.resolve(), respond)
 		},
 		earningsSummary(userId, respond) {
 			answer(summaryOf(userId), respond)

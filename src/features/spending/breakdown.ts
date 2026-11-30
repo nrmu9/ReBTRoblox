@@ -203,6 +203,8 @@ const nameLink = (name: string, url: string | null, className: string) =>
 const countText = (side: Side, count: number) =>
 	side === "revenue" ? salesText(count) : purchasesText(count)
 
+const readError = (side: Side) => `Couldn't read your ${side === "revenue" ? "sales" : "purchases"}`
+
 const loadRecords = (state: State, entry: GroupTotal, list: ListKind, from?: number, to?: number) =>
 	list === "creator" || state.side === "spending"
 		? backgroundScript.ask("spendingPurchases", {
@@ -249,16 +251,12 @@ const recordDetail = (record: SpendRecord, state: State, list: ListKind) => {
 const openRecords = async (state: State, entry: GroupTotal, list: ListKind) => {
 	const range = state.selected ? periodRange(state.selected) : null
 	const dialog = openDialog(entry.name)
-	const noun = state.side === "revenue" ? "sales" : "purchases"
-
-	dialog.body.append(html`<p class="text-body-medium content-muted margin-none">Loading...</p>`)
+	dialog.body.append(ui.statusLine(ui.LOADING))
 
 	const records = await loadRecords(state, entry, list, range?.from, range?.to)
 
 	if (!records) {
-		dialog.body.replaceChildren(
-			html`<p class="text-body-medium content-system-alert margin-none">Couldn't read your ${noun}</p>`,
-		)
+		dialog.body.replaceChildren(ui.statusLine(readError(state.side), true))
 		return
 	}
 
@@ -317,7 +315,7 @@ const sectionMarkup = (sides: readonly Tab[]) => {
 			</div>
 			<div class="btr-spending-insights-controls"></div>
 		</div>
-		<p class="btr-spending-note text-secondary" hidden></p>
+		<p class="btr-spending-note content-muted" hidden></p>
 		<div class="btr-spending-chart" role="list"></div>
 		<div class="btr-spending-caption">
 			<span class="btr-spending-caption-text"></span>
@@ -447,9 +445,7 @@ const listTable = (state: State, title: string, entries: GroupTotal[], list: Lis
 	if (!entries.length) {
 		body.append(
 			html`<tr>
-				<td class="text-secondary" colspan="2">
-					No ${state.side === "revenue" ? "sales" : "purchases"} in this period
-				</td>
+				<td class="content-muted" colspan="2">${ui.EMPTY}</td>
 			</tr>`,
 		)
 	}
@@ -463,7 +459,7 @@ const listTable = (state: State, title: string, entries: GroupTotal[], list: Lis
 					<span class="btr-spending-icon"><img alt="" /></span>
 					<span class="btr-spending-name-text">
 						<span class="btr-spending-name-line"></span>
-						<span class="btr-spending-count text-secondary"
+						<span class="btr-spending-count content-muted"
 							>${countText(state.side, entry.count)}</span
 						>
 					</span>
@@ -574,13 +570,27 @@ export const initSpendingBreakdown = (
 	// Answers to older questions are dropped, as picking months quickly asks many.
 	let listsAsked = 0
 	let summaryAsked = 0
+	let drawn = ""
+
+	/** A loading or error line in place of the lists. */
+	const showLine = (text: string, alert = false) => {
+		if (root) {
+			req(root, ".btr-spending-caption-text").replaceChildren()
+			req(root, ".btr-spending-lists").replaceChildren(ui.statusLine(text, alert))
+		}
+	}
 
 	const loadLists = async () => {
 		const asked = ++listsAsked
 		const range = state.selected ? periodRange(state.selected) : null
 		const lists = await loadListData(state, range?.from, range?.to)
 
-		if (asked !== listsAsked || !root || !lists) {
+		if (asked !== listsAsked || !root) {
+			return
+		}
+
+		if (!lists) {
+			showLine(readError(state.side), true)
 			return
 		}
 
@@ -612,7 +622,7 @@ export const initSpendingBreakdown = (
 			? revenue
 				? earningsScanningText(status)
 				: scanningText(status)
-			: `Roblox only lets your history be read so far back, so the oldest ${revenue ? "sales" : "purchases"} may be missing`
+			: `${ui.CUT_OFF}, so it isn't counted`
 	}
 
 	const load = async () => {
@@ -622,10 +632,24 @@ export const initSpendingBreakdown = (
 				? await backgroundScript.ask("earningsSummary", userId)
 				: await backgroundScript.ask("spendingSummary", userId)
 
-		if (!summary || signal.aborted || asked !== summaryAsked) {
+		if (signal.aborted || asked !== summaryAsked) {
 			return
 		}
 
+		if (!summary) {
+			drawn = ""
+			showLine(readError(state.side), true)
+			return
+		}
+
+		// The scan announces each run, with a new time; an unchanged summary isn't drawn again.
+		const json = JSON.stringify({ ...summary, status: { ...summary.status, at: 0, scanning: false } })
+
+		if (json === drawn) {
+			return
+		}
+
+		drawn = json
 		state.months = summary.months
 		state.status = summary.status
 
@@ -696,9 +720,11 @@ export const initSpendingBreakdown = (
 		state.side = tab
 		state.selected = null
 		state.months = []
+		// The other side's lists, still on their way, aren't drawn under this one.
+		listsAsked++
+		drawn = ""
 		renderChart(root, state)
-		req(root, ".btr-spending-lists").replaceChildren()
-		req(root, ".btr-spending-caption-text").replaceChildren()
+		showLine(ui.LOADING)
 		void load()
 	}
 
@@ -738,6 +764,7 @@ export const initSpendingBreakdown = (
 		showInsights()
 
 		if (sides.length) {
+			showLine(ui.LOADING)
 			void loadLists()
 		}
 	}

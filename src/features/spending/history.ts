@@ -407,7 +407,7 @@ export const topListsOf = (purchases: readonly SpendRecord[], limit = TOP_COUNT)
 
 export interface Insights {
 	range: ResolvedRange
-	/** Years with any transaction, oldest first, for picking one. */
+	/** From the first transaction's year to now, oldest first, for picking one; empty with none. */
 	years: number[]
 	months: MonthFlow[]
 	received: Total
@@ -436,12 +436,15 @@ export const insightsOf = (records: readonly SpendRecord[], range: InsightsRange
 	const outgoing = shown.filter(isOutflow)
 	const sales = shown.filter(isSale)
 	const thisYear = new Date(now).getFullYear()
-	const firstYear = records[0] ? new Date(records[0].at).getFullYear() : thisYear
+	const firstYear = records[0] ? new Date(records[0].at).getFullYear() : null
 	const first = purchases[0]
 
 	return {
 		range: resolved,
-		years: Array.from({ length: thisYear - firstYear + 1 }, (_, index) => firstYear + index),
+		years:
+			firstYear === null
+				? []
+				: Array.from({ length: thisYear - firstYear + 1 }, (_, index) => firstYear + index),
 		months,
 		received: totalOf(incoming),
 		highlights: highlightsOf(shownPurchases, months),

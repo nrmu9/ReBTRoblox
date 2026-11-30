@@ -91,7 +91,7 @@ interface Shown {
 
 export const describe = (soon: PendingSoon | null, checking: boolean, now: number): Shown | null => {
 	if (!soon) {
-		return checking ? { amount: "...", when: "", title: "Reading your pending sales" } : null
+		return checking ? { amount: "…", when: "", title: "Reading your pending sales" } : null
 	}
 
 	if (!soon.pending) {
@@ -175,7 +175,7 @@ const start = (pendingRow: HTMLTableRowElement, signal: AbortSignal, load: Load,
 		}
 	}
 
-	show({ amount: "...", when: "", title: "Reading your pending sales" })
+	show({ amount: "…", when: "", title: "Reading your pending sales" })
 	pendingRow.after(row)
 	void render(true)
 	onChange?.(() => void render(false))

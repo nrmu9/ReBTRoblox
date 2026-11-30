@@ -85,20 +85,20 @@ export const valueScale = (min: number, max: number): { ticks: number[]; low: nu
 
 /** The one tooltip a chart shows, kept inside its holder. */
 export const createTip = (holder: HTMLElement) => {
-	const tip = html`<div class="btr-chart-tip" role="status" hidden></div>`
+	const tip = html`<div class="btr-insights-chart-tip" role="status" hidden></div>`
 	holder.append(tip)
 
 	return {
 		/** At x and y within the chart drawn in from. */
 		show(content: TipContent, from: Element, x: number, y: number) {
 			tip.replaceChildren(
-				html`<div class="btr-chart-tip-title text-caption-medium content-muted">
+				html`<div class="btr-insights-chart-tip-title text-caption-medium content-muted">
 					${content.title}
 				</div>`,
 				...content.rows.map((row) => {
-					const line = html`<div class="btr-chart-tip-row">
-						<span class="btr-chart-key"></span>
-						<span class="btr-chart-tip-value text-label-medium content-default"></span>
+					const line = html`<div class="btr-insights-chart-tip-row">
+						<span class="btr-insights-chart-key"></span>
+						<span class="btr-insights-chart-tip-value text-label-medium content-default"></span>
 						<span class="text-caption-medium content-muted">${row.label}</span>
 					</div>`
 					const key = line.firstElementChild as HTMLElement
@@ -109,7 +109,7 @@ export const createTip = (holder: HTMLElement) => {
 						key.remove()
 					}
 
-					line.querySelector(".btr-chart-tip-value")!.append(row.value)
+					line.querySelector(".btr-insights-chart-tip-value")!.append(row.value)
 					return line
 				}),
 			)
@@ -167,13 +167,19 @@ const drawYAxis = (root: SVGSVGElement, frame: Frame, ticks: readonly number[], 
 				x2: frame.width - frame.right,
 				y1: at,
 				y2: at,
-				class: tick === 0 ? "btr-chart-baseline" : "btr-chart-grid",
+				class: tick === 0 ? "btr-insights-chart-baseline" : "btr-insights-chart-grid",
 			},
 			root,
 		)
 		svg(
 			"text",
-			{ x: frame.left - 8, y: at, class: "btr-chart-label", "text-anchor": "end", dy: "0.32em" },
+			{
+				x: frame.left - 8,
+				y: at,
+				class: "btr-insights-chart-label",
+				"text-anchor": "end",
+				dy: "0.32em",
+			},
 			root,
 		).textContent = format(tick)
 	}
@@ -183,7 +189,12 @@ const drawXTicks = (root: SVGSVGElement, frame: Frame, ticks: readonly Tick[], x
 	for (const tick of ticks) {
 		svg(
 			"text",
-			{ x: x(tick.at), y: frame.height - 6, class: "btr-chart-label", "text-anchor": "middle" },
+			{
+				x: x(tick.at),
+				y: frame.height - 6,
+				class: "btr-insights-chart-label",
+				"text-anchor": "middle",
+			},
 			root,
 		).textContent = tick.label
 	}
@@ -194,7 +205,7 @@ const chartElement = (width: number, height: number, label: string) => {
 		width,
 		height,
 		viewBox: `0 0 ${width} ${height}`,
-		class: "btr-chart content-muted",
+		class: "btr-insights-chart content-muted",
 		role: "img",
 		"aria-label": label,
 		tabindex: 0,
@@ -328,19 +339,19 @@ export const lineChart = (chart: LineChart): SVGSVGElement => {
 				"path",
 				{
 					d: `${path}V${base}H${points[0]![0].toFixed(1)}Z`,
-					class: "btr-chart-area",
+					class: "btr-insights-chart-area",
 					"data-color": line.color,
 				},
 				root,
 			)
 		}
 
-		svg("path", { d: path, class: "btr-chart-line", "data-color": line.color }, root)
+		svg("path", { d: path, class: "btr-insights-chart-line", "data-color": line.color }, root)
 		const end = points.at(-1)!
 		ends.push([
 			svg(
 				"circle",
-				{ cx: end[0], cy: end[1], r: 4, class: "btr-chart-dot", "data-color": line.color },
+				{ cx: end[0], cy: end[1], r: 4, class: "btr-insights-chart-dot", "data-color": line.color },
 				root,
 			),
 			line,
@@ -349,12 +360,16 @@ export const lineChart = (chart: LineChart): SVGSVGElement => {
 
 	const cross = svg(
 		"line",
-		{ y1: frame.top, y2: frame.height - frame.bottom, class: "btr-chart-cross" },
+		{ y1: frame.top, y2: frame.height - frame.bottom, class: "btr-insights-chart-cross" },
 		root,
 	)
 	cross.style.display = "none"
 	const dots = chart.series.map((line) =>
-		svg("circle", { r: 4, class: "btr-chart-dot", "data-color": line.color, display: "none" }, root),
+		svg(
+			"circle",
+			{ r: 4, class: "btr-insights-chart-dot", "data-color": line.color, display: "none" },
+			root,
+		),
 	)
 
 	const show = (index: number) => {
@@ -447,7 +462,11 @@ export const barChart = (chart: BarChart): SVGSVGElement => {
 		(index) => frame.left + band * (index + 0.5),
 	)
 
-	const hover = svg("rect", { y: frame.top, height: plotHeight(frame), class: "btr-chart-band" }, root)
+	const hover = svg(
+		"rect",
+		{ y: frame.top, height: plotHeight(frame), class: "btr-insights-chart-band" },
+		root,
+	)
 	hover.style.display = "none"
 
 	for (const [index, group] of chart.groups.entries()) {
@@ -460,7 +479,7 @@ export const barChart = (chart: BarChart): SVGSVGElement => {
 					"path",
 					{
 						d: barPath(left + series * (barWidth + BAR_GAP), barWidth, base, top),
-						class: "btr-chart-bar",
+						class: "btr-insights-chart-bar",
 						"data-color": must(chart.series[series], "series").color,
 					},
 					root,
@@ -519,18 +538,20 @@ export const heatStep = (value: number, max: number): number =>
 /** A grid of cells, darker for more. */
 export const heatMap = (chart: HeatMap): HTMLElement => {
 	const max = Math.max(0, ...chart.values)
-	const root = html`<div class="btr-heat" role="img" tabindex="0"></div>`
+	const root = html`<div class="btr-insights-heat" role="img" tabindex="0"></div>`
 	root.setAttribute("aria-label", chart.label)
-	root.style.setProperty("--btr-heat-columns", String(chart.columns.length))
+	root.style.setProperty("--btr-insights-heat-columns", String(chart.columns.length))
 
 	const cells: HTMLElement[] = []
 
 	for (const [row, rowLabel] of chart.rows.entries()) {
-		root.append(html`<span class="btr-heat-row text-caption-small content-muted">${rowLabel}</span>`)
+		root.append(
+			html`<span class="btr-insights-heat-row text-caption-small content-muted">${rowLabel}</span>`,
+		)
 
 		for (let column = 0; column < chart.columns.length; column++) {
 			const index = row * chart.columns.length + column
-			const cell = html`<span class="btr-heat-cell"></span>`
+			const cell = html`<span class="btr-insights-heat-cell"></span>`
 			cell.dataset["step"] = String(heatStep(chart.values[index] ?? 0, max))
 			cell.dataset["index"] = String(index)
 			cells.push(cell)
@@ -542,7 +563,7 @@ export const heatMap = (chart: HeatMap): HTMLElement => {
 
 	for (const [column, label] of chart.columns.entries()) {
 		root.append(
-			html`<span class="btr-heat-column text-caption-small content-muted"
+			html`<span class="btr-insights-heat-column text-caption-small content-muted"
 				>${column % chart.labelEvery ? "" : label}</span
 			>`,
 		)
@@ -569,7 +590,9 @@ export const heatMap = (chart: HeatMap): HTMLElement => {
 		chart.tip.hide()
 	}
 
-	on(root, "pointerover", ".btr-heat-cell", (ev) => show(Number(ev.currentTarget.dataset["index"])))
+	on(root, "pointerover", ".btr-insights-heat-cell", (ev) =>
+		show(Number(ev.currentTarget.dataset["index"])),
+	)
 	on(root, "pointerleave", hide)
 	keyboard(root, cells.length, show, hide, chart.columns.length)
 
@@ -580,7 +603,7 @@ export interface RankEntry {
 	name: string
 	link: string | null
 	/** Beside the name, such as how many times it was bought. */
-	note: string
+	note: Node | string
 	value: number
 	icon?: HTMLImageElement
 }
@@ -597,10 +620,11 @@ export const rankList = (
 	for (const entry of entries) {
 		const item = html`<li class="btr-rank-item">
 			<span class="btr-rank-name text-body-medium content-default"></span>
-			<span class="btr-rank-note text-caption-medium content-muted">${entry.note}</span>
+			<span class="btr-rank-note text-caption-medium content-muted"></span>
 			<span class="btr-rank-value text-body-medium content-default"></span>
 			<span class="btr-rank-track"><span class="btr-rank-bar"></span></span>
 		</li>`
+		item.querySelector(".btr-rank-note")!.append(entry.note)
 		const name = item.querySelector(".btr-rank-name")!
 
 		if (entry.icon) {
@@ -660,13 +684,13 @@ export const dataTable = (headers: readonly string[], rows: readonly (readonly (
 
 /** The legend: a swatch shaped like the mark, and the series' name in text colour. */
 export const legend = (series: readonly Series[], shape: "bar" | "line") => {
-	const list = html`<ul class="btr-chart-legend"></ul>`
+	const list = html`<ul class="btr-insights-chart-legend"></ul>`
 
 	for (const entry of series) {
 		const item = html`<li class="text-caption-medium content-muted">
-			<span class="btr-chart-swatch"></span>${entry.label}
+			<span class="btr-insights-chart-swatch"></span>${entry.label}
 		</li>`
-		const swatch = item.querySelector<HTMLElement>(".btr-chart-swatch")!
+		const swatch = item.querySelector<HTMLElement>(".btr-insights-chart-swatch")!
 		swatch.dataset["color"] = entry.color
 		swatch.dataset["shape"] = shape
 		list.append(item)

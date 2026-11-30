@@ -3,6 +3,7 @@ import type { EarnKind, Hold, PendingEntry } from "@/features/spending/earnData"
 import type { MoveKind } from "@/features/spending/moveData"
 import { storage } from "@/platform/extensionStorage"
 import { backupAtKey, backupKey, decodeBackup, encodeBackup } from "@/features/spending/backup"
+import { isRecord } from "@/platform/pageInput"
 
 export type ScanKind = SpendKind | EarnKind | MoveKind
 
@@ -11,7 +12,7 @@ export type ScanKind = SpendKind | EarnKind | MoveKind
 export interface ScanState {
 	/** Where an unfinished run picks up, or null if none is under way. */
 	cursor: string | null
-	/** The unfinished run is catching up on new transactions, and stops at one it already has. */
+	/** The unfinished run is catching up on new transactions, and stops at what was read before. */
 	catchingUp: boolean
 	/** The whole history has been read once. */
 	complete: boolean
@@ -23,6 +24,10 @@ export interface ScanState {
 	failedRuns: number
 	/** Bumped when a kind starts keeping records it used to skip, so its history is read again once. */
 	version?: number
+	/** Every transaction up to this time has been read once, so a catch-up can stop there. */
+	seenTo?: number | undefined
+	/** The newest transaction the unfinished run has read, which becomes seenTo when it ends. */
+	runNewest?: number | undefined
 }
 
 export const newScanState = (): ScanState => ({
@@ -33,6 +38,24 @@ export const newScanState = (): ScanState => ({
 	checkedAt: 0,
 	failedRuns: 0,
 })
+
+/** The newest and oldest times on a page of Roblox's transactions, or null if none has one. */
+export const pageTimes = (page: readonly unknown[]): { newest: number; oldest: number } | null => {
+	const times = page.flatMap((raw) => {
+		const created = isRecord(raw) ? raw["created"] : undefined
+		const at = typeof created === "string" ? Date.parse(created) : Number.NaN
+		return Number.isFinite(at) ? [at] : []
+	})
+
+	return times.length ? { newest: Math.max(...times), oldest: Math.min(...times) } : null
+}
+
+/**
+ * A catch-up is done at a page with a record it already has, or one reaching back to what was read
+ * before; the second covers kinds that keep few records, like trades that only ever gave Robux.
+ */
+export const caughtUp = (known: number, oldest: number | undefined, seenTo: number | undefined): boolean =>
+	known > 0 || (oldest !== undefined && seenTo !== undefined && oldest <= seenTo)
 
 const DB_NAME = "rebtroblox-spending"
 

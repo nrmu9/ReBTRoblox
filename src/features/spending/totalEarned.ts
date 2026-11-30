@@ -1,17 +1,20 @@
 import { watch } from "@/dom/watch"
 import { html } from "@/dom/html"
 import { backgroundScript } from "@/platform/messaging"
-import { formatNumber } from "@/util"
 import type { SourceTotal } from "@/features/spending/earnData"
 import type { EarningsSummary } from "@/features/spending/earnings"
 import { row, section, stat } from "@/features/spending/totalSpent"
 import {
+	CUT_OFF,
 	earningsScanningText,
 	formatDay,
+	LOADING,
 	onScanChange,
 	openDialog,
 	robuxAmount,
 	salesText,
+	statusLine,
+	timesText,
 	type Dialog,
 } from "@/features/spending/ui"
 import { on } from "@/dom/events"
@@ -20,7 +23,7 @@ import { find } from "@/dom/query"
 const sourceRow = (source: SourceTotal) =>
 	row(
 		source.label,
-		source.key.startsWith("Sale:") ? salesText(source.count) : `x${formatNumber(source.count)}`,
+		source.key.startsWith("Sale:") ? salesText(source.count) : timesText(source.count),
 		robuxAmount(source.robux),
 	)
 
@@ -43,9 +46,7 @@ const render = (dialog: Dialog, summary: EarningsSummary) => {
 		summary.sales
 			? "Sales count from when they're made, including ones Roblox still holds as pending."
 			: "",
-		status.earningsReachedLimit
-			? "Roblox doesn't let the oldest part of your history be read, so it isn't counted."
-			: "",
+		status.earningsReachedLimit ? `${CUT_OFF}, so it isn't counted.` : "",
 	]
 
 	dialog.body.replaceChildren(
@@ -60,7 +61,7 @@ const render = (dialog: Dialog, summary: EarningsSummary) => {
 const openTotalEarned = (userId: number) => {
 	const controller = new AbortController()
 	const dialog = openDialog("Total Earned", () => controller.abort())
-	dialog.body.append(html`<p class="text-body-medium content-muted margin-none">Loading...</p>`)
+	dialog.body.append(statusLine(LOADING))
 
 	const load = async () => {
 		const summary = await backgroundScript.ask("earningsSummary", userId)
@@ -70,11 +71,7 @@ const openTotalEarned = (userId: number) => {
 		}
 
 		if (!summary) {
-			dialog.body.replaceChildren(
-				html`<p class="text-body-medium content-system-alert margin-none">
-					Couldn't read your earnings
-				</p>`,
-			)
+			dialog.body.replaceChildren(statusLine("Couldn't read your earnings", true))
 			return
 		}
 

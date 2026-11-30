@@ -15,6 +15,26 @@ export const purchasesText = (count: number): string =>
 
 export const salesText = (count: number): string => (count === 1 ? "1 sale" : `${formatNumber(count)} sales`)
 
+export const monthsText = (count: number): string =>
+	count === 1 ? "1 month" : `${formatNumber(count)} months`
+
+/** How many times, as "×3". */
+export const timesText = (count: number): string => `×${formatNumber(count)}`
+
+export const LOADING = "Loading…"
+export const EMPTY = "Nothing in this time"
+export const CUT_OFF = "Roblox doesn't let the oldest part of your history be read"
+const FIRST_READ = "Reading your transaction history. This can take a few minutes the first time"
+
+/** A line in place of what's loading, or of what couldn't be read. */
+export const statusLine = (text: string, alert = false): HTMLElement =>
+	html`<p class="text-body-medium ${alert ? "content-system-alert" : "content-muted"} margin-none">
+		${text}
+	</p>`
+
+export const emptyLine = (): HTMLElement =>
+	html`<p class="text-body-small content-muted margin-none">${EMPTY}</p>`
+
 export const formatMoney = (amount: number, currency: string): string => {
 	try {
 		return new Intl.NumberFormat(undefined, { style: "currency", currency }).format(amount)
@@ -90,12 +110,10 @@ export const onScanChange = (
 	)
 }
 
-export const scanningText = (status: ScanStatus): string =>
-	status.purchases
+export const scanningText = (status: ScanStatus | null): string =>
+	status?.purchases
 		? `Still reading your transaction history: ${purchasesText(status.purchases)} so far`
-		: "Reading your transaction history. This can take a few minutes the first time"
+		: FIRST_READ
 
 export const earningsScanningText = (status: ScanStatus): string =>
-	status.sales
-		? `Still reading your transaction history: ${salesText(status.sales)} so far`
-		: "Reading your transaction history. This can take a few minutes the first time"
+	status.sales ? `Still reading your transaction history: ${salesText(status.sales)} so far` : FIRST_READ

@@ -4,7 +4,7 @@ import { gameUniverseId } from "@/features/game/dom"
 import { html } from "@/dom/html"
 import { backgroundScript } from "@/platform/messaging"
 import { formatNumber } from "@/util"
-import { formatDay, purchasesText } from "@/features/spending/ui"
+import { formatDay, purchasesText, timesText } from "@/features/spending/ui"
 import { loggedInUserPromise } from "@/runtime/user"
 import { find } from "@/dom/query"
 
@@ -35,7 +35,7 @@ export const addGameSpent = async (
 				`${purchasesText(spent.count)}${spent.last ? `, last on ${formatDay(spent.last)}` : ""}`,
 				...spent.top.map(
 					(item) =>
-						`${item.name}${item.count > 1 ? ` ×${item.count}` : ""}: ${formatNumber(item.robux)}`,
+						`${item.name}${item.count > 1 ? ` ${timesText(item.count)}` : ""}: ${formatNumber(item.robux)}`,
 				),
 			].join("\n")
 

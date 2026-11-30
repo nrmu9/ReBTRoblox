@@ -423,6 +423,10 @@ test("Insights keep to the range picked", () => {
 	})
 })
 
+test("An empty history has no years to pick, so the tab can say it's empty", () => {
+	assert.deepEqual(insightsOf([], { type: "last12" }, Date.now()).years, [])
+})
+
 test("Chart scales are round, and the heat steps start at one", () => {
 	assert.deepEqual(niceTicks(0, 950), [0, 250, 500, 750, 1000])
 	assert.deepEqual(niceTicks(-120, 300), [-200, 0, 200, 400])

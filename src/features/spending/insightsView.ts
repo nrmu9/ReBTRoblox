@@ -1,5 +1,6 @@
 import { html } from "@/dom/html"
 import { on } from "@/dom/events"
+import { findAll } from "@/dom/query"
 import { backgroundScript } from "@/platform/messaging"
 import { btrLocalStorage } from "@/platform/localStorage"
 import { formatNumber } from "@/util"
@@ -134,7 +135,7 @@ const tilesOf = (data: InsightsAnswer) => {
 		tile(
 			"Each month",
 			rounded(highlights.perMonth),
-			`On average, over ${range.months.length === 1 ? "1 month" : `${range.months.length} months`}`,
+			`On average, over ${ui.monthsText(range.months.length)}`,
 		),
 		tile("Each purchase", highlights.spent.count ? rounded(highlights.perPurchase) : none, "On average"),
 		tile(
@@ -215,9 +216,7 @@ const balanceSection = (data: InsightsAnswer, width: number, tip: Tip): Section 
 		data.sales
 			? "Sales count from the day they were made, though Roblox may hold their Robux for a few days."
 			: "",
-		notes.cutoff !== null
-			? `Starts on ${ui.formatDay(notes.cutoff)}, as Roblox doesn't let all of your older history be read.`
-			: "",
+		notes.cutoff !== null ? `Starts on ${ui.formatDay(notes.cutoff)}, as ${ui.CUT_OFF}.` : "",
 		lowest < 0
 			? "It dips below zero, so some Robux that left your account, like Robux you sent to others, aren't in your history."
 			: "",
@@ -399,7 +398,7 @@ const compareSection = (data: InsightsAnswer, width: number, tip: Tip): Section 
 	}
 }
 
-const timesAmount = (count: number): Node => document.createTextNode(`×${formatNumber(count)}`)
+const timesAmount = (count: number): Node => document.createTextNode(ui.timesText(count))
 
 const iconFor = () => {
 	const image = document.createElement("img")
@@ -412,7 +411,7 @@ const topList = (
 	title: string,
 	entries: readonly GroupTotal[],
 	list: ListKind,
-	note: (entry: GroupTotal) => string,
+	note: (entry: GroupTotal) => Node | string,
 	color: SeriesColor,
 	by: "robux" | "count" = "robux",
 ) => {
@@ -433,15 +432,13 @@ const topList = (
 		<h3 class="text-title-medium content-default margin-none">${title}</h3>
 	</section>`
 	part.append(
-		rows.length
-			? rankList(rows, color, by === "count" ? timesAmount : ui.robuxAmount)
-			: html`<p class="text-body-small content-muted margin-none">Nothing in this time</p>`,
+		rows.length ? rankList(rows, color, by === "count" ? timesAmount : ui.robuxAmount) : ui.emptyLine(),
 	)
 	host.showIcons(list, images)
 	return part
 }
 
-const timesText = (entry: GroupTotal) => (entry.count > 1 ? `×${formatNumber(entry.count)}` : "")
+const timesText = (entry: GroupTotal) => (entry.count > 1 ? ui.timesText(entry.count) : "")
 
 const weekSection = (data: InsightsAnswer, tip: Tip): Section => {
 	const monday = new Date(2024, 0, 8)
@@ -455,14 +452,14 @@ const weekSection = (data: InsightsAnswer, tip: Tip): Section => {
 		new Date(2024, 0, 7, hour).toLocaleTimeString(undefined, { hour: "numeric" }),
 	)
 	const { count, robux } = data.week
-	const scale = html`<div class="btr-heat-scale text-caption-medium content-muted">
-		Fewer<span class="btr-heat-steps"></span>More
+	const scale = html`<div class="btr-insights-heat-scale text-caption-medium content-muted">
+		Fewer<span class="btr-insights-heat-steps"></span>More
 	</div>`
 
 	for (let step = 1; step <= HEAT_STEPS; step++) {
-		const swatch = html`<span class="btr-heat-cell"></span>`
+		const swatch = html`<span class="btr-insights-heat-cell"></span>`
 		swatch.dataset["step"] = String(step)
-		scale.querySelector(".btr-heat-steps")!.append(swatch)
+		scale.querySelector(".btr-insights-heat-steps")!.append(swatch)
 	}
 
 	return {
@@ -547,7 +544,7 @@ const sourceEntries = (data: InsightsAnswer): RankEntry[] =>
 	data.sources.map((source) => ({
 		name: source.label,
 		link: null,
-		note: source.key === "premium" ? `${source.count} months` : "",
+		note: source.key === "premium" ? ui.monthsText(source.count) : "",
 		value: source.robux,
 	}))
 
@@ -572,21 +569,17 @@ const render = (host: InsightsHost, data: InsightsAnswer, width: number, tables:
 	const chartHolder = html`<div class="btr-insights-charts"></div>`
 	const tip = createTip(chartHolder)
 
-	if (data.notes.scanning) {
-		parts.push(
-			html`<p class="text-body-medium content-muted margin-none">
-				Still reading your transaction history, so some of it is missing for now
-			</p>`,
-		)
-	}
-
 	if (!data.years.length) {
 		parts.push(
-			html`<p class="text-body-medium content-muted margin-none">
-				Nothing in your transaction history yet
-			</p>`,
+			ui.statusLine(
+				data.notes.scanning ? ui.scanningText(null) : "Nothing in your transaction history yet",
+			),
 		)
 		return parts
+	}
+
+	if (data.notes.scanning) {
+		parts.push(ui.statusLine("Still reading your transaction history, so some of it is missing for now"))
 	}
 
 	const tiles = html`<div class="btr-insights-tiles"></div>`
@@ -632,7 +625,7 @@ const render = (host: InsightsHost, data: InsightsAnswer, width: number, tables:
 			"Most bought",
 			top.mostBought,
 			"item",
-			(entry) => `${formatNumber(entry.robux)} Robux`,
+			(entry) => ui.robuxAmount(entry.robux),
 			"first",
 			"count",
 		),
@@ -653,7 +646,7 @@ const render = (host: InsightsHost, data: InsightsAnswer, width: number, tables:
 					"first",
 					ui.robuxAmount,
 				)
-			: html`<p class="text-body-small content-muted margin-none">Nothing in this time</p>`,
+			: ui.emptyLine(),
 	)
 	lists.append(types)
 	parts.push(lists)
@@ -725,14 +718,13 @@ export const showInsights = (host: InsightsHost): void => {
 	const tables = new Set<string>()
 
 	const controls = rangeControls()
-	const root = html`<div class="btr-insights">
-		<p class="text-body-medium content-muted margin-none">Loading...</p>
-	</div>`
+	const root = html`<div class="btr-insights"></div>`
+	root.append(ui.statusLine(ui.LOADING))
 	host.controls.replaceChildren(controls)
 	host.holder.replaceChildren(root)
 
 	const renderControls = () => {
-		for (const button of controls.querySelectorAll<HTMLElement>("[data-range]")) {
+		for (const button of findAll<HTMLElement>(controls, "[data-range]")) {
 			button.setAttribute("aria-pressed", String(button.dataset["range"] === range.type))
 		}
 
@@ -768,11 +760,8 @@ export const showInsights = (host: InsightsHost): void => {
 		root.classList.remove("btr-insights-loading")
 
 		if (!answer) {
-			root.replaceChildren(
-				html`<p class="text-body-medium content-system-alert margin-none">
-					Couldn't read your history
-				</p>`,
-			)
+			drawn = ""
+			root.replaceChildren(ui.statusLine("Couldn't read your history", true))
 			return
 		}
 

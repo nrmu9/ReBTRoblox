@@ -30,9 +30,11 @@ import {
 } from "@/features/spending/earnData"
 import {
 	backupSavedAt,
+	caughtUp,
 	getRecords,
 	getScanState,
 	newScanState,
+	pageTimes,
 	putRecords,
 	saveBackup,
 	setScanState,
@@ -228,7 +230,7 @@ const scanKind = async (userId: number, kind: ScanKind): Promise<void> => {
 	const version = KIND_VERSIONS[kind]
 
 	if (version && (state.version ?? 1) < version) {
-		Object.assign(state, newScanState(), { version })
+		Object.assign(state, newScanState(), { version, seenTo: undefined, runNewest: undefined })
 		await setScanState(userId, kind, state)
 	}
 
@@ -239,7 +241,19 @@ const scanKind = async (userId: number, kind: ScanKind): Promise<void> => {
 
 	const save = (changes: Partial<ScanState>) => setScanState(userId, kind, Object.assign(state, changes))
 	const finish = (changes: Partial<ScanState> = {}) =>
-		save({ cursor: null, catchingUp: false, checkedAt: Date.now(), failedRuns: 0, ...changes })
+		save({
+			cursor: null,
+			catchingUp: false,
+			checkedAt: Date.now(),
+			failedRuns: 0,
+			runNewest: undefined,
+			...changes,
+		})
+	// Only a run that read through to what it had moves seenTo, not one given up on.
+	const readThrough = (): Partial<ScanState> =>
+		state.runNewest !== undefined && state.runNewest > (state.seenTo ?? -Infinity)
+			? { seenTo: state.runNewest }
+			: {}
 
 	while (isKindEnabled(kind)) {
 		const page = await fetchPage(historyPage(userId, kind, cursor))
@@ -251,7 +265,7 @@ const scanKind = async (userId: number, kind: ScanKind): Promise<void> => {
 		}
 
 		if (page.type === "end") {
-			await finish({ complete: true, reachedLimit: true })
+			await finish({ complete: true, reachedLimit: true, ...readThrough() })
 			return
 		}
 
@@ -283,13 +297,20 @@ const scanKind = async (userId: number, kind: ScanKind): Promise<void> => {
 		if (known < records.length) {
 			unsaved.add(userId)
 		}
-		const more = !!page.next && !(catchingUp && known > 0)
+
+		const times = pageTimes(page.data)
+
+		if (times) {
+			state.runNewest = Math.max(state.runNewest ?? times.newest, times.newest)
+		}
+
+		const more = !!page.next && !(catchingUp && caughtUp(known, times?.oldest, state.seenTo))
 
 		if (page.next && more) {
 			cursor = page.next
 			await save({ cursor, catchingUp, failedRuns: 0 })
 		} else {
-			await finish(page.next ? {} : { complete: true })
+			await finish({ ...readThrough(), ...(page.next ? {} : { complete: true }) })
 		}
 
 		if (kind === "Purchase" || kind === "Sale") {
