@@ -1,11 +1,11 @@
 import { defineFeature } from "@/runtime/define"
-import { isRecord, listOf, str } from "@/api/check"
-import { isId } from "@/platform/pageInput"
+import { api, pages } from "@/api"
+import { groups as groupCache } from "@/api/cache"
+import { isId } from "@/api/check"
 import { watch } from "@/dom/watch"
 import { html } from "@/dom/html"
 import { btrLocalStorage } from "@/platform/localStorage"
-import { formatNumber, getJson } from "@/util"
-import { allPages, cursorParam } from "@/api/helpers"
+import { formatNumber } from "@/util"
 import { sumVisits } from "@/features/social/parse"
 
 // A community's creation never changes; visits are kept for an hour.
@@ -24,14 +24,7 @@ const createdAt = async (groupId: number): Promise<number | null> => {
 		return cached
 	}
 
-	const json = await getJson(`https://groups.roblox.com/v2/groups?groupIds=${groupId}`)
-	const created = Date.parse(
-		str(
-			listOf(json, "data", (group) =>
-				isRecord(group) && group["id"] === groupId ? group : null,
-			)?.[0]?.["created"],
-		) ?? "",
-	)
+	const created = Date.parse((await groupCache.get(groupId))?.created ?? "")
 
 	if (!Number.isFinite(created)) {
 		return null
@@ -49,9 +42,9 @@ const totalVisits = async (groupId: number): Promise<number | null> => {
 		return cached
 	}
 
-	const games = await allPages(
-		(cursor) =>
-			`https://games.roblox.com/v2/groups/${groupId}/gamesV2?accessFilter=${PUBLIC_ONLY}&limit=50&sortOrder=Desc${cursorParam(cursor)}`,
+	const games = await pages(
+		api.games.ofGroup,
+		{ groupId, accessFilter: PUBLIC_ONLY, limit: 50 },
 		{ maxPages: MAX_PAGES },
 	)
 

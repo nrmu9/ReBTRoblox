@@ -8,7 +8,8 @@ import { AssetCache } from "@/engine/AssetCache"
 import { AnimationPreviewAssetTypeIds, WearableAssetTypeIds } from "@/engine/assetTypes"
 import { AssetType } from "@/engine/Constants"
 import type { ItemPreviewer } from "@/engine/Preview"
-import { RobloxApi } from "@/api/RobloxApi"
+import { api } from "@/api"
+import { bundleDetails } from "@/api/cache"
 import { on } from "@/dom/events"
 import type { RBXInstance } from "@/engine/Parser/ModelParser"
 import { readAvatarOutfit, readBundleDetails, type AvatarOutfit } from "@/features/assetTools/bundle"
@@ -246,7 +247,7 @@ export const initPreview = async (assetId: number, assetTypeId: number | null, i
 
 	if (isBundle) {
 		assetPromises.push(
-			RobloxApi.catalog.getBundleDetails(assetId).then((json) => {
+			bundleDetails.get(assetId).then((json) => {
 				const details = must(readBundleDetails(json), "bundle details")
 				bundleType = details.bundleType
 
@@ -256,11 +257,11 @@ export const initPreview = async (assetId: number, assetTypeId: number | null, i
 					for (const item of details.items) {
 						if (item.type === "UserOutfit") {
 							promises.push(
-								RobloxApi.avatar
-									.getOutfitDetails(item.id)
+								api.avatar
+									.outfit({ outfitId: item.id })
 									.catch(() =>
 										delay(BUNDLE_RETRY_WAIT).then(() =>
-											RobloxApi.avatar.getOutfitDetails(item.id),
+											api.avatar.outfit({ outfitId: item.id }),
 										),
 									)
 									.then((details) => {

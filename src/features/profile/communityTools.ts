@@ -2,7 +2,7 @@ import { defineFeature } from "@/runtime/define"
 import { watch } from "@/dom/watch"
 import { html } from "@/dom/html"
 import { field, isId, listOf } from "@/api/check"
-import { getJson } from "@/util"
+import { api, orNull } from "@/api"
 import { waitForRobloxResponse } from "@/api/robloxResponses"
 import {
 	COMMUNITY_SORTS,
@@ -110,7 +110,7 @@ const TILE = "[id='collection-carousel-item'], [class*='-carouselItem']"
 export const initRobloxLayoutCommunities = (userId: number, signal: AbortSignal): void => {
 	const url = `https://groups.roblox.com/v1/users/${userId}/groups/roles`
 	const roles = waitForRobloxResponse((responseUrl) => responseUrl.startsWith(url))
-		.then((json) => json ?? getJson(url))
+		.then(async (json) => json ?? { data: await orNull(api.groups.rolesOf({ userId })) })
 		.then(readRoles)
 
 	let byGroup = new Map<number, Role>()

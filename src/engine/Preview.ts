@@ -4,10 +4,9 @@ import { html } from "@/dom/html"
 import { delay, must, ready } from "@/util"
 import { SETTINGS } from "@/platform/settings"
 import { AssetCache } from "@/engine/AssetCache"
-import { RobloxApi } from "@/api/RobloxApi"
-import { thumbnails } from "@/api/cache"
-import { isId, isRecord, str } from "@/api/check"
-import { robloxFetch } from "@/api/request"
+import { bundleDetails, thumbnails } from "@/api/cache"
+import { isId, isRecord } from "@/api/check"
+import { api, orNull } from "@/api"
 import { RBXScene } from "@/engine/Scene"
 import {
 	AccessoryAssetTypeIds,
@@ -161,7 +160,7 @@ const isOutfitChoice = (target: string): target is OutfitChoice =>
 const isBundleAnimation = (anim: AnyAnimation): anim is BundleAnimation => !!anim.isBundleAnim
 
 function getAvatarRules() {
-	return keepIfGood("rules", () => RobloxApi.avatar.getAvatarRules(), isRules)
+	return keepIfGood("rules", () => api.avatar.rules(), isRules)
 }
 
 function solveBodyColors(bodyColor3s: Record<string, string>) {
@@ -176,7 +175,7 @@ function solveBodyColors(bodyColor3s: Record<string, string>) {
 }
 
 function getOutfitData(id: number): Promise<Appearance> {
-	return keepIfGood(`outfit${id}`, () => RobloxApi.avatar.getOutfitDetails(id), isAppearance).then(
+	return keepIfGood(`outfit${id}`, () => api.avatar.outfit({ outfitId: id }), isAppearance).then(
 		({ scale, bodyColor3s, ...data }) => ({
 			...data,
 			scales: scale as Scales,
@@ -193,13 +192,11 @@ const withBodyColors = ({ bodyColor3s, ...data }: RawAppearance): Appearance => 
 })
 
 function getPlayerAppearance(userId: number) {
-	return keepIfGood(`user${userId}`, () => RobloxApi.avatar.getUserAvatar(userId), isAppearance).then(
-		withBodyColors,
-	)
+	return keepIfGood(`user${userId}`, () => api.avatar.ofUser({ userId }), isAppearance).then(withBodyColors)
 }
 
 function getCurrentAppearance() {
-	return keepIfGood("current", () => RobloxApi.avatar.getCurrentAvatar(), isAppearance).then(
+	return keepIfGood("current", () => api.avatar.current(), isAppearance).then(
 		withBodyColors,
 		// Signed out or refused: the default look still shows the item.
 		() => getOutfitData(1116516198),
@@ -1243,12 +1240,14 @@ export class ItemPreviewer extends AvatarPreviewer {
 			bundleOutfitBtn.style.display = ""
 			req(bundleOutfitBtn, "img").src = ``
 
-			const url = `https://thumbnails.roblox.com/v1/users/outfits?userOutfitIds=${outfitId}&size=150x150&format=Png&isCircular=false`
-			void robloxFetch({ url, credentials: "same-origin", retries: 0 }).then(async (resp) => {
-				const json: unknown = await resp.json()
-				const list = isRecord(json) ? json["data"] : null
-				const result: unknown = Array.isArray(list) ? list[0] : null
-				const imageUrl = isRecord(result) ? str(result["imageUrl"]) : null
+			const request = {
+				kind: "users/outfits",
+				ids: [outfitId],
+				size: "150x150",
+				isCircular: false,
+			} as const
+			void orNull(api.thumbnails.of(request, { retries: 0 })).then((found) => {
+				const imageUrl = found?.[0]?.imageUrl
 
 				if (imageUrl) {
 					req(bundleOutfitBtn, "img").src = imageUrl
@@ -1722,10 +1721,9 @@ export const HoverPreview = (() => {
 
 	/** First, which wearable or animation each lookup found; then the bundle's own outfit, if any. */
 	const readBundle = async (assetId: number): Promise<[ItemRef[], AvatarOutfit | null]> => {
-		const details: unknown = await RobloxApi.catalog.getBundleDetails(assetId)
-		const list = isRecord(details) ? details["items"] : null
+		const list = (await bundleDetails.get(assetId))?.items
 
-		if (!Array.isArray(list)) {
+		if (!list) {
 			throw new Error("bundle details have no items")
 		}
 		const refPromises: Promise<ItemRef | null>[] = []
@@ -1751,7 +1749,7 @@ export const HoverPreview = (() => {
 					),
 				)
 			} else if (type === "UserOutfit") {
-				outfitPromises.push(RobloxApi.avatar.getOutfitDetails(id).catch(() => null))
+				outfitPromises.push(orNull(api.avatar.outfit({ outfitId: id })))
 			}
 		}
 

@@ -1,6 +1,7 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { allPages, chunks, cursorParam, friendIdsOf, getPresences, inBatches } from "@/api/helpers"
+import { ApiError, pages } from "@/api"
+import { chunks, friendIdsOf, getPresences, inBatches } from "@/api/helpers"
 
 const fakeFetch = (pages: Record<string, unknown>) => {
 	const asked: string[] = []
@@ -35,35 +36,54 @@ test("batches are asked one after another, and a failed one adds nothing", async
 	assert.deepEqual(results, [10, 20, 50])
 })
 
-test("every page of a list is read, following its cursor", async () => {
-	const url = (cursor: string) => `https://x.roblox.com/list?limit=2${cursorParam(cursor)}`
+type Params = { cursor?: string }
 
-	fakeFetch({
-		[url("")]: { data: [1, 2], nextPageCursor: "b c" },
-		[url("b c")]: { data: [3], nextPageCursor: null },
+/** A paged call answering from a list of pages by cursor; a missing one fails like a refused request. */
+const pagedCall = (byCursor: Record<string, { items: number[]; next: string }>) => {
+	const asked: Params[] = []
+
+	const call = async (params: Params) => {
+		asked.push(params)
+		const page = byCursor[params.cursor ?? ""]
+
+		if (!page) {
+			throw new ApiError("status", "https://x.roblox.com/list", null, 404)
+		}
+
+		return page
+	}
+
+	return { asked, call }
+}
+
+test("every page of a list is read, following its cursor, the first without one", async () => {
+	const { asked, call } = pagedCall({
+		"": { items: [1, 2], next: "b c" },
+		"b c": { items: [3], next: "" },
 	})
 
-	assert.deepEqual(await allPages(url), [1, 2, 3])
+	assert.deepEqual(await pages(call, {}), [1, 2, 3])
+	assert.deepEqual(asked, [{}, { cursor: "b c" }])
 })
 
 test("a list with a page that failed is null, not shorter", async () => {
-	const url = (cursor: string) => `https://x.roblox.com/list${cursorParam(cursor)}`
+	const { call } = pagedCall({ "": { items: [1, 2], next: "next" } })
 
-	fakeFetch({ [url("")]: { data: [1, 2], nextPageCursor: "next" } })
-
-	assert.equal(await allPages(url), null)
+	assert.equal(await pages(call, {}), null)
 })
 
-test("a list stops at the most pages it may read", async () => {
-	const url = (cursor: string) => `https://x.roblox.com/list?page=${cursor}`
-	const asked = fakeFetch({
-		[url("")]: { data: [1], nextPageCursor: "2" },
-		[url("2")]: { data: [2], nextPageCursor: "3" },
-		[url("3")]: { data: [3], nextPageCursor: null },
+test("a list stops at the most pages it may read, and at a cursor that repeats", async () => {
+	const { asked, call } = pagedCall({
+		"": { items: [1], next: "2" },
+		"2": { items: [2], next: "3" },
+		"3": { items: [3], next: "3" },
 	})
+	const read: number[] = []
 
-	assert.deepEqual(await allPages(url, { maxPages: 2 }), [1, 2])
+	assert.deepEqual(await pages(call, {}, { maxPages: 2, onPage: (count) => read.push(count) }), [1, 2])
 	assert.equal(asked.length, 2)
+	assert.deepEqual(read, [0, 1])
+	assert.deepEqual(await pages(call, {}), [1, 2, 3])
 })
 
 test("friends are read from the friends list's own keys", async () => {

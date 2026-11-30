@@ -74,8 +74,6 @@ export interface ContextMenuItems {
 	items: Record<string, unknown>
 }
 
-export type BackgroundCallResult = { success: true; result: unknown } | { success: false; result: string }
-
 export interface BackgroundMessages {
 	checkPermissions: { data: Nothing; answer: boolean }
 	requestPermissions: { data: Nothing; answer: boolean }
@@ -177,10 +175,10 @@ export interface BackgroundMessages {
 	/** The banned profile or hidden item this tab was redirected away from, if any. */
 	hiddenPageRedirect: { data: Nothing; answer: import("@/features/hiddenPages/paths").HiddenTarget | null }
 
-	/** RobloxApi calls only the background can make. */
-	[call: `RobloxApi.${string}`]: {
-		data: { args: unknown; xsrf: string | null }
-		answer: BackgroundCallResult
+	/** Endpoint calls only the background can make. */
+	apiInBackground: {
+		data: { name: import("@/api/background").BackgroundEndpoint; params: unknown }
+		answer: import("@/api/background").BackgroundAnswer
 	}
 }
 

@@ -6,7 +6,7 @@ import { injectScript } from "@/platform/messaging"
 import { initContentButton } from "@/features/assetTools/contentButton"
 import { initDownloadButton } from "@/features/assetTools/downloadButton"
 import { initExplorer } from "@/features/assetTools/explorer"
-import { RobloxApi } from "@/api/RobloxApi"
+import { assetDetails } from "@/api/cache"
 import { find } from "@/dom/query"
 import { on } from "@/dom/events"
 
@@ -51,7 +51,7 @@ class AssetDetailsPage {
 	constructor(assetId: number) {
 		this.assetId = assetId
 
-		void RobloxApi.economy.getAssetDetails(assetId).then((json) => {
+		void assetDetails.get(assetId).then((json) => {
 			if (this.assetId !== assetId) {
 				return
 			}

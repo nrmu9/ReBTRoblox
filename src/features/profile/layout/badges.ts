@@ -2,10 +2,10 @@ import { html } from "@/dom/html"
 import { formatUrlName, ready } from "@/util"
 import type { Layout } from "@/features/profile/layout/types"
 import { createPager } from "@/ui/legacyPager"
-import { RobloxApi } from "@/api/RobloxApi"
+import { api } from "@/api"
 import { thumbnails } from "@/api/cache"
 import { req, find } from "@/dom/query"
-import { isId, isRecord, readPage, str } from "@/api/check"
+import { isId, isRecord, str } from "@/api/check"
 import type { Thumbnail } from "@/api/endpoints/thumbnails"
 
 const PAGE_SIZE = 8
@@ -138,17 +138,17 @@ export const initPlayerBadges = ({ root, userId }: Layout): void => {
 
 		const lastIndex = page * PAGE_SIZE
 		while (playerBadges.length < lastIndex && hasMorePages) {
-			const json = await RobloxApi.badges.getBadges(userId, "Desc", 100, nextPageCursor)
-			const badges = readPage(json, readBadge)
-
-			if (!badges) {
-				throw new TypeError("Could not read the badges page")
-			}
+			const badges = await api.badges.ofUser({
+				userId,
+				sortOrder: "Desc",
+				limit: 100,
+				cursor: nextPageCursor,
+			})
 
 			nextPageCursor = badges.next
 			hasMorePages = !!nextPageCursor
 
-			playerBadges.push(...badges.items)
+			playerBadges.push(...badges.items.flatMap((item) => readBadge(item) ?? []))
 		}
 
 		page = Math.max(1, Math.min(Math.ceil(playerBadges.length / PAGE_SIZE), page))

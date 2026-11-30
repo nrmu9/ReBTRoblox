@@ -1,4 +1,4 @@
-import { isRecord } from "@/api/check"
+import { isId, isRecord, listOf } from "@/api/check"
 import { defineEndpoint } from "@/api/endpoint"
 
 // Read-only POSTs whose answers the features parse themselves.
@@ -8,6 +8,18 @@ const record = (json: unknown) => (isRecord(json) ? json : null)
 export type EntityType = "Asset" | "Bundle"
 
 export const profiles = {
+	/** Whether Roblox's talent service verified each one's id; most people have no record. */
+	idVerification: defineEndpoint({
+		url: () => "https://apis.roblox.com/talent/v1/users/verification",
+		query: (p: { userIds: readonly number[] }) => ({ userIds: p.userIds.join(",") }),
+		parse: (json) =>
+			listOf(json, "data", (item) =>
+				isRecord(item) && isId(item["userId"]) && typeof item["isVerified"] === "boolean"
+					? { userId: item["userId"], isVerified: item["isVerified"] }
+					: null,
+			),
+	}),
+
 	/** At most 50 at once; only friends get an origin and age. */
 	insights: defineEndpoint({
 		method: "POST",

@@ -1,7 +1,7 @@
 import { loggedInUserPromise } from "@/runtime/user"
 import { AssetType } from "@/engine/Constants"
-import { RobloxApi } from "@/api/RobloxApi"
-import { isRecord } from "@/api/check"
+import { locateAsset } from "@/api/background"
+import { orNull } from "@/api"
 
 const canDownloadAssetCache: Record<string, Promise<boolean>> = {}
 export const canDownloadAsset = (assetId: number, assetTypeId: number | null) =>
@@ -19,11 +19,9 @@ export const canDownloadAsset = (assetId: number, assetTypeId: number | null) =>
 				/*assetTypeId === AssetType.Model ||*/ assetTypeId === AssetType.Plugin ||
 				assetTypeId === AssetType.Audio
 			) {
-				const json = await RobloxApi.assetdelivery.requestAssetV2(String(assetId), {
-					browserAssetRequest: true,
-				})
+				const found = await orNull(locateAsset({ query: `id=${assetId}`, browserAssetRequest: true }))
 
-				if (!isRecord(json) || !json["locations"]) {
+				if (!found) {
 					return false
 				}
 			}

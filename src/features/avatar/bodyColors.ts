@@ -1,8 +1,7 @@
-import { api, orNull } from "@/api"
 import { defineFeature } from "@/runtime/define"
 import { html } from "@/dom/html"
 import { injectScript } from "@/platform/messaging"
-import { RobloxApi } from "@/api/RobloxApi"
+import { api, orNull } from "@/api"
 import { isRecord } from "@/api/check"
 import { on } from "@/dom/events"
 import { findAll, req } from "@/dom/query"
@@ -31,7 +30,7 @@ const colorsOf = (json: unknown): Record<string, string> => {
 }
 
 const mountPicker = async (container: HTMLElement, signal: AbortSignal) => {
-	const bodyColor3s = colorsOf(await RobloxApi.avatar.getCurrentAvatar())
+	const bodyColor3s = colorsOf(await orNull(api.avatar.current()))
 
 	if (signal.aborted) {
 		return
@@ -53,7 +52,7 @@ const mountPicker = async (container: HTMLElement, signal: AbortSignal) => {
 
 	onEditorChange = async () => {
 		const deb = ++debounce
-		const newColor3s = colorsOf(await RobloxApi.avatar.getCurrentAvatar())
+		const newColor3s = colorsOf(await orNull(api.avatar.current()))
 
 		if (debounce === deb) {
 			for (const [name, oldColor] of Object.entries(bodyColor3s)) {

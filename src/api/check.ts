@@ -47,6 +47,25 @@ export const recordWith = <K extends string>(
 export const readCount = (json: unknown): number | null =>
 	isRecord(json) && Number.isSafeInteger(json["count"]) ? (json["count"] as number) : null
 
+/** Roblox's record as sent, once its id at `key` is valid; features read the other fields. */
+export type WithId<K extends string = "id"> = Record<string, unknown> & { [P in K]: number }
+
+export const withId =
+	<K extends string = "id">(key: K = "id" as K) =>
+	(item: unknown): WithId<K> | null =>
+		isRecord(item) && isId(item[key]) ? (item as WithId<K>) : null
+
+export const asRecord = (json: unknown): Record<string, unknown> | null => (isRecord(json) ? json : null)
+
+/** The record, once each of `keys` holds an array. */
+export const recordWithLists = <K extends string>(
+	json: unknown,
+	...keys: K[]
+): (Record<K, unknown[]> & Record<string, unknown>) | null =>
+	isRecord(json) && keys.every((key) => Array.isArray(json[key]))
+		? (json as Record<K, unknown[]> & Record<string, unknown>)
+		: null
+
 /** Cursor pages: the items and the next cursor ("" at the end). */
 export interface Page<T> {
 	items: T[]

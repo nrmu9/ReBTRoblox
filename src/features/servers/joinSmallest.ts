@@ -4,11 +4,13 @@ import { injectScript } from "@/platform/messaging"
 import { GAME, routePlaceId } from "@/features/game/dom"
 import { getCachedServerLocation, getServerDetails, regionLabel } from "@/features/servers/serverDetails"
 import { on } from "@/dom/events"
-import { robloxFetch } from "@/api/request"
-import { isRecord, listOf } from "@/api/check"
+import { api } from "@/api"
+import { isRecord } from "@/api/check"
 import type { ServerLocation } from "@/platform/messages"
 
 const REGION_LOOKUPS = 10
+// The emptiest servers come first, so one page is plenty.
+const SERVERS_READ = 25
 const RESET_AFTER = 3000
 
 interface PublicServer {
@@ -34,14 +36,13 @@ const lookUpLocation = (placeId: number, jobId: string): Promise<ServerLocation 
 	new Promise((resolve) => getServerDetails(placeId, jobId, (details) => resolve(details.location ?? null)))
 
 const smallestServer = async (placeId: number, button: HTMLButtonElement) => {
-	const res = await robloxFetch({
-		url: `https://games.roblox.com/v1/games/${placeId}/servers/Public?sortOrder=Asc&excludeFullGames=true&limit=25`,
-		credentials: "include",
-		retries: 0,
-	})
-	const json: unknown = await res.json()
+	const page = await api.games.servers(
+		{ placeId, sortOrder: "Asc", excludeFullGames: true, limit: SERVERS_READ },
+		{ retries: 0 },
+	)
 
-	const candidates = (listOf(json, "data", readServer) ?? [])
+	const candidates = page.items
+		.flatMap((item) => readServer(item) ?? [])
 		.filter((server) => server.playing < server.maxPlayers)
 		.toSorted((a, b) => a.playing - b.playing || (a.ping ?? 999) - (b.ping ?? 999))
 

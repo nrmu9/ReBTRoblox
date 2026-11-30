@@ -2,9 +2,9 @@ import { backgroundScript } from "@/platform/messaging"
 import { onRobloxResponse } from "@/api/robloxResponses"
 import { SETTINGS } from "@/platform/settings"
 import { readJoinDates, readRequests, type FriendRequest } from "@/features/profile/friendRequestFacts"
-import { api, orNull, succeeded } from "@/api"
+import { api, orNull, pages, succeeded } from "@/api"
 import { users } from "@/api/cache"
-import { allPages, chunks, cursorParam } from "@/api/helpers"
+import { chunks } from "@/api/helpers"
 
 const REQUESTS = "https://friends.roblox.com/v1/my/friends/requests"
 const PAGE_LIMIT = 100
@@ -109,13 +109,10 @@ export const findRequest = (userId: number): Promise<FriendRequest | null> =>
 /** Every request, in Roblox's order; asked for once until one is answered elsewhere. */
 export const loadAllRequests = (onProgress?: (count: number) => void): Promise<FriendRequest[] | null> => {
 	if (!everything) {
-		let pages = 0
-		const loading = allPages(
-			(cursor) => {
-				onProgress?.(pages++ * PAGE_LIMIT)
-				return `${REQUESTS}?limit=${PAGE_LIMIT}&sortOrder=Desc${cursorParam(cursor)}`
-			},
-			{ items: "data" },
+		const loading = pages(
+			api.friends.requests,
+			{},
+			{ onPage: (read) => onProgress?.(read * PAGE_LIMIT) },
 		).then((entries) => {
 			if (!entries) {
 				everything = null

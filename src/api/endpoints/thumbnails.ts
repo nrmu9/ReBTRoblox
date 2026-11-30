@@ -75,6 +75,18 @@ const readThumbnail = (json: unknown): Thumbnail | null => {
 		: { targetId, state: str(json["state"]) ?? "", imageUrl: str(json["imageUrl"]) || null }
 }
 
+export interface GameThumbnails {
+	universeId: number
+	thumbnails: Thumbnail[]
+}
+
+const readGameThumbnails = (json: unknown): GameThumbnails | null => {
+	const universeId = isRecord(json) ? num(json["universeId"]) : null
+	return universeId === null
+		? null
+		: { universeId, thumbnails: listOf(json, "thumbnails", readThumbnail) ?? [] }
+}
+
 export const thumbnails = {
 	/** At most BATCH.thumbnails ids at once. */
 	of: defineEndpoint({
@@ -110,7 +122,7 @@ export const thumbnails = {
 			}),
 	}),
 
-	/** Kept raw: each game lists its own thumbnails. */
+	/** Each game's screenshots, in its own order; at most BATCH.thumbnails games at once. */
 	gameThumbnails: defineEndpoint({
 		url: () => `${THUMBNAILS}/games/multiget/thumbnails`,
 		query: (p: { universeIds: readonly number[]; size: ThumbnailSize; countPerUniverse?: number }) => ({
@@ -120,6 +132,6 @@ export const thumbnails = {
 			defaults: true,
 			format: "Png",
 		}),
-		parse: (json) => (isRecord(json) && Array.isArray(json["data"]) ? json : null),
+		parse: (json) => listOf(json, "data", readGameThumbnails),
 	}),
 }

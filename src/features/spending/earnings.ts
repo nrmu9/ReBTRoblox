@@ -1,3 +1,4 @@
+import { api } from "@/api"
 import { IS_BACKGROUND_PAGE } from "@/platform/env"
 import { contentScript } from "@/platform/messaging"
 import { delay } from "@/util"
@@ -105,8 +106,8 @@ const PENDING_GAP = 1e3
 const PENDING_REFRESH = 10 * 60e3
 
 // The economy host, as RoValra does, so this doesn't wait behind the history scan's rate limit.
-const pendingUrl = (owner: "users" | "groups", id: number, kind: EarnKind, cursor: string) =>
-	`https://economy.roblox.com/v2/${owner}/${id}/transactions?limit=100&transactionType=${EARN_SOURCES[kind].type}${owner === "users" ? "&itemPricingType=PaidAndLimited" : ""}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`
+const pendingPage = (owner: "users" | "groups", id: number, kind: EarnKind, cursor: string) =>
+	api.economy.transactions({ owner, id, transactionType: EARN_SOURCES[kind].type, cursor })
 
 /** The pending ones of each kind and the newest released ones; null if Roblox refused. */
 const readPending = async (
@@ -126,7 +127,7 @@ const readPending = async (
 				await delay(PENDING_GAP)
 			}
 
-			const page = await fetchPage(pendingUrl(owner, id, kind, cursor))
+			const page = await fetchPage(pendingPage(owner, id, kind, cursor))
 
 			if (page.type === "end") {
 				break

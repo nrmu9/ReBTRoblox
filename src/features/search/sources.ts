@@ -2,17 +2,9 @@ import { btrLocalStorage } from "@/platform/localStorage"
 import { isId, isRecord, isText } from "@/platform/pageInput"
 import { api } from "@/api"
 import { ownFriends, presence, thumbnails, users, type ThumbType as AnyThumbType } from "@/api/cache"
-import { robloxRequest } from "@/api/request"
 import { AnswerCache, type CatalogPrice, type Friend } from "@/features/search/match"
 
 const CACHED_QUERIES = 50
-
-const fetchJson = (url: string, signal: AbortSignal): Promise<unknown> => robloxRequest({ url, signal })
-
-const listOf = (value: unknown, key: string): unknown[] => {
-	const list = isRecord(value) ? value[key] : null
-	return Array.isArray(list) ? list : []
-}
 
 const numberOr = (value: unknown, fallback: number) =>
 	typeof value === "number" && Number.isFinite(value) ? value : fallback
@@ -112,21 +104,16 @@ const GAME_PATH = /^\/games\/\d+\/[^/?#]*$/
 /** Roblox's own experience search, sponsored results left out. */
 export const searchGames = (query: string, limit: number, signal: AbortSignal): Promise<FoundGame[]> =>
 	shared(gameAnswers, gameAsks, query.toLowerCase(), async () => {
-		const json = await fetchJson(
-			`https://apis.roblox.com/search-api/omni-search?searchQuery=${encodeURIComponent(query)}&sessionId=${SESSION_ID}&pageType=Game`,
-			signal,
-		)
-
+		const groups = await api.search.omni({ query, sessionId: SESSION_ID, pageType: "Game" }, { signal })
 		const games: FoundGame[] = []
 
-		for (const group of listOf(json, "searchResults")) {
-			if (!isRecord(group) || group["contentGroupType"] !== "Game") {
+		for (const group of groups) {
+			if (group.contentGroupType !== "Game") {
 				continue
 			}
 
-			for (const game of listOf(group, "contents")) {
+			for (const game of group.contents) {
 				if (
-					!isRecord(game) ||
 					game["isSponsored"] === true ||
 					!isId(game["universeId"]) ||
 					!isId(game["rootPlaceId"]) ||
@@ -168,15 +155,11 @@ const CATALOG_PAGE = 10
 
 export const searchItems = (query: string, limit: number, signal: AbortSignal): Promise<FoundItem[]> =>
 	shared(itemAnswers, itemAsks, query.toLowerCase(), async () => {
-		const json = await fetchJson(
-			`https://catalog.roblox.com/v2/search/items/details?Keyword=${encodeURIComponent(query)}&Limit=${CATALOG_PAGE}`,
-			signal,
-		)
-
+		const found = await api.catalog.search({ keyword: query, limit: CATALOG_PAGE }, { signal })
 		const items: FoundItem[] = []
 
-		for (const item of listOf(json, "data")) {
-			if (!isRecord(item) || !isId(item["id"]) || !isText(item["name"], 200) || !item["name"]) {
+		for (const item of found) {
+			if (!isText(item["name"], 200) || !item["name"]) {
 				continue
 			}
 

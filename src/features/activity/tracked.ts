@@ -1,7 +1,7 @@
 import { api, orNull } from "@/api"
 import { BATCH, chunks } from "@/api/helpers"
 import { everyMinute } from "@/platform/everyMinute"
-import { delay, getJson } from "@/util"
+import { delay } from "@/util"
 import { isId, isRecord, str } from "@/api/check"
 import { listIds } from "@/features/activity/lists"
 import {
@@ -23,6 +23,9 @@ import { heldUntil, turnedAwayCount } from "@/platform/rateLimit"
 // Checked from the background with read requests only; counts are kept as samples.
 
 type NewEvent = Omit<ActivityEvent, "id">
+
+// Roblox's access filter for the games anyone can see.
+const PUBLIC_ONLY = 2
 
 const write = async (events: NewEvent[]) => {
 	if (!events.length || (await isFull())) {
@@ -126,11 +129,10 @@ interface GroupState {
 }
 
 const checkGroup = async (groupId: number) => {
-	const group = await getJson(`https://groups.roblox.com/v1/groups/${groupId}`)
+	const group = await orNull(api.groups.details({ groupId }))
+	const name = group?.name
 
-	const name = isRecord(group) ? str(group["name"]) : null
-
-	if (!isRecord(group) || !name) {
+	if (!group || !name) {
 		return
 	}
 
@@ -187,17 +189,15 @@ const checkGroup = async (groupId: number) => {
 }
 
 const checkGroupGames = async (groupId: number) => {
-	const json = await getJson(
-		`https://games.roblox.com/v2/groups/${groupId}/games?accessFilter=2&limit=50&sortOrder=Desc`,
+	const page = await orNull(
+		api.games.ofGroup({ groupId, list: "games", accessFilter: PUBLIC_ONLY, limit: 50 }),
 	)
 
-	const list = isRecord(json) ? json["data"] : null
-
-	if (!Array.isArray(list)) {
+	if (!page) {
 		return
 	}
 
-	const games = list.filter(isRecord)
+	const games = page.items
 
 	const before = await getState<GroupState>(`group:${groupId}`)
 

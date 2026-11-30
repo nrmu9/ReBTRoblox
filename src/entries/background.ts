@@ -21,9 +21,10 @@ import { recordUpdate } from "@/features/whatsNew/whatsNew"
 import { startErrorLog } from "@/platform/errorLog"
 import { installRateLimit } from "@/platform/rateLimit"
 import "@/engine/Constants"
-import "@/api/RobloxApi"
+import { answerBackgroundCalls } from "@/api/background"
 
 installRateLimit()
+answerBackgroundCalls()
 startErrorLog("background")
 startWatching()
 startJoinService()

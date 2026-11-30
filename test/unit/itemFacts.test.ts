@@ -50,17 +50,14 @@ test("a timed sale's end, only once it's past", () => {
 
 test("bundles an asset comes in", () => {
 	assert.deepEqual(
-		parseBundles({
-			data: [
-				{ id: 192, name: "Korblox Deathspeaker", items: [] },
-				{ id: 0, name: "bad" },
-				{ id: 5, name: 3 },
-			],
-		}),
+		parseBundles([
+			{ id: 192, name: "Korblox Deathspeaker", items: [] },
+			{ id: 0, name: "bad" },
+			{ id: 5, name: 3 },
+		]),
 		[{ id: 192, name: "Korblox Deathspeaker" }],
 	)
-	assert.deepEqual(parseBundles({ data: [] }), [])
-	assert.deepEqual(parseBundles(null), [])
+	assert.deepEqual(parseBundles([]), [])
 })
 
 test("friends who own it, a page at a time", () => {
@@ -95,13 +92,12 @@ test("a bundle is known to the avatar inventory by its outfit", () => {
 	assert.equal(bundleOutfitId(null), null)
 })
 
-const page = (items: { itemId: number; itemType?: number; time: string }[], field: string) => ({
-	avatarInventoryItems: items.map((item) => ({
+const page = (items: { itemId: number; itemType?: number; time: string }[], field: string) =>
+	items.map((item) => ({
 		itemId: item.itemId,
 		itemCategory: { itemType: item.itemType ?? 1, itemSubType: 8 },
 		[field]: item.time,
-	})),
-})
+	}))
 
 test("avatar inventory pages become times by item", () => {
 	const entries = pageEntries(

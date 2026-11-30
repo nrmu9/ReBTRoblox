@@ -1,6 +1,7 @@
 import type { ServerDetails, ServerLocation } from "@/platform/messages"
-import { getJson, must } from "@/util"
-import { isRecord, str } from "@/api/check"
+import { api, orNull } from "@/api"
+import { must } from "@/util"
+import { isRecord } from "@/api/check"
 import { getCachedServerDetails, getServerDetails } from "@/features/servers/serverDetails"
 import { matchesPick, type RegionPick } from "@/features/servers/regions"
 
@@ -33,15 +34,16 @@ const lookUp = (placeId: number, jobId: string) =>
 	new Promise<ServerDetails>((resolve) => getServerDetails(placeId, jobId, resolve))
 
 const serversPage = async (placeId: number, cursor: string) => {
-	const json = await getJson(
-		`https://games.roblox.com/v1/games/${placeId}/servers/Public?sortOrder=Desc&excludeFullGames=true&limit=${PAGE_SIZE}&cursor=${encodeURIComponent(cursor)}`,
+	const page = await orNull(
+		api.games.servers({ placeId, sortOrder: "Desc", excludeFullGames: true, limit: PAGE_SIZE, cursor }),
 	)
-	const data = isRecord(json) ? json["data"] : null
 
-	return isRecord(json) && Array.isArray(data)
+	const listed: readonly unknown[] = page?.items ?? []
+
+	return page
 		? {
-				servers: data.filter(isPublicServer).filter((server) => server.playing < server.maxPlayers),
-				cursor: str(json["nextPageCursor"]),
+				servers: listed.filter(isPublicServer).filter((server) => server.playing < server.maxPlayers),
+				cursor: page.next || null,
 			}
 		: null
 }

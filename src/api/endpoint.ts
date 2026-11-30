@@ -42,6 +42,8 @@ export interface CallOptions {
 	signal?: AbortSignal | null | undefined
 	/** Ms for the whole request. */
 	timeout?: number | undefined
+	/** Extra tries for a failed GET, in place of the endpoint's own. */
+	retries?: number | undefined
 }
 
 /** The request an endpoint makes for these params. */
@@ -49,7 +51,7 @@ export const endpointRequest = <P, T>(
 	name: string,
 	endpoint: Endpoint<P, T>,
 	params: P,
-	{ signal, timeout }: CallOptions = {},
+	{ signal, timeout, retries }: CallOptions = {},
 ): RequestOptions => ({
 	url: endpoint.url(params),
 	method: endpoint.method,
@@ -58,7 +60,7 @@ export const endpointRequest = <P, T>(
 	headers: endpoint.headers?.(params),
 	signal,
 	timeout,
-	retries: endpoint.retries,
+	retries: retries ?? endpoint.retries,
 	cache: endpoint.cache,
 	csrf: endpoint.csrf,
 	sender: { name, write: endpoint.write === true, what: endpoint.write ? endpoint.what : "lookup" },

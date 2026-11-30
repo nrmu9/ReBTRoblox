@@ -3,7 +3,7 @@ import { dateSince, looksLikeDate, dateFormat } from "@/util/date"
 import { clockFormat } from "@/util/clock"
 import { GAME, routePlaceId } from "@/features/game/dom"
 import { showStatDate } from "@/features/game/statDates"
-import { RobloxApi } from "@/api/RobloxApi"
+import { assetDetails } from "@/api/cache"
 import { findAll } from "@/dom/query"
 import { field } from "@/api/check"
 
@@ -40,7 +40,7 @@ export const statDatesFeature = defineFeature({
 	live: false,
 	async run(ctx) {
 		const page = await ctx.waitFor<HTMLElement>(GAME.page)
-		const details = page && (await RobloxApi.economy.getAssetDetails(routePlaceId(ctx)))
+		const details = page && (await assetDetails.get(routePlaceId(ctx)))
 		const updated = field(details, "Updated")
 
 		if (!page || !updated || ctx.signal.aborted) {

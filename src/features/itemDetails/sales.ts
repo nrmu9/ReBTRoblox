@@ -1,8 +1,7 @@
 import { defineFeature } from "@/runtime/define"
-import { field as fieldOf } from "@/api/check"
 import { formatNumber } from "@/util"
 import { ITEM, itemContainer, itemRoute, itemTypeField } from "@/features/itemDetails/dom"
-import { RobloxApi } from "@/api/RobloxApi"
+import { assetDetails, badgeDetails, passInfo } from "@/api/cache"
 import { req } from "@/dom/query"
 
 /** A Sales row (Awarded on badges); only shown with sales, or to whoever can configure the item. */
@@ -58,23 +57,22 @@ export const itemSalesFeature = defineFeature({
 		}
 
 		if (category === "game-pass") {
-			const data = await RobloxApi.gamepasses.getGamepassProductInfo(id)
-			showSales(fieldOf(data, "Sales"))
+			const data = await passInfo.get(id)
+			showSales(data?.["Sales"])
 		} else if (category === "badges") {
 			req(row, ".text-label").textContent = "Awarded"
 			show()
 
-			const data = await RobloxApi.badges.getBadgeDetails(id)
-			const awarded = fieldOf(data, "statistics", "awardedCount")
+			const awarded = (await badgeDetails.get(id))?.awardedCount
 
-			if (Number.isSafeInteger(awarded)) {
+			if (typeof awarded === "number" && Number.isSafeInteger(awarded)) {
 				show(awarded)
 			} else {
 				hide()
 			}
 		} else {
-			const data = await RobloxApi.economy.getAssetDetails(id)
-			showSales(fieldOf(data, "Sales"))
+			const data = await assetDetails.get(id)
+			showSales(data?.["Sales"])
 		}
 	},
 })

@@ -1,4 +1,4 @@
-import { getJson } from "@/util"
+import { api, orNull } from "@/api"
 import { isRecord } from "@/api/check"
 import { waitForRobloxResponse } from "@/api/robloxResponses"
 import type { ItemRef } from "@/features/hiddenPages/paths"
@@ -32,10 +32,7 @@ export const getItemDetails = (item: ItemRef): Promise<Record<string, unknown> |
 	const pending: Promise<Record<string, unknown> | null> = waitForRobloxResponse((url) =>
 		isDetailsUrl(url, item),
 	)
-		.then(
-			(json) =>
-				json ?? getJson(`https://catalog.roblox.com${DETAILS_PATH(item.id)}?itemType=${item.type}`),
-		)
+		.then((json) => json ?? orNull(api.catalog.item({ itemType: item.type, id: item.id })))
 		.then((json) => (isRecord(json) && json["id"] === item.id ? json : null))
 	cache.set(key, pending)
 

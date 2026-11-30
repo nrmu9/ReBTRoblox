@@ -2,8 +2,8 @@ import { defineFeature } from "@/runtime/define"
 import { watch } from "@/dom/watch"
 import { users } from "@/api/cache"
 import { isKey } from "@/platform/pageInput"
-import { field, isRecord, listOf, str } from "@/api/check"
-import { robloxFetch } from "@/api/request"
+import { api, isApiError, orNull } from "@/api"
+import type { ChatMessage, ChatPage } from "@/api/endpoints/chat"
 import { delay } from "@/util"
 import { html } from "@/dom/html"
 import { clockFormat } from "@/util/clock"
@@ -11,27 +11,6 @@ import { injectScript } from "@/platform/messaging"
 import { on } from "@/dom/events"
 import { req, find } from "@/dom/query"
 import { dateFormat } from "@/util/date"
-
-interface ChatMessage {
-	id: string
-	content: string | null
-	sender_user_id: number
-	created_at: string
-	type: string
-	is_deleted?: boolean
-}
-
-const readMessage = (item: unknown): ChatMessage | null =>
-	isRecord(item)
-		? {
-				id: String(item["id"]),
-				content: typeof item["content"] === "string" ? item["content"] : null,
-				sender_user_id: Number(item["sender_user_id"]),
-				created_at: String(item["created_at"]),
-				type: String(item["type"]),
-				is_deleted: item["is_deleted"] === true,
-			}
-		: null
 
 interface History {
 	messages: ChatMessage[]
@@ -44,7 +23,22 @@ interface History {
 	notify: (() => void) | null
 }
 
-const API = "https://apis.roblox.com/platform-chat-api/v1/get-conversation-messages"
+// Roblox's own chat shares the limit, so a refusal waits this long before one more try.
+const REFUSED_WAIT = 2000
+
+const isRefused = (err: unknown) => isApiError(err) && err.status === 429
+
+const readPage = async (conversationId: string, cursor: string | null): Promise<ChatPage | null> => {
+	const ask = () => api.chat.messages({ conversationId, cursor })
+	const first = await ask().catch((err: unknown) => (isRefused(err) ? ("refused" as const) : null))
+
+	if (first !== "refused") {
+		return first
+	}
+
+	await delay(REFUSED_WAIT)
+	return orNull(ask())
+}
 
 // How many messages one search reads before asking to go further.
 const BATCH = 1000
@@ -70,27 +64,15 @@ const loadMore = (conversationId: string, upTo: number, onPage: () => void): Pro
 
 	history.loading ??= (async () => {
 		while (!history.done && history.messages.length < history.want) {
-			const url = `${API}?conversation_id=${encodeURIComponent(conversationId)}${
-				history.cursor ? `&cursor=${encodeURIComponent(history.cursor)}` : ""
-			}`
-			const ask = () => robloxFetch({ url, credentials: "include", retries: 0 }).catch(() => null)
-			let res = await ask()
+			const page = await readPage(conversationId, history.cursor)
 
-			// Roblox's own requests share the limit, so a refusal waits a little.
-			if (res?.status === 429) {
-				await delay(2000)
-				res = await ask()
-			}
-
-			const json: unknown = res?.ok ? await res.json().catch(() => null) : null
-			const messages = listOf(json, "messages", readMessage)
-
-			if (!messages) {
+			if (!page) {
 				break
 			}
 
+			const { messages } = page
 			history.messages.push(...messages)
-			history.cursor = str(field(json, "next_cursor")) || null
+			history.cursor = page.next || null
 			history.done = !history.cursor || !messages.length
 			history.notify?.()
 		}

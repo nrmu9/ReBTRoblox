@@ -2,11 +2,11 @@ import { setImmediate } from "@/dom/util"
 import { storage } from "@/platform/extensionStorage"
 import { defineFeature } from "@/runtime/define"
 import { injectScript } from "@/platform/messaging"
-import { field, isId, listOf } from "@/api/check"
 import { btrLocalStorage } from "@/platform/localStorage"
 import { loggedInUser } from "@/runtime/user"
 import { delay } from "@/util"
-import { RobloxApi } from "@/api/RobloxApi"
+import { api } from "@/api"
+import { isId } from "@/api/check"
 
 type Changes = Record<string, boolean>
 
@@ -36,19 +36,6 @@ interface SavedCache {
 
 /** Bundles take one cursor; assets one per batch of types, or null once each is done. */
 type Cursor = string | string[] | null
-
-const readIds = (json: unknown, key: string): number[] => {
-	const ids = listOf(json, "data", (item) => {
-		const id = field(item, key)
-		return isId(id) ? id : null
-	})
-
-	if (!ids) {
-		throw new TypeError("Could not read the inventory page")
-	}
-
-	return ids
-}
 
 const OwnerAssetCache = {
 	markedDirty: false,
@@ -140,14 +127,13 @@ const OwnerAssetCache = {
 		const userId = this.data.lastUserId ?? 0
 
 		if (next.type === "bundles") {
-			const json = await RobloxApi.catalog.getUserBundles(userId, {
-				sortOrder: "Desc",
+			const page = await api.catalog.userBundles({
+				userId,
 				limit: populate ? 100 : 10,
 				cursor: populate && typeof cursor === "string" ? cursor : "",
 			})
 
-			const nextCursor = field(json, "nextPageCursor")
-			return [readIds(json, "id"), typeof nextCursor === "string" ? nextCursor : null]
+			return [page.items.map((bundle) => bundle.id), page.next || null]
 		}
 
 		const newItems: number[] = []
@@ -159,18 +145,17 @@ const OwnerAssetCache = {
 				continue
 			}
 
-			const json = await RobloxApi.inventory.getUserInventory(userId, {
-				assetTypes: assetTypes.join(","),
-				sortOrder: "Desc",
+			const page = await api.inventory.assets({
+				userId,
+				assetTypes,
 				limit: populate ? 100 : 10,
 				cursor: populate ? cursors[index] || "" : "",
 			})
 
-			newItems.push(...readIds(json, "assetId"))
+			newItems.push(...page.items.map((item) => item.assetId))
 
-			const nextCursor = field(json, "nextPageCursor")
-			if (typeof nextCursor === "string" && nextCursor) {
-				nextPageCursor[index] = nextCursor
+			if (page.next) {
+				nextPageCursor[index] = page.next
 			}
 		}
 

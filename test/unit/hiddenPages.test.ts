@@ -147,19 +147,15 @@ test("what a banned account still shows", () => {
 	)
 	assert.equal(parseBannedUser({ errors: [] }), null)
 
-	assert.deepEqual(parseBadges({ data: [{ id: 1, name: "Won" }, { id: 2 }] }), [
+	assert.deepEqual(parseBadges([{ id: 1, name: "Won" }, { id: 2 }]), [
 		{ id: 1, name: "Won", path: "/badges/1", lines: [] },
 	])
 	assert.deepEqual(
-		parseGroups({
-			data: [{ group: { id: 3, name: "crimeware", memberCount: 1047 }, role: { name: "Owner" } }],
-		}),
+		parseGroups([{ group: { id: 3, name: "crimeware", memberCount: 1047 }, role: { name: "Owner" } }]),
 		[{ id: 3, name: "crimeware", path: "/communities/3", lines: ["1,047 Members", "Owner"] }],
 	)
 	assert.deepEqual(
-		parseGames({
-			data: [{ id: 9, name: "script testing", rootPlace: { id: 134323087 }, placeVisits: 1 }],
-		}),
+		parseGames([{ id: 9, name: "script testing", rootPlace: { id: 134323087 }, placeVisits: 1 }]),
 		[
 			{
 				card: { id: 9, name: "script testing", path: "/games/134323087", lines: ["1 Visit"] },

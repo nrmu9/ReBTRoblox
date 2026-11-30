@@ -1,10 +1,10 @@
 import { storage, type ActivityProgress } from "@/platform/extensionStorage"
-import { api, orNull } from "@/api"
+import { api, orNull, pages } from "@/api"
 import { places as placeDetails } from "@/api/cache"
 import type { ForceTarget } from "@/features/activity/data"
 import { everyMinute } from "@/platform/everyMinute"
-import { delay, getJson, must } from "@/util"
-import { isId, isRecord, listOf, num } from "@/api/check"
+import { delay, must } from "@/util"
+import { isId, isRecord, num } from "@/api/check"
 import {
 	announceChange,
 	committed,
@@ -19,7 +19,7 @@ import { userNames } from "@/features/activity/users"
 import { isLive, latestPresence, recordPresences } from "@/features/activity/presence"
 import { SETTINGS } from "@/platform/settings"
 import type { FollowList } from "@/api/endpoints/friends"
-import { allPages, BATCH, chunks, cursorParam, friendIdsOf, getPresences, getUsers } from "@/api/helpers"
+import { BATCH, chunks, friendIdsOf, getPresences, getUsers } from "@/api/helpers"
 import { forceTrackedCheck } from "@/features/activity/tracked"
 import { listIds } from "@/features/activity/lists"
 import { contentScript } from "@/platform/messaging"
@@ -53,11 +53,7 @@ const REFRESH_FAVORITES_OLDER = 60 * 60e3
 // Longer followers lists only have their top checked; reading them whole is too much.
 const FULL_FOLLOW_LIST = 1000
 
-const wearingOf = (userId: number): Promise<number[] | null> =>
-	getJson(`https://avatar.roblox.com/v1/users/${userId}/currently-wearing`).then((json) => {
-		const ids = isRecord(json) ? json["assetIds"] : null
-		return Array.isArray(ids) ? ids.filter(isId) : null
-	})
+const wearingOf = (userId: number): Promise<number[] | null> => orNull(api.avatar.wearing({ userId }))
 
 const itemNames = async (assetIds: number[]): Promise<Map<number, string>> => {
 	const names = new Map<number, string>()
@@ -185,15 +181,10 @@ const readBadge = (json: unknown) => {
 	return { id: json["id"], name: json["displayName"] || json["name"], placeId: num(awarder?.["id"]) }
 }
 
-const readAwarded = (json: unknown) =>
-	isRecord(json) && isId(json["badgeId"])
-		? ([json["badgeId"], Date.parse(String(json["awardedDate"]))] as const)
-		: null
-
 /** Only awards after the last look count: a deleted badge lets an older one into the 100. */
 const checkBadges = async (userId: number) => {
-	const list = await getJson(`https://badges.roblox.com/v1/users/${userId}/badges?limit=100&sortOrder=Desc`)
-	const badges = listOf(list, "data", readBadge)
+	const page = await orNull(api.badges.ofUser({ userId, limit: 100, sortOrder: "Desc" }))
+	const badges = page?.items.flatMap((item) => readBadge(item) ?? [])
 
 	if (!badges?.length) {
 		return
@@ -214,10 +205,10 @@ const checkBadges = async (userId: number) => {
 		return
 	}
 
-	const dates = await getJson(
-		`https://badges.roblox.com/v1/users/${userId}/badges/awarded-dates?badgeIds=${fresh.join(",")}`,
+	const dates = await orNull(api.badges.awardedDates({ userId, badgeIds: fresh }))
+	const awardedAt = new Map<number, number>(
+		(dates ?? []).map((entry) => [entry.badgeId, Date.parse(entry.awardedDate)]),
 	)
-	const awardedAt = new Map<number, number>(listOf(dates, "data", readAwarded) ?? [])
 
 	const earned = earnedSince(badges, before.ids, awardedAt, before.checkedAt)
 
@@ -300,30 +291,22 @@ const checkFavorites = async (userId: number) => {
 	const before = await getState<FavoritesSnapshot>(`favorites:${userId}`)
 	const after: FavoritesSnapshot = { games: before?.games ?? {}, items: { ...before?.items } }
 
-	const games = await allPages(
-		(cursor) =>
-			`https://games.roblox.com/v2/users/${userId}/favorite/games?limit=100&sortOrder=Desc${cursorParam(cursor)}`,
-		{ maxPages: 5 },
-	)
+	const games = await pages(api.games.favorites, { userId, limit: 100, sortOrder: "Desc" }, { maxPages: 5 })
 
 	if (games) {
-		after.games = Object.fromEntries(
-			games.filter(isRecord).map((game) => [String(game["id"]), favoriteGame(game)]),
-		)
+		after.games = Object.fromEntries(games.map((game) => [String(game.id), favoriteGame(game)]))
 	}
 
 	for (const type of FAVORITE_TYPES) {
-		const items = await allPages(
-			(cursor) =>
-				`https://catalog.roblox.com/v1/favorites/users/${userId}/favorites/${type}/assets?limit=100${cursorParam(cursor)}`,
+		const items = await pages(
+			api.catalog.favorites,
+			{ userId, assetType: type, limit: 100 },
 			{ maxPages: 3 },
 		)
 
 		if (items) {
 			after.items[type] = Object.fromEntries(
-				items
-					.filter(isRecord)
-					.map((item) => [String(item["id"]), { name: String(item["name"] ?? "") }]),
+				items.map((item) => [String(item.id), { name: String(item["name"] ?? "") }]),
 			)
 		}
 	}
@@ -377,27 +360,8 @@ interface FollowsSnapshot {
 }
 
 /** Null if a page failed. */
-const followList = async (userId: number, list: FollowList, maxPages: number): Promise<number[] | null> => {
-	const ids: number[] = []
-	let cursor = ""
-
-	for (let page = 0; page < maxPages; page++) {
-		const answer = await orNull(api.friends.follows({ userId, list, cursor }))
-
-		if (!answer) {
-			return null
-		}
-
-		ids.push(...answer.items)
-		cursor = answer.next
-
-		if (!cursor) {
-			break
-		}
-	}
-
-	return ids
-}
+const followList = (userId: number, list: FollowList, maxPages: number): Promise<number[] | null> =>
+	pages(api.friends.follows, { userId, list }, { maxPages })
 
 const checkFollows = async (userId: number) => {
 	const [followersCount, followingsCount] = await Promise.all([

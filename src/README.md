@@ -13,8 +13,9 @@ Everything is imported as `@/<folder>/...`.
 - `runtime/`: the feature runtime (`define`, `featureRuntime`, `install`, eager hooks, page scripts),
   page routing and lifecycle (`pages.json`, `page`), and who is signed in (`user`). See
   `runtime/README.md`.
-- `api/`: requests to Roblox: the client, named `endpoints/`, `cache/`, the write guard, and the
-  older helpers (`RobloxApi`, `helpers`, `batches`, `robloxResponses`).
+- `api/`: requests to Roblox: the client, named `endpoints/` (one file per service, each with a
+  checking `parse`), `pages` for cursor lists, `cache/`, `background` for the calls only the
+  background can make, the write guard, and `helpers`, `batches`, `robloxResponses`.
 - `ui/`: the UI kit: buttons, dialogs, menus, toasts, pagers.
 - `engine/`: the 3D and asset engine: `Avatar/`, `Parser/`, `Preview`, `Scene`, `Explorer`,
   `AssetCache`, `Constants`, loaded on demand through `loadFeature`.
@@ -23,8 +24,7 @@ Everything is imported as `@/<folder>/...`.
 - `features/`: every feature, one folder per area, each with its `settings.ts`. `index.ts` lists the
   site-wide features, `pageGroups.ts` and `pages/` each page's, and `settings.ts` every area's
   settings.
-- `util/`: small helpers: dates, `clock`, `delay`, `deferred`, and `index.ts` (formatting, hashing,
-  `getJson`).
+- `util/`: small helpers: dates, `clock`, `delay`, `deferred`, and `index.ts` (formatting, hashing).
 - `dev/`: dev builds only: the bridge, startup marks (`perf`) and lookup counters (`health`).
 
 Stylesheets stay in the top level `css/`, one per page as `runtime/pages.json` lists them, because the

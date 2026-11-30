@@ -1,7 +1,26 @@
-import { isRecord } from "@/api/check"
+import { isRecord, recordWithLists } from "@/api/check"
 import { defineEndpoint } from "@/api/endpoint"
 
+export interface AssetLookup {
+	/** The asset's id and version and the like, as assetdelivery reads them. */
+	query: string
+	/** Asks for the file in this format, such as a mesh version. */
+	format?: string | undefined
+	/** As the browser's own asset requests are marked, for assets only those may read. */
+	browserAssetRequest?: boolean | undefined
+}
+
 export const assets = {
+	/** Where one asset's file is; Chrome only lets the background send these headers. */
+	locate: defineEndpoint({
+		url: (p: AssetLookup) => `https://assetdelivery.roblox.com/v2/asset/?${p.query}`,
+		headers: (p) => ({
+			...(p.format ? { "Roblox-AssetFormat": p.format } : {}),
+			...(p.browserAssetRequest ? { "Roblox-Browser-Asset-Request": "true" } : {}),
+		}),
+		parse: (json) => recordWithLists(json, "locations"),
+	}),
+
 	/** At most 50 at once; works for any public place. */
 	latestVersions: defineEndpoint({
 		method: "POST",

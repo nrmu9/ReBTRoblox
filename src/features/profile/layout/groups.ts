@@ -6,10 +6,10 @@ import type { Layout } from "@/features/profile/layout/types"
 import { createPager } from "@/ui/legacyPager"
 import { loggedInUserPromise } from "@/runtime/user"
 import { BATCH, chunks } from "@/api/helpers"
-import { RobloxApi } from "@/api/RobloxApi"
+import { api } from "@/api"
 import { thumbnails } from "@/api/cache"
 import { req } from "@/dom/query"
-import { field, isId, isRecord, listOf } from "@/api/check"
+import { field, isId, isRecord } from "@/api/check"
 
 const PAGE_SIZE = 8
 const OWN_COMMUNITIES_KEPT = 10 * 60e3
@@ -45,8 +45,7 @@ const getOwnCommunities = async (me: number): Promise<Set<number>> => {
 	}
 
 	try {
-		const json = await RobloxApi.groups.getUserGroupRoles(me)
-		const ids = (listOf(json, "data", readMembership) ?? []).map((entry) => entry.group.id)
+		const ids = (await api.groups.rolesOf({ userId: me })).map((entry) => entry.group.id)
 
 		btrLocalStorage.setItem(`ownCommunities-${me}`, ids, { expires: Date.now() + OWN_COMMUNITIES_KEPT })
 		return new Set(ids)
@@ -118,13 +117,9 @@ export const initGroups = ({ ctx, root, userId }: Layout): void => {
 
 	ready(() => {
 		// Roblox only loads this list for its own communities section, which this layout replaces.
-		void RobloxApi.groups.getUserGroupRoles(userId).then(async (json) => {
+		void api.groups.rolesOf({ userId }).then(async (roles) => {
 			const mine = await mineReady
-			const memberships = listOf(json, "data", readMembership)
-
-			if (!memberships) {
-				throw new TypeError("Could not read their communities")
-			}
+			const memberships = roles.flatMap((entry) => readMembership(entry) ?? [])
 
 			const numGroups = memberships.length
 

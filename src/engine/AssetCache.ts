@@ -1,7 +1,7 @@
 import { loadOptionalFeature } from "@/engine/loadFeature"
 import { assert, bufferToString, delay, must } from "@/util"
 import { dropFile, forgetAsset, lookUpAsset, readFile, storeFile } from "@/engine/AssetLookup"
-import { RobloxApi } from "@/api/RobloxApi"
+import { locateAsset } from "@/api/background"
 import { isRecord, num, str } from "@/api/check"
 import { fetchFile } from "@/api/files"
 import type { RBXInstance } from "@/engine/Parser/ModelParser"
@@ -210,9 +210,10 @@ export const AssetCache = (() => {
 
 			const lookup: Promise<unknown> = plain
 				? lookUpAsset(id, version || undefined)
-				: RobloxApi.assetdelivery.requestAssetV2(urlParams, {
-						...(params?.format ? { format: params.format } : {}),
-						...(params?.browserAssetRequest ? { browserAssetRequest: true } : {}),
+				: locateAsset({
+						query: urlParams.toString(),
+						format: params?.format,
+						browserAssetRequest: params?.browserAssetRequest,
 					})
 
 			const resolving = lookup.then((json: unknown) => {

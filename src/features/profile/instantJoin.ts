@@ -4,9 +4,10 @@ import { watch } from "@/dom/watch"
 import { html } from "@/dom/html"
 import { backgroundScript, injectScript } from "@/platform/messaging"
 import { SETTINGS } from "@/platform/settings"
-import { delay, getJson } from "@/util"
+import { api, orNull } from "@/api"
+import { delay } from "@/util"
 import type { RobloxPresence } from "@/api/helpers"
-import { field, isId, listOf } from "@/api/check"
+import { field, isId } from "@/api/check"
 import { button } from "@/ui/button"
 import { dialog } from "@/ui/dialog"
 import { stateLayer } from "@/ui/stateLayer"
@@ -67,17 +68,15 @@ const join = (userId: number, presence: JoinablePresence) => {
 }
 
 const searchGames = async (query: string, session: string): Promise<GameChoice[]> => {
-	const json = await getJson(
-		`https://apis.roblox.com/search-api/omni-search?searchQuery=${encodeURIComponent(query)}&sessionId=${session}&pageType=all`,
-	)
+	const groups = await orNull(api.search.omni({ query, sessionId: session, pageType: "all" }))
 	const games: GameChoice[] = []
 
-	for (const group of listOf(json, "searchResults", (entry) => entry) ?? []) {
-		if (field(group, "contentGroupType") !== "Game") {
+	for (const group of groups ?? []) {
+		if (group.contentGroupType !== "Game") {
 			continue
 		}
 
-		for (const game of listOf(group, "contents", (entry) => entry) ?? []) {
+		for (const game of group.contents) {
 			const universeId = field(game, "universeId")
 			const rootPlaceId = field(game, "rootPlaceId")
 

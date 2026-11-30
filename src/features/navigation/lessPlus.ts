@@ -1,6 +1,6 @@
 import { defineFeature } from "@/runtime/define"
 import { btrLocalStorage } from "@/platform/localStorage"
-import { getJson } from "@/util"
+import { api, orNull } from "@/api"
 import { loggedInUserPromise } from "@/runtime/user"
 
 // Subscribing or cancelling shows up within a day.
@@ -14,9 +14,9 @@ const hasPlus = async (userId: number): Promise<boolean | null> => {
 		return cached
 	}
 
-	const answer = await getJson(`https://premiumfeatures.roblox.com/v1/users/${userId}/validate-membership`)
+	const answer = await orNull(api.premium.isMember({ userId }))
 
-	if (typeof answer !== "boolean") {
+	if (answer === null) {
 		return null
 	}
 

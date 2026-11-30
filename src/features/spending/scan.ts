@@ -1,10 +1,10 @@
 import { storage } from "@/platform/extensionStorage"
-import { api, orNull } from "@/api"
+import { api, isApiError, orNull } from "@/api"
 import type { Responder } from "@/platform/messages"
 import { IS_BACKGROUND_PAGE } from "@/platform/env"
 import { everyMinute } from "@/platform/everyMinute"
 import { contentScript } from "@/platform/messaging"
-import { delay, getJson } from "@/util"
+import { delay } from "@/util"
 import {
 	byCreator,
 	byExperience,
@@ -36,8 +36,7 @@ import {
 	type ScanState,
 } from "@/features/spending/store"
 import { SETTINGS } from "@/platform/settings"
-import { robloxFetch } from "@/api/request"
-import { isRecord } from "@/api/check"
+import { isRecord, type Page } from "@/api/check"
 
 // Runs in the background, so it goes on with no Roblox tab open and only once at a time.
 
@@ -81,8 +80,9 @@ const isScanEnabled = (): boolean => isSpendingEnabled() || isEarningEnabled()
 
 const typeOf = (kind: ScanKind): string => (isEarnKind(kind) ? EARN_SOURCES[kind].type : kind)
 
-const historyUrl = (userId: number, kind: ScanKind, cursor: string) =>
-	`https://apis.roblox.com/transaction-records/v1/users/${userId}/transactions?limit=${PAGE_SIZE}&transactionType=${typeOf(kind)}&itemPricingType=PaidAndLimited${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`
+// Not tried again here: a failed page is noted and the scan goes on later.
+const historyPage = (userId: number, kind: ScanKind, cursor: string) =>
+	api.transactions.list({ userId, transactionType: typeOf(kind), limit: PAGE_SIZE, cursor }, { retries: 0 })
 
 const parseOf = (raw: unknown, kind: ScanKind, userId: number): SpendRecord | null =>
 	isEarnKind(kind) ? parseEarning(raw, kind, userId) : parseTransaction(raw, kind, userId)
@@ -93,37 +93,31 @@ type PageResult =
 	| { type: "serverError" }
 	| { type: "failed" }
 
-export const fetchPage = async (url: string): Promise<PageResult> => {
-	const res = await robloxFetch({ url, credentials: "include", retries: 0 }).catch(() => null)
-
-	if (!res) {
-		return { type: "failed" }
-	}
-
-	if (res.status >= 500) {
-		return { type: "serverError" }
-	}
-
-	const json: unknown = await res.json().catch(() => null)
-	const answer = isRecord(json) ? json : {}
-	const { errors, data, nextPageCursor: next } = answer
-
-	if (
-		res.status === 400 &&
+const pastPagingLimit = (data: unknown): boolean => {
+	const errors = isRecord(data) ? data["errors"] : null
+	return (
 		Array.isArray(errors) &&
 		errors.some((error) => isRecord(error) && error["code"] === PAST_PAGING_LIMIT)
-	) {
-		return { type: "end" }
-	}
+	)
+}
 
-	if (!res.ok || !Array.isArray(data)) {
-		return { type: "failed" }
-	}
+/** A page of a history, told apart from its end, a server error and any other failure. */
+export const fetchPage = async (answer: Promise<Page<Record<string, unknown>>>): Promise<PageResult> => {
+	try {
+		const page = await answer
+		return { type: "page", data: page.items, next: page.next || null }
+	} catch (err) {
+		if (!isApiError(err)) {
+			throw err
+		}
 
-	return {
-		type: "page",
-		data,
-		next: typeof next === "string" && next ? next : null,
+		if (err.kind === "status" && err.status >= 500) {
+			return { type: "serverError" }
+		}
+
+		return err.kind === "status" && err.status === 400 && pastPagingLimit(err.data)
+			? { type: "end" }
+			: { type: "failed" }
 	}
 }
 
@@ -135,9 +129,7 @@ export const earnKindsOf = async (userId: number): Promise<EarnKind[] | null> =>
 		return earnTypes.kinds
 	}
 
-	const kinds = parseEarnTypes(
-		await getJson(`https://apis.roblox.com/transaction-records/v1/users/${userId}/transaction-types`),
-	)
+	const kinds = parseEarnTypes(await orNull(api.transactions.types({ userId })))
 
 	if (kinds) {
 		earnTypes = { userId, at: Date.now(), kinds }
@@ -197,7 +189,7 @@ const scanKind = async (userId: number, kind: ScanKind): Promise<void> => {
 		save({ cursor: null, catchingUp: false, checkedAt: Date.now(), failedRuns: 0, ...changes })
 
 	while (isKindEnabled(kind)) {
-		const page = await fetchPage(historyUrl(userId, kind, cursor))
+		const page = await fetchPage(historyPage(userId, kind, cursor))
 
 		if (page.type === "failed") {
 			// Signed out, or Roblox refused: tried again a little later.

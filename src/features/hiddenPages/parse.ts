@@ -24,11 +24,7 @@ export interface HiddenItemInfo {
 
 const text = (value: unknown): string => (typeof value === "string" ? value : "")
 
-/** The records in json.data. */
-const listOf = (json: unknown): Record<string, unknown>[] => {
-	const data = field(json, "data")
-	return Array.isArray(data) ? data.filter(isRecord) : []
-}
+const records = (list: readonly unknown[]): Record<string, unknown>[] => list.filter(isRecord)
 const isId = (value: unknown): value is number => Number.isSafeInteger(value) && (value as number) > 0
 const time = (value: unknown): number | null => {
 	const parsed = typeof value === "string" ? Date.parse(value) : Number.NaN
@@ -82,7 +78,8 @@ export const parseAssetDetails = (json: unknown): HiddenItemInfo | null => {
 }
 
 export const parseDevelopAsset = (json: unknown): HiddenItemInfo | null => {
-	const asset = listOf(json)[0]
+	const data = field(json, "data")
+	const asset = records(Array.isArray(data) ? data : [])[0]
 
 	if (!asset || !isId(asset["id"])) {
 		return null
@@ -178,15 +175,15 @@ export interface ProfileCard {
 	lines: string[]
 }
 
-export const parseBadges = (json: unknown): ProfileCard[] =>
-	listOf(json).flatMap((badge) => {
+export const parseBadges = (list: readonly unknown[]): ProfileCard[] =>
+	records(list).flatMap((badge) => {
 		const id = badge["id"]
 		const name = text(badge["name"])
 		return isId(id) && name ? [{ id, name, path: `/badges/${id}`, lines: [] }] : []
 	})
 
-export const parseGroups = (json: unknown): ProfileCard[] =>
-	listOf(json).flatMap((entry) => {
+export const parseGroups = (list: readonly unknown[]): ProfileCard[] =>
+	records(list).flatMap((entry) => {
 		const id = field(entry, "group", "id")
 		const name = text(field(entry, "group", "name"))
 		const members = field(entry, "group", "memberCount")
@@ -209,8 +206,8 @@ export const parseGroups = (json: unknown): ProfileCard[] =>
 			: []
 	})
 
-export const parseGames = (json: unknown): { card: ProfileCard; visits: number }[] =>
-	listOf(json).flatMap((game) => {
+export const parseGames = (list: readonly unknown[]): { card: ProfileCard; visits: number }[] =>
+	records(list).flatMap((game) => {
 		const id = game["id"]
 		const placeId = field(game, "rootPlace", "id")
 		const name = text(game["name"])

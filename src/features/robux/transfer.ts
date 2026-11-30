@@ -1,7 +1,6 @@
-import { csrfStore } from "@/api/csrf"
 import { endpointRequest, type Endpoint } from "@/api/endpoint"
 import { INITIATE_URL, PARENT_REQUEST_URL, PROCESS_URL, transfer } from "@/api/endpoints/transfer"
-import { createClient, isApiError } from "@/api/request"
+import { isApiError } from "@/api/request"
 import { formatRobux } from "@/features/robux/amounts"
 
 // On the website `Post` is Roblox's own HTTP client, so its verification dialog still runs.
@@ -40,7 +39,7 @@ export type StepParams<S extends TransferStep> =
 /** Sends one step of a transfer, as the transfer endpoints in the api registry define it. */
 export type Post = <S extends TransferStep>(step: S, params: StepParams<S>) => Promise<PostAnswer>
 
-const stepEndpoint = <S extends TransferStep>(step: S) =>
+export const stepEndpoint = <S extends TransferStep>(step: S) =>
 	transfer[step] as unknown as Endpoint<StepParams<S>, { json: unknown }>
 
 /** The address and body a step posts, for a client other than ours. */
@@ -169,22 +168,6 @@ export const askParentsToSend = async (transferId: string, amount: number, post:
 	}
 
 	return ok(await post("askParents", { transferId: id, amount }))
-}
-
-/** @deprecated use `api.transfer`; a client on its own fetch, for tests */
-export const fetchPost = (fetchImpl: typeof fetch, csrfToken: () => string): Post => {
-	const client = createClient({
-		fetch: () => fetchImpl,
-		csrf: csrfStore(csrfToken),
-		blocked: () => Promise.resolve(false),
-	})
-
-	return (step, params) => {
-		const endpoint = stepEndpoint(step)
-		return postAnswer(
-			client.request(endpointRequest(`transfer.${step}`, endpoint, params), endpoint.parse),
-		)
-	}
 }
 
 export interface TransferLimits {

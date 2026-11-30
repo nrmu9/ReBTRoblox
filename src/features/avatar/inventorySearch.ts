@@ -5,8 +5,7 @@ import { STATE_LAYER } from "@/ui/stateLayer"
 import { html } from "@/dom/html"
 import { injectScript } from "@/platform/messaging"
 import { isId } from "@/platform/pageInput"
-import { isRecord, str } from "@/api/check"
-import { delay, formatNumber, formatUrlName, getJson } from "@/util"
+import { delay, formatNumber, formatUrlName } from "@/util"
 import {
 	filterItems,
 	groupOfItem,
@@ -68,11 +67,6 @@ const writeCache = (key: string, value: unknown) => {
 	}
 }
 
-const inventoryUrl = (sort: ListSort, token: string) =>
-	`https://avatar.roblox.com/v1/avatar-inventory?sortOption=${sort}&pageLimit=${PAGE_LIMIT}${
-		token ? `&pageToken=${encodeURIComponent(token)}` : ""
-	}`
-
 const loadList = async (userId: number, sort: ListSort, list: InventoryList, onPage: () => void) => {
 	const cached = readCache<InventoryItem[]>(cacheKey(userId, sort))
 
@@ -87,16 +81,15 @@ const loadList = async (userId: number, sort: ListSort, list: InventoryList, onP
 	let token = ""
 
 	for (;;) {
-		const json = await getJson(inventoryUrl(sort, token))
-		const entries = isRecord(json) ? json["avatarInventoryItems"] : null
+		const page = await orNull(api.avatar.inventory({ sort, pageLimit: PAGE_LIMIT, cursor: token }))
 
-		if (!isRecord(json) || !Array.isArray(entries)) {
+		if (!page) {
 			list.failed = list.done = true
 			onPage()
 			return
 		}
 
-		for (const entry of entries) {
+		for (const entry of page.items) {
 			const item = parseInventoryItem(entry)
 
 			if (item && !seen.has(`${item.kind}:${item.id}`)) {
@@ -105,7 +98,7 @@ const loadList = async (userId: number, sort: ListSort, list: InventoryList, onP
 			}
 		}
 
-		token = str(json["nextPageToken"]) ?? ""
+		token = page.next
 		list.done = !token
 		onPage()
 

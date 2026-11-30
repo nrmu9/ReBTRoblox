@@ -8,7 +8,7 @@ import { moveRobloxParts } from "@/features/profile/layout/robloxParts"
 import { layoutTemplate } from "@/features/profile/layout/template"
 import type { Layout } from "@/features/profile/layout/types"
 import { requestProfileData } from "@/features/profile/profileData"
-import { RobloxApi } from "@/api/RobloxApi"
+import { api, orNull } from "@/api"
 import { find } from "@/dom/query"
 
 const PUBLIC_GAMES = 50
@@ -75,7 +75,9 @@ export const profileLayoutFeature = defineFeature({
 		requestProfileData(profileId)
 		moveRobloxParts(layout)
 
-		const games = RobloxApi.games.getUserGames(userId, PUBLIC_GAMES)
+		const games = orNull(api.games.ofUser({ userId, limit: PUBLIC_GAMES, cursor: "" })).then(
+			(page) => page?.items ?? null,
+		)
 
 		section(ctx, () => fillAbout(layout, games))
 		section(ctx, () => initPlayerBadges(layout))

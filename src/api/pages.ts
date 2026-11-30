@@ -1,0 +1,44 @@
+import type { Page } from "@/api/check"
+import type { CallOptions } from "@/api/endpoint"
+import { orNull } from "@/api/request"
+
+export interface PagesOptions extends CallOptions {
+	/** Pages read at most; the list stops there. */
+	maxPages?: number | undefined
+	/** Told before each page is asked for, with how many came before it. */
+	onPage?: ((pagesRead: number) => void) | undefined
+}
+
+/** A paged endpoint from `api`, such as `api.badges.ofUser`. */
+export type PagedCall<P, T> = (params: P, options?: CallOptions) => Promise<Page<T>>
+
+/** Every page of a cursor list, following its cursor; null if any page failed, which would read as items removed. */
+export const pages = async <P extends { cursor?: string | undefined }, T>(
+	call: PagedCall<P, T>,
+	params: Omit<P, "cursor">,
+	{ maxPages = Infinity, onPage, ...options }: PagesOptions = {},
+): Promise<T[] | null> => {
+	const all: T[] = []
+	let cursor = ""
+
+	for (let read = 0; read < maxPages; read++) {
+		onPage?.(read)
+		// The first page goes without a cursor, as Roblox's own lists ask for it.
+		const page = await orNull(call({ ...params, ...(cursor ? { cursor } : {}) } as P, options))
+
+		if (!page) {
+			return null
+		}
+
+		all.push(...page.items)
+
+		// The same cursor again would loop forever.
+		if (!page.next || page.next === cursor) {
+			break
+		}
+
+		cursor = page.next
+	}
+
+	return all
+}

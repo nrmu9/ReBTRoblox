@@ -4,8 +4,6 @@ import { injectScript } from "@/platform/messaging"
 import { isText } from "@/platform/pageInput"
 import { field } from "@/api/check"
 import { btrLocalStorage } from "@/platform/localStorage"
-import { getJson } from "@/util"
-import { cursorParam } from "@/api/helpers"
 import {
 	lookBackSince,
 	parseLimits,
@@ -77,21 +75,18 @@ export const getSentAmounts = async (userId: number): Promise<SentAmounts | null
 
 	// Newest first, so reading stops at the first page that reaches back far enough.
 	for (let page = 0; page < SENT_MAX_PAGES; page++) {
-		const json = await getJson(
-			`https://apis.roblox.com/transaction-records/v1/users/${userId}/transactions?limit=100&transactionType=CurrencyTransfer&itemPricingType=PaidAndLimited${cursorParam(cursor)}`,
+		const page = await orNull(
+			api.transactions.list({ userId, transactionType: "CurrencyTransfer", limit: 100, cursor }),
 		)
 
-		const data = field(json, "data")
-
-		if (!Array.isArray(data)) {
+		if (!page) {
 			return null
 		}
 
-		transactions.push(...data)
+		transactions.push(...page.items)
 
-		const oldest = Date.parse(String(field(data.at(-1), "created")))
-		const next = field(json, "nextPageCursor")
-		cursor = typeof next === "string" ? next : ""
+		const oldest = Date.parse(String(page.items.at(-1)?.["created"]))
+		cursor = page.next
 
 		if (!cursor || oldest < since) {
 			break

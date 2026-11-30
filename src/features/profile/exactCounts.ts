@@ -1,17 +1,16 @@
-import { orNull } from "@/api"
+import { api, orNull } from "@/api"
 import { defineFeature, type FeatureContext } from "@/runtime/define"
 import { expectFound } from "@/dev/health"
 import { delay, formatNumber } from "@/util"
 import { componentOf, profileSent, waitForComponent } from "@/features/profile/profileData"
 import { field } from "@/api/check"
-import { RobloxApi } from "@/api/RobloxApi"
 
 const ROUNDED_COUNT = /^[\d.,]+[KMB]\+?\s+(Friends|Followers|Following)$/
 
 const COUNT_FIELDS = {
-	Friends: ["friendsCount", "getFriendCount"],
-	Followers: ["followersCount", "getFollowerCount"],
-	Following: ["followingsCount", "getFollowingCount"],
+	Friends: ["friendsCount", "friends"],
+	Followers: ["followersCount", "followers"],
+	Following: ["followingsCount", "followings"],
 } as const
 
 /** How long the header the page sends usually takes at most; after that, the counts are asked for. */
@@ -28,13 +27,12 @@ const showExactCounts = (ctx: FeatureContext, userId: number, getCounts: () => P
 				return
 			}
 
-			const [key, fetchCount] = COUNT_FIELDS[label]
+			const [key, list] = COUNT_FIELDS[label]
 			let count = field(await getCounts(), key)
 
 			if (!Number.isSafeInteger(count)) {
 				// A failed lookup leaves Roblox's rounded count.
-				count = ((await orNull(RobloxApi.friends[fetchCount](userId))) as { count?: number } | null)
-					?.count
+				count = await orNull(api.friends.count({ userId, list }))
 			}
 
 			if (!Number.isSafeInteger(count)) {

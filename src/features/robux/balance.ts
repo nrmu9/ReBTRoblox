@@ -1,4 +1,4 @@
-import { getJson } from "@/util"
+import { api, orNull } from "@/api"
 import { onRobloxResponse } from "@/api/robloxResponses"
 
 // Roblox refetches this after a purchase, so listeners hear the new balance for free.
@@ -44,7 +44,7 @@ export const getBalance = (userId: number): Promise<number | null> => {
 		return Promise.resolve(known.robux)
 	}
 
-	asking ??= getJson(`https://economy.roblox.com/v1/users/${userId}/currency`)
+	asking ??= orNull(api.economy.currency({ userId }))
 		.then((json) => {
 			remember(userId, json)
 			return known?.userId === userId ? known.robux : null

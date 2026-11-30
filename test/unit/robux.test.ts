@@ -5,7 +5,6 @@ import {
 	allowance,
 	amountProblem,
 	askParentsToSend,
-	fetchPost,
 	INITIATE_URL,
 	isTransferPostUrl,
 	limitsText,
@@ -13,8 +12,30 @@ import {
 	parseLimits,
 	processUrl,
 	sendRobuxTransfer,
+	postAnswer,
 	sentAmounts,
+	stepEndpoint,
+	type Post,
 } from "@/features/robux/transfer"
+import { csrfStore } from "@/api/csrf"
+import { endpointRequest } from "@/api/endpoint"
+import { createClient } from "@/api/request"
+
+/** A Post on a client of its own over a faked fetch, as the page's would send it. */
+const clientPost = (fetchImpl: typeof fetch): Post => {
+	const client = createClient({
+		fetch: () => fetchImpl,
+		csrf: csrfStore(() => "old-token"),
+		blocked: () => Promise.resolve(false),
+	})
+
+	return (step, params) => {
+		const endpoint = stepEndpoint(step)
+		return postAnswer(
+			client.request(endpointRequest(`transfer.${step}`, endpoint, params), endpoint.parse),
+		)
+	}
+}
 
 test("Robux amounts are read in any digit grouping", () => {
 	assert.equal(parseRobux("20"), 20)
@@ -172,7 +193,7 @@ const fakeFetch = (answers: Array<{ status: number; body?: unknown; csrf?: strin
 		})
 	}) as typeof fetch
 
-	return { calls, post: fetchPost(fetchImpl, () => "old-token") }
+	return { calls, post: clientPost(fetchImpl) }
 }
 
 test("A transfer starts, then sends the amount on the id Roblox gave", async () => {

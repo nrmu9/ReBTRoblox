@@ -122,7 +122,7 @@ const showNameHistory = ({ root }: Layout, about: unknown) => {
 }
 
 /** The bio, links, name history and stats; the place visits add up their public games. */
-export const fillAbout = (layout: Layout, games: Promise<unknown>): void => {
+export const fillAbout = (layout: Layout, games: Promise<readonly unknown[] | null>): void => {
 	const { root, platform } = layout
 
 	void loadAbout(layout).then((json) => {
@@ -144,10 +144,8 @@ export const fillAbout = (layout: Layout, games: Promise<unknown>): void => {
 			req(root, ".btr-stats-joindate").textContent = dateFormat(new Date(joinDate), "M/D/YYYY")
 		}
 
-		void games.then((json) => {
-			const list = field(json, "data")
-
-			if (Array.isArray(list)) {
+		void games.then((list) => {
+			if (list) {
 				req(root, ".btr-stats-placevisits").textContent = formatNumber(sumVisits(list))
 			}
 		})

@@ -1,5 +1,10 @@
-import { isRecord } from "@/api/check"
+import { bool, isRecord, readPage, withId } from "@/api/check"
 import { defineEndpoint } from "@/api/endpoint"
+
+const INVENTORY = "https://inventory.roblox.com"
+
+/** 0 is Roblox's number for an asset; the rest are spelled out. */
+export type OwnedItemType = "Asset" | "Bundle" | "GamePass" | 0
 
 // A 200 can still say no, in its answer; such an answer fails the parse.
 const accepted = (json: unknown): true | null =>
@@ -11,6 +16,38 @@ const accepted = (json: unknown): true | null =>
 export type CollectionItemType = "asset" | "bundle"
 
 export const inventory = {
+	/** False when their inventory is private. */
+	canView: defineEndpoint({
+		url: (p: { userId: number }) => `${INVENTORY}/v1/users/${p.userId}/can-view-inventory`,
+		parse: (json) => (isRecord(json) ? bool(json["canView"]) : null),
+	}),
+
+	isOwned: defineEndpoint({
+		url: (p: { userId: number; itemType: OwnedItemType; id: number }) =>
+			`${INVENTORY}/v1/users/${p.userId}/items/${p.itemType}/${p.id}/is-owned`,
+		parse: bool,
+	}),
+
+	/** A page of the places someone made: universeId, placeId and name each. */
+	createdPlaces: defineEndpoint({
+		url: (p: { userId: number; cursor?: string }) => `${INVENTORY}/v1/users/${p.userId}/places/inventory`,
+		query: (p) => ({ placesTab: "Created", itemsPerPage: 100, cursor: p.cursor || null }),
+		parse: (json) => readPage(json, withId("placeId")),
+	}),
+
+	/** A page of the assets they own of these types, by name such as "Hat"; the cursor is always sent, empty at first. */
+	assets: defineEndpoint({
+		url: (p: { userId: number; assetTypes: readonly string[]; limit: number; cursor: string }) =>
+			`${INVENTORY}/v2/users/${p.userId}/inventory`,
+		query: (p) => ({
+			assetTypes: p.assetTypes.join(","),
+			sortOrder: "Desc",
+			limit: p.limit,
+			cursor: p.cursor,
+		}),
+		parse: (json) => readPage(json, withId("assetId")),
+	}),
+
 	/** What the Creator Store's own Delete from Inventory calls. */
 	deleteAsset: defineEndpoint({
 		method: "DELETE",

@@ -4,7 +4,8 @@ import { observe, watch } from "@/dom/watch"
 import { html } from "@/dom/html"
 import { field, isId, isRecord } from "@/api/check"
 import { findAll } from "@/dom/query"
-import { getJson } from "@/util"
+import { api, orNull } from "@/api"
+import { assetDetails } from "@/api/cache"
 import {
 	EMOTE_TYPE,
 	GROUP_LABELS,
@@ -39,7 +40,7 @@ const cardsIn = (carousel: Element): Card[] =>
 
 /** What the avatar API says is worn, by asset id. */
 const wornTypes = async (userId: number): Promise<Map<number, number>> => {
-	const json = await getJson(`https://avatar.roblox.com/v2/avatar/users/${userId}/avatar`)
+	const json = await orNull(api.avatar.ofUser({ userId }))
 	const types = new Map<number, number>()
 
 	const assets = field(json, "assets")
@@ -66,8 +67,7 @@ const wornTypes = async (userId: number): Promise<Map<number, number>> => {
 }
 
 const assetGroup = async (id: number): Promise<ItemGroup> => {
-	const json = await getJson(`https://economy.roblox.com/v2/assets/${id}/details`)
-	const type = field(json, "AssetTypeId")
+	const type = (await assetDetails.get(id))?.["AssetTypeId"]
 	return isId(type) ? groupOfType(type) : "other"
 }
 
@@ -78,13 +78,9 @@ const bundleGroups = async (ids: number[]): Promise<Map<number, ItemGroup>> => {
 		return groups
 	}
 
-	const json = await getJson(
-		`https://catalog.roblox.com/v1/bundles/details?${ids.map((id) => `bundleIds=${id}`).join("&")}`,
-	)
-
-	for (const bundle of Array.isArray(json) ? json : []) {
-		if (isRecord(bundle) && isId(bundle["id"]) && typeof bundle["bundleType"] === "string") {
-			groups.set(bundle["id"], groupOfBundle(bundle["bundleType"]))
+	for (const bundle of (await orNull(api.catalog.bundles({ bundleIds: ids }))) ?? []) {
+		if (typeof bundle["bundleType"] === "string") {
+			groups.set(bundle.id, groupOfBundle(bundle["bundleType"]))
 		}
 	}
 

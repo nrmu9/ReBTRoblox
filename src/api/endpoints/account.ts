@@ -20,6 +20,13 @@ export const account = {
 		parse: ignoreBody,
 	}),
 
+	/** A page of the people you blocked, under `data`, as Roblox sent it. */
+	blocked: defineEndpoint({
+		url: () => "https://apis.roblox.com/user-blocking-api/v1/users/get-blocked-users",
+		query: (p: { cursor?: string }) => ({ count: 50, cursor: p.cursor || null }),
+		parse: (json) => (isRecord(json) ? json : null),
+	}),
+
 	unblock: defineEndpoint({
 		method: "POST",
 		write: true,

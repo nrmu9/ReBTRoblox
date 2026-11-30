@@ -1,5 +1,3 @@
-import { getJson } from "@/util"
-import { field, listOf } from "@/api/check"
 import { fetchFile } from "@/api/files"
 import { api, orNull } from "@/api"
 import { users } from "@/api/cache"
@@ -17,24 +15,22 @@ const creatorName = async (creator: HiddenItemInfo["creator"]) => {
 		return creator
 	}
 
-	const json =
+	const found =
 		creator.type === "Group"
-			? await getJson<{ name?: unknown; hasVerifiedBadge?: unknown }>(
-					`https://groups.roblox.com/v1/groups/${creator.id}`,
-				)
+			? await orNull(api.groups.details({ groupId: creator.id }))
 			: await users.get(creator.id)
 
 	return {
 		...creator,
-		name: typeof json?.name === "string" ? json.name : "",
-		hasVerifiedBadge: json?.hasVerifiedBadge === true,
+		name: found?.name ?? "",
+		hasVerifiedBadge: found?.["hasVerifiedBadge"] === true,
 	}
 }
 
 // Economy forgets a moderated asset, which the older develop API still describes.
 const getAsset = async (assetId: number): Promise<HiddenItemInfo | null> =>
-	parseAssetDetails(await getJson(`https://economy.roblox.com/v2/assets/${assetId}/details`)) ??
-	parseDevelopAsset(await getJson(`https://develop.roblox.com/v1/assets?assetIds=${assetId}`))
+	parseAssetDetails(await orNull(api.economy.assetDetails({ assetId }))) ??
+	parseDevelopAsset(await orNull(api.develop.assets({ assetIds: [assetId] })))
 
 // No API describes a hidden bundle, but its page still has the name and picture for link previews.
 const getBundle = async (bundleId: number): Promise<HiddenItemInfo | null> => {
@@ -70,20 +66,17 @@ export const getHiddenItem = async (item: ItemRef): Promise<HiddenItemInfo | nul
 }
 
 export const getItemThumbnail = async (item: ItemRef): Promise<{ url: string; blocked: boolean } | null> => {
-	const kind = item.type === "Bundle" ? "bundles/thumbnails?bundleIds" : "assets?assetIds"
-	const json = await getJson(`https://thumbnails.roblox.com/v1/${kind}=${item.id}&size=420x420&format=Png`)
-	const thumb = listOf(json, "data", (entry) => entry)?.[0]
-	const url = field(thumb, "imageUrl")
+	const kind = item.type === "Bundle" ? "bundles/thumbnails" : "assets"
+	const found = await orNull(api.thumbnails.of({ kind, ids: [item.id], size: "420x420" }))
+	const thumb = found?.[0]
 
-	return typeof url === "string" && url ? { url, blocked: field(thumb, "state") === "Blocked" } : null
+	return thumb?.imageUrl ? { url: thumb.imageUrl, blocked: thumb.state === "Blocked" } : null
 }
 
 export const ownsItem = async (item: ItemRef): Promise<boolean> => {
 	const userId = await loggedInUserPromise
 	return (
 		userId > 0 &&
-		(await getJson(
-			`https://inventory.roblox.com/v1/users/${userId}/items/${item.type}/${item.id}/is-owned`,
-		)) === true
+		(await orNull(api.inventory.isOwned({ userId, itemType: item.type, id: item.id }))) === true
 	)
 }

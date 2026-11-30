@@ -1,8 +1,8 @@
-import { api } from "@/api"
+import { api, orNull } from "@/api"
 import { defineFeature } from "@/runtime/define"
 import { btrLocalStorage } from "@/platform/localStorage"
 import { loggedInUserPromise } from "@/runtime/user"
-import { formatNumber, getJson } from "@/util"
+import { formatNumber } from "@/util"
 import { observe, watch } from "@/dom/watch"
 import { waitForRobloxResponse } from "@/api/robloxResponses"
 import { find } from "@/dom/query"
@@ -97,7 +97,7 @@ const showExactMemberCounts = (groupId: number, signal: AbortSignal) => {
 	)
 
 	waitForRobloxResponse((responseUrl) => responseUrl === url)
-		.then((json) => json ?? getJson(url))
+		.then((json) => json ?? orNull(api.groups.details({ groupId })))
 		.then((group) => learnCounts([[String(groupId), field(group, "memberCount")]]))
 		.catch(() => {})
 

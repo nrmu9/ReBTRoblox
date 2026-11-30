@@ -4,7 +4,7 @@ import { defineFeature } from "@/runtime/define"
 import { leave } from "@/dom/leave"
 import { injectScript } from "@/platform/messaging"
 import { isFlag, isId, isRecord, isText } from "@/platform/pageInput"
-import { RobloxApi } from "@/api/RobloxApi"
+import { api, orNull } from "@/api"
 import { on } from "@/dom/events"
 import { req, findAll } from "@/dom/query"
 
@@ -123,7 +123,7 @@ const setStatus = (assetId: number, text: string, failed = false) => {
 	}
 }
 let rulesPromise: Promise<Record<string, Bounds>> | null = null
-const getBounds = () => (rulesPromise ??= RobloxApi.avatar.getAvatarRules().then(readBounds))
+const getBounds = () => (rulesPromise ??= orNull(api.avatar.rules()).then(readBounds))
 
 const EASE = "cubic-bezier(0.2, 0, 0, 1)"
 

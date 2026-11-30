@@ -2,8 +2,7 @@ import { api, isApiError } from "@/api"
 import { defineFeature } from "@/runtime/define"
 import { find } from "@/dom/query"
 import { delay } from "@/util"
-import { RobloxApi } from "@/api/RobloxApi"
-import { field, isId, listOf, readCount } from "@/api/check"
+import type { MessagePage } from "@/api/endpoints/messages"
 
 const BUTTON = ".btr-markAllAsReadInbox"
 const LABEL = "Mark All As Read"
@@ -27,22 +26,11 @@ export const setButtonLabel = (button: HTMLElement, text: string) => {
 	target.textContent = text
 }
 
-interface MessagePage {
-	collection: { id: number; isRead: boolean }[]
-	totalPages: number
-}
-
-const readMessagePage = (json: unknown): MessagePage | null => {
-	const collection = listOf(json, "collection", (message) => {
-		const id = field(message, "id")
-		return isId(id) ? { id, isRead: field(message, "isRead") === true } : null
-	})
-	const totalPages = field(json, "totalPages")
-
-	return collection
-		? { collection, totalPages: Number.isSafeInteger(totalPages) ? (totalPages as number) : 0 }
-		: null
-}
+/** Asked again until it gets through; null when Roblox answered but not as expected. */
+const untilAnswered = <T>(ask: () => Promise<T>): Promise<T | null> =>
+	ask().catch((err: unknown) =>
+		isApiError(err) && (err.kind === "status" || err.kind === "invalid") ? null : untilAnswered(ask),
+	)
 
 class MarkAllAsReadAction {
 	unreadMessagesTotal = 0
@@ -73,9 +61,7 @@ class MarkAllAsReadAction {
 	}
 
 	async loadPage(pageNum: number): Promise<MessagePage> {
-		const tryFetch = (): Promise<unknown> =>
-			RobloxApi.privatemessages.getMessages(pageNum).catch(tryFetch)
-		const json = readMessagePage(await tryFetch())
+		const json = await untilAnswered(() => api.messages.page({ pageNumber: pageNum }))
 
 		if (!json) {
 			throw new TypeError("Could not read the messages page")
@@ -116,9 +102,7 @@ class MarkAllAsReadAction {
 	async execute() {
 		this.setButtonText("Processing...")
 
-		const tryFetch = (): Promise<unknown> => RobloxApi.privatemessages.getUnreadCount().catch(tryFetch)
-
-		this.unreadMessagesTotal = readCount(await tryFetch()) ?? 0
+		this.unreadMessagesTotal = (await untilAnswered(() => api.messages.unreadCount())) ?? 0
 		this.unreadMessagesLeft = this.unreadMessagesTotal
 
 		const threads: Promise<void>[] = []

@@ -1,16 +1,15 @@
+import { api, orNull } from "@/api"
 import { thumbnails } from "@/api/cache"
 import { defineFeature } from "@/runtime/define"
 import { watch } from "@/dom/watch"
 import { html } from "@/dom/html"
 import { injectScript } from "@/platform/messaging"
-import { getJson } from "@/util"
 import { SETTINGS } from "@/platform/settings"
 import {
 	CONTINUE_TOPIC_ID,
 	orderByRecent,
 	parseRecentGames,
 	recentGamesOf,
-	recentlyVisitedUrl,
 	shortCount,
 	votePercent,
 	type RecentGame,
@@ -180,7 +179,7 @@ export const initAccurateContinue = (): void => {
 		}
 
 		lastAsked = Date.now()
-		setGames(recentGamesOf(await getJson(recentlyVisitedUrl(crypto.randomUUID()))))
+		setGames(recentGamesOf(await orNull(api.search.landing({ sessionId: crypto.randomUUID() }))))
 	}
 
 	document.addEventListener("visibilitychange", refresh)

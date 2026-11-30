@@ -1,5 +1,4 @@
-import { getJson } from "@/util"
-import { allPages, cursorParam } from "@/api/helpers"
+import { api, orNull, pages } from "@/api"
 
 // Shared by the Store tab's features, so each list is asked for once per game.
 
@@ -20,31 +19,19 @@ const perUniverse = <T>(load: (universeId: number) => Promise<T | null>) => {
 	}
 }
 
-export const loadDevProducts = perUniverse((universeId) =>
-	allPages(
-		(cursor) =>
-			`https://apis.roblox.com/developer-products/v2/universes/${universeId}/developerproducts?limit=400${cursorParam(cursor)}`,
-		{ items: "developerProducts" },
-	),
-)
+export const loadDevProducts = perUniverse((universeId) => pages(api.store.devProducts, { universeId }))
 
 export const loadGamePasses = perUniverse((universeId) =>
-	allPages(
-		(token) =>
-			`https://apis.roblox.com/game-passes/v1/universes/${universeId}/game-passes?pageSize=100&passView=Full${token ? `&pageToken=${encodeURIComponent(token)}` : ""}`,
-		{ items: "gamePasses", next: "nextPageToken" },
-	),
+	pages(api.store.passes, { universeId, pageSize: 100 }),
 )
 
 // Roblox's own shop asks with a fresh request id each time.
 export const loadShopWidget = perUniverse((universeId) =>
-	getJson(
-		`https://apis.roblox.com/marketplace-widgets/v1/widgets/shop-widgets?universeId=${universeId}&requestId=${crypto.randomUUID()}`,
-	),
+	orNull(api.store.shopWidgets({ universeId, requestId: crypto.randomUUID() })),
 )
 
-let offers: Promise<unknown> | null = null
+let offers: Promise<Record<string, unknown> | null> | null = null
 
 /** Roblox Shop offers are the account's, not the game's. */
-export const loadShopOffers = (): Promise<unknown> =>
-	(offers ??= getJson("https://apis.roblox.com/checkout/v1/offers?featureKeys=ROBLOX_SHOP"))
+export const loadShopOffers = (): Promise<Record<string, unknown> | null> =>
+	(offers ??= orNull(api.store.shopOffers()))

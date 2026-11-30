@@ -1,4 +1,4 @@
-import { isId, isRecord, listOf, readCount, readIdItem, readPage, str } from "@/api/check"
+import { asRecord, isId, isRecord, listOf, readCount, readIdItem, readPage, str } from "@/api/check"
 import { defineEndpoint, ignoreBody } from "@/api/endpoint"
 
 const FRIENDS = "https://friends.roblox.com/v1"
@@ -26,6 +26,13 @@ export const friends = {
 		url: (p: { userId: number; list: "friends" | FollowList }) =>
 			`${FRIENDS}/users/${p.userId}/${p.list}/count`,
 		parse: readCount,
+	}),
+
+	/** A page of your friend requests, newest first, each kept as Roblox sent it. */
+	requests: defineEndpoint({
+		url: (_: { cursor?: string }) => `${FRIENDS}/my/friends/requests`,
+		query: (p) => ({ limit: 100, sortOrder: "Desc", cursor: p.cursor || null }),
+		parse: (json) => readPage(json, asRecord),
 	}),
 
 	requestCount: defineEndpoint({

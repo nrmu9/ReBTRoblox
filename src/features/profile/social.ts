@@ -1,5 +1,4 @@
 import { btrLocalStorage } from "@/platform/localStorage"
-import { getJson } from "@/util"
 import { api, orNull } from "@/api"
 import { ownFriends, thumbnails } from "@/api/cache"
 import { chunks, friendIdsOf } from "@/api/helpers"
@@ -91,10 +90,8 @@ export const isAgeChecked = async (userId: number): Promise<boolean | null> => {
 	const owned: (boolean | null)[] = []
 
 	for (const itemId of AGE_CHECK_ITEMS) {
-		const answer = await getJson(
-			`https://inventory.roblox.com/v1/users/${userId}/items/0/${itemId}/is-owned`,
-		)
-		owned.push(typeof answer === "boolean" ? answer : null)
+		const answer = await orNull(api.inventory.isOwned({ userId, itemType: 0, id: itemId }))
+		owned.push(answer)
 
 		// Only a no leaves anything to find out from the next one.
 		if (answer !== false) {
@@ -107,12 +104,8 @@ export const isAgeChecked = async (userId: number): Promise<boolean | null> => {
 
 /** Null when Roblox's talent service has no record of them, as for most people. */
 export const isIdVerified = async (userId: number): Promise<boolean | null> => {
-	const json = await getJson<{ data?: { userId: number; isVerified: boolean }[] }>(
-		`https://apis.roblox.com/talent/v1/users/verification?userIds=${userId}`,
-	)
-	const entry = json?.data?.find((user) => user.userId === userId)
-
-	return typeof entry?.isVerified === "boolean" ? entry.isVerified : null
+	const found = await orNull(api.profiles.idVerification({ userIds: [userId] }))
+	return found?.find((user) => user.userId === userId)?.isVerified ?? null
 }
 
 export const getHeadshots = (

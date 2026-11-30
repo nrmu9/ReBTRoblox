@@ -1,7 +1,7 @@
 import { defineFeature } from "@/runtime/define"
 import { html } from "@/dom/html"
 import { ready } from "@/util"
-import { RobloxApi } from "@/api/RobloxApi"
+import { api, orNull } from "@/api"
 import { req } from "@/dom/query"
 
 /** Their inventory page in a frame at the bottom of ReBTRoblox's layout. */
@@ -26,7 +26,7 @@ export const embedInventoryFeature = defineFeature({
 			const placeholder = req(section, ".placeholder-inventory")
 
 			// If Roblox doesn't answer, the frame loads as usual and shows whichever it is.
-			if ((await RobloxApi.inventory.canViewInventory(userId)) === false) {
+			if ((await orNull(api.inventory.canView({ userId }))) === false) {
 				placeholder.replaceWith(
 					html`<div class="section-content-off btr-section-content-off">
 						This inventory is private

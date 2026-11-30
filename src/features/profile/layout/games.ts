@@ -3,13 +3,12 @@ import { html } from "@/dom/html"
 import { injectScript } from "@/platform/messaging"
 import { delay, formatNumber, formatUrlName } from "@/util"
 import { componentOf, profileSent, waitForComponent } from "@/features/profile/profileData"
-import { field, isId, listOf } from "@/api/check"
+import { field, isId, type WithId } from "@/api/check"
 import type { GameDetails } from "@/api/endpoints/games"
 import type { Layout } from "@/features/profile/layout/types"
 import { createPager } from "@/ui/legacyPager"
 import { loggedInUserPromise } from "@/runtime/user"
-import { RobloxApi } from "@/api/RobloxApi"
-import { games as gameCache, places, thumbnails } from "@/api/cache"
+import { gameShots, games as gameCache, places, thumbnails } from "@/api/cache"
 import { STATE_LAYER } from "@/ui/stateLayer"
 import { on } from "@/dom/events"
 import { req, find } from "@/dom/query"
@@ -217,7 +216,7 @@ const clicked = (ev: Event, selector: string) =>
 /** Their experiences: the ones added to the profile and every public one, five to a page. */
 export const initGames = async (
 	{ ctx, root, userId, profileId }: Layout,
-	games: Promise<unknown>,
+	games: Promise<readonly WithId[] | null>,
 ): Promise<void> => {
 	// Experiences has the games added to the profile; Roblox doesn't always send it.
 	const listed = await Promise.race([
@@ -230,7 +229,7 @@ export const initGames = async (
 	])
 
 	const listedIds = field(componentOf(listed, "Experiences"), "experiences")
-	const publicGames = field(await games.catch(() => null), "data")
+	const publicGames = await games
 
 	const listedExperiences: { universeId: number }[] = [
 		...new Set<number>(
@@ -238,7 +237,7 @@ export const initGames = async (
 				...(Array.isArray(listedIds) ? listedIds : []).map((experience) =>
 					field(experience, "universeId"),
 				),
-				...(Array.isArray(publicGames) ? publicGames : []).map((game) => field(game, "id")),
+				...(publicGames ?? []).map((game) => game.id),
 			].filter(isId),
 		),
 	].map((universeId) => ({ universeId }))
@@ -339,12 +338,10 @@ export const initGames = async (
 		find(content, ">.spinner")?.remove()
 		item.classList.add("visible")
 
-		void RobloxApi.thumbnails.getGameThumbnails.batch(universeId, "768x432")?.then((json) => {
-			const game = listOf(json, "data", (x) => (field(x, "universeId") === universeId ? x : null))?.[0]
-			const shots = field(game, "thumbnails")
-			const url = Array.isArray(shots) ? field(shots[0], "imageUrl") : undefined
+		void gameShots(universeId, "768x432").then((game) => {
+			const url = game?.thumbnails[0]?.imageUrl
 
-			if (typeof url === "string" && url) {
+			if (url) {
 				req<HTMLImageElement>(item, ".btr-game-thumb").src = url
 			}
 		})

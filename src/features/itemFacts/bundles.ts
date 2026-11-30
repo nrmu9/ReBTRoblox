@@ -1,5 +1,6 @@
 import { html } from "@/dom/html"
-import { formatUrlName, getJson } from "@/util"
+import { api, orNull } from "@/api"
+import { formatUrlName } from "@/util"
 import { getIcons } from "@/features/privateGames/data"
 import { type Named, parseBundles } from "@/features/itemFacts/parse"
 import type { ShowFact } from "@/features/itemFacts/rows"
@@ -25,9 +26,8 @@ const bundleLink = (bundle: Named, icon: string | undefined) => {
 }
 
 export const showBundles = async (assetId: number, show: ShowFact) => {
-	const bundles = parseBundles(
-		await getJson(`https://catalog.roblox.com/v1/assets/${assetId}/bundles?limit=${MAX_BUNDLES}`),
-	)
+	const page = await orNull(api.catalog.bundlesWith({ assetId, limit: MAX_BUNDLES }))
+	const bundles = parseBundles(page?.items ?? [])
 
 	if (!bundles.length) {
 		return

@@ -1,4 +1,3 @@
-import { allPages, cursorParam } from "@/api/helpers"
 import { isId, isRecord } from "@/api/check"
 import type { FriendAction } from "@/platform/messages"
 import { delay } from "@/util"
@@ -16,7 +15,7 @@ import {
 	setState,
 	type ActivityEvent,
 } from "@/features/activity/store"
-import { api, orNull } from "@/api"
+import { api, orNull, pages } from "@/api"
 
 const listKey = (userId: number) => `friends:${userId}`
 
@@ -107,18 +106,10 @@ interface IncomingRequest {
 }
 
 const incomingRequests = async (): Promise<IncomingRequest[] | null> => {
-	const entries = await allPages(
-		(cursor) =>
-			`https://friends.roblox.com/v1/my/friends/requests?limit=100&sortOrder=Desc${cursorParam(cursor)}`,
-		{ maxPages: 5 },
-	)
+	const entries = await pages(api.friends.requests, {}, { maxPages: 5 })
 
 	return (
 		entries?.flatMap((entry) => {
-			if (!isRecord(entry)) {
-				return []
-			}
-
 			const request = isRecord(entry["friendRequest"]) ? entry["friendRequest"] : {}
 			const senderId = request["senderId"] ?? entry["id"]
 

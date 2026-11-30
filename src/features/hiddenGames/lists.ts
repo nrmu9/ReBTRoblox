@@ -1,5 +1,6 @@
-import { getJson } from "@/util"
-import { allPages, cursorParam } from "@/api/helpers"
+import { api, orNull, pages } from "@/api"
+import { field } from "@/api/check"
+import type { AccessFilter } from "@/api/endpoints/games"
 
 // Hidden ones are the all-access list minus the public one; a person's has no such filter.
 
@@ -54,27 +55,19 @@ const remembered = (key: string, read: () => Promise<HiddenGame[] | null>) => {
 	return list
 }
 
-interface ListedGame {
-	id?: unknown
-	name?: unknown
-	rootPlace?: { id?: unknown } | null
-}
+const rootPlaceOf = (game: Record<string, unknown>): unknown => field(game, "rootPlace", "id")
 
 export const groupHiddenGames = (groupId: number): Promise<HiddenGame[] | null> =>
 	remembered(`group:${groupId}`, async () => {
-		const list = (access: number) =>
-			allPages<ListedGame>(
-				(cursor) =>
-					`https://games.roblox.com/v2/groups/${groupId}/gamesV2?accessFilter=${access}&limit=100&sortOrder=Desc${cursorParam(cursor)}`,
-				{ maxPages: MOST_PAGES },
-			)
+		const list = (accessFilter: AccessFilter) =>
+			pages(api.games.ofGroup, { groupId, accessFilter, limit: 100 }, { maxPages: MOST_PAGES })
 
 		const [all, shown] = await Promise.all([list(ACCESS.all), list(ACCESS.public)])
 
 		return all && shown
 			? withoutPublic(
-					present(all.map((game) => gameOf(game?.id, game?.rootPlace?.id, game?.name))),
-					shown.map((game) => Number(game?.id)),
+					present(all.map((game) => gameOf(game.id, rootPlaceOf(game), game["name"]))),
+					shown.map((game) => game.id),
 				)
 			: null
 	})
@@ -82,28 +75,22 @@ export const groupHiddenGames = (groupId: number): Promise<HiddenGame[] | null> 
 /** None when their inventory is private, as their created places can't be read then. */
 export const userHiddenGames = (userId: number): Promise<HiddenGame[] | null> =>
 	remembered(`user:${userId}`, async () => {
-		const access = await getJson<{ canView?: unknown }>(
-			`https://inventory.roblox.com/v1/users/${userId}/can-view-inventory`,
-		)
+		const canView = await orNull(api.inventory.canView({ userId }))
 
-		if (!access) {
+		if (canView === null) {
 			return null
 		}
 
-		if (access.canView !== true) {
+		if (!canView) {
 			return []
 		}
 
 		const [created, shown] = await Promise.all([
-			allPages<{ universeId?: unknown; placeId?: unknown; name?: unknown }>(
-				(cursor) =>
-					`https://inventory.roblox.com/v1/users/${userId}/places/inventory?placesTab=Created&itemsPerPage=100${cursorParam(cursor)}`,
-				{ maxPages: MOST_PAGES },
-			),
+			pages(api.inventory.createdPlaces, { userId }, { maxPages: MOST_PAGES }),
 			// This list goes up to 50 a page.
-			allPages<ListedGame>(
-				(cursor) =>
-					`https://games.roblox.com/v2/users/${userId}/games?accessFilter=${ACCESS.public}&limit=50&sortOrder=Desc${cursorParam(cursor)}`,
+			pages(
+				api.games.ofUser,
+				{ userId, accessFilter: ACCESS.public, limit: 50, sortOrder: "Desc" },
 				{ maxPages: MOST_PAGES },
 			),
 		])
@@ -111,8 +98,10 @@ export const userHiddenGames = (userId: number): Promise<HiddenGame[] | null> =>
 		// A created place can be any place of its experience; the details put the root in.
 		return created && shown
 			? withoutPublic(
-					present(created.map((place) => gameOf(place?.universeId, place?.placeId, place?.name))),
-					shown.map((game) => Number(game?.id)),
+					present(
+						created.map((place) => gameOf(place["universeId"], place.placeId, place["name"])),
+					),
+					shown.map((game) => game.id),
 				)
 			: null
 	})

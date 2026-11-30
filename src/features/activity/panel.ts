@@ -1,9 +1,9 @@
-import { games as gameDetails, thumbnails as thumbs } from "@/api/cache"
+import { games as gameDetails, groups as groupCache, thumbnails as thumbs } from "@/api/cache"
 import { emit } from "@/dom/btrEvents"
 import { storage, type ActivityProgress } from "@/platform/extensionStorage"
 import { BATCH, chunks } from "@/api/helpers"
-import { getJson, must } from "@/util"
-import { isId, isRecord, listOf } from "@/api/check"
+import { must } from "@/util"
+import { isRecord } from "@/api/check"
 import { userNames } from "@/features/activity/users"
 import { listIds, onList } from "@/features/activity/lists"
 import { html } from "@/dom/html"
@@ -45,20 +45,16 @@ const gameInfo = async (ids: number[]) => {
 	return info
 }
 
-const readGroup = (json: unknown) =>
-	isRecord(json) && isId(json["id"]) ? { id: json["id"], name: String(json["name"]) } : null
-
 const groupInfo = async (ids: number[]) => {
 	const info = new Map<number, { name: string; icon?: string | undefined; href?: string }>()
 
-	for (const group of chunks(ids, BATCH.groups)) {
-		const batch = group.join(",")
+	for (const batch of chunks(ids, BATCH.groups)) {
 		const [groups, iconOf] = await Promise.all([
-			getJson(`https://groups.roblox.com/v2/groups?groupIds=${batch}`),
-			thumbs.getMany("GroupIcon", group, "150x150", { placeholders: true }),
+			groupCache.list(batch),
+			thumbs.getMany("GroupIcon", batch, "150x150", { placeholders: true }),
 		])
 
-		for (const group of listOf(groups, "data", readGroup) ?? []) {
+		for (const group of groups) {
 			info.set(group.id, {
 				name: group.name,
 				icon: iconOf.get(group.id),

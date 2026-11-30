@@ -1,8 +1,9 @@
 import { defineFeature } from "@/runtime/define"
 import { watch } from "@/dom/watch"
 import { html } from "@/dom/html"
-import { isId, isRecord, listOf, readPage } from "@/api/check"
-import { formatNumber, formatUrlName, getJson } from "@/util"
+import { api, endpointOf, orNull } from "@/api"
+import { isId } from "@/api/check"
+import { formatNumber, formatUrlName } from "@/util"
 import {
 	BADGE_SORTS,
 	isBadgeSort,
@@ -17,7 +18,7 @@ import { getIcons } from "@/features/privateGames/data"
 import { badgeRarity } from "@/features/privateGames/status"
 import { waitForRobloxResponse } from "@/api/robloxResponses"
 import { SETTINGS } from "@/platform/settings"
-import { cursorParam, inBatches } from "@/api/helpers"
+import { inBatches } from "@/api/helpers"
 import { loggedInUserPromise } from "@/runtime/user"
 import { on } from "@/dom/events"
 import { dateFormat } from "@/util/date"
@@ -42,26 +43,21 @@ const badgeLists = new Map<number, Promise<GameBadge[] | null>>()
 const ownedLists = new Map<string, Promise<Set<number> | null>>()
 const icons = new Map<number, string>()
 
-const anyItem = (item: unknown) => item
-
-const badgesUrl = (universeId: number) => `https://badges.roblox.com/v1/universes/${universeId}/badges?`
+const readBadgePage = endpointOf("badges.ofUniverse").parse
 
 const fetchBadges = async (universeId: number): Promise<GameBadge[] | null> => {
-	let base = badgesUrl(universeId)
+	const base = `https://badges.roblox.com/v1/universes/${universeId}/badges?`
 	let robloxUrl = ""
 	const reused = await waitForRobloxResponse((url, json) => {
-		const match = url.startsWith(base) && !url.includes("cursor=") && readPage(json, anyItem) !== null
+		const match = url.startsWith(base) && !url.includes("cursor=") && readBadgePage(json) !== null
 		robloxUrl = match ? url : robloxUrl
 		return match
 	}, REUSE_WAIT)
 
 	// The later pages in the same language Roblox asked for the first in.
-	const language = new URL(robloxUrl || base).searchParams.get("languageCode")
-	if (language) {
-		base += `languageCode=${encodeURIComponent(language)}&`
-	}
-
-	const first = readPage(reused ?? (await getJson(`${base}limit=100&sortOrder=Asc`)), anyItem)
+	const languageCode = new URL(robloxUrl || base).searchParams.get("languageCode")
+	const params = { universeId, limit: 100, sortOrder: "Asc", languageCode } as const
+	const first = reused ? readBadgePage(reused) : await orNull(api.badges.ofUniverse(params))
 
 	if (!first) {
 		return null
@@ -71,14 +67,14 @@ const fetchBadges = async (universeId: number): Promise<GameBadge[] | null> => {
 	let cursor = first.next
 
 	for (let page = 1; cursor && page < MAX_PAGES; page++) {
-		const json = readPage(await getJson(`${base}limit=100&sortOrder=Asc${cursorParam(cursor)}`), anyItem)
+		const next = await orNull(api.badges.ofUniverse({ ...params, cursor }))
 
-		if (!json) {
+		if (!next) {
 			return null
 		}
 
-		all.push(...json.items)
-		cursor = json.next
+		all.push(...next.items)
+		cursor = next.next
 	}
 
 	return parseBadges(all)
@@ -101,17 +97,12 @@ const fetchOwned = async (userId: number, badgeIds: number[]): Promise<Set<numbe
 	let failed = false
 
 	const awarded = await inBatches(badgeIds, AWARDED_BATCH, async (batch) => {
-		const json = await getJson(
-			`https://badges.roblox.com/v1/users/${userId}/badges/awarded-dates?badgeIds=${batch.join(",")}`,
-		)
-		const entries = listOf(json, "data", anyItem)
+		const entries = await orNull(api.badges.awardedDates({ userId, badgeIds: batch }))
 		failed ||= !entries
 		return entries ?? []
 	})
 
-	return failed
-		? null
-		: new Set(awarded.map((entry) => (isRecord(entry) ? entry["badgeId"] : null)).filter(isId))
+	return failed ? null : new Set(awarded.map((entry) => entry.badgeId))
 }
 
 const getOwned = async (universeId: number, badges: GameBadge[]) => {

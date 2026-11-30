@@ -1,12 +1,7 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import {
-	lookUpdates,
-	parseLook,
-	parseOutfitItems,
-	parseOutfits,
-	refusedAssets,
-} from "@/features/avatar/outfits"
+import { endpointOf } from "@/api"
+import { lookUpdates, parseLook, parseOutfitItems, refusedAssets } from "@/features/avatar/outfits"
 
 const COLORS = {
 	headColor: "FFCC99",
@@ -20,11 +15,16 @@ const COLORS = {
 const SCALES = { height: 1, width: 1, head: 1, depth: 1, proportion: 0, bodyType: 0 }
 
 test("outfit lists keep entries with an id and a name", () => {
+	const parse = endpointOf("avatar.outfits").parse
+
 	assert.deepEqual(
-		parseOutfits({ data: [{ id: 24477597, name: "2015" }, { id: "x", name: "bad" }, { id: 3 }] }),
-		[{ id: 24477597, name: "2015" }],
+		parse({
+			data: [{ id: 24477597, name: "2015" }, { id: "x", name: "bad" }, { id: 3 }],
+			paginationToken: "next",
+		}),
+		{ items: [{ id: 24477597, name: "2015" }], next: "next" },
 	)
-	assert.deepEqual(parseOutfits(null), [])
+	assert.equal(parse(null), null)
 })
 
 test("outfit details give each item's type", () => {

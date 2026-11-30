@@ -1,15 +1,13 @@
-import { api } from "@/api"
+import { api, orNull } from "@/api"
 import { users as userCache } from "@/api/cache"
 import { defineFeature } from "@/runtime/define"
 import { watch } from "@/dom/watch"
 import { html } from "@/dom/html"
 import { backgroundScript } from "@/platform/messaging"
-import { getJson } from "@/util"
 import { openBulkDialog, type BulkItem } from "@/features/bulk/dialog"
 import { sendWrite } from "@/features/bulk/run"
 import { countText } from "@/features/bulk/select"
 import { getHeadshots } from "@/features/profile/social"
-import { cursorParam } from "@/api/helpers"
 import { readBlocked } from "@/features/social/parse"
 import { on } from "@/dom/events"
 import { findAll, req } from "@/dom/query"
@@ -24,9 +22,7 @@ const blockedIds = async (): Promise<number[] | null> => {
 	let cursor = ""
 
 	for (let page = 0; page < MAX_PAGES; page++) {
-		const json = await getJson(
-			`https://apis.roblox.com/user-blocking-api/v1/users/get-blocked-users?count=50${cursorParam(cursor)}`,
-		)
+		const json = await orNull(api.account.blocked({ cursor }))
 
 		if (!json) {
 			return null

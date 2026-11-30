@@ -1,10 +1,10 @@
-import { thumbnails } from "@/api/cache"
-import { field, isRecord } from "@/api/check"
+import { api, orNull } from "@/api"
+import { passInfo, thumbnails } from "@/api/cache"
+import { field } from "@/api/check"
 import { html } from "@/dom/html"
 import { defineFeature } from "@/runtime/define"
 import { waitFor } from "@/dom/watch"
-import { formatNumber, formatUrlName, getJson } from "@/util"
-import { RobloxApi } from "@/api/RobloxApi"
+import { formatNumber, formatUrlName } from "@/util"
 import { getIcons } from "@/features/privateGames/data"
 import { passPlace } from "@/features/privateGames/store"
 import { applyPageStyles, rememberPageStyles } from "@/features/privateGames/styles"
@@ -29,9 +29,9 @@ const num = (value: unknown): number | null =>
 const text = (value: unknown): string => (typeof value === "string" ? value : "")
 
 const getPassInfo = async (passId: number): Promise<PassInfo | null> => {
-	const info = await RobloxApi.gamepasses.getGamepassProductInfo(passId).catch(() => null)
+	const info = await passInfo.get(passId)
 
-	if (!isRecord(info) || num(info["TargetId"]) !== passId) {
+	if (!info || info.TargetId !== passId) {
 		return null
 	}
 
@@ -54,19 +54,14 @@ const getPassInfo = async (passId: number): Promise<PassInfo | null> => {
 
 const ownsPass = async (passId: number): Promise<boolean> => {
 	const userId = await loggedInUserPromise
-	return (
-		(await getJson(
-			`https://inventory.roblox.com/v1/users/${userId}/items/GamePass/${passId}/is-owned`,
-		)) === true
-	)
+	return (await orNull(api.inventory.isOwned({ userId, itemType: "GamePass", id: passId }))) === true
 }
 
 // A badge page is an item page too, and every account has a badge to read one off.
 export const anItemPage = async (): Promise<string | null> => {
 	const userId = await loggedInUserPromise
-	const json = await getJson(`https://badges.roblox.com/v1/users/${userId}/badges?limit=10&sortOrder=Desc`)
-	const data = field(json, "data")
-	const badgeId = num(Array.isArray(data) ? field(data[0], "id") : undefined)
+	const page = await orNull(api.badges.ofUser({ userId, limit: 10, sortOrder: "Desc" }))
+	const badgeId = page?.items[0]?.id
 	return badgeId ? `/badges/${badgeId}` : null
 }
 

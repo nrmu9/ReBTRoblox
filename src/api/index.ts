@@ -2,16 +2,26 @@ import { callEndpoint, type CallOptions, type Endpoint } from "@/api/endpoint"
 import { account } from "@/api/endpoints/account"
 import { assets } from "@/api/endpoints/assets"
 import { avatar } from "@/api/endpoints/avatar"
+import { badges } from "@/api/endpoints/badges"
 import { catalog } from "@/api/endpoints/catalog"
+import { chat } from "@/api/endpoints/chat"
+import { develop } from "@/api/endpoints/develop"
+import { economy } from "@/api/endpoints/economy"
+import { events } from "@/api/endpoints/events"
 import { friends } from "@/api/endpoints/friends"
 import { gamejoin } from "@/api/endpoints/gamejoin"
 import { games } from "@/api/endpoints/games"
 import { groups } from "@/api/endpoints/groups"
 import { inventory } from "@/api/endpoints/inventory"
+import { messages } from "@/api/endpoints/messages"
+import { premium } from "@/api/endpoints/premium"
 import { presence } from "@/api/endpoints/presence"
 import { privateServers } from "@/api/endpoints/privateServers"
 import { profiles } from "@/api/endpoints/profiles"
+import { search } from "@/api/endpoints/search"
+import { store } from "@/api/endpoints/store"
 import { thumbnails } from "@/api/endpoints/thumbnails"
+import { transactions } from "@/api/endpoints/transactions"
 import { transfer } from "@/api/endpoints/transfer"
 import { users } from "@/api/endpoints/users"
 import { noteBlocked, writesBlocked } from "@/api/guard"
@@ -19,22 +29,33 @@ import { ApiError } from "@/api/request"
 
 export { ApiError, isApiError, orNull, succeeded } from "@/api/request"
 export type { CallOptions } from "@/api/endpoint"
+export { pages, type PagesOptions } from "@/api/pages"
 
 /** Every Roblox endpoint we call, by service. */
 export const ENDPOINTS = {
 	account,
 	assets,
 	avatar,
+	badges,
 	catalog,
+	chat,
+	develop,
+	economy,
+	events,
 	friends,
 	gamejoin,
 	games,
 	groups,
 	inventory,
+	messages,
+	premium,
 	presence,
 	privateServers,
 	profiles,
+	search,
+	store,
 	thumbnails,
+	transactions,
 	transfer,
 	users,
 }

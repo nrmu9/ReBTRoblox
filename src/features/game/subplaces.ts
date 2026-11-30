@@ -3,7 +3,8 @@ import { gameUniverseId } from "@/features/game/dom"
 import { dateSince, dateFormat } from "@/util/date"
 import { watch } from "@/dom/watch"
 import { html } from "@/dom/html"
-import { formatNumber, formatUrlName, getJson } from "@/util"
+import { api, orNull, pages } from "@/api"
+import { formatNumber, formatUrlName } from "@/util"
 import { clockFormat } from "@/util/clock"
 import { loadIcons } from "@/features/game/icons"
 import {
@@ -15,10 +16,8 @@ import {
 	type UniversePlace,
 } from "@/features/game/listSort"
 import { getPlaceVersions } from "@/features/game/placeVersion"
-import { allPages, cursorParam } from "@/api/helpers"
 import { on } from "@/dom/events"
 import { find, req } from "@/dom/query"
-import { field } from "@/api/check"
 
 // The first page is asked for with the page, to know if there is more than one place.
 
@@ -31,9 +30,6 @@ const PANE_ID = "btr-subplaces"
 const TAB_HASH = `#!/${PANE_ID}`
 
 /** Roblox gives up to 100 places a page. */
-const placesUrl = (universeId: number) => (cursor: string) =>
-	`https://develop.roblox.com/v2/universes/${universeId}/places?limit=100${cursorParam(cursor)}`
-
 const placeCard = (place: UniversePlace) => {
 	const card = html`<div class="grid-item-container game-card-container btr-place-card">
 		<a class="game-card-link" href="/games/${place.id}/${formatUrlName(place.name)}">
@@ -172,12 +168,11 @@ const openTab = (tab: HTMLElement, pane: HTMLElement) => {
 }
 
 export const addSubplaces = async (universeId: number, withSort: boolean, signal: AbortSignal) => {
-	const url = placesUrl(universeId)
-	const first = await getJson(url(""))
-	const firstPlaces = parsePlaces(field(first, "data"))
+	const first = await orNull(api.develop.places({ universeId }))
+	const firstPlaces = parsePlaces(first?.items)
 
 	// A game of one place has nothing to list.
-	if (signal.aborted || (firstPlaces.length < 2 && !field(first, "nextPageCursor"))) {
+	if (signal.aborted || (firstPlaces.length < 2 && !first?.next)) {
 		return
 	}
 
@@ -199,7 +194,9 @@ export const addSubplaces = async (universeId: number, withSort: boolean, signal
 		loaded = true
 
 		// The first page again only when there are more, to keep the list in one order.
-		const places = field(first, "nextPageCursor") ? parsePlaces(await allPages(url)) : firstPlaces
+		const places = first?.next
+			? parsePlaces(await pages(api.develop.places, { universeId }))
+			: firstPlaces
 
 		if (!signal.aborted) {
 			fillPane(pane, places, withSort)

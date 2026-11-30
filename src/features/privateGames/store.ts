@@ -1,7 +1,8 @@
 import { html } from "@/dom/html"
-import { field, isRecord } from "@/api/check"
+import { field } from "@/api/check"
 import { btrLocalStorage } from "@/platform/localStorage"
-import { formatNumber, formatUrlName, getJson } from "@/util"
+import { api, orNull } from "@/api"
+import { formatNumber, formatUrlName } from "@/util"
 import { type PlaceInfo, getIcons } from "@/features/privateGames/data"
 import { req } from "@/dom/query"
 
@@ -36,19 +37,14 @@ const num = (value: unknown): number | null =>
 	typeof value === "number" && Number.isFinite(value) ? value : null
 const text = (value: unknown): string => (typeof value === "string" ? value : "")
 
-const records = (value: unknown): Record<string, unknown>[] =>
-	Array.isArray(value) ? value.filter(isRecord) : []
-
 const getPasses = async (universeId: number): Promise<Pass[]> => {
 	const passes: Pass[] = []
 	let token = ""
 
 	for (let page = 0; page < MAX_PAGES; page++) {
-		const json = await getJson(
-			`https://apis.roblox.com/game-passes/v1/universes/${universeId}/game-passes?pageSize=50&passView=Full${token ? `&pageToken=${encodeURIComponent(token)}` : ""}`,
-		)
+		const page = await orNull(api.store.passes({ universeId, pageSize: 50, cursor: token }))
 
-		for (const pass of records(field(json, "gamePasses"))) {
+		for (const pass of page?.items ?? []) {
 			const id = num(pass["id"])
 
 			if (id) {
@@ -61,7 +57,7 @@ const getPasses = async (universeId: number): Promise<Pass[]> => {
 			}
 		}
 
-		token = text(field(json, "nextPageToken"))
+		token = page?.next ?? ""
 		if (!token) {
 			break
 		}
@@ -76,11 +72,9 @@ const getProducts = async (universeId: number): Promise<Product[]> => {
 	let cursor = ""
 
 	for (let page = 0; page < MAX_PAGES; page++) {
-		const json = await getJson(
-			`https://apis.roblox.com/experience-store/v1/universes/${universeId}/store?cursor=${encodeURIComponent(cursor)}&limit=200`,
-		)
+		const page = await orNull(api.store.storeProducts({ universeId, cursor }))
 
-		for (const product of records(field(json, "developerProducts"))) {
+		for (const product of page?.items ?? []) {
 			const productId = num(product["ProductId"])
 
 			if (productId) {
@@ -93,7 +87,7 @@ const getProducts = async (universeId: number): Promise<Product[]> => {
 			}
 		}
 
-		cursor = text(field(json, "nextPageCursor"))
+		cursor = page?.next ?? ""
 		if (!cursor) {
 			break
 		}
@@ -103,11 +97,9 @@ const getProducts = async (universeId: number): Promise<Product[]> => {
 }
 
 const getSubscriptions = async (universeId: number): Promise<Subscription[]> => {
-	const json = await getJson(
-		`https://apis.roblox.com/v1/subscriptions/active-subscription-products?subscriptionProductType=1&subscriptionProviderId=${universeId}`,
-	)
+	const subscriptions = await orNull(api.store.subscriptions({ universeId }))
 
-	return records(field(json, "subscriptionProductsInfo"))
+	return (subscriptions ?? [])
 		.filter((sub) => sub["isForSale"] !== false)
 		.map((sub) => ({
 			name: text(sub["name"]),

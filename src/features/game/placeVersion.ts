@@ -4,7 +4,7 @@ import { routePlaceId } from "@/features/game/dom"
 import { watch } from "@/dom/watch"
 import { html } from "@/dom/html"
 import { chunks } from "@/api/helpers"
-import { RobloxApi } from "@/api/RobloxApi"
+import { api, orNull } from "@/api"
 
 /** How many places Roblox gives the version of in one request. */
 const VERSIONS_BATCH = 50
@@ -13,7 +13,7 @@ export const getPlaceVersions = async (placeIds: readonly number[]): Promise<Map
 	const versions = new Map<number, number>()
 
 	for (const batch of chunks([...new Set(placeIds)], VERSIONS_BATCH)) {
-		const answer = await RobloxApi.develop.getLatestVersions(batch)
+		const answer = await orNull(api.assets.latestVersions({ assetIds: batch }))
 
 		for (const result of listOf(answer, "results", (entry) => entry) ?? []) {
 			const version = field(result, "versionNumber")

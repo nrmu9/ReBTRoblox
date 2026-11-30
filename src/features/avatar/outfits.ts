@@ -1,10 +1,8 @@
+import { api, orNull, pages } from "@/api"
+import type { OutfitEntry } from "@/api/endpoints/avatar"
 import { isId, isRecord } from "@/platform/pageInput"
-import { getJson } from "@/util"
 
-export interface Outfit {
-	id: number
-	name: string
-}
+export type Outfit = OutfitEntry
 
 export interface OutfitItem {
 	id: number
@@ -33,41 +31,9 @@ const BODY_PARTS = [
 ]
 const SCALES = ["height", "width", "head", "depth", "proportion", "bodyType"]
 
-export const parseOutfits = (json: unknown): Outfit[] =>
-	isRecord(json) && Array.isArray(json["data"])
-		? json["data"].flatMap((entry: unknown) =>
-				isRecord(entry) && isId(entry["id"]) && typeof entry["name"] === "string"
-					? [{ id: entry["id"], name: entry["name"] }]
-					: [],
-			)
-		: []
-
 /** Saved outfits only, as the editor's Creations lists them; null if a page failed. */
-export const getOutfits = async (userId: number): Promise<Outfit[] | null> => {
-	const outfits: Outfit[] = []
-	let token = ""
-
-	for (let page = 0; page < MAX_OUTFIT_PAGES; page++) {
-		const json = await getJson(
-			`https://avatar.roblox.com/v2/avatar/users/${userId}/outfits?outfitType=1&page=1&itemsPerPage=${OUTFITS_PER_PAGE}&isEditable=true${
-				token ? `&paginationToken=${encodeURIComponent(token)}` : ""
-			}`,
-		)
-
-		if (!isRecord(json)) {
-			return null
-		}
-
-		outfits.push(...parseOutfits(json))
-		token = typeof json["paginationToken"] === "string" ? json["paginationToken"] : ""
-
-		if (!token) {
-			break
-		}
-	}
-
-	return outfits
-}
+export const getOutfits = (userId: number): Promise<Outfit[] | null> =>
+	pages(api.avatar.outfits, { userId, perPage: OUTFITS_PER_PAGE }, { maxPages: MAX_OUTFIT_PAGES })
 
 export const parseOutfitItems = (json: unknown): OutfitItem[] =>
 	isRecord(json) && Array.isArray(json["assets"])
@@ -93,9 +59,7 @@ export const getOutfitItems = (outfitId: number): Promise<OutfitItem[] | null> =
 	let items = outfitItems.get(outfitId)
 
 	if (!items) {
-		items = getJson(`https://avatar.roblox.com/v1/outfits/${outfitId}/details`).then((json) =>
-			isRecord(json) ? parseOutfitItems(json) : null,
-		)
+		items = orNull(api.avatar.outfitItems({ outfitId })).then((json) => json && parseOutfitItems(json))
 		outfitItems.set(outfitId, items)
 		void items.then((result) => result || outfitItems.delete(outfitId))
 	}

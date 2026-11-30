@@ -4,7 +4,7 @@ import { thumbnails } from "@/api/cache"
 import { defineFeature } from "@/runtime/define"
 import { html } from "@/dom/html"
 import { waitFor } from "@/dom/watch"
-import { formatNumber, formatUrlName, getJson } from "@/util"
+import { formatNumber, formatUrlName } from "@/util"
 import { SETTINGS } from "@/platform/settings"
 import { getIcons } from "@/features/privateGames/data"
 import { hideErrorPage, showErrorPage, showLoading } from "@/features/hiddenPages/errorPage"
@@ -22,6 +22,8 @@ import { req } from "@/dom/query"
 // What Roblox still answers about a banned account, in the ReBTRoblox profile layout (css/profile.css).
 
 const CARDS_SHOWN = 8
+// Roblox's access filter for the games anyone can see.
+const PUBLIC_ONLY = 2
 
 const count = (userId: number, list: "friends" | FollowList): Promise<number | null> =>
 	orNull(api.friends.count({ userId, list }))
@@ -175,7 +177,7 @@ export const renderBannedProfile = async (userId: number) => {
 
 	showLoading()
 
-	const user = parseBannedUser(await getJson(`https://users.roblox.com/v1/users/${userId}`))
+	const user = parseBannedUser(await orNull(api.users.byId({ userId })))
 
 	if (!user) {
 		showErrorPage()
@@ -211,8 +213,10 @@ export const renderBannedProfile = async (userId: number) => {
 	req(page, ".btr-profile-left").append(badges, groups)
 	req(page, ".btr-profile-right").append(games)
 
-	const gameList = getJson(
-		`https://games.roblox.com/v2/users/${userId}/games?accessFilter=2&limit=50&sortOrder=Asc`,
+	const listed = <T>(page: Promise<{ items: T[] }>) => orNull(page).then((found) => found?.items ?? [])
+
+	const gameList = listed(
+		api.games.ofUser({ userId, accessFilter: PUBLIC_ONLY, limit: 50, sortOrder: "Asc" }),
 	).then(parseGames)
 
 	void gameList.then((list) => {
@@ -222,14 +226,12 @@ export const renderBannedProfile = async (userId: number) => {
 
 	void fillCards(
 		badges,
-		getJson(`https://badges.roblox.com/v1/users/${userId}/badges?limit=10&sortOrder=Desc`).then(
-			parseBadges,
-		),
+		listed(api.badges.ofUser({ userId, limit: 10, sortOrder: "Desc" })).then(parseBadges),
 		(ids) => getIcons("BadgeIcon", ids),
 	)
 	void fillCards(
 		groups,
-		getJson(`https://groups.roblox.com/v1/users/${userId}/groups/roles`).then(parseGroups),
+		orNull(api.groups.rolesOf({ userId })).then((roles) => parseGroups(roles ?? [])),
 		(ids) => getIcons("GroupIcon", ids),
 	)
 	void fillCards(

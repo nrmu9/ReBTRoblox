@@ -1,9 +1,8 @@
 import { defineFeature } from "@/runtime/define"
-import { field as fieldOf } from "@/api/check"
 import { findAll, find, req } from "@/dom/query"
 import { clockFormat } from "@/util/clock"
 import { isReactItemPage, itemContainer, itemRoute, itemTypeField } from "@/features/itemDetails/dom"
-import { RobloxApi } from "@/api/RobloxApi"
+import { assetDetails, badgeDetails, passInfo } from "@/api/cache"
 import { dateFormat } from "@/util/date"
 
 const formatDate = (time: unknown) =>
@@ -64,14 +63,14 @@ export const itemDatesFeature = defineFeature({
 		const { category, id } = route
 
 		if (category === "game-pass") {
-			const data = await RobloxApi.gamepasses.getGamepassProductInfo(id)
-			show(fieldOf(data, "Created"), fieldOf(data, "Updated"))
+			const data = await passInfo.get(id)
+			show(data?.["Created"], data?.["Updated"])
 		} else if (category === "badges") {
-			const data = await RobloxApi.badges.getBadgeDetails(id)
-			show(fieldOf(data, "created"), fieldOf(data, "updated"))
+			const data = await badgeDetails.get(id)
+			show(data?.created, data?.updated)
 		} else {
-			const data = await RobloxApi.economy.getAssetDetails(id)
-			show(fieldOf(data, "Created"), fieldOf(data, "Updated"))
+			const data = await assetDetails.get(id)
+			show(data?.["Created"], data?.["Updated"])
 		}
 	},
 })

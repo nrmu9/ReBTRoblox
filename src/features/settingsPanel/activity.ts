@@ -1,4 +1,4 @@
-import { games as gameCache } from "@/api/cache"
+import { games as gameCache, groups as groupCache } from "@/api/cache"
 import { userNames } from "@/features/activity/users"
 import { html } from "@/dom/html"
 import { SETTINGS } from "@/platform/settings"
@@ -16,8 +16,6 @@ import { on } from "@/dom/events"
 import { dateFormat } from "@/util/date"
 import { req } from "@/dom/query"
 import { must } from "@/util"
-import { robloxRequest } from "@/api/request"
-import { isRecord, listOf } from "@/api/check"
 
 /** The Activity page's own rows, wired up by setupStoredActivity. */
 export const activityRows = {
@@ -273,12 +271,7 @@ export const setupStoredActivity = (modal: OpenSettingsModal) => {
 
 		const [gameData, groupData] = await Promise.all([
 			games.length ? gameCache.list(games) : null,
-			groups.length
-				? robloxRequest({
-						url: `https://groups.roblox.com/v2/groups?groupIds=${groups.join(",")}`,
-						retries: 0,
-					}).catch(() => null)
-				: null,
+			groups.length ? groupCache.list(groups) : null,
 		])
 
 		const names = new Map<string, { name: string; href: string }>()
@@ -287,11 +280,8 @@ export const setupStoredActivity = (modal: OpenSettingsModal) => {
 			names.set(`game:${game.id}`, { name: game.name, href: `/games/${game.rootPlaceId}` })
 		}
 
-		for (const group of listOf(groupData, "data", (json) => (isRecord(json) ? json : null)) ?? []) {
-			names.set(`group:${group["id"]}`, {
-				name: String(group["name"]),
-				href: `/communities/${group["id"]}`,
-			})
+		for (const group of groupData ?? []) {
+			names.set(`group:${group.id}`, { name: group.name, href: `/communities/${group.id}` })
 		}
 
 		const row = (kind: TrackedKind, id: number) => {

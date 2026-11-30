@@ -1,9 +1,10 @@
+import { api, orNull } from "@/api"
 import { thumbnails } from "@/api/cache"
 import { defineFeature } from "@/runtime/define"
 import { watch } from "@/dom/watch"
 import { html } from "@/dom/html"
-import { field, isId, isRecord } from "@/api/check"
-import { formatNumber, formatUrlName, getJson } from "@/util"
+import { isId, isRecord } from "@/api/check"
+import { formatNumber, formatUrlName } from "@/util"
 import { chip } from "@/features/bulk/select"
 import { setChipPressed } from "@/ui/chip"
 import { GROUPS_SEARCH, groupsListBar } from "@/features/groups/listBar"
@@ -19,8 +20,8 @@ interface Pending {
 	members: number | null
 }
 
-const readPending = (json: unknown): Pending[] =>
-	(isRecord(json) && Array.isArray(json["data"]) ? json["data"] : []).flatMap((group: unknown) =>
+const readPending = (list: readonly unknown[]): Pending[] =>
+	list.flatMap((group: unknown) =>
 		isRecord(group) && isId(group["id"]) && typeof group["name"] === "string"
 			? [
 					{
@@ -37,19 +38,19 @@ const readPending = (json: unknown): Pending[] =>
 let pending: Promise<Pending[] | null> | null = null
 
 const loadPending = (): Promise<Pending[] | null> =>
-	(pending ??= getJson("https://groups.roblox.com/v1/user/groups/pending").then(async (json) => {
-		if (!json) {
+	(pending ??= orNull(api.groups.pending()).then(async (list) => {
+		if (!list) {
 			pending = null
 			return null
 		}
 
-		const groups = readPending(json)
+		const groups = readPending(list)
 
 		// The pending list may leave out counts; those few are asked one at a time.
 		for (const group of groups) {
 			if (group.members === null) {
-				const details = await getJson(`https://groups.roblox.com/v1/groups/${group.id}`)
-				const members = field(details, "memberCount")
+				const details = await orNull(api.groups.details({ groupId: group.id }))
+				const members = details?.["memberCount"]
 				group.members = Number.isSafeInteger(members) ? (members as number) : null
 			}
 		}

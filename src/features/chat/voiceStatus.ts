@@ -3,8 +3,8 @@ import { defineFeature } from "@/runtime/define"
 import { html } from "@/dom/html"
 import { SETTINGS } from "@/platform/settings"
 import { loggedInUser, loggedInUserPromise } from "@/runtime/user"
-import { RobloxApi } from "@/api/RobloxApi"
-import type { VoiceSettingsResponse } from "@/api/types"
+import { api } from "@/api"
+import type { VoiceSettingsResponse } from "@/api/endpoints/chat"
 import { req } from "@/dom/query"
 import { waitFor } from "@/dom/watch"
 
@@ -231,7 +231,7 @@ async function refresh(): Promise<void> {
 	fetching = true
 
 	try {
-		settings = await RobloxApi.voice.getSettings()
+		settings = await api.chat.voiceSettings()
 		lastFetch = Date.now()
 	} catch (ex) {
 		// A failed poll hides the icon rather than showing a state we cannot vouch for.

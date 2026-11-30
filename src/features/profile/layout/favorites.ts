@@ -3,11 +3,11 @@ import { ready } from "@/util"
 import type { Layout } from "@/features/profile/layout/types"
 import { createPager } from "@/ui/legacyPager"
 import { AssetType } from "@/engine/Constants"
-import { RobloxApi } from "@/api/RobloxApi"
+import { api } from "@/api"
 import { thumbnails, type ThumbRequest } from "@/api/cache"
 import { on } from "@/dom/events"
 import { req, find, findAll } from "@/dom/query"
-import { field, str } from "@/api/check"
+import { field, type Page } from "@/api/check"
 
 const PAGE_SIZE = 6
 const FETCH_SIZE = 100
@@ -60,20 +60,15 @@ interface FavoritePage {
 	nextPageCursor: string
 }
 
-const readFavorites = (json: unknown, read: (item: unknown) => Favorite): FavoritePage => {
-	const list = field(json, "data")
-
-	if (!Array.isArray(list)) {
-		throw new TypeError("Favorites are not a list")
-	}
-
-	return { data: list.map(read), nextPageCursor: str(field(json, "nextPageCursor")) ?? "" }
-}
+const readFavorites = (page: Page<unknown>, read: (item: unknown) => Favorite): FavoritePage => ({
+	data: page.items.map(read),
+	nextPageCursor: page.next,
+})
 
 /** One page of their favorites in a category, as cards' data; places, creator store assets and catalog items each have their own API. */
 const fetchFavorites = (userId: number, category: number, cursor: string): Promise<FavoritePage> => {
 	if (category === AssetType.Place) {
-		return RobloxApi.games.getFavorites(userId, FETCH_SIZE, cursor).then((json) =>
+		return api.games.favorites({ userId, limit: FETCH_SIZE, cursor }).then((json) =>
 			readFavorites(json, (x) => {
 				const placeId = field(x, "rootPlace", "id")
 
@@ -95,28 +90,30 @@ const fetchFavorites = (userId: number, category: number, cursor: string): Promi
 	}
 
 	if (CREATOR_STORE_TYPES.includes(category)) {
-		return RobloxApi.toolboxService.getFavorites(userId, category, FETCH_SIZE, cursor).then((json) =>
-			readFavorites(json, (x) => {
-				const assetId = field(x, "asset", "id")
-				const creator = String(field(x, "creator", "creator"))
+		return api.catalog
+			.storeFavorites({ userId, assetType: category, limit: FETCH_SIZE, cursor })
+			.then((json) =>
+				readFavorites(json, (x) => {
+					const assetId = field(x, "asset", "id")
+					const creator = String(field(x, "creator", "creator"))
 
-				return {
-					url: `https://create.roblox.com/store/asset/${assetId}/`,
-					id: Number(assetId),
-					assetTypeId: field(x, "asset", "assetTypeId"),
-					name: field(x, "asset", "name"),
-					creator: {
-						id: creator.match(/\/(\d+)/)?.[1],
-						type: creator.includes("user/") ? "User" : "Group",
-						name: field(x, "creator", "name"),
-						verified: field(x, "creator", "verified"),
-					},
-				}
-			}),
-		)
+					return {
+						url: `https://create.roblox.com/store/asset/${assetId}/`,
+						id: Number(assetId),
+						assetTypeId: field(x, "asset", "assetTypeId"),
+						name: field(x, "asset", "name"),
+						creator: {
+							id: creator.match(/\/(\d+)/)?.[1],
+							type: creator.includes("user/") ? "User" : "Group",
+							name: field(x, "creator", "name"),
+							verified: field(x, "creator", "verified"),
+						},
+					}
+				}),
+			)
 	}
 
-	return RobloxApi.catalog.getFavorites(userId, category, FETCH_SIZE, cursor).then((json) =>
+	return api.catalog.favorites({ userId, assetType: category, limit: FETCH_SIZE, cursor }).then((json) =>
 		readFavorites(json, (x) => ({
 			url: `/catalog/${field(x, "id")}/`,
 			id: Number(field(x, "id")),

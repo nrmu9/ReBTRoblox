@@ -1,7 +1,7 @@
 import { thumbnails } from "@/api/cache"
 import { isKey } from "@/platform/pageInput"
 import { field, isId, isRecord } from "@/api/check"
-import { getJson } from "@/util"
+import { api, orNull } from "@/api"
 
 export interface PrivateServer {
 	vipServerId: number
@@ -66,9 +66,7 @@ export const isActiveServer = (details: unknown): boolean =>
 const lists = new Map<number, { at: number; list: Promise<ServerList | null> }>()
 
 const loadList = async (placeId: number, myId: number): Promise<ServerList | null> => {
-	const json = await getJson(
-		`https://games.roblox.com/v1/games/${placeId}/private-servers?limit=${PAGE_SIZE}&sortOrder=Desc&excludeFullGames=false`,
-	)
+	const json = await orNull(api.games.privateServers({ placeId, limit: PAGE_SIZE }))
 
 	if (!json) {
 		return null
@@ -80,9 +78,7 @@ const loadList = async (placeId: number, myId: number): Promise<ServerList | nul
 	if (own.length) {
 		const active = await Promise.all(
 			own.map(async (server) =>
-				isActiveServer(
-					await getJson(`https://games.roblox.com/v1/vip-servers/${server.vipServerId}`),
-				),
+				isActiveServer(await orNull(api.privateServers.get({ id: server.vipServerId }))),
 			),
 		)
 		const lapsed = new Set(own.filter((_, index) => !active[index]))

@@ -1,5 +1,3 @@
-import { robloxRequest } from "@/api/request"
-
 export function assert(value: unknown, ...args: unknown[]): asserts value {
 	if (!value) {
 		throw new Error(args.map(String).join(" "))
@@ -100,13 +98,6 @@ export const onceFn = <T extends (...args: never[]) => unknown>(fn: T): T => {
 }
 
 export { delay } from "@/util/delay"
-
-/** @deprecated use a typed endpoint from `api` in "@/api" */
-export const getJson = <T = unknown>(url: string): Promise<T | null> =>
-	robloxRequest({ url }).then(
-		(json) => json as T,
-		() => null,
-	)
 
 /** 1234567.5 becomes 1,234,567.5. */
 export const formatNumber = (num: number | string) =>

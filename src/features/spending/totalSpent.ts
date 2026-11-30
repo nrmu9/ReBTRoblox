@@ -2,7 +2,8 @@ import { watch } from "@/dom/watch"
 import { html } from "@/dom/html"
 import { backgroundScript } from "@/platform/messaging"
 import { btrLocalStorage } from "@/platform/localStorage"
-import { formatNumber, getJson } from "@/util"
+import { api, orNull } from "@/api"
+import { formatNumber } from "@/util"
 import { estimateMoney, itemTypeLabel, parsePrices, type RobuxPrices } from "@/features/spending/data"
 import type { SpendingSummary } from "@/features/spending/scan"
 import {
@@ -28,7 +29,7 @@ const getPrices = async (): Promise<RobuxPrices | null> => {
 		return parsePrices(cached)
 	}
 
-	const json = await getJson("https://premiumfeatures.roblox.com/v1/products?skipPremiumUserCheck=true")
+	const json = await orNull(api.premium.products())
 	const prices = parsePrices(json)
 
 	if (prices) {

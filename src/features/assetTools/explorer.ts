@@ -5,7 +5,7 @@ import { SETTINGS } from "@/platform/settings"
 import { AssetCache } from "@/engine/AssetCache"
 import { AccessoryAssetTypeIds, InvalidExplorableAssetTypeIds } from "@/engine/assetTypes"
 import { AssetType } from "@/engine/Constants"
-import { RobloxApi } from "@/api/RobloxApi"
+import { bundleDetails } from "@/api/cache"
 import { on } from "@/dom/events"
 import { req } from "@/dom/query"
 import { must } from "@/util"
@@ -61,7 +61,7 @@ export const initExplorer = async (assetId: number, assetTypeId: number | null, 
 
 				if (isBundle) {
 					let first = true
-					void RobloxApi.catalog.getBundleDetails(assetId).then((json) => {
+					void bundleDetails.get(assetId).then((json) => {
 						for (const item of must(readBundleDetails(json), "bundle details").items) {
 							if (item.type === "Asset") {
 								AssetCache.loadModel(

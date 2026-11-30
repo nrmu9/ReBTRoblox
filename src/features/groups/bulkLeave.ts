@@ -1,10 +1,9 @@
-import { api } from "@/api"
+import { api, orNull } from "@/api"
 import { defineFeature } from "@/runtime/define"
 import { loggedInUserPromise } from "@/runtime/user"
 import { watch } from "@/dom/watch"
 import { html } from "@/dom/html"
 import { btrLocalStorage } from "@/platform/localStorage"
-import { getJson } from "@/util"
 import { openBulkDialog, type BulkItem } from "@/features/bulk/dialog"
 import { sendWrite } from "@/features/bulk/run"
 import { alertButton, checkMark, chip, countText, setChecked, setLabel } from "@/features/bulk/select"
@@ -27,7 +26,7 @@ export const initBulkLeave = (me: number): void => {
 	// Roblox's own list asked for these already; that answer is read, not asked again.
 	const url = `https://groups.roblox.com/v1/users/${me}/groups/roles`
 	const memberships = waitForRobloxResponse((responseUrl) => responseUrl.startsWith(url))
-		.then((json) => json ?? getJson(url))
+		.then(async (json) => json ?? { data: await orNull(api.groups.rolesOf({ userId: me })) })
 		.then(readMemberships)
 
 	const selected = new Map<number, BulkItem & { icon: string; primary: boolean }>()

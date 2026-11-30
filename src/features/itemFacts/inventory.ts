@@ -1,5 +1,6 @@
 import { storage } from "@/platform/extensionStorage"
-import { delay, getJson } from "@/util"
+import { api, orNull } from "@/api"
+import { delay } from "@/util"
 import {
 	INVENTORY_SORTS,
 	type InventoryIndex,
@@ -29,11 +30,7 @@ const load = async (userId: number): Promise<InventoryIndex> =>
 const save = (userId: number, index: InventoryIndex): Promise<void> => storage.set(STORAGE_KEY(userId), index)
 
 const fetchPage = (sort: InventorySort, cursor: string | null) =>
-	getJson<{ avatarInventoryItems?: unknown; nextPageToken?: unknown }>(
-		`https://avatar.roblox.com/v1/avatar-inventory?sortOption=${sort}&pageLimit=${PAGE_SIZE}${
-			cursor ? `&pageToken=${encodeURIComponent(cursor)}` : ""
-		}`,
-	)
+	orNull(api.avatar.inventory({ sort, pageLimit: PAGE_SIZE, cursor: cursor ?? "" }))
 
 const scanSort = async (
 	userId: number,
@@ -48,15 +45,15 @@ const scanSort = async (
 	let pages = 0
 
 	while (true) {
-		const json = await fetchPage(sort, cursor)
+		const page = await fetchPage(sort, cursor)
 
-		if (!json) {
+		if (!page) {
 			// A saved cursor can expire, so an unfinished scan starts over next time.
 			state.cursor = null
 			return
 		}
 
-		const entries = pageEntries(json, sort)
+		const entries = pageEntries(page.items, sort)
 
 		// A full scan's start is where the next quick look stops, even if it's resumed later.
 		if (!cursor && quick) {
@@ -66,7 +63,7 @@ const scanSort = async (
 		}
 
 		const reachedKnown = mergePage(index, sort, entries, quick ? state.heads : [])
-		cursor = typeof json.nextPageToken === "string" && json.nextPageToken ? json.nextPageToken : null
+		cursor = page.next || null
 		pages++
 
 		if (!quick) {

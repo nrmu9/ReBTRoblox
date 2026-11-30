@@ -2,14 +2,12 @@ import { defineFeature } from "@/runtime/define"
 import { html } from "@/dom/html"
 import { api, orNull } from "@/api"
 import type { CatalogItemType } from "@/api/endpoints/catalog"
-import { thumbnails, users as userCache, type ThumbType } from "@/api/cache"
+import { groups as groupCache, thumbnails, users as userCache, type ThumbType } from "@/api/cache"
 import type { ThumbnailSize } from "@/api/endpoints/thumbnails"
-import { getJson } from "@/util"
 import { getPlaceInfo } from "@/features/quickPlay/details"
 import { BATCH, chunks } from "@/api/helpers"
 import { parseRobloxLink, type LinkKind, type RobloxLink } from "@/features/social/parse"
 import { req } from "@/dom/query"
-import { field, isId, listOf } from "@/api/check"
 
 interface Found {
 	name: string
@@ -40,17 +38,8 @@ const LOOKUPS: Record<LinkKind, Lookup> = {
 		return join(new Map(users.map((user) => [user.id, user.displayName || user.name])), icons)
 	},
 	group: async (ids) => {
-		const [groups, icons] = await Promise.all([
-			getJson(`https://groups.roblox.com/v2/groups?groupIds=${ids.join(",")}`),
-			iconsFrom("GroupIcon", ids),
-		])
-		const names = new Map<number, string>(
-			(listOf(groups, "data", (group) => group) ?? []).flatMap((group): Array<[number, string]> => {
-				const id = field(group, "id")
-				return isId(id) ? [[id, String(field(group, "name") ?? "")]] : []
-			}),
-		)
-		return join(names, icons)
+		const [groups, icons] = await Promise.all([groupCache.list(ids), iconsFrom("GroupIcon", ids)])
+		return join(new Map(groups.map((group) => [group.id, group.name])), icons)
 	},
 	place: async (ids) => {
 		const [places, icons] = await Promise.all([

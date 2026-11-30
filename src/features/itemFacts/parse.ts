@@ -1,3 +1,5 @@
+import { field } from "@/api/check"
+
 export interface Named {
 	id: number
 	name: string
@@ -10,13 +12,12 @@ const time = (value: unknown): number | null => {
 	return Number.isFinite(parsed) ? parsed : null
 }
 
-export const parseBundles = (json: unknown): Named[] => {
-	const data = (json as { data?: unknown } | null)?.data
-
-	return (Array.isArray(data) ? data : [])
-		.filter((entry): entry is Named => isId(entry?.id) && typeof entry?.name === "string")
-		.map(({ id, name }) => ({ id, name }))
-}
+export const parseBundles = (list: readonly unknown[]): Named[] =>
+	list.flatMap((entry) => {
+		const id = field(entry, "id")
+		const name = field(entry, "name")
+		return isId(id) && typeof name === "string" ? [{ id, name }] : []
+	})
 
 /** A page of the friends who own an item; null when it isn't one. */
 export const parseOwners = (json: unknown): { ids: number[]; total: number; cursor: string } | null => {
@@ -130,16 +131,17 @@ interface PageEntry {
 	time: number
 }
 
-export const pageEntries = (json: unknown, sort: InventorySort): PageEntry[] => {
-	const items = (json as { avatarInventoryItems?: unknown } | null)?.avatarInventoryItems
+/** A page's avatarInventoryItems. */
+export const pageEntries = (items: readonly unknown[], sort: InventorySort): PageEntry[] => {
 	const entries: PageEntry[] = []
 
-	for (const item of Array.isArray(items) ? items : []) {
-		const itemType = item?.itemCategory?.itemType
-		const at = time(item?.[TIME_FIELD[sort]])
+	for (const item of items) {
+		const itemId = field(item, "itemId")
+		const itemType = field(item, "itemCategory", "itemType")
+		const at = time(field(item, TIME_FIELD[sort]))
 
-		if (isId(item?.itemId) && Number.isSafeInteger(itemType) && at !== null) {
-			entries.push({ key: inventoryKey(itemType, item.itemId), time: at })
+		if (isId(itemId) && Number.isSafeInteger(itemType) && at !== null) {
+			entries.push({ key: inventoryKey(itemType as number, itemId), time: at })
 		}
 	}
 

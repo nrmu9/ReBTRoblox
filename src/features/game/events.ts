@@ -2,16 +2,17 @@ import { defineFeature } from "@/runtime/define"
 import { gameUniverseId } from "@/features/game/dom"
 import { watch } from "@/dom/watch"
 import { html } from "@/dom/html"
-import { delay, formatNumber, getJson } from "@/util"
+import { api, orNull } from "@/api"
+import { delay, formatNumber } from "@/util"
 import { clockFormat } from "@/util/clock"
 import { loadIcons } from "@/features/game/icons"
 import { waitForRobloxResponse } from "@/api/robloxResponses"
 import { eventDay, eventTimeRange, parseEvents, pastEvents, type GameEvent } from "@/features/game/eventData"
 import { on } from "@/dom/events"
 import { req } from "@/dom/query"
-import { field } from "@/api/check"
 
-const API = "https://apis.roblox.com/virtual-events"
+/** Past events read at most. */
+const PAST_LIMIT = 40
 const ROBLOX_EVENTS = ".virtual-event-game-details-container:not(.btr-past-events)"
 /** Below this width Roblox shows its events two to a row, else three. */
 const NARROW = 900
@@ -28,10 +29,9 @@ const rsvpCount = (eventId: string): Promise<number | null> => {
 
 	if (!count) {
 		count = queue.then(async () => {
-			const json = await getJson(`${API}/v1/virtual-events/${eventId}/rsvps/counters`)
+			const going = await orNull(api.events.going({ eventId }))
 			await delay(COUNT_SPACING)
-			const going = field(json, "counters", "going")
-			return typeof going === "number" ? going : null
+			return going
 		})
 		queue = count
 		counts.set(eventId, count)
@@ -64,12 +64,7 @@ const upcomingEvents = async (universeId: number): Promise<GameEvent[]> => {
 		url.includes(`/virtual-events/v1/universes/${universeId}/virtual-events`),
 	)
 
-	return parseEvents(
-		fromRoblox ??
-			(await getJson(
-				`${API}/v1/universes/${universeId}/virtual-events?fromUtc=${encodeURIComponent(new Date().toISOString())}`,
-			)),
-	)
+	return parseEvents(fromRoblox ?? (await orNull(api.events.upcoming({ universeId, from: new Date() }))))
 }
 
 const markRobloxCards = (universeId: number, signal: AbortSignal) => {
@@ -222,9 +217,7 @@ export const addGameEvents = async (universeId: number, signal: AbortSignal) => 
 	markRobloxCards(universeId, signal)
 
 	const now = Date.now()
-	const json = await getJson(
-		`${API}/v2/universes/${universeId}/experience-events?endsBefore=${encodeURIComponent(new Date(now).toISOString())}&visibility=public&limit=40`,
-	)
+	const json = await orNull(api.events.past({ universeId, before: new Date(now), limit: PAST_LIMIT }))
 	const past = pastEvents(parseEvents(json), now)
 
 	if (past.length && !signal.aborted) {

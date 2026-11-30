@@ -2,12 +2,11 @@ import { defineFeature, type FeatureContext } from "@/runtime/define"
 import { html } from "@/dom/html"
 import { clockFormat } from "@/util/clock"
 import { GAME } from "@/features/game/dom"
-import { RobloxApi } from "@/api/RobloxApi"
+import { api, orNull } from "@/api"
 import { loggedInUserPromise } from "@/runtime/user"
 import { dateSince, dateFormat } from "@/util/date"
 import { on } from "@/dom/events"
 import { req, findAll, find } from "@/dom/query"
-import { field } from "@/api/check"
 
 // The game's badge list: links, room for long descriptions, compact stats and which you own.
 
@@ -113,27 +112,20 @@ interface QueuedBadge {
 
 const showOwned = async (list: QueuedBadge[]) => {
 	const userId = await loggedInUserPromise
-	const json = await RobloxApi.badges.getAwardedDates(
-		userId,
-		list.map((x) => x.badgeId),
-	)
+	const entries = await orNull(api.badges.awardedDates({ userId, badgeIds: list.map((x) => x.badgeId) }))
 
-	const awarded = field(json, "data")
-
-	if (!awarded) {
+	if (!entries) {
 		return
 	}
 
-	const entries = Array.isArray(awarded) ? awarded : []
-
 	for (const { row, badgeId } of list) {
-		const entry = entries.find((x) => field(x, "badgeId") === badgeId)
+		const entry = entries.find((x) => x.badgeId === badgeId)
 
 		row.classList.toggle("btr-notowned", !entry)
 		find(row, ".btr-unlock-date")?.remove()
 
 		if (entry) {
-			const awardedDate = new Date(String(field(entry, "awardedDate")))
+			const awardedDate = new Date(entry.awardedDate)
 			find(row, ".badge-data-container")?.append(
 				html` <span class="btr-unlock-date" title="${dateSince(awardedDate)}">
 					Unlocked ${dateFormat(awardedDate, `MMM D, YYYY, ${clockFormat()}`)}
