@@ -27,7 +27,7 @@ export const gameSettings = defineSettings("gamedetails", {
 	}),
 	placeVersion: toggle({
 		default: true,
-		label: "Experience Version",
+		label: "Game Version",
 		desc: "Shows the version a place is on with the game's stats. Useful for developers",
 		panel: { page: "gamedetails", order: 50 },
 	}),

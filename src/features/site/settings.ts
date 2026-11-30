@@ -7,7 +7,7 @@ export const siteSettings = defineSettings("general", {
 
 	hideSponsored: toggle({
 		default: false,
-		label: "Hide Sponsored Experiences",
+		label: "Hide Sponsored Games",
 		desc: "Hides sponsored games",
 		panel: { page: "general", order: 10 },
 	}),

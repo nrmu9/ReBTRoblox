@@ -260,7 +260,7 @@ const gather = async (state: Joining, update: () => void, signal: AbortSignal) =
 	state.jobId = info?.jobId ?? state.jobId
 	state.status =
 		info && launch.kind === "game"
-			? "Roblox matched you to this server"
+			? "Roblox will most likely put you in this server"
 			: info || details?.location || !details
 				? startingStatus(launch)
 				: "Couldn't look up the server"

@@ -105,9 +105,27 @@ export const NOTES: Release[] = [
 			},
 			{
 				section: "Games and servers",
+				title: "A truer Continue row",
+				text: "The Continue row on Home lists games by when you last played them, and sorts itself again when you come back from a game.",
+				page: "home",
+			},
+			{
+				section: "Games and servers",
 				title: "Your private servers",
 				text: "Copy or make a new link and switch Friends allowed right from the server list, or hide other people's servers.",
 				page: "gamedetails",
+			},
+			{
+				section: "Around the site",
+				title: "Rich links",
+				text: "Roblox links in descriptions show the game, person, community or item they point to, with its icon.",
+				page: "general",
+			},
+			{
+				section: "Around the site",
+				title: "Fewer Plus ads",
+				text: "Hides the Roblox Plus offers in the sidebar, on the Robux page and on private servers. Nothing changes if you have Plus.",
+				page: "general",
 			},
 			{
 				section: "Search",
@@ -130,7 +148,7 @@ export const NOTES: Release[] = [
 			{
 				section: "Robux and purchases",
 				title: "Total spent",
-				text: "See everything you've spent, in Robux and money, with a breakdown by month, creator and experience on the Transactions page.",
+				text: "See everything you've spent, in Robux and money, with a breakdown by month, creator and experience on the Transactions page, and what you've spent in each game on its page.",
 				page: "transactions",
 			},
 			{
@@ -166,7 +184,7 @@ export const NOTES: Release[] = [
 			{
 				section: "Items and avatars",
 				title: "Avatar editor search",
-				text: "Search everything you own, and filter by type, creator or limiteds.",
+				text: "Search everything you own, and filter by type, creator or limiteds. Your avatar stays in view while you scroll.",
 				page: "avatar",
 			},
 			{

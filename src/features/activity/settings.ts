@@ -4,14 +4,17 @@ export const activitySettings = defineSettings("profile", {
 	lastSeen: toggle({
 		default: true,
 		label: "Last Seen Online",
-		desc: "Shows when someone was last online and what they were doing. It's based on what ReBTRoblox has seen on this device",
+		desc: "Shows when someone was last online and what they were doing, and turns all activity recording on or off. It's based on what ReBTRoblox has seen on this device",
 		requires: "none",
 		panel: { page: "activity", order: 10 },
 	}),
 	liveTracking: toggle({
 		default: true,
 		label: "Track Friends in the Background",
-		desc: "Keeps recording your friends' activity while your browser is open, even without a Roblox tab",
+		// Chrome stops a background connection, so there friends are recorded only through open Roblox tabs.
+		desc: __MV3__
+			? "Firefox only. In Chrome, friends are recorded while a Roblox tab is open"
+			: "Keeps recording your friends' activity while your browser is open, even without a Roblox tab",
 		requires: "profile.lastSeen",
 		panel: { page: "activity", order: 20 },
 	}),
@@ -19,7 +22,7 @@ export const activitySettings = defineSettings("profile", {
 		default: true,
 		label: "Friend Log",
 		desc: "Records friends you add and lose, friend requests, and who follows and unfollows you",
-		requires: "profile.liveTracking",
+		requires: "profile.lastSeen",
 		panel: { page: "activity", order: 30 },
 	}),
 	unfriendAlert: toggle({

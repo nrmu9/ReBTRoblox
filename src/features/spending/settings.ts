@@ -42,7 +42,7 @@ export const transactionSettings = defineSettings("transactions", {
 export const gameSpendingSettings = defineSettings("gamedetails", {
 	totalSpent: toggle({
 		default: true,
-		label: "Total Spent on Experience",
+		label: "Total Spent on Games",
 		desc: "Shows how many Robux you've spent in a game. Your transactions are read in the background and kept on this device, so it can take a few minutes after installing",
 		panel: { page: "gamedetails", order: 40 },
 	}),
