@@ -31,7 +31,13 @@ export const addGameSpent = async (
 
 	stat.title = !spent.complete
 		? "Still reading your transaction history, so this may go up"
-		: `${purchasesText(spent.count)}${spent.last ? `, last on ${formatDay(spent.last)}` : ""}`
+		: [
+				`${purchasesText(spent.count)}${spent.last ? `, last on ${formatDay(spent.last)}` : ""}`,
+				...spent.top.map(
+					(item) =>
+						`${item.name}${item.count > 1 ? ` ×${item.count}` : ""}: ${formatNumber(item.robux)}`,
+				),
+			].join("\n")
 
 	watch(
 		".game-stat-container",

@@ -113,6 +113,25 @@ export const totalOf = (records: readonly SpendRecord[]): Total => ({
 	count: records.length,
 })
 
+export interface ItemTotal extends Total {
+	name: string
+}
+
+/** What the Robux went on, the biggest first, with the same item bought again counted together. */
+export const topItemsOf = (records: readonly SpendRecord[], limit: number): ItemTotal[] => {
+	const items = new Map<string, ItemTotal>()
+
+	for (const record of records) {
+		const name = record.itemName || "Unknown item"
+		const item = items.get(name) ?? { name, robux: 0, count: 0 }
+		item.robux += record.robux
+		item.count++
+		items.set(name, item)
+	}
+
+	return [...items.values()].toSorted((a, b) => b.robux - a.robux).slice(0, limit)
+}
+
 /** A local month as "2025-03", which sorts in time order. */
 export const monthKey = (at: number): string => {
 	const date = new Date(at)

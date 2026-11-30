@@ -145,7 +145,13 @@ export interface BackgroundMessages {
 	}
 	spendingGame: {
 		data: { userId: number; universeId: number }
-		answer: (Total & { last: number | null; complete: boolean }) | null
+		answer:
+			| (Total & {
+					last: number | null
+					top: import("@/features/spending/data").ItemTotal[]
+					complete: boolean
+			  })
+			| null
 	}
 	earningsRefresh: { data: number; answer: Nothing | null }
 	earningsSummary: { data: number; answer: import("@/features/spending/earnings").EarningsSummary | null }

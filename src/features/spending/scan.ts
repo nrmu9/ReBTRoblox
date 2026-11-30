@@ -17,6 +17,7 @@ import {
 	SPEND_KINDS,
 	type ScanStatus,
 	totalOf,
+	topItemsOf,
 	type SpendKind,
 	type SpendRecord,
 } from "@/features/spending/data"
@@ -444,6 +445,7 @@ if (IS_BACKGROUND_PAGE) {
 						return {
 							...totalOf(inGame),
 							last: inGame.at(-1)?.at ?? null,
+							top: topItemsOf(inGame, 3),
 							complete: state.complete,
 						}
 					},

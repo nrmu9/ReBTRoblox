@@ -15,6 +15,7 @@ import {
 	parseTransaction,
 	periodRange,
 	priceOf,
+	topItemsOf,
 	totalOf,
 	type SpendRecord,
 } from "@/features/spending/data"
@@ -159,6 +160,20 @@ const RECORDS = [
 test("Totals add up Robux and count purchases", () => {
 	assert.deepEqual(totalOf(RECORDS), { robux: 375, count: 4 })
 	assert.deepEqual(totalOf([]), { robux: 0, count: 0 })
+})
+
+test("Top items count repeat buys together, biggest first", () => {
+	const buys = [
+		purchase({ at: 1, robux: 60, itemName: "Power Up" }),
+		purchase({ at: 2, robux: 80, itemName: "Balloon" }),
+		purchase({ at: 3, robux: 60, itemName: "Power Up" }),
+		purchase({ at: 4, robux: 5 }),
+	]
+	assert.deepEqual(topItemsOf(buys, 2), [
+		{ name: "Power Up", robux: 120, count: 2 },
+		{ name: "Balloon", robux: 80, count: 1 },
+	])
+	assert.equal(topItemsOf(buys, 5).at(-1)?.name, "Unknown item")
 })
 
 test("Months group by local month, oldest first", () => {
