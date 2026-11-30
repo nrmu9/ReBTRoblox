@@ -422,7 +422,9 @@ html body .btr-universe-box {
 	opacity: 0.75;
 }
 
-.btr-server-id-full {
+/* 9px fits the widest server ID on one line of a standard card. */
+html body .server-id-text.btr-server-id-full {
+	font-size: 9px;
 	white-space: normal;
 	word-break: break-all;
 }

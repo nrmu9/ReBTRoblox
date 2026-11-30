@@ -380,15 +380,15 @@ const extendServerId = (
 		const friends = props.serverListType === "friends"
 
 		id.element.props.className = `${id.element.props.className} btr-server-id-full`
+		id.element.props["title"] = "Server ID"
 		// Someone could find a friend's server from its ID, as on a stream.
 		id.element.props.children = [
-			"ID: ",
 			h(
 				"span",
 				{
 					key: "id",
 					className: friends ? "btr-server-id-spoiler" : undefined,
-					title: friends ? "Point at it to show it" : undefined,
+					title: friends ? "Server ID, point at it to show it" : undefined,
 				},
 				props.id,
 			),
