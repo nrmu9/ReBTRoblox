@@ -204,20 +204,21 @@ const instantJoin = () => {
 				<span class="btr-wn-status">Online</span>
 			</div>
 			<div class="btr-wn-actions">
-				<span class="btr-wn-button btr-wn-pulse">Wait &amp; join</span>
+				<span class="btr-wn-button btr-wn-pulse"
+					><span class="btr-glyph btr-glyph-bolt"></span>Instant Join</span
+				>
 			</div>
 		</div>
 		<div class="btr-wn-window btr-wn-toast">
 			<span class="btr-wn-spinner"></span>
 			<span class="btr-wn-toast-text">
 				<span class="btr-wn-strong">Waiting for builderman</span>
-				<span class="btr-wn-label">You'll join the moment a spot opens</span>
+				<span class="btr-wn-label">You'll join the moment they're in a game</span>
 			</span>
 		</div>
 	</div>`
 
 	req(element, ".btr-wn-profile").prepend(avatar(0))
-	req(element, ".btr-wn-pulse").prepend(icon("regular-clock"))
 	return element
 }
 

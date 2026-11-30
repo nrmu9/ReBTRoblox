@@ -279,7 +279,7 @@ export const initInstantJoin = (userId: number, signal: AbortSignal): void => {
 					? `Waiting for them to join ${game ? game.name : "a game"}. Click to stop`
 					: state === "joining"
 						? "Joining their server"
-						: "Instant Join: join automatically once they're playing"
+						: "Instant Join: join their server the moment they're in a game, often faster than a normal join"
 			button.setAttribute("aria-label", button.title)
 
 			const icon = req<HTMLImageElement>(button, ".btr-instant-join-game")
@@ -348,13 +348,13 @@ export const initInstantJoin = (userId: number, signal: AbortSignal): void => {
 					class="btr-instant-join foundation-web-icon-button relative clip group/interactable focus-visible:outline-focus cursor-pointer flex items-center justify-center padding-none stroke-none select-none size-1000 radius-medium bg-action-standard content-action-standard"
 				>
 					<span class="btr-instant-join-glyph">
-						<span class="icon icon-regular-clock size-600 btr-instant-join-clock"></span>
+						<span class="btr-glyph btr-glyph-bolt btr-instant-join-bolt"></span>
 						<img class="btr-instant-join-game radius-small" alt="" hidden />
 						<span class="btr-instant-join-spinner" aria-hidden="true"></span>
 						<span class="icon icon-filled-x size-600 btr-instant-join-stop"></span>
 					</span>
 					<span class="btr-instant-join-label text-label-medium text-no-wrap" aria-hidden="true">
-						<span data-for="idle">Wait &amp; join</span>
+						<span data-for="idle">Instant Join</span>
 						<span data-for="waiting">Waiting…</span>
 						<span data-for="joining">Joining…</span>
 						<span data-for="stop">Stop waiting</span>

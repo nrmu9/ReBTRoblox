@@ -2507,6 +2507,10 @@ a:hover .btr-qp,
 	mask: var(--btr-glyph) center / contain no-repeat;
 }
 
+.btr-glyph-bolt {
+	--btr-glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M13.5 2 4 13.5h6.5L9.5 22 20 9.5h-6.5z'/%3E%3C/svg%3E");
+}
+
 .btr-glyph-pin {
 	--btr-glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M8 3h8v2h-1v5l3 3v2h-5v6l-1 1-1-1v-6H6v-2l3-3V5H8z'/%3E%3C/svg%3E");
 }
