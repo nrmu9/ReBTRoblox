@@ -90,7 +90,7 @@
 	"hiddenitem": {
 		"matches": ["^/hidden-(catalog|bundles)/(\\d+)"],
 		"paths": ["/hidden-catalog/*", "/hidden-bundles/*"],
-		"css": ["hiddenpages.css"]
+		"css": ["itemdetails.css", "hiddenpages.css"]
 	},
 	"bannedprofile": {
 		"matches": ["^/banned-users/(\\d+)/profile"],

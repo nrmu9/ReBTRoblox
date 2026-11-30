@@ -22,9 +22,10 @@ import {
 	type Surface,
 } from "@/engine/Avatar/Surface"
 import { AssetType, BrickColor } from "@/engine/Constants"
-import { api, isApiError } from "@/api"
+import { api } from "@/api"
 import { isRecord, str } from "@/api/check"
 import { fetchFile } from "@/api/files"
+import { FIT_REQUEST_TIMEOUT, fitLayered, type FitFailure } from "@/engine/Avatar/layeredFit"
 import { AccessoryAssetTypeIds } from "@/engine/assetTypes"
 import { EventEmitter } from "@/engine/EventEmitter"
 import type { Mesh } from "@/engine/Parser/MeshParser"
@@ -1514,6 +1515,36 @@ export const RBXAvatar = (() => {
 	const invalidRenderMetaAssetIds: Record<number, boolean> = {}
 	const invalidLayeredAssetIds: Record<number, boolean> = {}
 
+	/** Notes the assets a refused render names; true if any is new. */
+	const noteRenderErrors = (errors: unknown[]) => {
+		let learned = false
+
+		for (const error of errors) {
+			if (!isRecord(error) || error["code"] !== 2) {
+				continue
+			}
+
+			const field = str(error["field"])
+			const assetId = parseInt(field?.match(/AssetId: (\d+)/)?.[1] ?? "", 10)
+			if (!Number.isSafeInteger(assetId)) {
+				continue
+			}
+
+			const list = field?.startsWith("InvalidAsset ")
+				? invalidLayeredAssetIds
+				: field?.startsWith("InvalidMeta ")
+					? invalidRenderMetaAssetIds
+					: null
+
+			if (list && !list[assetId]) {
+				list[assetId] = true
+				learned = true
+			}
+		}
+
+		return learned
+	}
+
 	const skinnedWorld = new THREE.Matrix4()
 	const handleMatrix = new THREE.Matrix4()
 	const offsetMatrix = new THREE.Matrix4()
@@ -1573,6 +1604,14 @@ export const RBXAvatar = (() => {
 		hash: string
 		failedToResolveAllAccessories?: boolean
 	}
+
+	/** How a fit ended; "retry" is for a rig that changed under it, which a moment fixes. */
+	type LayeredOutcome =
+		| { kind: "done" }
+		| { kind: "failed"; reason: FitFailure }
+		| { kind: "retry" }
+		| { kind: "invalidAssets" }
+		| { kind: "stale" }
 
 	/** One g group of the render's obj file. */
 	interface ObjGroup {
@@ -1661,6 +1700,8 @@ export const RBXAvatar = (() => {
 		declare layeredCurrentRequest?: LayeredRequest | null
 		declare layeredFinishedRequest?: LayeredRequest | null
 		declare layeredFailedRequest?: LayeredRequest | null
+		/** Why Roblox's renderer gave up on the fit; layered clothing shows unfitted until a retry. */
+		declare layeredFitFailed?: FitFailure | null
 		declare hasInvalidLayeredClothing?: boolean | undefined
 		declare hasInvalidAutoSkinnedAccessories?: boolean
 		/** Set by the previewer. */
@@ -1856,6 +1897,14 @@ export const RBXAvatar = (() => {
 		retryBase() {
 			if (this.baseFailed) {
 				this.loadBase()
+			}
+		}
+
+		retryLayered() {
+			if (this.layeredFitFailed) {
+				this.layeredFitFailed = null
+				this.layeredFailedRequest = null
+				this.shouldRefreshLayeredClothing = true
 			}
 		}
 
@@ -3187,23 +3236,18 @@ export const RBXAvatar = (() => {
 			}
 
 			if (!request) {
+				// Nothing layered is worn any more; one still loading keeps its failure.
+				if (request === null && this.layeredFitFailed) {
+					this.layeredFitFailed = null
+					this.layeredFailedRequest = null
+				}
+
 				if (this.layeredCurrentRequest || this.layeredFinishedRequest) {
 					this.layeredFailedRequest = null
 					this.layeredFinishedRequest = null
 					this.layeredCurrentRequest = null
 
-					for (const part of Object.values(this.parts)) {
-						if (part.rbxLayered && part.rbxMesh) {
-							applyMesh(part, part.rbxMesh)
-						}
-					}
-
-					for (const acc of this.accessories) {
-						if (acc.obj.rbxLayered && acc.obj.rbxMesh) {
-							applyMesh(acc.obj, acc.obj.rbxMesh)
-						}
-					}
-
+					this._showUnfitted()
 					this.trigger("layeredRequestStateChanged", null)
 				}
 				return
@@ -3219,6 +3263,7 @@ export const RBXAvatar = (() => {
 			this.layeredFailedRequest = null
 			this.layeredFinishedRequest = null
 			this.layeredCurrentRequest = request
+			this.layeredFitFailed = null
 
 			for (const part of Object.values(this.parts)) {
 				if (part.rbxLayered && part.rbxMesh) {
@@ -3228,33 +3273,69 @@ export const RBXAvatar = (() => {
 
 			this.trigger("layeredRequestStateChanged", "fetching")
 
-			void this._fetchLayeredClothing(request).then((result) => {
-				if (this.layeredCurrentRequest !== request) {
-					return
-				}
-				this.layeredCurrentRequest = null
+			void this._fetchLayeredClothing(request)
+				.catch((err: unknown): LayeredOutcome => {
+					if (IS_DEV_MODE) {
+						console.error("Layered fit failed", err)
+					}
+					return { kind: "failed", reason: "badAnswer" }
+				})
+				.then((outcome) => {
+					if (this.layeredCurrentRequest !== request || outcome.kind === "stale") {
+						return
+					}
+					this.layeredCurrentRequest = null
 
-				if (result) {
-					this.layeredFinishedRequest = request
-				} else {
-					this.layeredFailedRequest = request
+					if (outcome.kind === "done") {
+						this.layeredFinishedRequest = request
+					} else if (outcome.kind === "invalidAssets") {
+						// The next request leaves out what Roblox refused.
+						this.shouldRefreshLayeredClothing = true
+					} else if (outcome.kind === "retry") {
+						this.layeredFailedRequest = request
 
-					setTimeout(() => {
-						if (this.layeredFailedRequest === request) {
-							this.layeredFailedRequest = null
-							this.shouldRefreshLayeredClothing = true
+						setTimeout(() => {
+							if (this.layeredFailedRequest === request) {
+								this.layeredFailedRequest = null
+								this.shouldRefreshLayeredClothing = true
+							}
+						}, 2000)
+					} else {
+						if (IS_DEV_MODE) {
+							console.log(`Layered fit failed: ${outcome.reason}`)
 						}
-					}, 2000)
-				}
 
-				this.trigger("layeredRequestStateChanged", null)
-			})
+						this.layeredFailedRequest = request
+						this.layeredFitFailed = outcome.reason
+						this._showUnfitted()
+						this.trigger("loadFailed")
+					}
+
+					this.trigger("layeredRequestStateChanged", null)
+				})
 		}
 
-		async _fetchLayeredClothing(request: LayeredRequest) {
-			let objHash = btrLocalStorage.getItem<string>(`btrLayeredCache-${request.hash}`)
+		/** Layered clothing and the body back to their own meshes, as without a fit. */
+		_showUnfitted() {
+			for (const part of Object.values(this.parts)) {
+				if (part.rbxLayered && part.rbxMesh) {
+					applyMesh(part, part.rbxMesh)
+				}
+			}
 
-			if (!objHash) {
+			for (const acc of this.accessories) {
+				if (acc.obj.rbxLayered && acc.obj.rbxMesh) {
+					applyMesh(acc.obj, acc.obj.rbxMesh)
+				}
+			}
+		}
+
+		async _fetchLayeredClothing(request: LayeredRequest): Promise<LayeredOutcome> {
+			const cacheKey = `btrLayeredCache-${request.hash}`
+			const cachedHash = btrLocalStorage.getItem<string>(cacheKey)
+			let objFile = cachedHash ? objCache[cachedHash] : undefined
+
+			if (!objFile) {
 				const body = {
 					avatarDefinition: {
 						assets: [
@@ -3285,91 +3366,44 @@ export const RBXAvatar = (() => {
 				// sort assets in case roblox's cache cares about the order
 				body.avatarDefinition.assets.sort((a, b) => b.id - a.id)
 
-				await delay(200)
-				if (this.layeredCurrentRequest !== request) {
-					return
+				if (!cachedHash) {
+					await delay(200)
+					if (this.layeredCurrentRequest !== request) {
+						return { kind: "stale" }
+					}
 				}
 
-				let json: unknown
-
-				while (true) {
-					// A refused render still names the assets it refused.
-					json = await api.avatar
-						.render({ request: body })
-						.catch((err: unknown) => (isApiError(err) ? err.data : null))
-					if (!json || request !== this.layeredCurrentRequest) {
-						return
-					}
-
-					const errors = isRecord(json) ? json["errors"] : null
-
-					if (Array.isArray(errors)) {
-						for (const error of errors) {
-							if (isRecord(error) && error["code"] === 2) {
-								const field = str(error["field"])
-								const assetId = parseInt(field?.match(/AssetId: (\d+)/)?.[1] ?? "", 10)
-								if (!Number.isSafeInteger(assetId)) {
-									continue
-								}
-
-								if (field?.startsWith("InvalidAsset ")) {
-									invalidLayeredAssetIds[assetId] = true
-								} else if (field?.startsWith("InvalidMeta ")) {
-									invalidRenderMetaAssetIds[assetId] = true
-								}
-							}
+				const fit = await fitLayered({
+					render: (variant) => {
+						// The fit doesn't use colours, and another one makes Roblox render afresh.
+						const headColor = `FFFF${(0xff - variant).toString(16).toUpperCase()}`
+						const payload = { ...body, avatarDefinition: { ...body.avatarDefinition } }
+						payload.avatarDefinition.bodyColors = {
+							...body.avatarDefinition.bodyColors,
+							headColor,
 						}
+
+						return api.avatar.render({ request: payload }, { timeout: FIT_REQUEST_TIMEOUT })
+					},
+					fetchFile: (url) => fetchFile(url, { signal: AbortSignal.timeout(FIT_REQUEST_TIMEOUT) }),
+					objUrl: (hash) => AssetCache.getHashUrl(hash, "t"),
+					wait: (ms) => delay(ms),
+					now: () => Date.now(),
+					isCurrent: () => this.layeredCurrentRequest === request,
+					noteErrors: noteRenderErrors,
+					cachedHash,
+				})
+
+				if (fit.kind !== "done") {
+					if (fit.kind === "failed") {
+						btrLocalStorage.removeItem(cacheKey)
 					}
-
-					if (isRecord(json) && json["state"] === "Pending") {
-						await delay(1e3)
-						if (request !== this.layeredCurrentRequest) {
-							return
-						}
-						continue
-					}
-
-					break
+					return fit
 				}
 
-				const imageUrl = isRecord(json) ? json["imageUrl"] : null
-				if (!imageUrl || typeof imageUrl !== "string") {
-					return
-				}
-
-				const render: unknown = await fetchFile(imageUrl).then((res) => res.json())
-				if (request !== this.layeredCurrentRequest) {
-					return
-				}
-
-				objHash = isRecord(render) ? str(render["obj"]) : null
-
-				if (objHash) {
-					btrLocalStorage.setItem(`btrLayeredCache-${request.hash}`, objHash, {
-						expires: Date.now() + 5 * 60e3,
-					})
-				}
-			}
-
-			if (!objHash) {
-				return
-			}
-
-			let objFile = objCache[objHash]
-
-			if (!objFile) {
-				const objRes = await fetchFile(AssetCache.getHashUrl(objHash, "t"))
-				if (!objRes.ok) {
-					btrLocalStorage.removeItem(`btrLayeredCache-${request.hash}`)
-					return
-				}
-
-				objFile = await objRes.text()
-				if (request !== this.layeredCurrentRequest) {
-					return
-				}
-
-				objCache[objHash] = objFile
+				btrLocalStorage.setItem(cacheKey, fit.hash, { expires: Date.now() + 5 * 60e3 })
+				objCache[fit.hash] = fit.obj
+				objFile = fit.obj
 			}
 
 			const lines = objFile.split("\n")
@@ -3433,7 +3467,8 @@ export const RBXAvatar = (() => {
 					console.log("Found no anchor")
 				}
 
-				return
+				btrLocalStorage.removeItem(cacheKey)
+				return { kind: "failed", reason: "badAnswer" }
 			}
 
 			groups.splice(groups.indexOf(anchor), 1)
@@ -3441,7 +3476,7 @@ export const RBXAvatar = (() => {
 			const attachment = this.attachments["HatAttachment"]
 			// The rig may not be built yet, or rebuilt since the request went out.
 			if (!attachment?.parent) {
-				return
+				return { kind: "retry" }
 			}
 
 			const scaleMod = this.getScaleMod(
@@ -3709,10 +3744,10 @@ export const RBXAvatar = (() => {
 					numEmptyPartsAccepted -= 1
 				} else {
 					if (IS_DEV_MODE) {
-						console.log("Failed to find match for bodypart")
-						console.log(part.name, part.rbxMesh)
-						console.log(groups)
-						console.log(request)
+						const left = playerGroups.map((x) => `${x.name} (${x.uvs.length / 2})`).join(", ")
+						console.log(
+							`Failed to find match for bodypart ${part.name} in render ${request.hash}: its mesh has ${(part.rbxMesh?.uvs.length ?? 0) / 2} vertices, unmatched groups: ${left || "none"}`,
+						)
 					}
 
 					request.failedToResolveAllAccessories = true
@@ -3735,11 +3770,26 @@ export const RBXAvatar = (() => {
 					continue
 				}
 
-				const matches: ObjGroup[] = []
+				// mapping: the mesh vertex of each group vertex, or null when they are the same.
+				const matches: { group: ObjGroup; mapping: number[] | null }[] = []
 
 				for (const group of handleGroups) {
 					if (getGroupMatch(mesh, group, fullBox)) {
-						matches.push(group)
+						matches.push({ group, mapping: null })
+					}
+				}
+
+				// Some meshes come back with fewer vertices, the rest still in order.
+				if (matches.length === 0) {
+					for (const group of handleGroups) {
+						// A small group could match a big mesh's uvs by chance.
+						const mapping =
+							group.uvs.length * 2 >= mesh.uvs.length &&
+							getGroupMatchPartial(mesh, group, fullBox)
+
+						if (mapping) {
+							matches.push({ group, mapping })
+						}
 					}
 				}
 
@@ -3747,7 +3797,11 @@ export const RBXAvatar = (() => {
 				const doAutoSkinHack = matches.length === 0 && !!acc.wrapLayer?.autoSkin
 
 				if (doAutoSkinHack) {
-					matches.push(...handleGroups.filter((x) => x.uvs.length === mesh.uvs.length))
+					for (const group of handleGroups) {
+						if (group.uvs.length === mesh.uvs.length) {
+							matches.push({ group, mapping: null })
+						}
+					}
 				}
 
 				if (matches.length === 0) {
@@ -3755,10 +3809,10 @@ export const RBXAvatar = (() => {
 						numEmptyAccessoriesAccepted -= 1
 					} else {
 						if (IS_DEV_MODE) {
-							console.log("Could not resolve asset in render")
-							console.log(acc.asset.id, mesh)
-							console.log(groups)
-							console.log(request)
+							const left = handleGroups.map((x) => `${x.name} (${x.uvs.length / 2})`).join(", ")
+							console.log(
+								`Could not resolve asset ${acc.asset.id} in render ${request.hash}: its mesh has ${mesh.uvs.length / 2} vertices, unmatched groups: ${left || "none"}`,
+							)
 						}
 
 						request.failedToResolveAllAccessories = true
@@ -3770,24 +3824,22 @@ export const RBXAvatar = (() => {
 					let closestDistance = Infinity
 					let closest
 
-					for (const group of matches) {
-						const distance = distanceTo(group, obj.layeredMatrix)
+					for (const match of matches) {
+						const distance = distanceTo(match.group, obj.layeredMatrix)
 
 						if (distance < closestDistance) {
 							closestDistance = distance
-							closest = group
+							closest = match
 						}
 					}
 
-					matches.length = 0
-					if (closest) {
-						matches.push(closest)
-					}
+					matches.splice(0, matches.length, must(closest, "closest group"))
 				}
 
-				const group = matches[0]
+				const match = matches[0]
 
-				if (group) {
+				if (match) {
+					const { group, mapping } = match
 					handleGroups.splice(handleGroups.indexOf(group), 1) // only match each group once
 
 					const vertices = mesh.vertices.slice()
@@ -3800,6 +3852,8 @@ export const RBXAvatar = (() => {
 					transform.copy(obj.layeredMatrix).invert().multiply(inverseRenderMatrix)
 
 					for (let i = 0; i < group.vertices.length; i += 3) {
+						const j = mapping ? (mapping[i / 3] ?? 0) * 3 : i
+
 						vertex
 							.makeTranslation(
 								group.vertices[i + 0] ?? NaN,
@@ -3808,9 +3862,9 @@ export const RBXAvatar = (() => {
 							)
 							.premultiply(transform)
 
-						vertices[i + 0] = vertex.elements[12]
-						vertices[i + 1] = vertex.elements[13]
-						vertices[i + 2] = vertex.elements[14]
+						vertices[j + 0] = vertex.elements[12]
+						vertices[j + 1] = vertex.elements[13]
+						vertices[j + 2] = vertex.elements[14]
 
 						vertex
 							.makeTranslation(
@@ -3820,9 +3874,9 @@ export const RBXAvatar = (() => {
 							)
 							.premultiply(transform)
 
-						normals[i + 0] = vertex.elements[12]
-						normals[i + 1] = vertex.elements[13]
-						normals[i + 2] = vertex.elements[14]
+						normals[j + 0] = vertex.elements[12]
+						normals[j + 1] = vertex.elements[13]
+						normals[j + 2] = vertex.elements[14]
 					}
 
 					obj.geometry.setAttribute("position", new THREE.BufferAttribute(vertices, 3))
@@ -3837,7 +3891,15 @@ export const RBXAvatar = (() => {
 					}
 
 					// drops hidden faces; face order doesn't matter
-					obj.geometry.setIndex(new THREE.BufferAttribute(Uint32Array.from(group.faces), 1))
+					const faces = Uint32Array.from(group.faces)
+
+					if (mapping) {
+						for (let i = 0; i < faces.length; i++) {
+							faces[i] = mapping[faces[i] ?? 0] ?? 0
+						}
+					}
+
+					obj.geometry.setIndex(new THREE.BufferAttribute(faces, 1))
 				} else {
 					obj.geometry.deleteAttribute("position")
 					obj.geometry.deleteAttribute("normal")
@@ -3851,7 +3913,7 @@ export const RBXAvatar = (() => {
 				}
 			}
 
-			return true
+			return { kind: "done" }
 		}
 	}
 

@@ -454,6 +454,7 @@ export class AvatarPreviewer extends EventEmitter {
 	/** Everything that failed to load, tried again. */
 	retryFailed() {
 		this.avatar.retryBase()
+		this.avatar.retryLayered()
 
 		if (this.outfitFailed) {
 			this._loadOutfit(...(this.lastOutfitArgs ?? []))
@@ -470,7 +471,7 @@ export class AvatarPreviewer extends EventEmitter {
 
 	/** Failed loads that leave the previewed item or the avatar missing. */
 	hasFailedLoads() {
-		if (this.avatar.baseFailed || this.outfitFailed) {
+		if (this.avatar.baseFailed || this.outfitFailed || this.avatar.layeredFitFailed) {
 			return true
 		}
 
@@ -1115,6 +1116,18 @@ export class ItemPreviewer extends AvatarPreviewer {
 
 		this.scene.on("contextRestored", () => {
 			if (!this.destroyed && this.container.dataset["btrState"] === "error" && !this.hasFailedLoads()) {
+				this.watchLoad()
+			}
+		})
+
+		// A new fit, for an outfit changed after one failed, clears that failure.
+		this.avatar.on("layeredRequestStateChanged", () => {
+			if (
+				!this.destroyed &&
+				!this.scene.contextLost &&
+				this.container.dataset["btrState"] === "error" &&
+				!this.hasFailedLoads()
+			) {
 				this.watchLoad()
 			}
 		})

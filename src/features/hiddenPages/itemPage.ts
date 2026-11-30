@@ -1,4 +1,4 @@
-import { defineFeature } from "@/runtime/define"
+import { defineFeature, type FeatureContext } from "@/runtime/define"
 import { html } from "@/dom/html"
 import { formatNumber, formatUrlName } from "@/util"
 import { clockFormat } from "@/util/clock"
@@ -13,6 +13,7 @@ import { hideErrorPage, showErrorPage, showLoading } from "@/features/hiddenPage
 import { dateFormat } from "@/util/date"
 import { req } from "@/dom/query"
 import { on } from "@/dom/events"
+import { mountItemPreviewer } from "@/features/itemDetails/previewer"
 
 const creatorLink = (creator: Creator) => {
 	const link = html`<a
@@ -112,6 +113,7 @@ const buildPage = (
 	</div>`
 
 	page.dataset["itemId"] = String(item.id)
+	page.dataset["itemName"] = name
 
 	const byline = req(page, ".btr-hidden-byline")
 
@@ -176,7 +178,7 @@ const buildPage = (
 
 let rendered: string | null = null
 
-export const renderHiddenItem = async (item: ItemRef) => {
+export const renderHiddenItem = async (item: ItemRef, ctx: FeatureContext) => {
 	const key = `${item.type}:${item.id}`
 
 	if (rendered === key) {
@@ -226,6 +228,20 @@ export const renderHiddenItem = async (item: ItemRef) => {
 	)
 
 	hideErrorPage(page)
+
+	const moderated = info.moderated === true || thumbnail?.blocked === true
+
+	// Same previewer as a listed item's page; initPreview passes on types it can't show.
+	if (item.type === "Asset" && !moderated && ctx.settings.get("itemdetails.enabled")) {
+		const thumbnail = req(page, ".item-thumbnail-container")
+
+		mountItemPreviewer(
+			ctx,
+			{ assetId: item.id, assetTypeId: info.assetTypeId, isBundle: false },
+			() => thumbnail.parentElement,
+			() => rendered === key,
+		)
+	}
 }
 
 /** Our page for an item Roblox won't show; with itemdetails.hiddenItems off it is Roblox's error page. */
@@ -233,11 +249,14 @@ export const hiddenItemPageFeature = defineFeature({
 	id: "hiddenItemPage",
 	pages: "hiddenitem",
 	live: false,
-	run({ params }) {
-		const id = Number.parseInt(params[1] ?? "", 10)
+	run(ctx) {
+		const id = Number.parseInt(ctx.params[1] ?? "", 10)
 
 		if (Number.isSafeInteger(id) && id > 0) {
-			void renderHiddenItem({ type: params[0]?.toLowerCase() === "bundles" ? "Bundle" : "Asset", id })
+			void renderHiddenItem(
+				{ type: ctx.params[0]?.toLowerCase() === "bundles" ? "Bundle" : "Asset", id },
+				ctx,
+			)
 		}
 	},
 })
