@@ -9,7 +9,7 @@ import {
 	splitMatch,
 	type Friend,
 	type HistoryEntry,
-} from "@/feat/quickSearch/match"
+} from "@/features/search/match"
 
 const friend = (id: number, name: string, displayName = name): Friend => ({ id, name, displayName })
 

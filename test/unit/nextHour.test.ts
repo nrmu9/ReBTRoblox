@@ -1,6 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { nextHour } from "@/feat/activity/shared"
+import { nextHour } from "@/features/activity/shared"
 
 const MINUTE = 60e3
 const HOUR = 60 * MINUTE

@@ -1,8 +1,8 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { readAnswer, runPaced, type WriteAnswer } from "@/feat/bulk/run"
-import { summary } from "@/feat/bulk/dialog"
-import { readBlocked, readMemberships } from "@/feat/social/parse"
+import { readAnswer, runPaced, type WriteAnswer } from "@/features/bulk/run"
+import { summary } from "@/features/bulk/dialog"
+import { readBlocked, readMemberships } from "@/features/social/parse"
 
 const noHeaders = () => null
 

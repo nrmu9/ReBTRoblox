@@ -1,7 +1,7 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { parseVipServer, writeError } from "@/feat/servers/vipServers"
-import { readHidden } from "@/feat/servers/hidePrivateServers"
+import { parseVipServer, writeError } from "@/features/servers/vipServers"
+import { readHidden } from "@/features/servers/hidePrivateServers"
 
 test("a private server's link and permissions are read from Roblox's answer", () => {
 	assert.deepEqual(

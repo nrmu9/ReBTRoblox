@@ -1,6 +1,6 @@
 "use strict"
 
-// Regenerates src/rbx/ApiDump.data.json; --dry only reports what would change.
+// Regenerates src/engine/ApiDump.data.json; --dry only reports what would change.
 
 const fs = require("node:fs")
 const path = require("node:path")
@@ -8,7 +8,7 @@ const zlib = require("node:zlib")
 
 const VERSION_URL = "https://clientsettingscdn.roblox.com/v2/client-version/WindowsStudio64"
 const SETUP = "https://setup.rbxcdn.com/"
-const OUT = path.join(__dirname, "..", "src", "rbx", "ApiDump.data.json")
+const OUT = path.join(__dirname, "..", "src", "engine", "ApiDump.data.json")
 const ICONS_OUT = path.join(__dirname, "..", "res", "class_images.png")
 
 // ClassImages.PNG has moved between texture packages before, so each is tried.

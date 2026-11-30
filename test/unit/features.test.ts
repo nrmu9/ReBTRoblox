@@ -1,14 +1,14 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { defineFeature, type FeatureContext, type FeatureDefinition } from "@/core/features/define"
-import type { SettingPath } from "@/feat/settings"
-import type { FeatureId } from "@/feat/features"
-import { createFeatureRuntime, featureError, type RuntimeDeps } from "@/core/features/runtime"
-import { EAGER_HOOKS } from "@/entries/inject/eagerHooks"
-import { eagerHookProblems } from "@/core/features/eager"
-import { cacheRobuxAmountFeature, higherRobuxPrecisionFeature } from "@/feat/robux/balanceHooks"
-import { createPageFeatures, type GroupExports } from "@/core/features/pages"
-import { PAGE_GROUPS } from "@/feat/pageGroups"
+import { defineFeature, type FeatureContext, type FeatureDefinition } from "@/runtime/define"
+import type { SettingPath } from "@/platform/settings"
+import type { FeatureId } from "@/features"
+import { createFeatureRuntime, featureError, type RuntimeDeps } from "@/runtime/featureRuntime"
+import { EAGER_HOOKS } from "@/pageWorld/eagerHooks"
+import { eagerHookProblems } from "@/runtime/eager"
+import { cacheRobuxAmountFeature, higherRobuxPrecisionFeature } from "@/features/robux/balanceHooks"
+import { createPageFeatures, type GroupExports } from "@/runtime/pageFeatures"
+import { PAGE_GROUPS } from "@/features/pageGroups"
 import { readdirSync } from "node:fs"
 
 const harness = (settings: Record<string, unknown> = {}) => {
@@ -463,8 +463,8 @@ test("a page group's code loads once, and each of its pages adds its own list on
 	assert.deepEqual(loads, ["people", "home", "home"])
 })
 
-test("every file in src/feat/pages is a page group", () => {
-	const files = readdirSync("src/feat/pages").map((file) => file.replace(/\.ts$/, ""))
+test("every file in src/features/pages is a page group", () => {
+	const files = readdirSync("src/features/pages").map((file) => file.replace(/\.ts$/, ""))
 	assert.deepEqual(new Set(Object.values(PAGE_GROUPS)), new Set(files))
 })
 

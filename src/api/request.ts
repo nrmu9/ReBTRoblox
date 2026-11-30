@@ -1,6 +1,6 @@
 import { CSRF, CSRF_HEADER, type CsrfStore } from "@/api/csrf"
 import { isReadMethod, isRobloxHost, markOwn, noteBlocked, writesBlocked } from "@/api/guard"
-import { delay } from "@/core/delay"
+import { delay } from "@/util/delay"
 
 export type Method = "GET" | "POST" | "PATCH" | "PUT" | "DELETE"
 

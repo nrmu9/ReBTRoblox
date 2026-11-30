@@ -1,6 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { formatRobux, parseRobux, pickPrice } from "@/feat/robux/amounts"
+import { formatRobux, parseRobux, pickPrice } from "@/features/robux/amounts"
 import {
 	allowance,
 	amountProblem,
@@ -14,7 +14,7 @@ import {
 	processUrl,
 	sendRobuxTransfer,
 	sentAmounts,
-} from "@/feat/robux/transfer"
+} from "@/features/robux/transfer"
 
 test("Robux amounts are read in any digit grouping", () => {
 	assert.equal(parseRobux("20"), 20)

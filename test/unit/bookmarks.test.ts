@@ -8,7 +8,7 @@ import {
 	serializeBookmarks,
 	toggleBookmark,
 	type Bookmark,
-} from "@/feat/bookmarks/list"
+} from "@/features/bookmarks/list"
 
 const game = (universeId: number, name = `Game ${universeId}`): Bookmark => ({
 	universeId,

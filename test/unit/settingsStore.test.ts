@@ -1,9 +1,9 @@
 import { stored, writes, writeExternally } from "./settingsStorage"
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { SETTINGS } from "@/feat/settings"
-import { MIGRATIONS, type Migration } from "@/feat/settings/migrations"
-import { makePayload, MIGRATIONS_KEY, readLegacy, readPayload, STORAGE_KEY } from "@/feat/settings/store"
+import { SETTINGS } from "@/platform/settings"
+import { MIGRATIONS, type Migration } from "@/platform/settings/migrations"
+import { makePayload, MIGRATIONS_KEY, readLegacy, readPayload, STORAGE_KEY } from "@/platform/settings/store"
 
 const SAVE_WAIT_MS = 250
 

@@ -8,7 +8,7 @@ import {
 	performanceOf,
 	serverBlock,
 	wantsServerLookups,
-} from "@/feat/servers/format"
+} from "@/features/servers/format"
 
 const JOB = "2143ef5d-85e0-452a-b634-c61a80a4e5f7"
 const CODE = "11111111-2222-3333-4444-000000000001"

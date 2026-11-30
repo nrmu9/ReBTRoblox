@@ -1,6 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { expectedPriceOf, isPurchaseSuccess, purchaseTarget } from "@/feat/robux/purchaseResult"
+import { expectedPriceOf, isPurchaseSuccess, purchaseTarget } from "@/features/robux/purchaseResult"
 
 const COLLECTIBLE = "b08cdd96-25a5-4b00-be4b-ead9133e1bf2"
 

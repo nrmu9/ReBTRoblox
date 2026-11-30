@@ -9,7 +9,7 @@ import {
 	groupErrors,
 	stackFunction,
 	type ErrorEntry,
-} from "@/feat/errorLog"
+} from "@/platform/errorLog"
 
 test("stacks lose the extension's id, which is unique to each install", () => {
 	const stack = [

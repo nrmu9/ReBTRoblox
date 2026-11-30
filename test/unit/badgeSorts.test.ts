@@ -1,6 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { isBadgeSort, parseBadges, sortBadges, sortDate, type GameBadge } from "@/feat/game/badgeSorts"
+import { isBadgeSort, parseBadges, sortBadges, sortDate, type GameBadge } from "@/features/game/badgeSorts"
 
 const badge = (
 	id: number,

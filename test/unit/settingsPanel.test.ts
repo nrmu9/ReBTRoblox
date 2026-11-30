@@ -1,9 +1,9 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { assembleSchema, choice, defineSettings, hidden, setting, toggle } from "@/feat/settings/declare"
-import { getSettingDef, SETTING_PATHS } from "@/feat/settings/defaults"
-import { CUSTOM_ROWS } from "@/feat/settingsPanel/customRows"
-import { planPanel, shownSettings, unlistedSettings, type PanelEntry } from "@/feat/settingsPanel/plan"
+import { assembleSchema, choice, defineSettings, hidden, setting, toggle } from "@/platform/settings/declare"
+import { getSettingDef, SETTING_PATHS } from "@/features/settings"
+import { CUSTOM_ROWS } from "@/features/settingsPanel/customRows"
+import { planPanel, shownSettings, unlistedSettings, type PanelEntry } from "@/features/settingsPanel/plan"
 
 // Checked by tsc, which fails if an expected error goes away; the calls themselves never run.
 const typeChecks = () => {

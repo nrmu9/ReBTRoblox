@@ -22,7 +22,7 @@ const FIREFOX_MIN = 140
 const CHROME_MIN = 125
 
 const LAZY_DIR = "lazy"
-// js/pages/<group>.js: a group of pages' features (src/feat/pageGroups.ts).
+// js/pages/<group>.js: a group of pages' features (src/features/pageGroups.ts).
 const PAGES_DIR = "pages"
 // Unminified bytes would be more, but this is what each tab parses before Roblox's own scripts run.
 const BUDGETS = { "main.js": 360 * 1024, "inject.js": 105 * 1024 }
@@ -88,7 +88,7 @@ const TARGETS = {
 			manifest.minimum_chrome_version = String(CHROME_MIN)
 			manifest.incognito = "split"
 			manifest.action = { default_title: shared.action_title, default_icon: shared.icons }
-			// DNR: see src/core/netRules.ts. Alarms: Chrome stops an idle service worker's timers.
+			// DNR: see src/platform/netRules.ts. Alarms: Chrome stops an idle service worker's timers.
 			manifest.permissions = ["declarativeNetRequestWithHostAccess", "alarms", ...shared.permissions]
 			manifest.host_permissions = shared.host_permissions
 			// Chrome resolves dynamic imports only for web accessible resources.
@@ -106,9 +106,9 @@ const TARGETS = {
 	},
 }
 
-// Shared with src/core/page.ts.
-const PAGES = JSON.parse(fs.readFileSync(path.join(ROOT, "src/core/pages.json"), "utf8"))
-const BASE_CSS = JSON.parse(fs.readFileSync(path.join(ROOT, "src/core/baseCss.json"), "utf8"))
+// Shared with src/runtime/page.ts.
+const PAGES = JSON.parse(fs.readFileSync(path.join(ROOT, "src/runtime/pages.json"), "utf8"))
+const BASE_CSS = JSON.parse(fs.readFileSync(path.join(ROOT, "src/runtime/baseCss.json"), "utf8"))
 const DEFAULT_HOSTS = ["www.roblox.com", "web.roblox.com"]
 
 const patterns = (hosts, paths) => hosts.flatMap((host) => paths.map((pattern) => `*://${host}${pattern}`))
@@ -506,7 +506,7 @@ const lazyConfig = (used) => ({
 	plugins: [shareStartup(used)],
 })
 
-// src/core/features/pageScripts.ts reads these names. Registered rather than run, so the order the
+// src/runtime/pageScripts.ts reads these names. Registered rather than run, so the order the
 // manifest adds it and main.js in doesn't matter, and main.js runs it once.
 const pageConfig = (group, used) => ({
 	...shared,
@@ -528,12 +528,12 @@ const pageConfig = (group, used) => ({
 	],
 })
 
-const GROUPS_ID = "feat/pages"
+const GROUPS_ID = "features/pages"
 const GROUPS_DIR = path.join(SRC, GROUPS_ID)
 
-/** src/feat/pageGroups.ts, which may import types only: the layout of the page scripts. */
+/** src/features/pageGroups.ts, which may import types only: the layout of the page scripts. */
 const readPageGroups = async () => {
-	const file = path.join(SRC, "feat", "pageGroups.ts")
+	const file = path.join(SRC, "features", "pageGroups.ts")
 	const result = await esbuild.build({
 		entryPoints: [file],
 		write: false,
@@ -542,7 +542,7 @@ const readPageGroups = async () => {
 	})
 	const module = { exports: {} }
 	const noImports = () => {
-		throw new Error("src/feat/pageGroups.ts may import types only")
+		throw new Error("src/features/pageGroups.ts may import types only")
 	}
 
 	new Function("module", "exports", "require", result.outputFiles[0].text)(
@@ -559,7 +559,9 @@ const readPageGroups = async () => {
 		.toSorted()
 
 	if (groups.join() !== files.join()) {
-		throw new Error(`src/feat/pages has ${files.join(", ")}, but PAGE_GROUPS names ${groups.join(", ")}`)
+		throw new Error(
+			`src/features/pages has ${files.join(", ")}, but PAGE_GROUPS names ${groups.join(", ")}`,
+		)
 	}
 
 	return { pageGroups, framePages, groups }

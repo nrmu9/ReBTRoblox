@@ -1,6 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { ageCheckFrom, friendOrigin, mutualIds, readInsights } from "@/feat/profile/socialFacts"
+import { ageCheckFrom, friendOrigin, mutualIds, readInsights } from "@/features/profile/socialFacts"
 
 test("insights give where and when a friendship started, by user", () => {
 	const byUser = readInsights({

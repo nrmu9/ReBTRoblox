@@ -1,7 +1,7 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import PAGES from "@/core/pages.json"
-import { manifestCovers } from "@/core/pathPattern"
+import PAGES from "@/runtime/pages.json"
+import { manifestCovers } from "@/runtime/pathPattern"
 import {
 	bannedProfilePath,
 	bannedProfileUserId,
@@ -12,7 +12,7 @@ import {
 	isMarketplaceRoot,
 	profileUserId,
 	redirectTarget,
-} from "@/feat/hiddenPages/paths"
+} from "@/features/hiddenPages/paths"
 import {
 	assetTypeName,
 	elsewhereUrl,
@@ -22,7 +22,7 @@ import {
 	parseDevelopAsset,
 	parseGames,
 	parseGroups,
-} from "@/feat/hiddenPages/parse"
+} from "@/features/hiddenPages/parse"
 
 test("items and profiles in addresses, with or without a locale", () => {
 	assert.deepEqual(catalogItem("/catalog/1028585/jacob"), { type: "Asset", id: 1028585 })

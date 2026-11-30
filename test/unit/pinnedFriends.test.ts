@@ -1,7 +1,7 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { parsePinned, pinFirst } from "@/feat/profile/pinOrder"
-import { normalizeNote } from "@/feat/profile/noteBook"
+import { parsePinned, pinFirst } from "@/features/profile/pinOrder"
+import { normalizeNote } from "@/features/profile/noteBook"
 
 test("pinned friends come first, in the order they were pinned", () => {
 	const list = [{ id: 1 }, { id: 2 }, { id: 3 }, { id: 4 }, { id: 5 }]

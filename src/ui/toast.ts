@@ -1,8 +1,8 @@
-import { html } from "@/core/html"
-import { leave } from "@/core/leave"
+import { html } from "@/dom/html"
+import { leave } from "@/dom/leave"
 import { button, roundButton } from "@/ui/button"
 import type { BtrClass } from "@/ui/types"
-import { on } from "@/core/events"
+import { on } from "@/dom/events"
 
 /** The one corner every notice stacks in, newest at the bottom. */
 export const toastArea = (): HTMLElement => {

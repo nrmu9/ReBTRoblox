@@ -1,0 +1,34 @@
+import { defineSettings, hidden, toggle } from "@/platform/settings/declare"
+
+export const navigationSettings = defineSettings("navigation", {
+	enabled: toggle({
+		default: true,
+		label: "Customize navigation",
+		panel: { page: "navigation", master: true },
+	}),
+	noHamburger: toggle({
+		default: true,
+		label: "Keep Sidebar Open",
+		desc: "Keeps the sidebar open on wide screens",
+		requires: "none",
+		panel: { page: "navigation", order: 10 },
+	}),
+	activityMenu: toggle({
+		default: true,
+		label: "Activity in Account Menu",
+		desc: "Adds an Activity button to the gear menu that opens the activity panel",
+		panel: { page: "navigation", order: 20 },
+	}),
+	// The top bar and sidebar items, their order and the hidden ones, edited on the Navigation page.
+	elements: hidden({ default: "" }),
+	order: hidden({ default: "" }),
+	hiddenItems: hidden({ default: "" }),
+	// Off by default: it hides parts of Roblox's own pages.
+	lessPlus: toggle({
+		default: false,
+		label: "Fewer Roblox Plus Ads",
+		desc: "Hides the Subscribe to Roblox Plus card in the sidebar and the Plus offers on the Robux page and private servers. Nothing changes if you have Plus",
+		requires: "none",
+		panel: { page: "navigation", order: 30 },
+	}),
+})

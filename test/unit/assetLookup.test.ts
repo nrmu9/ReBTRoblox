@@ -1,6 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { fileKey, lookUpAsset } from "@/rbx/AssetLookup"
+import { fileKey, lookUpAsset } from "@/engine/AssetLookup"
 
 // No IndexedDB in Node, so only the module's in-memory cache lasts between calls.
 

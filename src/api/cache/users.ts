@@ -2,7 +2,7 @@ import { api } from "@/api"
 import { Batcher } from "@/api/cache/batcher"
 import { byIdService, mapBy } from "@/api/cache/byId"
 import type { RobloxUser } from "@/api/endpoints/users"
-import { BATCH } from "@/rbx/batches"
+import { BATCH } from "@/api/batches"
 
 const USER_TTL = 10 * 60e3
 

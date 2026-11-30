@@ -279,7 +279,7 @@ test("a raw write that skips the client is stopped by the fetch wrapper when the
 		return new Response("{}")
 	}) as typeof fetch
 
-	const { installRateLimit } = await import("@/core/rateLimit")
+	const { installRateLimit } = await import("@/platform/rateLimit")
 	installRateLimit()
 	globalThis.BTR_BLOCK_WRITES = true
 

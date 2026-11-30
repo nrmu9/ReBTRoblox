@@ -1,0 +1,167 @@
+import { defineFeature } from "@/runtime/define"
+import { loggedInUserPromise } from "@/runtime/user"
+import { watch } from "@/dom/watch"
+import { SETTINGS } from "@/platform/settings"
+import { profileViewer } from "@/features/profile/viewer"
+import { findUserId, hasRobloxPlus } from "@/features/robux/transferData"
+import { on } from "@/dom/events"
+
+const open = (me: number, userId: number) =>
+	void import("@/features/robux/sendDialog").then(({ openSendRobux }) => openSendRobux(me, userId))
+
+const closeMenu = (menu: Element) =>
+	// The menu only closes itself for its own entries; deferred, as a detached entry can't reach it.
+	setTimeout(() => menu.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })))
+
+const titleOf = (item: Element) => item.querySelector(".foundation-web-menu-item-title")
+
+export const initSendRobuxProfile = (me: number, userId: number, signal: AbortSignal): void => {
+	const plus = hasRobloxPlus(me)
+
+	watch(
+		`.foundation-web-menu:has(a[role=menuitem][href="/users/${userId}/inventory"])`,
+		async (menu) => {
+			if (!(await plus) || signal.aborted || menu.querySelector(".btr-send-robux-menu-item")) {
+				return
+			}
+
+			// Found by its label, as it has nothing else of its own. Robux is Robux in every language.
+			const robloxItem = Array.from(menu.querySelectorAll("[role=menuitem]:not([class*=btr-])")).find(
+				(item) => /robux/i.test(titleOf(item)?.textContent ?? ""),
+			)
+
+			if (robloxItem && !SETTINGS.get("general.sendRobuxOpenInApp")) {
+				robloxItem.classList.add("btr-send-robux-menu-item")
+				robloxItem.addEventListener(
+					"click",
+					(ev) => {
+						ev.preventDefault()
+						ev.stopPropagation()
+						closeMenu(menu)
+						open(me, userId)
+					},
+					true,
+				)
+				return
+			}
+
+			const template = menu.querySelector<HTMLElement>("button[role=menuitem]:not([class*=btr-])")
+
+			if (!template) {
+				return
+			}
+
+			const item = template.cloneNode(true) as HTMLElement
+			item.classList.add("btr-send-robux-menu-item")
+			item.removeAttribute("data-radix-collection-item")
+
+			const title = titleOf(item)
+			if (title) {
+				title.textContent = "Send Robux"
+			}
+
+			on(item, "click", () => {
+				closeMenu(menu)
+				open(me, userId)
+			})
+
+			if (robloxItem) {
+				titleOf(robloxItem)?.append(" (Open In App)")
+				robloxItem.before(item)
+			} else {
+				;(menu.querySelector("[role=group]") ?? menu).prepend(item)
+			}
+		},
+		{ signal },
+	)
+}
+
+// Roblox's own ... menu, so it doesn't depend on the profile layout.
+export const sendRobuxProfileFeature = defineFeature({
+	id: "sendRobuxProfile",
+	settings: "general.sendRobux",
+	pages: "profile",
+	async run(ctx) {
+		const viewer = await profileViewer(ctx)
+
+		if (viewer && !viewer.own) {
+			initSendRobuxProfile(viewer.me, viewer.userId, ctx.signal)
+		}
+	},
+})
+
+const usernameOf = (row: Element): string | null => {
+	const label = row.getAttribute("aria-label") ?? ""
+	const match = /@([A-Za-z0-9_]{3,20})$/.exec(label.trim())
+	return match?.[1] ?? null
+}
+
+export const initSendRobuxSheet = (me: number): void => {
+	let plus: boolean | null = null
+	const checkPlus = () => hasRobloxPlus(me).then((answer) => (plus = answer))
+
+	// Asked once the list opens, so it is known by the time someone is picked.
+	watch(".send-robux-search-row", () => void checkPlus())
+
+	// Picks that are let through to Roblox after all.
+	const passing = new WeakSet<Element>()
+
+	const onPick = (ev: Event) => {
+		if (ev instanceof KeyboardEvent && ev.key !== "Enter" && ev.key !== " ") {
+			return
+		}
+
+		const row = (ev.target as Element | null)?.closest?.(".send-robux-user-row")
+		const username = row ? usernameOf(row) : null
+
+		if (!row || !username || passing.has(row) || plus === false) {
+			return
+		}
+
+		ev.preventDefault()
+		ev.stopImmediatePropagation()
+
+		void (async () => {
+			if (plus === null) {
+				await checkPlus()
+			}
+
+			const userId = plus ? await findUserId(username) : null
+
+			if (!userId) {
+				// Roblox's own way, as if this had never stepped in.
+				passing.add(row)
+				row.dispatchEvent(
+					ev instanceof KeyboardEvent
+						? new KeyboardEvent("keydown", { key: ev.key, bubbles: true })
+						: new MouseEvent("click", { bubbles: true }),
+				)
+				passing.delete(row)
+				return
+			}
+
+			row.closest("[role=dialog]")
+				?.querySelector<HTMLButtonElement>(".fui-sheet-close-affordance-container button")
+				?.click()
+			open(me, userId)
+		})()
+	}
+
+	document.addEventListener("click", onPick, true)
+	document.addEventListener("keydown", onPick, true)
+}
+
+// Roblox's Send Robux list can open on any page.
+export const sendRobuxSheetFeature = defineFeature({
+	id: "sendRobuxSheet",
+	settings: "general.sendRobux",
+	pages: "www",
+	live: false,
+	async run() {
+		const userId = await loggedInUserPromise
+
+		if (userId > 0) {
+			initSendRobuxSheet(userId)
+		}
+	},
+})

@@ -12,8 +12,8 @@ import {
 	type InventoryItem,
 	type InventoryQuery,
 	type ItemFacts,
-} from "@/feat/avatar/inventory"
-import { groupOfBundle, groupOfType } from "@/feat/avatar/itemTypes"
+} from "@/features/avatar/inventory"
+import { groupOfBundle, groupOfType } from "@/features/avatar/itemTypes"
 
 const query = (changes: Partial<InventoryQuery> = {}): InventoryQuery => ({
 	text: "",

@@ -9,7 +9,7 @@ import {
 	privateGamePath,
 	privateGamePlaceId,
 	statusIcon,
-} from "@/feat/privateGames/status"
+} from "@/features/privateGames/status"
 
 test("the place in a game address, with or without a locale", () => {
 	assert.equal(gamePlaceId("/games/458486"), 458486)

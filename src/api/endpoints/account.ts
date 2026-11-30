@@ -1,6 +1,6 @@
 import { isRecord } from "@/api/check"
 import { defineEndpoint, ignoreBody } from "@/api/endpoint"
-import type { PrivacyKey } from "@/feat/privacy/options"
+import type { PrivacyKey } from "@/features/privacy/options"
 
 const USER_SETTINGS = "https://apis.roblox.com/user-settings-api/v1/user-settings"
 

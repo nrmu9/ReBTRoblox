@@ -7,7 +7,7 @@ import type {
 	ThumbnailFormat,
 	ThumbnailSize,
 } from "@/api/endpoints/thumbnails"
-import { BATCH } from "@/rbx/batches"
+import { BATCH } from "@/api/batches"
 
 export type ThumbType = BatchThumbnailType
 

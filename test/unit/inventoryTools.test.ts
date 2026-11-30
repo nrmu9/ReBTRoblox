@@ -7,7 +7,7 @@ import {
 	parseItemLink,
 	REMOVABLE_TYPES,
 	removeUrl,
-} from "@/feat/inventory/removable"
+} from "@/features/inventory/removable"
 
 test("item links give the id and whether it's a badge", () => {
 	assert.deepEqual(parseItemLink("https://www.roblox.com/catalog/607702162/Roblox-Baseball-Cap"), {

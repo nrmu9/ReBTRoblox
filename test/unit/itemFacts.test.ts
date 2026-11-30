@@ -13,7 +13,7 @@ import {
 	parseOwners,
 	previousPrice,
 	signature,
-} from "@/feat/itemFacts/parse"
+} from "@/features/itemFacts/parse"
 
 const NOW = Date.parse("2026-11-29T12:00:00Z")
 

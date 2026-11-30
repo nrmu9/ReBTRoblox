@@ -1,7 +1,7 @@
-import { angularHook } from "@/entries/inject/angular"
-import { setHealthOwner } from "@/entries/inject/health"
-import { contentScript } from "@/entries/inject/messaging"
-import { reactHook } from "@/entries/inject/react"
+import { angularHook } from "@/pageWorld/angular"
+import { setHealthOwner } from "@/pageWorld/health"
+import { contentScript } from "@/pageWorld/messaging"
+import { reactHook } from "@/pageWorld/react"
 import {
 	markEarlyPages,
 	pageSettings,
@@ -10,12 +10,12 @@ import {
 	setPageSettings,
 	setSelectedRobuxToCashOption,
 	writeCachedSettings,
-} from "@/entries/inject/state"
-import { injectedFunctions } from "@/entries/inject/functions"
-import type { CashOption, InitArgs, InjectedName, PageSettings } from "@/core/messages"
-import { leave } from "@/core/leave"
-import { EAGER_HOOKS } from "@/entries/inject/eagerHooks"
-import { mark } from "@/core/perf"
+} from "@/pageWorld/state"
+import { injectedFunctions } from "@/pageWorld/functions"
+import type { CashOption, InitArgs, InjectedName, PageSettings } from "@/platform/messages"
+import { leave } from "@/dom/leave"
+import { EAGER_HOOKS } from "@/pageWorld/eagerHooks"
+import { mark } from "@/dev/perf"
 
 // Runs at document_start: the content bundle can land after Roblox renders, too late for hooks.
 

@@ -1,7 +1,7 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { formatNumber } from "@/core/util"
-import { parseCustomRate, RobuxToCash } from "@/feat/robuxToCash"
+import { formatNumber } from "@/util"
+import { parseCustomRate, RobuxToCash } from "@/features/robux/robuxToCash"
 
 test("Numbers get thousands separators", () => {
 	assert.equal(formatNumber(446605), "446,605")

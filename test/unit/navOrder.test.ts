@@ -1,6 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { linkKey, mergeOrder } from "@/feat/navOrder"
+import { linkKey, mergeOrder } from "@/features/navigation/navOrder"
 
 test("links lose ids, queries and the www host", () => {
 	assert.equal(linkKey("https://www.roblox.com/users/12345/profile"), "/users/profile")

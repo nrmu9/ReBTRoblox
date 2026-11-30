@@ -10,7 +10,7 @@ import {
 	parseOverrides,
 	sharedInterval,
 	type WatchChecks,
-} from "@/feat/activity/schedule"
+} from "@/features/activity/schedule"
 
 const MINUTE = 60e3
 const HOUR = 60 * MINUTE

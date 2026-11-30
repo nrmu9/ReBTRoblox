@@ -1,6 +1,6 @@
-import { find, findAll, req } from "@/core/query"
-import { off, on } from "@/core/events"
-import { dateFormat, dateSince } from "@/core/date"
+import { find, findAll, req } from "@/dom/query"
+import { off, on } from "@/dom/events"
+import { dateFormat, dateSince } from "@/util/date"
 
 const results: { name: string; pass: boolean; detail: string }[] = []
 const check = (name: string, pass: boolean, detail = "") => results.push({ name, pass, detail })

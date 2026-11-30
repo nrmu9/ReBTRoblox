@@ -2,7 +2,7 @@ import { api } from "@/api"
 import { Batcher } from "@/api/cache/batcher"
 import { byIdService, mapBy } from "@/api/cache/byId"
 import type { GameDetails, PlaceDetails } from "@/api/endpoints/games"
-import { BATCH } from "@/rbx/batches"
+import { BATCH } from "@/api/batches"
 
 // Player counts move, so games are kept only briefly; places hardly change.
 const GAME_TTL = 60e3

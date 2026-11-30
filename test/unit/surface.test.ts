@@ -1,7 +1,7 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import * as THREE from "three"
-import { emissiveColor, fillFromPack, parseTexturePack, readSurface } from "@/rbx/Avatar/Surface"
+import { emissiveColor, fillFromPack, parseTexturePack, readSurface } from "@/engine/Avatar/Surface"
 
 test("a masked SurfaceAppearance glows; one without a mask does not", () => {
 	const glowing = readSurface({

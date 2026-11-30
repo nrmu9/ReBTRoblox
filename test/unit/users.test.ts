@@ -1,6 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { userNames } from "@/feat/activity/users"
+import { userNames } from "@/features/activity/users"
 
 test("names are asked for a hundred at a time, banned users included", async () => {
 	const bodies: any[] = []

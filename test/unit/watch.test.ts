@@ -1,8 +1,8 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { isNonLocal, isScoped, outermost, type ElementOf } from "@/core/watch/selector"
-import { visibleTimeout } from "@/core/watch/timeout"
-import type { watch } from "@/core/watch"
+import { isNonLocal, isScoped, outermost, type ElementOf } from "@/dom/watch/selector"
+import { visibleTimeout } from "@/dom/watch/timeout"
+import type { watch } from "@/dom/watch"
 
 // Checked by tsc, which fails if an expected error goes away; the calls themselves never run.
 const typeChecks = (watchFn: typeof watch) => {

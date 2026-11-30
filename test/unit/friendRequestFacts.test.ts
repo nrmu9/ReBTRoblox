@@ -10,7 +10,7 @@ import {
 	sentText,
 	viewRequests,
 	type FriendRequest,
-} from "@/feat/profile/friendRequestFacts"
+} from "@/features/profile/friendRequestFacts"
 
 const DAY = 24 * 60 * 60e3
 const NOW = Date.UTC(2026, 10, 29, 12)

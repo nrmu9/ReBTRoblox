@@ -36,10 +36,11 @@ const isOurs = (sel) => /(^|[\s,>+~])[.#]btr[-_]/i.test(sel) || /\bbtr-/i.test(s
 const isDynamic = (sel) => sel.includes("${")
 
 const found = new Map()
+const HELPERS = ["dom", "platform", "runtime", "util"]
 
 for (const file of walk("src")) {
-	// core/ defines the helpers rather than calling them with real selectors.
-	if (!file.endsWith(".ts") || file.includes(path.join("src", "core"))) {
+	// These define the helpers rather than calling them with real selectors.
+	if (!file.endsWith(".ts") || HELPERS.some((dir) => file.startsWith(path.join("src", dir) + path.sep))) {
 		continue
 	}
 

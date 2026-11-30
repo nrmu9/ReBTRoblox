@@ -6,7 +6,7 @@ import {
 	parseRobloxLink,
 	sortCommunities,
 	sumVisits,
-} from "@/feat/social/parse"
+} from "@/features/social/parse"
 
 test("only Roblox links that show their own address become rich links", () => {
 	const link = (url: string, text = url) => parseRobloxLink(url, text)

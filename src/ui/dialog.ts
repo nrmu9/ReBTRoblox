@@ -1,10 +1,10 @@
-import { html } from "@/core/html"
-import { leave } from "@/core/leave"
+import { html } from "@/dom/html"
+import { leave } from "@/dom/leave"
 import { button, dialogCloseButton } from "@/ui/button"
 import { onEscape, rememberFocus, trapFocus } from "@/ui/layers"
 import type { BtrClass, Space } from "@/ui/types"
-import { on } from "@/core/events"
-import { req } from "@/core/query"
+import { on } from "@/dom/events"
+import { req } from "@/dom/query"
 
 export type DialogSize = "small" | "medium" | "large"
 

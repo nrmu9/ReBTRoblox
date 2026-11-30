@@ -1,6 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { retryDelay } from "@/core/rateLimit"
+import { retryDelay } from "@/platform/rateLimit"
 
 const NOW = Date.UTC(2026, 9, 23, 12)
 
@@ -45,7 +45,7 @@ test("a GET turned away waits as long as asked, asks once more, and holds the si
 		return answers.shift()!
 	}) as typeof fetch
 
-	const { installRateLimit, onRateLimits } = await import("@/core/rateLimit")
+	const { installRateLimit, onRateLimits } = await import("@/platform/rateLimit")
 	installRateLimit()
 
 	let held: Record<string, number> = {}

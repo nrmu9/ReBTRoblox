@@ -1,6 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { fromChunks, mergeSynced, takesSynced, toChunks } from "@/feat/settingsSync"
+import { fromChunks, mergeSynced, takesSynced, toChunks } from "@/platform/settings/sync"
 
 test("settings are cut into pieces that fit and put back unchanged", () => {
 	const text = JSON.stringify({ a: "x".repeat(20000), b: [1, 2, 3] })

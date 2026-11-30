@@ -1,4 +1,4 @@
-import { isId, isRecord } from "@/core/pageInput"
+import { isId, isRecord } from "@/platform/pageInput"
 
 // Light checks for Roblox's JSON: the shape the code relies on, nothing more.
 

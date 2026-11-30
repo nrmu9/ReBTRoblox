@@ -1,7 +1,7 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { withoutPublic, type HiddenGame } from "@/feat/hiddenGames/lists"
-import { endedByThem } from "@/feat/activity/unfriendAlert"
+import { withoutPublic, type HiddenGame } from "@/features/hiddenGames/lists"
+import { endedByThem } from "@/features/activity/unfriendAlert"
 
 const game = (universeId: number): HiddenGame => ({
 	universeId,

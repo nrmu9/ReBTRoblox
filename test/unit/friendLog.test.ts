@@ -1,8 +1,8 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { peopleLabel } from "@/feat/activity/labels"
-import { requestStep } from "@/feat/activity/requestStep"
-import type { ActivityEvent } from "@/feat/activity/store"
+import { peopleLabel } from "@/features/activity/labels"
+import { requestStep } from "@/features/activity/requestStep"
+import type { ActivityEvent } from "@/features/activity/store"
 
 const event = (kind: ActivityEvent["kind"], field?: string) =>
 	({ userId: 1, at: 0, kind, ...(field ? { field } : {}) }) as ActivityEvent

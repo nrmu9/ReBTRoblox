@@ -6,7 +6,7 @@ import {
 	recentGamesOf,
 	shortCount,
 	votePercent,
-} from "@/feat/home/continueOrder"
+} from "@/features/home/continueOrder"
 
 const ids = (items: number[], recent: number[], maxNew = Infinity) =>
 	orderByRecent(

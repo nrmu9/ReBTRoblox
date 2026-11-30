@@ -1,0 +1,266 @@
+import { api, orNull } from "@/api"
+import { games as gameCache, thumbnails } from "@/api/cache"
+import { html } from "@/dom/html"
+import { shortCount, votePercent } from "@/features/home/continueOrder"
+import type { HiddenGame } from "@/features/hiddenGames/lists"
+import { BATCH, inBatches } from "@/api/helpers"
+import { createPager } from "@/ui/legacyPager"
+import { on } from "@/dom/events"
+import { req } from "@/dom/query"
+
+const ICON_SIZE = "150x150" as const
+
+interface CardDetails {
+	universeId: number
+	rootPlaceId: number
+	name: string
+	playing: number
+	upVotes: number
+	downVotes: number
+	icon: string | null
+}
+
+const details = new Map<number, CardDetails>()
+
+const isCount = (value: unknown): value is number => Number.isSafeInteger(value) && (value as number) >= 0
+
+/** Roblox answers some hidden games with a blank entry, so those keep their list's name. */
+const loadDetails = async (games: HiddenGame[]) => {
+	const missing = games.filter((game) => !details.has(game.universeId))
+
+	if (!missing.length) {
+		return
+	}
+
+	const ids = missing.map((game) => game.universeId)
+
+	const [infos, votes, icons] = await Promise.all([
+		gameCache.getMany(ids),
+		inBatches(ids, BATCH.games, (batch) => orNull(api.games.votes({ universeIds: batch }))),
+		thumbnails.getMany("GameIcon", ids, ICON_SIZE, { format: "Webp", placeholders: true }),
+	])
+
+	for (const game of missing) {
+		const info = infos.get(game.universeId)
+		const vote = votes.find((entry) => entry.id === game.universeId)
+		const icon = icons.get(game.universeId)
+
+		details.set(game.universeId, {
+			universeId: game.universeId,
+			rootPlaceId: info?.rootPlaceId || game.rootPlaceId,
+			name: info?.name || game.name,
+			playing: isCount(info?.playing) ? info.playing : 0,
+			upVotes: isCount(vote?.upVotes) ? vote.upVotes : 0,
+			downVotes: isCount(vote?.downVotes) ? vote.downVotes : 0,
+			icon: icon?.startsWith("https://") ? icon : null,
+		})
+	}
+}
+
+const gameUrl = (game: CardDetails) => `https://www.roblox.com/games/${game.rootPlaceId}`
+
+const stats = (game: CardDetails) =>
+	html`<div class="game-card-info">
+		<span class="info-label icon-votes-gray"></span>
+		<span class="info-label vote-percentage-label">${votePercent(game.upVotes, game.downVotes)}</span>
+		<span class="info-label icon-playing-counts-gray"></span>
+		<span class="info-label playing-counts-label" title="${game.playing}"
+			>${shortCount(game.playing)}</span
+		>
+	</div>`
+
+const withIcon = (card: HTMLElement, game: CardDetails) => {
+	if (game.icon) {
+		req<HTMLImageElement>(card, "img").src = game.icon
+	}
+
+	return card
+}
+
+const groupCard = (game: CardDetails) => {
+	const card = html`<li class="list-item">
+		<div class="game-card game-tile">
+			<div class="game-card-container">
+				<a class="game-card-link" href="${gameUrl(game)}">
+					<div class="game-card-thumb-container">
+						<span class="thumbnail-2d-container">
+							<img alt="" title="" />
+						</span>
+					</div>
+					<div class="game-card-name game-name-title" title="${game.name}">${game.name}</div>
+				</a>
+			</div>
+		</div>
+	</li>`
+
+	req(card, "a").append(stats(game))
+	return withIcon(card, game)
+}
+
+const profileCard = (game: CardDetails) => {
+	const card = html`<li class="list-item game-card">
+		<div class="card-item game-card-container">
+			<a href="${gameUrl(game)}" title="${game.name}">
+				<div class="game-card-thumb-container">
+					<img class="game-card-thumb card-thumb" alt="" />
+				</div>
+				<div class="text-overflow game-card-name" title="${game.name}">${game.name}</div>
+			</a>
+		</div>
+	</li>`
+
+	req(card, ".game-card-container").append(stats(game))
+	return withIcon(card, game)
+}
+
+/** Answers the function that shows a page. */
+const pageThrough = (
+	games: HiddenGame[],
+	list: HTMLElement,
+	pageSize: number,
+	makeCard: (game: CardDetails) => HTMLElement,
+) => {
+	let shown = 0
+
+	return async (page: number) => {
+		const onPage = games.slice((page - 1) * pageSize, page * pageSize)
+		const request = ++shown
+
+		list.replaceChildren(html`<span class="spinner spinner-default"></span>`)
+		await loadDetails(onPage)
+
+		// Another page was picked while this one loaded.
+		if (request !== shown) {
+			return
+		}
+
+		list.replaceChildren(
+			...onPage.flatMap((game) => {
+				const card = details.get(game.universeId)
+				return card ? [makeCard(card)] : []
+			}),
+		)
+	}
+}
+
+/** Shows the first page. */
+const robloxPager = (pages: number, show: (page: number) => void) => {
+	const pager = html`<div class="pager-holder">
+		<ul class="pager">
+			<li class="pager-prev">
+				<button type="button" class="btn-generic-left-sm" aria-label="Previous page">
+					<span class="icon-left"></span>
+				</button>
+			</li>
+			<li><span class="btr-hidden-games-page"></span></li>
+			<li class="pager-next">
+				<button type="button" class="btn-generic-right-sm" aria-label="Next page">
+					<span class="icon-right"></span>
+				</button>
+			</li>
+		</ul>
+	</div>`
+
+	const prev = req<HTMLButtonElement>(pager, ".pager-prev button")
+	const next = req<HTMLButtonElement>(pager, ".pager-next button")
+	let current = 1
+
+	const go = (page: number) => {
+		current = Math.min(Math.max(page, 1), pages)
+		req(pager, ".btr-hidden-games-page").textContent = `Page ${current}`
+		prev.disabled = current <= 1
+		next.disabled = current >= pages
+		show(current)
+	}
+
+	on(prev, "click", () => go(current - 1))
+	on(next, "click", () => go(current + 1))
+	go(1)
+
+	return pager
+}
+
+/** Fills whole rows at the widths a community page and a profile have. */
+const PAGE_SIZE = 12
+
+export const groupSection = (games: HiddenGame[]): HTMLElement => {
+	const section = html`<div class="section btr-hidden-games">
+		<div class="container-header">
+			<h2>Hidden Experiences</h2>
+		</div>
+		<div class="group-games group-section-content-transparent">
+			<ul class="hlist game-cards"></ul>
+		</div>
+	</div>`
+
+	const show = pageThrough(games, req(section, "ul.game-cards"), PAGE_SIZE, groupCard)
+	req(section, ".container-header").append(robloxPager(Math.ceil(games.length / PAGE_SIZE), show))
+
+	return section
+}
+
+const nativeProfileCard = (game: CardDetails) => {
+	const card = html`<div class="grid-item-container game-card-container" data-testid="game-tile">
+		<a class="game-card-link" href="${gameUrl(game)}">
+			<div class="game-card-thumb-container">
+				<span class="thumbnail-2d-container game-tile-thumb">
+					<img alt="${game.name}" />
+				</span>
+			</div>
+			<div class="game-card-name game-name-title" title="${game.name}">${game.name}</div>
+		</a>
+	</div>`
+
+	req(card, "a").append(stats(game))
+	return withIcon(card, game)
+}
+
+export const nativeProfileSection = (games: HiddenGame[]): HTMLElement => {
+	const section = html`<div class="btr-native-hidden-games">
+		<div class="btr-native-hidden-games-header flex items-center">
+			<h2 class="content-emphasis text-heading-small padding-none inline-block">Hidden Experiences</h2>
+		</div>
+		<div class="btr-native-hidden-games-list"></div>
+	</div>`
+
+	const show = pageThrough(
+		games,
+		req(section, ".btr-native-hidden-games-list"),
+		PAGE_SIZE,
+		nativeProfileCard,
+	)
+	req(section, ".btr-native-hidden-games-header").append(
+		robloxPager(Math.ceil(games.length / PAGE_SIZE), show),
+	)
+
+	return section
+}
+
+/** The same page size as Favorites next to it. */
+const PROFILE_PAGE_SIZE = 6
+
+export const profileSection = (games: HiddenGame[]): HTMLElement => {
+	const section = html`<div class="btr-profile-hidden-games">
+		<div class="container-header">
+			<h2>Hidden Experiences</h2>
+		</div>
+		<div>
+			<ul class="hlist game-cards"></ul>
+		</div>
+	</div>`
+
+	const list = req(section, "ul")
+	const show = pageThrough(games, list, PROFILE_PAGE_SIZE, profileCard)
+	const pager = createPager(false, true)
+
+	pager.onsetpage = (page) => {
+		pager.setPage(page)
+		void show(page)
+	}
+
+	list.after(pager)
+	pager.setMaxPage(Math.ceil(games.length / PROFILE_PAGE_SIZE))
+	pager.onsetpage(1)
+
+	return section
+}

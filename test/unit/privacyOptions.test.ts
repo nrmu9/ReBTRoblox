@@ -1,6 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { lockReason, readPrivacy, saveError, valueLabel } from "@/feat/privacy/options"
+import { lockReason, readPrivacy, saveError, valueLabel } from "@/features/privacy/options"
 
 const option = (value: string, requirement?: string) =>
 	requirement ? { option: { optionValue: value }, requirement } : { option: { optionValue: value } }

@@ -1,8 +1,8 @@
 import { onWrite, type EndpointName } from "@/api"
 import { users } from "@/api/cache/users"
 import type { RobloxUser } from "@/api/endpoints/users"
-import { btrLocalStorage } from "@/core/storage"
-import { friendIdsOf } from "@/rbx/requests"
+import { btrLocalStorage } from "@/platform/localStorage"
+import { friendIdsOf } from "@/api/helpers"
 
 // Kept across this site's tabs for a few minutes, as it was before the shared caches.
 const FRIENDS_TTL = 5 * 60e3

@@ -1,0 +1,250 @@
+import { idsAt } from "@/features/activity/lists"
+import { backgroundScript } from "@/platform/messaging"
+import { SETTINGS } from "@/platform/settings"
+import type { ActivityEvent } from "@/features/activity/store"
+
+// Page side of the activity database, which only the background opens.
+
+export const getActivityUsage = () => backgroundScript.ask("activityUsage")
+
+/** Null clears all of it. */
+export const clearActivityBefore = (before: number | null) => backgroundScript.ask("activityClear", before)
+
+const LISTS = {
+	watchedUsers: "profile.watchedUsers",
+	trackedGames: "profile.trackedGames",
+	trackedGroups: "profile.trackedGroups",
+} as const
+
+export const exportBackup = async (withSettings: boolean): Promise<Blob> => {
+	const lists = Object.fromEntries(Object.entries(LISTS).map(([key, path]) => [key, idsAt(path)]))
+	const parts: string[] = [
+		`{"version":1,"exportedAt":${JSON.stringify(new Date().toISOString())},"lists":${JSON.stringify(lists)}`,
+	]
+
+	if (withSettings) {
+		parts.push(`,"settings":${JSON.stringify(SETTINGS.serialize())}`)
+	}
+
+	for (const store of ["presence", "events"] as const) {
+		parts.push(`,"${store}":[`)
+		let after = 0
+		let first = true
+
+		for (;;) {
+			const page = await backgroundScript.ask("activityExportPage", {
+				store,
+				after,
+				limit: 5000,
+			})
+
+			// A missing page would otherwise end the file early and look complete.
+			if (!page) {
+				throw new Error("Activity data could not be read")
+			}
+
+			for (const record of page) {
+				parts.push((first ? "" : ",") + JSON.stringify(record))
+				first = false
+			}
+
+			if (page.length < 5000) {
+				break
+			}
+
+			after = page.at(-1)!.id
+		}
+
+		parts.push("]")
+	}
+
+	parts.push("}")
+	return new Blob(parts, { type: "application/json" })
+}
+
+export const getWatchChecks = (userId: number) => backgroundScript.ask("activityChecks", userId)
+
+export const refreshWatched = (userId: number): void => backgroundScript.send("activityRefresh", userId)
+
+export const exportActivity = () => exportBackup(false)
+
+export interface Backup {
+	presence: unknown[]
+	events: unknown[]
+	lists: Partial<Record<keyof typeof LISTS, number[]>>
+	settings: Record<string, Record<string, unknown>> | null
+	exportedAt: string | null
+	from: number | null
+	to: number | null
+	people: number
+}
+
+export const readBackup = async (file: File): Promise<Backup> => {
+	let json: any
+
+	try {
+		json = JSON.parse(await file.text())
+	} catch {
+		throw new Error("That file isn't JSON")
+	}
+
+	if (!json || !Array.isArray(json.presence) || !Array.isArray(json.events)) {
+		throw new Error("That file isn't a ReBTRoblox export")
+	}
+
+	const times: number[] = []
+	const people = new Set<number>()
+
+	for (const record of [...json.presence, ...json.events]) {
+		const at = record?.from ?? record?.at
+		if (typeof at === "number") {
+			times.push(at)
+		}
+		if (Number.isSafeInteger(record?.userId) && record.userId > 0) {
+			people.add(record.userId)
+		}
+	}
+
+	const lists: Backup["lists"] = {}
+
+	for (const key of Object.keys(LISTS) as Array<keyof typeof LISTS>) {
+		const list = json.lists?.[key]
+		if (Array.isArray(list)) {
+			lists[key] = list.filter((id: unknown) => Number.isSafeInteger(id))
+		}
+	}
+
+	const settings =
+		json.settings && typeof json.settings === "object" && !Array.isArray(json.settings)
+			? json.settings
+			: null
+
+	return {
+		presence: json.presence,
+		events: json.events,
+		lists,
+		settings,
+		exportedAt: typeof json.exportedAt === "string" ? json.exportedAt : null,
+		from: times.length ? times.reduce((a, b) => Math.min(a, b)) : null,
+		to: times.length ? times.reduce((a, b) => Math.max(a, b)) : null,
+		people: people.size,
+	}
+}
+
+const IMPORT_PAGE = 2000
+
+/** Skips the watched and tracked lists, which are merged instead so none are lost. */
+const restoreSettings = (settings: Record<string, Record<string, unknown>>) => {
+	const lists = new Set<string>(Object.values(LISTS))
+	let changed = 0
+	let ignored = 0
+
+	for (const [group, values] of Object.entries(settings)) {
+		for (const [name, value] of Object.entries(values ?? {})) {
+			const path = `${group}.${name}`
+
+			if (lists.has(path)) {
+				continue
+			}
+
+			if (!SETTINGS.hasSetting(path)) {
+				ignored++
+				continue
+			}
+
+			try {
+				if (SETTINGS.get(path) !== value) {
+					SETTINGS.setDynamic(path, value)
+					changed++
+				}
+			} catch {
+				ignored++
+			}
+		}
+	}
+
+	return { changed, ignored }
+}
+
+/** Adds to what is recorded and to the lists; nothing is replaced. */
+export const importBackup = async (
+	backup: Backup,
+	onProgress: (share: number) => void,
+	options: { settings?: boolean } = {},
+) => {
+	const importId = `${Date.now()}-${Math.random()}`
+	const total = backup.presence.length + backup.events.length
+	const result = { added: 0, skipped: 0, invalid: 0, settingsChanged: 0, settingsIgnored: 0 }
+	let sent = 0
+
+	if (options.settings && backup.settings) {
+		const restored = restoreSettings(backup.settings)
+		result.settingsChanged = restored.changed
+		result.settingsIgnored = restored.ignored
+	}
+
+	for (const store of ["presence", "events"] as const) {
+		const records = backup[store]
+
+		for (let i = 0; i < records.length; i += IMPORT_PAGE) {
+			const page = await backgroundScript.ask("activityImportPage", {
+				importId,
+				store,
+				records: records.slice(i, i + IMPORT_PAGE),
+			})
+
+			if (!page) {
+				throw new Error("The background stopped while importing")
+			}
+
+			result.added += page.added
+			result.skipped += page.skipped
+			result.invalid += page.invalid
+			sent += Math.min(IMPORT_PAGE, records.length - i)
+			onProgress(total ? sent / total : 1)
+		}
+	}
+
+	for (const [key, path] of Object.entries(LISTS) as Array<
+		[keyof typeof LISTS, (typeof LISTS)[keyof typeof LISTS]]
+	>) {
+		const incoming = backup.lists[key] ?? []
+		const current = idsAt(path)
+		const merged = [...new Set([...current, ...incoming])]
+
+		if (merged.length !== current.length) {
+			SETTINGS.set(path, JSON.stringify(merged))
+		}
+	}
+
+	return result
+}
+
+export const getActivityEvents = (userId: number, kinds?: ActivityEvent["kind"][], since?: number) =>
+	backgroundScript.ask("activityEvents", { userId, kinds, ...(since ? { since } : {}) })
+
+// One decimal, dropped when it is a zero: 250 MB, 12.4 MB.
+const oneDecimal = (value: number) => String(Number(value.toFixed(1)))
+
+export const formatBytes = (bytes: number): string =>
+	bytes >= 1024 ** 3
+		? `${oneDecimal(bytes / 1024 ** 3)} GB`
+		: bytes >= 1024 ** 2
+			? `${oneDecimal(bytes / 1024 ** 2)} MB`
+			: `${Math.max(1, Math.round(bytes / 1024))} KB`
+
+export type ForceTarget = { kind: "user" | "game" | "group"; id: number } | { kind: "all" }
+
+export interface ForceResult {
+	ok: boolean
+	/** How long until it may be asked again, when it was asked too soon. */
+	wait?: number
+	started?: boolean
+	reason?: string
+}
+
+/** Runs checks now, within the background's limits on how often. */
+export const forceCheck = (target: ForceTarget) => backgroundScript.ask("activityForceCheck", target)
+
+export const getRecentEvents = (before?: number, beforeId?: number, limit = 30) =>
+	backgroundScript.ask("activityRecent", { before, beforeId, limit })

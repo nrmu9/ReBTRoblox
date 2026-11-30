@@ -1,4 +1,4 @@
-import { html } from "@/core/html"
+import { html } from "@/dom/html"
 
 /** For templates; stateLayer() is the same as an element. */
 export const STATE_LAYER =

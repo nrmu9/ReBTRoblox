@@ -1,7 +1,7 @@
-import { html } from "@/core/html"
+import { html } from "@/dom/html"
 import { stateLayer } from "@/ui/stateLayer"
 import { iconClass, type BtrClass, type Icon, type IconSize } from "@/ui/types"
-import { on } from "@/core/events"
+import { on } from "@/dom/events"
 
 /** Roblox Foundation's button looks; alertText is a standard button with red text, for removals. */
 export type ButtonVariant = "emphasis" | "standard" | "alert" | "alertText"

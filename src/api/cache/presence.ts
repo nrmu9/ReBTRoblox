@@ -2,7 +2,7 @@ import { api } from "@/api"
 import { Batcher } from "@/api/cache/batcher"
 import { byIdService, mapBy } from "@/api/cache/byId"
 import type { RobloxPresence } from "@/api/endpoints/presence"
-import { BATCH } from "@/rbx/batches"
+import { BATCH } from "@/api/batches"
 
 // Kept briefly: someone joining a game should show soon. Ask with `fresh` where it must be now.
 const PRESENCE_TTL = 30e3

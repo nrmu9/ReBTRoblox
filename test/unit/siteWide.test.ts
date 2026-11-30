@@ -1,19 +1,19 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { storage, type StorageChanges } from "@/core/extensionStorage"
-import { emit, listen } from "@/core/btrEvents"
-import { eagerHookProblems } from "@/core/features/eager"
-import { EAGER_HOOKS } from "@/entries/inject/eagerHooks"
-import type { FeatureId } from "@/feat/features"
-import { SETTINGS_PAGES, type SettingsPageName } from "@/feat/settingsPanel/pageNames"
-import { planPanel } from "@/feat/settingsPanel/plan"
+import { storage, type StorageChanges } from "@/platform/extensionStorage"
+import { emit, listen } from "@/dom/btrEvents"
+import { eagerHookProblems } from "@/runtime/eager"
+import { EAGER_HOOKS } from "@/pageWorld/eagerHooks"
+import type { FeatureId } from "@/features"
+import { SETTINGS_PAGES, type SettingsPageName } from "@/features/settingsPanel/pageNames"
+import { planPanel } from "@/features/settingsPanel/plan"
 import {
 	createWebpackHookFeature,
 	fixChatMessagesFeature,
 	hideFriendActivityFeature,
 	reactFriendsFeature,
 	removeAccessoryLimitsFeature,
-} from "@/feat/siteHooks"
+} from "@/features/site/siteHooks"
 
 type Listener = (changes: Record<string, { oldValue?: unknown; newValue?: unknown }>, area: string) => void
 

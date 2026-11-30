@@ -1,0 +1,204 @@
+import { storage, type StorageKey } from "@/platform/extensionStorage"
+import { isOwn, isReadMethod, isRobloxHost, loadWriteGuard, noteBlocked, writesBlocked } from "@/api/guard"
+import { delay } from "@/util/delay"
+
+// A 429 holds all of our requests to that host, in every world; the page's own are untouched.
+
+export const RATE_LIMITS_KEY = "rateLimits" satisfies StorageKey
+
+/** Hold-until epoch ms, by host. */
+export type RateLimits = Record<string, number>
+
+// For a 429 that gives no wait, longer each time in a row.
+const FALLBACK = [10e3, 30e3, 60e3, 120e3]
+const LONGEST = 5 * 60e3
+// A GET turned away is retried once if the wait is this short.
+const RETRY_WITHIN = 30e3
+// Until the answer begins only, as some are large; a hang would stall the activity checks.
+export const ANSWER_TIMEOUT = 30e3
+
+export const retryDelay = (
+	retryAfter: string | null,
+	ratelimitReset: string | null,
+	now: number,
+	inARow: number,
+): number => {
+	const clamp = (ms: number) => Math.min(LONGEST, Math.max(1000, ms))
+
+	if (retryAfter) {
+		const seconds = Number(retryAfter)
+
+		if (Number.isFinite(seconds)) {
+			return clamp(seconds * 1000)
+		}
+
+		const at = Date.parse(retryAfter)
+
+		if (Number.isFinite(at)) {
+			return clamp(at - now)
+		}
+	}
+
+	const reset = Number(ratelimitReset)
+
+	if (ratelimitReset && Number.isFinite(reset)) {
+		return clamp(reset * 1000)
+	}
+
+	return FALLBACK[Math.min(inARow, FALLBACK.length - 1)]
+}
+
+let limits: RateLimits = {}
+const listeners = new Set<(limits: RateLimits) => void>()
+let turnedAway = 0
+
+/** 429s handed back to callers in this world, so a caller can tell if its requests met one. */
+export const turnedAwayCount = () => turnedAway
+
+/** When the last of our holds on Roblox ends, or 0. */
+export const heldUntil = (now = Date.now()): number =>
+	Math.max(0, ...Object.values(limits).filter((until) => until > now))
+
+const setLimits = (next: RateLimits) => {
+	limits = next
+
+	for (const listener of listeners) {
+		listener(limits)
+	}
+}
+
+export const onRateLimits = (listener: (limits: RateLimits) => void): void => {
+	listeners.add(listener)
+	listener(limits)
+}
+
+const hold = (host: string, until: number) => {
+	const now = Date.now()
+	const next: RateLimits = { [host]: Math.max(until, limits[host] ?? 0) }
+
+	for (const [other, otherUntil] of Object.entries(limits)) {
+		if (other !== host && otherUntil > now) {
+			next[other] = otherUntil
+		}
+	}
+
+	setLimits(next)
+	void storage.set(RATE_LIMITS_KEY, next)
+}
+
+/** Dev only: a made-up host, so the notice shows while no real request waits. */
+export const devHold = (seconds: number): void => {
+	if (__DEV__) {
+		hold("dev-test.roblox.com", Date.now() + seconds * 1000)
+	}
+}
+
+const urlOf = (input: RequestInfo | URL): URL | null => {
+	try {
+		return new URL(input instanceof Request ? input.url : String(input), globalThis.location?.href)
+	} catch {
+		return null
+	}
+}
+
+/** Once per world, before anything fetches. */
+export const installRateLimit = (): void => {
+	const fetchNow = globalThis.fetch.bind(globalThis)
+	const inARow = new Map<string, number>()
+
+	const fetchInTime = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+		const controller = new AbortController()
+		const timer = setTimeout(
+			() => controller.abort(new DOMException("Roblox didn't answer in time", "TimeoutError")),
+			ANSWER_TIMEOUT,
+		)
+		const own = init?.signal ?? (input instanceof Request ? input.signal : null)
+
+		try {
+			return await fetchNow(input, {
+				...init,
+				signal: own ? AbortSignal.any([own, controller.signal]) : controller.signal,
+			})
+		} finally {
+			clearTimeout(timer)
+		}
+	}
+
+	void loadWriteGuard()
+	void storage
+		.get(RATE_LIMITS_KEY)
+		.then((data) => setLimits({ ...(data[RATE_LIMITS_KEY] ?? {}), ...limits }))
+	storage.onChanged(RATE_LIMITS_KEY, (changes) => setLimits(changes[RATE_LIMITS_KEY]?.newValue ?? {}))
+
+	globalThis.fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+		const host = urlOf(input)?.hostname ?? ""
+
+		if (!isRobloxHost(host)) {
+			return fetchNow(input, init)
+		}
+
+		const method = (init?.method ?? (input instanceof Request ? input.method : "GET")).toUpperCase()
+
+		// Every write is meant to go through a registered endpoint; this catches any that doesn't.
+		if (!isReadMethod(method) && !isOwn(init)) {
+			const url = urlOf(input)?.href ?? ""
+
+			if (await writesBlocked()) {
+				noteBlocked(null, `raw ${method}`, url)
+				throw new DOMException(`Write blocked: ${method} ${url}`, "NotAllowedError")
+			}
+
+			if (__DEV__) {
+				console.warn(`[btr] raw ${method} ${url} bypasses the api client`)
+			}
+		}
+
+		const signal = init?.signal ?? (input instanceof Request ? input.signal : null)
+		const wait = (limits[host] ?? 0) - Date.now()
+
+		if (wait > 0) {
+			await delay(Math.min(wait, LONGEST), signal)
+		}
+
+		const res = await fetchInTime(input, init)
+
+		if (res.status !== 429) {
+			inARow.delete(host)
+			return res
+		}
+
+		const turnAway = (answer: Response) => {
+			const count = inARow.get(host) ?? 0
+			inARow.set(host, count + 1)
+
+			const ms = retryDelay(
+				answer.headers.get("retry-after"),
+				answer.headers.get("x-ratelimit-reset"),
+				Date.now(),
+				count,
+			)
+			hold(host, Date.now() + ms)
+			return ms
+		}
+
+		const ms = turnAway(res)
+
+		// Retrying a read changes nothing on Roblox's side.
+		if (method === "GET" && ms <= RETRY_WITHIN && !(input instanceof Request)) {
+			await delay(ms, signal)
+			const again = await fetchInTime(input, init)
+
+			if (again.status !== 429) {
+				inARow.delete(host)
+				return again
+			}
+
+			turnAway(again)
+			turnedAway++
+			return again
+		}
+
+		turnedAway++
+		return res
+	}
+}

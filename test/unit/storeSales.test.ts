@@ -7,7 +7,7 @@ import {
 	parseShopCategories,
 	parseShopOffers,
 	readDiscount,
-} from "@/feat/game/sales"
+} from "@/features/game/sales"
 
 test("a developer product's discount uses Roblox's percent and base price", () => {
 	assert.deepEqual(

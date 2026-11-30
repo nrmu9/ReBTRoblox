@@ -17,7 +17,7 @@ import {
 	priceOf,
 	totalOf,
 	type SpendRecord,
-} from "@/feat/spending/data"
+} from "@/features/spending/data"
 
 const USER = 10
 

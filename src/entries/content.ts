@@ -1,4 +1,4 @@
-import { mark } from "@/core/perf"
+import { mark } from "@/dev/perf"
 
 if (
 	document.contentType === "text/html" &&

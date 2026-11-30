@@ -1,6 +1,6 @@
-import { html } from "@/core/html"
-import { on } from "@/core/events"
-import { req } from "@/core/query"
+import { html } from "@/dom/html"
+import { on } from "@/dom/events"
+import { req } from "@/dom/query"
 
 /** setMaxPage and the total only exist on the selectable variant; no caller mixes the two. */
 export interface Pager extends HTMLElement {

@@ -10,7 +10,7 @@ import {
 	shapePoint,
 	squashed,
 	type EmitterSource,
-} from "@/rbx/Avatar/Effects"
+} from "@/engine/Avatar/Effects"
 
 const close = (actual: number, expected: number, message?: string) =>
 	assert.ok(Math.abs(actual - expected) < 1e-6, `${message ?? ""} ${actual} is not ${expected}`)

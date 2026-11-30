@@ -1,6 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { isId, isKey, isRecord, isRobloxUrl, isText } from "@/core/pageInput"
+import { isId, isKey, isRecord, isRobloxUrl, isText } from "@/platform/pageInput"
 
 test("ids are whole numbers above zero", () => {
 	assert.ok(isId(1))

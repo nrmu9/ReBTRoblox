@@ -1,6 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import type { SpendRecord } from "@/feat/spending/data"
+import type { SpendRecord } from "@/features/spending/data"
 import {
 	byBuyer,
 	byItem,
@@ -15,7 +15,7 @@ import {
 	parseEarning,
 	pendingSoon,
 	readPendingPage,
-} from "@/feat/spending/earnData"
+} from "@/features/spending/earnData"
 
 const USER = 10
 const HOUR = 60 * 60e3

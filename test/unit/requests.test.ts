@@ -1,6 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { allPages, chunks, cursorParam, friendIdsOf, getPresences, inBatches } from "@/rbx/requests"
+import { allPages, chunks, cursorParam, friendIdsOf, getPresences, inBatches } from "@/api/helpers"
 
 const fakeFetch = (pages: Record<string, unknown>) => {
 	const asked: string[] = []

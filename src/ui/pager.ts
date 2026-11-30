@@ -1,6 +1,6 @@
-import { html } from "@/core/html"
-import { on } from "@/core/events"
-import { req } from "@/core/query"
+import { html } from "@/dom/html"
+import { on } from "@/dom/events"
+import { req } from "@/dom/query"
 
 export interface PagerOptions {
 	/** How many pages there are, at least 1. */

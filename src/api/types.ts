@@ -1,0 +1,270 @@
+// Only the fields this codebase reads; speculative ones are left out on purpose.
+
+export type AssetId = number
+export type UserId = number
+export type PlaceId = number
+export type UniverseId = number
+export type GroupId = number
+export type BadgeId = number
+export type BundleId = number
+export type OutfitId = number
+export type GamePassId = number
+
+export type CollectionItemType = "asset" | "bundle"
+
+export type UrlParams = URLSearchParams | Record<string, string | number | boolean> | string
+
+export interface Paged<T> {
+	data: T[]
+	nextPageCursor?: string | null
+	previousPageCursor?: string | null
+}
+
+export interface Listed<T> {
+	data: T[]
+}
+
+export type ThumbnailState =
+	"Completed" | "Pending" | "Blocked" | "Error" | "InReview" | "TemporarilyUnavailable"
+
+export interface Thumbnail {
+	targetId: number
+	state: ThumbnailState
+	imageUrl: string
+	version?: string
+}
+
+/** Thumbnails keyed by universe rather than by the requested id. */
+export interface UniverseThumbnails {
+	universeId: UniverseId
+	error: unknown
+	thumbnails: Thumbnail[]
+}
+
+export type ThumbnailSize = string
+
+export interface UserDetail {
+	id: UserId
+	name: string
+	displayName: string
+	hasVerifiedBadge?: boolean
+	description?: string
+	created?: string
+	isBanned?: boolean
+}
+
+export interface UsernameLookup {
+	id: UserId
+	name: string
+	displayName: string
+	requestedUsername: string
+}
+
+export type PresenceType = 0 | 1 | 2 | 3
+
+export interface UserPresence {
+	userId: UserId
+	userPresenceType: PresenceType
+	lastLocation?: string
+	placeId?: PlaceId | null
+	rootPlaceId?: PlaceId | null
+	gameId?: string | null
+	universeId?: UniverseId | null
+	lastOnline?: string
+}
+
+export interface PresenceResponse {
+	userPresences: UserPresence[]
+}
+
+export interface AssetDetails {
+	AssetId: AssetId
+	ProductId?: number
+	Name: string
+	Description?: string
+	AssetTypeId: number
+	Creator?: { Id: UserId; Name: string; CreatorType?: string; CreatorTargetId?: number }
+	IsForSale?: boolean
+	PriceInRobux?: number | null
+	Created?: string
+	Updated?: string
+}
+
+export interface CatalogItemRequest {
+	itemType: "Asset" | "Bundle"
+	id: AssetId | BundleId
+}
+
+export interface CatalogItemDetail {
+	id: AssetId | BundleId
+	itemType: "Asset" | "Bundle"
+	assetType?: number
+	name: string
+	description?: string
+	price?: number | null
+	lowestPrice?: number | null
+	creatorTargetId?: UserId
+	creatorName?: string
+	creatorType?: string
+	productId?: number
+}
+
+export interface BundleDetails {
+	id: BundleId
+	name: string
+	description?: string
+	bundleType?: string
+	items?: { id: AssetId; name: string; type: string }[]
+	creator?: { id: UserId; name: string; type: string }
+}
+
+export interface PlaceDetails {
+	placeId: PlaceId
+	name: string
+	description?: string
+	universeId: UniverseId
+	url?: string
+	builder?: string
+	builderId?: UserId
+	isPlayable?: boolean
+	price?: number | null
+}
+
+export interface GameDetails {
+	id: UniverseId
+	rootPlaceId: PlaceId
+	name: string
+	description?: string | null
+	creator: { id: number; name: string; type: string }
+	playing?: number
+	visits?: number
+	maxPlayers?: number
+	created?: string
+	updated?: string
+	favoritedCount?: number
+}
+
+export interface BadgeDetails {
+	id: BadgeId
+	name: string
+	description?: string | null
+	displayName?: string
+	enabled?: boolean
+	iconImageId?: AssetId
+	awardingUniverse?: { id: UniverseId; name: string; rootPlaceId: PlaceId }
+}
+
+export interface AwardedDate {
+	badgeId: BadgeId
+	awardedDate: string
+}
+
+export interface AvatarRules {
+	playerAvatarTypes?: string[]
+	scales?: Record<string, { min: number; max: number; increment: number }>
+	bodyColorsPalette?: { brickColorId: number; name: string; hexColor: string }[]
+	basicBodyColorsPalette?: { brickColorId: number; name: string; hexColor: string }[]
+	wearableAssetTypes?: { maxNumber: number; id: number; name: string }[]
+}
+
+export interface AvatarBodyColors {
+	headColorId?: number
+	torsoColorId?: number
+	rightArmColorId?: number
+	leftArmColorId?: number
+	rightLegColorId?: number
+	leftLegColorId?: number
+}
+
+export interface AvatarDefinition {
+	scales?: Record<string, number>
+	playerAvatarType?: string
+	bodyColors?: AvatarBodyColors
+	bodyColor3s?: Record<string, string>
+	assets?: { id: AssetId; name: string; assetType: { id: number; name: string } }[]
+}
+
+export interface OutfitDetails extends AvatarDefinition {
+	id: OutfitId
+	name: string
+}
+
+export interface GamePassDetails {
+	TargetId?: GamePassId
+	Name?: string
+	Description?: string
+	IsForSale?: boolean
+	PriceInRobux?: number | null
+	Creator?: { Id: UserId; Name: string }
+}
+
+export interface GroupRole {
+	group: { id: GroupId; name: string; memberCount?: number }
+	role: { id: number; name: string; rank: number }
+}
+
+export interface GroupRolesResponse {
+	data: GroupRole[]
+}
+
+export interface InventoryItem {
+	assetId: AssetId
+	name?: string
+	assetType?: string
+	created?: string
+	userAssetId?: number
+}
+
+export interface AssetOwner {
+	id: number
+	serialNumber?: number | null
+	owner: { id: UserId; type: string; name: string } | null
+	created?: string
+	updated?: string
+}
+
+export interface PrivateMessage {
+	id: number
+	sender: { id: UserId; name: string; displayName?: string }
+	subject: string
+	body: string
+	created: string
+	isRead: boolean
+	isSystemMessage?: boolean
+}
+
+export interface UnreadCount {
+	count: number
+}
+
+export interface Conversation {
+	id: number
+	title?: string
+	participants?: { targetId: UserId; name: string }[]
+}
+
+/** A protobuf Timestamp: capitalised fields, and the int64 Seconds arrives as a string. */
+export interface VoiceTimestamp {
+	Seconds: string | number
+	Nanos?: string | number
+}
+
+/** An internal API. */
+export interface VoiceSettingsResponse {
+	/** Weighs every other field. */
+	isVoiceEnabled: boolean
+	isUserOptIn: boolean
+	isUserEligible: boolean
+	/** Only worth offering the opt in when this is true. */
+	isVerifiedForVoice?: boolean
+	/** Whether verifying would actually grant voice. */
+	canVerifyAgeForVoice?: boolean
+	isBanned: boolean
+	bannedUntil: VoiceTimestamp | string | null
+	/** Undocumented, and absent from the published schema. */
+	banReason?: number
+	/** Roblox.Platform.Voice.UserPermissionDenialReasons, 0 when enabled. */
+	denialReason?: number
+	isOptInDisabled?: boolean
+	hasEverOpted?: boolean
+}

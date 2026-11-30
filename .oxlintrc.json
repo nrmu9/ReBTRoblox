@@ -42,6 +42,17 @@
 			// The api client is where writes are sent; the dev bridge only talks to localhost.
 			"files": ["src/api/**", "src/dev/**"],
 			"rules": { "btr/no-raw-write": "off" }
+		},
+		{
+			// Older helpers that moved into src/api but don't send writes, so they stay checked.
+			"files": [
+				"src/api/RobloxApi.ts",
+				"src/api/batches.ts",
+				"src/api/helpers.ts",
+				"src/api/robloxResponses.ts",
+				"src/api/types.ts"
+			],
+			"rules": { "btr/no-raw-write": "error" }
 		}
 	],
 	"ignorePatterns": ["dist/", "lib/", "res/", "node_modules/"]

@@ -1,4 +1,4 @@
-import { observe, waitFor, watch } from "@/core/watch"
+import { observe, waitFor, watch } from "@/dom/watch"
 
 const results: { name: string; pass: boolean; detail: string }[] = []
 const check = (name: string, pass: boolean, detail = "") => results.push({ name, pass, detail })

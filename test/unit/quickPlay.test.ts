@@ -1,7 +1,7 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { parsePlaceDetails } from "@/feat/quickPlay/details"
-import { isActiveServer, parsePrivateServers } from "@/feat/quickPlay/servers"
+import { parsePlaceDetails } from "@/features/quickPlay/details"
+import { isActiveServer, parsePrivateServers } from "@/features/quickPlay/servers"
 
 const place = (extra: Record<string, unknown>) => ({
 	placeId: 10,

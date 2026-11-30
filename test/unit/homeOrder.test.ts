@@ -1,6 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { applyRowOrder, parseRowOrder } from "@/feat/homeOrder"
+import { applyRowOrder, parseRowOrder } from "@/features/home/homeOrder"
 
 const ids = (rows: string[], order: string[]) => applyRowOrder(rows, (x) => x, order)
 

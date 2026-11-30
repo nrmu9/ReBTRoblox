@@ -1,6 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { looksLikeDate } from "@/core/date"
+import { looksLikeDate } from "@/util/date"
 
 test("Dates in any language's format read as dates", () => {
 	for (const text of [

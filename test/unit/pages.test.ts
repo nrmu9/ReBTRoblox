@@ -1,7 +1,7 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import PAGES from "@/core/pages.json"
-import { manifestCovers, pathPatternMatches } from "@/core/pathPattern"
+import PAGES from "@/runtime/pages.json"
+import { manifestCovers, pathPatternMatches } from "@/runtime/pathPattern"
 
 // Page regexes and manifest match paths must agree, or a page gets another's styles.
 const pages = PAGES as Record<

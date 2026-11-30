@@ -1,6 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import type { ServerLocation } from "@/core/messages"
+import type { ServerLocation } from "@/platform/messages"
 import {
 	groupRegions,
 	matchesPick,
@@ -10,9 +10,9 @@ import {
 	shortPick,
 	uniquePlaces,
 	type RegionPlace,
-} from "@/feat/servers/regions"
-import { uptimeOrder, uptimePasses, versionPasses } from "@/feat/servers/filterRules"
-import { locateAddress, robloxDataCenters } from "@/feat/servers/locations"
+} from "@/features/servers/regions"
+import { uptimeOrder, uptimePasses, versionPasses } from "@/features/servers/filterRules"
+import { locateAddress, robloxDataCenters } from "@/features/servers/locations"
 
 const location = (city: string, country: string, code: string, state?: string): ServerLocation =>
 	({

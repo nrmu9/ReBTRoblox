@@ -1,7 +1,7 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { eventDay, eventTimeRange, parseEvents, pastEvents } from "@/feat/game/eventData"
-import { statDateText, statDateTitle } from "@/feat/game/statDates"
+import { eventDay, eventTimeRange, parseEvents, pastEvents } from "@/features/game/eventData"
+import { statDateText, statDateTitle } from "@/features/game/statDates"
 
 const event = (id: string, start: string, end: string, extra: Record<string, unknown> = {}) => ({
 	id,

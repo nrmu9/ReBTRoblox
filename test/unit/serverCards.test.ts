@@ -1,8 +1,8 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import type { ServerLocation } from "@/core/messages"
-import { placeName, placeTitle, playerFill, versionTag, widenRange } from "@/feat/servers/cardInfo"
-import { FLAG_CODES, flagParts } from "@/feat/servers/flags"
+import type { ServerLocation } from "@/platform/messages"
+import { placeName, placeTitle, playerFill, versionTag, widenRange } from "@/features/servers/cardInfo"
+import { FLAG_CODES, flagParts } from "@/features/servers/flags"
 
 test("versions are only tagged once the page has seen more than one", () => {
 	assert.equal(versionTag(1830, { newest: 1830, oldest: 1830 }), null)

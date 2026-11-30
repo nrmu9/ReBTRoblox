@@ -1,6 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { RBXInstance } from "@/rbx/Parser/ModelParser"
+import { RBXInstance } from "@/engine/Parser/ModelParser"
 
 const uri = (Uri: string) => ({ SourceType: 1, Uri })
 

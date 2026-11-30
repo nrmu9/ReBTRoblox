@@ -1,6 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { SETTINGS, type SettingPath, type SettingValue } from "@/feat/settings"
+import { SETTINGS, type SettingPath, type SettingValue } from "@/platform/settings"
 
 // Checked by tsc, which fails if an expected error goes away; the calls themselves never run.
 const typeChecks = () => {

@@ -1,8 +1,8 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { find, findAll, req, scopeSelector } from "@/core/query"
-import { on } from "@/core/events"
-import { dateFormat } from "@/core/date"
+import { find, findAll, req, scopeSelector } from "@/dom/query"
+import { on } from "@/dom/events"
+import { dateFormat } from "@/util/date"
 
 // Checked by tsc, which fails if an expected error goes away; the calls themselves never run.
 const typeChecks = (root: HTMLElement) => {

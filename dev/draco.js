@@ -150,8 +150,8 @@ const buildDecoder = (draco) => {
 
 	fs.writeFileSync(
 		entry,
-		`export { DracoBitstream } from "@/rbx/Parser/DracoBitstream"\n` +
-			`export { ByteReader } from "@/rbx/Parser/ByteReader"\n`,
+		`export { DracoBitstream } from "@/engine/Parser/DracoBitstream"\n` +
+			`export { ByteReader } from "@/engine/Parser/ByteReader"\n`,
 	)
 
 	// The api, not the bin: that is a js shim on Windows but a native binary on Linux.

@@ -8,7 +8,7 @@ import {
 	sortProducts,
 	type DevProduct,
 	type UniversePlace,
-} from "@/feat/game/listSort"
+} from "@/features/game/listSort"
 
 const product = (
 	id: number,

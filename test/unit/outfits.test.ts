@@ -1,6 +1,12 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { lookUpdates, parseLook, parseOutfitItems, parseOutfits, refusedAssets } from "@/feat/avatar/outfits"
+import {
+	lookUpdates,
+	parseLook,
+	parseOutfitItems,
+	parseOutfits,
+	refusedAssets,
+} from "@/features/avatar/outfits"
 
 const COLORS = {
 	headColor: "FFCC99",

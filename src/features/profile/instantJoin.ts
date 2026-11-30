@@ -1,0 +1,381 @@
+import { presence as presenceCache, thumbnails } from "@/api/cache"
+import { defineFeature } from "@/runtime/define"
+import { watch } from "@/dom/watch"
+import { html } from "@/dom/html"
+import { backgroundScript, injectScript } from "@/platform/messaging"
+import { SETTINGS } from "@/platform/settings"
+import { delay, getJson } from "@/util"
+import type { RobloxPresence } from "@/api/helpers"
+import { isId } from "@/platform/pageInput"
+import { button } from "@/ui/button"
+import { dialog } from "@/ui/dialog"
+import { stateLayer } from "@/ui/stateLayer"
+import { loggedInUserPromise } from "@/runtime/user"
+import { on } from "@/dom/events"
+import { req } from "@/dom/query"
+
+/** The least time between two questions about where someone is. */
+const ASK_GAP = 50
+
+interface GameChoice {
+	universeId: number
+	rootPlaceId: number
+	name: string
+	icon: string | null
+}
+
+const joinable = (
+	presence: RobloxPresence | null | undefined,
+	game: GameChoice | null,
+): presence is RobloxPresence =>
+	!!presence &&
+	presence.userPresenceType === 2 &&
+	!!presence.gameId &&
+	!!presence.placeId &&
+	(!game || presence.universeId === game.universeId || presence.rootPlaceId === game.rootPlaceId)
+
+const waitForGame = async (userId: number, game: GameChoice | null, signal: AbortSignal) => {
+	while (!signal.aborted) {
+		const asked = Date.now()
+		const presence = await presenceCache.get(userId, { fresh: true })
+
+		if (signal.aborted) {
+			return null
+		}
+
+		if (joinable(presence, game)) {
+			return presence
+		}
+
+		await delay(Math.max(0, ASK_GAP - (Date.now() - asked)))
+	}
+
+	return null
+}
+
+const join = (userId: number, presence: RobloxPresence) => {
+	backgroundScript.send("instantJoinReserve", userId)
+
+	if (SETTINGS.get("profile.instantJoinDeeplink")) {
+		location.href = `roblox://experiences/start?placeId=${presence.placeId}&gameInstanceId=${encodeURIComponent(presence.gameId!)}`
+	} else {
+		injectScript.call("gamedetailsJoinServer", presence.placeId!, presence.gameId!)
+	}
+}
+
+const searchGames = async (query: string, session: string): Promise<GameChoice[]> => {
+	const json = await getJson(
+		`https://apis.roblox.com/search-api/omni-search?searchQuery=${encodeURIComponent(query)}&sessionId=${session}&pageType=all`,
+	)
+	const games: GameChoice[] = []
+
+	for (const group of json?.searchResults ?? []) {
+		if (group?.contentGroupType !== "Game") {
+			continue
+		}
+
+		for (const game of group.contents ?? []) {
+			if (Number.isSafeInteger(game?.universeId) && Number.isSafeInteger(game?.rootPlaceId)) {
+				games.push({
+					universeId: game.universeId,
+					rootPlaceId: game.rootPlaceId,
+					name: String(game.name ?? ""),
+					icon: null,
+				})
+			}
+		}
+
+		if (games.length >= 6) {
+			break
+		}
+	}
+
+	const shown = games.slice(0, 6)
+
+	if (shown.length) {
+		const icons = await thumbnails.getMany(
+			"GameIcon",
+			shown.map((game) => game.universeId),
+			"50x50",
+			{ placeholders: true },
+		)
+
+		for (const game of shown) {
+			const icon = icons.get(game.universeId)
+
+			if (icon) {
+				game.icon = icon
+			}
+		}
+	}
+
+	return shown
+}
+
+const askToStart = (): Promise<{ game: GameChoice | null } | false> =>
+	new Promise((resolve) => {
+		const session = crypto.randomUUID()
+		let chosen: GameChoice | null = null
+		let searchTimer: ReturnType<typeof setTimeout> | undefined
+		let lastQuery = ""
+		let answer: { game: GameChoice | null } | false = false
+
+		const intro = html`<p class="text-body-medium content-default margin-none">
+			Waits for them to be in a game, then puts you in their server, keeping a place for you while
+			Roblox starts. They need joins open to everyone, or you need to be friends.
+		</p>`
+
+		const picker = html`<div class="flex flex-col gap-small">
+			<label class="text-title-medium" for="btr-instant-join-search">Only in this game</label>
+			<div
+				class="btr-instant-join-picked radius-medium bg-shift-100 flex items-center gap-medium"
+				hidden
+			>
+				<img class="btr-instant-join-icon radius-small" alt="" />
+				<span
+					class="btr-instant-join-picked-name text-label-medium text-truncate-end text-no-wrap"
+				></span>
+				<button
+					type="button"
+					class="btr-instant-join-unpick relative clip group/interactable flex stroke-none bg-none cursor-pointer radius-circle"
+					aria-label="Any game"
+				>
+					<span class="icon icon-regular-x size-[var(--icon-size-small)]"></span>
+				</button>
+			</div>
+			<input
+				id="btr-instant-join-search"
+				class="btr-instant-join-search radius-medium bg-shift-100 text-body-medium content-default"
+				type="text"
+				placeholder="Any game, or search for one"
+				autocomplete="off"
+			/>
+			<ul
+				class="btr-instant-join-results flex flex-col list-none margin-none padding-none"
+				role="listbox"
+			></ul>
+		</div>`
+
+		const search = req<HTMLInputElement>(picker, ".btr-instant-join-search")
+		const results = req(picker, ".btr-instant-join-results")
+		const picked = req(picker, ".btr-instant-join-picked")
+		const unpick = req(picker, ".btr-instant-join-unpick")
+		unpick.prepend(stateLayer())
+
+		const close = (chosenAnswer: { game: GameChoice | null } | false) => {
+			answer = chosenAnswer
+			void shown.close()
+		}
+
+		const shown = dialog({
+			title: "Instant Join",
+			body: [intro, picker],
+			actions: [
+				button({
+					label: "Cancel",
+					fill: true,
+					className: "btr-instant-join-cancel",
+					onClick: () => close(false),
+				}),
+				button({
+					label: "Start waiting",
+					variant: "emphasis",
+					fill: true,
+					className: "btr-instant-join-start",
+					onClick: () => close({ game: chosen }),
+				}),
+			],
+			size: "medium",
+			className: "btr-instant-join-dialog",
+			overlayClass: "btr-instant-join-overlay",
+			initialFocus: search,
+			onClose: () => {
+				clearTimeout(searchTimer)
+				resolve(answer)
+			},
+		})
+
+		const pick = (game: GameChoice | null) => {
+			chosen = game
+			picked.hidden = !game
+			search.hidden = !!game
+			results.replaceChildren()
+
+			if (game) {
+				req<HTMLImageElement>(picked, ".btr-instant-join-icon").src = game.icon ?? ""
+				req(picked, ".btr-instant-join-picked-name").textContent = game.name
+			} else {
+				search.value = ""
+				search.focus()
+			}
+		}
+
+		const showResults = (games: GameChoice[]) => {
+			results.replaceChildren(
+				...games.map((game) => {
+					const item = html`<li role="option">
+						<button
+							type="button"
+							class="btr-instant-join-result radius-medium flex items-center gap-medium width-full"
+						>
+							<img class="btr-instant-join-icon radius-small" alt="" src="${game.icon ?? ""}" />
+							<span class="text-label-medium text-truncate-end text-no-wrap">${game.name}</span>
+						</button>
+					</li>`
+
+					on(req(item, "button"), "click", () => pick(game))
+					return item
+				}),
+			)
+		}
+
+		on(search, "input", () => {
+			clearTimeout(searchTimer)
+			const query = search.value.trim()
+
+			if (!query) {
+				lastQuery = ""
+				results.replaceChildren()
+				return
+			}
+
+			searchTimer = setTimeout(async () => {
+				lastQuery = query
+				const games = await searchGames(query, session)
+
+				// Only the answer to what is typed now.
+				if (lastQuery === query && !chosen) {
+					showResults(games)
+				}
+			}, 250)
+		})
+
+		on(unpick, "click", () => pick(null))
+	})
+
+/** Not on your own profile. */
+export const initInstantJoin = (userId: number, signal: AbortSignal): void => {
+	let waiting: AbortController | null = null
+	const buttons = new Set<HTMLButtonElement>()
+
+	// Shared by every copy: Roblox has one row for wide screens and one for narrow.
+	let shown: { state: "idle" | "waiting" | "joining"; game: GameChoice | null } = {
+		state: "idle",
+		game: null,
+	}
+
+	const render = (state = shown.state, game = shown.game) => {
+		shown = { state, game }
+
+		for (const button of buttons) {
+			button.dataset.state = state
+			button.title =
+				state === "waiting"
+					? `Waiting for them to join ${game ? game.name : "a game"}. Click to stop`
+					: state === "joining"
+						? "Joining their server"
+						: "Instant Join"
+			button.setAttribute("aria-label", button.title)
+
+			const icon = req<HTMLImageElement>(button, ".btr-instant-join-game")
+			icon.hidden = !game?.icon
+			icon.src = game?.icon ?? ""
+		}
+	}
+
+	const stop = () => {
+		waiting?.abort()
+		waiting = null
+		render("idle", null)
+	}
+
+	// Taken away too, as turning the setting off stops it without a page change.
+	signal.addEventListener(
+		"abort",
+		() => {
+			waiting?.abort()
+			for (const button of buttons) {
+				button.closest(".btr-instant-join-wrap")?.remove()
+			}
+		},
+		{ once: true },
+	)
+
+	const start = async () => {
+		if (waiting) {
+			stop()
+			return
+		}
+
+		const answer = await askToStart()
+
+		if (!answer || signal.aborted) {
+			return
+		}
+
+		waiting = new AbortController()
+		render("waiting", answer.game)
+
+		const presence = await waitForGame(userId, answer.game, waiting.signal)
+
+		if (!presence) {
+			return
+		}
+
+		waiting = null
+		render("joining", answer.game)
+		join(userId, presence)
+		setTimeout(() => !waiting && render("idle", null), 4000)
+	}
+
+	watch(
+		".user-profile-header .button-container",
+		(container) => {
+			const row = container.parentElement
+
+			if (!row || row.querySelector(":scope > .btr-instant-join-wrap")) {
+				return
+			}
+
+			const wrap = html`<div class="btr-instant-join-wrap">
+				<button
+					type="button"
+					class="btr-instant-join foundation-web-icon-button relative clip group/interactable focus-visible:outline-focus cursor-pointer flex items-center justify-center padding-none stroke-none select-none size-1000 radius-medium bg-action-standard"
+				>
+					<span
+						class="icon icon-filled-play-large size-600 content-action-standard btr-instant-join-play"
+					></span>
+					<img class="btr-instant-join-game radius-small" alt="" hidden />
+					<span class="btr-instant-join-spinner content-action-standard" aria-hidden="true"></span>
+					<span
+						class="icon icon-filled-x size-600 content-action-standard btr-instant-join-stop"
+					></span>
+				</button>
+			</div>`
+
+			const button = req<HTMLButtonElement>(wrap, "button")
+			button.prepend(stateLayer())
+			on(button, "click", () => void start())
+			buttons.add(button)
+
+			container.after(wrap)
+			render()
+		},
+		{ signal },
+	)
+}
+
+// Roblox's own header, so it doesn't depend on the profile layout.
+export const instantJoinFeature = defineFeature({
+	id: "instantJoin",
+	settings: "profile.instantJoin",
+	pages: "profile",
+	async run({ params, signal }) {
+		const userId = Number(params[0])
+		const own = await loggedInUserPromise
+
+		if (isId(userId) && own !== userId && !signal.aborted) {
+			initInstantJoin(userId, signal)
+		}
+	},
+})

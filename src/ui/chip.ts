@@ -1,8 +1,8 @@
-import { html } from "@/core/html"
+import { html } from "@/dom/html"
 import { stateLayer } from "@/ui/stateLayer"
 import type { BtrClass } from "@/ui/types"
-import { req } from "@/core/query"
-import { on } from "@/core/events"
+import { req } from "@/dom/query"
+import { on } from "@/dom/events"
 
 const CHIP =
 	"relative clip group/interactable focus-visible:outline-focus disabled:outline-none cursor-pointer flex justify-center items-center radius-circle stroke-none padding-left-medium padding-right-medium height-800 text-label-medium gap-xsmall"

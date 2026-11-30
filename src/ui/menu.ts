@@ -1,8 +1,8 @@
-import { html } from "@/core/html"
+import { html } from "@/dom/html"
 import { onEscape, onOutsidePress } from "@/ui/layers"
 import { STATE_LAYER } from "@/ui/stateLayer"
 import type { BtrClass } from "@/ui/types"
-import { on } from "@/core/events"
+import { on } from "@/dom/events"
 
 const MENU =
 	"btr-menu foundation-web-menu bg-surface-100 stroke-standard stroke-default shadow-transient-high radius-large"

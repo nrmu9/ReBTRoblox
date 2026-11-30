@@ -1,6 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { createSettler, rampValue } from "@/feat/liveSample"
+import { createSettler, rampValue } from "@/features/game/liveSample"
 
 const A = 172752
 const B = 173151

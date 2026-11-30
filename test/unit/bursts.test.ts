@@ -1,8 +1,8 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { burstKey, groupBursts, itemEvents, openTail } from "@/feat/activity/bursts"
-import { burstLabel, namesLine } from "@/feat/activity/labels"
-import type { ActivityEvent } from "@/feat/activity/store"
+import { burstKey, groupBursts, itemEvents, openTail } from "@/features/activity/bursts"
+import { burstLabel, namesLine } from "@/features/activity/labels"
+import type { ActivityEvent } from "@/features/activity/store"
 
 const MINUTE = 60e3
 const DAY = 24 * 60 * MINUTE

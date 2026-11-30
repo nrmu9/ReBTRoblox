@@ -8,7 +8,7 @@ import {
 	profileChanges,
 	wearingDiff,
 	type ProfileSnapshot,
-} from "@/feat/activity/diff"
+} from "@/features/activity/diff"
 
 const AVATAR_A =
 	"https://tr.rbxcdn.com/30DAY-Avatar-0123456789ABCDEF0123456789ABCDEF-Png/150/150/Avatar/Png/noFilter"

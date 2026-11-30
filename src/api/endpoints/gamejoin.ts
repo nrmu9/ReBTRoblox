@@ -1,6 +1,6 @@
 import { isRecord } from "@/api/check"
 import { defineEndpoint, ignoreBody } from "@/api/endpoint"
-import { CLIENT_USER_AGENT } from "@/core/netRules"
+import { CLIENT_USER_AGENT } from "@/platform/netRules"
 
 // Only Roblox's client gets an answer, so these go from the background inside asRobloxClient.
 
