@@ -70,6 +70,19 @@ export const niceTicks = (min: number, max: number, count = 4): number[] => {
 	return ticks
 }
 
+/** Ticks and the span they cover, where a dip smaller than a step gets just the room it needs below zero. */
+export const valueScale = (min: number, max: number): { ticks: number[]; low: number; high: number } => {
+	const ticks = niceTicks(min, max)
+	const step = (ticks[1] ?? 1) - ticks[0]!
+
+	if (min < 0 && -min < step) {
+		const above = ticks.filter((tick) => tick >= 0)
+		return { ticks: above, low: -niceTicks(0, -min, 1).at(-1)!, high: above.at(-1)! }
+	}
+
+	return { ticks, low: ticks[0]!, high: ticks.at(-1)! }
+}
+
 /** The one tooltip a chart shows, kept inside its holder. */
 export const createTip = (holder: HTMLElement) => {
 	const tip = html`<div class="btr-chart-tip" role="status" hidden></div>`
@@ -276,12 +289,14 @@ const pathOf = (points: readonly [number, number][], step: boolean): string => {
 /** Lines over time, with a crosshair that snaps to the nearest x. */
 export const lineChart = (chart: LineChart): SVGSVGElement => {
 	const values = chart.series.flatMap((line) => line.values.filter((value) => !Number.isNaN(value)))
-	const yTicks = niceTicks(Math.min(0, ...values), Math.max(1, ...values))
+	const {
+		ticks: yTicks,
+		low: yMin,
+		high: yMax,
+	} = valueScale(Math.min(0, ...values), Math.max(1, ...values))
 	const format = axisFormat(Math.max(...yTicks.map(Math.abs)))
 	const frame = frameOf(chart.width, chart.height, yTicks.map(format))
 	const [x0, x1] = chart.xDomain
-	const yMin = yTicks[0]!
-	const yMax = yTicks.at(-1)!
 	const x = (value: number) => frame.left + ((value - x0) / (x1 - x0 || 1)) * plotWidth(frame)
 	const y = (value: number) => frame.top + (1 - (value - yMin) / (yMax - yMin || 1)) * plotHeight(frame)
 	const root = chartElement(chart.width, chart.height, chart.label)

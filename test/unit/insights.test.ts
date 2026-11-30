@@ -21,7 +21,7 @@ import {
 	weekHours,
 	type InsightsRange,
 } from "@/features/spending/history"
-import { heatStep, niceTicks } from "@/features/spending/insightsCharts"
+import { heatStep, niceTicks, valueScale } from "@/features/spending/insightsCharts"
 import { changeText } from "@/features/spending/insightsDates"
 
 const withTimeZone = (zone: string, fn: () => void) => {
@@ -310,6 +310,10 @@ test("Top items count each one bought again together", () => {
 			["VIP", 1, 2000],
 		],
 	)
+	assert.deepEqual(
+		top.mostBought.map((item) => [item.name, item.count]),
+		[["Power Up Machine", 165]],
+	)
 	assert.equal(top.experiences[0]!.robux, 6125)
 	assert.equal(top.creators.length, 1)
 	assert.deepEqual(
@@ -342,8 +346,8 @@ test("The week grid uses local weekdays and hours", () => {
 	withTimeZone("Asia/Tokyo", () => {
 		// 08:30 on Tuesday 1 December there.
 		const week = weekHours([record("Purchase", at, 40)])
-		assert.equal(week.count[2 * 24 + 8], 1)
-		assert.equal(week.robux[2 * 24 + 8], 40)
+		assert.equal(week.count[1 * 24 + 8], 1)
+		assert.equal(week.robux[1 * 24 + 8], 40)
 		assert.equal(
 			week.count.reduce((sum, count) => sum + count),
 			1,
@@ -422,6 +426,13 @@ test("Insights keep to the range picked", () => {
 test("Chart scales are round, and the heat steps start at one", () => {
 	assert.deepEqual(niceTicks(0, 950), [0, 250, 500, 750, 1000])
 	assert.deepEqual(niceTicks(-120, 300), [-200, 0, 200, 400])
+	assert.deepEqual(valueScale(-120, 300), { ticks: [0, 200, 400], low: -200, high: 400 })
+	assert.deepEqual(valueScale(-900, 300), { ticks: [-1000, -500, 0, 500], low: -1000, high: 500 })
+	assert.deepEqual(valueScale(-1660, 580_000), {
+		ticks: [0, 200_000, 400_000, 600_000],
+		low: -2000,
+		high: 600_000,
+	})
 	assert.equal(heatStep(0, 10), 0)
 	assert.equal(heatStep(0.1, 10), 1)
 	assert.equal(heatStep(10, 10), 5)

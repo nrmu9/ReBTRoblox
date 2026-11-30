@@ -146,6 +146,12 @@ export const NOTES: Release[] = [
 				page: "transactions",
 			},
 			{
+				section: "Robux and purchases",
+				title: "Insights",
+				text: "A new tab on the Transactions page charts your balance over time, each month's spending, this year against last, your top games, creators and items, and when you buy most.",
+				page: "transactions",
+			},
+			{
 				section: "Items and avatars",
 				title: "Item details",
 				text: "Item pages show which bundle an item is part of, its last price when off sale, when you got it and last wore it, and which friends own it.",

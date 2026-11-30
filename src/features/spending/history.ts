@@ -314,7 +314,7 @@ export const highlightsOf = (purchases: readonly SpendRecord[], months: readonly
 }
 
 export interface WeekHours {
-	/** By weekday (Sunday first, as Date has it) times 24 plus the local hour. */
+	/** By weekday, Monday first, times 24 plus the local hour. */
 	count: number[]
 	robux: number[]
 }
@@ -325,7 +325,7 @@ export const weekHours = (purchases: readonly SpendRecord[]): WeekHours => {
 
 	for (const record of purchases) {
 		const date = new Date(record.at)
-		const cell = date.getDay() * HOURS + date.getHours()
+		const cell = ((date.getDay() + 6) % WEEKDAYS) * HOURS + date.getHours()
 		count[cell]!++
 		robux[cell]! += record.robux
 	}
@@ -382,18 +382,28 @@ export interface TopLists {
 	experiences: GroupTotal[]
 	creators: GroupTotal[]
 	items: GroupTotal[]
+	/** Items bought more than once, most often first. */
+	mostBought: GroupTotal[]
 	/** With each type's name as the page shows it. */
 	types: (TypeTotal & { label: string })[]
 }
 
-export const topListsOf = (purchases: readonly SpendRecord[], limit = TOP_COUNT): TopLists => ({
-	experiences: byExperience(purchases).slice(0, limit),
-	creators: byCreator(purchases).slice(0, limit),
-	items: byItem(purchases).slice(0, limit),
-	types: byItemType(purchases)
-		.slice(0, limit)
-		.map((type) => Object.assign(type, { label: itemTypeLabel(type.type) })),
-})
+export const topListsOf = (purchases: readonly SpendRecord[], limit = TOP_COUNT): TopLists => {
+	const items = byItem(purchases)
+
+	return {
+		experiences: byExperience(purchases).slice(0, limit),
+		creators: byCreator(purchases).slice(0, limit),
+		items: items.slice(0, limit),
+		mostBought: items
+			.filter((item) => item.count > 1)
+			.toSorted((a, b) => b.count - a.count || b.robux - a.robux)
+			.slice(0, limit),
+		types: byItemType(purchases)
+			.slice(0, limit)
+			.map((type) => Object.assign(type, { label: itemTypeLabel(type.type) })),
+	}
+}
 
 export interface Insights {
 	range: ResolvedRange

@@ -399,6 +399,8 @@ const compareSection = (data: InsightsAnswer, width: number, tip: Tip): Section 
 	}
 }
 
+const timesAmount = (count: number): Node => document.createTextNode(`×${formatNumber(count)}`)
+
 const iconFor = () => {
 	const image = document.createElement("img")
 	image.alt = ""
@@ -412,6 +414,7 @@ const topList = (
 	list: ListKind,
 	note: (entry: GroupTotal) => string,
 	color: SeriesColor,
+	by: "robux" | "count" = "robux",
 ) => {
 	const images: [GroupTotal, HTMLImageElement][] = []
 	const rows: RankEntry[] = entries.map((entry) => {
@@ -421,7 +424,7 @@ const topList = (
 			name: entry.name,
 			link: host.linkOf(entry, list),
 			note: note(entry),
-			value: entry.robux,
+			value: by === "count" ? entry.count : entry.robux,
 			icon,
 		}
 	})
@@ -431,7 +434,7 @@ const topList = (
 	</section>`
 	part.append(
 		rows.length
-			? rankList(rows, color, ui.robuxAmount)
+			? rankList(rows, color, by === "count" ? timesAmount : ui.robuxAmount)
 			: html`<p class="text-body-small content-muted margin-none">Nothing in this time</p>`,
 	)
 	host.showIcons(list, images)
@@ -441,12 +444,12 @@ const topList = (
 const timesText = (entry: GroupTotal) => (entry.count > 1 ? `×${formatNumber(entry.count)}` : "")
 
 const weekSection = (data: InsightsAnswer, tip: Tip): Section => {
-	const sunday = new Date(2024, 0, 7)
+	const monday = new Date(2024, 0, 8)
 	const days = Array.from({ length: WEEKDAYS }, (_, day) =>
-		new Date(sunday.getTime() + day * 864e5).toLocaleDateString(undefined, { weekday: "short" }),
+		new Date(monday.getTime() + day * 864e5).toLocaleDateString(undefined, { weekday: "short" }),
 	)
 	const longDays = Array.from({ length: WEEKDAYS }, (_, day) =>
-		new Date(sunday.getTime() + day * 864e5).toLocaleDateString(undefined, { weekday: "long" }),
+		new Date(monday.getTime() + day * 864e5).toLocaleDateString(undefined, { weekday: "long" }),
 	)
 	const hours = Array.from({ length: HOURS }, (_, hour) =>
 		new Date(2024, 0, 7, hour).toLocaleTimeString(undefined, { hour: "numeric" }),
@@ -624,6 +627,15 @@ const render = (host: InsightsHost, data: InsightsAnswer, width: number, tables:
 			"first",
 		),
 		topList(host, "Top items", top.items, "item", timesText, "first"),
+		topList(
+			host,
+			"Most bought",
+			top.mostBought,
+			"item",
+			(entry) => `${formatNumber(entry.robux)} Robux`,
+			"first",
+			"count",
+		),
 	)
 
 	const types = html`<section class="btr-insights-list">
