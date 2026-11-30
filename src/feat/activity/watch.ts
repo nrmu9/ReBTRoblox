@@ -1,3 +1,4 @@
+import { storage, type ActivityProgress } from "@/core/extensionStorage"
 import { api, orNull } from "@/api"
 import { places as placeDetails } from "@/api/cache"
 import type { ForceTarget } from "@/feat/activity/data"
@@ -638,12 +639,9 @@ const FORCE_PAUSE = 1500
 const lastForced = new Map<string, number>()
 let forcingAll = false
 
-const PROGRESS_KEY = "activityForceProgress"
-
 const pause = () => delay(FORCE_PAUSE)
 
-const saveProgress = (value: object) =>
-	new Promise<void>((resolve) => chrome.storage.local.set({ [PROGRESS_KEY]: value }, () => resolve()))
+const saveProgress = (value: ActivityProgress) => storage.set("activityForceProgress", value)
 
 const forceUser = (userId: number) =>
 	exclusive(async () => {

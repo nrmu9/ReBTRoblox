@@ -1,6 +1,7 @@
+import { storage } from "@/core/extensionStorage"
 import { api, orNull } from "@/api"
 import type { Responder } from "@/core/messages"
-import { IS_BACKGROUND_PAGE, STORAGE } from "@/core/env"
+import { IS_BACKGROUND_PAGE } from "@/core/env"
 import { everyMinute } from "@/core/everyMinute"
 import { contentScript } from "@/core/messaging"
 import { delay, getJson } from "@/core/util"
@@ -174,7 +175,7 @@ export const getScanStatus = async (userId: number): Promise<ScanStatus> => {
 }
 
 // Also keeps Chrome's background alive: it stops after 30 seconds with no extension calls.
-export const announce = async (userId: number) => STORAGE.set({ [SCAN_STATUS_KEY]: await statusOf(userId) })
+export const announce = async (userId: number) => storage.set(SCAN_STATUS_KEY, await statusOf(userId))
 
 const scanKind = async (userId: number, kind: ScanKind): Promise<void> => {
 	const state = await getScanState(userId, kind)

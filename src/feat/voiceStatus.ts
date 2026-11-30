@@ -1,6 +1,8 @@
+import { storage } from "@/core/extensionStorage"
+import { defineFeature } from "@/core/features/define"
 import { html } from "@/core/html"
 import { SETTINGS } from "@/feat/settings"
-import { loggedInUser, loggedInUserPromise } from "@/pages/common"
+import { loggedInUser, loggedInUserPromise } from "@/core/user"
 import { RobloxApi } from "@/rbx/RobloxApi"
 import type { VoiceSettingsResponse } from "@/rbx/types"
 
@@ -277,8 +279,8 @@ export const btrVoiceStatus = {
 		SETTINGS.onChange(SETTING, apply)
 
 		// Roblox says live when your voice status changes, such as a suspension ending early.
-		chrome.storage.onChanged.addListener((changes, areaName) => {
-			if (areaName === "local" && changes.voiceChangedAt && SETTINGS.get(SETTING)) {
+		storage.onChanged("voiceChangedAt", () => {
+			if (SETTINGS.get(SETTING)) {
 				void refresh()
 			}
 		})
@@ -286,3 +288,12 @@ export const btrVoiceStatus = {
 		apply()
 	},
 }
+
+// The hook is registered even when the setting is off, so turning it on needs no reload.
+export const voiceStatusFeature = defineFeature({
+	id: "voiceStatus",
+	pages: "www",
+	page: { name: "voiceStatus", eager: true },
+	live: false,
+	run: () => btrVoiceStatus.init(),
+})

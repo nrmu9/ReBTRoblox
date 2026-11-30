@@ -1,7 +1,7 @@
 import { defineFeature } from "@/core/features/define"
 import { btrLocalStorage } from "@/core/storage"
 import { getJson } from "@/core/util"
-import { loggedInUserPromise } from "@/pages/common"
+import { loggedInUserPromise } from "@/core/user"
 
 // Subscribing or cancelling shows up within a day.
 const MEMBERSHIP_KEPT_FOR = 24 * 60 * 60e3

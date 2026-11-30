@@ -1,5 +1,6 @@
-import { watch } from "@/core/watch"
-import { STORAGE } from "@/core/env"
+import { emit } from "@/core/btrEvents"
+import { storage, type ActivityLevel } from "@/core/extensionStorage"
+import { defineFeature } from "@/core/features/define"
 import { html } from "@/core/html"
 import { formatBytes } from "@/feat/activity/data"
 import { SETTINGS } from "@/feat/settings"
@@ -8,15 +9,9 @@ import { leave } from "@/core/leave"
 
 // Dismissing a notice hides it until the next level.
 
-interface Level {
-	level: number
-	bytes: number
-	limitBytes: number
-}
-
 let toast: HTMLElement | null = null
 
-const show = (state: Level | undefined, dismissed: number) => {
+const show = (state: ActivityLevel | undefined, dismissed: number) => {
 	const previous = toast
 	toast = null
 
@@ -48,33 +43,38 @@ const show = (state: Level | undefined, dismissed: number) => {
 		</div>
 	</div>`
 
-	toast.$req(".btr-activity-toast-manage").$on("click", () => {
-		document.dispatchEvent(new CustomEvent("btr-open-settings", { detail: "activity" }))
-	})
+	toast.$req(".btr-activity-toast-manage").$on("click", () => emit("btr-open-settings", "activity"))
 
 	toast.$req(".btr-activity-toast-dismiss").$on("click", () => {
-		STORAGE.set({ activityLevelDismissed: state.level })
+		void storage.set("activityLevelDismissed", state.level)
 	})
 
 	toastArea().append(toast)
 }
 
-export const watchActivityWarning = (): void => {
-	const read = () =>
-		STORAGE.get(["activityLevel", "activityLevelDismissed"], (data) =>
-			show(data.activityLevel as Level | undefined, Number(data.activityLevelDismissed ?? 0)),
+/** A notice when activity history is nearly or fully out of room. */
+export const activityWarningFeature = defineFeature({
+	id: "activityWarning",
+	pages: "www",
+	run({ watch, signal }) {
+		const read = () =>
+			void storage
+				.get(["activityLevel", "activityLevelDismissed"])
+				.then((data) => show(data.activityLevel, Number(data.activityLevelDismissed ?? 0)))
+
+		storage.onChanged(
+			["activityLevel", "activityLevelDismissed"],
+			(changes) => {
+				// Back under the limit, a later warning should show again.
+				if (changes.activityLevel?.newValue?.level === 0) {
+					void storage.set("activityLevelDismissed", 0)
+				}
+
+				read()
+			},
+			{ signal },
 		)
 
-	chrome.storage.onChanged.addListener((changes, areaName) => {
-		if (areaName === "local" && (changes.activityLevel || changes.activityLevelDismissed)) {
-			// Back under the limit, a later warning should show again.
-			if ((changes.activityLevel?.newValue as Level | undefined)?.level === 0) {
-				STORAGE.set({ activityLevelDismissed: 0 })
-			}
-
-			read()
-		}
-	})
-
-	watch("body", read, { once: true })
-}
+		watch("body", read, { once: true })
+	},
+})

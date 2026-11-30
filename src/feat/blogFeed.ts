@@ -1,4 +1,4 @@
-import { STORAGE } from "@/core/env"
+import { storage } from "@/core/extensionStorage"
 import { contentScript } from "@/core/messaging"
 import { SHARED_DATA } from "@/feat/sharedData"
 
@@ -36,7 +36,7 @@ const BlogFeed = {
 
 				this.cached = posts
 
-				STORAGE.set({ cachedBlogFeedV3: this.cached, blogFeedFetchedAt: this.lastRequest })
+				void storage.setMany({ cachedBlogFeedV3: posts, blogFeedFetchedAt: this.lastRequest })
 				SHARED_DATA.set("blogfeed", this.cached)
 
 				return this.cached
@@ -53,9 +53,9 @@ const BlogFeed = {
 
 // Requests wait for this, or a worker that just woke would fetch again.
 const loaded = new Promise<void>((resolve) => {
-	STORAGE.get(["cachedBlogFeedV3", "blogFeedFetchedAt"], (data) => {
+	void storage.get(["cachedBlogFeedV3", "blogFeedFetchedAt"]).then((data) => {
 		if (data.cachedBlogFeedV3 && !BlogFeed.cached) {
-			BlogFeed.cached = data.cachedBlogFeedV3 as any[]
+			BlogFeed.cached = data.cachedBlogFeedV3
 			BlogFeed.lastRequest = Math.max(BlogFeed.lastRequest, Number(data.blogFeedFetchedAt) || 0)
 			SHARED_DATA.set("blogfeed", BlogFeed.cached)
 		}
@@ -64,7 +64,7 @@ const loaded = new Promise<void>((resolve) => {
 	})
 })
 
-STORAGE.remove("cachedBlogFeedV2")
+void storage.remove("cachedBlogFeedV2")
 
 contentScript.listenAll({
 	requestBlogFeed(_, respond) {

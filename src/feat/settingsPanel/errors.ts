@@ -1,3 +1,4 @@
+import { storage } from "@/core/extensionStorage"
 import { html } from "@/core/html"
 import {
 	bugReportUrl,
@@ -85,12 +86,6 @@ export const setupErrorLog = (modal: SettingsModalState) => {
 
 	clear.$on("click", () => clearErrorLog())
 
-	const onChanged = (changes: Record<string, chrome.storage.StorageChange>, area: string) => {
-		if (area === "local" && changes.errorLog) {
-			void render()
-		}
-	}
-
-	chrome.storage.onChanged.addListener(onChanged)
+	storage.onChanged("errorLog", () => void render())
 	void render()
 }

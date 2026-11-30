@@ -1,4 +1,5 @@
 import { api, orNull } from "@/api"
+import { defineFeature } from "@/core/features/define"
 import { backgroundScript } from "@/core/messaging"
 import { SETTINGS } from "@/feat/settings"
 import {
@@ -37,7 +38,7 @@ const referrerItem = (): ItemRef | null => {
 
 const sameItem = (a: ItemRef, b: ItemRef) => a.type === b.type && a.id === b.id
 
-export const watchHiddenPages = async () => {
+const redirectHiddenPage = async () => {
 	const path = location.pathname
 	const onError = isErrorPage(path) && SETTINGS.get("profile.bannedProfiles")
 	const onMarketplace = isMarketplaceRoot(path) && SETTINGS.get("itemdetails.hiddenItems")
@@ -68,3 +69,11 @@ export const watchHiddenPages = async () => {
 		}
 	}
 }
+
+/** A Roblox error or Marketplace page reached from a banned profile or unlisted item: goes to ours. */
+export const hiddenPageRedirectFeature = defineFeature({
+	id: "hiddenPageRedirect",
+	pages: "www",
+	live: false,
+	run: redirectHiddenPage,
+})

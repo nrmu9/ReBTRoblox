@@ -1,3 +1,4 @@
+import type { StorageKey } from "@/core/extensionStorage"
 import type { EarnKind } from "@/feat/spending/earnData"
 
 // No browser APIs here, so it can be unit tested on its own.
@@ -27,7 +28,7 @@ export interface SpendRecord {
 	gameName?: string
 }
 
-export const SCAN_STATUS_KEY = "spendingScan"
+export const SCAN_STATUS_KEY = "spendingScan" satisfies StorageKey
 
 export interface ScanStatus {
 	userId: number

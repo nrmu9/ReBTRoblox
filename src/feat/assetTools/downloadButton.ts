@@ -1,0 +1,233 @@
+import { startDownload } from "@/core/download"
+import { IS_DEV_MODE } from "@/core/env"
+import { html } from "@/core/html"
+import { injectScript } from "@/core/messaging"
+import { query } from "@/core/query"
+import { formatFileName } from "@/core/util"
+import { canDownloadAsset } from "@/feat/assetTools/canDownload"
+import { SETTINGS } from "@/feat/settings"
+import { AssetCache } from "@/rbx/AssetCache"
+import { AccessoryAssetTypeIds, getAssetFileType, InvalidDownloadableAssetTypeIds } from "@/rbx/assetTypes"
+import { AssetType } from "@/rbx/Constants"
+
+export const initDownloadButton = async (assetId: any, assetTypeId: any, isBundle?: any) => {
+	if (isBundle) {
+		return
+	}
+
+	if (
+		!SETTINGS.get("itemdetails.downloadButton") ||
+		InvalidDownloadableAssetTypeIds.includes(assetTypeId)
+	) {
+		return
+	}
+
+	const canDownload = await canDownloadAsset(assetId, assetTypeId)
+	if (!canDownload) {
+		return
+	}
+
+	const btnCont = html` <div class="btr-download-button-container">
+		<a class="btr-download-button">
+			<span class="btr-icon-download"></span>
+		</a>
+	</div>`
+
+	const downloadButton = btnCont.$req<HTMLAnchorElement>("a")
+
+	/** Tries the markup, then the metadata, which does not depend on the layout. */
+	const getItemName = () => {
+		const heading = query(
+			"#item-container .item-name-container h2, #item-details-container h1, .item-name-container h1",
+		)
+
+		return (
+			heading?.textContent?.trim() || query<HTMLMetaElement>('meta[property="og:title"]')?.content || ""
+		)
+	}
+
+	const download = (data: any, fileType?: any, suffix?: string) => {
+		const name = formatFileName(getItemName(), assetId.toString())
+		const extension = fileType || getAssetFileType(assetTypeId, data)
+		const fileName = `${name}${suffix ? `_${suffix}` : ""}.${extension}`
+
+		const blobUrl = URL.createObjectURL(new Blob([data], { type: "binary/octet-stream" }))
+		startDownload(blobUrl, fileName)
+		URL.revokeObjectURL(blobUrl)
+	}
+
+	const doNamedDownload = (event: Event) => {
+		const target = event.currentTarget
+		event.preventDefault()
+
+		if (downloadButton.classList.contains("disabled")) {
+			return
+		}
+
+		downloadButton.classList.add("disabled")
+		downloadButton.classList.add("loading")
+
+		const format = (target as HTMLElement).getAttribute("format") ?? undefined
+		const suffix = (target as HTMLElement).getAttribute("suffix") ?? undefined
+
+		if (format === "obj") {
+			AssetCache.loadMesh(assetId, (mesh: any) => {
+				downloadButton.classList.remove("disabled")
+				downloadButton.classList.remove("loading")
+
+				const lines: any[] = []
+
+				lines.push("o Mesh")
+
+				for (let i = 0, len = mesh.vertices.length; i < len; i += 3) {
+					lines.push(`v ${mesh.vertices[i]} ${mesh.vertices[i + 1]} ${mesh.vertices[i + 2]}`)
+				}
+
+				lines.push("")
+
+				for (let i = 0, len = mesh.normals.length; i < len; i += 3) {
+					lines.push(`vn ${mesh.normals[i]} ${mesh.normals[i + 1]} ${mesh.normals[i + 2]}`)
+				}
+
+				lines.push("")
+
+				for (let i = 0, len = mesh.uvs.length; i < len; i += 2) {
+					lines.push(`vt ${mesh.uvs[i]} ${mesh.uvs[i + 1]}`)
+				}
+
+				lines.push("")
+
+				// only use the first lod
+				const faces = mesh.faces.subarray(mesh.lods[0] * 3, mesh.lods[1] * 3)
+
+				for (let i = 0, len = faces.length; i < len; i += 3) {
+					const a = faces[i] + 1
+					const b = faces[i + 1] + 1
+					const c = faces[i + 2] + 1
+					lines.push(`f ${a}/${a}/${a} ${b}/${b}/${b} ${c}/${c}/${c}`)
+				}
+
+				download(lines.join("\n"), "obj", suffix)
+			})
+		} else {
+			AssetCache.loadBuffer(
+				assetId,
+				{ browserAssetRequest: assetTypeId === AssetType.Audio, format: format },
+				(buffer: ArrayBuffer | null) => {
+					downloadButton.classList.remove("disabled")
+					downloadButton.classList.remove("loading")
+
+					if (!buffer) {
+						alert("Failed to download")
+						return
+					}
+
+					download(buffer, undefined, suffix)
+				},
+			)
+		}
+	}
+
+	const assetUrl = AssetCache.toAssetUrl(assetId)
+
+	if (assetTypeId === AssetType.Mesh) {
+		const popoverTemplate = html` <div class="btr-download-popover">
+			<ul>
+				<li>
+					<a class="btr-download" href="${assetUrl}">Download as .mesh</a>
+				</li>
+				<li>
+					<a class="btr-download" format="obj">Download as .obj</a>
+				</li>
+			</ul>
+		</div>`
+
+		if (IS_DEV_MODE) {
+			popoverTemplate.$req("ul").append(
+				html` <li>
+					<a class="btr-log-mesh">Print to console</a>
+				</li>`,
+			)
+
+			btnCont.$on("click", ".btr-log-mesh", () => {
+				AssetCache.loadMesh(assetId, (mesh: any) => {
+					console.log(mesh)
+				})
+			})
+		}
+
+		downloadButton.$on("click", (event) => {
+			event.preventDefault()
+			event.stopPropagation()
+			popoverTemplate.classList.toggle("visible")
+		})
+
+		document.$on("click", (_event) => {
+			if (popoverTemplate.classList.contains("visible")) {
+				popoverTemplate.classList.toggle("visible")
+			}
+		})
+
+		downloadButton.after(popoverTemplate)
+		btnCont.$on("click", ".btr-download", doNamedDownload)
+	} else if (assetTypeId === AssetType.Head || assetTypeId === AssetType.DynamicHead) {
+		downloadButton.dataset.toggle = "popover"
+		downloadButton.dataset.bind = "popover-btr-download"
+
+		const popoverTemplate = html` <div class="rbx-popover-content" data-toggle="popover-btr-download">
+			<ul class="dropdown-menu" role="menu">
+				<li>
+					<a class="btr-download" format="avatar_meshpart_head" suffix="meshpart" href="${assetUrl}"
+						>Download MeshPart</a
+					>
+				</li>
+				<li>
+					<a class="btr-download" suffix="specialmesh">Download SpecialMesh</a>
+				</li>
+			</ul>
+		</div>`
+
+		downloadButton.after(popoverTemplate)
+		btnCont.$on("click", ".btr-download", doNamedDownload)
+	} else if (AccessoryAssetTypeIds.includes(assetTypeId)) {
+		if (assetTypeId <= AssetType.WaistAccessory) {
+			downloadButton.dataset.toggle = "popover"
+			downloadButton.dataset.bind = "popover-btr-download"
+
+			const popoverTemplate = html` <div class="rbx-popover-content" data-toggle="popover-btr-download">
+				<ul class="dropdown-menu" role="menu">
+					<li>
+						<a
+							class="btr-download"
+							format="avatar_meshpart_accessory"
+							suffix="meshpart"
+							href="${assetUrl}"
+							>Download MeshPart</a
+						>
+					</li>
+					<li>
+						<a class="btr-download" suffix="specialmesh">Download SpecialMesh</a>
+					</li>
+				</ul>
+			</div>`
+
+			downloadButton.after(popoverTemplate)
+			btnCont.$on("click", ".btr-download", doNamedDownload)
+		} else {
+			downloadButton.href = assetUrl
+			downloadButton.setAttribute("format", "avatar_meshpart_accessory")
+			downloadButton.$on("click", doNamedDownload)
+		}
+	} else {
+		downloadButton.href = assetUrl
+		downloadButton.$on("click", doNamedDownload)
+	}
+
+	if (downloadButton.dataset.toggle) {
+		setTimeout(() => {
+			injectScript.call("setupPopovers")
+		}, 0)
+	}
+
+	return btnCont
+}

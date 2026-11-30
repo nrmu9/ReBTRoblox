@@ -1,7 +1,7 @@
 import { html } from "@/core/html"
 import { injectScript } from "@/core/messaging"
 import { SETTINGS } from "@/feat/settings"
-import { robloxExperiments } from "@/pages/common"
+import { robloxExperiments } from "@/feat/robloxExperiments"
 import { discoverExperimentHints, getExperimentPage } from "@/feat/experimentHints"
 import type { SettingsModalState } from "@/feat/settingsPanel/state"
 

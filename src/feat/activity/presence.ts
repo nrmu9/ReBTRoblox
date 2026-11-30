@@ -1,5 +1,6 @@
+import { storage } from "@/core/extensionStorage"
 import { isId, isRecord } from "@/core/pageInput"
-import { IS_BACKGROUND_PAGE, STORAGE } from "@/core/env"
+import { IS_BACKGROUND_PAGE } from "@/core/env"
 import { backgroundScript, contentScript } from "@/core/messaging"
 import {
 	announceChange,
@@ -144,7 +145,7 @@ if (IS_BACKGROUND_PAGE) {
 	// Moves history kept in extension storage, one key per user, into the database once.
 	queue = queue
 		.then(async () => {
-			const all: Record<string, any> = await new Promise((resolve) => STORAGE.get(null, resolve))
+			const all: Record<string, any> = await storage.getAll()
 			const keys = Object.keys(all).filter((key) => key.startsWith("presence:"))
 
 			if (!keys.length) {
@@ -161,7 +162,7 @@ if (IS_BACKGROUND_PAGE) {
 			}
 
 			await committed(tx)
-			await new Promise<void>((resolve) => STORAGE.remove([...keys, "presencePrunedAt"], resolve))
+			await storage.remove([...(keys as `presence:${number}`[]), "presencePrunedAt"])
 		})
 		.catch((err) => console.error("[btr] could not move presence history", err))
 
@@ -300,20 +301,13 @@ export const getPlayedTogether = async (userId: number): Promise<PlayedTogether>
 	(await backgroundScript.ask("getPlayedTogether", userId)) ?? {}
 
 export const onActivityChange = (userIds: number[], callback: () => void): (() => void) => {
-	const listener = (changes: Record<string, chrome.storage.StorageChange>, areaName: string) => {
-		const change = changes.activityChanged?.newValue as { users: number[] | null } | undefined
+	return storage.onChanged("activityChanged", (changes) => {
+		const change = changes.activityChanged?.newValue
 
-		if (
-			areaName === "local" &&
-			change &&
-			(!change.users || change.users.some((id) => userIds.includes(id)))
-		) {
+		if (change && (!change.users || change.users.some((id) => userIds.includes(id)))) {
 			callback()
 		}
-	}
-
-	chrome.storage.onChanged.addListener(listener)
-	return () => chrome.storage.onChanged.removeListener(listener)
+	})
 }
 
 export const onPresenceHistoryChange = (

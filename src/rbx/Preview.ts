@@ -6,12 +6,8 @@ import { SETTINGS } from "@/feat/settings"
 import { AssetCache } from "@/rbx/AssetCache"
 import { RobloxApi } from "@/rbx/RobloxApi"
 import { RBXScene } from "@/rbx/Scene"
-import {
-	AccessoryAssetTypeIds,
-	AnimationPreviewAssetTypeIds,
-	WearableAssetTypeIds,
-	loggedInUserPromise,
-} from "@/pages/common"
+import { AccessoryAssetTypeIds, AnimationPreviewAssetTypeIds, WearableAssetTypeIds } from "@/rbx/assetTypes"
+import { loggedInUserPromise } from "@/core/user"
 import { query } from "@/core/query"
 import { EventEmitter } from "@/rbx/EventEmitter"
 

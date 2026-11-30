@@ -1,5 +1,6 @@
+import { storage } from "@/core/extensionStorage"
 import type { Responder } from "@/core/messages"
-import { IS_BACKGROUND_PAGE, STORAGE } from "@/core/env"
+import { IS_BACKGROUND_PAGE } from "@/core/env"
 import { contentScript } from "@/core/messaging"
 import { SETTINGS } from "@/feat/settings"
 
@@ -176,7 +177,7 @@ export const getUsage = async (): Promise<ActivityUsage> => {
 
 /** Null means everyone's changed. */
 export const announceChange = (userIds: Iterable<number> | null): void => {
-	STORAGE.set({ activityChanged: { users: userIds && [...new Set(userIds)], at: Date.now() } })
+	void storage.set("activityChanged", { users: userIds && [...new Set(userIds)], at: Date.now() })
 }
 
 export const clearActivity = async (before?: number): Promise<void> => {
@@ -459,7 +460,7 @@ export const checkLevel = async (fresh = false): Promise<void> => {
 
 	if (level !== lastLevel) {
 		lastLevel = level
-		STORAGE.set({ activityLevel: { level, bytes, limitBytes } })
+		void storage.set("activityLevel", { level, bytes, limitBytes })
 	}
 }
 

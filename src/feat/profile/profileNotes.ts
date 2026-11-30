@@ -1,4 +1,4 @@
-import { STORAGE } from "@/core/env"
+import { storage, type StorageKey } from "@/core/extensionStorage"
 import { watch } from "@/core/watch"
 import { html } from "@/core/html"
 import { addProfileMenuItem } from "@/feat/profile/profileMenu"
@@ -8,15 +8,12 @@ import { chip, setChipLabel } from "@/ui/chip"
 import { dialog } from "@/ui/dialog"
 
 // Kept on this device only: not a setting, so it never syncs and never reaches the page.
-const NOTES_KEY = "profileNotes"
+const NOTES_KEY = "profileNotes" satisfies StorageKey
 
-const readBook = (): Promise<NoteBook> =>
-	new Promise((resolve) =>
-		STORAGE.get(NOTES_KEY, (data) => {
-			const book = data?.[NOTES_KEY]
-			resolve(book && typeof book === "object" && !Array.isArray(book) ? (book as NoteBook) : {})
-		}),
-	)
+const readBook = async (): Promise<NoteBook> => {
+	const book: unknown = (await storage.get(NOTES_KEY))[NOTES_KEY]
+	return book && typeof book === "object" && !Array.isArray(book) ? (book as NoteBook) : {}
+}
 
 export const getNote = async (userId: number): Promise<string> =>
 	normalizeNote((await readBook())[userId]?.text)
@@ -31,7 +28,7 @@ export const setNote = async (userId: number, text: string): Promise<void> => {
 		delete book[userId]
 	}
 
-	await new Promise<void>((resolve) => STORAGE.set({ [NOTES_KEY]: book }, () => resolve()))
+	await storage.set(NOTES_KEY, book)
 }
 
 const editNote = (userId: number, name: string, current: string) => {
@@ -137,17 +134,13 @@ export const initProfileNotes = async (userId: number, signal: AbortSignal): Pro
 	)
 
 	// Also follows edits made in other tabs.
-	const onChanged = (changes: Record<string, chrome.storage.StorageChange>, area: string) => {
-		if (area === "local" && changes[NOTES_KEY]) {
-			const book = changes[NOTES_KEY].newValue as NoteBook | undefined
-			note = normalizeNote(book?.[userId]?.text)
+	storage.onChanged(
+		NOTES_KEY,
+		(changes) => {
+			note = normalizeNote(changes[NOTES_KEY]?.newValue?.[userId]?.text)
 			pills.forEach(showPill)
-		}
-	}
-
-	chrome.storage.onChanged.addListener(onChanged)
-	signal.addEventListener("abort", () => {
-		chrome.storage.onChanged.removeListener(onChanged)
-		pills.forEach((pill) => pill.remove())
-	})
+		},
+		{ signal },
+	)
+	signal.addEventListener("abort", () => pills.forEach((pill) => pill.remove()))
 }

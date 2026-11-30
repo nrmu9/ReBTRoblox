@@ -1,5 +1,6 @@
-import { watch } from "@/core/watch"
-import { STORAGE } from "@/core/env"
+import { emit } from "@/core/btrEvents"
+import { storage } from "@/core/extensionStorage"
+import { defineFeature } from "@/core/features/define"
 import { trapScroll } from "@/core/dom"
 import { html } from "@/core/html"
 import { injectScript } from "@/core/messaging"
@@ -370,11 +371,6 @@ const compare = (a: string, b: string) => {
 const notesBetween = (from: string, to: string) =>
 	NOTES.filter((release) => compare(release.version, from) > 0 && compare(release.version, to) <= 0)
 
-interface Pending {
-	from: string
-	to: string
-}
-
 /** Several updates before a page is seen keep the oldest version, so the card covers all. */
 export const recordUpdate = (details: chrome.runtime.InstalledDetails): void => {
 	const to = chrome.runtime.getManifest().version
@@ -387,14 +383,13 @@ export const recordUpdate = (details: chrome.runtime.InstalledDetails): void => 
 		return
 	}
 
-	STORAGE.get("whatsNew", (data) => {
-		const pending = data.whatsNew as Pending | undefined
+	void storage.get("whatsNew").then(({ whatsNew: pending }) => {
 		const from =
 			pending && compare(pending.from, details.previousVersion!) < 0
 				? pending.from
 				: details.previousVersion!
 
-		STORAGE.set({ whatsNew: { from, to } })
+		return storage.set("whatsNew", { from, to })
 	})
 }
 
@@ -464,7 +459,7 @@ const showReleases = (releases: Release[], onDismiss?: () => void): void => {
 			if (page) {
 				const open = html`<button type="button" class="btr-whatsnew-open">Open in settings</button>`
 				open.$on("click", () => {
-					document.dispatchEvent(new CustomEvent("btr-open-settings", { detail: page }))
+					emit("btr-open-settings", page)
 				})
 				item.append(open)
 			}
@@ -497,34 +492,35 @@ export const showCurrentNotes = (): void => {
 	}
 }
 
-export const watchWhatsNew = (): void => {
-	const read = () =>
-		STORAGE.get("whatsNew", (data) => {
-			const pending = data.whatsNew as Pending | undefined
+/** The card or dialog about what changed since the last version seen. */
+export const whatsNewFeature = defineFeature({
+	id: "whatsNew",
+	pages: "www",
+	run({ watch, signal, onSettingChange }) {
+		const read = () =>
+			void storage.get("whatsNew").then(({ whatsNew: pending }) => {
+				if (!pending || !SETTINGS.get("general.whatsNew")) {
+					leave(card)
+					card = null
+					return
+				}
 
-			if (!pending || !SETTINGS.get("general.whatsNew")) {
-				leave(card)
-				card = null
-				return
-			}
+				showReleases(notesBetween(pending.from, pending.to), () => void storage.remove("whatsNew"))
+			})
 
-			showReleases(notesBetween(pending.from, pending.to), () => STORAGE.remove("whatsNew"))
-		})
+		// Dismissed on one tab, gone from the others.
+		storage.onChanged("whatsNew", read, { signal })
 
-	// Dismissed on one tab, gone from the others.
-	chrome.storage.onChanged.addListener((changes, areaName) => {
-		if (areaName === "local" && changes.whatsNew) {
-			read()
+		onSettingChange("general.whatsNew", read)
+		watch("body", read, { once: true })
+
+		// Dev builds: btrWhatsNew() or btrWhatsNew("4.3.0") in the page console. Nothing is stored.
+		if (__DEV__) {
+			injectScript.listen("devWhatsNew", (from: unknown) => {
+				showReleases(
+					typeof from === "string" ? notesBetween(from, NOTES[0].version) : NOTES.slice(0, 1),
+				)
+			})
 		}
-	})
-
-	SETTINGS.onChange("general.whatsNew", read)
-	watch("body", read, { once: true })
-
-	// Dev builds: btrWhatsNew() or btrWhatsNew("4.3.0") in the page console. Nothing is stored.
-	if (__DEV__) {
-		injectScript.listen("devWhatsNew", (from: unknown) => {
-			showReleases(typeof from === "string" ? notesBetween(from, NOTES[0].version) : NOTES.slice(0, 1))
-		})
-	}
-}
+	},
+})

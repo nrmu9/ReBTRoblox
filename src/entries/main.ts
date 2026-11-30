@@ -10,12 +10,14 @@ import {
 	currentPage,
 	getCurrentPage,
 	pageInit,
+	pageLoad,
 	pageReset,
 	resetPageSignal,
 	setCurrentPage,
 	updatePageCSS,
 } from "@/core/page"
 import { query } from "@/core/query"
+import { watchCreateSignedInUser, watchSignedInUser } from "@/core/user"
 import { observe, waitFor, watch } from "@/core/watch"
 
 import { SETTINGS } from "@/feat/settings"
@@ -31,9 +33,6 @@ import "@/feat/navigation"
 import "@/feat/contextMenu"
 import "@/feat/loadFeature"
 
-import "@/pages/common"
-import "@/pages/create"
-import { pageLoad } from "@/pages/common"
 import "@/pages/avatar"
 import "@/pages/catalog"
 import "@/pages/createDashboard"
@@ -99,25 +98,20 @@ SETTINGS.load(() => {
 
 		updatePageCSS()
 
+		const site = location.host === "create.roblox.com" ? "create" : "www"
+
+		// Site-wide features start before the first page's pageInit, as some of those use them.
 		if (!initialized.common) {
 			initialized.common = true
 
-			if (location.host === "create.roblox.com") {
-				try {
-					pageInit.create()
-				} catch (ex) {
-					console.error(ex)
-				}
+			if (site === "create") {
+				watchCreateSignedInUser()
 			} else {
-				try {
-					pageInit.www()
-				} catch (ex) {
-					console.error(ex)
-				}
+				watchSignedInUser()
 			}
-		}
 
-		const site = location.host === "create.roblox.com" ? "create" : "www"
+			features.load(site, null, [])
+		}
 
 		if (currentPage) {
 			const page = currentPage

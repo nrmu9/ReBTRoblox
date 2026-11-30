@@ -102,3 +102,12 @@ export const getJson = <T = any>(url: string): Promise<T | null> =>
 /** 1234567.5 becomes 1,234,567.5. */
 export const formatNumber = (num: number | string) =>
 	String(num).replace(/(\d\d*?)(?=(?:\d{3})+(?:\.|$))/gy, "$1,")
+
+/** A name as Roblox writes it in a page's address, such as /games/1/My-Game. */
+export const formatUrlName = (name: string, def = "Name") =>
+	encodeURIComponent(
+		name
+			.replace(/[']/g, "")
+			.replace(/\W+/g, "-")
+			.replace(/^-+|-+$/g, "") || def,
+	)

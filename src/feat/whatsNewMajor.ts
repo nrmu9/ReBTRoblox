@@ -1,4 +1,6 @@
+import { emit } from "@/core/btrEvents"
 import { trapScroll } from "@/core/dom"
+import type { SettingsPageName } from "@/feat/settingsPanel/pageNames"
 import { html } from "@/core/html"
 import { dialogFrame } from "@/ui/dialog"
 import { stateLayer } from "@/ui/stateLayer"
@@ -7,7 +9,7 @@ export interface Note {
 	title: string
 	text: string
 	/** The settings page it is found on, which the card can open. */
-	page?: string
+	page?: SettingsPageName
 	/** Where a major release groups it. */
 	section?: string
 }
@@ -34,8 +36,7 @@ const button = (label: string, emphasis: boolean) => {
 	return element
 }
 
-const openSettings = (page: string) =>
-	document.dispatchEvent(new CustomEvent("btr-open-settings", { detail: page }))
+const openSettings = (page: SettingsPageName) => emit("btr-open-settings", page)
 
 const card = (note: Note, close: () => void) => {
 	const element = html`<li class="btr-major-card radius-large bg-shift-100 flex flex-col gap-xsmall">

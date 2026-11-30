@@ -1,3 +1,4 @@
+import { defineFeature } from "@/core/features/define"
 import { watch } from "@/core/watch"
 import { users } from "@/api/cache"
 import { isKey } from "@/core/pageInput"
@@ -416,3 +417,16 @@ export const startChatSearch = (): void => {
 		attachSearch(shell, button)
 	})
 }
+
+export const chatSearchFeature = defineFeature({
+	id: "chatSearch",
+	settings: "general.chatSearch",
+	pages: "www",
+	live: false,
+	run({ settings }) {
+		if (!settings.get("general.hideChat")) {
+			injectScript.call("chatConversationIds")
+			startChatSearch()
+		}
+	},
+})

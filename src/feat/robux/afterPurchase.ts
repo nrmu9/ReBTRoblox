@@ -1,3 +1,5 @@
+import { defineFeature } from "@/core/features/define"
+import { loggedInUserPromise } from "@/core/user"
 import { watch } from "@/core/watch"
 import { html } from "@/core/html"
 import { RobuxToCash } from "@/feat/robuxToCash"
@@ -163,3 +165,18 @@ export const initRobuxAfterPurchase = (userId: number): void => {
 		}
 	})
 }
+
+// Roblox's purchase dialogs can open on any page.
+export const robuxAfterPurchaseFeature = defineFeature({
+	id: "robuxAfterPurchase",
+	settings: "catalog.robuxAfterPurchase",
+	pages: "www",
+	live: false,
+	async run() {
+		const userId = await loggedInUserPromise
+
+		if (userId > 0) {
+			initRobuxAfterPurchase(userId)
+		}
+	},
+})

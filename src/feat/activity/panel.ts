@@ -1,4 +1,6 @@
 import { games as gameDetails, thumbnails as thumbs } from "@/api/cache"
+import { emit } from "@/core/btrEvents"
+import { storage, type ActivityProgress } from "@/core/extensionStorage"
 import { BATCH, chunks } from "@/rbx/requests"
 import { getJson } from "@/core/util"
 import { userNames } from "@/feat/activity/users"
@@ -499,20 +501,12 @@ const renderTracked = async (panel: HTMLElement, kind: "game" | "group", shell: 
 	}
 }
 
-const PROGRESS_KEY = "activityForceProgress"
-
-interface Progress {
-	done: number
-	total: number
-	running: boolean
-}
-
 const setUpCheckAll = (button: HTMLButtonElement, onClose: (fn: () => void) => void) => {
 	button.hidden = false
 	button.textContent = "Check all"
 	button.title = "Check everyone and everything now"
 
-	const show = (progress: Progress | undefined) => {
+	const show = (progress: ActivityProgress | undefined) => {
 		if (progress?.running) {
 			button.disabled = true
 			button.textContent = `Checking ${progress.done + 1} of ${progress.total}`
@@ -522,16 +516,12 @@ const setUpCheckAll = (button: HTMLButtonElement, onClose: (fn: () => void) => v
 		}
 	}
 
-	chrome.storage.local.get(PROGRESS_KEY, (data) => show(data?.[PROGRESS_KEY] as Progress | undefined))
-
-	const onChanged = (changes: Record<string, chrome.storage.StorageChange>, area: string) => {
-		if (area === "local" && changes[PROGRESS_KEY]) {
-			show(changes[PROGRESS_KEY].newValue as Progress | undefined)
-		}
-	}
-
-	chrome.storage.onChanged.addListener(onChanged)
-	onClose(() => chrome.storage.onChanged.removeListener(onChanged))
+	void storage.get("activityForceProgress").then((data) => show(data.activityForceProgress))
+	onClose(
+		storage.onChanged("activityForceProgress", (changes) =>
+			show(changes.activityForceProgress?.newValue),
+		),
+	)
 
 	button.$on("click", async () => {
 		button.disabled = true
@@ -575,7 +565,7 @@ const addSettingsButton = (shell: Shell) => {
 	// Closed first, as the settings panel opens beneath anything already open.
 	button.$on("click", () => {
 		shell.root.$req<HTMLButtonElement>(".btr-activity-close").click()
-		document.dispatchEvent(new CustomEvent("btr-open-settings", { detail: "activity" }))
+		emit("btr-open-settings", "activity")
 	})
 
 	shell.root.$req(".btr-activity-close").before(button)

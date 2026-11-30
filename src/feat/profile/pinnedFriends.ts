@@ -1,3 +1,5 @@
+import { defineFeature } from "@/core/features/define"
+import { loggedInUserPromise } from "@/core/user"
 import { watch } from "@/core/watch"
 import { html } from "@/core/html"
 import { injectScript } from "@/core/messaging"
@@ -164,3 +166,13 @@ export const addPinMenuItem = async (me: number, userId: number, signal: AbortSi
 		signal,
 	)
 }
+
+export const pinnedFriendsListsFeature = defineFeature({
+	id: "pinnedFriendsLists",
+	settings: "profile.pinnedFriends",
+	pages: "www",
+	live: false,
+	async run() {
+		initPinnedFriends(await loggedInUserPromise)
+	},
+})

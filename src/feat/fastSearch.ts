@@ -1,9 +1,10 @@
+import { defineFeature } from "@/core/features/define"
 import { STATE_LAYER } from "@/ui/stateLayer"
 import { html } from "@/core/html"
 import { watch } from "@/core/watch"
 import { injectScript } from "@/core/messaging"
 import { formatNumber } from "@/core/util"
-import { loggedInUserPromise } from "@/pages/common"
+import { loggedInUserPromise } from "@/core/user"
 import { SETTINGS } from "@/feat/settings"
 import { shortCount, votePercent } from "@/feat/home/continueOrder"
 import { itemPrice, matchFriends, splitMatch, type Friend, type HistoryEntry } from "@/feat/quickSearch/match"
@@ -626,3 +627,11 @@ export const btrFastSearch = {
 		injectScript.call("fastsearch")
 	},
 }
+
+export const fastSearchFeature = defineFeature({
+	id: "fastSearch",
+	settings: "general.fastSearch",
+	pages: "www",
+	live: false,
+	run: () => btrFastSearch.init(),
+})

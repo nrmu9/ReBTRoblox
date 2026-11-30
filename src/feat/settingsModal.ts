@@ -1,3 +1,6 @@
+import { listen } from "@/core/btrEvents"
+import { defineFeature } from "@/core/features/define"
+import { loggedInUser } from "@/core/user"
 import { watch } from "@/core/watch"
 import { SETTINGS } from "@/feat/settings"
 import type { SettingsModalState } from "@/feat/settingsPanel/state"
@@ -25,10 +28,10 @@ export const SettingsModal = {
 		document.$on("click", ".btr-settings-toggle", () => this.toggle())
 
 		// Opens on a given page, for links elsewhere such as Home's hidden rows.
-		document.addEventListener("btr-open-settings", (ev: Event) => {
+		listen("btr-open-settings", (page) => {
 			void loadPanel().then((loaded) => {
 				loaded.toggle(true)
-				loaded.switchContent((ev as CustomEvent).detail || "general")
+				loaded.switchContent(page ?? "general")
 			})
 		})
 
@@ -114,3 +117,39 @@ export const watchSettingsMenu = (settingsLink: string, openActivity?: () => voi
 		}
 	})
 }
+
+export const settingsModalFeature = defineFeature({
+	id: "settingsModal",
+	pages: "www",
+	live: false,
+	run: () => SettingsModal.enable(),
+})
+
+export const createSettingsModalFeature = defineFeature({
+	id: "createSettingsModal",
+	pages: "create",
+	live: false,
+	run: () => SettingsModal.enable(),
+})
+
+/** BTR Settings, and Activity, in Roblox's settings menu. */
+export const settingsMenuFeature = defineFeature({
+	id: "settingsMenu",
+	pages: "www",
+	live: false,
+	run() {
+		watchSettingsMenu(`a[role=menuitem][href*="/my/account"]`, () => {
+			void import("@/feat/activity/panel").then(({ openActivityPanel }) =>
+				openActivityPanel(loggedInUser > 0 ? loggedInUser : null),
+			)
+		})
+	},
+})
+
+// Reachable even with the create features off.
+export const createSettingsMenuFeature = defineFeature({
+	id: "createSettingsMenu",
+	pages: "create",
+	live: false,
+	run: () => watchSettingsMenu(`a[role=menuitem][href^="/settings"]`),
+})

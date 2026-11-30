@@ -1,3 +1,4 @@
+import type { StorageKey } from "@/core/extensionStorage"
 import {
 	MIGRATIONS,
 	runMigrations,
@@ -7,10 +8,10 @@ import {
 } from "@/feat/settings/migrations"
 
 /** Only settings that differ from their default are written, keyed by path. */
-export const STORAGE_KEY = "btrSettings"
+export const STORAGE_KEY = "btrSettings" satisfies StorageKey
 
 /** Left in place as the only way back if a converted profile turns out wrong. */
-export const LEGACY_STORAGE_KEY = "settings"
+export const LEGACY_STORAGE_KEY = "settings" satisfies StorageKey
 
 export const STORAGE_FORMAT = 3
 

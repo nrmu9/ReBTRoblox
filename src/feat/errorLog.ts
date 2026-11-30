@@ -1,3 +1,4 @@
+import { storage } from "@/core/extensionStorage"
 import { IS_BACKGROUND_PAGE } from "@/core/env"
 import { backgroundScript, contentScript, injectScript } from "@/core/messaging"
 import { isKey, isText } from "@/core/pageInput"
@@ -22,21 +23,14 @@ export interface ErrorGroup extends ErrorEntry {
 	versions: string[]
 }
 
-const KEY = "errorLog"
 const LIMIT = 50
 
-// Through callbacks: Firefox's chrome namespace under MV2 returns no promises.
-const load = () =>
-	new Promise<ErrorEntry[]>((resolve) =>
-		chrome.storage.local.get(KEY, (data) => resolve(Array.isArray(data?.[KEY]) ? data[KEY] : [])),
-	)
+const load = async (): Promise<ErrorEntry[]> => {
+	const { errorLog } = await storage.get("errorLog")
+	return Array.isArray(errorLog) ? errorLog : []
+}
 
-const save = (log: ErrorEntry[] | null) =>
-	new Promise<void>((resolve) =>
-		log
-			? chrome.storage.local.set({ [KEY]: log }, () => resolve())
-			: chrome.storage.local.remove(KEY, () => resolve()),
-	)
+const save = (log: ErrorEntry[] | null) => (log ? storage.set("errorLog", log) : storage.remove("errorLog"))
 
 const clip = (text: string, max: number) => (text.length > max ? `${text.slice(0, max)}…` : text)
 

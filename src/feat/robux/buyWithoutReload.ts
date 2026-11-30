@@ -1,3 +1,5 @@
+import { defineFeature } from "@/core/features/define"
+import { loggedInUserPromise } from "@/core/user"
 import { html } from "@/core/html"
 import { injectScript } from "@/core/messaging"
 import { isId, isKey, isOneOf } from "@/core/pageInput"
@@ -124,3 +126,17 @@ export const initBuyWithoutReload = (userId: number): void => {
 		injectScript.call("purchaseApplied", token, matched)
 	})
 }
+
+export const buyWithoutReloadFeature = defineFeature({
+	id: "buyWithoutReload",
+	settings: "catalog.buyWithoutReload",
+	pages: "www",
+	live: false,
+	async run() {
+		const userId = await loggedInUserPromise
+
+		if (userId > 0) {
+			initBuyWithoutReload(userId)
+		}
+	},
+})

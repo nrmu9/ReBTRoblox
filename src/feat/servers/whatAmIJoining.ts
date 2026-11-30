@@ -1,5 +1,6 @@
 import { places, presence as presenceCache, thumbnails, users } from "@/api/cache"
-import { observe, waitFor, watch } from "@/core/watch"
+import { defineFeature } from "@/core/features/define"
+import { observe, waitFor } from "@/core/watch"
 import { html } from "@/core/html"
 import type { ServerDetails, ServerLocation } from "@/core/messages"
 import { delay } from "@/core/util"
@@ -448,12 +449,18 @@ const showJoining = (launch: Launch) => {
 	})
 }
 
-export const initWhatAmIJoining = () => {
-	watch("iframe#gamelaunch", (frame) => {
-		const launch = parseLaunch(frame.getAttribute("src") ?? "")
+/** A dialog saying which server a join is going to, from the launch frame Roblox opens. */
+export const whatAmIJoiningFeature = defineFeature({
+	id: "whatAmIJoining",
+	settings: "gamedetails.whatAmIJoining",
+	pages: "www",
+	run({ watch }) {
+		watch("iframe#gamelaunch", (frame) => {
+			const launch = parseLaunch(frame.getAttribute("src") ?? "")
 
-		if (launch) {
-			showJoining(launch)
-		}
-	})
-}
+			if (launch) {
+				showJoining(launch)
+			}
+		})
+	},
+})

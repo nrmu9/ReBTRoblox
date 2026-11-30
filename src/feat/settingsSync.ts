@@ -1,8 +1,9 @@
+import type { StorageKey } from "@/core/extensionStorage"
 import { SETTINGS } from "@/feat/settings"
 
 // Only the background writes, the newest save wins, and activity stays on this device.
 
-const LOCAL_KEY = "btrSettings"
+const LOCAL_KEY = "btrSettings" satisfies StorageKey
 const HEADER = "btrSync"
 const CHUNK = "btrSync:"
 // Each item may hold 8 KB with its key, and all of sync about 100 KB.
@@ -175,7 +176,7 @@ const push = async (joining = false) => {
 }
 
 // Until set, sync wins: a fresh install's newer save would put near defaults over it.
-const JOINED_KEY = "btrSyncJoined"
+const JOINED_KEY = "btrSyncJoined" satisfies StorageKey
 
 const hasJoined = () =>
 	call<Record<string, any>>((done) => chrome.storage.local.get(JOINED_KEY, done)).then(

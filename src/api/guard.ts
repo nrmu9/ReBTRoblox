@@ -1,7 +1,8 @@
+import type { StorageKey } from "@/core/extensionStorage"
 // The write guard: a test switch that stops every write to Roblox before it is sent, in every world.
 // Turn it on with chrome.storage.local `blockWrites: true`, or `globalThis.BTR_BLOCK_WRITES = true` in one world.
 
-export const BLOCK_WRITES_KEY = "blockWrites"
+export const BLOCK_WRITES_KEY = "blockWrites" satisfies StorageKey
 
 /** Set on <html> by the content script, so the page world sees the stored switch too. */
 const ATTRIBUTE = "data-btr-block-writes"

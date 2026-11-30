@@ -1,3 +1,5 @@
+import { defineFeature } from "@/core/features/define"
+import { loggedInUserPromise } from "@/core/user"
 import { watch } from "@/core/watch"
 import { SETTINGS } from "@/feat/settings"
 import { findUserId, hasRobloxPlus } from "@/feat/robux/transferData"
@@ -132,3 +134,18 @@ export const initSendRobuxSheet = (me: number): void => {
 	document.addEventListener("click", onPick, true)
 	document.addEventListener("keydown", onPick, true)
 }
+
+// Roblox's Send Robux list can open on any page.
+export const sendRobuxSheetFeature = defineFeature({
+	id: "sendRobuxSheet",
+	settings: "general.sendRobux",
+	pages: "www",
+	live: false,
+	async run() {
+		const userId = await loggedInUserPromise
+
+		if (userId > 0) {
+			initSendRobuxSheet(userId)
+		}
+	},
+})

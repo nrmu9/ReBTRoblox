@@ -1,3 +1,4 @@
+import { defineFeature } from "@/core/features/define"
 import { backgroundScript } from "@/core/messaging"
 import { btrLocalStorage } from "@/core/storage"
 import { SETTINGS } from "@/feat/settings"
@@ -59,26 +60,28 @@ const wasRedirected = () => {
 	return (navigation?.redirectCount ?? 0) > 0
 }
 
-export const watchGameErrorPage = async () => {
-	if (!SETTINGS.get("gamedetails.privateGames")) {
-		return
-	}
+/** Roblox error page for a game you can see privately: goes to our page for it instead. */
+export const privateGameRedirectFeature = defineFeature({
+	id: "privateGameRedirect",
+	settings: "gamedetails.privateGames",
+	pages: "www",
+	async run({ on, signal }) {
+		on(document, "click", noteGameClick, { capture: true })
+		on(document, "auxclick", noteGameClick, { capture: true })
 
-	document.addEventListener("click", noteGameClick, true)
-	document.addEventListener("auxclick", noteGameClick, true)
+		if (!isErrorPage()) {
+			return
+		}
 
-	if (!isErrorPage()) {
-		return
-	}
+		const clicked = lastClickedGame()
+		const placeId =
+			(clicked && wasRedirected() ? clicked : null) ??
+			(SETTINGS.get("gamedetails.privateGamesRobust")
+				? await backgroundScript.ask("privateGameRedirect")
+				: null)
 
-	const clicked = lastClickedGame()
-	const placeId =
-		(clicked && wasRedirected() ? clicked : null) ??
-		(SETTINGS.get("gamedetails.privateGamesRobust")
-			? await backgroundScript.ask("privateGameRedirect")
-			: null)
-
-	if (placeId) {
-		goToPrivateGame(placeId)
-	}
-}
+		if (placeId && !signal.aborted) {
+			goToPrivateGame(placeId)
+		}
+	},
+})

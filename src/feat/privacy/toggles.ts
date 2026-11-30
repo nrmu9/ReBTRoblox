@@ -1,3 +1,4 @@
+import { defineFeature } from "@/core/features/define"
 import { watch } from "@/core/watch"
 import { STATE_LAYER } from "@/ui/stateLayer"
 import { html } from "@/core/html"
@@ -10,7 +11,7 @@ import {
 	type PrivacyKey,
 	type PrivacyState,
 } from "@/feat/privacy/options"
-import { loggedInUserPromise } from "@/pages/common"
+import { loggedInUserPromise } from "@/core/user"
 
 const SETTING = "general.privacyToggles"
 
@@ -371,3 +372,10 @@ export const initPrivacyToggles = async (): Promise<void> => {
 
 	SETTINGS.onChange(SETTING, apply)
 }
+
+export const privacyTogglesFeature = defineFeature({
+	id: "privacyToggles",
+	pages: "www",
+	live: false,
+	run: initPrivacyToggles,
+})

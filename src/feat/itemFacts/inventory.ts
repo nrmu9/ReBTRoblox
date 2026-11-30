@@ -1,4 +1,4 @@
-import { STORAGE } from "@/core/env"
+import { storage } from "@/core/extensionStorage"
 import { delay, getJson } from "@/core/util"
 import {
 	INVENTORY_SORTS,
@@ -13,7 +13,7 @@ import {
 
 // Only the avatar inventory knows when items were added and worn; kept per user, later looks read only what is new.
 
-const STORAGE_KEY = (userId: number) => `avatarInventoryTimes.${userId}`
+const STORAGE_KEY = (userId: number) => `avatarInventoryTimes.${userId}` as const
 
 /** Within this, another visit uses what's stored without asking again. */
 const FRESH_FOR = 60e3
@@ -23,15 +23,10 @@ const PAGE_DELAY = 150
 const MAX_NEW_PAGES = 5
 const SAVE_EVERY_PAGES = 5
 
-const load = (userId: number): Promise<InventoryIndex> =>
-	new Promise((resolve) =>
-		STORAGE.get(STORAGE_KEY(userId), (data) =>
-			resolve(parseIndex(data?.[STORAGE_KEY(userId)]) ?? emptyIndex()),
-		),
-	)
+const load = async (userId: number): Promise<InventoryIndex> =>
+	parseIndex((await storage.get(STORAGE_KEY(userId)))[STORAGE_KEY(userId)]) ?? emptyIndex()
 
-const save = (userId: number, index: InventoryIndex): Promise<void> =>
-	new Promise((resolve) => STORAGE.set({ [STORAGE_KEY(userId)]: index }, () => resolve()))
+const save = (userId: number, index: InventoryIndex): Promise<void> => storage.set(STORAGE_KEY(userId), index)
 
 const fetchPage = (sort: InventorySort, cursor: string | null) =>
 	getJson<{ avatarInventoryItems?: unknown; nextPageToken?: unknown }>(

@@ -22,7 +22,7 @@ import {
 } from "@/rbx/Avatar/Surface"
 import { AssetType, BrickColor } from "@/rbx/Constants"
 import { api, isApiError } from "@/api"
-import { AccessoryAssetTypeIds } from "@/pages/common"
+import { AccessoryAssetTypeIds } from "@/rbx/assetTypes"
 import { EventEmitter } from "@/rbx/EventEmitter"
 import type { Mesh } from "@/rbx/Parser/MeshParser"
 import type { CFrameTuple, UVBox, Vector3Tuple } from "@/rbx/types"

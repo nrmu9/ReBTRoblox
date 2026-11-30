@@ -1,10 +1,10 @@
-import { STORAGE } from "@/core/env"
+import { storage, type StorageKey } from "@/core/extensionStorage"
 import { isOwn, isReadMethod, isRobloxHost, loadWriteGuard, noteBlocked, writesBlocked } from "@/api/guard"
 import { delay } from "@/core/delay"
 
 // A 429 holds all of our requests to that host, in every world; the page's own are untouched.
 
-export const RATE_LIMITS_KEY = "rateLimits"
+export const RATE_LIMITS_KEY = "rateLimits" satisfies StorageKey
 
 /** Hold-until epoch ms, by host. */
 export type RateLimits = Record<string, number>
@@ -83,7 +83,7 @@ const hold = (host: string, until: number) => {
 	}
 
 	setLimits(next)
-	STORAGE.set({ [RATE_LIMITS_KEY]: next })
+	void storage.set(RATE_LIMITS_KEY, next)
 }
 
 /** Dev only: a made-up host, so the notice shows while no real request waits. */
@@ -125,12 +125,10 @@ export const installRateLimit = (): void => {
 	}
 
 	void loadWriteGuard()
-	STORAGE.get(RATE_LIMITS_KEY, (data) => setLimits({ ...(data?.[RATE_LIMITS_KEY] ?? {}), ...limits }))
-	chrome.storage.onChanged.addListener((changes, area) => {
-		if (area === "local" && changes[RATE_LIMITS_KEY]) {
-			setLimits((changes[RATE_LIMITS_KEY].newValue as RateLimits | undefined) ?? {})
-		}
-	})
+	void storage
+		.get(RATE_LIMITS_KEY)
+		.then((data) => setLimits({ ...(data[RATE_LIMITS_KEY] ?? {}), ...limits }))
+	storage.onChanged(RATE_LIMITS_KEY, (changes) => setLimits(changes[RATE_LIMITS_KEY]?.newValue ?? {}))
 
 	globalThis.fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
 		const host = urlOf(input)?.hostname ?? ""

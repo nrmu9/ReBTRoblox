@@ -6,7 +6,8 @@ import { expectFound } from "@/core/health"
 import { backgroundScript, injectScript } from "@/core/messaging"
 import { SETTINGS } from "@/feat/settings"
 import { SHARED_DATA } from "@/feat/sharedData"
-import { loggedInUser, loggedInUserPromise } from "@/pages/common"
+import { loggedInUser, loggedInUserPromise } from "@/core/user"
+import { defineFeature } from "@/core/features/define"
 import { query } from "@/core/query"
 import { initNavOrder } from "@/feat/navOrder"
 import { isNewShell } from "@/core/hydration"
@@ -672,3 +673,18 @@ export const Navigation = {
 		}
 	},
 }
+
+// Registered on every site, as the settings panel lists the elements; create's never attach.
+export const navigationFeature = defineFeature({
+	id: "navigation",
+	pages: "www",
+	live: false,
+	run: () => Navigation.init(),
+})
+
+export const createNavigationFeature = defineFeature({
+	id: "createNavigation",
+	pages: "create",
+	live: false,
+	run: () => Navigation.init(),
+})

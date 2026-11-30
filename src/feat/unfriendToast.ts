@@ -1,12 +1,13 @@
 import { thumbnails } from "@/api/cache"
-import { watch } from "@/core/watch"
-import { STORAGE } from "@/core/env"
+import { storage } from "@/core/extensionStorage"
+import { defineFeature } from "@/core/features/define"
+import { loggedInUserPromise } from "@/core/user"
 import { html } from "@/core/html"
 import { SETTINGS } from "@/feat/settings"
 import { roundButton } from "@/ui/button"
 import { stateLayer } from "@/ui/stateLayer"
 import { toast as showToast } from "@/ui/toast"
-import { UNFRIEND_ALERTS_KEY, type UnfriendAlert, type UnfriendAlerts } from "@/feat/activity/unfriendAlert"
+import { UNFRIEND_ALERTS_KEY, type UnfriendAlert } from "@/feat/activity/unfriendAlert"
 import { openActivity } from "@/feat/activity/open"
 
 // Taken out of storage as shown, and only by a visible tab, so no other tab shows it again.
@@ -116,54 +117,60 @@ export const showUnfriendToast = (alerts: UnfriendAlert[], ownUserId: number): H
 	return toast
 }
 
-const takeAlerts = (ownUserId: number) =>
-	new Promise<UnfriendAlert[]>((resolve) => {
-		STORAGE.get(UNFRIEND_ALERTS_KEY, (data) => {
-			const all = (data[UNFRIEND_ALERTS_KEY] as UnfriendAlerts | undefined) ?? {}
-			const waiting = all[ownUserId]
+const takeAlerts = async (ownUserId: number): Promise<UnfriendAlert[]> => {
+	const all = (await storage.get(UNFRIEND_ALERTS_KEY))[UNFRIEND_ALERTS_KEY] ?? {}
+	const waiting = all[ownUserId]
 
-			if (!Array.isArray(waiting) || !waiting.length) {
-				resolve([])
+	if (!Array.isArray(waiting) || !waiting.length) {
+		return []
+	}
+
+	delete all[ownUserId]
+	await storage.set(UNFRIEND_ALERTS_KEY, all)
+	return waiting
+}
+
+/** A notice on the next page you open about friends who unfriended you. */
+export const unfriendAlertsFeature = defineFeature({
+	id: "unfriendAlerts",
+	pages: "www",
+	run({ watch, on, signal }) {
+		let checking = false
+
+		const check = async () => {
+			if (
+				checking ||
+				document.hidden ||
+				!SETTINGS.get("profile.friendLog") ||
+				!SETTINGS.get("profile.unfriendAlert")
+			) {
 				return
 			}
 
-			delete all[ownUserId]
-			STORAGE.set({ [UNFRIEND_ALERTS_KEY]: all }, () => resolve(waiting))
-		})
-	})
+			checking = true
 
-export const watchUnfriendAlerts = (ownUserId: Promise<number>): void => {
-	let checking = false
+			try {
+				const userId = await loggedInUserPromise
 
-	const check = async () => {
-		if (
-			checking ||
-			document.hidden ||
-			!SETTINGS.get("profile.friendLog") ||
-			!SETTINGS.get("profile.unfriendAlert")
-		) {
-			return
-		}
-
-		checking = true
-
-		try {
-			const userId = await ownUserId
-
-			if (userId > 0) {
-				showUnfriendToast(await takeAlerts(userId), userId)
+				if (userId > 0) {
+					showUnfriendToast(await takeAlerts(userId), userId)
+				}
+			} finally {
+				checking = false
 			}
-		} finally {
-			checking = false
 		}
-	}
 
-	chrome.storage.onChanged.addListener((changes, areaName) => {
-		if (areaName === "local" && changes[UNFRIEND_ALERTS_KEY]?.newValue) {
-			void check()
-		}
-	})
+		storage.onChanged(
+			UNFRIEND_ALERTS_KEY,
+			(changes) => {
+				if (changes[UNFRIEND_ALERTS_KEY]?.newValue) {
+					void check()
+				}
+			},
+			{ signal },
+		)
 
-	document.addEventListener("visibilitychange", () => void check())
-	watch("body", () => void check(), { once: true })
-}
+		on(document, "visibilitychange", () => void check())
+		watch("body", () => void check(), { once: true })
+	},
+})

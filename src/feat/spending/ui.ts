@@ -1,3 +1,4 @@
+import { storage } from "@/core/extensionStorage"
 import { html } from "@/core/html"
 import { formatNumber } from "@/core/util"
 import { SCAN_STATUS_KEY, type ScanStatus } from "@/feat/spending/data"
@@ -69,10 +70,10 @@ export const onScanChange = (
 	let timer: ReturnType<typeof setTimeout> | undefined
 	let latest: ScanStatus | null = null
 
-	const listener = (changes: Record<string, chrome.storage.StorageChange>, area: string) => {
-		const status = changes[SCAN_STATUS_KEY]?.newValue as ScanStatus | undefined
+	const stop = storage.onChanged(SCAN_STATUS_KEY, (changes) => {
+		const status = changes[SCAN_STATUS_KEY]?.newValue
 
-		if (area !== "local" || status?.userId !== userId) {
+		if (status?.userId !== userId) {
 			return
 		}
 
@@ -81,14 +82,13 @@ export const onScanChange = (
 			timer = undefined
 			onChange(latest!)
 		}, RELOAD_GAP)
-	}
+	})
 
-	chrome.storage.onChanged.addListener(listener)
 	signal.addEventListener(
 		"abort",
 		() => {
 			clearTimeout(timer)
-			chrome.storage.onChanged.removeListener(listener)
+			stop()
 		},
 		{ once: true },
 	)

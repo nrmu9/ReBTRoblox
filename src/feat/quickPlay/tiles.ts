@@ -1,3 +1,5 @@
+import { defineFeature } from "@/core/features/define"
+import { loggedInUserPromise } from "@/core/user"
 import { html } from "@/core/html"
 import { injectScript } from "@/core/messaging"
 import { isId } from "@/core/pageInput"
@@ -293,3 +295,11 @@ export const initQuickPlay = (myIdPromise: Promise<number>): void => {
 		}
 	})
 }
+
+export const quickPlayFeature = defineFeature({
+	id: "quickPlay",
+	settings: "general.quickPlay",
+	pages: "www",
+	live: false,
+	run: () => initQuickPlay(loggedInUserPromise),
+})

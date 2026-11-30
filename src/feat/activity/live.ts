@@ -1,5 +1,5 @@
+import { storage } from "@/core/extensionStorage"
 import { api, orNull } from "@/api"
-import { STORAGE } from "@/core/env"
 import { contentScript } from "@/core/messaging"
 import {
 	compareFriendList,
@@ -17,7 +17,7 @@ const ENDPOINT = "wss://realtime-signalr.roblox.com/userhub"
 const USE_SOCKET = !__MV3__
 
 // Pushes that only signal a change; Roblox's site reads neither, so any message counts.
-const SIGNALS: Record<string, string> = {
+const SIGNALS: Record<string, "assetOwnershipChangedAt" | "voiceChangedAt"> = {
 	AvatarAssetOwnershipNotifications: "assetOwnershipChangedAt",
 	VoiceNotifications: "voiceChangedAt",
 }
@@ -110,7 +110,7 @@ const onMessage = (message: any) => {
 				void onPresenceChanged(Array.isArray(notifications) ? notifications : [notifications])
 			} catch {}
 		} else if (SIGNALS[namespace]) {
-			STORAGE.set({ [SIGNALS[namespace]]: Date.now() })
+			void storage.set(SIGNALS[namespace], Date.now())
 		} else if (
 			namespace === "FriendshipNotifications" &&
 			ownUserId &&

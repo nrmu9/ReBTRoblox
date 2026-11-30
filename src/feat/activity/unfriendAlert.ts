@@ -1,10 +1,10 @@
+import { storage, type StorageKey } from "@/core/extensionStorage"
 import { api, orNull } from "@/api"
-import { STORAGE } from "@/core/env"
 import { SETTINGS } from "@/feat/settings"
 
 // The background half; the next Roblox page shows these once (src/feat/unfriendToast.ts).
 
-export const UNFRIEND_ALERTS_KEY = "unfriendAlerts"
+export const UNFRIEND_ALERTS_KEY = "unfriendAlerts" satisfies StorageKey
 
 export interface UnfriendAlert {
 	userId: number
@@ -27,18 +27,15 @@ export const endedByThem = (field: string | null | undefined): boolean =>
 
 const signedInId = async () => (await orNull(api.users.authenticated()))?.id
 
-const addWaiting = (userId: number, alerts: UnfriendAlert[]) =>
-	new Promise<void>((resolve) => {
-		STORAGE.get(UNFRIEND_ALERTS_KEY, (data) => {
-			const all = (data[UNFRIEND_ALERTS_KEY] as UnfriendAlerts | undefined) ?? {}
-			const waiting = (all[userId] ?? []).filter(
-				(alert) => !alerts.some((added) => added.userId === alert.userId),
-			)
+const addWaiting = async (userId: number, alerts: UnfriendAlert[]) => {
+	const all = (await storage.get(UNFRIEND_ALERTS_KEY))[UNFRIEND_ALERTS_KEY] ?? {}
+	const waiting = (all[userId] ?? []).filter(
+		(alert) => !alerts.some((added) => added.userId === alert.userId),
+	)
 
-			all[userId] = [...waiting, ...alerts].slice(-MOST_WAITING)
-			STORAGE.set({ [UNFRIEND_ALERTS_KEY]: all }, () => resolve())
-		})
-	})
+	all[userId] = [...waiting, ...alerts].slice(-MOST_WAITING)
+	await storage.set(UNFRIEND_ALERTS_KEY, all)
+}
 
 export const queueUnfriendAlerts = async (
 	userId: number,

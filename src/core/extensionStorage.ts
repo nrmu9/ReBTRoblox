@@ -1,0 +1,149 @@
+import type { StoredPayload } from "@/feat/settings/store"
+import type { ErrorEntry } from "@/feat/errorLog"
+import type { RateLimits } from "@/core/rateLimit"
+import type { BlogPost } from "@/core/messages"
+import type { UnfriendAlerts } from "@/feat/activity/unfriendAlert"
+import type { PresenceSegment } from "@/feat/activity/presence"
+import type { InventoryIndex } from "@/feat/itemFacts/parse"
+import type { NoteBook } from "@/feat/profile/noteBook"
+import type { ScanStatus } from "@/feat/spending/data"
+
+export interface ActivityLevel {
+	level: number
+	bytes: number
+	limitBytes: number
+}
+
+export interface ActivityProgress {
+	done: number
+	total: number
+	running: boolean
+	/** When a finished check ended, so the same totals still count as a change. */
+	at?: number
+}
+
+/** Every chrome.storage.local key the extension uses, with the shape it stores. */
+export interface StorageValues {
+	/** Settings that differ from their default (src/feat/settings/store.ts). */
+	btrSettings: StoredPayload
+	/** The settings format before btrSettings, kept as the way back. */
+	settings: unknown
+	/** This device has taken part in browser sync. */
+	btrSyncJoined: boolean
+	errorLog: ErrorEntry[]
+	/** The write guard's test switch (src/api/guard.ts). */
+	blockWrites: boolean
+	rateLimits: RateLimits
+	/** Waiting What's New card: the versions it covers. */
+	whatsNew: { from: string; to: string }
+	profileNotes: NoteBook
+	unfriendAlerts: UnfriendAlerts
+	spendingScan: ScanStatus
+	activityChanged: { users: number[] | null; at: number }
+	activityLevel: ActivityLevel
+	activityLevelDismissed: number
+	activityForceProgress: ActivityProgress
+	/** Roblox said live that something changed, at this time. */
+	assetOwnershipChangedAt: number
+	voiceChangedAt: number
+	cachedBlogFeedV3: BlogPost[]
+	blogFeedFetchedAt: number
+	/** Only ever removed: an older cache. */
+	cachedBlogFeedV2: unknown
+	/** Only ever removed: presence history moved to the database. */
+	presencePrunedAt: number
+	[key: `presence:${number}`]: PresenceSegment[]
+	[key: `avatarInventoryTimes.${number}`]: InventoryIndex
+}
+
+export type StorageKey = keyof StorageValues
+
+/** What a read finds: any key can be missing. */
+export type StoredItems<K extends StorageKey> = { [P in K]?: StorageValues[P] }
+
+export interface StorageChange<V> {
+	oldValue?: V
+	newValue?: V
+}
+
+export type StorageChanges<K extends StorageKey> = { [P in K]?: StorageChange<StorageValues[P]> }
+
+const area = () => chrome.storage.local
+
+// Through callbacks: Firefox's chrome namespace under MV2 returns no promises.
+const warnIfFailed = (what: string) => {
+	const error = chrome.runtime.lastError
+
+	if (error) {
+		console.warn(`[btr] storage ${what} failed`, error.message)
+	}
+}
+
+const done = (what: string, resolve: () => void) => () => {
+	warnIfFailed(what)
+	resolve()
+}
+
+/** Typed chrome.storage.local. A failed read finds nothing and a failed write is only warned about. */
+export const storage = {
+	get<K extends StorageKey>(keys: K | readonly K[]): Promise<StoredItems<K>> {
+		return new Promise((resolve) =>
+			area().get(keys as string | string[], (data) => {
+				warnIfFailed("read")
+				resolve((data ?? {}) as StoredItems<K>)
+			}),
+		)
+	},
+
+	/** Everything stored, for code that walks keys of its own prefix. */
+	getAll(): Promise<Record<string, unknown>> {
+		return new Promise((resolve) =>
+			area().get(null, (data) => {
+				warnIfFailed("read")
+				resolve(data ?? {})
+			}),
+		)
+	},
+
+	set<K extends StorageKey>(key: K, value: StorageValues[K]): Promise<void> {
+		return new Promise((resolve) => area().set({ [key]: value }, done("write", resolve)))
+	},
+
+	/** Several keys in one write, so other tabs see them change together. */
+	setMany(items: Partial<StorageValues>): Promise<void> {
+		return new Promise((resolve) => area().set(items, done("write", resolve)))
+	},
+
+	remove(keys: StorageKey | readonly StorageKey[]): Promise<void> {
+		return new Promise((resolve) => area().remove(keys as string | string[], done("remove", resolve)))
+	},
+
+	/** Calls fn when any of keys changes, in this or another tab, until the signal aborts. */
+	onChanged<K extends StorageKey>(
+		keys: K | readonly K[],
+		fn: (changes: StorageChanges<K>) => void,
+		{ signal }: { signal?: AbortSignal | undefined } = {},
+	): () => void {
+		const list: readonly string[] = typeof keys === "string" ? [keys] : keys
+
+		const listener = (changes: Record<string, chrome.storage.StorageChange>, areaName: string) => {
+			if (areaName === "local" && list.some((key) => key in changes)) {
+				fn(changes as StorageChanges<K>)
+			}
+		}
+
+		if (signal?.aborted) {
+			return () => {}
+		}
+
+		chrome.storage.onChanged.addListener(listener)
+
+		const stop = () => {
+			chrome.storage.onChanged.removeListener(listener)
+			signal?.removeEventListener("abort", stop)
+		}
+
+		signal?.addEventListener("abort", stop, { once: true })
+		return stop
+	},
+}
