@@ -1,6 +1,7 @@
 import { html } from "@/core/html"
 import type { Layout } from "@/feat/profile/layout/types"
 import { redirectEvents } from "@/core/elements"
+import { find, req } from "@/core/query"
 
 /** Each part once, when Roblox draws it. */
 const onPart = <E extends HTMLElement>(
@@ -29,7 +30,7 @@ const showHeaderStatus = ({ ctx }: Layout, header: HTMLElement) =>
 		let lastStatus: Element | null = null
 
 		const update = () => {
-			const status = cont.$find<HTMLAnchorElement>(".avatar-status")
+			const status = find<HTMLAnchorElement>(cont, ".avatar-status")
 
 			if (status !== lastStatus) {
 				lastStatus = status
@@ -44,7 +45,7 @@ const showHeaderStatus = ({ ctx }: Layout, header: HTMLElement) =>
 			}
 
 			const placeId = status?.href?.match(/PlaceId=(\d+)/)?.[1]
-			const game = status?.$find<HTMLElement>(".game")
+			const game = status && find<HTMLElement>(status, ".game")
 
 			if (game && placeId) {
 				statusDiv.replaceChildren(
@@ -65,7 +66,7 @@ const showHeaderStatus = ({ ctx }: Layout, header: HTMLElement) =>
 const addWearingToggle = (layout: Layout, wearing: HTMLElement) => {
 	const { ctx, root, platform } = layout
 	const toggleItems = html`<span class="btr-toggle-items btn-control btn-control-sm">Show Items</span>`
-	const avatar = root.$find(".profile-avatar-left") ?? platform.$req(".profile-avatar-left")
+	const avatar = find(root, ".profile-avatar-left") ?? req(platform, ".profile-avatar-left")
 	avatar.parentElement!.append(toggleItems)
 
 	wearing.classList.add("btr-currently-wearing", "stroke-muted", "stroke-standard", "shadow-transient-high")
@@ -105,7 +106,7 @@ export const moveRobloxParts = (layout: Layout): void => {
 	onPart(layout, ".btr-wrapper-Friends", (friends) => {
 		const container = friends.parentElement!
 
-		root.$find(".placeholder-friends")?.replaceWith(friends)
+		find(root, ".placeholder-friends")?.replaceWith(friends)
 		// A friend tile's hover card is React's pointer enter, which only sees bubbling events.
 		redirectEvents(friends, container, true)
 	})
@@ -114,7 +115,7 @@ export const moveRobloxParts = (layout: Layout): void => {
 		onPart(layout, ".btr-wrapper-Avatar", (avatar) => {
 			const container = avatar.parentElement!
 
-			root.$find(".placeholder-avatar")?.replaceWith(avatar)
+			find(root, ".placeholder-avatar")?.replaceWith(avatar)
 			// Its 3D button is a react onClick, so the events have to bubble.
 			redirectEvents(avatar, container, true)
 		})
@@ -126,14 +127,14 @@ export const moveRobloxParts = (layout: Layout): void => {
 	onPart(layout, ".btr-wrapper-Store", (store) => {
 		const container = store.parentElement!
 
-		root.$find(".placeholder-store")?.replaceWith(store)
+		find(root, ".placeholder-store")?.replaceWith(store)
 		redirectEvents(store, container)
 	})
 
 	onPart(layout, ".btr-wrapper-Collections", (collections) => {
 		const container = collections.parentElement!
 
-		root.$find(".placeholder-collections")?.replaceWith(collections)
+		find(root, ".placeholder-collections")?.replaceWith(collections)
 		redirectEvents(collections, container)
 	})
 }

@@ -5,15 +5,8 @@ import { watch } from "@/core/watch"
 import { html } from "@/core/html"
 import { openBulkDialog, type BulkItem } from "@/feat/bulk/dialog"
 import { sendWrite, type WriteAnswer } from "@/feat/bulk/run"
-import {
-	alertButton,
-	checkMark,
-	chip,
-	countText,
-	setChecked,
-	setChipPressed,
-	setLabel,
-} from "@/feat/bulk/select"
+import { alertButton, checkMark, chip, countText, setChecked, setLabel } from "@/feat/bulk/select"
+import { setChipPressed } from "@/ui/chip"
 import {
 	isBadgeType,
 	isOwnInventory,
@@ -22,6 +15,8 @@ import {
 	REMOVABLE_TYPES,
 	type Removable,
 } from "@/feat/inventory/removable"
+import { on } from "@/core/events"
+import { req } from "@/core/query"
 
 // Roblox states no limit for deleting; this keeps a long list from looking like a burst.
 const REMOVE_GAP = 600
@@ -83,7 +78,7 @@ export const initInventoryTools = (): void => {
 
 	const refresh = () => {
 		const [one, many] = nouns()
-		bar.$req(".btr-bulk-count").textContent = `${countText(selected.size, one, many)} selected`
+		req(bar, ".btr-bulk-count").textContent = `${countText(selected.size, one, many)} selected`
 		setLabel(remove, selected.size ? `Remove ${selected.size.toLocaleString()}` : "Remove")
 		remove.disabled = !selected.size
 		let pickable = false
@@ -103,8 +98,8 @@ export const initInventoryTools = (): void => {
 		toggle.hidden = !REMOVABLE_TYPES.has(assetType) || (!selecting && !pickable)
 	}
 
-	const setSelecting = (on: boolean) => {
-		selecting = on && REMOVABLE_TYPES.has(assetType)
+	const setSelecting = (active: boolean) => {
+		selecting = active && REMOVABLE_TYPES.has(assetType)
 		setChipPressed(toggle, selecting)
 		setLabel(toggle, selecting ? "Done" : "Select")
 		bar.hidden = !selecting
@@ -118,14 +113,14 @@ export const initInventoryTools = (): void => {
 		refresh()
 	}
 
-	const pick = (card: HTMLElement, on: boolean) => {
+	const pick = (card: HTMLElement, active: boolean) => {
 		const target = targetOf(card)
 
 		if (!target || removed.has(keyOf(target))) {
 			return
 		}
 
-		if (on) {
+		if (active) {
 			selected.set(target.id, {
 				id: target.id,
 				name: card.querySelector(".item-card-name")?.textContent?.trim() || `Item ${target.id}`,
@@ -145,16 +140,16 @@ export const initInventoryTools = (): void => {
 			return
 		}
 
-		const on = !selected.has(target.id)
+		const active = !selected.has(target.id)
 
 		if (range && lastIndex >= 0 && lastIndex < list.length) {
 			const [from, to] = index < lastIndex ? [index, lastIndex] : [lastIndex, index]
 
 			for (const other of list.slice(from, to + 1)) {
-				pick(other, on)
+				pick(other, active)
 			}
 		} else {
-			pick(card, on)
+			pick(card, active)
 		}
 
 		lastIndex = index
@@ -162,7 +157,7 @@ export const initInventoryTools = (): void => {
 	}
 
 	const pageButton = chip("This page")
-	pageButton.$on("click", () => {
+	on(pageButton, "click", () => {
 		for (const card of cards()) {
 			pick(card, true)
 		}
@@ -171,12 +166,12 @@ export const initInventoryTools = (): void => {
 	})
 
 	const noneButton = chip("None")
-	noneButton.$on("click", () => {
+	on(noneButton, "click", () => {
 		selected.clear()
 		refresh()
 	})
 
-	bar.$req(".btr-bulk-picks").append(pageButton, noneButton)
+	req(bar, ".btr-bulk-picks").append(pageButton, noneButton)
 
 	const confirm = () => {
 		const kind = isBadgeType(assetType) ? "badge" : "asset"
@@ -205,13 +200,13 @@ export const initInventoryTools = (): void => {
 		})
 	}
 
-	remove.$on("click", () => {
+	on(remove, "click", () => {
 		if (selected.size) {
 			confirm()
 		}
 	})
 
-	toggle.$on("click", () => setSelecting(!selecting))
+	on(toggle, "click", () => setSelecting(!selecting))
 
 	const sync = () => {
 		const type = currentType()

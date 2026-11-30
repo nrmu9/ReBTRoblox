@@ -4,6 +4,8 @@ import { loggedInUser } from "@/core/user"
 import { watch } from "@/core/watch"
 import { SETTINGS } from "@/feat/settings"
 import type { SettingsModalState } from "@/feat/settingsPanel/state"
+import { find } from "@/core/query"
+import { on } from "@/core/events"
 
 // The panel is a lot of code, so it is loaded once opened rather than on every page.
 
@@ -25,7 +27,7 @@ export const SettingsModal = {
 
 	enable() {
 		this.enabled = true
-		document.$on("click", ".btr-settings-toggle", () => this.toggle())
+		on(document, "click", ".btr-settings-toggle", () => this.toggle())
 
 		// Opens on a given page, for links elsewhere such as Home's hidden rows.
 		listen("btr-open-settings", (page) => {
@@ -76,9 +78,9 @@ export const SettingsModal = {
 /** Found by the link, not its translated label: react renders the menu on demand. */
 export const watchSettingsMenu = (settingsLink: string, openActivity?: () => void): void => {
 	watch<HTMLElement>(`.foundation-web-menu:has(${settingsLink})`, (menu) => {
-		const link = menu.$find(settingsLink)
+		const link = find(menu, settingsLink)
 
-		if (!link || menu.$find(".btr-settings-toggle")) {
+		if (!link || find(menu, ".btr-settings-toggle")) {
 			return
 		}
 
@@ -94,7 +96,7 @@ export const watchSettingsMenu = (settingsLink: string, openActivity?: () => voi
 			item.classList.add(className)
 
 			const title =
-				item.$find(".foundation-web-menu-item-title") ??
+				find(item, ".foundation-web-menu-item-title") ??
 				[...item.querySelectorAll("span, div")].findLast(
 					(node) => !node.children.length && node.textContent?.trim(),
 				)
@@ -103,7 +105,7 @@ export const watchSettingsMenu = (settingsLink: string, openActivity?: () => voi
 				title.textContent = text
 			}
 
-			item.$on("click", closeMenu)
+			on(item, "click", closeMenu)
 			return item
 		}
 
@@ -112,7 +114,7 @@ export const watchSettingsMenu = (settingsLink: string, openActivity?: () => voi
 
 		if (openActivity && SETTINGS.get("navigation.activityMenu")) {
 			const activity = copyOfLink("Activity", "btr-activity-menu-item")
-			activity.$on("click", openActivity)
+			on(activity, "click", openActivity)
 			item.after(activity)
 		}
 	})

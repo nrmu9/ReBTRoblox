@@ -15,6 +15,8 @@ import {
 	scanningText,
 	type Dialog,
 } from "@/feat/spending/ui"
+import { on } from "@/core/events"
+import { req, find } from "@/core/query"
 
 const PRICES_KEY = "spendingPrices"
 const PRICES_FOR = 24 * 60 * 60e3
@@ -42,7 +44,7 @@ export const row = (label: string, detail: string, amount: Node | string) => {
 		<span class="btr-spend-row-detail text-body-small content-muted">${detail}</span>
 		<span class="btr-spend-row-amount text-body-medium"></span>
 	</li>`
-	item.$req(".btr-spend-row-amount").append(amount)
+	req(item, ".btr-spend-row-amount").append(amount)
 	return item
 }
 
@@ -52,7 +54,7 @@ export const section = (title: string, rows: HTMLElement[], empty: string) => {
 		<ul class="btr-spend-rows"></ul>
 	</section>`
 
-	const list = part.$req(".btr-spend-rows")
+	const list = req(part, ".btr-spend-rows")
 
 	if (rows.length) {
 		list.append(...rows)
@@ -71,7 +73,7 @@ export const stat = (label: string, value: Node | string, note: string) => {
 		<span class="btr-spend-stat-value text-heading-small"></span>
 		<span class="text-caption-small content-muted">${note}</span>
 	</div>`
-	card.$req(".btr-spend-stat-value").append(value)
+	req(card, ".btr-spend-stat-value").append(value)
 	return card
 }
 
@@ -169,14 +171,14 @@ export const initTotalSpent = (userId: number, signal: AbortSignal): void => {
 	watch(
 		"#transactions-web-app .dropdown-container.container-header",
 		(filters) => {
-			if (filters.$find(".btr-total-spent")) {
+			if (find(filters, ".btr-total-spent")) {
 				return
 			}
 
 			const button = html`<button type="button" class="btn-secondary-md btr-total-spent">
 				Total Spent
 			</button>`
-			button.$on("click", () => openTotalSpent(userId))
+			on(button, "click", () => openTotalSpent(userId))
 			filters.append(button)
 		},
 		{ signal },

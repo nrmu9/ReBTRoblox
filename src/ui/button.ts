@@ -1,6 +1,7 @@
 import { html } from "@/core/html"
 import { stateLayer } from "@/ui/stateLayer"
 import { iconClass, type BtrClass, type Icon, type IconSize } from "@/ui/types"
+import { on } from "@/core/events"
 
 /** Roblox Foundation's button looks; alertText is a standard button with red text, for removals. */
 export type ButtonVariant = "emphasis" | "standard" | "alert" | "alertText"
@@ -75,7 +76,7 @@ export const button = (options: ButtonOptions): HTMLButtonElement => {
 	}
 
 	if (options.onClick) {
-		element.$on("click", options.onClick)
+		on(element, "click", options.onClick)
 	}
 
 	return element
@@ -124,7 +125,7 @@ export const iconButton = (options: IconButtonOptions): HTMLButtonElement => {
 	}
 
 	if (options.onClick) {
-		element.$on("click", options.onClick)
+		on(element, "click", options.onClick)
 	}
 
 	return element
@@ -158,7 +159,7 @@ export const roundButton = (options: RoundButtonOptions): HTMLButtonElement => {
 	}
 
 	if (options.onClick) {
-		element.$on("click", options.onClick)
+		on(element, "click", options.onClick)
 	}
 
 	return element

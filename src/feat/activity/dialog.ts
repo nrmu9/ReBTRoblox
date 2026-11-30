@@ -6,6 +6,8 @@ import { openShell } from "@/feat/activity/shell"
 import { blocksByDay, joinSightings, loadTogether, render } from "@/feat/activity/timeline"
 import { renderChanges, renderFriends } from "@/feat/activity/logs"
 import { renderStats } from "@/feat/activity/stats"
+import { on } from "@/core/events"
+import { req } from "@/core/query"
 
 const isWatched = (userId: number): boolean => onList("watched", userId)
 
@@ -57,8 +59,8 @@ export const openActivity = async (
 	const { panels, tabs, action } = shell
 
 	// Until the history is in, only Activity shows.
-	const friendsTab = tabs.$req('[data-tab="friends"]')
-	const changesTab = tabs.$req('[data-tab="changes"]')
+	const friendsTab = req(tabs, '[data-tab="friends"]')
+	const changesTab = req(tabs, '[data-tab="changes"]')
 	friendsTab.hidden = changesTab.hidden = true
 	shell.selectTab("activity")
 
@@ -95,7 +97,7 @@ export const openActivity = async (
 		}
 
 		action.hidden = false
-		action.$on("click", () => setOnList("watched", userId, !isWatched(userId)))
+		on(action, "click", () => setOnList("watched", userId, !isWatched(userId)))
 		shell.onClose(
 			SETTINGS.onChange("profile.watchedUsers", () => {
 				updateWatch()

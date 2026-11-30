@@ -4,6 +4,9 @@ import type { Layout } from "@/feat/profile/layout/types"
 import { createPager } from "@/ui/legacyPager"
 import { AssetType } from "@/rbx/Constants"
 import { RobloxApi } from "@/rbx/RobloxApi"
+import { thumbnails, type ThumbRequest } from "@/api/cache"
+import { on } from "@/core/events"
+import { req, find, findAll } from "@/core/query"
 
 const PAGE_SIZE = 6
 const FETCH_SIZE = 100
@@ -127,8 +130,8 @@ const favoriteCard = (item: any) =>
 
 /** Their favorites, Places first, with a menu for the other categories. */
 export const initFavorites = ({ root, userId }: Layout): void => {
-	const favorites = root.$req(".btr-profile-favorites")
-	const hlist = favorites.$req(".hlist")
+	const favorites = req(root, ".btr-profile-favorites")
+	const hlist = req(favorites, ".hlist")
 	hlist.setAttribute("ng-non-bindable", "")
 
 	const pager = createPager(false, true)
@@ -138,7 +141,7 @@ export const initFavorites = ({ root, userId }: Layout): void => {
 	let lastCategory: any = null
 
 	const dropdown = categoryMenu()
-	favorites.$req(".container-header").append(dropdown)
+	req(favorites, ".container-header").append(dropdown)
 
 	const favoriteData: Record<string, any> = {}
 
@@ -194,7 +197,7 @@ export const initFavorites = ({ root, userId }: Layout): void => {
 		}
 
 		if (pageStart >= data.items.length) {
-			const categoryName = dropdown.$find(`li[data-value="${category}"]`)?.textContent
+			const categoryName = find(dropdown, `li[data-value="${category}"]`)?.textContent
 			hlist.append(
 				html`<div class="section-content-off btr-section-content-off">
 					This user has no favorite ${categoryName}
@@ -203,7 +206,7 @@ export const initFavorites = ({ root, userId }: Layout): void => {
 			return
 		}
 
-		const requests: any[] = []
+		const requests: ThumbRequest[] = []
 		const cards: any[] = []
 
 		for (let i = pageStart; i < pageEnd; i++) {
@@ -215,10 +218,9 @@ export const initFavorites = ({ root, userId }: Layout): void => {
 			const card = favoriteCard(item)
 
 			requests.push({
-				format: "webp",
-				requestId: `${i}`,
+				format: "Webp",
 				size: "150x150",
-				targetId: category === AssetType.Place ? item.gameId : item.id,
+				id: category === AssetType.Place ? item.gameId : item.id,
 				type: category === AssetType.Place ? "GameIcon" : "Asset",
 			})
 			cards.push(card)
@@ -231,11 +233,12 @@ export const initFavorites = ({ root, userId }: Layout): void => {
 		}
 
 		if (requests.length) {
-			RobloxApi.thumbnails.batch(requests).then((json) => {
-				for (const thumb of json.data) {
-					const index = requests.findIndex((x) => x.targetId === thumb.targetId)
-					cards[index].$find(".game-card-thumb").src = thumb.imageUrl ?? ""
-				}
+			requests.forEach((request, index) => {
+				void thumbnails.lookup(request).then((thumb) => {
+					if (thumb) {
+						req<HTMLImageElement>(cards[index], ".game-card-thumb").src = thumb.imageUrl ?? ""
+					}
+				})
 			})
 		}
 	}
@@ -248,8 +251,8 @@ export const initFavorites = ({ root, userId }: Layout): void => {
 		}
 	}
 
-	for (const btn of dropdown.$findAll(".dropdown-menu li")) {
-		btn.$on("click", onclick)
+	for (const btn of findAll(dropdown, ".dropdown-menu li")) {
+		on(btn, "click", onclick)
 	}
 
 	pager.onsetpage = (page) => loadPage(lastCategory, page)

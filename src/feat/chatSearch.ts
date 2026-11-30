@@ -6,6 +6,9 @@ import { delay } from "@/core/util"
 import { html } from "@/core/html"
 import { clockFormat } from "@/feat/clock"
 import { injectScript } from "@/core/messaging"
+import { on } from "@/core/events"
+import { req, find } from "@/core/query"
+import { dateFormat } from "@/core/date"
 
 interface ChatMessage {
 	id: string
@@ -95,10 +98,10 @@ const whenSent = (iso: string) => {
 	const now = new Date()
 
 	if (date.toDateString() === now.toDateString()) {
-		return date.$format(clockFormat())
+		return dateFormat(date, clockFormat())
 	}
 
-	return date.$format(date.getFullYear() === now.getFullYear() ? "MMM D" : "MMM D, YYYY")
+	return dateFormat(date, date.getFullYear() === now.getFullYear() ? "MMM D" : "MMM D, YYYY")
 }
 
 /** Built as nodes so nothing in the text is read as markup. */
@@ -144,8 +147,8 @@ const messageRow = (message: ChatMessage, query: string, tag: "button" | "div") 
 		html`<span class="btr-chat-search-text text-body-small content-default"></span>`,
 	)
 
-	row.$req(".content-emphasis").textContent = names.get(message.sender_user_id) ?? "Someone"
-	row.$req(".btr-chat-search-text").append(highlighted(message.content, query))
+	req(row, ".content-emphasis").textContent = names.get(message.sender_user_id) ?? "Someone"
+	req(row, ".btr-chat-search-text").append(highlighted(message.content, query))
 	return row
 }
 
@@ -200,7 +203,7 @@ const attachSearch = (shell: HTMLElement, button: HTMLButtonElement) => {
 			return
 		}
 
-		const header = shell.$find<HTMLElement>(".react-chat-dialog-header")
+		const header = find<HTMLElement>(shell, ".react-chat-dialog-header")
 		shell.style.position = "relative"
 
 		panel = html`<div class="btr-chat-search bg-surface-100" role="search">
@@ -231,10 +234,10 @@ const attachSearch = (shell: HTMLElement, button: HTMLButtonElement) => {
 
 		panel.style.top = `${header?.offsetHeight ?? 56}px`
 
-		const input = panel.$req<HTMLInputElement>("input")
-		const clear = panel.$req<HTMLButtonElement>(".btr-chat-search-clear")
-		const status = panel.$req(".btr-chat-search-status")
-		const results = panel.$req(".btr-chat-search-results")
+		const input = req<HTMLInputElement>(panel, "input")
+		const clear = req<HTMLButtonElement>(panel, ".btr-chat-search-clear")
+		const status = req(panel, ".btr-chat-search-status")
+		const results = req(panel, ".btr-chat-search-results")
 		const history = historyOf(id)
 		let limit = BATCH
 		let timer: ReturnType<typeof setTimeout> | undefined
@@ -250,7 +253,7 @@ const attachSearch = (shell: HTMLElement, button: HTMLButtonElement) => {
 			>
 				Back to results
 			</button>`
-			back.$on("click", render)
+			on(back, "click", render)
 
 			const list = html`<div class="btr-chat-search-context"></div>`
 
@@ -282,7 +285,7 @@ const attachSearch = (shell: HTMLElement, button: HTMLButtonElement) => {
 			const reach = history.done
 				? "whole chat"
 				: oldest
-					? `back to ${new Date(oldest.created_at).$format("MMM YYYY")}`
+					? `back to ${dateFormat(new Date(oldest.created_at), "MMM YYYY")}`
 					: ""
 			const read = history.messages.length.toLocaleString("en-US")
 
@@ -293,7 +296,7 @@ const attachSearch = (shell: HTMLElement, button: HTMLButtonElement) => {
 			const rows = found.slice(0, 200).map((message) => {
 				const row = messageRow(message, query, "button")
 				row.title = "Show in chat"
-				row.$on("click", () => {
+				on(row, "click", () => {
 					close()
 					void jumpTo(id, message.id).then((ok) => {
 						if (!ok) {
@@ -313,7 +316,7 @@ const attachSearch = (shell: HTMLElement, button: HTMLButtonElement) => {
 				>
 					Search older messages
 				</button>`
-				more.$on("click", () => {
+				on(more, "click", () => {
 					limit = history.messages.length + BATCH
 					search()
 				})
@@ -322,7 +325,7 @@ const attachSearch = (shell: HTMLElement, button: HTMLButtonElement) => {
 
 			void loadNames(found.slice(0, 200).map((message) => message.sender_user_id)).then(() => {
 				for (const [i, row] of rows.entries()) {
-					row.$req(".content-emphasis").textContent =
+					req(row, ".content-emphasis").textContent =
 						names.get(found[i].sender_user_id) ?? "Someone"
 				}
 			})
@@ -336,20 +339,20 @@ const attachSearch = (shell: HTMLElement, button: HTMLButtonElement) => {
 			}
 		}
 
-		input.$on("input", () => {
+		on(input, "input", () => {
 			clearTimeout(timer)
 			timer = setTimeout(search, 250)
 			clear.hidden = !input.value
 		})
 
-		clear.$on("click", () => {
+		on(clear, "click", () => {
 			input.value = ""
 			clear.hidden = true
 			render()
 			input.focus()
 		})
 
-		input.$on("keydown", (ev: KeyboardEvent) => {
+		on(input, "keydown", (ev: KeyboardEvent) => {
 			if (ev.key === "Escape") {
 				ev.preventDefault()
 				close()
@@ -378,7 +381,7 @@ const attachSearch = (shell: HTMLElement, button: HTMLButtonElement) => {
 		void loadMore(id, 100, render).then(render)
 	}
 
-	button.$on("click", (ev: MouseEvent) => {
+	on(button, "click", (ev: MouseEvent) => {
 		// The header itself folds the chat on a click.
 		ev.preventDefault()
 		ev.stopPropagation()
@@ -394,9 +397,9 @@ const attachSearch = (shell: HTMLElement, button: HTMLButtonElement) => {
 export const startChatSearch = (): void => {
 	watch<HTMLElement>(".react-chat-dialog-header-actions", (actions) => {
 		const shell = actions.closest<HTMLElement>(".react-chat-dialog-shell")
-		const template = actions.$find<HTMLButtonElement>("button")
+		const template = find<HTMLButtonElement>(actions, "button")
 
-		if (!shell || !template || actions.$find(".btr-chat-search-button")) {
+		if (!shell || !template || find(actions, ".btr-chat-search-button")) {
 			return
 		}
 
@@ -411,7 +414,7 @@ export const startChatSearch = (): void => {
 
 		button.className = `${template.className} btr-chat-search-button`
 		button.title = "Search messages"
-		button.$req("div").className = template.$find("div")?.className ?? ""
+		req(button, "div").className = find(template, "div")?.className ?? ""
 
 		actions.prepend(button)
 		attachSearch(shell, button)

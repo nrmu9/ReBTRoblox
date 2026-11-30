@@ -1,171 +1,163 @@
-type Handler = (event: Event, self: EventTarget) => void
+import type { Found } from "@/core/query"
 
-interface Registered {
+/** The events a target fires, by name, as addEventListener types them. */
+export type EventMapOf<T> = T extends Window
+	? WindowEventMap
+	: T extends Document
+		? DocumentEventMap
+		: T extends SVGElement
+			? SVGElementEventMap
+			: T extends Element
+				? HTMLElementEventMap
+				: GlobalEventHandlersEventMap
+
+export type EventName<T> = keyof EventMapOf<T> & string
+
+/** The event of that name, with currentTarget narrowed to the element handling it. */
+export type EventFor<T, K extends EventName<T>, C = T> = EventMapOf<T>[K] & { readonly currentTarget: C }
+
+type Handler = (event: never) => void
+
+interface Delegated {
+	type: string
 	selector: string
-	callback: Handler
-	options: AddEventListenerOptions
-	params: [string, EventListener, AddEventListenerOptions]
+	fn: Handler
+	capture: boolean
+	listener: EventListener
 }
 
-const registry = new WeakMap<EventTarget, Map<string, Registered[]>>()
+const delegated = new WeakMap<EventTarget, Delegated[]>()
 
-const normalize = (options: unknown): AddEventListenerOptions => {
-	const out: AddEventListenerOptions =
-		typeof options === "boolean"
-			? { capture: options }
-			: options && typeof options === "object"
-				? { ...(options as AddEventListenerOptions) }
-				: {}
+const forget = (target: EventTarget, entry: Delegated): void => {
+	const list = delegated.get(target)
+	const index = list?.indexOf(entry) ?? -1
 
-	out.capture = out.capture === true
-	return out
-}
-
-const listenersFor = (self: EventTarget, eventType: string, create: boolean): Registered[] | undefined => {
-	let byType = registry.get(self)
-
-	if (!byType) {
-		if (!create) {
-			return undefined
-		}
-
-		byType = new Map()
-		registry.set(self, byType)
+	if (index !== -1) {
+		list!.splice(index, 1)
 	}
-
-	let listeners = byType.get(eventType)
-
-	if (!listeners && create) {
-		listeners = []
-		byType.set(eventType, listeners)
-	}
-
-	return listeners
 }
 
-export const on = <T extends EventTarget>(
-	self: T,
-	eventType: string,
-	selector: string | Handler | null,
-	callback?: Handler | AddEventListenerOptions | boolean,
-	options?: AddEventListenerOptions | boolean,
-): T => {
+/**
+ * Adds an event listener; pass options.signal to remove it. With a selector, the listener is
+ * delegated: it runs for each element under target matching selector that the event bubbles
+ * through, with currentTarget set to that element.
+ */
+export function on<T extends EventTarget, K extends EventName<T>>(
+	target: T,
+	type: K,
+	fn: (event: EventFor<T, K>) => void,
+	options?: AddEventListenerOptions,
+): void
+export function on<T extends EventTarget, K extends EventName<T>, S extends string>(
+	target: T,
+	type: K,
+	selector: S,
+	fn: (event: EventFor<T, K, Found<S>>) => void,
+	options?: AddEventListenerOptions,
+): void
+export function on(
+	target: EventTarget,
+	type: string,
+	selector: string | Handler,
+	fn?: Handler | AddEventListenerOptions,
+	options?: AddEventListenerOptions,
+): void {
 	if (typeof selector === "function") {
-		options = callback as AddEventListenerOptions | boolean
-		callback = selector
-		selector = null
+		target.addEventListener(type, selector as EventListener, fn as AddEventListenerOptions | undefined)
+		return
 	}
 
-	if (selector !== null && typeof selector !== "string") {
-		throw new TypeError("selector is not a string")
-	}
-	if (typeof callback !== "function") {
-		throw new TypeError("callback is not a function")
-	}
+	const callback = fn as Handler
+	const once = options?.once === true
 
-	const fn = callback as Handler
-	const opts = normalize(options)
+	const listener = (event: Event): void => {
+		const root = target as Element
+		let node = (event.target as Element | null)?.closest?.(selector) ?? null
 
-	if (!selector) {
-		self.addEventListener(eventType, fn as EventListener, opts)
-		return self
-	}
-
-	const target = self as unknown as Element
-	const match = selector
-
-	const handler = (event: Event): void => {
-		let node = (event.target as Element | null)?.closest(match) ?? null
-		if (!node || !target.contains(node)) {
+		if (!node || !root.contains(node)) {
 			return
 		}
 
-		if (opts.once) {
-			off(self, eventType, match, fn, opts)
+		if (once) {
+			off(target, type as never, selector, callback, options)
 		}
 
 		do {
 			Object.defineProperty(event, "currentTarget", { value: node, configurable: true })
 
 			try {
-				fn.call(self, event, self)
+				;(callback as (event: Event) => void)(event)
 			} catch (err) {
 				console.error("[btr] event handler failed", err)
 			}
 
-			delete (event as any).currentTarget
+			delete (event as { currentTarget?: unknown }).currentTarget
 
 			if (event.cancelBubble) {
 				break
 			}
 
-			node = node.parentElement ? node.parentElement.closest(match) : null
-		} while (node && target.contains(node))
+			node = node.parentElement?.closest(selector) ?? null
+		} while (node && root.contains(node))
 	}
 
-	const registered: Registered = {
-		selector: match,
-		callback: fn,
-		options: opts,
-		params: [eventType, handler, opts.once ? { ...opts, once: false } : opts],
+	const entry: Delegated = { type, selector, fn: callback, capture: options?.capture === true, listener }
+	const list = delegated.get(target)
+
+	if (list) {
+		list.push(entry)
+	} else {
+		delegated.set(target, [entry])
 	}
 
-	listenersFor(self, eventType, true)!.push(registered)
-	self.addEventListener(...registered.params)
-
-	return self
+	target.addEventListener(type, listener, { ...options, once: false })
+	options?.signal?.addEventListener("abort", () => forget(target, entry), { once: true })
 }
 
-export const off = <T extends EventTarget>(
-	self: T,
-	eventType: string,
-	selector: string | Handler | null,
-	callback?: Handler | AddEventListenerOptions | boolean,
-	options?: AddEventListenerOptions | boolean,
-): T => {
+/** Removes a listener added by on, with the same type, selector, function and capture. */
+export function off<T extends EventTarget>(
+	target: T,
+	type: EventName<T>,
+	fn: Handler,
+	options?: EventListenerOptions,
+): void
+export function off<T extends EventTarget>(
+	target: T,
+	type: EventName<T>,
+	selector: string,
+	fn: Handler,
+	options?: EventListenerOptions,
+): void
+export function off(
+	target: EventTarget,
+	type: string,
+	selector: string | Handler,
+	fn?: Handler | EventListenerOptions,
+	options?: EventListenerOptions,
+): void {
 	if (typeof selector === "function") {
-		options = callback as AddEventListenerOptions | boolean
-		callback = selector
-		selector = null
+		target.removeEventListener(type, selector as EventListener, fn as EventListenerOptions | undefined)
+		return
 	}
 
-	if (selector !== null && typeof selector !== "string") {
-		throw new TypeError("selector is not a string")
-	}
-	if (typeof callback !== "function") {
-		throw new TypeError("callback is not a function")
-	}
+	const capture = options?.capture === true
+	const list = delegated.get(target)
 
-	const fn = callback as Handler
-	const opts = normalize(options)
-
-	if (!selector) {
-		self.removeEventListener(eventType, fn as EventListener, opts)
-		return self
+	if (!list) {
+		return
 	}
 
-	const listeners = listenersFor(self, eventType, false)
-	if (!listeners) {
-		return self
-	}
+	for (let index = list.length; index--;) {
+		const entry = list[index]
 
-	for (let index = listeners.length; index--;) {
-		const entry = listeners[index]
-
-		if (entry.selector === selector && entry.callback === fn && entry.options.capture === opts.capture) {
-			self.removeEventListener(...entry.params)
-			listeners.splice(index, 1)
+		if (
+			entry.type === type &&
+			entry.selector === selector &&
+			entry.fn === fn &&
+			entry.capture === capture
+		) {
+			target.removeEventListener(type, entry.listener, { capture })
+			list.splice(index, 1)
 		}
 	}
-
-	if (!listeners.length) {
-		registry.get(self)?.delete(eventType)
-	}
-
-	return self
-}
-
-export const trigger = <T extends EventTarget>(self: T, type: string, init?: EventInit): T => {
-	self.dispatchEvent(new Event(type, init))
-	return self
 }

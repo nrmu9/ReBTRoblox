@@ -1,9 +1,10 @@
 import { defineFeature, type FeatureContext } from "@/core/features/define"
-import { dateSince, looksLikeDate } from "@/core/date"
+import { dateSince, looksLikeDate, dateFormat } from "@/core/date"
 import { clockFormat } from "@/feat/clock"
 import { GAME, routePlaceId } from "@/feat/game/dom"
 import { showStatDate } from "@/feat/game/statDates"
 import { RobloxApi } from "@/rbx/RobloxApi"
+import { findAll } from "@/core/query"
 
 const STAT = ".game-stat .text-lead"
 
@@ -28,7 +29,7 @@ const watchStat = (
 	)
 }
 
-const fullDate = (value: string) => new Date(value).$format(`M/D/YYYY ${clockFormat(true)} (T)`)
+const fullDate = (value: string) => dateFormat(new Date(value), `M/D/YYYY ${clockFormat(true)} (T)`)
 
 /** Created and Updated get their time on hover, or become exact dates. */
 export const statDatesFeature = defineFeature({
@@ -50,7 +51,7 @@ export const statDatesFeature = defineFeature({
 		// Array.prototype.filter, as Firefox content scripts can't iterate page DOM lists.
 		const dateStats = (lead: HTMLElement): HTMLElement[] =>
 			Array.prototype.filter.call(
-				(lead.closest(GAME.statLists) ?? page).$findAll(STAT),
+				findAll(lead.closest(GAME.statLists) ?? page, STAT),
 				(stat: HTMLElement) => !!stat.dataset.btrStatDate || looksLikeDate(stat.textContent ?? ""),
 			)
 

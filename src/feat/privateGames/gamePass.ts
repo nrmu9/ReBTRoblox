@@ -8,6 +8,7 @@ import { getIcons } from "@/feat/privateGames/data"
 import { passPlace } from "@/feat/privateGames/store"
 import { applyPageStyles, rememberPageStyles } from "@/feat/privateGames/styles"
 import { loggedInUserPromise } from "@/core/user"
+import { req } from "@/core/query"
 
 // A pass of a game Roblox won't show gets its error page, but its product info still answers.
 
@@ -109,7 +110,7 @@ const relatedGame = async (passId: number) => {
 	</div>`
 
 	if (icon) {
-		related.$req(".asset-thumbnail a").append(html`<img alt="${place.name}" src="${icon}" />`)
+		req(related, ".asset-thumbnail a").append(html`<img alt="${place.name}" src="${icon}" />`)
 	}
 
 	return related
@@ -149,14 +150,14 @@ const buildPage = (passId: number, pass: PassInfo, icon: string | null, owned: b
 	page.dataset.itemId = String(passId)
 
 	if (pass.creator) {
-		page.$req(".item-name-container .text-label").append(creatorLink(pass.creator))
+		req(page, ".item-name-container .text-label").append(creatorLink(pass.creator))
 	}
 
 	if (icon) {
-		page.$req(".thumbnail-span").append(html`<img src="${icon}" alt="${pass.name}" />`)
+		req(page, ".thumbnail-span").append(html`<img src="${icon}" alt="${pass.name}" />`)
 	}
 
-	page.$req(".price-info").append(
+	req(page, ".price-info").append(
 		pass.price === null
 			? html`<span class="text-label">Off Sale</span>`
 			: html`<div class="icon-text-wrapper clearfix icon-robux-price-container">
@@ -166,16 +167,16 @@ const buildPage = (passId: number, pass: PassInfo, icon: string | null, owned: b
 	)
 
 	if (owned) {
-		page.$req(".btr-private-pass-status").append(
+		req(page, ".btr-private-pass-status").append(
 			html`<span class="text-label-medium content-default"
 				><span class="icon icon-regular-circle-check"></span> You own this pass</span
 			>`,
 		)
 	} else {
-		page.$req(".btr-private-pass-status").append(
+		req(page, ".btr-private-pass-status").append(
 			html`<button type="button" class="btn-fixed-width-lg btn-primary-lg" disabled>Buy</button>`,
 		)
-		page.$req(".price-container-text").append(
+		req(page, ".price-container-text").append(
 			html`<div class="item-first-line btr-private-pass-note">
 				This pass's game isn't available, so it can't be bought here.
 			</div>`,
@@ -183,7 +184,7 @@ const buildPage = (passId: number, pass: PassInfo, icon: string | null, owned: b
 	}
 
 	if (pass.description) {
-		page.$req("#item-details").append(
+		req(page, "#item-details").append(
 			html`<div class="clearfix toggle-target item-field-container">
 				<div class="text-label text-overflow field-label">Description</div>
 				<p class="field-content description-content">${pass.description}</p>
@@ -218,7 +219,7 @@ const renderGamePass = async (passId: number, signal: AbortSignal) => {
 	const page = buildPage(passId, pass, icon, owned)
 
 	if (related) {
-		const thumb = page.$req("#AssetThumbnail")
+		const thumb = req(page, "#AssetThumbnail")
 		thumb.setAttribute("has-related-info", "")
 		thumb.append(related)
 	}

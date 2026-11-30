@@ -1,6 +1,9 @@
 import { html } from "@/core/html"
 import { clockFormat } from "@/feat/clock"
 import { nextDay, startOfDay } from "@/feat/activity/shared"
+import { req, findAll } from "@/core/query"
+import { on } from "@/core/events"
+import { dateFormat } from "@/core/date"
 
 export interface ChartPoint {
 	at: number
@@ -139,10 +142,10 @@ const runs = (points: ChartPoint[]) => {
 }
 
 const timeLabel = (at: number, span: number) =>
-	new Date(at).$format(span <= 2 * 24 * 60 * 60e3 ? clockFormat() : "MMM D")
+	dateFormat(new Date(at), span <= 2 * 24 * 60 * 60e3 ? clockFormat() : "MMM D")
 
-const fullTime = (at: number) => new Date(at).$format(`MMM D, YYYY, ${clockFormat()}`)
-const fullDay = (at: number) => new Date(at).$format("DDD, MMM D, YYYY")
+const fullTime = (at: number) => dateFormat(new Date(at), `MMM D, YYYY, ${clockFormat()}`)
+const fullDay = (at: number) => dateFormat(new Date(at), "DDD, MMM D, YYYY")
 
 const perDay = (points: ChartPoint[], mode: "gain" | "peak"): ChartBar[] => {
 	const days = new Map<number, ChartPoint[]>()
@@ -168,7 +171,7 @@ const perDay = (points: ChartPoint[], mode: "gain" | "peak"): ChartBar[] => {
 
 		// A day or more with no samples folds into the next one with any.
 		if (i > 0 && nextDay(keys[i - 1]) !== day) {
-			bar.detail = `Since ${new Date(keys[i - 1]).$format("MMM D")}`
+			bar.detail = `Since ${dateFormat(new Date(keys[i - 1]), "MMM D")}`
 		}
 
 		return bar
@@ -206,10 +209,10 @@ const csvLink = (label: string, rows: () => string) => {
 		CSV
 	</button>`
 
-	link.$on("click", () => {
+	on(link, "click", () => {
 		const anchor = document.createElement("a")
 		anchor.href = URL.createObjectURL(new Blob([rows()], { type: "text/csv" }))
-		anchor.download = `${label.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${new Date().$format("YYYY-MM-DD")}.csv`
+		anchor.download = `${label.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${dateFormat(new Date(), "YYYY-MM-DD")}.csv`
 		anchor.click()
 		setTimeout(() => URL.revokeObjectURL(anchor.href), 60e3)
 	})
@@ -239,13 +242,13 @@ const figureOf = (label: string, valueHeader: string) =>
 	</figure>`
 
 const tableSwitch = (figure: HTMLElement) => {
-	const plot = figure.$req(".btr-chart-plot")
-	const box = figure.$req(".btr-chart-tablebox")
+	const plot = req(figure, ".btr-chart-plot")
+	const box = req(figure, ".btr-chart-tablebox")
 	const button = html<HTMLButtonElement>`<button type="button" class="btr-chart-tool" aria-pressed="false">
 		Table
 	</button>`
 
-	button.$on("click", () => {
+	on(button, "click", () => {
 		const table = button.getAttribute("aria-pressed") !== "true"
 		button.setAttribute("aria-pressed", String(table))
 		plot.hidden = table
@@ -329,7 +332,7 @@ const frame = (
 			class: "btr-chart-axis",
 			"text-anchor": i === 0 ? "start" : i === labelAt.length - 1 ? "end" : "middle",
 		})
-		text.textContent = options.labelAt ? new Date(at).$format("MMM D") : timeLabel(at, span)
+		text.textContent = options.labelAt ? dateFormat(new Date(at), "MMM D") : timeLabel(at, span)
 		chart.append(text)
 	})
 
@@ -346,7 +349,7 @@ const frame = (
 	</div>`
 
 	const show = (index: number | null) => {
-		tooltip.$findAll(".btr-chart-note").forEach((note) => note.remove())
+		findAll(tooltip, ".btr-chart-note").forEach((note) => note.remove())
 
 		if (index === null) {
 			cross.style.display = dot.style.display = "none"
@@ -362,8 +365,8 @@ const frame = (
 		cross.style.display = ""
 		dot.style.display = options.dot ? "" : "none"
 
-		tooltip.$req("strong").textContent = hover.value
-		tooltip.$req("span").textContent = hover.time
+		req(tooltip, "strong").textContent = hover.value
+		req(tooltip, "span").textContent = hover.time
 
 		for (const note of hover.notes) {
 			const line = html`<span class="btr-chart-note"></span>`
@@ -457,7 +460,7 @@ const frame = (
 const notesBetween = (markers: ChartMarker[], from: number, to: number) =>
 	markers
 		.filter((marker) => marker.at > from && marker.at <= to)
-		.map((marker) => `${marker.label}, ${new Date(marker.at).$format(`MMM D, ${clockFormat()}`)}`)
+		.map((marker) => `${marker.label}, ${dateFormat(new Date(marker.at), `MMM D, ${clockFormat()}`)}`)
 
 const drawLine = (
 	plot: HTMLElement,
@@ -614,8 +617,8 @@ const segmented = (choices: Array<[string, string]>, value: string, onChange: (v
 	for (const [key, label] of choices) {
 		const button = html`<button type="button" aria-pressed="${key === value}">${label}</button>`
 
-		button.$on("click", () => {
-			for (const other of group.$findAll("button")) {
+		on(button, "click", () => {
+			for (const other of findAll(group, "button")) {
 				other.setAttribute("aria-pressed", String(other === button))
 			}
 			onChange(key)
@@ -634,9 +637,9 @@ export const lineChart = (
 ): HTMLElement => {
 	const format = options.format ?? defaultFormat
 	const figure = figureOf(label, label)
-	const plot = figure.$req(".btr-chart-plot")
-	const tools = figure.$req(".btr-chart-tools")
-	const body = figure.$req("tbody")
+	const plot = req(figure, ".btr-chart-plot")
+	const tools = req(figure, ".btr-chart-tools")
+	const body = req(figure, "tbody")
 
 	if (allPoints.length < (options.step ? 1 : 2)) {
 		plot.replaceWith(
@@ -644,7 +647,7 @@ export const lineChart = (
 				Not enough data yet. A sample is saved every time it's checked.
 			</p>`,
 		)
-		figure.$req(".btr-chart-tablebox").remove()
+		req(figure, ".btr-chart-tablebox").remove()
 		return figure
 	}
 
@@ -673,7 +676,7 @@ export const lineChart = (
 		render()
 	}
 
-	reset.$on("click", () => {
+	on(reset, "click", () => {
 		state.from = -Infinity
 		state.to = Infinity
 		reset.hidden = true
@@ -692,8 +695,8 @@ export const lineChart = (
 		}
 
 		const until = Math.min(state.to, options.until ?? points.at(-1)!.at)
-		const header = figure.$req(".btr-chart-time-header")
-		const changeHeader = figure.$req(".btr-chart-change-header")
+		const header = req(figure, ".btr-chart-time-header")
+		const changeHeader = req(figure, ".btr-chart-change-header")
 		body.replaceChildren()
 
 		if (state.view === "daily") {
@@ -705,7 +708,7 @@ export const lineChart = (
 
 			header.textContent = "Day"
 			changeHeader.hidden = true
-			rows = bars.toReversed().map((bar) => [new Date(bar.at).$format("YYYY-MM-DD"), bar.value])
+			rows = bars.toReversed().map((bar) => [dateFormat(new Date(bar.at), "YYYY-MM-DD"), bar.value])
 
 			for (const bar of bars.toReversed()) {
 				const value =
@@ -779,19 +782,19 @@ export const barChart = (
 ): HTMLElement => {
 	const format = options.format ?? defaultFormat
 	const figure = figureOf(label, label)
-	const plot = figure.$req(".btr-chart-plot")
-	figure.$req(".btr-chart-time-header").textContent = "Day"
-	figure.$req(".btr-chart-change-header").remove()
+	const plot = req(figure, ".btr-chart-plot")
+	req(figure, ".btr-chart-time-header").textContent = "Day"
+	req(figure, ".btr-chart-change-header").remove()
 
 	if (!bars.length) {
 		plot.replaceWith(html`<p class="btr-chart-empty">${options.empty ?? "Nothing to show yet."}</p>`)
-		figure.$req(".btr-chart-tablebox").remove()
+		req(figure, ".btr-chart-tablebox").remove()
 		return figure
 	}
 
 	plot.setAttribute("aria-label", `${label}, ${bars.length} days`)
 
-	const body = figure.$req("tbody")
+	const body = req(figure, "tbody")
 	for (const bar of bars.toReversed()) {
 		body.append(
 			html`<tr>
@@ -801,12 +804,12 @@ export const barChart = (
 		)
 	}
 
-	figure.$req(".btr-chart-tools").append(
+	req(figure, ".btr-chart-tools").append(
 		tableSwitch(figure),
 		csvLink(label, () =>
 			csvOf(
 				["day", label],
-				bars.toReversed().map((bar) => [new Date(bar.at).$format("YYYY-MM-DD"), bar.value]),
+				bars.toReversed().map((bar) => [dateFormat(new Date(bar.at), "YYYY-MM-DD"), bar.value]),
 			),
 		),
 	)
@@ -844,19 +847,19 @@ export const weekHeatmap = (
 	</figure>`
 
 	// January 1st 2024 was a Monday.
-	const dayNames = [...Array(7)].map((_, i) => new Date(2024, 0, 1 + i).$format("DDD"))
+	const dayNames = [...Array(7)].map((_, i) => dateFormat(new Date(2024, 0, 1 + i), "DDD"))
 	const hourName = (hour: number) =>
-		new Date(2024, 0, 1, hour).$format(clockFormat().includes("A") ? "h A" : "HH:00")
+		dateFormat(new Date(2024, 0, 1, hour), clockFormat().includes("A") ? "h A" : "HH:00")
 	const max = Math.max(0, ...cells.flat())
 	const stepOf = (value: number) =>
 		value <= 0 || !max ? 0 : Math.max(1, Math.ceil((value / max) * HEAT_STEPS))
 
-	const swatches = figure.$req(".btr-heat-swatches")
+	const swatches = req(figure, ".btr-heat-swatches")
 	for (let step = 1; step <= HEAT_STEPS; step++) {
 		swatches.append(html`<span class="btr-heat-swatch" data-step="${step}"></span>`)
 	}
 
-	const plot = figure.$req(".btr-chart-plot")
+	const plot = req(figure, ".btr-chart-plot")
 	plot.setAttribute("aria-label", `${label}, by weekday and hour`)
 
 	const left = 40
@@ -928,8 +931,8 @@ export const weekHeatmap = (
 			focus.setAttribute("x", String(left + hour * cellWidth))
 			focus.setAttribute("y", String(top + day * CELL_HEIGHT))
 			focus.style.display = ""
-			tooltip.$req("strong").textContent = format(cells[day][hour])
-			tooltip.$req("span").textContent =
+			req(tooltip, "strong").textContent = format(cells[day][hour])
+			req(tooltip, "span").textContent =
 				`${dayNames[day]}, ${hourName(hour)} to ${hourName((hour + 1) % 24)}`
 			tooltip.hidden = false
 			tooltip.style.left = `${Math.min(Math.max(left + (hour + 0.5) * cellWidth, 80), width - 80)}px`
@@ -968,7 +971,7 @@ export const weekHeatmap = (
 	new ResizeObserver(() => draw()).observe(plot)
 
 	// Hours down and days across, so the table fits without scrolling sideways.
-	const table = figure.$req("table")
+	const table = req(figure, "table")
 	const head = html`<thead>
 		<tr>
 			<th>Hour</th>
@@ -977,7 +980,7 @@ export const weekHeatmap = (
 	const body = document.createElement("tbody")
 
 	for (const name of dayNames) {
-		head.$req("tr").append(html`<th>${name}</th>`)
+		req(head, "tr").append(html`<th>${name}</th>`)
 	}
 
 	for (let hour = 0; hour < 24; hour++) {
@@ -992,7 +995,7 @@ export const weekHeatmap = (
 
 	table.append(head, body)
 
-	figure.$req(".btr-chart-tools").append(
+	req(figure, ".btr-chart-tools").append(
 		tableSwitch(figure),
 		csvLink(label, () =>
 			[

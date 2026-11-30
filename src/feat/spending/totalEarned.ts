@@ -14,6 +14,8 @@ import {
 	salesText,
 	type Dialog,
 } from "@/feat/spending/ui"
+import { on } from "@/core/events"
+import { find } from "@/core/query"
 
 const sourceRow = (source: SourceTotal) =>
 	row(
@@ -87,17 +89,17 @@ export const initTotalEarned = (userId: number, signal: AbortSignal): void => {
 	watch(
 		"#transactions-web-app .dropdown-container.container-header",
 		(filters) => {
-			if (filters.$find(".btr-total-earned")) {
+			if (find(filters, ".btr-total-earned")) {
 				return
 			}
 
 			const button = html`<button type="button" class="btn-secondary-md btr-total-earned">
 				Total Earned
 			</button>`
-			button.$on("click", () => openTotalEarned(userId))
+			on(button, "click", () => openTotalEarned(userId))
 
 			// Beside Total Spent when it's there.
-			const spent = filters.$find(".btr-total-spent")
+			const spent = find(filters, ".btr-total-spent")
 			if (spent) {
 				spent.after(button)
 			} else {

@@ -1,6 +1,8 @@
 import { html } from "@/core/html"
 import { SETTING_PATHS, SETTINGS, type SettingPath } from "@/feat/settings"
 import type { SettingsModalState } from "@/feat/settingsPanel/state"
+import { on } from "@/core/events"
+import { req, findAll, find } from "@/core/query"
 
 // Anything listed as live must handle being switched off again, not just on.
 export const setupReloadPrompt = (modal: SettingsModalState) => {
@@ -32,11 +34,11 @@ export const setupReloadPrompt = (modal: SettingsModalState) => {
 		"itemdetails.contentButton",
 	])
 
-	const bar: HTMLElement = modal.settingsDiv.$req(".btr-settings-reload")
+	const bar: HTMLElement = req(modal.settingsDiv, ".btr-settings-reload")
 
-	for (const row of modal.settingsDiv.$findAll(".btr-setting-row[data-path]")) {
-		if (!APPLIES_LIVE.has(row.dataset.path)) {
-			row.$find(".btr-setting-label")?.append(
+	for (const row of findAll(modal.settingsDiv, ".btr-setting-row[data-path]")) {
+		if (!APPLIES_LIVE.has(row.dataset.path!)) {
+			find(row, ".btr-setting-label")?.append(
 				html`<span
 					class="btr-setting-reload-mark"
 					title="Applies after a reload"
@@ -51,7 +53,7 @@ export const setupReloadPrompt = (modal: SettingsModalState) => {
 
 	const dirty = new Set<string>()
 
-	bar.$req("button").$on("click", () => location.reload())
+	on(req(bar, "button"), "click", () => location.reload())
 
 	SETTINGS.onChange((value, _isDefault, settingPath) => {
 		if (!settingPath || APPLIES_LIVE.has(settingPath)) {
@@ -66,8 +68,8 @@ export const setupReloadPrompt = (modal: SettingsModalState) => {
 
 		bar.hidden = dirty.size === 0
 
-		for (const row of modal.settingsDiv.$findAll(".btr-setting-row[data-path]")) {
-			row.classList.toggle("btr-setting-pending", dirty.has(row.dataset.path))
+		for (const row of findAll(modal.settingsDiv, ".btr-setting-row[data-path]")) {
+			row.classList.toggle("btr-setting-pending", dirty.has(row.dataset.path!))
 		}
 	})
 }

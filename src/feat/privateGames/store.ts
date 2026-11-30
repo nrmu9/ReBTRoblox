@@ -2,6 +2,7 @@ import { html } from "@/core/html"
 import { btrLocalStorage } from "@/core/storage"
 import { formatNumber, formatUrlName, getJson } from "@/core/util"
 import { type PlaceInfo, getIcons } from "@/feat/privateGames/data"
+import { req } from "@/core/query"
 
 // Nothing here buys anything: there are no Buy buttons.
 
@@ -163,13 +164,13 @@ const passCard = (pass: Pass, src: string | undefined) => {
 
 	const image = icon(src, pass.name)
 	if (image) {
-		card.$req(".gear-passes-asset").append(image)
+		req(card, ".gear-passes-asset").append(image)
 	}
 
-	card.$req(".store-card-caption").append(price(pass.price))
+	req(card, ".store-card-caption").append(price(pass.price))
 
 	if (pass.isOwned) {
-		card.$req(".store-card-caption").append(
+		req(card, ".store-card-caption").append(
 			html`<div class="store-card-footer"><span class="text-label">Owned</span></div>`,
 		)
 	}
@@ -193,10 +194,10 @@ const productCard = (product: Product, universeId: number, src: string | undefin
 
 	const image = icon(src, product.name)
 	if (image) {
-		card.$req(".gear-passes-asset").append(image)
+		req(card, ".gear-passes-asset").append(image)
 	}
 
-	card.$req(".store-product-card-caption").append(price(product.price))
+	req(card, ".store-product-card-caption").append(price(product.price))
 	return card
 }
 
@@ -220,7 +221,7 @@ const subscriptionCard = (sub: Subscription, src: string | undefined) => {
 	</div>`
 
 	if (src) {
-		card.$req(".subscription-thumbnail-container-class").append(
+		req(card, ".subscription-thumbnail-container-class").append(
 			html`<img class="subscription-thumbnail" src="${src}" alt="${sub.name}" />`,
 		)
 	}
@@ -259,9 +260,9 @@ export const loadStore = async (pane: HTMLElement, universeId: number, place: Pl
 			</div>
 		</div>`
 
-		section
-			.$req(".subscriptions-scroll-container")
-			.append(...subscriptions.map((sub) => subscriptionCard(sub, assetIcons.get(sub.iconId ?? 0))))
+		req(section, ".subscriptions-scroll-container").append(
+			...subscriptions.map((sub) => subscriptionCard(sub, assetIcons.get(sub.iconId ?? 0))),
+		)
 		pane.append(section)
 	}
 
@@ -273,7 +274,7 @@ export const loadStore = async (pane: HTMLElement, universeId: number, place: Pl
 			<ul id="rbx-passes-container" class="hlist store-cards gear-passes-container"></ul>
 		</div>`
 
-		section.$req("ul").append(...passes.map((pass) => passCard(pass, passIcons.get(pass.id))))
+		req(section, "ul").append(...passes.map((pass) => passCard(pass, passIcons.get(pass.id))))
 		pane.append(section)
 	}
 
@@ -286,13 +287,11 @@ export const loadStore = async (pane: HTMLElement, universeId: number, place: Pl
 			<ul class="hlist store-cards store-developer-products-row"></ul>
 		</div>`
 
-		section
-			.$req("ul")
-			.append(
-				...products.map((product) =>
-					productCard(product, universeId, assetIcons.get(product.iconId ?? 0)),
-				),
-			)
+		req(section, "ul").append(
+			...products.map((product) =>
+				productCard(product, universeId, assetIcons.get(product.iconId ?? 0)),
+			),
+		)
 		pane.append(section)
 	}
 

@@ -6,6 +6,8 @@ import { formatBytes } from "@/feat/activity/data"
 import { SETTINGS } from "@/feat/settings"
 import { toastArea } from "@/ui/toast"
 import { leave } from "@/core/leave"
+import { req } from "@/core/query"
+import { on } from "@/core/events"
 
 // Dismissing a notice hides it until the next level.
 
@@ -43,9 +45,9 @@ const show = (state: ActivityLevel | undefined, dismissed: number) => {
 		</div>
 	</div>`
 
-	toast.$req(".btr-activity-toast-manage").$on("click", () => emit("btr-open-settings", "activity"))
+	on(req(toast, ".btr-activity-toast-manage"), "click", () => emit("btr-open-settings", "activity"))
 
-	toast.$req(".btr-activity-toast-dismiss").$on("click", () => {
+	on(req(toast, ".btr-activity-toast-dismiss"), "click", () => {
 		void storage.set("activityLevelDismissed", state.level)
 	})
 

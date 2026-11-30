@@ -18,6 +18,9 @@ import { globalSpeedSelect, loadMeter, ownSpeedSelect } from "@/feat/activity/sp
 import type { ActivityEvent } from "@/feat/activity/store"
 import { openTracked } from "@/feat/activity/trackDialog"
 import { renderYou } from "@/feat/activity/you"
+import { dateFormat } from "@/core/date"
+import { on } from "@/core/events"
+import { req, findAll } from "@/core/query"
 
 const PAGE = 20
 
@@ -145,7 +148,7 @@ const row = (options: {
 		<span class="btr-friendlog-kind">${options.detail ?? ""}</span>
 	</div>`
 
-	const img = item.$req<HTMLImageElement>("img")
+	const img = req<HTMLImageElement>(item, "img")
 	img.classList.toggle("btr-panel-square", !!options.square)
 
 	if (options.image) {
@@ -156,15 +159,15 @@ const row = (options: {
 		const link = html`<a class="btr-friendlog-name btr-panel-link" href="${options.href}"></a>`
 		link.textContent = options.title
 		link.title = options.href.startsWith("/users/") ? "Open profile" : "Open page"
-		item.$req(".btr-friendlog-name").replaceWith(link)
+		req(item, ".btr-friendlog-name").replaceWith(link)
 	}
 
-	item.$on("click", (ev: Event) => {
+	on(item, "click", (ev: Event) => {
 		if (!(ev.target as Element).closest("button, a")) {
 			options.onOpen()
 		}
 	})
-	item.$on("keydown", (ev: KeyboardEvent) => {
+	on(item, "keydown", (ev: KeyboardEvent) => {
 		if (ev.key === "Enter" && ev.target === item) {
 			options.onOpen()
 		}
@@ -176,7 +179,7 @@ const row = (options: {
 const pager = (panel: HTMLElement, next: () => Promise<boolean>) => {
 	const more = html<HTMLButtonElement>`<button type="button" class="btr-activity-more">Show more</button>`
 
-	more.$on("click", async () => {
+	on(more, "click", async () => {
 		more.disabled = true
 		const hasMore = await next()
 		more.disabled = false
@@ -296,7 +299,7 @@ const renderRecent = async (panel: HTMLElement, ownUserId: number | null) => {
 					square: owner.kind !== "user",
 					title: theirs(event) ? otherName(event) : info.name,
 					href: theirs(event) ? `/users/${event.otherId}/profile` : info.href,
-					subtitle: new Date(event.at).$format(clockFormat()),
+					subtitle: dateFormat(new Date(event.at), clockFormat()),
 					detail: theirs(event) ? peopleLabel(event, true) : summarize(event, ownUserId),
 					onOpen: () =>
 						owner.kind === "user"
@@ -336,13 +339,13 @@ const renderRecent = async (panel: HTMLElement, ownUserId: number | null) => {
 			if (first.otherId) {
 				const faceRow = faceStack(item.events)
 				faceRow.classList.add("btr-burst-stack-small")
-				faceRow.$findAll<HTMLImageElement>("img[data-user]").forEach((img) => {
+				findAll<HTMLImageElement>(faceRow, "img[data-user]").forEach((img) => {
 					const url = faces(Number(img.dataset.user))
 					if (url) {
 						img.src = url
 					}
 				})
-				summary.$req(".btr-friendlog-kind").before(faceRow)
+				req(summary, ".btr-friendlog-kind").before(faceRow)
 			}
 
 			const burst = html`<div class="btr-burst"></div>`
@@ -375,7 +378,7 @@ const checkingBar = (shell: Shell) => {
 	const select = globalSpeedSelect(shell.signal)
 	bar.firstElementChild!.append(select)
 	bar.append(loadMeter(shell.signal))
-	shell.upgradeSelect(select.$req("select"))
+	shell.upgradeSelect(req(select, "select"))
 
 	return bar
 }
@@ -429,11 +432,11 @@ const renderPeople = async (panel: HTMLElement, ownUserId: number | null, shell:
 			if (onList("watched", id)) {
 				const picker = speedPicker(shell, "user", id)
 				item.append(picker)
-				shell.upgradeSelect(picker.$req("select"))
+				shell.upgradeSelect(req(picker, "select"))
 				item.append(
 					checkNowButton({ kind: "user", id }, async () => {
 						const at = await lastChecked(id)
-						item.$req(".btr-friendlog-kind").textContent = at
+						req(item, ".btr-friendlog-kind").textContent = at
 							? `Checked ${checkedAgo(at)}`
 							: "Not checked yet"
 					}),
@@ -486,7 +489,7 @@ const renderTracked = async (panel: HTMLElement, kind: "game" | "group", shell: 
 			if (onList(kind, id)) {
 				const picker = speedPicker(shell, kind, id)
 				item.append(picker)
-				shell.upgradeSelect(picker.$req("select"))
+				shell.upgradeSelect(req(picker, "select"))
 				item.append(checkNowButton({ kind, id }))
 			}
 
@@ -523,7 +526,7 @@ const setUpCheckAll = (button: HTMLButtonElement, onClose: (fn: () => void) => v
 		),
 	)
 
-	button.$on("click", async () => {
+	on(button, "click", async () => {
 		button.disabled = true
 		button.textContent = "Starting…"
 
@@ -563,12 +566,12 @@ const addSettingsButton = (shell: Shell) => {
 	</button>`
 
 	// Closed first, as the settings panel opens beneath anything already open.
-	button.$on("click", () => {
-		shell.root.$req<HTMLButtonElement>(".btr-activity-close").click()
+	on(button, "click", () => {
+		req<HTMLButtonElement>(shell.root, ".btr-activity-close").click()
 		emit("btr-open-settings", "activity")
 	})
 
-	shell.root.$req(".btr-activity-close").before(button)
+	req(shell.root, ".btr-activity-close").before(button)
 }
 
 export const openActivityPanel = (ownUserId: number | null): void => {
@@ -604,7 +607,7 @@ export const openActivityPanel = (ownUserId: number | null): void => {
 						const retry = html<HTMLButtonElement>`<button type="button" class="btr-activity-more">
 							Try again
 						</button>`
-						retry.$on("click", load)
+						on(retry, "click", load)
 						panel.replaceChildren(
 							html`<p class="btr-activity-empty">
 								Couldn't load this. Roblox or the browser may be busy.

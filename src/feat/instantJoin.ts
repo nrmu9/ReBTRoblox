@@ -11,6 +11,8 @@ import { button } from "@/ui/button"
 import { dialog } from "@/ui/dialog"
 import { stateLayer } from "@/ui/stateLayer"
 import { loggedInUserPromise } from "@/core/user"
+import { on } from "@/core/events"
+import { req } from "@/core/query"
 
 /** The least time between two questions about where someone is. */
 const ASK_GAP = 50
@@ -154,10 +156,10 @@ const askToStart = (): Promise<{ game: GameChoice | null } | false> =>
 			></ul>
 		</div>`
 
-		const search = picker.$req<HTMLInputElement>(".btr-instant-join-search")
-		const results = picker.$req(".btr-instant-join-results")
-		const picked = picker.$req(".btr-instant-join-picked")
-		const unpick = picker.$req(".btr-instant-join-unpick")
+		const search = req<HTMLInputElement>(picker, ".btr-instant-join-search")
+		const results = req(picker, ".btr-instant-join-results")
+		const picked = req(picker, ".btr-instant-join-picked")
+		const unpick = req(picker, ".btr-instant-join-unpick")
 		unpick.prepend(stateLayer())
 
 		const close = (chosenAnswer: { game: GameChoice | null } | false) => {
@@ -200,8 +202,8 @@ const askToStart = (): Promise<{ game: GameChoice | null } | false> =>
 			results.replaceChildren()
 
 			if (game) {
-				picked.$req<HTMLImageElement>(".btr-instant-join-icon").src = game.icon ?? ""
-				picked.$req(".btr-instant-join-picked-name").textContent = game.name
+				req<HTMLImageElement>(picked, ".btr-instant-join-icon").src = game.icon ?? ""
+				req(picked, ".btr-instant-join-picked-name").textContent = game.name
 			} else {
 				search.value = ""
 				search.focus()
@@ -221,13 +223,13 @@ const askToStart = (): Promise<{ game: GameChoice | null } | false> =>
 						</button>
 					</li>`
 
-					item.$req("button").$on("click", () => pick(game))
+					on(req(item, "button"), "click", () => pick(game))
 					return item
 				}),
 			)
 		}
 
-		search.$on("input", () => {
+		on(search, "input", () => {
 			clearTimeout(searchTimer)
 			const query = search.value.trim()
 
@@ -248,7 +250,7 @@ const askToStart = (): Promise<{ game: GameChoice | null } | false> =>
 			}, 250)
 		})
 
-		unpick.$on("click", () => pick(null))
+		on(unpick, "click", () => pick(null))
 	})
 
 /** Not on your own profile. */
@@ -275,7 +277,7 @@ export const initInstantJoin = (userId: number, signal: AbortSignal): void => {
 						: "Instant Join"
 			button.setAttribute("aria-label", button.title)
 
-			const icon = button.$req<HTMLImageElement>(".btr-instant-join-game")
+			const icon = req<HTMLImageElement>(button, ".btr-instant-join-game")
 			icon.hidden = !game?.icon
 			icon.src = game?.icon ?? ""
 		}
@@ -351,9 +353,9 @@ export const initInstantJoin = (userId: number, signal: AbortSignal): void => {
 				</button>
 			</div>`
 
-			const button = wrap.$req<HTMLButtonElement>("button")
+			const button = req<HTMLButtonElement>(wrap, "button")
 			button.prepend(stateLayer())
-			button.$on("click", () => void start())
+			on(button, "click", () => void start())
 			buttons.add(button)
 
 			container.after(wrap)

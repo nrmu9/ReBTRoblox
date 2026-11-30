@@ -5,6 +5,7 @@ import { html } from "@/core/html"
 import { RobuxToCash } from "@/feat/robuxToCash"
 import { formatRobux, parseRobux, pickPrice, type ShownAmount } from "@/feat/robux/amounts"
 import { getBalance, onBalance } from "@/feat/robux/balance"
+import { req } from "@/core/query"
 
 const LINE = "btr-robux-after"
 
@@ -69,9 +70,9 @@ const makeLine = () =>
 	</div>`
 
 const fill = (line: Element, after: number) => {
-	const amount = line.$req(".btr-robux-after-amount")
-	const value = line.$req(".btr-robux-after-value")
-	const cash = line.$req<HTMLElement>(".btr-robuxToCash")
+	const amount = req(line, ".btr-robux-after-amount")
+	const value = req(line, ".btr-robux-after-value")
+	const cash = req<HTMLElement>(line, ".btr-robuxToCash")
 	const text = formatRobux(after)
 
 	// Only changed when it differs, as each change is a mutation the observer sees.

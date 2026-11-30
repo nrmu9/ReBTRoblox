@@ -1,6 +1,6 @@
 import { defineFeature } from "@/core/features/define"
 import { gameUniverseId } from "@/feat/game/dom"
-import { dateSince } from "@/core/date"
+import { dateSince, dateFormat } from "@/core/date"
 import { watch } from "@/core/watch"
 import { html } from "@/core/html"
 import { formatNumber, formatUrlName, getJson } from "@/core/util"
@@ -16,6 +16,8 @@ import {
 } from "@/feat/game/listSort"
 import { getPlaceVersions } from "@/feat/game/placeVersion"
 import { allPages, cursorParam } from "@/rbx/requests"
+import { on } from "@/core/events"
+import { find, req } from "@/core/query"
 
 // The first page is asked for with the page, to know if there is more than one place.
 
@@ -46,7 +48,7 @@ const placeCard = (place: UniversePlace) => {
 			<div class="game-card-info">
 				<span
 					class="info-label"
-					title="${new Date(place.updated).$format(`MMM D, YYYY, ${clockFormat()}`)}"
+					title="${dateFormat(new Date(place.updated), `MMM D, YYYY, ${clockFormat()}`)}"
 					>Updated ${dateSince(place.updated)}</span
 				>
 			</div>
@@ -54,7 +56,7 @@ const placeCard = (place: UniversePlace) => {
 	</div>`
 
 	if (place.isRoot) {
-		card.$req(".btr-place-info").append(html`<span class="info-label">Start Place</span>`)
+		req(card, ".btr-place-info").append(html`<span class="info-label">Start Place</span>`)
 	}
 
 	return card
@@ -78,14 +80,14 @@ const fillPane = (pane: HTMLElement, places: UniversePlace[], withSort: boolean)
 		<button type="button" class="btn-control-md btn-full-width btr-store-more" hidden>See More</button>
 	</div>`
 
-	const search = content.$req<HTMLInputElement>(".btr-store-search")
+	const search = req<HTMLInputElement>(content, ".btr-store-search")
 	const select = html<HTMLSelectElement>`<select
 		class="input-field rbx-select select-option"
 		aria-label="Sort places"
 	></select>`
-	const list = content.$req(".btr-place-cards")
-	const empty = content.$req(".btr-store-empty")
-	const more = content.$req<HTMLButtonElement>(".btr-store-more")
+	const list = req(content, ".btr-place-cards")
+	const empty = req(content, ".btr-store-empty")
+	const more = req<HTMLButtonElement>(content, ".btr-store-more")
 
 	for (const [value, label] of Object.entries(PLACE_SORTS)) {
 		select.append(html`<option value="${value}">${label}</option>`)
@@ -94,7 +96,7 @@ const fillPane = (pane: HTMLElement, places: UniversePlace[], withSort: boolean)
 	if (withSort) {
 		const group = html`<div class="rbx-select-group select-group"></div>`
 		group.append(select, html`<span class="icon-arrow icon-down-16x16"></span>`)
-		content.$req(".btr-store-controls").append(group)
+		req(content, ".btr-store-controls").append(group)
 	}
 
 	const versions = new Map<number, number>()
@@ -115,7 +117,10 @@ const fillPane = (pane: HTMLElement, places: UniversePlace[], withSort: boolean)
 		more.hidden = shown >= matching.length
 
 		void loadIcons("place", [...cards.keys()], (placeId, url) => {
-			cards.get(placeId)?.$find<HTMLImageElement>("img")?.setAttribute("src", url)
+			const card = cards.get(placeId)
+			if (card) {
+				find(card, "img")?.setAttribute("src", url)
+			}
 		})
 
 		const unknown = page.filter((place) => !versions.has(place.id)).map((place) => place.id)
@@ -128,7 +133,7 @@ const fillPane = (pane: HTMLElement, places: UniversePlace[], withSort: boolean)
 			const version = versions.get(placeId)
 
 			if (version) {
-				card.$req(".btr-place-version").textContent = `Version ${version}`
+				req(card, ".btr-place-version").textContent = `Version ${version}`
 			}
 		}
 	}
@@ -144,9 +149,9 @@ const fillPane = (pane: HTMLElement, places: UniversePlace[], withSort: boolean)
 		void showMore()
 	}
 
-	search.$on("input", update)
-	select.$on("change", update)
-	more.$on("click", () => void showMore())
+	on(search, "input", update)
+	on(select, "change", update)
+	on(more, "click", () => void showMore())
 	update()
 
 	pane.replaceChildren(content)
@@ -200,7 +205,7 @@ export const addSubplaces = async (universeId: number, withSort: boolean, signal
 		}
 	}
 
-	tab.$on("click", (event: MouseEvent) => {
+	on(tab, "click", (event: MouseEvent) => {
 		event.preventDefault()
 		openTab(tab, pane)
 		void load()

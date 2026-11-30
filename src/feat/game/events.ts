@@ -7,6 +7,8 @@ import { clockFormat } from "@/feat/clock"
 import { loadIcons } from "@/feat/game/icons"
 import { waitForRobloxResponse } from "@/feat/robloxResponses"
 import { eventDay, eventTimeRange, parseEvents, pastEvents, type GameEvent } from "@/feat/game/eventData"
+import { on } from "@/core/events"
+import { req } from "@/core/query"
 
 const API = "https://apis.roblox.com/virtual-events"
 const ROBLOX_EVENTS = ".virtual-event-game-details-container:not(.btr-past-events)"
@@ -50,7 +52,7 @@ const countLabel = (eventId: string, signal: AbortSignal) => {
 
 		label.hidden = false
 		label.title = `${formatNumber(going)} going`
-		label.$req(".playing-counts-label").textContent = formatNumber(going)
+		req(label, ".playing-counts-label").textContent = formatNumber(going)
 	})
 
 	return label
@@ -132,7 +134,7 @@ const pastCard = (event: GameEvent, signal: AbortSignal) => {
 		</div>
 	</li>`
 
-	card.$req(".btr-event-footer").append(countLabel(event.id, signal))
+	req(card, ".btr-event-footer").append(countLabel(event.id, signal))
 	return card
 }
 
@@ -147,8 +149,8 @@ const pastSection = (events: GameEvent[], signal: AbortSignal) => {
 		</button>
 	</div>`
 
-	const grid = section.$req(".game-details-page-events-grid")
-	const more = section.$req<HTMLButtonElement>(".btr-past-events-more")
+	const grid = req(section, ".game-details-page-events-grid")
+	const more = req<HTMLButtonElement>(section, ".btr-past-events-more")
 	let shown = 0
 	let perRow = 0
 
@@ -185,7 +187,7 @@ const pastSection = (events: GameEvent[], signal: AbortSignal) => {
 			(id, url) => {
 				page.forEach((event, index) => {
 					if (event.thumbnailId === id) {
-						cards[index]!.$req<HTMLImageElement>("img").src = url
+						req<HTMLImageElement>(cards[index]!, "img").src = url
 					}
 				})
 			},
@@ -193,7 +195,7 @@ const pastSection = (events: GameEvent[], signal: AbortSignal) => {
 		)
 	}
 
-	more.$on("click", () => showMore(perRow * MORE_ROWS))
+	on(more, "click", () => showMore(perRow * MORE_ROWS))
 	return section
 }
 

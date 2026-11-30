@@ -24,6 +24,8 @@ import {
 	type RequestSort,
 	type RequestView,
 } from "@/feat/profile/friendRequestFacts"
+import { on } from "@/core/events"
+import { req, find } from "@/core/query"
 
 const PAGE_SIZE = 36
 
@@ -69,9 +71,9 @@ const AGES: Choice<number>[] = [
 // Kept while the page is open, so coming back to the tab shows the same view.
 let view: RequestView = { ...DEFAULT_VIEW }
 
-const setChip = (chip: HTMLElement, on: boolean) => {
-	chip.className = `${CHIP} ${on ? CHIP_ON : CHIP_OFF} btr-request-chip`
-	chip.setAttribute("aria-pressed", String(on))
+const setChip = (chip: HTMLElement, active: boolean) => {
+	chip.className = `${CHIP} ${active ? CHIP_ON : CHIP_OFF} btr-request-chip`
+	chip.setAttribute("aria-pressed", String(active))
 }
 
 const closeMenus = () => document.querySelectorAll(".btr-request-menu").forEach((menu) => menu.remove())
@@ -83,19 +85,19 @@ const dropdownChip = <T>(choices: Choice<T>[], current: () => T, pick: (value: T
 			<span class="btr-glyph btr-glyph-chevron" aria-hidden="true"></span>
 		</button>
 	</div>`
-	const chip = holder.$req<HTMLButtonElement>("button")
+	const chip = req<HTMLButtonElement>(holder, "button")
 	chip.prepend(stateLayer())
 
 	const update = () => {
 		const value = current()
-		chip.$req(".btr-request-chip-text").textContent =
+		req(chip, ".btr-request-chip-text").textContent =
 			choices.find((choice) => choice.value === value)?.label ?? ""
 		setChip(chip, value !== choices[0].value)
 	}
 
-	chip.$on("click", (event: MouseEvent) => {
+	on(chip, "click", (event: MouseEvent) => {
 		event.stopPropagation()
-		const open = holder.$find(".btr-request-menu")
+		const open = find(holder, ".btr-request-menu")
 		closeMenus()
 
 		if (open) {
@@ -112,22 +114,22 @@ const dropdownChip = <T>(choices: Choice<T>[], current: () => T, pick: (value: T
 				<span class="btr-glyph btr-glyph-check" aria-hidden="true"></span>
 			</button>`
 			item.prepend(stateLayer())
-			item.$req(".foundation-web-menu-item-title").textContent = choice.label
+			req(item, ".foundation-web-menu-item-title").textContent = choice.label
 			item.setAttribute("aria-checked", String(choice.value === current()))
-			item.$on("click", (ev: MouseEvent) => {
+			on(item, "click", (ev: MouseEvent) => {
 				ev.stopPropagation()
 				closeMenus()
 				pick(choice.value)
 				update()
 			})
-			menu.$req("[role=group]").append(item)
+			req(menu, "[role=group]").append(item)
 		}
 
 		holder.append(menu)
 
 		// A click has no detail only from the keyboard, where focus should follow.
 		if (!event.detail) {
-			menu.$find<HTMLElement>("[aria-checked=true]")?.focus()
+			find<HTMLElement>(menu, "[aria-checked=true]")?.focus()
 		}
 	})
 
@@ -138,11 +140,11 @@ const dropdownChip = <T>(choices: Choice<T>[], current: () => T, pick: (value: T
 const toggleChip = (label: string, current: () => boolean, flip: () => void) => {
 	const chip = html`<button type="button"><span class="text-no-wrap"></span></button>`
 	chip.prepend(stateLayer())
-	chip.$req("span.text-no-wrap").textContent = label
+	req(chip, "span.text-no-wrap").textContent = label
 
 	const update = () => setChip(chip, current())
 
-	chip.$on("click", () => {
+	on(chip, "click", () => {
 		flip()
 		update()
 	})
@@ -186,17 +188,17 @@ const makeCard = (request: FriendRequest, name: RequesterName | undefined, image
 	card.dataset.userId = String(request.userId)
 
 	if (!image) {
-		card.$req(".avatar-card-image").classList.add("shimmer")
+		req(card, ".avatar-card-image").classList.add("shimmer")
 	}
 
 	if (name?.verified) {
-		card.$req(".avatar-name-container").append(
+		req(card, ".avatar-name-container").append(
 			html`<img class="verified-badge-friends-img" src="${VERIFIED_BADGE}" alt="Verified badge" />`,
 		)
 	}
 
 	if (request.mutuals > 0) {
-		card.$req(".avatar-card-caption").append(
+		req(card, ".avatar-card-caption").append(
 			html`<div class="avatar-card-footer avatar-card-label">
 				<span class="mutual-friends-tooltip-label">${mutualText(request.mutuals)}</span>
 			</div>`,
@@ -205,7 +207,7 @@ const makeCard = (request: FriendRequest, name: RequesterName | undefined, image
 
 	labelRequestCard(card, request)
 
-	const buttons = card.$req(".avatar-card-btns")
+	const buttons = req(card, ".avatar-card-btns")
 	const answer = async (accept: boolean) => {
 		buttons.querySelectorAll("button").forEach((button) => (button.disabled = true))
 
@@ -219,8 +221,8 @@ const makeCard = (request: FriendRequest, name: RequesterName | undefined, image
 		}
 	}
 
-	buttons.$req(".ignore-friend").$on("click", () => answer(false))
-	buttons.$req(".accept-friend").$on("click", () => answer(true))
+	on(req(buttons, ".ignore-friend"), "click", () => answer(false))
+	on(req(buttons, ".accept-friend"), "click", () => answer(true))
 
 	return card
 }
@@ -243,7 +245,7 @@ const attach = (header: Element, signal: AbortSignal) => {
 		<div class="btr-request-chips"></div>
 		<span class="btr-request-status text-body-medium content-muted" role="status"></span>
 	</div>`
-	const status = bar.$req(".btr-request-status")
+	const status = req(bar, ".btr-request-status")
 	let run = 0
 	let matches: FriendRequest[] = []
 	let shown = 0
@@ -329,7 +331,7 @@ const attach = (header: Element, signal: AbortSignal) => {
 		>
 			Show more
 		</button>`
-		more.$on("click", () => showMore(list, more, token))
+		on(more, "click", () => showMore(list, more, token))
 		content.append(list, more)
 
 		if (matches.length) {
@@ -383,14 +385,14 @@ const attach = (header: Element, signal: AbortSignal) => {
 	const reset = html<HTMLButtonElement>`<button type="button" class="btr-request-reset text-label-medium">
 		Reset
 	</button>`
-	reset.$on("click", () => {
+	on(reset, "click", () => {
 		view = { ...DEFAULT_VIEW }
 		chips.forEach((chip) => chip.update())
 		void apply()
 	})
 
 	reset.hidden = isDefaultView(view)
-	bar.$req(".btr-request-chips").append(...chips.map((chip) => chip.element), reset)
+	req(bar, ".btr-request-chips").append(...chips.map((chip) => chip.element), reset)
 	header.after(bar)
 
 	const outside = (event: Event) => {

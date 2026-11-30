@@ -5,6 +5,8 @@ import { SETTINGS } from "@/feat/settings"
 import { loggedInUser, loggedInUserPromise } from "@/core/user"
 import { RobloxApi } from "@/rbx/RobloxApi"
 import type { VoiceSettingsResponse } from "@/rbx/types"
+import { req } from "@/core/query"
+import { waitFor } from "@/core/watch"
 
 const SETTING = "general.voiceChatStatus"
 
@@ -178,8 +180,8 @@ function render(): void {
 	const now = Date.now()
 	const state = readState(settings, now)
 
-	const status = item.$req<HTMLElement>(".btr-voice-status")
-	const timer = item.$req<HTMLElement>(".btr-voice-timer")
+	const status = req<HTMLElement>(item, ".btr-voice-status")
+	const timer = req<HTMLElement>(item, ".btr-voice-timer")
 
 	const remaining = state.until ? state.until - now : 0
 	const countdown = state.kind === "banned" && remaining > 0 ? formatRemaining(remaining) : ""
@@ -264,7 +266,11 @@ export const btrVoiceStatus = {
 			return
 		}
 
-		document.$watch("#btr-placeholder-voice", (node: HTMLElement) => {
+		void waitFor("#btr-placeholder-voice").then((node) => {
+			if (!node) {
+				return
+			}
+
 			item = buildItem()
 			node.replaceWith(item)
 			render()

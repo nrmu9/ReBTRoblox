@@ -4,6 +4,7 @@ import { watch } from "@/core/watch"
 import { SETTINGS } from "@/feat/settings"
 import { profileViewer } from "@/feat/profile/viewer"
 import { findUserId, hasRobloxPlus } from "@/feat/robux/transferData"
+import { on } from "@/core/events"
 
 const open = (me: number, userId: number) =>
 	void import("@/feat/robux/sendDialog").then(({ openSendRobux }) => openSendRobux(me, userId))
@@ -59,7 +60,7 @@ export const initSendRobuxProfile = (me: number, userId: number, signal: AbortSi
 				title.textContent = "Send Robux"
 			}
 
-			item.$on("click", () => {
+			on(item, "click", () => {
 				closeMenu(menu)
 				open(me, userId)
 			})

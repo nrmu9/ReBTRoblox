@@ -2,6 +2,8 @@ import { defineFeature } from "@/core/features/define"
 import { STATE_LAYER } from "@/ui/stateLayer"
 import { html } from "@/core/html"
 import { SETTINGS } from "@/feat/settings"
+import { req } from "@/core/query"
+import { on } from "@/core/events"
 
 // Rows are tagged by inject/serverCards.ts; layout is all CSS, leaving Roblox's markup.
 
@@ -53,7 +55,7 @@ const pinButton = (row: HTMLElement) => {
 		</span>
 	</button>`
 
-	button.$on("click", (ev: MouseEvent) => {
+	on(button, "click", (ev: MouseEvent) => {
 		ev.preventDefault()
 		ev.stopPropagation()
 
@@ -75,7 +77,7 @@ const showPin = (row: HTMLElement, pins: Set<string>) => {
 	const button = row.querySelector<HTMLButtonElement>(".btr-private-pin")
 
 	if (button) {
-		button.$req(".btr-private-pin-label").textContent = pinned ? "Unpin" : "Pin"
+		req(button, ".btr-private-pin-label").textContent = pinned ? "Unpin" : "Pin"
 		button.title = pinned
 			? "Stop keeping this server at the top"
 			: "Keep this server at the top of the list"

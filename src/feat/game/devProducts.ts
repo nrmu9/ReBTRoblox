@@ -22,6 +22,8 @@ import {
 	type DevProduct,
 	type ProductSort,
 } from "@/feat/game/listSort"
+import { on } from "@/core/events"
+import { req } from "@/core/query"
 
 /** Cards shown at first and added by each See More: five rows of six. */
 const PAGE_SIZE = 30
@@ -48,7 +50,7 @@ const productCard = (product: DevProduct, universeId: number, discount: Discount
 		</div>
 	</li>`
 
-	const price = card.$req(".store-card-price")
+	const price = req(card, ".store-card-price")
 
 	if (product.forSale && product.price !== null) {
 		price.append(
@@ -95,11 +97,11 @@ const buildSection = (
 		<button type="button" class="btn-control-md btn-full-width btr-store-more" hidden>See More</button>
 	</div>`
 
-	const search = section.$req<HTMLInputElement>(".btr-store-search")
-	const select = section.$req<HTMLSelectElement>("select")
-	const list = section.$req("ul")
-	const empty = section.$req(".btr-store-empty")
-	const more = section.$req<HTMLButtonElement>(".btr-store-more")
+	const search = req<HTMLInputElement>(section, ".btr-store-search")
+	const select = req<HTMLSelectElement>(section, "select")
+	const list = req(section, "ul")
+	const empty = req(section, ".btr-store-empty")
+	const more = req<HTMLButtonElement>(section, ".btr-store-more")
 
 	for (const [value, label] of Object.entries(PRODUCT_SORTS)) {
 		select.append(html`<option value="${value}">${label}</option>`)
@@ -117,7 +119,7 @@ const buildSection = (
 
 	if (filter) {
 		search.after(filter.wrap)
-		filter.select.$on("change", () => update())
+		on(filter.select, "change", () => update())
 	}
 
 	let matching: DevProduct[] = []
@@ -132,7 +134,7 @@ const buildSection = (
 			list.append(card)
 
 			if (product.iconId) {
-				images.set(product.iconId, [...(images.get(product.iconId) ?? []), card.$req("img")])
+				images.set(product.iconId, [...(images.get(product.iconId) ?? []), req(card, "img")])
 			}
 		}
 
@@ -168,9 +170,9 @@ const buildSection = (
 		showMore()
 	}
 
-	search.$on("input", update)
-	select.$on("change", update)
-	more.$on("click", showMore)
+	on(search, "input", update)
+	on(select, "change", update)
+	on(more, "click", showMore)
 	update()
 
 	return section

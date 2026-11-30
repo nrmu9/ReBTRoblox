@@ -2,10 +2,12 @@ import { emit } from "@/core/btrEvents"
 import { trapScroll } from "@/core/dom"
 import { html } from "@/core/html"
 import { leave } from "@/core/leave"
-import { toastArea } from "@/feat/toasts"
+import { toastArea } from "@/ui/toast"
 import { NOTES } from "@/feat/whatsNew/notes"
 import { compareVersions } from "@/feat/whatsNew/version"
 import { showMajorRelease, type Release } from "@/feat/whatsNewMajor"
+import { on } from "@/core/events"
+import { req } from "@/core/query"
 
 // Loaded only when there is something to show, so the notes stay out of every page load.
 
@@ -60,7 +62,7 @@ const showReleases = (releases: Release[], onDismiss?: () => void): void => {
 	</div>`
 
 	trapScroll(card)
-	const body = card.$req(".btr-whatsnew-body")
+	const body = req(card, ".btr-whatsnew-body")
 
 	for (const release of releases) {
 		if (releases.length > 1) {
@@ -79,7 +81,7 @@ const showReleases = (releases: Release[], onDismiss?: () => void): void => {
 
 			if (page) {
 				const open = html`<button type="button" class="btr-whatsnew-open">Open in settings</button>`
-				open.$on("click", () => {
+				on(open, "click", () => {
 					emit("btr-open-settings", page)
 				})
 				item.append(open)
@@ -97,8 +99,8 @@ const showReleases = (releases: Release[], onDismiss?: () => void): void => {
 		onDismiss?.()
 	}
 
-	card.$req(".btr-whatsnew-close").$on("click", close)
-	card.$req(".btr-whatsnew-done").$on("click", close)
+	on(req(card, ".btr-whatsnew-close"), "click", close)
+	on(req(card, ".btr-whatsnew-done"), "click", close)
 
 	toastArea().prepend(card)
 }

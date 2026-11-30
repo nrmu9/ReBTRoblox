@@ -11,6 +11,9 @@ import {
 	type ErrorGroup,
 } from "@/feat/errorLog"
 import type { SettingsModalState } from "@/feat/settingsPanel/state"
+import { on } from "@/core/events"
+import { dateSince } from "@/core/date"
+import { find, req } from "@/core/query"
 
 const SHOWN = 10
 
@@ -23,14 +26,14 @@ const entryRow = (entry: ErrorGroup) => {
 		<div class="btr-error-log-message"></div>
 	</li>`
 
-	row.$req(".btr-error-log-where").textContent = [entry.where, stackFunction(entry.stack), entry.page]
+	req(row, ".btr-error-log-where").textContent = [entry.where, stackFunction(entry.stack), entry.page]
 		.filter(Boolean)
 		.join(" · ")
-	row.$req(".btr-error-log-when").textContent =
+	req(row, ".btr-error-log-when").textContent =
 		entry.count > 1
-			? `${entry.count} times, last ${new Date(entry.at).$since()}`
-			: new Date(entry.at).$since()
-	row.$req(".btr-error-log-message").textContent = entry.message
+			? `${entry.count} times, last ${dateSince(new Date(entry.at))}`
+			: dateSince(new Date(entry.at))
+	req(row, ".btr-error-log-message").textContent = entry.message
 
 	return row
 }
@@ -57,17 +60,18 @@ export const errorLogCard = () =>
 	</div>`
 
 export const setupErrorLog = (modal: SettingsModalState) => {
-	const card: HTMLElement | null = modal.contentDivs.advanced?.$find(".btr-error-log") ?? null
+	const advanced = modal.contentDivs.advanced
+	const card = advanced ? find(advanced, ".btr-error-log") : null
 
 	if (!card) {
 		return
 	}
 
-	const summary = card.$req(".btr-error-log-summary")
-	const list = card.$req(".btr-error-log-list")
-	const copy = card.$req<HTMLButtonElement>(".btr-error-log-copy")
-	const clear = card.$req<HTMLButtonElement>(".btr-error-log-clear")
-	const report = card.$req<HTMLButtonElement>(".btr-error-log-report")
+	const summary = req(card, ".btr-error-log-summary")
+	const list = req(card, ".btr-error-log-list")
+	const copy = req<HTMLButtonElement>(card, ".btr-error-log-copy")
+	const clear = req<HTMLButtonElement>(card, ".btr-error-log-clear")
+	const report = req<HTMLButtonElement>(card, ".btr-error-log-report")
 	let log: ErrorEntry[] = []
 
 	const render = async () => {
@@ -81,7 +85,7 @@ export const setupErrorLog = (modal: SettingsModalState) => {
 		list.hidden = !log.length
 	}
 
-	copy.$on("click", async () => {
+	on(copy, "click", async () => {
 		try {
 			await navigator.clipboard.writeText(errorReport(log))
 			copy.textContent = "Copied"
@@ -92,7 +96,7 @@ export const setupErrorLog = (modal: SettingsModalState) => {
 		setTimeout(() => (copy.textContent = "Copy report"), 2000)
 	})
 
-	report.$on("click", async () => {
+	on(report, "click", async () => {
 		// Copied before the new tab takes focus, which the clipboard needs.
 		if (log.length) {
 			await navigator.clipboard.writeText(errorReport(log)).catch(() => {})
@@ -105,7 +109,7 @@ export const setupErrorLog = (modal: SettingsModalState) => {
 		)
 	})
 
-	clear.$on("click", () => clearErrorLog())
+	on(clear, "click", () => clearErrorLog())
 
 	storage.onChanged("errorLog", () => void render())
 	void render()

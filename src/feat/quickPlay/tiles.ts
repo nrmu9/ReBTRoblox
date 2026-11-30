@@ -8,6 +8,8 @@ import { flipBookmark, isBookmarked, onBookmarksChange } from "@/feat/bookmarks/
 import { getPlaceInfo, type PlaceInfo } from "@/feat/quickPlay/details"
 import { closeServerMenu, openServerMenu } from "@/feat/quickPlay/menu"
 import { stateLayer } from "@/ui/stateLayer"
+import { on } from "@/core/events"
+import { req, find } from "@/core/query"
 
 // One listener on the document; a tile gets its buttons the first time it's hovered.
 
@@ -77,8 +79,8 @@ const readableReason = (reason: string) =>
 		: "Not available right now"
 
 const showPlay = (tile: Tile) => {
-	const button = tile.overlay.$req<HTMLButtonElement>(".btr-qp-play")
-	const label = button.$req(".btr-qp-play-label")
+	const button = req<HTMLButtonElement>(tile.overlay, ".btr-qp-play")
+	const label = req(button, ".btr-qp-play-label")
 	const info = tile.info
 
 	button.disabled = info?.state === "blocked"
@@ -99,7 +101,7 @@ const showPlay = (tile: Tile) => {
 }
 
 const showBookmark = (tile: Tile) => {
-	const button = tile.overlay.$find<HTMLButtonElement>(".btr-qp-bookmark")
+	const button = find<HTMLButtonElement>(tile.overlay, ".btr-qp-bookmark")
 	const universeId = tile.info?.universeId ?? tile.universeId
 
 	if (!button) {
@@ -110,7 +112,7 @@ const showBookmark = (tile: Tile) => {
 	button.setAttribute("aria-pressed", String(saved))
 	button.title = saved ? "Remove bookmark" : "Bookmark"
 	button.setAttribute("aria-label", button.title)
-	button.$req(".btr-icon-bookmark").classList.toggle("btr-icon-bookmark-filled", saved)
+	req(button, ".btr-icon-bookmark").classList.toggle("btr-icon-bookmark-filled", saved)
 }
 
 const load = async (tile: Tile) => {
@@ -139,10 +141,10 @@ const makeOverlay = (tile: Omit<Tile, "overlay">, myId: number): HTMLElement => 
 		overlay.addEventListener(type, keepFromTile)
 	}
 
-	const play = overlay.$req<HTMLButtonElement>(".btr-qp-play")
+	const play = req<HTMLButtonElement>(overlay, ".btr-qp-play")
 	play.prepend(stateLayer())
 
-	play.$on("click", (ev: MouseEvent) => {
+	on(play, "click", (ev: MouseEvent) => {
 		const full = tiles.get(tile.link)
 
 		// Paid games open their page, where Roblox sells access.
@@ -168,7 +170,7 @@ const makeOverlay = (tile: Omit<Tile, "overlay">, myId: number): HTMLElement => 
 		</button>`
 
 		servers.prepend(stateLayer())
-		servers.$on("click", (ev: MouseEvent) => {
+		on(servers, "click", (ev: MouseEvent) => {
 			ev.preventDefault()
 
 			if (servers.getAttribute("aria-expanded") === "true") {
@@ -189,7 +191,7 @@ const makeOverlay = (tile: Omit<Tile, "overlay">, myId: number): HTMLElement => 
 		</button>`
 
 		bookmark.prepend(stateLayer())
-		bookmark.$on("click", async (ev: MouseEvent) => {
+		on(bookmark, "click", async (ev: MouseEvent) => {
 			ev.preventDefault()
 			const full = tiles.get(tile.link)
 			const info = full?.info ?? (full ? await load(full) : null)

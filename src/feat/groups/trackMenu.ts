@@ -1,6 +1,8 @@
 import { defineFeature } from "@/core/features/define"
 import { openTracked } from "@/feat/activity/open"
 import { keepTrackLabel } from "@/feat/activity/trackMenu"
+import { on } from "@/core/events"
+import { find } from "@/core/query"
 
 // The header's ... button, or its narrow window copy.
 const MENU_BUTTON =
@@ -42,7 +44,7 @@ export const groupTrackMenuFeature = defineFeature({
 				return
 			}
 
-			let item = list.$find<HTMLElement>(":scope > .btr-track-menu-item")
+			let item = find<HTMLElement>(list, ":scope > .btr-track-menu-item")
 
 			if (!item) {
 				// Roblox's own entries' look, without their ripple.
@@ -52,7 +54,7 @@ export const groupTrackMenuFeature = defineFeature({
 				item.tabIndex = -1
 				keepTrackLabel(item, "group", groupId)
 
-				item.$on("click", () => {
+				on(item, "click", () => {
 					list.closest(".MuiPopover-root")?.querySelector<HTMLElement>(".MuiBackdrop-root")?.click()
 					// The page title is the name followed by - Roblox.
 					openTracked(

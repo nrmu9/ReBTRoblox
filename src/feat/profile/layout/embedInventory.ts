@@ -2,6 +2,7 @@ import { defineFeature } from "@/core/features/define"
 import { html } from "@/core/html"
 import { ready } from "@/core/util"
 import { RobloxApi } from "@/rbx/RobloxApi"
+import { req } from "@/core/query"
 
 /** Their inventory page in a frame at the bottom of ReBTRoblox's layout. */
 export const embedInventoryFeature = defineFeature({
@@ -22,7 +23,7 @@ export const embedInventoryFeature = defineFeature({
 		section.style.display = ""
 
 		ready(async () => {
-			const placeholder = section.$req(".placeholder-inventory")
+			const placeholder = req(section, ".placeholder-inventory")
 
 			// If Roblox doesn't answer, the frame loads as usual and shows whichever it is.
 			if ((await RobloxApi.inventory.canViewInventory(userId)) === false) {
@@ -42,7 +43,7 @@ export const embedInventoryFeature = defineFeature({
 				sandbox="allow-same-origin allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox"
 			></iframe>`
 
-			ctx.on<MessageEvent>(window, "message", (ev) => {
+			ctx.on(window, "message", (ev) => {
 				if (ev.origin !== location.origin || ev.source !== iframe.contentWindow) {
 					return
 				}

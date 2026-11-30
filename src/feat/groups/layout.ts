@@ -1,32 +1,34 @@
 import { modifyAngularTemplate } from "@/core/angularTemplates"
 import { defineFeature } from "@/core/features/define"
 import { html } from "@/core/html"
+import { on } from "@/core/events"
+import { req, find } from "@/core/query"
 
 const BODY_CLASS = "btr-redesign"
 
 const moveAboutSections = (baseTemplate: HTMLElement, aboutTemplate: HTMLElement) => {
-	const tabs = baseTemplate.$req(".rbx-tabs-horizontal")
+	const tabs = req(baseTemplate, ".rbx-tabs-horizontal")
 
 	// Announcements go above the tabs; events, the shout and the wall stay in About.
-	const announcements = aboutTemplate.$find("#group-announcements")
+	const announcements = find(aboutTemplate, "#group-announcements")
 	if (announcements) {
 		announcements.removeAttribute("ng-switch-when")
 		tabs.before(announcements)
 	}
 
-	const games = aboutTemplate.$find("group-games")
+	const games = find(aboutTemplate, "group-games")
 	if (games) {
 		games.setAttribute("ng-show", `!btrCustomTab.name`)
 	}
 
-	const payouts = aboutTemplate.$find("group-payouts")
+	const payouts = find(aboutTemplate, "group-payouts")
 	if (payouts) {
 		payouts.setAttribute("layout", "layout")
 		payouts.setAttribute("ng-show", `btrCustomTab.name === "payouts"`)
 	}
 
 	// Community posts go below the tabs, on every tab but Posts itself.
-	const discovery = aboutTemplate.$find("group-forums-discovery")
+	const discovery = find(aboutTemplate, "group-forums-discovery")
 	if (discovery) {
 		discovery.removeAttribute("ng-switch-when")
 		discovery.setAttribute("ng-show", "layout.activeTab !== groupDetailsConstants.tabs.forums")
@@ -35,7 +37,7 @@ const moveAboutSections = (baseTemplate: HTMLElement, aboutTemplate: HTMLElement
 }
 
 const widenTabs = (template: HTMLElement) => {
-	const tab = template.$req(".rbx-tab")
+	const tab = req(template, ".rbx-tab")
 
 	tab.setAttribute("btr-custom-tab", "btrCustomTab")
 	tab.setAttribute(
@@ -83,7 +85,7 @@ export const groupMorePillFeature = defineFeature({
 		// The "more" link is found when the pill is clicked, as Roblox can draw it again.
 		ctx.watch<HTMLElement>(".profile-insights-container", (insights) => {
 			const header = insights.closest(".group-profile-header")
-			if (!header || insights.$find(".btr-more-pill")) {
+			if (!header || find(insights, ".btr-more-pill")) {
 				return
 			}
 
@@ -94,10 +96,10 @@ export const groupMorePillFeature = defineFeature({
 				More
 			</button>`
 
-			pill.$on("click", (ev: Event) => {
+			on(pill, "click", (ev: Event) => {
 				ev.preventDefault()
 				ev.stopPropagation()
-				header.$find<HTMLElement>(".description-more-btn")?.click()
+				find<HTMLElement>(header, ".description-more-btn")?.click()
 			})
 
 			insights.append(pill)

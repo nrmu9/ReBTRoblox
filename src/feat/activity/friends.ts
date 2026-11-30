@@ -15,7 +15,7 @@ import {
 	setState,
 	type ActivityEvent,
 } from "@/feat/activity/store"
-import { RobloxApi } from "@/rbx/RobloxApi"
+import { api, orNull } from "@/api"
 
 const listKey = (userId: number) => `friends:${userId}`
 
@@ -234,8 +234,9 @@ const blockBetween = async (otherId: number): Promise<"blockedYou" | "blockedByY
 	// The profile can lag the event that a block caused.
 	await delay(1500)
 
-	const json = await RobloxApi.userProfiles.getComponents(otherId, ["About", "Actions"]).catch(() => null)
-	const actions = json?.components?.Actions
+	const json = await orNull(api.profiles.components({ userId: otherId, components: ["About", "Actions"] }))
+	const components = json?.components as { About?: unknown; Actions?: any } | undefined
+	const actions = components?.Actions
 
 	if (!actions) {
 		return null
@@ -245,10 +246,7 @@ const blockBetween = async (otherId: number): Promise<"blockedYou" | "blockedByY
 		return "blockedByYou"
 	}
 
-	if (
-		!json.components.About &&
-		actions.buttons?.some?.((button: any) => button?.type === "CannotAddFriend")
-	) {
+	if (!components?.About && actions.buttons?.some?.((button: any) => button?.type === "CannotAddFriend")) {
 		return "blockedYou"
 	}
 

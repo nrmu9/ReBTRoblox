@@ -5,6 +5,8 @@ import { leave } from "@/core/leave"
 import { injectScript } from "@/core/messaging"
 import { isFlag, isId, isRecord, isText } from "@/core/pageInput"
 import { RobloxApi } from "@/rbx/RobloxApi"
+import { on } from "@/core/events"
+import { req } from "@/core/query"
 
 interface Vector {
 	X: number
@@ -110,10 +112,10 @@ const EASE = "cubic-bezier(0.2, 0, 0, 1)"
 
 /** Slid by script: Firefox lacks interpolate-size, so CSS can't animate to height: auto. */
 const slideOpen = (item: HTMLDetailsElement) => {
-	const panel = item.$req(".btr-adjust-panel")
+	const panel = req(item, ".btr-adjust-panel")
 	let running: Animation | null = null
 
-	item.$req("summary").$on("click", (ev: Event) => {
+	on(req(item, "summary"), "click", (ev: Event) => {
 		ev.preventDefault()
 
 		const opening = !item.classList.contains("btr-adjust-expanded")
@@ -158,7 +160,7 @@ const render = async (list: Worn[]) => {
 	}
 
 	const bounds = await getBounds()
-	const body = panel.$req(".btr-adjust-body")
+	const body = req(panel, ".btr-adjust-body")
 	const open = new Set(
 		[...body.querySelectorAll<HTMLElement>(".btr-adjust-item.btr-adjust-expanded")].map(
 			(x) => x.dataset.id,
@@ -197,8 +199,8 @@ const render = async (list: Worn[]) => {
 		item.classList.toggle("btr-adjust-expanded", item.open)
 		slideOpen(item)
 
-		const controls = item.$req(".btr-adjust-controls")
-		const status = item.$req(".btr-adjust-status")
+		const controls = req(item, ".btr-adjust-controls")
+		const status = req(item, ".btr-adjust-status")
 
 		if (!limits) {
 			controls.append(html`<p class="btr-adjust-empty">Roblox doesn't limit this type.</p>`)
@@ -233,8 +235,8 @@ const render = async (list: Worn[]) => {
 					<output></output>
 				</label>`
 
-				const input = row.$req<HTMLInputElement>("input")
-				const output = row.$req("output")
+				const input = req<HTMLInputElement>(row, "input")
+				const output = req(row, "output")
 				input.dataset.key = key
 
 				const show = () => {
@@ -247,8 +249,8 @@ const render = async (list: Worn[]) => {
 								: number.toFixed(2)
 				}
 
-				input.$on("input", show)
-				input.$on("change", () => {
+				on(input, "input", show)
+				on(input, "change", () => {
 					const number = round(Number(input.value), slider.step)
 
 					if (slider.group === "scale") {
@@ -271,7 +273,7 @@ const render = async (list: Worn[]) => {
 			controls.append(group)
 		}
 
-		item.$req(".btr-adjust-reset").$on("click", () => {
+		on(req(item, ".btr-adjust-reset"), "click", () => {
 			Object.assign(meta, DEFAULT_META())
 			save()
 		})
@@ -307,7 +309,7 @@ const openPanel = (list: Worn[]) => {
 		}
 
 		trapScroll(panel)
-		panel.$req(".btr-adjust-close").$on("click", close)
+		on(req(panel, ".btr-adjust-close"), "click", close)
 		document.addEventListener("keydown", onKey)
 		document.body.append(panel)
 	}

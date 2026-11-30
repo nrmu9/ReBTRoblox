@@ -1,5 +1,5 @@
 import { deferredPromise } from "@/core/deferred"
-import { IS_BACKGROUND_PAGE, STORAGE } from "@/core/env"
+import { IS_BACKGROUND_PAGE } from "@/core/env"
 import type { PageSettings } from "@/core/messages"
 import { backgroundScript, contentScript } from "@/core/messaging"
 import { DEFAULT_SETTINGS, getSettingDef, SETTING_PATHS } from "@/feat/settings/defaults"
@@ -81,7 +81,7 @@ const flush = (isRetry = false) => {
 		.map(([path, entry]): [string, unknown] => [path, entry.value])
 	const payload = makePayload(overrides, Date.now())
 
-	STORAGE.set({ [STORAGE_KEY]: payload }, () => {
+	chrome.storage.local.set({ [STORAGE_KEY]: payload }, () => {
 		const error = chrome.runtime.lastError
 
 		if (!error) {
@@ -179,7 +179,7 @@ const markLoaded = () => {
 }
 
 const loadFromStorage = () => {
-	STORAGE.get([STORAGE_KEY, LEGACY_STORAGE_KEY], (data) => {
+	chrome.storage.local.get([STORAGE_KEY, LEGACY_STORAGE_KEY], (data) => {
 		loadError = chrome.runtime.lastError
 
 		if (loadError) {
@@ -386,7 +386,7 @@ if (IS_BACKGROUND_PAGE) {
 		}
 
 		// Private ones come from storage instead, a moment later; their listeners pick them up.
-		STORAGE.get(STORAGE_KEY, (data) => {
+		chrome.storage.local.get(STORAGE_KEY, (data) => {
 			const stored = chrome.runtime.lastError ? null : readPayload(data?.[STORAGE_KEY])
 
 			if (stored) {

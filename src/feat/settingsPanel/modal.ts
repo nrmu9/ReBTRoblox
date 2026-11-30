@@ -27,6 +27,9 @@ import { setupReloadPrompt } from "@/feat/settingsPanel/reload"
 import { upgradeSelects } from "@/feat/settingsPanel/select"
 import type { SettingsModalState } from "@/feat/settingsPanel/state"
 import { onEscape, trapFocus } from "@/ui/layers"
+import { on } from "@/core/events"
+import { findAll, req } from "@/core/query"
+import { waitFor } from "@/core/watch"
 
 /** Ends when the panel closes, taking its Escape layer and focus trap with it. */
 let openLayer: AbortController | null = null
@@ -51,8 +54,8 @@ export const SettingsPanel: SettingsModalState = {
 			onEscape(() => this.toggle(false), openLayer.signal)
 			trapFocus(this.settingsDiv, openLayer.signal)
 
-			document.$watch(">body", (body: HTMLElement) => {
-				if (!this.visible) {
+			void waitFor("body").then((body) => {
+				if (!body || !this.visible) {
 					return
 				}
 
@@ -79,7 +82,7 @@ export const SettingsPanel: SettingsModalState = {
 			if (location.hostname === "create.roblox.com") {
 				this.settingsDiv.classList.add("btr-dark-theme")
 			} else {
-				const copyThemeFromElement = (target: any) => {
+				const copyThemeFromElement = (target: Element) => {
 					this.settingsDiv.classList.toggle(
 						"btr-light-theme",
 						target.classList.contains("light-theme"),
@@ -90,18 +93,17 @@ export const SettingsPanel: SettingsModalState = {
 					)
 				}
 
-				document.$watch(
+				void waitFor(
 					".light-theme:not(.btr-settings-modal), .dark-theme:not(.btr-settings-modal)",
-					(target: any) => {
-						if (this.themeObserver || !this.settingsDiv.parentNode) {
-							return
-						}
+				).then((target) => {
+					if (!target || this.themeObserver || !this.settingsDiv.parentNode) {
+						return
+					}
 
-						this.themeObserver = new MutationObserver(() => copyThemeFromElement(target))
-						this.themeObserver.observe(target, { attributeFilter: ["class"], attributes: true })
-						copyThemeFromElement(target)
-					},
-				)
+					this.themeObserver = new MutationObserver(() => copyThemeFromElement(target))
+					this.themeObserver.observe(target, { attributeFilter: ["class"], attributes: true })
+					copyThemeFromElement(target)
+				})
 			}
 
 			const lastContentOpen = sessionStorage.getItem("btr-settings-open")
@@ -152,15 +154,15 @@ export const SettingsPanel: SettingsModalState = {
 			page.classList.toggle("selected", pageName === name)
 		}
 
-		for (const tab of this.settingsDiv.$findAll(".btr-settings-tab")) {
+		for (const tab of findAll(this.settingsDiv, ".btr-settings-tab")) {
 			const selected = tab.dataset.page === name
 			tab.classList.toggle("selected", selected)
 			tab.setAttribute("aria-selected", String(selected))
 			tab.tabIndex = selected ? 0 : -1
 		}
 
-		this.settingsDiv.$req(".btr-settings-title").textContent = this.contentDivs[name].dataset.label
-		this.settingsDiv.$req(".btr-settings-body").scrollTop = 0
+		req(this.settingsDiv, ".btr-settings-title").textContent = this.contentDivs[name].dataset.label
+		req(this.settingsDiv, ".btr-settings-body").scrollTop = 0
 
 		this.currentContent = name
 		sessionStorage.setItem("btr-settings-open", name)
@@ -181,7 +183,7 @@ export const SettingsPanel: SettingsModalState = {
 		this.settingsDiv = settingsShell()
 		trapScroll(this.settingsDiv, { covers: true })
 
-		const body: HTMLElement = this.settingsDiv.$req(".btr-settings-body")
+		const body: HTMLElement = req(this.settingsDiv, ".btr-settings-body")
 
 		if (SETTINGS.loadError) {
 			body.prepend(
@@ -189,7 +191,7 @@ export const SettingsPanel: SettingsModalState = {
 			)
 		}
 
-		this.settingsDiv.$on("click", (ev: MouseEvent) => {
+		on(this.settingsDiv, "click", (ev: MouseEvent) => {
 			if (ev.target === this.settingsDiv) {
 				this.toggle(false)
 			}
@@ -206,12 +208,14 @@ export const SettingsPanel: SettingsModalState = {
 		addHomeSections(this, rows)
 		setupRobuxToCash(this)
 
-		confirmClick(this.settingsDiv.$req("#btr-reset-settings"), () => SETTINGS.resetToDefault())
+		confirmClick(req<HTMLButtonElement>(this.settingsDiv, "#btr-reset-settings"), () =>
+			SETTINGS.resetToDefault(),
+		)
 
 		setupStoredActivity(this)
 		setupBackup(this)
 		setupErrorLog(this)
-		this.settingsDiv.$req(".btr-settings-brand-version").$on("click", () => showCurrentNotes())
+		on(req(this.settingsDiv, ".btr-settings-brand-version"), "click", () => showCurrentNotes())
 		addUnlistedSettings(this, plan, rows)
 		bindResetButtons(this)
 		setupSearch(this)

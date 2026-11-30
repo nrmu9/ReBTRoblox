@@ -3,6 +3,8 @@ import { formatUrlName, ready } from "@/core/util"
 import type { Layout } from "@/feat/profile/layout/types"
 import { createPager } from "@/ui/legacyPager"
 import { RobloxApi } from "@/rbx/RobloxApi"
+import { thumbnails } from "@/api/cache"
+import { req, find } from "@/core/query"
 
 const PAGE_SIZE = 8
 const BLANK = "data:image/gif;base64,R0lGODlhAQABAIAAAP///wAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw=="
@@ -16,8 +18,8 @@ const THUMB_CLASSES: Record<string, string> = {
 
 /** Their player badges, newest first, a page at a time. */
 export const initPlayerBadges = ({ root, userId }: Layout): void => {
-	const section = root.$req(".btr-profile-playerbadges")
-	const list = section.$req(".btr-card-list")
+	const section = req(root, ".btr-profile-playerbadges")
+	const list = req(section, ".btr-card-list")
 	const pager = createPager(true, undefined)
 
 	const playerBadges: any[] = []
@@ -84,22 +86,28 @@ export const initPlayerBadges = ({ root, userId }: Layout): void => {
 				thumb.gettingThumb = true
 			}
 
-			RobloxApi.thumbnails.getBadgeIcons(needsThumbs.map((x) => x.id)).then((json: any) => {
-				for (const thumb of json.data) {
-					const badge = badges.find((x) => x.id === thumb.targetId)
-					badge.thumb = thumb
+			void thumbnails
+				.lookupMany(
+					"BadgeIcon",
+					needsThumbs.map((x) => x.id),
+					"150x150",
+				)
+				.then((found) => {
+					for (const thumb of found) {
+						const badge = badges.find((x) => x.id === thumb.targetId)
+						badge.thumb = thumb
 
-					const img = list.$find<HTMLImageElement>(`img[data-badgeId="${badge.id}"]`)
-					if (img) {
-						const thumbClass = THUMB_CLASSES[badge.thumb.state] || ""
+						const img = find<HTMLImageElement>(list, `img[data-badgeId="${badge.id}"]`)
+						if (img) {
+							const thumbClass = THUMB_CLASSES[badge.thumb.state] || ""
 
-						img.src = badge.thumb.imageUrl || BLANK
-						if (thumbClass) {
-							img.classList.add(thumbClass)
+							img.src = badge.thumb.imageUrl || BLANK
+							if (thumbClass) {
+								img.classList.add(thumbClass)
+							}
 						}
 					}
-				}
-			})
+				})
 		}
 	}
 

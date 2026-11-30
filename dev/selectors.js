@@ -5,28 +5,26 @@
 const fs = require("node:fs")
 const path = require("node:path")
 
-const CALLS = [
-	"$watchAll",
-	"$watch",
-	"$findAll",
-	"$find",
-	"$req",
-	"queryAll",
-	"query",
-	"querySelectorAll",
-	"querySelector",
-]
-const ALT = CALLS.map((c) => c.replace("$", String.raw`\$`)).join("|")
+// Selector first: watch(".sel", fn), waitFor(".sel"), el.querySelector(".sel").
+const CALLS = ["watch", "waitFor", "querySelectorAll", "querySelector"]
+// Root first: find(root, ".sel"), req(root, ".sel"), findAll(root, ".sel").
+const ROOTED = ["findAll", "find", "req"]
 
 // " ' and backtick, from char codes so the backtick can't end a template literal here.
 const QCH = String.fromCharCode(34, 39, 96)
 const Q = "[" + QCH + "]"
 const NOT_Q = "[^" + QCH + "]"
 const QUOTED = String.raw`(${Q})((?:(?!\1)[^\\])*)\1`
+// One argument, with at most one level of nested parentheses: req(box, ".a").
+const ARG = String.raw`(?:[^,()]|\([^()]*\))+`
 
-const CALL_RE = new RegExp(String.raw`(?:${ALT})(?:<[^>]*>)?\(\s*${QUOTED}`, "g")
-// Delegated handlers put the selector second: $on("click", ".sel", fn)
-const ON_RE = new RegExp(String.raw`\$on(?:<[^>]*>)?\(\s*${Q}${NOT_Q}+${Q}\s*,\s*${QUOTED}`, "g")
+const CALL_RE = new RegExp(String.raw`(?<![\w$])(?:${CALLS.join("|")})(?:<[^>]*>)?\(\s*${QUOTED}`, "g")
+const ROOTED_RE = new RegExp(
+	String.raw`(?<![\w$.])(?:${ROOTED.join("|")})(?:<[^>]*>)?\(${ARG},\s*${QUOTED}`,
+	"g",
+)
+// Delegated handlers put the selector third: on(root, "click", ".sel", fn)
+const ON_RE = new RegExp(String.raw`(?<![\w$.])on\(${ARG},\s*${Q}${NOT_Q}+${Q}\s*,\s*${QUOTED}`, "g")
 
 const walk = (dir) =>
 	fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
@@ -54,7 +52,7 @@ for (const file of walk("src")) {
 		.replace(/\$scope\s*\.\s*\$watch/g, "$scope.__ngwatch")
 	const rel = file.split(path.sep).join("/").replace("src/", "")
 
-	for (const re of [CALL_RE, ON_RE]) {
+	for (const re of [CALL_RE, ROOTED_RE, ON_RE]) {
 		re.lastIndex = 0
 		let m
 		while ((m = re.exec(src))) {

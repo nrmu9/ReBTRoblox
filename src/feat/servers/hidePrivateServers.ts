@@ -3,6 +3,8 @@ import { observe, watch } from "@/core/watch"
 import { STATE_LAYER } from "@/ui/stateLayer"
 import { html } from "@/core/html"
 import { SETTINGS } from "@/feat/settings"
+import { req } from "@/core/query"
+import { on } from "@/core/events"
 
 const ROW = "[data-btr-private-server-id]"
 const OTHERS_ROW = "[data-btr-private-server-owner='false']"
@@ -42,7 +44,7 @@ const hideButton = (row: HTMLElement) => {
 		</span>
 	</button>`
 
-	button.$on("click", (ev: MouseEvent) => {
+	on(button, "click", (ev: MouseEvent) => {
 		ev.preventDefault()
 		ev.stopPropagation()
 
@@ -63,11 +65,11 @@ const footer = () => {
 		<button type="button" class="btr-ps-hidden-toggle text-body-medium content-default">Show</button>
 	</div>`
 
-	box.$req(".btr-ps-hidden-toggle").$on("click", () => {
+	on(req(box, ".btr-ps-hidden-toggle"), "click", () => {
 		const list = box.previousElementSibling
 		const showing = !list?.classList.contains("btr-ps-show-hidden")
 		list?.classList.toggle("btr-ps-show-hidden", showing)
-		box.$req(".btr-ps-hidden-toggle").textContent = showing ? "Hide them" : "Show"
+		req(box, ".btr-ps-hidden-toggle").textContent = showing ? "Hide them" : "Show"
 	})
 
 	return box
@@ -115,12 +117,12 @@ export const initHidePrivateServers = (signal: AbortSignal) => {
 			}
 
 			;(note as HTMLElement).hidden = !count
-			note.$req(".btr-ps-hidden-count").textContent =
+			req(note, ".btr-ps-hidden-count").textContent =
 				count === 1 ? "1 private server hidden" : `${count} private servers hidden`
 
 			if (!count) {
 				list.classList.remove("btr-ps-show-hidden")
-				note.$req(".btr-ps-hidden-toggle").textContent = "Show"
+				req(note, ".btr-ps-hidden-toggle").textContent = "Show"
 			}
 		}
 	}

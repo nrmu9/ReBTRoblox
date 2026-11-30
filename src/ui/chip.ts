@@ -1,6 +1,8 @@
 import { html } from "@/core/html"
 import { stateLayer } from "@/ui/stateLayer"
 import type { BtrClass } from "@/ui/types"
+import { req } from "@/core/query"
+import { on } from "@/core/events"
 
 const CHIP =
 	"relative clip group/interactable focus-visible:outline-focus disabled:outline-none cursor-pointer flex justify-center items-center radius-circle stroke-none padding-left-medium padding-right-medium height-800 text-label-medium gap-xsmall"
@@ -38,7 +40,7 @@ export const chip = (options: ChipOptions): HTMLButtonElement => {
 	}
 
 	if (options.onClick) {
-		element.$on("click", options.onClick)
+		on(element, "click", options.onClick)
 	}
 
 	return element
@@ -51,5 +53,5 @@ export const setChipPressed = (element: HTMLButtonElement, pressed: boolean): vo
 }
 
 export const setChipLabel = (element: HTMLElement, label: string): void => {
-	element.$req(".btr-chip-label").textContent = label
+	req(element, ".btr-chip-label").textContent = label
 }

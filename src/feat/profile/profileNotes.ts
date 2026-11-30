@@ -8,6 +8,7 @@ import { MAX_NOTE_LENGTH, normalizeNote, type NoteBook } from "@/feat/profile/no
 import { button } from "@/ui/button"
 import { chip, setChipLabel } from "@/ui/chip"
 import { dialog } from "@/ui/dialog"
+import { on } from "@/core/events"
 
 // Kept on this device only: not a setting, so it never syncs and never reaches the page.
 const NOTES_KEY = "profileNotes" satisfies StorageKey
@@ -74,7 +75,7 @@ const editNote = (userId: number, name: string, current: string) => {
 	shown.actions!.classList.add("btr-note-actions")
 	input.setSelectionRange(input.value.length, input.value.length)
 
-	shown.content.$on("keydown", (event: KeyboardEvent) => {
+	on(shown.content, "keydown", (event: KeyboardEvent) => {
 		if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
 			event.preventDefault()
 			void save()

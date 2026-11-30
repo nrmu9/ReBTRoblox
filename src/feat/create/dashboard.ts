@@ -1,6 +1,7 @@
 import { startDownload } from "@/core/download"
 import { defineFeature } from "@/core/features/define"
 import { AssetCache } from "@/rbx/AssetCache"
+import { req } from "@/core/query"
 
 /** More options in an asset's menu on the Creator Dashboard, added in the page world. */
 export const createAssetOptionsFeature = defineFeature({
@@ -23,8 +24,8 @@ const download = (button: HTMLElement) => {
 
 	downloading = true
 
-	button.$req(".btr-mui-circular-progress-root").style.display = ""
-	button.$req(".btr-download-icon").style.opacity = "0"
+	req(button, ".btr-mui-circular-progress-root").style.display = ""
+	req(button, ".btr-download-icon").style.opacity = "0"
 
 	const placeNameRaw = document.title.match(/^(.*) \/ Version History$/)?.[1] ?? "place"
 	const placeName = placeNameRaw.replace(/\W+/g, "-").replace(/^-+|-+$/g, "")
@@ -41,8 +42,8 @@ const download = (button: HTMLElement) => {
 		}
 
 		downloading = false
-		button.$req(".btr-mui-circular-progress-root").style.display = "none"
-		button.$req(".btr-download-icon").style.opacity = ""
+		req(button, ".btr-mui-circular-progress-root").style.display = "none"
+		req(button, ".btr-download-icon").style.opacity = ""
 	})
 }
 

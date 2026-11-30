@@ -1,4 +1,6 @@
 import { html } from "@/core/html"
+import { on } from "@/core/events"
+import { req } from "@/core/query"
 
 export interface PagerOptions {
 	/** How many pages there are, at least 1. */
@@ -38,9 +40,9 @@ export const pager = (options: PagerOptions): Pager => {
 		</ul>
 	</div>`
 
-	const prev = element.$req<HTMLButtonElement>(".pager-prev button")
-	const next = element.$req<HTMLButtonElement>(".pager-next button")
-	const current = element.$req(".pager-cur span")
+	const prev = req<HTMLButtonElement>(element, ".pager-prev button")
+	const next = req<HTMLButtonElement>(element, ".pager-next button")
+	const current = req(element, ".pager-cur span")
 	const pages = Math.max(1, options.pages)
 	let page = 1
 
@@ -52,8 +54,8 @@ export const pager = (options: PagerOptions): Pager => {
 		options.show(page)
 	}
 
-	prev.$on("click", () => go(page - 1))
-	next.$on("click", () => go(page + 1))
+	on(prev, "click", () => go(page - 1))
+	on(next, "click", () => go(page + 1))
 	go(1)
 
 	return {

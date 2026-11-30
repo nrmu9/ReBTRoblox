@@ -5,11 +5,13 @@ import { delay, ready } from "@/core/util"
 import { SETTINGS } from "@/feat/settings"
 import { AssetCache } from "@/rbx/AssetCache"
 import { RobloxApi } from "@/rbx/RobloxApi"
+import { thumbnails } from "@/api/cache"
 import { RBXScene } from "@/rbx/Scene"
 import { AccessoryAssetTypeIds, AnimationPreviewAssetTypeIds, WearableAssetTypeIds } from "@/rbx/assetTypes"
 import { loggedInUserPromise } from "@/core/user"
-import { query } from "@/core/query"
+import { find, findAll, req } from "@/core/query"
 import { EventEmitter } from "@/rbx/EventEmitter"
+import { on, off } from "@/core/events"
 
 const outfitCache: Record<string, Promise<any>> = {}
 // Waits before each new try at an avatar or outfit lookup.
@@ -625,7 +627,7 @@ export class ItemPreviewer extends AvatarPreviewer {
 			<ul data-toggle="dropdown-menu" class="dropdown-menu" role="menu" style="position:relative"></ul>
 		</div>`
 
-		this.dropdownMenu = this.dropdown.$find(".dropdown-menu")
+		this.dropdownMenu = req(this.dropdown, ".dropdown-menu")
 
 		this.bundleAlts = {}
 		this.bundleAnims = html` <div class="btr-bundle-animations" style="display:none">
@@ -723,38 +725,38 @@ export class ItemPreviewer extends AvatarPreviewer {
 		</div>`)
 
 		loggedInUserPromise.then((userId) => {
-			RobloxApi.thumbnails.getAvatarThumbnails([userId]).then((json: any) => {
-				const url = json.data[0]?.imageUrl
+			void thumbnails.lookup({ type: "Avatar", id: userId, size: "150x150" }).then((thumb) => {
+				const url = thumb?.imageUrl
 
 				if (url) {
-					buttons.$find(`.btr-body-outfit-btn[data-outfit="current"] img`).src = url
+					req(buttons, `.btr-body-outfit-btn[data-outfit="current"] img`).src = url
 				}
 			})
 		})
 
 		container.append(this.dropdown, this.typeSwitch, this.bundleAnims, this.animNameLabel, this.buttons)
 
-		const bodyPopup = buttons.$find(".btr-body-popup")
+		const bodyPopup = req(buttons, ".btr-body-popup")
 		const inputSliders: any[] = []
 
 		const loadSliders = (rules: any) => {
-			for (const input of bodyPopup.$findAll("input")) {
-				const scaleName = input.dataset.target
+			for (const input of findAll(bodyPopup, "input")) {
+				const scaleName = input.dataset.target!
 				const rule = rules.scales[scaleName]
-				const label = input.previousElementSibling
+				const label = input.previousElementSibling!
 
 				const update = () => {
-					label.textContent = Math.floor(input.value * 100 + 0.5) + "%"
+					label.textContent = Math.floor(Number(input.value) * 100 + 0.5) + "%"
 
 					if (IS_CHROME) {
 						input.style.setProperty(
 							"--btr-input-perc",
-							`${((input.value - input.min) / (input.max - input.min)) * 100}%`,
+							`${((Number(input.value) - Number(input.min)) / (Number(input.max) - Number(input.min))) * 100}%`,
 						)
 					}
 				}
 
-				input.$on("input", () => {
+				on(input, "input", () => {
 					update()
 
 					const targetScales = this.appearance.scales
@@ -794,11 +796,11 @@ export class ItemPreviewer extends AvatarPreviewer {
 
 		this.on("appearanceLoaded", updateSliders)
 
-		const typeInput = typeSwitch.$find("input")
+		const typeInput = req(typeSwitch, "input")
 		const typeUpdate = () => {
 			typeInput.checked = this.playerType === "R15"
 
-			for (const input of bodyPopup.$findAll("input")) {
+			for (const input of findAll(bodyPopup, "input")) {
 				input.toggleAttribute("disabled", !typeInput.checked)
 			}
 		}
@@ -806,11 +808,11 @@ export class ItemPreviewer extends AvatarPreviewer {
 		this.on("playerTypeChanged", typeUpdate)
 		typeUpdate()
 
-		typeInput.$on("change", () => {
+		on(typeInput, "change", () => {
 			this.setPlayerType(typeInput.checked ? "R15" : "R6")
 		})
 
-		buttons.$on("click", ".btr-body-outfit-btn", (ev: BtrEvent<MouseEvent>) => {
+		on(buttons, "click", ".btr-body-outfit-btn", (ev) => {
 			const self = ev.currentTarget
 			const target = self.dataset.outfit
 			if (!target || self.classList.contains("selected")) {
@@ -826,8 +828,8 @@ export class ItemPreviewer extends AvatarPreviewer {
 		const disableOrigThumbs = () => {
 			setTimeout(() => {
 				if (this.enabled) {
-					const btn = query<HTMLElement>("#AssetThumbnail .three-dee-animated-icon")
-					if (btn && btn.$find(".icon-pause-fill, .icon-bigstop-fill")) {
+					const btn = find<HTMLElement>(document, "#AssetThumbnail .three-dee-animated-icon")
+					if (btn && find(btn, ".icon-pause-fill, .icon-bigstop-fill")) {
 						btn.click()
 					}
 				}
@@ -836,13 +838,13 @@ export class ItemPreviewer extends AvatarPreviewer {
 
 		ready(disableOrigThumbs)
 
-		const hatsBtn = (this.hatsBtn = buttons.$find(".btr-hats-btn"))
+		const hatsBtn = (this.hatsBtn = req(buttons, ".btr-hats-btn"))
 		hatsBtn.classList.toggle("checked", this.outfitAccessoriesVisible)
-		hatsBtn.$on("click", () => {
+		on(hatsBtn, "click", () => {
 			this.setOutfitAccessoriesVisible(!this.outfitAccessoriesVisible)
 		})
 
-		const previewBtn = buttons.$find(".btr-preview-btn")
+		const previewBtn = req(buttons, ".btr-preview-btn")
 
 		this.on("enabled", () => {
 			previewBtn.classList.add("checked")
@@ -858,7 +860,7 @@ export class ItemPreviewer extends AvatarPreviewer {
 			this.parent?.classList.add("btr-preview-inactive")
 		})
 
-		previewBtn.$on("click", () => this.setEnabled(!this.enabled))
+		on(previewBtn, "click", () => this.setEnabled(!this.enabled))
 
 		const animationChanged = () => {
 			const playingAnim = this.getAnimation(this.playingAnim?.id)
@@ -873,12 +875,12 @@ export class ItemPreviewer extends AvatarPreviewer {
 
 			const anim = playingAnim || this.getAnimation(this.currentAnim || 0)
 
-			const label = this.dropdown.$find("[data-bind='label']")
+			const label = req(this.dropdown, "[data-bind='label']")
 			label.textContent = !anim ? "" : anim.isBundleAnim ? "Emotes" : anim.name
 			label.title = !anim ? "" : anim.isBundleAnim ? "" : anim.name
 
 			if (this.hasBundleAnims) {
-				for (const sel of this.bundleAnims.$findAll(".selected")) {
+				for (const sel of findAll(this.bundleAnims, ".selected")) {
 					sel.classList.remove("selected")
 				}
 
@@ -974,7 +976,7 @@ export class ItemPreviewer extends AvatarPreviewer {
 			}
 		})
 
-		errorBox.$req(".btr-preview-retry").$on("click", () => {
+		on(req(errorBox, ".btr-preview-retry"), "click", () => {
 			if (this.scene.contextLost) {
 				this.scene.rebuildRenderer()
 			}
@@ -1027,11 +1029,11 @@ export class ItemPreviewer extends AvatarPreviewer {
 				}
 		}
 
-		for (const btn of this.buttons.$findAll(".btr-body-outfit-btn.selected")) {
+		for (const btn of findAll(this.buttons, ".btr-body-outfit-btn.selected")) {
 			btn.classList.remove("selected")
 		}
 
-		const button = this.buttons.$find(`.btr-body-outfit-btn[data-outfit="${target}"]`)
+		const button = find(this.buttons, `.btr-body-outfit-btn[data-outfit="${target}"]`)
 		if (button) {
 			button.classList.add("selected")
 		}
@@ -1081,18 +1083,18 @@ export class ItemPreviewer extends AvatarPreviewer {
 	setBundleOutfit(outfitId: any) {
 		this.bundleOutfitId = outfitId
 
-		const bundleOutfitBtn = this.buttons.$find(`.btr-body-outfit-btn[data-outfit="bundle"]`)
+		const bundleOutfitBtn = req(this.buttons, `.btr-body-outfit-btn[data-outfit="bundle"]`)
 
 		if (outfitId) {
 			bundleOutfitBtn.style.display = ""
-			bundleOutfitBtn.$find("img").src = ``
+			req(bundleOutfitBtn, "img").src = ``
 
 			const url = `https://thumbnails.roblox.com/v1/users/outfits?userOutfitIds=${outfitId}&size=150x150&format=Png&isCircular=false`
 			fetch(url).then(async (resp) => {
 				const result = (await resp.json()).data[0]
 
 				if (result && result.imageUrl) {
-					bundleOutfitBtn.$find("img").src = result.imageUrl
+					req(bundleOutfitBtn, "img").src = result.imageUrl
 				}
 			})
 		} else {
@@ -1163,7 +1165,7 @@ export class ItemPreviewer extends AvatarPreviewer {
 		const btn = html`<li>
 			<a title="${anim.name}" style="text-overflow:ellipsis;overflow:hidden">${anim.name}</a>
 		</li>`
-		btn.$on("click", () => this.playAnimation(anim.assetId))
+		on(btn, "click", () => this.playAnimation(anim.assetId))
 
 		this.dropdownMenu.append(btn)
 		this.updateAnimButtons()
@@ -1179,7 +1181,7 @@ export class ItemPreviewer extends AvatarPreviewer {
 				anim.btn.remove()
 			} else {
 				anim.btn.setAttribute("disabled", "")
-				anim.btn.$off("click", anim.onclick)
+				off(anim.btn, "click", anim.onclick)
 			}
 		}
 	}
@@ -1203,7 +1205,7 @@ export class ItemPreviewer extends AvatarPreviewer {
 			bundleType = "idle"
 		}
 
-		const root = this.bundleAnims.$find(`.btr-bundle-btn[data-anim="${bundleType}"]`)
+		const root = find(this.bundleAnims, `.btr-bundle-btn[data-anim="${bundleType}"]`)
 		if (!root) {
 			this.addAnimation(assetId, bundleType)
 			return
@@ -1262,7 +1264,7 @@ export class ItemPreviewer extends AvatarPreviewer {
 			ev.preventDefault()
 		}
 
-		anim.btn.$on("click", anim.onclick)
+		on(anim.btn, "click", anim.onclick)
 		this.updateAnimButtons()
 
 		return anim
@@ -1457,8 +1459,8 @@ export const HoverPreview = (() => {
 		const rotBtn = html`<span class="btr-hover-preview-camera-rotate"></span>`
 		preview.container.append(rotBtn)
 
-		rotBtn.$on<MouseEvent>("mousedown", (ev) => {
-			if ((ev as MouseEvent).button !== 0) {
+		on(rotBtn, "mousedown", (ev) => {
+			if (ev.button !== 0) {
 				return
 			}
 			let reqId: number | undefined
@@ -1481,7 +1483,9 @@ export const HoverPreview = (() => {
 				ev.preventDefault()
 				ev.stopImmediatePropagation()
 
-				document.documentElement.$off("mouseup", mouseup).$on(
+				off(document.documentElement, "mouseup", mouseup)
+				on(
+					document.documentElement,
 					"click",
 					(ev) => {
 						// ignore next click event
@@ -1496,7 +1500,7 @@ export const HoverPreview = (() => {
 				}
 			}
 
-			document.documentElement.$on("mouseup", mouseup)
+			on(document.documentElement, "mouseup", mouseup)
 
 			ev.preventDefault()
 			ev.stopImmediatePropagation()
@@ -1558,7 +1562,7 @@ export const HoverPreview = (() => {
 				scheduleWarmUp()
 			}
 
-			document.$on("mouseover", `${selector} ${thumbContSelector}`, async (ev) => {
+			on(document, "mouseover", `${selector} ${thumbContSelector}`, async (ev) => {
 				// Checked per event, as the delegated listener can't be detached.
 				if (SETTINGS.get("general.hoverPreviewMode") === "never") {
 					return
@@ -1571,7 +1575,8 @@ export const HoverPreview = (() => {
 					return
 				}
 
-				const anchor = self.$find<HTMLAnchorElement>(
+				const anchor = req<HTMLAnchorElement>(
+					self,
 					`a[href*="/catalog/"],a[href*="/library/"],a[href*="/bundles/"]`,
 				)
 				if (!anchor) {
@@ -1591,7 +1596,7 @@ export const HoverPreview = (() => {
 					return
 				}
 
-				const img = thumbCont.$find("img")
+				const img = find(thumbCont, "img")
 				if (img && invalidThumbnails.includes((img as HTMLImageElement).src)) {
 					return
 				}

@@ -3,6 +3,7 @@ import { modifyAngularTemplate } from "@/core/angularTemplates"
 import { defineFeature } from "@/core/features/define"
 import { html } from "@/core/html"
 import { RobuxToCash } from "@/feat/robuxToCash"
+import { find, findAll } from "@/core/query"
 
 /** Cash next to the Robux amounts on /transactions, drawn in the page world. */
 export const transactionsCashFeature = defineFeature({
@@ -17,7 +18,7 @@ const cashAfter = (elem: Element) =>
 
 const addCash = () => {
 	modifyAngularTemplate("configure-group-page", (template) => {
-		const robuxLabel = template.$find(`.text-robux[ng-bind="$ctrl.groupFunds | number:0"]`)
+		const robuxLabel = find(template, `.text-robux[ng-bind="$ctrl.groupFunds | number:0"]`)
 		if (!robuxLabel) {
 			return THROW_DEV_WARNING("Missing robuxLabel")
 		}
@@ -27,13 +28,13 @@ const addCash = () => {
 	})
 
 	modifyAngularTemplate("revenue-summary", (template) => {
-		for (const elem of template.$findAll(`.icon-robux-container > span[ng-bind*="$ctrl"]`)) {
+		for (const elem of findAll(template, `.icon-robux-container > span[ng-bind*="$ctrl"]`)) {
 			elem.after(html`<span class="btr-robuxToCash">${cashAfter(elem)}</span>`)
 		}
 	})
 
 	modifyAngularTemplate("transactions", (template) => {
-		for (const elem of template.$findAll(`.icon-robux-container > span[ng-bind*="transaction"]`)) {
+		for (const elem of findAll(template, `.icon-robux-container > span[ng-bind*="transaction"]`)) {
 			const cashText = cashAfter(elem)
 			elem.after(
 				html`<span class="btr-robuxToCash" title="${cashText.replace(/{{/g, "")}">${cashText}</span>`,

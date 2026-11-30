@@ -12,6 +12,8 @@ import {
 	type PrivacyState,
 } from "@/feat/privacy/options"
 import { loggedInUserPromise } from "@/core/user"
+import { on } from "@/core/events"
+import { req } from "@/core/query"
 
 const SETTING = "general.privacyToggles"
 
@@ -144,7 +146,7 @@ const rowFor = (state: PrivacyState) => {
 		</button>
 	</div>`
 
-	const button = row.$req<HTMLButtonElement>(".btr-privacy-setting")
+	const button = req<HTMLButtonElement>(row, ".btr-privacy-setting")
 	button.disabled = !!state.locked || busy
 
 	if (state.locked) {
@@ -190,23 +192,21 @@ const rowFor = (state: PrivacyState) => {
 			if (choice.locked) {
 				option.disabled = true
 				option.title = choice.locked
-				option
-					.$req(".flex-col")
-					.append(
-						html`<span class="text-caption-medium content-muted text-truncate-end"
-							>${choice.locked}</span
-						>`,
-					)
+				req(option, ".flex-col").append(
+					html`<span class="text-caption-medium content-muted text-truncate-end"
+						>${choice.locked}</span
+					>`,
+				)
 			}
 
-			option.$on("click", () => void choose(state.key, choice.value))
+			on(option, "click", () => void choose(state.key, choice.value))
 			list.append(option)
 		}
 
 		row.append(list)
 	}
 
-	button.$on("click", () => {
+	on(button, "click", () => {
 		expanded = open ? null : state.key
 		render()
 		// The rows are drawn again, so focus goes to the new copy of this one.
@@ -221,7 +221,7 @@ function render(): void {
 		return
 	}
 
-	const body = menu.$req(".btr-privacy-body")
+	const body = req(menu, ".btr-privacy-body")
 	body.replaceChildren()
 
 	if (states) {
@@ -233,7 +233,7 @@ function render(): void {
 			Couldn't load your privacy settings.
 			<button type="button" class="btr-privacy-retry content-link text-body-medium">Try again</button>
 		</div>`
-		retry.$req(".btr-privacy-retry").$on("click", () => {
+		on(req(retry, ".btr-privacy-retry"), "click", () => {
 			loadFailed = false
 			render()
 			void load()
@@ -358,7 +358,7 @@ export const initPrivacyToggles = async (): Promise<void> => {
 	}
 
 	item = buildItem()
-	item.$req("button").$on("click", () => (isOpen() ? close() : open()))
+	on(req(item, "button"), "click", () => (isOpen() ? close() : open()))
 
 	// React can render the bar again without what it didn't make, so it goes back in.
 	watch<HTMLElement>("ul.navbar-right", (list) => {

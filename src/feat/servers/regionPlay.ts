@@ -22,6 +22,8 @@ import {
 	type RegionPlace,
 } from "@/feat/servers/regions"
 import { loggedInUserPromise } from "@/core/user"
+import { on } from "@/core/events"
+import { findAll, req, find } from "@/core/query"
 
 const PICK = "gamedetails.preferredRegion"
 const SEEN = "serverRegionsSeen"
@@ -108,7 +110,7 @@ const buildMenu = (chosen: RegionPick) => {
 		}
 	}
 
-	for (const item of menu.$findAll(".btr-region-menu-item")) {
+	for (const item of findAll(menu, ".btr-region-menu-item")) {
 		item.prepend(stateLayer())
 	}
 
@@ -149,9 +151,9 @@ export const initRegionPlay = (placeId: number, signal: AbortSignal) => {
 		<button type="button" class="btr-region-play-anyway text-link" hidden>Play anyway</button>
 	</div>`
 
-	const go = control.$req<HTMLButtonElement>(".btr-region-play-go")
-	const more = control.$req<HTMLButtonElement>(".btr-region-play-more")
-	const anyway = status.$req<HTMLButtonElement>(".btr-region-play-anyway")
+	const go = req<HTMLButtonElement>(control, ".btr-region-play-go")
+	const more = req<HTMLButtonElement>(control, ".btr-region-play-more")
+	const anyway = req<HTMLButtonElement>(status, ".btr-region-play-anyway")
 
 	for (const button of [go, more]) {
 		button.prepend(stateLayer())
@@ -160,7 +162,7 @@ export const initRegionPlay = (placeId: number, signal: AbortSignal) => {
 	const showStatus = (text: string, fallback = false, hideAfter = 0) => {
 		clearTimeout(statusTimer)
 		status.hidden = !text
-		status.$req(".btr-region-play-status-text").textContent = text
+		req(status, ".btr-region-play-status-text").textContent = text
 		anyway.hidden = !fallback
 
 		if (hideAfter) {
@@ -174,7 +176,7 @@ export const initRegionPlay = (placeId: number, signal: AbortSignal) => {
 		const searching = !!search
 
 		control.dataset.state = searching ? "searching" : "idle"
-		control.$req(".btr-region-play-code").textContent = pick ? shortPick(pick) : ""
+		req(control, ".btr-region-play-code").textContent = pick ? shortPick(pick) : ""
 		go.title = searching
 			? "Stop finding a server"
 			: pick
@@ -215,7 +217,7 @@ export const initRegionPlay = (placeId: number, signal: AbortSignal) => {
 		menu = opened
 		more.setAttribute("aria-expanded", "true")
 
-		opened.$on("click", (ev: MouseEvent) => {
+		on(opened, "click", (ev: MouseEvent) => {
 			const item = (ev.target as Element).closest<HTMLElement>(".btr-region-menu-item")
 
 			if (item) {
@@ -232,7 +234,7 @@ export const initRegionPlay = (placeId: number, signal: AbortSignal) => {
 		opened.style.right = `${document.documentElement.clientWidth - rect.right - window.scrollX}px`
 		document.body.append(opened)
 		// Not scrollIntoView, which would scroll the page too.
-		const checked = opened.$find<HTMLElement>(`[aria-checked="true"]`)
+		const checked = find<HTMLElement>(opened, `[aria-checked="true"]`)
 		opened.scrollTop = checked ? checked.offsetTop - opened.clientHeight / 2 : 0
 
 		document.addEventListener("mousedown", onOutside, true)
@@ -281,9 +283,9 @@ export const initRegionPlay = (placeId: number, signal: AbortSignal) => {
 		}
 	}
 
-	go.$on("click", () => void play())
-	more.$on("click", openMenu)
-	anyway.$on("click", () => {
+	on(go, "click", () => void play())
+	on(more, "click", openMenu)
+	on(anyway, "click", () => {
 		showStatus("")
 		document.querySelector<HTMLElement>(`#game-details-play-button-container ${PLAY_BUTTON}`)?.click()
 	})

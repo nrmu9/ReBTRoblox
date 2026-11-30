@@ -18,6 +18,9 @@ import {
 	shownDays,
 	showMore,
 } from "@/feat/activity/shared"
+import { on } from "@/core/events"
+import { dateFormat, dateSince } from "@/core/date"
+import { req } from "@/core/query"
 
 /** Back to back sightings of a state joined into one, who played along moved to its start. */
 export const joinSightings = (segments: PresenceSegment[], together: Together) => {
@@ -134,7 +137,7 @@ const entry = (segments: PresenceSegment[], index: number, online: boolean, toge
 		</div>
 	</li>`
 
-	const state = item.$req(".btr-activity-state")
+	const state = req(item, ".btr-activity-state")
 
 	if (segment.type === 0) {
 		state.textContent = "Went offline"
@@ -149,15 +152,15 @@ const entry = (segments: PresenceSegment[], index: number, online: boolean, toge
 	}
 
 	// Offline only matters for when it began, and a state seen once has no span.
-	const when = item.$req(".btr-activity-when")
+	const when = req(item, ".btr-activity-when")
 
 	if (segment.type === 0) {
-		when.textContent = from.$format(clockFormat())
+		when.textContent = dateFormat(from, clockFormat())
 	} else if (!current && end - segment.from < 60e3) {
-		when.textContent = `Seen at ${from.$format(clockFormat())}`
+		when.textContent = `Seen at ${dateFormat(from, clockFormat())}`
 	} else {
-		const until = current ? "now" : new Date(end).$format(clockFormat())
-		when.textContent = `${from.$format(clockFormat())} – ${until} · ${formatDuration(end - segment.from)}`
+		const until = current ? "now" : dateFormat(new Date(end), clockFormat())
+		when.textContent = `${dateFormat(from, clockFormat())} – ${until} · ${formatDuration(end - segment.from)}`
 	}
 
 	// Started before it was noticed, so the real start may be earlier.
@@ -179,7 +182,7 @@ const entry = (segments: PresenceSegment[], index: number, online: boolean, toge
 			line.append(html`<a href="/users/${person.userId}/profile">${person.name}</a>`)
 		})
 
-		item.$req(".btr-activity-text").append(line)
+		req(item, ".btr-activity-text").append(line)
 	}
 
 	return item
@@ -220,9 +223,9 @@ const dayRow = (
 		</div>
 	</div>`
 
-	const toggle = row.$req(".btr-activity-day-row")
-	const details = row.$req(".btr-activity-details")
-	const list = row.$req(".btr-activity-day-list")
+	const toggle = req(row, ".btr-activity-day-row")
+	const details = req(row, ".btr-activity-details")
+	const list = req(row, ".btr-activity-day-list")
 
 	// Filled on first open, as a long history has thousands of entries nobody unfolds.
 	const fillList = () => {
@@ -255,7 +258,7 @@ const dayRow = (
 	}
 
 	toggle.setAttribute("aria-label", `${label}, online ${formatDuration(total)}`)
-	toggle.$on("click", () => {
+	on(toggle, "click", () => {
 		const open = !expanded.has(day)
 
 		if (open) {
@@ -269,14 +272,14 @@ const dayRow = (
 
 	setOpen(expanded.has(day))
 
-	const bar = row.$req(".btr-activity-bar")
+	const bar = req(row, ".btr-activity-bar")
 
 	for (const block of blocks) {
 		const segment = segments[block.index]
 		const piece = document.createElement("span")
 		piece.className = "btr-activity-block"
 		piece.dataset.type = String(segment.type)
-		const range = `${new Date(block.start).$format(clockFormat())} – ${new Date(block.end).$format(clockFormat())}`
+		const range = `${dateFormat(new Date(block.start), clockFormat())} – ${dateFormat(new Date(block.end), clockFormat())}`
 
 		piece.style.left = `${((block.start - day) / length) * 100}%`
 		piece.style.width = `${((block.end - block.start) / length) * 100}%`
@@ -324,13 +327,13 @@ export const render = (
 		</div>
 	</div>`
 
-	const status = summary.$req(".btr-activity-stat-value")
+	const status = req(summary, ".btr-activity-stat-value")
 
 	if (online) {
 		status.textContent = "Online now"
 	} else if (seen) {
-		status.textContent = new Date(seen).$since()
-		status.title = new Date(seen).$format(`MMM D, YYYY, ${clockFormat()}`)
+		status.textContent = dateSince(new Date(seen))
+		status.title = dateFormat(new Date(seen), `MMM D, YYYY, ${clockFormat()}`)
 	} else {
 		status.textContent = "Not yet"
 	}
@@ -340,16 +343,14 @@ export const render = (
 	</div>`
 
 	const twelveHour = clockFormat().endsWith("A")
-	timeline
-		.$req(".btr-activity-scale")
-		.append(
-			...[0, 6, 12, 18].map(
-				(hour) =>
-					html`<span
-						>${twelveHour ? `${hour % 12 || 12} ${hour < 12 ? "AM" : "PM"}` : `${String(hour).padStart(2, "0")}:00`}</span
-					>`,
-			),
-		)
+	req(timeline, ".btr-activity-scale").append(
+		...[0, 6, 12, 18].map(
+			(hour) =>
+				html`<span
+					>${twelveHour ? `${hour % 12 || 12} ${hour < 12 ? "AM" : "PM"}` : `${String(hour).padStart(2, "0")}:00`}</span
+				>`,
+		),
+	)
 
 	const days = [...blocksByDay(segments, online)].toSorted((a, b) => b[0] - a[0])
 	const limit = shownDays.get(body) ?? PAGE_DAYS

@@ -6,6 +6,8 @@ import { getPresenceHistory } from "@/feat/activity/presence"
 import { DAY, formatDuration, onlineSince, startOfDay } from "@/feat/activity/shared"
 import { fillGameIcons, gameRows, statCard, statsSince } from "@/feat/activity/stats"
 import { SETTINGS } from "@/feat/settings"
+import { on } from "@/core/events"
+import { findAll, req } from "@/core/query"
 
 /** With a + when it is at the most Roblox will say. */
 const count = (answer: Promise<number>, cap?: number) =>
@@ -33,8 +35,8 @@ export const renderYou = async (panel: HTMLElement, ownUserId: number | null): P
 		<div class="btr-panel-you-people"></div>
 	</div>`
 
-	for (const button of view.$findAll<HTMLButtonElement>("[data-tab]")) {
-		button.$on("click", () => {
+	for (const button of findAll<HTMLButtonElement>(view, "[data-tab]")) {
+		on(button, "click", () => {
 			void openActivity(ownUserId, "You", () => false, {
 				isOwn: true,
 				tab: button.dataset.tab as "activity" | "stats",
@@ -58,7 +60,7 @@ export const renderYou = async (panel: HTMLElement, ownUserId: number | null): P
 	const today = onlineSince(segments, false, startOfDay(now))
 	const recorded = segments.length > 0
 
-	view.$req(".btr-stats-cards").append(
+	req(view, ".btr-stats-cards").append(
 		statCard("Friends", friends),
 		statCard("Followers", followers),
 		statCard("Following", following),
@@ -71,14 +73,14 @@ export const renderYou = async (panel: HTMLElement, ownUserId: number | null): P
 		),
 	)
 
-	const games = view.$req(".btr-stats-games")
+	const games = req(view, ".btr-stats-games")
 	games.append(
 		...(week.games.length
 			? gameRows(week.games, 3)
 			: [html`<p class="btr-stats-none">No time in experiences this week.</p>`]),
 	)
 
-	const people = view.$req(".btr-panel-you-people")
+	const people = req(view, ".btr-panel-you-people")
 
 	if (SETTINGS.get("profile.friendLog")) {
 		await renderFriends(people, ownUserId, true, { group: "all" })

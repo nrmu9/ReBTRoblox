@@ -8,6 +8,7 @@ import { getJson } from "@/core/util"
 import { getPlaceInfo } from "@/feat/quickPlay/details"
 import { BATCH, chunks } from "@/rbx/requests"
 import { parseRobloxLink, type LinkKind, type RobloxLink } from "@/feat/social/parse"
+import { req } from "@/core/query"
 
 interface Found {
 	name: string
@@ -138,7 +139,7 @@ const enrich = async (anchor: HTMLAnchorElement) => {
 	>`
 
 	if (found.icon) {
-		const icon = chip.$req<HTMLImageElement>("img")
+		const icon = req<HTMLImageElement>(chip, "img")
 		icon.src = found.icon
 		icon.hidden = false
 	}

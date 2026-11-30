@@ -2,6 +2,8 @@ import { html } from "@/core/html"
 import { trapScroll } from "@/core/dom"
 import { selectUpgrader } from "@/feat/settingsPanel/select"
 import { onEscape, trapFocus } from "@/ui/layers"
+import { on } from "@/core/events"
+import { req, findAll } from "@/core/query"
 
 export interface Shell {
 	root: HTMLElement
@@ -91,7 +93,7 @@ export const openShell = (options: {
 		}
 	}).observe(root, { childList: true, subtree: true })
 
-	const subtitle = root.$req(".btr-activity-subtitle")
+	const subtitle = req(root, ".btr-activity-subtitle")
 	if (options.subtitleHref) {
 		const link = html`<a class="btr-activity-subtitle-link" href="${options.subtitleHref}">
 			<span></span>
@@ -106,7 +108,7 @@ export const openShell = (options: {
 				/>
 			</svg>
 		</a>`
-		link.$req("span").textContent = options.subtitle
+		req(link, "span").textContent = options.subtitle
 		subtitle.append(link)
 	} else {
 		subtitle.textContent = options.subtitle
@@ -115,13 +117,13 @@ export const openShell = (options: {
 	// Matches the page's theme, as the settings panel does.
 	root.classList.toggle("btr-dark-theme", !!document.querySelector(".dark-theme:not(.btr-settings-modal)"))
 
-	const tabs = root.$req(".btr-activity-tabs")
-	const body = root.$req(".btr-activity-body")
+	const tabs = req(root, ".btr-activity-tabs")
+	const body = req(root, ".btr-activity-body")
 	const panels: Record<string, HTMLElement> = {}
 
 	for (const [name, label] of options.tabs) {
 		const button = html`<button type="button" role="tab" data-tab="${name}">${label}</button>`
-		button.$on("click", () => selectTab(name))
+		on(button, "click", () => selectTab(name))
 		tabs.append(button)
 
 		panels[name] = html`<div class="btr-activity-panel" data-tab="${name}" role="tabpanel"></div>`
@@ -129,7 +131,7 @@ export const openShell = (options: {
 	}
 
 	const selectTab = (name: string) => {
-		for (const button of tabs.$findAll<HTMLElement>("[data-tab]")) {
+		for (const button of findAll<HTMLElement>(tabs, "[data-tab]")) {
 			const selected = button.dataset.tab === name
 			button.setAttribute("aria-selected", String(selected))
 			button.tabIndex = selected ? 0 : -1
@@ -143,8 +145,8 @@ export const openShell = (options: {
 	}
 
 	// Only the selected tab is in the tab order; arrows move between them.
-	tabs.$on("keydown", (ev: KeyboardEvent) => {
-		const buttons = tabs.$findAll<HTMLElement>("[data-tab]")
+	on(tabs, "keydown", (ev: KeyboardEvent) => {
+		const buttons = findAll<HTMLElement>(tabs, "[data-tab]")
 		let current = 0
 
 		buttons.forEach((button, i) => {
@@ -210,8 +212,8 @@ export const openShell = (options: {
 	}, lifetime.signal)
 	trapFocus(root, lifetime.signal)
 
-	root.$req(".btr-activity-close").$on("click", close)
-	root.$on("click", (ev: MouseEvent) => {
+	on(req(root, ".btr-activity-close"), "click", close)
+	on(root, "click", (ev: MouseEvent) => {
 		if (ev.target === root) {
 			close()
 		}
@@ -219,7 +221,7 @@ export const openShell = (options: {
 
 	stack.push({ root, close })
 	document.body.append(root)
-	root.$req<HTMLElement>(".btr-activity-close").focus()
+	req<HTMLElement>(root, ".btr-activity-close").focus()
 
 	// A later frame than the mount, or there is no start to transition from.
 	requestAnimationFrame(() => root.classList.add("btr-settings-open"))
@@ -237,7 +239,7 @@ export const openShell = (options: {
 		root,
 		tabs,
 		panels,
-		action: root.$req<HTMLButtonElement>(".btr-activity-watch"),
+		action: req<HTMLButtonElement>(root, ".btr-activity-watch"),
 		selectTab,
 		onClose: (fn) => closers.push(fn),
 		signal: lifetime.signal,

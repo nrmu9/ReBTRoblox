@@ -1,16 +1,15 @@
 import { html } from "@/core/html"
 import { injectScript } from "@/core/messaging"
 import { getHeadshots, getPrivateServers, type PrivateServer } from "@/feat/quickPlay/servers"
-import { stateLayer as uiStateLayer } from "@/ui/stateLayer"
+import { stateLayer } from "@/ui/stateLayer"
+import { on } from "@/core/events"
+import { req } from "@/core/query"
 
 const MENU_WIDTH = 300
 const EDGE = 8
 
 const BUTTON =
 	"foundation-web-button relative clip group/interactable focus-visible:outline-focus disabled:outline-none cursor-pointer flex items-center justify-center stroke-none padding-y-none select-none radius-medium text-label-small height-800 padding-x-small bg-action-standard content-action-standard"
-
-/** @deprecated use stateLayer from @/ui/stateLayer */
-export const stateLayer = uiStateLayer
 
 let current: { menu: HTMLElement; close: () => void } | null = null
 
@@ -35,10 +34,10 @@ const serverRow = (server: PrivateServer, placeId: number, done: () => void) => 
 		</button>
 	</li>`
 
-	const join = row.$req("button")
-	join.prepend(uiStateLayer())
+	const join = req(row, "button")
+	join.prepend(stateLayer())
 	join.setAttribute("aria-label", `Join ${server.name || server.ownerName}`)
-	join.$on("click", () => {
+	on(join, "click", () => {
 		injectScript.call("quickPlayJoinPrivate", placeId, server.accessCode)
 		done()
 	})
@@ -47,7 +46,7 @@ const serverRow = (server: PrivateServer, placeId: number, done: () => void) => 
 }
 
 const fill = async (menu: HTMLElement, placeId: number, myId: number, isOpen: () => boolean) => {
-	const body = menu.$req(".btr-qp-menu-body")
+	const body = req(menu, ".btr-qp-menu-body")
 	const list = await getPrivateServers(placeId, myId)
 
 	if (!isOpen()) {
@@ -80,7 +79,7 @@ const fill = async (menu: HTMLElement, placeId: number, myId: number, isOpen: ()
 		const url = faces.get(server.ownerId)
 
 		if (url) {
-			rows[index]!.$req<HTMLImageElement>("img").src = url
+			req<HTMLImageElement>(rows[index]!, "img").src = url
 		}
 	})
 }

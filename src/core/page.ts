@@ -2,7 +2,6 @@ import { SETTINGS } from "@/feat/settings"
 import PAGES from "@/core/pages.json"
 import BASE_CSS from "@/core/baseCss.json"
 import { manifestCovers } from "@/core/pathPattern"
-import { assert } from "@/core/util"
 
 export let currentPage: any = null
 
@@ -12,35 +11,12 @@ export const setCurrentPage = (page: any): void => {
 
 let pageController = new AbortController()
 
-/** Aborted when Roblox swaps the page; for onPageLoad code that the feature runtime doesn't run. */
+/** Aborted when Roblox swaps the page; for code that the feature runtime doesn't run. */
 export const pageSignal = (): AbortSignal => pageController.signal
 
 export const resetPageSignal = (): void => {
 	pageController.abort()
 	pageController = new AbortController()
-}
-
-// Populated by the page modules in src/pages.
-export const pageInit: Record<string, (...args: any[]) => void> = {}
-export const pageReset: Record<string, ((...args: any[]) => void)[]> = {}
-export const pageLoad: Record<string, ((...args: any[]) => void)[]> = {}
-
-/** @deprecated use defineFeature (src/core/features) */
-export const onPageLoad = (fn: (...args: any[]) => void) => {
-	const pageName = currentPage?.name
-	assert(pageName)
-
-	pageLoad[pageName] ??= []
-	pageLoad[pageName].push(fn)
-}
-
-/** @deprecated use defineFeature (src/core/features) */
-export const onPageReset = (fn: (...args: any[]) => void) => {
-	const pageName = currentPage?.name
-	assert(pageName)
-
-	pageReset[pageName] ??= []
-	pageReset[pageName].push(fn)
 }
 
 /** `matches` are regexes for routing; `paths` are manifest match patterns (dev/build.js). */

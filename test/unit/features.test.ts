@@ -279,7 +279,7 @@ test("helpers clean up with the signal and report their errors by id", () => {
 				id: "helpers",
 				settings: "group.a",
 				run: (ctx) => {
-					ctx.on(target, "ping", () => void events.push("ping"))
+					ctx.on(target, "click", () => void events.push("ping"))
 					ctx.onSettingChange(
 						"group.extra" as SettingPath,
 						(value) => void events.push(`extra ${value}`),
@@ -294,7 +294,7 @@ test("helpers clean up with the signal and report their errors by id", () => {
 	)
 
 	runtime.load("www", "profile", [])
-	target.dispatchEvent(new Event("ping"))
+	target.dispatchEvent(new Event("click"))
 	set("group.extra", 2)
 	watches[0].fn({} as Element)
 
@@ -305,7 +305,7 @@ test("helpers clean up with the signal and report their errors by id", () => {
 	assert.equal(watches[0].signal.aborted, true)
 	assert.equal(listenerCount("group.extra"), 0)
 
-	target.dispatchEvent(new Event("ping"))
+	target.dispatchEvent(new Event("click"))
 	assert.deepEqual(events, ["ping", "extra 2"])
 })
 

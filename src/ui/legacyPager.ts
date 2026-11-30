@@ -1,4 +1,6 @@
 import { html } from "@/core/html"
+import { on } from "@/core/events"
+import { req } from "@/core/query"
 
 /** setMaxPage and the total only exist on the selectable variant; no caller mixes the two. */
 export interface Pager extends HTMLElement {
@@ -31,7 +33,7 @@ export function createPager(noSelect?: boolean, hideWhenEmpty?: boolean): Pager 
 	</div>` as Pager
 
 	if (!noSelect) {
-		pager.$req(".btr-pager-mid").replaceWith(
+		req(pager, ".btr-pager-mid").replaceWith(
 			html` <li class="btr-pager-mid">
 				<span>Page</span><input class="btr-pager-cur" type="text" value="1" /><span
 					>of <span class="btr-pager-total"></span
@@ -40,18 +42,18 @@ export function createPager(noSelect?: boolean, hideWhenEmpty?: boolean): Pager 
 		)
 	}
 
-	const prev = pager.$req(".btr-pager-prev")
-	const next = pager.$req(".btr-pager-next")
-	const cur = pager.$req<HTMLInputElement>(".btr-pager-cur")
+	const prev = req(pager, ".btr-pager-prev")
+	const next = req(pager, ".btr-pager-next")
+	const cur = req<HTMLInputElement>(pager, ".btr-pager-cur")
 
 	pager.curPage = 1
 	pager.maxPage = 1
 
 	pager.togglePrev = (enabled) => {
-		prev.$req<HTMLButtonElement>("button").disabled = !enabled
+		req<HTMLButtonElement>(prev, "button").disabled = !enabled
 	}
 	pager.toggleNext = (enabled) => {
-		next.$req<HTMLButtonElement>("button").disabled = !enabled
+		req<HTMLButtonElement>(next, "button").disabled = !enabled
 	}
 
 	pager.setPage = (page) => {
@@ -69,18 +71,18 @@ export function createPager(noSelect?: boolean, hideWhenEmpty?: boolean): Pager 
 
 	pager.setPage(1)
 
-	prev.$req("button").$on("click", (ev) => {
+	on(req(prev, "button"), "click", (ev) => {
 		pager.onprevpage?.()
 		ev.preventDefault()
 	})
 
-	next.$req("button").$on("click", (ev) => {
+	on(req(next, "button"), "click", (ev) => {
 		pager.onnextpage?.()
 		ev.preventDefault()
 	})
 
 	if (!noSelect) {
-		const tot = pager.$req(".btr-pager-total")
+		const tot = req(pager, ".btr-pager-total")
 
 		pager.onprevpage = () => {
 			if (pager.curPage > 1) {
@@ -136,8 +138,8 @@ export function createPager(noSelect?: boolean, hideWhenEmpty?: boolean): Pager 
 			Object.defineProperty(cur, "value", descriptor)
 		}
 
-		cur.$on<KeyboardEvent>("keydown", (e) => e.keyCode === 13 && cur.blur())
-		cur.$on("blur", () => {
+		on(cur, "keydown", (e) => e.keyCode === 13 && cur.blur())
+		on(cur, "blur", () => {
 			let page = parseInt(cur.value, 10)
 
 			if (!Number.isNaN(page) && pager.onsetpage) {

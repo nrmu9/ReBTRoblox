@@ -29,6 +29,8 @@ import { toast } from "@/ui/toast"
 import { getThumb } from "@/feat/quickSearch/sources"
 import { BATCH, chunks } from "@/rbx/requests"
 import { loggedInUserPromise } from "@/core/user"
+import { on } from "@/core/events"
+import { findAll, req } from "@/core/query"
 
 type ListSort = Exclude<InventorySort, "name">
 
@@ -154,16 +156,16 @@ const itemCard = (item: InventoryItem): HTMLElement => {
 	const link = itemLink(item)
 
 	if (link) {
-		for (const anchor of card.$findAll<HTMLAnchorElement>("a")) {
+		for (const anchor of findAll<HTMLAnchorElement>(card, "a")) {
 			anchor.href = link
 		}
 	} else {
-		card.$req(".item-card-container").classList.add("outfit-card")
+		req(card, ".item-card-container").classList.add("outfit-card")
 	}
 
 	void getThumb(item.kind === "Asset" ? "Asset" : "Outfit", item.id).then((url) => {
 		if (url) {
-			card.$req<HTMLImageElement>("img").src = url
+			req<HTMLImageElement>(card, "img").src = url
 		}
 	})
 
@@ -331,17 +333,17 @@ const mountSearch = (tabContent: HTMLElement, userId: number, signal: AbortSigna
 	const bar = buildBar()
 	const results = buildResults()
 
-	const text = bar.$req<HTMLInputElement>(".btr-inventory-text")
-	const sortSelect = bar.$req<HTMLSelectElement>(".btr-inventory-sort select")
-	const toggle = bar.$req<HTMLButtonElement>(".btr-inventory-filters-toggle")
-	const filters = bar.$req(".btr-inventory-filters")
-	const typeSelect = bar.$req<HTMLSelectElement>(".btr-inventory-type")
-	const showSelect = bar.$req<HTMLSelectElement>(".btr-inventory-show")
-	const creator = bar.$req<HTMLInputElement>(".btr-inventory-creator")
-	const list = results.$req(".btr-inventory-list")
-	const count = results.$req(".btr-inventory-count")
-	const empty = results.$req(".btr-inventory-empty")
-	const more = results.$req(".btr-inventory-more")
+	const text = req<HTMLInputElement>(bar, ".btr-inventory-text")
+	const sortSelect = req<HTMLSelectElement>(bar, ".btr-inventory-sort select")
+	const toggle = req<HTMLButtonElement>(bar, ".btr-inventory-filters-toggle")
+	const filters = req(bar, ".btr-inventory-filters")
+	const typeSelect = req<HTMLSelectElement>(bar, ".btr-inventory-type")
+	const showSelect = req<HTMLSelectElement>(bar, ".btr-inventory-show")
+	const creator = req<HTMLInputElement>(bar, ".btr-inventory-creator")
+	const list = req(results, ".btr-inventory-list")
+	const count = req(results, ".btr-inventory-count")
+	const empty = req(results, ".btr-inventory-empty")
+	const more = req(results, ".btr-inventory-more")
 
 	for (const [value, label] of Object.entries(SORT_LABELS)) {
 		sortSelect.append(html`<option value="${value}">${label}</option>`)
@@ -418,7 +420,7 @@ const mountSearch = (tabContent: HTMLElement, userId: number, signal: AbortSigna
 	}
 
 	const showWorn = (card: HTMLElement, id: number) => {
-		card.$req(".item-card-equipped").hidden = !worn.has(id)
+		req(card, ".item-card-equipped").hidden = !worn.has(id)
 	}
 
 	const showMore = () => {
@@ -429,7 +431,7 @@ const mountSearch = (tabContent: HTMLElement, userId: number, signal: AbortSigna
 			cards.set(item.id, card)
 			showWorn(card, item.id)
 
-			card.$on("click", "a", (ev: MouseEvent) => {
+			on(card, "click", "a", (ev: MouseEvent) => {
 				// New tab clicks still open the item page.
 				if (ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.button !== 0) {
 					return
@@ -450,7 +452,7 @@ const mountSearch = (tabContent: HTMLElement, userId: number, signal: AbortSigna
 		const active = [typeSelect.value, showSelect.value !== "all", creator.value.trim()].filter(
 			Boolean,
 		).length
-		bar.$req(".btr-inventory-filters-label").textContent = active ? `Filters (${active})` : "Filters"
+		req(bar, ".btr-inventory-filters-label").textContent = active ? `Filters (${active})` : "Filters"
 		toggle.classList.toggle("btr-inventory-filters-on", active > 0)
 	}
 
@@ -513,27 +515,29 @@ const mountSearch = (tabContent: HTMLElement, userId: number, signal: AbortSigna
 		render()
 	}
 
-	text.$on("input", scheduleRender)
-	creator.$on("input", scheduleRender)
-	sortSelect.$on("change", render)
-	typeSelect.$on("change", render)
-	showSelect.$on("change", render)
-	results.$req(".btr-inventory-clear").$on("click", clear)
+	on(text, "input", scheduleRender)
+	on(creator, "input", scheduleRender)
+	on(sortSelect, "change", render)
+	on(typeSelect, "change", render)
+	on(showSelect, "change", render)
+	on(req(results, ".btr-inventory-clear"), "click", clear)
 
 	// The type list is built from what you own, so the first open loads it.
-	toggle.$on("click", () => {
+	on(toggle, "click", () => {
 		filters.hidden = !filters.hidden
 		toggle.setAttribute("aria-expanded", String(!filters.hidden))
 		listFor("recentAdded")
 	})
-	text.$on("focus", () => listFor("recentAdded"), { once: true })
+	on(text, "focus", () => listFor("recentAdded"), { once: true })
 
 	// Picking one of Roblox's categories goes back to its grid.
-	tabContent.parentElement?.$on("click", ".tab-wrapper", () => {
-		if (isFiltering(query())) {
-			clear()
-		}
-	})
+	if (tabContent.parentElement) {
+		on(tabContent.parentElement, "click", ".tab-wrapper", () => {
+			if (isFiltering(query())) {
+				clear()
+			}
+		})
+	}
 
 	const moreObserver = new IntersectionObserver((entries) => {
 		if (entries.some((entry) => entry.isIntersecting) && shownCount < matching.length) {

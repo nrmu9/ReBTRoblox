@@ -1,5 +1,7 @@
 import { html } from "@/core/html"
 import { ApiDump } from "@/rbx/ApiDump"
+import { on } from "@/core/events"
+import { req } from "@/core/query"
 
 export const SourceViewer = (() => {
 	const NumberRegex =
@@ -441,9 +443,9 @@ export const SourceViewer = (() => {
 			<div class="btr-sourceviewer-lines" contenteditable="plaintext-only" spellcheck="false"></div>
 		</div>`
 
-		const linesParent = content.$req(".btr-sourceviewer-lines")
+		const linesParent = req(content, ".btr-sourceviewer-lines")
 
-		linesParent.$on("beforeinput", (ev: Event) => {
+		on(linesParent, "beforeinput", (ev: Event) => {
 			ev.stopImmediatePropagation()
 			ev.preventDefault()
 		})
@@ -601,7 +603,7 @@ export const SourceViewer = (() => {
 				last.elem.append(scopeButton)
 
 				last.scopeOpen = true
-				scopeButton.$on("click", () => toggleScope(last))
+				on(scopeButton, "click", () => toggleScope(last))
 			}
 
 			current = null

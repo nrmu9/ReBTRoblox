@@ -2,6 +2,7 @@ import { html } from "@/core/html"
 import { onEscape, onOutsidePress } from "@/ui/layers"
 import { STATE_LAYER } from "@/ui/stateLayer"
 import type { BtrClass } from "@/ui/types"
+import { on } from "@/core/events"
 
 const MENU =
 	"btr-menu foundation-web-menu bg-surface-100 stroke-standard stroke-default shadow-transient-high radius-large"
@@ -47,7 +48,7 @@ export const menuItem = (options: MenuItemOptions): HTMLButtonElement => {
 	}
 
 	if (options.onSelect) {
-		item.$on("click", options.onSelect)
+		on(item, "click", options.onSelect)
 	}
 
 	return item

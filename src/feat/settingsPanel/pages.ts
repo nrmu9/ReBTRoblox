@@ -4,6 +4,8 @@ import { CUSTOM_RENDERERS } from "@/feat/settingsPanel/custom"
 import type { PanelPagePlan } from "@/feat/settingsPanel/plan"
 import { makeReset, makeRow, makeSwitch, type Rows } from "@/feat/settingsPanel/rows"
 import type { SettingsModalState } from "@/feat/settingsPanel/state"
+import { req } from "@/core/query"
+import { on } from "@/core/events"
 
 const buildMaster = (page: HTMLElement, master: NonNullable<PanelPagePlan["master"]>, { nextId }: Rows) => {
 	const { path, row: decl } = master
@@ -15,7 +17,7 @@ const buildMaster = (page: HTMLElement, master: NonNullable<PanelPagePlan["maste
 	row.dataset.path = path
 	row.append(makeReset(path), wrap)
 
-	input.$on("change", () => SETTINGS.setDynamic(path, input.checked))
+	on(input, "change", () => SETTINGS.setDynamic(path, input.checked))
 
 	const update = () => {
 		input.checked = !!SETTINGS.get(path)
@@ -82,8 +84,8 @@ const buildPage = (plan: PanelPagePlan, rows: Rows) => {
 /** Builds every page and its tab from the plan, before the "no results" note. */
 export const buildPages = (modal: SettingsModalState, plan: readonly PanelPagePlan[], rows: Rows) => {
 	modal.contentDivs = {}
-	const tabs = modal.settingsDiv.$req(".btr-settings-tabs")
-	const empty = modal.settingsDiv.$req(".btr-settings-empty")
+	const tabs = req(modal.settingsDiv, ".btr-settings-tabs")
+	const empty = req(modal.settingsDiv, ".btr-settings-empty")
 
 	for (const pagePlan of plan) {
 		const page = buildPage(pagePlan, rows)
@@ -97,7 +99,7 @@ export const buildPages = (modal: SettingsModalState, plan: readonly PanelPagePl
 		tab.dataset.page = pagePlan.name
 		tab.firstElementChild!.classList.add(`icon-regular-${pagePlan.icon}`)
 		tab.tabIndex = -1
-		tab.$on("click", () => modal.switchContent(pagePlan.name))
+		on(tab, "click", () => modal.switchContent(pagePlan.name))
 		tabs.append(tab)
 	}
 
@@ -105,7 +107,7 @@ export const buildPages = (modal: SettingsModalState, plan: readonly PanelPagePl
 }
 
 export const followTabKeys = (modal: SettingsModalState, tabs: HTMLElement) => {
-	tabs.$on("keydown", (ev: KeyboardEvent) => {
+	on(tabs, "keydown", (ev: KeyboardEvent) => {
 		const all = [...tabs.children] as HTMLElement[]
 		const index = all.indexOf(document.activeElement as HTMLElement)
 

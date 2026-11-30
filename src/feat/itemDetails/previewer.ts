@@ -1,5 +1,5 @@
 import { defineFeature } from "@/core/features/define"
-import { query } from "@/core/query"
+import { find } from "@/core/query"
 import { initPreview } from "@/feat/assetTools/previewer"
 import { ITEM, itemButtons } from "@/feat/itemDetails/dom"
 import type { ItemPreviewer } from "@/rbx/Preview"
@@ -47,7 +47,7 @@ export const itemPreviewerFeature = defineFeature({
 					return
 				}
 
-				const parent = query(ITEM.thumbnail)?.parentElement
+				const parent = find(document, ITEM.thumbnail)?.parentElement
 
 				if (
 					ctx.signal.aborted ||

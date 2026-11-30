@@ -2,6 +2,7 @@ import { onDomChanged, setImmediate } from "@/core/dom"
 import { IS_BACKGROUND_PAGE, IS_CHROME } from "@/core/env"
 import { backgroundScript, contentScript } from "@/core/messaging"
 import { SETTINGS } from "@/feat/settings"
+import { off, on } from "@/core/events"
 
 export let ContextMenu: any
 
@@ -518,9 +519,9 @@ if (IS_BACKGROUND_PAGE) {
 						this.customContextMenus.delete(element)
 						entry.alive = false
 
-						element.$off("mouseenter", entry.onHover)
-						element.$off("mouseleave", entry.onHoverEnd)
-						element.$off("contextmenu", entry.onContextMenu)
+						off(element, "mouseenter", entry.onHover)
+						off(element, "mouseleave", entry.onHoverEnd)
+						off(element, "contextmenu", entry.onContextMenu)
 
 						if (entry.hoverState) {
 							entry.onHoverEnd()
@@ -529,9 +530,9 @@ if (IS_BACKGROUND_PAGE) {
 				},
 			}
 
-			element.$on("mouseenter", entry.onHover)
-			element.$on("mouseleave", entry.onHoverEnd)
-			element.$on("contextmenu", entry.onContextMenu)
+			on(element, "mouseenter", entry.onHover)
+			on(element, "mouseleave", entry.onHoverEnd)
+			on(element, "contextmenu", entry.onContextMenu)
 
 			this.customContextMenus.set(element, entry)
 
@@ -541,8 +542,8 @@ if (IS_BACKGROUND_PAGE) {
 		},
 
 		init() {
-			document.documentElement.$on("mouseenter", () => ContextMenu.onFocus())
-			document.documentElement.$on("mouseleave", () => ContextMenu.onFocusLost())
+			on(document.documentElement, "mouseenter", () => ContextMenu.onFocus())
+			on(document.documentElement, "mouseleave", () => ContextMenu.onFocusLost())
 
 			if (document.documentElement.matches(":hover")) {
 				ContextMenu.onFocus()

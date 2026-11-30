@@ -1,5 +1,5 @@
 import { defineFeature } from "@/core/features/define"
-import { RobloxApi } from "@/rbx/RobloxApi"
+import { games } from "@/api/cache"
 import { waitForRobloxResponse } from "@/feat/robloxResponses"
 import { liveCounts } from "@/feat/gameStats"
 import { gameUniverseId } from "@/feat/game/dom"
@@ -40,7 +40,7 @@ export const exactCountsFeature = defineFeature({
 			(url, json) =>
 				url.includes("games.roblox.com/v1/games?universeIds=") &&
 				json?.data?.some((game: any) => game.id === universeId),
-		).then((json) => json ?? RobloxApi.games.getGameDetails.batch(universeId))
+		).then((json) => json ?? games.list([universeId]).then((data) => ({ data })))
 
 		const visits = json?.data?.find((x: any) => x.id === universeId)?.visits
 

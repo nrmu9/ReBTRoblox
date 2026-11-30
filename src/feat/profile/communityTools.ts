@@ -11,6 +11,8 @@ import {
 	type Community,
 	type CommunitySort,
 } from "@/feat/social/parse"
+import { on } from "@/core/events"
+import { req } from "@/core/query"
 
 export interface CommunityCard extends Community {
 	element: HTMLElement
@@ -28,7 +30,7 @@ const controls = () => {
 		<select class="input-field btr-community-sort" aria-label="Sort communities"></select>
 	</div>`
 
-	const select = element.$req<HTMLSelectElement>("select")
+	const select = req<HTMLSelectElement>(element, "select")
 
 	for (const [value, label] of Object.entries(COMMUNITY_SORTS)) {
 		select.append(html`<option value="${value}">${label}</option>`)
@@ -36,7 +38,7 @@ const controls = () => {
 
 	return {
 		element,
-		filter: element.$req<HTMLInputElement>("input"),
+		filter: req<HTMLInputElement>(element, "input"),
 		sort: select,
 	}
 }
@@ -70,8 +72,8 @@ export const addCommunityControls = (
 		shown(visible)
 	}
 
-	filter.$on("input", apply)
-	sort.$on("change", apply)
+	on(filter, "input", apply)
+	on(sort, "change", apply)
 	header.append(element)
 }
 

@@ -13,6 +13,8 @@ import {
 } from "@/feat/avatar/outfitDialog"
 import { getOutfitItems, getOutfits, type Outfit, type OutfitItem } from "@/feat/avatar/outfits"
 import { addProfileMenuItem } from "@/feat/profile/profileMenu"
+import { req } from "@/core/query"
+import { on } from "@/core/events"
 
 const groupedItems = (items: OutfitItem[]): HTMLElement[] =>
 	GROUP_ORDER.flatMap((group) => {
@@ -95,7 +97,7 @@ const openOutfits = async (userId: number) => {
 
 	for (const outfit of outfits) {
 		const card = outfitCard(outfit)
-		card.$req("button").$on("click", () => void showOutfit(dialog, outfit, list, () => title))
+		on(req(card, "button"), "click", () => void showOutfit(dialog, outfit, list, () => title))
 		list.append(card)
 	}
 

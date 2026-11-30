@@ -3,6 +3,7 @@ import { canDownloadAsset } from "@/feat/assetTools/canDownload"
 import { SETTINGS } from "@/feat/settings"
 import { AssetCache } from "@/rbx/AssetCache"
 import { AssetType } from "@/rbx/Constants"
+import { req } from "@/core/query"
 
 const ContainerAssetTypeIds = {
 	[AssetType.EmoteAnimation]: (x: any) => x.findFirstChildOfClass("Animation")?.getProperty("AnimationId"),
@@ -40,8 +41,8 @@ export const initContentButton = async (assetId: any, assetTypeId: any, _isBundl
 		const contentId = AssetCache.getAssetIdFromUrl(contentUrl)
 
 		if (contentId) {
-			btnCont.$req<HTMLAnchorElement>(">a").href = `https://www.roblox.com/library/${contentId}/` // marketplace needs full domain
-			btnCont.$req(">a").classList.remove("disabled")
+			req<HTMLAnchorElement>(btnCont, ">a").href = `https://www.roblox.com/library/${contentId}/` // marketplace needs full domain
+			req(btnCont, ">a").classList.remove("disabled")
 		}
 	})
 

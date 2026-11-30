@@ -4,7 +4,10 @@ import { injectScript } from "@/core/messaging"
 import { delay, formatNumber } from "@/core/util"
 import { profileSent, waitForComponent, type ProfileJson } from "@/feat/profile/profileData"
 import type { Layout } from "@/feat/profile/layout/types"
-import { RobloxApi } from "@/rbx/RobloxApi"
+import { api, orNull } from "@/api"
+import { dateFormat } from "@/core/date"
+import { req, find } from "@/core/query"
+import { on } from "@/core/events"
 
 /** How long the page usually takes to send About; after that, it's asked for. */
 const ABOUT_WAIT = 4000
@@ -18,7 +21,7 @@ const loadAbout = ({ userId, profileId }: Layout): Promise<ProfileJson | null> =
 			const sent = expectFound("About sent by the page", profileSent(profileId)?.components?.About)
 			return sent
 				? (profileSent(profileId) ?? null)
-				: RobloxApi.userProfiles.getComponents(userId, ["About", "Actions"]).catch(() => null)
+				: orNull(api.profiles.components({ userId, components: ["About", "Actions"] }))
 		}),
 	])
 
@@ -30,7 +33,7 @@ const addShowMore = (desc: HTMLElement) => {
 	const descToggle = html`<span class="btr-toggle-description">Show More</span>`
 	desc.after(descToggle)
 
-	descToggle.$on("click", () => {
+	on(descToggle, "click", () => {
 		const parent = desc.parentElement
 		if (!parent) {
 			return
@@ -60,7 +63,7 @@ const markBlocked = (layout: Layout, json: ProfileJson | null) => {
 const showDescription = ({ ctx, root }: Layout, json: ProfileJson | null) => {
 	const about = json?.components?.About
 	const descText = about?.description
-	const desc = root.$req(".btr-profile-description-content")
+	const desc = req(root, ".btr-profile-description-content")
 
 	if (!descText) {
 		desc.replaceChildren(
@@ -97,7 +100,7 @@ const showSocialLinks = ({ root }: Layout, about: any) => {
 		const link = html<HTMLAnchorElement>`<a class="btr-social-link" href=${entry?.url}
 			><span class="icon icon-regular-${key === "x" ? "twitter" : key}"></span
 		></a>`
-		root.$req(".btr-profile-social-links").append(link)
+		req(root, ".btr-profile-social-links").append(link)
 	}
 }
 
@@ -107,8 +110,8 @@ const showNameHistory = ({ root }: Layout, about: any) => {
 		: []
 
 	if (nameHistory.length) {
-		const history = root.$req(".btr-name-history")
-		history.$req(".btr-name-history-tip").textContent = nameHistory.join("\n")
+		const history = req(root, ".btr-name-history")
+		req(history, ".btr-name-history-tip").textContent = nameHistory.join("\n")
 		history.setAttribute("aria-label", `Previous usernames: ${nameHistory.join(", ")}`)
 		history.style.display = ""
 	}
@@ -129,12 +132,12 @@ export const fillAbout = (layout: Layout, games: Promise<any>): void => {
 		showDescription(layout, json)
 		showSocialLinks(layout, about)
 
-		root.$req(".btr-profile-stats").style.display = ""
+		req(root, ".btr-profile-stats").style.display = ""
 		showNameHistory(layout, about)
 
 		const joinDate = about?.joinDateTime
 		if (joinDate) {
-			root.$req(".btr-stats-joindate").textContent = new Date(joinDate).$format("M/D/YYYY")
+			req(root, ".btr-stats-joindate").textContent = dateFormat(new Date(joinDate), "M/D/YYYY")
 		}
 
 		void games.then((json) => {
@@ -144,10 +147,10 @@ export const fillAbout = (layout: Layout, games: Promise<any>): void => {
 				visits += game.placeVisits
 			}
 
-			root.$req(".btr-stats-placevisits").textContent = formatNumber(visits)
+			req(root, ".btr-stats-placevisits").textContent = formatNumber(visits)
 		})
 
-		const friendsPlaceholder = root.$find<HTMLElement>(".placeholder-friends")
+		const friendsPlaceholder = find<HTMLElement>(root, ".placeholder-friends")
 		if (friendsPlaceholder) {
 			friendsPlaceholder.style.display = "none"
 		}

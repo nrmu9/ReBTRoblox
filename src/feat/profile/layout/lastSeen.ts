@@ -8,7 +8,9 @@ import { clockFormat } from "@/feat/clock"
 import { waitForRobloxResponse } from "@/feat/robloxResponses"
 import { profileViewer } from "@/feat/profile/viewer"
 import { loggedInUser } from "@/core/user"
-import { RobloxApi } from "@/rbx/RobloxApi"
+import { presence } from "@/api/cache"
+import { dateSince, dateFormat } from "@/core/date"
+import { req } from "@/core/query"
 
 /** A segment that ended this recently is still going. */
 const CURRENT_FOR = 60e3
@@ -35,9 +37,9 @@ const showLastSeen = (ctx: FeatureContext, userId: number, stat: HTMLElement) =>
 
 		// Shown with no history too, as the dialog is where watching starts.
 		const when = lastSeenAt(segments)
-		const value = stat.$req(".btr-stats-lastseen")
-		value.textContent = online ? "Now" : when ? new Date(when).$since() : "Not seen yet"
-		value.title = online || !when ? "" : new Date(when).$format(`MMM D, YYYY, ${clockFormat()}`)
+		const value = req(stat, ".btr-stats-lastseen")
+		value.textContent = online ? "Now" : when ? dateSince(new Date(when)) : "Not seen yet"
+		value.title = online || !when ? "" : dateFormat(new Date(when), `MMM D, YYYY, ${clockFormat()}`)
 		stat.style.display = ""
 	}
 
@@ -58,14 +60,14 @@ const showLastSeen = (ctx: FeatureContext, userId: number, stat: HTMLElement) =>
 			url.includes("presence.roblox.com/v1/presence/users") &&
 			json?.userPresences?.some((entry: any) => entry.userId === userId),
 	)
-		.then((json) => json ?? RobloxApi.presence.getPresence([userId]))
+		.then((json) => json ?? presence.list([userId]).then((userPresences) => ({ userPresences })))
 		.then((presences) => {
 			presenceOnline =
 				presences?.userPresences?.find((entry: any) => entry.userId === userId)?.userPresenceType > 0
 			render()
 		})
 
-	ctx.on(stat.$req(".btr-lastseen-toggle"), "click", () => {
+	ctx.on(req(stat, ".btr-lastseen-toggle"), "click", () => {
 		const name =
 			document.querySelector(".stylistic-alts-username")?.textContent?.trim() ||
 			document.title.replace(/ - Roblox$/, "")

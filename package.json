@@ -16,7 +16,7 @@
 		"dev": "node dev/dev.js",
 		"test:unit": "node dev/unit.js",
 		"test:hook": "node test/serve.js",
-		"test:dollar": "node test/serve.js dollar",
+		"test:dom": "node test/serve.js dom",
 		"format": "prettier --write .",
 		"format:check": "prettier --check .",
 		"lint": "oxlint",

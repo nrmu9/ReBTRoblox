@@ -3,6 +3,8 @@ import { formatNumber } from "@/core/util"
 import { parseCustomRate, RobuxToCash } from "@/feat/robuxToCash"
 import { SETTINGS } from "@/feat/settings"
 import type { SettingsModalState } from "@/feat/settingsPanel/state"
+import { on } from "@/core/events"
+import { req } from "@/core/query"
 
 export const robuxToCashRow = () =>
 	html`<div
@@ -34,8 +36,8 @@ export const robuxToCashRow = () =>
 	</div>`
 
 export const setupRobuxToCash = (modal: SettingsModalState) => {
-	const currencySelect = modal.settingsDiv.$req("#btr-robuxToCash-currency") as HTMLSelectElement
-	const rateSelect = modal.settingsDiv.$req("#btr-robuxToCash-rate") as HTMLSelectElement
+	const currencySelect = req(modal.settingsDiv, "#btr-robuxToCash-currency") as HTMLSelectElement
+	const rateSelect = req(modal.settingsDiv, "#btr-robuxToCash-rate") as HTMLSelectElement
 
 	const currencies: any[] = Object.values(RobuxToCash.Currencies)
 
@@ -56,8 +58,8 @@ export const setupRobuxToCash = (modal: SettingsModalState) => {
 		)
 	}
 
-	const customField = modal.settingsDiv.$req(".btr-robuxToCash-custom")
-	const customInput = customField.$req("input") as HTMLInputElement
+	const customField = req(modal.settingsDiv, ".btr-robuxToCash-custom")
+	const customInput = req(customField, "input") as HTMLInputElement
 
 	const setRate = () => {
 		// Read first: saving the amount below redraws the list back to the saved rate.
@@ -77,7 +79,7 @@ export const setupRobuxToCash = (modal: SettingsModalState) => {
 		SETTINGS.set("general.robuxToUSDRate", value)
 	}
 
-	customInput.$on("change", () => {
+	on(customInput, "change", () => {
 		const amount = parseCustomRate(customInput.value)
 		customInput.classList.toggle("btr-exp-invalid", !amount && customInput.value.trim() !== "")
 
@@ -86,14 +88,14 @@ export const setupRobuxToCash = (modal: SettingsModalState) => {
 		}
 	})
 
-	currencySelect.$on("change", () => {
+	on(currencySelect, "change", () => {
 		SETTINGS.set(
 			"general.robuxToUSDRate",
 			(RobuxToCash.OptionLists as Record<string, any>)[currencySelect.value][0].name,
 		)
 	})
 
-	rateSelect.$on("change", setRate)
+	on(rateSelect, "change", setRate)
 
 	const updateRate = () => {
 		const current = RobuxToCash.getSelectedOption()
@@ -146,7 +148,7 @@ export const setupRobuxToCash = (modal: SettingsModalState) => {
 		customField.hidden = !custom
 
 		if (custom) {
-			customField.$req(".btr-robuxToCash-custom-unit").textContent = `${name} for 1,000 Robux`
+			req(customField, ".btr-robuxToCash-custom-unit").textContent = `${name} for 1,000 Robux`
 			customInput.setAttribute("aria-label", `${name} for 1,000 Robux`)
 			customInput.placeholder = "3.80"
 

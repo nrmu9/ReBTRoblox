@@ -5,6 +5,8 @@ import { devHold, onRateLimits } from "@/core/rateLimit"
 import { SETTINGS } from "@/feat/settings"
 import { stateLayer } from "@/ui/stateLayer"
 import { toastArea } from "@/ui/toast"
+import { req } from "@/core/query"
+import { on } from "@/core/events"
 
 const remaining = (seconds: number) =>
 	seconds < 60 ? `${seconds}s` : `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`
@@ -38,14 +40,14 @@ export const startRateLimitNotice = (): void => {
 			note.prepend(stateLayer())
 			note.title =
 				"Roblox is limiting requests, so ReBTRoblox is waiting before it sends more. Click to hide"
-			note.$on("click", () => {
+			on(note, "click", () => {
 				dismissed = until
 				render()
 			})
 			toastArea().append(note)
 		}
 
-		note.$req(".btr-rate-limit-text").textContent = `Rate limited by Roblox · ${remaining(left)}`
+		req(note, ".btr-rate-limit-text").textContent = `Rate limited by Roblox · ${remaining(left)}`
 	}
 
 	onRateLimits((limits) => {

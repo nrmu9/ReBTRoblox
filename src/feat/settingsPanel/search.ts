@@ -1,11 +1,13 @@
 import type { SettingsModalState } from "@/feat/settingsPanel/state"
+import { on } from "@/core/events"
+import { req, findAll } from "@/core/query"
 
 export const setupSearch = (modal: SettingsModalState) => {
-	const input = modal.settingsDiv.$req(".btr-settings-search input") as HTMLInputElement
-	const empty = modal.settingsDiv.$req(".btr-settings-empty")
-	const main = modal.settingsDiv.$req(".btr-settings")
+	const input = req(modal.settingsDiv, ".btr-settings-search input") as HTMLInputElement
+	const empty = req(modal.settingsDiv, ".btr-settings-empty")
+	const main = req(modal.settingsDiv, ".btr-settings")
 
-	const clear = modal.settingsDiv.$req(".btr-settings-search-clear")
+	const clear = req(modal.settingsDiv, ".btr-settings-search-clear")
 
 	const run = () => {
 		clear.hidden = !input.value
@@ -18,7 +20,7 @@ export const setupSearch = (modal: SettingsModalState) => {
 		for (const page of Object.values(modal.contentDivs) as HTMLElement[]) {
 			let pageHits = 0
 
-			for (const row of page.$findAll<HTMLElement>(".btr-setting-row")) {
+			for (const row of findAll<HTMLElement>(page, ".btr-setting-row")) {
 				const text =
 					`${row.textContent} ${row.dataset.search ?? ""} ${row.dataset.path ?? ""} ${page.dataset.label}`.toLowerCase()
 				const hit = !modal.searching || words.every((word) => text.includes(word))
@@ -27,7 +29,7 @@ export const setupSearch = (modal: SettingsModalState) => {
 				pageHits += hit ? 1 : 0
 			}
 
-			for (const card of page.$findAll<HTMLElement>(".btr-setting-card")) {
+			for (const card of findAll<HTMLElement>(page, ".btr-setting-card")) {
 				card.classList.toggle(
 					"btr-setting-filtered",
 					modal.searching && !card.querySelector(".btr-setting-row:not(.btr-setting-filtered)"),
@@ -39,14 +41,14 @@ export const setupSearch = (modal: SettingsModalState) => {
 		}
 
 		empty.hidden = !modal.searching || any
-		modal.settingsDiv.$req(".btr-settings-title").textContent = modal.searching
+		req(modal.settingsDiv, ".btr-settings-title").textContent = modal.searching
 			? "Search"
 			: (modal.contentDivs[modal.currentContent]?.dataset.label ?? "")
 	}
 
-	input.$on("input", run)
+	on(input, "input", run)
 
-	clear.$on("click", (ev: Event) => {
+	on(clear, "click", (ev: Event) => {
 		ev.preventDefault()
 		input.value = ""
 		run()

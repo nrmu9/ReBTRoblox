@@ -10,6 +10,8 @@ import { AssetCache } from "@/rbx/AssetCache"
 import { BrickColor } from "@/rbx/Constants"
 import { ByteReader } from "@/rbx/Parser/ByteReader"
 import { contentUri } from "@/rbx/Parser/ModelParser"
+import { on } from "@/core/events"
+import { findAll, req } from "@/core/query"
 
 export const Explorer = (() => {
 	const GroupOrders = ["Appearance", "Data", "Transform", "Pivot", "Behavior", "Collision", "Part"]
@@ -119,38 +121,39 @@ export const Explorer = (() => {
 				"`)
 
 			trapScroll(element)
-			this.dropdown = this.element.$find(".btr-dropdown-container")
-			this.innerList = this.element.$find(".btr-explorer-inner-list")
-			this.listStatus = this.element.$find(".btr-explorer-list-status")
+			this.dropdown = req(this.element, ".btr-dropdown-container")
+			this.innerList = req(this.element, ".btr-explorer-inner-list")
+			this.listStatus = req(this.element, ".btr-explorer-list-status")
 
-			const dropdownBtn = element.$find(".btr-dropdown-btn")
-			const dropdownMenu = element.$find(".btr-dropdown-menu")
+			const dropdownBtn = req(element, ".btr-dropdown-btn")
+			const dropdownMenu = req(element, ".btr-dropdown-menu")
 
-			element.$find(".btr-explorer-list").$on("click", () => {
+			on(req(element, ".btr-explorer-list"), "click", () => {
 				this.select([])
 			})
 
-			element.$on("click", (ev: Event) => {
+			on(element, "click", (ev: Event) => {
 				ev.stopPropagation()
 			})
 
-			this.filterInput = element.$find(".btr-explorer-filter-input")
+			this.filterInput = req(element, ".btr-explorer-filter-input")
 
-			this.filterInput.$on("input", () => {
+			on(this.filterInput, "input", () => {
 				this.setFilter(this.filterInput.value)
 			})
 
-			dropdownBtn.$on("click", (ev: Event) => {
+			on(dropdownBtn, "click", (ev: Event) => {
 				ev.stopPropagation()
 				dropdownMenu.style.display = dropdownMenu.style.display === "none" ? "block" : "none"
 			})
 
-			document.$on(
+			on(
+				document,
 				"click",
 				(ev) => {
 					if (
 						dropdownMenu.style.display !== "none" &&
-						!dropdownMenu.parentNode.contains(ev.target)
+						!dropdownMenu.parentNode!.contains(ev.target as Node)
 					) {
 						dropdownMenu.style.display = "none"
 					}
@@ -167,12 +170,12 @@ export const Explorer = (() => {
 
 		setLoadingText(newText: string) {
 			this.loadingText = newText
-			this.element.$find(".btr-explorer-loading").textContent = newText
+			req(this.element, ".btr-explorer-loading").textContent = newText
 		}
 
 		closeSourceViewer() {
-			const list0 = this.element.$find(".btr-explorer-list")
-			const list1 = this.element.$find(".btr-properties-list")
+			const list0 = req(this.element, ".btr-explorer-list")
+			const list1 = req(this.element, ".btr-properties-list")
 
 			const top0 = list0.scrollTop
 			const top1 = list1.scrollTop
@@ -196,7 +199,7 @@ export const Explorer = (() => {
 
 			document.body.style.overflow = ""
 
-			this.element.$find(".btr-properties").classList.remove("keepopen")
+			req(this.element, ".btr-properties").classList.remove("keepopen")
 		}
 
 		async openSourceViewer(inst: any, propName: string) {
@@ -227,29 +230,26 @@ export const Explorer = (() => {
 					</div>
 				</div>`
 
-				this.sourceViewerModal
-					.$on("mousedown", (ev: Event) => {
-						ev.preventDefault()
-						ev.stopImmediatePropagation()
+				on(this.sourceViewerModal, "mousedown", (ev: Event) => {
+					ev.preventDefault()
+					ev.stopImmediatePropagation()
 
-						this.closeSourceViewer()
-					})
-					.$on("click", (ev: Event) => {
-						ev.stopImmediatePropagation()
-					})
-
-				this.sourceViewerModal.$find(".btr-sourceviewer-container").$on("mousedown", (ev: Event) => {
+					this.closeSourceViewer()
+				})
+				on(this.sourceViewerModal, "click", (ev: Event) => {
 					ev.stopImmediatePropagation()
 				})
 
-				this.sourceViewerModal
-					.$find(".btr-sourceviewer-settings-button")
-					.$on("click", (ev: Event) => {
-						ev.preventDefault()
-						ev.stopImmediatePropagation()
+				on(req(this.sourceViewerModal, ".btr-sourceviewer-container"), "mousedown", (ev: Event) => {
+					ev.stopImmediatePropagation()
+				})
 
-						;(ev.target as HTMLElement).classList.toggle("active")
-					})
+				on(req(this.sourceViewerModal, ".btr-sourceviewer-settings-button"), "click", (ev: Event) => {
+					ev.preventDefault()
+					ev.stopImmediatePropagation()
+
+					;(ev.target as HTMLElement).classList.toggle("active")
+				})
 
 				const svSettings: Record<string, any> = {
 					tabwidth: 4,
@@ -274,7 +274,7 @@ export const Explorer = (() => {
 				const update = (_setting?: any) => {
 					btrLocalStorage.setItem("svSettings", svSettings)
 
-					this.sourceViewerModal.$find(".btr-sourceviewer-content").style = `
+					req(this.sourceViewerModal, ".btr-sourceviewer-content").style = `
 					--sv-tabwidth:${svSettings.tabwidth};
 					${svSettings.wrapping ? "" : "--sv-wrapping:pre;"}
 					${svSettings.whitespace ? "" : "--sv-whitespace:none;"};`
@@ -284,22 +284,23 @@ export const Explorer = (() => {
 					update(setting)
 				}
 
-				for (const input of this.sourceViewerModal.$findAll(
+				for (const input of findAll(
+					this.sourceViewerModal,
 					".btr-sourceviewer-setting-value input",
 				)) {
-					const setting = input.dataset.svSetting
+					const setting = input.dataset.svSetting!
 
 					if (input.type === "checkbox") {
 						input.checked = svSettings[setting]
 
-						input.$on("change", () => {
+						on(input, "change", () => {
 							svSettings[setting] = input.checked
 							update(setting)
 						})
 					} else {
 						input.value = svSettings[setting]
 
-						input.$on("change", () => {
+						on(input, "change", () => {
 							svSettings[setting] = input.value
 							update(setting)
 						})
@@ -310,16 +311,16 @@ export const Explorer = (() => {
 				document.body.append(this.sourceViewerModal)
 				document.body.style.overflow = "hidden"
 
-				this.element.$find(".btr-properties").classList.add("keepopen")
+				req(this.element, ".btr-properties").classList.add("keepopen")
 
-				const list0 = this.element.$find(".btr-explorer-list")
-				const list1 = this.element.$find(".btr-properties-list")
+				const list0 = req(this.element, ".btr-explorer-list")
+				const list1 = req(this.element, ".btr-properties-list")
 
 				const top0 = list0.scrollTop
 				const top1 = list1.scrollTop
 
 				this.originalParent = this.element.parentNode
-				this.sourceViewerModal.$find(".btr-sourceviewer-explorer").append(this.element)
+				req(this.sourceViewerModal, ".btr-sourceviewer-explorer").append(this.element)
 
 				list0.scrollTop = top0
 				list1.scrollTop = top1
@@ -332,9 +333,9 @@ export const Explorer = (() => {
 					${inst.Name}
 					<div class="btr-sourceviewer-tab-close">×</div>
 				</div>`
-				this.sourceViewerModal.$find(".btr-sourceviewer-header").append(btn)
+				req(this.sourceViewerModal, ".btr-sourceviewer-header").append(btn)
 
-				btn.$on("click", (ev) => {
+				on(btn, "click", (ev) => {
 					ev.stopPropagation()
 					ev.preventDefault()
 
@@ -343,7 +344,7 @@ export const Explorer = (() => {
 					}
 				})
 
-				btn.$req(".btr-sourceviewer-tab-close").$on("click", (ev) => {
+				on(req(btn, ".btr-sourceviewer-tab-close"), "click", (ev) => {
 					ev.stopPropagation()
 					ev.preventDefault()
 
@@ -374,19 +375,19 @@ export const Explorer = (() => {
 			tab.btn.classList.add("active")
 			this.selectedSourceViewerTab = tab
 
-			const content = this.sourceViewerModal.$find(".btr-sourceviewer-content")
+			const content = req(this.sourceViewerModal, ".btr-sourceviewer-content")
 			content.replaceChildren()
 
 			const source = inst.Properties[propName]?.value || ""
 			SourceViewer.init(content, source)
 
-			this.sourceViewerModal.$find(".btr-sourceviewer-content").scrollTop = 0
+			req(this.sourceViewerModal, ".btr-sourceviewer-content").scrollTop = 0
 		}
 
 		updateProperties() {
-			const properties = this.element.$find(".btr-properties")
-			const header = properties.$find(".btr-properties-header")
-			const propertyContainer = properties.$find(".btr-properties-container")
+			const properties = req(this.element, ".btr-properties")
+			const header = req(properties, ".btr-properties-header")
+			const propertyContainer = req(properties, ".btr-properties-container")
 			propertyContainer.replaceChildren()
 
 			if (!this.selection.length) {
@@ -686,12 +687,12 @@ export const Explorer = (() => {
 
 				let lastClick = 0
 
-				titleButton.$req(".btr-property-group-more").$on("click", (ev) => {
+				on(req(titleButton, ".btr-property-group-more"), "click", (ev) => {
 					titleButton.classList.toggle("closed")
 					ev.stopPropagation()
 				})
 
-				titleButton.$on("click", () => {
+				on(titleButton, "click", () => {
 					if (lastClick && Date.now() - lastClick < 500) {
 						lastClick = 0
 						titleButton.classList.toggle("closed")
@@ -779,7 +780,7 @@ export const Explorer = (() => {
 								const more = html<HTMLAnchorElement>`<a class="more" title="View Source"
 									>...</a
 								>`
-								more.$on("click", () => this.openSourceViewer(target, name))
+								on(more, "click", () => this.openSourceViewer(target, name))
 
 								valueItem.append(more)
 							} else {
@@ -806,7 +807,7 @@ export const Explorer = (() => {
 							input.checked = value
 							valueItem.append(input)
 
-							input.$on("change", () => (input.checked = value))
+							on(input, "change", () => (input.checked = value))
 							break
 						}
 						case "Instance":
@@ -958,14 +959,14 @@ export const Explorer = (() => {
 		selectModel(model: any) {
 			this.selectedModel = model
 
-			this.dropdown.$find(".btr-dropdown-menu").style.display = "none"
-			this.dropdown.$find(".btr-dropdown-label").textContent = model.title
+			req(this.dropdown, ".btr-dropdown-menu").style.display = "none"
+			req(this.dropdown, ".btr-dropdown-label").textContent = model.title
 
-			this.element.$find(".btr-explorer-list").style.display = ""
-			this.element.$find(".btr-explorer-loading").style.display = "none"
+			req(this.element, ".btr-explorer-list").style.display = ""
+			req(this.element, ".btr-explorer-loading").style.display = "none"
 
-			for (const li of this.dropdown.$findAll(`.btr-dropdown-menu > li`)) {
-				li.classList.toggle("selected", +li.getAttribute("btr-model-id") === model.id)
+			for (const li of findAll(this.dropdown, `.btr-dropdown-menu > li`)) {
+				li.classList.toggle("selected", Number(li.getAttribute("btr-model-id")) === model.id)
 			}
 
 			this.setFilter("")
@@ -1081,9 +1082,9 @@ export const Explorer = (() => {
 
 			this.setIsItemOpen(model, true, this.defaultView)
 
-			btn.$on("click", () => this.selectModel(model))
+			on(btn, "click", () => this.selectModel(model))
 
-			this.dropdown.$find(".btr-dropdown-menu").append(btn)
+			req(this.dropdown, ".btr-dropdown-menu").append(btn)
 			this.models.push(model)
 
 			if (this.models.length === 1) {
@@ -1138,15 +1139,15 @@ export const Explorer = (() => {
 
 					const line = {
 						elem: elem,
-						btn: elem.$req(".btr-explorer-item"),
-						icon: elem.$req(".btr-explorer-icon"),
-						nameLabel: elem.$req(".btr-explorer-item-name"),
+						btn: req(elem, ".btr-explorer-item"),
+						icon: req(elem, ".btr-explorer-icon"),
+						nameLabel: req(elem, ".btr-explorer-item-name"),
 						item: null as any,
 					}
 
 					let lastClick = 0
 
-					line.btn.$on("click", (ev) => {
+					on(line.btn, "click", (ev) => {
 						ev.stopPropagation()
 						ev.stopImmediatePropagation()
 						ev.preventDefault()
@@ -1172,7 +1173,7 @@ export const Explorer = (() => {
 						}
 					})
 
-					elem.$req(".btr-explorer-more").$on("click", (ev) => {
+					on(req(elem, ".btr-explorer-more"), "click", (ev) => {
 						ev.stopPropagation()
 						ev.stopImmediatePropagation()
 						ev.preventDefault()

@@ -134,7 +134,7 @@ export const createFeatureRuntime = (initial: readonly Feature[], deps: RuntimeD
 			observe: (target, options, fn) =>
 				deps.observe(target, options, guard(id, signal, fn), { signal }),
 			on: (target, type, fn, options = {}) =>
-				target.addEventListener(type, guard(id, signal, fn as (event: Event) => void), {
+				target.addEventListener(type, guard(id, signal, fn as unknown as (event: Event) => void), {
 					...options,
 					signal,
 				}),

@@ -12,6 +12,9 @@ import { confirmClick } from "@/feat/settingsPanel/rows"
 import type { SettingsModalState } from "@/feat/settingsPanel/state"
 import { globalSpeedControl, ownSpeedSelect } from "@/feat/activity/speedControl"
 import type { Watchable } from "@/feat/activity/schedule"
+import { on } from "@/core/events"
+import { dateFormat } from "@/core/date"
+import { req } from "@/core/query"
 
 /** The Activity page's own rows, wired up by setupStoredActivity. */
 export const activityRows = {
@@ -140,10 +143,10 @@ export const activityRows = {
 
 export const setupStoredActivity = (modal: SettingsModalState) => {
 	const page: HTMLElement = modal.contentDivs.activity
-	const row = page.$req(".btr-activity-usage-row")
-	const text = page.$req(".btr-activity-usage-text")
-	const meter = page.$req(".btr-activity-meter")
-	const warning = page.$req(".btr-activity-warning")
+	const row = req(page, ".btr-activity-usage-row")
+	const text = req(page, ".btr-activity-usage-text")
+	const meter = req(page, ".btr-activity-meter")
+	const warning = req(page, ".btr-activity-warning")
 
 	const refresh = async () => {
 		const usage = await getActivityUsage()
@@ -155,14 +158,14 @@ export const setupStoredActivity = (modal: SettingsModalState) => {
 
 		const share = usage.limitBytes ? usage.bytes / usage.limitBytes : 0
 		const entries = (usage.presence + usage.events).toLocaleString("en-US")
-		const since = usage.oldest ? ` since ${new Date(usage.oldest).$format("MMM D, YYYY")}` : ""
+		const since = usage.oldest ? ` since ${dateFormat(new Date(usage.oldest), "MMM D, YYYY")}` : ""
 
 		text.textContent =
 			`${formatBytes(usage.bytes)}${usage.limitBytes ? ` of ${formatBytes(usage.limitBytes)}` : ""}` +
 			` · ${entries} entries${since}`
 
 		meter.hidden = !usage.limitBytes
-		meter.$req("span").style.width = `${Math.min(100, share * 100)}%`
+		req(meter, "span").style.width = `${Math.min(100, share * 100)}%`
 		row.dataset.level = share >= 1 ? "full" : share >= 0.8 ? "high" : ""
 
 		warning.hidden = share < 0.8
@@ -172,9 +175,9 @@ export const setupStoredActivity = (modal: SettingsModalState) => {
 				: "Nearly full. Recording stops once it reaches the limit."
 	}
 
-	page.$req(".btr-activity-speed").append(globalSpeedControl(new AbortController().signal))
+	req(page, ".btr-activity-speed").append(globalSpeedControl(new AbortController().signal))
 
-	page.$req(".btr-activity-open-panel").$on("click", () => {
+	on(req(page, ".btr-activity-open-panel"), "click", () => {
 		void import("@/feat/activity/panel").then(({ openActivityPanel }) =>
 			openActivityPanel(loggedInUser > 0 ? loggedInUser : null),
 		)
@@ -185,7 +188,7 @@ export const setupStoredActivity = (modal: SettingsModalState) => {
 
 	const speedPicker = (list: keyof typeof pickers, kind: Watchable, id: number) => {
 		const picker = ownSpeedSelect(kind, id, pickers[list].signal)
-		modal.upgradeSelect?.(picker.$req("select"))
+		modal.upgradeSelect?.(req(picker, "select"))
 		return picker
 	}
 
@@ -194,7 +197,7 @@ export const setupStoredActivity = (modal: SettingsModalState) => {
 		pickers[list] = new AbortController()
 	}
 
-	const watchedCard = page.$req(".btr-activity-watched")
+	const watchedCard = req(page, ".btr-activity-watched")
 
 	const refreshWatched = async () => {
 		let ids: number[] = []
@@ -229,11 +232,11 @@ export const setupStoredActivity = (modal: SettingsModalState) => {
 					<button type="button" class="btr-settings-button">Stop watching</button>
 				</div>`
 
-				row.$req(".btr-activity-view").$on("click", () => {
+				on(req(row, ".btr-activity-view"), "click", () => {
 					void openActivity(id, user ? `@${user.name}` : `User ${id}`, () => false)
 				})
-				row.$req("button:last-child").$on("click", () => setOnList("watched", id, false))
-				row.$req(".btr-setting-text").after(speedPicker("watched", "user", id))
+				on(req(row, "button:last-child"), "click", () => setOnList("watched", id, false))
+				req(row, ".btr-setting-text").after(speedPicker("watched", "user", id))
 				return row
 			}),
 		)
@@ -241,7 +244,7 @@ export const setupStoredActivity = (modal: SettingsModalState) => {
 
 	SETTINGS.onChange("profile.watchedUsers", () => void refreshWatched())
 
-	const trackedCard = page.$req(".btr-activity-tracked")
+	const trackedCard = req(page, ".btr-activity-tracked")
 
 	const idsOf = (path: ListPath): number[] => {
 		try {
@@ -298,9 +301,9 @@ export const setupStoredActivity = (modal: SettingsModalState) => {
 				<button type="button" class="btr-settings-button">Stop tracking</button>
 			</div>`
 
-			element.$req(".btr-activity-view").$on("click", () => openTracked(kind, id, name, known?.href))
-			element.$req("button:last-child").$on("click", () => setOnList(kind, id, false))
-			element.$req(".btr-setting-text").after(speedPicker("tracked", kind, id))
+			on(req(element, ".btr-activity-view"), "click", () => openTracked(kind, id, name, known?.href))
+			on(req(element, "button:last-child"), "click", () => setOnList(kind, id, false))
+			req(element, ".btr-setting-text").after(speedPicker("tracked", kind, id))
 			return element
 		}
 
@@ -322,29 +325,29 @@ export const setupStoredActivity = (modal: SettingsModalState) => {
 	// The background works the new limit out first.
 	SETTINGS.onChange("profile.activityLimit", () => setTimeout(refresh, 300))
 
-	confirmClick(page.$req(".btr-activity-clear-old"), () => {
-		const days = Number(page.$req<HTMLSelectElement>(".btr-activity-age").value)
+	confirmClick(req<HTMLButtonElement>(page, ".btr-activity-clear-old"), () => {
+		const days = Number(req<HTMLSelectElement>(page, ".btr-activity-age").value)
 		void clearActivityBefore(Date.now() - days * 24 * 60 * 60e3).then(refresh)
 	})
 
-	confirmClick(page.$req(".btr-activity-clear-all"), () => {
+	confirmClick(req<HTMLButtonElement>(page, ".btr-activity-clear-all"), () => {
 		void clearActivityBefore(null).then(refresh)
 	})
 
-	page.$req(".btr-activity-friendlog").$on("click", () => {
+	on(req(page, ".btr-activity-friendlog"), "click", () => {
 		if (loggedInUser > 0) {
 			void openActivity(loggedInUser, "You", () => false, { tab: "friends", isOwn: true })
 		}
 	})
 
-	const exportText = page.$req(".btr-activity-export-text")
+	const exportText = req(page, ".btr-activity-export-text")
 	const exportDefault = exportText.textContent
 
-	page.$req(".btr-activity-export").$on("click", async () => {
+	on(req(page, ".btr-activity-export"), "click", async () => {
 		try {
 			const link = document.createElement("a")
 			link.href = URL.createObjectURL(await exportActivity())
-			link.download = `rebtroblox-private-activity-${new Date().$format("YYYY-MM-DD")}.json`
+			link.download = `rebtroblox-private-activity-${dateFormat(new Date(), "YYYY-MM-DD")}.json`
 			link.click()
 			setTimeout(() => URL.revokeObjectURL(link.href), 60e3)
 			exportText.textContent = exportDefault
@@ -354,10 +357,10 @@ export const setupStoredActivity = (modal: SettingsModalState) => {
 	})
 
 	setupImport({
-		text: page.$req(".btr-activity-import-text"),
-		button: page.$req(".btr-activity-import"),
-		cancel: page.$req(".btr-activity-import-cancel"),
-		input: page.$req(".btr-activity-import-file"),
+		text: req(page, ".btr-activity-import-text"),
+		button: req<HTMLButtonElement>(page, ".btr-activity-import"),
+		cancel: req<HTMLButtonElement>(page, ".btr-activity-import-cancel"),
+		input: req<HTMLInputElement>(page, ".btr-activity-import-file"),
 		full: false,
 		onDone: refresh,
 	})

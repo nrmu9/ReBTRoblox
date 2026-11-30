@@ -1,6 +1,8 @@
 import { defineFeature } from "@/core/features/define"
 import { html } from "@/core/html"
 import { routePlaceId } from "@/feat/game/dom"
+import { on } from "@/core/events"
+import { find } from "@/core/query"
 
 const RESET_AFTER = 2000
 
@@ -13,7 +15,7 @@ const shareButton = (placeId: number, jobId: string) => {
 		Share
 	</button>`
 
-	button.$on("click", async (ev: Event) => {
+	on(button, "click", async (ev: Event) => {
 		ev.preventDefault()
 		ev.stopPropagation()
 
@@ -46,7 +48,10 @@ export const serverLinksFeature = defineFeature({
 		ctx.watch<HTMLElement>("[data-btr-instance-id]", (join) => {
 			const jobId = join.dataset.btrInstanceId
 
-			if (jobId && !join.parentElement?.$find(":scope > .btr-copy-server-link")) {
+			if (
+				jobId &&
+				!(join.parentElement && find(join.parentElement, ":scope > .btr-copy-server-link"))
+			) {
 				join.after(shareButton(placeId, jobId))
 			}
 		})

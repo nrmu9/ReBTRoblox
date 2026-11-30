@@ -16,6 +16,8 @@ import {
 	parseGames,
 	parseGroups,
 } from "@/feat/hiddenPages/parse"
+import { dateFormat } from "@/core/date"
+import { req } from "@/core/query"
 
 // What Roblox still answers about a banned account, in the ReBTRoblox profile layout (css/profile.css).
 
@@ -55,7 +57,7 @@ const header = (user: BannedUser, headshot: string | undefined) => {
 	</div>`
 
 	if (headshot) {
-		element.$req(".btr-banned-headshot").append(html`<img src="${headshot}" alt="${user.displayName}" />`)
+		req(element, ".btr-banned-headshot").append(html`<img src="${headshot}" alt="${user.displayName}" />`)
 	}
 
 	return element
@@ -76,7 +78,7 @@ const card = (entry: ProfileCard, icon: string | undefined) => {
 	</div>`
 
 	if (icon) {
-		element.$req(".card-thumb-container").append(html`<img class="card-thumb" src="${icon}" alt="" />`)
+		req(element, ".card-thumb-container").append(html`<img class="card-thumb" src="${icon}" alt="" />`)
 	}
 
 	for (const line of entry.lines) {
@@ -99,7 +101,7 @@ const fillCards = async (
 	}
 
 	const thumbs = await icons(shown.map((entry) => entry.id))
-	element.$req(".btr-card-list").append(...shown.map((entry) => card(entry, thumbs.get(entry.id))))
+	req(element, ".btr-card-list").append(...shown.map((entry) => card(entry, thumbs.get(entry.id))))
 }
 
 const buildPage = (user: BannedUser, headshot: string | undefined, avatar: string | undefined) => {
@@ -139,20 +141,20 @@ const buildPage = (user: BannedUser, headshot: string | undefined, avatar: strin
 	page.prepend(header(user, headshot))
 
 	if (avatar) {
-		page.$req(".btr-banned-avatar").append(html`<img src="${avatar}" alt="" />`)
+		req(page, ".btr-banned-avatar").append(html`<img src="${avatar}" alt="" />`)
 	} else {
-		page.$req(".btr-banned-avatar").remove()
+		req(page, ".btr-banned-avatar").remove()
 	}
 
-	const description = page.$req(".btr-profile-description-content")
+	const description = req(page, ".btr-profile-description-content")
 	if (user.description) {
 		description.textContent = user.description
 	} else {
-		page.$req(".btr-profile-description").remove()
+		req(page, ".btr-profile-description").remove()
 	}
 
-	page.$req(".btr-banned-joined").textContent = user.created
-		? new Date(user.created).$format("M/D/YYYY")
+	req(page, ".btr-banned-joined").textContent = user.created
+		? dateFormat(new Date(user.created), "M/D/YYYY")
 		: "?"
 
 	return page
@@ -196,7 +198,7 @@ export const renderBannedProfile = async (userId: number) => {
 
 	const page = buildPage(user, headshots.get(userId), avatar ?? undefined)
 
-	page.$req(".btr-banned-pills").append(
+	req(page, ".btr-banned-pills").append(
 		pill(friends, "Friends"),
 		pill(followers, "Followers"),
 		pill(following, "Following"),
@@ -206,8 +208,8 @@ export const renderBannedProfile = async (userId: number) => {
 	const groups = section("btr-profile-groups", "Communities")
 	const games = section("btr-profile-games btr-banned-games", "Experiences")
 
-	page.$req(".btr-profile-left").append(badges, groups)
-	page.$req(".btr-profile-right").append(games)
+	req(page, ".btr-profile-left").append(badges, groups)
+	req(page, ".btr-profile-right").append(games)
 
 	const gameList = getJson(
 		`https://games.roblox.com/v2/users/${userId}/games?accessFilter=2&limit=50&sortOrder=Asc`,
@@ -215,7 +217,7 @@ export const renderBannedProfile = async (userId: number) => {
 
 	void gameList.then((list) => {
 		const visits = list.reduce((sum, game) => sum + game.visits, 0)
-		page.$req(".btr-banned-visits").textContent = formatNumber(visits)
+		req(page, ".btr-banned-visits").textContent = formatNumber(visits)
 	})
 
 	void fillCards(

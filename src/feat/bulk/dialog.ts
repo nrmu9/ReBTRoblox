@@ -2,6 +2,8 @@ import { html } from "@/core/html"
 import { runPaced, type RunResult, type WriteAnswer } from "@/feat/bulk/run"
 import { button } from "@/ui/button"
 import { dialog } from "@/ui/dialog"
+import { on } from "@/core/events"
+import { find, req } from "@/core/query"
 
 export interface BulkItem {
 	id: number
@@ -110,7 +112,7 @@ export const openBulkDialog = (job: BulkJob): void => {
 
 	for (const item of job.items) {
 		const element = row(item, !!job.roundIcons)
-		element.$req<HTMLElement>("[hidden].text-caption-medium").hidden = !item.detail
+		req<HTMLElement>(element, "[hidden].text-caption-medium").hidden = !item.detail
 		rows.set(item.id, element)
 		list.append(element)
 	}
@@ -120,7 +122,7 @@ export const openBulkDialog = (job: BulkJob): void => {
 	void job.icons?.then((icons) => {
 		for (const [id, element] of rows) {
 			const url = icons.get(id)
-			const img = element.$req<HTMLImageElement>("img")
+			const img = req<HTMLImageElement>(element, "img")
 
 			if (url) {
 				img.src = url
@@ -129,11 +131,12 @@ export const openBulkDialog = (job: BulkJob): void => {
 		}
 	})
 
-	const goLabel = go.$req("span")
-	const cancelLabel = cancel.$req("span")
+	const goLabel = req(go, "span")
+	const cancelLabel = req(cancel, "span")
 
 	const setStatus = (id: number, text: string, state: "doing" | "done" | "failed" | "") => {
-		const status = rows.get(id)?.$find<HTMLElement>(".btr-bulk-status")
+		const row = rows.get(id)
+		const status = row && find<HTMLElement>(row, ".btr-bulk-status")
 
 		if (status) {
 			status.textContent = text
@@ -183,13 +186,13 @@ export const openBulkDialog = (job: BulkJob): void => {
 		job.onFinish?.(result)
 	}
 
-	go.$on("click", () => {
+	on(go, "click", () => {
 		if (!running && !finished) {
 			void start()
 		}
 	})
 
-	cancel.$on("click", () => {
+	on(cancel, "click", () => {
 		if (running) {
 			stopping = true
 			cancel.disabled = true

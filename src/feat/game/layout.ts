@@ -1,10 +1,11 @@
 import { defineFeature, type FeatureContext } from "@/core/features/define"
 import { html } from "@/core/html"
 import { injectScript } from "@/core/messaging"
-import { queryReq } from "@/core/query"
+import { req } from "@/core/query"
 import { GAME, gameMeta } from "@/feat/game/dom"
 import { formatUrlName } from "@/core/util"
 import { redirectEvents } from "@/core/elements"
+import { on } from "@/core/events"
 
 // Servers first, the description in its own box, and the about tab's rest below it.
 
@@ -24,7 +25,7 @@ const moveTabs = (ctx: FeatureContext, page: HTMLElement) => {
 			ctx.watch<HTMLElement>(
 				"#tab-game-instances",
 				(gameTab) => {
-					aboutTab.$req(".text-lead").textContent = "Recommended"
+					req(aboutTab, ".text-lead").textContent = "Recommended"
 
 					aboutTab.classList.remove("active")
 					gameTab.classList.add("active")
@@ -57,7 +58,7 @@ const moveReactAbout = (ctx: FeatureContext, main: HTMLElement, mid: HTMLElement
 	ctx.watch<HTMLElement>(
 		"#btr-recommendations-wrapper",
 		(recommendations) => {
-			queryReq("#about").append(recommendations)
+			req(document, "#about").append(recommendations)
 			redirectEvents(recommendations, parent)
 		},
 		{ root: parent, once: true },
@@ -95,7 +96,7 @@ const moveContent = (ctx: FeatureContext, page: HTMLElement) => {
 			content.classList.remove("section-content")
 			content.before(main)
 			main.after(mid)
-			main.$req(".placeholder-main").replaceWith(content)
+			req(main, ".placeholder-main").replaceWith(content)
 		},
 		{ root: page, once: true },
 	)
@@ -186,7 +187,7 @@ export const universeBoxFeature = defineFeature({
 			</div>
 		</div>`
 
-		box.$req(".btr-universe-visit-button").$on("click", () => {
+		on(req(box, ".btr-universe-visit-button"), "click", () => {
 			injectScript.call("gamedetailsPlayGame", Number(rootPlaceId))
 		})
 

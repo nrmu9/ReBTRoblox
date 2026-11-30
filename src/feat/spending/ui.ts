@@ -3,7 +3,6 @@ import { html } from "@/core/html"
 import { formatNumber } from "@/core/util"
 import { SCAN_STATUS_KEY, type ScanStatus } from "@/feat/spending/data"
 import { dialog } from "@/ui/dialog"
-import { stateLayer as uiStateLayer } from "@/ui/stateLayer"
 
 export const robuxAmount = (robux: number): HTMLElement =>
 	html`<span class="btr-spend-robux"
@@ -38,9 +37,6 @@ export const formatPeriod = (period: string, short = false): string => {
 			})
 		: String(year)
 }
-
-/** @deprecated use stateLayer from @/ui/stateLayer */
-export const stateLayer = uiStateLayer
 
 export interface Dialog {
 	body: HTMLElement

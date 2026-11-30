@@ -1,6 +1,4 @@
-import { watch, waitFor } from "@/core/hook"
-import { observe, waitFor as waitForElement, watch as watchElements } from "@/core/watch"
-import { watch as chainWatch } from "@/core/watch/chain"
+import { observe, waitFor, watch } from "@/core/watch"
 
 const results: { name: string; pass: boolean; detail: string }[] = []
 const check = (name: string, pass: boolean, detail = "") => results.push({ name, pass, detail })
@@ -66,21 +64,10 @@ const run = async () => {
 	await tick()
 	check("dispose stops delivery", after === 0, "hits=" + after)
 
-	try {
-		const pending = waitFor(".t-wait", { timeout: 2000 })
-		setTimeout(() => add("t-wait"), 50)
-		await pending
-		check("waitFor resolves", true)
-	} catch (err) {
-		check("waitFor resolves", false, String(err))
-	}
-
-	try {
-		await waitFor(".t-never", { timeout: 100 })
-		check("waitFor times out", false, "resolved unexpectedly")
-	} catch (err) {
-		check("waitFor times out", true)
-	}
+	const pending = waitFor(".t-wait", { timeout: 2000 })
+	setTimeout(() => add("t-wait"), 50)
+	check("waitFor resolves", (await pending) !== null)
+	check("waitFor times out", (await waitFor(".t-never", { timeout: 100 })) === null)
 
 	const sheetEl = document.querySelector("style[data-btr-hook]") as HTMLStyleElement
 	const sheet = sheetEl.sheet as CSSStyleSheet
@@ -107,14 +94,14 @@ const nest = (outer: string, inner: string) => {
 
 const runWatchTests = async (sheet: CSSStyleSheet) => {
 	let nested = 0
-	watchElements(".t-nested", () => nested++)
+	watch(".t-nested", () => nested++)
 	nest("t-wrap", "t-nested")
 	await tick()
 	check("finds matches deep in an added subtree", nested === 1, "hits=" + nested)
 
 	let later = 0
 	const plain = add("t-plain")
-	watchElements(".t-plain.t-later", () => later++)
+	watch(".t-plain.t-later", () => later++)
 	plain.classList.add("t-later")
 	await tick()
 	await tick()
@@ -122,7 +109,7 @@ const runWatchTests = async (sheet: CSSStyleSheet) => {
 
 	let shown = 0
 	const hidden = add("t-shown", true)
-	watchElements(".t-shown.t-on", () => shown++)
+	watch(".t-shown.t-on", () => shown++)
 	hidden.classList.add("t-on")
 	await tick()
 	hidden.style.display = ""
@@ -132,14 +119,14 @@ const runWatchTests = async (sheet: CSSStyleSheet) => {
 
 	const box = add("t-box")
 	let inside = 0
-	watchElements(".t-in", () => inside++, { root: box })
+	watch(".t-in", () => inside++, { root: box })
 	add("t-in")
 	box.append(Object.assign(document.createElement("div"), { className: "t-in" }))
 	await tick()
 	check("a root only sees its own elements", inside === 1, "hits=" + inside)
 
 	let children = 0
-	watchElements(">.t-child", () => children++, { root: box })
+	watch(">.t-child", () => children++, { root: box })
 	const child = Object.assign(document.createElement("div"), { className: "t-child" })
 	child.innerHTML = `<div class="t-child"></div>`
 	box.append(child)
@@ -148,21 +135,21 @@ const runWatchTests = async (sheet: CSSStyleSheet) => {
 
 	let has = 0
 	const menu = add("t-menu")
-	watchElements(".t-menu:has(.t-entry)", () => has++)
+	watch(".t-menu:has(.t-entry)", () => has++)
 	menu.append(Object.assign(document.createElement("a"), { className: "t-entry" }))
 	await tick()
 	check(":has() matches when a descendant arrives", has === 1, "hits=" + has)
 
 	let sibling = 0
 	const second = add("t-second")
-	watchElements(".t-first + .t-second", () => sibling++)
+	watch(".t-first + .t-second", () => sibling++)
 	second.before(Object.assign(document.createElement("div"), { className: "t-first" }))
 	await tick()
 	check("+ matches when a sibling arrives", sibling === 1, "hits=" + sibling)
 
 	let moved = 0
 	const mover = nest("t-mover", "t-moved")
-	watchElements(".t-moved", () => moved++)
+	watch(".t-moved", () => moved++)
 	mover.remove()
 	document.body.append(mover)
 	await tick()
@@ -170,7 +157,7 @@ const runWatchTests = async (sheet: CSSStyleSheet) => {
 
 	let detached = 0
 	const loose = document.createElement("div")
-	watchElements(".t-detached", () => detached++, { root: loose })
+	watch(".t-detached", () => detached++, { root: loose })
 	loose.append(Object.assign(document.createElement("div"), { className: "t-detached" }))
 	await tick()
 	check("a detached root still sees its inserts", detached === 1, "hits=" + detached)
@@ -178,7 +165,7 @@ const runWatchTests = async (sheet: CSSStyleSheet) => {
 	const controller = new AbortController()
 	let aborted = 0
 	const rules = sheet.cssRules.length
-	watchElements(".t-abort", () => aborted++, { signal: controller.signal })
+	watch(".t-abort", () => aborted++, { signal: controller.signal })
 	controller.abort()
 	add("t-abort")
 	await tick()
@@ -188,15 +175,15 @@ const runWatchTests = async (sheet: CSSStyleSheet) => {
 		"hits=" + aborted,
 	)
 
-	const pending = waitForElement<HTMLDivElement>(".t-wait2", { timeout: 2000 })
+	const pending = waitFor<HTMLDivElement>(".t-wait2", { timeout: 2000 })
 	setTimeout(() => add("t-wait2"), 30)
 	const found = await pending
 	check("waitFor gives the element", found?.classList.contains("t-wait2") === true)
 
-	check("waitFor gives null on timeout", (await waitForElement(".t-never", { timeout: 30 })) === null)
+	check("waitFor gives null on timeout", (await waitFor(".t-never", { timeout: 30 })) === null)
 
 	const stopWait = new AbortController()
-	const waiting = waitForElement(".t-never", { signal: stopWait.signal, timeout: Infinity })
+	const waiting = waitFor(".t-never", { signal: stopWait.signal, timeout: Infinity })
 	stopWait.abort()
 	check("waitFor gives null on abort", (await waiting) === null)
 
@@ -213,13 +200,13 @@ const runWatchTests = async (sheet: CSSStyleSheet) => {
 
 	const beforeChain = sheet.cssRules.length
 	let chained = 0
-	chainWatch(document, ".t-chain-never", () => chained++, { timeout: 30 })
+	void waitFor(".t-chain-never", { timeout: 30 }).then((element) => element && chained++)
 	const duringChain = sheet.cssRules.length
 	await new Promise((r) => setTimeout(r, 60))
 	add("t-chain-never")
 	await tick()
 	check(
-		"a one-shot $watch gives up after its timeout",
+		"a timed out waitFor drops its rules",
 		chained === 0 && duringChain === beforeChain + 2 && sheet.cssRules.length === beforeChain,
 		`hits=${chained} rules=${beforeChain}/${duringChain}/${sheet.cssRules.length}`,
 	)

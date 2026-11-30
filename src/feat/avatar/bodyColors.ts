@@ -3,6 +3,8 @@ import { defineFeature } from "@/core/features/define"
 import { html } from "@/core/html"
 import { injectScript } from "@/core/messaging"
 import { RobloxApi } from "@/rbx/RobloxApi"
+import { on } from "@/core/events"
+import { findAll, req } from "@/core/query"
 
 // Roblox's keys end in this, such as headColor3; the inputs are named without it.
 const COLOR_SUFFIX = "Color3"
@@ -66,14 +68,14 @@ const mountPicker = async (container: HTMLElement, signal: AbortSignal) => {
 		}
 	}
 
-	for (const input of selector.$findAll<HTMLInputElement>("input")) {
+	for (const input of findAll<HTMLInputElement>(selector, "input")) {
 		const name = input.className.slice(INPUT_PREFIX.length)
 		const key = `${name}${COLOR_SUFFIX}`
 
 		input.value = `#${bodyColor3s[key]}`
 		inputs[name] = input
 
-		input.$on("change", () => {
+		on(input, "change", () => {
 			const color = input.value.slice(1)
 
 			if (bodyColor3s[key].toLowerCase() !== color.toLowerCase()) {
@@ -83,9 +85,10 @@ const mountPicker = async (container: HTMLElement, signal: AbortSignal) => {
 		})
 	}
 
-	container
-		.$req(".section-content")
-		.prepend(selector, html`<hr style="margin-top:40px;margin-bottom:30px;" />`)
+	req(container, ".section-content").prepend(
+		selector,
+		html`<hr style="margin-top:40px;margin-bottom:30px;" />`,
+	)
 }
 
 /** Color pickers for each body part above the editor's swatches, for any color at all. */

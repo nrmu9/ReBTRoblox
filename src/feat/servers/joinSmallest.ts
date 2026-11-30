@@ -3,6 +3,7 @@ import { html } from "@/core/html"
 import { injectScript } from "@/core/messaging"
 import { GAME, routePlaceId } from "@/feat/game/dom"
 import { getCachedServerLocation, getServerDetails, regionLabel } from "@/feat/serverDetails"
+import { on } from "@/core/events"
 
 const REGION_LOOKUPS = 10
 const RESET_AFTER = 3000
@@ -70,7 +71,7 @@ const joinButton = (placeId: number) => {
 		}, RESET_AFTER)
 	}
 
-	button.$on("click", async () => {
+	on(button, "click", async () => {
 		button.disabled = true
 		button.textContent = "Finding..."
 

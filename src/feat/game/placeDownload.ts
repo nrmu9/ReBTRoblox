@@ -1,12 +1,13 @@
 import { defineFeature } from "@/core/features/define"
 import { html } from "@/core/html"
-import { query } from "@/core/query"
+import { req, find } from "@/core/query"
 import { GAME, routePlaceId } from "@/feat/game/dom"
 import { AssetCache } from "@/rbx/AssetCache"
 import { AssetType } from "@/rbx/Constants"
 import { getAssetFileType } from "@/rbx/assetTypes"
 import { initExplorer } from "@/feat/assetTools/explorer"
 import { startDownload } from "@/core/download"
+import { on } from "@/core/events"
 
 const download = (placeId: number) =>
 	AssetCache.loadBuffer(placeId, (ab: ArrayBuffer | null) => {
@@ -29,7 +30,7 @@ const addExplorer = async (placeId: number, menu: HTMLElement, list: HTMLElement
 		return
 	}
 
-	btnCont.$req(".btr-explorer-button").style.display = "none"
+	req(btnCont, ".btr-explorer-button").style.display = "none"
 	btnCont.style.position = "absolute"
 	btnCont.style.width = `${menu.clientWidth}px`
 	btnCont.style.height = `${0}px`
@@ -44,8 +45,8 @@ const addExplorer = async (placeId: number, menu: HTMLElement, list: HTMLElement
 		</li>`,
 	)
 
-	menu.$on("click", ".btr-open-in-explorer", () => {
-		btnCont.$req(".btr-explorer-button").click()
+	on(menu, "click", ".btr-open-in-explorer", () => {
+		req(btnCont, ".btr-explorer-button").click()
 	})
 }
 
@@ -58,7 +59,7 @@ export const placeDownloadFeature = defineFeature({
 		const page = await ctx.waitFor(GAME.page)
 		const placeEdit = page && (await ctx.waitFor(GAME.editPlace, { root: page }))
 		const list = placeEdit?.parentElement?.parentElement
-		const menu = query<HTMLElement>(GAME.contextMenu)
+		const menu = find<HTMLElement>(document, GAME.contextMenu)
 
 		if (!list || !menu || ctx.signal.aborted) {
 			return
@@ -70,7 +71,7 @@ export const placeDownloadFeature = defineFeature({
 			</li>`,
 		)
 
-		menu.$on("click", ".btr-download-place", () => download(placeId))
+		on(menu, "click", ".btr-download-place", () => download(placeId))
 		await addExplorer(placeId, menu, list)
 	},
 })

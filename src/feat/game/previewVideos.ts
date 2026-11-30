@@ -21,7 +21,7 @@ export const pausePreviewVideosFeature = defineFeature({
 
 		let touched = false
 
-		for (const type of ["pointerdown", "keydown"]) {
+		for (const type of ["pointerdown", "keydown"] as const) {
 			ctx.on(carousel, type, () => (touched = true), { capture: true })
 		}
 

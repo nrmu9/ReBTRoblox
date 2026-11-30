@@ -1,21 +1,23 @@
 import { defineFeature } from "@/core/features/define"
-import { query, queryAll } from "@/core/query"
+import { findAll, find, req } from "@/core/query"
 import { clockFormat } from "@/feat/clock"
 import { isReactItemPage, itemContainer, itemRoute, itemTypeField } from "@/feat/itemDetails/dom"
 import { RobloxApi } from "@/rbx/RobloxApi"
+import { dateFormat } from "@/core/date"
 
-const formatDate = (time: unknown) => new Date(time as string).$format(`MMM DD, YYYY ${clockFormat(true)}`)
+const formatDate = (time: unknown) =>
+	dateFormat(new Date(time as string), `MMM DD, YYYY ${clockFormat(true)}`)
 
 // Roblox's own single date row, which ours replace.
 const removeRobloxDate = (isReact: boolean) => {
 	if (isReact) {
-		const label = Array.from(queryAll("#item-details .wait-for-i18n-format-render")).find(
+		const label = Array.from(findAll(document, "#item-details .wait-for-i18n-format-render")).find(
 			(x) => !Number.isNaN(Date.parse(x.textContent ?? "")),
 		)
 
 		label?.parentElement?.remove()
 	} else {
-		query("#item-details .date-time-i18n")?.closest(".field-content")?.parentElement?.remove()
+		find(document, "#item-details .date-time-i18n")?.closest(".field-content")?.parentElement?.remove()
 	}
 }
 
@@ -47,10 +49,10 @@ export const itemDatesFeature = defineFeature({
 
 		const show = (createdAt?: unknown, updatedAt?: unknown) => {
 			if (createdAt) {
-				created.$req(".btr-row-value").textContent = formatDate(createdAt)
+				req(created, ".btr-row-value").textContent = formatDate(createdAt)
 			}
 			if (updatedAt) {
-				updated.$req(".btr-row-value").textContent = formatDate(updatedAt)
+				req(updated, ".btr-row-value").textContent = formatDate(updatedAt)
 			}
 			created.style.display = ""
 			updated.style.display = ""

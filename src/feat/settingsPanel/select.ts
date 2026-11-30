@@ -2,6 +2,8 @@ import { html } from "@/core/html"
 import { trapScroll } from "@/core/dom"
 import type { SettingsModalState } from "@/feat/settingsPanel/state"
 import { onEscape } from "@/ui/layers"
+import { req, findAll } from "@/core/query"
+import { on } from "@/core/events"
 
 // The hidden native select stays the one place the value lives; the menu mirrors it.
 export const selectUpgrader = (
@@ -85,8 +87,8 @@ export const selectUpgrader = (
 			item.setAttribute("aria-selected", String(option.selected))
 			item.title = option.title || option.textContent?.trim() || ""
 
-			item.$on("pointermove", () => setActive(options().indexOf(item)))
-			item.$on("click", () => choose(options().indexOf(item)))
+			on(item, "pointermove", () => setActive(options().indexOf(item)))
+			on(item, "click", () => choose(options().indexOf(item)))
 			menu.append(item)
 		}
 
@@ -210,7 +212,7 @@ export const selectUpgrader = (
 
 		const refresh = () => {
 			const selected = select.selectedOptions[0]
-			button.$req(".btr-dropdown-label").textContent = selected?.textContent?.trim() ?? ""
+			req(button, ".btr-dropdown-label").textContent = selected?.textContent?.trim() ?? ""
 			button.title = selected?.title || selected?.textContent?.trim() || ""
 			button.disabled = select.disabled
 		}
@@ -232,8 +234,8 @@ export const selectUpgrader = (
 			subtree: true,
 		})
 
-		button.$on("click", () => (owner === select ? close() : open(select, button)))
-		button.$on("keydown", (ev: KeyboardEvent) => {
+		on(button, "click", () => (owner === select ? close() : open(select, button)))
+		on(button, "keydown", (ev: KeyboardEvent) => {
 			if (!owner && ["ArrowDown", "ArrowUp", "Enter", " "].includes(ev.key)) {
 				ev.preventDefault()
 				open(select, button)
@@ -248,9 +250,9 @@ export const selectUpgrader = (
 
 export const upgradeSelects = (state: SettingsModalState) => {
 	const modal: HTMLElement = state.settingsDiv
-	const upgradeSelect = selectUpgrader(modal, modal.$req(".btr-settings-body"))
+	const upgradeSelect = selectUpgrader(modal, req(modal, ".btr-settings-body"))
 
-	for (const select of modal.$findAll<HTMLSelectElement>(".btr-select select")) {
+	for (const select of findAll<HTMLSelectElement>(modal, ".btr-select select")) {
 		upgradeSelect(select)
 	}
 

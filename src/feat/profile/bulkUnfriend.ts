@@ -8,16 +8,11 @@ import { backgroundScript } from "@/core/messaging"
 import { isId } from "@/core/pageInput"
 import { openBulkDialog, type BulkItem } from "@/feat/bulk/dialog"
 import { sendWrite } from "@/feat/bulk/run"
-import {
-	alertButton,
-	checkMark,
-	chip,
-	countText,
-	setChecked,
-	setChipPressed,
-	setLabel,
-} from "@/feat/bulk/select"
+import { alertButton, checkMark, chip, countText, setChecked, setLabel } from "@/feat/bulk/select"
+import { setChipPressed } from "@/ui/chip"
 import { getFriendInsights, getHeadshots } from "@/feat/profile/social"
+import { on } from "@/core/events"
+import { req } from "@/core/query"
 
 // Roblox has no stated limit for unfriending; this keeps a long list from looking like a burst.
 const UNFRIEND_GAP = 800
@@ -86,14 +81,14 @@ export const initBulkUnfriend = (me: number, signal: AbortSignal): void => {
 	const unfriend = alertButton("Unfriend")
 	bar.append(unfriend)
 
-	const picks = bar.$req(".btr-bulk-picks")
-	const note = bar.$req(".btr-bulk-note")
+	const picks = req(bar, ".btr-bulk-picks")
+	const note = req(bar, ".btr-bulk-note")
 
 	const cards = () => [...document.querySelectorAll<HTMLElement>("#friends-web-app li.avatar-card")]
 	const nameOf = (card: Element) => card.querySelector(".avatar-name")?.textContent?.trim() ?? ""
 
 	const refresh = () => {
-		bar.$req(".btr-bulk-count").textContent = `${countText(selected.size, "friend", "friends")} selected`
+		req(bar, ".btr-bulk-count").textContent = `${countText(selected.size, "friend", "friends")} selected`
 		setLabel(unfriend, selected.size ? `Unfriend ${selected.size.toLocaleString()}` : "Unfriend")
 		unfriend.disabled = !selected.size || busy
 
@@ -105,8 +100,8 @@ export const initBulkUnfriend = (me: number, signal: AbortSignal): void => {
 		}
 	}
 
-	const setSelecting = (on: boolean) => {
-		selecting = on && onFriendsTab()
+	const setSelecting = (active: boolean) => {
+		selecting = active && onFriendsTab()
 		setChipPressed(toggle, selecting)
 		setLabel(toggle, selecting ? "Done" : "Select")
 		bar.hidden = !selecting
@@ -136,7 +131,7 @@ export const initBulkUnfriend = (me: number, signal: AbortSignal): void => {
 	}
 
 	const pageButton = chip("This page")
-	pageButton.$on("click", () => {
+	on(pageButton, "click", () => {
 		for (const card of cards()) {
 			const id = Number(card.id)
 
@@ -149,7 +144,7 @@ export const initBulkUnfriend = (me: number, signal: AbortSignal): void => {
 	})
 
 	const noneButton = chip("None")
-	noneButton.$on("click", () => {
+	on(noneButton, "click", () => {
 		selected.clear()
 		refresh()
 	})
@@ -159,7 +154,7 @@ export const initBulkUnfriend = (me: number, signal: AbortSignal): void => {
 	for (const filter of FILTERS) {
 		const button = chip(filter.label)
 
-		button.$on("click", async () => {
+		on(button, "click", async () => {
 			if (busy) {
 				return
 			}
@@ -227,13 +222,13 @@ export const initBulkUnfriend = (me: number, signal: AbortSignal): void => {
 		})
 	}
 
-	unfriend.$on("click", () => {
+	on(unfriend, "click", () => {
 		if (selected.size && !busy) {
 			void confirm()
 		}
 	})
 
-	toggle.$on("click", () => setSelecting(!selecting))
+	on(toggle, "click", () => setSelecting(!selecting))
 
 	watch(
 		"#friends-web-app .chip-filters-container",

@@ -7,6 +7,8 @@ import type { ItemRef } from "@/feat/hiddenPages/paths"
 import { parseOwners } from "@/feat/itemFacts/parse"
 import type { ShowFact } from "@/feat/itemFacts/rows"
 import { dialog } from "@/ui/dialog"
+import { on } from "@/core/events"
+import { req } from "@/core/query"
 
 const STACK_SIZE = 3
 /** Roblox's friend limit, so a loop of cursors can't run on. */
@@ -105,10 +107,10 @@ export const showFriendOwners = async (item: ItemRef, show: ShowFact) => {
 		<span>${found.total === 1 ? "1 friend" : `${formatNumber(found.total)} friends`}</span>
 	</button>`
 
-	button
-		.$req(".btr-item-fact-stack")
-		.append(...owners.slice(0, STACK_SIZE).map((owner) => face(owner, "btr-item-fact-face")))
+	req(button, ".btr-item-fact-stack").append(
+		...owners.slice(0, STACK_SIZE).map((owner) => face(owner, "btr-item-fact-face")),
+	)
 
-	button.$on("click", () => openList(owners, found.total))
+	on(button, "click", () => openList(owners, found.total))
 	show("friends", "Owned by", button)
 }

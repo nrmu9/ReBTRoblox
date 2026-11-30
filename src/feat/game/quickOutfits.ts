@@ -8,6 +8,8 @@ import { toast as showToast, type Toast } from "@/ui/toast"
 import { stateLayer } from "@/ui/stateLayer"
 import { putOnLook, readCurrentLook, readOutfitLook, type WearResult } from "@/feat/avatar/wearOutfit"
 import { loggedInUserPromise } from "@/core/user"
+import { req } from "@/core/query"
+import { on } from "@/core/events"
 
 let busy = false
 
@@ -92,7 +94,7 @@ const openPicker = async (userId: number) => {
 
 	for (const outfit of outfits) {
 		const card = outfitCard(outfit)
-		card.$req("button").$on("click", () => {
+		on(req(card, "button"), "click", () => {
 			dialog.close()
 			void wear(outfit)
 		})
@@ -120,7 +122,7 @@ export const addQuickOutfits = (userId: number, signal: AbortSignal): void => {
 	</button>`
 
 	button.prepend(stateLayer())
-	button.$on("click", () => void openPicker(userId))
+	on(button, "click", () => void openPicker(userId))
 
 	// Roblox can redraw the button row, which takes the button with it.
 	watch(

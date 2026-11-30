@@ -4,6 +4,8 @@ import type { SettingsPageName } from "@/feat/settingsPanel/pageNames"
 import { html } from "@/core/html"
 import { dialogFrame } from "@/ui/dialog"
 import { stateLayer } from "@/ui/stateLayer"
+import { req } from "@/core/query"
+import { on } from "@/core/events"
 
 export interface Note {
 	title: string
@@ -50,7 +52,7 @@ const card = (note: Note, close: () => void) => {
 		const open = html<HTMLButtonElement>`<button type="button" class="btr-major-open text-label-medium">
 			Open in settings
 		</button>`
-		open.$on("click", () => {
+		on(open, "click", () => {
 			close()
 			openSettings(page)
 		})
@@ -105,8 +107,8 @@ export const showMajorRelease = (major: Release, others: Release[], onDismiss?: 
 		<div class="btr-major-actions flex gap-small"></div>
 	</div>`
 
-	const chips = parts.$req(".btr-major-chips")
-	const body = parts.$req(".btr-major-body")
+	const chips = req(parts, ".btr-major-chips")
+	const body = req(parts, ".btr-major-body")
 	trapScroll(body)
 
 	const replaced = new AbortController()
@@ -118,7 +120,7 @@ export const showMajorRelease = (major: Release, others: Release[], onDismiss?: 
 			<ul class="btr-major-grid"></ul>
 		</section>`
 
-		section.$req("ul").append(...notes.map((note) => card(note, close)))
+		req(section, "ul").append(...notes.map((note) => card(note, close)))
 		body.append(section)
 
 		const chip = html<HTMLButtonElement>`<button
@@ -127,7 +129,7 @@ export const showMajorRelease = (major: Release, others: Release[], onDismiss?: 
 		>
 			${name}
 		</button>`
-		chip.$on("click", () =>
+		on(chip, "click", () =>
 			body.scrollTo({ top: section.offsetTop - body.offsetTop, behavior: "smooth" }),
 		)
 		chips.append(chip)
@@ -135,19 +137,19 @@ export const showMajorRelease = (major: Release, others: Release[], onDismiss?: 
 
 	const settings = button("Settings", false)
 	const done = button("Got it", true)
-	settings.$on("click", () => {
+	on(settings, "click", () => {
 		close()
 		openSettings("general")
 	})
-	done.$on("click", close)
-	parts.$req(".btr-major-actions").append(settings, done)
+	on(done, "click", close)
+	req(parts, ".btr-major-actions").append(settings, done)
 
-	const closeButton = parts.$req(".btr-major-close")
+	const closeButton = req(parts, ".btr-major-close")
 	closeButton.prepend(stateLayer())
-	closeButton.$on("click", close)
+	on(closeButton, "click", close)
 
 	const shown = dialogFrame(Array.from(parts.children), {
-		title: parts.$req("h2"),
+		title: req(parts, "h2"),
 		className: "btr-major",
 		overlayClass: "btr-major-overlay",
 		closeButton: false,

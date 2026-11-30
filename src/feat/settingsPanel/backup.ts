@@ -1,6 +1,9 @@
 import { exportBackup, importBackup, readBackup, type Backup } from "@/feat/activity/data"
 import { html } from "@/core/html"
 import type { SettingsModalState } from "@/feat/settingsPanel/state"
+import { req } from "@/core/query"
+import { on } from "@/core/events"
+import { dateFormat } from "@/core/date"
 
 const count = (value: number) => value.toLocaleString("en-US")
 
@@ -8,7 +11,7 @@ const describeBackup = (backup: Backup, full: boolean) => {
 	const entries = backup.presence.length + backup.events.length
 	const span =
 		backup.from && backup.to
-			? ` from ${new Date(backup.from).$format("MMM D, YYYY")} to ${new Date(backup.to).$format("MMM D, YYYY")}`
+			? ` from ${dateFormat(new Date(backup.from), "MMM D, YYYY")} to ${dateFormat(new Date(backup.to), "MMM D, YYYY")}`
 			: ""
 	const watched = backup.lists.watchedUsers?.length ?? 0
 	const tracked = (backup.lists.trackedGames?.length ?? 0) + (backup.lists.trackedGroups?.length ?? 0)
@@ -43,7 +46,7 @@ export const setupImport = (options: {
 		cancel.hidden = true
 	}
 
-	input.$on("change", async () => {
+	on(input, "change", async () => {
 		const file = input.files?.[0]
 		input.value = ""
 
@@ -66,9 +69,9 @@ export const setupImport = (options: {
 		}
 	})
 
-	cancel.$on("click", () => reset())
+	on(cancel, "click", () => reset())
 
-	button.$on("click", async () => {
+	on(button, "click", async () => {
 		if (!pending) {
 			input.click()
 			return
@@ -158,14 +161,14 @@ export const resetAllCard = () =>
 
 export const setupBackup = (modal: SettingsModalState) => {
 	const page: HTMLElement = modal.contentDivs.backup
-	const text = page.$req(".btr-backup-export-text")
+	const text = req(page, ".btr-backup-export-text")
 	const defaultText = text.textContent
 
-	page.$req(".btr-backup-export").$on("click", async () => {
+	on(req(page, ".btr-backup-export"), "click", async () => {
 		try {
 			const link = document.createElement("a")
 			link.href = URL.createObjectURL(await exportBackup(true))
-			link.download = `rebtroblox-private-backup-${new Date().$format("YYYY-MM-DD")}.json`
+			link.download = `rebtroblox-private-backup-${dateFormat(new Date(), "YYYY-MM-DD")}.json`
 			link.click()
 			setTimeout(() => URL.revokeObjectURL(link.href), 60e3)
 			text.textContent = defaultText
@@ -175,10 +178,10 @@ export const setupBackup = (modal: SettingsModalState) => {
 	})
 
 	setupImport({
-		text: page.$req(".btr-backup-import-text"),
-		button: page.$req(".btr-backup-import"),
-		cancel: page.$req(".btr-backup-import-cancel"),
-		input: page.$req(".btr-backup-import-file"),
+		text: req(page, ".btr-backup-import-text"),
+		button: req<HTMLButtonElement>(page, ".btr-backup-import"),
+		cancel: req<HTMLButtonElement>(page, ".btr-backup-import-cancel"),
+		input: req<HTMLInputElement>(page, ".btr-backup-import-file"),
 		full: true,
 		onDone: () => modal.refreshActivity?.(),
 	})

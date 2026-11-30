@@ -5,6 +5,7 @@ import { STATE_LAYER } from "@/ui/stateLayer"
 import { html } from "@/core/html"
 import { formatNumber } from "@/core/util"
 import { getHeadshots, getMutualFriendIds } from "@/feat/profile/social"
+import { req } from "@/core/query"
 
 const FACES_SHOWN = 3
 
@@ -53,7 +54,7 @@ export const initMutualFriends = async (me: number, userId: number, signal: Abor
 				<span class="padding-y-xsmall text-no-wrap text-truncate-end">${label}</span></a
 			>`
 
-			const faceList = count.$req(".btr-mutual-faces")
+			const faceList = req(count, ".btr-mutual-faces")
 
 			for (const id of ids.slice(0, FACES_SHOWN)) {
 				const url = faces.get(id)

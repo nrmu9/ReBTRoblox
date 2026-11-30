@@ -4,6 +4,9 @@ import { clockFormat } from "@/feat/clock"
 import { GAME } from "@/feat/game/dom"
 import { RobloxApi } from "@/rbx/RobloxApi"
 import { loggedInUserPromise } from "@/core/user"
+import { dateSince, dateFormat } from "@/core/date"
+import { on } from "@/core/events"
+import { req, findAll, find } from "@/core/query"
 
 // The game's badge list: links, room for long descriptions, compact stats and which you own.
 
@@ -16,7 +19,7 @@ const badgeContainer = async (ctx: FeatureContext): Promise<HTMLElement | null> 
 const watchRows = (ctx: FeatureContext, badges: HTMLElement, fn: (row: HTMLElement) => void) =>
 	ctx.watch<HTMLElement>(GAME.badgeRow, fn, { root: badges })
 
-const badgeUrl = (row: HTMLElement) => row.$req<HTMLAnchorElement>(".badge-image>a").href
+const badgeUrl = (row: HTMLElement) => req<HTMLAnchorElement>(row, ".badge-image>a").href
 
 const badgeIdOf = (row: HTMLElement): number | null => {
 	const match = badgeUrl(row).match(/(?:catalog|badges)\/(\d+)\//)
@@ -24,7 +27,7 @@ const badgeIdOf = (row: HTMLElement): number | null => {
 }
 
 const addSeeMore = (row: HTMLElement) => {
-	const desc = row.$req("p.para-overflow")
+	const desc = req(row, "p.para-overflow")
 	desc.classList.add("btr-desc-content")
 	desc.classList.remove("para-overflow")
 
@@ -37,7 +40,7 @@ const addSeeMore = (row: HTMLElement) => {
 	const moreBtn = html`<span class="btr-badge-more text-link cursor-pointer">See More</span>`
 	desc.after(moreBtn)
 
-	moreBtn.$on("click", () => {
+	on(moreBtn, "click", () => {
 		const open = !desc.classList.contains("btr-desc-open")
 		desc.classList.toggle("btr-desc-open", open)
 		moreBtn.textContent = open ? `See Less` : `See More`
@@ -59,7 +62,7 @@ export const badgeRowsFeature = defineFeature({
 		badges.classList.add("btr-badges-container")
 
 		watchRows(ctx, badges, (row) => {
-			const label = row.$req(".badge-name")
+			const label = req(row, ".badge-name")
 			label.replaceChildren(
 				html<HTMLAnchorElement>`<a href="${badgeUrl(row)}">${label.textContent}</a>`,
 			)
@@ -86,7 +89,7 @@ export const compactBadgeStatsFeature = defineFeature({
 		badges.classList.add("btr-compact-stats")
 
 		watchRows(ctx, badges, (row) => {
-			for (const valueLabel of row.$findAll(".badge-stats-container .badge-stats-info")) {
+			for (const valueLabel of findAll(row, ".badge-stats-container .badge-stats-info")) {
 				const rarity = valueLabel.textContent.match(RARITY)
 				if (rarity) {
 					valueLabel.textContent = rarity[1]
@@ -122,13 +125,13 @@ const showOwned = async (list: QueuedBadge[]) => {
 		const entry = json.data.find((x: any) => x.badgeId === badgeId)
 
 		row.classList.toggle("btr-notowned", !entry)
-		row.$find(".btr-unlock-date")?.remove()
+		find(row, ".btr-unlock-date")?.remove()
 
 		if (entry) {
 			const awardedDate = new Date(entry.awardedDate)
-			row.$find(".badge-data-container")?.append(
-				html` <span class="btr-unlock-date" title="${awardedDate.$since()}">
-					Unlocked ${awardedDate.$format(`MMM D, YYYY, ${clockFormat()}`)}
+			find(row, ".badge-data-container")?.append(
+				html` <span class="btr-unlock-date" title="${dateSince(awardedDate)}">
+					Unlocked ${dateFormat(awardedDate, `MMM D, YYYY, ${clockFormat()}`)}
 				</span>`,
 			)
 		}
@@ -143,14 +146,14 @@ const refreshButton = (badges: HTMLElement, queue: QueuedBadge[], update: () => 
 		Refresh
 	</button>`
 
-	refresh.$on("click", () => {
+	on(refresh, "click", () => {
 		if (refresh.getAttribute("disabled")) {
 			return
 		}
 
 		queue.splice(0, queue.length)
 
-		for (const row of badges.$findAll(".badge-row")) {
+		for (const row of findAll(badges, ".badge-row")) {
 			const badgeId = badgeIdOf(row)
 
 			if (badgeId) {

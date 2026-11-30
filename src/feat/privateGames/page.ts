@@ -1,7 +1,7 @@
 import { defineFeature } from "@/core/features/define"
 import { waitFor, watch } from "@/core/watch"
 import { html } from "@/core/html"
-import { query } from "@/core/query"
+import { find, req, findAll } from "@/core/query"
 import { formatNumber, formatUrlName } from "@/core/util"
 import { SETTINGS } from "@/feat/settings"
 import { thumbnails } from "@/api/cache"
@@ -24,6 +24,7 @@ import {
 import { badgeRarity, playabilityText, statusIcon } from "@/feat/privateGames/status"
 import { applyPageStyles } from "@/feat/privateGames/styles"
 import { loadStore } from "@/feat/privateGames/store"
+import { on } from "@/core/events"
 
 // Roblox answers /private-games/<placeId> with its error page, which this page replaces.
 const ERROR_CONTENT = "#content > .request-error-page-content"
@@ -38,7 +39,7 @@ const BADGES_MORE = 10
 const showErrorPage = () => {
 	// The page code runs before there is a body, when the setting is off.
 	watch("body", (body) => body.classList.add("btr-private-game-none"), { once: true })
-	query(".btr-private-game-loading")?.remove()
+	find(document, ".btr-private-game-loading")?.remove()
 }
 
 const formatDate = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString() : null)
@@ -175,8 +176,8 @@ const carousel = (container: HTMLElement, images: string[], name: string) => {
 		</button>
 	</div>`
 
-	controls.$on("click", ".carousel-controls-left", () => show(-1))
-	controls.$on("click", ".carousel-controls-right", () => show(1))
+	on(controls, "click", ".carousel-controls-left", () => show(-1))
+	on(controls, "click", ".carousel-controls-right", () => show(1))
 	holder.append(controls)
 }
 
@@ -254,7 +255,7 @@ const badgeRow = (badge: Badge, icon: string | undefined) => {
 	</li>`
 
 	if (icon) {
-		row.$req(".badge-image-container").append(html`<img src="${icon}" alt="" />`)
+		req(row, ".badge-image-container").append(html`<img src="${icon}" alt="" />`)
 	}
 
 	return row
@@ -274,8 +275,8 @@ const loadBadges = async (section: HTMLElement, universeId: number) => {
 		{ placeholders: true },
 	)
 
-	const list = section.$req(".stack-list")
-	const more = section.$req(".btr-private-badges-more")
+	const list = req(section, ".stack-list")
+	const more = req(section, ".btr-private-badges-more")
 	let shown = 0
 
 	const showMore = (count: number) => {
@@ -287,7 +288,7 @@ const loadBadges = async (section: HTMLElement, universeId: number) => {
 		more.hidden = shown >= badges.length
 	}
 
-	more.$on("click", "button", () => showMore(BADGES_MORE))
+	on(more, "click", "button", () => showMore(BADGES_MORE))
 	showMore(BADGES_SHOWN)
 	section.hidden = false
 }
@@ -297,16 +298,16 @@ const tabs = (page: HTMLElement, universeId: number, place: PlaceInfo) => {
 
 	const select = (name: string) => {
 		// forEach rather than for...of: Firefox can't iterate a DOM list from content code.
-		page.$findAll(".rbx-tab").forEach((tab) => tab.classList.toggle("active", tab.id === `tab-${name}`))
-		page.$findAll(".tab-pane").forEach((pane) => pane.classList.toggle("active", pane.id === name))
+		findAll(page, ".rbx-tab").forEach((tab) => tab.classList.toggle("active", tab.id === `tab-${name}`))
+		findAll(page, ".tab-pane").forEach((pane) => pane.classList.toggle("active", pane.id === name))
 
 		if (name === "store" && !storeLoaded) {
 			storeLoaded = true
-			void loadStore(page.$req("#store"), universeId, place)
+			void loadStore(req(page, "#store"), universeId, place)
 		}
 	}
 
-	page.$on("click", ".rbx-tab-heading", (event: Event) => {
+	on(page, "click", ".rbx-tab-heading", (event: Event) => {
 		event.preventDefault()
 		const name = (event.currentTarget as HTMLAnchorElement).getAttribute("href")?.slice(1)
 
@@ -395,7 +396,7 @@ const buildPage = ({ place, game, creator, playability, votes, maturity }: PageD
 	page.dataset.placeId = String(place.placeId)
 
 	if (creator) {
-		const byline = page.$req(".game-creator")
+		const byline = req(page, ".game-creator")
 		byline.append(
 			html`<span class="text-label">By</span>`,
 			" ",
@@ -407,9 +408,9 @@ const buildPage = ({ place, game, creator, playability, votes, maturity }: PageD
 		}
 	}
 
-	page.$req(".game-buttons-container").prepend(statusBox(place, playability))
+	req(page, ".game-buttons-container").prepend(statusBox(place, playability))
 
-	const actions = page.$req(".favorite-follow-vote-share")
+	const actions = req(page, ".favorite-follow-vote-share")
 
 	if (game?.favorites != null) {
 		actions.append(favoritesCount(game.favorites))
@@ -419,11 +420,11 @@ const buildPage = ({ place, game, creator, playability, votes, maturity }: PageD
 		actions.append(votesPanel(votes))
 	}
 
-	const description = page.$req(".game-description-container")
-	const footer = description.$req(".game-description-footer")
+	const description = req(page, ".game-description-container")
+	const footer = req(description, ".game-description-footer")
 
 	if (maturity) {
-		page.$req("#game-age-recommendation-container").append(
+		req(page, "#game-age-recommendation-container").append(
 			html`<div data-testid="content-maturity-label-container">
 				<a class="age-recommendation-title text" href="#game-age-recommendation-details-container"
 					>${maturity.label}</a
@@ -491,13 +492,13 @@ const renderPrivateGame = async (placeId: number, signal: AbortSignal) => {
 		return
 	}
 
-	query(".btr-private-game-loading")?.remove()
+	find(document, ".btr-private-game-loading")?.remove()
 	error.replaceWith(page)
 
 	void getThumbnails(universeId, THUMBNAIL_COUNT).then((images) =>
-		carousel(page.$req(".game-details-carousel-container"), images, place.name),
+		carousel(req(page, ".game-details-carousel-container"), images, place.name),
 	)
-	void loadBadges(page.$req(".game-badges-list"), universeId)
+	void loadBadges(req(page, ".game-badges-list"), universeId)
 	tabs(page, universeId, place)
 }
 

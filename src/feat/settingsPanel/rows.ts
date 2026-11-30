@@ -2,6 +2,8 @@ import { html } from "@/core/html"
 import { SETTINGS, type SettingPath } from "@/feat/settings"
 import type { PanelEntry, Requires } from "@/feat/settingsPanel/plan"
 import type { SettingsModalState } from "@/feat/settingsPanel/state"
+import { req, findAll } from "@/core/query"
+import { on } from "@/core/events"
 
 /** Runs `action` on a second click within three seconds, the first one counting down. */
 export const confirmClick = (button: HTMLButtonElement, action: () => void) => {
@@ -18,7 +20,7 @@ export const confirmClick = (button: HTMLButtonElement, action: () => void) => {
 		button.classList.remove("btr-settings-button-armed")
 	}
 
-	button.$on("click", () => {
+	on(button, "click", () => {
 		if (timer === null) {
 			left = 3
 			button.textContent = `Confirm (${left})`
@@ -47,11 +49,11 @@ export const makeRow = (labelText: string, descText: string | null, id?: string)
 	</div>`
 
 	if (id) {
-		row.$req("label").setAttribute("for", id)
+		req(row, "label").setAttribute("for", id)
 	}
 
 	if (descText) {
-		row.$req(".btr-setting-text").append(html`<span class="btr-setting-desc">${descText}</span>`)
+		req(row, ".btr-setting-text").append(html`<span class="btr-setting-desc">${descText}</span>`)
 	}
 
 	return row
@@ -65,7 +67,7 @@ export const makeSwitch = (id: string) => {
 		></span>
 	</span>`
 
-	const input = wrap.$req<HTMLInputElement>("input")
+	const input = req<HTMLInputElement>(wrap, "input")
 	input.id = id
 
 	return { wrap, input }
@@ -80,9 +82,9 @@ const followRequirement = (row: HTMLElement, control: HTMLElement, requires: Req
 	}
 
 	const update = () => {
-		const on = !!SETTINGS.get(requires.path) !== requires.inverted
-		row.classList.toggle("btr-setting-disabled", !on)
-		control.toggleAttribute("disabled", !on)
+		const active = !!SETTINGS.get(requires.path) !== requires.inverted
+		row.classList.toggle("btr-setting-disabled", !active)
+		control.toggleAttribute("disabled", !active)
 	}
 
 	SETTINGS.onChange(requires.path, update)
@@ -117,7 +119,7 @@ export const createRows = () => {
 		row.append(makeReset(path), wrap)
 
 		// A mode is the live half of a feature that needs a reload; one switch sets both.
-		input.$on("change", () => {
+		on(input, "change", () => {
 			SETTINGS.setDynamic(path, input.checked !== inverted)
 
 			if (mode) {
@@ -159,7 +161,7 @@ export const createRows = () => {
 		}
 		row.append(makeReset(path), wrap)
 
-		select.$on("change", () => SETTINGS.setDynamic(path, select.value))
+		on(select, "change", () => SETTINGS.setDynamic(path, select.value))
 
 		const update = () => {
 			select.value = String(SETTINGS.get(path))
@@ -179,9 +181,7 @@ export const createRows = () => {
 export type Rows = ReturnType<typeof createRows>
 
 export const bindResetButtons = (modal: SettingsModalState) => {
-	for (const btn of modal.settingsDiv.$findAll(
-		".btr-setting-reset[path]",
-	) as NodeListOf<HTMLButtonElement>) {
+	for (const btn of findAll<HTMLButtonElement>(modal.settingsDiv, ".btr-setting-reset[path]")) {
 		const path = btn.getAttribute("path")!
 
 		if (!SETTINGS.hasSetting(path)) {
@@ -194,7 +194,7 @@ export const bindResetButtons = (modal: SettingsModalState) => {
 			btn.classList.toggle("btr-setting-reset-shown", !SETTINGS.getIsDefault(path))
 		}
 
-		btn.$on("click", (ev: Event) => {
+		on(btn, "click", (ev: Event) => {
 			ev.preventDefault()
 			SETTINGS.reset(path)
 		})

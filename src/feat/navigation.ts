@@ -8,9 +8,10 @@ import { SETTINGS } from "@/feat/settings"
 import { SHARED_DATA } from "@/feat/sharedData"
 import { loggedInUser, loggedInUserPromise } from "@/core/user"
 import { defineFeature } from "@/core/features/define"
-import { query } from "@/core/query"
+import { find, req } from "@/core/query"
 import { initNavOrder } from "@/feat/navOrder"
 import { isNewShell } from "@/core/hydration"
+import { on } from "@/core/events"
 
 interface NavigationElementInfo {
 	label?: string
@@ -258,10 +259,11 @@ export const Navigation = {
 				watch<HTMLElement>("#header ul.rbx-navbar", (navbar) => {
 					// Its item, which in the new shell is not the link's own parent.
 					const robuxBtn =
-						navbar
-							.$find(`.rbx-navbar a[href^="/robux"], .rbx-navbar a[href^="/upgrades/robux"]`)
-							?.closest(".rbx-navbar > li") ||
-						navbar.$find(`#navigation-robux-container, #navigation-robux-mobile-container`)
+						find(
+							navbar,
+							`.rbx-navbar a[href^="/robux"], .rbx-navbar a[href^="/upgrades/robux"]`,
+						)?.closest(".rbx-navbar > li") ||
+						find(navbar, `#navigation-robux-container, #navigation-robux-mobile-container`)
 
 					if (robuxBtn) {
 						this.addNode(robuxBtn)
@@ -288,11 +290,11 @@ export const Navigation = {
 		const NOTIF_BADGE = ".foundation-web-status-indicator, .foundation-web-badge"
 
 		const mirrorNavItem = (node: HTMLElement, linkSelector: string): void => {
-			const orig = query<HTMLAnchorElement>(linkSelector)
-			const origNotif = orig?.$find(NOTIF_BADGE)
+			const orig = find<HTMLAnchorElement>(document, linkSelector)
+			const origNotif = orig && find(orig, NOTIF_BADGE)
 
-			const notif = node.$req(".btr-nav-notif")
-			const link = node.$req<HTMLAnchorElement>("a")
+			const notif = req(node, ".btr-nav-notif")
+			const link = req<HTMLAnchorElement>(node, "a")
 
 			if (orig) {
 				link.href = orig.href
@@ -333,7 +335,7 @@ export const Navigation = {
 
 		const checkNavIcon = (node: HTMLElement, fallbackClass: string): void => {
 			const check = () => {
-				const icon = node.$find<HTMLElement>(".btr-nav-icon")
+				const icon = find<HTMLElement>(node, ".btr-nav-icon")
 				if (!icon?.isConnected) {
 					return
 				}
@@ -471,12 +473,12 @@ export const Navigation = {
 			link.href = href
 			// Roblox marks the page you are on with this; the copy is a page of its own.
 			link.classList.toggle("bg-shift-200", location.pathname.toLowerCase().startsWith(href))
-			const label = expectFound("a sidebar link's label", link.$find(".text-truncate-end"))
+			const label = expectFound("a sidebar link's label", find(link, ".text-truncate-end"))
 			if (label) {
 				label.textContent = text
 			}
 
-			const iconNode = link.$find("[data-testid=foundation-web-icon]")
+			const iconNode = find(link, "[data-testid=foundation-web-icon]")
 			if (iconNode) {
 				iconNode.className = iconNode.className.replace(
 					/\bicon-regular-[\w-]+/,
@@ -512,7 +514,7 @@ export const Navigation = {
 				addSidebarItem(this, sidebarLink("/inventory"), (anchor) => {
 					const item = copySidebarLink(anchor, "#activity", "Activity", "btr-activity")
 
-					item.$req("a").$on("click", (ev: Event) => {
+					on(req(item, "a"), "click", (ev: Event) => {
 						ev.preventDefault()
 						void import("@/feat/activity/panel").then(({ openActivityPanel }) =>
 							openActivityPanel(loggedInUser > 0 ? loggedInUser : null),
@@ -590,7 +592,7 @@ export const Navigation = {
 				if (this.enabled && !node.dataset.btrLoaded) {
 					node.dataset.btrLoaded = "true"
 
-					const blogfeed = node.$req("#btr-blogfeed")
+					const blogfeed = req(node, "#btr-blogfeed")
 					const parser = new DOMParser()
 
 					const updateBlogFeed = (blogFeedData: BlogPost[]) => {

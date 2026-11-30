@@ -9,6 +9,8 @@ import { stateLayer } from "@/ui/stateLayer"
 import { toast as showToast } from "@/ui/toast"
 import { UNFRIEND_ALERTS_KEY, type UnfriendAlert } from "@/feat/activity/unfriendAlert"
 import { openActivity } from "@/feat/activity/open"
+import { req } from "@/core/query"
+import { on } from "@/core/events"
 
 // Taken out of storage as shown, and only by a visible tab, so no other tab shows it again.
 
@@ -103,7 +105,7 @@ export const showUnfriendToast = (alerts: UnfriendAlert[], ownUserId: number): H
 			>`,
 		)
 
-		toast.$req(".btr-unfriend-log").$on("click", () => {
+		on(req(toast, ".btr-unfriend-log"), "click", () => {
 			void shownToast.close()
 			void openActivity(ownUserId, "You", () => false, { tab: "friends", isOwn: true })
 		})
@@ -134,7 +136,7 @@ const takeAlerts = async (ownUserId: number): Promise<UnfriendAlert[]> => {
 export const unfriendAlertsFeature = defineFeature({
 	id: "unfriendAlerts",
 	pages: "www",
-	run({ watch, on, signal }) {
+	run({ watch, signal }) {
 		let checking = false
 
 		const check = async () => {
@@ -170,7 +172,7 @@ export const unfriendAlertsFeature = defineFeature({
 			{ signal },
 		)
 
-		on(document, "visibilitychange", () => void check())
+		on(document, "visibilitychange", () => void check(), { signal })
 		watch("body", () => void check(), { once: true })
 	},
 })

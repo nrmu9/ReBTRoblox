@@ -3,6 +3,8 @@ import { leave } from "@/core/leave"
 import { button, dialogCloseButton } from "@/ui/button"
 import { onEscape, rememberFocus, trapFocus } from "@/ui/layers"
 import type { BtrClass, Space } from "@/ui/types"
+import { on } from "@/core/events"
+import { req } from "@/core/query"
 
 export type DialogSize = "small" | "medium" | "large"
 
@@ -72,7 +74,7 @@ export const dialogFrame = (
 		></div>
 	</div>`
 
-	const content = overlay.$req("[role=dialog]")
+	const content = req(overlay, "[role=dialog]")
 	const lifetime = new AbortController()
 	const restoreFocus = rememberFocus()
 	let closing: Promise<void> | null = null
@@ -131,7 +133,7 @@ export const dialogFrame = (
 
 	content.append(...children)
 
-	overlay.$on("mousedown", (ev: MouseEvent) => {
+	on(overlay, "mousedown", (ev: MouseEvent) => {
 		const backdrop = options.backdrop ?? true
 
 		if (ev.target === overlay && (typeof backdrop === "function" ? backdrop() : backdrop)) {
@@ -191,8 +193,8 @@ export const dialog = (options: DialogOptions): StandardDialog => {
 		<div class="flex flex-col gap-${gap}"></div>
 	</div>`
 
-	const heading = main.$req("h2")
-	const body = main.$req(":scope > div")
+	const heading = req(main, "h2")
+	const body = req(main, ":scope > div")
 	body.append(...(options.body ?? []))
 
 	let actions: HTMLElement | null = null
@@ -244,8 +246,8 @@ export const confirm = (options: ConfirmOptions): Promise<boolean> =>
 			fill: true,
 		})
 
-		cancel.$on("click", () => void shown.close())
-		yes.$on("click", () => {
+		on(cancel, "click", () => void shown.close())
+		on(yes, "click", () => {
 			answer = true
 			void shown.close()
 		})

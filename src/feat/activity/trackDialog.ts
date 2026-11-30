@@ -9,6 +9,9 @@ import { openShell } from "@/feat/activity/shell"
 import { gameSubject, groupSubject, type ActivityEvent } from "@/feat/activity/store"
 import { clockFormat } from "@/feat/clock"
 import { SETTINGS } from "@/feat/settings"
+import { req } from "@/core/query"
+import { dateFormat } from "@/core/date"
+import { on } from "@/core/events"
 
 export type TrackedKind = "game" | "group"
 
@@ -89,7 +92,7 @@ const renderOverview = async (
 			${label}
 		</button>`
 
-		chip.$on("click", () => {
+		on(chip, "click", () => {
 			state.period = period
 			void renderOverview(panel, kind, subject, state)
 		})
@@ -132,7 +135,7 @@ const renderOverview = async (
 			card(
 				"Peak",
 				peak ? peak.value.toLocaleString("en-US") : "–",
-				peak ? new Date(peak.at).$format(`MMM D, ${clockFormat()}`) : "",
+				peak ? dateFormat(new Date(peak.at), `MMM D, ${clockFormat()}`) : "",
 			),
 			card(
 				"Average",
@@ -201,11 +204,11 @@ const logEntry = (event: ActivityEvent) => {
 		<div class="btr-change-body">
 			<div class="btr-change-title"></div>
 		</div>
-		<span class="btr-change-time">${new Date(event.at).$format(clockFormat())}</span>
+		<span class="btr-change-time">${dateFormat(new Date(event.at), clockFormat())}</span>
 	</div>`
 
-	const title = item.$req(".btr-change-title")
-	const body = item.$req(".btr-change-body")
+	const title = req(item, ".btr-change-title")
+	const body = req(item, ".btr-change-body")
 	const after = event.after as any
 
 	if (event.kind === "gameUpdated") {
@@ -247,14 +250,14 @@ const logEntry = (event: ActivityEvent) => {
 			<div class="btr-change-after"></div>
 		</details>`
 
-		details.$req(".btr-change-before").textContent = String(event.before || "(empty)")
-		details.$req(".btr-change-after").textContent = String(event.after || "(empty)")
+		req(details, ".btr-change-before").textContent = String(event.before || "(empty)")
+		req(details, ".btr-change-after").textContent = String(event.after || "(empty)")
 		body.append(details)
 	}
 
 	// Updates, shouts and new games carry Roblox's own times.
 	if (!event.exact) {
-		item.$req(".btr-change-time").title = "Noticed at this time"
+		req(item, ".btr-change-time").title = "Noticed at this time"
 	}
 
 	return item
@@ -340,7 +343,7 @@ export const openTracked = (kind: TrackedKind, id: number, name: string, href?: 
 	}
 
 	action.hidden = false
-	action.$on("click", () => setOnList(kind, id, !isTracked(kind, id)))
+	on(action, "click", () => setOnList(kind, id, !isTracked(kind, id)))
 	shell.onClose(SETTINGS.onChange(LIST_SETTINGS[kind], updateAction))
 	updateAction()
 

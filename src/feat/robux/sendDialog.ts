@@ -24,6 +24,8 @@ import {
 import { button as uiButton } from "@/ui/button"
 import { dialog } from "@/ui/dialog"
 import { iconClass, type IconSize } from "@/ui/types"
+import { on } from "@/core/events"
+import { req } from "@/core/query"
 
 // Only the Send button on the confirm step sends anything.
 const QUICK_AMOUNTS = [25, 50, 100, 200]
@@ -65,7 +67,7 @@ const personRow = (person: Recipient) => {
 		</div>
 	</div>`
 
-	const img = row.$req<HTMLImageElement>(".btr-send-robux-headshot")
+	const img = req<HTMLImageElement>(row, ".btr-send-robux-headshot")
 	if (person.headshot) {
 		img.src = person.headshot
 	} else {
@@ -73,7 +75,7 @@ const personRow = (person: Recipient) => {
 	}
 
 	if (!person.verified) {
-		row.$req(".btr-send-robux-verified").remove()
+		req(row, ".btr-send-robux-verified").remove()
 	}
 
 	return row
@@ -156,7 +158,7 @@ export const openSendRobux = (me: number, recipientId: number): void => {
 
 	const okButton = () => {
 		const ok = button("OK", true)
-		ok.$on("click", close)
+		on(ok, "click", close)
 		return ok
 	}
 
@@ -180,12 +182,12 @@ export const openSendRobux = (me: number, recipientId: number): void => {
 			<div class="flex flex-row flex-wrap justify-center gap-small btr-send-robux-quick"></div>
 		</div>`
 
-		field.$req(".btr-send-robux-amount").prepend(robuxIcon("large"))
+		req(field, ".btr-send-robux-amount").prepend(robuxIcon("large"))
 
-		const input = field.$req<HTMLInputElement>("input")
+		const input = req<HTMLInputElement>(field, "input")
 		input.value = amount ? String(amount) : ""
 
-		const quick = field.$req(".btr-send-robux-quick")
+		const quick = req(field, ".btr-send-robux-quick")
 		for (const value of QUICK_AMOUNTS.filter((entry) => entry <= allowed.max)) {
 			const chip = uiButton({
 				label: robuxLabel("", value),
@@ -222,7 +224,7 @@ export const openSendRobux = (me: number, recipientId: number): void => {
 			return !text
 		}
 
-		input.$on("input", () => {
+		on(input, "input", () => {
 			const digits = input.value.replace(/\D/g, "")
 			if (digits !== input.value) {
 				input.value = digits
@@ -230,14 +232,14 @@ export const openSendRobux = (me: number, recipientId: number): void => {
 			check()
 		})
 
-		input.$on("keydown", (ev: KeyboardEvent) => {
+		on(input, "keydown", (ev: KeyboardEvent) => {
 			if (ev.key === "Enter" && check(true)) {
 				askConfirm(data, typed()!)
 			}
 		})
 
-		cancel.$on("click", close)
-		next.$on("click", () => {
+		on(cancel, "click", close)
+		on(next, "click", () => {
 			if (check(true)) {
 				askConfirm(data, typed()!)
 			}
@@ -273,11 +275,11 @@ export const openSendRobux = (me: number, recipientId: number): void => {
 			</div>
 		</div>`
 
-		const title = summary.$req(".btr-send-robux-summary")
+		const title = req(summary, ".btr-send-robux-summary")
 		const amountLabel = robuxLabel("", amount)
 		title.append(amountLabel, ` to ${person.displayName}?`)
 
-		const card = summary.$req(".btr-send-robux-card")
+		const card = req(summary, ".btr-send-robux-card")
 		card.append(personRow(person))
 
 		const facts = [
@@ -291,14 +293,14 @@ export const openSendRobux = (me: number, recipientId: number): void => {
 			)
 		}
 
-		summary.$req(".btr-send-robux-after").append(robuxLabel("Your balance after: ", balance - amount))
+		req(summary, ".btr-send-robux-after").append(robuxLabel("Your balance after: ", balance - amount))
 
 		const back = button("Back", false)
 		const send = button(robuxLabel("Send ", amount), true)
 		send.classList.add("btr-send-robux-send")
 
-		back.$on("click", () => askAmount(data, amount))
-		send.$on("click", () => !busy && void submit(data, amount))
+		on(back, "click", () => askAmount(data, amount))
+		on(send, "click", () => !busy && void submit(data, amount))
 
 		show([summary], [back, send])
 		// Not the Send button, so a key still held from the last step can't press it.
@@ -340,8 +342,8 @@ export const openSendRobux = (me: number, recipientId: number): void => {
 			const ask = button("Ask a parent", true)
 			const notNow = button("Not now", false)
 
-			notNow.$on("click", close)
-			ask.$on("click", async () => {
+			on(notNow, "click", close)
+			on(ask, "click", async () => {
 				busy = true
 				show([html`<span class="spinner spinner-default"></span>`], [])
 				const asked = await askParentsToSend(result.transferId, amount, pagePost).finally(() => {
@@ -369,7 +371,7 @@ export const openSendRobux = (me: number, recipientId: number): void => {
 		}
 
 		const again = button("Back", false)
-		again.$on("click", () => askAmount(data, amount))
+		on(again, "click", () => askAmount(data, amount))
 		show([message(result.message, true)], result.unsure ? [okButton()] : [again, okButton()])
 	}
 

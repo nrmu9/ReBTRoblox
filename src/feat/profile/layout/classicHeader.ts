@@ -1,4 +1,6 @@
 import { defineFeature, type FeatureContext } from "@/core/features/define"
+import { on } from "@/core/events"
+import { find, findAll } from "@/core/query"
 
 // The same menu opens from the mobile buttons, which still show them all.
 const DESKTOP = ".buttons-show-on-desktop"
@@ -10,14 +12,15 @@ const foldHeaderButtons = (ctx: FeatureContext, userId: number) => {
 		(menu) => {
 			const dialog = menu.closest("[role=dialog]")
 			const trigger = dialog?.id ? document.querySelector(`[aria-controls="${dialog.id}"]`) : null
-			const group = menu.$find("[role=group]")
-			const template = menu.$find<HTMLElement>("button[role=menuitem]:not([class*=btr-])")
+			const group = find(menu, "[role=group]")
+			const template = find<HTMLElement>(menu, "button[role=menuitem]:not([class*=btr-])")
 
-			if (!trigger?.closest(DESKTOP) || !group || !template || menu.$find(".btr-folded-menu-item")) {
+			if (!trigger?.closest(DESKTOP) || !group || !template || find(menu, ".btr-folded-menu-item")) {
 				return
 			}
 
-			const buttons = document.$findAll<HTMLButtonElement>(
+			const buttons = findAll<HTMLButtonElement>(
+				document,
 				`${DESKTOP} .button-container > button:not(:first-child)`,
 			)
 
@@ -28,12 +31,12 @@ const foldHeaderButtons = (ctx: FeatureContext, userId: number) => {
 				item.classList.add("btr-folded-menu-item")
 				item.removeAttribute("data-radix-collection-item")
 
-				const title = item.$find(".foundation-web-menu-item-title")
+				const title = find(item, ".foundation-web-menu-item-title")
 				if (title) {
 					title.textContent = button.textContent?.trim() ?? ""
 				}
 
-				item.$on("click", () => {
+				on(item, "click", () => {
 					button.click()
 					setTimeout(() =>
 						menu.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })),

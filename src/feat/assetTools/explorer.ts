@@ -6,6 +6,8 @@ import { AssetCache } from "@/rbx/AssetCache"
 import { AccessoryAssetTypeIds, InvalidExplorableAssetTypeIds } from "@/rbx/assetTypes"
 import { AssetType } from "@/rbx/Constants"
 import { RobloxApi } from "@/rbx/RobloxApi"
+import { on } from "@/core/events"
+import { req } from "@/core/query"
 
 export const initExplorer = async (assetId: any, assetTypeId: any, isBundle?: any) => {
 	if (
@@ -35,10 +37,10 @@ export const initExplorer = async (assetId: any, assetTypeId: any, isBundle?: an
 		const explorer = new mod.Explorer()
 		let explorerInitialized = false
 
-		const popover = btnCont.$req(".btr-explorer-popover")
-		popover.$req(".btr-explorer-parent").replaceWith(explorer.element)
+		const popover = req(btnCont, ".btr-explorer-popover")
+		req(popover, ".btr-explorer-parent").replaceWith(explorer.element)
 
-		btnCont.$on("click", ".btr-explorer-button", () => {
+		on(btnCont, "click", ".btr-explorer-button", () => {
 			if (popover.classList.contains("visible")) {
 				popover.classList.remove("visible")
 				explorer.setActive(false)
@@ -109,10 +111,10 @@ export const initExplorer = async (assetId: any, assetTypeId: any, isBundle?: an
 
 			const popLeft =
 				explorer.element.getBoundingClientRect().right + 276 >= document.documentElement.clientWidth
-			explorer.element.$find(".btr-properties").classList.toggle("left", popLeft)
+			req(explorer.element, ".btr-properties").classList.toggle("left", popLeft)
 		})
 
-		document.body.$on("mousedown", (ev) => {
+		on(document.body, "mousedown", (ev) => {
 			if (
 				popover.classList.contains("visible") &&
 				!btnCont.contains(ev.target as Node) &&

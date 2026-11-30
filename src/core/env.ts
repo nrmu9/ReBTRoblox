@@ -12,9 +12,6 @@ const legacyExtension = chrome.extension as typeof chrome.extension & {
 
 export const IS_BACKGROUND_PAGE = !scope.window || legacyExtension?.getBackgroundPage?.() === scope.window
 
-/** @deprecated use storage from @/core/extensionStorage, which types every key */
-export const STORAGE = chrome.storage.local
-
 export const THROW_DEV_WARNING = (message: string): void => {
 	console.warn(message)
 

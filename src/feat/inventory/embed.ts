@@ -16,7 +16,7 @@ const embedFrame = (): HTMLIFrameElement | null => {
 
 // This frame may not navigate the tab (that stops the frame buster), so the profile follows it.
 const followLinks = (ctx: FeatureContext) =>
-	ctx.on<MouseEvent>(document, "click", (ev) => {
+	ctx.on(document, "click", (ev) => {
 		if (ev.defaultPrevented || ev.button !== 0) {
 			return
 		}

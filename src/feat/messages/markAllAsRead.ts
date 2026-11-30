@@ -1,6 +1,6 @@
 import { api, isApiError } from "@/api"
 import { defineFeature } from "@/core/features/define"
-import { query } from "@/core/query"
+import { find } from "@/core/query"
 import { delay } from "@/core/util"
 import { RobloxApi } from "@/rbx/RobloxApi"
 
@@ -39,7 +39,7 @@ class MarkAllAsReadAction {
 	totalPages = 0
 
 	setButtonText(text: string) {
-		const elem = query<HTMLElement>(BUTTON)
+		const elem = find<HTMLElement>(document, BUTTON)
 
 		if (elem) {
 			setButtonLabel(elem, text)
@@ -145,9 +145,9 @@ const markAllAsRead = async () => {
 /** Roblox only marks the current page as read; this marks every page. */
 const addButton = (bar: HTMLElement) => {
 	// The clone carries no React fiber, so the click handler below is its only listener.
-	const native = bar.$find<HTMLButtonElement>("button")
+	const native = find<HTMLButtonElement>(bar, "button")
 
-	if (!native || bar.$find(BUTTON)) {
+	if (!native || find(bar, BUTTON)) {
 		return
 	}
 

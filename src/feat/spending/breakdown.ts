@@ -29,6 +29,8 @@ import {
 	salesText,
 	scanningText,
 } from "@/feat/spending/ui"
+import { on } from "@/core/events"
+import { req, findAll, find } from "@/core/query"
 
 const LIST_STEP = 5
 const PURCHASE_STEP = 50
@@ -248,7 +250,7 @@ const openRecords = async (state: State, entry: GroupTotal, list: ListKind) => {
 					<span class="text-body-small content-muted">${recordDetail(record, state, list)}</span>
 				</span>
 			</li>`
-			item.$req(".btr-spend-purchase-name").append(recordName(record, state, list))
+			req(item, ".btr-spend-purchase-name").append(recordName(record, state, list))
 			item.append(robuxAmount(record.robux))
 			listElement.append(item)
 		}
@@ -257,7 +259,7 @@ const openRecords = async (state: State, entry: GroupTotal, list: ListKind) => {
 		more.hidden = shown >= records.length
 	}
 
-	more.$on("click", showMore)
+	on(more, "click", showMore)
 	showMore()
 
 	const total = records.reduce((sum, record) => sum + record.robux, 0)
@@ -299,7 +301,7 @@ const sectionMarkup = (sides: readonly Side[]) => {
 		<div class="btr-spending-lists"></div>
 	</div>`
 
-	const tabs = root.$req(".btr-spending-tabs")
+	const tabs = req(root, ".btr-spending-tabs")
 	const titles: Record<Side, string> = { spending: "Spending", revenue: "Revenue" }
 
 	if (sides.length > 1) {
@@ -343,28 +345,28 @@ const bar = (
 	item.dataset.period = period
 	item.classList.toggle("btr-selected", selected === period)
 	item.classList.toggle("btr-dimmed", !!selected && selected !== period)
-	item.$req<HTMLElement>(".btr-spending-bar-fill").style.height = `${max ? (total.robux / max) * 100 : 0}%`
+	req<HTMLElement>(item, ".btr-spending-bar-fill").style.height = `${max ? (total.robux / max) * 100 : 0}%`
 	return item
 }
 
 const renderChart = (root: HTMLElement, state: State) => {
 	const lastYear = new Date().getFullYear()
 	const firstYear = state.months.length ? Number(state.months[0].month.slice(0, 4)) : lastYear
-	const chart = root.$req(".btr-spending-chart")
+	const chart = req(root, ".btr-spending-chart")
 
-	for (const button of root.$findAll<HTMLElement>(".btr-spending-mode")) {
+	for (const button of findAll<HTMLElement>(root, ".btr-spending-mode")) {
 		button.setAttribute("aria-pressed", String(button.dataset.mode === state.mode))
 	}
 
-	for (const tab of root.$findAll<HTMLElement>(".btr-spending-tab")) {
+	for (const tab of findAll<HTMLElement>(root, ".btr-spending-tab")) {
 		tab.setAttribute("aria-selected", String(tab.dataset.side === state.side))
 	}
 
-	const years = root.$req<HTMLElement>(".btr-spending-years")
+	const years = req<HTMLElement>(root, ".btr-spending-years")
 	years.hidden = state.mode !== "month"
-	root.$req(".btr-spending-year").textContent = String(state.year)
-	root.$req<HTMLButtonElement>("[data-step='-1']").disabled = state.year <= firstYear
-	root.$req<HTMLButtonElement>("[data-step='1']").disabled = state.year >= lastYear
+	req(root, ".btr-spending-year").textContent = String(state.year)
+	req<HTMLButtonElement>(root, "[data-step='-1']").disabled = state.year <= firstYear
+	req<HTMLButtonElement>(root, "[data-step='1']").disabled = state.year >= lastYear
 
 	if (state.mode === "month") {
 		const months = monthsOfYear(state.months, state.year)
@@ -408,8 +410,8 @@ const listTable = (state: State, title: string, entries: GroupTotal[], list: Lis
 		<button type="button" class="btn-control-sm btr-spend-more">Show more</button>
 	</div>`
 
-	const body = table.$req("tbody")
-	const more = table.$req<HTMLButtonElement>(".btr-spend-more")
+	const body = req(table, "tbody")
+	const more = req<HTMLButtonElement>(table, ".btr-spend-more")
 	let shown = 0
 
 	if (!entries.length) {
@@ -442,7 +444,7 @@ const listTable = (state: State, title: string, entries: GroupTotal[], list: Lis
 				<td class="amount icon-robux-container"></td>
 			</tr>`
 
-			const image = row.$req<HTMLImageElement>(".btr-spending-icon img")
+			const image = req<HTMLImageElement>(row, ".btr-spending-icon img")
 			const kind = thumbnailOf(entry, list)
 			image.parentElement!.classList.toggle("btr-round", kind === "User")
 
@@ -452,12 +454,12 @@ const listTable = (state: State, title: string, entries: GroupTotal[], list: Lis
 				images.set(kind, forKind)
 			}
 
-			row.$req(".btr-spending-name-line").append(
+			req(row, ".btr-spending-name-line").append(
 				nameLink(entry.name, entryLink(entry, list), "btr-spending-link"),
 			)
-			row.$req(".amount").append(robuxAmount(entry.robux))
+			req(row, ".amount").append(robuxAmount(entry.robux))
 			// The name links to its page; the rest of the row opens the purchases.
-			row.$on("click", (ev: MouseEvent) => {
+			on(row, "click", (ev: MouseEvent) => {
 				if (!(ev.target as Element).closest("a")) {
 					void openRecords(state, entry, list)
 				}
@@ -473,7 +475,7 @@ const listTable = (state: State, title: string, entries: GroupTotal[], list: Lis
 		}
 	}
 
-	more.$on("click", showMore)
+	on(more, "click", showMore)
 	showMore()
 	return table
 }
@@ -555,11 +557,11 @@ export const initSpendingBreakdown = (userId: number, sides: readonly Side[], si
 			return
 		}
 
-		const text = root.$req(".btr-spending-caption-text")
+		const text = req(root, ".btr-spending-caption-text")
 		text.replaceChildren(captionText(state, lists.total, lists.sales), robuxAmount(lists.total.robux))
-		root.$req<HTMLElement>(".btr-spending-clear").hidden = !state.selected
+		req<HTMLElement>(root, ".btr-spending-clear").hidden = !state.selected
 
-		const holder = root.$req<HTMLElement>(".btr-spending-lists")
+		const holder = req<HTMLElement>(root, ".btr-spending-lists")
 		holder.dataset.count = String(lists.tables.length)
 		holder.replaceChildren(
 			...lists.tables.map(([title, entries, list]) => listTable(state, title, entries, list)),
@@ -567,7 +569,7 @@ export const initSpendingBreakdown = (userId: number, sides: readonly Side[], si
 	}
 
 	const renderNote = () => {
-		const note = root?.$req<HTMLElement>(".btr-spending-note")
+		const note = root && req(root, ".btr-spending-note")
 		const status = state.status
 
 		if (!note || !status) {
@@ -626,39 +628,39 @@ export const initSpendingBreakdown = (userId: number, sides: readonly Side[], si
 		state.months = []
 		btrLocalStorage.setItem(SIDE_KEY, side)
 		renderChart(root, state)
-		root.$req(".btr-spending-lists").replaceChildren()
-		root.$req(".btr-spending-caption-text").replaceChildren()
+		req(root, ".btr-spending-lists").replaceChildren()
+		req(root, ".btr-spending-caption-text").replaceChildren()
 		void load()
 	}
 
 	const attach = (summaryTable: Element) => {
 		const holder = summaryTable.parentElement
 
-		if (!holder || holder.$find(":scope > .btr-spending")) {
+		if (!holder || find(holder, ":scope > .btr-spending")) {
 			return
 		}
 
 		root = sectionMarkup(sides)
 		holder.append(root)
 
-		root.$on("click", ".btr-spending-tab", (ev: Event) => {
+		on(root, "click", ".btr-spending-tab", (ev: Event) => {
 			switchTo((ev.currentTarget as HTMLElement).dataset.side as Side)
 		})
-		root.$on("click", ".btr-spending-mode", (ev: Event) => {
+		on(root, "click", ".btr-spending-mode", (ev: Event) => {
 			const mode = (ev.currentTarget as HTMLElement).dataset.mode as Mode
 			if (mode !== state.mode) {
 				state.mode = mode
 				renderChart(root!, state)
 			}
 		})
-		root.$on("click", ".btr-spending-step", (ev: Event) => {
+		on(root, "click", ".btr-spending-step", (ev: Event) => {
 			state.year += Number((ev.currentTarget as HTMLElement).dataset.step)
 			renderChart(root!, state)
 		})
-		root.$on("click", ".btr-spending-bar", (ev: Event) => {
+		on(root, "click", ".btr-spending-bar", (ev: Event) => {
 			select((ev.currentTarget as HTMLElement).dataset.period ?? null)
 		})
-		root.$on("click", ".btr-spending-clear", () => select(null))
+		on(root, "click", ".btr-spending-clear", () => select(null))
 
 		renderNote()
 		renderChart(root, state)

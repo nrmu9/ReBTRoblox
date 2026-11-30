@@ -1,7 +1,8 @@
 import { defineFeature } from "@/core/features/define"
 import { html } from "@/core/html"
 import { delay } from "@/core/util"
-import { RobloxApi } from "@/rbx/RobloxApi"
+import { thumbnails } from "@/api/cache"
+import { find } from "@/core/query"
 
 // Roblox gives up on a 3D avatar it can't build and leaves the space empty, for some every time.
 const CANVAS_WAIT = 4000
@@ -23,14 +24,13 @@ export const avatarPictureFeature = defineFeature({
 		ctx.watch(`${AVATAR} .thumbnail-3d-container`, async (container) => {
 			await delay(CANVAS_WAIT)
 
-			if (ctx.signal.aborted || !container.isConnected || container.$find("canvas")) {
+			if (ctx.signal.aborted || !container.isConnected || find(container, "canvas")) {
 				return
 			}
 
-			const json = await RobloxApi.thumbnails.getAvatarThumbnails.batch(userId, "720x720")
-			const url = json?.data?.find((thumb: any) => thumb.targetId === userId)?.imageUrl
+			const url = (await thumbnails.lookup({ type: "Avatar", id: userId, size: "720x720" }))?.imageUrl
 
-			if (url && !ctx.signal.aborted && !container.$find("canvas")) {
+			if (url && !ctx.signal.aborted && !find(container, "canvas")) {
 				const picture = html<HTMLImageElement>`<img class="btr-avatar-picture" src="${url}" alt="" />`
 				container.append(picture)
 				ctx.watch("canvas", () => picture.remove(), { root: container, once: true })
@@ -52,7 +52,7 @@ export const avatarMenuFeature = defineFeature({
 
 		let rightClickOnAvatar = false
 
-		ctx.on<PointerEvent>(
+		ctx.on(
 			document,
 			// Pointer, not mouse, as the viewer cancels the pointer event, which stops the mouse one.
 			"pointerdown",

@@ -5,6 +5,8 @@ import { shortCount, votePercent } from "@/feat/home/continueOrder"
 import type { HiddenGame } from "@/feat/hiddenGames/lists"
 import { BATCH, inBatches } from "@/rbx/requests"
 import { createPager } from "@/ui/legacyPager"
+import { on } from "@/core/events"
+import { req } from "@/core/query"
 
 const ICON_SIZE = "150x150" as const
 
@@ -69,7 +71,7 @@ const stats = (game: CardDetails) =>
 
 const withIcon = (card: HTMLElement, game: CardDetails) => {
 	if (game.icon) {
-		card.$req<HTMLImageElement>("img").src = game.icon
+		req<HTMLImageElement>(card, "img").src = game.icon
 	}
 
 	return card
@@ -91,7 +93,7 @@ const groupCard = (game: CardDetails) => {
 		</div>
 	</li>`
 
-	card.$req("a").append(stats(game))
+	req(card, "a").append(stats(game))
 	return withIcon(card, game)
 }
 
@@ -107,7 +109,7 @@ const profileCard = (game: CardDetails) => {
 		</div>
 	</li>`
 
-	card.$req(".game-card-container").append(stats(game))
+	req(card, ".game-card-container").append(stats(game))
 	return withIcon(card, game)
 }
 
@@ -159,20 +161,20 @@ const robloxPager = (pages: number, show: (page: number) => void) => {
 		</ul>
 	</div>`
 
-	const prev = pager.$req<HTMLButtonElement>(".pager-prev button")
-	const next = pager.$req<HTMLButtonElement>(".pager-next button")
+	const prev = req<HTMLButtonElement>(pager, ".pager-prev button")
+	const next = req<HTMLButtonElement>(pager, ".pager-next button")
 	let current = 1
 
 	const go = (page: number) => {
 		current = Math.min(Math.max(page, 1), pages)
-		pager.$req(".btr-hidden-games-page").textContent = `Page ${current}`
+		req(pager, ".btr-hidden-games-page").textContent = `Page ${current}`
 		prev.disabled = current <= 1
 		next.disabled = current >= pages
 		show(current)
 	}
 
-	prev.$on("click", () => go(current - 1))
-	next.$on("click", () => go(current + 1))
+	on(prev, "click", () => go(current - 1))
+	on(next, "click", () => go(current + 1))
 	go(1)
 
 	return pager
@@ -191,8 +193,8 @@ export const groupSection = (games: HiddenGame[]): HTMLElement => {
 		</div>
 	</div>`
 
-	const show = pageThrough(games, section.$req("ul.game-cards"), PAGE_SIZE, groupCard)
-	section.$req(".container-header").append(robloxPager(Math.ceil(games.length / PAGE_SIZE), show))
+	const show = pageThrough(games, req(section, "ul.game-cards"), PAGE_SIZE, groupCard)
+	req(section, ".container-header").append(robloxPager(Math.ceil(games.length / PAGE_SIZE), show))
 
 	return section
 }
@@ -209,7 +211,7 @@ const nativeProfileCard = (game: CardDetails) => {
 		</a>
 	</div>`
 
-	card.$req("a").append(stats(game))
+	req(card, "a").append(stats(game))
 	return withIcon(card, game)
 }
 
@@ -223,13 +225,13 @@ export const nativeProfileSection = (games: HiddenGame[]): HTMLElement => {
 
 	const show = pageThrough(
 		games,
-		section.$req(".btr-native-hidden-games-list"),
+		req(section, ".btr-native-hidden-games-list"),
 		PAGE_SIZE,
 		nativeProfileCard,
 	)
-	section
-		.$req(".btr-native-hidden-games-header")
-		.append(robloxPager(Math.ceil(games.length / PAGE_SIZE), show))
+	req(section, ".btr-native-hidden-games-header").append(
+		robloxPager(Math.ceil(games.length / PAGE_SIZE), show),
+	)
 
 	return section
 }
@@ -247,7 +249,7 @@ export const profileSection = (games: HiddenGame[]): HTMLElement => {
 		</div>
 	</div>`
 
-	const list = section.$req("ul")
+	const list = req(section, "ul")
 	const show = pageThrough(games, list, PROFILE_PAGE_SIZE, profileCard)
 	const pager = createPager(false, true)
 

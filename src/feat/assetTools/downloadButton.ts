@@ -2,13 +2,14 @@ import { startDownload } from "@/core/download"
 import { IS_DEV_MODE } from "@/core/env"
 import { html } from "@/core/html"
 import { injectScript } from "@/core/messaging"
-import { query } from "@/core/query"
+import { req, find } from "@/core/query"
 import { formatFileName } from "@/core/util"
 import { canDownloadAsset } from "@/feat/assetTools/canDownload"
 import { SETTINGS } from "@/feat/settings"
 import { AssetCache } from "@/rbx/AssetCache"
 import { AccessoryAssetTypeIds, getAssetFileType, InvalidDownloadableAssetTypeIds } from "@/rbx/assetTypes"
 import { AssetType } from "@/rbx/Constants"
+import { on } from "@/core/events"
 
 export const initDownloadButton = async (assetId: any, assetTypeId: any, isBundle?: any) => {
 	if (isBundle) {
@@ -33,16 +34,19 @@ export const initDownloadButton = async (assetId: any, assetTypeId: any, isBundl
 		</a>
 	</div>`
 
-	const downloadButton = btnCont.$req<HTMLAnchorElement>("a")
+	const downloadButton = req<HTMLAnchorElement>(btnCont, "a")
 
 	/** Tries the markup, then the metadata, which does not depend on the layout. */
 	const getItemName = () => {
-		const heading = query(
+		const heading = find(
+			document,
 			"#item-container .item-name-container h2, #item-details-container h1, .item-name-container h1",
 		)
 
 		return (
-			heading?.textContent?.trim() || query<HTMLMetaElement>('meta[property="og:title"]')?.content || ""
+			heading?.textContent?.trim() ||
+			find<HTMLMetaElement>(document, 'meta[property="og:title"]')?.content ||
+			""
 		)
 	}
 
@@ -143,33 +147,33 @@ export const initDownloadButton = async (assetId: any, assetTypeId: any, isBundl
 		</div>`
 
 		if (IS_DEV_MODE) {
-			popoverTemplate.$req("ul").append(
+			req(popoverTemplate, "ul").append(
 				html` <li>
 					<a class="btr-log-mesh">Print to console</a>
 				</li>`,
 			)
 
-			btnCont.$on("click", ".btr-log-mesh", () => {
+			on(btnCont, "click", ".btr-log-mesh", () => {
 				AssetCache.loadMesh(assetId, (mesh: any) => {
 					console.log(mesh)
 				})
 			})
 		}
 
-		downloadButton.$on("click", (event) => {
+		on(downloadButton, "click", (event) => {
 			event.preventDefault()
 			event.stopPropagation()
 			popoverTemplate.classList.toggle("visible")
 		})
 
-		document.$on("click", (_event) => {
+		on(document, "click", (_event) => {
 			if (popoverTemplate.classList.contains("visible")) {
 				popoverTemplate.classList.toggle("visible")
 			}
 		})
 
 		downloadButton.after(popoverTemplate)
-		btnCont.$on("click", ".btr-download", doNamedDownload)
+		on(btnCont, "click", ".btr-download", doNamedDownload)
 	} else if (assetTypeId === AssetType.Head || assetTypeId === AssetType.DynamicHead) {
 		downloadButton.dataset.toggle = "popover"
 		downloadButton.dataset.bind = "popover-btr-download"
@@ -188,7 +192,7 @@ export const initDownloadButton = async (assetId: any, assetTypeId: any, isBundl
 		</div>`
 
 		downloadButton.after(popoverTemplate)
-		btnCont.$on("click", ".btr-download", doNamedDownload)
+		on(btnCont, "click", ".btr-download", doNamedDownload)
 	} else if (AccessoryAssetTypeIds.includes(assetTypeId)) {
 		if (assetTypeId <= AssetType.WaistAccessory) {
 			downloadButton.dataset.toggle = "popover"
@@ -212,15 +216,15 @@ export const initDownloadButton = async (assetId: any, assetTypeId: any, isBundl
 			</div>`
 
 			downloadButton.after(popoverTemplate)
-			btnCont.$on("click", ".btr-download", doNamedDownload)
+			on(btnCont, "click", ".btr-download", doNamedDownload)
 		} else {
 			downloadButton.href = assetUrl
 			downloadButton.setAttribute("format", "avatar_meshpart_accessory")
-			downloadButton.$on("click", doNamedDownload)
+			on(downloadButton, "click", doNamedDownload)
 		}
 	} else {
 		downloadButton.href = assetUrl
-		downloadButton.$on("click", doNamedDownload)
+		on(downloadButton, "click", doNamedDownload)
 	}
 
 	if (downloadButton.dataset.toggle) {

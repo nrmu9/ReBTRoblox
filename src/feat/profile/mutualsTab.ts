@@ -8,6 +8,8 @@ import { getHeadshots, getMutualFriendIds } from "@/feat/profile/social"
 import { pager } from "@/ui/pager"
 import { presence, users as userCache } from "@/api/cache"
 import type { RobloxPresence, RobloxUser } from "@/rbx/requests"
+import { on } from "@/core/events"
+import { req } from "@/core/query"
 
 // Kept beside React's own tabs: a class on the app hides their panes while this is open.
 
@@ -53,14 +55,14 @@ const card = (user: RobloxUser, headshot: string | undefined, presence: RobloxPr
 	</li>`
 
 	if (headshot) {
-		item.$req(".avatar-card-image").append(html`<img src="${headshot}" alt="" />`)
+		req(item, ".avatar-card-image").append(html`<img src="${headshot}" alt="" />`)
 	}
 
 	if (STATUS_ICONS[type]) {
-		item.$req(".avatar-status").append(html`<span class="${STATUS_ICONS[type]}"></span>`)
+		req(item, ".avatar-status").append(html`<span class="${STATUS_ICONS[type]}"></span>`)
 	}
 
-	item.$req(".btr-mutual-presence").append(
+	req(item, ".btr-mutual-presence").append(
 		gameLink
 			? html`<a class="text-link" href="${gameLink}">${where}</a>`
 			: document.createTextNode(where),
@@ -82,7 +84,7 @@ const renderPane = async (pane: Element, me: number, userId: number) => {
 	pane.replaceChildren(section)
 
 	const ids = await getMutualFriendIds(me, userId)
-	const body = section.$req(".btr-mutuals-body")
+	const body = req(section, ".btr-mutuals-body")
 
 	if (!ids?.length) {
 		body.replaceChildren(
@@ -93,7 +95,7 @@ const renderPane = async (pane: Element, me: number, userId: number) => {
 		return
 	}
 
-	section.$req("h2").textContent = `Mutual Friends (${formatNumber(ids.length)})`
+	req(section, "h2").textContent = `Mutual Friends (${formatNumber(ids.length)})`
 
 	const [users, headshots, presences] = await Promise.all([
 		userCache.list(ids),
@@ -196,8 +198,8 @@ export const initMutualsTab = (me: number, userId: number, signal: AbortSignal):
 				</a>
 			</li>`
 
-			heading = tab.$req(".btr-mutuals-heading")
-			heading.$on("click", (ev: Event) => {
+			heading = req(tab, ".btr-mutuals-heading")
+			on(heading, "click", (ev: Event) => {
 				ev.preventDefault()
 				open()
 			})

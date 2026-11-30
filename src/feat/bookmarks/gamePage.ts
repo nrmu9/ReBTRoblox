@@ -3,6 +3,8 @@ import { watch } from "@/core/watch"
 import { html } from "@/core/html"
 import { isId } from "@/core/pageInput"
 import { flipBookmark, isBookmarked, onBookmarksChange } from "@/feat/bookmarks/store"
+import { on } from "@/core/events"
+import { req } from "@/core/query"
 
 // Sits with Favorite and Notify, built from the same markup so it takes their style.
 
@@ -34,7 +36,7 @@ export const addBookmarkButton = (signal: AbortSignal): void => {
 				</div>
 			</li>`
 
-			const toggle = item.$req<HTMLAnchorElement>(".btr-bookmark-toggle")
+			const toggle = req<HTMLAnchorElement>(item, ".btr-bookmark-toggle")
 			const name = (meta.dataset.placeName ?? "").trim()
 
 			const show = () => {
@@ -43,15 +45,15 @@ export const addBookmarkButton = (signal: AbortSignal): void => {
 				toggle.title = saved
 					? "Remove from your Bookmarks row on Home"
 					: "Add to your Bookmarks row on Home"
-				toggle.$req(".btr-bookmark-icon").classList.toggle("btr-icon-bookmark-filled", saved)
+				req(toggle, ".btr-bookmark-icon").classList.toggle("btr-icon-bookmark-filled", saved)
 			}
 
 			const flip = () => {
 				flipBookmark({ universeId, rootPlaceId, name })
 			}
 
-			toggle.$on("click", flip)
-			toggle.$on("keydown", (ev: KeyboardEvent) => {
+			on(toggle, "click", flip)
+			on(toggle, "keydown", (ev: KeyboardEvent) => {
 				if (ev.key === "Enter" || ev.key === " ") {
 					ev.preventDefault()
 					flip()

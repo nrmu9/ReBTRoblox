@@ -5,17 +5,12 @@ import type {
 	GamePassId,
 	CollectionItemType,
 	OutfitId,
-	PlaceId,
-	ThumbnailSize,
 	UniverseId,
 	UrlParams,
 	UserId,
 	VoiceSettingsResponse,
 } from "@/rbx/types"
-import { api, isApiError, orNull, succeeded } from "@/api"
-import { games, places, presence, thumbnails, users, type ThumbType } from "@/api/cache"
-import type { ThumbnailFormat, ThumbnailSize as ApiThumbnailSize } from "@/api/endpoints/thumbnails"
-import type { BatchThumbnailRequest } from "@/api/endpoints/thumbnails"
+import { api, isApiError, orNull } from "@/api"
 import { CSRF } from "@/api/csrf"
 import { robloxFetch, type Method } from "@/api/request"
 import { backgroundScript, contentScript } from "@/core/messaging"
@@ -182,8 +177,7 @@ interface XsrfInit extends RequestInit {
 	xsrf?: boolean
 }
 
-/** @deprecated use a typed endpoint from `api` in "@/api" */
-export const xsrfFetch = (url: string, { xsrf, method, headers, body, credentials, cache }: XsrfInit = {}) =>
+const xsrfFetch = (url: string, { xsrf, method, headers, body, credentials, cache }: XsrfInit = {}) =>
 	robloxFetch({
 		url,
 		method: method as Method | undefined,
@@ -194,24 +188,6 @@ export const xsrfFetch = (url: string, { xsrf, method, headers, body, credential
 		cache,
 		csrf: xsrf === true,
 	})
-
-const asList = <T>(ids: T | T[]): T[] => (Array.isArray(ids) ? ids : [ids])
-
-// The old answers' shapes, over the shared caches; loosely typed, as the old ones were.
-const legacyPlaces = (placeIds: PlaceId | PlaceId[]): Promise<any> => places.list(asList(placeIds))
-const legacyGames = (universeIds: UniverseId | UniverseId[]) =>
-	games.list(asList(universeIds)).then((data) => ({ data }))
-// Roblox's own pages send "webp"; the cache keys on one spelling.
-const formatOf = (format: string | undefined): ThumbnailFormat =>
-	format?.toLowerCase() === "webp" ? "Webp" : format?.toLowerCase() === "jpeg" ? "Jpeg" : "Png"
-
-const legacyThumbs = (type: ThumbType) => {
-	const ask = (ids: number | (number | string)[], size: ThumbnailSize = "150x150") =>
-		thumbnails
-			.lookupMany(type, asList(ids).map(Number), size as ApiThumbnailSize)
-			.then((data) => ({ data }))
-	return Object.assign(ask, { batch: ask })
-}
 
 const batchable = (limit: number, callback: any) => {
 	const batches: any[] = []
@@ -338,13 +314,6 @@ export const RobloxApi = {
 			xsrfFetch(`https://avatar.roblox.com/v2/avatar/avatar`, {
 				credentials: "include",
 			}).then((res) => res.json()),
-
-		/** @deprecated use api.avatar.setBodyColors */
-		setBodyColors: (bodyColor3s: Record<string, string>) =>
-			orNull(api.avatar.setBodyColors({ bodyColor3s })),
-
-		/** @deprecated use api.avatar.render */
-		renderAvatar: (request: unknown) => api.avatar.render({ request }),
 	},
 	badges: {
 		getBadges: (userId: UserId, sortOrder?: string, limit?: number, cursor?: string) =>
@@ -427,12 +396,6 @@ export const RobloxApi = {
 				credentials: "include",
 			}).then((res) => res.json()),
 		),
-
-		/** @deprecated use api.friends.unfriend */
-		unfriend: (userId: UserId): Promise<boolean> => succeeded(api.friends.unfriend({ userId })),
-
-		/** @deprecated use api.friends.unfollow */
-		unfollow: (userId: UserId): Promise<boolean> => succeeded(api.friends.unfollow({ userId })),
 	},
 	gamepasses: {
 		getGamepassProductInfo: cacheResult(
@@ -445,12 +408,6 @@ export const RobloxApi = {
 		),
 	},
 	games: {
-		/** @deprecated use places from "@/api/cache" */
-		getPlaceDetails: Object.assign(legacyPlaces, { batch: legacyPlaces }),
-
-		/** @deprecated use games from "@/api/cache" */
-		getGameDetails: Object.assign(legacyGames, { batch: legacyGames }),
-
 		getFavorites: (userId: UserId, limit = 10, cursor = "") =>
 			xsrfFetch(
 				`https://games.roblox.com/v2/users/${userId}/favorite/games?limit=${limit}&cursor=${cursor}`,
@@ -471,9 +428,6 @@ export const RobloxApi = {
 			}).then((res) => res.json()),
 
 		/** For yourself, this is leaving the community. */
-		/** @deprecated use api.groups.leave */
-		leave: (groupId: number, userId: UserId): Promise<boolean> =>
-			succeeded(api.groups.leave({ groupId, userId })),
 	},
 	inventory: {
 		canViewInventory: (userId: UserId): Promise<boolean | null> =>
@@ -513,11 +467,6 @@ export const RobloxApi = {
 						: null,
 			),
 	},
-	presence: {
-		/** @deprecated use presence from "@/api/cache" */
-		getPresence: (userIds: UserId[]) =>
-			presence.list(userIds).then((userPresences) => ({ userPresences })),
-	},
 	privatemessages: {
 		getMessages: (pageNumber = 1, pageSize = 20, messageTab = "Inbox") =>
 			xsrfFetch(
@@ -533,14 +482,8 @@ export const RobloxApi = {
 				credentials: "include",
 				cache: "no-store",
 			}).then((res) => res.json()),
-
-		/** @deprecated use api.account.markMessagesRead */
-		markAsRead: (messageIds: number[]) => api.account.markMessagesRead({ messageIds }),
 	},
 	thumbnails: {
-		/** @deprecated use thumbnails from "@/api/cache" */
-		getAvatarThumbnails: legacyThumbs("Avatar"),
-
 		getGameThumbnails: batchable(
 			100,
 			(gameIds: UniverseId[], size = "768x432", countPerUniverse = 1, defaults = true) =>
@@ -551,50 +494,8 @@ export const RobloxApi = {
 					},
 				).then((res) => res.json()),
 		),
-
-		/** @deprecated use thumbnails from "@/api/cache" */
-		getGroupIcons: legacyThumbs("GroupIcon"),
-
-		/** @deprecated use thumbnails from "@/api/cache" */
-		getBadgeIcons: legacyThumbs("BadgeIcon"),
-
-		/** @deprecated use thumbnails from "@/api/cache" */
-		getPlaceIcons: legacyThumbs("PlaceIcon"),
-
-		/** @deprecated use thumbnails from "@/api/cache" */
-		batch: async (requests: BatchThumbnailRequest[]) => {
-			const data = await Promise.all(
-				requests.map(async (request) => {
-					const thumb = await thumbnails.lookup({
-						type: request.type,
-						id: request.targetId,
-						size: request.size,
-						format: formatOf(request.format),
-						circular: request.isCircular === true,
-					})
-					return thumb && { ...thumb, requestId: request.requestId }
-				}),
-			)
-			return { data: data.filter((thumb) => thumb !== null) }
-		},
 	},
-	users: {
-		/** @deprecated use users from "@/api/cache" */
-		getUserDetails: (userIds: UserId[]) => users.list(userIds).then((data) => ({ data })),
-
-		/** @deprecated use api.users.byUsernames */
-		getUsersByUsernames: (usernames: string[], excludeBannedUsers = true) =>
-			api.users.byUsernames({ usernames, excludeBannedUsers }).then((data) => ({ data })),
-	},
-	userProfiles: {
-		/** @deprecated use api.profiles.details */
-		getProfiles: (userIds: UserId[], fields: string[]): Promise<any> =>
-			api.profiles.details({ userIds, fields }),
-
-		/** @deprecated use api.profiles.components */
-		getComponents: (userId: UserId, components: string[]): Promise<any> =>
-			orNull(api.profiles.components({ userId, components })),
-	},
+	userProfiles: {},
 	voice: {
 		getSettings: (): Promise<VoiceSettingsResponse> =>
 			xsrfFetch(`https://voice.roblox.com/v1/settings`, {

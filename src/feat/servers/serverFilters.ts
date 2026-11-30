@@ -3,6 +3,8 @@ import { isId } from "@/core/pageInput"
 import { routePlaceId } from "@/feat/game/dom"
 import { observe, watch } from "@/core/watch"
 import { html } from "@/core/html"
+import { on } from "@/core/events"
+import { req } from "@/core/query"
 import type { ServerJoinInfo } from "@/core/messages"
 import { getCachedServerDetails, regionLabel } from "@/feat/serverDetails"
 import { getPlaceVersions } from "@/feat/game/placeVersion"
@@ -63,9 +65,9 @@ const addFilters = (placeId: number, options: HTMLElement, wanted: FilterOptions
 	const region = wanted.region ? selectGroup("btr-region-filter", "Region") : null
 	const uptime = wanted.uptime ? selectGroup("btr-uptime-filter", "Uptime") : null
 	const version = wanted.version ? selectGroup("btr-version-filter", "Version") : null
-	const regionSelect = region?.$req<HTMLSelectElement>("select")
-	const uptimeSelect = uptime?.$req<HTMLSelectElement>("select")
-	const versionSelect = version?.$req<HTMLSelectElement>("select")
+	const regionSelect = region && req(region, "select")
+	const uptimeSelect = uptime && req(uptime, "select")
+	const versionSelect = version && req(version, "select")
 
 	if (uptimeSelect) {
 		setOptions(uptimeSelect, UPTIME_CHOICES)
@@ -170,19 +172,23 @@ const addFilters = (placeId: number, options: HTMLElement, wanted: FilterOptions
 	}
 
 	for (const select of [regionSelect, uptimeSelect, versionSelect]) {
-		select?.$on("change", apply)
+		if (select) {
+			on(select, "change", apply)
+		}
 	}
 
 	// The newest version servers run may not be on this page; Roblox knows the place's.
-	versionSelect?.$on("change", async () => {
-		if (versionSelect.value !== "latest" || askedLatest) {
-			return
-		}
+	if (versionSelect) {
+		on(versionSelect, "change", async () => {
+			if (versionSelect.value !== "latest" || askedLatest) {
+				return
+			}
 
-		askedLatest = true
-		latest = (await getPlaceVersions([placeId])).get(placeId) ?? 0
-		apply()
-	})
+			askedLatest = true
+			latest = (await getPlaceVersions([placeId])).get(placeId) ?? 0
+			apply()
+		})
+	}
 
 	const ours = (node: Node) =>
 		node === empty || (node instanceof Element && !!node.closest(".btr-server-filter"))

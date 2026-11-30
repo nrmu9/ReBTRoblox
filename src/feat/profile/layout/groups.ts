@@ -7,6 +7,8 @@ import { createPager } from "@/ui/legacyPager"
 import { loggedInUserPromise } from "@/core/user"
 import { BATCH, chunks } from "@/rbx/requests"
 import { RobloxApi } from "@/rbx/RobloxApi"
+import { thumbnails } from "@/api/cache"
+import { req } from "@/core/query"
 
 const PAGE_SIZE = 8
 const OWN_COMMUNITIES_KEPT = 10 * 60e3
@@ -49,7 +51,7 @@ const communityCard = ({ group, role }: any, mutual: boolean) => {
 
 	if (mutual) {
 		card.classList.add("btr-mutual-group")
-		card.$req(".card-thumb-container").append(html`<span class="btr-mutual-badge">Mutual</span>`)
+		req(card, ".card-thumb-container").append(html`<span class="btr-mutual-badge">Mutual</span>`)
 	}
 
 	return card
@@ -57,8 +59,8 @@ const communityCard = ({ group, role }: any, mutual: boolean) => {
 
 /** Their communities, primary and shared ones first, with the community tools on top. */
 export const initGroups = ({ ctx, root, userId }: Layout): void => {
-	const groups = root.$req(".btr-profile-groups")
-	const list = groups.$req(".btr-card-list")
+	const groups = req(root, ".btr-profile-groups")
+	const list = req(groups, ".btr-card-list")
 	list.setAttribute("ng-non-bindable", "")
 
 	const pager = createPager(false, true)
@@ -115,7 +117,7 @@ export const initGroups = ({ ctx, root, userId }: Layout): void => {
 
 			const mutual = sorted.filter((entry: any) => mine.has(entry.group.id)).length
 			if (mutual) {
-				groups.$req("h2").append(html`<span class="btr-mutual-count">· ${mutual} mutual</span>`)
+				req(groups, "h2").append(html`<span class="btr-mutual-count">· ${mutual} mutual</span>`)
 			}
 
 			for (const [index, entry] of (sorted as any[]).entries()) {
@@ -123,7 +125,7 @@ export const initGroups = ({ ctx, root, userId }: Layout): void => {
 				const card = communityCard(entry, mine.has(group.id))
 
 				card.style.display = index < PAGE_SIZE ? "" : "none"
-				thumbs[group.id] = card.$req<HTMLImageElement>(".card-thumb")
+				thumbs[group.id] = req<HTMLImageElement>(card, ".card-thumb")
 
 				list.append(card)
 				communityCards.push({
@@ -137,7 +139,7 @@ export const initGroups = ({ ctx, root, userId }: Layout): void => {
 
 			if (ctx.settings.isOn("profile.communityTools") && communityCards.length > 1) {
 				addCommunityControls(
-					groups.$req(".container-header"),
+					req(groups, ".container-header"),
 					() => communityCards,
 					(visible) => {
 						pager.setMaxPage(Math.max(1, Math.floor((visible.length - 1) / PAGE_SIZE) + 1))
@@ -149,9 +151,9 @@ export const initGroups = ({ ctx, root, userId }: Layout): void => {
 			list.style.minHeight = `${list.scrollHeight + 1}px`
 
 			for (const batch of chunks(Object.keys(thumbs), BATCH.thumbnails)) {
-				const thumbData = await RobloxApi.thumbnails.getGroupIcons(batch)
+				const found = await thumbnails.lookupMany("GroupIcon", batch.map(Number), "150x150")
 
-				for (const thumbInfo of thumbData.data) {
+				for (const thumbInfo of found) {
 					if (thumbInfo.imageUrl) {
 						thumbs[thumbInfo.targetId].src = thumbInfo.imageUrl
 					} else {

@@ -7,6 +7,8 @@ import { html } from "@/core/html"
 import { api, succeeded } from "@/api"
 import { waitForRobloxResponse } from "@/feat/robloxResponses"
 import { leave } from "@/core/leave"
+import { req, find } from "@/core/query"
+import { on } from "@/core/events"
 
 const ICON_BUTTON =
 	"relative clip group/interactable focus-visible:outline-focus cursor-pointer flex items-center justify-center padding-none stroke-none select-none size-800 radius-circle bg-none"
@@ -29,7 +31,7 @@ interface Removal {
 
 /** Keeps clicks inside `element` from reaching the card, which can be a link. */
 const contain = (element: HTMLElement) =>
-	element.$on("click", (event: MouseEvent) => {
+	on(element, "click", (event: MouseEvent) => {
 		event.preventDefault()
 		event.stopPropagation()
 	})
@@ -93,18 +95,18 @@ const addButton = (host: HTMLElement, removal: Removal) => {
 
 		contain(confirm)
 
-		confirm.$req(".btr-quick-question").textContent = `${removal.verb} ${removal.name()}?`
+		req(confirm, ".btr-quick-question").textContent = `${removal.verb} ${removal.name()}?`
 		confirm.setAttribute("aria-label", `${removal.verb} ${removal.name()}?`)
 
-		const yes = confirm.$req<HTMLButtonElement>(".btr-quick-yes")
-		const no = confirm.$req<HTMLButtonElement>(".btr-quick-no")
+		const yes = req<HTMLButtonElement>(confirm, ".btr-quick-yes")
+		const no = req<HTMLButtonElement>(confirm, ".btr-quick-no")
 
-		no.$on("click", () => {
+		on(no, "click", () => {
 			dismiss()
 			button.focus()
 		})
 
-		yes.$on("click", async () => {
+		on(yes, "click", async () => {
 			yes.disabled = no.disabled = true
 			yes.textContent = "..."
 
@@ -116,7 +118,7 @@ const addButton = (host: HTMLElement, removal: Removal) => {
 				host.classList.add("btr-quick-removed")
 				host.append(html`<span class="btr-quick-done">${removal.done}</span>`)
 			} else {
-				confirm.$req(".btr-quick-question").textContent = `Couldn't ${removal.verb.toLowerCase()}`
+				req(confirm, ".btr-quick-question").textContent = `Couldn't ${removal.verb.toLowerCase()}`
 				yes.textContent = "Retry"
 				yes.disabled = no.disabled = false
 			}
@@ -126,7 +128,7 @@ const addButton = (host: HTMLElement, removal: Removal) => {
 		yes.focus()
 	}
 
-	button.$on("click", (ev: MouseEvent) => {
+	on(button, "click", (ev: MouseEvent) => {
 		ev.preventDefault()
 		ev.stopPropagation()
 
@@ -146,9 +148,9 @@ const addButton = (host: HTMLElement, removal: Removal) => {
 
 		contain(menu)
 
-		const item = menu.$req<HTMLButtonElement>("[role=menuitem]")
-		item.$req(".foundation-web-menu-item-title").textContent = removal.item
-		item.$on("click", ask)
+		const item = req<HTMLButtonElement>(menu, "[role=menuitem]")
+		req(item, ".foundation-web-menu-item-title").textContent = removal.item
+		on(item, "click", ask)
 
 		show(menu)
 		button.setAttribute("aria-expanded", "true")
@@ -176,18 +178,18 @@ export const addFriendListButtons = (ownUserId: number, signal: AbortSignal): vo
 
 	const addTo = (card: HTMLElement) => {
 		const userId = Number(card.id)
-		const box = card.$find<HTMLElement>(".avatar-card-container")
+		const box = find<HTMLElement>(card, ".avatar-card-container")
 		const current = tab()
 
 		if (!current || !Number.isSafeInteger(userId) || userId <= 0 || !box) {
 			return
 		}
 
-		if (box.$find(":scope > .btr-quick-remove")) {
+		if (find(box, ":scope > .btr-quick-remove")) {
 			return
 		}
 
-		const name = () => card.$find(".avatar-name")?.textContent?.trim() || "them"
+		const name = () => find(card, ".avatar-name")?.textContent?.trim() || "them"
 
 		addButton(
 			box,
@@ -263,7 +265,7 @@ export const addLeaveButtons = (userId: number): void => {
 	watch<HTMLAnchorElement>("a.groups-list-item", async (item) => {
 		const groupId = Number(item.getAttribute("href")?.match(/\/communities\/(\d+)/)?.[1])
 
-		if (!Number.isSafeInteger(groupId) || item.$find(":scope > .btr-quick-remove")) {
+		if (!Number.isSafeInteger(groupId) || find(item, ":scope > .btr-quick-remove")) {
 			return
 		}
 
@@ -273,7 +275,7 @@ export const addLeaveButtons = (userId: number): void => {
 		if (
 			rank === undefined ||
 			rank >= 255 ||
-			item.$find("[data-testid='groups-list-item-owned-marker']")
+			find(item, "[data-testid='groups-list-item-owned-marker']")
 		) {
 			return
 		}
@@ -282,7 +284,7 @@ export const addLeaveButtons = (userId: number): void => {
 			item: "Leave community",
 			verb: "Leave",
 			done: "Left",
-			name: () => item.$find(".text-title-medium")?.textContent?.trim() || "this community",
+			name: () => find(item, ".text-title-medium")?.textContent?.trim() || "this community",
 			run: () => succeeded(api.groups.leave({ groupId, userId })),
 		})
 	})

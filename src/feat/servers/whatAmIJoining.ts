@@ -9,6 +9,8 @@ import { formatUptime, parseLaunch, SERVER_BLOCK_TEXT, serverBlock, type Launch 
 import { SETTINGS } from "@/feat/settings"
 import { button } from "@/ui/button"
 import { dialogFrame } from "@/ui/dialog"
+import { on } from "@/core/events"
+import { req } from "@/core/query"
 
 // Roblox launches the client via a hidden iframe#gamelaunch whose src names the join.
 
@@ -54,7 +56,7 @@ const row = (label: string, value: string | Node, className = "") => {
 		<dt class="text-body-small content-muted">${label}</dt>
 		<dd class="text-body-small content-default"></dd>
 	</div>`
-	item.$req("dd").append(value)
+	req(item, "dd").append(value)
 	return item
 }
 
@@ -141,15 +143,15 @@ const buildPanel = () =>
 	</section>`
 
 const render = (panel: HTMLElement, state: Joining) => {
-	const icon = panel.$req<HTMLImageElement>(".btr-joining-icon")
+	const icon = req<HTMLImageElement>(panel, ".btr-joining-icon")
 	icon.hidden = !state.icon
 	if (state.icon && icon.src !== state.icon) {
 		icon.src = state.icon
 	}
 
-	panel.$req(".btr-joining-game").textContent = state.gameName ?? "Roblox experience"
-	panel.$req(".btr-joining-status").textContent = state.clientStarted ? "Roblox has started" : state.status
-	panel.$req(".btr-joining-rows").replaceChildren(...rowsOf(state))
+	req(panel, ".btr-joining-game").textContent = state.gameName ?? "Roblox experience"
+	req(panel, ".btr-joining-status").textContent = state.clientStarted ? "Roblox has started" : state.status
+	req(panel, ".btr-joining-rows").replaceChildren(...rowsOf(state))
 }
 
 const gameOf = async (placeId: number) => {
@@ -295,7 +297,7 @@ const openOwnDialog = (panel: HTMLElement, close: () => void, signal: AbortSigna
 		onClose: close,
 	})
 
-	done.$on("click", () => void shown.close())
+	on(done, "click", () => void shown.close())
 }
 
 /** Closed by you, the panel goes with it; closed by Roblox, it moves to our dialog. */

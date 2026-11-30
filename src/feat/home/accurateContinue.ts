@@ -15,6 +15,7 @@ import {
 	votePercent,
 	type RecentGame,
 } from "@/feat/home/continueOrder"
+import { req } from "@/core/query"
 
 // Cards are ordered with CSS, so Roblox's own drawing of the row is never disturbed.
 
@@ -53,7 +54,7 @@ const loadIcon = async (card: HTMLElement, universeId: number) => {
 	const url = thumb?.imageUrl
 
 	if (url?.startsWith("https://")) {
-		card.$req<HTMLImageElement>("img").src = url
+		req<HTMLImageElement>(card, "img").src = url
 	}
 }
 

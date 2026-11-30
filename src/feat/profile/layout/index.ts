@@ -9,6 +9,7 @@ import { layoutTemplate } from "@/feat/profile/layout/template"
 import type { Layout } from "@/feat/profile/layout/types"
 import { requestProfileData } from "@/feat/profile/profileData"
 import { RobloxApi } from "@/rbx/RobloxApi"
+import { find } from "@/core/query"
 
 const PUBLIC_GAMES = 50
 
@@ -68,7 +69,7 @@ export const profileLayoutFeature = defineFeature({
 		const layout: Layout = { ctx, userId, profileId, root, platform, classic }
 
 		if (!classic) {
-			root.$find(".placeholder-avatar")?.remove()
+			find(root, ".placeholder-avatar")?.remove()
 		}
 
 		requestProfileData(profileId)

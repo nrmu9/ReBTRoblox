@@ -6,13 +6,15 @@ import { HOME_ROWS_KEY, HOME_SECTIONS_KEY, sectionLabel } from "@/feat/home/rowK
 import { btrLocalStorage } from "@/core/storage"
 import { applyRowOrder, parseRowOrder } from "@/feat/homeOrder"
 import { eyeButton, gripIcon, sortable } from "@/feat/settingsPanel/navigation"
+import { on } from "@/core/events"
+import { req, find } from "@/core/query"
 
 /** Placeholders, replaced by addHomeSections and addHomeRows. */
 export const homeSectionsRow = () => html`<div class="btr-settings-home-sections"></div>`
 export const homeRowsRow = () => html`<div class="btr-settings-home-rows"></div>`
 
 export const addHomeRows = (modal: SettingsModalState) => {
-	const placeholder = modal.settingsDiv.$req(".btr-settings-home-rows")
+	const placeholder = req(modal.settingsDiv, ".btr-settings-home-rows")
 	const card = html`<div class="btr-setting-card btr-home-rows">
 		<div class="btr-setting-row">
 			<div class="btr-setting-text">
@@ -23,8 +25,8 @@ export const addHomeRows = (modal: SettingsModalState) => {
 	</div>`
 	placeholder.replaceWith(card)
 
-	const head = card.$req(".btr-setting-row")
-	const list = card.$req(".btr-nav-list")
+	const head = req(card, ".btr-setting-row")
+	const list = req(card, ".btr-nav-list")
 	const known = btrLocalStorage.getItem<Record<string, any>>(HOME_ROWS_KEY) ?? {}
 
 	const getHidden = (): string[] => {
@@ -56,19 +58,19 @@ export const addHomeRows = (modal: SettingsModalState) => {
 		const rows = applyRowOrder(Object.entries(known), ([id]) => id, order)
 		const hidden = getHidden()
 
-		head.$req(".btr-setting-desc").textContent = rows.length
+		req(head, ".btr-setting-desc").textContent = rows.length
 			? "Drag rows to reorder Home. Click the eye to show or hide a row."
 			: "Open Home once and its rows show up here"
 		// Search matches the rows by name through this line.
 		head.dataset.search = `home row hide order move ${rows.map(([, row]) => row.title).join(" ")}`
 
-		head.$find(".btr-nav-reset")?.remove()
+		find(head, ".btr-nav-reset")?.remove()
 
 		if (order.length) {
 			const reset = html<HTMLButtonElement>`<button type="button" class="btr-nav-reset">
 				Reset order
 			</button>`
-			reset.$on("click", () => SETTINGS.set("home.rowOrder", ""))
+			on(reset, "click", () => SETTINGS.set("home.rowOrder", ""))
 			head.append(reset)
 		}
 
@@ -86,10 +88,10 @@ export const addHomeRows = (modal: SettingsModalState) => {
 				item.classList.toggle("btr-nav-item-off", !shown)
 
 				if (row.subtitle) {
-					item.$req(".btr-nav-text").append(html`<span class="btr-nav-note">${row.subtitle}</span>`)
+					req(item, ".btr-nav-text").append(html`<span class="btr-nav-note">${row.subtitle}</span>`)
 				}
 
-				const grip = item.$req<HTMLButtonElement>(".btr-nav-grip")
+				const grip = req<HTMLButtonElement>(item, ".btr-nav-grip")
 				grip.append(gripIcon())
 				grip.setAttribute("aria-label", `Move ${row.title}: drag, or use the up and down arrow keys`)
 				grip.title = "Drag to move"
@@ -100,7 +102,8 @@ export const addHomeRows = (modal: SettingsModalState) => {
 		)
 
 		if (focusKey) {
-			list.$find<HTMLElement>(
+			find<HTMLElement>(
+				list,
 				`.btr-nav-item[data-key="${CSS.escape(focusKey)}"] .btr-nav-grip`,
 			)?.focus()
 			focusKey = null
@@ -119,7 +122,7 @@ export const addHomeRows = (modal: SettingsModalState) => {
 }
 
 export const addHomeSections = (modal: SettingsModalState, { nextId }: Rows) => {
-	const placeholder = modal.settingsDiv.$req(".btr-settings-home-sections")
+	const placeholder = req(modal.settingsDiv, ".btr-settings-home-sections")
 	const card = html`<div class="btr-setting-card"></div>`
 	placeholder.replaceWith(card)
 
@@ -159,7 +162,7 @@ export const addHomeSections = (modal: SettingsModalState, { nextId }: Rows) => 
 		elem.append(wrap)
 		card.append(elem)
 
-		input.$on("change", () => {
+		on(input, "change", () => {
 			const hidden = new Set(getHidden())
 
 			if (input.checked) {

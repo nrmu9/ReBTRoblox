@@ -12,6 +12,9 @@ import { createSettler, rampValue } from "@/feat/liveSample"
 import { getCachedServerLocation, getServerDetails, regionLabel } from "@/feat/serverDetails"
 import { formatNumber } from "@/core/util"
 import { loggedInUserPromise } from "@/core/user"
+import { on } from "@/core/events"
+import { req } from "@/core/query"
+import { dateFormat } from "@/core/date"
 
 /** The latest numbers, which the exact counts read too so neither undoes the other. */
 export const liveCounts: { visits: number | null } = { visits: null }
@@ -223,7 +226,7 @@ const sessionsIn = async (placeId: number) => {
 	return sessions
 }
 
-const when = (at: number) => new Date(at).$format(`MMM D, ${clockFormat()}`)
+const when = (at: number) => dateFormat(new Date(at), `MMM D, ${clockFormat()}`)
 
 const addPlaytime = async (placeId: number, signal: AbortSignal) => {
 	const sessions = await sessionsIn(placeId)
@@ -277,7 +280,7 @@ const addRecentServers = async (placeId: number, signal: AbortSignal) => {
 		<ul class="card-list rbx-public-game-server-item-container"></ul>
 	</div>`
 
-	const list = section.$req("ul")
+	const list = req(section, "ul")
 
 	for (const [jobId, server] of recent) {
 		const card = html`<li class="rbx-public-game-server-item col-md-3 col-sm-4 col-xs-6">
@@ -299,8 +302,8 @@ const addRecentServers = async (placeId: number, signal: AbortSignal) => {
 			</div>
 		</li>`
 
-		const status = card.$req(".rbx-game-status")
-		const join = card.$req<HTMLButtonElement>("button")
+		const status = req(card, ".rbx-game-status")
+		const join = req<HTMLButtonElement>(card, "button")
 		const lines = [`Joined ${when(server.from)}`, `Played ${formatDuration(server.time)}`]
 
 		const show = (state: string) => {
@@ -322,7 +325,7 @@ const addRecentServers = async (placeId: number, signal: AbortSignal) => {
 			}
 		})
 
-		join.$on("click", (ev: MouseEvent) => {
+		on(join, "click", (ev: MouseEvent) => {
 			ev.preventDefault()
 			injectScript.call("gamedetailsJoinServer", placeId, jobId)
 		})

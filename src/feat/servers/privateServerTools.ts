@@ -8,6 +8,8 @@ import { iconButton } from "@/ui/button"
 import { confirm } from "@/ui/dialog"
 import { closeMenu, menu, menuItem } from "@/ui/menu"
 import { toast as showToast } from "@/ui/toast"
+import { on } from "@/core/events"
+import { req } from "@/core/query"
 
 const OWN_ROW = "[data-btr-private-server-owner='true']"
 const FEEDBACK_TIME = 2000
@@ -17,7 +19,7 @@ const confirmNewLink = (): Promise<boolean> =>
 	confirm({ title: "Make a new link?", text: "The old one stops working.", confirm: "Make new link" })
 
 const flash = (item: HTMLButtonElement, text: string) => {
-	const title = item.$req(".foundation-web-menu-item-title")
+	const title = req(item, ".foundation-web-menu-item-title")
 	const before = title.dataset.label ?? title.textContent ?? ""
 	title.dataset.label = before
 	title.textContent = text
@@ -67,7 +69,7 @@ const buildItems = (serverId: number) => {
 
 	void getVipServer(serverId).then(render)
 
-	copy.$on("click", async () => {
+	on(copy, "click", async () => {
 		const server = await getVipServer(serverId)
 
 		try {
@@ -78,7 +80,7 @@ const buildItems = (serverId: number) => {
 		}
 	})
 
-	regenerate.$on("click", async () => {
+	on(regenerate, "click", async () => {
 		closeMenu()
 
 		if (!(await confirmNewLink())) {
@@ -89,7 +91,7 @@ const buildItems = (serverId: number) => {
 		toast(result.ok ? "Made a new link. The old one no longer works." : result.error, !result.ok)
 	})
 
-	friends.$on("click", async () => {
+	on(friends, "click", async () => {
 		const allowed = friends.getAttribute("aria-checked") !== "true"
 		showError("")
 		friends.disabled = true
@@ -122,7 +124,7 @@ const moreButton = (row: HTMLElement) => {
 	button.setAttribute("aria-haspopup", "menu")
 	button.setAttribute("aria-expanded", "false")
 
-	button.$on("click", (ev: MouseEvent) => {
+	on(button, "click", (ev: MouseEvent) => {
 		ev.preventDefault()
 		ev.stopPropagation()
 

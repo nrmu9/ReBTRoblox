@@ -4,6 +4,8 @@ import { SETTINGS } from "@/feat/settings"
 import { robloxExperiments } from "@/feat/robloxExperiments"
 import { discoverExperimentHints, getExperimentPage } from "@/feat/experimentHints"
 import type { SettingsModalState } from "@/feat/settingsPanel/state"
+import { on } from "@/core/events"
+import { find, req } from "@/core/query"
 
 export const experimentRows = () => [
 	html`<div class="btr-exp-toolbar">
@@ -25,9 +27,9 @@ export const experimentRows = () => [
 ]
 
 export const setupExperimentToolbar = (modal: SettingsModalState) => {
-	const filter = modal.settingsDiv.$req(".btr-exp-filter input") as HTMLInputElement
+	const filter = req(modal.settingsDiv, ".btr-exp-filter input") as HTMLInputElement
 
-	filter.$on("input", () => {
+	on(filter, "input", () => {
 		const words = filter.value.toLowerCase().split(/\s+/).filter(Boolean)
 
 		for (const group of Object.values(modal.experiments) as any[]) {
@@ -44,13 +46,13 @@ export const setupExperimentToolbar = (modal: SettingsModalState) => {
 		}
 	})
 
-	modal.settingsDiv.$req("#btr-exp-reset").$on("click", () => modal.resetExperiments())
+	on(req(modal.settingsDiv, "#btr-exp-reset"), "click", () => modal.resetExperiments())
 
-	const editedOnly = modal.settingsDiv.$req("#btr-exp-edited") as HTMLButtonElement
-	editedOnly.$on("click", () => {
-		const on = editedOnly.getAttribute("aria-pressed") !== "true"
-		editedOnly.setAttribute("aria-pressed", String(on))
-		modal.settingsDiv.$req("#btr-settings-experiments").classList.toggle("btr-exp-edited-only", on)
+	const editedOnly = req(modal.settingsDiv, "#btr-exp-edited") as HTMLButtonElement
+	on(editedOnly, "click", () => {
+		const active = editedOnly.getAttribute("aria-pressed") !== "true"
+		editedOnly.setAttribute("aria-pressed", String(active))
+		req(modal.settingsDiv, "#btr-settings-experiments").classList.toggle("btr-exp-edited-only", active)
 	})
 }
 
@@ -73,7 +75,7 @@ export const loadExperimentHints = (modal: SettingsModalState) => {
 	}
 
 	modal.loadingHints = true
-	const note: HTMLElement = modal.settingsDiv.$req(".btr-exp-note")
+	const note: HTMLElement = req(modal.settingsDiv, ".btr-exp-note")
 	note.textContent = "Reading Roblox's scripts for the values each parameter accepts..."
 
 	const keys = Object.values(modal.experiments).flatMap((group: any) => Object.keys(group.entries))
@@ -107,7 +109,7 @@ export const loadExperimentHints = (modal: SettingsModalState) => {
 }
 
 export const robloxExperimentsChanged = (modal: SettingsModalState) => {
-	const root: HTMLElement | null = modal.settingsDiv?.$find("#btr-settings-experiments")
+	const root = modal.settingsDiv ? find(modal.settingsDiv, "#btr-settings-experiments") : null
 
 	if (!root) {
 		return
@@ -155,19 +157,19 @@ export const robloxExperimentsChanged = (modal: SettingsModalState) => {
 			<div class="btr-exp-rows"></div>
 		</details>`
 
-		details.$req(".btr-exp-title").textContent = experiment
+		req(details, ".btr-exp-title").textContent = experiment
 
 		// Experiments only show up on the page that asked for them.
 		const page = getExperimentPage(experiment)
 		if (page) {
-			details.$req(".btr-exp-count").before(html`<span class="btr-exp-page">${page}</span>`)
+			req(details, ".btr-exp-count").before(html`<span class="btr-exp-page">${page}</span>`)
 		}
 		details.title = experiment
 
 		const group = {
 			name: experiment,
 			details,
-			rows: details.$req(".btr-exp-rows"),
+			rows: req(details, ".btr-exp-rows"),
 			entries: {} as Record<string, any>,
 
 			sort() {
@@ -180,7 +182,7 @@ export const robloxExperimentsChanged = (modal: SettingsModalState) => {
 				const edited = entries.filter((entry: any) => entry.edited).length
 				const used = entries.filter((entry: any) => !entry.unused).length
 
-				details.$req(".btr-exp-count").textContent = edited ? `${edited} edited` : ""
+				req(details, ".btr-exp-count").textContent = edited ? `${edited} edited` : ""
 				details.classList.toggle("btr-exp-unused", !!modal.experimentHints && used === 0)
 
 				const groups = Object.values(modal.experiments).toSorted(
@@ -205,8 +207,8 @@ export const robloxExperimentsChanged = (modal: SettingsModalState) => {
 			<span class="btr-exp-control"></span>
 		</div>`
 
-		row.$req(".btr-exp-name").textContent = key
-		row.$req(".btr-exp-name").title = key
+		req(row, ".btr-exp-name").textContent = key
+		req(row, ".btr-exp-name").title = key
 
 		const entry = {
 			key,
@@ -230,7 +232,7 @@ export const robloxExperimentsChanged = (modal: SettingsModalState) => {
 					hint?.flag || typeof current === "boolean" ? ["true", "false"] : (hint?.values ?? []),
 				)
 
-				const slot = row.$req(".btr-exp-control")
+				const slot = req(row, ".btr-exp-control")
 
 				if (choices.size) {
 					if (currentJson) {
@@ -254,7 +256,7 @@ export const robloxExperimentsChanged = (modal: SettingsModalState) => {
 					}
 
 					select.value = saved
-					select.$on("change", () => {
+					on(select, "change", () => {
 						save(experiment, key, select.value)
 						entry.render()
 						group.sort()
@@ -296,8 +298,8 @@ export const robloxExperimentsChanged = (modal: SettingsModalState) => {
 						}
 					}
 
-					input.$on("keydown", (ev: KeyboardEvent) => ev.key === "Enter" && input.blur())
-					input.$on("blur", commit)
+					on(input, "keydown", (ev: KeyboardEvent) => ev.key === "Enter" && input.blur())
+					on(input, "blur", commit)
 					slot.replaceChildren(input)
 				}
 			},

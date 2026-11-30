@@ -8,13 +8,6 @@ export type { RobloxPresence } from "@/api/endpoints/presence"
 
 // None of these throw: a failed request answers null or nothing.
 
-/** @deprecated use a typed endpoint from `api` in "@/api"; this POST isn't registered, so the write guard blocks it */
-export const postJson = <T = any>(url: string, body: unknown): Promise<T | null> =>
-	robloxRequest({ url, method: "POST", json: body, csrf: false }).then(
-		(json) => json as T,
-		() => null,
-	)
-
 export const cursorParam = (cursor: string): string => (cursor ? `&cursor=${encodeURIComponent(cursor)}` : "")
 
 /** Null if any page failed: a list missing a page would read as its items removed. */

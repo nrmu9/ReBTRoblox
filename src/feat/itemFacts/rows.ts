@@ -1,6 +1,8 @@
 import { html } from "@/core/html"
 import { watch } from "@/core/watch"
 import { clockFormat } from "@/feat/clock"
+import { req, find } from "@/core/query"
+import { dateFormat } from "@/core/date"
 
 const ORDER = ["bundle", "price", "owned", "equipped", "friends"] as const
 
@@ -9,7 +11,7 @@ export type FactKey = (typeof ORDER)[number]
 export type ShowFact = (key: FactKey, label: string, value: Node | string) => void
 
 export const formatFactDate = (time: number): string =>
-	new Date(time).$format(`MMM DD, YYYY ${clockFormat(true)}`)
+	dateFormat(new Date(time), `MMM DD, YYYY ${clockFormat(true)}`)
 
 const factRow = (key: FactKey, label: string, value: Node | string) => {
 	const row = html`<div class="clearfix item-info-row-container btr-item-fact" data-btr-fact="${key}">
@@ -17,7 +19,7 @@ const factRow = (key: FactKey, label: string, value: Node | string) => {
 		<span class="font-body text btr-item-fact-value"></span>
 	</div>`
 
-	row.$req(".btr-item-fact-value").append(value)
+	req(row, ".btr-item-fact-value").append(value)
 	return row
 }
 
@@ -25,8 +27,8 @@ const factRow = (key: FactKey, label: string, value: Node | string) => {
 const place = (details: Element, key: FactKey, row: HTMLElement) => {
 	const later = ORDER.slice(ORDER.indexOf(key) + 1)
 	const next =
-		later.map((other) => details.$find(`>.btr-item-fact[data-btr-fact="${other}"]`)).find(Boolean) ??
-		details.$find(">.toggle-target")
+		later.map((other) => find(details, `>.btr-item-fact[data-btr-fact="${other}"]`)).find(Boolean) ??
+		find(details, ">.toggle-target")
 
 	if (next) {
 		next.before(row)

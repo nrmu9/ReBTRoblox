@@ -2,6 +2,7 @@ import { html } from "@/core/html"
 import { leave } from "@/core/leave"
 import { button, roundButton } from "@/ui/button"
 import type { BtrClass } from "@/ui/types"
+import { on } from "@/core/events"
 
 /** The one corner every notice stacks in, newest at the bottom. */
 export const toastArea = (): HTMLElement => {
@@ -117,8 +118,8 @@ export const toast = (options: ToastOptions): Toast => {
 	}
 
 	// Hovering keeps it, so a slow reader can still press Undo.
-	element.$on("mouseenter", () => clearTimeout(timer))
-	element.$on("mouseleave", restart)
+	on(element, "mouseenter", () => clearTimeout(timer))
+	on(element, "mouseleave", restart)
 
 	update(options.text ?? "", options.action)
 	toastArea().append(element)

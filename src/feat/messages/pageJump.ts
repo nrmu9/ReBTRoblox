@@ -1,5 +1,6 @@
 import { defineFeature } from "@/core/features/define"
 import { html } from "@/core/html"
+import { find } from "@/core/query"
 
 const INPUT = ".btr-page-jump"
 const LAST_PAGE_ICON = ".private-message-page .icon-filled-chevron-large-right-to-line"
@@ -21,7 +22,7 @@ const currentTab = () => location.hash.match(/^#!\/([a-z]+)/i)?.[1] ?? "inbox"
 
 // React drives paging off the hash, so setting it is enough to jump.
 const addPageJump = (pager: HTMLElement) => {
-	if (pager.$find(INPUT)) {
+	if (find(pager, INPUT)) {
 		return
 	}
 

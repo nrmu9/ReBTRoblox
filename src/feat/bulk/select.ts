@@ -1,17 +1,15 @@
 import { html } from "@/core/html"
-import { chip as uiChip, setChipPressed as uiSetChipPressed } from "@/ui/chip"
+import { chip as uiChip } from "@/ui/chip"
 import { STATE_LAYER } from "@/ui/stateLayer"
+import { req } from "@/core/query"
 
 /** Roblox's filter chip, as on the friends page; pressed shows it the way Roblox shows its picked one. */
 export const chip = (label: string): HTMLButtonElement =>
 	uiChip({ label, pressed: false, className: "btr-bulk-chip" })
 
-/** @deprecated use setChipPressed from @/ui/chip */
-export const setChipPressed = uiSetChipPressed
-
 /** For a chip or the alert button. */
 export const setLabel = (button: HTMLElement, label: string): void => {
-	button.$req(".text-no-wrap").textContent = label
+	req(button, ".text-no-wrap").textContent = label
 }
 
 /** Roblox's alert button, for the action itself. */

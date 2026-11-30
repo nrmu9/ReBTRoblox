@@ -6,6 +6,8 @@ import { initContentButton } from "@/feat/assetTools/contentButton"
 import { initDownloadButton } from "@/feat/assetTools/downloadButton"
 import { initExplorer } from "@/feat/assetTools/explorer"
 import { RobloxApi } from "@/rbx/RobloxApi"
+import { find } from "@/core/query"
+import { on } from "@/core/events"
 
 // The store is a single page app, so its asset page is opened and closed as the address changes.
 
@@ -18,7 +20,11 @@ type ButtonPromise = Promise<HTMLElement | undefined>
 
 /** Roblox's material ripple, which its own buttons have and ours would lack. */
 const addRipple = (elem: HTMLElement | null, atPointer = false) => {
-	elem?.$on("mousedown", (event: MouseEvent) => {
+	if (!elem) {
+		return
+	}
+
+	on(elem, "mousedown", (event: MouseEvent) => {
 		const ripple = html`<div class="btr-replica-ripple"></div>`
 		elem.append(ripple)
 		setTimeout(() => ripple.remove(), RIPPLE_TIME)
@@ -66,7 +72,7 @@ class AssetDetailsPage {
 		}
 
 		this.buttons[name] = elem
-		addRipple(elem.$find(">a"))
+		addRipple(find(elem, ">a"))
 
 		this.updateButtons()
 	}

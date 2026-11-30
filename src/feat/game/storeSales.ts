@@ -17,6 +17,8 @@ import {
 	type SaleFilter,
 	type StorePass,
 } from "@/feat/game/sales"
+import { req } from "@/core/query"
+import { on } from "@/core/events"
 
 const PASS_LIST = "#rbx-game-passes #rbx-passes-container"
 const PASS_FILTERS: SaleFilter[] = ["forSale", "offSale", "all", "discounted"]
@@ -131,7 +133,7 @@ const addPassFilter = (list: HTMLElement, passes: StorePass[], signal: AbortSign
 		}
 	}
 
-	select.$on("change", apply)
+	on(select, "change", apply)
 
 	void loadIcons(
 		"asset",
@@ -139,7 +141,7 @@ const addPassFilter = (list: HTMLElement, passes: StorePass[], signal: AbortSign
 		(iconId, url) => {
 			offSale.forEach((pass, index) => {
 				if (pass.iconId === iconId) {
-					cards[index]!.$req<HTMLImageElement>("img").src = url
+					req<HTMLImageElement>(cards[index]!, "img").src = url
 				}
 			})
 		},

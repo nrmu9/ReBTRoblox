@@ -5,6 +5,7 @@ import { friendsViewer } from "@/feat/profile/viewer"
 import { clockFormat } from "@/feat/clock"
 import { findRequest, listenForRequests } from "@/feat/profile/friendRequests"
 import { requestOriginText, sentText, type FriendRequest } from "@/feat/profile/friendRequestFacts"
+import { dateFormat } from "@/core/date"
 
 const LABELS = ".btr-request-info"
 
@@ -38,7 +39,9 @@ export const labelRequestCard = (card: Element, request: FriendRequest, now = Da
 		(part) => part !== null,
 	)
 	const title = [
-		request.sentAt === null ? null : new Date(request.sentAt).$format(`MMM D, YYYY, ${clockFormat()}`),
+		request.sentAt === null
+			? null
+			: dateFormat(new Date(request.sentAt), `MMM D, YYYY, ${clockFormat()}`),
 		origin,
 	]
 		.filter((part) => part !== null)

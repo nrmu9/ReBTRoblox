@@ -4,6 +4,7 @@ import { getThumb } from "@/feat/quickSearch/sources"
 import { roundButton } from "@/ui/button"
 import { dialog } from "@/ui/dialog"
 import { formatUrlName } from "@/core/util"
+import { req } from "@/core/query"
 
 export interface OutfitDialog {
 	body: HTMLElement
@@ -68,7 +69,7 @@ export const outfitCard = (outfit: Outfit): HTMLElement => {
 		</button>
 	</li>`
 
-	fillThumb(card.$req("img"), getThumb("Outfit", outfit.id))
+	fillThumb(req(card, "img"), getThumb("Outfit", outfit.id))
 	return card
 }
 
@@ -84,6 +85,6 @@ export const itemCard = (item: OutfitItem): HTMLElement => {
 		</a>
 	</li>`
 
-	fillThumb(card.$req("img"), getThumb("Asset", item.id))
+	fillThumb(req(card, "img"), getThumb("Asset", item.id))
 	return card
 }

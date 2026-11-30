@@ -1,6 +1,8 @@
 import { html } from "@/core/html"
 import type { PresenceSegment } from "@/feat/activity/presence"
 import { forceCheck, type ForceTarget } from "@/feat/activity/data"
+import { on } from "@/core/events"
+import { dateFormat } from "@/core/date"
 
 // Pages check only every quarter hour or so, so sightings this close are one stretch.
 export const JOIN_GAP = 30 * 60e3
@@ -72,7 +74,7 @@ export const checkedAgo = (at: number) => {
 		return hours === 1 ? "an hour ago" : `${hours} hours ago`
 	}
 
-	return `on ${new Date(at).$format("MMM D")}`
+	return `on ${dateFormat(new Date(at), "MMM D")}`
 }
 
 export const checkedLine = (parts: Array<[string, number | undefined]>): string | null => {
@@ -115,7 +117,8 @@ export const dayLabel = (day: number) => {
 		return "Yesterday"
 	}
 
-	return new Date(day).$format(
+	return dateFormat(
+		new Date(day),
 		new Date(day).getFullYear() === new Date().getFullYear() ? "DDD, MMM D" : "DDD, MMM D, YYYY",
 	)
 }
@@ -126,7 +129,7 @@ export const shownDays = new WeakMap<HTMLElement, number>()
 
 export const showMore = (label: string, onClick: () => void) => {
 	const button = html`<button type="button" class="btr-activity-more">${label}</button>`
-	button.$on("click", onClick)
+	on(button, "click", onClick)
 	return button
 }
 
@@ -146,7 +149,7 @@ export const checkNowButton = (target: ForceTarget, onDone?: () => void): HTMLBu
 		}, 4000)
 	}
 
-	button.$on("click", async () => {
+	on(button, "click", async () => {
 		button.disabled = true
 		button.textContent = "Checking…"
 

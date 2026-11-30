@@ -7,18 +7,13 @@ import { btrLocalStorage } from "@/core/storage"
 import { getJson } from "@/core/util"
 import { openBulkDialog, type BulkItem } from "@/feat/bulk/dialog"
 import { sendWrite } from "@/feat/bulk/run"
-import {
-	alertButton,
-	checkMark,
-	chip,
-	countText,
-	setChecked,
-	setChipPressed,
-	setLabel,
-} from "@/feat/bulk/select"
+import { alertButton, checkMark, chip, countText, setChecked, setLabel } from "@/feat/bulk/select"
+import { setChipPressed } from "@/ui/chip"
 import { GROUPS_SEARCH, groupsListBar } from "@/feat/groups/listBar"
 import { waitForRobloxResponse } from "@/feat/robloxResponses"
 import { readMemberships, type Membership } from "@/feat/social/parse"
+import { on } from "@/core/events"
+import { req } from "@/core/query"
 
 const LEAVE_GAP = 800
 const OWNER_RANK = 255
@@ -57,7 +52,7 @@ export const initBulkLeave = (me: number): void => {
 
 	const all = chip("All")
 	const none = chip("None")
-	bar.$req(".btr-bulk-picks").append(all, none)
+	req(bar, ".btr-bulk-picks").append(all, none)
 
 	const items = () => [...document.querySelectorAll<HTMLAnchorElement>(ITEMS)]
 	const canLeave = (id: number) => {
@@ -66,7 +61,7 @@ export const initBulkLeave = (me: number): void => {
 	}
 
 	const refresh = () => {
-		bar.$req(".btr-bulk-count").textContent = `${selected.size.toLocaleString()} selected`
+		req(bar, ".btr-bulk-count").textContent = `${selected.size.toLocaleString()} selected`
 		setLabel(leave, selected.size ? `Leave ${selected.size.toLocaleString()}` : "Leave")
 		leave.disabled = !selected.size
 
@@ -98,33 +93,33 @@ export const initBulkLeave = (me: number): void => {
 		})
 	}
 
-	const setSelecting = (on: boolean) => {
-		selecting = on
-		setChipPressed(toggle, on)
-		setLabel(toggle, on ? "Done" : "Select")
-		bar.hidden = !on
-		document.querySelector("[group-react-groups-list]")?.classList.toggle("btr-bulk-selecting", on)
+	const setSelecting = (active: boolean) => {
+		selecting = active
+		setChipPressed(toggle, active)
+		setLabel(toggle, active ? "Done" : "Select")
+		bar.hidden = !active
+		document.querySelector("[group-react-groups-list]")?.classList.toggle("btr-bulk-selecting", active)
 
-		if (!on) {
+		if (!active) {
 			selected.clear()
 		}
 
 		refresh()
 	}
 
-	toggle.$on("click", () => setSelecting(!selecting))
+	on(toggle, "click", () => setSelecting(!selecting))
 
-	all.$on("click", () => {
+	on(all, "click", () => {
 		items().forEach(pick)
 		refresh()
 	})
 
-	none.$on("click", () => {
+	on(none, "click", () => {
 		selected.clear()
 		refresh()
 	})
 
-	leave.$on("click", () => {
+	on(leave, "click", () => {
 		const chosen = [...selected.values()]
 		const primary = chosen.find((group) => group.primary)
 
@@ -159,7 +154,7 @@ export const initBulkLeave = (me: number): void => {
 
 	watch(GROUPS_SEARCH, (search) => {
 		const groupsBar = groupsListBar(search)
-		groupsBar.$req(".btr-groups-bar-end").append(toggle)
+		req(groupsBar, ".btr-groups-bar-end").append(toggle)
 		groupsBar.after(bar)
 	})
 

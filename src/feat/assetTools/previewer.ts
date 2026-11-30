@@ -1,5 +1,5 @@
 import { deferredPromise } from "@/core/deferred"
-import { query } from "@/core/query"
+import { find } from "@/core/query"
 import { loggedInUserPromise } from "@/core/user"
 import { delay, onceFn, ready } from "@/core/util"
 import { loadOptionalFeature, type Feature } from "@/feat/loadFeature"
@@ -9,6 +9,7 @@ import { AnimationPreviewAssetTypeIds, WearableAssetTypeIds } from "@/rbx/assetT
 import { AssetType } from "@/rbx/Constants"
 import type { ItemPreviewer } from "@/rbx/Preview"
 import { RobloxApi } from "@/rbx/RobloxApi"
+import { on } from "@/core/events"
 
 /** Roblox refuses every asset to anyone signed out, so for them it never loads. */
 export const loadPreviewer = async (): Promise<Feature<"previewer">> => {
@@ -206,7 +207,7 @@ export const initPreview = async (assetId: number, assetTypeId: number | null, i
 
 	if (document.visibilityState === "hidden") {
 		await new Promise<void>((resolve) =>
-			document.$on("visibilitychange", () => resolve(), { once: true }),
+			on(document, "visibilitychange", () => resolve(), { once: true }),
 		)
 	}
 
@@ -279,7 +280,7 @@ export const initPreview = async (assetId: number, assetTypeId: number | null, i
 			addAsset(
 				assetId,
 				assetTypeId,
-				query<HTMLElement>("#item-container")?.dataset.itemName || "Asset",
+				find<HTMLElement>(document, "#item-container")?.dataset.itemName || "Asset",
 				undefined,
 			),
 		)

@@ -18,14 +18,14 @@ type TagOf<S extends string> = Lowercase<Cut<Cut<Cut<Cut<Trim<LastCompound<Trim<
 
 type TagMap = HTMLElementTagNameMap & Omit<SVGElementTagNameMap, keyof HTMLElementTagNameMap>
 
-/** What querySelector would type the element as: "img.x" is an HTMLImageElement, ".x" an Element. */
-export type ElementOf<S extends string> = string extends S
-	? Element
+/** What querySelector would type the element as: "img.x" is an HTMLImageElement, ".x" an Element (or Loose). */
+export type ElementOf<S extends string, Loose extends Element = Element> = string extends S
+	? Loose
 	: S extends `${string},${string}`
-		? Element
+		? Loose
 		: TagOf<S> extends keyof TagMap
 			? TagMap[TagOf<S>]
-			: Element
+			: Loose
 
 /** A leading > means "direct child of the root", which only a sweep of the root can see. */
 export const isScoped = (selector: string): boolean => selector.includes(":scope")

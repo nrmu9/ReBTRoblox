@@ -4,6 +4,9 @@ import type { PresenceSegment } from "@/feat/activity/presence"
 import { DAY, segmentEnd, formatDuration, startOfDay, nextDay, nextHour } from "@/feat/activity/shared"
 import { thumbnails } from "@/feat/activity/logs"
 import { barChart, weekHeatmap, type ChartBar } from "@/feat/activity/chart"
+import { on } from "@/core/events"
+import { dateFormat } from "@/core/date"
+import { req, findAll } from "@/core/query"
 
 interface GameTime {
 	name: string
@@ -177,20 +180,18 @@ const statsSection = (segments: PresenceSegment[], online: boolean, since: numbe
 		html`<div class="btr-stats-sessions"></div>`,
 	)
 
-	section
-		.$req(".btr-stats-cards")
-		.append(
-			statCard("Online", formatDuration(stats.onlineTime)),
-			statCard("In experiences", formatDuration(stats.gameTime)),
-			statCard("Days active", String(stats.days)),
-			statCard(
-				"Longest session",
-				formatDuration(longest.to - longest.from),
-				new Date(longest.from).$format("MMM D"),
-			),
-		)
+	req(section, ".btr-stats-cards").append(
+		statCard("Online", formatDuration(stats.onlineTime)),
+		statCard("In experiences", formatDuration(stats.gameTime)),
+		statCard("Days active", String(stats.days)),
+		statCard(
+			"Longest session",
+			formatDuration(longest.to - longest.from),
+			dateFormat(new Date(longest.from), "MMM D"),
+		),
+	)
 
-	section.$req(".btr-track-charts").append(
+	req(section, ".btr-track-charts").append(
 		barChart("Time online per day", hoursPerDay(segments, online, since), {
 			format: (hours) => formatDuration(hours * HOUR),
 			axis: hoursLabel,
@@ -202,14 +203,14 @@ const statsSection = (segments: PresenceSegment[], online: boolean, since: numbe
 		}),
 	)
 
-	const gameList = section.$req(".btr-stats-games")
+	const gameList = req(section, ".btr-stats-games")
 	gameList.append(...gameRows(stats.games, 10))
 
 	if (!stats.games.length) {
 		gameList.append(html`<p class="btr-stats-none">No time in experiences.</p>`)
 	}
 
-	const sessionList = section.$req(".btr-stats-sessions")
+	const sessionList = req(section, ".btr-stats-sessions")
 
 	for (const session of stats.sessions.slice(0, 5)) {
 		const main = [...session.games].toSorted((a, b) => b[1] - a[1])[0]?.[0]
@@ -219,7 +220,7 @@ const statsSection = (segments: PresenceSegment[], online: boolean, since: numbe
 				<span class="btr-stats-session-length">${formatDuration(session.to - session.from)}</span>
 				<span class="btr-stats-session-what">${main ? `Mostly ${main}` : "On the website"}</span>
 				<span class="btr-stats-session-when"
-					>${new Date(session.from).$format(`MMM D, ${clockFormat()}`)}</span
+					>${dateFormat(new Date(session.from), `MMM D, ${clockFormat()}`)}</span
 				>
 			</div>`,
 		)
@@ -246,16 +247,16 @@ export const gameRows = (games: ReturnType<typeof statsSince>["games"], limit: n
 			</div>
 		</div>`
 
-		row.$req(".btr-stats-game-name").append(
+		req(row, ".btr-stats-game-name").append(
 			game.placeId ? html`<a href="/games/${game.placeId}">${game.name}</a>` : game.name,
 		)
-		row.$req<HTMLElement>(".btr-stats-bar > span").style.width = `${(game.time / top) * 100}%`
+		req<HTMLElement>(row, ".btr-stats-bar > span").style.width = `${(game.time / top) * 100}%`
 		return row
 	})
 }
 
 export const fillGameIcons = async (root: HTMLElement): Promise<void> => {
-	const icons = [...root.$findAll<HTMLElement>(".btr-stats-game-icon")]
+	const icons = [...findAll<HTMLElement>(root, ".btr-stats-game-icon")]
 	const urlOf = await thumbnails("place", icons.map((icon) => Number(icon.dataset.place)).filter(Boolean))
 
 	for (const icon of icons) {
@@ -292,7 +293,7 @@ export const renderStats = (
 			section.hidden = period !== state.period
 		}
 
-		for (const chip of toolbar.$findAll<HTMLElement>("[data-period]")) {
+		for (const chip of findAll<HTMLElement>(toolbar, "[data-period]")) {
 			chip.setAttribute("aria-pressed", String(chip.dataset.period === state.period))
 		}
 	}
@@ -302,7 +303,7 @@ export const renderStats = (
 			${label}
 		</button>`
 
-		chip.$on("click", () => {
+		on(chip, "click", () => {
 			state.period = period
 			show()
 		})

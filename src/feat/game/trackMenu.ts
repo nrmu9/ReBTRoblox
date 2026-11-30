@@ -4,6 +4,7 @@ import { injectScript } from "@/core/messaging"
 import { openTracked } from "@/feat/activity/open"
 import { keepTrackLabel } from "@/feat/activity/trackMenu"
 import { GAME, gameUniverseId } from "@/feat/game/dom"
+import { req } from "@/core/query"
 
 const ITEM_LINK = ".btr-track-menu-item a"
 
@@ -48,16 +49,16 @@ export const gameTrackMenuFeature = defineFeature({
 		}
 
 		const item = html`<li class="btr-track-menu-item"><a href="#"></a></li>`
-		keepTrackLabel(item.$req("a"), "game", universeId)
+		keepTrackLabel(req(item, "a"), "game", universeId)
 
 		ctx.watch<HTMLElement>(
 			GAME.callsToAction,
-			(actions) => contextMenu(actions).$req(".rbx-popover-content .dropdown-menu").append(item),
+			(actions) => req(contextMenu(actions), ".rbx-popover-content .dropdown-menu").append(item),
 			{ once: true },
 		)
 
 		// The open menu is a copy of its list, so the click is caught here.
-		ctx.on<MouseEvent>(document, "click", (ev) => {
+		ctx.on(document, "click", (ev) => {
 			if (!(ev.target instanceof Element) || !ev.target.closest(ITEM_LINK)) {
 				return
 			}

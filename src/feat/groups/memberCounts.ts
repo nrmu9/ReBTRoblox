@@ -5,6 +5,7 @@ import { loggedInUserPromise } from "@/core/user"
 import { formatNumber, getJson } from "@/core/util"
 import { observe, watch } from "@/core/watch"
 import { waitForRobloxResponse } from "@/feat/robloxResponses"
+import { find } from "@/core/query"
 
 // A count Roblox shortened, "13.5M+ Members"; the words after stay as Roblox wrote them.
 const ROUNDED_COUNT = /^([\d.,]+[KMB]?\+?)(\s.*)$/i
@@ -82,7 +83,8 @@ const showExactMemberCounts = (groupId: number, signal: AbortSignal) => {
 		".groups-list-item",
 		(item) => {
 			const id = item.getAttribute("href")?.match(/\/communities\/(\d+)/)?.[1]
-			const label = item.$find<HTMLElement>(
+			const label = find<HTMLElement>(
+				item,
 				".text-body-medium .text-body-medium, span.text-body-medium",
 			)
 

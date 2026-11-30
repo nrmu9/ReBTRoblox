@@ -4,8 +4,11 @@ import { watch } from "@/core/watch"
 import { html } from "@/core/html"
 import { isId, isRecord } from "@/core/pageInput"
 import { formatNumber, formatUrlName, getJson } from "@/core/util"
-import { chip, setChipPressed } from "@/feat/bulk/select"
+import { chip } from "@/feat/bulk/select"
+import { setChipPressed } from "@/ui/chip"
 import { GROUPS_SEARCH, groupsListBar } from "@/feat/groups/listBar"
+import { on } from "@/core/events"
+import { req } from "@/core/query"
 
 // Kept for the tab's life, so going back to Pending doesn't start over.
 const TAB_KEY = "btr-communities-tab"
@@ -76,7 +79,7 @@ const item = (group: Pending) => {
 		</div>
 	</a>`
 
-	element.$req(".btr-pending-members").textContent =
+	req(element, ".btr-pending-members").textContent =
 		group.members === null ? "Request sent" : `${memberText(group.members)} · Request sent`
 
 	return element
@@ -136,7 +139,7 @@ const showList = async (list: HTMLElement) => {
 export const initPendingTab = (): void => {
 	watch(GROUPS_SEARCH, (search) => {
 		const groupsList = search.parentElement as HTMLElement
-		const start = groupsListBar(search).$req(".btr-groups-bar-start")
+		const start = req(groupsListBar(search), ".btr-groups-bar-start")
 
 		if (start.querySelector(".btr-pending-toggle")) {
 			return
@@ -170,8 +173,8 @@ export const initPendingTab = (): void => {
 			}
 		}
 
-		joined.$on("click", () => show("joined"))
-		requested.$on("click", () => show("pending"))
+		on(joined, "click", () => show("joined"))
+		on(requested, "click", () => show("pending"))
 
 		let saved = "joined"
 		try {

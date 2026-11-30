@@ -10,6 +10,8 @@ import { isItemListed } from "@/feat/hiddenPages/listed"
 import { type Creator, type HiddenItemInfo, assetTypeName, elsewhereUrl } from "@/feat/hiddenPages/parse"
 import { type ItemRef, itemPath } from "@/feat/hiddenPages/paths"
 import { hideErrorPage, showErrorPage, showLoading } from "@/feat/hiddenPages/errorPage"
+import { dateFormat } from "@/core/date"
+import { req } from "@/core/query"
 
 const creatorLink = (creator: Creator) => {
 	const link = html`<a
@@ -37,11 +39,11 @@ const field = (label: string, value: string | Node) => {
 		<span class="field-content"></span>
 	</div>`
 
-	row.$req(".field-content").append(value)
+	req(row, ".field-content").append(value)
 	return row
 }
 
-const formatDate = (time: number) => new Date(time).$format(`MMM DD, YYYY ${clockFormat(true)}`)
+const formatDate = (time: number) => dateFormat(new Date(time), `MMM DD, YYYY ${clockFormat(true)}`)
 
 const priceInfo = (info: HiddenItemInfo, owned: boolean) =>
 	info.forSale && info.price !== null
@@ -102,16 +104,16 @@ const buildPage = (
 
 	page.dataset.itemId = String(item.id)
 
-	const byline = page.$req(".btr-hidden-byline")
+	const byline = req(page, ".btr-hidden-byline")
 
 	if (info.creator?.name) {
-		byline.$req(".text-label").append(creatorLink(info.creator))
+		req(byline, ".text-label").append(creatorLink(info.creator))
 	} else {
 		byline.remove()
 	}
 
 	if (owned) {
-		page.$req(".item-name-container").append(
+		req(page, ".item-name-container").append(
 			html`<div class="text-label-medium content-default btr-hidden-owned">
 				<span class="icon icon-regular-circle-check"></span> You own this item
 			</div>`,
@@ -121,13 +123,13 @@ const buildPage = (
 	const image = thumbnail?.url ?? info.thumbnail
 
 	if (image) {
-		page.$req(".thumbnail-span").append(html`<img src="${image}" alt="${name}" />`)
+		req(page, ".thumbnail-span").append(html`<img src="${image}" alt="${name}" />`)
 	}
 
-	page.$req(".price-info").append(priceInfo(info, owned))
-	page.$req(".price-container").after(statusBox(moderated))
+	req(page, ".price-info").append(priceInfo(info, owned))
+	req(page, ".price-container").after(statusBox(moderated))
 
-	const details = page.$req("#item-details")
+	const details = req(page, "#item-details")
 	const type = item.type === "Bundle" ? "Bundle" : assetTypeName(info.assetTypeId)
 
 	if (type) {
@@ -149,9 +151,9 @@ const buildPage = (
 	if (info.description) {
 		const description = field("Description", "")
 		description.classList.add("toggle-target")
-		description
-			.$req(".field-content")
-			.replaceWith(html`<p class="field-content description-content">${info.description}</p>`)
+		req(description, ".field-content").replaceWith(
+			html`<p class="field-content description-content">${info.description}</p>`,
+		)
 		details.append(description)
 	}
 

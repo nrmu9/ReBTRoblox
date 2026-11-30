@@ -3,6 +3,7 @@ import { formatNumber } from "@/core/util"
 import { RobuxToCash } from "@/feat/robuxToCash"
 import { previousPrice } from "@/feat/itemFacts/parse"
 import type { ShowFact } from "@/feat/itemFacts/rows"
+import { dateFormat } from "@/core/date"
 
 export const showPreviousPrice = (details: Record<string, unknown> | null, show: ShowFact) => {
 	const previous = previousPrice(details)
@@ -23,7 +24,7 @@ export const showPreviousPrice = (details: Record<string, unknown> | null, show:
 	if (previous.endedAt) {
 		value.append(
 			html`<span class="content-muted">
-				· until ${new Date(previous.endedAt).$format("MMM DD, YYYY")}</span
+				· until ${dateFormat(new Date(previous.endedAt), "MMM DD, YYYY")}</span
 			>`,
 		)
 	}

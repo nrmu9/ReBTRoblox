@@ -3,6 +3,7 @@ import type { InjectedFunctions } from "@/entries/inject/functions"
 import { eagerHookSettings, type EagerHookName } from "@/entries/inject/eagerHooks"
 import type { SettingPath, SettingValue } from "@/feat/settings"
 import type { ElementOf, WaitOptions, WatchOptions } from "@/core/watch"
+import type { EventFor, EventName } from "@/core/events"
 
 /** Site-wide scopes: a feature listing one runs once per document on that host. */
 export const SITES = ["www", "create"] as const
@@ -46,11 +47,11 @@ export interface FeatureContext {
 	/** A MutationObserver, disconnected with the signal. */
 	observe(target: Node, options: MutationObserverInit, fn: (records: MutationRecord[]) => void): void
 	/** addEventListener, removed with the signal. */
-	on<E extends Event = Event>(
-		target: EventTarget,
-		type: string,
-		fn: (event: E) => void,
-		options?: AddEventListenerOptions,
+	on<T extends EventTarget, K extends EventName<T>>(
+		target: T,
+		type: K,
+		fn: (event: EventFor<T, K>) => void,
+		options?: Omit<AddEventListenerOptions, "signal">,
 	): void
 	/** SETTINGS.onChange, removed with the signal. */
 	onSettingChange<P extends SettingPath>(path: P, fn: (value: SettingValue<P>) => void): void

@@ -7,7 +7,10 @@ import type { Layout } from "@/feat/profile/layout/types"
 import { createPager } from "@/ui/legacyPager"
 import { loggedInUserPromise } from "@/core/user"
 import { RobloxApi } from "@/rbx/RobloxApi"
+import { games as gameCache, places, thumbnails } from "@/api/cache"
 import { STATE_LAYER } from "@/ui/stateLayer"
+import { on } from "@/core/events"
+import { req, find } from "@/core/query"
 
 const PAGE_SIZE = 5
 const OPEN_SECONDS = 0.25
@@ -107,7 +110,7 @@ const ownerMenuItems = (universeId: number, placeId: number) => {
 }
 
 const transition = (item: any, open: boolean, instant = false) => {
-	const content = item.$req(".btr-game-content")
+	const content = req<HTMLElement & { _timeout?: ReturnType<typeof setTimeout> }>(item, ".btr-game-content")
 	const height = content.scrollHeight
 
 	if (content._timeout) {
@@ -137,7 +140,7 @@ const addShowMore = (desc: HTMLElement) => {
 	const descToggle = html`<span class="btr-toggle-description">Show More</span>`
 	desc.after(descToggle)
 
-	descToggle.$on("click", () => {
+	on(descToggle, "click", () => {
 		const parent = desc.parentElement
 		if (!parent) {
 			return
@@ -154,35 +157,31 @@ const addShowMore = (desc: HTMLElement) => {
 const fillItem = async (item: HTMLElement, userId: number, universeId: number, gameDetails: any) => {
 	const placeId = gameDetails.rootPlaceId
 
-	item.$req<HTMLAnchorElement>(".btr-game-thumb-container").href =
+	req<HTMLAnchorElement>(item, ".btr-game-thumb-container").href =
 		`https://www.roblox.com/games/${placeId}/${formatUrlName(gameDetails.name)}`
-	item.$req(".btr-game-title").textContent = gameDetails.name
-	item.$req(".btr-game-title").classList.remove("shimmer")
+	req(item, ".btr-game-title").textContent = gameDetails.name
+	req(item, ".btr-game-title").classList.remove("shimmer")
 
 	void loggedInUserPromise.then((loggedInUser) => {
 		if (userId === loggedInUser) {
-			item.$req(".dropdown-menu").append(...ownerMenuItems(universeId, placeId))
+			req(item, ".dropdown-menu").append(...ownerMenuItems(universeId, placeId))
 		}
 	})
 
-	item.$req(".slide-item-members-count").textContent = formatNumber(gameDetails.playing)
-	item.$req(".slide-item-visits").textContent = formatNumber(gameDetails.visits)
+	req(item, ".slide-item-members-count").textContent = formatNumber(gameDetails.playing)
+	req(item, ".slide-item-visits").textContent = formatNumber(gameDetails.visits)
 
-	RobloxApi.thumbnails.getPlaceIcons.batch(placeId, "150x150").then((json: any) => {
-		const url = json?.data?.find((x: any) => x.targetId === placeId)?.imageUrl
+	void thumbnails.lookup({ type: "PlaceIcon", id: placeId, size: "150x150" }).then((thumb) => {
+		const url = thumb?.imageUrl
 
 		if (url) {
-			item.$req<HTMLImageElement>(".btr-game-icon").src = url
+			req<HTMLImageElement>(item, ".btr-game-icon").src = url
 		}
 	})
 
-	const _placeDetails = await RobloxApi.games.getPlaceDetails.batch(placeId)
-	// Signed out, this answers with an error instead of a list.
-	const placeDetails = Array.isArray(_placeDetails)
-		? _placeDetails.find((x: any) => x.placeId === placeId)
-		: null
+	const placeDetails = await places.get(placeId)
 
-	const desc = item.$req(".btr-game-desc-content")
+	const desc = req(item, ".btr-game-desc-content")
 	desc.textContent = placeDetails?.description || gameDetails.description || "This game has no description"
 
 	// By selector, as chrome cannot hand an element to the page.
@@ -192,13 +191,13 @@ const fillItem = async (item: HTMLElement, userId: number, universeId: number, g
 	addShowMore(desc)
 
 	if (placeDetails?.isPlayable ?? true) {
-		item.$req(".btr-game-playbutton-container").replaceChildren(
+		req(item, ".btr-game-playbutton-container").replaceChildren(
 			html`<div class="btr-game-playbutton btn-primary-lg" data-placeid=${placeId}>Play</div>`,
 		)
 	} else {
-		item.$req(".btr-game-playbutton-container").replaceChildren(html`
+		req(item, ".btr-game-playbutton-container").replaceChildren(html`
 			<div
-				title="${PROHIBITED_REASONS[placeDetails.reasonProhibited] || placeDetails.reasonProhibited}"
+				title="${PROHIBITED_REASONS[placeDetails!.reasonProhibited] || placeDetails!.reasonProhibited}"
 				class="btr-place-prohibited btn-common-play-game-unplayable-lg btn-primary-lg"
 				disabled
 			>
@@ -224,7 +223,7 @@ export const initGames = async (
 		delay(LISTED_WAIT).then(() =>
 			profileSent(profileId)?.components?.Experiences
 				? profileSent(profileId)
-				: RobloxApi.userProfiles.getComponents(userId, ["Experiences"]).catch(() => null),
+				: orNull(api.profiles.components({ userId, components: ["Experiences"] })),
 		),
 	])
 
@@ -239,18 +238,16 @@ export const initGames = async (
 		]),
 	].map((universeId) => ({ universeId }))
 
-	const content = root.$req(".btr-profile-games > .btr-games-content")
+	const content = req(root, ".btr-profile-games > .btr-games-content")
 
 	// Asked for first, as Roblox can leave any of them out of its answer.
 	const details = new Map<number, any>()
 
 	await Promise.all(
 		listedExperiences.map(({ universeId }) =>
-			RobloxApi.games.getGameDetails
-				.batch(universeId)
-				.then((json: any) => {
-					const game = json?.data?.find((x: any) => x.id === universeId)
-
+			gameCache
+				.get(universeId)
+				.then((game) => {
 					if (game) {
 						details.set(universeId, game)
 					}
@@ -278,7 +275,7 @@ export const initGames = async (
 	const items: HTMLElement[] = []
 
 	const select = (item: HTMLElement, instant = false) => {
-		const prev = content.$find(".selected")
+		const prev = find(content, ".selected")
 		if (prev === item) {
 			return
 		}
@@ -316,7 +313,7 @@ export const initGames = async (
 
 		item.style.display = index < PAGE_SIZE ? "" : "none"
 
-		item.$req(".btr-game-button").$on("click", () => select(item))
+		on(req(item, ".btr-game-button"), "click", () => select(item))
 		if (index === 0) {
 			select(item, true)
 		}
@@ -330,14 +327,14 @@ export const initGames = async (
 			injectScript.call("setupGamePopovers", `[data-bind='btr-placedrop-${universeId}']`)
 		})
 
-		content.$find(">.spinner")?.remove()
+		find(content, ">.spinner")?.remove()
 		item.classList.add("visible")
 
 		RobloxApi.thumbnails.getGameThumbnails.batch(universeId, "768x432").then((json: any) => {
 			const url = json?.data?.find((x: any) => x.universeId === universeId)?.thumbnails?.[0]?.imageUrl
 
 			if (url) {
-				item.$req<HTMLImageElement>(".btr-game-thumb").src = url
+				req<HTMLImageElement>(item, ".btr-game-thumb").src = url
 			}
 		})
 

@@ -2,6 +2,7 @@ import { defineFeature } from "@/core/features/define"
 import { html } from "@/core/html"
 import { injectScript } from "@/core/messaging"
 import { RobuxToCash } from "@/feat/robuxToCash"
+import { find } from "@/core/query"
 
 /** Roblox's React robux amounts, converted in the page world. */
 export const reactRobuxToCashFeature = defineFeature({
@@ -29,7 +30,7 @@ export const navbarRobuxCashFeature = defineFeature({
 		ctx.watch<HTMLElement>(
 			"#buy-robux-popover",
 			(popover) => {
-				const bal = popover.$find("#nav-robux-balance")
+				const bal = find(popover, "#nav-robux-balance")
 				if (!bal) {
 					return
 				}

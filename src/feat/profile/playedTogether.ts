@@ -8,6 +8,7 @@ import { btrLocalStorage } from "@/core/storage"
 import { api, orNull } from "@/api"
 import { games, thumbnails } from "@/api/cache"
 import { mostPlayedTogether } from "@/feat/social/parse"
+import { req } from "@/core/query"
 
 // Roblox only gives the played together insight for this ranking.
 const RANKING = "profile_info_boost"
@@ -83,10 +84,10 @@ export const showPlayedTogether = async (userId: number, signal: AbortSignal): P
 				>
 			</a>`
 
-			pill.$req(".btr-played-together-name").textContent = game.name
+			req(pill, ".btr-played-together-name").textContent = game.name
 
 			if (game.icon) {
-				const icon = pill.$req<HTMLImageElement>("img")
+				const icon = req<HTMLImageElement>(pill, "img")
 				icon.src = game.icon
 				icon.hidden = false
 			}

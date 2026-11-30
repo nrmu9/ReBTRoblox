@@ -8,6 +8,9 @@ import { onList } from "@/feat/activity/lists"
 import type { ActivityEvent } from "@/feat/activity/store"
 import { checkedLine, checkNowButton, startOfDay, PAGE_ROWS, dayHeading } from "@/feat/activity/shared"
 import { lineChart, type ChartPoint } from "@/feat/activity/chart"
+import { on } from "@/core/events"
+import { req, findAll, find } from "@/core/query"
+import { dateFormat } from "@/core/date"
 
 type LogThumb = "headshot" | "badge" | "place" | "asset"
 
@@ -64,8 +67,8 @@ const burstId = (events: ActivityEvent[]) => {
 
 export const timeRange = (events: ActivityEvent[]) => {
 	const times = events.map((event) => event.at)
-	const from = new Date(Math.min(...times)).$format(clockFormat())
-	const to = new Date(Math.max(...times)).$format(clockFormat())
+	const from = dateFormat(new Date(Math.min(...times)), clockFormat())
+	const to = dateFormat(new Date(Math.max(...times)), clockFormat())
 	return from === to ? from : `${from} – ${to}`
 }
 
@@ -109,16 +112,16 @@ const searchBox = (placeholder: string, value: string, onInput: (value: string) 
 		</button>
 	</label>`
 
-	const input = box.$req<HTMLInputElement>("input")
-	const clear = box.$req<HTMLButtonElement>(".btr-log-search-clear")
+	const input = req<HTMLInputElement>(box, "input")
+	const clear = req<HTMLButtonElement>(box, ".btr-log-search-clear")
 	input.value = value
 	clear.hidden = !value
 
-	input.$on("input", () => {
+	on(input, "input", () => {
 		clear.hidden = !input.value
 		onInput(input.value)
 	})
-	clear.$on("click", (ev: Event) => {
+	on(clear, "click", (ev: Event) => {
 		ev.preventDefault()
 		input.value = ""
 		clear.hidden = true
@@ -204,7 +207,7 @@ export const buildLog = (options: LogOptions) => {
 
 		burst.summary.querySelector(".btr-burst-chevron")?.before(burst.matches)
 
-		burst.summary.$on("click", () => {
+		on(burst.summary, "click", () => {
 			if (words.length) {
 				burst.searchOpen = !burst.searchOpen
 			} else if (!open.delete(burst.key)) {
@@ -300,7 +303,7 @@ export const buildLog = (options: LogOptions) => {
 			).length
 
 			chip.setAttribute("aria-pressed", String(group === state.group))
-			chip.$req("span").textContent = count.toLocaleString("en-US")
+			req(chip, "span").textContent = count.toLocaleString("en-US")
 		}
 
 		const left = items.slice(built).reduce((sum, item) => sum + itemEvents(item).filter(shows).length, 0)
@@ -333,7 +336,7 @@ export const buildLog = (options: LogOptions) => {
 			${label} <span>${count}</span>
 		</button>`
 
-		chip.$on("click", () => {
+		on(chip, "click", () => {
 			state.group = group
 			apply()
 		})
@@ -347,7 +350,7 @@ export const buildLog = (options: LogOptions) => {
 		words = wordsOf(state.query ?? "")
 	}
 
-	more.$on("click", () => {
+	on(more, "click", () => {
 		appendShown()
 		apply()
 	})
@@ -427,7 +430,7 @@ const friendBurst = (events: ActivityEvent[], isOwn: boolean) => {
 const loadFaces = async (entries: HTMLElement[]) => {
 	const images: HTMLImageElement[] = []
 	entries.forEach((row) =>
-		row.$findAll<HTMLImageElement>("img[data-user]").forEach((img) => images.push(img)),
+		findAll<HTMLImageElement>(row, "img[data-user]").forEach((img) => images.push(img)),
 	)
 
 	const urlOf = await thumbnails(
@@ -455,12 +458,12 @@ const friendEntry = (event: ActivityEvent, isOwn: boolean) => {
 			<span class="btr-friendlog-username">${event.name ? `@${event.name}` : ""}</span>
 		</span>
 		<span class="btr-friendlog-kind">${peopleLabel(event, isOwn)}</span>
-		<span class="btr-friendlog-time">${new Date(event.at).$format(clockFormat())}</span>
+		<span class="btr-friendlog-time">${dateFormat(new Date(event.at), clockFormat())}</span>
 	</a>`
 
 	// Found by comparing lists, so it happened some time before this.
 	if (!event.exact) {
-		row.$req(".btr-friendlog-time").title = "Noticed at this time"
+		req(row, ".btr-friendlog-time").title = "Noticed at this time"
 	}
 
 	return row
@@ -640,8 +643,8 @@ export const swap = (before: unknown, after: unknown) => {
 		<span class="btr-change-new"></span>
 	</div>`
 
-	line.$req(".btr-change-old").textContent = String(before ?? "")
-	line.$req(".btr-change-new").textContent = String(after ?? "")
+	req(line, ".btr-change-old").textContent = String(before ?? "")
+	req(line, ".btr-change-new").textContent = String(after ?? "")
 	return line
 }
 
@@ -679,7 +682,7 @@ const changeBurst = (events: ActivityEvent[]) => {
 	</button>`
 
 	const names = events.map(changeName).filter((name): name is string => !!name)
-	summary.$req(".btr-change-sub").textContent = names.length
+	req(summary, ".btr-change-sub").textContent = names.length
 		? namesLine(names.slice(0, 2), events.length)
 		: ""
 
@@ -714,13 +717,13 @@ const changeEntry = (event: ActivityEvent) => {
 		<div class="btr-change-body">
 			<div class="btr-change-title"></div>
 		</div>
-		<span class="btr-change-time">${new Date(event.at).$format(clockFormat())}</span>
+		<span class="btr-change-time">${dateFormat(new Date(event.at), clockFormat())}</span>
 	</div>`
 
 	item.prepend(icon(iconName))
 
-	const title = item.$req(".btr-change-title")
-	const body = item.$req(".btr-change-body")
+	const title = req(item, ".btr-change-title")
+	const body = req(item, ".btr-change-body")
 
 	if (event.field === "name") {
 		title.textContent = "Username changed"
@@ -737,8 +740,8 @@ const changeEntry = (event: ActivityEvent) => {
 			<div class="btr-change-after"></div>
 		</details>`
 
-		details.$req(".btr-change-before").textContent = String(event.before || "(empty)")
-		details.$req(".btr-change-after").textContent = String(event.after || "(empty)")
+		req(details, ".btr-change-before").textContent = String(event.before || "(empty)")
+		req(details, ".btr-change-after").textContent = String(event.after || "(empty)")
 		body.append(details)
 	} else if (event.field === "avatar") {
 		title.textContent = "Avatar changed"
@@ -756,8 +759,8 @@ const changeEntry = (event: ActivityEvent) => {
 		</div>`
 
 		// Roblox keeps these images for 30 days.
-		for (const img of images.$findAll<HTMLImageElement>("img")) {
-			img.$on("error", () => img.closest("figure")?.classList.add("btr-change-expired"))
+		for (const img of findAll<HTMLImageElement>(images, "img")) {
+			on(img, "error", () => img.closest("figure")?.classList.add("btr-change-expired"))
 		}
 
 		body.append(images)
@@ -912,7 +915,7 @@ export const renderChanges = async (panel: HTMLElement, userId: number, state: L
 		search: {
 			placeholder: "Search changes",
 			text: (event) =>
-				entryOf(event).$find(".btr-change-body")?.textContent?.replace(/\s+/g, " ") ?? "",
+				find(entryOf(event), ".btr-change-body")?.textContent?.replace(/\s+/g, " ") ?? "",
 		},
 		state,
 		hideEmpty: true,
@@ -922,9 +925,9 @@ export const renderChanges = async (panel: HTMLElement, userId: number, state: L
 				const rows = entries.filter((item) => item.dataset[kind])
 				const stacked: HTMLImageElement[] = []
 				entries.forEach((item) =>
-					item
-						.$findAll<HTMLImageElement>(`.btr-burst-stack img[data-${kind}]`)
-						.forEach((img) => stacked.push(img)),
+					findAll<HTMLImageElement>(item, `.btr-burst-stack img[data-${kind}]`).forEach((img) =>
+						stacked.push(img),
+					),
 				)
 
 				const urlOf = await thumbnails(kind, [
@@ -938,7 +941,7 @@ export const renderChanges = async (panel: HTMLElement, userId: number, state: L
 					if (url) {
 						const img = html`<img class="btr-change-badge" alt="" src="${url}" />`
 						img.classList.toggle("btr-change-thumb", kind !== "badge")
-						item.$find(".btr-change-icon")?.replaceWith(img)
+						find(item, ".btr-change-icon")?.replaceWith(img)
 					}
 				}
 

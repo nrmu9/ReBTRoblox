@@ -3,6 +3,7 @@ import { formatUrlName, getJson } from "@/core/util"
 import { getIcons } from "@/feat/privateGames/data"
 import { type Named, parseBundles } from "@/feat/itemFacts/parse"
 import type { ShowFact } from "@/feat/itemFacts/rows"
+import { req } from "@/core/query"
 
 /** More would crowd the details list, and items in more than a few bundles are rare. */
 const MAX_BUNDLES = 10
@@ -17,7 +18,7 @@ const bundleLink = (bundle: Named, icon: string | undefined) => {
 	>`
 
 	if (icon) {
-		link.$req(".btr-item-fact-thumb").append(html`<img src="${icon}" alt="" />`)
+		req(link, ".btr-item-fact-thumb").append(html`<img src="${icon}" alt="" />`)
 	}
 
 	return link

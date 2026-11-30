@@ -6,6 +6,7 @@ import { backgroundScript } from "@/core/messaging"
 import { formatNumber } from "@/core/util"
 import { formatDay, purchasesText } from "@/feat/spending/ui"
 import { loggedInUserPromise } from "@/core/user"
+import { find } from "@/core/query"
 
 export const addGameSpent = async (
 	userId: number,
@@ -35,7 +36,7 @@ export const addGameSpent = async (
 	watch(
 		".game-stat-container",
 		(list) => {
-			if (!list.$find(".btr-game-spent")) {
+			if (!find(list, ".btr-game-spent")) {
 				list.append(stat)
 			}
 		},

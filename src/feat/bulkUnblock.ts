@@ -11,6 +11,8 @@ import { countText } from "@/feat/bulk/select"
 import { getHeadshots } from "@/feat/profile/social"
 import { cursorParam } from "@/rbx/requests"
 import { readBlocked } from "@/feat/social/parse"
+import { on } from "@/core/events"
+import { req } from "@/core/query"
 
 // Unblocking is limited more tightly than most writes, so these go slower.
 const UNBLOCK_GAP = 1200
@@ -90,10 +92,10 @@ export const initBulkUnblock = (): void => {
 	}
 
 	const refresh = () => {
-		const go = bar.$req<HTMLButtonElement>(".btr-unblock-go")
+		const go = req<HTMLButtonElement>(bar, ".btr-unblock-go")
 		go.textContent = selected.size ? `Unblock ${selected.size}` : "Unblock"
 		go.disabled = !selected.size
-		bar.$req(".btr-unblock-count").textContent = `${selected.size} selected`
+		req(bar, ".btr-unblock-count").textContent = `${selected.size} selected`
 
 		for (const row of rows()) {
 			const id = idOf(row)
@@ -119,25 +121,25 @@ export const initBulkUnblock = (): void => {
 		}
 	}
 
-	const setSelecting = async (on: boolean) => {
-		if (on) {
+	const setSelecting = async (active: boolean) => {
+		if (active) {
 			await loadUsers()
 		}
 
-		selecting = on
-		bar.$req(".btr-unblock-select").textContent = on ? "Done" : "Select"
-		bar.$req<HTMLElement>(".btr-unblock-picks").hidden = !on
+		selecting = active
+		req(bar, ".btr-unblock-select").textContent = active ? "Done" : "Select"
+		req<HTMLElement>(bar, ".btr-unblock-picks").hidden = !active
 
-		if (!on) {
+		if (!active) {
 			selected.clear()
 		}
 
 		refresh()
 	}
 
-	bar.$req(".btr-unblock-select").$on("click", () => void setSelecting(!selecting))
+	on(req(bar, ".btr-unblock-select"), "click", () => void setSelecting(!selecting))
 
-	bar.$req(".btr-unblock-all").$on("click", () => {
+	on(req(bar, ".btr-unblock-all"), "click", () => {
 		for (const row of rows()) {
 			const id = idOf(row)
 
@@ -149,12 +151,12 @@ export const initBulkUnblock = (): void => {
 		refresh()
 	})
 
-	bar.$req(".btr-unblock-none").$on("click", () => {
+	on(req(bar, ".btr-unblock-none"), "click", () => {
 		selected.clear()
 		refresh()
 	})
 
-	bar.$req(".btr-unblock-go").$on("click", () => {
+	on(req(bar, ".btr-unblock-go"), "click", () => {
 		const byId = new Map([...(users?.values() ?? [])].map((user) => [user.id, user]))
 		const items = [...selected].flatMap((id) => byId.get(id) ?? [])
 

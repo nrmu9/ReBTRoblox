@@ -1,22 +1,12 @@
 // Import order matters: feature and page modules register themselves on import.
 
-import { installExtensions } from "@/core/extend"
 import { installRateLimit } from "@/core/rateLimit"
 import { startErrorLog } from "@/feat/errorLog"
 import { IS_CHROME, IS_DEV_MODE } from "@/core/env"
 import { html } from "@/core/html"
 import { backgroundScript, injectScript } from "@/core/messaging"
-import {
-	currentPage,
-	getCurrentPage,
-	pageInit,
-	pageLoad,
-	pageReset,
-	resetPageSignal,
-	setCurrentPage,
-	updatePageCSS,
-} from "@/core/page"
-import { query } from "@/core/query"
+import { currentPage, getCurrentPage, resetPageSignal, setCurrentPage, updatePageCSS } from "@/core/page"
+import { find } from "@/core/query"
 import { watchCreateSignedInUser, watchSignedInUser } from "@/core/user"
 import { observe, waitFor, watch } from "@/core/watch"
 
@@ -36,10 +26,10 @@ import "@/feat/navigation"
 import "@/feat/contextMenu"
 import "@/feat/loadFeature"
 import { mark } from "@/core/perf"
+import { on } from "@/core/events"
 
 mark("main")
 
-installExtensions()
 installRateLimit()
 startErrorLog("content")
 
@@ -73,22 +63,10 @@ SETTINGS.load(() => {
 		injectScript.send("updateSettings", SETTINGS.serializeForPage(), RobuxToCash.getSelectedOption()),
 	)
 
-	const initialized: Record<string, boolean> = {}
+	let siteStarted = false
 	const features = startFeatures(SITE_FEATURES)
 
 	const onPageChanged = () => {
-		if (currentPage) {
-			if (pageReset[currentPage.name]) {
-				for (const fn of pageReset[currentPage.name]) {
-					try {
-						fn.apply(null, currentPage.matches)
-					} catch (ex) {
-						console.error(ex)
-					}
-				}
-			}
-		}
-
 		features.reset()
 		resetPageSignal()
 		setCurrentPage(getCurrentPage())
@@ -97,9 +75,9 @@ SETTINGS.load(() => {
 
 		const site = location.host === "create.roblox.com" ? "create" : "www"
 
-		// Site-wide features start before the first page's pageInit, as some of those use them.
-		if (!initialized.common) {
-			initialized.common = true
+		// Site-wide features start before the page's, as some of those use them.
+		if (!siteStarted) {
+			siteStarted = true
 
 			if (site === "create") {
 				watchCreateSignedInUser()
@@ -112,34 +90,11 @@ SETTINGS.load(() => {
 
 		if (currentPage) {
 			const page = currentPage
-			if (!initialized[page.name]) {
-				initialized[page.name] = true
-
-				if (pageInit[page.name]) {
-					try {
-						pageInit[page.name]()
-					} catch (ex) {
-						console.error(ex)
-					}
-				}
-			}
-
-			// Before onPageLoad, where these features used to sit, so their elements keep their places.
 			features.load(site, page.name, page.matches)
 			void pageFeatures.open(page.name, features).then(
 				() => mark("features"),
 				(error: unknown) => console.error(error),
 			)
-
-			if (pageLoad[page.name]) {
-				for (const fn of pageLoad[page.name]) {
-					try {
-						fn.apply(null, page.matches)
-					} catch (ex) {
-						console.error(ex)
-					}
-				}
-			}
 		} else {
 			features.load(site, null, [])
 		}
@@ -173,7 +128,7 @@ SHARED_DATA.init()
 backgroundScript.send("checkPermissions", (hasPermissions?: boolean) => {
 	// No answer says nothing about permissions, so only a no shows the banner.
 	if (hasPermissions === false) {
-		const oldBanner = query("#btr-permission-banner")
+		const oldBanner = find(document, "#btr-permission-banner")
 		if (oldBanner) {
 			oldBanner.remove()
 		}
@@ -189,7 +144,7 @@ backgroundScript.send("checkPermissions", (hasPermissions?: boolean) => {
 		void waitFor("body", { timeout: Infinity }).then((body) => body?.append(alert))
 
 		if (IS_CHROME) {
-			alert.$on("click", () => {
+			on(alert, "click", () => {
 				backgroundScript.send("requestPermissions", (wasGranted) => {
 					if (wasGranted) {
 						location.assign(location.pathname)

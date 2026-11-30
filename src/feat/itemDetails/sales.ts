@@ -2,6 +2,7 @@ import { defineFeature } from "@/core/features/define"
 import { formatNumber } from "@/core/util"
 import { ITEM, itemContainer, itemRoute, itemTypeField } from "@/feat/itemDetails/dom"
 import { RobloxApi } from "@/rbx/RobloxApi"
+import { req } from "@/core/query"
 
 /** A Sales row (Awarded on badges); only shown with sales, or to whoever can configure the item. */
 export const itemSalesFeature = defineFeature({
@@ -29,7 +30,7 @@ export const itemSalesFeature = defineFeature({
 
 		const show = (sales?: unknown) => {
 			if (typeof sales === "number") {
-				row.$req(".btr-row-value").textContent = formatNumber(sales)
+				req(row, ".btr-row-value").textContent = formatNumber(sales)
 			}
 			row.style.display = ""
 		}
@@ -59,7 +60,7 @@ export const itemSalesFeature = defineFeature({
 			const data: any = await RobloxApi.gamepasses.getGamepassProductInfo(id)
 			showSales(data?.Sales)
 		} else if (category === "badges") {
-			row.$req(".text-label").textContent = "Awarded"
+			req(row, ".text-label").textContent = "Awarded"
 			show()
 
 			const data: any = await RobloxApi.badges.getBadgeDetails(id)

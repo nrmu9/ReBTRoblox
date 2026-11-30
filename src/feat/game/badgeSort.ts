@@ -19,6 +19,9 @@ import { waitForRobloxResponse } from "@/feat/robloxResponses"
 import { SETTINGS } from "@/feat/settings"
 import { cursorParam, inBatches } from "@/rbx/requests"
 import { loggedInUserPromise } from "@/core/user"
+import { on } from "@/core/events"
+import { dateFormat } from "@/core/date"
+import { req } from "@/core/query"
 
 const SORT_SETTING = "gamedetails.badgeSortBy"
 const GRID_SETTING = "gamedetails.badgeGrid"
@@ -170,14 +173,14 @@ const badgeRow = (badge: GameBadge, dateOf: "created" | "updated" | null) => {
 
 	const icon = icons.get(badge.id)
 	if (icon) {
-		row.$req(".badge-image-container").append(html`<img src="${icon}" alt="" />`)
+		req(row, ".badge-image-container").append(html`<img src="${icon}" alt="" />`)
 	}
 
 	const date = dateOf && badge[dateOf]
 	if (date) {
-		row.$req(".badge-name").after(
+		req(row, ".badge-name").after(
 			html`<div class="btr-badge-date text-label">
-				${dateOf === "created" ? "Created" : "Updated"} ${new Date(date).$format("MMM D, YYYY")}
+				${dateOf === "created" ? "Created" : "Updated"} ${dateFormat(new Date(date), "MMM D, YYYY")}
 			</div>`,
 		)
 	}
@@ -220,13 +223,13 @@ const tools = () => {
 		</div>
 	</div>`
 
-	const select = node.$req<HTMLSelectElement>("select")
+	const select = req<HTMLSelectElement>(node, "select")
 	for (const [value, label] of Object.entries(BADGE_SORTS)) {
 		select.append(html`<option value="${value}">${label}</option>`)
 	}
 
-	node.$req(".btr-badge-layout-list").append(LIST_ICON.cloneNode(true))
-	node.$req(".btr-badge-layout-grid").append(GRID_ICON.cloneNode(true))
+	req(node, ".btr-badge-layout-list").append(LIST_ICON.cloneNode(true))
+	req(node, ".btr-badge-layout-grid").append(GRID_ICON.cloneNode(true))
 
 	return node
 }
@@ -242,7 +245,7 @@ const setup = (container: HTMLElement, universeId: number, signal: AbortSignal) 
 	}
 
 	const controls = tools()
-	const select = controls.$req<HTMLSelectElement>("select")
+	const select = req<HTMLSelectElement>(controls, "select")
 	const list = html`<ul class="stack-list btr-badge-sorted-list"></ul>`
 	const more = html<HTMLButtonElement>`<button
 		type="button"
@@ -262,8 +265,8 @@ const setup = (container: HTMLElement, universeId: number, signal: AbortSignal) 
 
 	const setGrid = (grid: boolean) => {
 		container.classList.toggle("btr-badges-grid", grid)
-		controls.$req(".btr-badge-layout-list").setAttribute("aria-checked", String(!grid))
-		controls.$req(".btr-badge-layout-grid").setAttribute("aria-checked", String(grid))
+		req(controls, ".btr-badge-layout-list").setAttribute("aria-checked", String(!grid))
+		req(controls, ".btr-badge-layout-grid").setAttribute("aria-checked", String(grid))
 	}
 
 	const showPage = async (id: number, count: number) => {
@@ -330,7 +333,7 @@ const setup = (container: HTMLElement, universeId: number, signal: AbortSignal) 
 	}
 
 	select.value = sort
-	select.$on("change", () => {
+	on(select, "change", () => {
 		if (isBadgeSort(select.value)) {
 			sort = select.value
 			SETTINGS.set(SORT_SETTING, sort)
@@ -339,7 +342,7 @@ const setup = (container: HTMLElement, universeId: number, signal: AbortSignal) 
 	})
 
 	for (const grid of [false, true]) {
-		controls.$req(grid ? ".btr-badge-layout-grid" : ".btr-badge-layout-list").$on("click", () => {
+		on(req(controls, grid ? ".btr-badge-layout-grid" : ".btr-badge-layout-list"), "click", () => {
 			setGrid(grid)
 			SETTINGS.set(GRID_SETTING, grid)
 
@@ -350,7 +353,7 @@ const setup = (container: HTMLElement, universeId: number, signal: AbortSignal) 
 		})
 	}
 
-	more.$on("click", () => void showMore(SHOW_MORE[layout()]))
+	on(more, "click", () => void showMore(SHOW_MORE[layout()]))
 
 	setGrid(!!SETTINGS.get(GRID_SETTING))
 	container.append(status, list, more)

@@ -18,6 +18,8 @@ import {
 	setGlobalSpeed,
 	setOwnSpeed,
 } from "@/feat/activity/speeds"
+import { on } from "@/core/events"
+import { req } from "@/core/query"
 
 const LEVELS = [
 	{ name: "Light", note: "" },
@@ -79,17 +81,17 @@ export const loadMeter = (signal: AbortSignal) => {
 		</p>
 	</div>`
 
-	const slower = meter.$req<HTMLButtonElement>(".btr-speed-slower")
-	slower.$on("click", () => setGlobalSpeed("normal"))
+	const slower = req<HTMLButtonElement>(meter, ".btr-speed-slower")
+	on(slower, "click", () => setGlobalSpeed("normal"))
 
 	const update = () => {
 		const load = currentLoad()
 		const notes = [LEVELS[load.level].note, load.behind ? BEHIND : ""].filter(Boolean)
 
 		meter.dataset.level = String(load.level)
-		meter.$req(".btr-speed-load-text").textContent = loadText(load)
-		meter.$req(".btr-speed-warning-text").textContent = notes.join(" ")
-		meter.$req(".btr-speed-warning").hidden = !notes.length
+		req(meter, ".btr-speed-load-text").textContent = loadText(load)
+		req(meter, ".btr-speed-warning-text").textContent = notes.join(" ")
+		req(meter, ".btr-speed-warning").hidden = !notes.length
 		// Only offered when Normal is actually slower than what's set.
 		slower.hidden = load.level < 2 || globalFactor() >= 1
 	}
@@ -120,12 +122,12 @@ export const globalSpeedControl = (signal: AbortSignal) => {
 		<span class="btr-setting-desc btr-speed-desc"></span>
 	</div>`
 
-	const input = control.$req<HTMLInputElement>(".btr-speed-range")
-	const ticks = control.$req(".btr-speed-ticks")
+	const input = req<HTMLInputElement>(control, ".btr-speed-range")
+	const ticks = req(control, ".btr-speed-ticks")
 
 	for (const [index, speed] of SPEEDS.entries()) {
 		const tick = html<HTMLButtonElement>`<button type="button" tabindex="-1">${speed.label}</button>`
-		tick.$on("click", () => setGlobalSpeed(SPEEDS[index].key))
+		on(tick, "click", () => setGlobalSpeed(SPEEDS[index].key))
 		ticks.append(tick)
 	}
 
@@ -133,8 +135,8 @@ export const globalSpeedControl = (signal: AbortSignal) => {
 		const speed = SPEEDS[index]
 		input.value = String(index)
 		input.style.setProperty("--btr-speed-fill", `${(index / (SPEEDS.length - 1)) * 100}%`)
-		control.$req(".btr-speed-value").textContent = speed.label
-		control.$req(".btr-speed-desc").textContent = describe(speed.factor)
+		req(control, ".btr-speed-value").textContent = speed.label
+		req(control, ".btr-speed-desc").textContent = describe(speed.factor)
 		ticks
 			.querySelectorAll("button")
 			.forEach((tick, i) => tick.toggleAttribute("data-current", i === index))
@@ -143,8 +145,8 @@ export const globalSpeedControl = (signal: AbortSignal) => {
 	const indexOf = (key: SpeedKey) => SPEEDS.findIndex((speed) => speed.key === key)
 
 	// Dragging only previews; the setting is written once it's let go.
-	input.$on("input", () => show(Number(input.value)))
-	input.$on("change", () => setGlobalSpeed(SPEEDS[Number(input.value)].key))
+	on(input, "input", () => show(Number(input.value)))
+	on(input, "change", () => setGlobalSpeed(SPEEDS[Number(input.value)].key))
 
 	const stop = onSpeedsChange(() => show(indexOf(globalSpeed())))
 	signal.addEventListener("abort", stop, { once: true })
@@ -165,7 +167,7 @@ export const globalSpeedSelect = (signal: AbortSignal) => {
 		),
 	)
 
-	select.$on("change", () => setGlobalSpeed(select.value as SpeedKey))
+	on(select, "change", () => setGlobalSpeed(select.value as SpeedKey))
 
 	const stop = onSpeedsChange(() => (select.value = globalSpeed()))
 	signal.addEventListener("abort", stop, { once: true })
@@ -197,7 +199,7 @@ export const ownSpeedSelect = (kind: Watchable, id: number, signal: AbortSignal)
 		wrap.toggleAttribute("data-own", !!own)
 	}
 
-	select.$on("change", () => setOwnSpeed(kind, id, (select.value || null) as SpeedKey | null))
+	on(select, "change", () => setOwnSpeed(kind, id, (select.value || null) as SpeedKey | null))
 
 	const stop = onSpeedsChange(fill)
 	signal.addEventListener("abort", stop, { once: true })

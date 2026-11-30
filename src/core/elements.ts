@@ -1,5 +1,6 @@
 import { injectScript } from "@/core/messaging"
 import { observe } from "@/core/watch"
+import { on } from "@/core/events"
 
 /** Null leaves it as is. The observer runs before paint, so Roblox's own text is never seen. */
 export const keepText = (
@@ -34,18 +35,19 @@ export function onMouseEnter(
 	callback: (...args: any[]) => void,
 ) {
 	if (typeof selector === "function") {
-		element.$on("mouseenter", () => selector(element))
+		on(element, "mouseenter", () => selector(element))
 		return
 	}
 
 	let hovering = false
 
-	element.$on("mouseover", selector, (event: Event) => {
+	on(element, "mouseover", selector, (event: Event) => {
 		if (!hovering) {
 			hovering = true
 
 			const currentTarget = event.currentTarget as HTMLElement
-			currentTarget.$on(
+			on(
+				currentTarget,
 				"mouseleave",
 				() => {
 					hovering = false

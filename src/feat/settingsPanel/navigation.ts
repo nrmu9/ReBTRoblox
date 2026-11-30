@@ -12,6 +12,8 @@ import {
 } from "@/feat/navOrder"
 import { SETTINGS } from "@/feat/settings"
 import type { SettingsModalState } from "@/feat/settingsPanel/state"
+import { find, req } from "@/core/query"
+import { on } from "@/core/events"
 
 // Our items keep their switches in navigation.elements; others hide via the order lists.
 
@@ -118,7 +120,7 @@ export const eyeButton = (name: string, shown: boolean, onToggle: () => void) =>
 	button.setAttribute("aria-pressed", String(shown))
 	button.setAttribute("aria-label", `${shown ? "Hide" : "Show"} ${name}`)
 	button.title = shown ? "Shown, click to hide" : "Hidden, click to show"
-	button.$on("click", onToggle)
+	on(button, "click", onToggle)
 	return button
 }
 
@@ -136,7 +138,7 @@ const optionsOf = (element: any) => {
 		chip.textContent = elementName(option)
 		chip.setAttribute("aria-pressed", String(!!option.enabled))
 		chip.disabled = !element.enabled
-		chip.$on("click", () => option.setEnabled(!option.enabled))
+		on(chip, "click", () => option.setEnabled(!option.enabled))
 		wrap.append(chip)
 	}
 
@@ -273,7 +275,7 @@ export const navigationEditorRows = () => [
 ]
 
 export const addNavigationEditor = (modal: SettingsModalState) => {
-	const host = modal.settingsDiv.$find(".btr-settings-nav-editor")
+	const host = find(modal.settingsDiv, ".btr-settings-nav-editor")
 
 	if (!host) {
 		return
@@ -290,16 +292,16 @@ export const addNavigationEditor = (modal: SettingsModalState) => {
 			<ol class="btr-nav-list"></ol>
 		</section>`
 
-		card.$req(".btr-nav-card-title").textContent = list.label
-		const listElem = card.$req(".btr-nav-list")
+		req(card, ".btr-nav-card-title").textContent = list.label
+		const listElem = req(card, ".btr-nav-list")
 		const items = currentItems(list.name)
 
 		if (readOrder()[list.name]) {
 			const reset = html<HTMLButtonElement>`<button type="button" class="btr-nav-reset">
 				Reset order
 			</button>`
-			reset.$on("click", () => saveOrder(list.name, null))
-			card.$req("header").append(reset)
+			on(reset, "click", () => saveOrder(list.name, null))
+			req(card, "header").append(reset)
 		}
 
 		if (!items?.length) {
@@ -328,17 +330,17 @@ export const addNavigationEditor = (modal: SettingsModalState) => {
 			row.dataset.key = key
 			row.classList.toggle("btr-nav-item-off", !shownNow)
 
-			const grip = row.$req<HTMLButtonElement>(".btr-nav-grip")
+			const grip = req<HTMLButtonElement>(row, ".btr-nav-grip")
 			grip.append(gripIcon())
 			grip.setAttribute("aria-label", `Move ${name}: drag, or use the up and down arrow keys`)
 			grip.title = "Drag to move"
 
-			row.$req(".btr-nav-name").textContent = name
+			req(row, ".btr-nav-name").textContent = name
 
 			const options = optionsOf(element)
 
 			if (options) {
-				row.$req(".btr-nav-text").append(options)
+				req(row, ".btr-nav-text").append(options)
 			}
 
 			row.append(
@@ -384,18 +386,18 @@ export const addNavigationEditor = (modal: SettingsModalState) => {
 					<div class="btr-nav-text"><span class="btr-nav-name"></span></div>
 				</li>`
 
-				row.$req(".btr-nav-name").textContent = name
+				req(row, ".btr-nav-name").textContent = name
 				row.dataset.key = `element:${element.name}`
 				row.classList.toggle("btr-nav-item-off", !element.enabled)
 
 				const options = optionsOf(element)
 
 				if (options) {
-					row.$req(".btr-nav-text").append(options)
+					req(row, ".btr-nav-text").append(options)
 				}
 
 				row.append(eyeButton(name, !!element.enabled, () => element.setEnabled(!element.enabled)))
-				card.$req(".btr-nav-list").append(row)
+				req(card, ".btr-nav-list").append(row)
 			}
 
 			cards.push(card)
@@ -428,7 +430,7 @@ export const addNavigationEditor = (modal: SettingsModalState) => {
 				}
 
 				if (was.off !== row.classList.contains("btr-nav-item-off")) {
-					row.$find(".btr-nav-name")?.animate([{ opacity: 0.2 }, { opacity: 1 }], {
+					find(row, ".btr-nav-name")?.animate([{ opacity: 0.2 }, { opacity: 1 }], {
 						duration: 220,
 						easing: EASE,
 					})
@@ -438,7 +440,8 @@ export const addNavigationEditor = (modal: SettingsModalState) => {
 
 		if (focusKey) {
 			;(
-				host.$find(
+				find(
+					host,
 					`.btr-nav-item[data-key="${CSS.escape(focusKey)}"] .btr-nav-grip`,
 				) as HTMLElement | null
 			)?.focus()

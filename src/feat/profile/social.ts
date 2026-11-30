@@ -2,20 +2,12 @@ import { btrLocalStorage } from "@/core/storage"
 import { getJson } from "@/core/util"
 import { api, orNull } from "@/api"
 import { ownFriends, thumbnails } from "@/api/cache"
-import { robloxRequest } from "@/api/request"
 import { chunks, friendIdsOf } from "@/rbx/requests"
 import { ageCheckFrom, mutualIds, readInsights, type FriendInsight } from "@/feat/profile/socialFacts"
 
 const FRIENDS_KEPT_FOR = 5 * 60e3
 
 const INSIGHTS_BATCH = 50
-
-/** @deprecated use a typed endpoint from `api` in "@/api"; this POST isn't registered, so the write guard blocks it */
-export const postWithXsrf = <T = any>(url: string, body: unknown): Promise<T | null> =>
-	robloxRequest({ url, method: "POST", json: body }).then(
-		(json) => json as T,
-		() => null,
-	)
 
 const mutuals = new Map<string, Promise<number[] | null>>()
 

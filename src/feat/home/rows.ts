@@ -5,6 +5,8 @@ import { injectScript } from "@/core/messaging"
 import { isKey, isRecord, isText } from "@/core/pageInput"
 import { btrLocalStorage } from "@/core/storage"
 import { HOME_ROWS_KEY } from "@/feat/home/rowKeys"
+import { req } from "@/core/query"
+import { on } from "@/core/events"
 
 type KnownRows = Record<string, { title: string; subtitle: unknown }>
 
@@ -77,7 +79,7 @@ export const hiddenRowsNoteFeature = defineFeature({
 					<button type="button" class="btr-hidden-rows-manage">Manage</button>
 				</div>`
 
-				note.$req("button").$on("click", () => emit("btr-open-settings", "home"))
+				on(req(note, "button"), "click", () => emit("btr-open-settings", "home"))
 				container.append(note)
 			},
 			{ once: true },
