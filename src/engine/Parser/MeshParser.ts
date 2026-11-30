@@ -592,7 +592,7 @@ export const RBXMeshParser = {
 					break
 				}
 				case "HSRAVIS\0": {
-					// HSR not supported
+					// Per-face "always visible" flags for HSR, which comes baked into the layered render.
 					break
 				}
 				default:

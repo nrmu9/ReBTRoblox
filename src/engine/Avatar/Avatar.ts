@@ -3355,6 +3355,7 @@ export const RBXAvatar = (() => {
 
 			const transform = new THREE.Matrix4()
 			const vertex = new THREE.Matrix4()
+			const position = new THREE.Vector3()
 
 			const fullBox: UVBox = [0, 0, 1, 1]
 			const uvBoxes: Record<string, UVBox> = {
@@ -3421,7 +3422,7 @@ export const RBXAvatar = (() => {
 			}
 
 			/** The group's centre, from up to about 50 of its vertices. */
-			const distanceTo = (group: ObjGroup, matrix: THREE.Matrix4) => {
+			const centreOf = (group: ObjGroup, out: THREE.Vector3) => {
 				const step = Math.max(1, Math.floor(group.vertices.length / 3 / 50)) * 3
 				let x = 0,
 					y = 0,
@@ -3435,11 +3436,22 @@ export const RBXAvatar = (() => {
 					count += 1
 				}
 
-				const [px, py, pz] = [matrix.elements[12], matrix.elements[13], matrix.elements[14]]
-				return (x / count - px) ** 2 + (y / count - py) ** 2 + (z / count - pz) ** 2
+				return out.set(x / count, y / count, z / count)
+			}
+
+			const distanceTo = (group: ObjGroup, matrix: THREE.Matrix4) =>
+				centreOf(group, tempVector).distanceToSquared(position.setFromMatrixPosition(matrix))
+
+			/** Whether the group sits inside the part, so it is the part as a mesh we don't have. */
+			const isWithin = (group: ObjGroup, part: RigPart) => {
+				transform.copy(part.layeredMatrix).invert().multiply(inverseRenderMatrix)
+				const local = centreOf(group, tempVector).applyMatrix4(transform)
+
+				return part.rbxSize.every((size, axis) => Math.abs(local.getComponent(axis)) <= size / 2)
 			}
 
 			const playerGroups = groups.filter((x) => x.name.startsWith("Player"))
+			const unmatchedParts: RigPart[] = []
 			let numEmptyPartsAccepted = 15 - playerGroups.length
 
 			for (const part of Object.values(this.parts)) {
@@ -3465,23 +3477,6 @@ export const RBXAvatar = (() => {
 
 					if (mapping) {
 						matches.push({ group, mapping })
-					}
-				}
-
-				if (matches.length === 0) {
-					// If the whole part was hidden by HSR, it doesn't get added into the render
-
-					if (numEmptyPartsAccepted > 0) {
-						numEmptyPartsAccepted -= 1
-					} else {
-						if (IS_DEV_MODE) {
-							console.log("Failed to find match for bodypart")
-							console.log(part.name, part.rbxMesh)
-							console.log(groups)
-							console.log(request)
-						}
-
-						request.failedToResolveAllAccessories = true
 					}
 				}
 
@@ -3558,15 +3553,41 @@ export const RBXAvatar = (() => {
 					part.geometry.setAttribute("normal", new THREE.BufferAttribute(normals, 3))
 					part.geometry.setIndex(new THREE.BufferAttribute(faces, 1))
 				} else {
-					part.geometry.deleteAttribute("position")
-					part.geometry.deleteAttribute("normal")
-					part.geometry.deleteAttribute("uv")
-					part.geometry.setIndex(null)
+					unmatchedParts.push(part)
 				}
 
 				part.rbxLayered = {
 					wrapTarget: part.rbxBodypart.wrapTarget || part.rbxDefaultBodypart.wrapTarget,
 				}
+			}
+
+			for (const part of unmatchedParts) {
+				// The render's default head is another mesh than ours, so that part keeps its own.
+				const group = playerGroups.find((x) => isWithin(x, part))
+
+				if (group) {
+					playerGroups.splice(playerGroups.indexOf(group), 1)
+					continue
+				}
+
+				// If the whole part was hidden by HSR, it doesn't get added into the render
+				if (numEmptyPartsAccepted > 0) {
+					numEmptyPartsAccepted -= 1
+				} else {
+					if (IS_DEV_MODE) {
+						console.log("Failed to find match for bodypart")
+						console.log(part.name, part.rbxMesh)
+						console.log(groups)
+						console.log(request)
+					}
+
+					request.failedToResolveAllAccessories = true
+				}
+
+				part.geometry.deleteAttribute("position")
+				part.geometry.deleteAttribute("normal")
+				part.geometry.deleteAttribute("uv")
+				part.geometry.setIndex(null)
 			}
 
 			const handleGroups = groups.filter((x) => x.name.startsWith("Handle"))
