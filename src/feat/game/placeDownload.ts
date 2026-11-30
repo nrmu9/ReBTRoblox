@@ -2,9 +2,11 @@ import { defineFeature } from "@/core/features/define"
 import { html } from "@/core/html"
 import { query } from "@/core/query"
 import { GAME, routePlaceId } from "@/feat/game/dom"
-import { getAssetFileType, initExplorer, startDownload } from "@/pages/common"
 import { AssetCache } from "@/rbx/AssetCache"
 import { AssetType } from "@/rbx/Constants"
+import { getAssetFileType } from "@/rbx/assetTypes"
+import { initExplorer } from "@/feat/assetTools/explorer"
+import { startDownload } from "@/core/download"
 
 const download = (placeId: number) =>
 	AssetCache.loadBuffer(placeId, (ab: ArrayBuffer | null) => {

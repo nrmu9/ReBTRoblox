@@ -283,7 +283,6 @@ export const initInventoryTools = (): void => {
 /** Select and remove items on your own inventory page; not in the profile's embedded copy. */
 export const inventoryToolsFeature = defineFeature({
 	id: "inventoryTools",
-	settings: ["inventory.enabled", "inventory.inventoryTools"],
 	pages: "inventory",
 	live: false,
 	async run() {

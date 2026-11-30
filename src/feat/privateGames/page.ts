@@ -2,9 +2,8 @@ import { defineFeature } from "@/core/features/define"
 import { waitFor, watch } from "@/core/watch"
 import { html } from "@/core/html"
 import { query } from "@/core/query"
-import { formatNumber } from "@/core/util"
+import { formatNumber, formatUrlName } from "@/core/util"
 import { SETTINGS } from "@/feat/settings"
-import { formatUrlName } from "@/pages/common"
 import { thumbnails } from "@/api/cache"
 import {
 	type Badge,

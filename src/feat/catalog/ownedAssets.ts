@@ -398,7 +398,6 @@ const listenForCards = () => {
 /** A checkmark on Marketplace cards of items you own, from a cache of your inventory. */
 export const catalogOwnedAssetsFeature = defineFeature({
 	id: "catalogOwnedAssets",
-	settings: ["catalog.enabled", "catalog.showOwnedAssets"],
 	pages: "catalog",
 	// The page world's hook stays on the cards once installed.
 	live: false,

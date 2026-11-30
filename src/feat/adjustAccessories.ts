@@ -349,7 +349,6 @@ const initAdjustAccessories = () => {
 /** An Adjust panel to move, rotate and resize worn accessories, saved through the editor. */
 export const adjustAccessoriesFeature = defineFeature({
 	id: "adjustAccessories",
-	settings: ["avatar.enabled", "avatar.adjustAccessories"],
 	pages: "avatar",
 	// The page world's hook stays in the editor once installed.
 	live: false,

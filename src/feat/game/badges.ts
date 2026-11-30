@@ -2,8 +2,8 @@ import { defineFeature, type FeatureContext } from "@/core/features/define"
 import { html } from "@/core/html"
 import { clockFormat } from "@/feat/clock"
 import { GAME } from "@/feat/game/dom"
-import { loggedInUserPromise } from "@/pages/common"
 import { RobloxApi } from "@/rbx/RobloxApi"
+import { loggedInUserPromise } from "@/core/user"
 
 // The game's badge list: links, room for long descriptions, compact stats and which you own.
 

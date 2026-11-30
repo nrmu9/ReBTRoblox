@@ -10,7 +10,8 @@ import { formatDuration, segmentEnd } from "@/feat/activity/shared"
 import { clockFormat } from "@/feat/clock"
 import { createSettler, rampValue } from "@/feat/liveSample"
 import { getCachedServerLocation, getServerDetails, regionLabel } from "@/feat/serverDetails"
-import { formatNumber, loggedInUserPromise } from "@/pages/common"
+import { formatNumber } from "@/core/util"
+import { loggedInUserPromise } from "@/core/user"
 
 /** The latest numbers, which the exact counts read too so neither undoes the other. */
 export const liveCounts: { visits: number | null } = { visits: null }

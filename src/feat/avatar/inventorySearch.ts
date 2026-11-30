@@ -5,7 +5,7 @@ import { STATE_LAYER } from "@/ui/stateLayer"
 import { html } from "@/core/html"
 import { injectScript } from "@/core/messaging"
 import { isId } from "@/core/pageInput"
-import { delay, getJson } from "@/core/util"
+import { delay, formatNumber, formatUrlName, getJson } from "@/core/util"
 import {
 	filterItems,
 	groupOfItem,
@@ -27,8 +27,8 @@ import {
 import { ASSET_TYPES, GROUP_LABELS, GROUP_ORDER } from "@/feat/avatar/itemTypes"
 import { toast } from "@/ui/toast"
 import { getThumb } from "@/feat/quickSearch/sources"
-import { formatNumber, formatUrlName, loggedInUserPromise } from "@/pages/common"
 import { BATCH, chunks } from "@/rbx/requests"
+import { loggedInUserPromise } from "@/core/user"
 
 type ListSort = Exclude<InventorySort, "name">
 

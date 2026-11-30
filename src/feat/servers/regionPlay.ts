@@ -1,13 +1,13 @@
 import { defineFeature } from "@/core/features/define"
 import { isId } from "@/core/pageInput"
 import { routePlaceId } from "@/feat/game/dom"
-import { loggedInUserPromise } from "@/pages/common"
 import { watch } from "@/core/watch"
 import { html } from "@/core/html"
 import { injectScript } from "@/core/messaging"
 import { btrLocalStorage } from "@/core/storage"
 import { SETTINGS } from "@/feat/settings"
-import { getCachedServerLocation, robloxDataCenters } from "@/feat/serverDetails"
+import { getCachedServerLocation, SERVER_DETAILS_KEY } from "@/feat/serverDetails"
+import { robloxDataCenters } from "@/feat/servers/locations"
 import { findServerInRegion } from "@/feat/servers/regionFinder"
 import { stateLayer } from "@/ui/stateLayer"
 import {
@@ -21,12 +21,12 @@ import {
 	type RegionPick,
 	type RegionPlace,
 } from "@/feat/servers/regions"
+import { loggedInUserPromise } from "@/core/user"
 
 const PICK = "gamedetails.preferredRegion"
 const SEEN = "serverRegionsSeen"
 const MAX_SEEN = 300
-/** serverDetails.ts keeps each lookup under this key. */
-const LOOKUP_KEY = `${btrLocalStorage.keyPrefix}serverDetailsV3-`
+const LOOKUP_KEY = `${btrLocalStorage.keyPrefix}${SERVER_DETAILS_KEY}`
 const STATUS_TIME = 8e3
 /** Roblox takes a moment to start, so a second click soon after doesn't join twice. */
 const JOIN_COOLDOWN = 4e3

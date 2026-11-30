@@ -3,14 +3,14 @@ import { html } from "@/core/html"
 import { injectScript } from "@/core/messaging"
 import { queryReq } from "@/core/query"
 import { GAME, gameMeta } from "@/feat/game/dom"
-import { formatUrlName, redirectEvents } from "@/pages/common"
+import { formatUrlName } from "@/core/util"
+import { redirectEvents } from "@/core/elements"
 
 // Servers first, the description in its own box, and the about tab's rest below it.
 
 /** Wraps the description and recommendations so the layout can move them out of React's tree. */
 export const gameReactHooksFeature = defineFeature({
 	id: "gameReactHooks",
-	settings: "gamedetails.enabled",
 	pages: "gamedetails",
 	page: { name: "gamedetails", eager: true },
 })

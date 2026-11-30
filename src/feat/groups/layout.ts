@@ -59,7 +59,6 @@ let templatesChanged = false
 /** Announcements above the tabs, posts below them, and room for a Payouts tab. */
 export const groupLayoutFeature = defineFeature({
 	id: "groupLayout",
-	settings: ["groups.enabled", "groups.modifyLayout"],
 	pages: "groups",
 	page: { name: "groupsModifyLayout", eager: true },
 	live: false,

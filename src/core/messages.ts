@@ -13,6 +13,7 @@ import type { CheckTimes } from "@/feat/activity/schedule"
 import type { Meta, Worn } from "@/feat/adjustAccessories"
 import type { ErrorReport } from "@/feat/errorLog"
 import type { RateOption } from "@/feat/robuxToCash"
+import type { PageHookName } from "@/core/features/define"
 import type { GroupTotal, SpendRecord, Total } from "@/feat/spending/data"
 import type { SpendingSummary } from "@/feat/spending/scan"
 import type { RecentGame } from "@/feat/home/continueOrder"
@@ -51,7 +52,8 @@ export interface ServerJoinInfo {
 }
 
 export type ServerAddress =
-	| { success: true; address: string; info?: ServerJoinInfo }
+	/** location: where the background placed the address, null when it is in none of its tables. */
+	| { success: true; address: string; location: ServerLocation | null; info?: ServerJoinInfo }
 	| { success: false; status: number | null; message?: string | null }
 
 export type JoinLookup =
@@ -226,6 +228,8 @@ export type InjectedName = keyof InjectedFunctions
 export interface InjectEvents {
 	/** See src/entries/inject/functions.ts. */
 	call: { [K in InjectedName]: [name: K, args: Parameters<InjectedFunctions[K]>] }[InjectedName]
+	/** A feature's page hook: called each time the feature starts, installed only the first time. */
+	hook: [name: PageHookName]
 	updateSettings: [settings: PageSettings, cashOption: CashOption]
 	adjustAsset: [assetId: number, meta: Meta | null]
 	replayRobloxResponses: []

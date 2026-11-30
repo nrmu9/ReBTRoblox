@@ -145,7 +145,6 @@ const stateChanged = () => {
 /** Content, download and explorer buttons on a Creator Store asset's page. */
 export const createStoreFeature = defineFeature({
 	id: "createStore",
-	settings: "create.enabled",
 	pages: "create_store",
 	page: { name: "marketplacePageChanged", eager: true },
 	live: false,

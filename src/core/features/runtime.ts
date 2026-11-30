@@ -34,6 +34,8 @@ export interface RuntimeDeps {
 export interface FeatureRuntime {
 	/** Starts what applies to this page; site-wide features start on the first call only. */
 	load(site: SiteName, page: string | null, params: readonly string[]): void
+	/** Features that arrive later, such as a page's lazily loaded code; those for the open page start now. */
+	add(features: readonly Feature[]): void
 	/** Stops every page feature, as onPageReset does. */
 	reset(): void
 	isRunning(id: string): boolean
@@ -67,16 +69,9 @@ const isAbort = (signal: AbortSignal, error: unknown): boolean =>
 	(error === signal.reason ||
 		(error instanceof Error && (error.name === "AbortError" || error.message === "aborted")))
 
-export const createFeatureRuntime = (features: readonly Feature[], deps: RuntimeDeps): FeatureRuntime => {
+export const createFeatureRuntime = (initial: readonly Feature[], deps: RuntimeDeps): FeatureRuntime => {
+	const features: Feature[] = []
 	const seen = new Set<string>()
-
-	for (const feature of features) {
-		if (seen.has(feature.id)) {
-			throw new Error(`Feature "${feature.id}" is defined twice`)
-		}
-		seen.add(feature.id)
-	}
-
 	const running = new Map<string, AbortController>()
 	let site: SiteName | null = null
 	let page: { name: string; params: readonly string[] } | null = null
@@ -203,27 +198,46 @@ export const createFeatureRuntime = (features: readonly Feature[], deps: Runtime
 		}
 	}
 
+	// One listener per path; features added later join it.
 	const watched = new Map<SettingPath, Feature[]>()
 
-	for (const feature of features) {
+	const watchSettings = (feature: Feature) => {
 		for (const path of feature.settings) {
-			watched.set(path, [...(watched.get(path) ?? []), feature])
-		}
-	}
+			const users = watched.get(path)
 
-	for (const [path, users] of watched) {
-		try {
-			deps.onSettingChange(path, () => {
-				for (const feature of users) {
-					update(feature)
-				}
-			})
-		} catch (error) {
-			for (const feature of users) {
+			if (users) {
+				users.push(feature)
+				continue
+			}
+
+			const list = [feature]
+			watched.set(path, list)
+
+			try {
+				deps.onSettingChange(path, () => {
+					for (const user of list) {
+						update(user)
+					}
+				})
+			} catch (error) {
 				report(feature.id, error)
 			}
 		}
 	}
+
+	const register = (list: readonly Feature[]) => {
+		for (const feature of list) {
+			if (seen.has(feature.id)) {
+				throw new Error(`Feature "${feature.id}" is defined twice`)
+			}
+			seen.add(feature.id)
+		}
+
+		features.push(...list)
+		list.forEach(watchSettings)
+	}
+
+	register(initial)
 
 	return {
 		load(newSite, pageName, params) {
@@ -231,6 +245,16 @@ export const createFeatureRuntime = (features: readonly Feature[], deps: Runtime
 			page = pageName === null ? null : { name: pageName, params }
 
 			for (const feature of features) {
+				if (applies(feature) && isOn(feature)) {
+					start(feature)
+				}
+			}
+		},
+
+		add(list) {
+			register(list)
+
+			for (const feature of list) {
 				if (applies(feature) && isOn(feature)) {
 					start(feature)
 				}

@@ -3,10 +3,9 @@ import { defineFeature } from "@/core/features/define"
 import { watch } from "@/core/watch"
 import { html } from "@/core/html"
 import { isId, isRecord } from "@/core/pageInput"
-import { getJson } from "@/core/util"
+import { formatNumber, formatUrlName, getJson } from "@/core/util"
 import { chip, setChipPressed } from "@/feat/bulk/select"
 import { GROUPS_SEARCH, groupsListBar } from "@/feat/groups/listBar"
-import { formatNumber, formatUrlName } from "@/pages/common"
 
 // Kept for the tab's life, so going back to Pending doesn't start over.
 const TAB_KEY = "btr-communities-tab"

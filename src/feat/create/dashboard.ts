@@ -5,7 +5,6 @@ import { AssetCache } from "@/rbx/AssetCache"
 /** More options in an asset's menu on the Creator Dashboard, added in the page world. */
 export const createAssetOptionsFeature = defineFeature({
 	id: "createAssetOptions",
-	settings: ["create.enabled", "create.assetOptions"],
 	pages: "create_dashboard",
 	page: { name: "createAssetOptions", eager: true },
 })
@@ -50,7 +49,6 @@ const download = (button: HTMLElement) => {
 /** A download button on each version in a place's or model's version history. */
 export const createDownloadVersionFeature = defineFeature({
 	id: "createDownloadVersion",
-	settings: ["create.enabled", "create.downloadVersion"],
 	pages: "create_dashboard",
 	page: { name: "createDownloadVersion", eager: true },
 	live: false,

@@ -3,7 +3,7 @@ import { gameUniverseId } from "@/feat/game/dom"
 import { dateSince } from "@/core/date"
 import { watch } from "@/core/watch"
 import { html } from "@/core/html"
-import { formatNumber, getJson } from "@/core/util"
+import { formatNumber, formatUrlName, getJson } from "@/core/util"
 import { clockFormat } from "@/feat/clock"
 import { loadIcons } from "@/feat/game/icons"
 import {
@@ -15,7 +15,6 @@ import {
 	type UniversePlace,
 } from "@/feat/game/listSort"
 import { getPlaceVersions } from "@/feat/game/placeVersion"
-import { formatUrlName } from "@/pages/common"
 import { allPages, cursorParam } from "@/rbx/requests"
 
 // The first page is asked for with the page, to know if there is more than one place.

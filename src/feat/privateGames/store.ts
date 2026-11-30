@@ -1,7 +1,6 @@
 import { html } from "@/core/html"
 import { btrLocalStorage } from "@/core/storage"
-import { formatNumber, getJson } from "@/core/util"
-import { formatUrlName } from "@/pages/common"
+import { formatNumber, formatUrlName, getJson } from "@/core/util"
 import { type PlaceInfo, getIcons } from "@/feat/privateGames/data"
 
 // Nothing here buys anything: there are no Buy buttons.

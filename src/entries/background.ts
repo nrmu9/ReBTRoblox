@@ -4,7 +4,6 @@ import { contentScript } from "@/core/messaging"
 import "@/feat/sharedData"
 import "@/feat/settings"
 import "@/feat/contextMenu"
-import "@/feat/serverDetails"
 import "@/feat/instantJoinReserve"
 import "@/feat/privateGames/redirects"
 import "@/feat/hiddenPages/redirects"
@@ -16,6 +15,7 @@ import "@/feat/spending/scan"
 import "@/feat/spending/earnings"
 import { startWatching } from "@/feat/activity/watch"
 import { startSettingsSync } from "@/feat/settingsSync"
+import { startJoinService } from "@/feat/servers/joinService"
 import { startTracking } from "@/feat/activity/tracked"
 import { recordUpdate } from "@/feat/whatsNew"
 import { startErrorLog } from "@/feat/errorLog"
@@ -26,6 +26,7 @@ import "@/rbx/RobloxApi"
 installRateLimit()
 startErrorLog("background")
 startWatching()
+startJoinService()
 startSettingsSync()
 startTracking()
 

@@ -29,7 +29,6 @@ export const syncBookmarkRow = (): (() => void) =>
 /** Home's Bookmarks row, drawn in the page world and kept in step with removals here. */
 export const homeBookmarkRowFeature = defineFeature({
 	id: "homeBookmarkRow",
-	settings: "general.bookmarks",
 	pages: "home",
 	page: { name: "bookmarksRow", eager: true },
 	live: false,

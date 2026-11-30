@@ -15,15 +15,17 @@ import { injectedFunctions } from "@/entries/inject/functions"
 import type { CashOption, InitArgs, InjectedName, PageSettings } from "@/core/messages"
 import { leave } from "@/core/leave"
 import { EAGER_HOOKS } from "@/entries/inject/eagerHooks"
+import { mark } from "@/core/perf"
 
 // Runs at document_start: the content bundle can land after Roblox renders, too late for hooks.
 
+mark("inject")
 markEarlyPages()
 
 let applySettings: ((...args: InitArgs) => void) | null = null
 
 const startInject = () => {
-	const EAGER_HOOK_NAMES = EAGER_HOOKS.map(([name]) => name)
+	const EAGER_HOOK_NAMES: readonly InjectedName[] = EAGER_HOOKS.map(([name]) => name)
 
 	// "none" is how the robux conversion says off.
 	const isSettingOn = (path: string) => {
@@ -83,6 +85,16 @@ const startInject = () => {
 		callInjected(name, Array.isArray(args) ? args : [])
 	})
 
+	// A feature restarts on every page change and setting toggle; its hook must not stack up.
+	const hooked = new Set<InjectedName>()
+
+	contentScript.listen("hook", (name) => {
+		if (Object.hasOwn(injectedFunctions, name) && !hooked.has(name)) {
+			hooked.add(name)
+			callInjected(name)
+		}
+	})
+
 	// This world outlives an extension reload; the content script that drew the notice doesn't.
 	document.addEventListener("click", (ev) => {
 		const close = (ev.target as Element | null)?.closest?.(
@@ -130,6 +142,7 @@ const startInject = () => {
 }
 
 startInject()
+mark("inject-ready")
 
 document.addEventListener(
 	"btroblox/init",

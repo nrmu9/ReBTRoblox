@@ -11,14 +11,12 @@ export const favoritesAtTopFeature = defineFeature({
 
 export const recommendationPlayerCountFeature = defineFeature({
 	id: "recommendationPlayerCount",
-	settings: "home.showRecommendationPlayerCount",
 	pages: "home",
 	page: { name: "showRecommendationPlayerCount", eager: true },
 })
 
 export const instantGameHoverActionFeature = defineFeature({
 	id: "instantGameHoverAction",
-	settings: "home.instantGameHoverAction",
 	pages: "home",
 	page: { name: "instantGameHoverAction", eager: true },
 })

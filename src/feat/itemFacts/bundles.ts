@@ -1,6 +1,5 @@
 import { html } from "@/core/html"
-import { getJson } from "@/core/util"
-import { formatUrlName } from "@/pages/common"
+import { formatUrlName, getJson } from "@/core/util"
 import { getIcons } from "@/feat/privateGames/data"
 import { type Named, parseBundles } from "@/feat/itemFacts/parse"
 import type { ShowFact } from "@/feat/itemFacts/rows"

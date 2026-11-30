@@ -26,12 +26,18 @@ import { RobuxToCash } from "@/feat/robuxToCash"
 import { SettingsModal } from "@/feat/settingsModal"
 import { startRateLimitNotice } from "@/feat/rateLimitNotice"
 import { startFeatures } from "@/core/features/install"
-import { FEATURES } from "@/feat/features"
+import { createPageFeatures } from "@/core/features/pages"
+import { loadPageGroup } from "@/core/features/pageScripts"
+import { SITE_FEATURES } from "@/feat/features"
+import { PAGE_GROUPS } from "@/feat/pageGroups"
 
 import "@/feat/fastSearch"
 import "@/feat/navigation"
 import "@/feat/contextMenu"
 import "@/feat/loadFeature"
+import { mark } from "@/core/perf"
+
+mark("main")
 
 installExtensions()
 installRateLimit()
@@ -45,10 +51,19 @@ if (__DEV__ && IS_DEV_MODE) {
 	void import("@/dev/probe").then(({ startDevProbe }) => startDevProbe())
 }
 
+// Run while settings load; the manifest has usually added the page's code already.
+const pageFeatures = createPageFeatures(PAGE_GROUPS, loadPageGroup)
+const firstPage = getCurrentPage()
+
+if (firstPage) {
+	pageFeatures.preload(firstPage.name)
+}
+
 // The loader has already verified the document and set btr-loaded.
 document.documentElement.setAttribute("btr-loaded", "true")
 
 SETTINGS.load(() => {
+	mark("settings")
 	startRateLimitNotice()
 
 	injectScript.init(SETTINGS.serializeForPage(), IS_DEV_MODE, RobuxToCash.getSelectedOption())
@@ -59,7 +74,7 @@ SETTINGS.load(() => {
 	)
 
 	const initialized: Record<string, boolean> = {}
-	const features = startFeatures(FEATURES)
+	const features = startFeatures(SITE_FEATURES)
 
 	const onPageChanged = () => {
 		if (currentPage) {
@@ -111,6 +126,10 @@ SETTINGS.load(() => {
 
 			// Before onPageLoad, where these features used to sit, so their elements keep their places.
 			features.load(site, page.name, page.matches)
+			void pageFeatures.open(page.name, features).then(
+				() => mark("features"),
+				(error: unknown) => console.error(error),
+			)
 
 			if (pageLoad[page.name]) {
 				for (const fn of pageLoad[page.name]) {

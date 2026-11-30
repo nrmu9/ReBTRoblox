@@ -3,7 +3,6 @@ import { defineFeature } from "@/core/features/define"
 /** The Advanced link next to Redraw, which opens the editor's own advanced accessories dialog. */
 export const avatarHooksFeature = defineFeature({
 	id: "avatarHooks",
-	settings: "avatar.enabled",
 	pages: "avatar",
 	page: { name: "avatar", eager: true },
 })

@@ -7,6 +7,9 @@ import { createFeatureRuntime, featureError, type RuntimeDeps } from "@/core/fea
 import { EAGER_HOOKS } from "@/entries/inject/eagerHooks"
 import { eagerHookProblems } from "@/core/features/eager"
 import { cacheRobuxAmountFeature, higherRobuxPrecisionFeature } from "@/feat/robux/balanceHooks"
+import { createPageFeatures, type GroupExports } from "@/core/features/pages"
+import { PAGE_GROUPS } from "@/feat/pageGroups"
+import { readdirSync } from "node:fs"
 
 const harness = (settings: Record<string, unknown> = {}) => {
 	const listeners = new Map<string, Set<(value: unknown) => void>>()
@@ -68,7 +71,7 @@ const feature = (
 		pages: "profile",
 		...rest,
 		...(settings ? { settings: settings as SettingPath | SettingPath[] } : {}),
-	})
+	} as FeatureDefinition)
 }
 
 const throws = (fn: () => unknown) => {
@@ -392,16 +395,77 @@ test("eager page hooks match what the page world installs at document_start", ()
 		[],
 	)
 
-	const hooked = (settings: string[]) =>
-		defineFeature({
-			id: "x",
-			pages: "www",
-			settings: settings as SettingPath[],
-			page: { name: "cacheRobuxAmount", eager: true },
-		})
+	const hooked = defineFeature({
+		id: "x",
+		pages: "www",
+		page: { name: "cacheRobuxAmount", eager: true },
+	})
 
-	assert.equal(eagerHookProblems([hooked(["general.other"])], EAGER_HOOKS).length, 1)
-	assert.equal(eagerHookProblems([hooked(["general.cacheRobuxAmount"])], []).length, 1)
+	// The settings come from EAGER_HOOKS, so only a hand-made Feature can disagree with it.
+	assert.deepEqual(hooked.settings, ["general.cacheRobuxAmount"])
+	assert.deepEqual(eagerHookProblems([hooked], EAGER_HOOKS), [])
+	const drifted = { ...hooked, settings: ["general.other" as SettingPath] }
+	assert.equal(eagerHookProblems([drifted], EAGER_HOOKS).length, 1)
+	assert.equal(eagerHookProblems([hooked], []).length, 1)
+})
+
+test("features added later join the running page and their settings", () => {
+	const { deps, set } = harness({ "profile.on": true })
+	const ran: string[] = []
+	const runtime = createFeatureRuntime([feature({ id: "site", pages: "www" })], deps)
+
+	runtime.load("www", "profile", ["1"])
+	runtime.add([
+		feature({ id: "here", settings: "profile.on", run: (ctx) => void ran.push(`here:${ctx.params[0]}`) }),
+		feature({ id: "elsewhere", pages: "home", run: () => void ran.push("elsewhere") }),
+	])
+
+	assert.deepEqual(ran, ["here:1"])
+	set("profile.on", false)
+	assert.equal(runtime.isRunning("here"), false)
+	set("profile.on", true)
+	assert.equal(runtime.isRunning("here"), true)
+	assert.ok(throws(() => runtime.add([feature({ id: "site" })])))
+})
+
+test("a page group's code loads once, and each of its pages adds its own list once", async () => {
+	const { deps } = harness()
+	const loads: string[] = []
+	let fail = true
+	const lists: GroupExports = {
+		profile: [feature({ id: "onProfile" })],
+		friends: [feature({ id: "onFriends", pages: "friends" })],
+	}
+	const pages = createPageFeatures({ profile: "people", friends: "people", home: "home" }, (group) => {
+		loads.push(group)
+		if (group === "home" && fail) {
+			fail = false
+			return Promise.reject(new Error("chunk failed"))
+		}
+		return Promise.resolve(group === "people" ? lists : {})
+	})
+	const runtime = createFeatureRuntime([], deps)
+
+	runtime.load("www", "profile", [])
+	await pages.open("profile", runtime)
+	assert.equal(runtime.isRunning("onProfile"), true)
+
+	runtime.reset()
+	runtime.load("www", "friends", [])
+	await pages.open("friends", runtime)
+	await pages.open("profile", runtime)
+	assert.equal(runtime.isRunning("onFriends"), true)
+	assert.equal(runtime.isRunning("onProfile"), false)
+
+	await assert.rejects(pages.open("home", runtime))
+	await pages.open("home", runtime)
+	await pages.open("account", runtime)
+	assert.deepEqual(loads, ["people", "home", "home"])
+})
+
+test("every file in src/feat/pages is a page group", () => {
+	const files = readdirSync("src/feat/pages").map((file) => file.replace(/\.ts$/, ""))
+	assert.deepEqual(new Set(Object.values(PAGE_GROUPS)), new Set(files))
 })
 
 // Never called: these lines only have to fail the typecheck.
@@ -410,6 +474,15 @@ export const typeChecks = () => {
 	defineFeature({ id: "x", pages: "www", settings: "profile.instantJion" })
 	// @ts-expect-error a page that doesn't exist
 	defineFeature({ id: "x", pages: "profil" })
+	// @ts-expect-error an eager hook's settings come from EAGER_HOOKS
+	defineFeature({
+		id: "x",
+		pages: "www",
+		settings: "general.cacheRobuxAmount",
+		page: { name: "cacheRobuxAmount", eager: true },
+	})
+	// @ts-expect-error a hook EAGER_HOOKS doesn't install at document_start
+	defineFeature({ id: "x", pages: "www", page: { name: "initReactFriends", eager: true } })
 	defineFeature({
 		id: "x",
 		pages: "profile",

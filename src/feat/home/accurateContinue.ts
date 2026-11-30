@@ -191,7 +191,6 @@ let started = false
 
 export const accurateContinueFeature = defineFeature({
 	id: "accurateContinue",
-	settings: "home.accurateContinue",
 	pages: "home",
 	page: { name: "accurateContinue", eager: true },
 	live: false,

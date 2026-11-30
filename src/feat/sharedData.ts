@@ -14,7 +14,7 @@ interface FirefoxBrowser {
 
 export const SHARED_DATA = {
 	payloadIndex: undefined as number | undefined,
-	payloadScript: undefined as { unregister: () => void } | null | undefined,
+	payloadScripts: [] as { unregister: () => void }[],
 	payloadPromise: undefined as DeferredPromise | undefined,
 	_loadPromise: deferredPromise(),
 	_loaded: false,
@@ -48,10 +48,10 @@ export const SHARED_DATA = {
 		} else {
 			const thisIndex = (this.payloadIndex = (this.payloadIndex || 0) + 1)
 
-			if (this.payloadScript) {
-				this.payloadScript.unregister()
-				this.payloadScript = null
+			for (const script of this.payloadScripts) {
+				script.unregister()
 			}
+			this.payloadScripts = []
 
 			// Firefox gives the manifest's script paths back in its own form, not as written.
 			const entries = (chrome.runtime.getManifest().content_scripts ?? []).filter((entry) =>
@@ -63,27 +63,28 @@ export const SHARED_DATA = {
 				return
 			}
 
-			const details = entries[0]
-
-			;(browser as unknown as FirefoxBrowser).contentScripts
-				.register({
-					matches: [...new Set(entries.flatMap((entry) => entry.matches ?? []))],
-					excludeMatches: [...new Set(entries.flatMap((entry) => entry.exclude_matches ?? []))],
-					js: [
-						{
-							code: `const SHARED_DATA_PAYLOAD = ${dataString}; window.ReBTRoblox?.SHARED_DATA?.payloadPromise?.$resolve()`,
-						},
-					],
-					allFrames: details.all_frames,
-					runAt: details.run_at,
-				})
-				.then((payloadScript: any) => {
-					if (this.payloadIndex === thisIndex) {
-						this.payloadScript = payloadScript
-					} else {
-						payloadScript.unregister()
-					}
-				})
+			// One per entry: they differ in frames, and the frame pages' entries are excluded from the rest.
+			for (const entry of entries) {
+				void (browser as unknown as FirefoxBrowser).contentScripts
+					.register({
+						matches: entry.matches ?? [],
+						excludeMatches: entry.exclude_matches ?? [],
+						js: [
+							{
+								code: `const SHARED_DATA_PAYLOAD = ${dataString}; window.ReBTRoblox?.SHARED_DATA?.payloadPromise?.$resolve()`,
+							},
+						],
+						allFrames: entry.all_frames,
+						runAt: entry.run_at,
+					})
+					.then((payloadScript) => {
+						if (this.payloadIndex === thisIndex) {
+							this.payloadScripts.push(payloadScript)
+						} else {
+							payloadScript.unregister()
+						}
+					})
+			}
 		}
 	},
 

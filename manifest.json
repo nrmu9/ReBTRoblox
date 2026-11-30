@@ -24,7 +24,7 @@
 				"*://*/*/user-sponsorship/*"
 			],
 			"run_at": "document_start",
-			"all_frames": true,
+			"all_frames": false,
 			"world": "MAIN"
 		},
 		{
@@ -37,12 +37,12 @@
 			],
 			"css": ["css/early.css"],
 			"run_at": "document_start",
-			"all_frames": true
+			"all_frames": false
 		},
 		{
 			"matches": ["*://create.roblox.com/*"],
 			"run_at": "document_start",
-			"all_frames": true
+			"all_frames": false
 		}
 	]
 }

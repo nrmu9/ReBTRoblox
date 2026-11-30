@@ -7,7 +7,6 @@ import { RobuxToCash } from "@/feat/robuxToCash"
 /** Cash next to the Robux amounts on /transactions, drawn in the page world. */
 export const transactionsCashFeature = defineFeature({
 	id: "transactionsCash",
-	settings: "general.robuxToUSDRate",
 	pages: "money",
 	page: { name: "money", eager: true },
 })

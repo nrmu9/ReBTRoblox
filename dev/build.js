@@ -22,6 +22,11 @@ const FIREFOX_MIN = 140
 const CHROME_MIN = 125
 
 const LAZY_DIR = "lazy"
+// js/pages/<group>.js: a group of pages' features (src/feat/pageGroups.ts).
+const PAGES_DIR = "pages"
+// Unminified bytes would be more, but this is what each tab parses before Roblox's own scripts run.
+const BUDGETS = { "main.js": 360 * 1024, "inject.js": 105 * 1024 }
+const report = args.includes("--report")
 
 const SRC = path.join(ROOT, "src")
 const entry = (name) => path.join(SRC, "entries", `${name}.ts`)
@@ -89,7 +94,11 @@ const TARGETS = {
 			// Chrome resolves dynamic imports only for web accessible resources.
 			manifest.web_accessible_resources = [
 				{
-					resources: [...shared.web_accessible_resources, `/js/${LAZY_DIR}/*`],
+					resources: [
+						...shared.web_accessible_resources,
+						`/js/${LAZY_DIR}/*`,
+						`/js/${PAGES_DIR}/*`,
+					],
 					matches: ["*://*.roblox.com/*"],
 				},
 			]
@@ -102,8 +111,10 @@ const PAGES = JSON.parse(fs.readFileSync(path.join(ROOT, "src/core/pages.json"),
 const BASE_CSS = JSON.parse(fs.readFileSync(path.join(ROOT, "src/core/baseCss.json"), "utf8"))
 const DEFAULT_HOSTS = ["www.roblox.com", "web.roblox.com"]
 
+const patterns = (hosts, paths) => hosts.flatMap((host) => paths.map((pattern) => `*://${host}${pattern}`))
+
 /** The manifest adds CSS before first paint; from content.js Roblox had already drawn. */
-const addStylesheets = (manifest) => {
+const addBaseStylesheets = (manifest) => {
 	for (const entry of manifest.content_scripts) {
 		if (entry.world === "MAIN") {
 			continue
@@ -115,29 +126,65 @@ const addStylesheets = (manifest) => {
 
 		entry.css = [...new Set([...(entry.css ?? []), ...BASE_CSS[host].map((file) => `css/${file}`)])]
 	}
+}
 
-	for (const page of Object.values(PAGES)) {
-		if (!page.paths || !page.css.length) {
+/**
+ * Scripts run in the top frame only, but on FRAME_PAGES, which get entries of their own that include
+ * frames; the other entries leave those pages out, so no frame runs a script twice.
+ */
+const addFramePages = (manifest, framePages) => {
+	const framed = framePages.map((name) => PAGES[name])
+	const paths = framed.flatMap((page) => page.paths)
+	const excluded = framed.flatMap((page) => page.excludePaths ?? [])
+	const entries = []
+
+	for (const entry of manifest.content_scripts) {
+		entries.push(entry)
+
+		const hosts = DEFAULT_HOSTS.filter((host) =>
+			entry.matches.some((match) => match.includes(`://${host}/`)),
+		)
+
+		if (!hosts.length || !paths.length) {
+			continue
+		}
+
+		entries.push({
+			...entry,
+			matches: patterns(hosts, paths),
+			exclude_matches: [...(entry.exclude_matches ?? []), ...patterns(hosts, excluded)],
+			all_frames: true,
+		})
+		entry.exclude_matches = [...(entry.exclude_matches ?? []), ...patterns(hosts, paths)]
+	}
+
+	manifest.content_scripts = entries
+}
+
+/** Each page's features (js/pages/<group>.js) and stylesheets, added at document_start like main.js. */
+const addPageEntries = (manifest, { pageGroups, framePages }) => {
+	for (const [name, page] of Object.entries(PAGES)) {
+		const group = pageGroups[name]
+		const css = dev ? [] : page.css.map((file) => `css/${file}`)
+
+		if (!page.paths || (!group && !css.length)) {
 			continue
 		}
 
 		const hosts = page.domainMatches ?? DEFAULT_HOSTS
 
 		manifest.content_scripts.push({
-			matches: hosts.flatMap((host) => page.paths.map((pattern) => `*://${host}${pattern}`)),
-			...(page.excludePaths && {
-				exclude_matches: hosts.flatMap((host) =>
-					page.excludePaths.map((pattern) => `*://${host}${pattern}`),
-				),
-			}),
-			css: page.css.map((file) => `css/${file}`),
+			matches: patterns(hosts, page.paths),
+			...(page.excludePaths && { exclude_matches: patterns(hosts, page.excludePaths) }),
+			...(group && { js: [`js/${PAGES_DIR}/${group}.js`] }),
+			...(css.length && { css }),
 			run_at: "document_start",
-			all_frames: true,
+			all_frames: framePages.includes(name),
 		})
 	}
 }
 
-const writeManifest = () => {
+const writeManifest = (layout) => {
 	const shared = JSON.parse(fs.readFileSync(path.join(ROOT, "manifest.json"), "utf8"))
 	const { version } = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"))
 	const spec = TARGETS[target]
@@ -175,8 +222,11 @@ const writeManifest = () => {
 	}
 
 	if (!dev) {
-		addStylesheets(manifest)
+		addBaseStylesheets(manifest)
 	}
+
+	addFramePages(manifest, layout.framePages)
+	addPageEntries(manifest, layout)
 
 	if (dev) {
 		const hosts = target === "chrome" ? "host_permissions" : "permissions"
@@ -230,36 +280,33 @@ const lazyFile = (id) => `js/${LAZY_DIR}/${id.replace(/\.tsx?$/, "")}.js`
 
 const LAZY_IMPORT = /import\("btr-lazy:([^"]+)"\)/g
 
-/** Shared by the two builds; used is null (every module offered) until the lazy build runs. */
+/** Shared by the builds; used is null (every module offered) until the page and lazy builds have run. */
 const graph = {
 	startup: new Set(),
 	eager: new Set(),
 	lazy: new Set(),
 	used: null,
+	// Page code that more than one script reaches: main.js holds it, so there is one copy.
+	promoted: new Set(),
+	// Per output file, its modules' sizes: for the budget and --report.
+	sizes: {},
 }
 
-const sameSet = (a, b) => a?.size === b?.size && [...a].every((item) => b.has(item))
+const recordSizes = (metafile) => {
+	for (const [file, output] of Object.entries(metafile.outputs)) {
+		graph.sizes[path.basename(file)] = {
+			bytes: output.bytes,
+			inputs: Object.entries(output.inputs).map(([input, { bytesInOutput }]) => [input, bytesInOutput]),
+		}
+	}
+}
 
-/** Modules lazy features use register themselves, so features share their state, not a copy. */
-const startupBundle = {
-	name: "startup-bundle",
+const slash = (file) => file.split(path.sep).join("/")
+
+/** import() of our own code: an entry of the lazy build, loaded from the extension when called. */
+const lazyImports = {
+	name: "lazy-imports",
 	setup(build) {
-		build.onLoad({ filter: /\.tsx?$/ }, (args) => {
-			const id = moduleId(args.path)
-
-			if (!id || (graph.used && !graph.used.has(id))) {
-				return undefined
-			}
-
-			const self = JSON.stringify(`./${path.basename(args.path)}`)
-			const contents =
-				fs.readFileSync(args.path, "utf8") +
-				`\nimport * as __btrSelf from ${self}\n` +
-				`;((globalThis as any).__btrModules ??= {})[${JSON.stringify(id)}] = __btrSelf\n`
-
-			return { contents, loader: args.path.endsWith("x") ? "tsx" : "ts" }
-		})
-
 		build.onResolve({ filter: /.*/ }, async (args) => {
 			if (args.kind !== "dynamic-import" || args.pluginData?.inner) {
 				return undefined
@@ -280,9 +327,58 @@ const startupBundle = {
 			graph.lazy.add(id)
 			return { path: `btr-lazy:${id}`, external: true }
 		})
+	},
+}
 
-		build.onStart(() => {
-			graph.lazy.clear()
+const writeClassic = (result) => {
+	for (const file of result.outputFiles) {
+		let text = file.text
+
+		if (file.path.endsWith(".js")) {
+			text = text.replace(
+				LAZY_IMPORT,
+				(_, id) => `import(chrome.runtime.getURL(${JSON.stringify(lazyFile(id))}))`,
+			)
+
+			if (text.includes("btr-lazy:")) {
+				throw new Error(`${path.basename(file.path)}: a dynamic import was left unresolved`)
+			}
+		}
+
+		fs.mkdirSync(path.dirname(file.path), { recursive: true })
+		fs.writeFileSync(file.path, text)
+	}
+
+	recordSizes(result.metafile)
+}
+
+/** Modules lazy features use register themselves, so features share their state, not a copy. */
+const startupBundle = {
+	name: "startup-bundle",
+	setup(build) {
+		build.onLoad({ filter: /\.tsx?$/ }, (args) => {
+			const id = moduleId(args.path)
+			const register = id && (!graph.used || graph.used.has(id))
+			const promote = args.path === entry("main") && graph.promoted.size
+
+			if (!register && !promote) {
+				return undefined
+			}
+
+			let contents = fs.readFileSync(args.path, "utf8")
+
+			if (register) {
+				const self = JSON.stringify(`./${path.basename(args.path)}`)
+				contents +=
+					`\nimport * as __btrSelf from ${self}\n` +
+					`;((globalThis as any).__btrModules ??= {})[${JSON.stringify(id)}] = __btrSelf\n`
+			}
+
+			if (promote) {
+				contents += [...graph.promoted].map((shared) => `\nimport "@/${shared}"`).join("")
+			}
+
+			return { contents, loader: args.path.endsWith("x") ? "tsx" : "ts" }
 		})
 
 		build.onEnd((result) => {
@@ -290,23 +386,7 @@ const startupBundle = {
 				return
 			}
 
-			for (const file of result.outputFiles) {
-				let text = file.text
-
-				if (file.path.endsWith(".js")) {
-					text = text.replace(
-						LAZY_IMPORT,
-						(_, id) => `import(chrome.runtime.getURL(${JSON.stringify(lazyFile(id))}))`,
-					)
-
-					if (text.includes("btr-lazy:")) {
-						throw new Error(`${path.basename(file.path)}: a dynamic import was left unresolved`)
-					}
-				}
-
-				fs.mkdirSync(path.dirname(file.path), { recursive: true })
-				fs.writeFileSync(file.path, text)
-			}
+			writeClassic(result)
 
 			const { inputs } = result.metafile
 			graph.startup = new Set()
@@ -338,7 +418,7 @@ const startupBundle = {
 				}
 			}
 
-			walk(path.relative(ROOT, entry("main")).split(path.sep).join("/"))
+			walk(slash(path.relative(ROOT, entry("main"))))
 
 			// The other build would make a second copy of it, with its own state.
 			const both = [...graph.lazy].filter((id) => graph.startup.has(id))
@@ -348,26 +428,22 @@ const startupBundle = {
 					`main.js has ${both.join(", ")} already, so import it statically rather than with import()`,
 				)
 			}
+
+			const pageCode = [...graph.startup].filter((id) => id.startsWith(`${GROUPS_ID}/`))
+
+			if (pageCode.length) {
+				throw new Error(
+					`main.js imports ${pageCode.join(", ")}: page code comes only from its page script`,
+				)
+			}
 		})
 	},
 }
 
-/** Lazy features read main.js's modules from its registry rather than bundling them again. */
-const shareStartup = {
+/** Lazy features and page scripts read main.js's modules from its registry rather than bundling them again. */
+const shareStartup = (used) => ({
 	name: "share-startup",
 	setup(build) {
-		let used = new Set()
-
-		build.onStart(() => {
-			used = new Set()
-		})
-
-		build.onEnd((result) => {
-			if (!result.errors.length) {
-				graph.used = used
-			}
-		})
-
 		build.onResolve({ filter: /.*/ }, async (args) => {
 			if (args.kind === "entry-point" || args.pluginData?.inner) {
 				return undefined
@@ -395,7 +471,7 @@ const shareStartup = {
 				}
 			}
 
-			used.add(id)
+			used?.add(id)
 			return { path: id, namespace: "btr-shared" }
 		})
 
@@ -404,7 +480,7 @@ const shareStartup = {
 			loader: "js",
 		}))
 	},
-}
+})
 
 const startupConfig = {
 	...shared,
@@ -415,10 +491,10 @@ const startupConfig = {
 	// content.js sets __btrStart; "use strict" leads as esbuild's isn't a directive inside the if.
 	banner: { js: '"use strict";if(globalThis.__btrStart){' },
 	footer: { js: "}" },
-	plugins: [startupBundle],
+	plugins: [lazyImports, startupBundle],
 }
 
-const lazyConfig = () => ({
+const lazyConfig = (used) => ({
 	...shared,
 	entryPoints: Object.fromEntries(
 		[...graph.lazy].map((id) => [lazyFile(id).slice("js/".length, -".js".length), path.join(SRC, id)]),
@@ -426,94 +502,287 @@ const lazyConfig = () => ({
 	format: "esm",
 	splitting: true,
 	chunkNames: `${LAZY_DIR}/chunk-[hash]`,
-	plugins: [shareStartup],
+	logLevel: "warning",
+	plugins: [shareStartup(used)],
 })
+
+// src/core/features/pageScripts.ts reads these names. Registered rather than run, so the order the
+// manifest adds it and main.js in doesn't matter, and main.js runs it once.
+const pageConfig = (group, used) => ({
+	...shared,
+	entryPoints: { [`${PAGES_DIR}/${group}`]: path.join(GROUPS_DIR, `${group}.ts`) },
+	format: "iife",
+	globalName: "__btrPage",
+	write: false,
+	metafile: true,
+	logLevel: "warning",
+	banner: { js: `(globalThis.__btrPageCode??={})[${JSON.stringify(group)}]=()=>{"use strict";` },
+	footer: { js: `return __btrPage};globalThis.__btrPageArrived?.(${JSON.stringify(group)})` },
+	plugins: [
+		lazyImports,
+		shareStartup(used),
+		{
+			name: "write",
+			setup: (build) => build.onEnd((result) => !result.errors.length && writeClassic(result)),
+		},
+	],
+})
+
+const GROUPS_ID = "feat/pages"
+const GROUPS_DIR = path.join(SRC, GROUPS_ID)
+
+/** src/feat/pageGroups.ts, which may import types only: the layout of the page scripts. */
+const readPageGroups = async () => {
+	const file = path.join(SRC, "feat", "pageGroups.ts")
+	const result = await esbuild.build({
+		entryPoints: [file],
+		write: false,
+		format: "cjs",
+		logLevel: "silent",
+	})
+	const module = { exports: {} }
+	const noImports = () => {
+		throw new Error("src/feat/pageGroups.ts may import types only")
+	}
+
+	new Function("module", "exports", "require", result.outputFiles[0].text)(
+		module,
+		module.exports,
+		noImports,
+	)
+
+	const { PAGE_GROUPS: pageGroups, FRAME_PAGES: framePages } = module.exports
+	const groups = [...new Set(Object.values(pageGroups))].toSorted()
+	const files = fs
+		.readdirSync(GROUPS_DIR)
+		.map((name) => name.replace(/\.ts$/, ""))
+		.toSorted()
+
+	if (groups.join() !== files.join()) {
+		throw new Error(`src/feat/pages has ${files.join(", ")}, but PAGE_GROUPS names ${groups.join(", ")}`)
+	}
+
+	return { pageGroups, framePages, groups }
+}
+
+/** Every module outside main.js that each of these entries pulls in. */
+const reachedBy = async (entries) => {
+	const reach = new Map()
+
+	await Promise.all(
+		Object.entries(entries).map(async ([name, file]) => {
+			const result = await esbuild.build({
+				...shared,
+				entryPoints: [file],
+				format: "esm",
+				write: false,
+				metafile: true,
+				logLevel: "silent",
+				plugins: [lazyImports, shareStartup(null)],
+			})
+
+			for (const input of Object.keys(result.metafile.inputs)) {
+				const id = moduleId(path.join(ROOT, input))
+
+				if (id) {
+					reach.set(id, [...(reach.get(id) ?? []), name])
+				}
+			}
+		}),
+	)
+
+	return reach
+}
+
+/** Page code two scripts would each hold a copy of, with its own state, unless main.js has it. */
+const sharedPageCode = async (groups) => {
+	const reach = new Map()
+	const seen = new Set()
+	let entries = groups.map((group) => [`page:${group}`, path.join(GROUPS_DIR, `${group}.ts`)])
+
+	// Page code can import() more lazy code, which needs looking into as well.
+	while (entries.length) {
+		for (const [name] of entries) {
+			seen.add(name)
+		}
+
+		for (const [id, by] of await reachedBy(Object.fromEntries(entries))) {
+			reach.set(id, [...(reach.get(id) ?? []), ...by])
+		}
+
+		entries = [...graph.lazy]
+			.filter((id) => !seen.has(`lazy:${id}`))
+			.map((id) => [`lazy:${id}`, path.join(SRC, id)])
+	}
+
+	const promoted = new Set()
+
+	for (const [id, by] of reach) {
+		if (by.length > 1 && by.some((name) => name.startsWith("page:"))) {
+			if (graph.lazy.has(id)) {
+				throw new Error(`${id} is loaded with import(), but ${by.join(", ")} import it statically`)
+			}
+
+			promoted.add(id)
+		}
+	}
+
+	return promoted
+}
+
+/** main.js, the page scripts and the optional features, which each depend on the others' layout. */
+const buildContent = async () => {
+	const layout = await readPageGroups()
+	graph.used = null
+	graph.promoted = new Set()
+	graph.lazy = new Set()
+
+	await esbuild.build(startupConfig)
+	graph.promoted = await sharedPageCode(layout.groups)
+
+	if (graph.promoted.size) {
+		await esbuild.build(startupConfig)
+	}
+
+	const used = new Set()
+	await Promise.all([
+		esbuild.build(lazyConfig(used)),
+		...layout.groups.map((group) => esbuild.build(pageConfig(group, used))),
+	])
+
+	// Again, registering only what the others turned out to use.
+	graph.used = used
+	await esbuild.build(startupConfig)
+
+	return layout
+}
+
+const kb = (bytes) => `${(bytes / 1024).toFixed(1)} KB`
+
+/** Fails a release build, and warns in a dev one, when a script every tab runs grows past its budget. */
+const checkBudgets = () => {
+	const over = []
+
+	for (const [file, budget] of Object.entries(BUDGETS)) {
+		const size = graph.sizes[file]?.bytes
+
+		if (size > budget) {
+			over.push(`js/${file} is ${kb(size)}, over its ${kb(budget)} budget (node dev/build.js --report)`)
+		}
+	}
+
+	if (over.length && !dev) {
+		throw new Error(over.join("\n"))
+	}
+
+	for (const line of over) {
+		console.warn(`warning: ${line}`)
+	}
+}
+
+const REPORT_ROWS = 25
+
+const printReport = () => {
+	const files = Object.keys(graph.sizes)
+		.filter((file) => file.endsWith(".js"))
+		.toSorted((a, b) => (BUDGETS[b] ? 1 : 0) - (BUDGETS[a] ? 1 : 0) || a.localeCompare(b))
+
+	for (const file of files) {
+		const { bytes, inputs } = graph.sizes[file]
+		const budget = BUDGETS[file] ? ` of ${kb(BUDGETS[file])}` : ""
+		console.log(`\n${file}: ${kb(bytes)}${budget}`)
+
+		const shown = BUDGETS[file] ? Infinity : REPORT_ROWS
+		const rows = inputs.filter(([, size]) => size > 0).toSorted((a, b) => b[1] - a[1])
+		let promoted = 0
+
+		for (const [input, size] of rows.slice(0, shown)) {
+			const shared = file === "main.js" && graph.promoted.has(moduleId(path.join(ROOT, input)))
+			promoted += shared ? size : 0
+			console.log(`  ${kb(size).padStart(9)} ${shared ? "*" : " "} ${slash(input)}`)
+		}
+
+		if (rows.length > shown) {
+			console.log(`  ... and ${rows.length - shown} more`)
+		}
+
+		if (promoted) {
+			console.log(`  * ${kb(promoted)} of page code here as more than one script uses it`)
+		}
+	}
+}
 
 const run = async () => {
 	fs.rmSync(OUT, { recursive: true, force: true })
 	fs.mkdirSync(path.join(OUT, "js"), { recursive: true })
 
-	const classic = { ...shared, entryPoints: CLASSIC.map(entry), format: "iife" }
+	const classic = {
+		...shared,
+		entryPoints: CLASSIC.map(entry),
+		format: "iife",
+		metafile: true,
+		plugins: [
+			{
+				name: "sizes",
+				setup(build) {
+					build.onEnd((result) => result.metafile && recordSizes(result.metafile))
+				},
+			},
+		],
+	}
+
+	let layout
 
 	if (watch) {
 		await (await esbuild.context(classic)).watch()
 
-		// The two builds depend on each other, so each one rebuilds the other when that changed.
-		let startup = null
-		let lazy = null
-		let lazyIds = ""
-		let registered = null
+		// The content builds depend on each other's layout, so any change runs them all again.
 		let queue = Promise.resolve()
 
-		const serially = (task) => {
-			queue = queue.then(task).catch((err) => console.error(err))
-		}
-
-		const afterLazy = {
-			name: "after-lazy",
+		const rebuild = {
+			name: "rebuild-content",
 			setup(build) {
-				build.onEnd((result) => {
-					if (!result.errors.length && graph.used && !sameSet(graph.used, registered)) {
-						serially(() => startup.rebuild().catch(() => {}))
-					}
-				})
-			},
-		}
-
-		const afterStartup = {
-			name: "after-startup",
-			setup(build) {
-				build.onStart(() => {
-					registered = graph.used && new Set(graph.used)
-				})
 				build.onEnd((result) => {
 					if (result.errors.length) {
 						return
 					}
 
-					serially(async () => {
-						const ids = [...graph.lazy].toSorted().join()
-
-						// Another set of optional features: a build of its own.
-						if (lazy && ids !== lazyIds) {
-							await lazy.dispose()
-							lazy = null
-						}
-
-						if (lazy) {
-							await lazy.rebuild().catch(() => {})
-							return
-						}
-
-						lazyIds = ids
-						const config = lazyConfig()
-						lazy = await esbuild.context({ ...config, plugins: [...config.plugins, afterLazy] })
-						await lazy.rebuild().catch(() => {})
-						await lazy.watch()
-					})
+					queue = queue
+						.then(async () => {
+							layout = await buildContent()
+							checkBudgets()
+						})
+						.catch((err) => console.error(err))
 				})
 			},
 		}
 
-		startup = await esbuild.context({
-			...startupConfig,
-			plugins: [...startupConfig.plugins, afterStartup],
+		// Writes nothing: it watches every file main.js, the page scripts and the lazy code are made of.
+		const { groups } = await readPageGroups()
+		const watcher = await esbuild.context({
+			...shared,
+			entryPoints: [entry("main"), ...groups.map((group) => path.join(GROUPS_DIR, `${group}.ts`))],
+			outdir: path.join(OUT, ".watch"),
+			format: "esm",
+			splitting: true,
+			write: false,
+			logLevel: "silent",
+			plugins: [rebuild],
 		})
-		await startup.watch()
+		await watcher.watch()
+		await watcher.rebuild()
+		await queue
 	} else {
-		await Promise.all([
-			esbuild.build(classic),
-			(async () => {
-				await esbuild.build(startupConfig)
-				await esbuild.build(lazyConfig())
-				// Again, with only what the optional features turned out to use.
-				await esbuild.build(startupConfig)
-			})(),
-		])
+		;[layout] = await Promise.all([buildContent(), esbuild.build(classic)])
 	}
 
 	copyAssets()
-	writeManifest()
+	writeManifest(layout)
+	if (report) {
+		printReport()
+	}
+
+	checkBudgets()
 
 	if (!dev) {
 		checkNoDevCode()

@@ -6,8 +6,13 @@ plus an `AbortController`, an `onPageLoad` and an `onPageReset` per feature).
 
 ## Writing one
 
-Define it next to its code and add it to `FEATURES` in `src/feat/features.ts` (that list's order is
-the start order).
+Define it next to its code and add it to a list (each list's order is the start order):
+
+- site-wide features (`"www"`, `"create"`) to `SITE_FEATURES` in `src/feat/features.ts`, which is in
+  `main.js`, the script every tab runs;
+- a page's features to that page's list in its group, `src/feat/pages/<group>.ts` (the list is named
+  after the page, and typed so it only takes that page's features). `src/feat/pageGroups.ts` says which
+  group each page is in. A new page or group goes there too.
 
 ```ts
 import { defineFeature } from "@/core/features/define"
@@ -47,8 +52,8 @@ handlers are caught and logged as `[id] message`. A rejection caused by the feat
 
 ## Lifecycle
 
-- Page features start on every page load of a listed page, after that page's `pageInit` and before
-  its `onPageLoad` functions, and are aborted on the next reset.
+- Page features start on every page load of a listed page, once the page's code is in (see below:
+  a moment after old style `pageInit` and `onPageLoad` functions), and are aborted on the next reset.
 - Site-wide features (`"www"` or `"create"`) start once per document and run until their setting
   turns off.
 - Settings are live: turning an enabling setting off aborts the feature; turning it on starts it
@@ -56,20 +61,31 @@ handlers are caught and logged as `[id] message`. A rejection caused by the feat
   the next page load.
 - "On" means not `false` and not `"none"`, the same rule the page world's gates use.
 
+## Where the code runs
+
+`dev/build.js` builds each page group as `js/pages/<group>.js`, which the manifest adds at
+`document_start` to that group's pages, next to their stylesheets; `main.js` holds only the
+site-wide code. A page script registers its code rather than running it, and `main.js` runs it once,
+the first time one of its pages opens (`src/core/features/pageScripts.ts`). A page reached without a
+reload, which the manifest didn't add the script to, imports the same file. Page code that more than
+one script uses goes into `main.js`, so there is only ever one copy of it (`--report` marks it).
+
+Scripts run in the top frame only, except on `FRAME_PAGES` (the inventory, which the profile embeds).
+`main.js` and `inject.js` have size budgets: a release build fails past them, a dev build warns.
+`node dev/build.js --report` lists what each script holds.
+
 ## Page world
 
-`page: { name: "cacheRobuxAmount" }` calls that `src/entries/inject` function (it must take no
-arguments) before `run`, each time the feature starts; the page side registers it only once. A
-feature can have just `page` and no `run`.
+`page: { name: "fixChatMessages" }` calls that `src/entries/inject` function (it must take no
+arguments) before `run`, each time the feature starts; the page world installs it only the first
+time. A feature can have just `page` and no `run`.
 
-`eager: true` means the hook must already be installed at `document_start`, before the content
-script and its feature list exist, so it must also be listed in `src/entries/inject/eagerHooks.ts`
-with the same settings. A dev build reports any mismatch in the console (`eagerHookProblems`).
-Deriving that list from the features at build time is left for later: the feature modules import
-the whole content script, which the page world bundle must not include, so it needs a build step
-that evaluates only the declarations.
+`eager: true` means the page world installs the hook at `document_start`, before the content script
+and its feature lists exist, from `EAGER_HOOKS` in `src/entries/inject/eagerHooks.ts`. That list is
+the only place an eager hook's settings are written: the feature takes them from there and can't
+declare its own, so the two can't disagree. A dev build still checks (`eagerHookProblems`).
 
 ## Still old style
 
 `pageInit`, `onPageLoad` and `onPageReset` keep working and run alongside this. Move a feature over
-when you touch it: delete its wiring in the page file and add it to `FEATURES`.
+when you touch it: delete its wiring in the page file and add it to a list.

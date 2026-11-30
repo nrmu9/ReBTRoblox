@@ -3,7 +3,8 @@ import { RobloxApi } from "@/rbx/RobloxApi"
 import { waitForRobloxResponse } from "@/feat/robloxResponses"
 import { liveCounts } from "@/feat/gameStats"
 import { gameUniverseId } from "@/feat/game/dom"
-import { formatNumber, keepText } from "@/pages/common"
+import { formatNumber } from "@/core/util"
+import { keepText } from "@/core/elements"
 
 const VOTES = ["#vote-up-text", "#vote-down-text"]
 

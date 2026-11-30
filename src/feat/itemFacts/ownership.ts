@@ -1,5 +1,4 @@
 import { SETTINGS } from "@/feat/settings"
-import { loggedInUserPromise } from "@/pages/common"
 import type { ItemRef } from "@/feat/hiddenPages/paths"
 import { refreshInventoryTimes } from "@/feat/itemFacts/inventory"
 import {
@@ -10,6 +9,7 @@ import {
 	ownedTimes,
 } from "@/feat/itemFacts/parse"
 import { type ShowFact, formatFactDate } from "@/feat/itemFacts/rows"
+import { loggedInUserPromise } from "@/core/user"
 
 const inventoryKeyOf = (item: ItemRef, details: Record<string, unknown>): string | null => {
 	if (item.type === "Asset") {

@@ -2,9 +2,9 @@ import { api, orNull } from "@/api"
 import { games as gameCache, thumbnails } from "@/api/cache"
 import { html } from "@/core/html"
 import { shortCount, votePercent } from "@/feat/home/continueOrder"
-import { createPager } from "@/pages/common"
 import type { HiddenGame } from "@/feat/hiddenGames/lists"
 import { BATCH, inBatches } from "@/rbx/requests"
+import { createPager } from "@/ui/legacyPager"
 
 const ICON_SIZE = "150x150" as const
 

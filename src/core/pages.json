@@ -32,6 +32,12 @@
 	},
 	"groupadmin": {
 		"matches": ["^/groups/configure$", "^/communities/configure$"],
+		"paths": [
+			"/groups/configure",
+			"/groups/configure?*",
+			"/communities/configure",
+			"/communities/configure?*"
+		],
 		"css": []
 	},
 	"home": {
@@ -72,6 +78,7 @@
 	"create_dashboard": {
 		"domainMatches": ["create.roblox.com"],
 		"matches": ["^/dashboard/"],
+		"paths": ["/dashboard/*"],
 		"css": []
 	},
 	"create_store": {
@@ -92,6 +99,7 @@
 	},
 	"account": {
 		"matches": ["^/my/account"],
+		"paths": ["/my/account*"],
 		"css": []
 	}
 }

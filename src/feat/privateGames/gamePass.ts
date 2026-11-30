@@ -2,12 +2,12 @@ import { thumbnails } from "@/api/cache"
 import { html } from "@/core/html"
 import { defineFeature } from "@/core/features/define"
 import { waitFor } from "@/core/watch"
-import { formatNumber, getJson } from "@/core/util"
-import { formatUrlName, loggedInUserPromise } from "@/pages/common"
+import { formatNumber, formatUrlName, getJson } from "@/core/util"
 import { RobloxApi } from "@/rbx/RobloxApi"
 import { getIcons } from "@/feat/privateGames/data"
 import { passPlace } from "@/feat/privateGames/store"
 import { applyPageStyles, rememberPageStyles } from "@/feat/privateGames/styles"
+import { loggedInUserPromise } from "@/core/user"
 
 // A pass of a game Roblox won't show gets its error page, but its product info still answers.
 

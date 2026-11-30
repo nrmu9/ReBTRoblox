@@ -91,7 +91,6 @@ const mountPicker = async (container: HTMLElement, signal: AbortSignal) => {
 /** Color pickers for each body part above the editor's swatches, for any color at all. */
 export const fullRangeBodyColorsFeature = defineFeature({
 	id: "fullRangeBodyColors",
-	settings: ["avatar.enabled", "avatar.fullRangeBodyColors"],
 	pages: "avatar",
 	// The page world's hooks stay in the editor once installed.
 	live: false,

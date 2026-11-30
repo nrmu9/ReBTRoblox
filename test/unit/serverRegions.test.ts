@@ -12,6 +12,7 @@ import {
 	type RegionPlace,
 } from "@/feat/servers/regions"
 import { uptimeOrder, uptimePasses, versionPasses } from "@/feat/servers/filterRules"
+import { locateAddress, robloxDataCenters } from "@/feat/servers/locations"
 
 const location = (city: string, country: string, code: string, state?: string): ServerLocation =>
 	({
@@ -101,4 +102,12 @@ test("newest and oldest sort known starts and put unknown ones last", () => {
 	assert.deepEqual(uptimeOrder([30, null, 10, 20], "newest"), [1, 4, 3, 2])
 	assert.deepEqual(uptimeOrder([30, null, 10, 20], "oldest"), [3, 4, 1, 2])
 	assert.deepEqual(uptimeOrder([30, null], ""), [0, 0])
+})
+
+test("server addresses are placed in Roblox's and AWS's data centers", () => {
+	assert.equal(locateAddress("128.116.1.10")?.city, "Los Angeles")
+	assert.equal(locateAddress("44.192.0.1")?.country.name, "United States (AWS)")
+	assert.equal(locateAddress("10.0.0.1"), null)
+	assert.equal(locateAddress("not an address"), null)
+	assert.ok(robloxDataCenters().some((place) => place.city === "Tokyo"))
 })

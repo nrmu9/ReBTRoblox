@@ -1,5 +1,6 @@
 import type PAGES from "@/core/pages.json"
 import type { InjectedFunctions } from "@/entries/inject/functions"
+import { eagerHookSettings, type EagerHookName } from "@/entries/inject/eagerHooks"
 import type { SettingPath, SettingValue } from "@/feat/settings"
 import type { ElementOf, WaitOptions, WatchOptions } from "@/core/watch"
 
@@ -60,28 +61,42 @@ export type PageHookName = {
 	[K in keyof InjectedFunctions]: Parameters<InjectedFunctions[K]> extends [] ? K : never
 }[keyof InjectedFunctions]
 
-export interface PageHook {
-	name: PageHookName
-	/** Installed at document_start by src/entries/inject/eagerHooks.ts, which must list it with the same settings. */
-	eager?: boolean
-}
+export type PageHook =
+	| { name: PageHookName; eager?: false }
+	/** Installed at document_start, as listed in src/entries/inject/eagerHooks.ts. */
+	| { name: EagerHookName & PageHookName; eager: true }
 
-export interface FeatureDefinition<Id extends string = string> {
+interface FeatureBase<Id extends string, Scope extends FeatureScope> {
 	id: Id
-	/** Every one must be on. */
-	settings?: SettingPath | readonly SettingPath[]
-	pages: FeatureScope | readonly FeatureScope[]
+	pages: Scope | readonly Scope[]
 	run?(ctx: FeatureContext): void | Promise<void>
-	/** A page world function called before run; a second call is a no-op on that side. */
-	page?: PageHook
 	/** False when the feature cannot stop cleanly, so a setting change waits for the next page load. */
 	live?: boolean
 }
 
-export interface Feature<Id extends string = string> {
+// page: a page world function called before each run; the page world installs it only once.
+type Gates =
+	| {
+			/** Every one must be on. */
+			settings?: SettingPath | readonly SettingPath[]
+			page?: Extract<PageHook, { eager?: false }>
+	  }
+	| {
+			/** An eager hook's settings are the ones EAGER_HOOKS gates it on, so the two never disagree. */
+			settings?: never
+			page: Extract<PageHook, { eager: true }>
+	  }
+
+export type FeatureDefinition<
+	Id extends string = string,
+	Scope extends FeatureScope = FeatureScope,
+> = FeatureBase<Id, Scope> & Gates
+
+export interface Feature<Id extends string = string, Scope extends FeatureScope = FeatureScope> {
 	readonly id: Id
 	readonly settings: readonly SettingPath[]
-	readonly pages: readonly FeatureScope[]
+	/** Typed, so a page's list (src/feat/pages) can only hold that page's features. */
+	readonly pages: readonly Scope[]
 	readonly siteWide: boolean
 	readonly live: boolean
 	readonly page: PageHook | null
@@ -91,8 +106,10 @@ export interface Feature<Id extends string = string> {
 const list = <T>(value: T | readonly T[] | undefined): readonly T[] =>
 	value === undefined ? [] : Array.isArray(value) ? value : [value as T]
 
-/** The id is kept as its literal, so FEATURES can name every id as a type. */
-export const defineFeature = <const Id extends string>(definition: FeatureDefinition<Id>): Feature<Id> => {
+/** The id is kept as its literal, so the feature lists can name every id as a type. */
+export const defineFeature = <const Id extends string, const Scope extends FeatureScope>(
+	definition: FeatureDefinition<Id, Scope>,
+): Feature<Id, Scope> => {
 	const pages = list(definition.pages)
 
 	if (!definition.id || !pages.length) {
@@ -107,7 +124,9 @@ export const defineFeature = <const Id extends string>(definition: FeatureDefini
 
 	return {
 		id: definition.id,
-		settings: list(definition.settings),
+		settings: definition.page?.eager
+			? eagerHookSettings(definition.page.name)
+			: list(definition.settings),
 		pages,
 		siteWide,
 		live: definition.live ?? true,

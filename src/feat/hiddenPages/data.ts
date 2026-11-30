@@ -1,7 +1,6 @@
 import { getJson } from "@/core/util"
 import { api, orNull } from "@/api"
 import { users } from "@/api/cache"
-import { loggedInUserPromise } from "@/pages/common"
 import type { ItemRef } from "@/feat/hiddenPages/paths"
 import {
 	type HiddenItemInfo,
@@ -9,6 +8,7 @@ import {
 	parseBundleMeta,
 	parseDevelopAsset,
 } from "@/feat/hiddenPages/parse"
+import { loggedInUserPromise } from "@/core/user"
 
 const creatorName = async (creator: HiddenItemInfo["creator"]) => {
 	if (!creator || creator.name) {

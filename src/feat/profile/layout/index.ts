@@ -48,7 +48,6 @@ const section = (ctx: FeatureContext, fill: () => unknown) => {
 /** ReBTRoblox's profile layout, put after Roblox's own once it has drawn. */
 export const profileLayoutFeature = defineFeature({
 	id: "profileLayout",
-	settings: "profile.enabled",
 	pages: "profile",
 	page: { name: "profile", eager: true },
 	live: false,

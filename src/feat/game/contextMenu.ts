@@ -1,7 +1,7 @@
 import { defineFeature } from "@/core/features/define"
 import { ContextMenu } from "@/feat/contextMenu"
 import { GAME, gameMeta } from "@/feat/game/dom"
-import { onMouseEnter } from "@/pages/common"
+import { onMouseEnter } from "@/core/elements"
 
 /** Right-click entries for the game's links and for each server's id. */
 export const gameContextMenuFeature = defineFeature({

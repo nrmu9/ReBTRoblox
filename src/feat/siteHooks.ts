@@ -10,14 +10,12 @@ export const reactFriendsFeature = defineFeature({
 
 export const hideFriendActivityFeature = defineFeature({
 	id: "hideFriendActivity",
-	settings: "home.hideFriendActivity",
 	pages: "www",
 	page: { name: "hideFriendActivity", eager: true },
 })
 
 export const removeAccessoryLimitsFeature = defineFeature({
 	id: "removeAccessoryLimits",
-	settings: "avatar.removeAccessoryLimits",
 	pages: "www",
 	page: { name: "removeAccessoryLimits", eager: true },
 })
@@ -32,7 +30,6 @@ export const fixChatMessagesFeature = defineFeature({
 
 export const createWebpackHookFeature = defineFeature({
 	id: "createWebpackHook",
-	settings: "create.enabled",
 	pages: "create",
 	page: { name: "webpackHook", eager: true },
 })

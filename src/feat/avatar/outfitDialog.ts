@@ -1,9 +1,9 @@
 import { html } from "@/core/html"
 import type { Outfit, OutfitItem } from "@/feat/avatar/outfits"
 import { getThumb } from "@/feat/quickSearch/sources"
-import { formatUrlName } from "@/pages/common"
 import { roundButton } from "@/ui/button"
 import { dialog } from "@/ui/dialog"
+import { formatUrlName } from "@/core/util"
 
 export interface OutfitDialog {
 	body: HTMLElement

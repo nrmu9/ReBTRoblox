@@ -1,8 +1,9 @@
 import type { InjectedName } from "@/core/messages"
+import type { SettingPath } from "@/feat/settings"
 
-// Install-only hooks (DOM work here runs once on nothing); trailing names are setting gates.
-// A feature with page: { eager: true } must be listed here with its settings (test/unit/features.test.ts).
-export const EAGER_HOOKS: [InjectedName, ...string[]][] = [
+// Install-only hooks (DOM work here runs once on nothing), in install order; trailing names are setting gates.
+// The one list of them: a feature with page: { name, eager: true } takes its settings from here.
+export const EAGER_HOOKS = [
 	["avatar", "avatar.enabled"],
 	["fullRangeBodyColors", "avatar.enabled", "avatar.fullRangeBodyColors"],
 	["adjustAccessories", "avatar.enabled", "avatar.adjustAccessories"],
@@ -37,4 +38,10 @@ export const EAGER_HOOKS: [InjectedName, ...string[]][] = [
 	["voiceStatus"],
 	["buyWithoutReload", "catalog.buyWithoutReload"],
 	["bookmarksRow", "general.bookmarks"],
-]
+] as const satisfies readonly (readonly [InjectedName, ...SettingPath[]])[]
+
+export type EagerHookName = (typeof EAGER_HOOKS)[number][0]
+
+/** The settings that gate an eager hook, and so the feature that owns it. */
+export const eagerHookSettings = (name: EagerHookName): readonly SettingPath[] =>
+	(EAGER_HOOKS.find(([hook]) => hook === name)?.slice(1) ?? []) as SettingPath[]

@@ -1,11 +1,11 @@
 import { defineFeature } from "@/core/features/define"
 import { watch } from "@/core/watch"
 import { gameUniverseId } from "@/feat/game/dom"
-import { loggedInUserPromise } from "@/pages/common"
 import { html } from "@/core/html"
 import { backgroundScript } from "@/core/messaging"
 import { formatNumber } from "@/core/util"
 import { formatDay, purchasesText } from "@/feat/spending/ui"
+import { loggedInUserPromise } from "@/core/user"
 
 export const addGameSpent = async (
 	userId: number,

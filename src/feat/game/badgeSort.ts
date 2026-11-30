@@ -2,7 +2,7 @@ import { defineFeature } from "@/core/features/define"
 import { watch } from "@/core/watch"
 import { html } from "@/core/html"
 import { isId } from "@/core/pageInput"
-import { formatNumber, getJson } from "@/core/util"
+import { formatNumber, formatUrlName, getJson } from "@/core/util"
 import {
 	BADGE_SORTS,
 	isBadgeSort,
@@ -17,8 +17,8 @@ import { getIcons } from "@/feat/privateGames/data"
 import { badgeRarity } from "@/feat/privateGames/status"
 import { waitForRobloxResponse } from "@/feat/robloxResponses"
 import { SETTINGS } from "@/feat/settings"
-import { formatUrlName, loggedInUserPromise } from "@/pages/common"
 import { cursorParam, inBatches } from "@/rbx/requests"
+import { loggedInUserPromise } from "@/core/user"
 
 const SORT_SETTING = "gamedetails.badgeSortBy"
 const GRID_SETTING = "gamedetails.badgeGrid"

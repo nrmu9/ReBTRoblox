@@ -7,10 +7,10 @@ import { SETTINGS } from "@/feat/settings"
 import { delay, getJson } from "@/core/util"
 import type { RobloxPresence } from "@/rbx/requests"
 import { isId } from "@/core/pageInput"
-import { loggedInUserPromise } from "@/pages/common"
 import { button } from "@/ui/button"
 import { dialog } from "@/ui/dialog"
 import { stateLayer } from "@/ui/stateLayer"
+import { loggedInUserPromise } from "@/core/user"
 
 /** The least time between two questions about where someone is. */
 const ASK_GAP = 50
