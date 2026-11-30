@@ -1,10 +1,10 @@
-import { presence as presenceCache, thumbnails } from "@/api/cache"
+import { thumbnails } from "@/api/cache"
 import { defineFeature } from "@/runtime/define"
 import { watch } from "@/dom/watch"
 import { html } from "@/dom/html"
 import { backgroundScript, injectScript } from "@/platform/messaging"
 import { SETTINGS } from "@/platform/settings"
-import { api, orNull } from "@/api"
+import { api, isApiError, orNull } from "@/api"
 import { delay } from "@/util"
 import type { RobloxPresence } from "@/api/helpers"
 import { field, isId } from "@/api/check"
@@ -17,6 +17,9 @@ import { req } from "@/dom/query"
 
 /** The least time between two questions about where someone is. */
 const ASK_GAP = 50
+
+/** How long to stop asking after Roblox says too many requests, as RoValra does. */
+const RATE_LIMIT_PAUSE = 3000
 
 interface GameChoice {
 	universeId: number
@@ -41,7 +44,17 @@ const joinable = (
 const waitForGame = async (userId: number, game: GameChoice | null, signal: AbortSignal) => {
 	while (!signal.aborted) {
 		const asked = Date.now()
-		const presence = await presenceCache.get(userId, { fresh: true })
+		let presence: RobloxPresence | null = null
+
+		// Asked directly, not through the shared batcher, whose short wait would delay each check.
+		try {
+			;[presence = null] = await api.presence.ofUsers({ userIds: [userId] })
+		} catch (err) {
+			if (isApiError(err) && err.status === 429) {
+				await delay(RATE_LIMIT_PAUSE, signal).catch(() => {})
+				continue
+			}
+		}
 
 		if (signal.aborted) {
 			return null

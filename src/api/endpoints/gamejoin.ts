@@ -37,7 +37,6 @@ export const gamejoin = {
 		write: true,
 		what: "keep a place in a friend's server",
 		url: () => `${JOIN}/v2/play-with-user`,
-		headers: asClient,
 		body: (p: { userId: number }) => ({ userIdToFollow: p.userId }),
 		parse: ignoreBody,
 	}),
