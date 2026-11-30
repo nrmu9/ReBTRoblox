@@ -34,7 +34,7 @@ const MATCH_RETRY = 2e3
 /** Roblox's join statuses for "not yet, ask again". */
 const STATUS_WAITING = [0, 1]
 
-const UPTIME_TICK = 1e3
+const UPTIME_TICK = 30e3
 const ICON_SIZE = "150x150"
 
 interface Joining {
@@ -112,7 +112,7 @@ const rowsOf = (state: Joining): HTMLElement[] => {
 	if (info?.startedAt) {
 		const uptime = html`<span class="btr-joining-uptime"></span>`
 		uptime.dataset["startedAt"] = String(info.startedAt)
-		uptime.textContent = formatUptime(Date.now() - info.startedAt, true)
+		uptime.textContent = formatUptime(Date.now() - info.startedAt)
 		rows.push(row("Uptime", uptime))
 	}
 
@@ -439,7 +439,7 @@ const showJoining = (launch: Launch) => {
 		const startedAt = Number(uptime?.dataset["startedAt"])
 
 		if (uptime && startedAt) {
-			uptime.textContent = formatUptime(Date.now() - startedAt, true)
+			uptime.textContent = formatUptime(Date.now() - startedAt)
 		}
 	}, UPTIME_TICK)
 

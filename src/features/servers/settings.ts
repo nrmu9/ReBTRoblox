@@ -85,8 +85,8 @@ export const serverSettings = defineSettings("gamedetails", {
 	}),
 	miscIndicators: toggle({
 		default: true,
-		label: "Misc Indicators",
-		desc: "Marks servers you can't join, such as private ones or a game you have to buy",
+		label: "Unjoinable Server Indicators",
+		desc: "Marks servers you can't join, such as private ones, ones that shut down, or a game you have to buy",
 		requires: "gamedetails.serverList",
 		panel: { page: "gamedetails", order: 200 },
 	}),
@@ -131,7 +131,8 @@ export const serverSettings = defineSettings("gamedetails", {
 		label: "Uptime and Version Filters",
 		desc: "Filters and sorts the server list by uptime and game version. Needs Server Uptime or Server Version",
 		requires: "gamedetails.serverList",
-		panel: { page: "gamedetails", order: 320 },
+		// Beside the two rows it filters by, not under Play in a Region.
+		panel: { page: "gamedetails", order: 165 },
 	}),
 	privateServerTools: toggle({
 		default: true,

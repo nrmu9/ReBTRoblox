@@ -93,7 +93,7 @@ export const performanceOf = (fps: unknown): { percent: number; low: boolean } |
 	return { percent, low: percent < LOW_PERFORMANCE }
 }
 
-export type ServerBlock = "full" | "paid" | "private" | "ended" | "denied"
+export type ServerBlock = "full" | "held" | "paid" | "private" | "ended" | "denied"
 
 // Roblox join statuses: 6 and 22 full, 5 shut down, 12 denied (the message says why).
 const STATUS_FULL = [6, 22]
@@ -129,10 +129,20 @@ export const serverBlock = (
 
 export const SERVER_BLOCK_TEXT: Record<ServerBlock, string> = {
 	full: "Server full",
+	held: "Full for now",
 	paid: "Buy the game to join",
 	private: "Private server",
 	ended: "Server has shut down",
 	denied: "Can't join this server",
+}
+
+/** Roblox can turn joins away below the max: it keeps slots for friends and players teleporting in. */
+export const fullBlock = (players: number, max: number, refusedFull: boolean): "full" | "held" | null => {
+	if (refusedFull) {
+		return max > 0 && players < max ? "held" : "full"
+	}
+
+	return max > 0 && players >= max ? "full" : null
 }
 
 export type Launch =

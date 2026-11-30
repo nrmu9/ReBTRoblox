@@ -61,7 +61,7 @@ export const profileSettings = defineSettings("profile", {
 	followsYou: toggle({
 		default: true,
 		label: "Follows You",
-		desc: "Shows Follows you beside the username of someone who follows you",
+		desc: 'Adds a "Follows you" tag beside the username of people who follow you',
 		requires: "none",
 		panel: { page: "profile", order: 80 },
 	}),

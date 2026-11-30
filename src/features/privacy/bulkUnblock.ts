@@ -6,7 +6,8 @@ import { html } from "@/dom/html"
 import { backgroundScript } from "@/platform/messaging"
 import { openBulkDialog, type BulkItem } from "@/features/bulk/dialog"
 import { sendWrite } from "@/features/bulk/run"
-import { countText } from "@/features/bulk/select"
+import { alertButton, checkMark, chip, countText, setChecked, setLabel } from "@/features/bulk/select"
+import { setChipPressed } from "@/ui/chip"
 import { getHeadshots } from "@/features/profile/social"
 import { readBlocked } from "@/features/social/parse"
 import { on } from "@/dom/events"
@@ -41,8 +42,6 @@ const blockedIds = async (): Promise<number[] | null> => {
 	return [...new Set(ids)]
 }
 
-const BUTTON = "btn-control-sm btr-bulk-unblock-btn"
-
 /** Rows only show names, so each is matched to its id by username. */
 export const initBulkUnblock = (): void => {
 	const selected = new Set<number>()
@@ -50,15 +49,18 @@ export const initBulkUnblock = (): void => {
 	let selecting = false
 	let users: Map<string, BulkItem> | null = null
 
-	const bar = html`<div class="btr-unblock-bar">
-		<button type="button" class="${BUTTON} btr-unblock-select">Select</button>
-		<span class="btr-unblock-picks" hidden>
-			<button type="button" class="${BUTTON} btr-unblock-all">Select all</button>
-			<button type="button" class="${BUTTON} btr-unblock-none">Select none</button>
-			<span class="text-secondary btr-unblock-count"></span>
-			<button type="button" class="btn-alert-sm btr-unblock-go" disabled>Unblock</button>
+	// The same controls as the friends and communities lists.
+	const bar = html`<div class="btr-unblock-bar flex flex-wrap items-center gap-small">
+		<span class="btr-unblock-picks flex grow-1 items-center gap-small" hidden>
+			<span class="btr-unblock-count text-label-medium content-default"></span>
 		</span>
 	</div>`
+	const toggle = chip("Select")
+	const all = chip("All")
+	const none = chip("None")
+	const go = alertButton("Unblock")
+	bar.prepend(toggle)
+	req(bar, ".btr-unblock-picks").append(all, none, go)
 
 	const rows = () => findAll<HTMLElement>(document, ".blocked-list > .blocked-users-item")
 	const usernameOf = (row: Element) =>
@@ -88,32 +90,21 @@ export const initBulkUnblock = (): void => {
 	}
 
 	const refresh = () => {
-		const go = req<HTMLButtonElement>(bar, ".btr-unblock-go")
-		go.textContent = selected.size ? `Unblock ${selected.size}` : "Unblock"
+		setLabel(go, selected.size ? `Unblock ${selected.size.toLocaleString()}` : "Unblock")
 		go.disabled = !selected.size
-		req(bar, ".btr-unblock-count").textContent = `${selected.size} selected`
+		req(bar, ".btr-unblock-count").textContent = `${selected.size.toLocaleString()} selected`
 
 		for (const row of rows()) {
 			const id = idOf(row)
-			row.classList.toggle("btr-unblock-picked", selected.has(id))
+			row.classList.toggle("btr-unblock-picked", selecting && selected.has(id))
 			row.classList.toggle("btr-bulk-removed", unblocked.has(id))
+			row.classList.toggle("btr-unblock-selecting", selecting)
 
-			let box = row.querySelector<HTMLInputElement>(":scope > .btr-unblock-check")
-
-			if (selecting && !box) {
-				box = html<HTMLInputElement>`<input
-					type="checkbox"
-					class="btr-unblock-check"
-					aria-label="Select"
-				/>`
-				row.prepend(box)
+			if (selecting && !row.querySelector(":scope > .btr-bulk-check")) {
+				row.prepend(checkMark())
 			}
 
-			if (box) {
-				box.hidden = !selecting
-				box.checked = selected.has(id)
-				box.disabled = !id || unblocked.has(id)
-			}
+			setChecked(row.querySelector(":scope > .btr-bulk-check"), selected.has(id))
 		}
 	}
 
@@ -123,7 +114,8 @@ export const initBulkUnblock = (): void => {
 		}
 
 		selecting = active
-		req(bar, ".btr-unblock-select").textContent = active ? "Done" : "Select"
+		setChipPressed(toggle, active)
+		setLabel(toggle, active ? "Done" : "Select")
 		req<HTMLElement>(bar, ".btr-unblock-picks").hidden = !active
 
 		if (!active) {
@@ -133,9 +125,9 @@ export const initBulkUnblock = (): void => {
 		refresh()
 	}
 
-	on(req(bar, ".btr-unblock-select"), "click", () => void setSelecting(!selecting))
+	on(toggle, "click", () => void setSelecting(!selecting))
 
-	on(req(bar, ".btr-unblock-all"), "click", () => {
+	on(all, "click", () => {
 		for (const row of rows()) {
 			const id = idOf(row)
 
@@ -147,12 +139,12 @@ export const initBulkUnblock = (): void => {
 		refresh()
 	})
 
-	on(req(bar, ".btr-unblock-none"), "click", () => {
+	on(none, "click", () => {
 		selected.clear()
 		refresh()
 	})
 
-	on(req(bar, ".btr-unblock-go"), "click", () => {
+	on(go, "click", () => {
 		const byId = new Map([...(users?.values() ?? [])].map((user) => [user.id, user]))
 		const items = [...selected].flatMap((id) => byId.get(id) ?? [])
 
@@ -162,6 +154,7 @@ export const initBulkUnblock = (): void => {
 
 		openBulkDialog({
 			title: `Unblock ${countText(items.length, "person", "people")}?`,
+			noun: ["person", "people"],
 			intro: "They'll be able to find you, message you and join you in experiences again, as your settings allow.",
 			action: "Unblock",
 			doing: "Unblocking",
@@ -185,23 +178,27 @@ export const initBulkUnblock = (): void => {
 		})
 	})
 
+	// While picking, a click on a row picks it; its own Unblock button still works.
 	document.addEventListener(
-		"change",
+		"click",
 		(ev) => {
-			const box = ev.target as HTMLInputElement
+			const target = ev.target as Element
+			const row = selecting && target.closest?.(".blocked-list > .blocked-users-item")
 
-			if (!box.classList?.contains("btr-unblock-check")) {
+			if (!row || target.closest("button")) {
 				return
 			}
 
-			const id = idOf(box.closest(".blocked-users-item")!)
+			const id = idOf(row)
 
-			if (id) {
-				if (box.checked) {
-					selected.add(id)
-				} else {
-					selected.delete(id)
-				}
+			if (!id || unblocked.has(id)) {
+				return
+			}
+
+			if (selected.has(id)) {
+				selected.delete(id)
+			} else {
+				selected.add(id)
 			}
 
 			refresh()

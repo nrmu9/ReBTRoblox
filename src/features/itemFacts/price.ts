@@ -12,10 +12,11 @@ export const showPreviousPrice = (details: Record<string, unknown> | null, show:
 		return
 	}
 
-	const value = html`<span class="btr-item-fact-price"
-		><span class="icon-robux-16x16"></span
-		><span>${previous.price ? formatNumber(previous.price) : "Free"}</span></span
-	>`
+	const value = previous.price
+		? html`<span class="btr-item-fact-price"
+				><span class="icon-robux-16x16"></span><span>${formatNumber(previous.price)}</span></span
+			>`
+		: html`<span class="btr-item-fact-price"><span>Free</span></span>`
 
 	if (previous.price && RobuxToCash.isEnabled()) {
 		value.append(html`<span class="content-muted"> (${RobuxToCash.convert(previous.price)})</span>`)

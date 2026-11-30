@@ -35,6 +35,7 @@ import {
 import {
 	CHECK_KINDS,
 	checksPerTick,
+	checkTimes,
 	intervalsFor,
 	mostOverdue,
 	PRESENCE_EVERY,
@@ -108,7 +109,7 @@ const checkProfile = async (userId: number) => {
 	const after = await profileOf(userId)
 
 	if (!after) {
-		return
+		return false
 	}
 
 	const before = await getState<ProfileSnapshot>(`profile:${userId}`)
@@ -128,6 +129,8 @@ const checkProfile = async (userId: number) => {
 	if (before) {
 		await compareProfile(userId, before, after)
 	}
+
+	return true
 }
 
 /** Cheap check so a changed profile is looked at within minutes rather than hours. */
@@ -187,7 +190,7 @@ const checkBadges = async (userId: number) => {
 	const badges = page?.items.flatMap((item) => readBadge(item) ?? [])
 
 	if (!badges?.length) {
-		return
+		return !!page
 	}
 
 	const before = await getState<BadgeSnapshot>(`badges:${userId}`)
@@ -196,13 +199,13 @@ const checkBadges = async (userId: number) => {
 	await setState(`badges:${userId}`, { ids, checkedAt: now })
 
 	if (!before) {
-		return
+		return true
 	}
 
 	const fresh = listDiff(before.ids, ids).added
 
 	if (!fresh.length || (await isFull())) {
-		return
+		return true
 	}
 
 	const dates = await orNull(api.badges.awardedDates({ userId, badgeIds: fresh }))
@@ -213,7 +216,7 @@ const checkBadges = async (userId: number) => {
 	const earned = earnedSince(badges, before.ids, awardedAt, before.checkedAt)
 
 	if (!earned.length) {
-		return
+		return true
 	}
 
 	// The game each was earned in, by the place that awarded it.
@@ -243,6 +246,7 @@ const checkBadges = async (userId: number) => {
 
 	await committed(tx)
 	announceChange([userId])
+	return true
 }
 
 const logChanges = async (
@@ -314,7 +318,7 @@ const checkFavorites = async (userId: number) => {
 	await setState(`favorites:${userId}`, after)
 
 	if (!before) {
-		return
+		return games !== null
 	}
 
 	const changes: Array<Pick<ActivityEvent, "field" | "before" | "after">> = []
@@ -347,6 +351,7 @@ const checkFavorites = async (userId: number) => {
 	}
 
 	await logChanges(userId, changes)
+	return games !== null
 }
 
 interface FollowsSnapshot {
@@ -370,7 +375,7 @@ const checkFollows = async (userId: number) => {
 	])
 
 	if (followersCount === null || followingsCount === null) {
-		return
+		return false
 	}
 
 	const fullFollowers = followersCount <= FULL_FOLLOW_LIST
@@ -389,7 +394,7 @@ const checkFollows = async (userId: number) => {
 	await setState(`follows:${userId}`, after)
 
 	if (!before) {
-		return
+		return true
 	}
 
 	const counts: Array<Pick<ActivityEvent, "field" | "before" | "after">> = []
@@ -433,7 +438,7 @@ const checkFollows = async (userId: number) => {
 	}
 
 	if (!people.length || (await isFull())) {
-		return
+		return true
 	}
 
 	const names = await userNames(people.map(([, id]) => id))
@@ -447,6 +452,7 @@ const checkFollows = async (userId: number) => {
 
 	await committed(tx)
 	announceChange([userId])
+	return true
 }
 
 const checkFriends = async (userId: number) => {
@@ -455,9 +461,12 @@ const checkFriends = async (userId: number) => {
 	if (ids) {
 		await compareFriendList(userId, ids)
 	}
+
+	return !!ids
 }
 
-const CHECKS: Record<CheckKind, (userId: number) => Promise<void>> = {
+/** Each says whether Roblox answered, so a failed one doesn't read as checked. */
+const CHECKS: Record<CheckKind, (userId: number) => Promise<boolean>> = {
 	friends: checkFriends,
 	profile: checkProfile,
 	badges: checkBadges,
@@ -467,6 +476,7 @@ const CHECKS: Record<CheckKind, (userId: number) => Promise<void>> = {
 
 // Each tick does the few most overdue checks, so a dozen people never means a dozen requests.
 let lastPresence = 0
+let presenceAnswered = 0
 let lastQuick = 0
 let ownUserId: number | null = null
 
@@ -487,18 +497,38 @@ const exclusive = (run: () => Promise<void>) =>
 		}
 	}))
 
-const askPresence = async (ids: number[]) => recordPresences(await getPresences(ids))
+/** True if Roblox answered. */
+const askPresence = async (ids: number[]) => {
+	const found = await getPresences(ids)
+	recordPresences(found)
+	return found.length > 0
+}
+
+/** When each check last got an answer; "watchChecks" keeps when each last ran, which paces them. */
+const ANSWERED = "watchChecksAnswered"
+
+const answeredChecks = (): Promise<WatchChecks | undefined> => getState<WatchChecks>(ANSWERED)
+
+const markAnswered = async (due: WatchChecks, userId: number, kind: CheckKind, at: number) => {
+	// Saved before failures were kept apart, every past run counts as answered.
+	const answered = (await answeredChecks()) ?? structuredClone(due)
+	;(answered[userId] ??= {})[kind] = at
+	await setState(ANSWERED, answered)
+}
 
 /** False if Roblox turned it away; it then stays due, to run again once the hold is over. */
 const runCheck = async (due: WatchChecks, userId: number, kind: CheckKind) => {
 	const checks = (due[userId] ??= {})
 	const previous = checks[kind]
 	const turnedAway = turnedAwayCount()
-
-	checks[kind] = Date.now()
-	await CHECKS[kind](userId)
+	const at = (checks[kind] = Date.now())
+	const answered = await CHECKS[kind](userId)
 
 	if (turnedAwayCount() === turnedAway) {
+		if (answered) {
+			await markAnswered(due, userId, kind, at)
+		}
+
 		return true
 	}
 
@@ -545,8 +575,8 @@ const tick = async () => {
 			)
 			const ids = presenceOf.filter((id) => !friends.has(id))
 
-			if (ids.length) {
-				await askPresence(ids)
+			if (!ids.length || (await askPresence(ids))) {
+				presenceAnswered = lastPresence
 			}
 		}
 
@@ -556,8 +586,11 @@ const tick = async () => {
 			lastQuick = Date.now()
 
 			for (const userId of await quickCheck(watched)) {
-				;(due[userId] ??= {}).profile = Date.now()
-				await checkProfile(userId)
+				const at = ((due[userId] ??= {}).profile = Date.now())
+
+				if (await checkProfile(userId)) {
+					await markAnswered(due, userId, "profile", at)
+				}
 			}
 		}
 
@@ -719,10 +752,21 @@ export const startWatching = (): void => {
 	})
 
 	contentScript.listen("activityChecks", async (userId, respond) => {
-		const checks = (await getState<WatchChecks>("watchChecks"))?.[userId] ?? {}
-		const watched = listIds("watched").includes(userId)
+		const due = (await getState<WatchChecks>("watchChecks")) ?? {}
+		const tried = due[userId] ?? {}
+		const times = checkTimes(tried, ((await answeredChecks()) ?? due)[userId] ?? {})
 
-		respond({ ...checks, ...(watched && lastPresence ? { presence: lastPresence } : {}) })
+		if (listIds("watched").includes(userId)) {
+			if (presenceAnswered) {
+				times.presence = presenceAnswered
+			}
+
+			if (lastPresence > presenceAnswered) {
+				times.failedAt = Math.max(times.failedAt ?? 0, lastPresence)
+			}
+		}
+
+		respond(times)
 	})
 
 	SETTINGS.load(() => {

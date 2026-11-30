@@ -248,9 +248,16 @@ export const initRegionPlay = (placeId: number, signal: AbortSignal) => {
 		document.addEventListener("keydown", onKey, true)
 	}
 
+	const stop = () => {
+		search?.abort()
+		search = null
+		showStatus("")
+		render()
+	}
+
 	const play = async () => {
 		if (search) {
-			search.abort()
+			stop()
 			return
 		}
 
@@ -274,12 +281,15 @@ export const initRegionPlay = (placeId: number, signal: AbortSignal) => {
 			showStatus(`Finding a server in ${name}… ${checked} checked`),
 		)
 
+		// Stopping already put the button back.
+		if (current.signal.aborted) {
+			return
+		}
+
 		search = null
 		render()
 
-		if (current.signal.aborted) {
-			showStatus("")
-		} else if (found) {
+		if (found) {
 			const place = placeOf(found.location)
 			const where = place ? pickName(pickOf(place, true), [place]) : name
 			showStatus(`Joining a server in ${where}`, false, STATUS_TIME)

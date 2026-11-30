@@ -4,6 +4,7 @@ import { button } from "@/ui/button"
 import { dialog } from "@/ui/dialog"
 import { on } from "@/dom/events"
 import { find, req } from "@/dom/query"
+import { countText } from "@/features/bulk/select"
 
 export interface BulkItem {
 	id: number
@@ -14,6 +15,8 @@ export interface BulkItem {
 export interface BulkJob {
 	/** Asked as the title, e.g. "Unfriend 3 people?". */
 	title: string
+	/** What the items are, one and many, for the title once it's done. */
+	noun: readonly [one: string, many: string]
 	intro: string
 	warning?: string | undefined
 	/** The button's verb, "Unfriend", and what a row says while and once done. */
@@ -52,6 +55,17 @@ export const summary = (result: RunResult, done: string): string => {
 
 	return parts.join(", ")
 }
+
+/** Says what happened, in place of the question, once it's done. */
+export const resultTitle = (
+	result: RunResult,
+	total: number,
+	done: string,
+	[one, many]: readonly [string, string],
+): string =>
+	result.done === total
+		? `${done} ${countText(total, one, many)}`
+		: `${done} ${result.done.toLocaleString()} of ${countText(total, one, many)}`
 
 const row = (item: BulkItem, round: boolean) =>
 	html`<li class="btr-bulk-row flex items-center gap-medium" data-id="${item.id}">
@@ -173,6 +187,7 @@ export const openBulkDialog = (job: BulkJob): void => {
 
 		running = false
 		finished = true
+		shown.heading.textContent = resultTitle(result, count, job.done, job.noun)
 		progress.textContent = summary(result, job.done)
 
 		if (result.stoppedBy) {

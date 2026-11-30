@@ -103,6 +103,7 @@ const buildSection = (
 	const list = req(section, "ul")
 	const empty = req(section, ".btr-store-empty")
 	const more = req<HTMLButtonElement>(section, ".btr-store-more")
+	const count = req(section, ".btr-store-count")
 
 	for (const [value, label] of Object.entries(PRODUCT_SORTS)) {
 		select.append(html`<option value="${value}">${label}</option>`)
@@ -168,6 +169,10 @@ const buildSection = (
 		shown = 0
 		list.replaceChildren()
 		empty.hidden = matching.length > 0
+		count.textContent =
+			matching.length === products.length
+				? formatNumber(products.length)
+				: `${formatNumber(matching.length)} of ${formatNumber(products.length)}`
 		showMore()
 	}
 

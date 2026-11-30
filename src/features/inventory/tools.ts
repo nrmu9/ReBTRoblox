@@ -173,6 +173,15 @@ export const initInventoryTools = (): void => {
 
 	req(bar, ".btr-bulk-picks").append(pageButton, noneButton)
 
+	const removeIntro = (kind: "badge" | "asset", count: number) => {
+		const [them, they] = count === 1 ? ["it", "It"] : ["them", "They"]
+		const each = count === 1 ? "it" : "each one"
+
+		return kind === "badge"
+			? `${they}'ll be removed from your inventory. To get ${them} back, you'd have to earn ${each} again in its experience.`
+			: `${they}'ll be deleted from your inventory. To get ${them} back, you'd have to get ${each} again.`
+	}
+
 	const confirm = () => {
 		const kind = isBadgeType(assetType) ? "badge" : "asset"
 		const [one, many] = nouns()
@@ -180,10 +189,8 @@ export const initInventoryTools = (): void => {
 
 		openBulkDialog({
 			title: `Remove ${countText(items.length, one, many)}?`,
-			intro:
-				kind === "badge"
-					? "They'll be removed from your inventory. To have one again, you'd need to earn it again in its experience."
-					: "They'll be deleted from your inventory. To have one again, you'd need to get it again.",
+			noun: [one, many],
+			intro: removeIntro(kind, items.length),
 			action: "Remove",
 			doing: "Removing",
 			done: "Removed",

@@ -79,22 +79,26 @@ test("regions group by continent in a fixed order, then by name", () => {
 
 const HOUR = 60 * 60e3
 
-test("uptime ranges filter only servers whose start is known", () => {
+test("uptime ranges hide servers whose start isn't known", () => {
 	const now = 100 * HOUR
 
 	assert.equal(uptimePasses(now - 0.5 * HOUR, now, "under1h"), true)
 	assert.equal(uptimePasses(now - 2 * HOUR, now, "under1h"), false)
 	assert.equal(uptimePasses(now - 7 * HOUR, now, "over6h"), true)
 	assert.equal(uptimePasses(now - 7 * HOUR, now, "over1d"), false)
-	assert.equal(uptimePasses(null, now, "under1h"), true)
+	assert.equal(uptimePasses(null, now, "under1h"), false)
+	assert.equal(uptimePasses(undefined, now, "over6h"), false)
+	assert.equal(uptimePasses(null, now, ""), true)
+	assert.equal(uptimePasses(null, now, "oldest"), true)
 	assert.equal(uptimePasses(now - 2 * HOUR, now, "newest"), true)
 })
 
-test("version filters keep the latest or one version, and servers not looked up", () => {
+test("version filters keep the latest or one version, and hide servers not looked up", () => {
 	assert.equal(versionPasses(12, "latest", 12), true)
 	assert.equal(versionPasses(11, "latest", 12), false)
 	assert.equal(versionPasses(11, "11", 12), true)
-	assert.equal(versionPasses(null, "latest", 12), true)
+	assert.equal(versionPasses(null, "latest", 12), false)
+	assert.equal(versionPasses(null, "", 12), true)
 	assert.equal(versionPasses(11, "", 12), true)
 })
 

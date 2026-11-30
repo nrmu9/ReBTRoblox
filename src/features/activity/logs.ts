@@ -529,6 +529,7 @@ export const renderFriends = async (panel: HTMLElement, userId: number, isOwn: b
 					["friends", checks?.friends],
 					["followers", checks?.follows],
 				],
+		checks?.failedAt,
 	)
 	const intro = html`<div class="btr-people-intro"></div>`
 
@@ -870,11 +871,14 @@ export const renderChanges = async (panel: HTMLElement, userId: number, state: L
 		getActivityEvents(userId, ["profileChanged"]).then((list) => list ?? []),
 		getWatchChecks(userId),
 	])
-	const checked = checkedLine([
-		["profile", checks?.profile],
-		["badges", checks?.badges],
-		["favorites", checks?.favorites],
-	])
+	const checked = checkedLine(
+		[
+			["profile", checks?.profile],
+			["badges", checks?.badges],
+			["favorites", checks?.favorites],
+		],
+		checks?.failedAt,
+	)
 
 	const rerender = () => void renderChanges(panel, userId, state)
 	const checkNow = () =>

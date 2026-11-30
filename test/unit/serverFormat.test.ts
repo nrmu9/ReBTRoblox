@@ -2,6 +2,7 @@ import { test } from "node:test"
 import assert from "node:assert/strict"
 import {
 	formatUptime,
+	fullBlock,
 	joinAddress,
 	parseJoinInfo,
 	parseLaunch,
@@ -78,6 +79,15 @@ test("join statuses say why a server can't be joined", () => {
 	assert.equal(serverBlock(12, null), "denied")
 	assert.equal(serverBlock(2), null)
 	assert.equal(serverBlock(null), null)
+})
+
+test("a join turned away below the max reads as held, not as a wrong count", () => {
+	assert.equal(fullBlock(8, 10, true), "held")
+	assert.equal(fullBlock(10, 10, true), "full")
+	assert.equal(fullBlock(10, 10, false), "full")
+	assert.equal(fullBlock(8, 10, false), null)
+	assert.equal(fullBlock(0, 0, true), "full")
+	assert.equal(fullBlock(0, 0, false), null)
 })
 
 test("launch links are read for each kind of join", () => {

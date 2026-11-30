@@ -3,6 +3,7 @@ import { isElement, type ReactElement } from "@/pageWorld/types"
 import type { ServerDetails } from "@/platform/messages"
 import {
 	formatUptime,
+	fullBlock,
 	performanceOf,
 	SERVER_BLOCK_TEXT,
 	serverBlock,
@@ -150,6 +151,7 @@ const flag = (code: string) => {
 
 const BLOCK_ICON: Record<ServerBlock, string> = {
 	full: "regular-person",
+	held: "regular-person",
 	paid: "regular-shopping-basket",
 	private: "regular-lock-closed",
 	ended: "regular-circle-slash",
@@ -163,16 +165,20 @@ const blockOf = (
 ): ServerBlock | null => {
 	const block = serverBlock(details?.status, details?.message)
 	const { maxPlayers = 0, currentPlayersCount = 0 } = props
-	const full = block === "full" || (maxPlayers > 0 && currentPlayersCount >= maxPlayers)
+	const full = fullBlock(currentPlayersCount, maxPlayers, block === "full")
 
 	if (full) {
-		return options.fullIndicators ? "full" : null
+		return options.fullIndicators ? full : null
 	}
 
 	return block && options.misc ? block : null
 }
 
+const heldTitle = (props: ServerCardProps) =>
+	`${props.currentPlayersCount ?? 0} of ${props.maxPlayers ?? 0} are in, but Roblox turned a join away: it keeps the other slots for friends and players on their way in`
+
 const infoLines = (
+	props: ServerCardProps,
 	details: ServerDetails | null,
 	options: CardOptions,
 	versions: VersionRange,
@@ -217,7 +223,8 @@ const infoLines = (
 	}
 
 	if (block) {
-		lines.push(infoLine("block", BLOCK_ICON[block], SERVER_BLOCK_TEXT[block]))
+		const title = block === "held" ? heldTitle(props) : undefined
+		lines.push(infoLine("block", BLOCK_ICON[block], SERVER_BLOCK_TEXT[block], title))
 	}
 
 	return lines
@@ -341,7 +348,8 @@ const fillBar = (props: ServerCardProps, block: ServerBlock | null) => {
 	}
 
 	// A full server only reads as full where Full Server Indicators asked for it.
-	const level = fill.level === "full" && block !== "full" ? "busy" : fill.level
+	const full = block === "full" || block === "held"
+	const level = full ? "full" : fill.level === "full" ? "busy" : fill.level
 
 	return h(
 		"div",
@@ -427,7 +435,7 @@ export const extendServerCard = (
 	const added: unknown[] = []
 
 	if (options && versions) {
-		const lines = infoLines(details, options, versions, block)
+		const lines = infoLines(props, details, options, versions, block)
 		// Reserve the lines every server can have, so Join buttons in a row stay level.
 		const reserved = [options.uptime, options.version].filter(Boolean).length
 
@@ -462,7 +470,8 @@ export const extendServerCard = (
 		extendServerId(result, props, details, options)
 	}
 
-	const join = block === "full" ? locate(result, hasClass("game-server-join-btn")) : null
+	const join =
+		block === "full" || block === "held" ? locate(result, hasClass("game-server-join-btn")) : null
 
 	if (join && typeof join.element.props.children === "string") {
 		join.element.props.children = "Join (Full)"

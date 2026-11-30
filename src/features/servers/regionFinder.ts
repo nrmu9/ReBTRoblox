@@ -30,12 +30,23 @@ const isPublicServer = (value: unknown): value is PublicServer =>
 	typeof value["playing"] === "number" &&
 	typeof value["maxPlayers"] === "number"
 
-const lookUp = (placeId: number, jobId: string) =>
-	new Promise<ServerDetails>((resolve) => getServerDetails(placeId, jobId, resolve))
+/** Null once stopped: the background lookup runs on and caches its answer for later. */
+const lookUp = (placeId: number, jobId: string, signal: AbortSignal) =>
+	new Promise<ServerDetails | null>((resolve) => {
+		const stop = () => resolve(null)
+		signal.addEventListener("abort", stop, { once: true })
+		getServerDetails(placeId, jobId, (details) => {
+			signal.removeEventListener("abort", stop)
+			resolve(details)
+		})
+	})
 
-const serversPage = async (placeId: number, cursor: string) => {
+const serversPage = async (placeId: number, cursor: string, signal: AbortSignal) => {
 	const page = await orNull(
-		api.games.servers({ placeId, sortOrder: "Desc", excludeFullGames: true, limit: PAGE_SIZE, cursor }),
+		api.games.servers(
+			{ placeId, sortOrder: "Desc", excludeFullGames: true, limit: PAGE_SIZE, cursor },
+			{ signal },
+		),
 	)
 
 	const listed: readonly unknown[] = page?.items ?? []
@@ -59,7 +70,7 @@ export const findServerInRegion = async (
 	let checked = 0
 
 	for (let page = 0; page < MAX_PAGES && !signal.aborted; page++) {
-		const answer = await serversPage(placeId, cursor)
+		const answer = await serversPage(placeId, cursor, signal)
 
 		if (!answer || signal.aborted) {
 			return null
@@ -87,7 +98,12 @@ export const findServerInRegion = async (
 			while (!result.found && !signal.aborted && unknown.length && checked < MAX_LOOKUPS) {
 				const jobId = must(unknown.shift(), "job id")
 				checked++
-				const details = await lookUp(placeId, jobId)
+				const details = await lookUp(placeId, jobId, signal)
+
+				if (!details || signal.aborted) {
+					return
+				}
+
 				onChecked(checked)
 
 				if (details.location && matchesPick(details.location, pick)) {

@@ -69,10 +69,14 @@ const RARITY = [
 	[1, "Insane"],
 ] as const
 
+/** A share that rounds to 0.0% but isn't none, as "0.0%" reads like no one has it. */
+export const shortPercent = (percent: number): string =>
+	percent > 0 && percent < 0.05 ? "<0.1%" : `${percent.toFixed(1)}%`
+
 export const badgeRarity = (winRatePercentage: number): string => {
 	const percent = Number.isFinite(winRatePercentage) ? Math.max(0, winRatePercentage) : 0
 	const label = RARITY.find(([min]) => percent >= min)?.[1] ?? "Impossible"
-	return `${percent.toFixed(1)}% (${label})`
+	return `${shortPercent(percent)} (${label})`
 }
 
 // Roblox puts a locale in front of some addresses: /de/games/1, /pt-br/games/1.

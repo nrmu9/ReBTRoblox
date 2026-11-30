@@ -12,6 +12,7 @@ import { type ItemRef, itemPath } from "@/features/hiddenPages/paths"
 import { hideErrorPage, showErrorPage, showLoading } from "@/features/hiddenPages/errorPage"
 import { dateFormat } from "@/util/date"
 import { req } from "@/dom/query"
+import { on } from "@/dom/events"
 
 const creatorLink = (creator: Creator) => {
 	const link = html`<a
@@ -68,6 +69,14 @@ const statusBox = (moderated: boolean) =>
 		>
 	</div>`
 
+const noImage = (moderated: boolean) =>
+	html`<div class="btr-hidden-no-image content-muted">
+		<span
+			class="icon ${moderated ? "icon-regular-circle-slash" : "icon-regular-circle-i"} size-1000"
+		></span>
+		<span class="text-body-medium">${moderated ? "Image removed" : "No image"}</span>
+	</div>`
+
 const buildPage = (
 	item: ItemRef,
 	info: HiddenItemInfo,
@@ -121,9 +130,14 @@ const buildPage = (
 	}
 
 	const image = thumbnail?.url ?? info.thumbnail
+	const holder = req(page, ".thumbnail-span")
 
 	if (image) {
-		req(page, ".thumbnail-span").append(html`<img src="${image}" alt="${name}" />`)
+		const img = html`<img src="${image}" alt="${name}" />`
+		on(img, "error", () => img.replaceWith(noImage(moderated)), { once: true })
+		holder.append(img)
+	} else {
+		holder.append(noImage(moderated))
 	}
 
 	req(page, ".price-info").append(priceInfo(info, owned))

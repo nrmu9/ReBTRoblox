@@ -1,6 +1,6 @@
 import { defineFeature } from "@/runtime/define"
 import { observe, watch } from "@/dom/watch"
-import { STATE_LAYER } from "@/ui/stateLayer"
+import { glyphButton, setGlyph } from "@/ui/button"
 import { html } from "@/dom/html"
 import { SETTINGS } from "@/platform/settings"
 import { req } from "@/dom/query"
@@ -10,8 +10,8 @@ const ROW = "[data-btr-private-server-id]"
 const OTHERS_ROW = "[data-btr-private-server-owner='false']"
 const HIDDEN = "gamedetails.hiddenPrivateServers"
 
-const BUTTON =
-	"foundation-web-button relative clip group/interactable focus-visible:outline-focus disabled:outline-none cursor-pointer flex items-center justify-center stroke-none padding-y-none select-none radius-medium text-label-small height-800 padding-x-small bg-action-standard content-action-standard"
+const HIDE_LABEL = "Hide this server from the list"
+const UNHIDE_LABEL = "Unhide: show this server in the list again"
 
 export const readHidden = (value: string): Set<string> => {
 	try {
@@ -37,12 +37,12 @@ const setHidden = (id: string, hide: boolean) => {
 }
 
 const hideButton = (row: HTMLElement) => {
-	const button = html<HTMLButtonElement>`<button type="button" class="${BUTTON} btr-ps-hide">
-		<div aria-hidden="true" class="${STATE_LAYER}"></div>
-		<span class="flex items-center min-width-0 gap-xsmall">
-			<span class="padding-y-xsmall text-truncate-end text-no-wrap btr-ps-hide-label">Hide</span>
-		</span>
-	</button>`
+	const button = glyphButton({
+		glyph: "eyeSlash",
+		label: HIDE_LABEL,
+		size: "small",
+		className: "btr-ps-hide",
+	})
 
 	on(button, "click", (ev: MouseEvent) => {
 		ev.preventDefault()
@@ -103,9 +103,9 @@ export const initHidePrivateServers = (signal: AbortSignal) => {
 				row.classList.toggle("btr-ps-hidden", hide)
 				count += Number(hide)
 
-				const label = row.querySelector(".btr-ps-hide-label")
-				if (label) {
-					label.textContent = hide ? "Unhide" : "Hide"
+				const button = row.querySelector<HTMLButtonElement>(".btr-ps-hide")
+				if (button) {
+					setGlyph(button, hide ? "eye" : "eyeSlash", hide ? UNHIDE_LABEL : HIDE_LABEL)
 				}
 			}
 

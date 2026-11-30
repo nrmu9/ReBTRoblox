@@ -25,12 +25,16 @@ const UPTIME_RANGE: Partial<Record<UptimeChoice, [min: number, max: number]>> = 
 export const isUptimeChoice = (value: string): value is UptimeChoice =>
 	UPTIME_CHOICES.some(([choice]) => choice === value)
 
-/** Servers not looked up yet always pass: only what is known gets filtered. */
+/** Once a range is picked, a server whose start isn't known can't be shown to match it. */
 export const uptimePasses = (startedAt: number | null | undefined, now: number, choice: UptimeChoice) => {
 	const range = UPTIME_RANGE[choice]
 
-	if (!range || !startedAt) {
+	if (!range) {
 		return true
+	}
+
+	if (!startedAt) {
+		return false
 	}
 
 	const uptime = now - startedAt
@@ -45,8 +49,12 @@ export const versionPasses = (
 	choice: VersionChoice,
 	latest: number,
 ): boolean => {
-	if (!choice || !version) {
+	if (!choice) {
 		return true
+	}
+
+	if (!version) {
+		return false
 	}
 
 	return version === (choice === "latest" ? latest : Number(choice))

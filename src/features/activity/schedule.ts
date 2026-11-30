@@ -9,8 +9,30 @@ export type UserChecks = Partial<Record<CheckKind, number>>
 /** By user id. */
 export type WatchChecks = Record<number, UserChecks>
 
-/** The presence check is everyone's at once. */
-export type CheckTimes = UserChecks & { presence?: number }
+/** When checks last got an answer, and when a newer try failed; presence is everyone's at once. */
+export type CheckTimes = UserChecks & { presence?: number; failedAt?: number }
+
+/** A try that failed doesn't count as checked, but is told apart from never trying. */
+export const checkTimes = (tried: UserChecks, answered: UserChecks): CheckTimes => {
+	const times: CheckTimes = { ...answered }
+
+	for (const kind of CHECK_KINDS) {
+		const at = tried[kind]
+
+		if (at && at > (answered[kind] ?? 0)) {
+			times.failedAt = Math.max(times.failedAt ?? 0, at)
+		}
+	}
+
+	return times
+}
+
+/** The newest answer of any check. */
+export const lastAnswer = (times: CheckTimes | null | undefined): number | null => {
+	const all = [...CHECK_KINDS.map((kind) => times?.[kind]), times?.presence]
+	const known = all.filter((at): at is number => typeof at === "number" && at > 0)
+	return known.length ? Math.max(...known) : null
+}
 
 export const SPEEDS = [
 	{ key: "slowest", label: "Slowest", factor: 4 },

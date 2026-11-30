@@ -19,11 +19,13 @@ const ANSWER_TIMEOUT = 20e3
 const locateServer = (details: ServerAddress): ServerDetails => {
 	if (!details.success) {
 		switch (details.status) {
+			// The card says it is full elsewhere; the region chip stays a region.
+			case 6:
 			case 22:
 				return {
 					success: false,
 					status: details.status,
-					statusText: "Full",
+					statusText: "Unknown",
 					statusTextLong: "Unable to fetch server location: Server is full",
 				}
 			case 12:

@@ -2285,13 +2285,20 @@ html
 	color: var(--color-content-system-alert, currentColor);
 }
 
+/* One bar while hidden, however narrow the dialog; the whole ID shows on hover. */
 .btr-joining-spoiler {
+	display: inline-block;
+	max-width: 100%;
+	overflow: hidden;
+	vertical-align: top;
+	white-space: nowrap;
 	border-radius: 2px;
 	background: currentColor;
 	transition: background-color 0.2s ease;
 }
 
 .btr-joining-spoiler:hover {
+	white-space: normal;
 	background: transparent;
 }
 
@@ -2671,9 +2678,12 @@ a:hover .btr-qp,
 	border-bottom: 1px solid color-mix(in srgb, currentColor 12%, transparent);
 }
 
+/* Roblox's small chips, so every section fits on one line. */
 .btr-major-chip {
-	height: 32px;
-	padding: 0 14px;
+	flex: none;
+	height: 28px;
+	padding: 0 12px;
+	white-space: nowrap;
 	border: 0;
 	cursor: pointer;
 	transition: filter 150ms;
@@ -2715,10 +2725,11 @@ a:hover .btr-qp,
 	padding: 16px;
 }
 
+/* At the bottom, so the links in a row line up. */
 .btr-major-open {
 	align-self: flex-start;
-	margin-top: 6px;
-	padding: 0;
+	margin-top: auto;
+	padding: 6px 0 0;
 	background: none;
 	border: 0;
 	color: var(--color-content-link, #335fff);
@@ -2923,6 +2934,12 @@ a:hover .btr-qp,
 	max-width: none;
 }
 
+/* Our own icon glyphs: Roblox paints its icon buttons' children as masked boxes. */
+.foundation-web-icon-button > svg.btr-glyph {
+	flex: none;
+	background: none;
+}
+
 /* Bulk actions, subplace names, rich Roblox links and fewer Plus upsells */
 .btr-bulk-dialog [hidden],
 .btr-bulk-chip[hidden],
@@ -3073,41 +3090,36 @@ a:hover .btr-qp,
 }
 
 .btr-unblock-bar {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	gap: 8px;
 	margin: 8px 0 12px;
 }
 
-.btr-unblock-picks {
-	display: inline-flex;
-	flex: 1;
-	align-items: center;
-	gap: 8px;
-}
-
-.btr-unblock-go {
+.btr-unblock-picks .btr-bulk-go {
 	margin-left: auto;
 }
 
-.blocked-users-item:has(> .btr-unblock-check:not([hidden])) {
+.blocked-users-item.btr-unblock-selecting {
 	display: flex;
 	align-items: center;
 	gap: 12px;
+	cursor: pointer;
 }
 
-.blocked-users-item:has(> .btr-unblock-check:not([hidden])) .blocked-user-name {
+.blocked-users-item.btr-unblock-selecting .blocked-user-name {
 	flex: 1;
 }
 
-.btr-unblock-check {
-	width: 18px;
-	height: 18px;
-	margin: 0;
+.blocked-users-item.btr-unblock-selecting > .btr-bulk-check {
+	display: flex;
+	position: static;
 	flex-shrink: 0;
 }
 
+.blocked-users-item > .btr-bulk-check {
+	display: none;
+}
+
 .btr-unblock-picked {
+	outline: 2px solid var(--color-system-emphasis, currentColor);
+	outline-offset: -2px;
 	background: color-mix(in srgb, currentColor 6%, transparent);
 }

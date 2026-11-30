@@ -1802,7 +1802,7 @@ export const HoverPreview = (() => {
 					return
 				}
 
-				const anchor = req<HTMLAnchorElement>(
+				const anchor = find<HTMLAnchorElement>(
 					self,
 					`a[href*="/catalog/"],a[href*="/library/"],a[href*="/bundles/"]`,
 				)

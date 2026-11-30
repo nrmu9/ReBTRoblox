@@ -1,5 +1,5 @@
 import { defineFeature } from "@/runtime/define"
-import { html } from "@/dom/html"
+import { button as foundationButton, setButtonLabel } from "@/ui/button"
 import { injectScript } from "@/platform/messaging"
 import { GAME, routePlaceId } from "@/features/game/dom"
 import { getCachedServerLocation, getServerDetails, regionLabel } from "@/features/servers/serverDetails"
@@ -66,7 +66,7 @@ const smallestServer = async (placeId: number, button: HTMLButtonElement) => {
 			}
 
 			lookups++
-			button.textContent = `Checking ${lookups}/${REGION_LOOKUPS}...`
+			setButtonLabel(button, `Checking ${lookups}/${REGION_LOOKUPS}...`)
 			location = await lookUpLocation(placeId, server.id)
 		}
 
@@ -79,25 +79,20 @@ const smallestServer = async (placeId: number, button: HTMLButtonElement) => {
 }
 
 const joinButton = (placeId: number) => {
-	const button = html<HTMLButtonElement>`<button
-		type="button"
-		class="btn-control-xs btn-min-width btr-join-smallest"
-		title="Joins the public server with the fewest players"
-	>
-		Join Smallest
-	</button>`
+	const button = foundationButton({ label: "Join Smallest", size: "small", className: "btr-join-smallest" })
+	button.title = "Joins the public server with the fewest players"
 
 	const reset = (text: string) => {
-		button.textContent = text
+		setButtonLabel(button, text)
 		setTimeout(() => {
 			button.disabled = false
-			button.textContent = "Join Smallest"
+			setButtonLabel(button, "Join Smallest")
 		}, RESET_AFTER)
 	}
 
 	on(button, "click", async () => {
 		button.disabled = true
-		button.textContent = "Finding..."
+		setButtonLabel(button, "Finding...")
 
 		try {
 			const { server, region } = await smallestServer(placeId, button)

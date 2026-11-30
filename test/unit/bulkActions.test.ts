@@ -1,7 +1,7 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import { readAnswer, runPaced, type WriteAnswer } from "@/features/bulk/run"
-import { summary } from "@/features/bulk/dialog"
+import { resultTitle, summary } from "@/features/bulk/dialog"
 import { readBlocked, readMemberships } from "@/features/social/parse"
 
 const noHeaders = () => null
@@ -56,6 +56,23 @@ test("cancelling stops before the next write", async () => {
 	assert.deepEqual(result, { done: 1, failed: 0, left: 2, stoppedBy: "cancelled" })
 	assert.equal(summary({ done: 0, failed: 1, left: 0, stoppedBy: null }, "Unfriended"), "1 failed")
 	assert.equal(summary({ done: 0, failed: 0, left: 0, stoppedBy: null }, "Unfriended"), "Unfriended 0")
+})
+
+test("a finished run's title says what happened", () => {
+	const people = ["person", "people"] as const
+
+	assert.equal(
+		resultTitle({ done: 3, failed: 0, left: 0, stoppedBy: null }, 3, "Unfriended", people),
+		"Unfriended 3 people",
+	)
+	assert.equal(
+		resultTitle({ done: 1, failed: 1, left: 1, stoppedBy: "rateLimit" }, 3, "Unfriended", people),
+		"Unfriended 1 of 3 people",
+	)
+	assert.equal(
+		resultTitle({ done: 1, failed: 0, left: 0, stoppedBy: null }, 1, "Removed", ["badge", "badges"]),
+		"Removed 1 badge",
+	)
 })
 
 test("blocked users are read from either list Roblox gives", () => {

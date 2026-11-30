@@ -74,7 +74,10 @@ const addFilters = (placeId: number, options: HTMLElement, wanted: FilterOptions
 		setOptions(uptimeSelect, UPTIME_CHOICES)
 	}
 
-	options.append(...[region, uptime, version].filter((group) => group !== null))
+	// A row of their own under Sort By, which one line can't fit beside them.
+	const row = html`<div class="btr-server-filters"></div>`
+	row.append(...[region, uptime, version].filter((group) => group !== null))
+	options.append(row)
 
 	const empty = html`<p class="btr-server-filter-empty text-label">
 		No servers on this page match the filters
@@ -192,7 +195,7 @@ const addFilters = (placeId: number, options: HTMLElement, wanted: FilterOptions
 	}
 
 	const ours = (node: Node) =>
-		node === empty || (node instanceof Element && !!node.closest(".btr-server-filter"))
+		node === empty || (node instanceof Element && !!node.closest(".btr-server-filters"))
 
 	// Roblox rerenders the list on every page, sort and refresh, and lookups arrive one by one.
 	const onMutations = (mutations: MutationRecord[]) => {

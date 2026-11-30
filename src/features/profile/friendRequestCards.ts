@@ -47,10 +47,8 @@ export const labelRequestCard = (card: Element, request: FriendRequest, now = Da
 		.filter((part) => part !== null)
 		.join(" · ")
 
-	// One line fits beside a footer and two without, so the card keeps Roblox's height.
-	const roomy = !caption.querySelector(":scope > .avatar-card-footer")
-
-	for (const text of roomy ? parts : [parts.join(" · ")]) {
+	// A line each, so neither is cut short; the card has room for both beside a footer.
+	for (const text of parts) {
 		if (text) {
 			lines.append(
 				html`<div class="avatar-card-label text-overflow btr-request-info" title="${title}">

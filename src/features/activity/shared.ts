@@ -4,6 +4,7 @@ import { forceCheck, type ForceTarget } from "@/features/activity/data"
 import { on } from "@/dom/events"
 import { dateFormat } from "@/util/date"
 import { must } from "@/util"
+import { lastAnswer, type CheckTimes } from "@/features/activity/schedule"
 
 // Pages check only every quarter hour or so, so sightings this close are one stretch.
 export const JOIN_GAP = 30 * 60e3
@@ -79,20 +80,37 @@ export const checkedAgo = (at: number) => {
 	return `on ${dateFormat(new Date(at), "MMM D")}`
 }
 
-export const checkedLine = (parts: Array<[string, number | undefined]>): string | null => {
+const NO_ANSWER = "Couldn't check yet, Roblox didn't answer"
+const LAST_FAILED = ", but the last try failed"
+
+/** Answered times only; a try that failed since is said so. */
+export const checkedLine = (parts: Array<[string, number | undefined]>, failedAt?: number): string | null => {
 	const ran = parts.filter((part): part is [string, number] => !!part[1])
 
 	if (!ran.length) {
-		return null
+		return failedAt ? NO_ANSWER : null
 	}
 
-	return ran
+	const line = ran
 		.map(([what, at], i) =>
 			i
 				? `${what} ${checkedAgo(at)}`
 				: `${what.charAt(0).toUpperCase()}${what.slice(1)} checked ${checkedAgo(at)}`,
 		)
 		.join(", ")
+
+	return failedAt && failedAt > Math.max(...ran.map(([, at]) => at)) ? line + LAST_FAILED : line
+}
+
+/** "Checked 5 minutes ago", from answers only. */
+export const checkedText = (times: CheckTimes | null | undefined): string => {
+	const at = lastAnswer(times)
+
+	if (!at) {
+		return times?.failedAt ? NO_ANSWER : "Not checked yet"
+	}
+
+	return `Checked ${checkedAgo(at)}${times?.failedAt && times.failedAt > at ? LAST_FAILED : ""}`
 }
 
 export const startOfDay = (time: number) => new Date(time).setHours(0, 0, 0, 0)

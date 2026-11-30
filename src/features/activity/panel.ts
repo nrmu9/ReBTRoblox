@@ -13,7 +13,7 @@ import { openActivity } from "@/features/activity/dialog"
 import { burstLabel, peopleLabel } from "@/features/activity/labels"
 import { chevron, faceStack, STACK_SIZE, thumbnails, timeRange } from "@/features/activity/logs"
 import { burstKey, firstEvent, groupBursts, itemEvents, openTail } from "@/features/activity/bursts"
-import { checkedAgo, checkNowButton, dayHeading, startOfDay } from "@/features/activity/shared"
+import { checkedText, checkNowButton, dayHeading, startOfDay } from "@/features/activity/shared"
 import { openShell, type Shell } from "@/features/activity/shell"
 import { globalSpeedSelect, loadMeter, ownSpeedSelect } from "@/features/activity/speedControl"
 import type { ActivityEvent } from "@/features/activity/store"
@@ -360,11 +360,7 @@ const renderRecent = async (panel: HTMLElement, ownUserId: number | null) => {
 	}
 }
 
-const lastChecked = async (userId: number) => {
-	const checks = await getWatchChecks(userId)
-	const times = Object.values(checks ?? {}).filter((at): at is number => typeof at === "number")
-	return times.length ? Math.max(...times) : null
-}
+const checkedOf = async (userId: number) => checkedText(await getWatchChecks(userId))
 
 /** The speed everything follows and what it costs, above the lists it applies to. */
 const checkingBar = (shell: Shell) => {
@@ -411,7 +407,7 @@ const renderPeople = async (panel: HTMLElement, ownUserId: number | null, shell:
 		const [names, faces, checked] = await Promise.all([
 			userNames(page),
 			thumbnails("headshot", page),
-			Promise.all(page.map(lastChecked)),
+			Promise.all(page.map(checkedOf)),
 		])
 
 		for (const [i, id] of page.entries()) {
@@ -421,7 +417,7 @@ const renderPeople = async (panel: HTMLElement, ownUserId: number | null, shell:
 				title: name?.displayName ?? `User ${id}`,
 				href: `/users/${id}/profile`,
 				subtitle: name ? `@${name.name}` : "",
-				detail: checked[i] ? `Checked ${checkedAgo(checked[i]!)}` : "Not checked yet",
+				detail: checked[i] ?? "Not checked yet",
 				onOpen: () =>
 					void openActivity(id, name?.displayName ?? `User ${id}`, () => false, {
 						isOwn: id === ownUserId,
@@ -434,10 +430,7 @@ const renderPeople = async (panel: HTMLElement, ownUserId: number | null, shell:
 				shell.upgradeSelect(req(picker, "select"))
 				item.append(
 					checkNowButton({ kind: "user", id }, async () => {
-						const at = await lastChecked(id)
-						req(item, ".btr-friendlog-kind").textContent = at
-							? `Checked ${checkedAgo(at)}`
-							: "Not checked yet"
+						req(item, ".btr-friendlog-kind").textContent = await checkedOf(id)
 					}),
 				)
 			}

@@ -1,8 +1,6 @@
 import { defineFeature } from "@/runtime/define"
-import { STATE_LAYER } from "@/ui/stateLayer"
-import { html } from "@/dom/html"
+import { glyphButton, setGlyph } from "@/ui/button"
 import { SETTINGS } from "@/platform/settings"
-import { req } from "@/dom/query"
 import { on } from "@/dom/events"
 import { must } from "@/util"
 
@@ -11,8 +9,8 @@ import { must } from "@/util"
 const ROW = "[data-btr-private-server-id]"
 const PINS = "gamedetails.pinnedPrivateServers"
 
-const BUTTON =
-	"foundation-web-button relative clip group/interactable focus-visible:outline-focus disabled:outline-none cursor-pointer flex items-center justify-center stroke-none padding-y-none select-none radius-medium text-label-small height-800 padding-x-small bg-action-standard content-action-standard"
+const PIN_LABEL = "Pin: keep this server at the top of the list"
+const UNPIN_LABEL = "Unpin: stop keeping this server at the top"
 
 const readPins = (): Set<string> => {
 	try {
@@ -49,12 +47,13 @@ const markList = (list: Element, grid: boolean) => {
 }
 
 const pinButton = (row: HTMLElement) => {
-	const button = html<HTMLButtonElement>`<button type="button" class="${BUTTON} btr-private-pin">
-		<div aria-hidden="true" class="${STATE_LAYER}"></div>
-		<span class="flex items-center min-width-0 gap-xsmall">
-			<span class="padding-y-xsmall text-truncate-end text-no-wrap btr-private-pin-label">Pin</span>
-		</span>
-	</button>`
+	// An icon button like Roblox's own beside it.
+	const button = glyphButton({
+		glyph: "pin",
+		label: PIN_LABEL,
+		size: "small",
+		className: "btr-private-pin",
+	})
 
 	on(button, "click", (ev: MouseEvent) => {
 		ev.preventDefault()
@@ -78,10 +77,7 @@ const showPin = (row: HTMLElement, pins: Set<string>) => {
 	const button = row.querySelector<HTMLButtonElement>(".btr-private-pin")
 
 	if (button) {
-		req(button, ".btr-private-pin-label").textContent = pinned ? "Unpin" : "Pin"
-		button.title = pinned
-			? "Stop keeping this server at the top"
-			: "Keep this server at the top of the list"
+		setGlyph(button, pinned ? "unpin" : "pin", pinned ? UNPIN_LABEL : PIN_LABEL)
 		button.setAttribute("aria-pressed", String(pinned))
 	}
 }

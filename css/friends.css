@@ -94,6 +94,11 @@
 	}
 }
 
+/* Roblox's 120px plus our extra line, so every request card is as tall as the fullest. */
+#friends-web-app .friends-content:has(.btr-request-info) li.avatar-card .avatar-card-caption {
+	min-height: 134px;
+}
+
 .btr-request-card .avatar-card-btns:has(.btr-request-answered) {
 	align-items: center;
 	justify-content: center;

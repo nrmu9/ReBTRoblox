@@ -36,11 +36,12 @@ test("events are read from Roblox's answer, preferring the display texts", () =>
 	assert.deepEqual(parseEvents(null), [])
 })
 
-test("past events are the ended ones, newest first, without repeats", () => {
+test("past events are the ended ones, by newest start, without repeats", () => {
 	const now = Date.parse("2026-11-29T00:00:00Z")
 	const events = parseEvents({
 		data: [
 			event("1", "2026-11-01T00:00:00Z", "2026-11-02T00:00:00Z"),
+			event("4", "2026-11-19T00:00:00Z", "2026-11-25T00:00:00Z"),
 			event("2", "2026-11-20T00:00:00Z", "2026-11-21T00:00:00Z"),
 			event("2", "2026-11-20T00:00:00Z", "2026-11-21T00:00:00Z"),
 			event("3", "2026-11-28T00:00:00Z", "2026-12-01T00:00:00Z"),
@@ -49,7 +50,7 @@ test("past events are the ended ones, newest first, without repeats", () => {
 
 	assert.deepEqual(
 		pastEvents(events, now).map((item) => item.id),
-		["2", "1"],
+		["2", "4", "1"],
 	)
 })
 

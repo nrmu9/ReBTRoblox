@@ -23,6 +23,7 @@ export const NOTES: Release[] = [
 				section: "Profiles and friends",
 				title: "Hidden experiences",
 				text: "See the games someone or a community made that aren't public, when their inventory is visible.",
+				page: "profile",
 			},
 			{
 				section: "Profiles and friends",
@@ -124,6 +125,7 @@ export const NOTES: Release[] = [
 				section: "Robux and purchases",
 				title: "Balance after purchase",
 				text: "Buy dialogs show how many Robux you'll have left.",
+				page: "catalog",
 			},
 			{
 				section: "Robux and purchases",
@@ -135,6 +137,7 @@ export const NOTES: Release[] = [
 				section: "Robux and purchases",
 				title: "Send Robux",
 				text: "Roblox Plus members can send Robux right from someone's profile.",
+				page: "general",
 			},
 			{
 				section: "Robux and purchases",

@@ -1,5 +1,6 @@
 import { defineFeature, type FeatureContext } from "@/runtime/define"
 import { html } from "@/dom/html"
+import { button } from "@/ui/button"
 import { clockFormat } from "@/util/clock"
 import { GAME } from "@/features/game/dom"
 import { api, orNull } from "@/api"
@@ -92,7 +93,8 @@ export const compactBadgeStatsFeature = defineFeature({
 			for (const valueLabel of findAll(row, ".badge-stats-container .badge-stats-info")) {
 				const rarity = valueLabel.textContent.match(RARITY)
 				if (rarity) {
-					valueLabel.textContent = rarity[1] ?? null
+					// Roblox rounds to one place, so a rare badge many have won reads 0.0%.
+					valueLabel.textContent = rarity[1] === "0.0%" ? "<0.1%" : (rarity[1] ?? null)
 					valueLabel.title = rarity[2] ?? ""
 				}
 
@@ -136,12 +138,7 @@ const showOwned = async (list: QueuedBadge[]) => {
 }
 
 const refreshButton = (badges: HTMLElement, queue: QueuedBadge[], update: () => Promise<void>) => {
-	const refresh = html<HTMLButtonElement>`<button
-		type="button"
-		class="btn-more rbx-refresh refresh-link-icon btn-control-xs btn-min-width"
-	>
-		Refresh
-	</button>`
+	const refresh = button({ label: "Refresh", size: "small", className: "btr-badge-refresh" })
 
 	on(refresh, "click", () => {
 		if (refresh.getAttribute("disabled")) {

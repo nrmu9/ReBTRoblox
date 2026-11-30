@@ -168,12 +168,16 @@ html body .btr-badges-container.btr-compact-stats .badge-row .badge-stats-contai
 	margin: 0;
 }
 
-html body .btr-badges-container .badge-row {
-	transition: opacity 1s;
+html body .btr-badges-container .badge-row .badge-image {
+	transition:
+		opacity 1s,
+		filter 1s;
 }
 
-html body .btr-badges-container .badge-row.btr-notowned {
+/* Only the picture fades, so the list stays easy to read. */
+html body .btr-badges-container .badge-row.btr-notowned .badge-image {
 	opacity: 0.5;
+	filter: grayscale(0.8);
 }
 
 html body .btr-universe-box {
@@ -273,6 +277,27 @@ html body .btr-universe-box {
 
 .btr-gamedetails #my-recommended-games .hlist {
 	text-align: center;
+}
+
+/* Roblox's older Refresh pill, sized like the Foundation button beside it. */
+.btr-gamedetails .server-list-container-header .rbx-refresh.refresh-link-icon {
+	position: relative;
+	display: inline-flex;
+	align-items: center;
+	height: 32px;
+	padding: 0 32px 0 8px;
+	border-radius: 8px;
+	background: var(--color-action-standard-background);
+	color: var(--color-action-standard-foreground);
+	font-size: 12px;
+	font-weight: 600;
+	line-height: 1;
+}
+
+.btr-gamedetails .server-list-container-header .rbx-refresh.refresh-link-icon::after {
+	top: 50%;
+	right: 8px;
+	transform: translateY(-50%);
 }
 
 .btr-join-smallest {
@@ -743,18 +768,30 @@ html body .server-id-text.btr-server-id-full {
 	visibility: visible;
 }
 
-/* The filters sit with Roblox's Sort By, wrapping when one line is too short. */
-#rbx-public-running-games .server-list-options:has(> .btr-server-filter) {
+/* The filters get a row under Roblox's Sort By. */
+#rbx-public-running-games .server-list-options:has(> .btr-server-filters) {
 	flex-wrap: wrap;
 	gap: 8px 12px;
 }
 
-#rbx-public-running-games .server-list-options:has(> .btr-server-filter) > * {
+#rbx-public-running-games .server-list-options:has(> .btr-server-filters) > * {
 	flex: none;
 	margin-left: 0;
 }
 
-#rbx-public-running-games .server-list-options:has(> .btr-server-filter) label {
+#rbx-public-running-games .server-list-options > .btr-server-filters {
+	display: flex;
+	flex: 1 0 100%;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px 12px;
+}
+
+#rbx-public-running-games .btr-server-filters > .btr-server-filter {
+	margin: 0;
+}
+
+#rbx-public-running-games .server-list-options:has(> .btr-server-filters) label {
 	white-space: nowrap;
 }
 

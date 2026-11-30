@@ -128,6 +128,7 @@ export const initBulkLeave = (me: number): void => {
 
 		openBulkDialog({
 			title: `Leave ${countText(chosen.length, "community", "communities")}?`,
+			noun: ["community", "communities"],
 			intro: "You'll stop being a member. Joining again may need a new request, and you'll lose your rank.",
 			warning: primary
 				? `${primary.name} is your primary community. Leaving it takes it off your profile.`

@@ -162,9 +162,7 @@ const makeCard = (request: FriendRequest, name: RequesterName | undefined, image
 			<div class="avatar-card-content">
 				<div class="avatar avatar-card-fullbody">
 					<a href="${profile}" class="avatar-card-link">
-						<span class="thumbnail-2d-container avatar-card-image">
-							<img src="${image ?? ""}" alt="" />
-						</span>
+						<span class="thumbnail-2d-container avatar-card-image"></span>
 					</a>
 				</div>
 				<div class="avatar-card-caption">
@@ -174,7 +172,7 @@ const makeCard = (request: FriendRequest, name: RequesterName | undefined, image
 								>${name?.displayName ?? "Unavailable"}</a
 							>
 						</div>
-						<div class="avatar-card-label">${name ? `@${name.name}` : ""}</div>
+						<div class="avatar-card-label">@${name?.name ?? "Unavailable"}</div>
 					</span>
 				</div>
 			</div>
@@ -187,8 +185,13 @@ const makeCard = (request: FriendRequest, name: RequesterName | undefined, image
 
 	card.dataset["userId"] = String(request.userId)
 
-	if (!image) {
-		req(card, ".avatar-card-image").classList.add("shimmer")
+	// Roblox's own cards show its broken picture for a user it won't draw.
+	const picture = req(card, ".avatar-card-image")
+
+	if (image) {
+		picture.append(html`<img src="${image}" alt="" />`)
+	} else {
+		picture.classList.add("icon-broken")
 	}
 
 	if (name?.verified) {

@@ -2,15 +2,47 @@ import { test } from "node:test"
 import assert from "node:assert/strict"
 import {
 	checksPerTick,
+	checkTimes,
 	estimateLoad,
 	factorFor,
 	intervalsFor,
+	lastAnswer,
 	MAX_CHECKS_PER_TICK,
 	mostOverdue,
 	parseOverrides,
 	sharedInterval,
 	type WatchChecks,
 } from "@/features/activity/schedule"
+import { checkedLine, checkedText } from "@/features/activity/shared"
+
+test("a failed check keeps its last answer and is told apart", () => {
+	const times = checkTimes({ friends: 300, follows: 200 }, { friends: 100, follows: 200 })
+
+	assert.deepEqual(times, { friends: 100, follows: 200, failedAt: 300 })
+	assert.equal(lastAnswer(times), 200)
+	assert.deepEqual(checkTimes({ friends: 100 }, { friends: 100 }), { friends: 100 })
+	assert.equal(lastAnswer(checkTimes({ badges: 50 }, {})), null)
+	assert.equal(lastAnswer({ presence: 400, friends: 100 }), 400)
+})
+
+test("checked text never calls a failed try a check", () => {
+	const now = Date.now()
+	const minutesAgo = (count: number) => now - count * MINUTE
+
+	assert.equal(checkedText(undefined), "Not checked yet")
+	assert.equal(checkedText({ failedAt: now }), "Couldn't check yet, Roblox didn't answer")
+	assert.equal(checkedText({ friends: minutesAgo(5) }), "Checked 5 minutes ago")
+	assert.equal(
+		checkedText({ friends: minutesAgo(5), failedAt: now }),
+		"Checked 5 minutes ago, but the last try failed",
+	)
+	assert.equal(checkedLine([["followers", undefined]], now), "Couldn't check yet, Roblox didn't answer")
+	assert.equal(checkedLine([["followers", minutesAgo(30)]]), "Followers checked 30 minutes ago")
+	assert.equal(
+		checkedLine([["followers", minutesAgo(30)]], now),
+		"Followers checked 30 minutes ago, but the last try failed",
+	)
+})
 
 const MINUTE = 60e3
 const HOUR = 60 * MINUTE

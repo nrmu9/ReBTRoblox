@@ -125,7 +125,7 @@ export const showMajorRelease = (major: Release, others: Release[], onDismiss?: 
 
 		const chip = html<HTMLButtonElement>`<button
 			type="button"
-			class="btr-major-chip text-label-medium radius-circle bg-shift-100 content-default"
+			class="btr-major-chip text-label-small radius-circle bg-shift-100 content-default"
 		>
 			${name}
 		</button>`

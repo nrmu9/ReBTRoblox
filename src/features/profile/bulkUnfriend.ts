@@ -197,6 +197,7 @@ export const initBulkUnfriend = (me: number, signal: AbortSignal): void => {
 
 		openBulkDialog({
 			title: `Unfriend ${countText(ids.length, "person", "people")}?`,
+			noun: ["person", "people"],
 			intro: "They won't be told, but you'll need to send a new friend request to be friends again.",
 			action: "Unfriend",
 			doing: "Unfriending",

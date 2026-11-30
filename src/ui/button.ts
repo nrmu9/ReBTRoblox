@@ -131,6 +131,60 @@ export const iconButton = (options: IconButtonOptions): HTMLButtonElement => {
 	return element
 }
 
+/** Outlines for the few icons Roblox's set lacks, drawn in the style of its regular ones. */
+export const GLYPHS = {
+	pin: "M8 3h8M9 3v7l-3 5h12l-3-5V3M12 15v6",
+	unpin: "M8 3h8M9 3v7l-3 5h12l-3-5V3M12 15v6M3 3l18 18",
+	eye: "M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z",
+	eyeSlash: "M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM3 3l18 18",
+} as const
+
+export type Glyph = keyof typeof GLYPHS
+
+/** An icon button for one of our own glyphs. */
+export const glyphButton = (
+	options: Omit<IconButtonOptions, "icon"> & { glyph: Glyph },
+): HTMLButtonElement => {
+	const sizes = ICON_BUTTON_SIZES[options.size ?? "medium"]
+	// The colour goes on the button: Roblox's content classes paint an icon's background.
+	const element = html<HTMLButtonElement>`<button
+		type="button"
+		class="${ICON_BUTTON} ${sizes.button} content-action-standard"
+	>
+		<svg
+			class="${sizes.icon} btr-glyph"
+			viewBox="0 0 24 24"
+			fill="none"
+			stroke="currentColor"
+			stroke-width="2"
+			stroke-linecap="round"
+			stroke-linejoin="round"
+			aria-hidden="true"
+		>
+			<path></path>
+		</svg>
+	</button>`
+
+	element.prepend(stateLayer())
+	setGlyph(element, options.glyph, options.label)
+
+	if (options.className) {
+		element.classList.add(options.className)
+	}
+
+	if (options.onClick) {
+		on(element, "click", options.onClick)
+	}
+
+	return element
+}
+
+export const setGlyph = (element: HTMLButtonElement, glyph: Glyph, label: string): void => {
+	element.querySelector("path")?.setAttribute("d", GLYPHS[glyph])
+	element.title = label
+	element.setAttribute("aria-label", label)
+}
+
 const ROUND =
 	"flex stroke-none bg-none cursor-pointer relative clip group/interactable focus-visible:outline-focus padding-small radius-circle"
 

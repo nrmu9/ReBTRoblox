@@ -56,6 +56,8 @@ test("playability statuses read as sentences", () => {
 test("badge rarity names follow the share of players who won it", () => {
 	assert.equal(badgeRarity(0), "0.0% (Impossible)")
 	assert.equal(badgeRarity(0.99), "1.0% (Impossible)", "rounded for display, named by the real share")
+	assert.equal(badgeRarity(0.02), "<0.1% (Impossible)")
+	assert.equal(badgeRarity(0.05), "0.1% (Impossible)")
 	assert.equal(badgeRarity(1), "1.0% (Insane)")
 	assert.equal(badgeRarity(12.34), "12.3% (Hard)")
 	assert.equal(badgeRarity(50), "50.0% (Easy)")
