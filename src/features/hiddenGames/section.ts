@@ -5,7 +5,7 @@ import { shortCount, votePercent } from "@/features/home/continueOrder"
 import type { HiddenGame } from "@/features/hiddenGames/lists"
 import { BATCH, inBatches } from "@/api/helpers"
 import { createPager } from "@/ui/legacyPager"
-import { req } from "@/dom/query"
+import { findAll, req } from "@/dom/query"
 
 const ICON_SIZE = "150x150" as const
 
@@ -58,8 +58,11 @@ const loadDetails = async (games: HiddenGame[]) => {
 
 const gameUrl = (game: CardDetails) => `https://www.roblox.com/games/${game.rootPlaceId}`
 
-const stats = (game: CardDetails) =>
-	html`<div class="game-card-info">
+/** Roblox's Angular cards have a space between their labels, its React ones none. */
+type LabelGap = "space" | "none"
+
+const stats = (game: CardDetails, gap: LabelGap) => {
+	const info = html`<div class="game-card-info">
 		<span class="info-label icon-votes-gray"></span>
 		<span class="info-label vote-percentage-label">${votePercent(game.upVotes, game.downVotes)}</span>
 		<span class="info-label icon-playing-counts-gray"></span>
@@ -67,6 +70,15 @@ const stats = (game: CardDetails) =>
 			>${shortCount(game.playing)}</span
 		>
 	</div>`
+
+	if (gap === "space") {
+		for (const label of findAll(info, ".info-label").slice(1)) {
+			label.before(" ")
+		}
+	}
+
+	return info
+}
 
 const withIcon = (card: HTMLElement, game: CardDetails) => {
 	if (game.icon) {
@@ -76,23 +88,24 @@ const withIcon = (card: HTMLElement, game: CardDetails) => {
 	return card
 }
 
+// Roblox's own tags, so whatever it styles by tag applies here too.
 const groupCard = (game: CardDetails) => {
 	const card = html`<li class="list-item">
-		<div class="game-card game-tile">
+		<group-games-item class="game-card game-tile">
 			<div class="game-card-container">
 				<a class="game-card-link" href="${gameUrl(game)}">
-					<div class="game-card-thumb-container">
+					<thumbnail-2d class="game-card-thumb-container">
 						<span class="thumbnail-2d-container">
 							<img alt="" title="" />
 						</span>
-					</div>
+					</thumbnail-2d>
 					<div class="game-card-name game-name-title" title="${game.name}">${game.name}</div>
 				</a>
 			</div>
-		</div>
+		</group-games-item>
 	</li>`
 
-	req(card, "a").append(stats(game))
+	req(card, "a").append(stats(game, "space"))
 	return withIcon(card, game)
 }
 
@@ -108,7 +121,7 @@ const profileCard = (game: CardDetails) => {
 		</div>
 	</li>`
 
-	req(card, ".game-card-container").append(stats(game))
+	req(card, ".game-card-container").append(stats(game, "space"))
 	return withIcon(card, game)
 }
 
@@ -182,7 +195,7 @@ const nativeProfileCard = (game: CardDetails) => {
 		</a>
 	</div>`
 
-	req(card, "a").append(stats(game))
+	req(card, "a").append(stats(game, "none"))
 	return withIcon(card, game)
 }
 

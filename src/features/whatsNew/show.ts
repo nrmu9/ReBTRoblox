@@ -8,8 +8,15 @@ import { compareVersions } from "@/features/whatsNew/version"
 import { showMajorRelease, type Release } from "@/features/whatsNew/whatsNewMajor"
 import { on } from "@/dom/events"
 import { req } from "@/dom/query"
+import { loadCSS } from "@/runtime/page"
 
-// Loaded only when there is something to show, so the notes stay out of every page load.
+// Loaded only when there is something to show, so the notes and their styles stay out of every page load.
+
+/** Long enough for a stylesheet from the extension's own files, which never comes from the network. */
+const STYLES_TIMEOUT = 1000
+
+/** Shown once this settles, so the card and dialog never appear unstyled. */
+export const styled = loadCSS("css/whatsnew.css", STYLES_TIMEOUT)
 
 const notesBetween = (from: string, to: string) =>
 	NOTES.filter(

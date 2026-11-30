@@ -734,12 +734,9 @@ html .dark-theme.btr-profile .btr-section-content-off {
 	}
 }
 
-html .btr-profile .btr-profile-favorites {
+/* Hidden Experiences uses the same cards as Favorites. */
+html .btr-profile :is(.btr-profile-favorites, .btr-profile-hidden-games) {
 	margin-bottom: 18px;
-
-	.game-cards {
-		min-height: 400px !important;
-	}
 
 	.game-card {
 		float: left;
@@ -1175,55 +1172,32 @@ body[data-btr-blocked="them"] .user-profile-header .button-container::before {
 	display: inline;
 }
 
-html .btr-profile .btr-profile-hidden-games {
-	margin-bottom: 18px;
+html .btr-profile .btr-profile-favorites .game-cards {
+	min-height: 400px !important;
+}
 
+html .btr-profile .btr-profile-hidden-games {
 	.game-cards::after {
 		content: "";
 		display: block;
 		clear: both;
 	}
 
-	.game-card {
-		float: left;
-		width: 29.333%;
-		height: auto;
-		padding: 0 7px;
-		margin-top: 2px;
-		margin-bottom: 8px;
-		margin-left: 15px;
-	}
-
-	.game-card-thumb-container {
-		border-bottom: 1px solid light-dark(#e3e3e3, #656668);
-		width: 100%;
-		padding-top: 100%;
-		height: 0;
-	}
-
-	.game-card-thumb-container .game-card-thumb {
-		position: absolute;
-		left: 0;
+	/* The stats take the box of the "By" line on Favorites, so the cards are as tall. */
+	.game-card-container > .game-card-info {
 		top: 0;
-		width: 100%;
-		height: 100%;
-	}
-
-	.game-card .game-card-name {
-		font-size: 14px;
+		height: 17px;
+		margin: 3px 0;
+		padding-bottom: 2px;
 	}
 }
 
-html .btr-profile .btr-profile-hidden-games .game-card-info .info-label {
-	margin-right: 3px;
-}
-
+/* Spaced like Roblox's Games carousel, which keeps the gap to the next section at its bottom. */
 .btr-native-hidden-games {
-	/* The same space above as Roblox's own carousels here. */
-	padding-top: 24px;
+	padding-bottom: 24px;
 
 	.btr-native-hidden-games-header {
-		margin-bottom: 12px;
+		margin-bottom: 14px;
 	}
 
 	.btr-pager-holder {
@@ -1233,27 +1207,9 @@ html .btr-profile .btr-profile-hidden-games .game-card-info .info-label {
 
 .btr-native-hidden-games-list {
 	display: grid;
-	grid-template-columns: repeat(auto-fill, 150px);
+	/* pages.ts copies the width Roblox gives its own tiles here. */
+	grid-template-columns: repeat(auto-fill, var(--btr-tile-width, minmax(150px, 1fr)));
 	gap: 12px;
-
-	.game-card-container {
-		width: 150px;
-	}
-
-	/* The stats sit at the bottom of the row, under one- and two-line names alike. */
-	.game-card-link {
-		display: flex;
-		flex-direction: column;
-		height: 100%;
-	}
-
-	.game-card-link > .game-card-info {
-		margin-top: auto;
-	}
-
-	.game-card-info .info-label {
-		margin-right: 3px;
-	}
 }
 
 /* Private notes */

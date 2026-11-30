@@ -6,7 +6,7 @@ import { compareVersions } from "@/features/whatsNew/version"
 
 export type { Release } from "@/features/whatsNew/whatsNewMajor"
 
-const loadShow = () => import("@/features/whatsNew/show")
+const loadShow = () => import("@/features/whatsNew/show").then((show) => show.styled.then(() => show))
 let loaded = false
 
 /** Several updates before a page is seen keep the oldest version, so the card covers all. */

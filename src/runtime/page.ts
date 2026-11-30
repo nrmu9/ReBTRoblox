@@ -114,6 +114,23 @@ export const insertCSS = (...paths: string[]) => {
 	}
 }
 
+/** Inserts a stylesheet and resolves once it has loaded or failed, or after `timeout` ms. */
+export const loadCSS = (path: string, timeout: number): Promise<void> => {
+	insertCSS(path)
+	const link = activeStyleSheets[path]
+
+	if (!link || link.sheet) {
+		return Promise.resolve()
+	}
+
+	return new Promise((resolve) => {
+		const done = () => resolve()
+		link.addEventListener("load", done, { once: true })
+		link.addEventListener("error", done, { once: true })
+		setTimeout(done, timeout)
+	})
+}
+
 export const removeCSS = (...paths: string[]) => {
 	for (const path of paths) {
 		const styleSheet = activeStyleSheets[path]

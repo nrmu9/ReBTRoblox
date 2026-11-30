@@ -66,53 +66,6 @@
 	display: none;
 }
 
-/* The gap Roblox's own cards get from the spaces between their labels. */
-.btr-hidden-games .game-card-info .info-label {
-	margin-right: 3px;
-}
-
-/* Roblox floats fixed-width cards, which leaves a strip on the right; these fill the row. */
-.btr-hidden-games .group-games ul.game-cards {
-	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-	gap: 12px;
-
-	/* Roblox's clearfix would take the first cell. */
-	&::before,
-	&::after {
-		display: none;
-	}
-
-	& > li {
-		float: none;
-		width: auto;
-	}
-
-	/* As tall as the row, with the stats at the bottom, so they line up under one- and two-line names. */
-	.game-card {
-		display: block;
-		width: auto;
-		height: 100%;
-		padding: 0;
-	}
-
-	.game-card-info {
-		margin-top: auto;
-	}
-
-	.game-card-thumb-container,
-	.thumbnail-2d-container,
-	.thumbnail-2d-container img {
-		width: 100%;
-		height: auto;
-		aspect-ratio: 1;
-	}
-
-	& > .spinner {
-		grid-column: 1 / -1;
-	}
-}
-
 .btr-hidden-games .btr-pager-holder {
 	margin-top: 12px;
 }

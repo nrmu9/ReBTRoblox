@@ -87,6 +87,36 @@ const BTR_PROFILE_GAMES = ".btr-profile-games"
 const NATIVE_PROFILE = ".profile-platform-container .profile-content"
 const NATIVE_ANCHORS = ":scope > .profile-experiences, :scope > .profile-currently-wearing"
 
+const NATIVE_TILE = `${NATIVE_PROFILE} > :is(.profile-experiences, .profile-favorite-experiences) [data-testid=game-tile]`
+const TILE_WIDTH = "--btr-tile-width"
+
+// Roblox sizes its carousel tiles in script, so the grid copies their width (css/profile.css).
+const matchTileWidth = (signal: AbortSignal) => {
+	const sizes = new ResizeObserver((entries) => {
+		for (const entry of entries) {
+			const width = entry.borderBoxSize[0]?.inlineSize
+			const content = entry.target.closest<HTMLElement>(NATIVE_PROFILE)
+
+			if (width && content) {
+				content.style.setProperty(TILE_WIDTH, `${width}px`)
+			}
+		}
+	})
+
+	signal.addEventListener(
+		"abort",
+		() => {
+			sizes.disconnect()
+			document
+				.querySelectorAll<HTMLElement>(NATIVE_PROFILE)
+				.forEach((x) => x.style.removeProperty(TILE_WIDTH))
+		},
+		{ once: true },
+	)
+
+	watch(NATIVE_TILE, (tile) => sizes.observe(tile), { signal })
+}
+
 const placeInNativeProfile = (content: Element, section: Element) => {
 	const anchor =
 		content.querySelector(":scope > .profile-experiences") ?? content.querySelector(NATIVE_ANCHORS)
@@ -106,6 +136,12 @@ export const showProfileHiddenGames = (userId: number, signal: AbortSignal): voi
 
 	signal.addEventListener("abort", () => document.querySelectorAll(SECTIONS).forEach((x) => x.remove()), {
 		once: true,
+	})
+
+	void hidden.then((list) => {
+		if (list?.length && !signal.aborted) {
+			matchTileWidth(signal)
+		}
 	})
 
 	watch(
