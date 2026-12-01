@@ -5,6 +5,7 @@ import {
 	collectEffects,
 	evaluate,
 	flipbookFrame,
+	looseEffects,
 	particleBudget,
 	prop,
 	shapePoint,
@@ -159,8 +160,8 @@ test("Fire takes its size and heat from the names files use", () => {
 	const [effect] = collectEffects({ Size: [1, 1, 1], Children: [fire] }) as EmitterSource[]
 	assert.ok(effect)
 
-	close(effect.size[0]!.Value, 3 * 0.28, "starting size")
-	close(effect.speed[1], 8 * 0.45, "upward speed from heat")
+	close(effect.size[0]!.Value, 3 * 0.3, "starting size")
+	close(effect.speed[1], 8 * 0.5, "upward speed from heat")
 	close(effect.timeScale, 0.5)
 })
 
@@ -179,4 +180,30 @@ test("emitter properties come through, flipbook mode included", () => {
 	assert.equal(effect.flipbookMode, 2)
 	assert.equal(effect.grid, 4)
 	assert.ok(effect.rate <= 5000, "a silly rate is kept sane")
+})
+
+test("particle effects under scripts move into the part they are in, as Roblox's thumbnailer moves them", () => {
+	const emitter = { ClassName: "ParticleEmitter", Children: [] }
+	const script = { ClassName: "Script", Children: [{ ClassName: "Folder", Children: [emitter] }] }
+	const [effect] = collectEffects({ Size: [2, 3, 4], Children: [script] }) as EmitterSource[]
+	assert.ok(effect)
+	assert.deepEqual(effect.box, [2, 3, 4], "emitted from the part")
+
+	const fire = { ClassName: "Fire", Children: [] }
+	const light = { ClassName: "PointLight", Children: [] }
+	const inPart = { ClassName: "Smoke", Children: [] }
+	const tool = {
+		ClassName: "Tool",
+		Children: [
+			{ ClassName: "Script", Children: [fire, light] },
+			{
+				ClassName: "Part",
+				CFrame: [0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+				Size: [1, 1, 1],
+				Children: [inPart],
+			},
+		],
+	}
+	assert.deepEqual(looseEffects(tool), [fire], "only particle effects outside any part")
+	assert.equal(collectEffects({ Size: [1, 1, 1], Children: [] }, [fire]).length, 1)
 })

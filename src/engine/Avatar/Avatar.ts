@@ -1,4 +1,4 @@
-import { AccessoryEffects, collectEffects } from "@/engine/Avatar/Effects"
+import { AccessoryEffects, collectEffects, looseEffects } from "@/engine/Avatar/Effects"
 import { deferredPromise, type DeferredPromise } from "@/util/deferred"
 import * as THREE from "three"
 
@@ -1866,7 +1866,7 @@ export const RBXAvatar = (() => {
 			const addParts = (inst: ModelInst) => {
 				for (const child of inst.Children) {
 					if (PartClassNames.has(child.ClassName) && child.CFrame) {
-						const acc = this.readPart(child)
+						const acc = this.readPart(child, child === handle ? looseEffects(tool) : [])
 
 						if (acc?.meshId || acc?.primitive !== undefined || acc?.effects.length) {
 							const cframe = CFrameToMatrix4(...child.CFrame)
@@ -1927,8 +1927,8 @@ export const RBXAvatar = (() => {
 			return decals.toSorted((a, b) => a.zIndex - b.zIndex)
 		}
 
-		/** A part's mesh or shape, look and effects, or null for a part with nothing to show. */
-		readPart(part: ModelInst): Accessory | null {
+		/** A part's mesh or shape, look and effects, loose ones moved into it included, or null for a part with nothing to show. */
+		readPart(part: ModelInst, loose: readonly object[] = []): Accessory | null {
 			let baseColor: Vector3Tuple | undefined = part.Color || part.Color3uint8
 			if (!baseColor) {
 				const brickColor = must(BrickColor[part.BrickColor ?? -1] || BrickColor[194], "brick color")
@@ -1944,7 +1944,7 @@ export const RBXAvatar = (() => {
 				baseColor: [...baseColor],
 				opacity: 1 - (part.Transparency || 0),
 
-				effects: collectEffects(part),
+				effects: collectEffects(part, loose),
 				neon: part.Material === Material.Neon,
 
 				legacyHatCFrame: new THREE.Matrix4(),
@@ -2526,6 +2526,13 @@ export const RBXAvatar = (() => {
 			for (const acc of this.accessories) {
 				acc.effectsRuntime?.dispose()
 				acc.effectsRuntime = null
+			}
+		}
+
+		/** At the next update, every effect's particles start over and run `frames` frames of 1/60 s. */
+		fastForwardEffects(frames: number) {
+			for (const acc of this.accessories) {
+				acc.effectsRuntime?.fastForward(frames)
 			}
 		}
 
@@ -3759,9 +3766,9 @@ export const RBXAvatar = (() => {
 			const partSize = new THREE.Vector3()
 			this.root.updateWorldMatrix(true, false)
 
-			// Roblox leaves see-through parts out.
+			// Roblox leaves see-through parts out, the HumanoidRootPart among them, which stays standing in a lying pose.
 			for (const part of Object.values(this.parts)) {
-				if ((part.rbxBodypart.opacity ?? 1) <= 0) {
+				if ((part.rbxBodypart.opacity ?? 1) <= 0 || part.name === "HumanoidRootPart") {
 					continue
 				}
 

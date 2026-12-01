@@ -27,6 +27,8 @@ export interface EmitterSource {
 	rotation: Range
 	rotSpeed: Range
 	texture: string | null
+	/** What shows without a texture: a soft dot, or Sparkles' star. */
+	glyph: "dot" | "star"
 	/** LightEmission: 0 blends normally, 1 adds its colour. */
 	emission: number
 	/** Brightness as far as LightInfluence lets it count. */
@@ -230,6 +232,7 @@ const legacy = (inst: Inst, local: THREE.Matrix4, over: Partial<EmitterSource>):
 	rotation: [0, 360],
 	rotSpeed: [0, 0],
 	texture: null,
+	glyph: "dot",
 	emission: 0,
 	brightness: 1,
 	orientation: 0,
@@ -281,6 +284,7 @@ const fromInstance = (
 				rotation: range(inst["Rotation"], [0, 0]),
 				rotSpeed: range(inst["RotSpeed"], [0, 0]),
 				texture: textureUrl(inst["Texture"]),
+				glyph: "dot",
 				emission: Math.min(1, Math.max(0, +(inst["LightEmission"] ?? 0))),
 				// Brightness only counts as far as world lighting does not.
 				brightness: lit(+(inst["Brightness"] ?? 1), +(inst["LightInfluence"] ?? 0)),
@@ -311,18 +315,18 @@ const fromInstance = (
 			const heat = prop(inst, ["Heat", "heat_xml"], 9)
 			return legacy(inst, local, {
 				rate: 35,
-				lifetime: [0.45, 0.8],
-				speed: [heat * 0.3, heat * 0.45],
+				lifetime: [0.6, 1],
+				speed: [heat * 0.35, heat * 0.5],
 				spread: [10, 10],
-				acceleration: new THREE.Vector3(0, heat * 0.25, 0),
+				acceleration: new THREE.Vector3(0, heat * 0.3, 0),
 				drag: 1,
 				size: [
-					{ Time: 0, Value: size * 0.28 },
+					{ Time: 0, Value: size * 0.3 },
 					{ Time: 1, Value: size * 0.06 },
 				],
 				transparency: [
-					{ Time: 0, Value: 0.35 },
-					{ Time: 0.5, Value: 0.6 },
+					{ Time: 0, Value: 0.3 },
+					{ Time: 0.5, Value: 0.5 },
 					{ Time: 1, Value: 1 },
 				],
 				color: [
@@ -331,26 +335,27 @@ const fromInstance = (
 				],
 				rotSpeed: [-90, 90],
 				emission: 1,
+				brightness: 1.6,
 			})
 		}
 
 		case "Sparkles":
 			return legacy(inst, local, {
 				rate: 25,
-				lifetime: [0.8, 1.4],
-				speed: [2, 4],
+				lifetime: [1.2, 2.2],
+				speed: [1.5, 4],
 				spread: [180, 180],
-				acceleration: new THREE.Vector3(0, -1, 0),
-				drag: 0.5,
 				size: [
-					{ Time: 0, Value: 0.3 },
-					{ Time: 1, Value: 0 },
+					{ Time: 0, Value: 0.75 },
+					{ Time: 1, Value: 0.6 },
 				],
 				transparency: [
 					{ Time: 0, Value: 0 },
-					{ Time: 1, Value: 0.5 },
+					{ Time: 0.7, Value: 0 },
+					{ Time: 1, Value: 1 },
 				],
 				color: flat(color3(inst["SparkleColor"], [0.56, 0.31, 1])),
+				glyph: "star",
 				brightness: 1.5,
 			})
 
@@ -424,28 +429,56 @@ const fromInstance = (
 	}
 }
 
-/** Each placed in the Handle's space; handle is the accessory's Handle instance. */
-export const collectEffects = (handleInstance: object): EffectSource[] => {
+const PARTICLE_CLASSES = new Set(["ParticleEmitter", "Fire", "Smoke", "Sparkles"])
+
+const isPart = (inst: Inst) => inst["CFrame"] !== undefined && (inst["Size"] ?? inst["size"]) !== undefined
+
+const looseIn = (inst: Inst, out: Inst[]) => {
+	for (const child of childrenOf(inst)) {
+		if (PARTICLE_CLASSES.has(String(child["ClassName"]))) {
+			out.push(child)
+		} else if (child["ClassName"] !== "Attachment" && !isPart(child)) {
+			looseIn(child, out)
+		}
+	}
+
+	return out
+}
+
+/** Particle effects under a container's scripts and folders, not in any part; Roblox's thumbnailer moves them to the nearest part. */
+export const looseEffects = (container: object): readonly object[] => looseIn(view(container), [])
+
+/** Each placed in the Handle's space; handle is the accessory's Handle instance, and loose are effects moved into it. */
+export const collectEffects = (handleInstance: object, loose: readonly object[] = []): EffectSource[] => {
 	const handle = view(handleInstance)
 	const size = color3(handle["Size"] ?? handle["size"], [1, 1, 1])
 	const effects: EffectSource[] = []
+	const add = (effect: EffectSource | null) => {
+		if (effect) {
+			effects.push(effect)
+		}
+	}
 
 	for (const child of childrenOf(handle)) {
 		if (child["ClassName"] === "Attachment") {
 			const local = cframe(child["CFrame"])
 
 			for (const inner of childrenOf(child)) {
-				const effect = fromInstance(inner, local, null, handle)
-				if (effect) {
-					effects.push(effect)
-				}
+				add(fromInstance(inner, local, null, handle))
 			}
 		} else {
-			const effect = fromInstance(child, new THREE.Matrix4(), size, handle)
-			if (effect) {
-				effects.push(effect)
+			add(fromInstance(child, new THREE.Matrix4(), size, handle))
+
+			if (!PARTICLE_CLASSES.has(String(child["ClassName"])) && !isPart(child)) {
+				for (const inner of looseIn(child, [])) {
+					add(fromInstance(inner, new THREE.Matrix4(), size, handle))
+				}
 			}
 		}
+	}
+
+	for (const inner of loose) {
+		add(fromInstance(view(inner), new THREE.Matrix4(), size, handle))
 	}
 
 	return effects
@@ -524,6 +557,43 @@ const defaultTexture = () => {
 	return softDot
 }
 
+/** Sparkles' star: four long rays, four short ones between them, and a glow. */
+let star: THREE.Texture | null = null
+
+const starTexture = () => {
+	if (!star) {
+		const canvas = document.createElement("canvas")
+		canvas.width = canvas.height = 128
+		const ctx = must(canvas.getContext("2d"), "particle canvas")
+		const glow = ctx.createRadialGradient(64, 64, 0, 64, 64, 40)
+		glow.addColorStop(0, "rgba(255,255,255,0.9)")
+		glow.addColorStop(0.3, "rgba(255,255,255,0.35)")
+		glow.addColorStop(1, "rgba(255,255,255,0)")
+		ctx.fillStyle = glow
+		ctx.fillRect(0, 0, 128, 128)
+		ctx.translate(64, 64)
+
+		for (let i = 0; i < 8; i++) {
+			const length = i % 2 ? 44 : 63
+			const ray = ctx.createLinearGradient(0, 0, length, 0)
+			ray.addColorStop(0, "rgba(255,255,255,1)")
+			ray.addColorStop(1, "rgba(255,255,255,0)")
+			ctx.fillStyle = ray
+			ctx.beginPath()
+			ctx.moveTo(0, -3.5)
+			ctx.lineTo(length, 0)
+			ctx.lineTo(0, 3.5)
+			ctx.fill()
+			ctx.rotate(Math.PI / 4)
+		}
+
+		star = new THREE.CanvasTexture(canvas)
+		star.premultiplyAlpha = true
+	}
+
+	return star
+}
+
 // Each particle is a quad, placed and turned on the GPU as Orientation says.
 const VERTEX = `
 	attribute vec3 iCenter;
@@ -572,7 +642,8 @@ const VERTEX = `
 			}
 		}
 
-		vec2 corner = position.xy * iSize;
+		// Roblox draws a particle twice its Size across.
+		vec2 corner = position.xy * iSize * 2.0;
 		float c = cos(iRotation);
 		float s = sin(iRotation);
 		corner = vec2(c * corner.x - s * corner.y, s * corner.x + c * corner.y);
@@ -765,7 +836,8 @@ class Emitter {
 	private readonly source: EmitterSource
 	private readonly capacity: number
 	private count = 0
-	private carry = 0
+	// Roblox's first particle comes half a period in.
+	private carry = 0.5
 
 	private readonly position: Float32Array
 	private readonly velocity: Float32Array
@@ -855,7 +927,7 @@ class Emitter {
 
 		// three keeps this very object as material.uniforms.
 		const uniforms = (this.uniforms = {
-			uMap: { value: defaultTexture() },
+			uMap: { value: source.glyph === "star" ? starTexture() : defaultTexture() },
 			uGrid: { value: 1 },
 			uEmission: { value: source.emission },
 			uOrientation: { value: source.orientation },
@@ -901,6 +973,23 @@ class Emitter {
 
 	/** `world` is where the emitter is now, in the avatar's space. */
 	update(dt: number, world: THREE.Matrix4, scale: number) {
+		this.step(dt, world, scale)
+		this.write(world)
+	}
+
+	/** Starts over with no particles, then runs `frames` steps of `dt` where the emitter is now. */
+	fastForward(frames: number, dt: number, world: THREE.Matrix4, scale: number) {
+		this.count = 0
+		this.carry = 0.5
+
+		for (let i = 0; i < frames; i++) {
+			this.step(dt, world, scale)
+		}
+
+		this.write(world)
+	}
+
+	private step(dt: number, world: THREE.Matrix4, scale: number) {
 		const source = this.source
 		const step = dt * source.timeScale
 
@@ -938,8 +1027,6 @@ class Emitter {
 				this.spawn(world, scale)
 			}
 		}
-
-		this.write(world)
 	}
 
 	private spawn(world: THREE.Matrix4, scale: number) {
@@ -1148,7 +1235,7 @@ class Emitter {
 		const material = this.mesh.material as THREE.ShaderMaterial
 		const map = this.uniforms.uMap.value
 
-		if (map && map !== softDot) {
+		if (map && map !== softDot && map !== star) {
 			map.dispose()
 		}
 
@@ -1500,6 +1587,12 @@ class TrailRuntime {
 		this.ribbon = new Ribbon(source, 256)
 	}
 
+	/** Forgets where the trail has been. */
+	clear() {
+		this.points.length = 0
+		this.travelled = 0
+	}
+
 	update(from: THREE.Matrix4, to: THREE.Matrix4, scale: number, dt: number) {
 		const source = this.source
 		const a = new THREE.Vector3().setFromMatrixPosition(from)
@@ -1609,6 +1702,7 @@ export class AccessoryEffects {
 	}> = []
 	private last = 0
 	private time = 0
+	private ahead = 0
 
 	constructor(sources: EffectSource[], parent: THREE.Object3D) {
 		for (const source of sources) {
@@ -1637,6 +1731,11 @@ export class AccessoryEffects {
 		return out.premultiply(handle)
 	}
 
+	/** At the next update, the particles start over and run `frames` frames of 1/60 s where they are then, and trails start empty. */
+	fastForward(frames: number) {
+		this.ahead = frames
+	}
+
 	/** `handle` is the Handle's place in the avatar's space without scale; `centre` is the body's, which lights tint by how near they are. */
 	update(handle: THREE.Matrix4, scale: number, visible: boolean, centre: THREE.Vector3) {
 		const now = performance.now() / 1000
@@ -1649,17 +1748,27 @@ export class AccessoryEffects {
 			runtime.ribbon.mesh.visible = visible
 			const from = this.place(new THREE.Matrix4(), source.from, handle, scale)
 			const to = this.place(new THREE.Matrix4(), source.to, handle, scale)
+
+			// Roblox runs only particle effects ahead, so a trail starts with no history.
+			if (this.ahead && runtime instanceof TrailRuntime) {
+				runtime.clear()
+			}
+
 			runtime.update(from, to, scale, runtime instanceof BeamRuntime ? this.time : visible ? dt : 0)
 		}
 
 		for (const { emitter, source } of this.emitters) {
 			emitter.mesh.visible = visible
-			tempMatrix.copy(source.local)
-			tempMatrix.elements[12] *= scale
-			tempMatrix.elements[13] *= scale
-			tempMatrix.elements[14] *= scale
-			emitter.update(visible ? dt : 0, tempMatrix.premultiply(handle), scale)
+			this.place(tempMatrix, source.local, handle, scale)
+
+			if (this.ahead) {
+				emitter.fastForward(visible ? this.ahead : 0, 1 / 60, tempMatrix, scale)
+			} else {
+				emitter.update(visible ? dt : 0, tempMatrix, scale)
+			}
 		}
+
+		this.ahead = 0
 
 		for (const { light, source } of this.lights) {
 			light.visible = visible

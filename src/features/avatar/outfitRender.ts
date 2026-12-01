@@ -25,6 +25,9 @@ const ROTATION = new THREE.Euler(
 	"YXZ",
 )
 
+// Roblox's thumbnailer fast-forwards every particle effect 240 frames of 1/60 s before its picture.
+const PARTICLE_FRAMES = 240
+
 const LOAD_TIMEOUT = 45e3
 // Counted from when the outfit's list came: deleted items take seconds of retries to give up.
 const STAGE_PATIENCE = 4000
@@ -164,6 +167,7 @@ const drawStill = async (outfitId: number): Promise<string | null> => {
 		await loadOutfit(preview, outfitId, STILL_PATIENCE)
 		scene.stop()
 		applyView(preview, frameAvatar(preview))
+		preview.avatar.fastForwardEffects(PARTICLE_FRAMES)
 		scene.update()
 		scene.render()
 		// Read in the same task as the render, before the drawing buffer is cleared.
