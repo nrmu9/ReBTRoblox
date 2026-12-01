@@ -5,8 +5,8 @@
 # ReBTRoblox
 
 A browser extension that adds features to the Roblox website. You get 3D item
-previews, a model explorer, exact counts, server tools, last seen on profiles,
-no accessory limits in the avatar editor, and a lot more.
+and outfit previews, a server list with regions and filters, Instant Join,
+insights into your Robux, more on every profile, and a lot more.
 
 ReBTRoblox is a fork of [BTRoblox](https://github.com/AntiBoomz/BTRoblox) by
 [AntiBoomz](https://github.com/AntiBoomz). BTRoblox is barely maintained now.
@@ -19,48 +19,95 @@ Most of the code is still AntiBoomz's work.
 - **Firefox:** [addons.mozilla.org](https://addons.mozilla.org/en-US/firefox/addon/rebtroblox/)
 - **Chrome and other Chromium browsers:** [Chrome Web Store](https://chromewebstore.google.com/detail/rebtroblox-continuing-the/dplimibgmlomamaljcclnjgcolbijcad)
 
-To change settings, open the gear menu in Roblox's top bar and click
-**BTR Settings**. You can turn every feature on or off.
+To change settings, click the ReBTRoblox button in your browser's toolbar, or
+open the gear menu in Roblox's top bar and click **BTR Settings**. You can turn
+every feature on or off.
 
 ## Features
 
 **Items and avatars**
 
-- 3D previewer on item pages, and when you hover items in the catalog and
-  inventories
-- Explorer to look inside an item's model
-- Buttons to download items and open their templates
-- Sales, created and updated dates, and exact favorite counts
-- No limit on how many accessories or layered clothing items you wear
-- Move, rotate and resize accessories, and pick any body color
+- 3D previews on item pages and when you hover items. They show your avatar in
+  R6 or R15, with dynamic heads that show their mood, eyebrows and eyelashes
+  that move with the face, gear held in hand, layered clothing that moves with
+  the body, and fire, sparkles and other effects
+- Look through anyone's saved outfits in 3D. Outfits whose picture Roblox
+  removed get one rebuilt, and full names show under each
+- An explorer to look inside an item's model, and downloads that keep the item's
+  name
+- Item pages show which bundle an item is in, its last price when off-sale, when
+  you got it and last wore it, and which friends own it
+- Pages for moderated and hidden items instead of a redirect
+- Search everything you own in the avatar editor, and filter by type, creator
+  or limiteds
+- No limit on how many accessories you wear, move and resize them, and pick any
+  body color
 
-**Profiles and activity**
+**Profiles and people**
 
-- Classic profile layout and header, with the inventory on the profile
-- Last seen online, plus a timeline of when someone was on and what they played
-- Watch people to see their friend, follower and profile changes
-- Track games and communities over time
-- A friend log of everyone you add or remove
-- Shared communities and exact follower counts
+- Instant Join: get into someone's server the moment they're in a game, often
+  faster than a normal join
+- See if someone follows you, your mutual friends, how you became friends, and
+  whether they're age checked or ID verified
+- Pin friends so they come first, and keep private notes on any profile
+- The exact place someone is in, like a game's trading hub, and the game you
+  play together most
+- Hidden experiences on profiles and communities, when the inventory is visible
+- Each community role on a profile, with sorting and filters, and your mutual
+  communities first
+- Friend requests show when and where they came from, with filters and sorting
+- Find out when someone unfriends you
+- What's still public about a banned account, instead of an error page
+- Last seen online, a timeline of when someone was on and what they played, and
+  their friend, follower and profile changes
+- Download anyone's avatar as a picture
 
-**Games**
+**Games and servers**
 
-- Exact visits and likes that update live
-- Your playtime and recent servers
-- Server list with pages, ping or region, and a button to join the smallest
-  server
-- Badges you own are highlighted
+- A server list with each server's region, uptime, version and performance,
+  filters, pages and a button to join the smallest server
+- Pick a region next to Play and join a server there
+- Play any game straight from its card, and bookmark games into their own row
+  on Home
+- Exact visits and likes that update live, your playtime and recent servers
+- Developer products in the Store tab, sale prices, subplaces, the place
+  version, badge sorting, and pages for private and moderated games
+- Copy or renew your private server links and switch Friends allowed from the
+  server list
+- A Continue row sorted by when you last played each game
+- Roblox links in descriptions show the game, person, community or item they
+  point to
 
-**Other**
+**Robux**
 
+- Everything you've spent and earned, with breakdowns by month, creator and
+  experience, and what you've spent in each game on its page
+- Insights: charts of your balance, each month and each day, where your Robux
+  came from and went, a map of what you bought, your top games, creators and
+  items, and which communities paid you. Drag across a chart to look at any
+  period
+- When pending Robux become available
 - Robux prices in real money, using Roblox's rate or your own
-- Reorder and hide rows on Home
-- Faster user search and Copy ID in right-click menus
-- Chat search and fixes for missing messages
-- Mark all messages as read
-- Payouts tab on community pages
-- Download old versions of your places and assets
-- Settings sync through your browser account, and backups
+- Your balance after a purchase, and pages that update after you buy instead of
+  reloading
+- Send Robux from someone's profile, with Roblox Plus
+- Fewer Roblox Plus ads
+
+**Everything else**
+
+- Quick search: friends, games and items as you type, and your recent searches
+- A privacy menu in the top bar for who can see you online, join you, invite you
+  and see your inventory
+- An activity panel with searchable logs of the people, games and communities
+  you watch
+- Unfriend, leave communities or unblock people several at a time
+- Chat search, fixes for missing messages, and mark all messages as read
+- Reorder and hide rows on Home, and customise the top bar and sidebar
+- Copy IDs from the right-click menu
+- In Firefox, passkeys work in the Creator Hub's 2-step verification
+- A payouts tab on community pages, and downloads of old versions of your places
+  and assets
+- Settings sync through your browser account, and backups to a file
 
 ## Privacy
 
