@@ -722,6 +722,8 @@ export const RBXAvatar = (() => {
 		declare scene: THREE.Scene
 		declare camera: THREE.OrthographicCamera
 		declare decal: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>
+		/** Texel offsets of the copies that pad the decal past its uv islands. */
+		declare padding: [THREE.Mesh, number, number][]
 
 		constructor(source: MergeSource) {
 			this.source = source
@@ -736,6 +738,31 @@ export const RBXAvatar = (() => {
 			)
 			this.decal.frustumCulled = false
 			this.scene.add(this.decal)
+
+			// Texels no triangle covers (island edges, the default head's mouth slit) showed skin through the smile, so nudged copies pad them.
+			const directions: [number, number][] = [
+				[1, 0],
+				[-1, 0],
+				[0, 1],
+				[0, -1],
+				[1, 1],
+				[-1, 1],
+				[1, -1],
+				[-1, -1],
+			]
+			const offsets = [1, 2, 3].flatMap((ring) =>
+				directions.map(([x, y]) => [x * ring, y * ring] as const),
+			)
+
+			this.padding = offsets.map(([x, y], index) => {
+				const copy = new THREE.Mesh(this.decal.geometry, this.decal.material)
+				copy.frustumCulled = false
+				// Nearer copies draw first and win the depth test, so no texel blends twice.
+				copy.renderOrder = index + 1
+				copy.position.z = -(index + 1) / (offsets.length + 1)
+				this.scene.add(copy)
+				return [copy, x, y]
+			})
 
 			source.onUpdate(() => this.update())
 		}
@@ -796,6 +823,11 @@ export const RBXAvatar = (() => {
 				material.map.minFilter = THREE.LinearFilter
 				material.map.needsUpdate = true
 				material.needsUpdate = true
+			}
+
+			for (const [copy, x, y] of this.padding) {
+				copy.position.x = x / canvas.width
+				copy.position.y = y / canvas.height
 			}
 
 			compositeRenderer.setSize(canvas.width, canvas.height, false)
