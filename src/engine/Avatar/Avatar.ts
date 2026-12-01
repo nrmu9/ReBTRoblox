@@ -1726,20 +1726,35 @@ export const RBXAvatar = (() => {
 					}
 				}
 
-				for (const inst of part.Children) {
-					if (inst.ClassName !== "Attachment") {
-						continue
+				// R15+ bodies keep the shoulder, neck and torso attachments under spine and clavicle Bones, at their rest CFrames.
+				const addAttachments = (parent: ModelInst, frame: THREE.Matrix4 | null) => {
+					for (const inst of parent.Children) {
+						if (inst.ClassName !== "Attachment" && inst.ClassName !== "Bone") {
+							continue
+						}
+
+						const cframe = CFrameToMatrix4(...(inst.CFrame as CFrameTuple))
+
+						if (frame) {
+							cframe.premultiply(frame)
+						}
+
+						if (inst.ClassName === "Bone") {
+							addAttachments(inst, cframe)
+							continue
+						}
+
+						bp.attachments.push({
+							target: inst.Name,
+							cframe: cframe,
+
+							part: part.Name,
+							scaleType: scaleType,
+						})
 					}
-
-					bp.attachments.push({
-						target: inst.Name,
-						cframe: CFrameToMatrix4(...(inst.CFrame as CFrameTuple)),
-
-						part: part.Name,
-						scaleType: scaleType,
-					})
 				}
 
+				addAttachments(part, null)
 				state.bodyparts.push(bp)
 			}
 		}
@@ -4303,10 +4318,12 @@ export const RBXAvatar = (() => {
 				scaleMod,
 			)
 
+			// The render turns the anchor by its attachment too, while the body there stays upright.
 			const anchorMatrix = attachment.parent.layeredMatrix
 				.clone()
 				.multiply(attachment.bakedCFrame)
 				.multiply(bakedCFrame)
+				.multiply(tempMatrix.extractRotation(attachment.bakedCFrame).invert())
 
 			const min: Vec3 = [Infinity, Infinity, Infinity]
 			const max: Vec3 = [-Infinity, -Infinity, -Infinity]
@@ -4508,17 +4525,17 @@ export const RBXAvatar = (() => {
 						vertices[mappedIndex + 1] = vertex.elements[13] / part.rbxScale[1]
 						vertices[mappedIndex + 2] = vertex.elements[14] / part.rbxScale[2]
 
-						vertex
-							.makeTranslation(
-								(group.normals[index + 0] ?? NaN) - transform.elements[12],
-								(group.normals[index + 1] ?? NaN) - transform.elements[13],
-								(group.normals[index + 2] ?? NaN) - transform.elements[14],
+						const normal = tempVector
+							.set(
+								group.normals[index + 0] ?? NaN,
+								group.normals[index + 1] ?? NaN,
+								group.normals[index + 2] ?? NaN,
 							)
-							.premultiply(transform)
+							.transformDirection(transform)
 
-						normals[mappedIndex + 0] = vertex.elements[12]
-						normals[mappedIndex + 1] = vertex.elements[13]
-						normals[mappedIndex + 2] = vertex.elements[14]
+						normals[mappedIndex + 0] = normal.x
+						normals[mappedIndex + 1] = normal.y
+						normals[mappedIndex + 2] = normal.z
 					}
 
 					// Face order doesn't seem to matter, so the group's faces are used with mapped indices.
@@ -4704,17 +4721,17 @@ export const RBXAvatar = (() => {
 						vertices[j + 1] = vertex.elements[13]
 						vertices[j + 2] = vertex.elements[14]
 
-						vertex
-							.makeTranslation(
-								(group.normals[i + 0] ?? NaN) - transform.elements[12],
-								(group.normals[i + 1] ?? NaN) - transform.elements[13],
-								(group.normals[i + 2] ?? NaN) - transform.elements[14],
+						const normal = tempVector
+							.set(
+								group.normals[i + 0] ?? NaN,
+								group.normals[i + 1] ?? NaN,
+								group.normals[i + 2] ?? NaN,
 							)
-							.premultiply(transform)
+							.transformDirection(transform)
 
-						normals[j + 0] = vertex.elements[12]
-						normals[j + 1] = vertex.elements[13]
-						normals[j + 2] = vertex.elements[14]
+						normals[j + 0] = normal.x
+						normals[j + 1] = normal.y
+						normals[j + 2] = normal.z
 					}
 
 					obj.geometry.setAttribute("position", new THREE.BufferAttribute(vertices, 3))
