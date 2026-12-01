@@ -17,12 +17,12 @@ export const robuxSettings = defineSettings("general", {
 	sendRobux: toggle({
 		default: true,
 		label: "Send Robux",
-		desc: "With Roblox Plus, sends Robux right here on the website: pick Send Robux in the ... menu on someone's profile, or use the Send button on the Buy Robux page. It shows your limits and asks you to confirm the amount and person first",
+		desc: "With Roblox Plus, lets you send Robux on the website. Pick Send Robux in the ... menu on someone's profile, or use the Send button on the Buy Robux page. It shows your limits and asks you to confirm the amount and person first",
 		panel: { page: "general", order: 170 },
 	}),
 	sendRobuxOpenInApp: toggle({
 		default: false,
-		label: "Keep the Open In App Button",
+		label: "Keep the Open in App Button",
 		desc: "Keeps Roblox's own profile menu entry that sends Robux in the Roblox app",
 		requires: "general.sendRobux",
 		panel: { page: "general", order: 180 },

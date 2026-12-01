@@ -75,7 +75,7 @@ export const avatarFunctions = {
 				$(".alert-warning"),
 				100,
 				2000,
-				"Failed to update skin tone.",
+				"Couldn't update your skin tone.",
 			)
 		})
 

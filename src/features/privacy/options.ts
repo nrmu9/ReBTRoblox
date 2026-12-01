@@ -146,7 +146,7 @@ export const saveError = (status: number, json: unknown): string => {
 	}
 
 	if (status === 429) {
-		return "Too many changes, try again in a moment"
+		return "Too many changes. Try again in a moment"
 	}
 
 	return status ? `Roblox answered ${status}` : "Couldn't reach Roblox"

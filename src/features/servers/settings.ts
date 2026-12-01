@@ -29,7 +29,7 @@ export const serverSettings = defineSettings("gamedetails", {
 	serverList: toggle({
 		default: true,
 		label: "Server List Modifications",
-		desc: "Adds more to the server list, also to Servers My Friends Are In and private servers. Regions are under Server Info",
+		desc: "Adds more to the server list, including Servers My Friends Are In and private servers. Regions are under Server Info",
 		panel: { page: "gamedetails", order: 120 },
 	}),
 	privateServerGrid: toggle({
@@ -100,14 +100,14 @@ export const serverSettings = defineSettings("gamedetails", {
 	whatAmIJoining: toggle({
 		default: true,
 		label: "What Am I Joining",
-		desc: "Shows the server's ID, region, version and uptime, and if it's a private server, in Roblox's dialog when you join a game",
+		desc: "When you join a game, shows the server's ID, region, version and uptime in Roblox's dialog, and whether it's a private server",
 		requires: "none",
 		panel: { page: "gamedetails", order: 220 },
 	}),
 	joiningAlwaysLookUp: toggle({
 		default: true,
 		label: "Always Get Server Info",
-		desc: "Asks Roblox about the server when it isn't known yet. For a plain Play, Roblox can rarely pick another server",
+		desc: "Asks Roblox about the server when it isn't known yet. For a plain Play, Roblox now and then picks a different server",
 		requires: "gamedetails.whatAmIJoining",
 		panel: { page: "gamedetails", order: 230 },
 	}),

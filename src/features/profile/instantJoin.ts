@@ -139,7 +139,7 @@ const askToStart = (): Promise<{ game: GameChoice | null } | false> =>
 		let answer: { game: GameChoice | null } | false = false
 
 		const intro = html`<p class="text-body-medium content-default margin-none">
-			Waits for them to be in a game, then puts you in their server, keeping a place for you while
+			Waits for them to be in a game, then puts you in their server. It keeps a place for you while
 			Roblox starts. They need joins open to everyone, or you need to be friends.
 		</p>`
 

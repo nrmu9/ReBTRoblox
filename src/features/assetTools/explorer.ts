@@ -56,8 +56,8 @@ export const initExplorer = async (assetId: number, assetTypeId: number | null, 
 				explorerInitialized = true
 
 				const updateLoadingText = (perc: number) =>
-					explorer.setLoadingText(`Loading... ${Math.floor(perc * 100 + 0.5)}%`)
-				explorer.setLoadingText(`Downloading...`)
+					explorer.setLoadingText(`Loading… ${Math.floor(perc * 100 + 0.5)}%`)
+				explorer.setLoadingText(`Downloading…`)
 
 				if (isBundle) {
 					let first = true

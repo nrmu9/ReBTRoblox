@@ -47,7 +47,7 @@ export const siteSettings = defineSettings("general", {
 	enableContextMenus: toggle({
 		default: true,
 		label: "Copy ID Menu Items",
-		desc: "Adds a Copy ID option when you right click games, items and users",
+		desc: "Adds a Copy ID option when you right-click games, items and users",
 		panel: { page: "general", order: 80 },
 	}),
 	twelveHourClock: toggle({

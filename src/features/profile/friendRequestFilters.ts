@@ -285,10 +285,10 @@ const attach = (header: Element, signal: AbortSignal) => {
 			return
 		}
 
-		status.textContent = "Loading requests..."
+		status.textContent = "Loading requests…"
 		const requests = await loadAllRequests((count) => {
 			if (token === run && count) {
-				status.textContent = `Loading requests... ${formatNumber(count)}`
+				status.textContent = `Loading requests… ${formatNumber(count)}`
 			}
 		})
 
@@ -305,7 +305,7 @@ const attach = (header: Element, signal: AbortSignal) => {
 		const needsDates = needsJoinDates(view)
 
 		if (needsDates || view.verifiedOnly) {
-			status.textContent = "Checking accounts..."
+			status.textContent = "Checking accounts…"
 		}
 
 		const [joined, verifiedNames] = await Promise.all([

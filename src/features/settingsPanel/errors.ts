@@ -90,7 +90,7 @@ export const setupErrorLog = (modal: OpenSettingsModal) => {
 			await navigator.clipboard.writeText(errorReport(log))
 			copy.textContent = "Copied"
 		} catch {
-			copy.textContent = "Could not copy"
+			copy.textContent = "Couldn't copy"
 		}
 
 		setTimeout(() => (copy.textContent = "Copy report"), 2000)

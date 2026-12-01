@@ -41,7 +41,7 @@ export const avatarSettings = defineSettings("avatar", {
 	inventorySearch: toggle({
 		default: true,
 		label: "Search and Filters",
-		desc: "Adds a search bar to the avatar editor that finds your items across every category, with filters for type, creator, limiteds, UGC and off sale items, and sorting",
+		desc: "Adds a search bar to the avatar editor that finds your items across every category, with filters for type, creator, limiteds, UGC and off-sale items, and sorting",
 		panel: { page: "avatar", order: 60 },
 	}),
 	stickyPreview: toggle({

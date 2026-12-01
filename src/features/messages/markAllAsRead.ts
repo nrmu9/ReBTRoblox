@@ -100,7 +100,7 @@ class MarkAllAsReadAction {
 	}
 
 	async execute() {
-		this.setButtonText("Processing...")
+		this.setButtonText("Processing…")
 
 		this.unreadMessagesTotal = (await untilAnswered(() => api.messages.unreadCount())) ?? 0
 		this.unreadMessagesLeft = this.unreadMessagesTotal

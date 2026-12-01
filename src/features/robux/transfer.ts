@@ -117,7 +117,7 @@ export const sendRobuxTransfer = async (
 	}
 
 	if (!Number.isSafeInteger(amount) || amount < MIN_TRANSFER) {
-		return { kind: "failed", message: `You can send ${MIN_TRANSFER} Robux or more.`, unsure: false }
+		return { kind: "failed", message: `You need to send at least ${MIN_TRANSFER} Robux.`, unsure: false }
 	}
 
 	const started = await post("initiate", { transferOrigin: TRANSFER_ORIGIN, recipientId })
@@ -313,7 +313,7 @@ export const amountProblem = (amount: number | null, allowed: Allowance): string
 	}
 
 	if (amount < MIN_TRANSFER) {
-		return `You can send ${MIN_TRANSFER} Robux or more.`
+		return `You need to send at least ${MIN_TRANSFER} Robux.`
 	}
 
 	if (amount > allowed.max) {

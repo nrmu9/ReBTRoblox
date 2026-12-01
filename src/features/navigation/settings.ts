@@ -17,7 +17,7 @@ export const navigationSettings = defineSettings("navigation", {
 	activityMenu: toggle({
 		default: true,
 		label: "Activity in Account Menu",
-		desc: "Adds an Activity button to the gear menu that opens the activity panel",
+		desc: "Adds an Activity button to the gear menu that opens the Activity panel",
 		panel: { page: "navigation", order: 20 },
 	}),
 	// The top bar and sidebar items, their order and the hidden ones, edited on the Navigation page.

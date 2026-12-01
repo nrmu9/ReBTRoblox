@@ -29,7 +29,7 @@ export const groupSettings = defineSettings("groups", {
 	pendingTab: toggle({
 		default: true,
 		label: "Pending Requests",
-		desc: "Adds Joined and Pending to your communities list, to see the communities you asked to join",
+		desc: "Adds Joined and Pending tabs to your communities list, so you can see the communities you've asked to join",
 		requires: "none",
 		panel: { page: "groups", order: 50 },
 	}),

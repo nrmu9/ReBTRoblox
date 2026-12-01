@@ -34,9 +34,9 @@ export interface BulkJob {
 }
 
 const STOP_TEXT = {
-	rateLimit: "Roblox asked to slow down, so it stopped here. Try the rest again in a few minutes.",
-	challenge:
-		"Roblox asked to confirm it's you, so it stopped here. Do one by hand, then try the rest again.",
+	rateLimit:
+		"Roblox asked ReBTRoblox to slow down, so it stopped here. Try the rest again in a few minutes.",
+	challenge: "Roblox wants to check it's you, so it stopped here. Do one by hand, then try the rest again.",
 	cancelled: "Stopped.",
 } as const
 
@@ -165,7 +165,7 @@ export const openBulkDialog = (job: BulkJob): void => {
 	const start = async () => {
 		running = true
 		go.disabled = true
-		goLabel.textContent = `${job.doing}...`
+		goLabel.textContent = `${job.doing}…`
 		cancelLabel.textContent = "Stop"
 		closeButton.hidden = true
 
@@ -177,7 +177,7 @@ export const openBulkDialog = (job: BulkJob): void => {
 				gap: job.gap,
 				cancelled: () => stopping,
 				onStart: (item, index) => {
-					setStatus(item.id, `${job.doing}...`, "doing")
+					setStatus(item.id, `${job.doing}…`, "doing")
 					progress.textContent = `${job.doing} ${index + 1} of ${count}`
 					rows.get(item.id)?.scrollIntoView({ block: "nearest" })
 				},
@@ -220,7 +220,7 @@ export const openBulkDialog = (job: BulkJob): void => {
 		if (running) {
 			stopping = true
 			cancel.disabled = true
-			cancelLabel.textContent = "Stopping..."
+			cancelLabel.textContent = "Stopping…"
 		} else {
 			void shown.close()
 		}

@@ -54,7 +54,7 @@ export const profileSettings = defineSettings("profile", {
 	instantJoinDeeplink: toggle({
 		default: true,
 		label: "Join Through Deeplinks",
-		desc: "Opens Roblox with a link straight to their server. Off, it joins through Roblox's own launcher instead",
+		desc: "Opens Roblox with a link straight to their server. When it's off, it joins through Roblox's own launcher instead",
 		requires: "profile.instantJoin",
 		panel: { page: "profile", order: 70 },
 	}),
@@ -133,7 +133,7 @@ export const profileSettings = defineSettings("profile", {
 	avatarDownload: toggle({
 		default: true,
 		label: "Download Avatar",
-		desc: "Adds Download avatar to the ... menu on profiles, which saves their full body picture as a PNG with a clear background",
+		desc: "Adds Download avatar to the ... menu on profiles. It saves the person's full-body picture as a PNG with a clear background",
 		requires: "none",
 		panel: { page: "profile", order: 210 },
 	}),
@@ -147,7 +147,7 @@ export const profileSettings = defineSettings("profile", {
 	currentSubplace: toggle({
 		default: true,
 		label: "Exact Subplace",
-		desc: "When someone is in a game's other place, like a trading hub, shows that place's name after the game's name on their profile, your friends list, quick search and activity",
+		desc: "Shows the place someone is in when it isn't the game's main one, like a trading hub. It appears after the game's name on their profile, your friends list, quick search and Activity",
 		requires: "none",
 		panel: { page: "profile", order: 230 },
 	}),
@@ -161,14 +161,14 @@ export const profileSettings = defineSettings("profile", {
 	communityTools: toggle({
 		default: true,
 		label: "Sort and Filter Communities",
-		desc: "Adds sorting by rank, members or name and a filter box to the communities on a profile, and shows each role",
+		desc: "Lets you sort the communities on a profile by rank, members or name, and filter them. Also shows each role",
 		requires: "none",
 		panel: { page: "profile", order: 250 },
 	}),
 	bulkUnfriend: toggle({
 		default: true,
 		label: "Unfriend Several at Once",
-		desc: "Adds Select to your friends list to pick several friends, or all offline ones or ones you share no friends with, and unfriend them in one go. It lists them and asks first",
+		desc: "Adds Select to your friends list, so you can unfriend several friends in one go. You can also pick everyone who's offline or shares no friends with you. It lists them and asks first",
 		requires: "none",
 		panel: { page: "profile", order: 260 },
 	}),

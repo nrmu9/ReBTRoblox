@@ -73,7 +73,7 @@ const showDescription = ({ ctx, root }: Layout, json: ProfileJson | null) => {
 	if (!descText) {
 		desc.replaceChildren(
 			html`<div class="section-content-off btr-section-content-off">
-				${about ? "No bio yet" : json ? "Hidden from you" : "Could not load the bio"}
+				${about ? "No bio yet" : json ? "Hidden from you" : "Couldn't load the bio"}
 			</div>`,
 		)
 		return

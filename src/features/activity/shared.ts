@@ -80,7 +80,7 @@ export const checkedAgo = (at: number) => {
 	return `on ${dateFormat(new Date(at), "MMM D")}`
 }
 
-const NO_ANSWER = "Couldn't check yet, Roblox didn't answer"
+const NO_ANSWER = "Couldn't check yet. Roblox didn't answer"
 const LAST_FAILED = ", but the last try failed"
 
 /** Answered times only; a try that failed since is said so. */

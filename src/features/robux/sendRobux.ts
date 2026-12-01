@@ -66,7 +66,7 @@ export const initSendRobuxProfile = (me: number, userId: number, signal: AbortSi
 			})
 
 			if (robloxItem) {
-				titleOf(robloxItem)?.append(" (Open In App)")
+				titleOf(robloxItem)?.append(" (Open in App)")
 				robloxItem.before(item)
 			} else {
 				;(menu.querySelector("[role=group]") ?? menu).prepend(item)

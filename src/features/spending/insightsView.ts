@@ -136,7 +136,7 @@ const tilesOf = (data: InsightsAnswer) => {
 
 	return [
 		tile("Spent", ui.robuxAmount(highlights.spent.robux), ui.purchasesText(highlights.spent.count)),
-		tile("Received", ui.robuxAmount(received.robux), "Bought, Premium, earned and sent to you"),
+		tile("Received", ui.robuxAmount(received.robux), "Bought, Roblox Plus, earned and sent to you"),
 		tile(
 			"Each month",
 			rounded(highlights.perMonth),
@@ -223,7 +223,7 @@ const balanceSection = (data: InsightsAnswer, width: number, tip: Tip): Section 
 			: "",
 		notes.cutoff !== null ? `Starts on ${ui.formatDay(notes.cutoff)}, as ${ui.CUT_OFF}.` : "",
 		lowest < 0
-			? "It dips below zero, so some Robux that left your account, like Robux you sent to others, aren't in your history."
+			? "It dips below zero, so some Robux that left your account aren't in your history, like Robux you sent to others."
 			: "",
 	]
 
@@ -301,7 +301,7 @@ const monthsSection = (data: InsightsAnswer, width: number, tip: Tip): Section =
 	return {
 		id: "months",
 		title: "Each month",
-		subtitle: "Robux you spent, and Robux you bought, got with Premium, earned or were sent",
+		subtitle: "Robux you spent, and Robux you bought, earned, got with Roblox Plus or were sent",
 		legend: legend(FLOW_SERIES, "bar"),
 		chart: barChart({
 			width,

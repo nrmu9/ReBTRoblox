@@ -149,7 +149,7 @@ test("Amounts are checked before they can be sent", () => {
 
 	assert.equal(amountProblem(100, allowed), null)
 	assert.equal(amountProblem(300, allowed), null)
-	assert.ok(/10 Robux or more/.test(amountProblem(5, allowed) ?? ""))
+	assert.ok(/at least 10 Robux/.test(amountProblem(5, allowed) ?? ""))
 	assert.ok(/300 more Robux today/.test(amountProblem(301, allowed) ?? ""))
 	assert.ok(/whole number/.test(amountProblem(null, allowed) ?? ""))
 	assert.ok(/don't have that many/.test(amountProblem(50, { max: 40, reason: "balance" }) ?? ""))

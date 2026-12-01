@@ -4,7 +4,7 @@ export const privateGameSettings = defineSettings("gamedetails", {
 	privateGames: toggle({
 		default: true,
 		label: "View Private and Moderated Games",
-		desc: "Shows the page of a game Roblox won't show you, as it would look, with its passes and badges",
+		desc: "Shows the page of a game Roblox won't show you as it would normally look, with its passes and badges",
 		requires: "none",
 		panel: { page: "gamedetails", order: 290 },
 	}),

@@ -162,7 +162,7 @@ export const initBulkUnfriend = (me: number, signal: AbortSignal): void => {
 
 			const started = round
 			busy = true
-			note.textContent = `${filter.busy}...`
+			note.textContent = `${filter.busy}…`
 			refresh()
 
 			let found: number[] | null = null

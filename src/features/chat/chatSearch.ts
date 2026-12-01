@@ -291,7 +291,7 @@ const attachSearch = (shell: HTMLElement, button: HTMLButtonElement) => {
 			const read = history.messages.length.toLocaleString("en-US")
 
 			status.textContent = history.loading
-				? `Searching ${read} messages...`
+				? `Searching ${read} messages…`
 				: `${found.length ? found.length.toLocaleString("en-US") : "No"} ${found.length === 1 ? "match" : "matches"}${reach ? ` · ${reach}` : ""}`
 
 			const rows = found.slice(0, 200).map((message) => {

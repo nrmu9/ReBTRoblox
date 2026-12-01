@@ -66,7 +66,7 @@ const smallestServer = async (placeId: number, button: HTMLButtonElement) => {
 			}
 
 			lookups++
-			setButtonLabel(button, `Checking ${lookups}/${REGION_LOOKUPS}...`)
+			setButtonLabel(button, `Checking ${lookups}/${REGION_LOOKUPS}…`)
 			location = await lookUpLocation(placeId, server.id)
 		}
 
@@ -92,14 +92,14 @@ const joinButton = (placeId: number) => {
 
 	on(button, "click", async () => {
 		button.disabled = true
-		setButtonLabel(button, "Finding...")
+		setButtonLabel(button, "Finding…")
 
 		try {
 			const { server, region } = await smallestServer(placeId, button)
 
 			if (server) {
 				injectScript.call("gamedetailsJoinServer", placeId, server.id)
-				reset("Joining...")
+				reset("Joining…")
 			} else {
 				reset(region ? "None in region" : "No servers")
 			}

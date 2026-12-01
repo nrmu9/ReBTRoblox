@@ -345,7 +345,7 @@ export const sourcesOf = (records: readonly SpendRecord[]): SourceTotal[] => {
 
 	return [
 		own("bought", "Robux bought", "CurrencyPurchase"),
-		own("premium", "Premium", "PremiumStipend"),
+		own("premium", "Roblox Plus", "PremiumStipend"),
 		own("returned", MOVED_LABELS.Returned, "Returned"),
 		...bySource(records),
 	]
@@ -412,7 +412,7 @@ export type InFlow = Extract<Flow, "bought" | "premium" | "earned" | "received">
 
 const IN_FLOW_LABELS: Record<InFlow, string> = {
 	bought: "Robux bought",
-	premium: "Premium",
+	premium: "Roblox Plus",
 	earned: "Earned",
 	received: "Sent to you",
 }

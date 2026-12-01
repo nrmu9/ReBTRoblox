@@ -110,7 +110,7 @@ const showList = async (list: HTMLElement) => {
 	}
 
 	list.dataset["loaded"] = "true"
-	list.replaceChildren(html`<div class="padding-y-medium content-muted">Loading...</div>`)
+	list.replaceChildren(html`<div class="padding-y-medium content-muted">Loading…</div>`)
 
 	const groups = await loadPending()
 

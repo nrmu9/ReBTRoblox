@@ -104,7 +104,7 @@ export const NOTES: Release[] = [
 			{
 				section: "games",
 				title: "Store sales and events",
-				text: "Sale prices in the Store tab with a For sale and Discounted filter, exact created and updated times, and past events with how many went.",
+				text: "Sale prices in the Store tab with For sale and Discounted filters, exact created and updated times, and past events with how many went.",
 				page: "gamedetails",
 			},
 			{
@@ -176,7 +176,7 @@ export const NOTES: Release[] = [
 			{
 				section: "robux",
 				title: "Insights",
-				text: "A new tab on the Transactions page charts your balance, every month and every day, where your Robux came from and went, which experiences you were into when, a zoomable map of what you bought, your top games, creators and items, and when you buy most.",
+				text: "A new tab on the Transactions page charts your balance, what you spend every month and every day, and where your Robux came from and went. It also shows which experiences you were into when, a zoomable map of what you bought, your top games, creators and items, and when you buy most.",
 				page: "transactions",
 				spotlight: "insights",
 			},

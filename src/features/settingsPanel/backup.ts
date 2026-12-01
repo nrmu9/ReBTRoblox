@@ -8,6 +8,8 @@ import { must } from "@/util"
 
 const count = (value: number) => value.toLocaleString("en-US")
 
+const entriesOf = (value: number) => `${count(value)} ${value === 1 ? "entry" : "entries"}`
+
 const describeBackup = (backup: Backup, full: boolean) => {
 	const entries = backup.presence.length + backup.events.length
 	const span =
@@ -22,7 +24,7 @@ const describeBackup = (backup: Backup, full: boolean) => {
 	].filter(Boolean)
 	const settings = full ? (backup.settings ? "Settings and " : "No settings, only ") : ""
 
-	return `${settings}${count(entries)} entries${span}${lists.length ? `, with ${lists.join(" and ")}` : ""}`
+	return `${settings}${entriesOf(entries)}${span}${lists.length ? `, with ${lists.join(" and ")}` : ""}`
 }
 
 /** A full backup restores settings too. */
@@ -55,7 +57,7 @@ export const setupImport = (options: {
 			return
 		}
 
-		text.textContent = "Reading the file..."
+		text.textContent = "Reading the file…"
 
 		try {
 			pending = await readBackup(file)
@@ -96,7 +98,7 @@ export const setupImport = (options: {
 					full && backup.settings
 						? `Restored ${result.settingsChanged} ${result.settingsChanged === 1 ? "setting" : "settings"}`
 						: "",
-					`added ${count(result.added)} entries`,
+					`added ${entriesOf(result.added)}`,
 					result.skipped ? `skipped ${count(result.skipped)} already here` : "",
 					result.invalid ? `${count(result.invalid)} couldn't be read` : "",
 				]

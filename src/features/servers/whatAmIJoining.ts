@@ -223,12 +223,12 @@ const gather = async (state: Joining, update: () => void, signal: AbortSignal) =
 		details = getCachedServerDetails(launch.jobId)
 
 		if (!details && lookUp) {
-			state.status = "Looking up the server..."
+			state.status = "Looking up the server…"
 			update()
 			details = await new Promise((resolve) => getServerDetails(launch.placeId, launch.jobId, resolve))
 		}
 	} else if (lookUp) {
-		state.status = "Looking up the server..."
+		state.status = "Looking up the server…"
 		update()
 
 		details =

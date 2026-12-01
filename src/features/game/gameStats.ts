@@ -311,7 +311,7 @@ const addRecentServers = async (placeId: number, signal: AbortSignal) => {
 			status.textContent = [...lines, state, ...(region ? [`Region: ${region}`] : [])].join("\n")
 		}
 
-		show("Checking...")
+		show("Checking…")
 
 		// A server still up answers with where it is; one that has ended does not.
 		getServerDetails(placeId, jobId, (details) => {

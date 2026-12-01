@@ -89,7 +89,7 @@ export const loadExperimentHints = (modal: SettingsModalState) => {
 
 	modal.loadingHints = true
 	const note: HTMLElement = req(modal.settingsDiv, ".btr-exp-note")
-	note.textContent = "Reading Roblox's scripts for the values each parameter accepts..."
+	note.textContent = "Reading Roblox's scripts for the values each parameter accepts…"
 
 	const keys = Object.values(modal.experiments).flatMap((group) => Object.keys(group.entries))
 

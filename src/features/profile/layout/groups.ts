@@ -126,7 +126,7 @@ export const initGroups = ({ ctx, root, userId }: Layout): void => {
 			if (numGroups === 0) {
 				list.replaceChildren(
 					html`<div class="section-content-off btr-section-content-off">
-						This user is in no Communities
+						This user is in no communities
 					</div>`,
 				)
 				return

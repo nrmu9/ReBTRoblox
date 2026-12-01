@@ -136,7 +136,7 @@ export const eyeButton = (name: string, shown: boolean, onToggle: () => void) =>
 	button.append(eyeIcon())
 	button.setAttribute("aria-pressed", String(shown))
 	button.setAttribute("aria-label", `${shown ? "Hide" : "Show"} ${name}`)
-	button.title = shown ? "Shown, click to hide" : "Hidden, click to show"
+	button.title = shown ? "Shown. Click to hide" : "Hidden. Click to show"
 	on(button, "click", onToggle)
 	return button
 }

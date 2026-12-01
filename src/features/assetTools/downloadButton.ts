@@ -122,7 +122,7 @@ export const initDownloadButton = async (assetId: number, assetTypeId: number | 
 					downloadButton.classList.remove("loading")
 
 					if (!buffer) {
-						alert("Failed to download")
+						alert("Couldn't download this item")
 						return
 					}
 

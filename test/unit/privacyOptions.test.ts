@@ -105,6 +105,6 @@ test("save errors say why", () => {
 		saveError(403, { errors: [{ message: "Challenge is required" }] }),
 		"Roblox wants you to confirm this in its Privacy settings",
 	)
-	assert.equal(saveError(429, null), "Too many changes, try again in a moment")
+	assert.equal(saveError(429, null), "Too many changes. Try again in a moment")
 	assert.equal(saveError(0, null), "Couldn't reach Roblox")
 })

@@ -20,13 +20,13 @@ const OPEN_SECONDS = 0.25
 const LISTED_WAIT = 4000
 
 const PROHIBITED_REASONS: Record<string, string> = {
-	UniverseDoesNotHaveARootPlace: "This game has no root place",
+	UniverseDoesNotHaveARootPlace: "This game has no start place",
 	UniverseRootPlaceIsNotActive: "This game is not active",
 	InsufficientPermissionFriendsOnly: "This game is friends only",
-	InsufficientPermissionGroupOnly: "Group members only",
+	InsufficientPermissionGroupOnly: "Community members only",
 	UnderReview: "This game is under moderation review",
 	PlaceHasNoPublishedVersion: "This place has no published version",
-	ContextualPlayabilityUnrated: "This experience is not accessible because it is unrated",
+	ContextualPlayabilityUnrated: "This game is unrated, so it can't be played",
 }
 
 const gameItem = () =>
@@ -266,7 +266,7 @@ export const initGames = async (
 		content.replaceChildren(
 			listedExperiences.length
 				? html`<div class="section-content-off btr-section-content-off">
-						Could not load their experiences
+						Couldn't load their experiences
 					</div>`
 				: html`<div class="section-content-off btr-section-content-off">
 						<span class="btr-no-games">This user has no experiences</span

@@ -56,14 +56,14 @@ const startBackgroundMenu = () => {
 		items: [
 			{
 				id: "copyParent",
-				title: "Copy...",
+				title: "Copy…",
 				contexts: ["link"],
 				disabledByDefault: true,
 				isParent: true,
 			},
 			{
 				id: "assetLink",
-				title: "Copy asset id",
+				title: "Copy asset ID",
 				contexts: ["link"],
 				targetUrlPatterns: [
 					"*://*.roblox.com/*-item?*id=*",
@@ -79,25 +79,25 @@ const startBackgroundMenu = () => {
 			},
 			{
 				id: "bundleLink",
-				title: "Copy bundle id",
+				title: "Copy bundle ID",
 				contexts: ["link"],
 				targetUrlPatterns: ["*://*.roblox.com/bundles/*/*"],
 			},
 			{
 				id: "badgeLink",
-				title: "Copy badge id",
+				title: "Copy badge ID",
 				contexts: ["link"],
 				targetUrlPatterns: ["*://*.roblox.com/badges/*/*"],
 			},
 			{
 				id: "pluginLink",
-				title: "Copy plugin id",
+				title: "Copy plugin ID",
 				contexts: ["link"],
 				targetUrlPatterns: ["*://*.roblox.com/plugins/*/*"],
 			},
 			{
 				id: "gamepassLink",
-				title: "Copy game pass id",
+				title: "Copy game pass ID",
 				contexts: ["link"],
 				targetUrlPatterns: [
 					"*://*.roblox.com/game-pass/*/*",
@@ -106,7 +106,7 @@ const startBackgroundMenu = () => {
 			},
 			{
 				id: "productLink",
-				title: "Copy product id",
+				title: "Copy product ID",
 				contexts: ["link"],
 				targetUrlPatterns: [
 					"*://create.roblox.com/dashboard/creations/experiences/*/developer-products/*",
@@ -114,7 +114,7 @@ const startBackgroundMenu = () => {
 			},
 			{
 				id: "groupLink",
-				title: "Copy group id",
+				title: "Copy community ID",
 				contexts: ["link"],
 				targetUrlPatterns: [
 					"*://*.roblox.com/*roup.aspx*gid=*",
@@ -125,7 +125,7 @@ const startBackgroundMenu = () => {
 			},
 			{
 				id: "placeLink",
-				title: "Copy place id",
+				title: "Copy place ID",
 				contexts: ["link"],
 				targetUrlPatterns: [
 					"*://*.roblox.com/games/*/*",
@@ -136,7 +136,7 @@ const startBackgroundMenu = () => {
 			},
 			{
 				id: "universeLink",
-				title: "Copy game id",
+				title: "Copy game ID",
 				contexts: ["link"],
 				targetUrlPatterns: [
 					"*://*.roblox.com/universes/*id=*",
@@ -145,21 +145,21 @@ const startBackgroundMenu = () => {
 			},
 			{
 				id: "userLink",
-				title: "Copy user id",
+				title: "Copy user ID",
 				contexts: ["link"],
 				targetUrlPatterns: ["*://*.roblox.com/users/*/*"],
 			},
 
 			{
 				id: "instanceId",
-				title: "Copy instance id",
+				title: "Copy server ID",
 				contexts: ["link"],
 				disabledByDefault: true,
 			},
 
 			{
 				id: "roleParent",
-				title: "Copy role...",
+				title: "Copy role…",
 				contexts: ["link"],
 				disabledByDefault: true,
 				isParent: true,
@@ -172,7 +172,7 @@ const startBackgroundMenu = () => {
 			},
 			{
 				id: "roleId",
-				title: "Copy role id",
+				title: "Copy role ID",
 				contexts: ["link"],
 				disabledByDefault: true,
 			},

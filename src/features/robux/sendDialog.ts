@@ -355,7 +355,7 @@ export const openSendRobux = (me: number, recipientId: number): void => {
 					[
 						message(
 							asked
-								? "We asked your parents. The Robux are sent once one of them approves."
+								? "Roblox asked your parents. The Robux are sent once one of them approves."
 								: "Roblox couldn't ask your parents. Nothing was sent.",
 							!asked,
 						),

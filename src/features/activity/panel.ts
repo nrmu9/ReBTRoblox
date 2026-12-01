@@ -527,7 +527,7 @@ const setUpCheckAll = (button: HTMLButtonElement, onClose: (fn: () => void) => v
 		if (!result?.ok) {
 			button.textContent = result?.wait
 				? `Again in ${Math.ceil(result.wait / 60e3)} min`
-				: "Could not check"
+				: "Couldn't check"
 
 			setTimeout(() => {
 				button.disabled = false

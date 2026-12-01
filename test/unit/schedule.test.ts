@@ -30,13 +30,13 @@ test("checked text never calls a failed try a check", () => {
 	const minutesAgo = (count: number) => now - count * MINUTE
 
 	assert.equal(checkedText(undefined), "Not checked yet")
-	assert.equal(checkedText({ failedAt: now }), "Couldn't check yet, Roblox didn't answer")
+	assert.equal(checkedText({ failedAt: now }), "Couldn't check yet. Roblox didn't answer")
 	assert.equal(checkedText({ friends: minutesAgo(5) }), "Checked 5 minutes ago")
 	assert.equal(
 		checkedText({ friends: minutesAgo(5), failedAt: now }),
 		"Checked 5 minutes ago, but the last try failed",
 	)
-	assert.equal(checkedLine([["followers", undefined]], now), "Couldn't check yet, Roblox didn't answer")
+	assert.equal(checkedLine([["followers", undefined]], now), "Couldn't check yet. Roblox didn't answer")
 	assert.equal(checkedLine([["followers", minutesAgo(30)]]), "Followers checked 30 minutes ago")
 	assert.equal(
 		checkedLine([["followers", minutesAgo(30)]], now),

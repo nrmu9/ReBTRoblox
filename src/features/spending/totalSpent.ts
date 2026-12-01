@@ -90,7 +90,7 @@ const render = (dialog: Dialog, summary: SpendingSummary, prices: RobuxPrices | 
 		money?.lines.map((line) =>
 			row(
 				line.kind === "PremiumStipend"
-					? `Premium, ${formatNumber(line.each)} Robux a month`
+					? `Roblox Plus, ${formatNumber(line.each)} Robux a month`
 					: `${formatNumber(line.each)} Robux`,
 				timesText(line.count),
 				line.price === null ? "Unknown price" : formatMoney(line.price, money.currency),
@@ -117,7 +117,7 @@ const render = (dialog: Dialog, summary: SpendingSummary, prices: RobuxPrices | 
 		stat(
 			"Money spent",
 			money ? formatMoney(money.total, money.currency) : "Unknown",
-			money ? "Robux and Premium you bought, at today's prices" : "Couldn't get Roblox's prices",
+			money ? "Robux and Roblox Plus you bought, at today's prices" : "Couldn't get Roblox's prices",
 		),
 	)
 
@@ -133,7 +133,7 @@ const render = (dialog: Dialog, summary: SpendingSummary, prices: RobuxPrices | 
 		html`<p class="text-body-medium content-default margin-none">${intro}</p>`,
 		stats,
 		section("Spent on", typeRows, "Nothing yet"),
-		section("Robux bought", moneyRows, "No Robux bought or Premium in your history"),
+		section("Robux bought", moneyRows, "No Robux or Roblox Plus bought in your history"),
 		html`<p class="text-caption-medium content-muted margin-none">${notes.filter(Boolean).join(" ")}</p>`,
 	)
 }

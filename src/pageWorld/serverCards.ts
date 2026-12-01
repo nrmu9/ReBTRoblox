@@ -175,7 +175,7 @@ const blockOf = (
 }
 
 const heldTitle = (props: ServerCardProps) =>
-	`${props.currentPlayersCount ?? 0} of ${props.maxPlayers ?? 0} are in, but Roblox turned a join away: it keeps the other slots for friends and players on their way in`
+	`${props.currentPlayersCount ?? 0} of ${props.maxPlayers ?? 0} are in, but Roblox turned a join away. It keeps the other slots for friends and players on their way in`
 
 const infoLines = (
 	props: ServerCardProps,
@@ -401,7 +401,7 @@ const extendServerId = (
 				{
 					key: "id",
 					className: friends ? "btr-server-id-spoiler" : undefined,
-					title: friends ? "Server ID, point at it to show it" : undefined,
+					title: friends ? "Server ID. Point at it to show it" : undefined,
 				},
 				props.id,
 			),
