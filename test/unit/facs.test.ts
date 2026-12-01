@@ -528,6 +528,20 @@ test("A lash strand takes the skin of its root, the vertices of its piece neares
 	assert.deepEqual(Array.from(rootsOf(positions, faces, distances)), [0, 0, 0, 3, 4, 4, 0])
 })
 
+test("A strand lying up the lid keeps its lid root; a piece along the lid keeps its roots", () => {
+	// Strand A runs up from the lid, 0 to 4, its tip touching the skin; piece B runs along the lid, 5 to 9.
+	const positions = [0, 0, 0, 0.1, 0.5, 0, 0, 1, 0, 0.1, 1.5, 0, 0, 2, 0]
+	positions.push(5, 0, 0, 5.5, 0, 0, 6, 0, 0, 6.5, 0, 0, 7, 0, 0)
+	const faces = [0, 1, 2, 2, 3, 4, 5, 6, 7, 7, 8, 9]
+	const distances = [0.001, 0.05, 0.05, 0.05, 0.0005, 0.001, 0.05, 0.05, 0.05, 0.002]
+	// The lid moves down as the eyes close; the skin under A's tip and B's far end stays.
+	const lift = [0, -1, 0, 0, -0.5, 0, 0, -0.5, 0, 0, -0.5, 0, 0, 0, 0]
+	lift.push(...lift)
+
+	assert.deepEqual(Array.from(rootsOf(positions, faces, distances)), [0, 0, 0, 4, 4, 5, 5, 5, 9, 9])
+	assert.deepEqual(Array.from(rootsOf(positions, faces, distances, lift)), [0, 0, 0, 0, 0, 5, 5, 5, 9, 9])
+})
+
 test("Surface weights fade smoothly from a moving head vertex to a still one", () => {
 	const head = {
 		// A moving vertex on bone 1 and a still one on bone 0, 0.1 apart.

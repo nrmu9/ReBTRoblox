@@ -866,17 +866,10 @@ export class FaceFollower {
 /** A piece's roots are its vertices in this nearest part of its spread of distances from the head, or this near. */
 const ROOT_SHARE = 0.1
 const ROOT_REACH = 0.004
+/** A patch of roots this steep off the lid's line, seen from the root moving most as the eyes close, is a strand resting on the skin. */
+const ROOT_SLOPE = Math.tan(30 * DEG)
 
-/**
- * Per vertex, the vertex whose skin it takes: itself on the roots of its connected piece, the ones nearest the head,
- * otherwise the nearest root, so a lash strand moves with its root rather than stretching to the skin under its tip.
- */
-export const rootsOf = (
-	positions: ArrayLike<number>,
-	faces: ArrayLike<number>,
-	distances: ArrayLike<number>,
-) => {
-	const count = Math.floor(positions.length / 3)
+const unionFind = (count: number) => {
 	const parent = Int32Array.from({ length: count }, (_, i) => i)
 
 	const find = (vertex: number) => {
@@ -895,9 +888,29 @@ export const rootsOf = (
 		parent[find(a)] = find(b)
 	}
 
+	return { find, join }
+}
+
+/**
+ * Per vertex, the vertex whose skin it takes: itself on the roots of its connected piece, the ones nearest the head,
+ * otherwise the nearest root, so a lash strand moves with its root rather than stretching to the skin under its tip.
+ * Given each vertex's motion as the eyes close, a strand lying up the lid toward the brow keeps only its lid end's roots.
+ */
+export const rootsOf = (
+	positions: ArrayLike<number>,
+	faces: ArrayLike<number>,
+	distances: ArrayLike<number>,
+	lift?: ArrayLike<number>,
+) => {
+	const count = Math.floor(positions.length / 3)
+	const { find, join } = unionFind(count)
+	const edges: number[] = []
+
 	for (let i = 0; i + 2 < faces.length; i += 3) {
-		join(faces[i] ?? 0, faces[i + 1] ?? 0)
-		join(faces[i] ?? 0, faces[i + 2] ?? 0)
+		const a = faces[i] ?? 0
+		const b = faces[i + 1] ?? 0
+		const c = faces[i + 2] ?? 0
+		edges.push(a, b, b, c, a, c)
 	}
 
 	// Vertices split for uvs or normals sit at the same place and belong together.
@@ -908,8 +921,12 @@ export const rootsOf = (
 		if (other === undefined) {
 			at.set(key, i)
 		} else {
-			join(i, other)
+			edges.push(i, other)
 		}
+	}
+
+	for (let i = 0; i + 1 < edges.length; i += 2) {
+		join(edges[i] ?? 0, edges[i + 1] ?? 0)
 	}
 
 	const closest = new Map<number, number>()
@@ -925,7 +942,6 @@ export const rootsOf = (
 		}
 	}
 
-	const roots = new Map<number, number[]>()
 	const isRoot = new Uint8Array(count)
 	for (let i = 0; i < count; i++) {
 		const piece = find(i)
@@ -933,6 +949,74 @@ export const rootsOf = (
 		const reach = Math.max(ROOT_REACH, ROOT_SHARE * ((farthest.get(piece) ?? near) - near))
 		if ((distances[i] ?? NaN) <= near + reach) {
 			isRoot[i] = 1
+		}
+	}
+
+	if (lift) {
+		// Touching roots form one patch where the piece meets the skin.
+		const patches = unionFind(count)
+		for (let i = 0; i + 1 < edges.length; i += 2) {
+			const a = edges[i] ?? 0
+			const b = edges[i + 1] ?? 0
+			if (isRoot[a] && isRoot[b]) {
+				patches.join(a, b)
+			}
+		}
+
+		const liftOf = (i: number) => Math.hypot(lift[i * 3] ?? 0, lift[i * 3 + 1] ?? 0, lift[i * 3 + 2] ?? 0)
+		const lids = new Map<number, number>()
+		const centres = new Map<number, THREE.Vector3>()
+		const sizes = new Map<number, number>()
+
+		for (let i = 0; i < count; i++) {
+			if (isRoot[i]) {
+				const piece = find(i)
+				const lid = lids.get(piece)
+				if (lid === undefined || liftOf(i) > liftOf(lid)) {
+					lids.set(piece, i)
+				}
+
+				const patch = patches.find(i)
+				const centre = centres.get(patch) ?? new THREE.Vector3()
+				centre.x += positions[i * 3] ?? 0
+				centre.y += positions[i * 3 + 1] ?? 0
+				centre.z += positions[i * 3 + 2] ?? 0
+				centres.set(patch, centre)
+				sizes.set(patch, (sizes.get(patch) ?? 0) + 1)
+			}
+		}
+
+		const offset = new THREE.Vector3()
+		const direction = new THREE.Vector3()
+
+		for (let i = 0; i < count; i++) {
+			const lid = lids.get(find(i)) ?? i
+			const patch = patches.find(i)
+			const centre = centres.get(patch)
+
+			if (!isRoot[i] || !centre || patch === patches.find(lid) || !(liftOf(lid) > 0)) {
+				continue
+			}
+
+			offset
+				.copy(centre)
+				.divideScalar(sizes.get(patch) ?? 1)
+				.sub(direction.fromArray(positions, lid * 3))
+			direction.fromArray(lift, lid * 3).normalize()
+
+			const across = Math.abs(offset.dot(direction))
+			const along = Math.sqrt(Math.max(0, offset.lengthSq() - across * across))
+
+			if (across > ROOT_SLOPE * along) {
+				isRoot[i] = 0
+			}
+		}
+	}
+
+	const roots = new Map<number, number[]>()
+	for (let i = 0; i < count; i++) {
+		if (isRoot[i]) {
+			const piece = find(i)
 			const list = roots.get(piece) ?? []
 			list.push(i)
 			roots.set(piece, list)
@@ -1096,7 +1180,9 @@ export class FaceAutoSkin {
 			}
 
 			const faces = geometry.getIndex()?.array ?? Uint32Array.from({ length: count }, (_, i) => i)
-			const roots = this.strands ? rootsOf(source.array, faces, binding.distances) : []
+			const roots = this.strands
+				? rootsOf(source.array, faces, binding.distances, this.lidLift(source.array, binding))
+				: []
 
 			for (let vertex = 0; vertex < roots.length; vertex++) {
 				const root = roots[vertex] ?? vertex
@@ -1113,6 +1199,46 @@ export class FaceAutoSkin {
 		}))
 		geometry.setAttribute("skinIndex", new THREE.Uint16BufferAttribute(skinIndices, 4))
 		geometry.setAttribute("skinWeight", new THREE.Float32BufferAttribute(skinWeights, 4))
+	}
+
+	/** Per vertex, in the accessory's space, how its skin carries it as both eyes close. */
+	lidLift(positions: ArrayLike<number>, binding: SurfaceBinding) {
+		const lift = new Float32Array(positions.length)
+		const facs = this.head.facs
+
+		if (!facs) {
+			return lift
+		}
+
+		// Its own rig, as the shared one holds this frame's pose.
+		const rig = new FaceRig(facs, this.head)
+		rig.updateWeights((name) => (name === "LeftEyeClosed" || name === "RightEyeClosed" ? 1 : 0))
+		rig.solve()
+
+		const point = new THREE.Vector3()
+		const moved = new THREE.Vector3()
+		const target = new THREE.Vector3()
+
+		for (let j = 0; j < binding.vertices.length; j++) {
+			const vertex = binding.vertices[j] ?? 0
+			point.fromArray(positions, vertex * 3).applyMatrix4(this.toHead)
+			target.copy(point)
+
+			for (let slot = j * 4; slot < j * 4 + 4; slot++) {
+				const bone = rig.bones[binding.bones[slot] ?? -1]
+				if (bone?.moved) {
+					moved.copy(point).applyMatrix4(bone.delta).sub(point)
+					target.addScaledVector(moved, binding.weights[slot] ?? 0)
+				}
+			}
+
+			target
+				.applyMatrix4(this.fromHead)
+				.sub(point.applyMatrix4(this.fromHead))
+				.toArray(lift, vertex * 3)
+		}
+
+		return lift
 	}
 }
 

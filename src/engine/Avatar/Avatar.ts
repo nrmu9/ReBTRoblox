@@ -321,6 +321,13 @@ export const RBXAvatar = (() => {
 	/** AutoSkin clothing can't follow joints here; brows and lashes sit on the head, which moves as one apart from its face. */
 	const breaksWhenAnimated = (acc: Accessory) => !!acc.wrapLayer?.autoSkin && !isFaceMakeup(acc)
 
+	/** Roblox always wraps brows and lashes to the head; unwrapped, they sit in it or over the eyes, so they wait for the fit. */
+	const hideUnfittedFace = (acc: Accessory, obj: MeshTarget) => {
+		if (acc.wrapLayer && isFaceMakeup(acc)) {
+			obj.visible = false
+		}
+	}
+
 	/** A skeleton over bones the avatar poses itself; three only uploads them when asked. */
 	function bindSkeleton(obj: RigMesh, bones: FaceSkinBone[]) {
 		obj.skeleton?.dispose()
@@ -2390,20 +2397,19 @@ export const RBXAvatar = (() => {
 					if (initialScale) {
 						scale = tempVector.copy(acc.parent.rbxScaleMod).divide(initialScale)
 					}
+				}
 
-					if (this.animator.animations.length && breaksWhenAnimated(acc)) {
+				if (breaksWhenAnimated(acc)) {
+					const hidden = this.animator.animations.length > 0
+
+					if (hidden) {
 						this.hasInvalidAutoSkinnedAccessories = true
 						hasInvalidLayeredClothing = true
+					}
 
-						if (acc.obj.visible) {
-							acc.obj.visible = false
-							this.shouldRefreshLayeredClothing = true
-						}
-					} else {
-						if (!acc.obj.visible) {
-							acc.obj.visible = true
-							this.shouldRefreshLayeredClothing = true
-						}
+					if (acc.obj.visible === hidden) {
+						acc.obj.visible = !hidden
+						this.shouldRefreshLayeredClothing = true
 					}
 				}
 
@@ -3433,6 +3439,7 @@ export const RBXAvatar = (() => {
 
 					obj.rbxMesh = lod
 					applyMesh(obj, lod)
+					hideUnfittedFace(acc, obj)
 				})
 			}
 
@@ -3475,7 +3482,7 @@ export const RBXAvatar = (() => {
 						return false
 					}
 
-					if (acc.wrapLayer?.autoSkin && !acc.obj.visible) {
+					if (breaksWhenAnimated(acc) && !acc.obj.visible) {
 						continue
 					}
 
@@ -3639,6 +3646,7 @@ export const RBXAvatar = (() => {
 			for (const acc of this.accessories) {
 				if (acc.obj.rbxLayered && acc.obj.rbxMesh) {
 					applyMesh(acc.obj, acc.obj.rbxMesh)
+					hideUnfittedFace(acc, acc.obj)
 				}
 			}
 		}
@@ -4246,6 +4254,10 @@ export const RBXAvatar = (() => {
 					obj.geometry.deleteAttribute("normal")
 					obj.geometry.deleteAttribute("uv")
 					obj.geometry.setIndex(null)
+				}
+
+				if (isFaceMakeup(acc)) {
+					obj.visible = true
 				}
 
 				obj.rbxLayered = {
