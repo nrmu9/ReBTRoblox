@@ -433,7 +433,8 @@ export const RBXAnimator = (() => {
 
 			const transforms: Record<string, JointTransform> = {}
 
-			for (const info of this.animations) {
+			// Highest priority first, as each joint keeps what fills it before lower ones get a share.
+			for (const info of this.animations.toReversed()) {
 				const weight = playingWeight(info)
 
 				if (weight === 0) {

@@ -94,6 +94,7 @@ export const RBXAvatar = (() => {
 		CageOrigin?: CFrameTuple
 		ReferenceOrigin?: CFrameTuple
 		AttachmentPoint?: CFrameTuple
+		Grip?: CFrameTuple
 		CageMeshId?: string
 		ReferenceMeshId?: string
 		Stiffness?: number
@@ -284,6 +285,8 @@ export const RBXAvatar = (() => {
 		effects: ReturnType<typeof collectEffects>
 		neon: boolean
 		legacyHatCFrame: THREE.Matrix4
+		/** A tool's part: where it sits from the right hand's grip. */
+		grip?: THREE.Matrix4
 		scaleType: string | null
 		scale?: Vec3 | null
 		meshId?: string | null
@@ -869,6 +872,11 @@ export const RBXAvatar = (() => {
 		"res/previewer/compositing/R15CompositTorsoBase.mesh": "rbxassetid://2957742957",
 	}
 
+	// R6 holds tools by the legacy RightGrip weld, which turns the grip; its rig's grip attachment is not turned.
+	const R6GripCFrame = CFrameToMatrix4(0, -1, 0, 1, 0, 0, 0, 0, 1, 0, -1, 0)
+	// The toolnone animations Roblox's Animate scripts play while a tool is held.
+	const ToolHoldAnims = { R6: 182393478, R15: 507768375 } as const
+
 	const BodyPartEnum = [null, "Torso", "Left Arm", "Right Arm", "Left Leg", "Right Leg"]
 	const R15FolderPriority = ["R15ArtistIntent", "R15", "R15Fixed"]
 	const HeadMeshes: Record<string, string> = {
@@ -1118,6 +1126,10 @@ export const RBXAvatar = (() => {
 
 						break
 					}
+
+					case AssetType.Gear:
+						this.loadGear(state, model)
+						break
 
 					default:
 						if (AccessoryAssetTypeIds.includes(this.assetTypeId)) {
@@ -1378,38 +1390,13 @@ export const RBXAvatar = (() => {
 
 		loadAccessory(state: AssetState, accInst: ModelInst) {
 			const hanInst = accInst.Children.find((x) => x.Name === "Handle")
-			if (!hanInst) {
+			const acc = hanInst ? this.readPart(hanInst) : null
+			if (!hanInst || !acc) {
 				return
 			}
 
-			const scaleType = scaleTypeOf(hanInst)
-
-			let baseColor: Vector3Tuple | undefined = hanInst.Color || hanInst.Color3uint8
-			if (!baseColor) {
-				const brickColor = must(
-					BrickColor[hanInst.BrickColor ?? -1] || BrickColor[194],
-					"brick color",
-				)
-				const [r, g, b] = brickColor.color
-				baseColor = [r / 255, g / 255, b / 255]
-			}
-
-			const acc: Accessory = {
-				asset: this,
-				attachments: [],
-
-				baseColor: [...baseColor],
-				opacity: 1 - (hanInst.Transparency || 0),
-
-				// Material 288 is Neon, which glows.
-				effects: collectEffects(hanInst),
-				neon: hanInst.Material === 288,
-
-				legacyHatCFrame: accInst.AttachmentPoint
-					? CFrameToMatrix4(...accInst.AttachmentPoint).invert()
-					: new THREE.Matrix4(),
-				scaleType: scaleType,
-				bakedCFrame: new THREE.Matrix4(),
+			if (accInst.AttachmentPoint) {
+				acc.legacyHatCFrame = CFrameToMatrix4(...accInst.AttachmentPoint).invert()
 			}
 
 			for (const att of hanInst.Children) {
@@ -1421,21 +1408,79 @@ export const RBXAvatar = (() => {
 				}
 			}
 
-			if (hanInst.ClassName === "MeshPart") {
-				const size = must(hanInst.Size || hanInst.size, "Size")
-				const initialSize = must(hanInst.InitialSize, "InitialSize")
+			state.accessories.push(acc)
+		}
+
+		/** A tool's meshes, placed from its Handle as the right hand holds it by the tool's Grip. */
+		loadGear(state: AssetState, model: readonly ModelInst[]) {
+			const tool = model.find((x) => x.ClassName === "Tool")
+			const handle = tool?.Children.find((x) => x.Name === "Handle")
+			if (!tool || !handle?.CFrame) {
+				return
+			}
+
+			const fromGrip = (
+				tool.Grip ? CFrameToMatrix4(...tool.Grip).invert() : new THREE.Matrix4()
+			).multiply(CFrameToMatrix4(...handle.CFrame).invert())
+
+			const addParts = (inst: ModelInst) => {
+				for (const child of inst.Children) {
+					if ((child.ClassName === "Part" || child.ClassName === "MeshPart") && child.CFrame) {
+						const acc = this.readPart(child)
+
+						if (acc?.meshId || acc?.effects.length) {
+							acc.grip = fromGrip.clone().multiply(CFrameToMatrix4(...child.CFrame))
+							state.accessories.push(acc)
+						}
+					}
+
+					addParts(child)
+				}
+			}
+
+			addParts(tool)
+		}
+
+		/** A part's mesh, look and effects, or null for a part with no mesh or effects to show. */
+		readPart(part: ModelInst): Accessory | null {
+			let baseColor: Vector3Tuple | undefined = part.Color || part.Color3uint8
+			if (!baseColor) {
+				const brickColor = must(BrickColor[part.BrickColor ?? -1] || BrickColor[194], "brick color")
+				const [r, g, b] = brickColor.color
+				baseColor = [r / 255, g / 255, b / 255]
+			}
+
+			const acc: Accessory = {
+				asset: this,
+				attachments: [],
+
+				baseColor: [...baseColor],
+				opacity: 1 - (part.Transparency || 0),
+
+				// Material 288 is Neon, which glows.
+				effects: collectEffects(part),
+				neon: part.Material === 288,
+
+				legacyHatCFrame: new THREE.Matrix4(),
+				scaleType: scaleTypeOf(part),
+				bakedCFrame: new THREE.Matrix4(),
+			}
+
+			if (part.ClassName === "MeshPart") {
+				const size = must(part.Size || part.size, "Size")
+				const initialSize = must(part.InitialSize, "InitialSize")
 
 				acc.scale = [size[0] / initialSize[0], size[1] / initialSize[1], size[2] / initialSize[2]]
-				acc.meshId = this.validateAndPreload("Mesh", hanInst.MeshID || hanInst.MeshId)
+				acc.meshId = this.validateAndPreload("Mesh", part.MeshID || part.MeshId)
 
-				const surfaceAppearance = hanInst.Children.find((x) => x.ClassName === "SurfaceAppearance")
+				const surfaceAppearance = part.Children.find((x) => x.ClassName === "SurfaceAppearance")
 				if (surfaceAppearance) {
 					this.loadSurface(acc, surfaceAppearance)
 				} else {
-					acc.texId = this.validateAndPreload("Image", hanInst.TextureID || hanInst.TextureId)
+					acc.texId = this.validateAndPreload("Image", part.TextureID || part.TextureId)
 				}
 
-				const wrapLayer = hanInst.Children.find((x) => x.ClassName === "WrapLayer")
+				const wrapLayer = part.Children.find((x) => x.ClassName === "WrapLayer")
 				if (wrapLayer && wrapLayer.Enabled !== false) {
 					// Enabled defaults to true
 					acc.wrapLayer = {
@@ -1449,9 +1494,9 @@ export const RBXAvatar = (() => {
 					}
 				}
 			} else {
-				const meshInst = hanInst.Children.find((x) => x.ClassName === "SpecialMesh")
+				const meshInst = part.Children.find((x) => x.ClassName === "SpecialMesh")
 				if (!meshInst) {
-					return
+					return acc.effects.length ? acc : null
 				}
 
 				acc.meshId = this.validateAndPreload("Mesh", meshInst.MeshId)
@@ -1462,7 +1507,7 @@ export const RBXAvatar = (() => {
 				acc.scale = meshInst.Scale ? [...meshInst.Scale] : null
 			}
 
-			state.accessories.push(acc)
+			return acc
 		}
 	}
 
@@ -1700,6 +1745,13 @@ export const RBXAvatar = (() => {
 		// declare, as ES2022 fields would reset what the constructor and init set.
 		declare root: THREE.Group
 		declare animator: InstanceType<typeof RBXAnimator>
+		/** Plays only the tool hold, which stays on while animations are disabled, as in Roblox's still pictures. */
+		declare poseAnimator: InstanceType<typeof RBXAnimator>
+		declare toolHold: {
+			animId: number
+			loading: Promise<unknown>
+			tracks?: ReturnType<InstanceType<typeof RBXAnimator>["play"]>[]
+		} | null
 		declare face: AvatarFace
 		declare assets: AvatarAsset[]
 		declare baseLoadedPromise: DeferredPromise<unknown>
@@ -1744,6 +1796,8 @@ export const RBXAvatar = (() => {
 			super()
 			this.root = new THREE.Group()
 			this.animator = new RBXAnimator()
+			this.poseAnimator = new RBXAnimator()
+			this.toolHold = null
 			this.face = new AvatarFace()
 			this.assets = []
 
@@ -1979,6 +2033,8 @@ export const RBXAvatar = (() => {
 				finalCheck = false
 				await new Promise((resolve) => requestAnimationFrame(resolve))
 			}
+
+			await this.toolHold?.loading
 		}
 
 		startLoadingAssets() {
@@ -2113,6 +2169,11 @@ export const RBXAvatar = (() => {
 			this.animator.update()
 			this.face.update(this.animator)
 
+			const animator = this.animationsDisabled ? this.poseAnimator : this.animator
+			if (this.animationsDisabled) {
+				animator.update()
+			}
+
 			this.root.position.copy(this.offset)
 
 			const rootPart = this.parts["HumanoidRootPart"]
@@ -2121,9 +2182,7 @@ export const RBXAvatar = (() => {
 				.setPosition(0, this.hipHeight + (rootPart?.rbxSize[1] ?? 0) / 2, 0)
 
 			for (const joint of this.sortedJointsArray) {
-				const transform = this.animationsDisabled
-					? null
-					: this.animator.getJointTransform(joint.part0.name, joint.part1.name)
+				const transform = animator.getJointTransform(joint.part0.name, joint.part1.name)
 
 				if (transform) {
 					joint.transform.compose(transform.position, transform.quaternion, tempVector.set(1, 1, 1))
@@ -2520,7 +2579,8 @@ export const RBXAvatar = (() => {
 			const attachmentOverride: Record<string, Record<string, PartAttachment>> = {}
 			const clothingOverride: Record<string, string | null> = {}
 			const bodypartOverride: Record<string, AssetBodyPart> = {}
-			const accessories: Record<number, Accessory> = {}
+			// A tool brings one per part.
+			const accessories = new Map<number, Accessory[]>()
 			const assets: AvatarAsset[] = []
 
 			for (const asset of this.assets) {
@@ -2547,8 +2607,8 @@ export const RBXAvatar = (() => {
 					bodypartOverride[bodypart.target] = bodypart
 				}
 
-				for (const acc of state.accessories) {
-					accessories[asset.id] = acc
+				if (state.accessories.length) {
+					accessories.set(asset.id, state.accessories)
 				}
 
 				for (const cloth of state.clothing) {
@@ -2861,7 +2921,7 @@ export const RBXAvatar = (() => {
 			}
 
 			for (const acc of this.accessories.splice(0, this.accessories.length)) {
-				if (accessories[acc.asset.id] !== acc) {
+				if (!accessories.get(acc.asset.id)?.includes(acc)) {
 					acc.attachment = null
 					acc.parent = null
 					acc.effectsRuntime?.dispose()
@@ -2877,7 +2937,7 @@ export const RBXAvatar = (() => {
 				}
 			}
 
-			for (const acc of Object.values(accessories)) {
+			for (const acc of Array.from(accessories.values()).flat()) {
 				const meta = acc.asset.meta
 
 				if (acc.wrapLayer) {
@@ -2892,18 +2952,25 @@ export const RBXAvatar = (() => {
 
 				const attCFrame = new THREE.Matrix4()
 				let attachment: RigAttachment | undefined
+				let parent: RigPart | undefined
 
-				for (const att of acc.attachments) {
-					const found = this.attachments[att.name]
+				if (acc.grip) {
+					attachment =
+						this.playerType === "R15" ? this.attachments["RightGripAttachment"] : undefined
+					parent = attachment ? attachment.parent : this.parts["Right Arm"]
+				} else {
+					for (const att of acc.attachments) {
+						const found = this.attachments[att.name]
 
-					if (found) {
-						attachment = found
-						attCFrame.copy(att.cframe)
-						break
+						if (found) {
+							attachment = found
+							attCFrame.copy(att.cframe)
+							break
+						}
 					}
-				}
 
-				const parent = attachment ? attachment.parent : this.parts["Head"]
+					parent = attachment ? attachment.parent : this.parts["Head"]
+				}
 
 				if (!parent) {
 					acc.attachment = null
@@ -2926,7 +2993,12 @@ export const RBXAvatar = (() => {
 					continue
 				}
 
-				this.getScaleMod(parent.name, acc.scaleType, parent.rbxScaleType, acc.obj.rbxScaleMod)
+				if (acc.grip) {
+					// Tools keep their own size on any body.
+					acc.obj.rbxScaleMod.set(1, 1, 1)
+				} else {
+					this.getScaleMod(parent.name, acc.scaleType, parent.rbxScaleType, acc.obj.rbxScaleMod)
+				}
 
 				// First: an adjusted position follows the body's scale, not the accessory's own.
 				const offsetX = (meta?.position?.X ?? 0) * acc.obj.rbxScaleMod.x
@@ -2941,7 +3013,9 @@ export const RBXAvatar = (() => {
 
 				acc.obj.scale.set(...(acc.scale || [1, 1, 1])).multiply(acc.obj.rbxScaleMod)
 
-				if (attachment) {
+				if (acc.grip) {
+					acc.bakedCFrame.copy(attachment?.bakedCFrame ?? R6GripCFrame).multiply(acc.grip)
+				} else if (attachment) {
 					acc.bakedCFrame
 						.copy(attachment.bakedCFrame)
 						.multiply(scalePosition(tempMatrix.copy(attCFrame), acc.obj.rbxScaleMod))
@@ -2991,6 +3065,42 @@ export const RBXAvatar = (() => {
 				this.accessories.push(acc)
 				this.activeMaterials.push(acc.obj.material)
 			}
+
+			this.updateToolHold()
+		}
+
+		/** Raises the right arm while a tool is held, unless clothing that can't follow it is worn. */
+		updateToolHold() {
+			const holding =
+				this.accessories.some((acc) => acc.grip) &&
+				!this.accessories.some((acc) => acc.wrapLayer?.autoSkin)
+			const animId = !holding ? null : this.playerType === "R6" ? ToolHoldAnims.R6 : ToolHoldAnims.R15
+
+			if (animId === (this.toolHold?.animId ?? null)) {
+				return
+			}
+
+			const [track, poseTrack] = this.toolHold?.tracks ?? []
+			if (track && poseTrack) {
+				this.animator.stop(track)
+				this.poseAnimator.stop(poseTrack)
+			}
+
+			if (!animId) {
+				this.toolHold = null
+				return
+			}
+
+			const hold: NonNullable<Avatar["toolHold"]> = {
+				animId: animId,
+				loading: AssetCache.loadAnimation(animId).then((data) => {
+					if (data && this.toolHold === hold) {
+						hold.tracks = [this.animator.play(data), this.poseAnimator.play(data)]
+					}
+				}),
+			}
+
+			this.toolHold = hold
 		}
 
 		/** The accessory's mesh and material, its textures and mesh loading in. */
@@ -3120,7 +3230,8 @@ export const RBXAvatar = (() => {
 			useGeometryBoundsWhenUnskinned(mesh)
 			mesh.matrixAutoUpdate = false
 			mesh.frustumCulled = false
-			mesh.visible = false
+			// Shown once its mesh loads; a part with only effects has none to wait for.
+			mesh.visible = !acc.meshId && acc.effects.length > 0
 			mesh.castShadow = true
 
 			// Becomes a RigMesh with what is set here.

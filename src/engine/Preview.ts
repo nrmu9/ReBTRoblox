@@ -210,7 +210,6 @@ const PREVIEW_BUTTON =
 const CONTEXT_RESTORE_WAIT = 3000
 
 const SkippableAssetTypes = [
-	19, // Gear
 	24, // Animation
 	48,
 	49,
@@ -392,7 +391,7 @@ export class AvatarPreviewer extends EventEmitter {
 
 		for (const asset of this.outfitAssets) {
 			const type = asset.assetTypeId
-			if (!AccessoryAssetTypeIds.includes(type)) {
+			if (!AccessoryAssetTypeIds.includes(type) && type !== AssetType.Gear) {
 				continue
 			}
 
@@ -2046,7 +2045,7 @@ export const HoverPreview = (() => {
 						return giveUp()
 					}
 
-					// Gear, avatar backgrounds and the like have nothing to put on the avatar.
+					// Avatar backgrounds and the like have nothing to put on the avatar.
 					if (!isPreviewableType(info.AssetTypeId)) {
 						invalidAssets[assetId] = true
 						return giveUp()

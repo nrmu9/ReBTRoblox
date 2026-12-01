@@ -1,5 +1,6 @@
 import * as THREE from "three"
 import { AvatarPreviewer } from "@/engine/Preview"
+import { AssetType } from "@/engine/Constants"
 import { on } from "@/dom/events"
 import { delay, onceFn } from "@/util"
 
@@ -149,8 +150,17 @@ const restingBox = (preview: AvatarPreviewer): THREE.Box3 => {
 		return all
 	}
 
+	// Roblox's pictures keep a held tool in view, however far it reaches.
+	const tools = new THREE.Box3()
+
+	for (const acc of avatar.accessories) {
+		if (acc.asset.assetTypeId === AssetType.Gear && acc.obj.visible) {
+			expandByMesh(tools, acc.obj)
+		}
+	}
+
 	const reach = body.getSize(point).y * ACCESSORY_REACH
-	return all.intersect(body.expandByScalar(reach))
+	return all.intersect(body.expandByScalar(reach)).union(tools)
 }
 
 /** The whole avatar in view from this angle, with margin to spare around it. */
