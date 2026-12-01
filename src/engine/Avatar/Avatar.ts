@@ -36,6 +36,7 @@ import { FIT_REQUEST_TIMEOUT, fitLayered, type FitFailure } from "@/engine/Avata
 import { AccessoryAssetTypeIds } from "@/engine/assetTypes"
 import { EventEmitter } from "@/engine/EventEmitter"
 import { meshPrimitive, partPrimitive, Primitive, primitiveMesh } from "@/engine/Avatar/Primitives"
+import { Material, materialSurface, materialUvs } from "@/engine/Avatar/Materials"
 import type { Mesh } from "@/engine/Parser/MeshParser"
 import type { CFrameTuple, UVBox, Vector3Tuple } from "@/engine/types"
 
@@ -300,6 +301,8 @@ export const RBXAvatar = (() => {
 		opacity: number
 		effects: ReturnType<typeof collectEffects>
 		neon: boolean
+		/** The part's Material, when no texture of its own covers it. */
+		material?: Material
 		legacyHatCFrame: THREE.Matrix4
 		/** A tool's part: where it sits from the right hand's grip. */
 		grip?: THREE.Matrix4
@@ -1593,9 +1596,8 @@ export const RBXAvatar = (() => {
 				baseColor: [...baseColor],
 				opacity: 1 - (part.Transparency || 0),
 
-				// Material 288 is Neon, which glows.
 				effects: collectEffects(part),
-				neon: part.Material === 288,
+				neon: part.Material === Material.Neon,
 
 				legacyHatCFrame: new THREE.Matrix4(),
 				scaleType: scaleTypeOf(part),
@@ -1614,6 +1616,10 @@ export const RBXAvatar = (() => {
 					this.loadSurface(acc, surfaceAppearance)
 				} else {
 					acc.texId = this.validateAndPreload("Image", part.TextureID || part.TextureId)
+
+					if (!acc.texId) {
+						acc.material = part.Material ?? Material.Plastic
+					}
 				}
 
 				const wrapLayer = part.Children.find((x) => x.ClassName === "WrapLayer")
@@ -1646,6 +1652,11 @@ export const RBXAvatar = (() => {
 					acc.primitive = primitive.shape
 					acc.scale = [...primitive.scale]
 					acc.offset = meshInst?.Offset ? [...meshInst.Offset] : null
+
+					if (!meshInst?.TextureId) {
+						acc.material = part.Material ?? Material.Plastic
+					}
+
 					return acc
 				}
 
@@ -3329,6 +3340,7 @@ export const RBXAvatar = (() => {
 		/** The accessory's mesh and material, its textures and mesh loading in. */
 		createAccessoryMesh(acc: Accessory) {
 			const opacity = acc.opacity ?? 1
+			const surface = acc.material !== undefined ? materialSurface(acc.material) : null
 			let material: THREE.MeshStandardMaterial
 
 			if (acc.pbrEnabled) {
@@ -3405,6 +3417,15 @@ export const RBXAvatar = (() => {
 						pbrMaterial.needsUpdate = true
 					})
 				}
+			} else if (surface) {
+				material = new THREE.MeshStandardMaterial({
+					transparent: opacity < 1,
+					opacity: opacity,
+					color: new THREE.Color(...acc.baseColor),
+					map: surface.map,
+					normalMap: surface.normalMap,
+					roughness: surface.roughness,
+				})
 			} else {
 				const plainMaterial = new THREE.MeshStandardMaterial({
 					transparent: opacity < 1,
@@ -3489,7 +3510,10 @@ export const RBXAvatar = (() => {
 					hideUnfittedFace(acc, obj)
 				})
 			} else if (acc.primitive !== undefined) {
-				obj.rbxMesh = primitiveMesh(acc.primitive)
+				const shape = primitiveMesh(acc.primitive)
+				obj.rbxMesh = surface?.studs
+					? materialUvs(shape, acc.scale ?? [1, 1, 1], surface.studs)
+					: shape
 				applyMesh(obj, obj.rbxMesh)
 			}
 
