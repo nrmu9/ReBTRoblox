@@ -3734,8 +3734,8 @@ export const RBXAvatar = (() => {
 				const limb = acc.parent
 				const target = limb.rbxBodypart.wrapTarget
 
-				// Roblox leaves a brow's or lash's part where its import origin meets the head's, at its own size, wherever its attachment is.
-				if (this.playerType === "R15" && isFaceMakeup(acc) && acc.wrapLayer && target) {
+				// Roblox leaves a layered accessory's part where its import origin meets its body part's, at its own size, wherever its attachment is.
+				if (this.playerType === "R15" && acc.wrapLayer && target) {
 					placeLayeredPart(
 						partMatrix,
 						tempMatrix.multiplyMatrices(this.root.matrixWorld, limb.matrixNoScale),

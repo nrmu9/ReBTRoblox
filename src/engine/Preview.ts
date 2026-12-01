@@ -185,12 +185,30 @@ function getOutfitData(id: number): Promise<Appearance> {
 	)
 }
 
-/** The avatar answers carry `scales` already. */
-const withBodyColors = ({ bodyColor3s, ...data }: RawAppearance): Appearance => ({
-	...data,
-	scales: data.scales as Scales,
-	bodyColors: solveBodyColors(bodyColor3s),
-})
+// Widths whose half-hundredth depth Roblox rounds down; every other one it rounds up.
+const DEPTH_ROUNDS_DOWN = new Set([77, 79, 89, 93])
+
+/** The depth Roblox draws an avatar at: halfway from its width to 1, to the hundredth, whatever depth it stores. */
+const avatarDepth = (width: number) => {
+	const doubled = 100 + Math.round(width * 100)
+
+	if (doubled % 2 === 0) {
+		return doubled / 200
+	}
+
+	return (DEPTH_ROUNDS_DOWN.has(doubled - 100) ? doubled - 1 : doubled + 1) / 200
+}
+
+/** The avatar answers carry `scales` already; saved outfits keep their stored depth, avatars don't. */
+const withBodyColors = ({ bodyColor3s, ...data }: RawAppearance): Appearance => {
+	const scales = data.scales
+
+	return {
+		...data,
+		scales: (scales && { ...scales, depth: avatarDepth(scales.width) }) as Scales,
+		bodyColors: solveBodyColors(bodyColor3s),
+	}
+}
 
 function getPlayerAppearance(userId: number) {
 	return keepIfGood(`user${userId}`, () => api.avatar.ofUser({ userId }), isAppearance).then(withBodyColors)
@@ -920,7 +938,7 @@ export class ItemPreviewer extends AvatarPreviewer {
 					targetScales[scaleName] = +input.value
 
 					if (scaleName === "width") {
-						targetScales.depth = 0.5 + targetScales.width / 2 // Roblox's undocumented depth scaling
+						targetScales.depth = avatarDepth(targetScales.width)
 					}
 
 					this.scene.avatar.setScales(targetScales)
