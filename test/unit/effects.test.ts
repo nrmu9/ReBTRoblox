@@ -182,7 +182,7 @@ test("Fire is an outer emitter in Color and an inner one in SecondaryColor, both
 	assert.ok(outer.speed[1] < 0, "negative heat emits downward")
 })
 
-test("a ParticleEmitter with a client texture uses its published copy", () => {
+test("a ParticleEmitter with a client texture keeps its rbxasset:// path, which loads from Roblox's client", () => {
 	const emitter = {
 		ClassName: "ParticleEmitter",
 		Texture: "rbxasset://Textures\\Particles\\fire_main.dds",
@@ -190,7 +190,7 @@ test("a ParticleEmitter with a client texture uses its published copy", () => {
 	}
 	const [effect] = collectEffects({ Size: [1, 1, 1], Children: [emitter] }) as EmitterSource[]
 	assert.ok(effect)
-	assert.ok(/^rbxassetid:\/\/\d+$/.test(effect.texture ?? ""), "a published copy")
+	assert.equal(effect.texture, "rbxasset://Textures\\Particles\\fire_main.dds")
 
 	const [own] = collectEffects({
 		Size: [1, 1, 1],

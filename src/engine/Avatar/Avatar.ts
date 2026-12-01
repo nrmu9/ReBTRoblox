@@ -1257,21 +1257,26 @@ export const RBXAvatar = (() => {
 
 	const LocalAssets: Record<string, string> = {
 		"res/previewer/characterModels.rbxm": "rbxassetid://11829118051&version=1",
-		"res/previewer/face.png": "rbxassetid://2957705858",
+		"res/previewer/face.png": "rbxasset://textures/face.png",
 
-		"res/previewer/meshes/leftarm.mesh": "rbxassetid://2957740508",
-		"res/previewer/meshes/leftleg.mesh": "rbxassetid://2957740624",
-		"res/previewer/meshes/rightarm.mesh": "rbxassetid://2957740703",
-		"res/previewer/meshes/rightleg.mesh": "rbxassetid://2957740776",
-		"res/previewer/meshes/torso.mesh": "rbxassetid://2957740857",
-		"res/previewer/heads/head.mesh": "rbxassetid://2957715294",
+		"res/previewer/meshes/leftarm.mesh": "rbxasset://avatar/meshes/leftarm.mesh",
+		"res/previewer/meshes/leftleg.mesh": "rbxasset://avatar/meshes/leftleg.mesh",
+		"res/previewer/meshes/rightarm.mesh": "rbxasset://avatar/meshes/rightarm.mesh",
+		"res/previewer/meshes/rightleg.mesh": "rbxasset://avatar/meshes/rightleg.mesh",
+		"res/previewer/meshes/torso.mesh": "rbxasset://avatar/meshes/torso.mesh",
+		"res/previewer/heads/head.mesh": "rbxasset://avatar/heads/head.mesh",
 
-		"res/previewer/compositing/CompositPantsTemplate.mesh": "rbxassetid://2957742558",
-		"res/previewer/compositing/CompositShirtTemplate.mesh": "rbxassetid://2957742631",
-		"res/previewer/compositing/CompositTShirt.mesh": "rbxassetid://2957742706",
-		"res/previewer/compositing/R15CompositLeftArmBase.mesh": "rbxassetid://2957742791",
-		"res/previewer/compositing/R15CompositRightArmBase.mesh": "rbxassetid://2957742881",
-		"res/previewer/compositing/R15CompositTorsoBase.mesh": "rbxassetid://2957742957",
+		"res/previewer/compositing/CompositPantsTemplate.mesh":
+			"rbxasset://avatar/compositing/CompositPantsTemplate.mesh",
+		"res/previewer/compositing/CompositShirtTemplate.mesh":
+			"rbxasset://avatar/compositing/CompositShirtTemplate.mesh",
+		"res/previewer/compositing/CompositTShirt.mesh": "rbxasset://avatar/compositing/CompositTShirt.mesh",
+		"res/previewer/compositing/R15CompositLeftArmBase.mesh":
+			"rbxasset://avatar/compositing/R15CompositLeftArmBase.mesh",
+		"res/previewer/compositing/R15CompositRightArmBase.mesh":
+			"rbxasset://avatar/compositing/R15CompositRightArmBase.mesh",
+		"res/previewer/compositing/R15CompositTorsoBase.mesh":
+			"rbxasset://avatar/compositing/R15CompositTorsoBase.mesh",
 	}
 
 	// R6 holds tools by the legacy RightGrip weld, which turns the grip; its rig's grip attachment is not turned.
@@ -1351,25 +1356,8 @@ export const RBXAvatar = (() => {
 
 	const BodyPartEnum = [null, "Torso", "Left Arm", "Right Arm", "Left Leg", "Right Leg"]
 	const R15FolderPriority = ["R15ArtistIntent", "R15", "R15Fixed"]
-	/** Files only the Roblox client has, by rbxasset:// path, and the same files Roblox publishes as assets. */
+	/** Files today's client no longer has, by rbxasset:// path, as Roblox published them; the rest load from the client's CDN. */
 	const ClientAssets: Record<string, string> = {
-		"rbxasset://avatar/heads/head.mesh": "rbxassetid://2957715294",
-		"rbxasset://avatar/heads/headA.mesh": "rbxassetid://2957717479",
-		"rbxasset://avatar/heads/headB.mesh": "rbxassetid://2957719621",
-		"rbxasset://avatar/heads/headC.mesh": "rbxassetid://2957735435",
-		"rbxasset://avatar/heads/headD.mesh": "rbxassetid://2957735527",
-		"rbxasset://avatar/heads/headE.mesh": "rbxassetid://2957735616",
-		"rbxasset://avatar/heads/headF.mesh": "rbxassetid://2957735708",
-		"rbxasset://avatar/heads/headG.mesh": "rbxassetid://2957735779",
-		"rbxasset://avatar/heads/headH.mesh": "rbxassetid://2957735870",
-		"rbxasset://avatar/heads/headI.mesh": "rbxassetid://2957735956",
-		"rbxasset://avatar/heads/headJ.mesh": "rbxassetid://2957736171",
-		"rbxasset://avatar/heads/headK.mesh": "rbxassetid://2957736290",
-		"rbxasset://avatar/heads/headL.mesh": "rbxassetid://2957736404",
-		"rbxasset://avatar/heads/headM.mesh": "rbxassetid://2957736496",
-		"rbxasset://avatar/heads/headN.mesh": "rbxassetid://2957736621",
-		"rbxasset://avatar/heads/headO.mesh": "rbxassetid://2957736751",
-		"rbxasset://avatar/heads/headP.mesh": "rbxassetid://2957736879",
 		"rbxasset://fonts/sword.mesh": "rbxassetid://12221720",
 		"rbxasset://textures/SwordTexture.png": "rbxassetid://12224218",
 	}

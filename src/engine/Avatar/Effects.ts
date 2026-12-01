@@ -1,5 +1,14 @@
 import * as THREE from "three"
 import { AssetCache } from "@/engine/AssetCache"
+import { clientPath, loadClientFile } from "@/engine/ClientContent"
+import {
+	type DdsColour,
+	type DdsImage,
+	ddsTexture,
+	decodeDds,
+	looksPremultiplied,
+	parseDds,
+} from "@/engine/Dds"
 import { must } from "@/util"
 
 // Fire, Sparkles and Smoke, the older effects, become emitters shaped like them.
@@ -164,23 +173,57 @@ const cframe = (value: unknown) => {
 const textureUrl = (value: unknown) =>
 	typeof value === "string" && value && AssetCache.isValidAssetUrl(value) ? value : null
 
-/** Roblox's flame texture, a published copy of the client's textures/particles/fire_main.dds. */
-const FIRE_TEXTURE = "rbxassetid://17714517825"
+const FIRE_TEXTURE = "rbxasset://textures/particles/fire_main.dds"
+const SMOKE_TEXTURE = "rbxasset://textures/particles/smoke_main.dds"
+const SPARKLES_TEXTURE = "rbxasset://textures/particles/sparkles_main.dds"
 
-/** Client textures by rbxasset:// path, as published copies of them. */
-const CLIENT_TEXTURES: Record<string, string> = {
-	"rbxasset://textures/particles/fire_main.dds": FIRE_TEXTURE,
-	// A ParticleEmitter's default texture.
-	"rbxasset://textures/particles/sparkles_main.dds": "rbxassetid://9923098219",
-	"rbxasset://textures/particles/smoke_main.dds": "rbxassetid://5583162498",
+// Whether the GPU reads S3TC, as the first renderer to draw an emitter says.
+let s3tc: boolean | null = null
+
+/** A client file's path, lowercase with forward slashes, as rbxasset:// urls may vary. */
+const pathOf = (url: string) => clientPath(url)?.join("/") ?? ""
+
+// In Roblox's pictures these take their colour from the effect alone; the texture only shapes them.
+const ALPHA_ONLY = new Set([pathOf(SMOKE_TEXTURE), "textures/particles/fire_sparks_main.dds"])
+// Unlike the flames, these are saved with plain alpha, and so are their published copies.
+const STRAIGHT_COPIES = new Set([pathOf(SMOKE_TEXTURE), pathOf(SPARKLES_TEXTURE)])
+const colours = new Map<string, DdsColour>()
+
+const clientColour = (path: string, dds: DdsImage): DdsColour => {
+	let colour = colours.get(path)
+
+	if (!colour) {
+		const top = decodeDds(dds.format, must(dds.levels[0], "dds level"))
+		colour = ALPHA_ONLY.has(path) ? "alpha" : looksPremultiplied(top) ? "premultiplied" : "straight"
+		colours.set(path, colour)
+	}
+
+	return colour
 }
 
-const CLIENT_COPIES = new Set(Object.values(CLIENT_TEXTURES))
+/** A client DDS, or an image; Roblox's DDS files say themselves whether their colour is already multiplied by alpha. */
+const loadTexture = async (url: string): Promise<THREE.Texture | null> => {
+	const path = pathOf(url)
+	const clientDds = path.endsWith(".dds")
+	const buffer = clientDds ? await loadClientFile(url) : null
+	const dds = buffer && parseDds(buffer)
 
-// Content paths ignore case, and old models may use backslashes.
-const particleTexture = (value: unknown) =>
-	(typeof value === "string" && CLIENT_TEXTURES[value.trim().toLowerCase().replaceAll("\\", "/")]) ||
-	textureUrl(value)
+	if (dds) {
+		return ddsTexture(dds, clientColour(path, dds), s3tc === true)
+	}
+
+	// Without the client's CDN, a DDS falls back to its published copy.
+	const img = await AssetCache.loadImage(true, url)
+
+	if (!img) {
+		return null
+	}
+
+	const texture = new THREE.Texture(img)
+	texture.premultiplyAlpha = !clientDds || STRAIGHT_COPIES.has(path)
+	texture.needsUpdate = true
+	return texture
+}
 
 /** A NormalId property as a direction. */
 const normal = (value: unknown, fallback: 1 | 5) =>
@@ -349,7 +392,7 @@ const fromInstance = (
 				color: colorSequence(inst["Color"]),
 				rotation: range(inst["Rotation"], [0, 0]),
 				rotSpeed: range(inst["RotSpeed"], [0, 0]),
-				texture: particleTexture(inst["Texture"]),
+				texture: textureUrl(inst["Texture"]),
 				glyph: "dot",
 				emission: Math.min(1, Math.max(0, +(inst["LightEmission"] ?? 0))),
 				// Brightness only counts as far as world lighting does not.
@@ -395,6 +438,7 @@ const fromInstance = (
 					{ Time: 1, Value: 1 },
 				],
 				color: flat(color3(inst["SparkleColor"], [0.56, 0.31, 1])),
+				texture: SPARKLES_TEXTURE,
 				glyph: "star",
 				brightness: 1.5,
 			})
@@ -403,22 +447,27 @@ const fromInstance = (
 			const size = prop(inst, ["Size", "size_xml"], 1)
 			const rise = prop(inst, ["RiseVelocity", "riseVelocity_xml"], 1)
 			const opacity = prop(inst, ["Opacity", "opacity_xml"], 0.5)
+			// Roblox's pictures show a haze several studs wide even at the smallest Size.
+			const scale = size + 1
+			const peak = Math.min(1, opacity * 0.8)
 			return legacy(inst, local, {
 				rate: 12,
-				lifetime: [3, 5],
+				lifetime: [4, 5],
 				speed: [rise * 0.8, rise],
 				spread: [20, 20],
-				drag: 0.2,
 				size: [
-					{ Time: 0, Value: size },
-					{ Time: 1, Value: size * 2.5 },
+					{ Time: 0, Value: scale },
+					{ Time: 1, Value: scale * 7 },
 				],
+				// Fades in and out as the alpha of the client's smoke_color.dds does.
 				transparency: [
-					{ Time: 0, Value: 1 - opacity },
+					{ Time: 0, Value: 1 - peak * 0.05 },
+					{ Time: 0.33, Value: 1 - peak },
 					{ Time: 1, Value: 1 },
 				],
 				color: flat(color3(inst["Color"], [1, 1, 1])),
 				rotSpeed: [-20, 20],
+				texture: SMOKE_TEXTURE,
 			})
 		}
 
@@ -899,6 +948,7 @@ class Emitter {
 	private readonly order: Uint32Array
 	private readonly depth: Float32Array
 	private camera: THREE.Camera | null = null
+	private disposed = false
 	private readonly uniforms: {
 		uMap: { value: THREE.Texture }
 		uGrid: { value: number }
@@ -990,21 +1040,23 @@ class Emitter {
 		this.mesh = new THREE.Mesh(this.geometry, material)
 		this.mesh.frustumCulled = false
 		this.mesh.matrixAutoUpdate = false
-		this.mesh.onBeforeRender = (_renderer, _scene, camera) => {
+		this.mesh.onBeforeRender = (renderer, _scene, camera) => {
 			this.camera = camera
+			s3tc ??= renderer.extensions.has("WEBGL_compressed_texture_s3tc")
 		}
 
 		if (source.texture) {
-			AssetCache.loadImage(true, source.texture, (img: HTMLImageElement | null) => {
-				if (!img) {
+			void loadTexture(source.texture).then((texture) => {
+				if (!texture) {
 					return
 				}
 
-				const texture = new THREE.Texture(img)
-				// Roblox's own textures already have their colour multiplied by their alpha.
-				texture.premultiplyAlpha = !CLIENT_COPIES.has(source.texture ?? "")
+				if (this.disposed) {
+					texture.dispose()
+					return
+				}
+
 				texture.anisotropy = 4
-				texture.needsUpdate = true
 				uniforms.uMap.value = texture
 				uniforms.uGrid.value = source.grid
 			})
@@ -1268,6 +1320,7 @@ class Emitter {
 	}
 
 	dispose() {
+		this.disposed = true
 		liveCapacity -= this.capacity
 		this.mesh.removeFromParent()
 		this.geometry.dispose()
@@ -1364,6 +1417,7 @@ class Ribbon {
 	private readonly capacity: number
 	private readonly geometry: THREE.BufferGeometry
 	private readonly material: THREE.ShaderMaterial
+	private disposed = false
 	private readonly attributes: Record<
 		"position" | "aSide" | "aTangent" | "aEdge" | "uv" | "aColor",
 		THREE.BufferAttribute
@@ -1446,16 +1500,18 @@ class Ribbon {
 		this.mesh.matrixAutoUpdate = false
 
 		if (source.texture) {
-			AssetCache.loadImage(true, source.texture, (img: HTMLImageElement | null) => {
-				if (!img) {
+			void loadTexture(source.texture).then((texture) => {
+				if (!texture) {
 					return
 				}
 
-				const texture = new THREE.Texture(img)
-				texture.premultiplyAlpha = true
+				if (this.disposed) {
+					texture.dispose()
+					return
+				}
+
 				texture.wrapS = THREE.RepeatWrapping
 				texture.anisotropy = 4
-				texture.needsUpdate = true
 				this.uniforms.uMap.value = texture
 			})
 		}
@@ -1507,6 +1563,7 @@ class Ribbon {
 	}
 
 	dispose() {
+		this.disposed = true
 		this.mesh.removeFromParent()
 		this.geometry.dispose()
 

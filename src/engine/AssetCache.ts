@@ -103,6 +103,9 @@ const loaderArgs = <T>(args: unknown[]) => {
 	}
 }
 
+/** rbxasset:// paths name files the Roblox client ships with. */
+const isClientUrl = (url: string) => /^rbxasset:\/\/[^/\\]/i.test(url.trim())
+
 const findSequence = (array: RBXInstance[]): RBXInstance | null => {
 	for (const inst of array) {
 		if (inst["ClassName"] === "KeyframeSequence" || inst["ClassName"] === "CurveAnimation") {
@@ -315,8 +318,46 @@ export const AssetCache = (() => {
 	): AssetLoader<T> {
 		const methodCache: Record<string, Promise<T | null>> = {}
 
-		return ((...args: unknown[]): Promise<T | null> => {
+		/** A file of Roblox's client, or its published copy when the client's CDN can't be reached. */
+		const loadClient = (request: string, params: AssetLoadParams | null | undefined) => {
+			const cacheKey = request.trim().toLowerCase().replaceAll("\\", "/")
+			let loading = methodCache[cacheKey]
+
+			if (!loading) {
+				loading = import("@/engine/ClientContent")
+					.then(async ({ loadClientFile, clientCopy }) => {
+						const buffer = await loadClientFile(request)
+
+						if (buffer) {
+							return constructor(buffer, { strict: true, request, params, cacheKey })
+						}
+
+						const copy = clientCopy(request)
+						return copy ? method(true, copy, params ?? {}) : null
+					})
+					.catch((err: unknown) => {
+						console.warn(err)
+						return null
+					})
+
+				methodCache[cacheKey] = loading
+			}
+
+			return loading
+		}
+
+		const method = ((...args: unknown[]): Promise<T | null> => {
 			const { strict, request, params, cb } = loaderArgs<T>(args)
+
+			if (typeof request === "string" && isClientUrl(request)) {
+				const loading = loadClient(request, params)
+
+				if (typeof cb === "function") {
+					void loading.then(cb)
+				}
+
+				return loading
+			}
 
 			let resolvePromise: ResolvePromise
 
@@ -414,6 +455,8 @@ export const AssetCache = (() => {
 
 			return methodPromise
 		}) as AssetLoader<T>
+
+		return method
 	}
 
 	return {
@@ -487,7 +530,12 @@ export const AssetCache = (() => {
 		toAssetUrl(id: number) {
 			return `https://assetdelivery.roblox.com/v1/asset/?id=${id}`
 		},
+		isClientUrl,
 		isValidAssetUrl(url: string) {
+			if (isClientUrl(url)) {
+				return true
+			}
+
 			try {
 				return (resolveAssetUrlParams(url, true), true)
 			} catch {}

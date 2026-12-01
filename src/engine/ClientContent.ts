@@ -1,0 +1,428 @@
+import { fetchFile } from "@/api/files"
+import { must } from "@/util"
+
+// rbxasset:// files come from the packages Roblox's own installer downloads, read a range at a time.
+
+const VERSION_URL = "https://clientsettingscdn.roblox.com/v2/client-version/WindowsPlayer"
+const SETUP_URL = "https://setup.rbxcdn.com/"
+// How long a client version is used before asking for the current one again.
+const VERSION_LIFE = 6 * 60 * 60e3
+// Enough of a zip's end to hold its end of central directory record.
+const TAIL = 1024
+// A local header's extra field can differ from the central one; this covers the usual ones.
+const LOCAL_SLACK = 256
+
+/** The packages each top folder of rbxasset:// is unpacked from, searched in order. */
+export const PACKAGES: Readonly<Record<string, readonly string[]>> = {
+	avatar: ["content-avatar.zip"],
+	configs: ["content-configs.zip"],
+	fonts: ["content-fonts.zip", "content-platform-fonts.zip"],
+	models: ["content-models.zip", "extracontent-models.zip"],
+	sky: ["content-sky.zip"],
+	sounds: ["content-sounds.zip"],
+	terrain: ["content-terrain.zip"],
+	textures: ["content-textures2.zip", "content-textures3.zip", "extracontent-textures.zip"],
+}
+
+/** Published copies of client files, used only when Roblox's client CDN can't be reached. */
+const COPIES: Readonly<Record<string, number>> = {
+	"textures/particles/fire_main.dds": 17714517825,
+	"textures/particles/sparkles_main.dds": 9923098219,
+	"textures/particles/smoke_main.dds": 5583162498,
+	"textures/face.png": 2957705858,
+	"avatar/meshes/leftarm.mesh": 2957740508,
+	"avatar/meshes/leftleg.mesh": 2957740624,
+	"avatar/meshes/rightarm.mesh": 2957740703,
+	"avatar/meshes/rightleg.mesh": 2957740776,
+	"avatar/meshes/torso.mesh": 2957740857,
+	"avatar/heads/head.mesh": 2957715294,
+	"avatar/heads/heada.mesh": 2957717479,
+	"avatar/heads/headb.mesh": 2957719621,
+	"avatar/heads/headc.mesh": 2957735435,
+	"avatar/heads/headd.mesh": 2957735527,
+	"avatar/heads/heade.mesh": 2957735616,
+	"avatar/heads/headf.mesh": 2957735708,
+	"avatar/heads/headg.mesh": 2957735779,
+	"avatar/heads/headh.mesh": 2957735870,
+	"avatar/heads/headi.mesh": 2957735956,
+	"avatar/heads/headj.mesh": 2957736171,
+	"avatar/heads/headk.mesh": 2957736290,
+	"avatar/heads/headl.mesh": 2957736404,
+	"avatar/heads/headm.mesh": 2957736496,
+	"avatar/heads/headn.mesh": 2957736621,
+	"avatar/heads/heado.mesh": 2957736751,
+	"avatar/heads/headp.mesh": 2957736879,
+	"avatar/compositing/compositpantstemplate.mesh": 2957742558,
+	"avatar/compositing/compositshirttemplate.mesh": 2957742631,
+	"avatar/compositing/composittshirt.mesh": 2957742706,
+	"avatar/compositing/r15compositleftarmbase.mesh": 2957742791,
+	"avatar/compositing/r15compositrightarmbase.mesh": 2957742881,
+	"avatar/compositing/r15composittorsobase.mesh": 2957742957,
+}
+
+/** [top folder, rest of the path] of an rbxasset:// url, lowercase as content paths ignore case. */
+export const clientPath = (url: string): [string, string] | null => {
+	const match = /^rbxasset:\/\/(.+)$/i.exec(url.trim())
+	// Old models may use backslashes.
+	const path = match?.[1]?.replaceAll("\\", "/").replace(/\/+/g, "/").replace(/^\//, "").toLowerCase()
+	const slash = path?.indexOf("/") ?? -1
+
+	if (!path || slash < 1 || path.split("/").some((part) => part === "." || part === "..")) {
+		return null
+	}
+
+	const root = path.slice(0, slash)
+	return PACKAGES[root] ? [root, path.slice(slash + 1)] : null
+}
+
+/** The published copy of a client file, if there is one. */
+export const clientCopy = (url: string) => {
+	const path = clientPath(url)
+	const id = path && COPIES[path.join("/")]
+	return id ? `rbxassetid://${id}` : null
+}
+
+export interface PackageInfo {
+	md5: string
+	size: number
+}
+
+/** rbxPkgManifest.txt: a version line, then four lines a package: name, md5, packed size, unpacked size. */
+export const parseManifest = (text: string): Record<string, PackageInfo> => {
+	const lines = text.split(/\r?\n/).map((line) => line.trim())
+	const packages: Record<string, PackageInfo> = {}
+
+	for (let i = 1; i + 2 < lines.length; i += 4) {
+		const name = lines[i] ?? ""
+		const md5 = (lines[i + 1] ?? "").toLowerCase()
+		const size = Number(lines[i + 2])
+
+		if (
+			/^[\w.-]+\.zip$/i.test(name) &&
+			/^[0-9a-f]{32}$/.test(md5) &&
+			Number.isSafeInteger(size) &&
+			size > 0
+		) {
+			packages[name] = { md5, size }
+		}
+	}
+
+	return packages
+}
+
+/** Where a file sits in its zip: its local header, packed and unpacked size, and Deflate (8) or stored (0). */
+export interface ZipEntry {
+	offset: number
+	packed: number
+	size: number
+	method: number
+	/** The local header as long as the central directory says, before its extra field. */
+	head: number
+}
+
+const u16 = (bytes: Uint8Array, at: number) => (bytes[at] ?? 0) | ((bytes[at + 1] ?? 0) << 8)
+const u32 = (bytes: Uint8Array, at: number) => (u16(bytes, at) | (u16(bytes, at + 2) << 16)) >>> 0
+
+/** The central directory's place and size, from the end of a zip whose last bytes are given. */
+export const findDirectory = (tail: Uint8Array): { offset: number; length: number } | null => {
+	for (let at = tail.length - 22; at >= 0; at--) {
+		if (u32(tail, at) === 0x06054b50) {
+			const length = u32(tail, at + 12)
+			const offset = u32(tail, at + 16)
+			// Zip64 marks these as all ones; Roblox's packages are far smaller.
+			return offset === 0xffffffff || length === 0xffffffff ? null : { offset, length }
+		}
+	}
+
+	return null
+}
+
+/** A central directory's files by lowercase path with forward slashes; folders are left out. */
+export const parseDirectory = (bytes: Uint8Array): Record<string, ZipEntry> => {
+	const entries: Record<string, ZipEntry> = {}
+	const decoder = new TextDecoder()
+
+	for (let at = 0; at + 46 <= bytes.length && u32(bytes, at) === 0x02014b50;) {
+		const nameLength = u16(bytes, at + 28)
+		const extraLength = u16(bytes, at + 30)
+		const commentLength = u16(bytes, at + 32)
+		const name = decoder
+			.decode(bytes.subarray(at + 46, at + 46 + nameLength))
+			.replaceAll("\\", "/")
+			.replace(/^\/+/, "")
+			.toLowerCase()
+
+		if (name && !name.endsWith("/")) {
+			entries[name] = {
+				offset: u32(bytes, at + 42),
+				packed: u32(bytes, at + 20),
+				size: u32(bytes, at + 24),
+				method: u16(bytes, at + 10),
+				head: 30 + nameLength,
+			}
+		}
+
+		at += 46 + nameLength + extraLength + commentLength
+	}
+
+	return entries
+}
+
+/** A file's packed bytes, from bytes read at its local header; null if they don't reach that far. */
+export const entryData = (bytes: Uint8Array, entry: ZipEntry): Uint8Array | null => {
+	if (bytes.length < 30 || u32(bytes, 0) !== 0x04034b50) {
+		return null
+	}
+
+	const start = 30 + u16(bytes, 26) + u16(bytes, 28)
+	return start + entry.packed <= bytes.length ? bytes.subarray(start, start + entry.packed) : null
+}
+
+/** A file's contents from its packed bytes, or null if the zip isn't what it said. */
+export const unpack = async (data: Uint8Array, entry: ZipEntry): Promise<ArrayBuffer | null> => {
+	let out: ArrayBuffer
+
+	if (entry.method === 0) {
+		out = new Uint8Array(data).buffer
+	} else if (entry.method === 8) {
+		const stream = new Blob([data as Uint8Array<ArrayBuffer>])
+			.stream()
+			.pipeThrough(new DecompressionStream("deflate-raw"))
+		out = await new Response(stream).arrayBuffer()
+	} else {
+		return null
+	}
+
+	return out.byteLength === entry.size ? out : null
+}
+
+interface State {
+	version: string
+	checked: number
+	packages: Record<string, PackageInfo>
+}
+
+// Its own database, so its keys never mix with the asset cache's.
+let dbPromise: Promise<IDBDatabase | null> | null = null
+
+const openDb = () =>
+	(dbPromise ??= new Promise((resolve) => {
+		const giveUp = setTimeout(() => resolve(null), 2000)
+		const done = (db: IDBDatabase | null) => {
+			clearTimeout(giveUp)
+			resolve(db)
+		}
+
+		try {
+			const request = indexedDB.open("rebtroblox-client", 1)
+			request.onupgradeneeded = () => request.result.createObjectStore("content")
+			request.onsuccess = () => {
+				const db = request.result
+
+				db.onversionchange = () => {
+					db.close()
+					dbPromise = null
+				}
+
+				done(db)
+			}
+			request.onerror = () => done(null)
+		} catch {
+			done(null)
+		}
+	}))
+
+const read = async <T>(key: string): Promise<T | null> => {
+	const db = await openDb()
+
+	return new Promise((resolve) => {
+		try {
+			const request = must(db).transaction("content").objectStore("content").get(key)
+			// Firefox: what comes back belongs to the page; structuredClone makes it ours.
+			request.onsuccess = () =>
+				resolve(request.result == null ? null : structuredClone(request.result as T))
+			request.onerror = () => resolve(null)
+		} catch {
+			resolve(null)
+		}
+	})
+}
+
+const write = async (key: string, value: unknown) => {
+	const db = await openDb()
+
+	try {
+		db?.transaction("content", "readwrite").objectStore("content").put(value, key)
+	} catch {}
+}
+
+/** Drops directories and files of packages the current client no longer has. */
+const prune = async (packages: Record<string, PackageInfo>) => {
+	const db = await openDb()
+	const current = new Set(Object.values(packages).map((info) => info.md5))
+
+	try {
+		const store = must(db).transaction("content", "readwrite").objectStore("content")
+		const request = store.getAllKeys()
+
+		request.onsuccess = () => {
+			// Firefox content scripts can't iterate the page's arrays.
+			for (let i = 0; i < request.result.length; i++) {
+				const key = request.result[i] ?? ""
+				const md5 = String(key).match(/^(?:dir|file):([0-9a-f]{32})/)?.[1]
+
+				if (md5 && !current.has(md5)) {
+					store.delete(key)
+				}
+			}
+		}
+	} catch {}
+}
+
+const fetchRange = async (url: string, start: number, end: number): Promise<Uint8Array | null> => {
+	const res = await fetchFile(url, { headers: { Range: `bytes=${start}-${end - 1}` } }).catch(() => null)
+
+	// A server that ignores the range would send the whole package.
+	if (res?.status !== 206) {
+		void res?.body?.cancel().catch(() => {})
+		return null
+	}
+
+	const bytes = new Uint8Array(await res.arrayBuffer())
+	return bytes.length === end - start ? bytes : null
+}
+
+const fetchState = async (kept: State | null): Promise<State | null> => {
+	const res = await fetchFile(VERSION_URL)
+	const json: unknown = res.ok ? await res.json() : null
+	const version =
+		json && typeof json === "object" ? (json as Record<string, unknown>)["clientVersionUpload"] : null
+
+	if (typeof version !== "string" || !/^version-[0-9a-f]+$/.test(version)) {
+		return null
+	}
+
+	if (kept?.version === version) {
+		return { ...kept, checked: Date.now() }
+	}
+
+	const manifest = await fetchFile(`${SETUP_URL}${version}-rbxPkgManifest.txt`)
+	const packages = manifest.ok ? parseManifest(await manifest.text()) : {}
+
+	return Object.keys(packages).length ? { version, checked: Date.now(), packages } : null
+}
+
+let statePromise: Promise<State | null> | null = null
+
+const currentState = () =>
+	(statePromise ??= (async () => {
+		const kept = await read<State>("state")
+
+		if (kept && Date.now() - kept.checked < VERSION_LIFE) {
+			return kept
+		}
+
+		const fresh = await fetchState(kept).catch(() => null)
+
+		if (!fresh) {
+			// An older client's files are still better than none.
+			return kept
+		}
+
+		void write("state", fresh)
+
+		if (kept && kept.version !== fresh.version) {
+			void prune(fresh.packages)
+		}
+
+		return fresh
+	})())
+
+const memo = <T>(cache: Map<string, Promise<T>>, key: string, load: () => Promise<T>) => {
+	let promise = cache.get(key)
+
+	if (!promise) {
+		promise = load().catch(() => null as T)
+		cache.set(key, promise)
+	}
+
+	return promise
+}
+
+const directories = new Map<string, Promise<Record<string, ZipEntry> | null>>()
+const files = new Map<string, Promise<ArrayBuffer | null>>()
+
+const directory = (state: State, name: string, info: PackageInfo) =>
+	memo(directories, info.md5, async () => {
+		const key = `dir:${info.md5}`
+		const kept = await read<Record<string, ZipEntry>>(key)
+
+		if (kept) {
+			return kept
+		}
+
+		const url = `${SETUP_URL}${state.version}-${name}`
+		const tail = await fetchRange(url, Math.max(0, info.size - TAIL), info.size)
+		const place = tail && findDirectory(tail)
+		const bytes = place && (await fetchRange(url, place.offset, place.offset + place.length))
+
+		if (!bytes) {
+			return null
+		}
+
+		const entries = parseDirectory(bytes)
+		void write(key, entries)
+		return entries
+	})
+
+const extract = (state: State, name: string, info: PackageInfo, path: string, entry: ZipEntry) =>
+	memo(files, `${info.md5}/${path}`, async () => {
+		const key = `file:${info.md5}/${path}`
+		const kept = await read<ArrayBuffer>(key)
+
+		if (kept) {
+			return kept
+		}
+
+		const url = `${SETUP_URL}${state.version}-${name}`
+		const end = (slack: number) => Math.min(info.size, entry.offset + entry.head + slack + entry.packed)
+		let bytes = await fetchRange(url, entry.offset, end(LOCAL_SLACK))
+		let data = bytes && entryData(bytes, entry)
+
+		if (bytes && !data && bytes.length >= 30) {
+			// A longer extra field than usual: read again, now knowing its length.
+			bytes = await fetchRange(url, entry.offset, end(u16(bytes, 28)))
+			data = bytes && entryData(bytes, entry)
+		}
+
+		const file = data && (await unpack(data, entry))
+
+		if (file) {
+			void write(key, file)
+		}
+
+		return file
+	})
+
+/** An rbxasset:// file from the current Roblox client's packages; null if it has none or they can't be reached. */
+export const loadClientFile = async (url: string): Promise<ArrayBuffer | null> => {
+	const path = clientPath(url)
+	const state = path && (await currentState())
+
+	if (!path || !state) {
+		return null
+	}
+
+	const [root, rest] = path
+
+	for (const name of PACKAGES[root] ?? []) {
+		const info = state.packages[name]
+		const entry = info && (await directory(state, name, info))?.[rest]
+
+		if (info && entry) {
+			return extract(state, name, info, rest, entry)
+		}
+	}
+
+	return null
+}
