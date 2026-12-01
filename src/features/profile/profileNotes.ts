@@ -83,6 +83,15 @@ const editNote = (userId: number, name: string, current: string) => {
 	})
 }
 
+const COUNT_LINKS = [
+	'.user-profile-header a[href*="#!/friends"]',
+	'.user-profile-header a[href*="#!/followers"]',
+	'.user-profile-header a[href*="#!/following"]',
+	'.user-profile-header a[aria-disabled="true"]',
+].join(", ")
+// Friends, followers and following.
+const COUNT_ROW_LINKS = 3
+
 const headerName = () =>
 	document.querySelector("#profile-header-title-container-name")?.textContent?.trim() || "this user"
 
@@ -111,13 +120,17 @@ export const initProfileNotes = async (userId: number, signal: AbortSignal): Pro
 		signal,
 	)
 
-	// Beside the friend and follower counts, found by where the first one leads.
+	// Beside the friend and follower counts; a count of 0 is a disabled link with no href.
 	watch(
-		'.user-profile-header a[href*="#!/friends"]',
+		COUNT_LINKS,
 		(link) => {
 			const row = link.parentElement
 
-			if (!row || row.querySelector(":scope > .btr-note-pill")) {
+			if (
+				!row ||
+				row.querySelectorAll(":scope > a").length < COUNT_ROW_LINKS ||
+				row.querySelector(":scope > .btr-note-pill")
+			) {
 				return
 			}
 
