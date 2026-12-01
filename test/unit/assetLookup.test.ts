@@ -65,7 +65,7 @@ test("a refused lookup is tried again, a missing asset is not", async () => {
 	const [refused, gone] = await Promise.all([lookUpAsset(2001), lookUpAsset(2002)])
 
 	assert.ok(refused, "the refused one comes back on a later try")
-	assert.equal(gone, null)
+	assert.deepEqual(gone, { locations: [], gone: true })
 	assert.ok(batches.length >= 2)
 	assert.ok(
 		!batches.slice(1).some((batch) => batch.includes("2002")),
