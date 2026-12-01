@@ -387,6 +387,8 @@ export const RBXAvatar = (() => {
 		effectsRuntime?: AccessoryEffects | null
 		faceFollower?: FaceFollower | null
 		faceAutoSkin?: FaceAutoSkin | null
+		/** A brow's or lash's Root bone, which places its part where Roblox frames it. */
+		skeletonRoot?: THREE.Matrix4 | null
 	}
 
 	type WornAccessory = Accessory & { obj: RigMesh }
@@ -398,6 +400,12 @@ export const RBXAvatar = (() => {
 	const isFaceMakeup = (acc: Accessory) =>
 		acc.asset.assetTypeId === AssetType.EyebrowAccessory ||
 		acc.asset.assetTypeId === AssetType.EyelashAccessory
+
+	/** A mesh's Root bone as bound, the base of its skeleton. */
+	const rootBoneOf = (mesh: Mesh | undefined) => {
+		const cframe = mesh?.bones?.find((bone) => bone.name === "Root")?.cframe
+		return cframe ? CFrameToMatrix4(...(cframe as readonly number[] as CFrameTuple)) : null
+	}
 
 	/** AutoSkin clothing can't follow joints here; brows and lashes sit on the head, which moves as one apart from its face. */
 	const breaksWhenAnimated = (acc: Accessory) => !!acc.wrapLayer?.autoSkin && !isFaceMakeup(acc)
@@ -3694,8 +3702,22 @@ export const RBXAvatar = (() => {
 				expandByPartBox(box, partMatrix, this.playerType === "R6" ? part.rbxOrigSize : part.rbxSize)
 			}
 
+			const head = this.parts["Head"]
+			const headRoot = head && this.playerType === "R15" ? rootBoneOf(head.rbxMesh) : null
+
 			for (const acc of this.accessories) {
 				if (!acc.parent || !acc.size || acc.opacity <= 0) {
+					continue
+				}
+
+				// Roblox leaves a brow's or lash's part where its Root bone meets the head's, both at their own size, wherever its attachment is.
+				if (head && headRoot && acc.skeletonRoot) {
+					partMatrix
+						.multiplyMatrices(this.root.matrixWorld, head.matrixNoScale)
+						.multiply(headRoot)
+						.multiply(tempMatrix.copy(acc.skeletonRoot).invert())
+
+					expandByPartBox(box, partMatrix, acc.size)
 					continue
 				}
 
@@ -3882,6 +3904,10 @@ export const RBXAvatar = (() => {
 					}
 
 					let lod = getFirstLod(loaded)
+
+					if (isFaceMakeup(acc)) {
+						acc.skeletonRoot = rootBoneOf(lod)
+					}
 
 					if (acc.wrapLayer?.autoSkin) {
 						const { bones: _bones, skinIndices: _indices, skinWeights: _weights, ...rigid } = lod
