@@ -749,7 +749,6 @@ html .btr-profile :is(.btr-profile-favorites, .btr-profile-hidden-games) {
 	}
 
 	.game-card-thumb-container {
-		border-bottom: 1px solid light-dark(#e3e3e3, #656668);
 		width: 100%;
 		padding-top: 100%;
 		height: 0;
@@ -1336,8 +1335,19 @@ html .btr-profile .btr-profile-hidden-games {
 
 /* Played together and community sort and filter */
 .btr-played-together {
+	min-width: 0;
 	max-width: 380px;
 	text-decoration: none !important;
+}
+
+/* Roblox nudges its buttons down beside a game being played, over the end of this row; the pill wraps under instead. */
+.user-profile-header:has(.currently-playing-card) > .btr-played-together-row {
+	flex-wrap: wrap;
+	max-width: calc(100% - var(--btr-header-buttons-width, 331px) - var(--gap-large, 16px));
+
+	> .btr-played-together {
+		min-width: min(100%, 160px);
+	}
 }
 
 .btr-played-together-icon {

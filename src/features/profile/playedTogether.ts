@@ -61,6 +61,24 @@ const findGame = async (userId: number): Promise<Game | null> => {
 const PILL =
 	"relative clip group/interactable flex justify-center items-center gap-xsmall radius-circle stroke-none padding-left-medium padding-right-medium height-800 text-label-medium bg-shift-300 content-action-utility btr-played-together"
 
+const BUTTONS_WIDTH = "--btr-header-buttons-width"
+
+/** Beside a game being played Roblox moves its buttons down over the end of this row (css/profile.css). */
+const keepClearOfButtons = (row: HTMLElement, signal: AbortSignal) => {
+	const buttons = row.parentElement?.querySelector(".buttons-show-on-desktop")
+
+	if (!buttons) {
+		return
+	}
+
+	const sizes = new ResizeObserver(() => {
+		row.style.setProperty(BUTTONS_WIDTH, `${buttons.getBoundingClientRect().width}px`)
+	})
+
+	sizes.observe(buttons)
+	signal.addEventListener("abort", () => sizes.disconnect(), { once: true })
+}
+
 export const showPlayedTogether = async (userId: number, signal: AbortSignal): Promise<void> => {
 	const game = await findGame(userId)
 
@@ -69,7 +87,7 @@ export const showPlayedTogether = async (userId: number, signal: AbortSignal): P
 	}
 
 	// The row of friend and follower counts under the name.
-	watch(
+	watch<HTMLElement>(
 		".user-profile-header > .flex-nowrap.gap-small.flex",
 		(row) => {
 			if (row.querySelector(".btr-played-together")) {
@@ -93,6 +111,8 @@ export const showPlayedTogether = async (userId: number, signal: AbortSignal): P
 			}
 
 			row.append(pill)
+			row.classList.add("btr-played-together-row")
+			keepClearOfButtons(row, signal)
 		},
 		{ signal },
 	)

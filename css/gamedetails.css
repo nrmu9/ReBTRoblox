@@ -168,16 +168,10 @@ html body .btr-badges-container.btr-compact-stats .badge-row .badge-stats-contai
 	margin: 0;
 }
 
-html body .btr-badges-container .badge-row .badge-image {
-	transition:
-		opacity 1s,
-		filter 1s;
-}
-
 /* Only the picture fades, so the list stays easy to read. */
 html body .btr-badges-container .badge-row.btr-notowned .badge-image {
 	opacity: 0.5;
-	filter: grayscale(0.8);
+	filter: grayscale(1);
 }
 
 html body .btr-universe-box {
@@ -629,6 +623,20 @@ html body .server-id-text.btr-server-id-full {
 	visibility: hidden;
 }
 
+/* Roblox gives Play's column what the 640px gallery leaves, which the kept sidebar can squeeze to nothing. */
+@media (min-width: 992px) {
+	.btr-gamedetails .game-main-content > #game-details-carousel-container {
+		flex: 0 1 640px;
+		align-self: flex-start;
+		min-width: 0;
+		height: auto;
+	}
+
+	.btr-gamedetails .game-main-content > .game-calls-to-action {
+		min-width: 336px;
+	}
+}
+
 /* Play in a Region: a split button beside Play, in Play's own colours. */
 /* By :has, as React rewrites the container's classes. */
 #game-details-play-button-container:has(> .btr-region-play) {
@@ -814,7 +822,8 @@ html body .server-id-text.btr-server-id-full {
 
 /* Bookmark, beside Favorite and Notify */
 
-.favorite-follow-vote-share.btr-has-bookmark {
+/* By id, to outrank Roblox's fixed button widths. Cells clip as Roblox's own do when narrow. */
+#game-detail-page .favorite-follow-vote-share.btr-has-bookmark {
 	display: flex;
 	flex-wrap: wrap;
 
@@ -828,6 +837,18 @@ html body .server-id-text.btr-server-id-full {
 		flex: 1 1 0;
 		width: auto;
 		min-width: 0;
+		overflow: hidden;
+		white-space: nowrap;
+	}
+
+	/* Each button fills its cell, so the three sit evenly apart. */
+	> li > .tooltip-container {
+		display: block;
+	}
+
+	.favorite-button,
+	.follow-button {
+		width: auto;
 	}
 
 	> .voting-panel {
@@ -839,34 +860,52 @@ html body .server-id-text.btr-server-id-full {
 	}
 }
 
-/* At the start of its cell, as Roblox places Favorite and Notify in theirs. */
-.btr-bookmark-item {
-	text-align: start;
-
-	.btr-bookmark-toggle {
-		display: inline-flex;
-		flex-direction: column;
-		align-items: center;
-		cursor: pointer;
-		color: inherit;
-		text-decoration: none;
-	}
-
-	/* Roblox's own icons in this row are a lighter gray than the labels. */
-	.btr-bookmark-icon {
-		width: 28px;
-		height: 28px;
-		margin-bottom: 4px;
-		color: color-mix(in srgb, currentColor 58%, transparent);
-	}
+/* Built like Roblox's Favorite button beside it. */
+.btr-bookmark-button {
+	text-align: center;
 
 	.icon-label {
 		font-size: 12px;
 	}
 }
 
+.btr-bookmark-toggle {
+	color: inherit;
+	text-decoration: none;
+	cursor: pointer;
+}
+
+/* Drawn like Roblox's sprite icons in this row: a 2px outline in their grays, filled on hover. */
+.btr-bookmark-icon {
+	display: inline-block;
+	width: 28px;
+	height: 28px;
+	margin-bottom: 4px;
+	vertical-align: middle;
+	background-color: #bdbebe;
+	mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Cpath d='M8.5 4h11A1.5 1.5 0 0 1 21 5.5v17.7a.8.8 0 0 1-1.27.65L14 19.6l-5.73 4.25A.8.8 0 0 1 7 23.2V5.5A1.5 1.5 0 0 1 8.5 4z' fill='none' stroke='black' stroke-width='2' stroke-linejoin='round'/%3E%3C/svg%3E")
+		center / 100% 100% no-repeat;
+}
+
+.btr-bookmark-toggle:hover .btr-bookmark-icon,
+.btr-bookmark-icon.btr-bookmarked {
+	background-color: #fff;
+	mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Cpath d='M8.5 4h11A1.5 1.5 0 0 1 21 5.5v17.7a.8.8 0 0 1-1.27.65L14 19.6l-5.73 4.25A.8.8 0 0 1 7 23.2V5.5A1.5 1.5 0 0 1 8.5 4z' fill='black' stroke='black' stroke-width='2' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+
+.light-theme .btr-bookmark-icon {
+	background-color: #7b7c7d;
+}
+
+.light-theme .btr-bookmark-toggle:hover .btr-bookmark-icon,
+.light-theme .btr-bookmark-icon.btr-bookmarked {
+	background-color: #393b3d;
+}
+
+/* The tools wrap under the title when the row runs out of room. */
 .btr-badges-container > .container-header:has(.btr-badge-tools) {
 	display: flex;
+	flex-wrap: wrap;
 	align-items: center;
 	gap: 8px;
 }
@@ -942,10 +981,12 @@ html body .btr-badges-container .btr-badge-date {
 	white-space: nowrap;
 }
 
+/* The same gap again above See More. */
 html body .btr-badges-container.btr-badges-grid > .stack-list {
 	display: grid;
 	grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
 	gap: 12px;
+	margin-bottom: 12px;
 }
 
 html body .btr-badges-container.btr-badges-grid > .stack-list::before,
@@ -961,6 +1002,7 @@ html body .btr-badges-container.btr-badges-grid .badge-row {
 	min-height: 0;
 	margin: 0;
 	padding: 12px 8px;
+	border-radius: 8px;
 	text-align: center;
 }
 
@@ -983,7 +1025,7 @@ html body .btr-badges-container.btr-badges-grid .badge-row .badge-data-container
 	min-width: 0;
 }
 
-html body .btr-badges-container.btr-badges-grid .badge-row .badge-name {
+html body .btr-badges-container.btr-badges-grid .badge-row :is(.badge-name, .btr-unlock-date) {
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;

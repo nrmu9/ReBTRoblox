@@ -29,10 +29,12 @@ export const addBookmarkButton = (signal: AbortSignal): void => {
 
 			const item = html`<li class="btr-bookmark-item">
 				<div class="tooltip-container">
-					<a class="btr-bookmark-toggle" role="button" tabindex="0">
-						<div class="icon btr-icon-bookmark btr-bookmark-icon"></div>
-						<div class="icon-label">Bookmark</div>
-					</a>
+					<div class="btr-bookmark-button">
+						<a class="btr-bookmark-toggle" role="button" tabindex="0">
+							<div class="btr-bookmark-icon"></div>
+							<div class="icon-label">Bookmark</div>
+						</a>
+					</div>
 				</div>
 			</li>`
 
@@ -45,7 +47,7 @@ export const addBookmarkButton = (signal: AbortSignal): void => {
 				toggle.title = saved
 					? "Remove from your Bookmarks row on Home"
 					: "Add to your Bookmarks row on Home"
-				req(toggle, ".btr-bookmark-icon").classList.toggle("btr-icon-bookmark-filled", saved)
+				req(toggle, ".btr-bookmark-icon").classList.toggle("btr-bookmarked", saved)
 			}
 
 			const flip = () => {

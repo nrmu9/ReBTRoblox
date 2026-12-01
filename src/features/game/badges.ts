@@ -8,6 +8,7 @@ import { loggedInUserPromise } from "@/runtime/user"
 import { dateSince, dateFormat } from "@/util/date"
 import { on } from "@/dom/events"
 import { req, findAll, find } from "@/dom/query"
+import { delay } from "@/util/delay"
 
 // The game's badge list: links, room for long descriptions, compact stats and which you own.
 
@@ -23,7 +24,9 @@ const watchRows = (ctx: FeatureContext, badges: HTMLElement, fn: (row: HTMLEleme
 const badgeUrl = (row: HTMLElement) => req<HTMLAnchorElement>(row, ".badge-image>a").href
 
 const badgeIdOf = (row: HTMLElement): number | null => {
-	const id = badgeUrl(row).match(/(?:catalog|badges)\/(\d+)\//)?.[1]
+	const id = find<HTMLAnchorElement>(row, ".badge-image>a")?.href.match(
+		/(?:catalog|badges)\/(\d+)(?:[/?#]|$)/,
+	)?.[1]
 	return id ? +id : null
 }
 
@@ -112,32 +115,71 @@ interface QueuedBadge {
 	badgeId: number
 }
 
-const showOwned = async (list: QueuedBadge[]) => {
-	const userId = await loggedInUserPromise
-	const entries = await orNull(api.badges.awardedDates({ userId, badgeIds: list.map((x) => x.badgeId) }))
+/** When each badge was awarded to you, or null for one you don't have, as last asked on this page. */
+const awarded = new Map<number, string | null>()
 
-	if (!entries) {
+// Roblox allows 10 awarded dates calls a minute, which See More and sorting can use up.
+const RETRY_WAITS = [10e3, 30e3, 60e3]
+
+const askAwarded = async (userId: number, badgeIds: number[], signal: AbortSignal) => {
+	for (let tried = 0; ; tried++) {
+		const entries = await orNull(api.badges.awardedDates({ userId, badgeIds }))
+		const wait = RETRY_WAITS[tried]
+
+		if (entries || wait === undefined || signal.aborted) {
+			return entries
+		}
+
+		await delay(wait, signal).catch(() => {})
+	}
+}
+
+const markOwned = (row: HTMLElement, date: string | null) => {
+	row.classList.toggle("btr-notowned", date === null)
+	find(row, ".btr-unlock-date")?.remove()
+
+	if (date !== null) {
+		const awardedDate = new Date(date)
+		find(row, ".badge-data-container")?.append(
+			html` <span class="btr-unlock-date" title="${dateSince(awardedDate)}">
+				Unlocked ${dateFormat(awardedDate, `MMM D, YYYY, ${clockFormat()}`)}
+			</span>`,
+		)
+	}
+}
+
+/** Rows stay as they are until Roblox answers, so a failed call never greys out badges you have. */
+const showOwned = async (list: QueuedBadge[], signal: AbortSignal, fresh = false) => {
+	const userId = await loggedInUserPromise
+
+	if (userId <= 0) {
 		return
 	}
 
+	const ask = [...new Set(list.map((x) => x.badgeId).filter((id) => fresh || !awarded.has(id)))]
+
+	if (ask.length) {
+		const entries = await askAwarded(userId, ask, signal)
+
+		if (!entries) {
+			return
+		}
+
+		for (const id of ask) {
+			awarded.set(id, entries.find((x) => x.badgeId === id)?.awardedDate ?? null)
+		}
+	}
+
 	for (const { row, badgeId } of list) {
-		const entry = entries.find((x) => x.badgeId === badgeId)
+		const date = awarded.get(badgeId)
 
-		row.classList.toggle("btr-notowned", !entry)
-		find(row, ".btr-unlock-date")?.remove()
-
-		if (entry) {
-			const awardedDate = new Date(entry.awardedDate)
-			find(row, ".badge-data-container")?.append(
-				html` <span class="btr-unlock-date" title="${dateSince(awardedDate)}">
-					Unlocked ${dateFormat(awardedDate, `MMM D, YYYY, ${clockFormat()}`)}
-				</span>`,
-			)
+		if (date !== undefined) {
+			markOwned(row, date)
 		}
 	}
 }
 
-const refreshButton = (badges: HTMLElement, queue: QueuedBadge[], update: () => Promise<void>) => {
+const refreshButton = (badges: HTMLElement, signal: AbortSignal) => {
 	const refresh = button({ label: "Refresh", size: "small", className: "btr-badge-refresh" })
 
 	on(refresh, "click", () => {
@@ -145,22 +187,22 @@ const refreshButton = (badges: HTMLElement, queue: QueuedBadge[], update: () => 
 			return
 		}
 
-		queue.splice(0, queue.length)
+		const list: QueuedBadge[] = []
 
 		for (const row of findAll(badges, ".badge-row")) {
 			const badgeId = badgeIdOf(row)
 
 			if (badgeId) {
-				queue.push({ row, badgeId })
+				list.push({ row, badgeId })
 			}
 		}
 
-		if (!queue.length) {
+		if (!list.length) {
 			return
 		}
 
 		refresh.setAttribute("disabled", "")
-		void update().finally(() => refresh.removeAttribute("disabled"))
+		void showOwned(list, signal, true).finally(() => refresh.removeAttribute("disabled"))
 	})
 
 	return refresh
@@ -183,7 +225,6 @@ export const badgeOwnedFeature = defineFeature({
 
 		const queue: QueuedBadge[] = []
 		let timer: ReturnType<typeof setTimeout> | undefined
-		const update = () => showOwned(queue.splice(0, queue.length))
 
 		watchRows(ctx, badges, (row) => {
 			const badgeId = badgeIdOf(row)
@@ -194,14 +235,13 @@ export const badgeOwnedFeature = defineFeature({
 
 			queue.push({ row, badgeId })
 			clearTimeout(timer)
-			timer = setTimeout(() => void update(), BATCH_WAIT)
-			row.classList.add("btr-notowned")
+			timer = setTimeout(() => void showOwned(queue.splice(0, queue.length), ctx.signal), BATCH_WAIT)
 		})
 
 		// The rebuilt badges list uses h3.
 		ctx.watch(
 			".container-header h2, .container-header h3",
-			(header) => header.after(refreshButton(badges, queue, update)),
+			(header) => header.after(refreshButton(badges, ctx.signal)),
 			{ root: badges, once: true },
 		)
 	},
