@@ -110,8 +110,8 @@ const NORMALS = [
 	new THREE.Vector3(0, 0, -1),
 ] as const
 
-// Past this, a rate is a typo or a trick; the budget thins anything busy anyway.
-const MAX_RATE = 5000
+// Roblox's pictures show no more than about this many particles a second from one emitter, however high its Rate.
+const MAX_RATE = 100
 
 const lit = (brightness: number, influence: number) => {
 	const k = Math.min(1, Math.max(0, influence))
@@ -164,6 +164,24 @@ const cframe = (value: unknown) => {
 const textureUrl = (value: unknown) =>
 	typeof value === "string" && value && AssetCache.isValidAssetUrl(value) ? value : null
 
+/** Roblox's flame texture, a published copy of the client's textures/particles/fire_main.dds. */
+const FIRE_TEXTURE = "rbxassetid://17714517825"
+
+/** Client textures by rbxasset:// path, as published copies of them. */
+const CLIENT_TEXTURES: Record<string, string> = {
+	"rbxasset://textures/particles/fire_main.dds": FIRE_TEXTURE,
+	// A ParticleEmitter's default texture.
+	"rbxasset://textures/particles/sparkles_main.dds": "rbxassetid://9923098219",
+	"rbxasset://textures/particles/smoke_main.dds": "rbxassetid://5583162498",
+}
+
+const CLIENT_COPIES = new Set(Object.values(CLIENT_TEXTURES))
+
+// Content paths ignore case, and old models may use backslashes.
+const particleTexture = (value: unknown) =>
+	(typeof value === "string" && CLIENT_TEXTURES[value.trim().toLowerCase().replaceAll("\\", "/")]) ||
+	textureUrl(value)
+
 /** A NormalId property as a direction. */
 const normal = (value: unknown, fallback: 1 | 5) =>
 	(NORMALS[Number(value ?? fallback)] ?? NORMALS[fallback]).clone()
@@ -214,7 +232,7 @@ export const prop = (instance: object | null | undefined, names: string[], fallb
 	return fallback
 }
 
-/** Fire, Sparkles and Smoke: emitters from a point, untextured. */
+/** Fire, Sparkles and Smoke: emitters from a point. */
 const legacy = (inst: Inst, local: THREE.Matrix4, over: Partial<EmitterSource>): EmitterSource => ({
 	kind: "particles",
 	local,
@@ -253,12 +271,60 @@ const legacy = (inst: Inst, local: THREE.Matrix4, over: Partial<EmitterSource>):
 
 const FLIPBOOK_GRIDS = [1, 2, 4, 8]
 
+/** Fire: an outer emitter in Color and a smaller, longer lived inner one in SecondaryColor, both adding light. */
+const fire = (inst: Inst, local: THREE.Matrix4): EffectSource[] => {
+	const size = Math.min(30, Math.max(2, prop(inst, ["Size", "size_xml"], 5)))
+	// Heat is the speed along the part's Y, downward when negative.
+	const heat = Math.min(25, Math.max(-25, prop(inst, ["Heat", "heat_xml"], 9)))
+	const flame = { texture: FIRE_TEXTURE, emission: 1, rotSpeed: [-90, 90] as Range }
+
+	return [
+		legacy(inst, local, {
+			...flame,
+			rate: 40,
+			lifetime: [0.7, 1.3],
+			speed: [heat * 0.25, heat * 0.35],
+			spread: [5, 5],
+			size: [
+				{ Time: 0, Value: size * 0.25 },
+				{ Time: 1, Value: size * 0.12 },
+			],
+			transparency: [
+				{ Time: 0, Value: 1 },
+				{ Time: 0.1, Value: 0 },
+				{ Time: 0.6, Value: 0.4 },
+				{ Time: 1, Value: 1 },
+			],
+			color: flat(color3(inst["Color"], [236 / 255, 139 / 255, 70 / 255])),
+			brightness: 1.5,
+		}),
+		legacy(inst, local, {
+			...flame,
+			rate: 10,
+			lifetime: [2, 3],
+			speed: [heat * 0.35, heat * 0.5],
+			spread: [6, 6],
+			size: [
+				{ Time: 0, Value: size * 0.08 },
+				{ Time: 1, Value: size * 0.15 },
+			],
+			transparency: [
+				{ Time: 0, Value: 1 },
+				{ Time: 0.1, Value: 0.5 },
+				{ Time: 1, Value: 1 },
+			],
+			color: flat(color3(inst["SecondaryColor"], [139 / 255, 80 / 255, 55 / 255])),
+			brightness: 0.9,
+		}),
+	]
+}
+
 const fromInstance = (
 	inst: Inst,
 	local: THREE.Matrix4,
 	box: EmitterSource["box"],
 	handle: Inst,
-): EffectSource | null => {
+): EffectSource | EffectSource[] | null => {
 	if (inst["Enabled"] === false) {
 		return null
 	}
@@ -283,7 +349,7 @@ const fromInstance = (
 				color: colorSequence(inst["Color"]),
 				rotation: range(inst["Rotation"], [0, 0]),
 				rotSpeed: range(inst["RotSpeed"], [0, 0]),
-				texture: textureUrl(inst["Texture"]),
+				texture: particleTexture(inst["Texture"]),
 				glyph: "dot",
 				emission: Math.min(1, Math.max(0, +(inst["LightEmission"] ?? 0))),
 				// Brightness only counts as far as world lighting does not.
@@ -310,34 +376,8 @@ const fromInstance = (
 			}
 		}
 
-		case "Fire": {
-			const size = prop(inst, ["Size", "size_xml"], 5)
-			const heat = prop(inst, ["Heat", "heat_xml"], 9)
-			return legacy(inst, local, {
-				rate: 35,
-				lifetime: [0.6, 1],
-				speed: [heat * 0.35, heat * 0.5],
-				spread: [10, 10],
-				acceleration: new THREE.Vector3(0, heat * 0.3, 0),
-				drag: 1,
-				size: [
-					{ Time: 0, Value: size * 0.3 },
-					{ Time: 1, Value: size * 0.06 },
-				],
-				transparency: [
-					{ Time: 0, Value: 0.3 },
-					{ Time: 0.5, Value: 0.5 },
-					{ Time: 1, Value: 1 },
-				],
-				color: [
-					{ Time: 0, Value: color3(inst["Color"], [0.93, 0.6, 0.2]) },
-					{ Time: 1, Value: color3(inst["SecondaryColor"], [0.55, 0.1, 0.05]) },
-				],
-				rotSpeed: [-90, 90],
-				emission: 1,
-				brightness: 1.6,
-			})
-		}
+		case "Fire":
+			return fire(inst, local)
 
 		case "Sparkles":
 			return legacy(inst, local, {
@@ -453,9 +493,9 @@ export const collectEffects = (handleInstance: object, loose: readonly object[] 
 	const handle = view(handleInstance)
 	const size = color3(handle["Size"] ?? handle["size"], [1, 1, 1])
 	const effects: EffectSource[] = []
-	const add = (effect: EffectSource | null) => {
+	const add = (effect: EffectSource | EffectSource[] | null) => {
 		if (effect) {
-			effects.push(effect)
+			effects.push(...[effect].flat())
 		}
 	}
 
@@ -685,10 +725,9 @@ const FRAGMENT = `
 
 		vec3 rgb = texel.rgb * vColor;
 
-		// The canvas is see-through over the page, where light added to nothing
-		// would not show, so added light covers the canvas as far as it is bright.
+		// Only the blended part dims what is behind; Roblox's pictures give pure light its texture's alpha, or its brightness if more.
 		float glow = min(1.0, max(rgb.r, max(rgb.g, rgb.b)));
-		gl_FragColor = vec4(rgb, mix(texel.a, glow, uEmission));
+		gl_FragColor = vec4(rgb, uEmission < 1.0 ? texel.a * (1.0 - uEmission) : max(texel.a, glow));
 	}
 `
 
@@ -943,7 +982,7 @@ class Emitter {
 			side: THREE.DoubleSide,
 			blending: THREE.CustomBlending,
 			blendSrc: THREE.OneFactor,
-			blendDst: THREE.OneMinusSrcAlphaFactor,
+			blendDst: source.emission >= 1 ? THREE.OneFactor : THREE.OneMinusSrcAlphaFactor,
 			blendSrcAlpha: THREE.OneFactor,
 			blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
 		})
@@ -962,7 +1001,8 @@ class Emitter {
 				}
 
 				const texture = new THREE.Texture(img)
-				texture.premultiplyAlpha = true
+				// Roblox's own textures already have their colour multiplied by their alpha.
+				texture.premultiplyAlpha = !CLIENT_COPIES.has(source.texture ?? "")
 				texture.anisotropy = 4
 				texture.needsUpdate = true
 				uniforms.uMap.value = texture

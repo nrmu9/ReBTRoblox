@@ -157,12 +157,46 @@ test("numbers are read under their file names too", () => {
 
 test("Fire takes its size and heat from the names files use", () => {
 	const fire = { ClassName: "Fire", size_xml: 3, heat_xml: 8, TimeScale: 0.5, Children: [] }
-	const [effect] = collectEffects({ Size: [1, 1, 1], Children: [fire] }) as EmitterSource[]
-	assert.ok(effect)
+	const [outer, inner] = collectEffects({ Size: [1, 1, 1], Children: [fire] }) as EmitterSource[]
+	assert.ok(outer && inner)
 
-	close(effect.size[0]!.Value, 3 * 0.3, "starting size")
-	close(effect.speed[1], 8 * 0.5, "upward speed from heat")
-	close(effect.timeScale, 0.5)
+	const big = collectEffects({ Size: [1, 1, 1], Children: [{ ...fire, size_xml: 6, heat_xml: 16 }] })
+	const [bigOuter] = big as EmitterSource[]
+	assert.ok(bigOuter)
+	close(bigOuter.size[0]!.Value, outer.size[0]!.Value * 2, "size scales the particles")
+	close(bigOuter.speed[1], outer.speed[1] * 2, "heat scales the speed")
+	close(outer.timeScale, 0.5)
+})
+
+test("Fire is an outer emitter in Color and an inner one in SecondaryColor, both adding light with Roblox's flame", () => {
+	const fire = { ClassName: "Fire", Color: [1, 0, 0], SecondaryColor: [0, 0, 1], Heat: -5, Children: [] }
+	const [outer, inner] = collectEffects({ Size: [1, 1, 1], Children: [fire] }) as EmitterSource[]
+	assert.ok(outer && inner)
+
+	assert.deepEqual(outer.color[0]!.Value, [1, 0, 0])
+	assert.deepEqual(inner.color[0]!.Value, [0, 0, 1])
+	assert.ok(inner.lifetime[0] > outer.lifetime[1], "the inner particles live longer")
+	assert.equal(outer.emission, 1)
+	assert.equal(inner.emission, 1)
+	assert.ok(outer.texture && outer.texture === inner.texture)
+	assert.ok(outer.speed[1] < 0, "negative heat emits downward")
+})
+
+test("a ParticleEmitter with a client texture uses its published copy", () => {
+	const emitter = {
+		ClassName: "ParticleEmitter",
+		Texture: "rbxasset://Textures\\Particles\\fire_main.dds",
+		Children: [],
+	}
+	const [effect] = collectEffects({ Size: [1, 1, 1], Children: [emitter] }) as EmitterSource[]
+	assert.ok(effect)
+	assert.ok(/^rbxassetid:\/\/\d+$/.test(effect.texture ?? ""), "a published copy")
+
+	const [own] = collectEffects({
+		Size: [1, 1, 1],
+		Children: [{ ...emitter, Texture: "rbxassetid://123" }],
+	}) as EmitterSource[]
+	assert.equal(own?.texture, "rbxassetid://123")
 })
 
 test("emitter properties come through, flipbook mode included", () => {
@@ -179,7 +213,7 @@ test("emitter properties come through, flipbook mode included", () => {
 
 	assert.equal(effect.flipbookMode, 2)
 	assert.equal(effect.grid, 4)
-	assert.ok(effect.rate <= 5000, "a silly rate is kept sane")
+	assert.equal(effect.rate, 100, "no busier than Roblox's pictures show")
 })
 
 test("particle effects under scripts move into the part they are in, as Roblox's thumbnailer moves them", () => {
@@ -205,5 +239,5 @@ test("particle effects under scripts move into the part they are in, as Roblox's
 		],
 	}
 	assert.deepEqual(looseEffects(tool), [fire], "only particle effects outside any part")
-	assert.equal(collectEffects({ Size: [1, 1, 1], Children: [] }, [fire]).length, 1)
+	assert.equal(collectEffects({ Size: [1, 1, 1], Children: [] }, [fire]).length, 2, "Fire's two emitters")
 })
