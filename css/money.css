@@ -430,32 +430,29 @@
 	margin-left: auto;
 }
 
-.btr-spending-tabs {
-	flex: 1;
+/* Roblox's tabs share the row evenly, as on a game's page; the rest of their look is Roblox's own. */
+.btr-spending-tabs .nav-tabs {
 	display: flex;
-	align-items: baseline;
-	gap: 20px;
 }
 
-.btr-spending-tab {
-	flex: none;
-	border: 0;
-	background: none;
-	color: inherit;
-	cursor: pointer;
-	opacity: 0.5;
+.btr-spending-tabs .rbx-tab {
+	flex: 1 1 0;
+	min-width: 0;
+	text-align: center;
 }
 
-.btr-spending-tab:hover {
-	opacity: 0.8;
+.btr-spending-tabs .rbx-tab-heading {
+	display: block;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
 }
 
-.btr-spending-tab[aria-selected="true"] {
-	opacity: 1;
-	cursor: default;
+.btr-spending-tabs + .btr-spending-head {
+	margin-top: 12px;
 }
 
-.btr-spending-lists[data-count="3"] {
+.btr-spending-lists:is([data-count="3"], [data-count="4"]) {
 	grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
 }
 
@@ -473,12 +470,14 @@
 .btr-spending {
 	--btr-series-1: #2a78d6;
 	--btr-series-2: #eb6834;
+	--btr-series-3: #1baf7a;
 	--btr-surface: var(--color-surface-0, #ffffff);
 }
 
 .dark-theme .btr-spending {
 	--btr-series-1: #3987e5;
 	--btr-series-2: #d95926;
+	--btr-series-3: #199e70;
 	--btr-surface: var(--color-surface-0, rgb(18, 18, 21));
 }
 
@@ -488,6 +487,10 @@
 
 .btr-spending [data-color="second"] {
 	--btr-color: var(--btr-series-2);
+}
+
+.btr-spending [data-color="third"] {
+	--btr-color: var(--btr-series-3);
 }
 
 .btr-insights {
@@ -507,29 +510,64 @@
 	--btr-color: color-mix(in srgb, currentColor 40%, transparent);
 }
 
-.btr-insights-controls,
-.btr-insights-modes,
-.btr-insights-years {
+.btr-insights-controls {
+	display: flex;
+	align-items: flex-end;
+	flex-wrap: wrap;
+	gap: 12px;
+}
+
+/* Roblox's own dropdown, sized as the page's Date Range one is. */
+.btr-insights-dropdown,
+.btr-insights-reset {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+}
+
+/* As wide as the page's Type of Transaction and Date Range dropdowns. */
+.btr-insights-dropdown .input-group-btn {
+	width: 250px;
+}
+
+.btr-insights-slot .btr-insights-dropdown .input-group-btn {
+	width: 200px;
+}
+
+.btr-insights-dropdown .input-group-btn > .input-dropdown-btn {
+	width: 100%;
 	display: flex;
 	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
 }
 
-.btr-insights-controls {
-	gap: 16px;
+.btr-insights-dropdown .rbx-selection-label {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
 }
 
-.btr-insights-years[hidden] {
+.btr-insights-dropdown .dropdown-menu {
+	max-height: 344px;
+	overflow-y: auto;
+}
+
+.btr-insights-reset .font-caption-header {
+	margin-bottom: 5px;
+}
+
+/* Holds the month or year, or Reset, in the same room, so nothing beside it moves. */
+.btr-insights-slot {
+	display: flex;
+	min-width: 200px;
+}
+
+.btr-insights-slot > [hidden] {
 	display: none;
 }
 
-.btr-insights-modes {
-	padding: 2px;
-	border-radius: 8px;
-	background: color-mix(in srgb, currentColor 8%, transparent);
-}
-
-.btr-insights-mode,
-.btr-insights-step,
 .btr-insights-toggle {
 	border: 0;
 	background: none;
@@ -538,41 +576,9 @@
 	cursor: pointer;
 }
 
-.btr-insights-mode {
-	padding: 5px 12px;
-	border-radius: 6px;
-	font-size: 14px;
-	font-weight: 500;
-}
-
-.btr-insights-mode[aria-pressed="true"] {
-	background: color-mix(in srgb, currentColor 14%, transparent);
-}
-
-.btr-insights-step {
-	display: flex;
-	padding: 6px;
-	border-radius: 8px;
-}
-
-.btr-insights-step:hover:not(:disabled) {
-	background: color-mix(in srgb, currentColor 8%, transparent);
-}
-
-.btr-insights-step:disabled {
-	cursor: default;
-	opacity: 0.35;
-}
-
-.btr-insights-year {
-	min-width: 44px;
-	text-align: center;
-	font-weight: 500;
-}
-
 .btr-insights-tiles {
 	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+	grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
 	gap: 12px;
 }
 
@@ -670,6 +676,21 @@
 
 .btr-insights-chart-cross {
 	stroke: color-mix(in srgb, currentColor 50%, transparent);
+	pointer-events: none;
+}
+
+/* A chart a stretch can be picked on: sideways drags pick, up and down still scroll the page. */
+.btr-insights-brush {
+	touch-action: pan-y;
+	user-select: none;
+	cursor: crosshair;
+}
+
+.btr-insights-chart-pick {
+	fill: color-mix(in srgb, var(--btr-series-1) 18%, transparent);
+	stroke: var(--btr-series-1);
+	stroke-width: 1px;
+	shape-rendering: crispEdges;
 	pointer-events: none;
 }
 
@@ -818,6 +839,11 @@
 
 .btr-insights-heat-cell[data-step="5"] {
 	background: var(--btr-series-1);
+}
+
+.btr-insights-heat-cell.btr-picked {
+	outline: 2px solid var(--btr-series-1);
+	outline-offset: -1px;
 }
 
 .btr-insights-heat-cell.btr-hover {

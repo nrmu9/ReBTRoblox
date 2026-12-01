@@ -4,10 +4,12 @@ import type { SpendRecord } from "@/features/spending/data"
 import {
 	byBuyer,
 	byItem,
+	byPayer,
 	bySaleExperience,
 	bySource,
 	holdFrom,
 	isEarned,
+	isGroupPayout,
 	isIn,
 	isReceived,
 	mergeHold,
@@ -195,6 +197,55 @@ test("Revenue lists hold sales only", () => {
 	assert.equal(earned.filter((entry) => isIn(entry, "experience", "5")).length, 2)
 	// The payout's community isn't a buyer.
 	assert.equal(earned.filter((entry) => isIn(entry, "buyer", "Group:3")).length, 0)
+})
+
+test("Community payouts are listed by the community that paid", () => {
+	const payout = (creatorId: number, robux: number, at: number) =>
+		record({
+			kind: "GroupPayout",
+			robux,
+			at,
+			creatorId,
+			creatorType: "Group",
+			creatorName: `Group ${creatorId}`,
+		})
+	const records = [
+		...RECORDS,
+		payout(3, 100, Date.parse("2026-02-01")),
+		payout(8, 900, Date.parse("2026-03-01")),
+		// Without the community, it can't be listed under one.
+		record({ kind: "GroupPayout", robux: 50 }),
+	]
+
+	assert.deepEqual(
+		byPayer(records).map((entry) => [entry.key, entry.name, entry.robux, entry.count]),
+		[
+			["Group:8", "Group 8", 900, 1],
+			["Group:3", "Group 3", 500, 2],
+		],
+	)
+	assert.equal(records.filter(isGroupPayout).length, 3)
+	assert.equal(records.filter((entry) => isIn(entry, "community", "Group:3")).length, 2)
+	// A sale bought by a community isn't a payout from it.
+	const sale = record({ robux: 10, creatorId: 3, creatorType: "Group", itemId: 1, itemType: "GamePass" })
+	assert.equal(isIn(sale, "community", "Group:3"), false)
+})
+
+test("A payout's community comes from the agent Roblox names", () => {
+	const raw = {
+		id: 0,
+		idHash: "payout1",
+		transactionType: "Group Payouts",
+		created: "2026-11-01T10:00:00.000Z",
+		isPending: false,
+		agent: { id: 4, type: "Group", name: "Payers" },
+		details: {},
+		currency: { amount: 1200, type: "Robux" },
+	}
+	const parsed = parseEarning(raw, "GroupPayout", USER)!
+
+	assert.deepEqual([parsed.creatorId, parsed.creatorType, parsed.creatorName], [4, "Group", "Payers"])
+	assert.equal(isGroupPayout(parsed), true)
 })
 
 test("The hold is bounded by the oldest pending and the youngest released past it", () => {

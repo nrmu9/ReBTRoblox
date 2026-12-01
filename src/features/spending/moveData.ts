@@ -109,18 +109,23 @@ export const parseMove = (
 
 	const details = isRecord(raw["details"]) ? raw["details"] : null
 	const sentTo = kind === "CurrencyTransferSent" && details
-	const receiverId = sentTo ? idOf(details["receiverTargetId"]) : undefined
+	// Robux given to a community name it as the agent.
+	const agent = kind === "IndividualToGroup" && isRecord(raw["agent"]) ? raw["agent"] : null
+	const toGroup = agent?.["type"] === "Group" ? idOf(agent["id"]) : undefined
+	const receiverId = sentTo ? idOf(details["receiverTargetId"]) : toGroup
 	const place = details && isRecord(details["place"]) ? details["place"] : null
 
 	const optional = {
 		itemName: sentTo ? undefined : textOf(details?.["name"]),
 		creatorId: receiverId,
 		creatorType: receiverId
-			? details?.["receiverTargetType"] === TARGET_USER
+			? sentTo && details["receiverTargetType"] === TARGET_USER
 				? "User"
 				: "Group"
 			: undefined,
-		creatorName: receiverId ? textOf(details?.["counterPartyName"]) : undefined,
+		creatorName: receiverId
+			? textOf(toGroup ? agent?.["name"] : details?.["counterPartyName"])
+			: undefined,
 		universeId: idOf(place?.["universeId"]),
 		placeId: idOf(place?.["placeId"]),
 		gameName: textOf(place?.["name"]),

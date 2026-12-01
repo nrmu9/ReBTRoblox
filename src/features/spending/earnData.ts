@@ -281,13 +281,25 @@ export const byBuyer = (records: readonly SpendRecord[]): GroupTotal[] => byCrea
 export const bySaleExperience = (records: readonly SpendRecord[]): GroupTotal[] =>
 	byExperience(records.filter(isSale))
 
+/** A community paying you out, which Roblox names as the payout's agent. */
+export const isGroupPayout = (record: SpendRecord): boolean =>
+	record.kind === "GroupPayout" && record.creatorType === "Group" && !!record.creatorId
+
+/** The communities that paid you, each with what they paid. */
+export const byPayer = (records: readonly SpendRecord[]): GroupTotal[] =>
+	byCreator(records.filter(isGroupPayout))
+
 export const kindLabel = (kind: string): string | undefined =>
 	isEarnKind(kind) ? sourceOf(kind).label : undefined
 
-export type RevenueList = "item" | "experience" | "buyer"
+export type RevenueList = "item" | "experience" | "buyer" | "community"
 
 /** Whether a record belongs to an entry of a list, by the entry's key. */
 export const isIn = (record: SpendRecord, list: RevenueList, key: string): boolean => {
+	if (list === "community") {
+		return isGroupPayout(record) && `${record.creatorType}:${record.creatorId}` === key
+	}
+
 	if (!isSale(record)) {
 		return false
 	}

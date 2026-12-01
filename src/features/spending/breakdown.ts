@@ -156,7 +156,7 @@ const profileLink = (type: "User" | "Group" | undefined, id: number) =>
 		: `https://www.roblox.com/users/${id}/profile`
 
 const entryLink = (entry: GroupTotal, list: ListKind) =>
-	list === "creator" || list === "buyer"
+	list === "creator" || list === "buyer" || list === "community"
 		? profileLink(entry.type, entry.id)
 		: list === "item"
 			? itemPage(entry.itemType, entry.id, entry.placeId)
@@ -166,7 +166,7 @@ const entryLink = (entry: GroupTotal, list: ListKind) =>
 
 /** Which thumbnail an entry shows, or null for none. */
 const thumbnailOf = (entry: GroupTotal, list: ListKind): ThumbnailKind | null =>
-	list === "creator" || list === "buyer"
+	list === "creator" || list === "buyer" || list === "community"
 		? entry.type === "Group"
 			? "Group"
 			: "User"
@@ -213,8 +213,12 @@ const nameLink = (name: string, url: string | null, className: string) =>
 		? html`<a class="${className} text-link" href="${url}">${name}</a>`
 		: html`<span class="${className}">${name}</span>`
 
-const countText = (side: Side, count: number) =>
-	side === "revenue" ? salesText(count) : purchasesText(count)
+const countText = (side: Side, count: number, list?: ListKind) =>
+	list === "community"
+		? ui.payoutsText(count)
+		: side === "revenue"
+			? salesText(count)
+			: purchasesText(count)
 
 const readError = (side: Side) => `Couldn't read your ${side === "revenue" ? "sales" : "purchases"}`
 
@@ -254,7 +258,7 @@ const recordDetail = (record: SpendRecord, state: State, list: ListKind) => {
 	const parts =
 		state.side === "spending"
 			? [type, list === "creator" ? record.gameName : record.creatorName]
-			: list === "item"
+			: list === "item" || list === "community"
 				? [record.gameName]
 				: [type, list === "buyer" ? record.gameName : record.creatorName]
 
@@ -299,7 +303,7 @@ const openRecords = async (state: State, entry: GroupTotal, list: ListKind) => {
 
 	const total = records.reduce((sum, record) => sum + record.robux, 0)
 	const summary = html`<p class="btr-spend-purchases-total text-body-medium margin-none">
-		${countText(state.side, records.length)}${state.selected ? ` in ${formatPeriod(state.selected)}` : ""}
+		${countText(state.side, records.length, list)}${state.selected ? ` in ${formatPeriod(state.selected)}` : ""}
 		·
 	</p>`
 	summary.append(robuxAmount(total))
@@ -310,7 +314,6 @@ const openRecords = async (state: State, entry: GroupTotal, list: ListKind) => {
 const sectionMarkup = (sides: readonly Tab[]) => {
 	const root = html`<div class="btr-spending">
 		<div class="btr-spending-head">
-			<div class="btr-spending-tabs"></div>
 			<div class="btr-spending-controls">
 				<div class="btr-spending-modes" role="group" aria-label="Group by">
 					<button type="button" class="btr-spending-mode" data-mode="month">Months</button>
@@ -338,22 +341,28 @@ const sectionMarkup = (sides: readonly Tab[]) => {
 		<div class="btr-spending-insights"></div>
 	</div>`
 
-	const tabs = req(root, ".btr-spending-tabs")
+	const head = req(root, ".btr-spending-head")
 	const titles: Record<Tab, string> = { spending: "Spending", revenue: "Revenue", insights: "Insights" }
 
 	if (sides.length > 1) {
-		tabs.setAttribute("role", "tablist")
-		tabs.append(
+		// Roblox's own tabs, as on a game's page.
+		const tabs = html`<div class="rbx-tabs-horizontal btr-spending-tabs">
+			<ul class="nav nav-tabs" role="tablist"></ul>
+		</div>`
+		req(tabs, "ul").append(
 			...sides.map((side) => {
-				const tab = html`<button type="button" role="tab" class="btr-spending-title btr-spending-tab">
-					${titles[side]}
-				</button>`
-				tab.dataset["side"] = side
+				const tab = html`<li class="rbx-tab" role="presentation">
+					<a class="rbx-tab-heading btr-spending-tab" role="tab" href="#">
+						<span class="text-lead">${titles[side]}</span>
+					</a>
+				</li>`
+				req<HTMLElement>(tab, "a").dataset["side"] = side
 				return tab
 			}),
 		)
+		head.before(tabs)
 	} else {
-		tabs.append(html`<h2 class="btr-spending-title">${titles[must(sides[0], "side")]}</h2>`)
+		head.prepend(html`<h2 class="btr-spending-title">${titles[must(sides[0], "side")]}</h2>`)
 	}
 
 	return root
@@ -397,10 +406,10 @@ const renderChart = (root: HTMLElement, state: State) => {
 	}
 
 	for (const tab of findAll<HTMLElement>(root, ".btr-spending-tab")) {
-		tab.setAttribute(
-			"aria-selected",
-			String(tab.dataset["side"] === (state.insights ? "insights" : state.side)),
-		)
+		const selected = tab.dataset["side"] === (state.insights ? "insights" : state.side)
+		tab.setAttribute("aria-selected", String(selected))
+		tab.tabIndex = selected ? 0 : -1
+		tab.parentElement?.classList.toggle("active", selected)
 	}
 
 	const years = req<HTMLElement>(root, ".btr-spending-years")
@@ -442,7 +451,8 @@ const renderChart = (root: HTMLElement, state: State) => {
 }
 
 const listTable = (state: State, title: string, entries: GroupTotal[], list: ListKind) => {
-	const view = state.side === "revenue" ? "View sales" : "View purchases"
+	const view =
+		list === "community" ? "View payouts" : state.side === "revenue" ? "View sales" : "View purchases"
 	const table = html`<div class="btr-spending-list">
 		<table class="table btr-spending-table">
 			<tbody>
@@ -477,7 +487,7 @@ const listTable = (state: State, title: string, entries: GroupTotal[], list: Lis
 					<span class="btr-spending-name-text">
 						<span class="btr-spending-name-line"></span>
 						<span class="btr-spending-count content-muted"
-							>${countText(state.side, entry.count)}</span
+							>${countText(state.side, entry.count, list)}</span
 						>
 					</span>
 					<button type="button" class="btn-link summary-view-details btr-spending-view">
@@ -557,6 +567,15 @@ const loadListData = async (state: State, from?: number, to?: number): Promise<L
 					["By item", groups.items, "item"],
 					["By experience", groups.experiences, "experience"],
 					["By buyer", groups.buyers, "buyer"],
+					...(groups.communities
+						? [
+								[
+									"By community",
+									groups.communities,
+									"community",
+								] satisfies Lists["tables"][number],
+							]
+						: []),
 				],
 			}
 		: null
@@ -757,8 +776,21 @@ export const initSpendingBreakdown = (
 		insightsShown?.abort()
 		insightsShown = null
 
-		on(root, "click", ".btr-spending-tab", (ev: Event) => {
-			switchTo((ev.currentTarget as HTMLElement).dataset["side"] as Tab)
+		on(root, "click", ".btr-spending-tab", (ev) => {
+			ev.preventDefault()
+			switchTo(ev.currentTarget.dataset["side"] as Tab)
+		})
+		// The arrow keys move between tabs, as in any tab list.
+		on(root, "keydown", ".btr-spending-tab", (ev) => {
+			const step = ev.key === "ArrowRight" ? 1 : ev.key === "ArrowLeft" ? -1 : 0
+
+			if (step) {
+				ev.preventDefault()
+				const all = findAll<HTMLElement>(must(root, "breakdown"), ".btr-spending-tab")
+				const next = all[(all.indexOf(ev.currentTarget) + step + all.length) % all.length]!
+				next.focus()
+				switchTo(next.dataset["side"] as Tab)
+			}
 		})
 		on(root, "click", ".btr-spending-mode", (ev: Event) => {
 			const mode = (ev.currentTarget as HTMLElement).dataset["mode"] as Mode

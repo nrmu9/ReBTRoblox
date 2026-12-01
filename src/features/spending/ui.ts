@@ -15,6 +15,9 @@ export const purchasesText = (count: number): string =>
 
 export const salesText = (count: number): string => (count === 1 ? "1 sale" : `${formatNumber(count)} sales`)
 
+export const payoutsText = (count: number): string =>
+	count === 1 ? "1 payout" : `${formatNumber(count)} payouts`
+
 export const monthsText = (count: number): string =>
 	count === 1 ? "1 month" : `${formatNumber(count)} months`
 

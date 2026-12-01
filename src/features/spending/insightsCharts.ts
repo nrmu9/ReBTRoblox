@@ -7,7 +7,7 @@ import { WEEKDAYS } from "@/features/spending/insightsDates"
 
 const SVG = "http://www.w3.org/2000/svg"
 
-export type SeriesColor = "first" | "second" | "context"
+export type SeriesColor = "first" | "second" | "third" | "context"
 
 export interface Series {
 	label: string
@@ -214,7 +214,21 @@ const chartElement = (width: number, height: number, label: string) => {
 	return root
 }
 
-/** Moves a highlight with the arrow keys, so a keyboard gets what hovering shows. */
+/** Picking a stretch of a chart: dragging across it, or Shift and the arrow keys then Enter. */
+export interface Brush {
+	/** From and to are in the chart's own units: x values on a line chart, indexes on bars and days. */
+	tipAt(from: number, to: number): TipContent
+	pick(from: number, to: number): void
+}
+
+/** What the arrow keys do to a stretch being picked, by index. */
+interface KeyPick {
+	show(from: number, to: number): void
+	pick(from: number, to: number): void
+	clear(): void
+}
+
+/** Moves a highlight with the arrow keys, so a keyboard gets what hovering shows; Shift picks a stretch. */
 const keyboard = (
 	root: Element,
 	count: number,
@@ -222,10 +236,31 @@ const keyboard = (
 	hide: () => void,
 	row = 1,
 	across = 1,
+	picking?: KeyPick,
 ) => {
 	let index = -1
+	let anchor = -1
+
+	const stopPicking = () => {
+		anchor = -1
+		picking?.clear()
+	}
 
 	on(root, "keydown", (ev: KeyboardEvent) => {
+		if (picking && anchor >= 0 && (ev.key === "Enter" || ev.key === "Escape")) {
+			ev.preventDefault()
+			const [from, to] = [Math.min(anchor, index), Math.max(anchor, index)]
+			stopPicking()
+
+			if (ev.key === "Enter") {
+				picking.pick(from, to)
+			} else {
+				show(index)
+			}
+
+			return
+		}
+
 		const moves: Record<string, number> = {
 			ArrowRight: across,
 			ArrowLeft: -across,
@@ -241,13 +276,118 @@ const keyboard = (
 		}
 
 		ev.preventDefault()
-		index = Math.min(count - 1, Math.max(0, index < 0 ? (move > 0 ? 0 : count - 1) : index + move))
+		const from = index < 0 ? (move > 0 ? 0 : count - 1) : index
+		index = Math.min(count - 1, Math.max(0, index < 0 ? from : index + move))
+
+		if (picking && ev.shiftKey) {
+			anchor = anchor < 0 ? from : anchor
+			picking.show(Math.min(anchor, index), Math.max(anchor, index))
+			return
+		}
+
+		stopPicking()
 		show(index)
 	})
 	on(root, "blur", () => {
 		index = -1
+		stopPicking()
 		hide()
 	})
+}
+
+// How far a press moves before it's a drag rather than a click or a tap.
+const DRAG_START = 6
+
+/** Dragging across an SVG chart's plot. Hovering waits while it's under way. */
+const svgBrush = (
+	root: SVGSVGElement,
+	frame: Frame,
+	brush: Brush,
+	tip: Tip,
+	/** The chart's unit at a point across the plot, from the chart's left. */
+	unitAt: (x: number) => number,
+	/** Where a stretch's edges are drawn, from the chart's left. */
+	edges: (from: number, to: number) => readonly [number, number],
+	onStart: () => void,
+) => {
+	const band = svg(
+		"rect",
+		{ y: frame.top, height: plotHeight(frame), class: "btr-insights-chart-pick" },
+		root,
+	)
+	band.style.display = "none"
+	root.classList.add("btr-insights-brush")
+	let start: { x: number; pointer: number } | null = null
+	let dragging = false
+
+	const showSpan = (a: number, b: number) => {
+		const [from, to] = [Math.min(a, b), Math.max(a, b)]
+		const [left, right] = edges(from, to)
+		band.setAttribute("x", String(left))
+		band.setAttribute("width", String(Math.max(1, right - left)))
+		band.style.display = ""
+		tip.show(brush.tipAt(from, to), root, (left + right) / 2, frame.top)
+	}
+
+	const clear = () => {
+		band.style.display = "none"
+	}
+
+	const plotX = (ev: PointerEvent) =>
+		Math.min(
+			frame.width - frame.right,
+			Math.max(frame.left, ev.clientX - root.getBoundingClientRect().left),
+		)
+
+	const end = (ev: PointerEvent, picked: boolean) => {
+		if (start?.pointer !== ev.pointerId) {
+			return
+		}
+
+		const was = dragging
+		const [a, b] = [unitAt(start.x), unitAt(plotX(ev))]
+		start = null
+		dragging = false
+		clear()
+
+		if (was) {
+			tip.hide()
+		}
+
+		if (was && picked) {
+			brush.pick(Math.min(a, b), Math.max(a, b))
+		}
+	}
+
+	on(root, "pointerdown", (ev: PointerEvent) => {
+		if (ev.button === 0) {
+			start = { x: plotX(ev), pointer: ev.pointerId }
+			dragging = false
+		}
+	})
+	on(root, "pointermove", (ev: PointerEvent) => {
+		if (start?.pointer !== ev.pointerId) {
+			return
+		}
+
+		const x = plotX(ev)
+
+		if (!dragging) {
+			if (Math.abs(x - start.x) < DRAG_START) {
+				return
+			}
+
+			dragging = true
+			root.setPointerCapture(ev.pointerId)
+			onStart()
+		}
+
+		showSpan(unitAt(start.x), unitAt(x))
+	})
+	on(root, "pointerup", (ev: PointerEvent) => end(ev, true))
+	on(root, "pointercancel", (ev: PointerEvent) => end(ev, false))
+
+	return { dragging: () => dragging, show: showSpan, clear }
 }
 
 export interface LineSeries extends Series {
@@ -268,6 +408,8 @@ export interface LineChart {
 	series: readonly LineSeries[]
 	tip: Tip
 	tipAt(index: number): TipContent
+	/** In x values. */
+	brush?: Brush
 }
 
 const nearest = (xs: readonly number[], value: number): number => {
@@ -411,13 +553,39 @@ export const lineChart = (chart: LineChart): SVGSVGElement => {
 		chart.tip.hide()
 	}
 
+	const valueAt = (at: number) => x0 + ((at - frame.left) / plotWidth(frame)) * (x1 - x0)
+	const brush = chart.brush
+	const picking =
+		brush && svgBrush(root, frame, brush, chart.tip, valueAt, (from, to) => [x(from), x(to)], hide)
+
 	on(root, "pointermove", (ev: PointerEvent) => {
-		const box = root.getBoundingClientRect()
-		const value = x0 + ((ev.clientX - box.left - frame.left) / plotWidth(frame)) * (x1 - x0)
-		show(nearest(chart.xs, value))
+		if (!picking?.dragging()) {
+			show(nearest(chart.xs, valueAt(ev.clientX - root.getBoundingClientRect().left)))
+		}
 	})
-	on(root, "pointerleave", hide)
-	keyboard(root, chart.xs.length, show, hide)
+	on(root, "pointerleave", () => {
+		if (!picking?.dragging()) {
+			hide()
+		}
+	})
+	keyboard(
+		root,
+		chart.xs.length,
+		show,
+		hide,
+		1,
+		1,
+		brush && picking
+			? {
+					show: (from, to) => {
+						hide()
+						picking.show(chart.xs[from]!, chart.xs[to]!)
+					},
+					pick: (from, to) => brush.pick(chart.xs[from]!, chart.xs[to]!),
+					clear: picking.clear,
+				}
+			: undefined,
+	)
 
 	return root
 }
@@ -431,6 +599,8 @@ export interface BarChart {
 	series: readonly Series[]
 	tip: Tip
 	tipAt(index: number): TipContent
+	/** In group indexes, both ends included. */
+	brush?: Brush
 }
 
 const BAR_MAX = 24
@@ -457,8 +627,10 @@ export const barChart = (chart: BarChart): SVGSVGElement => {
 	const y = (value: number) => frame.top + (1 - value / yMax) * plotHeight(frame)
 	const band = plotWidth(frame) / Math.max(1, chart.groups.length)
 	const count = chart.series.length
-	const barWidth = Math.max(1, Math.min(BAR_MAX, (band * 0.7 - BAR_GAP * (count - 1)) / count))
-	const groupWidth = barWidth * count + BAR_GAP * (count - 1)
+	// Narrow groups keep more of their room for the bars than for the gaps between them.
+	const gap = Math.min(BAR_GAP, band * 0.04)
+	const barWidth = Math.max(1, Math.min(BAR_MAX, (band * 0.7 - gap * (count - 1)) / count))
+	const groupWidth = barWidth * count + gap * (count - 1)
 	const root = chartElement(chart.width, chart.height, chart.label)
 	const base = y(0)
 
@@ -486,7 +658,7 @@ export const barChart = (chart: BarChart): SVGSVGElement => {
 				svg(
 					"path",
 					{
-						d: barPath(left + series * (barWidth + BAR_GAP), barWidth, base, top),
+						d: barPath(left + series * (barWidth + gap), barWidth, base, top),
 						class: "btr-insights-chart-bar",
 						"data-color": must(chart.series[series], "series").color,
 					},
@@ -509,18 +681,57 @@ export const barChart = (chart: BarChart): SVGSVGElement => {
 		chart.tip.hide()
 	}
 
-	on(root, "pointermove", (ev: PointerEvent) => {
-		const box = root.getBoundingClientRect()
-		const index = Math.floor((ev.clientX - box.left - frame.left) / band)
+	const last = chart.groups.length - 1
+	const groupAt = (at: number) => Math.floor((at - frame.left) / band)
+	const brush = chart.brush
+	const picking =
+		brush &&
+		svgBrush(
+			root,
+			frame,
+			brush,
+			chart.tip,
+			(at) => Math.min(last, Math.max(0, groupAt(at))),
+			(from, to) => [frame.left + band * from, frame.left + band * (to + 1)],
+			hide,
+		)
 
-		if (index >= 0 && index < chart.groups.length) {
+	on(root, "pointermove", (ev: PointerEvent) => {
+		if (picking?.dragging()) {
+			return
+		}
+
+		const index = groupAt(ev.clientX - root.getBoundingClientRect().left)
+
+		if (index >= 0 && index <= last) {
 			show(index)
 		} else {
 			hide()
 		}
 	})
-	on(root, "pointerleave", hide)
-	keyboard(root, chart.groups.length, show, hide)
+	on(root, "pointerleave", () => {
+		if (!picking?.dragging()) {
+			hide()
+		}
+	})
+	keyboard(
+		root,
+		chart.groups.length,
+		show,
+		hide,
+		1,
+		1,
+		brush && picking
+			? {
+					show: (from, to) => {
+						hide()
+						picking.show(from, to)
+					},
+					pick: (from, to) => brush.pick(from, to),
+					clear: picking.clear,
+				}
+			: undefined,
+	)
 
 	return root
 }
@@ -649,6 +860,8 @@ export interface Calendar {
 	monthLabel(at: number): string
 	tip: Tip
 	tipAt(index: number): TipContent
+	/** In day indexes, both ends included. */
+	brush?: Brush
 }
 
 const CALENDAR_CELL = 16
@@ -729,11 +942,108 @@ export const calendar = (chart: Calendar): HTMLElement => {
 		chart.tip.hide()
 	}
 
-	on(root, "pointerover", ".btr-insights-heat-cell", (ev) =>
-		show(Number(ev.currentTarget.dataset["index"])),
+	const brush = chart.brush
+	let picked: HTMLElement[] = []
+	let start: { index: number; x: number; y: number; pointer: number } | null = null
+	let dragging = false
+
+	const showSpan = (a: number, b: number) => {
+		const [from, to] = [Math.min(a, b), Math.max(a, b)]
+		picked.forEach((square) => square.classList.remove("btr-picked"))
+		picked = cells.slice(from, to + 1)
+		picked.forEach((square) => square.classList.add("btr-picked"))
+		const end = cells[b]!
+		hide()
+		chart.tip.show(brush!.tipAt(from, to), end, end.offsetWidth / 2, end.offsetHeight / 2)
+	}
+
+	const clearSpan = () => {
+		picked.forEach((square) => square.classList.remove("btr-picked"))
+		picked = []
+	}
+
+	// A touch keeps its events on the cell it started on, so the cell under it is looked up.
+	const indexAt = (ev: PointerEvent) => {
+		const cell = document
+			.elementFromPoint(ev.clientX, ev.clientY)
+			?.closest<HTMLElement>(".btr-insights-heat-cell")
+		return cell && root.contains(cell) ? Number(cell.dataset["index"]) : null
+	}
+
+	const end = (ev: PointerEvent, pick: boolean) => {
+		if (start?.pointer !== ev.pointerId) {
+			return
+		}
+
+		const from = start.index
+		const to = dragging ? (indexAt(ev) ?? from) : from
+		const was = dragging
+		start = null
+		dragging = false
+		clearSpan()
+
+		if (was) {
+			chart.tip.hide()
+		}
+
+		if (was && pick && brush) {
+			brush.pick(Math.min(from, to), Math.max(from, to))
+		}
+	}
+
+	if (brush) {
+		root.classList.add("btr-insights-brush")
+
+		on(root, "pointerdown", ".btr-insights-heat-cell", (ev) => {
+			if (ev.button === 0) {
+				const index = Number(ev.currentTarget.dataset["index"])
+				start = { index, x: ev.clientX, y: ev.clientY, pointer: ev.pointerId }
+				dragging = false
+			}
+		})
+		on(root, "pointermove", (ev: PointerEvent) => {
+			if (start?.pointer !== ev.pointerId) {
+				return
+			}
+
+			if (!dragging && Math.hypot(ev.clientX - start.x, ev.clientY - start.y) < DRAG_START) {
+				return
+			}
+
+			const index = indexAt(ev)
+
+			if (index !== null) {
+				if (!dragging) {
+					dragging = true
+					root.setPointerCapture(ev.pointerId)
+				}
+
+				showSpan(start.index, index)
+			}
+		})
+		on(root, "pointerup", (ev: PointerEvent) => end(ev, true))
+		on(root, "pointercancel", (ev: PointerEvent) => end(ev, false))
+	}
+
+	on(root, "pointerover", ".btr-insights-heat-cell", (ev) => {
+		if (!dragging) {
+			show(Number(ev.currentTarget.dataset["index"]))
+		}
+	})
+	on(root, "pointerleave", () => {
+		if (!dragging) {
+			hide()
+		}
+	})
+	keyboard(
+		root,
+		cells.length,
+		show,
+		hide,
+		1,
+		WEEKDAYS,
+		brush ? { show: showSpan, pick: (from, to) => brush.pick(from, to), clear: clearSpan } : undefined,
 	)
-	on(root, "pointerleave", hide)
-	keyboard(root, cells.length, show, hide, 1, WEEKDAYS)
 
 	return root
 }

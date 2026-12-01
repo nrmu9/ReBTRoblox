@@ -61,6 +61,25 @@ test("Sent transfers come out of the transfer history; received ones are left to
 	)
 })
 
+test("Robux given to a community keep which community, from the agent", () => {
+	const given = {
+		...devEx,
+		idHash: "give1",
+		transactionType: "Individual To Group",
+		agent: { id: 77, type: "Group", name: "Studio" },
+		details: {},
+		currency: { amount: -2500, type: "Robux" },
+	}
+	const parsed = parseMove(given, "IndividualToGroup", USER)
+
+	assert.deepEqual(
+		[parsed?.kind, parsed?.robux, parsed?.creatorId, parsed?.creatorType, parsed?.creatorName],
+		["IndividualToGroup", 2500, 77, "Group", "Studio"],
+	)
+	// Other kinds' agent is Roblox, not who got the Robux.
+	assert.equal(parseMove(devEx, "DevEx", USER)?.creatorId, undefined)
+})
+
 test("Only kinds the history has are read", () => {
 	assert.deepEqual(parseMoveTypes({ HasDevEx: true, HasAdSpend: false, HasCSAdjustment: true }), [
 		"DevEx",

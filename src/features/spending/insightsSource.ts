@@ -8,6 +8,7 @@ import {
 	type Insights,
 	type InsightsRange,
 } from "@/features/spending/history"
+import { withGroupNames } from "@/features/spending/groupNames"
 import { getPendingState, getRecords, getScanState, type ScanKind } from "@/features/spending/store"
 
 // Background only: the Insights tab's numbers, worked out here so the page stays quick.
@@ -25,6 +26,8 @@ export interface InsightsNotes {
 }
 
 export interface InsightsAnswer extends Insights {
+	/** The range asked for, which range resolves. */
+	picked: InsightsRange
 	/** Null when the balance couldn't be read. */
 	balance: { line: BalancePoint[]; robux: number; opening: number } | null
 	notes: InsightsNotes
@@ -110,6 +113,7 @@ export const insightsFor = async (
 	const longest = pendingState?.hold?.max ?? Infinity
 	const stillPending = pendingState?.pending.filter((entry) => now - entry.at < longest) ?? []
 	const insights = insightsOf(records, range, now)
+	insights.payers = await withGroupNames(insights.payers)
 
 	let balance: InsightsAnswer["balance"] = null
 
@@ -127,6 +131,7 @@ export const insightsFor = async (
 
 	return {
 		...insights,
+		picked: range,
 		balance,
 		notes: {
 			scanning:

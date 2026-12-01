@@ -11,14 +11,17 @@ import {
 	type SpendRecord,
 	type Total,
 } from "@/features/spending/data"
+import { withGroupNames } from "@/features/spending/groupNames"
 import {
 	byBuyer,
 	byItem,
+	byPayer,
 	bySaleExperience,
 	bySource,
 	EARN_SOURCES,
 	holdFrom,
 	isEarned,
+	isGroupPayout,
 	isIn,
 	isReceived,
 	isSale,
@@ -60,6 +63,8 @@ export interface EarningsGroups {
 	items: GroupTotal[]
 	experiences: GroupTotal[]
 	buyers: GroupTotal[]
+	/** The communities that paid you, or null if none ever has. */
+	communities: GroupTotal[] | null
 }
 
 export interface PendingAnswer extends PendingSoon {
@@ -88,7 +93,8 @@ const summaryOf = async (userId: number): Promise<EarningsSummary> => {
 }
 
 const groupsOf = async (userId: number, from?: number, to?: number): Promise<EarningsGroups> => {
-	const shown = inRange(await earnedOf(userId), from, to)
+	const earned = await earnedOf(userId)
+	const shown = inRange(earned, from, to)
 
 	return {
 		total: totalOf(shown),
@@ -96,6 +102,7 @@ const groupsOf = async (userId: number, from?: number, to?: number): Promise<Ear
 		items: byItem(shown),
 		experiences: bySaleExperience(shown),
 		buyers: byBuyer(shown),
+		communities: earned.some(isGroupPayout) ? await withGroupNames(byPayer(shown)) : null,
 	}
 }
 

@@ -110,8 +110,12 @@ const typeOf = (kind: ScanKind): string =>
 const isTransfer = (kind: ScanKind): kind is TransferKind =>
 	kind === "CurrencyTransfer" || kind === "RobloxSelectTransfer"
 
-// Kinds that started keeping records they used to skip, here Robux you sent, are read again once.
-const KIND_VERSIONS: Partial<Record<ScanKind, number>> = { CurrencyTransfer: 2, RobloxSelectTransfer: 2 }
+// Kinds that started keeping more than they used to are read again once: Robux you sent, who got them.
+const KIND_VERSIONS: Partial<Record<ScanKind, number>> = {
+	CurrencyTransfer: 2,
+	RobloxSelectTransfer: 2,
+	IndividualToGroup: 2,
+}
 
 // Not tried again here: a failed page is noted and the scan goes on later.
 const historyPage = (userId: number, kind: ScanKind, cursor: string) =>

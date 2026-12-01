@@ -6,14 +6,24 @@ import { btrLocalStorage } from "@/platform/localStorage"
 import { formatNumber } from "@/util"
 import type { GroupTotal } from "@/features/spending/data"
 import type { ListKind } from "@/features/spending/breakdown"
-import type { BalancePoint, InsightsRange, PageLink, SpendNode } from "@/features/spending/history"
+import type { BalancePoint, FlowNode, PageLink, SpendNode } from "@/features/spending/history"
 import {
 	DAYS_IN_YEAR,
 	changeText,
 	HOURS,
+	LAST_MONTHS,
 	WEEKDAYS,
+	dayAt,
 	dayIndex,
+	dayStart,
+	daysBetween,
+	monthAt,
+	monthStart,
+	readRange,
 	robuxIn,
+	type DayFlow,
+	type Flows,
+	type InsightsRange,
 	type MonthFlow,
 } from "@/features/spending/insightsDates"
 import type { InsightsAnswer } from "@/features/spending/insightsSource"
@@ -29,6 +39,7 @@ import {
 	rankList,
 	sankey,
 	treemap,
+	type Brush,
 	type RankEntry,
 	type SankeyNode,
 	type SankeySide,
@@ -61,15 +72,71 @@ const CHART_HEIGHT = 220
 // About how wide an x label needs to be to not run into the next.
 const TICK_ROOM = 64
 const MONTH_ROOM = 34
+const DAY_ROOM = 44
 const RESIZE_SLACK = 4
 
-const isRange = (value: unknown): value is InsightsRange => {
-	const range = value as InsightsRange | null
-	return (
-		range?.type === "last12" ||
-		range?.type === "all" ||
-		(range?.type === "year" && Number.isSafeInteger(range.year))
-	)
+// Set by the tab: looks at just the stretch picked on a chart, from and to as local midnights.
+let pickSpan: (from: number, to: number) => void = () => {}
+
+const dayRange = (from: number, to: number) =>
+	dayStart(from) === dayStart(to)
+		? ui.formatDay(from)
+		: new Intl.DateTimeFormat(undefined, { year: "numeric", month: "short", day: "numeric" }).formatRange(
+				from,
+				to,
+			)
+
+const daysText = (days: number) => (days === 1 ? "1 day" : `${formatNumber(days)} days`)
+
+/** Picking a stretch of days on a chart; units turns its own units into the first day and the day after the last. */
+const brushOf = (
+	data: InsightsAnswer,
+	units: (from: number, to: number) => readonly [number, number],
+	sums?: (from: number, to: number) => TipContent["rows"],
+): Brush => {
+	// Never wider than what's shown, as a month bar can reach past a picked stretch.
+	const span = (a: number, b: number) => {
+		const [from, to] = units(a, b)
+		return [Math.max(from, data.range.from), Math.min(to, data.range.to)] as const
+	}
+
+	return {
+		tipAt: (a, b) => {
+			const [from, to] = span(a, b)
+			return {
+				title: dayRange(from, dayAt(to, -1)),
+				rows: [
+					...(sums?.(a, b) ?? []),
+					{ color: null, label: "picked", value: daysText(daysBetween(from, to)) },
+				],
+			}
+		},
+		pick: (a, b) => {
+			const [from, to] = span(a, b)
+
+			if (to > from) {
+				pickSpan(from, to)
+			}
+		},
+	}
+}
+
+const BRUSH_HINT = "Drag across it to look closer"
+
+/** A range as words in a sentence, like "Robux spent each day in …". */
+const periodText = (range: InsightsRange): string => {
+	switch (range.type) {
+		case "last":
+			return `the last ${range.months} months`
+		case "month":
+			return ui.formatPeriod(range.month)
+		case "year":
+			return String(range.year)
+		case "all":
+			return "your whole history"
+		case "custom":
+			return dayRange(range.from, dayAt(range.to, -1))
+	}
 }
 
 const shortMonth = (year: number, month: number) =>
@@ -131,12 +198,21 @@ const tile = (label: string, value: Node | string, note: string) => {
 }
 
 const tilesOf = (data: InsightsAnswer) => {
-	const { highlights, first, received, range } = data
+	const { highlights, first, received, out, range } = data
 	const none = "None"
+	// Purchases and trades are Spent; the rest left without buying anything.
+	const sent = data.destinations.filter((entry) => entry.key !== "purchases" && entry.key !== "trades")
 
 	return [
 		tile("Spent", ui.robuxAmount(highlights.spent.robux), ui.purchasesText(highlights.spent.count)),
 		tile("Received", ui.robuxAmount(received.robux), "Bought, Roblox Plus, earned and sent to you"),
+		tile(
+			"Cashed out or sent",
+			ui.robuxAmount(out.robux),
+			sent.length
+				? sent.map((entry) => `${entry.label} ${formatNumber(entry.robux)}`).join(" · ")
+				: "DevEx, Robux sent to others and the like",
+		),
 		tile(
 			"Each month",
 			rounded(highlights.perMonth),
@@ -212,6 +288,7 @@ const balanceSection = (data: InsightsAnswer, width: number, tip: Tip): Section 
 			title: index === points.length - 1 && end === now ? "Now" : ui.formatDay(xs[index]!),
 			rows: [{ color: "first", label: "End of the day", value: ui.robuxAmount(values[index]!) }],
 		}),
+		brush: brushOf(data, (from, to) => [dayStart(from), dayAt(to, 1)]),
 	})
 
 	const explain = [
@@ -230,7 +307,7 @@ const balanceSection = (data: InsightsAnswer, width: number, tip: Tip): Section 
 	return {
 		id: "balance",
 		title: "Balance",
-		subtitle: `Your Robux at the end of each day, worked out back from the ${formatNumber(balance.robux)} you have now`,
+		subtitle: `Your Robux at the end of each day, worked out back from the ${formatNumber(balance.robux)} you have now. ${BRUSH_HINT}`,
 		chart,
 		table: () =>
 			dataTable(
@@ -243,23 +320,41 @@ const balanceSection = (data: InsightsAnswer, width: number, tip: Tip): Section 
 	}
 }
 
+const OUT_LABEL = "Cashed out or sent"
+
 const FLOW_SERIES = [
 	{ label: "Spent", color: "first" },
 	{ label: "Received", color: "second" },
+	{ label: OUT_LABEL, color: "third" },
 ] as const
 
-const monthTip = (flow: MonthFlow): TipContent => ({
-	title: ui.formatPeriod(flow.month),
-	rows: [
-		{
-			color: "first",
-			label: `Spent, ${ui.purchasesText(flow.purchases)}`,
-			value: ui.robuxAmount(flow.spent),
-		},
-		{ color: "second", label: "Received", value: ui.robuxAmount(robuxIn(flow)) },
-		...(flow.out ? [{ color: null, label: "Cashed out or sent", value: ui.robuxAmount(flow.out) }] : []),
-	],
-})
+/** Each series' value, in FLOW_SERIES' order. */
+const flowValues = (flow: Flows) => [flow.spent, robuxIn(flow), flow.out]
+
+const flowRows = (flow: Flows): TipContent["rows"] => [
+	{
+		color: "first",
+		label: `Spent, ${ui.purchasesText(flow.purchases)}`,
+		value: ui.robuxAmount(flow.spent),
+	},
+	{ color: "second", label: "Received", value: ui.robuxAmount(robuxIn(flow)) },
+	{ color: "third", label: OUT_LABEL, value: ui.robuxAmount(flow.out) },
+]
+
+const flowTip = (title: string, flow: Flows): TipContent => ({ title, rows: flowRows(flow) })
+
+/** Several periods' flows together. */
+const sumFlows = (flows: readonly Flows[]): Flows => {
+	const sum: Flows = { spent: 0, purchases: 0, bought: 0, premium: 0, earned: 0, received: 0, out: 0 }
+
+	for (const flow of flows) {
+		for (const key of Object.keys(sum) as (keyof Flows)[]) {
+			sum[key] += flow[key]
+		}
+	}
+
+	return sum
+}
 
 const emptySection = (id: string, title: string, text: string): Section => ({
 	id,
@@ -287,44 +382,104 @@ const monthLabels = (months: readonly string[], width: number): string[] => {
 	})
 }
 
-const monthsSection = (data: InsightsAnswer, width: number, tip: Tip): Section => {
-	const months = data.months
-	const labels = monthLabels(
-		months.map((flow) => flow.month),
-		width,
-	)
+/** A label for each day there's room for: the first and each 1st by their month, the rest by number. */
+const dayLabels = (days: readonly DayFlow[], width: number): string[] => {
+	const every = [1, 2, 7].find((step) => days.length * DAY_ROOM <= width * step) ?? 14
 
-	if (!months.some((flow) => flow.spent || robuxIn(flow))) {
-		return emptySection("months", "Each month", "Nothing spent or received in this period")
+	return days.map((day, index) => {
+		const date = new Date(day.at)
+
+		if (index % every) {
+			return ""
+		}
+
+		return index === 0 || date.getDate() <= every
+			? date.toLocaleDateString(undefined, { month: "short", day: "numeric" })
+			: String(date.getDate())
+	})
+}
+
+interface FlowBars {
+	title: string
+	unit: string
+	labels: string[]
+	flows: Flows[]
+	/** Each bar's name in the tooltip and the table. */
+	name(index: number): string
+	/** Each bar's first day and the day after its last. */
+	span(index: number): readonly [number, number]
+}
+
+/** A bar a day for a short range, otherwise a bar a month. */
+const flowBars = (data: InsightsAnswer, width: number): FlowBars => {
+	const { daily, months } = data
+
+	if (daily) {
+		return {
+			title: "Day by day",
+			unit: "Day",
+			labels: dayLabels(daily, width),
+			flows: daily,
+			name: (index) => ui.formatDay(daily[index]!.at),
+			span: (index) => [daily[index]!.at, dayAt(daily[index]!.at, 1)],
+		}
+	}
+
+	return {
+		title: "Each month",
+		unit: "Month",
+		labels: monthLabels(
+			months.map((flow: MonthFlow) => flow.month),
+			width,
+		),
+		flows: months,
+		name: (index) => ui.formatPeriod(months[index]!.month),
+		span: (index) => {
+			const from = monthStart(months[index]!.month)
+			return [from, monthAt(from, 1)]
+		},
+	}
+}
+
+const monthsSection = (data: InsightsAnswer, width: number, tip: Tip): Section => {
+	const bars = flowBars(data, width)
+	const { flows } = bars
+
+	if (!flows.some((flow) => flow.spent || robuxIn(flow) || flow.out)) {
+		return emptySection("months", bars.title, "Nothing spent, received or sent in this period")
 	}
 
 	return {
 		id: "months",
-		title: "Each month",
-		subtitle: "Robux you spent, and Robux you bought, earned, got with Roblox Plus or were sent",
+		title: bars.title,
+		subtitle: `Robux you spent; Robux you bought, earned, got with Roblox Plus or were sent; and Robux you cashed out or sent. ${BRUSH_HINT}`,
 		legend: legend(FLOW_SERIES, "bar"),
 		chart: barChart({
 			width,
 			height: CHART_HEIGHT,
-			label: "Robux spent and received each month",
+			label: `Robux spent, received, and cashed out or sent, by ${bars.unit.toLowerCase()}`,
 			series: FLOW_SERIES,
-			groups: months.map((flow, index) => ({
-				label: labels[index]!,
-				values: [flow.spent, robuxIn(flow)],
-			})),
+			groups: flows.map((flow, index) => ({ label: bars.labels[index]!, values: flowValues(flow) })),
 			tip,
-			tipAt: (index) => monthTip(months[index]!),
+			tipAt: (index) => flowTip(bars.name(index), flows[index]!),
+			brush: brushOf(
+				data,
+				(from, to) => [bars.span(from)[0], bars.span(to)[1]],
+				(from, to) => flowRows(sumFlows(flows.slice(from, to + 1))),
+			),
 		}),
 		table: () =>
-			dataTable(
-				["Month", "Spent", "Received", "Cashed out or sent", "Purchases"],
-				months.map((flow) => [
-					ui.formatPeriod(flow.month),
-					ui.robuxAmount(flow.spent),
-					ui.robuxAmount(robuxIn(flow)),
-					ui.robuxAmount(flow.out),
-					formatNumber(flow.purchases),
-				]),
+			tallTable(
+				dataTable(
+					[bars.unit, "Spent", "Received", OUT_LABEL, "Purchases"],
+					flows.map((flow, index) => [
+						bars.name(index),
+						ui.robuxAmount(flow.spent),
+						ui.robuxAmount(robuxIn(flow)),
+						ui.robuxAmount(flow.out),
+						formatNumber(flow.purchases),
+					]),
+				),
 			),
 	}
 }
@@ -538,19 +693,16 @@ const dayOf = (from: number, index: number) => {
 	return new Date(date.getFullYear(), date.getMonth(), date.getDate() + index).getTime()
 }
 
-const dayRange = (from: number, to: number) =>
-	from === to
-		? ui.formatDay(from)
-		: new Intl.DateTimeFormat(undefined, { year: "numeric", month: "short", day: "numeric" }).formatRange(
-				from,
-				to,
-			)
-
-const daysText = (days: number) => (days === 1 ? "1 day" : `${formatNumber(days)} days`)
-
 const daysSection = (data: InsightsAnswer, width: number, tip: Tip): Section => {
-	const { year, from, length, robux, count, spending, resting } = data.days
-	const period = year === null ? "the last 12 months" : String(year)
+	const { year, from, length, whole, robux, count, spending, resting } = data.days
+	const period =
+		year !== null
+			? String(year)
+			: whole
+				? periodText(data.picked)
+				: data.picked.type === "custom"
+					? `the last 12 months of ${dayRange(data.range.from, dayAt(data.range.to, -1))}`
+					: "the last 12 months"
 	const title = "Each day"
 
 	if (!robux.some((value) => value > 0)) {
@@ -560,7 +712,7 @@ const daysSection = (data: InsightsAnswer, width: number, tip: Tip): Section => 
 	return {
 		id: "days",
 		title,
-		subtitle: `Robux spent each day in ${period}`,
+		subtitle: `Robux spent each day in ${period}. ${BRUSH_HINT}`,
 		legend: heatScale("Less", "More"),
 		chart: calendar({
 			width,
@@ -586,6 +738,21 @@ const daysSection = (data: InsightsAnswer, width: number, tip: Tip): Section => 
 					},
 				],
 			}),
+			brush: brushOf(
+				data,
+				(first, last) => [dayAt(from, first), dayAt(from, last + 1)],
+				(first, last) => {
+					const days = robux.slice(first, last + 1)
+					const bought = count.slice(first, last + 1).reduce((sum, value) => sum + value, 0)
+					return [
+						{
+							color: null,
+							label: ui.purchasesText(bought),
+							value: ui.robuxAmount(days.reduce((sum, value) => sum + value, 0)),
+						},
+					]
+				},
+			),
 		}),
 		table: () =>
 			tallTable(
@@ -700,10 +867,11 @@ const flowSection = (host: InsightsHost, data: InsightsAnswer, width: number, ti
 		value: source.robux,
 		color: "second",
 	}))
+	// Coloured as the bars each month are: what was spent, and what was cashed out or sent.
 	const right: SankeyNode[] = targets.map((target) => ({
 		label: target.label,
 		value: target.robux,
-		color: "first",
+		color: target.target === "moved" ? "third" : "first",
 		link: pageOf(host, target.label, target.link),
 	}))
 	const robuxIn = sources.reduce((sum, source) => sum + source.robux, 0)
@@ -726,13 +894,25 @@ const flowSection = (host: InsightsHost, data: InsightsAnswer, width: number, ti
 		const kind = "target" in node ? node.target : node.key
 		return kind === "premium"
 			? ui.monthsText(node.count)
-			: kind === "experience" || kind === "marketplace" || kind === "other"
+			: kind === "experience" || kind === "marketplace" || ("target" in node && kind === "other")
 				? ui.purchasesText(node.count)
 				: ""
 	}
 
-	const rowsOf = (nodes: readonly SankeyNode[]) =>
-		nodes.map((node) => [linkedName(node.label, node.link ?? null), ui.robuxAmount(node.value)])
+	/** What an Other holds, each by name. */
+	const partRows = (node: FlowNode | undefined): TipContent["rows"] =>
+		(node?.parts ?? []).map((part) => ({
+			color: null,
+			label: part.label,
+			value: ui.robuxAmount(part.robux),
+		}))
+
+	// An Other's parts are listed in the table too, each under it.
+	const rowsOf = (nodes: readonly SankeyNode[], flows: readonly FlowNode[]) =>
+		nodes.flatMap((node, index) => [
+			[linkedName(node.label, node.link ?? null), ui.robuxAmount(node.value)],
+			...(flows[index]?.parts ?? []).map((part) => [`· ${part.label}`, ui.robuxAmount(part.robux)]),
+		])
 
 	return {
 		id: "flow",
@@ -776,6 +956,7 @@ const flowSection = (host: InsightsHost, data: InsightsAnswer, width: number, ti
 							label: side === "sources" ? "of Robux in" : "of Robux out",
 							value: share(node.value, total),
 						},
+						...partRows(side === "sources" ? sources[index] : targets[index]),
 					],
 				}
 			},
@@ -783,8 +964,8 @@ const flowSection = (host: InsightsHost, data: InsightsAnswer, width: number, ti
 		table: () => {
 			const tables = html`<div class="btr-insights-lists"></div>`
 			tables.append(
-				dataTable(["Came from", "Robux"], rowsOf(left)),
-				dataTable(["Went to", "Robux"], rowsOf(right)),
+				dataTable(["Came from", "Robux"], rowsOf(left, sources)),
+				dataTable(["Went to", "Robux"], rowsOf(right, targets)),
 			)
 			return tables
 		},
@@ -797,27 +978,36 @@ let treePath: readonly string[] = []
 
 const treeSection = (host: InsightsHost, data: InsightsAnswer, width: number, tip: Tip): Section => {
 	const { tree } = data
-	const title = "What you spent on"
+	const title = "What your Robux went to"
+	// Purchases alone open straight on their creators, as they always have.
+	const onlyPurchases = tree.children?.length === 1 && tree.children[0]!.key === "purchases"
 
 	if (!tree.children?.length) {
-		return emptySection("tree", title, "Nothing bought in this period")
+		return emptySection("tree", title, "Nothing spent, cashed out or sent in this period")
 	}
 
-	/** Each item with its creator and experience, the biggest first. */
+	const bought = new Set<SpendNode>()
+	const markBought = (node: SpendNode) => {
+		bought.add(node)
+		node.children?.forEach(markBought)
+	}
+	tree.children.filter((node) => node.key === "purchases").forEach(markBought)
+	const names = onlyPurchases ? 3 : 4
+
+	/** Each item with its creator and experience, and each other kind with who got it, the biggest first. */
 	const itemRows = () => {
 		const rows: { robux: number; cells: (Node | string)[] }[] = []
-		const walk = (node: SpendNode, names: (Node | string)[]) => {
-			const path =
-				node.other || node === tree
-					? names
-					: [...names, linkedName(node.name, pageOf(host, node.name, node.link))]
+		const walk = (node: SpendNode, path: (Node | string)[]) => {
+			const skip = node.other || node === tree || (onlyPurchases && node.key === "purchases")
+			const named = skip ? path : [...path, linkedName(node.name, pageOf(host, node.name, node.link))]
 
 			if (node.children) {
-				node.children.forEach((child) => walk(child, path))
+				node.children.forEach((child) => walk(child, named))
 			} else {
+				const cells = [...named, ...Array.from({ length: names - named.length }, () => "")]
 				rows.push({
 					robux: node.robux,
-					cells: [...path, formatNumber(node.count), ui.robuxAmount(node.robux)],
+					cells: [...cells, formatNumber(node.count), ui.robuxAmount(node.robux)],
 				})
 			}
 		}
@@ -829,11 +1019,13 @@ const treeSection = (host: InsightsHost, data: InsightsAnswer, width: number, ti
 	return {
 		id: "tree",
 		title,
-		subtitle: "By creator, then experience, then item. Click a box to zoom in",
+		subtitle: onlyPurchases
+			? "Purchases by creator, then experience, then item. Click a box to zoom in"
+			: "Purchases by creator, then experience, then item, beside DevEx, trades and Robux sent. Click a box to zoom in",
 		chart: treemap({
 			width,
 			height: TREE_HEIGHT,
-			label: "Robux spent by creator, experience and item",
+			label: "Robux out by what they went to: purchases by creator, experience and item, then the rest",
 			root: tree,
 			path: treePath,
 			rootName: "Everything",
@@ -842,7 +1034,11 @@ const treeSection = (host: InsightsHost, data: InsightsAnswer, width: number, ti
 			tipAt: (node, parent) => ({
 				title: node.name,
 				rows: [
-					{ color: null, label: ui.purchasesText(node.count), value: ui.robuxAmount(node.robux) },
+					{
+						color: null,
+						label: bought.has(node) ? ui.purchasesText(node.count) : ui.timesText(node.count),
+						value: ui.robuxAmount(node.robux),
+					},
 					{
 						color: null,
 						label: parent === tree ? "of everything" : `of ${parent.name}`,
@@ -856,7 +1052,20 @@ const treeSection = (host: InsightsHost, data: InsightsAnswer, width: number, ti
 			},
 		}),
 		table: () =>
-			tallTable(dataTable(["Creator", "Experience", "Item", "Purchases", "Robux"], itemRows(), 3)),
+			tallTable(
+				dataTable(
+					[
+						...(onlyPurchases ? [] : ["Went to"]),
+						onlyPurchases ? "Creator" : "Creator or who got them",
+						"Experience",
+						"Item",
+						onlyPurchases ? "Purchases" : "Times",
+						"Robux",
+					],
+					itemRows(),
+					names,
+				),
+			),
 	}
 }
 
@@ -1039,74 +1248,271 @@ const render = (host: InsightsHost, data: InsightsAnswer, width: number, tables:
 		parts.push(flows)
 	}
 
-	if (data.sold.length) {
+	if (data.sold.length || data.payers.length) {
 		const revenue = html`<div class="btr-insights-lists"></div>`
-		revenue.append(
-			topList(
-				host,
-				"Top selling items",
-				data.sold,
-				"item",
-				(entry) => ui.salesText(entry.count),
-				"second",
-			),
-		)
+
+		if (data.sold.length) {
+			revenue.append(
+				topList(
+					host,
+					"Top selling items",
+					data.sold,
+					"item",
+					(entry) => ui.salesText(entry.count),
+					"second",
+				),
+			)
+		}
+
+		if (data.payers.length) {
+			revenue.append(
+				topList(
+					host,
+					"Communities that paid you",
+					data.payers,
+					"community",
+					(entry) => ui.payoutsText(entry.count),
+					"second",
+				),
+			)
+		}
+
 		parts.push(revenue)
 	}
 
 	return parts
 }
 
-const rangeControls = () =>
-	html`<div class="btr-insights-controls">
-		<div class="btr-insights-modes" role="group" aria-label="Time">
-			<button type="button" class="btr-insights-mode" data-range="last12">12 months</button>
-			<button type="button" class="btr-insights-mode" data-range="year">Years</button>
-			<button type="button" class="btr-insights-mode" data-range="all">All time</button>
-		</div>
-		<div class="btr-insights-years">
-			<button type="button" class="btr-insights-step" data-step="-1" aria-label="Previous year">
-				<span class="icon-left-16x16"></span>
+interface Choice {
+	label: string
+	range: InsightsRange
+	current: boolean
+}
+
+/** Roblox's own dropdown, built as the page's Date Range one is. */
+const dropdown = (id: string, label: string, signal: AbortSignal, onPick: (range: InsightsRange) => void) => {
+	const element = html`<div class="dropdown-btn btr-insights-dropdown">
+		<label class="font-caption-header text" for="${id}">${label}</label>
+		<div class="input-group-btn dropdown btn-group">
+			<button
+				id="${id}"
+				type="button"
+				aria-haspopup="true"
+				aria-expanded="false"
+				class="input-dropdown-btn dropdown-toggle btn btn-default"
+			>
+				<span class="rbx-selection-label"></span><span class="icon-down-16x16"></span>
 			</button>
-			<span class="btr-insights-year"></span>
-			<button type="button" class="btr-insights-step" data-step="1" aria-label="Next year">
-				<span class="icon-right-16x16"></span>
-			</button>
+			<ul role="menu" class="dropdown-menu" aria-labelledby="${id}"></ul>
 		</div>
 	</div>`
+	const group = element.querySelector<HTMLElement>(".dropdown")!
+	const button = element.querySelector<HTMLButtonElement>("button")!
+	const menu = element.querySelector<HTMLElement>("ul")!
+	let choices: Choice[] = []
+
+	const items = () => findAll<HTMLAnchorElement>(menu, "a")
+
+	const close = (focus = false) => {
+		group.classList.remove("open")
+		button.setAttribute("aria-expanded", "false")
+
+		if (focus) {
+			button.focus()
+		}
+	}
+
+	const open = () => {
+		group.classList.add("open")
+		button.setAttribute("aria-expanded", "true")
+		const current = choices.findIndex((choice) => choice.current)
+		const item = items()[Math.max(0, current)]
+		item?.focus()
+		item?.scrollIntoView({ block: "nearest" })
+	}
+
+	on(button, "click", () => (group.classList.contains("open") ? close() : open()))
+	on(button, "keydown", (ev: KeyboardEvent) => {
+		if (ev.key === "ArrowDown" || ev.key === "ArrowUp") {
+			ev.preventDefault()
+			open()
+		}
+	})
+	on(menu, "keydown", (ev: KeyboardEvent) => {
+		const all = items()
+		const at = all.indexOf(document.activeElement as HTMLAnchorElement)
+		const moves: Record<string, number> = {
+			ArrowDown: 1,
+			ArrowUp: -1,
+			Home: -all.length,
+			End: all.length,
+		}
+		const move = moves[ev.key]
+
+		if (move !== undefined) {
+			ev.preventDefault()
+			all[Math.min(all.length - 1, Math.max(0, at + move))]?.focus()
+		} else if (ev.key === "Escape") {
+			ev.preventDefault()
+			close(true)
+		} else if (ev.key === "Tab") {
+			close()
+		}
+	})
+	on(menu, "click", "a", (ev) => {
+		ev.preventDefault()
+		const choice = choices[items().indexOf(ev.currentTarget)]
+		close(true)
+
+		if (choice && !choice.current) {
+			onPick(choice.range)
+		}
+	})
+	on(
+		document,
+		"pointerdown",
+		(ev: PointerEvent) => {
+			if (!element.contains(ev.target as Node)) {
+				close()
+			}
+		},
+		{ signal },
+	)
+
+	return {
+		element,
+		set(text: string, next: Choice[]) {
+			choices = next
+			const shown = element.querySelector<HTMLElement>(".rbx-selection-label")!
+			shown.textContent = text
+			shown.title = text
+			menu.replaceChildren(
+				...next.map((choice) => {
+					const item = html`<li role="presentation">
+						<a role="menuitem" tabindex="-1" href="#">${choice.label}</a>
+					</li>`
+					item.classList.toggle("active", choice.current)
+					return item
+				}),
+			)
+		},
+		show(shown: boolean) {
+			element.hidden = !shown
+		},
+	}
+}
+
+type Period = Exclude<InsightsRange, { type: "custom" }>
+
+const PICKED = "Picked on a chart"
+
+/** The Period dropdown's choices: a month and a year stand for picking one in the next dropdown. */
+const periodChoices = (base: Period, month: string, year: number, custom: boolean): Choice[] => [
+	...LAST_MONTHS.map((months) => ({
+		label: `Last ${months} months`,
+		range: { type: "last", months } as const,
+		current: !custom && base.type === "last" && base.months === months,
+	})),
+	{ label: "One month", range: { type: "month", month }, current: !custom && base.type === "month" },
+	{ label: "One year", range: { type: "year", year }, current: !custom && base.type === "year" },
+	{ label: "All time", range: { type: "all" }, current: !custom && base.type === "all" },
+]
+
+/** Every month since the history starts, the newest first. */
+const monthsSince = (since: number | null, now: number): string[] => {
+	const months: string[] = []
+
+	for (let at = monthAt(now); at >= monthAt(since ?? now); at = monthAt(at, -1)) {
+		const date = new Date(at)
+		months.push(`${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`)
+	}
+
+	return months
+}
 
 export const showInsights = (host: InsightsHost): void => {
 	ui = host.ui
-	const remembered = btrLocalStorage.getItem<unknown>(RANGE_KEY)
+	const now = () => Date.now()
 	const thisYear = new Date().getFullYear()
-	let range: InsightsRange = isRange(remembered) ? remembered : { type: "last12" }
+	const remembered = readRange(btrLocalStorage.getItem<unknown>(RANGE_KEY))
+	let base: Period = remembered && remembered.type !== "custom" ? remembered : { type: "last", months: 12 }
+	let range: InsightsRange = base
+	// What One month and One year go back to, once picked.
+	let lastMonth = base.type === "month" ? base.month : monthsSince(null, now())[0]!
+	let lastYear = base.type === "year" ? base.year : thisYear
 	let data: InsightsAnswer | null = null
 	let drawn = ""
 	let asked = 0
 	let width = 0
 	const tables = new Set<string>()
 
-	const controls = rangeControls()
+	const pick = (next: InsightsRange) => {
+		range = next
+
+		if (next.type !== "custom") {
+			base = next
+			lastMonth = next.type === "month" ? next.month : lastMonth
+			lastYear = next.type === "year" ? next.year : lastYear
+			btrLocalStorage.setItem(RANGE_KEY, next)
+		}
+
+		treePath = []
+		void load()
+	}
+
+	const period = dropdown("btr-insights-period", "Period", host.signal, pick)
+	const detail = dropdown("btr-insights-detail", "Month", host.signal, pick)
+	const reset = html`<div class="btr-insights-reset">
+		<span class="font-caption-header text btr-insights-picked"></span>
+		<button type="button" class="btn-secondary-md">Reset</button>
+	</div>`
+	const slot = html`<div class="btr-insights-slot"></div>`
+	slot.append(detail.element, reset)
+	const controls = html`<div class="btr-insights-controls"></div>`
+	controls.append(period.element, slot)
+
 	const root = html`<div class="btr-insights"></div>`
 	root.append(ui.statusLine(ui.LOADING))
 	host.controls.replaceChildren(controls)
 	host.holder.replaceChildren(root)
 
 	const renderControls = () => {
-		for (const button of findAll<HTMLElement>(controls, "[data-range]")) {
-			button.setAttribute("aria-pressed", String(button.dataset["range"] === range.type))
-		}
+		const custom = range.type === "custom"
+		const choices = periodChoices(base, lastMonth, lastYear, custom)
+		period.set(custom ? PICKED : (choices.find((choice) => choice.current)?.label ?? ""), choices)
+		reset.hidden = !custom
+		reset.querySelector(".btr-insights-picked")!.textContent =
+			range.type === "custom" ? dayRange(range.from, dayAt(range.to, -1)) : ""
+		detail.show(!custom && (base.type === "month" || base.type === "year"))
 
-		const years = controls.querySelector<HTMLElement>(".btr-insights-years")!
-		const firstYear = data?.years[0] ?? thisYear
-		years.hidden = range.type !== "year"
+		const shown = base
 
-		if (range.type === "year") {
-			controls.querySelector(".btr-insights-year")!.textContent = String(range.year)
-			controls.querySelector<HTMLButtonElement>("[data-step='-1']")!.disabled = range.year <= firstYear
-			controls.querySelector<HTMLButtonElement>("[data-step='1']")!.disabled = range.year >= thisYear
+		if (shown.type === "month") {
+			detail.element.querySelector("label")!.textContent = "Month"
+			detail.set(
+				ui.formatPeriod(shown.month),
+				monthsSince(data?.since ?? null, now()).map((month) => ({
+					label: ui.formatPeriod(month),
+					range: { type: "month", month },
+					current: month === shown.month,
+				})),
+			)
+		} else if (shown.type === "year") {
+			detail.element.querySelector("label")!.textContent = "Year"
+			const years = data?.years.length ? data.years : [thisYear]
+			detail.set(
+				String(shown.year),
+				years.toReversed().map((year) => ({
+					label: String(year),
+					range: { type: "year", year },
+					current: year === shown.year,
+				})),
+			)
 		}
 	}
+
+	pickSpan = (from, to) => pick({ type: "custom", from, to })
+	on(reset.querySelector("button")!, "click", () => pick(base))
 
 	// clientWidth counts the padding, which the charts can't use.
 	const usableWidth = () => {
@@ -1117,7 +1523,7 @@ export const showInsights = (host: InsightsHost): void => {
 	const draw = () => {
 		width = usableWidth()
 
-		if (data && width) {
+		if (data && width > 0) {
 			root.replaceChildren(...render(host, data, width, tables))
 		}
 	}
@@ -1152,35 +1558,17 @@ export const showInsights = (host: InsightsHost): void => {
 		renderControls()
 		draw()
 
-		// A year remembered from another account's history, or before this one's.
+		// A month or year remembered from another account's history, or before this one's.
+		const months = monthsSince(answer.since, now())
 		const firstYear = answer.years[0]
 
 		if (range.type === "year" && firstYear !== undefined && !answer.years.includes(range.year)) {
 			pick({ type: "year", year: Math.max(firstYear, Math.min(range.year, thisYear)) })
+		} else if (range.type === "month" && answer.since !== null && !months.includes(range.month)) {
+			pick({ type: "month", month: range.month < months.at(-1)! ? months.at(-1)! : months[0]! })
 		}
 	}
 
-	const pick = (next: InsightsRange) => {
-		range = next
-		treePath = []
-		btrLocalStorage.setItem(RANGE_KEY, range)
-		void load()
-	}
-
-	on(controls, "click", "[data-range]", (ev) => {
-		const type = ev.currentTarget.dataset["range"]
-
-		if (type === range.type) {
-			return
-		}
-
-		pick(type === "year" ? { type, year: thisYear } : type === "all" ? { type } : { type: "last12" })
-	})
-	on(controls, "click", ".btr-insights-step", (ev) => {
-		if (range.type === "year") {
-			pick({ type: "year", year: range.year + Number(ev.currentTarget.dataset["step"]) })
-		}
-	})
 	on(root, "click", ".btr-insights-toggle", (ev) => {
 		const id = ev.currentTarget.dataset["section"] ?? ""
 

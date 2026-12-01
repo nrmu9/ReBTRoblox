@@ -13,6 +13,7 @@ import {
 } from "@/features/spending/data"
 import {
 	byItem,
+	byPayer,
 	bySource,
 	isEarnKind,
 	isReceived,
@@ -21,7 +22,21 @@ import {
 	type PendingEntry,
 	type SourceTotal,
 } from "@/features/spending/earnData"
-import { DAYS_IN_YEAR, HOURS, WEEKDAYS, dayIndex, type MonthFlow } from "@/features/spending/insightsDates"
+import {
+	DAYS_IN_YEAR,
+	HOURS,
+	WEEKDAYS,
+	dayAt,
+	dayIndex,
+	dayStart,
+	daysBetween,
+	monthAt,
+	monthStart,
+	type DayFlow,
+	type Flows,
+	type InsightsRange,
+	type MonthFlow,
+} from "@/features/spending/insightsDates"
 import { MOVED_LABELS, isMovedKind, isMovedOut } from "@/features/spending/moveData"
 
 export {
@@ -29,13 +44,15 @@ export {
 	HOURS,
 	WEEKDAYS,
 	dayIndex,
+	dayStart,
+	readRange,
 	robuxIn,
+	type DayFlow,
+	type InsightsRange,
 	type MonthFlow,
 } from "@/features/spending/insightsDates"
 
 // The Insights tab's numbers. No browser APIs here, so it can be unit tested on its own.
-
-export type InsightsRange = { type: "last12" } | { type: "all" } | { type: "year"; year: number }
 
 /** Which way a transaction moved Robux, and why. */
 export type Flow = "spent" | "bought" | "premium" | "earned" | "received" | "out"
@@ -69,43 +86,42 @@ export const isOutflow = (record: SpendRecord): boolean => {
 
 export const isPurchase = (record: SpendRecord): boolean => record.kind === "Purchase"
 
-/** Local midnight, which isn't always 24 hours after the last one. */
-export const dayStart = (at: number): number => {
-	const date = new Date(at)
-	return new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime()
-}
-
 export interface ResolvedRange {
 	from: number
 	to: number
-	/** Every local month in it, as "2025-03", up to this one. */
+	/** Every local month it touches, as "2025-03", up to this one. */
 	months: string[]
 }
 
 export const resolveRange = (range: InsightsRange, now: number, first: number | null): ResolvedRange => {
-	const today = new Date(now)
-	const year = today.getFullYear()
-	const month = today.getMonth()
-	const end = new Date(year, month + 1, 1).getTime()
+	const end = monthAt(now, 1)
 	let from: number
 	let to = end
 
-	if (range.type === "last12") {
-		from = new Date(year, month - 11, 1).getTime()
-	} else if (range.type === "year") {
-		from = new Date(range.year, 0, 1).getTime()
-		to = Math.min(new Date(range.year + 1, 0, 1).getTime(), end)
-	} else {
-		const start = new Date(first ?? now)
-		from = new Date(start.getFullYear(), start.getMonth(), 1).getTime()
+	switch (range.type) {
+		case "last":
+			from = monthAt(now, 1 - range.months)
+			break
+		case "month":
+			from = monthStart(range.month)
+			to = Math.min(monthAt(from, 1), end)
+			break
+		case "year":
+			from = new Date(range.year, 0, 1).getTime()
+			to = Math.min(new Date(range.year + 1, 0, 1).getTime(), end)
+			break
+		case "custom":
+			from = range.from
+			to = Math.max(from, Math.min(range.to, end))
+			break
+		case "all":
+			from = monthAt(first ?? now)
 	}
 
 	const months: string[] = []
-	const cursor = new Date(from)
 
-	while (cursor.getTime() < to) {
-		months.push(monthKey(cursor.getTime()))
-		cursor.setMonth(cursor.getMonth() + 1)
+	for (let at = monthAt(from); at < to; at = monthAt(at, 1)) {
+		months.push(monthKey(at))
 	}
 
 	return { from, to, months }
@@ -113,23 +129,50 @@ export const resolveRange = (range: InsightsRange, now: number, first: number | 
 
 /** Each month given, in order, with nothing in it as zero. */
 export const monthlyFlow = (records: readonly SpendRecord[], months: readonly string[]): MonthFlow[] => {
-	const flows = new Map(
-		months.map((month) => [
-			month,
-			{ month, spent: 0, purchases: 0, bought: 0, premium: 0, earned: 0, received: 0, out: 0 },
-		]),
-	)
+	const flows = new Map(months.map((month) => [month, { month, ...noFlows() }]))
 
 	for (const record of records) {
-		const flow = flows.get(monthKey(record.at))
-
-		if (flow) {
-			flow[flowOf(record)] += record.robux
-			flow.purchases += isPurchase(record) ? 1 : 0
-		}
+		addFlow(flows.get(monthKey(record.at)), record)
 	}
 
 	return [...flows.values()]
+}
+
+const noFlows = (): Flows => ({
+	spent: 0,
+	purchases: 0,
+	bought: 0,
+	premium: 0,
+	earned: 0,
+	received: 0,
+	out: 0,
+})
+
+const addFlow = (flow: Flows | undefined, record: SpendRecord) => {
+	if (flow) {
+		flow[flowOf(record)] += record.robux
+		flow.purchases += isPurchase(record) ? 1 : 0
+	}
+}
+
+/** Ranges up to this many days are charted a day at a time, as a month or two is too few bars. */
+export const DAILY_DAYS = 62
+
+/** Each local day from from to to, for a range short enough to chart by day; null for a longer one. */
+export const dailyFlow = (records: readonly SpendRecord[], from: number, to: number): DayFlow[] | null => {
+	const length = daysBetween(dayStart(from), dayStart(to - 1)) + 1
+
+	if (length > DAILY_DAYS) {
+		return null
+	}
+
+	const days = Array.from({ length }, (_, index) => ({ at: dayAt(from, index), ...noFlows() }))
+
+	for (const record of records) {
+		addFlow(days[daysBetween(dayStart(from), dayStart(record.at))], record)
+	}
+
+	return days
 }
 
 export interface BalancePoint {
@@ -407,21 +450,13 @@ export const topListsOf = (purchases: readonly SpendRecord[], limit = TOP_COUNT)
 	}
 }
 
-/** Robux in, by the way they came. */
-export type InFlow = Extract<Flow, "bought" | "premium" | "earned" | "received">
-
-const IN_FLOW_LABELS: Record<InFlow, string> = {
-	bought: "Robux bought",
-	premium: "Roblox Plus",
-	earned: "Earned",
-	received: "Sent to you",
-}
-
 export type FlowTarget = "experience" | "marketplace" | "trades" | "moved" | "other"
 
 export interface FlowNode extends Total {
 	key: string
 	label: string
+	/** What an Other holds, so nothing in it goes unnamed. */
+	parts?: FlowNode[]
 }
 
 /** Enough to find the page of a creator, experience or item, as the top lists link them. */
@@ -439,15 +474,21 @@ export interface FlowOut extends FlowNode {
 }
 
 export interface RobuxFlow {
-	sources: (FlowNode & { key: InFlow })[]
-	/** The biggest, then the rest together as Other. */
+	/** Each way Robux came in, as the sources list has them; past a limit, the smallest under Other. */
+	sources: FlowNode[]
+	/**
+	 * Each experience, the Marketplace, trades and each way Robux left without buying anything.
+	 * Only experiences are ever put together, so DevEx and the like always show on their own.
+	 */
 	targets: FlowOut[]
 	/** Robux in less Robux out over the period. */
 	net: number
 }
 
-const FLOW_TARGETS = 6
+const FLOW_SOURCES = 7
+const FLOW_EXPERIENCES = 5
 export const MARKETPLACE = "Marketplace"
+export const OTHER_EXPERIENCES = "Other experiences"
 
 const sumInto = <T extends Total>(map: Map<string, T>, key: string, make: () => T, robux: number) => {
 	const entry = map.get(key) ?? make()
@@ -467,24 +508,29 @@ const sumTotals = (totals: readonly Total[]): Total => ({
 	count: totals.reduce((sum, total) => sum + total.count, 0),
 })
 
-/** Robux in by how they came, and out by where they went: each experience, the Marketplace, trades and so on. */
-export const robuxFlowOf = (records: readonly SpendRecord[], limit = FLOW_TARGETS): RobuxFlow => {
-	const sources = new Map<string, FlowNode & { key: InFlow }>()
+const byRobux = (a: Total, b: Total) => b.robux - a.robux
+
+/** The biggest, then the rest as one that names them, unless that would hold just one. */
+const foldRest = <T extends FlowNode>(nodes: readonly T[], limit: number, fold: (rest: T[]) => T): T[] => {
+	const sorted = nodes.toSorted(byRobux)
+	return sorted.length > limit + 1 ? [...sorted.slice(0, limit), fold(sorted.slice(limit))] : sorted
+}
+
+/** Robux in by how they came, and out by where they went: each experience, the Marketplace, DevEx and so on. */
+export const robuxFlowOf = (
+	records: readonly SpendRecord[],
+	limits = { sources: FLOW_SOURCES, experiences: FLOW_EXPERIENCES },
+): RobuxFlow => {
 	const targets = new Map<string, FlowOut>()
 	const experiences = new Map(byExperience(records.filter(isPurchase)).map((entry) => [entry.key, entry]))
+	const incoming: SpendRecord[] = []
 	let net = 0
 
 	for (const record of records) {
-		const flow = flowOf(record)
 		net += netOf(record)
 
-		if (flow !== "spent" && flow !== "out") {
-			sumInto(
-				sources,
-				flow,
-				() => ({ key: flow, label: IN_FLOW_LABELS[flow], robux: 0, count: 0 }),
-				record.robux,
-			)
+		if (!isOutflow(record)) {
+			incoming.push(record)
 			continue
 		}
 
@@ -512,17 +558,27 @@ export const robuxFlowOf = (records: readonly SpendRecord[], limit = FLOW_TARGET
 		)
 	}
 
-	const sorted = [...targets.values()].toSorted((a, b) => b.robux - a.robux)
-	const rest = sorted.length > limit + 1 ? sorted.slice(limit) : []
+	const all = [...targets.values()]
+	const games = foldRest(
+		all.filter((node) => node.target === "experience"),
+		limits.experiences,
+		(rest): FlowOut => ({
+			target: "other",
+			key: "other",
+			label: OTHER_EXPERIENCES,
+			...sumTotals(rest),
+			parts: rest,
+		}),
+	)
 
 	return {
-		sources: [...sources.values()].toSorted((a, b) => b.robux - a.robux),
-		targets: rest.length
-			? [
-					...sorted.slice(0, limit),
-					{ target: "other", key: "other", label: "Other", ...sumTotals(rest) },
-				]
-			: sorted,
+		sources: foldRest<FlowNode>(sourcesOf(incoming), limits.sources, (rest) => ({
+			key: "other",
+			label: "Other",
+			...sumTotals(rest),
+			parts: rest,
+		})),
+		targets: [...games, ...all.filter((node) => node.target !== "experience")].toSorted(byRobux),
 		net,
 	}
 }
@@ -564,12 +620,14 @@ export interface Streak {
 }
 
 export interface DayGrid {
-	/** The year picked, or null for the last 12 months. */
+	/** The year picked, or null for any other range. */
 	year: number | null
 	/** Local midnight of the first day. */
 	from: number
 	/** Days the grid covers, including any yet to come. */
 	length: number
+	/** The grid is the whole range; a longer one shows only its last 12 months. */
+	whole: boolean
 	/** Robux and purchases each day up to today, from the first. */
 	robux: number[]
 	count: number[]
@@ -578,24 +636,27 @@ export interface DayGrid {
 	resting: Streak | null
 }
 
-/** A picked year as itself; otherwise the last 12 months, as the whole history won't fit one grid. */
-const calendarRange = (range: InsightsRange, now: number): { from: number; to: number } => {
+// About as many weeks as fit across the page.
+const CALENDAR_DAYS = 371
+
+/** A picked year as itself, a range that fits as itself, and a longer one as its last 12 months. */
+const calendarRange = (range: InsightsRange, now: number, since: number | null) => {
 	if (range.type === "year") {
-		return { from: new Date(range.year, 0, 1).getTime(), to: new Date(range.year + 1, 0, 1).getTime() }
+		return {
+			from: new Date(range.year, 0, 1).getTime(),
+			to: new Date(range.year + 1, 0, 1).getTime(),
+			whole: true,
+		}
 	}
 
-	const { from, to } = resolveRange({ type: "last12" }, now, null)
-	return { from, to }
-}
+	const { from, to } = resolveRange(range, now, since ?? monthAt(now, -11))
 
-/** Local midnight a number of days on. */
-const dayAt = (from: number, days: number): number => {
-	const date = new Date(from)
-	return new Date(date.getFullYear(), date.getMonth(), date.getDate() + days).getTime()
-}
+	if (daysBetween(dayStart(from), dayStart(to)) <= CALENDAR_DAYS) {
+		return { from: dayStart(from), to, whole: true }
+	}
 
-/** Days between two local midnights, whatever the clocks did in between. */
-const daysBetween = (from: number, to: number) => Math.round((to - from) / 864e5)
+	return { from: monthAt(dayAt(to, -1), -11), to, whole: false }
+}
 
 const longestRun = (days: readonly number[], from: number, start: number, spent: boolean): Streak | null => {
 	let best: { at: number; days: number } | null = null
@@ -625,8 +686,8 @@ export const dayGridOf = (
 	now: number,
 	since: number | null,
 ): DayGrid => {
-	const { from, to } = calendarRange(range, now)
-	const length = daysBetween(from, to)
+	const { from, to, whole } = calendarRange(range, now, since)
+	const length = daysBetween(from, dayStart(to - 1)) + 1
 	const shown = Math.max(0, Math.min(length, daysBetween(from, dayStart(now)) + 1))
 	const robux = Array.from({ length: shown }, () => 0)
 	const count = [...robux]
@@ -646,6 +707,7 @@ export const dayGridOf = (
 		year: range.type === "year" ? range.year : null,
 		from,
 		length,
+		whole,
 		robux,
 		count,
 		spending: longestRun(robux, from, start, true),
@@ -746,12 +808,79 @@ export const spendTreeOf = (purchases: readonly SpendRecord[]): SpendNode => {
 	return settle(root)
 }
 
+const NOT_NAMED = "Not named"
+
+/** Robux sent somewhere other than a purchase, by who got them where the history says. */
+const sentNode = (key: string, name: string, records: readonly SpendRecord[]): SpendNode => {
+	const named = byCreator(records)
+	const total = totalOf(records)
+	const unnamed = total.count - sumTotals(named).count
+
+	if (!named.length) {
+		return { key, name, ...total }
+	}
+
+	const children: SpendNode[] = named.map((entry) => ({
+		key: entry.key,
+		name: entry.name,
+		robux: entry.robux,
+		count: entry.count,
+		link: { list: "creator", id: entry.id, ...(entry.type && { type: entry.type }) },
+	}))
+
+	if (unnamed) {
+		children.push({
+			key: "none",
+			name: NOT_NAMED,
+			robux: total.robux - sumTotals(named).robux,
+			count: unnamed,
+		})
+	}
+
+	return { key, name, ...total, children: foldTail(children) }
+}
+
+/** Everything that left: purchases as spendTreeOf has them, then trades, DevEx, Robux sent and the like. */
+export const outTreeOf = (outgoing: readonly SpendRecord[]): SpendNode => {
+	const purchases = outgoing.filter(isPurchase)
+	const kinds = new Map<string, { name: string; records: SpendRecord[] }>()
+
+	for (const record of outgoing) {
+		const [key, name] =
+			record.kind === "TradeRobux"
+				? ["trades", "Trades"]
+				: isMovedKind(record.kind)
+					? [record.kind, MOVED_LABELS[record.kind]]
+					: [null, ""]
+
+		if (key) {
+			const kind = kinds.get(key) ?? { name, records: [] }
+			kind.records.push(record)
+			kinds.set(key, kind)
+		}
+	}
+
+	const children = [...kinds].map(([key, { name, records }]) => sentNode(key, name, records))
+
+	if (purchases.length) {
+		children.push({ ...spendTreeOf(purchases), key: "purchases", name: "Purchases" })
+	}
+
+	return { key: "", name: "", ...totalOf(outgoing), children: foldTail(children) }
+}
+
 export interface Insights {
 	range: ResolvedRange
 	/** From the first transaction's year to now, oldest first, for picking one; empty with none. */
 	years: number[]
+	/** When the history starts, or null with none. */
+	since: number | null
 	months: MonthFlow[]
+	/** Each day, for a range short enough to chart that way. */
+	daily: DayFlow[] | null
 	received: Total
+	/** Cashed out, sent to others or taken back by Roblox. */
+	out: Total
 	highlights: Highlights
 	/** The first purchase in the range. */
 	first: Moment | null
@@ -764,6 +893,8 @@ export interface Insights {
 	/** Your best selling items. */
 	sold: GroupTotal[]
 	sales: number
+	/** The communities that paid you out, the most first. */
+	payers: GroupTotal[]
 	flow: RobuxFlow
 	eras: EraLane[]
 	days: DayGrid
@@ -781,8 +912,11 @@ export const insightsOf = (records: readonly SpendRecord[], range: InsightsRange
 	const outgoing = shown.filter(isOutflow)
 	const sales = shown.filter(isSale)
 	const thisYear = new Date(now).getFullYear()
-	const firstYear = records[0] ? new Date(records[0].at).getFullYear() : null
+	const since = records[0]?.at ?? null
+	const firstYear = since === null ? null : new Date(since).getFullYear()
 	const first = shownPurchases[0]
+	// The year the range ends in, compared with the one before.
+	const lastYear = new Date(Math.min(now, resolved.to - 1)).getFullYear()
 
 	return {
 		range: resolved,
@@ -790,21 +924,25 @@ export const insightsOf = (records: readonly SpendRecord[], range: InsightsRange
 			firstYear === null
 				? []
 				: Array.from({ length: thisYear - firstYear + 1 }, (_, index) => firstYear + index),
+		since,
 		months,
+		daily: dailyFlow(shown, resolved.from, resolved.to),
 		received: totalOf(incoming),
+		out: totalOf(shown.filter((record) => flowOf(record) === "out")),
 		highlights: highlightsOf(shownPurchases, months),
 		first: first ? momentOf(first) : null,
-		compare: compareYears(purchases, range.type === "year" ? range.year : thisYear, now),
+		compare: compareYears(purchases, range.type === "year" ? range.year : lastYear, now),
 		top: topListsOf(shownPurchases),
 		week: weekHours(shownPurchases),
 		sources: sourcesOf(incoming),
 		destinations: destinationsOf(outgoing),
 		sold: byItem(sales).slice(0, TOP_COUNT),
 		sales: sales.length,
+		payers: byPayer(shown).slice(0, TOP_COUNT),
 		flow: robuxFlowOf(shown),
 		eras: erasOf(shownPurchases, resolved.months),
-		days: dayGridOf(purchases, range, now, records[0]?.at ?? null),
-		tree: spendTreeOf(shownPurchases),
+		days: dayGridOf(purchases, range, now, since),
+		tree: outTreeOf(outgoing),
 	}
 }
 

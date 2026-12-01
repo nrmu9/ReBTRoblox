@@ -147,6 +147,10 @@ const restored = (userId: number): Promise<void> => {
 
 /** Saves the copy; the caller decides how often, as it rereads and packs the whole history. */
 export const saveBackup = async (userId: number): Promise<void> => {
+	if (devRecords()) {
+		return
+	}
+
 	await restored(userId)
 	const db = await openDb()
 	const store = db.transaction("scans").objectStore("scans")
@@ -243,8 +247,21 @@ export const putRecords = async (records: readonly SpendRecord[]): Promise<numbe
 	return known.filter((key) => key !== undefined).length
 }
 
+// Dev builds only: a made up history set from the service worker's console, for screenshots.
+export const devRecords = (): SpendRecord[] | null =>
+	__DEV__
+		? ((globalThis as { __btrFakeSpending?: { records: SpendRecord[] } }).__btrFakeSpending?.records ??
+			null)
+		: null
+
 /** Oldest first. */
 export const getRecords = (userId: number): Promise<SpendRecord[]> => {
+	const fake = devRecords()
+
+	if (fake) {
+		return Promise.resolve(fake)
+	}
+
 	if (cached?.userId !== userId) {
 		const records = Promise.all([openDb(), restored(userId)]).then(([db]) =>
 			done<SpendRecord[]>(

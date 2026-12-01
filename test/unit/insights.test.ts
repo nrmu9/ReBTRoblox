@@ -14,6 +14,7 @@ import {
 	flowOf,
 	highlightsOf,
 	insightsOf,
+	isOutflow,
 	MARKETPLACE,
 	monthlyFlow,
 	netOf,
@@ -23,12 +24,20 @@ import {
 	sourcesOf,
 	spendTreeOf,
 	topListsOf,
+	OTHER_EXPERIENCES,
+	outTreeOf,
+	readRange,
+	dailyFlow,
+	DAILY_DAYS,
 	TREE_LIMIT,
 	weekHours,
 	type InsightsRange,
 } from "@/features/spending/history"
+import { SPEND_KINDS } from "@/features/spending/data"
+import { EARN_KINDS } from "@/features/spending/earnData"
 import { heatStep, niceTicks, squarify, valueScale } from "@/features/spending/insightsCharts"
 import { changeText } from "@/features/spending/insightsDates"
+import { MOVED_LABELS } from "@/features/spending/moveData"
 
 const withTimeZone = (zone: string, fn: () => void) => {
 	const before = process.env["TZ"]
@@ -232,7 +241,7 @@ test("Each month splits what came in by where it came from", () => {
 test("Ranges cover whole local months up to this one", () => {
 	withTimeZone("Australia/Sydney", () => {
 		const now = local(2026, 11, 30, 10)
-		const last12 = resolveRange({ type: "last12" }, now, null)
+		const last12 = resolveRange({ type: "last", months: 12 }, now, null)
 		assert.equal(last12.from, local(2025, 12, 1, 0))
 		assert.equal(last12.to, local(2026, 12, 1, 0))
 		assert.equal(last12.months.length, 12)
@@ -430,7 +439,7 @@ test("Insights keep to the range picked", () => {
 })
 
 test("An empty history has no years to pick, so the tab can say it's empty", () => {
-	assert.deepEqual(insightsOf([], { type: "last12" }, Date.now()).years, [])
+	assert.deepEqual(insightsOf([], { type: "last", months: 12 }, Date.now()).years, [])
 })
 
 test("Chart scales are round, and the heat steps start at one", () => {
@@ -465,12 +474,13 @@ test("A year far ahead of the last reads as times as much, not a huge percent", 
 	assert.equal(changeText(100, 0), "")
 })
 
-test("Robux flow in by how they came and out by where they went, the tail as Other", () => {
+test("Robux flow in by each source and out by where they went, only experiences put together", () => {
 	const game = (universeId: number, gameName: string) => ({ universeId, gameName })
 	const records = [
 		record("CurrencyPurchase", 0, 1000),
 		record("PremiumStipend", 0, 450),
 		record("Sale", 0, 70, { itemType: "GamePass" }),
+		record("GroupPayout", 0, 300, { creatorId: 3, creatorType: "Group", creatorName: "Team" }),
 		record("CurrencyTransfer", 0, 100),
 		record("Returned", 0, 5),
 		...Array.from({ length: 7 }, (_, index) =>
@@ -479,35 +489,48 @@ test("Robux flow in by how they came and out by where they went, the tail as Oth
 		record("Purchase", 1, 50, { itemName: "Hat" }),
 		record("TradeRobux", 1, 30),
 		record("DevEx", 1, 20),
+		record("CurrencyTransferSent", 1, 10),
 	]
-	const flow = robuxFlowOf(records, 3)
+	const flow = robuxFlowOf(records, { sources: 4, experiences: 3 })
 
+	// The same sources as the list beside it, the smallest named under Other.
 	assert.deepEqual(
 		flow.sources.map((source) => [source.key, source.robux]),
 		[
 			["bought", 1000],
 			["premium", 450],
-			["received", 105],
-			["earned", 70],
+			["GroupPayout", 300],
+			["CurrencyTransfer", 100],
+			["other", 75],
 		],
 	)
 	assert.deepEqual(
+		flow.sources.at(-1)!.parts!.map((part) => part.label),
+		["Game Pass sales", MOVED_LABELS.Returned],
+	)
+
+	// DevEx and the like are never put under Other, however small.
+	assert.deepEqual(
 		flow.targets.map((target) => [target.target, target.label, target.robux]),
 		[
+			["other", OTHER_EXPERIENCES, 100 + 101 + 102 + 103],
 			["experience", "Game 6", 106],
 			["experience", "Game 5", 105],
 			["experience", "Game 4", 104],
-			["other", "Other", 100 + 101 + 102 + 103 + 50 + 30 + 20],
+			["marketplace", MARKETPLACE, 50],
+			["trades", "Trades", 30],
+			["moved", "DevEx", 20],
+			["moved", MOVED_LABELS.CurrencyTransferSent, 10],
 		],
 	)
-	assert.equal(flow.targets.at(-1)!.count, 7)
-	assert.deepEqual(flow.targets[0]!.link, { list: "experience", id: 7 })
-	assert.equal(flow.targets.at(-1)!.link, undefined)
-	assert.equal(flow.net, 1625 - 721 - 100)
+	assert.equal(flow.targets[0]!.count, 4)
+	assert.equal(flow.targets[0]!.parts!.length, 4)
+	assert.deepEqual(flow.targets[1]!.link, { list: "experience", id: 7 })
+	assert.equal(flow.net, 1925 - 721 - 110)
 
 	// One past the limit isn't worth an Other of its own.
-	assert.equal(robuxFlowOf(records.slice(0, 9), 3).targets.length, 4)
-	assert.deepEqual(robuxFlowOf([], 3), { sources: [], targets: [], net: 0 })
+	assert.equal(robuxFlowOf(records.slice(0, 10), { sources: 4, experiences: 3 }).targets.length, 4)
+	assert.deepEqual(robuxFlowOf([]), { sources: [], targets: [], net: 0 })
 })
 
 test("Experience lanes keep to the top ones, a column per month of the range", () => {
@@ -560,7 +583,7 @@ test("The day grid is the picked year, or the last 12 months, up to today", () =
 		assert.equal(thisYear.length, 365)
 		assert.equal(thisYear.robux.length, 334)
 
-		for (const range of [{ type: "last12" }, { type: "all" }] as const) {
+		for (const range of [{ type: "last", months: 12 }, { type: "all" }] as const) {
 			const grid = dayGridOf([], range, now, null)
 			assert.equal(grid.year, null)
 			assert.equal(grid.from, local(2025, 12, 1, 0))
@@ -684,4 +707,257 @@ test("The root heat scale spreads small amounts out", () => {
 	assert.equal(heatStep(450, 2700, "root"), 3)
 	assert.equal(heatStep(2700, 2700, "root"), 5)
 	assert.equal(heatStep(0, 2700, "root"), 0)
+})
+
+const MOVED_KINDS = Object.keys(MOVED_LABELS) as (keyof typeof MOVED_LABELS)[]
+
+test("Every kind of transaction lands in the breakdowns, none left out or lost", () => {
+	withTimeZone("UTC", () => {
+		const at = local(2026, 5, 10)
+		const records = [...SPEND_KINDS, ...EARN_KINDS, ...MOVED_KINDS].map((kind, index) =>
+			record(kind, at, 10 + index, kind === "Sale" ? { itemType: "GamePass" } : {}),
+		)
+		const incoming = records.filter((entry) => !isOutflow(entry))
+		const outgoing = records.filter(isOutflow)
+		const total = (list: readonly { robux: number }[]) =>
+			list.reduce((sum, entry) => sum + entry.robux, 0)
+
+		// Robux in, by where they came from; out, by where they went.
+		assert.equal(total(sourcesOf(incoming)), total(incoming))
+		assert.equal(total(destinationsOf(outgoing)), total(outgoing))
+		const flow = robuxFlowOf(records)
+		assert.equal(total(flow.sources), total(incoming))
+		assert.equal(total(flow.targets), total(outgoing))
+		assert.equal(outTreeOf(outgoing).robux, total(outgoing))
+		assert.equal(total(outTreeOf(outgoing).children!), total(outgoing))
+
+		const [month] = monthlyFlow(records, ["2026-05"])
+		assert.equal(month!.spent + robuxIn(month!) + month!.out, total(records))
+
+		// Each kind under its own name.
+		assert.deepEqual(
+			destinationsOf(outgoing)
+				.map((entry) => entry.label)
+				.toSorted(),
+			[
+				"Ads",
+				"DevEx",
+				"Purchases",
+				"Roblox Select",
+				"Sent to communities",
+				"Sent to people",
+				"Taken back by Roblox",
+				"Trades",
+			],
+		)
+		assert.deepEqual(
+			sourcesOf(incoming)
+				.map((entry) => entry.label)
+				.toSorted(),
+			[
+				"Commissions",
+				"Community Creator Rewards",
+				"Community payouts",
+				"Community subscription payouts",
+				"Creator Rewards",
+				"Creator Rewards audience expansion",
+				"Creator Rewards daily engagement",
+				"Earnings from trades",
+				"Game Pass sales",
+				"Given back by Roblox",
+				"Immersive ads payouts",
+				"Immersive ads payouts from communities",
+				"Licensing payments",
+				"Private server engagement payouts",
+				"Publishing advance rebates",
+				"Referral payouts",
+				"Roblox Plus",
+				"Roblox Select",
+				"Robux bought",
+				"Robux transfers received",
+				"Subscription payouts",
+			],
+		)
+	})
+})
+
+test("A stored range reads back, the old last 12 months too, and nonsense doesn't", () => {
+	assert.deepEqual(readRange({ type: "last12" }), { type: "last", months: 12 })
+	assert.deepEqual(readRange({ type: "last", months: 3 }), { type: "last", months: 3 })
+	assert.deepEqual(readRange({ type: "month", month: "2026-02" }), { type: "month", month: "2026-02" })
+	assert.deepEqual(readRange({ type: "year", year: 2024 }), { type: "year", year: 2024 })
+	assert.deepEqual(readRange({ type: "custom", from: 1, to: 2 }), { type: "custom", from: 1, to: 2 })
+	assert.equal(readRange({ type: "last", months: 5 }), null)
+	assert.equal(readRange({ type: "month", month: "2026-13" }), null)
+	assert.equal(readRange({ type: "custom", from: 2, to: 2 }), null)
+	assert.equal(readRange("all"), null)
+	assert.equal(readRange(null), null)
+})
+
+test("The last few months, one month and a picked stretch resolve to local days", () => {
+	withTimeZone("America/New_York", () => {
+		const now = local(2026, 11, 30, 10)
+		const last3 = resolveRange({ type: "last", months: 3 }, now, null)
+		assert.deepEqual([last3.from, last3.to], [local(2026, 9, 1, 0), local(2026, 12, 1, 0)])
+		assert.deepEqual(last3.months, ["2026-09", "2026-10", "2026-11"])
+
+		const march = resolveRange({ type: "month", month: "2026-03" }, now, null)
+		assert.deepEqual(
+			[march.from, march.to, march.months],
+			[local(2026, 3, 1, 0), local(2026, 4, 1, 0), ["2026-03"]],
+		)
+
+		// A picked stretch keeps its own days, and every month it touches is charted.
+		const picked = resolveRange(
+			{ type: "custom", from: local(2026, 2, 20, 0), to: local(2026, 4, 3, 0) },
+			now,
+			null,
+		)
+		assert.deepEqual([picked.from, picked.to], [local(2026, 2, 20, 0), local(2026, 4, 3, 0)])
+		assert.deepEqual(picked.months, ["2026-02", "2026-03", "2026-04"])
+
+		// Never past this month.
+		const ahead = resolveRange(
+			{ type: "custom", from: local(2026, 11, 1, 0), to: local(2027, 3, 1, 0) },
+			now,
+			null,
+		)
+		assert.equal(ahead.to, local(2026, 12, 1, 0))
+	})
+})
+
+test("Short ranges are charted a day at a time, across the clocks changing", () => {
+	withTimeZone("Europe/London", () => {
+		const from = local(2026, 3, 20, 0)
+		const to = local(2026, 4, 5, 0)
+		const days = dailyFlow(
+			[
+				record("Purchase", local(2026, 3, 29, 23, 30), 40),
+				record("DevEx", local(2026, 3, 30, 1), 500),
+				record("GroupPayout", local(2026, 4, 4, 9), 70),
+				record("Purchase", local(2026, 4, 5, 9), 999),
+			],
+			from,
+			to,
+		)!
+
+		assert.equal(days.length, 16)
+		assert.equal(days[9]!.at, local(2026, 3, 29, 0))
+		assert.deepEqual([days[9]!.spent, days[9]!.purchases], [40, 1])
+		assert.equal(days[10]!.out, 500)
+		assert.equal(days[15]!.earned, 70)
+		assert.equal(
+			days.reduce((sum, day) => sum + day.spent, 0),
+			40,
+		)
+
+		assert.equal(
+			dailyFlow([], local(2026, 1, 1, 0), local(2026, 1, 1 + DAILY_DAYS, 0))?.length,
+			DAILY_DAYS,
+		)
+		assert.equal(dailyFlow([], local(2026, 1, 1, 0), local(2026, 1, 2 + DAILY_DAYS, 0)), null)
+	})
+})
+
+test("The day grid shows a month or a picked stretch whole, and a long one's last 12 months", () => {
+	withTimeZone("UTC", () => {
+		const now = local(2026, 11, 30, 15)
+		const month = dayGridOf([], { type: "month", month: "2026-02" }, now, null)
+		assert.deepEqual([month.from, month.length, month.whole], [local(2026, 2, 1, 0), 28, true])
+
+		const picked = dayGridOf(
+			[],
+			{ type: "custom", from: local(2026, 6, 3, 0), to: local(2026, 6, 13, 0) },
+			now,
+			null,
+		)
+		assert.deepEqual([picked.from, picked.length, picked.robux.length], [local(2026, 6, 3, 0), 10, 10])
+
+		const long = dayGridOf(
+			[],
+			{ type: "custom", from: local(2021, 6, 3, 0), to: local(2024, 6, 13, 0) },
+			now,
+			null,
+		)
+		assert.equal(long.whole, false)
+		assert.equal(long.from, local(2023, 7, 1, 0))
+		assert.equal(long.length, daysBetweenUtc(local(2023, 7, 1, 0), local(2024, 6, 13, 0)))
+
+		// All time over a short history is the whole of it.
+		const all = dayGridOf([], { type: "all" }, now, local(2026, 9, 14))
+		assert.deepEqual([all.from, all.whole], [local(2026, 9, 1, 0), true])
+	})
+})
+
+const daysBetweenUtc = (from: number, to: number) => Math.round((to - from) / 864e5)
+
+test("Everything that went out, as a tree: purchases as before, the rest by who got them", () => {
+	const hat = { creatorId: 1, creatorType: "User" as const, creatorName: "Maker", itemName: "Hat" }
+	const tree = outTreeOf([
+		record("Purchase", 1, 100, hat),
+		record("DevEx", 2, 5000),
+		record("DevEx", 3, 3000),
+		record("CurrencyTransferSent", 4, 200, { creatorId: 7, creatorType: "User", creatorName: "Pal" }),
+		record("CurrencyTransferSent", 5, 50),
+		record("TradeRobux", 6, 80),
+	])
+
+	assert.deepEqual(
+		tree.children!.map((node) => [node.key, node.name, node.robux, node.count]),
+		[
+			["DevEx", "DevEx", 8000, 2],
+			["CurrencyTransferSent", "Sent to people", 250, 2],
+			["purchases", "Purchases", 100, 1],
+			["trades", "Trades", 80, 1],
+		],
+	)
+	const sent = tree.children![1]!
+	assert.deepEqual(
+		sent.children!.map((node) => [node.name, node.robux, node.link]),
+		[
+			["Pal", 200, { list: "creator", id: 7, type: "User" }],
+			["Not named", 50, undefined],
+		],
+	)
+	// DevEx has no one to break it down by.
+	assert.equal(tree.children![0]!.children, undefined)
+	assert.deepEqual(
+		tree.children![2]!.children!.map((node) => node.name),
+		["Maker"],
+	)
+})
+
+test("Insights count what went out and the communities that paid, and compare the range's year", () => {
+	withTimeZone("UTC", () => {
+		const records = [
+			record("Purchase", local(2025, 5, 1), 20),
+			record("GroupPayout", local(2025, 6, 1), 900, {
+				creatorId: 3,
+				creatorType: "Group",
+				creatorName: "Team",
+			}),
+			record("GroupPayout", local(2025, 7, 1), 100, {
+				creatorId: 4,
+				creatorType: "Group",
+				creatorName: "Crew",
+			}),
+			record("DevEx", local(2025, 8, 1), 700),
+			record("Purchase", local(2026, 8, 1), 50),
+		]
+		const range: InsightsRange = { type: "custom", from: local(2025, 1, 1, 0), to: local(2025, 12, 1, 0) }
+		const insights = insightsOf(records, range, local(2026, 11, 30))
+
+		assert.deepEqual([insights.out.robux, insights.out.count], [700, 1])
+		assert.deepEqual(
+			insights.payers.map((entry) => [entry.name, entry.robux]),
+			[
+				["Team", 900],
+				["Crew", 100],
+			],
+		)
+		assert.equal(insights.compare.current.year, 2025)
+		assert.equal(insights.since, local(2025, 5, 1))
+		assert.equal(insights.daily, null)
+		assert.equal(insights.tree.children!.find((node) => node.key === "DevEx")?.robux, 700)
+	})
 })
