@@ -73,13 +73,33 @@
 	display: block;
 }
 
-/* Takes over the bell's 10px left margin, which separates the icons from search. */
-#btr-navbar-voice.btr-voice-shown {
+/* The bell's 10px left margin parts the icons from search; the first of ours before it takes it over. */
+:is(#btr-navbar-voice.btr-voice-shown, #btr-navbar-privacy):not(.btr-nav-item-hidden) {
 	margin-left: 10px;
 }
 
-#btr-navbar-voice.btr-voice-shown + #navbar-stream {
+:is(#btr-navbar-voice.btr-voice-shown, #btr-navbar-privacy):not(.btr-nav-item-hidden)
+	~ :is(#btr-navbar-privacy, #navbar-stream) {
 	margin-left: 0;
+}
+
+/* Below 768px Roblox drops the bell, margin and all; Friends and Messages go too, as the menu has them. */
+@media (max-width: 767px) {
+	#btr-navbar-friends,
+	#btr-navbar-messages {
+		display: none !important;
+	}
+
+	:is(#btr-navbar-voice.btr-voice-shown, #btr-navbar-privacy):not(.btr-nav-item-hidden) {
+		margin-left: 0;
+	}
+}
+
+/* The kept sidebar lists them too, and here they'd squeeze Roblox's search down to its icon. */
+@media (min-width: 992px) and (max-width: 1140px) {
+	.btr-no-hamburger :is(#btr-navbar-friends, #btr-navbar-messages) {
+		display: none !important;
+	}
 }
 
 #btr-navbar-voice .btr-voice-status {
@@ -298,6 +318,7 @@ body.btr-minimize-chat .react-chat-root.btr-chat-collapsed > section > div:first
 
 .btr-pager-holder .btr-pager {
 	display: inline-flex;
+	align-items: center;
 	margin: 0;
 	width: auto;
 }
@@ -311,19 +332,22 @@ body.btr-minimize-chat .react-chat-root.btr-chat-collapsed > section > div:first
 	padding: 4px 5px 0;
 }
 
+.btr-pager-holder .btr-pager .btr-pager-select {
+	margin: 0 4px;
+
+	span {
+		padding: 0;
+	}
+}
+
+/* Roblox's text input, sized to its digits rather than the row. */
+.btr-pager-holder .btr-pager-box {
+	justify-content: center;
+	width: auto;
+	min-width: 48px;
+}
+
 .btr-pager-holder input.btr-pager-cur {
-	width: 32px;
-	height: 25px;
-
-	background-color: white;
-	color: #191919;
-	border: 1px solid #b8b8b8;
-	border-radius: 3px;
-
-	margin: 0;
-	margin-right: 2px;
-	padding: 0;
-
 	text-align: center;
 }
 
@@ -1986,6 +2010,39 @@ html
 	.btr-rate-limit-note {
 		animation: none;
 	}
+}
+
+/* Roblox's menus have no motion of their own, so ours fade on its dialog backdrop's keyframes and timing. */
+@media (prefers-reduced-motion: no-preference) {
+	:is(.btr-menu, .btr-picker-list, .btr-privacy-menu, .btr-request-menu)[data-state="open"] {
+		animation: foundation-web-dialog-backdrop-fade-in var(--time-100) var(--ease-linear);
+	}
+
+	:is(.btr-menu, .btr-picker-list, .btr-privacy-menu, .btr-request-menu)[data-state="closed"] {
+		animation: foundation-web-dialog-backdrop-fade-out var(--time-100) var(--ease-linear) forwards;
+	}
+}
+
+:is(.btr-menu, .btr-picker-list, .btr-privacy-menu, .btr-request-menu)[data-state="closed"],
+.foundation-web-dialog-overlay[data-state="closed"]:has(> .btr-dialog) {
+	pointer-events: none;
+}
+
+/* A dropdown's select only holds its value; the trigger beside it is what shows. */
+.btr-picker-model {
+	display: none !important;
+}
+
+.btr-picker-list {
+	position: fixed;
+	box-sizing: border-box;
+	display: flex;
+	flex-direction: column;
+}
+
+.btr-picker-list > .foundation-web-menu {
+	overflow: hidden auto;
+	scrollbar-width: none;
 }
 
 .btr-leaving {

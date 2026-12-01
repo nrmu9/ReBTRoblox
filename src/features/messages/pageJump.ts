@@ -1,5 +1,5 @@
 import { defineFeature } from "@/runtime/define"
-import { html } from "@/dom/html"
+import { textInput } from "@/ui/input"
 import { find } from "@/dom/query"
 
 const INPUT = ".btr-page-jump"
@@ -26,11 +26,16 @@ const addPageJump = (pager: HTMLElement) => {
 		return
 	}
 
-	const input = html<HTMLInputElement>`<input class="btr-page-jump" type="text" size="2" />`
 	const total = readTotalPages(pager)
+	const { element, input } = textInput({
+		label: "Jump to page",
+		placeholder: "→",
+		size: "small",
+		inputMode: "numeric",
+		className: "btr-page-jump",
+	})
 
-	input.placeholder = "→"
-	input.title = total ? `Jump to page (1 to ${total})` : "Jump to page"
+	element.title = total ? `Jump to page (1 to ${total})` : "Jump to page"
 
 	input.addEventListener("keydown", (event: KeyboardEvent) => {
 		if (event.key !== "Enter") {
@@ -46,7 +51,7 @@ const addPageJump = (pager: HTMLElement) => {
 		}
 	})
 
-	pager.append(input)
+	pager.append(element)
 }
 
 /** A box in the pager to type a page number into. */

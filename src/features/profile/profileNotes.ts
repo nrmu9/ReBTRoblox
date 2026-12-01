@@ -8,6 +8,7 @@ import { MAX_NOTE_LENGTH, normalizeNote, type NoteBook } from "@/features/profil
 import { button } from "@/ui/button"
 import { chip, setChipLabel } from "@/ui/chip"
 import { dialog } from "@/ui/dialog"
+import { textArea } from "@/ui/textArea"
 import { on } from "@/dom/events"
 
 // Kept on this device only: not a setting, so it never syncs and never reaches the page.
@@ -35,14 +36,14 @@ export const setNote = async (userId: number, text: string): Promise<void> => {
 }
 
 const editNote = (userId: number, name: string, current: string) => {
-	const input = html<HTMLTextAreaElement>`<textarea
-		class="btr-note-input radius-medium bg-shift-100 text-body-medium content-default"
-		rows="4"
-		maxlength="${MAX_NOTE_LENGTH}"
-		placeholder="Write a note"
-		aria-label="Note"
-	></textarea>`
-	input.value = current
+	const input = textArea({
+		label: "Note",
+		placeholder: "Write a note",
+		value: current,
+		size: "medium",
+		maxLength: MAX_NOTE_LENGTH,
+		className: "btr-note-input",
+	})
 
 	const save = async (text = input.value) => {
 		await setNote(userId, text)

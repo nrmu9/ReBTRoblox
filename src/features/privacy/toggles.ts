@@ -1,6 +1,7 @@
 import { defineFeature } from "@/runtime/define"
 import { watch } from "@/dom/watch"
 import { STATE_LAYER } from "@/ui/stateLayer"
+import { exit } from "@/ui/motion"
 import { html } from "@/dom/html"
 import { api, isApiError, orNull } from "@/api"
 import { SETTINGS } from "@/platform/settings"
@@ -53,7 +54,7 @@ const buildItem = () =>
 		</button>
 	</li>`
 
-const isOpen = () => !!menu?.isConnected
+const isOpen = () => !!menu
 
 const stateOf = (key: PrivacyKey) => states?.find((state) => state.key === key)
 
@@ -263,7 +264,11 @@ const setExpanded = (open: boolean) => {
 }
 
 const close = () => {
-	menu?.remove()
+	if (menu) {
+		void exit(menu)
+		menu = null
+	}
+
 	expanded = null
 	setExpanded(false)
 }
@@ -284,7 +289,7 @@ const onKey = (event: KeyboardEvent) => {
 }
 
 const open = () => {
-	menu ??= html`<div class="${MENU_CLASS}" role="dialog" aria-label="Privacy">
+	menu = html`<div class="${MENU_CLASS}" role="dialog" aria-label="Privacy" data-state="open">
 		<div class="padding-small">
 			<div class="btr-privacy-title flex flex-col gap-y-xsmall">
 				<span class="text-title-medium content-emphasis">Privacy</span>

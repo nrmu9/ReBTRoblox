@@ -1,7 +1,7 @@
 import { html } from "@/dom/html"
-import { leave } from "@/dom/leave"
 import { button, dialogCloseButton } from "@/ui/button"
 import { onEscape, rememberFocus, trapFocus } from "@/ui/layers"
+import { exit } from "@/ui/motion"
 import type { BtrClass, Space } from "@/ui/types"
 import { on } from "@/dom/events"
 import { req } from "@/dom/query"
@@ -27,8 +27,6 @@ export interface FrameOptions {
 	canClose?: () => boolean
 	/** Gets the focus once open; the dialog itself otherwise. */
 	initialFocus?: HTMLElement
-	/** Fades out instead of going at once. */
-	fade?: boolean
 	/** Closes it, whatever canClose says. */
 	signal?: AbortSignal
 	onClose?: () => void
@@ -70,6 +68,7 @@ export const dialogFrame = (
 			role="dialog"
 			aria-modal="true"
 			class="relative radius-large bg-surface-100 stroke-muted stroke-standard foundation-web-dialog-content shadow-transient-high btr-dialog"
+			data-state="open"
 			tabindex="-1"
 		></div>
 	</div>`
@@ -110,7 +109,7 @@ export const dialogFrame = (
 
 		const hadFocus = overlay.contains(document.activeElement)
 		lifetime.abort()
-		closing = options.fade ? leave(overlay) : Promise.resolve(overlay.remove())
+		closing = exit(overlay, [overlay, content])
 
 		if (hadFocus || document.activeElement === document.body) {
 			restoreFocus()

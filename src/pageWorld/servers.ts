@@ -1,5 +1,6 @@
 import type { InjectedTable } from "@/pageWorld/functions"
 import { delay } from "@/util/delay"
+import { textInputBox, textInputField } from "@/ui/inputClasses"
 import { settings } from "@/pageWorld/state"
 import { contentScript } from "@/pageWorld/messaging"
 import { reactHook } from "@/pageWorld/react"
@@ -312,20 +313,19 @@ export const serversFunctions = {
 
 			const inputRef = React.useRef<HTMLInputElement>()
 
+			// In digits: the box around it has the padding.
 			const updateInputWidth = () => {
 				const input = inputRef.current
 
 				if (input) {
-					input.style.width = "0px"
-					input.style.width = `${Math.max(32, Math.min(100, input.scrollWidth + 12))}px`
+					input.style.width = `${Math.min(6, Math.max(1, input.value.length))}ch`
 				}
 			}
-
-			React.useEffect(updateInputWidth, [])
 
 			React.useEffect(() => {
 				if (inputRef.current) {
 					inputRef.current.value = String(btrPager.currentPage)
+					updateInputWidth()
 				}
 			}, [btrPager.currentPage])
 
@@ -395,28 +395,35 @@ export const serversFunctions = {
 
 					React.createElement(
 						"li",
-						{ className: `btr-pager-mid` },
+						{ className: `btr-pager-mid btr-pager-select flex items-center gap-small` },
 						React.createElement("span", {}, "Page"),
-						React.createElement("input", {
-							className: "btr-pager-cur",
-							type: "text",
-							ref: inputRef,
+						React.createElement(
+							"div",
+							{ className: `${textInputBox("small")} btr-pager-box` },
+							React.createElement("input", {
+								className: `${textInputField("small")} btr-pager-cur`,
+								style: { appearance: "none" },
+								type: "text",
+								inputMode: "numeric",
+								"aria-label": "Page",
+								ref: inputRef,
 
-							onChange() {
-								updateInputWidth()
-							},
+								onChange() {
+									updateInputWidth()
+								},
 
-							onKeyDown(e: { which: number; target: HTMLElement }) {
-								if (e.which === 13) {
-									submit(true)
-									e.target.blur()
-								}
-							},
+								onKeyDown(e: { which: number; target: HTMLElement }) {
+									if (e.which === 13) {
+										submit(true)
+										e.target.blur()
+									}
+								},
 
-							onBlur() {
-								submit(false)
-							},
-						}),
+								onBlur() {
+									submit(false)
+								},
+							}),
+						),
 						React.createElement(
 							"span",
 							{},

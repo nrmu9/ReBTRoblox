@@ -1,29 +1,10 @@
-/* Roblox's React inbox themes from its own tokens, so this inherits colour. */
+/* Roblox's text input, sized for a page number. */
 .btr-messages .btr-page-jump {
-	width: 34px;
-	height: 28px;
-
-	padding: 0 4px;
+	flex: none;
+	width: 48px;
 	margin-left: 4px;
 
-	background: transparent;
-	border: 1px solid currentColor;
-	border-radius: 6px;
-
-	color: inherit;
-	opacity: 0.55;
-	font: inherit;
-	font-size: 13px;
-	text-align: center;
-}
-
-.btr-messages .btr-page-jump:hover,
-.btr-messages .btr-page-jump:focus {
-	opacity: 1;
-	outline: none;
-}
-
-.btr-messages .btr-page-jump::placeholder {
-	color: inherit;
-	opacity: 0.7;
+	input {
+		text-align: center;
+	}
 }

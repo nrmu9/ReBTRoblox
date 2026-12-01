@@ -197,10 +197,6 @@ const GRID_ICON = html`<svg viewBox="0 0 16 16" aria-hidden="true">
 
 const tools = () => {
 	const node = html`<div class="btr-badge-tools">
-		<div class="rbx-select-group select-group">
-			<select class="input-field rbx-select select-option" aria-label="Sort badges"></select>
-			<span class="icon-arrow icon-down-16x16"></span>
-		</div>
 		<div class="btr-badge-layout" role="radiogroup" aria-label="Badge layout">
 			<button
 				type="button"
@@ -219,11 +215,6 @@ const tools = () => {
 		</div>
 	</div>`
 
-	const select = req<HTMLSelectElement>(node, "select")
-	for (const [value, label] of Object.entries(BADGE_SORTS)) {
-		select.append(html`<option value="${value}">${label}</option>`)
-	}
-
 	req(node, ".btr-badge-layout-list").append(LIST_ICON.cloneNode(true))
 	req(node, ".btr-badge-layout-grid").append(GRID_ICON.cloneNode(true))
 
@@ -240,8 +231,8 @@ const setup = (container: HTMLElement, universeId: number, signal: AbortSignal) 
 		return
 	}
 
+	let sort = savedSort()
 	const controls = tools()
-	const select = req<HTMLSelectElement>(controls, "select")
 	const list = html`<ul class="stack-list btr-badge-sorted-list"></ul>`
 	const more = html<HTMLButtonElement>`<button
 		type="button"
@@ -252,7 +243,6 @@ const setup = (container: HTMLElement, universeId: number, signal: AbortSignal) 
 	</button>`
 	const status = html`<p class="section-content-off btr-badge-sorted-status" hidden></p>`
 
-	let sort = savedSort()
 	let sorted: GameBadge[] = []
 	let shown = 0
 	let renderId = 0
@@ -328,13 +318,24 @@ const setup = (container: HTMLElement, universeId: number, signal: AbortSignal) 
 		await showMore(FIRST_SHOWN[layout()])
 	}
 
-	select.value = sort
-	on(select, "change", () => {
-		if (isBadgeSort(select.value)) {
-			sort = select.value
-			SETTINGS.set(SORT_SETTING, sort)
-			void render()
-		}
+	void import("@/ui/dropdown").then(({ dropdown }) => {
+		const { element, select } = dropdown({
+			label: "Sort badges",
+			size: "small",
+			className: "btr-badge-sort",
+			choices: Object.entries(BADGE_SORTS).map(([value, label]) => ({ value, label })),
+			value: sort,
+		})
+
+		on(select, "change", () => {
+			if (isBadgeSort(select.value)) {
+				sort = select.value
+				SETTINGS.set(SORT_SETTING, sort)
+				void render()
+			}
+		})
+
+		controls.prepend(element)
 	})
 
 	for (const grid of [false, true]) {

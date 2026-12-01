@@ -49,6 +49,13 @@ test("communities sort by rank, members or name, keeping ties in order", () => {
 	assert.deepEqual(names(sortCommunities(list, "members")), ["gamma", "beta", "delta", "Alpha"])
 	assert.deepEqual(names(sortCommunities(list, "name")), ["Alpha", "beta", "delta", "gamma"])
 
+	// Shared ones lead whichever order is picked, sorted among themselves the same way.
+	const shared = list.map((item) => ({ ...item, mutual: item.name === "delta" || item.name === "gamma" }))
+	assert.deepEqual(names(sortCommunities(shared, "default")), ["gamma", "delta", "beta", "Alpha"])
+	assert.deepEqual(names(sortCommunities(shared, "rank")), ["gamma", "delta", "Alpha", "beta"])
+	assert.deepEqual(names(sortCommunities(shared, "members")), ["gamma", "delta", "beta", "Alpha"])
+	assert.deepEqual(names(sortCommunities(shared, "name")), ["delta", "gamma", "Alpha", "beta"])
+
 	assert.equal(matchesFilter(list[1]!, "alp own"), true)
 	assert.equal(matchesFilter(list[1]!, "admin"), false)
 	assert.equal(matchesFilter(list[0]!, "  "), true)

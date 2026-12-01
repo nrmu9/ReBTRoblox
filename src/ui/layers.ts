@@ -72,13 +72,23 @@ export const trapFocus = (root: HTMLElement, signal: AbortSignal): void => {
 	)
 }
 
-/** Call the result to put focus back where it is now, if that is still on the page. */
+/**
+ * Call the result to put focus back where it is now. Focus in a menu that has since closed goes to
+ * the button that opened it, found by its aria-controls.
+ */
 export const rememberFocus = (): (() => void) => {
 	const before = document.activeElement
+	let opener: Element | null = null
+
+	for (let node = before?.closest("[id]"); node && !opener; node = node.parentElement?.closest("[id]")) {
+		opener = document.querySelector(`[aria-controls="${CSS.escape(node.id)}"]`)
+	}
 
 	return () => {
-		if (before instanceof HTMLElement && before !== document.body && before.isConnected) {
-			before.focus({ preventScroll: true })
+		const target = before?.isConnected ? before : opener
+
+		if (target instanceof HTMLElement && target !== document.body && target.isConnected) {
+			target.focus({ preventScroll: true })
 		}
 	}
 }

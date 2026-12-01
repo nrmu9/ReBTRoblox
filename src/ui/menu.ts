@@ -1,5 +1,6 @@
 import { html } from "@/dom/html"
 import { onEscape, onOutsidePress } from "@/ui/layers"
+import { exit } from "@/ui/motion"
 import { STATE_LAYER } from "@/ui/stateLayer"
 import type { BtrClass } from "@/ui/types"
 import { on } from "@/dom/events"
@@ -80,7 +81,7 @@ export const closeMenu = (): void => current?.close()
 export const menu = (anchor: HTMLElement, children: readonly Node[], options: MenuOptions): Menu => {
 	closeMenu()
 
-	const element = html`<div class="${MENU}" role="menu" aria-label="${options.label}">
+	const element = html`<div class="${MENU}" role="menu" aria-label="${options.label}" data-state="open">
 		<div class="padding-small flex flex-col"></div>
 	</div>`
 
@@ -105,7 +106,7 @@ export const menu = (anchor: HTMLElement, children: readonly Node[], options: Me
 		}
 
 		lifetime.abort()
-		element.remove()
+		void exit(element)
 		anchor.setAttribute("aria-expanded", "false")
 
 		if (current === shown) {

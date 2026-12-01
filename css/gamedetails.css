@@ -273,33 +273,72 @@ html body .btr-universe-box {
 	text-align: center;
 }
 
-/* Roblox's older Refresh pill, sized like the Foundation button beside it. */
-.btr-gamedetails .server-list-container-header .rbx-refresh.refresh-link-icon {
-	position: relative;
-	display: inline-flex;
+/* Each list's actions sit at the end of its title row, centred on the title. */
+.btr-gamedetails .server-list-container-header {
+	display: flex;
+	flex-wrap: wrap;
 	align-items: center;
-	height: 32px;
-	padding: 0 32px 0 8px;
-	border-radius: 8px;
-	background: var(--color-action-standard-background);
-	color: var(--color-action-standard-foreground);
-	font-size: 12px;
-	font-weight: 600;
-	line-height: 1;
+	gap: 8px;
+
+	&::before,
+	&::after {
+		display: none;
+	}
+
+	/* The title is display: contents, so the first action takes the slack. */
+	> .server-list-header + * {
+		margin-left: auto;
+	}
 }
 
-.btr-gamedetails .server-list-container-header .rbx-refresh.refresh-link-icon::after {
-	top: 50%;
-	right: 8px;
-	transform: translateY(-50%);
+/* Roblox's Refresh, drawn as the small icon button with the refresh glyph ours use; the text is its name. */
+.btr-gamedetails .server-list-container-header .rbx-refresh.refresh-link-icon {
+	position: relative;
+	display: inline-grid;
+	flex: none;
+	place-items: center;
+	box-sizing: border-box;
+	width: 32px;
+	min-width: 0;
+	height: 32px;
+	margin: 0;
+	padding: 0;
+	overflow: hidden;
+	border-radius: var(--radius-medium, 8px);
+	background: var(--color-action-standard-background);
+	color: var(--color-action-standard-foreground);
+	font-size: 0;
+	text-decoration: none;
+
+	&:hover {
+		background-image: linear-gradient(var(--color-state-hover), var(--color-state-hover));
+	}
+
+	&:active {
+		background-image: linear-gradient(var(--color-state-press), var(--color-state-press));
+	}
+
+	&:focus-visible {
+		outline: var(--stroke-thick, 2px) solid var(--color-stroke-emphasis, currentColor);
+	}
+
+	/* Alone after the title, it takes the slack itself. */
+	&:is(.server-list-header + *) {
+		margin-left: auto;
+	}
+
+	&::after {
+		position: static;
+		width: 20px;
+		height: 20px;
+		background: currentColor;
+		mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 12a8 8 0 1 1-2.34-5.66L20 8.5M20 3.5v5h-5'/%3E%3C/svg%3E")
+			center / contain no-repeat;
+	}
 }
 
 .btr-join-smallest {
-	margin-left: 8px;
-}
-
-.btr-region-filter {
-	margin-left: 12px;
+	flex: none;
 }
 
 .btr-gamedetails .btr-server-filtered {
@@ -553,19 +592,15 @@ html body .server-id-text.btr-server-id-full {
 	gap: 8px;
 }
 
-/* Drawn like Roblox's sort selects, which .input-field's fill would cover. */
-.btr-store-controls input.btr-store-search {
+.btr-store-controls .btr-store-search {
 	width: 200px;
-	padding-left: 8px;
-	background-color: transparent;
+	min-width: 120px;
+	flex: 0 1 200px;
 }
 
-.btr-store-controls input.btr-store-search:not(:focus) {
-	border-color: var(--color-extended-gray-500);
-}
-
-.dark-theme .btr-store-controls input.btr-store-search:not(:focus) {
-	border-color: var(--color-extended-gray-700);
+.btr-store-controls .btr-store-sort {
+	flex: none;
+	width: 176px;
 }
 
 .btr-store-empty[hidden],
@@ -787,31 +822,49 @@ html body .server-id-text.btr-server-id-full {
 	visibility: visible;
 }
 
-/* The filters get a row under Roblox's Sort By. */
-#rbx-public-running-games .server-list-options:has(> .btr-server-filters) {
-	flex-wrap: wrap;
-	gap: 8px 12px;
-}
-
-#rbx-public-running-games .server-list-options:has(> .btr-server-filters) > * {
-	flex: none;
-	margin-left: 0;
-}
-
-#rbx-public-running-games .server-list-options > .btr-server-filters {
+/* Sort By and the filters share one row, Exclude Full Servers last; it wraps as space runs out. */
+#rbx-public-running-games .server-list-options {
 	display: flex;
-	flex: 1 0 100%;
 	flex-wrap: wrap;
 	align-items: center;
-	gap: 8px 12px;
+	gap: 8px 16px;
+
+	> * {
+		flex: none;
+		margin: 0;
+	}
+
+	> .checkbox {
+		order: 1;
+	}
+
+	> .btr-server-filters {
+		display: contents;
+	}
+
+	.select-group:has(.btr-picker) {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		margin: 0;
+	}
+
+	.select-label {
+		padding: 0;
+		white-space: nowrap;
+	}
+
+	.rbx-select-group:has(> .btr-picker-model) {
+		display: none;
+	}
 }
 
-#rbx-public-running-games .btr-server-filters > .btr-server-filter {
-	margin: 0;
+.btr-server-dropdown {
+	width: 200px;
 }
 
-#rbx-public-running-games .server-list-options:has(> .btr-server-filters) label {
-	white-space: nowrap;
+.btr-server-filter .btr-server-dropdown {
+	width: 152px;
 }
 
 /* The list is a grid; its clearfix would sort first and take a cell. */
@@ -902,34 +955,46 @@ html body .server-id-text.btr-server-id-full {
 	background-color: #393b3d;
 }
 
-/* The tools wrap under the title when the row runs out of room. */
-.btr-badges-container > .container-header:has(.btr-badge-tools) {
+/* Refresh, sort and layout share the title's row on the right; they wrap under it when narrow. */
+.btr-badges-container > .container-header:has(.btr-badge-tools, .btr-badge-refresh) {
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
 	gap: 8px;
+
+	&::before,
+	&::after {
+		display: none;
+	}
 }
 
-.btr-badges-container > .container-header:has(.btr-badge-tools)::before,
-.btr-badges-container > .container-header:has(.btr-badge-tools)::after {
-	display: none;
+.btr-badge-refresh,
+.btr-badge-tools {
+	flex: none;
+	margin-left: auto;
+}
+
+.btr-badge-refresh ~ .btr-badge-tools {
+	margin-left: 0;
 }
 
 .btr-badge-tools {
 	display: flex;
 	align-items: center;
 	gap: 8px;
-	margin-left: auto;
 }
 
-.btr-badge-tools .rbx-select-group {
-	width: 190px;
+.btr-badge-tools .btr-badge-sort {
+	width: 176px;
 }
 
+/* Drawn like Roblox's input box beside it. */
 .btr-badge-layout {
 	display: flex;
-	border: 1px solid color-mix(in srgb, currentColor 25%, transparent);
-	border-radius: 8px;
+	box-sizing: border-box;
+	height: 32px;
+	border: var(--stroke-standard, 1px) solid var(--color-stroke-contrast-alpha, currentColor);
+	border-radius: var(--radius-medium, 8px);
 	overflow: hidden;
 }
 
@@ -937,7 +1002,7 @@ html body .server-id-text.btr-server-id-full {
 	display: grid;
 	place-items: center;
 	width: 34px;
-	height: 32px;
+	height: 100%;
 	padding: 0;
 	border: 0;
 	background: none;

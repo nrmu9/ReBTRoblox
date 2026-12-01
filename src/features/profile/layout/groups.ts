@@ -80,7 +80,7 @@ const communityCard = ({ group, role }: Membership, mutual: boolean) => {
 	return card
 }
 
-/** Their communities, primary and shared ones first, with the community tools on top. */
+/** Their communities, shared ones then their primary first, with the community tools on top. */
 export const initGroups = ({ ctx, root, userId }: Layout): void => {
 	const groups = req(root, ".btr-profile-groups")
 	const list = req(groups, ".btr-card-list")
@@ -136,7 +136,9 @@ export const initGroups = ({ ctx, root, userId }: Layout): void => {
 
 			const thumbs: Record<number, HTMLImageElement> = {}
 			const communityCards: CommunityCard[] = []
-			const rank = (entry: Membership) => (entry.isPrimaryGroup ? 0 : mine.has(entry.group.id) ? 1 : 2)
+			// Shared ones lead, even ahead of their primary community; that one comes next.
+			const rank = (entry: Membership) =>
+				(mine.has(entry.group.id) ? 0 : 2) + (entry.isPrimaryGroup ? 0 : 1)
 			const sorted = memberships.toSorted((a, b) => rank(a) - rank(b))
 
 			const mutual = sorted.filter((entry) => mine.has(entry.group.id)).length
@@ -158,6 +160,7 @@ export const initGroups = ({ ctx, root, userId }: Layout): void => {
 					role: role.name,
 					rank: role.rank,
 					members: group.memberCount,
+					mutual: mine.has(group.id),
 				})
 			}
 

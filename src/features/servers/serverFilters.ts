@@ -17,6 +17,7 @@ import {
 	type UptimeChoice,
 } from "@/features/servers/filterRules"
 import { must } from "@/util"
+import type { BtrClass } from "@/ui/types"
 
 // Reads what the cards already looked up, so filtering asks Roblox for nothing more.
 
@@ -28,14 +29,36 @@ export interface FilterOptions {
 	version: boolean
 }
 
-const selectGroup = (className: string, label: string) =>
-	html`<div class="select-group btr-server-filter ${className}">
-		<label class="select-label text-label">${label}</label>
-		<div class="rbx-select-group select-group">
-			<select class="input-field rbx-select select-option"></select>
-			<span class="icon-arrow icon-down-16x16"></span>
-		</div>
+type Dropdowns = typeof import("@/ui/dropdown")
+
+/** Labelled like Roblox's Sort By beside it, with the dropdown that one becomes. */
+const selectGroup = (ui: Dropdowns, className: BtrClass, label: string) => {
+	const group = html`<div class="select-group btr-server-filter ${className}">
+		<span class="select-label text-label">${label}</span>
 	</div>`
+
+	group.append(ui.dropdown({ label, size: "medium", className: "btr-server-dropdown" }).element)
+	return group
+}
+
+/** Roblox's own Sort By becomes the same dropdown, its select kept as the value React reads. */
+const initServerControls = (ui: Dropdowns, signal: AbortSignal) => {
+	watch(
+		`${PUBLIC_SERVERS} .server-list-options .rbx-select-group > select:not(.btr-picker-model)`,
+		(select) => {
+			const label = select.closest(".select-group")?.querySelector(".select-label")?.textContent?.trim()
+			const shown = ui.dropdownFor(select as HTMLSelectElement, {
+				label: label || "Sort by",
+				size: "medium",
+				className: "btr-server-dropdown",
+				signal,
+			})
+
+			select.parentElement?.after(shown.element)
+		},
+		{ signal },
+	)
+}
 
 const setOptions = (select: HTMLSelectElement, options: ReadonlyArray<readonly [string, string]>) => {
 	const have = Array.prototype.map.call(select.options, (option: HTMLOptionElement) => option.value)
@@ -56,16 +79,22 @@ const setOptions = (select: HTMLSelectElement, options: ReadonlyArray<readonly [
 	select.value = value
 }
 
-const addFilters = (placeId: number, options: HTMLElement, wanted: FilterOptions, signal: AbortSignal) => {
+const addFilters = (
+	ui: Dropdowns,
+	placeId: number,
+	options: HTMLElement,
+	wanted: FilterOptions,
+	signal: AbortSignal,
+) => {
 	const section = options.closest(PUBLIC_SERVERS)
 
 	if (!section || options.querySelector(".btr-server-filter")) {
 		return
 	}
 
-	const region = wanted.region ? selectGroup("btr-region-filter", "Region") : null
-	const uptime = wanted.uptime ? selectGroup("btr-uptime-filter", "Uptime") : null
-	const version = wanted.version ? selectGroup("btr-version-filter", "Version") : null
+	const region = wanted.region ? selectGroup(ui, "btr-region-filter", "Region") : null
+	const uptime = wanted.uptime ? selectGroup(ui, "btr-uptime-filter", "Uptime") : null
+	const version = wanted.version ? selectGroup(ui, "btr-version-filter", "Version") : null
 	const regionSelect = region && req(region, "select")
 	const uptimeSelect = uptime && req(uptime, "select")
 	const versionSelect = version && req(version, "select")
@@ -195,7 +224,7 @@ const addFilters = (placeId: number, options: HTMLElement, wanted: FilterOptions
 	}
 
 	const ours = (node: Node) =>
-		node === empty || (node instanceof Element && !!node.closest(".btr-server-filters"))
+		node === empty || (node instanceof Element && !!node.closest(".btr-server-filters, .btr-picker"))
 
 	// Roblox rerenders the list on every page, sort and refresh, and lookups arrive one by one.
 	const onMutations = (mutations: MutationRecord[]) => {
@@ -219,14 +248,19 @@ const addFilters = (placeId: number, options: HTMLElement, wanted: FilterOptions
 	apply()
 }
 
-export const initServerFilters = (placeId: number, wanted: FilterOptions, signal: AbortSignal) => {
+export const initServerFilters = (
+	ui: Dropdowns,
+	placeId: number,
+	wanted: FilterOptions,
+	signal: AbortSignal,
+) => {
 	if (!wanted.region && !wanted.uptime && !wanted.version) {
 		return
 	}
 
 	watch(
 		`${PUBLIC_SERVERS} .server-list-options`,
-		(options) => addFilters(placeId, options as HTMLElement, wanted, signal),
+		(options) => addFilters(ui, placeId, options as HTMLElement, wanted, signal),
 		{ signal },
 	)
 }
@@ -238,17 +272,32 @@ export const serverFiltersFeature = defineFeature({
 	settings: "gamedetails.enabled",
 	pages: "gamedetails",
 	live: false,
-	run(ctx) {
+	async run(ctx) {
 		const placeId = routePlaceId(ctx)
 		const get = ctx.settings.get
 		const cards = !!get("gamedetails.serverList")
 		const filters = !!get("gamedetails.serverFilters")
+
+		// Drawn as an icon by the css, so its name shows on hover.
+		ctx.watch<HTMLElement>(
+			".server-list-container-header .rbx-refresh",
+			(refresh) => (refresh.title = "Refresh"),
+		)
+
+		const ui = await import("@/ui/dropdown")
+
+		if (ctx.signal.aborted) {
+			return
+		}
+
+		initServerControls(ui, ctx.signal)
 
 		if (!isId(placeId)) {
 			return
 		}
 
 		initServerFilters(
+			ui,
 			placeId,
 			{
 				region:

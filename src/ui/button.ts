@@ -137,6 +137,7 @@ export const GLYPHS = {
 	unpin: "M8 3h8M9 3v7l-3 5h12l-3-5V3M12 15v6M3 3l18 18",
 	eye: "M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z",
 	eyeSlash: "M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM3 3l18 18",
+	refresh: "M20 12a8 8 0 1 1-2.34-5.66L20 8.5M20 3.5v5h-5",
 } as const
 
 export type Glyph = keyof typeof GLYPHS
@@ -178,6 +179,11 @@ export const glyphButton = (
 
 	return element
 }
+
+/** A compact Refresh, as an icon button the size of Roblox's small buttons. */
+export const refreshButton = (
+	options: Omit<IconButtonOptions, "icon" | "label" | "size">,
+): HTMLButtonElement => glyphButton({ ...options, glyph: "refresh", label: "Refresh", size: "small" })
 
 export const setGlyph = (element: HTMLButtonElement, glyph: Glyph, label: string): void => {
 	element.querySelector("path")?.setAttribute("d", GLYPHS[glyph])

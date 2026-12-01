@@ -1,6 +1,7 @@
 import { html } from "@/dom/html"
 import { on } from "@/dom/events"
 import { req } from "@/dom/query"
+import { textInput } from "@/ui/input"
 
 /** setMaxPage and the total only exist on the selectable variant; no caller mixes the two. */
 export interface Pager extends HTMLElement {
@@ -33,13 +34,20 @@ export function createPager(noSelect?: boolean, hideWhenEmpty?: boolean): Pager 
 	</div>` as Pager
 
 	if (!noSelect) {
-		req(pager, ".btr-pager-mid").replaceWith(
-			html` <li class="btr-pager-mid">
-				<span>Page</span><input class="btr-pager-cur" type="text" value="1" /><span
-					>of <span class="btr-pager-total"></span
-				></span>
-			</li>`,
-		)
+		const box = textInput({
+			label: "Page",
+			value: "1",
+			size: "small",
+			inputMode: "numeric",
+			className: "btr-pager-box",
+		})
+		box.input.classList.add("btr-pager-cur")
+
+		const mid = html` <li class="btr-pager-mid btr-pager-select flex items-center gap-small">
+			<span>Page</span><span>of <span class="btr-pager-total"></span></span>
+		</li>`
+		req(mid, "span").after(box.element)
+		req(pager, ".btr-pager-mid").replaceWith(mid)
 	}
 
 	const prev = req(pager, ".btr-pager-prev")
@@ -109,11 +117,12 @@ export function createPager(noSelect?: boolean, hideWhenEmpty?: boolean): Pager 
 		pager.setMaxPage(1)
 
 		{
+			// In digits, so it needs no layout and fits before the pager is on the page.
 			const updateInputWidth = () => {
-				cur.style.width = "0px"
-				cur.style.width = `${Math.max(32, Math.min(100, cur.scrollWidth + 12))}px`
+				cur.style.width = `${Math.min(6, Math.max(1, cur.value.length))}ch`
 			}
 
+			updateInputWidth()
 			cur.addEventListener("input", updateInputWidth)
 			cur.addEventListener("change", updateInputWidth)
 

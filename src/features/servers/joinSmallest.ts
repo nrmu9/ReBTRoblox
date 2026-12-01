@@ -128,7 +128,7 @@ export const joinSmallestFeature = defineFeature({
 			const refresh = header.querySelector(".rbx-refresh")
 
 			if (refresh) {
-				refresh.after(button)
+				refresh.before(button)
 			} else {
 				header.append(button)
 			}

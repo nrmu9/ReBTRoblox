@@ -20,6 +20,8 @@ import {
 } from "@/features/game/sales"
 import { req } from "@/dom/query"
 import { on } from "@/dom/events"
+import { textInput } from "@/ui/input"
+import { upgradeSelect } from "@/ui/upgradeSelect"
 
 const PASS_LIST = "#rbx-game-passes #rbx-passes-container"
 const PASS_FILTERS: SaleFilter[] = ["forSale", "offSale", "all", "discounted"]
@@ -58,16 +60,23 @@ export const showDiscount = (price: HTMLElement, discount: Discount) => {
 	}).observe(price)
 }
 
-/** Drawn like the store's sort select. */
+/** The store headers' search box. */
+export const storeSearch = (label: string) =>
+	textInput({
+		label,
+		placeholder: label,
+		size: "small",
+		icon: "regular-magnifying-glass",
+		className: "btr-store-search",
+	})
+
+/** A dropdown beside the store's search. */
 export const saleSelect = (
 	label: string,
 	options: ReadonlyArray<readonly [string, string]>,
 	shopNames?: ReadonlyMap<string, string>,
 ) => {
-	const select = html<HTMLSelectElement>`<select
-		class="input-field rbx-select select-option btr-store-filter"
-		aria-label="${label}"
-	></select>`
+	const select = html<HTMLSelectElement>`<select class="btr-store-filter" aria-label="${label}"></select>`
 
 	for (const [value, text] of options) {
 		select.append(html`<option value="${value}">${text}</option>`)
@@ -83,10 +92,9 @@ export const saleSelect = (
 		select.append(group)
 	}
 
-	const wrap = html`<div class="rbx-select-group select-group">
-		<span class="icon-arrow icon-down-16x16"></span>
-	</div>`
-	wrap.prepend(select)
+	const wrap = html`<div class="btr-store-filter-box"></div>`
+	wrap.append(select)
+	void upgradeSelect(select, { label, size: "small", className: "btr-store-sort" })
 
 	return { wrap, select }
 }

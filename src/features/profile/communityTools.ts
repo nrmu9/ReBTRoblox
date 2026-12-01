@@ -12,35 +12,11 @@ import {
 	type CommunitySort,
 } from "@/features/social/parse"
 import { on } from "@/dom/events"
-import { findAll, req } from "@/dom/query"
+import { findAll } from "@/dom/query"
+import { textInput } from "@/ui/input"
 
 export interface CommunityCard extends Community {
 	element: HTMLElement
-}
-
-const controls = () => {
-	const element = html`<div class="btr-community-tools flex items-center gap-small">
-		<input
-			type="search"
-			class="form-control input-field btr-community-filter"
-			placeholder="Filter"
-			aria-label="Filter communities"
-			autocomplete="off"
-		/>
-		<select class="input-field btr-community-sort" aria-label="Sort communities"></select>
-	</div>`
-
-	const select = req<HTMLSelectElement>(element, "select")
-
-	for (const [value, label] of Object.entries(COMMUNITY_SORTS)) {
-		select.append(html`<option value="${value}">${label}</option>`)
-	}
-
-	return {
-		element,
-		filter: req<HTMLInputElement>(element, "input"),
-		sort: select,
-	}
 }
 
 /** Reorders the cards in place and hides the ones the filter leaves out; `shown` then lays them out. */
@@ -53,10 +29,22 @@ export const addCommunityControls = (
 		return
 	}
 
-	const { element, filter, sort } = controls()
+	const { element: box, input: filter } = textInput({
+		label: "Filter communities",
+		placeholder: "Filter",
+		size: "small",
+		icon: "regular-magnifying-glass",
+		className: "btr-community-filter",
+	})
+
+	const element = html`<div class="btr-community-tools flex items-center gap-small"></div>`
+	element.append(box)
+
+	// Default order until the sort arrives.
+	let sort: HTMLSelectElement | null = null
 
 	const apply = () => {
-		const ordered = sortCommunities(cards(), sort.value as CommunitySort)
+		const ordered = sortCommunities(cards(), (sort?.value ?? "default") as CommunitySort)
 		const visible: HTMLElement[] = []
 
 		for (const card of ordered) {
@@ -73,8 +61,20 @@ export const addCommunityControls = (
 	}
 
 	on(filter, "input", apply)
-	on(sort, "change", apply)
 	header.append(element)
+
+	void import("@/ui/dropdown").then(({ dropdown }) => {
+		const picker = dropdown({
+			label: "Sort communities",
+			size: "small",
+			className: "btr-community-sort",
+			choices: Object.entries(COMMUNITY_SORTS).map(([value, label]) => ({ value, label })),
+		})
+
+		sort = picker.select
+		on(sort, "change", apply)
+		element.append(picker.element)
+	})
 }
 
 interface Role {

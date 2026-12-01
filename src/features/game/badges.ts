@@ -1,6 +1,6 @@
 import { defineFeature, type FeatureContext } from "@/runtime/define"
 import { html } from "@/dom/html"
-import { button } from "@/ui/button"
+import { refreshButton } from "@/ui/button"
 import { clockFormat } from "@/util/clock"
 import { GAME } from "@/features/game/dom"
 import { api, orNull } from "@/api"
@@ -179,8 +179,8 @@ const showOwned = async (list: QueuedBadge[], signal: AbortSignal, fresh = false
 	}
 }
 
-const refreshButton = (badges: HTMLElement, signal: AbortSignal) => {
-	const refresh = button({ label: "Refresh", size: "small", className: "btr-badge-refresh" })
+const ownedRefresh = (badges: HTMLElement, signal: AbortSignal) => {
+	const refresh = refreshButton({ className: "btr-badge-refresh" })
 
 	on(refresh, "click", () => {
 		if (refresh.getAttribute("disabled")) {
@@ -241,7 +241,7 @@ export const badgeOwnedFeature = defineFeature({
 		// The rebuilt badges list uses h3.
 		ctx.watch(
 			".container-header h2, .container-header h3",
-			(header) => header.after(refreshButton(badges, ctx.signal)),
+			(header) => header.after(ownedRefresh(badges, ctx.signal)),
 			{ root: badges, once: true },
 		)
 	},

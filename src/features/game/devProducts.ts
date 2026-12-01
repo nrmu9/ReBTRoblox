@@ -14,7 +14,8 @@ import {
 	type Discount,
 	type SaleFilter,
 } from "@/features/game/sales"
-import { saleSelect, showDiscount } from "@/features/game/storeSales"
+import { saleSelect, showDiscount, storeSearch } from "@/features/game/storeSales"
+import { upgradeSelect } from "@/ui/upgradeSelect"
 import {
 	matchesSearch,
 	parseDevProducts,
@@ -81,16 +82,7 @@ const buildSection = (
 				All Products <span class="btr-store-count text-label">${formatNumber(products.length)}</span>
 			</h2>
 			<div class="btr-store-controls">
-				<input
-					type="text"
-					class="input-field form-control btr-store-search"
-					placeholder="Search products"
-					aria-label="Search products"
-				/>
-				<div class="rbx-select-group select-group">
-					<select class="input-field rbx-select select-option" aria-label="Sort products"></select>
-					<span class="icon-arrow icon-down-16x16"></span>
-				</div>
+				<select aria-label="Sort products"></select>
 			</div>
 		</div>
 		<ul class="hlist store-cards gear-passes-container"></ul>
@@ -98,8 +90,9 @@ const buildSection = (
 		<button type="button" class="btn-control-md btn-full-width btr-store-more" hidden>See More</button>
 	</div>`
 
-	const search = req<HTMLInputElement>(section, ".btr-store-search")
+	const { element: searchBox, input: search } = storeSearch("Search products")
 	const select = req<HTMLSelectElement>(section, "select")
+	select.before(searchBox)
 	const list = req(section, "ul")
 	const empty = req(section, ".btr-store-empty")
 	const more = req<HTMLButtonElement>(section, ".btr-store-more")
@@ -108,6 +101,8 @@ const buildSection = (
 	for (const [value, label] of Object.entries(PRODUCT_SORTS)) {
 		select.append(html`<option value="${value}">${label}</option>`)
 	}
+
+	void upgradeSelect(select, { label: "Sort products", size: "small", className: "btr-store-sort", signal })
 
 	const filter = sales
 		? saleSelect(
@@ -120,7 +115,7 @@ const buildSection = (
 		: null
 
 	if (filter) {
-		search.after(filter.wrap)
+		searchBox.after(filter.wrap)
 		on(filter.select, "change", () => update())
 	}
 

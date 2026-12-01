@@ -2,6 +2,7 @@ import { defineFeature } from "@/runtime/define"
 import { watch } from "@/dom/watch"
 import { friendsViewer } from "@/features/profile/viewer"
 import { stateLayer } from "@/ui/stateLayer"
+import { exit } from "@/ui/motion"
 import { html } from "@/dom/html"
 import { formatNumber } from "@/util"
 import { getHeadshots } from "@/features/profile/social"
@@ -76,7 +77,9 @@ const setChip = (chip: HTMLElement, active: boolean) => {
 	chip.setAttribute("aria-pressed", String(active))
 }
 
-const closeMenus = () => document.querySelectorAll(".btr-request-menu").forEach((menu) => menu.remove())
+const OPEN_MENU = ".btr-request-menu:not([data-state=closed])"
+
+const closeMenus = () => document.querySelectorAll(OPEN_MENU).forEach((menu) => void exit(menu))
 
 const dropdownChip = <T>(choices: Choice<T>[], current: () => T, pick: (value: T) => void) => {
 	const holder = html`<div class="btr-request-chip-holder">
@@ -97,14 +100,14 @@ const dropdownChip = <T>(choices: Choice<T>[], current: () => T, pick: (value: T
 
 	on(chip, "click", (event: MouseEvent) => {
 		event.stopPropagation()
-		const open = find(holder, ".btr-request-menu")
+		const open = find(holder, OPEN_MENU)
 		closeMenus()
 
 		if (open) {
 			return
 		}
 
-		const menu = html`<div role="menu" class="${MENU} btr-request-menu">
+		const menu = html`<div role="menu" class="${MENU} btr-request-menu" data-state="open">
 			<div role="group" class="padding-small"></div>
 		</div>`
 

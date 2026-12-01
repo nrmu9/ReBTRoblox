@@ -1246,20 +1246,10 @@ html .btr-profile .btr-profile-hidden-games {
 	}
 }
 
-/* Specific enough to outrank Roblox's own rules for inputs. */
 .btr-note-dialog textarea.btr-note-input {
 	box-sizing: border-box;
-	width: 100%;
 	min-height: 96px;
-	padding: 10px 12px;
-	color: inherit;
-	font: inherit;
 	resize: vertical;
-	outline: none;
-}
-
-.btr-note-dialog textarea.btr-note-input:focus-visible {
-	box-shadow: inset 0 0 0 2px color-mix(in srgb, currentColor 30%, transparent);
 }
 
 /* Currently Wearing, grouped by kind, the groups side by side as space allows */
@@ -1356,10 +1346,23 @@ html .btr-profile .btr-profile-hidden-games {
 	flex-shrink: 0;
 }
 
+/* Wraps under the title when the row can't hold both; tools end on the cards' outer edge. */
 .btr-profile-groups .container-header:has(.btr-community-tools) {
 	display: flex;
+	flex-wrap: wrap;
 	align-items: center;
-	gap: 12px;
+	gap: 8px 12px;
+
+	/* Roblox's clearfix pseudo elements would each take a gap at the row's ends. */
+	&::before,
+	&::after {
+		content: none;
+	}
+
+	h2 {
+		flex: none;
+		white-space: nowrap;
+	}
 }
 
 .btr-community-host {
@@ -1373,23 +1376,21 @@ html .btr-profile .btr-profile-hidden-games {
 }
 
 .btr-community-tools {
+	box-sizing: border-box;
+	flex: 0 1 auto;
+	min-width: 0;
 	margin-left: auto;
 }
 
-/* Roblox's input is content-box, so its padding and border would add to the height. */
 .btr-community-tools .btr-community-filter {
 	box-sizing: border-box;
-	width: 150px;
-	height: 28px;
-	padding: 2px 8px;
-	font-size: 14px;
+	flex: 0 1 168px;
+	min-width: 96px;
 }
 
 .btr-community-tools .btr-community-sort {
-	width: auto;
-	height: 28px;
-	padding: 0 6px;
-	font-size: 14px;
+	flex: none;
+	width: 144px;
 }
 
 .btr-community-hidden {

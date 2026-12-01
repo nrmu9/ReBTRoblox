@@ -16,7 +16,8 @@ Everything is imported as `@/<folder>/...`.
 - `api/`: requests to Roblox: the client, named `endpoints/` (one file per service, each with a
   checking `parse`), `pages` for cursor lists, `cache/`, `background` for the calls only the
   background can make, the write guard, and `helpers`, `batches`, `robloxResponses`.
-- `ui/`: the UI kit: buttons, dialogs, menus, toasts, pagers.
+- `ui/`: the UI kit, copied from Roblox Foundation: buttons, text inputs, dropdowns, dialogs, menus, toasts,
+  pagers, and `motion` for their exits.
 - `engine/`: the 3D and asset engine: `Avatar/`, `Parser/`, `Preview`, `Scene`, `Explorer`,
   `AssetCache`, `Constants`, loaded on demand through `loadFeature`.
 - `pageWorld/`: code that runs in the page's own world, built into `inject.js`: React and Angular

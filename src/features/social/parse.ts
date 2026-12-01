@@ -82,21 +82,24 @@ export interface Community {
 	role: string
 	rank: number
 	members: number
+	/** Shared with whoever is looking, which puts it first in every order. */
+	mutual?: boolean
 }
 
 /** Ties keep their earlier order, so Default is where each sort starts from. */
 export const sortCommunities = <T extends Community>(list: readonly T[], by: CommunitySort): T[] => {
 	const byName = (a: T, b: T) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" })
+	const mutualFirst = (a: T, b: T) => Number(!!b.mutual) - Number(!!a.mutual)
 
 	switch (by) {
 		case "rank":
-			return list.toSorted((a, b) => b.rank - a.rank)
+			return list.toSorted((a, b) => mutualFirst(a, b) || b.rank - a.rank)
 		case "members":
-			return list.toSorted((a, b) => b.members - a.members)
+			return list.toSorted((a, b) => mutualFirst(a, b) || b.members - a.members)
 		case "name":
-			return list.toSorted(byName)
+			return list.toSorted((a, b) => mutualFirst(a, b) || byName(a, b))
 		default:
-			return [...list]
+			return list.toSorted(mutualFirst)
 	}
 }
 

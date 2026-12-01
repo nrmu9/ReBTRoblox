@@ -18,6 +18,8 @@ import {
 import { getPlaceVersions } from "@/features/game/placeVersion"
 import { on } from "@/dom/events"
 import { find, req } from "@/dom/query"
+import { storeSearch } from "@/features/game/storeSales"
+import { upgradeSelect } from "@/ui/upgradeSelect"
 
 // The first page is asked for with the page, to know if there is more than one place.
 
@@ -63,25 +65,16 @@ const fillPane = (pane: HTMLElement, places: UniversePlace[], withSort: boolean)
 	const content = html`<div class="btr-subplaces-content">
 		<div class="container-header btr-store-header">
 			<h2>Subplaces <span class="btr-store-count text-label">${formatNumber(places.length)}</span></h2>
-			<div class="btr-store-controls">
-				<input
-					type="text"
-					class="input-field form-control btr-store-search"
-					placeholder="Search places"
-					aria-label="Search places"
-				/>
-			</div>
+			<div class="btr-store-controls"></div>
 		</div>
 		<div class="btr-place-cards"></div>
 		<p class="section-content-off btr-store-empty" hidden>No places match your search.</p>
 		<button type="button" class="btn-control-md btn-full-width btr-store-more" hidden>See More</button>
 	</div>`
 
-	const search = req<HTMLInputElement>(content, ".btr-store-search")
-	const select = html<HTMLSelectElement>`<select
-		class="input-field rbx-select select-option"
-		aria-label="Sort places"
-	></select>`
+	const { element: searchBox, input: search } = storeSearch("Search places")
+	const select = html<HTMLSelectElement>`<select aria-label="Sort places"></select>`
+	req(content, ".btr-store-controls").append(searchBox)
 	const list = req(content, ".btr-place-cards")
 	const empty = req(content, ".btr-store-empty")
 	const more = req<HTMLButtonElement>(content, ".btr-store-more")
@@ -91,9 +84,8 @@ const fillPane = (pane: HTMLElement, places: UniversePlace[], withSort: boolean)
 	}
 
 	if (withSort) {
-		const group = html`<div class="rbx-select-group select-group"></div>`
-		group.append(select, html`<span class="icon-arrow icon-down-16x16"></span>`)
-		req(content, ".btr-store-controls").append(group)
+		req(content, ".btr-store-controls").append(select)
+		void upgradeSelect(select, { label: "Sort places", size: "small", className: "btr-store-sort" })
 	}
 
 	const versions = new Map<number, number>()

@@ -352,7 +352,6 @@ export const showMajorRelease = (major: Release, others: Release[], onDismiss?: 
 		className: "btr-major",
 		overlayClass: "btr-major-overlay",
 		closeButton: false,
-		fade: true,
 		signal: replaced.signal,
 		onClose: () => {
 			replaceShown = null
