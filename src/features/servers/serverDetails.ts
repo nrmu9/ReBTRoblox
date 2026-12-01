@@ -29,29 +29,28 @@ const locateServer = (details: ServerAddress): ServerDetails => {
 					success: false,
 					status: details.status,
 					statusText: "Unknown",
-					statusTextLong: "Couldn't get this server's location: it's full",
+					statusTextLong: "Unable to fetch server location: Server is full",
 				}
 			case 12:
 				return {
 					success: false,
 					status: details.status,
 					statusText: "Unknown",
-					statusTextLong:
-						"Couldn't get this server's location: you don't have access to this place",
+					statusTextLong: "Unable to fetch server location: You do not have access to this place",
 				}
 			case null:
 				return {
 					success: false,
 					status: null,
 					statusText: "Unknown",
-					statusTextLong: "Couldn't get this server's location: Roblox didn't answer",
+					statusTextLong: "Unable to fetch server location: Roblox did not answer",
 				}
 			default:
 				return {
 					success: false,
 					status: details.status,
 					statusText: "Unknown",
-					statusTextLong: `Couldn't get this server's location: unknown status ${details.status}`,
+					statusTextLong: `Unable to fetch server location: Unknown status ${details.status}`,
 				}
 		}
 	}
