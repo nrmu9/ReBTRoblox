@@ -34,12 +34,14 @@ import { isRecord, str } from "@/api/check"
 import { fetchFile } from "@/api/files"
 import { FIT_REQUEST_TIMEOUT, fitLayered, type FitFailure } from "@/engine/Avatar/layeredFit"
 import { placeLayeredPart } from "@/engine/Avatar/layeredPart"
+import { matchVerticesByUv } from "@/engine/Avatar/layeredMatch"
+import { sampleSurface, transferSkin, type BodySurface, type SkinSource } from "@/engine/Avatar/skinTransfer"
 import { AccessoryAssetTypeIds } from "@/engine/assetTypes"
 import { EventEmitter } from "@/engine/EventEmitter"
 import { meshPrimitive, partPrimitive, Primitive, primitiveMesh } from "@/engine/Avatar/Primitives"
 import { Material, materialSurface, materialUvs } from "@/engine/Avatar/Materials"
 import { decalMesh, NormalId, type PartDecal } from "@/engine/Avatar/Decals"
-import type { Mesh } from "@/engine/Parser/MeshParser"
+import type { Mesh, MeshBone } from "@/engine/Parser/MeshParser"
 import type { PoseClip } from "@/engine/Parser/AnimationParser"
 import type { CFrameTuple, UVBox, Vector3Tuple } from "@/engine/types"
 
@@ -274,6 +276,12 @@ export const RBXAvatar = (() => {
 
 	type RigSkeleton = THREE.Skeleton & { btr_apply?: () => void }
 
+	/** The body's surface for AutoSkin clothing to take skin from, its bones named as the rig's joints. */
+	interface BodySkinSources {
+		names: string[]
+		surface: BodySurface
+	}
+
 	interface Layered {
 		wrapTarget?: WrapTarget | undefined
 		wrapLayer?: WrapLayer | undefined
@@ -407,9 +415,11 @@ export const RBXAvatar = (() => {
 		acc.asset.assetTypeId === AssetType.EyebrowAccessory ||
 		acc.asset.assetTypeId === AssetType.EyelashAccessory
 
-	/** AutoSkin clothing Roblox skins itself can't follow joints here; brows and lashes sit on the head, which moves as one apart from its face. */
-	const breaksWhenAnimated = (acc: Accessory) =>
-		!!acc.wrapLayer?.autoSkin && !acc.ownSkin && !isFaceMakeup(acc)
+	/** AutoSkin clothing that takes its skin from the body; brows and lashes follow the face instead. */
+	const takesBodySkin = (acc: Accessory) => !!acc.wrapLayer?.autoSkin && !acc.ownSkin && !isFaceMakeup(acc)
+
+	/** AutoSkin clothing that is rigid until a layered fit gives it the body's skin. */
+	const breaksWhenAnimated = (acc: Accessory) => takesBodySkin(acc) && !acc.obj?.rbxBones
 
 	const AutoSkinEnabledPreserve = 1
 
@@ -434,8 +444,7 @@ export const RBXAvatar = (() => {
 		AssetType.ShoulderAccessory,
 	])
 
-	const breaksWhenHolding = (acc: Accessory) =>
-		breaksWhenAnimated(acc) && ArmCoveringAssetTypes.has(acc.asset.assetTypeId)
+	const coversRightArm = (acc: Accessory) => ArmCoveringAssetTypes.has(acc.asset.assetTypeId)
 
 	/** A skeleton over bones the avatar poses itself; three only uploads them when asked. */
 	function bindSkeleton(obj: RigMesh, bones: FaceSkinBone[]) {
@@ -489,6 +498,81 @@ export const RBXAvatar = (() => {
 		}
 	}
 
+	/** A skeleton over the mesh's own bones, which updateBones poses. */
+	function bindOwnSkeleton(obj: RigMesh, bones: SkinBone[]) {
+		const skeleton: RigSkeleton = new THREE.Skeleton(
+			bones as unknown as THREE.Bone[],
+			bones.map((x) => x.inverse),
+		)
+		obj.skeleton = skeleton
+
+		skeleton.btr_apply = skeleton.update
+		skeleton.update = () => {}
+
+		;(obj as unknown as THREE.SkinnedMesh).bind(skeleton, new THREE.Matrix4())
+	}
+
+	/** AutoSkin clothing skinned from the body it was fitted to, its bones the rig's joints. */
+	function applyBodySkin(obj: RigMesh, sources: BodySkinSources) {
+		const position = obj.geometry.getAttribute("position")
+		if (!position) {
+			return
+		}
+
+		const positions = new Float32Array(position.count * 3)
+		const point = new THREE.Vector3()
+
+		for (let i = 0; i < position.count; i++) {
+			point
+				.fromBufferAttribute(position, i)
+				.applyMatrix4(obj.layeredMatrix)
+				.toArray(positions, i * 3)
+		}
+
+		const skin = transferSkin(positions, sources.surface, sources.names.length)
+
+		// Only the bones the clothing uses, renumbered.
+		const used = new Map<number, number>()
+		const bones: SkinBone[] = []
+
+		for (let i = 0; i < skin.skinIndices.length; i++) {
+			if ((skin.skinWeights[i] ?? 0) <= 0) {
+				skin.skinIndices[i] = 0
+				continue
+			}
+
+			const index = skin.skinIndices[i] ?? 0
+			let local = used.get(index)
+
+			if (local === undefined) {
+				local = bones.length
+				used.set(index, local)
+				bones.push({
+					name: sources.names[index],
+					cframe: new THREE.Matrix4(),
+					count: 0,
+					matrixWorld: new THREE.Matrix4(),
+					inverse: new THREE.Matrix4(),
+				})
+			}
+
+			skin.skinIndices[i] = local
+			must(bones[local], "bone").count += 1
+		}
+
+		if (bones.length === 0) {
+			return
+		}
+
+		obj.skeleton?.dispose()
+		obj.isSkinnedMesh = true
+		obj.rbxBones = bones
+
+		obj.geometry.setAttribute("skinIndex", new THREE.Uint16BufferAttribute(skin.skinIndices, 4))
+		obj.geometry.setAttribute("skinWeight", new THREE.Float32BufferAttribute(skin.skinWeights, 4))
+		bindOwnSkeleton(obj, bones)
+	}
+
 	/** A rig part, an accessory, or a composite's plain mesh. */
 	type MeshTarget = Pick<THREE.Mesh, "geometry" | "visible"> & { rbxLayered?: Layered }
 
@@ -536,16 +620,7 @@ export const RBXAvatar = (() => {
 					bones.push(bone)
 				}
 
-				const skeleton: RigSkeleton = new THREE.Skeleton(
-					bones as unknown as THREE.Bone[],
-					bones.map((x) => x.inverse),
-				)
-				rig.skeleton = skeleton
-
-				skeleton.btr_apply = skeleton.update
-				skeleton.update = () => {}
-
-				obj.bind(skeleton, new THREE.Matrix4())
+				bindOwnSkeleton(rig, bones)
 			} else {
 				rig.isSkinnedMesh = false
 				delete rig.rbxBones
@@ -2823,10 +2898,11 @@ export const RBXAvatar = (() => {
 					}
 				}
 
-				if (breaksWhenAnimated(acc)) {
-					const hidden = animating
+				if (takesBodySkin(acc)) {
+					// Rigid until the fit skins it, and for good when no fit can.
+					const hidden = animating && breaksWhenAnimated(acc)
 
-					if (hidden) {
+					if (hidden && this.staysRigid(acc)) {
 						this.hasInvalidAutoSkinnedAccessories = true
 						hasInvalidLayeredClothing = true
 					}
@@ -3690,16 +3766,94 @@ export const RBXAvatar = (() => {
 			this.updateToolHold()
 		}
 
+		/** AutoSkin clothing still rigid that no layered fit will skin. */
+		staysRigid(acc: Accessory) {
+			return (
+				breaksWhenAnimated(acc) &&
+				(this.playerType !== "R15" ||
+					!SETTINGS.get("general.previewLayeredClothing") ||
+					!!invalidLayeredAssetIds[acc.asset.id] ||
+					!!this.layeredFitFailed)
+			)
+		}
+
+		/** The body as the fit left it, skinned to the rig's joints: R15+ parts by their own skin, others each as one bone. */
+		_bodySkinSources(): BodySkinSources {
+			const names: string[] = []
+			const indexOf = (name: string) => {
+				let index = names.indexOf(name)
+				if (index === -1) {
+					index = names.length
+					names.push(name)
+				}
+				return index
+			}
+
+			const sources: SkinSource[] = []
+			const point = new THREE.Vector3()
+			const scale = new THREE.Vector3()
+
+			for (const part of Object.values(this.parts)) {
+				const mesh = part.rbxMesh
+				if (!mesh || !(part.name in this.joints)) {
+					continue
+				}
+
+				const count = mesh.vertices.length / 3
+				const positions = new Float32Array(count * 3)
+				scale.fromArray(part.rbxScale)
+
+				for (let i = 0; i < count; i++) {
+					point
+						.fromArray(mesh.vertices, i * 3)
+						.multiply(scale)
+						.applyMatrix4(part.layeredMatrix)
+						.toArray(positions, i * 3)
+				}
+
+				const own = indexOf(part.name)
+				let skinIndices: Uint16Array
+				let skinWeights: Float32Array
+
+				if (mesh.bones?.length && mesh.skinIndices && mesh.skinWeights) {
+					// A bone without a joint, as R15+ spines and faces have, moves with the nearest jointed one above it.
+					const boneIndex = mesh.bones.map((bone) => {
+						let at: MeshBone | undefined = bone
+						while (at && !(at.name && at.name in this.joints)) {
+							at = at.parent
+						}
+						return at?.name ? indexOf(at.name) : own
+					})
+
+					skinIndices = Uint16Array.from(mesh.skinIndices, (index) => boneIndex[index] ?? own)
+					skinWeights = mesh.skinWeights
+				} else {
+					skinIndices = new Uint16Array(count * 4).fill(own)
+					skinWeights = new Float32Array(count * 4)
+
+					for (let i = 0; i < count; i++) {
+						skinWeights[i * 4] = 1
+					}
+				}
+
+				sources.push({ positions, faces: mesh.faces, skinIndices, skinWeights })
+			}
+
+			return { names, surface: sampleSurface(sources, names.length) }
+		}
+
 		/**
 		 * Raises the right arm while a tool is held, unless clothing on that arm can't follow it.
 		 * Posed as in Roblox's 2D pictures, R15 also stands in its idle pose, and a tool's ThumbnailPose replaces the hold.
 		 */
 		updateToolHold() {
-			const holding = this.accessories.some(isToolPart) && !this.accessories.some(breaksWhenHolding)
+			const holding =
+				this.accessories.some(isToolPart) &&
+				!this.accessories.some((acc) => coversRightArm(acc) && this.staysRigid(acc))
 			const posing =
 				!!this.thumbnailPosing &&
 				this.playerType === "R15" &&
-				!this.accessories.some(breaksWhenAnimated)
+				!this.accessories.some((acc) => this.staysRigid(acc))
 			const pose =
 				(holding && posing && this.accessories.find((acc) => acc.thumbnailPose)?.thumbnailPose) ||
 				null
@@ -4051,10 +4205,6 @@ export const RBXAvatar = (() => {
 						return false
 					}
 
-					if (breaksWhenAnimated(acc) && !acc.obj.visible) {
-						continue
-					}
-
 					if (accessories.length >= 10) {
 						// too many: drop the first one of lower or equal priority
 						const index = accessories.findIndex(
@@ -4200,6 +4350,8 @@ export const RBXAvatar = (() => {
 						this.trigger("loadFailed")
 					}
 
+					// Without a fit, AutoSkin clothing stays rigid and the poses it would break are dropped.
+					this.updateToolHold()
 					this.trigger("layeredRequestStateChanged", null)
 				})
 		}
@@ -4652,6 +4804,7 @@ export const RBXAvatar = (() => {
 			}
 
 			const handleGroups = groups.filter((x) => x.name.startsWith("Handle"))
+			let bodySkin: BodySkinSources | undefined
 			let numEmptyAccessoriesAccepted = request.accessories.length - handleGroups.length
 
 			for (const acc of this.accessories) {
@@ -4692,6 +4845,31 @@ export const RBXAvatar = (() => {
 					for (const group of handleGroups) {
 						if (group.uvs.length === mesh.uvs.length) {
 							matches.push({ group, mapping: null })
+						}
+					}
+				}
+
+				// The render can split a skinned mesh into pieces, copying the vertices they share, with every face kept.
+				if (matches.length === 0) {
+					obj.layeredMatrix.multiplyMatrices(
+						must(acc.parent, "parent").layeredMatrix,
+						acc.bakedCFrame,
+					)
+					transform.copy(obj.layeredMatrix).invert().multiply(inverseRenderMatrix)
+
+					for (const group of handleGroups) {
+						if (group.faces.length !== mesh.faces.length || group.uvs.length <= mesh.uvs.length) {
+							continue
+						}
+
+						const local = new Float32Array(group.vertices.length)
+						for (let i = 0; i < group.vertices.length; i += 3) {
+							tempVector.fromArray(group.vertices, i).applyMatrix4(transform).toArray(local, i)
+						}
+
+						const mapping = matchVerticesByUv(mesh.uvs, mesh.vertices, group.uvs, local)
+						if (mapping) {
+							matches.push({ group, mapping })
 						}
 					}
 				}
@@ -4824,15 +5002,18 @@ export const RBXAvatar = (() => {
 					}
 
 					obj.geometry.setIndex(new THREE.BufferAttribute(faces, 1))
-				} else {
-					obj.geometry.deleteAttribute("position")
-					obj.geometry.deleteAttribute("normal")
-					obj.geometry.deleteAttribute("uv")
-					obj.geometry.setIndex(null)
-				}
 
-				if (isFaceMakeup(acc)) {
-					obj.visible = true
+					if (takesBodySkin(acc)) {
+						bodySkin ??= this._bodySkinSources()
+						applyBodySkin(obj, bodySkin)
+					}
+
+					if (isFaceMakeup(acc)) {
+						obj.visible = true
+					}
+				} else {
+					// Its skin goes too: three reads the vertex count of a skinned mesh even when it's empty.
+					clearGeometry(obj)
 				}
 
 				obj.rbxLayered = {
