@@ -23,6 +23,9 @@ const FRAME_MARGIN = 1.12
 const FRAME_DROP = 0.016
 // How far past the body, as a share of its height, accessories still count toward the framing.
 const ACCESSORY_REACH = 0.25
+// Holding gear, Roblox zooms to fit the whole avatar's box by its diagonal, as Studio's zoom to extents does.
+const GEAR_FRAME_MARGIN = 1.2
+const GEAR_FRAME_DROP = 0.004
 
 const LOAD_TIMEOUT = 45e3
 // Counted from when the outfit's list came: deleted items take seconds of retries to give up.
@@ -128,8 +131,11 @@ const expandByMesh = (box: THREE.Box3, object: THREE.Object3D) => {
 	}
 }
 
-/** The avatar standing still; like Roblox's pictures, big accessories such as wings may go past it. */
-const restingBox = (preview: AvatarPreviewer): THREE.Box3 => {
+/**
+ * The avatar standing still; like Roblox's pictures, big accessories such as wings may go past it,
+ * unless it holds gear, when everything counts.
+ */
+const restingBox = (preview: AvatarPreviewer): { box: THREE.Box3; holding: boolean } => {
 	const { avatar, scene } = preview
 	const wasDisabled = !!avatar.animationsDisabled
 	avatar.animationsDisabled = true
@@ -148,26 +154,21 @@ const restingBox = (preview: AvatarPreviewer): THREE.Box3 => {
 
 	avatar.root.traverseVisible((object) => expandByMesh(all, object))
 
-	if (body.isEmpty()) {
-		return all
-	}
+	const holding = avatar.accessories.some(
+		(acc) => acc.asset.assetTypeId === AssetType.Gear && acc.obj.visible,
+	)
 
-	// Roblox's pictures keep a held tool in view, however far it reaches.
-	const tools = new THREE.Box3()
-
-	for (const acc of avatar.accessories) {
-		if (acc.asset.assetTypeId === AssetType.Gear && acc.obj.visible) {
-			expandByMesh(tools, acc.obj)
-		}
+	if (body.isEmpty() || holding) {
+		return { box: all, holding }
 	}
 
 	const reach = body.getSize(point).y * ACCESSORY_REACH
-	return all.intersect(body.expandByScalar(reach)).union(tools)
+	return { box: all.intersect(body.expandByScalar(reach)), holding }
 }
 
 /** The whole avatar in view from this angle, framed as Roblox's outfit pictures frame it. */
 const frameAvatar = (preview: AvatarPreviewer): View => {
-	const box = restingBox(preview)
+	const { box, holding } = restingBox(preview)
 	const { camera } = preview.scene
 
 	if (box.isEmpty()) {
@@ -179,9 +180,11 @@ const frameAvatar = (preview: AvatarPreviewer): View => {
 	const width = Math.max(size.x, size.z)
 	const fit = Math.max(size.y / 2 / tan, width / 2 / (tan * (camera.aspect || 1)))
 
-	const zoom = fit * FRAME_MARGIN + width / 2
+	const zoom = holding
+		? (GEAR_FRAME_MARGIN * size.length()) / 2 / (tan * Math.min(1, camera.aspect || 1))
+		: fit * FRAME_MARGIN + width / 2
 	const focus = box.getCenter(new THREE.Vector3())
-	focus.y -= FRAME_DROP * 2 * zoom * tan
+	focus.y -= (holding ? GEAR_FRAME_DROP : FRAME_DROP) * 2 * zoom * tan
 
 	return { rotation: THUMB_ROTATION.clone(), zoom, focus }
 }

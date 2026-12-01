@@ -61,7 +61,6 @@ interface LightSource {
 	range: number
 	angle: number
 	direction: THREE.Vector3
-	shadows: boolean
 }
 
 /** What beams and trails share: a textured strip between two attachments. */
@@ -390,7 +389,6 @@ const fromInstance = (
 				range: Math.min(+(inst["Range"] ?? (inst["ClassName"] === "PointLight" ? 8 : 16)), 60),
 				angle: +(inst["Angle"] ?? 90),
 				direction: normal(inst["Face"], 5),
-				shadows: !!inst["Shadows"],
 			}
 
 		case "Beam": {
@@ -629,6 +627,8 @@ const sortMatrix = new THREE.Matrix4()
 const tempVector = new THREE.Vector3()
 const tempColor = new THREE.Color()
 const tempQuat = new THREE.Quaternion()
+const toCentre = new THREE.Vector3()
+const spotDirection = new THREE.Vector3()
 
 /** Partial narrows a cylinder at the emission end, holes a disc and caps a sphere. */
 export const shapePoint = (
@@ -1593,27 +1593,24 @@ class TrailRuntime {
 	}
 }
 
-/** So a Roblox light of brightness 1 lights what is near it about as much as the scene's sun. */
-const LIGHT_SCALE = Math.PI * 2
+/** How much a light of brightness 1 at the avatar tints it, fitted to Roblox's pictures. */
+const LIGHT_TINT = Math.PI * 0.55
+/** Brighter lights tint no more in Roblox's pictures. */
+const MAX_BRIGHTNESS = 1
+/** About half an avatar's height. */
+const BODY_RADIUS = 2
 
 export class AccessoryEffects {
 	private readonly emitters: Array<{ emitter: Emitter; source: EmitterSource }> = []
-	private readonly lights: Array<{ light: THREE.PointLight | THREE.SpotLight; source: LightSource }> = []
+	private readonly lights: Array<{ light: THREE.AmbientLight; source: LightSource }> = []
 	private readonly ribbons: Array<{
 		runtime: BeamRuntime | TrailRuntime
 		source: BeamSource | TrailSource
 	}> = []
-	private readonly parent: THREE.Object3D
-	/** A light here casts shadows, so the avatar has to receive them. */
-	private readonly shadowing: boolean
 	private last = 0
 	private time = 0
 
-	/** `shadows` costs a render per shadow-casting light. */
-	constructor(sources: EffectSource[], parent: THREE.Object3D, options: { shadows?: boolean } = {}) {
-		this.parent = parent
-		let shadowing = false
-
+	constructor(sources: EffectSource[], parent: THREE.Object3D) {
 		for (const source of sources) {
 			if (source.kind === "particles") {
 				const emitter = new Emitter(source)
@@ -1624,43 +1621,12 @@ export class AccessoryEffects {
 				parent.add(runtime.ribbon.mesh)
 				this.ribbons.push({ runtime, source })
 			} else {
-				const light =
-					source.type === "point"
-						? new THREE.PointLight(source.color, source.brightness * LIGHT_SCALE, source.range, 1)
-						: new THREE.SpotLight(
-								source.color,
-								source.brightness * LIGHT_SCALE,
-								source.range,
-								Math.min(Math.PI / 2, ((source.angle / 2) * Math.PI) / 180),
-								0.3,
-								1,
-							)
-
-				// Spot lights only: three has no VSM shadows for point lights.
-				light.castShadow = !!options.shadows && source.shadows && source.type === "spot"
-
-				if (light.castShadow) {
-					shadowing = true
-					light.shadow.mapSize.set(512, 512)
-					light.shadow.camera.near = 0.2
-					light.shadow.camera.far = source.range
-					light.shadow.radius = 2
-					// Less than this striped the ground and the arms with acne.
-					light.shadow.normalBias = 0.1
-					light.shadow.bias = -0.001
-				}
-
+				// Roblox's pictures light from a coarse grid, which tints the whole body alike, however it faces.
+				const light = new THREE.AmbientLight(source.color.clone().convertSRGBToLinear(), 0)
 				parent.add(light)
-
-				if (light instanceof THREE.SpotLight) {
-					parent.add(light.target)
-				}
-
 				this.lights.push({ light, source })
 			}
 		}
-
-		this.shadowing = shadowing
 	}
 
 	private place(out: THREE.Matrix4, local: THREE.Matrix4, handle: THREE.Matrix4, scale: number) {
@@ -1671,8 +1637,8 @@ export class AccessoryEffects {
 		return out.premultiply(handle)
 	}
 
-	/** `handle` is the Handle's place in the avatar's space without scale. */
-	update(handle: THREE.Matrix4, scale: number, visible: boolean) {
+	/** `handle` is the Handle's place in the avatar's space without scale; `centre` is the body's, which lights tint by how near they are. */
+	update(handle: THREE.Matrix4, scale: number, visible: boolean, centre: THREE.Vector3) {
 		const now = performance.now() / 1000
 		// After a pause the preview catches up gently instead of in one jump.
 		const dt = this.last ? Math.min(0.1, now - this.last) : 0
@@ -1686,15 +1652,6 @@ export class AccessoryEffects {
 			runtime.update(from, to, scale, runtime instanceof BeamRuntime ? this.time : visible ? dt : 0)
 		}
 
-		// Kept up each frame, as the avatar's parts come and go.
-		if (this.shadowing && visible) {
-			this.parent.traverse((obj) => {
-				if ((obj as THREE.Mesh).isMesh && obj.castShadow) {
-					obj.receiveShadow = true
-				}
-			})
-		}
-
 		for (const { emitter, source } of this.emitters) {
 			emitter.mesh.visible = visible
 			tempMatrix.copy(source.local)
@@ -1706,18 +1663,26 @@ export class AccessoryEffects {
 
 		for (const { light, source } of this.lights) {
 			light.visible = visible
-			tempMatrix.copy(source.local)
-			tempMatrix.elements[12] *= scale
-			tempMatrix.elements[13] *= scale
-			tempMatrix.elements[14] *= scale
-			tempMatrix.premultiply(handle)
-			light.position.setFromMatrixPosition(tempMatrix)
+			this.place(tempMatrix, source.local, handle, scale)
+			tempVector.setFromMatrixPosition(tempMatrix)
+			toCentre.subVectors(centre, tempVector)
 
-			if (light instanceof THREE.SpotLight) {
+			const distance = toCentre.length()
+			let shining = true
+
+			if (source.type === "spot") {
 				tempQuat.setFromRotationMatrix(tempMatrix)
-				light.target.position.copy(source.direction).applyQuaternion(tempQuat).add(light.position)
-				light.target.updateMatrixWorld()
+				spotDirection.copy(source.direction).applyQuaternion(tempQuat)
+
+				// The cone has to reach some of the body, not its middle.
+				const spread =
+					THREE.MathUtils.degToRad(source.angle / 2) +
+					Math.asin(Math.min(1, BODY_RADIUS / distance))
+				shining = spotDirection.angleTo(toCentre) <= spread
 			}
+
+			const reach = Math.max(0, 1 - distance / source.range) ** 2
+			light.intensity = shining ? LIGHT_TINT * Math.min(source.brightness, MAX_BRIGHTNESS) * reach : 0
 		}
 	}
 
@@ -1732,11 +1697,6 @@ export class AccessoryEffects {
 
 		for (const { light } of this.lights) {
 			light.removeFromParent()
-
-			if (light instanceof THREE.SpotLight) {
-				light.target.removeFromParent()
-			}
-
 			light.dispose()
 		}
 

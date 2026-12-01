@@ -35,6 +35,7 @@ import { fetchFile } from "@/api/files"
 import { FIT_REQUEST_TIMEOUT, fitLayered, type FitFailure } from "@/engine/Avatar/layeredFit"
 import { AccessoryAssetTypeIds } from "@/engine/assetTypes"
 import { EventEmitter } from "@/engine/EventEmitter"
+import { meshPrimitive, partPrimitive, Primitive, primitiveMesh } from "@/engine/Avatar/Primitives"
 import type { Mesh } from "@/engine/Parser/MeshParser"
 import type { CFrameTuple, UVBox, Vector3Tuple } from "@/engine/types"
 
@@ -113,7 +114,15 @@ export const RBXAvatar = (() => {
 		Color3uint8?: Vector3Tuple
 		BrickColor?: number
 		Material?: number
+		/** Part.Shape; older files spell it lowercase. */
+		Shape?: number
+		shape?: number
+		MeshType?: number
 	}
+
+	const PartClassNames = new Set(["Part", "MeshPart", "WedgePart"])
+	/** A part's mesh instance, which a SpecialMesh can also make one of the built-in shapes. */
+	const MeshClassNames = new Set(["SpecialMesh", "BlockMesh", "CylinderMesh"])
 
 	/** R6 CharacterMesh, whose asset ids are int64s. */
 	interface CharacterMeshInst {
@@ -297,6 +306,8 @@ export const RBXAvatar = (() => {
 		scaleType: string | null
 		scale?: Vec3 | null
 		meshId?: string | null
+		/** A part with no mesh file, shown as its built-in shape. */
+		primitive?: Primitive
 		texId?: string | null
 		wrapLayer?: WrapLayer
 		vertexColor?: Vec3 | null
@@ -327,6 +338,19 @@ export const RBXAvatar = (() => {
 			obj.visible = false
 		}
 	}
+
+	/** Clothing that can reach down the right arm, the only limb the tool hold moves. */
+	const ArmCoveringAssetTypes: ReadonlySet<number> = new Set([
+		AssetType.TShirtAccessory,
+		AssetType.ShirtAccessory,
+		AssetType.JacketAccessory,
+		AssetType.SweaterAccessory,
+		AssetType.DressSkirtAccessory,
+		AssetType.ShoulderAccessory,
+	])
+
+	const breaksWhenHolding = (acc: Accessory) =>
+		breaksWhenAnimated(acc) && ArmCoveringAssetTypes.has(acc.asset.assetTypeId)
 
 	/** A skeleton over bones the avatar poses itself; three only uploads them when asked. */
 	function bindSkeleton(obj: RigMesh, bones: FaceSkinBone[]) {
@@ -1537,10 +1561,10 @@ export const RBXAvatar = (() => {
 
 			const addParts = (inst: ModelInst) => {
 				for (const child of inst.Children) {
-					if ((child.ClassName === "Part" || child.ClassName === "MeshPart") && child.CFrame) {
+					if (PartClassNames.has(child.ClassName) && child.CFrame) {
 						const acc = this.readPart(child)
 
-						if (acc?.meshId || acc?.effects.length) {
+						if (acc?.meshId || acc?.primitive !== undefined || acc?.effects.length) {
 							acc.grip = fromGrip.clone().multiply(CFrameToMatrix4(...child.CFrame))
 							state.accessories.push(acc)
 						}
@@ -1553,7 +1577,7 @@ export const RBXAvatar = (() => {
 			addParts(tool)
 		}
 
-		/** A part's mesh, look and effects, or null for a part with no mesh or effects to show. */
+		/** A part's mesh or shape, look and effects, or null for a part with nothing to show. */
 		readPart(part: ModelInst): Accessory | null {
 			let baseColor: Vector3Tuple | undefined = part.Color || part.Color3uint8
 			if (!baseColor) {
@@ -1606,8 +1630,26 @@ export const RBXAvatar = (() => {
 					}
 				}
 			} else {
-				const meshInst = part.Children.find((x) => x.ClassName === "SpecialMesh")
-				if (!meshInst) {
+				const size = part.Size || part.size
+				const meshInst = part.Children.find((x) => MeshClassNames.has(x.ClassName))
+				const primitive = !size
+					? null
+					: meshInst
+						? meshPrimitive(meshInst.ClassName, meshInst.MeshType, size, meshInst.Scale)
+						: partPrimitive(part.ClassName, part.Shape ?? part.shape, size)
+
+				if (primitive) {
+					if (acc.opacity <= 0) {
+						return acc.effects.length ? acc : null
+					}
+
+					acc.primitive = primitive.shape
+					acc.scale = [...primitive.scale]
+					acc.offset = meshInst?.Offset ? [...meshInst.Offset] : null
+					return acc
+				}
+
+				if (meshInst?.ClassName !== "SpecialMesh") {
 					return acc.effects.length ? acc : null
 				}
 
@@ -1737,6 +1779,7 @@ export const RBXAvatar = (() => {
 	const skinnedWorld = new THREE.Matrix4()
 	const handleMatrix = new THREE.Matrix4()
 	const offsetMatrix = new THREE.Matrix4()
+	const bodyCentre = new THREE.Vector3()
 
 	const objCache: Record<string, string> = {}
 
@@ -1902,7 +1945,6 @@ export const RBXAvatar = (() => {
 		declare hasInvalidAutoSkinnedAccessories?: boolean
 		/** Set by the previewer. */
 		declare animationsDisabled?: boolean
-		declare lightShadows?: boolean
 
 		constructor() {
 			super()
@@ -2352,9 +2394,8 @@ export const RBXAvatar = (() => {
 			this.root.position.copy(this.offset)
 
 			const rootPart = this.parts["HumanoidRootPart"]
-			rootPart?.matrixNoScale
-				.makeRotationFromEuler(this.offsetRot)
-				.setPosition(0, this.hipHeight + (rootPart?.rbxSize[1] ?? 0) / 2, 0)
+			bodyCentre.set(0, this.hipHeight + (rootPart?.rbxSize[1] ?? 0) / 2, 0)
+			rootPart?.matrixNoScale.makeRotationFromEuler(this.offsetRot).setPosition(bodyCentre)
 
 			for (const joint of this.sortedJointsArray) {
 				const transform = animator.getJointTransform(joint.part0.name, joint.part1.name)
@@ -2381,6 +2422,9 @@ export const RBXAvatar = (() => {
 			}
 
 			this.hasInvalidAutoSkinnedAccessories = false
+			// The tool hold only plays with clothing it leaves whole, so only other animations break it.
+			const holdTracks = this.toolHold?.tracks ?? []
+			const animating = this.animator.animations.some((x) => !holdTracks.includes(x))
 
 			for (const acc of this.accessories) {
 				if (!acc.parent) {
@@ -2400,7 +2444,7 @@ export const RBXAvatar = (() => {
 				}
 
 				if (breaksWhenAnimated(acc)) {
-					const hidden = this.animator.animations.length > 0
+					const hidden = animating
 
 					if (hidden) {
 						this.hasInvalidAutoSkinnedAccessories = true
@@ -2417,9 +2461,7 @@ export const RBXAvatar = (() => {
 				acc.obj.matrixWorldNeedsUpdate = true
 
 				if (acc.effects?.length) {
-					acc.effectsRuntime ??= new AccessoryEffects(acc.effects, this.root, {
-						shadows: !!this.lightShadows,
-					})
+					acc.effectsRuntime ??= new AccessoryEffects(acc.effects, this.root)
 					handleMatrix.copy(acc.obj.matrixNoScale)
 
 					if (acc.offset) {
@@ -2429,7 +2471,12 @@ export const RBXAvatar = (() => {
 					}
 
 					const mod = acc.obj.rbxScaleMod
-					acc.effectsRuntime.update(handleMatrix, (mod.x + mod.y + mod.z) / 3, acc.obj.visible)
+					acc.effectsRuntime.update(
+						handleMatrix,
+						(mod.x + mod.y + mod.z) / 3,
+						acc.obj.visible,
+						bodyCentre,
+					)
 				}
 			}
 
@@ -3246,10 +3293,10 @@ export const RBXAvatar = (() => {
 			this.updateToolHold()
 		}
 
-		/** Raises the right arm while a tool is held, unless clothing that can't follow it is worn. */
+		/** Raises the right arm while a tool is held, unless clothing on that arm can't follow it. */
 		updateToolHold() {
 			const holding =
-				this.accessories.some((acc) => acc.grip) && !this.accessories.some(breaksWhenAnimated)
+				this.accessories.some((acc) => acc.grip) && !this.accessories.some(breaksWhenHolding)
 			const animId = !holding ? null : this.playerType === "R6" ? ToolHoldAnims.R6 : ToolHoldAnims.R15
 
 			if (animId === (this.toolHold?.animId ?? null)) {
@@ -3441,6 +3488,9 @@ export const RBXAvatar = (() => {
 					applyMesh(obj, lod)
 					hideUnfittedFace(acc, obj)
 				})
+			} else if (acc.primitive !== undefined) {
+				obj.rbxMesh = primitiveMesh(acc.primitive)
+				applyMesh(obj, obj.rbxMesh)
 			}
 
 			if (acc.wrapLayer) {

@@ -735,8 +735,6 @@ export class ItemPreviewer extends AvatarPreviewer {
 		super()
 
 		window.scene = this.scene
-		// One item at a time here; hover previews leave these off as they open on every card.
-		this.avatar.lightShadows = true
 		this.currentOutfit = "current"
 		this.isVisible = false
 		this.animMap = {}
