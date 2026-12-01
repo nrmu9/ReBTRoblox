@@ -1108,8 +1108,14 @@ export const showInsights = (host: InsightsHost): void => {
 		}
 	}
 
+	// clientWidth counts the padding, which the charts can't use.
+	const usableWidth = () => {
+		const style = getComputedStyle(root)
+		return root.clientWidth - (parseFloat(style.paddingLeft) || 0) - (parseFloat(style.paddingRight) || 0)
+	}
+
 	const draw = () => {
-		width = root.clientWidth
+		width = usableWidth()
 
 		if (data && width) {
 			root.replaceChildren(...render(host, data, width, tables))
@@ -1190,7 +1196,7 @@ export const showInsights = (host: InsightsHost): void => {
 	const resized = new ResizeObserver(() => {
 		cancelAnimationFrame(frame)
 		frame = requestAnimationFrame(() => {
-			if (Math.abs(root.clientWidth - width) > RESIZE_SLACK) {
+			if (Math.abs(usableWidth() - width) > RESIZE_SLACK) {
 				draw()
 			}
 		})

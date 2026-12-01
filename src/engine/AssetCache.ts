@@ -46,6 +46,27 @@ interface AssetLoader<T> {
 	): Promise<T | null>
 }
 
+/** Roblox has no file for it: deleted, moderated or never approved. */
+class AssetUnavailableError extends Error {
+	override name = "AssetUnavailableError"
+}
+
+/** Codes Roblox answers for a file it won't give anyone; a 429 or 5xx is worth another try. */
+const GONE_CODES = new Set([403, 404])
+
+const isGone = (json: unknown): boolean => {
+	if (isRecord(json) && json["gone"] === true) {
+		return true
+	}
+
+	const errors = isRecord(json) ? json["errors"] : null
+	return (
+		Array.isArray(errors) &&
+		errors.length > 0 &&
+		errors.every((error) => isRecord(error) && GONE_CODES.has(Number(error["code"])))
+	)
+}
+
 // Waits before each new try at a whole load, lookup included.
 const RETRY_DELAYS = [1500, 4000, 8000]
 
@@ -220,7 +241,8 @@ export const AssetCache = (() => {
 				const locations = isRecord(json) ? json["locations"] : null
 
 				if (!Array.isArray(locations) || !locations.length) {
-					throw new Error(`Unable to download asset "${JSON.stringify(assetRequest)}"`)
+					const message = `Unable to download asset "${JSON.stringify(assetRequest)}"`
+					throw isGone(json) ? new AssetUnavailableError(message) : new Error(message)
 				}
 
 				const first: unknown = locations[0]
@@ -355,7 +377,8 @@ export const AssetCache = (() => {
 					attempt(resolving).catch(async (err: unknown) => {
 						const wait = RETRY_DELAYS[tries]
 
-						if (wait === undefined) {
+						// Trying again can't bring back a file Roblox doesn't have.
+						if (wait === undefined || err instanceof AssetUnavailableError) {
 							throw err
 						}
 
@@ -364,7 +387,12 @@ export const AssetCache = (() => {
 					})
 
 				const loading: Promise<T | null> = retrying(0, resolvePromise).catch((err: unknown) => {
-					console.error(err)
+					// Deleted and moderated items are expected, not errors worth logging.
+					if (err instanceof AssetUnavailableError) {
+						console.warn(err.message)
+					} else {
+						console.error(err)
+					}
 
 					// Not cached: a failure is as likely a rate limit or dropped connection as a bad asset.
 					if (methodCache[cacheKey] === loading) {

@@ -979,6 +979,10 @@
 	font-weight: 400;
 }
 
+.btr-insights-tree-path a {
+	color: var(--color-content-link, #335fff);
+}
+
 .btr-insights-tree-path a[aria-current] {
 	font-weight: 500;
 }

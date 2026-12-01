@@ -5,6 +5,8 @@ import { delay } from "@/util"
 export interface AssetLocation {
 	locations: Array<{ location: string }>
 	assetTypeId?: number | undefined
+	/** Roblox won't give anyone this file: missing or moderated. */
+	gone?: true
 }
 
 interface Remembered {
@@ -178,7 +180,7 @@ const send = async (batch: Pending[]) => {
 			// Refused alone in a batch that went through, such as a rate limit on that asset.
 			again.push(pending)
 		} else {
-			pending.resolve(null)
+			pending.resolve(final ? { locations: [], gone: true } : null)
 		}
 	}
 
