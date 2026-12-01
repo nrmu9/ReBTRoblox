@@ -75,9 +75,12 @@ const isControlAbbreviation = (name: string): name is keyof typeof FACE_CONTROLS
 	Object.hasOwn(FACE_CONTROLS, name)
 
 interface FaceBone {
+	name: string | undefined
 	/** Into the mesh's bones and this rig's. */
 	parent: number
 	row: number
+	/** It or a parent has a FACS row. */
+	movable: boolean
 	bind: THREE.Matrix4
 	bindInverse: THREE.Matrix4
 	/** Mesh space, from the bind pose to the posed one. */
@@ -166,14 +169,21 @@ export class FaceRig {
 			)
 
 			return {
+				name: bone.name,
 				parent: bone.parent ? (indexOf.get(bone.parent) ?? -1) : -1,
 				row: bone.name === undefined ? -1 : facs.boneNames.indexOf(bone.name),
+				movable: false,
 				bind,
 				bindInverse: bind.clone().invert(),
 				delta: new THREE.Matrix4(),
 				moved: false,
 			}
 		})
+
+		// Parents come first, as solve relies on too.
+		for (const bone of this.bones) {
+			bone.movable = bone.row !== -1 || !!this.bones[bone.parent]?.movable
+		}
 	}
 
 	/** True when the weights changed since the last call. */
@@ -298,6 +308,559 @@ export const faceRigOf = (mesh: Mesh | undefined) => {
 	}
 
 	return rig
+}
+
+/** How far, in head mesh units, past its nearest head vertex a vertex still follows the head. */
+const SURFACE_REACH = 0.04
+/** A vertex farther than this from every head vertex stays put. */
+const SURFACE_RANGE = 0.3
+const SURFACE_CELL = 0.08
+/** Added to a vertex's distance from the head when weighing it, so the ones touching it don't take over alone. */
+const SURFACE_ROOT = 0.02
+
+/** The head's rest shape and skin, in its mesh space. */
+export interface HeadSurface {
+	positions: ArrayLike<number>
+	skinIndices: ArrayLike<number>
+	skinWeights: ArrayLike<number>
+	/** Per head bone, whether the face can move it. */
+	movable: ArrayLike<boolean>
+}
+
+/** Per bound vertex, up to 4 head bones and their weights; -1 pads. */
+export interface SurfaceBinding {
+	vertices: Uint32Array
+	bones: Int32Array
+	weights: Float32Array
+	/** Per vertex given, how far its nearest head vertex is; NaN when none is in range. */
+	distances: Float32Array
+}
+
+/** Head vertices bucketed by cell, so a lookup only visits the cells around a point. */
+class SurfaceGrid {
+	declare positions: ArrayLike<number>
+	declare cell: number
+	declare min: number[]
+	declare size: number[]
+	declare starts: Int32Array
+	declare items: Int32Array
+
+	constructor(positions: ArrayLike<number>) {
+		const count = Math.floor(positions.length / 3)
+		const min = [Infinity, Infinity, Infinity]
+		const max = [-Infinity, -Infinity, -Infinity]
+
+		for (let i = 0; i < count * 3; i++) {
+			const axis = i % 3
+			min[axis] = Math.min(min[axis] ?? 0, positions[i] ?? 0)
+			max[axis] = Math.max(max[axis] ?? 0, positions[i] ?? 0)
+		}
+
+		this.positions = positions
+		this.min = min.map((value) => (Number.isFinite(value) ? value : 0))
+		// A huge mesh gets bigger cells rather than millions of them.
+		const extent = Math.max(
+			...max.map((value, axis) => (Number.isFinite(value) ? value - (this.min[axis] ?? 0) : 0)),
+		)
+		this.cell = Math.max(SURFACE_CELL, extent / 64)
+		this.size = max.map((value, axis) =>
+			Number.isFinite(value) ? Math.floor((value - (this.min[axis] ?? 0)) / this.cell) + 1 : 1,
+		)
+
+		const cells = new Int32Array(count)
+		const starts = new Int32Array(this.cellCount + 1)
+
+		for (let i = 0; i < count; i++) {
+			const cell = this.cellAt(
+				positions[i * 3] ?? 0,
+				positions[i * 3 + 1] ?? 0,
+				positions[i * 3 + 2] ?? 0,
+			)
+			cells[i] = cell
+			starts[cell + 1] = (starts[cell + 1] ?? 0) + 1
+		}
+
+		for (let cell = 0; cell < this.cellCount; cell++) {
+			starts[cell + 1] = (starts[cell + 1] ?? 0) + (starts[cell] ?? 0)
+		}
+
+		const filled = starts.slice(0, -1)
+		const items = new Int32Array(count)
+
+		for (let i = 0; i < count; i++) {
+			const cell = cells[i] ?? 0
+			items[filled[cell] ?? 0] = i
+			filled[cell] = (filled[cell] ?? 0) + 1
+		}
+
+		this.starts = starts
+		this.items = items
+	}
+
+	get cellCount() {
+		return (this.size[0] ?? 1) * (this.size[1] ?? 1) * (this.size[2] ?? 1)
+	}
+
+	coord(value: number, axis: number) {
+		return Math.floor((value - (this.min[axis] ?? 0)) / this.cell)
+	}
+
+	cellAt(x: number, y: number, z: number) {
+		const [sx = 1, sy = 1, sz = 1] = this.size
+		const cx = Math.min(sx - 1, Math.max(0, this.coord(x, 0)))
+		const cy = Math.min(sy - 1, Math.max(0, this.coord(y, 1)))
+		const cz = Math.min(sz - 1, Math.max(0, this.coord(z, 2)))
+		return (cx * sy + cy) * sz + cz
+	}
+
+	/** Calls back with each head vertex and its squared distance, in cells up to `ring` around the point, or only that ring. */
+	visit(
+		x: number,
+		y: number,
+		z: number,
+		ring: number,
+		shellOnly: boolean,
+		callback: (index: number, distance: number) => void,
+	) {
+		const [sx = 1, sy = 1, sz = 1] = this.size
+		const cx = this.coord(x, 0)
+		const cy = this.coord(y, 1)
+		const cz = this.coord(z, 2)
+		const positions = this.positions
+
+		for (let ix = Math.max(0, cx - ring); ix <= Math.min(sx - 1, cx + ring); ix++) {
+			for (let iy = Math.max(0, cy - ring); iy <= Math.min(sy - 1, cy + ring); iy++) {
+				for (let iz = Math.max(0, cz - ring); iz <= Math.min(sz - 1, cz + ring); iz++) {
+					if (
+						shellOnly &&
+						Math.max(Math.abs(ix - cx), Math.abs(iy - cy), Math.abs(iz - cz)) !== ring
+					) {
+						continue
+					}
+
+					const cell = (ix * sy + iy) * sz + iz
+					for (let at = this.starts[cell] ?? 0; at < (this.starts[cell + 1] ?? 0); at++) {
+						const index = this.items[at] ?? 0
+						const dx = (positions[index * 3] ?? 0) - x
+						const dy = (positions[index * 3 + 1] ?? 0) - y
+						const dz = (positions[index * 3 + 2] ?? 0) - z
+						callback(index, dx * dx + dy * dy + dz * dz)
+					}
+				}
+			}
+		}
+	}
+}
+
+/**
+ * Ties each vertex with a share to the face bones of the head vertices near it, as the head's cage would carry it.
+ * A head vertex weighs less the farther it is past the nearest one, so neighbouring vertices never tear apart.
+ */
+export const bindToSurface = (
+	positions: ArrayLike<number>,
+	share: ArrayLike<number>,
+	toHead: THREE.Matrix4,
+	head: HeadSurface,
+): SurfaceBinding => {
+	const vertices: number[] = []
+
+	for (let i = 0; i < share.length; i++) {
+		if ((share[i] ?? 0) > 1e-3) {
+			vertices.push(i)
+		}
+	}
+
+	const grid = new SurfaceGrid(head.positions)
+	const bones = new Int32Array(vertices.length * 4).fill(-1)
+	const weights = new Float32Array(vertices.length * 4)
+	const sums = new Float32Array(head.movable.length)
+	const touched: number[] = []
+	const bound: number[] = []
+	const distances = new Float32Array(share.length).fill(NaN)
+	const point = new THREE.Vector3()
+	const rings = Math.ceil(SURFACE_RANGE / grid.cell)
+
+	let nearest = Infinity
+	let closest = 0
+	let total = 0
+
+	const findNearest = (_index: number, distance: number) => {
+		nearest = Math.min(nearest, distance)
+	}
+
+	const gather = (index: number, distance: number) => {
+		const t = (Math.sqrt(distance) - closest) / SURFACE_REACH
+		if (t >= 1) {
+			return
+		}
+
+		const falloff = (1 - t * t) ** 2
+		total += falloff
+
+		for (let k = index * 4; k < index * 4 + 4; k++) {
+			const weight = head.skinWeights[k] ?? 0
+			const bone = head.skinIndices[k] ?? 0
+
+			if (weight > 0 && head.movable[bone]) {
+				if (!touched.includes(bone)) {
+					touched.push(bone)
+				}
+				sums[bone] = (sums[bone] ?? 0) + falloff * weight
+			}
+		}
+	}
+
+	for (const vertex of vertices) {
+		const j = bound.length
+		point
+			.set(positions[vertex * 3] ?? 0, positions[vertex * 3 + 1] ?? 0, positions[vertex * 3 + 2] ?? 0)
+			.applyMatrix4(toHead)
+
+		nearest = Infinity
+		for (let ring = 0; ring <= rings; ring++) {
+			grid.visit(point.x, point.y, point.z, ring, true, findNearest)
+
+			// Anything in a farther ring is at least this far away.
+			if (nearest <= (ring * grid.cell) ** 2) {
+				break
+			}
+		}
+
+		if (nearest > SURFACE_RANGE ** 2) {
+			continue
+		}
+
+		closest = Math.sqrt(nearest)
+		distances[vertex] = closest
+		total = 0
+		grid.visit(
+			point.x,
+			point.y,
+			point.z,
+			Math.floor((closest + SURFACE_REACH) / grid.cell) + 1,
+			false,
+			gather,
+		)
+
+		let moving = 0
+		for (const bone of touched) {
+			moving += sums[bone] ?? 0
+		}
+
+		// The strongest 4 keep the whole moving share between them.
+		let kept = 0
+		for (let slot = 0; slot < 4; slot++) {
+			let best = -1
+
+			for (const bone of touched) {
+				if ((sums[bone] ?? 0) > (best === -1 ? 0 : (sums[best] ?? 0))) {
+					best = bone
+				}
+			}
+
+			if (best === -1) {
+				break
+			}
+
+			bones[j * 4 + slot] = best
+			weights[j * 4 + slot] = sums[best] ?? 0
+			kept += sums[best] ?? 0
+			sums[best] = 0
+		}
+
+		const scale = kept > 0 ? ((share[vertex] ?? 0) * moving) / (kept * total) : 0
+		for (let slot = j * 4; slot < j * 4 + 4; slot++) {
+			weights[slot] = (weights[slot] ?? 0) * scale
+		}
+
+		for (const bone of touched) {
+			sums[bone] = 0
+		}
+		touched.length = 0
+
+		if (scale > 0) {
+			bound.push(vertex)
+		} else {
+			bones.fill(-1, j * 4, j * 4 + 4)
+		}
+	}
+
+	return {
+		vertices: Uint32Array.from(bound),
+		bones: bones.slice(0, bound.length * 4),
+		weights: weights.slice(0, bound.length * 4),
+		distances,
+	}
+}
+
+/** A posable object as the avatar keeps it. */
+export interface FaceFollowTarget {
+	matrix: THREE.Matrix4
+	geometry: THREE.BufferGeometry
+}
+
+/** Recomputed from the moving rig each frame, so exact equality would rebind on rounding alone. */
+const isNear = (a: THREE.Matrix4, b: THREE.Matrix4) =>
+	a.elements.every((value, i) => Math.abs(value - (b.elements[i] ?? 0)) < 1e-4)
+
+/** An accessory bone the head lacks, moved by a blend of the head bones under its vertices. */
+interface SurfaceBlend {
+	bone: number
+	heads: Int32Array
+	weights: Float32Array
+}
+
+/**
+ * Moves a layered accessory worn on a head with the head's face.
+ * Bones the head also has, as eyebrows and eyelashes are skinned, take the head's pose. When following the surface,
+ * each bone the head lacks takes the pose of the head under its vertices, so its part of the mesh moves as one.
+ */
+export class FaceFollower {
+	declare head: Mesh
+	declare mesh: Mesh
+	declare rig: FaceRig
+	/** Per accessory bone, the head bone that poses it, or -1. */
+	declare routes: Int32Array
+	/** Per accessory bone, whether the head has no bone by its name. */
+	declare unknown: boolean[]
+	declare surface: boolean
+	/** Whether any of it can move with the face at all. */
+	declare follows: boolean
+	/** Per head bone, its pose in the accessory's space, set for the moved ones each frame. */
+	declare matrices: THREE.Matrix4[]
+	declare toHead: THREE.Matrix4
+	declare fromHead: THREE.Matrix4
+
+	declare blends: SurfaceBlend[]
+	/** What the blends were made from: the accessory's and the head's position attributes, and toHead. */
+	declare source: THREE.BufferAttribute | null
+	declare headSource: THREE.BufferAttribute | null
+	declare boundTo: THREE.Matrix4
+
+	constructor(head: Mesh, mesh: Mesh, rig: FaceRig, surface: boolean) {
+		this.head = head
+		this.mesh = mesh
+		this.rig = rig
+		this.surface = surface
+
+		const indexOf = new Map(rig.bones.map((bone, index) => [bone.name, index]))
+		const bones = mesh.bones ?? []
+
+		this.routes = Int32Array.from(bones, (bone) => {
+			const index = indexOf.get(bone.name) ?? -1
+			return rig.bones[index]?.movable ? index : -1
+		})
+		this.unknown = bones.map((bone) => !indexOf.has(bone.name))
+		this.follows = (surface && this.unknown.includes(true)) || this.routes.some((route) => route !== -1)
+
+		this.matrices = rig.bones.map(() => new THREE.Matrix4())
+		this.toHead = new THREE.Matrix4()
+		this.fromHead = new THREE.Matrix4()
+
+		this.blends = []
+		this.source = null
+		this.headSource = null
+		this.boundTo = new THREE.Matrix4()
+	}
+
+	/** After the avatar sets the accessory's bones this frame; leaves them untouched while the face rests. */
+	pose(
+		skin: FaceSkinBone[],
+		head: FaceFollowTarget,
+		accessory: FaceFollowTarget,
+		isJoint: (name: string) => boolean,
+	) {
+		const rig = this.rig
+
+		if (!this.follows || rig.moved.length === 0) {
+			return
+		}
+
+		const toHead = this.toHead.copy(head.matrix).invert().multiply(accessory.matrix)
+		const fromHead = this.fromHead.copy(toHead).invert()
+
+		for (const index of rig.moved) {
+			const delta = rig.bones[index]?.delta
+			if (delta) {
+				this.matrices[index]?.multiplyMatrices(fromHead, delta).multiply(toHead)
+			}
+		}
+
+		for (let i = 0; i < this.routes.length; i++) {
+			const bone = skin[i]
+			const route = this.routes[i] ?? -1
+			const matrix = this.matrices[route]
+
+			if (bone && matrix && rig.bones[route]?.moved && !isJoint(bone.name ?? "")) {
+				bone.matrixWorld.copy(matrix)
+				bone.inverse.identity()
+			}
+		}
+
+		if (this.surface) {
+			this.follow(skin, head, accessory, isJoint)
+		}
+	}
+
+	follow(
+		skin: FaceSkinBone[],
+		head: FaceFollowTarget,
+		accessory: FaceFollowTarget,
+		isJoint: (name: string) => boolean,
+	) {
+		const source = accessory.geometry.getAttribute("position")
+		const headSource = head.geometry.getAttribute("position")
+
+		if (!(source instanceof THREE.BufferAttribute) || !(headSource instanceof THREE.BufferAttribute)) {
+			return
+		}
+
+		if (source !== this.source || headSource !== this.headSource || !isNear(this.boundTo, this.toHead)) {
+			this.bind(accessory.geometry, source, headSource, isJoint)
+		}
+
+		const rig = this.rig
+
+		for (const blend of this.blends) {
+			const bone = skin[blend.bone]
+			if (!bone) {
+				continue
+			}
+
+			let moved = false
+			const out = bone.matrixWorld.elements
+
+			for (let i = 0; i < blend.heads.length; i++) {
+				const index = blend.heads[i] ?? -1
+				const matrix = this.matrices[index]
+
+				if (!matrix || !rig.bones[index]?.moved) {
+					continue
+				}
+
+				if (!moved) {
+					moved = true
+					bone.matrixWorld.identity()
+					bone.inverse.identity()
+				}
+
+				// A linear blend of the head bones' poses, around the identity of a still head.
+				const weight = blend.weights[i] ?? 0
+				const m = matrix.elements
+				for (let k = 0; k < 16; k++) {
+					out[k] = (out[k] ?? 0) + weight * ((m[k] ?? 0) - (k % 5 === 0 ? 1 : 0))
+				}
+			}
+		}
+	}
+
+	bind(
+		geometry: THREE.BufferGeometry,
+		source: THREE.BufferAttribute,
+		headSource: THREE.BufferAttribute,
+		isJoint: (name: string) => boolean,
+	) {
+		this.source = source
+		this.headSource = headSource
+		this.boundTo.copy(this.toHead)
+		this.blends = []
+
+		const vertexCount = source.count
+		const skinIndices = geometry.getAttribute("skinIndex")?.array
+		const skinWeights = geometry.getAttribute("skinWeight")?.array
+		const headSkin = this.head
+		const bones = this.mesh.bones ?? []
+
+		if (
+			!skinIndices ||
+			!skinWeights ||
+			skinIndices.length !== vertexCount * 4 ||
+			!headSkin.skinIndices ||
+			!headSkin.skinWeights
+		) {
+			return
+		}
+
+		const followed = this.unknown.map((unknown, bone) => unknown && !isJoint(bones[bone]?.name ?? ""))
+		if (!followed.includes(true)) {
+			return
+		}
+
+		const share = new Float32Array(vertexCount)
+
+		for (let i = 0; i < skinIndices.length; i++) {
+			if (followed[skinIndices[i] ?? 0]) {
+				share[i >> 2] = (share[i >> 2] ?? 0) + (skinWeights[i] ?? 0)
+			}
+		}
+
+		const binding = bindToSurface(source.array, share, this.toHead, {
+			positions: headSource.array,
+			skinIndices: headSkin.skinIndices,
+			skinWeights: headSkin.skinWeights,
+			movable: this.rig.bones.map((bone) => bone.movable),
+		})
+
+		// Each bone takes the head's motion under its vertices, the ones on the skin counting most, as lash roots do.
+		const headCount = this.rig.bones.length
+		const totals = new Float32Array(bones.length)
+		const sums = new Float32Array(bones.length * headCount)
+		const weighOf = (vertex: number, weight: number) =>
+			weight / ((binding.distances[vertex] ?? NaN) + SURFACE_ROOT)
+
+		for (let i = 0; i < skinIndices.length; i++) {
+			const bone = skinIndices[i] ?? 0
+			const weight = weighOf(i >> 2, skinWeights[i] ?? 0)
+
+			if (followed[bone] && weight > 0) {
+				totals[bone] = (totals[bone] ?? 0) + weight
+			}
+		}
+
+		for (let j = 0; j < binding.vertices.length; j++) {
+			const vertex = binding.vertices[j] ?? 0
+			const vertexShare = share[vertex] ?? 0
+
+			for (let own = vertex * 4; own < vertex * 4 + 4; own++) {
+				const bone = skinIndices[own] ?? 0
+				const weight = weighOf(vertex, skinWeights[own] ?? 0)
+
+				if (!followed[bone] || !(weight > 0) || vertexShare <= 0) {
+					continue
+				}
+
+				for (let slot = j * 4; slot < j * 4 + 4; slot++) {
+					const index = binding.bones[slot] ?? -1
+					if (index !== -1) {
+						const at = bone * headCount + index
+						sums[at] = (sums[at] ?? 0) + (weight * (binding.weights[slot] ?? 0)) / vertexShare
+					}
+				}
+			}
+		}
+
+		for (let bone = 0; bone < bones.length; bone++) {
+			const total = totals[bone] ?? 0
+			const heads: number[] = []
+			const weights: number[] = []
+
+			if (!(total > 0)) {
+				continue
+			}
+
+			for (let index = 0; index < headCount; index++) {
+				const weight = (sums[bone * headCount + index] ?? 0) / total
+				if (weight > 1e-3) {
+					heads.push(index)
+					weights.push(weight)
+				}
+			}
+
+			if (heads.length) {
+				this.blends.push({ bone, heads: Int32Array.from(heads), weights: Float32Array.from(weights) })
+			}
+		}
+	}
 }
 
 export type MoodSource = "outfit" | "preview"

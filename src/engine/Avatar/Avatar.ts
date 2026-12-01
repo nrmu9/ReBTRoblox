@@ -11,7 +11,7 @@ import { SETTINGS } from "@/platform/settings"
 import { AssetCache } from "@/engine/AssetCache"
 import { RBXAnimator } from "@/engine/Avatar/Animator"
 import { RBXAvatarRigs, type RigTree } from "@/engine/Avatar/AvatarRigs"
-import { AvatarFace, faceRigOf } from "@/engine/Avatar/FaceControls"
+import { AvatarFace, FaceFollower, faceRigOf } from "@/engine/Avatar/FaceControls"
 import { RBXComposites } from "@/engine/Avatar/Composites"
 import {
 	emissiveColor,
@@ -299,6 +299,7 @@ export const RBXAvatar = (() => {
 		parent?: RigPart | null
 		attachment?: RigAttachment | null | undefined
 		effectsRuntime?: AccessoryEffects | null
+		faceFollower?: FaceFollower | null
 	}
 
 	type WornAccessory = Accessory & { obj: RigMesh }
@@ -455,6 +456,80 @@ export const RBXAvatar = (() => {
 		geom.setIndex(null)
 
 		obj.visible = false
+	}
+
+	/** A layered accessory as the render shaped it, skinned and mapped like the nearest vertex of its own mesh once both are centred. */
+	function applyRenderedShape(obj: RigMesh, mesh: Mesh, group: ObjGroup, transform: THREE.Matrix4) {
+		applyMesh(obj, mesh)
+
+		const count = group.vertices.length / 3
+		const vertices = new Float32Array(count * 3)
+		const normals = new Float32Array(count * 3)
+		const normalMatrix = new THREE.Matrix3().setFromMatrix4(transform)
+		const point = new THREE.Vector3()
+
+		for (let i = 0; i < count; i++) {
+			point
+				.fromArray(group.vertices, i * 3)
+				.applyMatrix4(transform)
+				.toArray(vertices, i * 3)
+			point
+				.fromArray(group.normals, i * 3)
+				.applyMatrix3(normalMatrix)
+				.toArray(normals, i * 3)
+		}
+
+		const centreOf = (positions: ArrayLike<number>) => {
+			const centre = new THREE.Vector3()
+			for (let i = 0; i < positions.length; i += 3) {
+				centre.x += positions[i] ?? 0
+				centre.y += positions[i + 1] ?? 0
+				centre.z += positions[i + 2] ?? 0
+			}
+			return centre.divideScalar(Math.max(1, positions.length / 3))
+		}
+
+		const shift = centreOf(mesh.vertices).sub(centreOf(vertices))
+		const uvs = new Float32Array(count * 2)
+		const skinIndices = new Uint16Array(count * 4)
+		const skinWeights = new Float32Array(count * 4)
+
+		for (let i = 0; i < count; i++) {
+			point.fromArray(vertices, i * 3).add(shift)
+
+			let nearest = 0
+			let nearestDistance = Infinity
+
+			for (let j = 0; j < mesh.vertices.length / 3; j++) {
+				const dx = (mesh.vertices[j * 3] ?? 0) - point.x
+				const dy = (mesh.vertices[j * 3 + 1] ?? 0) - point.y
+				const dz = (mesh.vertices[j * 3 + 2] ?? 0) - point.z
+				const distance = dx * dx + dy * dy + dz * dz
+
+				if (distance < nearestDistance) {
+					nearestDistance = distance
+					nearest = j
+				}
+			}
+
+			uvs.set(mesh.uvs.subarray(nearest * 2, nearest * 2 + 2), i * 2)
+
+			if (mesh.skinIndices && mesh.skinWeights) {
+				skinIndices.set(mesh.skinIndices.subarray(nearest * 4, nearest * 4 + 4), i * 4)
+				skinWeights.set(mesh.skinWeights.subarray(nearest * 4, nearest * 4 + 4), i * 4)
+			}
+		}
+
+		const geom = obj.geometry
+		geom.setAttribute("position", new THREE.BufferAttribute(vertices, 3))
+		geom.setAttribute("normal", new THREE.BufferAttribute(normals, 3))
+		geom.setAttribute("uv", new THREE.BufferAttribute(uvs, 2))
+		geom.setIndex(new THREE.BufferAttribute(Uint32Array.from(group.faces), 1))
+
+		if (obj.isSkinnedMesh) {
+			geom.setAttribute("skinIndex", new THREE.Uint16BufferAttribute(skinIndices, 4))
+			geom.setAttribute("skinWeight", new THREE.Float32BufferAttribute(skinWeights, 4))
+		}
 	}
 
 	function CFrameToMatrix4(...cf: CFrameTuple) {
@@ -2151,6 +2226,32 @@ export const RBXAvatar = (() => {
 			}
 		}
 
+		/** After the head's bones this frame: a layered accessory on it moves with the face. */
+		followFace(acc: WornAccessory, head: RigPart) {
+			const headMesh = head.rbxMesh
+			const mesh = acc.obj.rbxMesh
+			// The rig is shared by every head with this mesh, so it only holds our pose when our head just set it.
+			const rig = acc.wrapLayer && head.rbxBones ? faceRigOf(headMesh) : null
+
+			if (!rig || !headMesh || !mesh || !acc.obj.rbxBones) {
+				acc.faceFollower = null
+				return
+			}
+
+			let follower = acc.faceFollower
+			if (follower?.rig !== rig || follower.head !== headMesh || follower.mesh !== mesh) {
+				follower = acc.faceFollower = new FaceFollower(
+					headMesh,
+					mesh,
+					rig,
+					acc.asset.assetTypeId === AssetType.EyebrowAccessory ||
+						acc.asset.assetTypeId === AssetType.EyelashAccessory,
+				)
+			}
+
+			follower.pose(acc.obj.rbxBones, head, acc.obj, (name) => name in this.joints)
+		}
+
 		update() {
 			if (this.shouldRefreshRig) {
 				this._refreshRig()
@@ -2269,6 +2370,7 @@ export const RBXAvatar = (() => {
 			for (const acc of this.accessories) {
 				if (acc.parent && acc.obj.rbxBones) {
 					this.updateBones(acc.obj, acc.parent, acc.bakedCFrame)
+					this.followFace(acc, acc.parent)
 					acc.obj.skeleton?.btr_apply?.()
 				}
 			}
@@ -3945,6 +4047,34 @@ export const RBXAvatar = (() => {
 							matches.push({ group, mapping: null })
 						}
 					}
+				}
+
+				const ownGroup =
+					matches.length === 0 &&
+					(acc.asset.assetTypeId === AssetType.EyebrowAccessory ||
+						acc.asset.assetTypeId === AssetType.EyelashAccessory)
+						? handleGroups.find(
+								(x) =>
+									x.faces.length === mesh.faces.length && x.uvs.length >= mesh.uvs.length,
+							)
+						: undefined
+
+				if (ownGroup) {
+					// Untextured brows and lashes come back with other uvs, so the render's own vertices are kept.
+					handleGroups.splice(handleGroups.indexOf(ownGroup), 1)
+
+					obj.layeredMatrix.multiplyMatrices(
+						must(acc.parent, "parent").layeredMatrix,
+						acc.bakedCFrame,
+					)
+					transform.copy(obj.layeredMatrix).invert().multiply(inverseRenderMatrix)
+					applyRenderedShape(obj, mesh, ownGroup, transform)
+
+					obj.rbxLayered = {
+						wrapLayer: acc.wrapLayer,
+						initialScale: acc.parent?.rbxScaleMod?.clone(),
+					}
+					continue
 				}
 
 				if (matches.length === 0) {

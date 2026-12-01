@@ -6,7 +6,13 @@ import { RBXMeshParser, type Mesh, type MeshBone } from "@/engine/Parser/MeshPar
 import { RBXAnimationParser } from "@/engine/Parser/AnimationParser"
 import { RBXInstance } from "@/engine/Parser/ModelParser"
 import { RBXAnimator } from "@/engine/Avatar/Animator"
-import { AvatarFace, FaceRig, type FaceSkinBone } from "@/engine/Avatar/FaceControls"
+import {
+	AvatarFace,
+	bindToSurface,
+	FaceFollower,
+	FaceRig,
+	type FaceSkinBone,
+} from "@/engine/Avatar/FaceControls"
 
 class Writer {
 	bytes: number[] = []
@@ -411,6 +417,112 @@ test("Higher priorities fill a control first; the mood fills what animations lea
 	assert.equal(face.read("Pucker"), 0.5)
 	assert.equal(face.read("LeftEyeClosed"), 0.75)
 	assert.equal(face.read("Corrugator"), 0)
+})
+
+const followTarget = (positions: number[], matrix = new THREE.Matrix4()) => {
+	const geometry = new THREE.BufferGeometry()
+	geometry.setAttribute("position", new THREE.BufferAttribute(Float32Array.from(positions), 3))
+	return { matrix, geometry }
+}
+
+test("A layered accessory's bones named like the head's take its face pose, in the accessory's own space", () => {
+	const head = rigMesh()
+	const rig = new FaceRig(must(head.facs), head)
+	const accessory: Mesh = {
+		...rigMesh(),
+		bones: [
+			{ name: "Head", cframe: [0, 0, 0, ...IDENTITY] },
+			{ name: "Jaw", cframe: [0, 0, 0, ...IDENTITY] },
+		],
+	}
+	const skin = skinOf(accessory)
+	const follower = new FaceFollower(head, accessory, rig, false)
+	// The accessory sits 1 in front of the head, so its (0, -1, 0) is the head's (0, -1, 1).
+	const accessoryTarget = followTarget([], new THREE.Matrix4().makeTranslation(0, 0, 1))
+
+	rig.pose(controls({ JawDrop: 1 }), skinOf(head), () => false)
+	follower.pose(skin, followTarget([]), accessoryTarget, (name) => name === "Head")
+
+	assertNear(posed(skin[1], 0, -1, 0), [0, -2, -1], "jaw")
+	assert.deepEqual(skin[0]?.matrixWorld.elements, new THREE.Matrix4().makeScale(2, 2, 2).elements)
+})
+
+test("A bone the head lacks takes the pose of the head under its vertices, and is left alone at rest", () => {
+	const head: Mesh = {
+		...rigMesh(),
+		// One vertex on the jaw where the brow sits, one far away on the head.
+		skinIndices: Uint16Array.from([1, 0, 0, 0, 0, 0, 0, 0]),
+		skinWeights: Float32Array.from([1, 0, 0, 0, 1, 0, 0, 0]),
+	}
+	const rig = new FaceRig(must(head.facs), head)
+	const accessory: Mesh = {
+		...rigMesh(),
+		bones: [
+			{ name: "Brow", cframe: [0, 0, 0, ...IDENTITY] },
+			{ name: "Tip", cframe: [0, 0, 0, ...IDENTITY] },
+		],
+	}
+	const headTarget = followTarget([0, -1, 1, 0, 5, 0])
+	// Its first vertex, on the brow, sits on the head's jaw vertex; the second, on the tip, far from the head.
+	const accessoryTarget = followTarget([0, -1, 0, 0, 3, 0], new THREE.Matrix4().makeTranslation(0, 0, 1))
+	accessoryTarget.geometry.setAttribute(
+		"skinIndex",
+		new THREE.BufferAttribute(Uint16Array.from([0, 0, 0, 0, 1, 0, 0, 0]), 4),
+	)
+	accessoryTarget.geometry.setAttribute(
+		"skinWeight",
+		new THREE.BufferAttribute(Float32Array.from([1, 0, 0, 0, 1, 0, 0, 0]), 4),
+	)
+	const follower = new FaceFollower(head, accessory, rig, true)
+	const skin = skinOf(accessory)
+
+	rig.pose(controls({ JawDrop: 1 }), skinOf(head), () => false)
+	follower.pose(skin, headTarget, accessoryTarget, () => false)
+
+	// The head's (0, -1, 1) turns to (0, -2, 0); nothing moves under the tip.
+	assertNear(posed(skin[0], 0, -1, 0), [0, -2, -1], "brow")
+	assert.deepEqual(skin[1]?.matrixWorld.elements, new THREE.Matrix4().makeScale(2, 2, 2).elements)
+
+	const still = skinOf(accessory)
+	rig.pose(controls({}), skinOf(head), () => false)
+	follower.pose(still, headTarget, accessoryTarget, () => false)
+	assert.deepEqual(still[0]?.matrixWorld.elements, new THREE.Matrix4().makeScale(2, 2, 2).elements)
+})
+
+test("Surface weights fade smoothly from a moving head vertex to a still one", () => {
+	const head = {
+		// A moving vertex on bone 1 and a still one on bone 0, 0.1 apart.
+		positions: [-0.05, 0, 0, 0.05, 0, 0],
+		skinIndices: [1, 0, 0, 0, 0, 0, 0, 0],
+		skinWeights: [1, 0, 0, 0, 1, 0, 0, 0],
+		movable: [false, true],
+	}
+	const steps = 41
+	const positions = Array.from({ length: steps }, (_, i) => [
+		-0.1 + (0.2 * i) / (steps - 1),
+		0.01,
+		0,
+	]).flat()
+	const share = new Array<number>(steps).fill(1)
+	share[0] = 0.5
+	const binding = bindToSurface(positions, share, new THREE.Matrix4(), head)
+
+	const weightOf = (vertex: number) => {
+		const j = binding.vertices.indexOf(vertex)
+		return j !== -1 && binding.bones[j * 4] === 1 ? (binding.weights[j * 4] ?? 0) : 0
+	}
+	assert.ok(binding.vertices.length < steps, "vertices with nothing moving under them are left out")
+	assert.ok(Math.abs(weightOf(0) - 0.5) < 1e-6, "share scales the weight")
+	assert.ok(Math.abs(weightOf(10) - 1) < 1e-6, "on the moving vertex")
+	assert.equal(weightOf(steps - 1), 0, "past the still vertex")
+
+	for (let j = 2; j < steps; j++) {
+		assert.ok(weightOf(j) <= weightOf(j - 1) + 1e-6, `fades monotonically at ${j}`)
+		assert.ok(weightOf(j - 1) - weightOf(j) < 0.2, `no jump at ${j}`)
+	}
+
+	const far = bindToSurface([0, 1, 0], [1], new THREE.Matrix4(), head)
+	assert.equal(far.vertices.length, 0, "nothing near")
 })
 
 function must<T>(value: T | null | undefined): T {
