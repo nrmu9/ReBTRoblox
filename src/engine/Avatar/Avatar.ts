@@ -41,6 +41,7 @@ import { EventEmitter } from "@/engine/EventEmitter"
 import { meshPrimitive, partPrimitive, Primitive, primitiveMesh } from "@/engine/Avatar/Primitives"
 import { Material, materialSurface, materialUvs } from "@/engine/Avatar/Materials"
 import { decalMesh, NormalId, type PartDecal } from "@/engine/Avatar/Decals"
+import { neededDefaultClothing, type DefaultClothing } from "@/engine/Avatar/defaultClothing"
 import type { Mesh, MeshBone } from "@/engine/Parser/MeshParser"
 import type { PoseClip } from "@/engine/Parser/AnimationParser"
 import type { CFrameTuple, UVBox, Vector3Tuple } from "@/engine/types"
@@ -2392,6 +2393,8 @@ export const RBXAvatar = (() => {
 		declare thumbnailPosing?: boolean
 		/** The outfit's idle animation, whose pose Roblox's 2D pictures stand in; set by the previewer. */
 		declare idleAnimation?: number | null
+		/** Roblox's default shirt and pants, worn when its rule asks; set by the previewer. */
+		declare defaultClothing?: { rule: DefaultClothing; shirt: AvatarAsset; pants: AvatarAsset } | null
 
 		constructor() {
 			super()
@@ -3016,8 +3019,61 @@ export const RBXAvatar = (() => {
 			this.shouldRefreshLayeredClothing = true
 		}
 
+		/** Puts Roblox's default shirt and pants on whenever its rule asks for them, or never with null. */
+		setDefaultClothing(rule: DefaultClothing | null) {
+			const current = this.defaultClothing
+
+			if (current?.rule.shirt === rule?.shirt && current?.rule.pants === rule?.pants) {
+				if (current && rule) {
+					current.rule = rule
+					this.shouldRefreshBodyParts = true
+				}
+				return
+			}
+
+			current?.shirt.remove()
+			current?.pants.remove()
+			this.defaultClothing = null
+
+			if (rule) {
+				const shirt = this.addAsset(rule.shirt, AssetType.Shirt)
+				const pants = this.addAsset(rule.pants, AssetType.Pants)
+				shirt.priority = pants.priority = 0
+				shirt.enabled = pants.enabled = false
+				this.defaultClothing = { rule, shirt, pants }
+			}
+		}
+
+		_updateDefaultClothing() {
+			const defaults = this.defaultClothing
+
+			if (!defaults) {
+				return
+			}
+
+			const wears = (type: number) =>
+				this.assets.some(
+					(x) =>
+						x.enabled && x.assetTypeId === type && x !== defaults.shirt && x !== defaults.pants,
+				)
+
+			const needed = neededDefaultClothing(
+				this.bodyColors,
+				defaults.rule.minDifference,
+				wears(AssetType.Shirt),
+				wears(AssetType.Pants),
+			)
+
+			defaults.shirt.enabled = needed.shirt
+			defaults.pants.enabled = needed.pants
+		}
+
 		setBodyColors(bodyColors: BodyColors) {
 			this.bodyColors = bodyColors
+
+			if (this.defaultClothing) {
+				this.shouldRefreshBodyParts = true
+			}
 
 			this.sources?.bodyColors.R6.update()
 
@@ -3255,6 +3311,7 @@ export const RBXAvatar = (() => {
 
 			this.shouldRefreshBodyParts = false
 			this.activeMaterials = []
+			this._updateDefaultClothing()
 
 			const attachmentOverride: Record<string, Record<string, PartAttachment>> = {}
 			const clothingOverride: Record<string, string | null> = {}

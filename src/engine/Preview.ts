@@ -15,6 +15,7 @@ import {
 	WearableAssetTypeIds,
 } from "@/engine/assetTypes"
 import { loggedInUserPromise } from "@/runtime/user"
+import { defaultClothingOf, type DefaultClothing } from "@/engine/Avatar/defaultClothing"
 import { find, findAll, req } from "@/dom/query"
 import { EventEmitter } from "@/engine/EventEmitter"
 import { on, off } from "@/dom/events"
@@ -56,11 +57,14 @@ interface RawAppearance {
 interface Appearance extends Omit<RawAppearance, "bodyColor3s" | "scale"> {
 	scales: Scales
 	bodyColors: Record<string, string>
+	defaultClothing?: DefaultClothing | null
 }
 
 interface AvatarRules {
 	scales: Record<string, { min: number; max: number; increment: number }>
 	wearableAssetTypes?: { id: number; maxNumber: number }[]
+	defaultClothingAssetLists?: { defaultShirtAssetIds?: unknown[]; defaultPantAssetIds?: unknown[] }
+	minimumDeltaEBodyColorDifference?: unknown
 }
 
 /** A bundle outfit from getOutfitDetails. */
@@ -210,13 +214,37 @@ const withBodyColors = ({ bodyColor3s, ...data }: RawAppearance): Appearance => 
 	}
 }
 
+/** Roblox's default shirt and pants for a user's avatar; saved outfits' pictures don't get them. */
+async function withDefaultClothing(data: Appearance, userId: number): Promise<Appearance> {
+	const rules = await getAvatarRules().catch(() => null)
+	const lists = rules?.defaultClothingAssetLists
+	const minDifference = rules?.minimumDeltaEBodyColorDifference
+
+	if (!lists || typeof minDifference !== "number") {
+		return data
+	}
+
+	const defaultClothing = defaultClothingOf(
+		{
+			shirts: (lists.defaultShirtAssetIds ?? []).filter(isId),
+			pants: (lists.defaultPantAssetIds ?? []).filter(isId),
+			minDifference,
+		},
+		userId,
+	)
+
+	return { ...data, defaultClothing }
+}
+
 function getPlayerAppearance(userId: number) {
-	return keepIfGood(`user${userId}`, () => api.avatar.ofUser({ userId }), isAppearance).then(withBodyColors)
+	return keepIfGood(`user${userId}`, () => api.avatar.ofUser({ userId }), isAppearance)
+		.then(withBodyColors)
+		.then((data) => withDefaultClothing(data, userId))
 }
 
 function getCurrentAppearance() {
 	return keepIfGood("current", () => api.avatar.current(), isAppearance).then(
-		withBodyColors,
+		async (data) => withDefaultClothing(withBodyColors(data), await loggedInUserPromise),
 		// Signed out or refused: the default look still shows the item.
 		() => getOutfitData(1116516198),
 	)
@@ -510,6 +538,7 @@ export class AvatarPreviewer extends EventEmitter {
 
 		this.avatar.setScales(data.scales)
 		this.avatar.setBodyColors(data.bodyColors)
+		this.avatar.setDefaultClothing(data.defaultClothing ?? null)
 
 		if (!this.playerType && this.autoLoadPlayerType) {
 			this.setPlayerType(data.playerAvatarType)
