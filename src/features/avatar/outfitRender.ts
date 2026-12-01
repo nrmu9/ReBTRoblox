@@ -5,6 +5,7 @@ import { on } from "@/dom/events"
 import { delay, onceFn } from "@/util"
 
 interface View {
+	fov: number
 	rotation: THREE.Euler
 	zoom: number
 	focus: THREE.Vector3
@@ -16,6 +17,7 @@ export interface OutfitStage {
 
 // Roblox's outfit pictures look down at the avatar from above, turned a little to its right.
 const THUMB_ROTATION = new THREE.Euler(0.44, 0.5, 0, "YXZ")
+const FOV = 60
 const STILL_SIZE = 300
 // Fitted to Roblox's outfit pictures: the avatar fills about two thirds of the height, a little above the middle.
 const FRAME_MARGIN = 1.12
@@ -23,9 +25,15 @@ const FRAME_MARGIN = 1.12
 const FRAME_DROP = 0.016
 // How far past the body, as a share of its height, accessories still count toward the framing.
 const ACCESSORY_REACH = 0.25
-// Holding gear, Roblox zooms to fit the whole avatar's box by its diagonal, as Studio's zoom to extents does.
-const GEAR_FRAME_MARGIN = 1.2
-const GEAR_FRAME_DROP = 0.004
+// Holding gear, Roblox uses its 3D thumbnail's camera: 70°, 35° off the front toward up and the avatar's left, backed off until the sphere around every part's box fits.
+const GEAR_FOV = 70
+const GEAR_TILT = THREE.MathUtils.degToRad(GEAR_FOV / 2)
+const GEAR_ROTATION = new THREE.Euler(
+	Math.asin(Math.sin(GEAR_TILT) / Math.SQRT2),
+	Math.atan2(Math.sin(GEAR_TILT) / Math.SQRT2, Math.cos(GEAR_TILT)),
+	0,
+	"YXZ",
+)
 
 const LOAD_TIMEOUT = 45e3
 // Counted from when the outfit's list came: deleted items take seconds of retries to give up.
@@ -133,7 +141,7 @@ const expandByMesh = (box: THREE.Box3, object: THREE.Object3D) => {
 
 /**
  * The avatar standing still; like Roblox's pictures, big accessories such as wings may go past it,
- * unless it holds gear, when everything counts.
+ * unless it holds gear, when every part's box counts.
  */
 const restingBox = (preview: AvatarPreviewer): { box: THREE.Box3; holding: boolean } => {
 	const { avatar, scene } = preview
@@ -142,6 +150,14 @@ const restingBox = (preview: AvatarPreviewer): { box: THREE.Box3; holding: boole
 	scene.update()
 	avatar.animationsDisabled = wasDisabled
 	avatar.root.updateWorldMatrix(true, true)
+
+	const holding = avatar.accessories.some(
+		(acc) => acc.asset.assetTypeId === AssetType.Gear && acc.obj.visible,
+	)
+
+	if (holding) {
+		return { box: avatar.expandByPartBoxes(new THREE.Box3()), holding }
+	}
 
 	const body = new THREE.Box3()
 	const all = new THREE.Box3()
@@ -154,11 +170,7 @@ const restingBox = (preview: AvatarPreviewer): { box: THREE.Box3; holding: boole
 
 	avatar.root.traverseVisible((object) => expandByMesh(all, object))
 
-	const holding = avatar.accessories.some(
-		(acc) => acc.asset.assetTypeId === AssetType.Gear && acc.obj.visible,
-	)
-
-	if (body.isEmpty() || holding) {
+	if (body.isEmpty()) {
 		return { box: all, holding }
 	}
 
@@ -172,25 +184,31 @@ const frameAvatar = (preview: AvatarPreviewer): View => {
 	const { camera } = preview.scene
 
 	if (box.isEmpty()) {
-		return { rotation: THUMB_ROTATION.clone(), zoom: 10, focus: new THREE.Vector3(0, 3, 0) }
+		return { fov: FOV, rotation: THUMB_ROTATION.clone(), zoom: 10, focus: new THREE.Vector3(0, 3, 0) }
 	}
 
 	const size = box.getSize(new THREE.Vector3())
-	const tan = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))
+	const focus = box.getCenter(new THREE.Vector3())
+
+	if (holding) {
+		const half = Math.min(GEAR_TILT, Math.atan(Math.tan(GEAR_TILT) * (camera.aspect || 1)))
+		const zoom = size.length() / 2 / Math.sin(half)
+		return { fov: GEAR_FOV, rotation: GEAR_ROTATION.clone(), zoom, focus }
+	}
+
+	const tan = Math.tan(THREE.MathUtils.degToRad(FOV / 2))
 	const width = Math.max(size.x, size.z)
 	const fit = Math.max(size.y / 2 / tan, width / 2 / (tan * (camera.aspect || 1)))
+	const zoom = fit * FRAME_MARGIN + width / 2
+	focus.y -= FRAME_DROP * 2 * zoom * tan
 
-	const zoom = holding
-		? (GEAR_FRAME_MARGIN * size.length()) / 2 / (tan * Math.min(1, camera.aspect || 1))
-		: fit * FRAME_MARGIN + width / 2
-	const focus = box.getCenter(new THREE.Vector3())
-	focus.y -= (holding ? GEAR_FRAME_DROP : FRAME_DROP) * 2 * zoom * tan
-
-	return { rotation: THUMB_ROTATION.clone(), zoom, focus }
+	return { fov: FOV, rotation: THUMB_ROTATION.clone(), zoom, focus }
 }
 
 const applyView = (preview: AvatarPreviewer, view: View) => {
 	const { scene } = preview
+	scene.camera.fov = view.fov
+	scene.camera.updateProjectionMatrix()
 	scene.cameraRotation.copy(view.rotation)
 	scene.cameraFocus.copy(view.focus)
 	scene.cameraOffset.set(0, 0, 0)

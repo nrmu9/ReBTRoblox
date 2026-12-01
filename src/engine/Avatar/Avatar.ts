@@ -304,8 +304,12 @@ export const RBXAvatar = (() => {
 		/** The part's Material, when no texture of its own covers it. */
 		material?: Material
 		legacyHatCFrame: THREE.Matrix4
+		/** The part's own size, which Roblox frames its pictures by. */
+		size: Vec3 | null
 		/** A tool's part: where it sits from the right hand's grip. */
 		grip?: THREE.Matrix4
+		/** The same by the handle's RightGripAttachment, which R15 holds by when there is one. */
+		attachmentGrip?: THREE.Matrix4 | undefined
 		scaleType: string | null
 		scale?: Vec3 | null
 		meshId?: string | null
@@ -624,6 +628,20 @@ export const RBXAvatar = (() => {
 		elements[13] *= scale.y
 		elements[14] *= scale.z
 		return matrix
+	}
+
+	const corner = new THREE.Vector3()
+
+	/** Grows box by a part's box of this size, placed by matrix. */
+	const expandByPartBox = (box: THREE.Box3, matrix: THREE.Matrix4, size: Vector3Tuple) => {
+		for (let i = 0; i < 8; i++) {
+			corner.set(
+				(i & 1 ? 0.5 : -0.5) * size[0],
+				(i & 2 ? 0.5 : -0.5) * size[1],
+				(i & 4 ? 0.5 : -0.5) * size[2],
+			)
+			box.expandByPoint(corner.applyMatrix4(matrix))
+		}
 	}
 
 	function solidColorDataURL(r: number, g: number, b: number) {
@@ -1558,9 +1576,19 @@ export const RBXAvatar = (() => {
 				return
 			}
 
+			const fromHandle = CFrameToMatrix4(...handle.CFrame).invert()
 			const fromGrip = (
 				tool.Grip ? CFrameToMatrix4(...tool.Grip).invert() : new THREE.Matrix4()
-			).multiply(CFrameToMatrix4(...handle.CFrame).invert())
+			).multiply(fromHandle)
+
+			const gripAttachment = handle.Children.find(
+				(x) => x.ClassName === "Attachment" && x.Name === "RightGripAttachment",
+			)?.CFrame
+			const fromAttachment = gripAttachment
+				? CFrameToMatrix4(...gripAttachment)
+						.invert()
+						.multiply(fromHandle)
+				: null
 
 			const addParts = (inst: ModelInst) => {
 				for (const child of inst.Children) {
@@ -1568,7 +1596,9 @@ export const RBXAvatar = (() => {
 						const acc = this.readPart(child)
 
 						if (acc?.meshId || acc?.primitive !== undefined || acc?.effects.length) {
-							acc.grip = fromGrip.clone().multiply(CFrameToMatrix4(...child.CFrame))
+							const cframe = CFrameToMatrix4(...child.CFrame)
+							acc.grip = fromGrip.clone().multiply(cframe)
+							acc.attachmentGrip = fromAttachment?.clone().multiply(cframe)
 							state.accessories.push(acc)
 						}
 					}
@@ -1589,6 +1619,7 @@ export const RBXAvatar = (() => {
 				baseColor = [r / 255, g / 255, b / 255]
 			}
 
+			const partSize = part.Size || part.size
 			const acc: Accessory = {
 				asset: this,
 				attachments: [],
@@ -1600,6 +1631,7 @@ export const RBXAvatar = (() => {
 				neon: part.Material === Material.Neon,
 
 				legacyHatCFrame: new THREE.Matrix4(),
+				size: partSize ? [...partSize] : null,
 				scaleType: scaleTypeOf(part),
 				bakedCFrame: new THREE.Matrix4(),
 			}
@@ -3249,7 +3281,8 @@ export const RBXAvatar = (() => {
 				acc.obj.scale.set(...(acc.scale || [1, 1, 1])).multiply(acc.obj.rbxScaleMod)
 
 				if (acc.grip) {
-					acc.bakedCFrame.copy(attachment?.bakedCFrame ?? R6GripCFrame).multiply(acc.grip)
+					const grip = this.playerType === "R15" ? (acc.attachmentGrip ?? acc.grip) : acc.grip
+					acc.bakedCFrame.copy(attachment?.bakedCFrame ?? R6GripCFrame).multiply(grip)
 				} else if (attachment) {
 					acc.bakedCFrame
 						.copy(attachment.bakedCFrame)
@@ -3335,6 +3368,49 @@ export const RBXAvatar = (() => {
 			}
 
 			this.toolHold = hold
+		}
+
+		/** Grows box by every part's own box, as Roblox measures a model's extents: part sizes, not meshes. */
+		expandByPartBoxes(box: THREE.Box3) {
+			const partMatrix = new THREE.Matrix4()
+			const partSize = new THREE.Vector3()
+			this.root.updateWorldMatrix(true, false)
+
+			// Roblox leaves see-through parts out.
+			for (const part of Object.values(this.parts)) {
+				if ((part.rbxBodypart.opacity ?? 1) <= 0) {
+					continue
+				}
+
+				partMatrix.multiplyMatrices(this.root.matrixWorld, part.matrixNoScale)
+				// R6 parts keep the rig's size whatever mesh they wear.
+				expandByPartBox(box, partMatrix, this.playerType === "R6" ? part.rbxOrigSize : part.rbxSize)
+			}
+
+			for (const acc of this.accessories) {
+				if (!acc.parent || !acc.size || acc.opacity <= 0) {
+					continue
+				}
+
+				partMatrix
+					.multiplyMatrices(this.root.matrixWorld, acc.parent.matrixNoScale)
+					.multiply(acc.bakedCFrame)
+
+				// The mesh's offset moves the mesh, not the part.
+				if (acc.offset) {
+					partMatrix.multiply(
+						tempMatrix.makeTranslation(-acc.offset[0], -acc.offset[1], -acc.offset[2]),
+					)
+				}
+
+				expandByPartBox(
+					box,
+					partMatrix,
+					partSize.fromArray(acc.size).multiply(acc.obj.rbxScaleMod).toArray(),
+				)
+			}
+
+			return box
 		}
 
 		/** The accessory's mesh and material, its textures and mesh loading in. */
