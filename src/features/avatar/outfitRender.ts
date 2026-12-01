@@ -1,6 +1,5 @@
 import * as THREE from "three"
 import { AvatarPreviewer } from "@/engine/Preview"
-import { AssetType } from "@/engine/Constants"
 import { on } from "@/dom/events"
 import { delay, onceFn } from "@/util"
 
@@ -15,22 +14,13 @@ export interface OutfitStage {
 	reset(): void
 }
 
-// Roblox's outfit pictures look down at the avatar from above, turned a little to its right.
-const THUMB_ROTATION = new THREE.Euler(0.44, 0.5, 0, "YXZ")
-const FOV = 60
 const STILL_SIZE = 300
-// Fitted to Roblox's outfit pictures: the avatar fills about two thirds of the height, a little above the middle.
-const FRAME_MARGIN = 1.12
-// How far below the avatar's centre the camera aims, as a share of the view's height.
-const FRAME_DROP = 0.016
-// How far past the body, as a share of its height, accessories still count toward the framing.
-const ACCESSORY_REACH = 0.25
-// Holding gear, Roblox uses its 3D thumbnail's camera: 70°, 35° off the front toward up and the avatar's left, backed off until the sphere around every part's box fits.
-const GEAR_FOV = 70
-const GEAR_TILT = THREE.MathUtils.degToRad(GEAR_FOV / 2)
-const GEAR_ROTATION = new THREE.Euler(
-	Math.asin(Math.sin(GEAR_TILT) / Math.SQRT2),
-	Math.atan2(Math.sin(GEAR_TILT) / Math.SQRT2, Math.cos(GEAR_TILT)),
+// Roblox's outfit pictures use its 3D thumbnail's camera: 70°, 35° off the front toward up and the avatar's left, backed off until the sphere around every part's box fits.
+const FOV = 70
+const TILT = THREE.MathUtils.degToRad(FOV / 2)
+const ROTATION = new THREE.Euler(
+	Math.asin(Math.sin(TILT) / Math.SQRT2),
+	Math.atan2(Math.sin(TILT) / Math.SQRT2, Math.cos(TILT)),
 	0,
 	"YXZ",
 )
@@ -115,94 +105,23 @@ const loadOutfit = async (preview: AvatarPreviewer, outfitId: number, patience =
 	}
 }
 
-const point = new THREE.Vector3()
-
-/** Measured like the hover preview's box: skinned vertices where skinned. */
-const expandByMesh = (box: THREE.Box3, object: THREE.Object3D) => {
-	const position = object instanceof THREE.Mesh ? object.geometry.getAttribute("position") : null
-
-	if (!position) {
-		return
-	}
-
-	// Rigid parts are SkinnedMesh with no skinning attributes, which applyBoneTransform reads.
-	const skinned = object instanceof THREE.SkinnedMesh && !!object.geometry.getAttribute("skinIndex")
-
-	for (let i = 0; i < position.count; i++) {
-		point.fromBufferAttribute(position, i)
-
-		if (skinned) {
-			object.applyBoneTransform(i, point)
-		}
-
-		box.expandByPoint(point.applyMatrix4(object.matrixWorld))
-	}
-}
-
-/**
- * The avatar standing still; like Roblox's pictures, big accessories such as wings may go past it,
- * unless it holds gear, when every part's box counts.
- */
-const restingBox = (preview: AvatarPreviewer): { box: THREE.Box3; holding: boolean } => {
+/** Roblox's outfit picture of the avatar standing still, as its 3D thumbnail frames it. */
+const frameAvatar = (preview: AvatarPreviewer): View => {
 	const { avatar, scene } = preview
 	const wasDisabled = !!avatar.animationsDisabled
 	avatar.animationsDisabled = true
 	scene.update()
 	avatar.animationsDisabled = wasDisabled
-	avatar.root.updateWorldMatrix(true, true)
 
-	const holding = avatar.accessories.some(
-		(acc) => acc.asset.assetTypeId === AssetType.Gear && acc.obj.visible,
-	)
-
-	if (holding) {
-		return { box: avatar.expandByPartBoxes(new THREE.Box3()), holding }
-	}
-
-	const body = new THREE.Box3()
-	const all = new THREE.Box3()
-
-	for (const part of Object.values(avatar.parts)) {
-		if (part.visible) {
-			expandByMesh(body, part)
-		}
-	}
-
-	avatar.root.traverseVisible((object) => expandByMesh(all, object))
-
-	if (body.isEmpty()) {
-		return { box: all, holding }
-	}
-
-	const reach = body.getSize(point).y * ACCESSORY_REACH
-	return { box: all.intersect(body.expandByScalar(reach)), holding }
-}
-
-/** The whole avatar in view from this angle, framed as Roblox's outfit pictures frame it. */
-const frameAvatar = (preview: AvatarPreviewer): View => {
-	const { box, holding } = restingBox(preview)
-	const { camera } = preview.scene
+	const box = avatar.expandByPartBoxes(new THREE.Box3())
 
 	if (box.isEmpty()) {
-		return { fov: FOV, rotation: THUMB_ROTATION.clone(), zoom: 10, focus: new THREE.Vector3(0, 3, 0) }
+		return { fov: FOV, rotation: ROTATION.clone(), zoom: 10, focus: new THREE.Vector3(0, 3, 0) }
 	}
 
-	const size = box.getSize(new THREE.Vector3())
-	const focus = box.getCenter(new THREE.Vector3())
-
-	if (holding) {
-		const half = Math.min(GEAR_TILT, Math.atan(Math.tan(GEAR_TILT) * (camera.aspect || 1)))
-		const zoom = size.length() / 2 / Math.sin(half)
-		return { fov: GEAR_FOV, rotation: GEAR_ROTATION.clone(), zoom, focus }
-	}
-
-	const tan = Math.tan(THREE.MathUtils.degToRad(FOV / 2))
-	const width = Math.max(size.x, size.z)
-	const fit = Math.max(size.y / 2 / tan, width / 2 / (tan * (camera.aspect || 1)))
-	const zoom = fit * FRAME_MARGIN + width / 2
-	focus.y -= FRAME_DROP * 2 * zoom * tan
-
-	return { fov: FOV, rotation: THUMB_ROTATION.clone(), zoom, focus }
+	const half = Math.min(TILT, Math.atan(Math.tan(TILT) * (scene.camera.aspect || 1)))
+	const zoom = box.getSize(new THREE.Vector3()).length() / 2 / Math.sin(half)
+	return { fov: FOV, rotation: ROTATION.clone(), zoom, focus: box.getCenter(new THREE.Vector3()) }
 }
 
 const applyView = (preview: AvatarPreviewer, view: View) => {
