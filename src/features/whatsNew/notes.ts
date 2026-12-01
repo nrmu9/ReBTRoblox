@@ -201,13 +201,13 @@ export const NOTES: Release[] = [
 			{
 				section: "items",
 				title: "Outfits in 3D",
-				text: "Open anyone's saved outfit to turn and zoom it in 3D. Outfits whose picture Roblox removed get one rebuilt, and full names show under each.",
+				text: "Open anyone's saved outfit to turn and zoom it in 3D. Outfits whose picture Roblox removed get one rebuilt to look like Roblox's own, and full names show under each.",
 				page: "profile",
 			},
 			{
 				section: "items",
 				title: "Better previews",
-				text: "Dynamic heads show their mood and move their face in emotes, eyebrows and eyelashes included. Gear is held in hand like in Roblox's pictures. Previews also show glowing textures and dense fire properly, and retry by themselves when Roblox is slow instead of staying blank.",
+				text: "Dynamic heads show their mood and move their face in emotes, eyebrows and eyelashes included. Gear is held in hand with its decals and materials, layered clothing like kimonos and cloaks moves with the avatar, and glowing textures, fire and sparkles show properly. Previews also retry by themselves when Roblox is slow instead of staying blank.",
 				page: "itemdetails",
 			},
 			{
