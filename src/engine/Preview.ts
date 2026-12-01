@@ -510,6 +510,10 @@ export class AvatarPreviewer extends EventEmitter {
 		const mood = data.assets.find((x) => x.assetType.id === AssetType.MoodAnimation)
 		this.avatar.face.setMood("outfit", mood?.id ?? null)
 
+		const idle = data.assets.find((x) => x.assetType.id === AssetType.IdleAnimation)
+		this.avatar.idleAnimation = idle?.id ?? null
+		this.avatar.updateToolHold()
+
 		this.outfitLoaded = true
 		this.trigger("appearanceLoaded")
 	}

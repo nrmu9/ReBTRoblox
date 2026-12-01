@@ -144,6 +144,7 @@ const drawStill = async (outfitId: number): Promise<string | null> => {
 	}
 
 	const { scene } = preview
+	preview.avatar.thumbnailPosing = true
 
 	// Off the page, the canvas keeps this size instead of following its parent's.
 	scene.canvas.remove()
@@ -151,12 +152,13 @@ const drawStill = async (outfitId: number): Promise<string | null> => {
 	scene.camera.aspect = 1
 	scene.camera.updateProjectionMatrix()
 
-	// The stand and the ground's shadow; Roblox's pictures are the avatar alone.
+	// The stand and the ground's shadow; Roblox's pictures are the avatar alone, with no floor cutting off what hangs below it.
 	for (const child of scene.scene.children) {
 		if (child instanceof THREE.Mesh) {
 			child.visible = false
 		}
 	}
+	scene.renderer.clippingPlanes.length = 0
 
 	try {
 		await loadOutfit(preview, outfitId, STILL_PATIENCE)

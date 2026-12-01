@@ -38,6 +38,7 @@ import { EventEmitter } from "@/engine/EventEmitter"
 import { meshPrimitive, partPrimitive, Primitive, primitiveMesh } from "@/engine/Avatar/Primitives"
 import { Material, materialSurface, materialUvs } from "@/engine/Avatar/Materials"
 import type { Mesh } from "@/engine/Parser/MeshParser"
+import type { PoseClip } from "@/engine/Parser/AnimationParser"
 import type { CFrameTuple, UVBox, Vector3Tuple } from "@/engine/types"
 
 export const RBXAvatar = (() => {
@@ -84,6 +85,7 @@ export const RBXAvatar = (() => {
 		Children: ModelInst[]
 		Tags?: string[]
 		Value?: unknown
+		AnimationId?: string
 		Graphic?: string
 		ShirtTemplate?: string
 		PantsTemplate?: string
@@ -310,6 +312,8 @@ export const RBXAvatar = (() => {
 		grip?: THREE.Matrix4
 		/** The same by the handle's RightGripAttachment, which R15 holds by when there is one. */
 		attachmentGrip?: THREE.Matrix4 | undefined
+		/** The tool's ThumbnailPose, how R15 holds it in Roblox's 2D pictures. */
+		thumbnailPose?: PoseClip | null
 		scaleType: string | null
 		scale?: Vec3 | null
 		meshId?: string | null
@@ -620,6 +624,39 @@ export const RBXAvatar = (() => {
 			z,
 			1,
 		])
+	}
+
+	/** A Keyframe as a clip that poses each joint as Roblox's thumbnails do: by every Pose, whatever its Weight. */
+	const keyframeClip = (keyframe: ModelInst): PoseClip => {
+		const clip: PoseClip = { priority: 0, loop: false, length: 0, keyframes: {}, authoredHipHeight: null }
+		const quat = new THREE.Quaternion()
+
+		const addPoses = (parent: ModelInst) => {
+			for (const pose of parent.Children) {
+				if (pose.ClassName !== "Pose") {
+					continue
+				}
+
+				// A top-level Pose names only the part its children's joints hang from.
+				if (parent.ClassName === "Pose" && pose.CFrame) {
+					quat.setFromRotationMatrix(CFrameToMatrix4(...pose.CFrame))
+					clip.keyframes[`${parent.Name}.${pose.Name}`] = [
+						{
+							time: 0,
+							pos: [pose.CFrame[0], pose.CFrame[1], pose.CFrame[2]],
+							rot: [quat.x, quat.y, quat.z, quat.w],
+							easingdir: undefined,
+							easingstyle: undefined,
+						},
+					]
+				}
+
+				addPoses(pose)
+			}
+		}
+
+		addPoses(keyframe)
+		return clip
 	}
 
 	const scalePosition = (matrix: THREE.Matrix4, scale: THREE.Vector3) => {
@@ -1033,6 +1070,63 @@ export const RBXAvatar = (() => {
 	const R6GripCFrame = CFrameToMatrix4(0, -1, 0, 1, 0, 0, 0, 0, 1, 0, -1, 0)
 	// The toolnone animations Roblox's Animate scripts play while a tool is held.
 	const ToolHoldAnims = { R6: 182393478, R15: 507768375 } as const
+	// The Rthro Idle pose, whose first keyframe Roblox's 2D pictures stand R15 in when no idle is equipped.
+	const ThumbnailIdlePose = 10921261056
+
+	const findInst = (
+		list: readonly ModelInst[],
+		test: (inst: ModelInst) => boolean,
+	): ModelInst | undefined => {
+		for (const inst of list) {
+			if (test(inst)) {
+				return inst
+			}
+
+			const found = findInst(inst.Children, test)
+			if (found) {
+				return found
+			}
+		}
+
+		return undefined
+	}
+
+	/** The pose Roblox's 2D pictures take from an idle animation asset (0 for the fallback), and the time it's at. */
+	const loadIdlePose = async (idleAsset: number) => {
+		let animId: string | number = ThumbnailIdlePose
+		let keyframe: number | null = 1
+
+		if (idleAsset) {
+			const model = asModel((await AssetCache.loadModel(idleAsset)) ?? [])
+			// Its pose animation, else its idle's first.
+			const folder =
+				findInst(model, (x) => /^pose$/i.test(x.Name)) ??
+				findInst(model, (x) => /^idle$/i.test(x.Name))
+			const anim = findInst(folder ? [folder] : model, (x) => x.ClassName === "Animation")
+			const value = anim?.Children.find((x) => x.Name === "ThumbnailKeyframe")?.Value
+
+			animId = AssetCache.getAssetIdFromUrl(anim?.AnimationId ?? "") ?? ThumbnailIdlePose
+			keyframe = typeof value === "number" ? value : null
+		}
+
+		const clip = await AssetCache.loadAnimation(animId)
+		if (!clip) {
+			return null
+		}
+
+		// Roblox picks the keyframe by number, or the middle one.
+		const times = clip.isCurveAnimation
+			? [0]
+			: [...new Set(Object.values(clip.keyframes).flatMap((keys) => keys.map((x) => x.time)))].toSorted(
+					(a, b) => a - b,
+				)
+		const index =
+			keyframe && keyframe > 0 && keyframe <= times.length
+				? keyframe - 1
+				: Math.ceil(times.length / 2) - 1
+
+		return { clip, time: times[index] ?? 0 }
+	}
 
 	const BodyPartEnum = [null, "Torso", "Left Arm", "Right Arm", "Left Leg", "Right Leg"]
 	const R15FolderPriority = ["R15ArtistIntent", "R15", "R15Fixed"]
@@ -1590,6 +1684,11 @@ export const RBXAvatar = (() => {
 						.multiply(fromHandle)
 				: null
 
+			const thumbnailPose = tool.Children.find(
+				(x) => x.ClassName === "Keyframe" && x.Name === "ThumbnailPose",
+			)
+			const thumbnailClip = thumbnailPose ? keyframeClip(thumbnailPose) : null
+
 			const addParts = (inst: ModelInst) => {
 				for (const child of inst.Children) {
 					if (PartClassNames.has(child.ClassName) && child.CFrame) {
@@ -1599,6 +1698,7 @@ export const RBXAvatar = (() => {
 							const cframe = CFrameToMatrix4(...child.CFrame)
 							acc.grip = fromGrip.clone().multiply(cframe)
 							acc.attachmentGrip = fromAttachment?.clone().multiply(cframe)
+							acc.thumbnailPose = thumbnailClip
 							state.accessories.push(acc)
 						}
 					}
@@ -1943,12 +2043,13 @@ export const RBXAvatar = (() => {
 		// declare, as ES2022 fields would reset what the constructor and init set.
 		declare root: THREE.Group
 		declare animator: InstanceType<typeof RBXAnimator>
-		/** Plays only the tool hold, which stays on while animations are disabled, as in Roblox's still pictures. */
+		/** Plays only the tool hold and still pose, which stay on while animations are disabled, as in Roblox's still pictures. */
 		declare poseAnimator: InstanceType<typeof RBXAnimator>
 		declare toolHold: {
-			animId: number
+			key: string
+			pose: PoseClip | null
 			loading: Promise<unknown>
-			tracks?: ReturnType<InstanceType<typeof RBXAnimator>["play"]>[]
+			tracks: ReturnType<InstanceType<typeof RBXAnimator>["play"]>[]
 		} | null
 		declare face: AvatarFace
 		declare assets: AvatarAsset[]
@@ -1988,6 +2089,10 @@ export const RBXAvatar = (() => {
 		declare hasInvalidAutoSkinnedAccessories?: boolean
 		/** Set by the previewer. */
 		declare animationsDisabled?: boolean
+		/** Posed as in Roblox's 2D pictures, which stand R15 in an idle pose. */
+		declare thumbnailPosing?: boolean
+		/** The outfit's idle animation, whose pose Roblox's 2D pictures stand in; set by the previewer. */
+		declare idleAnimation?: number | null
 
 		constructor() {
 			super()
@@ -3337,32 +3442,70 @@ export const RBXAvatar = (() => {
 			this.updateToolHold()
 		}
 
-		/** Raises the right arm while a tool is held, unless clothing on that arm can't follow it. */
+		/**
+		 * Raises the right arm while a tool is held, unless clothing on that arm can't follow it.
+		 * Posed as in Roblox's 2D pictures, R15 also stands in its idle pose, and a tool's ThumbnailPose replaces the hold.
+		 */
 		updateToolHold() {
 			const holding =
 				this.accessories.some((acc) => acc.grip) && !this.accessories.some(breaksWhenHolding)
-			const animId = !holding ? null : this.playerType === "R6" ? ToolHoldAnims.R6 : ToolHoldAnims.R15
+			const posing =
+				!!this.thumbnailPosing &&
+				this.playerType === "R15" &&
+				!this.accessories.some(breaksWhenAnimated)
+			const pose =
+				(holding && posing && this.accessories.find((acc) => acc.thumbnailPose)?.thumbnailPose) ||
+				null
+			const holdId =
+				!holding || pose ? null : this.playerType === "R6" ? ToolHoldAnims.R6 : ToolHoldAnims.R15
+			// Roblox's fallback idle pose gives way to a plain tool hold; an equipped idle's pose doesn't.
+			const idleAsset = !posing ? null : (this.idleAnimation ?? (holdId ? null : 0))
+			const key = `${holdId}/${idleAsset}`
 
-			if (animId === (this.toolHold?.animId ?? null)) {
+			if (key === this.toolHold?.key && pose === this.toolHold.pose) {
 				return
 			}
 
-			const [track, poseTrack] = this.toolHold?.tracks ?? []
-			if (track && poseTrack) {
+			for (const track of this.toolHold?.tracks ?? []) {
 				this.animator.stop(track)
-				this.poseAnimator.stop(poseTrack)
+				this.poseAnimator.stop(track)
 			}
 
-			if (!animId) {
+			if (!holdId && !pose && idleAsset === null) {
 				this.toolHold = null
 				return
 			}
 
 			const hold: NonNullable<Avatar["toolHold"]> = {
-				animId: animId,
-				loading: AssetCache.loadAnimation(animId).then((data) => {
-					if (data && this.toolHold === hold) {
-						hold.tracks = [this.animator.play(data), this.poseAnimator.play(data)]
+				key: key,
+				pose: pose,
+				tracks: [],
+				loading: Promise.all([
+					holdId && AssetCache.loadAnimation(holdId),
+					idleAsset !== null && loadIdlePose(idleAsset),
+				]).then(([holdAnim, idlePose]) => {
+					if (this.toolHold !== hold) {
+						return
+					}
+
+					for (const animator of [this.animator, this.poseAnimator]) {
+						if (pose) {
+							hold.tracks.push(animator.play(pose, { priority: 9, speed: 0 }))
+						}
+
+						if (holdAnim) {
+							hold.tracks.push(animator.play(holdAnim))
+						}
+
+						if (idlePose) {
+							// The mood is applied over the pose's face.
+							const track = animator.play(
+								{ ...idlePose.clip, faceControls: {} },
+								{ priority: -1, speed: 0 },
+							)
+							track.timePosition = idlePose.time
+							hold.tracks.push(track)
+						}
 					}
 				}),
 			}
