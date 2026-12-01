@@ -14,11 +14,13 @@ export interface OutfitStage {
 	reset(): void
 }
 
-// Roblox's outfit pictures look a little down at the avatar, turned a little to its right.
-const THUMB_ROTATION = new THREE.Euler(0.12, 0.42, 0, "YXZ")
+// Roblox's outfit pictures look down at the avatar from above, turned a little to its right.
+const THUMB_ROTATION = new THREE.Euler(0.44, 0.5, 0, "YXZ")
 const STILL_SIZE = 300
-const STILL_MARGIN = 1.04
-const STAGE_MARGIN = 1.05
+// Fitted to Roblox's outfit pictures: the avatar fills about two thirds of the height, a little above the middle.
+const FRAME_MARGIN = 1.12
+// How far below the avatar's centre the camera aims, as a share of the view's height.
+const FRAME_DROP = 0.016
 // How far past the body, as a share of its height, accessories still count toward the framing.
 const ACCESSORY_REACH = 0.25
 
@@ -163,8 +165,8 @@ const restingBox = (preview: AvatarPreviewer): THREE.Box3 => {
 	return all.intersect(body.expandByScalar(reach)).union(tools)
 }
 
-/** The whole avatar in view from this angle, with margin to spare around it. */
-const frameAvatar = (preview: AvatarPreviewer, margin: number): View => {
+/** The whole avatar in view from this angle, framed as Roblox's outfit pictures frame it. */
+const frameAvatar = (preview: AvatarPreviewer): View => {
 	const box = restingBox(preview)
 	const { camera } = preview.scene
 
@@ -177,11 +179,11 @@ const frameAvatar = (preview: AvatarPreviewer, margin: number): View => {
 	const width = Math.max(size.x, size.z)
 	const fit = Math.max(size.y / 2 / tan, width / 2 / (tan * (camera.aspect || 1)))
 
-	return {
-		rotation: THUMB_ROTATION.clone(),
-		zoom: fit * margin + width / 2,
-		focus: box.getCenter(new THREE.Vector3()),
-	}
+	const zoom = fit * FRAME_MARGIN + width / 2
+	const focus = box.getCenter(new THREE.Vector3())
+	focus.y -= FRAME_DROP * 2 * zoom * tan
+
+	return { rotation: THUMB_ROTATION.clone(), zoom, focus }
 }
 
 const applyView = (preview: AvatarPreviewer, view: View) => {
@@ -219,7 +221,7 @@ const drawStill = async (outfitId: number): Promise<string | null> => {
 	try {
 		await loadOutfit(preview, outfitId, STILL_PATIENCE)
 		scene.stop()
-		applyView(preview, frameAvatar(preview, STILL_MARGIN))
+		applyView(preview, frameAvatar(preview))
 		scene.update()
 		scene.render()
 		// Read in the same task as the render, before the drawing buffer is cleared.
@@ -445,7 +447,7 @@ export const showOutfitStage = async (
 		return null
 	}
 
-	const home = frameAvatar(preview, STAGE_MARGIN)
+	const home = frameAvatar(preview)
 	applyView(preview, home)
 	const reset = controlStage(preview, stage, home, signal)
 
