@@ -18,6 +18,10 @@ test("a part's Shape picks its shape, sized as Roblox sizes it", () => {
 		shape: Primitive.Wedge,
 		scale: [1, 2, 3],
 	})
+	assert.deepEqual(partPrimitive("VehicleSeat", undefined, [1, 2, 3]), {
+		shape: Primitive.Block,
+		scale: [1, 2, 3],
+	})
 	assert.equal(partPrimitive("TrussPart", 1, [1, 1, 1]), null)
 })
 

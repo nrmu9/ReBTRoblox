@@ -427,6 +427,8 @@ export const RBXScene = (() => {
 		declare avatar: Avatar
 		declare avatarOffset: { position: THREE.Vector3; rotation: THREE.Euler }
 		declare hasInit?: boolean
+		declare ground: THREE.Mesh
+		declare groundClip: THREE.Plane
 
 		constructor() {
 			super()
@@ -451,14 +453,15 @@ export const RBXScene = (() => {
 			const groundMat = new THREE.ShadowMaterial()
 			groundMat.opacity = 0.5
 
-			const ground = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), groundMat)
+			const ground = (this.ground = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), groundMat))
 			ground.frustumCulled = false
 			ground.rotation.x = -Math.PI / 2
 			ground.position.y = 0.001
 			ground.receiveShadow = true
 			this.scene.add(ground)
 
-			this.renderer.clippingPlanes.push(new THREE.Plane(new THREE.Vector3(0, 1, 0)))
+			this.groundClip = new THREE.Plane(new THREE.Vector3(0, 1, 0))
+			this.renderer.clippingPlanes.push(this.groundClip)
 		}
 
 		override update() {
@@ -468,6 +471,11 @@ export const RBXScene = (() => {
 			this.avatar.offsetRot.copy(this.avatarOffset.rotation)
 
 			this.avatar.update()
+
+			// The avatar stays on its stand; only what is cut off and shadowed moves down.
+			this.ground.position.y = 0.001 - this.avatar.groundDepth
+			this.groundClip.constant = this.avatar.groundDepth
+
 			this.trigger("update")
 		}
 

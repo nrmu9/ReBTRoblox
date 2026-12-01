@@ -16,6 +16,9 @@ export enum Primitive {
 // Part.Shape (PartType)
 const PartType = { Ball: 0, Block: 1, Cylinder: 2, Wedge: 3 } as const
 
+/** Parts whose Shape picks their shape; a VehicleSeat has no Shape and is a block. */
+const ShapedClassNames = new Set(["Part", "Seat", "VehicleSeat"])
+
 // SpecialMesh.MeshType
 const MeshType = { Wedge: 2, Sphere: 3, Cylinder: 4, Brick: 6 } as const
 
@@ -88,7 +91,7 @@ export const partPrimitive = (
 		return { shape: Primitive.Wedge, scale: [x, y, z] }
 	}
 
-	if (className !== "Part") {
+	if (!ShapedClassNames.has(className)) {
 		return null
 	}
 

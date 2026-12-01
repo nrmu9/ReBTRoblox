@@ -37,6 +37,7 @@ import { AccessoryAssetTypeIds } from "@/engine/assetTypes"
 import { EventEmitter } from "@/engine/EventEmitter"
 import { meshPrimitive, partPrimitive, Primitive, primitiveMesh } from "@/engine/Avatar/Primitives"
 import { Material, materialSurface, materialUvs } from "@/engine/Avatar/Materials"
+import { decalMesh, NormalId, type PartDecal } from "@/engine/Avatar/Decals"
 import type { Mesh } from "@/engine/Parser/MeshParser"
 import type { PoseClip } from "@/engine/Parser/AnimationParser"
 import type { CFrameTuple, UVBox, Vector3Tuple } from "@/engine/types"
@@ -121,9 +122,35 @@ export const RBXAvatar = (() => {
 		Shape?: number
 		shape?: number
 		MeshType?: number
+		/** A joint's parts. */
+		Part0?: ModelInst | null
+		Part1?: ModelInst | null
+		/** A Decal's or Texture's face (NormalId), tint, stacking and a Texture's tiling. */
+		Face?: number
+		Color3?: Vector3Tuple
+		ZIndex?: number
+		StudsPerTileU?: number
+		StudsPerTileV?: number
+		OffsetStudsU?: number
+		OffsetStudsV?: number
 	}
 
-	const PartClassNames = new Set(["Part", "MeshPart", "WedgePart"])
+	const PartClassNames = new Set(["Part", "MeshPart", "WedgePart", "Seat", "VehicleSeat"])
+	/** What holds two parts together, once both of its parts are set. */
+	const JointClassNames = new Set([
+		"Weld",
+		"ManualWeld",
+		"Snap",
+		"Glue",
+		"ManualGlue",
+		"Motor",
+		"Motor6D",
+		"Rotate",
+		"RotateP",
+		"RotateV",
+		"VelocityMotor",
+		"WeldConstraint",
+	])
 	/** A part's mesh instance, which a SpecialMesh can also make one of the built-in shapes. */
 	const MeshClassNames = new Set(["SpecialMesh", "BlockMesh", "CylinderMesh"])
 
@@ -141,6 +168,32 @@ export const RBXAvatar = (() => {
 	const scaleTypeOf = (inst: ModelInst) => {
 		const value = inst.Children.find((x) => x.Name === "AvatarPartScaleType")?.Value
 		return typeof value === "string" ? value : null
+	}
+
+	/** The part and every part that joints in the model hold to it, through any others. */
+	const jointedTo = (part: ModelInst, model: ModelInst) => {
+		const links = new Map<ModelInst, ModelInst[]>()
+		const link = (from: ModelInst, to: ModelInst) => links.set(from, [...(links.get(from) ?? []), to])
+
+		const findJoints = (inst: ModelInst) => {
+			if (JointClassNames.has(inst.ClassName) && inst.Part0 && inst.Part1 && inst.Enabled !== false) {
+				link(inst.Part0, inst.Part1)
+				link(inst.Part1, inst.Part0)
+			}
+
+			inst.Children.forEach(findJoints)
+		}
+
+		findJoints(model)
+
+		const jointed = new Set([part])
+		for (const from of jointed) {
+			for (const to of links.get(from) ?? []) {
+				jointed.add(to)
+			}
+		}
+
+		return jointed
 	}
 
 	interface WrapTarget {
@@ -314,11 +367,15 @@ export const RBXAvatar = (() => {
 		attachmentGrip?: THREE.Matrix4 | undefined
 		/** The tool's ThumbnailPose, how R15 holds it in Roblox's 2D pictures. */
 		thumbnailPose?: PoseClip | null
+		/** A tool's part that no joint holds to its Handle: its saved CFrame and Size, as it stays put while the Handle goes to the hand. */
+		saved?: { cframe: THREE.Matrix4; size: Vec3 }
 		scaleType: string | null
 		scale?: Vec3 | null
 		meshId?: string | null
 		/** A part with no mesh file, shown as its built-in shape. */
 		primitive?: Primitive
+		/** The shape's Decals and Textures, from the lowest ZIndex up. */
+		decals?: PartDecal[]
 		texId?: string | null
 		wrapLayer?: WrapLayer
 		vertexColor?: Vec3 | null
@@ -333,6 +390,8 @@ export const RBXAvatar = (() => {
 	}
 
 	type WornAccessory = Accessory & { obj: RigMesh }
+
+	const isToolPart = (acc: Accessory) => !!(acc.grip ?? acc.saved)
 
 	const isWorn = (acc: Accessory): acc is WornAccessory => !!acc.obj
 
@@ -712,6 +771,36 @@ export const RBXAvatar = (() => {
 		return texture
 	}
 
+	/** A Decal or Texture over its face of a part's shape, shown once its image loads. */
+	function createDecal(shape: Mesh, size: Vector3Tuple, decal: PartDecal) {
+		const material = new THREE.MeshStandardMaterial({
+			color: new THREE.Color(...decal.color),
+			opacity: decal.opacity,
+			transparent: true,
+			depthWrite: false,
+			// Drawn over the face it lies on.
+			polygonOffset: true,
+			polygonOffsetFactor: -1,
+			polygonOffsetUnits: -1,
+			visible: false,
+		})
+
+		const mesh = new THREE.Mesh(new THREE.BufferGeometry(), material)
+		applyMesh(mesh, decalMesh(shape, size, decal))
+
+		AssetCache.loadImage(true, decal.texId, (img: HTMLImageElement | null) => {
+			if (!img) {
+				return
+			}
+
+			material.map = createTexture(img)
+			material.visible = true
+			material.needsUpdate = true
+		})
+
+		return mesh
+	}
+
 	type DrawFn = (ctx: CanvasRenderingContext2D, canvas: HTMLCanvasElement) => void
 	type SourceValue = HTMLImageElement | string | DrawFn | null
 
@@ -1068,6 +1157,8 @@ export const RBXAvatar = (() => {
 
 	// R6 holds tools by the legacy RightGrip weld, which turns the grip; its rig's grip attachment is not turned.
 	const R6GripCFrame = CFrameToMatrix4(0, -1, 0, 1, 0, 0, 0, 0, 1, 0, -1, 0)
+	// Roblox's R6 pictures stand the root at (0, 18, 22.5) of the saved world facing +Z, and R15 ones at its origin.
+	const R6RootFromSaved = new THREE.Matrix4().makeRotationY(Math.PI).setPosition(0, -18, 22.5)
 	// The toolnone animations Roblox's Animate scripts play while a tool is held.
 	const ToolHoldAnims = { R6: 182393478, R15: 507768375 } as const
 	// The Rthro Idle pose, whose first keyframe Roblox's 2D pictures stand R15 in when no idle is equipped.
@@ -1130,7 +1221,8 @@ export const RBXAvatar = (() => {
 
 	const BodyPartEnum = [null, "Torso", "Left Arm", "Right Arm", "Left Leg", "Right Leg"]
 	const R15FolderPriority = ["R15ArtistIntent", "R15", "R15Fixed"]
-	const HeadMeshes: Record<string, string> = {
+	/** Files only the Roblox client has, by rbxasset:// path, and the same files Roblox publishes as assets. */
+	const ClientAssets: Record<string, string> = {
 		"rbxasset://avatar/heads/head.mesh": "rbxassetid://2957715294",
 		"rbxasset://avatar/heads/headA.mesh": "rbxassetid://2957717479",
 		"rbxasset://avatar/heads/headB.mesh": "rbxassetid://2957719621",
@@ -1148,7 +1240,14 @@ export const RBXAvatar = (() => {
 		"rbxasset://avatar/heads/headN.mesh": "rbxassetid://2957736621",
 		"rbxasset://avatar/heads/headO.mesh": "rbxassetid://2957736751",
 		"rbxasset://avatar/heads/headP.mesh": "rbxassetid://2957736879",
+		"rbxasset://fonts/sword.mesh": "rbxassetid://12221720",
+		"rbxasset://textures/SwordTexture.png": "rbxassetid://12224218",
 	}
+
+	const clientAssets = new Map(Object.entries(ClientAssets).map(([path, url]) => [path.toLowerCase(), url]))
+	// Content paths ignore case, and old models may use backslashes.
+	const clientAsset = (url: string) =>
+		clientAssets.get(url.trim().toLowerCase().replaceAll("\\", "/")) ?? url
 
 	const BodyAssetTypeIds = [
 		AssetType.DynamicHead,
@@ -1445,7 +1544,8 @@ export const RBXAvatar = (() => {
 			this.trigger("remove")
 		}
 
-		validateAndPreload(assetType: "Mesh" | "Image", assetUrl: string | null | undefined) {
+		validateAndPreload(assetType: "Mesh" | "Image", url: string | null | undefined) {
+			const assetUrl = url && clientAsset(url)
 			if (!assetUrl || !AssetCache.isValidAssetUrl(assetUrl) || !this.loaders) {
 				return null
 			}
@@ -1520,10 +1620,7 @@ export const RBXAvatar = (() => {
 				attachments: [],
 				target: "Head",
 
-				meshId: this.validateAndPreload(
-					"Mesh",
-					(mesh.MeshId && HeadMeshes[mesh.MeshId]) || mesh.MeshId,
-				),
+				meshId: this.validateAndPreload("Mesh", mesh.MeshId),
 				texId: this.validateAndPreload("Image", mesh.TextureId),
 
 				disableFace: mesh.Tags?.includes("NoFace") || false,
@@ -1689,6 +1786,8 @@ export const RBXAvatar = (() => {
 			)
 			const thumbnailClip = thumbnailPose ? keyframeClip(thumbnailPose) : null
 
+			const held = jointedTo(handle, tool)
+
 			const addParts = (inst: ModelInst) => {
 				for (const child of inst.Children) {
 					if (PartClassNames.has(child.ClassName) && child.CFrame) {
@@ -1696,9 +1795,18 @@ export const RBXAvatar = (() => {
 
 						if (acc?.meshId || acc?.primitive !== undefined || acc?.effects.length) {
 							const cframe = CFrameToMatrix4(...child.CFrame)
-							acc.grip = fromGrip.clone().multiply(cframe)
-							acc.attachmentGrip = fromAttachment?.clone().multiply(cframe)
 							acc.thumbnailPose = thumbnailClip
+
+							if (held.has(child)) {
+								acc.grip = fromGrip.clone().multiply(cframe)
+								acc.attachmentGrip = fromAttachment?.clone().multiply(cframe)
+							} else {
+								acc.saved = {
+									cframe: cframe,
+									size: [...(child.Size ?? child.size ?? [0, 0, 0])],
+								}
+							}
+
 							state.accessories.push(acc)
 						}
 					}
@@ -1708,6 +1816,40 @@ export const RBXAvatar = (() => {
 			}
 
 			addParts(tool)
+		}
+
+		/** The part's Decals and Textures that show, their images loading. */
+		readDecals(part: ModelInst): PartDecal[] {
+			const decals: PartDecal[] = []
+
+			for (const inst of part.Children) {
+				const isTexture = inst.ClassName === "Texture"
+				if (inst.ClassName !== "Decal" && !isTexture) {
+					continue
+				}
+
+				const opacity = 1 - (inst.Transparency ?? 0)
+				const texId = opacity > 0 ? this.validateAndPreload("Image", inst.Texture) : null
+				if (!texId) {
+					continue
+				}
+
+				decals.push({
+					face: inst.Face ?? NormalId.Front,
+					texId: texId,
+					color: inst.Color3 ?? [1, 1, 1],
+					opacity: opacity,
+					zIndex: inst.ZIndex ?? 1,
+					tiling: isTexture
+						? {
+								studs: [inst.StudsPerTileU ?? 2, inst.StudsPerTileV ?? 2],
+								offset: [inst.OffsetStudsU ?? 0, inst.OffsetStudsV ?? 0],
+							}
+						: null,
+				})
+			}
+
+			return decals.toSorted((a, b) => a.zIndex - b.zIndex)
 		}
 
 		/** A part's mesh or shape, look and effects, or null for a part with nothing to show. */
@@ -1777,13 +1919,17 @@ export const RBXAvatar = (() => {
 						: partPrimitive(part.ClassName, part.Shape ?? part.shape, size)
 
 				if (primitive) {
-					if (acc.opacity <= 0) {
+					// Decals still show on a see-through part.
+					const decals = this.readDecals(part)
+
+					if (acc.opacity <= 0 && !decals.length) {
 						return acc.effects.length ? acc : null
 					}
 
 					acc.primitive = primitive.shape
 					acc.scale = [...primitive.scale]
 					acc.offset = meshInst?.Offset ? [...meshInst.Offset] : null
+					acc.decals = decals
 
 					if (!meshInst?.TextureId) {
 						acc.material = part.Material ?? Material.Plastic
@@ -2063,6 +2209,8 @@ export const RBXAvatar = (() => {
 		declare accessories: WornAccessory[]
 		declare playerType: string | null
 		declare hipHeight: number
+		/** How far below the feet a tool's parts left at their saved place reach, where the ground goes instead. */
+		declare groundDepth: number
 		declare offset: THREE.Vector3
 		declare offsetRot: THREE.Euler
 		declare scales: Scales
@@ -2114,6 +2262,7 @@ export const RBXAvatar = (() => {
 
 			this.playerType = null
 			this.hipHeight = 2
+			this.groundDepth = 0
 
 			this.offset = new THREE.Vector3()
 			this.offsetRot = new THREE.Euler()
@@ -3309,6 +3458,10 @@ export const RBXAvatar = (() => {
 				}
 			}
 
+			// Roblox stands everything on the ground, so a tool's parts left below the feet take the ground down with them.
+			const rootHeight = this.hipHeight + (this.parts["HumanoidRootPart"]?.rbxSize[1] ?? 0) / 2
+			let groundDepth = 0
+
 			for (const acc of Array.from(accessories.values()).flat()) {
 				const meta = acc.asset.meta
 
@@ -3330,6 +3483,8 @@ export const RBXAvatar = (() => {
 					attachment =
 						this.playerType === "R15" ? this.attachments["RightGripAttachment"] : undefined
 					parent = attachment ? attachment.parent : this.parts["Right Arm"]
+				} else if (acc.saved) {
+					parent = this.parts["HumanoidRootPart"]
 				} else {
 					for (const att of acc.attachments) {
 						const found = this.attachments[att.name]
@@ -3365,7 +3520,7 @@ export const RBXAvatar = (() => {
 					continue
 				}
 
-				if (acc.grip) {
+				if (isToolPart(acc)) {
 					// Tools keep their own size on any body.
 					acc.obj.rbxScaleMod.set(1, 1, 1)
 				} else {
@@ -3388,6 +3543,15 @@ export const RBXAvatar = (() => {
 				if (acc.grip) {
 					const grip = this.playerType === "R15" ? (acc.attachmentGrip ?? acc.grip) : acc.grip
 					acc.bakedCFrame.copy(attachment?.bakedCFrame ?? R6GripCFrame).multiply(grip)
+				} else if (acc.saved) {
+					acc.bakedCFrame
+						.copy(this.playerType === "R6" ? R6RootFromSaved : tempMatrix.identity())
+						.multiply(acc.saved.cframe)
+
+					const e = acc.bakedCFrame.elements
+					const [x, y, z] = acc.saved.size
+					const bottom = e[13] - (Math.abs(e[1]) * x + Math.abs(e[5]) * y + Math.abs(e[9]) * z) / 2
+					groundDepth = Math.max(groundDepth, -bottom - rootHeight)
 				} else if (attachment) {
 					acc.bakedCFrame
 						.copy(attachment.bakedCFrame)
@@ -3439,6 +3603,7 @@ export const RBXAvatar = (() => {
 				this.activeMaterials.push(acc.obj.material)
 			}
 
+			this.groundDepth = groundDepth
 			this.updateToolHold()
 		}
 
@@ -3447,8 +3612,7 @@ export const RBXAvatar = (() => {
 		 * Posed as in Roblox's 2D pictures, R15 also stands in its idle pose, and a tool's ThumbnailPose replaces the hold.
 		 */
 		updateToolHold() {
-			const holding =
-				this.accessories.some((acc) => acc.grip) && !this.accessories.some(breaksWhenHolding)
+			const holding = this.accessories.some(isToolPart) && !this.accessories.some(breaksWhenHolding)
 			const posing =
 				!!this.thumbnailPosing &&
 				this.playerType === "R15" &&
@@ -3734,6 +3898,12 @@ export const RBXAvatar = (() => {
 					? materialUvs(shape, acc.scale ?? [1, 1, 1], surface.studs)
 					: shape
 				applyMesh(obj, obj.rbxMesh)
+				// A see-through part is only there for its decals.
+				material.visible = opacity > 0
+
+				for (const decal of acc.decals ?? []) {
+					obj.add(createDecal(shape, acc.scale ?? [1, 1, 1], decal))
+				}
 			}
 
 			if (acc.wrapLayer) {
