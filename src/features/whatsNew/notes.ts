@@ -207,7 +207,7 @@ export const NOTES: Release[] = [
 			{
 				section: "items",
 				title: "Better previews",
-				text: "Dynamic heads show their mood and move their face in emotes. Previews also show glowing textures and dense fire properly, and retry by themselves when Roblox is slow instead of staying blank.",
+				text: "Dynamic heads show their mood and move their face in emotes, eyebrows and eyelashes included. Gear is held in hand like in Roblox's pictures. Previews also show glowing textures and dense fire properly, and retry by themselves when Roblox is slow instead of staying blank.",
 				page: "itemdetails",
 			},
 			{
