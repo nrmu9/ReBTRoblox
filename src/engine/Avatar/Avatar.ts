@@ -33,6 +33,7 @@ import { api } from "@/api"
 import { isRecord, str } from "@/api/check"
 import { fetchFile } from "@/api/files"
 import { FIT_REQUEST_TIMEOUT, fitLayered, type FitFailure } from "@/engine/Avatar/layeredFit"
+import { placeLayeredPart } from "@/engine/Avatar/layeredPart"
 import { AccessoryAssetTypeIds } from "@/engine/assetTypes"
 import { EventEmitter } from "@/engine/EventEmitter"
 import { meshPrimitive, partPrimitive, Primitive, primitiveMesh } from "@/engine/Avatar/Primitives"
@@ -104,6 +105,7 @@ export const RBXAvatar = (() => {
 		Transparency?: number
 		CFrame?: CFrameTuple
 		CageOrigin?: CFrameTuple
+		ImportOrigin?: CFrameTuple
 		ReferenceOrigin?: CFrameTuple
 		AttachmentPoint?: CFrameTuple
 		Grip?: CFrameTuple
@@ -199,12 +201,14 @@ export const RBXAvatar = (() => {
 	interface WrapTarget {
 		cageMeshId: string
 		cageOrigin: THREE.Matrix4
+		importOrigin: THREE.Matrix4
 		stiffness: number
 	}
 
 	interface WrapLayer {
 		cageMeshId: string
 		cageOrigin: THREE.Matrix4
+		importOrigin: THREE.Matrix4
 		refMeshId: string
 		refOrigin: THREE.Matrix4
 		puffiness: number
@@ -247,6 +251,8 @@ export const RBXAvatar = (() => {
 		scaleType?: string | null
 		opacity?: number
 		wrapTarget?: WrapTarget | undefined
+		/** For each attachment under bones, as a dynamic head's face ones: the bones above it, as one CFrame from the part. */
+		attachmentBones?: Record<string, THREE.Matrix4>
 	}
 
 	type AssetBodyPart = BodyPart & { asset: AvatarAsset; attachments: PartAttachment[]; target: string }
@@ -387,8 +393,6 @@ export const RBXAvatar = (() => {
 		effectsRuntime?: AccessoryEffects | null
 		faceFollower?: FaceFollower | null
 		faceAutoSkin?: FaceAutoSkin | null
-		/** A brow's or lash's Root bone, which places its part where Roblox frames it. */
-		skeletonRoot?: THREE.Matrix4 | null
 	}
 
 	type WornAccessory = Accessory & { obj: RigMesh }
@@ -400,12 +404,6 @@ export const RBXAvatar = (() => {
 	const isFaceMakeup = (acc: Accessory) =>
 		acc.asset.assetTypeId === AssetType.EyebrowAccessory ||
 		acc.asset.assetTypeId === AssetType.EyelashAccessory
-
-	/** A mesh's Root bone as bound, the base of its skeleton. */
-	const rootBoneOf = (mesh: Mesh | undefined) => {
-		const cframe = mesh?.bones?.find((bone) => bone.name === "Root")?.cframe
-		return cframe ? CFrameToMatrix4(...(cframe as readonly number[] as CFrameTuple)) : null
-	}
 
 	/** AutoSkin clothing can't follow joints here; brows and lashes sit on the head, which moves as one apart from its face. */
 	const breaksWhenAnimated = (acc: Accessory) => !!acc.wrapLayer?.autoSkin && !isFaceMakeup(acc)
@@ -692,6 +690,10 @@ export const RBXAvatar = (() => {
 			1,
 		])
 	}
+
+	/** An origin CFrame, which older wraps leave out. */
+	const originOf = (cframe: CFrameTuple | undefined) =>
+		cframe ? CFrameToMatrix4(...cframe) : new THREE.Matrix4()
 
 	/** A Keyframe as a clip that poses each joint as Roblox's thumbnails do: by every Pose, whatever its Weight. */
 	const keyframeClip = (keyframe: ModelInst): PoseClip => {
@@ -1722,6 +1724,7 @@ export const RBXAvatar = (() => {
 					bp.wrapTarget = {
 						cageMeshId: wrapTarget.CageMeshId ?? "",
 						cageOrigin: CFrameToMatrix4(...(wrapTarget.CageOrigin as CFrameTuple)),
+						importOrigin: originOf(wrapTarget.ImportOrigin),
 						stiffness: wrapTarget.Stiffness ?? 0,
 					}
 				}
@@ -1742,6 +1745,11 @@ export const RBXAvatar = (() => {
 						if (inst.ClassName === "Bone") {
 							addAttachments(inst, cframe)
 							continue
+						}
+
+						if (frame) {
+							bp.attachmentBones ??= {}
+							bp.attachmentBones[inst.Name] = frame
 						}
 
 						bp.attachments.push({
@@ -1925,6 +1933,7 @@ export const RBXAvatar = (() => {
 					acc.wrapLayer = {
 						cageMeshId: wrapLayer.CageMeshId ?? "",
 						cageOrigin: CFrameToMatrix4(...(wrapLayer.CageOrigin as CFrameTuple)),
+						importOrigin: originOf(wrapLayer.ImportOrigin),
 						refMeshId: wrapLayer.ReferenceMeshId ?? "",
 						refOrigin: CFrameToMatrix4(...(wrapLayer.ReferenceOrigin as CFrameTuple)),
 						puffiness: wrapLayer.Puffiness ?? 0,
@@ -3717,20 +3726,24 @@ export const RBXAvatar = (() => {
 				expandByPartBox(box, partMatrix, this.playerType === "R6" ? part.rbxOrigSize : part.rbxSize)
 			}
 
-			const head = this.parts["Head"]
-			const headRoot = head && this.playerType === "R15" ? rootBoneOf(head.rbxMesh) : null
-
 			for (const acc of this.accessories) {
 				if (!acc.parent || !acc.size || acc.opacity <= 0) {
 					continue
 				}
 
-				// Roblox leaves a brow's or lash's part where its Root bone meets the head's, both at their own size, wherever its attachment is.
-				if (head && headRoot && acc.skeletonRoot) {
-					partMatrix
-						.multiplyMatrices(this.root.matrixWorld, head.matrixNoScale)
-						.multiply(headRoot)
-						.multiply(tempMatrix.copy(acc.skeletonRoot).invert())
+				const limb = acc.parent
+				const target = limb.rbxBodypart.wrapTarget
+
+				// Roblox leaves a brow's or lash's part where its import origin meets the head's, at its own size, wherever its attachment is.
+				if (this.playerType === "R15" && isFaceMakeup(acc) && acc.wrapLayer && target) {
+					placeLayeredPart(
+						partMatrix,
+						tempMatrix.multiplyMatrices(this.root.matrixWorld, limb.matrixNoScale),
+						acc.attachment && limb.rbxBodypart.attachmentBones?.[acc.attachment.name],
+						limb.rbxScaleMod,
+						target,
+						acc.wrapLayer,
+					)
 
 					expandByPartBox(box, partMatrix, acc.size)
 					continue
@@ -3919,10 +3932,6 @@ export const RBXAvatar = (() => {
 					}
 
 					let lod = getFirstLod(loaded)
-
-					if (isFaceMakeup(acc)) {
-						acc.skeletonRoot = rootBoneOf(lod)
-					}
 
 					if (acc.wrapLayer?.autoSkin) {
 						const { bones: _bones, skinIndices: _indices, skinWeights: _weights, ...rigid } = lod

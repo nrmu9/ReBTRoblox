@@ -8,6 +8,7 @@ import { must } from "@/util"
 export interface RigWrapTarget {
 	cageMeshId: string
 	cageOrigin: THREE.Matrix4
+	importOrigin: THREE.Matrix4
 	stiffness: number
 }
 
@@ -40,6 +41,8 @@ const DefaultHeadR15 = {
 	},
 	cageMeshId: "rbxassetid://76523574292282",
 	cageOrigin: [0, 0.0353240966796875, 0.012235403060913086],
+	// Not known from the file; Roblox's renders put the frame it makes with cageOrigin on the mesh's Root bone.
+	importOrigin: [0, -2.5723741, -0.0122254],
 } as const satisfies {
 	meshId: string
 	size: Vector3Tuple
@@ -47,6 +50,7 @@ const DefaultHeadR15 = {
 	attachments: Record<string, Vector3Tuple>
 	cageMeshId: string
 	cageOrigin: Vector3Tuple
+	importOrigin: Vector3Tuple
 }
 
 const findChild = (tree: RigTree, name: string): RigTreeChild | null => {
@@ -71,6 +75,7 @@ const useDefaultHead = (head: RigTreeChild) => {
 	head.wrapTarget = {
 		cageMeshId: DefaultHeadR15.cageMeshId,
 		cageOrigin: at(DefaultHeadR15.cageOrigin),
+		importOrigin: at(DefaultHeadR15.importOrigin),
 		stiffness: 0,
 	}
 
@@ -147,6 +152,9 @@ export const RBXAvatarRigs = (() => {
 					partData.wrapTarget = {
 						cageMeshId: textField(item, "CageMeshId") ?? "",
 						cageOrigin: matrixOf(item, "CageOrigin"),
+						importOrigin: field(item, "ImportOrigin")
+							? matrixOf(item, "ImportOrigin")
+							: new THREE.Matrix4(),
 						stiffness: typeof stiffness === "number" ? stiffness : 0,
 					}
 				} else if (className === "Motor6D") {
