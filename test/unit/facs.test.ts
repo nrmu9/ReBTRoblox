@@ -9,8 +9,10 @@ import { RBXAnimator } from "@/engine/Avatar/Animator"
 import {
 	AvatarFace,
 	bindToSurface,
+	FaceAutoSkin,
 	FaceFollower,
 	FaceRig,
+	rootsOf,
 	type FaceSkinBone,
 } from "@/engine/Avatar/FaceControls"
 
@@ -487,6 +489,43 @@ test("A bone the head lacks takes the pose of the head under its vertices, and i
 	rig.pose(controls({}), skinOf(head), () => false)
 	follower.pose(still, headTarget, accessoryTarget, () => false)
 	assert.deepEqual(still[0]?.matrixWorld.elements, new THREE.Matrix4().makeScale(2, 2, 2).elements)
+})
+
+test("An AutoSkin brow takes the face bones under each vertex, and stays rigid while the face rests", () => {
+	const head: Mesh = {
+		...rigMesh(),
+		skinIndices: Uint16Array.from([1, 0, 0, 0, 0, 0, 0, 0]),
+		skinWeights: Float32Array.from([1, 0, 0, 0, 1, 0, 0, 0]),
+	}
+	const rig = new FaceRig(must(head.facs), head)
+	const headTarget = followTarget([0, -1, 1, 0, 5, 0])
+	// Its first vertex sits on the head's jaw vertex, the second far from the head.
+	const accessoryTarget = followTarget([0, -1, 0, 0, 3, 0], new THREE.Matrix4().makeTranslation(0, 0, 1))
+	const autoSkin = new FaceAutoSkin(head, rig, false)
+
+	rig.pose(controls({}), skinOf(head), () => false)
+	assert.equal(autoSkin.pose(headTarget, accessoryTarget), false)
+
+	rig.pose(controls({ JawDrop: 1 }), skinOf(head), () => false)
+	assert.equal(autoSkin.pose(headTarget, accessoryTarget), true)
+
+	const indices = Array.from(accessoryTarget.geometry.getAttribute("skinIndex").array)
+	const weights = Array.from(accessoryTarget.geometry.getAttribute("skinWeight").array)
+	assert.deepEqual(weights, [0, 1, 0, 0, 1, 0, 0, 0])
+
+	const jaw = autoSkin.bones[indices[1] ?? 0]
+	assert.equal(autoSkin.proxies[indices[1] ?? 0], 1)
+	assertNear(posed(jaw, 0, -1, 0), [0, -2, -1], "jaw vertex")
+	assert.deepEqual(autoSkin.bones[0]?.matrixWorld.elements, new THREE.Matrix4().elements)
+})
+
+test("A lash strand takes the skin of its root, the vertices of its piece nearest the head", () => {
+	// Strand A is 0 to 2, strand B 3 to 5; 6 sits where 2 does, split off for its uvs.
+	const positions = [0, 0, 0, 0, 1, 0, 0, 2, 0, 5, 0, 0, 5, 1, 0, 5, 2, 0, 0, 2, 0]
+	const faces = [0, 1, 2, 3, 4, 5]
+	const distances = [0.001, 0.05, 0.1, 0.003, 0.002, NaN, NaN]
+
+	assert.deepEqual(Array.from(rootsOf(positions, faces, distances)), [0, 0, 0, 3, 4, 4, 0])
 })
 
 test("Surface weights fade smoothly from a moving head vertex to a still one", () => {

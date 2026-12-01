@@ -11,7 +11,14 @@ import { SETTINGS } from "@/platform/settings"
 import { AssetCache } from "@/engine/AssetCache"
 import { RBXAnimator } from "@/engine/Avatar/Animator"
 import { RBXAvatarRigs, type RigTree } from "@/engine/Avatar/AvatarRigs"
-import { AvatarFace, FaceFollower, faceRigOf } from "@/engine/Avatar/FaceControls"
+import {
+	AvatarFace,
+	FaceAutoSkin,
+	FaceFollower,
+	faceRigOf,
+	type FaceRig,
+	type FaceSkinBone,
+} from "@/engine/Avatar/FaceControls"
 import { RBXComposites } from "@/engine/Avatar/Composites"
 import {
 	emissiveColor,
@@ -300,11 +307,34 @@ export const RBXAvatar = (() => {
 		attachment?: RigAttachment | null | undefined
 		effectsRuntime?: AccessoryEffects | null
 		faceFollower?: FaceFollower | null
+		faceAutoSkin?: FaceAutoSkin | null
 	}
 
 	type WornAccessory = Accessory & { obj: RigMesh }
 
 	const isWorn = (acc: Accessory): acc is WornAccessory => !!acc.obj
+
+	const isFaceMakeup = (acc: Accessory) =>
+		acc.asset.assetTypeId === AssetType.EyebrowAccessory ||
+		acc.asset.assetTypeId === AssetType.EyelashAccessory
+
+	/** AutoSkin clothing can't follow joints here; brows and lashes sit on the head, which moves as one apart from its face. */
+	const breaksWhenAnimated = (acc: Accessory) => !!acc.wrapLayer?.autoSkin && !isFaceMakeup(acc)
+
+	/** A skeleton over bones the avatar poses itself; three only uploads them when asked. */
+	function bindSkeleton(obj: RigMesh, bones: FaceSkinBone[]) {
+		obj.skeleton?.dispose()
+
+		const skeleton: RigSkeleton = new THREE.Skeleton(
+			bones as unknown as THREE.Bone[],
+			bones.map((x) => x.inverse),
+		)
+		skeleton.btr_apply = skeleton.update
+		skeleton.update = () => {}
+
+		obj.skeleton = skeleton
+		;(obj as unknown as THREE.SkinnedMesh).bind(skeleton, new THREE.Matrix4())
+	}
 
 	/** three computes SkinnedMesh bounds from skin data even when off; rigid parts have none. */
 	function useGeometryBoundsWhenUnskinned(obj: THREE.SkinnedMesh) {
@@ -2233,6 +2263,23 @@ export const RBXAvatar = (() => {
 			// The rig is shared by every head with this mesh, so it only holds our pose when our head just set it.
 			const rig = acc.wrapLayer && head.rbxBones ? faceRigOf(headMesh) : null
 
+			if (
+				rig &&
+				headMesh &&
+				mesh &&
+				!acc.obj.rbxBones &&
+				acc.wrapLayer?.autoSkin &&
+				isFaceMakeup(acc)
+			) {
+				this.autoSkinFace(acc, head, headMesh, rig)
+				return
+			}
+
+			if (acc.faceAutoSkin) {
+				acc.faceAutoSkin = null
+				acc.obj.isSkinnedMesh = !!acc.obj.rbxBones
+			}
+
 			if (!rig || !headMesh || !mesh || !acc.obj.rbxBones) {
 				acc.faceFollower = null
 				return
@@ -2240,16 +2287,36 @@ export const RBXAvatar = (() => {
 
 			let follower = acc.faceFollower
 			if (follower?.rig !== rig || follower.head !== headMesh || follower.mesh !== mesh) {
-				follower = acc.faceFollower = new FaceFollower(
-					headMesh,
-					mesh,
-					rig,
-					acc.asset.assetTypeId === AssetType.EyebrowAccessory ||
-						acc.asset.assetTypeId === AssetType.EyelashAccessory,
-				)
+				follower = acc.faceFollower = new FaceFollower(headMesh, mesh, rig, isFaceMakeup(acc))
 			}
 
 			follower.pose(acc.obj.rbxBones, head, acc.obj, (name) => name in this.joints)
+		}
+
+		/** A rigid AutoSkin brow or lash, skinned to the head's face only while the face moves. */
+		autoSkinFace(acc: WornAccessory, head: RigPart, headMesh: Mesh, rig: FaceRig) {
+			const obj = acc.obj
+			let autoSkin = acc.faceAutoSkin
+
+			if (autoSkin?.rig !== rig || autoSkin.head !== headMesh) {
+				autoSkin = acc.faceAutoSkin = new FaceAutoSkin(
+					headMesh,
+					rig,
+					acc.asset.assetTypeId === AssetType.EyelashAccessory,
+				)
+			}
+
+			if (!autoSkin.pose(head, obj)) {
+				obj.isSkinnedMesh = false
+				return
+			}
+
+			if (obj.skeleton?.bones[0] !== autoSkin.bones[0]) {
+				bindSkeleton(obj, autoSkin.bones)
+			}
+
+			obj.isSkinnedMesh = true
+			obj.skeleton?.btr_apply?.()
 		}
 
 		update() {
@@ -2324,7 +2391,7 @@ export const RBXAvatar = (() => {
 						scale = tempVector.copy(acc.parent.rbxScaleMod).divide(initialScale)
 					}
 
-					if (this.animator.animations.length) {
+					if (this.animator.animations.length && breaksWhenAnimated(acc)) {
 						this.hasInvalidAutoSkinnedAccessories = true
 						hasInvalidLayeredClothing = true
 
@@ -2372,6 +2439,8 @@ export const RBXAvatar = (() => {
 					this.updateBones(acc.obj, acc.parent, acc.bakedCFrame)
 					this.followFace(acc, acc.parent)
 					acc.obj.skeleton?.btr_apply?.()
+				} else if (acc.parent && acc.obj.rbxMesh && isFaceMakeup(acc)) {
+					this.followFace(acc, acc.parent)
 				}
 			}
 
@@ -3174,8 +3243,7 @@ export const RBXAvatar = (() => {
 		/** Raises the right arm while a tool is held, unless clothing that can't follow it is worn. */
 		updateToolHold() {
 			const holding =
-				this.accessories.some((acc) => acc.grip) &&
-				!this.accessories.some((acc) => acc.wrapLayer?.autoSkin)
+				this.accessories.some((acc) => acc.grip) && !this.accessories.some(breaksWhenAnimated)
 			const animId = !holding ? null : this.playerType === "R6" ? ToolHoldAnims.R6 : ToolHoldAnims.R15
 
 			if (animId === (this.toolHold?.animId ?? null)) {

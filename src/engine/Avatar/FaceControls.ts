@@ -863,6 +863,259 @@ export class FaceFollower {
 	}
 }
 
+/** A piece's roots are its vertices in this nearest part of its spread of distances from the head, or this near. */
+const ROOT_SHARE = 0.1
+const ROOT_REACH = 0.004
+
+/**
+ * Per vertex, the vertex whose skin it takes: itself on the roots of its connected piece, the ones nearest the head,
+ * otherwise the nearest root, so a lash strand moves with its root rather than stretching to the skin under its tip.
+ */
+export const rootsOf = (
+	positions: ArrayLike<number>,
+	faces: ArrayLike<number>,
+	distances: ArrayLike<number>,
+) => {
+	const count = Math.floor(positions.length / 3)
+	const parent = Int32Array.from({ length: count }, (_, i) => i)
+
+	const find = (vertex: number) => {
+		let root = vertex
+		while ((parent[root] ?? root) !== root) {
+			root = parent[root] ?? root
+		}
+		while ((parent[vertex] ?? vertex) !== root) {
+			const next = parent[vertex] ?? vertex
+			parent[vertex] = root
+			vertex = next
+		}
+		return root
+	}
+	const join = (a: number, b: number) => {
+		parent[find(a)] = find(b)
+	}
+
+	for (let i = 0; i + 2 < faces.length; i += 3) {
+		join(faces[i] ?? 0, faces[i + 1] ?? 0)
+		join(faces[i] ?? 0, faces[i + 2] ?? 0)
+	}
+
+	// Vertices split for uvs or normals sit at the same place and belong together.
+	const at = new Map<string, number>()
+	for (let i = 0; i < count; i++) {
+		const key = `${positions[i * 3]},${positions[i * 3 + 1]},${positions[i * 3 + 2]}`
+		const other = at.get(key)
+		if (other === undefined) {
+			at.set(key, i)
+		} else {
+			join(i, other)
+		}
+	}
+
+	const closest = new Map<number, number>()
+	const farthest = new Map<number, number>()
+	for (let i = 0; i < count; i++) {
+		const distance = distances[i] ?? NaN
+		const piece = find(i)
+		if (distance < (closest.get(piece) ?? Infinity)) {
+			closest.set(piece, distance)
+		}
+		if (distance > (farthest.get(piece) ?? -Infinity)) {
+			farthest.set(piece, distance)
+		}
+	}
+
+	const roots = new Map<number, number[]>()
+	const isRoot = new Uint8Array(count)
+	for (let i = 0; i < count; i++) {
+		const piece = find(i)
+		const near = closest.get(piece) ?? -Infinity
+		const reach = Math.max(ROOT_REACH, ROOT_SHARE * ((farthest.get(piece) ?? near) - near))
+		if ((distances[i] ?? NaN) <= near + reach) {
+			isRoot[i] = 1
+			const list = roots.get(piece) ?? []
+			list.push(i)
+			roots.set(piece, list)
+		}
+	}
+
+	const result = Int32Array.from({ length: count }, (_, i) => i)
+	for (let i = 0; i < count; i++) {
+		const list = roots.get(find(i))
+		if (!list || isRoot[i]) {
+			continue
+		}
+
+		let best = Infinity
+		for (const root of list) {
+			const dx = (positions[root * 3] ?? 0) - (positions[i * 3] ?? 0)
+			const dy = (positions[root * 3 + 1] ?? 0) - (positions[i * 3 + 1] ?? 0)
+			const dz = (positions[root * 3 + 2] ?? 0) - (positions[i * 3 + 2] ?? 0)
+			const distance = dx * dx + dy * dy + dz * dz
+			if (distance < best) {
+				best = distance
+				result[i] = root
+			}
+		}
+	}
+
+	return result
+}
+
+/**
+ * An AutoSkin brow or lash, skinned from the head as Roblox does: each vertex takes the face bones of the head under it.
+ * Its skin points at proxy bones, the first staying put and each other posing like one head bone.
+ */
+export class FaceAutoSkin {
+	declare head: Mesh
+	declare rig: FaceRig
+	/** Lash strands move with their roots; brows lie on the skin and follow it everywhere. */
+	declare strands: boolean
+	/** Per proxy bone, the head bone it poses like; -1 for the one that stays put. */
+	declare proxies: number[]
+	declare bones: FaceSkinBone[]
+	declare toHead: THREE.Matrix4
+	declare fromHead: THREE.Matrix4
+	/** What the skin was made from: the accessory's and the head's position attributes, and toHead. */
+	declare source: THREE.BufferAttribute | null
+	declare headSource: THREE.BufferAttribute | null
+	declare boundTo: THREE.Matrix4
+
+	constructor(head: Mesh, rig: FaceRig, strands: boolean) {
+		this.head = head
+		this.rig = rig
+		this.strands = strands
+		this.proxies = []
+		this.bones = []
+		this.toHead = new THREE.Matrix4()
+		this.fromHead = new THREE.Matrix4()
+		this.source = null
+		this.headSource = null
+		this.boundTo = new THREE.Matrix4()
+	}
+
+	/** Poses the proxy bones after the head's this frame; false while the face rests, when the mesh can stay rigid. */
+	pose(head: FaceFollowTarget, accessory: FaceFollowTarget) {
+		const rig = this.rig
+
+		if (rig.moved.length === 0) {
+			return false
+		}
+
+		const source = accessory.geometry.getAttribute("position")
+		const headSource = head.geometry.getAttribute("position")
+
+		if (!(source instanceof THREE.BufferAttribute) || !(headSource instanceof THREE.BufferAttribute)) {
+			return false
+		}
+
+		const toHead = this.toHead.copy(head.matrix).invert().multiply(accessory.matrix)
+		const fromHead = this.fromHead.copy(toHead).invert()
+
+		if (source !== this.source || headSource !== this.headSource || !isNear(this.boundTo, toHead)) {
+			this.bind(accessory.geometry, source, headSource)
+		}
+
+		let moved = false
+
+		for (const [proxy, index] of this.proxies.entries()) {
+			const bone = this.bones[proxy]
+			const faceBone = rig.bones[index]
+
+			if (!bone) {
+				continue
+			}
+
+			if (faceBone?.moved) {
+				bone.matrixWorld.multiplyMatrices(fromHead, faceBone.delta).multiply(toHead)
+				moved = true
+			} else {
+				bone.matrixWorld.identity()
+			}
+		}
+
+		return moved
+	}
+
+	bind(geometry: THREE.BufferGeometry, source: THREE.BufferAttribute, headSource: THREE.BufferAttribute) {
+		this.source = source
+		this.headSource = headSource
+		this.boundTo.copy(this.toHead)
+		this.proxies = [-1]
+
+		const count = source.count
+		const skinIndices = new Uint16Array(count * 4)
+		const skinWeights = new Float32Array(count * 4)
+		const head = this.head
+
+		for (let vertex = 0; vertex < count; vertex++) {
+			skinWeights[vertex * 4] = 1
+		}
+
+		if (head.skinIndices && head.skinWeights) {
+			const binding = bindToSurface(source.array, new Float32Array(count).fill(1), this.toHead, {
+				positions: headSource.array,
+				skinIndices: head.skinIndices,
+				skinWeights: head.skinWeights,
+				movable: this.rig.bones.map((bone) => bone.movable),
+			})
+			const proxyOf = new Map<number, number>()
+
+			for (let j = 0; j < binding.vertices.length; j++) {
+				const at = (binding.vertices[j] ?? 0) * 4
+				let moving = 0
+				let kept = 0
+
+				for (let slot = 0; slot < 4; slot++) {
+					moving += binding.weights[j * 4 + slot] ?? 0
+				}
+
+				// Slot 0 keeps the still part, so the strongest 3 take the whole moving share.
+				for (let slot = 0; slot < 3; slot++) {
+					kept += binding.bones[j * 4 + slot] === -1 ? 0 : (binding.weights[j * 4 + slot] ?? 0)
+				}
+
+				for (let slot = 0; slot < 3; slot++) {
+					const index = binding.bones[j * 4 + slot] ?? -1
+					if (index === -1 || !(kept > 0)) {
+						continue
+					}
+
+					let proxy = proxyOf.get(index)
+					if (proxy === undefined) {
+						proxy = this.proxies.length
+						proxyOf.set(index, proxy)
+						this.proxies.push(index)
+					}
+
+					skinIndices[at + slot + 1] = proxy
+					skinWeights[at + slot + 1] = ((binding.weights[j * 4 + slot] ?? 0) * moving) / kept
+				}
+
+				skinWeights[at] = 1 - Math.min(1, moving)
+			}
+
+			const faces = geometry.getIndex()?.array ?? Uint32Array.from({ length: count }, (_, i) => i)
+			const roots = this.strands ? rootsOf(source.array, faces, binding.distances) : []
+
+			for (let vertex = 0; vertex < roots.length; vertex++) {
+				const root = roots[vertex] ?? vertex
+				if (root !== vertex) {
+					skinIndices.copyWithin(vertex * 4, root * 4, root * 4 + 4)
+					skinWeights.copyWithin(vertex * 4, root * 4, root * 4 + 4)
+				}
+			}
+		}
+
+		this.bones = this.proxies.map(() => ({
+			matrixWorld: new THREE.Matrix4(),
+			inverse: new THREE.Matrix4(),
+		}))
+		geometry.setAttribute("skinIndex", new THREE.Uint16BufferAttribute(skinIndices, 4))
+		geometry.setAttribute("skinWeight", new THREE.Float32BufferAttribute(skinWeights, 4))
+	}
+}
+
 export type MoodSource = "outfit" | "preview"
 
 /** The Animation a MoodAnimation asset plays: R15Anim > mood > Animation. */
