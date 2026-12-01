@@ -393,6 +393,8 @@ export const RBXAvatar = (() => {
 		effectsRuntime?: AccessoryEffects | null
 		faceFollower?: FaceFollower | null
 		faceAutoSkin?: FaceAutoSkin | null
+		/** An AutoSkin accessory whose mesh keeps its own skin, as EnabledPreserve does when it has one. */
+		ownSkin?: boolean
 	}
 
 	type WornAccessory = Accessory & { obj: RigMesh }
@@ -405,8 +407,15 @@ export const RBXAvatar = (() => {
 		acc.asset.assetTypeId === AssetType.EyebrowAccessory ||
 		acc.asset.assetTypeId === AssetType.EyelashAccessory
 
-	/** AutoSkin clothing can't follow joints here; brows and lashes sit on the head, which moves as one apart from its face. */
-	const breaksWhenAnimated = (acc: Accessory) => !!acc.wrapLayer?.autoSkin && !isFaceMakeup(acc)
+	/** AutoSkin clothing Roblox skins itself can't follow joints here; brows and lashes sit on the head, which moves as one apart from its face. */
+	const breaksWhenAnimated = (acc: Accessory) =>
+		!!acc.wrapLayer?.autoSkin && !acc.ownSkin && !isFaceMakeup(acc)
+
+	const AutoSkinEnabledPreserve = 1
+
+	/** Roblox makes AutoSkin skin only where a mesh has none, unless the accessory overrides it. */
+	const keepsOwnSkin = (acc: Accessory, mesh: Mesh) =>
+		acc.wrapLayer?.autoSkin === AutoSkinEnabledPreserve && !!mesh.bones?.length && !isFaceMakeup(acc)
 
 	/** Roblox always wraps brows and lashes to the head; unwrapped, they sit in it or over the eyes, so they wait for the fit. */
 	const hideUnfittedFace = (acc: Accessory, obj: MeshTarget) => {
@@ -667,6 +676,30 @@ export const RBXAvatar = (() => {
 			geom.setAttribute("skinIndex", new THREE.Uint16BufferAttribute(skinIndices, 4))
 			geom.setAttribute("skinWeight", new THREE.Float32BufferAttribute(skinWeights, 4))
 		}
+	}
+
+	/** Moves a mesh's skin onto the render's reordered vertices, matching them by uv. */
+	function reorderSkin(obj: RigMesh, mesh: Mesh, uvs: ArrayLike<number>) {
+		const key = (list: ArrayLike<number>, i: number) =>
+			`${(list[i * 2] ?? 0).toFixed(4)},${(list[i * 2 + 1] ?? 0).toFixed(4)}`
+		const byUv = new Map<string, number>()
+
+		for (let i = 0; i < mesh.uvs.length / 2; i++) {
+			byUv.set(key(mesh.uvs, i), i)
+		}
+
+		const count = uvs.length / 2
+		const skinIndices = new Uint16Array(count * 4)
+		const skinWeights = new Float32Array(count * 4)
+
+		for (let i = 0; i < count; i++) {
+			const from = byUv.get(key(uvs, i)) ?? i
+			skinIndices.set(must(mesh.skinIndices, "skin").subarray(from * 4, from * 4 + 4), i * 4)
+			skinWeights.set(must(mesh.skinWeights, "skin").subarray(from * 4, from * 4 + 4), i * 4)
+		}
+
+		obj.geometry.setAttribute("skinIndex", new THREE.Uint16BufferAttribute(skinIndices, 4))
+		obj.geometry.setAttribute("skinWeight", new THREE.Float32BufferAttribute(skinWeights, 4))
 	}
 
 	function CFrameToMatrix4(...cf: CFrameTuple) {
@@ -1196,6 +1229,7 @@ export const RBXAvatar = (() => {
 	const loadIdlePose = async (idleAsset: number) => {
 		let animId: string | number = ThumbnailIdlePose
 		let keyframe: number | null = 1
+		let curveTime: number | null = null
 
 		if (idleAsset) {
 			const model = asModel((await AssetCache.loadModel(idleAsset)) ?? [])
@@ -1204,10 +1238,16 @@ export const RBXAvatar = (() => {
 				findInst(model, (x) => /^pose$/i.test(x.Name)) ??
 				findInst(model, (x) => /^idle$/i.test(x.Name))
 			const anim = findInst(folder ? [folder] : model, (x) => x.ClassName === "Animation")
-			const value = anim?.Children.find((x) => x.Name === "ThumbnailKeyframe")?.Value
+			const numberValue = (name: string) => {
+				const value = anim?.Children.find((x) => x.Name === name)
+				return value?.ClassName === "NumberValue" && typeof value.Value === "number"
+					? value.Value
+					: null
+			}
 
 			animId = AssetCache.getAssetIdFromUrl(anim?.AnimationId ?? "") ?? ThumbnailIdlePose
-			keyframe = typeof value === "number" ? value : null
+			keyframe = numberValue("ThumbnailKeyframe")
+			curveTime = numberValue("ThumbnailTime")
 		}
 
 		const clip = await AssetCache.loadAnimation(animId)
@@ -1215,12 +1255,16 @@ export const RBXAvatar = (() => {
 			return null
 		}
 
+		// Roblox samples a curve animation at its ThumbnailTime, or halfway through.
+		if (clip.isCurveAnimation) {
+			const time = curveTime !== null && curveTime >= 0 && curveTime <= clip.length ? curveTime : null
+			return { clip, time: time ?? clip.length / 2 }
+		}
+
 		// Roblox picks the keyframe by number, or the middle one.
-		const times = clip.isCurveAnimation
-			? [0]
-			: [...new Set(Object.values(clip.keyframes).flatMap((keys) => keys.map((x) => x.time)))].toSorted(
-					(a, b) => a - b,
-				)
+		const times = [
+			...new Set(Object.values(clip.keyframes).flatMap((keys) => keys.map((x) => x.time))),
+		].toSorted((a, b) => a - b)
 		const index =
 			keyframe && keyframe > 0 && keyframe <= times.length
 				? keyframe - 1
@@ -2764,7 +2808,7 @@ export const RBXAvatar = (() => {
 
 				let scale = acc.obj.scale
 
-				if (acc.wrapLayer?.autoSkin) {
+				if (acc.wrapLayer?.autoSkin && !acc.ownSkin) {
 					const initialScale = acc.obj.rbxLayered?.initialScale
 
 					if (initialScale) {
@@ -3932,8 +3976,9 @@ export const RBXAvatar = (() => {
 					}
 
 					let lod = getFirstLod(loaded)
+					acc.ownSkin = keepsOwnSkin(acc, lod)
 
-					if (acc.wrapLayer?.autoSkin) {
+					if (acc.wrapLayer?.autoSkin && !acc.ownSkin) {
 						const { bones: _bones, skinIndices: _indices, skinWeights: _weights, ...rigid } = lod
 						lod = rigid
 					}
@@ -3941,6 +3986,10 @@ export const RBXAvatar = (() => {
 					obj.rbxMesh = lod
 					applyMesh(obj, lod)
 					hideUnfittedFace(acc, obj)
+
+					if (acc.ownSkin) {
+						this.updateToolHold()
+					}
 				})
 			} else if (acc.primitive !== undefined) {
 				const shape = primitiveMesh(acc.primitive)
@@ -4752,6 +4801,10 @@ export const RBXAvatar = (() => {
 							"uv",
 							new THREE.BufferAttribute(Float32Array.from(group.uvs), 2),
 						)
+
+						if (obj.isSkinnedMesh && mesh.skinIndices && mesh.skinWeights) {
+							reorderSkin(obj, mesh, group.uvs)
+						}
 					}
 
 					// drops hidden faces; face order doesn't matter
