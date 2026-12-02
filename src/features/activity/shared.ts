@@ -23,6 +23,42 @@ export const segmentEnd = (segments: PresenceSegment[], index: number, online: b
 	return next?.exact ? next.from : segment.to
 }
 
+/** How much of since..now was watched; gaps up to JOIN_GAP are only the time between checks. */
+export const seenSince = (segments: PresenceSegment[], since: number, now = Date.now()): number => {
+	let total = 0
+	let counted = since
+
+	segments.forEach((segment, index) => {
+		const next = segments[index + 1]
+		const end = Math.min(now, next && next.from - segment.to <= JOIN_GAP ? next.from : segment.to)
+		const start = Math.max(segment.from, counted)
+
+		if (end > start) {
+			total += end - start
+			counted = end
+		}
+	})
+
+	return total
+}
+
+/** A line saying how little was watched, or null when nearly all of it was. */
+export const seenNote = (
+	parts: Array<[label: string, since: number]>,
+	segments: PresenceSegment[],
+	now = Date.now(),
+) => {
+	const seen = parts.map(([label, since]) => [label, seenSince(segments, since, now), now - since] as const)
+
+	// Nothing watched at all is for the caller to say.
+	if (seen.every(([, watched, length]) => watched >= length * 0.9 || watched === 0)) {
+		return null
+	}
+
+	const amounts = seen.map(([label, watched]) => `${formatDuration(watched)} of ${label}`)
+	return `Seen for ${amounts.join(" and ")}, only while a browser with ReBTRoblox was open.`
+}
+
 export const lastSeenAt = (segments: PresenceSegment[]): number | null => {
 	for (let i = segments.length; i--;) {
 		if ((segments[i]?.type ?? 0) > 0) {

@@ -1,7 +1,16 @@
 import { html } from "@/dom/html"
 import { clockFormat } from "@/util/clock"
 import type { PresenceSegment } from "@/features/activity/presence"
-import { DAY, segmentEnd, formatDuration, startOfDay, nextDay, nextHour } from "@/features/activity/shared"
+import {
+	DAY,
+	segmentEnd,
+	formatDuration,
+	startOfDay,
+	nextDay,
+	nextHour,
+	seenNote,
+	seenSince,
+} from "@/features/activity/shared"
 import { thumbnails } from "@/features/activity/logs"
 import { barChart, weekHeatmap, type ChartBar } from "@/features/activity/chart"
 import { on } from "@/dom/events"
@@ -165,9 +174,23 @@ export const statCard = (label: string, value: string, detail = "") =>
 const statsSection = (segments: PresenceSegment[], online: boolean, since: number) => {
 	const stats = statsSince(segments, online, since)
 	const section = html`<div class="btr-stats"></div>`
+	// All time has no length to compare against.
+	const note =
+		since > 0
+			? seenNote([[`these ${Math.round((Date.now() - since) / DAY)} days`, since]], segments)
+			: null
+
+	if (note) {
+		section.append(html`<p class="btr-stats-none btr-stats-seen">${note}</p>`)
+	}
 
 	if (!stats.onlineTime) {
-		section.append(html`<p class="btr-activity-empty">Not seen online in this period.</p>`)
+		const watched = since === 0 ? segments.length > 0 : seenSince(segments, since) > 0
+		section.append(
+			html`<p class="btr-activity-empty">
+				${watched ? "Not seen online in this period." : "Nothing was recorded in this period."}
+			</p>`,
+		)
 		return section
 	}
 

@@ -3,7 +3,7 @@ import { html } from "@/dom/html"
 import { openActivity } from "@/features/activity/dialog"
 import { renderFriends } from "@/features/activity/logs"
 import { getPresenceHistory } from "@/features/activity/presence"
-import { DAY, formatDuration, onlineSince, startOfDay } from "@/features/activity/shared"
+import { DAY, formatDuration, onlineSince, seenNote, startOfDay } from "@/features/activity/shared"
 import { fillGameIcons, gameRows, statCard, statsSince } from "@/features/activity/stats"
 import { SETTINGS } from "@/platform/settings"
 import { on } from "@/dom/events"
@@ -72,6 +72,21 @@ export const renderYou = async (panel: HTMLElement, ownUserId: number | null): P
 			recorded ? `${formatDuration(week.gameTime)} in experiences` : "Needs Last Seen Online",
 		),
 	)
+
+	const note = recorded
+		? seenNote(
+				[
+					["today", startOfDay(now)],
+					["the past 7 days", now - 7 * DAY],
+				],
+				segments,
+				now,
+			)
+		: null
+
+	if (note) {
+		req(view, ".btr-stats-cards").after(html`<p class="btr-stats-none btr-stats-seen">${note}</p>`)
+	}
 
 	const games = req(view, ".btr-stats-games")
 	games.append(
