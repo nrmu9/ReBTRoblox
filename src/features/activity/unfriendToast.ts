@@ -74,7 +74,7 @@ export const showUnfriendToast = (alerts: UnfriendAlert[], ownUserId: number): H
 
 	const head = html`<div class="btr-unfriend-head flex items-center gap-small">
 		<span class="text-heading-small content-emphasis"
-			>${shown.length === 1 ? "Someone unfriended you" : `${shown.length} people unfriended you`}</span
+			>${shown.length === 1 ? "You lost a friend" : `You lost ${shown.length} friends`}</span
 		>
 	</div>`
 	const list = html`<div class="btr-unfriend-list flex flex-col"></div>`
@@ -132,7 +132,7 @@ const takeAlerts = async (ownUserId: number): Promise<UnfriendAlert[]> => {
 	return waiting
 }
 
-/** A notice on the next page you open about friends who unfriended you. */
+/** A notice on the next page you open about friends you lost without removing them on the site; Roblox doesn't say who ended it. */
 export const unfriendAlertsFeature = defineFeature({
 	id: "unfriendAlerts",
 	pages: "www",

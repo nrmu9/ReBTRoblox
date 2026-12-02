@@ -121,6 +121,13 @@ test("communities joined, left and ranked up", () => {
 	])
 })
 
+test("a rank renumbered under the same role is not a promotion", () => {
+	const before = profile({ groups: { 1: { name: "Builders", role: "Member", rank: 1 } } })
+	const after = profile({ groups: { 1: { name: "Builders", role: "Member", rank: 5 } } })
+
+	assert.deepEqual(profileChanges(before, after), [])
+})
+
 test("a role is not compared against an older snapshot that only kept names", () => {
 	const before = profile({ groups: { 1: "Builders" } })
 	const after = profile({ groups: { 1: { name: "Builders", role: "Admin", rank: 200 } } })

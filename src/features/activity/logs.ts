@@ -845,7 +845,8 @@ const changeEntry = (event: ActivityEvent) => {
 		}
 
 		title.append(
-			event.field === "groupJoined" ? "Joined " : "Left ",
+			// Leaving and being removed look the same.
+			event.field === "groupJoined" ? "Joined " : "No longer in ",
 			html`<a href="/communities/${id}">${name}</a>`,
 		)
 	} else if (event.field === "badge") {

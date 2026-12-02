@@ -21,7 +21,7 @@ export type UnfriendAlerts = Record<string, UnfriendAlert[]>
 /** More than any page shows, so a flood of lost friends stays small. */
 const MOST_WAITING = 20
 
-/** Roblox doesn't say who ended it, so one ended while nothing was listening is theirs. */
+/** Roblox doesn't say who ended it, so any end not seen here is alerted, worded so it doesn't say who. */
 export const endedByThem = (field: string | null | undefined): boolean =>
 	field !== "you" && field !== "blockedByYou"
 

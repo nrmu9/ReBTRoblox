@@ -42,7 +42,7 @@ export const NOTES: Release[] = [
 			{
 				section: "people",
 				title: "Unfriend alerts",
-				text: "Find out when someone unfriends you, and who it was.",
+				text: "Find out when you lose a friend, and who it was.",
 				page: "activity",
 			},
 			{

@@ -72,7 +72,7 @@ const BURST_LABELS: Record<string, readonly [string, string, string?, string?]> 
 	favoriteAdded: ["# favorite added", "# favorites added"],
 	favoriteRemoved: ["# favorite removed", "# favorites removed"],
 	groupJoined: ["Joined # community", "Joined # communities"],
-	groupLeft: ["Left # community", "Left # communities"],
+	groupLeft: ["No longer in # community", "No longer in # communities"],
 	avatar: ["# avatar change", "# avatar changes"],
 }
 

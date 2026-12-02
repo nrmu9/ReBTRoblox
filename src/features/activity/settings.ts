@@ -28,7 +28,7 @@ export const activitySettings = defineSettings("profile", {
 	unfriendAlert: toggle({
 		default: true,
 		label: "Unfriend Alerts",
-		desc: "Tells you on Roblox when someone unfriends you, and who it was",
+		desc: "Tells you on Roblox when you lose a friend, and who it was",
 		requires: "profile.friendLog",
 		panel: { page: "activity", order: 40 },
 	}),

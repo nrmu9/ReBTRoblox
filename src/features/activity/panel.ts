@@ -104,7 +104,7 @@ const summarize = (event: ActivityEvent, ownUserId: number | null, others: UserN
 			case "groupJoined":
 				return `Joined ${named(after)}`
 			case "groupLeft":
-				return `Left ${named(before)}`
+				return `No longer in ${named(before)}`
 			case "groupRole":
 				return `Now ${(isRecord(after) ? after["role"] : undefined) ?? "a new role"} in ${named(after)}`
 			case "badge":

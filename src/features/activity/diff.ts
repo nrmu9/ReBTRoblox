@@ -110,7 +110,13 @@ export const profileChanges = (
 
 		if (!old) {
 			changes.push({ field: "groupJoined", after: { id: Number(id), name: groupName(entry) } })
-		} else if (typeof old !== "string" && typeof entry !== "string" && old.rank !== entry.rank) {
+		} else if (
+			typeof old !== "string" &&
+			typeof entry !== "string" &&
+			old.rank !== entry.rank &&
+			// The same role with a new number is the owner renumbering ranks, not a promotion.
+			old.role !== entry.role
+		) {
 			// A role from an older snapshot that kept only names is not known.
 			changes.push({
 				field: "groupRole",
