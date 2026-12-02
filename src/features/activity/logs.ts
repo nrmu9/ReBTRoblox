@@ -4,6 +4,7 @@ import { burstKey, firstEvent, groupBursts, itemEvents, type LogItem } from "@/f
 import { html } from "@/dom/html"
 import { clockFormat } from "@/util/clock"
 import { getActivityEvents, getWatchChecks } from "@/features/activity/data"
+import { displayNameOf, nameEvents, type UserNames } from "@/features/activity/users"
 import { onList } from "@/features/activity/lists"
 import type { ActivityEvent } from "@/features/activity/store"
 import { checkedLine, checkNowButton, startOfDay, PAGE_ROWS, dayHeading } from "@/features/activity/shared"
@@ -394,7 +395,27 @@ const peopleGroup = (event: ActivityEvent) =>
 				? "requests"
 				: "following"
 
-const personName = (event: ActivityEvent) => event.displayName || event.name || `User ${event.otherId}`
+/** Names for people logged without them, looked up as the log shows. */
+interface LogNames {
+	found: UserNames
+	done: boolean
+	/** Rows to fill in once they're found. */
+	waiting: Array<() => void>
+}
+
+const otherIdOf = (event: ActivityEvent) => must(event.otherId, "other id")
+
+/** Blank while still being looked up. */
+const personName = (event: ActivityEvent, names: LogNames) =>
+	event.displayName || event.name || (names.done ? displayNameOf(names.found, otherIdOf(event)) : "")
+
+const whenNamed = (events: ActivityEvent[], names: LogNames, paint: () => void) => {
+	paint()
+
+	if (!names.done && events.some((event) => !event.name)) {
+		names.waiting.push(paint)
+	}
+}
 
 export const STACK_SIZE = 5
 
@@ -411,7 +432,7 @@ export const faceStack = (events: ActivityEvent[]) =>
 		),
 	)
 
-const friendBurst = (events: ActivityEvent[], isOwn: boolean) => {
+const friendBurst = (events: ActivityEvent[], isOwn: boolean, names: LogNames) => {
 	const first = must(events[0], "burst event")
 	const summary = html`<button
 		type="button"
@@ -421,12 +442,18 @@ const friendBurst = (events: ActivityEvent[], isOwn: boolean) => {
 	>
 		<span class="btr-friendlog-names">
 			<span class="btr-friendlog-name">${burstLabel(first, events.length, isOwn)}</span>
-			<span class="btr-friendlog-username"
-				>${namesLine(events.slice(0, 2).map(personName), events.length)}</span
-			>
+			<span class="btr-friendlog-username"></span>
 		</span>
 		<span class="btr-friendlog-time btr-burst-time">${timeRange(events)}</span>
 	</button>`
+
+	const firstTwo = events.slice(0, 2)
+	const line = req(summary, ".btr-friendlog-username")
+
+	whenNamed(firstTwo, names, () => {
+		const shown = firstTwo.map((event) => personName(event, names))
+		line.textContent = shown.every(Boolean) ? namesLine(shown, events.length) : ""
+	})
 
 	summary.prepend(faceStack(events))
 	summary.append(chevron())
@@ -452,7 +479,7 @@ const loadFaces = async (entries: HTMLElement[]) => {
 	}
 }
 
-const friendEntry = (event: ActivityEvent, isOwn: boolean) => {
+const friendEntry = (event: ActivityEvent, isOwn: boolean, names: LogNames) => {
 	const row = html`<a
 		class="btr-friendlog-row"
 		href="/users/${event.otherId}/profile"
@@ -460,8 +487,8 @@ const friendEntry = (event: ActivityEvent, isOwn: boolean) => {
 	>
 		<img class="btr-friendlog-avatar" alt="" data-user="${event.otherId}" />
 		<span class="btr-friendlog-names">
-			<span class="btr-friendlog-name">${personName(event)}</span>
-			<span class="btr-friendlog-username">${event.name ? `@${event.name}` : ""}</span>
+			<span class="btr-friendlog-name"></span>
+			<span class="btr-friendlog-username"></span>
 		</span>
 		<span class="btr-friendlog-kind">${peopleLabel(event, isOwn)}</span>
 		<span class="btr-friendlog-time">${dateFormat(new Date(event.at), clockFormat())}</span>
@@ -471,6 +498,15 @@ const friendEntry = (event: ActivityEvent, isOwn: boolean) => {
 	if (!event.exact) {
 		req(row, ".btr-friendlog-time").title = "Noticed at this time"
 	}
+
+	whenNamed([event], names, () => {
+		req(row, ".btr-friendlog-name").textContent = personName(event, names)
+		req(row, ".btr-friendlog-username").textContent = event.name ? `@${event.name}` : ""
+
+		if (!event.name && names.found.get(otherIdOf(event)) === null) {
+			row.removeAttribute("href")
+		}
+	})
 
 	return row
 }
@@ -565,6 +601,8 @@ export const renderFriends = async (panel: HTMLElement, userId: number, isOwn: b
 		return
 	}
 
+	const names: LogNames = { found: new Map(), done: false, waiting: [] }
+
 	buildLog({
 		panel,
 		events,
@@ -572,8 +610,8 @@ export const renderFriends = async (panel: HTMLElement, userId: number, isOwn: b
 		hideEmpty: true,
 		intro,
 		groupOf: peopleGroup,
-		entry: (event) => friendEntry(event, isOwn),
-		burst: (run) => friendBurst(run, isOwn),
+		entry: (event) => friendEntry(event, isOwn, names),
+		burst: (run) => friendBurst(run, isOwn, names),
 		search: {
 			placeholder: "Search names",
 			text: (event) =>
@@ -581,6 +619,12 @@ export const renderFriends = async (panel: HTMLElement, userId: number, isOwn: b
 		},
 		state,
 		onPage: loadFaces,
+	})
+
+	void nameEvents(events).then((found) => {
+		names.found = found
+		names.done = true
+		names.waiting.splice(0).forEach((paint) => paint())
 	})
 }
 

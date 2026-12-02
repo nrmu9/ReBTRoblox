@@ -2011,6 +2011,11 @@ div.btr-setting-text {
 	height: 36px;
 	border-radius: 50%;
 	background: var(--btr-surface-raised);
+
+	/* Chrome draws a broken image for one without a src, such as a deleted account's. */
+	&:not([src]) {
+		content: linear-gradient(transparent, transparent);
+	}
 }
 
 .btr-friendlog-names {

@@ -1,6 +1,32 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { userNames } from "@/features/activity/users"
+import { backgroundScript } from "@/platform/messaging"
+import { nameEvents } from "@/features/activity/users"
+import type { ActivityEvent } from "@/features/activity/store"
+import { displayNameOf, profileLink, UNAVAILABLE, userNames, usernameOf } from "@/features/activity/users"
+
+// Names found are kept for a while, so each test asks about its own ids.
+
+const user = (id: number) => ({ id, name: `user${id}`, displayName: `Person ${id}` })
+
+const answer = (status: number, body: unknown = {}, headers: Record<string, string> = {}) =>
+	new Response(JSON.stringify(body), { status, headers })
+
+/** Answers each request with the next of `replies`, then names every id asked. */
+const fakeRoblox = (...replies: Array<(ids: number[]) => Response>) => {
+	const asked: number[][] = []
+
+	globalThis.fetch = (async (_url: string, init: RequestInit) => {
+		const ids: number[] = JSON.parse(String(init.body)).userIds
+		asked.push(ids)
+		const reply = replies.shift()
+		return reply ? reply(ids) : answer(200, { data: ids.map(user) })
+	}) as unknown as typeof fetch
+
+	return asked
+}
+
+const noWait = async () => {}
 
 test("names are asked for a hundred at a time, banned users included", async () => {
 	const bodies: any[] = []
@@ -8,16 +34,7 @@ test("names are asked for a hundred at a time, banned users included", async () 
 	globalThis.fetch = (async (_url: string, init: RequestInit) => {
 		const body = JSON.parse(String(init.body))
 		bodies.push(body)
-
-		return new Response(
-			JSON.stringify({
-				data: body.userIds.map((id: number) => ({
-					id,
-					name: `user${id}`,
-					displayName: `User ${id}`,
-				})),
-			}),
-		)
+		return answer(200, { data: body.userIds.map(user) })
 	}) as unknown as typeof fetch
 
 	const ids = Array.from({ length: 150 }, (_, i) => i + 1)
@@ -28,15 +45,159 @@ test("names are asked for a hundred at a time, banned users included", async () 
 		[100, 50],
 	)
 	assert.ok(bodies.every((body) => body.excludeBannedUsers === false))
-	assert.deepEqual(names.get(150), { name: "user150", displayName: "User 150" })
+	assert.deepEqual(names.get(150), { name: "user150", displayName: "Person 150" })
 })
 
-test("a failed request gives what it has rather than throwing", async () => {
-	globalThis.fetch = (async () => {
-		throw new Error("offline")
-	}) as unknown as typeof fetch
+test("a batch turned away with a 429 is asked again after the wait Roblox gives", async () => {
+	const waits: number[] = []
+	const asked = fakeRoblox(() => answer(429, {}, { "retry-after": "3" }))
 
-	// Ones the first test didn't keep.
-	const names = await userNames([1001, 1002])
+	const names = await userNames([1001, 1002], async (ms) => void waits.push(ms))
+
+	assert.equal(asked.length, 2)
+	assert.deepEqual(waits, [3000])
+	assert.equal(displayNameOf(names, 1002), "Person 1002")
+	assert.equal(usernameOf(names, 1002), "@user1002")
+})
+
+test("each batch is asked again on its own, so one 429 drops nobody", async () => {
+	const ids = Array.from({ length: 250 }, (_, i) => 2001 + i)
+	const asked = fakeRoblox(
+		(batch) => answer(200, { data: batch.map(user) }),
+		() => answer(429, {}, { "x-ratelimit-reset": "1" }),
+	)
+
+	const names = await userNames(ids, noWait)
+
+	assert.deepEqual(
+		asked.map((batch) => batch.length),
+		[100, 100, 100, 50],
+	)
+	assert.ok(ids.every((id) => names.get(id)?.name === `user${id}`))
+})
+
+test("server errors and no connection are tried again too", async () => {
+	const asked = fakeRoblox(
+		() => answer(503),
+		() => {
+			throw new TypeError("offline")
+		},
+	)
+
+	const names = await userNames([3001], noWait)
+
+	assert.equal(asked.length, 3)
+	assert.equal(displayNameOf(names, 3001), "Person 3001")
+})
+
+test("a lookup that keeps failing leaves the ids out and isn't kept, so the next one asks again", async () => {
+	let asked = fakeRoblox(...Array.from({ length: 4 }, () => () => answer(429, {}, { "retry-after": "1" })))
+	const names = await userNames([4001], noWait)
+
+	assert.equal(asked.length, 4)
+	assert.equal(names.has(4001), false)
+	assert.equal(displayNameOf(names, 4001), "User 4001")
+
+	asked = fakeRoblox()
+	const later = await userNames([4001], noWait)
+
+	assert.equal(asked.length, 1)
+	assert.equal(displayNameOf(later, 4001), "Person 4001")
+})
+
+test("a long hold gives up at once instead of stalling whoever asked", async () => {
+	const asked = fakeRoblox(() => answer(429, {}, { "retry-after": "120" }))
+	let waited = false
+	const names = await userNames([4501], async () => void (waited = true))
+
+	assert.equal(waited, false)
+	assert.equal(asked.length, 1)
+	assert.equal(names.size, 0)
+})
+
+test("a request Roblox refuses outright isn't asked again", async () => {
+	const asked = fakeRoblox(() => answer(400))
+	const names = await userNames([5001], noWait)
+
+	assert.equal(asked.length, 1)
+	assert.equal(names.size, 0)
+})
+
+test("an account Roblox leaves out is shown as Roblox shows it, without a profile link", async () => {
+	fakeRoblox((ids) => answer(200, { data: ids.filter((id) => id !== 6002).map(user) }))
+	const names = await userNames([6001, 6002], noWait)
+
+	assert.equal(names.get(6002), null)
+	assert.equal(displayNameOf(names, 6002), UNAVAILABLE)
+	assert.equal(usernameOf(names, 6002), "")
+	assert.equal(profileLink(names, 6002), undefined)
+	assert.equal(profileLink(names, 6001), "/users/6001/profile")
+})
+
+test("names found and accounts gone are kept, and only real ids are asked about", async () => {
+	fakeRoblox((ids) => answer(200, { data: ids.filter((id) => id !== 7002).map(user) }))
+	await userNames([7001, 7002], noWait)
+
+	const asked = fakeRoblox()
+	const names = await userNames([7001, 7002, 7002, 7003, 0, -5, Number.NaN], noWait)
+
+	assert.deepEqual(asked, [[7003]])
+	assert.equal(displayNameOf(names, 7001), "Person 7001")
+	assert.equal(names.get(7002), null)
+	assert.equal(names.has(0), false)
+})
+
+test("nothing is asked when there is nobody to name", async () => {
+	const asked = fakeRoblox()
+	const names = await userNames([], noWait)
+
+	assert.equal(asked.length, 0)
+	assert.equal(names.size, 0)
+})
+
+test("events logged without names get them, and the names are stored", async () => {
+	const sent: Array<[string, unknown]> = []
+	const ask = backgroundScript.ask
+	backgroundScript.ask = (async (name: string, data: unknown) => {
+		sent.push([name, data])
+		return null
+	}) as typeof ask
+
+	fakeRoblox((ids) => answer(200, { data: ids.filter((id) => id !== 8003).map(user) }))
+
+	const events: ActivityEvent[] = [
+		{ id: 1, userId: 1, at: 1, kind: "followerAdded", otherId: 8001 },
+		{ id: 2, userId: 1, at: 2, kind: "friendAdded", otherId: 8002, name: "kept", displayName: "Kept" },
+		{ id: 3, userId: 1, at: 3, kind: "friendRemoved", otherId: 8003 },
+		{ id: 4, userId: 1, at: 4, kind: "requestReceived", otherId: 8001 },
+	]
+
+	const names = await nameEvents(events)
+	backgroundScript.ask = ask
+
+	assert.equal(events[0]?.displayName, "Person 8001")
+	assert.equal(events[3]?.name, "user8001")
+	assert.equal(events[1]?.name, "kept", "a name logged at the time stays")
+	assert.equal(events[2]?.name, undefined)
+	assert.equal(names.get(8003), null)
+	assert.deepEqual(sent, [
+		[
+			"activityFillNames",
+			[
+				{ id: 1, name: "user8001", displayName: "Person 8001" },
+				{ id: 4, name: "user8001", displayName: "Person 8001" },
+			],
+		],
+	])
+})
+
+test("events that all have names ask for nothing", async () => {
+	const asked = fakeRoblox()
+	const names = await nameEvents([
+		{ id: 1, userId: 1, at: 1, kind: "friendAdded", otherId: 9001, name: "a", displayName: "A" },
+		{ id: 2, userId: 1, at: 2, kind: "profileChanged", field: "description" },
+	])
+
+	assert.equal(asked.length, 0)
 	assert.equal(names.size, 0)
 })

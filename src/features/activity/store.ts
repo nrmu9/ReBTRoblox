@@ -249,6 +249,37 @@ export const getEvents = async (
 	return events.filter((event) => !kinds || kinds.includes(event.kind)).toReversed()
 }
 
+export interface FoundName {
+	id: number
+	name: string
+	displayName: string
+}
+
+/** Names found since for events logged without them, by event id; events that have names keep theirs. */
+export const fillNames = async (found: readonly FoundName[]): Promise<void> => {
+	const db = await openDb()
+	const tx = db.transaction("events", "readwrite")
+	const events = tx.objectStore("events")
+
+	for (const { id, name, displayName } of found) {
+		if (!Number.isSafeInteger(id) || typeof name !== "string" || typeof displayName !== "string") {
+			continue
+		}
+
+		const read = events.get(id)
+
+		read.onsuccess = () => {
+			const event = read.result as ActivityEvent | undefined
+
+			if (event?.otherId && !event.name) {
+				events.put({ ...event, name, displayName })
+			}
+		}
+	}
+
+	await committed(tx)
+}
+
 export const getRecentEvents = async (before = Infinity, beforeId = Infinity, limit = 30) => {
 	const db = await openDb()
 	const index = db.transaction("events").objectStore("events").index("at")
@@ -527,6 +558,9 @@ if (IS_BACKGROUND_PAGE) {
 				getRecentEvents(before ?? Infinity, beforeId ?? Infinity, Math.min(limit ?? 30, 100)),
 				respond,
 			)
+		},
+		activityFillNames(found, respond) {
+			answer(fillNames(Array.isArray(found) ? found : []), respond)
 		},
 		activityExportPage({ store, after, limit }, respond) {
 			answer(exportPage(store, after, limit), respond)

@@ -4,7 +4,14 @@ import { storage, type ActivityProgress } from "@/platform/extensionStorage"
 import { BATCH, chunks } from "@/api/helpers"
 import { must } from "@/util"
 import { isRecord } from "@/api/check"
-import { userNames } from "@/features/activity/users"
+import {
+	displayNameOf,
+	nameEvents,
+	profileLink,
+	userNames,
+	usernameOf,
+	type UserNames,
+} from "@/features/activity/users"
 import { listIds, onList } from "@/features/activity/lists"
 import { html } from "@/dom/html"
 import { clockFormat } from "@/util/clock"
@@ -74,11 +81,12 @@ const ownerOf = (userId: number) =>
 			? ({ kind: "game", id: (-userId - 2) / 2 } as const)
 			: ({ kind: "group", id: (-userId - 1) / 2 } as const)
 
-const otherName = (event: ActivityEvent) => event.displayName || event.name || `User ${event.otherId}`
+const otherName = (event: ActivityEvent, others: UserNames) =>
+	event.displayName || event.name || displayNameOf(others, must(event.otherId, "other id"))
 
 const named = (value: unknown) => (value as { name?: string } | undefined)?.name ?? "something"
 
-const summarize = (event: ActivityEvent, ownUserId: number | null): string => {
+const summarize = (event: ActivityEvent, ownUserId: number | null, others: UserNames): string => {
 	if (event.kind === "profileChanged") {
 		const { before, after } = event
 
@@ -126,7 +134,7 @@ const summarize = (event: ActivityEvent, ownUserId: number | null): string => {
 		return `New game: ${named(event.after)}`
 	}
 
-	return `${peopleLabel(event, event.userId === ownUserId)} · ${otherName(event)}`
+	return `${peopleLabel(event, event.userId === ownUserId)} · ${otherName(event, others)}`
 }
 
 const row = (options: {
@@ -258,11 +266,12 @@ const renderRecent = async (panel: HTMLElement, ownUserId: number | null) => {
 				: [item.event.otherId],
 		)
 
-		const [names, faces, games, groups] = await Promise.all([
-			userNames([...new Set(userIds)]),
+		const [names, faces, games, groups, others] = await Promise.all([
+			userNames(userIds),
 			thumbnails("headshot", [...userIds, ...stacked.filter((id): id is number => !!id)]),
 			gameInfo([...new Set(gameIds)]),
 			groupInfo([...new Set(groupIds)]),
+			nameEvents(page.flatMap(itemEvents)),
 		])
 
 		for (const [i, item] of page.entries()) {
@@ -278,9 +287,9 @@ const renderRecent = async (panel: HTMLElement, ownUserId: number | null) => {
 			const info =
 				owner.kind === "user"
 					? {
-							name: names.get(owner.id)?.displayName ?? `User ${owner.id}`,
+							name: displayNameOf(names, owner.id),
 							icon: faces(owner.id),
-							href: `/users/${owner.id}/profile`,
+							href: profileLink(names, owner.id),
 						}
 					: ((owner.kind === "game" ? games : groups).get(owner.id) ?? {
 							name: owner.kind === "game" ? "A game" : "A community",
@@ -296,10 +305,10 @@ const renderRecent = async (panel: HTMLElement, ownUserId: number | null) => {
 				row({
 					image: theirs(event) ? faces(event.otherId!) : info.icon,
 					square: owner.kind !== "user",
-					title: theirs(event) ? otherName(event) : info.name,
-					href: theirs(event) ? `/users/${event.otherId}/profile` : info.href,
+					title: theirs(event) ? otherName(event, others) : info.name,
+					href: theirs(event) ? profileLink(others, must(event.otherId, "other id")) : info.href,
 					subtitle: dateFormat(new Date(event.at), clockFormat()),
-					detail: theirs(event) ? peopleLabel(event, true) : summarize(event, ownUserId),
+					detail: theirs(event) ? peopleLabel(event, true) : summarize(event, ownUserId, others),
 					onOpen: () =>
 						owner.kind === "user"
 							? void openActivity(owner.id, info.name, () => false, {
@@ -411,15 +420,15 @@ const renderPeople = async (panel: HTMLElement, ownUserId: number | null, shell:
 		])
 
 		for (const [i, id] of page.entries()) {
-			const name = names.get(id)
+			const name = displayNameOf(names, id)
 			const item = row({
 				image: faces(id),
-				title: name?.displayName ?? `User ${id}`,
-				href: `/users/${id}/profile`,
-				subtitle: name ? `@${name.name}` : "",
+				title: name,
+				href: profileLink(names, id),
+				subtitle: usernameOf(names, id),
 				detail: checked[i] ?? "Not checked yet",
 				onOpen: () =>
-					void openActivity(id, name?.displayName ?? `User ${id}`, () => false, {
+					void openActivity(id, name, () => false, {
 						isOwn: id === ownUserId,
 					}),
 			})

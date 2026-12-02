@@ -1,5 +1,5 @@
 import { games as gameCache, groups as groupCache } from "@/api/cache"
-import { userNames } from "@/features/activity/users"
+import { displayNameOf, userNames, usernameOf } from "@/features/activity/users"
 import { html } from "@/dom/html"
 import { SETTINGS } from "@/platform/settings"
 import { loggedInUser } from "@/runtime/user"
@@ -225,16 +225,20 @@ export const setupStoredActivity = (modal: OpenSettingsModal) => {
 				const row = html`<div class="btr-setting-row">
 					<div class="btr-setting-text">
 						<a class="btr-setting-label" href="/users/${id}/profile"
-							>${user?.displayName ?? `User ${id}`}</a
+							>${displayNameOf(names, id)}</a
 						>
-						<span class="btr-setting-desc">${user ? `@${user.name}` : ""}</span>
+						<span class="btr-setting-desc">${usernameOf(names, id)}</span>
 					</div>
 					<button type="button" class="btr-settings-button btr-activity-view">Activity</button>
 					<button type="button" class="btr-settings-button">Stop watching</button>
 				</div>`
 
+				if (user === null) {
+					req(row, ".btr-setting-label").removeAttribute("href")
+				}
+
 				on(req(row, ".btr-activity-view"), "click", () => {
-					void openActivity(id, user ? `@${user.name}` : `User ${id}`, () => false)
+					void openActivity(id, user ? `@${user.name}` : displayNameOf(names, id), () => false)
 				})
 				on(req(row, "button:last-child"), "click", () => setOnList("watched", id, false))
 				req(row, ".btr-setting-text").after(speedPicker("watched", "user", id))

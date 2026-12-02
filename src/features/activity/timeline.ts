@@ -1,4 +1,4 @@
-import { userNames } from "@/features/activity/users"
+import { displayNameOf, userNames } from "@/features/activity/users"
 import { html } from "@/dom/html"
 import { clockFormat } from "@/util/clock"
 import { SETTINGS } from "@/platform/settings"
@@ -59,12 +59,12 @@ export const joinSightings = (segments: PresenceSegment[], together: Together) =
 }
 
 /** The people a session was shared with, by the session's start. */
-type Together = Map<number, Array<{ userId: number; name: string }>>
+type Together = Map<number, Array<{ userId: number; name: string; gone?: boolean }>>
 
 export const loadTogether = async (userId: number): Promise<Together> => {
 	const together = await getPlayedTogether(userId)
 	const ids = [...new Set(Object.values(together).flatMap((others) => others.map((other) => other.userId)))]
-	const names = ids.length ? await userNames(ids) : new Map()
+	const names = await userNames(ids)
 	const result: Together = new Map()
 
 	for (const [from, others] of Object.entries(together)) {
@@ -73,7 +73,8 @@ export const loadTogether = async (userId: number): Promise<Together> => {
 				other.userId,
 				{
 					userId: other.userId,
-					name: names.get(other.userId)?.displayName ?? `User ${other.userId}`,
+					name: displayNameOf(names, other.userId),
+					...(names.get(other.userId) === null ? { gone: true } : {}),
 				},
 			]),
 		)
@@ -180,7 +181,11 @@ const entry = (segments: PresenceSegment[], index: number, online: boolean, toge
 				line.append(i === people.length - 1 ? " and " : ", ")
 			}
 
-			line.append(html`<a href="/users/${person.userId}/profile">${person.name}</a>`)
+			line.append(
+				person.gone
+					? person.name
+					: html`<a href="/users/${person.userId}/profile">${person.name}</a>`,
+			)
 		})
 
 		req(item, ".btr-activity-text").append(line)
