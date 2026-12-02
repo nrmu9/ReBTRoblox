@@ -70,7 +70,6 @@ const makeLine = () =>
 	</div>`
 
 const fill = (line: Element, after: number) => {
-	const amount = req(line, ".btr-robux-after-amount")
 	const value = req(line, ".btr-robux-after-value")
 	const cash = req<HTMLElement>(line, ".btr-robuxToCash")
 	const text = formatRobux(after)
@@ -79,9 +78,6 @@ const fill = (line: Element, after: number) => {
 	if (value.textContent !== text) {
 		value.textContent = text
 	}
-
-	amount.classList.toggle("content-default", after >= 0)
-	amount.classList.toggle("content-system-alert", after < 0)
 
 	const showCash = after > 0 && RobuxToCash.isEnabled()
 	const cashText = showCash ? ` (${RobuxToCash.convert(after)})` : ""
@@ -115,7 +111,8 @@ const track = (dialog: Element, userId: number) => {
 
 		const balance = await getBalance(userId)
 
-		if (balance === null || !dialog.isConnected) {
+		// A balance can't go below zero, so a price over it has no after to show.
+		if (balance === null || balance < price || !dialog.isConnected) {
 			line.remove()
 			return
 		}

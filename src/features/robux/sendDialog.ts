@@ -294,7 +294,13 @@ export const openSendRobux = (me: number, recipientId: number): void => {
 			)
 		}
 
-		req(summary, ".btr-send-robux-after").append(robuxLabel("Your balance after: ", balance - amount))
+		const after = req(summary, ".btr-send-robux-after")
+
+		if (balance >= amount) {
+			after.append(robuxLabel("Your balance after: ", balance - amount))
+		} else {
+			after.remove()
+		}
 
 		const back = button("Back", false)
 		const send = button(robuxLabel("Send ", amount), true)

@@ -33,6 +33,9 @@ import {
 import * as ui from "@/features/spending/ui"
 import { on } from "@/dom/events"
 import { req, findAll, find } from "@/dom/query"
+import { button, iconButton } from "@/ui/button"
+import { chip, setChipPressed } from "@/ui/chip"
+import type { Icon } from "@/ui/types"
 
 const LIST_STEP = 5
 const PURCHASE_STEP = 50
@@ -278,7 +281,7 @@ const openRecords = async (state: State, entry: GroupTotal, list: ListKind) => {
 	}
 
 	const listElement = html`<ul class="btr-spend-purchases"></ul>`
-	const more = html`<button type="button" class="btn-control-sm btr-spend-more">Show more</button>`
+	const more = button({ label: "Show more", size: "small", className: "btr-spend-more" })
 	let shown = 0
 
 	const showMore = () => {
@@ -315,18 +318,9 @@ const sectionMarkup = (sides: readonly Tab[]) => {
 	const root = html`<div class="btr-spending">
 		<div class="btr-spending-head">
 			<div class="btr-spending-controls">
-				<div class="btr-spending-modes" role="group" aria-label="Group by">
-					<button type="button" class="btr-spending-mode" data-mode="month">Months</button>
-					<button type="button" class="btr-spending-mode" data-mode="year">Years</button>
-				</div>
-				<div class="btr-spending-years">
-					<button type="button" class="btr-spending-step" data-step="-1" aria-label="Previous year">
-						<span class="icon-left-16x16"></span>
-					</button>
-					<span class="btr-spending-year"></span>
-					<button type="button" class="btr-spending-step" data-step="1" aria-label="Next year">
-						<span class="icon-right-16x16"></span>
-					</button>
+				<div class="btr-spending-modes flex gap-small" role="group" aria-label="Group by"></div>
+				<div class="btr-spending-years gap-xsmall">
+					<span class="btr-spending-year text-title-medium content-emphasis"></span>
 				</div>
 			</div>
 			<div class="btr-spending-insights-controls"></div>
@@ -340,6 +334,27 @@ const sectionMarkup = (sides: readonly Tab[]) => {
 		<div class="btr-spending-lists"></div>
 		<div class="btr-spending-insights"></div>
 	</div>`
+
+	req(root, ".btr-spending-modes").append(
+		...(["month", "year"] as const).map((mode) => {
+			const element = chip({
+				label: mode === "month" ? "Months" : "Years",
+				className: "btr-spending-mode",
+			})
+			element.dataset["mode"] = mode
+			return element
+		}),
+	)
+
+	const year = req(root, ".btr-spending-year")
+	const step = (by: number, label: string, icon: Icon) => {
+		const element = iconButton({ icon, label, size: "small", className: "btr-spending-step" })
+		element.dataset["step"] = String(by)
+		return element
+	}
+
+	year.before(step(-1, "Previous year", "regular-chevron-large-left"))
+	year.after(step(1, "Next year", "regular-chevron-large-right"))
 
 	const head = req(root, ".btr-spending-head")
 	const titles: Record<Tab, string> = { spending: "Spending", revenue: "Revenue", insights: "Insights" }
@@ -401,8 +416,8 @@ const renderChart = (root: HTMLElement, state: State) => {
 	const firstYear = firstMonth ? Number(firstMonth.month.slice(0, 4)) : lastYear
 	const chart = req(root, ".btr-spending-chart")
 
-	for (const button of findAll<HTMLElement>(root, ".btr-spending-mode")) {
-		button.setAttribute("aria-pressed", String(button.dataset["mode"] === state.mode))
+	for (const button of findAll<HTMLButtonElement>(root, ".btr-spending-mode")) {
+		setChipPressed(button, button.dataset["mode"] === state.mode)
 	}
 
 	for (const tab of findAll<HTMLElement>(root, ".btr-spending-tab")) {
@@ -462,11 +477,11 @@ const listTable = (state: State, title: string, entries: GroupTotal[], list: Lis
 				</tr>
 			</tbody>
 		</table>
-		<button type="button" class="btn-control-sm btr-spend-more">Show more</button>
 	</div>`
 
 	const body = req(table, "tbody")
-	const more = req<HTMLButtonElement>(table, ".btr-spend-more")
+	const more = button({ label: "Show more", size: "small", className: "btr-spend-more" })
+	table.append(more)
 	let shown = 0
 
 	if (!entries.length) {

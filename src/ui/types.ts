@@ -9,6 +9,7 @@ export type IconName =
 	| "bell"
 	| "check"
 	| "chevron-large-left"
+	| "chevron-large-right"
 	| "circle-i"
 	| "circle-play"
 	| "circle-x"

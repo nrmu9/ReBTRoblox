@@ -10,6 +10,7 @@ import {
 } from "@/features/spending/history"
 import { withGroupNames } from "@/features/spending/groupNames"
 import { getPendingState, getRecords, getScanState, type ScanKind } from "@/features/spending/store"
+import { reconcile, TOTALS_WINDOWS, type Totals, type TotalsWindow } from "@/features/spending/reconcile"
 
 // Background only: the Insights tab's numbers, worked out here so the page stays quick.
 
@@ -23,6 +24,8 @@ export interface InsightsNotes {
 	cutoff: number | null
 	/** Robux still pending from sales, left out of the balance line until released. */
 	pending: number
+	/** Robux, in or out, that Roblox's totals have and the history hasn't read yet; the line takes them from the totals. */
+	unread: number
 }
 
 export interface InsightsAnswer extends Insights {
@@ -31,6 +34,8 @@ export interface InsightsAnswer extends Insights {
 	/** Null when the balance couldn't be read. */
 	balance: { line: BalancePoint[]; robux: number; opening: number } | null
 	notes: InsightsNotes
+	/** Kinds behind Roblox's totals, for the scan to read again. */
+	stale: string[]
 }
 
 export interface ScanScope {
@@ -44,8 +49,9 @@ const BALANCE_FRESH = 30e3
 
 let known: { userId: number; robux: number; at: number } | null = null
 
-const balanceOf = async (userId: number): Promise<number | null> => {
-	if (known?.userId === userId && Date.now() - known.at < BALANCE_FRESH) {
+/** A balance read before the newest transaction read would undo it twice. */
+const balanceOf = async (userId: number, newest: number): Promise<number | null> => {
+	if (known?.userId === userId && Date.now() - known.at < BALANCE_FRESH && newest <= known.at) {
 		return known.robux
 	}
 
@@ -56,6 +62,34 @@ const balanceOf = async (userId: number): Promise<number | null> => {
 	}
 
 	return answer?.robux ?? null
+}
+
+let totalsRead: { userId: number; at: number; totals: Totals } | null = null
+
+/** Roblox's totals for the last day, week and month, read together with the balance. */
+const totalsOf = async (userId: number): Promise<{ at: number; totals: Totals }> => {
+	if (totalsRead?.userId === userId && Date.now() - totalsRead.at < BALANCE_FRESH) {
+		return totalsRead
+	}
+
+	const at = Date.now()
+	const windows = Object.keys(TOTALS_WINDOWS) as TotalsWindow[]
+	const answers = await Promise.all(
+		windows.map((timeFrame) => orNull(api.economy.transactionTotals({ userId, timeFrame }))),
+	)
+	const totals: Totals = {}
+
+	// A window Roblox didn't answer ends the spans there, as each one splits from the last.
+	for (const [index, answer] of answers.entries()) {
+		if (!answer) {
+			break
+		}
+
+		totals[windows[index]!] = answer
+	}
+
+	totalsRead = { userId, at, totals }
+	return totalsRead
 }
 
 interface DevHistory {
@@ -97,14 +131,15 @@ export const insightsFor = async (
 ): Promise<InsightsAnswer> => {
 	const now = Date.now()
 	const dev = devHistory()
-	const [records, robux, pendingState] = await Promise.all([
-		dev?.records ?? getRecords(userId),
-		dev?.balance ?? balanceOf(userId),
+	const records = dev?.records ?? (await getRecords(userId))
+	const [robux, pendingState, read] = await Promise.all([
+		dev?.balance ?? balanceOf(userId, records.at(-1)?.at ?? 0),
 		dev ? null : getPendingState(userId),
+		dev ? null : totalsOf(userId),
 	])
 	const cutoff = dev ? null : await cutoffOf(userId, records, scope.kinds)
 	// Covers the kinds only the balance reads, which the scan status leaves out.
-	const unread =
+	const unscanned =
 		!dev &&
 		(await Promise.all(scope.kinds.map((kind) => getScanState(userId, kind)))).some(
 			(state) => !state.complete,
@@ -115,12 +150,14 @@ export const insightsFor = async (
 	const insights = insightsOf(records, range, now)
 	insights.payers = await withGroupNames(insights.payers)
 
+	const reconciled = read ? reconcile(records, read.totals, read.at) : { unread: [], stale: [] }
 	let balance: InsightsAnswer["balance"] = null
 
 	if (robux !== null) {
 		const history = balanceHistory(records, robux, now, {
 			...(cutoff !== null && { since: cutoff }),
 			pending: stillPending,
+			unread: reconciled.unread,
 		})
 		balance = {
 			line: balanceInRange(history, insights.range.from, insights.range.to),
@@ -135,7 +172,7 @@ export const insightsFor = async (
 		balance,
 		notes: {
 			scanning:
-				unread ||
+				unscanned ||
 				(!dev &&
 					((scope.spending && !scope.status.complete) ||
 						(scope.earnings && !scope.status.earningsComplete))),
@@ -143,6 +180,8 @@ export const insightsFor = async (
 			earningsOff: !scope.earnings,
 			cutoff,
 			pending: stillPending.reduce((sum, entry) => sum + entry.robux, 0),
+			unread: reconciled.unread.reduce((sum, entry) => sum + Math.abs(entry.robux), 0),
 		},
+		stale: reconciled.stale.filter((kind) => (scope.kinds as readonly string[]).includes(kind)),
 	}
 }

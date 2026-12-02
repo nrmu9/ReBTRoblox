@@ -8,6 +8,7 @@ import {
 	totalEarnedFeature,
 	totalSpentFeature,
 } from "@/features/spending/pages"
+import { transactionControlsFeature } from "@/features/spending/pageControls"
 
 // Transactions and community configure pages, run from js/pages/spending.js; each list starts in order.
 
@@ -18,6 +19,7 @@ export const money = [
 	totalEarnedFeature,
 	spendingBreakdownFeature,
 	pendingSoonFeature,
+	transactionControlsFeature,
 ] as const satisfies readonly Feature<string, "money">[]
 
 export const groupadmin = [

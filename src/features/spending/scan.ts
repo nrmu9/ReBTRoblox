@@ -78,6 +78,8 @@ const CHECK_EVERY: Record<SpendKind, number> = {
 	TradeRobux: 24 * 60 * 60e3,
 }
 const REFRESH_AFTER = 60e3
+// A kind behind Roblox's totals is read again, but not over and over for one that stays behind.
+const STALE_REFRESH = 10 * 60e3
 // How long a scan that Roblox refused or kept failing waits before trying again.
 const RETRY_AFTER = 5 * 60e3
 // Roblox's history sometimes 500s deep into it: back off, then end the run, then the scan.
@@ -435,7 +437,7 @@ const runScan = (): void => {
 }
 
 /** Checks a kind now, if it wasn't checked within the last minute. */
-export const refreshKind = async (userId: number, kind: ScanKind) => {
+export const refreshKind = async (userId: number, kind: ScanKind, after = REFRESH_AFTER) => {
 	const state = await getScanState(userId, kind)
 
 	// A page signed in as someone else: the scan asks who it is again.
@@ -444,7 +446,7 @@ export const refreshKind = async (userId: number, kind: ScanKind) => {
 		signedOutAt = 0
 	}
 
-	if (Date.now() - state.checkedAt >= REFRESH_AFTER) {
+	if (Date.now() - state.checkedAt >= after) {
 		wanted.add(kind)
 		runScan()
 	}
@@ -553,7 +555,13 @@ if (IS_BACKGROUND_PAGE) {
 						...(earnings ? ((await earnKindsOf(userId)) ?? []) : []),
 						...(isBalanceEnabled() ? await moveKindsOf(userId) : []),
 					]
-					return insightsFor(userId, range, { spending, earnings, kinds, status })
+					const insights = await insightsFor(userId, range, { spending, earnings, kinds, status })
+
+					for (const kind of insights.stale) {
+						void refreshKind(userId, kind as ScanKind, STALE_REFRESH)
+					}
+
+					return insights
 				}),
 				respond,
 			)

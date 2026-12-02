@@ -1,5 +1,6 @@
 import { defineFeature, type FeatureContext } from "@/runtime/define"
 import { backgroundScript } from "@/platform/messaging"
+import { on } from "@/dom/events"
 import { loggedInUserPromise } from "@/runtime/user"
 import { initSpendingBreakdown, type Side } from "@/features/spending/breakdown"
 import { initGroupPendingSoon, initPendingSoon } from "@/features/spending/pendingSoon"
@@ -26,22 +27,31 @@ export const spendingRefreshFeature = defineFeature({
 		}
 
 		const insights = ctx.settings.get("transactions.insights")
-
-		if (
+		const spending =
 			ctx.settings.get("transactions.totalSpent") ||
 			ctx.settings.get("transactions.spendingBreakdown") ||
 			insights
-		) {
-			backgroundScript.send("spendingRefresh", userId)
-		}
-
-		if (
+		const earnings =
 			ctx.settings.get("transactions.totalEarned") ||
 			ctx.settings.get("transactions.revenueBreakdown") ||
 			insights
-		) {
-			backgroundScript.send("earningsRefresh", userId)
+
+		const refresh = () => {
+			if (spending) {
+				backgroundScript.send("spendingRefresh", userId)
+			}
+
+			if (earnings) {
+				backgroundScript.send("earningsRefresh", userId)
+			}
 		}
+
+		refresh()
+
+		// Coming back from buying in another tab reads what's new; the views redraw when the scan announces it.
+		on(document, "visibilitychange", () => document.visibilityState === "visible" && refresh(), {
+			signal: ctx.signal,
+		})
 	},
 })
 

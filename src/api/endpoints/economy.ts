@@ -23,6 +23,14 @@ export const economy = {
 			isRecord(json) && Number.isSafeInteger(json["robux"]) ? { robux: json["robux"] as number } : null,
 	}),
 
+	/** Your Robux in and out over the last day, week or month, by kind, as salesTotal and the like. */
+	transactionTotals: defineEndpoint({
+		url: (p: { userId: number; timeFrame: "Day" | "Week" | "Month" }) =>
+			`${ECONOMY}/v2/users/${p.userId}/transaction-totals`,
+		query: (p) => ({ timeFrame: p.timeFrame, transactionType: "summary" }),
+		parse: asRecord,
+	}),
+
 	/** A page of a user's or community's sales of one kind, pending ones included; items kept as Roblox sent them. */
 	transactions: defineEndpoint({
 		url: (p: { owner: "users" | "groups"; id: number; transactionType: string; cursor?: string }) =>

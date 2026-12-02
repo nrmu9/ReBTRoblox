@@ -17,8 +17,8 @@ import {
 	timesText,
 	type Dialog,
 } from "@/features/spending/ui"
-import { on } from "@/dom/events"
 import { find } from "@/dom/query"
+import { button } from "@/ui/button"
 
 const sourceRow = (source: SourceTotal) =>
 	row(
@@ -90,17 +90,18 @@ export const initTotalEarned = (userId: number, signal: AbortSignal): void => {
 				return
 			}
 
-			const button = html`<button type="button" class="btn-secondary-md btr-total-earned">
-				Total Earned
-			</button>`
-			on(button, "click", () => openTotalEarned(userId))
+			const shown = button({
+				label: "Total Earned",
+				className: "btr-total-earned",
+				onClick: () => openTotalEarned(userId),
+			})
 
 			// Beside Total Spent when it's there.
 			const spent = find(filters, ".btr-total-spent")
 			if (spent) {
-				spent.after(button)
+				spent.after(shown)
 			} else {
-				filters.append(button)
+				filters.append(shown)
 			}
 		},
 		{ signal },

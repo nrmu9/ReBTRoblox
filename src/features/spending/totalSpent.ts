@@ -20,8 +20,8 @@ import {
 	timesText,
 	type Dialog,
 } from "@/features/spending/ui"
-import { on } from "@/dom/events"
 import { req, find } from "@/dom/query"
+import { button } from "@/ui/button"
 
 const PRICES_KEY = "spendingPrices"
 const PRICES_FOR = 24 * 60 * 60e3
@@ -172,11 +172,13 @@ export const initTotalSpent = (userId: number, signal: AbortSignal): void => {
 				return
 			}
 
-			const button = html`<button type="button" class="btn-secondary-md btr-total-spent">
-				Total Spent
-			</button>`
-			on(button, "click", () => openTotalSpent(userId))
-			filters.append(button)
+			filters.append(
+				button({
+					label: "Total Spent",
+					className: "btr-total-spent",
+					onClick: () => openTotalSpent(userId),
+				}),
+			)
 		},
 		{ signal },
 	)

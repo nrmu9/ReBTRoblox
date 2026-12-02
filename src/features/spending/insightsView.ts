@@ -1,6 +1,7 @@
 import { html } from "@/dom/html"
 import { on } from "@/dom/events"
-import { findAll } from "@/dom/query"
+import { dropdown as foundationDropdown } from "@/ui/dropdown"
+import { button } from "@/ui/button"
 import { backgroundScript } from "@/platform/messaging"
 import { btrLocalStorage } from "@/platform/localStorage"
 import { formatNumber } from "@/util"
@@ -298,9 +299,12 @@ const balanceSection = (data: InsightsAnswer, width: number, tip: Tip): Section 
 		data.sales
 			? "Sales count from the day they were made, though Roblox may hold their Robux for a few days."
 			: "",
+		notes.unread
+			? "Some of your latest transactions aren't read yet, so Roblox's own totals for the last day, week and month stand in for them."
+			: "",
 		notes.cutoff !== null ? `Starts on ${ui.formatDay(notes.cutoff)}, as ${ui.CUT_OFF}.` : "",
 		lowest < 0
-			? "It dips below zero, so some Robux that left your account aren't in your history, like Robux you sent to others."
+			? "It dips below zero, which a balance can't, so some Robux that left your account before then aren't in your history."
 			: "",
 	]
 
@@ -1289,91 +1293,24 @@ interface Choice {
 	current: boolean
 }
 
-/** Roblox's own dropdown, built as the page's Date Range one is. */
+/** Roblox's Foundation dropdown under a label, as the page's own Date Range one becomes. */
 const dropdown = (id: string, label: string, signal: AbortSignal, onPick: (range: InsightsRange) => void) => {
 	const element = html`<div class="dropdown-btn btr-insights-dropdown">
 		<label class="font-caption-header text" for="${id}">${label}</label>
-		<div class="input-group-btn dropdown btn-group">
-			<button
-				id="${id}"
-				type="button"
-				aria-haspopup="true"
-				aria-expanded="false"
-				class="input-dropdown-btn dropdown-toggle btn btn-default"
-			>
-				<span class="rbx-selection-label"></span><span class="icon-down-16x16"></span>
-			</button>
-			<ul role="menu" class="dropdown-menu" aria-labelledby="${id}"></ul>
-		</div>
 	</div>`
-	const group = element.querySelector<HTMLElement>(".dropdown")!
-	const button = element.querySelector<HTMLButtonElement>("button")!
-	const menu = element.querySelector<HTMLElement>("ul")!
+	const picker = foundationDropdown({ label, size: "medium", className: "btr-insights-picker" })
+	picker.trigger.id = id
+	element.append(picker.element)
 	let choices: Choice[] = []
 
-	const items = () => findAll<HTMLAnchorElement>(menu, "a")
-
-	const close = (focus = false) => {
-		group.classList.remove("open")
-		button.setAttribute("aria-expanded", "false")
-
-		if (focus) {
-			button.focus()
-		}
-	}
-
-	const open = () => {
-		group.classList.add("open")
-		button.setAttribute("aria-expanded", "true")
-		const current = choices.findIndex((choice) => choice.current)
-		const item = items()[Math.max(0, current)]
-		item?.focus()
-		item?.scrollIntoView({ block: "nearest" })
-	}
-
-	on(button, "click", () => (group.classList.contains("open") ? close() : open()))
-	on(button, "keydown", (ev: KeyboardEvent) => {
-		if (ev.key === "ArrowDown" || ev.key === "ArrowUp") {
-			ev.preventDefault()
-			open()
-		}
-	})
-	on(menu, "keydown", (ev: KeyboardEvent) => {
-		const all = items()
-		const at = all.indexOf(document.activeElement as HTMLAnchorElement)
-		const moves: Record<string, number> = {
-			ArrowDown: 1,
-			ArrowUp: -1,
-			Home: -all.length,
-			End: all.length,
-		}
-		const move = moves[ev.key]
-
-		if (move !== undefined) {
-			ev.preventDefault()
-			all[Math.min(all.length - 1, Math.max(0, at + move))]?.focus()
-		} else if (ev.key === "Escape") {
-			ev.preventDefault()
-			close(true)
-		} else if (ev.key === "Tab") {
-			close()
-		}
-	})
-	on(menu, "click", "a", (ev) => {
-		ev.preventDefault()
-		const choice = choices[items().indexOf(ev.currentTarget)]
-		close(true)
-
-		if (choice && !choice.current) {
-			onPick(choice.range)
-		}
-	})
 	on(
-		document,
-		"pointerdown",
-		(ev: PointerEvent) => {
-			if (!element.contains(ev.target as Node)) {
-				close()
+		picker.select,
+		"change",
+		() => {
+			const choice = choices[Number(picker.select.value)]
+
+			if (choice && !choice.current) {
+				onPick(choice.range)
 			}
 		},
 		{ signal },
@@ -1381,20 +1318,25 @@ const dropdown = (id: string, label: string, signal: AbortSignal, onPick: (range
 
 	return {
 		element,
-		set(text: string, next: Choice[]) {
+		/** Shown is the trigger's text; one that isn't a choice shows as a disabled one. */
+		set(shown: string, next: Choice[]) {
 			choices = next
-			const shown = element.querySelector<HTMLElement>(".rbx-selection-label")!
-			shown.textContent = text
-			shown.title = text
-			menu.replaceChildren(
-				...next.map((choice) => {
-					const item = html`<li role="presentation">
-						<a role="menuitem" tabindex="-1" href="#">${choice.label}</a>
-					</li>`
-					item.classList.toggle("active", choice.current)
-					return item
-				}),
-			)
+			const current = next.findIndex((choice) => choice.current)
+			const extra = current === -1 ? [{ value: "shown", label: shown }] : []
+			picker.setChoices([
+				...next.map((choice, index) => ({ value: String(index), label: choice.label })),
+				...extra,
+			])
+
+			if (extra.length) {
+				const option = picker.select.options[picker.select.options.length - 1]!
+				option.disabled = true
+				picker.select.value = "shown"
+			} else {
+				picker.select.value = String(current)
+			}
+
+			picker.sync()
 		},
 		show(shown: boolean) {
 			element.hidden = !shown
@@ -1464,8 +1406,8 @@ export const showInsights = (host: InsightsHost): void => {
 	const detail = dropdown("btr-insights-detail", "Month", host.signal, pick)
 	const reset = html`<div class="btr-insights-reset">
 		<span class="font-caption-header text btr-insights-picked"></span>
-		<button type="button" class="btn-secondary-md">Reset</button>
 	</div>`
+	reset.append(button({ label: "Reset", onClick: () => pick(base) }))
 	const slot = html`<div class="btr-insights-slot"></div>`
 	slot.append(detail.element, reset)
 	const controls = html`<div class="btr-insights-controls"></div>`
@@ -1512,7 +1454,6 @@ export const showInsights = (host: InsightsHost): void => {
 	}
 
 	pickSpan = (from, to) => pick({ type: "custom", from, to })
-	on(reset.querySelector("button")!, "click", () => pick(base))
 
 	// clientWidth counts the padding, which the charts can't use.
 	const usableWidth = () => {

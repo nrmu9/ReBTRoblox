@@ -192,16 +192,21 @@ export interface BalanceHistory {
 
 const pendingKey = (at: number, robux: number) => `${at}:${robux}`
 
-/**
- * Walked back from the balance now, undoing each transaction. Sales still pending aren't in the
- * balance yet, so they're skipped; records older than since are left out, as the history before
- * it is known to be missing some.
- */
+export interface BalanceOptions {
+	/** Records older than this are left out, as the history before it is known to be missing some. */
+	since?: number
+	/** Sales still pending, which aren't in the balance yet. */
+	pending?: readonly PendingEntry[]
+	/** Net Robux in the balance that the history hasn't read yet, as Roblox's totals tell. */
+	unread?: readonly { at: number; robux: number }[]
+}
+
+/** Walked back from the balance now, undoing each transaction. */
 export const balanceHistory = (
 	records: readonly SpendRecord[],
 	balance: number,
 	now: number,
-	{ since = -Infinity, pending = [] }: { since?: number; pending?: readonly PendingEntry[] } = {},
+	{ since = -Infinity, pending = [], unread = [] }: BalanceOptions = {},
 ): BalanceHistory => {
 	const unreleased = new Map<string, number>()
 
@@ -210,32 +215,40 @@ export const balanceHistory = (
 		unreleased.set(key, (unreleased.get(key) ?? 0) + 1)
 	}
 
+	const changes = records
+		.filter((record) => {
+			const key = pendingKey(record.at, record.robux)
+			const left = unreleased.get(key) ?? 0
+
+			if (left > 0 && isEarnKind(record.kind)) {
+				unreleased.set(key, left - 1)
+				return false
+			}
+
+			return true
+		})
+		.map((record) => ({ at: record.at, net: netOf(record) }))
+		.concat(unread.map((entry) => ({ at: entry.at, net: entry.robux })))
+		.toSorted((a, b) => a.at - b.at)
+
 	const points: BalancePoint[] = [{ at: dayStart(now), robux: balance }]
 	let robux = balance
 	let lowest = balance
 
-	for (let index = records.length - 1; index >= 0; index--) {
-		const record = records[index]!
+	for (let index = changes.length - 1; index >= 0; index--) {
+		const change = changes[index]!
 
-		if (record.at < since) {
+		if (change.at < since) {
 			break
 		}
 
-		const key = pendingKey(record.at, record.robux)
-		const left = unreleased.get(key) ?? 0
-
-		if (left > 0 && isEarnKind(record.kind)) {
-			unreleased.set(key, left - 1)
-			continue
-		}
-
-		const day = dayStart(record.at)
+		const day = dayStart(change.at)
 
 		if (points.at(-1)!.at !== day) {
 			points.push({ at: day, robux })
 		}
 
-		robux -= netOf(record)
+		robux -= change.net
 		lowest = Math.min(lowest, robux)
 	}
 

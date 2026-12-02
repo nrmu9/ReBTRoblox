@@ -236,9 +236,15 @@ export const putRecords = async (records: readonly SpendRecord[]): Promise<numbe
 	const db = await openDb()
 	const tx = db.transaction("transactions", "readwrite")
 	const store = tx.objectStore("transactions")
-	const known = await Promise.all(records.map((record) => done(store.getKey([record.userId, record.id]))))
+	const keyed = await Promise.all(
+		records.map(async (record) => {
+			const stored = await done<SpendRecord | undefined>(store.get([record.userId, record.id]))
+			return stored && stored.kind !== record.kind ? { ...record, id: otherKindId(record) } : record
+		}),
+	)
+	const known = await Promise.all(keyed.map((record) => done(store.getKey([record.userId, record.id]))))
 
-	for (const record of records) {
+	for (const record of keyed) {
 		store.put(record)
 	}
 
@@ -246,6 +252,9 @@ export const putRecords = async (records: readonly SpendRecord[]): Promise<numbe
 	cached = null
 	return known.filter((key) => key !== undefined).length
 }
+
+/** Buying your own item makes a purchase and a sale with one token; the second one read keeps both. */
+export const otherKindId = (record: SpendRecord): string => `${record.id}:${record.kind}`
 
 // Dev builds only: a made up history set from the service worker's console, for screenshots.
 export const devRecords = (): SpendRecord[] | null =>

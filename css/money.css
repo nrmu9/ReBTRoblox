@@ -11,7 +11,6 @@
 .dropdown-container .btr-total-spent {
 	align-self: flex-end;
 	margin-left: auto;
-	height: 38px;
 }
 
 .btr-spend-dialog {
@@ -98,12 +97,10 @@
 	text-decoration: underline;
 }
 
-/* Under its list, centred: Roblox's button styles would put it inline. */
 .btr-spending-list .btr-spend-more,
 .btr-spend-dialog .btr-spend-more {
-	align-self: center;
+	width: fit-content;
 	margin: 8px auto 0;
-	display: block;
 }
 
 .btr-spend-more[hidden] {
@@ -131,8 +128,7 @@
 }
 
 .btr-spending-controls,
-.btr-spending-years,
-.btr-spending-modes {
+.btr-spending-years {
 	display: flex;
 	align-items: center;
 }
@@ -145,14 +141,6 @@
 	display: none;
 }
 
-.btr-spending-modes {
-	padding: 2px;
-	border-radius: 8px;
-	background: color-mix(in srgb, currentColor 8%, transparent);
-}
-
-.btr-spending-mode,
-.btr-spending-step,
 .btr-spending-bar {
 	border: 0;
 	background: none;
@@ -161,36 +149,15 @@
 	cursor: pointer;
 }
 
-.btr-spending-mode {
-	padding: 5px 12px;
-	border-radius: 6px;
-	font-size: 14px;
-	font-weight: 500;
-}
-
-.btr-spending-mode[aria-pressed="true"] {
-	background: color-mix(in srgb, currentColor 14%, transparent);
-}
-
-.btr-spending-step {
-	display: flex;
-	padding: 6px;
-	border-radius: 8px;
-}
-
-.btr-spending-step:hover:not(:disabled) {
-	background: color-mix(in srgb, currentColor 8%, transparent);
-}
-
+/* Foundation dims a disabled button to half. */
 .btr-spending-step:disabled {
 	cursor: default;
-	opacity: 0.35;
+	opacity: 0.5;
 }
 
 .btr-spending-year {
 	min-width: 44px;
 	text-align: center;
-	font-weight: 500;
 }
 
 .btr-spending-note {
@@ -423,7 +390,6 @@
 
 .dropdown-container .btr-total-earned {
 	align-self: flex-end;
-	height: 38px;
 }
 
 .dropdown-container .btr-total-earned:not(.btr-total-spent + *) {
@@ -517,7 +483,6 @@
 	gap: 12px;
 }
 
-/* Roblox's own dropdown, sized as the page's Date Range one is. */
 .btr-insights-dropdown,
 .btr-insights-reset {
 	display: flex;
@@ -526,36 +491,27 @@
 }
 
 /* As wide as the page's Type of Transaction and Date Range dropdowns. */
-.btr-insights-dropdown .input-group-btn {
+.btr-insights-picker,
+.transaction-type-dropdown .btr-transactions-picker {
 	width: 250px;
 }
 
-.btr-insights-slot .btr-insights-dropdown .input-group-btn {
+.btr-insights-slot .btr-insights-picker,
+.transaction-date-dropdown .btr-transactions-picker {
 	width: 200px;
-}
-
-.btr-insights-dropdown .input-group-btn > .input-dropdown-btn {
-	width: 100%;
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: 8px;
-}
-
-.btr-insights-dropdown .rbx-selection-label {
-	min-width: 0;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
-
-.btr-insights-dropdown .dropdown-menu {
-	max-height: 344px;
-	overflow-y: auto;
 }
 
 .btr-insights-reset .font-caption-header {
 	margin-bottom: 5px;
+}
+
+.dropdown-btn:has(> .btr-picker) > label {
+	margin-bottom: 4px;
+}
+
+/* Roblox's legacy dropdown stays as the menu its Foundation one picks from. */
+.dropdown-container .btr-picker-source {
+	display: none !important;
 }
 
 /* Holds the month or year, or Reset, in the same room, so nothing beside it moves. */
