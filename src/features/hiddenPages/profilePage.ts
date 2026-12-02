@@ -45,8 +45,7 @@ const header = (user: BannedUser, headshot: string | undefined) => {
 					<span class="text-heading-large min-width-0 text-truncate-end text-no-wrap"
 						>${user.displayName}</span
 					>
-					<span
-						class="btr-banned-chip flex items-center radius-circle padding-x-small text-label-small"
+					<span class="btr-banned-chip flex items-center radius-circle text-label-small"
 						>Banned</span
 					>
 				</span>
