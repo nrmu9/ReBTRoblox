@@ -13,7 +13,8 @@ interface CardDetails {
 	universeId: number
 	rootPlaceId: number
 	name: string
-	playing: number
+	/** Null when Roblox didn't say, shown as -- like votes. */
+	playing: number | null
 	upVotes: number
 	downVotes: number
 	icon: string | null
@@ -42,7 +43,7 @@ const fetchDetails = async (missing: HiddenGame[]) => {
 			universeId: game.universeId,
 			rootPlaceId: info?.rootPlaceId || game.rootPlaceId,
 			name: info?.name || game.name,
-			playing: isCount(info?.playing) ? info.playing : 0,
+			playing: isCount(info?.playing) ? info.playing : null,
 			upVotes: isCount(vote?.upVotes) ? vote.upVotes : 0,
 			downVotes: isCount(vote?.downVotes) ? vote.downVotes : 0,
 			icon: icon?.startsWith("https://") ? icon : null,
@@ -85,8 +86,8 @@ const stats = (game: CardDetails, gap: LabelGap) => {
 		<span class="info-label icon-votes-gray"></span>
 		<span class="info-label vote-percentage-label">${votePercent(game.upVotes, game.downVotes)}</span>
 		<span class="info-label icon-playing-counts-gray"></span>
-		<span class="info-label playing-counts-label" title="${game.playing}"
-			>${shortCount(game.playing)}</span
+		<span class="info-label playing-counts-label" title="${game.playing ?? ""}"
+			>${game.playing === null ? "--" : shortCount(game.playing)}</span
 		>
 	</div>`
 
@@ -109,7 +110,7 @@ const withIcon = (card: HTMLElement, game: CardDetails) => {
 
 const unloaded = (game: HiddenGame): CardDetails => ({
 	...game,
-	playing: 0,
+	playing: null,
 	upVotes: 0,
 	downVotes: 0,
 	icon: null,

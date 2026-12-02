@@ -44,7 +44,10 @@ const showLastSeen = (ctx: FeatureContext, userId: number, stat: HTMLElement) =>
 		const when = lastSeenAt(segments)
 		const value = req(stat, ".btr-stats-lastseen")
 		value.textContent = online ? "Now" : when ? dateSince(new Date(when)) : "Not seen yet"
-		value.title = online || !when ? "" : dateFormat(new Date(when), `MMM D, YYYY, ${clockFormat()}`)
+		// Only time this browser was open is seen, so they may have been on since.
+		value.title = online
+			? ""
+			: `${when ? `${dateFormat(new Date(when), `MMM D, YYYY, ${clockFormat()}`)}. ` : ""}Seen only while your browser is open`
 		stat.style.display = ""
 	}
 

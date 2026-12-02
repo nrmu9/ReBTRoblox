@@ -18,7 +18,8 @@ export interface FriendOrigin {
 const FRIEND_ORIGINS: Record<number, FriendOrigin> = {
 	1: { text: "Friended from search", icon: "icon-filled-magnifying-glass" },
 	2: { text: "Friended in an experience", icon: "icon-regular-controller" },
-	3: { text: "Friended from their profile", icon: "icon-filled-person" },
+	// Either of you could have sent it.
+	3: { text: "Friended from a profile", icon: "icon-filled-person" },
 	4: { text: "Friended from QQ contacts", icon: "icon-filled-smartphone-portrait" },
 	5: { text: "Friended from WeChat contacts", icon: "icon-filled-smartphone-portrait" },
 	6: { text: "Friended with a QR code", icon: "icon-filled-squares-grid-qr" },

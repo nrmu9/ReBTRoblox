@@ -25,15 +25,16 @@ export const getMutualFriendIds = (me: number, userId: number): Promise<number[]
 				return cached
 			}
 
-			const listed = (await getFriendInsights([userId]).get(userId))?.mutual
+			const insight = await getFriendInsights([userId]).get(userId)
+			const listed = insight?.mutual
 
 			if (listed && listed.length < INSIGHTS_MAY_CUT_AT) {
 				btrLocalStorage.setItem(key, listed, { expires: Date.now() + FRIENDS_KEPT_FOR })
 				return listed
 			}
 
-			// Nothing listed means none in common.
-			if (listed === null || listed === undefined) {
+			// Nothing listed means none in common; a failed ask is worked out from both lists below.
+			if (insight !== undefined && !listed) {
 				return []
 			}
 
@@ -56,22 +57,34 @@ export const getMutualFriendIds = (me: number, userId: number): Promise<number[]
 	return found
 }
 
-const insights = new Map<number, Promise<FriendInsight | null>>()
+const insights = new Map<number, Promise<FriendInsight | null | undefined>>()
 
 /** Only friends have an origin and an age. */
-export const getFriendInsights = (userIds: readonly number[]): Map<number, Promise<FriendInsight | null>> => {
+/** Null when Roblox has nothing on them, undefined when it couldn't be asked (and is asked again next time). */
+export const getFriendInsights = (
+	userIds: readonly number[],
+): Map<number, Promise<FriendInsight | null | undefined>> => {
 	const missing = [...new Set(userIds)].filter((id) => !insights.has(id))
 
 	for (const batch of chunks(missing, INSIGHTS_BATCH)) {
 		const answer = orNull(
 			api.profiles.insights({ userIds: batch, rankingStrategy: "tc_info_boost" }),
-		).then(readInsights)
+		).then((json) => (json === null ? null : readInsights(json)))
 
 		for (const id of batch) {
-			insights.set(
-				id,
-				answer.then((byUser) => byUser.get(id) ?? null),
-			)
+			const insight = answer.then((byUser) => {
+				if (!byUser) {
+					if (insights.get(id) === insight) {
+						insights.delete(id)
+					}
+
+					return undefined
+				}
+
+				return byUser.get(id) ?? null
+			})
+
+			insights.set(id, insight)
 		}
 	}
 

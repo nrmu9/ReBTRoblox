@@ -52,7 +52,8 @@ const FILTERS: Filter[] = [
 	{
 		label: "Offline",
 		busy: "Checking who's offline",
-		found: (count) => `${count === 1 ? "is" : "are"} offline now`,
+		// Hiding your online status reads as offline too.
+		found: (count) => `${count === 1 ? "shows" : "show"} as offline now`,
 		find: offlineFriends,
 	},
 	{

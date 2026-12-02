@@ -264,7 +264,8 @@ export const initGames = async (
 
 	if (!experiences.length) {
 		content.replaceChildren(
-			listedExperiences.length
+			// A failed list says nothing about whether they have any.
+			listedExperiences.length || publicGames === null
 				? html`<div class="section-content-off btr-section-content-off">
 						Couldn't load their experiences
 					</div>`
