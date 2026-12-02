@@ -267,6 +267,10 @@ export const sentAmounts = (transactions: readonly unknown[], userId: number, no
 
 export const lookBackSince = (now: number): number => now - MONTH_MS
 
+/** What Roblox's own answers rule out; what was already sent is only counted from the history, so it doesn't block. */
+export const hardAllowance = (limits: TransferLimits, balance: number): Allowance =>
+	allowance(limits, { day: 0, month: 0 }, balance)
+
 export interface Allowance {
 	max: number
 	reason: "perTransfer" | "daily" | "monthly" | "balance"
@@ -286,15 +290,15 @@ export const allowance = (limits: TransferLimits, sent: SentAmounts, balance: nu
 
 const LIMIT_REASONS: Record<Allowance["reason"], string> = {
 	perTransfer: "the most for one transfer",
-	daily: "what's left of your daily limit",
-	monthly: "what's left of your monthly limit",
+	daily: "what's left of your daily limit by our count",
+	monthly: "what's left of your monthly limit by our count",
 	balance: "all the Robux you have",
 }
 
 const SPENT_LIMITS: Record<Allowance["reason"], string> = {
 	perTransfer: "You can't send Robux right now.",
-	daily: "You've reached your daily limit for sending Robux.",
-	monthly: "You've reached your monthly limit for sending Robux.",
+	daily: "By our count you've reached your daily limit for sending Robux.",
+	monthly: "By our count you've reached your monthly limit for sending Robux.",
 	balance: `You need at least ${MIN_TRANSFER} Robux to send any.`,
 }
 

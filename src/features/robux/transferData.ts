@@ -115,7 +115,8 @@ export interface Recipient {
 	friends: boolean | null
 }
 
-export const getRecipient = async (me: number, userId: number): Promise<Recipient | null> => {
+/** Null when Roblox has no such person, undefined when it couldn't be asked. */
+export const getRecipient = async (me: number, userId: number): Promise<Recipient | null | undefined> => {
 	const [profiles, user, headshot, friends] = await Promise.all([
 		orNull(
 			api.profiles.details({
@@ -133,7 +134,7 @@ export const getRecipient = async (me: number, userId: number): Promise<Recipien
 	const username = field(profile, "names", "username") ?? user?.name
 
 	if (typeof username !== "string") {
-		return null
+		return profiles === null && user === null ? undefined : null
 	}
 
 	const created = Date.parse(user?.created ?? "")

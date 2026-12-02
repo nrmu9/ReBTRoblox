@@ -3,6 +3,7 @@ import { formatRobux, parseRobux } from "@/features/robux/amounts"
 import { getBalance } from "@/features/robux/balance"
 import {
 	allowance,
+	hardAllowance,
 	amountProblem,
 	askParentsToSend,
 	limitsText,
@@ -92,6 +93,7 @@ interface Loaded {
 	limits: TransferLimits
 	sent: SentAmounts
 	allowed: Allowance
+	hard: Allowance
 }
 
 const load = async (me: number, recipientId: number): Promise<Loaded | string> => {
@@ -102,6 +104,10 @@ const load = async (me: number, recipientId: number): Promise<Loaded | string> =
 		getSentAmounts(me),
 	])
 
+	if (person === undefined) {
+		return "Roblox didn't answer. Try again in a moment."
+	}
+
 	if (!person) {
 		return "That person can't be found."
 	}
@@ -110,7 +116,15 @@ const load = async (me: number, recipientId: number): Promise<Loaded | string> =
 		return "Roblox wouldn't say how much you can send right now. Try again in a moment."
 	}
 
-	return { me, person, balance, limits, sent, allowed: allowance(limits, sent, balance) }
+	return {
+		me,
+		person,
+		balance,
+		limits,
+		sent,
+		allowed: allowance(limits, sent, balance),
+		hard: hardAllowance(limits, balance),
+	}
 }
 
 export const openSendRobux = (me: number, recipientId: number): void => {
@@ -164,7 +178,7 @@ export const openSendRobux = (me: number, recipientId: number): void => {
 	}
 
 	const askAmount = (data: Loaded, amount: number | null) => {
-		const { person, allowed, limits } = data
+		const { person, allowed, hard, limits } = data
 
 		const field = html`<div class="flex flex-col items-center gap-medium">
 			<label
@@ -189,7 +203,7 @@ export const openSendRobux = (me: number, recipientId: number): void => {
 		input.value = amount ? String(amount) : ""
 
 		const quick = req(field, ".btr-send-robux-quick")
-		for (const value of QUICK_AMOUNTS.filter((entry) => entry <= allowed.max)) {
+		for (const value of QUICK_AMOUNTS.filter((entry) => entry <= hard.max)) {
 			const chip = uiButton({
 				label: robuxLabel("", value),
 				size: "small",
@@ -219,7 +233,7 @@ export const openSendRobux = (me: number, recipientId: number): void => {
 		const typed = () => parseRobux(input.value)
 
 		const check = (showProblem = false) => {
-			const text = amountProblem(typed(), allowed)
+			const text = amountProblem(typed(), hard)
 			next.disabled = !!text
 			problem.textContent = showProblem || input.value ? (text ?? "") : ""
 			return !text
@@ -248,7 +262,7 @@ export const openSendRobux = (me: number, recipientId: number): void => {
 
 		// With nothing left to send, the limits line already says why.
 		show(
-			allowed.max < MIN_TRANSFER
+			hard.max < MIN_TRANSFER
 				? [personRow(person), limitsLine]
 				: [personRow(person), field, limitsLine, problem],
 			[cancel, next],

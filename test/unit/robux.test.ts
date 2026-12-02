@@ -3,6 +3,7 @@ import assert from "node:assert/strict"
 import { formatRobux, parseRobux, pickPrice } from "@/features/robux/amounts"
 import {
 	allowance,
+	hardAllowance,
 	amountProblem,
 	askParentsToSend,
 	INITIATE_URL,
@@ -120,7 +121,7 @@ test("The limits line leads with what can be sent now", () => {
 
 	assert.equal(
 		limitsText(allowance(limits, { day: 0, month: 9383 }, 20000), false),
-		"You can send up to 617 Robux right now, what's left of your monthly limit.",
+		"You can send up to 617 Robux right now, what's left of your monthly limit by our count.",
 	)
 	assert.equal(
 		limitsText(allowance(limits, { day: 0, month: 0 }, 20000), false),
@@ -128,7 +129,7 @@ test("The limits line leads with what can be sent now", () => {
 	)
 	assert.equal(
 		limitsText(allowance(limits, { day: 4000, month: 4000 }, 20000), true),
-		"You can send up to 1,000 Robux right now, what's left of your daily limit. A parent has to approve each transfer.",
+		"You can send up to 1,000 Robux right now, what's left of your daily limit by our count. A parent has to approve each transfer.",
 	)
 	assert.equal(
 		limitsText(allowance(limits, { day: 0, month: 0 }, 40), false),
@@ -136,12 +137,20 @@ test("The limits line leads with what can be sent now", () => {
 	)
 	assert.equal(
 		limitsText(allowance(limits, { day: 5000, month: 5000 }, 20000), false),
-		"You've reached your daily limit for sending Robux.",
+		"By our count you've reached your daily limit for sending Robux.",
 	)
 	assert.equal(
 		limitsText(allowance(limits, { day: 0, month: 0 }, 5), false),
 		"You need at least 10 Robux to send any.",
 	)
+})
+
+test("Only Roblox's own answers block a send; what was sent is only counted", () => {
+	const limits = { perTransfer: 500, daily: 500, monthly: 1000, parentBound: false }
+
+	assert.deepEqual(hardAllowance(limits, 9000), { max: 500, reason: "perTransfer" })
+	assert.deepEqual(hardAllowance(limits, 40), { max: 40, reason: "balance" })
+	assert.equal(amountProblem(300, hardAllowance(limits, 9000)), null, "even with 450 counted as sent today")
 })
 
 test("Amounts are checked before they can be sent", () => {
