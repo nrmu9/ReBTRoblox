@@ -12,19 +12,21 @@ const peopleKindLabel = (kind: ActivityEvent["kind"], field: string | undefined,
 	({
 		requestReceived: "Sent you a request",
 		requestSent: "You sent a request",
-		// Older "byYou" and "byThem" were guessed from the request's direction, not known.
+		// "them", "byYou" and "byThem" were guessed from the request's direction, not known.
 		requestDeclined:
 			field === "you"
 				? "You declined"
-				: field === "them" || field === "byThem"
-					? "Declined your request"
-					: field === "blockedYou"
-						? "Blocked you"
-						: field === "blockedByYou"
-							? "You blocked them"
-							: field === "ended" || field === "byYou"
-								? "Their request ended"
-								: "Request ended",
+				: field === "canceled"
+					? "You canceled"
+					: field === "them" || field === "byThem"
+						? "Your request ended"
+						: field === "blockedYou"
+							? "Blocked you"
+							: field === "blockedByYou"
+								? "You blocked them"
+								: field === "ended" || field === "byYou"
+									? "Their request ended"
+									: "Request ended",
 		friendAdded:
 			field === "you" ? "You accepted" : field === "them" ? "Accepted your request" : "Friend added",
 		friendRemoved:

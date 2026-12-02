@@ -16,7 +16,8 @@ test("a request is logged once, and corrected when the first look was wrong", ()
 
 test("ended requests say who ended them when that is known", () => {
 	assert.equal(peopleLabel(event("requestDeclined", "you"), true), "You declined")
-	assert.equal(peopleLabel(event("requestDeclined", "them"), true), "Declined your request")
+	assert.equal(peopleLabel(event("requestDeclined", "them"), true), "Your request ended")
+	assert.equal(peopleLabel(event("requestDeclined", "canceled"), true), "You canceled")
 	assert.equal(peopleLabel(event("requestDeclined", "blockedYou"), true), "Blocked you")
 	assert.equal(peopleLabel(event("requestDeclined", "blockedByYou"), true), "You blocked them")
 	assert.equal(peopleLabel(event("requestDeclined", "ended"), true), "Their request ended")
@@ -26,7 +27,7 @@ test("ended requests say who ended them when that is known", () => {
 test("older guesses are not repeated as facts", () => {
 	// "byYou" was guessed from the request's direction before, so it only says it ended.
 	assert.equal(peopleLabel(event("requestDeclined", "byYou"), true), "Their request ended")
-	assert.equal(peopleLabel(event("requestDeclined", "byThem"), true), "Declined your request")
+	assert.equal(peopleLabel(event("requestDeclined", "byThem"), true), "Your request ended")
 })
 
 test("accepting says which side accepted", () => {

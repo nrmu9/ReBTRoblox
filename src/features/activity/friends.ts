@@ -318,9 +318,13 @@ const onRequestNow = async (ownUserId: number, otherId: number, type: string) =>
 
 		const at = Date.now()
 		const declinedAll = direction === "received" && at - declinedAllAt < OWN_WINDOW
-		// A received request not declined here may have ended in the app, so it isn't put on you.
+		// The site cancels a sent request by unfriending.
+		const own = declinedAll
+			? "you"
+			: await endedBy(otherId, direction === "sent" ? "unfriend" : "decline")
+		// Roblox pushes the same event for a cancel and a decline, so one not seen here isn't put on either side.
 		const field =
-			(declinedAll ? "you" : await endedBy(otherId, "decline")) ??
+			(own === "you" && direction === "sent" ? "canceled" : own) ??
 			(direction === "sent" ? "them" : direction === "received" ? "ended" : null)
 
 		await logRequests(ownUserId, [{ kind: "requestDeclined", otherId, at, ...(field ? { field } : {}) }])
