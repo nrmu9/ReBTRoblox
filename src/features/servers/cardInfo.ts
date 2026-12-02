@@ -7,15 +7,15 @@ export interface VersionRange {
 	oldest: number
 }
 
-export type VersionTag = "Latest" | "Oldest"
+export type VersionTag = "Newest" | "Oldest"
 
-/** Only tags once the page has seen more than one version. */
+/** Only tags once the page has seen more than one version; "Newest" is of those, not the game's own latest. */
 export const versionTag = (version: number, range: VersionRange): VersionTag | null => {
 	if (!(range.newest > range.oldest)) {
 		return null
 	}
 
-	return version === range.newest ? "Latest" : version === range.oldest ? "Oldest" : null
+	return version === range.newest ? "Newest" : version === range.oldest ? "Oldest" : null
 }
 
 export const widenRange = (range: VersionRange, version: number): VersionRange => ({

@@ -386,7 +386,7 @@ html body .btr-universe-box {
 	font-weight: 600;
 }
 
-.btr-server-latest {
+.btr-server-newest {
 	color: var(--color-system-success, currentColor);
 }
 

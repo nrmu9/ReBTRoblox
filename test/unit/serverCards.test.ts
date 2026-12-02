@@ -9,7 +9,7 @@ test("versions are only tagged once the page has seen more than one", () => {
 	assert.equal(versionTag(1830, { newest: 0, oldest: 0 }), null)
 
 	const range = { newest: 1830, oldest: 1800 }
-	assert.equal(versionTag(1830, range), "Latest")
+	assert.equal(versionTag(1830, range), "Newest")
 	assert.equal(versionTag(1800, range), "Oldest")
 	assert.equal(versionTag(1815, range), null)
 })
