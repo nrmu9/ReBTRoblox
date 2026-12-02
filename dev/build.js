@@ -428,7 +428,11 @@ const startupBundle = {
 			}
 
 			if (promote) {
-				contents += [...graph.promoted].map((shared) => `\nimport "@/${shared}"`).join("")
+				// Sorted, as the parallel builds that find them finish in any order.
+				contents += [...graph.promoted]
+					.toSorted()
+					.map((shared) => `\nimport "@/${shared}"`)
+					.join("")
 			}
 
 			return { contents, loader: args.path.endsWith("x") ? "tsx" : "ts" }
@@ -550,7 +554,9 @@ const startupConfig = {
 const lazyConfig = (used) => ({
 	...shared,
 	entryPoints: Object.fromEntries(
-		[...graph.lazy].map((id) => [lazyFile(id).slice("js/".length, -".js".length), path.join(SRC, id)]),
+		[...graph.lazy]
+			.toSorted()
+			.map((id) => [lazyFile(id).slice("js/".length, -".js".length), path.join(SRC, id)]),
 	),
 	format: "esm",
 	splitting: true,
