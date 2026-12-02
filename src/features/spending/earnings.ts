@@ -1,3 +1,4 @@
+import { netRefunds } from "@/features/spending/data"
 import { api } from "@/api"
 import { IS_BACKGROUND_PAGE } from "@/platform/env"
 import { contentScript } from "@/platform/messaging"
@@ -73,10 +74,10 @@ export interface PendingAnswer extends PendingSoon {
 	checking: boolean
 }
 
-const earnedOf = async (userId: number) => (await getRecords(userId)).filter(isEarned)
+const earnedOf = async (userId: number) => netRefunds(await getRecords(userId)).filter(isEarned)
 
 const summaryOf = async (userId: number): Promise<EarningsSummary> => {
-	const records = await getRecords(userId)
+	const records = netRefunds(await getRecords(userId))
 	const earned = records.filter(isEarned)
 	const received = records.filter(isReceived)
 

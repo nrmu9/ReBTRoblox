@@ -198,9 +198,12 @@ export const parseEarning = (raw: unknown, kind: EarnKind, userId: number): Spen
 
 	// A transfer's agent is Roblox itself; the sender is in its details.
 	const transfer = kind === "CurrencyTransfer" && details
-	const creatorId = transfer ? idOf(details["senderTargetId"]) : idOf(agent?.["id"])
+	// A refund comes back from whoever it was meant for.
+	const refund = transfer && details["transferRole"] === "SenderRefund"
+	const side = refund ? "receiver" : "sender"
+	const creatorId = transfer ? idOf(details[`${side}TargetId`]) : idOf(agent?.["id"])
 	const creatorType = transfer
-		? details["senderTargetType"] === TARGET_USER
+		? details[`${side}TargetType`] === TARGET_USER
 			? "User"
 			: "Group"
 		: agent?.["type"] === "User" || agent?.["type"] === "Group"
@@ -218,6 +221,8 @@ export const parseEarning = (raw: unknown, kind: EarnKind, userId: number): Spen
 		universeId: idOf(place?.["universeId"]),
 		placeId: idOf(place?.["placeId"]),
 		gameName: textOf(place?.["name"]),
+		transferId: transfer ? textOf(details["transferRequestId"]) : undefined,
+		refund: refund || undefined,
 	}
 
 	return {

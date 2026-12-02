@@ -112,9 +112,9 @@ const typeOf = (kind: ScanKind): string =>
 const isTransfer = (kind: ScanKind): kind is TransferKind =>
 	kind === "CurrencyTransfer" || kind === "RobloxSelectTransfer"
 
-// Kinds that started keeping more than they used to are read again once: Robux you sent, who got them.
+// Kinds that started keeping more than they used to are read again once: who got Robux you sent, then transfer ids for refunds.
 const KIND_VERSIONS: Partial<Record<ScanKind, number>> = {
-	CurrencyTransfer: 2,
+	CurrencyTransfer: 3,
 	RobloxSelectTransfer: 2,
 	IndividualToGroup: 2,
 }

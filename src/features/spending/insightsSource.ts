@@ -1,5 +1,5 @@
 import { api, orNull } from "@/api"
-import type { ScanStatus, SpendRecord } from "@/features/spending/data"
+import { netRefunds, type ScanStatus, type SpendRecord } from "@/features/spending/data"
 import {
 	balanceHistory,
 	balanceInRange,
@@ -147,7 +147,7 @@ export const insightsFor = async (
 	// Older than any wait Roblox was seen holding a sale: released since it was read.
 	const longest = pendingState?.hold?.max ?? Infinity
 	const stillPending = pendingState?.pending.filter((entry) => now - entry.at < longest) ?? []
-	const insights = insightsOf(records, range, now)
+	const insights = insightsOf(netRefunds(records), range, now)
 	insights.payers = await withGroupNames(insights.payers)
 
 	const reconciled = read ? reconcile(records, read.totals, read.at) : { unread: [], stale: [] }

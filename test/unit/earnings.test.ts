@@ -1,6 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import type { SpendRecord } from "@/features/spending/data"
+import { netRefunds, type SpendRecord } from "@/features/spending/data"
 import {
 	byBuyer,
 	byItem,
@@ -322,4 +322,71 @@ test("A page of sales gives the pending ones and every age seen", () => {
 		{ age: DAY, pending: true },
 		{ age: 11 * DAY, pending: false },
 	])
+})
+
+test("Robux given back from a transfer that failed is a refund from whoever it was meant for", () => {
+	const refund = parseEarning(
+		{
+			...RAW_TRANSFER,
+			idHash: "refundHash",
+			details: {
+				...RAW_TRANSFER.details,
+				transferRole: "SenderRefund",
+				senderTargetId: String(USER),
+				receiverTargetId: "4242",
+				counterPartyName: "Friend",
+			},
+		},
+		"CurrencyTransfer",
+		USER,
+	)
+
+	assert.equal(refund?.refund, true)
+	assert.equal(refund?.transferId, "7024923506515247185")
+	assert.equal(refund?.creatorId, 4242)
+	assert.equal(parseEarning(RAW_TRANSFER, "CurrencyTransfer", USER)?.refund, undefined)
+})
+
+test("Refunds come off the sends they give back, and aren't Robux received", () => {
+	const sent = (id: string, robux: number, transferId?: string): SpendRecord => ({
+		userId: USER,
+		id,
+		kind: "CurrencyTransferSent",
+		at: 1,
+		robux,
+		...(transferId ? { transferId } : {}),
+	})
+	const back = (transferId: string, robux: number): SpendRecord => ({
+		userId: USER,
+		id: `r${transferId}`,
+		kind: "CurrencyTransfer",
+		at: 2,
+		robux,
+		transferId,
+		refund: true,
+	})
+	const gift: SpendRecord = { userId: USER, id: "g", kind: "CurrencyTransfer", at: 3, robux: 100 }
+
+	const netted = netRefunds([
+		sent("a", 111, "t1"),
+		back("t1", 111),
+		sent("b", 500, "t2"),
+		back("t2", 200),
+		gift,
+	])
+
+	assert.deepEqual(
+		netted.map((record) => [record.id, record.robux]),
+		[
+			["b", 300],
+			["g", 100],
+		],
+	)
+	assert.deepEqual(
+		netted.filter(isReceived).map((record) => record.id),
+		["g"],
+	)
+
+	const plain = [gift]
+	assert.equal(netRefunds(plain), plain, "nothing to net is left as it was")
 })

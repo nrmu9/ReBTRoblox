@@ -129,6 +129,7 @@ export const parseMove = (
 		universeId: idOf(place?.["universeId"]),
 		placeId: idOf(place?.["placeId"]),
 		gameName: textOf(place?.["name"]),
+		transferId: sentTo ? textOf(details["transferRequestId"]) : undefined,
 	}
 
 	return {

@@ -28,6 +28,36 @@ export interface SpendRecord {
 	universeId?: number
 	placeId?: number
 	gameName?: string
+	/** A Robux transfer's id, which a refund shares with the send it gives back. */
+	transferId?: string
+	/** Robux given back from a transfer of yours that didn't go through. */
+	refund?: true
+}
+
+/** Each refund taken off the send it gives back, for totals; the balance keeps both, as Roblox counts each on its own day. */
+export const netRefunds = (records: readonly SpendRecord[]): readonly SpendRecord[] => {
+	const given = new Map<string, number>()
+
+	for (const record of records) {
+		if (record.refund && record.transferId) {
+			given.set(record.transferId, (given.get(record.transferId) ?? 0) + record.robux)
+		}
+	}
+
+	if (!records.some((record) => record.refund)) {
+		return records
+	}
+
+	return records.flatMap((record) => {
+		if (record.refund) {
+			return []
+		}
+
+		const back =
+			record.kind === "CurrencyTransferSent" && record.transferId ? given.get(record.transferId) : 0
+		const left = record.robux - (back ?? 0)
+		return left > 0 ? [left === record.robux ? record : { ...record, robux: left }] : []
+	})
 }
 
 export const SCAN_STATUS_KEY = "spendingScan" satisfies StorageKey
