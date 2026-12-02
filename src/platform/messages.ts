@@ -5,6 +5,7 @@ import type {
 	ActivityUsage,
 	exportPage,
 	FoundName,
+	EventNames,
 	getRecentEvents,
 	importPage,
 } from "@/features/activity/store"
@@ -114,7 +115,8 @@ export interface BackgroundMessages {
 		data: { before?: number | undefined; beforeId?: number | undefined; limit?: number }
 		answer: Awaited<ReturnType<typeof getRecentEvents>> | null
 	}
-	activityFillNames: { data: FoundName[]; answer: Nothing | null }
+	activityKnownNames: { data: number[]; answer: FoundName[] | null }
+	activityFillNames: { data: EventNames[]; answer: Nothing | null }
 	activityExportPage: {
 		data: { store: "presence" | "events"; after: number; limit: number }
 		answer: Awaited<ReturnType<typeof exportPage>> | null

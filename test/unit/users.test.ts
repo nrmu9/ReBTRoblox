@@ -3,9 +3,19 @@ import assert from "node:assert/strict"
 import { backgroundScript } from "@/platform/messaging"
 import { nameEvents } from "@/features/activity/users"
 import type { ActivityEvent } from "@/features/activity/store"
-import { displayNameOf, profileLink, UNAVAILABLE, userNames, usernameOf } from "@/features/activity/users"
+import {
+	displayNameOf,
+	isGone,
+	profileLink,
+	UNAVAILABLE,
+	userNames,
+	usernameOf,
+} from "@/features/activity/users"
 
 // Names found are kept for a while, so each test asks about its own ids.
+
+// The test setup's port never answers, and nothing is remembered unless a test says so.
+backgroundScript.ask = (async () => null) as typeof backgroundScript.ask
 
 const user = (id: number) => ({ id, name: `user${id}`, displayName: `Person ${id}` })
 
@@ -181,14 +191,71 @@ test("events logged without names get them, and the names are stored", async () 
 	assert.equal(events[2]?.name, undefined)
 	assert.equal(names.get(8003), null)
 	assert.deepEqual(sent, [
+		["activityKnownNames", [8003]],
 		[
 			"activityFillNames",
 			[
 				{ id: 1, name: "user8001", displayName: "Person 8001" },
+				{ id: 3, gone: true },
 				{ id: 4, name: "user8001", displayName: "Person 8001" },
 			],
 		],
 	])
+})
+
+test("an account Roblox no longer has keeps the name this log last saw, and every event about it is marked gone", async () => {
+	const sent: Array<[string, unknown]> = []
+	const ask = backgroundScript.ask
+	backgroundScript.ask = (async (name: string, ids: number[]) => {
+		sent.push([name, ids])
+		return name === "activityKnownNames"
+			? ids.filter((id) => id === 8102).map((id) => ({ id, name: "oldname", displayName: "Old Name" }))
+			: null
+	}) as typeof ask
+
+	fakeRoblox((ids) => answer(200, { data: ids.filter((id) => id < 8102).map(user) }))
+
+	const events: ActivityEvent[] = [
+		{ id: 1, userId: 1, at: 1, kind: "friendRemoved", otherId: 8102 },
+		{ id: 2, userId: 1, at: 2, kind: "friendRemoved", otherId: 8103 },
+		{
+			id: 3,
+			userId: 1,
+			at: 0,
+			kind: "friendAdded",
+			otherId: 8102,
+			name: "oldname",
+			displayName: "Old Name",
+		},
+	]
+	const names = await nameEvents(events)
+	backgroundScript.ask = ask
+
+	assert.deepEqual(events[0], {
+		id: 1,
+		userId: 1,
+		at: 1,
+		kind: "friendRemoved",
+		otherId: 8102,
+		name: "oldname",
+		displayName: "Old Name",
+		gone: true,
+	})
+	assert.equal(events[2]?.gone, true, "a row named at the time loses its link too")
+	assert.deepEqual(sent.at(-1), [
+		"activityFillNames",
+		[
+			{ id: 1, name: "oldname", displayName: "Old Name", gone: true },
+			{ id: 2, gone: true },
+			{ id: 3, gone: true },
+		],
+	])
+	assert.equal(displayNameOf(names, 8102), "Old Name")
+	assert.equal(usernameOf(names, 8102), "@oldname")
+	assert.equal(profileLink(names, 8102), undefined)
+	assert.equal(isGone(names, 8102), true)
+	assert.equal(displayNameOf(names, 8103), UNAVAILABLE)
+	assert.equal(isGone(names, 8103), true)
 })
 
 test("events that all have names ask for nothing", async () => {

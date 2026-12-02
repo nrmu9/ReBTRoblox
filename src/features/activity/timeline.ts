@@ -1,4 +1,4 @@
-import { displayNameOf, userNames } from "@/features/activity/users"
+import { displayNameOf, isGone, userNames } from "@/features/activity/users"
 import { html } from "@/dom/html"
 import { clockFormat } from "@/util/clock"
 import { SETTINGS } from "@/platform/settings"
@@ -74,7 +74,7 @@ export const loadTogether = async (userId: number): Promise<Together> => {
 				{
 					userId: other.userId,
 					name: displayNameOf(names, other.userId),
-					...(names.get(other.userId) === null ? { gone: true } : {}),
+					...(isGone(names, other.userId) ? { gone: true } : {}),
 				},
 			]),
 		)

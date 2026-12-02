@@ -1,5 +1,5 @@
 import { games as gameCache, groups as groupCache } from "@/api/cache"
-import { displayNameOf, userNames, usernameOf } from "@/features/activity/users"
+import { displayNameOf, isGone, userNames, usernameOf } from "@/features/activity/users"
 import { html } from "@/dom/html"
 import { SETTINGS } from "@/platform/settings"
 import { loggedInUser } from "@/runtime/user"
@@ -233,7 +233,7 @@ export const setupStoredActivity = (modal: OpenSettingsModal) => {
 					<button type="button" class="btr-settings-button">Stop watching</button>
 				</div>`
 
-				if (user === null) {
+				if (isGone(names, id)) {
 					req(row, ".btr-setting-label").removeAttribute("href")
 				}
 

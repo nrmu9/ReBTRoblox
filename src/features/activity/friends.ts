@@ -3,7 +3,7 @@ import type { FriendAction } from "@/platform/messages"
 import { delay } from "@/util"
 import { friendDiff } from "@/features/activity/diff"
 import { requestStep } from "@/features/activity/requestStep"
-import { userNames } from "@/features/activity/users"
+import { namesFor, userNames } from "@/features/activity/users"
 import { queueUnfriendAlerts } from "@/features/activity/unfriendAlert"
 import {
 	announceChange,
@@ -68,7 +68,7 @@ const log = async (
 				otherId,
 				...(exact ? { exact } : {}),
 				...(field ? { field } : {}),
-				...names.get(otherId),
+				...namesFor(names, otherId),
 			}
 
 			tx.objectStore("events").add(event)
@@ -133,7 +133,7 @@ const logRequests = async (
 	const tx = db.transaction("events", "readwrite")
 
 	for (const entry of entries) {
-		tx.objectStore("events").add({ userId, exact: true, ...entry, ...names.get(entry.otherId) })
+		tx.objectStore("events").add({ userId, exact: true, ...entry, ...namesFor(names, entry.otherId) })
 	}
 
 	await committed(tx)

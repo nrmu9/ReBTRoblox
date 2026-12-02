@@ -62,6 +62,8 @@ export interface ActivityEvent {
 	otherId?: number
 	name?: string
 	displayName?: string
+	/** Roblox no longer has the other account. */
+	gone?: true
 	field?: string
 	before?: unknown
 	after?: unknown
@@ -75,7 +77,7 @@ let dbPromise: Promise<IDBDatabase> | null = null
 
 export const openDb = (): Promise<IDBDatabase> =>
 	(dbPromise ??= new Promise((resolve, reject) => {
-		const req = indexedDB.open(DB_NAME, 2)
+		const req = indexedDB.open(DB_NAME, 3)
 
 		req.onupgradeneeded = (ev) => {
 			const db = req.result
@@ -96,6 +98,11 @@ export const openDb = (): Promise<IDBDatabase> =>
 			if (ev.oldVersion < 2) {
 				// Who else was in a server, for playing together.
 				must(req.transaction, "upgrade").objectStore("presence").createIndex("game", "gameId")
+			}
+
+			if (ev.oldVersion < 3) {
+				// Who an event is about, so a name seen once outlives the account.
+				must(req.transaction, "upgrade").objectStore("events").createIndex("other", "otherId")
 			}
 		}
 
@@ -255,14 +262,24 @@ export interface FoundName {
 	displayName: string
 }
 
-/** Names found since for events logged without them, by event id; events that have names keep theirs. */
-export const fillNames = async (found: readonly FoundName[]): Promise<void> => {
+/** Found since an event was logged, by event id. */
+export interface EventNames {
+	id: number
+	name?: string
+	displayName?: string
+	gone?: true
+}
+
+/** Names found since for events logged without them, and accounts found gone; events that have names keep theirs. */
+export const fillNames = async (found: readonly EventNames[]): Promise<void> => {
 	const db = await openDb()
 	const tx = db.transaction("events", "readwrite")
 	const events = tx.objectStore("events")
 
-	for (const { id, name, displayName } of found) {
-		if (!Number.isSafeInteger(id) || typeof name !== "string" || typeof displayName !== "string") {
+	for (const { id, name, displayName, gone } of found) {
+		const named = typeof name === "string" && typeof displayName === "string"
+
+		if (!Number.isSafeInteger(id) || (!named && gone !== true)) {
 			continue
 		}
 
@@ -271,8 +288,12 @@ export const fillNames = async (found: readonly FoundName[]): Promise<void> => {
 		read.onsuccess = () => {
 			const event = read.result as ActivityEvent | undefined
 
-			if (event?.otherId && !event.name) {
-				events.put({ ...event, name, displayName })
+			if (event?.otherId && ((named && !event.name) || (gone === true && !event.gone))) {
+				events.put({
+					...event,
+					...(named && !event.name ? { name, displayName } : {}),
+					...(gone === true ? { gone } : {}),
+				})
 			}
 		}
 	}

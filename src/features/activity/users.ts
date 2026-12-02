@@ -5,13 +5,14 @@ import type { RobloxUser } from "@/api/endpoints/users"
 import { retryDelay } from "@/platform/rateLimit"
 import { delay } from "@/util/delay"
 import { backgroundScript } from "@/platform/messaging"
-import type { ActivityEvent, FoundName } from "@/features/activity/store"
+import type { ActivityEvent, EventNames, FoundName } from "@/features/activity/store"
 import { must } from "@/util"
 // Banned users included, so a log can show who someone was even after they are gone.
 
-export type UserName = { name: string; displayName: string }
+/** `gone` for an account Roblox no longer has, named as this log last saw it. */
+export type UserName = { name: string; displayName: string; gone?: true }
 
-/** A name, or null for an account Roblox no longer has; ids that couldn't be asked about are left out. */
+/** A name, or null for an account Roblox no longer has and this log never named; ids that couldn't be asked about are left out. */
 export type UserNames = Map<number, UserName | null>
 
 /** Roblox's own friend cards' name for an account it no longer has. */
@@ -23,6 +24,15 @@ const LONGEST_WAIT = 30e3
 const GONE_TTL = 10 * 60e3
 
 const gone = new Map<number, number>()
+
+type Remembered = (ids: number[]) => Promise<FoundName[] | null | undefined>
+
+let remembered: Remembered = (ids) => backgroundScript.ask("activityKnownNames", ids)
+
+/** The background reads its own log rather than messaging itself. */
+export const rememberNamesWith = (read: Remembered): void => {
+	remembered = read
+}
 
 /** One batch, asked again after a 429, a server error or no connection; null once it gives up. */
 const askBatch = async (userIds: number[], wait: (ms: number) => Promise<void>) => {
@@ -99,7 +109,34 @@ export const userNames = async (userIds: readonly number[], wait = delay): Promi
 		}
 	}
 
+	const lost = [...names].filter(([, name]) => name === null).map(([id]) => id)
+
+	if (lost.length) {
+		for (const { id, name, displayName } of (await remembered(lost).catch(() => null)) ?? []) {
+			names.set(id, { name, displayName, gone: true })
+		}
+	}
+
 	return names
+}
+
+/** What to store on an event about them. */
+export const namesFor = (
+	names: UserNames,
+	id: number,
+): Pick<ActivityEvent, "name" | "displayName" | "gone"> => {
+	const name = names.get(id)
+
+	return {
+		...(name ? { name: name.name, displayName: name.displayName } : {}),
+		...(isGone(names, id) ? { gone: true as const } : {}),
+	}
+}
+
+/** True for an account Roblox no longer has, named or not. */
+export const isGone = (names: UserNames, id: number): boolean => {
+	const name = names.get(id)
+	return name === null || !!name?.gone
 }
 
 /** Their display name, "Unavailable" when Roblox no longer has them, or their id when they couldn't be asked about. */
@@ -115,7 +152,7 @@ export const usernameOf = (names: UserNames, id: number): string => {
 
 /** Roblox links nobody it no longer has. */
 export const profileLink = (names: UserNames, id: number): string | undefined =>
-	names.get(id) === null ? undefined : `/users/${id}/profile`
+	isGone(names, id) ? undefined : `/users/${id}/profile`
 
 /** Looks up people events logged without names, puts the names on them and stores them for next time. */
 export const nameEvents = async (events: readonly ActivityEvent[]): Promise<UserNames> => {
@@ -126,16 +163,25 @@ export const nameEvents = async (events: readonly ActivityEvent[]): Promise<User
 	}
 
 	const names = await userNames(unnamed.map((event) => must(event.otherId, "other id")))
-	const found: FoundName[] = []
+	const found: EventNames[] = []
 
-	for (const event of unnamed) {
-		const name = names.get(must(event.otherId, "other id"))
+	// Every event about someone gone is marked, not only the ones that needed a name.
+	for (const event of events) {
+		if (!event.otherId) {
+			continue
+		}
 
-		if (name) {
-			Object.assign(event, name)
+		const known = namesFor(names, event.otherId)
+		const update = {
+			...(!event.name && known.name ? { name: known.name, displayName: known.displayName } : {}),
+			...(known.gone && !event.gone ? { gone: known.gone } : {}),
+		}
+
+		if (Object.keys(update).length) {
+			Object.assign(event, update)
 
 			if (event.id !== undefined) {
-				found.push({ id: event.id, ...name })
+				found.push({ id: event.id, ...update })
 			}
 		}
 	}

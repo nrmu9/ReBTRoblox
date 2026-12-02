@@ -306,7 +306,11 @@ const renderRecent = async (panel: HTMLElement, ownUserId: number | null) => {
 					image: theirs(event) ? faces(event.otherId!) : info.icon,
 					square: owner.kind !== "user",
 					title: theirs(event) ? otherName(event, others) : info.name,
-					href: theirs(event) ? profileLink(others, must(event.otherId, "other id")) : info.href,
+					href: theirs(event)
+						? event.gone
+							? undefined
+							: profileLink(others, must(event.otherId, "other id"))
+						: info.href,
 					subtitle: dateFormat(new Date(event.at), clockFormat()),
 					detail: theirs(event) ? peopleLabel(event, true) : summarize(event, ownUserId, others),
 					onOpen: () =>

@@ -4,7 +4,7 @@ import { burstKey, firstEvent, groupBursts, itemEvents, type LogItem } from "@/f
 import { html } from "@/dom/html"
 import { clockFormat } from "@/util/clock"
 import { getActivityEvents, getWatchChecks } from "@/features/activity/data"
-import { displayNameOf, nameEvents, type UserNames } from "@/features/activity/users"
+import { displayNameOf, isGone, nameEvents, type UserNames } from "@/features/activity/users"
 import { onList } from "@/features/activity/lists"
 import type { ActivityEvent } from "@/features/activity/store"
 import { checkedLine, checkNowButton, startOfDay, PAGE_ROWS, dayHeading } from "@/features/activity/shared"
@@ -503,7 +503,7 @@ const friendEntry = (event: ActivityEvent, isOwn: boolean, names: LogNames) => {
 		req(row, ".btr-friendlog-name").textContent = personName(event, names)
 		req(row, ".btr-friendlog-username").textContent = event.name ? `@${event.name}` : ""
 
-		if (!event.name && names.found.get(otherIdOf(event)) === null) {
+		if (event.gone || isGone(names.found, otherIdOf(event))) {
 			row.removeAttribute("href")
 		}
 	})
