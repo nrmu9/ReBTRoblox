@@ -159,7 +159,10 @@ export const globalSpeedControl = (signal: AbortSignal) => {
 
 /** The global speed as a select, for places too small for the slider. */
 export const globalSpeedSelect = (signal: AbortSignal) => {
-	const select = html<HTMLSelectElement>`<select aria-label="Checking speed for everyone"></select>`
+	const select = html<HTMLSelectElement>`<select
+		aria-label="Checking speed for everyone"
+		data-size="small"
+	></select>`
 	const wrap = html`<span class="btr-select btr-speed-global"></span>`
 	wrap.append(select)
 	select.append(
@@ -181,6 +184,7 @@ export const globalSpeedSelect = (signal: AbortSignal) => {
 export const ownSpeedSelect = (kind: Watchable, id: number, signal: AbortSignal) => {
 	const select = html<HTMLSelectElement>`<select
 		class="btr-speed-select"
+		data-size="small"
 		aria-label="Checking speed"
 	></select>`
 	const wrap = html`<span class="btr-select btr-speed-own"></span>`

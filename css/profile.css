@@ -789,33 +789,25 @@ html .btr-profile :is(.btr-profile-favorites, .btr-profile-hidden-games) {
 		max-width: calc(100% - 22px);
 		font-size: 12px;
 	}
+}
 
-	.input-group-btn {
-		float: right;
-		width: 140px;
-		margin-right: 10px;
-		margin-top: 0px;
-	}
+/* The category sits opposite the title, as the communities' tools do. */
+.btr-profile-favorites .container-header:has(.btr-favorites-category) {
+	display: flex;
+	align-items: center;
+	gap: 12px;
 
-	.input-group-btn .input-dropdown-btn {
-		padding: 2px 10px;
+	&::before,
+	&::after {
+		content: none;
 	}
+}
 
-	.input-dropdown-btn .rbx-selection-label {
-		line-height: 20px;
-	}
-
-	.input-dropdown-btn span[class^="icon"] {
-		margin-top: 2px;
-	}
-
-	.dropdown-menu {
-		max-height: none;
-	}
-
-	.dropdown-menu li a {
-		padding: 6px 10px;
-	}
+/* Ends where the old category menu did, over the cards' edge. */
+.btr-favorites-category {
+	flex: 0 1 144px;
+	min-width: 112px;
+	margin: 0 10px 0 auto;
 }
 
 #btr-injected-inventory {
@@ -1359,7 +1351,7 @@ html .btr-profile .btr-profile-hidden-games {
 	flex-shrink: 0;
 }
 
-/* Wraps under the title when the row can't hold both; tools end on the cards' outer edge. */
+/* The tools sit opposite the title, shrinking to stay there; only a phone's width drops them to a row of their own. */
 .btr-profile-groups .container-header:has(.btr-community-tools) {
 	display: flex;
 	flex-wrap: wrap;
@@ -1378,32 +1370,47 @@ html .btr-profile .btr-profile-hidden-games {
 	}
 }
 
-.btr-community-host {
-	position: relative;
-}
+/* Roblox's layout stacks its heading and carousel in one box; the heading and tools share its first row. Doubled to outrank Roblox's own class, added later. */
+.btr-community-host.btr-community-host {
+	flex-flow: row wrap;
+	align-items: center;
+	column-gap: 12px;
 
-.btr-community-host > .btr-community-tools {
-	position: absolute;
-	top: 0;
-	right: 0;
+	> h2 {
+		flex: none;
+		order: -2;
+	}
+
+	/* Taller than the heading; the negative margin keeps Roblox's row height. */
+	> .btr-community-tools {
+		order: -1;
+		margin-block: -4px;
+	}
+
+	> :not(h2, .btr-community-tools) {
+		flex: 0 0 100%;
+		min-width: 0;
+	}
 }
 
 .btr-community-tools {
 	box-sizing: border-box;
-	flex: 0 1 auto;
+	flex: 1 1 208px;
 	min-width: 0;
+	max-width: 320px;
 	margin-left: auto;
 }
 
 .btr-community-tools .btr-community-filter {
 	box-sizing: border-box;
-	flex: 0 1 168px;
-	min-width: 96px;
+	flex: 1 1 168px;
+	min-width: 88px;
 }
 
+/* Gives way far slower than the filter, so its label keeps whole. */
 .btr-community-tools .btr-community-sort {
-	flex: none;
-	width: 144px;
+	flex: 0 0.1 144px;
+	min-width: 112px;
 }
 
 .btr-community-hidden {

@@ -6,7 +6,7 @@ import { AssetType } from "@/engine/Constants"
 import { api } from "@/api"
 import { thumbnails, type ThumbRequest } from "@/api/cache"
 import { on } from "@/dom/events"
-import { req, find, findAll } from "@/dom/query"
+import { req } from "@/dom/query"
 import { field, type Page } from "@/api/check"
 
 const PAGE_SIZE = 6
@@ -22,29 +22,22 @@ const CREATOR_STORE_TYPES: number[] = [
 	AssetType.Video,
 ]
 
-const categoryMenu = () =>
-	html` <div class="input-group-btn">
-		<button type="button" class="input-dropdown-btn" data-toggle="dropdown" aria-expanded="false">
-			<span class="rbx-selection-label" data-bind="label">Places</span>
-			<span class="icon-down-16x16"></span>
-		</button>
-		<ul data-toggle="dropdown-menu" class="dropdown-menu" role="menu">
-			<li data-value="8"><a href="#">Accessories</a></li>
-			<li data-value="24"><a href="#">Animations</a></li>
-			<li data-value="3"><a href="#">Audio</a></li>
-			<li data-value="13"><a href="#">Decals</a></li>
-			<li data-value="18"><a href="#">Faces</a></li>
-			<li data-value="19"><a href="#">Gear</a></li>
-			<li data-value="17"><a href="#">Heads</a></li>
-			<li data-value="40"><a href="#">Meshes</a></li>
-			<li data-value="10"><a href="#">Models</a></li>
-			<li data-value="12"><a href="#">Pants</a></li>
-			<li data-value="9"><a href="#">Places</a></li>
-			<li data-value="38"><a href="#">Plugins</a></li>
-			<li data-value="11"><a href="#">Shirts</a></li>
-			<li data-value="2"><a href="#">T-Shirts</a></li>
-		</ul>
-	</div>`
+const CATEGORIES: ReadonlyArray<readonly [number, string]> = [
+	[AssetType.Hat, "Accessories"],
+	[AssetType.Animation, "Animations"],
+	[AssetType.Audio, "Audio"],
+	[AssetType.Decal, "Decals"],
+	[AssetType.Face, "Faces"],
+	[AssetType.Gear, "Gear"],
+	[AssetType.Head, "Heads"],
+	[AssetType.MeshPart, "Meshes"],
+	[AssetType.Model, "Models"],
+	[AssetType.Pants, "Pants"],
+	[AssetType.Place, "Places"],
+	[AssetType.Plugin, "Plugins"],
+	[AssetType.Shirt, "Shirts"],
+	[AssetType.TShirt, "T-Shirts"],
+]
 
 interface Favorite {
 	url: string
@@ -173,8 +166,27 @@ export const initFavorites = ({ root, userId }: Layout): void => {
 	let isLoading = false
 	let lastCategory: number | null = null
 
-	const dropdown = categoryMenu()
-	req(favorites, ".container-header").append(dropdown)
+	void import("@/ui/dropdown").then(({ dropdown }) => {
+		const picker = dropdown({
+			label: "Favorites category",
+			size: "small",
+			className: "btr-favorites-category",
+			choices: CATEGORIES.map(([value, label]) => ({ value: String(value), label })),
+			value: String(lastCategory ?? AssetType.Place),
+		})
+
+		on(picker.select, "change", () => {
+			// A page still loading ignores the switch, so the dropdown goes back to match.
+			if (isLoading) {
+				picker.select.value = String(lastCategory ?? AssetType.Place)
+				picker.sync()
+				return
+			}
+
+			void loadPage(Number(picker.select.value), 1)
+		})
+		req(favorites, ".container-header").append(picker.element)
+	})
 
 	const favoriteData: Record<number, CategoryData> = {}
 
@@ -231,7 +243,7 @@ export const initFavorites = ({ root, userId }: Layout): void => {
 		}
 
 		if (pageStart >= data.items.length) {
-			const categoryName = find(dropdown, `li[data-value="${category}"]`)?.textContent
+			const categoryName = CATEGORIES.find(([value]) => value === category)?.[1]
 			hlist.append(
 				html`<div class="section-content-off btr-section-content-off">
 					This user has no favorite ${categoryName}
@@ -279,18 +291,6 @@ export const initFavorites = ({ root, userId }: Layout): void => {
 				})
 			})
 		}
-	}
-
-	const onclick = (ev: Event) => {
-		ev.preventDefault()
-		const cat = Number((ev.currentTarget as HTMLElement).getAttribute("data-value"))
-		if (Number.isSafeInteger(cat)) {
-			void loadPage(cat, 1)
-		}
-	}
-
-	for (const btn of findAll(dropdown, ".dropdown-menu li")) {
-		on(btn, "click", onclick)
 	}
 
 	pager.onsetpage = (page) => void loadPage(lastCategory ?? AssetType.Place, page)

@@ -4,7 +4,7 @@ import { req } from "@/dom/query"
 import { observe } from "@/dom/watch"
 import { INPUT_BOX, INPUT_HEIGHTS, INPUT_TEXT, type InputSize } from "@/ui/inputClasses"
 import { exit } from "@/ui/motion"
-import { openList, type OpenList } from "@/ui/dropdownList"
+import { openList, optionText, typeahead, type OpenList } from "@/ui/dropdownList"
 import { STATE_LAYER } from "@/ui/stateLayer"
 import type { BtrClass } from "@/ui/types"
 
@@ -33,7 +33,11 @@ export interface DropdownOptions {
 	onChange?: (value: string) => void
 }
 
-export type DropdownForOptions = Omit<DropdownOptions, "choices" | "value"> & { signal?: AbortSignal }
+export type DropdownForOptions = Omit<DropdownOptions, "choices" | "value"> & {
+	signal?: AbortSignal
+	/** Holds the list instead of the page, for a dropdown in a layer above Roblox's portals. */
+	layer?: HTMLElement
+}
 
 export interface Dropdown {
 	/** The trigger's box, to place; the trigger fills its width. */
@@ -71,8 +75,10 @@ export const dropdownFor = (select: HTMLSelectElement, options: DropdownForOptio
 		>
 			<div aria-hidden="true" class="${STATE_LAYER}"></div>
 			<div class="grow-1 text-truncate-split text-align-x-left">
-				<span
-					class="foundation-web-menu-item-title text-no-wrap text-truncate-split content-emphasis"
+				<span style="pointer-events: none"
+					><span
+						class="foundation-web-menu-item-title text-no-wrap text-truncate-split content-emphasis"
+					></span
 				></span>
 			</div>
 			<span
@@ -94,10 +100,15 @@ export const dropdownFor = (select: HTMLSelectElement, options: DropdownForOptio
 
 	// Writes only what changed: a list watching its section for changes would see each one.
 	const sync = () => {
-		const text = select.options[select.selectedIndex]?.textContent ?? ""
+		const option = select.options[select.selectedIndex]
+		const text = option?.textContent ?? ""
 
 		if (title.textContent !== text) {
 			title.textContent = text
+		}
+
+		if (trigger.title !== (option?.title ?? "")) {
+			trigger.title = option?.title ?? ""
 		}
 
 		trigger.disabled = select.disabled
@@ -105,11 +116,16 @@ export const dropdownFor = (select: HTMLSelectElement, options: DropdownForOptio
 		for (const name of DISABLED) {
 			element.classList.toggle(name, select.disabled)
 		}
+
+		if (select.disabled) {
+			close(false)
+		}
 	}
 
 	let shown: OpenList | null = null
 
-	const close = (refocus: boolean) => {
+	// Radix puts focus back on the trigger however the list closes.
+	const close = (refocus = true) => {
 		if (!shown) {
 			return
 		}
@@ -121,19 +137,24 @@ export const dropdownFor = (select: HTMLSelectElement, options: DropdownForOptio
 		trigger.dataset["state"] = "closed"
 
 		if (refocus) {
-			trigger.focus()
+			trigger.focus({ preventScroll: true })
 		}
 	}
 
-	const choose = (index: number) => {
-		close(true)
-
-		if (select.selectedIndex !== index) {
-			select.selectedIndex = index
-			sync()
-			select.dispatchEvent(new Event("change", { bubbles: true }))
-			options.onChange?.(select.value)
+	const pick = (option: HTMLOptionElement) => {
+		if (option.disabled || option.selected) {
+			return
 		}
+
+		option.selected = true
+		sync()
+		select.dispatchEvent(new Event("change", { bubbles: true }))
+		options.onChange?.(select.value)
+	}
+
+	const choose = (option: HTMLOptionElement) => {
+		close()
+		pick(option)
 	}
 
 	const open = () => {
@@ -141,14 +162,77 @@ export const dropdownFor = (select: HTMLSelectElement, options: DropdownForOptio
 			return
 		}
 
-		shown = openList({ trigger, select, id, label: options.label, size: sizeName, choose, close })
+		shown = openList({
+			trigger,
+			select,
+			id,
+			label: options.label,
+			size: sizeName,
+			layer: options.layer ?? document.body,
+			choose,
+			close,
+		})
 		trigger.setAttribute("aria-expanded", "true")
 		trigger.dataset["state"] = "open"
 	}
 
-	on(trigger, "click", () => (shown ? close(true) : open()))
+	let pointer = ""
+
+	// A mouse opens it on press, as Radix's does; touch and pen wait for the click.
+	on(trigger, "pointerdown", (ev: PointerEvent) => {
+		pointer = ev.pointerType
+
+		if (ev.pointerType !== "mouse" || ev.button !== 0 || ev.ctrlKey) {
+			return
+		}
+
+		if (trigger.hasPointerCapture(ev.pointerId)) {
+			trigger.releasePointerCapture(ev.pointerId)
+		}
+
+		ev.preventDefault()
+
+		if (shown) {
+			close()
+		} else {
+			open()
+		}
+	})
+	on(trigger, "click", (ev: MouseEvent) => {
+		if (pointer === "mouse" && ev.detail > 0) {
+			return
+		}
+
+		if (shown) {
+			close()
+		} else {
+			open()
+		}
+	})
+
+	// Typing picks the next choice starting with it without opening, as Radix's does.
+	const search = typeahead()
+
 	on(trigger, "keydown", (ev: KeyboardEvent) => {
-		if (ev.key === "ArrowDown" || ev.key === "ArrowUp") {
+		const typing = search.typing
+
+		if (!shown && ev.key.length === 1 && !ev.ctrlKey && !ev.metaKey && !ev.altKey) {
+			const choices = Array.prototype.filter.call(
+				select.options,
+				(option: HTMLOptionElement) => !option.disabled,
+			) as HTMLOptionElement[]
+			const found = search.next(ev.key, choices, optionText, select.options[select.selectedIndex])
+
+			if (found) {
+				pick(found)
+			}
+		}
+
+		if (typing && ev.key === " ") {
+			return
+		}
+
+		if (ev.key === "Enter" || ev.key === " " || ev.key === "ArrowDown" || ev.key === "ArrowUp") {
 			ev.preventDefault()
 			open()
 		}
@@ -158,7 +242,10 @@ export const dropdownFor = (select: HTMLSelectElement, options: DropdownForOptio
 	observe(
 		select,
 		{ childList: true, subtree: true, characterData: true, attributes: true },
-		() => sync(),
+		() => {
+			sync()
+			shown?.refresh()
+		},
 		options.signal ? { signal: options.signal } : {},
 	)
 	options.signal?.addEventListener("abort", () => close(false), { once: true })

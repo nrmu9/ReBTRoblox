@@ -170,7 +170,7 @@ export const initRobloxLayoutCommunities = (userId: number, signal: AbortSignal)
 				(heading) => {
 					const host = heading.parentElement
 
-					// The heading shares its box with the carousel, so the controls sit in its top corner.
+					// The heading shares its box with the carousel; the css gives the heading and controls a row.
 					if (host) {
 						host.classList.add("btr-community-host")
 						addCommunityControls(host, cards, () => {})

@@ -179,7 +179,7 @@ export const openShell = <const T extends string>(options: {
 	const closers: Array<() => void> = []
 	const lifetime = new AbortController()
 	closers.push(() => lifetime.abort())
-	const upgradeSelect = selectUpgrader(root, body, lifetime.signal)
+	const upgradeSelect = selectUpgrader(root, lifetime.signal)
 
 	const close = () => {
 		if (stack.at(-1)?.root !== root) {

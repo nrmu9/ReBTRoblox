@@ -418,14 +418,14 @@
 	scrollbar-gutter: stable;
 }
 
-.btr-settings-modal :focus-visible {
+/* Roblox's dropdowns draw their own focus, as on Roblox's pages. */
+.btr-settings-modal :focus-visible:not(.btr-picker *, .btr-picker-list *) {
 	outline: var(--btr-ring-width) solid var(--btr-ring);
 	outline-offset: var(--btr-ring-width);
 }
 
 /* Inside a scrolling list an outside ring is cut off, so it goes inside. */
-.btr-settings-tab:focus-visible,
-.btr-dropdown-option:focus-visible {
+.btr-settings-tab:focus-visible {
 	outline-offset: calc(var(--btr-ring-width) * -1);
 }
 
@@ -731,153 +731,19 @@ div.btr-setting-text {
 
 /* The native select is kept for its value and hidden. */
 
+/* Roblox's dropdown fills a set width; sized to its text alone, the chevron would touch it. */
 .btr-select {
 	display: block;
 	flex: none;
-	min-width: 0;
+	min-width: 120px;
 }
 
 .btr-select select {
 	display: none;
 }
 
-.btr-dropdown {
-	display: flex;
-	align-items: center;
+.btr-select [role="combobox"] {
 	gap: 8px;
-	width: 100%;
-	height: 40px;
-	padding: 0 12px 0 16px;
-
-	background: none;
-	border: 1px solid var(--btr-stroke);
-	border-radius: 8px;
-	color: var(--btr-content-emphasis);
-	font-size: 14px;
-	line-height: 20px;
-	text-align: left;
-	cursor: pointer;
-	transition:
-		background-color 150ms var(--btr-ease-out),
-		border-color 150ms var(--btr-ease-out);
-}
-
-.btr-dropdown:hover:not(:disabled) {
-	background: var(--btr-hover);
-}
-
-.btr-dropdown[aria-expanded="true"] {
-	border-color: var(--btr-input-focus);
-}
-
-.btr-dropdown:disabled {
-	cursor: default;
-}
-
-.btr-dropdown-label {
-	flex: 1;
-	min-width: 0;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
-
-.btr-dropdown-chevron {
-	flex: none;
-	width: 8px;
-	height: 8px;
-	margin: -4px 4px 0;
-	border-right: 2px solid currentColor;
-	border-bottom: 2px solid currentColor;
-	transform: rotate(45deg);
-	transition: transform 200ms var(--btr-ease-out);
-}
-
-.btr-dropdown[aria-expanded="true"] .btr-dropdown-chevron {
-	margin-top: 4px;
-	transform: rotate(225deg);
-}
-
-.btr-dropdown-menu {
-	position: fixed;
-	z-index: 1;
-	max-width: min(560px, calc(100vw - 32px));
-	padding: 8px;
-	overflow-y: auto;
-
-	background: var(--btr-surface-raised);
-	border: 1px solid var(--btr-stroke);
-	border-radius: 12px;
-	box-shadow: var(--btr-shadow);
-	color: var(--btr-content-emphasis);
-
-	opacity: 0;
-	transform: scale(0.975);
-	transform-origin: top center;
-	transition:
-		opacity 100ms linear,
-		transform 300ms var(--btr-ease-out);
-}
-
-.btr-dropdown-menu.btr-dropdown-up {
-	transform-origin: bottom center;
-}
-
-.btr-dropdown-menu.btr-dropdown-open {
-	opacity: 1;
-	transform: none;
-}
-
-.btr-dropdown-menu[hidden] {
-	display: none;
-}
-
-.btr-dropdown-menu:focus {
-	outline: none;
-}
-
-.btr-dropdown-option {
-	display: flex;
-	align-items: center;
-	gap: 12px;
-	min-height: 40px;
-	padding: 8px 12px;
-
-	border-radius: 8px;
-	font-size: 14px;
-	line-height: 20px;
-	cursor: pointer;
-}
-
-.btr-dropdown-option.btr-dropdown-active {
-	background: var(--btr-hover);
-}
-
-.btr-dropdown-option-label {
-	flex: 1;
-	min-width: 0;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
-
-.btr-dropdown-option[aria-selected="true"]::after {
-	content: "";
-	flex: none;
-	width: 5px;
-	height: 10px;
-	margin: -3px 4px 0;
-	border-right: 2px solid currentColor;
-	border-bottom: 2px solid currentColor;
-	transform: rotate(45deg);
-}
-
-@media (prefers-reduced-motion: reduce) {
-	.btr-dropdown,
-	.btr-dropdown-chevron,
-	.btr-dropdown-menu {
-		transition: none;
-	}
 }
 
 .btr-settings-button {
@@ -3189,13 +3055,7 @@ div.btr-setting-text {
 	flex: none;
 	width: 168px;
 
-	.btr-dropdown {
-		height: 32px;
-		padding: 0 10px 0 12px;
-		font-size: 13px;
-	}
-
-	&:not([data-own]) .btr-dropdown-label {
+	&:not([data-own]) .foundation-web-menu-item-title {
 		color: var(--btr-content-muted);
 	}
 }
@@ -3236,12 +3096,6 @@ div.btr-setting-text {
 
 .btr-speed-global {
 	width: 140px;
-
-	.btr-dropdown {
-		height: 32px;
-		padding: 0 10px 0 12px;
-		font-size: 13px;
-	}
 }
 
 .btr-panel-row .btr-speed-own {

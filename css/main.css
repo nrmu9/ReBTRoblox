@@ -345,9 +345,16 @@ body.btr-minimize-chat .react-chat-root.btr-chat-collapsed > section > div:first
 	justify-content: center;
 	width: auto;
 	min-width: 48px;
+	padding: 0;
 }
 
+/* The field takes the box's padding, so a press anywhere in the box lands in it. */
 .btr-pager-holder input.btr-pager-cur {
+	flex: 1 1 auto;
+	align-self: stretch;
+	box-sizing: content-box;
+	min-width: 0;
+	padding: 0 12px;
 	text-align: center;
 }
 
@@ -2033,15 +2040,19 @@ html
 	display: none !important;
 }
 
+/* Takes presses while the page under it doesn't. */
 .btr-picker-list {
 	position: fixed;
 	box-sizing: border-box;
 	display: flex;
 	flex-direction: column;
+	pointer-events: auto;
+	outline: none;
 }
 
 .btr-picker-list > .foundation-web-menu {
 	overflow: hidden auto;
+	overscroll-behavior: contain;
 	scrollbar-width: none;
 }
 
