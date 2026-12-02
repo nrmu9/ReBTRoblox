@@ -5,7 +5,8 @@ import { formatNumber, must } from "@/util"
 import type { PendingSoon } from "@/features/spending/earnData"
 import { onScanChange } from "@/features/spending/ui"
 
-const LABEL = "Available within 24 hours"
+// Worked out from how long past sales were held, so not certain.
+const LABEL = "Likely available within 24 hours"
 const HOUR = 60 * 60e3
 
 const amountOf = (cell: Element | undefined): number =>

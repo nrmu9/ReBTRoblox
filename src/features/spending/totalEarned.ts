@@ -34,7 +34,9 @@ const render = (dialog: Dialog, summary: EarningsSummary) => {
 		? earningsScanningText(status)
 		: summary.since !== null
 			? `${summary.sales ? salesText(summary.sales) : "Earnings"} since ${formatDay(summary.since)}`
-			: "You haven't earned any Robux yet"
+			: status.earningsReachedLimit
+				? "No earnings in the history Roblox keeps"
+				: "You haven't earned any Robux yet"
 
 	const stats = html`<div class="btr-spend-stats"></div>`
 	stats.append(

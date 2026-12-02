@@ -109,7 +109,9 @@ const render = (dialog: Dialog, summary: SpendingSummary, prices: RobuxPrices | 
 		? scanningText(status)
 		: summary.since !== null
 			? `${purchasesText(spent.count)} since ${formatDay(summary.since)}`
-			: "You haven't bought anything with Robux yet"
+			: status.reachedLimit
+				? "No purchases in the history Roblox keeps"
+				: "You haven't bought anything with Robux yet"
 
 	const stats = html`<div class="btr-spend-stats"></div>`
 	stats.append(
