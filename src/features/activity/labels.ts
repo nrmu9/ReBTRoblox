@@ -2,6 +2,13 @@ import type { ActivityEvent } from "@/features/activity/store"
 
 /** What happened, read after the person's name. */
 export const peopleLabel = ({ kind, field }: ActivityEvent, isOwn: boolean) =>
+	field === "banned"
+		? "Account banned"
+		: field === "deleted"
+			? "Account deleted"
+			: peopleKindLabel(kind, field, isOwn)
+
+const peopleKindLabel = (kind: ActivityEvent["kind"], field: string | undefined, isOwn: boolean) =>
 	({
 		requestReceived: "Sent you a request",
 		requestSent: "You sent a request",

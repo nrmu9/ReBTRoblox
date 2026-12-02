@@ -15,7 +15,7 @@ import {
 	type ActivityEvent,
 } from "@/features/activity/store"
 import { compareFriendList } from "@/features/activity/friends"
-import { namesFor, userNames } from "@/features/activity/users"
+import { bannedAmong, namesFor, removedBecause, userNames } from "@/features/activity/users"
 import { isLive, latestPresence, recordPresences } from "@/features/activity/presence"
 import { SETTINGS } from "@/platform/settings"
 import type { FollowList } from "@/api/endpoints/friends"
@@ -464,12 +464,26 @@ const checkFollows = async (userId: number) => {
 	}
 
 	const names = await userNames(people.map(([, id]) => id))
+	const isRemoval = (kind: ActivityEvent["kind"]) =>
+		kind === "followerRemoved" || kind === "followingRemoved"
+	const banned = await bannedAmong(
+		names,
+		people.filter(([kind]) => isRemoval(kind)).map(([, id]) => id),
+	)
 	const at = Date.now()
 	const db = await openDb()
 	const tx = db.transaction("events", "readwrite")
 
 	for (const [kind, otherId] of people) {
-		tx.objectStore("events").add({ userId, at, kind, otherId, ...namesFor(names, otherId) })
+		const why = isRemoval(kind) ? removedBecause(names, banned, otherId) : undefined
+		tx.objectStore("events").add({
+			userId,
+			at,
+			kind,
+			otherId,
+			...(why ? { field: why } : {}),
+			...namesFor(names, otherId),
+		})
 	}
 
 	await committed(tx)

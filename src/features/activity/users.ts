@@ -35,10 +35,14 @@ export const rememberNamesWith = (read: Remembered): void => {
 }
 
 /** One batch, asked again after a 429, a server error or no connection; null once it gives up. */
-const askBatch = async (userIds: number[], wait: (ms: number) => Promise<void>) => {
+const askBatch = async (
+	userIds: number[],
+	wait: (ms: number) => Promise<void>,
+	excludeBannedUsers = false,
+) => {
 	for (let attempt = 0; ; attempt++) {
 		try {
-			return await api.users.byIds({ userIds })
+			return await api.users.byIds({ userIds, excludeBannedUsers })
 		} catch (err) {
 			if (!isApiError(err) || attempt >= TRIES - 1) {
 				return null
@@ -132,6 +136,31 @@ export const namesFor = (
 		...(isGone(names, id) ? { gone: true as const } : {}),
 	}
 }
+
+/** Of the named ids, those Roblox leaves out when banned users aren't asked for. */
+export const bannedAmong = async (
+	names: UserNames,
+	ids: readonly number[],
+	wait = delay,
+): Promise<Set<number>> => {
+	const banned = new Set<number>()
+	const named = [...new Set(ids)].filter((id) => names.get(id) && !isGone(names, id))
+
+	for (const batch of chunks(named, BATCH.users)) {
+		const found = await askBatch(batch, wait, true)
+
+		if (found) {
+			const allowed = new Set(found.map((user) => user.id))
+			batch.filter((id) => !allowed.has(id)).forEach((id) => banned.add(id))
+		}
+	}
+
+	return banned
+}
+
+/** Why someone left a list when it was their account, not them: "banned" or "deleted". */
+export const removedBecause = (names: UserNames, banned: Set<number>, id: number): string | undefined =>
+	banned.has(id) ? "banned" : isGone(names, id) ? "deleted" : undefined
 
 /** True for an account Roblox no longer has, named or not. */
 export const isGone = (names: UserNames, id: number): boolean => {

@@ -1,7 +1,8 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import { backgroundScript } from "@/platform/messaging"
-import { nameEvents } from "@/features/activity/users"
+import { bannedAmong, nameEvents, removedBecause } from "@/features/activity/users"
+import { peopleLabel } from "@/features/activity/labels"
 import type { ActivityEvent } from "@/features/activity/store"
 import {
 	displayNameOf,
@@ -267,4 +268,45 @@ test("events that all have names ask for nothing", async () => {
 
 	assert.equal(asked.length, 0)
 	assert.equal(names.size, 0)
+})
+
+test("banned people are the ones Roblox leaves out when banned users aren't asked for", async () => {
+	const bodies: any[] = []
+
+	globalThis.fetch = (async (_url: string, init: RequestInit) => {
+		const body = JSON.parse(String(init.body))
+		bodies.push(body)
+		const ids: number[] = body.excludeBannedUsers
+			? body.userIds.filter((id: number) => id !== 8202)
+			: body.userIds
+		return answer(200, { data: ids.filter((id) => id !== 8203).map(user) })
+	}) as unknown as typeof fetch
+
+	const names = await userNames([8201, 8202, 8203], noWait)
+	const banned = await bannedAmong(names, [8201, 8202, 8203], noWait)
+
+	assert.deepEqual([...banned], [8202])
+	assert.deepEqual(
+		bodies.at(-1),
+		{ userIds: [8201, 8202], excludeBannedUsers: true },
+		"only accounts Roblox still has",
+	)
+	assert.equal(removedBecause(names, banned, 8201), undefined)
+	assert.equal(removedBecause(names, banned, 8202), "banned")
+	assert.equal(removedBecause(names, banned, 8203), "deleted")
+})
+
+test("a removal caused by a ban or a deletion says so", () => {
+	const removed = (kind: ActivityEvent["kind"], field?: string): ActivityEvent => ({
+		userId: 1,
+		at: 1,
+		kind,
+		otherId: 2,
+		...(field ? { field } : {}),
+	})
+
+	assert.equal(peopleLabel(removed("friendRemoved", "banned"), true), "Account banned")
+	assert.equal(peopleLabel(removed("followerRemoved", "deleted"), false), "Account deleted")
+	assert.equal(peopleLabel(removed("friendRemoved"), true), "No longer friends")
+	assert.equal(peopleLabel(removed("friendRemoved", "you"), true), "You unfriended")
 })

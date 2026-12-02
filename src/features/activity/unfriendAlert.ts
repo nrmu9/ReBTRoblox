@@ -1,5 +1,5 @@
 import { storage, type StorageKey } from "@/platform/extensionStorage"
-import { api, orNull } from "@/api"
+import { api, isApiError, orNull } from "@/api"
 import { SETTINGS } from "@/platform/settings"
 
 // The background half; the next Roblox page shows these once (src/features/activity/unfriendToast.ts).
@@ -54,10 +54,13 @@ export const queueUnfriendAlerts = async (
 	const alerts: UnfriendAlert[] = []
 
 	for (const otherId of removed.slice(0, MOST_WAITING)) {
-		const user = await orNull(api.users.byId({ userId: otherId }))
+		// Roblox answers 400 for an account it no longer has.
+		const user = await api.users
+			.byId({ userId: otherId })
+			.catch((err: unknown) => (isApiError(err) && err.status === 400 ? "gone" : null))
 
-		// A banned account leaves every friends list, which isn't them unfriending you.
-		if (user?.isBanned) {
+		// A banned or deleted account leaves every friends list, which isn't them unfriending you.
+		if (user === "gone" || user?.isBanned) {
 			continue
 		}
 

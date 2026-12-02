@@ -3,7 +3,7 @@ import type { FriendAction } from "@/platform/messages"
 import { delay } from "@/util"
 import { friendDiff } from "@/features/activity/diff"
 import { requestStep } from "@/features/activity/requestStep"
-import { namesFor, userNames } from "@/features/activity/users"
+import { bannedAmong, namesFor, removedBecause, userNames } from "@/features/activity/users"
 import { queueUnfriendAlerts } from "@/features/activity/unfriendAlert"
 import {
 	announceChange,
@@ -52,6 +52,8 @@ const log = async (
 	}
 
 	const names = await userNames([...added, ...removed])
+	// A ban or deletion takes them off every list, which matters more than who was thought to end it.
+	const banned = removed.length && field !== "you" ? await bannedAmong(names, removed) : new Set<number>()
 	const at = Date.now()
 	const db = await openDb()
 	const tx = db.transaction("events", "readwrite")
@@ -61,13 +63,16 @@ const log = async (
 		["friendRemoved", removed],
 	] as const) {
 		for (const otherId of ids) {
+			const why =
+				(kind === "friendRemoved" && field !== "you" && removedBecause(names, banned, otherId)) ||
+				field
 			const event: ActivityEvent = {
 				userId,
 				at,
 				kind,
 				otherId,
 				...(exact ? { exact } : {}),
-				...(field ? { field } : {}),
+				...(why ? { field: why } : {}),
 				...namesFor(names, otherId),
 			}
 
