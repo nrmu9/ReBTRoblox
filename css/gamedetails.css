@@ -168,10 +168,12 @@ html body .btr-badges-container.btr-compact-stats .badge-row .badge-stats-contai
 	margin: 0;
 }
 
-/* Only the picture fades, so the list stays easy to read. */
-html body .btr-badges-container .badge-row.btr-notowned .badge-image {
+html body .btr-badges-container .badge-row {
+	transition: opacity 1s;
+}
+
+html body .btr-badges-container .badge-row.btr-notowned {
 	opacity: 0.5;
-	filter: grayscale(1);
 }
 
 html body .btr-universe-box {
