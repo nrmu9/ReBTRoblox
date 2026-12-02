@@ -221,13 +221,15 @@ export const renderBannedProfile = async (userId: number) => {
 
 	const listed = <T>(page: Promise<{ items: T[] }>) => orNull(page).then((found) => found?.items ?? [])
 
-	const gameList = listed(
+	const gamesAnswer = orNull(
 		api.games.ofUser({ userId, accessFilter: PUBLIC_ONLY, limit: 50, sortOrder: "Asc" }),
-	).then(parseGames)
+	).then((found) => (found ? parseGames(found.items) : null))
+	const gameList = gamesAnswer.then((list) => list ?? [])
 
-	void gameList.then((list) => {
-		const visits = list.reduce((sum, game) => sum + game.visits, 0)
-		req(page, ".btr-banned-visits").textContent = formatNumber(visits)
+	// A list that didn't load says nothing about their visits.
+	void gamesAnswer.then((list) => {
+		const visits = list?.reduce((sum, game) => sum + game.visits, 0)
+		req(page, ".btr-banned-visits").textContent = visits === undefined ? "--" : formatNumber(visits)
 	})
 
 	void fillCards(

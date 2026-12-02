@@ -143,7 +143,8 @@ const buildPage = (
 	}
 
 	req(page, ".price-info").append(priceInfo(info, owned))
-	req(page, ".price-container").after(statusBox(moderated))
+	// A blocked picture says only the picture was taken down.
+	req(page, ".price-container").after(statusBox(info.moderated === true))
 
 	const details = req(page, "#item-details")
 	const type = item.type === "Bundle" ? "Bundle" : assetTypeName(info.assetTypeId)
