@@ -10,7 +10,7 @@ export const NOTES: Release[] = [
 			{
 				section: "people",
 				title: "Instant Join",
-				text: "Join someone's server the moment they're in a game, often faster than a normal join. It's the Instant Join button with a lightning bolt on their profile.",
+				text: "Join someone's server the moment they're in a game, often faster than a normal join. Wait for any game, or pick one, like the one they're playing now. It's the Instant Join button with a lightning bolt on their profile.",
 				page: "profile",
 				spotlight: "instantJoin",
 			},

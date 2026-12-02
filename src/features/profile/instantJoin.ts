@@ -1,4 +1,4 @@
-import { thumbnails } from "@/api/cache"
+import { games as gameCache, presence as presenceCache, thumbnails } from "@/api/cache"
 import { defineFeature } from "@/runtime/define"
 import { watch } from "@/dom/watch"
 import { html } from "@/dom/html"
@@ -27,6 +27,9 @@ interface GameChoice {
 	name: string
 	icon: string | null
 }
+
+/** Where they are as the dialog opens: null out of a game, "hidden" when Roblox won't say which. */
+type Current = GameChoice | "hidden" | null
 
 /** In a server we can join. */
 type JoinablePresence = RobloxPresence & { placeId: number; gameId: string }
@@ -130,7 +133,41 @@ const searchGames = async (query: string, session: string): Promise<GameChoice[]
 	return shown
 }
 
-const askToStart = (): Promise<{ game: GameChoice | null } | false> =>
+// A background, as an img without a source draws a broken image for a game without an icon.
+const showIcon = (box: HTMLElement, game: GameChoice) => {
+	box.style.backgroundImage = game.icon ? `url(${JSON.stringify(game.icon)})` : ""
+}
+
+const currentGame = async (userId: number): Promise<Current> => {
+	const now = await presenceCache.get(userId, { fresh: true })
+
+	if (now?.userPresenceType !== 2) {
+		return null
+	}
+
+	const universeId = now.universeId ?? 0
+	const rootPlaceId = now.rootPlaceId ?? 0
+
+	if (!isId(universeId) && !isId(rootPlaceId)) {
+		return "hidden"
+	}
+
+	const [info, icons] = isId(universeId)
+		? await Promise.all([
+				gameCache.get(universeId),
+				thumbnails.getMany("GameIcon", [universeId], "50x50", { placeholders: true }),
+			])
+		: [null, null]
+
+	return {
+		universeId,
+		rootPlaceId: info?.rootPlaceId || rootPlaceId,
+		name: info?.name || now.lastLocation || "Their current game",
+		icon: icons?.get(universeId) ?? null,
+	}
+}
+
+const askToStart = (current: Promise<Current>): Promise<{ game: GameChoice | null } | false> =>
 	new Promise((resolve) => {
 		const session = crypto.randomUUID()
 		let chosen: GameChoice | null = null
@@ -149,7 +186,7 @@ const askToStart = (): Promise<{ game: GameChoice | null } | false> =>
 				class="btr-instant-join-picked radius-medium bg-shift-100 flex items-center gap-medium"
 				hidden
 			>
-				<img class="btr-instant-join-icon radius-small" alt="" />
+				<span class="btr-instant-join-icon radius-small bg-shift-200"></span>
 				<span
 					class="btr-instant-join-picked-name text-label-medium text-truncate-end text-no-wrap"
 				></span>
@@ -172,6 +209,9 @@ const askToStart = (): Promise<{ game: GameChoice | null } | false> =>
 				class="btr-instant-join-results flex flex-col list-none margin-none padding-none"
 				role="listbox"
 			></ul>
+			<p class="btr-instant-join-hidden text-body-small content-muted margin-none" hidden>
+				They're in a game but don't show you which one.
+			</p>
 		</div>`
 
 		const search = req<HTMLInputElement>(picker, ".btr-instant-join-search")
@@ -213,6 +253,15 @@ const askToStart = (): Promise<{ game: GameChoice | null } | false> =>
 			},
 		})
 
+		// Their game now, offered while nothing is picked or typed.
+		let playing: HTMLElement | null = null
+
+		const offerPlaying = () => {
+			if (playing && !chosen && !search.value.trim()) {
+				results.replaceChildren(playing)
+			}
+		}
+
 		const pick = (game: GameChoice | null) => {
 			chosen = game
 			picked.hidden = !game
@@ -220,32 +269,48 @@ const askToStart = (): Promise<{ game: GameChoice | null } | false> =>
 			results.replaceChildren()
 
 			if (game) {
-				req<HTMLImageElement>(picked, ".btr-instant-join-icon").src = game.icon ?? ""
+				showIcon(req(picked, ".btr-instant-join-icon"), game)
 				req(picked, ".btr-instant-join-picked-name").textContent = game.name
 			} else {
 				search.value = ""
 				search.focus()
+				offerPlaying()
 			}
 		}
 
-		const showResults = (games: GameChoice[]) => {
-			results.replaceChildren(
-				...games.map((game) => {
-					const item = html`<li role="option">
-						<button
-							type="button"
-							class="btr-instant-join-result radius-medium flex items-center gap-medium width-full"
-						>
-							<img class="btr-instant-join-icon radius-small" alt="" src="${game.icon ?? ""}" />
-							<span class="text-label-medium text-truncate-end text-no-wrap">${game.name}</span>
-						</button>
-					</li>`
+		const result = (game: GameChoice) => {
+			const item = html`<li role="option">
+				<button
+					type="button"
+					class="btr-instant-join-result radius-medium flex items-center gap-medium width-full"
+				>
+					<span class="btr-instant-join-icon radius-small bg-shift-200"></span>
+					<span class="text-label-medium text-truncate-end text-no-wrap">${game.name}</span>
+				</button>
+			</li>`
 
-					on(req(item, "button"), "click", () => pick(game))
-					return item
-				}),
-			)
+			showIcon(req(item, ".btr-instant-join-icon"), game)
+			on(req(item, "button"), "click", () => pick(game))
+			return item
 		}
+
+		const showResults = (games: GameChoice[]) => {
+			results.replaceChildren(...games.map(result))
+		}
+
+		void current.then((game) => {
+			if (game === "hidden") {
+				req(picker, ".btr-instant-join-hidden").hidden = false
+			} else if (game) {
+				playing = result(game)
+				req(playing, "button").append(
+					html`<span class="margin-left-auto shrink-0 text-body-small content-muted"
+						>Playing now</span
+					>`,
+				)
+				offerPlaying()
+			}
+		})
 
 		on(search, "input", () => {
 			clearTimeout(searchTimer)
@@ -254,6 +319,7 @@ const askToStart = (): Promise<{ game: GameChoice | null } | false> =>
 			if (!query) {
 				lastQuery = ""
 				results.replaceChildren()
+				offerPlaying()
 				return
 			}
 
@@ -319,13 +385,32 @@ export const initInstantJoin = (userId: number, signal: AbortSignal): void => {
 		{ once: true },
 	)
 
+	// Asked again after a while, as they may have moved on.
+	let looked: { at: number; game: Promise<Current> } | null = null
+
+	const lookUp = () => {
+		if (!looked || Date.now() - looked.at > 10e3) {
+			looked = { at: Date.now(), game: currentGame(userId).catch(() => null) }
+		}
+
+		return looked.game
+	}
+
 	const start = async () => {
 		if (waiting) {
 			stop()
 			return
 		}
 
-		const answer = await askToStart()
+		// Waited on briefly, so the dialog mostly opens with their game already in it.
+		const current = lookUp()
+		await Promise.race([current, delay(500)])
+
+		if (signal.aborted) {
+			return
+		}
+
+		const answer = await askToStart(current)
 
 		if (!answer || signal.aborted) {
 			return
@@ -378,6 +463,12 @@ export const initInstantJoin = (userId: number, signal: AbortSignal): void => {
 			const button = req<HTMLButtonElement>(wrap, "button")
 			button.prepend(stateLayer())
 			on(button, "click", () => void start())
+			// Looked up on the way to a click, so it's usually known by then.
+			on(button, "pointerenter", () => {
+				if (!waiting) {
+					void lookUp()
+				}
+			})
 			buttons.add(button)
 
 			container.after(wrap)

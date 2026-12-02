@@ -928,7 +928,7 @@ html body .server-id-text.btr-server-id-full {
 	cursor: pointer;
 }
 
-/* Drawn like Roblox's sprite icons in this row: a 2px outline in their grays, filled on hover. */
+/* Drawn like Roblox's sprite icons in this row: a 2px outline in their grays, filled on hover, sitting as low in its box. */
 .btr-bookmark-icon {
 	display: inline-block;
 	width: 28px;
@@ -936,14 +936,14 @@ html body .server-id-text.btr-server-id-full {
 	margin-bottom: 4px;
 	vertical-align: middle;
 	background-color: #bdbebe;
-	mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Cpath d='M8.5 4h11A1.5 1.5 0 0 1 21 5.5v17.7a.8.8 0 0 1-1.27.65L14 19.6l-5.73 4.25A.8.8 0 0 1 7 23.2V5.5A1.5 1.5 0 0 1 8.5 4z' fill='none' stroke='black' stroke-width='2' stroke-linejoin='round'/%3E%3C/svg%3E")
+	mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Cpath d='M8.5 5h11A1.5 1.5 0 0 1 21 6.5v17.7a.8.8 0 0 1-1.27.65L14 20.6l-5.73 4.25A.8.8 0 0 1 7 24.2V6.5A1.5 1.5 0 0 1 8.5 5z' fill='none' stroke='black' stroke-width='2' stroke-linejoin='round'/%3E%3C/svg%3E")
 		center / 100% 100% no-repeat;
 }
 
 .btr-bookmark-toggle:hover .btr-bookmark-icon,
 .btr-bookmark-icon.btr-bookmarked {
 	background-color: #fff;
-	mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Cpath d='M8.5 4h11A1.5 1.5 0 0 1 21 5.5v17.7a.8.8 0 0 1-1.27.65L14 19.6l-5.73 4.25A.8.8 0 0 1 7 23.2V5.5A1.5 1.5 0 0 1 8.5 4z' fill='black' stroke='black' stroke-width='2' stroke-linejoin='round'/%3E%3C/svg%3E");
+	mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Cpath d='M8.5 5h11A1.5 1.5 0 0 1 21 6.5v17.7a.8.8 0 0 1-1.27.65L14 20.6l-5.73 4.25A.8.8 0 0 1 7 24.2V6.5A1.5 1.5 0 0 1 8.5 5z' fill='black' stroke='black' stroke-width='2' stroke-linejoin='round'/%3E%3C/svg%3E");
 }
 
 .light-theme .btr-bookmark-icon {

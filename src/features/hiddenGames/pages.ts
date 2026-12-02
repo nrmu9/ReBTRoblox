@@ -1,8 +1,13 @@
 import { defineFeature } from "@/runtime/define"
 import { isId } from "@/platform/pageInput"
 import { watch } from "@/dom/watch"
-import { groupHiddenGames, userHiddenGames } from "@/features/hiddenGames/lists"
-import { groupSection, nativeProfileSection, profileSection } from "@/features/hiddenGames/section"
+import { groupHiddenGames, userHiddenGames, type HiddenGame } from "@/features/hiddenGames/lists"
+import {
+	groupSection,
+	nativeProfileSection,
+	preloadHiddenGames,
+	profileSection,
+} from "@/features/hiddenGames/section"
 
 // A community's About tab: under its Experiences, or where they would be.
 const GROUP_ABOUT = "[group-about] .rbx-tab-content"
@@ -117,82 +122,112 @@ const matchTileWidth = (signal: AbortSignal) => {
 	watch(NATIVE_TILE, (tile) => sizes.observe(tile), { signal })
 }
 
-const placeInNativeProfile = (content: Element, section: Element) => {
-	const anchor =
-		content.querySelector(":scope > .profile-experiences") ?? content.querySelector(NATIVE_ANCHORS)
-
-	if (anchor) {
-		if (anchor.nextElementSibling !== section) {
-			anchor.after(section)
-		}
-	} else if (!section.isConnected) {
-		content.prepend(section)
+/** Folds away a section that turned out to have nothing in it. */
+const collapse = (section: HTMLElement) => {
+	if (document.hidden || matchMedia("(prefers-reduced-motion: reduce)").matches) {
+		section.remove()
+		return
 	}
+
+	section.style.boxSizing = "border-box"
+	section.style.overflow = "hidden"
+
+	const folding = section.animate(
+		[
+			{ height: `${section.offsetHeight}px` },
+			{ height: "0px", paddingBottom: "0px", marginBottom: "0px", opacity: 0 },
+		],
+		{ duration: 200, easing: "ease-out" },
+	)
+
+	folding.onfinish = folding.oncancel = () => section.remove()
 }
 
 export const showProfileHiddenGames = (userId: number, signal: AbortSignal): void => {
 	const hidden = userHiddenGames(userId)
 	const SECTIONS = ".btr-profile-hidden-games, .btr-native-hidden-games"
 
+	// Undefined until the list is read.
+	let known: HiddenGame[] | undefined
+
 	signal.addEventListener("abort", () => document.querySelectorAll(SECTIONS).forEach((x) => x.remove()), {
 		once: true,
 	})
 
+	matchTileWidth(signal)
+
 	void hidden.then((list) => {
-		if (list?.length && !signal.aborted) {
-			matchTileWidth(signal)
-		}
+		known = list ?? []
+		preloadHiddenGames(known)
 	})
+
+	// Drawn as the page's own sections are, holding a row's place while the list loads.
+	const mount = (
+		put: (section: HTMLElement) => void,
+		build: (games: HiddenGame[] | null) => HTMLElement,
+	) => {
+		if (known) {
+			if (known.length) {
+				put(build(known))
+			}
+
+			return
+		}
+
+		const loading = build(null)
+		put(loading)
+
+		void hidden.then((list) => {
+			if (!loading.isConnected || signal.aborted) {
+				return
+			}
+
+			if (list?.length) {
+				loading.replaceWith(build(list))
+			} else {
+				collapse(loading)
+			}
+		})
+	}
 
 	watch(
 		BTR_PROFILE_GAMES,
 		(games) => {
-			void hidden.then((list) => {
-				if (
-					!list?.length ||
-					signal.aborted ||
-					!games.isConnected ||
-					games.parentElement?.querySelector(SECTIONS)
-				) {
-					return
-				}
-
-				games.after(profileSection(list))
-			})
+			if (!signal.aborted && !games.parentElement?.querySelector(SECTIONS)) {
+				mount((section) => games.after(section), profileSection)
+			}
 		},
 		{ signal },
 	)
 
-	watch(
-		NATIVE_PROFILE,
-		(content) => {
-			void hidden.then((list) => {
-				// ReBTRoblox's layout keeps Roblox's hidden on the page.
-				if (
-					!list?.length ||
-					signal.aborted ||
-					!content.isConnected ||
-					content.querySelector(SECTIONS) ||
-					document.body.classList.contains("btr-profile")
-				) {
-					return
-				}
+	// Not before Roblox draws its sections, or they would push it down.
+	const placeNative = (content: Element) => {
+		const anchor =
+			content.querySelector(":scope > .profile-experiences") ?? content.querySelector(NATIVE_ANCHORS)
+		const section = content.querySelector(":scope > .btr-native-hidden-games")
 
-				placeInNativeProfile(content, nativeProfileSection(list))
-			})
-		},
-		{ signal },
-	)
+		// ReBTRoblox's layout keeps Roblox's hidden on the page.
+		if (!anchor || signal.aborted || document.body.classList.contains("btr-profile")) {
+			return
+		}
+
+		if (section) {
+			if (anchor.nextElementSibling !== section) {
+				anchor.after(section)
+			}
+		} else {
+			mount((added) => anchor.after(added), nativeProfileSection)
+		}
+	}
+
+	watch(NATIVE_PROFILE, placeNative, { signal })
 
 	// Roblox draws the profile's sections one by one, and Games can come after ours.
 	watch(
 		`${NATIVE_PROFILE} > :is(.profile-experiences, .profile-currently-wearing)`,
 		(anchor) => {
-			const content = anchor.parentElement
-			const section = content?.querySelector(":scope > .btr-native-hidden-games")
-
-			if (content && section) {
-				placeInNativeProfile(content, section)
+			if (anchor.parentElement) {
+				placeNative(anchor.parentElement)
 			}
 		},
 		{ signal },

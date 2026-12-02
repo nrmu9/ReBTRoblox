@@ -24,13 +24,7 @@ const details = new Map<number, CardDetails>()
 const isCount = (value: unknown): value is number => Number.isSafeInteger(value) && (value as number) >= 0
 
 /** Roblox answers some hidden games with a blank entry, so those keep their list's name. */
-const loadDetails = async (games: HiddenGame[]) => {
-	const missing = games.filter((game) => !details.has(game.universeId))
-
-	if (!missing.length) {
-		return
-	}
-
+const fetchDetails = async (missing: HiddenGame[]) => {
 	const ids = missing.map((game) => game.universeId)
 
 	const [infos, votes, icons] = await Promise.all([
@@ -54,6 +48,31 @@ const loadDetails = async (games: HiddenGame[]) => {
 			icon: icon?.startsWith("https://") ? icon : null,
 		})
 	}
+}
+
+// Each asked for once: the first page is fetched ahead, then asked for again when drawn.
+const asked = new Map<number, Promise<void>>()
+
+const loadDetails = (games: HiddenGame[]) => {
+	const missing = games.filter((game) => !details.has(game.universeId) && !asked.has(game.universeId))
+
+	if (missing.length) {
+		const loading = fetchDetails(missing).finally(() => {
+			missing.forEach((game) => asked.delete(game.universeId))
+		})
+
+		missing.forEach((game) => asked.set(game.universeId, loading))
+	}
+
+	return Promise.all(games.map((game) => asked.get(game.universeId)))
+}
+
+/** Whole rows of the four that fit on a community page and the six on Roblox's profile. */
+const PAGE_SIZE = 12
+
+/** Fetches the first page's details ahead of the section being drawn. */
+export const preloadHiddenGames = (games: HiddenGame[]): void => {
+	loadDetails(games.slice(0, PAGE_SIZE)).catch(() => {})
 }
 
 const gameUrl = (game: CardDetails) => `https://www.roblox.com/games/${game.rootPlaceId}`
@@ -85,6 +104,27 @@ const withIcon = (card: HTMLElement, game: CardDetails) => {
 		req<HTMLImageElement>(card, "img").src = game.icon
 	}
 
+	return card
+}
+
+const unloaded = (game: HiddenGame): CardDetails => ({
+	...game,
+	playing: 0,
+	upVotes: 0,
+	downVotes: 0,
+	icon: null,
+})
+
+/** Held for a row while the list loads; the space keeps a name's line. */
+const BLANK = unloaded({ universeId: 0, rootPlaceId: 0, name: " " })
+
+/** As Roblox's own tiles load: the thumbnail shimmers, and the stats keep their space. */
+const loadingCard = (card: HTMLElement) => {
+	card.querySelector("img")?.remove()
+	;(
+		card.querySelector(".thumbnail-2d-container") ?? card.querySelector(".game-card-thumb-container")
+	)?.classList.add("shimmer")
+	req(card, ".game-card-info").style.visibility = "hidden"
 	return card
 }
 
@@ -138,20 +178,26 @@ const pageThrough = (
 		const onPage = games.slice((page - 1) * pageSize, page * pageSize)
 		const request = ++shown
 
-		list.replaceChildren(html`<span class="spinner spinner-default"></span>`)
-		await loadDetails(onPage)
+		const draw = () =>
+			list.replaceChildren(
+				...onPage.map((game) => {
+					const card = details.get(game.universeId)
+					return card ? makeCard(card) : loadingCard(makeCard(unloaded(game)))
+				}),
+			)
 
-		// Another page was picked while this one loaded.
-		if (request !== shown) {
+		draw()
+
+		if (onPage.every((game) => details.has(game.universeId))) {
 			return
 		}
 
-		list.replaceChildren(
-			...onPage.flatMap((game) => {
-				const card = details.get(game.universeId)
-				return card ? [makeCard(card)] : []
-			}),
-		)
+		await loadDetails(onPage)
+
+		// Another page was picked while this one loaded.
+		if (request === shown) {
+			draw()
+		}
 	}
 
 	const pager = createPager(false, true)
@@ -166,8 +212,20 @@ const pageThrough = (
 	pager.onsetpage(1)
 }
 
-/** Whole rows of the four that fit on a community page and the six on Roblox's profile. */
-const PAGE_SIZE = 12
+/** Cards in place of a list still loading, no pager; the section's class marks it. */
+const loadingRow = (list: HTMLElement, count: number, makeCard: (game: CardDetails) => HTMLElement) => {
+	list.closest(".btr-native-hidden-games, .btr-profile-hidden-games")?.classList.add(
+		"btr-hidden-games-loading",
+	)
+
+	list.replaceChildren(
+		...Array.from({ length: count }, () => {
+			const card = loadingCard(makeCard(BLANK))
+			card.querySelector("a")?.removeAttribute("href")
+			return card
+		}),
+	)
+}
 
 export const groupSection = (games: HiddenGame[]): HTMLElement => {
 	const section = html`<div class="section btr-hidden-games">
@@ -199,7 +257,8 @@ const nativeProfileCard = (game: CardDetails) => {
 	return withIcon(card, game)
 }
 
-export const nativeProfileSection = (games: HiddenGame[]): HTMLElement => {
+/** Null while the list loads: one row of loading tiles, clipped to a row in css/profile.css. */
+export const nativeProfileSection = (games: HiddenGame[] | null): HTMLElement => {
 	const section = html`<div class="btr-native-hidden-games">
 		<div class="btr-native-hidden-games-header flex items-center">
 			<h2 class="content-emphasis text-heading-small padding-none inline-block">Hidden Experiences</h2>
@@ -207,14 +266,22 @@ export const nativeProfileSection = (games: HiddenGame[]): HTMLElement => {
 		<div class="btr-native-hidden-games-list"></div>
 	</div>`
 
-	pageThrough(games, req(section, ".btr-native-hidden-games-list"), PAGE_SIZE, nativeProfileCard)
+	const list = req(section, ".btr-native-hidden-games-list")
+
+	if (games) {
+		pageThrough(games, list, PAGE_SIZE, nativeProfileCard)
+	} else {
+		loadingRow(list, 6, nativeProfileCard)
+	}
+
 	return section
 }
 
 /** The same page size as Favorites next to it. */
 const PROFILE_PAGE_SIZE = 6
 
-export const profileSection = (games: HiddenGame[]): HTMLElement => {
+/** Null while the list loads: one row of three loading cards. */
+export const profileSection = (games: HiddenGame[] | null): HTMLElement => {
 	const section = html`<div class="btr-profile-hidden-games">
 		<div class="container-header">
 			<h2>Hidden Experiences</h2>
@@ -224,6 +291,13 @@ export const profileSection = (games: HiddenGame[]): HTMLElement => {
 		</div>
 	</div>`
 
-	pageThrough(games, req(section, "ul"), PROFILE_PAGE_SIZE, profileCard)
+	const list = req(section, "ul")
+
+	if (games) {
+		pageThrough(games, list, PROFILE_PAGE_SIZE, profileCard)
+	} else {
+		loadingRow(list, 3, profileCard)
+	}
+
 	return section
 }

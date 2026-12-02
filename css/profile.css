@@ -1079,7 +1079,8 @@ body[data-btr-blocked="them"] .user-profile-header .button-container::before {
 	flex: none;
 	width: 32px;
 	height: 32px;
-	object-fit: cover;
+	background-position: center;
+	background-size: cover;
 }
 
 .btr-instant-join-picked {
@@ -1163,11 +1164,11 @@ body[data-btr-blocked="them"] .user-profile-header .button-container::before {
 
 /* Hidden Experiences can be added after the empty note is drawn. */
 .btr-no-public-games,
-.btr-profile-games:has(+ .btr-profile-hidden-games) .btr-no-games {
+.btr-profile-games:has(+ .btr-profile-hidden-games:not(.btr-hidden-games-loading)) .btr-no-games {
 	display: none;
 }
 
-.btr-profile-games:has(+ .btr-profile-hidden-games) .btr-no-public-games {
+.btr-profile-games:has(+ .btr-profile-hidden-games:not(.btr-hidden-games-loading)) .btr-no-public-games {
 	display: inline;
 }
 
@@ -1209,6 +1210,18 @@ html .btr-profile .btr-profile-hidden-games {
 	/* pages.ts copies the width Roblox gives its own tiles here. */
 	grid-template-columns: repeat(auto-fill, var(--btr-tile-width, minmax(150px, 1fr)));
 	gap: 12px;
+
+	/* While loading it holds one row, however many fit, with names two lines tall as most rows have one. */
+	.btr-hidden-games-loading > & {
+		grid-auto-rows: 0;
+		grid-template-rows: auto;
+		row-gap: 0;
+		overflow: hidden;
+
+		.game-card-name {
+			min-height: 2lh;
+		}
+	}
 }
 
 /* Private notes */
