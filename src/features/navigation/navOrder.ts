@@ -212,18 +212,23 @@ export const initNavOrder = () => {
 	}
 
 	for (const { name, selector } of NAV_LISTS) {
-		watch<Element>(selector, (container) => {
-			containers.push([name, container])
-			apply(name, container)
+		watch<Element>(
+			selector,
+			(container) => {
+				containers.push([name, container])
+				apply(name, container)
 
-			// React adds, swaps and relinks items after they go in; our own writes are to style.
-			new MutationObserver(() => apply(name, container)).observe(container, {
-				childList: true,
-				subtree: true,
-				attributes: true,
-				attributeFilter: ["href", "class"],
-			})
-		})
+				// React adds, swaps and relinks items after they go in; our own writes are to style.
+				new MutationObserver(() => apply(name, container)).observe(container, {
+					childList: true,
+					subtree: true,
+					attributes: true,
+					attributeFilter: ["href", "class"],
+				})
+			},
+			// The top bar's keys need our markers, which come later.
+			{ early: name === "sidebar" },
+		)
 	}
 
 	SETTINGS.onChange("navigation.order", applyAll)

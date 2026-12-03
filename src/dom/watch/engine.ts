@@ -12,12 +12,15 @@ export interface EngineOptions {
 	root?: WatchRoot
 	/** False skips the elements already there. */
 	existing?: boolean
+	/** True doesn't wait for React to take over the page: only for changes to classes and styles. */
+	early?: boolean
 }
 
 interface Registration {
 	selector: string
 	handler: (element: Element) => void
 	once: boolean
+	early: boolean
 	root: WatchRoot
 	seen: WeakSet<Element>
 	animation: string
@@ -75,7 +78,7 @@ const deliver = (registration: Registration, element: Element): void => {
 	}
 
 	// Not marked as seen, so the sweep after hydration finds it again.
-	if (mustWait(element)) {
+	if (!registration.early && mustWait(element)) {
 		holdUntilHydrated()
 		return
 	}
@@ -310,6 +313,7 @@ export const register = (
 		selector: scoped,
 		handler,
 		once: options.once ?? false,
+		early: options.early ?? false,
 		root,
 		seen: new WeakSet(),
 		animation: `${ANIMATION_PREFIX}${nextId++}`,

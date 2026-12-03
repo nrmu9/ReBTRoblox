@@ -14,6 +14,8 @@ export interface WatchOptions {
 	root?: WatchRoot
 	/** False skips the elements already there. */
 	existing?: boolean
+	/** True doesn't wait for React to take over the page: only for changes to classes and styles. */
+	early?: boolean
 }
 
 export type Stop = () => void
