@@ -3,6 +3,7 @@ import { assert, bufferToString, delay, must } from "@/util"
 import { dropFile, forgetAsset, lookUpAsset, readFile, storeFile } from "@/engine/AssetLookup"
 import { locateAsset } from "@/api/background"
 import { isRecord, num, str } from "@/api/check"
+import { isApiError } from "@/api/request"
 import { fetchFile } from "@/api/files"
 import type { RBXInstance } from "@/engine/Parser/ModelParser"
 
@@ -238,6 +239,12 @@ export const AssetCache = (() => {
 						query: urlParams.toString(),
 						format: params?.format,
 						browserAssetRequest: params?.browserAssetRequest,
+					}).catch((err: unknown) => {
+						throw isApiError(err) && GONE_CODES.has(err.status)
+							? new AssetUnavailableError(
+									`Unable to download asset "${JSON.stringify(assetRequest)}"`,
+								)
+							: err
 					})
 
 			const resolving = lookup.then((json: unknown) => {
