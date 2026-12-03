@@ -16,7 +16,7 @@ import {
 	parseGames,
 	parseGroups,
 } from "@/features/hiddenPages/parse"
-import { dateFormat } from "@/util/date"
+import { showJoinDate } from "@/features/profile/joinDate"
 import { req } from "@/dom/query"
 
 // What Roblox still answers about a banned account, in the ReBTRoblox profile layout (css/profile.css).
@@ -161,9 +161,13 @@ const buildPage = (user: BannedUser, headshot: string | undefined, avatar: strin
 		req(page, ".btr-profile-description").remove()
 	}
 
-	req(page, ".btr-banned-joined").textContent = user.created
-		? dateFormat(new Date(user.created), "M/D/YYYY")
-		: "?"
+	const joined = req<HTMLElement>(page, ".btr-banned-joined")
+
+	if (user.created) {
+		showJoinDate(joined, new Date(user.created))
+	} else {
+		joined.textContent = "?"
+	}
 
 	return page
 }

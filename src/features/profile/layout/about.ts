@@ -7,7 +7,7 @@ import { field } from "@/api/check"
 import { sumVisits } from "@/features/social/parse"
 import type { Layout } from "@/features/profile/layout/types"
 import { api, orNull } from "@/api"
-import { dateFormat } from "@/util/date"
+import { showJoinDate } from "@/features/profile/joinDate"
 import { req, find } from "@/dom/query"
 import { on } from "@/dom/events"
 
@@ -141,7 +141,7 @@ export const fillAbout = (layout: Layout, games: Promise<readonly unknown[] | nu
 
 		const joinDate = field(about, "joinDateTime")
 		if (typeof joinDate === "string" && joinDate) {
-			req(root, ".btr-stats-joindate").textContent = dateFormat(new Date(joinDate), "M/D/YYYY")
+			showJoinDate(req<HTMLElement>(root, ".btr-stats-joindate"), new Date(joinDate))
 		}
 
 		void games.then((list) => {

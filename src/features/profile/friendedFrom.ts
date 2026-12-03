@@ -6,13 +6,16 @@ import type { ProfileFact } from "@/features/profile/profileFacts"
 import { ownFriends } from "@/api/cache"
 import { getFriendInsights } from "@/features/profile/social"
 import { friendOrigin, type FriendInsight } from "@/features/profile/socialFacts"
+import { clockFormat } from "@/util/clock"
 import { dateFormat } from "@/util/date"
 
 /** Cards that turn up together are asked about together, one request a page. */
 const GATHER_FOR = 50
 
 const sinceTitle = (insight: FriendInsight) =>
-	insight.since ? `Friends since ${dateFormat(new Date(insight.since), "MMM D, YYYY")}` : ""
+	insight.since
+		? `Friends since ${dateFormat(new Date(insight.since), `MMM D, YYYY, ${clockFormat()}`)}`
+		: ""
 
 export const friendedFromFact = async (me: number, userId: number): Promise<ProfileFact | null> => {
 	if (!(await ownFriends.ids(me))?.includes(userId)) {
