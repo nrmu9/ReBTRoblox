@@ -106,9 +106,9 @@ test("every visible setting shows in the panel exactly once", () => {
 	assert.deepEqual(wrong, [])
 })
 
-test("only the known settings fall under Unlisted Settings", () => {
+test("no settings fall under Unlisted Settings", () => {
 	// New settings need a row or a custom row that owns them, or hidden, rather than ending up here.
-	assert.deepEqual(unlistedSettings(plan), ["profile.checkSpeed"])
+	assert.deepEqual(unlistedSettings(plan), [])
 })
 
 test("every row and custom row names declared settings", () => {

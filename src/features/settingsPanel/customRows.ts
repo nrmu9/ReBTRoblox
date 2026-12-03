@@ -25,10 +25,9 @@ export const CUSTOM_ROWS = {
 
 	friendLog: { panel: { page: "activity", order: 50 } },
 	activityPanel: { panel: { page: "activity", order: 60 } },
-	// Not owning profile.checkSpeed keeps it under Unlisted Settings too, as before.
 	checkSpeed: {
 		panel: { page: "activity", section: "checking", order: 10 },
-		owns: ["profile.checkSpeeds"],
+		owns: ["profile.checkSpeed", "profile.checkSpeeds"],
 	},
 	watched: { panel: { page: "activity", section: "watched", order: 10 }, owns: ["profile.watchedUsers"] },
 	tracked: {

@@ -38,7 +38,7 @@ export const activitySettings = defineSettings("profile", {
 	// JSON lists of the universe and community ids being tracked
 	trackedGames: hidden({ default: "", private: true }),
 	trackedGroups: hidden({ default: "", private: true }),
-	// Set by the Checking speed row; it has no row of its own, so it is also under Unlisted Settings.
+	// Set by the Checking speed row.
 	checkSpeed: setting({
 		default: "normal",
 		validValues: ["slowest", "slow", "normal", "fast", "faster", "fastest"],
