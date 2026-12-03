@@ -227,10 +227,12 @@ export const setPendingState = async (userId: number, state: PendingState): Prom
 // Cached, as the transactions page asks for it several ways at once.
 let cached: { userId: number; records: Promise<SpendRecord[]> } | null = null
 
-/** Returns how many were already stored, so catching up knows where it left off. */
-export const putRecords = async (records: readonly SpendRecord[]): Promise<number> => {
+/** How many were already stored, so catching up knows where it left off, and whether any is new or different. */
+export const putRecords = async (
+	records: readonly SpendRecord[],
+): Promise<{ known: number; changed: boolean }> => {
 	if (!records.length) {
-		return 0
+		return { known: 0, changed: false }
 	}
 
 	const db = await openDb()
@@ -242,15 +244,63 @@ export const putRecords = async (records: readonly SpendRecord[]): Promise<numbe
 			return stored && stored.kind !== record.kind ? { ...record, id: otherKindId(record) } : record
 		}),
 	)
-	const known = await Promise.all(keyed.map((record) => done(store.getKey([record.userId, record.id]))))
+	const before = await Promise.all(
+		keyed.map((record) => done<SpendRecord | undefined>(store.get([record.userId, record.id]))),
+	)
+	const changed = keyed.filter((record, index) => !sameRecord(record, before[index]))
 
-	for (const record of keyed) {
+	for (const record of changed) {
 		store.put(record)
 	}
 
 	await committed(tx)
-	cached = null
-	return known.filter((key) => key !== undefined).length
+
+	if (changed.length) {
+		keepCached(changed)
+	}
+
+	return { known: before.filter((record) => record !== undefined).length, changed: changed.length > 0 }
+}
+
+const sameRecord = (record: SpendRecord, stored: SpendRecord | undefined): boolean => {
+	const keys = Object.keys(record) as (keyof SpendRecord)[]
+	return (
+		!!stored &&
+		keys.length === Object.keys(stored).length &&
+		keys.every((key) => record[key] === stored[key])
+	)
+}
+
+/** The cached history with these in it, as reading it all again after each page is slow. */
+const keepCached = (changed: readonly SpendRecord[]): void => {
+	const before = cached
+
+	if (!before) {
+		return
+	}
+
+	const records = before.records.then((list) => {
+		const byId = new Map(list.map((record) => [record.id, record]))
+
+		for (const record of changed) {
+			if (record.userId === before.userId) {
+				byId.set(record.id, record)
+			}
+		}
+
+		return [...byId.values()].toSorted((a, b) => a.at - b.at)
+	})
+
+	cached = { userId: before.userId, records }
+	dropCachedIfFailed(records)
+}
+
+const dropCachedIfFailed = (records: Promise<SpendRecord[]>): void => {
+	records.catch(() => {
+		if (cached?.records === records) {
+			cached = null
+		}
+	})
 }
 
 /** Buying your own item makes a purchase and a sale with one token; the second one read keeps both. */
@@ -283,11 +333,7 @@ export const getRecords = (userId: number): Promise<SpendRecord[]> => {
 		)
 
 		cached = { userId, records }
-		records.catch(() => {
-			if (cached?.records === records) {
-				cached = null
-			}
-		})
+		dropCachedIfFailed(records)
 	}
 
 	return cached.records

@@ -7,6 +7,8 @@ import type { PresenceSegment } from "@/features/activity/presence"
 import type { InventoryIndex } from "@/features/itemFacts/parse"
 import type { NoteBook } from "@/features/profile/noteBook"
 import type { ScanStatus } from "@/features/spending/data"
+import type { LiveTotals } from "@/features/spending/insightsSource"
+import type { PaceState } from "@/features/spending/pace"
 import type { HistoryBackup } from "@/features/spending/backup"
 
 export interface ActivityLevel {
@@ -40,6 +42,10 @@ export interface StorageValues {
 	profileNotes: NoteBook
 	unfriendAlerts: UnfriendAlerts
 	spendingScan: ScanStatus
+	spendingPace: PaceState
+	spendingLive: LiveTotals
+	/** Which kinds of transactions the history has, as Roblox's flags. */
+	spendingTypes: { userId: number; at: number; flags: Record<string, unknown> }
 	activityChanged: { users: number[] | null; at: number }
 	activityLevel: ActivityLevel
 	activityLevelDismissed: number

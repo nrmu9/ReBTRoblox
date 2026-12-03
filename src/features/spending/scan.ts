@@ -44,6 +44,7 @@ import {
 import { SETTINGS } from "@/platform/settings"
 import { isRecord, type Page } from "@/api/check"
 import { insightsFor } from "@/features/spending/insightsSource"
+import { createPace } from "@/features/spending/pace"
 import {
 	MOVE_SOURCES,
 	isMoveKind,
@@ -68,18 +69,17 @@ const EARNING_SETTINGS = [
 ] as const
 
 const PAGE_SIZE = 100
-// Paging fast would hit Roblox's rate limits for the whole extension.
-const PAGE_GAP = 5e3
 // Opening the transactions page or a game page checks Purchase sooner.
 const CHECK_EVERY: Record<SpendKind, number> = {
-	Purchase: 10 * 60e3,
+	Purchase: 30 * 60e3,
 	CurrencyPurchase: 60 * 60e3,
 	PremiumStipend: 60 * 60e3,
 	TradeRobux: 24 * 60 * 60e3,
 }
-const REFRESH_AFTER = 60e3
-// A kind behind Roblox's totals is read again, but not over and over for one that stays behind.
-const STALE_REFRESH = 10 * 60e3
+const REFRESH_AFTER = 2 * 60e3
+// A kind behind Roblox's totals is read again, but not over and over for one that stays just as far behind.
+const STALE_REFRESH = 30 * 60e3
+const STILL_STALE_REFRESH = 6 * 60 * 60e3
 // How long a scan that Roblox refused or kept failing waits before trying again.
 const RETRY_AFTER = 5 * 60e3
 // Roblox's history sometimes 500s deep into it: back off, then end the run, then the scan.
@@ -89,8 +89,9 @@ const ERRORS_PER_RUN = 5
 const FAILED_RUNS = 3
 // Roblox's error code for paging further back than it allows.
 const PAST_PAGING_LIMIT = 29
-// Which kinds of earnings a history has changes rarely.
-const TYPES_EVERY = 60 * 60e3
+// Which kinds of transactions a history has changes rarely.
+const TYPES_EVERY = 6 * 60 * 60e3
+const TYPES_RETRY = 10 * 60e3
 
 const isSpendingEnabled = (): boolean =>
 	SPENDING_SETTINGS.some((path) => SETTINGS.get(path)) ||
@@ -119,9 +120,20 @@ const KIND_VERSIONS: Partial<Record<ScanKind, number>> = {
 	IndividualToGroup: 2,
 }
 
+const pace = createPace({
+	load: async () => (await storage.get("spendingPace")).spendingPace ?? null,
+	save: (state) => void storage.set("spendingPace", state),
+	stayAwake: () => storage.get("spendingPace"),
+	wait: delay,
+	now: Date.now,
+})
+
 // Not tried again here: a failed page is noted and the scan goes on later.
 const historyPage = (userId: number, kind: ScanKind, cursor: string) =>
-	api.transactions.list({ userId, transactionType: typeOf(kind), limit: PAGE_SIZE, cursor }, { retries: 0 })
+	api.transactions.list(
+		{ userId, transactionType: typeOf(kind), limit: PAGE_SIZE, cursor },
+		{ retries: 0, paced: true },
+	)
 
 const parseOf = (raw: unknown, kind: ScanKind, userId: number): SpendRecord | null =>
 	isMoveKind(kind)
@@ -134,6 +146,8 @@ type PageResult =
 	| { type: "page"; data: unknown[]; next: string | null }
 	| { type: "end" }
 	| { type: "serverError" }
+	/** Roblox's limit, to be waited out this long at least. */
+	| { type: "limited"; ms: number }
 	| { type: "failed" }
 
 const pastPagingLimit = (data: unknown): boolean => {
@@ -158,6 +172,11 @@ export const fetchPage = async (answer: Promise<Page<Record<string, unknown>>>):
 			return { type: "serverError" }
 		}
 
+		if (err.kind === "status" && err.status === 429) {
+			const reset = Number(err.headers?.get("x-ratelimit-reset"))
+			return { type: "limited", ms: Math.max(err.retryAfter ?? 0, reset || 0) * 1000 }
+		}
+
 		return err.kind === "status" && err.status === 400 && pastPagingLimit(err.data)
 			? { type: "end" }
 			: { type: "failed" }
@@ -165,20 +184,40 @@ export const fetchPage = async (answer: Promise<Page<Record<string, unknown>>>):
 }
 
 let historyTypes: { userId: number; at: number; flags: Record<string, unknown> } | null = null
+let typesAsked: { userId: number; at: number; answer: Promise<void> } | null = null
+
+// Kept, as Chrome starts the background anew every minute or so.
+const typesKept = storage.get("spendingTypes").then((data) => {
+	historyTypes ??= data.spendingTypes ?? null
+	lastUserId ??= historyTypes?.userId ?? null
+})
+
+const askTypes = (userId: number): Promise<void> => {
+	if (typesAsked?.userId !== userId || Date.now() - typesAsked.at >= TYPES_RETRY) {
+		const answer = orNull(api.transactions.types({ userId }, { paced: true })).then((flags) => {
+			if (flags) {
+				historyTypes = { userId, at: Date.now(), flags }
+				void storage.set("spendingTypes", historyTypes)
+			}
+		})
+		typesAsked = { userId, at: Date.now(), answer }
+	}
+
+	return typesAsked.answer
+}
 
 /** Roblox's flags for which kinds of transactions the history has at all; null if unknown. */
 const typesOf = async (userId: number): Promise<Record<string, unknown> | null> => {
-	if (historyTypes?.userId === userId && Date.now() - historyTypes.at < TYPES_EVERY) {
-		return historyTypes.flags
+	await typesKept
+
+	if (historyTypes?.userId !== userId) {
+		await askTypes(userId)
+	} else if (Date.now() - historyTypes.at >= TYPES_EVERY) {
+		// The old answer does until the new one is here.
+		void askTypes(userId)
 	}
 
-	const flags = await orNull(api.transactions.types({ userId }))
-
-	if (flags) {
-		historyTypes = { userId, at: Date.now(), flags }
-	}
-
-	return flags ?? (historyTypes?.userId === userId ? historyTypes.flags : null)
+	return historyTypes?.userId === userId ? historyTypes.flags : null
 }
 
 /** The kinds of earnings the history has at all, so the rest cost no requests; null if unknown. */
@@ -228,10 +267,21 @@ export const getScanStatus = async (userId: number): Promise<ScanStatus> => {
 	return statusOf(userId)
 }
 
-// Also keeps Chrome's background alive: it stops after 30 seconds with no extension calls.
-export const announce = async (userId: number) => storage.set(SCAN_STATUS_KEY, await statusOf(userId))
+let announced = ""
 
-const scanKind = async (userId: number, kind: ScanKind): Promise<void> => {
+/** Tells open pages, if anything they show changed. */
+export const announce = async (userId: number, changed = false) => {
+	const status = await statusOf(userId)
+	const json = JSON.stringify({ ...status, at: 0, scanning: false })
+
+	if (changed || json !== announced) {
+		announced = json
+		await storage.set(SCAN_STATUS_KEY, status)
+	}
+}
+
+/** False once Roblox's limit is met, which ends the whole run. */
+const scanKind = async (userId: number, kind: ScanKind): Promise<boolean> => {
 	const state = await getScanState(userId, kind)
 	const version = KIND_VERSIONS[kind]
 
@@ -262,17 +312,26 @@ const scanKind = async (userId: number, kind: ScanKind): Promise<void> => {
 			: {}
 
 	while (isKindEnabled(kind)) {
+		await pace.turn()
 		const page = await fetchPage(historyPage(userId, kind, cursor))
+
+		if (page.type === "limited") {
+			await pace.limited(page.ms)
+			await save({ cursor: cursor || null, catchingUp })
+			return false
+		}
+
+		await pace.answered()
 
 		if (page.type === "failed") {
 			// Signed out, or Roblox refused: tried again a little later.
 			await save({ cursor: cursor || null, catchingUp, checkedAt: Date.now() })
-			return
+			return true
 		}
 
 		if (page.type === "end") {
 			await finish({ complete: true, reachedLimit: true, ...readThrough() })
-			return
+			return true
 		}
 
 		if (page.type === "serverError") {
@@ -291,16 +350,16 @@ const scanKind = async (userId: number, kind: ScanKind): Promise<void> => {
 				await save({ cursor: cursor || null, catchingUp, checkedAt: Date.now(), failedRuns })
 			}
 
-			return
+			return true
 		}
 
 		errors = 0
 		const records = page.data
 			.map((raw) => parseOf(raw, kind, userId))
 			.filter((record): record is SpendRecord => !!record)
-		const known = await putRecords(records)
+		const { known, changed } = await putRecords(records)
 
-		if (known < records.length) {
+		if (changed) {
 			unsaved.add(userId)
 		}
 
@@ -319,16 +378,14 @@ const scanKind = async (userId: number, kind: ScanKind): Promise<void> => {
 			await finish({ ...readThrough(), ...(page.next ? {} : { complete: true }) })
 		}
 
-		if (kind === "Purchase" || kind === "Sale") {
-			await announce(userId)
-		}
+		await announce(userId, changed)
 
 		if (!more) {
-			return
+			return true
 		}
-
-		await delay(PAGE_GAP)
 	}
+
+	return true
 }
 
 const SIGNED_OUT_WAIT = 10 * 60e3
@@ -385,11 +442,14 @@ const dueKinds = async (userId: number): Promise<ScanKind[]> => {
 		}
 	}
 
-	return due
+	// What a page is waiting for first.
+	return due.toSorted((a, b) => Number(wanted.has(b)) - Number(wanted.has(a)))
 }
 
 const scanAll = async () => {
-	if (lastUserId !== null && !(await dueKinds(lastUserId)).length) {
+	await typesKept
+
+	if ((await pace.resting()) || (lastUserId !== null && !(await dueKinds(lastUserId)).length)) {
 		return
 	}
 
@@ -417,7 +477,10 @@ const scanAll = async () => {
 				continue
 			}
 
-			await scanKind(userId, kind)
+			if (!(await scanKind(userId, kind))) {
+				wanted.add(kind)
+				break
+			}
 		}
 	} finally {
 		scanningUser = null
@@ -436,8 +499,9 @@ const runScan = (): void => {
 	}
 }
 
-/** Checks a kind now, if it wasn't checked within the last minute. */
+/** Checks a kind soon, if it wasn't checked lately. */
 export const refreshKind = async (userId: number, kind: ScanKind, after = REFRESH_AFTER) => {
+	pace.pageAsked()
 	const state = await getScanState(userId, kind)
 
 	// A page signed in as someone else: the scan asks who it is again.
@@ -449,6 +513,25 @@ export const refreshKind = async (userId: number, kind: ScanKind, after = REFRES
 	if (Date.now() - state.checkedAt >= after) {
 		wanted.add(kind)
 		runScan()
+		return true
+	}
+
+	return false
+}
+
+const readWhileBehind = new Map<string, { by: string; at: number }>()
+
+const refreshStale = async (userId: number, behind: Readonly<Record<string, string>>) => {
+	for (const [kind, by] of Object.entries(behind)) {
+		const last = readWhileBehind.get(kind)
+
+		if (last?.by === by && Date.now() - last.at < STILL_STALE_REFRESH) {
+			continue
+		}
+
+		if (await refreshKind(userId, kind as ScanKind, STALE_REFRESH)) {
+			readWhileBehind.set(kind, { by, at: Date.now() })
+		}
 	}
 }
 
@@ -517,7 +600,10 @@ if (IS_BACKGROUND_PAGE) {
 
 	contentScript.listenAll({
 		spendingRefresh(userId, respond) {
-			answer(refreshKind(userId, "Purchase"), respond)
+			answer(
+				refreshKind(userId, "Purchase").then(() => {}),
+				respond,
+			)
 		},
 		spendingSummary(userId, respond) {
 			answer(summaryOf(userId), respond)
@@ -545,7 +631,7 @@ if (IS_BACKGROUND_PAGE) {
 				respond,
 			)
 		},
-		spendingInsights({ userId, range }, respond) {
+		spendingInsights({ userId, range, wait }, respond) {
 			answer(
 				getScanStatus(userId).then(async (status) => {
 					const spending = isSpendingEnabled()
@@ -555,12 +641,16 @@ if (IS_BACKGROUND_PAGE) {
 						...(earnings ? ((await earnKindsOf(userId)) ?? []) : []),
 						...(isBalanceEnabled() ? await moveKindsOf(userId) : []),
 					]
-					const insights = await insightsFor(userId, range, { spending, earnings, kinds, status })
+					pace.pageAsked()
+					const insights = await insightsFor(userId, range, {
+						spending,
+						earnings,
+						kinds,
+						status,
+						wait: wait === true,
+					})
 
-					for (const kind of insights.stale) {
-						void refreshKind(userId, kind as ScanKind, STALE_REFRESH)
-					}
-
+					void refreshStale(userId, insights.stale)
 					return insights
 				}),
 				respond,

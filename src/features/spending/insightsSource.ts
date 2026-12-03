@@ -1,9 +1,13 @@
 import { api, orNull } from "@/api"
+import { storage } from "@/platform/extensionStorage"
+import { delay } from "@/util"
+import { isSale } from "@/features/spending/earnData"
 import { netRefunds, type ScanStatus, type SpendRecord } from "@/features/spending/data"
 import {
 	balanceHistory,
 	balanceInRange,
 	insightsOf,
+	netOf,
 	type BalancePoint,
 	type Insights,
 	type InsightsRange,
@@ -34,8 +38,10 @@ export interface InsightsAnswer extends Insights {
 	/** Null when the balance couldn't be read. */
 	balance: { line: BalancePoint[]; robux: number; opening: number } | null
 	notes: InsightsNotes
-	/** Kinds behind Roblox's totals, for the scan to read again. */
-	stale: string[]
+	/** Kinds behind Roblox's totals, for the scan to read again, and by how much. */
+	stale: Record<string, string>
+	/** A newer balance and totals are being read, so asking again with wait gets them. */
+	updating: boolean
 }
 
 export interface ScanScope {
@@ -43,40 +49,43 @@ export interface ScanScope {
 	earnings: boolean
 	kinds: readonly ScanKind[]
 	status: ScanStatus
+	/** Wait for a fresh balance and totals, rather than the last ones read. */
+	wait: boolean
 }
 
-const BALANCE_FRESH = 30e3
+// Roblox lets its totals be read 10 times a minute at most, its own page's reads included.
+const LIVE_FRESH = 5 * 60e3
+const LIVE_RETRY = 60e3
+// A page that asked to wait still draws what it has, if Roblox takes this long.
+const LIVE_PATIENCE = 10e3
 
-let known: { userId: number; robux: number; at: number } | null = null
-
-/** A balance read before the newest transaction read would undo it twice. */
-const balanceOf = async (userId: number, newest: number): Promise<number | null> => {
-	if (known?.userId === userId && Date.now() - known.at < BALANCE_FRESH && newest <= known.at) {
-		return known.robux
-	}
-
-	const answer = await orNull(api.economy.currency({ userId }))
-
-	if (answer) {
-		known = { userId, robux: answer.robux, at: Date.now() }
-	}
-
-	return answer?.robux ?? null
+/** The balance and Roblox's totals for the last day, week and month, read together. */
+export interface LiveTotals {
+	userId: number
+	at: number
+	robux: number
+	totals: Totals
 }
 
-let totalsRead: { userId: number; at: number; totals: Totals } | null = null
+let live: LiveTotals | null = null
+let asking: { userId: number; at: number; answer: Promise<void> } | null = null
 
-/** Roblox's totals for the last day, week and month, read together with the balance. */
-const totalsOf = async (userId: number): Promise<{ at: number; totals: Totals }> => {
-	if (totalsRead?.userId === userId && Date.now() - totalsRead.at < BALANCE_FRESH) {
-		return totalsRead
-	}
+const liveKept = storage.get("spendingLive").then((data) => {
+	live ??= data.spendingLive ?? null
+})
 
+const readLive = async (userId: number): Promise<void> => {
 	const at = Date.now()
 	const windows = Object.keys(TOTALS_WINDOWS) as TotalsWindow[]
-	const answers = await Promise.all(
-		windows.map((timeFrame) => orNull(api.economy.transactionTotals({ userId, timeFrame }))),
-	)
+	const [balance, ...answers] = await Promise.all([
+		orNull(api.economy.currency({ userId })),
+		...windows.map((timeFrame) => orNull(api.economy.transactionTotals({ userId, timeFrame }))),
+	])
+
+	if (!balance) {
+		return
+	}
+
 	const totals: Totals = {}
 
 	// A window Roblox didn't answer ends the spans there, as each one splits from the last.
@@ -88,9 +97,42 @@ const totalsOf = async (userId: number): Promise<{ at: number; totals: Totals }>
 		totals[windows[index]!] = answer
 	}
 
-	totalsRead = { userId, at, totals }
-	return totalsRead
+	live = { userId, at, robux: balance.robux, totals }
+	void storage.set("spendingLive", live)
 }
+
+/** The last ones read, and whether newer ones are on their way. */
+const liveOf = async (
+	userId: number,
+	wait: boolean,
+): Promise<{ live: LiveTotals | null; updating: boolean }> => {
+	await liveKept
+	const fresh = live?.userId === userId && Date.now() - live.at < LIVE_FRESH
+	let updating = false
+
+	if (!fresh) {
+		if (asking?.userId !== userId || Date.now() - asking.at >= LIVE_RETRY) {
+			asking = { userId, at: Date.now(), answer: readLive(userId) }
+		}
+
+		updating = true
+
+		if (wait) {
+			await Promise.race([asking.answer, delay(LIVE_PATIENCE)])
+			updating = false
+		}
+	}
+
+	return { live: live?.userId === userId ? live : null, updating }
+}
+
+/** The balance now, from one read before the newest transactions were. */
+export const balanceSince = (robux: number, at: number, records: readonly SpendRecord[]): number =>
+	records.reduce(
+		// Sales wait to be released, so a new one isn't in the balance yet.
+		(sum, record) => (record.at > at && !isSale(record) ? sum + netOf(record) : sum),
+		robux,
+	)
 
 interface DevHistory {
 	records: SpendRecord[]
@@ -132,11 +174,12 @@ export const insightsFor = async (
 	const now = Date.now()
 	const dev = devHistory()
 	const records = dev?.records ?? (await getRecords(userId))
-	const [robux, pendingState, read] = await Promise.all([
-		dev?.balance ?? balanceOf(userId, records.at(-1)?.at ?? 0),
+	const [found, pendingState] = await Promise.all([
+		dev ? { live: null, updating: false } : liveOf(userId, scope.wait),
 		dev ? null : getPendingState(userId),
-		dev ? null : totalsOf(userId),
 	])
+	const read = found.live
+	const robux = dev?.balance ?? (read && balanceSince(read.robux, read.at, records))
 	const cutoff = dev ? null : await cutoffOf(userId, records, scope.kinds)
 	// Covers the kinds only the balance reads, which the scan status leaves out.
 	const unscanned =
@@ -150,7 +193,7 @@ export const insightsFor = async (
 	const insights = insightsOf(netRefunds(records), range, now)
 	insights.payers = await withGroupNames(insights.payers)
 
-	const reconciled = read ? reconcile(records, read.totals, read.at) : { unread: [], stale: [] }
+	const reconciled = read ? reconcile(records, read.totals, read.at) : { unread: [], stale: {} }
 	let balance: InsightsAnswer["balance"] = null
 
 	if (robux !== null) {
@@ -182,6 +225,11 @@ export const insightsFor = async (
 			pending: stillPending.reduce((sum, entry) => sum + entry.robux, 0),
 			unread: reconciled.unread.reduce((sum, entry) => sum + Math.abs(entry.robux), 0),
 		},
-		stale: reconciled.stale.filter((kind) => (scope.kinds as readonly string[]).includes(kind)),
+		stale: Object.fromEntries(
+			Object.entries(reconciled.stale).filter(([kind]) =>
+				(scope.kinds as readonly string[]).includes(kind),
+			),
+		),
+		updating: found.updating,
 	}
 }

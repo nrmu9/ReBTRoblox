@@ -1,12 +1,21 @@
 import { storage, type StorageKey } from "@/platform/extensionStorage"
-import { isOwn, isReadMethod, isRobloxHost, loadWriteGuard, noteBlocked, writesBlocked } from "@/api/guard"
+import {
+	isOwn,
+	isPaced,
+	isReadMethod,
+	isRobloxHost,
+	loadWriteGuard,
+	noteBlocked,
+	writesBlocked,
+} from "@/api/guard"
 import { delay } from "@/util/delay"
 
 // A 429 holds all of our requests to that host, in every world; the page's own are untouched.
+// apis.roblox.com is many services with limits of their own, so there it holds only the one.
 
 export const RATE_LIMITS_KEY = "rateLimits" satisfies StorageKey
 
-/** Hold-until epoch ms, by host. */
+/** Hold-until epoch ms, by bucketOf. */
 export type RateLimits = Record<string, number>
 
 // For a 429 that gives no wait, longer each time in a row.
@@ -73,12 +82,12 @@ export const onRateLimits = (listener: (limits: RateLimits) => void): void => {
 	listener(limits)
 }
 
-const hold = (host: string, until: number) => {
+const hold = (bucket: string, until: number) => {
 	const now = Date.now()
-	const next: RateLimits = { [host]: Math.max(until, limits[host] ?? 0) }
+	const next: RateLimits = { [bucket]: Math.max(until, limits[bucket] ?? 0) }
 
 	for (const [other, otherUntil] of Object.entries(limits)) {
-		if (other !== host && otherUntil > now) {
+		if (other !== bucket && otherUntil > now) {
 			next[other] = otherUntil
 		}
 	}
@@ -93,6 +102,12 @@ export const devHold = (seconds: number): void => {
 		hold("dev-test.roblox.com", Date.now() + seconds * 1000)
 	}
 }
+
+const SERVICES_HOST = "apis.roblox.com"
+
+/** What one of Roblox's limits covers, as far as we know: a host, or one service of the shared one. */
+export const bucketOf = (url: URL | null): string =>
+	url?.hostname === SERVICES_HOST ? `${SERVICES_HOST}/${url.pathname.split("/")[1]}` : (url?.hostname ?? "")
 
 const urlOf = (input: RequestInfo | URL): URL | null => {
 	try {
@@ -132,11 +147,13 @@ export const installRateLimit = (): void => {
 	storage.onChanged(RATE_LIMITS_KEY, (changes) => setLimits(changes[RATE_LIMITS_KEY]?.newValue ?? {}))
 
 	globalThis.fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
-		const host = urlOf(input)?.hostname ?? ""
+		const address = urlOf(input)
 
-		if (!isRobloxHost(host)) {
+		if (!isRobloxHost(address?.hostname ?? "")) {
 			return fetchNow(input, init)
 		}
+
+		const bucket = bucketOf(address)
 
 		const method = (init?.method ?? (input instanceof Request ? input.method : "GET")).toUpperCase()
 
@@ -155,11 +172,12 @@ export const installRateLimit = (): void => {
 		}
 
 		const signal = init?.signal ?? (input instanceof Request ? input.signal : null)
-		const wait = (limits[host] ?? 0) - Date.now()
+		const wait = (limits[bucket] ?? 0) - Date.now()
+		const paced = isPaced(init)
 
 		// A held write is turned away, not sent minutes later after whoever asked has stopped.
-		if (wait > 0 && !isReadMethod(method)) {
-			turnedAway++
+		if (wait > 0 && (paced || !isReadMethod(method))) {
+			turnedAway += paced ? 0 : 1
 			return new Response(null, {
 				status: 429,
 				headers: { "retry-after": String(Math.ceil(wait / 1000)) },
@@ -173,13 +191,17 @@ export const installRateLimit = (): void => {
 		const res = await fetchInTime(input, init)
 
 		if (res.status !== 429) {
-			inARow.delete(host)
+			inARow.delete(bucket)
+			return res
+		}
+
+		if (paced) {
 			return res
 		}
 
 		const turnAway = (answer: Response) => {
-			const count = inARow.get(host) ?? 0
-			inARow.set(host, count + 1)
+			const count = inARow.get(bucket) ?? 0
+			inARow.set(bucket, count + 1)
 
 			const ms = retryDelay(
 				answer.headers.get("retry-after"),
@@ -187,7 +209,7 @@ export const installRateLimit = (): void => {
 				Date.now(),
 				count,
 			)
-			hold(host, Date.now() + ms)
+			hold(bucket, Date.now() + ms)
 			return ms
 		}
 
@@ -199,7 +221,7 @@ export const installRateLimit = (): void => {
 			const again = await fetchInTime(input, init)
 
 			if (again.status !== 429) {
-				inARow.delete(host)
+				inARow.delete(bucket)
 				return again
 			}
 

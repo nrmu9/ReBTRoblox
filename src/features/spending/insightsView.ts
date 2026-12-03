@@ -1469,11 +1469,11 @@ export const showInsights = (host: InsightsHost): void => {
 		}
 	}
 
-	const load = async () => {
+	const load = async (wait = false) => {
 		const mine = ++asked
-		root.classList.add("btr-insights-loading")
+		root.classList.toggle("btr-insights-loading", !wait)
 		renderControls()
-		const answer = await backgroundScript.ask("spendingInsights", { userId: host.userId, range })
+		const answer = await backgroundScript.ask("spendingInsights", { userId: host.userId, range, wait })
 
 		if (mine !== asked || host.signal.aborted) {
 			return
@@ -1487,8 +1487,13 @@ export const showInsights = (host: InsightsHost): void => {
 			return
 		}
 
+		// The last balance read is drawn first; a newer one takes its place once Roblox answers.
+		if (answer.updating && !wait) {
+			void load(true)
+		}
+
 		// The scan announces itself often; what didn't change isn't drawn again under the pointer.
-		const json = JSON.stringify(answer)
+		const json = JSON.stringify({ ...answer, updating: false, stale: null })
 
 		if (json === drawn) {
 			return

@@ -44,6 +44,8 @@ export interface CallOptions {
 	timeout?: number | undefined
 	/** Extra tries for a failed GET, in place of the endpoint's own. */
 	retries?: number | undefined
+	/** For a caller that slows itself down, whose 429s are its own to handle. */
+	paced?: boolean | undefined
 }
 
 /** The request an endpoint makes for these params. */
@@ -51,7 +53,7 @@ export const endpointRequest = <P, T>(
 	name: string,
 	endpoint: Endpoint<P, T>,
 	params: P,
-	{ signal, timeout, retries }: CallOptions = {},
+	{ signal, timeout, retries, paced }: CallOptions = {},
 ): RequestOptions => ({
 	url: endpoint.url(params),
 	method: endpoint.method,
@@ -61,6 +63,7 @@ export const endpointRequest = <P, T>(
 	signal,
 	timeout,
 	retries: retries ?? endpoint.retries,
+	paced,
 	cache: endpoint.cache,
 	csrf: endpoint.csrf,
 	sender: { name, write: endpoint.write === true, what: endpoint.write ? endpoint.what : "lookup" },

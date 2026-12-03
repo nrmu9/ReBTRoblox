@@ -73,8 +73,8 @@ export interface Unread {
 
 export interface Reconciled {
 	unread: Unread[]
-	/** Kinds whose history is behind Roblox's totals, to be read again. */
-	stale: string[]
+	/** Kinds whose history is behind Roblox's totals, to be read again, and by how much in each window. */
+	stale: Record<string, string>
 }
 
 const amount = (totals: Record<string, unknown>, name: string): number | null => {
@@ -87,7 +87,7 @@ export const reconcile = (records: readonly SpendRecord[], totals: Totals, now: 
 	const windows = (Object.keys(TOTALS_WINDOWS) as TotalsWindow[]).filter((window) => totals[window])
 	const pending = windows.some((window) => (amount(totals[window]!, "pendingRobuxTotal") ?? 0) !== 0)
 	const unread = new Map<number, number>()
-	const stale = new Set<string>()
+	const stale: Record<string, string> = {}
 
 	for (const group of TOTALS_GROUPS) {
 		if (group.pends && pending) {
@@ -96,6 +96,7 @@ export const reconcile = (records: readonly SpendRecord[], totals: Totals, now: 
 
 		const kinds = new Set(group.kinds)
 		let counted = 0
+		const behind: number[] = []
 
 		for (const window of windows) {
 			const values = group.totals.map((name) => amount(totals[window]!, name))
@@ -115,10 +116,14 @@ export const reconcile = (records: readonly SpendRecord[], totals: Totals, now: 
 				const at =
 					window === windows[0] ? now : now - TOTALS_WINDOWS[windows[windows.indexOf(window) - 1]!]
 				unread.set(at, (unread.get(at) ?? 0) + missing - counted)
-				group.kinds.forEach((kind) => stale.add(kind))
 			}
 
+			behind.push(missing)
 			counted = missing
+		}
+
+		if (behind.some((robux) => robux !== 0)) {
+			group.kinds.forEach((kind) => (stale[kind] = behind.join()))
 		}
 	}
 
@@ -127,6 +132,6 @@ export const reconcile = (records: readonly SpendRecord[], totals: Totals, now: 
 			.filter(([, robux]) => robux !== 0)
 			.map(([at, robux]) => ({ at, robux }))
 			.toSorted((a, b) => a.at - b.at),
-		stale: [...stale],
+		stale,
 	}
 }

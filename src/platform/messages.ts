@@ -148,7 +148,12 @@ export interface BackgroundMessages {
 		answer: SpendRecord[] | null
 	}
 	spendingInsights: {
-		data: { userId: number; range: import("@/features/spending/history").InsightsRange }
+		/** Without wait, the balance and Roblox's totals may be the last ones read. */
+		data: {
+			userId: number
+			range: import("@/features/spending/history").InsightsRange
+			wait?: boolean
+		}
 		answer: import("@/features/spending/insightsSource").InsightsAnswer | null
 	}
 	spendingGame: {

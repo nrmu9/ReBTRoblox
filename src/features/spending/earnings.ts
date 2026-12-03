@@ -110,8 +110,8 @@ const groupsOf = async (userId: number, from?: number, to?: number): Promise<Ear
 // Pending sales are the newest, so reading stops this many pages after the last one.
 const PAGES_PAST_PENDING = 2
 const MAX_PENDING_PAGES = 500
-const PENDING_GAP = 1e3
-const PENDING_REFRESH = 10 * 60e3
+const PENDING_GAP = 2e3
+const PENDING_REFRESH = 30 * 60e3
 
 // The economy host, as RoValra does, so this doesn't wait behind the history scan's rate limit.
 const pendingPage = (owner: "users" | "groups", id: number, kind: EarnKind, cursor: string) =>
@@ -195,7 +195,7 @@ const checkUserPending = (userId: number): void => {
 		.catch((err) => console.error(err))
 		.finally(() => {
 			userRuns.delete(userId)
-			void announce(userId)
+			void announce(userId, true)
 		})
 
 	userRuns.set(userId, run)
@@ -259,7 +259,10 @@ const groupPending = async (groupId: number): Promise<PendingSoon | null> => {
 if (IS_BACKGROUND_PAGE) {
 	contentScript.listenAll({
 		earningsRefresh(userId, respond) {
-			answer(isEarningEnabled() ? refreshKind(userId, "Sale") : Promise.resolve(), respond)
+			answer(
+				isEarningEnabled() ? refreshKind(userId, "Sale").then(() => {}) : Promise.resolve(),
+				respond,
+			)
 		},
 		earningsSummary(userId, respond) {
 			answer(summaryOf(userId), respond)

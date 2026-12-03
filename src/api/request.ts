@@ -1,5 +1,5 @@
 import { CSRF, CSRF_HEADER, type CsrfStore } from "@/api/csrf"
-import { isReadMethod, isRobloxHost, markOwn, noteBlocked, writesBlocked } from "@/api/guard"
+import { isReadMethod, isRobloxHost, markOwn, markPaced, noteBlocked, writesBlocked } from "@/api/guard"
 import { delay } from "@/util/delay"
 
 export type Method = "GET" | "POST" | "PATCH" | "PUT" | "DELETE"
@@ -29,6 +29,8 @@ export interface RequestOptions {
 	timeout?: number | undefined
 	/** Extra tries for a GET that failed on the way (network, timeout, 5xx). */
 	retries?: number | undefined
+	/** For a caller that slows itself down: a 429 is handed back at once, with no wait, retry or notice. */
+	paced?: boolean | undefined
 	/** Off only for hosts that refuse the header. */
 	csrf?: boolean | undefined
 	credentials?: RequestCredentials | undefined
@@ -200,17 +202,16 @@ export const createClient = ({ fetch: fetchNow, csrf, blocked, retryGap = RETRY_
 			let res: Response
 
 			try {
-				res = await fetchNow()(
-					url,
-					markOwn({
-						method,
-						credentials: options.credentials ?? "include",
-						headers,
-						body,
-						signal,
-						...(options.cache && { cache: options.cache }),
-					}),
-				)
+				const init = markOwn({
+					method,
+					credentials: options.credentials ?? "include",
+					headers,
+					body,
+					signal,
+					...(options.cache && { cache: options.cache }),
+				})
+
+				res = await fetchNow()(url, options.paced ? markPaced(init) : init)
 			} catch (err) {
 				const kind: ApiErrorKind = options.signal?.aborted
 					? "aborted"

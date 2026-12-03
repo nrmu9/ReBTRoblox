@@ -58,8 +58,8 @@ test("A cash out not read yet sinks the whole line by it, until Roblox's totals 
 	const day = totals({ groupPayoutsTotal: 250_000, developerExchangeTotal: -250_000 })
 	const fixed = reconcile(read, { Day: day, Week: day, Month: day }, NOW)
 	assert.deepEqual(fixed.unread, [{ at: NOW, robux: -250_000 }])
-	assert.ok(fixed.stale.includes("DevEx"))
-	assert.ok(!fixed.stale.includes("GroupPayout"))
+	assert.ok("DevEx" in fixed.stale)
+	assert.ok(!("GroupPayout" in fixed.stale))
 
 	const line = balanceHistory(read, balance, NOW, { unread: fixed.unread })
 	assert.equal(line.lowest, 0)
@@ -82,7 +82,7 @@ test("Each window's gap goes in the span it adds, at that span's newest end", ()
 			{ at: NOW - TOTALS_WINDOWS.Day, robux: -20 },
 			{ at: NOW, robux: -10 },
 		],
-		stale: ["Purchase"],
+		stale: { Purchase: "-10,-30,-30" },
 	})
 })
 
@@ -99,29 +99,29 @@ test("A history that has everything Roblox's totals have needs nothing put in", 
 		Month: totals({ purchasesTotal: -80, outgoingRobuxTransferTotal: -300 }),
 	}
 
-	assert.deepEqual(reconcile(read, given, NOW), { unread: [], stale: [] })
+	assert.deepEqual(reconcile(read, given, NOW), { unread: [], stale: {} })
 })
 
 test("Sales aren't checked, as Roblox totals them when it releases them", () => {
 	const day = totals({ salesTotal: 840 })
-	assert.deepEqual(reconcile([], { Day: day, Week: day, Month: day }, NOW), { unread: [], stale: [] })
+	assert.deepEqual(reconcile([], { Day: day, Week: day, Month: day }, NOW), { unread: [], stale: {} })
 })
 
 test("Payouts aren't checked while Roblox holds any Robux, which it totals on release", () => {
 	const day = totals({ groupPayoutsTotal: 1000, pendingRobuxTotal: 50 })
-	assert.deepEqual(reconcile([], { Day: day }, NOW), { unread: [], stale: [] })
+	assert.deepEqual(reconcile([], { Day: day }, NOW), { unread: [], stale: {} })
 })
 
 test("A window Roblox didn't answer is left out, and the ones after it with it", () => {
 	const given: Totals = { Day: totals({ purchasesTotal: -10 }) }
 	assert.deepEqual(reconcile([], given, NOW).unread, [{ at: NOW, robux: -10 }])
-	assert.deepEqual(reconcile([], {}, NOW), { unread: [], stale: [] })
+	assert.deepEqual(reconcile([], {}, NOW), { unread: [], stale: {} })
 })
 
 test("A total Roblox stops sending isn't taken as zero", () => {
 	const day = totals({ purchasesTotal: -10 })
 	delete day["purchasesTotal"]
-	assert.deepEqual(reconcile([], { Day: day }, NOW), { unread: [], stale: [] })
+	assert.deepEqual(reconcile([], { Day: day }, NOW), { unread: [], stale: {} })
 })
 
 test("Pending sales stay out of the walk while totals stand in for unread Robux", () => {

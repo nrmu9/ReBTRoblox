@@ -87,6 +87,16 @@ export const markOwn = (init: RequestInit): RequestInit => {
 
 export const isOwn = (init: RequestInit | undefined): boolean => !!init && ownRequests.has(init)
 
+// Requests whose caller slows itself down, so a 429 goes straight back to it and holds nothing else.
+const pacedRequests = new WeakSet<RequestInit>()
+
+export const markPaced = (init: RequestInit): RequestInit => {
+	pacedRequests.add(init)
+	return init
+}
+
+export const isPaced = (init: RequestInit | undefined): boolean => !!init && pacedRequests.has(init)
+
 export const isReadMethod = (method: string): boolean => {
 	const upper = method.toUpperCase()
 	return upper === "GET" || upper === "HEAD" || upper === "OPTIONS"
