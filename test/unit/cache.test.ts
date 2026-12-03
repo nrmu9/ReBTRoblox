@@ -346,3 +346,33 @@ test("an empty friends list isn't shared across tabs, and a shared empty one is 
 		Reflect.deleteProperty(globalThis, "localStorage")
 	}
 })
+
+test("batches go one after another, or a few at once where asked for", async () => {
+	const most = async (atOnce?: number) => {
+		let running = 0
+		let highest = 0
+		const sizes: number[] = []
+		const batcher = new Batcher<number, number>({
+			max: 10,
+			ttl: 1000,
+			key: String,
+			...(atOnce !== undefined && { atOnce }),
+			load: async (keys) => {
+				highest = Math.max(highest, ++running)
+				sizes.push(keys.length)
+				await new Promise((resolve) => setTimeout(resolve, 5))
+				running--
+				return new Map(keys.map((key) => [String(key), key * 2]))
+			},
+		})
+		const answers = await batcher.getMany(Array.from({ length: 45 }, (_, i) => i))
+
+		assert.equal(answers.size, 45)
+		assert.equal(answers.get("44"), 88)
+		assert.deepEqual(sizes, [10, 10, 10, 10, 5])
+		return highest
+	}
+
+	assert.equal(await most(), 1)
+	assert.equal(await most(3), 3)
+})

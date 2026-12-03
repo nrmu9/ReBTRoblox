@@ -11,6 +11,8 @@ export interface Ask {
 export interface BatcherOptions<K, V> {
 	/** Most keys one request may carry. */
 	max: number
+	/** Requests sent at once for a list longer than max; one unless given. */
+	atOnce?: number
 	/** Ms an answer is kept. */
 	ttl: number
 	/** Ms to gather keys before sending. */
@@ -211,18 +213,25 @@ export class Batcher<K, V> {
 		const queue = this.queues.get(group) ?? []
 		this.queues.delete(group)
 
-		// One batch after another, so a long list never means many requests at once.
-		for (let start = 0; start < queue.length; start += this.options.max) {
-			const batch = queue.slice(start, start + this.options.max).filter((entry) => entry.queued)
+		let start = 0
 
-			for (const entry of batch) {
-				entry.queued = false
-			}
+		// A few batches at a time, so a long list never means many requests at once.
+		const sendRest = async () => {
+			while (start < queue.length) {
+				const batch = queue.slice(start, start + this.options.max).filter((entry) => entry.queued)
+				start += this.options.max
 
-			if (batch.length) {
-				await this.send(batch)
+				for (const entry of batch) {
+					entry.queued = false
+				}
+
+				if (batch.length) {
+					await this.send(batch)
+				}
 			}
 		}
+
+		await Promise.all(Array.from({ length: this.options.atOnce ?? 1 }, sendRest))
 	}
 
 	private async send(batch: Entry<K, V>[]) {

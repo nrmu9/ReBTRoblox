@@ -242,26 +242,32 @@ export const outfitStage = (outfit: Outfit, picture: string | null): Stage => {
 	}
 }
 
-/** Runs one job at a time, for cards in view only, as each holds a WebGL context for seconds. */
+// Browsers keep 16 WebGL contexts at most, the page's own included.
+const REBUILDS_AT_ONCE = 3
+
+/** Runs a few jobs at a time, for cards in view only, as each holds a WebGL context for seconds. */
 export const createRebuilder = (root: HTMLElement, signal: AbortSignal) => {
 	const waiting = new Map<Element, () => Promise<void>>()
 	const inView = new Set<Element>()
-	let running = false
+	let running = 0
 
 	const next = async () => {
 		const target =
-			running || signal.aborted ? null : Array.from(waiting.keys()).find((el) => inView.has(el))
+			running >= REBUILDS_AT_ONCE || signal.aborted
+				? null
+				: Array.from(waiting.keys()).find((el) => inView.has(el))
 		const job = target && waiting.get(target)
 
 		if (!target || !job) {
 			return
 		}
 
-		running = true
+		running++
 		waiting.delete(target)
 		observer.unobserve(target)
+		void next()
 		await job().catch(() => {})
-		running = false
+		running--
 		void next()
 	}
 

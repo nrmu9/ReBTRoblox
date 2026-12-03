@@ -138,18 +138,6 @@ const openOutfits = async (userId: number) => {
 		}
 	})
 
-	const outfits = await getOutfits(userId)
-
-	if (!outfits) {
-		dialog.body.replaceChildren(dialogMessage("Couldn't load outfits. Try again later."))
-		return
-	}
-
-	if (!outfits.length) {
-		dialog.body.replaceChildren(dialogMessage("No saved outfits."))
-		return
-	}
-
 	const list = outfitGrid()
 	const rebuilder = createRebuilder(dialog.body, dialog.signal)
 
@@ -174,13 +162,33 @@ const openOutfits = async (userId: number) => {
 		})
 	}
 
-	for (const outfit of outfits) {
-		const card = outfitCard(outfit, rebuild(outfit))
-		on(req(card, "button"), "click", () => void showOutfit(dialog, outfit, card, list, () => title))
-		list.append(card)
+	const add = (outfits: readonly Outfit[]) => {
+		for (const outfit of outfits) {
+			const card = outfitCard(outfit, rebuild(outfit))
+			const opener = req(card, "button")
+			on(opener, "click", () => void showOutfit(dialog, outfit, card, list, () => title))
+			// On its way before the click that shows it.
+			on(opener, "pointerenter", () => void getOutfitItems(outfit.id), { once: true })
+			list.append(card)
+		}
+
+		if (outfits.length && !list.isConnected && !dialog.body.dataset["btrShowing"]) {
+			dialog.body.replaceChildren(list)
+			void canRender().then((signedIn) => (signedIn ? loadRenderer() : null))
+		}
 	}
 
-	dialog.body.replaceChildren(list)
+	const outfits = await getOutfits(userId, add)
+
+	if (!outfits && list.childElementCount) {
+		const rest = html`<li></li>`
+		rest.append(dialogMessage("Couldn't load the rest. Try again later."))
+		list.append(rest)
+	} else if (!list.childElementCount) {
+		dialog.body.replaceChildren(
+			dialogMessage(outfits ? "No saved outfits." : "Couldn't load outfits. Try again later."),
+		)
+	}
 }
 
 export const addOutfitsViewer = (userId: number, signal: AbortSignal): void => {

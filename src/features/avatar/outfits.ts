@@ -31,9 +31,16 @@ const BODY_PARTS = [
 ]
 const SCALES = ["height", "width", "head", "depth", "proportion", "bodyType"]
 
-/** Saved outfits only, as the editor's Creations lists them; null if a page failed. */
-export const getOutfits = (userId: number): Promise<Outfit[] | null> =>
-	pages(api.avatar.outfits, { userId, perPage: OUTFITS_PER_PAGE }, { maxPages: MAX_OUTFIT_PAGES })
+/** Saved outfits only, as the editor's Creations lists them, each page also given as it comes; null if one failed. */
+export const getOutfits = (
+	userId: number,
+	onItems?: (outfits: readonly Outfit[]) => void,
+): Promise<Outfit[] | null> =>
+	pages(
+		api.avatar.outfits,
+		{ userId, perPage: OUTFITS_PER_PAGE },
+		{ maxPages: MAX_OUTFIT_PAGES, ...(onItems && { onItems }) },
+	)
 
 export const parseOutfitItems = (json: unknown): OutfitItem[] =>
 	isRecord(json) && Array.isArray(json["assets"])

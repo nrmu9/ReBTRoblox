@@ -2,11 +2,13 @@ import type { Page } from "@/api/check"
 import type { CallOptions } from "@/api/endpoint"
 import { orNull } from "@/api/request"
 
-export interface PagesOptions extends CallOptions {
+export interface PagesOptions<T = unknown> extends CallOptions {
 	/** Pages read at most; the list stops there. */
 	maxPages?: number | undefined
 	/** Told before each page is asked for, with how many came before it. */
 	onPage?: ((pagesRead: number) => void) | undefined
+	/** Given each page's items as it comes. */
+	onItems?: ((items: readonly T[]) => void) | undefined
 }
 
 /** A paged endpoint from `api`, such as `api.badges.ofUser`. */
@@ -16,7 +18,7 @@ export type PagedCall<P, T> = (params: P, options?: CallOptions) => Promise<Page
 export const pages = async <P extends { cursor?: string | undefined }, T>(
 	call: PagedCall<P, T>,
 	params: Omit<P, "cursor">,
-	{ maxPages = Infinity, onPage, ...options }: PagesOptions = {},
+	{ maxPages = Infinity, onPage, onItems, ...options }: PagesOptions<T> = {},
 ): Promise<T[] | null> => {
 	const all: T[] = []
 	let cursor = ""
@@ -31,6 +33,7 @@ export const pages = async <P extends { cursor?: string | undefined }, T>(
 		}
 
 		all.push(...page.items)
+		onItems?.(page.items)
 
 		// The same cursor again would loop forever.
 		if (!page.next || page.next === cursor) {

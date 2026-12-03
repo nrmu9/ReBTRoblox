@@ -44,6 +44,7 @@ export const isReady = (thumb: Thumbnail): boolean => thumb.state === "Completed
 const batcher = new Batcher<ThumbRequest, Thumbnail>({
 	// Every kind and size can share one request.
 	max: BATCH.thumbnails,
+	atOnce: 3,
 	ttl: THUMB_TTL,
 	key: thumbKey,
 	load: async (requests) => {
