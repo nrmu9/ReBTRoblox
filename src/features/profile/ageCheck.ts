@@ -1,23 +1,12 @@
 import type { ProfileFact } from "@/features/profile/profileFacts"
 import { isAgeChecked } from "@/features/profile/social"
 
-export const ageCheckFact = async (userId: number): Promise<ProfileFact | null> => {
-	const checked = await isAgeChecked(userId)
-
-	if (checked === null) {
-		return null
-	}
-
-	return checked
+/** Nothing unless it's certain, as the items can be deleted and an inventory hidden. */
+export const ageCheckFact = async (userId: number): Promise<ProfileFact | null> =>
+	(await isAgeChecked(userId))
 		? {
 				icon: "icon-filled-shield-check",
 				text: "Age checked",
-				title: "Completed Roblox's age check",
+				title: "Has an item Roblox gives for completing its age check",
 			}
-		: {
-				icon: "icon-regular-shield-check",
-				text: "Not age checked",
-				title: "Doesn't own the items Roblox gives for its age check, which can mean they deleted them",
-				muted: true,
-			}
-}
+		: null

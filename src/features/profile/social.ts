@@ -1,8 +1,11 @@
+import { componentOf, waitForComponent } from "@/features/profile/profileData"
 import { btrLocalStorage } from "@/platform/localStorage"
 import { api, orNull } from "@/api"
 import { ownFriends, thumbnails } from "@/api/cache"
 import { chunks, friendIdsOf } from "@/api/helpers"
-import { ageCheckFrom, mutualIds, readInsights, type FriendInsight } from "@/features/profile/socialFacts"
+import { mutualIds, readInsights, type FriendInsight } from "@/features/profile/socialFacts"
+import { field } from "@/api/check"
+import { delay } from "@/util/delay"
 
 const FRIENDS_KEPT_FOR = 5 * 60e3
 
@@ -99,20 +102,38 @@ export const followsYou = async (userId: number): Promise<boolean | null> => {
 // Roblox gives these to everyone who completes its age check; both in case one is taken off.
 const AGE_CHECK_ITEMS = [119934643965525, 121199209890990]
 
-export const isAgeChecked = async (userId: number): Promise<boolean | null> => {
-	const owned: (boolean | null)[] = []
+const WORN_WAIT = 4000
+
+/** Whether what they wear, as the profile page lists it, has one; it shows with a hidden inventory too. */
+const wearsAgeCheckItem = async (userId: number): Promise<boolean> => {
+	const sent = await Promise.race([
+		waitForComponent(String(userId), "CurrentlyWearing"),
+		delay(WORN_WAIT).then(() => null),
+	])
+	const worn = field(componentOf(sent, "CurrentlyWearing"), "assets")
+
+	return (
+		Array.isArray(worn) && worn.some((item) => AGE_CHECK_ITEMS.includes(Number(field(item, "assetId"))))
+	)
+}
+
+export const isAgeChecked = async (userId: number): Promise<boolean> => {
+	const worn = wearsAgeCheckItem(userId)
 
 	for (const itemId of AGE_CHECK_ITEMS) {
-		const answer = await orNull(api.inventory.isOwned({ userId, itemType: 0, id: itemId }))
-		owned.push(answer)
+		const owned = await orNull(api.inventory.isOwned({ userId, itemType: 0, id: itemId }))
 
-		// Only a no leaves anything to find out from the next one.
-		if (answer !== false) {
+		if (owned) {
+			return true
+		}
+
+		// A hidden inventory says no more about the next one.
+		if (owned === null) {
 			break
 		}
 	}
 
-	return ageCheckFrom(owned)
+	return worn
 }
 
 /** Null when Roblox's talent service has no record of them, as for most people. */

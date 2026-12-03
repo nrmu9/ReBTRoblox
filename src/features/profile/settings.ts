@@ -82,7 +82,7 @@ export const profileSettings = defineSettings("profile", {
 	ageCheckBadge: toggle({
 		default: true,
 		label: "Age Check",
-		desc: "Shows in About whether someone completed Roblox's age check",
+		desc: "Shows in About when someone completed Roblox's age check, if their inventory or avatar shows it",
 		requires: "none",
 		panel: { page: "profile", order: 110 },
 	}),

@@ -1,6 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { ageCheckFrom, friendOrigin, mutualIds, readInsights } from "@/features/profile/socialFacts"
+import { friendOrigin, mutualIds, readInsights } from "@/features/profile/socialFacts"
 
 test("insights give where and when a friendship started, by user", () => {
 	const byUser = readInsights({
@@ -61,14 +61,6 @@ test("known friend request sources are named, others are left unsaid", () => {
 test("mutual friends keep the order of their list, once each", () => {
 	assert.deepEqual(mutualIds([5, 3, 9, 3, 1], [1, 2, 3, 4, 5]), [5, 3, 1])
 	assert.deepEqual(mutualIds([5, 3], []), [])
-})
-
-test("an age check reward owned is a yes, a hidden inventory an unknown", () => {
-	assert.equal(ageCheckFrom([true]), true)
-	assert.equal(ageCheckFrom([false, true]), true)
-	assert.equal(ageCheckFrom([false, false]), false)
-	assert.equal(ageCheckFrom([null]), null)
-	assert.equal(ageCheckFrom([false, null]), null)
 })
 
 test("the friends in common are read from the mutual friends insight", () => {

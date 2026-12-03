@@ -90,7 +90,3 @@ export const mutualIds = (theirs: readonly number[], mine: readonly number[]): n
 	const own = new Set(mine)
 	return [...new Set(theirs)].filter((id) => own.has(id))
 }
-
-/** Null when an inventory couldn't be read (hidden) and none said yes. */
-export const ageCheckFrom = (owned: readonly (boolean | null)[]): boolean | null =>
-	owned.includes(true) ? true : owned.includes(null) ? null : false
