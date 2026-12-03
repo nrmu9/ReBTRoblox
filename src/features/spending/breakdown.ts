@@ -1,3 +1,4 @@
+import { holdRow } from "@/dom/holdSpace"
 import { watch } from "@/dom/watch"
 import { html } from "@/dom/html"
 import { backgroundScript } from "@/platform/messaging"
@@ -787,6 +788,11 @@ export const initSpendingBreakdown = (
 		}
 
 		root = sectionMarkup(tabs)
+
+		if (summaryTable instanceof HTMLElement) {
+			holdRow(holder, summaryTable, "transactionsSummary", signal)
+		}
+
 		holder.append(root)
 		insightsShown?.abort()
 		insightsShown = null

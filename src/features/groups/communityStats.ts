@@ -67,25 +67,27 @@ export const showCommunityStats = (groupId: number, signal: AbortSignal): void =
 	watch(
 		".group-profile-header .profile-header-details-owner-name, .profile-header-details-owner-name",
 		async (owner) => {
+			if (owner.parentElement?.querySelector(".btr-group-created")) {
+				return
+			}
+
+			// There from the start, as its line would push the header's down.
+			const line = html`<span class="btr-group-created text-body-medium content-muted"> </span>`
+			owner.after(line)
 			const at = await created
 
-			if (!at || signal.aborted || owner.parentElement?.querySelector(".btr-group-created")) {
+			if (!at || signal.aborted) {
+				line.remove()
 				return
 			}
 
 			const date = new Date(at)
-			owner.after(
-				html`<span
-					class="btr-group-created text-body-medium content-muted"
-					title="${date.toLocaleString()}"
-					>Created
-					${date.toLocaleDateString(undefined, {
-						year: "numeric",
-						month: "short",
-						day: "numeric",
-					})}</span
-				>`,
-			)
+			line.title = date.toLocaleString()
+			line.textContent = `Created ${date.toLocaleDateString(undefined, {
+				year: "numeric",
+				month: "short",
+				day: "numeric",
+			})}`
 		},
 		{ signal },
 	)

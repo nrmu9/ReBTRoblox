@@ -26,6 +26,30 @@ const placeInAbout = (content: Element, section: HTMLElement) => {
 	}
 }
 
+const QUIET_FOR = 300
+const LONGEST_UNSETTLED = 2500
+
+/** Once the page has drawn its own parts of the tab, which would each push ours down. */
+const settled = (content: Element, signal: AbortSignal): Promise<void> =>
+	new Promise((resolve) => {
+		const done = () => {
+			clearTimeout(quiet)
+			clearTimeout(last)
+			sizes.disconnect()
+			resolve()
+		}
+
+		let quiet = setTimeout(done, QUIET_FOR)
+		const last = setTimeout(done, LONGEST_UNSETTLED)
+		const sizes = new ResizeObserver(() => {
+			clearTimeout(quiet)
+			quiet = setTimeout(done, QUIET_FOR)
+		})
+
+		sizes.observe(content)
+		signal.addEventListener("abort", done, { once: true })
+	})
+
 export const showGroupHiddenGames = (groupId: number, signal: AbortSignal): void => {
 	const hidden = groupHiddenGames(groupId)
 
@@ -52,7 +76,15 @@ export const showGroupHiddenGames = (groupId: number, signal: AbortSignal): void
 					return
 				}
 
-				placeInAbout(content, groupSection(ids))
+				void settled(content, signal).then(() => {
+					if (
+						!signal.aborted &&
+						content.isConnected &&
+						!content.querySelector(".btr-hidden-games")
+					) {
+						placeInAbout(content, groupSection(ids))
+					}
+				})
 			})
 		},
 		{ signal },

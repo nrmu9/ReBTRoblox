@@ -1,3 +1,4 @@
+import { heldSpace, keepSpace } from "@/dom/holdSpace"
 import { api, orNull } from "@/api"
 import { html } from "@/dom/html"
 import { injectScript } from "@/platform/messaging"
@@ -18,6 +19,9 @@ const OPEN_SECONDS = 0.25
 
 /** How long the page usually takes to send Experiences; after that, it's asked for. */
 const LISTED_WAIT = 4000
+// Their height with a game open, for the next profile's to be held.
+const HELD_AS = "profileGames"
+const SETTLED_AFTER = 2000
 
 const PROHIBITED_REASONS: Record<string, string> = {
 	UniverseDoesNotHaveARootPlace: "This game has no start place",
@@ -218,6 +222,21 @@ export const initGames = async (
 	{ ctx, root, userId, profileId }: Layout,
 	games: Promise<readonly WithId[] | null>,
 ): Promise<void> => {
+	const content = req<HTMLElement>(root, ".btr-profile-games > .btr-games-content")
+
+	// Known well before the rest, so their place is held and their details are on the way.
+	void games.then((list) => {
+		if (list?.length && !find(content, ".btr-game")) {
+			content.style.minHeight = `${heldSpace(HELD_AS)}px`
+
+			for (const game of list.slice(0, PAGE_SIZE)) {
+				void gameCache.get(game.id).catch(() => {})
+			}
+
+			void gameShots(list[0]!.id, "768x432")
+		}
+	})
+
 	// Experiences has the games added to the profile; Roblox doesn't always send it.
 	const listed = await Promise.race([
 		waitForComponent(profileId, "Experiences"),
@@ -242,8 +261,6 @@ export const initGames = async (
 		),
 	].map((universeId) => ({ universeId }))
 
-	const content = req(root, ".btr-profile-games > .btr-games-content")
-
 	// Asked for first, as Roblox can leave any of them out of its answer.
 	const details = new Map<number, GameDetails>()
 
@@ -263,6 +280,7 @@ export const initGames = async (
 	const experiences = listedExperiences.filter(({ universeId }) => details.has(universeId))
 
 	if (!experiences.length) {
+		content.style.minHeight = ""
 		content.replaceChildren(
 			// A failed list says nothing about whether they have any.
 			listedExperiences.length || publicGames === null
@@ -356,6 +374,9 @@ export const initGames = async (
 		content.append(item)
 		items.push(item)
 	}
+
+	content.style.minHeight = ""
+	setTimeout(() => keepSpace(HELD_AS, content.offsetHeight), SETTLED_AFTER)
 
 	ctx.on(document.body, "click", (ev) => {
 		const play = clicked(ev, ".btr-game-playbutton")
