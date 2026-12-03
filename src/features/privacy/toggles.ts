@@ -321,8 +321,13 @@ const open = () => {
 	void load()
 }
 
-const attach = (list: HTMLElement) => {
-	if (!item || !SETTINGS.get(SETTING)) {
+const BAR = "ul.navbar-right"
+
+const attach = () => {
+	// Only ever the bar on the page: one React threw away would pull the button back, over and over.
+	const list = document.querySelector<HTMLElement>(BAR)
+
+	if (!list || !item || !SETTINGS.get(SETTING)) {
 		return
 	}
 
@@ -345,10 +350,7 @@ const attach = (list: HTMLElement) => {
 
 const apply = () => {
 	if (SETTINGS.get(SETTING)) {
-		const list = document.querySelector<HTMLElement>("ul.navbar-right")
-		if (list) {
-			attach(list)
-		}
+		attach()
 	} else {
 		close()
 		item?.remove()
@@ -366,9 +368,9 @@ export const initPrivacyToggles = async (): Promise<void> => {
 	on(req(item, "button"), "click", () => (isOpen() ? close() : open()))
 
 	// React can render the bar again without what it didn't make, so it goes back in.
-	watch<HTMLElement>("ul.navbar-right", (list) => {
-		attach(list)
-		new MutationObserver(() => attach(list)).observe(list, { childList: true })
+	watch<HTMLElement>(BAR, (list) => {
+		attach()
+		new MutationObserver(attach).observe(list, { childList: true })
 	})
 
 	document.addEventListener("pointerdown", onOutside, true)
