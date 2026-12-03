@@ -12,7 +12,30 @@ export interface FriendMatch {
 	/** Where the typed text was found, to show it in bold. */
 	field: "displayName" | "name"
 	start: number
+	/** The text is the whole name or its beginning. */
+	leads: boolean
 }
+
+// 2 to 20 letters, digits and underscores; the oldest accounts have spaces and several underscores.
+const USERNAME = /^(?=.{2,20}$)\w+(?: \w+)*$/
+
+export interface PersonQuery {
+	name: string
+	/** Typed with an @, so only usernames are meant. */
+	usernameOnly: boolean
+	/** Roblox could have a user with this name. */
+	isUsername: boolean
+}
+
+export const personQuery = (text: string): PersonQuery => {
+	const usernameOnly = text.startsWith("@")
+	const name = usernameOnly ? text.slice(1).trim() : text
+	return { name, usernameOnly, isUsername: USERNAME.test(name) }
+}
+
+/** How many friends come before the user with exactly this name. */
+export const friendsBefore = (matches: readonly FriendMatch[], query: PersonQuery): number =>
+	query.usernameOnly ? 0 : matches.filter((match) => match.leads).length
 
 const WORD_START = /[\s_.-]/
 
@@ -24,8 +47,13 @@ const rankOf = (text: string, index: number, query: string): number => {
 	return WORD_START.test(text.charAt(index - 1)) ? 2 : 3
 }
 
-/** Best first: a whole-name match, then names that start with the text, then words that do. */
-export const matchFriends = (friends: readonly Friend[], query: string, limit: number): FriendMatch[] => {
+/** Best first: the exact username, a whole display name, names that start with the text, then words that do. */
+export const matchFriends = (
+	friends: readonly Friend[],
+	query: string,
+	limit: number,
+	usernameOnly = false,
+): FriendMatch[] => {
 	const q = query.trim().toLowerCase()
 
 	if (!q) {
@@ -37,7 +65,7 @@ export const matchFriends = (friends: readonly Friend[], query: string, limit: n
 	for (const friend of friends) {
 		const display = friend.displayName.toLowerCase()
 		const name = friend.name.toLowerCase()
-		const displayAt = display.indexOf(q)
+		const displayAt = usernameOnly ? -1 : display.indexOf(q)
 		const nameAt = name.indexOf(q)
 
 		if (displayAt === -1 && nameAt === -1) {
@@ -47,14 +75,16 @@ export const matchFriends = (friends: readonly Friend[], query: string, limit: n
 		const displayRank = displayAt === -1 ? Infinity : rankOf(display, displayAt, q)
 		const nameRank = nameAt === -1 ? Infinity : rankOf(name, nameAt, q)
 		const byDisplay = displayRank <= nameRank
+		const rank = name === q ? -1 : Math.min(displayRank, nameRank)
 
 		scored.push({
 			match: {
 				friend,
 				field: byDisplay ? "displayName" : "name",
 				start: byDisplay ? displayAt : nameAt,
+				leads: rank <= 1,
 			},
-			rank: Math.min(displayRank, nameRank),
+			rank,
 		})
 	}
 

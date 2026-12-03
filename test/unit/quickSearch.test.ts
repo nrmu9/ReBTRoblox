@@ -3,9 +3,11 @@ import assert from "node:assert/strict"
 import {
 	AnswerCache,
 	addToHistory,
+	friendsBefore,
 	itemPrice,
 	matchFriends,
 	parseHistory,
+	personQuery,
 	splitMatch,
 	type Friend,
 	type HistoryEntry,
@@ -41,6 +43,36 @@ test("display names and usernames both match, and say which one did", () => {
 test("matching ignores case and surrounding spaces, and an empty search matches no one", () => {
 	assert.deepEqual(ids("  BUILDER "), [2])
 	assert.deepEqual(ids("   "), [])
+})
+
+test("a friend with exactly the typed username comes before friends using it as a display name", () => {
+	const list = [1, 2, 3, 4].map((id) => friend(id, `fan${id}`, "Merely"))
+	list.push(friend(5, "merely", "A much longer display name"))
+	assert.equal(matchFriends(list, "Merely", 4)[0]?.friend.id, 5)
+})
+
+test("an @ means usernames only", () => {
+	assert.deepEqual(personQuery("@Telamon"), { name: "Telamon", usernameOnly: true, isUsername: true })
+	assert.deepEqual(
+		matchFriends(FRIENDS, "telamon", 5, true).map((m) => m.friend.id),
+		[],
+	)
+	assert.equal(matchFriends(FRIENDS, "shed", 5, true)[0]?.friend.id, 4)
+})
+
+test("old usernames with spaces or several underscores are looked up too", () => {
+	for (const name of ["John Doe", "x_X_x", "_name", "Roblox"]) {
+		assert.ok(personQuery(name).isUsername, name)
+	}
+	for (const name of ["", "@", "a", "name!", "two  spaces", "a".repeat(21)]) {
+		assert.ok(!personQuery(name).isUsername, name)
+	}
+})
+
+test("the exact user goes after friends whose names start with the text, and first with an @", () => {
+	const matches = matchFriends(FRIENDS, "rob", 10)
+	assert.equal(friendsBefore(matches, personQuery("rob")), 3)
+	assert.equal(friendsBefore(matches, personQuery("@rob")), 0)
 })
 
 test("only as many friends as asked for", () => {

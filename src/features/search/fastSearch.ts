@@ -7,7 +7,15 @@ import { formatNumber } from "@/util"
 import { loggedInUserPromise } from "@/runtime/user"
 import { SETTINGS } from "@/platform/settings"
 import { shortCount, votePercent } from "@/features/home/continueOrder"
-import { itemPrice, matchFriends, splitMatch, type Friend, type HistoryEntry } from "@/features/search/match"
+import {
+	friendsBefore,
+	itemPrice,
+	matchFriends,
+	personQuery,
+	splitMatch,
+	type Friend,
+	type HistoryEntry,
+} from "@/features/search/match"
 import {
 	findUsername,
 	getPresences,
@@ -33,10 +41,9 @@ const MAX_GAMES = 2
 const MAX_ITEMS = 2
 // Like RoValra: a name lookup is cheap, the searches wait for a pause in typing.
 const USER_DELAY = 100
+const USER_RETRY_DELAY = 1000
 const SEARCH_DELAY = 300
 const MIN_SEARCH_LENGTH = 2
-// 3 to 20 letters and digits, with at most one underscore inside.
-const USERNAME = /^(?=.{3,20}$)[a-zA-Z0-9]+(?:_[a-zA-Z0-9]+)?$/
 
 const PRESENCE_ONLINE = 1
 const PRESENCE_IN_GAME = 2
@@ -104,9 +111,12 @@ const highlighted = (text: string, query: string): Node[] => {
 interface Row {
 	li: HTMLElement
 	entry: HistoryEntry
+	thumb: { type: ThumbType; id: number }
+	/** Enter only opens it once it's picked. */
+	notFirst?: boolean
 }
 
-const makeRow = (key: string, entry: HistoryEntry, round: boolean): Row => {
+const makeRow = (key: string, entry: HistoryEntry, thumb: Row["thumb"], round: boolean): Row => {
 	const li = html`<li class="navbar-search-option rbx-clickable-li btr-qs-row" data-key="${key}">
 		<a class="btr-qs-anchor" href="${entry.url}">
 			<span class="btr-qs-thumb ${round ? "radius-circle" : "radius-medium"} bg-shift-200">
@@ -119,26 +129,35 @@ const makeRow = (key: string, entry: HistoryEntry, round: boolean): Row => {
 		</a>
 	</li>`
 
-	return { li, entry }
+	return { li, entry, thumb }
 }
 
 const part = (row: Row, name: "thumb" | "title" | "sub" | "anchor") =>
 	row.li.querySelector(`.btr-qs-${name}`) as HTMLElement
 
-const loadThumb = (row: Row, type: ThumbType, id: number) => {
-	void getThumb(type, id).then((url) => {
-		const img = part(row, "thumb").querySelector("img")
+const loadThumb = (row: Row) => {
+	const img = part(row, "thumb").querySelector("img")
 
-		if (url && img) {
+	void getThumb(row.thumb.type, row.thumb.id).then((url) => {
+		if (!url || !img) {
+			return
+		}
+
+		row.entry.thumb = url
+
+		if (img.getAttribute("src") !== url) {
+			img.onload = () => (img.hidden = false)
+			// Without it the next draw tries again.
+			img.onerror = () => img.removeAttribute("src")
 			img.src = url
-			img.hidden = false
-			row.entry.thumb = url
+			img.hidden = !img.complete
 		}
 	})
 }
 
 const showPresence = (row: Row, userId: number, presence: Presence) => {
 	const status = ["", "online", "game", "studio"][presence.type]
+	part(row, "thumb").querySelector(".btr-qs-status")?.remove()
 
 	if (!status) {
 		return
@@ -188,6 +207,7 @@ const userRow = (user: Friend | FoundUser, query: string, friend: boolean): Row 
 			label: user.displayName,
 			url: `https://www.roblox.com/users/${user.id}/profile`,
 		},
+		{ type: "AvatarHeadShot", id: user.id },
 		true,
 	)
 
@@ -214,7 +234,6 @@ const userRow = (user: Friend | FoundUser, query: string, friend: boolean): Row 
 		sub.append(" · Friend")
 	}
 
-	loadThumb(row, "AvatarHeadShot", user.id)
 	return row
 }
 
@@ -225,7 +244,12 @@ const statsLabel = (icon: string, text: string) => [
 ]
 
 const gameRow = (game: FoundGame, query: string): Row => {
-	const row = makeRow(`game:${game.universeId}`, { kind: "game", label: game.name, url: game.url }, false)
+	const row = makeRow(
+		`game:${game.universeId}`,
+		{ kind: "game", label: game.name, url: game.url },
+		{ type: "GameIcon", id: game.universeId },
+		false,
+	)
 
 	part(row, "title").append(...highlighted(game.name, query))
 	part(row, "sub").append(
@@ -233,7 +257,6 @@ const gameRow = (game: FoundGame, query: string): Row => {
 		...statsLabel("person", shortCount(game.playing)),
 	)
 
-	loadThumb(row, "GameIcon", game.universeId)
 	return row
 }
 
@@ -245,6 +268,7 @@ const itemRow = (item: FoundItem, query: string): Row => {
 			label: item.name,
 			url: item.url,
 		},
+		{ type: item.bundle ? "BundleThumbnail" : "Asset", id: item.id },
 		false,
 	)
 
@@ -266,7 +290,6 @@ const itemRow = (item: FoundItem, query: string): Row => {
 		sub.append(` · By ${item.creator}`)
 	}
 
-	loadThumb(row, item.bundle ? "BundleThumbnail" : "Asset", item.id)
 	return row
 }
 
@@ -285,7 +308,7 @@ export const btrFastSearch = {
 		let picked = false
 		const rows = new Map<HTMLElement, Row>()
 
-		const render = (selectFirst: boolean) => {
+		const render = () => {
 			const info = getInfo()
 			if (!info) {
 				return
@@ -296,12 +319,17 @@ export const btrFastSearch = {
 			const next: Row[] = []
 
 			if (query) {
-				const matches = matchFriends(friends, query, MAX_FRIENDS)
-				next.push(...matches.map((match) => userRow(match.friend, query, true)))
+				const person = personQuery(query)
+				const matches = matchFriends(friends, person.name, MAX_FRIENDS, person.usernameOnly)
+				next.push(...matches.map((match) => userRow(match.friend, person.name, true)))
 
-				const user = found?.query === query.toLowerCase() ? found.user : null
+				const user = found?.query === person.name.toLowerCase() ? found.user : null
 				if (user && !matches.some((match) => match.friend.id === user.id)) {
-					next.push(userRow(user, query, false))
+					const friend = friends.some((other) => other.id === user.id)
+					const row = userRow(user, person.name, friend)
+					// Several words are more often a game or item, so Enter still searches for those.
+					row.notFirst = !person.usernameOnly && person.name.includes(" ")
+					next.splice(friendsBefore(matches, person), 0, row)
 				}
 
 				if (shown) {
@@ -310,20 +338,31 @@ export const btrFastSearch = {
 				}
 			}
 
+			const before = new Map([...rows.values()].map((row) => [row.li.dataset["key"], row]))
+
 			rows.clear()
 			for (const row of next) {
 				rows.set(row.li, row)
+
+				// The picture stays as it is, so it doesn't blink on every letter typed.
+				const old = before.get(row.li.dataset["key"])
+				if (old) {
+					part(row, "thumb").replaceWith(part(old, "thumb"))
+				}
+
+				loadThumb(row)
 			}
 
 			info.container.replaceChildren(...next.map((row) => row.li))
 
-			const kept = previousKey ? next.find((row) => row.li.dataset["key"] === previousKey) : null
+			const kept =
+				picked && previousKey ? next.find((row) => row.li.dataset["key"] === previousKey) : null
 
 			if (kept) {
 				select(info, kept.li)
-			} else if (selectFirst || (previousKey && !kept) || !selectedRow(info)) {
+			} else if (!picked || previousKey || !selectedRow(info)) {
 				// Enter opens a person like Fast User Search did; for anything else it still searches.
-				const person = next.find((row) => row.entry.kind === "user")
+				const person = next.find((row) => row.entry.kind === "user" && !row.notFirst)
 				select(info, person?.li ?? info.container.nextElementSibling)
 			}
 
@@ -346,17 +385,21 @@ export const btrFastSearch = {
 			}
 		}
 
-		const lookUpUser = (text: string) => {
+		const lookUpUser = (name: string, again = true) => {
 			const abort = (userAbort = new AbortController())
 
-			void findUsername(text, abort.signal).then(
+			void findUsername(name, abort.signal).then(
 				(user) => {
-					if (!abort.signal.aborted && text === query) {
-						found = { query: text.toLowerCase(), user }
-						render(false)
+					if (!abort.signal.aborted) {
+						found = { query: name.toLowerCase(), user }
+						render()
 					}
 				},
-				() => {},
+				() => {
+					if (!abort.signal.aborted && again) {
+						userTimer = setTimeout(lookUpUser, USER_RETRY_DELAY, name, false)
+					}
+				},
 			)
 		}
 
@@ -374,7 +417,7 @@ export const btrFastSearch = {
 			]).then(([games, items]) => {
 				if (!abort.signal.aborted && text === query) {
 					shown = { query: text, games, items }
-					render(!picked)
+					render()
 				}
 			})
 		}
@@ -394,7 +437,7 @@ export const btrFastSearch = {
 					(list) => {
 						friends = list
 						if (query) {
-							render(false)
+							render()
 						}
 					},
 					() => {
@@ -421,11 +464,14 @@ export const btrFastSearch = {
 			searchAbort?.abort()
 			loadFriends()
 
-			if (found && found.query !== text.toLowerCase()) {
+			const person = personQuery(text)
+
+			if (found && found.query !== person.name.toLowerCase()) {
 				found = null
 			}
 
 			const searching =
+				!person.usernameOnly &&
 				text.length >= MIN_SEARCH_LENGTH &&
 				(SETTINGS.get("general.fastSearchGames") || SETTINGS.get("general.fastSearchItems"))
 
@@ -434,10 +480,10 @@ export const btrFastSearch = {
 				shown = null
 			}
 
-			render(true)
+			render()
 
-			if (USERNAME.test(text)) {
-				userTimer = setTimeout(lookUpUser, USER_DELAY, text)
+			if (person.isUsername) {
+				userTimer = setTimeout(lookUpUser, USER_DELAY, person.name)
 			}
 
 			if (searching) {
