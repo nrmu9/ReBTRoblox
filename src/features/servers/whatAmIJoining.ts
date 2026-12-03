@@ -2,6 +2,7 @@ import { places, presence as presenceCache, thumbnails, users } from "@/api/cach
 import { defineFeature } from "@/runtime/define"
 import { observe, waitFor } from "@/dom/watch"
 import { html } from "@/dom/html"
+import { heldSpace, keepSpace } from "@/dom/holdSpace"
 import type { ServerDetails, ServerLocation } from "@/platform/messages"
 import { delay, must } from "@/util"
 import { getCachedServerDetails, getServerDetails, lookUpJoin } from "@/features/servers/serverDetails"
@@ -136,7 +137,7 @@ const buildPanel = () =>
 	html`<section class="btr-joining padding-x-xlarge padding-bottom-large">
 		<div class="btr-joining-card radius-medium bg-shift-100 flex flex-col gap-small">
 			<div class="flex items-center gap-medium">
-				<img class="btr-joining-icon radius-medium" alt="" hidden />
+				<span class="btr-joining-icon radius-medium bg-shift-200"><img alt="" hidden /></span>
 				<div class="flex flex-col min-width-0">
 					<span
 						class="btr-joining-game text-title-medium content-emphasis text-truncate-end"
@@ -149,7 +150,7 @@ const buildPanel = () =>
 	</section>`
 
 const render = (panel: HTMLElement, state: Joining) => {
-	const icon = req<HTMLImageElement>(panel, ".btr-joining-icon")
+	const icon = req<HTMLImageElement>(panel, ".btr-joining-icon > img")
 	icon.hidden = !state.icon
 	if (state.icon && icon.src !== state.icon) {
 		icon.src = state.icon
@@ -446,15 +447,37 @@ const showJoining = (launch: Launch) => {
 	signal.addEventListener("abort", () => clearInterval(ticker), { once: true })
 
 	update()
+
+	// Held while details arrive one by one.
+	const rows = req(panel, ".btr-joining-rows")
+	const heldAs = `joining-${launch.kind}${SETTINGS.get("gamedetails.joiningAlwaysLookUp") ? "-lookup" : ""}`
+	const held = heldSpace(heldAs)
+
+	if (held) {
+		rows.classList.add("btr-joining-held")
+		rows.style.minHeight = `${held}px`
+	}
+
+	const release = () => {
+		rows.classList.remove("btr-joining-held")
+		rows.style.removeProperty("min-height")
+
+		if (!signal.aborted) {
+			keepSpace(heldAs, rows.offsetHeight)
+		}
+	}
+
 	const onClientStarted = () => {
 		state.clientStarted = true
 		update()
 	}
 
 	void followRobloxDialog(panel, close, onClientStarted, signal)
-	void gather(state, update, signal).catch((err: unknown) => {
-		console.warn("[btr] What Am I Joining", err)
-	})
+	void gather(state, update, signal)
+		.catch((err: unknown) => {
+			console.warn("[btr] What Am I Joining", err)
+		})
+		.finally(release)
 }
 
 /** A dialog saying which server a join is going to, from the launch frame Roblox opens. */

@@ -2179,14 +2179,24 @@ html
 	flex: none;
 	width: 48px;
 	height: 48px;
+	overflow: hidden;
+}
+
+.btr-joining-icon > img {
+	width: 100%;
+	height: 100%;
 	object-fit: cover;
+}
+
+.btr-joining-icon > img[hidden] {
+	display: none;
 }
 
 .btr-joining-rows {
 	margin: 0;
 }
 
-.btr-joining-rows:empty {
+.btr-joining-rows:empty:not(.btr-joining-held) {
 	display: none;
 }
 
