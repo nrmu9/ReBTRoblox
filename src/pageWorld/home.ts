@@ -31,6 +31,9 @@ interface FriendProfile {
 	names: { username: string }
 }
 
+// Whose row Roblox turned out not to show.
+const NO_FRIENDS_KEY = "ReBTRoblox:homeNoFriends"
+
 interface FriendsListProps {
 	friendsList?: unknown[]
 	carouselName?: string
@@ -64,21 +67,28 @@ export const homeFunctions = {
 			// FriendsCarouselContainer
 			(props) => "profileUserId" in props && "carouselName" in props,
 			(target, thisArg, args) => {
+				const isHome = args[0]["carouselName"] === "WebHomeFriendsCarousel"
+				const userId = String(args[0]["profileUserId"])
+				// A row that goes away once loaded is better not drawn before.
+				const noFriends = isHome && localStorage.getItem(NO_FRIENDS_KEY) === userId
+
 				// disable MustHideConnections so that friends load in faster
 				reactHook.hijackUseState(
 					(value, index) => value === false && index === 4,
-					(value, initial) => (initial ? true : value),
+					(value, initial) => (initial && !noFriends ? true : value),
 					false,
 				)
 
 				const result = target.apply(thisArg, args)
 
-				// MustHideConnections is on: mark it for the profile code.
-				if (reactHook.renderTarget?.state?.[4]?.[0] === false) {
-					const noFriendsLabel = reactHook.querySelector(result, ".friends-carousel-0-friends")
+				// Without friends, or with them hidden, Roblox turns the row off again.
+				const shown = reactHook.renderTarget?.state?.[4]?.[0]
 
-					if (noFriendsLabel) {
-						noFriendsLabel.props.className = `${noFriendsLabel.props.className} btr-friends-carousel-disabled`
+				if (isHome && shown === noFriends) {
+					if (shown) {
+						localStorage.removeItem(NO_FRIENDS_KEY)
+					} else {
+						localStorage.setItem(NO_FRIENDS_KEY, userId)
 					}
 				}
 
