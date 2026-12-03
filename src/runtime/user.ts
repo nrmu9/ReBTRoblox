@@ -1,4 +1,6 @@
+import { api, isApiError } from "@/api"
 import { deferredPromise } from "@/util/deferred"
+import { delay } from "@/util/delay"
 import { isNewShell } from "@/dom/hydration"
 import { injectScript } from "@/platform/messaging"
 import { isId, isRecord } from "@/platform/pageInput"
@@ -46,19 +48,48 @@ export const watchSignedInUser = (): void => {
 	})
 }
 
-/** create: the first answer of Roblox's own auth request says who is signed in. */
-export const watchCreateSignedInUser = (): void => {
+// How long after the page loads Roblox's own answer is waited for, then the waits between our own asks.
+const AUTH_WAITS = [3e3, 5e3, 15e3, 60e3]
+
+/** create: the answer of Roblox's own auth request says who is signed in, or ours when that isn't seen. */
+export const watchCreateSignedInUser = (wait: (ms: number) => Promise<void> = delay): Promise<void> => {
 	injectScript.call("hijackAuth")
 
-	let authed = false
+	let known = false
+
+	const found = (userId: number) => {
+		if (!known) {
+			known = true
+			settle(userId)
+		}
+	}
 
 	injectScript.listen("onFirstAuth", (json) => {
-		if (authed) {
-			return
-		}
+		const userId = isRecord(json) ? json["id"] : null
 
-		authed = true
-		const userId = isRecord(json) ? json["id"] : -1
-		settle(isId(userId) ? userId : -1)
+		// An error says nothing about who is signed in.
+		if (isId(userId)) {
+			found(userId)
+		}
 	})
+
+	const ask = async () => {
+		for (const ms of AUTH_WAITS) {
+			await wait(ms)
+
+			if (known) {
+				return
+			}
+
+			try {
+				found((await api.users.authenticated()).id)
+			} catch (err) {
+				if (isApiError(err) && err.status === 401) {
+					found(-1)
+				}
+			}
+		}
+	}
+
+	return new Promise((resolve) => ready(() => void ask().then(resolve)))
 }

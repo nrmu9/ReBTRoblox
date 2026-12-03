@@ -80,7 +80,7 @@ SETTINGS.load(() => {
 			siteStarted = true
 
 			if (site === "create") {
-				watchCreateSignedInUser()
+				void watchCreateSignedInUser()
 			} else {
 				watchSignedInUser()
 			}
