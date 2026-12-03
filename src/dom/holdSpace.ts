@@ -5,6 +5,8 @@ import { btrLocalStorage } from "@/platform/localStorage"
 const KEPT_FOR = 90 * 24 * 60 * 60e3
 // What hasn't filled its space by then won't.
 const HELD_FOR = 5000
+// Still short of its usual height, it may be waiting for Roblox.
+const HELD_LONGEST = 15000
 
 const keyOf = (name: string) => `heldSpace-${name}`
 
@@ -29,9 +31,17 @@ export const holdRow = (holder: HTMLElement, above: HTMLElement, name: string, s
 		style.removeProperty("align-items")
 	}
 
-	const held = setTimeout(() => {
+	const release = () => {
 		learn()
 		stop()
+	}
+
+	let held = setTimeout(() => {
+		if (above.offsetHeight < heldSpace(name) - 1) {
+			held = setTimeout(release, HELD_LONGEST - HELD_FOR)
+		} else {
+			release()
+		}
 	}, HELD_FOR)
 
 	// Anything else in it would take the row.

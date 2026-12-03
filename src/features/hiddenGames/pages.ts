@@ -27,7 +27,9 @@ const placeInAbout = (content: Element, section: HTMLElement) => {
 }
 
 const QUIET_FOR = 300
-const LONGEST_UNSETTLED = 2500
+const LONGEST_UNSETTLED = 4000
+// The community's header, still loading above the tab.
+const HEADER_LOADING = ".group-profile-header .MuiSkeleton-root"
 
 /** Once the page has drawn its own parts of the tab, which would each push ours down. */
 const settled = (content: Element, signal: AbortSignal): Promise<void> =>
@@ -39,11 +41,19 @@ const settled = (content: Element, signal: AbortSignal): Promise<void> =>
 			resolve()
 		}
 
-		let quiet = setTimeout(done, QUIET_FOR)
+		const whenQuiet = () => {
+			if (document.querySelector(HEADER_LOADING)) {
+				quiet = setTimeout(whenQuiet, QUIET_FOR)
+			} else {
+				done()
+			}
+		}
+
+		let quiet = setTimeout(whenQuiet, QUIET_FOR)
 		const last = setTimeout(done, LONGEST_UNSETTLED)
 		const sizes = new ResizeObserver(() => {
 			clearTimeout(quiet)
-			quiet = setTimeout(done, QUIET_FOR)
+			quiet = setTimeout(whenQuiet, QUIET_FOR)
 		})
 
 		sizes.observe(content)
