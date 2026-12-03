@@ -1368,6 +1368,10 @@ html .btr-profile .btr-profile-hidden-games {
 		flex: none;
 		white-space: nowrap;
 	}
+
+	> h2 ~ * {
+		align-self: center;
+	}
 }
 
 /* Roblox's layout stacks its heading and carousel in one box; the heading and tools share its first row. Doubled to outrank Roblox's own class, added later. */
@@ -1381,13 +1385,20 @@ html .btr-profile .btr-profile-hidden-games {
 		order: -2;
 	}
 
+	/* What another extension puts by the heading, such as Rayward's bar, stays there. */
+	> h2 ~ span {
+		flex: none;
+		order: -2;
+		align-self: center;
+	}
+
 	/* Taller than the heading; the negative margin keeps Roblox's row height. */
 	> .btr-community-tools {
 		order: -1;
 		margin-block: -4px;
 	}
 
-	> :not(h2, .btr-community-tools) {
+	> :not(h2, span, .btr-community-tools) {
 		flex: 0 0 100%;
 		min-width: 0;
 	}
@@ -1399,6 +1410,13 @@ html .btr-profile .btr-profile-hidden-games {
 	min-width: 0;
 	max-width: 320px;
 	margin-left: auto;
+}
+
+/* With another extension's bar by the title there's no room left, so the tools take the next row, edge to edge. */
+.btr-profile-groups .container-header:has(> h2 ~ :not(.btr-community-tools)) > .btr-community-tools {
+	flex: 1 0 100%;
+	max-width: none;
+	margin-left: 0;
 }
 
 .btr-community-tools .btr-community-filter {
