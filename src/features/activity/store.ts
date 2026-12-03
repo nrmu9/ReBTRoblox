@@ -72,7 +72,7 @@ let dbPromise: Promise<IDBDatabase> | null = null
 
 export const openDb = (): Promise<IDBDatabase> =>
 	(dbPromise ??= new Promise((resolve, reject) => {
-		const req = indexedDB.open(DB_NAME, 3)
+		const req = indexedDB.open(DB_NAME, 4)
 
 		req.onupgradeneeded = (ev) => {
 			const db = req.result
@@ -98,6 +98,11 @@ export const openDb = (): Promise<IDBDatabase> =>
 			if (ev.oldVersion < 3) {
 				// Who an event is about, so a name seen once outlives the account.
 				must(req.transaction, "upgrade").objectStore("events").createIndex("other", "otherId")
+			}
+
+			if (ev.oldVersion < 4) {
+				// The newest events are found without stepping over samples, which far outnumber them.
+				must(req.transaction, "upgrade").objectStore("events").createIndex("kind", ["kind", "at"])
 			}
 		}
 
@@ -296,34 +301,38 @@ export const fillNames = async (found: readonly EventNames[]): Promise<void> => 
 	await committed(tx)
 }
 
+/** The newest events but samples, before one at `before` with id `beforeId`. */
 export const getRecentEvents = async (before = Infinity, beforeId = Infinity, limit = 30) => {
 	const db = await openDb()
-	const index = db.transaction("events").objectStore("events").index("at")
-	const found: ActivityEvent[] = []
+	const index = db.transaction("events").objectStore("events").index("kind")
 
-	await new Promise<void>((resolve, reject) => {
-		const req = index.openCursor(IDBKeyRange.upperBound(before), "prev")
+	const newestOf = (kind: string) =>
+		new Promise<ActivityEvent[]>((resolve, reject) => {
+			const found: ActivityEvent[] = []
+			const req = index.openCursor(IDBKeyRange.bound([kind, -Infinity], [kind, before]), "prev")
 
-		req.onerror = () => reject(req.error)
-		req.onsuccess = () => {
-			const cursor = req.result
+			req.onerror = () => reject(req.error)
+			req.onsuccess = () => {
+				const cursor = req.result
 
-			if (!cursor || found.length >= limit) {
-				resolve()
-				return
+				if (!cursor || found.length >= limit) {
+					resolve(found)
+					return
+				}
+
+				const event = cursor.value as ActivityEvent & { id: number }
+
+				if (!(event.at === before && event.id >= beforeId)) {
+					found.push(event)
+				}
+
+				cursor.continue()
 			}
+		})
 
-			const event = cursor.value as ActivityEvent & { id: number }
-
-			if (event.kind !== "sample" && !(event.at === before && event.id >= beforeId)) {
-				found.push(event)
-			}
-
-			cursor.continue()
-		}
-	})
-
-	return found
+	const kinds = [...EVENT_KINDS].filter((kind) => kind !== "sample")
+	const found = (await Promise.all(kinds.map(newestOf))).flat()
+	return found.toSorted((a, b) => b.at - a.at || (b.id ?? 0) - (a.id ?? 0)).slice(0, limit)
 }
 
 /** Paged, as one message holding all of it can pass the browser's message size limit. */

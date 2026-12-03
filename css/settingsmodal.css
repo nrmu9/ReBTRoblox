@@ -2817,6 +2817,11 @@ div.btr-setting-text {
 	font-size: 13px;
 }
 
+/* A page of Recent, drawn again as names arrive. */
+.btr-panel-page {
+	display: contents;
+}
+
 .btr-panel-list {
 	display: flex;
 	flex-direction: column;

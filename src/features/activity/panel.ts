@@ -1,8 +1,8 @@
-import { games as gameDetails, groups as groupCache, thumbnails as thumbs } from "@/api/cache"
+import { games as gameDetails, groups as groupCache } from "@/api/cache"
 import { emit } from "@/dom/btrEvents"
 import { storage, type ActivityProgress } from "@/platform/extensionStorage"
 import { BATCH, chunks } from "@/api/helpers"
-import { must } from "@/util"
+import { delay, must } from "@/util"
 import { isRecord } from "@/api/check"
 import {
 	displayNameOf,
@@ -18,7 +18,7 @@ import { clockFormat } from "@/util/clock"
 import { getRecentEvents, getWatchChecks, forceCheck, type ForceTarget } from "@/features/activity/data"
 import { openActivity } from "@/features/activity/dialog"
 import { burstLabel, peopleLabel } from "@/features/activity/labels"
-import { chevron, faceStack, STACK_SIZE, thumbnails, timeRange } from "@/features/activity/logs"
+import { chevron, faceStack, fillFaces, fillThumb, timeRange, type LogThumb } from "@/features/activity/logs"
 import { burstKey, firstEvent, groupBursts, itemEvents, openTail } from "@/features/activity/bursts"
 import { checkedText, checkNowButton, dayHeading, startOfDay } from "@/features/activity/shared"
 import { openShell, type Shell } from "@/features/activity/shell"
@@ -28,49 +28,46 @@ import { openTracked } from "@/features/activity/trackDialog"
 import { renderYou } from "@/features/activity/you"
 import { dateFormat } from "@/util/date"
 import { on } from "@/dom/events"
-import { req, findAll } from "@/dom/query"
+import { req } from "@/dom/query"
 
 const PAGE = 20
 
-const gameInfo = async (ids: number[]) => {
-	const info = new Map<number, { name: string; icon?: string | undefined; href?: string }>()
-
-	const games = await gameDetails.list(ids)
-	const iconOf = await thumbnails(
-		"place",
-		games.map((game) => game.rootPlaceId),
-	)
-
-	for (const game of games) {
-		info.set(game.id, {
-			name: game.name,
-			icon: iconOf(game.rootPlaceId),
-			href: `/games/${game.rootPlaceId}`,
-		})
-	}
-
-	return info
+interface Thumb {
+	kind: LogThumb
+	id: number
 }
 
-const groupInfo = async (ids: number[]) => {
-	const info = new Map<number, { name: string; icon?: string | undefined; href?: string }>()
+interface Info {
+	name: string
+	thumb: Thumb
+	href: string
+}
 
-	for (const batch of chunks(ids, BATCH.groups)) {
-		const [groups, iconOf] = await Promise.all([
-			groupCache.list(batch),
-			thumbs.getMany("GroupIcon", batch, "150x150", { placeholders: true }),
-		])
+const gameInfo = async (ids: number[]): Promise<Map<number, Info>> =>
+	new Map(
+		(await gameDetails.list(ids)).map((game) => [
+			game.id,
+			{
+				name: game.name,
+				thumb: { kind: "place", id: game.rootPlaceId },
+				href: `/games/${game.rootPlaceId}`,
+			},
+		]),
+	)
 
-		for (const group of groups) {
-			info.set(group.id, {
+const groupInfo = async (ids: number[]): Promise<Map<number, Info>> => {
+	const lists = await Promise.all(chunks(ids, BATCH.groups).map((batch) => groupCache.list(batch)))
+
+	return new Map(
+		lists.flat().map((group) => [
+			group.id,
+			{
 				name: group.name,
-				icon: iconOf.get(group.id),
+				thumb: { kind: "group", id: group.id },
 				href: `/communities/${group.id}`,
-			})
-		}
-	}
-
-	return info
+			},
+		]),
+	)
 }
 
 /** Whose event it is: a person, or a game or community folded into the same ids. */
@@ -81,12 +78,13 @@ const ownerOf = (userId: number) =>
 			? ({ kind: "game", id: (-userId - 2) / 2 } as const)
 			: ({ kind: "group", id: (-userId - 1) / 2 } as const)
 
-const otherName = (event: ActivityEvent, others: UserNames) =>
-	event.displayName || event.name || displayNameOf(others, must(event.otherId, "other id"))
+/** Blank until they're known. */
+const otherName = (event: ActivityEvent, others: UserNames | null) =>
+	event.displayName || event.name || (others ? displayNameOf(others, must(event.otherId, "other id")) : "")
 
 const named = (value: unknown) => (value as { name?: string } | undefined)?.name ?? "something"
 
-const summarize = (event: ActivityEvent, ownUserId: number | null, others: UserNames): string => {
+const summarize = (event: ActivityEvent, ownUserId: number | null, others: UserNames | null): string => {
 	if (event.kind === "profileChanged") {
 		const { before, after } = event
 
@@ -138,7 +136,7 @@ const summarize = (event: ActivityEvent, ownUserId: number | null, others: UserN
 }
 
 const row = (options: {
-	image?: string | undefined
+	thumb?: Thumb | undefined
 	square?: boolean
 	title: string
 	href?: string | undefined
@@ -158,8 +156,8 @@ const row = (options: {
 	const img = req<HTMLImageElement>(item, "img")
 	img.classList.toggle("btr-panel-square", !!options.square)
 
-	if (options.image) {
-		img.src = options.image
+	if (options.thumb) {
+		fillThumb(img, options.thumb.kind, options.thumb.id)
 	}
 
 	if (options.href) {
@@ -196,6 +194,9 @@ const pager = (panel: HTMLElement, next: () => Promise<boolean>) => {
 
 	return more
 }
+
+// Names not here by then are put in as they come; Roblox can hold them up for long.
+const NAMES_WAIT = 250
 
 const RECENT_BATCH = 100
 const RECENT_BURSTS = { keyOf: burstKey, dayOf: startOfDay }
@@ -260,40 +261,48 @@ const renderRecent = async (panel: HTMLElement, ownUserId: number | null) => {
 		const userIds = owners.filter((owner) => owner.kind === "user").map((owner) => owner.id)
 		const gameIds = owners.filter((owner) => owner.kind === "game").map((owner) => owner.id)
 		const groupIds = owners.filter((owner) => owner.kind === "group").map((owner) => owner.id)
-		const stacked = page.flatMap((item) =>
-			item.burst
-				? [...new Set(item.events.map((event) => event.otherId))].slice(0, STACK_SIZE)
-				: [item.event.otherId],
-		)
+		const holder = html`<div class="btr-panel-page"></div>`
+		list.append(holder)
 
-		const [names, faces, games, groups, others] = await Promise.all([
-			userNames(userIds),
-			thumbnails("headshot", [...userIds, ...stacked.filter((id): id is number => !!id)]),
-			gameInfo([...new Set(gameIds)]),
-			groupInfo([...new Set(groupIds)]),
-			nameEvents(page.flatMap(itemEvents)),
-		])
+		const dayBefore = lastDay
+		const open = new Set<number>()
+		let names: UserNames | null = null
+		let others: UserNames | null = null
+		let games = new Map<number, Info>()
+		let groups = new Map<number, Info>()
 
-		for (const [i, item] of page.entries()) {
-			const first = firstEvent(item)
-			const day = startOfDay(first.at)
+		lastDay = startOfDay(firstEvent(must(page.at(-1), "item")).at)
 
-			if (day !== lastDay) {
-				lastDay = day
-				list.append(dayHeading(day))
+		const draw = () => {
+			const nodes: HTMLElement[] = []
+			let day = dayBefore
+
+			for (const [i, item] of page.entries()) {
+				const first = firstEvent(item)
+
+				if (startOfDay(first.at) !== day) {
+					day = startOfDay(first.at)
+					nodes.push(dayHeading(day))
+				}
+
+				nodes.push(drawItem(item, i, must(owners[i], "owner")))
 			}
 
-			const owner = must(owners[i], "owner")
+			holder.replaceChildren(...nodes)
+		}
+
+		const drawItem = (item: (typeof page)[number], i: number, owner: (typeof owners)[number]) => {
+			const first = firstEvent(item)
 			const info =
 				owner.kind === "user"
 					? {
-							name: displayNameOf(names, owner.id),
-							icon: faces(owner.id),
-							href: profileLink(names, owner.id),
+							name: names ? displayNameOf(names, owner.id) : "",
+							thumb: { kind: "headshot", id: owner.id } satisfies Thumb,
+							href: names ? profileLink(names, owner.id) : undefined,
 						}
 					: ((owner.kind === "game" ? games : groups).get(owner.id) ?? {
 							name: owner.kind === "game" ? "A game" : "A community",
-							icon: undefined,
+							thumb: undefined,
 							href: undefined,
 						})
 
@@ -303,11 +312,11 @@ const renderRecent = async (panel: HTMLElement, ownUserId: number | null) => {
 
 			const eventRow = (event: ActivityEvent) =>
 				row({
-					image: theirs(event) ? faces(event.otherId!) : info.icon,
+					thumb: theirs(event) ? { kind: "headshot", id: event.otherId! } : info.thumb,
 					square: owner.kind !== "user",
 					title: theirs(event) ? otherName(event, others) : info.name,
 					href: theirs(event)
-						? event.gone
+						? event.gone || !others
 							? undefined
 							: profileLink(others, must(event.otherId, "other id"))
 						: info.href,
@@ -322,48 +331,84 @@ const renderRecent = async (panel: HTMLElement, ownUserId: number | null) => {
 				})
 
 			if (!item.burst) {
-				list.append(eventRow(first))
-				continue
+				return eventRow(first)
 			}
 
 			const rows = html`<div class="btr-burst-rows" hidden></div>`
+
+			const expand = (expanded: boolean) => {
+				if (expanded && !rows.childElementCount) {
+					rows.append(...item.events.map(eventRow))
+				}
+
+				if (expanded) {
+					open.add(i)
+				} else {
+					open.delete(i)
+				}
+
+				rows.hidden = !expanded
+				summary.setAttribute("aria-expanded", String(expanded))
+			}
+
 			const summary = row({
-				image: info.icon,
+				thumb: info.thumb,
 				square: owner.kind !== "user",
 				title: info.name,
 				href: info.href,
 				subtitle: timeRange(item.events),
 				detail: burstLabel(first, item.events.length, first.userId === ownUserId),
-				onOpen: () => {
-					if (!rows.childElementCount) {
-						rows.append(...item.events.map(eventRow))
-					}
-
-					rows.hidden = !rows.hidden
-					summary.setAttribute("aria-expanded", String(!rows.hidden))
-				},
+				onOpen: () => expand(!!rows.hidden),
 			})
 
 			summary.classList.add("btr-burst-summary")
-			summary.setAttribute("aria-expanded", "false")
 			summary.append(chevron())
 
 			if (first.otherId) {
 				const faceRow = faceStack(item.events)
 				faceRow.classList.add("btr-burst-stack-small")
-				findAll<HTMLImageElement>(faceRow, "img[data-user]").forEach((img) => {
-					const url = faces(Number(img.dataset["user"]))
-					if (url) {
-						img.src = url
-					}
-				})
+				fillFaces(faceRow)
 				req(summary, ".btr-friendlog-kind").before(faceRow)
 			}
 
+			expand(open.has(i))
 			const burst = html`<div class="btr-burst"></div>`
 			burst.append(summary, rows)
-			list.append(burst)
+			return burst
 		}
+
+		let drawn = false
+		let redraw = 0
+
+		// What comes after the first draw is put in together, at most once a frame.
+		const late = () => {
+			if (drawn) {
+				cancelAnimationFrame(redraw)
+				redraw = requestAnimationFrame(draw)
+			}
+		}
+
+		const keep = <T>(promise: Promise<T>, put: (value: T) => void) =>
+			promise.then(
+				(value) => {
+					put(value)
+					late()
+				},
+				(err) => console.warn("[btr] recent activity", err),
+			)
+
+		const asked = [
+			keep(userNames(userIds), (found) => (names = found)),
+			keep(nameEvents(page.flatMap(itemEvents)), (found) => (others = found)),
+			...(gameIds.length ? [keep(gameInfo([...new Set(gameIds)]), (found) => (games = found))] : []),
+			...(groupIds.length
+				? [keep(groupInfo([...new Set(groupIds)]), (found) => (groups = found))]
+				: []),
+		]
+
+		await Promise.race([Promise.all(asked), delay(NAMES_WAIT)])
+		draw()
+		drawn = true
 
 		return pending.length > 0 || !exhausted
 	}
@@ -417,16 +462,12 @@ const renderPeople = async (panel: HTMLElement, ownUserId: number | null, shell:
 		const page = ids.slice(shown, shown + PAGE)
 		shown += page.length
 
-		const [names, faces, checked] = await Promise.all([
-			userNames(page),
-			thumbnails("headshot", page),
-			Promise.all(page.map(checkedOf)),
-		])
+		const [names, checked] = await Promise.all([userNames(page), Promise.all(page.map(checkedOf))])
 
 		for (const [i, id] of page.entries()) {
 			const name = displayNameOf(names, id)
 			const item = row({
-				image: faces(id),
+				thumb: { kind: "headshot", id },
 				title: name,
 				href: profileLink(names, id),
 				subtitle: usernameOf(names, id),
@@ -484,7 +525,7 @@ const renderTracked = async (panel: HTMLElement, kind: "game" | "group", shell: 
 		for (const id of page) {
 			const name = info.get(id)?.name ?? (kind === "game" ? `Game ${id}` : `Community ${id}`)
 			const item = row({
-				image: info.get(id)?.icon,
+				thumb: info.get(id)?.thumb,
 				square: true,
 				title: name,
 				href: info.get(id)?.href,

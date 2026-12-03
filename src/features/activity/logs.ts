@@ -14,14 +14,40 @@ import { req, findAll, find } from "@/dom/query"
 import { dateFormat } from "@/util/date"
 import { must } from "@/util"
 
-type LogThumb = "headshot" | "badge" | "place" | "asset"
+export type LogThumb = "headshot" | "badge" | "place" | "asset" | "group"
 
 const THUMBS: Record<LogThumb, Omit<ThumbRequest, "id">> = {
 	headshot: { type: "AvatarHeadShot", size: "48x48", circular: true },
 	badge: { type: "BadgeIcon", size: "150x150" },
 	place: { type: "PlaceIcon", size: "50x50" },
 	asset: { type: "Asset", size: "150x150" },
+	group: { type: "GroupIcon", size: "150x150" },
 }
+
+/** Sets the picture as soon as it's ready, as one Roblox is still making can take seconds. */
+export const fillThumb = (img: HTMLImageElement, kind: LogThumb, id: number): void => {
+	const known = thumbs.peek({ ...THUMBS[kind], id })
+
+	if (known) {
+		img.src = known
+		return
+	}
+
+	const { type, size, ...options } = THUMBS[kind]
+	void thumbs.getMany(type, [id], size, { ...options, placeholders: kind === "group" }).then((urls) => {
+		const url = urls.get(id)
+
+		if (url) {
+			img.src = url
+		}
+	})
+}
+
+/** The same for every `img[data-user]` in root. */
+export const fillFaces = (root: Element): void =>
+	findAll<HTMLImageElement>(root, "img[data-user]").forEach((img) =>
+		fillThumb(img, "headshot", Number(img.dataset["user"])),
+	)
 
 export const thumbnails = async (kind: LogThumb, ids: number[]) => {
 	const { type, size, ...options } = THUMBS[kind]
@@ -460,24 +486,7 @@ const friendBurst = (events: ActivityEvent[], isOwn: boolean, names: LogNames) =
 	return summary
 }
 
-const loadFaces = async (entries: HTMLElement[]) => {
-	const images: HTMLImageElement[] = []
-	entries.forEach((row) =>
-		findAll<HTMLImageElement>(row, "img[data-user]").forEach((img) => images.push(img)),
-	)
-
-	const urlOf = await thumbnails(
-		"headshot",
-		images.map((img) => Number(img.dataset["user"])),
-	)
-
-	for (const img of images) {
-		const url = urlOf(Number(img.dataset["user"]))
-		if (url) {
-			img.src = url
-		}
-	}
-}
+const loadFaces = (entries: HTMLElement[]) => entries.forEach(fillFaces)
 
 const friendEntry = (event: ActivityEvent, isOwn: boolean, names: LogNames) => {
 	const row = html`<a
