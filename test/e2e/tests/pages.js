@@ -32,8 +32,8 @@ module.exports = [
 				".btr-profile-favorites",
 				".btr-profile-playerbadges",
 				"#btr-injected-inventory",
-				".btr-wrapper-Friends",
-				".btr-currently-wearing",
+				...t.needsOwnRequests(".btr-wrapper-Friends"),
+				...t.needsOwnRequests(".btr-currently-wearing"),
 			])
 			await t.screenshot("page")
 		},
@@ -63,7 +63,7 @@ module.exports = [
 				".btr-download-button",
 				".btr-explorer-button",
 				".btr-thumb-btn-container",
-				".btr-item-fact",
+				...t.needsOwnRequests(".btr-item-fact"),
 			])
 			await t.screenshot("page")
 		},

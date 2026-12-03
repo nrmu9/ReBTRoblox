@@ -21,7 +21,7 @@ Other flags: `--jobs=4` (tests at a time), `--timeout=30` (seconds per test), `-
 
 Chrome is found in `BTR_CHROME`, then `~/.cache/rebtroblox-chrome` and `~/.cache/puppeteer`, then the usual install places. Firefox is found in `BTR_FIREFOX`, then Developer Edition, Nightly and release. Each run builds into its own folder under `artifacts/e2e/` and uses a throwaway browser profile.
 
-Firefox replays Chrome's recordings. WebDriver BiDi can't see the add-on's background requests in Firefox, so there they hit the cut network and features that fetch from the background don't appear.
+Firefox replays Chrome's recordings. WebDriver BiDi can't see the add-on's own requests in Firefox, from its background or its content scripts, so there they hit the cut network and features that need an answer don't appear. Tests wrap what depends on one in `t.needsOwnRequests(...)`, which leaves it out there.
 
 ## Adding a test
 
