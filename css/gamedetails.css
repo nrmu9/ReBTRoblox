@@ -11,6 +11,10 @@ div.page-content {
 	max-width: 1000px;
 }
 
+.btr-mid-container.btr-mid-loading {
+	margin-bottom: 100vh;
+}
+
 body .btr-game-main-container {
 	padding: 12px;
 	margin-top: 12px;

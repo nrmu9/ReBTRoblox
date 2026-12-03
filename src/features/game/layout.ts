@@ -43,6 +43,10 @@ const moveTabs = (ctx: FeatureContext, page: HTMLElement) => {
 	ctx.watch("#about", (about) => about.classList.remove("active"), { root: page, once: true })
 }
 
+/** Keeps the tabs out of view until Roblox has drawn what goes above them. */
+const LOADING_CLASS = "btr-mid-loading"
+const ABOUT_WAIT = 5000
+
 const moveReactAbout = (ctx: FeatureContext, main: HTMLElement, mid: HTMLElement, parent: HTMLElement) => {
 	mid.append(parent)
 
@@ -50,6 +54,7 @@ const moveReactAbout = (ctx: FeatureContext, main: HTMLElement, mid: HTMLElement
 		"#btr-description-wrapper",
 		(description) => {
 			main.append(description)
+			mid.classList.remove(LOADING_CLASS)
 			redirectEvents(description, parent)
 		},
 		{ root: parent, once: true },
@@ -88,7 +93,9 @@ const moveContent = (ctx: FeatureContext, page: HTMLElement) => {
 	const main = html`<div class="col-xs-12 btr-game-main-container section-content">
 		<div class="placeholder-main"></div>
 	</div>`
-	const mid = html`<div class="col-xs-12 btr-mid-container"></div>`
+	const mid = html`<div class="col-xs-12 btr-mid-container ${LOADING_CLASS}"></div>`
+
+	setTimeout(() => mid.classList.remove(LOADING_CLASS), ABOUT_WAIT)
 
 	ctx.watch(
 		".game-main-content",
@@ -112,6 +119,7 @@ const moveContent = (ctx: FeatureContext, page: HTMLElement) => {
 				)
 			} else {
 				main.append(about)
+				mid.classList.remove(LOADING_CLASS)
 				moveLegacyAbout(ctx, page, mid)
 			}
 		},

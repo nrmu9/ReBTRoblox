@@ -1,6 +1,6 @@
 import { defineFeature } from "@/runtime/define"
 import { gameUniverseId } from "@/features/game/dom"
-import { watch } from "@/dom/watch"
+import { waitFor, watch } from "@/dom/watch"
 import { html } from "@/dom/html"
 import { api, orNull } from "@/api"
 import { delay, formatNumber } from "@/util"
@@ -13,6 +13,8 @@ import { req } from "@/dom/query"
 
 /** Past events read at most. */
 const PAST_LIMIT = 40
+const DESCRIPTION = "#btr-description-wrapper, .game-description-container"
+const DESCRIPTION_WAIT = 3000
 const ROBLOX_EVENTS = ".virtual-event-game-details-container:not(.btr-past-events)"
 /** Below this width Roblox shows its events two to a row, else three. */
 const NARROW = 900
@@ -151,7 +153,7 @@ const pastSection = (events: GameEvent[], signal: AbortSignal) => {
 	let perRow = 0
 
 	// Roblox's grid sizes tiles from these, which it only sets while showing events of its own.
-	const sizer = new ResizeObserver(() => {
+	const size = () => {
 		const robloxGrid = document.querySelector<HTMLElement>(
 			`${ROBLOX_EVENTS} .game-details-page-events-grid`,
 		)
@@ -166,7 +168,9 @@ const pastSection = (events: GameEvent[], signal: AbortSignal) => {
 		if (!shown && grid.clientWidth) {
 			showMore(perRow)
 		}
-	})
+	}
+
+	const sizer = new ResizeObserver(size)
 	sizer.observe(grid)
 	signal.addEventListener("abort", () => sizer.disconnect(), { once: true })
 
@@ -194,22 +198,39 @@ const pastSection = (events: GameEvent[], signal: AbortSignal) => {
 	}
 
 	on(more, "click", () => showMore(perRow * MORE_ROWS))
-	return section
+	return { section, size }
 }
 
-const placePast = (section: HTMLElement, signal: AbortSignal) => {
+const placePast = async (events: GameEvent[], signal: AbortSignal) => {
+	// Drawn late by Roblox, and it would push these down.
+	await waitFor(DESCRIPTION, { timeout: DESCRIPTION_WAIT, signal })
+
+	if (signal.aborted) {
+		return
+	}
+
+	const { section, size } = pastSection(events, signal)
+
 	// After Roblox's upcoming events, which can show up later than these.
 	watch(
 		".game-about-tab-container",
 		(about) => {
 			if (!section.isConnected) {
 				about.prepend(section)
+				size()
 			}
 		},
 		{ signal, once: true },
 	)
 
-	watch(ROBLOX_EVENTS, (upcoming) => upcoming.after(section), { signal })
+	watch(
+		ROBLOX_EVENTS,
+		(upcoming) => {
+			upcoming.after(section)
+			size()
+		},
+		{ signal },
+	)
 	signal.addEventListener("abort", () => section.remove(), { once: true })
 }
 
@@ -221,7 +242,7 @@ export const addGameEvents = async (universeId: number, signal: AbortSignal) => 
 	const past = pastEvents(parseEvents(json), now)
 
 	if (past.length && !signal.aborted) {
-		placePast(pastSection(past, signal), signal)
+		await placePast(past, signal)
 	}
 }
 
