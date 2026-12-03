@@ -9,6 +9,7 @@ import { SHARED_DATA } from "@/platform/sharedData"
 import { loggedInUser, loggedInUserPromise } from "@/runtime/user"
 import { defineFeature } from "@/runtime/define"
 import { find, findAll, req } from "@/dom/query"
+import { heldSpace, keepSpace } from "@/dom/holdSpace"
 import { initNavOrder } from "@/features/navigation/navOrder"
 import { isNewShell } from "@/dom/hydration"
 import { on } from "@/dom/events"
@@ -440,6 +441,26 @@ export const Navigation = {
 				? `${SIDEBAR_ITEM} > a:is([href*="${path}"], [href="${path.slice(10)}"])`
 				: `${SIDEBAR_ITEM} > a[href*="${path}"]`
 
+		// A server-rendered sidebar shows long before it can be changed, so CSS does it until then.
+		const root = document.documentElement
+		const attached = SETTINGS.get("navigation.enabled") && location.host !== "create.roblox.com"
+		let signedOut = false
+
+		const hideEarly = (name: string) => {
+			root.classList.toggle(
+				`btr-hide-${name}`,
+				attached && !signedOut && !Navigation.elements[name]?.enabled,
+			)
+		}
+
+		/** Keeps the place of an item that can only be added later. */
+		const holdSidebarItem = (name: string) => {
+			root.classList.toggle(
+				`btr-hold-${name}`,
+				attached && !signedOut && !!Navigation.elements[name]?.enabled,
+			)
+		}
+
 		const hideSidebarItem = (name: string, label: string, selector: string, enabled = true) => {
 			Navigation.register(name, {
 				label,
@@ -447,6 +468,7 @@ export const Navigation = {
 				enabled,
 
 				update(node: HTMLElement) {
+					hideEarly(name)
 					;(node.parentElement ?? node).style.display = this.enabled ? "" : "none"
 				},
 			})
@@ -544,6 +566,7 @@ export const Navigation = {
 			enabled: true,
 
 			update(node: HTMLElement) {
+				hideEarly("sidebar_messages")
 				;(node.parentElement ?? node).style.display = this.enabled ? "" : "none"
 			},
 
@@ -563,6 +586,7 @@ export const Navigation = {
 			enabled: true,
 
 			update(node: HTMLElement) {
+				hideEarly("sidebar_friends")
 				;(node.parentElement ?? node).style.display = this.enabled ? "" : "none"
 			},
 
@@ -622,6 +646,8 @@ export const Navigation = {
 								</a>`,
 							)
 						}
+
+						keepSpace("blogfeed", blogfeed.offsetHeight)
 					}
 
 					backgroundScript.send("requestBlogFeed", (posts) => posts && updateBlogFeed(posts))
@@ -634,7 +660,28 @@ export const Navigation = {
 			},
 		})
 
-		if (SETTINGS.get("navigation.enabled") && location.host !== "create.roblox.com") {
+		const HIDEABLE = ["home", "trade", "plus", "shop", "giftcards", "messages", "friends"]
+
+		const markEarly = () => {
+			HIDEABLE.forEach((name) => hideEarly(`sidebar_${name}`))
+			;["activity", "money", "blogfeed"].forEach((name) => holdSidebarItem(`sidebar_${name}`))
+		}
+
+		markEarly()
+
+		if (heldSpace("blogfeed")) {
+			// With the list's gap, less the feed's own margin.
+			root.style.setProperty("--btr-blogfeed-space", `${heldSpace("blogfeed") + 5}px`)
+		}
+
+		void loggedInUserPromise.then((userId) => {
+			if (userId === -1) {
+				signedOut = true
+				markEarly()
+			}
+		})
+
+		if (attached) {
 			injectScript.call("navigation")
 			initNavOrder()
 
