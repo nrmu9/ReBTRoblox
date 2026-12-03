@@ -2172,7 +2172,7 @@ html
 
 .btr-joining-row dt {
 	flex: none;
-	width: 96px;
+	width: 80px;
 	margin: 0;
 	font-weight: inherit;
 }
@@ -2188,20 +2188,16 @@ html
 	color: var(--color-content-system-alert, currentColor);
 }
 
-/* One bar while hidden, however narrow the dialog; the whole ID shows on hover. */
+/* As a block it's one bar even where the ID takes two lines, so showing it moves nothing. */
 .btr-joining-spoiler {
 	display: inline-block;
-	max-width: 100%;
-	overflow: hidden;
 	vertical-align: top;
-	white-space: nowrap;
 	border-radius: 2px;
 	background: currentColor;
 	transition: background-color 0.2s ease;
 }
 
 .btr-joining-spoiler:hover {
-	white-space: normal;
 	background: transparent;
 }
 
