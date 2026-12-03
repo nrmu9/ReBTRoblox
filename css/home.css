@@ -7,6 +7,25 @@
 
 .btr-game-hover-fix {
 	transition-delay: 0s !important;
+
+	/* Roblox adds and takes out this button on a timer of its own, after the tile has moved or even been left. */
+	button:has(> .icon-filled-three-dots-horizontal) {
+		transition: opacity 0.1s;
+		animation: btr-hover-button-in 0.15s;
+	}
+
+	&:not(.focused, :focus-within)
+		button:has(> .icon-filled-three-dots-horizontal):not([aria-expanded="true"], [data-state="open"]) {
+		opacity: 0;
+		animation: none;
+		pointer-events: none;
+	}
+}
+
+@keyframes btr-hover-button-in {
+	from {
+		opacity: 0;
+	}
 }
 
 .btr-hidden-rows {
