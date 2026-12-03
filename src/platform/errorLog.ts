@@ -1,5 +1,4 @@
 import { storage } from "@/platform/extensionStorage"
-import { IS_BACKGROUND_PAGE } from "@/platform/env"
 import { backgroundScript, contentScript, injectScript } from "@/platform/messaging"
 import { isKey, isText } from "@/platform/pageInput"
 
@@ -164,7 +163,7 @@ const send = (where: string, value: unknown) => {
 		where,
 		message: clip(message, 500),
 		...(stack ? { stack: cleanStack(stack) } : {}),
-		...(typeof location === "object" && !IS_BACKGROUND_PAGE ? { page: location.pathname } : {}),
+		...(typeof location === "object" && !__BACKGROUND__ ? { page: location.pathname } : {}),
 	}
 
 	const key = errorKey(entry)
@@ -175,7 +174,7 @@ const send = (where: string, value: unknown) => {
 
 	lastSent.set(key, entry.at)
 
-	if (IS_BACKGROUND_PAGE) {
+	if (__BACKGROUND__) {
 		record(entry)
 	} else {
 		backgroundScript.send("errorLog", entry)
@@ -218,7 +217,7 @@ export const startErrorLog = (where: "content" | "background") => {
 		})
 	}
 
-	if (IS_BACKGROUND_PAGE) {
+	if (__BACKGROUND__) {
 		contentScript.listen("errorLog", (entry) => {
 			if (entry && typeof entry.message === "string" && typeof entry.where === "string") {
 				record({

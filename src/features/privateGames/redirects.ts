@@ -1,4 +1,3 @@
-import { IS_BACKGROUND_PAGE } from "@/platform/env"
 import { contentScript } from "@/platform/messaging"
 import { SETTINGS } from "@/platform/settings"
 import { gamePlaceId } from "@/features/privateGames/status"
@@ -32,7 +31,7 @@ const noteRedirect = (details: chrome.webRequest.OnBeforeRedirectDetails) => {
 	}
 }
 
-if (IS_BACKGROUND_PAGE && chrome.webRequest) {
+if (__BACKGROUND__ && chrome.webRequest) {
 	// Registered at startup, as a service worker only wakes for listeners added then.
 	chrome.webRequest.onBeforeRedirect.addListener(noteRedirect, {
 		urls: ["*://www.roblox.com/games/*", "*://www.roblox.com/*/games/*"],

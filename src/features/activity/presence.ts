@@ -1,6 +1,5 @@
 import { storage } from "@/platform/extensionStorage"
 import { isId, isRecord } from "@/platform/pageInput"
-import { IS_BACKGROUND_PAGE } from "@/platform/env"
 import { backgroundScript, contentScript } from "@/platform/messaging"
 import {
 	announceChange,
@@ -56,7 +55,7 @@ const sameState = (segment: PresenceSegment, observation: Observation) =>
 // Pages hand what they see to the background, which writes it in order.
 let record = (observations: Observation[]) => backgroundScript.send("recordPresences", observations)
 
-if (IS_BACKGROUND_PAGE) {
+if (__BACKGROUND__) {
 	let queue = Promise.resolve()
 
 	const apply = async (observations: Observation[]) => {

@@ -1,5 +1,4 @@
 import { api, orNull } from "@/api"
-import { IS_BACKGROUND_PAGE } from "@/platform/env"
 import { contentScript } from "@/platform/messaging"
 import { delay } from "@/util"
 
@@ -9,7 +8,7 @@ import { delay } from "@/util"
 const RESERVATIONS = 10
 const RESERVATION_GAP = 1000
 
-if (IS_BACKGROUND_PAGE) {
+if (__BACKGROUND__) {
 	const reserve = async (userId: number) => {
 		// Sent as the browser, as RoValra does.
 		for (let i = 0; i < RESERVATIONS; i++) {

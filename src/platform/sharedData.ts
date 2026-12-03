@@ -1,7 +1,7 @@
 import { deferredPromise } from "@/util/deferred"
 import type { DeferredPromise } from "@/util/deferred"
 import { setImmediate } from "@/dom/util"
-import { IS_BACKGROUND_PAGE, IS_CHROME } from "@/platform/env"
+import { IS_CHROME } from "@/platform/env"
 import { backgroundScript, contentScript } from "@/platform/messaging"
 import { RULE_IDS } from "@/platform/netRules"
 import type { BlogPost } from "@/platform/messages"
@@ -108,7 +108,7 @@ export const SHARED_DATA = {
 	set<K extends SharedKey>(key: K, value: SharedValues[K]) {
 		this.data[key] = value
 
-		if (IS_BACKGROUND_PAGE && this._loaded) {
+		if (__BACKGROUND__ && this._loaded) {
 			setImmediate(() => this.updateData())
 		}
 	},
@@ -118,7 +118,7 @@ export const SHARED_DATA = {
 	},
 
 	async init() {
-		if (IS_BACKGROUND_PAGE) {
+		if (__BACKGROUND__) {
 			contentScript.listenAll({
 				getSharedData: (_, respond) => {
 					respond(this.data)
@@ -174,10 +174,10 @@ export const SHARED_DATA = {
 }
 
 // Published for the registered payload script, which cannot see module scope.
-if (!IS_BACKGROUND_PAGE) {
+if (!__BACKGROUND__) {
 	window.ReBTRoblox = Object.assign(window.ReBTRoblox ?? {}, { SHARED_DATA })
 }
 
-if (IS_BACKGROUND_PAGE) {
+if (__BACKGROUND__) {
 	SHARED_DATA.init()
 }

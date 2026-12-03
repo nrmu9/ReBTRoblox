@@ -1,7 +1,6 @@
 import { storage } from "@/platform/extensionStorage"
 import { api, isApiError, orNull } from "@/api"
 import type { Responder } from "@/platform/messages"
-import { IS_BACKGROUND_PAGE } from "@/platform/env"
 import { everyMinute } from "@/platform/everyMinute"
 import { contentScript } from "@/platform/messaging"
 import { delay } from "@/util"
@@ -583,7 +582,7 @@ export const answer = <T>(promise: Promise<T>, respond: Responder<T | null>) =>
 		},
 	)
 
-if (IS_BACKGROUND_PAGE) {
+if (__BACKGROUND__) {
 	SETTINGS.load(() => {
 		everyMinute(runScan)
 		runScan()

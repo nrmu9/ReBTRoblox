@@ -2,6 +2,8 @@
 declare const __DEV__: boolean
 /** Build-time IS_MANIFEST_V3. */
 declare const __MV3__: boolean
+/** The background script, whose code the other scripts then leave out. */
+declare const __BACKGROUND__: boolean
 /** Release builds: the manifest injects the stylesheets; dev builds reload them. */
 declare const __MANIFEST_CSS__: boolean
 /** Firefox builds, and Chrome dev builds made with --passkey-proxy: see src/features/creatorHubPasskeys. */

@@ -1,4 +1,4 @@
-import { IS_BACKGROUND_PAGE, IS_FIREFOX } from "@/platform/env"
+import { IS_FIREFOX } from "@/platform/env"
 import type {
 	BackgroundMessage,
 	FromPage,
@@ -357,7 +357,7 @@ export const contentScript = {
 	},
 }
 
-if (IS_BACKGROUND_PAGE) {
+if (__BACKGROUND__) {
 	// Named ports are a feature's own (src/features/creatorHubPasskeys).
 	chrome.runtime.onConnect.addListener((port) => !port.name && contentScript.onPortAdded(port))
 }

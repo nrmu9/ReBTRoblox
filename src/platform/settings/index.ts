@@ -1,5 +1,4 @@
 import { deferredPromise } from "@/util/deferred"
-import { IS_BACKGROUND_PAGE } from "@/platform/env"
 import type { PageSettings } from "@/platform/messages"
 import { backgroundScript, contentScript } from "@/platform/messaging"
 import { DEFAULT_SETTINGS, getSettingDef, SETTING_PATHS } from "@/features/settings"
@@ -104,7 +103,7 @@ const flush = (isRetry = false) => {
 }
 
 const scheduleSave = () => {
-	if (!IS_BACKGROUND_PAGE || !loaded || loadError || saveTimer) {
+	if (!__BACKGROUND__ || !loaded || loadError || saveTimer) {
 		return
 	}
 
@@ -139,7 +138,7 @@ const apply = (path: string, value: unknown, isDefault: boolean, save: boolean) 
 
 	if (loaded) {
 		if (save) {
-			if (IS_BACKGROUND_PAGE) {
+			if (__BACKGROUND__) {
 				scheduleSave()
 			} else {
 				backgroundScript.send("setSetting", { path, value, default: isDefault })
@@ -294,7 +293,7 @@ export const SETTINGS = {
 		if (!firstLoad) {
 			firstLoad = true
 
-			if (IS_BACKGROUND_PAGE) {
+			if (__BACKGROUND__) {
 				loadFromStorage()
 			}
 		}
@@ -352,7 +351,7 @@ export const SETTINGS = {
 			}
 		}
 
-		if (IS_BACKGROUND_PAGE) {
+		if (__BACKGROUND__) {
 			loadError = false
 			scheduleSave()
 		}
@@ -372,7 +371,7 @@ export const SETTINGS = {
 	},
 }
 
-if (IS_BACKGROUND_PAGE) {
+if (__BACKGROUND__) {
 	// A message can wake the worker, so its handler would otherwise run before the settings are read.
 	contentScript.whenReady = (run) => SETTINGS.load(run)
 

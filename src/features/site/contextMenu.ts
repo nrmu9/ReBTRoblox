@@ -1,5 +1,5 @@
 import { onDomChanged, setImmediate } from "@/dom/util"
-import { IS_BACKGROUND_PAGE, IS_CHROME } from "@/platform/env"
+import { IS_CHROME } from "@/platform/env"
 import { backgroundScript, contentScript } from "@/platform/messaging"
 import type { ContextMenuItems } from "@/platform/messages"
 import { SETTINGS } from "@/platform/settings"
@@ -591,8 +591,8 @@ const createPageMenu = () => {
 }
 
 /** In a page, where its elements add to the menu; null in the background, which builds the menu. */
-export const ContextMenu = IS_BACKGROUND_PAGE ? null : createPageMenu()
+export const ContextMenu = __BACKGROUND__ ? null : createPageMenu()
 
-if (IS_BACKGROUND_PAGE) {
+if (__BACKGROUND__) {
 	startBackgroundMenu()
 }

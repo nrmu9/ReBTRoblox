@@ -1,7 +1,6 @@
 import { isRecord } from "@/api/check"
 import { storage } from "@/platform/extensionStorage"
 import type { Responder } from "@/platform/messages"
-import { IS_BACKGROUND_PAGE } from "@/platform/env"
 import { contentScript } from "@/platform/messaging"
 import { SETTINGS } from "@/platform/settings"
 import { must } from "@/util"
@@ -26,10 +25,6 @@ export interface PresenceRecord {
 	/** The server, which is how playing together is found. */
 	gameId?: string
 }
-
-// Ids no user can have: negative, odd for communities and even for games.
-export const groupSubject = (groupId: number): number => -(groupId * 2 + 1)
-export const gameSubject = (universeId: number): number => -(universeId * 2 + 2)
 
 export interface AvatarItem {
 	id: number
@@ -534,7 +529,7 @@ export const checkLevel = async (fresh = false): Promise<void> => {
 	}
 }
 
-if (IS_BACKGROUND_PAGE) {
+if (__BACKGROUND__) {
 	SETTINGS.load(() => {
 		const update = () => {
 			setLimit(Number(SETTINGS.get("profile.activityLimit")) || 0)

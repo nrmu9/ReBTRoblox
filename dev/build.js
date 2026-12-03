@@ -27,7 +27,7 @@ const PASSKEY_FRAME = "passkeyFrame"
 const PASSKEY_RELAY = "passkeyRelay"
 
 // main is a classic script too: as a module Firefox ran it after Roblox had painted.
-const CLASSIC = ["background", "content", "inject", ...(PASSKEY_PROXY ? [PASSKEY_FRAME, PASSKEY_RELAY] : [])]
+const CLASSIC = ["content", "inject", ...(PASSKEY_PROXY ? [PASSKEY_FRAME, PASSKEY_RELAY] : [])]
 const ASSETS = ["css", "res"]
 // The oldest browsers the manifests install on, which the code is built for.
 const FIREFOX_MIN = 140
@@ -298,6 +298,7 @@ const shared = {
 		// Dev builds add the stylesheets from script, which reloads them.
 		__MANIFEST_CSS__: JSON.stringify(!dev),
 		__PASSKEY_PROXY__: JSON.stringify(PASSKEY_PROXY),
+		__BACKGROUND__: "false",
 	},
 }
 
@@ -312,6 +313,14 @@ const moduleId = (file) => {
 const lazyFile = (id) => `js/${LAZY_DIR}/${id.replace(/\.tsx?$/, "")}.js`
 
 const LAZY_IMPORT = /import\("btr-lazy:([^"]+)"\)/g
+
+// Plain data and functions with no state of their own, so the scripts that use them each have a copy.
+const STATELESS = new Set([
+	"engine/Constants.ts",
+	"features/avatar/itemTypes.ts",
+	"features/hiddenPages/parse.ts",
+	"features/spending/data.ts",
+])
 
 /** Shared by the builds; used is null (every module offered) until the page and lazy builds have run. */
 const graph = {
@@ -514,7 +523,7 @@ const shareStartup = (used) => ({
 			})
 			const id = moduleId(resolved.path)
 
-			if (resolved.errors.length || !id || !graph.startup.has(id)) {
+			if (resolved.errors.length || !id || STATELESS.has(id) || !graph.startup.has(id)) {
 				return undefined
 			}
 
@@ -680,7 +689,7 @@ const sharedPageCode = async (groups) => {
 	const promoted = new Set()
 
 	for (const [id, by] of reach) {
-		if (by.length > 1 && by.some((name) => name.startsWith("page:"))) {
+		if (by.length > 1 && !STATELESS.has(id) && by.some((name) => name.startsWith("page:"))) {
 			if (graph.lazy.has(id)) {
 				throw new Error(`${id} is loaded with import(), but ${by.join(", ")} import it statically`)
 			}
@@ -821,9 +830,10 @@ const run = async () => {
 	}
 	fs.mkdirSync(path.join(OUT, "js"), { recursive: true })
 
-	const classic = {
+	const classicConfig = (names, define) => ({
 		...shared,
-		entryPoints: CLASSIC.map(entry),
+		define: { ...shared.define, ...define },
+		entryPoints: names.map(entry),
 		format: "iife",
 		metafile: true,
 		plugins: [
@@ -834,12 +844,16 @@ const run = async () => {
 				},
 			},
 		],
-	}
+	})
+
+	const classic = [classicConfig(CLASSIC, {}), classicConfig(["background"], { __BACKGROUND__: "true" })]
 
 	let layout
 
 	if (watch) {
-		await (await esbuild.context(classic)).watch()
+		for (const config of classic) {
+			await (await esbuild.context(config)).watch()
+		}
 
 		// The content builds depend on each other's layout, so any change runs them all again.
 		let queue = Promise.resolve()
@@ -878,7 +892,7 @@ const run = async () => {
 		await watcher.rebuild()
 		await queue
 	} else {
-		;[layout] = await Promise.all([buildContent(), esbuild.build(classic)])
+		;[layout] = await Promise.all([buildContent(), ...classic.map((config) => esbuild.build(config))])
 	}
 
 	copyAssets()

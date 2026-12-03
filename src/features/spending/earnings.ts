@@ -1,6 +1,5 @@
 import { netRefunds } from "@/features/spending/data"
 import { api } from "@/api"
-import { IS_BACKGROUND_PAGE } from "@/platform/env"
 import { contentScript } from "@/platform/messaging"
 import { delay } from "@/util"
 import {
@@ -256,7 +255,7 @@ const groupPending = async (groupId: number): Promise<PendingSoon | null> => {
 	return cached ? pendingSoon(cached.page.pending, cached.hold, Date.now()) : null
 }
 
-if (IS_BACKGROUND_PAGE) {
+if (__BACKGROUND__) {
 	contentScript.listenAll({
 		earningsRefresh(userId, respond) {
 			answer(

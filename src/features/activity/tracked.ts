@@ -8,14 +8,13 @@ import { sampleDue, type Point } from "@/features/activity/samples"
 import {
 	announceChange,
 	committed,
-	gameSubject,
 	getState,
-	groupSubject,
 	isFull,
 	openDb,
 	setState,
 	type ActivityEvent,
 } from "@/features/activity/store"
+import { gameSubject, groupSubject } from "@/features/activity/subjects"
 import { SETTINGS } from "@/platform/settings"
 import { TRACKED_INTERVALS } from "@/features/activity/schedule"
 import { factorOf } from "@/features/activity/speeds"

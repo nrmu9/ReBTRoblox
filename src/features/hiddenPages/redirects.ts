@@ -1,4 +1,3 @@
-import { IS_BACKGROUND_PAGE } from "@/platform/env"
 import { contentScript } from "@/platform/messaging"
 import { SETTINGS } from "@/platform/settings"
 import { type HiddenTarget, redirectTarget } from "@/features/hiddenPages/paths"
@@ -32,7 +31,7 @@ const noteRedirect = (details: chrome.webRequest.OnBeforeRedirectDetails) => {
 	}
 }
 
-if (IS_BACKGROUND_PAGE && chrome.webRequest) {
+if (__BACKGROUND__ && chrome.webRequest) {
 	const hosts = ["www.roblox.com", "web.roblox.com"]
 	const paths = ["/users/*", "/*/users/*", "/catalog/*", "/*/catalog/*", "/bundles/*", "/*/bundles/*"]
 
