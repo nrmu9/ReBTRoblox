@@ -81,6 +81,92 @@ const runResponse = (request: PageRequest, json: unknown) => {
 	}
 }
 
+const runRequest = (fns: readonly ((request: PageRequest) => void)[], request: PageRequest) => {
+	for (const fn of fns) {
+		try {
+			fn(request)
+		} catch (ex) {
+			console.error(ex)
+		}
+	}
+}
+
+const hijackResponse = (request: PageRequest, res: Response): Response => {
+	if (!request.onResponse.length) {
+		return res
+	}
+
+	hijackFunction(res, "clone", (target, thisArg, args) => {
+		return hijackResponse(request, target.apply(thisArg, args) as Response)
+	})
+
+	hijackFunction(res, "json", (target, thisArg, args) => {
+		const promise = target.apply(thisArg, args) as Promise<unknown>
+
+		return promise.then((json) => {
+			runResponse(request, json)
+			return json
+		})
+	})
+
+	hijackFunction(res, "text", (target, thisArg, args) => {
+		const promise = target.apply(thisArg, args) as Promise<string>
+
+		return promise.then((text) => {
+			try {
+				const json: unknown = JSON.parse(text)
+
+				runResponse(request, json)
+
+				text = JSON.stringify(json)
+			} catch (ex) {
+				console.error(ex)
+			}
+
+			return text
+		})
+	})
+
+	return res
+}
+
+/** RoSeal's fetch hands on a Request for every call; it goes out as it came unless a hook edits its body. */
+const fetchWithRequest = async (
+	send: (input: Request, init?: RequestInit) => Promise<Response>,
+	input: Request,
+	init: RequestInit | undefined,
+): Promise<Response> => {
+	const request: PageRequest = {
+		method: init?.method ?? input.method,
+		url: input.url,
+		onRequest: [],
+		onResponse: [],
+	}
+
+	runRequest(xhrTransforms, request)
+
+	if (!request.onRequest.length) {
+		return hijackResponse(request, await send(input, init))
+	}
+
+	let body: unknown
+
+	try {
+		body = init?.body ?? ((await input.clone().text()) || undefined)
+	} catch {
+		// Its body was read already, so sending it fails as it would have.
+		return send(input, init)
+	}
+
+	request.body = body
+	runRequest(request.onRequest, request)
+
+	const sent =
+		request.body === body ? send(input, init) : send(input, { ...init, body: request.body as BodyInit })
+
+	return hijackResponse(request, await sent)
+}
+
 export const hijackXHR = (fn: (request: PageRequest) => void) => {
 	xhrTransforms.push(fn)
 
@@ -99,21 +185,8 @@ export const hijackXHR = (fn: (request: PageRequest) => void) => {
 					onResponse: [],
 				}
 
-				for (const fn of xhrTransforms) {
-					try {
-						fn(request)
-					} catch (ex) {
-						console.error(ex)
-					}
-				}
-
-				for (const fn of request.onRequest) {
-					try {
-						fn(request)
-					} catch (ex) {
-						console.error(ex)
-					}
-				}
+				runRequest(xhrTransforms, request)
+				runRequest(request.onRequest, request)
 
 				const init: Partial<PageRequest> & Record<string, unknown> = { ...request }
 
@@ -123,46 +196,17 @@ export const hijackXHR = (fn: (request: PageRequest) => void) => {
 
 				args[1] = init
 
-				const hijackResponse = (res: Response): Response => {
-					if (!request.onResponse.length) {
-						return res
-					}
+				return (target.apply(thisArg, args) as Promise<Response>).then((res) =>
+					hijackResponse(request, res),
+				)
+			}
 
-					hijackFunction(res, "clone", (target, thisArg, args) => {
-						return hijackResponse(target.apply(thisArg, args) as Response)
-					})
-
-					hijackFunction(res, "json", (target, thisArg, args) => {
-						const promise = target.apply(thisArg, args) as Promise<unknown>
-
-						return promise.then((json) => {
-							runResponse(request, json)
-							return json
-						})
-					})
-
-					hijackFunction(res, "text", (target, thisArg, args) => {
-						const promise = target.apply(thisArg, args) as Promise<string>
-
-						return promise.then((text) => {
-							try {
-								const json: unknown = JSON.parse(text)
-
-								runResponse(request, json)
-
-								text = JSON.stringify(json)
-							} catch (ex) {
-								console.error(ex)
-							}
-
-							return text
-						})
-					})
-
-					return res
-				}
-
-				return (target.apply(thisArg, args) as Promise<Response>).then(hijackResponse)
+			if (url instanceof Request) {
+				return fetchWithRequest(
+					(...sent) => target.apply(thisArg, sent) as Promise<Response>,
+					url,
+					params,
+				)
 			}
 
 			return target.apply(thisArg, args)
