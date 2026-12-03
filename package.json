@@ -37,12 +37,12 @@
 		"publish:chrome:auth": "node dev/webstore.js --auth"
 	},
 	"devDependencies": {
-		"@types/chrome": "^0.3.7",
+		"@types/chrome": "^0.3.9",
 		"@types/three": "^0.187.0",
 		"draco3d": "^1.5.7",
 		"esbuild": "^0.28.2",
-		"oxlint": "^1.93.0",
-		"prettier": "^3.10.1",
+		"oxlint": "^1.96.0",
+		"prettier": "^3.10.2",
 		"puppeteer-core": "26.0.0",
 		"typescript": "^7.0.2"
 	},
