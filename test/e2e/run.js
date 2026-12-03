@@ -106,7 +106,7 @@ class ChromeRun {
 			await page.close()
 		}
 
-		this.extensionId = await this.browser.installExtension(extensionDir)
+		this.extensionId = (await this.browser.installExtension(extensionDir)).id
 		await this.worker()
 	}
 

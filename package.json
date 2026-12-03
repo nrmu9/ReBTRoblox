@@ -43,7 +43,7 @@
 		"esbuild": "^0.28.2",
 		"oxlint": "^1.93.0",
 		"prettier": "^3.10.1",
-		"puppeteer-core": "25.17.0",
+		"puppeteer-core": "26.0.0",
 		"typescript": "^7.0.2"
 	},
 	"dependencies": {
