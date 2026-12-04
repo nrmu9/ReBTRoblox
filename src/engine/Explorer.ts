@@ -8,6 +8,7 @@ import { SourceViewer } from "@/engine/sourceViewer"
 import { ApiDump } from "@/engine/ApiDump"
 import { classIcon, isDarkTheme } from "@/engine/classIcons"
 import { filterMatches } from "@/engine/explorerFilter"
+import { luauPath } from "@/engine/explorerPath"
 import { AssetCache } from "@/engine/AssetCache"
 import { BrickColor } from "@/engine/Constants"
 import { ByteReader } from "@/engine/Parser/ByteReader"
@@ -1255,6 +1256,54 @@ export const Explorer = (() => {
 			}
 		}
 
+		/** Studio's right-click menu for a row: at the pointer, or under the row from the keyboard. */
+		openRowMenu(item: TreeItem, row: HTMLElement, at?: { x: number; y: number }) {
+			const names: string[] = []
+			for (let node: TreeNode | undefined = item; node && "inst" in node; node = node.parent) {
+				names.unshift((node as TreeItem).inst.Name)
+			}
+
+			const copy = (text: string) => void navigator.clipboard.writeText(text).catch(() => {})
+			const items: HTMLButtonElement[] = []
+
+			if (SCRIPT_CLASSES.has(item.inst.ClassName)) {
+				items.push(
+					menuItem({
+						label: "View source",
+						onSelect: () => void this.openSourceViewer(item.inst, "Source"),
+					}),
+				)
+			}
+
+			items.push(
+				menuItem({ label: "Copy name", onSelect: () => copy(item.inst.Name) }),
+				menuItem({ label: "Copy path", onSelect: () => copy(luauPath(names)) }),
+			)
+
+			const shown = menu(row, items, {
+				label: item.inst.Name,
+				className: "btr-explorer-row-menu",
+				align: "start",
+				onClose: () => {
+					if (!this.sourceViewerModal || !at) {
+						this.listElement.focus({ preventScroll: true })
+					}
+				},
+			})
+
+			for (const entry of items) {
+				on(entry, "click", () => shown.close())
+			}
+
+			if (at) {
+				const { offsetWidth: width, offsetHeight: height } = shown.element
+				shown.element.style.left = `${Math.max(8, Math.min(at.x, innerWidth - width - 8))}px`
+				shown.element.style.top = `${Math.max(8, Math.min(at.y, innerHeight - height - 8))}px`
+			} else {
+				items[0]?.focus({ preventScroll: true })
+			}
+		}
+
 		/** Studio's keys: arrows move and open or close, Home and End jump, Enter opens. */
 		onListKey(ev: KeyboardEvent) {
 			const view = this.activeView
@@ -1262,6 +1311,26 @@ export const Explorer = (() => {
 			const current = this.selection[0]
 			const index = current ? rows.indexOf(current) : -1
 			let target: TreeItem | undefined
+
+			// Ctrl+F or / jumps to the filter, as the page's own find has nothing to find in the tree.
+			if ((ev.key === "f" && (ev.ctrlKey || ev.metaKey) && !ev.altKey) || ev.key === "/") {
+				ev.preventDefault()
+				ev.stopPropagation()
+				this.filterInput.focus()
+				this.filterInput.select()
+				return
+			}
+
+			if (ev.key === "ContextMenu" || (ev.key === "F10" && ev.shiftKey)) {
+				const line = this.lines.find((entry) => entry.item && entry.item === current)
+
+				if (current && line) {
+					ev.preventDefault()
+					ev.stopPropagation()
+					this.openRowMenu(current, line.btn)
+				}
+				return
+			}
 
 			switch (ev.key) {
 				case "ArrowDown":
@@ -1513,6 +1582,15 @@ export const Explorer = (() => {
 							} else {
 								lastClick = Date.now()
 							}
+						}
+					})
+
+					on(line.btn, "contextmenu", (ev: MouseEvent) => {
+						if (line.item) {
+							ev.preventDefault()
+							ev.stopPropagation()
+							this.select([line.item])
+							this.openRowMenu(line.item, line.btn, { x: ev.clientX, y: ev.clientY })
 						}
 					})
 

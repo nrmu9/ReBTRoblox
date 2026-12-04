@@ -141,7 +141,10 @@ export const initExplorer = async (assetId: number, assetTypeId: number | null, 
 				popover.classList.contains("visible") &&
 				!btnCont.contains(target) &&
 				!explorer.getRootElement().contains(target) &&
-				!(target instanceof Element && target.closest(".btr-explorer-model-menu"))
+				!(
+					target instanceof Element &&
+					target.closest(".btr-explorer-model-menu, .btr-explorer-row-menu")
+				)
 			) {
 				hide()
 			}
