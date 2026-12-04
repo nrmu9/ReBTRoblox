@@ -19,6 +19,7 @@ import {
 	type RBXPhysicalProperties,
 } from "@/engine/Parser/ModelParser"
 import { on } from "@/dom/events"
+import { menu, menuItem, type Menu } from "@/ui/menu"
 import { findAll, req } from "@/dom/query"
 
 /** A row of the tree: the model's root, or one of its instances. */
@@ -125,10 +126,10 @@ export const Explorer = (() => {
 
 	const widthCalcCanvas = document.createElement("canvas")
 	const ctx = must(widthCalcCanvas.getContext("2d"), "canvas context")
-	ctx.font = `300 12px "Source Sans Pro", Arial, Helvetica, sans-serif`
+	ctx.font = `400 13px "Builder Sans", "Source Sans Pro", Arial, Helvetica, sans-serif`
 
 	const getLineWidth = (text: string, depth: number) => {
-		return ctx.measureText(text).width + 47 + depth * 20
+		return ctx.measureText(text).width + 52 + depth * 20
 	}
 
 	return class {
@@ -142,7 +143,7 @@ export const Explorer = (() => {
 		originalParent: ParentNode | null = null
 
 		modelCounter = 0
-		lineHeight = 20
+		lineHeight = 24
 		active = false
 		raf: number | null = null
 
@@ -189,13 +190,26 @@ export const Explorer = (() => {
 					<div class="btr-explorer">
 						<div class="btr-explorer-header">
 							Explorer
-							<div class="btr-dropdown-container" style="display: none">
-								<button class="btr-dropdown-btn">
-									<span class="btr-dropdown-label"></span>
-									<span class="icon-down-16x16" style="vertical-align:initial"></span>
-								</button>
-								<ul class="btr-dropdown-menu" style="position:absolute;display:none"></ul>
-							</div>
+							<button
+								type="button"
+								class="btr-explorer-models"
+								aria-haspopup="menu"
+								aria-expanded="false"
+								style="display:none"
+							>
+								<span data-bind="label"></span>
+								<svg
+									viewBox="0 0 24 24"
+									fill="none"
+									stroke="currentColor"
+									stroke-width="2"
+									stroke-linecap="round"
+									stroke-linejoin="round"
+									aria-hidden="true"
+								>
+									<path d="M6 9l6 6 6-6"></path>
+								</svg>
+							</button>
 						</div>
 						<div class="btr-explorer-filter">
 							<input class="btr-explorer-filter-input" type="text" placeholder="Filter model" />
@@ -216,13 +230,10 @@ export const Explorer = (() => {
 				"`)
 
 			trapScroll(element)
-			this.dropdown = req(this.element, ".btr-dropdown-container")
+			this.dropdown = req(this.element, ".btr-explorer-models")
 			this.innerList = req(this.element, ".btr-explorer-inner-list")
 			this.listStatus = req(this.element, ".btr-explorer-list-status")
 			this.listElement = req(this.element, ".btr-explorer-list")
-
-			const dropdownBtn = req(element, ".btr-dropdown-btn")
-			const dropdownMenu = req(element, ".btr-dropdown-menu")
 
 			on(this.listElement, "click", () => {
 				this.select([])
@@ -241,24 +252,37 @@ export const Explorer = (() => {
 				this.setFilter(filterInput.value)
 			})
 
-			on(dropdownBtn, "click", (ev: Event) => {
-				ev.stopPropagation()
-				dropdownMenu.style.display = dropdownMenu.style.display === "none" ? "block" : "none"
-			})
+			let modelMenu: Menu | null = null
 
-			on(
-				document,
-				"click",
-				(ev) => {
-					if (
-						dropdownMenu.style.display !== "none" &&
-						!dropdownMenu.parentNode?.contains(ev.target as Node)
-					) {
-						dropdownMenu.style.display = "none"
-					}
-				},
-				{ capture: true },
-			)
+			on(this.dropdown, "click", (ev: Event) => {
+				ev.stopPropagation()
+
+				if (modelMenu) {
+					modelMenu.close()
+					return
+				}
+
+				const items = this.models.map((model) => {
+					const item = menuItem({
+						label: model.title,
+						role: "menuitemcheckbox",
+						onSelect: () => {
+							this.selectModel(model)
+							modelMenu?.close()
+						},
+					})
+					item.setAttribute("aria-checked", String(model === this.selectedModel))
+					return item
+				})
+
+				modelMenu = menu(this.dropdown, items, {
+					label: "Models",
+					className: "btr-explorer-model-menu",
+					onClose: () => {
+						modelMenu = null
+					},
+				})
+			})
 
 			this.select([])
 		}
@@ -320,7 +344,7 @@ export const Explorer = (() => {
 				<div class=btr-sourceviewer-modal>
 					<div class=btr-sourceviewer-container>
 						<div class=btr-sourceviewer-header>
-							<div class=btr-sourceviewer-settings-button></div>
+							<button type=button class=btr-sourceviewer-settings-button aria-label="Viewer settings" aria-expanded=false><svg viewBox="0 0 24 24" fill=none stroke=currentColor stroke-width=2 stroke-linecap=round aria-hidden=true><path d="M4 7h9M17 7h3M4 17h3M11 17h9"></path><circle cx=15 cy=7 r=2></circle><circle cx=9 cy=17 r=2></circle></svg></button>
 							<div class=btr-sourceviewer-settings>
 								<div class=btr-sourceviewer-setting-label>Tab Width</div><div class=btr-sourceviewer-setting-value><input data-sv-setting=tabwidth type=number></input></div>
 								<div class=btr-sourceviewer-setting-label>Text Wrapping</div><div class=btr-sourceviewer-setting-value><input data-sv-setting=wrapping type=checkbox></input></div>
@@ -348,11 +372,13 @@ export const Explorer = (() => {
 					ev.stopImmediatePropagation()
 				})
 
-				on(req(created, ".btr-sourceviewer-settings-button"), "click", (ev: Event) => {
+				const settingsButton = req(created, ".btr-sourceviewer-settings-button")
+				on(settingsButton, "click", (ev: Event) => {
 					ev.preventDefault()
 					ev.stopImmediatePropagation()
 
-					;(ev.target as HTMLElement).classList.toggle("active")
+					const open = settingsButton.classList.toggle("active")
+					settingsButton.setAttribute("aria-expanded", String(open))
 				})
 
 				const svSettings: Record<string, unknown> = {
@@ -433,9 +459,20 @@ export const Explorer = (() => {
 			let tab = this.sourceViewerTabs.find((x) => x.inst === inst && x.propName === propName)
 
 			if (!tab) {
-				const btn = html`<div class="btr-sourceviewer-tab">
-					${inst.Name}
-					<div class="btr-sourceviewer-tab-close">×</div>
+				const btn = html`<div class="btr-sourceviewer-tab" title="${inst.Name}">
+					<span class="btr-sourceviewer-tab-name">${inst.Name}</span>
+					<button type="button" class="btr-sourceviewer-tab-close" aria-label="Close ${inst.Name}">
+						<svg
+							viewBox="0 0 24 24"
+							fill="none"
+							stroke="currentColor"
+							stroke-width="2.5"
+							stroke-linecap="round"
+							aria-hidden="true"
+						>
+							<path d="M6 6l12 12M18 6L6 18"></path>
+						</svg>
+					</button>
 				</div>`
 				req(modal, ".btr-sourceviewer-header").append(btn)
 
@@ -1076,15 +1113,10 @@ export const Explorer = (() => {
 		selectModel(model: Model) {
 			this.selectedModel = model
 
-			req(this.dropdown, ".btr-dropdown-menu").style.display = "none"
-			req(this.dropdown, ".btr-dropdown-label").textContent = model.title
+			req(this.dropdown, "[data-bind='label']").textContent = model.title
 
 			req(this.element, ".btr-explorer-list").style.display = ""
 			req(this.element, ".btr-explorer-loading").style.display = "none"
-
-			for (const li of findAll(this.dropdown, `.btr-dropdown-menu > li`)) {
-				li.classList.toggle("selected", Number(li.getAttribute("btr-model-id")) === model.id)
-			}
 
 			this.setFilter("")
 			this.select([])
@@ -1193,7 +1225,6 @@ export const Explorer = (() => {
 		) {
 			const modelId = this.modelCounter++
 
-			const btn = html`<li btr-model-id="${modelId}"><a title="${title}">${title}</a></li>`
 			const didModelLoad = Array.isArray(modelContents)
 
 			const model: Model = Object.assign(this.createItem(modelContents ?? [], params.open ?? true), {
@@ -1205,9 +1236,6 @@ export const Explorer = (() => {
 
 			this.setIsItemOpen(model, true, this.defaultView)
 
-			on(btn, "click", () => this.selectModel(model))
-
-			req(this.dropdown, ".btr-dropdown-menu").append(btn)
 			this.models.push(model)
 
 			if (this.models.length === 1) {
