@@ -66,3 +66,32 @@ export const expectedPriceOf = (body: unknown): number | null => {
 	const price = isRecord(parsed) ? parsed["expectedPrice"] : null
 	return Number.isSafeInteger(price) && (price as number) >= 0 ? (price as number) : null
 }
+
+const COPY_WAITS_MS = [1000, 2000, 3000, 5000, 8000]
+
+/**
+ * Asks for the owned copies again until the bought one shows, as the inventory can lag behind the item's details.
+ * null if it never did, or once wanted() turns false.
+ */
+export const waitForCopies = async (
+	getCopies: () => Promise<unknown[] | null>,
+	wanted: () => boolean,
+	sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)),
+	waits: readonly number[] = COPY_WAITS_MS,
+): Promise<unknown[] | null> => {
+	for (const wait of waits) {
+		await sleep(wait)
+
+		if (!wanted()) {
+			return null
+		}
+
+		const copies = await getCopies().catch(() => null)
+
+		if (copies?.length) {
+			return wanted() ? copies : null
+		}
+	}
+
+	return null
+}

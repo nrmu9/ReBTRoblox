@@ -9,6 +9,7 @@ import {
 	expectedPriceOf,
 	isPurchaseSuccess,
 	purchaseTarget,
+	waitForCopies,
 	type PurchaseTarget,
 } from "@/features/robux/purchaseResult"
 
@@ -17,7 +18,6 @@ const SUCCESS_WINDOW_MS = 30e3
 const ANSWER_TIMEOUT_MS = 5000
 // As many owned copies as Roblox's item page asks for.
 const OWNED_LIMIT = 500
-const OWNED_RETRY_MS = [1000, 2000, 3000, 5000, 8000]
 
 interface Success extends PurchaseTarget {
 	price: number
@@ -122,22 +122,9 @@ const refreshItemDetails = async (): Promise<boolean> => {
 
 	// The new copy can reach the inventory after the details say it's owned, and the buy buttons go by the copies.
 	if (details["owned"] === true && owned.length === 0) {
-		void (async () => {
-			for (const wait of OWNED_RETRY_MS) {
-				await new Promise((resolve) => setTimeout(resolve, wait))
-
-				if (itemApp !== app || !onItsPage.test(location.pathname)) {
-					return
-				}
-
-				const later = await getOwned().catch(() => null)
-
-				if (later?.length && itemApp === app) {
-					app.setOwned(later)
-					return
-				}
-			}
-		})()
+		void waitForCopies(getOwned, () => itemApp === app && onItsPage.test(location.pathname)).then(
+			(copies) => copies && app.setOwned(copies),
+		)
 	}
 
 	return true
