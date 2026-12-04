@@ -8,26 +8,26 @@ export const NOTES: Release[] = [
 		notes: [
 			{
 				title: "Explorer",
-				text: "Studio's newer look and class icons. Right-click a row to copy its name or path, or open and close a whole branch. Filter with is: and classname:, jump to the filter with Ctrl+F or /, and copy a script from the source viewer.",
+				text: "It looks like Studio now, icons included. Right-click a row to copy its path or open its whole branch. Ctrl+F jumps to the filter, which understands Studio's is: and classname: too. Scripts have a copy button.",
 				page: "itemdetails",
 			},
 			{
 				title: "Item previews",
-				text: "The viewer buttons, body menu and R6/R15 switch match Roblox's colors. Animation buttons work by keyboard and touch, and emotes are in Roblox's menu.",
+				text: "The viewer's buttons and menus match Roblox's colors. Animations work by keyboard and touch, and emotes sit in Roblox's own menu.",
 				page: "itemdetails",
 			},
 			{
 				title: "Profiles and outfits",
-				text: "Join dates show the exact time on hover. Outfits load a page at a time, and a private inventory or no saved outfits shows the avatar worn now.",
+				text: "Hover a join date for the exact time. Outfits load a page at a time. With a private inventory or no saved outfits, you see the avatar worn now.",
 				page: "profile",
 			},
 			{
 				title: "Faster",
-				text: "Activity lists show at once, profile experiences load sooner, and outfit pictures rebuild several at a time.",
+				text: "Activity lists show up at once. Profile experiences and outfit pictures load sooner.",
 			},
 			{
 				title: "Fixes",
-				text: "Buying from the shopping cart shows the item owned without a reload. Quick search finds exact usernames, also with an @. The transactions scan stays under Roblox's limit. Works alongside RoSeal.",
+				text: "Buying from the shopping cart shows the item owned without a reload. Quick search finds exact usernames, with or without an @. The transactions scan stays under Roblox's limit. Works alongside RoSeal.",
 			},
 		],
 	},
