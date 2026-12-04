@@ -69,6 +69,34 @@ module.exports = [
 		},
 	},
 	{
+		name: "catalog-item-background",
+		async run(t) {
+			// A blank tab in front of the test's own, as after a middle click; it loads nothing, so no recording.
+			const page = (t.page = await t.newPage())
+			const front = new Promise((resolve) => page.once("popup", resolve))
+			await page.evaluate(() => void window.open("about:blank"))
+			t.pages.push(await front)
+
+			await t.open("/catalog/607702162")
+			await t.expectLoaded()
+			if ((await page.evaluate(() => document.visibilityState)) !== "hidden") {
+				t.fail("the item page should load hidden")
+			}
+
+			// The preview waits until the tab shows, then starts.
+			await t.sleep(2000)
+			await t.expectNone(".btr-preview-container-itempage")
+			await page.bringToFront()
+			await t.expectLoaded([
+				".btr-preview-container-itempage",
+				".btr-preview-btn",
+				".btr-download-button",
+				".btr-explorer-button",
+				".btr-thumb-btn-container",
+			])
+		},
+	},
+	{
 		name: "avatar",
 		async run(t) {
 			await t.open("/my/avatar")

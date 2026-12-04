@@ -54,6 +54,9 @@ module.exports = [
 		// One saved outfit, so its rebuild asks for the same things in the same order every time.
 		name: "outfit-rebuild",
 		async run(t) {
+			// Roblox asks for these only sometimes, so a recording can't count on having them.
+			t.fake("friends.roblox.com/v1/users/161/followers/count", { json: { count: 0 } })
+			t.fake("friends.roblox.com/v1/users/161/followings/count", { json: { count: 0 } })
 			await t.open("/users/161/profile")
 			await t.expectLoaded([".profile-header-buttons, .user-profile-header"])
 
@@ -219,7 +222,7 @@ module.exports = [
 				t.page.$eval(`${panel} .btr-explorer-inner-list`, (list) =>
 					Math.round((parseFloat(list.style.height) - 4) / 24),
 				)
-			const branch = async (label) => {
+			const branch = async (label, want) => {
 				await t.page.waitForFunction(() => !document.querySelector(".btr-explorer-row-menu"), {
 					timeout: 3000,
 				})
@@ -237,12 +240,15 @@ module.exports = [
 					(items, label) => items.find((item) => item.textContent.trim() === label).click(),
 					label,
 				)
-				await t.sleep(200)
+				// The list resizes on the next frame, which a busy machine puts off.
+				for (let tries = 0; tries < 30 && (await rows()) !== want; tries++) {
+					await t.sleep(100)
+				}
 				return rows()
 			}
 			const all = await rows()
-			const collapsed = await branch("Collapse all")
-			const expanded = await branch("Expand all")
+			const collapsed = await branch("Collapse all", 1)
+			const expanded = await branch("Expand all", all)
 			if (collapsed !== 1 || expanded !== all || all < 3) {
 				t.fail(`rows: ${all}, then ${collapsed} collapsed and ${expanded} expanded`)
 			}
@@ -426,8 +432,20 @@ module.exports = [
 				await t.page.keyboard.sendCharacter(name)
 
 				const row = `#btr-fastsearch-container [data-key="user:${userId}"]`
-				await t.expect(row, { visible: true })
-				const box = await (await t.page.$(row)).boundingBox()
+				// Measured in one go: rows redraw as results come in, so a found row may be gone a moment later.
+				const box = await t.page
+					.waitForFunction(
+						(row) => {
+							const rect = document.querySelector(row)?.getBoundingClientRect()
+							return rect?.width
+								? { x: rect.x, y: rect.y, width: rect.width, height: rect.height }
+								: null
+						},
+						{ timeout: t.run.waitTimeout },
+						row,
+					)
+					.then((found) => found.jsonValue())
+					.catch(() => t.fail(`not found on /home:\n      ${row}`))
 
 				await t.page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
 				await t.page.mouse.down({ button })
