@@ -5,6 +5,7 @@ import { roundButton } from "@/ui/button"
 import { dialog } from "@/ui/dialog"
 import { onEscape } from "@/ui/layers"
 import { STATE_LAYER } from "@/ui/stateLayer"
+import { spinner } from "@/ui/spinner"
 import { formatUrlName } from "@/util"
 import { req } from "@/dom/query"
 import { on } from "@/dom/events"
@@ -187,7 +188,7 @@ export const outfitStage = (outfit: Outfit, picture: string | null): Stage => {
 		aria-label="${outfitName(outfit.name)}"
 	>
 		<img class="btr-outfit-stage-picture" alt="" />
-		<span class="btr-outfit-stage-spinner"><span class="spinner spinner-default"></span></span>
+		<span class="btr-outfit-stage-spinner content-muted"></span>
 		<button
 			type="button"
 			class="flex stroke-none cursor-pointer clip group/interactable focus-visible:outline-focus padding-small radius-circle bg-over-media-100 content-default btr-outfit-stage-reset"
@@ -212,6 +213,8 @@ export const outfitStage = (outfit: Outfit, picture: string | null): Stage => {
 		</span>
 		<span class="text-body-small content-default btr-outfit-stage-note"></span>
 	</div>`
+
+	req(element, ".btr-outfit-stage-spinner").append(spinner(32))
 
 	const image = req<HTMLImageElement>(element, ".btr-outfit-stage-picture")
 	const note = req(element, ".btr-outfit-stage-note")

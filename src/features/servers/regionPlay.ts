@@ -9,6 +9,7 @@ import { SETTINGS } from "@/platform/settings"
 import { getCachedServerLocation, SERVER_DETAILS_KEY } from "@/features/servers/serverDetails"
 import { robloxDataCenters } from "@/features/servers/locations"
 import { findServerInRegion } from "@/features/servers/regionFinder"
+import { spinner } from "@/ui/spinner"
 import { stateLayer } from "@/ui/stateLayer"
 import {
 	groupRegions,
@@ -130,7 +131,6 @@ export const initRegionPlay = (placeId: number, signal: AbortSignal) => {
 					class="icon icon-filled-globe-simplified size-600 btr-region-play-globe"
 					aria-hidden="true"
 				></span>
-				<span class="btr-region-play-spinner" aria-hidden="true"></span>
 				<span class="btr-region-play-code"></span>
 			</span>
 		</button>
@@ -158,6 +158,8 @@ export const initRegionPlay = (placeId: number, signal: AbortSignal) => {
 	const go = req<HTMLButtonElement>(control, ".btr-region-play-go")
 	const more = req<HTMLButtonElement>(control, ".btr-region-play-more")
 	const anyway = req<HTMLButtonElement>(status, ".btr-region-play-anyway")
+
+	req(go, ".btr-region-play-code").before(spinner(24, "btr-region-play-spinner"))
 
 	for (const button of [go, more]) {
 		button.prepend(stateLayer())

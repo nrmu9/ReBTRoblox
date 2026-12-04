@@ -740,24 +740,10 @@ html body .server-id-text.btr-server-id-full {
 
 .btr-region-play[data-state="searching"] .btr-region-play-spinner {
 	display: block;
-	box-sizing: border-box;
-	width: 20px;
-	height: 20px;
-	margin: 2px;
-	border: 2px solid currentColor;
-	border-right-color: transparent;
-	border-radius: 50%;
-	animation: btr-region-play-spin 0.8s linear infinite;
 }
 
 .btr-region-play[data-state="searching"] .btr-region-play-globe {
 	display: none;
-}
-
-@keyframes btr-region-play-spin {
-	to {
-		transform: rotate(360deg);
-	}
 }
 
 .btr-region-play-status {

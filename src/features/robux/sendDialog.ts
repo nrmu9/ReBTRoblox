@@ -24,6 +24,7 @@ import {
 } from "@/features/robux/transferData"
 import { button as uiButton } from "@/ui/button"
 import { dialog } from "@/ui/dialog"
+import { loading } from "@/ui/spinner"
 import { iconClass, type IconSize } from "@/ui/types"
 import { on } from "@/dom/events"
 import { req } from "@/dom/query"
@@ -132,7 +133,7 @@ export const openSendRobux = (me: number, recipientId: number): void => {
 
 	const shown = dialog({
 		title: "Send Robux",
-		body: [html`<span class="spinner spinner-default"></span>`],
+		body: [loading()],
 		actions: [],
 		gap: "large",
 		size: "medium",
@@ -330,7 +331,7 @@ export const openSendRobux = (me: number, recipientId: number): void => {
 
 	const submit = async (data: Loaded, amount: number) => {
 		busy = true
-		show([html`<span class="spinner spinner-default"></span>`], [])
+		show([loading()], [])
 
 		let result: TransferResult
 
@@ -366,7 +367,7 @@ export const openSendRobux = (me: number, recipientId: number): void => {
 			on(notNow, "click", close)
 			on(ask, "click", async () => {
 				busy = true
-				show([html`<span class="spinner spinner-default"></span>`], [])
+				show([loading()], [])
 				const asked = await askParentsToSend(result.transferId, amount, pagePost).finally(() => {
 					busy = false
 				})

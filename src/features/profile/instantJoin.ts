@@ -10,6 +10,7 @@ import type { RobloxPresence } from "@/api/helpers"
 import { field, isId } from "@/api/check"
 import { button } from "@/ui/button"
 import { dialog } from "@/ui/dialog"
+import { spinner } from "@/ui/spinner"
 import { stateLayer } from "@/ui/stateLayer"
 import { loggedInUserPromise } from "@/runtime/user"
 import { on } from "@/dom/events"
@@ -448,7 +449,6 @@ export const initInstantJoin = (userId: number, signal: AbortSignal): void => {
 					<span class="btr-instant-join-glyph">
 						<span class="btr-glyph btr-glyph-bolt btr-instant-join-bolt"></span>
 						<img class="btr-instant-join-game radius-small" alt="" hidden />
-						<span class="btr-instant-join-spinner" aria-hidden="true"></span>
 						<span class="icon icon-filled-x size-600 btr-instant-join-stop"></span>
 					</span>
 					<span class="btr-instant-join-label text-label-medium text-no-wrap" aria-hidden="true">
@@ -462,6 +462,7 @@ export const initInstantJoin = (userId: number, signal: AbortSignal): void => {
 
 			const button = req<HTMLButtonElement>(wrap, "button")
 			button.prepend(stateLayer())
+			req(button, ".btr-instant-join-stop").before(spinner(20, "btr-instant-join-spinner"))
 			on(button, "click", () => void start())
 			// Looked up on the way to a click, so it's usually known by then.
 			on(button, "pointerenter", () => {

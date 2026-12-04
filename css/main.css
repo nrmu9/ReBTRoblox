@@ -2714,6 +2714,22 @@ a:hover .btr-qp,
 	background: none;
 }
 
+/* Roblox's spin, for pages whose own stylesheets lack it. */
+.btr-spinner {
+	flex: none;
+	animation: btr-spin 1s linear infinite;
+}
+
+@keyframes btr-spin {
+	to {
+		transform: rotate(1turn);
+	}
+}
+
+.btr-loading {
+	padding: 32px 0;
+}
+
 /* Bulk actions, subplace names, rich Roblox links and fewer Plus upsells */
 .btr-bulk-dialog [hidden],
 .btr-bulk-chip[hidden],

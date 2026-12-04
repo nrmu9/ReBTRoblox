@@ -972,16 +972,6 @@ body[data-btr-blocked="them"] .user-profile-header .button-container::before {
 	object-fit: cover;
 }
 
-.btr-instant-join-spinner {
-	box-sizing: border-box;
-	width: 20px;
-	height: 20px;
-	border: 2px solid currentColor;
-	border-right-color: transparent;
-	border-radius: 50%;
-	animation: btr-instant-join-spin 0.8s linear infinite;
-}
-
 .btr-instant-join-glyph:has(> .btr-instant-join-game:not([hidden])) > .btr-instant-join-spinner {
 	position: absolute;
 	top: -4px;
@@ -1008,18 +998,6 @@ body[data-btr-blocked="them"] .user-profile-header .button-container::before {
 .btr-instant-join[data-state="waiting"]:is(:hover, :focus-visible) [data-for="stop"],
 .btr-instant-join[data-state="joining"] [data-for="joining"] {
 	visibility: visible;
-}
-
-@keyframes btr-instant-join-spin {
-	to {
-		transform: rotate(360deg);
-	}
-}
-
-@media (prefers-reduced-motion: reduce) {
-	.btr-instant-join-spinner {
-		animation-duration: 2.4s;
-	}
 }
 
 .btr-instant-join-dialog {
