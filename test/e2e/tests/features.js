@@ -214,6 +214,39 @@ module.exports = [
 				}
 			}
 
+			// Collapse all and Expand all take the whole branch; rows are counted from the list's height.
+			const rows = () =>
+				t.page.$eval(`${panel} .btr-explorer-inner-list`, (list) =>
+					Math.round((parseFloat(list.style.height) - 4) / 24),
+				)
+			const branch = async (label) => {
+				await t.page.waitForFunction(() => !document.querySelector(".btr-explorer-row-menu"), {
+					timeout: 3000,
+				})
+				const root = await t.page.evaluateHandle(
+					(panel) =>
+						[...document.querySelectorAll(`${panel} .btr-explorer-item`)].find(
+							(item) => item.textContent.trim() === "Robloxclassicred",
+						),
+					panel,
+				)
+				await root.asElement().click({ button: "right" })
+				await t.expect(".btr-explorer-row-menu", { visible: true })
+				await t.page.$$eval(
+					".btr-explorer-row-menu [role=menuitem]",
+					(items, label) => items.find((item) => item.textContent.trim() === label).click(),
+					label,
+				)
+				await t.sleep(200)
+				return rows()
+			}
+			const all = await rows()
+			const collapsed = await branch("Collapse all")
+			const expanded = await branch("Expand all")
+			if (collapsed !== 1 || expanded !== all || all < 3) {
+				t.fail(`rows: ${all}, then ${collapsed} collapsed and ${expanded} expanded`)
+			}
+
 			// Ctrl+F and / jump to the filter; × and Escape clear it, and a second Escape closes.
 			const clearShown = () =>
 				t.page.$eval(`${panel} .btr-explorer-filter-clear`, (button) => !!button.offsetParent)

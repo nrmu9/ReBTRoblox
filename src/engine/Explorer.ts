@@ -1275,6 +1275,19 @@ export const Explorer = (() => {
 				)
 			}
 
+			if (item.children.length) {
+				items.push(
+					menuItem({
+						label: "Expand all",
+						onSelect: () => this.setBranchOpen(item, true, this.activeView),
+					}),
+					menuItem({
+						label: "Collapse all",
+						onSelect: () => this.setBranchOpen(item, false, this.activeView),
+					}),
+				)
+			}
+
 			items.push(
 				menuItem({ label: "Copy name", onSelect: () => copy(item.inst.Name) }),
 				menuItem({ label: "Copy path", onSelect: () => copy(luauPath(names)) }),
@@ -1318,6 +1331,16 @@ export const Explorer = (() => {
 				ev.stopPropagation()
 				this.filterInput.focus()
 				this.filterInput.select()
+				return
+			}
+
+			// The tree key for opening everything under a row.
+			if (ev.key === "*") {
+				if (current?.children.length) {
+					ev.preventDefault()
+					ev.stopPropagation()
+					this.setBranchOpen(current, true, view)
+				}
 				return
 			}
 
@@ -1473,6 +1496,32 @@ export const Explorer = (() => {
 			return item
 		}
 
+		/** Opens or closes an item and everything under it, counting each row once from the bottom up. */
+		setBranchOpen(item: TreeNode, open: boolean, view: View) {
+			const branch: TreeNode[] = []
+			const walk = (node: TreeNode) => {
+				for (const child of node.children) {
+					if (child.children.length) {
+						walk(child)
+					}
+				}
+				branch.push(node)
+			}
+			walk(item)
+
+			for (const node of branch) {
+				if (open) {
+					view.open.add(node)
+				} else {
+					view.open.delete(node)
+				}
+			}
+
+			for (const node of branch) {
+				this.bubbleItem(node, view, node === item)
+			}
+		}
+
 		setIsItemOpen(item: TreeNode, bool: boolean, view: View) {
 			if (view.open.has(item) === !!bool) {
 				return
@@ -1600,11 +1649,14 @@ export const Explorer = (() => {
 						ev.preventDefault()
 
 						if (line.item) {
-							this.setIsItemOpen(
-								line.item,
-								!this.activeView.open.has(line.item),
-								this.activeView,
-							)
+							const open = !this.activeView.open.has(line.item)
+
+							// Shift takes the whole branch along.
+							if ((ev as MouseEvent).shiftKey) {
+								this.setBranchOpen(line.item, open, this.activeView)
+							} else {
+								this.setIsItemOpen(line.item, open, this.activeView)
+							}
 						}
 					})
 
