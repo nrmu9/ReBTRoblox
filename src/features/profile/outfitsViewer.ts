@@ -17,13 +17,56 @@ import {
 	type OutfitDialog,
 	type Stage,
 } from "@/features/avatar/outfitDialog"
-import { getOutfitItems, getOutfits, type Outfit, type OutfitItem } from "@/features/avatar/outfits"
+import {
+	getOutfitItems,
+	getOutfits,
+	parseOutfitItems,
+	type Outfit,
+	type OutfitItem,
+} from "@/features/avatar/outfits"
+import type { Look } from "@/features/avatar/outfitRender"
 import { addProfileMenuItem } from "@/features/profile/profileMenu"
 import { loggedInUserPromise } from "@/runtime/user"
 import { find, req } from "@/dom/query"
 import { on } from "@/dom/events"
 
 const loadRenderer = () => import("@/features/avatar/outfitRender")
+
+/** What a card opens: the look in 3D and its items. */
+interface Shown {
+	outfit: Outfit
+	look: Look
+	items: () => Promise<OutfitItem[] | null>
+	empty: string
+}
+
+const savedOutfit = (outfit: Outfit): Shown => ({
+	outfit,
+	look: { type: "Outfit", id: outfit.id },
+	items: () => getOutfitItems(outfit.id),
+	empty: "This outfit has no items.",
+})
+
+const wornNow = (userId: number): Shown => {
+	let worn: Promise<OutfitItem[] | null> | null = null
+
+	return {
+		outfit: { id: userId, name: "Current avatar" },
+		look: { type: "Player", id: userId },
+		items: () => {
+			if (!worn) {
+				const asked = orNull(api.avatar.ofUser({ userId })).then(
+					(json) => json && parseOutfitItems(json),
+				)
+				worn = asked
+				void asked.then((found) => found || (worn = null))
+			}
+
+			return worn
+		},
+		empty: "They aren't wearing any items.",
+	}
+}
 
 /** Roblox gives item files only to someone signed in, so nothing could be built without. */
 const canRender = async () => (await loggedInUserPromise) > 0
@@ -46,7 +89,7 @@ const groupedItems = (items: OutfitItem[]): HTMLElement[] =>
 		return [section]
 	})
 
-const startStage = async (stage: Stage, outfitId: number, signal: AbortSignal) => {
+const startStage = async (stage: Stage, look: Look, signal: AbortSignal) => {
 	if (!(await canRender())) {
 		stage.setState("failed", "Sign in to see outfits in 3D")
 		return
@@ -54,7 +97,7 @@ const startStage = async (stage: Stage, outfitId: number, signal: AbortSignal) =
 
 	const shown = await loadRenderer()
 		.then(({ showOutfitStage }) =>
-			showOutfitStage(stage.element, outfitId, signal, () =>
+			showOutfitStage(stage.element, look, signal, () =>
 				stage.setState("failed", "The 3D view stopped. Open the outfit again to retry."),
 			),
 		)
@@ -74,9 +117,9 @@ const startStage = async (stage: Stage, outfitId: number, signal: AbortSignal) =
 
 const showOutfit = async (
 	dialog: OutfitDialog,
-	outfit: Outfit,
+	{ outfit, look, items: loadItems, empty }: Shown,
 	card: HTMLElement,
-	list: HTMLElement,
+	home: HTMLElement,
 	title: () => string,
 ) => {
 	const body = dialog.body
@@ -93,7 +136,7 @@ const showOutfit = async (
 		delete body.dataset["btrShowing"]
 		dialog.setTitle(title())
 		dialog.setBack(null)
-		body.replaceChildren(list)
+		body.replaceChildren(home)
 		body.scrollTop = scroll
 		req(card, "button").focus({ preventScroll: true })
 	})
@@ -105,9 +148,9 @@ const showOutfit = async (
 	body.scrollTop = 0
 	stage.element.focus({ preventScroll: true })
 
-	void startStage(stage, outfit.id, view.signal)
+	void startStage(stage, look, view.signal)
 
-	const found = await getOutfitItems(outfit.id)
+	const found = await loadItems()
 
 	// Back may have been pressed while it loaded.
 	if (view.signal.aborted) {
@@ -119,7 +162,7 @@ const showOutfit = async (
 			? [dialogMessage("Couldn't load this outfit's items. Try again later.")]
 			: found.length
 				? groupedItems(found)
-				: [dialogMessage("This outfit has no items.")]),
+				: [dialogMessage(empty)]),
 	)
 }
 
@@ -162,14 +205,17 @@ const openOutfits = async (userId: number) => {
 		})
 	}
 
+	const addCard = (card: HTMLElement, shown: Shown, home: HTMLElement) => {
+		const opener = req(card, "button")
+		on(opener, "click", () => void showOutfit(dialog, shown, card, home, () => title))
+		// On its way before the click that shows it.
+		on(opener, "pointerenter", () => void shown.items(), { once: true })
+		list.append(card)
+	}
+
 	const add = (outfits: readonly Outfit[]) => {
 		for (const outfit of outfits) {
-			const card = outfitCard(outfit, rebuild(outfit))
-			const opener = req(card, "button")
-			on(opener, "click", () => void showOutfit(dialog, outfit, card, list, () => title))
-			// On its way before the click that shows it.
-			on(opener, "pointerenter", () => void getOutfitItems(outfit.id), { once: true })
-			list.append(card)
+			addCard(outfitCard(outfit, rebuild(outfit)), savedOutfit(outfit), list)
 		}
 
 		if (outfits.length && !list.isConnected && !dialog.body.dataset["btrShowing"]) {
@@ -185,6 +231,20 @@ const openOutfits = async (userId: number) => {
 		rest.append(dialogMessage("Couldn't load the rest. Try again later."))
 		list.append(rest)
 	} else if (!list.childElementCount) {
+		// Roblox lists no outfits for someone whose inventory is private, but still shows what they wear.
+		if (outfits && (await orNull(api.inventory.canView({ userId }))) === false) {
+			const shown = wornNow(userId)
+			const home = html`<div class="flex flex-col gap-medium"></div>`
+			home.append(
+				dialogMessage("Their inventory is private, so only what they're wearing now is shown."),
+				list,
+			)
+			addCard(outfitCard(shown.outfit, undefined, "Avatar"), shown, home)
+			dialog.body.replaceChildren(home)
+			void canRender().then((signedIn) => (signedIn ? loadRenderer() : null))
+			return
+		}
+
 		dialog.body.replaceChildren(
 			dialogMessage(outfits ? "No saved outfits." : "Couldn't load outfits. Try again later."),
 		)

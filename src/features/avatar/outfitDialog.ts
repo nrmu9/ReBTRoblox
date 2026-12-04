@@ -77,7 +77,7 @@ export const outfitGrid = (): HTMLElement => html`<ul class="btr-outfit-grid"></
 /** The name as its owner typed it; Roblox allows ones that are only spaces. */
 export const outfitName = (name: string): string => (name.trim() ? name : "Untitled outfit")
 
-type CardThumb = Extract<ThumbType, "Outfit" | "Asset">
+type CardThumb = Extract<ThumbType, "Outfit" | "Avatar" | "Asset">
 
 const fillThumb = (
 	thumb: HTMLElement,
@@ -138,6 +138,7 @@ export const showRebuilt = (thumb: HTMLElement, url: string, reason: MissingImag
 export const outfitCard = (
 	outfit: Outfit,
 	onMissing?: (thumb: HTMLElement, reason: MissingImage) => void,
+	thumbType: Extract<CardThumb, "Outfit" | "Avatar"> = "Outfit",
 ): HTMLElement => {
 	const name = outfitName(outfit.name)
 	const card = html`<li>
@@ -149,7 +150,7 @@ export const outfitCard = (
 
 	const thumb = req(card, ".btr-outfit-thumb")
 	card.classList.toggle("btr-outfit-unnamed", name !== outfit.name)
-	fillThumb(thumb, "Outfit", outfit.id, onMissing && ((reason) => onMissing(thumb, reason)))
+	fillThumb(thumb, thumbType, outfit.id, onMissing && ((reason) => onMissing(thumb, reason)))
 	return card
 }
 

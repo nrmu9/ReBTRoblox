@@ -11,6 +11,12 @@ interface View {
 	focus: THREE.Vector3
 }
 
+/** A saved outfit, or what a user wears now. */
+export interface Look {
+	type: "Outfit" | "Player"
+	id: number
+}
+
 export interface OutfitStage {
 	reset(): void
 }
@@ -78,8 +84,8 @@ const destroy = (preview: AvatarPreviewer) => {
  * Resolves once the outfit is on and its layered clothing fitted, or patience after its list came.
  * Items that fail, such as ones Roblox deleted, are left off.
  */
-const loadOutfit = async (preview: AvatarPreviewer, outfitId: number, patience = LOAD_TIMEOUT) => {
-	preview.setOutfit(outfitId, "Outfit")
+const loadOutfit = async (preview: AvatarPreviewer, look: Look, patience = LOAD_TIMEOUT) => {
+	preview.setOutfit(look.id, look.type)
 	preview.setEnabled(true)
 
 	await new Promise<void>((resolve, reject) => {
@@ -210,7 +216,7 @@ const drawWith = async (renderer: THREE.WebGLRenderer, outfitId: number): Promis
 	}
 
 	try {
-		await loadOutfit(preview, outfitId, STILL_PATIENCE)
+		await loadOutfit(preview, { type: "Outfit", id: outfitId }, STILL_PATIENCE)
 		scene.stop()
 		applyView(preview, frameAvatar(preview))
 		preview.avatar.fastForwardEffects(PARTICLE_FRAMES)
@@ -417,7 +423,7 @@ const controlStage = (preview: AvatarPreviewer, stage: HTMLElement, home: View, 
  */
 export const showOutfitStage = async (
 	stage: HTMLElement,
-	outfitId: number,
+	look: Look,
 	signal: AbortSignal,
 	onLost: () => void,
 ): Promise<OutfitStage | null> => {
@@ -432,7 +438,7 @@ export const showOutfitStage = async (
 	stage.prepend(preview.container)
 
 	try {
-		await loadOutfit(preview, outfitId, STAGE_PATIENCE)
+		await loadOutfit(preview, look, STAGE_PATIENCE)
 	} catch {
 		free()
 		preview.container.remove()
