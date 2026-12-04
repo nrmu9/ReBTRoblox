@@ -217,6 +217,9 @@ const drawWith = async (renderer: THREE.WebGLRenderer, outfitId: number): Promis
 		scene.update()
 		// The first one may be gone by now.
 		scene.renderer = getStillRenderer()
+		// Compiled in the background, as the first render would wait on its shaders.
+		await scene.renderer.compileAsync(scene.scene, scene.camera)
+		scene.renderer = getStillRenderer()
 		scene.render()
 		keepPrograms(scene.renderer)
 		// Read in the same task as the render, before the drawing buffer is cleared.
