@@ -721,6 +721,13 @@ body.btr-minimize-chat .react-chat-root.btr-chat-collapsed > section > div:first
 	overscroll-behavior: contain;
 }
 
+.btr-explorer-list,
+.btr-properties-container,
+.btr-sourceviewer-content {
+	scrollbar-width: thin;
+	scrollbar-color: color-mix(in srgb, var(--btr-x-muted) 60%, transparent) transparent;
+}
+
 .btr-explorer-inner-list {
 	display: inline-block;
 	min-width: 100%;
