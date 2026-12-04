@@ -3,7 +3,19 @@ import { must } from "@/util"
 
 // rbxasset:// files come from the packages Roblox's own installer downloads, read a range at a time.
 
-const VERSION_URL = "https://clientsettingscdn.roblox.com/v2/client-version/WindowsPlayer"
+/** The player's packages, and Studio's for what only Studio ships, each kept under its own keys. */
+const CLIENTS = {
+	player: {
+		versionUrl: "https://clientsettingscdn.roblox.com/v2/client-version/WindowsPlayer",
+		prefix: "",
+	},
+	studio: {
+		versionUrl: "https://clientsettingscdn.roblox.com/v2/client-version/WindowsStudio64",
+		prefix: "studio-",
+	},
+}
+
+type Client = keyof typeof CLIENTS
 const SETUP_URL = "https://setup.rbxcdn.com/"
 // How long a client version is used before asking for the current one again.
 const VERSION_LIFE = 6 * 60 * 60e3
@@ -197,6 +209,7 @@ export const unpack = async (data: Uint8Array, entry: ZipEntry): Promise<ArrayBu
 }
 
 interface State {
+	client: Client
 	version: string
 	checked: number
 	packages: Record<string, PackageInfo>
@@ -256,8 +269,10 @@ const write = async (key: string, value: unknown) => {
 	} catch {}
 }
 
+const dirOrFile = (client: Client) => new RegExp(`^${CLIENTS[client].prefix}(?:dir|file):([0-9a-f]{32})`)
+
 /** Drops directories and files of packages the current client no longer has. */
-const prune = async (packages: Record<string, PackageInfo>) => {
+const prune = async (client: Client, packages: Record<string, PackageInfo>) => {
 	const db = await openDb()
 	const current = new Set(Object.values(packages).map((info) => info.md5))
 
@@ -269,7 +284,7 @@ const prune = async (packages: Record<string, PackageInfo>) => {
 			// Firefox content scripts can't iterate the page's arrays.
 			for (let i = 0; i < request.result.length; i++) {
 				const key = request.result[i] ?? ""
-				const md5 = String(key).match(/^(?:dir|file):([0-9a-f]{32})/)?.[1]
+				const md5 = String(key).match(dirOrFile(client))?.[1]
 
 				if (md5 && !current.has(md5)) {
 					store.delete(key)
@@ -292,8 +307,8 @@ const fetchRange = async (url: string, start: number, end: number): Promise<Uint
 	return bytes.length === end - start ? bytes : null
 }
 
-const fetchState = async (kept: State | null): Promise<State | null> => {
-	const res = await fetchFile(VERSION_URL)
+const fetchState = async (client: Client, kept: State | null): Promise<State | null> => {
+	const res = await fetchFile(CLIENTS[client].versionUrl)
 	const json: unknown = res.ok ? await res.json() : null
 	const version =
 		json && typeof json === "object" ? (json as Record<string, unknown>)["clientVersionUpload"] : null
@@ -309,30 +324,32 @@ const fetchState = async (kept: State | null): Promise<State | null> => {
 	const manifest = await fetchFile(`${SETUP_URL}${version}-rbxPkgManifest.txt`)
 	const packages = manifest.ok ? parseManifest(await manifest.text()) : {}
 
-	return Object.keys(packages).length ? { version, checked: Date.now(), packages } : null
+	return Object.keys(packages).length ? { client, version, checked: Date.now(), packages } : null
 }
 
-let statePromise: Promise<State | null> | null = null
+const statePromises: Partial<Record<Client, Promise<State | null>>> = {}
 
-const currentState = () =>
-	(statePromise ??= (async () => {
-		const kept = await read<State>("state")
+const currentState = (client: Client) =>
+	(statePromises[client] ??= (async () => {
+		const saved = await read<State>(`${CLIENTS[client].prefix}state`)
+		// Saved before the client was written down.
+		const kept = saved && { ...saved, client }
 
 		if (kept && Date.now() - kept.checked < VERSION_LIFE) {
 			return kept
 		}
 
-		const fresh = await fetchState(kept).catch(() => null)
+		const fresh = await fetchState(client, kept).catch(() => null)
 
 		if (!fresh) {
 			// An older client's files are still better than none.
 			return kept
 		}
 
-		void write("state", fresh)
+		void write(`${CLIENTS[client].prefix}state`, fresh)
 
 		if (kept && kept.version !== fresh.version) {
-			void prune(fresh.packages)
+			void prune(client, fresh.packages)
 		}
 
 		return fresh
@@ -353,8 +370,8 @@ const directories = new Map<string, Promise<Record<string, ZipEntry> | null>>()
 const files = new Map<string, Promise<ArrayBuffer | null>>()
 
 const directory = (state: State, name: string, info: PackageInfo) =>
-	memo(directories, info.md5, async () => {
-		const key = `dir:${info.md5}`
+	memo(directories, `${state.client}:${info.md5}`, async () => {
+		const key = `${CLIENTS[state.client].prefix}dir:${info.md5}`
 		const kept = await read<Record<string, ZipEntry>>(key)
 
 		if (kept) {
@@ -376,8 +393,8 @@ const directory = (state: State, name: string, info: PackageInfo) =>
 	})
 
 const extract = (state: State, name: string, info: PackageInfo, path: string, entry: ZipEntry) =>
-	memo(files, `${info.md5}/${path}`, async () => {
-		const key = `file:${info.md5}/${path}`
+	memo(files, `${state.client}:${info.md5}/${path}`, async () => {
+		const key = `${CLIENTS[state.client].prefix}file:${info.md5}/${path}`
 		const kept = await read<ArrayBuffer>(key)
 
 		if (kept) {
@@ -407,7 +424,7 @@ const extract = (state: State, name: string, info: PackageInfo, path: string, en
 /** An rbxasset:// file from the current Roblox client's packages; null if it has none or they can't be reached. */
 export const loadClientFile = async (url: string): Promise<ArrayBuffer | null> => {
 	const path = clientPath(url)
-	const state = path && (await currentState())
+	const state = path && (await currentState("player"))
 
 	if (!path || !state) {
 		return null
@@ -416,13 +433,25 @@ export const loadClientFile = async (url: string): Promise<ArrayBuffer | null> =
 	const [root, rest] = path
 
 	for (const name of PACKAGES[root] ?? []) {
-		const info = state.packages[name]
-		const entry = info && (await directory(state, name, info))?.[rest]
+		const file = await packageFile(state, name, rest)
 
-		if (info && entry) {
-			return extract(state, name, info, rest, entry)
+		if (file !== undefined) {
+			return file
 		}
 	}
 
 	return null
+}
+
+/** A file from one package, or undefined if the package doesn't have it. */
+const packageFile = async (state: State, name: string, path: string) => {
+	const info = state.packages[name]
+	const entry = info && (await directory(state, name, info))?.[path]
+	return info && entry ? extract(state, name, info, path, entry) : undefined
+}
+
+/** A file from one of the current Studio's packages, by its lowercase path; null if missing or unreachable. */
+export const loadStudioFile = async (name: string, path: string): Promise<ArrayBuffer | null> => {
+	const state = await currentState("studio")
+	return (state && (await packageFile(state, name, path))) ?? null
 }

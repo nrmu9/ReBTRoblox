@@ -6,6 +6,7 @@ import { delay, must, stringToBuffer } from "@/util"
 import { loadOptionalFeature } from "@/engine/loadFeature"
 import { SourceViewer } from "@/engine/sourceViewer"
 import { ApiDump } from "@/engine/ApiDump"
+import { classIcon, isDarkTheme } from "@/engine/classIcons"
 import { AssetCache } from "@/engine/AssetCache"
 import { BrickColor } from "@/engine/Constants"
 import { ByteReader } from "@/engine/Parser/ByteReader"
@@ -70,6 +71,8 @@ interface Line {
 	icon: HTMLElement
 	nameLabel: HTMLElement
 	item: TreeItem | null | undefined
+	/** Which icon is shown, so it's only set when that changes. */
+	iconKey?: string
 }
 
 interface SourceTab {
@@ -1507,14 +1510,13 @@ export const Explorer = (() => {
 			this.innerList.style.height = `${(view.numOpenDescendants.get(model) ?? 0) * this.lineHeight + 4}px`
 			this.innerList.style.width = `${model.calculatedWidths ? (view.maxOpenWidth.get(model) ?? model).width : model.maxWidth}px`
 
+			const dark = isDarkTheme()
+
 			const setLineItem = (line: Line, item: TreeItem | undefined, depth = 0) => {
 				if (item !== line.item) {
 					line.item = item
 
 					if (item) {
-						const icon = ApiDump.getExplorerIconIndex(item.inst.ClassName)
-
-						line.icon.style.backgroundPosition = `-${icon * 16}px 0`
 						line.nameLabel.textContent = item.inst.Name
 
 						line.btn.classList.toggle(
@@ -1526,6 +1528,21 @@ export const Explorer = (() => {
 						line.btn.style.display = ""
 					} else {
 						line.btn.style.display = "none"
+					}
+				}
+
+				if (item) {
+					const url = classIcon(item.inst.ClassName, dark)
+
+					const key = url ?? `${url}:${item.inst.ClassName}`
+
+					if (key !== line.iconKey) {
+						line.iconKey = key
+						line.icon.style.backgroundImage = url ? `url("${url}")` : url === null ? "" : "none"
+						line.icon.style.backgroundSize = url ? "16px 16px" : ""
+						line.icon.style.backgroundPosition = url
+							? "center"
+							: `-${ApiDump.getExplorerIconIndex(item.inst.ClassName) * 16}px 0`
 					}
 				}
 

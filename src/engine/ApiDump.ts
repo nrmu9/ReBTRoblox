@@ -133,6 +133,18 @@ export const ApiDump = (() => {
 			return classesByName[className]?.ExplorerIcon ?? 0
 		},
 
+		/** The class's ancestors, nearest first. */
+		getSuperclasses(className: string): string[] {
+			prepare()
+			const names: string[] = []
+
+			for (let target = classesByName[className]?.Superclass; target; target = target.Superclass) {
+				names.push(target.Name)
+			}
+
+			return names
+		},
+
 		getExplorerOrder(className: string): number {
 			prepare()
 			return classesByName[className]?.ExplorerOrder ?? 2 ** 53
