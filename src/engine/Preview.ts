@@ -824,25 +824,25 @@ export class ItemPreviewer extends AvatarPreviewer {
 
 		this.bundleAlts = {}
 		this.bundleAnims = html` <div class="btr-bundle-animations" style="display:none">
-			<div class="btr-bundle-btn btn-control-xs" data-anim="run" disabled>
+			<div class="btr-bundle-btn" data-anim="run" title="Run" disabled>
 				<div class="btr-anim-icon-run"></div>
 			</div>
-			<div class="btr-bundle-btn btn-control-xs" data-anim="walk" disabled>
+			<div class="btr-bundle-btn" data-anim="walk" title="Walk" disabled>
 				<div class="btr-anim-icon-walk"></div>
 			</div>
-			<div class="btr-bundle-btn btn-control-xs" data-anim="fall" disabled>
+			<div class="btr-bundle-btn" data-anim="fall" title="Fall" disabled>
 				<div class="btr-anim-icon-fall"></div>
 			</div>
-			<div class="btr-bundle-btn btn-control-xs" data-anim="jump" disabled>
+			<div class="btr-bundle-btn" data-anim="jump" title="Jump" disabled>
 				<div class="btr-anim-icon-jump"></div>
 			</div>
-			<div class="btr-bundle-btn btn-control-xs" data-anim="idle" disabled>
+			<div class="btr-bundle-btn" data-anim="idle" title="Idle" disabled>
 				<div class="btr-anim-icon-idle"></div>
 			</div>
-			<div class="btr-bundle-btn btn-control-xs" data-anim="swim" disabled>
+			<div class="btr-bundle-btn" data-anim="swim" title="Swim" disabled>
 				<div class="btr-anim-icon-swim"></div>
 			</div>
-			<div class="btr-bundle-btn btn-control-xs" data-anim="climb" disabled>
+			<div class="btr-bundle-btn" data-anim="climb" title="Climb" disabled>
 				<div class="btr-anim-icon-climb"></div>
 			</div>
 		</div>`
@@ -850,13 +850,61 @@ export class ItemPreviewer extends AvatarPreviewer {
 		this.animNameLabel = html`<div class="btr-animation-name"></div>`
 
 		const buttons = (this.buttons = html` <div class="btr-thumb-btn-container">
-			<div class="btr-thumb-btn btn-control-xs btr-hats-btn"><span class="btr-icon-hat"></span></div>
-			<div class="btr-thumb-btn btn-control-xs btr-body-btn checked">
-				<span class="btr-icon-body"></span>
-			</div>
-			<div class="btr-thumb-btn btn-control-xs btr-preview-btn">
-				<span class="btr-icon-preview"></span>
-			</div>
+			<button
+				type="button"
+				class="btr-thumb-btn btr-hats-btn"
+				title="Accessories"
+				aria-label="Accessories"
+			>
+				<svg
+					viewBox="0 0 24 24"
+					fill="none"
+					stroke="currentColor"
+					stroke-width="2"
+					stroke-linecap="round"
+					stroke-linejoin="round"
+					aria-hidden="true"
+				>
+					<path
+						d="M7.5 16V6a1.5 1.5 0 0 1 1.5-1.5h6A1.5 1.5 0 0 1 16.5 6v10M7.5 12.5h9M3 16.5c0 1.4 4 2.5 9 2.5s9-1.1 9-2.5"
+					></path>
+				</svg>
+			</button>
+			<button type="button" class="btr-thumb-btn btr-body-btn" title="Body" aria-label="Body">
+				<svg
+					viewBox="0 0 24 24"
+					fill="none"
+					stroke="currentColor"
+					stroke-width="2"
+					stroke-linecap="round"
+					stroke-linejoin="round"
+					aria-hidden="true"
+				>
+					<path
+						d="M12 2.75a2.25 2.25 0 1 0 0 4.5a2.25 2.25 0 1 0 0-4.5M4.5 9.75h15M12 9.75v5M12 14.75l-3.5 6.5M12 14.75l3.5 6.5"
+					></path>
+				</svg>
+			</button>
+			<button
+				type="button"
+				class="btr-thumb-btn btr-preview-btn"
+				title="3D preview"
+				aria-label="3D preview"
+			>
+				<svg
+					viewBox="0 0 24 24"
+					fill="none"
+					stroke="currentColor"
+					stroke-width="2"
+					stroke-linecap="round"
+					stroke-linejoin="round"
+					aria-hidden="true"
+				>
+					<path
+						d="M12 2.5l8.5 4.75v9.5L12 21.5l-8.5-4.75v-9.5zM3.5 7.25L12 12l8.5-4.75M12 12v9.5"
+					></path>
+				</svg>
+			</button>
 			<div class="btr-thumb-popup btr-body-popup">
 				<div class="btr-body-outfits">
 					<label class="btr-outfit-header">Outfits</label>
@@ -1461,7 +1509,7 @@ export class ItemPreviewer extends AvatarPreviewer {
 				root.prepend(cont)
 			}
 
-			btn = html`<div class="btr-bundle-btn-alt btn-control-xs">${altText}</div>`
+			btn = html`<div class="btr-bundle-btn-alt">${altText}</div>`
 			cont.prepend(btn)
 
 			if (btn.nextElementSibling?.textContent === "NONE") {

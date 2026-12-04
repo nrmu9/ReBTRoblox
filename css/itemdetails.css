@@ -55,16 +55,32 @@
 
 	z-index: 2;
 	--btr-btn-color: #e3e4e9;
-	--btr-btn-color-disabled: #eee;
+	--btr-control-bg: var(--color-action-standard-background, var(--btr-btn-color));
+	--btr-control-fg: var(--color-action-standard-foreground, #202227);
+	--btr-control-on-bg: var(--color-action-sub-emphasis-background, #202227);
+	--btr-control-on-fg: var(--color-action-sub-emphasis-foreground, #f7f7f8);
+	--btr-control-hover: var(--color-state-hover, rgb(128 128 128 / 0.15));
+	--btr-control-radius: var(--radius-medium, 8px);
+	--btr-control-focus: var(--color-action-emphasis-background, #335fff);
 }
 
 .dark-theme .btr-preview-container-itempage {
 	--btr-btn-color: #393b3d;
-	--btr-btn-color-disabled: #666;
+	--btr-control-fg: var(--color-action-standard-foreground, #f7f7f8);
+	--btr-control-on-bg: var(--color-action-sub-emphasis-background, #f7f7f8);
+	--btr-control-on-fg: var(--color-action-sub-emphasis-foreground, #202227);
 }
 
 .btr-preview-container-itempage > .btr-dropdown-container > button {
-	background-color: var(--btr-btn-color) !important;
+	height: 32px;
+	padding: 0 12px;
+	background: var(--btr-control-bg) !important;
+	border: none !important;
+	border-radius: var(--btr-control-radius);
+	color: var(--btr-control-fg);
+	font-size: 14px;
+	font-weight: 600;
+	backdrop-filter: blur(8px);
 	width: auto;
 }
 
@@ -95,7 +111,7 @@
 	flex-direction: column;
 
 	vertical-align: bottom;
-	padding-right: 10px;
+	padding-right: 8px;
 	padding-bottom: 56px;
 
 	row-gap: 8px;
@@ -110,7 +126,7 @@
 }
 
 .btr-preview-active .btr-thumb-btn-container {
-	padding-bottom: 10px;
+	padding-bottom: 8px;
 }
 
 .btr-preview-inactive .btr-thumb-btn-container .btr-thumb-btn:not(.btr-preview-btn) {
@@ -123,73 +139,77 @@
 	pointer-events: none !important;
 }
 
-html body .btr-thumb-btn-container .btr-thumb-btn {
+.btr-thumb-btn,
+.btr-bundle-btn,
+.btr-bundle-btn-alt {
 	position: relative;
 	display: inline-flex;
-
 	justify-content: center;
 	align-items: center;
+	padding: 0;
 
-	background-color: var(--btr-btn-color) !important;
+	background: var(--btr-control-bg);
+	border: none;
+	border-radius: var(--btr-control-radius);
+	color: var(--btr-control-fg);
+	backdrop-filter: blur(8px);
+	cursor: pointer;
+	transition:
+		background-color 0.15s ease-out,
+		color 0.15s ease-out;
 
+	&::before {
+		content: "";
+		position: absolute;
+		inset: 0;
+		border-radius: inherit;
+		pointer-events: none;
+	}
+
+	&:hover:not(.checked, .selected, [disabled])::before {
+		background: var(--btr-control-hover);
+	}
+
+	&:focus-visible {
+		outline: 2px solid var(--btr-control-focus);
+		outline-offset: 1px;
+	}
+
+	&.checked,
+	&.selected:not([disabled]) {
+		background: var(--btr-control-on-bg);
+		color: var(--btr-control-on-fg);
+	}
+}
+
+.btr-thumb-btn {
+	width: 36px;
+	height: 36px;
 	z-index: 5;
 
-	cursor: pointer;
-}
-
-.btr-thumb-btn [class^="btr-icon"] {
-	flex: 0 0 auto;
-	display: inline-block;
-	background-image: url(/res/icon_previewer.svg);
-	background-repeat: no-repeat;
-	background-size: auto auto;
-	width: 28px;
-	height: 28px;
-	vertical-align: middle;
-	transform: translateZ(0); /* Fixes a weird rendery bug until it updates again */
-}
-
-.btr-icon-hat {
-	background-position: 0 0;
-}
-.btr-icon-body {
-	background-position: 0 -28px;
-}
-.btr-icon-preview {
-	background-position: 0 -56px;
-}
-
-.btr-thumb-btn.checked span {
-	background-position-x: -28px;
-}
-
-.dark-theme .btr-thumb-btn span {
-	filter: brightness(0) invert(1);
-}
-
-.dark-theme .btr-thumb-btn.checked span {
-	opacity: 1;
+	> svg {
+		width: 20px;
+		height: 20px;
+	}
 }
 
 .btr-thumb-btn-container .btr-thumb-popup {
 	position: absolute;
 	left: 100%;
-	margin-left: 10px;
-	height: 190px;
+	margin-left: 8px;
 	width: 300px;
 	bottom: 0;
 
-	padding: 8px 16px;
+	padding: 12px 16px;
 
-	--popup-bg: #fafafa;
-
-	background: var(--popup-bg);
-
-	border-radius: 4px;
-	box-shadow: 0 -5px 20px rgba(25, 25, 25, 0.15);
+	background: var(--color-surface-100, #fafafa);
+	border: 1px solid var(--color-stroke-default, transparent);
+	border-radius: var(--radius-large, 12px);
+	box-shadow: 0 8px 24px rgb(0 0 0 / 0.2);
+	color: var(--color-content-default, inherit);
 	opacity: 0;
 
-	font-size: 15px;
+	font-size: 14px;
 
 	z-index: -1;
 
@@ -203,7 +223,7 @@ html body .btr-thumb-btn-container .btr-thumb-btn {
 }
 
 .dark-theme .btr-thumb-btn-container .btr-thumb-popup {
-	--popup-bg: #393b3d;
+	background: var(--color-surface-100, #393b3d);
 }
 
 .btr-body-btn:hover ~ .btr-body-popup:not(.disabled),
@@ -219,26 +239,27 @@ html body .btr-thumb-btn-container .btr-thumb-btn {
 }
 
 .btr-thumb-btn-container .btr-body-popup {
-	height: 300px;
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
 }
 
 .btr-thumb-btn-container .btr-body-popup .btr-body-outfits {
-	display: block;
-	clear: both;
-
-	margin-bottom: 6px;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px 8px;
+	margin-bottom: 4px;
 }
 
 .btr-thumb-btn-container .btr-body-popup .btr-body-outfits > label {
-	display: block;
-	float: none;
+	flex: 0 0 100%;
 	margin: 0;
 }
 
 .btr-thumb-btn-container .btr-body-popup .btr-body-outfits .btr-body-outfit-btn {
 	display: inline-flex;
-	width: 50px;
-	margin: 0 4px;
+	width: 56px;
+	gap: 4px;
 
 	flex-direction: column;
 	align-items: center;
@@ -247,11 +268,22 @@ html body .btr-thumb-btn-container .btr-thumb-btn {
 }
 
 .btr-thumb-btn-container .btr-body-popup .btr-body-outfits .btr-body-outfit-icon {
-	background: rgba(127, 127, 127, 0.2);
-
 	flex: 0 0 auto;
-	width: 50px;
-	height: 50px;
+	width: 56px;
+	height: 56px;
+	overflow: hidden;
+
+	background: var(--color-shift-200, rgb(127 127 127 / 0.2));
+	border-radius: var(--radius-medium, 8px);
+	transition: box-shadow 0.15s ease-out;
+}
+
+.btr-thumb-btn-container .btr-body-popup .btr-body-outfits .btr-body-outfit-btn:hover .btr-body-outfit-icon {
+	box-shadow: inset 0 0 0 2px var(--color-stroke-emphasis, rgb(127 127 127 / 0.5));
+}
+
+.btr-thumb-btn-container .btr-body-popup .btr-body-outfits .selected .btr-body-outfit-icon {
+	box-shadow: inset 0 0 0 2px var(--btr-control-on-bg);
 }
 
 .btr-thumb-btn-container .btr-body-popup .btr-body-outfits .btr-body-outfit-icon img {
@@ -261,63 +293,56 @@ html body .btr-thumb-btn-container .btr-thumb-btn {
 }
 
 .btr-thumb-btn-container .btr-body-popup .btr-body-outfits .btr-body-outfit-title {
-	flex: 0 0 auto;
 	display: block;
-	width: 60px;
-	height: 16px;
+	width: 100%;
 	font-size: 12px;
+	line-height: 16px;
 	text-align: center;
+	color: var(--color-content-muted, inherit);
 }
 
 .btr-thumb-btn-container .btr-body-popup .btr-body-outfits .selected .btr-body-outfit-title {
 	font-weight: 600;
-}
-
-.btr-body-popup:before {
-	position: absolute;
-	content: "";
-	width: 18px;
-	height: 18px;
-	left: -18px;
-	bottom: 62px;
-
-	border: 10px solid transparent;
-	border-right-color: var(--popup-bg);
+	color: var(--color-content-emphasis, inherit);
 }
 
 .btr-body-popup label {
-	font-weight: 500;
-	font-size: 13px;
-	margin: 0 0 -7px;
+	font-weight: 600;
+	font-size: 12px;
+	line-height: 16px;
+	margin: 0;
+	color: var(--color-content-emphasis, inherit);
 }
 
 .btr-body-popup label.value {
 	float: right;
+	font-weight: 400;
+	color: var(--color-content-muted, inherit);
 }
 
 .btr-thumb-popup.btr-body-popup input[type="range"] {
-	-webkit-appearance: none;
-	height: 6px;
-	width: 100%;
-	border-radius: 3px;
+	--btr-input-bg: var(--color-shift-300, #e3e3e3);
+	--btr-input-progress: var(--color-action-emphasis-background, #335fff);
 
+	-webkit-appearance: none;
+	appearance: none;
 	display: block;
-	height: 20px;
+	width: 100%;
+	height: 18px;
+	margin: 0;
+	background: none;
+	cursor: pointer;
 }
 
 .btr-thumb-popup.btr-body-popup input[type="range"][disabled] {
 	filter: grayscale(1);
 	opacity: 0.5;
-}
-
-.dark-theme .btr-thumb-popup.btr-body-popup input[type="range"]::-webkit-slider-runnable-track {
-	--btr-input-bg: #111214;
+	cursor: default;
 }
 
 .btr-thumb-popup.btr-body-popup input[type="range"]::-webkit-slider-runnable-track {
-	--btr-input-bg: #e3e3e3;
-	--btr-input-progress: #00a2ff;
-
+	height: 6px;
+	border-radius: 3px;
 	background: linear-gradient(
 		to right,
 		var(--btr-input-progress) 0%,
@@ -327,29 +352,36 @@ html body .btr-thumb-btn-container .btr-thumb-btn {
 	);
 }
 
+.btr-thumb-popup.btr-body-popup input[type="range"]::-moz-range-track {
+	height: 6px;
+	border-radius: 3px;
+	background: var(--btr-input-bg);
+}
+
+.btr-thumb-popup.btr-body-popup input[type="range"]::-moz-range-progress {
+	height: 6px;
+	border-radius: 3px;
+	background: var(--btr-input-progress);
+}
+
 .btr-thumb-popup.btr-body-popup input[type="range"]::-webkit-slider-thumb {
 	-webkit-appearance: none;
 	width: 16px;
 	height: 16px;
-	border-radius: 50%;
 	margin-top: -5px;
-	border-width: 1px;
+	background: #fff;
+	border: none;
+	border-radius: 50%;
+	box-shadow: 0 1px 3px rgb(0 0 0 / 0.4);
 }
 
 .btr-thumb-popup.btr-body-popup input[type="range"]::-moz-range-thumb {
-	-webkit-appearance: none;
 	width: 16px;
 	height: 16px;
+	background: #fff;
+	border: none;
 	border-radius: 50%;
-	margin-top: -5px;
-	border-width: 1px;
-}
-
-.btr-thumb-popup.btr-body-popup input[type="range"]:not(:disabled)::-webkit-slider-thumb:hover {
-	box-shadow: none;
-}
-.btr-thumb-popup.btr-body-popup input[type="range"]:not(:disabled)::-moz-range-thumb:hover {
-	box-shadow: none;
+	box-shadow: 0 1px 3px rgb(0 0 0 / 0.4);
 }
 
 /* fix default bundle animation button positioning */
@@ -362,154 +394,136 @@ html body .btr-thumb-btn-container .btr-thumb-btn {
 }
 
 .btr-animation-name {
-	margin: 0 12px 12px;
-	line-height: 1em;
-	float: left;
 	position: absolute;
-	bottom: 50px;
-	font-size: 18px;
+	left: 8px;
+	bottom: 52px;
+	margin: 0;
+	color: var(--color-content-emphasis, inherit);
+	font-size: 14px;
+	font-weight: 600;
+	line-height: 20px;
 	user-select: none;
 }
 
 .btr-bundle-animations {
 	position: absolute;
-	bottom: 12px;
-	left: -1px;
+	left: 8px;
+	bottom: 8px;
 	z-index: 3;
+	display: flex;
+	gap: 8px;
+}
+
+.btr-bundle-btn {
+	width: 36px;
+	height: 36px;
+
+	&[disabled] {
+		cursor: default;
+		color: var(--color-content-disabled, rgb(127 127 127 / 0.6));
+	}
+
+	/* Roblox's own animation icons, as a mask so they take the button's text color. */
+	> div[class^="btr-anim-icon-"] {
+		width: 28px;
+		height: 28px;
+		background: currentColor;
+		mask: url(https://www.roblox.com/images/Shared/icon_animation.svg) no-repeat;
+		mask-size: 200% auto;
+		mask-position: 0 var(--btr-anim-y);
+	}
+
+	/* Corner mark of a button with other versions, like a toolbar's tool groups. */
+	&:has(> .btr-bundle-alt-container)::after {
+		content: "";
+		position: absolute;
+		right: 3px;
+		bottom: 3px;
+		width: 5px;
+		height: 5px;
+		background: currentColor;
+		clip-path: polygon(100% 0, 100% 100%, 0 100%);
+		opacity: 0.7;
+	}
+}
+
+.btr-anim-icon-run {
+	--btr-anim-y: 0;
+}
+.btr-anim-icon-walk {
+	--btr-anim-y: -28px;
+}
+.btr-anim-icon-fall {
+	--btr-anim-y: -56px;
+}
+.btr-anim-icon-jump {
+	--btr-anim-y: -84px;
+}
+.btr-anim-icon-swim {
+	--btr-anim-y: -112px;
+}
+.btr-anim-icon-climb {
+	--btr-anim-y: -140px;
+}
+.btr-anim-icon-idle {
+	--btr-anim-y: -168px;
 }
 
 .btr-bundle-alt-container {
 	position: absolute;
-	display: inline-flex;
-	width: 38px;
-	bottom: 36px;
-	height: auto;
+	left: 50%;
+	bottom: 100%;
+	display: flex;
 	flex-direction: column;
-	z-index: -1;
-}
+	gap: 4px;
+	padding: 4px;
+	margin-bottom: 6px;
 
-body .btr-bundle-animations .btr-bundle-btn,
-body .btr-bundle-animations .btr-bundle-btn-alt {
-	display: inline-flex;
-	width: 38px;
-	height: 38px;
-	margin: 0 0 0 12px;
-	transition: 0.05s linear 0.05s;
+	background: var(--color-surface-100, #fafafa);
+	border: 1px solid var(--color-stroke-default, transparent);
+	border-radius: calc(var(--btr-control-radius) + 4px);
+	box-shadow: 0 8px 24px rgb(0 0 0 / 0.2);
+	translate: -50% 4px;
+	opacity: 0;
+	visibility: hidden;
+	transition:
+		opacity 0.15s ease-out,
+		translate 0.15s ease-out,
+		visibility 0s 0.15s;
 
-	background-color: var(--btr-btn-color) !important;
+	/* Keeps the hover across the gap to the button. */
+	&::after {
+		content: "";
+		position: absolute;
+		left: 0;
+		right: 0;
+		top: 100%;
+		height: 8px;
+	}
 
-	align-items: center;
-	justify-content: center;
-}
-
-.btr-bundle-animations .btr-bundle-btn[disabled] {
-	background-color: var(--btr-btn-color-disabled) !important;
-	cursor: default !important;
-	opacity: 1 !important;
-	pointer-events: all !important;
-}
-
-.btr-bundle-animations .btr-bundle-btn > div[class^="btr-anim-icon-"] {
-	background-image: url(https://www.roblox.com/images/Shared/icon_animation.svg);
-	background-repeat: no-repeat;
-	background-size: 200% auto;
-	display: inline-block;
-	height: 28px;
-	width: 28px;
-	vertical-align: middle;
-}
-
-.btr-bundle-animations .btr-bundle-btn[disabled] > div[class^="btr-anim-icon-"] {
-	opacity: 0.5;
-}
-
-.dark-theme .btr-bundle-animations .btr-bundle-btn > div[class^="btr-anim-icon-"] {
-	background-image: url(https://www.roblox.com/images/Shared/animation_dark_09282018.svg);
-}
-
-.btr-bundle-animations .btr-bundle-btn.selected:not([disabled]) > div[class^="btr-anim-icon-"] {
-	background-position-x: -28px;
-}
-
-.btr-bundle-animations .btr-anim-icon-run {
-	background-position: 0 0;
-}
-.btr-bundle-animations .btr-anim-icon-walk {
-	background-position: 0 -28px;
-}
-.btr-bundle-animations .btr-anim-icon-fall {
-	background-position: 0 -56px;
-}
-.btr-bundle-animations .btr-anim-icon-jump {
-	background-position: 0 -84px;
-}
-.btr-bundle-animations .btr-anim-icon-swim {
-	background-position: 0 -112px;
-}
-.btr-bundle-animations .btr-anim-icon-climb {
-	background-position: 0 -140px;
-}
-.btr-bundle-animations .btr-anim-icon-idle {
-	background-position: 0 -168px;
-}
-
-.btr-bundle-animations .btr-bundle-btn:has(.btr-bundle-alt-container) {
-	border-top: 1px solid #555 !important;
-}
-
-.btr-bundle-animations .btr-bundle-alt-container {
-	margin-bottom: -3px;
-}
-
-.btr-bundle-animations .btr-bundle-btn-alt:defined {
-	position: relative;
-	height: 22px;
-
-	padding: 0;
-	padding-bottom: 5px;
-
-	margin: 0;
-	margin-top: -5px;
-	margin-bottom: -13px;
-
-	background-color: var(--btr-btn-color) !important;
-
-	border: 1px solid #555;
-	border-radius: 8px;
-	border-bottom-left-radius: 0;
-	border-bottom-right-radius: 0;
-
-	align-items: center;
-	font-size: 11px;
-
-	transition: 0.05s all linear 0s;
-
-	&:hover,
-	&.selected {
-		background-color: light-dark(
-			lch(from var(--btr-btn-color) calc(l - 10) c h),
-			lch(from var(--btr-btn-color) calc(l + 10) c h)
-		) !important;
+	.btr-bundle-btn:hover > &,
+	.btr-bundle-btn:focus-within > & {
+		opacity: 1;
+		visibility: visible;
+		translate: -50% 0;
+		transition:
+			opacity 0.15s ease-out,
+			translate 0.15s ease-out;
 	}
 }
 
-.btr-bundle-animations .btr-bundle-btn:hover .btr-bundle-btn-alt:not(:first-child) {
-	border-radius: 0;
+.dark-theme .btr-bundle-alt-container {
+	background: var(--color-surface-100, #393b3d);
 }
 
-.btr-bundle-animations .btr-bundle-btn-alt:last-child {
-	height: 22px;
-	padding-bottom: 5px;
-}
-
-.btr-bundle-animations .btr-bundle-btn:hover .btr-bundle-btn-alt,
-.btr-bundle-animations .btr-bundle-btn-alt.selected {
-	margin-bottom: -1px;
-}
-
-.btr-bundle-animations .btr-bundle-btn-alt.selected {
-	font-weight: 900;
-	color: light-dark(#333, #fff);
+.btr-bundle-btn-alt {
+	min-width: 64px;
+	height: 28px;
+	padding: 0 10px;
+	font-size: 12px;
+	font-weight: 600;
+	letter-spacing: 0.02em;
+	backdrop-filter: none;
 }
 
 #AssetThumbnail[data-btr-bg="white"] .thumbnail-span {
