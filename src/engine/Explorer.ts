@@ -1345,6 +1345,8 @@ export const Explorer = (() => {
 			}
 
 			if (ev.key === "ContextMenu" || (ev.key === "F10" && ev.shiftKey)) {
+				// The rows follow the selection a frame later; a key pressed sooner needs its row now.
+				this.update()
 				const line = this.lines.find((entry) => entry.item && entry.item === current)
 
 				if (current && line) {
