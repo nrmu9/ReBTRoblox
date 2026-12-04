@@ -1587,6 +1587,11 @@ export const Explorer = (() => {
 						if (filterMatches(running.words, item.inst.Name, item.inst.ClassName)) {
 							view.matches.add(item)
 
+					// The filter changed since this was queued; the old walk would add its matches to the new one.
+					if (view.running !== viewRunning) {
+						return
+					}
+
 							let bubble: TreeNode | undefined = item
 							while (bubble && !view.visible.has(bubble)) {
 								view.visible.add(bubble)
