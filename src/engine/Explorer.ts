@@ -127,6 +127,16 @@ export const Explorer = (() => {
 		return ao !== bo ? ao - bo : a.inst.Name < b.inst.Name ? -1 : 1
 	}
 
+	const SCRIPT_CLASSES = new Set(["Script", "LocalScript", "ModuleScript"])
+	let rowCounter = 0
+
+	// Rows are redrawn every frame, so attributes are only written when they change.
+	const setAttr = (element: HTMLElement, name: string, value: string) => {
+		if (element.getAttribute(name) !== value) {
+			element.setAttribute(name, value)
+		}
+	}
+
 	const widthCalcCanvas = document.createElement("canvas")
 	const ctx = must(widthCalcCanvas.getContext("2d"), "canvas context")
 	ctx.font = `400 13px "Builder Sans", "Source Sans Pro", Arial, Helvetica, sans-serif`
@@ -217,7 +227,13 @@ export const Explorer = (() => {
 						<div class="btr-explorer-filter">
 							<input class="btr-explorer-filter-input" type="text" placeholder="Filter model" />
 						</div>
-						<div class="btr-explorer-list" style="display:none">
+						<div
+							class="btr-explorer-list"
+							style="display:none"
+							tabindex="0"
+							role="tree"
+							aria-label="Explorer"
+						>
 							<div class="btr-explorer-inner-list"></div>
 							<div class="btr-explorer-list-status" style="display:none"></div>
 						</div>
@@ -241,6 +257,8 @@ export const Explorer = (() => {
 			on(this.listElement, "click", () => {
 				this.select([])
 			})
+
+			on(this.listElement, "keydown", (ev: KeyboardEvent) => this.onListKey(ev))
 
 			on(element, "click", (ev: Event) => {
 				ev.stopPropagation()
@@ -1125,6 +1143,105 @@ export const Explorer = (() => {
 			this.select([])
 		}
 
+		/** The rows the list shows, top to bottom. */
+		visibleRows(): TreeItem[] {
+			const view = this.activeView
+			const rows: TreeItem[] = []
+			const walk = (node: TreeNode) => {
+				for (const child of node.children) {
+					if (this.isItemVisible(child, view)) {
+						rows.push(child)
+
+						if (view.open.has(child)) {
+							walk(child)
+						}
+					}
+				}
+			}
+
+			if (this.selectedModel) {
+				walk(this.selectedModel)
+			}
+
+			return rows
+		}
+
+		/** What a double click or Enter does: a script opens, anything else opens or closes. */
+		activate(item: TreeItem) {
+			if (SCRIPT_CLASSES.has(item.inst.ClassName)) {
+				void this.openSourceViewer(item.inst, "Source")
+			} else if (item.children.length) {
+				this.setIsItemOpen(item, !this.activeView.open.has(item), this.activeView)
+			}
+		}
+
+		/** Studio's keys: arrows move and open or close, Home and End jump, Enter opens. */
+		onListKey(ev: KeyboardEvent) {
+			const view = this.activeView
+			const rows = this.visibleRows()
+			const current = this.selection[0]
+			const index = current ? rows.indexOf(current) : -1
+			let target: TreeItem | undefined
+
+			switch (ev.key) {
+				case "ArrowDown":
+					target = rows[Math.min(index + 1, rows.length - 1)]
+					break
+				case "ArrowUp":
+					target = rows[Math.max(index - 1, 0)]
+					break
+				case "Home":
+					target = rows[0]
+					break
+				case "End":
+					target = rows.at(-1)
+					break
+				case "ArrowRight":
+					if (current?.children.length) {
+						if (view.open.has(current)) {
+							target = current.children.find((child) => this.isItemVisible(child, view))
+						} else {
+							this.setIsItemOpen(current, true, view)
+						}
+					}
+					break
+				case "ArrowLeft":
+					if (current && current.children.length && view.open.has(current)) {
+						this.setIsItemOpen(current, false, view)
+					} else if (current && "inst" in current.parent) {
+						target = current.parent as TreeItem
+					}
+					break
+				case "Enter":
+					if (current) {
+						this.activate(current)
+					}
+					break
+				default:
+					return
+			}
+
+			ev.preventDefault()
+			ev.stopPropagation()
+
+			if (target && target !== current) {
+				this.select([target])
+				this.scrollToRow(this.visibleRows().indexOf(target))
+			}
+		}
+
+		scrollToRow(index: number) {
+			const list = this.listElement
+			const top = index * this.lineHeight
+			const bottom = top + this.lineHeight
+
+			if (top < list.scrollTop) {
+				list.scrollTop = top
+			} else if (bottom > list.scrollTop + list.clientHeight - 6) {
+				list.scrollTop = bottom - list.clientHeight + 6
+			}
+		}
+
 		isItemVisible(item: TreeNode, view: View) {
 			if (view === this.defaultView) {
 				return true
@@ -1284,7 +1401,7 @@ export const Explorer = (() => {
 			if (this.lines.length < numVisibleLines) {
 				for (let i = this.lines.length; i < numVisibleLines; i++) {
 					const elem = html` <div class="btr-explorer-item-container">
-						<div class="btr-explorer-item">
+						<div class="btr-explorer-item" role="treeitem" id="btr-explorer-row-${rowCounter++}">
 							<div class="btr-explorer-more"></div>
 							<div class="btr-explorer-icon"></div>
 							<span class="btr-explorer-item-name"></span>
@@ -1308,19 +1425,11 @@ export const Explorer = (() => {
 
 						if (line.item) {
 							this.select([line.item])
+							this.listElement.focus({ preventScroll: true })
 
 							if (Date.now() - lastClick < 500) {
 								lastClick = 0
-
-								switch (line.item.inst.ClassName) {
-									case "Script":
-									case "LocalScript":
-									case "ModuleScript":
-										void this.openSourceViewer(line.item.inst, "Source")
-										break
-									default:
-										line.btn.classList.toggle("closed")
-								}
+								this.activate(line.item)
 							} else {
 								lastClick = Date.now()
 							}
@@ -1553,7 +1662,23 @@ export const Explorer = (() => {
 							: "0.5"
 						: ""
 				line.btn.classList.toggle("closed", item ? !this.activeView.open.has(item) : false)
-				line.btn.classList.toggle("selected", item ? this.selection.includes(item) : false)
+				const selected = item ? this.selection.includes(item) : false
+				line.btn.classList.toggle("selected", selected)
+
+				if (item) {
+					setAttr(line.btn, "aria-level", String(depth + 1))
+					setAttr(line.btn, "aria-selected", String(selected))
+
+					if (item.children.length) {
+						setAttr(line.btn, "aria-expanded", String(this.activeView.open.has(item)))
+					} else {
+						line.btn.removeAttribute("aria-expanded")
+					}
+
+					if (selected) {
+						setAttr(this.listElement, "aria-activedescendant", line.btn.id)
+					}
+				}
 			}
 
 			const stack: number[] = []

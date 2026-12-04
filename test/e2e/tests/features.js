@@ -135,6 +135,24 @@ module.exports = [
 				t.fail(`the properties are for ${header}, not the Handle`)
 			}
 
+			// Studio's keys: Left closes then climbs, Right goes down then opens, Down moves on.
+			const after = async (key, name) => {
+				await t.page.keyboard.press(key)
+				const shown = await t.text(`${panel} .btr-properties-header`)
+				if (!shown.includes(`"${name}"`)) {
+					t.fail(`after ${key} the properties are for ${shown}, not ${name}`)
+				}
+			}
+
+			await t.page.focus(`${panel} .btr-explorer-list`)
+			await after("ArrowLeft", "Handle")
+			await after("ArrowLeft", "Robloxclassicred")
+			await after("ArrowRight", "Handle")
+			await after("ArrowRight", "Handle")
+			await after("ArrowDown", "HatAttachment")
+			await after("Home", "Robloxclassicred")
+			await after("End", "HatAttachment")
+
 			// It shows once the second model has loaded.
 			await t.expect(`${panel} .btr-explorer-models`, { visible: true })
 			await t.click(`${panel} .btr-explorer-models`)

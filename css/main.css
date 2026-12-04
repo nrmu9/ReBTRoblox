@@ -721,6 +721,12 @@ body.btr-minimize-chat .react-chat-root.btr-chat-collapsed > section > div:first
 	overscroll-behavior: contain;
 }
 
+.btr-explorer-list:focus-visible {
+	outline: 2px solid var(--btr-x-accent);
+	outline-offset: -2px;
+	border-radius: var(--btr-x-radius);
+}
+
 .btr-explorer-list,
 .btr-properties-container,
 .btr-sourceviewer-content {
@@ -802,6 +808,7 @@ body.btr-minimize-chat .react-chat-root.btr-chat-collapsed > section > div:first
 	position: absolute;
 	top: 0;
 	left: calc(100% + 8px);
+	width: 340px;
 }
 
 .btr-properties.left {

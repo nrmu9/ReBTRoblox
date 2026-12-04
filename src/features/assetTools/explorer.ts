@@ -107,8 +107,9 @@ export const initExplorer = async (assetId: number, assetTypeId: number | null, 
 			explorer.select([])
 			explorer.setActive(true)
 
+			// The properties panel's width and the gap before it, from css/main.css.
 			const popLeft =
-				explorer.element.getBoundingClientRect().right + 276 >= document.documentElement.clientWidth
+				explorer.element.getBoundingClientRect().right + 348 >= document.documentElement.clientWidth
 			req(explorer.element, ".btr-properties").classList.toggle("left", popLeft)
 		})
 
