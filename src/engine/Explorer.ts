@@ -371,7 +371,7 @@ export const Explorer = (() => {
 				<div class=btr-sourceviewer-modal>
 					<div class=btr-sourceviewer-container>
 						<div class=btr-sourceviewer-header>
-							<button type=button class=btr-sourceviewer-settings-button aria-label="Viewer settings" aria-expanded=false><svg viewBox="0 0 24 24" fill=none stroke=currentColor stroke-width=2 stroke-linecap=round aria-hidden=true><path d="M4 7h9M17 7h3M4 17h3M11 17h9"></path><circle cx=15 cy=7 r=2></circle><circle cx=9 cy=17 r=2></circle></svg></button>
+							<button type=button class=btr-sourceviewer-copy-button aria-label="Copy script" title="Copy script"><svg viewBox="0 0 24 24" fill=none stroke=currentColor stroke-width=2 stroke-linecap=round stroke-linejoin=round aria-hidden=true><rect x=9 y=9 width=11 height=11 rx=2></rect><path d="M5 15V6a2 2 0 0 1 2-2h9"></path></svg><svg class=btr-sourceviewer-copied-icon viewBox="0 0 24 24" fill=none stroke=currentColor stroke-width=2.5 stroke-linecap=round stroke-linejoin=round aria-hidden=true><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></button><button type=button class=btr-sourceviewer-settings-button aria-label="Viewer settings" aria-expanded=false><svg viewBox="0 0 24 24" fill=none stroke=currentColor stroke-width=2 stroke-linecap=round aria-hidden=true><path d="M4 7h9M17 7h3M4 17h3M11 17h9"></path><circle cx=15 cy=7 r=2></circle><circle cx=9 cy=17 r=2></circle></svg></button>
 							<div class=btr-sourceviewer-settings>
 								<div class=btr-sourceviewer-setting-label>Tab Width</div><div class=btr-sourceviewer-setting-value><input data-sv-setting=tabwidth type=number></input></div>
 								<div class=btr-sourceviewer-setting-label>Text Wrapping</div><div class=btr-sourceviewer-setting-value><input data-sv-setting=wrapping type=checkbox></input></div>
@@ -397,6 +397,30 @@ export const Explorer = (() => {
 
 				on(req(created, ".btr-sourceviewer-container"), "mousedown", (ev: Event) => {
 					ev.stopImmediatePropagation()
+				})
+
+				const copyButton = req(created, ".btr-sourceviewer-copy-button")
+				let copied: ReturnType<typeof setTimeout> | undefined
+				on(copyButton, "click", async (ev: Event) => {
+					ev.preventDefault()
+					ev.stopImmediatePropagation()
+
+					const tab = this.selectedSourceViewerTab
+					const source = tab?.inst.Properties[tab.propName]?.value
+					const ok = await navigator.clipboard
+						.writeText(typeof source === "string" ? source : "")
+						.then(() => true)
+						.catch(() => false)
+
+					clearTimeout(copied)
+					copyButton.classList.toggle("copied", ok)
+					copyButton.setAttribute("aria-label", ok ? "Copied" : "Couldn't copy")
+					copyButton.title = ok ? "Copied" : "Couldn't copy"
+					copied = setTimeout(() => {
+						copyButton.classList.remove("copied")
+						copyButton.setAttribute("aria-label", "Copy script")
+						copyButton.title = "Copy script"
+					}, 1500)
 				})
 
 				const settingsButton = req(created, ".btr-sourceviewer-settings-button")
@@ -1563,6 +1587,11 @@ export const Explorer = (() => {
 				setTimeout(() => {
 					view.doingStuff = false
 
+					// The filter changed since this was queued; the old walk would add its matches to the new one.
+					if (view.running !== viewRunning) {
+						return
+					}
+
 					const startTime = performance.now()
 					const endTime = startTime + 4
 
@@ -1586,11 +1615,6 @@ export const Explorer = (() => {
 
 						if (filterMatches(running.words, item.inst.Name, item.inst.ClassName)) {
 							view.matches.add(item)
-
-					// The filter changed since this was queued; the old walk would add its matches to the new one.
-					if (view.running !== viewRunning) {
-						return
-					}
 
 							let bubble: TreeNode | undefined = item
 							while (bubble && !view.visible.has(bubble)) {

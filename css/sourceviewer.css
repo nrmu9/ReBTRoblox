@@ -64,7 +64,7 @@
 	align-items: stretch;
 	gap: 2px;
 	min-width: 0;
-	padding-right: 40px;
+	padding-right: 76px;
 
 	grid-area: header;
 	border-bottom: 1px solid var(--btr-x-divider);
@@ -114,6 +114,7 @@
 }
 
 .btr-sourceviewer-tab-close,
+.btr-sourceviewer-copy-button,
 .btr-sourceviewer-settings-button {
 	flex: none;
 	display: flex;
@@ -148,6 +149,7 @@
 	border-radius: 4px;
 }
 
+.btr-sourceviewer-copy-button,
 .btr-sourceviewer-settings-button {
 	position: absolute;
 	right: 0;
@@ -160,6 +162,23 @@
 	&.active {
 		background: var(--btr-x-control);
 		color: var(--btr-x-strong);
+	}
+}
+
+.btr-sourceviewer-copy-button {
+	right: 36px;
+
+	& .btr-sourceviewer-copied-icon,
+	&.copied svg:not(.btr-sourceviewer-copied-icon) {
+		display: none;
+	}
+
+	&.copied {
+		color: var(--color-system-success, #39c582);
+
+		& .btr-sourceviewer-copied-icon {
+			display: block;
+		}
 	}
 }
 
