@@ -1235,9 +1235,14 @@ export const RBXAvatar = (() => {
 				copy.position.y = y / canvas.height
 			}
 
-			compositeRenderer.setSize(canvas.width, canvas.height, false)
-			compositeRenderer.render(this.scene, this.camera)
-			ctx.drawImage(compositeRenderer.domElement, 0, 0, canvas.width, canvas.height)
+			RBXComposites.renderInto(
+				compositeRenderer,
+				ctx,
+				this.scene,
+				this.camera,
+				canvas.width,
+				canvas.height,
+			)
 		}
 
 		update() {

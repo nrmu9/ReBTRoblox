@@ -31,6 +31,31 @@ export const RBXComposites = (() => {
 		})
 	}
 
+	const rendererSize = new THREE.Vector2()
+
+	/** Draws a scene onto a 2d canvas; the renderer's own only grows, as resizing it waits on the GPU. */
+	const renderInto = (
+		renderer: THREE.WebGLRenderer,
+		ctx: CanvasRenderingContext2D,
+		scene: THREE.Scene,
+		camera: THREE.Camera,
+		width: number,
+		height: number,
+	) => {
+		const size = renderer.getSize(rendererSize)
+
+		if (size.x < width || size.y < height) {
+			renderer.setSize(Math.max(size.x, width), Math.max(size.y, height), false)
+		}
+
+		renderer.setViewport(0, 0, width, height)
+		renderer.render(scene, camera)
+
+		// The viewport starts at the bottom left.
+		const { domElement } = renderer
+		ctx.drawImage(domElement, 0, domElement.height - height, width, height, 0, 0, width, height)
+	}
+
 	class CompositeTexture {
 		declare canvas: HTMLCanvasElement
 		declare context: CanvasRenderingContext2D
@@ -74,20 +99,7 @@ export const RBXComposites = (() => {
 			this.context.clearRect(0, 0, this.width, this.height)
 			this.beforeComposite()
 
-			renderer.setSize(this.width, this.height, false)
-			renderer.render(this.scene, this.camera)
-
-			this.context.drawImage(
-				renderer.domElement,
-				0,
-				0,
-				this.width,
-				this.height,
-				0,
-				0,
-				this.width,
-				this.height,
-			)
+			renderInto(renderer, this.context, this.scene, this.camera, this.width, this.height)
 
 			this.afterComposite()
 
@@ -311,6 +323,7 @@ export const RBXComposites = (() => {
 	}
 
 	return {
+		renderInto,
 		CompositeTexture,
 		R6Composite,
 
