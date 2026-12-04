@@ -4,7 +4,7 @@ import { SETTINGS } from "@/platform/settings"
 import { AssetCache } from "@/engine/AssetCache"
 import { AssetType } from "@/engine/Constants"
 import type { RBXInstanceArray, RBXValue } from "@/engine/Parser/ModelParser"
-import { req } from "@/dom/query"
+import { toolButton } from "@/features/assetTools/toolButton"
 
 type ContentOf = (model: RBXInstanceArray) => RBXValue | undefined
 
@@ -33,19 +33,25 @@ export const initContentButton = async (assetId: number, assetTypeId: number | n
 		return
 	}
 
-	const btnCont = html` <div class="btr-content-button-container">
-		<a class="btr-content-button disabled" href="#">
-			<span class="btr-icon-content"></span>
-		</a>
-	</div>`
+	const btnCont = html`<div class="btr-content-button-container"></div>`
+	const button = toolButton({
+		glyph: "content",
+		label: "Open content",
+		className: "btr-content-button",
+		link: true,
+	})
+	button.classList.add("disabled")
+	button.setAttribute("aria-disabled", "true")
+	btnCont.append(button)
 
 	AssetCache.loadModel(assetId, (model) => {
 		const contentUrl = model ? getAssetUrl(model) : undefined
 		const contentId = typeof contentUrl === "string" ? AssetCache.getAssetIdFromUrl(contentUrl) : null
 
 		if (contentId) {
-			req<HTMLAnchorElement>(btnCont, ">a").href = `https://www.roblox.com/library/${contentId}/` // marketplace needs full domain
-			req(btnCont, ">a").classList.remove("disabled")
+			button.href = `https://www.roblox.com/library/${contentId}/` // marketplace needs full domain
+			button.classList.remove("disabled")
+			button.removeAttribute("aria-disabled")
 		}
 	})
 

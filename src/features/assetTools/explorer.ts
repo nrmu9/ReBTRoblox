@@ -10,6 +10,7 @@ import { on } from "@/dom/events"
 import { req } from "@/dom/query"
 import { must } from "@/util"
 import { readBundleDetails } from "@/features/assetTools/bundle"
+import { toolButton } from "@/features/assetTools/toolButton"
 
 export const initExplorer = async (assetId: number, assetTypeId: number | null, isBundle?: boolean) => {
 	if (
@@ -27,13 +28,11 @@ export const initExplorer = async (assetId: number, assetTypeId: number | null, 
 	}
 
 	const btnCont = html` <div class="btr-explorer-button-container btr-temp-fixed">
-		<a class="btr-explorer-button">
-			<span class="btr-icon-explorer"></span>
-		</a>
 		<div class="btr-explorer-popover">
 			<div class="btr-explorer-parent"></div>
 		</div>
 	</div>`
+	btnCont.prepend(toolButton({ glyph: "explorer", label: "Explorer", className: "btr-explorer-button" }))
 
 	void loadOptionalFeature("explorer").then((mod) => {
 		const explorer = new mod.Explorer()

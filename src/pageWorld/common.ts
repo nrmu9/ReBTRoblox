@@ -281,9 +281,6 @@ export const commonFunctions = {
 			}
 		})
 	},
-	setupPopovers: () => {
-		Roblox?.BootstrapWidgets?.SetupPopover(null, null, "[data-bind='popover-btr-download']")
-	},
 	// Roblox's friendship events don't say whether you ended it.
 	friendActions: () => {
 		const ACTIONS: Array<[RegExp, FriendAction]> = [

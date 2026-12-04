@@ -514,51 +514,23 @@ body.btr-minimize-chat .react-chat-root.btr-chat-collapsed > section > div:first
 	user-select: none;
 }
 
-.btr-explorer-button.disabled,
-.btr-download-button.disabled,
-.btr-content-button.disabled {
-	cursor: default;
-}
-
-.btr-icon-explorer,
-.btr-icon-download,
-.btr-icon-content {
-	display: inline-block;
-	background-image: url(/res/icon_itemdetails.svg);
-	background-repeat: no-repeat;
-	background-size: auto auto;
+.btr-tool-glyph {
+	flex: none;
 	width: 28px;
 	height: 28px;
-	vertical-align: middle;
 }
 
-a.disabled > .btr-icon-explorer,
-a.disabled > .btr-icon-download,
-a.disabled > .btr-icon-content {
-	filter: invert(75%);
+.btr-tool-button.disabled {
+	cursor: default;
+	pointer-events: none;
+
+	> .btr-tool-glyph {
+		opacity: 0.5;
+	}
 }
 
-.dark-theme .btr-icon-download,
-.dark-theme .btr-icon-content {
-	filter: invert(75%);
-}
-
-.dark-theme a.disabled > .btr-icon-download,
-.dark-theme a.disabled > .btr-icon-content {
-	filter: invert(40%);
-}
-
-.btr-icon-download {
-	background-position-y: -28px;
-}
-.btr-icon-content {
-	background-position-y: -56px;
-}
-
-a:not(.disabled):hover > .btr-icon-explorer,
-a:not(.disabled):hover > .btr-icon-download,
-a:not(.disabled):hover > .btr-icon-content {
-	background-position-x: -28px;
+.btr-tool-button.loading > .btr-tool-glyph {
+	opacity: 0.25;
 }
 
 .btr-download-button.loading::after {
@@ -746,7 +718,7 @@ a:not(.disabled):hover > .btr-icon-content {
 	flex: 1 0 auto;
 	display: inline-flex;
 	align-items: center;
-	height: 24px;
+	height: 28px;
 	margin: 0;
 	padding: 0 8px 0 0;
 
@@ -1768,8 +1740,8 @@ html
 	right: 18px;
 	display: grid;
 	place-items: center;
-	width: 24px;
-	height: 24px;
+	width: 28px;
+	height: 28px;
 	padding: 0;
 	background: none;
 	border: none;
@@ -2791,8 +2763,8 @@ a:hover .btr-qp,
 	top: 8px;
 	left: 8px;
 	z-index: 2;
-	width: 24px;
-	height: 24px;
+	width: 28px;
+	height: 28px;
 	align-items: center;
 	justify-content: center;
 	border-radius: 50%;

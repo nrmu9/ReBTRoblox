@@ -20,21 +20,15 @@ type ButtonName = "content" | "download" | "explorer"
 type ButtonPromise = Promise<HTMLElement | undefined>
 
 /** Roblox's material ripple, which its own buttons have and ours would lack. */
-const addRipple = (elem: HTMLElement | null, atPointer = false) => {
+const addRipple = (elem: HTMLElement | null) => {
 	if (!elem) {
 		return
 	}
 
-	on(elem, "mousedown", (event: MouseEvent) => {
+	on(elem, "mousedown", () => {
 		const ripple = html`<div class="btr-replica-ripple"></div>`
 		elem.append(ripple)
 		setTimeout(() => ripple.remove(), RIPPLE_TIME)
-
-		if (atPointer) {
-			const rect = elem.getBoundingClientRect()
-			ripple.style.left = `${event.clientX - rect.x}px`
-			ripple.style.top = `${event.clientY - rect.y}px`
-		}
 	})
 }
 
@@ -157,18 +151,6 @@ export const createStoreFeature = defineFeature({
 	page: { name: "marketplacePageChanged", eager: true },
 	live: false,
 	async run(ctx) {
-		ctx.on(document, "mouseover", (event) => {
-			const item =
-				event.target instanceof Element
-					? event.target.closest<HTMLElement>(".btr-download-popover li")
-					: null
-
-			if (item && !item.dataset["btrAddedRipple"]) {
-				item.dataset["btrAddedRipple"] = "true"
-				addRipple(item, true)
-			}
-		})
-
 		if (!(await ctx.waitFor("body"))) {
 			return
 		}

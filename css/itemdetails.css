@@ -5,7 +5,7 @@
 }
 
 .item-details-info-header:has(.shopping-cart-btn-container) {
-	--btr-buttons-top-padding: 17px;
+	--btr-buttons-top-padding: 9px;
 	--btr-buttons-right-padding: 8px;
 }
 
@@ -13,22 +13,16 @@
 	/* new item details */
 	display: flex;
 	flex-direction: row;
-	padding-top: var(--btr-buttons-top-padding, 5px);
+	align-items: flex-start;
+	gap: 4px;
+	padding-top: var(--btr-buttons-top-padding, 0px);
 	padding-right: var(--btr-buttons-right-padding, 0px);
 
-	& > div {
-		margin-left: 12px;
-
-		a {
-			display: inline-block;
-		}
-	}
-
-	.btr-content-button {
+	.btr-content-button-container {
 		order: 1;
 	}
 
-	.btr-download-button {
+	.btr-download-button-container {
 		order: 2;
 	}
 
