@@ -7,6 +7,20 @@ const path = require("node:path")
 
 const ROOT = path.join(__dirname, "..")
 
+// Without the version, which the stores only show once their review passes.
+const STORES = [
+	[
+		"Add to Firefox",
+		"https://addons.mozilla.org/en-US/firefox/addon/rebtroblox/",
+		"https://img.shields.io/badge/Add_to_Firefox-FF7139?style=for-the-badge&logo=firefoxbrowser&logoColor=white",
+	],
+	[
+		"Add to Chrome",
+		"https://chromewebstore.google.com/detail/rebtroblox-continuing-the/dplimibgmlomamaljcclnjgcolbijcad",
+		"https://img.shields.io/badge/Add_to_Chrome-4285F4?style=for-the-badge&logo=googlechrome&logoColor=white",
+	],
+]
+
 const GROUPS = [
 	["feat", "Features"],
 	["fix", "Fixes"],
@@ -43,7 +57,10 @@ const commits = git(
 		return { sha, type: match?.[1], scope: match?.[2], text: match?.[3] ?? subject }
 	})
 
-const out = []
+const out = [
+	STORES.map(([alt, href, src]) => `<a href="${href}"><img src="${src}" alt="${alt}"></a>`).join("\n"),
+	"",
+]
 
 for (const [type, label] of GROUPS) {
 	const items = commits.filter((commit) => commit.type === type && commit.scope !== "dev")
