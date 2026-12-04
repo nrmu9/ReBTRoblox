@@ -391,117 +391,66 @@ body.btr-minimize-chat .react-chat-root.btr-chat-collapsed > section > div:first
 	margin: 0;
 }
 
-.btr-switch {
-	position: relative;
-	width: 80px;
-	height: 30px;
-	background: white;
-	border: 3px solid #eee;
-	border-radius: 20px;
-
-	overflow: hidden;
-	line-height: 30px;
-	text-align: center;
-	font-size: 20px;
-	color: #343434;
-
-	box-sizing: content-box;
-	user-select: none;
-	-moz-user-select: none;
-}
-
-.btr-switch div {
-	line-height: 30px;
-	text-align: center;
-	font-size: 20px;
-}
-
-.btr-switch .btr-switch-off {
+.btr-playertype-switch {
 	position: absolute;
-	left: 0;
-	top: 0;
-	width: 50%;
-	height: 100%;
+	top: 8px;
+	right: 8px;
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	padding: 3px;
 
-	display: flex;
-	justify-content: center;
-	align-items: center;
-}
+	background: var(--color-action-standard-background, var(--btr-btn-color));
+	border-radius: var(--radius-medium, 8px);
+	backdrop-filter: blur(8px);
 
-.btr-switch .btr-switch-on {
-	position: absolute;
-	right: 0;
-	top: 0;
-	width: 50%;
-	height: 100%;
+	&::before {
+		content: "";
+		position: absolute;
+		top: 3px;
+		bottom: 3px;
+		left: 3px;
+		width: calc(50% - 3px);
 
-	display: flex;
-	justify-content: center;
-	align-items: center;
-}
+		background: var(--color-action-sub-emphasis-background, #202227);
+		border-radius: calc(var(--radius-medium, 8px) - 2px);
+		transition: translate 0.15s ease-out;
+	}
 
-.btr-switch input[type="checkbox"] {
-	position: absolute;
-	display: block;
-	top: 0;
-	left: 0;
-	width: 100%;
-	height: 100%;
-	margin: 0;
-	padding: 0;
+	&[data-type="R15"]::before {
+		translate: 100%;
+	}
 
-	-webkit-appearance: none;
-	-moz-appearance: none;
-	background: none;
-	border: none;
-	cursor: pointer;
-	outline: none;
-}
+	> button {
+		position: relative;
+		min-width: 40px;
+		height: 26px;
+		padding: 0 10px;
 
-.btr-switch[disabled] input[type="checkbox"] {
-	cursor: initial;
-}
+		background: none;
+		border: none;
+		border-radius: calc(var(--radius-medium, 8px) - 2px);
+		color: var(--color-content-default, inherit);
+		font: inherit;
+		font-size: 14px;
+		font-weight: 600;
+		line-height: 26px;
+		cursor: pointer;
+		transition: color 0.15s ease-out;
 
-.btr-switch .btr-switch-flip {
-	position: absolute;
-	width: 50%;
-	height: 100%;
+		&:hover:not([aria-pressed="true"]) {
+			background: var(--color-state-hover, rgb(128 128 128 / 0.15));
+		}
 
-	background: #00ba55;
-	border-radius: 20px;
-	left: 0;
+		&[aria-pressed="true"] {
+			color: var(--color-action-sub-emphasis-foreground, #f7f7f8);
+			cursor: default;
+		}
 
-	transition: left ease-in-out 0.1s;
-	pointer-events: none;
-	overflow: hidden;
-
-	color: #ffffff;
-}
-
-.btr-switch input:checked + .btr-switch-flip {
-	left: 50%;
-}
-
-.btr-switch .btr-switch-flip .btr-switch-off {
-	width: 100%;
-	left: 0%;
-
-	transition: left ease-in-out 0.1s;
-}
-
-.btr-switch .btr-switch-flip .btr-switch-on {
-	width: 100%;
-	right: -100%;
-
-	transition: right ease-in-out 0.1s;
-}
-
-.btr-switch input:checked + .btr-switch-flip .btr-switch-off {
-	left: -100%;
-}
-
-.btr-switch input:checked + .btr-switch-flip .btr-switch-on {
-	right: 0;
+		&:focus-visible {
+			outline: 2px solid var(--color-action-emphasis-background, #335fff);
+			outline-offset: 1px;
+		}
+	}
 }
 
 /* Roblox toggles .dark-theme on body, so the panel restates only its variables for dark. */

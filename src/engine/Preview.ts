@@ -800,17 +800,9 @@ export class ItemPreviewer extends AvatarPreviewer {
 		container.append(this.container)
 		this.container = container
 
-		const typeSwitch = (this.typeSwitch = html` <div
-			class="btr-switch btr-playertype-switch"
-			style="position:absolute;top:6px;right:6px"
-		>
-			<div class="btr-switch-off">R6</div>
-			<div class="btr-switch-on">R15</div>
-			<input type="checkbox" />
-			<div class="btr-switch-flip">
-				<div class="btr-switch-off">R6</div>
-				<div class="btr-switch-on">R15</div>
-			</div>
+		const typeSwitch = (this.typeSwitch = html` <div class="btr-playertype-switch" role="group">
+			<button type="button" data-type="R6">R6</button>
+			<button type="button" data-type="R15">R15</button>
 		</div>`)
 
 		this.dropdown = html` <div
@@ -1006,20 +998,31 @@ export class ItemPreviewer extends AvatarPreviewer {
 
 		this.on("appearanceLoaded", updateSliders)
 
-		const typeInput = req(typeSwitch, "input")
 		const typeUpdate = () => {
-			typeInput.checked = this.playerType === "R15"
+			const isR15 = this.playerType === "R15"
+			typeSwitch.dataset["type"] = isR15 ? "R15" : "R6"
+
+			for (const button of findAll(typeSwitch, "button")) {
+				button.setAttribute(
+					"aria-pressed",
+					String(button.dataset["type"] === typeSwitch.dataset["type"]),
+				)
+			}
 
 			for (const input of findAll(bodyPopup, "input")) {
-				input.toggleAttribute("disabled", !typeInput.checked)
+				input.toggleAttribute("disabled", !isR15)
 			}
 		}
 
 		this.on("playerTypeChanged", typeUpdate)
 		typeUpdate()
 
-		on(typeInput, "change", () => {
-			this.setPlayerType(typeInput.checked ? "R15" : "R6")
+		on(typeSwitch, "click", "button", (ev) => {
+			const type = ev.currentTarget.dataset["type"]
+
+			if ((type === "R6" || type === "R15") && type !== this.playerType) {
+				this.setPlayerType(type)
+			}
 		})
 
 		on(buttons, "click", ".btr-body-outfit-btn", (ev) => {
