@@ -92,6 +92,77 @@ module.exports = [
 		},
 	},
 	{
+		// A hat, so there are two models to pick between and Studio's icons for several classes.
+		name: "explorer",
+		async run(t) {
+			// The item page readies a purchase on load, which is a write.
+			t.fake("apis.roblox.com/payments-gateway/v1/payment-sessions", {}, { method: "POST" })
+			await t.open("/catalog/48474313")
+			await t.expectLoaded([".btr-explorer-button"])
+
+			// The model, its icons and Studio's packages come from the extension's own requests.
+			if (!t.needsOwnRequests(true).length) {
+				return
+			}
+
+			const panel = ".btr-explorer-popover.visible"
+			await t.click(".btr-explorer-button")
+			await t.expect(`${panel} .btr-explorer-item`, { timeout: 25000 })
+
+			// Every row shown gets Studio's icon, not the old sprite.
+			await t.page
+				.waitForFunction(
+					(panel) => {
+						const icons = [...document.querySelectorAll(`${panel} .btr-explorer-icon`)].filter(
+							(icon) => icon.offsetParent,
+						)
+						return (
+							icons.length > 0 &&
+							icons.every((icon) =>
+								icon.style.backgroundImage.startsWith('url("data:image/png'),
+							)
+						)
+					},
+					{ timeout: 25000 },
+					panel,
+				)
+				.catch(() => t.fail("the rows never got Studio's icons"))
+
+			await t.page.$$eval(`${panel} .btr-explorer-item`, (items) => items[1]?.click())
+			await t.expect(`${panel} .btr-properties-header`, { visible: true })
+			const header = await t.text(`${panel} .btr-properties-header`)
+			if (!header.includes('"Handle"')) {
+				t.fail(`the properties are for ${header}, not the Handle`)
+			}
+
+			await t.click(`${panel} .btr-explorer-models`)
+			await t.expect(".btr-explorer-model-menu [role=menuitemcheckbox]", { visible: true })
+			const models = await t.page.$$eval(".btr-explorer-model-menu [role=menuitemcheckbox]", (items) =>
+				items.map(
+					(item) =>
+						`${item.textContent.trim()}${item.getAttribute("aria-checked") === "true" ? "*" : ""}`,
+				),
+			)
+			if (models.join(",") !== "MeshPart*,SpecialMesh") {
+				t.fail(`the models menu lists ${models.join(", ")}`)
+			}
+
+			await t.page.$$eval(".btr-explorer-model-menu [role=menuitemcheckbox]", (items) =>
+				items[1].click(),
+			)
+			await t.page
+				.waitForFunction(
+					(panel) =>
+						document.querySelector(`${panel} .btr-explorer-models`)?.textContent.trim() ===
+						"SpecialMesh",
+					{ timeout: 5000 },
+					panel,
+				)
+				.catch(() => t.fail("picking SpecialMesh didn't switch the model"))
+			await t.expect(`${panel} .btr-explorer-item`)
+		},
+	},
+	{
 		name: "quick-search-press",
 		async run(t) {
 			await t.open("/home")

@@ -30,7 +30,8 @@ const toDataUrl = (buffer: ArrayBuffer) => {
 	return `data:image/png;base64,${btoa(text)}`
 }
 
-const candidates = (className: string) => [
+/** The icon names to try for a class, in order. */
+export const iconCandidates = (className: string): string[] => [
 	className,
 	...SHARED.filter(([test]) => test.test(className)).map(([, name]) => name),
 	...ApiDump.getSuperclasses(className),
@@ -40,7 +41,7 @@ const candidates = (className: string) => [
 const load = async (key: string, className: string, dark: boolean) => {
 	let found: ArrayBuffer | null = null
 
-	for (const name of candidates(className)) {
+	for (const name of iconCandidates(className)) {
 		const path = `${FOLDER}/${dark ? "dark" : "light"}/standard/${name.toLowerCase()}@2x.png`
 		found = await loadStudioFile(PACKAGE, path).catch(() => null)
 

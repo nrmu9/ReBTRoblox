@@ -5,7 +5,9 @@ import {
 	clientPath,
 	entryData,
 	findDirectory,
+	isStaleKey,
 	loadClientFile,
+	loadStudioFile,
 	parseDirectory,
 	parseManifest,
 	unpack,
@@ -264,4 +266,67 @@ test("files load from the current client's packages a range at a time", async ()
 	assert.ok(!requests.some((request) => request.includes("client-version") || request.includes("Manifest")))
 	assert.equal(requests.filter((request) => request.includes("textures2")).length, 2)
 	assert.equal(requests.filter((request) => request.includes("avatar")).length, 3)
+})
+
+test("Studio files come from Studio's own version and packages", async () => {
+	const icon = text("studio part icon")
+	const svg = await makeZip([
+		{ name: "Shared\\InsertableObjects\\Light\\Standard\\Part@2x.png", data: icon, deflate: true },
+	])
+	const name = "content-studio_svg_textures.zip"
+	const requests: string[] = []
+
+	globalThis.fetch = (async (url: string, init?: RequestInit) => {
+		const range = new Headers(init?.headers).get("Range")
+		requests.push(url)
+
+		if (url.endsWith("/client-version/WindowsStudio64")) {
+			return Response.json({ clientVersionUpload: "version-def456" })
+		}
+
+		if (url === "https://setup.rbxcdn.com/version-def456-rbxPkgManifest.txt") {
+			return new Response(["v0", name, "f".repeat(32), String(svg.length), "0"].join("\n"))
+		}
+
+		const [, start, end] = range?.match(/^bytes=(\d+)-(\d+)$/) ?? []
+
+		if (
+			url !== `https://setup.rbxcdn.com/version-def456-${name}` ||
+			start === undefined ||
+			end === undefined
+		) {
+			return new Response(null, { status: 404 })
+		}
+
+		return new Response(svg.slice(+start, +end + 1), { status: 206 })
+	}) as typeof fetch
+
+	assert.deepEqual(
+		bytesOf(await loadStudioFile(name, "shared/insertableobjects/light/standard/part@2x.png")),
+		icon,
+	)
+	assert.equal(await loadStudioFile(name, "shared/insertableobjects/light/standard/nothing@2x.png"), null)
+	assert.equal(await loadStudioFile("content-other.zip", "x.png"), null)
+	assert.ok(requests.every((url) => !url.includes("WindowsPlayer") && !url.includes("version-abc123")))
+
+	// The player's files are still read from the player's version.
+	assert.deepEqual(bytesOf(await loadClientFile("rbxasset://avatar/heads/headA.mesh")), head)
+})
+
+test("clearing one client's old packages leaves the other's files alone", () => {
+	const old = "1".repeat(32)
+	const kept = "2".repeat(32)
+	const current = new Set([kept])
+
+	assert.equal(isStaleKey("player", `dir:${old}`, current), true)
+	assert.equal(isStaleKey("player", `file:${old}/particles/fire.dds`, current), true)
+	assert.equal(isStaleKey("player", `file:${kept}/particles/fire.dds`, current), false)
+	assert.equal(isStaleKey("player", `studio-dir:${old}`, current), false)
+	assert.equal(isStaleKey("player", `studio-file:${old}/part.png`, current), false)
+	assert.equal(isStaleKey("player", "state", current), false)
+
+	assert.equal(isStaleKey("studio", `studio-file:${old}/part.png`, current), true)
+	assert.equal(isStaleKey("studio", `studio-dir:${kept}`, current), false)
+	assert.equal(isStaleKey("studio", `dir:${old}`, current), false)
+	assert.equal(isStaleKey("studio", "studio-state", current), false)
 })

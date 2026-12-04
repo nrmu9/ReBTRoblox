@@ -15,7 +15,7 @@ const CLIENTS = {
 	},
 }
 
-type Client = keyof typeof CLIENTS
+export type Client = keyof typeof CLIENTS
 const SETUP_URL = "https://setup.rbxcdn.com/"
 // How long a client version is used before asking for the current one again.
 const VERSION_LIFE = 6 * 60 * 60e3
@@ -269,7 +269,11 @@ const write = async (key: string, value: unknown) => {
 	} catch {}
 }
 
-const dirOrFile = (client: Client) => new RegExp(`^${CLIENTS[client].prefix}(?:dir|file):([0-9a-f]{32})`)
+/** Whether a saved key is one of this client's directories or files from a package it no longer has. */
+export const isStaleKey = (client: Client, key: unknown, current: ReadonlySet<string>): boolean => {
+	const md5 = String(key).match(new RegExp(`^${CLIENTS[client].prefix}(?:dir|file):([0-9a-f]{32})`))?.[1]
+	return !!md5 && !current.has(md5)
+}
 
 /** Drops directories and files of packages the current client no longer has. */
 const prune = async (client: Client, packages: Record<string, PackageInfo>) => {
@@ -284,9 +288,8 @@ const prune = async (client: Client, packages: Record<string, PackageInfo>) => {
 			// Firefox content scripts can't iterate the page's arrays.
 			for (let i = 0; i < request.result.length; i++) {
 				const key = request.result[i] ?? ""
-				const md5 = String(key).match(dirOrFile(client))?.[1]
 
-				if (md5 && !current.has(md5)) {
+				if (isStaleKey(client, key, current)) {
 					store.delete(key)
 				}
 			}
