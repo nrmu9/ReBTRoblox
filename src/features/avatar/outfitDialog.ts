@@ -264,8 +264,10 @@ export const createRebuilder = (root: HTMLElement, signal: AbortSignal) => {
 		running++
 		waiting.delete(target)
 		observer.unobserve(target)
+		// Started before the next one, so cards go in their order.
+		const done = job().catch(() => {})
 		void next()
-		await job().catch(() => {})
+		await done
 		running--
 		void next()
 	}
