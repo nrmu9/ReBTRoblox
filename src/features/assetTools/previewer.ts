@@ -8,11 +8,23 @@ import { AssetCache } from "@/engine/AssetCache"
 import { AnimationPreviewAssetTypeIds, WearableAssetTypeIds } from "@/engine/assetTypes"
 import { AssetType } from "@/engine/Constants"
 import type { ItemPreviewer } from "@/engine/Preview"
-import { api } from "@/api"
+import { api, orNull } from "@/api"
 import { bundleDetails } from "@/api/cache"
 import { on } from "@/dom/events"
 import type { RBXInstance } from "@/engine/Parser/ModelParser"
 import { readAvatarOutfit, readBundleDetails, type AvatarOutfit } from "@/features/assetTools/bundle"
+
+/** The name an animation is listed by; only our own item pages still carry it, so Roblox's are asked. */
+const itemName = async (assetId: number, assetTypeId: number | null): Promise<string> => {
+	const onPage = find<HTMLElement>(document, "#item-container")?.dataset["itemName"]
+
+	if (onPage || assetTypeId === null || !AnimationPreviewAssetTypeIds.includes(assetTypeId)) {
+		return onPage || "Asset"
+	}
+
+	const name = (await orNull(api.catalog.item({ itemType: "Asset", id: assetId })))?.["name"]
+	return typeof name === "string" && name ? name : "Asset"
+}
 
 /** Roblox refuses every asset to anyone signed out, so for them it never loads. */
 export const loadPreviewer = async (): Promise<Feature<"previewer">> => {
@@ -318,12 +330,7 @@ export const initPreview = async (assetId: number, assetTypeId: number | null, i
 		)
 	} else {
 		assetPromises.push(
-			addAsset(
-				assetId,
-				assetTypeId,
-				find<HTMLElement>(document, "#item-container")?.dataset["itemName"] || "Asset",
-				undefined,
-			),
+			itemName(assetId, assetTypeId).then((name) => addAsset(assetId, assetTypeId, name, undefined)),
 		)
 	}
 
