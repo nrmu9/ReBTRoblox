@@ -19,6 +19,8 @@ import { defaultClothingOf, type DefaultClothing } from "@/engine/Avatar/default
 import { find, findAll, req } from "@/dom/query"
 import { EventEmitter } from "@/engine/EventEmitter"
 import { on, off } from "@/dom/events"
+import { menu, menuItem, type Menu } from "@/ui/menu"
+import { onOutsidePress } from "@/ui/layers"
 import type { RBXInstance } from "@/engine/Parser/ModelParser"
 
 type AvatarScene = InstanceType<typeof RBXScene.AvatarScene>
@@ -242,11 +244,20 @@ function getPlayerAppearance(userId: number) {
 		.then((data) => withDefaultClothing(data, userId))
 }
 
+/** The checked look and its state for screen readers, together. */
+const setPressed = (button: HTMLElement, pressed: boolean) => {
+	button.classList.toggle("checked", pressed)
+	button.setAttribute("aria-pressed", String(pressed))
+}
+
+/** The look Roblox gives a new account. */
+const DEFAULT_OUTFIT_ID = 1116516198
+
 function getCurrentAppearance() {
 	return keepIfGood("current", () => api.avatar.current(), isAppearance).then(
 		async (data) => withDefaultClothing(withBodyColors(data), await loggedInUserPromise),
 		// Signed out or refused: the default look still shows the item.
-		() => getOutfitData(1116516198),
+		() => getOutfitData(DEFAULT_OUTFIT_ID),
 	)
 }
 
@@ -774,7 +785,7 @@ export class ItemPreviewer extends AvatarPreviewer {
 	declare animMap: Record<string, AnyAnimation>
 	declare typeSwitch: HTMLElement
 	declare dropdown: HTMLElement
-	declare dropdownMenu: HTMLElement
+	declare dropdownAnims: PreviewAnimation[]
 	declare bundleAlts: Record<string, { list: HTMLElement[]; cont?: HTMLElement }>
 	declare bundleAnims: HTMLElement
 	declare animNameLabel: HTMLElement
@@ -805,47 +816,153 @@ export class ItemPreviewer extends AvatarPreviewer {
 			<button type="button" data-type="R15">R15</button>
 		</div>`)
 
-		this.dropdown = html` <div
-			class="input-group-btn btr-dropdown-container"
-			style="position:absolute;top:6px;left:6px;display:none;min-width:100px;max-width:280px;width:auto;"
+		this.dropdown = html`<button
+			type="button"
+			class="btr-anim-dropdown"
+			aria-haspopup="menu"
+			aria-expanded="false"
+			style="display:none"
 		>
-			<button type="button" class="input-dropdown-btn" data-toggle="dropdown">
-				<span
-					class="rbx-selection-label"
-					data-bind="label"
-					style="overflow:hidden;text-overflow:ellipsis;max-width:230px;"
-				></span>
-				<span class="icon-down-16x16" style="margin-left:8px"></span>
-			</button>
-			<ul data-toggle="dropdown-menu" class="dropdown-menu" role="menu" style="position:relative"></ul>
-		</div>`
+			<span class="btr-anim-dropdown-label" data-bind="label"></span>
+			<svg
+				viewBox="0 0 24 24"
+				fill="none"
+				stroke="currentColor"
+				stroke-width="2"
+				stroke-linecap="round"
+				stroke-linejoin="round"
+				aria-hidden="true"
+			>
+				<path d="M6 9l6 6 6-6"></path>
+			</svg>
+		</button>`
 
-		this.dropdownMenu = req(this.dropdown, ".dropdown-menu")
+		this.dropdownAnims = []
+		let animMenu: Menu | null = null
+
+		on(this.dropdown, "click", () => {
+			if (animMenu) {
+				animMenu.close()
+				return
+			}
+
+			const shown = this.playingAnim?.id ?? this.currentAnim
+			const items = this.dropdownAnims.map((anim) => {
+				const item = menuItem({
+					label: anim.name,
+					role: "menuitemcheckbox",
+					onSelect: () => {
+						this.playAnimation(anim.assetId)
+						animMenu?.close()
+					},
+				})
+				item.setAttribute("aria-checked", String(anim.assetId === shown))
+				return item
+			})
+
+			animMenu = menu(this.dropdown, items, {
+				label: "Animations",
+				className: "btr-anim-menu",
+				align: "start",
+				onClose: () => {
+					animMenu = null
+				},
+			})
+		})
 
 		this.bundleAlts = {}
 		this.bundleAnims = html` <div class="btr-bundle-animations" style="display:none">
-			<div class="btr-bundle-btn" data-anim="run" title="Run" disabled>
-				<div class="btr-anim-icon-run"></div>
+			<div class="btr-bundle-slot">
+				<button type="button" class="btr-bundle-btn" data-anim="run" title="Run" aria-disabled="true">
+					<div class="btr-anim-icon-run"></div>
+				</button>
 			</div>
-			<div class="btr-bundle-btn" data-anim="walk" title="Walk" disabled>
-				<div class="btr-anim-icon-walk"></div>
+			<div class="btr-bundle-slot">
+				<button
+					type="button"
+					class="btr-bundle-btn"
+					data-anim="walk"
+					title="Walk"
+					aria-disabled="true"
+				>
+					<div class="btr-anim-icon-walk"></div>
+				</button>
 			</div>
-			<div class="btr-bundle-btn" data-anim="fall" title="Fall" disabled>
-				<div class="btr-anim-icon-fall"></div>
+			<div class="btr-bundle-slot">
+				<button
+					type="button"
+					class="btr-bundle-btn"
+					data-anim="fall"
+					title="Fall"
+					aria-disabled="true"
+				>
+					<div class="btr-anim-icon-fall"></div>
+				</button>
 			</div>
-			<div class="btr-bundle-btn" data-anim="jump" title="Jump" disabled>
-				<div class="btr-anim-icon-jump"></div>
+			<div class="btr-bundle-slot">
+				<button
+					type="button"
+					class="btr-bundle-btn"
+					data-anim="jump"
+					title="Jump"
+					aria-disabled="true"
+				>
+					<div class="btr-anim-icon-jump"></div>
+				</button>
 			</div>
-			<div class="btr-bundle-btn" data-anim="idle" title="Idle" disabled>
-				<div class="btr-anim-icon-idle"></div>
+			<div class="btr-bundle-slot">
+				<button
+					type="button"
+					class="btr-bundle-btn"
+					data-anim="idle"
+					title="Idle"
+					aria-disabled="true"
+				>
+					<div class="btr-anim-icon-idle"></div>
+				</button>
 			</div>
-			<div class="btr-bundle-btn" data-anim="swim" title="Swim" disabled>
-				<div class="btr-anim-icon-swim"></div>
+			<div class="btr-bundle-slot">
+				<button
+					type="button"
+					class="btr-bundle-btn"
+					data-anim="swim"
+					title="Swim"
+					aria-disabled="true"
+				>
+					<div class="btr-anim-icon-swim"></div>
+				</button>
 			</div>
-			<div class="btr-bundle-btn" data-anim="climb" title="Climb" disabled>
-				<div class="btr-anim-icon-climb"></div>
+			<div class="btr-bundle-slot">
+				<button
+					type="button"
+					class="btr-bundle-btn"
+					data-anim="climb"
+					title="Climb"
+					aria-disabled="true"
+				>
+					<div class="btr-anim-icon-climb"></div>
+				</button>
 			</div>
 		</div>`
+
+		// Touch has no hover, so a tap opens a button's other versions.
+		on(this.bundleAnims, "pointerdown", ".btr-bundle-slot", (ev) => {
+			const slot = ev.currentTarget
+
+			if (
+				ev.pointerType === "mouse" ||
+				slot.classList.contains("open") ||
+				!find(slot, ".btr-bundle-alt-container")
+			) {
+				return
+			}
+
+			const open = new AbortController()
+			slot.classList.add("open")
+			open.signal.addEventListener("abort", () => slot.classList.remove("open"))
+			onOutsidePress([slot], () => open.abort(), open.signal)
+			on(slot, "click", ".btr-bundle-btn-alt", () => open.abort(), { signal: open.signal })
+		})
 
 		this.animNameLabel = html`<div class="btr-animation-name"></div>`
 
@@ -909,28 +1026,29 @@ export class ItemPreviewer extends AvatarPreviewer {
 				<div class="btr-body-outfits">
 					<label class="btr-outfit-header">Outfits</label>
 
-					<div class="btr-body-outfit-btn selected" data-outfit="current">
+					<button type="button" class="btr-body-outfit-btn selected" data-outfit="current">
 						<div class="btr-body-outfit-icon">
-							<img src="" />
+							<img alt="" />
 						</div>
 						<span class="btr-body-outfit-title">Current</span>
-					</div>
-					<div class="btr-body-outfit-btn" data-outfit="bundle" style="display:none">
+					</button>
+					<button
+						type="button"
+						class="btr-body-outfit-btn"
+						data-outfit="bundle"
+						style="display:none"
+					>
 						<div class="btr-body-outfit-icon">
-							<img
-								src="https://tr.rbxcdn.com/0291e3569377d17f1ea852a773ad56a5/110/110/Decal/Png"
-							/>
+							<img alt="" />
 						</div>
 						<span class="btr-body-outfit-title">Bundle</span>
-					</div>
-					<div class="btr-body-outfit-btn" data-outfit="default">
+					</button>
+					<button type="button" class="btr-body-outfit-btn" data-outfit="default">
 						<div class="btr-body-outfit-icon">
-							<img
-								src="https://tr.rbxcdn.com/cd6c66bb06aa97e00e4d79169e6d74e5/150/150/Avatar/Png"
-							/>
+							<img alt="" />
 						</div>
 						<span class="btr-body-outfit-title">Default</span>
-					</div>
+					</button>
 				</div>
 
 				<div>
@@ -964,6 +1082,12 @@ export class ItemPreviewer extends AvatarPreviewer {
 				</div>
 			</div>
 		</div>`)
+
+		void thumbnails.lookup({ type: "Outfit", id: DEFAULT_OUTFIT_ID, size: "150x150" }).then((thumb) => {
+			if (thumb?.imageUrl) {
+				req(buttons, `.btr-body-outfit-btn[data-outfit="default"] img`).src = thumb.imageUrl
+			}
+		})
 
 		void loggedInUserPromise.then((userId) => {
 			void thumbnails.lookup({ type: "Avatar", id: userId, size: "150x150" }).then((thumb) => {
@@ -1100,7 +1224,7 @@ export class ItemPreviewer extends AvatarPreviewer {
 		ready(disableOrigThumbs)
 
 		const hatsBtn = (this.hatsBtn = req(buttons, ".btr-hats-btn"))
-		hatsBtn.classList.toggle("checked", this.outfitAccessoriesVisible)
+		setPressed(hatsBtn, this.outfitAccessoriesVisible)
 		on(hatsBtn, "click", () => {
 			this.setOutfitAccessoriesVisible(!this.outfitAccessoriesVisible)
 		})
@@ -1108,7 +1232,7 @@ export class ItemPreviewer extends AvatarPreviewer {
 		const previewBtn = req(buttons, ".btr-preview-btn")
 
 		this.on("enabled", () => {
-			previewBtn.classList.add("checked")
+			setPressed(previewBtn, true)
 			this.parent?.classList.add("btr-preview-active")
 			this.parent?.classList.remove("btr-preview-inactive")
 
@@ -1116,7 +1240,7 @@ export class ItemPreviewer extends AvatarPreviewer {
 		})
 
 		this.on("disabled", () => {
-			previewBtn.classList.remove("checked")
+			setPressed(previewBtn, false)
 			this.parent?.classList.remove("btr-preview-active")
 			this.parent?.classList.add("btr-preview-inactive")
 		})
@@ -1149,6 +1273,10 @@ export class ItemPreviewer extends AvatarPreviewer {
 					for (const sel of anim.selections) {
 						sel.classList.add("selected")
 					}
+				}
+
+				for (const button of findAll(this.bundleAnims, "button")) {
+					button.setAttribute("aria-pressed", String(button.classList.contains("selected")))
 				}
 
 				this.animNameLabel.textContent = !anim ? "" : (anim.name ?? null)
@@ -1294,7 +1422,7 @@ export class ItemPreviewer extends AvatarPreviewer {
 				this.setOutfit(this.bundleOutfitId, "Outfit")
 				break
 			case "default":
-				this.setOutfit(1116516198, "Outfit")
+				this.setOutfit(DEFAULT_OUTFIT_ID, "Outfit")
 				break
 			default:
 				if (target.startsWith("plr-")) {
@@ -1314,7 +1442,7 @@ export class ItemPreviewer extends AvatarPreviewer {
 
 	override setOutfitAccessoriesVisible(bool: boolean) {
 		super.setOutfitAccessoriesVisible(bool)
-		this.hatsBtn.classList.toggle("checked", this.outfitAccessoriesVisible)
+		setPressed(this.hatsBtn, this.outfitAccessoriesVisible)
 	}
 
 	setParent(parent: HTMLElement | null) {
@@ -1385,7 +1513,7 @@ export class ItemPreviewer extends AvatarPreviewer {
 	}
 
 	updateAnimButtons() {
-		let numDropdownAnims = this.dropdownMenu.children.length
+		let numDropdownAnims = this.dropdownAnims.length
 		let numBundleAnims = Object.values(this.animMap).filter(
 			(x) => x.isBundleAnim && x.assetId !== 0,
 		).length
@@ -1438,12 +1566,7 @@ export class ItemPreviewer extends AvatarPreviewer {
 
 		const anim: PreviewAnimation = (this.animMap[assetId] = { assetId, name })
 
-		const btn = html`<li>
-			<a title="${anim.name}" style="text-overflow:ellipsis;overflow:hidden">${anim.name}</a>
-		</li>`
-		on(btn, "click", () => this.playAnimation(anim.assetId))
-
-		this.dropdownMenu.append(btn)
+		this.dropdownAnims.push(anim)
 		this.updateAnimButtons()
 
 		return anim
@@ -1458,9 +1581,19 @@ export class ItemPreviewer extends AvatarPreviewer {
 			delete this.animMap[anim.assetId]
 
 			if (anim.isAlt) {
+				const cont = anim.btn.parentElement
 				anim.btn.remove()
+
+				if (cont && !cont.childElementCount) {
+					const type = find(cont.parentElement ?? cont, ".btr-bundle-btn")?.dataset["anim"]
+					cont.remove()
+
+					if (type) {
+						delete this.bundleAlts[type]?.cont
+					}
+				}
 			} else {
-				anim.btn.setAttribute("disabled", "")
+				anim.btn.setAttribute("aria-disabled", "true")
 				off(anim.btn, "click", anim.onclick)
 			}
 		}
@@ -1493,7 +1626,7 @@ export class ItemPreviewer extends AvatarPreviewer {
 
 		let btn = root
 
-		if (!isAlt && !root.hasAttribute("disabled")) {
+		if (!isAlt && root.getAttribute("aria-disabled") !== "true") {
 			isAlt = true
 			altText = "ALT"
 		}
@@ -1506,10 +1639,10 @@ export class ItemPreviewer extends AvatarPreviewer {
 
 			if (!cont) {
 				cont = alts.cont = html`<div class="btr-bundle-alt-container"></div>`
-				root.prepend(cont)
+				root.after(cont)
 			}
 
-			btn = html`<div class="btr-bundle-btn-alt">${altText}</div>`
+			btn = html`<button type="button" class="btr-bundle-btn-alt">${altText}</button>`
 			cont.prepend(btn)
 
 			if (btn.nextElementSibling?.textContent === "NONE") {
@@ -1519,7 +1652,7 @@ export class ItemPreviewer extends AvatarPreviewer {
 
 			selections.push(cont, btn)
 		} else {
-			btn.removeAttribute("disabled")
+			btn.removeAttribute("aria-disabled")
 		}
 
 		const anim: BundleAnimation = {

@@ -59,6 +59,8 @@ export interface MenuOptions {
 	/** Read out as the menu's name. */
 	label: string
 	className?: BtrClass
+	/** Which of the anchor's edges it lines up with; the right one by default. */
+	align?: "start" | "end"
 	onClose?: () => void
 }
 
@@ -75,7 +77,7 @@ let current: Menu | null = null
 export const closeMenu = (): void => current?.close()
 
 /**
- * Opens Roblox's popup menu under the anchor, its right edge on the anchor's, kept in the window.
+ * Opens Roblox's popup menu under the anchor, lined up with one of its edges, kept in the window.
  * Closes on a press outside it, Escape, or a scroll of the page; one menu is open at a time.
  */
 export const menu = (anchor: HTMLElement, children: readonly Node[], options: MenuOptions): Menu => {
@@ -96,7 +98,8 @@ export const menu = (anchor: HTMLElement, children: readonly Node[], options: Me
 	const place = () => {
 		const rect = anchor.getBoundingClientRect()
 		const width = element.offsetWidth
-		element.style.left = `${Math.max(EDGE, Math.min(rect.right - width, innerWidth - width - EDGE))}px`
+		const left = options.align === "start" ? rect.left : rect.right - width
+		element.style.left = `${Math.max(EDGE, Math.min(left, innerWidth - width - EDGE))}px`
 		element.style.top = `${rect.bottom + GAP}px`
 	}
 
