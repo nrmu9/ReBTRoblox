@@ -1,7 +1,9 @@
 import { api, orNull } from "@/api"
 import { defineFeature } from "@/runtime/define"
 import { watch } from "@/dom/watch"
-import { STATE_LAYER } from "@/ui/stateLayer"
+import { button, setButtonLabel } from "@/ui/button"
+import { textInput } from "@/ui/input"
+import { upgradeSelect } from "@/ui/upgradeSelect"
 import { html } from "@/dom/html"
 import { injectScript } from "@/platform/messaging"
 import { isId } from "@/platform/pageInput"
@@ -167,68 +169,42 @@ const itemCard = (item: InventoryItem): HTMLElement => {
 	return card
 }
 
-const buildBar = () =>
-	html`<div class="btr-inventory-search">
+const buildBar = () => {
+	const text = textInput({
+		label: "Search your items",
+		placeholder: "Search your items",
+		icon: "regular-magnifying-glass",
+		maxLength: 100,
+		className: "btr-inventory-input",
+	})
+	const creator = textInput({
+		label: "Creator",
+		placeholder: "Creator",
+		maxLength: 50,
+		className: "btr-inventory-creator",
+	})
+	const toggle = button({ label: "Filters", className: "btr-inventory-filters-toggle" })
+	toggle.setAttribute("aria-expanded", "false")
+
+	const bar = html`<div class="btr-inventory-search">
 		<div class="btr-inventory-bar">
-			<div class="btr-inventory-input">
-				<span
-					class="icon icon-regular-magnifying-glass btr-inventory-input-icon"
-					aria-hidden="true"
-				></span>
-				<input
-					type="search"
-					class="form-control input-field new-input-field btr-inventory-text"
-					placeholder="Search your items"
-					aria-label="Search your items"
-					autocomplete="off"
-					spellcheck="false"
-					maxlength="100"
-				/>
-			</div>
-			<div class="rbx-select-group select-group btr-inventory-sort">
-				<select
-					class="input-field new-input-field rbx-select select-option"
-					aria-label="Sort items"
-				></select>
-				<span class="icon-arrow icon-down-16x16"></span>
-			</div>
-			<button
-				type="button"
-				class="foundation-web-button relative clip group/interactable focus-visible:outline-focus cursor-pointer flex items-center justify-center stroke-none padding-y-none select-none radius-medium text-label-medium height-1000 padding-x-medium bg-action-standard content-action-standard btr-inventory-filters-toggle"
-				aria-expanded="false"
-			>
-				<div aria-hidden="true" class="${STATE_LAYER}"></div>
-				<span class="btr-inventory-filters-label">Filters</span>
-			</button>
+			<select class="btr-inventory-sort" aria-label="Sort items"></select>
 		</div>
 		<div class="btr-inventory-filters" hidden>
-			<div class="rbx-select-group select-group">
-				<select
-					class="input-field new-input-field rbx-select select-option btr-inventory-type"
-					aria-label="Item type"
-				>
-					<option value="">All types</option>
-				</select>
-				<span class="icon-arrow icon-down-16x16"></span>
-			</div>
-			<div class="rbx-select-group select-group">
-				<select
-					class="input-field new-input-field rbx-select select-option btr-inventory-show"
-					aria-label="Show"
-				></select>
-				<span class="icon-arrow icon-down-16x16"></span>
-			</div>
-			<input
-				type="search"
-				class="form-control input-field new-input-field btr-inventory-creator"
-				placeholder="Creator"
-				aria-label="Creator"
-				autocomplete="off"
-				spellcheck="false"
-				maxlength="50"
-			/>
+			<select class="btr-inventory-type" aria-label="Item type">
+				<option value="">All types</option>
+			</select>
+			<select class="btr-inventory-show" aria-label="Show"></select>
 		</div>
 	</div>`
+
+	const row = req(bar, ".btr-inventory-bar")
+	row.prepend(text.element)
+	row.append(toggle)
+	req(bar, ".btr-inventory-filters").append(creator.element)
+
+	return { bar, text: text.input, creator: creator.input, toggle }
+}
 
 const buildResults = () =>
 	html`<div class="btr-inventory-results" hidden>
@@ -325,16 +301,13 @@ const initInventorySearch = (signal: AbortSignal): void => {
 }
 
 const mountSearch = (tabContent: HTMLElement, userId: number, signal: AbortSignal) => {
-	const bar = buildBar()
+	const { bar, text, creator, toggle } = buildBar()
 	const results = buildResults()
 
-	const text = req<HTMLInputElement>(bar, ".btr-inventory-text")
-	const sortSelect = req<HTMLSelectElement>(bar, ".btr-inventory-sort select")
-	const toggle = req<HTMLButtonElement>(bar, ".btr-inventory-filters-toggle")
+	const sortSelect = req<HTMLSelectElement>(bar, ".btr-inventory-sort")
 	const filters = req(bar, ".btr-inventory-filters")
 	const typeSelect = req<HTMLSelectElement>(bar, ".btr-inventory-type")
 	const showSelect = req<HTMLSelectElement>(bar, ".btr-inventory-show")
-	const creator = req<HTMLInputElement>(bar, ".btr-inventory-creator")
 	const list = req(results, ".btr-inventory-list")
 	const count = req(results, ".btr-inventory-count")
 	const empty = req(results, ".btr-inventory-empty")
@@ -347,6 +320,12 @@ const mountSearch = (tabContent: HTMLElement, userId: number, signal: AbortSigna
 	for (const [value, label] of Object.entries(SHOW_LABELS)) {
 		showSelect.append(html`<option value="${value}">${label}</option>`)
 	}
+
+	const pickers = [
+		upgradeSelect(sortSelect, { label: "Sort items", className: "btr-inventory-sort-picker", signal }),
+		upgradeSelect(typeSelect, { label: "Item type", signal }),
+		upgradeSelect(showSelect, { label: "Show", signal }),
+	]
 
 	const lists: Partial<Record<ListSort, InventoryList>> = {}
 	const facts = new Map<number, ItemFacts>(
@@ -447,7 +426,12 @@ const mountSearch = (tabContent: HTMLElement, userId: number, signal: AbortSigna
 		const active = [typeSelect.value, showSelect.value !== "all", creator.value.trim()].filter(
 			Boolean,
 		).length
-		req(bar, ".btr-inventory-filters-label").textContent = active ? `Filters (${active})` : "Filters"
+		const label = active ? `Filters (${active})` : "Filters"
+
+		if (toggle.textContent?.trim() !== label) {
+			setButtonLabel(toggle, label)
+		}
+
 		toggle.classList.toggle("btr-inventory-filters-on", active > 0)
 	}
 
@@ -507,6 +491,7 @@ const mountSearch = (tabContent: HTMLElement, userId: number, signal: AbortSigna
 		creator.value = ""
 		typeSelect.value = ""
 		showSelect.value = "all"
+		void Promise.all(pickers).then((shown) => shown.forEach((picker) => picker.sync()))
 		render()
 	}
 
