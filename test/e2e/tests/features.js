@@ -135,6 +135,8 @@ module.exports = [
 				t.fail(`the properties are for ${header}, not the Handle`)
 			}
 
+			// It shows once the second model has loaded.
+			await t.expect(`${panel} .btr-explorer-models`, { visible: true })
 			await t.click(`${panel} .btr-explorer-models`)
 			await t.expect(".btr-explorer-model-menu [role=menuitemcheckbox]", { visible: true })
 			const models = await t.page.$$eval(".btr-explorer-model-menu [role=menuitemcheckbox]", (items) =>

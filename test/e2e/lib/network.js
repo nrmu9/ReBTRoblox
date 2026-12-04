@@ -94,9 +94,15 @@ class Network {
 		this.frames.set(frameId, test)
 	}
 
-	/** A test's own fakes first, then any running test's, as a page action can make the background write. */
+	/**
+	 * A test's own fakes first, then for writes any running test's, as a page action can make the background
+	 * write. Reads stay with their owner, so one test's faked answers never reach another's pages.
+	 */
 	findFake(owner, method, url, body) {
-		for (const test of [owner, ...this.tests, ...(owner ? [] : [this.orphan])]) {
+		const others =
+			classify(method, url) === "write" ? [...this.tests, ...(owner ? [] : [this.orphan])] : []
+
+		for (const test of [owner, ...others]) {
 			for (const rule of test?.fakes ?? []) {
 				if (!matchesRule(rule, method, url)) {
 					continue
