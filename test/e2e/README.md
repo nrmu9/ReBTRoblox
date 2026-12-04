@@ -39,4 +39,4 @@ Add an entry to a file in `tests/` (each exports one test or a list), then recor
 }
 ```
 
-`t` also has `expect`, `expectNone`, `dispatch(type, detail)` (a CustomEvent on document), `count`, `text`, `sleep`, `fail`, and `t.page` (Puppeteer). To let a test make a write, fake it: `const calls = t.fake(urlPart | RegExp, { json: {...} }, { method: "POST" })`. The fake answers it without sending it, and `calls` lists each one. After each test the runner also fails it for page errors from extension code and for entries in the extension's error log.
+`t` also has `expect`, `expectNone`, `dispatch(type, detail)` (a CustomEvent on document), `count`, `text`, `sleep`, `fail`, and `t.page` (Puppeteer). To let a test make a write, fake it: `const calls = t.fake(urlPart | RegExp, { json: {...} }, { method: "POST" })`. The fake answers it without sending it, and `calls` lists each one. `t.slow(urlPart | RegExp, ms)` holds back the answers to matching requests. After each test the runner also fails it for page errors from extension code and for entries in the extension's error log.

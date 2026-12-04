@@ -7,6 +7,8 @@ const { classify, isRoblox, matchesRule } = require("./policy")
 // A browser fetches some images on its own (touch icons), and a missing picture breaks nothing of ours.
 const isImage = (url) => /\.(png|jpe?g|gif|webp|svg|ico)(\?|$)/i.test(url.split("#")[0])
 
+const sleep = (ms) => (ms ? new Promise((resolve) => setTimeout(resolve, ms)) : null)
+
 const json = (value) => Buffer.from(JSON.stringify(value))
 
 const SINK_RESPONSE = { status: 200, headers: [["content-type", "application/json"]], body: json({}) }
@@ -106,12 +108,18 @@ class Network {
 		return null
 	}
 
+	/** How long a test asked for this request's answer to be held back. */
+	delayOf(owner, method, url) {
+		return owner?.slows.find((rule) => matchesRule(rule, method, url))?.ms ?? 0
+	}
+
 	/**
 	 * Decides what happens to one request. Returns { respond } with a response, { block } with a reason,
 	 * or { send: true } to let it reach the network.
 	 */
 	decide(owner, method, url, headers, body) {
 		const decision = this.choose(owner, method, url, headers, body)
+		decision.delay = this.delayOf(owner, method, url)
 		const traced = owner ?? this.orphan
 		traced.trace?.push(
 			`${decision.why.padEnd(8)} ${decision.respond ? decision.respond.status : "   "} ${method} ${url}`,
@@ -254,6 +262,7 @@ class Network {
 		}
 
 		const decision = this.decide(owner, request.method, request.url, lowerKeys(request.headers), body)
+		await sleep(decision.delay)
 
 		if (decision.respond) {
 			const { status, headers, body: data } = decision.respond
@@ -281,6 +290,8 @@ class Network {
 			const decision = this.decide(test, method, url, lowerKeys(request.headers()), null)
 
 			const answer = async () => {
+				await sleep(decision.delay)
+
 				if (decision.respond) {
 					await request.respond({
 						status: decision.respond.status,

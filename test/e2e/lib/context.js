@@ -22,6 +22,7 @@ class Context {
 		this.mode = run.mode
 		this.browserName = run.browserName
 		this.fakes = []
+		this.slows = []
 		this.missing = new Set()
 		// Unrecorded images and sites outside Roblox, which fail quietly.
 		this.offsite = new Set()
@@ -71,6 +72,11 @@ class Context {
 		const rule = { match, method, response, calls: [] }
 		this.fakes.push(rule)
 		return rule.calls
+	}
+
+	/** Holds back the answers to matching requests from this test's pages by `ms`. */
+	slow(match, ms, { method } = {}) {
+		this.slows.push({ match, method, ms })
 	}
 
 	async newPage() {
