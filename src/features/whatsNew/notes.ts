@@ -4,6 +4,34 @@ import type { Release } from "@/features/whatsNew/whatsNewMajor"
 
 export const NOTES: Release[] = [
 	{
+		version: "5.1.0",
+		notes: [
+			{
+				title: "Explorer",
+				text: "Studio's newer look and class icons. Right-click a row to copy its name or path, or open and close a whole branch. Filter with is: and classname:, jump to the filter with Ctrl+F or /, and copy a script from the source viewer.",
+				page: "itemdetails",
+			},
+			{
+				title: "Item previews",
+				text: "The viewer buttons, body menu and R6/R15 switch match Roblox's colors. Animation buttons work by keyboard and touch, and emotes are in Roblox's menu.",
+				page: "itemdetails",
+			},
+			{
+				title: "Profiles and outfits",
+				text: "Join dates show the exact time on hover. Outfits load a page at a time, and a private inventory or no saved outfits shows the avatar worn now.",
+				page: "profile",
+			},
+			{
+				title: "Faster",
+				text: "Activity lists show at once, profile experiences load sooner, and outfit pictures rebuild several at a time.",
+			},
+			{
+				title: "Fixes",
+				text: "Buying from the shopping cart shows the item owned without a reload. Quick search finds exact usernames, also with an @. The transactions scan stays under Roblox's limit. Works alongside RoSeal.",
+			},
+		],
+	},
+	{
 		version: "5.0.0",
 		headline: "The biggest update yet. Here's what's new.",
 		notes: [
