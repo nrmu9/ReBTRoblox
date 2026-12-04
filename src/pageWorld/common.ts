@@ -4,7 +4,7 @@ import { settings, IS_DEV_MODE, RobuxToCash } from "@/pageWorld/state"
 import { onSet, hijackFunction, hijackXHR } from "@/pageWorld/hooks"
 import { contentScript } from "@/pageWorld/messaging"
 import { reactHook, type Wrapped } from "@/pageWorld/react"
-import { fields, type PageFn } from "@/pageWorld/types"
+import { fiberOf, fields, type PageFn } from "@/pageWorld/types"
 
 /** Adds the robux in a label's text, in the page's chosen currency, after it. */
 const appendCash = (className: string) => (elem: Wrapped) => {
@@ -25,6 +25,39 @@ const appendCash = (className: string) => (elem: Wrapped) => {
 			}),
 		)
 	}
+}
+
+// Suspense and Activity keep their server HTML until they hydrate, which is often after the rest.
+const DEHYDRATABLE = new Set([13, 31])
+
+const stillDehydrated = (header: Element): boolean => {
+	let top = fiberOf(header)
+	while (top?.return) {
+		top = top.return
+	}
+
+	const root = fields(fields(fields(top)?.["stateNode"])?.["current"])
+	if (!root || fields(root["memoizedState"])?.["isDehydrated"]) {
+		return true
+	}
+
+	const stack = [root]
+	for (let fiber = stack.pop(); fiber; fiber = stack.pop()) {
+		if (DEHYDRATABLE.has(fiber["tag"] as number) && fields(fiber["memoizedState"])?.["dehydrated"]) {
+			return true
+		}
+
+		const child = fields(fiber["child"])
+		const sibling = fields(fiber["sibling"])
+		if (child) {
+			stack.push(child)
+		}
+		if (sibling) {
+			stack.push(sibling)
+		}
+	}
+
+	return false
 }
 
 export const commonFunctions = {
@@ -48,7 +81,13 @@ export const commonFunctions = {
 			const all = main?.getElementsByTagName("*")
 
 			// React still drops nodes it didn't render just after the last one hydrates.
-			if (taken(header) && all?.length && taken(all[all.length - 1])) {
+			if (
+				header &&
+				taken(header) &&
+				all?.length &&
+				taken(all[all.length - 1]) &&
+				!stillDehydrated(header)
+			) {
 				setTimeout(() => document.documentElement.setAttribute("data-btr-hydrated", ""), 300)
 				return true
 			}
