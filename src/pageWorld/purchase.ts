@@ -17,6 +17,7 @@ const SUCCESS_WINDOW_MS = 30e3
 const ANSWER_TIMEOUT_MS = 5000
 // As many owned copies as Roblox's item page asks for.
 const OWNED_LIMIT = 500
+const OWNED_RETRY_MS = [1000, 2000, 3000, 5000, 8000]
 
 interface Success extends PurchaseTarget {
 	price: number
@@ -63,7 +64,7 @@ const ours = new WeakSet<object>()
 const isOn = () => settings.catalog?.buyWithoutReload !== false
 
 const getJson = (url: string): Promise<Record<string, unknown> | undefined> =>
-	orNull(robloxRequest({ url })).then(fields)
+	orNull(robloxRequest({ url, cache: "no-store" })).then(fields)
 
 const signedInUserId = () =>
 	Number(document.querySelector<HTMLElement>(`meta[name="user-data"]`)?.dataset["userid"]) || 0
@@ -86,39 +87,59 @@ const refreshItemDetails = async (): Promise<boolean> => {
 		`https://catalog.roblox.com/v1/catalog/items/${app.targetId}/details?itemType=${type}`,
 	)
 
-	if (details?.["id"] !== app.targetId) {
+	if (!details || details["id"] !== app.targetId) {
 		return false
 	}
 
-	let owned: unknown
+	const collectibleItemId = details["collectibleItemId"]
 
-	const collectibleItemId = details?.["collectibleItemId"]
+	const getOwned = async (): Promise<unknown[] | null> => {
+		if (typeof collectibleItemId === "string") {
+			const json = await getJson(
+				`https://apis.roblox.com/marketplace-sales/v1/item/${encodeURIComponent(collectibleItemId)}/resellable-instances?cursor=&ownerType=User&ownerId=${userId}&limit=${OWNED_LIMIT}`,
+			)
+			const instances = json?.["itemInstances"]
+			return Array.isArray(instances)
+				? instances.map((instance: unknown) => ({ collectibleItemInstance: instance }))
+				: null
+		}
 
-	if (!details) {
-		return false
-	}
-
-	if (typeof collectibleItemId === "string") {
-		const json = await getJson(
-			`https://apis.roblox.com/marketplace-sales/v1/item/${encodeURIComponent(collectibleItemId)}/resellable-instances?cursor=&ownerType=User&ownerId=${userId}&limit=${OWNED_LIMIT}`,
-		)
-		const instances = json?.["itemInstances"]
-		owned = Array.isArray(instances)
-			? instances.map((instance: unknown) => ({ collectibleItemInstance: instance }))
-			: null
-	} else {
 		const json = await getJson(
 			`https://inventory.roblox.com/v1/users/${userId}/items/${type}/${app.targetId}`,
 		)
-		owned = json?.["data"]
+		const data = json?.["data"]
+		return Array.isArray(data) ? data : null
 	}
 
-	if (!Array.isArray(owned) || itemApp !== app) {
+	const owned = await getOwned()
+
+	if (!owned || itemApp !== app) {
 		return false
 	}
 
 	app.setDetails(details)
 	app.setOwned(owned)
+
+	// The new copy can reach the inventory after the details say it's owned, and the buy buttons go by the copies.
+	if (details["owned"] === true && owned.length === 0) {
+		void (async () => {
+			for (const wait of OWNED_RETRY_MS) {
+				await new Promise((resolve) => setTimeout(resolve, wait))
+
+				if (itemApp !== app || !onItsPage.test(location.pathname)) {
+					return
+				}
+
+				const later = await getOwned().catch(() => null)
+
+				if (later?.length && itemApp === app) {
+					app.setOwned(later)
+					return
+				}
+			}
+		})()
+	}
+
 	return true
 }
 
