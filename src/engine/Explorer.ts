@@ -7,6 +7,7 @@ import { loadOptionalFeature } from "@/engine/loadFeature"
 import { SourceViewer } from "@/engine/sourceViewer"
 import { ApiDump } from "@/engine/ApiDump"
 import { classIcon, isDarkTheme } from "@/engine/classIcons"
+import { filterMatches } from "@/engine/explorerFilter"
 import { AssetCache } from "@/engine/AssetCache"
 import { BrickColor } from "@/engine/Constants"
 import { ByteReader } from "@/engine/Parser/ByteReader"
@@ -225,7 +226,12 @@ export const Explorer = (() => {
 							</button>
 						</div>
 						<div class="btr-explorer-filter">
-							<input class="btr-explorer-filter-input" type="text" placeholder="Filter model" />
+							<input
+								class="btr-explorer-filter-input"
+								type="text"
+								placeholder="Filter model"
+								title="Words match names and classes. is:BasePart takes inherited classes too, classname:Script one class exactly."
+							/>
 						</div>
 						<div
 							class="btr-explorer-list"
@@ -1578,18 +1584,7 @@ export const Explorer = (() => {
 
 						running.index += 1
 
-						const name = item.inst.Name.toLowerCase()
-						const className = item.inst.ClassName.toLowerCase()
-						let matches = true
-
-						for (const word of running.words) {
-							if (!name.includes(word) && !className.includes(word)) {
-								matches = false
-								break
-							}
-						}
-
-						if (matches) {
+						if (filterMatches(running.words, item.inst.Name, item.inst.ClassName)) {
 							view.matches.add(item)
 
 							let bubble: TreeNode | undefined = item
