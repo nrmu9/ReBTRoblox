@@ -62,12 +62,15 @@ export const RBXScene = (() => {
 		declare camera: THREE.PerspectiveCamera
 		declare listeners: ListenerGroup[]
 		declare contextLost: boolean
+		declare contextEvents: AbortController
+		/** Given a renderer other scenes draw with too, it only draws when asked. */
+		declare sharesRenderer: boolean
 		declare started?: boolean
 		declare _afId?: number
 		/** Only an AvatarScene has one. */
 		declare avatar?: Avatar
 
-		constructor() {
+		constructor(sharedRenderer?: THREE.WebGLRenderer) {
 			super()
 			this._prevRes = { width: -1, height: -1 }
 			this.cameraControlsEnabled = true
@@ -84,7 +87,8 @@ export const RBXScene = (() => {
 			this.prevDragEvent = null
 			this.isDragging = false
 
-			this.renderer = createRenderer()
+			this.sharesRenderer = !!sharedRenderer
+			this.renderer = sharedRenderer ?? createRenderer()
 			const canvas = (this.canvas = this.renderer.domElement)
 
 			const scene = (this.scene = new THREE.Scene())
@@ -210,23 +214,34 @@ export const RBXScene = (() => {
 			}
 
 			this.contextLost = false
+			this.contextEvents = new AbortController()
 			this.watchContext(canvas)
 		}
 
 		// three skips drawing while the context is gone and uploads everything again once it is back.
 		watchContext(canvas: HTMLCanvasElement) {
-			canvas.addEventListener("webglcontextlost", () => {
-				if (canvas === this.canvas) {
-					this.contextLost = true
-					this.trigger("contextLost")
-				}
-			})
-			canvas.addEventListener("webglcontextrestored", () => {
-				if (canvas === this.canvas) {
-					this.contextLost = false
-					this.trigger("contextRestored")
-				}
-			})
+			const { signal } = this.contextEvents
+
+			canvas.addEventListener(
+				"webglcontextlost",
+				() => {
+					if (canvas === this.canvas) {
+						this.contextLost = true
+						this.trigger("contextLost")
+					}
+				},
+				{ signal },
+			)
+			canvas.addEventListener(
+				"webglcontextrestored",
+				() => {
+					if (canvas === this.canvas) {
+						this.contextLost = false
+						this.trigger("contextRestored")
+					}
+				},
+				{ signal },
+			)
 		}
 
 		/** A fresh context for one the browser won't give back, as when a page holds too many. */
@@ -344,12 +359,18 @@ export const RBXScene = (() => {
 		/** Frees everything on the GPU; the scene can't be used after. */
 		dispose() {
 			this.remove()
+			this.contextEvents.abort()
 
 			const textures = new Set<THREE.Texture>()
 
 			this.scene.traverse((obj) => {
 				const mesh = obj as Partial<THREE.Mesh>
 				mesh.geometry?.dispose()
+				;(obj as Partial<THREE.SkinnedMesh>).skeleton?.dispose()
+
+				if (obj instanceof THREE.DirectionalLight) {
+					obj.dispose()
+				}
 
 				for (const material of [mesh.material].flat()) {
 					if (!material) {
@@ -378,6 +399,10 @@ export const RBXScene = (() => {
 				texture.dispose()
 			}
 
+			if (this.sharesRenderer) {
+				return
+			}
+
 			this.renderer.dispose()
 			// Browsers cap live contexts per page and drop the oldest past it, which may be another preview.
 			this.renderer.forceContextLoss()
@@ -397,7 +422,10 @@ export const RBXScene = (() => {
 
 				try {
 					this.update()
-					this.render()
+
+					if (!this.sharesRenderer) {
+						this.render()
+					}
 				} catch (err) {
 					if (!reported) {
 						reported = true
@@ -430,8 +458,8 @@ export const RBXScene = (() => {
 		declare ground: THREE.Mesh
 		declare groundClip: THREE.Plane
 
-		constructor() {
-			super()
+		constructor(sharedRenderer?: THREE.WebGLRenderer) {
+			super(sharedRenderer)
 
 			const avatar = (this.avatar = new RBXAvatar.Avatar())
 			this.scene.add(avatar.root)
@@ -461,7 +489,10 @@ export const RBXScene = (() => {
 			this.scene.add(ground)
 
 			this.groundClip = new THREE.Plane(new THREE.Vector3(0, 1, 0))
-			this.renderer.clippingPlanes.push(this.groundClip)
+
+			if (!this.sharesRenderer) {
+				this.renderer.clippingPlanes.push(this.groundClip)
+			}
 		}
 
 		override update() {
@@ -490,6 +521,7 @@ export const RBXScene = (() => {
 	}
 
 	return {
+		createRenderer,
 		Scene,
 		AvatarScene,
 	}

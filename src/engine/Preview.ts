@@ -308,13 +308,19 @@ export class AvatarPreviewer extends EventEmitter {
 	/** Set by the item page when the item is an animation, so its failure counts. */
 	declare previewsAnimations?: boolean
 
-	constructor(opts: { autoLoadPlayerType?: boolean; defaultAnimationsDisabled?: boolean } = {}) {
+	constructor(
+		opts: {
+			autoLoadPlayerType?: boolean
+			defaultAnimationsDisabled?: boolean
+			sharedRenderer?: THREE.WebGLRenderer | undefined
+		} = {},
+	) {
 		super()
 
 		this.enabled = false
 		this.initialized = false
 
-		this.scene = new RBXScene.AvatarScene()
+		this.scene = new RBXScene.AvatarScene(opts.sharedRenderer)
 		this.avatar = this.scene.avatar
 
 		this.container = html`<div class="btr-preview-container"></div>`

@@ -1,5 +1,6 @@
 import * as THREE from "three"
 import { AvatarPreviewer } from "@/engine/Preview"
+import { RBXScene } from "@/engine/Scene"
 import { on } from "@/dom/events"
 import { delay, onceFn } from "@/util"
 
@@ -34,6 +35,7 @@ const STAGE_PATIENCE = 4000
 const STILL_PATIENCE = 10e3
 const LAYERED_TIMEOUT = 15e3
 const CONTEXT_RESTORE_WAIT = 3000
+const STILL_RENDERER_KEPT = 10e3
 
 const PITCH_LIMIT = 1.4
 const MIN_ZOOM = 0.3
@@ -49,11 +51,12 @@ const LINE_HEIGHT = 33
 const nextFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
 
 /** null when the browser gives no WebGL. */
-const createPreviewer = (still: boolean): AvatarPreviewer | null => {
+/** A still shares the given renderer. */
+const createPreviewer = (sharedRenderer?: THREE.WebGLRenderer): AvatarPreviewer | null => {
 	let preview: AvatarPreviewer
 
 	try {
-		preview = new AvatarPreviewer({ defaultAnimationsDisabled: still })
+		preview = new AvatarPreviewer({ defaultAnimationsDisabled: !!sharedRenderer, sharedRenderer })
 	} catch {
 		return null
 	}
@@ -139,8 +142,53 @@ const applyView = (preview: AvatarPreviewer, view: View) => {
 
 const stills = new Map<number, Promise<string | null>>()
 
+// One for all stills, as a new context and its shaders take longer than the picture.
+let stillRenderer: THREE.WebGLRenderer | null = null
+let stillsDrawing = 0
+let freeTimer: ReturnType<typeof setTimeout> | undefined
+const keptPrograms = new WeakSet<THREE.WebGLProgram>()
+
+const getStillRenderer = () => {
+	if (!stillRenderer || stillRenderer.getContext().isContextLost()) {
+		stillRenderer?.dispose()
+		stillRenderer = RBXScene.createRenderer()
+		stillRenderer.setSize(STILL_SIZE, STILL_SIZE, false)
+	}
+
+	return stillRenderer
+}
+
+/** three drops a program along with the last material using it, and the next still needs the same ones. */
+const keepPrograms = (renderer: THREE.WebGLRenderer) => {
+	for (const program of renderer.info.programs ?? []) {
+		if (!keptPrograms.has(program)) {
+			keptPrograms.add(program)
+			program.usedTimes++
+		}
+	}
+}
+
 const drawStill = async (outfitId: number): Promise<string | null> => {
-	const preview = createPreviewer(true)
+	clearTimeout(freeTimer)
+	stillsDrawing++
+
+	try {
+		return await drawWith(getStillRenderer(), outfitId)
+	} catch {
+		return null
+	} finally {
+		if (!--stillsDrawing) {
+			freeTimer = setTimeout(() => {
+				stillRenderer?.dispose()
+				stillRenderer?.forceContextLoss()
+				stillRenderer = null
+			}, STILL_RENDERER_KEPT)
+		}
+	}
+}
+
+const drawWith = async (renderer: THREE.WebGLRenderer, outfitId: number): Promise<string | null> => {
+	const preview = createPreviewer(renderer)
 
 	if (!preview) {
 		return null
@@ -149,9 +197,8 @@ const drawStill = async (outfitId: number): Promise<string | null> => {
 	const { scene } = preview
 	preview.avatar.thumbnailPosing = true
 
-	// Off the page, the canvas keeps this size instead of following its parent's.
+	// Off the page, the canvas keeps its size instead of following its parent's.
 	scene.canvas.remove()
-	scene.renderer.setSize(STILL_SIZE, STILL_SIZE, false)
 	scene.camera.aspect = 1
 	scene.camera.updateProjectionMatrix()
 
@@ -161,7 +208,6 @@ const drawStill = async (outfitId: number): Promise<string | null> => {
 			child.visible = false
 		}
 	}
-	scene.renderer.clippingPlanes.length = 0
 
 	try {
 		await loadOutfit(preview, outfitId, STILL_PATIENCE)
@@ -169,11 +215,12 @@ const drawStill = async (outfitId: number): Promise<string | null> => {
 		applyView(preview, frameAvatar(preview))
 		preview.avatar.fastForwardEffects(PARTICLE_FRAMES)
 		scene.update()
+		// The first one may be gone by now.
+		scene.renderer = getStillRenderer()
 		scene.render()
+		keepPrograms(scene.renderer)
 		// Read in the same task as the render, before the drawing buffer is cleared.
-		return scene.canvas.toDataURL("image/webp", 0.92)
-	} catch {
-		return null
+		return scene.renderer.domElement.toDataURL("image/webp", 0.92)
 	} finally {
 		destroy(preview)
 	}
@@ -371,7 +418,7 @@ export const showOutfitStage = async (
 	signal: AbortSignal,
 	onLost: () => void,
 ): Promise<OutfitStage | null> => {
-	const preview = signal.aborted ? null : createPreviewer(false)
+	const preview = signal.aborted ? null : createPreviewer()
 
 	if (!preview) {
 		return null

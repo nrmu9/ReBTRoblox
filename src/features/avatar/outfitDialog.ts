@@ -242,10 +242,9 @@ export const outfitStage = (outfit: Outfit, picture: string | null): Stage => {
 	}
 }
 
-// Browsers keep 16 WebGL contexts at most, the page's own included.
-const REBUILDS_AT_ONCE = 3
+const REBUILDS_AT_ONCE = 6
 
-/** Runs a few jobs at a time, for cards in view only, as each holds a WebGL context for seconds. */
+/** Runs a few jobs at a time, for cards in view only. */
 export const createRebuilder = (root: HTMLElement, signal: AbortSignal) => {
 	const waiting = new Map<Element, () => Promise<void>>()
 	const inView = new Set<Element>()
