@@ -14,6 +14,7 @@ const SHARED = "_shared"
 // Only these response headers are kept; cookies, tokens and tracking ids never are.
 const KEEP_HEADERS = new Set([
 	"content-type",
+	"content-range",
 	"location",
 	"access-control-allow-origin",
 	"access-control-allow-credentials",
@@ -35,6 +36,38 @@ const SECRETS = [
 	[/("(?:csrfToken|xsrfToken|XsrfToken|csrf_token)"\s*:\s*")[^"]*(")/g, "$1recorded$2"],
 	[/(data-(?:token|csrf)=")[A-Za-z0-9+/=_-]{8,}(")/g, "$1recorded$2"],
 ]
+
+// Endpoints that answer each entry by its requestId. How a page groups entries into requests depends on
+// timing, so a replay can ask for a mix no one request was recorded with.
+const BATCHES = [
+	{
+		address: "POST https://assetdelivery.roblox.com/v2/assets/batch",
+		entries: (json) => (Array.isArray(json) ? json : null),
+		wrap: (list) => list,
+	},
+	{
+		address: "POST https://thumbnails.roblox.com/v1/batch",
+		entries: (json) => (Array.isArray(json?.data) ? json.data : null),
+		wrap: (list) => ({ data: list }),
+	},
+]
+
+const parseJson = (data) => {
+	try {
+		return JSON.parse(data.toString("utf8"))
+	} catch {
+		return null
+	}
+}
+
+/** Whether a recorded 206 answered this Range header: "bytes=a-b" against "bytes a-b/size". */
+const sameRange = (range, entry) => {
+	const asked = /^bytes=(\d+)-(\d*)$/.exec(range.trim())
+	const answered = /^bytes (\d+)-(\d+)\//.exec(
+		entry.headers.find(([name]) => name === "content-range")?.[1] ?? "",
+	)
+	return !!asked && !!answered && asked[1] === answered[1] && (asked[2] === "" || asked[2] === answered[2])
+}
 
 const sha1 = (data) => crypto.createHash("sha1").update(data).digest("hex")
 
@@ -110,8 +143,51 @@ class Recordings {
 		return index
 	}
 
-	/** Exact key first, own recording first; then the same address with any query or body. */
-	find(test, method, url, body) {
+	/**
+	 * For a batch endpoint, an answer put together from every recorded entry it asks for, own recording first.
+	 * Null if it isn't one, or an entry was never recorded.
+	 */
+	batch(test, method, url, body) {
+		const bare = `${method} ${bareUrl(url)}`
+		const kind = BATCHES.find((candidate) => candidate.address === bare)
+		const asked = kind && body?.length ? parseJson(body) : null
+
+		if (!Array.isArray(asked)) {
+			return null
+		}
+
+		const pools = [this.byTest.get(test), this.byTest.get(SHARED), ...this.byTest.values()].filter(
+			Boolean,
+		)
+		const byId = new Map()
+		let template = null
+
+		for (const entries of pools) {
+			for (const entry of this.index(entries).bare.get(bare) ?? []) {
+				template ??= entry
+
+				for (const answer of kind.entries(parseJson(this.body(entry))) ?? []) {
+					if (answer?.requestId !== undefined && !byId.has(answer.requestId)) {
+						byId.set(answer.requestId, answer)
+					}
+				}
+			}
+		}
+
+		const list = asked.map((request) => byId.get(request?.requestId))
+
+		if (!template || list.some((answer) => answer === undefined)) {
+			return null
+		}
+
+		return { entry: template, body: Buffer.from(JSON.stringify(kind.wrap(list))) }
+	}
+
+	/**
+	 * Exact key first, own recording first; then the same address with any query or body. A ranged request
+	 * gets the answer recorded for that range, as the parts of a file can be asked for in any order.
+	 */
+	find(test, method, url, body, range) {
 		const key = requestKey(method, url, body)
 		const bare = `${method} ${bareUrl(url)}`
 		const pools = [this.byTest.get(test), this.byTest.get(SHARED), ...this.byTest.values()].filter(
@@ -121,6 +197,12 @@ class Recordings {
 		for (const exact of [true, false]) {
 			for (const entries of pools) {
 				const hits = this.index(entries)[exact ? "key" : "bare"].get(exact ? key : bare)
+
+				const part = range && hits?.find((entry) => sameRange(range, entry))
+
+				if (part) {
+					return { entry: part, exact }
+				}
 
 				if (hits) {
 					// Counted per test, so a test sees the same responses alone as in a full run.

@@ -95,13 +95,28 @@ class Network {
 	}
 
 	/** A test's own fakes first, then any running test's, as a page action can make the background write. */
-	findFake(owner, method, url) {
+	findFake(owner, method, url, body) {
 		for (const test of [owner, ...this.tests, ...(owner ? [] : [this.orphan])]) {
-			const rule = test?.fakes.find((candidate) => matchesRule(candidate, method, url))
+			for (const rule of test?.fakes ?? []) {
+				if (!matchesRule(rule, method, url)) {
+					continue
+				}
 
-			if (rule) {
-				rule.calls.push({ method, url, at: Date.now(), from: owner === test ? "page" : "elsewhere" })
-				return toResponse(rule.response)
+				// A function answers from the request, or passes it on with null.
+				const response =
+					typeof rule.response === "function"
+						? rule.response({ method, url, body: body?.toString("utf8") ?? null })
+						: rule.response
+
+				if (response) {
+					rule.calls.push({
+						method,
+						url,
+						at: Date.now(),
+						from: owner === test ? "page" : "elsewhere",
+					})
+					return toResponse(response)
+				}
 			}
 		}
 
@@ -135,7 +150,7 @@ class Network {
 			return { send: true, why: "pass" }
 		}
 
-		const fake = this.findFake(owner, method, url)
+		const fake = this.findFake(owner, method, url, body)
 		if (fake) {
 			return { respond: { ...fake, headers: withCors(fake.headers, headers.origin) }, why: "faked" }
 		}
@@ -162,7 +177,7 @@ class Network {
 			return { send: true, why: "sent" }
 		}
 
-		const found = this.recordings.find(owner?.name ?? null, method, url, body)
+		const found = this.recordings.find(owner?.name ?? null, method, url, body, headers.range)
 
 		if (!found) {
 			if (isRoblox(url) && !isImage(url)) {
@@ -175,21 +190,24 @@ class Network {
 			return { block: "InternetDisconnected", why: "MISSING" }
 		}
 
+		// A batch grouped unlike the recording is put together from the recorded entries.
+		const merged = found.exact ? null : this.recordings.batch(owner?.name ?? null, method, url, body)
+
 		test.served++
-		if (!found.exact) {
+		if (!found.exact && !merged) {
 			test.fuzzy++
 		}
 
-		const { entry } = found
+		const { entry } = merged ?? found
 		const hasCors = entry.headers.some(([name]) => name === "access-control-allow-origin")
 
 		return {
 			respond: {
 				status: entry.status,
 				headers: hasCors ? withCors(entry.headers, headers.origin) : entry.headers,
-				body: method === "HEAD" ? Buffer.alloc(0) : this.recordings.body(entry),
+				body: method === "HEAD" ? Buffer.alloc(0) : (merged?.body ?? this.recordings.body(entry)),
 			},
-			why: found.exact ? "replayed" : "loosely",
+			why: found.exact ? "replayed" : merged ? "merged" : "loosely",
 		}
 	}
 

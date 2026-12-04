@@ -21,7 +21,76 @@ const catchOpens = (page) =>
 		}
 	})
 
+// Roblox's outfit pictures come back removed, so each is rebuilt; other kinds in the batch get a stand-in.
+const removedOutfitPictures = ({ body }) => {
+	let list = null
+
+	try {
+		list = JSON.parse(body ?? "null")
+	} catch {
+		return null
+	}
+
+	if (!Array.isArray(list) || !list.some((entry) => entry.type === "Outfit")) {
+		return null
+	}
+
+	return {
+		json: {
+			data: list.map((entry) => ({
+				requestId: entry.requestId,
+				errorCode: 0,
+				errorMessage: "",
+				targetId: entry.targetId,
+				state: entry.type === "Outfit" ? "Blocked" : "Completed",
+				imageUrl: entry.type === "Outfit" ? null : "https://tr.rbxcdn.com/btr-e2e/150/150/Image/Png",
+			})),
+		},
+	}
+}
+
 module.exports = [
+	{
+		// One saved outfit, so its rebuild asks for the same things in the same order every time.
+		name: "outfit-rebuild",
+		async run(t) {
+			await t.open("/users/161/profile")
+			await t.expectLoaded([".profile-header-buttons, .user-profile-header"])
+
+			// The outfits and their pictures come from the extension's own requests.
+			if (!t.needsOwnRequests(true).length) {
+				return
+			}
+
+			t.fake("thumbnails.roblox.com/v1/batch", removedOutfitPictures, { method: "POST" })
+			await t.page.addStyleTag({ content: ".cookie-banner-bg { display: none !important; }" })
+
+			// Roblox's menu opens on a press; the header keeps a hidden copy for small screens.
+			const more = await t.page.waitForFunction(
+				() =>
+					[...document.querySelectorAll(".user-profile-header button[aria-haspopup]")].find(
+						(button) => button.offsetParent,
+					),
+				{ timeout: 15000 },
+			)
+			await more.asElement().click()
+			await t.expect(".btr-menu-outfits", { visible: true })
+			await t.page.$eval(".btr-menu-outfits", (item) => item.click())
+			await t.expect(".btr-outfit-dialog .btr-outfit-card")
+
+			const cards = await t.count(".btr-outfit-dialog .btr-outfit-grid > li")
+			if (cards !== 1) {
+				t.fail(`${cards} outfit cards, not 1`)
+			}
+
+			await t.expect(".btr-outfit-dialog .btr-outfit-rebuilt", { timeout: 25000 })
+
+			const picture = await t.page.$eval(".btr-outfit-dialog .btr-outfit-thumb img", (img) => img.src)
+			if (!picture.startsWith("data:image/webp")) {
+				t.fail(`the rebuilt picture is ${picture.slice(0, 30)}…, not a webp`)
+			}
+		},
+	},
 	{
 		name: "quick-search-press",
 		async run(t) {

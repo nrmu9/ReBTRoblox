@@ -66,6 +66,7 @@ class Context {
 
 	/**
 	 * Answers matching requests with `response` ({ status, json | body, headers }) instead of sending them.
+	 * It may be a function of { method, url, body } (body is null where the browser hides it), and returns null to pass one on.
 	 * The only way a test may let a write through. Returns the list of calls it answered.
 	 */
 	fake(match, response = {}, { method } = {}) {
