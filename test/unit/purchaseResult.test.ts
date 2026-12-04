@@ -2,12 +2,66 @@ import { test } from "node:test"
 import assert from "node:assert/strict"
 import {
 	expectedPriceOf,
+	isCartOrder,
 	isPurchaseSuccess,
+	orderHasItem,
+	orderIds,
 	purchaseTarget,
 	waitForCopies,
 } from "@/features/robux/purchaseResult"
 
 const COLLECTIBLE = "b08cdd96-25a5-4b00-be4b-ead9133e1bf2"
+
+// As the shopping cart sends it: a classic item by product id, a collectible by its product id.
+const ORDER = JSON.stringify({
+	purchasingUser: "users/1",
+	context: { productSurface: "CATALOG" },
+	fulfillmentGroups: [
+		{
+			strategy: "BEST_EFFORT",
+			lineItems: [
+				{ virtualEconomyProductId: "11589862", agreedPriceRobux: 50 },
+				{ collectibleProductId: "D7A9C0E2-1111-4222-8333-944455556666", agreedPriceRobux: 80 },
+			],
+		},
+	],
+})
+
+test("isCartOrder knows the cart's checkout and nothing else", () => {
+	assert.ok(
+		isCartOrder(
+			"POST",
+			"https://apis.roblox.com/cloud/v2/avatar-marketplace-orders?idempotencyKey.key=abc",
+		),
+	)
+	assert.ok(isCartOrder("post", "https://apis.roblox.com/cloud/v2/avatar-marketplace-orders"))
+	assert.ok(!isCartOrder("GET", "https://apis.roblox.com/cloud/v2/avatar-marketplace-orders"))
+	assert.ok(!isCartOrder("POST", "https://apis.roblox.com/cloud/v2/avatar-marketplace-orders-x"))
+	assert.ok(!isCartOrder("POST", "https://evil.example/cloud/v2/avatar-marketplace-orders"))
+})
+
+test("orderIds reads every line item's ids, lowercased", () => {
+	const ids = orderIds(ORDER)
+	assert.ok(ids.has("11589862"))
+	assert.ok(ids.has("d7a9c0e2-1111-4222-8333-944455556666"))
+	assert.equal(orderIds("not json").size, 0)
+	assert.equal(orderIds({ fulfillmentGroups: "nope" }).size, 0)
+	assert.equal(orderIds(null).size, 0)
+})
+
+test("orderHasItem matches the page's item by product or collectible ids", () => {
+	const ids = orderIds(ORDER)
+	assert.ok(orderHasItem(ids, { id: 48474313, productId: 11589862 }))
+	assert.ok(
+		orderHasItem(ids, {
+			collectibleItemId: COLLECTIBLE,
+			collectibleProductId: "d7a9c0e2-1111-4222-8333-944455556666",
+		}),
+	)
+	assert.ok(!orderHasItem(ids, { productId: 1 }))
+	assert.ok(!orderHasItem(ids, { productId: 0, collectibleItemId: "" }))
+	assert.ok(!orderHasItem(ids, {}))
+})
 
 test("purchaseTarget knows the endpoints Roblox's dialog buys through", () => {
 	assert.deepEqual(purchaseTarget("https://apis.roblox.com/game-passes/v1/game-passes/82653421/purchase"), {

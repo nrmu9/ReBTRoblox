@@ -7,7 +7,10 @@ import { settings } from "@/pageWorld/state"
 import { fields, type PageFn } from "@/pageWorld/types"
 import {
 	expectedPriceOf,
+	isCartOrder,
 	isPurchaseSuccess,
+	orderHasItem,
+	orderIds,
 	purchaseTarget,
 	waitForCopies,
 	type PurchaseTarget,
@@ -18,6 +21,8 @@ const SUCCESS_WINDOW_MS = 30e3
 const ANSWER_TIMEOUT_MS = 5000
 // As many owned copies as Roblox's item page asks for.
 const OWNED_LIMIT = 500
+// The item's details can say it's owned a moment after the order answers.
+const ORDER_WAITS_MS = [0, 1000, 2000, 3000, 5000]
 
 interface Success extends PurchaseTarget {
 	price: number
@@ -69,8 +74,17 @@ const getJson = (url: string): Promise<Record<string, unknown> | undefined> =>
 const signedInUserId = () =>
 	Number(document.querySelector<HTMLElement>(`meta[name="user-data"]`)?.dataset["userid"]) || 0
 
-// Fetches what the item page's app fetched on load, now that the item is owned, and gives it to the app.
-const refreshItemDetails = async (): Promise<boolean> => {
+interface Refreshed {
+	/** The app got the new details and copies. */
+	done: boolean
+	details?: Record<string, unknown>
+}
+
+/**
+ * Fetches what the item page's app fetched on load, now that the item is owned, and gives it to the app.
+ * With ownedOnly, details that don't say owned yet leave the page alone.
+ */
+const refreshItemDetails = async (ownedOnly = false): Promise<Refreshed> => {
 	const app = itemApp
 	const userId = signedInUserId()
 	const onItsPage = new RegExp(
@@ -79,7 +93,7 @@ const refreshItemDetails = async (): Promise<boolean> => {
 	)
 
 	if (!app || !userId || !onItsPage.test(location.pathname)) {
-		return false
+		return { done: false }
 	}
 
 	const type = app.isBundle ? "Bundle" : "Asset"
@@ -88,7 +102,11 @@ const refreshItemDetails = async (): Promise<boolean> => {
 	)
 
 	if (!details || details["id"] !== app.targetId) {
-		return false
+		return { done: false }
+	}
+
+	if (ownedOnly && details["owned"] !== true) {
+		return { done: false, details }
 	}
 
 	const collectibleItemId = details["collectibleItemId"]
@@ -114,7 +132,7 @@ const refreshItemDetails = async (): Promise<boolean> => {
 	const owned = await getOwned()
 
 	if (!owned || itemApp !== app) {
-		return false
+		return { done: false, details }
 	}
 
 	app.setDetails(details)
@@ -127,7 +145,20 @@ const refreshItemDetails = async (): Promise<boolean> => {
 		)
 	}
 
-	return true
+	return { done: true, details }
+}
+
+// Roblox's cart only refreshes the balance after its checkout, so the item's page kept its buy buttons.
+const refreshAfterOrder = async (ids: Set<string>) => {
+	for (const wait of ORDER_WAITS_MS) {
+		await new Promise((resolve) => setTimeout(resolve, wait))
+		const { done, details } = await refreshItemDetails(true)
+
+		// An order without this item gets one look, for a collectible bought from a reseller's listing.
+		if (done || !details || !orderHasItem(ids, details)) {
+			return
+		}
+	}
 }
 
 // Keeps the setters of the item app's details and owned copies, in the order its code makes them.
@@ -208,6 +239,7 @@ const closeWithoutReload = (success: Success, reload: () => void) => {
 	waiting.set(token, entry)
 
 	void refreshItemDetails()
+		.then(({ done }) => done)
 		.catch(() => false)
 		.then((ok) => {
 			entry.item = ok
@@ -253,6 +285,17 @@ const replaceReload = (props: DialogProps): DialogProps => {
 export const purchaseFunctions = {
 	buyWithoutReload: () => {
 		hijackXHR((request) => {
+			if (isCartOrder(request.method, request.url)) {
+				// Without one, the hook doesn't keep the body that lists what's bought.
+				request.onRequest.push(() => {})
+				request.onResponse.push(() => {
+					if (isOn()) {
+						void refreshAfterOrder(orderIds(request.body)).catch(() => {})
+					}
+				})
+				return
+			}
+
 			const target =
 				String(request.method).toUpperCase() === "POST" ? purchaseTarget(request.url) : null
 

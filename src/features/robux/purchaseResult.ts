@@ -37,6 +37,51 @@ export const purchaseTarget = (url: unknown): PurchaseTarget | null => {
 const isRecord = (value: unknown): value is Record<string, unknown> =>
 	!!value && typeof value === "object" && !Array.isArray(value)
 
+/** The shopping cart's checkout: one order for everything picked. */
+export const isCartOrder = (method: unknown, url: unknown): boolean =>
+	String(method).toUpperCase() === "POST" &&
+	typeof url === "string" &&
+	/^https:\/\/apis\.roblox\.com\/cloud\/v2\/avatar-marketplace-orders(?:\?|$)/i.test(url)
+
+/** Every id an order's line items name, as text: product ids, collectible ids and the like. */
+export const orderIds = (body: unknown): Set<string> => {
+	const ids = new Set<string>()
+	let parsed = body
+
+	if (typeof body === "string") {
+		try {
+			parsed = JSON.parse(body)
+		} catch {
+			return ids
+		}
+	}
+
+	const groups = isRecord(parsed) ? parsed["fulfillmentGroups"] : null
+
+	for (const group of Array.isArray(groups) ? groups : []) {
+		const items = isRecord(group) ? group["lineItems"] : null
+
+		for (const item of Array.isArray(items) ? items : []) {
+			for (const value of isRecord(item) ? Object.values(item) : []) {
+				if (typeof value === "string" || (typeof value === "number" && Number.isSafeInteger(value))) {
+					ids.add(String(value).toLowerCase())
+				}
+			}
+		}
+	}
+
+	return ids
+}
+
+/** Whether an order bought the item with these details, by its product or collectible ids. */
+export const orderHasItem = (ids: ReadonlySet<string>, details: Record<string, unknown>): boolean =>
+	["productId", "collectibleItemId", "collectibleProductId"].some((key) => {
+		const id = details[key]
+		return (typeof id === "string" && id !== "") || (typeof id === "number" && id > 0)
+			? ids.has(String(id).toLowerCase())
+			: false
+	})
+
 /** Only what Roblox's own dialog treats as done; a delayed grant still reloads. */
 export const isPurchaseSuccess = (json: unknown): boolean => {
 	if (!isRecord(json) || json["purchased"] !== true || json["pending"] === true) {
