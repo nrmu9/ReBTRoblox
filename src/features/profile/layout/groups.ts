@@ -3,7 +3,8 @@ import { btrLocalStorage } from "@/platform/localStorage"
 import { formatNumber, formatUrlName, ready } from "@/util"
 import { addCommunityControls, type CommunityCard } from "@/features/profile/communityTools"
 import type { Layout } from "@/features/profile/layout/types"
-import { createPager } from "@/ui/legacyPager"
+import { createPager } from "@/ui/pager"
+import { EMPTY_NOTE, TILE_META, TILE_THUMB, TILE_TITLE } from "@/features/profile/layout/template"
 import { loggedInUserPromise } from "@/runtime/user"
 import { BATCH, chunks } from "@/api/helpers"
 import { api } from "@/api"
@@ -61,15 +62,17 @@ const communityCard = ({ group, role }: Membership, mutual: boolean) => {
 			href="/communities/${group.id}/${formatUrlName(group.name)}"
 			title="${group.name}"
 		>
-			<div class="card-thumb-container">
+			<div class="${TILE_THUMB}">
 				<img class="card-thumb" />
 			</div>
-			<div class="text-overflow card-name">${group.name}</div>
+			<div class="${TILE_TITLE}">${group.name}</div>
+			<div class="btr-card-meta padding-top-xsmall">
+				<div class="${TILE_META}">
+					${formatNumber(group.memberCount)} ${group.memberCount === 1 ? "Member" : "Members"}
+				</div>
+				<div class="${TILE_META}">${role.name}</div>
+			</div>
 		</a>
-		<div class="text-overflow text-secondary small">
-			${formatNumber(group.memberCount)} ${group.memberCount === 1 ? "Member" : "Members"}
-		</div>
-		<div class="text-overflow text-secondary small">${role.name}</div>
 	</div>`
 
 	if (mutual) {
@@ -86,8 +89,8 @@ export const initGroups = ({ ctx, root, userId }: Layout): void => {
 	const list = req(groups, ".btr-card-list")
 	list.setAttribute("ng-non-bindable", "")
 
-	const pager = createPager(false, true)
-	list.after(pager)
+	const pager = createPager({ onPage: loadPage })
+	list.after(pager.element)
 
 	function loadPage(page: number) {
 		pager.setPage(page)
@@ -105,8 +108,6 @@ export const initGroups = ({ ctx, root, userId }: Layout): void => {
 		}
 	}
 
-	pager.onsetpage = loadPage
-
 	// Skipped on your own profile, where every one would match.
 	const mineReady: Promise<Set<number>> = ctx.settings.isOn("profile.mutualCommunities")
 		? loggedInUserPromise.then((me) =>
@@ -122,13 +123,9 @@ export const initGroups = ({ ctx, root, userId }: Layout): void => {
 
 			const numGroups = memberships.length
 
-			pager.setMaxPage(Math.floor((numGroups - 1) / PAGE_SIZE) + 1)
+			pager.setPages(Math.floor((numGroups - 1) / PAGE_SIZE) + 1)
 			if (numGroups === 0) {
-				list.replaceChildren(
-					html`<div class="section-content-off btr-section-content-off">
-						This user is in no communities
-					</div>`,
-				)
+				list.replaceChildren(html`<div class="${EMPTY_NOTE}">This user is in no communities</div>`)
 				return
 			}
 
@@ -166,10 +163,10 @@ export const initGroups = ({ ctx, root, userId }: Layout): void => {
 
 			if (ctx.settings.isOn("profile.communityTools") && communityCards.length > 1) {
 				addCommunityControls(
-					req(groups, ".container-header"),
+					req(groups, ".btr-section-header"),
 					() => communityCards,
 					(visible) => {
-						pager.setMaxPage(Math.max(1, Math.floor((visible.length - 1) / PAGE_SIZE) + 1))
+						pager.setPages(Math.max(1, Math.floor((visible.length - 1) / PAGE_SIZE) + 1))
 						loadPage(1)
 					},
 				)

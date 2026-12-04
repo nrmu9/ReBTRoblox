@@ -579,8 +579,5 @@ export const commonFunctions = {
 			}
 		})
 	},
-	setupGamePopovers: (selector: string) => {
-		Roblox?.BootstrapWidgets?.SetupPopover(null, null, selector)
-	},
 	linkify: (selector: string) => $(document.querySelectorAll(selector)).linkify(),
 } satisfies InjectedTable

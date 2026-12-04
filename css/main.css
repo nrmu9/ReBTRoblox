@@ -391,6 +391,23 @@ body.btr-minimize-chat .react-chat-root.btr-chat-collapsed > section > div:first
 	margin: 0;
 }
 
+/* The Foundation pager's box, sized to its digits like the older one's. */
+.btr-page-nav .btr-pager-box {
+	justify-content: center;
+	width: auto;
+	min-width: 48px;
+	padding: 0;
+
+	input {
+		flex: 1 1 auto;
+		align-self: stretch;
+		box-sizing: content-box;
+		min-width: 0;
+		padding: 0 12px;
+		text-align: center;
+	}
+}
+
 .btr-playertype-switch {
 	position: absolute;
 	top: 8px;
@@ -2685,6 +2702,11 @@ a:hover .btr-qp,
 	position: fixed;
 	z-index: 1050;
 	min-width: 200px;
+}
+
+/* Roblox underlines links on hover; its menu rows aren't. */
+.btr-menu a.foundation-web-menu-item {
+	text-decoration: none;
 }
 
 .btr-button-alert,

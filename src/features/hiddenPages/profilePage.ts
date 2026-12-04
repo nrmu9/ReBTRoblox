@@ -18,6 +18,15 @@ import {
 } from "@/features/hiddenPages/parse"
 import { showJoinDate } from "@/features/profile/joinDate"
 import { req } from "@/dom/query"
+import {
+	SECTION_HEADER,
+	SECTION_TITLE,
+	STAT_LABEL,
+	STAT_VALUE,
+	TILE_META,
+	TILE_THUMB,
+	TILE_TITLE,
+} from "@/features/profile/layout/template"
 
 // What Roblox still answers about a banned account, in the ReBTRoblox profile layout (css/profile.css).
 
@@ -73,15 +82,15 @@ const header = (user: BannedUser, headshot: string | undefined) => {
 
 const section = (className: string, title: string) =>
 	html`<div class="${className}">
-		<div class="container-header"><h2>${title}</h2></div>
+		<div class="${SECTION_HEADER}"><h2 class="${SECTION_TITLE}">${title}</h2></div>
 		<div><div class="btr-card-list"></div></div>
 	</div>`
 
 const card = (entry: ProfileCard, icon: string | undefined) => {
 	const element = html`<div class="card">
 		<a class="card-link" href="${entry.path}/${formatUrlName(entry.name)}" title="${entry.name}">
-			<span class="card-thumb-container"></span>
-			<span class="font-header-2 text-overflow card-name">${entry.name}</span>
+			<span class="${TILE_THUMB}"></span>
+			<span class="${TILE_TITLE}">${entry.name}</span>
 		</a>
 	</div>`
 
@@ -89,8 +98,10 @@ const card = (entry: ProfileCard, icon: string | undefined) => {
 		req(element, ".card-thumb-container").append(html`<img class="card-thumb" src="${icon}" alt="" />`)
 	}
 
-	for (const line of entry.lines) {
-		element.append(html`<div class="text-overflow text-secondary small">${line}</div>`)
+	if (entry.lines.length) {
+		const meta = html`<div class="btr-card-meta padding-top-xsmall"></div>`
+		meta.append(...entry.lines.map((line) => html`<div class="${TILE_META}">${line}</div>`))
+		req(element, ".card-link").append(meta)
 	}
 
 	return element
@@ -117,8 +128,8 @@ const buildPage = (user: BannedUser, headshot: string | undefined, avatar: strin
 		<div class="btr-profile-container">
 			<div class="btr-profile-left">
 				<div class="btr-profile-about">
-					<div class="container-header"><h2>About</h2></div>
-					<div class="section-content">
+					<div class="${SECTION_HEADER}"><h2 class="${SECTION_TITLE}">About</h2></div>
+					<div class="btr-profile-about-content bg-surface-300 radius-medium">
 						<div class="btr-banned-avatar"></div>
 						<div class="btr-banned-notice flex items-center gap-small radius-medium">
 							<span class="icon icon-regular-triangle-exclamation"></span>
@@ -126,17 +137,17 @@ const buildPage = (user: BannedUser, headshot: string | undefined, avatar: strin
 								>This account is banned. Only what Roblox still shows is here.</span
 							>
 						</div>
-						<div class="btr-profile-description">
+						<div class="btr-profile-description text-body-medium content-default">
 							<div class="btr-profile-description-content"></div>
 						</div>
 						<div class="btr-profile-stats">
 							<div class="btr-profile-stat">
-								<div class="text-label">Join Date</div>
-								<div class="text-lead text-overflow btr-banned-joined"></div>
+								<div class="${STAT_LABEL}">Join Date</div>
+								<div class="${STAT_VALUE} btr-banned-joined"></div>
 							</div>
 							<div class="btr-profile-stat">
-								<div class="text-label">Place Visits</div>
-								<div class="text-lead text-overflow btr-banned-visits">0</div>
+								<div class="${STAT_LABEL}">Place Visits</div>
+								<div class="${STAT_VALUE} btr-banned-visits">0</div>
 							</div>
 						</div>
 					</div>

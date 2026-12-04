@@ -55,6 +55,34 @@ export const menuItem = (options: MenuItemOptions): HTMLButtonElement => {
 	return item
 }
 
+export interface MenuLinkOptions {
+	label: string
+	href: string
+	size?: MenuItemSize
+	className?: BtrClass
+}
+
+/** A menu row that goes to a page, so it opens in a new tab as any link would. */
+export const menuLink = (options: MenuLinkOptions): HTMLAnchorElement => {
+	const item = html<HTMLAnchorElement>`<a
+		class="${ITEM} text-body-${options.size ?? "medium"}"
+		role="menuitem"
+		href="${options.href}"
+	>
+		<div aria-hidden="true" class="${STATE_LAYER}"></div>
+		<span class="grow-1 foundation-web-menu-item-title text-no-wrap text-truncate-end"
+			>${options.label}</span
+		>
+	</a>`
+
+	if (options.className) {
+		item.classList.add(options.className)
+	}
+
+	on(item, "click", () => closeMenu())
+	return item
+}
+
 export interface MenuOptions {
 	/** Read out as the menu's name. */
 	label: string

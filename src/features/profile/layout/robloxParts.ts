@@ -2,6 +2,7 @@ import { html } from "@/dom/html"
 import type { Layout } from "@/features/profile/layout/types"
 import { redirectEvents } from "@/dom/elements"
 import { find, req } from "@/dom/query"
+import { button, setButtonLabel } from "@/ui/button"
 
 /** Each part once, when Roblox draws it. */
 const onPart = <E extends HTMLElement>(
@@ -65,7 +66,7 @@ const showHeaderStatus = ({ ctx }: Layout, header: HTMLElement) =>
 // In the banner it's still in the React root; in About the avatar's redirect carries its events.
 const addWearingToggle = (layout: Layout, wearing: HTMLElement) => {
 	const { ctx, root, platform } = layout
-	const toggleItems = html`<span class="btr-toggle-items btn-control btn-control-sm">Show Items</span>`
+	const toggleItems = button({ label: "Show Items", size: "small", className: "btr-toggle-items" })
 	const avatar = find(root, ".profile-avatar-left") ?? req(platform, ".profile-avatar-left")
 	avatar.parentElement!.append(toggleItems)
 
@@ -78,7 +79,9 @@ const addWearingToggle = (layout: Layout, wearing: HTMLElement) => {
 			return
 		}
 
-		if (!ev.composedPath().includes(wearing) && ev.target !== toggleItems) {
+		const path = ev.composedPath()
+
+		if (!path.includes(wearing) && !path.includes(toggleItems)) {
 			toggle()
 		}
 	}
@@ -86,7 +89,8 @@ const addWearingToggle = (layout: Layout, wearing: HTMLElement) => {
 	const toggle = () => {
 		wearing.classList.toggle("visible")
 		const visible = wearing.classList.contains("visible")
-		toggleItems.textContent = visible ? "Hide Items" : "Show Items"
+		setButtonLabel(toggleItems, visible ? "Hide Items" : "Show Items")
+		toggleItems.setAttribute("aria-expanded", String(visible))
 
 		if (visible) {
 			document.addEventListener("click", onClick, { signal: ctx.signal })

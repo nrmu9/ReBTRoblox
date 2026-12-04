@@ -5,7 +5,7 @@ import { html } from "@/dom/html"
 import { formatNumber } from "@/util"
 import { MUTUALS_HASH } from "@/features/profile/mutualFriends"
 import { getHeadshots, getMutualFriendIds } from "@/features/profile/social"
-import { pager } from "@/ui/pager"
+import { robloxPager } from "@/ui/legacyPager"
 import { presence, users as userCache } from "@/api/cache"
 import type { RobloxPresence, RobloxUser } from "@/api/helpers"
 import { on } from "@/dom/events"
@@ -118,7 +118,7 @@ const renderPane = async (pane: Element, me: number, userId: number) => {
 		list.replaceChildren(...cards.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE))
 
 	if (pages > 1) {
-		section.after(pager({ pages, show }).element)
+		section.after(robloxPager({ pages, show }))
 	} else {
 		show(1)
 	}

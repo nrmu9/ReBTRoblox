@@ -12,6 +12,7 @@ export type IconName =
 	| "chevron-large-right"
 	| "circle-i"
 	| "circle-play"
+	| "circle-slash"
 	| "circle-x"
 	| "clock"
 	| "controller"

@@ -32,56 +32,47 @@
 	}
 }
 
-.btr-profile .container-header {
+/* Spaced as Roblox's own profile sections: 14px under the title, 24px under the section. */
+.btr-section-header {
 	min-height: 32px;
+	margin-bottom: 14px;
+	gap: 12px;
 }
 
-.btr-profile .btr-pager-holder {
+.btr-profile .btr-page-nav {
 	margin-top: 12px;
 }
 
-html .btr-profile .btr-section-content-off,
-html .light-theme.btr-profile .btr-section-content-off,
-html .dark-theme.btr-profile .btr-section-content-off {
-	background: none;
-}
-
-.btr-profile div[class^="placeholder-"] .btr-section-content-off {
-	display: block;
-	padding: 36px;
-}
-
-.btr-profile div.placeholder-favorites .btr-section-content-off {
-	padding: 12px;
+.btr-section-content-off {
+	padding: 24px 12px;
+	text-align: center;
 }
 
 .btr-profile .react-friends-carousel-container {
-	margin-bottom: 18px;
+	margin-bottom: 24px;
+}
+
+/* Roblox's "more" under its own bio. */
+.btr-toggle-description {
+	padding: 0;
+	border: 0;
+	background: none;
+	text-decoration: underline;
+	cursor: pointer;
 }
 
 .btr-profile .btr-profile-about {
 	position: relative;
+	margin-bottom: 24px;
 
 	.btr-profile-social-links {
 		display: flex;
-		float: right;
 		gap: 4px;
+		margin-left: auto;
+	}
 
-		.btr-social-link {
-			width: 30px;
-			height: 30px;
-
-			display: flex;
-			align-items: center;
-			justify-content: center;
-
-			background: light-dark(var(--color-shift-300), black);
-
-			.icon {
-				width: 22px;
-				height: 22px;
-			}
-		}
+	.btr-profile-about-content {
+		padding: 16px;
 	}
 
 	.btr-profile-description {
@@ -101,19 +92,9 @@ html .dark-theme.btr-profile .btr-section-content-off {
 			max-height: none;
 		}
 
-		.btr-toggle-description {
-			color: #fff;
-			cursor: pointer;
-			font-weight: 700;
-
-			&:hover {
-				text-decoration: underline;
-			}
-		}
-
 		.btr-section-content-off {
 			padding: 0;
-			text-align: justify;
+			text-align: center;
 		}
 	}
 
@@ -121,7 +102,7 @@ html .dark-theme.btr-profile .btr-section-content-off {
 		display: flex;
 		min-height: 53px;
 
-		border-top: 1px solid light-dark(#e3e3e3, #494d5a);
+		border-top: 1px solid var(--color-stroke-default, light-dark(#e3e3e3, #494d5a));
 		margin-top: 12px;
 		padding: 12px 0 0;
 
@@ -233,24 +214,13 @@ html .dark-theme.btr-profile .btr-section-content-off {
 		}
 	}
 
-	.btr-status-offline {
-		color: gray;
-	}
-
 	.btr-status-ingame {
-		color: #02b757;
-	}
-
-	.btr-status-studio {
-		color: #f68802;
-	}
-
-	.btr-status-online {
-		color: #00a2ff;
+		color: var(--color-system-success, #39c582);
 	}
 }
 
-.btr-toggle-items {
+/* The button, to outrank the relative position of Roblox's button classes. */
+button.btr-toggle-items {
 	position: absolute;
 	z-index: 25;
 	right: 12px;
@@ -272,11 +242,10 @@ html .dark-theme.btr-profile .btr-section-content-off {
 	transition: opacity 0.3s;
 	z-index: 25;
 
-	background: rgb(31, 32, 36);
-	border-radius: 8px;
+	/* As Roblox's menus: its stroke and shadow classes are on the element. */
+	background: var(--color-surface-100, light-dark(#f7f7f8, #191a1f));
+	border-radius: var(--radius-large, 16px);
 	padding: 20px;
-
-	box-shadow: 0 0 8px 0 light-dark(rgba(0, 0, 0, 0.1), rgba(0, 0, 0, 0.3));
 
 	&.visible {
 		opacity: 1;
@@ -501,8 +470,7 @@ html .dark-theme.btr-profile .btr-section-content-off {
 
 			.card-thumb-container {
 				position: relative;
-				background-color: rgba(208, 217, 251, 0.12);
-				border-radius: 8px;
+				background-color: var(--color-shift-300, rgba(208, 217, 251, 0.12));
 
 				width: 100%;
 				aspect-ratio: 1;
@@ -529,50 +497,34 @@ html .dark-theme.btr-profile .btr-section-content-off {
 				}
 			}
 
-			.card-name {
-				margin-top: 6px;
-				font-size: 14px;
-				font-weight: 700;
+			.card-name,
+			.btr-card-meta {
 				width: 100%;
-				height: 20px;
 			}
 		}
 	}
 }
 
 .btr-profile .btr-profile-playerbadges {
-	margin-bottom: 18px;
-
-	.btr-pager-holder {
-		margin-top: 4px;
-	}
+	margin-bottom: 24px;
 
 	.card {
 		width: 22.5%;
 		margin-left: 10px;
-
-		.card-name {
-			font-weight: 500;
-		}
 	}
 }
 
 .btr-profile .btr-profile-groups {
-	margin-bottom: 18px;
+	margin-bottom: 24px;
 
 	.card {
 		width: 25%;
 		text-align: left;
-
-		.text-secondary {
-			display: block;
-			width: 100%;
-		}
 	}
 }
 
 .btr-profile .btr-profile-games {
-	margin-bottom: 18px;
+	margin-bottom: 24px;
 
 	.btr-games-content {
 		.btr-game {
@@ -586,19 +538,20 @@ html .dark-theme.btr-profile .btr-section-content-off {
 				display: block;
 			}
 
-			.btr-game-dropdown {
+			.btr-game-more {
 				position: absolute;
-				right: 10px;
-				top: 3px;
+				right: 4px;
+				top: 4px;
 				z-index: 10;
 			}
 
 			.btr-game-button {
 				position: relative;
-				padding: 8px 12px;
+				min-height: 40px;
+				padding: 10px 12px;
 
-				background-color: var(--color-action-standard-background);
-				border-bottom: 1px solid rgba(0, 0, 0, 0.5);
+				background-color: var(--color-action-standard-background, rgba(208, 217, 251, 0.12));
+				border-bottom: 1px solid var(--color-stroke-default, rgba(208, 217, 251, 0.12));
 
 				cursor: pointer;
 				user-select: none;
@@ -621,7 +574,7 @@ html .dark-theme.btr-profile .btr-section-content-off {
 				max-height: 0;
 				overflow: hidden;
 
-				background-color: light-dark(#fff, #272930);
+				background-color: var(--color-surface-300, light-dark(#f7f7f8, #272930));
 				margin: 0 8px;
 
 				.btr-game-thumb-container {
@@ -654,9 +607,9 @@ html .dark-theme.btr-profile .btr-section-content-off {
 					width: 20%;
 					aspect-ratio: 1;
 
-					border: 1px solid gray;
-					background-color: light-dark(#fff, #272930);
-					border-radius: 9px;
+					border: 1px solid var(--color-stroke-emphasis, gray);
+					background-color: var(--color-surface-300, light-dark(#f7f7f8, #272930));
+					border-radius: var(--radius-medium, 8px);
 				}
 
 				.btr-game-desc {
@@ -680,53 +633,40 @@ html .dark-theme.btr-profile .btr-section-content-off {
 					}
 
 					.btr-toggle-description {
-						color: #fff;
-						cursor: pointer;
-						font-weight: 700;
-
-						&:hover {
-							text-decoration: underline;
-						}
+						display: block;
 					}
 				}
 
 				.btr-game-info {
-					position: relative;
+					display: flex;
+					align-items: center;
 					height: 80px;
 					padding: 15px 0;
 				}
 
 				.btr-game-playbutton-container {
-					display: inline-block;
-					vertical-align: top;
+					display: flex;
+					align-items: center;
+					justify-content: center;
 					width: 50%;
-					height: 100%;
-					text-align: center;
 
-					.btr-game-playbutton {
+					> button {
 						width: 88%;
 					}
 
 					.btr-place-prohibited {
-						width: 88%;
-						padding: 7px;
-						pointer-events: initial;
-
-						.icon-status-unavailable-secondary {
-							scale: calc(30 / 36);
-						}
+						cursor: default;
 					}
 				}
 
 				.btr-game-stats {
-					display: inline-block;
-					vertical-align: top;
+					display: flex;
 					width: 50%;
-					height: 100%;
 				}
 
-				.btr-game-stats .list-item {
-					width: 50%;
+				.btr-game-stat {
+					flex: 1 1 0;
+					min-width: 0;
 					text-align: center;
 				}
 			}
@@ -736,7 +676,7 @@ html .dark-theme.btr-profile .btr-section-content-off {
 
 /* Hidden Experiences uses the same cards as Favorites. */
 html .btr-profile :is(.btr-profile-favorites, .btr-profile-hidden-games) {
-	margin-bottom: 18px;
+	margin-bottom: 24px;
 
 	.game-card {
 		float: left;
@@ -791,19 +731,7 @@ html .btr-profile :is(.btr-profile-favorites, .btr-profile-hidden-games) {
 	}
 }
 
-/* The category sits opposite the title, as the communities' tools do. */
-.btr-profile-favorites .container-header:has(.btr-favorites-category) {
-	display: flex;
-	align-items: center;
-	gap: 12px;
-
-	&::before,
-	&::after {
-		content: none;
-	}
-}
-
-/* Ends where the old category menu did, over the cards' edge. */
+/* Opposite the title, as the communities' tools are; ends over the cards' edge. */
 .btr-favorites-category {
 	flex: 0 1 144px;
 	min-width: 112px;
@@ -1175,7 +1103,7 @@ html .btr-profile .btr-profile-hidden-games {
 		margin-bottom: 14px;
 	}
 
-	.btr-pager-holder {
+	.btr-page-nav {
 		margin-top: 12px;
 	}
 }
@@ -1306,11 +1234,6 @@ html .btr-profile .btr-profile-hidden-games {
 	}
 }
 
-/* The items popover was always dark, which hid its text in the light theme. */
-.btr-currently-wearing {
-	background: var(--color-surface-200, rgb(31, 32, 36));
-}
-
 /* Played together and community sort and filter */
 .btr-played-together {
 	min-width: 0;
@@ -1335,17 +1258,9 @@ html .btr-profile .btr-profile-hidden-games {
 }
 
 /* The tools sit opposite the title, shrinking to stay there; only a phone's width drops them to a row of their own. */
-.btr-profile-groups .container-header:has(.btr-community-tools) {
-	display: flex;
+.btr-profile-groups .btr-section-header:has(.btr-community-tools) {
 	flex-wrap: wrap;
-	align-items: center;
 	gap: 8px 12px;
-
-	/* Roblox's clearfix pseudo elements would each take a gap at the row's ends. */
-	&::before,
-	&::after {
-		content: none;
-	}
 
 	h2 {
 		flex: none;
@@ -1396,7 +1311,7 @@ html .btr-profile .btr-profile-hidden-games {
 }
 
 /* With another extension's bar by the title there's no room left, so the tools take the next row, edge to edge. */
-.btr-profile-groups .container-header:has(> h2 ~ :not(.btr-community-tools)) > .btr-community-tools {
+.btr-profile-groups .btr-section-header:has(> h2 ~ :not(.btr-community-tools)) > .btr-community-tools {
 	flex: 1 0 100%;
 	max-width: none;
 	margin-left: 0;

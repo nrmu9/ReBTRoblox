@@ -7,7 +7,12 @@ import { componentOf, profileSent, waitForComponent } from "@/features/profile/p
 import { field, isId, type WithId } from "@/api/check"
 import type { GameDetails } from "@/api/endpoints/games"
 import type { Layout } from "@/features/profile/layout/types"
-import { createPager } from "@/ui/legacyPager"
+import { createPager } from "@/ui/pager"
+import { button, iconButton } from "@/ui/button"
+import { closeMenu, menu, menuItem, menuLink } from "@/ui/menu"
+import { spinner } from "@/ui/spinner"
+import { addShowMore } from "@/features/profile/layout/about"
+import { EMPTY_NOTE, STAT_LABEL, STAT_VALUE } from "@/features/profile/layout/template"
 import { loggedInUserPromise } from "@/runtime/user"
 import { gameShots, games as gameCache, places, thumbnails } from "@/api/cache"
 import { STATE_LAYER } from "@/ui/stateLayer"
@@ -33,85 +38,109 @@ const PROHIBITED_REASONS: Record<string, string> = {
 	ContextualPlayabilityUnrated: "This game is unrated, so it can't be played",
 }
 
-const gameItem = () =>
-	html` <div class="btr-game">
+const gameItem = () => {
+	const item = html` <div class="btr-game">
 		<div class="btr-game-button clip group/interactable">
 			<div class="${STATE_LAYER}"></div>
-			<span class="btr-game-title shimmer">&nbsp;</span>
+			<span class="btr-game-title text-title-medium content-emphasis shimmer">&nbsp;</span>
 		</div>
 		<div class="btr-game-content" style="max-height:0">
 			<a class="btr-game-thumb-container" href="#">
 				<img class="btr-game-thumb" />
 				<img class="btr-game-icon" />
 			</a>
-			<div class="btr-game-desc">
+			<div class="btr-game-desc text-body-medium content-default">
 				<span class="btr-game-desc-content"></span>
 			</div>
 			<div class="btr-game-info">
-				<div class="btr-game-playbutton-container">
-					<span class="spinner spinner-default"></span>
-				</div>
+				<div class="btr-game-playbutton-container content-muted"></div>
 				<div class="btr-game-stats">
-					<ul class="hlist">
-						<li class="list-item">
-							<div class="text-label slide-item-stat-title">Playing</div>
-							<div class="text-lead slide-item-members-count">&nbsp;</div>
-						</li>
-						<li class="list-item">
-							<div class="text-label slide-item-stat-title">Visits</div>
-							<div class="text-lead text-overflow slide-item-visits">&nbsp;</div>
-						</li>
-					</ul>
+					<div class="btr-game-stat">
+						<div class="${STAT_LABEL}">Playing</div>
+						<div class="${STAT_VALUE} slide-item-members-count">&nbsp;</div>
+					</div>
+					<div class="btr-game-stat">
+						<div class="${STAT_LABEL}">Visits</div>
+						<div class="${STAT_VALUE} slide-item-visits">&nbsp;</div>
+					</div>
 				</div>
 			</div>
 		</div>
 	</div>`
 
-const ownerMenu = (universeId: number) => html`
-	<div class="btr-game-dropdown">
-		<a
-			class="rbx-menu-item btn-generic-more-sm"
-			data-toggle="popover"
-			data-container="body"
-			data-bind="btr-placedrop-${universeId}"
-			data-original-title=""
-			title=""
-			><span class="icon-more"></span
-		></a>
-		<div data-toggle="btr-placedrop-${universeId}" style="display:none">
-			<ul class="dropdown-menu" role="menu"></ul>
-		</div>
-	</div>
-`
+	req(item, ".btr-game-playbutton-container").append(spinner(24))
+	return item
+}
 
 const ownerMenuItems = (universeId: number, placeId: number) => {
 	const dashboard = `https://create.roblox.com/dashboard/creations/experiences/${universeId}`
 
 	return [
-		html`<li>
-			<a class="btr-btn-edit-place" data-gameid=${universeId} data-placeid=${placeId}
-				><div>Edit</div></a
-			>
-		</li>`,
-		html`<li>
-			<a href="${dashboard}/overview"><div>View Analytics</div></a>
-		</li>`,
-		html`<li>
-			<a href="https://advertise.roblox.com/"><div>Promote this Experience</div></a>
-		</li>`,
-		html`<li>
-			<a href="${dashboard}/places/${placeId}/configure"><div>Configure this Place</div></a>
-		</li>`,
-		html`<li>
-			<a href="${dashboard}/configure"><div>Configure this Experience</div></a>
-		</li>`,
-		html`<li>
-			<a href="${dashboard}/localization"><div>Configure Localization</div></a>
-		</li>`,
-		html`<li>
-			<a class="btr-btn-toggle-profile" data-placeid="${placeId}"><div>Remove from Profile</div></a>
-		</li>`,
+		menuItem({
+			label: "Edit",
+			onSelect: () => {
+				closeMenu()
+				injectScript.call("profileEditPlace", universeId, placeId)
+			},
+		}),
+		menuLink({ label: "View Analytics", href: `${dashboard}/overview` }),
+		menuLink({ label: "Promote this Experience", href: "https://advertise.roblox.com/" }),
+		menuLink({ label: "Configure this Place", href: `${dashboard}/places/${placeId}/configure` }),
+		menuLink({ label: "Configure this Experience", href: `${dashboard}/configure` }),
+		menuLink({ label: "Configure Localization", href: `${dashboard}/localization` }),
+		menuItem({
+			label: "Remove from Profile",
+			alert: true,
+			onSelect: () => {
+				closeMenu()
+				void orNull(api.inventory.removeFromCollection({ itemType: "asset", id: placeId }))
+			},
+		}),
 	]
+}
+
+/** The owner's ... over an experience's title, as on Roblox's server rows. */
+const ownerMenu = (universeId: number, placeId: number) => {
+	const more = iconButton({
+		icon: "regular-three-dots-horizontal",
+		label: "More options",
+		size: "small",
+		className: "btr-game-more",
+	})
+	more.setAttribute("aria-haspopup", "menu")
+	more.setAttribute("aria-expanded", "false")
+
+	on(more, "click", (ev) => {
+		ev.preventDefault()
+		ev.stopPropagation()
+
+		if (more.getAttribute("aria-expanded") === "true") {
+			closeMenu()
+		} else {
+			menu(more, ownerMenuItems(universeId, placeId), { label: "Experience" })
+		}
+	})
+
+	return more
+}
+
+const playButton = (placeId: number) => {
+	const play = button({ label: "Play", variant: "emphasis", className: "btr-game-playbutton" })
+	play.dataset["placeid"] = String(placeId)
+	return play
+}
+
+// Not disabled, which would hide the reason in its title from the pointer.
+const unavailableButton = (reason: string) => {
+	const unavailable = button({
+		label: "Unavailable",
+		icon: "regular-circle-slash",
+		className: "btr-place-prohibited",
+	})
+	unavailable.title = reason
+	unavailable.setAttribute("aria-disabled", "true")
+	unavailable.classList.replace("cursor-pointer", "opacity-[0.5]")
+	return unavailable
 }
 
 const transition = (item: HTMLElement, open: boolean, instant = false) => {
@@ -137,27 +166,6 @@ const transition = (item: HTMLElement, open: boolean, instant = false) => {
 	}
 }
 
-const addShowMore = (desc: HTMLElement) => {
-	if (desc.scrollHeight <= desc.offsetHeight) {
-		return
-	}
-
-	const descToggle = html`<span class="btr-toggle-description">Show More</span>`
-	desc.after(descToggle)
-
-	on(descToggle, "click", () => {
-		const parent = desc.parentElement
-		if (!parent) {
-			return
-		}
-
-		const expanded = !parent.classList.contains("expanded")
-		parent.classList.toggle("expanded", expanded)
-
-		descToggle.textContent = expanded ? "Show Less" : "Show More"
-	})
-}
-
 /** Fills one experience as its details come in. */
 const fillItem = async (item: HTMLElement, userId: number, universeId: number, gameDetails: GameDetails) => {
 	const placeId = gameDetails.rootPlaceId
@@ -169,7 +177,7 @@ const fillItem = async (item: HTMLElement, userId: number, universeId: number, g
 
 	void loggedInUserPromise.then((loggedInUser) => {
 		if (userId === loggedInUser) {
-			req(item, ".dropdown-menu").append(...ownerMenuItems(universeId, placeId))
+			item.prepend(ownerMenu(universeId, placeId))
 		}
 	})
 
@@ -195,22 +203,13 @@ const fillItem = async (item: HTMLElement, userId: number, universeId: number, g
 
 	addShowMore(desc)
 
-	if (!placeDetails || placeDetails.isPlayable) {
-		req(item, ".btr-game-playbutton-container").replaceChildren(
-			html`<div class="btr-game-playbutton btn-primary-lg" data-placeid=${placeId}>Play</div>`,
-		)
-	} else {
-		req(item, ".btr-game-playbutton-container").replaceChildren(html`
-			<div
-				title="${PROHIBITED_REASONS[placeDetails.reasonProhibited] || placeDetails.reasonProhibited}"
-				class="btr-place-prohibited btn-common-play-game-unplayable-lg btn-primary-lg"
-				disabled
-			>
-				<span class="icon-status-unavailable-secondary"></span>
-				<span class="btn-text">Unavailable</span>
-			</div>
-		`)
-	}
+	req(item, ".btr-game-playbutton-container").replaceChildren(
+		!placeDetails || placeDetails.isPlayable
+			? playButton(placeId)
+			: unavailableButton(
+					PROHIBITED_REASONS[placeDetails.reasonProhibited] || placeDetails.reasonProhibited,
+				),
+	)
 }
 
 /** Dataset numbers of the closest match to a click, as the buttons are drawn again per page. */
@@ -284,10 +283,8 @@ export const initGames = async (
 		content.replaceChildren(
 			// A failed list says nothing about whether they have any.
 			listedExperiences.length || publicGames === null
-				? html`<div class="section-content-off btr-section-content-off">
-						Couldn't load their experiences
-					</div>`
-				: html`<div class="section-content-off btr-section-content-off">
+				? html`<div class="${EMPTY_NOTE}">Couldn't load their experiences</div>`
+				: html`<div class="${EMPTY_NOTE}">
 						<span class="btr-no-games">This user has no experiences</span
 						><span class="btr-no-public-games">No public experiences</span>
 					</div>`,
@@ -312,9 +309,9 @@ export const initGames = async (
 		transition(item, true, instant)
 	}
 
-	const pager = createPager(false, true)
+	const pager = createPager({ onPage: loadPage })
 
-	content.after(pager)
+	content.after(pager.element)
 
 	function loadPage(page: number) {
 		pager.setPage(page)
@@ -330,9 +327,7 @@ export const initGames = async (
 		}
 	}
 
-	pager.onsetpage = loadPage
-
-	pager.setMaxPage(Math.floor((experiences.length - 1) / PAGE_SIZE) + 1)
+	pager.setPages(Math.floor((experiences.length - 1) / PAGE_SIZE) + 1)
 
 	for (const { universeId } of experiences) {
 		const index = items.length
@@ -345,16 +340,7 @@ export const initGames = async (
 			select(item, true)
 		}
 
-		void loggedInUserPromise.then((loggedInUser) => {
-			if (userId !== loggedInUser) {
-				return
-			}
-
-			item.prepend(ownerMenu(universeId))
-			injectScript.call("setupGamePopovers", `[data-bind='btr-placedrop-${universeId}']`)
-		})
-
-		find(content, ">.spinner")?.remove()
+		find(content, ">.btr-loading")?.remove()
 		item.classList.add("visible")
 
 		void gameShots(universeId, "768x432").then((game) => {
@@ -380,21 +366,10 @@ export const initGames = async (
 
 	ctx.on(document.body, "click", (ev) => {
 		const play = clicked(ev, ".btr-game-playbutton")
-		const edit = clicked(ev, ".btr-btn-edit-place")
-		const remove = clicked(ev, ".btr-btn-toggle-profile")
 
 		if (play) {
 			injectScript.call("profilePlayGame", Number(play["placeid"]))
-		} else if (edit) {
-			injectScript.call("profileEditPlace", Number(edit["gameid"]), Number(edit["placeid"]))
-		} else if (remove) {
-			void orNull(
-				api.inventory.removeFromCollection({ itemType: "asset", id: Number(remove["placeid"]) }),
-			)
-		} else {
-			return
+			ev.preventDefault()
 		}
-
-		ev.preventDefault()
 	})
 }

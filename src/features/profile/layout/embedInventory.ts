@@ -3,6 +3,7 @@ import { html } from "@/dom/html"
 import { ready } from "@/util"
 import { api, orNull } from "@/api"
 import { req } from "@/dom/query"
+import { EMPTY_NOTE } from "@/features/profile/layout/template"
 
 /** Their inventory page in a frame at the bottom of ReBTRoblox's layout. */
 export const embedInventoryFeature = defineFeature({
@@ -27,11 +28,7 @@ export const embedInventoryFeature = defineFeature({
 
 			// If Roblox doesn't answer, the frame loads as usual and shows whichever it is.
 			if ((await orNull(api.inventory.canView({ userId }))) === false) {
-				placeholder.replaceWith(
-					html`<div class="section-content-off btr-section-content-off">
-						This inventory is private
-					</div>`,
-				)
+				placeholder.replaceWith(html`<div class="${EMPTY_NOTE}">This inventory is private</div>`)
 				return
 			}
 

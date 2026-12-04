@@ -10,6 +10,12 @@ import { api, orNull } from "@/api"
 import { showJoinDate } from "@/features/profile/joinDate"
 import { req, find } from "@/dom/query"
 import { on } from "@/dom/events"
+import { EMPTY_NOTE } from "@/features/profile/layout/template"
+import { stateLayer } from "@/ui/stateLayer"
+
+// Roblox's small icon button, as a link.
+const SOCIAL_LINK =
+	"relative clip group/interactable focus-visible:outline-focus flex items-center justify-center size-800 radius-medium bg-action-standard"
 
 /** How long the page usually takes to send About; after that, it's asked for. */
 const ABOUT_WAIT = 4000
@@ -27,12 +33,18 @@ const loadAbout = ({ userId, profileId }: Layout): Promise<ProfileJson | null> =
 		}),
 	])
 
-const addShowMore = (desc: HTMLElement) => {
+/** Roblox's own "more" under a bio, for text taller than its box. */
+export const addShowMore = (desc: HTMLElement): void => {
 	if (desc.scrollHeight <= desc.offsetHeight) {
 		return
 	}
 
-	const descToggle = html`<span class="btr-toggle-description">Show More</span>`
+	const descToggle = html`<button
+		type="button"
+		class="btr-toggle-description text-body-medium content-default"
+	>
+		Show More
+	</button>`
 	desc.after(descToggle)
 
 	on(descToggle, "click", () => {
@@ -72,7 +84,7 @@ const showDescription = ({ ctx, root }: Layout, json: ProfileJson | null) => {
 
 	if (!descText) {
 		desc.replaceChildren(
-			html`<div class="section-content-off btr-section-content-off">
+			html`<div class="${EMPTY_NOTE}">
 				${about ? "No bio yet" : json ? "Hidden from you" : "Couldn't load the bio"}
 			</div>`,
 		)
@@ -102,9 +114,14 @@ const showSocialLinks = ({ root }: Layout, about: unknown) => {
 			continue
 		}
 
-		const link = html<HTMLAnchorElement>`<a class="btr-social-link" href=${field(entry, "url")}
-			><span class="icon icon-regular-${key === "x" ? "twitter" : key}"></span
+		const link = html<HTMLAnchorElement>`<a
+			class="btr-social-link ${SOCIAL_LINK}"
+			href=${field(entry, "url")}
+			><span
+				class="icon icon-regular-${key === "x" ? "twitter" : key} size-500 content-action-standard"
+			></span
 		></a>`
+		link.prepend(stateLayer())
 		req(root, ".btr-profile-social-links").append(link)
 	}
 }

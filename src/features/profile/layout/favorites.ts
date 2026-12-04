@@ -1,7 +1,8 @@
 import { html } from "@/dom/html"
 import { ready } from "@/util"
 import type { Layout } from "@/features/profile/layout/types"
-import { createPager } from "@/ui/legacyPager"
+import { createPager } from "@/ui/pager"
+import { EMPTY_NOTE } from "@/features/profile/layout/template"
 import { AssetType } from "@/engine/Constants"
 import { api } from "@/api"
 import { thumbnails, type ThumbRequest } from "@/api/cache"
@@ -160,8 +161,8 @@ export const initFavorites = ({ root, userId }: Layout): void => {
 	const hlist = req(favorites, ".hlist")
 	hlist.setAttribute("ng-non-bindable", "")
 
-	const pager = createPager(false, true)
-	hlist.after(pager)
+	const pager = createPager({ onPage: (page) => void loadPage(lastCategory ?? AssetType.Place, page) })
+	hlist.after(pager.element)
 
 	let isLoading = false
 	let lastCategory: number | null = null
@@ -185,7 +186,7 @@ export const initFavorites = ({ root, userId }: Layout): void => {
 
 			void loadPage(Number(picker.select.value), 1)
 		})
-		req(favorites, ".container-header").append(picker.element)
+		req(favorites, ".btr-section-header").append(picker.element)
 	})
 
 	const favoriteData: Record<number, CategoryData> = {}
@@ -235,7 +236,7 @@ export const initFavorites = ({ root, userId }: Layout): void => {
 		}
 
 		pager.setPage(page)
-		pager.setMaxPage(Math.floor((data.totalItems - 1) / PAGE_SIZE) + 1)
+		pager.setPages(Math.floor((data.totalItems - 1) / PAGE_SIZE) + 1)
 		hlist.replaceChildren()
 
 		if (changedCategory) {
@@ -244,11 +245,7 @@ export const initFavorites = ({ root, userId }: Layout): void => {
 
 		if (pageStart >= data.items.length) {
 			const categoryName = CATEGORIES.find(([value]) => value === category)?.[1]
-			hlist.append(
-				html`<div class="section-content-off btr-section-content-off">
-					This user has no favorite ${categoryName}
-				</div>`,
-			)
+			hlist.append(html`<div class="${EMPTY_NOTE}">This user has no favorite ${categoryName}</div>`)
 			return
 		}
 
@@ -293,6 +290,5 @@ export const initFavorites = ({ root, userId }: Layout): void => {
 		}
 	}
 
-	pager.onsetpage = (page) => void loadPage(lastCategory ?? AssetType.Place, page)
 	ready(() => loadPage(AssetType.Place, 1))
 }

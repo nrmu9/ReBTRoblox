@@ -1,7 +1,8 @@
 import { html } from "@/dom/html"
 import { formatUrlName, ready } from "@/util"
 import type { Layout } from "@/features/profile/layout/types"
-import { createPager } from "@/ui/legacyPager"
+import { createPager } from "@/ui/pager"
+import { EMPTY_NOTE, TILE_THUMB, TILE_TITLE } from "@/features/profile/layout/template"
 import { api } from "@/api"
 import { thumbnails } from "@/api/cache"
 import { req, find } from "@/dom/query"
@@ -33,7 +34,7 @@ const readBadge = (item: unknown): PlayerBadge | null =>
 export const initPlayerBadges = ({ root, userId }: Layout): void => {
 	const section = req(root, ".btr-profile-playerbadges")
 	const list = req(section, ".btr-card-list")
-	const pager = createPager(true, undefined)
+	const pager = createPager({ unknownTotal: true, onPage: (page) => void loadPage(page) })
 
 	const playerBadges: PlayerBadge[] = []
 
@@ -47,17 +48,12 @@ export const initPlayerBadges = ({ root, userId }: Layout): void => {
 		const badges = playerBadges.slice(pageStart, pageStart + PAGE_SIZE)
 
 		currentPage = page
+		pager.setMore(hasMorePages || pageStart + PAGE_SIZE < playerBadges.length)
 		pager.setPage(currentPage)
-		pager.togglePrev(currentPage > 1)
-		pager.toggleNext(hasMorePages || pageStart + PAGE_SIZE < playerBadges.length)
 		list.replaceChildren()
 
 		if (!badges.length) {
-			list.append(
-				html`<div class="section-content-off btr-section-content-off">
-					This user has no Player Badges
-				</div>`,
-			)
+			list.append(html`<div class="${EMPTY_NOTE}">This user has no Player Badges</div>`)
 			section.style.display = "none"
 			return
 		}
@@ -72,14 +68,14 @@ export const initPlayerBadges = ({ root, userId }: Layout): void => {
 			list.append(
 				html` <div class="card">
 					<a href=${badgeUrl} class="card-link" title=${data.name}>
-						<span class="card-thumb-container">
+						<span class="${TILE_THUMB}">
 							<img
 								class="card-thumb ${thumbClass}"
 								src="${thumbUrl}"
 								data-badgeId="${data.id}"
 							/>
 						</span>
-						<span class="font-header-2 text-overflow card-name">${data.name}</span>
+						<span class="${TILE_TITLE}">${data.name}</span>
 					</a>
 				</div>`,
 			)
@@ -90,7 +86,7 @@ export const initPlayerBadges = ({ root, userId }: Layout): void => {
 		}
 
 		if (playerBadges.length > PAGE_SIZE) {
-			list.after(pager)
+			list.after(pager.element)
 		}
 
 		const needsThumbs = badges.filter((x) => !x.thumbUrl && !x.gettingThumb)
@@ -156,9 +152,6 @@ export const initPlayerBadges = ({ root, userId }: Layout): void => {
 		openPage(page)
 		isLoading = false
 	}
-
-	pager.onprevpage = () => loadPage(currentPage - 1)
-	pager.onnextpage = () => loadPage(currentPage + 1)
 
 	ready(() => loadPage(1))
 }

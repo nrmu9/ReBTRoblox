@@ -4,8 +4,10 @@ import { html } from "@/dom/html"
 import { shortCount, votePercent } from "@/features/home/continueOrder"
 import type { HiddenGame } from "@/features/hiddenGames/lists"
 import { BATCH, inBatches } from "@/api/helpers"
-import { createPager } from "@/ui/legacyPager"
+import { createPager as createLegacyPager } from "@/ui/legacyPager"
+import { createPager } from "@/ui/pager"
 import { findAll, req } from "@/dom/query"
+import { SECTION_HEADER, SECTION_TITLE } from "@/features/profile/layout/template"
 
 const ICON_SIZE = "150x150" as const
 
@@ -172,6 +174,7 @@ const pageThrough = (
 	list: HTMLElement,
 	pageSize: number,
 	makeCard: (game: CardDetails) => HTMLElement,
+	design: "legacy" | "foundation",
 ) => {
 	let shown = 0
 
@@ -201,16 +204,32 @@ const pageThrough = (
 		}
 	}
 
-	const pager = createPager(false, true)
+	const pages = Math.ceil(games.length / pageSize)
 
-	pager.onsetpage = (page) => {
-		pager.setPage(page)
-		void show(page)
+	// A community's tab is still in Roblox's older design; profiles are in Foundation.
+	if (design === "legacy") {
+		const pager = createLegacyPager()
+
+		pager.onsetpage = (page) => {
+			pager.setPage(page)
+			void show(page)
+		}
+
+		list.after(pager)
+		pager.setMaxPage(pages)
+		pager.onsetpage(1)
+	} else {
+		const pager = createPager({
+			onPage: (page) => {
+				pager.setPage(page)
+				void show(page)
+			},
+		})
+
+		list.after(pager.element)
+		pager.setPages(pages)
+		void show(1)
 	}
-
-	list.after(pager)
-	pager.setMaxPage(Math.ceil(games.length / pageSize))
-	pager.onsetpage(1)
 }
 
 /** Cards in place of a list still loading, no pager; the section's class marks it. */
@@ -238,7 +257,7 @@ export const groupSection = (games: HiddenGame[]): HTMLElement => {
 		</div>
 	</div>`
 
-	pageThrough(games, req(section, "ul.game-cards"), PAGE_SIZE, groupCard)
+	pageThrough(games, req(section, "ul.game-cards"), PAGE_SIZE, groupCard, "legacy")
 	return section
 }
 
@@ -270,7 +289,7 @@ export const nativeProfileSection = (games: HiddenGame[] | null): HTMLElement =>
 	const list = req(section, ".btr-native-hidden-games-list")
 
 	if (games) {
-		pageThrough(games, list, PAGE_SIZE, nativeProfileCard)
+		pageThrough(games, list, PAGE_SIZE, nativeProfileCard, "foundation")
 	} else {
 		loadingRow(list, 6, nativeProfileCard)
 	}
@@ -284,8 +303,8 @@ const PROFILE_PAGE_SIZE = 6
 /** Null while the list loads: one row of three loading cards. */
 export const profileSection = (games: HiddenGame[] | null): HTMLElement => {
 	const section = html`<div class="btr-profile-hidden-games">
-		<div class="container-header">
-			<h2>Hidden Experiences</h2>
+		<div class="${SECTION_HEADER}">
+			<h2 class="${SECTION_TITLE}">Hidden Experiences</h2>
 		</div>
 		<div>
 			<ul class="hlist game-cards"></ul>
@@ -295,7 +314,7 @@ export const profileSection = (games: HiddenGame[] | null): HTMLElement => {
 	const list = req(section, "ul")
 
 	if (games) {
-		pageThrough(games, list, PROFILE_PAGE_SIZE, profileCard)
+		pageThrough(games, list, PROFILE_PAGE_SIZE, profileCard, "foundation")
 	} else {
 		loadingRow(list, 3, profileCard)
 	}
