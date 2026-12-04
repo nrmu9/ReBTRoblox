@@ -11,6 +11,7 @@ import { req } from "@/dom/query"
 import { must } from "@/util"
 import { readBundleDetails } from "@/features/assetTools/bundle"
 import { toolButton } from "@/features/assetTools/toolButton"
+import { onEscape } from "@/ui/layers"
 
 export const initExplorer = async (assetId: number, assetTypeId: number | null, isBundle?: boolean) => {
 	if (
@@ -41,14 +42,34 @@ export const initExplorer = async (assetId: number, assetTypeId: number | null, 
 		const popover = req(btnCont, ".btr-explorer-popover")
 		req(popover, ".btr-explorer-parent").replaceWith(explorer.element)
 
+		let stopEscape: (() => void) | null = null
+
+		const hide = () => {
+			popover.classList.remove("visible")
+			explorer.setActive(false)
+			stopEscape?.()
+			stopEscape = null
+		}
+
 		on(btnCont, "click", ".btr-explorer-button", () => {
 			if (popover.classList.contains("visible")) {
-				popover.classList.remove("visible")
-				explorer.setActive(false)
+				hide()
 				return
 			}
 
 			popover.classList.add("visible")
+			stopEscape = onEscape(() => {
+				if (explorer.clearFilterOnEscape()) {
+					return
+				}
+
+				const hadFocus = popover.contains(document.activeElement)
+				hide()
+
+				if (hadFocus) {
+					req(btnCont, ".btr-explorer-button").focus()
+				}
+			})
 			popover.style.left = `calc(50% - ${popover.clientWidth / 2}px)`
 
 			if (!explorerInitialized) {
@@ -122,8 +143,7 @@ export const initExplorer = async (assetId: number, assetTypeId: number | null, 
 				!explorer.getRootElement().contains(target) &&
 				!(target instanceof Element && target.closest(".btr-explorer-model-menu"))
 			) {
-				popover.classList.remove("visible")
-				explorer.setActive(false)
+				hide()
 			}
 		})
 	})

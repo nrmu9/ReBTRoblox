@@ -22,6 +22,7 @@ import {
 } from "@/engine/Parser/ModelParser"
 import { on } from "@/dom/events"
 import { menu, menuItem, type Menu } from "@/ui/menu"
+import { onEscape } from "@/ui/layers"
 import { findAll, req } from "@/dom/query"
 
 /** A row of the tree: the model's root, or one of its instances. */
@@ -154,6 +155,7 @@ export const Explorer = (() => {
 		selectedSourceViewerTab: SourceTab | null = null
 		sourceViewerModal: HTMLElement | null = null
 		sourceViewerLoadPromise: Promise<void> | null = null
+		stopSourceViewerEscape: (() => void) | null = null
 		originalParent: ParentNode | null = null
 
 		modelCounter = 0
@@ -196,6 +198,7 @@ export const Explorer = (() => {
 		readonly listElement: HTMLElement
 		readonly listStatus: HTMLElement
 		readonly filterInput: HTMLInputElement
+		readonly filterClear: HTMLButtonElement
 
 		constructor() {
 			window.explorer = this
@@ -232,6 +235,24 @@ export const Explorer = (() => {
 								placeholder="Filter model"
 								title="Words match names and classes. is:BasePart takes inherited classes too, classname:Script one class exactly."
 							/>
+							<button
+								type="button"
+								class="btr-explorer-filter-clear"
+								aria-label="Clear filter"
+								title="Clear filter"
+								hidden
+							>
+								<svg
+									viewBox="0 0 24 24"
+									fill="none"
+									stroke="currentColor"
+									stroke-width="2"
+									stroke-linecap="round"
+									aria-hidden="true"
+								>
+									<path d="M7 7l10 10M17 7L7 17"></path>
+								</svg>
+							</button>
 						</div>
 						<div
 							class="btr-explorer-list"
@@ -277,6 +298,12 @@ export const Explorer = (() => {
 
 			on(filterInput, "input", () => {
 				this.setFilter(filterInput.value)
+			})
+
+			this.filterClear = req<HTMLButtonElement>(element, ".btr-explorer-filter-clear")
+			on(this.filterClear, "click", () => {
+				this.setFilter("")
+				filterInput.focus()
 			})
 
 			let modelMenu: Menu | null = null
@@ -346,6 +373,8 @@ export const Explorer = (() => {
 
 			this.sourceViewerModal?.remove()
 			this.sourceViewerModal = null
+			this.stopSourceViewerEscape?.()
+			this.stopSourceViewerEscape = null
 
 			document.body.style.overflow = ""
 
@@ -487,6 +516,16 @@ export const Explorer = (() => {
 						})
 					}
 				}
+
+				this.stopSourceViewerEscape = onEscape(() => {
+					if (settingsButton.classList.contains("active")) {
+						settingsButton.click()
+						return
+					}
+
+					this.closeSourceViewer()
+					this.listElement.focus({ preventScroll: true })
+				})
 
 				trapScroll(created)
 				document.body.append(created)
@@ -1159,6 +1198,17 @@ export const Explorer = (() => {
 		setFilter(filter: string) {
 			this.filterInput.value = filter // untrimmed, or typing a space would be eaten
 			this.currentFilter = filter.trim()
+			this.filterClear.hidden = !filter
+		}
+
+		/** Escape's first stop while typing in the filter; false when there was nothing to clear. */
+		clearFilterOnEscape(): boolean {
+			if (document.activeElement !== this.filterInput || !this.filterInput.value) {
+				return false
+			}
+
+			this.setFilter("")
+			return true
 		}
 
 		selectModel(model: Model) {
