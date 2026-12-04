@@ -230,24 +230,24 @@ const openOutfits = async (userId: number) => {
 		const rest = html`<li></li>`
 		rest.append(dialogMessage("Couldn't load the rest. Try again later."))
 		list.append(rest)
+	} else if (!outfits) {
+		dialog.body.replaceChildren(dialogMessage("Couldn't load outfits. Try again later."))
 	} else if (!list.childElementCount) {
 		// Roblox lists no outfits for someone whose inventory is private, but still shows what they wear.
-		if (outfits && (await orNull(api.inventory.canView({ userId }))) === false) {
-			const shown = wornNow(userId)
-			const home = html`<div class="flex flex-col gap-medium"></div>`
-			home.append(
-				dialogMessage("Their inventory is private, so only what they're wearing now is shown."),
-				list,
-			)
-			addCard(outfitCard(shown.outfit, undefined, "Avatar"), shown, home)
-			dialog.body.replaceChildren(home)
-			void canRender().then((signedIn) => (signedIn ? loadRenderer() : null))
-			return
-		}
-
-		dialog.body.replaceChildren(
-			dialogMessage(outfits ? "No saved outfits." : "Couldn't load outfits. Try again later."),
+		const hidden = (await orNull(api.inventory.canView({ userId }))) === false
+		const shown = wornNow(userId)
+		const home = html`<div class="flex flex-col gap-medium"></div>`
+		home.append(
+			dialogMessage(
+				hidden
+					? "Their inventory is private, so only what they're wearing now is shown."
+					: "No saved outfits, so only what they're wearing now is shown.",
+			),
+			list,
 		)
+		addCard(outfitCard(shown.outfit, undefined, "Avatar"), shown, home)
+		dialog.body.replaceChildren(home)
+		void canRender().then((signedIn) => (signedIn ? loadRenderer() : null))
 	}
 }
 
