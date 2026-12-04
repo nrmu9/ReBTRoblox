@@ -183,6 +183,82 @@ module.exports = [
 		},
 	},
 	{
+		// Roblox's own account has more experiences than one page holds.
+		name: "profile-pager",
+		async run(t) {
+			await t.open("/users/261/profile")
+			await t.expectLoaded([".btr-profile-games"])
+
+			// The experiences come from the extension's own requests.
+			if (!t.needsOwnRequests(true).length) {
+				return
+			}
+
+			await t.page.addStyleTag({ content: ".cookie-banner-bg { display: none !important; }" })
+			const section = ".btr-profile-games"
+			const nav = `${section} .btr-page-nav`
+			await t.expect(`${nav} .btr-pager-box input`, { visible: true, timeout: 25000 })
+
+			const state = () =>
+				t.page.$eval(section, (games) => ({
+					box: games.querySelector(".btr-pager-box input").value,
+					total: Number(games.querySelector(".btr-pager-total").textContent),
+					shown: [...games.querySelectorAll(".btr-game")]
+						.map((item, index) => (item.style.display === "none" ? -1 : index))
+						.filter((index) => index >= 0),
+					selected: [...games.querySelectorAll(".btr-game")].findIndex((item) =>
+						item.classList.contains("selected"),
+					),
+				}))
+
+			const expectPage = async (page, how) => {
+				const now = await state()
+				const first = (page - 1) * 5
+				if (now.box !== String(page) || now.shown[0] !== first || now.selected !== first) {
+					t.fail(`after ${how} the pager shows ${JSON.stringify(now)}, not page ${page}`)
+				}
+				return now
+			}
+
+			const start = await expectPage(1, "loading")
+			if (start.total < 3 || start.shown.length !== 5) {
+				t.fail(`${start.total} pages with ${start.shown.length} shown; the test wants 3 full ones`)
+				return
+			}
+
+			const prev = `${nav} button[aria-label="Previous page"]`
+			const next = `${nav} button[aria-label="Next page"]`
+			if (!(await t.page.$eval(prev, (button) => button.disabled))) {
+				t.fail("Previous is enabled on the first page")
+			}
+
+			await t.click(next)
+			await expectPage(2, "Next")
+			await t.click(prev)
+			await expectPage(1, "Previous")
+
+			const type = async (text) => {
+				await t.page.click(`${nav} .btr-pager-box input`, { count: 3 })
+				await t.page.keyboard.type(text)
+				await t.page.keyboard.press("Enter")
+			}
+
+			await type("3")
+			await expectPage(3, "typing 3")
+
+			// Past the end goes to the last page.
+			await type("999")
+			await expectPage(start.total, "typing 999")
+			if (!(await t.page.$eval(next, (button) => button.disabled))) {
+				t.fail("Next is enabled on the last page")
+			}
+
+			// Not a number puts the current page back.
+			await type("x")
+			await expectPage(start.total, "typing x")
+		},
+	},
+	{
 		name: "quick-search-press",
 		async run(t) {
 			await t.open("/home")
