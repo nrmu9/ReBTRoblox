@@ -153,6 +153,113 @@ module.exports = [
 			await after("Home", "Robloxclassicred")
 			await after("End", "HatAttachment")
 
+			// The btr- classes of what has focus.
+			const focused = () =>
+				t.page.evaluate(() =>
+					[...(document.activeElement?.classList ?? [])]
+						.filter((name) => name.startsWith("btr-"))
+						.join(" "),
+				)
+			const rowMenu = () =>
+				t.page.$$eval(".btr-explorer-row-menu [role=menuitem]", (items) =>
+					items.map((item) => item.textContent.trim()).join(","),
+				)
+
+			// Shift+F10 opens the row's menu from the keyboard; Escape closes it alone.
+			await t.page.keyboard.down("Shift")
+			await t.page.keyboard.press("F10")
+			await t.page.keyboard.up("Shift")
+			await t.page
+				.waitForSelector(".btr-explorer-row-menu", { visible: true, timeout: 5000 })
+				.catch(() => t.fail("Shift+F10 opened no menu"))
+			if ((await rowMenu()) !== "Copy name,Copy path") {
+				t.fail(`the row menu lists ${await rowMenu()}`)
+			}
+			await t.page.keyboard.press("Escape")
+			// It fades out before it goes.
+			await t.page
+				.waitForFunction(() => !document.querySelector(".btr-explorer-row-menu"), { timeout: 3000 })
+				.catch(() => t.fail("Escape didn't close the row menu"))
+			if (!(await t.count(panel))) {
+				t.fail("Escape in the row menu closed the Explorer too")
+			}
+
+			// A right click opens it at the pointer; Copy path is the Luau path from the root.
+			if (t.browserName === "chrome") {
+				await t.page
+					.browserContext()
+					.overridePermissions("https://www.roblox.com", [
+						"clipboard-read",
+						"clipboard-sanitized-write",
+					])
+			}
+			const row = await t.page.evaluateHandle(
+				(panel) =>
+					[...document.querySelectorAll(`${panel} .btr-explorer-item`)].find(
+						(item) => item.textContent.trim() === "HatAttachment",
+					),
+				panel,
+			)
+			await row.asElement().click({ button: "right" })
+			await t.page
+				.waitForSelector(".btr-explorer-row-menu", { visible: true, timeout: 5000 })
+				.catch(() => t.fail("a right click opened no menu"))
+			await t.page.$$eval(".btr-explorer-row-menu [role=menuitem]", (items) =>
+				items.find((item) => item.textContent.trim() === "Copy path").click(),
+			)
+			if (t.browserName === "chrome") {
+				const copied = await t.page.evaluate(() => navigator.clipboard.readText())
+				if (copied !== "Robloxclassicred.Handle.HatAttachment") {
+					t.fail(`Copy path copied ${JSON.stringify(copied)}`)
+				}
+			}
+
+			// Ctrl+F and / jump to the filter; × and Escape clear it, and a second Escape closes.
+			const clearShown = () =>
+				t.page.$eval(`${panel} .btr-explorer-filter-clear`, (button) => !!button.offsetParent)
+			await t.page.focus(`${panel} .btr-explorer-list`)
+			await t.page.keyboard.down("Control")
+			await t.page.keyboard.press("f")
+			await t.page.keyboard.up("Control")
+			if (!(await focused()).includes("btr-explorer-filter-input")) {
+				t.fail(`Ctrl+F focused ${await focused()}, not the filter`)
+			}
+			await t.page.focus(`${panel} .btr-explorer-list`)
+			await t.page.keyboard.press("/")
+			if (!(await focused()).includes("btr-explorer-filter-input")) {
+				t.fail(`/ focused ${await focused()}, not the filter`)
+			}
+			if (await clearShown()) {
+				t.fail("× shows with nothing typed")
+			}
+			await t.page.keyboard.type("attach")
+			// The spinner stands in for it while the filter runs.
+			await t.page
+				.waitForFunction(
+					(panel) => !!document.querySelector(`${panel} .btr-explorer-filter-clear`).offsetParent,
+					{ timeout: 5000 },
+					panel,
+				)
+				.catch(() => t.fail("× doesn't show once typed"))
+			await t.click(`${panel} .btr-explorer-filter-clear`)
+			const filter = () => t.page.$eval(`${panel} .btr-explorer-filter-input`, (input) => input.value)
+			if ((await filter()) !== "" || (await clearShown())) {
+				t.fail("× didn't clear the filter")
+			}
+			await t.page.focus(`${panel} .btr-explorer-filter-input`)
+			await t.page.keyboard.type("attach")
+			await t.page.keyboard.press("Escape")
+			if ((await filter()) !== "" || !(await t.count(panel))) {
+				t.fail("the first Escape didn't just clear the filter")
+			}
+			await t.page.keyboard.press("Escape")
+			await t.sleep(200)
+			if ((await t.count(panel)) || !(await focused()).includes("btr-explorer-button")) {
+				t.fail(`the second Escape left the Explorer open or focus on ${await focused()}`)
+			}
+			await t.click(".btr-explorer-button")
+			await t.expect(`${panel} .btr-explorer-item`)
+
 			// It shows once the second model has loaded.
 			await t.expect(`${panel} .btr-explorer-models`, { visible: true })
 			await t.click(`${panel} .btr-explorer-models`)
@@ -186,6 +293,9 @@ module.exports = [
 		// Roblox's own account has more experiences than one page holds.
 		name: "profile-pager",
 		async run(t) {
+			// Roblox's header asks for these only sometimes, so a recording can't be counted on to have them.
+			t.fake("friends.roblox.com/v1/users/261/followers/count", { json: { count: 0 } })
+			t.fake("friends.roblox.com/v1/users/261/followings/count", { json: { count: 0 } })
 			await t.open("/users/261/profile")
 			await t.expectLoaded([".btr-profile-games"])
 
