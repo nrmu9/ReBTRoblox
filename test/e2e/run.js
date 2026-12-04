@@ -162,7 +162,8 @@ class FirefoxRun {
 	}
 
 	async newPage(ctx) {
-		const page = await this.browser.newPage()
+		// A window each, as in Chrome: a background tab is hidden, and the item preview waits until it isn't.
+		const page = await this.browser.newPage({ type: "window" })
 		await this.network.attachFirefoxPage(page, ctx)
 		return page
 	}
