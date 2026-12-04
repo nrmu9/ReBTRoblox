@@ -307,8 +307,16 @@ export const btrFastSearch = {
 		// Arrow keys or the mouse picked a row since the last keystroke.
 		let picked = false
 		const rows = new Map<HTMLElement, Row>()
+		// A row replaced between press and release never gets its click.
+		let pressed = false
+		let renderAfterPress = false
 
 		const render = () => {
+			if (pressed) {
+				renderAfterPress = true
+				return
+			}
+
 			const info = getInfo()
 			if (!info) {
 				return
@@ -445,6 +453,32 @@ export const btrFastSearch = {
 					},
 				)
 			})
+		}
+
+		const press = (ev: PointerEvent) => {
+			if (pressed || ev.button > 1 || !(ev.target as Element).closest?.(`#${CONTAINER_ID}`)) {
+				return
+			}
+
+			pressed = true
+			const released = new AbortController()
+
+			const release = () => {
+				released.abort()
+
+				// The click comes right after the release.
+				setTimeout(() => {
+					pressed = false
+
+					if (renderAfterPress) {
+						renderAfterPress = false
+						render()
+					}
+				}, 0)
+			}
+
+			window.addEventListener("pointerup", release, { capture: true, signal: released.signal })
+			window.addEventListener("pointercancel", release, { capture: true, signal: released.signal })
 		}
 
 		const update = () => {
@@ -626,6 +660,7 @@ export const btrFastSearch = {
 
 			box.addEventListener("keydown", (ev) => isInput(ev) && keyDown(ev as KeyboardEvent), true)
 			box.addEventListener("keyup", (ev) => isInput(ev) && keyUp(ev as KeyboardEvent), true)
+			box.addEventListener("pointerdown", (ev) => press(ev as PointerEvent), true)
 			box.addEventListener("input", (ev) => isInput(ev) && update())
 			box.addEventListener("focusin", (ev) => {
 				if (isInput(ev)) {
