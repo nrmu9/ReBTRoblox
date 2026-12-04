@@ -917,6 +917,11 @@ body[data-btr-blocked="them"] .user-profile-header .button-container::before {
 		/* Not Roblox's 100%, which would keep the room our label gives way from. */
 		width: auto;
 	}
+
+	/* Under the game they're playing, the row is the card's width, and Roblox's buttons fill what ours leave. */
+	&:has(> .currently-playing-card) .button-container {
+		flex-grow: 1;
+	}
 }
 
 /* A label that doesn't fit wraps onto a second line, out of sight, leaving the icon. */
@@ -1335,8 +1340,8 @@ html .btr-profile .btr-profile-hidden-games {
 	text-decoration: none !important;
 }
 
-/* Roblox nudges its buttons down beside a game being played, over the end of this row; the pill wraps under instead. */
-.user-profile-header:has(.currently-playing-card) > .btr-played-together-row {
+/* Roblox nudges its buttons down beside a game being played, over the end of the counts row; the counts wrap under instead. */
+.user-profile-header:has(.currently-playing-card) > .flex-nowrap.gap-small.flex {
 	flex-wrap: wrap;
 	max-width: calc(100% - var(--btr-header-buttons-width, 331px) - var(--gap-large, 16px));
 
