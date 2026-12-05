@@ -12,6 +12,7 @@ import {
 	orderHasItem,
 	orderIds,
 	purchaseTarget,
+	standInCopies,
 	waitForCopies,
 	type PurchaseTarget,
 } from "@/features/robux/purchaseResult"
@@ -136,9 +137,9 @@ const refreshItemDetails = async (ownedOnly = false): Promise<Refreshed> => {
 	}
 
 	app.setDetails(details)
-	app.setOwned(owned)
+	// The new copy can reach the inventory long after the details say it's owned, and the buy buttons go by the copies.
+	app.setOwned(owned.length ? owned : (standInCopies(details, type) ?? owned))
 
-	// The new copy can reach the inventory after the details say it's owned, and the buy buttons go by the copies.
 	if (details["owned"] === true && owned.length === 0) {
 		void waitForCopies(getOwned, () => itemApp === app && onItsPage.test(location.pathname)).then(
 			(copies) => copies && app.setOwned(copies),

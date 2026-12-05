@@ -7,6 +7,7 @@ import {
 	orderHasItem,
 	orderIds,
 	purchaseTarget,
+	standInCopies,
 	waitForCopies,
 } from "@/features/robux/purchaseResult"
 
@@ -203,4 +204,43 @@ test("waitForCopies drops copies that arrive after the page moved on", async () 
 	}
 
 	assert.equal(await waitForCopies(getCopies, () => onPage, inv.sleep), null)
+})
+
+test("standInCopies counts a regular item owned before the inventory has it", () => {
+	assert.deepEqual(
+		standInCopies(
+			{ id: 1191111625, name: "Beast Mode Bandana", owned: true, itemRestrictions: [] },
+			"Asset",
+		),
+		[{ type: "Asset", id: 1191111625, name: "Beast Mode Bandana", instanceId: null }],
+	)
+	assert.equal(standInCopies({ id: 1, owned: false, itemRestrictions: [] }, "Asset"), null)
+})
+
+test("standInCopies shapes a regular item sold by collectible id as a collectible instance", () => {
+	assert.deepEqual(
+		standInCopies({ id: 1, owned: true, collectibleItemId: COLLECTIBLE, itemRestrictions: [] }, "Asset"),
+		[
+			{
+				collectibleItemInstance: {
+					collectibleItemId: COLLECTIBLE,
+					collectibleInstanceId: null,
+					serialNumber: null,
+				},
+			},
+		],
+	)
+})
+
+test("standInCopies leaves limiteds and collectibles to their real copies", () => {
+	assert.equal(standInCopies({ id: 1, owned: true, itemRestrictions: ["Limited"] }, "Asset"), null)
+	assert.equal(standInCopies({ id: 1, owned: true, itemRestrictions: ["LimitedUnique"] }, "Asset"), null)
+	assert.equal(
+		standInCopies(
+			{ id: 1, owned: true, collectibleItemId: COLLECTIBLE, itemRestrictions: ["Collectible"] },
+			"Bundle",
+		),
+		null,
+	)
+	assert.equal(standInCopies({ id: 1, owned: true }, "Asset"), null)
 })

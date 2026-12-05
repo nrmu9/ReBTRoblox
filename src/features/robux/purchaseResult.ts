@@ -114,6 +114,43 @@ export const expectedPriceOf = (body: unknown): number | null => {
 
 const COPY_WAITS_MS = [1000, 2000, 3000, 5000, 8000]
 
+// As Roblox's item page tells limiteds and collectibles apart, whose copies it shows one by one.
+const RESTRICTIONS_WITH_COPIES = ["Limited", "LimitedUnique", "Collectible"]
+
+/**
+ * A copy for the item page to count while the inventory lags behind details that say owned.
+ * Only for regular items, even those sold through collectible ids: one copy each, and the page only counts them.
+ */
+export const standInCopies = (
+	details: Record<string, unknown>,
+	itemType: "Asset" | "Bundle",
+): unknown[] | null => {
+	const restrictions = details["itemRestrictions"]
+
+	if (
+		details["owned"] !== true ||
+		!Array.isArray(restrictions) ||
+		restrictions.some((entry) => RESTRICTIONS_WITH_COPIES.includes(entry))
+	) {
+		return null
+	}
+
+	const collectibleItemId = details["collectibleItemId"]
+
+	// Shaped as the list it stands in for: collectible instances, or the inventory's.
+	return typeof collectibleItemId === "string"
+		? [
+				{
+					collectibleItemInstance: {
+						collectibleItemId,
+						collectibleInstanceId: null,
+						serialNumber: null,
+					},
+				},
+			]
+		: [{ type: itemType, id: details["id"], name: details["name"], instanceId: null }]
+}
+
 /**
  * Asks for the owned copies again until the bought one shows, as the inventory can lag behind the item's details.
  * null if it never did, or once wanted() turns false.

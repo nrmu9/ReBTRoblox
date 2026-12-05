@@ -51,6 +51,71 @@ const removedOutfitPictures = ({ body }) => {
 
 module.exports = [
 	{
+		// Bought, with the item's details saying owned well before the inventory lists the copy.
+		name: "owned-before-inventory",
+		async run(t) {
+			const ITEM = 1191111625
+			// The item page readies a purchase on load, which is a write.
+			t.fake("apis.roblox.com/payments-gateway/v1/payment-sessions", {}, { method: "POST" })
+
+			await t.open(`/catalog/${ITEM}`)
+			await t.expectLoaded([".item-purchase-btns-container .PurchaseButton"])
+
+			const details = await t.page.evaluate(
+				(id) =>
+					fetch(`https://catalog.roblox.com/v1/catalog/items/${id}/details?itemType=Asset`, {
+						credentials: "include",
+					}).then((res) => res.json()),
+				ITEM,
+			)
+			// Sold by a collectible id, as most of the catalog now is, yet a regular item with one copy.
+			if (
+				details.owned ||
+				details.itemRestrictions.length ||
+				typeof details.collectibleItemId !== "string"
+			) {
+				t.fail("the item should be a regular one this account doesn't own, sold by collectible id")
+			}
+
+			t.fake(`catalog.roblox.com/v1/catalog/items/${ITEM}/details`, {
+				json: { ...details, owned: true },
+			})
+			t.fake(
+				`apis.roblox.com/marketplace-sales/v1/item/${details.collectibleItemId}/resellable-instances`,
+				{
+					json: { itemInstances: [], nextPageCursor: null, previousPageCursor: null },
+				},
+			)
+
+			// Roblox's own purchase dialog needs a real payment session, so the cart's checkout stands in for it.
+			// Both end in the same refresh of the item's details and copies.
+			const ordered = t.fake(
+				"apis.roblox.com/cloud/v2/avatar-marketplace-orders",
+				{ json: {} },
+				{ method: "POST" },
+			)
+			await t.page.evaluate((collectibleItemId) => {
+				const xhr = new XMLHttpRequest()
+				// Read as Roblox reads it, which is when the extension hears the answer.
+				xhr.onload = () => xhr.responseText
+				xhr.open("POST", "https://apis.roblox.com/cloud/v2/avatar-marketplace-orders")
+				xhr.setRequestHeader("content-type", "application/json")
+				xhr.send(JSON.stringify({ fulfillmentGroups: [{ lineItems: [{ collectibleItemId }] }] }))
+			}, details.collectibleItemId)
+
+			await t.expect([".item-owned", "#edit-avatar-button"])
+			await t.page
+				.waitForFunction(() => !document.querySelector(".item-purchase-btns-container"), {
+					timeout: t.run.waitTimeout,
+				})
+				.catch(() => t.fail("the buy buttons stayed"))
+
+			if (ordered.length === 0) {
+				t.fail("the checkout never asked")
+			}
+		},
+	},
+	{
 		// One saved outfit, so its rebuild asks for the same things in the same order every time.
 		name: "outfit-rebuild",
 		async run(t) {
