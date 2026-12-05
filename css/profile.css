@@ -39,6 +39,20 @@
 	gap: 12px;
 }
 
+/* Roblox's rules for the class other extensions look for: a float and clearfix boxes that would join the row. */
+.btr-section-header.container-header {
+	margin: 0 0 14px;
+
+	&::before,
+	&::after {
+		content: none;
+	}
+
+	> h2 {
+		float: none;
+	}
+}
+
 .btr-profile .btr-page-nav {
 	margin-top: 12px;
 }

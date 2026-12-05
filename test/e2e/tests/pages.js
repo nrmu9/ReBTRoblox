@@ -29,6 +29,8 @@ module.exports = [
 				".btr-name-history",
 				".btr-profile-games",
 				".btr-profile-groups",
+				// Rayward finds the title by this to put its bar beside it.
+				".btr-profile-groups .container-header h2",
 				".btr-profile-favorites",
 				".btr-profile-playerbadges",
 				"#btr-injected-inventory",

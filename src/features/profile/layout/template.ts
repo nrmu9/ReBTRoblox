@@ -69,7 +69,8 @@ export const layoutTemplate = (userId: number): HTMLElement => {
 				</div>
 			</div>
 			<div class="btr-profile-groups">
-				<div class="${SECTION_HEADER}">
+				<!-- container-header: Rayward finds this title by it to put its bar beside. -->
+				<div class="${SECTION_HEADER} container-header">
 					<h2 class="${SECTION_TITLE}">Communities</h2>
 				</div>
 				<div>
