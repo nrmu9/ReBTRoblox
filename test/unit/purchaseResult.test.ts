@@ -180,7 +180,7 @@ test("waitForCopies gives up after its last wait", async () => {
 	const inv = inventory([])
 
 	assert.equal(await waitForCopies(inv.getCopies, () => true, inv.sleep), null)
-	assert.equal(inv.asked, 5)
+	assert.equal(inv.asked, 8)
 })
 
 test("waitForCopies stops once the page has moved on", async () => {

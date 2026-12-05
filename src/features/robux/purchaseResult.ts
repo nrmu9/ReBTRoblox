@@ -112,7 +112,8 @@ export const expectedPriceOf = (body: unknown): number | null => {
 	return Number.isSafeInteger(price) && (price as number) >= 0 ? (price as number) : null
 }
 
-const COPY_WAITS_MS = [1000, 2000, 3000, 5000, 8000]
+// About a minute in all: a bought copy has taken longer than 19s to reach the inventory.
+const COPY_WAITS_MS = [1000, 2000, 3000, 5000, 8000, 10000, 15000, 15000]
 
 // As Roblox's item page tells limiteds and collectibles apart, whose copies it shows one by one.
 const RESTRICTIONS_WITH_COPIES = ["Limited", "LimitedUnique", "Collectible"]
