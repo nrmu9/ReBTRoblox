@@ -156,15 +156,19 @@ class Network {
 			return { send: true, why: "pass" }
 		}
 
+		if (kind === "preflight") {
+			// A request a fake will answer gets its yes here too, as the real site may not be asked.
+			const asked = String(headers["access-control-request-method"] ?? "").toUpperCase()
+			const faked = (owner?.fakes ?? []).some((rule) => matchesRule(rule, asked, url))
+
+			return this.mode === "replay" || faked
+				? { respond: preflight(headers), why: "cors" }
+				: { send: true, why: "cors" }
+		}
+
 		const fake = this.findFake(owner, method, url, body)
 		if (fake) {
 			return { respond: { ...fake, headers: withCors(fake.headers, headers.origin) }, why: "faked" }
-		}
-
-		if (kind === "preflight") {
-			return this.mode === "replay"
-				? { respond: preflight(headers), why: "cors" }
-				: { send: true, why: "cors" }
 		}
 
 		if (kind === "sink") {
