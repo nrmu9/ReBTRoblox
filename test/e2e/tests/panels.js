@@ -68,6 +68,12 @@ module.exports = [
 			}
 
 			await t.screenshot("panel")
+
+			// Settings opened from the panel hands back to the tab it was opened from.
+			await t.click(".btr-activity-settings")
+			await t.expect('.btr-settings-page.selected[data-label="Activity"]', { visible: true })
+			await t.click(".btr-settings-header .btr-settings-toggle")
+			await t.expect('.btr-activity-modal.btr-settings-open [data-tab="groups"][aria-selected="true"]')
 		},
 	},
 ]

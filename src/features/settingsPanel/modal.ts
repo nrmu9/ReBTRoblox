@@ -1,4 +1,5 @@
 import { html } from "@/dom/html"
+import { emit } from "@/dom/btrEvents"
 import { trapScroll } from "@/dom/util"
 import { assert, must } from "@/util"
 import { addNavigationEditor } from "@/features/settingsPanel/navigation"
@@ -41,6 +42,7 @@ export const SettingsPanel: SettingsModalState = {
 		const settingsDiv = this.init()
 
 		// Tracked, not derived from the parent: the node stays attached while it closes.
+		const wasVisible = this.visible
 		const visible = typeof force === "boolean" ? force : !this.visible
 		this.visible = visible
 
@@ -124,6 +126,10 @@ export const SettingsPanel: SettingsModalState = {
 			if (this.themeObserver) {
 				this.themeObserver.disconnect()
 				this.themeObserver = null
+			}
+
+			if (wasVisible) {
+				emit("btr-settings-closed")
 			}
 		}
 	},

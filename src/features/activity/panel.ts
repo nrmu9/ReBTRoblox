@@ -1,5 +1,5 @@
 import { games as gameDetails, groups as groupCache } from "@/api/cache"
-import { emit } from "@/dom/btrEvents"
+import { emit, listen } from "@/dom/btrEvents"
 import { storage, type ActivityProgress } from "@/platform/extensionStorage"
 import { BATCH, chunks } from "@/api/helpers"
 import { delay, must } from "@/util"
@@ -591,7 +591,7 @@ const setUpCheckAll = (button: HTMLButtonElement, onClose: (fn: () => void) => v
 	})
 }
 
-const addSettingsButton = (shell: Shell) => {
+const addSettingsButton = (shell: Shell, reopen: () => void) => {
 	const button = html<HTMLButtonElement>`<button
 		type="button"
 		class="btr-settings-icon-button btr-activity-settings"
@@ -614,13 +614,29 @@ const addSettingsButton = (shell: Shell) => {
 	// Closed first, as the settings panel opens beneath anything already open.
 	on(button, "click", () => {
 		req<HTMLButtonElement>(shell.root, ".btr-activity-close").click()
+
+		const back = new AbortController()
+		listen(
+			"btr-settings-closed",
+			() => {
+				back.abort()
+				if (!document.querySelector(".btr-activity-modal.btr-settings-open")) {
+					reopen()
+				}
+			},
+			{ signal: back.signal },
+		)
 		emit("btr-open-settings", "activity")
 	})
 
 	req(shell.root, ".btr-activity-close").before(button)
 }
 
-export const openActivityPanel = (ownUserId: number | null): void => {
+type PanelTab = "recent" | "you" | "people" | "games" | "groups"
+
+export const openActivityPanel = (ownUserId: number | null, firstTab: PanelTab = "recent"): void => {
+	let current = firstTab
+
 	const shell = openShell({
 		title: "Activity",
 		subtitle: "Everyone and everything you keep an eye on",
@@ -632,6 +648,7 @@ export const openActivityPanel = (ownUserId: number | null): void => {
 			["groups", "Communities"],
 		],
 		onTab: (tab, panel) => {
+			current = tab
 			if (panel.childElementCount) {
 				return
 			}
@@ -669,6 +686,6 @@ export const openActivityPanel = (ownUserId: number | null): void => {
 	})
 
 	setUpCheckAll(shell.action, shell.onClose)
-	addSettingsButton(shell)
-	shell.selectTab("recent")
+	addSettingsButton(shell, () => openActivityPanel(ownUserId, current))
+	shell.selectTab(firstTab)
 }
