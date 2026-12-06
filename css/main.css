@@ -282,47 +282,45 @@ body.btr-minimize-chat .react-chat-root.btr-chat-collapsed > section > div:first
 		/* Its item has no box of its own, so the sidebar order set there must show here. */
 		order: inherit;
 
+		/* Lined up under the nav labels, in the sidebar's own text sizes and colors. */
 		.btr-feed {
 			display: block;
-			font-size: 12px;
-			padding-left: 8px;
-			padding-right: 4px;
-			padding-top: 4px;
-			padding-bottom: 4px;
+			padding: 4px 8px 4px 52px;
+			border-radius: 8px;
 			background-color: transparent;
 			text-decoration: none;
 			overflow: hidden;
-			color: light-dark(#191919, #bdbebe);
+			color: var(--color-content-default, light-dark(#494d5a, #bcbec8));
 		}
 
 		.btr-feed:hover {
-			background: rgba(0, 0, 0, 0.1);
+			background: var(--color-state-hover, rgba(0, 0, 0, 0.1));
 		}
 
 		.btr-feeddate {
-			opacity: 0.85;
-			font-size: 10px;
-			font-weight: normal;
+			color: var(--color-content-muted, light-dark(#6b6f7d, #9a9ca6));
+			font-size: 12px;
+			font-weight: 400;
 			margin: 0 !important;
 			white-space: nowrap;
 		}
 
 		.btr-feedtitle {
 			font-weight: 500;
-			line-height: 12px;
-			font-size: 12px;
+			line-height: 20px;
+			font-size: 14px;
 		}
 
 		.btr-feeddesc {
 			overflow: hidden;
 			max-height: 0;
 			width: 100%;
-			opacity: 0.8;
-			font-weight: 300;
+			color: var(--color-content-muted, light-dark(#6b6f7d, #9a9ca6));
 			transition: max-height 0.4s;
-			margin-top: 4px;
+			margin-top: 2px;
 			margin-bottom: 0px;
-			font-size: 11px;
+			font-size: 12px;
+			line-height: 16px;
 
 			display: -webkit-box;
 			-webkit-box-orient: vertical;
