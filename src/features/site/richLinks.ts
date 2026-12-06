@@ -8,13 +8,17 @@ import { getPlaceInfo } from "@/features/quickPlay/details"
 import { BATCH, chunks } from "@/api/helpers"
 import { parseRobloxLink, type LinkKind, type RobloxLink } from "@/features/social/parse"
 import { req } from "@/dom/query"
+import { btrLocalStorage } from "@/platform/localStorage"
 
 interface Found {
 	name: string
 	icon: string
 }
 
-type Lookup = (ids: number[]) => Promise<Map<number, Found>>
+interface Lookup {
+	names: (ids: number[]) => Promise<Map<number, string>>
+	icons: (ids: number[]) => Promise<Map<number, string>>
+}
 
 const iconsFrom = (type: ThumbType, ids: number[], size: ThumbnailSize = "150x150") =>
 	thumbnails.getMany(type, ids, size, { format: "Webp", placeholders: true })
@@ -26,43 +30,30 @@ const itemNames = async (itemType: CatalogItemType, ids: number[]) =>
 		),
 	)
 
-const join = (names: Map<number, string>, icons: Map<number, string>) =>
-	new Map([...names].map(([id, name]) => [id, { name, icon: icons.get(id) ?? "" }]))
-
 const LOOKUPS: Record<LinkKind, Lookup> = {
-	user: async (ids) => {
-		const [users, icons] = await Promise.all([
-			userCache.list(ids),
-			iconsFrom("AvatarHeadShot", ids, "48x48"),
-		])
-		return join(new Map(users.map((user) => [user.id, user.displayName || user.name])), icons)
+	user: {
+		names: async (ids) =>
+			new Map((await userCache.list(ids)).map((user) => [user.id, user.displayName || user.name])),
+		icons: (ids) => iconsFrom("AvatarHeadShot", ids, "48x48"),
 	},
-	group: async (ids) => {
-		const [groups, icons] = await Promise.all([groupCache.list(ids), iconsFrom("GroupIcon", ids)])
-		return join(new Map(groups.map((group) => [group.id, group.name])), icons)
+	group: {
+		names: async (ids) => new Map((await groupCache.list(ids)).map((group) => [group.id, group.name])),
+		icons: (ids) => iconsFrom("GroupIcon", ids),
 	},
-	place: async (ids) => {
-		const [places, icons] = await Promise.all([
-			Promise.all(ids.map((id) => getPlaceInfo(id))),
-			iconsFrom("PlaceIcon", ids),
-		])
-		return join(new Map(places.flatMap((place) => (place ? [[place.placeId, place.name]] : []))), icons)
+	place: {
+		names: async (ids) =>
+			new Map(
+				(await Promise.all(ids.map((id) => getPlaceInfo(id)))).flatMap((place) =>
+					place ? [[place.placeId, place.name] as const] : [],
+				),
+			),
+		icons: (ids) => iconsFrom("PlaceIcon", ids),
 	},
-	asset: async (ids) => {
-		const [names, icons] = await Promise.all([itemNames("Asset", ids), iconsFrom("Asset", ids)])
-		return join(names, icons)
-	},
-	bundle: async (ids) => {
-		const [names, icons] = await Promise.all([
-			itemNames("Bundle", ids),
-			iconsFrom("BundleThumbnail", ids),
-		])
-		return join(names, icons)
-	},
+	asset: { names: (ids) => itemNames("Asset", ids), icons: (ids) => iconsFrom("Asset", ids) },
+	bundle: { names: (ids) => itemNames("Bundle", ids), icons: (ids) => iconsFrom("BundleThumbnail", ids) },
 }
 
 // Links that show up together, as in one description, go in one request per kind.
-const GATHER_MS = 30
 const BATCH_SIZE: Record<LinkKind, number> = {
 	user: BATCH.users,
 	group: BATCH.groups,
@@ -71,8 +62,74 @@ const BATCH_SIZE: Record<LinkKind, number> = {
 	bundle: BATCH.catalogItems,
 }
 
-const known = new Map<string, Promise<Found | null>>()
-const waiting = new Map<LinkKind, Map<number, (found: Found | null) => void>>()
+// Kept across pages, so a link seen before shows at once.
+const STORE_KEY = "richLinks"
+const KEEP_MS = 6 * 3600e3
+const KEEP_MAX = 400
+
+type Kept = [name: string, icon: string, at: number]
+
+let kept: Record<string, Kept> | null = null
+let saveTimer: ReturnType<typeof setTimeout> | null = null
+
+const keptLinks = (): Record<string, Kept> => {
+	if (!kept) {
+		const raw = btrLocalStorage.getItem<unknown>(STORE_KEY)
+		kept = raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as Record<string, Kept>) : {}
+	}
+	return kept
+}
+
+const save = () => {
+	saveTimer = null
+	const now = Date.now()
+	const fresh = Object.entries(keptLinks())
+		.filter(([, entry]) => now - entry[2] < KEEP_MS)
+		.toSorted(([, a], [, b]) => b[2] - a[2])
+		.slice(0, KEEP_MAX)
+
+	kept = Object.fromEntries(fresh)
+	btrLocalStorage.setItem(STORE_KEY, kept)
+}
+
+const keep = (key: string, found: Found | null) => {
+	if (found) {
+		keptLinks()[key] = [found.name, found.icon, Date.now()]
+	} else {
+		delete keptLinks()[key]
+	}
+	saveTimer ??= setTimeout(save, 200)
+}
+
+const recall = (key: string): Found | null => {
+	const entry: unknown = keptLinks()[key]
+
+	if (
+		!Array.isArray(entry) ||
+		typeof entry[0] !== "string" ||
+		!entry[0] ||
+		typeof entry[1] !== "string" ||
+		typeof entry[2] !== "number" ||
+		Date.now() - entry[2] >= KEEP_MS
+	) {
+		return null
+	}
+
+	return { name: entry[0], icon: entry[1] }
+}
+
+interface Pending {
+	name: Promise<string | null>
+	icon: Promise<string>
+}
+
+interface Asked {
+	name: (name: string | null) => void
+	icon: (icon: string) => void
+}
+
+const known = new Map<string, Pending>()
+const waiting = new Map<LinkKind, Map<number, Asked>>()
 let timer: ReturnType<typeof setTimeout> | null = null
 
 const flush = () => {
@@ -82,64 +139,103 @@ const flush = () => {
 		waiting.delete(kind)
 
 		for (const ids of chunks([...asked.keys()], BATCH_SIZE[kind])) {
-			void LOOKUPS[kind](ids)
-				.catch(() => new Map<number, Found>())
-				.then((found) => {
-					for (const id of ids) {
-						const entry = found.get(id)
-						asked.get(id)?.(entry?.name ? entry : null)
+			const names = LOOKUPS[kind].names(ids).catch(() => new Map<number, string>())
+			const icons = LOOKUPS[kind].icons(ids).catch(() => new Map<number, string>())
+
+			void names.then((found) => ids.forEach((id) => asked.get(id)?.name(found.get(id) || null)))
+			void icons.then((found) => ids.forEach((id) => asked.get(id)?.icon(found.get(id) ?? "")))
+
+			// Kept only when complete, so a thumbnail still being made is asked for again next time.
+			void Promise.all([names, icons]).then(([foundNames, foundIcons]) => {
+				for (const id of ids) {
+					const name = foundNames.get(id)
+					const icon = foundIcons.get(id)
+					if (name && icon) {
+						keep(`${kind}:${id}`, { name, icon })
 					}
-				})
+				}
+			})
 		}
 	}
 }
 
-const lookUp = (link: RobloxLink): Promise<Found | null> => {
-	const key = `${link.kind}:${link.id}`
-	let found = known.get(key)
+const lookUp = (link: RobloxLink, key: string): Pending => {
+	let pending = known.get(key)
 
-	if (!found) {
-		found = new Promise((resolve) => {
-			const asked = waiting.get(link.kind) ?? new Map()
-			asked.set(link.id, resolve)
-			waiting.set(link.kind, asked)
-		})
+	if (!pending) {
+		const asked = {} as Asked
+		pending = {
+			name: new Promise((resolve) => (asked.name = resolve)),
+			icon: new Promise((resolve) => (asked.icon = resolve)),
+		}
 
-		known.set(key, found)
-		timer ??= setTimeout(flush, GATHER_MS)
+		const ofKind = waiting.get(link.kind) ?? new Map<number, Asked>()
+		ofKind.set(link.id, asked)
+		waiting.set(link.kind, ofKind)
+
+		known.set(key, pending)
+		timer ??= setTimeout(flush)
 	}
 
-	return found
+	return pending
 }
 
-const enrich = async (anchor: HTMLAnchorElement) => {
+const showChip = (anchor: HTMLAnchorElement, link: RobloxLink, name: string): HTMLImageElement => {
+	const chip = html`<span class="btr-rich-link btr-rich-link-${link.kind}"
+		><img class="btr-rich-link-icon" alt="" /><span class="btr-rich-link-name">${name}</span></span
+	>`
+
+	anchor.title ||= anchor.href
+	anchor.classList.add("btr-rich-link-anchor")
+	anchor.replaceChildren(chip)
+
+	return req<HTMLImageElement>(chip, "img")
+}
+
+const setIcon = (icon: HTMLImageElement, url: string, onFail?: () => void) => {
+	if (!url) {
+		icon.hidden = true
+		return
+	}
+
+	icon.addEventListener(
+		"error",
+		() => {
+			icon.hidden = true
+			onFail?.()
+		},
+		{ once: true },
+	)
+	icon.src = url
+}
+
+const enrich = (anchor: HTMLAnchorElement) => {
 	const link = parseRobloxLink(anchor.href, anchor.textContent ?? "")
 
 	if (!link || anchor.querySelector(".btr-rich-link")) {
 		return
 	}
 
-	const found = await lookUp(link)
+	const key = `${link.kind}:${link.id}`
+	const found = recall(key)
 
-	if (!found || !anchor.isConnected) {
+	if (found) {
+		// A kept icon url Roblox has since dropped is forgotten, to be asked for again.
+		setIcon(showChip(anchor, link, found.name), found.icon, () => keep(key, null))
 		return
 	}
 
-	const chip = html`<span class="btr-rich-link btr-rich-link-${link.kind}"
-		><img class="btr-rich-link-icon" alt="" hidden /><span class="btr-rich-link-name"
-			>${found.name}</span
-		></span
-	>`
+	const pending = lookUp(link, key)
 
-	if (found.icon) {
-		const icon = req<HTMLImageElement>(chip, "img")
-		icon.src = found.icon
-		icon.hidden = false
-	}
+	// The name goes up as soon as it's known; the icon can take seconds while Roblox makes it.
+	void pending.name.then((name) => {
+		if (!name || !anchor.isConnected || anchor.querySelector(".btr-rich-link")) {
+			return
+		}
 
-	anchor.title ||= anchor.href
-	anchor.classList.add("btr-rich-link-anchor")
-	anchor.replaceChildren(chip)
+		const icon = showChip(anchor, link, name)
+		void pending.icon.then((url) => setIcon(icon, url))
+	})
 }
 
 export const richLinksFeature = defineFeature({
@@ -147,5 +243,5 @@ export const richLinksFeature = defineFeature({
 	settings: "general.richLinks",
 	pages: "www",
 	// Roblox marks the links it makes from text in descriptions with this class.
-	run: (ctx) => ctx.watch("a.text-link[href]", (anchor) => void enrich(anchor)),
+	run: (ctx) => ctx.watch("a.text-link[href]", enrich),
 })

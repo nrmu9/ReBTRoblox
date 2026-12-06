@@ -2941,6 +2941,11 @@ a:hover .btr-qp,
 	object-fit: cover;
 }
 
+/* Holds the icon's place while Roblox is still making it. */
+.btr-rich-link-icon:not([src]) {
+	background: color-mix(in srgb, currentColor 12%, transparent);
+}
+
 .btr-rich-link-user .btr-rich-link-icon {
 	border-radius: 50%;
 }
