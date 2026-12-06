@@ -532,4 +532,76 @@ module.exports = [
 			await press("builderman", 156, "middle")
 		},
 	},
+	{
+		name: "rich-links",
+		async run(t) {
+			const LINKS = [
+				"https://www.roblox.com/users/156/profile",
+				"https://www.roblox.com/communities/7/Roblox",
+				"https://www.roblox.com/games/920587237/Adopt-Me",
+				"https://www.roblox.com/catalog/1191111625/Beast-Mode-Bandana",
+				"https://www.roblox.com/bundles/192/Robloxian-2-0",
+			]
+
+			// Links as Roblox makes them from a description's text; answers the ones still plain a task later.
+			const addLinks = async (links) => {
+				const box = document.createElement("div")
+				box.id = "btr-test-links"
+				for (const href of links) {
+					const link = document.createElement("a")
+					link.className = "text-link"
+					link.href = href
+					link.textContent = href
+					box.append(link, " ")
+				}
+				document.body.prepend(box)
+				await new Promise((done) => setTimeout(done))
+				return [...box.querySelectorAll("a")]
+					.filter((link) => !link.querySelector(".btr-rich-link-name")?.textContent.trim())
+					.map((link) => link.href)
+			}
+
+			await t.open("/home")
+			await t.expectLoaded()
+
+			if (!t.needsOwnRequests(true).length) {
+				return
+			}
+
+			await t.page.evaluate(() => localStorage.removeItem("ReBTRoblox:richLinks"))
+			await t.page.evaluate(addLinks, LINKS)
+
+			// Every kind gets its name and its icon.
+			await t.page
+				.waitForFunction(
+					() =>
+						[...document.querySelectorAll("#btr-test-links a")].every(
+							(link) =>
+								link.querySelector(".btr-rich-link-name")?.textContent.trim() &&
+								link.querySelector(".btr-rich-link-icon[src]:not([hidden])"),
+						),
+					{ timeout: t.run.waitTimeout, signal: t.signal },
+				)
+				.catch(async () => {
+					const shown = await t.page.$$eval("#btr-test-links a", (links) =>
+						links.map(
+							(link) =>
+								`${link.href} -> ${link.querySelector(".btr-rich-link")?.outerHTML ?? "plain"}`,
+						),
+					)
+					t.fail(`not every link became a chip with an icon:\n      ${shown.join("\n      ")}`)
+				})
+
+			// Seen before, they show on the next page before any lookup could answer.
+			await t.sleep(500)
+			await t.open("/home")
+			await t.expectLoaded()
+
+			const plain = await t.page.evaluate(addLinks, LINKS)
+
+			if (plain.length) {
+				t.fail(`links seen before still waited on a lookup:\n      ${plain.join("\n      ")}`)
+			}
+		},
+	},
 ]
