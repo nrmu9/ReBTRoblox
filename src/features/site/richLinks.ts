@@ -62,29 +62,42 @@ const BATCH_SIZE: Record<LinkKind, number> = {
 	bundle: BATCH.catalogItems,
 }
 
-// Kept across pages, so a link seen before shows at once.
+// Kept across pages, so a link seen before shows at once, and checked again in the background once a while old.
 const STORE_KEY = "richLinks"
-const KEEP_MS = 6 * 3600e3
+const KEEP_MS = 7 * 24 * 3600e3
+const CHECK_MS = 15 * 60e3
 const KEEP_MAX = 400
 
 type Kept = [name: string, icon: string, at: number]
 
 let kept: Record<string, Kept> | null = null
 let saveTimer: ReturnType<typeof setTimeout> | null = null
+const forgotten = new Set<string>()
 
-const keptLinks = (): Record<string, Kept> => {
-	if (!kept) {
-		const raw = btrLocalStorage.getItem<unknown>(STORE_KEY)
-		kept = raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as Record<string, Kept>) : {}
-	}
-	return kept
+const readKept = (): Record<string, Kept> => {
+	const raw = btrLocalStorage.getItem<unknown>(STORE_KEY)
+	return raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as Record<string, Kept>) : {}
 }
+
+const keptLinks = (): Record<string, Kept> => (kept ??= readKept())
 
 const save = () => {
 	saveTimer = null
 	const now = Date.now()
-	const fresh = Object.entries(keptLinks())
-		.filter(([, entry]) => now - entry[2] < KEEP_MS)
+	// Merged with what other tabs kept meanwhile, the newer of each winning.
+	const merged = readKept()
+	for (const [key, entry] of Object.entries(keptLinks())) {
+		if ((merged[key]?.[2] ?? 0) < entry[2]) {
+			merged[key] = entry
+		}
+	}
+	for (const key of forgotten) {
+		delete merged[key]
+	}
+	forgotten.clear()
+
+	const fresh = Object.entries(merged)
+		.filter(([, entry]) => Array.isArray(entry) && now - entry[2] < KEEP_MS)
 		.toSorted(([, a], [, b]) => b[2] - a[2])
 		.slice(0, KEEP_MAX)
 
@@ -95,13 +108,15 @@ const save = () => {
 const keep = (key: string, found: Found | null) => {
 	if (found) {
 		keptLinks()[key] = [found.name, found.icon, Date.now()]
+		forgotten.delete(key)
 	} else {
 		delete keptLinks()[key]
+		forgotten.add(key)
 	}
 	saveTimer ??= setTimeout(save, 200)
 }
 
-const recall = (key: string): Found | null => {
+const recall = (key: string): (Found & { at: number }) | null => {
 	const entry: unknown = keptLinks()[key]
 
 	if (
@@ -115,7 +130,7 @@ const recall = (key: string): Found | null => {
 		return null
 	}
 
-	return { name: entry[0], icon: entry[1] }
+	return { name: entry[0], icon: entry[1], at: entry[2] }
 }
 
 interface Pending {
@@ -221,7 +236,25 @@ const enrich = (anchor: HTMLAnchorElement) => {
 
 	if (found) {
 		// A kept icon url Roblox has since dropped is forgotten, to be asked for again.
-		setIcon(showChip(anchor, link, found.name), found.icon, () => keep(key, null))
+		const icon = showChip(anchor, link, found.name)
+		setIcon(icon, found.icon, () => keep(key, null))
+
+		// A rename or a new icon since shows once the lookup answers.
+		if (Date.now() - found.at >= CHECK_MS) {
+			const pending = lookUp(link, key)
+			void pending.name.then((name) => {
+				const label = icon.nextElementSibling
+				if (name && label && label.textContent !== name) {
+					label.textContent = name
+				}
+			})
+			void pending.icon.then((url) => {
+				if (url && url !== found.icon) {
+					icon.hidden = false
+					setIcon(icon, url)
+				}
+			})
+		}
 		return
 	}
 
