@@ -2393,6 +2393,7 @@ div.btr-setting-text {
 	color: #ff4d8d;
 }
 
+.btr-change-icon[data-icon="friends"],
 .btr-change-icon[data-icon="followers"] {
 	background: rgb(0 162 255 / 0.16);
 	color: #00a2ff;

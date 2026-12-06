@@ -145,3 +145,14 @@ export const earnedSince = <T extends { id: number }>(
 	const seen = new Set(known)
 	return badges.filter((badge) => !seen.has(badge.id) && (awardedAt.get(badge.id) ?? 0) > checkedAt)
 }
+
+/** A hidden list comes back empty while its count still shows, and must not read as everyone leaving. */
+export const readableList = (list: number[] | null, count: number): number[] | null => {
+	// Someone hidden from a list comes as -1.
+	const ids = list?.filter((id) => id > 0) ?? null
+	return ids && !ids.length && count > 0 ? null : ids
+}
+
+/** Whether a friend count's change is more than the list showed: hidden friends, or a list that won't load. */
+export const countNotShown = (before: unknown, after: number, shown: number | null): boolean =>
+	typeof before === "number" && before !== after && shown !== after - before

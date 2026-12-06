@@ -25,10 +25,12 @@ import { listIds } from "@/features/activity/lists"
 import { contentScript } from "@/platform/messaging"
 import {
 	avatarHash,
+	countNotShown,
 	earnedSince,
 	favoriteDiff,
 	listDiff,
 	newAtTop,
+	readableList,
 	profileChanges,
 	unwatchedSnapshot,
 	wearingDiff,
@@ -401,8 +403,14 @@ const checkFollows = async (userId: number) => {
 	}
 
 	const fullFollowers = followersCount <= FULL_FOLLOW_LIST
-	const followers = await followList(userId, "followers", fullFollowers ? 10 : 2)
-	const followings = followingsCount <= FULL_FOLLOW_LIST ? await followList(userId, "followings", 10) : null
+	const followers = readableList(
+		await followList(userId, "followers", fullFollowers ? 10 : 2),
+		followersCount,
+	)
+	const followings =
+		followingsCount <= FULL_FOLLOW_LIST
+			? readableList(await followList(userId, "followings", 10), followingsCount)
+			: null
 
 	const before = await getState<FollowsSnapshot>(`follows:${userId}`)
 	const after: FollowsSnapshot = {
@@ -492,13 +500,23 @@ const checkFollows = async (userId: number) => {
 }
 
 const checkFriends = async (userId: number) => {
-	const ids = await friendIdsOf(userId)
+	const [ids, total] = await Promise.all([
+		friendIdsOf(userId),
+		orNull(api.friends.count({ userId, list: "friends" })),
+	])
+	const readable = ids && readableList(ids, total ?? 0)
+	const shown = readable ? await compareFriendList(userId, readable) : null
 
-	if (ids) {
-		await compareFriendList(userId, ids)
+	if (total !== null) {
+		const before = await getState<number>(`friendsCount:${userId}`)
+		await setState(`friendsCount:${userId}`, total)
+
+		if (countNotShown(before, total, shown)) {
+			await logChanges(userId, [{ field: "friends", before, after: total }])
+		}
 	}
 
-	return !!ids
+	return !!ids || total !== null
 }
 
 /** Each says whether Roblox answered, so a failed one doesn't read as checked. */

@@ -536,15 +536,20 @@ const countPoints = (changes: ActivityEvent[]): ChartPoint[] => {
 }
 
 const countCharts = (changes: ActivityEvent[]) => {
+	const friends = countPoints(changes.filter((change) => change.field === "friends"))
 	const followers = countPoints(changes.filter((change) => change.field === "followers"))
 	const followings = countPoints(changes.filter((change) => change.field === "followings"))
 
-	if (!followers.length && !followings.length) {
+	if (!friends.length && !followers.length && !followings.length) {
 		return null
 	}
 
 	const charts = html`<div class="btr-track-charts btr-people-charts"></div>`
 	const now = Date.now()
+
+	if (friends.length) {
+		charts.append(lineChart("Friends", friends, { step: true, until: now, daily: "gain" }))
+	}
 
 	if (followers.length) {
 		charts.append(lineChart("Followers", followers, { step: true, until: now, daily: "gain" }))
@@ -561,7 +566,7 @@ export const renderFriends = async (panel: HTMLElement, userId: number, isOwn: b
 	const [events, counts, checks] = await Promise.all([
 		getActivityEvents(userId, PEOPLE_KINDS).then((list) => list ?? []),
 		getActivityEvents(userId, ["profileChanged"]).then((list) =>
-			(list ?? []).filter((change) => change.field === "followers" || change.field === "followings"),
+			(list ?? []).filter((change) => change.field && COUNT_FIELDS.has(change.field)),
 		),
 		getWatchChecks(userId),
 	])
@@ -637,6 +642,14 @@ export const renderFriends = async (panel: HTMLElement, userId: number, isOwn: b
 	})
 }
 
+// Counts logged as profile changes; friends only when their list can't show who came or went.
+const COUNT_FIELDS = new Set(["friends", "followers", "followings"])
+const COUNT_NAMES: Record<string, string> = {
+	friends: "Friends",
+	followers: "Followers",
+	followings: "Following",
+}
+
 const ICONS: Record<string, string> = {
 	names: "M4 20h4L18.5 9.5a2.1 2.1 0 0 0-4-4L4 16v4z",
 	bio: "M5 7h14M5 12h14M5 17h9",
@@ -646,6 +659,8 @@ const ICONS: Record<string, string> = {
 	account: "M12 7v6M12 17h.01M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z",
 	badges: "M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z",
 	favorites: "M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z",
+	friends:
+		"M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 20c0-3 3-5 6-5s6 2 6 5M16 5a3 3 0 0 1 0 6M18 15c2 .6 3 2.4 3 5",
 	followers:
 		"M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 20c0-3 3-5 6-5s6 2 6 5M16 5a3 3 0 0 1 0 6M18 15c2 .6 3 2.4 3 5",
 	updates: "M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3M18 3v4h-4M6 21v-4h4",
@@ -661,6 +676,7 @@ const CHANGE_GROUPS = [
 	["communities", "Communities"],
 	["badges", "Badges"],
 	["favorites", "Favorites"],
+	["friends", "Friends"],
 	["followers", "Followers"],
 	["account", "Account"],
 ] as const
@@ -678,9 +694,11 @@ const groupOf = (event: ActivityEvent) =>
 						? "badges"
 						: event.field === "favoriteAdded" || event.field === "favoriteRemoved"
 							? "favorites"
-							: event.field === "followers" || event.field === "followings"
-								? "followers"
-								: "account"
+							: event.field === "friends"
+								? "friends"
+								: event.field === "followers" || event.field === "followings"
+									? "followers"
+									: "account"
 
 export const icon = (name: string) =>
 	html`<span class="btr-change-icon" data-icon="${name}" aria-hidden="true">
@@ -895,12 +913,12 @@ const changeEntry = (event: ActivityEvent) => {
 		} else if (favorite.kind === "item") {
 			item.dataset["asset"] = String(favorite.id)
 		}
-	} else if (event.field === "followers" || event.field === "followings") {
+	} else if (event.field && COUNT_FIELDS.has(event.field)) {
 		const before = Number(event.before)
 		const after = Number(event.after)
 		const change = after - before
 
-		title.textContent = `${event.field === "followers" ? "Followers" : "Following"} ${before.toLocaleString("en-US")} → ${after.toLocaleString("en-US")}`
+		title.textContent = `${COUNT_NAMES[event.field]} ${before.toLocaleString("en-US")} → ${after.toLocaleString("en-US")}`
 		body.append(html`<div class="btr-change-sub">${change > 0 ? `+${change}` : String(change)}</div>`)
 	} else if (event.field === "groupRole") {
 		const before = event.before as { id: number; name: string; role: string; rank: number }

@@ -2,11 +2,13 @@ import { test } from "node:test"
 import assert from "node:assert/strict"
 import {
 	avatarHash,
+	countNotShown,
 	earnedSince,
 	favoriteDiff,
 	friendDiff,
 	newAtTop,
 	profileChanges,
+	readableList,
 	unwatchedSnapshot,
 	wearingDiff,
 	type ProfileSnapshot,
@@ -170,4 +172,21 @@ test("snapshots of people no longer watched are found, others kept", () => {
 	assert.equal(unwatchedSnapshot("game:3", keep), false)
 	assert.equal(unwatchedSnapshot("watchChecks", keep), false)
 	assert.equal(unwatchedSnapshot("friends:3:extra", keep), false)
+})
+
+test("a follow list hidden behind its count isn't read as everyone leaving", () => {
+	assert.equal(readableList([], 40), null, "hidden, as UK accounts' lists are")
+	assert.equal(readableList([-1, -1], 2), null, "everyone hidden from it")
+	assert.deepEqual(readableList([5, -1, 7], 3), [5, 7], "some hidden")
+	assert.deepEqual(readableList([], 0), [], "really empty")
+	assert.equal(readableList(null, 3), null, "failed to load")
+})
+
+test("a friend count is logged only when the list didn't show the change", () => {
+	assert.equal(countNotShown(10, 12, 2), false, "both new friends were in the list")
+	assert.equal(countNotShown(10, 12, 0), true, "a hidden list showed nothing")
+	assert.equal(countNotShown(10, 9, 1), true, "one hidden left as one visible joined")
+	assert.equal(countNotShown(10, 12, null), true, "the list wouldn't load")
+	assert.equal(countNotShown(10, 10, null), false, "no change")
+	assert.equal(countNotShown(undefined, 12, null), false, "nothing to compare with yet")
 })

@@ -111,6 +111,8 @@ const summarize = (event: ActivityEvent, ownUserId: number | null, others: UserN
 				return `Favorited ${named(after)}`
 			case "favoriteRemoved":
 				return `Unfavorited ${named(before)}`
+			case "friends":
+				return `Friends ${before} → ${after}`
 			case "followers":
 				return `Followers ${before} → ${after}`
 			case "followings":

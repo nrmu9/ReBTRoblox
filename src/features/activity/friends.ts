@@ -85,18 +85,20 @@ const log = async (
 	announceChange([userId])
 }
 
-const compareNow = async (userId: number, allIds: number[]): Promise<void> => {
+/** How many more friends the list shows than last time, or null when there was no last time. */
+const compareNow = async (userId: number, allIds: number[]): Promise<number | null> => {
 	// Friends someone hides from their list come as -1.
 	const friendIds = allIds.filter((id) => id > 0)
 	const previous = await getState<number[]>(listKey(userId))
 	await setState(listKey(userId), friendIds)
 
 	if (!previous) {
-		return
+		return null
 	}
 
 	const { added, removed } = friendDiff(previous, friendIds)
 	await log(userId, added, removed, false)
+	return added.length - removed.length
 }
 
 const REQUESTS_KEY = "requests"
@@ -389,7 +391,7 @@ const onFriendshipNow = async (ownUserId: number, notification: unknown): Promis
 	await log(ownUserId, added ? [otherId] : [], removed ? [otherId] : [], true, field)
 }
 
-export const compareFriendList = (userId: number, friendIds: number[]): Promise<void> =>
+export const compareFriendList = (userId: number, friendIds: number[]): Promise<number | null> =>
 	inOrder(() => compareNow(userId, friendIds))
 
 export const onFriendshipChanged = (ownUserId: number, notification: unknown): Promise<void> =>
