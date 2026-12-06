@@ -543,7 +543,7 @@ module.exports = [
 				"https://www.roblox.com/bundles/192/Robloxian-2-0",
 			]
 
-			// Links as Roblox makes them from a description's text; answers the ones still plain a task later.
+			// Links as Roblox makes them from a description's text; answers what each shows a task later.
 			const addLinks = async (links) => {
 				const box = document.createElement("div")
 				box.id = "btr-test-links"
@@ -556,18 +556,31 @@ module.exports = [
 				}
 				document.body.prepend(box)
 				await new Promise((done) => setTimeout(done))
-				return [...box.querySelectorAll("a")]
-					.filter((link) => !link.querySelector(".btr-rich-link-name")?.textContent.trim())
-					.map((link) => link.href)
+				return [...box.querySelectorAll("a")].map((link) => [
+					link.href,
+					link.querySelector(".btr-rich-link-name")?.textContent.trim() ?? "",
+				])
 			}
 
-			await t.open("/home")
-			await t.expectLoaded()
+			// Shedletsky's bio links to a community; our profile layout links its bio itself.
+			// Roblox asks for these counts only sometimes, so a recording can't be counted on to have them.
+			t.fake("friends.roblox.com/v1/users/261/followers/count", { json: { count: 0 } })
+			t.fake("friends.roblox.com/v1/users/261/followings/count", { json: { count: 0 } })
+			await t.open("/users/261/profile")
+			await t.expectLoaded([".btr-profile-description-content"])
 
 			if (!t.needsOwnRequests(true).length) {
 				return
 			}
 
+			const BIO_LINK = '.btr-profile-description-content a[href*="/communities/2"] .btr-rich-link-name'
+			await t.expect(BIO_LINK)
+			if (!(await t.text(BIO_LINK))) {
+				t.fail("the bio's community link became a chip without a name")
+			}
+
+			await t.open("/transactions")
+			await t.expectLoaded()
 			await t.page.evaluate(() => localStorage.removeItem("ReBTRoblox:richLinks"))
 			await t.page.evaluate(addLinks, LINKS)
 
@@ -592,16 +605,49 @@ module.exports = [
 					t.fail(`not every link became a chip with an icon:\n      ${shown.join("\n      ")}`)
 				})
 
-			// Seen before, they show on the next page before any lookup could answer.
+			const USER = '#btr-test-links a[href*="/users/156/"] .btr-rich-link-name'
+			const realName = await t.text(USER)
+
+			// Once all five are kept and saved, one is aged and given a name it has since lost.
+			await t.page.waitForFunction(
+				(count) =>
+					Object.keys(JSON.parse(localStorage.getItem("ReBTRoblox:richLinks") ?? "{}")).length >=
+					count,
+				{ timeout: t.run.waitTimeout, signal: t.signal },
+				LINKS.length,
+			)
 			await t.sleep(500)
-			await t.open("/home")
+			await t.page.evaluate(() => {
+				const key = "ReBTRoblox:richLinks"
+				const kept = JSON.parse(localStorage.getItem(key))
+				kept["user:156"] = ["Old Name", kept["user:156"][1], Date.now() - 3600e3]
+				localStorage.setItem(key, JSON.stringify(kept))
+			})
+
+			// Seen before, they show on the next page before any lookup could answer.
+			await t.open("/transactions")
 			await t.expectLoaded()
 
-			const plain = await t.page.evaluate(addLinks, LINKS)
+			const shown = new Map(await t.page.evaluate(addLinks, LINKS))
+			const plain = LINKS.filter((link) => !shown.get(link))
 
 			if (plain.length) {
 				t.fail(`links seen before still waited on a lookup:\n      ${plain.join("\n      ")}`)
 			}
+
+			if (shown.get(LINKS[0]) !== "Old Name") {
+				t.fail("a kept link didn't show its kept name first")
+			}
+
+			// The old one is checked again, and its chip takes the new name.
+			await t.page
+				.waitForFunction(
+					(selector, name) => document.querySelector(selector)?.textContent === name,
+					{ timeout: t.run.waitTimeout, signal: t.signal },
+					USER,
+					realName,
+				)
+				.catch(() => t.fail(`a renamed link kept its old name instead of "${realName}"`))
 		},
 	},
 ]
