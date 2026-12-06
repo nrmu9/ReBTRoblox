@@ -1100,7 +1100,7 @@ div.btr-setting-text {
 	align-items: flex-start;
 	justify-content: space-between;
 	gap: 16px;
-	padding: 24px 20px 16px 32px;
+	padding: 15px 16px 16px 32px;
 }
 
 .btr-activity-title {
@@ -1108,13 +1108,13 @@ div.btr-setting-text {
 	color: var(--btr-content-emphasis);
 	font-size: 24px;
 	font-weight: 700;
-	line-height: 1.2;
+	line-height: 32px;
 }
 
 .btr-activity-subtitle {
-	margin-top: 4px;
 	color: var(--btr-content-muted);
 	font-size: 14px;
+	line-height: 20px;
 }
 
 .btr-activity-subtitle-link {
@@ -1557,8 +1557,9 @@ div.btr-setting-text {
 		border: none;
 		color: var(--btr-content-muted);
 		font: inherit;
-		font-size: 14px;
-		font-weight: 600;
+		font-size: 16px;
+		font-weight: 700;
+		line-height: 22px;
 		cursor: pointer;
 		transition: color 150ms var(--btr-ease-out);
 
@@ -1954,8 +1955,17 @@ div.btr-setting-text {
 	}
 }
 
+/* The title and buttons sit where the settings panel has them, on the title's line. */
 .btr-activity-header {
-	align-items: center;
+	align-items: flex-start;
+
+	> button {
+		margin-top: 1px;
+	}
+
+	> .btr-activity-watch {
+		margin-top: 3px;
+	}
 }
 
 .btr-activity-header > div:first-child {
