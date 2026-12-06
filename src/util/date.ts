@@ -128,3 +128,57 @@ export const looksLikeDate = (text: string): boolean => {
 	const groups = text.match(/\d+/g)
 	return groups?.length === 3 && groups.some((group) => group.length === 4)
 }
+
+let chicago: Intl.DateTimeFormat | undefined
+
+// How far Chicago's clock is ahead of UTC at an instant, in ms: -6 hours in winter, -5 in summer.
+const chicagoOffset = (at: number): number => {
+	chicago ??= new Intl.DateTimeFormat("en-US", {
+		timeZone: "America/Chicago",
+		hourCycle: "h23",
+		year: "numeric",
+		month: "numeric",
+		day: "numeric",
+		hour: "numeric",
+		minute: "numeric",
+		second: "numeric",
+	})
+
+	const parts: Record<string, number> = {}
+
+	for (const part of chicago.formatToParts(at)) {
+		parts[part.type] = Number(part.value)
+	}
+
+	const wall = Date.UTC(
+		parts["year"] ?? 0,
+		(parts["month"] ?? 1) - 1,
+		parts["day"] ?? 1,
+		parts["hour"] ?? 0,
+		parts["minute"] ?? 0,
+		parts["second"] ?? 0,
+	)
+
+	return wall - Math.floor(at / 1000) * 1000
+}
+
+// Before Roblox existed: its placeholder for no time is year 1.
+const EARLIEST = Date.UTC(2004, 0, 1)
+// Should Roblox start sending real UTC, the shift would land this far ahead or more.
+const FUTURE_SLACK = 5 * 60e3
+
+/**
+ * A friend request's sentAt, which is Chicago's clock time marked as UTC.
+ * null for a missing time, or the year 1 Roblox sends for none.
+ */
+export const readChicagoTime = (value: unknown, now = Date.now()): number | null => {
+	const wall = typeof value === "string" ? Date.parse(value) : Number.NaN
+
+	if (!Number.isFinite(wall) || wall < EARLIEST) {
+		return null
+	}
+
+	// Asked twice, as the offset at the guess can differ near a clock change.
+	const at = wall - chicagoOffset(wall - chicagoOffset(wall))
+	return at > now + FUTURE_SLACK ? wall : at
+}

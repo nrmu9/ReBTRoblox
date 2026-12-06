@@ -46,7 +46,8 @@ test("requests give who sent them, when, from where and mutual friends", () => {
 	assert.deepEqual(requests, [
 		{
 			userId: 156,
-			sentAt: Date.parse("2026-11-20T10:00:00.000Z"),
+			// Chicago's 10:00 in November is 16:00 UTC.
+			sentAt: Date.parse("2026-11-20T16:00:00.000Z"),
 			origin: 2,
 			fromExperience: true,
 			mutuals: 2,

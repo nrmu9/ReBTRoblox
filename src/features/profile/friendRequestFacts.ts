@@ -1,4 +1,4 @@
-import { dateFormat } from "@/util/date"
+import { dateFormat, readChicagoTime } from "@/util/date"
 import { field } from "@/api/check"
 
 export interface FriendRequest {
@@ -82,12 +82,12 @@ export const readRequests = (json: unknown): FriendRequest[] => {
 			continue
 		}
 
-		const sentAt = Date.parse(String(request?.["sentAt"]))
+		const sentAt = readChicagoTime(request?.["sentAt"])
 		const origin = ORIGIN_NUMBERS[String(request?.["originSourceType"])] ?? null
 
 		requests.push({
 			userId,
-			sentAt: Number.isFinite(sentAt) ? sentAt : null,
+			sentAt,
 			origin,
 			fromExperience: Number(request?.["sourceUniverseId"]) > 0,
 			mutuals: Array.isArray(entry?.["mutualFriendsList"]) ? entry["mutualFriendsList"].length : 0,

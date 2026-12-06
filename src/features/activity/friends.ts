@@ -1,6 +1,7 @@
 import { isId, isRecord } from "@/api/check"
 import type { FriendAction } from "@/platform/messages"
 import { delay } from "@/util"
+import { readChicagoTime } from "@/util/date"
 import { friendDiff } from "@/features/activity/diff"
 import { requestStep } from "@/features/activity/requestStep"
 import { bannedAmong, namesFor, removedBecause, userNames } from "@/features/activity/users"
@@ -119,7 +120,7 @@ const incomingRequests = async (): Promise<IncomingRequest[] | null> => {
 			const senderId = request["senderId"] ?? entry["id"]
 
 			return isId(senderId)
-				? [{ senderId, sentAt: Date.parse(String(request["sentAt"])) || Date.now() }]
+				? [{ senderId, sentAt: readChicagoTime(request["sentAt"]) ?? Date.now() }]
 				: []
 		}) ?? null
 	)
