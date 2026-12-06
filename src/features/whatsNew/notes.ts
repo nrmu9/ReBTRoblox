@@ -4,6 +4,23 @@ import type { Release } from "@/features/whatsNew/whatsNewMajor"
 
 export const NOTES: Release[] = [
 	{
+		version: "5.1.2",
+		notes: [
+			{
+				title: "Activity",
+				text: "When a friends list is hidden, changes in the friend count are still logged, and a hidden list no longer looks like everyone left. Closing settings opened from Activity takes you back to the same tab.",
+			},
+			{
+				title: "Links",
+				text: "Links to people, groups, games and items you've seen before show their name and icon at once, and pick up a rename later on.",
+			},
+			{
+				title: "Fixes",
+				text: "New friend requests no longer show as sent hours ago.",
+			},
+		],
+	},
+	{
 		version: "5.1.0",
 		notes: [
 			{
