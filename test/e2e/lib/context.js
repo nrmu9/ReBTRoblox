@@ -166,6 +166,17 @@ class Context {
 		await this.expect(['html[btr-loaded="true"]', "style[data-btr-hook]", ...more], options)
 	}
 
+	/** Waits until the page has had no requests out for a moment; a page that keeps polling only costs the wait. */
+	async settle({ page = this.page, idle = 500 } = {}) {
+		await this.race(page.waitForNetworkIdle({ idleTime: idle, timeout: this.run.waitTimeout })).catch(
+			(error) => {
+				if (this.signal.aborted) {
+					throw error
+				}
+			},
+		)
+	}
+
 	/**
 	 * Selectors that need an answer to one of the extension's own requests. Firefox never shows those to
 	 * the tests, so in a replay there they get none.

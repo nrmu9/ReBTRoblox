@@ -483,6 +483,9 @@ module.exports = [
 				return
 			}
 
+			// Roblox's header can re-render while it still loads, closing its dropdown under a focused input.
+			await t.settle()
+
 			// Games and items come in while the button is held down, which redraws the rows.
 			t.slow("/search-api/omni-search", 2000)
 			t.slow("/v2/search/items/details", 2000)
