@@ -58,7 +58,8 @@ const commits = git(
 	})
 
 const out = [
-	STORES.map(([alt, href, src]) => `<a href="${href}"><img src="${src}" alt="${alt}"></a>`).join("\n"),
+	// One line, as GitHub turns a release's line breaks into breaks and would stack the badges.
+	STORES.map(([alt, href, src]) => `<a href="${href}"><img src="${src}" alt="${alt}"></a>`).join(" "),
 	"",
 ]
 
