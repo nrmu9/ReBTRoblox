@@ -38,6 +38,8 @@ import { matchVerticesByUv } from "@/engine/Avatar/layeredMatch"
 import { sampleSurface, transferSkin, type BodySurface, type SkinSource } from "@/engine/Avatar/skinTransfer"
 import { AccessoryAssetTypeIds } from "@/engine/assetTypes"
 import { EventEmitter } from "@/engine/EventEmitter"
+import { ByteLru } from "@/engine/ByteLru"
+import { imageTexture } from "@/engine/imageTexture"
 import { meshPrimitive, partPrimitive, Primitive, primitiveMesh } from "@/engine/Avatar/Primitives"
 import { Material, materialSurface, materialUvs } from "@/engine/Avatar/Materials"
 import { decalMesh, NormalId, type PartDecal } from "@/engine/Avatar/Decals"
@@ -413,6 +415,41 @@ export const RBXAvatar = (() => {
 	const isToolPart = (acc: Accessory) => !!(acc.grip ?? acc.saved)
 
 	const isWorn = (acc: Accessory): acc is WornAccessory => !!acc.obj
+
+	const TEXTURE_SLOTS = [
+		"map",
+		"normalMap",
+		"roughnessMap",
+		"metalnessMap",
+		"emissiveMap",
+		"alphaMap",
+	] as const
+
+	const disposeMaterial = (material: THREE.Material) => {
+		const slots = material as Partial<Record<(typeof TEXTURE_SLOTS)[number], THREE.Texture | null>>
+
+		for (const slot of TEXTURE_SLOTS) {
+			const texture = slots[slot]
+
+			if (texture && !texture.userData["shared"]) {
+				texture.dispose()
+			}
+		}
+
+		material.dispose()
+	}
+
+	const disposeObject = (root: THREE.Object3D) => {
+		root.traverse((obj) => {
+			const mesh = obj as Partial<THREE.Mesh>
+			mesh.geometry?.dispose()
+			;(obj as Partial<THREE.SkinnedMesh>).skeleton?.dispose()
+
+			for (const material of [mesh.material ?? []].flat()) {
+				disposeMaterial(material)
+			}
+		})
+	}
 
 	const isFaceMakeup = (acc: Accessory) =>
 		acc.asset.assetTypeId === AssetType.EyebrowAccessory ||
@@ -872,6 +909,20 @@ export const RBXAvatar = (() => {
 		}
 	}
 
+	const solidImages = new Map<string, HTMLImageElement>()
+
+	function solidColorImage(hex: string) {
+		let img = solidImages.get(hex)
+
+		if (!img) {
+			const rgb = parseInt(hex.slice(1), 16)
+			img = createImage(solidColorDataURL((rgb >> 16) & 255, (rgb >> 8) & 255, rgb & 255))
+			solidImages.set(hex, img)
+		}
+
+		return img
+	}
+
 	function solidColorDataURL(r: number, g: number, b: number) {
 		return `data:image/gif;base64,R0lGODlhAQABAPAA${btoa(String.fromCharCode(0, r, g, b, 255, 255))}/yH5BAAAAAAALAAAAAABAAEAAAICRAEAOw==`
 	}
@@ -894,11 +945,10 @@ export const RBXAvatar = (() => {
 	}
 
 	function createTexture(img: HTMLImageElement) {
-		const texture = new THREE.Texture(img)
+		const texture = imageTexture(img)
 		texture.minFilter = THREE.LinearFilter
 		texture.wrapS = THREE.RepeatWrapping
 		texture.wrapT = THREE.RepeatWrapping
-		texture.needsUpdate = true
 
 		return texture
 	}
@@ -968,8 +1018,7 @@ export const RBXAvatar = (() => {
 			if (this._value instanceof Image) {
 				return this._value
 			} else if (typeof this._value === "string") {
-				const rgb = parseInt(this._value.slice(1), 16)
-				return createImage(solidColorDataURL((rgb >> 16) & 255, (rgb >> 8) & 255, rgb & 255))
+				return solidColorImage(this._value)
 			}
 
 			return emptyImage
@@ -1142,11 +1191,13 @@ export const RBXAvatar = (() => {
 		declare decal: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>
 		/** Texel offsets of the copies that pad the decal past its uv islands. */
 		declare padding: [THREE.Mesh, number, number][]
+		declare sourceListener: () => void
 
 		constructor(source: MergeSource) {
 			this.source = source
 			this.listeners = []
 			this.mesh = null
+			this.sourceListener = () => this.update()
 
 			this.scene = new THREE.Scene()
 			this.camera = new THREE.OrthographicCamera(0, 1, 1, 0, -1, 1)
@@ -1182,7 +1233,15 @@ export const RBXAvatar = (() => {
 				return [copy, x, y]
 			})
 
-			source.onUpdate(() => this.update())
+			source.onUpdate(this.sourceListener)
+		}
+
+		dispose() {
+			this.source.removeOnUpdate(this.sourceListener)
+			this.listeners = []
+			this.decal.geometry.dispose()
+			this.decal.material.map?.dispose()
+			this.decal.material.dispose()
 		}
 
 		setMesh(mesh: Mesh | null) {
@@ -1230,16 +1289,15 @@ export const RBXAvatar = (() => {
 
 		drawImage(ctx: CanvasRenderingContext2D, canvas: HTMLCanvasElement) {
 			const image = this.source.getValue()
-			if (!this.mesh || !(image instanceof Image) || !compositeRenderer) {
+			if (!this.mesh || !(image instanceof Image)) {
 				return
 			}
 
 			const material = this.decal.material
 			if (material.map?.image !== image) {
 				material.map?.dispose()
-				material.map = new THREE.Texture(image)
+				material.map = imageTexture(image)
 				material.map.minFilter = THREE.LinearFilter
-				material.map.needsUpdate = true
 				material.needsUpdate = true
 			}
 
@@ -1249,7 +1307,7 @@ export const RBXAvatar = (() => {
 			}
 
 			RBXComposites.renderInto(
-				compositeRenderer,
+				getCompositeRenderer(),
 				ctx,
 				this.scene,
 				this.camera,
@@ -2189,6 +2247,21 @@ export const RBXAvatar = (() => {
 	const tempEuler = new THREE.Euler()
 
 	let compositeRenderer: THREE.WebGLRenderer | undefined
+	let compositeGeneration = 0
+
+	// Browsers drop the oldest context once a page holds too many.
+	const getCompositeRenderer = () => {
+		if (!compositeRenderer || compositeRenderer.getContext().isContextLost()) {
+			compositeRenderer?.dispose()
+			compositeRenderer = new THREE.WebGLRenderer({ alpha: true })
+			// Bakes body textures, so it writes in the space the previewer reads.
+			compositeRenderer.outputColorSpace = THREE.LinearSRGBColorSpace
+			compositeRenderer.debug.checkShaderErrors = IS_DEV_MODE
+			compositeGeneration++
+		}
+
+		return compositeRenderer
+	}
 
 	const invalidRenderMetaAssetIds: Record<number, boolean> = {}
 	const invalidLayeredAssetIds: Record<number, boolean> = {}
@@ -2228,7 +2301,7 @@ export const RBXAvatar = (() => {
 	const offsetMatrix = new THREE.Matrix4()
 	const bodyCentre = new THREE.Vector3()
 
-	const objCache: Record<string, string> = {}
+	const objCache = new ByteLru<string>(16 * 1024 * 1024)
 
 	type Limb = "head" | "torso" | "leftArm" | "rightArm" | "leftLeg" | "rightLeg"
 
@@ -2383,6 +2456,7 @@ export const RBXAvatar = (() => {
 		}
 		declare faceDecal: ProjectedDecal
 		declare composites: ReturnType<typeof createComposites>
+		declare compositeGeneration: number
 		declare shouldRefreshRig?: boolean
 		declare shouldRefreshBodyParts?: boolean
 		declare shouldRefreshLayeredClothing?: boolean
@@ -2443,13 +2517,6 @@ export const RBXAvatar = (() => {
 				rightArm: "#A3A2A5",
 				leftLeg: "#A3A2A5",
 				rightLeg: "#A3A2A5",
-			}
-
-			if (!compositeRenderer) {
-				compositeRenderer = new THREE.WebGLRenderer({ alpha: true })
-				// Bakes body textures, so it writes in the space the previewer reads.
-				compositeRenderer.outputColorSpace = THREE.LinearSRGBColorSpace
-				compositeRenderer.debug.checkShaderErrors = IS_DEV_MODE
 			}
 		}
 
@@ -2560,8 +2627,7 @@ export const RBXAvatar = (() => {
 			}
 
 			for (const name of ["Head", ...R6BodyPartNames, ...R15BodyPartNames]) {
-				const source = (sources.pbr[name] = new MergeSource())
-				textures.pbr[name] = new MergeTexture(1024, 1024, sources.bodyColors[limbOf(name)], source)
+				sources.pbr[name] = new MergeSource()
 			}
 
 			if (this.bodyColors) {
@@ -2569,6 +2635,18 @@ export const RBXAvatar = (() => {
 			}
 
 			this.loadBase()
+		}
+
+		pbrTexture(name: string) {
+			const source = this.sources.pbr[name]
+			let texture = this.textures.pbr[name]
+
+			if (!texture && source) {
+				texture = new MergeTexture(1024, 1024, this.sources.bodyColors[limbOf(name)], source)
+				this.textures.pbr[name] = texture
+			}
+
+			return texture
 		}
 
 		/** The rigs everything hangs on; without them nothing can show, so a failure is reported. */
@@ -2602,6 +2680,36 @@ export const RBXAvatar = (() => {
 				this.layeredFitFailed = null
 				this.layeredFailedRequest = null
 				this.shouldRefreshLayeredClothing = true
+			}
+		}
+
+		dispose() {
+			this.disposeEffects()
+			disposeObject(this.root)
+
+			for (const asset of this.assets) {
+				for (const state of Object.values(asset.states)) {
+					for (const acc of state.accessories) {
+						if (acc.obj) {
+							disposeObject(acc.obj)
+						}
+					}
+				}
+			}
+
+			if (!this.hasInit) {
+				return
+			}
+
+			const { pbr, parts, projectedHead } = this.textures
+			for (const texture of [...Object.values(pbr), ...Object.values(parts), projectedHead]) {
+				texture.dispose()
+			}
+
+			this.faceDecal.dispose()
+
+			for (const composite of Object.values(this.composites)) {
+				composite.dispose()
 			}
 		}
 
@@ -2975,9 +3083,25 @@ export const RBXAvatar = (() => {
 							this.composites.rightLeg,
 						]
 
-			for (const comp of activeComposites) {
-				if (comp.needsUpdate && compositeRenderer) {
-					comp.update(compositeRenderer)
+			const stale = this.compositeGeneration !== compositeGeneration
+
+			if (stale || activeComposites.some((comp) => comp.needsUpdate)) {
+				const renderer = getCompositeRenderer()
+
+				// Composites drawn by a lost renderer may be blank.
+				if (this.compositeGeneration !== compositeGeneration) {
+					this.compositeGeneration = compositeGeneration
+
+					for (const comp of Object.values(this.composites)) {
+						comp.requestUpdate()
+					}
+					this.faceDecal.update()
+				}
+
+				for (const comp of activeComposites) {
+					if (comp.needsUpdate) {
+						comp.update(renderer)
+					}
 				}
 			}
 
@@ -3516,7 +3640,7 @@ export const RBXAvatar = (() => {
 				material.color.setRGB(r, g, b)
 
 				if (bodypart.pbrEnabled) {
-					const pbrMap = this.textures.pbr[part.name]
+					const pbrMap = this.pbrTexture(part.name)
 					material.map = pbrMap ?? null
 					material.needsUpdate = true
 
@@ -3674,6 +3798,11 @@ export const RBXAvatar = (() => {
 
 					if (acc.obj.parent) {
 						acc.obj.parent.remove(acc.obj)
+					}
+
+					// Still worn, as after a switch to R6 and back.
+					if (!this.assets.includes(acc.asset)) {
+						disposeObject(acc.obj)
 					}
 
 					if (acc.wrapLayer) {
@@ -4077,7 +4206,7 @@ export const RBXAvatar = (() => {
 				const pbrMaterial = new THREE.MeshStandardMaterial({
 					transparent: opacity < 1 || acc.pbrAlphaMode === 1,
 					opacity: opacity,
-					map: new MergeTexture(1024, 1024, background, texture),
+					map: new MergeTexture(16, 16, background, texture),
 				})
 				material = pbrMaterial
 
@@ -4104,6 +4233,9 @@ export const RBXAvatar = (() => {
 							return
 						}
 
+						const size = textureSize(img)
+						pbrMaterial.map?.dispose()
+						pbrMaterial.map = new MergeTexture(size, size, background, texture)
 						texture.setImage(img)
 					})
 				}
@@ -4153,7 +4285,7 @@ export const RBXAvatar = (() => {
 				const plainMaterial = new THREE.MeshStandardMaterial({
 					transparent: opacity < 1,
 					opacity: opacity,
-					map: MergeSource.fromRGB(...acc.baseColor).toTexture(),
+					color: new THREE.Color(...acc.baseColor),
 				})
 				material = plainMaterial
 
@@ -4175,6 +4307,7 @@ export const RBXAvatar = (() => {
 							MergeSource.fromRGB(...acc.baseColor),
 							img,
 						)
+						plainMaterial.color.setRGB(...(acc.vertexColor ?? [1, 1, 1]))
 
 						if (acc.neon) {
 							plainMaterial.emissive.setRGB(1, 1, 1)
@@ -4185,7 +4318,7 @@ export const RBXAvatar = (() => {
 					})
 
 					if (acc.vertexColor) {
-						material.color = new THREE.Color(...acc.vertexColor)
+						material.color.multiply(new THREE.Color(...acc.vertexColor))
 					}
 				}
 			}
@@ -4460,7 +4593,7 @@ export const RBXAvatar = (() => {
 		async _fetchLayeredClothing(request: LayeredRequest): Promise<LayeredOutcome> {
 			const cacheKey = `btrLayeredCache-${request.hash}`
 			const cachedHash = btrLocalStorage.getItem<string>(cacheKey)
-			let objFile = cachedHash ? objCache[cachedHash] : undefined
+			let objFile = cachedHash ? objCache.get(cachedHash) : undefined
 
 			if (!objFile) {
 				const body = {
@@ -4529,7 +4662,7 @@ export const RBXAvatar = (() => {
 				}
 
 				btrLocalStorage.setItem(cacheKey, fit.hash, { expires: Date.now() + 5 * 60e3 })
-				objCache[fit.hash] = fit.obj
+				objCache.set(fit.hash, fit.obj, fit.obj.length * 2)
 				objFile = fit.obj
 			}
 

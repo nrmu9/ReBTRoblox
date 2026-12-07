@@ -7,6 +7,7 @@ import { must } from "@/util"
 export interface CompositeSource {
 	toTexture(): THREE.Texture
 	onUpdate(fn: () => void): void
+	removeOnUpdate(fn: () => void): void
 	getImage(): CanvasImageSource
 }
 
@@ -22,14 +23,6 @@ type TexturedMaterial = THREE.Material & { map: THREE.Texture | null }
 export const RBXComposites = (() => {
 	const localAsset = (path: string) =>
 		must((RBXAvatar.LocalAssets as Readonly<Record<string, string | undefined>>)[path], path)
-
-	const applySourceToMaterial = (source: CompositeSource, material: TexturedMaterial) => {
-		material.map = source.toTexture()
-
-		source.onUpdate(() => {
-			material.map = source.toTexture()
-		})
-	}
 
 	const rendererSize = new THREE.Vector2()
 
@@ -67,6 +60,7 @@ export const RBXComposites = (() => {
 		declare width: number
 		declare height: number
 		declare needsUpdate: boolean
+		declare unlisten: (() => void)[]
 
 		constructor(width: number, height: number) {
 			this.canvas = document.createElement("canvas")
@@ -76,6 +70,7 @@ export const RBXComposites = (() => {
 
 			this.updateListeners = []
 			this.loaders = []
+			this.unlisten = []
 
 			this.width = width
 			this.height = height
@@ -84,6 +79,41 @@ export const RBXComposites = (() => {
 			this.canvas.height = this.height
 
 			this.requestUpdate()
+		}
+
+		listen(source: CompositeSource, fn: () => void) {
+			source.onUpdate(fn)
+			this.unlisten.push(() => source.removeOnUpdate(fn))
+		}
+
+		watch(source: CompositeSource) {
+			this.listen(source, () => this.requestUpdate())
+		}
+
+		applySource(source: CompositeSource, material: TexturedMaterial) {
+			material.map = source.toTexture()
+
+			this.listen(source, () => {
+				material.map?.dispose()
+				material.map = source.toTexture()
+			})
+		}
+
+		dispose() {
+			for (const unlisten of this.unlisten.splice(0)) {
+				unlisten()
+			}
+
+			this.scene.traverse((obj) => {
+				if (obj instanceof THREE.Mesh) {
+					obj.geometry.dispose()
+					const material = obj.material as TexturedMaterial
+					material.map?.dispose()
+					material.dispose()
+				}
+			})
+
+			this.updateListeners = []
 		}
 
 		beforeComposite() {}
@@ -162,13 +192,13 @@ export const RBXComposites = (() => {
 			tshirtmesh.renderOrder = 3
 			this.scene.add(tshirtmesh)
 
-			applySourceToMaterial(this.sources.pants, pantsmesh.material)
-			applySourceToMaterial(this.sources.shirt, shirtmesh.material)
-			applySourceToMaterial(this.sources.tshirt, tshirtmesh.material)
+			this.applySource(this.sources.pants, pantsmesh.material)
+			this.applySource(this.sources.shirt, shirtmesh.material)
+			this.applySource(this.sources.tshirt, tshirtmesh.material)
 
-			this.sources.pants.onUpdate(() => this.requestUpdate())
-			this.sources.shirt.onUpdate(() => this.requestUpdate())
-			this.sources.tshirt.onUpdate(() => this.requestUpdate())
+			this.watch(this.sources.pants)
+			this.watch(this.sources.shirt)
+			this.watch(this.sources.tshirt)
 
 			let meshUrl = localAsset("res/previewer/compositing/CompositShirtTemplate.mesh")
 			this.loaders.push(
@@ -238,12 +268,12 @@ export const RBXComposites = (() => {
 			shirtmesh.renderOrder = 2
 			this.scene.add(shirtmesh)
 
-			applySourceToMaterial(this.sources.pants, pantsmesh.material)
-			applySourceToMaterial(this.sources.shirt, shirtmesh.material)
+			this.applySource(this.sources.pants, pantsmesh.material)
+			this.applySource(this.sources.shirt, shirtmesh.material)
 
-			this.sources.pants.onUpdate(() => this.requestUpdate())
-			this.sources.shirt.onUpdate(() => this.requestUpdate())
-			this.sources.tshirt.onUpdate(() => this.requestUpdate())
+			this.watch(this.sources.pants)
+			this.watch(this.sources.shirt)
+			this.watch(this.sources.tshirt)
 
 			const meshUrl = localAsset("res/previewer/compositing/R15CompositTorsoBase.mesh")
 			this.loaders.push(
@@ -288,8 +318,8 @@ export const RBXComposites = (() => {
 			obj.frustumCulled = false
 			this.scene.add(obj)
 
-			applySourceToMaterial(source, obj.material)
-			source.onUpdate(() => this.requestUpdate())
+			this.applySource(source, obj.material)
+			this.watch(source)
 
 			this.loaders.push(
 				AssetCache.loadMesh(

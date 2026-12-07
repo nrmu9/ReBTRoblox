@@ -10,6 +10,7 @@ import {
 	parseDds,
 } from "@/engine/Dds"
 import { must } from "@/util"
+import { imageTexture } from "@/engine/imageTexture"
 
 // Fire, Sparkles and Smoke, the older effects, become emitters shaped like them.
 
@@ -219,9 +220,8 @@ const loadTexture = async (url: string): Promise<THREE.Texture | null> => {
 		return null
 	}
 
-	const texture = new THREE.Texture(img)
+	const texture = imageTexture(img)
 	texture.premultiplyAlpha = !clientDds || STRAIGHT_COPIES.has(path)
-	texture.needsUpdate = true
 	return texture
 }
 
