@@ -580,7 +580,7 @@ const exclusive = (run: () => Promise<void>) =>
 /** True if Roblox answered. */
 const askPresence = async (ids: number[]) => {
 	const found = await getPresences(ids)
-	recordPresences(found)
+	recordPresences(found, undefined, true)
 	return found.length > 0
 }
 

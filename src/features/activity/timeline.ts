@@ -22,6 +22,7 @@ import { on } from "@/dom/events"
 import { dateFormat, dateSince } from "@/util/date"
 import { req } from "@/dom/query"
 import { must } from "@/util"
+import { quietStretches, type QuietStretch } from "@/features/activity/quiet"
 
 /** Back to back sightings of a state joined into one, who played along moved to its start. */
 export const joinSightings = (segments: PresenceSegment[], together: Together) => {
@@ -303,6 +304,34 @@ ${range} · ${formatDuration(block.end - block.start)}`
 	return row
 }
 
+const spanLabel = (from: number, to: number) => {
+	const sameYear = new Date(from).getFullYear() === new Date(to).getFullYear()
+	const start = dateFormat(new Date(from), sameYear ? "MMM D" : "MMM D, YYYY")
+	const end = dateFormat(new Date(to), "MMM D, YYYY")
+	return startOfDay(from) === startOfDay(to) ? end : `${start} – ${end}`
+}
+
+const spellLength = (ms: number) =>
+	ms >= 2 * DAY ? `${Math.floor(ms / DAY)}d` : `${Math.round(ms / 3600e3)}h`
+
+const quietRow = ({ from, to, checks }: QuietStretch) => {
+	const span = spanLabel(from, to)
+	const seen = checks
+		? `${span} · offline at all ${checks.toLocaleString()} check${checks === 1 ? "" : "s"}`
+		: `${span} · offline whenever seen`
+
+	return html`<div class="btr-activity-day btr-activity-quiet">
+		<div
+			class="btr-activity-day-row"
+			title="${`${dateFormat(new Date(from), clockFormat())} – ${dateFormat(new Date(to), clockFormat())}. Roblox shows people who hide their status as offline too.`}"
+		>
+			<span class="btr-activity-day-label">Offline</span>
+			<span class="btr-activity-quiet-span">${seen}</span>
+			<span class="btr-activity-day-total">${spellLength(to - from)}</span>
+		</div>
+	</div>`
+}
+
 /** `intro` plays the opening animation, which live updates skip. */
 export const render = (
 	body: HTMLElement,
@@ -358,25 +387,32 @@ export const render = (
 		),
 	)
 
-	const days = [...blocksByDay(segments, online)].toSorted((a, b) => b[0] - a[0])
+	// Newest first, a long offline spell between the days around it.
+	const rows: Array<{ at: number; make: () => HTMLElement }> = [
+		...[...blocksByDay(segments, online)].map(([day, blocks]) => ({
+			at: day,
+			make: () => dayRow(segments, online, together, day, blocks, expanded),
+		})),
+		...quietStretches(segments).map((stretch) => ({ at: stretch.from, make: () => quietRow(stretch) })),
+	].toSorted((a, b) => b.at - a.at)
 	const limit = shownDays.get(body) ?? PAGE_DAYS
 
-	days.slice(0, limit).forEach(([day, blocks], index) => {
-		const row = dayRow(segments, online, together, day, blocks, expanded)
+	rows.slice(0, limit).forEach(({ make }, index) => {
+		const row = make()
 		row.style.setProperty("--btr-index", String(index))
 		timeline.append(row)
 	})
 
-	if (days.length > limit) {
+	if (rows.length > limit) {
 		timeline.append(
-			showMore(`Show earlier days (${days.length - limit} more)`, () => {
+			showMore(`Show earlier days (${rows.length - limit} more)`, () => {
 				shownDays.set(body, limit + PAGE_DAYS)
 				render(body, segments, online, together, expanded)
 			}),
 		)
 	}
 
-	if (!days.length) {
+	if (!rows.length) {
 		timeline.replaceChildren(html`<p class="btr-activity-empty">Not seen online yet.</p>`)
 	}
 

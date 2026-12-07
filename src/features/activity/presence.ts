@@ -26,6 +26,8 @@ export interface Observation {
 	gameId?: string
 	seen: number
 	start?: number
+	/** Asked for by the watcher, which keeps offline too, as some people never show online. */
+	checked?: boolean
 }
 
 // Unseen this long, a state may have ended and restarted; pages poll every quarter hour or so.
@@ -80,8 +82,8 @@ if (__BACKGROUND__) {
 			}
 
 			if (!last) {
-				// Offline says nothing about someone never seen online.
-				if (observation.type === 0) {
+				// Offline says nothing about someone never seen online, unless the watcher asked.
+				if (observation.type === 0 && !observation.checked) {
 					continue
 				}
 			} else if (
@@ -91,6 +93,10 @@ if (__BACKGROUND__) {
 					(liveSince !== null && liveSince <= last.to))
 			) {
 				last.to = Math.max(last.to, observation.seen)
+
+				if (observation.checked) {
+					last.checks = (last.checks ?? 0) + 1
+				}
 
 				// A live start can arrive after a poll already noticed the state.
 				if (observation.start && observation.start < last.from) {
@@ -116,6 +122,7 @@ if (__BACKGROUND__) {
 				...(observation.placeId ? { placeId: observation.placeId } : {}),
 				...(observation.subplaceId ? { subplaceId: observation.subplaceId } : {}),
 				...(observation.gameId ? { gameId: observation.gameId } : {}),
+				...(observation.checked ? { checks: 1 } : {}),
 			}
 
 			next.id = (await done(presence.add(next))) as number
@@ -250,7 +257,11 @@ if (__BACKGROUND__) {
 }
 
 /** `starts` holds the exact start times Roblox's realtime connection gives, by user id. */
-export const recordPresences = (presences: unknown[], starts?: Record<string, unknown>): void => {
+export const recordPresences = (
+	presences: unknown[],
+	starts?: Record<string, unknown>,
+	checked = false,
+): void => {
 	const seen = Date.now()
 	const observations: Observation[] = []
 
@@ -286,6 +297,7 @@ export const recordPresences = (presences: unknown[], starts?: Record<string, un
 			...(typeof start === "number" && start > 0 && start <= seen && seen - start < 24 * 60 * 60e3
 				? { start }
 				: {}),
+			...(checked ? { checked } : {}),
 		})
 	}
 

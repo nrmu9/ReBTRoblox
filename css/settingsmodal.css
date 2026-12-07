@@ -3394,3 +3394,20 @@ div.btr-setting-text {
 .btr-panel-you-people .btr-people-intro {
 	margin-top: 0;
 }
+
+/* A long spell seen only offline, between the days around it; nothing to open. */
+.btr-activity-quiet .btr-activity-day-row {
+	cursor: default;
+
+	&:hover {
+		background: none;
+	}
+}
+
+.btr-activity-quiet .btr-activity-day-label,
+.btr-activity-quiet-span {
+	overflow: hidden;
+	color: var(--btr-content-muted);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}

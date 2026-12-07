@@ -24,6 +24,8 @@ export interface PresenceRecord {
 	subplaceId?: number
 	/** The server, which is how playing together is found. */
 	gameId?: string
+	/** How many of the watcher's own checks saw it, for people whose status is only known from those. */
+	checks?: number
 }
 
 export interface AvatarItem {
