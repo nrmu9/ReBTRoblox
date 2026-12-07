@@ -13,7 +13,7 @@ export const stored: Record<string, unknown> = {
 			"create.enabled": { v: false },
 			"profile.instantJoin": { v: false },
 			"gamedetails.showServerRegion": { v: "ping" },
-			"general.theme": { v: "purple" },
+			"profile.friendSort": { v: "purple" },
 			"profile.watchedUsers": { v: "[1]" },
 			"gone.setting": { v: true },
 		},

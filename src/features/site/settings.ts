@@ -2,7 +2,6 @@ import { defineSettings, hidden, toggle } from "@/platform/settings/declare"
 
 /** Site-wide features: src/features/site, and the general ones of other areas. */
 export const siteSettings = defineSettings("general", {
-	theme: hidden({ default: "default", validValues: ["default", "simblk", "sky", "red"] }),
 	themeHotReload: hidden({ default: false }),
 
 	hideSponsored: toggle({

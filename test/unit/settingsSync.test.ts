@@ -82,11 +82,11 @@ test("settings in another format are never taken", () => {
 })
 
 test("the sync switch stays this device's own", () => {
-	const synced = { "general.theme": { v: "dark" }, "general.syncSettings": { v: false } }
+	const synced = { "general.hideSponsored": { v: true }, "general.syncSettings": { v: false } }
 
-	assert.deepEqual(mergeSynced(synced, undefined), { "general.theme": { v: "dark" } })
+	assert.deepEqual(mergeSynced(synced, undefined), { "general.hideSponsored": { v: true } })
 	assert.deepEqual(mergeSynced(synced, { "general.syncSettings": { v: true } }), {
-		"general.theme": { v: "dark" },
+		"general.hideSponsored": { v: true },
 		"general.syncSettings": { v: true },
 	})
 })

@@ -149,12 +149,6 @@ let manifestCSS: Set<string> | null = null
 export const updatePageCSS = () => {
 	const cssFiles = [...baseCSS(location.host), ...(currentPage?.css ?? [])]
 
-	const theme = SETTINGS.get("general.theme")
-
-	if (theme !== "default") {
-		cssFiles.push(...cssFiles.map((path) => `${theme}/${path}`))
-	}
-
 	const manifest = (manifestCSS ??= new Set(
 		__MANIFEST_CSS__
 			? [

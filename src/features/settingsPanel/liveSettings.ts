@@ -49,7 +49,6 @@ export const APPLIES_LIVE: ReadonlySet<string> = new Set<SettingPath>([
 /** Settings that running features read again on each change. */
 export const READ_LIVE: ReadonlySet<string> = new Set<SettingPath>([
 	"general.syncSettings",
-	"general.theme",
 	"general.robuxToUSDRate",
 	"general.robuxToCashCustom",
 	"general.hiddenThings",

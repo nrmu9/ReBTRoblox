@@ -139,8 +139,6 @@ SETTINGS.load(() => {
 			{ once: true },
 		)
 	}
-
-	SETTINGS.onChange("general.theme", () => updatePageCSS())
 })
 
 SHARED_DATA.init()

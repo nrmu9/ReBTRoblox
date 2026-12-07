@@ -5,7 +5,7 @@ import { SHARED_DATA } from "@/platform/sharedData"
 
 // Checked by tsc, which fails if an expected error goes away; the calls themselves never run.
 const typeChecks = () => {
-	const theme: "default" | "simblk" | "sky" | "red" = SETTINGS.get("general.theme")
+	const sort: "default" | "status" | "name" | "recent" = SETTINGS.get("profile.friendSort")
 	const on: boolean = SETTINGS.get("profile.instantJoin")
 	const text: string = SETTINGS.get("general.experiments")
 
@@ -46,7 +46,7 @@ const typeChecks = () => {
 	const loose: SettingValue = SETTINGS.getDynamic(dynamic)
 	SETTINGS.setDynamic(dynamic, JSON.parse("true") as unknown)
 
-	return [theme, on, text, wrong, loose]
+	return [sort, on, text, wrong, loose]
 }
 
 test("the settings types compile (checked by tsc)", () => {

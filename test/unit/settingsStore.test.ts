@@ -139,7 +139,7 @@ test("loading applies what an older build saved, without writing", async () => {
 	assert.equal(SETTINGS.get("profile.instantJoin"), false)
 	assert.equal(SETTINGS.getIsDefault("profile.instantJoin"), false)
 	assert.equal(SETTINGS.get("gamedetails.showServerRegion"), "ping")
-	assert.equal(SETTINGS.get("general.theme"), "default")
+	assert.equal(SETTINGS.get("profile.friendSort"), "default")
 
 	await wait(SAVE_WAIT_MS)
 	assert.equal(writes.length, 0)
