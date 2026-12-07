@@ -272,6 +272,8 @@ export const reactHook = {
 	hookedDispatchers: new WeakSet<object>(),
 	fibersHooked: false,
 	commitListeners: new Set<() => void>(),
+	sawTurbopack: false,
+	turbopackCallbacks: [] as (() => void)[],
 
 	/** The page's React, once it has loaded; throws before. */
 	get react(): ReactLike {
@@ -288,6 +290,15 @@ export const reactHook = {
 			fn(this.React)
 		} else {
 			this.readyCallbacks.push(fn)
+		}
+	},
+
+	/** Runs fn once Turbopack, Next.js's module loader, has loaded, before any module runs. */
+	whenTurbopack(fn: () => void) {
+		if (this.sawTurbopack) {
+			fn()
+		} else {
+			this.turbopackCallbacks.push(fn)
 		}
 	},
 
@@ -1345,6 +1356,15 @@ export const reactHook = {
 
 			wrapped.add(target)
 			reportIfMissing()
+			this.sawTurbopack = true
+
+			for (const fn of this.turbopackCallbacks.splice(0)) {
+				try {
+					fn()
+				} catch (ex) {
+					console.error(ex)
+				}
+			}
 
 			if (Array.isArray(value)) {
 				value.forEach(wrapChunk)

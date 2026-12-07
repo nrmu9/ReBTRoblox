@@ -11,6 +11,7 @@ export const AnimationPreviewAssetTypeIds = [24, 48, 49, 50, 51, 52, 53, 54, 55,
 export const AccessoryAssetTypeIds = [
 	8, 41, 42, 43, 44, 45, 46, 47, 57, 58, 64, 65, 66, 67, 68, 69, 70, 71, 72, 76, 77,
 ]
+export const LayeredClothingAssetTypeIds = [64, 65, 66, 67, 68, 69, 70, 71, 72]
 
 export function getAssetFileType(assetTypeId: number, input: ArrayBuffer | Uint8Array) {
 	const buffer = input instanceof ArrayBuffer ? new Uint8Array(input) : input

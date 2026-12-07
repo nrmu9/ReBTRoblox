@@ -5,6 +5,7 @@ import { contentScript } from "@/pageWorld/messaging"
 import { reactHook } from "@/pageWorld/react"
 import { fields, isElement, type PageFn } from "@/pageWorld/types"
 import type { Meta, Worn } from "@/features/avatar/adjustAccessories"
+import { AccessoryAssetTypeIds, LayeredClothingAssetTypeIds } from "@/engine/assetTypes"
 
 /** An asset as the avatar editor keeps it, unchecked. */
 interface EditorAsset {
@@ -27,6 +28,20 @@ type Callback = () => unknown
 
 const hasType = (list: readonly number[], assetTypeId: unknown) =>
 	typeof assetTypeId === "number" && list.includes(assetTypeId)
+
+const AVATAR_EDITOR = /^\/(?:[a-z]{2}(?:-[a-z]{2})?\/)?my\/avatar(?:\/|$)/i
+
+// Item pages try outfits on through the same rules module.
+const TRY_ON_PAGES = /^\/(?:[a-z]{2}(?:-[a-z]{2})?\/)?(?:my\/avatar|catalog|bundles)(?:\/|$)/i
+
+/** Calls install now on pages that match, or when Turbopack loads, as Next.js pages can open them without a load. */
+const onPagesLike = (path: RegExp, install: () => void) => {
+	if (path.test(location.pathname)) {
+		install()
+	} else {
+		reactHook.whenTurbopack(install)
+	}
+}
 
 export const avatarFunctions = {
 	avatar: () => {
@@ -110,29 +125,31 @@ export const avatarFunctions = {
 				}))
 
 		// Not a second trap on window.React: that broke Remove Accessory Limits (issue 8).
-		reactHook.whenReady((React) => {
-			hijackFunction(React, "useContext", (target, thisArg, args) => {
-				const value = target.apply(thisArg, args)
-				const context = fields(value)
+		onPagesLike(AVATAR_EDITOR, () =>
+			reactHook.whenReady((React) => {
+				hijackFunction(React, "useContext", (target, thisArg, args) => {
+					const value = target.apply(thisArg, args)
+					const context = fields(value)
 
-				if (context) {
-					if (typeof context["setWearingAssets"] === "function") {
-						actions = context as unknown as WearingActions
-					} else if (Array.isArray(context["currentlyWornAssetsList"])) {
-						worn = context as unknown as WornContext
+					if (context) {
+						if (typeof context["setWearingAssets"] === "function") {
+							actions = context as unknown as WearingActions
+						} else if (Array.isArray(context["currentlyWornAssetsList"])) {
+							worn = context as unknown as WornContext
 
-						// Never during render: tell the panel once the list settles.
-						if (worn.currentlyWornAssetsList !== lastList) {
-							lastList = worn.currentlyWornAssetsList
-							clearTimeout(pending)
-							pending = setTimeout(() => contentScript.send("adjustWorn", adjustable()), 50)
+							// Never during render: tell the panel once the list settles.
+							if (worn.currentlyWornAssetsList !== lastList) {
+								lastList = worn.currentlyWornAssetsList
+								clearTimeout(pending)
+								pending = setTimeout(() => contentScript.send("adjustWorn", adjustable()), 50)
+							}
 						}
 					}
-				}
 
-				return value
-			})
-		})
+					return value
+				})
+			}),
+		)
 
 		reactHook.hijackConstructor<{ forceRefreshThumbnail: Callback }>(
 			(props) => !refreshThumbnail && "forceRefreshThumbnail" in props,
@@ -185,8 +202,8 @@ export const avatarFunctions = {
 		})
 	},
 	removeAccessoryLimits: () => {
-		const accessoryAssetTypeIds = [8, 41, 42, 43, 44, 45, 46, 47, 57, 58]
-		const layeredAssetTypeIds = [64, 65, 66, 67, 68, 69, 70, 71, 72]
+		const layeredAssetTypeIds = LayeredClothingAssetTypeIds
+		const accessoryAssetTypeIds = AccessoryAssetTypeIds.filter((id) => !layeredAssetTypeIds.includes(id))
 
 		// The avatar bundle has its own rules module copy; other pages still use the global one.
 		const LIMIT_KEY = "getAdvancedAccessoryLimit"
@@ -296,72 +313,80 @@ export const avatarFunctions = {
 			return (assetTypeId: unknown) => (isBypassed(assetTypeId) ? undefined : lookup(assetTypeId))
 		}
 
-		hijackFunction(Object, "defineProperty", (target, thisArg, args) => {
-			const key = args[1]
-			const descriptor = args[2] as PropertyDescriptor | undefined
+		onPagesLike(TRY_ON_PAGES, () =>
+			hijackFunction(Object, "defineProperty", (target, thisArg, args) => {
+				const key = args[1]
+				const descriptor = args[2] as PropertyDescriptor | undefined
 
-			const isRulesKey = key === LIMIT_KEY || key === LAYERED_KEY || key === TYPE_KEY || key === ADD_KEY
+				const isRulesKey =
+					key === LIMIT_KEY || key === LAYERED_KEY || key === TYPE_KEY || key === ADD_KEY
 
-			// Turbopack (Next.js site) defines exports as values; the old webpack build uses getters.
-			const isValue =
-				isRulesKey &&
-				!!descriptor &&
-				"value" in descriptor &&
-				(key === LAYERED_KEY
-					? typeof descriptor.value === "number"
-					: typeof descriptor.value === "function")
+				// Turbopack (Next.js site) defines exports as values; the old webpack build uses getters.
+				const isValue =
+					isRulesKey &&
+					!!descriptor &&
+					"value" in descriptor &&
+					(key === LAYERED_KEY
+						? typeof descriptor.value === "number"
+						: typeof descriptor.value === "function")
 
-			const getter = descriptor?.get
+				const getter = descriptor?.get
 
-			if (isRulesKey && descriptor && (typeof getter === "function" || isValue)) {
-				const readOriginal = isValue ? () => descriptor.value as unknown : (getter as () => unknown)
-				let replacement: unknown
-				let resolved = false
+				if (isRulesKey && descriptor && (typeof getter === "function" || isValue)) {
+					const readOriginal = isValue
+						? () => descriptor.value as unknown
+						: (getter as () => unknown)
+					let replacement: unknown
+					let resolved = false
 
-				const read = function (this: unknown) {
-					if (!resolved) {
-						resolved = true
-						replacement = replaceValue(key, readOriginal.call(this))
+					const read = function (this: unknown) {
+						if (!resolved) {
+							resolved = true
+							replacement = replaceValue(key, readOriginal.call(this))
+						}
+
+						return replacement
 					}
 
-					return replacement
-				}
+					if (!isValue) {
+						args[2] = { ...descriptor, get: read }
+					} else if (key !== LAYERED_KEY) {
+						// Kept a value, as the module seals the namespace right after.
+						args[2] = { ...descriptor, value: read() }
+					} else {
+						// A getter so it reads settings after init, not at document_start.
+						const { enumerable, configurable } = descriptor
+						args[2] = { enumerable, configurable, get: read }
+					}
 
-				if (!isValue) {
-					args[2] = { ...descriptor, get: read }
-				} else if (key !== LAYERED_KEY) {
-					// Kept a value, as the module seals the namespace right after.
-					args[2] = { ...descriptor, value: read() }
-				} else {
-					// A getter so it reads settings after init, not at document_start.
-					const { enumerable, configurable } = descriptor
-					args[2] = { enumerable, configurable, get: read }
-				}
+					const result = target.apply(thisArg, args)
 
-				const result = target.apply(thisArg, args)
+					if (key === TYPE_KEY) {
+						// addAssetToAvatar skips this namespace but shares its entries; deferred until bound.
+						const namespace = args[0] as Record<string, unknown>
 
-				if (key === TYPE_KEY) {
-					// addAssetToAvatar skips this namespace but shares its entries; deferred until bound.
-					const namespace = args[0] as Record<string, unknown>
+						setTimeout(() => {
+							try {
+								const getAssetType = namespace[TYPE_KEY] as (assetTypeId: number) => unknown
 
-					setTimeout(() => {
-						try {
-							const getAssetType = namespace[TYPE_KEY] as (assetTypeId: number) => unknown
-
-							for (const assetTypeId of [...accessoryAssetTypeIds, ...layeredAssetTypeIds]) {
-								getAssetType(assetTypeId)
+								for (const assetTypeId of [
+									...accessoryAssetTypeIds,
+									...layeredAssetTypeIds,
+								]) {
+									getAssetType(assetTypeId)
+								}
+							} catch (ex) {
+								console.error(ex)
 							}
-						} catch (ex) {
-							console.error(ex)
-						}
-					}, 0)
+						}, 0)
+					}
+
+					return result
 				}
 
-				return result
-			}
-
-			return target.apply(thisArg, args)
-		})
+				return target.apply(thisArg, args)
+			}),
+		)
 
 		onSet<object>(window, "Roblox", (Roblox) => {
 			onSet<object>(Roblox, "AvatarAccoutrementService", (AvatarAccoutrementService) => {
