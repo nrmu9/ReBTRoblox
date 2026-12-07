@@ -1126,48 +1126,6 @@ const RBXXmlParser = {
 	},
 
 	unescapeXml(value: string) {
-		if (value.startsWith("<![CDATA[")) {
-			// https://github.com/niklasvh/base64-arraybuffer/blob/master/src/index.ts
-
-			const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
-			const lookup = new Uint8Array(256)
-
-			for (let i = 0; i < chars.length; i++) {
-				lookup[chars.charCodeAt(i)] = i
-			}
-
-			const decodeBase64 = (base64: string, startIndex: number, endIndex: number) => {
-				let bufferLength = base64.length * 0.75
-				let len = endIndex - startIndex
-				let i = startIndex
-				let p = 0
-
-				if (base64[base64.length - 1] === "=") {
-					bufferLength--
-					if (base64[base64.length - 2] === "=") {
-						bufferLength--
-					}
-				}
-
-				const bytes = new Uint8Array(bufferLength)
-
-				for (; i < len; i += 4) {
-					const encoded1 = lookup[base64.charCodeAt(i)] ?? 0
-					const encoded2 = lookup[base64.charCodeAt(i + 1)] ?? 0
-					const encoded3 = lookup[base64.charCodeAt(i + 2)] ?? 0
-					const encoded4 = lookup[base64.charCodeAt(i + 3)] ?? 0
-
-					bytes[p++] = (encoded1 << 2) | (encoded2 >> 4)
-					bytes[p++] = ((encoded2 & 15) << 4) | (encoded3 >> 2)
-					bytes[p++] = ((encoded3 & 3) << 6) | (encoded4 & 63)
-				}
-
-				return bytes
-			}
-
-			return bufferToString(decodeBase64(value, 9, -3))
-		}
-
 		return value
 			.replace(
 				/(?<!&)((?:&{2})*)&#(\d{1,4}|x[0-9a-fA-F]{1,4});/g,
@@ -1248,12 +1206,13 @@ const RBXXmlParser = {
 		if (referent) {
 			parser.refs[referent] = inst
 
-			for (const wait of parser.refWait) {
-				if (wait.ref === referent) {
-					parser.refWait.splice(parser.refWait.indexOf(wait), 1)
-					wait.inst.setProperty(wait.name, inst, "Instance")
+			parser.refWait = parser.refWait.filter((wait) => {
+				if (wait.ref !== referent) {
+					return true
 				}
-			}
+				wait.inst.setProperty(wait.name, inst, "Instance")
+				return false
+			})
 		}
 
 		for (const childNode of node.children) {
