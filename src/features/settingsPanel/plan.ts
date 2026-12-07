@@ -1,5 +1,6 @@
-import type { ChoiceRow, SettingRow, ToggleRow } from "@/platform/settings/declare"
-import { DEFAULT_SETTINGS, getSettingDef, SETTING_PATHS } from "@/features/settings"
+import type { ChoiceRow, ChoiceText, SettingRow, ToggleRow, ToggleText } from "@/platform/settings/text"
+import { getSettingDef, SETTING_PATHS } from "@/features/settings"
+import { SETTINGS_TEXT } from "@/features/settingsText"
 import type { SettingPath } from "@/platform/settings/types"
 import { CUSTOM_ROWS, type CustomRowId } from "@/features/settingsPanel/customRows"
 import { PANEL_PAGES, type RowPlacement, type SettingsPageName } from "@/features/settingsPanel/layout"
@@ -50,19 +51,25 @@ const resolveRequires = (path: SettingPath, row: SettingRow): Requires | null =>
 	return getSettingDef(target) ? { path: target as SettingPath, inverted: requires.startsWith("!") } : null
 }
 
-const declaredRows = () => {
-	const rows: { path: SettingPath; row: SettingRow }[] = []
+/** A choice takes its values and their order from the setting, and their labels from the text. */
+const rowOf = (path: string, text: ToggleText | ChoiceText): SettingRow => {
+	const values = getSettingDef(path)?.validValues
 
-	for (const [group, defs] of Object.entries(DEFAULT_SETTINGS)) {
-		for (const [name, def] of Object.entries(defs)) {
-			if ("row" in def && def.row) {
-				rows.push({ path: `${group}.${name}` as SettingPath, row: def.row })
-			}
-		}
+	if (!values) {
+		return { kind: "toggle", ...text }
 	}
 
-	return rows
+	const { options, ...rest } = text as ChoiceText
+	return { kind: "choice", ...rest, options: values.map((value) => [value, options[value] ?? value]) }
 }
+
+const declaredRows = () =>
+	SETTINGS_TEXT.flatMap(({ group, rows }) =>
+		Object.entries(rows).map(([name, text]) => {
+			const path = `${group}.${name}`
+			return { path: path as SettingPath, row: rowOf(path, text) }
+		}),
+	)
 
 const sectionOf = (panel: RowPlacement) => panel.section ?? Object.keys(PANEL_PAGES[panel.page].sections)[0]
 

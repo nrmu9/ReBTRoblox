@@ -1,66 +1,58 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import { assembleSchema, choice, defineSettings, hidden, setting, toggle } from "@/platform/settings/declare"
+import { defineSettingsText } from "@/platform/settings/text"
 import { getSettingDef, SETTING_PATHS } from "@/features/settings"
+import { SETTINGS_TEXT } from "@/features/settingsText"
 import { CUSTOM_ROWS } from "@/features/settingsPanel/customRows"
 import { planPanel, shownSettings, unlistedSettings, type PanelEntry } from "@/features/settingsPanel/plan"
 
 // Checked by tsc, which fails if an expected error goes away; the calls themselves never run.
 const typeChecks = () => {
-	const ok = defineSettings("general", {
-		a: toggle({ default: true, label: "A", panel: { page: "general", order: 1 } }),
-		b: toggle({
-			default: true,
-			label: "B",
-			requires: "!general.a",
-			panel: { page: "general", order: 2 },
-		}),
+	const decl = defineSettings("general", {
+		a: toggle(true),
+		b: choice(["x", "y"], "x"),
+		c: hidden({ default: "" }),
 	})
-	assembleSchema(ok)
+	assembleSchema(decl)
 
-	assembleSchema(
-		// @ts-expect-error requires names a setting that is not declared
-		defineSettings("general", {
-			x: toggle({
-				default: true,
-				label: "X",
-				requires: "general.nope",
-				panel: { page: "general", order: 1 },
-			}),
-		}),
-	)
+	const a = { label: "A", panel: { page: "general", order: 1 } } as const
+	const b = { label: "B", options: { x: "X", y: "Y" }, panel: { page: "general", order: 2 } } as const
 
-	assembleSchema(
-		// @ts-expect-error mode names a setting that is not declared
-		defineSettings("general", {
-			x: toggle({
-				default: true,
-				label: "X",
-				mode: "general.nope",
-				panel: { page: "general", order: 1 },
-			}),
-		}),
-	)
+	defineSettingsText(decl, {
+		a: { ...a, requires: "!general.hideChat", mode: "itemdetails.itemPreviewerMode" },
+		b,
+	})
+
+	// @ts-expect-error b has a row but no text
+	defineSettingsText(decl, { a })
+
+	// @ts-expect-error c has no row, so it has no text
+	defineSettingsText(decl, { a, b, c: a })
+
+	// @ts-expect-error requires names a setting that is not declared
+	defineSettingsText(decl, { a: { ...a, requires: "general.nope" }, b })
+
+	// @ts-expect-error mode names a setting that is not declared
+	defineSettingsText(decl, { a: { ...a, mode: "general.nope" }, b })
 
 	// @ts-expect-error requires must be a path, "!" and a path, or "none"
-	toggle({ default: true, label: "X", requires: "true", panel: { page: "general", order: 1 } })
+	defineSettingsText(decl, { a: { ...a, requires: "true" }, b })
 
-	choice({
-		// @ts-expect-error the default is not one of the options
-		default: "c",
-		options: [
-			["a", "A"],
-			["b", "B"],
-		],
-		label: "C",
-		panel: { page: "general", order: 1 },
-	})
+	// @ts-expect-error y has no label
+	defineSettingsText(decl, { a, b: { ...b, options: { x: "X" } } })
+
+	// @ts-expect-error z is not one of b's values
+	defineSettingsText(decl, { a, b: { ...b, options: { x: "X", y: "Y", z: "Z" } } })
 
 	// @ts-expect-error chat is a section of the General page, not the Profile page
-	toggle({ default: true, label: "X", panel: { page: "profile", section: "chat", order: 1 } })
+	defineSettingsText(decl, { a: { ...a, panel: { page: "profile", section: "chat", order: 1 } }, b })
 
 	// @ts-expect-error not a settings page
-	toggle({ default: true, label: "X", panel: { page: "settings", order: 1 } })
+	defineSettingsText(decl, { a: { ...a, panel: { page: "settings", order: 1 } }, b })
+
+	// @ts-expect-error the default is not one of the values
+	choice(["a", "b"], "c")
 
 	// @ts-expect-error not a group
 	defineSettings("generl", {})
@@ -72,7 +64,7 @@ const typeChecks = () => {
 	hidden({ default: "x", validValues: ["a", "b"] })
 
 	// @ts-expect-error a toggle's default is a boolean
-	toggle({ default: "yes", label: "X", panel: { page: "general", order: 1 } })
+	toggle("yes")
 }
 
 test("declaration types compile (checked by tsc)", () => {
@@ -82,6 +74,27 @@ test("declaration types compile (checked by tsc)", () => {
 test("assembling refuses a setting declared twice", () => {
 	const one = defineSettings("general", { a: setting({ default: true }) })
 	assert.throws(() => assembleSchema(one, one))
+})
+
+test("each row's text is listed once and names a setting of its kind", () => {
+	const seen = new Set<string>()
+	const wrong: string[] = []
+
+	for (const { group, rows } of SETTINGS_TEXT) {
+		for (const [name, text] of Object.entries(rows)) {
+			const path = `${group}.${name}`
+			const def = getSettingDef(path)
+			const isChoice = "options" in text
+
+			if (seen.has(path) || !def || (isChoice ? !def.validValues : typeof def.value !== "boolean")) {
+				wrong.push(path)
+			}
+
+			seen.add(path)
+		}
+	}
+
+	assert.deepEqual(wrong, [])
 })
 
 const plan = planPanel()

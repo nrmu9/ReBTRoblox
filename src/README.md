@@ -22,9 +22,10 @@ Everything is imported as `@/<folder>/...`.
   `AssetCache`, `Constants`, loaded on demand through `loadFeature`.
 - `pageWorld/`: code that runs in the page's own world, built into `inject.js`: React and Angular
   hooks, and each area's function table, merged in `functions.ts`.
-- `features/`: every feature, one folder per area, each with its `settings.ts`. `index.ts` lists the
-  site-wide features, `pageGroups.ts` and `pages/` each page's, and `settings.ts` every area's
-  settings.
+- `features/`: every feature, one folder per area, each with its `settings.ts` (defaults) and
+  `settingsText.ts` (what the settings panel shows). `index.ts` lists the site-wide features,
+  `pageGroups.ts` and `pages/` each page's, `settings.ts` every area's settings and
+  `settingsText.ts` their panel text, which only the panel loads.
 - `util/`: small helpers: dates, `clock`, `delay`, `deferred`, and `index.ts` (formatting, hashing).
 - `dev/`: dev builds only: the bridge, startup marks (`perf`) and lookup counters (`health`).
 
