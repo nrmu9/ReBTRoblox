@@ -25,6 +25,8 @@ import { profilePinFriendFeature } from "@/features/profile/pinnedFriends"
 import { playedTogetherFeature } from "@/features/profile/playedTogether"
 import { profileFactsFeature } from "@/features/profile/profileFacts"
 import { profileNotesFeature } from "@/features/profile/profileNotes"
+import { friendCardLabelsFeature, profileLabelsFeature } from "@/features/profile/friendLabels"
+import { labelFilterFeature, sortFriendsFeature } from "@/features/profile/friendsView"
 import { wearingGroupsFeature } from "@/features/profile/wearingGroups"
 import { usernameTitleFeature } from "@/features/profile/usernameTitle"
 import { quickRemoveFriendsFeature } from "@/features/social/quickRemove"
@@ -41,6 +43,7 @@ export const profile = [
 	profileFactsFeature,
 	profilePinFriendFeature,
 	profileNotesFeature,
+	profileLabelsFeature,
 	wearingGroupsFeature,
 	avatarDownloadFeature,
 	outfitsViewerFeature,
@@ -67,6 +70,9 @@ export const friends = [
 	friendRequestFiltersFeature,
 	friendCardSubplacesFeature,
 	bulkUnfriendFeature,
+	sortFriendsFeature,
+	labelFilterFeature,
+	friendCardLabelsFeature,
 ] as const satisfies readonly Feature<string, "friends">[]
 
 export const bannedprofile = [bannedProfileFeature] as const satisfies readonly Feature<

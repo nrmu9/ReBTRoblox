@@ -3,6 +3,7 @@ import { backupCard, resetAllCard } from "@/features/settingsPanel/backup"
 import type { CustomRowId } from "@/features/settingsPanel/customRows"
 import { errorLogCard } from "@/features/settingsPanel/errors"
 import { experimentRows } from "@/features/settingsPanel/experiments"
+import { friendLabelsRows } from "@/features/settingsPanel/friendLabels"
 import { homeRowsRow, homeSectionsRow } from "@/features/settingsPanel/homeRows"
 import { navigationEditorRows } from "@/features/settingsPanel/navigation"
 import { robuxToCashRow } from "@/features/settingsPanel/robuxToCash"
@@ -17,6 +18,7 @@ export const CUSTOM_RENDERERS = {
 	navEditor: navigationEditorRows,
 	homeSections: homeSectionsRow,
 	homeRows: homeRowsRow,
+	friendLabels: friendLabelsRows,
 	...activityRows,
 	errorLog: errorLogCard,
 	unlisted: unlistedCard,

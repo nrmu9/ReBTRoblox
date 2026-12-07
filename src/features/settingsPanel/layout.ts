@@ -15,7 +15,7 @@ export const PANEL_PAGES = {
 	},
 	navigation: { label: "Navigation", icon: "three-bars-horizontal", sections: { main: null } },
 	home: { label: "Home", icon: "house", sections: { main: null, sections: "Sections", rows: "Rows" } },
-	profile: { label: "Profile", icon: "person", sections: { main: null } },
+	profile: { label: "Profile", icon: "person", sections: { main: null, labels: "Friend Labels" } },
 	activity: {
 		label: "Activity",
 		icon: "clock",

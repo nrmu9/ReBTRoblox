@@ -32,6 +32,8 @@ export interface Observation {
 
 // Unseen this long, a state may have ended and restarted; pages poll every quarter hour or so.
 const GAP = 30 * 60e3
+/** Roblox caps friends at 1,000; anyone asking for more gets the first ones. */
+const MAX_LAST_ONLINE = 2000
 
 /** Since when the live connection has missed nothing, or null while it is down. */
 let liveSince: number | null = null
@@ -184,6 +186,46 @@ if (__BACKGROUND__) {
 		respond(records.map(({ id: _id, userId: _userId, ...segment }) => segment))
 	})
 
+	// Walks back from the newest record, as lastSeenAt does over the whole history.
+	const lastOnline = (index: IDBIndex, userId: number) =>
+		new Promise<number | null>((resolve, reject) => {
+			let later: PresenceRecord | undefined
+			const request = index.openCursor(userRange(userId), "prev")
+
+			request.onerror = () => reject(request.error)
+			request.onsuccess = () => {
+				const cursor = request.result
+				const record = cursor?.value as PresenceRecord | undefined
+
+				if (!cursor || !record) {
+					resolve(null)
+				} else if (record.type > 0) {
+					resolve(later?.exact ? later.from : record.to)
+				} else {
+					later = record
+					cursor.continue()
+				}
+			}
+		})
+
+	contentScript.listen("getLastOnline", async (userIds, respond) => {
+		const ids = Array.isArray(userIds) ? userIds.filter(isId).slice(0, MAX_LAST_ONLINE) : []
+		const db = await openDb()
+		const index = db.transaction("presence").objectStore("presence").index("user")
+		const times = await Promise.all(ids.map((userId) => lastOnline(index, userId)))
+		const found: Record<number, number> = {}
+
+		ids.forEach((userId, i) => {
+			const time = times[i]
+
+			if (time) {
+				found[userId] = time
+			}
+		})
+
+		respond(found)
+	})
+
 	// The next record's start if seen live, now if still live, otherwise when last seen.
 	const endGiven = (record: PresenceRecord, next: PresenceRecord | undefined) => {
 		if (next) {
@@ -314,6 +356,12 @@ export type PlayedTogether = Record<number, Array<{ userId: number; from: number
 /** Who shared a server with the user, by the start of each of their sessions. */
 export const getPlayedTogether = async (userId: number): Promise<PlayedTogether> =>
 	(await backgroundScript.ask("getPlayedTogether", userId)) ?? {}
+
+/** When each was last seen online on this device, for those ever seen. */
+export const getLastOnline = async (userIds: readonly number[]): Promise<Map<number, number>> => {
+	const found = (await backgroundScript.ask("getLastOnline", [...userIds])) ?? {}
+	return new Map(Object.entries(found).map(([userId, at]) => [Number(userId), at]))
+}
 
 export const onActivityChange = (userIds: number[], callback: () => void): (() => void) => {
 	return storage.onChanged("activityChanged", (changes) => {

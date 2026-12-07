@@ -16,6 +16,7 @@ import { serversFunctions } from "@/pageWorld/servers"
 import { bookmarksFunctions } from "@/pageWorld/bookmarks"
 import { quickPlayFunctions } from "@/pageWorld/quickPlay"
 import { pinnedFriendsFunctions } from "@/pageWorld/pinnedFriends"
+import { friendsOrderFunctions } from "@/pageWorld/friendsOrder"
 import { privateServerCreatedFunctions } from "@/pageWorld/privateServerCreated"
 import { avatarSearchFunctions } from "@/pageWorld/avatarSearch"
 import { thumbnailsFunctions } from "@/pageWorld/thumbnails"
@@ -39,6 +40,7 @@ export const injectedFunctions = {
 	...bookmarksFunctions,
 	...quickPlayFunctions,
 	...pinnedFriendsFunctions,
+	...friendsOrderFunctions,
 	...privateServerCreatedFunctions,
 	...avatarSearchFunctions,
 	...thumbnailsFunctions,

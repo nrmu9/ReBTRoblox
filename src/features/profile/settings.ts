@@ -132,6 +132,23 @@ export const profileSettings = defineSettings("profile", {
 	}),
 	// JSON list of the friends pinned first, in the order they were pinned
 	pinnedFriendIds: hidden({ default: "", private: true }),
+	friendLabels: toggle({
+		default: true,
+		label: "Friend Labels",
+		desc: "Lets you make labels like Family or School and give them to people from the ... menu on their profile or the tag on their card. They show on profiles and friend cards, and you can filter your friends list by them",
+		requires: "none",
+		panel: { page: "profile", order: 172 },
+	}),
+	// JSON of the labels and who has them (src/features/profile/labelBook.ts)
+	friendLabelData: hidden({ default: "", private: true }),
+	sortFriends: toggle({
+		default: true,
+		label: "Sort Friends",
+		desc: "Lets you sort a friends list by who's online, by name or by who was on most recently. Pinned friends stay first",
+		requires: "none",
+		panel: { page: "profile", order: 176 },
+	}),
+	friendSort: hidden({ default: "default", validValues: ["default", "status", "name", "recent"] }),
 	profileNotes: toggle({
 		default: true,
 		label: "Private Notes",

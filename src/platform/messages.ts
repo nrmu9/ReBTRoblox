@@ -102,6 +102,8 @@ export interface BackgroundMessages {
 	recordPresences: { data: Observation[]; answer: Nothing }
 	getPresenceHistory: { data: number; answer: PresenceSegment[] }
 	getPlayedTogether: { data: number; answer: PlayedTogether }
+	/** When each was last seen online, by user id, for those ever seen. */
+	getLastOnline: { data: number[]; answer: Record<number, number> }
 
 	/** These answer null when the database fails. */
 	activityUsage: { data: Nothing; answer: ActivityUsage | null }

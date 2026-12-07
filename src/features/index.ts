@@ -14,6 +14,7 @@ import { createNavigationFeature, navigationFeature } from "@/features/navigatio
 import { privacyTogglesFeature } from "@/features/privacy/toggles"
 import { privateGameRedirectFeature } from "@/features/privateGames/detect"
 import { pinnedFriendsListsFeature } from "@/features/profile/pinnedFriends"
+import { friendTileLabelsFeature } from "@/features/profile/labelTiles"
 import { quickPlayFeature } from "@/features/quickPlay/tiles"
 import { richLinksFeature } from "@/features/site/richLinks"
 import { missingPicturesFeature } from "@/features/site/missingPictures"
@@ -77,6 +78,7 @@ export const SITE_FEATURES = [
 	robloxExperimentsFeature,
 	quickPlayFeature,
 	pinnedFriendsListsFeature,
+	friendTileLabelsFeature,
 	cacheRobuxAmountFeature,
 	higherRobuxPrecisionFeature,
 	richLinksFeature,

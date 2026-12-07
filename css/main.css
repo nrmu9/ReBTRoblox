@@ -2397,6 +2397,325 @@ a:hover .btr-qp,
 	right: 44px;
 }
 
+/* Friend labels: Roblox's extended palette, a light tint with dark text, or the other way round in dark. */
+
+.btr-label-gray {
+	--btr-label-bg: var(--color-extended-gray-300, #e6e7ea);
+	--btr-label-fg: var(--color-extended-gray-800, #353741);
+	--btr-label-dot: var(--color-extended-gray-600, #6a6f81);
+}
+
+.btr-label-red {
+	--btr-label-bg: var(--color-extended-red-200, #ffdfde);
+	--btr-label-fg: var(--color-extended-red-1100, #830f07);
+	--btr-label-dot: var(--color-extended-red-700, #e75750);
+}
+
+.btr-label-orange {
+	--btr-label-bg: var(--color-extended-orange-200, #fcdec7);
+	--btr-label-fg: var(--color-extended-orange-1100, #732800);
+	--btr-label-dot: var(--color-extended-orange-600, #f57630);
+}
+
+.btr-label-yellow {
+	--btr-label-bg: var(--color-extended-yellow-200, #fae4aa);
+	--btr-label-fg: var(--color-extended-yellow-1100, #533d02);
+	--btr-label-dot: var(--color-extended-yellow-500, #dba61f);
+}
+
+.btr-label-green {
+	--btr-label-bg: var(--color-extended-green-100, #d0fbe3);
+	--btr-label-fg: var(--color-extended-green-1100, #004a29);
+	--btr-label-dot: var(--color-extended-green-600, #1db16a);
+}
+
+.btr-label-teal {
+	--btr-label-bg: var(--color-extended-turquoise-100, #c8f6ff);
+	--btr-label-fg: var(--color-extended-turquoise-1100, #044754);
+	--btr-label-dot: var(--color-extended-turquoise-600, #16a9c7);
+}
+
+.btr-label-blue {
+	--btr-label-bg: var(--color-extended-blue-200, #cdf);
+	--btr-label-fg: var(--color-extended-blue-1100, #0027b8);
+	--btr-label-dot: var(--color-extended-blue-700, #335fff);
+}
+
+.btr-label-purple {
+	--btr-label-bg: var(--color-extended-purple-200, #e9defb);
+	--btr-label-fg: var(--color-extended-purple-1100, #5614a5);
+	--btr-label-dot: var(--color-extended-purple-800, #9348f0);
+}
+
+.btr-label-pink {
+	--btr-label-bg: var(--color-extended-pink-200, #fedcec);
+	--btr-label-fg: var(--color-extended-pink-1100, #630335);
+	--btr-label-dot: var(--color-extended-pink-700, #e74e90);
+}
+
+:is(.dark-theme, .btr-dark-theme) {
+	.btr-label-gray {
+		--btr-label-bg: var(--color-extended-gray-800, #353741);
+		--btr-label-fg: var(--color-extended-gray-300, #e6e7ea);
+		--btr-label-dot: var(--color-extended-gray-500, #bcbec8);
+	}
+
+	.btr-label-red {
+		--btr-label-bg: var(--color-extended-red-1200, #640c05);
+		--btr-label-fg: var(--color-extended-red-300, #f7cdcb);
+		--btr-label-dot: var(--color-extended-red-600, #eb7973);
+	}
+
+	.btr-label-orange {
+		--btr-label-bg: var(--color-extended-orange-1200, #571e00);
+		--btr-label-fg: var(--color-extended-orange-300, #fbceae);
+		--btr-label-dot: var(--color-extended-orange-500, #fa945a);
+	}
+
+	.btr-label-yellow {
+		--btr-label-bg: var(--color-extended-yellow-1200, #3f2d01);
+		--btr-label-fg: var(--color-extended-yellow-300, #f7d273);
+		--btr-label-dot: var(--color-extended-yellow-400, #f2ba2a);
+	}
+
+	.btr-label-green {
+		--btr-label-bg: var(--color-extended-green-1200, #01381f);
+		--btr-label-fg: var(--color-extended-green-300, #8ee9b6);
+		--btr-label-dot: var(--color-extended-green-500, #39c582);
+	}
+
+	.btr-label-teal {
+		--btr-label-bg: var(--color-extended-turquoise-1200, #02353f);
+		--btr-label-fg: var(--color-extended-turquoise-300, #7ee5f8);
+		--btr-label-dot: var(--color-extended-turquoise-500, #39bdd8);
+	}
+
+	.btr-label-blue {
+		--btr-label-bg: var(--color-extended-blue-1200, #029);
+		--btr-label-fg: var(--color-extended-blue-300, #adc9ff);
+		--btr-label-dot: var(--color-extended-blue-500, #70a0ff);
+	}
+
+	.btr-label-purple {
+		--btr-label-bg: var(--color-extended-purple-1200, #410886);
+		--btr-label-fg: var(--color-extended-purple-300, #e2cefd);
+		--btr-label-dot: var(--color-extended-purple-600, #b682f7);
+	}
+
+	.btr-label-pink {
+		--btr-label-bg: var(--color-extended-pink-1200, #630335);
+		--btr-label-fg: var(--color-extended-pink-300, #facae0);
+		--btr-label-dot: var(--color-extended-pink-600, #ee72a1);
+	}
+}
+
+.btr-label-chips {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	min-width: 0;
+	overflow: hidden;
+
+	&[hidden] {
+		display: none;
+	}
+}
+
+.btr-label-chip {
+	display: block;
+	flex: 0 1 auto;
+	width: fit-content;
+	min-width: 0;
+	max-width: 100%;
+	height: 20px;
+	padding: 0 8px;
+	overflow: hidden;
+	border-radius: 999px;
+	background: var(--btr-label-bg);
+	color: var(--btr-label-fg);
+	font-size: 12px;
+	font-weight: 600;
+	line-height: 20px;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.btr-label-more {
+	flex: none;
+	background: var(--color-shift-300, rgba(25, 26, 31, 0.12));
+	color: var(--color-content-default, inherit);
+}
+
+.btr-label-dot {
+	display: inline-block;
+	flex: none;
+	width: 10px;
+	height: 10px;
+	border-radius: 50%;
+	background: var(--btr-label-dot);
+}
+
+.btr-glyph-tag {
+	--btr-glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M21.4 11.6l-9-9A2 2 0 0 0 11 2H4a2 2 0 0 0-2 2v7c0 .6.2 1.1.6 1.4l9 9c.4.4.9.6 1.4.6s1-.2 1.4-.6l7-7c.4-.4.6-.9.6-1.4s-.2-1-.6-1.4zM13 20l-9-9V4h7l9 9zM6.5 5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3z'/%3E%3C/svg%3E");
+}
+
+.btr-glyph-plus {
+	--btr-glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M10.5 3h3v7.5H21v3h-7.5V21h-3v-7.5H3v-3h7.5z'/%3E%3C/svg%3E");
+}
+
+/* A friend card's tag button, beside its pin and quick remove buttons. */
+.btr-label-toggle {
+	position: absolute;
+	top: 8px;
+	right: 8px;
+	z-index: 2;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 28px;
+	height: 28px;
+	padding: 0;
+	border: 0;
+	cursor: pointer;
+	opacity: 0;
+	transition: opacity 120ms ease-out;
+
+	.btr-pin-host:hover > &,
+	.btr-pin-host:focus-within > &,
+	&[aria-expanded="true"] {
+		opacity: 1;
+	}
+
+	&[hidden] {
+		display: none;
+	}
+
+	@media (hover: none) {
+		opacity: 1;
+	}
+
+	.avatar-card-container:has(> .btr-quick-remove) > & {
+		right: 44px;
+	}
+
+	.avatar-card-container:has(> .btr-pin-toggle) > & {
+		right: 80px;
+	}
+}
+
+.btr-label-menu {
+	max-width: 280px;
+
+	.foundation-web-menu-item-title {
+		flex: 1;
+	}
+
+	[aria-checked="false"] .btr-glyph-check {
+		visibility: hidden;
+	}
+
+	/* The dots' width, so every name lines up. */
+	.btr-glyph-plus {
+		width: 10px;
+		height: 10px;
+	}
+}
+
+/* Tiles are too narrow for chips, so a dot each sits on the avatar's top edge. */
+.btr-tile-labels-host {
+	position: relative;
+}
+
+.btr-tile-labels {
+	position: absolute;
+	top: 2px;
+	left: 2px;
+	z-index: 1;
+	display: flex;
+	gap: 2px;
+
+	&[hidden] {
+		display: none;
+	}
+
+	.btr-label-dot {
+		box-shadow: 0 0 0 2px var(--color-surface-0, #fff);
+	}
+}
+
+/* Label dialog */
+.btr-label-dialog {
+	width: min(480px, 100%);
+
+	.btr-label-name-input {
+		flex: 1;
+		min-width: 0;
+	}
+}
+
+.btr-label-choice[disabled] {
+	opacity: 0.5;
+	cursor: default;
+}
+
+.btr-label-colors {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+}
+
+.btr-label-swatch {
+	width: 24px;
+	height: 24px;
+	padding: 0;
+	border: 0;
+	border-radius: 50%;
+	background: var(--btr-label-dot);
+	cursor: pointer;
+
+	&[aria-checked="true"] {
+		box-shadow:
+			0 0 0 2px var(--color-surface-100, #fff),
+			0 0 0 4px var(--color-content-emphasis, currentColor);
+	}
+
+	&:focus-visible {
+		outline: 2px solid var(--color-focus, currentColor);
+		outline-offset: 4px;
+	}
+}
+
+/* Beside the friend and follower counts, which wrap to fit them. */
+.user-profile-header .btr-labelled-row {
+	flex-wrap: wrap;
+}
+
+.btr-profile-labels {
+	gap: 8px;
+	padding: 0;
+	border: 0;
+	background: none;
+	cursor: pointer;
+
+	.btr-label-chip {
+		height: 32px;
+		padding: 0 12px;
+		font-size: 14px;
+		font-weight: 600;
+		line-height: 32px;
+	}
+
+	&:hover .btr-label-chip {
+		box-shadow: inset 0 0 0 100px var(--color-state-hover, rgba(0, 0, 0, 0.08));
+	}
+
+	&:focus-visible {
+		outline: 2px solid var(--color-focus, currentColor);
+		outline-offset: 2px;
+		border-radius: 999px;
+	}
+}
+
 .btr-privacy-menu {
 	position: fixed;
 	z-index: 1050;

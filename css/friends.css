@@ -150,3 +150,37 @@
 #friends-web-app .avatar-card-label > .btr-subplace {
 	display: inline;
 }
+
+/* Sort and label filter, in Roblox's chip row on your list and a row like it on others'. */
+#friends-web-app .btr-friends-view[hidden],
+#friends-web-app .btr-friends-view-chip[hidden] {
+	display: none;
+}
+
+.btr-friends-view-chip .btr-glyph-chevron {
+	width: 16px;
+	height: 16px;
+}
+
+.btr-friends-view-status:empty {
+	display: none;
+}
+
+.btr-friends-view-menu {
+	.foundation-web-menu-item-title {
+		flex: 1;
+	}
+
+	[aria-checked="false"] .btr-glyph-check {
+		visibility: hidden;
+	}
+}
+
+/* Labels under the status line. */
+#friends-web-app .btr-card-labels {
+	margin-top: 4px;
+}
+
+.btr-bulk-selecting li.avatar-card .btr-label-toggle {
+	display: none;
+}

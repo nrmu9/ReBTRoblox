@@ -23,6 +23,11 @@ export const CUSTOM_ROWS = {
 		owns: ["home.hiddenRows", "home.rowOrder"],
 	},
 
+	friendLabels: {
+		panel: { page: "profile", section: "labels", order: 10 },
+		owns: ["profile.friendLabelData"],
+	},
+
 	friendLog: { panel: { page: "activity", order: 50 } },
 	activityPanel: { panel: { page: "activity", order: 60 } },
 	checkSpeed: {
