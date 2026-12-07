@@ -49,6 +49,7 @@ const STILL_PATIENCE = 10e3
 const LAYERED_TIMEOUT = 15e3
 const CONTEXT_RESTORE_WAIT = 3000
 const STILL_RENDERER_KEPT = 10e3
+const STILLS_AT_ONCE = 2
 
 const PITCH_LIMIT = 1.4
 const MIN_ZOOM = 0.3
@@ -96,17 +97,25 @@ const loadOutfit = async (preview: AvatarPreviewer, look: Look, patience = LOAD_
 	preview.setEnabled(true)
 
 	await new Promise<void>((resolve, reject) => {
-		const timer = setTimeout(() => reject(new Error("outfit took too long")), LOAD_TIMEOUT)
-		const done = () => {
-			clearTimeout(timer)
-			resolve()
-		}
-
-		preview.on("loadFailed", () => {
+		const failed = () => {
 			if (preview.hasFailedLoads()) {
-				reject(new Error("outfit failed to load"))
+				finish(new Error("outfit failed to load"))
 			}
-		})
+		}
+		const finish = (error?: Error) => {
+			clearTimeout(timer)
+			preview.off("loadFailed", failed)
+
+			if (error) {
+				reject(error)
+			} else {
+				resolve()
+			}
+		}
+		const done = () => finish()
+		const timer = setTimeout(() => finish(new Error("outfit took too long")), LOAD_TIMEOUT)
+
+		preview.on("loadFailed", failed)
 
 		void preview.waitForAppearance().then(done)
 		void Promise.all([preview.waitForOutfit(), preview.avatar.baseLoadedPromise])
@@ -221,15 +230,59 @@ interface StillOrder {
 	size: number
 }
 
+let freeSlots = STILLS_AT_ONCE
+const waitingForSlot: (() => void)[] = []
+
+const takeSlot = async () => {
+	if (freeSlots > 0) {
+		freeSlots--
+		return
+	}
+
+	await new Promise<void>((resolve) => waitingForSlot.push(resolve))
+}
+
+const releaseSlot = () => {
+	const next = waitingForSlot.shift()
+
+	if (next) {
+		next()
+	} else {
+		freeSlots++
+	}
+}
+
+const encodeStill = (canvas: HTMLCanvasElement) =>
+	new Promise<string | null>((resolve) => {
+		canvas.toBlob(
+			(blob) => {
+				if (!blob) {
+					resolve(null)
+					return
+				}
+
+				const reader = new FileReader()
+				reader.onload = () => resolve(typeof reader.result === "string" ? reader.result : null)
+				reader.onerror = () => resolve(null)
+				reader.readAsDataURL(blob)
+			},
+			"image/webp",
+			0.92,
+		)
+	})
+
 const drawStill = async (order: StillOrder): Promise<string | null> => {
 	clearTimeout(freeTimer)
 	stillsDrawing++
+	await takeSlot()
 
 	try {
 		return await drawWith(getStillRenderer(), order)
 	} catch {
 		return null
 	} finally {
+		releaseSlot()
+
 		if (!--stillsDrawing) {
 			freeTimer = setTimeout(() => {
 				stillRenderer?.dispose()
@@ -279,8 +332,8 @@ const drawWith = async (
 		scene.renderer.setSize(size, size, false)
 		scene.render()
 		keepPrograms(scene.renderer)
-		// Read in the same task as the render, before the drawing buffer is cleared.
-		return scene.renderer.domElement.toDataURL("image/webp", 0.92)
+		// toBlob copies the canvas synchronously, before the drawing buffer is cleared.
+		return await encodeStill(scene.renderer.domElement)
 	} finally {
 		destroy(preview)
 	}
