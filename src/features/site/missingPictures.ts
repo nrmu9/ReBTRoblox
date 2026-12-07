@@ -3,14 +3,13 @@ import { api, orNull } from "@/api"
 import { thumbnails, type ThumbType } from "@/api/cache"
 import type { ThumbnailFormat, ThumbnailSize } from "@/api/endpoints/thumbnails"
 import { loggedInUserPromise } from "@/runtime/user"
-import { storage } from "@/platform/extensionStorage"
+import { dropStoredDrawings, keepDrawn, readDrawn } from "@/features/site/drawnPictures"
 import { blockedStandIn, readStandIn, type Framing, type StandIn } from "@/util/standIn"
 import { delay } from "@/util"
 import { rebuiltBadge } from "@/ui/rebuiltBadge"
 
 // Drawn a little larger than shown, as Roblox's profile shows them up to about this size on a sharp screen.
 const SIZES: Record<Framing, number> = { head: 300, body: 420 }
-const KEPT_MAX = 200
 // Smaller pictures, like the header's, only get the hint; a badge would cover most of them.
 const BADGE_MIN = 64
 
@@ -52,28 +51,8 @@ const lookOf = async (standIn: StandIn): Promise<string | null> => {
 	return json ? hash(JSON.stringify(json)) : null
 }
 
-const keepDrawing = async (key: `drawnPicture:${string}`, look: string, url: string) => {
-	const times = (await storage.get("drawnPictures")).drawnPictures ?? {}
-	times[key] = Date.now()
-
-	const oldest = Object.entries(times)
-		.toSorted((a, b) => b[1] - a[1])
-		.slice(KEPT_MAX)
-		.map(([old]) => old as `drawnPicture:${string}`)
-
-	for (const old of oldest) {
-		delete times[old]
-	}
-
-	await storage.set(key, { look, url })
-	await storage.set("drawnPictures", times)
-
-	if (oldest.length) {
-		await storage.remove(oldest)
-	}
-}
-
 const drawn = new Map<string, Promise<string | null>>()
+let oldDrawingsDropped = false
 
 const drawFresh = async (standIn: Drawable): Promise<string | null> => {
 	// Roblox gives item files only to someone signed in.
@@ -83,19 +62,19 @@ const drawFresh = async (standIn: Drawable): Promise<string | null> => {
 
 	const framing: Framing = standIn.kind === "avatar" ? standIn.framing : "body"
 	const size = SIZES[framing]
-	const key: `drawnPicture:${string}` =
+	const key =
 		standIn.kind === "avatar"
-			? `drawnPicture:user:${standIn.userId}:${framing}:${size}`
-			: `drawnPicture:outfit:${standIn.outfitId}:${size}`
+			? `user:${standIn.userId}:${framing}:${size}`
+			: `outfit:${standIn.outfitId}:${size}`
 
-	const [look, kept] = await Promise.all([lookOf(standIn), storage.get(key)])
-	const before = kept[key]
+	if (!oldDrawingsDropped) {
+		oldDrawingsDropped = true
+		void dropStoredDrawings()
+	}
+
+	const [look, before] = await Promise.all([lookOf(standIn), readDrawn(key)])
 
 	if (look && before?.look === look) {
-		void storage.get("drawnPictures").then(({ drawnPictures = {} }) => {
-			drawnPictures[key] = Date.now()
-			return storage.set("drawnPictures", drawnPictures)
-		})
 		return before.url
 	}
 
@@ -109,7 +88,7 @@ const drawFresh = async (standIn: Drawable): Promise<string | null> => {
 	)
 
 	if (url && look) {
-		await keepDrawing(key, look, url)
+		await keepDrawn(key, look, url)
 	}
 
 	return url
