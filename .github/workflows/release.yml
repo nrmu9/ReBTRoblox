@@ -4,31 +4,27 @@ on:
   push:
     tags: ["v*"]
 
-permissions:
-  contents: write
+permissions: {}
 
 jobs:
-  release:
+  build:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
 
-    # Secrets go only to the steps that send them; here only whether they exist.
-    env:
-      # Without them the release ships an unsigned .xpi.
-      HAS_AMO: ${{ secrets.AMO_JWT_ISSUER != '' && secrets.AMO_JWT_SECRET != '' }}
-      # "unlisted" signs for self distribution, "listed" submits to the store.
-      AMO_CHANNEL: ${{ vars.AMO_CHANNEL || 'unlisted' }}
-      WEB_EXT_VERSION: 10.9.0
-
-      # CWS_PUBLISHER_ID is under Publisher > Settings on the developer dashboard.
-      HAS_CWS: ${{ secrets.CWS_CLIENT_ID != '' && vars.CWS_ITEM_ID != '' }}
-      CWS_ITEM_ID: ${{ vars.CWS_ITEM_ID }}
-      CWS_PUBLISHER_ID: ${{ vars.CWS_PUBLISHER_ID }}
+    outputs:
+      has_amo: ${{ steps.stores.outputs.has_amo }}
+      has_cws: ${{ steps.stores.outputs.has_cws }}
+      skip_amo: ${{ steps.stores.outputs.skip_amo }}
+      skip_cws: ${{ steps.stores.outputs.skip_cws }}
 
     steps:
       # The tag object is needed to check its signature.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -36,6 +32,8 @@ jobs:
           cache: npm
 
       - name: Verify the tag is signed by the repository owner
+        env:
+          OWNER: ${{ github.repository_owner }}
         run: |
           tag="$GITHUB_REF_NAME"
 
@@ -44,7 +42,7 @@ jobs:
             exit 1
           fi
 
-          curl -fsSL "https://github.com/${{ github.repository_owner }}.gpg" | gpg --batch --quiet --import
+          curl -fsSL "https://github.com/$OWNER.gpg" | gpg --batch --quiet --import
 
           # Keeps gpg from warning that it can't vouch for the only key it has.
           gpg --list-keys --with-colons |
@@ -52,7 +50,7 @@ jobs:
             gpg --batch --quiet --import-ownertrust
 
           if ! git verify-tag "$tag"; then
-            echo "::error::$tag is not signed by a gpg key published on the ${{ github.repository_owner }} account"
+            echo "::error::$tag is not signed by a gpg key published on the $OWNER account"
             exit 1
           fi
 
@@ -72,7 +70,25 @@ jobs:
             exit 1
           fi
 
-      - run: npm ci
+      # Only whether the secrets exist leaves this job, never their values.
+      - name: Read the store settings
+        id: stores
+        env:
+          HAS_AMO: ${{ secrets.AMO_JWT_ISSUER != '' && secrets.AMO_JWT_SECRET != '' }}
+          HAS_CWS: ${{ secrets.CWS_CLIENT_ID != '' && vars.CWS_ITEM_ID != '' }}
+        run: |
+          # [skip store] in the tag message skips both stores, [skip amo] and [skip cws] one each.
+          message="$(git tag -l --format='%(contents)' "$GITHUB_REF_NAME")"
+          skip() { grep -qiE "\[skip ($1|store)\]" <<< "$message" && echo true || echo false; }
+
+          {
+            echo "has_amo=$HAS_AMO"
+            echo "has_cws=$HAS_CWS"
+            echo "skip_amo=$(skip amo)"
+            echo "skip_cws=$(skip cws)"
+          } >> "$GITHUB_OUTPUT"
+
+      - run: npm ci --ignore-scripts
 
       - run: npm audit --omit=dev --audit-level=high
 
@@ -85,34 +101,67 @@ jobs:
 
       - run: npm run package
 
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: package
+          path: artifacts/
+          retention-days: 7
+          if-no-files-found: error
+
+  amo:
+    needs: build
+    if: needs.build.outputs.has_amo == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+
+    env:
+      # "unlisted" signs for self distribution, "listed" submits to the store.
+      AMO_CHANNEL: ${{ vars.AMO_CHANNEL || 'unlisted' }}
+      WEB_EXT_VERSION: 10.9.0
+      SKIP_AMO: ${{ needs.build.outputs.skip_amo }}
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: package
+          path: artifacts/
+
       # Installed before any secret is in the environment.
       - name: Install web-ext
-        if: env.HAS_AMO == 'true'
+        if: env.SKIP_AMO != 'true'
         run: npm install --no-save --no-package-lock --prefix "$RUNNER_TEMP/web-ext" "web-ext@$WEB_EXT_VERSION"
 
       - name: Sign the Firefox build through AMO
-        if: env.HAS_AMO == 'true'
         env:
           AMO_JWT_ISSUER: ${{ secrets.AMO_JWT_ISSUER }}
           AMO_JWT_SECRET: ${{ secrets.AMO_JWT_SECRET }}
         run: |
-          # [skip store] in the tag message skips both stores, [skip amo] and [skip cws] one each.
-          if git tag -l --format='%(contents)' "$GITHUB_REF_NAME" | grep -qiE '\[skip (amo|store)\]'; then
-            unsigned="$(ls artifacts/*-firefox.xpi)"
+          unsigned="$(ls artifacts/*-firefox.xpi)"
+
+          if [ "$SKIP_AMO" = "true" ]; then
             mv "$unsigned" "${unsigned%-firefox.xpi}-firefox-unsigned.xpi"
             echo "tag says [skip amo]: nothing submitted, shipping the unsigned build"
             exit 0
           fi
 
-          rm -rf "$RUNNER_TEMP/xpi"
           mkdir -p "$RUNNER_TEMP/xpi"
-          unzip -q "$(ls artifacts/*-firefox.xpi)" -d "$RUNNER_TEMP/xpi"
+          unzip -q "$unsigned" -d "$RUNNER_TEMP/xpi"
 
           # Listed reviews need the sources and take days, so don't wait for the signature.
           args=()
           if [ "$AMO_CHANNEL" = "listed" ]; then
-            git archive --format=zip --prefix="rebtroblox/" "$GITHUB_REF_NAME" -o source.zip
-            args+=(--upload-source-code source.zip --approval-timeout 0)
+            git archive --format=zip --prefix="rebtroblox/" HEAD -o "$RUNNER_TEMP/source.zip"
+            args+=(--upload-source-code "$RUNNER_TEMP/source.zip" --approval-timeout 0)
           fi
 
           "$RUNNER_TEMP/web-ext/node_modules/.bin/web-ext" sign \
@@ -120,20 +169,19 @@ jobs:
             --channel "$AMO_CHANNEL" \
             --api-key "$AMO_JWT_ISSUER" \
             --api-secret "$AMO_JWT_SECRET" \
-            --artifacts-dir amo \
+            --artifacts-dir "$RUNNER_TEMP/amo" \
             "${args[@]}"
 
-          unsigned="$(ls artifacts/*-firefox.xpi)"
           if [ "$AMO_CHANNEL" = "listed" ]; then
             mv "$unsigned" "${unsigned%-firefox.xpi}-firefox-unsigned.xpi"
             echo "submitted to the add-ons store for review"
           else
-            mv "$(find amo -name '*.xpi' | head -n1)" "$unsigned"
+            mv "$(find "$RUNNER_TEMP/amo" -name '*.xpi' | head -n1)" "$unsigned"
             echo "signed $unsigned for self distribution"
           fi
 
       - name: Verify the .xpi carries Mozilla's signature
-        if: env.HAS_AMO == 'true' && env.AMO_CHANNEL != 'listed'
+        if: env.SKIP_AMO != 'true' && env.AMO_CHANNEL != 'listed'
         run: |
           xpi="$(ls artifacts/*-firefox.xpi)"
 
@@ -143,6 +191,59 @@ jobs:
           fi
 
           echo "$xpi carries Mozilla's signature"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: package-signed
+          path: artifacts/
+          retention-days: 7
+          if-no-files-found: error
+
+  attest:
+    needs: [build, amo]
+    if: ${{ !cancelled() && needs.build.result == 'success' && needs.amo.result != 'failure' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ needs.amo.result == 'success' && 'package-signed' || 'package' }}
+          path: artifacts/
+
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            artifacts/*.xpi
+            artifacts/*.zip
+
+  publish:
+    needs: [build, amo, attest]
+    if: ${{ !cancelled() && needs.build.result == 'success' && needs.amo.result != 'failure' && needs.attest.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+
+    steps:
+      # The notes list the commits since the previous tag.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ needs.amo.result == 'success' && 'package-signed' || 'package' }}
+          path: artifacts/
 
       - name: Checksum the artifacts
         run: |
@@ -163,16 +264,34 @@ jobs:
           prerelease: ${{ contains(github.ref_name, '-') }}
           fail_on_unmatched_files: true
 
+  cws:
+    needs: [build, publish]
+    if: ${{ !cancelled() && needs.publish.result == 'success' && needs.build.outputs.has_cws == 'true' && needs.build.outputs.skip_cws != 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: package
+          path: artifacts/
+
       - name: Submit the Chrome build to the Web Store
-        if: env.HAS_CWS == 'true'
         env:
           CWS_CLIENT_ID: ${{ secrets.CWS_CLIENT_ID }}
           CWS_CLIENT_SECRET: ${{ secrets.CWS_CLIENT_SECRET }}
           CWS_REFRESH_TOKEN: ${{ secrets.CWS_REFRESH_TOKEN }}
-        run: |
-          if git tag -l --format='%(contents)' "$GITHUB_REF_NAME" | grep -qiE '\[skip (cws|store)\]'; then
-            echo "tag says skip: nothing submitted to the web store"
-            exit 0
-          fi
-
-          node dev/webstore.js
+          CWS_ITEM_ID: ${{ vars.CWS_ITEM_ID }}
+          # Under Publisher > Settings on the developer dashboard.
+          CWS_PUBLISHER_ID: ${{ vars.CWS_PUBLISHER_ID }}
+        run: node dev/webstore.js

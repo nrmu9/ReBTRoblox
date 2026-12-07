@@ -12,17 +12,17 @@ on:
         type: boolean
         default: true
 
-permissions:
-  contents: read
+permissions: {}
 
 jobs:
-  submit:
+  build:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
 
     env:
       TAG: ${{ inputs.tag }}
-      CWS_ITEM_ID: ${{ vars.CWS_ITEM_ID }}
-      CWS_PUBLISHER_ID: ${{ vars.CWS_PUBLISHER_ID }}
 
     steps:
       # Form input, checked before it is used as a ref.
@@ -37,6 +37,7 @@ jobs:
         with:
           ref: ${{ inputs.tag }}
           fetch-depth: 0
+          persist-credentials: false
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -44,20 +45,22 @@ jobs:
           cache: npm
 
       - name: Verify the tag is signed by the repository owner
+        env:
+          OWNER: ${{ github.repository_owner }}
         run: |
           if [ "$(git cat-file -t "$TAG")" != "tag" ]; then
             echo "::error::$TAG is a lightweight tag. Releases must be annotated and signed"
             exit 1
           fi
 
-          curl -fsSL "https://github.com/${{ github.repository_owner }}.gpg" | gpg --batch --quiet --import
+          curl -fsSL "https://github.com/$OWNER.gpg" | gpg --batch --quiet --import
 
           gpg --list-keys --with-colons |
             awk -F: '/^fpr:/ { print $10 ":6:" }' |
             gpg --batch --quiet --import-ownertrust
 
           if ! git verify-tag "$TAG"; then
-            echo "::error::$TAG is not signed by a gpg key published on the ${{ github.repository_owner }} account"
+            echo "::error::$TAG is not signed by a gpg key published on the $OWNER account"
             exit 1
           fi
 
@@ -67,7 +70,7 @@ jobs:
             exit 1
           fi
 
-      - run: npm ci
+      - run: npm ci --ignore-scripts
 
       - run: npm run package:chrome
 
@@ -89,13 +92,45 @@ jobs:
 
           echo "$zip matches the $TAG release"
 
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: chrome
+          path: artifacts/*-chrome.zip
+          retention-days: 7
+          if-no-files-found: error
+
+  submit:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.tag }}
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: chrome
+          path: artifacts/
+
       - name: Submit to the Chrome Web Store
         env:
           CWS_CLIENT_ID: ${{ secrets.CWS_CLIENT_ID }}
           CWS_CLIENT_SECRET: ${{ secrets.CWS_CLIENT_SECRET }}
           CWS_REFRESH_TOKEN: ${{ secrets.CWS_REFRESH_TOKEN }}
+          CWS_ITEM_ID: ${{ vars.CWS_ITEM_ID }}
+          CWS_PUBLISHER_ID: ${{ vars.CWS_PUBLISHER_ID }}
+          PUBLISH: ${{ inputs.publish }}
         run: |
-          if [ "${{ inputs.publish }}" = "true" ]; then
+          if [ "$PUBLISH" = "true" ]; then
             node dev/webstore.js
           else
             node dev/webstore.js --no-publish
