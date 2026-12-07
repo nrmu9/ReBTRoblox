@@ -40,7 +40,8 @@ export const SettingsModal = {
 		// we only want to remember settings visibility when navigating same-origin or through history
 		if (
 			sessionStorage.getItem("btr-settings-open") &&
-			performance.getEntriesByType("navigation")[0]?.entryType === "navigate"
+			(performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined)
+				?.type === "navigate"
 		) {
 			let sameOrigin = false
 
@@ -77,10 +78,11 @@ export const SettingsModal = {
 
 /** Found by the link, not its translated label: react renders the menu on demand. */
 export const watchSettingsMenu = (settingsLink: string, openActivity?: () => void): void => {
-	watch<HTMLElement>(`.foundation-web-menu:has(${settingsLink})`, (menu) => {
-		const link = find(menu, settingsLink)
+	// Watched by the link, since a :has() watch re-queries the whole page on every change.
+	watch<HTMLElement>(`.foundation-web-menu ${settingsLink}`, (link) => {
+		const menu = link.closest<HTMLElement>(".foundation-web-menu")
 
-		if (!link || find(menu, ".btr-settings-toggle")) {
+		if (!menu || find(menu, ".btr-settings-toggle")) {
 			return
 		}
 
