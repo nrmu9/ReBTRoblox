@@ -46,6 +46,8 @@ import type { Mesh, MeshBone } from "@/engine/Parser/MeshParser"
 import type { PoseClip } from "@/engine/Parser/AnimationParser"
 import type { CFrameTuple, UVBox, Vector3Tuple } from "@/engine/types"
 
+const APPEARANCE_RECHECK = 250
+
 export const RBXAvatar = (() => {
 	function getFirstLod(mesh: Mesh) {
 		const [lodStart = 0, lodEnd = 0] = mesh.lods
@@ -2623,20 +2625,21 @@ export const RBXAvatar = (() => {
 			let finalCheck = false
 
 			while (true) {
-				let loaded = true
+				const pending: Promise<unknown>[] = []
 
 				for (const asset of this.assets) {
 					if (!asset.enabled) {
 						continue
 					}
 
-					if (!asset.get(this.playerType).loaded) {
-						loaded = false
-						break
+					const state = asset.load(this.playerType)
+
+					if (!state.loaded) {
+						pending.push(state.loadPromise)
 					}
 				}
 
-				if (loaded) {
+				if (!pending.length) {
 					if (!finalCheck) {
 						finalCheck = true
 						this.update() // force load new accessories, if necessary
@@ -2647,7 +2650,8 @@ export const RBXAvatar = (() => {
 				}
 
 				finalCheck = false
-				await new Promise((resolve) => requestAnimationFrame(resolve))
+				// A removed asset's load never settles, and the list can change meanwhile.
+				await Promise.race([Promise.all(pending), delay(APPEARANCE_RECHECK)])
 			}
 
 			await this.toolHold?.loading

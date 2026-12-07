@@ -3,6 +3,7 @@ import { ApiDump } from "@/engine/ApiDump"
 import { on } from "@/dom/events"
 import { req } from "@/dom/query"
 import { must } from "@/util"
+import { yieldToMain } from "@/engine/yieldToMain"
 
 type TextType =
 	| "text"
@@ -689,7 +690,7 @@ export const SourceViewer = (() => {
 					parent.append(content)
 				}
 
-				await new Promise((resolve) => requestAnimationFrame(resolve))
+				await yieldToMain()
 				nextYield = performance.now() + 5
 			}
 

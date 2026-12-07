@@ -1,5 +1,6 @@
 import { assert, assertWarn, bufferToString, must } from "@/util"
 import { ByteReader } from "@/engine/Parser/ByteReader"
+import { yieldToMain } from "@/engine/yieldToMain"
 
 const RBXDataTypes = [
 	"Unknown",
@@ -544,7 +545,8 @@ const RBXBinaryParser = {
 
 				if (isAsync && performance.now() > lastYielded + 33) {
 					onProgress?.(i / chunks.length)
-					lastYielded = await new Promise<number>((resolve) => requestAnimationFrame(resolve))
+					await yieldToMain()
+					lastYielded = performance.now()
 				}
 			}
 			onProgress?.(1)
