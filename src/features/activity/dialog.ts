@@ -64,10 +64,12 @@ export const openActivity = async (
 	friendsTab.hidden = changesTab.hidden = true
 	shell.selectTab("activity")
 
-	const [history, playedTogether, events] = await Promise.all([
+	const loadEvents = () => (options.isOwn ? Promise.resolve(null) : getActivityEvents(userId))
+
+	let [history, playedTogether, events] = await Promise.all([
 		getPresenceHistory(userId),
 		loadTogether(userId),
-		options.isOwn ? Promise.resolve(null) : getActivityEvents(userId),
+		loadEvents(),
 	])
 	const { segments, together } = joinSightings(history, playedTogether)
 	shown = segments
@@ -109,17 +111,41 @@ export const openActivity = async (
 
 	shell.selectTab(options.tab ?? "activity")
 
-	shell.onClose(
-		onActivityChange([userId], async () => {
-			const joined = joinSightings(
-				...(await Promise.all([getPresenceHistory(userId), loadTogether(userId)])),
-			)
-			render(panels.activity, joined.segments, isOnline(), joined.together, expanded)
-			shown = joined.segments
+	const redraw = () => {
+		const joined = joinSightings(history, playedTogether)
+		render(panels.activity, joined.segments, isOnline(), joined.together, expanded)
+		shown = joined.segments
 
-			if (panels.stats.childElementCount) {
-				renderStats(panels.stats, shown, isOnline(), statsState)
+		if (panels.stats.childElementCount) {
+			renderStats(panels.stats, shown, isOnline(), statsState)
+		}
+	}
+
+	shell.onClose(
+		onActivityChange([userId], async (change, at) => {
+			if (change.presence === "full") {
+				;[history, playedTogether] = await Promise.all([
+					getPresenceHistory(userId),
+					loadTogether(userId),
+				])
+				redraw()
+			} else if (change.presence === "extend") {
+				// Only seen in the same state for longer, so nothing needs reading again.
+				const last = history.at(-1)
+
+				if (last) {
+					history = [...history.slice(0, -1), { ...last, to: Math.max(last.to, at) }]
+				}
+
+				redraw()
 			}
+
+			if (!change.events) {
+				return
+			}
+
+			events = await loadEvents()
+			updateTabs()
 
 			if (panels.friends.childElementCount) {
 				void renderFriends(panels.friends, userId, !!options.isOwn, friendFilter)

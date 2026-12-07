@@ -207,9 +207,108 @@ export const getUsage = async (): Promise<ActivityUsage> => {
 	return { bytes: await usedBytes(true), limitBytes, presence, events, oldest: first?.value.to ?? null }
 }
 
+/**
+ * What changed for whom. "extend" only pushed someone's current presence later, which a page can show
+ * without reading anything again; "presence" changed their history otherwise.
+ */
+export type ChangeKind = "extend" | "presence" | "events" | "all"
+
+export interface ActivityChange {
+	/** Everyone changed, or null for everyone. */
+	users: number[] | null
+	at: number
+	presence?: number[]
+	extended?: number[]
+	events?: number[]
+}
+
+export interface UserChange {
+	presence: "none" | "extend" | "full"
+	events: boolean
+}
+
+type Pending = Map<number, UserChange>
+
+/** Adds a change to those waiting to be announced, the bigger one winning. */
+export const addChange = (pending: Pending, userIds: Iterable<number>, kind: ChangeKind): void => {
+	for (const userId of userIds) {
+		const entry = pending.get(userId) ?? { presence: "none", events: false }
+
+		if (kind === "events" || kind === "all") {
+			entry.events = true
+		}
+
+		if (kind === "presence" || kind === "all") {
+			entry.presence = "full"
+		} else if (kind === "extend" && entry.presence === "none") {
+			entry.presence = "extend"
+		}
+
+		pending.set(userId, entry)
+	}
+}
+
+export const changeOf = (pending: Pending | null, at: number): ActivityChange => {
+	if (!pending) {
+		return { users: null, at }
+	}
+
+	const ids = (test: (change: UserChange) => boolean) =>
+		[...pending].filter(([, change]) => test(change)).map(([userId]) => userId)
+
+	return {
+		users: [...pending.keys()],
+		at,
+		presence: ids((change) => change.presence === "full"),
+		extended: ids((change) => change.presence === "extend"),
+		events: ids((change) => change.events),
+	}
+}
+
+/** What changed for this person, or null if nothing did. */
+export const changeFor = (change: ActivityChange, userId: number): UserChange | null => {
+	if (change.users === null) {
+		return { presence: "full", events: true }
+	}
+
+	if (!change.users.includes(userId)) {
+		return null
+	}
+
+	// Written by a version that didn't say what changed.
+	if (!change.presence && !change.extended && !change.events) {
+		return { presence: "full", events: true }
+	}
+
+	return {
+		presence: change.presence?.includes(userId)
+			? "full"
+			: change.extended?.includes(userId)
+				? "extend"
+				: "none",
+		events: !!change.events?.includes(userId),
+	}
+}
+
+// Merged for a second, as every change is sent to every open tab.
+const ANNOUNCE_AFTER = 1000
+let pending: Pending | null = new Map()
+let announceTimer: ReturnType<typeof setTimeout> | undefined
+
 /** Null means everyone's changed. */
-export const announceChange = (userIds: Iterable<number> | null): void => {
-	void storage.set("activityChanged", { users: userIds && [...new Set(userIds)], at: Date.now() })
+export const announceChange = (userIds: Iterable<number> | null, kind: ChangeKind = "events"): void => {
+	if (userIds === null) {
+		pending = null
+	} else if (pending) {
+		addChange(pending, userIds, kind)
+	}
+
+	announceTimer ??= setTimeout(() => {
+		announceTimer = undefined
+		const change = changeOf(pending, Date.now())
+		pending = new Map()
+		void storage.set("activityChanged", change)
+	}, ANNOUNCE_AFTER)
 }
 
 export const clearActivity = async (before?: number): Promise<void> => {
@@ -240,8 +339,12 @@ export const clearActivity = async (before?: number): Promise<void> => {
 
 	await committed(tx)
 	cachedBytes = null
+	generation++
 	announceChange(null)
 }
+
+/** Bumped whenever records are taken away or put in among older ones, so caches of old records start over. */
+export let generation = 0
 
 export const clearUser = async (userId: number): Promise<void> => {
 	const db = await openDb()
@@ -259,7 +362,8 @@ export const clearUser = async (userId: number): Promise<void> => {
 
 	await committed(tx)
 	cachedBytes = null
-	announceChange([userId])
+	generation++
+	announceChange([userId], "all")
 }
 
 /** Newest first. */
@@ -556,7 +660,11 @@ export const importPage = async (
 		}
 
 		await committed(tx)
-		announceChange(new Set(fresh.map((record) => record.userId)))
+		generation++
+		announceChange(
+			fresh.map((record) => record.userId),
+			"all",
+		)
 	}
 
 	return { added: fresh.length, skipped: records.length - fresh.length - invalid, invalid }

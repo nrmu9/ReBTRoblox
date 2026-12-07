@@ -6,12 +6,15 @@ import {
 	checkLevel,
 	committed,
 	done,
+	generation,
 	getState,
 	isFull,
 	openDb,
 	type PresenceRecord,
 	setState,
 	userRange,
+	changeFor,
+	type UserChange,
 } from "@/features/activity/store"
 import { must } from "@/util"
 
@@ -63,6 +66,11 @@ const sameState = (segment: PresenceSegment, observation: Observation) =>
 // Pages hand what they see to the background, which writes it in order.
 let record = (observations: Observation[]) => backgroundScript.send("recordPresences", observations)
 
+// Servers everyone has left, whose players and ends no longer change, so playing together needn't read them again.
+const closedServers = new Map<string, Array<{ other: PresenceRecord; end: number }>>()
+const MAX_CLOSED_SERVERS = 5000
+let cachedGeneration = generation
+
 if (__BACKGROUND__) {
 	let queue = Promise.resolve()
 
@@ -75,6 +83,8 @@ if (__BACKGROUND__) {
 		const tx = db.transaction("presence", "readwrite")
 		const presence = tx.objectStore("presence")
 		const changed = new Set<number>()
+		// Those whose only change was being seen in the same state for longer.
+		const extended = new Set<number>()
 		const lastByUser = new Map<number, PresenceRecord | null>()
 
 		for (const observation of observations.toSorted((a, b) => a.seen - b.seen)) {
@@ -108,10 +118,12 @@ if (__BACKGROUND__) {
 				if (observation.start && observation.start < last.from) {
 					last.from = observation.start
 					last.exact = true
+					changed.add(observation.userId)
+				} else {
+					extended.add(observation.userId)
 				}
 
 				presence.put(last)
-				changed.add(observation.userId)
 				continue
 			} else if (observation.seen < last.to) {
 				// Older than what is already known, from a slow response.
@@ -134,12 +146,21 @@ if (__BACKGROUND__) {
 			next.id = (await done(presence.add(next))) as number
 			lastByUser.set(observation.userId, next)
 			changed.add(observation.userId)
+
+			// Someone back in a server that had emptied.
+			if (next.gameId) {
+				closedServers.delete(next.gameId)
+			}
 		}
 
 		await committed(tx)
 
 		if (changed.size) {
-			announceChange(changed)
+			announceChange(changed, "presence")
+		}
+
+		if (extended.size) {
+			announceChange(extended, "extend")
 		}
 
 		void checkLevel()
@@ -244,6 +265,7 @@ if (__BACKGROUND__) {
 		return liveSince !== null && record.to >= liveSince ? Date.now() : record.to
 	}
 
+	/** `closed` once a later record fixes the end. */
 	const endOf = async (presence: IDBObjectStore, record: PresenceRecord) => {
 		const next = await done(
 			presence
@@ -251,7 +273,37 @@ if (__BACKGROUND__) {
 				.openCursor(IDBKeyRange.bound([record.userId, record.from], [record.userId, Infinity], true)),
 		)
 
-		return endGiven(record, next?.value)
+		return { end: endGiven(record, next?.value), closed: !!next }
+	}
+
+	type InServer = Array<{ other: PresenceRecord; end: number }>
+
+	/** Everyone in a server, with when each left. */
+	const playersIn = async (presence: IDBObjectStore, gameId: string): Promise<InServer> => {
+		if (cachedGeneration !== generation) {
+			closedServers.clear()
+			cachedGeneration = generation
+		}
+
+		const cached = closedServers.get(gameId)
+
+		if (cached) {
+			return cached
+		}
+
+		const inServer: PresenceRecord[] = await done(presence.index("game").getAll(gameId))
+		const ends = await Promise.all(inServer.map((other) => endOf(presence, other)))
+		const players = inServer.map((other, i) => ({ other, end: must(ends[i], "end").end }))
+
+		if (ends.every((end) => end.closed)) {
+			closedServers.set(gameId, players)
+
+			if (closedServers.size > MAX_CLOSED_SERVERS) {
+				closedServers.delete(must(closedServers.keys().next().value, "oldest server"))
+			}
+		}
+
+		return players
 	}
 
 	contentScript.listen("getPlayedTogether", async (userId, respond) => {
@@ -260,7 +312,7 @@ if (__BACKGROUND__) {
 		const records = await done(presence.index("user").getAll(userRange(userId)))
 		const together: Record<number, Array<{ userId: number; from: number; to: number }>> = {}
 		// Everyone else in a server, asked for once however many sessions were in it.
-		const servers = new Map<string, Array<{ other: PresenceRecord; end: number }>>()
+		const servers = new Map<string, InServer>()
 
 		for (const [index, session] of records.entries()) {
 			if (!session.gameId) {
@@ -278,17 +330,9 @@ if (__BACKGROUND__) {
 			let others = servers.get(session.gameId)
 
 			if (!others) {
-				const inServer = (await done(presence.index("game").getAll(session.gameId))).filter(
-					(other: PresenceRecord) => other.userId !== userId,
+				others = (await playersIn(presence, session.gameId)).filter(
+					({ other }) => other.userId !== userId,
 				)
-				const ends = await Promise.all(
-					inServer.map((other: PresenceRecord) => endOf(presence, other)),
-				)
-				others = inServer.map((other: PresenceRecord, i: number) => ({
-					other,
-					end: must(ends[i], "end"),
-				}))
-
 				servers.set(session.gameId, others)
 			}
 
@@ -372,12 +416,17 @@ export const getLastOnline = async (userIds: readonly number[]): Promise<Map<num
 	return new Map(Object.entries(found).map(([userId, at]) => [Number(userId), at]))
 }
 
-export const onActivityChange = (userIds: number[], callback: () => void): (() => void) => {
+/** `change` is what changed for the first of them that did. */
+export const onActivityChange = (
+	userIds: number[],
+	callback: (change: UserChange, at: number) => void,
+): (() => void) => {
 	return storage.onChanged("activityChanged", (changes) => {
 		const change = changes.activityChanged?.newValue
+		const found = change && userIds.map((id) => changeFor(change, id)).find((found) => !!found)
 
-		if (change && (!change.users || change.users.some((id) => userIds.includes(id)))) {
-			callback()
+		if (change && found) {
+			callback(found, change.at)
 		}
 	})
 }
@@ -385,4 +434,9 @@ export const onActivityChange = (userIds: number[], callback: () => void): (() =
 export const onPresenceHistoryChange = (
 	userId: number,
 	callback: (segments: PresenceSegment[]) => void,
-): (() => void) => onActivityChange([userId], () => void getPresenceHistory(userId).then(callback))
+): (() => void) =>
+	onActivityChange([userId], (change) => {
+		if (change.presence !== "none") {
+			void getPresenceHistory(userId).then(callback)
+		}
+	})

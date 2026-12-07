@@ -4,6 +4,7 @@ import type { RateLimits } from "@/platform/rateLimit"
 import type { BlogPost } from "@/platform/messages"
 import type { UnfriendAlerts } from "@/features/activity/unfriendAlert"
 import type { PresenceSegment } from "@/features/activity/presence"
+import type { ActivityChange } from "@/features/activity/store"
 import type { InventoryIndex } from "@/features/itemFacts/parse"
 import type { NoteBook } from "@/features/profile/noteBook"
 import type { ScanStatus } from "@/features/spending/data"
@@ -54,7 +55,7 @@ export interface StorageValues {
 	spendingLive: LiveTotals
 	/** Which kinds of transactions the history has, as Roblox's flags. */
 	spendingTypes: { userId: number; at: number; flags: Record<string, unknown> }
-	activityChanged: { users: number[] | null; at: number }
+	activityChanged: ActivityChange
 	activityLevel: ActivityLevel
 	activityLevelDismissed: number
 	activityForceProgress: ActivityProgress
