@@ -9,6 +9,9 @@ import { must } from "@/util"
 const ROW = "[data-btr-private-server-id]"
 const PINS = "gamedetails.pinnedPrivateServers"
 
+// Ids of servers long gone are never cleared otherwise; the oldest go first.
+const MAX_PINS = 200
+
 const PIN_LABEL = "Pin: keep this server at the top of the list"
 const UNPIN_LABEL = "Unpin: stop keeping this server at the top"
 
@@ -28,7 +31,7 @@ const togglePin = (id: string) => {
 		pins.add(id)
 	}
 
-	SETTINGS.set(PINS, pins.size ? JSON.stringify([...pins]) : "")
+	SETTINGS.set(PINS, pins.size ? JSON.stringify([...pins].slice(-MAX_PINS)) : "")
 }
 
 /** Roblox's banner and Create row share the list and must stay first. */
@@ -96,6 +99,15 @@ export const privateServerListFeature = defineFeature({
 		}
 
 		const rows = new Set<HTMLElement>()
+		const unmarked = new Set<Element>()
+
+		const markLists = () => {
+			for (const list of unmarked) {
+				markList(list, grid)
+			}
+
+			unmarked.clear()
+		}
 
 		const showAll = () => {
 			const pins = readPins()
@@ -112,8 +124,13 @@ export const privateServerListFeature = defineFeature({
 		ctx.watch<HTMLElement>(ROW, (row) => {
 			const list = row.parentElement
 
+			// Once per batch of rows, as each mark walks the whole list.
 			if (list) {
-				markList(list, grid)
+				if (!unmarked.size) {
+					queueMicrotask(markLists)
+				}
+
+				unmarked.add(list)
 			}
 
 			if (!pin) {

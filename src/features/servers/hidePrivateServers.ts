@@ -8,7 +8,11 @@ import { on } from "@/dom/events"
 
 const ROW = "[data-btr-private-server-id]"
 const OTHERS_ROW = "[data-btr-private-server-owner='false']"
+const ROW_ATTRIBUTES = ["data-btr-private-server-id", "data-btr-private-server-owner"]
 const HIDDEN = "gamedetails.hiddenPrivateServers"
+
+// Ids of servers long gone are never cleared otherwise; the oldest go first.
+const MAX_HIDDEN = 200
 
 const HIDE_LABEL = "Hide this server from the list"
 const UNHIDE_LABEL = "Unhide: show this server in the list again"
@@ -33,7 +37,7 @@ const setHidden = (id: string, hide: boolean) => {
 		ids.delete(id)
 	}
 
-	SETTINGS.set(HIDDEN, ids.size ? JSON.stringify([...ids]) : "")
+	SETTINGS.set(HIDDEN, ids.size ? JSON.stringify([...ids].slice(-MAX_HIDDEN)) : "")
 }
 
 const hideButton = (row: HTMLElement) => {
@@ -148,13 +152,21 @@ export const initHidePrivateServers = (signal: AbortSignal) => {
 				actions.prepend(hideButton(row))
 			}
 
-			if (row.parentElement) {
-				lists.add(row.parentElement)
-			}
+			const list = row.parentElement
 
 			// React reuses rows for other servers, which changes these.
-			const attributeFilter = ["data-btr-private-server-id", "data-btr-private-server-owner"]
-			observe(row, { attributes: true, attributeFilter }, schedule, { signal })
+			if (list && !lists.has(list)) {
+				lists.add(list)
+				observe(
+					list,
+					{ attributes: true, subtree: true, attributeFilter: ROW_ATTRIBUTES },
+					schedule,
+					{
+						signal,
+					},
+				)
+			}
+
 			schedule()
 		},
 		{ signal },
