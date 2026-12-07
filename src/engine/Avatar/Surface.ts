@@ -94,11 +94,7 @@ export const fillFromPack = (surface: Surface, pack: TexturePack): Surface => ({
 /** The glow, as three's emissive colour: tint times strength. */
 export const emissiveColor = (emission: Emission | null, out = new THREE.Color()) =>
 	emission
-		? out.setRGB(
-				emission.tint[0] * emission.strength,
-				emission.tint[1] * emission.strength,
-				emission.tint[2] * emission.strength,
-			)
+		? out.setRGB(...emission.tint, THREE.SRGBColorSpace).multiplyScalar(emission.strength)
 		: out.setRGB(0, 0, 0)
 
 const SURFACE_EMISSION = `

@@ -1,9 +1,6 @@
 import { AccessoryEffects, collectEffects, looseEffects } from "@/engine/Avatar/Effects"
 import { deferredPromise, type DeferredPromise } from "@/util/deferred"
 import * as THREE from "three"
-
-// three r152+ colour management darkens the avatar; Roblox's colours are already in our space.
-THREE.ColorManagement.enabled = false
 import { IS_DEV_MODE } from "@/platform/env"
 import { btrLocalStorage } from "@/platform/localStorage"
 import { assert, delay, hashString, must } from "@/util"
@@ -944,6 +941,9 @@ export const RBXAvatar = (() => {
 		return Math.min(MAX_TEXTURE_SIZE, Math.max(256, 2 ** Math.ceil(Math.log2(side))))
 	}
 
+	const srgb = (rgb: Readonly<Vec3>, out = new THREE.Color()) =>
+		out.setRGB(rgb[0], rgb[1], rgb[2], THREE.SRGBColorSpace)
+
 	function createTexture(img: HTMLImageElement) {
 		const texture = imageTexture(img)
 		texture.minFilter = THREE.LinearFilter
@@ -956,7 +956,7 @@ export const RBXAvatar = (() => {
 	/** A Decal or Texture over its face of a part's shape, shown once its image loads. */
 	function createDecal(shape: Mesh, size: Vector3Tuple, decal: PartDecal) {
 		const material = new THREE.MeshStandardMaterial({
-			color: new THREE.Color(...decal.color),
+			color: srgb(decal.color),
 			opacity: decal.opacity,
 			transparent: true,
 			depthWrite: false,
@@ -976,6 +976,7 @@ export const RBXAvatar = (() => {
 			}
 
 			material.map = createTexture(img)
+			material.map.colorSpace = THREE.SRGBColorSpace
 			material.visible = true
 			material.needsUpdate = true
 		})
@@ -1062,7 +1063,7 @@ export const RBXAvatar = (() => {
 			return this.setValue(hex[0] !== "#" ? "#" + hex : hex)
 		}
 		setRGB(r: number, g: number, b: number) {
-			return this.setValue("#" + new THREE.Color(r, g, b).getHexString())
+			return this.setValue("#" + srgb([r, g, b]).getHexString())
 		}
 		setImage(img: HTMLImageElement | null) {
 			return this.setValue(img)
@@ -1111,6 +1112,7 @@ export const RBXAvatar = (() => {
 
 			super(canvas)
 
+			this.colorSpace = THREE.SRGBColorSpace
 			this.minFilter = THREE.LinearFilter
 			this.wrapS = THREE.RepeatWrapping
 			this.wrapT = THREE.RepeatWrapping
@@ -3636,8 +3638,7 @@ export const RBXAvatar = (() => {
 
 				useSurfaceEmission(material)
 
-				const [r, g, b] = (bodypart.pbrEnabled && bodypart.surfaceColor) || [1, 1, 1]
-				material.color.setRGB(r, g, b)
+				srgb((bodypart.pbrEnabled && bodypart.surfaceColor) || [1, 1, 1], material.color)
 
 				if (bodypart.pbrEnabled) {
 					const pbrMap = this.pbrTexture(part.name)
@@ -4210,7 +4211,7 @@ export const RBXAvatar = (() => {
 				})
 				material = pbrMaterial
 
-				material.color.setRGB(...(acc.surfaceColor ?? [1, 1, 1]))
+				srgb(acc.surfaceColor ?? [1, 1, 1], material.color)
 
 				if (acc.emissionMaskId) {
 					useSurfaceEmission(material)
@@ -4276,7 +4277,7 @@ export const RBXAvatar = (() => {
 				material = new THREE.MeshStandardMaterial({
 					transparent: opacity < 1,
 					opacity: opacity,
-					color: new THREE.Color(...acc.baseColor),
+					color: srgb(acc.baseColor),
 					map: surface.map,
 					normalMap: surface.normalMap,
 					roughness: surface.roughness,
@@ -4285,12 +4286,12 @@ export const RBXAvatar = (() => {
 				const plainMaterial = new THREE.MeshStandardMaterial({
 					transparent: opacity < 1,
 					opacity: opacity,
-					color: new THREE.Color(...acc.baseColor),
+					color: srgb(acc.baseColor),
 				})
 				material = plainMaterial
 
 				if (acc.neon) {
-					material.emissive.setRGB(...acc.baseColor)
+					srgb(acc.baseColor, material.emissive)
 				}
 
 				if (acc.texId) {
@@ -4307,7 +4308,7 @@ export const RBXAvatar = (() => {
 							MergeSource.fromRGB(...acc.baseColor),
 							img,
 						)
-						plainMaterial.color.setRGB(...(acc.vertexColor ?? [1, 1, 1]))
+						srgb(acc.vertexColor ?? [1, 1, 1], plainMaterial.color)
 
 						if (acc.neon) {
 							plainMaterial.emissive.setRGB(1, 1, 1)
@@ -4318,7 +4319,7 @@ export const RBXAvatar = (() => {
 					})
 
 					if (acc.vertexColor) {
-						material.color.multiply(new THREE.Color(...acc.vertexColor))
+						material.color.multiply(srgb(acc.vertexColor))
 					}
 				}
 			}

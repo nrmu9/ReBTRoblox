@@ -608,8 +608,9 @@ const greyOf = (shade: Field): Uint8ClampedArray => {
 	return rgba
 }
 
-const toTexture = (rgba: Uint8ClampedArray) => {
+const toTexture = (rgba: Uint8ClampedArray, colorSpace: THREE.ColorSpace = THREE.NoColorSpace) => {
 	const texture = new THREE.DataTexture(rgba, SIZE, SIZE)
+	texture.colorSpace = colorSpace
 	texture.wrapS = THREE.RepeatWrapping
 	texture.wrapT = THREE.RepeatWrapping
 	texture.magFilter = THREE.LinearFilter
@@ -645,7 +646,7 @@ export const materialSurface = (material: Material): MaterialSurface | null => {
 		const pattern = materialPattern(material)
 
 		surface = {
-			map: pattern ? toTexture(greyOf(pattern.shade)) : null,
+			map: pattern ? toTexture(greyOf(pattern.shade), THREE.SRGBColorSpace) : null,
 			normalMap: pattern && look.bump > 0 ? toTexture(normalsOf(pattern.height, look.bump * 4)) : null,
 			roughness: look.roughness,
 			studs: pattern ? look.studs : 0,

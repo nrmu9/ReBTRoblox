@@ -19,8 +19,6 @@ export const RBXScene = (() => {
 	const createRenderer = () => {
 		const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true })
 
-		// three's sRGB default (r152+) washes the avatar out; colours are already linear.
-		renderer.outputColorSpace = THREE.LinearSRGBColorSpace
 		// Checking shaders as they compile stalls the first frames.
 		renderer.debug.checkShaderErrors = IS_DEV_MODE
 		renderer.setClearAlpha(0)
@@ -106,10 +104,11 @@ export const RBXScene = (() => {
 			const scene = (this.scene = new THREE.Scene())
 			this.camera = new THREE.PerspectiveCamera(60, canvas.clientWidth / canvas.clientHeight, 0.1, 100)
 
-			const ambientLight = new THREE.AmbientLight(0x7f7f7f, LIGHT_COMPENSATION)
+			// Measured off Roblox's thumbnails: unlit sides get 0.4 of the albedo and lit tops 0.74.
+			const ambientLight = new THREE.AmbientLight(0xffffff, 0.4 * LIGHT_COMPENSATION)
 			scene.add(ambientLight)
 
-			const sunLight = new THREE.DirectionalLight(0xacacac, LIGHT_COMPENSATION)
+			const sunLight = new THREE.DirectionalLight(0xffffff, 0.41 * LIGHT_COMPENSATION)
 			sunLight.position.set(-0.474891931, 0.822536945, 0.312906593).multiplyScalar(15)
 			sunLight.castShadow = true
 			// Over a 16 unit shadow camera, less blurs the silhouette and 2048 looks the same.
@@ -126,7 +125,7 @@ export const RBXScene = (() => {
 			sunLight.shadow.camera.far = 22
 			scene.add(sunLight)
 
-			const light2 = new THREE.DirectionalLight(0x444444, LIGHT_COMPENSATION)
+			const light2 = new THREE.DirectionalLight(0xffffff, 0.06 * LIGHT_COMPENSATION)
 			light2.position.copy(sunLight.position).negate()
 			light2.castShadow = false
 			scene.add(light2)
@@ -519,7 +518,7 @@ export const RBXScene = (() => {
 
 			const stand = new THREE.Mesh(
 				new THREE.CylinderGeometry(2.5, 2.5, 0.1, 48),
-				new THREE.MeshLambertMaterial({ color: 0xb7a760 }),
+				new THREE.MeshLambertMaterial({ color: 0xdbc775 }),
 			)
 			stand.frustumCulled = false
 			stand.position.y = 0.05

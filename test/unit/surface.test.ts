@@ -12,7 +12,13 @@ test("a masked SurfaceAppearance glows; one without a mask does not", () => {
 	})
 
 	assert.deepEqual(glowing.emission, { mask: "rbxassetid://1", strength: 2, tint: [1, 0.5, 0] })
-	assert.deepEqual(emissiveColor(glowing.emission).toArray(), [2, 1, 0])
+	// The tint is sRGB and three's colours are linear.
+	assert.deepEqual(
+		emissiveColor(glowing.emission)
+			.toArray()
+			.map((v) => +v.toFixed(4)),
+		[2, 0.4281, 0],
+	)
 
 	const plain = readSurface({
 		ColorMap: "rbxassetid://1",
