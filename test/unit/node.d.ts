@@ -20,7 +20,7 @@ declare module "node:assert/strict" {
 
 declare module "node:fs" {
 	export const readFileSync: (path: string, encoding: "utf8") => string
-	export const readdirSync: (path: string) => string[]
+	export const readdirSync: (path: string, options?: { recursive?: boolean }) => string[]
 }
 
 declare module "node:path" {
