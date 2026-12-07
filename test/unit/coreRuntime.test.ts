@@ -114,7 +114,7 @@ test("the localStorage sweep runs at most once a day", () => {
 	try {
 		const now = Date.now()
 		btrLocalStorage.refresh(now)
-		assert.deepEqual([...stored.keys()].sort(), ["ReBTRoblox:kept", "ReBTRoblox:sweptAt"])
+		assert.deepEqual([...stored.keys()].toSorted(), ["ReBTRoblox:kept", "ReBTRoblox:sweptAt"])
 
 		stored.set("btr-old", "1")
 		btrLocalStorage.refresh(now + 60e3)
