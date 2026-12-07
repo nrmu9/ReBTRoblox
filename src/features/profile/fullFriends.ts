@@ -14,7 +14,7 @@ export const fullFriendsFeature = defineFeature({
 	live: false,
 	async run(ctx) {
 		const profileId = ctx.params[0] ?? ""
-		const json = await waitForComponent(profileId, "UserProfileHeader")
+		const json = await waitForComponent(profileId, "UserProfileHeader", { signal: ctx.signal })
 		const header = componentOf(json, "UserProfileHeader")
 		const count = field(header, "counts", "friendsCount")
 

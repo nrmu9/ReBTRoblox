@@ -2,8 +2,8 @@ import { heldSpace, keepSpace } from "@/dom/holdSpace"
 import { api, orNull } from "@/api"
 import { html } from "@/dom/html"
 import { injectScript } from "@/platform/messaging"
-import { delay, formatNumber, formatUrlName } from "@/util"
-import { componentOf, profileSent, waitForComponent } from "@/features/profile/profileData"
+import { formatNumber, formatUrlName } from "@/util"
+import { componentOf, waitForComponent } from "@/features/profile/profileData"
 import { field, isId, type WithId } from "@/api/check"
 import type { GameDetails } from "@/api/endpoints/games"
 import type { Layout } from "@/features/profile/layout/types"
@@ -237,14 +237,9 @@ export const initGames = async (
 	})
 
 	// Experiences has the games added to the profile; Roblox doesn't always send it.
-	const listed = await Promise.race([
-		waitForComponent(profileId, "Experiences"),
-		delay(LISTED_WAIT).then(() =>
-			componentOf(profileSent(profileId), "Experiences")
-				? profileSent(profileId)
-				: orNull(api.profiles.components({ userId, components: ["Experiences"] })),
-		),
-	])
+	const listed =
+		(await waitForComponent(profileId, "Experiences", { timeout: LISTED_WAIT })) ??
+		(await orNull(api.profiles.components({ userId, components: ["Experiences"] })))
 
 	const listedIds = field(componentOf(listed, "Experiences"), "experiences")
 	const publicGames = await games

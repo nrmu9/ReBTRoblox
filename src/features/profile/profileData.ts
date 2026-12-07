@@ -18,9 +18,15 @@ const clear = () => {
 	for (const key of Object.keys(sent)) {
 		delete sent[key]
 	}
+
+	// Waits for the page Roblox swapped away end with it.
+	for (const stop of stops) {
+		stop()
+	}
 }
 
-// No timeout: after a tab freeze, an expired timer could run before the queued answer.
+const stops = new Set<() => void>()
+
 const listen = () => {
 	const signal = pageSignal()
 
@@ -60,22 +66,60 @@ export const profileSent = (profileId: string): ProfileJson | undefined => {
 	return sent[profileId]
 }
 
-/** Resolves once the page has sent this component of the profile. */
-export const waitForComponent = (profileId: string, component: string): Promise<ProfileJson> => {
+export interface ComponentWait {
+	/** Ms to wait before settling with null. */
+	timeout?: number
+	signal?: AbortSignal
+}
+
+/** Resolves once the page has sent this component of the profile; null past the timeout, an abort or the page. */
+export const waitForComponent = (
+	profileId: string,
+	component: string,
+	{ timeout, signal }: ComponentWait = {},
+): Promise<ProfileJson | null> => {
 	listen()
 
 	return new Promise((resolve) => {
+		let timer: ReturnType<typeof setTimeout> | undefined
+
+		const done = (json: ProfileJson | null) => {
+			waiters.delete(check)
+			stops.delete(stop)
+			clearTimeout(timer)
+			signal?.removeEventListener("abort", stop)
+			resolve(json)
+		}
+
 		const check = () => {
 			const json = sent[profileId]
 
 			if (json && componentOf(json, component)) {
-				waiters.delete(check)
-				resolve(json)
+				done(json)
+				return true
 			}
+
+			return false
+		}
+
+		const stop = () => done(null)
+
+		if (check() || signal?.aborted) {
+			if (signal?.aborted) {
+				stop()
+			}
+
+			return
 		}
 
 		waiters.add(check)
-		check()
+		stops.add(stop)
+		signal?.addEventListener("abort", stop, { once: true })
+
+		if (timeout !== undefined) {
+			// Looked at once more, in case the answer is queued behind the timer after a tab freeze.
+			timer = setTimeout(() => setTimeout(() => check() || stop()), timeout)
+		}
 	})
 }
 

@@ -5,7 +5,6 @@ import { ownFriends, thumbnails } from "@/api/cache"
 import { chunks, friendIdsOf } from "@/api/helpers"
 import { mutualIds, readInsights, type FriendInsight } from "@/features/profile/socialFacts"
 import { field } from "@/api/check"
-import { delay } from "@/util/delay"
 
 const FRIENDS_KEPT_FOR = 5 * 60e3
 
@@ -106,10 +105,7 @@ const WORN_WAIT = 4000
 
 /** Whether what they wear, as the profile page lists it, has one; it shows with a hidden inventory too. */
 const wearsAgeCheckItem = async (userId: number): Promise<boolean> => {
-	const sent = await Promise.race([
-		waitForComponent(String(userId), "CurrentlyWearing"),
-		delay(WORN_WAIT).then(() => null),
-	])
+	const sent = await waitForComponent(String(userId), "CurrentlyWearing", { timeout: WORN_WAIT })
 	const worn = field(componentOf(sent, "CurrentlyWearing"), "assets")
 
 	return (

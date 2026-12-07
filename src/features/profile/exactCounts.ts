@@ -1,8 +1,8 @@
 import { api, orNull } from "@/api"
 import { defineFeature, type FeatureContext } from "@/runtime/define"
 import { expectFound } from "@/dev/health"
-import { delay, formatNumber } from "@/util"
-import { componentOf, profileSent, waitForComponent } from "@/features/profile/profileData"
+import { formatNumber } from "@/util"
+import { componentOf, waitForComponent } from "@/features/profile/profileData"
 import { field } from "@/api/check"
 
 const ROUNDED_COUNT = /^[\d.,]+[KMB]\+?\s+(Friends|Followers|Following)$/
@@ -62,20 +62,16 @@ export const profileExactCountsFeature = defineFeature({
 		}
 
 		// Usually in long before the counts are drawn.
-		const counts = Promise.race([
-			waitForComponent(profileId, "UserProfileHeader").then((json) =>
-				field(componentOf(json, "UserProfileHeader"), "counts"),
-			),
-			delay(HEADER_WAIT).then(() => {
-				if (!ctx.signal.aborted) {
-					expectFound(
-						"the profile header sent by the page",
-						componentOf(profileSent(profileId), "UserProfileHeader"),
-					)
-				}
-				return null
-			}),
-		])
+		const counts = waitForComponent(profileId, "UserProfileHeader", {
+			timeout: HEADER_WAIT,
+			signal: ctx.signal,
+		}).then((json) => {
+			if (!json && !ctx.signal.aborted) {
+				expectFound("the profile header sent by the page", null)
+			}
+
+			return json && field(componentOf(json, "UserProfileHeader"), "counts")
+		})
 
 		showExactCounts(ctx, userId, () => counts)
 	},

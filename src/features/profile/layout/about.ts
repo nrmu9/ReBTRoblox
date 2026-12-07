@@ -1,7 +1,7 @@
 import { expectFound } from "@/dev/health"
 import { html } from "@/dom/html"
 import { injectScript } from "@/platform/messaging"
-import { delay, formatNumber } from "@/util"
+import { formatNumber } from "@/util"
 import { componentOf, profileSent, waitForComponent, type ProfileJson } from "@/features/profile/profileData"
 import { field } from "@/api/check"
 import { sumVisits } from "@/features/social/parse"
@@ -22,16 +22,12 @@ const ABOUT_WAIT = 4000
 
 // A profile that blocked you leaves About out of everything it sends, so it's asked directly.
 const loadAbout = ({ userId, profileId }: Layout): Promise<ProfileJson | null> =>
-	Promise.race([
-		waitForComponent(profileId, "About"),
-		delay(ABOUT_WAIT).then(() => {
-			// Settled already when the page sent it, so it is not asked for again.
-			const sent = expectFound("About sent by the page", componentOf(profileSent(profileId), "About"))
-			return sent
-				? (profileSent(profileId) ?? null)
-				: orNull(api.profiles.components({ userId, components: ["About", "Actions"] }))
-		}),
-	])
+	waitForComponent(profileId, "About", { timeout: ABOUT_WAIT }).then(
+		(json) =>
+			json ??
+			(expectFound("About sent by the page", null),
+			orNull(api.profiles.components({ userId, components: ["About", "Actions"] }))),
+	)
 
 /** Roblox's own "more" under a bio, for text taller than its box. */
 export const addShowMore = (desc: HTMLElement): void => {
