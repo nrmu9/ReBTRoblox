@@ -2521,21 +2521,31 @@ a:hover .btr-qp,
 	}
 }
 
+/* Roblox's own badge: 24px, its text 12px on a 12px line, centred by flex. */
 .btr-label-chip {
-	display: block;
-	flex: 0 1 auto;
-	width: fit-content;
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	box-sizing: border-box;
 	min-width: 0;
 	max-width: 100%;
-	height: 20px;
+	height: 24px;
 	padding: 0 8px;
-	overflow: hidden;
 	border-radius: 999px;
 	background: var(--btr-label-bg);
 	color: var(--btr-label-fg);
+	vertical-align: middle;
+
+	&:first-child {
+		flex-shrink: 1;
+	}
+}
+
+.btr-label-text {
+	overflow: hidden;
 	font-size: 12px;
 	font-weight: 600;
-	line-height: 20px;
+	line-height: 12px;
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
@@ -2697,12 +2707,15 @@ a:hover .btr-qp,
 	background: none;
 	cursor: pointer;
 
+	/* The size of the friend and follower counts beside them. */
 	.btr-label-chip {
 		height: 32px;
 		padding: 0 12px;
+	}
+
+	.btr-label-text {
 		font-size: 14px;
-		font-weight: 600;
-		line-height: 32px;
+		line-height: 14px;
 	}
 
 	&:hover .btr-label-chip {

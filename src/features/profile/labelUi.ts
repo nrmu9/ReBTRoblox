@@ -19,7 +19,7 @@ import {
 } from "@/features/profile/labelBook"
 import { onLabelsChange, personLabels, readLabels, writeLabels } from "@/features/profile/labels"
 import { formatNumber } from "@/util"
-import { labelChip, labelDot } from "@/features/profile/labelChips"
+import { labelChip, labelDot, setChipText } from "@/features/profile/labelChips"
 
 /** A radio group of the palette's colours. */
 export const colorPicker = (initial: LabelColor, onPick: (color: LabelColor) => void) => {
@@ -96,7 +96,7 @@ const newLabelForm = (onAdd: (id: number) => void) => {
 	})
 
 	const showPreview = () => {
-		preview.textContent = name.input.value.trim() || "Preview"
+		setChipText(preview, name.input.value.trim() || "Preview")
 		problem.textContent = ""
 	}
 
