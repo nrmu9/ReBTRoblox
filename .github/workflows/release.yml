@@ -29,7 +29,6 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .node-version
-          cache: npm
 
       - name: Verify the tag is signed by the repository owner
         env:
