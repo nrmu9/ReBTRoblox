@@ -1,23 +1,17 @@
-import { onDomChanged, setImmediate } from "@/dom/util"
+import { setImmediate } from "@/dom/util"
 import { IS_CHROME } from "@/platform/env"
 import { backgroundScript, contentScript } from "@/platform/messaging"
 import type { ContextMenuItems } from "@/platform/messages"
 import { SETTINGS } from "@/platform/settings"
 import { off, on } from "@/dom/events"
-
-type MenuContext = "link" | "page"
-
-/** One entry of the menu, as chrome.contextMenus.create takes it, plus when it shows. */
-interface MenuItem {
-	id: string
-	title: string
-	contexts: [MenuContext]
-	targetUrlPatterns?: string[]
-	documentUrlPatterns?: string[]
-	parentId?: string
-	disabledByDefault?: boolean
-	isParent?: boolean
-}
+import {
+	createProps,
+	menuItems,
+	planMenu,
+	readMenuId,
+	type MenuContext,
+	type MenuProps,
+} from "@/features/site/contextMenuPlan"
 
 /** What a page element adds to the menu, by item id: true to show it, or the value it copies. */
 export type MenuValues = Record<string, unknown>
@@ -34,381 +28,177 @@ interface PageEntry {
 	kill: () => void
 }
 
-const sameItem = (item: MenuItem, last: MenuItem) => {
-	const lastValues = new Map<string, unknown>(Object.entries(last))
+/** Firefox's menus API, which can rebuild a menu while it's open. */
+interface FirefoxMenus {
+	onShown: { addListener(listener: (info: unknown, tab?: chrome.tabs.Tab) => void): void }
+	refresh(): void
+}
 
-	return Object.entries(item).every(([key, value]) => {
-		const lastValue = lastValues.get(key)
-
-		return Array.isArray(value) && Array.isArray(lastValue) && value.length === lastValue.length
-			? value.every((entry, index) => lastValue[index] === entry)
-			: value === lastValue
-	})
+const copyValue = (menuId: string, data: unknown, linkUrl: string): unknown => {
+	switch (menuId.replace(/_page$/, "")) {
+		case "assetLink":
+		case "bundleLink":
+		case "badgeLink":
+		case "gamepassLink":
+		case "pluginLink":
+		case "productLink":
+			return (
+				data ??
+				linkUrl.replace(
+					/^.*(?:[&?]id=|\/(?:catalog|library|bundles|badges|game-pass|passes|developer-products|plugins|places|marketplace(?:\/asset)?|store(?:\/asset)?)\/(?:refer\/)?)(\d+).*$/i,
+					"$1",
+				)
+			)
+		case "placeLink":
+			return data ?? linkUrl.replace(/^.*(?:[&?]placeid=|\/games\/|\/places\/)(\d+).*$/i, "$1")
+		case "userLink":
+			return data ?? linkUrl.replace(/^.*(?:\/users\/)(\d+).*$/i, "$1")
+		case "groupLink":
+			return (
+				data ??
+				linkUrl.replace(/^.*(?:groups?.aspx.*[?&]gid=|\/groups\/|\/communities\/)(\d+).*$/i, "$1")
+			)
+		case "universeLink":
+			return data ?? linkUrl.replace(/^.*(?:[&?]id=|\/experiences\/)(\d+).*$/i, "$1")
+		case "roleId":
+		case "roleRank":
+		case "instanceId":
+			return data
+		default:
+			return undefined
+	}
 }
 
 const startBackgroundMenu = () => {
-	const menu = {
-		applying: false,
-		updating: false,
-		lastEnabledItems: null as MenuItem[] | null,
-		customContextMenuItems: null as ContextMenuItems | null,
+	const items = menuItems()
+	const canCopy = !!navigator.clipboard?.writeText
+	const ignoreError = () => void chrome.runtime.lastError
 
-		items: [
-			{
-				id: "copyParent",
-				title: "Copy…",
-				contexts: ["link"],
-				disabledByDefault: true,
-				isParent: true,
-			},
-			{
-				id: "assetLink",
-				title: "Copy asset ID",
-				contexts: ["link"],
-				targetUrlPatterns: [
-					"*://*.roblox.com/*-item?*id=*",
-					"*://*.roblox.com/catalog/*",
-					"*://*.roblox.com/library/*",
-					"*://*.roblox.com/My/Item.aspx*ID=*",
-					"*://create.roblox.com/dashboard/creations/catalog/*",
-					"*://create.roblox.com/dashboard/creations/marketplace/*",
-					"*://create.roblox.com/dashboard/creations/store/*",
-					"*://create.roblox.com/marketplace/asset/*",
-					"*://create.roblox.com/store/asset/*",
-				],
-			},
-			{
-				id: "bundleLink",
-				title: "Copy bundle ID",
-				contexts: ["link"],
-				targetUrlPatterns: ["*://*.roblox.com/bundles/*/*"],
-			},
-			{
-				id: "badgeLink",
-				title: "Copy badge ID",
-				contexts: ["link"],
-				targetUrlPatterns: ["*://*.roblox.com/badges/*/*"],
-			},
-			{
-				id: "pluginLink",
-				title: "Copy plugin ID",
-				contexts: ["link"],
-				targetUrlPatterns: ["*://*.roblox.com/plugins/*/*"],
-			},
-			{
-				id: "gamepassLink",
-				title: "Copy game pass ID",
-				contexts: ["link"],
-				targetUrlPatterns: [
-					"*://*.roblox.com/game-pass/*/*",
-					"*://create.roblox.com/dashboard/creations/experiences/*/passes/*",
-				],
-			},
-			{
-				id: "productLink",
-				title: "Copy product ID",
-				contexts: ["link"],
-				targetUrlPatterns: [
-					"*://create.roblox.com/dashboard/creations/experiences/*/developer-products/*",
-				],
-			},
-			{
-				id: "groupLink",
-				title: "Copy community ID",
-				contexts: ["link"],
-				targetUrlPatterns: [
-					"*://*.roblox.com/*roup.aspx*gid=*",
-					"*://*.roblox.com/*roups.aspx*gid=*",
-					"*://*.roblox.com/groups/*/*",
-					"*://*.roblox.com/communities/*/*",
-				],
-			},
-			{
-				id: "placeLink",
-				title: "Copy place ID",
-				contexts: ["link"],
-				targetUrlPatterns: [
-					"*://*.roblox.com/games/*/*",
-					"*://*.roblox.com/refer?*PlaceId=*",
-					"*://*.roblox.com/games/refer?*PlaceId=*",
-					"*://create.roblox.com/dashboard/creations/experiences/*/places/*",
-				],
-			},
-			{
-				id: "universeLink",
-				title: "Copy game ID",
-				contexts: ["link"],
-				targetUrlPatterns: [
-					"*://*.roblox.com/universes/*id=*",
-					"*://create.roblox.com/dashboard/creations/experiences/*/overview",
-				],
-			},
-			{
-				id: "userLink",
-				title: "Copy user ID",
-				contexts: ["link"],
-				targetUrlPatterns: ["*://*.roblox.com/users/*/*"],
-			},
+	/** What each tab's hovered elements add, by tab id. */
+	const byTab = new Map<number, ContextMenuItems>()
+	let shownTab: number | null = null
 
-			{
-				id: "instanceId",
-				title: "Copy server ID",
-				contexts: ["link"],
-				disabledByDefault: true,
-			},
+	// The fixed items are made once, then only shown or hidden; page values come and go as their own items.
+	const visible = new Map<string, boolean>()
+	let custom: MenuProps[] = []
+	let built: Promise<void> | null = null
+	let ready = false
 
-			{
-				id: "roleParent",
-				title: "Copy role…",
-				contexts: ["link"],
-				disabledByDefault: true,
-				isParent: true,
-			},
-			{
-				id: "roleRank",
-				title: "Copy role rank",
-				contexts: ["link"],
-				disabledByDefault: true,
-			},
-			{
-				id: "roleId",
-				title: "Copy role ID",
-				contexts: ["link"],
-				disabledByDefault: true,
-			},
-		] as MenuItem[],
+	const build = () =>
+		(built ??= new Promise<void>((resolve) => {
+			chrome.contextMenus.removeAll(() => {
+				ignoreError()
 
-		onClick(info: chrome.contextMenus.OnClickData, tab?: chrome.tabs.Tab) {
-			const copyToClipboard = (value: unknown) => {
-				const text = String(value)
-
-				if (navigator.clipboard?.writeText) {
-					void navigator.clipboard.writeText(text)
-				} else if (tab?.id !== undefined) {
-					void chrome.scripting.executeScript({
-						target: { tabId: tab.id, frameIds: [info.frameId ?? 0] },
-						func: (text) => navigator.clipboard.writeText(text),
-						args: [text],
-					})
+				for (const item of items) {
+					chrome.contextMenus.create({ ...createProps(item, canCopy), visible: false }, ignoreError)
+					visible.set(item.id, false)
 				}
-			}
 
-			const linkUrl = info.linkUrl ?? info.pageUrl ?? ""
+				resolve()
+			})
+		}))
 
-			let menuId = String(info.menuItemId)
-			let data: unknown = null
+	const apply = () => {
+		const plan = planMenu(
+			items,
+			SETTINGS.get("general.enableContextMenus"),
+			shownTab === null ? null : (byTab.get(shownTab) ?? null),
+			canCopy,
+		)
 
-			const custom = /^custom!([^!]+)!(.*)$/.exec(menuId)
-
-			if (menuId.startsWith("custom!") && custom) {
-				menuId = custom[1] ?? ""
-				data = JSON.parse(custom[2] ?? "")
-			}
-
-			switch (menuId.replace(/_page$/, "")) {
-				case "assetLink":
-				case "bundleLink":
-				case "badgeLink":
-				case "gamepassLink":
-				case "pluginLink":
-				case "productLink": {
-					const assetId =
-						data ??
-						linkUrl.replace(
-							/^.*(?:[&?]id=|\/(?:catalog|library|bundles|badges|game-pass|passes|developer-products|plugins|places|marketplace(?:\/asset)?|store(?:\/asset)?)\/(?:refer\/)?)(\d+).*$/i,
-							"$1",
-						)
-					copyToClipboard(assetId)
-					break
-				}
-				case "placeLink": {
-					const placeId =
-						data ?? linkUrl.replace(/^.*(?:[&?]placeid=|\/games\/|\/places\/)(\d+).*$/i, "$1")
-					copyToClipboard(placeId)
-					break
-				}
-				case "userLink": {
-					const userId = data ?? linkUrl.replace(/^.*(?:\/users\/)(\d+).*$/i, "$1")
-					copyToClipboard(userId)
-					break
-				}
-				case "groupLink": {
-					const groupId =
-						data ??
-						linkUrl.replace(
-							/^.*(?:groups?.aspx.*[?&]gid=|\/groups\/|\/communities\/)(\d+).*$/i,
-							"$1",
-						)
-					copyToClipboard(groupId)
-					break
-				}
-				case "universeLink": {
-					const universeId =
-						data ?? linkUrl.replace(/^.*(?:[&?]id=|\/experiences\/)(\d+).*$/i, "$1")
-					copyToClipboard(universeId)
-					break
-				}
-				case "roleId":
-				case "roleRank":
-				case "instanceId": {
-					copyToClipboard(data)
-					break
-				}
-			}
-		},
-
-		apply() {
-			if (!this.applying) {
-				this.applying = true
-
-				chrome.contextMenus.removeAll(() => {
-					this.applying = false
-
-					for (const params of this.lastEnabledItems ?? []) {
-						chrome.contextMenus.create(params)
-					}
-				})
-			}
-		},
-
-		update() {
-			if (this.updating) {
-				return
-			}
-			this.updating = true
-
-			setTimeout(() => {
-				SETTINGS.load(() => {
-					this.updating = false
-
-					if (!SETTINGS.get("general.enableContextMenus")) {
-						this.lastEnabledItems = null
-						this.apply()
-						return
-					}
-
-					const enabledItemsById: Record<string, MenuItem> = {}
-					const enabledItems: MenuItem[] = []
-					const menuOf = new Map<MenuItem, MenuItem>()
-
-					for (const item of this.items) {
-						const params = { ...item }
-						menuOf.set(params, item)
-
-						delete params.disabledByDefault
-						delete params.isParent
-
-						let enabled = !item.disabledByDefault
-
-						if (this.customContextMenuItems) {
-							const value = this.customContextMenuItems.items[item.id]
-
-							if (value !== null && value !== undefined && value !== false) {
-								if (!item.isParent) {
-									params.id = `custom!${item.id}!${JSON.stringify(value)}`
-								}
-
-								delete params.documentUrlPatterns
-								delete params.targetUrlPatterns
-
-								enabled = true
-							} else {
-								enabled =
-									enabled &&
-									value !== false &&
-									!this.customContextMenuItems.types.includes(item.contexts[0])
-							}
-						}
-
-						if (!params.documentUrlPatterns) {
-							if (!(params.contexts[0] === "link" && navigator.clipboard?.writeText)) {
-								// Roblox domains only, unless the background can set the clipboard itself.
-								params.documentUrlPatterns = ["*://*.roblox.com/*", "*://*.rbxcdn.com/*"]
-							}
-						}
-
-						if (enabled) {
-							enabledItemsById[item.id] = params
-							enabledItems.push(params)
-						}
-					}
-
-					for (const params of enabledItems) {
-						const item = menuOf.get(params)
-						const suffix = params.contexts[0] === "page" ? "_page" : ""
-						const parent =
-							!item?.isParent && item?.id.startsWith("role")
-								? enabledItemsById["roleParent" + suffix]
-								: enabledItemsById["copyParent" + suffix]
-
-						// Left out rather than null for a top level item, which chrome reads the same.
-						if (parent && parent !== params) {
-							params.parentId = parent.id
-						}
-					}
-
-					const lastEnabledItems = this.lastEnabledItems
-					const identical =
-						!!lastEnabledItems &&
-						lastEnabledItems.length === enabledItems.length &&
-						enabledItems.every((item, i) => {
-							const last = lastEnabledItems[i]
-							return !!last && sameItem(item, last)
-						})
-
-					if (identical) {
-						return
-					}
-
-					this.lastEnabledItems = enabledItems
-					this.apply()
-				})
-			}, 0)
-		},
-	}
-
-	for (const entry of menu.items) {
-		if (entry.targetUrlPatterns) {
-			for (const pattern of entry.targetUrlPatterns.toReversed()) {
-				const index = pattern.indexOf(".roblox.com/") + 11
-
-				if (index !== -1) {
-					entry.targetUrlPatterns.push(`${pattern.slice(0, index)}/*${pattern.slice(index)}`)
-				}
+		for (const [id, show] of Object.entries(plan.visible)) {
+			if (visible.get(id) !== show) {
+				visible.set(id, show)
+				chrome.contextMenus.update(id, { visible: show }, ignoreError)
 			}
 		}
-	}
 
-	for (const entry of menu.items.slice()) {
-		const pageEntry: MenuItem = { ...entry }
+		const key = (props: MenuProps) => JSON.stringify(props)
+		const wanted = new Set(plan.custom.map(key))
+		const had = new Set(custom.map(key))
 
-		if (pageEntry.targetUrlPatterns) {
-			pageEntry.documentUrlPatterns = pageEntry.targetUrlPatterns
-		} else {
-			delete pageEntry.documentUrlPatterns
+		for (const props of custom) {
+			if (!wanted.has(key(props))) {
+				chrome.contextMenus.remove(props.id, ignoreError)
+			}
 		}
 
-		pageEntry.contexts = ["page"]
-		pageEntry.id = pageEntry.id + "_page"
+		for (const props of plan.custom) {
+			if (!had.has(key(props))) {
+				chrome.contextMenus.create(props, ignoreError)
+			}
+		}
 
-		delete pageEntry.targetUrlPatterns
-		menu.items.push(pageEntry)
+		custom = plan.custom
 	}
 
-	chrome.contextMenus.onClicked.addListener((info, tab) => menu.onClick(info, tab))
-	SETTINGS.onChange("general.enableContextMenus", () => menu.update())
+	let queued = false
+	const sync = () => {
+		if (queued) {
+			return
+		}
+
+		queued = true
+		void Promise.all([build(), new Promise<void>((resolve) => SETTINGS.load(resolve))]).then(() => {
+			queued = false
+			ready = true
+			apply()
+		})
+	}
+
+	chrome.contextMenus.onClicked.addListener((info, tab) => {
+		const { id, data } = readMenuId(info.menuItemId)
+		const value = copyValue(id, data, info.linkUrl ?? info.pageUrl ?? "")
+
+		if (value === undefined || value === null) {
+			return
+		}
+
+		const text = String(value)
+
+		if (navigator.clipboard?.writeText) {
+			void navigator.clipboard.writeText(text)
+		} else if (tab?.id !== undefined) {
+			void chrome.scripting.executeScript({
+				target: { tabId: tab.id, frameIds: [info.frameId ?? 0] },
+				func: (text) => navigator.clipboard.writeText(text),
+				args: [text],
+			})
+		}
+	})
+
+	SETTINGS.onChange("general.enableContextMenus", sync)
 
 	if (IS_CHROME) {
-		chrome.runtime.onInstalled.addListener(() => menu.update())
-		chrome.runtime.onStartup.addListener(() => menu.update())
+		// The menu outlives the worker, so a new worker only builds it again when it's asked to.
+		chrome.runtime.onInstalled.addListener(sync)
+		chrome.runtime.onStartup.addListener(sync)
 	} else {
-		menu.update()
+		sync()
+
+		// Built for the tab it opened in, so another tab's last hover never shows here.
+		const menus = (chrome as unknown as { menus?: FirefoxMenus }).menus
+		menus?.onShown.addListener((_, tab) => {
+			if (ready && tab?.id !== undefined && tab.id !== shownTab) {
+				shownTab = tab.id
+				apply()
+				menus.refresh()
+			}
+		})
 	}
 
 	contentScript.listenAll({
-		setCustomContextMenuItems(items) {
-			menu.customContextMenuItems = items
-			menu.update()
+		setCustomContextMenuItems(found, _, port) {
+			const tabId = port.sender?.tab?.id ?? -1
+
+			if (found) {
+				byTab.set(tabId, found)
+			} else {
+				byTab.delete(tabId)
+			}
+
+			shownTab = tabId
+			sync()
 		},
 	})
 }
@@ -418,14 +208,17 @@ const createPageMenu = () => {
 		customContextMenus: new WeakMap<Element, PageEntry>(),
 		activeContextMenus: new Set<PageEntry>(),
 
+		initialized: false,
 		needsUpdate: false,
 		hasFocus: false,
+		sentItems: false,
 
 		update() {
 			this.needsUpdate = false
+			this.prune()
 			let menuItems: ContextMenuItems | null = null
 
-			if (this.activeContextMenus.size > 0) {
+			if (this.activeContextMenus.size > 0 && this.hasFocus && !document.hidden) {
 				const targets: Partial<Record<MenuContext, PageEntry>> = {}
 
 				for (const entry of this.activeContextMenus) {
@@ -453,17 +246,33 @@ const createPageMenu = () => {
 				menuItems = found
 			}
 
-			backgroundScript.send("setCustomContextMenuItems", menuItems)
+			// Each message can wake the background, so an empty menu is only sent once.
+			if (menuItems || this.sentItems) {
+				this.sentItems = !!menuItems
+				backgroundScript.send("setCustomContextMenuItems", menuItems)
+			}
+		},
+
+		scheduleUpdate() {
+			if (!this.needsUpdate) {
+				this.needsUpdate = true
+				setImmediate(() => this.update())
+			}
+		},
+
+		/** React can swap a hovered element out without a mouseleave, which would leave its items up. */
+		prune() {
+			for (const entry of this.activeContextMenus) {
+				if (!entry.element.isConnected) {
+					entry.kill()
+				}
+			}
 		},
 
 		onFocus() {
 			if (!this.hasFocus) {
 				this.hasFocus = true
-
-				if (!this.needsUpdate) {
-					this.needsUpdate = true
-					setImmediate(() => this.update())
-				}
+				this.scheduleUpdate()
 			}
 		},
 
@@ -474,11 +283,39 @@ const createPageMenu = () => {
 			}
 		},
 
+		init() {
+			if (this.initialized) {
+				return
+			}
+
+			this.initialized = true
+			const root = document.documentElement
+
+			on(root, "mouseenter", () => this.onFocus())
+			on(root, "mouseleave", () => this.onFocusLost())
+			on(document, "visibilitychange", () => (document.hidden ? this.onFocusLost() : undefined))
+			document.addEventListener(
+				"mouseover",
+				() => {
+					if (this.activeContextMenus.size > 0) {
+						this.prune()
+					}
+				},
+				{ capture: true, passive: true },
+			)
+
+			if (root.matches(":hover")) {
+				this.onFocus()
+			}
+		},
+
 		getCustomContextMenu(element: Element) {
 			return this.customContextMenus.get(element)
 		},
 
 		setCustomContextMenu(element: Element, items: MenuValues) {
+			this.init()
+
 			const lastEntry = this.customContextMenus.get(element)
 			const type = element.nodeName === "A" ? "link" : "page"
 
@@ -517,25 +354,18 @@ const createPageMenu = () => {
 
 					menu.onFocus()
 					this.activeContextMenus.add(entry)
-
-					if (!this.needsUpdate) {
-						this.needsUpdate = true
-						setImmediate(() => this.update())
-					}
+					this.scheduleUpdate()
 				},
 
 				onHoverEnd: () => {
+					// Not checking entry.alive, so a killed entry still leaves the menu.
 					if (!entry.hoverState) {
 						return
-					} // intentionally not checking entry.alive
+					}
 					entry.hoverState = false
 
 					this.activeContextMenus.delete(entry)
-
-					if (!this.needsUpdate) {
-						this.needsUpdate = true
-						setImmediate(() => this.update())
-					}
+					this.scheduleUpdate()
 				},
 
 				onContextMenu: (event: Event) => {
@@ -567,23 +397,6 @@ const createPageMenu = () => {
 			if (element.matches(":hover")) {
 				entry.onHover()
 			}
-		},
-
-		init() {
-			on(document.documentElement, "mouseenter", () => menu.onFocus())
-			on(document.documentElement, "mouseleave", () => menu.onFocusLost())
-
-			if (document.documentElement.matches(":hover")) {
-				menu.onFocus()
-			}
-
-			onDomChanged(() => {
-				for (const entry of menu.activeContextMenus) {
-					if (!document.documentElement.contains(entry.element)) {
-						entry.kill()
-					}
-				}
-			})
 		},
 	}
 
