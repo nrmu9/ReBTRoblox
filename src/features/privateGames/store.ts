@@ -1,9 +1,7 @@
 import { html } from "@/dom/html"
-import { field } from "@/api/check"
-import { btrLocalStorage } from "@/platform/localStorage"
 import { api, orNull, pages } from "@/api"
 import { loadGamePasses } from "@/features/game/storeData"
-import { putRecent, readRecent } from "@/util/recent"
+import { rememberPassPlaces } from "@/features/privateGames/passPlaces"
 import { formatNumber, formatUrlName } from "@/util"
 import { type PlaceInfo, getIcons } from "@/features/privateGames/data"
 import { req } from "@/dom/query"
@@ -99,40 +97,6 @@ const getSubscriptions = async (universeId: number): Promise<Subscription[] | nu
 			period: text(sub["subscriptionPeriod"]).toLowerCase() || "month",
 			iconId: num(sub["iconImageAssetId"]),
 		}))
-}
-
-const PASS_PLACES_KEY = "privateGames.passPlaces"
-/** Passes remembered at most, newest kept. */
-const MAX_PASS_PLACES = 500
-
-export interface PassPlace {
-	placeId: number
-	universeId: number
-	name: string
-}
-
-const isPassPlace = (value: unknown): value is PassPlace =>
-	!!num(field(value, "placeId")) && !!num(field(value, "universeId"))
-
-/** Nothing about a pass says its game, which its page needs for "Use this Pass in". */
-const rememberPassPlaces = (passes: Pass[], place: PlaceInfo) => {
-	const known = readRecent(btrLocalStorage.getItem(PASS_PLACES_KEY), isPassPlace)
-	const kept = putRecent(
-		known,
-		passes.map((pass): [string, PassPlace] => [
-			String(pass.id),
-			{ placeId: place.placeId, universeId: place.universeId, name: place.name },
-		]),
-		MAX_PASS_PLACES,
-	)
-
-	btrLocalStorage.setItem(PASS_PLACES_KEY, kept)
-}
-
-/** Only known if its private game page was opened on this browser. */
-export const passPlace = (passId: number): PassPlace | null => {
-	const entry = readRecent(btrLocalStorage.getItem(PASS_PLACES_KEY), isPassPlace).get(String(passId))
-	return entry ? { placeId: entry.placeId, universeId: entry.universeId, name: text(entry.name) } : null
 }
 
 const price = (robux: number | null) =>
@@ -265,7 +229,10 @@ export const loadStore = async (pane: HTMLElement, universeId: number, place: Pl
 	}
 
 	if (passes.length) {
-		rememberPassPlaces(passes, place)
+		rememberPassPlaces(
+			passes.map((pass) => pass.id),
+			{ placeId: place.placeId, universeId: place.universeId, name: place.name },
+		)
 
 		const section = html`<div id="rbx-game-passes" class="container-list game-dev-store game-passes">
 			<div class="container-header"><h3>Passes</h3></div>
