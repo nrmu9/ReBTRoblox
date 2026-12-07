@@ -32,6 +32,14 @@ export const setupReloadPrompt = (modal: OpenSettingsModal) => {
 		"itemdetails.explorerButton",
 		"itemdetails.downloadButton",
 		"itemdetails.contentButton",
+		"general.slashToSearch",
+		"general.streamerMode",
+		"navigation.hideMessageCount",
+		"navigation.hideRequestCount",
+		"inventory.defaultTab",
+		"profile.friendsTab",
+		"messages.defaultTab",
+		"profile.usernameInTitle",
 	])
 
 	const bar: HTMLElement = req(modal.settingsDiv, ".btr-settings-reload")
