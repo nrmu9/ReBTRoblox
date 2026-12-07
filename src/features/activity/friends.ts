@@ -3,12 +3,19 @@ import type { FriendAction } from "@/platform/messages"
 import { delay } from "@/util"
 import { readChicagoTime } from "@/util/date"
 import { friendDiff } from "@/features/activity/diff"
-import { requestStep } from "@/features/activity/requestStep"
+import {
+	pruneReceived,
+	requestStep,
+	withFriendChange,
+	type RequestDirection,
+} from "@/features/activity/requestStep"
+import { friendIdsOf } from "@/api/helpers"
 import { bannedAmong, namesFor, removedBecause, userNames } from "@/features/activity/users"
 import { queueUnfriendAlerts } from "@/features/activity/unfriendAlert"
 import {
 	announceChange,
 	committed,
+	deleteState,
 	done,
 	getState,
 	isFull,
@@ -101,11 +108,21 @@ const compareNow = async (userId: number, allIds: number[]): Promise<number | nu
 	return added.length - removed.length
 }
 
-const REQUESTS_KEY = "requests"
+// Each account has its own; this one was shared by every account signed in before.
+const LEGACY_REQUESTS_KEY = "requests"
+const requestsKey = (ownUserId: number) => `requests:${ownUserId}`
 
 interface Requests {
 	/** Requests seen, by the other person, and which way each went. */
-	pending: Record<string, "received" | "sent">
+	pending: Record<string, RequestDirection>
+}
+
+const readRequests = async (ownUserId: number): Promise<Requests | undefined> =>
+	(await getState<Requests>(requestsKey(ownUserId))) ?? (await getState<Requests>(LEGACY_REQUESTS_KEY))
+
+const saveRequests = async (ownUserId: number, requests: Requests) => {
+	await setState(requestsKey(ownUserId), requests)
+	await deleteState(LEGACY_REQUESTS_KEY)
 }
 
 interface IncomingRequest {
@@ -113,19 +130,32 @@ interface IncomingRequest {
 	sentAt: number
 }
 
-const incomingRequests = async (): Promise<IncomingRequest[] | null> => {
-	const entries = await pages(api.friends.requests, {}, { maxPages: 5 })
+const REQUEST_PAGES = 5
 
-	return (
-		entries?.flatMap((entry) => {
+/** `whole` when the list ended before the page limit. */
+const incomingRequests = async (): Promise<{ requests: IncomingRequest[]; whole: boolean } | null> => {
+	let read = 0
+	const entries = await pages(
+		api.friends.requests,
+		{},
+		{ maxPages: REQUEST_PAGES, onPage: (index) => (read = index + 1) },
+	)
+
+	if (!entries) {
+		return null
+	}
+
+	return {
+		whole: read < REQUEST_PAGES,
+		requests: entries.flatMap((entry) => {
 			const request = isRecord(entry["friendRequest"]) ? entry["friendRequest"] : {}
 			const senderId = request["senderId"] ?? entry["id"]
 
 			return isId(senderId)
 				? [{ senderId, sentAt: readChicagoTime(request["sentAt"]) ?? Date.now() }]
 				: []
-		}) ?? null
-	)
+		}),
+	}
 }
 
 const logRequests = async (
@@ -180,14 +210,24 @@ const correctRequest = async (
 }
 
 const compareRequestsNow = async (ownUserId: number) => {
-	const incoming = await incomingRequests()
+	const read = await incomingRequests()
 
-	if (!incoming) {
+	if (!read) {
 		return
 	}
 
-	const state = (await getState<Requests>(REQUESTS_KEY)) ?? { pending: {} }
-	const first = !(await getState<Requests>(REQUESTS_KEY))
+	const incoming = read.requests
+	const saved = await readRequests(ownUserId)
+	const first = !saved
+	const state: Requests = {
+		pending:
+			saved && read.whole
+				? pruneReceived(
+						saved.pending,
+						incoming.map((r) => r.senderId),
+					)
+				: { ...saved?.pending },
+	}
 	const fresh = incoming.filter((request) => !state.pending[request.senderId])
 	// Logged as yours, though it is waiting for you: a live event got there first.
 	const mistaken = incoming.filter((request) => state.pending[request.senderId] === "sent")
@@ -196,7 +236,7 @@ const compareRequestsNow = async (ownUserId: number) => {
 		state.pending[request.senderId] = "received"
 	}
 
-	await setState(REQUESTS_KEY, state)
+	await saveRequests(ownUserId, state)
 
 	for (const request of mistaken) {
 		await correctRequest(ownUserId, request.senderId, "requestReceived", request.sentAt)
@@ -221,6 +261,12 @@ let declinedAllAt = 0
 const OWN_WINDOW = 2 * 60e3
 
 export const noteOwnAction = (otherId: number, action: FriendAction): void => {
+	for (const [id, own] of ownActions) {
+		if (Date.now() - own.at >= OWN_WINDOW) {
+			ownActions.delete(id)
+		}
+	}
+
 	if (action === "declineAll") {
 		declinedAllAt = Date.now()
 	} else if (Number.isSafeInteger(otherId)) {
@@ -279,11 +325,11 @@ const endedBy = async (otherId: number, yours: string) => {
 }
 
 const onRequestNow = async (ownUserId: number, otherId: number, type: string) => {
-	const state = (await getState<Requests>(REQUESTS_KEY)) ?? { pending: {} }
+	const state: Requests = { pending: { ...(await readRequests(ownUserId))?.pending } }
 
 	if (type === "FriendshipRequested") {
 		const findIncoming = async () =>
-			(await incomingRequests())?.find((request) => request.senderId === otherId) ?? null
+			(await incomingRequests())?.requests.find((request) => request.senderId === otherId) ?? null
 
 		// Add Friend can accept their request, and Roblox's list can lag its event, so ask again.
 		let received = await findIncoming()
@@ -305,7 +351,7 @@ const onRequestNow = async (ownUserId: number, otherId: number, type: string) =>
 		const before = state.pending[otherId]
 
 		state.pending[otherId] = direction
-		await setState(REQUESTS_KEY, state)
+		await saveRequests(ownUserId, state)
 
 		const step = requestStep(before, direction)
 
@@ -317,7 +363,7 @@ const onRequestNow = async (ownUserId: number, otherId: number, type: string) =>
 	} else {
 		const direction = state.pending[otherId]
 		delete state.pending[otherId]
-		await setState(REQUESTS_KEY, state)
+		await saveRequests(ownUserId, state)
 
 		const at = Date.now()
 		const declinedAll = direction === "received" && at - declinedAllAt < OWN_WINDOW
@@ -359,30 +405,33 @@ const onFriendshipNow = async (ownUserId: number, notification: unknown): Promis
 	let field: string | null = null
 
 	if (added) {
-		const state = await getState<Requests>(REQUESTS_KEY)
+		const state = await readRequests(ownUserId)
 		const direction = state?.pending[otherId]
 
 		if (state && direction) {
 			field = direction === "received" ? "you" : "them"
 			delete state.pending[otherId]
-			await setState(REQUESTS_KEY, state)
+			await saveRequests(ownUserId, state)
 		}
 	}
 
 	// The saved list follows, so the next comparison does not log it again.
-	const list = new Set((await getState<number[]>(listKey(ownUserId))) ?? [])
+	const saved = await getState<number[]>(listKey(ownUserId))
 
-	if (added === list.has(otherId)) {
-		return
-	}
+	if (saved) {
+		if (added === saved.includes(otherId)) {
+			return
+		}
 
-	if (added) {
-		list.add(otherId)
+		await setState(listKey(ownUserId), withFriendChange(saved, otherId, added))
 	} else {
-		list.delete(otherId)
-	}
+		// No list to compare yet: one read now starts it, with this change in, rather than one with only them.
+		const ids = await friendIdsOf(ownUserId)
 
-	await setState(listKey(ownUserId), [...list])
+		if (ids) {
+			await setState(listKey(ownUserId), withFriendChange(ids, otherId, added))
+		}
+	}
 
 	if (removed) {
 		field = await endedBy(otherId, "unfriend")

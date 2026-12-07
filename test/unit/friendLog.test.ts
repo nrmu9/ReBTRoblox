@@ -1,8 +1,14 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import { peopleLabel } from "@/features/activity/labels"
-import { repeatedPush, requestStep } from "@/features/activity/requestStep"
-import type { ActivityEvent } from "@/features/activity/store"
+import {
+	pruneOlder,
+	pruneReceived,
+	repeatedPush,
+	requestStep,
+	withFriendChange,
+} from "@/features/activity/requestStep"
+import { placeIn, type ActivityEvent } from "@/features/activity/store"
 
 const event = (kind: ActivityEvent["kind"], field?: string) =>
 	({ userId: 1, at: 0, kind, ...(field ? { field } : {}) }) as ActivityEvent
@@ -57,4 +63,38 @@ test("a push each open tab passes on is taken once", () => {
 	assert.equal(repeatedPush(seen, "FriendshipDeclined:1:2", 500), true, "from a second tab")
 	assert.equal(repeatedPush(seen, "FriendshipDeclined:1:3", 600), false, "about someone else")
 	assert.equal(repeatedPush(seen, "FriendshipDeclined:1:2", 10e3), false, "a new one later")
+})
+
+test("requests handled while no event came are dropped once the whole list is read", () => {
+	const pending = { 1: "received", 2: "received", 3: "sent" } as const
+
+	assert.deepEqual(pruneReceived(pending, [2]), { 2: "received", 3: "sent" })
+	assert.deepEqual(pruneReceived(pending, []), { 3: "sent" }, "sent ones aren't in that list")
+})
+
+test("a live friend change is made to the saved list, which never holds hidden friends", () => {
+	assert.deepEqual(withFriendChange([1, 2, -1], 3, true), [1, 2, 3])
+	assert.deepEqual(withFriendChange([1, 2], 2, false), [1])
+	assert.deepEqual(withFriendChange([1, 2], 2, true), [1, 2])
+})
+
+test("old entries are pruned from maps the background keeps", () => {
+	const times = new Map([
+		[1, 0],
+		[2, 50],
+	])
+
+	pruneOlder(times, 100, 60)
+	assert.deepEqual([...times.keys()], [2])
+})
+
+test("imported presence goes where it fits and skips time already recorded", () => {
+	const record = (from: number, to: number) => ({ userId: 1, type: 1, from, to })
+	const sorted = [record(0, 10), record(20, 30), record(40, 50)]
+
+	assert.deepEqual(placeIn(sorted, record(10, 20)), { overlaps: false, at: 1 })
+	assert.deepEqual(placeIn(sorted, record(60, 70)), { overlaps: false, at: 3 })
+	assert.deepEqual(placeIn(sorted, record(-10, -5)), { overlaps: false, at: 0 })
+	assert.equal(placeIn(sorted, record(25, 35)).overlaps, true)
+	assert.equal(placeIn(sorted, record(20, 30)).overlaps, true)
 })
