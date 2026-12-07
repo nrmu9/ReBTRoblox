@@ -363,7 +363,7 @@ export const shareChatRequests = () => {
 			client.SubscribeToGapEvent?.(name, startListening)
 		}
 
-		// Connection events miss listeners that subscribe before it connects, so it's polled too.
+		// Connection events miss listeners that subscribe before it connects, so it's polled until one fires.
 		let connected = false
 
 		const check = () => {
@@ -378,9 +378,20 @@ export const shareChatRequests = () => {
 			connected = now
 		}
 
-		client.SubscribeToConnectionEvents?.(startListening, startListening, stopListening, CHANNELS[0])
+		const poll = setInterval(check, 500)
+
+		const onEvent = (handler: () => void) => () => {
+			clearInterval(poll)
+			handler()
+		}
+
+		client.SubscribeToConnectionEvents?.(
+			onEvent(startListening),
+			onEvent(startListening),
+			onEvent(stopListening),
+			CHANNELS[0],
+		)
 		check()
-		setInterval(check, 500)
 	}
 
 	let tries = 0
