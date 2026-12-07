@@ -3,7 +3,9 @@ import { api, orNull, pages } from "@/api"
 import { places as placeDetails } from "@/api/cache"
 import type { ForceTarget } from "@/features/activity/data"
 import { everyMinute } from "@/platform/everyMinute"
-import { delay, must } from "@/util"
+import { must } from "@/util"
+import { awakeDelay } from "@/features/activity/awake"
+import { pruneOlder } from "@/features/activity/requestStep"
 import { isId, isRecord, num } from "@/api/check"
 import {
 	announceChange,
@@ -12,9 +14,10 @@ import {
 	isFull,
 	openDb,
 	setState,
+	setStates,
 	type ActivityEvent,
 } from "@/features/activity/store"
-import { compareFriendList } from "@/features/activity/friends"
+import { compareFriendList, compareRequests } from "@/features/activity/friends"
 import { bannedAmong, namesFor, removedBecause, userNames } from "@/features/activity/users"
 import { isLive, latestPresence, recordPresences } from "@/features/activity/presence"
 import { SETTINGS } from "@/platform/settings"
@@ -507,6 +510,11 @@ const checkFriends = async (userId: number) => {
 	const readable = ids && readableList(ids, total ?? 0)
 	const shown = readable ? await compareFriendList(userId, readable) : null
 
+	// Your own requests too: on Chrome nothing else compares them, as only Firefox has a live connection.
+	if (userId === ownUserId && SETTINGS.get("profile.friendLog")) {
+		await compareRequests(userId)
+	}
+
 	if (total !== null) {
 		const before = await getState<number>(`friendsCount:${userId}`)
 		await setState(`friendsCount:${userId}`, total)
@@ -589,24 +597,32 @@ const ANSWERED = "watchChecksAnswered"
 
 const answeredChecks = (): Promise<WatchChecks | undefined> => getState<WatchChecks>(ANSWERED)
 
-const markAnswered = async (due: WatchChecks, userId: number, kind: CheckKind, at: number) => {
-	// Saved before failures were kept apart, every past run counts as answered.
-	const answered = (await answeredChecks()) ?? structuredClone(due)
-	;(answered[userId] ??= {})[kind] = at
-	await setState(ANSWERED, answered)
+/** When each check last ran and last got an answer, read once per turn and saved after every check. */
+interface CheckLog {
+	due: WatchChecks
+	answered: WatchChecks
 }
 
-/** False if Roblox turned it away; it then stays due, to run again once the hold is over. */
-const runCheck = async (due: WatchChecks, userId: number, kind: CheckKind) => {
-	const checks = (due[userId] ??= {})
+const readCheckLog = async (): Promise<CheckLog> => {
+	const due = (await getState<WatchChecks>("watchChecks")) ?? {}
+	// Saved before failures were kept apart, every past run counts as answered.
+	return { due, answered: (await answeredChecks()) ?? structuredClone(due) }
+}
+
+/** Saved before it runs too, so a worker stopped part way doesn't run the same checks again. */
+const runCheck = async (log: CheckLog, userId: number, kind: CheckKind, check = CHECKS[kind]) => {
+	const checks = (log.due[userId] ??= {})
 	const previous = checks[kind]
 	const turnedAway = turnedAwayCount()
 	const at = (checks[kind] = Date.now())
-	const answered = await CHECKS[kind](userId)
+
+	await setState("watchChecks", log.due)
+	const answered = await check(userId)
 
 	if (turnedAwayCount() === turnedAway) {
 		if (answered) {
-			await markAnswered(due, userId, kind, at)
+			;(log.answered[userId] ??= {})[kind] = at
+			await setStates({ watchChecks: log.due, [ANSWERED]: log.answered })
 		}
 
 		return true
@@ -618,6 +634,7 @@ const runCheck = async (due: WatchChecks, userId: number, kind: CheckKind) => {
 		checks[kind] = previous
 	}
 
+	await setState("watchChecks", log.due)
 	return false
 }
 
@@ -625,7 +642,7 @@ const waitOutHold = async () => {
 	const wait = heldUntil() - Date.now()
 
 	if (wait > 0) {
-		await delay(wait)
+		await awakeDelay(wait)
 	}
 }
 
@@ -675,15 +692,11 @@ const tick = async () => {
 			}
 		}
 
-		const due = (await getState<WatchChecks>("watchChecks")) ?? {}
+		const log = await readCheckLog()
 
 		if (quickNow) {
 			for (const userId of await quickCheck(watched)) {
-				const at = ((due[userId] ??= {}).profile = Date.now())
-
-				if (await checkProfile(userId)) {
-					await markAnswered(due, userId, "profile", at)
-				}
+				await runCheck(log, userId, "profile")
 			}
 		}
 
@@ -691,58 +704,64 @@ const tick = async () => {
 
 		for (const { userId, kind } of mostOverdue(
 			watched,
-			due,
+			log.due,
 			latestPresence,
 			(userId) => factorOf("user", userId),
 			Date.now(),
 			checksPerTick(currentLoad().checksPerMinute),
 		)) {
-			if (!(allowed = await runCheck(due, userId, kind))) {
+			if (!(allowed = await runCheck(log, userId, kind))) {
 				break
 			}
 		}
 
-		// Your own followers too, with the friend log, so unfollows show up.
-		if (allowed && ownUserId && SETTINGS.get("profile.friendLog") && !watched.includes(ownUserId)) {
-			const every = intervalsFor(1, globalFactor()).follows
+		// Your own friends and followers too, with the friend log, so unfriends and unfollows show up.
+		if (ownUserId && SETTINGS.get("profile.friendLog") && !watched.includes(ownUserId)) {
+			const every = intervalsFor(1, globalFactor())
 
-			if (Date.now() - (due[ownUserId]?.follows ?? 0) >= every) {
-				await runCheck(due, ownUserId, "follows")
+			for (const kind of OWN_KINDS) {
+				if (!allowed) {
+					break
+				}
+
+				if (Date.now() - (log.due[ownUserId]?.[kind] ?? 0) >= every[kind]) {
+					allowed = await runCheck(log, ownUserId, kind)
+				}
 			}
 		}
-
-		await setState("watchChecks", due)
 	})
 }
 
 const lastRefresh = new Map<number, number>()
+const REFRESH_GAP = 3 * 60e3
 
 const refresh = async (userId: number) => {
 	if (!SETTINGS.get("profile.lastSeen") || !listIds("watched").includes(userId)) {
 		return
 	}
 
-	if (Date.now() - (lastRefresh.get(userId) ?? 0) < 3 * 60e3) {
+	if (Date.now() - (lastRefresh.get(userId) ?? 0) < REFRESH_GAP) {
 		return
 	}
 
+	pruneOlder(lastRefresh, Date.now(), REFRESH_GAP)
 	lastRefresh.set(userId, Date.now())
 
 	await exclusive(async () => {
 		await askPresence([userId])
 
-		const due = (await getState<WatchChecks>("watchChecks")) ?? {}
-		const checks = (due[userId] ??= {})
+		const log = await readCheckLog()
 
 		for (const kind of CHECK_KINDS) {
 			const older = kind === "favorites" ? REFRESH_FAVORITES_OLDER : REFRESH_OLDER
 
-			if (Date.now() - (checks[kind] ?? 0) >= older && !(await runCheck(due, userId, kind))) {
+			if (
+				Date.now() - (log.due[userId]?.[kind] ?? 0) >= older &&
+				!(await runCheck(log, userId, kind))
+			) {
 				break
 			}
 		}
-
-		await setState("watchChecks", due)
 	})
 }
 
@@ -753,30 +772,34 @@ const FORCE_PAUSE = 1500
 const lastForced = new Map<string, number>()
 let forcingAll = false
 
-const pause = () => delay(FORCE_PAUSE)
+const pause = () => awakeDelay(FORCE_PAUSE)
 
 const saveProgress = (value: ActivityProgress) => storage.set("activityForceProgress", value)
+
+// Your own account isn't watched, but these keep the friend log.
+const OWN_KINDS = ["friends", "follows"] as const
 
 const forceUser = (userId: number) =>
 	exclusive(async () => {
 		await askPresence([userId])
 
-		const due = (await getState<WatchChecks>("watchChecks")) ?? {}
-		const kinds = userId === ownUserId ? (["follows"] as const) : CHECK_KINDS
+		const log = await readCheckLog()
+		const kinds = userId === ownUserId && !listIds("watched").includes(userId) ? OWN_KINDS : CHECK_KINDS
 
 		for (const kind of kinds) {
-			if (!(await runCheck(due, userId, kind))) {
+			if (!(await runCheck(log, userId, kind))) {
 				await waitOutHold()
-				await runCheck(due, userId, kind)
+				await runCheck(log, userId, kind)
 			}
 
 			await pause()
 		}
-
-		await setState("watchChecks", due)
 	})
 
-const forceAll = async () => {
+// A "check all" cut off by Chrome stopping the worker goes on from here, if it was this recent.
+const RESUME_WITHIN = 5 * 60e3
+
+const forceAll = async (from = 0) => {
 	const targets: ForceTarget[] = [
 		...listIds("watched").map((id) => ({ kind: "user" as const, id })),
 		...listIds("game").map((id) => ({ kind: "game" as const, id })),
@@ -786,8 +809,8 @@ const forceAll = async () => {
 	forcingAll = true
 
 	try {
-		for (let i = 0; i < targets.length; i++) {
-			await saveProgress({ done: i, total: targets.length, running: true })
+		for (let i = from; i < targets.length; i++) {
+			await saveProgress({ done: i, total: targets.length, running: true, at: Date.now() })
 			await waitOutHold()
 
 			const target = targets[i] as { kind: "user" | "game" | "group"; id: number }
@@ -806,6 +829,8 @@ const forceCheck = async (target: ForceTarget) => {
 	if (!SETTINGS.get("profile.lastSeen")) {
 		return { ok: false, reason: "off" }
 	}
+
+	pruneOlder(lastForced, Date.now(), FORCE_ALL)
 
 	const key = target.kind === "all" ? "all" : `${target.kind}:${target.id}`
 	const wait = (target.kind === "all" ? FORCE_ALL : FORCE_EACH) - (Date.now() - (lastForced.get(key) ?? 0))
@@ -891,9 +916,15 @@ export const startWatching = (): void => {
 		respond(times)
 	})
 
-	// A worker stopped part way through "check all" never cleared it.
+	// A worker stopped part way through "check all": the one it was on is skipped, so a check that kills it can't repeat forever.
 	void storage.get("activityForceProgress").then(({ activityForceProgress: progress }) => {
-		if (progress?.running && !forcingAll) {
+		if (!progress?.running || forcingAll) {
+			return
+		}
+
+		if (Date.now() - (progress.at ?? 0) < RESUME_WITHIN && progress.done + 1 < progress.total) {
+			void settingsLoaded().then(() => forceAll(progress.done + 1))
+		} else {
 			void saveProgress({ ...progress, running: false })
 		}
 	})

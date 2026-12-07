@@ -1,7 +1,6 @@
 import { api, orNull } from "@/api"
 import { BATCH, chunks } from "@/api/helpers"
 import { everyMinute } from "@/platform/everyMinute"
-import { delay } from "@/util"
 import { isId, isRecord, str } from "@/api/check"
 import { listIds } from "@/features/activity/lists"
 import { sampleDue, type Point } from "@/features/activity/samples"
@@ -238,8 +237,10 @@ const checkGroupGames = async (groupId: number) => {
 }
 
 let running = false
+// The round under way, which a forced check waits for.
+let round: Promise<unknown> = Promise.resolve()
 
-const tick = async () => {
+const tick = (): Promise<void> => {
 	const games = listIds("game")
 	const groups = listIds("group")
 
@@ -249,11 +250,16 @@ const tick = async () => {
 		!SETTINGS.get("profile.lastSeen") ||
 		heldUntil() > Date.now()
 	) {
-		return
+		return Promise.resolve()
 	}
 
 	running = true
+	const run = checkDue(games, groups)
+	round = run
+	return run
+}
 
+const checkDue = async (games: number[], groups: number[]) => {
 	try {
 		const due = (await getState<Record<string, number>>("trackChecks")) ?? {}
 		const now = Date.now()
@@ -321,14 +327,17 @@ export const forceTrackedCheck = async (kind: "game" | "group", id: number): Pro
 		return false
 	}
 
-	const busy = () => running
-
-	while (busy()) {
-		await delay(500)
+	for (let busy = running; busy; busy = running) {
+		await round
 	}
 
 	running = true
+	const run = forceNow(kind, id)
+	round = run
+	return run
+}
 
+const forceNow = async (kind: "game" | "group", id: number): Promise<boolean> => {
 	try {
 		const due = (await getState<Record<string, number>>("trackChecks")) ?? {}
 
