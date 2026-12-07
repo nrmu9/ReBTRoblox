@@ -93,7 +93,21 @@ export const settings = new Proxy({} as PageWorldSettings, {
 	get: (_t, key) => (pageSettings as Record<PropertyKey, unknown> | undefined)?.[key],
 })
 
-const formatNumber = (num: number | string) => String(num).replace(/(\d\d*?)(?=(?:\d{3})+(?:\.|$))/gy, "$1,") // Intl.NumberFormat().format(num)
+const formatters = new Map<number, Intl.NumberFormat>()
+
+const formatNumber = (num: number, fractions: number) => {
+	let formatter = formatters.get(fractions)
+
+	if (!formatter) {
+		formatter = new Intl.NumberFormat("en-US", {
+			minimumFractionDigits: fractions,
+			maximumFractionDigits: fractions,
+		})
+		formatters.set(fractions, formatter)
+	}
+
+	return formatter.format(num)
+}
 
 export const RobuxToCash = {
 	getSelectedOption() {
@@ -112,7 +126,7 @@ export const RobuxToCash = {
 		}
 
 		const cash = Math.round((robux * option.cash) / option.robux + 0.4999) / 100
-		const cashString = formatNumber(cash.toFixed(option.currency.numFractions))
+		const cashString = formatNumber(cash, option.currency.numFractions ?? 0)
 
 		return `${option.currency.symbol}${cashString}`
 	},
