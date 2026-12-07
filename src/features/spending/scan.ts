@@ -4,6 +4,7 @@ import type { Responder } from "@/platform/messages"
 import { everyMinute } from "@/platform/everyMinute"
 import { contentScript } from "@/platform/messaging"
 import { delay } from "@/util"
+import { awakeDelay } from "@/features/activity/awake"
 import {
 	byCreator,
 	byExperience,
@@ -30,13 +31,16 @@ import {
 import {
 	backupSavedAt,
 	caughtUp,
+	countKind,
 	getRecords,
 	getScanState,
+	getScanStates,
 	newScanState,
 	pageTimes,
 	putRecords,
 	saveBackup,
 	setScanState,
+	stateOf,
 	type ScanKind,
 	type ScanState,
 } from "@/features/spending/store"
@@ -233,14 +237,18 @@ const moveKindsOf = async (userId: number): Promise<MoveKind[]> => {
 let scanningUser: number | null = null
 
 const statusOf = async (userId: number): Promise<ScanStatus> => {
-	const purchases = await getScanState(userId, "Purchase")
-	const records = await getRecords(userId)
+	const [scans, purchaseCount, sales] = await Promise.all([
+		getScanStates(userId),
+		countKind(userId, "Purchase"),
+		countKind(userId, "Sale"),
+	])
+	const purchases = stateOf(scans, "Purchase")
 	const earnKinds = historyTypes?.userId === userId ? parseEarnTypes(historyTypes.flags) : null
 	let earningsComplete = earnKinds !== null
 	let earningsReachedLimit = false
 
 	for (const kind of earnKinds ?? []) {
-		const state = await getScanState(userId, kind)
+		const state = stateOf(scans, kind)
 		earningsComplete &&= state.complete
 		earningsReachedLimit ||= state.reachedLimit
 	}
@@ -250,10 +258,10 @@ const statusOf = async (userId: number): Promise<ScanStatus> => {
 		scanning: scanningUser === userId,
 		complete: purchases.complete,
 		reachedLimit: purchases.reachedLimit,
-		purchases: records.filter((record) => record.kind === "Purchase").length,
+		purchases: purchaseCount,
 		earningsComplete,
 		earningsReachedLimit,
-		sales: records.filter((record) => record.kind === "Sale").length,
+		sales,
 		at: Date.now(),
 	}
 }
@@ -290,6 +298,7 @@ const scanKind = async (userId: number, kind: ScanKind): Promise<boolean> => {
 	}
 
 	const startedAt = state.cursor
+	const failedBefore = state.failedRuns
 	const catchingUp = state.cursor !== null ? state.catchingUp : state.complete
 	let cursor = state.cursor ?? ""
 	let errors = 0
@@ -336,19 +345,24 @@ const scanKind = async (userId: number, kind: ScanKind): Promise<boolean> => {
 		if (page.type === "serverError") {
 			errors++
 
+			// Counted before the wait, as Chrome may stop the background during it.
+			if (errors === 1) {
+				const failedRuns = cursor && startedAt === cursor ? failedBefore + 1 : 1
+
+				if (failedRuns >= FAILED_RUNS) {
+					await finish({ complete: true, reachedLimit: true })
+					return true
+				}
+
+				await save({ cursor: cursor || null, catchingUp, failedRuns })
+			}
+
 			if (errors < ERRORS_PER_RUN) {
-				await delay(Math.min(ERROR_WAIT * 2 ** (errors - 1), LONGEST_ERROR_WAIT))
+				await awakeDelay(Math.min(ERROR_WAIT * 2 ** (errors - 1), LONGEST_ERROR_WAIT))
 				continue
 			}
 
-			const failedRuns = cursor && startedAt === cursor ? state.failedRuns + 1 : 1
-
-			if (failedRuns >= FAILED_RUNS) {
-				await finish({ complete: true, reachedLimit: true })
-			} else {
-				await save({ cursor: cursor || null, catchingUp, checkedAt: Date.now(), failedRuns })
-			}
-
+			await save({ cursor: cursor || null, catchingUp, checkedAt: Date.now() })
 			return true
 		}
 
@@ -389,15 +403,17 @@ const scanKind = async (userId: number, kind: ScanKind): Promise<boolean> => {
 
 const SIGNED_OUT_WAIT = 10 * 60e3
 const BACKUP_EVERY = 10 * 60e3
+const FIRST_READ_BACKUP_EVERY = 60 * 60e3
 
 // Users whose new transactions aren't in the backup yet.
 const unsaved = new Set<number>()
 
 const backUp = async (userId: number) => {
 	const savedAt = await backupSavedAt(userId)
+	const every = (await getScanState(userId, "Purchase")).complete ? BACKUP_EVERY : FIRST_READ_BACKUP_EVERY
 
 	// No backup yet covers updating from a version without them.
-	if (savedAt && (!unsaved.has(userId) || Date.now() - savedAt < BACKUP_EVERY)) {
+	if (savedAt && (!unsaved.has(userId) || Date.now() - savedAt < every)) {
 		return
 	}
 
@@ -428,18 +444,13 @@ const isDue = (state: ScanState, kind: ScanKind) =>
 		(state.cursor !== null || !state.complete ? RETRY_AFTER : checkEvery(kind))
 
 const dueKinds = async (userId: number): Promise<ScanKind[]> => {
-	const due: ScanKind[] = []
 	const kinds: ScanKind[] = [
 		...(isSpendingEnabled() ? SPEND_KINDS : []),
 		...(isEarningEnabled() ? ((await earnKindsOf(userId)) ?? []) : []),
 		...(isBalanceEnabled() ? await moveKindsOf(userId) : []),
 	]
-
-	for (const kind of kinds) {
-		if (isDue(await getScanState(userId, kind), kind)) {
-			due.push(kind)
-		}
-	}
+	const scans = await getScanStates(userId)
+	const due = kinds.filter((kind) => isDue(stateOf(scans, kind), kind))
 
 	// What a page is waiting for first.
 	return due.toSorted((a, b) => Number(wanted.has(b)) - Number(wanted.has(a)))
@@ -499,8 +510,7 @@ const runScan = (): void => {
 }
 
 /** Checks a kind soon, if it wasn't checked lately. */
-export const refreshKind = async (userId: number, kind: ScanKind, after = REFRESH_AFTER) => {
-	pace.pageAsked()
+const refreshKind = async (userId: number, kind: ScanKind, after = REFRESH_AFTER) => {
 	const state = await getScanState(userId, kind)
 
 	// A page signed in as someone else: the scan asks who it is again.
@@ -516,6 +526,12 @@ export const refreshKind = async (userId: number, kind: ScanKind, after = REFRES
 	}
 
 	return false
+}
+
+/** A transactions page shares Roblox's limit, so the scan leaves it room for a while. */
+export const refreshForPage = async (userId: number, kind: ScanKind): Promise<void> => {
+	pace.pageAsked()
+	await refreshKind(userId, kind)
 }
 
 const readWhileBehind = new Map<string, { by: string; at: number }>()
@@ -599,10 +615,7 @@ if (__BACKGROUND__) {
 
 	contentScript.listenAll({
 		spendingRefresh(userId, respond) {
-			answer(
-				refreshKind(userId, "Purchase").then(() => {}),
-				respond,
-			)
+			answer(refreshForPage(userId, "Purchase"), respond)
 		},
 		spendingSummary(userId, respond) {
 			answer(summaryOf(userId), respond)
@@ -656,6 +669,7 @@ if (__BACKGROUND__) {
 			)
 		},
 		spendingGame({ userId, universeId }, respond) {
+			refreshKind(userId, "Purchase").catch((err: unknown) => console.error(err))
 			answer(
 				Promise.all([purchasesOf(userId), getScanState(userId, "Purchase")]).then(
 					([purchases, state]) => {

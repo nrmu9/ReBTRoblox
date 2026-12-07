@@ -42,7 +42,7 @@ import {
 	fetchPage,
 	getScanStatus,
 	isEarningEnabled,
-	refreshKind,
+	refreshForPage,
 } from "@/features/spending/scan"
 import { getPendingState, getRecords, setPendingState } from "@/features/spending/store"
 
@@ -108,7 +108,8 @@ const groupsOf = async (userId: number, from?: number, to?: number): Promise<Ear
 
 // Pending sales are the newest, so reading stops this many pages after the last one.
 const PAGES_PAST_PENDING = 2
-const MAX_PENDING_PAGES = 500
+// For all kinds together, per check.
+const MAX_PENDING_PAGES = 50
 const PENDING_GAP = 2e3
 const PENDING_REFRESH = 30 * 60e3
 
@@ -121,16 +122,19 @@ const readPending = async (
 	owner: "users" | "groups",
 	id: number,
 	kinds: readonly EarnKind[],
+	hold: Hold | null | undefined,
 ): Promise<PendingPage | null> => {
 	const result: PendingPage = { pending: [], seen: [] }
 	const readAt = Date.now()
+	const longest = hold?.max ?? null
+	let pages = 0
 
 	for (const kind of kinds) {
 		let cursor = ""
 		let quiet = 0
 
-		for (let pages = 0; pages < MAX_PENDING_PAGES; pages++) {
-			if (pages > 0) {
+		while (pages < MAX_PENDING_PAGES) {
+			if (pages++ > 0) {
 				await delay(PENDING_GAP)
 			}
 
@@ -148,8 +152,10 @@ const readPending = async (
 			result.pending.push(...read.pending)
 			result.seen.push(...read.seen)
 			quiet = read.pending.length ? 0 : quiet + 1
+			const released =
+				longest !== null && read.seen.length > 0 && read.seen.every((seen) => seen.age > longest)
 
-			if (!page.next || quiet >= PAGES_PAST_PENDING) {
+			if (!page.next || quiet >= PAGES_PAST_PENDING || released) {
 				break
 			}
 
@@ -181,7 +187,9 @@ const checkUserPending = (userId: number): void => {
 		}
 
 		const kinds = PENDING_KINDS.filter((kind) => had.includes(kind))
-		const read = kinds.length ? await readPending("users", userId, kinds) : { pending: [], seen: [] }
+		const read = kinds.length
+			? await readPending("users", userId, kinds, state.hold)
+			: { pending: [], seen: [] }
 
 		if (read) {
 			await setPendingState(userId, {
@@ -231,7 +239,7 @@ const groupPending = async (groupId: number): Promise<PendingSoon | null> => {
 		let run = groupRuns.get(groupId)
 
 		if (!run) {
-			run = readPending("groups", groupId, ["Sale"])
+			run = readPending("groups", groupId, ["Sale"], cached?.hold)
 				.then((page) => {
 					if (!page) {
 						return null
@@ -258,10 +266,7 @@ const groupPending = async (groupId: number): Promise<PendingSoon | null> => {
 if (__BACKGROUND__) {
 	contentScript.listenAll({
 		earningsRefresh(userId, respond) {
-			answer(
-				isEarningEnabled() ? refreshKind(userId, "Sale").then(() => {}) : Promise.resolve(),
-				respond,
-			)
+			answer(isEarningEnabled() ? refreshForPage(userId, "Sale") : Promise.resolve(), respond)
 		},
 		earningsSummary(userId, respond) {
 			answer(summaryOf(userId), respond)

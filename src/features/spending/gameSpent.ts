@@ -3,25 +3,14 @@ import { watch } from "@/dom/watch"
 import { gameUniverseId } from "@/features/game/dom"
 import { html } from "@/dom/html"
 import { backgroundScript } from "@/platform/messaging"
+import type { MessageAnswer } from "@/platform/messages"
 import { formatNumber } from "@/util"
-import { formatDay, purchasesText, timesText } from "@/features/spending/ui"
+import { formatDay, onScanChange, purchasesText, timesText } from "@/features/spending/ui"
 import { loggedInUserPromise } from "@/runtime/user"
-import { find } from "@/dom/query"
 
-export const addGameSpent = async (
-	userId: number,
-	universeId: number,
-	signal: AbortSignal,
-): Promise<void> => {
-	// New purchases show up here soon after, rather than at the next check.
-	backgroundScript.send("spendingRefresh", userId)
+type GameSpent = NonNullable<MessageAnswer<"spendingGame">>
 
-	const spent = await backgroundScript.ask("spendingGame", { userId, universeId })
-
-	if (!spent || signal.aborted || (!spent.count && spent.complete)) {
-		return
-	}
-
+const statOf = (spent: GameSpent): HTMLElement => {
 	const stat = html`<li class="game-stat btr-game-spent">
 		<p class="text-label text-overflow font-caption-header">Robux Spent</p>
 		<p class="text-lead font-caption-body">
@@ -39,12 +28,51 @@ export const addGameSpent = async (
 				),
 			].join("\n")
 
+	return stat
+}
+
+export const addGameSpent = async (
+	userId: number,
+	universeId: number,
+	signal: AbortSignal,
+): Promise<void> => {
+	let list: Element | null = null
+	let shown: HTMLElement | null = null
+
+	const place = () => {
+		if (list && shown && !shown.isConnected) {
+			list.append(shown)
+		}
+	}
+
+	// The background checks for new purchases when asked, and the stat redraws once they're read.
+	const update = async () => {
+		const spent = await backgroundScript.ask("spendingGame", { userId, universeId })
+
+		if (!spent || signal.aborted) {
+			return
+		}
+
+		const stat = spent.count || !spent.complete ? statOf(spent) : null
+
+		if (stat && shown?.isConnected) {
+			shown.replaceWith(stat)
+		} else {
+			shown?.remove()
+		}
+
+		shown = stat
+		place()
+	}
+
+	await update()
+	onScanChange(userId, () => void update(), signal)
+
 	watch(
 		".game-stat-container",
-		(list) => {
-			if (!find(list, ".btr-game-spent")) {
-				list.append(stat)
-			}
+		(container) => {
+			list = container
+			place()
 		},
 		{ signal },
 	)

@@ -80,6 +80,8 @@ export const openDialog = (title: string, onClose?: () => void): Dialog => {
 
 // The status changes every few seconds while scanning; pages reload at most this often.
 const RELOAD_GAP = 3e3
+// A first read of the history goes on for hours, and every reload rereads all of it.
+const FIRST_READ_RELOAD_GAP = 30e3
 
 export const onScanChange = (
 	userId: number,
@@ -97,10 +99,13 @@ export const onScanChange = (
 		}
 
 		latest = status
-		timer ??= setTimeout(() => {
-			timer = undefined
-			onChange(must(latest, "status"))
-		}, RELOAD_GAP)
+		timer ??= setTimeout(
+			() => {
+				timer = undefined
+				onChange(must(latest, "status"))
+			},
+			status.complete ? RELOAD_GAP : FIRST_READ_RELOAD_GAP,
+		)
 	})
 
 	signal.addEventListener(

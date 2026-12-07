@@ -13,7 +13,14 @@ import {
 	type InsightsRange,
 } from "@/features/spending/history"
 import { withGroupNames } from "@/features/spending/groupNames"
-import { getPendingState, getRecords, getScanState, type ScanKind } from "@/features/spending/store"
+import {
+	getPendingState,
+	getRecords,
+	getScanStates,
+	stateOf,
+	type ScanKind,
+	type ScanState,
+} from "@/features/spending/store"
 import { reconcile, TOTALS_WINDOWS, type Totals, type TotalsWindow } from "@/features/spending/reconcile"
 
 // Background only: the Insights tab's numbers, worked out here so the page stays quick.
@@ -144,7 +151,11 @@ const devHistory = (): DevHistory | null =>
 	__DEV__ ? ((globalThis as { __btrFakeSpending?: DevHistory }).__btrFakeSpending ?? null) : null
 
 /** The newest point where every kind's history is whole, from the kinds Roblox stopped paging. */
-const cutoffOf = async (userId: number, records: readonly SpendRecord[], kinds: readonly ScanKind[]) => {
+const cutoffOf = (
+	records: readonly SpendRecord[],
+	kinds: readonly ScanKind[],
+	scans: Partial<Record<ScanKind, ScanState>>,
+) => {
 	const oldest = new Map<string, number>()
 
 	for (const record of records) {
@@ -158,12 +169,32 @@ const cutoffOf = async (userId: number, records: readonly SpendRecord[], kinds: 
 	for (const kind of kinds) {
 		const at = oldest.get(kind)
 
-		if (at !== undefined && (await getScanState(userId, kind)).reachedLimit) {
+		if (at !== undefined && stateOf(scans, kind).reachedLimit) {
 			cutoff = Math.max(cutoff ?? at, at)
 		}
 	}
 
 	return cutoff
+}
+
+let lastInsights: { records: readonly SpendRecord[]; key: string; insights: Promise<Insights> } | null = null
+
+// getRecords hands out a new array whenever the history changes.
+const cachedInsights = (records: readonly SpendRecord[], range: InsightsRange, now: number) => {
+	const key = `${JSON.stringify(range)}:${Math.floor(now / 60e3)}`
+
+	if (lastInsights?.records !== records || lastInsights.key !== key) {
+		const insights = insightsOf(netRefunds(records), range, now)
+		const named = withGroupNames(insights.payers).then((payers) => ({ ...insights, payers }))
+		lastInsights = { records, key, insights: named }
+		named.catch(() => {
+			if (lastInsights?.insights === named) {
+				lastInsights = null
+			}
+		})
+	}
+
+	return lastInsights.insights
 }
 
 export const insightsFor = async (
@@ -180,18 +211,14 @@ export const insightsFor = async (
 	])
 	const read = found.live
 	const robux = dev?.balance ?? (read && balanceSince(read.robux, read.at, records))
-	const cutoff = dev ? null : await cutoffOf(userId, records, scope.kinds)
+	const scans = dev ? {} : await getScanStates(userId)
+	const cutoff = dev ? null : cutoffOf(records, scope.kinds, scans)
 	// Covers the kinds only the balance reads, which the scan status leaves out.
-	const unscanned =
-		!dev &&
-		(await Promise.all(scope.kinds.map((kind) => getScanState(userId, kind)))).some(
-			(state) => !state.complete,
-		)
+	const unscanned = !dev && scope.kinds.some((kind) => !stateOf(scans, kind).complete)
 	// Older than any wait Roblox was seen holding a sale: released since it was read.
 	const longest = pendingState?.hold?.max ?? Infinity
 	const stillPending = pendingState?.pending.filter((entry) => now - entry.at < longest) ?? []
-	const insights = insightsOf(netRefunds(records), range, now)
-	insights.payers = await withGroupNames(insights.payers)
+	const insights = await cachedInsights(records, range, now)
 
 	const reconciled = read ? reconcile(records, read.totals, read.at) : { unread: [], stale: {} }
 	let balance: InsightsAnswer["balance"] = null
