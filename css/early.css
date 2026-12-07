@@ -56,3 +56,73 @@ html[data-btr-early~="streamer"]
 		background: var(--color-shift-300, rgba(128, 128, 128, 0.3));
 	}
 }
+
+/* Navigation items inject.js flags as hidden, or as ours, which only go in once React has hydrated. */
+
+html[data-btr-early~="hide-header_robux"]
+	#header
+	ul.rbx-navbar
+	> li:has(a:is([href^="/robux"], [href^="/upgrades/robux"])),
+html[data-btr-early~="hide-header_agebracket"] .age-bracket-label,
+html[data-btr-early~="hide-header_notifications"] #navbar-stream,
+html[data-btr-early~="hide-sidebar_home"] .left-nav nav li:has(> a:is([href*="roblox.com/home"], [href="/home"])),
+html[data-btr-early~="hide-sidebar_trade"] .left-nav nav li:has(> a[href*="/trades"]),
+html[data-btr-early~="hide-sidebar_plus"] .left-nav nav li:has(> a[href$="/plus"] > .text-truncate-end),
+html[data-btr-early~="hide-sidebar_shop"] .left-nav nav li:has(> button .icon-regular-building-store),
+html[data-btr-early~="hide-sidebar_giftcards"] .left-nav nav li:has(> a[href*="/giftcards"]),
+html[data-btr-early~="hide-sidebar_messages"] .left-nav nav li:has(> a[href*="/my/messages"]),
+html[data-btr-early~="hide-sidebar_friends"] .left-nav nav li:has(> a[href*="/users/friends"]),
+/* The item goes too, or its gap stays; the link alone is the fallback outside an item. */
+html[data-btr-early~="hide-sidebar_referral"] nav li:has(> a[href*="/plus?referrals"]),
+html[data-btr-early~="hide-sidebar_referral"] nav a[href*="/plus?referrals"] {
+	display: none !important;
+}
+
+/* A link's height and the list's gap. */
+html[data-btr-early~="hold-sidebar_activity"]
+	.left-nav
+	nav
+	li:has(> a[href*="/inventory"]):not(:has(+ .btr-nav-node-sidebar_activity)),
+html[data-btr-early~="hold-sidebar_money"]:not([data-btr-early~="hide-sidebar_trade"])
+	.left-nav
+	nav
+	li:has(> a[href*="/trades"]):not(:has(+ .btr-nav-node-sidebar_money)) {
+	margin-bottom: 48px;
+}
+
+/* A hidden Trade item has no box, so the one after it keeps the place. */
+html[data-btr-early~="hold-sidebar_money"][data-btr-early~="hide-sidebar_trade"]
+	.left-nav
+	nav
+	li:has(> a[href*="/trades"])
+	+ li:not(.btr-nav-node-sidebar_money) {
+	margin-top: 48px;
+}
+
+html[data-btr-early~="hold-sidebar_blogfeed"]
+	.left-nav
+	nav
+	li:has(> a[href*="blog.roblox.com"]):not(:has(+ .btr-nav-node-sidebar_blogfeed)) {
+	margin-bottom: var(--btr-blogfeed-space, 0);
+}
+
+/* Our Home link, drawn in its place in Roblox's own header link style. */
+html[data-btr-early~="hold-header_home"]
+	#header
+	ul.rbx-navbar:not(:has(> .btr-nav-node-header_home))::before {
+	content: "Home";
+	display: block;
+	order: -1;
+	flex-grow: 1;
+	padding: 6px 9px;
+	text-align: center;
+	font-family:
+		var(--config-text-font), "Builder Sans", "Helvetica Neue", Helvetica, Arial, "Lucida Grande",
+		sans-serif;
+	font-size: 16px;
+	font-weight: var(--font-weight-500);
+	line-height: normal;
+	color: var(--color-content-emphasis);
+	cursor: pointer;
+	user-select: none;
+}

@@ -1,5 +1,7 @@
 import type { CashOption, PageSettings } from "@/platform/messages"
 import type { SettingValues } from "@/platform/settings/types"
+import { navigationFlags } from "@/features/navigation/earlyItems"
+import { heldSpace } from "@/dom/holdSpace"
 
 // Hooks run before settings arrive; the cached copy keeps disabled features unhooked.
 const SETTINGS_CACHE_KEY = "ReBTRoblox:pageSettings"
@@ -48,6 +50,16 @@ export const markEarlyPages = () => {
 	const flags = EARLY_FLAGS.filter(([, group, key]) => settingValue(group, key) === true).map(
 		([name]) => name,
 	)
+
+	if (settingValue("navigation", "enabled") !== false && location.host !== "create.roblox.com") {
+		flags.push(...navigationFlags(settingValue("navigation", "elements")))
+	}
+
+	const feedSpace = heldSpace("blogfeed")
+	if (feedSpace) {
+		// With the list's gap, less the feed's own margin.
+		document.documentElement.style.setProperty("--btr-blogfeed-space", `${feedSpace + 5}px`)
+	}
 
 	if (pages.length || flags.length) {
 		document.documentElement.dataset["btrEarly"] = [...pages, ...flags].join(" ")

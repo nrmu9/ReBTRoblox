@@ -9,7 +9,8 @@ import { SHARED_DATA } from "@/platform/sharedData"
 import { loggedInUser, loggedInUserPromise } from "@/runtime/user"
 import { defineFeature } from "@/runtime/define"
 import { find, findAll, req } from "@/dom/query"
-import { heldSpace, keepSpace } from "@/dom/holdSpace"
+import { keepSpace } from "@/dom/holdSpace"
+import { EARLY_ADDED, EARLY_HIDDEN, type ElementState } from "@/features/navigation/earlyItems"
 import { initNavOrder } from "@/features/navigation/navOrder"
 import { isNewShell } from "@/dom/hydration"
 import { on } from "@/dom/events"
@@ -49,9 +50,6 @@ export interface NavigationElement extends NavigationElementInfo {
 	setEnabled: (enabled?: boolean) => void
 	saveState: () => void
 }
-
-/** A saved state, as true/false in older versions. */
-type ElementState = boolean | { enabled?: unknown } | undefined
 
 export const Navigation = {
 	elements: {} as Record<string, NavigationElement>,
@@ -248,8 +246,26 @@ export const Navigation = {
 
 		Navigation.register("header_home", {
 			label: "Show Home",
+			enabled: EARLY_ADDED.header_home,
 
 			init() {
+				// Until it goes in, css/early.css draws the link on the list itself, where a click lands.
+				on(document, "click", (ev) => {
+					const list = ev.target
+
+					if (
+						this.enabled &&
+						list instanceof HTMLElement &&
+						list.matches("#header ul.rbx-navbar") &&
+						getComputedStyle(list, "::before").content === '"Home"' &&
+						ev.clientX <
+							list.getBoundingClientRect().left +
+								parseFloat(getComputedStyle(list, "::before").width)
+					) {
+						location.href = "/home"
+					}
+				})
+
 				// Any header: on a page react takes over from the server's HTML, it renders it again.
 				watch<HTMLElement>("#header ul.rbx-navbar", (navbar) => {
 					const button = html`<li class=cursor-pointer style="order:-1"><a class="font-header-2 nav-menu-title text-header" href=/home>Home</a></li>`
@@ -261,7 +277,7 @@ export const Navigation = {
 
 		Navigation.register("header_robux", {
 			label: "Show Robux",
-			enabled: false,
+			enabled: EARLY_HIDDEN.header_robux,
 
 			init() {
 				watch<HTMLElement>("#header ul.rbx-navbar", (navbar) => {
@@ -283,13 +299,13 @@ export const Navigation = {
 		Navigation.register("header_agebracket", {
 			label: "Show Age Bracket",
 			selector: ".age-bracket-label",
-			enabled: false,
+			enabled: EARLY_HIDDEN.header_agebracket,
 		})
 
 		Navigation.register("header_notifications", {
 			label: "Show Notifications",
 			selector: "#navbar-stream",
-			enabled: true,
+			enabled: EARLY_HIDDEN.header_notifications,
 		})
 
 		const FRIENDS_LINK = `nav a[href*="/users/friends"]`
@@ -421,16 +437,10 @@ export const Navigation = {
 			},
 		})
 
-		// Hidden by a rule keyed on a class here, not the node: react can recreate the node.
+		// css/early.css hides it alone, as react can recreate the node.
 		Navigation.register("sidebar_referral", {
 			label: "Show Plus Referral Banner",
-			enabled: false,
-
-			init() {
-				this.addNode(document.documentElement)
-			},
-
-			update() {},
+			enabled: EARLY_HIDDEN.sidebar_referral,
 		})
 
 		// Roblox's sidebar items carry no ids or keys, so they are found by where they point.
@@ -441,34 +451,16 @@ export const Navigation = {
 				? `${SIDEBAR_ITEM} > a:is([href*="${path}"], [href="${path.slice(10)}"])`
 				: `${SIDEBAR_ITEM} > a[href*="${path}"]`
 
-		// A server-rendered sidebar shows long before it can be changed, so CSS does it until then.
-		const root = document.documentElement
 		const attached = SETTINGS.get("navigation.enabled") && location.host !== "create.roblox.com"
-		let signedOut = false
 
-		const hideEarly = (name: string) => {
-			root.classList.toggle(
-				`btr-hide-${name}`,
-				attached && !signedOut && !Navigation.elements[name]?.enabled,
-			)
-		}
-
-		/** Keeps the place of an item that can only be added later. */
-		const holdSidebarItem = (name: string) => {
-			root.classList.toggle(
-				`btr-hold-${name}`,
-				attached && !signedOut && !!Navigation.elements[name]?.enabled,
-			)
-		}
-
-		const hideSidebarItem = (name: string, label: string, selector: string, enabled = true) => {
+		// A server-rendered sidebar shows long before it can be changed, so css/early.css hides it until then.
+		const hideSidebarItem = (name: keyof typeof EARLY_HIDDEN, label: string, selector: string) => {
 			Navigation.register(name, {
 				label,
 				selector,
-				enabled,
+				enabled: EARLY_HIDDEN[name],
 
 				update(node: HTMLElement) {
-					hideEarly(name)
 					;(node.parentElement ?? node).style.display = this.enabled ? "" : "none"
 				},
 			})
@@ -519,7 +511,7 @@ export const Navigation = {
 			return item
 		}
 
-		hideSidebarItem("sidebar_home", "Show Home", sidebarLink("roblox.com/home"), false)
+		hideSidebarItem("sidebar_home", "Show Home", sidebarLink("roblox.com/home"))
 		hideSidebarItem("sidebar_trade", "Show Trade", sidebarLink("/trades"))
 		// The link itself, not the Subscribe card below the list, which links to the same page.
 		hideSidebarItem(
@@ -537,7 +529,7 @@ export const Navigation = {
 		// Copied from the Inventory link, which carries no count.
 		Navigation.register("sidebar_activity", {
 			label: "Show Activity",
-			enabled: false,
+			enabled: EARLY_ADDED.sidebar_activity,
 
 			init() {
 				addSidebarItem(this, sidebarLink("/inventory"), (anchor) => {
@@ -563,10 +555,9 @@ export const Navigation = {
 			},
 
 			selector: MESSAGES_LINK,
-			enabled: true,
+			enabled: EARLY_HIDDEN.sidebar_messages,
 
 			update(node: HTMLElement) {
-				hideEarly("sidebar_messages")
 				;(node.parentElement ?? node).style.display = this.enabled ? "" : "none"
 			},
 
@@ -583,10 +574,9 @@ export const Navigation = {
 			},
 
 			selector: FRIENDS_LINK,
-			enabled: true,
+			enabled: EARLY_HIDDEN.sidebar_friends,
 
 			update(node: HTMLElement) {
-				hideEarly("sidebar_friends")
 				;(node.parentElement ?? node).style.display = this.enabled ? "" : "none"
 			},
 
@@ -597,7 +587,7 @@ export const Navigation = {
 
 		Navigation.register("sidebar_money", {
 			label: "Show Transactions",
-			enabled: false,
+			enabled: EARLY_ADDED.sidebar_money,
 
 			init() {
 				addSidebarItem(this, sidebarLink("/trades"), (anchor) =>
@@ -608,6 +598,7 @@ export const Navigation = {
 
 		Navigation.register("sidebar_blogfeed", {
 			label: "Show Blog Feed",
+			enabled: EARLY_ADDED.sidebar_blogfeed,
 
 			init() {
 				addSidebarItem(
@@ -658,27 +649,6 @@ export const Navigation = {
 					}
 				}
 			},
-		})
-
-		const HIDEABLE = ["home", "trade", "plus", "shop", "giftcards", "messages", "friends"]
-
-		const markEarly = () => {
-			HIDEABLE.forEach((name) => hideEarly(`sidebar_${name}`))
-			;["activity", "money", "blogfeed"].forEach((name) => holdSidebarItem(`sidebar_${name}`))
-		}
-
-		markEarly()
-
-		if (heldSpace("blogfeed")) {
-			// With the list's gap, less the feed's own margin.
-			root.style.setProperty("--btr-blogfeed-space", `${heldSpace("blogfeed") + 5}px`)
-		}
-
-		void loggedInUserPromise.then((userId) => {
-			if (userId === -1) {
-				signedOut = true
-				markEarly()
-			}
 		})
 
 		if (attached) {
