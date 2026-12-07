@@ -102,13 +102,30 @@ export const noteServerVersion = (details: ServerDetails | null | undefined) => 
 
 export const useServerVersions = (): VersionRange => reactHook.useGlobalState(versionRange())
 
+const clockListeners = new Set<(now: number) => void>()
+let clock: ReturnType<typeof setInterval> | undefined
+
+const onClockTick = (fn: (now: number) => void) => {
+	clockListeners.add(fn)
+	clock ??= setInterval(() => {
+		const now = Date.now()
+		clockListeners.forEach((listener) => listener(now))
+	}, UPTIME_TICK)
+
+	return () => {
+		clockListeners.delete(fn)
+
+		if (!clockListeners.size) {
+			clearInterval(clock)
+			clock = undefined
+		}
+	}
+}
+
 const Uptime = ({ startedAt }: { startedAt: number }) => {
 	const [now, setNow] = React.useState(Date.now())
 
-	React.useEffect(() => {
-		const timer = setInterval(() => setNow(Date.now()), UPTIME_TICK)
-		return () => clearInterval(timer)
-	}, [])
+	React.useEffect(() => onClockTick(setNow), [])
 
 	return formatUptime(now - startedAt)
 }
