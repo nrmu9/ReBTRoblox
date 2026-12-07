@@ -300,6 +300,24 @@ const initInventorySearch = (signal: AbortSignal): void => {
 	)
 }
 
+/** The page's answers go to whichever search is mounted; listeners can't be removed, so they're added once. */
+let mounted: { onWorn: (ids: unknown) => void } | null = null
+let listening = false
+
+const listenToPage = () => {
+	if (listening) {
+		return
+	}
+
+	listening = true
+	injectScript.listen("avatarSearchWorn", (ids) => mounted?.onWorn(ids))
+	injectScript.listen("avatarSearchClickFailed", () => {
+		if (mounted) {
+			toast({ text: "The editor isn't ready for that yet. Try again in a moment." })
+		}
+	})
+}
+
 const mountSearch = (tabContent: HTMLElement, userId: number, signal: AbortSignal) => {
 	const { bar, text, creator, toggle } = buildBar()
 	const results = buildResults()
@@ -397,13 +415,12 @@ const mountSearch = (tabContent: HTMLElement, userId: number, signal: AbortSigna
 		req(card, ".item-card-equipped").hidden = !worn.has(id)
 	}
 
-	const showMore = () => {
-		const next = matching.slice(shownCount, shownCount + CARDS_PER_STEP)
+	const cardFor = (item: InventoryItem): HTMLElement => {
+		let card = cards.get(item.id)
 
-		for (const item of next) {
-			const card = itemCard(item)
+		if (!card) {
+			card = itemCard(item)
 			cards.set(item.id, card)
-			showWorn(card, item.id)
 
 			on(card, "click", "a", (ev: MouseEvent) => {
 				// New tab clicks still open the item page.
@@ -414,13 +431,33 @@ const mountSearch = (tabContent: HTMLElement, userId: number, signal: AbortSigna
 				ev.preventDefault()
 				injectScript.call("avatarSearchClick", item)
 			})
-
-			list.append(card)
 		}
 
-		shownCount += next.length
+		showWorn(card, item.id)
+		return card
+	}
+
+	/** Shows the first matches, moving only cards that are out of place, so scroll and thumbnails stay. */
+	const layout = (wanted: number) => {
+		shownCount = Math.min(wanted, matching.length)
+
+		for (let i = 0; i < shownCount; i++) {
+			const card = cardFor(matching[i]!)
+			const at = list.children[i] ?? null
+
+			if (at !== card) {
+				list.insertBefore(card, at)
+			}
+		}
+
+		while (list.children.length > shownCount) {
+			list.lastElementChild?.remove()
+		}
+
 		injectScript.call("avatarSearchShow", matching.slice(0, shownCount))
 	}
+
+	const showMore = () => layout(shownCount + CARDS_PER_STEP)
 
 	const updateToggle = () => {
 		const active = [typeSelect.value, showSelect.value !== "all", creator.value.trim()].filter(
@@ -435,7 +472,8 @@ const mountSearch = (tabContent: HTMLElement, userId: number, signal: AbortSigna
 		toggle.classList.toggle("btr-inventory-filters-on", active > 0)
 	}
 
-	const render = () => {
+	/** A new search starts from the top; more items or facts arriving keep what's already shown. */
+	const render = (fresh = true) => {
 		const current = query()
 		const active = isFiltering(current)
 
@@ -475,15 +513,18 @@ const mountSearch = (tabContent: HTMLElement, userId: number, signal: AbortSigna
 				? "Couldn't load your items. Try again later."
 				: "No items match your search."
 
-		list.replaceChildren()
-		cards.clear()
-		shownCount = 0
-		showMore()
+		layout(fresh ? CARDS_PER_STEP : Math.max(shownCount, CARDS_PER_STEP))
 	}
 
-	const scheduleRender = () => {
+	let freshPending = false
+	const scheduleRender = (fresh = false) => {
+		freshPending ||= fresh
 		clearTimeout(renderTimer)
-		renderTimer = setTimeout(render, RENDER_DEBOUNCE)
+		renderTimer = setTimeout(() => {
+			const wasFresh = freshPending
+			freshPending = false
+			render(wasFresh)
+		}, RENDER_DEBOUNCE)
 	}
 
 	const clear = () => {
@@ -495,11 +536,11 @@ const mountSearch = (tabContent: HTMLElement, userId: number, signal: AbortSigna
 		render()
 	}
 
-	on(text, "input", scheduleRender)
-	on(creator, "input", scheduleRender)
-	on(sortSelect, "change", render)
-	on(typeSelect, "change", render)
-	on(showSelect, "change", render)
+	on(text, "input", () => scheduleRender(true))
+	on(creator, "input", () => scheduleRender(true))
+	on(sortSelect, "change", () => render())
+	on(typeSelect, "change", () => render())
+	on(showSelect, "change", () => render())
 	on(req(results, ".btr-inventory-clear"), "click", clear)
 
 	// The type list is built from what you own, so the first open loads it.
@@ -526,21 +567,22 @@ const mountSearch = (tabContent: HTMLElement, userId: number, signal: AbortSigna
 	})
 	moreObserver.observe(more)
 
-	injectScript.listen("avatarSearchWorn", (ids) => {
-		if (!Array.isArray(ids)) {
-			return
-		}
+	const self = {
+		onWorn(ids: unknown) {
+			if (!Array.isArray(ids)) {
+				return
+			}
 
-		worn = new Set(ids.filter(isId))
+			worn = new Set(ids.filter(isId))
 
-		for (const [id, card] of cards) {
-			showWorn(card, id)
-		}
-	})
+			for (const [id, card] of cards) {
+				showWorn(card, id)
+			}
+		},
+	}
 
-	injectScript.listen("avatarSearchClickFailed", () => {
-		toast({ text: "The editor isn't ready for that yet. Try again in a moment." })
-	})
+	mounted = self
+	listenToPage()
 
 	tabContent.prepend(bar)
 	tabContent.append(results)
@@ -550,6 +592,11 @@ const mountSearch = (tabContent: HTMLElement, userId: number, signal: AbortSigna
 		() => {
 			moreObserver.disconnect()
 			clearTimeout(renderTimer)
+
+			if (mounted === self) {
+				mounted = null
+			}
+
 			tabContent.classList.remove("btr-inventory-active")
 			bar.remove()
 			results.remove()
