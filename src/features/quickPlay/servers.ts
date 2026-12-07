@@ -2,6 +2,7 @@ import { thumbnails } from "@/api/cache"
 import { isKey } from "@/platform/pageInput"
 import { field, isId, isRecord } from "@/api/check"
 import { api, orNull } from "@/api"
+import { getVipServer } from "@/features/servers/vipServers"
 
 export interface PrivateServer {
 	vipServerId: number
@@ -59,10 +60,6 @@ export const parsePrivateServers = (json: unknown): ServerList => {
 	return { servers, restricted: field(json, "gameJoinRestricted") === true }
 }
 
-/** Your own servers stay listed after they lapse, but can't be joined until renewed. */
-export const isActiveServer = (details: unknown): boolean =>
-	field(details, "active") === true && field(details, "subscription", "expired") !== true
-
 const lists = new Map<number, { at: number; list: Promise<ServerList | null> }>()
 
 const loadList = async (placeId: number, myId: number): Promise<ServerList | null> => {
@@ -75,13 +72,10 @@ const loadList = async (placeId: number, myId: number): Promise<ServerList | nul
 	const list = parsePrivateServers(json)
 	const own = list.servers.filter((server) => server.ownerId === myId)
 
+	// Your own servers stay listed after they lapse, but can't be joined until renewed.
 	if (own.length) {
-		const active = await Promise.all(
-			own.map(async (server) =>
-				isActiveServer(await orNull(api.privateServers.get({ id: server.vipServerId }))),
-			),
-		)
-		const lapsed = new Set(own.filter((_, index) => !active[index]))
+		const details = await Promise.all(own.map((server) => getVipServer(server.vipServerId)))
+		const lapsed = new Set(own.filter((_, index) => details[index]?.usable === false))
 		list.servers = list.servers.filter((server) => !lapsed.has(server))
 	}
 

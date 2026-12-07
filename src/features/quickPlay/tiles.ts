@@ -299,10 +299,12 @@ const setUp = (link: HTMLAnchorElement, myId: number): Tile | null => {
 	return tile
 }
 
+// A tile set up before the account is known would never get its servers button.
 export const initQuickPlay = (myIdPromise: Promise<number>): void => {
-	let myId = 0
-	void myIdPromise.then((id) => (myId = id))
+	void myIdPromise.then((myId) => listenForTiles(myId))
+}
 
+const listenForTiles = (myId: number): void => {
 	let hovered: HTMLAnchorElement | null = null
 	let intent: ReturnType<typeof setTimeout> | undefined
 

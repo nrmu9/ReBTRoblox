@@ -1,7 +1,8 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import { parsePlaceDetails } from "@/features/quickPlay/details"
-import { isActiveServer, parsePrivateServers } from "@/features/quickPlay/servers"
+import { parsePrivateServers } from "@/features/quickPlay/servers"
+import { parseVipServer } from "@/features/servers/vipServers"
 
 const place = (extra: Record<string, unknown>) => ({
 	placeId: 10,
@@ -95,9 +96,11 @@ test("servers without a way in are left out", () => {
 })
 
 test("your own server counts only while it is active and paid for", () => {
-	assert.equal(isActiveServer({ active: true, subscription: { expired: false } }), true)
-	assert.equal(isActiveServer({ active: true }), true)
-	assert.equal(isActiveServer({ active: false, subscription: { expired: false } }), false)
-	assert.equal(isActiveServer({ active: true, subscription: { expired: true } }), false)
-	assert.equal(isActiveServer(null), false)
+	const usable = (json: Record<string, unknown>) => parseVipServer({ permissions: {}, ...json })?.usable
+
+	assert.equal(usable({ active: true, subscription: { expired: false } }), true)
+	assert.equal(usable({ active: true }), true)
+	assert.equal(usable({ active: false, subscription: { expired: false } }), false)
+	assert.equal(usable({ active: true, subscription: { expired: true } }), false)
+	assert.equal(parseVipServer(null), null)
 })
