@@ -33,13 +33,23 @@ const EARLY_PAGES: Array<[name: string, path: RegExp, group: keyof SettingValues
 	["profile", /^(?:\/[a-z]{2}(?:-[a-z]{2,3})?)?\/users\/\d+\/profile/i, "profile"],
 ]
 
+// css/early.css styles these from first paint, while their setting is on.
+const EARLY_FLAGS: Array<[name: string, group: keyof SettingValues, key: string]> = [
+	["hide-message-count", "navigation", "hideMessageCount"],
+	["hide-request-count", "navigation", "hideRequestCount"],
+]
+
 export const markEarlyPages = () => {
 	const pages = EARLY_PAGES.filter(
 		([, path, group]) => path.test(location.pathname) && settingValue(group, "enabled") !== false,
 	).map(([name]) => name)
 
-	if (pages.length) {
-		document.documentElement.dataset["btrEarly"] = pages.join(" ")
+	const flags = EARLY_FLAGS.filter(([, group, key]) => settingValue(group, key) === true).map(
+		([name]) => name,
+	)
+
+	if (pages.length || flags.length) {
+		document.documentElement.dataset["btrEarly"] = [...pages, ...flags].join(" ")
 	} else {
 		delete document.documentElement.dataset["btrEarly"]
 	}

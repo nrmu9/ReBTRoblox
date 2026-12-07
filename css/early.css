@@ -1,6 +1,16 @@
-/* Hides what page code replaces before first paint; inject.js sets it from cached settings. */
+/* Applies before first paint; inject.js sets data-btr-early from cached settings. */
 
 html[data-btr-early~="profile"] .profile-content,
 html[data-btr-early~="profile"] .user-profile-header div:has(> .description-content) {
+	display: none !important;
+}
+
+/* Links to the inbox and friends carry their count as a badge, wherever they are. */
+html[data-btr-early~="hide-message-count"]
+	a[href*="/my/messages"]
+	:is(.foundation-web-badge, .foundation-web-status-indicator, .notification-blue, .btr-nav-notif),
+html[data-btr-early~="hide-request-count"]
+	a:is([href*="/users/friends"], [href$="#!/friend-requests"])
+	:is(.foundation-web-badge, .foundation-web-status-indicator, .notification-blue, .btr-nav-notif) {
 	display: none !important;
 }

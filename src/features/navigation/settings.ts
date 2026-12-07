@@ -32,4 +32,18 @@ export const navigationSettings = defineSettings("navigation", {
 		requires: "none",
 		panel: { page: "navigation", order: 30 },
 	}),
+	hideMessageCount: toggle({
+		default: false,
+		label: "Hide Unread Messages Count",
+		desc: "Hides the number of unread messages in the sidebar, top bar and menus",
+		requires: "none",
+		panel: { page: "navigation", order: 33 },
+	}),
+	hideRequestCount: toggle({
+		default: false,
+		label: "Hide Friend Requests Count",
+		desc: "Hides the number of friend requests in the sidebar, top bar, menus and on the Requests tab",
+		requires: "none",
+		panel: { page: "navigation", order: 36 },
+	}),
 })
