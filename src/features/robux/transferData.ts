@@ -77,9 +77,13 @@ export const getSentAmounts = async (userId: number): Promise<SentAmounts | null
 	let cursor = ""
 
 	// Newest first, so reading stops at the first page that reaches back far enough.
-	for (let page = 0; page < SENT_MAX_PAGES; page++) {
+	// Paced, so a 429 fails this read alone rather than holding the whole host.
+	for (let pages = 0; pages < SENT_MAX_PAGES; pages++) {
 		const page = await orNull(
-			api.transactions.list({ userId, transactionType: "CurrencyTransfer", limit: 100, cursor }),
+			api.transactions.list(
+				{ userId, transactionType: "CurrencyTransfer", limit: 100, cursor },
+				{ paced: true, retries: 0 },
+			),
 		)
 
 		if (!page) {
