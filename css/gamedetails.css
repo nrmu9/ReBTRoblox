@@ -1,14 +1,14 @@
-div.content {
-	padding-left: 12px;
-	padding-right: 12px;
-}
+/* The early flag covers first paint, before the body class is set. */
+:is(html[data-btr-early~="gamedetails"], .btr-gamedetails) {
+	div.content {
+		padding-left: 12px;
+		padding-right: 12px;
+		max-width: 1208px;
+	}
 
-div.content {
-	max-width: 1208px;
-}
-
-div.page-content {
-	max-width: 1000px;
+	div.page-content {
+		max-width: 1000px;
+	}
 }
 
 .btr-mid-container.btr-mid-loading {
@@ -240,21 +240,14 @@ html body .btr-universe-box {
 	margin: 0;
 }
 
-.btr-gamedetails .rbx-private-server-details {
-	padding-top: 8px;
-}
-
-.btr-gamedetails .rbx-private-server-details .owner-avatar {
-	display: none !important;
-}
-
-#store .store-cards {
-	/* Fix stuff breaking when price or robuxtocash wraps to next line */
+/* A wrapped price or cash label breaks Roblox's float grid. */
+.btr-gamedetails #store .store-cards,
+#store .store-cards:has(.btr-robuxToCash-tile) {
 	display: flex;
 	flex-wrap: wrap;
 }
 
-#store .store-cards .store-card {
+.btr-gamedetails #store .store-cards .store-card {
 	border: 1px solid #e3e3e3;
 }
 
@@ -819,7 +812,7 @@ html body .server-id-text.btr-server-id-full {
 }
 
 /* Sort By and the filters share one row, Exclude Full Servers last; it wraps as space runs out. */
-#rbx-public-running-games .server-list-options {
+.btr-gamedetails #rbx-public-running-games .server-list-options {
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;

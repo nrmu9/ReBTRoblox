@@ -34,9 +34,10 @@ export let pageSettings: PageWorldSettings = readCachedSettings() ?? {}
 export const settingValue = (group: string, key: string): unknown =>
 	(pageSettings as PageSettings | undefined)?.[group]?.[key]
 
-// css/early.css hides the sections these pages replace before first paint.
+// css/early.css and gamedetails.css style these pages before first paint.
 const EARLY_PAGES: Array<[name: string, path: RegExp, group: keyof SettingValues]> = [
 	["profile", /^(?:\/[a-z]{2}(?:-[a-z]{2,3})?)?\/users\/\d+\/profile/i, "profile"],
+	["gamedetails", /^(?:\/[a-z]{2}(?:-[a-z]{2,3})?)?\/games\/\d+\//i, "gamedetails"],
 ]
 
 // css/early.css styles these from first paint, while their setting is on.
