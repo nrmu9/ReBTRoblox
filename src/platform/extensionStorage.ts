@@ -10,7 +10,7 @@ import type { NoteBook } from "@/features/profile/noteBook"
 import type { ScanStatus } from "@/features/spending/data"
 import type { LiveTotals } from "@/features/spending/insightsSource"
 import type { PaceState } from "@/features/spending/pace"
-import type { HistoryBackup } from "@/features/spending/backup"
+import type { BackupChunk, HistoryBackup } from "@/features/spending/backup"
 
 /** A drawing, and a fingerprint of the look it shows, so a change of clothes draws it again. */
 export interface DrawnPicture {
@@ -73,6 +73,7 @@ export interface StorageValues {
 	/** The transaction history's copy (src/features/spending/backup.ts), and when it was saved. */
 	[key: `spendingBackup:${number}`]: HistoryBackup
 	[key: `spendingBackupAt:${number}`]: number
+	[key: `spendingBackupChunk:${number}:${number}`]: BackupChunk
 	/** Pictures the extension drew for ones Roblox blocked, by what they show (src/features/site/missingPictures.ts). */
 	[key: `drawnPicture:${string}`]: DrawnPicture
 	/** When each was last shown, so the oldest go first. */

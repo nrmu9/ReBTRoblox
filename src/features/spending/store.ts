@@ -2,8 +2,16 @@ import type { SpendKind, SpendRecord } from "@/features/spending/data"
 import type { EarnKind, Hold, PendingEntry } from "@/features/spending/earnData"
 import type { MoveKind } from "@/features/spending/moveData"
 import { storage } from "@/platform/extensionStorage"
-import { backupAtKey, backupKey, decodeBackup, encodeBackup } from "@/features/spending/backup"
+import {
+	backupAtKey,
+	backupChunkKey,
+	backupKey,
+	decodeBackup,
+	encodeChunk,
+	planBackup,
+} from "@/features/spending/backup"
 import { isRecord } from "@/platform/pageInput"
+import { must } from "@/util"
 
 export type ScanKind = SpendKind | EarnKind | MoveKind
 
@@ -63,7 +71,7 @@ let dbPromise: Promise<IDBDatabase> | null = null
 
 const openDb = (): Promise<IDBDatabase> =>
 	(dbPromise ??= new Promise((resolve, reject) => {
-		const req = indexedDB.open(DB_NAME, 1)
+		const req = indexedDB.open(DB_NAME, 2)
 
 		req.onupgradeneeded = (ev) => {
 			const db = req.result
@@ -73,6 +81,12 @@ const openDb = (): Promise<IDBDatabase> =>
 				records.createIndex("time", ["userId", "at"])
 				// Each kind's ScanState, by "userId:kind".
 				db.createObjectStore("scans")
+			}
+
+			if (ev.oldVersion < 2) {
+				must(req.transaction, "upgrade")
+					.objectStore("transactions")
+					.createIndex("kind", ["userId", "kind"])
 			}
 		}
 
@@ -98,18 +112,23 @@ const committed = (tx: IDBTransaction): Promise<void> =>
 
 const scanKey = (userId: number, kind: ScanKind | "pending") => `${userId}:${kind}`
 const userScans = (userId: number) => IDBKeyRange.bound(`${userId}:`, `${userId}:￿`)
+const kindOfKey = (userId: number, key: IDBValidKey) => String(key).slice(String(userId).length + 1)
 
 /** Puts the backup back when the database has nothing for this user, as after the browser cleared it. */
 const restoreBackup = async (userId: number): Promise<void> => {
 	const db = await openDb()
+	const keys = await done(db.transaction("scans").objectStore("scans").getAllKeys(userScans(userId)))
 
-	if (await done(db.transaction("scans").objectStore("scans").count(userScans(userId)))) {
+	if (keys.some((key) => kindOfKey(userId, key) !== "pending")) {
 		return
 	}
 
 	const key = backupKey(userId)
 	const backup = (await storage.get(key))[key]
-	const records = await decodeBackup(backup, userId)
+	const years = backup?.version === 2 ? Object.keys(backup.years) : []
+	const stored = years.length ? await storage.get(years.map((year) => backupChunkKey(userId, year))) : {}
+	const chunks = Object.fromEntries(years.map((year) => [year, stored[backupChunkKey(userId, year)]]))
+	const records = await decodeBackup(backup, userId, chunks)
 
 	if (!backup || !records) {
 		return
@@ -151,23 +170,7 @@ export const saveBackup = async (userId: number): Promise<void> => {
 		return
 	}
 
-	await restored(userId)
-	const db = await openDb()
-	const store = db.transaction("scans").objectStore("scans")
-	const [keys, states] = await Promise.all([
-		done(store.getAllKeys(userScans(userId))),
-		done<ScanState[]>(store.getAll(userScans(userId))),
-	])
-	const scans: Partial<Record<ScanKind, ScanState>> = {}
-
-	keys.forEach((key, i) => {
-		const kind = String(key).slice(String(userId).length + 1)
-
-		if (kind !== "pending" && states[i]) {
-			scans[kind as ScanKind] = states[i]
-		}
-	})
-
+	const scans = await getScanStates(userId)
 	const records = await getRecords(userId)
 	const now = Date.now()
 
@@ -176,8 +179,20 @@ export const saveBackup = async (userId: number): Promise<void> => {
 		return
 	}
 
-	await storage.set(backupKey(userId), await encodeBackup(records, scans, now))
+	const key = backupKey(userId)
+	const plan = planBackup(records, scans, (await storage.get(key))[key], now)
+
+	// Storage changes are copied to every open tab, so only changed years are written.
+	for (const [year, list] of plan.write) {
+		await storage.set(backupChunkKey(userId, year), await encodeChunk(list))
+	}
+
+	await storage.set(key, plan.index)
 	await storage.set(backupAtKey(userId), now)
+
+	if (plan.remove.length) {
+		await storage.remove(plan.remove.map((year) => backupChunkKey(userId, year)))
+	}
 }
 
 export const backupSavedAt = async (userId: number): Promise<number> => {
@@ -194,7 +209,44 @@ export const getScanState = async (userId: number, kind: ScanKind): Promise<Scan
 	return { ...newScanState(), ...state }
 }
 
+/** Every kind's state that was ever saved. */
+export const getScanStates = async (userId: number): Promise<Partial<Record<ScanKind, ScanState>>> => {
+	await restored(userId)
+	const store = (await openDb()).transaction("scans").objectStore("scans")
+	const [keys, states] = await Promise.all([
+		done(store.getAllKeys(userScans(userId))),
+		done<ScanState[]>(store.getAll(userScans(userId))),
+	])
+	const scans: Partial<Record<ScanKind, ScanState>> = {}
+
+	keys.forEach((key, i) => {
+		const kind = kindOfKey(userId, key)
+
+		if (kind !== "pending" && states[i]) {
+			scans[kind as ScanKind] = { ...newScanState(), ...states[i] }
+		}
+	})
+
+	return scans
+}
+
+export const stateOf = (scans: Partial<Record<ScanKind, ScanState>>, kind: ScanKind): ScanState =>
+	scans[kind] ?? newScanState()
+
+export const countKind = async (userId: number, kind: SpendRecord["kind"]): Promise<number> => {
+	const fake = devRecords()
+
+	if (fake) {
+		return fake.filter((record) => record.kind === kind).length
+	}
+
+	await restored(userId)
+	const index = (await openDb()).transaction("transactions").objectStore("transactions").index("kind")
+	return done(index.count([userId, kind]))
+}
+
 export const setScanState = async (userId: number, kind: ScanKind, state: ScanState): Promise<void> => {
+	await restored(userId)
 	const db = await openDb()
 	const tx = db.transaction("scans", "readwrite")
 	tx.objectStore("scans").put(state, scanKey(userId, kind))
@@ -210,6 +262,7 @@ export interface PendingState {
 }
 
 export const getPendingState = async (userId: number): Promise<PendingState> => {
+	await restored(userId)
 	const db = await openDb()
 	const state = await done<PendingState | undefined>(
 		db.transaction("scans").objectStore("scans").get(scanKey(userId, "pending")),
@@ -218,6 +271,7 @@ export const getPendingState = async (userId: number): Promise<PendingState> => 
 }
 
 export const setPendingState = async (userId: number, state: PendingState): Promise<void> => {
+	await restored(userId)
 	const db = await openDb()
 	const tx = db.transaction("scans", "readwrite")
 	tx.objectStore("scans").put(state, scanKey(userId, "pending"))
@@ -226,6 +280,8 @@ export const setPendingState = async (userId: number, state: PendingState): Prom
 
 // Cached, as the transactions page asks for it several ways at once.
 let cached: { userId: number; records: Promise<SpendRecord[]> } | null = null
+let dropTimer: ReturnType<typeof setTimeout> | undefined
+const CACHE_IDLE = 5 * 60e3
 
 /** How many were already stored, so catching up knows where it left off, and whether any is new or different. */
 export const putRecords = async (
@@ -235,19 +291,26 @@ export const putRecords = async (
 		return { known: 0, changed: false }
 	}
 
+	await Promise.all([...new Set(records.map((record) => record.userId))].map(restored))
 	const db = await openDb()
 	const tx = db.transaction("transactions", "readwrite")
 	const store = tx.objectStore("transactions")
-	const keyed = await Promise.all(
+	const read = (record: SpendRecord) => done<SpendRecord | undefined>(store.get([record.userId, record.id]))
+	const pairs = await Promise.all(
 		records.map(async (record) => {
-			const stored = await done<SpendRecord | undefined>(store.get([record.userId, record.id]))
-			return stored && stored.kind !== record.kind ? { ...record, id: otherKindId(record) } : record
+			const stored = await read(record)
+
+			if (!stored || stored.kind === record.kind) {
+				return { record, before: stored }
+			}
+
+			const other = { ...record, id: otherKindId(record) }
+			return { record: other, before: await read(other) }
 		}),
 	)
-	const before = await Promise.all(
-		keyed.map((record) => done<SpendRecord | undefined>(store.get([record.userId, record.id]))),
-	)
-	const changed = keyed.filter((record, index) => !sameRecord(record, before[index]))
+	const changed = pairs
+		.filter(({ record, before }) => !sameRecord(record, before))
+		.map(({ record }) => record)
 
 	for (const record of changed) {
 		store.put(record)
@@ -259,7 +322,7 @@ export const putRecords = async (
 		keepCached(changed)
 	}
 
-	return { known: before.filter((record) => record !== undefined).length, changed: changed.length > 0 }
+	return { known: pairs.filter(({ before }) => before !== undefined).length, changed: changed.length > 0 }
 }
 
 const sameRecord = (record: SpendRecord, stored: SpendRecord | undefined): boolean => {
@@ -336,5 +399,7 @@ export const getRecords = (userId: number): Promise<SpendRecord[]> => {
 		dropCachedIfFailed(records)
 	}
 
+	clearTimeout(dropTimer)
+	dropTimer = setTimeout(() => (cached = null), CACHE_IDLE)
 	return cached.records
 }
