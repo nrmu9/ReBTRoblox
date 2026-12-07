@@ -1,5 +1,6 @@
 import { fetchFile } from "@/api/files"
 import { findAll } from "@/dom/query"
+import { btrLocalStorage } from "@/platform/localStorage"
 /** Read from Roblox's minified scripts, so only suggestions. */
 export interface ExperimentHint {
 	used: boolean
@@ -156,28 +157,48 @@ export const discoverExperimentHints = async (keys: string[]): Promise<Record<st
 	return hints
 }
 
-const PAGES_KEY = "ReBTRoblox:experimentPages"
+const PAGES_KEY = "experimentPages"
+const SAVE_DELAY = 2000
 
-export const recordExperimentPage = (experiment: string): void => {
+type ExperimentPages = Record<string, string>
+
+const readPages = (): ExperimentPages => {
 	try {
-		const pages = JSON.parse(localStorage.getItem(PAGES_KEY) || "{}")
-
-		if (!pages[experiment]) {
-			// Ids become …, and the name slug after an id goes: /games/…, /users/…/profile.
-			pages[experiment] = location.pathname
-				.split("/")
-				.map((part) => (/^\d+$/.test(part) ? "…" : part))
-				.filter((part, i, all) => all[i - 1] !== "…" || /^[a-z]+$/.test(part))
-				.join("/")
-			localStorage.setItem(PAGES_KEY, JSON.stringify(pages))
-		}
-	} catch {}
-}
-
-export const getExperimentPage = (experiment: string): string | null => {
-	try {
-		return JSON.parse(localStorage.getItem(PAGES_KEY) || "{}")[experiment] ?? null
+		const stored = btrLocalStorage.getItem(PAGES_KEY)
+		return stored && typeof stored === "object" && !Array.isArray(stored)
+			? (stored as ExperimentPages)
+			: {}
 	} catch {
-		return null
+		return {}
 	}
 }
+
+let pages: ExperimentPages | null = null
+let saveTimer: ReturnType<typeof setTimeout> | undefined
+
+const savePages = () => {
+	pages = { ...readPages(), ...pages }
+	btrLocalStorage.setItem(PAGES_KEY, pages)
+}
+
+/** Called for every experiment the page reports, often hundreds, so writes are batched. */
+export const recordExperimentPage = (experiment: string): void => {
+	pages ??= readPages()
+
+	if (pages[experiment]) {
+		return
+	}
+
+	// Ids become …, and the name slug after an id goes: /games/…, /users/…/profile.
+	pages[experiment] = location.pathname
+		.split("/")
+		.map((part) => (/^\d+$/.test(part) ? "…" : part))
+		.filter((part, i, all) => all[i - 1] !== "…" || /^[a-z]+$/.test(part))
+		.join("/")
+
+	clearTimeout(saveTimer)
+	saveTimer = setTimeout(savePages, SAVE_DELAY)
+}
+
+export const getExperimentPage = (experiment: string): string | null =>
+	(pages ??= readPages())[experiment] ?? null
