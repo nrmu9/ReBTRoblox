@@ -14,8 +14,6 @@ jobs:
       contents: read
 
     outputs:
-      has_amo: ${{ steps.stores.outputs.has_amo }}
-      has_cws: ${{ steps.stores.outputs.has_cws }}
       skip_amo: ${{ steps.stores.outputs.skip_amo }}
       skip_cws: ${{ steps.stores.outputs.skip_cws }}
 
@@ -72,20 +70,14 @@ jobs:
       - name: Check the What's New notes
         run: node dev/whatsNewCheck.js "$GITHUB_REF_NAME"
 
-      # Only whether the secrets exist leaves this job, never their values.
       - name: Read the store settings
         id: stores
-        env:
-          HAS_AMO: ${{ secrets.AMO_JWT_ISSUER != '' && secrets.AMO_JWT_SECRET != '' }}
-          HAS_CWS: ${{ secrets.CWS_CLIENT_ID != '' && vars.CWS_ITEM_ID != '' }}
         run: |
           # [skip store] in the tag message skips both stores, [skip amo] and [skip cws] one each.
           message="$(git tag -l --format='%(contents)' "$GITHUB_REF_NAME")"
           skip() { grep -qiE "\[skip ($1|store)\]" <<< "$message" && echo true || echo false; }
 
           {
-            echo "has_amo=$HAS_AMO"
-            echo "has_cws=$HAS_CWS"
             echo "skip_amo=$(skip amo)"
             echo "skip_cws=$(skip cws)"
           } >> "$GITHUB_OUTPUT"
@@ -112,8 +104,8 @@ jobs:
 
   amo:
     needs: build
-    if: needs.build.outputs.has_amo == 'true'
     runs-on: ubuntu-latest
+    environment: release
     timeout-minutes: 30
     permissions:
       contents: read
@@ -144,15 +136,16 @@ jobs:
         run: npm install --no-save --no-package-lock --prefix "$RUNNER_TEMP/web-ext" "web-ext@$WEB_EXT_VERSION"
 
       - name: Sign the Firefox build through AMO
+        id: sign
         env:
           AMO_JWT_ISSUER: ${{ secrets.AMO_JWT_ISSUER }}
           AMO_JWT_SECRET: ${{ secrets.AMO_JWT_SECRET }}
         run: |
           unsigned="$(ls artifacts/*-firefox.xpi)"
 
-          if [ "$SKIP_AMO" = "true" ]; then
+          if [ "$SKIP_AMO" = "true" ] || [ -z "$AMO_JWT_ISSUER" ] || [ -z "$AMO_JWT_SECRET" ]; then
             mv "$unsigned" "${unsigned%-firefox.xpi}-firefox-unsigned.xpi"
-            echo "tag says [skip amo]: nothing submitted, shipping the unsigned build"
+            echo "[skip amo] in the tag or no AMO secrets: nothing submitted, shipping the unsigned build"
             exit 0
           fi
 
@@ -180,10 +173,11 @@ jobs:
           else
             mv "$(find "$RUNNER_TEMP/amo" -name '*.xpi' | head -n1)" "$unsigned"
             echo "signed $unsigned for self distribution"
+            echo "signed=true" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Verify the .xpi carries Mozilla's signature
-        if: env.SKIP_AMO != 'true' && env.AMO_CHANNEL != 'listed'
+        if: steps.sign.outputs.signed == 'true'
         run: |
           xpi="$(ls artifacts/*-firefox.xpi)"
 
@@ -268,9 +262,10 @@ jobs:
 
   cws:
     needs: [build, publish]
-    if: ${{ !cancelled() && needs.publish.result == 'success' && needs.build.outputs.has_cws == 'true' && needs.build.outputs.skip_cws != 'true' }}
+    if: ${{ !cancelled() && needs.publish.result == 'success' && needs.build.outputs.skip_cws != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    environment: release
     permissions:
       contents: read
 
@@ -296,4 +291,10 @@ jobs:
           CWS_ITEM_ID: ${{ vars.CWS_ITEM_ID }}
           # Under Publisher > Settings on the developer dashboard.
           CWS_PUBLISHER_ID: ${{ vars.CWS_PUBLISHER_ID }}
-        run: node dev/webstore.js
+        run: |
+          if [ -z "$CWS_CLIENT_ID" ] || [ -z "$CWS_ITEM_ID" ]; then
+            echo "no Web Store secrets: nothing submitted"
+            exit 0
+          fi
+
+          node dev/webstore.js
