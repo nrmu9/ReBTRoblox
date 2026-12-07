@@ -56,3 +56,11 @@ export const EVERY_PAGE_LISTED: [Unlisted] extends [never] ? true : Unlisted = t
 
 /** Pages whose features also run inside frames: the inventory the profile embeds. Others are top frame only. */
 export const FRAME_PAGES = ["inventory"] as const satisfies readonly PageName[]
+
+/** Groups with page world code of their own, src/pageWorld/pages/<group>.ts, built as js/inject-pages/<group>.js. */
+export const PAGE_WORLD_GROUPS = [
+	"communities",
+	"game",
+	"inventory",
+	"people",
+] as const satisfies readonly PageGroup[]

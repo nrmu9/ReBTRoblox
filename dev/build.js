@@ -27,7 +27,7 @@ const PASSKEY_FRAME = "passkeyFrame"
 const PASSKEY_RELAY = "passkeyRelay"
 
 // main is a classic script too: as a module Firefox ran it after Roblox had painted.
-const CLASSIC = ["content", "inject", ...(PASSKEY_PROXY ? [PASSKEY_FRAME, PASSKEY_RELAY] : [])]
+const CLASSIC = ["content", ...(PASSKEY_PROXY ? [PASSKEY_FRAME, PASSKEY_RELAY] : [])]
 const ASSETS = ["css", "res"]
 // The oldest browsers the manifests install on, which the code is built for.
 const FIREFOX_MIN = 140
@@ -36,8 +36,10 @@ const CHROME_MIN = 125
 const LAZY_DIR = "lazy"
 // js/pages/<group>.js: a group of pages' features (src/features/pageGroups.ts).
 const PAGES_DIR = "pages"
+// js/inject-pages/<group>.js: a group's page world code (src/pageWorld/pages), beside inject.js.
+const INJECT_PAGES_DIR = "inject-pages"
 // Unminified bytes would be more, but this is what each tab parses before Roblox's own scripts run.
-const BUDGETS = { "main.js": 380 * 1024, "inject.js": 120 * 1024 }
+const BUDGETS = { "main.js": 380 * 1024, "inject.js": 100 * 1024 }
 const report = args.includes("--report")
 
 const SRC = path.join(ROOT, "src")
@@ -89,7 +91,11 @@ const TARGETS = {
 			}
 			// MV2 has no host_permissions: hosts go in permissions. unlimitedStorage asks existing users again on update.
 			manifest.permissions = [...shared.host_permissions, "unlimitedStorage", ...shared.permissions]
-			manifest.web_accessible_resources = shared.web_accessible_resources
+			// A page reached without a reload gets its page world code from a script tag.
+			manifest.web_accessible_resources = [
+				...shared.web_accessible_resources,
+				`/js/${INJECT_PAGES_DIR}/*`,
+			]
 		},
 	},
 
@@ -116,6 +122,7 @@ const TARGETS = {
 						...shared.web_accessible_resources,
 						`/js/${LAZY_DIR}/*`,
 						`/js/${PAGES_DIR}/*`,
+						`/js/${INJECT_PAGES_DIR}/*`,
 					],
 					matches: ["*://*.roblox.com/*"],
 				},
@@ -180,7 +187,7 @@ const addFramePages = (manifest, framePages) => {
 }
 
 /** Each page's features (js/pages/<group>.js) and stylesheets, added at document_start like main.js. */
-const addPageEntries = (manifest, { pageGroups, framePages }) => {
+const addPageEntries = (manifest, { pageGroups, framePages, pageWorldGroups }) => {
 	for (const [name, page] of Object.entries(PAGES)) {
 		const group = pageGroups[name]
 		const css = dev ? [] : page.css.map((file) => `css/${file}`)
@@ -190,15 +197,28 @@ const addPageEntries = (manifest, { pageGroups, framePages }) => {
 		}
 
 		const hosts = page.domainMatches ?? DEFAULT_HOSTS
-
-		manifest.content_scripts.push({
+		const where = {
 			matches: patterns(hosts, page.paths),
 			...(page.excludePaths && { exclude_matches: patterns(hosts, page.excludePaths) }),
+		}
+
+		manifest.content_scripts.push({
+			...where,
 			...(group && { js: [`js/${PAGES_DIR}/${group}.js`] }),
 			...(css.length && { css }),
 			run_at: "document_start",
 			all_frames: framePages.includes(name),
 		})
+
+		if (pageWorldGroups.includes(group)) {
+			manifest.content_scripts.push({
+				...where,
+				js: [`js/${INJECT_PAGES_DIR}/${group}.js`],
+				run_at: "document_start",
+				all_frames: framePages.includes(name),
+				world: "MAIN",
+			})
+		}
 	}
 }
 
@@ -336,7 +356,7 @@ const graph = {
 
 const recordSizes = (metafile) => {
 	for (const [file, output] of Object.entries(metafile.outputs)) {
-		graph.sizes[path.basename(file)] = {
+		graph.sizes[slash(path.relative(path.join(OUT, "js"), path.resolve(file)))] = {
 			bytes: output.bytes,
 			inputs: Object.entries(output.inputs).map(([input, { bytesInOutput }]) => [input, bytesInOutput]),
 		}
@@ -620,7 +640,11 @@ const readPageGroups = async () => {
 		noImports,
 	)
 
-	const { PAGE_GROUPS: pageGroups, FRAME_PAGES: framePages } = module.exports
+	const {
+		PAGE_GROUPS: pageGroups,
+		FRAME_PAGES: framePages,
+		PAGE_WORLD_GROUPS: pageWorldGroups,
+	} = module.exports
 	const groups = [...new Set(Object.values(pageGroups))].toSorted()
 	const files = fs
 		.readdirSync(GROUPS_DIR)
@@ -633,7 +657,24 @@ const readPageGroups = async () => {
 		)
 	}
 
-	return { pageGroups, framePages, groups }
+	const pageWorldFiles = fs
+		.readdirSync(PAGE_WORLD_DIR)
+		.map((name) => name.replace(/.ts$/, ""))
+		.toSorted()
+
+	if (pageWorldFiles.join() !== [...pageWorldGroups].toSorted().join()) {
+		throw new Error(
+			`src/pageWorld/pages has ${pageWorldFiles.join(", ")}, but PAGE_WORLD_GROUPS names ${pageWorldGroups.join(", ")}`,
+		)
+	}
+
+	const strays = pageWorldGroups.filter((group) => !groups.includes(group))
+
+	if (strays.length) {
+		throw new Error(`PAGE_WORLD_GROUPS names ${strays.join(", ")}, which PAGE_GROUPS doesn't`)
+	}
+
+	return { pageGroups, framePages, groups, pageWorldGroups }
 }
 
 /** Every module outside main.js that each of these entries pulls in. */
@@ -726,6 +767,135 @@ const buildContent = async () => {
 	await esbuild.build(startupConfig)
 
 	return layout
+}
+
+const PAGE_WORLD_ID = "pageWorld/pages"
+const PAGE_WORLD_DIR = path.join(SRC, PAGE_WORLD_ID)
+
+/** inject.js's modules, and which of them the page world groups read from its registry. */
+const injectGraph = { modules: new Set(), used: null }
+
+/** inject.js registers the modules the groups use, so they share its hooks and state rather than copy them. */
+const injectBundle = {
+	name: "inject-bundle",
+	setup(build) {
+		build.onLoad({ filter: /\.tsx?$/ }, (args) => {
+			const id = moduleId(args.path)
+
+			if (!id || (injectGraph.used && !injectGraph.used.has(id))) {
+				return undefined
+			}
+
+			const self = JSON.stringify(`./${path.basename(args.path)}`)
+			const contents =
+				fs.readFileSync(args.path, "utf8") +
+				`\nimport * as __btrSelf from ${self}\n` +
+				`;((globalThis as any).__btrInjectModules ??= {})[${JSON.stringify(id)}] = __btrSelf\n`
+
+			return { contents, loader: args.path.endsWith("x") ? "tsx" : "ts" }
+		})
+
+		build.onEnd((result) => {
+			if (result.errors.length) {
+				return
+			}
+
+			writeClassic(result)
+			injectGraph.modules = new Set(
+				Object.keys(result.metafile.inputs)
+					.map((key) => moduleId(path.join(ROOT, key)))
+					.filter(Boolean),
+			)
+
+			const groupCode = [...injectGraph.modules].filter((id) => id.startsWith(`${PAGE_WORLD_ID}/`))
+
+			if (groupCode.length) {
+				throw new Error(
+					`inject.js imports ${groupCode.join(", ")}: a group's code comes only from its file`,
+				)
+			}
+		})
+	},
+}
+
+const injectConfig = {
+	...shared,
+	entryPoints: [entry("inject")],
+	format: "iife",
+	write: false,
+	metafile: true,
+	plugins: [injectBundle],
+}
+
+/** A group's imports that inject.js has come from its registry. */
+const shareInject = (used) => ({
+	name: "share-inject",
+	setup(build) {
+		build.onResolve({ filter: /.*/ }, async (args) => {
+			if (args.kind === "entry-point" || args.pluginData?.inner) {
+				return undefined
+			}
+
+			const resolved = await build.resolve(args.path, {
+				kind: args.kind,
+				importer: args.importer,
+				resolveDir: args.resolveDir,
+				pluginData: { inner: true },
+			})
+			const id = moduleId(resolved.path)
+
+			if (resolved.errors.length || !id || !injectGraph.modules.has(id)) {
+				return undefined
+			}
+
+			// Then the group would hold none of its own code and inject.js would keep it all.
+			if (path.dirname(args.importer) === PAGE_WORLD_DIR) {
+				return {
+					errors: [{ text: `${id} is in inject.js already, so it can't be a group's own code` }],
+				}
+			}
+
+			used.add(id)
+			return { path: id, namespace: "btr-inject-shared" }
+		})
+
+		build.onLoad({ filter: /.*/, namespace: "btr-inject-shared" }, (args) => ({
+			contents: `module.exports = globalThis.__btrInjectModules[${JSON.stringify(args.path)}]`,
+			loader: "js",
+		}))
+	},
+})
+
+// src/entries/inject.ts reads these names, and runs the code once it is in, whichever came first.
+const pageWorldConfig = (group, used) => ({
+	...shared,
+	entryPoints: { [`${INJECT_PAGES_DIR}/${group}`]: path.join(PAGE_WORLD_DIR, `${group}.ts`) },
+	format: "iife",
+	globalName: "__btrInjectPage",
+	write: false,
+	metafile: true,
+	logLevel: "warning",
+	banner: { js: `(globalThis.__btrInjectCode??={})[${JSON.stringify(group)}]=()=>{"use strict";` },
+	footer: { js: `return __btrInjectPage};globalThis.__btrInjectArrived?.()` },
+	plugins: [
+		shareInject(used),
+		{
+			name: "write",
+			setup: (build) => build.onEnd((result) => !result.errors.length && writeClassic(result)),
+		},
+	],
+})
+
+/** inject.js, then the page world groups against it, then inject.js again registering only what they use. */
+const buildInject = async ({ pageWorldGroups }) => {
+	injectGraph.used = null
+	await esbuild.build(injectConfig)
+
+	const used = new Set()
+	await Promise.all(pageWorldGroups.map((group) => esbuild.build(pageWorldConfig(group, used))))
+
+	injectGraph.used = used
+	await esbuild.build(injectConfig)
 }
 
 const kb = (bytes) => `${(bytes / 1024).toFixed(1)} KB`
@@ -869,6 +1039,7 @@ const run = async () => {
 					queue = queue
 						.then(async () => {
 							layout = await buildContent()
+							await buildInject(layout)
 							checkBudgets()
 						})
 						.catch((err) => console.error(err))
@@ -876,11 +1047,16 @@ const run = async () => {
 			},
 		}
 
-		// Writes nothing: it watches every file main.js, the page scripts and the lazy code are made of.
-		const { groups } = await readPageGroups()
+		// Writes nothing: it watches every file main.js, inject.js and the page code are made of.
+		const { groups, pageWorldGroups } = await readPageGroups()
 		const watcher = await esbuild.context({
 			...shared,
-			entryPoints: [entry("main"), ...groups.map((group) => path.join(GROUPS_DIR, `${group}.ts`))],
+			entryPoints: [
+				entry("main"),
+				entry("inject"),
+				...groups.map((group) => path.join(GROUPS_DIR, `${group}.ts`)),
+				...pageWorldGroups.map((group) => path.join(PAGE_WORLD_DIR, `${group}.ts`)),
+			],
 			outdir: path.join(OUT, ".watch"),
 			format: "esm",
 			splitting: true,
@@ -892,7 +1068,13 @@ const run = async () => {
 		await watcher.rebuild()
 		await queue
 	} else {
-		;[layout] = await Promise.all([buildContent(), ...classic.map((config) => esbuild.build(config))])
+		const content = async () => {
+			const built = await buildContent()
+			await buildInject(built)
+			return built
+		}
+
+		;[layout] = await Promise.all([content(), ...classic.map((config) => esbuild.build(config))])
 	}
 
 	copyAssets()

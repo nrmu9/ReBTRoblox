@@ -11,7 +11,7 @@ import {
 	settingValue,
 	writeCachedSettings,
 } from "@/pageWorld/state"
-import { injectedFunctions } from "@/pageWorld/functions"
+import { injectedFunctions, type InjectedTable } from "@/pageWorld/functions"
 import type { CashOption, InitArgs, InjectedName, PageSettings } from "@/platform/messages"
 import { leave } from "@/dom/leave"
 import { EAGER_HOOKS } from "@/pageWorld/eagerHooks"
@@ -25,6 +25,18 @@ markEarlyPages()
 openDefaultTab()
 
 let applySettings: ((...args: InitArgs) => void) | null = null
+
+const MAX_WAITING = 100
+
+// js/inject-pages/<group>.js registers its code here rather than running it, so it may come before or
+// after this script; dev/build.js writes the same names.
+interface InjectPageScope {
+	__btrInjectCode?: Partial<Record<string, () => { functions: InjectedTable }>>
+	__btrInjectArrived?: () => void
+}
+
+const scope = globalThis as typeof globalThis & InjectPageScope
+const pageCode = (scope.__btrInjectCode ??= {})
 
 const startInject = () => {
 	const EAGER_HOOK_NAMES: readonly InjectedName[] = EAGER_HOOKS.map(([name]) => name)
@@ -83,18 +95,61 @@ const startInject = () => {
 		}
 	}
 
-	contentScript.listen("call", (name, args) => {
-		callInjected(name, Array.isArray(args) ? args : [])
-	})
-
 	// A feature restarts on every page change and setting toggle; its hook must not stack up.
 	const hooked = new Set<InjectedName>()
 
-	contentScript.listen("hook", (name) => {
-		if (Object.hasOwn(injectedFunctions, name) && !hooked.has(name)) {
-			hooked.add(name)
-			callInjected(name)
+	// Calls for a page's own code wait for js/inject-pages/<group>.js; capped, as the page can send them too.
+	const waiting: [name: InjectedName, args: readonly unknown[], hook: boolean][] = []
+
+	const run = (name: InjectedName, args: readonly unknown[], hook: boolean) => {
+		if (!Object.hasOwn(injectedFunctions, name)) {
+			if (waiting.length < MAX_WAITING) {
+				waiting.push([name, args, hook])
+			}
+			return
 		}
+
+		if (hook) {
+			if (hooked.has(name)) {
+				return
+			}
+			hooked.add(name)
+		}
+
+		callInjected(name, args)
+	}
+
+	const groupsTaken = new Set<string>()
+
+	const takePageCode = () => {
+		for (const [group, load] of Object.entries(pageCode)) {
+			if (groupsTaken.has(group) || typeof load !== "function") {
+				continue
+			}
+
+			groupsTaken.add(group)
+
+			for (const [name, fn] of Object.entries(load().functions)) {
+				if (!Object.hasOwn(injectedFunctions, name)) {
+					injectedFunctions[name] = fn
+				}
+			}
+		}
+
+		for (const [name, args, hook] of waiting.splice(0)) {
+			run(name, args, hook)
+		}
+	}
+
+	scope.__btrInjectArrived = takePageCode
+	takePageCode()
+
+	contentScript.listen("call", (name, args) => {
+		run(name, Array.isArray(args) ? args : [], false)
+	})
+
+	contentScript.listen("hook", (name) => {
+		run(name, [], true)
 	})
 
 	// This world outlives an extension reload; the content script that drew the notice doesn't.
@@ -115,7 +170,7 @@ const startInject = () => {
 
 	for (const [name, ...gates] of EAGER_HOOKS) {
 		if (gates.every(isSettingOn)) {
-			callInjected(name)
+			run(name, [], false)
 		}
 	}
 
@@ -128,7 +183,7 @@ const startInject = () => {
 		RobuxToCash.selectedRobuxToCashOption = cashOption
 
 		for (const name of SETTINGS_HOOKS) {
-			callInjected(name)
+			run(name, [], false)
 		}
 	}
 

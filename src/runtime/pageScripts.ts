@@ -1,7 +1,7 @@
 import type { GroupExports } from "@/runtime/pageFeatures"
 import { getCurrentPage } from "@/runtime/page"
 import { manifestCovers } from "@/runtime/pathPattern"
-import { PAGE_GROUPS, type PageGroup } from "@/features/pageGroups"
+import { PAGE_GROUPS, PAGE_WORLD_GROUPS, type PageGroup } from "@/features/pageGroups"
 
 // js/pages/<group>.js registers its code here rather than running it, so it doesn't matter whether
 // the manifest adds it before or after main.js (dev/build.js writes the same names).
@@ -54,11 +54,24 @@ const fromManifest = (group: PageGroup): Promise<(() => GroupExports) | null> =>
 	})
 }
 
+/** The page world half the manifest would have added; inject.js holds calls to it until it runs. */
+const addPageWorldCode = (group: PageGroup) => {
+	if (!(PAGE_WORLD_GROUPS as readonly PageGroup[]).includes(group)) {
+		return
+	}
+
+	const script = document.createElement("script")
+	script.src = chrome.runtime.getURL(`js/inject-pages/${group}.js`)
+	script.addEventListener("load", () => script.remove(), { once: true })
+	;(document.head ?? document.documentElement).append(script)
+}
+
 /** Runs a group's code: the copy the manifest added, or for a page reached without a reload, its file. */
 export const loadPageGroup = async (group: PageGroup): Promise<GroupExports> => {
 	let run = await fromManifest(group)
 
 	if (!run) {
+		addPageWorldCode(group)
 		await import(chrome.runtime.getURL(`js/pages/${group}.js`))
 		run = code[group] ?? null
 	}

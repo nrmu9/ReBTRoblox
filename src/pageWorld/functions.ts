@@ -6,26 +6,25 @@ import { catalogFunctions } from "@/pageWorld/catalog"
 import { commonFunctions } from "@/pageWorld/common"
 import { createFunctions } from "@/pageWorld/create"
 import { gameDetailsFunctions } from "@/pageWorld/gameDetails"
-import { groupsFunctions } from "@/pageWorld/groups"
 import { homeFunctions } from "@/pageWorld/home"
 import { navigationFunctions } from "@/pageWorld/navigation"
-import { profileFunctions } from "@/pageWorld/profile"
 import { purchaseFunctions } from "@/pageWorld/purchase"
 import { robuxFunctions } from "@/pageWorld/robux"
-import { serversFunctions } from "@/pageWorld/servers"
 import { bookmarksFunctions } from "@/pageWorld/bookmarks"
 import { quickPlayFunctions } from "@/pageWorld/quickPlay"
 import { pinnedFriendsFunctions } from "@/pageWorld/pinnedFriends"
-import { friendsOrderFunctions } from "@/pageWorld/friendsOrder"
-import { privateServerCreatedFunctions } from "@/pageWorld/privateServerCreated"
 import { avatarSearchFunctions } from "@/pageWorld/avatarSearch"
 import { thumbnailsFunctions } from "@/pageWorld/thumbnails"
 import { hidingFunctions } from "@/pageWorld/hiding"
-import { inventorySortFunctions } from "@/pageWorld/inventorySort"
+import type { functions as communitiesFunctions } from "@/pageWorld/pages/communities"
+import type { functions as gameFunctions } from "@/pageWorld/pages/game"
+import type { functions as inventoryFunctions } from "@/pageWorld/pages/inventory"
+import type { functions as peopleFunctions } from "@/pageWorld/pages/people"
 
 export type InjectedTable = Record<string, (...args: never[]) => unknown>
 
-export const injectedFunctions = {
+/** What every page's inject.js has; src/pageWorld/pages/<group>.ts adds its pages' own. */
+const coreFunctions = {
 	...avatarFunctions,
 	...catalogFunctions,
 	...commonFunctions,
@@ -33,21 +32,21 @@ export const injectedFunctions = {
 	...homeFunctions,
 	...accurateContinueFunctions,
 	...createFunctions,
-	...serversFunctions,
 	...gameDetailsFunctions,
-	...groupsFunctions,
-	...profileFunctions,
 	...robuxFunctions,
 	...purchaseFunctions,
 	...bookmarksFunctions,
 	...quickPlayFunctions,
 	...pinnedFriendsFunctions,
-	...friendsOrderFunctions,
-	...privateServerCreatedFunctions,
 	...avatarSearchFunctions,
 	...thumbnailsFunctions,
 	...hidingFunctions,
-	...inventorySortFunctions,
 }
 
-export type InjectedFunctions = typeof injectedFunctions
+export type InjectedFunctions = typeof coreFunctions &
+	typeof communitiesFunctions &
+	typeof gameFunctions &
+	typeof inventoryFunctions &
+	typeof peopleFunctions
+
+export const injectedFunctions: InjectedTable = { ...coreFunctions }
