@@ -6,7 +6,9 @@ import { formatNumber } from "@/util"
 import { observe, watch } from "@/dom/watch"
 import { waitForRobloxResponse } from "@/api/robloxResponses"
 import { find } from "@/dom/query"
-import { field, listOf } from "@/api/check"
+import { field } from "@/api/check"
+import { putRecent, readRecent } from "@/util/recent"
+import { memberships } from "@/features/groups/memberships"
 
 // A count Roblox shortened, "13.5M+ Members"; the words after stay as Roblox wrote them.
 const ROUNDED_COUNT = /^([\d.,]+[KMB]?\+?)(\s.*)$/i
@@ -15,24 +17,18 @@ const ROUNDED_COUNT = /^([\d.,]+[KMB]?\+?)(\s.*)$/i
 const COUNTS_KEY = "memberCounts"
 const COUNTS_KEPT = 200
 const COUNTS_KEPT_FOR = 30 * 86400e3
-const OWN_COMMUNITIES_KEPT_FOR = 10 * 60e3
 
 // Read on first use: every page has this code, and only communities need it.
 let savedCounts: Map<string, number> | undefined
 const memberCounts = (): Map<string, number> =>
-	(savedCounts ??= new Map(
-		Object.entries(btrLocalStorage.getItem<Record<string, number>>(COUNTS_KEY) ?? {}),
-	))
+	(savedCounts ??= readRecent(btrLocalStorage.getItem(COUNTS_KEY), isCount))
 const countUpdaters = new Set<() => void>()
 
-const learnCounts = (entries: Iterable<[string, unknown]>) => {
-	for (const [id, count] of entries) {
-		if (typeof count === "number" && Number.isSafeInteger(count)) {
-			memberCounts().set(id, count)
-		}
-	}
+const isCount = (count: unknown): count is number => typeof count === "number" && Number.isSafeInteger(count)
 
-	const kept = Object.fromEntries([...memberCounts()].slice(-COUNTS_KEPT))
+const learnCounts = (entries: Array<[string, unknown]>) => {
+	const valid = entries.filter((entry): entry is [string, number] => isCount(entry[1]))
+	const kept = putRecent(memberCounts(), valid, COUNTS_KEPT)
 	btrLocalStorage.setItem(COUNTS_KEY, kept, { expires: Date.now() + COUNTS_KEPT_FOR })
 
 	for (const update of countUpdaters) {
@@ -78,7 +74,11 @@ const showExactCount = (element: HTMLElement, groupId: string, signal: AbortSign
 const showExactMemberCounts = (groupId: number, signal: AbortSignal) => {
 	const url = `https://groups.roblox.com/v1/groups/${groupId}`
 
-	watch("button.radius-circle", (button) => showExactCount(button, String(groupId), signal), { signal })
+	watch(
+		".group-profile-header button.radius-circle",
+		(button) => showExactCount(button, String(groupId), signal),
+		{ signal },
+	)
 
 	watch<HTMLAnchorElement>(
 		".groups-list-item",
@@ -101,41 +101,12 @@ const showExactMemberCounts = (groupId: number, signal: AbortSignal) => {
 		.then((group) => learnCounts([[String(groupId), field(group, "memberCount")]]))
 		.catch(() => {})
 
+	// Roblox loads your communities for its own list; that answer is read, not asked again.
 	loggedInUserPromise
-		.then(async (userId) => {
-			if (userId <= 0) {
-				return null
-			}
-
-			// Roblox loads your communities for its own list; that answer is read, not asked again.
-			const json =
-				(await waitForRobloxResponse((url) =>
-					url.includes(`groups.roblox.com/v1/users/${userId}/groups/roles`),
-				)) ?? (await api.groups.rolesOf({ userId }).then((data) => ({ data })))
-
-			const entries = field(json, "data")
-
-			if (Array.isArray(entries)) {
-				btrLocalStorage.setItem(
-					`ownCommunities-${userId}`,
-					entries.map((entry: unknown) => field(entry, "group", "id")),
-					{ expires: Date.now() + OWN_COMMUNITIES_KEPT_FOR },
-				)
-			}
-
-			return json
-		})
-		.then((json) => {
-			learnCounts(
-				listOf(json, "data", (entry) => entry)?.map(
-					(entry) =>
-						[String(field(entry, "group", "id")), field(entry, "group", "memberCount")] as [
-							string,
-							unknown,
-						],
-				) ?? [],
-			)
-		})
+		.then((userId) => (userId > 0 ? memberships(userId) : null))
+		.then((found) =>
+			learnCounts((found ?? []).map((entry) => [String(entry.group.id), entry.group["memberCount"]])),
+		)
 		.catch(() => {})
 }
 

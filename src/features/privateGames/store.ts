@@ -1,14 +1,16 @@
 import { html } from "@/dom/html"
 import { field } from "@/api/check"
 import { btrLocalStorage } from "@/platform/localStorage"
-import { api, orNull } from "@/api"
+import { api, orNull, pages } from "@/api"
+import { loadGamePasses } from "@/features/game/storeData"
+import { putRecent, readRecent } from "@/util/recent"
 import { formatNumber, formatUrlName } from "@/util"
 import { type PlaceInfo, getIcons } from "@/features/privateGames/data"
 import { req } from "@/dom/query"
 
 // Nothing here buys anything: there are no Buy buttons.
 
-/** Pages of passes or products read at most, fifty or so each. */
+/** Pages of products read at most. */
 const MAX_PAGES = 10
 
 interface Pass {
@@ -37,69 +39,58 @@ const num = (value: unknown): number | null =>
 	typeof value === "number" && Number.isFinite(value) ? value : null
 const text = (value: unknown): string => (typeof value === "string" ? value : "")
 
-const getPasses = async (universeId: number): Promise<Pass[]> => {
-	const passes: Pass[] = []
-	let token = ""
+const readPass = (pass: Record<string, unknown>): Pass[] => {
+	const id = num(pass["id"])
 
-	for (let page = 0; page < MAX_PAGES; page++) {
-		const page = await orNull(api.store.passes({ universeId, pageSize: 50, cursor: token }))
-
-		for (const pass of page?.items ?? []) {
-			const id = num(pass["id"])
-
-			if (id) {
-				passes.push({
+	return id
+		? [
+				{
 					id,
 					name: text(pass["displayName"]) || text(pass["name"]),
 					price: pass["isForSale"] ? num(pass["price"]) : null,
 					isOwned: pass["isOwned"] === true,
-				})
-			}
-		}
+				},
+			]
+		: []
+}
 
-		token = page?.next ?? ""
-		if (!token) {
-			break
-		}
-	}
+/** Null when a page failed, rather than a list cut short. */
+const getPasses = async (universeId: number): Promise<Pass[] | null> => {
+	const passes = (await loadGamePasses(universeId))?.flatMap(readPass)
 
 	// The ones on sale first, as Roblox's store only lists those.
-	return passes.toSorted((a, b) => Number(a.price === null) - Number(b.price === null))
+	return passes?.toSorted((a, b) => Number(a.price === null) - Number(b.price === null)) ?? null
 }
 
-const getProducts = async (universeId: number): Promise<Product[]> => {
-	const products: Product[] = []
-	let cursor = ""
+const getProducts = async (universeId: number): Promise<Product[] | null> => {
+	const products = await pages(api.store.storeProducts, { universeId }, { maxPages: MAX_PAGES })
 
-	for (let page = 0; page < MAX_PAGES; page++) {
-		const page = await orNull(api.store.storeProducts({ universeId, cursor }))
-
-		for (const product of page?.items ?? []) {
+	return (
+		products?.flatMap((product): Product[] => {
 			const productId = num(product["ProductId"])
 
-			if (productId) {
-				products.push({
-					productId,
-					name: text(product["displayName"]) || text(product["Name"]),
-					price: num(product["PriceInRobux"]),
-					iconId: num(product["displayIcon"]) ?? num(product["IconImageAssetId"]),
-				})
-			}
-		}
-
-		cursor = page?.next ?? ""
-		if (!cursor) {
-			break
-		}
-	}
-
-	return products
+			return productId
+				? [
+						{
+							productId,
+							name: text(product["displayName"]) || text(product["Name"]),
+							price: num(product["PriceInRobux"]),
+							iconId: num(product["displayIcon"]) ?? num(product["IconImageAssetId"]),
+						},
+					]
+				: []
+		}) ?? null
+	)
 }
 
-const getSubscriptions = async (universeId: number): Promise<Subscription[]> => {
+const getSubscriptions = async (universeId: number): Promise<Subscription[] | null> => {
 	const subscriptions = await orNull(api.store.subscriptions({ universeId }))
 
-	return (subscriptions ?? [])
+	if (!subscriptions) {
+		return null
+	}
+
+	return subscriptions
 		.filter((sub) => sub["isForSale"] !== false)
 		.map((sub) => ({
 			name: text(sub["name"]),
@@ -120,29 +111,28 @@ export interface PassPlace {
 	name: string
 }
 
+const isPassPlace = (value: unknown): value is PassPlace =>
+	!!num(field(value, "placeId")) && !!num(field(value, "universeId"))
+
 /** Nothing about a pass says its game, which its page needs for "Use this Pass in". */
 const rememberPassPlaces = (passes: Pass[], place: PlaceInfo) => {
-	const known = btrLocalStorage.getItem<Record<string, PassPlace>>(PASS_PLACES_KEY)
-	const entries = Object.entries(known && typeof known === "object" ? known : {}).filter(
-		([id]) => !passes.some((pass) => String(pass.id) === id),
-	)
-
-	for (const pass of passes) {
-		entries.push([
+	const known = readRecent(btrLocalStorage.getItem(PASS_PLACES_KEY), isPassPlace)
+	const kept = putRecent(
+		known,
+		passes.map((pass): [string, PassPlace] => [
 			String(pass.id),
 			{ placeId: place.placeId, universeId: place.universeId, name: place.name },
-		])
-	}
+		]),
+		MAX_PASS_PLACES,
+	)
 
-	btrLocalStorage.setItem(PASS_PLACES_KEY, Object.fromEntries(entries.slice(-MAX_PASS_PLACES)))
+	btrLocalStorage.setItem(PASS_PLACES_KEY, kept)
 }
 
 /** Only known if its private game page was opened on this browser. */
 export const passPlace = (passId: number): PassPlace | null => {
-	const entry: unknown = btrLocalStorage.getItem<Record<string, unknown>>(PASS_PLACES_KEY)?.[passId]
-	const placeId = num(field(entry, "placeId"))
-	const universeId = num(field(entry, "universeId"))
-	return placeId && universeId ? { placeId, universeId, name: text(field(entry, "name")) } : null
+	const entry = readRecent(btrLocalStorage.getItem(PASS_PLACES_KEY), isPassPlace).get(String(passId))
+	return entry ? { placeId: entry.placeId, universeId: entry.universeId, name: text(entry.name) } : null
 }
 
 const price = (robux: number | null) =>
@@ -235,11 +225,17 @@ export const loadStore = async (pane: HTMLElement, universeId: number, place: Pl
 	pane.classList.add("section-content")
 	pane.append(html`<div class="spinner spinner-default"></div>`)
 
-	const [subscriptions, passes, products] = await Promise.all([
+	const found = await Promise.all([
 		getSubscriptions(universeId),
 		getPasses(universeId),
 		getProducts(universeId),
 	])
+	const failed = found.includes(null)
+	const [subscriptions, passes, products] = found.map((list) => list ?? []) as [
+		Subscription[],
+		Pass[],
+		Product[],
+	]
 
 	const assetIds = [...subscriptions, ...products]
 		.map((x) => x.iconId)
@@ -297,7 +293,13 @@ export const loadStore = async (pane: HTMLElement, universeId: number, place: Pl
 		pane.append(section)
 	}
 
-	if (!pane.children.length) {
+	if (failed) {
+		pane.append(
+			html`<div class="section-content-off">
+				${pane.children.length ? "Some of this store couldn't be loaded." : "Couldn't load this store."}
+			</div>`,
+		)
+	} else if (!pane.children.length) {
 		pane.append(html`<div class="section-content-off">This experience has nothing in its store.</div>`)
 	}
 }

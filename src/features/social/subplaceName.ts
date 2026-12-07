@@ -3,23 +3,24 @@ import { html } from "@/dom/html"
 import { isId } from "@/platform/pageInput"
 import { btrLocalStorage } from "@/platform/localStorage"
 import { getPlaceInfo } from "@/features/quickPlay/details"
+import { putRecent, readRecent } from "@/util/recent"
 
 // A place's name and game rarely change, so they're kept across pages for a day.
 const NAMES_KEY = "subplaceNames"
 const NAMES_KEPT_FOR = 24 * 60 * 60e3
 const NAMES_KEPT = 300
 
-type Known = Record<string, [rootPlaceId: number, name: string]>
+type Known = [rootPlaceId: number, name: string]
 
-let known: Known | null = null
-const knownNames = (): Known => (known ??= btrLocalStorage.getItem<Known>(NAMES_KEY) ?? {})
+const isKnown = (value: unknown): value is Known =>
+	Array.isArray(value) && typeof value[0] === "number" && typeof value[1] === "string"
+
+let known: Map<string, Known> | null = null
+const knownNames = (): Map<string, Known> =>
+	(known ??= readRecent(btrLocalStorage.getItem(NAMES_KEY), isKnown))
 
 const remember = (placeId: number, rootPlaceId: number, name: string) => {
-	const all = knownNames()
-	all[placeId] = [rootPlaceId, name]
-
-	const kept = Object.fromEntries(Object.entries(all).slice(-NAMES_KEPT))
-	known = kept
+	const kept = putRecent(knownNames(), [[String(placeId), [rootPlaceId, name]]], NAMES_KEPT)
 	btrLocalStorage.setItem(NAMES_KEY, kept, { expires: Date.now() + NAMES_KEPT_FOR })
 }
 
@@ -29,7 +30,7 @@ export const subplaceName = async (placeId: unknown, rootPlaceId?: unknown): Pro
 		return null
 	}
 
-	const saved = knownNames()[placeId]
+	const saved = knownNames().get(String(placeId))
 
 	if (saved) {
 		return saved[0] === placeId ? null : saved[1]
