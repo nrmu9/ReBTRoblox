@@ -2,7 +2,20 @@ import { observe, waitFor, watch } from "@/dom/watch"
 
 const results: { name: string; pass: boolean; detail: string }[] = []
 const check = (name: string, pass: boolean, detail = "") => results.push({ name, pass, detail })
-const tick = () => new Promise((r) => setTimeout(r, 10))
+const frame = () => new Promise<void>((r) => requestAnimationFrame(() => r()))
+// By then animationstart and mutation records have both been delivered.
+const settle = async () => {
+	await frame()
+	await frame()
+	await new Promise((r) => setTimeout(r, 0))
+}
+const until = async (done: () => boolean, timeout = 2000) => {
+	const end = performance.now() + timeout
+	while (!done() && performance.now() < end) {
+		await frame()
+	}
+	await settle()
+}
 
 const add = (cls: string, hidden = false) => {
 	const el = document.createElement("div")
@@ -34,34 +47,33 @@ const run = async () => {
 	let dyn = 0
 	watch(".t-dyn", () => dyn++)
 	add("t-dyn")
-	await tick()
+	await until(() => dyn > 0)
 	check("detects inserted visible element", dyn === 1, "hits=" + dyn)
 
 	let hidden = 0
 	watch(".t-hidden", () => hidden++)
 	add("t-hidden", true)
-	await tick()
+	await until(() => hidden > 0)
 	check("detects display:none element via fallback", hidden === 1, "hits=" + hidden)
 
 	let dup = 0
 	watch(".t-dup", () => dup++)
 	add("t-dup")
-	await tick()
-	await tick()
+	await until(() => dup > 0)
 	check("no duplicate delivery", dup === 1, "hits=" + dup)
 
 	let once = 0
 	watch(".t-once", () => once++, { once: true })
 	add("t-once")
 	add("t-once")
-	await tick()
+	await until(() => once > 0)
 	check("once fires exactly once", once === 1, "hits=" + once)
 
 	let after = 0
 	const stop = watch(".t-stop", () => after++)
 	stop()
 	add("t-stop")
-	await tick()
+	await settle()
 	check("dispose stops delivery", after === 0, "hits=" + after)
 
 	const pending = waitFor(".t-wait", { timeout: 2000 })
@@ -96,25 +108,23 @@ const runWatchTests = async (sheet: CSSStyleSheet) => {
 	let nested = 0
 	watch(".t-nested", () => nested++)
 	nest("t-wrap", "t-nested")
-	await tick()
+	await until(() => nested > 0)
 	check("finds matches deep in an added subtree", nested === 1, "hits=" + nested)
 
 	let later = 0
 	const plain = add("t-plain")
 	watch(".t-plain.t-later", () => later++)
 	plain.classList.add("t-later")
-	await tick()
-	await tick()
+	await until(() => later > 0)
 	check("finds an element that starts matching through a class", later === 1, "hits=" + later)
 
 	let shown = 0
 	const hidden = add("t-shown", true)
 	watch(".t-shown.t-on", () => shown++)
 	hidden.classList.add("t-on")
-	await tick()
+	await settle()
 	hidden.style.display = ""
-	await tick()
-	await tick()
+	await until(() => shown > 0)
 	check("finds a hidden element that started matching once it shows", shown === 1, "hits=" + shown)
 
 	const box = add("t-box")
@@ -122,7 +132,7 @@ const runWatchTests = async (sheet: CSSStyleSheet) => {
 	watch(".t-in", () => inside++, { root: box })
 	add("t-in")
 	box.append(Object.assign(document.createElement("div"), { className: "t-in" }))
-	await tick()
+	await until(() => inside > 0)
 	check("a root only sees its own elements", inside === 1, "hits=" + inside)
 
 	let children = 0
@@ -130,21 +140,21 @@ const runWatchTests = async (sheet: CSSStyleSheet) => {
 	const child = Object.assign(document.createElement("div"), { className: "t-child" })
 	child.innerHTML = `<div class="t-child"></div>`
 	box.append(child)
-	await tick()
+	await until(() => children > 0)
 	check("a leading > sees later direct children only", children === 1, "hits=" + children)
 
 	let has = 0
 	const menu = add("t-menu")
 	watch(".t-menu:has(.t-entry)", () => has++)
 	menu.append(Object.assign(document.createElement("a"), { className: "t-entry" }))
-	await tick()
+	await until(() => has > 0)
 	check(":has() matches when a descendant arrives", has === 1, "hits=" + has)
 
 	let sibling = 0
 	const second = add("t-second")
 	watch(".t-first + .t-second", () => sibling++)
 	second.before(Object.assign(document.createElement("div"), { className: "t-first" }))
-	await tick()
+	await until(() => sibling > 0)
 	check("+ matches when a sibling arrives", sibling === 1, "hits=" + sibling)
 
 	let moved = 0
@@ -152,14 +162,14 @@ const runWatchTests = async (sheet: CSSStyleSheet) => {
 	watch(".t-moved", () => moved++)
 	mover.remove()
 	document.body.append(mover)
-	await tick()
+	await settle()
 	check("a moved element isn't delivered again", moved === 1, "hits=" + moved)
 
 	let detached = 0
 	const loose = document.createElement("div")
 	watch(".t-detached", () => detached++, { root: loose })
 	loose.append(Object.assign(document.createElement("div"), { className: "t-detached" }))
-	await tick()
+	await until(() => detached > 0)
 	check("a detached root still sees its inserts", detached === 1, "hits=" + detached)
 
 	const controller = new AbortController()
@@ -168,7 +178,7 @@ const runWatchTests = async (sheet: CSSStyleSheet) => {
 	watch(".t-abort", () => aborted++, { signal: controller.signal })
 	controller.abort()
 	add("t-abort")
-	await tick()
+	await settle()
 	check(
 		"abort stops a watch and removes its rules",
 		aborted === 0 && sheet.cssRules.length === rules,
@@ -192,10 +202,10 @@ const runWatchTests = async (sheet: CSSStyleSheet) => {
 	let records = 0
 	observe(observed, { childList: true }, () => records++, { signal: stopObserving.signal })
 	observed.append(document.createElement("i"))
-	await tick()
+	await until(() => records > 0)
 	stopObserving.abort()
 	observed.append(document.createElement("i"))
-	await tick()
+	await settle()
 	check("observe stops with the signal", records === 1, "calls=" + records)
 
 	const beforeChain = sheet.cssRules.length
@@ -204,7 +214,7 @@ const runWatchTests = async (sheet: CSSStyleSheet) => {
 	const duringChain = sheet.cssRules.length
 	await new Promise((r) => setTimeout(r, 60))
 	add("t-chain-never")
-	await tick()
+	await settle()
 	check(
 		"a timed out waitFor drops its rules",
 		chained === 0 && duringChain === beforeChain + 2 && sheet.cssRules.length === beforeChain,

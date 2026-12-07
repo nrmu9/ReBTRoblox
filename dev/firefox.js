@@ -24,6 +24,9 @@ const build = () =>
 		child.on("exit", (code) => (code ? reject(new Error("firefox build failed")) : resolve()))
 	})
 
+// --channel=esr_140.0esr tests the oldest firefox the manifest allows.
+const channel = process.argv.find((arg) => arg.startsWith("--channel="))?.split("=")[1] ?? "stable"
+
 const firefoxPath = async () => {
 	if (process.env.FIREFOX_PATH) {
 		return process.env.FIREFOX_PATH
@@ -35,8 +38,9 @@ const firefoxPath = async () => {
 
 	const { Browser, detectBrowserPlatform, install, resolveBuildId } = await import("@puppeteer/browsers")
 	const platform = detectBrowserPlatform()
-	const buildId = await resolveBuildId(Browser.FIREFOX, platform, "stable")
+	const buildId = channel.includes("_") ? channel : await resolveBuildId(Browser.FIREFOX, platform, channel)
 	const installed = await install({ browser: Browser.FIREFOX, buildId, cacheDir: CACHE })
+	console.log(`firefox ${buildId}`)
 
 	return installed.executablePath
 }
@@ -57,6 +61,7 @@ const main = async () => {
 
 	const problems = []
 	const skipped = []
+	let visited = 0
 
 	try {
 		await browser.installExtension(path.join(ROOT, OUT))
@@ -80,6 +85,7 @@ const main = async () => {
 			}
 
 			await sleep(SETTLE)
+			visited++
 			return page
 		}
 
@@ -135,6 +141,10 @@ const main = async () => {
 
 	for (const line of skipped) {
 		console.log(`skipped ${line}`)
+	}
+
+	if (!visited) {
+		problems.push("every page was skipped, so nothing was tested")
 	}
 
 	if (problems.length) {

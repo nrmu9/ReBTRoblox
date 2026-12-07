@@ -19,11 +19,11 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # .node-version is the single source of truth, so the runner tracks
       # whatever the repo is pinned to rather than a version copied in here.
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .node-version
           cache: npm
@@ -40,22 +40,67 @@ jobs:
 
       - run: npm run test:draco
 
+      - run: npm run test:tooling
+
       # Nothing else runs the chrome build. The runner image ships chrome.
       - run: npm run test:chrome
         env:
           CHROME_PATH: /usr/bin/google-chrome
+
+      - id: week
+        run: echo "week=$(date +%G-%V)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/rebtroblox-firefox-ci
+          key: firefox-stable-${{ runner.os }}-${{ steps.week.outputs.week }}
 
       # Firefox runs content scripts behind Xray wrappers, where code that
       # passes everything above can still throw. A stable firefox is fetched
       # rather than relying on what the runner image has.
       - run: npm run test:firefox -- --install
 
+      # The watch, hook and dom tests in both browsers.
+      - run: npm run test:browser
+        env:
+          BTR_CHROME: /usr/bin/google-chrome
+
       # Packaging builds both targets, so this covers the manifest generation
       # for MV2 and MV3 as well as the bundles.
       - run: npm run package
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: btroblox-${{ github.sha }}
           path: artifacts/
           retention-days: 14
+
+  # The oldest browsers the manifests install on: features newer than them
+  # pass everything above and still break for those users.
+  minimum:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: npm
+
+      - run: npm ci
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/rebtroblox-chrome
+            ~/.cache/rebtroblox-firefox-ci
+          key: minimum-browsers-${{ runner.os }}-chrome125-firefox140.0esr
+
+      # Keep in step with CHROME_MIN and FIREFOX_MIN in dev/build.js.
+      - run: npm run test:chrome -- --install --channel=125
+
+      - run: npm run test:firefox -- --install --channel=esr_140.0esr
+
+      # Picks up the two browsers installed above.
+      - run: npm run test:browser

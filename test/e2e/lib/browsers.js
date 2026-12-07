@@ -111,9 +111,14 @@ const findFirefox = () => {
 					]
 				: []
 
+	const exe = process.platform === "win32" ? "firefox.exe" : "firefox"
+
 	return (
 		installed.find((file) => fs.existsSync(file)) ??
-		newest(cached(path.join(os.homedir(), ".cache", "puppeteer"), "firefox", "firefox")) ??
+		newest([
+			...cached(path.join(os.homedir(), ".cache", "puppeteer"), "firefox", exe),
+			...cached(path.join(os.homedir(), ".cache", "rebtroblox-firefox-ci"), "firefox", exe),
+		]) ??
 		which(["firefox-developer-edition", "firefox"])
 	)
 }

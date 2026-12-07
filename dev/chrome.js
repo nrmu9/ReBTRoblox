@@ -24,9 +24,13 @@ const build = () =>
 		child.on("exit", (code) => (code ? reject(new Error("chrome build failed")) : resolve()))
 	})
 
+// --channel=125 tests the oldest chrome the manifest allows.
+const channel = process.argv.find((arg) => arg.startsWith("--channel="))?.split("=")[1] ?? "stable"
+
+/** The binary, and its major version when known. */
 const chromePath = async () => {
 	if (process.env.CHROME_PATH) {
-		return process.env.CHROME_PATH
+		return { executablePath: process.env.CHROME_PATH, major: null }
 	}
 
 	if (!process.argv.includes("--install")) {
@@ -35,24 +39,34 @@ const chromePath = async () => {
 
 	const { Browser, detectBrowserPlatform, install, resolveBuildId } = await import("@puppeteer/browsers")
 	const platform = detectBrowserPlatform()
-	const buildId = await resolveBuildId(Browser.CHROME, platform, "stable")
+	const buildId = await resolveBuildId(Browser.CHROME, platform, channel)
 	const installed = await install({ browser: Browser.CHROME, buildId, cacheDir: CACHE })
+	console.log(`chrome ${buildId}`)
 
-	return installed.executablePath
+	return { executablePath: installed.executablePath, major: Number(buildId.split(".")[0]) }
 }
 
 const main = async () => {
-	const executablePath = await chromePath()
+	const { executablePath, major } = await chromePath()
 	await build()
+
+	const extension = path.join(ROOT, OUT)
+	// Ubuntu runners stop chrome's sandbox from starting.
+	const args = process.env.CI ? ["--no-sandbox"] : []
+	// Puppeteer installs through Extensions.loadUnpacked, which older chrome lacks.
+	const flags = major !== null && major < 126
+
+	if (flags) {
+		args.push(`--disable-extensions-except=${extension}`, `--load-extension=${extension}`)
+	}
 
 	const { default: puppeteer } = await import("puppeteer-core")
 	const browser = await puppeteer.launch({
 		executablePath,
 		headless: true,
 		pipe: true,
-		enableExtensions: [path.join(ROOT, OUT)],
-		// Ubuntu runners stop chrome's sandbox from starting.
-		args: process.env.CI ? ["--no-sandbox"] : [],
+		enableExtensions: flags ? true : [extension],
+		args,
 	})
 
 	const problems = []
@@ -117,6 +131,10 @@ const main = async () => {
 
 	for (const line of skipped) {
 		console.log(`skipped ${line}`)
+	}
+
+	if (skipped.length === PAGES.length) {
+		problems.push("every page was skipped, so nothing was tested")
 	}
 
 	if (problems.length) {
