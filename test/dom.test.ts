@@ -1,6 +1,7 @@
 import { find, findAll, req } from "@/dom/query"
 import { off, on } from "@/dom/events"
 import { dateFormat, dateSince } from "@/util/date"
+import { html } from "@/dom/html"
 
 const results: { name: string; pass: boolean; detail: string }[] = []
 const check = (name: string, pass: boolean, detail = "") => results.push({ name, pass, detail })
@@ -118,6 +119,23 @@ const run = () => {
 		dateFormat(d, "YYYY-MM-DD"),
 	)
 	check("dateSince reports elapsed", /ago|Just now/.test(dateSince(new Date())), dateSince(new Date()))
+
+	const card = (name: string, url: string) =>
+		html`<div class="card"><a href="${url}" title="${name}">Hi ${name}!</a><span>${name}</span></div>`
+	const one = card("<b>x</b>", "/a")
+	const two = card("y", "javascript:alert(1)")
+	check(
+		"html fills text without parsing it",
+		one.querySelector("span")?.textContent === "<b>x</b>" && !one.querySelector("b"),
+	)
+	check("html fills text around a value", one.querySelector("a")?.textContent === "Hi <b>x</b>!")
+	check(
+		"html calls from one place stay apart",
+		two.querySelector("span")?.textContent === "y" && one !== two,
+	)
+	check("html fills attributes", one.querySelector("a")?.getAttribute("title") === "<b>x</b>")
+	check("html drops unsafe addresses", two.querySelector("a")?.getAttribute("href") === "#")
+	check("html keeps safe addresses", one.querySelector("a")?.getAttribute("href") === "/a")
 
 	report()
 }
