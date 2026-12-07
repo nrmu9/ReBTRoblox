@@ -48,7 +48,12 @@
 	"inventory": {
 		"matches": ["^/users/(\\d+)/inventory", "^/users/inventory"],
 		"paths": ["/users/*/inventory*", "/users/inventory*"],
-		"css": ["inventory.css"]
+		"css": ["inventory.css", "itemsort.css"]
+	},
+	"favorites": {
+		"matches": ["^/users/(\\d+)/favorites", "^/users/favorites"],
+		"paths": ["/users/*/favorites*", "/users/favorites*"],
+		"css": ["itemsort.css"]
 	},
 	"itemdetails": {
 		"matches": ["^/(catalog|library|game-pass|badges|bundles)/(\\d+)/", "^/(game-pass)/(\\d+)$"],

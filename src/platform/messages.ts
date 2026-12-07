@@ -301,6 +301,9 @@ export interface PageEvents {
 	privateServerCreated: [vipServerId: number]
 	avatarSearchWorn: [assetIds: number[]]
 	avatarSearchClickFailed: [itemId: number]
+	/** An inventory or favorites list's first page, once answered; whole when it holds every item. */
+	inventoryList: [url: string, whole: boolean]
+	inventoryBadgeDates: [userId: number, badgeIds: number[]]
 }
 
 export type FromPage<T extends unknown[]> = { [I in keyof T]: unknown }

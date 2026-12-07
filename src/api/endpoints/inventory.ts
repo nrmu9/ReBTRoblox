@@ -48,6 +48,14 @@ export const inventory = {
 		parse: (json) => readPage(json, withId("assetId")),
 	}),
 
+	/** A page of the copies they own of one asset type, kept as Roblox sent each, newest first. */
+	ofType: defineEndpoint({
+		url: (p: { userId: number; assetTypeId: number; limit: number; cursor?: string }) =>
+			`${INVENTORY}/v2/users/${p.userId}/inventory/${p.assetTypeId}`,
+		query: (p) => ({ limit: p.limit, cursor: p.cursor ?? "", sortOrder: "Desc" }),
+		parse: (json) => readPage(json, withId("userAssetId")),
+	}),
+
 	/** What the Creator Store's own Delete from Inventory calls. */
 	deleteAsset: defineEndpoint({
 		method: "DELETE",

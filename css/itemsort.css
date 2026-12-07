@@ -1,0 +1,27 @@
+/* Sort menu in an inventory or favorites list's header, level with Roblox's Get More */
+.current-items > .container-header > .btr-item-sort {
+	float: right;
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	margin: -15px 0 0 12px;
+}
+
+/* Inventory Tools' Select, centered on the menu beside it */
+.current-items > .container-header:has(> .btr-item-sort:not([hidden])) > .btr-it-toggle {
+	margin-top: -11px;
+}
+
+.current-items > .container-header > .btr-item-sort[hidden],
+.btr-item-sort .btr-item-sort-status[hidden] {
+	display: none;
+}
+
+.btr-item-sort .btr-item-sort-picker {
+	width: 192px;
+}
+
+.btr-item-sort .btr-item-sort-status {
+	font-size: 12px;
+	white-space: nowrap;
+}

@@ -21,6 +21,7 @@ import { privateServerCreatedFunctions } from "@/pageWorld/privateServerCreated"
 import { avatarSearchFunctions } from "@/pageWorld/avatarSearch"
 import { thumbnailsFunctions } from "@/pageWorld/thumbnails"
 import { hidingFunctions } from "@/pageWorld/hiding"
+import { inventorySortFunctions } from "@/pageWorld/inventorySort"
 
 export type InjectedTable = Record<string, (...args: never[]) => unknown>
 
@@ -46,6 +47,7 @@ export const injectedFunctions = {
 	...avatarSearchFunctions,
 	...thumbnailsFunctions,
 	...hidingFunctions,
+	...inventorySortFunctions,
 }
 
 export type InjectedFunctions = typeof injectedFunctions

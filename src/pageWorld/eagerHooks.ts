@@ -41,6 +41,7 @@ export const EAGER_HOOKS = [
 	["voiceStatus"],
 	["buyWithoutReload", "catalog.buyWithoutReload"],
 	["bookmarksRow", "general.bookmarks"],
+	["inventorySort", "inventory.enabled", "inventory.sortAndDates"],
 ] as const satisfies readonly (readonly [InjectedName, ...SettingPath[]])[]
 
 export type EagerHookName = (typeof EAGER_HOOKS)[number][0]

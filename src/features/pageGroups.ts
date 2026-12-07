@@ -31,6 +31,7 @@ export const PAGE_GROUPS = {
 	hiddenitem: "item",
 	catalog: "catalog",
 	inventory: "inventory",
+	favorites: "inventory",
 	avatar: "avatar",
 	home: "home",
 	groups: "communities",

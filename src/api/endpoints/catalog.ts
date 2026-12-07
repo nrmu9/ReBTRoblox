@@ -65,11 +65,27 @@ export const catalog = {
 		parse: (json) => readPage(json, withId()),
 	}),
 
+	/** A page of the bundles of one type someone owns, such as heads; newest first. */
+	userBundlesOfType: defineEndpoint({
+		url: (p: { userId: number; bundleType: number; limit: number; cursor?: string }) =>
+			`${CATALOG}/v1/users/${p.userId}/bundles/${p.bundleType}`,
+		query: (p) => ({ sortOrder: "Desc", limit: p.limit, cursor: p.cursor ?? "" }),
+		parse: (json) => readPage(json, withId()),
+	}),
+
 	/** A page of someone's favorite catalog items of one type; an empty cursor is still sent if given. */
 	favorites: defineEndpoint({
 		url: (p: { userId: number; assetType: number; limit: number; cursor?: string }) =>
 			`${CATALOG}/v1/favorites/users/${p.userId}/favorites/${p.assetType}/assets`,
 		query: (p) => ({ limit: p.limit, cursor: p.cursor }),
+		parse: (json) => readPage(json, withId()),
+	}),
+
+	/** A page of someone's favorite bundles of one type. */
+	favoriteBundles: defineEndpoint({
+		url: (p: { userId: number; bundleType: number; limit: number; cursor?: string }) =>
+			`${CATALOG}/v1/favorites/users/${p.userId}/favorites/${p.bundleType}/bundles`,
+		query: (p) => ({ limit: p.limit, cursor: p.cursor ?? "" }),
 		parse: (json) => readPage(json, withId()),
 	}),
 
