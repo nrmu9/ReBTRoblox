@@ -4,6 +4,16 @@ import { backgroundScript } from "@/platform/messaging"
 import { SETTINGS } from "@/platform/settings"
 import type { ActivityEvent } from "@/features/activity/store"
 import { must } from "@/util"
+import { storage } from "@/platform/extensionStorage"
+import { btrLocalStorage } from "@/platform/localStorage"
+import type { NoteBook } from "@/features/profile/noteBook"
+import {
+	LOCAL_KEYS,
+	mergeLocal,
+	mergeNotes,
+	readLocalData,
+	type LocalData,
+} from "@/features/activity/localData"
 
 // Page side of the activity database, which only the background opens.
 
@@ -18,10 +28,50 @@ const LISTS = {
 	trackedGroups: "profile.trackedGroups",
 } as const
 
-export const exportBackup = async (
-	withSettings: boolean,
-	extra: Record<string, unknown> = {},
-): Promise<Blob> => {
+const NOTES_KEY = "profileNotes"
+
+const localData = async (): Promise<LocalData> => {
+	const notes: unknown = (await storage.get(NOTES_KEY))[NOTES_KEY]
+	const stored: LocalData["localStorage"] = {}
+
+	for (const key of LOCAL_KEYS) {
+		try {
+			const value = btrLocalStorage.getItem(key)
+
+			if (value !== null) {
+				stored[key] = value
+			}
+		} catch {}
+	}
+
+	return { profileNotes: isRecord(notes) ? (notes as NoteBook) : {}, localStorage: stored }
+}
+
+/** How many notes it changed. */
+const restoreLocal = async (local: LocalData): Promise<number> => {
+	const notes: unknown = (await storage.get(NOTES_KEY))[NOTES_KEY]
+	const { book, changed } = mergeNotes(isRecord(notes) ? (notes as NoteBook) : {}, local.profileNotes)
+
+	if (changed) {
+		await storage.set(NOTES_KEY, book)
+	}
+
+	for (const key of LOCAL_KEYS) {
+		if (local.localStorage[key] !== undefined) {
+			let current: unknown = null
+
+			try {
+				current = btrLocalStorage.getItem(key)
+			} catch {}
+
+			btrLocalStorage.setItem(key, mergeLocal(key, current, local.localStorage[key]))
+		}
+	}
+
+	return changed
+}
+
+export const exportBackup = async (withSettings: boolean): Promise<Blob> => {
 	const lists = Object.fromEntries(Object.entries(LISTS).map(([key, path]) => [key, idsAt(path)]))
 	const parts: string[] = [
 		`{"version":1,"exportedAt":${JSON.stringify(new Date().toISOString())},"lists":${JSON.stringify(lists)}`,
@@ -29,10 +79,7 @@ export const exportBackup = async (
 
 	if (withSettings) {
 		parts.push(`,"settings":${JSON.stringify(SETTINGS.serialize())}`)
-	}
-
-	for (const [key, value] of Object.entries(extra)) {
-		parts.push(`,${JSON.stringify(key)}:${JSON.stringify(value)}`)
+		parts.push(`,"local":${JSON.stringify(await localData())}`)
 	}
 
 	for (const store of ["presence", "events"] as const) {
@@ -82,8 +129,8 @@ export interface Backup {
 	events: unknown[]
 	lists: Partial<Record<keyof typeof LISTS, number[]>>
 	settings: Record<string, unknown> | null
-	/** The whole file, unchecked. */
-	extra: Record<string, unknown>
+	/** Profile notes and other data kept only on this device, in a full backup. */
+	local: LocalData | null
 	exportedAt: string | null
 	from: number | null
 	to: number | null
@@ -138,7 +185,7 @@ export const readBackup = async (file: File): Promise<Backup> => {
 		events,
 		lists,
 		settings,
-		extra: json,
+		local: readLocalData(json["local"]),
 		exportedAt: str(json["exportedAt"]),
 		from: times.length ? times.reduce((a, b) => Math.min(a, b)) : null,
 		to: times.length ? times.reduce((a, b) => Math.max(a, b)) : null,
@@ -189,13 +236,24 @@ export const importBackup = async (
 ) => {
 	const importId = `${Date.now()}-${Math.random()}`
 	const total = backup.presence.length + backup.events.length
-	const result = { added: 0, skipped: 0, invalid: 0, settingsChanged: 0, settingsIgnored: 0 }
+	const result = {
+		added: 0,
+		skipped: 0,
+		invalid: 0,
+		settingsChanged: 0,
+		settingsIgnored: 0,
+		notesChanged: 0,
+	}
 	let sent = 0
 
 	if (options.settings && backup.settings) {
 		const restored = restoreSettings(backup.settings)
 		result.settingsChanged = restored.changed
 		result.settingsIgnored = restored.ignored
+	}
+
+	if (options.settings && backup.local) {
+		result.notesChanged = await restoreLocal(backup.local)
 	}
 
 	for (const store of ["presence", "events"] as const) {
