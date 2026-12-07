@@ -6,12 +6,16 @@ import {
 	checkLevel,
 	committed,
 	done,
+	getState,
 	isFull,
 	openDb,
 	type PresenceRecord,
+	setState,
 	userRange,
 } from "@/features/activity/store"
 import { must } from "@/util"
+
+const PRESENCE_MOVED = "presenceMoved"
 
 // Roblox no longer reports last online; only the background writes, so tabs can't race.
 
@@ -154,24 +158,29 @@ if (__BACKGROUND__) {
 	// Moves history kept in extension storage, one key per user, into the database once.
 	queue = queue
 		.then(async () => {
-			const all: Record<string, unknown> = await storage.getAll()
-			const keys = Object.keys(all).filter((key) => key.startsWith("presence:"))
-
-			if (!keys.length) {
+			// Reading all of storage pulls in the spending backup too, so it's done once, not on every start.
+			if (await getState(PRESENCE_MOVED)) {
 				return
 			}
 
-			const db = await openDb()
-			const tx = db.transaction("presence", "readwrite")
+			const all: Record<string, unknown> = await storage.getAll()
+			const keys = Object.keys(all).filter((key) => key.startsWith("presence:"))
 
-			for (const key of keys) {
-				for (const segment of all[key] as PresenceSegment[]) {
-					tx.objectStore("presence").add({ ...segment, userId: Number(key.slice(9)) })
+			if (keys.length) {
+				const db = await openDb()
+				const tx = db.transaction("presence", "readwrite")
+
+				for (const key of keys) {
+					for (const segment of all[key] as PresenceSegment[]) {
+						tx.objectStore("presence").add({ ...segment, userId: Number(key.slice(9)) })
+					}
 				}
+
+				await committed(tx)
+				await storage.remove([...(keys as `presence:${number}`[]), "presencePrunedAt"])
 			}
 
-			await committed(tx)
-			await storage.remove([...(keys as `presence:${number}`[]), "presencePrunedAt"])
+			await setState(PRESENCE_MOVED, true)
 		})
 		.catch((err) => console.error("[btr] could not move presence history", err))
 

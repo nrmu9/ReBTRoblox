@@ -74,7 +74,7 @@ let dbPromise: Promise<IDBDatabase> | null = null
 
 export const openDb = (): Promise<IDBDatabase> =>
 	(dbPromise ??= new Promise((resolve, reject) => {
-		const req = indexedDB.open(DB_NAME, 4)
+		const req = indexedDB.open(DB_NAME, 5)
 
 		req.onupgradeneeded = (ev) => {
 			const db = req.result
@@ -106,6 +106,13 @@ export const openDb = (): Promise<IDBDatabase> =>
 				// The newest events are found without stepping over samples, which far outnumber them.
 				must(req.transaction, "upgrade").objectStore("events").createIndex("kind", ["kind", "at"])
 			}
+
+			if (ev.oldVersion < 5) {
+				// One kind of someone's events, without reading every sample they have.
+				must(req.transaction, "upgrade")
+					.objectStore("events")
+					.createIndex("userKind", ["userId", "kind", "at"])
+			}
 		}
 
 		req.onsuccess = () => resolve(req.result)
@@ -135,10 +142,24 @@ export const getState = async <T>(key: string): Promise<T | undefined> => {
 	return done(db.transaction("state").objectStore("state").get(key))
 }
 
-export const setState = async (key: string, value: unknown): Promise<void> => {
+export const setState = (key: string, value: unknown): Promise<void> => setStates({ [key]: value })
+
+/** In one transaction, so none is saved without the others. */
+export const setStates = async (values: Record<string, unknown>): Promise<void> => {
 	const db = await openDb()
 	const tx = db.transaction("state", "readwrite")
-	tx.objectStore("state").put(value, key)
+
+	for (const [key, value] of Object.entries(values)) {
+		tx.objectStore("state").put(value, key)
+	}
+
+	await committed(tx)
+}
+
+export const deleteState = async (key: string): Promise<void> => {
+	const db = await openDb()
+	const tx = db.transaction("state", "readwrite")
+	tx.objectStore("state").delete(key)
 	await committed(tx)
 }
 
@@ -241,22 +262,34 @@ export const clearUser = async (userId: number): Promise<void> => {
 	announceChange([userId])
 }
 
+/** Newest first. */
 export const getEvents = async (
 	userId: number,
 	kinds?: string[],
 	since = -Infinity,
 ): Promise<ActivityEvent[]> => {
 	const db = await openDb()
-	const events: ActivityEvent[] = await done(
-		db
-			.transaction("events")
-			.objectStore("events")
-			.index("user")
-			.getAll(IDBKeyRange.bound([userId, since], [userId, Infinity])),
+	const store = db.transaction("events").objectStore("events")
+
+	if (!kinds) {
+		const events: ActivityEvent[] = await done(
+			store.index("user").getAll(IDBKeyRange.bound([userId, since], [userId, Infinity])),
+		)
+		return events.toReversed()
+	}
+
+	const index = store.index("userKind")
+	const lists = await Promise.all(
+		[...new Set(kinds)].map((kind): Promise<ActivityEvent[]> =>
+			done(index.getAll(IDBKeyRange.bound([userId, kind, since], [userId, kind, Infinity]))),
+		),
 	)
 
-	return events.filter((event) => !kinds || kinds.includes(event.kind)).toReversed()
+	return newestFirst(lists.flat())
 }
+
+export const newestFirst = (events: ActivityEvent[]): ActivityEvent[] =>
+	events.toSorted((a, b) => b.at - a.at || (b.id ?? 0) - (a.id ?? 0))
 
 export interface FoundName {
 	id: number
@@ -443,8 +476,11 @@ const seenFor = async (importId: string, store: "presence" | "events", userId: n
 	return seen
 }
 
-/** Whether `record` covers any time already in `sorted`, which never overlap each other. */
-const overlaps = (sorted: PresenceRecord[], record: PresenceRecord) => {
+/** Whether `record` covers any time already in `sorted`, which never overlap each other, and where it goes. */
+export const placeIn = (
+	sorted: readonly PresenceRecord[],
+	record: PresenceRecord,
+): { overlaps: boolean; at: number } => {
 	let low = 0
 	let high = sorted.length
 
@@ -460,10 +496,11 @@ const overlaps = (sorted: PresenceRecord[], record: PresenceRecord) => {
 
 	const before = sorted[low - 1]
 	const after = sorted[low]
-	return (
+	const overlaps =
 		(!!before && before.to > record.from) ||
 		(!!after && after.from === record.from && after.to === record.to)
-	)
+
+	return { overlaps, at: low }
 }
 
 /** Skips presence over time already recorded, so two browsers' histories don't double up. */
@@ -489,12 +526,13 @@ export const importPage = async (
 			const sorted = seen as PresenceRecord[]
 			const presence = record as PresenceRecord
 
-			if (overlaps(sorted, presence)) {
+			const place = placeIn(sorted, presence)
+
+			if (place.overlaps) {
 				continue
 			}
 
-			const at = sorted.findIndex((other) => other.from > presence.from)
-			sorted.splice(at === -1 ? sorted.length : at, 0, presence)
+			sorted.splice(place.at, 0, presence)
 		} else {
 			const keys = seen as Set<string>
 			const key = eventKey(record as ActivityEvent)
