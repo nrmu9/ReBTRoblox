@@ -26,6 +26,7 @@ import { playedTogetherFeature } from "@/features/profile/playedTogether"
 import { profileFactsFeature } from "@/features/profile/profileFacts"
 import { profileNotesFeature } from "@/features/profile/profileNotes"
 import { wearingGroupsFeature } from "@/features/profile/wearingGroups"
+import { usernameTitleFeature } from "@/features/profile/usernameTitle"
 import { quickRemoveFriendsFeature } from "@/features/social/quickRemove"
 import { sendRobuxProfileFeature } from "@/features/robux/sendRobux"
 import { friendCardSubplacesFeature, profileSubplaceFeature } from "@/features/social/subplace"
@@ -55,6 +56,7 @@ export const profile = [
 	classicHeaderFeature,
 	lastSeenFeature,
 	embedInventoryFeature,
+	usernameTitleFeature,
 ] as const satisfies readonly Feature<string, "profile">[]
 
 export const friends = [

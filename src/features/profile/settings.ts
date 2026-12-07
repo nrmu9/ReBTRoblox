@@ -94,6 +94,13 @@ export const profileSettings = defineSettings("profile", {
 		requires: "none",
 		panel: { page: "profile", order: 120 },
 	}),
+	usernameInTitle: toggle({
+		default: true,
+		label: "Username in Tab Title",
+		desc: "Adds the username to the tab's title on profiles, like Name (@username) - Roblox",
+		requires: "none",
+		panel: { page: "profile", order: 125 },
+	}),
 	friendRequestDetails: toggle({
 		default: true,
 		label: "Friend Request Details",
