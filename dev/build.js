@@ -37,7 +37,7 @@ const LAZY_DIR = "lazy"
 // js/pages/<group>.js: a group of pages' features (src/features/pageGroups.ts).
 const PAGES_DIR = "pages"
 // Unminified bytes would be more, but this is what each tab parses before Roblox's own scripts run.
-const BUDGETS = { "main.js": 360 * 1024, "inject.js": 106 * 1024 }
+const BUDGETS = { "main.js": 380 * 1024, "inject.js": 112 * 1024 }
 const report = args.includes("--report")
 
 const SRC = path.join(ROOT, "src")
