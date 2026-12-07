@@ -1,7 +1,6 @@
 import { IS_DEV_MODE } from "@/platform/env"
 import { injectScript } from "@/platform/messaging"
 import { isKey, isText } from "@/platform/pageInput"
-import { toArray } from "@/dom/query"
 import { onceFn, ready } from "@/util"
 
 interface TemplateEntry {
@@ -12,13 +11,15 @@ interface TemplateEntry {
 
 const angularTemplateCache: Record<string, TemplateEntry> = {}
 
-/** Serialized as XML, which Angular reads as HTML; getHTML() isn't in every supported Chrome. */
-const markupOf = (body: HTMLElement) => {
-	const serializer = new XMLSerializer()
-	return toArray(body.childNodes)
-		.map((node) => serializer.serializeToString(node))
-		.join("")
-}
+const markupOf = (body: HTMLElement) => body.innerHTML
+
+const VOID_ELEMENTS = /^(?:area|base|br|col|embed|hr|img|input|link|meta|source|track|wbr)$/i
+
+/** Roblox's templates close some tags XML style, which HTML would read as left open. */
+export const openSelfClosed = (markup: string) =>
+	markup.replace(/<([\w:-]+)([^>]*)\/>/g, (tag, name: string, rest: string) =>
+		VOID_ELEMENTS.test(name) ? tag : `<${name}${rest}></${name}>`,
+	)
 
 // Registered on first use, before the first listenForTemplate can be answered.
 const listenForTemplates = onceFn(() => {
@@ -30,8 +31,7 @@ const listenForTemplates = onceFn(() => {
 			return
 		}
 
-		// self closing tag support
-		const html = markup.replace(/<([\w-:]+)([^>]*)\/>/gi, "<$1$2></$1>")
+		const html = openSelfClosed(markup)
 
 		cacheEntry.body = new DOMParser().parseFromString(`<body>${html}</body>`, "text/html").body
 
