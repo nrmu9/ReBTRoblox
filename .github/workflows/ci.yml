@@ -64,6 +64,17 @@ jobs:
 
       - run: npm run package
 
+      # chrome.yml resubmits a rebuild, which has to match the release byte for byte.
+      - name: Check the package is reproducible
+        run: |
+          mv artifacts "$RUNNER_TEMP/first"
+          npm run package
+          if ! cmp "$RUNNER_TEMP/first/SHA256SUMS" artifacts/SHA256SUMS; then
+            echo "::error::two package runs made different archives"
+            diff "$RUNNER_TEMP/first/SHA256SUMS" artifacts/SHA256SUMS
+            exit 1
+          fi
+
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: btroblox-${{ github.sha }}
