@@ -272,6 +272,17 @@ button.btr-toggle-items {
 	}
 }
 
+/* Firefox 140 ESR lacks anchor positioning. */
+@supports not (anchor-name: --a) {
+	.btr-currently-wearing {
+		top: calc(100% - 32px + 10px);
+	}
+
+	.btr-profile-classic .btr-currently-wearing {
+		top: calc(100% - 12px + 10px);
+	}
+}
+
 /* Scoped to .btr-profile: without the profile feature nothing puts the description back. */
 .btr-profile .user-profile-header {
 	margin-bottom: 10px;
