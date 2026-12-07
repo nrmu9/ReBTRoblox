@@ -71,8 +71,6 @@ const loaded = new Promise<void>((resolve) => {
 	})
 })
 
-void storage.remove("cachedBlogFeedV2")
-
 contentScript.listenAll({
 	requestBlogFeed(_, respond) {
 		void loaded.then(() => {
