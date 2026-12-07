@@ -2096,7 +2096,7 @@ html
 }
 
 .btr-joining-alert dd {
-	color: var(--color-content-system-alert, currentColor);
+	color: var(--color-system-alert, currentColor);
 }
 
 /* As a block it's one bar even where the ID takes two lines, so showing it moves nothing. */
@@ -2713,7 +2713,7 @@ a:hover .btr-qp,
 	}
 
 	&:focus-visible {
-		outline: 2px solid var(--color-focus, currentColor);
+		outline: 2px solid var(--color-selection-start, currentColor);
 		outline-offset: 4px;
 	}
 }
@@ -2746,7 +2746,7 @@ a:hover .btr-qp,
 	}
 
 	&:focus-visible {
-		outline: 2px solid var(--color-focus, currentColor);
+		outline: 2px solid var(--color-selection-start, currentColor);
 		outline-offset: 2px;
 		border-radius: 999px;
 	}
@@ -2991,7 +2991,7 @@ a:hover .btr-qp,
 	}
 
 	&:focus-visible {
-		outline: 2px solid var(--color-focus, currentColor);
+		outline: 2px solid var(--color-selection-start, currentColor);
 		outline-offset: 2px;
 	}
 }

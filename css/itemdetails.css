@@ -467,7 +467,7 @@
 
 	&[aria-disabled="true"] {
 		cursor: default;
-		color: var(--color-content-disabled, rgb(127 127 127 / 0.6));
+		color: color-mix(in srgb, var(--btr-control-fg) 50%, transparent);
 	}
 
 	/* Roblox's own animation icons, as a mask so they take the button's text color. */
