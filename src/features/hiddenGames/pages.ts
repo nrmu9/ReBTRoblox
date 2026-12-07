@@ -1,7 +1,12 @@
 import { defineFeature } from "@/runtime/define"
 import { isId } from "@/platform/pageInput"
 import { watch } from "@/dom/watch"
-import { groupHiddenGames, userHiddenGames, type HiddenGame } from "@/features/hiddenGames/lists"
+import {
+	groupHiddenGames,
+	storedUserHiddenGames,
+	userHiddenGames,
+	type HiddenGame,
+} from "@/features/hiddenGames/lists"
 import {
 	groupSection,
 	nativeProfileSection,
@@ -61,7 +66,7 @@ const settled = (content: Element, signal: AbortSignal): Promise<void> =>
 	})
 
 export const showGroupHiddenGames = (groupId: number, signal: AbortSignal): void => {
-	const hidden = groupHiddenGames(groupId)
+	const hidden = groupHiddenGames(groupId, signal)
 
 	// Going to another community can keep the same tab on the page.
 	signal.addEventListener(
@@ -186,22 +191,44 @@ const collapse = (section: HTMLElement) => {
 }
 
 export const showProfileHiddenGames = (userId: number, signal: AbortSignal): void => {
-	const hidden = userHiddenGames(userId)
 	const SECTIONS = ".btr-profile-hidden-games, .btr-native-hidden-games"
 
 	// Undefined until the list is read.
-	let known: HiddenGame[] | undefined
+	let known: HiddenGame[] | undefined = storedUserHiddenGames(userId)
+
+	if (known) {
+		preloadHiddenGames(known)
+	}
+
+	// Up to 40 pages of requests, so only once the section is about to be seen.
+	let start = () => {}
+	const listed = new Promise<HiddenGame[] | null>((resolve) => {
+		start = () =>
+			resolve(
+				userHiddenGames(userId, signal).then((list) => {
+					known = list ?? []
+					preloadHiddenGames(known)
+					return list
+				}),
+			)
+	})
+
+	const near = new IntersectionObserver(
+		(entries) => {
+			if (entries.some((entry) => entry.isIntersecting)) {
+				near.disconnect()
+				start()
+			}
+		},
+		{ rootMargin: "800px 0px" },
+	)
 
 	signal.addEventListener("abort", () => document.querySelectorAll(SECTIONS).forEach((x) => x.remove()), {
 		once: true,
 	})
 
+	signal.addEventListener("abort", () => near.disconnect(), { once: true })
 	matchTileWidth(signal)
-
-	void hidden.then((list) => {
-		known = list ?? []
-		preloadHiddenGames(known)
-	})
 
 	// Drawn as the page's own sections are, holding a row's place while the list loads.
 	const mount = (
@@ -218,8 +245,9 @@ export const showProfileHiddenGames = (userId: number, signal: AbortSignal): voi
 
 		const loading = build(null)
 		put(loading)
+		near.observe(loading)
 
-		void hidden.then((list) => {
+		void listed.then((list) => {
 			if (!loading.isConnected || signal.aborted) {
 				return
 			}
