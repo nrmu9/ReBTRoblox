@@ -22,7 +22,7 @@
 	"games": {
 		"matches": ["^/(games|discover)/?$"],
 		"paths": ["/games", "/games/", "/games?*", "/discover", "/discover/", "/discover?*"],
-		"css": ["games.css"]
+		"css": []
 	},
 	"groups": {
 		"matches": ["^/groups/(\\d+)/*", "^/communities/(\\d+)/*"],
