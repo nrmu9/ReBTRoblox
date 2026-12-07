@@ -1,4 +1,4 @@
-import { setImmediate } from "@/dom/util"
+import { nextMicrotask } from "@/dom/util"
 import { backgroundScript, contentScript } from "@/platform/messaging"
 import type { ContextMenuItems } from "@/platform/messages"
 import { SETTINGS } from "@/platform/settings"
@@ -254,7 +254,7 @@ const createPageMenu = () => {
 		scheduleUpdate() {
 			if (!this.needsUpdate) {
 				this.needsUpdate = true
-				setImmediate(() => this.update())
+				nextMicrotask(() => this.update())
 			}
 		},
 

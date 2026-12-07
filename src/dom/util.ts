@@ -1,76 +1,23 @@
-const immediates = new Map<number, () => void>()
-const resolved = Promise.resolve()
+import { onBatch } from "@/dom/watch/engine"
 
-let immediateCounter = 0
-
-export const setImmediate = <A extends unknown[]>(fn: (...args: A) => void, ...args: A): number => {
-	const key = immediateCounter++
-	immediates.set(key, () => fn(...args))
-
-	void resolved.then(() => {
-		const pending = immediates.get(key)
-		if (!pending) {
-			return
-		}
-
-		immediates.delete(key)
-		pending()
-	})
-
-	return key
-}
+export const nextMicrotask = <A extends unknown[]>(fn: (...args: A) => void, ...args: A): void =>
+	queueMicrotask(() => fn(...args))
 
 export interface DomListener {
 	connected: boolean
 	disconnect(): void
 }
 
-const domListeners: (DomListener & { callback: () => void })[] = []
-
-let domObserver: MutationObserver | null = null
-
-const flushDom = (): void => {
-	for (let index = domListeners.length; index--;) {
-		const listener = domListeners[index]
-
-		if (!listener) {
-			continue
-		}
-
-		if (!listener.connected) {
-			domListeners.splice(index, 1)
-			continue
-		}
-
-		try {
-			listener.callback()
-		} catch (err) {
-			console.error("[btr] onDomChanged listener failed", err)
-		}
-	}
-
-	if (!domListeners.length) {
-		domObserver?.disconnect()
-		domObserver = null
-	}
-}
-
 export const onDomChanged = (callback: () => void): DomListener => {
-	const listener = {
-		callback,
+	const stop = onBatch(callback)
+
+	return {
 		connected: true,
 		disconnect() {
 			this.connected = false
+			stop()
 		},
 	}
-
-	if (!domObserver) {
-		domObserver = new MutationObserver(flushDom)
-		domObserver.observe(document.documentElement, { childList: true, subtree: true })
-	}
-
-	domListeners.push(listener)
-	return listener
 }
 
 const canScrollBy = (element: HTMLElement, delta: number, vertical: boolean): boolean => {

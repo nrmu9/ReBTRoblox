@@ -1,6 +1,6 @@
 import { deferredPromise } from "@/util/deferred"
 import type { DeferredPromise } from "@/util/deferred"
-import { setImmediate } from "@/dom/util"
+import { nextMicrotask } from "@/dom/util"
 import { backgroundScript, contentScript } from "@/platform/messaging"
 import { RULE_IDS } from "@/platform/netRules"
 import type { BlogPost } from "@/platform/messages"
@@ -167,7 +167,7 @@ export const SHARED_DATA = {
 		this.data[key] = value
 
 		if (__BACKGROUND__ && this._loaded) {
-			setImmediate(() => this.updateData())
+			nextMicrotask(() => this.updateData())
 		}
 	},
 

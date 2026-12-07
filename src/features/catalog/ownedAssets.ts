@@ -1,4 +1,4 @@
-import { setImmediate } from "@/dom/util"
+import { nextMicrotask } from "@/dom/util"
 import { storage } from "@/platform/extensionStorage"
 import { defineFeature } from "@/runtime/define"
 import { injectScript } from "@/platform/messaging"
@@ -427,7 +427,7 @@ const listenForCards = () => {
 		if (!pending) {
 			const batch: number[] = (pending = [])
 
-			setImmediate(() => {
+			nextMicrotask(() => {
 				pending = null
 				answerBatch(batch)
 			})
