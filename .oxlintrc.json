@@ -89,5 +89,5 @@
 			"rules": { "eslint/no-new-func": "off" }
 		}
 	],
-	"ignorePatterns": ["dist/", "lib/", "res/", "node_modules/"]
+	"ignorePatterns": ["dist/**", "res/**", "node_modules/**", "dev/lint/fixtures/**"]
 }

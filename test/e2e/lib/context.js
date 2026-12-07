@@ -137,7 +137,10 @@ class Context {
 		return new Promise((resolve, reject) => {
 			const stop = () => reject(signal.reason)
 			signal.addEventListener("abort", stop, { once: true })
-			promise.then(resolve, reject).finally(() => signal.removeEventListener("abort", stop))
+			promise
+				.finally(() => signal.removeEventListener("abort", stop))
+				.then(resolve)
+				.catch(reject)
 		})
 	}
 

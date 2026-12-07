@@ -1,0 +1,14 @@
+{
+	"$schema": "../../node_modules/oxlint/configuration_schema.json",
+	"plugins": [],
+	"categories": { "correctness": "off" },
+	"jsPlugins": ["./btr.js"],
+	"rules": {
+		"btr/no-raw-write": "error",
+		"btr/no-html-sink": "error",
+		"btr/no-dom-spread": "error",
+		"btr/no-raw-fetch": "error",
+		"btr/no-raw-storage": "error",
+		"btr/no-floating-promise": "error"
+	}
+}
