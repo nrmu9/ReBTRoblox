@@ -3,20 +3,19 @@
 
 import { scopeSelector } from "@/dom/query"
 import { mustWait, whenHydrated } from "@/dom/hydration"
-import { isNonLocal, isScoped, outermost } from "@/dom/watch/selector"
+import { elementKeys, isLocalHas, isNonLocal, isScoped, outermost } from "@/dom/watch/selector"
 
 export type WatchRoot = Element | Document | DocumentFragment
 
 export interface EngineOptions {
 	once?: boolean
 	root?: WatchRoot
-	/** False skips the elements already there. */
-	existing?: boolean
 	/** True doesn't wait for React to take over the page: only for changes to classes and styles. */
 	early?: boolean
 }
 
 interface Registration {
+	id: number
 	selector: string
 	handler: (element: Element) => void
 	once: boolean
@@ -28,7 +27,12 @@ interface Registration {
 	sweepRoot: boolean
 	/** Inserts and removals anywhere can change the matches. */
 	nonLocal: boolean
-	styled: boolean
+	/** A :has() of descendants: only the mutated nodes' ancestors and the added subtrees can match. */
+	localHas: boolean
+	/** Found through the shared query of every plain document-wide selector. */
+	combined: boolean
+	keys: string[] | null
+	rule: CSSStyleRule | null
 	disposed: boolean
 	/** A root outside the document needs its own observer. */
 	own: MutationObserver | null
@@ -36,7 +40,17 @@ interface Registration {
 
 const ANIMATION_PREFIX = "btr-hook-"
 
-const registrations = new Map<string, Registration>()
+const registrations = new Map<number, Registration>()
+const byAnimation = new Map<string, Registration>()
+
+/** Registrations by the id, class or tag their element must have; unkeyed ones are under "". */
+const byKey = new Map<string, Set<Registration>>()
+
+// Keyframes stay in the sheet and their names are reused, so a short wait adds only one rule.
+const freeAnimations: string[] = []
+let animationCount = 0
+
+const batchListeners = new Set<() => void>()
 
 // Dev only: dev/health.js reads these to find watchers that stopped matching.
 const health: Record<string, number> | null = __DEV__
@@ -46,9 +60,10 @@ const health: Record<string, number> | null = __DEV__
 let sheet: CSSStyleSheet | null = null
 let nextId = 0
 let holding = false
+let combinedSelector: string | null = null
 
 const contains = (root: WatchRoot, element: Element): boolean =>
-	root === document || root === element || root.contains(element)
+	root === document ? element.isConnected : root === element || root.contains(element)
 
 /** The node can hold matches for the root: it is inside it, or it holds the root. */
 const touches = (root: WatchRoot, node: Node): boolean =>
@@ -163,12 +178,127 @@ const sweepAll = (): void => {
 	}
 }
 
+/** The registrations an element could match, in the order they were made. */
+const candidatesFor = (element: Element): Registration[] => {
+	const found: Registration[] = []
+	const add = (key: string) => {
+		const set = byKey.get(key)
+
+		if (set) {
+			for (const registration of set) {
+				found.push(registration)
+			}
+		}
+	}
+
+	add("")
+	add(element.localName)
+
+	if (element.id) {
+		add("#" + element.id)
+	}
+
+	const classes = element.classList
+
+	for (let index = 0; index < classes.length; index++) {
+		add("." + classes[index])
+	}
+
+	return found.toSorted((a, b) => a.id - b.id)
+}
+
+const deliverMatching = (element: Element, accept: (registration: Registration) => boolean): void => {
+	let last: Registration | null = null
+
+	for (const registration of candidatesFor(element)) {
+		// One registration can sit under several keys.
+		if (registration === last || registration.disposed || !accept(registration)) {
+			continue
+		}
+
+		last = registration
+
+		if (!registration.seen.has(element) && element.matches(registration.selector)) {
+			deliver(registration, element)
+		}
+	}
+}
+
+const combined = (): string | null => {
+	if (combinedSelector === null) {
+		const selectors: string[] = []
+
+		for (const registration of registrations.values()) {
+			if (registration.combined && !registration.disposed) {
+				selectors.push(registration.selector)
+			}
+		}
+
+		combinedSelector = selectors.length ? `:is(${selectors.join(",")})` : ""
+	}
+
+	return combinedSelector || null
+}
+
+/** Finds every plain document-wide registration's new matches with one query per added node. */
+const scanCombined = (fresh: readonly Element[]): boolean => {
+	const selector = combined()
+
+	if (!selector) {
+		return true
+	}
+
+	const found: Element[] = []
+
+	try {
+		for (const node of fresh) {
+			if (node.matches(selector)) {
+				found.push(node)
+			}
+
+			if (node.firstElementChild) {
+				const inside = node.querySelectorAll(selector)
+
+				for (let index = 0; index < inside.length; index++) {
+					found.push(inside[index] as Element)
+				}
+			}
+		}
+	} catch {
+		return false
+	}
+
+	for (const element of found) {
+		deliverMatching(element, (registration) => registration.combined)
+	}
+
+	return true
+}
+
+/** Every element a mutation happened directly in, and their ancestors. */
+const mutatedAncestors = (records: MutationRecord[]): Element[] => {
+	const all = new Set<Element>()
+
+	for (let at = 0; at < records.length; at++) {
+		for (let node = records[at]?.target ?? null; node; node = node.parentNode) {
+			if (node.nodeType !== Node.ELEMENT_NODE || all.has(node as Element)) {
+				break
+			}
+
+			all.add(node as Element)
+		}
+	}
+
+	return [...all]
+}
+
 const parentOf = (element: Element): Element | null => element.parentElement
 
 const handleRecords = (
 	records: MutationRecord[],
 	targets: Iterable<Registration>,
 	live: (node: Node) => boolean,
+	shared: boolean,
 ) => {
 	const added: Element[] = []
 
@@ -185,55 +315,77 @@ const handleRecords = (
 	}
 
 	const fresh = outermost(added, parentOf).filter(live)
+	const combinedDone = shared && fresh.length > 0 && scanCombined(fresh)
+	let ancestors: Element[] | null = null
 
 	// Copied on purpose: a handler can dispose or add registrations.
 	// oxlint-disable-next-line unicorn/no-useless-spread
 	for (const registration of [...targets]) {
-		if (registration.disposed) {
+		if (registration.disposed || (registration.combined && combinedDone)) {
 			continue
 		}
 
 		if (registration.nonLocal) {
 			sweep(registration)
-		} else if (registration.sweepRoot) {
+			continue
+		}
+
+		if (registration.sweepRoot) {
 			if (fresh.some((node) => touches(registration.root, node))) {
 				sweep(registration)
 			}
-		} else {
-			for (const node of fresh) {
-				scan(registration, node)
+			continue
+		}
+
+		if (registration.localHas) {
+			ancestors ??= mutatedAncestors(records)
+
+			for (const element of ancestors) {
+				if (!registration.seen.has(element) && touches(registration.root, element)) {
+					if (element.matches(registration.selector)) {
+						deliver(registration, element)
+					}
+				}
+
 				if (registration.disposed) {
 					break
 				}
 			}
 		}
+
+		for (const node of fresh) {
+			scan(registration, node)
+			if (registration.disposed) {
+				break
+			}
+		}
 	}
 }
 
-const onMutations = (records: MutationRecord[]): void =>
-	handleRecords(records, registrations.values(), (node) => node.isConnected)
+const onMutations = (records: MutationRecord[]): void => {
+	handleRecords(records, registrations.values(), (node) => node.isConnected, true)
+
+	for (const listener of batchListeners) {
+		try {
+			listener()
+		} catch (err) {
+			console.error("[btr] DOM change listener failed", err)
+		}
+	}
+}
 
 const onAnimationStart = (event: AnimationEvent): void => {
-	if (!event.animationName.startsWith(ANIMATION_PREFIX)) {
+	if (!event.animationName.startsWith(ANIMATION_PREFIX) || !(event.target instanceof Element)) {
 		return
 	}
 
-	const registration = registrations.get(event.animationName)
+	const target = event.target
+	const named = byAnimation.get(event.animationName)
 
-	if (!registration || !(event.target instanceof Element)) {
-		return
-	}
-
-	// redirectEvents re-dispatches animationstart onto elements that never matched.
+	// An element shows one animation, so others it now matches are found here too.
 	try {
-		if (!event.target.matches(registration.selector)) {
-			return
-		}
-	} catch {
-		return
-	}
-
-	deliver(registration, event.target)
+		deliverMatching(target, (registration) => registration.rule !== null || registration === named)
+	} catch {}
 }
 
 const ensureSheet = (): CSSStyleSheet => {
@@ -253,48 +405,83 @@ const ensureSheet = (): CSSStyleSheet => {
 	return sheet
 }
 
+const indexKeys = (registration: Registration, add: boolean): void => {
+	for (const key of registration.keys ?? [""]) {
+		let set = byKey.get(key)
+
+		if (add) {
+			if (!set) {
+				set = new Set()
+				byKey.set(key, set)
+			}
+			set.add(registration)
+		} else if (set) {
+			set.delete(registration)
+
+			if (!set.size) {
+				byKey.delete(key)
+			}
+		}
+	}
+}
+
 const dispose = (registration: Registration): void => {
 	if (registration.disposed) {
 		return
 	}
 
 	registration.disposed = true
-	registrations.delete(registration.animation)
+	registrations.delete(registration.id)
+	indexKeys(registration, false)
 	registration.own?.disconnect()
 
-	if (!sheet || !registration.styled) {
+	if (registration.combined) {
+		combinedSelector = null
+	}
+
+	const rule = registration.rule
+
+	if (!sheet || !rule) {
 		return
 	}
 
-	// Exact names: a substring would take btr-hook-10 along with btr-hook-1.
-	for (let index = sheet.cssRules.length - 1; index >= 0; index--) {
-		const rule = sheet.cssRules[index]
-		const name =
-			rule instanceof CSSKeyframesRule
-				? rule.name
-				: rule instanceof CSSStyleRule
-					? rule.style.animationName
-					: ""
+	registration.rule = null
+	byAnimation.delete(registration.animation)
+	freeAnimations.push(registration.animation)
 
-		if (name === registration.animation) {
+	for (let index = sheet.cssRules.length - 1; index >= 0; index--) {
+		if (sheet.cssRules[index] === rule) {
 			sheet.deleteRule(index)
+			break
 		}
 	}
 }
 
-const addRules = (target: CSSStyleSheet, registration: Registration): void => {
+const addRule = (target: CSSStyleSheet, registration: Registration): void => {
 	try {
-		target.insertRule(
-			`@keyframes ${registration.animation}{from{outline-color:rgba(0,0,0,0)}to{outline-color:rgba(0,0,0,0)}}`,
-			target.cssRules.length,
-		)
+		let name = freeAnimations.pop()
 
-		target.insertRule(
-			`${registration.selector}{animation-duration:.0001s;animation-name:${registration.animation}}`,
-			target.cssRules.length,
-		)
+		if (!name) {
+			name = `${ANIMATION_PREFIX}${animationCount++}`
+			target.insertRule(
+				`@keyframes ${name}{from{outline-color:rgba(0,0,0,0)}to{outline-color:rgba(0,0,0,0)}}`,
+				target.cssRules.length,
+			)
+		}
 
-		registration.styled = true
+		try {
+			const index = target.insertRule(
+				`${registration.selector}{animation-duration:.0001s;animation-name:${name}}`,
+				target.cssRules.length,
+			)
+
+			registration.rule = target.cssRules[index] as CSSStyleRule
+			registration.animation = name
+			byAnimation.set(name, registration)
+		} catch (err) {
+			freeAnimations.push(name)
+			throw err
+		}
 	} catch (err) {
 		console.error(`[btr] could not install rule for "${registration.selector}"`, err)
 	}
@@ -308,23 +495,35 @@ export const register = (
 ): (() => void) => {
 	const scoped = scopeSelector(selector)
 	const root = options.root ?? document
+	const sweepRoot = isScoped(scoped)
+	const localHas = !sweepRoot && isLocalHas(scoped)
+	const nonLocal = !localHas && isNonLocal(scoped)
 
 	const registration: Registration = {
+		id: nextId++,
 		selector: scoped,
 		handler,
 		once: options.once ?? false,
 		early: options.early ?? false,
 		root,
 		seen: new WeakSet(),
-		animation: `${ANIMATION_PREFIX}${nextId++}`,
-		sweepRoot: isScoped(scoped),
-		nonLocal: isNonLocal(scoped),
-		styled: false,
+		animation: "",
+		sweepRoot,
+		nonLocal,
+		localHas,
+		combined: root === document && !sweepRoot && !nonLocal && !localHas,
+		keys: elementKeys(scoped),
+		rule: null,
 		disposed: false,
 		own: null,
 	}
 
-	registrations.set(registration.animation, registration)
+	registrations.set(registration.id, registration)
+	indexKeys(registration, true)
+
+	if (registration.combined) {
+		combinedSelector = null
+	}
 
 	if (health) {
 		health[`watch ${registration.selector}`] ??= 0
@@ -333,21 +532,26 @@ export const register = (
 	const target = ensureSheet()
 
 	// A stylesheet cannot express :scope, so those rely on the observer alone.
-	if (!registration.sweepRoot) {
-		addRules(target, registration)
+	if (!sweepRoot) {
+		addRule(target, registration)
 	}
 
 	if (root !== document && !root.isConnected) {
 		const own = new MutationObserver((records) =>
-			handleRecords(records, [registration], (node) => root.contains(node)),
+			handleRecords(records, [registration], (node) => root.contains(node), false),
 		)
 		own.observe(root, { childList: true, subtree: true })
 		registration.own = own
 	}
 
-	if (options.existing ?? true) {
-		sweep(registration)
-	}
+	sweep(registration)
 
 	return () => dispose(registration)
+}
+
+/** Calls fn after each batch of DOM changes, from the observer the watchers already use. */
+export const onBatch = (fn: () => void): (() => void) => {
+	ensureSheet()
+	batchListeners.add(fn)
+	return () => batchListeners.delete(fn)
 }

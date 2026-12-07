@@ -1,6 +1,13 @@
 import { test, type TestContext } from "node:test"
 import assert from "node:assert/strict"
-import { isNonLocal, isScoped, outermost, type ElementOf } from "@/dom/watch/selector"
+import {
+	elementKeys,
+	isLocalHas,
+	isNonLocal,
+	isScoped,
+	outermost,
+	type ElementOf,
+} from "@/dom/watch/selector"
 import { visibleTimeout } from "@/dom/watch/timeout"
 import type { watch } from "@/dom/watch"
 
@@ -114,4 +121,42 @@ test("a visible timeout can be cancelled, and Infinity never fires", (t) => {
 	visibleTimeout(Infinity, () => fired++)
 	tick(1000)
 	assert.equal(fired, 0)
+})
+
+test("a :has() of the element's own descendants is handled locally", () => {
+	for (const selector of [
+		".menu:has(a)",
+		'.foundation-web-menu:has(a[role=menuitem][href*="/my/account"])',
+		".list > a[href$='/plus']:has(> .text-truncate-end)",
+		".x :has(li:first-child .y)",
+		".a:has(b), .c",
+	]) {
+		assert.equal(isLocalHas(selector), true, selector)
+	}
+
+	for (const selector of [
+		".a:has(+ .b)",
+		".a:has(~ .b)",
+		".a:has(b) .c",
+		":not(:has(b))",
+		"li:first-child:has(a)",
+		".a:has(b) + .c",
+		".a:has(b), .c + .d",
+		".a .b",
+		"ul:has(> li:first-child .q):has(> li .r) > li:not(:first-child)",
+	]) {
+		assert.equal(isLocalHas(selector), false, selector)
+	}
+})
+
+test("each selector part's element needs an id, class or tag", () => {
+	assert.deepEqual(elementKeys(".a .b"), [".b"])
+	assert.deepEqual(elementKeys("#x > li.y"), [".y"])
+	assert.deepEqual(elementKeys("div#main.card"), ["#main"])
+	assert.deepEqual(elementKeys('a[href^="/users/"]'), ["a"])
+	assert.deepEqual(elementKeys(".a:not(.b), span"), [".a", "span"])
+	assert.deepEqual(elementKeys(".menu:has(a.link)"), [".menu"])
+	assert.equal(elementKeys("[data-x]"), null)
+	assert.equal(elementKeys(".a, :not(.b)"), null)
+	assert.equal(elementKeys("*"), null)
 })

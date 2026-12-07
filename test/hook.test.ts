@@ -17,6 +17,10 @@ const until = async (done: () => boolean, timeout = 2000) => {
 	await settle()
 }
 
+// Keyframes stay for reuse; each watcher adds and removes one style rule.
+const styleRules = (sheet: CSSStyleSheet) =>
+	Array.from(sheet.cssRules).filter((rule) => rule instanceof CSSStyleRule).length
+
 const add = (cls: string, hidden = false) => {
 	const el = document.createElement("div")
 	el.className = cls
@@ -83,14 +87,14 @@ const run = async () => {
 
 	const sheetEl = document.querySelector("style[data-btr-hook]") as HTMLStyleElement
 	const sheet = sheetEl.sheet as CSSStyleSheet
-	const before = sheet.cssRules.length
+	const before = styleRules(sheet)
 	const stop2 = watch(".t-rules", () => {})
-	const during = sheet.cssRules.length
+	const during = styleRules(sheet)
 	stop2()
-	const restored = sheet.cssRules.length
+	const restored = styleRules(sheet)
 	check(
 		"css rules added and removed",
-		during === before + 2 && restored === before,
+		during === before + 1 && restored === before,
 		before + "/" + during + "/" + restored,
 	)
 
@@ -174,14 +178,14 @@ const runWatchTests = async (sheet: CSSStyleSheet) => {
 
 	const controller = new AbortController()
 	let aborted = 0
-	const rules = sheet.cssRules.length
+	const rules = styleRules(sheet)
 	watch(".t-abort", () => aborted++, { signal: controller.signal })
 	controller.abort()
 	add("t-abort")
 	await settle()
 	check(
 		"abort stops a watch and removes its rules",
-		aborted === 0 && sheet.cssRules.length === rules,
+		aborted === 0 && styleRules(sheet) === rules,
 		"hits=" + aborted,
 	)
 
@@ -208,18 +212,57 @@ const runWatchTests = async (sheet: CSSStyleSheet) => {
 	await settle()
 	check("observe stops with the signal", records === 1, "calls=" + records)
 
-	const beforeChain = sheet.cssRules.length
+	const beforeChain = styleRules(sheet)
 	let chained = 0
 	void waitFor(".t-chain-never", { timeout: 30 }).then((element) => element && chained++)
-	const duringChain = sheet.cssRules.length
+	const duringChain = styleRules(sheet)
 	await new Promise((r) => setTimeout(r, 60))
 	add("t-chain-never")
 	await settle()
 	check(
 		"a timed out waitFor drops its rules",
-		chained === 0 && duringChain === beforeChain + 2 && sheet.cssRules.length === beforeChain,
-		`hits=${chained} rules=${beforeChain}/${duringChain}/${sheet.cssRules.length}`,
+		chained === 0 && duringChain === beforeChain + 1 && styleRules(sheet) === beforeChain,
+		`hits=${chained} rules=${beforeChain}/${duringChain}/${styleRules(sheet)}`,
 	)
+
+	let first = 0
+	let latter = 0
+	watch(".t-late.t-both", () => first++)
+	watch(".t-late", () => latter++)
+	const late = add("t-other")
+	await settle()
+	late.className = "t-late t-both"
+	await new Promise((r) => setTimeout(r, 100))
+	check("two watchers both see a late class change", first === 1 && latter === 1, `${first}/${latter}`)
+
+	let menus = 0
+	const deepMenu = add("t-deep-menu")
+	watch(".t-deep-menu:has(a.t-link)", () => menus++)
+	const inner = document.createElement("div")
+	deepMenu.append(inner)
+	await settle()
+	inner.append(Object.assign(document.createElement("a"), { className: "t-link" }))
+	await settle()
+	check("a :has() watcher sees a descendant added later", menus === 1, "hits=" + menus)
+
+	let removedFirst = 0
+	const list = add("t-list")
+	list.append(document.createElement("i"), Object.assign(document.createElement("b"), { className: "t-b" }))
+	watch(".t-list:has(> .t-b:first-child)", () => removedFirst++)
+	list.firstElementChild?.remove()
+	await settle()
+	check("a :has() watcher sees a removal inside it", removedFirst === 1, "hits=" + removedFirst)
+
+	let many = 0
+	for (let index = 0; index < 30; index++) {
+		watch(`.t-many-${index}`, () => many++)
+	}
+	const crowd = add("t-crowd")
+	crowd.innerHTML = Array.from({ length: 30 }, (_, index) => `<span class="t-many-${index}"></span>`).join(
+		"",
+	)
+	await settle()
+	check("the shared query finds every watcher's elements", many === 30, "hits=" + many)
 }
 
 run().catch((err) => report("\nTHREW: " + String((err && err.stack) || err)))
