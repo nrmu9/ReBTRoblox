@@ -6,7 +6,13 @@ import { loggedInUser } from "@/runtime/user"
 import { openActivity } from "@/features/activity/dialog"
 import { setOnList, type ListPath } from "@/features/activity/lists"
 import { openTracked, type TrackedKind } from "@/features/activity/trackDialog"
-import { clearActivityBefore, exportActivity, formatBytes, getActivityUsage } from "@/features/activity/data"
+import {
+	clearActivityBefore,
+	exportActivity,
+	formatBytes,
+	getActivityUsage,
+	trackedUsageText,
+} from "@/features/activity/data"
 import { setupImport } from "@/features/settingsPanel/backup"
 import { confirmClick } from "@/features/settingsPanel/rows"
 import type { OpenSettingsModal } from "@/features/settingsPanel/state"
@@ -75,6 +81,7 @@ export const activityRows = {
 				<span class="btr-setting-desc btr-activity-usage-text">Checking…</span>
 				<span class="btr-activity-meter" aria-hidden="true"><span></span></span>
 				<span class="btr-activity-warning" hidden></span>
+				<span class="btr-setting-desc btr-activity-tracked-usage" hidden></span>
 			</div>
 		</div>`,
 
@@ -148,6 +155,7 @@ export const setupStoredActivity = (modal: OpenSettingsModal) => {
 	const text = req(page, ".btr-activity-usage-text")
 	const meter = req(page, ".btr-activity-meter")
 	const warning = req(page, ".btr-activity-warning")
+	const tracked = req(page, ".btr-activity-tracked-usage")
 
 	const refresh = async () => {
 		const usage = await getActivityUsage()
@@ -174,6 +182,9 @@ export const setupStoredActivity = (modal: OpenSettingsModal) => {
 			share >= 1
 				? "Full. New activity isn't recorded until you clear some or raise the limit."
 				: "Nearly full. Recording stops once it reaches the limit."
+
+		tracked.hidden = !usage.samples
+		tracked.textContent = trackedUsageText(usage)
 	}
 
 	req(page, ".btr-activity-speed").append(globalSpeedControl(new AbortController().signal))
@@ -323,6 +334,7 @@ export const setupStoredActivity = (modal: OpenSettingsModal) => {
 	}
 	// The background works the new limit out first.
 	SETTINGS.onChange("profile.activityLimit", () => setTimeout(refresh, 300))
+	SETTINGS.onChange("profile.trackedLimit", () => setTimeout(refresh, 300))
 
 	confirmClick(req<HTMLButtonElement>(page, ".btr-activity-clear-old"), () => {
 		const days = Number(req<HTMLSelectElement>(page, ".btr-activity-age").value)

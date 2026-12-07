@@ -1,6 +1,7 @@
 import { isRecord } from "@/api/check"
 import { html } from "@/dom/html"
-import { getActivityEvents } from "@/features/activity/data"
+import { getActivityEvents, getActivityUsage, trackedUsageText } from "@/features/activity/data"
+import { levelOf } from "@/features/activity/budget"
 import { LIST_SETTINGS, onList, setOnList } from "@/features/activity/lists"
 import { lineChart, type ChartMarker, type ChartPoint } from "@/features/activity/chart"
 import { buildLog, icon, swap } from "@/features/activity/logs"
@@ -95,7 +96,8 @@ const renderOverview = async (
 
 	// Refetching keeps what is drawn, faded, rather than blanking it.
 	panel.classList.add("btr-track-loading")
-	const [samples, happenings] = await Promise.all([
+	const [usage, samples, happenings] = await Promise.all([
+		getActivityUsage(),
 		// From further back, for the counts last saved before the period.
 		getActivityEvents(subject, ["sample"], since === undefined ? undefined : since - SAMPLE_HOLD).then(
 			(events) => events ?? [],
@@ -137,6 +139,11 @@ const renderOverview = async (
 	if (isTracked(kind, id)) {
 		checked.append(checkNowButton({ kind, id }, () => void renderOverview(panel, kind, subject, state)))
 	}
+
+	const paused =
+		usage && levelOf(usage.sampleBytes, usage.sampleLimitBytes) >= 2
+			? html`<p class="btr-track-checked">Recording is paused. ${trackedUsageText(usage)}</p>`
+			: ""
 
 	const markers: ChartMarker[] = happenings
 		.map((event) => ({ at: event.at, label: kind === "game" ? "Updated" : "Shout" }))
@@ -202,7 +209,7 @@ const renderOverview = async (
 		charts.append(lineChart("Members", members, { markers, daily: "gain" }))
 	}
 
-	panel.replaceChildren(toolbar, checked, cards, charts)
+	panel.replaceChildren(toolbar, checked, paused, cards, charts)
 }
 
 const LOG_GROUPS = [

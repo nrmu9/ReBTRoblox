@@ -60,4 +60,19 @@ export const activitySettings = defineSettings("profile", {
 		requires: "none",
 		panel: { page: "activity", section: "stored", order: 10 },
 	}),
+	trackedLimit: choice({
+		default: "100",
+		options: [
+			["25", "25 MB"],
+			["50", "50 MB"],
+			["100", "100 MB"],
+			["250", "250 MB"],
+			["500", "500 MB"],
+			["0", "No limit"],
+		],
+		label: "Tracked Counts Limit",
+		desc: "Player and member counts of tracked games and communities stop at this size. Other activity keeps recording",
+		requires: "none",
+		panel: { page: "activity", section: "stored", order: 15 },
+	}),
 })

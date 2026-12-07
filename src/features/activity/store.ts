@@ -4,6 +4,16 @@ import type { Responder } from "@/platform/messages"
 import { contentScript } from "@/platform/messaging"
 import { SETTINGS } from "@/platform/settings"
 import { must } from "@/util"
+import {
+	averageJson,
+	estimateBytes,
+	FALLBACK_JSON,
+	INDEXES,
+	levelOf,
+	mayRecord,
+	type Limits,
+	type Sizes,
+} from "@/features/activity/budget"
 
 // IndexedDB, as extension storage caps out at a few megabytes in Chrome.
 
@@ -166,45 +176,122 @@ export const deleteState = async (key: string): Promise<void> => {
 const MB = 1024 * 1024
 
 export interface ActivityUsage {
+	/** Presence and events but tracked counts. */
 	bytes: number
 	/** 0 for no limit. */
 	limitBytes: number
 	presence: number
 	events: number
 	oldest: number | null
+	/** Tracked games' and communities' counts, which have a limit of their own. */
+	sampleBytes: number
+	sampleLimitBytes: number
+	samples: number
 }
 
-let limitBytes = 250 * MB
-let cachedBytes: { bytes: number; at: number } | null = null
+const limits: Limits = { activity: 250 * MB, samples: 100 * MB }
 
-export const setLimit = (megabytes: number): void => {
-	limitBytes = megabytes > 0 ? megabytes * MB : 0
+interface Measured extends Sizes {
+	presence: number
+	events: number
+	sampleCount: number
 }
 
-// The whole extension's usage, nearly all this database; cached, as asking isn't free.
-const usedBytes = async (fresh = false): Promise<number> => {
-	if (!fresh && cachedBytes && Date.now() - cachedBytes.at < 60e3) {
-		return cachedBytes.bytes
+let cachedSizes: { sizes: Measured; at: number } | null = null
+
+export const setLimits = (activityMegabytes: number, sampleMegabytes: number): void => {
+	limits.activity = activityMegabytes > 0 ? activityMegabytes * MB : 0
+	limits.samples = sampleMegabytes > 0 ? sampleMegabytes * MB : 0
+}
+
+const samplesRange = () => IDBKeyRange.bound(["sample", -Infinity], ["sample", Infinity])
+const MEASURED = 100
+
+const newest = (source: IDBObjectStore | IDBIndex, range: IDBKeyRange | null, keep = (_: unknown) => true) =>
+	new Promise<unknown[]>((resolve, reject) => {
+		const found: unknown[] = []
+		let read = 0
+		const req = source.openCursor(range, "prev")
+
+		req.onerror = () => reject(req.error)
+		req.onsuccess = () => {
+			const cursor = req.result
+
+			if (!cursor || found.length >= MEASURED || read++ >= MEASURED * 20) {
+				resolve(found)
+				return
+			}
+
+			if (keep(cursor.value)) {
+				found.push(cursor.value)
+			}
+
+			cursor.continue()
+		}
+	})
+
+// Cached, as counting isn't free.
+const measure = async (fresh = false) => {
+	if (!fresh && cachedSizes && Date.now() - cachedSizes.at < 60e3) {
+		return cachedSizes.sizes
 	}
 
-	const estimate = await navigator.storage?.estimate?.().catch(() => null)
-	cachedBytes = { bytes: estimate?.usage ?? 0, at: Date.now() }
-	return cachedBytes.bytes
+	const db = await openDb()
+	const tx = db.transaction(["presence", "events"])
+	const presence = tx.objectStore("presence")
+	const events = tx.objectStore("events")
+	const [presenceCount, eventCount, sampleCount, presenceSeen, eventSeen, sampleSeen] = await Promise.all([
+		done(presence.count()),
+		done(events.count()),
+		done(events.index("kind").count(samplesRange())),
+		newest(presence, null),
+		newest(events, null, (event) => (event as ActivityEvent).kind !== "sample"),
+		newest(events.index("kind"), samplesRange()),
+	])
+
+	const sizes: Measured = {
+		activity:
+			estimateBytes(
+				presenceCount,
+				averageJson(presenceSeen, FALLBACK_JSON.presence),
+				INDEXES.presence,
+			) +
+			estimateBytes(
+				eventCount - sampleCount,
+				averageJson(eventSeen, FALLBACK_JSON.events),
+				INDEXES.events,
+			),
+		samples: estimateBytes(sampleCount, averageJson(sampleSeen, FALLBACK_JSON.samples), INDEXES.samples),
+		presence: presenceCount,
+		events: eventCount,
+		sampleCount,
+	}
+
+	cachedSizes = { sizes, at: Date.now() }
+	return sizes
 }
 
-/** Past the limit nothing new is recorded, until the user clears some or raises it. */
-export const isFull = async (): Promise<boolean> => limitBytes > 0 && (await usedBytes()) >= limitBytes
+/** Past the limit no presence or events are recorded, until the user clears some or raises it. */
+export const isFull = async (): Promise<boolean> => !mayRecord("activity", await measure(), limits)
+
+/** Tracked counts stop at their own limit, which nothing else waits on. */
+export const isSamplesFull = async (): Promise<boolean> => !mayRecord("sample", await measure(), limits)
 
 export const getUsage = async (): Promise<ActivityUsage> => {
 	const db = await openDb()
-	const tx = db.transaction(["presence", "events"])
-	const [presence, events, first] = await Promise.all([
-		done(tx.objectStore("presence").count()),
-		done(tx.objectStore("events").count()),
-		done(tx.objectStore("presence").index("to").openCursor()),
-	])
+	const first = await done(db.transaction("presence").objectStore("presence").index("to").openCursor())
+	const sizes = await measure(true)
 
-	return { bytes: await usedBytes(true), limitBytes, presence, events, oldest: first?.value.to ?? null }
+	return {
+		bytes: sizes.activity,
+		limitBytes: limits.activity,
+		presence: sizes.presence,
+		events: sizes.events,
+		oldest: first?.value.to ?? null,
+		sampleBytes: sizes.samples,
+		sampleLimitBytes: limits.samples,
+		samples: sizes.sampleCount,
+	}
 }
 
 /**
@@ -338,7 +425,7 @@ export const clearActivity = async (before?: number): Promise<void> => {
 	}
 
 	await committed(tx)
-	cachedBytes = null
+	cachedSizes = null
 	generation++
 	announceChange(null)
 }
@@ -361,7 +448,7 @@ export const clearUser = async (userId: number): Promise<void> => {
 	}
 
 	await committed(tx)
-	cachedBytes = null
+	cachedSizes = null
 	generation++
 	announceChange([userId], "all")
 }
@@ -670,31 +757,36 @@ export const importPage = async (
 	return { added: fresh.length, skipped: records.length - fresh.length - invalid, invalid }
 }
 
-/** 0 fine, 1 nearly full, 2 full and no longer recording. */
-const levelOf = (bytes: number) =>
-	!limitBytes ? 0 : bytes >= limitBytes ? 2 : bytes >= limitBytes * 0.8 ? 1 : 0
-
 let lastLevel = -1
 
 export const checkLevel = async (fresh = false): Promise<void> => {
-	const bytes = await usedBytes(fresh)
-	const level = levelOf(bytes)
+	const bytes = (await measure(fresh).catch(() => null))?.activity
+
+	if (bytes === undefined) {
+		return
+	}
+
+	const level = levelOf(bytes, limits.activity)
 
 	if (level !== lastLevel) {
 		lastLevel = level
-		void storage.set("activityLevel", { level, bytes, limitBytes })
+		void storage.set("activityLevel", { level, bytes, limitBytes: limits.activity })
 	}
 }
 
 if (__BACKGROUND__) {
 	SETTINGS.load(() => {
 		const update = () => {
-			setLimit(Number(SETTINGS.get("profile.activityLimit")) || 0)
+			setLimits(
+				Number(SETTINGS.get("profile.activityLimit")) || 0,
+				Number(SETTINGS.get("profile.trackedLimit")) || 0,
+			)
 			void checkLevel(true)
 		}
 
 		update()
 		SETTINGS.onChange("profile.activityLimit", update)
+		SETTINGS.onChange("profile.trackedLimit", update)
 	})
 
 	// A database that fails answers null, rather than leaving the page waiting.

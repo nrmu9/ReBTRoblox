@@ -9,6 +9,7 @@ import {
 	committed,
 	getState,
 	isFull,
+	isSamplesFull,
 	openDb,
 	setState,
 	type ActivityEvent,
@@ -26,8 +27,11 @@ type NewEvent = Omit<ActivityEvent, "id">
 // Roblox's access filter for the games anyone can see.
 const PUBLIC_ONLY = 2
 
-const write = async (events: NewEvent[]) => {
-	if (!events.length || (await isFull())) {
+const write = async (all: NewEvent[]) => {
+	const [samplesFull, full] = await Promise.all([isSamplesFull(), isFull()])
+	const events = all.filter((event) => (event.kind === "sample" ? !samplesFull : !full))
+
+	if (!events.length) {
 		return
 	}
 
@@ -53,7 +57,7 @@ interface GameState {
 const checkGames = async (universeIds: number[]) => {
 	const events: NewEvent[] = []
 	const now = Date.now()
-	const full = await isFull()
+	const full = await isSamplesFull()
 
 	for (const batch of chunks(universeIds, BATCH.games)) {
 		const [games, votes] = await Promise.all([

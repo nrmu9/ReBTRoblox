@@ -61,6 +61,7 @@ export const READ_LIVE: ReadonlySet<string> = new Set<SettingPath>([
 	"home.hiddenSections",
 	"general.hoverPreviewMode",
 	"profile.activityLimit",
+	"profile.trackedLimit",
 ])
 
 export const appliesLive = (path: string): boolean => APPLIES_LIVE.has(path) || READ_LIVE.has(path)

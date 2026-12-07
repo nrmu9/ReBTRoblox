@@ -2,7 +2,8 @@ import { isRecord, str } from "@/api/check"
 import { idsAt } from "@/features/activity/lists"
 import { backgroundScript } from "@/platform/messaging"
 import { SETTINGS } from "@/platform/settings"
-import type { ActivityEvent } from "@/features/activity/store"
+import type { ActivityEvent, ActivityUsage } from "@/features/activity/store"
+import { levelOf } from "@/features/activity/budget"
 import { must } from "@/util"
 import { storage } from "@/platform/extensionStorage"
 import { btrLocalStorage } from "@/platform/localStorage"
@@ -305,6 +306,18 @@ export const formatBytes = (bytes: number): string =>
 		: bytes >= 1024 ** 2
 			? `${oneDecimal(bytes / 1024 ** 2)} MB`
 			: `${Math.max(1, Math.round(bytes / 1024))} KB`
+
+export const trackedUsageText = (usage: ActivityUsage): string => {
+	const used = `Tracked counts use ${formatBytes(usage.sampleBytes)}`
+
+	if (!usage.sampleLimitBytes) {
+		return `${used}.`
+	}
+
+	return levelOf(usage.sampleBytes, usage.sampleLimitBytes) >= 2
+		? `${used} of their ${formatBytes(usage.sampleLimitBytes)} limit. New counts aren't saved until you clear some or raise the limit.`
+		: `${used} of their ${formatBytes(usage.sampleLimitBytes)} limit.`
+}
 
 export type ForceTarget = { kind: "user" | "game" | "group"; id: number } | { kind: "all" }
 
