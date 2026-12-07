@@ -1,3 +1,13 @@
+:root {
+	--btr-z-tooltip: 10000;
+	--btr-z-modal: 10000;
+	--btr-z-toast: 10001;
+	--btr-z-modal-menu: 10001;
+	--btr-z-modal-dialog: 10002;
+	--btr-z-popover: 100000;
+	--btr-z-popover-menu: 100001;
+}
+
 /* Inline around a block icon, a link split into stacked line boxes 88px tall. */
 #btr-navbar-messages > a,
 #btr-navbar-friends > a {
@@ -486,7 +496,7 @@ body.btr-minimize-chat .react-chat-root.btr-chat-collapsed > section > div:first
 	pointer-events: none;
 	opacity: 0;
 	transition: opacity ease-in-out 0.2s;
-	z-index: 100000;
+	z-index: var(--btr-z-popover);
 	margin-top: 10px;
 }
 
@@ -1304,7 +1314,7 @@ body div.btr-invalid-layered:hover::after {
 	font-size: 12px;
 	font-weight: normal;
 	opacity: 0.7;
-	z-index: 10000;
+	z-index: var(--btr-z-tooltip);
 
 	width: 400px;
 }
@@ -1445,7 +1455,7 @@ html
 	position: fixed;
 	left: 24px;
 	bottom: 24px;
-	z-index: 10001;
+	z-index: var(--btr-z-toast);
 
 	display: flex;
 	flex-direction: column;
@@ -2321,7 +2331,7 @@ a:hover .btr-qp,
 
 /* Above the settings panel too, where games move between lists. */
 .btr-menu.btr-bookmark-menu {
-	z-index: 10001;
+	z-index: var(--btr-z-modal-menu);
 	max-width: 280px;
 
 	.foundation-web-menu-item:disabled {
@@ -2349,7 +2359,7 @@ a:hover .btr-qp,
 
 /* Over the settings panel, where lists are named too. */
 .foundation-web-dialog-overlay.btr-bookmark-name-overlay {
-	z-index: 10002;
+	z-index: var(--btr-z-modal-dialog);
 }
 
 /* Pinned friends */

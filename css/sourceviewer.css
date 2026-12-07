@@ -34,7 +34,7 @@
 
 	background: var(--color-common-backdrop, rgb(0 0 0 / 0.6));
 	font-family: var(--btr-x-font);
-	z-index: 100000;
+	z-index: var(--btr-z-popover);
 }
 
 .btr-sourceviewer-container {
