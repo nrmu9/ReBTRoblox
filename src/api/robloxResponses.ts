@@ -70,16 +70,34 @@ export const waitForRobloxResponse = (
 	})
 
 /** Every response Roblox gets that passes the test, now and later. */
-export const onRobloxResponse = (test: (url: string) => boolean, handler: (json: unknown) => void): void => {
+export const onRobloxResponse = (
+	test: (url: string) => boolean,
+	handler: (json: unknown) => void,
+	{ signal }: { signal?: AbortSignal | undefined } = {},
+): (() => void) => {
+	if (signal?.aborted) {
+		return () => {}
+	}
+
 	for (const response of received) {
 		if (test(response.url)) {
 			handler(response.json)
 		}
 	}
 
-	waiters.add((response) => {
+	const waiter = (response: Response) => {
 		if (test(response.url)) {
 			handler(response.json)
 		}
-	})
+	}
+
+	waiters.add(waiter)
+
+	const stop = () => {
+		waiters.delete(waiter)
+		signal?.removeEventListener("abort", stop)
+	}
+
+	signal?.addEventListener("abort", stop, { once: true })
+	return stop
 }

@@ -121,8 +121,7 @@ export const backgroundScript = {
 		}
 
 		for (const [id, entry] of lost) {
-			if (this.port && this.pending[Number(id)] === entry) {
-				this.port.postMessage(entry.request)
+			if (this.port && this.pending[Number(id)] === entry && this.post(entry.request)) {
 				continue
 			}
 
@@ -175,9 +174,39 @@ export const backgroundScript = {
 			this.pending[id] = { request: info, callback, answered: false, resent: false }
 		}
 
+		if (this.port && !this.post(info)) {
+			// onPortLost resends requests that have a callback.
+			this.portDied()
+
+			if (!callback) {
+				this.initPort()
+				this.post(info)
+			}
+		}
+
 		if (this.port) {
-			this.port.postMessage(info)
 			this.resetTimeout()
+		}
+	},
+
+	/** False if the port died before onDisconnect fired. */
+	post(message: PortRequest): boolean {
+		if (!this.port) {
+			return false
+		}
+
+		try {
+			this.port.postMessage(message)
+			return true
+		} catch {
+			return false
+		}
+	},
+
+	portDied() {
+		if (this.port) {
+			this.port = null
+			this.onPortLost()
 		}
 	},
 
@@ -225,7 +254,15 @@ export const injectScript = {
 	},
 
 	/** Any page script can send these, so check every argument (src/platform/pageInput.ts). */
-	listen<K extends keyof PageEvents>(action: K, callback: (...args: FromPage<PageEvents[K]>) => void) {
+	listen<K extends keyof PageEvents>(
+		action: K,
+		callback: (...args: FromPage<PageEvents[K]>) => void,
+		{ signal }: { signal?: AbortSignal | undefined } = {},
+	): () => void {
+		if (signal?.aborted) {
+			return () => {}
+		}
+
 		let listeners = this.messageListeners[action]
 
 		if (!listeners) {
@@ -238,9 +275,11 @@ export const injectScript = {
 					return
 				}
 
-				for (let i = all.length; i--;) {
+				const current = all.slice()
+
+				for (let i = current.length; i--;) {
 					try {
-						all[i]?.(...args)
+						current[i]?.(...args)
 					} catch (ex) {
 						console.error(ex)
 					}
@@ -248,7 +287,22 @@ export const injectScript = {
 			})
 		}
 
-		listeners.push(callback as PageListener)
+		const list = listeners
+		const listener = callback as PageListener
+		list.push(listener)
+
+		const stop = () => {
+			const index = list.indexOf(listener)
+
+			if (index !== -1) {
+				list.splice(index, 1)
+			}
+
+			signal?.removeEventListener("abort", stop)
+		}
+
+		signal?.addEventListener("abort", stop, { once: true })
+		return stop
 	},
 
 	init(...args: InitArgs) {
@@ -331,7 +385,14 @@ export const contentScript = {
 				const result = handler(msg.data, respond, port)
 
 				if (result instanceof Promise) {
-					void result.then(undefined, fail)
+					void result.then(() => {
+						if (!final && msg.id !== undefined) {
+							if (__DEV__) {
+								console.warn(`[btr] ${msg.name} ended without answering`)
+							}
+							respond(undefined)
+						}
+					}, fail)
 				}
 			} catch (err) {
 				fail(err)
