@@ -7,6 +7,7 @@ import { SETTINGS } from "@/platform/settings"
 import { api, isApiError, orNull } from "@/api"
 import { delay } from "@/util"
 import type { RobloxPresence } from "@/api/helpers"
+import { readPresence } from "@/api/endpoints/presence"
 import { field, isId } from "@/api/check"
 import { button } from "@/ui/button"
 import { dialog } from "@/ui/dialog"
@@ -16,11 +17,45 @@ import { loggedInUserPromise } from "@/runtime/user"
 import { on } from "@/dom/events"
 import { req } from "@/dom/query"
 
-/** The least time between two questions about where someone is. */
-const ASK_GAP = 50
+/** The least time between two presence asks, slowing the longer the wait goes on. */
+const ASK_GAPS = [
+	{ after: 0, gap: 50 },
+	{ after: 2 * 60e3, gap: 250 },
+	{ after: 10 * 60e3, gap: 1000 },
+] as const
+const HIDDEN_GAP = 1000
+const GIVE_UP_AFTER = 30 * 60e3
 
 /** How long to stop asking after Roblox says too many requests, as RoValra does. */
 const RATE_LIMIT_PAUSE = 3000
+const ERROR_PAUSES = [500, 1000, 2000, 5000, 10e3]
+
+const askGap = (waited: number, hidden: boolean): number => {
+	const gap = ASK_GAPS.findLast((step) => waited >= step.after)?.gap ?? ASK_GAPS[0].gap
+	return hidden ? Math.max(gap, HIDDEN_GAP) : gap
+}
+
+// Roblox's realtime pushes for friends, which can beat the next ask.
+const livePresence = new Set<(presence: RobloxPresence) => void>()
+let listeningLive = false
+
+const onLivePresence = (handler: (presence: RobloxPresence) => void, signal: AbortSignal) => {
+	if (!listeningLive) {
+		listeningLive = true
+		injectScript.listen("robloxPresenceLive", (presences) => {
+			if (Array.isArray(presences)) {
+				for (const presence of presences.flatMap((entry) => readPresence(entry) ?? [])) {
+					for (const handle of livePresence) {
+						handle(presence)
+					}
+				}
+			}
+		})
+	}
+
+	livePresence.add(handler)
+	signal.addEventListener("abort", () => livePresence.delete(handler), { once: true })
+}
 
 interface GameChoice {
 	universeId: number
@@ -45,33 +80,56 @@ const joinable = (
 	!!presence.placeId &&
 	(!game || presence.universeId === game.universeId || presence.rootPlaceId === game.rootPlaceId)
 
-const waitForGame = async (userId: number, game: GameChoice | null, signal: AbortSignal) => {
-	while (!signal.aborted) {
+/** Null when stopped or given up on. */
+const waitForGame = async (
+	userId: number,
+	game: GameChoice | null,
+	signal: AbortSignal,
+): Promise<JoinablePresence | null> => {
+	const started = Date.now()
+	const pushed = new AbortController()
+	const stopped = AbortSignal.any([signal, pushed.signal])
+	let found: JoinablePresence | null = null
+	let errors = 0
+
+	onLivePresence((presence) => {
+		if (presence.userId === userId && joinable(presence, game)) {
+			found = presence
+			pushed.abort()
+		}
+	}, stopped)
+
+	while (!stopped.aborted && Date.now() - started < GIVE_UP_AFTER) {
 		const asked = Date.now()
 		let presence: RobloxPresence | null = null
+		let pause = 0
 
 		// Asked directly, not through the shared batcher, whose short wait would delay each check.
 		try {
 			;[presence = null] = await api.presence.ofUsers({ userIds: [userId] })
+			errors = 0
 		} catch (err) {
-			if (isApiError(err) && err.status === 429) {
-				await delay(RATE_LIMIT_PAUSE, signal).catch(() => {})
-				continue
-			}
+			pause =
+				isApiError(err) && err.status === 429
+					? RATE_LIMIT_PAUSE
+					: (ERROR_PAUSES[Math.min(errors++, ERROR_PAUSES.length - 1)] ?? 0)
 		}
 
-		if (signal.aborted) {
-			return null
+		if (found || stopped.aborted) {
+			break
 		}
 
 		if (joinable(presence, game)) {
-			return presence
+			found = presence
+			break
 		}
 
-		await delay(Math.max(0, ASK_GAP - (Date.now() - asked)))
+		const gap = Math.max(pause, askGap(Date.now() - started, document.hidden) - (Date.now() - asked))
+		await delay(gap, stopped).catch(() => {})
 	}
 
-	return null
+	pushed.abort()
+	return signal.aborted ? null : found
 }
 
 const join = (userId: number, presence: JoinablePresence) => {
@@ -420,9 +478,15 @@ export const initInstantJoin = (userId: number, signal: AbortSignal): void => {
 		waiting = new AbortController()
 		render("waiting", answer.game)
 
-		const presence = await waitForGame(userId, answer.game, waiting.signal)
+		const mine = waiting
+		const presence = await waitForGame(userId, answer.game, mine.signal)
 
 		if (!presence) {
+			// Given up on after a long wait, rather than stopped.
+			if (waiting === mine) {
+				stop()
+			}
+
 			return
 		}
 
