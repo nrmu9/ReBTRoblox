@@ -29,6 +29,12 @@ export interface ReactLike {
 	useRef<T = undefined>(): Ref<T | undefined>
 	useCallback<F extends (...args: never[]) => unknown>(fn: F, deps: readonly unknown[]): F
 	useMemo<T>(fn: () => T, deps: readonly unknown[]): T
+	/** React 18 and later. */
+	useSyncExternalStore?<T>(
+		subscribe: (onChange: () => void) => () => void,
+		getSnapshot: () => T,
+		getServerSnapshot?: () => T,
+	): T
 	Fragment: unknown
 }
 
@@ -50,12 +56,27 @@ export interface Fiber {
 	alternate?: Fiber | null
 }
 
+// One per copy of react-dom on the page, so the last one found is tried first.
+let fiberKey = ""
+
 /** The fiber React keeps on a DOM node it rendered, under a per-root random key. */
 export const fiberOf = (node: object | null | undefined): Fiber | null => {
 	if (!node) {
 		return null
 	}
 
+	const record = node as Record<string, unknown>
+
+	if (fiberKey && record[fiberKey]) {
+		return record[fiberKey] as Fiber
+	}
+
 	const key = Object.keys(node).find((k) => k.startsWith("__reactFiber$"))
-	return key ? ((node as Record<string, unknown>)[key] as Fiber) : null
+
+	if (!key) {
+		return null
+	}
+
+	fiberKey = key
+	return record[key] as Fiber
 }

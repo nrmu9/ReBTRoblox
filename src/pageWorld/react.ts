@@ -1,5 +1,6 @@
 import { onSet, hijackFunction, util } from "@/pageWorld/hooks"
 import { healthKey, healthHit } from "@/pageWorld/health"
+import { contentScript } from "@/pageWorld/messaging"
 import { fields, isElement, type PageFn, type ReactElement, type ReactLike } from "@/pageWorld/types"
 
 /** A parsed piece of a selector such as `div.name > #id`. */
@@ -48,6 +49,7 @@ export interface GlobalState<T> {
 	listeners: Set<(counter: number) => void>
 	value: T
 	counter: number
+	subscribe(onChange: () => void): () => void
 	set(value: T): void
 	update(): void
 }
@@ -88,6 +90,30 @@ interface ReactInternals {
 	__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE?: Record<string, unknown>
 	__SECRET_INTERNALS_DO_NOT_USE_OR_YOU_WILL_BE_FIRED: { ReactCurrentDispatcher: Record<string, unknown> }
 }
+
+type Transform = NonNullable<StateHijack["transform"]>
+
+/** One proxy per state setter, so Roblox sees the same function every render, as React promises. */
+interface SetterProxy {
+	proxy: PageFn
+	transforms: Transform[]
+}
+
+// Fiber tags whose type is a component we may proxy (React 18 and 19); host and other fibers are skipped.
+const COMPONENT_TAGS = new Set([0, 1, 2, 11, 14, 15, 16, 17, 28])
+
+const noopSubscribe = () => () => {}
+
+/** React's DevTools hook: react-dom hands it its internals on load and reports every commit. */
+interface DevtoolsHook {
+	inject?: (internals: unknown) => unknown
+	onCommitFiberRoot?: (...args: unknown[]) => unknown
+}
+
+const DEVTOOLS_HOOK = "__REACT_DEVTOOLS_GLOBAL_HOOK__"
+
+// Next.js pages that load no React this long after load have lost every React hook.
+const MISSING_REACT_REPORT = 15_000
 
 // className is Roblox's prop: a string, or missing.
 const classNamesOf = (elem: ReactElement): string[] => ((elem.props.className ?? "") as string).split(" ")
@@ -238,7 +264,14 @@ export const reactHook = {
 	React: undefined as ReactLike | undefined,
 	// Next.js pages are server-rendered then hydrated: the first render must match.
 	hydrates: false,
+	/** Set by markHydrated once React has taken over the whole page. */
+	hydrated: false,
 	AfterHydration: null as ((props: { children: unknown }) => unknown) | null,
+	setterProxies: new WeakMap<object, SetterProxy>(),
+	hookedReacts: new WeakSet<object>(),
+	hookedDispatchers: new WeakSet<object>(),
+	fibersHooked: false,
+	commitListeners: new Set<() => void>(),
 
 	/** The page's React, once it has loaded; throws before. */
 	get react(): ReactLike {
@@ -347,9 +380,14 @@ export const reactHook = {
 			return false
 		}
 
-		main: for (const parsed of this.parseReactSelector(selectors)) {
-			// A function here has none of these, so it matches anything.
-			const selector: Selector = typeof parsed === "function" ? {} : parsed
+		main: for (const selector of this.parseReactSelector(selectors)) {
+			if (typeof selector === "function") {
+				if (selector(elem)) {
+					return true
+				}
+
+				continue
+			}
 
 			if (
 				selector.type &&
@@ -579,12 +617,12 @@ export const reactHook = {
 		return (elem as Partial<Wrapped> | null | undefined)?.btrIsWrapped ? (elem as Wrapped)[0] : elem
 	},
 
-	/** Not on hydrated pages: a prop changed in a part still hydrating throws it away (418). */
+	/** Not while a page hydrates: a prop changed in a part still hydrating throws it away (418). */
 	canChangeProps() {
-		return !this.hydrates
+		return !this.hydrates || this.hydrated
 	},
 
-	/** On hydrated pages, waits for the first effect: extras in the first render cause 418. */
+	/** On hydrated pages, renders nothing while hydrating: extras in that render cause 418. */
 	insertable(elem: unknown): unknown {
 		const element = this.unwrap(elem)
 
@@ -593,8 +631,20 @@ export const reactHook = {
 		}
 
 		this.AfterHydration ??= ({ children }) => {
-			const [ready, setReady] = this.react.useState(false)
-			this.react.useEffect(() => setReady(true), [])
+			const react = this.react
+
+			// The server snapshot is only read while hydrating; later mounts render at once.
+			if (react.useSyncExternalStore) {
+				const ready = react.useSyncExternalStore(
+					noopSubscribe,
+					() => true,
+					() => false,
+				)
+				return ready ? children : null
+			}
+
+			const [ready, setReady] = react.useState(false)
+			react.useEffect(() => setReady(true), [])
 			return ready ? children : null
 		}
 
@@ -615,10 +665,17 @@ export const reactHook = {
 	},
 
 	createGlobalState<T>(value: T): GlobalState<T> {
+		const listeners = new Set<(counter: number) => void>()
+
 		return {
-			listeners: new Set(),
+			listeners,
 			value: value,
 			counter: 0,
+
+			subscribe(onChange) {
+				listeners.add(onChange)
+				return () => listeners.delete(onChange)
+			},
 
 			set(value) {
 				this.value = value
@@ -628,17 +685,25 @@ export const reactHook = {
 			update() {
 				this.counter++
 
-				for (const setValue of this.listeners.values()) {
+				for (const setValue of listeners.values()) {
 					setValue(this.counter)
 				}
 			},
 		}
 	},
 
+	/** The counter is the snapshot: update() also follows changes made inside the same value. */
 	useGlobalState<T>(globalState: GlobalState<T>): T {
-		const [, setValue] = this.react.useState<number>()
+		const react = this.react
 
-		this.react.useEffect(() => {
+		if (react.useSyncExternalStore) {
+			react.useSyncExternalStore(globalState.subscribe, () => globalState.counter)
+			return globalState.value
+		}
+
+		const [, setValue] = react.useState<number>()
+
+		react.useEffect(() => {
 			globalState.listeners.add(setValue)
 			return () => {
 				globalState.listeners.delete(setValue)
@@ -746,14 +811,39 @@ export const reactHook = {
 				}
 
 				const next = index + 1
+				let rendered: { result: unknown } | null = null
+				let renderThrew = false
 
-				return info.handler(
-					function (this: unknown, ...args: unknown[]) {
-						return reactHook.nextConstructorReplace(render, next, this, args)
-					},
-					thisArg,
-					args as [Record<string, unknown>, ...unknown[]],
-				)
+				try {
+					return info.handler(
+						function (this: unknown, ...args: unknown[]) {
+							try {
+								rendered = {
+									result: reactHook.nextConstructorReplace(render, next, this, args),
+								}
+							} catch (err) {
+								// Suspense throws to suspend; that and Roblox's own errors go on to React.
+								renderThrew = true
+								throw err
+							}
+
+							return rendered.result
+						},
+						thisArg,
+						args as [Record<string, unknown>, ...unknown[]],
+					)
+				} catch (err) {
+					if (renderThrew) {
+						throw err
+					}
+
+					console.error("[btr] constructor hook failed", err)
+
+					// Rendering twice would run its hooks twice, so a finished render is kept.
+					return rendered
+						? (rendered as { result: unknown }).result
+						: reactHook.nextConstructorReplace(render, next, thisArg, args)
+				}
 			}
 		}
 
@@ -915,18 +1005,21 @@ export const reactHook = {
 		run(this.globalHijackState)
 
 		const result = target.apply(thisArg, args) as [unknown, PageFn]
+		const transforms: Transform[] = []
 
 		for (const filter of matching) {
-			const transform = filter.transform
-
-			if (transform) {
-				result[1] = new Proxy(result[1], {
-					apply(target, thisArg, args: unknown[]) {
-						args[0] = transform(args[0], false)
-						return target.apply(thisArg, args)
-					},
-				})
+			if (filter.transform) {
+				transforms.push(filter.transform)
 			}
+		}
+
+		// Once proxied, always proxied: only which transforms apply changes between renders.
+		const setter =
+			this.setterProxies.get(result[1]) ?? (transforms.length ? this.proxySetter(result[1]) : null)
+
+		if (setter) {
+			setter.transforms = transforms
+			result[1] = setter.proxy
 		}
 
 		renderTarget.state.push(result)
@@ -934,8 +1027,33 @@ export const reactHook = {
 		return result
 	},
 
+	proxySetter(original: PageFn): SetterProxy {
+		const setter: SetterProxy = {
+			transforms: [],
+			proxy: new Proxy(original, {
+				apply(target, thisArg, args: unknown[]) {
+					for (const transform of setter.transforms) {
+						args[0] = transform(args[0], false)
+					}
+
+					return target.apply(thisArg, args)
+				},
+			}),
+		}
+
+		this.setterProxies.set(original, setter)
+		return setter
+	},
+
 	onReact(_react: unknown) {
 		const react = _react as ReactLike & ReactInternals
+
+		// A second call for the same React would wrap createElement twice.
+		if (this.hookedReacts.has(react)) {
+			return
+		}
+
+		this.hookedReacts.add(react)
 		this.React = react
 
 		hijackFunction(react, "createElement", this.onCreateElement.bind(this))
@@ -951,57 +1069,30 @@ export const reactHook = {
 
 		// Hooks dispatcher: React 18 (old pages) ReactCurrentDispatcher.current, React 19 (Next.js) H.
 		const internals19 = react.__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE
-		const [dispatcher, dispatcherKey] = internals19
-			? [internals19, "H"]
-			: [react.__SECRET_INTERNALS_DO_NOT_USE_OR_YOU_WILL_BE_FIRED.ReactCurrentDispatcher, "current"]
-		let current = dispatcher[dispatcherKey]
 
-		Object.defineProperty(Object.prototype, "lanes", {
+		if (internals19) {
+			this.hookDispatcher(internals19, "H")
+		} else {
+			this.hookDispatcher(
+				react.__SECRET_INTERNALS_DO_NOT_USE_OR_YOU_WILL_BE_FIRED.ReactCurrentDispatcher,
+				"current",
+			)
+		}
+
+		this.hookFibers()
+	},
+
+	/** Tracks whether React is rendering, which hijackUseState and hijackConstructor need. */
+	hookDispatcher(dispatcher: Record<string, unknown>, key: string) {
+		if (this.hookedDispatchers.has(dispatcher)) {
+			return
+		}
+
+		this.hookedDispatchers.add(dispatcher)
+		let current = dispatcher[key]
+
+		Object.defineProperty(dispatcher, key, {
 			configurable: true,
-			get() {
-				return undefined
-			},
-			set(this: Record<string, unknown>, value) {
-				Object.defineProperty(this, "lanes", {
-					enumerable: true,
-					configurable: true,
-					writable: true,
-					value: value,
-				})
-
-				if ("tag" in this && "pendingProps" in this) {
-					const fiber = this
-
-					if (!fiber["btrAttached"]) {
-						fiber["btrAttached"] = true
-
-						let type = fiber["type"]
-						try {
-							reactHook.applyProxy(fiber)
-						} catch (ex) {
-							console.error(ex)
-						}
-
-						Object.defineProperty(fiber, "type", {
-							configurable: true,
-							get() {
-								return type
-							},
-							set(newType) {
-								type = newType
-								try {
-									reactHook.applyProxy(fiber)
-								} catch (ex) {
-									console.error(ex)
-								}
-							},
-						})
-					}
-				}
-			},
-		})
-
-		Object.defineProperty(dispatcher, dispatcherKey, {
 			enumerable: true,
 			get() {
 				return current
@@ -1020,6 +1111,131 @@ export const reactHook = {
 				}
 			},
 		})
+	},
+
+	/** Proxies each component fiber's type as React sets it, so hijackConstructor sees every render. */
+	hookFibers() {
+		if (this.fibersHooked) {
+			return
+		}
+
+		this.fibersHooked = true
+
+		// On Object.prototype, not FiberNode's, so a second copy of react-dom is caught too.
+		Object.defineProperty(Object.prototype, "lanes", {
+			configurable: true,
+			get() {
+				return undefined
+			},
+			set(this: Record<string, unknown>, value) {
+				Object.defineProperty(this, "lanes", {
+					enumerable: true,
+					configurable: true,
+					writable: true,
+					value: value,
+				})
+
+				const tag = this["tag"]
+
+				// Host fibers are most of the tree and React reads their type constantly.
+				if (typeof tag !== "number" || !COMPONENT_TAGS.has(tag) || !("pendingProps" in this)) {
+					return
+				}
+
+				const fiber = this
+				let type = fiber["type"]
+
+				try {
+					reactHook.applyProxy(fiber)
+				} catch (ex) {
+					console.error(ex)
+				}
+
+				Object.defineProperty(fiber, "type", {
+					configurable: true,
+					get() {
+						return type
+					},
+					set(newType) {
+						type = newType
+						try {
+							reactHook.applyProxy(fiber)
+						} catch (ex) {
+							console.error(ex)
+						}
+					},
+				})
+			},
+		})
+	},
+
+	/** Calls fn after every React commit, until the returned function is called. */
+	onCommit(fn: () => void): () => void {
+		this.commitListeners.add(fn)
+		return () => this.commitListeners.delete(fn)
+	},
+
+	/** react-dom hands React's DevTools hook its internals as it loads, and reports every commit to it. */
+	hookDevtools() {
+		const scope = globalThis as Record<string, unknown>
+		let hook = fields(scope[DEVTOOLS_HOOK]) as (DevtoolsHook & Record<string, unknown>) | undefined
+
+		if (!hook) {
+			let renderers = 0
+			// No unmount or post-commit callbacks: React would call those per fiber.
+			hook = {
+				supportsFiber: true,
+				renderers: new Map(),
+				inject: () => ++renderers,
+				onCommitFiberRoot: () => {},
+				checkDCE: () => {},
+			}
+
+			// On Window.prototype: the real DevTools checks window's own property and still installs over it.
+			try {
+				Object.defineProperty(Object.getPrototypeOf(window) as object, DEVTOOLS_HOOK, {
+					configurable: true,
+					writable: true,
+					value: hook,
+				})
+			} catch {
+				return
+			}
+		}
+
+		const target = hook
+		const inject = target.inject
+		const onCommit = target.onCommitFiberRoot
+
+		try {
+			target.inject = function (this: unknown, internals: unknown) {
+				// A fallback for when the React export itself wasn't found.
+				try {
+					const ref = fields(fields(internals)?.["currentDispatcherRef"])
+
+					if (ref) {
+						reactHook.hookDispatcher(ref, "H" in ref ? "H" : "current")
+						reactHook.hookFibers()
+					}
+				} catch (ex) {
+					console.error(ex)
+				}
+
+				return inject?.call(this, internals)
+			}
+
+			target.onCommitFiberRoot = function (this: unknown, ...args: unknown[]) {
+				for (const fn of reactHook.commitListeners) {
+					try {
+						fn()
+					} catch (ex) {
+						console.error(ex)
+					}
+				}
+
+				return onCommit?.apply(this, args)
+			}
+		} catch {}
 	},
 
 	createElement(...args: Parameters<ReactLike["createElement"]>) {
@@ -1093,6 +1309,33 @@ export const reactHook = {
 			}
 		}
 
+		let reporting = false
+
+		const reportIfMissing = () => {
+			if (reporting) {
+				return
+			}
+
+			reporting = true
+
+			const report = () =>
+				setTimeout(() => {
+					if (!foundReact) {
+						contentScript.send(
+							"injectError",
+							"reactHook",
+							"React was not found in Turbopack's chunks",
+						)
+					}
+				}, MISSING_REACT_REPORT)
+
+			if (document.readyState === "complete") {
+				report()
+			} else {
+				addEventListener("load", report, { once: true })
+			}
+		}
+
 		const wrapPush = (value: unknown) => {
 			const target = fields(value)
 
@@ -1101,6 +1344,7 @@ export const reactHook = {
 			}
 
 			wrapped.add(target)
+			reportIfMissing()
 
 			if (Array.isArray(value)) {
 				value.forEach(wrapChunk)
@@ -1131,6 +1375,7 @@ export const reactHook = {
 	},
 
 	init() {
+		this.hookDevtools()
 		onSet(window, "React", this.onReact.bind(this))
 		onSet<object>(window, "ReactJSX", this.onJSX.bind(this))
 		this.hookTurbopack()
