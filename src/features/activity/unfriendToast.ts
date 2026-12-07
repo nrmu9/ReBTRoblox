@@ -1,5 +1,6 @@
 import { thumbnails } from "@/api/cache"
 import { storage } from "@/platform/extensionStorage"
+import { backgroundScript } from "@/platform/messaging"
 import { defineFeature } from "@/runtime/define"
 import { loggedInUserPromise } from "@/runtime/user"
 import { html } from "@/dom/html"
@@ -119,17 +120,16 @@ export const showUnfriendToast = (alerts: UnfriendAlert[], ownUserId: number): H
 	return toast
 }
 
+/** The background hands them out, so two tabs asking at once don't both get them. */
 const takeAlerts = async (ownUserId: number): Promise<UnfriendAlert[]> => {
-	const all = (await storage.get(UNFRIEND_ALERTS_KEY))[UNFRIEND_ALERTS_KEY] ?? {}
-	const waiting = all[ownUserId]
+	const waiting = (await storage.get(UNFRIEND_ALERTS_KEY))[UNFRIEND_ALERTS_KEY]?.[ownUserId]
 
 	if (!Array.isArray(waiting) || !waiting.length) {
 		return []
 	}
 
-	delete all[ownUserId]
-	await storage.set(UNFRIEND_ALERTS_KEY, all)
-	return waiting
+	const taken = await backgroundScript.ask("unfriendAlertsTake", ownUserId)
+	return Array.isArray(taken) ? taken : []
 }
 
 /** A notice on the next page you open about friends you lost without removing them on the site; Roblox doesn't say who ended it. */

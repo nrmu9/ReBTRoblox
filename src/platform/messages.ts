@@ -97,6 +97,11 @@ export interface BackgroundMessages {
 
 	friendshipLive: { data: FriendshipNotification[]; answer: Nothing }
 	ownFriendAction: { data: { otherId: number; action: FriendAction }; answer: Nothing }
+	/** Takes the waiting unfriend alerts for this account, so only one tab shows them. */
+	unfriendAlertsTake: {
+		data: number
+		answer: import("@/features/activity/unfriendAlert").UnfriendAlert[]
+	}
 
 	recordPresences: { data: Observation[]; answer: Nothing }
 	getPresenceHistory: { data: number; answer: PresenceSegment[] }

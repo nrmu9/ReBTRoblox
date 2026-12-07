@@ -1,6 +1,7 @@
 import { storage, type StorageKey } from "@/platform/extensionStorage"
 import { api, isApiError, orNull } from "@/api"
 import { SETTINGS } from "@/platform/settings"
+import { contentScript } from "@/platform/messaging"
 
 // The background half; the next Roblox page shows these once (src/features/activity/unfriendToast.ts).
 
@@ -27,14 +28,41 @@ export const endedByThem = (field: string | null | undefined): boolean =>
 
 const signedInId = async () => (await orNull(api.users.authenticated()))?.id
 
-const addWaiting = async (userId: number, alerts: UnfriendAlert[]) => {
-	const all = (await storage.get(UNFRIEND_ALERTS_KEY))[UNFRIEND_ALERTS_KEY] ?? {}
-	const waiting = (all[userId] ?? []).filter(
-		(alert) => !alerts.some((added) => added.userId === alert.userId),
-	)
+// Only the background changes them, one change at a time, so none is lost or shown twice.
+let changes: Promise<unknown> = Promise.resolve()
 
-	all[userId] = [...waiting, ...alerts].slice(-MOST_WAITING)
-	await storage.set(UNFRIEND_ALERTS_KEY, all)
+const change = <T>(edit: (all: UnfriendAlerts) => T): Promise<T> => {
+	const run = changes.then(async () => {
+		const all = (await storage.get(UNFRIEND_ALERTS_KEY))[UNFRIEND_ALERTS_KEY] ?? {}
+		const result = edit(all)
+		await storage.set(UNFRIEND_ALERTS_KEY, all)
+		return result
+	})
+
+	changes = run.catch(() => {})
+	return run
+}
+
+const addWaiting = (userId: number, alerts: UnfriendAlert[]) =>
+	change((all) => {
+		const waiting = (all[userId] ?? []).filter(
+			(alert) => !alerts.some((added) => added.userId === alert.userId),
+		)
+
+		all[userId] = [...waiting, ...alerts].slice(-MOST_WAITING)
+	})
+
+const takeWaiting = (userId: number): Promise<UnfriendAlert[]> =>
+	change((all) => {
+		const waiting = all[userId]
+		delete all[userId]
+		return Array.isArray(waiting) ? waiting : []
+	})
+
+if (__BACKGROUND__) {
+	contentScript.listen("unfriendAlertsTake", async (userId, respond) => {
+		respond(Number.isSafeInteger(userId) ? await takeWaiting(userId).catch(() => []) : [])
+	})
 }
 
 export const queueUnfriendAlerts = async (
