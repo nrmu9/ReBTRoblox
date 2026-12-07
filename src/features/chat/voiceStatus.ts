@@ -147,7 +147,11 @@ const schedulePoll = (delay: number) => {
 	pollTimer = setTimeout(
 		() => {
 			pollTimer = null
-			void refresh()
+
+			// Hidden tabs wait for visibilitychange.
+			if (!document.hidden) {
+				void refresh()
+			}
 		},
 		Math.min(Math.max(delay, 0), MAX_TIMEOUT),
 	)
@@ -277,7 +281,10 @@ export const btrVoiceStatus = {
 		})
 
 		document.addEventListener("visibilitychange", () => {
-			if (document.visibilityState === "visible" && Date.now() - lastFetch > STALE_AFTER) {
+			if (
+				document.visibilityState === "visible" &&
+				(!pollTimer || Date.now() - lastFetch > STALE_AFTER)
+			) {
 				void refresh()
 			}
 		})
