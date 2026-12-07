@@ -26,6 +26,34 @@ import { upgradeSelect } from "@/ui/upgradeSelect"
 const PASS_LIST = "#rbx-game-passes #rbx-passes-container"
 const PASS_FILTERS: SaleFilter[] = ["forSale", "offSale", "all", "discounted"]
 
+/** The old price each sale price shows, dropped whole when its card is too narrow for it. */
+const oldPrices = new WeakMap<Element, HTMLElement>()
+let priceSizes: ResizeObserver | null = null
+
+const fitPrices = (entries: ResizeObserverEntry[]) => {
+	const fitting: Array<[Element, HTMLElement]> = []
+
+	for (const { target } of entries) {
+		const old = oldPrices.get(target)
+
+		// A card taken off the page reports a last size, and is let go.
+		if (old && target.isConnected) {
+			fitting.push([target, old])
+		} else {
+			priceSizes?.unobserve(target)
+		}
+	}
+
+	// All the writes, then all the reads, so the layout is worked out once.
+	for (const [, old] of fitting) {
+		old.hidden = false
+	}
+
+	for (const [price, old] of fitting) {
+		old.hidden = price.scrollWidth > price.clientWidth
+	}
+}
+
 export const showDiscount = (price: HTMLElement, discount: Discount) => {
 	// Roblox's own cards keep the number outside a .text-robux, so the price's whole text is read.
 	const digits = (price.querySelector(".text-robux") ?? price).textContent?.replace(/\D/g, "") ?? ""
@@ -54,10 +82,21 @@ export const showDiscount = (price: HTMLElement, discount: Discount) => {
 	price.append(old, off)
 
 	// Dropped whole, as it's still in the title, on a card too narrow for all of it.
-	new ResizeObserver(() => {
-		old.hidden = false
-		old.hidden = price.scrollWidth > price.clientWidth
-	}).observe(price)
+	oldPrices.set(price, old)
+	;(priceSizes ??= new ResizeObserver(fitPrices)).observe(price)
+}
+
+// Typing waits for a pause, as each search rebuilds the cards.
+const SEARCH_WAIT = 150
+
+/** Runs after typing in a search box pauses. */
+export const onSearch = (input: HTMLInputElement, update: () => void) => {
+	let timer: ReturnType<typeof setTimeout> | undefined
+
+	on(input, "input", () => {
+		clearTimeout(timer)
+		timer = setTimeout(update, SEARCH_WAIT)
+	})
 }
 
 /** The store headers' search box. */

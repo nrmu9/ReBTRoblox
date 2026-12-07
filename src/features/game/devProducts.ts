@@ -14,7 +14,7 @@ import {
 	type Discount,
 	type SaleFilter,
 } from "@/features/game/sales"
-import { saleSelect, showDiscount, storeSearch } from "@/features/game/storeSales"
+import { onSearch, saleSelect, showDiscount, storeSearch } from "@/features/game/storeSales"
 import { upgradeSelect } from "@/ui/upgradeSelect"
 import {
 	matchesSearch,
@@ -171,7 +171,7 @@ const buildSection = (
 		showMore()
 	}
 
-	on(search, "input", update)
+	onSearch(search, update)
 	on(select, "change", update)
 	on(more, "click", showMore)
 	update()
