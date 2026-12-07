@@ -1,5 +1,6 @@
 import type { Feature } from "@/runtime/define"
 import { bulkUnblockFeature } from "@/features/privacy/bulkUnblock"
+import { streamerSessionsFeature } from "@/features/privacy/streamerMode"
 import { profileHiddenGamesFeature } from "@/features/hiddenGames/pages"
 import { bannedProfileFeature } from "@/features/hiddenPages/profilePage"
 import { instantJoinFeature } from "@/features/profile/instantJoin"
@@ -71,4 +72,7 @@ export const bannedprofile = [bannedProfileFeature] as const satisfies readonly 
 	"bannedprofile"
 >[]
 
-export const account = [bulkUnblockFeature] as const satisfies readonly Feature<string, "account">[]
+export const account = [bulkUnblockFeature, streamerSessionsFeature] as const satisfies readonly Feature<
+	string,
+	"account"
+>[]

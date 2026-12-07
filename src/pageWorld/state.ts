@@ -37,6 +37,7 @@ const EARLY_PAGES: Array<[name: string, path: RegExp, group: keyof SettingValues
 const EARLY_FLAGS: Array<[name: string, group: keyof SettingValues, key: string]> = [
 	["hide-message-count", "navigation", "hideMessageCount"],
 	["hide-request-count", "navigation", "hideRequestCount"],
+	["streamer", "general", "streamerMode"],
 ]
 
 export const markEarlyPages = () => {

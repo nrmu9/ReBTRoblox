@@ -62,6 +62,13 @@ export const siteSettings = defineSettings("general", {
 		desc: "Shows times like 5:30 PM instead of 17:30",
 		panel: { page: "general", order: 110 },
 	}),
+	streamerMode: toggle({
+		default: false,
+		label: "Streamer Mode",
+		desc: "Hides your Robux balance, email, phone number, birthday and where your account is signed in, so they can't show on stream",
+		search: "privacy hide personal info robux balance email phone birthday location",
+		panel: { page: "general", order: 115 },
+	}),
 	quickRemove: toggle({
 		default: true,
 		label: "Quick Unfriend, Unfollow and Leave",
