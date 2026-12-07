@@ -229,6 +229,8 @@ const addFilters = (
 	const ours = (node: Node) =>
 		node === empty || (node instanceof Element && !!node.closest(".btr-server-filters, .btr-picker"))
 
+	let frame = 0
+
 	// Roblox rerenders the list on every page, sort and refresh, and lookups arrive one by one.
 	const onMutations = (mutations: MutationRecord[]) => {
 		const theirs = mutations.some((mutation) => {
@@ -241,8 +243,15 @@ const addFilters = (
 			return !ours(mutation.target) && !(nodes.length && nodes.every(ours))
 		})
 
-		if (theirs) {
-			apply()
+		// Once a frame at most, however many batches a Load More or a run of lookups makes.
+		if (theirs && !frame) {
+			frame = requestAnimationFrame(() => {
+				frame = 0
+
+				if (!signal.aborted) {
+					apply()
+				}
+			})
 		}
 	}
 

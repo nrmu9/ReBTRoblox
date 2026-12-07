@@ -6,7 +6,7 @@ import { html } from "@/dom/html"
 import { injectScript } from "@/platform/messaging"
 import { btrLocalStorage } from "@/platform/localStorage"
 import { SETTINGS } from "@/platform/settings"
-import { getCachedServerLocation, SERVER_DETAILS_KEY } from "@/features/servers/serverDetails"
+import { getCachedServerLocation, lookupsKept, SERVER_DETAILS_KEY } from "@/features/servers/serverDetails"
 import { robloxDataCenters } from "@/features/servers/locations"
 import { findServerInRegion } from "@/features/servers/regionFinder"
 import { spinner } from "@/ui/spinner"
@@ -38,8 +38,19 @@ const PLAY_BUTTON = `[data-testid="play-button"]`
 const BUTTON =
 	"foundation-web-button relative clip group/interactable focus-visible:outline-focus disabled:outline-none cursor-pointer flex items-center justify-center stroke-none padding-y-none select-none text-label-large height-1200 bg-action-emphasis content-action-emphasis"
 
+// Read again only once a new lookup is kept, as it walks every key in storage.
+let placesRead: { list: RegionPlace[]; lookups: number } | null = null
+
 /** Regions come from lookups: Roblox's own data centers, plus every place a lookup has found. */
 const knownPlaces = (): RegionPlace[] => {
+	if (placesRead?.lookups !== lookupsKept()) {
+		placesRead = { list: readPlaces(), lookups: lookupsKept() }
+	}
+
+	return placesRead.list
+}
+
+const readPlaces = (): RegionPlace[] => {
 	const stored = btrLocalStorage.getItem<RegionPlace[]>(SEEN)
 	const seen = Array.isArray(stored) ? stored : []
 	const keys: string[] = []
