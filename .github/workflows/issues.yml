@@ -9,7 +9,6 @@ permissions:
   contents: read
   issues: write
 
-# Several quick edits only need the last one checked.
 concurrency:
   group: issue-${{ github.event.issue.number }}
   cancel-in-progress: true
@@ -27,8 +26,7 @@ jobs:
         with:
           node-version-file: .node-version
 
-      # The body is written by whoever opened the issue, so it only ever goes
-      # in through the environment.
+      # Untrusted text, so only through the environment.
       - run: node .github/scripts/checkIssue.js
         env:
           ISSUE_BODY: ${{ github.event.issue.body }}

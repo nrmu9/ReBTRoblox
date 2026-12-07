@@ -1,8 +1,6 @@
 name: Chrome Web Store
 
-# Submits an existing release to the Chrome Web Store by hand. For when the
-# release run could not: the store refuses an upload while an earlier version
-# is still in review, and rerunning the whole release would resubmit to AMO.
+# Resubmits a release to the Chrome Web Store, such as after an earlier version left review.
 on:
   workflow_dispatch:
     inputs:
@@ -21,14 +19,13 @@ jobs:
   submit:
     runs-on: ubuntu-latest
 
-    # The store secrets are only in the step that submits, out of npm ci's reach.
     env:
       TAG: ${{ inputs.tag }}
       CWS_ITEM_ID: ${{ vars.CWS_ITEM_ID }}
       CWS_PUBLISHER_ID: ${{ vars.CWS_PUBLISHER_ID }}
 
     steps:
-      # Checked before it is used as a ref, since it comes from a form.
+      # Form input, checked before it is used as a ref.
       - name: Check the tag
         run: |
           if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
@@ -46,7 +43,6 @@ jobs:
           node-version-file: .node-version
           cache: npm
 
-      # The same checks as a release: only a tag the owner signed is submitted.
       - name: Verify the tag is signed by the repository owner
         run: |
           if [ "$(git cat-file -t "$TAG")" != "tag" ]; then
@@ -75,9 +71,7 @@ jobs:
 
       - run: npm run package:chrome
 
-      # Builds are reproducible, so the zip rebuilt from the tag has to match
-      # the one the release shipped byte for byte. The store gets exactly what
-      # was released, or nothing.
+      # Builds are reproducible: the store gets exactly the released zip or nothing.
       - name: Check the build matches the release
         env:
           GH_TOKEN: ${{ github.token }}
