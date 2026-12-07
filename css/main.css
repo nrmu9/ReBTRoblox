@@ -879,13 +879,14 @@ body div.btr-invalid-layered:hover::after {
 }
 
 /* Roblox marks an ad tile in its link and footer; a row hides once every tile is an ad. */
+.btr-hide-sponsored li.list-item:has(> .game-card-container > a[href*="isAd=true"]),
+.btr-hide-sponsored li.list-item:has(> .game-card-container [data-testid="game-tile-sponsored-footer"]),
+.btr-hide-sponsored .game-card-container:has(> a[href*="isAd=true"]),
+.btr-hide-sponsored .game-card-container:has([data-testid="game-tile-sponsored-footer"]),
 .btr-hide-sponsored
-	li.list-item:has(
-		> .game-card-container :is(a[href*="isAd=true"], [data-testid="game-tile-sponsored-footer"])
-	),
-.btr-hide-sponsored
-	.game-card-container:has(:is(a[href*="isAd=true"], [data-testid="game-tile-sponsored-footer"])),
-.btr-hide-sponsored .game-sort-carousel-wrapper:has(a[href*="isAd=true"]):not(:has(a[href*="isAd=false"])) {
+	.game-sort-carousel-wrapper:has(.game-card-container > a[href*="isAd=true"]):not(
+		:has(.game-card-container > a[href*="isAd=false"])
+	) {
 	display: none !important;
 }
 
