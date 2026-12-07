@@ -5,6 +5,7 @@ import { onSet, hijackFunction, hijackXHR } from "@/pageWorld/hooks"
 import { contentScript } from "@/pageWorld/messaging"
 import { reactHook, type Wrapped } from "@/pageWorld/react"
 import { fiberOf, fields, type PageFn } from "@/pageWorld/types"
+import { HYDRATED, HYDRATION_GIVE_UP, isNewShell } from "@/dom/hydration"
 
 /** Adds the robux in a label's text, in the page's chosen currency, after it. */
 const appendCash = (className: string) => (elem: Wrapped) => {
@@ -64,16 +65,38 @@ export const commonFunctions = {
 	// Only the page can see react's hydration marks; see src/dom/hydration.ts.
 	markHydrated: () => {
 		const started = Date.now()
+		let done = false
+		let scheduled = false
 
-		const taken = (element: Element | null | undefined) =>
-			!!element && Object.keys(element).some((key) => key.startsWith("__reactFiber$"))
+		const taken = (element: Element | null | undefined) => !!element && !!fiberOf(element)
+
+		const stop = () => {
+			done = true
+			clearInterval(backup)
+			stopCommits()
+		}
+
+		const mark = (value: string, delay: number) => {
+			stop()
+			setTimeout(() => document.documentElement.setAttribute(HYDRATED, value), delay)
+		}
 
 		const check = () => {
+			scheduled = false
+
+			if (done) {
+				return
+			}
+
 			const body = document.body
 
 			// The old shell renders in the browser and never hydrates.
-			if (body?.classList.contains("rbx-body")) {
-				return true
+			if (
+				body?.classList.contains("rbx-body") ||
+				(document.readyState !== "loading" && !isNewShell())
+			) {
+				stop()
+				return
 			}
 
 			const header = document.querySelector("#header")
@@ -88,20 +111,25 @@ export const commonFunctions = {
 				taken(all[all.length - 1]) &&
 				!stillDehydrated(header)
 			) {
-				setTimeout(() => document.documentElement.setAttribute("data-btr-hydrated", ""), 300)
-				return true
+				reactHook.hydrated = true
+				mark("", 300)
+			} else if (Date.now() - started > HYDRATION_GIVE_UP) {
+				mark("timeout", 0)
 			}
-
-			return Date.now() - started > 10e3
 		}
 
-		if (!check()) {
-			const timer = setInterval(() => {
-				if (check()) {
-					clearInterval(timer)
-				}
-			}, 25)
+		const schedule = () => {
+			if (!scheduled && !done) {
+				scheduled = true
+				setTimeout(check, 50)
+			}
 		}
+
+		const stopCommits = reactHook.onCommit(schedule)
+		// For pages whose commits don't reach the DevTools hook.
+		const backup = setInterval(check, 250)
+		document.addEventListener("DOMContentLoaded", schedule, { once: true })
+		check()
 	},
 
 	// With bubbles, the copy reaches react's root listener, which onClick handlers need.

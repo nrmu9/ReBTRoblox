@@ -1,8 +1,12 @@
 // React re-renders server HTML changed before it hydrates; the page script marks <html> after.
 
-const HYDRATED = "data-btr-hydrated"
+export const HYDRATED = "data-btr-hydrated"
 
-const GIVE_UP = 5000
+/** The page script marks the page even when it gives up, so both sides share this deadline. */
+export const HYDRATION_GIVE_UP = 10_000
+
+// Only for when the page script never runs.
+const GIVE_UP = HYDRATION_GIVE_UP + 5000
 
 let released = false
 let started = false
