@@ -184,7 +184,7 @@ const sameToken = (given) =>
 	given.length === TOKEN.length &&
 	crypto.timingSafeEqual(Buffer.from(given), Buffer.from(TOKEN))
 
-/** Why a request is refused, or null. Websites are: curl sends no Origin, and the extension its own. */
+/** Why a request is refused, or null. Curl sends no Origin and the extension sends its own. */
 const refusal = (req, key, url) => {
 	if (!HOSTS.has(req.headers.host ?? "")) {
 		return "bad host"

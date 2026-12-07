@@ -27,7 +27,6 @@ const build = () =>
 // --channel=125 tests the oldest chrome the manifest allows.
 const channel = process.argv.find((arg) => arg.startsWith("--channel="))?.split("=")[1] ?? "stable"
 
-/** The binary, and its major version when known. */
 const chromePath = async () => {
 	if (process.env.CHROME_PATH) {
 		return { executablePath: process.env.CHROME_PATH, major: null }

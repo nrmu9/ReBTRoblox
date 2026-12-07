@@ -1073,7 +1073,6 @@ const moveMaps = () => {
 // A watch build holds this while it runs, so no other build wipes the folder the browser has loaded.
 const LOCK = `${OUT}.watch-lock`
 
-/** The pid of a live watch build of OUT other than this one, if there is one. */
 const lockHolder = () => {
 	let pid
 

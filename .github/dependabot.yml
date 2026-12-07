@@ -9,7 +9,6 @@ updates:
       npm:
         patterns: ["*"]
 
-  # Keeps the SHA pins in the workflows current.
   - package-ecosystem: github-actions
     directory: /
     schedule:

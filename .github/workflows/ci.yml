@@ -136,7 +136,6 @@ jobs:
 
       - run: npm ci
 
-      # Sizes and budgets go to the job summary.
       - run: npm run package -- --summary
 
       # chrome.yml resubmits a rebuild, which has to match the release byte for byte.
@@ -191,7 +190,6 @@ jobs:
     steps:
       - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
 
-  # The oldest browsers the manifests allow.
   minimum:
     runs-on: ubuntu-latest
     timeout-minutes: 30

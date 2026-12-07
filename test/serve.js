@@ -42,7 +42,6 @@ const bundle = async (suite, target) => {
 	return built.outputFiles[0].text
 }
 
-/** Serves /<target>/<suite>/ and its test.js. */
 const serve = (scripts, port) =>
 	new Promise((resolve) => {
 		const server = http.createServer((req, res) => {
