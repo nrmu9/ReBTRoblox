@@ -19,7 +19,6 @@ body.btr-embed {
 
 	> *:not(#wrap),
 	#wrap > *:not(.container-main),
-	.SystemAlert,
 	.recommendations-container,
 	.alert-info,
 	.alert-container,
