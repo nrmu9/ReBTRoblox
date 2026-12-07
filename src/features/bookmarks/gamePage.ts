@@ -2,7 +2,10 @@ import { defineFeature } from "@/runtime/define"
 import { watch } from "@/dom/watch"
 import { html } from "@/dom/html"
 import { isId } from "@/platform/pageInput"
-import { flipBookmark, isBookmarked, onBookmarksChange } from "@/features/bookmarks/store"
+import { bookmarkAction, listsHolding, type Bookmark } from "@/features/bookmarks/list"
+import { openListMenu } from "@/features/bookmarks/listMenu"
+import { flipBookmark, getBookmarkLists, onBookmarksChange } from "@/features/bookmarks/store"
+import { closeMenu, type Menu } from "@/ui/menu"
 import { on } from "@/dom/events"
 import { req } from "@/dom/query"
 
@@ -34,33 +37,68 @@ export const addBookmarkButton = (signal: AbortSignal): void => {
 							<div class="btr-bookmark-icon"></div>
 							<div class="icon-label">Bookmark</div>
 						</a>
+						<button
+							type="button"
+							class="btr-bookmark-lists"
+							aria-haspopup="menu"
+							aria-expanded="false"
+							aria-label="Bookmark lists"
+							title="Choose lists"
+						>
+							<span
+								class="icon icon-regular-chevron-large-down size-400"
+								aria-hidden="true"
+							></span>
+						</button>
 					</div>
 				</div>
 			</li>`
 
 			const toggle = req<HTMLAnchorElement>(item, ".btr-bookmark-toggle")
-			const name = (meta.dataset["placeName"] ?? "").trim()
+			const pick = req<HTMLButtonElement>(item, ".btr-bookmark-lists")
+			const game: Bookmark = { universeId, rootPlaceId, name: (meta.dataset["placeName"] ?? "").trim() }
+			let open: Menu | null = null
+
+			const current = () => {
+				const lists = getBookmarkLists()
+				return bookmarkAction(
+					lists.map((list) => list.name),
+					listsHolding(lists, universeId).map((list) => list.name),
+				)
+			}
 
 			const show = () => {
-				const saved = isBookmarked(universeId)
-				toggle.setAttribute("aria-pressed", String(saved))
-				toggle.title = saved
-					? "Remove from your Bookmarks row on Home"
-					: "Add to your Bookmarks row on Home"
-				req(toggle, ".btr-bookmark-icon").classList.toggle("btr-bookmarked", saved)
+				const { action, title } = current()
+				toggle.setAttribute("aria-pressed", String(action !== "add"))
+				toggle.title = title
+				req(toggle, ".btr-bookmark-icon").classList.toggle("btr-bookmarked", action !== "add")
 			}
 
-			const flip = () => {
-				flipBookmark({ universeId, rootPlaceId, name })
+			const openMenu = (anchor: HTMLElement) => {
+				if (open) {
+					closeMenu()
+					return
+				}
+
+				open = openListMenu(anchor, game, () => (open = null))
 			}
 
-			on(toggle, "click", flip)
+			const press = () => {
+				if (current().action === "pick") {
+					openMenu(toggle)
+				} else {
+					flipBookmark(game)
+				}
+			}
+
+			on(toggle, "click", press)
 			on(toggle, "keydown", (ev: KeyboardEvent) => {
 				if (ev.key === "Enter" || ev.key === " ") {
 					ev.preventDefault()
-					flip()
+					press()
 				}
 			})
+			on(pick, "click", () => openMenu(pick))
 
 			row.classList.add("btr-has-bookmark")
 			follow.after(item)
@@ -71,6 +109,7 @@ export const addBookmarkButton = (signal: AbortSignal): void => {
 				"abort",
 				() => {
 					stop()
+					open?.close()
 					item.remove()
 					row.classList.remove("btr-has-bookmark")
 				},

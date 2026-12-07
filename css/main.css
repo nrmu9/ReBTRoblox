@@ -2349,6 +2349,39 @@ a:hover .btr-qp,
 	display: none !important;
 }
 
+/* Above the settings panel too, where games move between lists. */
+.btr-menu.btr-bookmark-menu {
+	z-index: 10001;
+	max-width: 280px;
+
+	.foundation-web-menu-item:disabled {
+		cursor: default;
+		opacity: 0.5;
+	}
+}
+
+.btr-bookmark-menu-check {
+	flex: none;
+}
+
+.btr-bookmark-menu-item[aria-checked="false"] .btr-bookmark-menu-check {
+	visibility: hidden;
+}
+
+.btr-bookmark-menu-note {
+	max-width: 240px;
+	padding: 4px 16px 8px;
+}
+
+.btr-bookmark-name-dialog {
+	max-width: 400px;
+}
+
+/* Over the settings panel, where lists are named too. */
+.foundation-web-dialog-overlay.btr-bookmark-name-overlay {
+	z-index: 10002;
+}
+
 /* Pinned friends */
 
 .btr-glyph {

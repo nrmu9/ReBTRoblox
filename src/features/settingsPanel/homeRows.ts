@@ -5,6 +5,8 @@ import type { OpenSettingsModal } from "@/features/settingsPanel/state"
 import { HOME_ROWS_KEY, HOME_SECTIONS_KEY, sectionLabel } from "@/features/home/rowKeys"
 import { btrLocalStorage } from "@/platform/localStorage"
 import { applyRowOrder, parseRowOrder } from "@/features/home/homeOrder"
+import { withBookmarkRows } from "@/features/bookmarks/rowKeys"
+import { getBookmarkLists, onBookmarksChange } from "@/features/bookmarks/store"
 import { eyeButton, gripIcon, sortable } from "@/features/settingsPanel/navigation"
 import { on } from "@/dom/events"
 import { req, find } from "@/dom/query"
@@ -56,7 +58,14 @@ export const addHomeRows = (modal: OpenSettingsModal) => {
 
 	const render = () => {
 		const order = parseRowOrder(SETTINGS.get("home.rowOrder"))
-		const rows = applyRowOrder(Object.entries(known), ([id]) => id, order)
+		const rows = applyRowOrder(
+			withBookmarkRows(
+				Object.entries(known),
+				SETTINGS.get("general.bookmarks") ? getBookmarkLists() : [],
+			),
+			([id]) => id,
+			order,
+		)
 		const hidden = getHidden()
 
 		req(head, ".btr-setting-desc").textContent = rows.length
@@ -119,6 +128,8 @@ export const addHomeRows = (modal: OpenSettingsModal) => {
 
 	SETTINGS.onChange("home.rowOrder", render)
 	SETTINGS.onChange("home.hiddenRows", render)
+	onBookmarksChange(render)
+	SETTINGS.onChange("general.bookmarks", render)
 	render()
 }
 

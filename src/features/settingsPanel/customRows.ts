@@ -22,6 +22,10 @@ export const CUSTOM_ROWS = {
 		panel: { page: "general", section: "hiddenKeywords", order: 20 },
 		owns: ["general.alwaysShown"],
 	},
+	bookmarkLists: {
+		panel: { page: "general", section: "gameTiles", order: 40 },
+		owns: ["general.bookmarkedGames"],
+	},
 	navEditor: {
 		panel: { page: "navigation", order: 40 },
 		owns: ["navigation.elements", "navigation.order", "navigation.hiddenItems"],

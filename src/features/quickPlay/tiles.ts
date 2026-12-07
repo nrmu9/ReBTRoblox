@@ -4,7 +4,10 @@ import { html } from "@/dom/html"
 import { injectScript } from "@/platform/messaging"
 import { isId } from "@/platform/pageInput"
 import { SETTINGS } from "@/platform/settings"
-import { flipBookmark, isBookmarked, onBookmarksChange } from "@/features/bookmarks/store"
+import { flipBookmark, getBookmarkLists, onBookmarksChange } from "@/features/bookmarks/store"
+import { listsHolding } from "@/features/bookmarks/list"
+import { openListMenu } from "@/features/bookmarks/listMenu"
+import { closeMenu } from "@/ui/menu"
 import { getPlaceInfo, type PlaceInfo } from "@/features/quickPlay/details"
 import { closeServerMenu, openServerMenu } from "@/features/quickPlay/menu"
 import { hideFromTile } from "@/features/hiding/sweep"
@@ -109,9 +112,16 @@ const showBookmark = (tile: Tile) => {
 		return
 	}
 
-	const saved = universeId !== null && isBookmarked(universeId)
+	const lists = getBookmarkLists()
+	const savedIn = universeId === null ? [] : listsHolding(lists, universeId)
+	const saved = savedIn.length > 0
 	button.setAttribute("aria-pressed", String(saved))
-	button.title = saved ? "Remove bookmark" : "Bookmark"
+	button.setAttribute("aria-haspopup", lists.length > 1 ? "menu" : "false")
+	button.title = !saved
+		? "Bookmark"
+		: lists.length > 1
+			? `In ${savedIn.map((list) => list.name).join(", ")}`
+			: "Remove bookmark"
 	button.setAttribute("aria-label", button.title)
 	req(button, ".btr-icon-bookmark").classList.toggle("btr-icon-bookmark-filled", saved)
 }
@@ -197,8 +207,21 @@ const makeOverlay = (tile: Omit<Tile, "overlay">, myId: number): HTMLElement => 
 			const full = tiles.get(tile.link)
 			const info = full?.info ?? (full ? await load(full) : null)
 
-			if (info) {
-				flipBookmark({ universeId: info.universeId, rootPlaceId: info.rootPlaceId, name: info.name })
+			if (!info) {
+				return
+			}
+
+			const game = { universeId: info.universeId, rootPlaceId: info.rootPlaceId, name: info.name }
+
+			// With one list it stays a one-click toggle; with more, the menu asks which.
+			if (getBookmarkLists().length === 1) {
+				flipBookmark(game)
+			} else if (bookmark.getAttribute("aria-expanded") === "true") {
+				closeMenu()
+			} else {
+				closeServerMenu()
+				overlay.classList.add("btr-qp-open")
+				openListMenu(bookmark, game, () => overlay.classList.remove("btr-qp-open"))
 			}
 		})
 

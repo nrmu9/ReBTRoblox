@@ -1,7 +1,9 @@
-// Stored in settings as [universeId, rootPlaceId, name] triples so they sync, newest first.
+// Stored in settings so they sync, as one flat JSON list: [name, id] starts a bookmark list and
+// [universeId, rootPlaceId, name] is a game in it, newest first. Games before any [name, id] are the
+// first list, so the single list older builds saved reads as is, and those builds still see every game.
 
-import { field, isId, isRecord } from "@/api/check"
-import { CONTINUE_TOPIC_ID } from "@/features/home/continueOrder"
+import { isId } from "@/api/check"
+import { isListId, MOST_LIST_ID } from "@/features/bookmarks/rowKeys"
 
 export interface Bookmark {
 	universeId: number
@@ -9,149 +11,239 @@ export interface Bookmark {
 	name: string
 }
 
-/** Settings sync holds about 90 KB in all, so the list stays well under that. */
-export const MOST_BOOKMARKS = 200
+export interface BookmarkList {
+	/** Stable through renames and moves; the Home row's key comes from it. */
+	id: number
+	name: string
+	games: Bookmark[]
+}
 
-const NAME_LENGTH = 80
+/** In all lists together. A game takes about 55 characters, so a full set is near 16 KB of sync's 90 KB. */
+export const MOST_BOOKMARKS = 300
 
-/** Not a Roblox topic: Roblox's own ids are 100000000 and up in steps, this sits far from them. */
-export const BOOKMARKS_TOPIC_ID = 1_970_000_001
+/** Each list is a Home row, and more rows than this stop being useful. */
+export const MOST_LISTS = 20
 
-export const BOOKMARKS_TITLE = "Bookmarks"
+export const LIST_NAME_LENGTH = 40
 
-export const parseBookmarks = (value: unknown): Bookmark[] => {
-	let list: unknown
+const GAME_NAME_LENGTH = 80
+
+export const DEFAULT_LIST_ID = 1
+
+export const DEFAULT_LIST_NAME = "Bookmarks"
+
+export const defaultList = (): BookmarkList => ({ id: DEFAULT_LIST_ID, name: DEFAULT_LIST_NAME, games: [] })
+
+export const cleanListName = (name: string): string =>
+	name.replace(/\s+/g, " ").trim().slice(0, LIST_NAME_LENGTH).trim()
+
+/** Always at least one list; the first is where one-click bookmarks go. */
+export const parseBookmarkLists = (value: unknown): BookmarkList[] => {
+	let entries: unknown
 
 	try {
-		list = JSON.parse(typeof value === "string" && value ? value : "[]")
+		entries = JSON.parse(typeof value === "string" && value ? value : "[]")
 	} catch {
-		return []
+		entries = []
 	}
 
-	if (!Array.isArray(list)) {
-		return []
+	const lists: BookmarkList[] = []
+	// Null before the first header; false after one that can't be read, whose games are dropped.
+	let current: BookmarkList | null | false = null
+	let total = 0
+
+	const listFor = (id: number, name: string): BookmarkList | false => {
+		const known = lists.find((list) => list.id === id)
+
+		if (known || lists.length >= MOST_LISTS) {
+			return known ?? false
+		}
+
+		const made = { id, name: cleanListName(name) || DEFAULT_LIST_NAME, games: [] }
+		lists.push(made)
+		return made
 	}
 
-	const seen = new Set<number>()
-	const bookmarks: Bookmark[] = []
-
-	for (const entry of list.slice(0, MOST_BOOKMARKS)) {
+	for (const entry of Array.isArray(entries) ? entries : []) {
 		if (!Array.isArray(entry)) {
 			continue
 		}
 
-		const [universeId, rootPlaceId, name] = entry as unknown[]
+		const [first, second, name] = entry as unknown[]
 
-		if (isId(universeId) && isId(rootPlaceId) && !seen.has(universeId)) {
-			seen.add(universeId)
-			bookmarks.push({
-				universeId,
-				rootPlaceId,
-				name: typeof name === "string" ? name.slice(0, NAME_LENGTH) : "",
-			})
-		}
-	}
-
-	return bookmarks
-}
-
-export const serializeBookmarks = (list: readonly Bookmark[]): string =>
-	list.length
-		? JSON.stringify(
-				list
-					.slice(0, MOST_BOOKMARKS)
-					.map((game) => [game.universeId, game.rootPlaceId, game.name.slice(0, NAME_LENGTH)]),
-			)
-		: ""
-
-/** Adds to the front, or takes it out if it is there. */
-export const toggleBookmark = (list: readonly Bookmark[], game: Bookmark): Bookmark[] =>
-	list.some((entry) => entry.universeId === game.universeId)
-		? list.filter((entry) => entry.universeId !== game.universeId)
-		: [game, ...list].slice(0, MOST_BOOKMARKS)
-
-export interface GameStats {
-	name?: string
-	playerCount: number
-	totalUpVotes: number
-	totalDownVotes: number
-}
-
-/** The object at key, made when the key is empty, as `record[key] ??= {}` would. */
-const recordAt = (record: Record<string, unknown>, key: string): Record<string, unknown> => {
-	const value = record[key]
-
-	if (isRecord(value)) {
-		return value
-	}
-
-	const made: Record<string, unknown> = {}
-	record[key] ??= made
-	return made
-}
-
-/** The row as Roblox's Home answer lists one, games described like Roblox describes them. */
-export const addBookmarkRow = (
-	json: unknown,
-	bookmarks: readonly Bookmark[],
-	stats: ReadonlyMap<number, GameStats>,
-): boolean => {
-	const sorts: unknown = field(json, "sorts")
-
-	if (!bookmarks.length || !isRecord(json) || !Array.isArray(sorts)) {
-		return false
-	}
-
-	if (sorts.some((sort) => field(sort, "topicId") === BOOKMARKS_TOPIC_ID)) {
-		return false
-	}
-
-	const metadata = recordAt(json, "contentMetadata")
-	const known = recordAt(metadata, "Game")
-
-	for (const game of bookmarks) {
-		if (known[game.universeId]) {
+		if (typeof first === "string") {
+			current = isListId(second) ? listFor(second, first) : false
 			continue
 		}
 
-		const fresh = stats.get(game.universeId)
+		if (!isId(first) || !isId(second)) {
+			continue
+		}
 
-		known[game.universeId] = {
-			universeId: game.universeId,
-			rootPlaceId: game.rootPlaceId,
-			name: fresh?.name || game.name,
-			description: null,
-			playerCount: fresh?.playerCount ?? 0,
-			totalUpVotes: fresh?.totalUpVotes ?? 0,
-			totalDownVotes: fresh?.totalDownVotes ?? 0,
-			primaryMediaAsset: {},
-			minimumAge: 0,
-			friendVisits: null,
-			layoutDataBySort: {},
+		current ??= listFor(DEFAULT_LIST_ID, DEFAULT_LIST_NAME)
+
+		if (current && total < MOST_BOOKMARKS && !current.games.some((game) => game.universeId === first)) {
+			current.games.push({
+				universeId: first,
+				rootPlaceId: second,
+				name: typeof name === "string" ? name.slice(0, GAME_NAME_LENGTH) : "",
+			})
+			total++
 		}
 	}
 
-	const sort = {
-		topic: BOOKMARKS_TITLE,
-		topicId: BOOKMARKS_TOPIC_ID,
-		treatmentType: "Carousel",
-		nextPageTokenForTopic: null,
-		numberOfRows: 1,
-		topicLayoutData: { hideSeeAll: "true", linkPath: "" },
-		analyticsData: {},
-		subId: "",
-		recommendationList: bookmarks.map((game) => ({
-			contentType: "Game",
-			contentId: game.universeId,
-			contentStringId: "",
-			contentMetadata: {},
-			analyticsData: {},
-		})),
+	return lists.length ? lists : [defaultList()]
+}
+
+const isPlainDefault = (list: BookmarkList | undefined) =>
+	list?.id === DEFAULT_LIST_ID && list.name === DEFAULT_LIST_NAME
+
+/** The empty default is stored as nothing, and a lone Bookmarks list just as older builds stored it. */
+export const serializeBookmarkLists = (lists: readonly BookmarkList[]): string => {
+	if (lists.length === 1 && isPlainDefault(lists[0]) && !lists[0]!.games.length) {
+		return ""
 	}
 
-	const after = sorts.findIndex((entry) => field(entry, "topicId") === CONTINUE_TOPIC_ID)
-	// Without Continue, after the first row, which is Friends or the top grid.
-	sorts.splice(after === -1 ? Math.min(1, sorts.length) : after + 1, 0, sort)
+	const entries: unknown[] = []
 
-	return true
+	lists.forEach((list, index) => {
+		if (index > 0 || !isPlainDefault(list) || !list.games.length) {
+			entries.push([list.name, list.id])
+		}
+
+		for (const game of list.games) {
+			entries.push([game.universeId, game.rootPlaceId, game.name.slice(0, GAME_NAME_LENGTH)])
+		}
+	})
+
+	return JSON.stringify(entries)
+}
+
+export const totalBookmarks = (lists: readonly BookmarkList[]): number =>
+	lists.reduce((sum, list) => sum + list.games.length, 0)
+
+export const listsHolding = (lists: readonly BookmarkList[], universeId: number): BookmarkList[] =>
+	lists.filter((list) => list.games.some((game) => game.universeId === universeId))
+
+/** False when every slot is taken and the list has no game of its own to make room with. */
+export const canAddTo = (lists: readonly BookmarkList[], listId: number): boolean =>
+	totalBookmarks(lists) < MOST_BOOKMARKS || !!lists.find((list) => list.id === listId)?.games.length
+
+/** Adds to the front, or takes it out. When all are full, that list's oldest game makes room. */
+export const setBookmarked = (
+	lists: readonly BookmarkList[],
+	listId: number,
+	game: Bookmark,
+	saved: boolean,
+): BookmarkList[] => {
+	const full = totalBookmarks(lists) >= MOST_BOOKMARKS
+
+	return lists.map((list) => {
+		const holds = list.games.some((entry) => entry.universeId === game.universeId)
+
+		if (list.id !== listId || holds === saved) {
+			return list
+		}
+
+		if (!saved) {
+			return { ...list, games: list.games.filter((entry) => entry.universeId !== game.universeId) }
+		}
+
+		if (full && !list.games.length) {
+			return list
+		}
+
+		return { ...list, games: [game, ...(full ? list.games.slice(0, -1) : list.games)] }
+	})
+}
+
+/** Into the first list, or out of it. */
+export const toggleBookmark = (lists: readonly BookmarkList[], game: Bookmark): BookmarkList[] => {
+	const first = lists[0] ?? defaultList()
+	const saved = first.games.some((entry) => entry.universeId === game.universeId)
+	return setBookmarked(lists.length ? lists : [first], first.id, game, !saved)
+}
+
+/** The next id past the highest, so a deleted list's id is rarely taken again. */
+const nextListId = (lists: readonly BookmarkList[]): number | null => {
+	const used = new Set(lists.map((list) => list.id))
+	const next = Math.max(0, ...used) + 1
+
+	if (next <= MOST_LIST_ID) {
+		return next
+	}
+
+	for (let id = 1; id <= MOST_LIST_ID; id++) {
+		if (!used.has(id)) {
+			return id
+		}
+	}
+
+	return null
+}
+
+/** Null when there are as many lists as there can be, or the name is blank. */
+export const createList = (
+	lists: readonly BookmarkList[],
+	name: string,
+): { lists: BookmarkList[]; id: number } | null => {
+	const clean = cleanListName(name)
+	const id = nextListId(lists)
+
+	if (!clean || id === null || lists.length >= MOST_LISTS) {
+		return null
+	}
+
+	return { lists: [...lists, { id, name: clean, games: [] }], id }
+}
+
+export const renameList = (lists: readonly BookmarkList[], listId: number, name: string): BookmarkList[] => {
+	const clean = cleanListName(name)
+	return clean ? lists.map((list) => (list.id === listId ? { ...list, name: clean } : list)) : [...lists]
+}
+
+/** Deleting the last list leaves an empty Bookmarks list, as a new install has. */
+export const deleteList = (lists: readonly BookmarkList[], listId: number): BookmarkList[] => {
+	const kept = lists.filter((list) => list.id !== listId)
+	return kept.length ? kept : [defaultList()]
+}
+
+/** Lists left out of `ids` keep their order after the ones in it. */
+export const orderLists = (lists: readonly BookmarkList[], ids: readonly number[]): BookmarkList[] => {
+	const rank = new Map(ids.map((id, index) => [id, index]))
+	return lists.toSorted((a, b) => (rank.get(a.id) ?? Infinity) - (rank.get(b.id) ?? Infinity))
+}
+
+/** Out of one list and to the front of another; a game the other list has already just leaves. */
+export const moveBookmark = (
+	lists: readonly BookmarkList[],
+	fromId: number,
+	toId: number,
+	universeId: number,
+): BookmarkList[] => {
+	const game = lists
+		.find((list) => list.id === fromId)
+		?.games.find((entry) => entry.universeId === universeId)
+
+	if (!game || fromId === toId || !lists.some((list) => list.id === toId)) {
+		return [...lists]
+	}
+
+	return setBookmarked(setBookmarked(lists, fromId, game, false), toId, game, true)
+}
+
+/** The title, and what a click on the bookmark does: add, remove, or ask which lists. */
+export const bookmarkAction = (
+	listNames: readonly string[],
+	savedIn: readonly string[],
+): { action: "add" | "remove" | "pick"; title: string } => {
+	if (!savedIn.length) {
+		return { action: "add", title: `Add to your ${listNames[0] ?? "Bookmarks"} row on Home` }
+	}
+
+	if (listNames.length === 1) {
+		return { action: "remove", title: `Remove from your ${listNames[0]} row on Home` }
+	}
+
+	return { action: "pick", title: `In ${savedIn.join(", ")}. Click to change lists` }
 }

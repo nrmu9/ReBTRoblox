@@ -19,6 +19,7 @@ import {
 	setupExperimentToolbar,
 } from "@/features/settingsPanel/experiments"
 import { addHomeRows, addHomeSections } from "@/features/settingsPanel/homeRows"
+import { addBookmarkLists } from "@/features/settingsPanel/bookmarkLists"
 import { bindResetButtons, confirmClick, createRows } from "@/features/settingsPanel/rows"
 import { buildPages, followTabKeys } from "@/features/settingsPanel/pages"
 import { planPanel } from "@/features/settingsPanel/plan"
@@ -210,6 +211,7 @@ export const SettingsPanel: SettingsModalState = {
 		addNavigationEditor(open)
 		addHomeRows(open)
 		addHomeSections(open, rows)
+		addBookmarkLists(open)
 		setupRobuxToCash(open)
 
 		confirmClick(req<HTMLButtonElement>(settingsDiv, "#btr-reset-settings"), () =>

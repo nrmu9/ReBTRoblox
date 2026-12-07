@@ -1,7 +1,8 @@
 import type { InjectedTable } from "@/pageWorld/functions"
 import { hijackXHR } from "@/pageWorld/hooks"
 import { settings } from "@/pageWorld/state"
-import { addBookmarkRow, parseBookmarks, type GameStats } from "@/features/bookmarks/list"
+import { parseBookmarkLists } from "@/features/bookmarks/list"
+import { addBookmarkRows, type GameStats } from "@/features/bookmarks/homeSorts"
 import { BATCH, chunks } from "@/api/batches"
 import { fields } from "@/pageWorld/types"
 
@@ -70,15 +71,16 @@ export const bookmarksFunctions = {
 			return
 		}
 
-		const bookmarks = parseBookmarks(settings.general?.bookmarkedGames)
+		const lists = parseBookmarkLists(settings.general?.bookmarkedGames)
+		const universeIds = [...new Set(lists.flatMap((list) => list.games.map((game) => game.universeId)))]
 
-		if (!bookmarks.length) {
+		if (!universeIds.length) {
 			return
 		}
 
 		let stats = readStats()
 
-		void fetchStats(bookmarks.map((game) => game.universeId)).then((fresh) => {
+		void fetchStats(universeIds).then((fresh) => {
 			if (fresh.size) {
 				stats = fresh
 
@@ -93,10 +95,10 @@ export const bookmarksFunctions = {
 				return
 			}
 
-			// First, so the Home rows list and the row order see it as one of Roblox's rows.
+			// First, so the Home rows list and the row order see them as Roblox's own rows.
 			request.onResponse.unshift((json) => {
 				if (settings.general?.bookmarks !== false && fields(json)?.["pageType"] === "Home") {
-					addBookmarkRow(json, parseBookmarks(settings.general?.bookmarkedGames), stats)
+					addBookmarkRows(json, parseBookmarkLists(settings.general?.bookmarkedGames), stats)
 				}
 			})
 		})

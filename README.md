@@ -67,7 +67,7 @@ every feature on or off.
 - A server list with each server's region, uptime, version and performance,
   filters, pages and a button to join the smallest server
 - Pick a region next to Play and join a server there
-- Play any game straight from its card, and bookmark games into their own row
+- Play any game straight from its card, and bookmark games into lists, each its own row
   on Home
 - Exact visits and likes that update live, your playtime and recent servers
 - Developer products in the Store tab, sale prices, subplaces, the place

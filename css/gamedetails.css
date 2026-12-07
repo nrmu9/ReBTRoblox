@@ -924,6 +924,46 @@ html body .server-id-text.btr-server-id-full {
 	cursor: pointer;
 }
 
+/* Beside the icon, as Roblox's region picker sits beside the Play button's globe. */
+.btr-bookmark-button {
+	position: relative;
+}
+
+.btr-bookmark-lists {
+	position: absolute;
+	top: 6px;
+	left: calc(50% + 8px);
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 20px;
+	height: 24px;
+	padding: 0;
+	background: none;
+	border: none;
+	border-radius: 4px;
+	color: #bdbebe;
+	cursor: pointer;
+
+	&:hover,
+	&[aria-expanded="true"] {
+		color: #fff;
+	}
+
+	&:focus-visible {
+		outline: 2px solid currentColor;
+	}
+}
+
+.light-theme .btr-bookmark-lists {
+	color: #7b7c7d;
+
+	&:hover,
+	&[aria-expanded="true"] {
+		color: #393b3d;
+	}
+}
+
 /* Drawn like Roblox's sprite icons in this row: a 2px outline in their grays, filled on hover, sitting as low in its box. */
 .btr-bookmark-icon {
 	display: inline-block;

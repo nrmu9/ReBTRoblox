@@ -3350,6 +3350,75 @@ div.btr-setting-text {
 	}
 }
 
+/* Bookmark lists: each row opens to show its games underneath. */
+.btr-bookmark-lists .btr-nav-list {
+	padding: 0 0 8px;
+}
+
+.btr-bookmark-list {
+	flex-wrap: wrap;
+
+	/* Lines up with the draggable rows when there is only one list and so no grip. */
+	&:has(> .btr-nav-grip[hidden]) {
+		padding-left: 40px;
+	}
+}
+
+.btr-bookmark-list-open {
+	align-self: stretch;
+	justify-content: center;
+	padding: 0 8px;
+	background: none;
+	border: none;
+	border-radius: 8px;
+	color: inherit;
+	font: inherit;
+	text-align: left;
+	cursor: pointer;
+	transition: background-color 150ms var(--btr-ease-out);
+
+	&:hover {
+		background: var(--btr-hover);
+	}
+
+	&:focus-visible {
+		outline: var(--btr-ring-width) solid var(--btr-ring);
+	}
+}
+
+.btr-bookmark-games {
+	display: flex;
+	flex: 0 0 100%;
+	flex-direction: column;
+	gap: 2px;
+	margin: 0;
+	padding: 0 0 4px 48px;
+	list-style: none;
+}
+
+.btr-bookmark-game {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	min-height: 40px;
+
+	.btr-settings-button {
+		height: 32px;
+		padding: 0 12px;
+		font-size: 13px;
+	}
+}
+
+.btr-bookmark-game-name {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	color: var(--btr-content-emphasis);
+	font-size: 14px;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
 .btr-error-log-list {
 	display: flex;
 	flex-direction: column;
