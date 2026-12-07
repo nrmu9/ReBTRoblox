@@ -6,9 +6,9 @@ import { SETTINGS } from "@/platform/settings"
 const LOCAL_KEY = "btrSettings" satisfies StorageKey
 const HEADER = "btrSync"
 const CHUNK = "btrSync:"
-// Each item may hold 8 KB with its key, and all of sync about 100 KB.
-const CHUNK_CHARS = 7000
-const MAX_CHARS = 90_000
+// Quotas count the key plus the value's JSON in bytes: 8192 per item, 102400 in total.
+const ITEM_BYTES = 8000
+const TOTAL_BYTES = 100_000
 const PUSH_DELAY = 3000
 // Kept per device: turning sync off on one computer should not turn it off on all of them.
 const OWN = "general.syncSettings"
@@ -46,6 +46,17 @@ const act = (run: (done: () => void) => void) =>
 		}
 	})
 
+const attempt = (run: (done: () => void) => void) =>
+	new Promise<string | null>((resolve) => {
+		try {
+			run(() =>
+				resolve(chrome.runtime.lastError ? (chrome.runtime.lastError.message ?? "failed") : null),
+			)
+		} catch (err) {
+			resolve(String(err))
+		}
+	})
+
 const enabled = () => SETTINGS.get(OWN) !== false
 
 const withoutOwn = (values: Record<string, unknown>) => {
@@ -53,10 +64,68 @@ const withoutOwn = (values: Record<string, unknown>) => {
 	return rest
 }
 
-export const toChunks = (text: string, size = CHUNK_CHARS): string[] =>
-	Array.from({ length: Math.max(1, Math.ceil(text.length / size)) }, (_, i) =>
-		text.slice(i * size, (i + 1) * size),
-	)
+// Chrome also escapes < and the line separators.
+const jsonBytes = (code: number): number =>
+	code === 0x3c || code === 0x2028 || code === 0x2029 || (code >= 0xd800 && code <= 0xdfff)
+		? 6
+		: code < 0x80
+			? 1
+			: code < 0x800
+				? 2
+				: code < 0x10000
+					? 3
+					: 4
+
+const escapedBytes = (code: number): number =>
+	code === 0x22 ||
+	code === 0x5c ||
+	code === 0x08 ||
+	code === 0x09 ||
+	code === 0x0a ||
+	code === 0x0c ||
+	code === 0x0d
+		? 2
+		: code < 0x20
+			? 6
+			: jsonBytes(code)
+
+export const itemBytes = (key: string, value: unknown): number => {
+	let bytes = 0
+
+	for (const char of key + (JSON.stringify(value) ?? "")) {
+		bytes += jsonBytes(char.codePointAt(0) ?? 0)
+	}
+
+	return bytes
+}
+
+export const toChunks = (text: string, maxBytes = ITEM_BYTES): string[] => {
+	// The quotes and the longest key.
+	const budget = maxBytes - 2 - `${CHUNK}999`.length
+	const pieces: string[] = []
+	let start = 0
+	let bytes = 0
+	let index = 0
+
+	for (const char of text) {
+		const size = escapedBytes(char.codePointAt(0) ?? 0)
+
+		if (bytes + size > budget && index > start) {
+			pieces.push(text.slice(start, index))
+			start = index
+			bytes = 0
+		}
+
+		bytes += size
+		index += char.length
+	}
+
+	pieces.push(text.slice(start))
+	return pieces
+}
+
+export const syncBytes = (items: Record<string, unknown>): number =>
+	Object.entries(items).reduce((total, [key, value]) => total + itemBytes(key, value), 0)
 
 export const fromChunks = (data: Record<string, unknown>, count: number): string | null => {
 	let text = ""
@@ -155,11 +224,6 @@ const push = async (joining = false) => {
 		}
 	}
 
-	if (text.length > MAX_CHARS) {
-		console.warn("[btr] settings are too large to sync")
-		return
-	}
-
 	const pieces = toChunks(text)
 	const chunks = pieces.length
 	const items: Record<string, unknown> = Object.fromEntries(pieces.map((piece, i) => [CHUNK + i, piece]))
@@ -170,14 +234,30 @@ const push = async (joining = false) => {
 		chunks,
 	} satisfies Header
 
-	if (!(await act((done) => sync.set(items, done)))) {
+	const bytes = syncBytes(items)
+
+	if (bytes > TOTAL_BYTES) {
+		console.warn("[btr] settings are too large to sync")
 		return
 	}
 
 	// Pieces left over from a longer write.
 	const stale = Array.from({ length: Math.max(0, sentChunks - chunks) }, (_, i) => CHUNK + (chunks + i))
+	// Stale pieces count against the quota until removed.
+	const staleFirst = stale.length > 0 && bytes + stale.length * ITEM_BYTES > TOTAL_BYTES
 
-	if (stale.length) {
+	if (staleFirst) {
+		await act((done) => sync.remove(stale, done))
+	}
+
+	const error = await attempt((done) => sync.set(items, done))
+
+	if (error !== null) {
+		console.warn("[btr] could not sync settings", error)
+		return
+	}
+
+	if (stale.length && !staleFirst) {
 		await act((done) => sync.remove(stale, done))
 	}
 

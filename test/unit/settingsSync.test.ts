@@ -1,16 +1,61 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { fromChunks, mergeSynced, takesSynced, toChunks } from "@/platform/settings/sync"
+import {
+	fromChunks,
+	itemBytes,
+	mergeSynced,
+	syncBytes,
+	takesSynced,
+	toChunks,
+} from "@/platform/settings/sync"
+
+const ITEM_QUOTA = 8192
+
+const stored = (pieces: string[]) => Object.fromEntries(pieces.map((piece, i) => [`btrSync:${i}`, piece]))
 
 test("settings are cut into pieces that fit and put back unchanged", () => {
 	const text = JSON.stringify({ a: "x".repeat(20000), b: [1, 2, 3] })
 	const pieces = toChunks(text)
 
-	assert.ok(pieces.every((piece) => piece.length <= 7000))
-	assert.equal(pieces.length, Math.ceil(text.length / 7000))
+	assert.ok(pieces.length >= 3)
+	for (const [key, piece] of Object.entries(stored(pieces))) {
+		assert.ok(itemBytes(key, piece) <= ITEM_QUOTA)
+	}
+	assert.equal(fromChunks(stored(pieces), pieces.length), text)
+})
 
-	const stored = Object.fromEntries(pieces.map((piece, i) => [`btrSync:${i}`, piece]))
-	assert.equal(fromChunks(stored, pieces.length), text)
+test("pieces are sized by their escaped bytes, not their length", () => {
+	// Settings that hold JSON text are escaped twice.
+	const nested = JSON.stringify({
+		hidden: JSON.stringify(Array.from({ length: 3000 }, (_, i) => `id${i}`)),
+	})
+	const text = JSON.stringify({
+		"general.hiddenThings": { v: nested },
+		"x.label": { v: "<b>é😀</b>".repeat(500) },
+	})
+	const pieces = toChunks(text)
+
+	for (const [key, piece] of Object.entries(stored(pieces))) {
+		const bytes = itemBytes(key, piece)
+		assert.ok(bytes <= ITEM_QUOTA, `${key} is ${bytes} bytes`)
+		assert.ok(new TextEncoder().encode(key + JSON.stringify(piece)).length <= bytes)
+	}
+
+	assert.equal(fromChunks(stored(pieces), pieces.length), text)
+})
+
+test("a pair of surrogates is never split between pieces", () => {
+	const text = "😀".repeat(5000)
+	const pieces = toChunks(text, 1000)
+
+	assert.ok(pieces.length > 1)
+	assert.ok(pieces.every((piece) => !/^[\udc00-\udfff]|[\ud800-\udbff]$/.test(piece)))
+	assert.equal(pieces.join(""), text)
+})
+
+test("the total counts every item with its key", () => {
+	assert.equal(syncBytes({ a: "xy", bb: 1 }), 1 + 4 + 2 + 1)
+	assert.equal(itemBytes("k", '<"'), 1 + 1 + 6 + 2 + 1)
 })
 
 test("empty settings still make one piece", () => {
