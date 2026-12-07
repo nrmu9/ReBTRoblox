@@ -4,7 +4,7 @@ import { IS_CHROME } from "@/platform/env"
 // Plain strings, not the API's enums: AMO's checker warns on those, as Firefox lacks them.
 
 export const RULE_IDS = {
-	/** Answers the page's /?btr_settings request with the settings, at document_start. */
+	/** Answers sharedData's settings probe at document_start. */
 	sharedData: 9001,
 	clientUserAgent: 9010,
 } as const
@@ -23,39 +23,36 @@ export const updateSessionRules = (options: chrome.declarativeNetRequest.UpdateR
 // Chrome won't let fetch set User-Agent; Firefox takes it from fetch, which callers also set.
 const AGENT_LINGER = 5e3
 let holders = 0
-let agentSet = false
+let agentReady: Promise<void> | null = null
 let agentRemoval: ReturnType<typeof setTimeout> | undefined
 
-const holdClientAgent = async () => {
+const holdClientAgent = (): Promise<void> => {
 	holders++
 	clearTimeout(agentRemoval)
 
-	if (!agentSet) {
-		agentSet = true
-		await updateSessionRules({
-			removeRuleIds: [RULE_IDS.clientUserAgent],
-			addRules: [
-				{
-					id: RULE_IDS.clientUserAgent,
-					action: {
-						type: "modifyHeaders" as chrome.declarativeNetRequest.RuleActionType,
-						requestHeaders: [
-							{
-								header: "User-Agent",
-								operation: "set" as chrome.declarativeNetRequest.HeaderOperation,
-								value: CLIENT_USER_AGENT,
-							},
-						],
-					},
-					condition: {
-						requestMethods: ["post" as chrome.declarativeNetRequest.RequestMethod],
-						requestDomains: ["gamejoin.roblox.com"],
-						initiatorDomains: [chrome.runtime.id],
-					},
+	return (agentReady ??= updateSessionRules({
+		removeRuleIds: [RULE_IDS.clientUserAgent],
+		addRules: [
+			{
+				id: RULE_IDS.clientUserAgent,
+				action: {
+					type: "modifyHeaders" as chrome.declarativeNetRequest.RuleActionType,
+					requestHeaders: [
+						{
+							header: "User-Agent",
+							operation: "set" as chrome.declarativeNetRequest.HeaderOperation,
+							value: CLIENT_USER_AGENT,
+						},
+					],
 				},
-			],
-		})
-	}
+				condition: {
+					requestMethods: ["post" as chrome.declarativeNetRequest.RequestMethod],
+					requestDomains: ["gamejoin.roblox.com"],
+					initiatorDomains: [chrome.runtime.id],
+				},
+			},
+		],
+	}))
 }
 
 const releaseClientAgent = () => {
@@ -64,7 +61,7 @@ const releaseClientAgent = () => {
 	}
 
 	agentRemoval = setTimeout(() => {
-		agentSet = false
+		agentReady = null
 		void updateSessionRules({ removeRuleIds: [RULE_IDS.clientUserAgent] })
 	}, AGENT_LINGER)
 }
