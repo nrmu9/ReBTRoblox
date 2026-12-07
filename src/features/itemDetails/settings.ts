@@ -19,6 +19,12 @@ export const itemDetailSettings = defineSettings("itemdetails", {
 		desc: "Shows when an item was created and last updated",
 		panel: { page: "itemdetails", order: 20 },
 	}),
+	badgeStats: toggle({
+		default: true,
+		label: "Badge Rarity",
+		desc: "Shows how many won a badge yesterday and how rare it is on the badge's page",
+		panel: { page: "itemdetails", order: 25 },
+	}),
 	exactCounts: toggle({
 		default: true,
 		label: "Exact Favorite Count",

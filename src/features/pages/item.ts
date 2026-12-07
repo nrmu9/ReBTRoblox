@@ -13,6 +13,7 @@ import { itemDetailsHooksFeature } from "@/features/itemDetails/hooks"
 import { itemLegacyCashFeature } from "@/features/itemDetails/legacyCash"
 import { itemPreviewerFeature } from "@/features/itemDetails/previewer"
 import { itemSalesFeature } from "@/features/itemDetails/sales"
+import { badgeStatsFeature } from "@/features/itemDetails/badgeStats"
 import { itemFactsFeature } from "@/features/itemFacts"
 import { privateGamePassFeature } from "@/features/privateGames/gamePass"
 
@@ -26,6 +27,7 @@ export const itemdetails = [
 	itemFavoriteCountFeature,
 	itemSalesFeature,
 	itemDatesFeature,
+	badgeStatsFeature,
 	itemPreviewerFeature,
 	itemExplorerButtonFeature,
 	itemDownloadButtonFeature,
