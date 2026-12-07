@@ -37,21 +37,20 @@ const chip = (entry: HistoryEntry) => {
 	</a>`
 
 	const label = link.querySelector(".btr-qs-chip-label")
+	const icon = () =>
+		html`<span class="btr-qs-chip-icon icon ${entry.icon ?? "icon-regular-magnifying-glass"}"></span>`
 
 	if (entry.thumb) {
-		label?.before(
-			html`<img
-				class="btr-qs-chip-thumb ${entry.kind === "user" ? "radius-circle" : "radius-small"}"
-				src="${entry.thumb}"
-				alt=""
-			/>`,
-		)
+		const thumb = html<HTMLImageElement>`<img
+			class="btr-qs-chip-thumb ${entry.kind === "user" ? "radius-circle" : "radius-small"}"
+			src="${entry.thumb}"
+			alt=""
+		/>`
+		// Roblox's thumbnail links expire.
+		thumb.addEventListener("error", () => thumb.replaceWith(icon()), { once: true })
+		label?.before(thumb)
 	} else {
-		label?.before(
-			html`<span
-				class="btr-qs-chip-icon icon ${entry.icon ?? "icon-regular-magnifying-glass"}"
-			></span>`,
-		)
+		label?.before(icon())
 	}
 
 	link.addEventListener("click", () => rememberSearch(entry))
