@@ -1,4 +1,5 @@
 import type { SpendRecord } from "@/features/spending/data"
+import { definedOnly, idOf, readTransaction, textOf } from "@/features/spending/transaction"
 
 // Robux that left the account other than by buying, which only the balance history needs. No browser APIs.
 
@@ -60,17 +61,6 @@ export const isMovedOut = (record: SpendRecord): boolean =>
 export const parseMoveTypes = (flags: Record<string, unknown>): MoveKind[] =>
 	MOVE_KINDS.filter((kind) => flags[MOVE_SOURCES[kind].has] === true)
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-	typeof value === "object" && value !== null && !Array.isArray(value)
-
-const idOf = (value: unknown): number | undefined => {
-	const id = typeof value === "string" && /^\d+$/.test(value) ? Number(value) : value
-	return typeof id === "number" && Number.isSafeInteger(id) && id > 0 ? id : undefined
-}
-
-const textOf = (value: unknown): string | undefined =>
-	typeof value === "string" && value.trim() ? value : undefined
-
 // Roblox's receiverTargetType for a person, rather than a community.
 const TARGET_USER = 1
 
@@ -89,31 +79,19 @@ export const parseMove = (
 	from: MoveKind | TransferKind,
 	userId: number,
 ): SpendRecord | null => {
-	if (!isRecord(raw) || !isRecord(raw["currency"])) {
+	const base = readTransaction(raw)
+	const kind = base?.amount ? kindOf(from, base.amount) : null
+
+	if (!base || !kind) {
 		return null
 	}
 
-	const id = textOf(raw["purchaseToken"]) ?? textOf(raw["idHash"])
-	const at = typeof raw["created"] === "string" ? Date.parse(raw["created"]) : Number.NaN
-	const amount = raw["currency"]["amount"]
-
-	if (!id || !Number.isFinite(at) || typeof amount !== "number" || !amount) {
-		return null
-	}
-
-	const kind = kindOf(from, amount)
-
-	if (!kind) {
-		return null
-	}
-
-	const details = isRecord(raw["details"]) ? raw["details"] : null
+	const { id, at, amount, details, place } = base
 	const sentTo = kind === "CurrencyTransferSent" && details
 	// Robux given to a community name it as the agent.
-	const agent = kind === "IndividualToGroup" && isRecord(raw["agent"]) ? raw["agent"] : null
+	const agent = kind === "IndividualToGroup" ? base.agent : null
 	const toGroup = agent?.["type"] === "Group" ? idOf(agent["id"]) : undefined
 	const receiverId = sentTo ? idOf(details["receiverTargetId"]) : toGroup
-	const place = details && isRecord(details["place"]) ? details["place"] : null
 
 	const optional = {
 		itemName: sentTo ? undefined : textOf(details?.["name"]),
@@ -138,6 +116,6 @@ export const parseMove = (
 		kind,
 		at,
 		robux: Math.abs(amount),
-		...Object.fromEntries(Object.entries(optional).filter(([, value]) => value !== undefined)),
+		...definedOnly(optional),
 	}
 }

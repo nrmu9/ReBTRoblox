@@ -2,6 +2,7 @@ import type { StorageKey } from "@/platform/extensionStorage"
 import type { EarnKind } from "@/features/spending/earnData"
 import type { MovedKind } from "@/features/spending/moveData"
 import { must } from "@/util"
+import { definedOnly, idOf, isRecord, readTransaction, textOf } from "@/features/spending/transaction"
 
 // No browser APIs here, so it can be unit tested on its own.
 
@@ -77,38 +78,17 @@ export interface ScanStatus {
 	at: number
 }
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-	typeof value === "object" && value !== null && !Array.isArray(value)
-
-const idOf = (value: unknown): number | undefined =>
-	typeof value === "number" && Number.isSafeInteger(value) && value > 0 ? value : undefined
-
-const textOf = (value: unknown): string | undefined =>
-	typeof value === "string" && value.trim() ? value : undefined
-
 // Only negative amounts count here; a positive one is Robux coming back.
 const SPENT_KINDS: ReadonlySet<SpendKind> = new Set(["Purchase", "TradeRobux"])
 
 export const parseTransaction = (raw: unknown, kind: SpendKind, userId: number): SpendRecord | null => {
-	if (!isRecord(raw) || !isRecord(raw["currency"])) {
+	const base = readTransaction(raw)
+
+	if (!base || (SPENT_KINDS.has(kind) ? base.amount >= 0 : base.amount <= 0)) {
 		return null
 	}
 
-	const id = textOf(raw["purchaseToken"]) ?? textOf(raw["idHash"])
-	const at = typeof raw["created"] === "string" ? Date.parse(raw["created"]) : Number.NaN
-	const amount = raw["currency"]["amount"]
-
-	if (!id || !Number.isFinite(at) || typeof amount !== "number" || !Number.isFinite(amount)) {
-		return null
-	}
-
-	if (SPENT_KINDS.has(kind) ? amount >= 0 : amount <= 0) {
-		return null
-	}
-
-	const agent = isRecord(raw["agent"]) ? raw["agent"] : null
-	const details = isRecord(raw["details"]) ? raw["details"] : null
-	const place = details && isRecord(details["place"]) ? details["place"] : null
+	const { id, at, amount, agent, details, place } = base
 	const creatorId = idOf(agent?.["id"])
 	const creatorType = agent?.["type"] === "User" || agent?.["type"] === "Group" ? agent["type"] : undefined
 
@@ -130,7 +110,7 @@ export const parseTransaction = (raw: unknown, kind: SpendKind, userId: number):
 		kind,
 		at,
 		robux: Math.abs(amount),
-		...Object.fromEntries(Object.entries(optional).filter(([, value]) => value !== undefined)),
+		...definedOnly(optional),
 	}
 }
 

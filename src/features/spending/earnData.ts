@@ -7,6 +7,7 @@ import {
 	type SpendRecord,
 	type Total,
 } from "@/features/spending/data"
+import { definedOnly, idOf, isRecord, readTransaction, textOf } from "@/features/spending/transaction"
 
 // No browser APIs here, so it can be unit tested on its own.
 
@@ -164,37 +165,18 @@ export const parseEarnTypes = (json: unknown): EarnKind[] | null => {
 	return EARN_KINDS.filter((kind) => flags[sourceOf(kind).has] === true)
 }
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-	typeof value === "object" && value !== null && !Array.isArray(value)
-
-const idOf = (value: unknown): number | undefined => {
-	const id = typeof value === "string" && /^\d+$/.test(value) ? Number(value) : value
-	return typeof id === "number" && Number.isSafeInteger(id) && id > 0 ? id : undefined
-}
-
-const textOf = (value: unknown): string | undefined =>
-	typeof value === "string" && value.trim() ? value : undefined
-
 // Roblox's senderTargetType for a person, rather than a community.
 const TARGET_USER = 1
 
 /** The agent is who paid: the buyer of a sale, or the community paying out. */
 export const parseEarning = (raw: unknown, kind: EarnKind, userId: number): SpendRecord | null => {
-	if (!isRecord(raw) || !isRecord(raw["currency"])) {
+	const base = readTransaction(raw)
+
+	if (!base || !(base.amount > 0)) {
 		return null
 	}
 
-	const id = textOf(raw["purchaseToken"]) ?? textOf(raw["idHash"])
-	const at = typeof raw["created"] === "string" ? Date.parse(raw["created"]) : Number.NaN
-	const amount = raw["currency"]["amount"]
-
-	if (!id || !Number.isFinite(at) || typeof amount !== "number" || !(amount > 0)) {
-		return null
-	}
-
-	const agent = isRecord(raw["agent"]) ? raw["agent"] : null
-	const details = isRecord(raw["details"]) ? raw["details"] : null
-	const place = details && isRecord(details["place"]) ? details["place"] : null
+	const { id, at, amount, agent, details, place } = base
 
 	// A transfer's agent is Roblox itself; the sender is in its details.
 	const transfer = kind === "CurrencyTransfer" && details
@@ -231,7 +213,7 @@ export const parseEarning = (raw: unknown, kind: EarnKind, userId: number): Spen
 		kind,
 		at,
 		robux: amount,
-		...Object.fromEntries(Object.entries(optional).filter(([, value]) => value !== undefined)),
+		...definedOnly(optional),
 	}
 }
 
