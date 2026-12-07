@@ -1,7 +1,6 @@
 import { callApi, type ParamsOf, type ResultOf } from "@/api"
 import type { AssetLookup } from "@/api/endpoints/assets"
 import { ApiError, isApiError, type ApiErrorKind } from "@/api/request"
-import { IS_CHROME } from "@/platform/env"
 import { backgroundScript, contentScript } from "@/platform/messaging"
 
 /** Endpoints Chrome refuses content scripts: the page's CORS applies to them, and these headers or hosts fail it. */

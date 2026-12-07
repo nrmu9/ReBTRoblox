@@ -1,5 +1,4 @@
 import { setImmediate } from "@/dom/util"
-import { IS_CHROME } from "@/platform/env"
 import { backgroundScript, contentScript } from "@/platform/messaging"
 import type { ContextMenuItems } from "@/platform/messages"
 import { SETTINGS } from "@/platform/settings"

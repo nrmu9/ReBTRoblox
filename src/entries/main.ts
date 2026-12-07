@@ -2,7 +2,7 @@
 
 import { installRateLimit } from "@/platform/rateLimit"
 import { startErrorLog } from "@/platform/errorLog"
-import { IS_CHROME, IS_DEV_MODE } from "@/platform/env"
+import { IS_DEV_MODE } from "@/platform/env"
 import { html } from "@/dom/html"
 import { backgroundScript, injectScript } from "@/platform/messaging"
 import { PERMISSIONS_MISSING_KEY, storage } from "@/platform/extensionStorage"

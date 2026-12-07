@@ -1,4 +1,4 @@
-import { IS_DEV_MODE, IS_MANIFEST_V3 } from "@/platform/env"
+import { IS_DEV_MODE } from "@/platform/env"
 import { contentScript } from "@/platform/messaging"
 
 import { SHARED_DATA } from "@/platform/sharedData"

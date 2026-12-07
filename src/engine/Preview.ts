@@ -1,5 +1,4 @@
 import * as THREE from "three"
-import { IS_CHROME } from "@/platform/env"
 import { html } from "@/dom/html"
 import { delay, must, ready } from "@/util"
 import { SETTINGS } from "@/platform/settings"

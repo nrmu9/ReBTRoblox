@@ -32,4 +32,6 @@ globalThis.chrome ??= {
 }
 
 globalThis.browser ??= globalThis.chrome
+// Firefox content scripts' way of handing objects to the page; Node has no page to hand them to.
+globalThis.cloneInto ??= (value) => value
 globalThis.location ??= new URL("https://www.roblox.com/home")

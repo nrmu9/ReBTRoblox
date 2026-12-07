@@ -1,4 +1,3 @@
-import { IS_FIREFOX } from "@/platform/env"
 import type {
 	BackgroundMessage,
 	FromPage,

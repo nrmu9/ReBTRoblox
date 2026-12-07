@@ -6,6 +6,7 @@ const fs = require("node:fs")
 const os = require("node:os")
 const path = require("node:path")
 const esbuild = require("esbuild")
+const { defines } = require("./defines")
 
 const ROOT = path.join(__dirname, "..")
 const OUT = path.join(ROOT, "artifacts", ".draco")
@@ -161,6 +162,7 @@ const buildDecoder = (draco) => {
 		format: "cjs",
 		platform: "node",
 		alias: { "@": path.join(ROOT, "src") },
+		define: defines({ target: "firefox" }),
 		outfile: bundle,
 		logLevel: "error",
 	})

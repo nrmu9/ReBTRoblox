@@ -1,9 +1,13 @@
 import { stored, writes, writeExternally } from "./settingsStorage"
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { SETTINGS } from "@/platform/settings"
-import { MIGRATIONS, type Migration } from "@/platform/settings/migrations"
-import { makePayload, MIGRATIONS_KEY, readLegacy, readPayload, STORAGE_KEY } from "@/platform/settings/store"
+import type { Migration } from "@/platform/settings/migrations"
+
+// Imported once the fake storage is in: static imports in a shared chunk would load first.
+const { SETTINGS } = await import("@/platform/settings")
+const { MIGRATIONS } = await import("@/platform/settings/migrations")
+const { makePayload, MIGRATIONS_KEY, readLegacy, readPayload, STORAGE_KEY } =
+	await import("@/platform/settings/store")
 
 const SAVE_WAIT_MS = 250
 

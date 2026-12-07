@@ -2,6 +2,12 @@
 declare const __DEV__: boolean
 /** Build-time IS_MANIFEST_V3. */
 declare const __MV3__: boolean
+// Globals rather than exports, as esbuild folds defines but not constants imported from another file.
+/** The Chrome (MV3) build. */
+declare const IS_CHROME: boolean
+/** The Firefox (MV2) build. */
+declare const IS_FIREFOX: boolean
+declare const IS_MANIFEST_V3: boolean
 /** The background script, whose code the other scripts then leave out. */
 declare const __BACKGROUND__: boolean
 /** Release builds: the manifest injects the stylesheets; dev builds reload them. */

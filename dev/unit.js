@@ -1,41 +1,63 @@
 "use strict"
 
+// Bundles the unit tests once per browser build (Firefox MV2, Chrome MV3), with shared chunks, and runs them.
+
 const esbuild = require("esbuild")
 const fs = require("node:fs")
 const os = require("node:os")
 const path = require("node:path")
 const { spawnSync } = require("node:child_process")
+const { defines } = require("./defines")
 
 const ROOT = path.join(__dirname, "..")
 const TESTS = path.join(ROOT, "test", "unit")
+const NODE_MAJOR = fs.readFileSync(path.join(ROOT, ".node-version"), "utf8").trim().split(".")[0]
+// A few files at a time: a process per core starved the timers of the ones still running.
+const CONCURRENCY = Math.max(1, Math.min(4, Math.floor(os.availableParallelism() / 2)))
+const TARGETS = ["firefox", "chrome"]
+
+const args = process.argv.slice(2)
+const only = args.find((arg) => arg.startsWith("--target="))?.split("=")[1]
+const filters = args.filter((arg) => !arg.startsWith("--"))
+
+const bundle = (files, target, out) =>
+	esbuild.build({
+		entryPoints: files.map((file) => path.join(TESTS, file)),
+		outdir: path.join(out, target),
+		bundle: true,
+		splitting: true,
+		platform: "node",
+		format: "esm",
+		outExtension: { ".js": ".mjs" },
+		target: `node${NODE_MAJOR}`,
+		alias: { "@": path.join(ROOT, "src") },
+		inject: [path.join(TESTS, "setup.js")],
+		// The background's view: unit tests reach code that branches on it.
+		define: defines({ target, background: true }),
+		logLevel: "error",
+	})
 
 const run = async () => {
-	const files = fs.readdirSync(TESTS).filter((file) => file.endsWith(".test.ts"))
+	const files = fs
+		.readdirSync(TESTS)
+		.filter((file) => file.endsWith(".test.ts"))
+		.filter((file) => !filters.length || filters.some((part) => file.includes(part)))
+	const targets = only ? [only] : TARGETS
 	const out = fs.mkdtempSync(path.join(os.tmpdir(), "rebtroblox-unit-"))
 
 	try {
-		await esbuild.build({
-			entryPoints: files.map((file) => path.join(TESTS, file)),
-			outdir: out,
-			bundle: true,
-			platform: "node",
-			format: "cjs",
-			target: "node20",
-			alias: { "@": path.join(ROOT, "src") },
-			inject: [path.join(TESTS, "setup.js")],
-			define: {
-				__BACKGROUND__: "true",
-				__DEV__: "false",
-				__MV3__: "false",
-				__PASSKEY_PROXY__: "false",
-			},
-			logLevel: "error",
-		})
+		await Promise.all(targets.map((target) => bundle(files, target, out)))
 
 		const result = spawnSync(
 			process.execPath,
-			["--test", ...files.map((file) => path.join(out, file.replace(/\.ts$/, ".js")))],
-			{ stdio: "inherit" },
+			[
+				"--test",
+				`--test-concurrency=${CONCURRENCY}`,
+				...targets.flatMap((target) =>
+					files.map((file) => path.join(out, target, file.replace(/\.ts$/, ".mjs"))),
+				),
+			],
+			{ stdio: "inherit", cwd: ROOT },
 		)
 
 		process.exitCode = result.status ?? 1

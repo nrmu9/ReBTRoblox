@@ -11,7 +11,11 @@ const start = (replies: Response[], onWait: (nth: number) => void = () => {}) =>
 	const waits: number[] = []
 	const asked: string[] = []
 
-	Object.assign(globalThis, { document: Object.assign(page, { readyState: "complete" }) })
+	Object.assign(globalThis, {
+		document: Object.assign(page, { readyState: "complete" }),
+		// Firefox builds clone what they hand the page into its window.
+		window: globalThis,
+	})
 	globalThis.fetch = (async (input: RequestInfo | URL) => {
 		asked.push(String(input instanceof Request ? input.url : input))
 		return replies.shift() ?? reply(400, {})

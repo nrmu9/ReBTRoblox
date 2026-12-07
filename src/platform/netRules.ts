@@ -1,5 +1,3 @@
-import { IS_CHROME } from "@/platform/env"
-
 // Chrome only. All ids live here, so two features never replace each other's rule.
 // Plain strings, not the API's enums: AMO's checker warns on those, as Firefox lacks them.
 
