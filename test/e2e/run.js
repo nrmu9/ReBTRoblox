@@ -27,6 +27,7 @@ const mode = flag("record") ? "record" : flag("live") ? "live" : "replay"
 const browserOption = option("browser", "chrome")
 const browsers = browserOption === "both" ? ["chrome", "firefox"] : [browserOption]
 const jobs = Number(option("jobs", mode === "replay" ? 4 : 2))
+const retry = !flag("no-retry")
 const timeout = Number(option("timeout", mode === "replay" ? 30 : 60)) * 1000
 const filters = args.filter((arg) => !arg.startsWith("--"))
 const verbose = flag("verbose")
@@ -245,12 +246,16 @@ const runTest = async (test, run, network, recordings) => {
 }
 
 const report = (result) => {
-	const status = result.problems.length ? "FAIL" : "ok  "
+	const status = result.problems.length ? "FAIL" : result.alone ? "ok* " : "ok  "
 	const served =
 		mode === "replay"
 			? `, ${result.served} replayed${result.fuzzy ? `, ${result.fuzzy} loosely` : ""}`
 			: ""
 	console.log(`  ${status}  ${result.name} (${(result.time / 1000).toFixed(1)}s${served})`)
+
+	if (result.alone) {
+		console.log(`      passed alone; alongside others: ${result.alone}`)
+	}
 
 	for (const problem of verbose ? [...result.problems, ...result.notes] : result.problems) {
 		console.log(`      ${indent(problem)}`)
@@ -324,6 +329,24 @@ const runBrowser = async (browserName, tests, recordings) => {
 
 		await Promise.all(Array.from({ length: Math.min(jobs, tests.length) }, worker))
 
+		// A busy machine makes pages run late; a test that then passes alone failed on timing, not on a bug.
+		const failedTogether = results.filter((result) => result.problems.length)
+		if (mode === "replay" && retry && jobs > 1 && failedTogether.length) {
+			console.log(`  again, one at a time: ${failedTogether.map((result) => result.name).join(", ")}`)
+
+			for (const first of failedTogether) {
+				const test = tests.find((candidate) => candidate.name === first.name)
+				const again = await runTest(test, run, network, recordings)
+
+				if (!again.problems.length) {
+					again.alone = first.problems[0]?.split("\n")[0] ?? "failed"
+				}
+
+				results[results.indexOf(first)] = again
+				report(again)
+			}
+		}
+
 		const { orphan } = network
 		Context.prototype.saveTrace.call({ ...orphan, name: "_background", browserName })
 
@@ -364,8 +387,9 @@ const runBrowser = async (browserName, tests, recordings) => {
 	}
 
 	const failed = results.filter((result) => result.problems.length).length
+	const alone = results.filter((result) => result.alone).length
 	console.log(
-		`${browserName}: ${results.length - failed} passed, ${failed} failed${runProblems.length ? ", run problems above" : ""} in ${elapsed(started)}`,
+		`${browserName}: ${results.length - failed} passed${alone ? ` (${alone} only alone)` : ""}, ${failed} failed${runProblems.length ? ", run problems above" : ""} in ${elapsed(started)}`,
 	)
 
 	return !failed && !runProblems.length

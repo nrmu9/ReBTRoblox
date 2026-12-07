@@ -238,7 +238,7 @@ module.exports = [
 			await t.page.keyboard.press("F10")
 			await t.page.keyboard.up("Shift")
 			await t.page
-				.waitForSelector(".btr-explorer-row-menu", { visible: true, timeout: 5000 })
+				.waitForSelector(".btr-explorer-row-menu", { visible: true, timeout: t.run.waitTimeout })
 				.catch(() => t.fail("Shift+F10 opened no menu"))
 			if ((await rowMenu()) !== "Copy name,Copy path") {
 				t.fail(`the row menu lists ${await rowMenu()}`)
@@ -246,7 +246,9 @@ module.exports = [
 			await t.page.keyboard.press("Escape")
 			// It fades out before it goes.
 			await t.page
-				.waitForFunction(() => !document.querySelector(".btr-explorer-row-menu"), { timeout: 3000 })
+				.waitForFunction(() => !document.querySelector(".btr-explorer-row-menu"), {
+					timeout: t.run.waitTimeout,
+				})
 				.catch(() => t.fail("Escape didn't close the row menu"))
 			if (!(await t.count(panel))) {
 				t.fail("Escape in the row menu closed the Explorer too")
@@ -270,7 +272,7 @@ module.exports = [
 			)
 			await row.asElement().click({ button: "right" })
 			await t.page
-				.waitForSelector(".btr-explorer-row-menu", { visible: true, timeout: 5000 })
+				.waitForSelector(".btr-explorer-row-menu", { visible: true, timeout: t.run.waitTimeout })
 				.catch(() => t.fail("a right click opened no menu"))
 			await t.page.$$eval(".btr-explorer-row-menu [role=menuitem]", (items) =>
 				items.find((item) => item.textContent.trim() === "Copy path").click(),
@@ -289,7 +291,7 @@ module.exports = [
 				)
 			const branch = async (label, want) => {
 				await t.page.waitForFunction(() => !document.querySelector(".btr-explorer-row-menu"), {
-					timeout: 3000,
+					timeout: t.run.waitTimeout,
 				})
 				const root = await t.page.evaluateHandle(
 					(panel) =>
@@ -341,7 +343,7 @@ module.exports = [
 			await t.page
 				.waitForFunction(
 					(panel) => !!document.querySelector(`${panel} .btr-explorer-filter-clear`).offsetParent,
-					{ timeout: 5000 },
+					{ timeout: t.run.waitTimeout },
 					panel,
 				)
 				.catch(() => t.fail("× doesn't show once typed"))
@@ -386,7 +388,7 @@ module.exports = [
 					(panel) =>
 						document.querySelector(`${panel} .btr-explorer-models`)?.textContent.trim() ===
 						"SpecialMesh",
-					{ timeout: 5000 },
+					{ timeout: t.run.waitTimeout },
 					panel,
 				)
 				.catch(() => t.fail("picking SpecialMesh didn't switch the model"))

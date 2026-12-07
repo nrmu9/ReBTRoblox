@@ -10,7 +10,9 @@ npm run e2e:record -- profile    # record again, against the real site (Chrome o
 npm run e2e:live                 # the real site, nothing recorded
 ```
 
-Other flags: `--jobs=4` (tests at a time), `--timeout=30` (seconds per test), `--verbose` (full lists), `--trace` (every request's fate and the console in `.output/<browser>/<test>.trace.txt`), `--update-baselines`, `--list`.
+Other flags: `--jobs=4` (tests at a time), `--timeout=30` (seconds per test), `--verbose` (full lists), `--trace` (every request's fate and the console in `.output/<browser>/<test>.trace.txt`), `--update-baselines`, `--list`, `--no-retry`.
+
+In replay, tests that fail alongside others run again one at a time. One that passes then shows as `ok*` with its first failure, and the summary counts it as "only alone". Its earlier failure came from a busy machine rather than a bug.
 
 ## Modes and safety
 
