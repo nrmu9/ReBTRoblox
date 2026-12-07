@@ -164,22 +164,6 @@ html body .btr-color-selector input {
 	}
 }
 
-.btr-adjust-close {
-	width: 32px;
-	height: 32px;
-	padding: 0;
-	background: none;
-	border: none;
-	border-radius: 50%;
-	color: inherit;
-	cursor: pointer;
-	transition: background-color 150ms var(--btr-adjust-ease);
-
-	&:hover {
-		background: var(--btr-adjust-hover);
-	}
-}
-
 .btr-adjust-body {
 	overflow-y: auto;
 	padding: 0 8px;
