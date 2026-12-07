@@ -28,6 +28,39 @@ const appendCash = (className: string) => (elem: Wrapped) => {
 	}
 }
 
+const ROBLOX_LINK = /https?:\/\/(?:[\w-]+\.)*roblox\.com(?:\/[^\s<>"']*)?/gi
+
+/** Roblox addresses in an element's text become links, as Roblox's own linkify plugin does. */
+const linkifyText = (root: Element) => {
+	const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
+	const texts: Text[] = []
+
+	for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+		if (!node.parentElement?.closest("a") && ROBLOX_LINK.test(node.nodeValue ?? "")) {
+			texts.push(node as Text)
+		}
+		ROBLOX_LINK.lastIndex = 0
+	}
+
+	for (const text of texts) {
+		const value = text.nodeValue ?? ""
+		const parts: Node[] = []
+		let last = 0
+
+		for (const match of value.matchAll(ROBLOX_LINK)) {
+			const link = document.createElement("a")
+			link.className = "text-link"
+			link.href = match[0]
+			link.textContent = match[0]
+			parts.push(document.createTextNode(value.slice(last, match.index)), link)
+			last = match.index + match[0].length
+		}
+
+		parts.push(document.createTextNode(value.slice(last)))
+		text.replaceWith(...parts)
+	}
+}
+
 // Suspense and Activity keep their server HTML until they hydrate, which is often after the rest.
 const DEHYDRATABLE = new Set([13, 31])
 
@@ -142,87 +175,33 @@ export const commonFunctions = {
 			return
 		}
 
+		// React attaches scroll, media and load listeners to the element itself, so they need no copy.
 		const events = [
-			"cancel",
 			"click",
-			"close",
-			"contextmenu",
-			"copy",
-			"cut",
 			"auxclick",
 			"dblclick",
-			"dragend",
-			"dragstart",
-			"drop",
+			"contextmenu",
+			"mousedown",
+			"mouseup",
+			"mouseover",
+			"mouseout",
+			"pointerdown",
+			"pointerup",
+			"pointercancel",
+			"pointerover",
+			"pointerout",
+			"keydown",
+			"keyup",
+			"keypress",
 			"focusin",
 			"focusout",
 			"input",
-			"invalid",
-			"keydown",
-			"keypress",
-			"keyup",
-			"mousedown",
-			"mouseup",
-			"paste",
-			"pause",
-			"play",
-			"pointercancel",
-			"pointerdown",
-			"pointerup",
-			"ratechange",
-			"reset",
-			"seeked",
-			"submit",
-			"touchcancel",
-			"touchend",
-			"touchstart",
-			"volumechange",
-			"drag",
-			"dragenter",
-			"dragexit",
-			"dragleave",
-			"dragover",
-			"mousemove",
-			"mouseout",
-			"mouseover",
-			"pointermove",
-			"pointerout",
-			"pointerover",
-			"scroll",
-			"toggle",
-			"touchmove",
-			"wheel",
-			"abort",
-			"animationend",
-			"animationiteration",
-			"animationstart",
-			"canplay",
-			"canplaythrough",
-			"durationchange",
-			"emptied",
-			"encrypted",
-			"ended",
-			"error",
-			"gotpointercapture",
-			"load",
-			"loadeddata",
-			"loadedmetadata",
-			"loadstart",
-			"lostpointercapture",
-			"playing",
-			"progress",
-			"seeking",
-			"stalled",
-			"suspend",
-			"timeupdate",
-			"transitionend",
-			"waiting",
 			"change",
-			"compositionend",
-			"textInput",
-			"compositionstart",
-			"compositionupdate",
+			"transitionend",
+			"animationend",
 		]
+
+		const passiveEvents = ["touchstart", "touchmove", "touchend", "touchcancel"]
 
 		const methods = [
 			"stopImmediatePropagation",
@@ -230,7 +209,7 @@ export const commonFunctions = {
 			"preventDefault",
 			"getModifierState",
 			"composedPath",
-		]
+		] as const
 
 		const redirected = new WeakSet<Event>()
 
@@ -256,23 +235,21 @@ export const commonFunctions = {
 				bubbles: { value: event.bubbles },
 			})
 
-			const clonedAsRecord = clone as unknown as Record<string, unknown>
-			const eventAsRecord = event as unknown as Record<string, PageFn>
+			const cloned = clone as unknown as Record<string, PageFn>
+			const original = event as unknown as Record<string, PageFn>
 
 			for (const method of methods) {
-				const original = clonedAsRecord[method]
+				const own = cloned[method]
 
-				if (typeof original === "function") {
-					clonedAsRecord[method] = new Proxy(original as PageFn, {
-						apply(target, thisArg, args: unknown[]) {
-							if (thisArg === clone) {
-								target.apply(thisArg, args)
-								return (eventAsRecord[method] as PageFn).apply(event, args)
-							}
+				if (typeof own === "function") {
+					cloned[method] = function (this: unknown, ...args: unknown[]) {
+						if (this !== clone) {
+							return own.apply(this, args)
+						}
 
-							return target.apply(thisArg, args)
-						},
-					})
+						own.apply(this, args)
+						return (original[method] as PageFn).apply(event, args)
+					}
 				}
 			}
 
@@ -285,6 +262,10 @@ export const commonFunctions = {
 
 		for (const event of events) {
 			from.addEventListener(event, callback, { capture: true })
+		}
+
+		for (const event of passiveEvents) {
+			from.addEventListener(event, callback, { capture: true, passive: true })
 		}
 	},
 	initReactRobuxToCash: () => {
@@ -607,5 +588,17 @@ export const commonFunctions = {
 			}
 		})
 	},
-	linkify: (selector: string) => $(document.querySelectorAll(selector)).linkify(),
+	linkify: (selector: string) => {
+		const elements = document.querySelectorAll(selector)
+		const found = window.jQuery?.(elements) as Partial<RobloxJQuery> | undefined
+
+		if (typeof found?.linkify === "function") {
+			found.linkify()
+			return
+		}
+
+		for (const element of elements) {
+			linkifyText(element)
+		}
+	},
 } satisfies InjectedTable
