@@ -25,6 +25,8 @@ export const badgeStatsFeature = defineFeature({
 			return
 		}
 
+		container.classList.add("btr-badge-stats")
+
 		const rows = badgeStatRows(details).map(([label, value]) => {
 			const row = field.row(label)
 			req(row, ".btr-row-value").textContent = value
