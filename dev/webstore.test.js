@@ -35,29 +35,41 @@ const server = http.createServer((req, res) => {
 			return send(200, { access_token: "test-access-token", expires_in: 3600 })
 		}
 
-		if (req.url.startsWith("/upload/chromewebstore/v1.1/items/")) {
-			seen.push([
-				"upload",
-				req.method,
-				req.headers.authorization,
-				req.headers["x-goog-api-version"],
-				body.length,
-			])
+		const item = "publishers/pub42/items/itemid123"
+
+		if (req.url === `/upload/v2/${item}:upload`) {
+			seen.push(["upload", req.method, req.headers.authorization, body.length])
 			if (scenario === "badUpload") {
-				return send(200, {
-					uploadState: "FAILURE",
-					itemError: [{ error_detail: "manifest version is too low" }],
+				return send(400, {
+					error: { code: 400, status: "INVALID_ARGUMENT", message: "manifest version is too low" },
 				})
 			}
-			return send(200, { uploadState: "SUCCESS", id: "abc" })
+			if (scenario === "slowUpload" || scenario === "slowUploadFails") {
+				return send(200, { name: item, itemId: "itemid123", uploadState: "IN_PROGRESS" })
+			}
+			return send(200, {
+				name: item,
+				itemId: "itemid123",
+				crxVersion: "1.2.3",
+				uploadState: "SUCCEEDED",
+			})
 		}
 
-		if (req.url.startsWith("/chromewebstore/v1.1/items/")) {
+		if (req.url === `/v2/${item}:fetchStatus`) {
+			seen.push(["status", req.method])
+			const polls = seen.filter((s) => s[0] === "status").length
+			const state = polls < 2 ? "IN_PROGRESS" : scenario === "slowUploadFails" ? "FAILED" : "SUCCEEDED"
+			return send(200, { name: item, itemId: "itemid123", lastAsyncUploadState: state })
+		}
+
+		if (req.url === `/v2/${item}:publish`) {
 			seen.push(["publish", req.method, req.headers.authorization])
 			if (scenario === "badPublish") {
-				return send(200, { status: ["ITEM_NOT_UPDATABLE"], statusDetail: ["not updatable"] })
+				return send(400, {
+					error: { code: 400, status: "FAILED_PRECONDITION", message: "ITEM_NOT_UPDATABLE" },
+				})
 			}
-			return send(200, { status: ["OK"], statusDetail: ["ITEM_PENDING_REVIEW"] })
+			return send(200, { name: item, itemId: "itemid123", state: "PENDING_REVIEW" })
 		}
 
 		send(404, { error: "not found" })
@@ -77,6 +89,8 @@ const run = (args, env) =>
 					CWS_CLIENT_SECRET: "secret",
 					CWS_REFRESH_TOKEN: "refresh",
 					CWS_ITEM_ID: "itemid123",
+					CWS_PUBLISHER_ID: "pub42",
+					CWS_POLL_MS: "10",
 					CWS_OAUTH_URL: `http://127.0.0.1:${server.address().port}/token`,
 					CWS_API_URL: `http://127.0.0.1:${server.address().port}`,
 					...env,
@@ -107,10 +121,10 @@ const main = async () => {
 			seen.map((s) => s[0]).join(","),
 		)
 		check(
-			"upload used PUT with the bearer token",
-			seen[1][1] === "PUT" && seen[1][2] === "Bearer test-access-token",
+			"upload used POST with the bearer token",
+			seen[1][1] === "POST" && seen[1][2] === "Bearer test-access-token",
 		)
-		check("upload sent the zip", seen[1][4] > 0)
+		check("upload sent the zip", seen[1][3] > 0)
 		check(
 			"the access token is never printed",
 			!out.stdout.includes("test-access-token") && !out.stderr.includes("test-access-token"),
@@ -150,6 +164,35 @@ const main = async () => {
 		const out = await run([`--zip=${ZIP}`])
 		check("rejected publish fails the release", out.code === 1)
 		check("names the status", out.stderr.includes("ITEM_NOT_UPDATABLE"), out.stderr.trim())
+	}
+
+	{
+		seen.length = 0
+		scenario = "slowUpload"
+		const out = await run([`--zip=${ZIP}`])
+		check("a processing upload is waited for", out.code === 0, out.stderr.trim())
+		check(
+			"status is polled until done, then published",
+			seen.map((s) => s[0]).join(",") === "token,upload,status,status,publish",
+			seen.map((s) => s[0]).join(","),
+		)
+	}
+
+	{
+		seen.length = 0
+		scenario = "slowUploadFails"
+		const out = await run([`--zip=${ZIP}`])
+		check("an upload that fails while processing fails the release", out.code === 1)
+		check("nothing is published after it", !seen.some((s) => s[0] === "publish"))
+	}
+
+	{
+		scenario = "ok"
+		const out = await run([`--zip=${ZIP}`], { CWS_PUBLISHER_ID: "" })
+		check(
+			"a missing publisher id fails before any request",
+			out.code === 1 && out.stderr.includes("missing publisherId"),
+		)
 	}
 
 	{

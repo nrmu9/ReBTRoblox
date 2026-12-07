@@ -11,13 +11,16 @@ const ROOT = path.join(__dirname, "..")
 
 // Overridable so the endpoints can be pointed at a local server in a test.
 const OAUTH = process.env.CWS_OAUTH_URL || "https://oauth2.googleapis.com/token"
-const API = process.env.CWS_API_URL || "https://www.googleapis.com"
+// The v2 Publish API; v1.1 was only promised until 2026-10-15.
+const API = process.env.CWS_API_URL || "https://chromewebstore.googleapis.com"
 
 const SCOPE = "https://www.googleapis.com/auth/chromewebstore"
 
-// Anything else is a failure, including statuses that read like progress.
-const UPLOAD_OK = "SUCCESS"
-const PUBLISH_OK = new Set(["OK", "ITEM_PENDING_REVIEW"])
+// A large upload is processed after it is answered; fetchStatus says when it is done.
+const UPLOAD_POLL_MS = Number(process.env.CWS_POLL_MS) || 5000
+const UPLOAD_POLLS = 60
+// Anything else is a failure, including states that read like progress.
+const PUBLISH_OK = new Set(["PENDING_REVIEW", "STAGED", "PUBLISHED", "PUBLISHED_TO_TESTERS"])
 
 const fail = (message) => {
 	console.error(`::error::${message}`)
@@ -57,45 +60,75 @@ const getAccessToken = async ({ clientId, clientSecret, refreshToken }) => {
 	return json.access_token
 }
 
-const upload = async (token, itemId, zip) => {
-	const res = await fetch(`${API}/upload/chromewebstore/v1.1/items/${itemId}?uploadType=media`, {
-		method: "PUT",
-		headers: { authorization: `Bearer ${token}`, "x-goog-api-version": "2" },
+const itemName = ({ publisherId, itemId }) =>
+	`publishers/${encodeURIComponent(publisherId)}/items/${encodeURIComponent(itemId)}`
+
+/** Google's error answers: { error: { code, message, status, details } }. */
+const errorText = (json, res) =>
+	json.error
+		? `${json.error.status ?? json.error.code ?? res.status} ${json.error.message ?? ""}`
+		: res.status
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+
+const waitForUpload = async (token, item) => {
+	for (let poll = 0; poll < UPLOAD_POLLS; poll++) {
+		await sleep(UPLOAD_POLL_MS)
+
+		const res = await fetch(`${API}/v2/${itemName(item)}:fetchStatus`, {
+			headers: { authorization: `Bearer ${token}` },
+		})
+		const json = await readJson(res)
+		const state = json.lastAsyncUploadState
+
+		if (!res.ok) {
+			fail(`could not read the upload's state: ${errorText(json, res)}`)
+		}
+
+		if (state !== "IN_PROGRESS") {
+			return state
+		}
+	}
+
+	return "IN_PROGRESS"
+}
+
+const upload = async (token, item, zip) => {
+	const res = await fetch(`${API}/upload/v2/${itemName(item)}:upload`, {
+		method: "POST",
+		headers: { authorization: `Bearer ${token}` },
 		body: fs.readFileSync(zip),
 	})
 
 	const json = await readJson(res)
 	console.log("upload:", JSON.stringify(json))
 
-	if (json.uploadState !== UPLOAD_OK) {
-		const detail = (json.itemError ?? []).map((x) => x.error_detail).join("; ")
-		fail(`upload rejected: ${json.uploadState ?? res.status} ${detail}`)
+	let state = json.uploadState
+
+	if (res.ok && state === "IN_PROGRESS") {
+		state = await waitForUpload(token, item)
+	}
+
+	if (!res.ok || state !== "SUCCEEDED") {
+		fail(`upload rejected: ${res.ok ? state : errorText(json, res)}`)
 	}
 }
 
-const publish = async (token, itemId) => {
-	const res = await fetch(`${API}/chromewebstore/v1.1/items/${itemId}/publish`, {
+const publish = async (token, item) => {
+	const res = await fetch(`${API}/v2/${itemName(item)}:publish`, {
 		method: "POST",
-		headers: {
-			authorization: `Bearer ${token}`,
-			"x-goog-api-version": "2",
-			"content-length": "0",
-		},
+		headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+		body: "{}",
 	})
 
 	const json = await readJson(res)
 	console.log("publish:", JSON.stringify(json))
 
-	const status = json.status ?? []
-
-	if (!status.some((entry) => PUBLISH_OK.has(entry))) {
-		fail(`publish rejected: ${status.join(", ") || res.status}`)
+	if (!res.ok || !PUBLISH_OK.has(json.state)) {
+		fail(`publish rejected: ${res.ok ? (json.state ?? "no state") : errorText(json, res)}`)
 	}
 
-	// A queued review shows in statusDetail, not in status.
-	const pending = [...status, ...(json.statusDetail ?? [])].includes("ITEM_PENDING_REVIEW")
-
-	console.log(pending ? "submitted for review" : "published")
+	console.log(json.state === "PENDING_REVIEW" ? "submitted for review" : `published (${json.state})`)
 }
 
 const auth = async () => {
@@ -156,9 +189,9 @@ const run = async () => {
 		clientSecret: process.env.CWS_CLIENT_SECRET,
 		refreshToken: process.env.CWS_REFRESH_TOKEN,
 	}
-	const itemId = process.env.CWS_ITEM_ID
+	const item = { publisherId: process.env.CWS_PUBLISHER_ID, itemId: process.env.CWS_ITEM_ID }
 
-	for (const [name, value] of Object.entries({ ...env, itemId })) {
+	for (const [name, value] of Object.entries({ ...env, ...item })) {
 		if (!value) {
 			fail(`missing ${name}`)
 		}
@@ -177,18 +210,18 @@ const run = async () => {
 		fail("no chrome zip to upload, run npm run package first")
 	}
 
-	console.log(`uploading ${path.relative(ROOT, zip)} to item ${itemId}`)
+	console.log(`uploading ${path.relative(ROOT, zip)} to item ${item.itemId}`)
 
 	const token = await getAccessToken(env)
 
-	await upload(token, itemId, zip)
+	await upload(token, item, zip)
 
 	if (args.includes("--no-publish")) {
 		console.log("uploaded as a draft, nothing submitted")
 		return
 	}
 
-	await publish(token, itemId)
+	await publish(token, item)
 }
 
 run().catch((err) => fail(String(err?.stack || err)))
