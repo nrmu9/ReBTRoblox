@@ -57,14 +57,13 @@ html body .btr-color-selector input {
 }
 
 .btr-color-selector::after {
-	display: "block";
 	content: "";
 	position: absolute;
 	width: 20%;
 	height: 20%;
 	top: 0;
 	left: 40%;
-	background-image: url(https://tr.rbxcdn.com/e7d7d6c5db2d6199c36dd069d7c6a0c7/420/420/Image/Png);
+	background-image: url(/res/face_smile.png);
 	background-size: 100%;
 	pointer-events: none;
 	filter: drop-shadow(0 0 1px gray);

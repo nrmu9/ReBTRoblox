@@ -475,7 +475,7 @@
 		width: 28px;
 		height: 28px;
 		background: currentColor;
-		mask: url(https://www.roblox.com/images/Shared/icon_animation.svg) no-repeat;
+		mask: url(/res/icon_animation.svg) no-repeat;
 		mask-size: 200% auto;
 		mask-position: 0 var(--btr-anim-y);
 	}
