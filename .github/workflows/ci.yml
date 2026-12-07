@@ -14,9 +14,9 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  check:
+  static:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 15
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -36,16 +36,68 @@ jobs:
 
       - run: npm run typecheck
 
+      - run: npm run test:tooling
+
+  unit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: npm
+
+      - run: npm ci
+
       - run: npm run test:unit
 
       - run: npm run test:draco
 
-      - run: npm run test:tooling
+  chrome:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
 
+    env:
       # The runner image ships chrome.
+      CHROME_PATH: /usr/bin/google-chrome
+      BTR_CHROME: /usr/bin/google-chrome
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: npm
+
+      - run: npm ci
+
       - run: npm run test:chrome
-        env:
-          CHROME_PATH: /usr/bin/google-chrome
+
+      - run: node test/serve.js --run --browser=chrome
+
+  firefox:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: npm
+
+      - run: npm ci
 
       - id: week
         run: echo "week=$(date +%G-%V)" >> "$GITHUB_OUTPUT"
@@ -58,9 +110,23 @@ jobs:
       # Firefox runs content scripts behind Xray wrappers, which only a real Firefox shows.
       - run: npm run test:firefox -- --install
 
-      - run: npm run test:browser
-        env:
-          BTR_CHROME: /usr/bin/google-chrome
+      - run: node test/serve.js --run --browser=firefox
+
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: npm
+
+      - run: npm ci
 
       - run: npm run package
 
