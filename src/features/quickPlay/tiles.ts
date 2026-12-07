@@ -299,7 +299,7 @@ const setUp = (link: HTMLAnchorElement, myId: number): Tile | null => {
 	return tile
 }
 
-// A tile set up before the account is known would never get its servers button.
+// Tiles set up before the account is known get no servers button.
 export const initQuickPlay = (myIdPromise: Promise<number>): void => {
 	void myIdPromise.then((myId) => listenForTiles(myId))
 }

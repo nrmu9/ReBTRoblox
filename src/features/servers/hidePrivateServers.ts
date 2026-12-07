@@ -11,7 +11,6 @@ const OTHERS_ROW = "[data-btr-private-server-owner='false']"
 const ROW_ATTRIBUTES = ["data-btr-private-server-id", "data-btr-private-server-owner"]
 const HIDDEN = "gamedetails.hiddenPrivateServers"
 
-// Ids of servers long gone are never cleared otherwise; the oldest go first.
 const MAX_HIDDEN = 200
 
 const HIDE_LABEL = "Hide this server from the list"

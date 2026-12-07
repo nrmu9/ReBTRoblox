@@ -19,7 +19,6 @@ const clear = () => {
 		delete sent[key]
 	}
 
-	// Waits for the page Roblox swapped away end with it.
 	for (const stop of stops) {
 		stop()
 	}
@@ -67,12 +66,11 @@ export const profileSent = (profileId: string): ProfileJson | undefined => {
 }
 
 export interface ComponentWait {
-	/** Ms to wait before settling with null. */
 	timeout?: number
 	signal?: AbortSignal
 }
 
-/** Resolves once the page has sent this component of the profile; null past the timeout, an abort or the page. */
+/** Null past the timeout, an abort or a page change. */
 export const waitForComponent = (
 	profileId: string,
 	component: string,
@@ -117,7 +115,7 @@ export const waitForComponent = (
 		signal?.addEventListener("abort", stop, { once: true })
 
 		if (timeout !== undefined) {
-			// Looked at once more, in case the answer is queued behind the timer after a tab freeze.
+			// After a tab freeze the answer can be queued behind the timer.
 			timer = setTimeout(() => setTimeout(() => check() || stop()), timeout)
 		}
 	})

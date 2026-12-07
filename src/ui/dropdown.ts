@@ -98,7 +98,6 @@ export const dropdownFor = (select: HTMLSelectElement, options: DropdownForOptio
 		element.classList.add(options.className)
 	}
 
-	// No other choice to make, so there is nothing to open.
 	const inert = () => {
 		if (select.disabled) {
 			return true

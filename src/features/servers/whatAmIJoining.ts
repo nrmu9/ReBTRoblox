@@ -498,7 +498,7 @@ export const whatAmIJoiningFeature = defineFeature({
 			}
 
 			show()
-			// Roblox may keep the frame for the next launch and only change where it points.
+			// Roblox may reuse the frame and only change its src.
 			observe(frame, { attributes: true, attributeFilter: ["src"] }, show)
 		})
 	},

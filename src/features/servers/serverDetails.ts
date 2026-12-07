@@ -13,17 +13,14 @@ export const SERVER_DETAILS_KEY = "serverDetailsV4-"
 
 const cacheKey = (jobId: string) => `${SERVER_DETAILS_KEY}${jobId}`
 
-/** How long a lookup is kept: a server stays where it is, a refusal may change soon, an ended one never comes back. */
 const CACHE_FOUND = 60 * 60e3
 const CACHE_REFUSED = 15e3
 const CACHE_ENDED = 6 * 60 * 60e3
 
-/** Lookups already read on this page, so lists filtering every card don't parse storage each time. */
 const remembered = new Map<string, { details: ServerDetails; expires: number }>()
 
 let answered = 0
 
-/** Goes up with each new lookup kept, for code that lists every server looked up. */
 export const lookupsKept = (): number => answered
 
 /** Waits this long for the background, which can stop before it answers. */
@@ -118,7 +115,7 @@ export const getCachedServerDetails = (jobId: string): ServerDetails | null => {
 		return null
 	}
 
-	// Another tab may have written it, so storage's own expiry is checked again after a short while.
+	// Another tab may change it, so memory hits expire quickly.
 	const details = resolveServerDetails(cached)
 	remembered.set(jobId, { details, expires: Date.now() + CACHE_REFUSED })
 	return details

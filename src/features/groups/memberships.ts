@@ -4,8 +4,6 @@ import { waitForRobloxResponse } from "@/api/robloxResponses"
 import { btrLocalStorage } from "@/platform/localStorage"
 import { loggedInUserPromise } from "@/runtime/user"
 
-// Someone's communities, asked once per page for every feature that needs them.
-
 const KEPT_FOR = 10 * 60e3
 
 const readRoles = endpointOf("groups.rolesOf").parse
@@ -14,11 +12,10 @@ const ownKey = (userId: number) => `ownCommunities-${userId}`
 const lists = new Map<number, { at: number; list: Promise<GroupMembership[] | null> }>()
 
 export interface MembershipsOptions {
-	/** Waits for the answer Roblox's own page asks for, where it asks for one. */
 	reuse?: boolean
 }
 
-/** Every community someone is in, with their role, or null when the request failed. */
+/** Null when the request failed. */
 export const memberships = (
 	userId: number,
 	{ reuse = true }: MembershipsOptions = {},
@@ -57,7 +54,6 @@ export const memberships = (
 	return list
 }
 
-/** The ids of your own communities, remembered across pages for a few minutes; empty when unknown. */
 export const ownCommunityIds = async (me: number, options?: MembershipsOptions): Promise<Set<number>> => {
 	const saved = btrLocalStorage.getItem<unknown>(ownKey(me))
 
@@ -69,7 +65,6 @@ export const ownCommunityIds = async (me: number, options?: MembershipsOptions):
 	return new Set(found?.map((entry) => entry.group.id))
 }
 
-/** After joining or leaving, so the next ask goes to Roblox. */
 export const forgetMemberships = (userId: number): void => {
 	lists.delete(userId)
 	btrLocalStorage.removeItem(ownKey(userId))

@@ -38,7 +38,7 @@ const PLAY_BUTTON = `[data-testid="play-button"]`
 const BUTTON =
 	"foundation-web-button relative clip group/interactable focus-visible:outline-focus disabled:outline-none cursor-pointer flex items-center justify-center stroke-none padding-y-none select-none text-label-large height-1200 bg-action-emphasis content-action-emphasis"
 
-// Read again only once a new lookup is kept, as it walks every key in storage.
+// Walks every key in storage, so only redone after a new lookup.
 let placesRead: { list: RegionPlace[]; lookups: number } | null = null
 
 /** Regions come from lookups: Roblox's own data centers, plus every place a lookup has found. */

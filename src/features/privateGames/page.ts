@@ -241,7 +241,6 @@ const maturityDetails = (maturity: Maturity) =>
 	</div>`
 
 const loadBadges = async (section: HTMLElement, universeId: number) => {
-	// Roblox's page never asked for them, so there is no answer of its to wait for.
 	const badges = await getBadges(universeId, false)
 
 	if (!badges?.length) {

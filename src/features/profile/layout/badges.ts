@@ -160,7 +160,6 @@ export const initPlayerBadges = ({ root, userId }: Layout): void => {
 			return
 		}
 
-		// A failed later page leaves the pager able to ask for it again.
 		page = Math.max(1, Math.min(Math.ceil(playerBadges.length / PAGE_SIZE), page))
 		openPage(page)
 	}

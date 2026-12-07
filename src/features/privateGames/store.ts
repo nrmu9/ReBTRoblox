@@ -8,7 +8,6 @@ import { req } from "@/dom/query"
 
 // Nothing here buys anything: there are no Buy buttons.
 
-/** Pages of products read at most. */
 const MAX_PAGES = 10
 
 interface Pass {
@@ -52,7 +51,6 @@ const readPass = (pass: Record<string, unknown>): Pass[] => {
 		: []
 }
 
-/** Null when a page failed, rather than a list cut short. */
 const getPasses = async (universeId: number): Promise<Pass[] | null> => {
 	const passes = (await loadGamePasses(universeId))?.flatMap(readPass)
 

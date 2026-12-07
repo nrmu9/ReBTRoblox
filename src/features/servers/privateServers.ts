@@ -9,7 +9,6 @@ import { must } from "@/util"
 const ROW = "[data-btr-private-server-id]"
 const PINS = "gamedetails.pinnedPrivateServers"
 
-// Ids of servers long gone are never cleared otherwise; the oldest go first.
 const MAX_PINS = 200
 
 const PIN_LABEL = "Pin: keep this server at the top of the list"
@@ -124,7 +123,7 @@ export const privateServerListFeature = defineFeature({
 		ctx.watch<HTMLElement>(ROW, (row) => {
 			const list = row.parentElement
 
-			// Once per batch of rows, as each mark walks the whole list.
+			// Each mark walks the whole list.
 			if (list) {
 				if (!unmarked.size) {
 					queueMicrotask(markLists)

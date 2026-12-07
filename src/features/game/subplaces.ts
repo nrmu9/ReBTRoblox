@@ -88,7 +88,6 @@ const fillPane = (pane: HTMLElement, places: UniversePlace[], withSort: boolean)
 		void upgradeSelect(select, { label: "Sort places", size: "small", className: "btr-store-sort" })
 	}
 
-	// Kept as they're asked, so a search shown again while they're on their way doesn't ask twice.
 	const versions = new Map<number, Promise<number | undefined>>()
 	let matching: UniversePlace[] = []
 	let shown = 0
@@ -192,7 +191,7 @@ export const addSubplaces = async (universeId: number, withSort: boolean, signal
 		(loading ??= (async () => {
 			pane.replaceChildren(spinner)
 
-			// The first page again only when there are more, to keep the list in one order.
+			// Refetched from the first page so the list keeps one order.
 			const all = first?.next ? await pages(api.develop.places, { universeId }) : first?.items
 
 			if (signal.aborted) {
@@ -200,7 +199,6 @@ export const addSubplaces = async (universeId: number, withSort: boolean, signal
 			}
 
 			if (!all) {
-				// Opening the tab again tries again.
 				loading = null
 				pane.replaceChildren(
 					html`<p class="section-content-off btr-store-empty">

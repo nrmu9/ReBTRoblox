@@ -26,7 +26,6 @@ import { upgradeSelect } from "@/ui/upgradeSelect"
 const PASS_LIST = "#rbx-game-passes #rbx-passes-container"
 const PASS_FILTERS: SaleFilter[] = ["forSale", "offSale", "all", "discounted"]
 
-/** The old price each sale price shows, dropped whole when its card is too narrow for it. */
 const oldPrices = new WeakMap<Element, HTMLElement>()
 let priceSizes: ResizeObserver | null = null
 
@@ -36,7 +35,7 @@ const fitPrices = (entries: ResizeObserverEntry[]) => {
 	for (const { target } of entries) {
 		const old = oldPrices.get(target)
 
-		// A card taken off the page reports a last size, and is let go.
+		// A removed card reports one last size.
 		if (old && target.isConnected) {
 			fitting.push([target, old])
 		} else {
@@ -44,7 +43,7 @@ const fitPrices = (entries: ResizeObserverEntry[]) => {
 		}
 	}
 
-	// All the writes, then all the reads, so the layout is worked out once.
+	// Writes before reads, so layout runs once.
 	for (const [, old] of fitting) {
 		old.hidden = false
 	}
@@ -86,10 +85,8 @@ export const showDiscount = (price: HTMLElement, discount: Discount) => {
 	;(priceSizes ??= new ResizeObserver(fitPrices)).observe(price)
 }
 
-// Typing waits for a pause, as each search rebuilds the cards.
 const SEARCH_WAIT = 150
 
-/** Runs after typing in a search box pauses. */
 export const onSearch = (input: HTMLInputElement, update: () => void) => {
 	let timer: ReturnType<typeof setTimeout> | undefined
 

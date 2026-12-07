@@ -11,7 +11,7 @@ interface ProfileInsights {
 	joined: number | null
 }
 
-// Same ranking as Roblox's own pages, which decides what each answer includes.
+// The ranking decides which fields come back.
 const RANKING = "tc_info_boost"
 
 const batcher = new Batcher<number, ProfileInsights>({
@@ -36,7 +36,6 @@ const batcher = new Batcher<number, ProfileInsights>({
 export const friendInsight = (userId: number): Promise<FriendInsight | null | undefined> =>
 	batcher.get(userId).then((found) => (found ? found.friend : undefined))
 
-/** When each account was made, leaving out the ones Roblox didn't say or couldn't be asked. */
 export const joinDates = async (userIds: readonly number[]): Promise<ReadonlyMap<number, number>> => {
 	const found = await batcher.getMany([...new Set(userIds)])
 	const joined = new Map<number, number>()

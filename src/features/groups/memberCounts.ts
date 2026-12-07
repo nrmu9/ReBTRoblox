@@ -101,7 +101,6 @@ const showExactMemberCounts = (groupId: number, signal: AbortSignal) => {
 		.then((group) => learnCounts([[String(groupId), field(group, "memberCount")]]))
 		.catch(() => {})
 
-	// Roblox loads your communities for its own list; that answer is read, not asked again.
 	loggedInUserPromise
 		.then((userId) => (userId > 0 ? memberships(userId) : null))
 		.then((found) =>

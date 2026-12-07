@@ -29,7 +29,6 @@ const SHOW_MORE = { list: 15, grid: 24 }
 const ownedLists = new Map<string, Promise<Set<number> | null>>()
 const icons = new Map<number, string>()
 
-// Shares its answers with the owned marks on Roblox's own rows, which then ask nothing more.
 const fetchOwned = async (userId: number, badgeIds: number[]): Promise<Set<number> | null> => {
 	const dates = await awarded.getMany(userId, badgeIds)
 

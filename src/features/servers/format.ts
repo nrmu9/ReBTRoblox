@@ -95,13 +95,13 @@ export const performanceOf = (fps: unknown): { percent: number; low: boolean } |
 
 export type ServerBlock = "full" | "held" | "paid" | "private" | "ended" | "denied"
 
-/** Roblox join statuses; a denial's message says why. */
+// Roblox's join status codes.
 export const JOIN_STATUS = { full: [6, 22], ended: 5, denied: 12 } as const
 
 export const isFullStatus = (status: number | null | undefined): boolean =>
 	(JOIN_STATUS.full as readonly unknown[]).includes(status)
 
-// Some lookup tables mark the data centers Roblox rents from AWS.
+// Some lookup tables suffix AWS data centers with " (AWS)".
 const AWS = / \(AWS\)$/
 
 export const countryName = (location: ServerLocation): string => location.country.name.replace(AWS, "")

@@ -188,7 +188,7 @@ const addFilters = (
 				versionsSeen.add(Number(versionSelect.value))
 			}
 
-			// Only the latest means nothing until a server's version is known, so the dropdown stays shut.
+			// Only the latest means nothing until a version is known.
 			const latestChoice = versionsSeen.size || versionSelect.value === "latest"
 
 			setOptions(versionSelect, [
@@ -243,7 +243,6 @@ const addFilters = (
 			return !ours(mutation.target) && !(nodes.length && nodes.every(ours))
 		})
 
-		// Once a frame at most, however many batches a Load More or a run of lookups makes.
 		if (theirs && !frame) {
 			frame = requestAnimationFrame(() => {
 				frame = 0

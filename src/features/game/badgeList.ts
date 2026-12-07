@@ -7,12 +7,8 @@ import { dateFormat } from "@/util/date"
 import { parseBadges, type GameBadge } from "@/features/game/badgeSorts"
 import { badgeRarity } from "@/features/privateGames/status"
 
-// A game's whole badge list and Roblox's row markup for one, shared by the game and private game pages.
-
-// Past this many pages a game's badges are cut short rather than asked for forever.
 const MAX_PAGES = 20
 
-// Roblox has usually asked for the first page already, by the time its list shows.
 const REUSE_WAIT = 1500
 
 const badgeLists = new Map<number, Promise<GameBadge[] | null>>()
@@ -30,7 +26,7 @@ const fetchBadges = async (universeId: number, reuse: boolean): Promise<GameBadg
 			}, REUSE_WAIT)
 		: null
 
-	// The later pages in the same language Roblox asked for the first in.
+	// Later pages use the language of Roblox's first page.
 	const languageCode = new URL(robloxUrl || base).searchParams.get("languageCode")
 	const params = { universeId, limit: 100, sortOrder: "Asc", languageCode } as const
 	const first = reused ? readBadgePage(reused) : await orNull(api.badges.ofUniverse(params))
@@ -56,21 +52,20 @@ const fetchBadges = async (universeId: number, reuse: boolean): Promise<GameBadg
 	return parseBadges(all)
 }
 
-/** Every enabled badge of a game, or null when a page failed. `reuse` waits for Roblox's own first page. */
+/** Null when a page failed. `reuse` waits for Roblox's own first page. */
 export const getBadges = (universeId: number, reuse = true): Promise<GameBadge[] | null> => {
 	let found = badgeLists.get(universeId)
 
 	if (!found) {
 		found = fetchBadges(universeId, reuse)
 		badgeLists.set(universeId, found)
-		// A failure is asked again next time rather than kept.
 		void found.then((badges) => badges ?? badgeLists.delete(universeId))
 	}
 
 	return found
 }
 
-/** The same markup as Roblox's own rows, so the page's badge tweaks apply to these too. */
+// Roblox's own row markup, so the page's badge tweaks apply to it.
 export const badgeRow = (
 	badge: GameBadge,
 	icon: string | undefined,

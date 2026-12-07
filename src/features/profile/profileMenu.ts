@@ -12,13 +12,11 @@ type MenuHandler = (menu: HTMLElement) => void
 
 const MENU = ".foundation-web-menu"
 
-// A React portal, found by its link addresses as the labels are translated.
+// Found by link address, as the labels are translated.
 const inventoryLink = (userId: number) => `a[role=menuitem][href="/users/${userId}/inventory"]`
 
-// One watch per profile for every feature, on a selector the watch engine can check per node.
 const menus = new Map<number, { handlers: Set<MenuHandler>; stop: AbortController }>()
 
-/** Runs each time the ... menu on someone's profile opens. */
 export const onProfileMenu = (userId: number, handler: MenuHandler, signal: AbortSignal): void => {
 	if (signal.aborted) {
 		return
@@ -78,7 +76,7 @@ const closeMenu = (menu: HTMLElement) =>
 	// The menu only closes for its own entries; deferred, as a detached item misses it.
 	setTimeout(() => menu.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })))
 
-/** A copy of one of Roblox's own entries in the menu, or null when it has none to copy. */
+/** Null when the menu has no entry to copy. */
 export const menuEntry = (
 	menu: HTMLElement,
 	className: string,
@@ -108,7 +106,6 @@ export const menuEntry = (
 	return entry
 }
 
-/** An entry at the end of the ... menu's links on someone's profile. */
 export const addProfileMenuItem = (userId: number, item: ProfileMenuItem, signal: AbortSignal): void =>
 	onProfileMenu(
 		userId,

@@ -72,7 +72,7 @@ const loadList = async (placeId: number, myId: number): Promise<ServerList | nul
 	const list = parsePrivateServers(json)
 	const own = list.servers.filter((server) => server.ownerId === myId)
 
-	// Your own servers stay listed after they lapse, but can't be joined until renewed.
+	// Lapsed own servers stay listed but can't be joined.
 	if (own.length) {
 		const details = await Promise.all(own.map((server) => getVipServer(server.vipServerId)))
 		const lapsed = new Set(own.filter((_, index) => details[index]?.usable === false))

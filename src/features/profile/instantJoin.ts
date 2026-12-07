@@ -17,7 +17,6 @@ import { loggedInUserPromise } from "@/runtime/user"
 import { on } from "@/dom/events"
 import { req } from "@/dom/query"
 
-/** The least time between two presence asks, slowing the longer the wait goes on. */
 const ASK_GAPS = [
 	{ after: 0, gap: 50 },
 	{ after: 2 * 60e3, gap: 250 },
@@ -35,7 +34,6 @@ const askGap = (waited: number, hidden: boolean): number => {
 	return hidden ? Math.max(gap, HIDDEN_GAP) : gap
 }
 
-// Roblox's realtime pushes for friends, which can beat the next ask.
 const livePresence = new Set<(presence: RobloxPresence) => void>()
 let listeningLive = false
 
@@ -80,7 +78,6 @@ const joinable = (
 	!!presence.placeId &&
 	(!game || presence.universeId === game.universeId || presence.rootPlaceId === game.rootPlaceId)
 
-/** Null when stopped or given up on. */
 const waitForGame = async (
 	userId: number,
 	game: GameChoice | null,
@@ -482,7 +479,6 @@ export const initInstantJoin = (userId: number, signal: AbortSignal): void => {
 		const presence = await waitForGame(userId, answer.game, mine.signal)
 
 		if (!presence) {
-			// Given up on after a long wait, rather than stopped.
 			if (waiting === mine) {
 				stop()
 			}

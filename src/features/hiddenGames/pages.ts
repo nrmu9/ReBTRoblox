@@ -200,7 +200,7 @@ export const showProfileHiddenGames = (userId: number, signal: AbortSignal): voi
 		preloadHiddenGames(known)
 	}
 
-	// Up to 40 pages of requests, so only once the section is about to be seen.
+	// Up to 40 requests, so it waits until the section is near.
 	let start = () => {}
 	const listed = new Promise<HiddenGame[] | null>((resolve) => {
 		start = () =>

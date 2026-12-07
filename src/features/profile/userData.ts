@@ -1,7 +1,6 @@
 import { api, orNull } from "@/api"
 import { pageSignal } from "@/runtime/page"
 
-// Asked once per page by every feature that needs them; a failed ask is tried again.
 const perPage = <T>(load: (userId: number) => Promise<T | null>) => {
 	let page: AbortSignal | null = null
 	const kept = new Map<number, Promise<T | null>>()
@@ -25,7 +24,6 @@ const perPage = <T>(load: (userId: number) => Promise<T | null>) => {
 	}
 }
 
-/** Null when Roblox didn't answer. */
 export const canViewInventory = perPage((userId) => orNull(api.inventory.canView({ userId })))
 
 export const avatarOf = perPage((userId) => orNull(api.avatar.ofUser({ userId })))

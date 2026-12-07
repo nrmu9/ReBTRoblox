@@ -49,7 +49,6 @@ const known = new Map<string, Promise<HiddenGame[] | null>>()
 const isGameList = (value: unknown): value is HiddenGame[] =>
 	Array.isArray(value) && value.every((game) => isId(field(game, "universeId")))
 
-/** A list read in the last few minutes, without asking. */
 const stored = (key: string): HiddenGame[] | undefined => {
 	const list = btrLocalStorage.getItem(storageKey(key))
 	return isGameList(list) ? list : undefined
