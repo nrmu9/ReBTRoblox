@@ -21,13 +21,11 @@ jobs:
   submit:
     runs-on: ubuntu-latest
 
+    # The store secrets are only in the step that submits, out of npm ci's reach.
     env:
       TAG: ${{ inputs.tag }}
-      CWS_CLIENT_ID: ${{ secrets.CWS_CLIENT_ID }}
-      CWS_CLIENT_SECRET: ${{ secrets.CWS_CLIENT_SECRET }}
-      CWS_REFRESH_TOKEN: ${{ secrets.CWS_REFRESH_TOKEN }}
       CWS_ITEM_ID: ${{ vars.CWS_ITEM_ID }}
-      GH_TOKEN: ${{ github.token }}
+      CWS_PUBLISHER_ID: ${{ vars.CWS_PUBLISHER_ID }}
 
     steps:
       # Checked before it is used as a ref, since it comes from a form.
@@ -38,12 +36,12 @@ jobs:
             exit 1
           fi
 
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.tag }}
           fetch-depth: 0
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .node-version
           cache: npm
@@ -81,6 +79,8 @@ jobs:
       # the one the release shipped byte for byte. The store gets exactly what
       # was released, or nothing.
       - name: Check the build matches the release
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           gh release download "$TAG" --pattern SHA256SUMS --dir release
           zip="$(cd artifacts && ls *-chrome.zip)"
@@ -96,6 +96,10 @@ jobs:
           echo "$zip matches the $TAG release"
 
       - name: Submit to the Chrome Web Store
+        env:
+          CWS_CLIENT_ID: ${{ secrets.CWS_CLIENT_ID }}
+          CWS_CLIENT_SECRET: ${{ secrets.CWS_CLIENT_SECRET }}
+          CWS_REFRESH_TOKEN: ${{ secrets.CWS_REFRESH_TOKEN }}
         run: |
           if [ "${{ inputs.publish }}" = "true" ]; then
             node dev/webstore.js

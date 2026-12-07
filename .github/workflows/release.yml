@@ -11,31 +11,34 @@ jobs:
   release:
     runs-on: ubuntu-latest
 
+    # Secrets are handed only to the steps that send them, so npm ci's install
+    # scripts and every other step never see them. Here only whether they exist.
     env:
       # Optional. Without them the release ships an unsigned .xpi, which is
       # installable in Developer Edition and Nightly but not in release Firefox.
-      AMO_JWT_ISSUER: ${{ secrets.AMO_JWT_ISSUER }}
-      AMO_JWT_SECRET: ${{ secrets.AMO_JWT_SECRET }}
+      HAS_AMO: ${{ secrets.AMO_JWT_ISSUER != '' && secrets.AMO_JWT_SECRET != '' }}
       # "unlisted" signs for self distribution. Set the AMO_CHANNEL repository
       # variable to "listed" to submit to the add-ons store instead.
       AMO_CHANNEL: ${{ vars.AMO_CHANNEL || 'unlisted' }}
+      # Bumped by hand, so the tool that holds the AMO keys never changes unseen.
+      WEB_EXT_VERSION: 10.9.0
 
       # Optional, and the same idea for chrome. Without them the zip is only
       # attached to the release. CWS_ITEM_ID is what the store assigns when the
-      # item is first created by hand, which the api cannot do.
-      CWS_CLIENT_ID: ${{ secrets.CWS_CLIENT_ID }}
-      CWS_CLIENT_SECRET: ${{ secrets.CWS_CLIENT_SECRET }}
-      CWS_REFRESH_TOKEN: ${{ secrets.CWS_REFRESH_TOKEN }}
+      # item is first created by hand, which the api cannot do, and
+      # CWS_PUBLISHER_ID is on the developer dashboard under Publisher > Settings.
+      HAS_CWS: ${{ secrets.CWS_CLIENT_ID != '' && vars.CWS_ITEM_ID != '' }}
       CWS_ITEM_ID: ${{ vars.CWS_ITEM_ID }}
+      CWS_PUBLISHER_ID: ${{ vars.CWS_PUBLISHER_ID }}
 
     steps:
       # The tag object itself is needed to check its signature, so this cannot
       # be a shallow checkout.
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .node-version
           cache: npm
@@ -95,10 +98,21 @@ jobs:
 
       - run: npm run typecheck
 
+      - run: npm run test:unit
+
       - run: npm run package
 
+      # Installed before any secret is in the environment, so its install
+      # scripts never see them; outside node_modules, so the lockfile is untouched.
+      - name: Install web-ext
+        if: env.HAS_AMO == 'true'
+        run: npm install --no-save --no-package-lock --prefix "$RUNNER_TEMP/web-ext" "web-ext@$WEB_EXT_VERSION"
+
       - name: Sign the Firefox build through AMO
-        if: env.AMO_JWT_ISSUER != ''
+        if: env.HAS_AMO == 'true'
+        env:
+          AMO_JWT_ISSUER: ${{ secrets.AMO_JWT_ISSUER }}
+          AMO_JWT_SECRET: ${{ secrets.AMO_JWT_SECRET }}
         run: |
           # A release that is not for the store says so in its own tag message,
           # which keeps the decision with the release instead of in repository
@@ -111,9 +125,11 @@ jobs:
             exit 0
           fi
 
-          # Packaging leaves dist/ holding whichever target was built last, so
-          # rebuild the firefox one for web-ext to sign.
-          npm run build
+          # The packaged .xpi's own files, so what AMO signs is what the release
+          # ships and its checksums cover, not a second build.
+          rm -rf "$RUNNER_TEMP/xpi"
+          mkdir -p "$RUNNER_TEMP/xpi"
+          unzip -q "$(ls artifacts/*-firefox.xpi)" -d "$RUNNER_TEMP/xpi"
 
           # A listed submission of minified code has to carry the sources the
           # reviewer builds from, taken straight from the tag being released.
@@ -128,8 +144,8 @@ jobs:
             args+=(--approval-timeout 0)
           fi
 
-          npx --yes web-ext sign \
-            --source-dir dist \
+          "$RUNNER_TEMP/web-ext/node_modules/.bin/web-ext" sign \
+            --source-dir "$RUNNER_TEMP/xpi" \
             --channel "$AMO_CHANNEL" \
             --api-key "$AMO_JWT_ISSUER" \
             --api-secret "$AMO_JWT_SECRET" \
@@ -156,7 +172,7 @@ jobs:
       # Shipping an unsigned .xpi that looks signed is worse than not signing
       # at all, so this refuses to publish one.
       - name: Verify the .xpi carries Mozilla's signature
-        if: env.AMO_JWT_ISSUER != '' && env.AMO_CHANNEL != 'listed'
+        if: env.HAS_AMO == 'true' && env.AMO_CHANNEL != 'listed'
         run: |
           xpi="$(ls artifacts/*-firefox.xpi)"
 
@@ -182,7 +198,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: node dev/releaseNotes.js "$GITHUB_REF_NAME" > "$RUNNER_TEMP/notes.md"
 
-      - uses: softprops/action-gh-release@v3
+      - uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
         with:
           files: artifacts/*
           body_path: ${{ runner.temp }}/notes.md
@@ -192,7 +208,11 @@ jobs:
       # The zip that goes to the store is the one the release ships, so what
       # users install from either place came out of the same package run.
       - name: Submit the Chrome build to the Web Store
-        if: env.CWS_CLIENT_ID != '' && env.CWS_ITEM_ID != ''
+        if: env.HAS_CWS == 'true'
+        env:
+          CWS_CLIENT_ID: ${{ secrets.CWS_CLIENT_ID }}
+          CWS_CLIENT_SECRET: ${{ secrets.CWS_CLIENT_SECRET }}
+          CWS_REFRESH_TOKEN: ${{ secrets.CWS_REFRESH_TOKEN }}
         run: |
           if git tag -l --format='%(contents)' "$GITHUB_REF_NAME" | grep -qiE '\[skip (cws|store)\]'; then
             echo "tag says skip: nothing submitted to the web store"
