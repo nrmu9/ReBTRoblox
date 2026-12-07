@@ -1,5 +1,5 @@
 import { isRecord } from "@/platform/pageInput"
-import type { ServerJoinInfo } from "@/platform/messages"
+import type { ServerJoinInfo, ServerLocation } from "@/platform/messages"
 
 // No browser APIs, so both the content script and the page world can use them.
 
@@ -95,10 +95,18 @@ export const performanceOf = (fps: unknown): { percent: number; low: boolean } |
 
 export type ServerBlock = "full" | "held" | "paid" | "private" | "ended" | "denied"
 
-// Roblox join statuses: 6 and 22 full, 5 shut down, 12 denied (the message says why).
-const STATUS_FULL = [6, 22]
-const STATUS_ENDED = 5
-const STATUS_DENIED = 12
+/** Roblox join statuses; a denial's message says why. */
+export const JOIN_STATUS = { full: [6, 22], ended: 5, denied: 12 } as const
+
+export const isFullStatus = (status: number | null | undefined): boolean =>
+	(JOIN_STATUS.full as readonly unknown[]).includes(status)
+
+// Some lookup tables mark the data centers Roblox rents from AWS.
+const AWS = / \(AWS\)$/
+
+export const countryName = (location: ServerLocation): string => location.country.name.replace(AWS, "")
+
+export const isUnitedStates = (location: ServerLocation): boolean => countryName(location) === "United States"
 
 export const serverBlock = (
 	status: number | null | undefined,
@@ -108,15 +116,15 @@ export const serverBlock = (
 		return null
 	}
 
-	if (STATUS_FULL.includes(status)) {
+	if (isFullStatus(status)) {
 		return "full"
 	}
 
-	if (status === STATUS_ENDED) {
+	if (status === JOIN_STATUS.ended) {
 		return "ended"
 	}
 
-	if (status === STATUS_DENIED) {
+	if (status === JOIN_STATUS.denied) {
 		if (/purchase|paid access/i.test(message ?? "")) {
 			return "paid"
 		}

@@ -9,7 +9,30 @@ import {
 	performanceOf,
 	serverBlock,
 	wantsServerLookups,
+	isFullStatus,
+	isUnitedStates,
+	countryName,
 } from "@/features/servers/format"
+
+test("both of Roblox's full statuses read as full", () => {
+	assert.equal(isFullStatus(6), true)
+	assert.equal(isFullStatus(22), true)
+	assert.equal(isFullStatus(5), false)
+	assert.equal(isFullStatus(null), false)
+	assert.equal(serverBlock(6), "full")
+})
+
+test("US data centers rented from AWS read as the United States", () => {
+	const aws = {
+		city: "Ashburn",
+		region: { name: "Virginia", code: "VA" },
+		country: { name: "United States (AWS)", code: "US" },
+	}
+
+	assert.equal(isUnitedStates(aws), true)
+	assert.equal(countryName(aws), "United States")
+	assert.equal(isUnitedStates({ city: "Paris", country: { name: "France", code: "FR" } }), false)
+})
 
 const JOB = "2143ef5d-85e0-452a-b634-c61a80a4e5f7"
 const CODE = "11111111-2222-3333-4444-000000000001"

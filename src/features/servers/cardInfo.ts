@@ -1,4 +1,5 @@
 import type { ServerLocation } from "@/platform/messages"
+import { countryName, isUnitedStates } from "@/features/servers/format"
 
 // No browser APIs, so both the content script and the page world can use them.
 
@@ -40,12 +41,10 @@ export const playerFill = (players: unknown, max: unknown): { percent: number; l
 	return { percent, level }
 }
 
-const isUnitedStates = (location: ServerLocation) => location.country.name.startsWith("United States")
-
 /** "Ashburn, VA" in the US, where cities are less known abroad; the flag says the rest. */
 export const placeName = (location: ServerLocation, countryOnly: boolean): string => {
 	if (countryOnly) {
-		return location.country.name.replace(/ \(AWS\)$/, "")
+		return countryName(location)
 	}
 
 	const state = isUnitedStates(location) ? location.region?.code : null
@@ -53,7 +52,7 @@ export const placeName = (location: ServerLocation, countryOnly: boolean): strin
 }
 
 export const placeTitle = (location: ServerLocation): string => {
-	const country = location.country.name.replace(/ \(AWS\)$/, "")
+	const country = countryName(location)
 	const state = isUnitedStates(location) ? location.region?.name : null
 	return [location.city, state, country].filter(Boolean).join(", ")
 }

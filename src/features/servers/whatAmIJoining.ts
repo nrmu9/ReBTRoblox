@@ -7,7 +7,9 @@ import type { ServerDetails, ServerLocation } from "@/platform/messages"
 import { delay, must } from "@/util"
 import { getCachedServerDetails, getServerDetails, lookUpJoin } from "@/features/servers/serverDetails"
 import {
+	countryName,
 	formatUptime,
+	isUnitedStates,
 	parseLaunch,
 	SERVER_BLOCK_TEXT,
 	serverBlock,
@@ -54,9 +56,9 @@ interface Joining {
 const regionText = (location: ServerLocation | undefined) =>
 	!location
 		? null
-		: location.country.name === "United States"
+		: isUnitedStates(location)
 			? `${location.city}, ${location.region?.name}, United States`
-			: `${location.city}, ${location.country.name}`
+			: `${location.city}, ${countryName(location)}`
 
 const row = (label: string, value: string | Node, className = "") => {
 	const item = html`<div class="btr-joining-row ${className}">

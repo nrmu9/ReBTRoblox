@@ -10,6 +10,7 @@ import { formatDuration, segmentEnd } from "@/features/activity/shared"
 import { clockFormat } from "@/util/clock"
 import { createSettler, rampValue } from "@/features/game/liveSample"
 import { getCachedServerLocation, getServerDetails, regionLabel } from "@/features/servers/serverDetails"
+import { isFullStatus } from "@/features/servers/format"
 import { formatNumber } from "@/util"
 import { loggedInUserPromise } from "@/runtime/user"
 import { on } from "@/dom/events"
@@ -315,7 +316,7 @@ const addRecentServers = async (placeId: number, signal: AbortSignal) => {
 
 		// A server still up answers with where it is; one that has ended does not.
 		getServerDetails(placeId, jobId, (details) => {
-			const full = !details.success && details.status === 22
+			const full = !details.success && isFullStatus(details.status)
 			const up = details.success || full
 			show(up ? (full ? "Running, full" : "Still running") : "Ended")
 			join.disabled = !up
