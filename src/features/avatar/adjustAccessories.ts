@@ -7,6 +7,8 @@ import { isFlag, isId, isRecord, isText } from "@/platform/pageInput"
 import { api, orNull } from "@/api"
 import { on } from "@/dom/events"
 import { req, findAll } from "@/dom/query"
+import { onEscape, rememberFocus } from "@/ui/layers"
+import { roundButton } from "@/ui/button"
 
 interface Vector {
 	X: number
@@ -311,27 +313,31 @@ const openPanel = (list: Worn[]) => {
 		panel = html`<div class="btr-adjust" role="dialog" aria-labelledby="btr-adjust-title">
 			<div class="btr-adjust-head">
 				<strong id="btr-adjust-title">Adjust accessories</strong>
-				<button type="button" class="btr-adjust-close" aria-label="Close">✕</button>
 			</div>
 			<div class="btr-adjust-body"></div>
 		</div>`
 
+		const layer = new AbortController()
+		const restoreFocus = rememberFocus()
+		const shown = panel
+
 		const close = () => {
-			leave(panel)
+			if (shown.contains(document.activeElement)) {
+				restoreFocus()
+			}
+
+			layer.abort()
+			leave(shown)
 			panel = null
-			document.removeEventListener("keydown", onKey)
 		}
 
-		const onKey = (ev: KeyboardEvent) => {
-			if (ev.key === "Escape") {
-				close()
-			}
-		}
+		const closeButton = roundButton({ icon: "regular-x", label: "Close", onClick: close })
+		req(panel, ".btr-adjust-head").append(closeButton)
 
 		trapScroll(panel)
-		on(req(panel, ".btr-adjust-close"), "click", close)
-		document.addEventListener("keydown", onKey)
+		onEscape(close, layer.signal)
 		document.body.append(panel)
+		closeButton.focus({ preventScroll: true })
 	}
 
 	void render(list)

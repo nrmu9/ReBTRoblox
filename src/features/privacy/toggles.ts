@@ -15,6 +15,7 @@ import {
 import { loggedInUserPromise } from "@/runtime/user"
 import { on } from "@/dom/events"
 import { req } from "@/dom/query"
+import { onEscape, rememberFocus, tabStops } from "@/ui/layers"
 
 const SETTING = "general.privacyToggles"
 
@@ -30,6 +31,8 @@ const ICON = (name: string, size = "medium") =>
 
 let item: HTMLElement | null = null
 let menu: HTMLElement | null = null
+let menuLayer: AbortController | null = null
+let restoreFocus: (() => void) | null = null
 let states: PrivacyState[] | null = null
 let loadFailed = false
 let expanded: PrivacyKey | null = null
@@ -265,10 +268,17 @@ const setExpanded = (open: boolean) => {
 
 const close = () => {
 	if (menu) {
+		if (menu.contains(document.activeElement)) {
+			restoreFocus?.()
+		}
+
 		void exit(menu)
 		menu = null
 	}
 
+	menuLayer?.abort()
+	menuLayer = null
+	restoreFocus = null
 	expanded = null
 	setExpanded(false)
 }
@@ -278,13 +288,6 @@ const onOutside = (event: Event) => {
 
 	if (isOpen() && target && !menu!.contains(target) && !item?.contains(target)) {
 		close()
-	}
-}
-
-const onKey = (event: KeyboardEvent) => {
-	if (event.key === "Escape" && isOpen()) {
-		close()
-		item?.querySelector("button")?.focus()
 	}
 }
 
@@ -313,9 +316,18 @@ const open = () => {
 	errors.clear()
 	expanded = null
 	render()
+	restoreFocus = rememberFocus()
 	document.body.append(menu)
 	place()
 	setExpanded(true)
+
+	menuLayer = new AbortController()
+	onEscape(() => {
+		const button = item?.querySelector("button")
+		close()
+		button?.focus()
+	}, menuLayer.signal)
+	;(tabStops(menu)[0] ?? menu).focus({ preventScroll: true })
 
 	// Shown at once from the last answer, then brought up to date.
 	void load()
@@ -374,7 +386,6 @@ export const initPrivacyToggles = async (): Promise<void> => {
 	})
 
 	document.addEventListener("pointerdown", onOutside, true)
-	document.addEventListener("keydown", onKey)
 	window.addEventListener("resize", place)
 
 	SETTINGS.onChange(SETTING, apply)
