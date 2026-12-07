@@ -1,5 +1,4 @@
 import { html } from "@/dom/html"
-import { btrLocalStorage } from "@/platform/localStorage"
 import { formatNumber, formatUrlName, ready } from "@/util"
 import { addCommunityControls, type CommunityCard } from "@/features/profile/communityTools"
 import type { Layout } from "@/features/profile/layout/types"
@@ -7,13 +6,12 @@ import { createPager } from "@/ui/pager"
 import { EMPTY_NOTE, TILE_META, TILE_THUMB, TILE_TITLE } from "@/features/profile/layout/template"
 import { loggedInUserPromise } from "@/runtime/user"
 import { BATCH, chunks } from "@/api/helpers"
-import { api } from "@/api"
+import { memberships, ownCommunityIds } from "@/features/groups/memberships"
 import { thumbnails } from "@/api/cache"
 import { req, toArray } from "@/dom/query"
 import { field, isId, isRecord } from "@/api/check"
 
 const PAGE_SIZE = 8
-const OWN_COMMUNITIES_KEPT = 10 * 60e3
 
 interface Membership {
 	group: { id: number; name: string; memberCount: number }
@@ -36,23 +34,6 @@ const readMembership = (entry: unknown): Membership | null => {
 				isPrimaryGroup: field(entry, "isPrimaryGroup") === true,
 			}
 		: null
-}
-
-const getOwnCommunities = async (me: number): Promise<Set<number>> => {
-	const cached = btrLocalStorage.getItem<number[]>(`ownCommunities-${me}`)
-
-	if (cached) {
-		return new Set(cached)
-	}
-
-	try {
-		const ids = (await api.groups.rolesOf({ userId: me })).map((entry) => entry.group.id)
-
-		btrLocalStorage.setItem(`ownCommunities-${me}`, ids, { expires: Date.now() + OWN_COMMUNITIES_KEPT })
-		return new Set(ids)
-	} catch {
-		return new Set()
-	}
 }
 
 const communityCard = ({ group, role }: Membership, mutual: boolean) => {
@@ -111,13 +92,20 @@ export const initGroups = ({ ctx, root, userId }: Layout): void => {
 	// Skipped on your own profile, where every one would match.
 	const mineReady: Promise<Set<number>> = ctx.settings.isOn("profile.mutualCommunities")
 		? loggedInUserPromise.then((me) =>
-				me > 0 && me !== userId ? getOwnCommunities(me) : new Set<number>(),
+				me > 0 && me !== userId ? ownCommunityIds(me, { reuse: false }) : new Set<number>(),
 			)
 		: Promise.resolve(new Set<number>())
 
 	ready(() => {
 		// Roblox only loads this list for its own communities section, which this layout replaces.
-		void api.groups.rolesOf({ userId }).then(async (roles) => {
+		void memberships(userId, { reuse: false }).then(async (roles) => {
+			if (!roles) {
+				list.replaceChildren(
+					html`<div class="${EMPTY_NOTE}">Couldn't load this user's communities</div>`,
+				)
+				return
+			}
+
 			const mine = await mineReady
 			const memberships = roles.flatMap((entry) => readMembership(entry) ?? [])
 

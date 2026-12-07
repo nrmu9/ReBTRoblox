@@ -2,8 +2,7 @@ import { defineFeature } from "@/runtime/define"
 import { watch } from "@/dom/watch"
 import { html } from "@/dom/html"
 import { field, isId, listOf } from "@/api/check"
-import { api, orNull } from "@/api"
-import { waitForRobloxResponse } from "@/api/robloxResponses"
+import { memberships } from "@/features/groups/memberships"
 import {
 	COMMUNITY_SORTS,
 	matchesFilter,
@@ -108,10 +107,7 @@ const TILE = "[id='collection-carousel-item'], [class*='-carouselItem']"
 
 /** Roblox's profile layout: each tile gets its role, and the section gets the same controls. */
 export const initRobloxLayoutCommunities = (userId: number, signal: AbortSignal): void => {
-	const url = `https://groups.roblox.com/v1/users/${userId}/groups/roles`
-	const roles = waitForRobloxResponse((responseUrl) => responseUrl.startsWith(url))
-		.then(async (json) => json ?? { data: await orNull(api.groups.rolesOf({ userId })) })
-		.then(readRoles)
+	const roles = memberships(userId).then((found) => readRoles({ data: found ?? [] }))
 
 	let byGroup = new Map<number, Role>()
 

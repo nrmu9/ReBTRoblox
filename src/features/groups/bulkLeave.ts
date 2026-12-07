@@ -1,14 +1,13 @@
-import { api, orNull } from "@/api"
+import { api } from "@/api"
 import { defineFeature } from "@/runtime/define"
 import { loggedInUserPromise } from "@/runtime/user"
 import { watch } from "@/dom/watch"
-import { btrLocalStorage } from "@/platform/localStorage"
 import { openBulkDialog, type BulkItem } from "@/features/bulk/dialog"
 import { sendWrite } from "@/features/bulk/run"
 import { bulkBar, checkMark, chip, countText, setChecked, setLabel } from "@/features/bulk/select"
 import { setChipPressed } from "@/ui/chip"
 import { GROUPS_SEARCH, groupsListBar } from "@/features/groups/listBar"
-import { waitForRobloxResponse } from "@/api/robloxResponses"
+import { forgetMemberships, memberships as groupMemberships } from "@/features/groups/memberships"
 import { readMemberships, type Membership } from "@/features/social/parse"
 import { on } from "@/dom/events"
 import { findAll, req } from "@/dom/query"
@@ -26,10 +25,7 @@ const groupIdOf = (item: Element) =>
 
 export const initBulkLeave = (me: number): void => {
 	// Roblox's own list asked for these already; that answer is read, not asked again.
-	const url = `https://groups.roblox.com/v1/users/${me}/groups/roles`
-	const memberships = waitForRobloxResponse((responseUrl) => responseUrl.startsWith(url))
-		.then(async (json) => json ?? { data: await orNull(api.groups.rolesOf({ userId: me })) })
-		.then((json) => readMemberships(json, me))
+	const memberships = groupMemberships(me).then((found) => readMemberships({ data: found ?? [] }, me))
 
 	const selected = new Map<number, BulkItem & { icon: string; primary: boolean }>()
 	const left = new Set<number>()
@@ -139,7 +135,7 @@ export const initBulkLeave = (me: number): void => {
 				refresh()
 			},
 			onFinish: () => {
-				btrLocalStorage.removeItem(`ownCommunities-${me}`)
+				forgetMemberships(me)
 				refresh()
 			},
 		})

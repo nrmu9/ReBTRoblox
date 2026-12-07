@@ -5,12 +5,11 @@ import { loggedInUserPromise } from "@/runtime/user"
 import { backgroundScript } from "@/platform/messaging"
 import { html } from "@/dom/html"
 import { api, succeeded } from "@/api"
-import { waitForRobloxResponse } from "@/api/robloxResponses"
 import { leave } from "@/dom/leave"
 import { req, find, findAll } from "@/dom/query"
 import { on } from "@/dom/events"
-import { field, listOf } from "@/api/check"
 import { isId } from "@/platform/pageInput"
+import { forgetMemberships, memberships } from "@/features/groups/memberships"
 
 const ICON_BUTTON =
 	"relative clip group/interactable focus-visible:outline-focus cursor-pointer flex items-center justify-center padding-none stroke-none select-none size-800 radius-circle bg-none"
@@ -323,19 +322,9 @@ export const quickRemoveFriendsFeature = defineFeature({
 
 export const addLeaveButtons = (userId: number): void => {
 	// Roblox's own answer for this list says which you are in, so others' lists get none.
-	const url = `https://groups.roblox.com/v1/users/${userId}/groups/roles`
-	const memberOf = waitForRobloxResponse((responseUrl) => responseUrl.includes(url))
-		.then((json) => json ?? api.groups.rolesOf({ userId }).then((data) => ({ data })))
-		.then(
-			(json) =>
-				new Map<number, number>(
-					(listOf(json, "data", (entry) => entry) ?? []).map((entry): [number, number] => [
-						Number(field(entry, "group", "id")),
-						Number(field(entry, "role", "rank") ?? 0),
-					]),
-				),
-		)
-		.catch(() => new Map<number, number>())
+	const memberOf = memberships(userId).then(
+		(found) => new Map((found ?? []).map((entry): [number, number] => [entry.group.id, entry.role.rank])),
+	)
 
 	// The rows share one wrapper, so the button goes in the row's own link.
 	watch<HTMLAnchorElement>("a.groups-list-item", async (item) => {
@@ -370,7 +359,13 @@ export const addLeaveButtons = (userId: number): void => {
 							name: find(item, ".text-title-medium")?.textContent?.trim() || "this community",
 							run: () =>
 								same()
-									? succeeded(api.groups.leave({ groupId, userId }))
+									? succeeded(api.groups.leave({ groupId, userId })).then((left) => {
+											if (left) {
+												forgetMemberships(userId)
+											}
+
+											return left
+										})
 									: Promise.resolve(false),
 						}
 					: null,
