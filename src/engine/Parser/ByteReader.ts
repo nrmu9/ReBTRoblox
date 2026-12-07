@@ -175,16 +175,24 @@ export class ByteReader extends Uint8Array {
 			}
 
 			assert(this.index + literalLength <= endIndex, "[ByteReader.LZ4] unexpected eof")
+			assert(outputIndex + literalLength <= decomLength, "[ByteReader.LZ4] output size mismatch")
 
-			for (let i = 0; i < literalLength; i++) {
-				output[outputIndex++] = this[this.index++] ?? 0
+			if (literalLength > 0) {
+				output.set(
+					new Uint8Array(this.buffer, this.byteOffset + this.index, literalLength),
+					outputIndex,
+				)
+				outputIndex += literalLength
+				this.index += literalLength
 			}
 
 			if (this.index === endIndex) {
 				break
 			}
 
-			let matchIndex = outputIndex - this.UInt16LE()
+			const offset = this.UInt16LE()
+			assert(offset > 0 && offset <= outputIndex, "[ByteReader.LZ4] invalid match offset")
+			let matchIndex = outputIndex - offset
 			let matchLength = token & 0xf
 
 			if (matchLength === 0xf) {
@@ -198,8 +206,13 @@ export class ByteReader extends Uint8Array {
 
 			assert(outputIndex + matchLength <= decomLength, "[ByteReader.LZ4] output size mismatch")
 
-			for (let i = 0; i < matchLength; i++) {
-				output[outputIndex++] = output[matchIndex++] ?? 0
+			if (offset >= matchLength) {
+				output.copyWithin(outputIndex, matchIndex, matchIndex + matchLength)
+				outputIndex += matchLength
+			} else {
+				for (let i = 0; i < matchLength; i++) {
+					output[outputIndex++] = output[matchIndex++] ?? 0
+				}
 			}
 		}
 
