@@ -14,7 +14,7 @@ const VISITS_KEPT_FOR = 60 * 60e3
 // Roblox's filter for the experiences anyone can see.
 const PUBLIC_ONLY = 2
 // 5,000 experiences, far past any real community, so a runaway list stops.
-const MAX_PAGES = 100
+const MAX_PAGES = 50
 
 const createdAt = async (groupId: number): Promise<number | null> => {
 	const key = `groupCreated-${groupId}`
@@ -44,7 +44,7 @@ const totalVisits = async (groupId: number): Promise<number | null> => {
 
 	const games = await pages(
 		api.games.ofGroup,
-		{ groupId, accessFilter: PUBLIC_ONLY, limit: 50 },
+		{ groupId, accessFilter: PUBLIC_ONLY, limit: 100 },
 		{ maxPages: MAX_PAGES },
 	)
 
