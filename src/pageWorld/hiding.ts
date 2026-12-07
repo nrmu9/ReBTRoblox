@@ -16,7 +16,14 @@ import { packCells } from "@/features/hiding/gridCells"
 // Written by the content script (src/features/hiding/creatorGames.ts).
 const CREATOR_GAMES_KEY = "ReBTRoblox:hiddenCreatorGames"
 
-let built: { key: string; rules: HideRules | null } | null = null
+const REREAD_STORAGE = 1000
+
+let built: {
+	general: object
+	creatorGames: string
+	readAt: number
+	rules: HideRules | null
+} | null = null
 
 /** Read per answer, so changes apply to the next one; null when nothing is hidden. */
 export const hidingRules = (): HideRules | null => {
@@ -26,18 +33,25 @@ export const hidingRules = (): HideRules | null => {
 		return null
 	}
 
-	const lists = {
-		hidden: general.hiddenThings ?? "",
-		keywords: general.hiddenKeywords ?? "",
-		shown: general.alwaysShown ?? "",
-		creatorGames: localStorage.getItem(CREATOR_GAMES_KEY) ?? "",
-	}
-	const key = `${lists.hidden}\u0000${lists.keywords}\u0000${lists.shown}\u0000${lists.creatorGames}`
+	const now = Date.now()
 
-	if (built?.key !== key) {
-		built = { key, rules: buildRules(lists) }
+	if (built?.general === general && now - built.readAt < REREAD_STORAGE) {
+		return built.rules
 	}
 
+	const creatorGames = localStorage.getItem(CREATOR_GAMES_KEY) ?? ""
+
+	if (built?.general !== general || built.creatorGames !== creatorGames) {
+		const rules = buildRules({
+			hidden: general.hiddenThings ?? "",
+			keywords: general.hiddenKeywords ?? "",
+			shown: general.alwaysShown ?? "",
+			creatorGames,
+		})
+		built = { general, creatorGames, readAt: now, rules }
+	}
+
+	built.readAt = now
 	return built.rules
 }
 
