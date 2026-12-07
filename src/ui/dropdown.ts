@@ -98,6 +98,21 @@ export const dropdownFor = (select: HTMLSelectElement, options: DropdownForOptio
 		element.classList.add(options.className)
 	}
 
+	// No other choice to make, so there is nothing to open.
+	const inert = () => {
+		if (select.disabled) {
+			return true
+		}
+
+		for (let index = 0; index < select.options.length; index++) {
+			if (index !== select.selectedIndex && !select.options[index]!.disabled) {
+				return false
+			}
+		}
+
+		return true
+	}
+
 	// Writes only what changed: a list watching its section for changes would see each one.
 	const sync = () => {
 		const option = select.options[select.selectedIndex]
@@ -111,13 +126,17 @@ export const dropdownFor = (select: HTMLSelectElement, options: DropdownForOptio
 			trigger.title = option?.title ?? ""
 		}
 
-		trigger.disabled = select.disabled
+		const disabled = inert()
 
-		for (const name of DISABLED) {
-			element.classList.toggle(name, select.disabled)
+		if (trigger.disabled !== disabled) {
+			trigger.disabled = disabled
 		}
 
-		if (select.disabled) {
+		for (const name of DISABLED) {
+			element.classList.toggle(name, disabled)
+		}
+
+		if (disabled) {
 			close(false)
 		}
 	}
@@ -158,7 +177,7 @@ export const dropdownFor = (select: HTMLSelectElement, options: DropdownForOptio
 	}
 
 	const open = () => {
-		if (shown || select.disabled) {
+		if (shown || inert()) {
 			return
 		}
 

@@ -188,9 +188,12 @@ const addFilters = (
 				versionsSeen.add(Number(versionSelect.value))
 			}
 
+			// Only the latest means nothing until a server's version is known, so the dropdown stays shut.
+			const latestChoice = versionsSeen.size || versionSelect.value === "latest"
+
 			setOptions(versionSelect, [
 				["", "Any"],
-				["latest", "Only the latest"],
+				...(latestChoice ? [["latest", "Only the latest"] as const] : []),
 				...[...versionsSeen]
 					.toSorted((a, b) => b - a)
 					.map((number) => [String(number), `Version ${number}`] as const),
