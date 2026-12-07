@@ -34,17 +34,15 @@ export const dateFormat = (input: Date | string, format: string): string => {
 				return date.getHours() < 12 ? "am" : "pm"
 			case "A":
 				return date.getHours() < 12 ? "AM" : "PM"
-			case "Z":
-				return (
-					("+" + -date.getTimezoneOffset() / 60)
-						.replace(/^\D?(\D)/, "$1")
-						.replace(/^(.)(.)$/, "$10$2") + "00"
-				)
+			case "Z": {
+				// Offsets can be 30 or 45 minutes.
+				const offset = -date.getTimezoneOffset()
+				const minutes = Math.abs(offset)
+				return `${offset < 0 ? "-" : "+"}${Fixed(Math.floor(minutes / 60), 2)}${Fixed(minutes % 60, 2)}`
+			}
 			case "T":
-				if (!DTF) {
-					DTF = new Intl.DateTimeFormat("en-us", { timeZoneName: "short" })
-				}
-				return String(DTF.format(date).split(" ")[1])
+				DTF ??= new Intl.DateTimeFormat("en-US", { timeZoneName: "short" })
+				return DTF.formatToParts(date).find((part) => part.type === "timeZoneName")?.value ?? ""
 			case "Y":
 				return ("" + date.getFullYear()).slice(-str.length)
 			case "M":
@@ -78,49 +76,45 @@ type DateLike = Date | string | number
 const timeOf = (date: DateLike): number =>
 	date instanceof Date ? date.getTime() : typeof date === "string" ? new Date(date).getTime() : date
 
+// The UI text is English.
+export const UI_LOCALE = "en-US"
+
+const DAY = 24 * 3600
+
+// A month counts as 31 days.
+const SINCE_UNITS: readonly [unit: Intl.RelativeTimeFormatUnit, seconds: number][] = [
+	["year", 365 * DAY],
+	["month", 31 * DAY],
+	["week", 7 * DAY],
+	["day", DAY],
+	["hour", 3600],
+	["minute", 60],
+	["second", 1],
+]
+
+const relativeFormats = new Map<string, Intl.RelativeTimeFormat>()
+
 export const dateSince = (date: DateLike, relativeTo?: DateLike, short = false): string => {
 	const now =
 		relativeTo instanceof Date || typeof relativeTo === "string" || relativeTo
 			? timeOf(relativeTo)
 			: Date.now()
-	const since = (now - timeOf(date)) / 1000
+	const since = Math.floor((now - timeOf(date)) / 1000)
 
-	if (Math.floor(since) <= 0) {
+	if (!(since > 0)) {
 		return "Just now"
 	}
 
-	const y = Math.floor(since / 3600 / 24 / 365)
-	if (y >= 1) {
-		return Math.floor(y) + (short ? " yr" : " year" + (y < 2 ? "" : "s")) + " ago"
+	const style = short ? "short" : "long"
+	let format = relativeFormats.get(style)
+
+	if (!format) {
+		format = new Intl.RelativeTimeFormat(UI_LOCALE, { numeric: "always", style })
+		relativeFormats.set(style, format)
 	}
 
-	const M = Math.floor(since / 3600 / 24 / 31)
-	if (M >= 1) {
-		return Math.floor(M) + (short ? " mon" : " month" + (M < 2 ? "" : "s")) + " ago"
-	}
-
-	const w = Math.floor(since / 3600 / 24 / 7)
-	if (w >= 1) {
-		return Math.floor(w) + (short ? " wk" : " week" + (w < 2 ? "" : "s")) + " ago"
-	}
-
-	const d = Math.floor(since / 3600 / 24)
-	if (d >= 1) {
-		return Math.floor(d) + (short ? " dy" : " day" + (d < 2 ? "" : "s")) + " ago"
-	}
-
-	const h = Math.floor(since / 3600)
-	if (h >= 1) {
-		return Math.floor(h) + (short ? " hr" : " hour" + (h < 2 ? "" : "s")) + " ago"
-	}
-
-	const m = Math.floor(since / 60)
-	if (m >= 1) {
-		return Math.floor(m) + (short ? " min" : " minute" + (m < 2 ? "" : "s")) + " ago"
-	}
-
-	const s = Math.floor(since)
-	return Math.floor(s) + (short ? " sec" : " second" + (Math.floor(s) === 1 ? "" : "s")) + " ago"
+	const [unit, seconds] = SINCE_UNITS.find(([, seconds]) => since >= seconds) ?? ["second", 1]
+	return format.format(-Math.floor(since / seconds), unit)
 }
 
 /** Any locale's date has a 4-digit year; counts like "29,900,013" never have a 4-digit group. */

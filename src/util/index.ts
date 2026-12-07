@@ -1,3 +1,5 @@
+import { UI_LOCALE } from "@/util/date"
+
 export function assert(value: unknown, ...args: unknown[]): asserts value {
 	if (!value) {
 		throw new Error(args.map(String).join(" "))
@@ -99,11 +101,14 @@ export const onceFn = <T extends (...args: never[]) => unknown>(fn: T): T => {
 
 export { delay } from "@/util/delay"
 
+let numberFormat: Intl.NumberFormat | undefined
+
 /** 1234567.5 becomes 1,234,567.5, and -1204 becomes -1,204. */
-export const formatNumber = (num: number | string) => {
-	const text = String(num)
-	const sign = text.startsWith("-") ? "-" : ""
-	return sign + text.slice(sign.length).replace(/(\d\d*?)(?=(?:\d{3})+(?:\.|$))/gy, "$1,")
+export const formatNumber = (num: number | string): string => {
+	numberFormat ??= new Intl.NumberFormat(UI_LOCALE, { maximumFractionDigits: 20 })
+	return typeof num === "string" && (!num.trim() || !Number.isFinite(Number(num)))
+		? num
+		: numberFormat.format(num as Intl.StringNumericLiteral)
 }
 
 /** A name as Roblox writes it in a page's address, such as /games/1/My-Game. */
