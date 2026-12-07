@@ -82,18 +82,54 @@ export const onRateLimits = (listener: (limits: RateLimits) => void): void => {
 	listener(limits)
 }
 
-const hold = (bucket: string, until: number) => {
-	const now = Date.now()
-	const next: RateLimits = { [bucket]: Math.max(until, limits[bucket] ?? 0) }
+/** Holds only extend, so each bucket keeps its later end. */
+export const mergeLimits = (a: RateLimits, b: RateLimits, now: number): RateLimits => {
+	const merged: RateLimits = {}
 
-	for (const [other, otherUntil] of Object.entries(limits)) {
-		if (other !== bucket && otherUntil > now) {
-			next[other] = otherUntil
+	for (const source of [a, b]) {
+		for (const [bucket, until] of Object.entries(source)) {
+			if (typeof until === "number" && until > now && until > (merged[bucket] ?? 0)) {
+				merged[bucket] = until
+			}
 		}
 	}
 
+	return merged
+}
+
+export const hasLaterHold = (mine: RateLimits, other: RateLimits): boolean =>
+	Object.entries(mine).some(([bucket, until]) => until > (other[bucket] ?? 0))
+
+const hold = (bucket: string, until: number) => {
+	const next = mergeLimits(limits, { [bucket]: until }, Date.now())
+
 	setLimits(next)
 	void storage.set(RATE_LIMITS_KEY, next)
+}
+
+// Another world's write replaces the whole object.
+const onStoredLimits = (stored: RateLimits) => {
+	const next = mergeLimits(limits, stored, Date.now())
+
+	setLimits(next)
+
+	if (hasLaterHold(next, stored)) {
+		void storage.set(RATE_LIMITS_KEY, next)
+	}
+}
+
+// Chrome stops an idle MV3 worker after 30 s; extension calls reset that.
+const AWAKE_EVERY = 20e3
+
+const holdOff = async (ms: number, signal: AbortSignal | null) => {
+	if (!(__BACKGROUND__ && __MV3__)) {
+		return delay(ms, signal)
+	}
+
+	for (const end = Date.now() + ms; Date.now() < end;) {
+		await delay(Math.min(end - Date.now(), AWAKE_EVERY), signal)
+		await storage.get(RATE_LIMITS_KEY)
+	}
 }
 
 /** Dev only: a made-up host, so the notice shows while no real request waits. */
@@ -143,8 +179,8 @@ export const installRateLimit = (): void => {
 	void loadWriteGuard()
 	void storage
 		.get(RATE_LIMITS_KEY)
-		.then((data) => setLimits({ ...(data[RATE_LIMITS_KEY] ?? {}), ...limits }))
-	storage.onChanged(RATE_LIMITS_KEY, (changes) => setLimits(changes[RATE_LIMITS_KEY]?.newValue ?? {}))
+		.then((data) => setLimits(mergeLimits(data[RATE_LIMITS_KEY] ?? {}, limits, Date.now())))
+	storage.onChanged(RATE_LIMITS_KEY, (changes) => onStoredLimits(changes[RATE_LIMITS_KEY]?.newValue ?? {}))
 
 	globalThis.fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
 		const address = urlOf(input)
@@ -185,7 +221,7 @@ export const installRateLimit = (): void => {
 		}
 
 		if (wait > 0) {
-			await delay(Math.min(wait, LONGEST), signal)
+			await holdOff(Math.min(wait, LONGEST), signal)
 		}
 
 		const res = await fetchInTime(input, init)
@@ -217,7 +253,7 @@ export const installRateLimit = (): void => {
 
 		// Retrying a read changes nothing on Roblox's side.
 		if (method === "GET" && ms <= RETRY_WITHIN && !(input instanceof Request)) {
-			await delay(ms, signal)
+			await holdOff(ms, signal)
 			const again = await fetchInTime(input, init)
 
 			if (again.status !== 429) {

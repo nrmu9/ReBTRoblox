@@ -1,6 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { retryDelay } from "@/platform/rateLimit"
+import { hasLaterHold, mergeLimits, retryDelay } from "@/platform/rateLimit"
 
 const NOW = Date.UTC(2026, 9, 23, 12)
 
@@ -80,4 +80,24 @@ test("a write to a held site is turned away at once, not sent later", async () =
 	assert.equal(calls, 1, "the held write never reached Roblox")
 	assert.ok(Date.now() - started < 1000, "and didn't wait for the hold")
 	assert.ok(Number(second.headers.get("retry-after")) > 0)
+})
+
+test("holds from two worlds merge, each bucket keeping its later end", () => {
+	assert.deepEqual(
+		mergeLimits(
+			{ "a.roblox.com": NOW + 5000, "b.roblox.com": NOW + 1000, "old.roblox.com": NOW - 1 },
+			{ "b.roblox.com": NOW + 9000, "c.roblox.com": NOW + 2000 },
+			NOW,
+		),
+		{ "a.roblox.com": NOW + 5000, "b.roblox.com": NOW + 9000, "c.roblox.com": NOW + 2000 },
+	)
+})
+
+test("a copy is written back only when it holds something the stored one lacks", () => {
+	assert.ok(hasLaterHold({ "a.roblox.com": NOW + 5000 }, {}))
+	assert.ok(hasLaterHold({ "a.roblox.com": NOW + 5000 }, { "a.roblox.com": NOW + 1000 }))
+	assert.ok(
+		!hasLaterHold({ "a.roblox.com": NOW + 5000 }, { "a.roblox.com": NOW + 5000, "b.roblox.com": 1 }),
+	)
+	assert.ok(!hasLaterHold({}, { "a.roblox.com": NOW + 5000 }))
 })
