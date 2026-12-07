@@ -37,11 +37,15 @@ interface SavedCache {
 /** Bundles take one cursor; assets one per batch of types, or null once each is done. */
 type Cursor = string | string[] | null
 
+const POPULATE_EVERY = 300e3
+const UPDATE_EVERY = 5e3
+const RETRY_AFTER = 60e3
+
 const OwnerAssetCache = {
 	markedDirty: false,
 	assetTypes: ["bundles", "assets"],
 	requestedAssetTypes: [
-		// Two batches, as one hit the max URL length with how big the cursor was.
+		// Batches, as one hit the max URL length with how big the cursor was.
 		[
 			"Hat",
 			"Shirt",
@@ -68,6 +72,15 @@ const OwnerAssetCache = {
 			"LeftShoeAccessory",
 			"RightShoeAccessory",
 			"DressSkirtAccessory",
+		],
+		[
+			"EyebrowAccessory",
+			"EyelashAccessory",
+			"DynamicHead",
+			"MoodAnimation",
+			"FaceMakeup",
+			"LipMakeup",
+			"EyeMakeup",
 		],
 	],
 	assetMap: {} as Record<string, true>,
@@ -179,8 +192,8 @@ const OwnerAssetCache = {
 			let operation = next.currentOperation
 
 			if (!operation) {
-				const timeUntilPopulate = 300e3 - (Date.now() - next.lastPopulate)
-				const timeUntilUpdate = 5e3 - (Date.now() - next.lastUpdate)
+				const timeUntilPopulate = POPULATE_EVERY - (Date.now() - next.lastPopulate)
+				const timeUntilUpdate = UPDATE_EVERY - (Date.now() - next.lastUpdate)
 
 				if (timeUntilPopulate > 0 && timeUntilUpdate > 0) {
 					continue
@@ -228,6 +241,8 @@ const OwnerAssetCache = {
 
 								if (!page) {
 									next.currentOperation = null
+									next.lastPopulate = Date.now() - POPULATE_EVERY + RETRY_AFTER
+									next.lastUpdate = Date.now() + RETRY_AFTER
 									resolve(false)
 									break
 								}
@@ -277,6 +292,7 @@ const OwnerAssetCache = {
 							} catch (ex) {
 								console.error(ex)
 								next.currentOperation = null
+								next.lastUpdate = Date.now() + RETRY_AFTER
 								resolve(false)
 								return
 							}
