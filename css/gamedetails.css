@@ -1339,3 +1339,14 @@ html body .btr-badges-container.btr-badges-grid .badge-row .badge-stats-containe
 	text-decoration: underline;
 	cursor: pointer;
 }
+
+/* Centred under the button, the ... menu runs past the window's right edge. */
+#game-context-menu > .popover.bottom {
+	right: 0;
+	left: auto !important;
+
+	> .arrow {
+		right: 4px;
+		left: auto !important;
+	}
+}
