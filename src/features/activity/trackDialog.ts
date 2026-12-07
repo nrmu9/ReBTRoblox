@@ -10,6 +10,8 @@ import { checkedAgo, checkNowButton, DAY } from "@/features/activity/shared"
 import { openShell } from "@/features/activity/shell"
 import type { ActivityEvent } from "@/features/activity/store"
 import { gameSubject, groupSubject } from "@/features/activity/subjects"
+import { everyText, TRACKED_INTERVALS } from "@/features/activity/schedule"
+import { factorOf } from "@/features/activity/speeds"
 import { clockFormat } from "@/util/clock"
 import { SETTINGS } from "@/platform/settings"
 import { req } from "@/dom/query"
@@ -123,14 +125,14 @@ const renderOverview = async (
 		toolbar.append(chip)
 	}
 
+	// The subject is the id folded into the log's ids, which unfolds back.
+	const id = kind === "game" ? (-subject - 2) / 2 : (-subject - 1) / 2
+
 	const checked = html`<p class="btr-track-checked"></p>`
 	const latest = samples[0]?.at
 	checked.textContent = latest
-		? `Last checked ${checkedAgo(latest)}, every ${kind === "game" ? "15 minutes" : "hour"}`
+		? `Last checked ${checkedAgo(latest)}, ${everyText(TRACKED_INTERVALS[kind] * factorOf(kind, id))}`
 		: "Not checked yet"
-
-	// The subject is the id folded into the log's ids, which unfolds back.
-	const id = kind === "game" ? (-subject - 2) / 2 : (-subject - 1) / 2
 
 	if (isTracked(kind, id)) {
 		checked.append(checkNowButton({ kind, id }, () => void renderOverview(panel, kind, subject, state)))

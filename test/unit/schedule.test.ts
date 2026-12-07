@@ -4,6 +4,7 @@ import {
 	checksPerTick,
 	checkTimes,
 	estimateLoad,
+	everyText,
 	factorFor,
 	intervalsFor,
 	lastAnswer,
@@ -11,9 +12,18 @@ import {
 	mostOverdue,
 	parseOverrides,
 	sharedInterval,
+	TRACKED_INTERVALS,
 	type WatchChecks,
 } from "@/features/activity/schedule"
 import { checkedLine, checkedText } from "@/features/activity/shared"
+
+test("the track dialog says how often a check really runs", () => {
+	assert.equal(everyText(TRACKED_INTERVALS.game), "every 5 minutes")
+	assert.equal(everyText(TRACKED_INTERVALS.group * 4), "every 80 minutes")
+	assert.equal(everyText(TRACKED_INTERVALS.game / 8), "every minute", "never faster than the tick")
+	assert.equal(everyText(TRACKED_INTERVALS.groupGames), "every 2 hours")
+	assert.equal(everyText(TRACKED_INTERVALS.groupGames * 4), "every 8 hours")
+})
 
 test("a failed check keeps its last answer and is told apart", () => {
 	const times = checkTimes({ friends: 300, follows: 200 }, { friends: 100, follows: 200 })

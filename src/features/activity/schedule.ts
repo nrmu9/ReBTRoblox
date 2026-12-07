@@ -110,6 +110,22 @@ export const TRACKED_INTERVALS = {
 	groupGames: 2 * 60 * MINUTE,
 }
 
+/** "every 5 minutes", for a check run on the minute's tick, so never more often than that. */
+export const everyText = (ms: number): string => {
+	const minutes = Math.max(1, Math.round(ms / MINUTE))
+
+	if (minutes === 1) {
+		return "every minute"
+	}
+
+	if (minutes < 90) {
+		return `every ${minutes} minutes`
+	}
+
+	const hours = Math.round((minutes / 60) * 2) / 2
+	return hours === 1 ? "every hour" : `every ${hours} hours`
+}
+
 // Everyone at once, so these follow the global speed only, within limits.
 export const PRESENCE_EVERY = 2 * MINUTE
 export const QUICK_EVERY = 5 * MINUTE

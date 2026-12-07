@@ -12,13 +12,28 @@ export type ListName = keyof typeof LIST_SETTINGS
 
 export type ListPath = (typeof LIST_SETTINGS)[ListName]
 
-export const idsAt = (path: ListPath): number[] => {
+const parsed = new Map<ListPath, { raw: string; ids: readonly number[] }>()
+
+const parseIds = (raw: string): number[] => {
 	try {
-		const ids = JSON.parse(SETTINGS.get(path) || "[]")
+		const ids = JSON.parse(raw || "[]")
 		return Array.isArray(ids) ? ids.filter(isId) : []
 	} catch {
 		return []
 	}
+}
+
+/** Parsed once per change of the setting, as the background asks for these in loops. */
+export const idsAt = (path: ListPath): number[] => {
+	const raw = SETTINGS.get(path)
+	let entry = parsed.get(path)
+
+	if (entry?.raw !== raw) {
+		entry = { raw, ids: parseIds(raw) }
+		parsed.set(path, entry)
+	}
+
+	return [...entry.ids]
 }
 
 export const listIds = (list: ListName): number[] => idsAt(LIST_SETTINGS[list])

@@ -8,6 +8,7 @@ import {
 	speedOf,
 	type Load,
 	type SpeedKey,
+	type SpeedOverrides,
 	type Watchable,
 } from "@/features/activity/schedule"
 
@@ -18,13 +19,27 @@ export const globalSpeed = (): SpeedKey => speedOf(SETTINGS.get(GLOBAL)).key
 
 export const globalFactor = () => speedOf(globalSpeed()).factor
 
-export const overrides = () => parseOverrides(SETTINGS.get(OVERRIDES))
+let parsedOverrides: { raw: string; value: SpeedOverrides } | null = null
+
+/** Parsed once per change, as mostOverdue asks for each person's speed in a loop. */
+const currentOverrides = (): Readonly<SpeedOverrides> => {
+	const raw = SETTINGS.get(OVERRIDES)
+
+	if (parsedOverrides?.raw !== raw) {
+		parsedOverrides = { raw, value: parseOverrides(raw) }
+	}
+
+	return parsedOverrides.value
+}
+
+export const overrides = (): SpeedOverrides => ({ ...currentOverrides() })
 
 /** Null when it follows the global speed. */
 export const ownSpeed = (kind: Watchable, id: number): SpeedKey | null =>
-	overrides()[overrideKey(kind, id)] ?? null
+	currentOverrides()[overrideKey(kind, id)] ?? null
 
-export const factorOf = (kind: Watchable, id: number) => factorFor(kind, id, globalSpeed(), overrides())
+export const factorOf = (kind: Watchable, id: number) =>
+	factorFor(kind, id, globalSpeed(), currentOverrides())
 
 export const setGlobalSpeed = (key: SpeedKey) => SETTINGS.set(GLOBAL, key)
 
