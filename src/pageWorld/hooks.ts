@@ -63,280 +63,427 @@ export function hijackFunction(...args: [object, ApplyTrap] | [object, PropertyK
 export interface PageRequest {
 	method: string
 	url: string
-	/** Set for XMLHttpRequest sends; fetch keeps its own fields alongside. */
+	/** Set for sends with an onRequest handler. */
 	body?: unknown
+	/** True for fetch, where the page's read waits for a promise an onResponse handler returns. */
+	canWait: boolean
 	onRequest: ((request: PageRequest) => void)[]
-	onResponse: ((json: unknown, request: PageRequest) => void)[]
+	/** Handlers that edit the answer in place. A returned promise is only waited for when canWait. */
+	onResponse: ((json: unknown, request: PageRequest) => unknown)[]
+	/** Handlers that only read the answer, so the page gets Roblox's own text. */
+	onRead: ((json: unknown, request: PageRequest) => unknown)[]
 }
 
-const xhrTransforms: ((request: PageRequest) => void)[] = []
+type Transform = (request: PageRequest) => void
 
-const runResponse = (request: PageRequest, json: unknown) => {
-	for (const fn of request.onResponse) {
-		try {
-			fn(json, request)
-		} catch (ex) {
-			console.error(ex)
-		}
-	}
-}
+const xhrTransforms: Transform[] = []
 
-const runRequest = (fns: readonly ((request: PageRequest) => void)[], request: PageRequest) => {
+export const newRequest = (method: string, url: string, canWait: boolean): PageRequest => ({
+	method,
+	url,
+	canWait,
+	onRequest: [],
+	onResponse: [],
+	onRead: [],
+})
+
+const runEach = <A extends unknown[]>(fns: readonly ((...args: A) => unknown)[], ...args: A): unknown[] => {
+	const results: unknown[] = []
+
 	for (const fn of fns) {
 		try {
-			fn(request)
+			results.push(fn(...args))
 		} catch (ex) {
 			console.error(ex)
 		}
 	}
+
+	return results
 }
 
-const hijackResponse = (request: PageRequest, res: Response): Response => {
-	if (!request.onResponse.length) {
+/** Runs the handlers; with canWait, the promise settles once the ones they returned do. */
+const runResponse = (request: PageRequest, json: unknown): Promise<void> | undefined => {
+	const waits = runEach(request.onResponse, json, request).filter(
+		(result): result is Promise<void> => result instanceof Promise,
+	)
+
+	if (!request.canWait || !waits.length) {
+		runEach(request.onRead, json, request)
+		return undefined
+	}
+
+	return Promise.all(waits.map((wait) => wait.catch((ex: unknown) => console.error(ex)))).then(() => {
+		runEach(request.onRead, json, request)
+	})
+}
+
+const isHooked = (request: PageRequest) => request.onResponse.length > 0 || request.onRead.length > 0
+
+interface Answer {
+	failed: boolean
+	json: unknown
+	/** Null when no other copy was waiting, so it's only stringified if read as text. */
+	text: string | null
+}
+
+/** A response and its clones: the handlers run once, on the first read, and every copy gets the result. */
+interface SharedAnswer {
+	copies: number
+	result: Promise<Answer> | null
+}
+
+const nativeText = (res: unknown) => (Response.prototype.text as PageFn).call(res) as Promise<string>
+
+const hijackResponse = (
+	request: PageRequest,
+	res: Response,
+	shared: SharedAnswer = { copies: 1, result: null },
+): Response => {
+	if (!isHooked(request)) {
 		return res
 	}
 
+	const edits = request.onResponse.length > 0
+
 	hijackFunction(res, "clone", (target, thisArg, args) => {
-		return hijackResponse(request, target.apply(thisArg, args) as Response)
+		shared.copies++
+		return hijackResponse(request, target.apply(thisArg, args) as Response, shared)
 	})
 
-	hijackFunction(res, "json", (target, thisArg, args) => {
-		const promise = target.apply(thisArg, args) as Promise<unknown>
+	const read = (thisArg: unknown): Promise<[Answer, boolean]> => {
+		const own = nativeText(thisArg)
+		const first = shared.result
 
-		return promise.then((json) => {
-			runResponse(request, json)
-			return json
-		})
-	})
+		if (first) {
+			return own.then(() => first).then((answer) => [answer, false])
+		}
 
-	hijackFunction(res, "text", (target, thisArg, args) => {
-		const promise = target.apply(thisArg, args) as Promise<string>
+		const result = own.then(async (original): Promise<Answer> => {
+			let json: unknown
 
-		return promise.then((text) => {
 			try {
-				const json: unknown = JSON.parse(text)
-
-				runResponse(request, json)
-
-				text = JSON.stringify(json)
-			} catch (ex) {
-				console.error(ex)
+				json = JSON.parse(original)
+			} catch {
+				return { failed: true, json: undefined, text: original }
 			}
 
-			return text
+			await runResponse(request, json)
+
+			// Another copy waits for this, and the page may change the object before it reads.
+			const text = !edits ? original : shared.copies > 1 ? JSON.stringify(json) : null
+			return { failed: false, json, text }
 		})
-	})
+
+		// A body that couldn't be read leaves the next copy to try.
+		shared.result = result.catch((ex: unknown) => {
+			shared.result = null
+			throw ex
+		})
+
+		return result.then((answer) => [answer, true])
+	}
+
+	hijackFunction(res, "json", (_target, thisArg) =>
+		read(thisArg).then(([answer, first]): unknown => {
+			if (answer.failed) {
+				// Throws the page's own parse error.
+				return JSON.parse(answer.text ?? "")
+			}
+
+			if (first) {
+				return answer.json
+			}
+
+			return JSON.parse(answer.text ?? JSON.stringify(answer.json))
+		}),
+	)
+
+	hijackFunction(res, "text", (_target, thisArg) =>
+		read(thisArg).then(([answer]) => answer.text ?? JSON.stringify(answer.json)),
+	)
 
 	return res
 }
 
-/** RoSeal's fetch hands on a Request for every call; it goes out as it came unless a hook edits its body. */
+type Send = (...args: unknown[]) => Promise<Response>
+
+const BODYLESS = /^(?:GET|HEAD)$/i
+
+/** The fields of a Request that new Request(url, init) can take again. */
+const initOf = (input: Request): RequestInit => ({
+	headers: input.headers,
+	credentials: input.credentials,
+	cache: input.cache,
+	redirect: input.redirect,
+	referrer: input.referrer,
+	referrerPolicy: input.referrerPolicy,
+	integrity: input.integrity,
+	keepalive: input.keepalive,
+	signal: input.signal,
+	...(input.mode === "navigate" ? {} : { mode: input.mode }),
+})
+
+/** RoSeal's fetch hands on a Request for every call; it goes out as it came unless a hook changes it. */
 const fetchWithRequest = async (
-	send: (input: Request, init?: RequestInit) => Promise<Response>,
+	send: Send,
 	input: Request,
 	init: RequestInit | undefined,
+	transforms: readonly Transform[],
 ): Promise<Response> => {
-	const request: PageRequest = {
-		method: init?.method ?? input.method,
-		url: input.url,
-		onRequest: [],
-		onResponse: [],
-	}
+	const method = init?.method ?? input.method
+	const request = newRequest(method, input.url, true)
 
-	runRequest(xhrTransforms, request)
+	runEach(transforms, request)
 
-	if (!request.onRequest.length) {
+	const moved = () => request.url !== input.url || request.method !== method
+
+	if (!request.onRequest.length && !moved()) {
 		return hijackResponse(request, await send(input, init))
 	}
 
 	let body: unknown
 
 	try {
-		body = init?.body ?? ((await input.clone().text()) || undefined)
+		body =
+			init?.body ??
+			(request.onRequest.length
+				? (await input.clone().text()) || undefined
+				: await input
+						.clone()
+						.arrayBuffer()
+						.then((buffer) => (buffer.byteLength ? buffer : undefined)))
 	} catch {
 		// Its body was read already, so sending it fails as it would have.
 		return send(input, init)
 	}
 
 	request.body = body
-	runRequest(request.onRequest, request)
+	runEach(request.onRequest, request)
 
-	const sent =
-		request.body === body ? send(input, init) : send(input, { ...init, body: request.body as BodyInit })
+	if (!moved()) {
+		const sent =
+			request.body === body
+				? send(input, init)
+				: send(input, { ...init, body: request.body as BodyInit })
 
-	return hijackResponse(request, await sent)
+		return hijackResponse(request, await sent)
+	}
+
+	const rebuilt = new Request(request.url, {
+		...initOf(input),
+		...init,
+		method: request.method,
+		body: BODYLESS.test(request.method) ? null : ((request.body as BodyInit | undefined) ?? null),
+	})
+
+	return hijackResponse(request, await send(rebuilt))
 }
 
-export const hijackXHR = (fn: (request: PageRequest) => void) => {
+/** fetch through the hooks: a string, URL or Request, with what they change applied. */
+export const hookedFetch = (
+	send: Send,
+	args: unknown[],
+	transforms: readonly Transform[] = xhrTransforms,
+): Promise<Response> => {
+	const [input, init] = args as [unknown, RequestInit | undefined]
+
+	if (input instanceof Request) {
+		return fetchWithRequest(send, input, init, transforms)
+	}
+
+	const url = typeof input === "string" ? input : input instanceof URL ? input.href : null
+
+	if (url === null) {
+		return send(...args)
+	}
+
+	const method = init?.method || "GET"
+	const request = newRequest(method, url, true)
+
+	runEach(transforms, request)
+
+	if (!request.onRequest.length && !isHooked(request) && request.url === url && request.method === method) {
+		return send(...args)
+	}
+
+	request.body = init?.body ?? undefined
+	runEach(request.onRequest, request)
+
+	const sent: RequestInit = { ...init, method: request.method }
+
+	if (request.body === undefined) {
+		delete sent.body
+	} else {
+		sent.body = request.body as BodyInit
+	}
+
+	return send(request.url, sent).then((res) => hijackResponse(request, res))
+}
+
+const FAILED = Symbol("failed")
+
+const hookXHR = () => {
+	const xhrDetails = new WeakMap<XMLHttpRequest, PageRequest>()
+	const opened = new WeakMap<XMLHttpRequest, PageRequest>()
+
+	/** The answer as JSON, or undefined when it isn't any. */
+	const parsed = (xhr: XMLHttpRequest, read: (prop: "response" | "responseText") => unknown): unknown => {
+		try {
+			const json: unknown =
+				xhr.responseType === "json" ? read("response") : JSON.parse(read("responseText") as string)
+
+			// Bare values pass too, such as the favorite count.
+			return json === null ? undefined : json
+		} catch {
+			return undefined
+		}
+	}
+
+	const onlyRead = (xhr: XMLHttpRequest, request: PageRequest) => {
+		xhr.addEventListener(
+			"load",
+			() => {
+				if (opened.get(xhr) !== request) {
+					return
+				}
+
+				const json = parsed(xhr, (prop) => xhr[prop])
+
+				if (json !== undefined) {
+					runResponse(request, json)
+				}
+			},
+			{ once: true },
+		)
+	}
+
+	const edit = (xhr: XMLHttpRequest & Record<string, unknown>, request: PageRequest) => {
+		// Both are hooked: Angular reads response, not responseText.
+		let transformed: { json: unknown; text: string | null } | typeof FAILED | null = null
+		const descriptors: Record<string, PropertyDescriptor> = {}
+
+		const native = (prop: string) => {
+			delete xhr[prop]
+			const value = xhr[prop]
+			Object.defineProperty(xhr, prop, descriptors[prop] as PropertyDescriptor)
+			return value
+		}
+
+		const transform = () => {
+			if (transformed || xhr.readyState !== 4) {
+				return transformed === FAILED ? null : transformed
+			}
+
+			const json = parsed(xhr, native)
+
+			if (json === undefined) {
+				transformed = FAILED
+				return null
+			}
+
+			void runResponse(request, json)
+
+			transformed = { json, text: null }
+			return transformed
+		}
+
+		const textOf = (answer: { json: unknown; text: string | null }) =>
+			(answer.text ??= JSON.stringify(answer.json))
+
+		const isText = () => xhr.responseType === "" || xhr.responseType === "text"
+
+		const responseText: PropertyDescriptor = {
+			configurable: true,
+			get() {
+				const answer = isText() ? transform() : null
+				return answer ? textOf(answer) : native("responseText")
+			},
+		}
+
+		const response: PropertyDescriptor = {
+			configurable: true,
+			get() {
+				if (isText()) {
+					const answer = transform()
+					return answer ? textOf(answer) : native("response")
+				}
+
+				if (xhr.responseType === "json") {
+					return transform()?.json ?? native("response")
+				}
+
+				return native("response")
+			},
+		}
+
+		descriptors["responseText"] = responseText
+		descriptors["response"] = response
+
+		Object.defineProperty(xhr, "responseText", responseText)
+		Object.defineProperty(xhr, "response", response)
+	}
+
+	hijackFunction(XMLHttpRequest.prototype, "open", (target, thisArg, args) => {
+		const xhr = thisArg as XMLHttpRequest & Record<string, unknown>
+		const method = args[0]
+		const url = args[1]
+		const own = xhr as Record<string, unknown>
+
+		xhrDetails.delete(xhr)
+		opened.delete(xhr)
+
+		// A reused request keeps the last one's getters, and with them its answer.
+		delete own["response"]
+		delete own["responseText"]
+
+		if (typeof method === "string" && typeof url === "string") {
+			const request = newRequest(method, url, false)
+
+			runEach(xhrTransforms, request)
+
+			if (request.onResponse.length) {
+				edit(xhr, request)
+			} else if (request.onRead.length) {
+				onlyRead(xhr, request)
+			}
+
+			opened.set(xhr, request)
+
+			args[0] = request.method
+			args[1] = request.url
+
+			if (request.onRequest.length) {
+				xhrDetails.set(xhr, request)
+			}
+		}
+
+		return target.apply(xhr, args)
+	})
+
+	hijackFunction(XMLHttpRequest.prototype, "send", (target, thisArg, args) => {
+		const xhr = thisArg as XMLHttpRequest
+		const request = xhrDetails.get(xhr)
+
+		if (request) {
+			xhrDetails.delete(xhr)
+
+			request.body = args[0]
+			runEach(request.onRequest, request)
+			args[0] = request.body
+		}
+
+		return target.apply(xhr, args)
+	})
+}
+
+export const hijackXHR = (fn: Transform) => {
 	xhrTransforms.push(fn)
 
 	if (xhrTransforms.length === 1) {
-		const xhrDetails = new WeakMap<XMLHttpRequest, PageRequest>()
+		hijackFunction(window, "fetch", (target, thisArg, args) =>
+			hookedFetch((...sent) => target.apply(thisArg, sent) as Promise<Response>, args),
+		)
 
-		hijackFunction(window, "fetch", (target, thisArg, args) => {
-			const [url, params] = args as [unknown, (RequestInit & Record<string, unknown>) | undefined]
-
-			if (typeof url === "string") {
-				const request: PageRequest & Record<string, unknown> = {
-					...params,
-					method: params?.method || "GET",
-					url: url,
-					onRequest: [],
-					onResponse: [],
-				}
-
-				runRequest(xhrTransforms, request)
-				runRequest(request.onRequest, request)
-
-				const init: Partial<PageRequest> & Record<string, unknown> = { ...request }
-
-				delete init.url
-				delete init.onRequest
-				delete init.onResponse
-
-				args[1] = init
-
-				return (target.apply(thisArg, args) as Promise<Response>).then((res) =>
-					hijackResponse(request, res),
-				)
-			}
-
-			if (url instanceof Request) {
-				return fetchWithRequest(
-					(...sent) => target.apply(thisArg, sent) as Promise<Response>,
-					url,
-					params,
-				)
-			}
-
-			return target.apply(thisArg, args)
-		})
-
-		hijackFunction(XMLHttpRequest.prototype, "open", (target, thisArg, args) => {
-			const xhr = thisArg as XMLHttpRequest & Record<string, unknown>
-			const method = args[0]
-			const url = args[1]
-
-			xhrDetails.delete(xhr)
-
-			if (typeof method === "string" && typeof url === "string") {
-				const request: PageRequest = {
-					method: method,
-					url: url,
-					onRequest: [],
-					onResponse: [],
-				}
-
-				for (const fn of xhrTransforms) {
-					try {
-						fn(request)
-					} catch (ex) {
-						console.error(ex)
-					}
-				}
-
-				if (request.onResponse.length) {
-					// Both are hooked: Angular reads response, not responseText.
-					let transformed: { text: string; json: unknown } | null = null
-					const descriptors: Record<string, PropertyDescriptor> = {}
-
-					const native = (prop: string) => {
-						delete xhr[prop]
-						const value = xhr[prop]
-						Object.defineProperty(xhr, prop, descriptors[prop] as PropertyDescriptor)
-						return value
-					}
-
-					const transform = () => {
-						if (transformed || xhr.readyState !== 4) {
-							return transformed
-						}
-
-						let json: unknown
-
-						try {
-							json =
-								xhr.responseType === "json"
-									? native("response")
-									: JSON.parse(native("responseText") as string)
-						} catch {
-							return null
-						}
-
-						// Bare values pass too, such as the favorite count.
-						if (json === null) {
-							return null
-						}
-
-						runResponse(request, json)
-
-						transformed = { text: JSON.stringify(json), json }
-						return transformed
-					}
-
-					const isText = () => xhr.responseType === "" || xhr.responseType === "text"
-
-					const responseText: PropertyDescriptor = {
-						configurable: true,
-						get() {
-							return (isText() && transform()?.text) || native("responseText")
-						},
-					}
-
-					const response: PropertyDescriptor = {
-						configurable: true,
-						get() {
-							if (isText()) {
-								return transform()?.text ?? native("response")
-							}
-
-							if (xhr.responseType === "json") {
-								return transform()?.json ?? native("response")
-							}
-
-							return native("response")
-						},
-					}
-
-					descriptors["responseText"] = responseText
-					descriptors["response"] = response
-
-					Object.defineProperty(xhr, "responseText", responseText)
-					Object.defineProperty(xhr, "response", response)
-				}
-
-				args[0] = request.method
-				args[1] = request.url
-
-				if (request.onRequest.length) {
-					xhrDetails.set(xhr, request)
-				}
-			}
-
-			return target.apply(xhr, args)
-		})
-
-		hijackFunction(XMLHttpRequest.prototype, "send", (target, thisArg, args) => {
-			const xhr = thisArg as XMLHttpRequest
-			const request = xhrDetails.get(xhr)
-
-			if (request) {
-				xhrDetails.delete(xhr)
-
-				request.body = args[0]
-
-				for (const fn of request.onRequest) {
-					try {
-						fn(request)
-					} catch (ex) {
-						console.error(ex)
-					}
-				}
-
-				args[0] = request.body
-			}
-
-			return target.apply(xhr, args)
-		})
+		hookXHR()
 	}
 }

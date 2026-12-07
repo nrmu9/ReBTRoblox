@@ -116,11 +116,20 @@ test("a Request whose body was read already is still passed on", async () => {
 	assert.equal(sent[0]?.input, request)
 })
 
-test("addresses given as URL objects are left alone, as before", async () => {
+test("addresses given as URL objects are hooked like strings", async () => {
 	reset()
 	const url = new URL("https://a.test/watched")
-	await (await ours(url)).json()
+	const json = await (await ours(url)).json()
+
+	assert.equal(sent[0]?.input, "https://a.test/watched")
+	assert.deepEqual(json, { id: 7, list: [1, 2] })
+	assert.equal(seen.length, 1)
+})
+
+test("a URL object no hook wants is sent on as it came", async () => {
+	reset()
+	const url = new URL("https://a.test/other")
+	await ours(url)
 
 	assert.equal(sent[0]?.input, url)
-	assert.equal(seen.length, 0)
 })

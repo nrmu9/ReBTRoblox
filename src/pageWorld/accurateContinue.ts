@@ -17,6 +17,8 @@ import {
 // Home, also under a language prefix such as /de/home.
 const HOME_PATH = /^\/(?:[a-z]{2}(?:-[a-z]{2})?\/)?home\/?$/i
 
+const WAIT_FOR_LIST = 1500
+
 const OMNI_RECOMMENDATION = /^https:\/\/apis\.roblox\.com\/discovery-api\/omni-recommendation$/i
 
 /** A Continue entry for a game Roblox left out of its row, built like Roblox's. */
@@ -75,7 +77,7 @@ export const accurateContinueFunctions = {
 
 		let games: RecentGame[] | null = null
 
-		void fetch(recentlyVisitedUrl(crypto.randomUUID()), { credentials: "include" })
+		const loaded = fetch(recentlyVisitedUrl(crypto.randomUUID()), { credentials: "include" })
 			.then((res): Promise<unknown> | null => (res.ok ? res.json() : null))
 			.then((json) => {
 				games = recentGamesOf(json)
@@ -100,9 +102,25 @@ export const accurateContinueFunctions = {
 
 			request.onResponse.push((json) => {
 				// Read per answer, so turning it off applies on the next load.
-				if (games && settings.home?.accurateContinue !== false) {
-					reorderAnswer(json, games)
+				if (settings.home?.accurateContinue === false) {
+					return undefined
 				}
+
+				if (games || !request.canWait) {
+					if (games) {
+						reorderAnswer(json, games)
+					}
+					return undefined
+				}
+
+				// Roblox's answer came first; fetch lets the page's read wait a moment for ours.
+				const timeout = new Promise((resolve) => setTimeout(resolve, WAIT_FOR_LIST))
+
+				return Promise.race([loaded, timeout]).then(() => {
+					if (games) {
+						reorderAnswer(json, games)
+					}
+				})
 			})
 		})
 	},

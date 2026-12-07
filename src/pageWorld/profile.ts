@@ -79,7 +79,7 @@ export const profileFunctions = {
 
 		hijackXHR((request) => {
 			if (request.url === "https://apis.roblox.com/profile-platform-api/v1/profiles/get") {
-				request.onResponse.push((json) => {
+				request.onRead.push((json) => {
 					const answer = fields(json)
 					const profileId = answer?.["profileId"]
 

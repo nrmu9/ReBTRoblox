@@ -333,7 +333,7 @@ export const commonFunctions = {
 				return
 			}
 
-			request.onResponse.push((json) => {
+			request.onRead.push((json) => {
 				kept.push([request.url, json])
 				if (kept.length > 40) {
 					kept.shift()
@@ -548,7 +548,7 @@ export const commonFunctions = {
 				request.method === "GET" &&
 				request.url === `https://users.roblox.com/v1/users/authenticated`
 			) {
-				request.onResponse.push((json) => {
+				request.onRead.push((json) => {
 					if (!didSendFirstAuth) {
 						didSendFirstAuth = true
 						contentScript.send("onFirstAuth", json)

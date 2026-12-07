@@ -13,7 +13,7 @@ export const privateServerCreatedFunctions = {
 			}
 
 			// A refused purchase still answers, with FailureReason or errors set.
-			request.onResponse.push((json) => {
+			request.onRead.push((json) => {
 				const answer = fields(json)
 				const id = answer?.["vipServerId"]
 

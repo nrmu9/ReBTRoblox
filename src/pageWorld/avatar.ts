@@ -81,7 +81,7 @@ export const avatarFunctions = {
 
 		hijackXHR((request) => {
 			if (request.url.endsWith("/set-body-colors")) {
-				request.onResponse.push(() => {
+				request.onRead.push(() => {
 					contentScript.send("updateBodyColors")
 				})
 			}

@@ -289,7 +289,7 @@ export const purchaseFunctions = {
 			if (isCartOrder(request.method, request.url)) {
 				// Without one, the hook doesn't keep the body that lists what's bought.
 				request.onRequest.push(() => {})
-				request.onResponse.push(() => {
+				request.onRead.push(() => {
 					if (isOn()) {
 						void refreshAfterOrder(orderIds(request.body)).catch(() => {})
 					}
@@ -307,7 +307,7 @@ export const purchaseFunctions = {
 			// Without one, the hook doesn't keep the body that names the price.
 			request.onRequest.push(() => {})
 
-			request.onResponse.push((json: unknown) => {
+			request.onRead.push((json: unknown) => {
 				const price = expectedPriceOf(request.body)
 
 				lastSuccess =
