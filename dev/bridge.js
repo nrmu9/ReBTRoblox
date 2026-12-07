@@ -2,10 +2,21 @@
 
 // Local eval bridge for the ReBTRoblox DEV build. No dependencies.
 
+const crypto = require("node:crypto")
+const fs = require("node:fs")
 const http = require("node:http")
+const path = require("node:path")
 
 const HOST = "127.0.0.1"
 const PORT = Number(process.env.BTR_BRIDGE_PORT) || 8787
+// Any other Host is a rebound DNS name pointing a website at us.
+const HOSTS = new Set([`127.0.0.1:${PORT}`, `localhost:${PORT}`])
+const EXTENSION_ORIGIN = /^(moz|chrome)-extension:\/\/[\w-]+$/
+// Read it with: curl -H "x-btr-token: $(cat .bridge-token)" ...
+const TOKEN_FILE = path.join(__dirname, "..", PORT === 8787 ? ".bridge-token" : `.bridge-token-${PORT}`)
+const TOKEN = process.env.BTR_BRIDGE_TOKEN || crypto.randomBytes(16).toString("hex")
+// Ours, not the extension's: running code and reading its logs need the token.
+const TOKEN_ROUTES = new Set(["POST /eval", "GET /logs"])
 
 const JOB_TIMEOUT = 30000
 const POLL_TIMEOUT = 25000
@@ -28,7 +39,6 @@ const reply = (res, code, data) => {
 		"content-type": "application/json",
 		"content-length": Buffer.byteLength(body),
 		"cache-control": "no-store",
-		"access-control-allow-origin": "*",
 	})
 
 	res.end(body)
@@ -169,21 +179,48 @@ const routes = {
 	},
 }
 
-const server = http.createServer(async (req, res) => {
-	const url = new URL(req.url, `http://${HOST}:${PORT}`)
+const sameToken = (given) =>
+	typeof given === "string" &&
+	given.length === TOKEN.length &&
+	crypto.timingSafeEqual(Buffer.from(given), Buffer.from(TOKEN))
 
-	if (req.method === "OPTIONS") {
-		res.writeHead(204, {
-			"access-control-allow-origin": "*",
-			"access-control-allow-methods": "GET, POST, OPTIONS",
-			"access-control-allow-headers": "content-type",
-			"access-control-max-age": "86400",
-		})
-
-		return res.end()
+/** Why a request is refused, or null. Websites are: curl sends no Origin, and the extension its own. */
+const refusal = (req, key, url) => {
+	if (!HOSTS.has(req.headers.host ?? "")) {
+		return "bad host"
 	}
 
-	const route = routes[`${req.method} ${url.pathname}`]
+	const origin = req.headers.origin
+
+	if (origin !== undefined && !EXTENSION_ORIGIN.test(origin)) {
+		return "bad origin"
+	}
+
+	// An <img> or <script> GET from a page carries no Origin, but does say it isn't a fetch.
+	const mode = req.headers["sec-fetch-mode"]
+
+	if (origin === undefined && mode !== undefined && mode !== "cors") {
+		return "bad fetch mode"
+	}
+
+	if (TOKEN_ROUTES.has(key) && !sameToken(req.headers["x-btr-token"] ?? url.searchParams.get("token"))) {
+		return "missing or wrong x-btr-token (see .bridge-token)"
+	}
+
+	return null
+}
+
+const server = http.createServer(async (req, res) => {
+	const url = new URL(req.url, `http://${HOST}:${PORT}`)
+	const key = `${req.method} ${url.pathname}`
+	const refused = refusal(req, key, url)
+
+	if (refused) {
+		req.resume()
+		return reply(res, 403, { error: refused })
+	}
+
+	const route = routes[key]
 
 	if (!route) {
 		return reply(res, 404, { error: "unknown route", routes: Object.keys(routes) })
@@ -200,4 +237,7 @@ const server = http.createServer(async (req, res) => {
 	}
 })
 
-server.listen(PORT, HOST, () => console.log(`btr bridge on http://${HOST}:${PORT}`))
+server.listen(PORT, HOST, () => {
+	fs.writeFileSync(TOKEN_FILE, TOKEN + "\n", { mode: 0o600 })
+	console.log(`btr bridge on http://${HOST}:${PORT}, token in ${path.basename(TOKEN_FILE)}: ${TOKEN}`)
+})

@@ -19,3 +19,7 @@ AMO-LISTING.md
 # Local e2e recordings: never committed, they come from real Roblox pages
 test/e2e/.recordings/
 test/e2e/.output/
+
+# The dev bridge's startup token, and the lock a watch build holds on its output folder.
+.bridge-token*
+/*.watch-lock
