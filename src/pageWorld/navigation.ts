@@ -37,6 +37,41 @@ interface QueryClient {
 	getQueryCache?(): { findAll(filters: { predicate: (query: ChatQuery) => boolean }): ChatQuery[] }
 }
 
+/** Observes the chat's root once it exists; the whole page only until then. */
+const observeChat = (init: MutationObserverInit, onChange: (root: Element) => void) => {
+	let watched: Element | null = null
+
+	const inner = new MutationObserver(() => {
+		if (watched && !watched.isConnected) {
+			inner.disconnect()
+			watched = null
+			outer.observe(document, { childList: true, subtree: true })
+			return
+		}
+
+		if (watched) {
+			onChange(watched)
+		}
+	})
+
+	const find = () => {
+		const root = document.querySelector(".react-chat-root")
+
+		if (!root || root === watched) {
+			return
+		}
+
+		watched = root
+		outer.disconnect()
+		inner.observe(root, init)
+		onChange(root)
+	}
+
+	const outer = new MutationObserver(find)
+	outer.observe(document, { childList: true, subtree: true })
+	find()
+}
+
 export const navigationFunctions = {
 	cacheRobuxAmount: () => {
 		reactHook.hijackConstructor<RobuxProps>(
@@ -133,12 +168,8 @@ export const navigationFunctions = {
 			return null
 		}
 
-		let pending = false
-
-		const mark = () => {
-			pending = false
-
-			for (const shell of document.querySelectorAll<HTMLElement>(
+		observeChat({ childList: true, subtree: true }, (root) => {
+			for (const shell of root.querySelectorAll<HTMLElement>(
 				".react-chat-dialog-shell:not([data-btr-conversation])",
 			)) {
 				const id = conversationOf(shell)
@@ -146,15 +177,7 @@ export const navigationFunctions = {
 					shell.dataset["btrConversation"] = id
 				}
 			}
-		}
-
-		new MutationObserver(() => {
-			if (!pending) {
-				pending = true
-				queueMicrotask(mark)
-			}
-		}).observe(document.documentElement, { childList: true, subtree: true })
-		mark()
+		})
 	},
 	chatJumpTo: (conversationId: string, messageId: string) => {
 		const done = (ok: boolean) => contentScript.send("chatJumpDone", conversationId, messageId, ok)
@@ -508,34 +531,7 @@ export const navigationFunctions = {
 			}
 		}
 
-		let watched: Element | null = null
-
-		const inner = new MutationObserver(() => {
-			if (watched && !watched.isConnected) {
-				inner.disconnect()
-				watched = null
-				outer.observe(document, { childList: true, subtree: true })
-				return
-			}
-
-			check()
-		})
-
-		// The busiest observer on the page, so it stops once the chat is found.
-		const outer = new MutationObserver(() => {
-			const root = document.querySelector(".react-chat-root")
-
-			if (!root || root === watched) {
-				return
-			}
-
-			watched = root
-			outer.disconnect()
-			inner.observe(root, { childList: true, subtree: true, characterData: true })
-			check()
-		})
-
-		outer.observe(document, { childList: true, subtree: true })
+		observeChat({ childList: true, subtree: true, characterData: true }, check)
 	},
 	navigation: () => {
 		reactHook.inject("ul.navbar-right", (elem) => {
