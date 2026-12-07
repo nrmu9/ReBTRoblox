@@ -69,6 +69,9 @@ jobs:
             exit 1
           fi
 
+      - name: Check the What's New notes
+        run: node dev/whatsNewCheck.js "$GITHUB_REF_NAME"
+
       # Only whether the secrets exist leaves this job, never their values.
       - name: Read the store settings
         id: stores
