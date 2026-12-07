@@ -1,4 +1,5 @@
-import { defineSettings, hidden, toggle } from "@/platform/settings/declare"
+import { choice, defineSettings, hidden, toggle } from "@/platform/settings/declare"
+import { FRIENDS_TABS } from "@/features/site/defaultTabs"
 
 export const profileSettings = defineSettings("profile", {
 	enabled: toggle({
@@ -113,6 +114,14 @@ export const profileSettings = defineSettings("profile", {
 		desc: "Lets you pin friends so they come first on Home, your profile and your friends list. Pin from the ... menu on their profile or the pin on their tile",
 		requires: "none",
 		panel: { page: "profile", order: 170 },
+	}),
+	friendsTab: choice({
+		default: "none",
+		options: FRIENDS_TABS,
+		label: "Default Friends Tab",
+		desc: "Which tab friends lists open on when the link doesn't pick one. Requests only applies to your own",
+		requires: "none",
+		panel: { page: "profile", order: 175 },
 	}),
 	// JSON list of the friends pinned first, in the order they were pinned
 	pinnedFriendIds: hidden({ default: "", private: true }),

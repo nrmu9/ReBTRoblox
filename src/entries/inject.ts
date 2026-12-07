@@ -16,11 +16,13 @@ import type { CashOption, InitArgs, InjectedName, PageSettings } from "@/platfor
 import { leave } from "@/dom/leave"
 import { EAGER_HOOKS } from "@/pageWorld/eagerHooks"
 import { mark } from "@/dev/perf"
+import { openDefaultTab } from "@/pageWorld/defaultTab"
 
 // Runs at document_start: the content bundle can land after Roblox renders, too late for hooks.
 
 mark("inject")
 markEarlyPages()
+openDefaultTab()
 
 let applySettings: ((...args: InitArgs) => void) | null = null
 

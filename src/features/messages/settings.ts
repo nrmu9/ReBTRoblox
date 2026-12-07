@@ -1,4 +1,5 @@
-import { defineSettings, toggle } from "@/platform/settings/declare"
+import { choice, defineSettings, toggle } from "@/platform/settings/declare"
+import { MESSAGES_TABS } from "@/features/site/defaultTabs"
 
 export const messageSettings = defineSettings("messages", {
 	enabled: toggle({
@@ -18,5 +19,12 @@ export const messageSettings = defineSettings("messages", {
 		label: "Jump to Page",
 		desc: "Lets you type a page number to jump to it",
 		panel: { page: "messages", order: 20 },
+	}),
+	defaultTab: choice({
+		default: "none",
+		options: MESSAGES_TABS,
+		label: "Default Tab",
+		desc: "Which tab your messages open on, from the sidebar or any link that doesn't pick one",
+		panel: { page: "messages", order: 30 },
 	}),
 })

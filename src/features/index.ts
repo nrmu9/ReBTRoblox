@@ -7,6 +7,7 @@ import { chatLayoutFeature } from "@/features/chat/chatLayout"
 import { chatSearchFeature } from "@/features/chat/chatSearch"
 import { fastSearchFeature } from "@/features/search/fastSearch"
 import { slashSearchFeature } from "@/features/search/slashSearch"
+import { messagesTabLinksFeature } from "@/features/messages/tabLinks"
 import { hiddenPageRedirectFeature } from "@/features/hiddenPages/detect"
 import { lessPlusFeature } from "@/features/navigation/lessPlus"
 import { createNavigationFeature, navigationFeature } from "@/features/navigation/navigation"
@@ -60,6 +61,7 @@ export const SITE_FEATURES = [
 	navbarRobuxCashFeature,
 	fastSearchFeature,
 	slashSearchFeature,
+	messagesTabLinksFeature,
 	robuxAfterPurchaseFeature,
 	sendRobuxSheetFeature,
 	buyWithoutReloadFeature,
