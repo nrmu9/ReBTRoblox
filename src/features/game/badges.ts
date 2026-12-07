@@ -3,12 +3,11 @@ import { html } from "@/dom/html"
 import { refreshButton } from "@/ui/button"
 import { clockFormat } from "@/util/clock"
 import { GAME } from "@/features/game/dom"
-import { api, orNull } from "@/api"
+import { awarded } from "@/api/cache/awarded"
 import { loggedInUserPromise } from "@/runtime/user"
 import { dateSince, dateFormat } from "@/util/date"
 import { on } from "@/dom/events"
 import { req, findAll, find } from "@/dom/query"
-import { delay } from "@/util/delay"
 
 // The game's badge list: links, room for long descriptions, compact stats and which you own.
 
@@ -115,30 +114,11 @@ interface QueuedBadge {
 	badgeId: number
 }
 
-/** When each badge was awarded to you, or null for one you don't have, as last asked on this page. */
-const awarded = new Map<number, string | null>()
-
-// Roblox allows 10 awarded dates calls a minute, which See More and sorting can use up.
-const RETRY_WAITS = [10e3, 30e3, 60e3]
-
-const askAwarded = async (userId: number, badgeIds: number[], signal: AbortSignal) => {
-	for (let tried = 0; ; tried++) {
-		const entries = await orNull(api.badges.awardedDates({ userId, badgeIds }))
-		const wait = RETRY_WAITS[tried]
-
-		if (entries || wait === undefined || signal.aborted) {
-			return entries
-		}
-
-		await delay(wait, signal).catch(() => {})
-	}
-}
-
 const markOwned = (row: HTMLElement, date: string | null) => {
 	row.classList.toggle("btr-notowned", date === null)
 	find(row, ".btr-unlock-date")?.remove()
 
-	if (date !== null) {
+	if (date) {
 		const awardedDate = new Date(date)
 		find(row, ".badge-data-container")?.append(
 			html` <span class="btr-unlock-date" title="${dateSince(awardedDate)}">
@@ -156,25 +136,17 @@ const showOwned = async (list: QueuedBadge[], signal: AbortSignal, fresh = false
 		return
 	}
 
-	const ask = [...new Set(list.map((x) => x.badgeId).filter((id) => fresh || !awarded.has(id)))]
-
-	if (ask.length) {
-		const entries = await askAwarded(userId, ask, signal)
-
-		if (!entries) {
-			return
-		}
-
-		for (const id of ask) {
-			awarded.set(id, entries.find((x) => x.badgeId === id)?.awardedDate ?? null)
-		}
-	}
+	const dates = await awarded.getMany(
+		userId,
+		list.map((x) => x.badgeId),
+		{ signal, fresh },
+	)
 
 	for (const { row, badgeId } of list) {
-		const date = awarded.get(badgeId)
+		const date = dates.get(badgeId)
 
 		if (date !== undefined) {
-			markOwned(row, date)
+			markOwned(row, date === false ? null : date)
 		}
 	}
 }

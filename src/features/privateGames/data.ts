@@ -44,8 +44,6 @@ export interface Maturity {
 	descriptors: string[]
 }
 
-const num = (value: unknown): number | null =>
-	typeof value === "number" && Number.isFinite(value) ? value : null
 const str = (value: unknown): string | null => (typeof value === "string" && value ? value : null)
 
 export const getPlaceInfo = async (placeId: number): Promise<PlaceInfo | null> => {
@@ -156,37 +154,6 @@ export const getMaturity = async (universeId: number): Promise<Maturity | null> 
 export const getThumbnails = async (universeId: number, count: number): Promise<string[]> => {
 	const shots = await gameShots(universeId, "768x432", count)
 	return (shots?.thumbnails ?? []).flatMap((thumb) => (thumb.imageUrl ? [thumb.imageUrl] : []))
-}
-
-export interface Badge {
-	id: number
-	name: string
-	description: string
-	winRate: number
-	wonYesterday: number
-	wonEver: number
-}
-
-export const getBadges = async (universeId: number): Promise<Badge[]> => {
-	const page = await orNull(api.badges.ofUniverse({ universeId, limit: 100, sortOrder: "Asc" }))
-
-	return (page?.items ?? []).flatMap((badge): Badge[] => {
-		const id = num(field(badge, "id"))
-
-		return id && field(badge, "enabled") !== false
-			? [
-					{
-						id,
-						name: str(field(badge, "displayName")) ?? str(field(badge, "name")) ?? "",
-						description:
-							str(field(badge, "displayDescription")) ?? str(field(badge, "description")) ?? "",
-						winRate: num(field(badge, "statistics", "winRatePercentage")) ?? 0,
-						wonYesterday: num(field(badge, "statistics", "pastDayAwardedCount")) ?? 0,
-						wonEver: num(field(badge, "statistics", "awardedCount")) ?? 0,
-					},
-				]
-			: []
-	})
 }
 
 export const getIcons = (type: ThumbType, ids: number[]): Promise<Map<number, string>> =>

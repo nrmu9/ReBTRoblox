@@ -1,28 +1,22 @@
 import { defineFeature } from "@/runtime/define"
 import { watch } from "@/dom/watch"
 import { html } from "@/dom/html"
-import { api, endpointOf, orNull } from "@/api"
 import { isId } from "@/api/check"
-import { formatNumber, formatUrlName } from "@/util"
 import {
 	BADGE_SORTS,
 	isBadgeSort,
 	needsOwnership,
-	parseBadges,
 	sortBadges,
 	sortDate,
 	type BadgeSort,
 	type GameBadge,
 } from "@/features/game/badgeSorts"
 import { getIcons } from "@/features/privateGames/data"
-import { badgeRarity } from "@/features/privateGames/status"
-import { waitForRobloxResponse } from "@/api/robloxResponses"
+import { badgeRow, getBadges } from "@/features/game/badgeList"
 import { SETTINGS } from "@/platform/settings"
-import { inBatches } from "@/api/helpers"
-import { BATCH } from "@/api/batches"
+import { awarded } from "@/api/cache/awarded"
 import { loggedInUserPromise } from "@/runtime/user"
 import { on } from "@/dom/events"
-import { dateFormat } from "@/util/date"
 import { req } from "@/dom/query"
 
 const SORT_SETTING = "gamedetails.badgeSortBy"
@@ -32,76 +26,18 @@ const GRID_SETTING = "gamedetails.badgeGrid"
 const FIRST_SHOWN = { list: 3, grid: 12 }
 const SHOW_MORE = { list: 15, grid: 24 }
 
-// Past this many pages a game's badges are cut short rather than asked for forever.
-const MAX_PAGES = 20
-
-// Roblox has usually asked for the first page already, by the time its list shows.
-const REUSE_WAIT = 1500
-
-const badgeLists = new Map<number, Promise<GameBadge[] | null>>()
 const ownedLists = new Map<string, Promise<Set<number> | null>>()
 const icons = new Map<number, string>()
 
-const readBadgePage = endpointOf("badges.ofUniverse").parse
+// Shares its answers with the owned marks on Roblox's own rows, which then ask nothing more.
+const fetchOwned = async (userId: number, badgeIds: number[]): Promise<Set<number> | null> => {
+	const dates = await awarded.getMany(userId, badgeIds)
 
-const fetchBadges = async (universeId: number): Promise<GameBadge[] | null> => {
-	const base = `https://badges.roblox.com/v1/universes/${universeId}/badges?`
-	let robloxUrl = ""
-	const reused = await waitForRobloxResponse((url, json) => {
-		const match = url.startsWith(base) && !url.includes("cursor=") && readBadgePage(json) !== null
-		robloxUrl = match ? url : robloxUrl
-		return match
-	}, REUSE_WAIT)
-
-	// The later pages in the same language Roblox asked for the first in.
-	const languageCode = new URL(robloxUrl || base).searchParams.get("languageCode")
-	const params = { universeId, limit: 100, sortOrder: "Asc", languageCode } as const
-	const first = reused ? readBadgePage(reused) : await orNull(api.badges.ofUniverse(params))
-
-	if (!first) {
+	if (dates.size < new Set(badgeIds).size) {
 		return null
 	}
 
-	const all = [...first.items]
-	let cursor = first.next
-
-	for (let page = 1; cursor && page < MAX_PAGES; page++) {
-		const next = await orNull(api.badges.ofUniverse({ ...params, cursor }))
-
-		if (!next) {
-			return null
-		}
-
-		all.push(...next.items)
-		cursor = next.next
-	}
-
-	return parseBadges(all)
-}
-
-export const getBadges = (universeId: number): Promise<GameBadge[] | null> => {
-	let found = badgeLists.get(universeId)
-
-	if (!found) {
-		found = fetchBadges(universeId)
-		badgeLists.set(universeId, found)
-		// A failure is asked again next time rather than kept.
-		void found.then((badges) => badges ?? badgeLists.delete(universeId))
-	}
-
-	return found
-}
-
-const fetchOwned = async (userId: number, badgeIds: number[]): Promise<Set<number> | null> => {
-	let failed = false
-
-	const awarded = await inBatches(badgeIds, BATCH.awardedDates, async (batch) => {
-		const entries = await orNull(api.badges.awardedDates({ userId, badgeIds: batch }))
-		failed ||= !entries
-		return entries ?? []
-	})
-
-	return failed ? null : new Set(awarded.map((entry) => entry.badgeId))
+	return new Set([...dates].filter(([, date]) => date !== false).map(([id]) => id))
 }
 
 const getOwned = async (universeId: number, badges: GameBadge[]) => {
@@ -134,53 +70,6 @@ const loadIcons = async (badgeIds: number[]) => {
 			icons.set(id, url)
 		}
 	}
-}
-
-/** The same markup as Roblox's own rows, so the page's badge tweaks apply to these too. */
-const badgeRow = (badge: GameBadge, dateOf: "created" | "updated" | null) => {
-	const row = html`<li class="stack-row badge-row btr-sorted-badge">
-		<div class="badge-image">
-			<a href="https://www.roblox.com/badges/${badge.id}/${formatUrlName(badge.name)}"
-				><span class="thumbnail-2d-container badge-image-container"></span
-			></a>
-		</div>
-		<div class="badge-content">
-			<div class="badge-data-container">
-				<div class="font-header-2 badge-name">${badge.name}</div>
-				<p class="para-overflow">${badge.description}</p>
-			</div>
-			<ul class="badge-stats-container">
-				<li>
-					<div class="text-label">Rarity</div>
-					<div class="font-header-2 badge-stats-info">${badgeRarity(badge.winRate * 100)}</div>
-				</li>
-				<li>
-					<div class="text-label">Won Yesterday</div>
-					<div class="font-header-2 badge-stats-info">${formatNumber(badge.wonYesterday)}</div>
-				</li>
-				<li>
-					<div class="text-label">Won Ever</div>
-					<div class="font-header-2 badge-stats-info">${formatNumber(badge.wonEver)}</div>
-				</li>
-			</ul>
-		</div>
-	</li>`
-
-	const icon = icons.get(badge.id)
-	if (icon) {
-		req(row, ".badge-image-container").append(html`<img src="${icon}" alt="" />`)
-	}
-
-	const date = dateOf && badge[dateOf]
-	if (date) {
-		req(row, ".badge-name").after(
-			html`<div class="btr-badge-date text-label">
-				${dateOf === "created" ? "Created" : "Updated"} ${dateFormat(new Date(date), "MMM D, YYYY")}
-			</div>`,
-		)
-	}
-
-	return row
 }
 
 const LIST_ICON = html`<svg viewBox="0 0 16 16" aria-hidden="true">
@@ -265,7 +154,9 @@ const setup = (container: HTMLElement, universeId: number, signal: AbortSignal) 
 
 		const dateOf = sortDate(sort)
 		for (const badge of page) {
-			list.append(badgeRow(badge, dateOf))
+			const row = badgeRow(badge, icons.get(badge.id), dateOf)
+			row.classList.add("btr-sorted-badge")
+			list.append(row)
 		}
 
 		more.hidden = shown >= sorted.length

@@ -8,7 +8,7 @@ import { button, iconButton } from "@/ui/button"
 import { textInput } from "@/ui/input"
 import { iconClass } from "@/ui/types"
 import { GAME, gameUniverseId } from "@/features/game/dom"
-import { getBadges } from "@/features/game/badgeSort"
+import { getBadges } from "@/features/game/badgeList"
 import { badgeIdOfUrl, compareSummary, earnedLabel, earnedTitle } from "@/features/badges/earned"
 import { clockFormat } from "@/util/clock"
 

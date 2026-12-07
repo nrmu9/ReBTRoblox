@@ -6,14 +6,12 @@ import { formatNumber, formatUrlName } from "@/util"
 import { SETTINGS } from "@/platform/settings"
 import { thumbnails } from "@/api/cache"
 import {
-	type Badge,
 	type Creator,
 	type GameInfo,
 	type Maturity,
 	type PlaceInfo,
 	type Playability,
 	creatorFromPlace,
-	getBadges,
 	getGameInfo,
 	getMaturity,
 	getPlaceInfo,
@@ -21,7 +19,8 @@ import {
 	getThumbnails,
 	getVotes,
 } from "@/features/privateGames/data"
-import { badgeRarity, playabilityText, statusIcon } from "@/features/privateGames/status"
+import { badgeRow, getBadges } from "@/features/game/badgeList"
+import { playabilityText, statusIcon } from "@/features/privateGames/status"
 import { applyPageStyles } from "@/features/privateGames/styles"
 import { loadStore } from "@/features/privateGames/store"
 import { on } from "@/dom/events"
@@ -241,46 +240,11 @@ const maturityDetails = (maturity: Maturity) =>
 		</div>
 	</div>`
 
-const badgeRow = (badge: Badge, icon: string | undefined) => {
-	const row = html`<li class="stack-row badge-row">
-		<div class="badge-image">
-			<a href="https://www.roblox.com/badges/${badge.id}/${formatUrlName(badge.name)}"
-				><span class="thumbnail-2d-container badge-image-container"></span
-			></a>
-		</div>
-		<div class="badge-content">
-			<div class="badge-data-container">
-				<div class="font-header-2 badge-name">${badge.name}</div>
-				<p class="para-overflow">${badge.description}</p>
-			</div>
-			<ul class="badge-stats-container">
-				<li>
-					<div class="text-label">Rarity</div>
-					<div class="font-header-2 badge-stats-info">${badgeRarity(badge.winRate * 100)}</div>
-				</li>
-				<li>
-					<div class="text-label">Won Yesterday</div>
-					<div class="font-header-2 badge-stats-info">${formatNumber(badge.wonYesterday)}</div>
-				</li>
-				<li>
-					<div class="text-label">Won Ever</div>
-					<div class="font-header-2 badge-stats-info">${formatNumber(badge.wonEver)}</div>
-				</li>
-			</ul>
-		</div>
-	</li>`
-
-	if (icon) {
-		req(row, ".badge-image-container").append(html`<img src="${icon}" alt="" />`)
-	}
-
-	return row
-}
-
 const loadBadges = async (section: HTMLElement, universeId: number) => {
-	const badges = await getBadges(universeId)
+	// Roblox's page never asked for them, so there is no answer of its to wait for.
+	const badges = await getBadges(universeId, false)
 
-	if (!badges.length) {
+	if (!badges?.length) {
 		return
 	}
 
