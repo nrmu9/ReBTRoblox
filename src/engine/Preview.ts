@@ -34,6 +34,9 @@ type AnimId = number | string
 type PlayerType = "R6" | "R15"
 type OutfitType = "Outfit" | "Player"
 type OutfitArgs = [outfitId?: number | null | undefined, outfitType?: OutfitType | undefined]
+
+const outfitKey = ([outfitId, outfitType]: OutfitArgs = []) =>
+	outfitId && outfitType ? `${outfitType}:${outfitId}` : "current"
 type OutfitChoice = "custom" | "current" | "bundle" | "default" | `plr-${string}`
 
 const SCALE_NAMES = ["height", "width", "head", "depth", "proportion", "bodyType"] as const
@@ -413,11 +416,23 @@ export class AvatarPreviewer extends EventEmitter {
 				}
 			}
 
-			this.scene.start()
+			this.syncDrawing()
 			this.trigger("enabled")
 		} else {
-			this.scene.stop()
+			this.syncDrawing()
 			this.trigger("disabled")
+		}
+	}
+
+	shouldDraw() {
+		return this.enabled
+	}
+
+	syncDrawing() {
+		if (this.shouldDraw()) {
+			this.scene.start()
+		} else {
+			this.scene.stop()
 		}
 	}
 
@@ -462,7 +477,17 @@ export class AvatarPreviewer extends EventEmitter {
 		}
 	}
 
-	setOutfit(outfitId: number | null | undefined, outfitType?: OutfitType) {
+	setOutfit(outfitId: number | null | undefined, outfitType?: OutfitType, reload = false) {
+		const key = outfitKey([outfitId, outfitType])
+		const pending = this.shouldLoadOutfit ?? (this.outfitDebounce != null ? this.lastOutfitArgs : null)
+		const same = pending
+			? outfitKey(pending) === key
+			: this.outfitLoaded && outfitKey(this.lastOutfitArgs) === key
+
+		if (same && !reload) {
+			return
+		}
+
 		this.outfitLoaded = false
 
 		if (this.enabled) {
@@ -550,7 +575,7 @@ export class AvatarPreviewer extends EventEmitter {
 	}
 
 	onOutfitLoaded(data: Appearance) {
-		this.appearance = JSON.parse(JSON.stringify(data))
+		this.appearance = structuredClone(data)
 
 		this.avatar.setScales(data.scales)
 		this.avatar.setBodyColors(data.bodyColors)
@@ -797,11 +822,19 @@ export class ItemPreviewer extends AvatarPreviewer {
 	declare destroyed?: boolean
 	declare hasBundleAnims?: boolean
 	declare hasDropdown?: boolean
+	declare onScreen: boolean
+	declare visibility: IntersectionObserver
 
 	constructor() {
 		super()
 
-		window.scene = this.scene
+		this.onScreen = false
+		this.visibility = new IntersectionObserver((entries) => {
+			const entry = entries[entries.length - 1]
+			this.onScreen = !!entry?.isIntersecting
+			this.syncDrawing()
+		})
+
 		this.currentOutfit = "current"
 		this.isVisible = false
 		this.animMap = {}
@@ -809,6 +842,7 @@ export class ItemPreviewer extends AvatarPreviewer {
 		const container = html`<div class="btr-preview-container-itempage"></div>`
 		container.append(this.container)
 		this.container = container
+		this.visibility.observe(container)
 
 		const typeSwitch = (this.typeSwitch = html` <div class="btr-playertype-switch" role="group">
 			<button type="button" data-type="R6">R6</button>
@@ -1395,37 +1429,36 @@ export class ItemPreviewer extends AvatarPreviewer {
 		}
 
 		this.destroyed = true
+		this.visibility.disconnect()
 		this.setEnabled(false)
 		this.setVisible(false)
 		this.avatar.disposeEffects()
 		this.scene.dispose()
-
-		if (window.scene === this.scene) {
-			window.scene = null
-		}
 	}
 
 	selectOutfit(target: OutfitChoice) {
 		if (this.currentOutfit === target) {
 			return
 		}
+		// Custom changed the scales of the loaded appearance.
+		const reload = this.currentOutfit === "custom"
 		this.currentOutfit = target
 
 		switch (target) {
 			case "custom":
 				break
 			case "current":
-				this.setOutfit(null)
+				this.setOutfit(null, undefined, reload)
 				break
 			case "bundle":
-				this.setOutfit(this.bundleOutfitId, "Outfit")
+				this.setOutfit(this.bundleOutfitId, "Outfit", reload)
 				break
 			case "default":
-				this.setOutfit(DEFAULT_OUTFIT_ID, "Outfit")
+				this.setOutfit(DEFAULT_OUTFIT_ID, "Outfit", reload)
 				break
 			default:
 				if (target.startsWith("plr-")) {
-					this.setOutfit(+target.slice(4), "Player")
+					this.setOutfit(+target.slice(4), "Player", reload)
 				}
 		}
 
@@ -1466,6 +1499,11 @@ export class ItemPreviewer extends AvatarPreviewer {
 		this.isVisible = !!bool
 
 		this.updateParent()
+		this.syncDrawing()
+	}
+
+	override shouldDraw() {
+		return this.enabled && this.isVisible && this.onScreen
 	}
 
 	updateParent() {
@@ -1857,7 +1895,6 @@ export const HoverPreview = (() => {
 	const initPreview = (): AvatarPreviewer => {
 		const created = new AvatarPreviewer()
 		preview = created
-		window.preview = created
 
 		created.avatar.on("layeredRequestStateChanged", () => {
 			if (created.container.parentNode) {
@@ -1866,6 +1903,15 @@ export const HoverPreview = (() => {
 		})
 
 		created.container.style.pointerEvents = "none"
+
+		// Nothing on the page offers a Retry here, so a context that stays lost is replaced.
+		created.scene.on("contextLost", () => {
+			setTimeout(() => {
+				if (created.scene.contextLost) {
+					created.scene.rebuildRenderer()
+				}
+			}, CONTEXT_RESTORE_WAIT)
+		})
 
 		created.scene.cameraControlsEnabled = false
 		created.scene.cameraSlideEnabled = false
@@ -1966,11 +2012,7 @@ export const HoverPreview = (() => {
 			}
 		}
 
-		if (typeof requestIdleCallback === "function") {
-			requestIdleCallback(() => void warmUp(), { timeout: 3000 })
-		} else {
-			setTimeout(() => void warmUp(), 1000)
-		}
+		requestIdleCallback(() => void warmUp(), { timeout: 3000 })
 	}
 
 	/** First, which wearable or animation each lookup found; then the bundle's own outfit, if any. */

@@ -6,6 +6,8 @@ import { IS_DEV_MODE } from "@/platform/env"
 /** three r155+ uses physical light units; PI is three's documented compensation. */
 const LIGHT_COMPENSATION = Math.PI
 
+const MAX_PIXEL_RATIO = 2
+
 type Avatar = InstanceType<typeof RBXAvatar.Avatar>
 
 interface ListenerGroup {
@@ -43,6 +45,10 @@ export const RBXScene = (() => {
 	// declare, as ES2022 fields would emit and reset what the constructors set.
 	class Scene extends EventEmitter {
 		declare _prevRes: { width: number; height: number }
+		declare sizedParent: HTMLElement | null
+		declare sizeObserver: ResizeObserver
+		declare sizeDirty: boolean
+		declare pixelRatio: number
 		declare cameraControlsEnabled: boolean
 		declare cameraMinZoom: number
 		declare cameraMaxZoom: number
@@ -73,6 +79,12 @@ export const RBXScene = (() => {
 		constructor(sharedRenderer?: THREE.WebGLRenderer) {
 			super()
 			this._prevRes = { width: -1, height: -1 }
+			this.sizedParent = null
+			this.sizeDirty = true
+			this.pixelRatio = 1
+			this.sizeObserver = new ResizeObserver(() => {
+				this.sizeDirty = true
+			})
 			this.cameraControlsEnabled = true
 
 			this.cameraMinZoom = 1.5
@@ -267,28 +279,62 @@ export const RBXScene = (() => {
 			this.renderer = renderer
 			this.watchContext(canvas)
 			this._prevRes = { width: -1, height: -1 }
+			this.sizeDirty = true
 			old.dispose()
 
 			this.contextLost = false
 			this.trigger("contextRestored")
 		}
 
-		update() {
+		updateSize() {
 			const parent = this.canvas.parentElement
-			if (parent) {
-				const width = parent.clientWidth
-				const height = parent.clientHeight
-				const res = this._prevRes
 
-				if (width !== res.width || height !== res.height) {
-					res.width = width
-					res.height = height
+			if (parent !== this.sizedParent) {
+				this.sizeObserver.disconnect()
 
-					this.renderer.setSize(width, height, false)
-					this.camera.aspect = height === 0 ? 0 : width / height
-					this.camera.updateProjectionMatrix()
+				if (parent) {
+					this.sizeObserver.observe(parent, { box: "border-box" })
 				}
+
+				this.sizedParent = parent
+				this.sizeDirty = true
 			}
+
+			const pixelRatio = this.sharesRenderer
+				? 1
+				: Math.min(window.devicePixelRatio || 1, MAX_PIXEL_RATIO)
+
+			if (pixelRatio !== this.pixelRatio) {
+				this.pixelRatio = pixelRatio
+				this.sizeDirty = true
+			}
+
+			if (!parent || !this.sizeDirty) {
+				return
+			}
+
+			this.sizeDirty = false
+			const width = parent.clientWidth
+			const height = parent.clientHeight
+			const res = this._prevRes
+
+			if (
+				width !== res.width ||
+				height !== res.height ||
+				this.renderer.getPixelRatio() !== pixelRatio
+			) {
+				res.width = width
+				res.height = height
+
+				this.renderer.setPixelRatio(pixelRatio)
+				this.renderer.setSize(width, height, false)
+				this.camera.aspect = height === 0 ? 0 : width / height
+				this.camera.updateProjectionMatrix()
+			}
+		}
+
+		update() {
+			this.updateSize()
 
 			this.cameraDir.set(0, 0, 1).applyEuler(this.cameraRotation)
 
@@ -348,6 +394,8 @@ export const RBXScene = (() => {
 				this.stop()
 			}
 			this.canvas.remove()
+			this.sizeObserver.disconnect()
+			this.sizedParent = null
 
 			for (const listener of this.listeners) {
 				for (const params of Object.entries(listener.events)) {
@@ -493,6 +541,11 @@ export const RBXScene = (() => {
 			if (!this.sharesRenderer) {
 				this.renderer.clippingPlanes.push(this.groundClip)
 			}
+		}
+
+		override dispose() {
+			this.avatar.dispose()
+			super.dispose()
 		}
 
 		override update() {
