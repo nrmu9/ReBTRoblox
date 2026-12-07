@@ -146,6 +146,9 @@ export interface FoundItem extends CatalogPrice {
 	name: string
 	url: string
 	creator: string
+	/** As the catalog gives them, for hiding by creator. */
+	creatorTargetId: unknown
+	creatorType: unknown
 }
 
 const itemAnswers = new AnswerCache<FoundItem[]>(CACHED_QUERIES)
@@ -171,6 +174,8 @@ export const searchItems = (query: string, limit: number, signal: AbortSignal): 
 				name: item["name"],
 				url: `https://www.roblox.com/${bundle ? "bundles" : "catalog"}/${item["id"]}/`,
 				creator: isText(item["creatorName"], 100) ? item["creatorName"] : "",
+				creatorTargetId: item["creatorTargetId"],
+				creatorType: item["creatorType"],
 				price: optionalNumber(item["price"]),
 				lowestPrice: optionalNumber(item["lowestPrice"]),
 				lowestResalePrice: optionalNumber(item["lowestResalePrice"]),

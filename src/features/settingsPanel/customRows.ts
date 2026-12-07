@@ -13,6 +13,15 @@ export const CUSTOM_ROWS = {
 		panel: { page: "general", section: "robuxToCash", order: 10 },
 		owns: ["general.robuxToUSDRate", "general.robuxToCashCustom"],
 	},
+	hiddenList: { panel: { page: "general", section: "hidden", order: 10 }, owns: ["general.hiddenThings"] },
+	hiddenKeywords: {
+		panel: { page: "general", section: "hiddenKeywords", order: 10 },
+		owns: ["general.hiddenKeywords"],
+	},
+	alwaysShown: {
+		panel: { page: "general", section: "hiddenKeywords", order: 20 },
+		owns: ["general.alwaysShown"],
+	},
 	navEditor: {
 		panel: { page: "navigation", order: 40 },
 		owns: ["navigation.elements", "navigation.order", "navigation.hiddenItems"],

@@ -32,6 +32,7 @@ import { usernameTitleFeature } from "@/features/profile/usernameTitle"
 import { quickRemoveFriendsFeature } from "@/features/social/quickRemove"
 import { sendRobuxProfileFeature } from "@/features/robux/sendRobux"
 import { friendCardSubplacesFeature, profileSubplaceFeature } from "@/features/social/subplace"
+import { profileHideMenuFeature } from "@/features/hiding/creatorMenus"
 
 // Profile, friends, banned profile and account pages, run from js/pages/people.js; each list starts in order.
 
@@ -44,6 +45,7 @@ export const profile = [
 	profilePinFriendFeature,
 	profileNotesFeature,
 	profileLabelsFeature,
+	profileHideMenuFeature,
 	wearingGroupsFeature,
 	avatarDownloadFeature,
 	outfitsViewerFeature,

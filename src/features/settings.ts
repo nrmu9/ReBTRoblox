@@ -6,6 +6,7 @@ import { catalogSettings } from "@/features/catalog/settings"
 import { createSettings } from "@/features/create/settings"
 import { dislikeSettings, gameSettings } from "@/features/game/settings"
 import { groupSettings } from "@/features/groups/settings"
+import { hidingSettings } from "@/features/hiding/settings"
 import { groupHiddenGameSettings, profileHiddenGameSettings } from "@/features/hiddenGames/settings"
 import { bannedProfileSettings, hiddenItemSettings } from "@/features/hiddenPages/settings"
 import { homeSettings } from "@/features/home/settings"
@@ -31,6 +32,7 @@ export const DEFAULT_SETTINGS = assembleSchema(
 	robuxSettings,
 	privacySettings,
 	dislikeSettings,
+	hidingSettings,
 	quickPlaySettings,
 	bookmarkSettings,
 	previewSettings,

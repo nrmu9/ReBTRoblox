@@ -4,6 +4,7 @@ import type { CustomRowId } from "@/features/settingsPanel/customRows"
 import { errorLogCard } from "@/features/settingsPanel/errors"
 import { experimentRows } from "@/features/settingsPanel/experiments"
 import { friendLabelsRows } from "@/features/settingsPanel/friendLabels"
+import { hidingRows } from "@/features/settingsPanel/hiding"
 import { homeRowsRow, homeSectionsRow } from "@/features/settingsPanel/homeRows"
 import { navigationEditorRows } from "@/features/settingsPanel/navigation"
 import { robuxToCashRow } from "@/features/settingsPanel/robuxToCash"
@@ -15,6 +16,7 @@ import { unlistedCard } from "@/features/settingsPanel/unlisted"
  */
 export const CUSTOM_RENDERERS = {
 	robuxToCash: robuxToCashRow,
+	...hidingRows,
 	navEditor: navigationEditorRows,
 	homeSections: homeSectionsRow,
 	homeRows: homeRowsRow,

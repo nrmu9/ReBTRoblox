@@ -2252,6 +2252,21 @@ html
 	mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7 3.5h10a1.5 1.5 0 0 1 1.5 1.5v15.1a.6.6 0 0 1-.95.49L12 16.6l-5.55 4a.6.6 0 0 1-.95-.49V5A1.5 1.5 0 0 1 7 3.5z' fill='black' stroke='black' stroke-width='1.75' stroke-linejoin='round'/%3E%3C/svg%3E");
 }
 
+/* An eye crossed out, drawn like Foundation's outline icons. */
+.icon.btr-icon-hide {
+	display: inline-block;
+	background-color: currentColor;
+	mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cmask id='m'%3E%3Crect width='24' height='24' fill='white'/%3E%3Cpath d='M4 4l16 16' stroke='black' stroke-width='4.5'/%3E%3C/mask%3E%3Cg mask='url(%23m)' fill='none' stroke='black' stroke-width='1.75'%3E%3Cpath d='M2.75 12s3.4-6.25 9.25-6.25S21.25 12 21.25 12s-3.4 6.25-9.25 6.25S2.75 12 2.75 12z' stroke-linejoin='round'/%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3C/g%3E%3Cpath d='M4.75 4.75l14.5 14.5' stroke='black' stroke-width='1.75' stroke-linecap='round'/%3E%3C/svg%3E")
+		center / 100% 100% no-repeat;
+}
+
+/* Hidden after it was drawn; Roblox's answers leave the rest out before it draws them. */
+[data-btr-hidden],
+.btr-hidden-card,
+.item-list-item-card:has(.btr-hidden-card) {
+	display: none !important;
+}
+
 .btr-qp-thumb {
 	position: relative;
 }
@@ -2294,7 +2309,8 @@ a:hover .btr-qp,
 }
 
 .btr-qp-servers,
-.btr-qp-bookmark {
+.btr-qp-bookmark,
+.btr-qp-hide {
 	flex: none;
 }
 

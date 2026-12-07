@@ -15,6 +15,8 @@ import {
 	type RecentGame,
 } from "@/features/home/continueOrder"
 import { req, toArray } from "@/dom/query"
+import { isHidden } from "@/features/hiding/rules"
+import { currentRules } from "@/features/hiding/store"
 
 // Cards are ordered with CSS, so Roblox's own drawing of the row is never disturbed.
 
@@ -91,6 +93,14 @@ const orderRow = (games: RecentGame[], maxNew: number) => {
 
 	if (!list) {
 		return 0
+	}
+
+	const rules = currentRules()
+
+	if (rules) {
+		games = games.filter(
+			(game) => !isHidden(rules, { kind: "game", id: game.universeId, name: game.name }),
+		)
 	}
 
 	const cards = toArray(list.children).filter((child): child is HTMLElement => child instanceof HTMLElement)

@@ -18,6 +18,8 @@ export const EAGER_HOOKS = [
 	["missingPictures", "general.missingPictures"],
 	["friendActions", "profile.friendLog"],
 	["filterGames"],
+	["filterItems"],
+	["filterSearchGames"],
 	["ignoreR6Warning"],
 	["hijackAuth"],
 	["webpackHook", "create.enabled"],

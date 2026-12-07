@@ -3411,3 +3411,45 @@ div.btr-setting-text {
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
+
+/* Hidden games and items */
+
+.btr-hiding-add-controls {
+	display: flex;
+	gap: 8px;
+	width: 100%;
+}
+
+.btr-hiding-add-controls .btr-exp-input {
+	flex: 1;
+	min-width: 0;
+	font-family: inherit;
+}
+
+.btr-hiding-add-note,
+.btr-hiding-problems {
+	width: 100%;
+	color: var(--btr-alert-content);
+}
+
+.btr-hiding-problems {
+	white-space: pre-line;
+}
+
+.btr-hiding-add-note[hidden],
+.btr-hiding-problems[hidden] {
+	display: none;
+}
+
+.btr-hiding-rows > .btr-setting-row:first-child {
+	border-top: 1px solid var(--btr-stroke-muted);
+}
+
+textarea.btr-hiding-keywords {
+	height: auto;
+	min-height: 96px;
+	padding: 8px 12px;
+	font-family: inherit;
+	line-height: 20px;
+	resize: vertical;
+}

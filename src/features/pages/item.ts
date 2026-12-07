@@ -7,6 +7,7 @@ import {
 	itemExplorerButtonFeature,
 } from "@/features/itemDetails/assetButtons"
 import { itemDatesFeature } from "@/features/itemDetails/dates"
+import { itemHideButtonFeature } from "@/features/hiding/itemButton"
 import { itemFavoriteCountFeature } from "@/features/itemDetails/favoriteCount"
 import { itemDetailsHooksFeature } from "@/features/itemDetails/hooks"
 import { itemLegacyCashFeature } from "@/features/itemDetails/legacyCash"
@@ -29,6 +30,7 @@ export const itemdetails = [
 	itemExplorerButtonFeature,
 	itemDownloadButtonFeature,
 	itemContentButtonFeature,
+	itemHideButtonFeature,
 	itemLegacyCashFeature,
 ] as const satisfies readonly Feature<string, "itemdetails">[]
 

@@ -5,6 +5,7 @@ import { contentScript } from "@/pageWorld/messaging"
 import { reactHook } from "@/pageWorld/react"
 import { fields, isElement, str, type PageFn, type ReactElement } from "@/pageWorld/types"
 import { applyRowOrder, parseRowOrder } from "@/features/home/homeOrder"
+import { hiddenGame, hiddenItem } from "@/pageWorld/hiding"
 import type { HomeRow } from "@/platform/messages"
 
 type Json = Record<string, unknown>
@@ -52,14 +53,19 @@ export const gameFilter = (): ((game: unknown) => boolean) | null => {
 		} catch {}
 	}
 
-	if (!hideSponsored && !disliked.size) {
+	const hidden = hiddenGame()
+
+	if (!hideSponsored && !disliked.size && !hidden) {
 		return null
 	}
 
 	return (game) =>
 		!(hideSponsored && fields(game)?.["isSponsored"]) &&
-		!disliked.has(String(fields(game)?.["rootPlaceId"]))
+		!disliked.has(String(fields(game)?.["rootPlaceId"])) &&
+		!hidden?.(game)
 }
+
+const CATALOG_TYPES: Record<string, string> = { CatalogAsset: "Asset", CatalogBundle: "Bundle" }
 
 export const homeFunctions = {
 	initReactFriends: () => {
@@ -286,8 +292,9 @@ export const homeFunctions = {
 		hijackXHR((request) => {
 			const charts = /^https:\/\/apis\.roblox\.com\/explore-api\/v1\/get-sort/i.test(request.url)
 			const search = /^https:\/\/apis\.roblox\.com\/search-api\/omni-search/i.test(request.url)
+			const similar = /^https:\/\/games\.roblox\.com\/v1\/games\/recommendations\//i.test(request.url)
 
-			if (!charts && !search) {
+			if (!charts && !search && !similar) {
 				return
 			}
 
@@ -299,7 +306,13 @@ export const homeFunctions = {
 					return
 				}
 
-				if (charts) {
+				if (similar) {
+					const games = answer["games"]
+
+					if (Array.isArray(games)) {
+						answer["games"] = games.filter(keep)
+					}
+				} else if (charts) {
 					for (const sort of (answer["sorts"] ?? [json]) as unknown[]) {
 						const entry = fields(sort)
 						const games = entry?.["games"]
@@ -375,9 +388,11 @@ export const homeFunctions = {
 				}
 
 				const keep = gameFilter()
+				const hiddenCatalog = hiddenItem()
 
-				if (keep) {
-					const games = (fields(answer["contentMetadata"])?.["Game"] ?? {}) as Json
+				if (keep || hiddenCatalog) {
+					const metadata = fields(answer["contentMetadata"])
+					const games = (fields(metadata?.["Game"]) ?? {}) as Json
 
 					for (const sort of sorts) {
 						const list = sort["recommendationList"]
@@ -385,9 +400,23 @@ export const homeFunctions = {
 						if (Array.isArray(list)) {
 							sort["recommendationList"] = list.filter((item: unknown) => {
 								const entry = fields(item)
+								const type = String(entry?.["contentType"])
+								const id = entry?.["contentId"]
+
+								if (type === "Game") {
+									return !keep || keep(games[String(id)] ?? { universeId: id })
+								}
+
+								const itemType = CATALOG_TYPES[type]
+
 								return (
-									entry?.["contentType"] !== "Game" ||
-									keep(games[String(entry["contentId"])])
+									!hiddenCatalog ||
+									!itemType ||
+									!hiddenCatalog({
+										...fields(fields(metadata?.[type])?.[String(id)]),
+										id,
+										itemType,
+									})
 								)
 							})
 						}

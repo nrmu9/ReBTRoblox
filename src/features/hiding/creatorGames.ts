@@ -1,0 +1,125 @@
+import { defineFeature } from "@/runtime/define"
+import { api, pages } from "@/api"
+import { btrLocalStorage } from "@/platform/localStorage"
+import {
+	entryKey,
+	isCreator,
+	parseCreatorGames,
+	type CreatorGames,
+	type CreatorKind,
+	type HideEntry,
+} from "@/features/hiding/rules"
+import { CREATOR_GAMES_KEY, creatorGamesStored, hiddenEntries, shownEntries } from "@/features/hiding/store"
+
+// Roblox's game lists don't say who made each game, so a listed creator's games are read here by id.
+
+const FRESH_FOR = 24 * 3600e3
+const RETRY_AFTER = 15 * 60e3
+const MOST_PAGES = 10
+const PUBLIC = 2
+
+const readStored = (): CreatorGames =>
+	parseCreatorGames(btrLocalStorage.getItem(CREATOR_GAMES_KEY, { raw: true }) ?? "")
+
+/** Merged with what other tabs wrote meanwhile. */
+const store = (key: string, entry: CreatorGames[string] | null) => {
+	const stored = readStored()
+
+	if (entry) {
+		stored[key] = entry
+	} else {
+		delete stored[key]
+	}
+
+	btrLocalStorage.setItem(CREATOR_GAMES_KEY, stored)
+	creatorGamesStored()
+}
+
+const publicGames = async (creator: HideEntry & { kind: CreatorKind }): Promise<number[] | null> => {
+	const games =
+		creator.kind === "user"
+			? await pages(
+					api.games.ofUser,
+					{ userId: creator.id, accessFilter: PUBLIC, limit: 50, sortOrder: "Desc" },
+					{ maxPages: MOST_PAGES },
+				)
+			: await pages(
+					api.games.ofGroup,
+					{ groupId: creator.id, accessFilter: PUBLIC, limit: 100 },
+					{ maxPages: MOST_PAGES },
+				)
+
+	return games?.map((game) => game.id) ?? null
+}
+
+let running = false
+
+export const refreshCreatorGames = async (signal: AbortSignal): Promise<void> => {
+	if (running) {
+		return
+	}
+
+	running = true
+
+	try {
+		const creators = [...hiddenEntries(), ...shownEntries()].filter(isCreator)
+		const wanted = new Set(creators.map(entryKey))
+
+		for (const key of Object.keys(readStored())) {
+			if (!wanted.has(key)) {
+				store(key, null)
+			}
+		}
+
+		for (const creator of creators) {
+			const key = entryKey(creator)
+			const known = readStored()[key]
+
+			if (signal.aborted) {
+				return
+			}
+
+			if (known && Date.now() - known[0] < FRESH_FOR) {
+				continue
+			}
+
+			// Claimed first, so another tab doesn't read the same lists.
+			store(key, [Date.now(), known?.[1] ?? []])
+			const universeIds = await publicGames(creator)
+
+			// Taken off the lists while its games were being read.
+			if (![...hiddenEntries(), ...shownEntries()].some((entry) => entryKey(entry) === key)) {
+				store(key, null)
+				continue
+			}
+
+			store(
+				key,
+				universeIds
+					? [Date.now(), universeIds]
+					: [Date.now() - FRESH_FOR + RETRY_AFTER, known?.[1] ?? []],
+			)
+		}
+	} finally {
+		running = false
+	}
+}
+
+/** Keeps each hidden or always-shown creator's games known, so their tiles go before Roblox draws them. */
+export const hidingCreatorGamesFeature = defineFeature({
+	id: "hidingCreatorGames",
+	settings: "general.hiding",
+	pages: "www",
+	run(ctx) {
+		let timer: ReturnType<typeof setTimeout> | undefined
+		const later = () => {
+			clearTimeout(timer)
+			timer = setTimeout(() => void refreshCreatorGames(ctx.signal), 500)
+		}
+
+		ctx.onSettingChange("general.hiddenThings", later)
+		ctx.onSettingChange("general.alwaysShown", later)
+		ctx.signal.addEventListener("abort", () => clearTimeout(timer), { once: true })
+		void refreshCreatorGames(ctx.signal)
+	},
+})

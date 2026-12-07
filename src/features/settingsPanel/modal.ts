@@ -7,6 +7,7 @@ import { setupRobuxToCash } from "@/features/settingsPanel/robuxToCash"
 import { SETTINGS } from "@/platform/settings"
 import { setupStoredActivity } from "@/features/settingsPanel/activity"
 import { setupFriendLabels } from "@/features/settingsPanel/friendLabels"
+import { setupHiding } from "@/features/settingsPanel/hiding"
 import { setupBackup } from "@/features/settingsPanel/backup"
 import { setupErrorLog } from "@/features/settingsPanel/errors"
 import { showCurrentNotes } from "@/features/whatsNew/whatsNew"
@@ -217,6 +218,7 @@ export const SettingsPanel: SettingsModalState = {
 
 		setupStoredActivity(open)
 		setupFriendLabels(open)
+		setupHiding(open)
 		setupBackup(open)
 		setupErrorLog(open)
 		on(req(settingsDiv, ".btr-settings-brand-version"), "click", () => showCurrentNotes())

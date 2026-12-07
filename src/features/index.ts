@@ -16,6 +16,8 @@ import { privateGameRedirectFeature } from "@/features/privateGames/detect"
 import { pinnedFriendsListsFeature } from "@/features/profile/pinnedFriends"
 import { friendTileLabelsFeature } from "@/features/profile/labelTiles"
 import { quickPlayFeature } from "@/features/quickPlay/tiles"
+import { hidingCreatorGamesFeature } from "@/features/hiding/creatorGames"
+import { hidingSweepFeature } from "@/features/hiding/sweep"
 import { richLinksFeature } from "@/features/site/richLinks"
 import { missingPicturesFeature } from "@/features/site/missingPictures"
 import { robloxExperimentsFeature } from "@/features/settingsPanel/robloxExperiments"
@@ -77,6 +79,8 @@ export const SITE_FEATURES = [
 	friendLogRecordingFeature,
 	robloxExperimentsFeature,
 	quickPlayFeature,
+	hidingCreatorGamesFeature,
+	hidingSweepFeature,
 	pinnedFriendsListsFeature,
 	friendTileLabelsFeature,
 	cacheRobuxAmountFeature,

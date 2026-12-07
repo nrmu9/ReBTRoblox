@@ -32,6 +32,7 @@ import {
 } from "@/features/search/sources"
 import { refreshSearchHistory, rememberSearch, watchSearchHistory } from "@/features/search/history"
 import { appendSubplace } from "@/features/social/subplaceName"
+import { isShownGame, isShownItem } from "@/features/hiding/quickSearch"
 
 const SEARCH_BOX = "#navbar-universal-search, .navbar-search"
 const CONTAINER_ID = "btr-fastsearch-container"
@@ -424,7 +425,11 @@ export const btrFastSearch = {
 					: none,
 			]).then(([games, items]) => {
 				if (!abort.signal.aborted && text === query) {
-					shown = { query: text, games, items }
+					shown = {
+						query: text,
+						games: games.filter(isShownGame),
+						items: items.filter(isShownItem),
+					}
 					render()
 				}
 			})

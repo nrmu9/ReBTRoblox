@@ -741,3 +741,35 @@
 		outline-offset: 1px;
 	}
 }
+
+/* Hide, beside Report and styled like it; Roblox scopes Report's style to its id. */
+.btr-item-hide {
+	float: left;
+	display: flex;
+	align-items: center;
+	width: fit-content;
+	height: 28px;
+	margin-top: 18px;
+	margin-left: 12px;
+}
+
+.btr-item-hide .item-report-button-action {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	margin-top: 4px;
+	padding: 0;
+	background: none;
+	border: none;
+	color: inherit;
+	cursor: pointer;
+}
+
+.btr-item-hide .item-report-button-action .icon {
+	margin-top: 3px;
+}
+
+.btr-item-hide .item-report-button-text {
+	font-size: 16px;
+	line-height: 1;
+}

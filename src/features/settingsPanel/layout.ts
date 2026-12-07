@@ -11,7 +11,14 @@ export const PANEL_PAGES = {
 	general: {
 		label: "General",
 		icon: "gear",
-		sections: { main: null, chat: "Chat", robuxToCash: "Robux to Cash", gameTiles: "Game Tiles" },
+		sections: {
+			main: null,
+			chat: "Chat",
+			robuxToCash: "Robux to Cash",
+			gameTiles: "Game Tiles",
+			hidden: "Hidden Games and Items",
+			hiddenKeywords: "Hide by Keyword",
+		},
 	},
 	navigation: { label: "Navigation", icon: "three-bars-horizontal", sections: { main: null } },
 	home: { label: "Home", icon: "house", sections: { main: null, sections: "Sections", rows: "Rows" } },

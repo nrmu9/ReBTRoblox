@@ -7,6 +7,7 @@ import { SETTINGS } from "@/platform/settings"
 import { flipBookmark, isBookmarked, onBookmarksChange } from "@/features/bookmarks/store"
 import { getPlaceInfo, type PlaceInfo } from "@/features/quickPlay/details"
 import { closeServerMenu, openServerMenu } from "@/features/quickPlay/menu"
+import { hideFromTile } from "@/features/hiding/sweep"
 import { stateLayer } from "@/ui/stateLayer"
 import { on } from "@/dom/events"
 import { req, find } from "@/dom/query"
@@ -202,6 +203,31 @@ const makeOverlay = (tile: Omit<Tile, "overlay">, myId: number): HTMLElement => 
 		})
 
 		overlay.append(bookmark)
+	}
+
+	// A profile's own list isn't filtered, so it doesn't offer it.
+	if (SETTINGS.get("general.hiding") && !tile.link.classList.contains("btr-game-thumb-container")) {
+		const hide = html<HTMLButtonElement>`<button
+			type="button"
+			class="${ICON_BUTTON} btr-qp-hide"
+			title="Hide this game"
+			aria-label="Hide this game"
+		>
+			<span class="icon btr-icon-hide size-500 content-emphasis"></span>
+		</button>`
+
+		hide.prepend(stateLayer())
+		on(hide, "click", async (ev: MouseEvent) => {
+			ev.preventDefault()
+			const full = tiles.get(tile.link)
+			const info = full?.info ?? (full ? await load(full) : null)
+
+			if (info) {
+				hideFromTile(tile.link, info)
+			}
+		})
+
+		overlay.append(hide)
 	}
 
 	return overlay

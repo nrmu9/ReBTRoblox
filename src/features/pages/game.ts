@@ -16,6 +16,7 @@ import { storeCashFeature } from "@/features/game/storeCash"
 import { storeSalesFeature } from "@/features/game/storeSales"
 import { subplacesFeature } from "@/features/game/subplaces"
 import { gameTrackMenuFeature } from "@/features/game/trackMenu"
+import { gameHideMenuFeature } from "@/features/hiding/gameMenu"
 import { liveStatsFeature, recentServersFeature, yourPlaytimeFeature } from "@/features/game/gameStats"
 import { unavailableGameFeature } from "@/features/privateGames/detect"
 import { privateGameFeature } from "@/features/privateGames/page"
@@ -56,6 +57,7 @@ export const gamedetails = [
 	subplacesFeature,
 	gameLayoutFeature,
 	gameTrackMenuFeature,
+	gameHideMenuFeature,
 	gameContextMenuFeature,
 	badgeRowsFeature,
 	compactBadgeStatsFeature,
