@@ -1,15 +1,17 @@
-import { api, isApiError } from "@/api"
+import { api } from "@/api"
 import { defineFeature } from "@/runtime/define"
 import { find } from "@/dom/query"
-import { delay } from "@/util"
-import type { MessagePage } from "@/api/endpoints/messages"
+import { toast } from "@/ui/toast"
+import { markAllUnread } from "@/features/messages/markAll"
 
 const BUTTON = ".btr-markAllAsReadInbox"
 const LABEL = "Mark All As Read"
-/** More than this in one request errors. */
-const PER_READ_REQUEST = 20
-const THREADS = 5
-const PAGE_GAP = 500
+
+const STOPPED = {
+	rateLimit: "Roblox asked to slow down.",
+	challenge: "Roblox asked for a verification first.",
+	cancelled: "Writes are blocked right now.",
+} as const
 
 /** The label is nested a couple of levels down, so write to the node holding the text. */
 export const setButtonLabel = (button: HTMLElement, text: string) => {
@@ -26,109 +28,11 @@ export const setButtonLabel = (button: HTMLElement, text: string) => {
 	target.textContent = text
 }
 
-/** Asked again until it gets through; null when Roblox answered but not as expected. */
-const untilAnswered = <T>(ask: () => Promise<T>): Promise<T | null> =>
-	ask().catch((err: unknown) =>
-		isApiError(err) && (err.kind === "status" || err.kind === "invalid") ? null : untilAnswered(ask),
-	)
+const setButtonText = (text: string) => {
+	const elem = find<HTMLElement>(document, BUTTON)
 
-class MarkAllAsReadAction {
-	unreadMessagesTotal = 0
-	unreadMessagesLeft = 0
-	unreadMessageIds: number[] = []
-	pagesToCheck: number[] = []
-	totalPages = 0
-
-	setButtonText(text: string) {
-		const elem = find<HTMLElement>(document, BUTTON)
-
-		if (elem) {
-			setButtonLabel(elem, text)
-		}
-	}
-
-	markAsRead(messageIds: number[]): Promise<unknown> {
-		if (!messageIds.length) {
-			return Promise.resolve(null)
-		}
-
-		// A blocked write would come back at once, forever.
-		const tryFetch = (): Promise<unknown> =>
-			api.account
-				.markMessagesRead({ messageIds })
-				.catch((err: unknown) => (isApiError(err) && err.kind === "blocked" ? null : tryFetch()))
-		return tryFetch()
-	}
-
-	async loadPage(pageNum: number): Promise<MessagePage> {
-		const json = await untilAnswered(() => api.messages.page({ pageNumber: pageNum }))
-
-		if (!json) {
-			throw new TypeError("Could not read the messages page")
-		}
-
-		for (const msg of json.collection) {
-			if (!msg.isRead) {
-				this.unreadMessageIds.push(msg.id)
-				this.unreadMessagesLeft--
-			}
-		}
-
-		this.setButtonText(
-			`${this.totalPages - this.pagesToCheck.length}/${this.totalPages} (${this.unreadMessagesTotal - this.unreadMessagesLeft}/${this.unreadMessagesTotal})`,
-		)
-
-		return json
-	}
-
-	async initThread() {
-		while (this.unreadMessagesLeft > 0 && this.pagesToCheck.length) {
-			const page = this.pagesToCheck.shift()
-
-			if (page === undefined) {
-				break
-			}
-
-			await this.loadPage(page)
-
-			if (this.unreadMessageIds.length >= PER_READ_REQUEST) {
-				await this.markAsRead(this.unreadMessageIds.splice(0, PER_READ_REQUEST))
-			}
-
-			await delay(PAGE_GAP)
-		}
-	}
-
-	async execute() {
-		this.setButtonText("Processing…")
-
-		this.unreadMessagesTotal = (await untilAnswered(() => api.messages.unreadCount())) ?? 0
-		this.unreadMessagesLeft = this.unreadMessagesTotal
-
-		const threads: Promise<void>[] = []
-
-		if (this.unreadMessagesLeft > 0) {
-			const pageData = await this.loadPage(0)
-			this.totalPages = pageData.totalPages
-
-			if (this.unreadMessagesLeft > 0) {
-				for (let i = 1; i <= this.totalPages; i++) {
-					this.pagesToCheck.push(i)
-				}
-
-				for (let i = 0; i < THREADS; i++) {
-					threads.push(this.initThread())
-				}
-			}
-		}
-
-		await Promise.all(threads)
-
-		while (this.unreadMessageIds.length) {
-			await this.markAsRead(this.unreadMessageIds.splice(0, PER_READ_REQUEST))
-		}
-
-		this.setButtonText(LABEL)
+	if (elem) {
+		setButtonLabel(elem, text)
 	}
 }
 
@@ -141,11 +45,30 @@ const markAllAsRead = async () => {
 	}
 
 	running = true
-	await new MarkAllAsReadAction().execute()
-	running = false
+	setButtonText("Processing…")
 
-	// A reload is the only way to make React's list show the read state just written.
-	location.reload()
+	try {
+		const result = await markAllUnread({
+			unreadCount: () => api.messages.unreadCount(),
+			page: (pageNumber) => api.messages.page({ pageNumber }),
+			markRead: (messageIds) => api.account.markMessagesRead({ messageIds }),
+			progress: setButtonText,
+		})
+
+		if (!result.stoppedBy && !result.failed) {
+			// A reload is the only way to make React's list show the read state just written.
+			location.reload()
+			return
+		}
+
+		const why = result.stoppedBy ? ` ${STOPPED[result.stoppedBy]}` : ""
+		toast({ text: `Some messages weren't marked as read.${why}`, tone: "alert" })
+	} catch {
+		toast({ text: "Couldn't read your messages. Try again in a moment.", tone: "alert" })
+	} finally {
+		running = false
+		setButtonText(LABEL)
+	}
 }
 
 /** Roblox only marks the current page as read; this marks every page. */

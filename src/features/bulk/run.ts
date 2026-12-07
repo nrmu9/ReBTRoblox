@@ -10,21 +10,6 @@ export interface WriteAnswer {
 	stop: Exclude<StopReason, "cancelled"> | null
 }
 
-// Roblox asks for a captcha or 2-step check by naming a challenge in these headers.
-const CHALLENGE_HEADERS = ["rblx-challenge-id", "rblx-challenge-type"]
-
-export const readAnswer = (status: number, header: (name: string) => string | null): WriteAnswer => {
-	if (status === 429) {
-		return { ok: false, stop: "rateLimit" }
-	}
-
-	if (CHALLENGE_HEADERS.some((name) => header(name))) {
-		return { ok: false, stop: "challenge" }
-	}
-
-	return { ok: status >= 200 && status < 300, stop: null }
-}
-
 /** One write through the api client; a network error is a failed item, not a stop. */
 export const sendWrite = async (write: () => Promise<unknown>): Promise<WriteAnswer> => {
 	try {

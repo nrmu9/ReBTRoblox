@@ -1,20 +1,25 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { readAnswer, runPaced, type WriteAnswer } from "@/features/bulk/run"
+import { ApiError } from "@/api/request"
+import { runPaced, sendWrite, type WriteAnswer } from "@/features/bulk/run"
 import { resultTitle, summary } from "@/features/bulk/dialog"
 import { selectedText } from "@/features/bulk/select"
 import { readBlocked, readMemberships } from "@/features/social/parse"
 
-const noHeaders = () => null
+const failWith =
+	(status: number, headers: Headers | null = null) =>
+	async () => {
+		throw new ApiError("status", "https://friends.roblox.com/", null, status, headers)
+	}
 
-test("a 429 or a challenge stops a run, other failures don't", () => {
-	assert.deepEqual(readAnswer(200, noHeaders), { ok: true, stop: null })
-	assert.deepEqual(readAnswer(400, noHeaders), { ok: false, stop: null })
-	assert.deepEqual(readAnswer(429, noHeaders), { ok: false, stop: "rateLimit" })
-	assert.deepEqual(
-		readAnswer(403, (name) => (name === "rblx-challenge-id" ? "abc" : null)),
-		{ ok: false, stop: "challenge" },
-	)
+test("a 429 or a challenge stops a run, other failures don't", async () => {
+	assert.deepEqual(await sendWrite(async () => {}), { ok: true, stop: null })
+	assert.deepEqual(await sendWrite(failWith(400)), { ok: false, stop: null })
+	assert.deepEqual(await sendWrite(failWith(429)), { ok: false, stop: "rateLimit" })
+	assert.deepEqual(await sendWrite(failWith(403, new Headers({ "rblx-challenge-id": "abc" }))), {
+		ok: false,
+		stop: "challenge",
+	})
 })
 
 test("writes run one at a time with a pause between, and stop where Roblox says", async () => {
