@@ -86,6 +86,17 @@ test("a list stops at the most pages it may read, and at a cursor that repeats",
 	assert.deepEqual(await pages(call, {}), [1, 2, 3])
 })
 
+test("a list stops at any cursor it has seen before, not only the last", async () => {
+	const { asked, call } = pagedCall({
+		"": { items: [1], next: "a" },
+		a: { items: [2], next: "b" },
+		b: { items: [3], next: "a" },
+	})
+
+	assert.deepEqual(await pages(call, {}), [1, 2, 3])
+	assert.equal(asked.length, 3)
+})
+
 test("friends are read from the friends list's own keys", async () => {
 	const base = "https://friends.roblox.com/v1/users/7/friends/find?limit=50"
 

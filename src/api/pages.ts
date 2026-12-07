@@ -21,6 +21,7 @@ export const pages = async <P extends { cursor?: string | undefined }, T>(
 	{ maxPages = Infinity, onPage, onItems, ...options }: PagesOptions<T> = {},
 ): Promise<T[] | null> => {
 	const all: T[] = []
+	const seen = new Set<string>()
 	let cursor = ""
 
 	for (let read = 0; read < maxPages; read++) {
@@ -35,11 +36,11 @@ export const pages = async <P extends { cursor?: string | undefined }, T>(
 		all.push(...page.items)
 		onItems?.(page.items)
 
-		// The same cursor again would loop forever.
-		if (!page.next || page.next === cursor) {
+		if (!page.next || seen.has(page.next)) {
 			break
 		}
 
+		seen.add(page.next)
 		cursor = page.next
 	}
 
