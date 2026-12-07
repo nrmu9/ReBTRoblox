@@ -1,6 +1,6 @@
 import { api, orNull } from "@/api"
 import type { Page } from "@/api/check"
-import { inBatches } from "@/api/helpers"
+import { awarded } from "@/api/cache"
 import { html } from "@/dom/html"
 import { req } from "@/dom/query"
 import { injectScript } from "@/platform/messaging"
@@ -29,8 +29,6 @@ const PAGE_SIZE = 100
 const MAX_PAGES = 10
 const PAGE_GAP = 400
 
-const AWARDED_BATCH = 100
-
 const HEADER = ":is(#inventory-container, #favorites-container) .current-items > .container-header"
 
 interface WholeList {
@@ -40,7 +38,6 @@ interface WholeList {
 }
 
 const wholeLists = new Map<string, Promise<WholeList | null>>()
-const askedBadges = new Set<string>()
 
 const pageOf = (list: ItemList, cursor: string): Promise<Page<unknown>> | null => {
 	const { userId, typeId } = list
@@ -113,21 +110,16 @@ const showBadgeDates = async (userId: unknown, badgeIds: unknown) => {
 		return
 	}
 
-	const wanted = badgeIds.filter((id) => isId(id) && !askedBadges.has(`${userId}:${id}`)) as number[]
+	const dates: Record<string, string> = {}
 
-	for (const id of wanted) {
-		askedBadges.add(`${userId}:${id}`)
+	for (const [badgeId, date] of await awarded.getMany(userId, badgeIds.filter(isId))) {
+		if (date) {
+			dates[`badge:${badgeId}`] = date
+		}
 	}
 
-	const awarded = await inBatches(wanted, AWARDED_BATCH, (batch) =>
-		orNull(api.badges.awardedDates({ userId, badgeIds: batch })),
-	)
-
-	if (awarded.length) {
-		injectScript.call(
-			"inventoryDates",
-			Object.fromEntries(awarded.map((entry) => [`badge:${entry.badgeId}`, entry.awardedDate])),
-		)
+	if (Object.keys(dates).length) {
+		injectScript.call("inventoryDates", dates)
 	}
 }
 
