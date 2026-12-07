@@ -1393,13 +1393,9 @@ html .btr-friends-list .friends-carousel-tile .btr-friends-carousel-username-lab
 
 html .btr-friends-list .friends-carousel-tile .btr-friends-carousel-username {
 	font-size: 0.7em;
-	color: #b8b8b8;
+	color: var(--color-content-muted, #8f939c);
 	text-overflow: ellipsis;
 	overflow: hidden;
-}
-
-html .btr-friends-list .light-theme .friends-carousel-tile .btr-friends-carousel-username {
-	color: #737373;
 }
 
 /* fix dropdown game thumbnails when loading (shimmer class messes with size) */
