@@ -150,6 +150,7 @@ const messageRow = (message: Searchable, query: string, tag: "button" | "div") =
 	return row
 }
 
+const JUMP_TIMEOUT = 15e3
 const jumps = new Map<string, (ok: boolean) => void>()
 let listening = false
 
@@ -165,7 +166,17 @@ const jumpTo = (conversationId: string, messageId: string): Promise<boolean> =>
 			})
 		}
 
-		jumps.set(`${conversationId}:${messageId}`, resolve)
+		const key = `${conversationId}:${messageId}`
+		// The page world may never answer, such as when Roblox changes its chat.
+		const giveUp = setTimeout(() => {
+			jumps.delete(key)
+			resolve(false)
+		}, JUMP_TIMEOUT)
+
+		jumps.set(key, (ok) => {
+			clearTimeout(giveUp)
+			resolve(ok)
+		})
 		injectScript.call("chatJumpTo", conversationId, messageId)
 	})
 
