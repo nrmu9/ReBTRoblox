@@ -11,6 +11,9 @@ export interface StorageGetOptions {
 	reviver?: (this: unknown, key: string, value: unknown) => unknown
 }
 
+const SWEPT_AT_KEY = "ReBTRoblox:sweptAt"
+const SWEEP_EVERY = 24 * 60 * 60e3
+
 export const btrLocalStorage = {
 	keyPrefix: "ReBTRoblox:",
 
@@ -81,7 +84,18 @@ export const btrLocalStorage = {
 		return !!this.getItem(key, { raw: true })
 	},
 
-	refresh(): void {
+	/** At most once a day; getItem already drops expired entries. */
+	refresh(now = Date.now()): void {
+		const sweptAt = Number(localStorage.getItem(SWEPT_AT_KEY))
+
+		if (now - sweptAt < SWEEP_EVERY && sweptAt <= now) {
+			return
+		}
+
+		try {
+			localStorage.setItem(SWEPT_AT_KEY, String(now))
+		} catch {}
+
 		for (let i = localStorage.length; i--;) {
 			const key = localStorage.key(i)
 			if (key === null) {
@@ -97,8 +111,6 @@ export const btrLocalStorage = {
 					try {
 						this.setItem("svSettings", JSON.parse(localStorage.getItem(key) ?? "null"))
 					} catch {}
-				} else if (key === "btr-item-thumb-bg") {
-					this.setItem("itemThumbBg", localStorage.getItem(key) ?? "")
 				}
 
 				localStorage.removeItem(key)

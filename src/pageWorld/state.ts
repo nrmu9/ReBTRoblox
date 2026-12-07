@@ -20,7 +20,11 @@ const readCachedSettings = (): PageWorldSettings | null => {
 
 export const writeCachedSettings = (value: PageSettings) => {
 	try {
-		localStorage.setItem(SETTINGS_CACHE_KEY, JSON.stringify(value))
+		const json = JSON.stringify(value)
+
+		if (localStorage.getItem(SETTINGS_CACHE_KEY) !== json) {
+			localStorage.setItem(SETTINGS_CACHE_KEY, json)
+		}
 	} catch {}
 }
 
