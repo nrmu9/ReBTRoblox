@@ -71,13 +71,14 @@ const addButton = (host: HTMLElement, removal: Removal): (() => void) => {
 	</button>`
 
 	let open: HTMLElement | null = null
+	let listening: AbortController | null = null
 
 	const dismiss = () => {
 		leave(open)
 		open = null
 		button.setAttribute("aria-expanded", "false")
-		document.removeEventListener("pointerdown", outside, true)
-		document.removeEventListener("keydown", escape, true)
+		listening?.abort()
+		listening = null
 	}
 
 	const outside = (ev: Event) => {
@@ -97,8 +98,9 @@ const addButton = (host: HTMLElement, removal: Removal): (() => void) => {
 		dismiss()
 		open = element
 		host.append(element)
-		document.addEventListener("pointerdown", outside, true)
-		document.addEventListener("keydown", escape, true)
+		listening = new AbortController()
+		document.addEventListener("pointerdown", outside, { capture: true, signal: listening.signal })
+		document.addEventListener("keydown", escape, { capture: true, signal: listening.signal })
 	}
 
 	const ask = () => {

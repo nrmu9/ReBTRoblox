@@ -133,6 +133,7 @@ export const initRegionPlay = (placeId: number, signal: AbortSignal) => {
 	let search: AbortController | null = null
 	let statusTimer: ReturnType<typeof setTimeout> | undefined
 	let menu: HTMLElement | null = null
+	let menuOpen: AbortController | null = null
 	let joinedAt = 0
 
 	const control = html`<div class="btr-region-play" role="group" aria-label="Play in a region">
@@ -209,8 +210,8 @@ export const initRegionPlay = (placeId: number, signal: AbortSignal) => {
 		menu?.remove()
 		menu = null
 		more.setAttribute("aria-expanded", "false")
-		document.removeEventListener("mousedown", onOutside, true)
-		document.removeEventListener("keydown", onKey, true)
+		menuOpen?.abort()
+		menuOpen = null
 	}
 
 	const onOutside = (ev: MouseEvent) => {
@@ -257,8 +258,9 @@ export const initRegionPlay = (placeId: number, signal: AbortSignal) => {
 		const checked = find<HTMLElement>(opened, `[aria-checked="true"]`)
 		opened.scrollTop = checked ? checked.offsetTop - opened.clientHeight / 2 : 0
 
-		document.addEventListener("mousedown", onOutside, true)
-		document.addEventListener("keydown", onKey, true)
+		menuOpen = new AbortController()
+		document.addEventListener("mousedown", onOutside, { capture: true, signal: menuOpen.signal })
+		document.addEventListener("keydown", onKey, { capture: true, signal: menuOpen.signal })
 	}
 
 	const stop = () => {

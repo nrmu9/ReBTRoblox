@@ -377,20 +377,20 @@ const followRobloxDialog = async (
 			const stop = observe(document.body, { childList: true, subtree: true }, update, { signal })
 		})
 
+		const listening = new AbortController()
+		const options = { capture: true, signal: listening.signal }
+
 		for (const type of ["pointerdown", "mousedown", "click"]) {
-			window.addEventListener(type, onPointer, true)
+			window.addEventListener(type, onPointer, options)
 		}
-		window.addEventListener("keydown", onKey, true)
+		window.addEventListener("keydown", onKey, options)
 
 		await Promise.race([
 			gone,
 			new Promise((resolve) => signal.addEventListener("abort", resolve, { once: true })),
 		])
 
-		for (const type of ["pointerdown", "mousedown", "click"]) {
-			window.removeEventListener(type, onPointer, true)
-		}
-		window.removeEventListener("keydown", onKey, true)
+		listening.abort()
 
 		if (signal.aborted) {
 			return
@@ -487,13 +487,19 @@ export const whatAmIJoiningFeature = defineFeature({
 	id: "whatAmIJoining",
 	settings: "gamedetails.whatAmIJoining",
 	pages: "www",
-	run({ watch }) {
+	run({ watch, observe }) {
 		watch("iframe#gamelaunch", (frame) => {
-			const launch = parseLaunch(frame.getAttribute("src") ?? "")
+			const show = () => {
+				const launch = parseLaunch(frame.getAttribute("src") ?? "")
 
-			if (launch) {
-				showJoining(launch)
+				if (launch) {
+					showJoining(launch)
+				}
 			}
+
+			show()
+			// Roblox may keep the frame for the next launch and only change where it points.
+			observe(frame, { attributes: true, attributeFilter: ["src"] }, show)
 		})
 	},
 })
