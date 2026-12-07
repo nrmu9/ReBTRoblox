@@ -1,4 +1,4 @@
-import { onDomChanged, setImmediate } from "@/dom/util"
+import { onDomChanged } from "@/dom/util"
 import { defineFeature, type FeatureContext } from "@/runtime/define"
 import { ready } from "@/util"
 
@@ -50,21 +50,12 @@ const fitHeight = async (ctx: FeatureContext, frame: HTMLIFrameElement) => {
 
 	body.classList.add("btr-embed")
 
-	let requested = false
 	let lastHeight: string | undefined
 
 	const updateHeight = () => {
-		if (!requested) {
-			requested = true
-
-			setImmediate(() => {
-				const height = `${body.clientHeight}px`
-				if (lastHeight !== height) {
-					lastHeight = frame.style.height = height
-				}
-
-				requested = false
-			})
+		const height = `${body.clientHeight}px`
+		if (lastHeight !== height) {
+			lastHeight = frame.style.height = height
 		}
 	}
 
@@ -73,9 +64,9 @@ const fitHeight = async (ctx: FeatureContext, frame: HTMLIFrameElement) => {
 			return
 		}
 
-		updateHeight()
-		const listener = onDomChanged(updateHeight)
-		ctx.signal.addEventListener("abort", () => listener.disconnect(), { once: true })
+		const observer = new ResizeObserver(updateHeight)
+		observer.observe(body)
+		ctx.signal.addEventListener("abort", () => observer.disconnect(), { once: true })
 	})
 
 	const chat = await ctx.waitFor("#chat-container", { root: body })

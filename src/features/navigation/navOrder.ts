@@ -167,10 +167,37 @@ export const setHidden = (list: NavListName, key: string, hide: boolean) => {
 	SETTINGS.set("navigation.hiddenItems", Object.keys(hidden).length ? JSON.stringify(hidden) : "")
 }
 
+/** Parsed again only when the setting's text changed; read only. */
+const memoized = <T>(read: () => T, raw: () => string) => {
+	let lastRaw: string | null = null
+	let value: T | null = null
+
+	return (): T => {
+		const now = raw()
+
+		if (value === null || now !== lastRaw) {
+			lastRaw = now
+			value = read()
+		}
+
+		return value
+	}
+}
+
+const currentOrder = memoized(readOrder, () => SETTINGS.get("navigation.order"))
+const currentHidden = memoized(readHidden, () => SETTINGS.get("navigation.hiddenItems"))
+
+const MARKED = ":scope > .btr-nav-item-hidden, :scope > [data-btr-orig-order]"
+
 const apply = (list: NavListName, container: Element) => {
+	const saved = currentOrder()[list]
+	const hidden = currentHidden()[list] ?? []
+
+	if (!saved?.length && !hidden.length && !container.querySelector(MARKED)) {
+		return
+	}
+
 	const keyed = keysOf(toArray(container.children) as HTMLElement[])
-	const saved = readOrder()[list]
-	const hidden = readHidden()[list] ?? []
 
 	for (const { item, key } of keyed) {
 		item.classList.toggle("btr-nav-item-hidden", hidden.includes(key))
@@ -201,13 +228,22 @@ const apply = (list: NavListName, container: Element) => {
 
 export const initNavOrder = () => {
 	// Every copy of a list: the top bar has one for wide screens and one for narrow.
-	const containers: Array<[NavListName, Element]> = []
+	const containers = new Map<Element, { list: NavListName; observer: MutationObserver }>()
+
+	const prune = () => {
+		for (const [container, { observer }] of containers) {
+			if (!container.isConnected) {
+				observer.disconnect()
+				containers.delete(container)
+			}
+		}
+	}
 
 	const applyAll = () => {
-		for (const [list, container] of containers) {
-			if (container.isConnected) {
-				apply(list, container)
-			}
+		prune()
+
+		for (const [container, { list }] of containers) {
+			apply(list, container)
 		}
 	}
 
@@ -215,16 +251,22 @@ export const initNavOrder = () => {
 		watch<Element>(
 			selector,
 			(container) => {
-				containers.push([name, container])
+				prune()
 				apply(name, container)
 
+				if (containers.has(container)) {
+					return
+				}
+
 				// React adds, swaps and relinks items after they go in; our own writes are to style.
-				new MutationObserver(() => apply(name, container)).observe(container, {
+				const observer = new MutationObserver(() => apply(name, container))
+				observer.observe(container, {
 					childList: true,
 					subtree: true,
 					attributes: true,
 					attributeFilter: ["href", "class"],
 				})
+				containers.set(container, { list: name, observer })
 			},
 			// The top bar's keys need our markers, which come later.
 			{ early: name === "sidebar" },
