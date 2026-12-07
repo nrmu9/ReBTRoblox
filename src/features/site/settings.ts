@@ -38,6 +38,12 @@ export const siteSettings = defineSettings("general", {
 		requires: "general.fastSearch",
 		panel: { page: "general", order: 60 },
 	}),
+	slashToSearch: toggle({
+		default: true,
+		label: "Press / to Search",
+		desc: "Jumps to the search box when you press / anywhere on the site",
+		panel: { page: "general", order: 65 },
+	}),
 	voiceChatStatus: toggle({
 		default: true,
 		label: "Voice Chat Status",

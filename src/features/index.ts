@@ -6,6 +6,7 @@ import { hideSponsoredFeature, noHamburgerFeature } from "@/features/site/bodyCl
 import { chatLayoutFeature } from "@/features/chat/chatLayout"
 import { chatSearchFeature } from "@/features/chat/chatSearch"
 import { fastSearchFeature } from "@/features/search/fastSearch"
+import { slashSearchFeature } from "@/features/search/slashSearch"
 import { hiddenPageRedirectFeature } from "@/features/hiddenPages/detect"
 import { lessPlusFeature } from "@/features/navigation/lessPlus"
 import { createNavigationFeature, navigationFeature } from "@/features/navigation/navigation"
@@ -58,6 +59,7 @@ export const SITE_FEATURES = [
 	settingsMenuFeature,
 	navbarRobuxCashFeature,
 	fastSearchFeature,
+	slashSearchFeature,
 	robuxAfterPurchaseFeature,
 	sendRobuxSheetFeature,
 	buyWithoutReloadFeature,
