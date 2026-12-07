@@ -1,5 +1,7 @@
 import { heldSpace, keepSpace } from "@/dom/holdSpace"
-import { api, orNull } from "@/api"
+import { api, orNull, succeeded } from "@/api"
+import { confirm } from "@/ui/dialog"
+import { toast } from "@/ui/toast"
 import { html } from "@/dom/html"
 import { injectScript } from "@/platform/messaging"
 import { formatNumber, formatUrlName } from "@/util"
@@ -72,7 +74,27 @@ const gameItem = () => {
 	return item
 }
 
-const ownerMenuItems = (universeId: number, placeId: number) => {
+const removeFromProfile = async (item: HTMLElement, placeId: number, name: string) => {
+	const sure = await confirm({
+		title: "Remove from profile?",
+		text: `${name} will no longer be listed on your profile.`,
+		confirm: "Remove",
+		destructive: true,
+	})
+
+	if (!sure) {
+		return
+	}
+
+	if (await succeeded(api.inventory.removeFromCollection({ itemType: "asset", id: placeId }))) {
+		item.remove()
+		toast({ text: `Removed ${name} from your profile` })
+	} else {
+		toast({ text: "Couldn't remove it from your profile. Try again later.", tone: "alert" })
+	}
+}
+
+const ownerMenuItems = (item: HTMLElement, universeId: number, placeId: number, name: string) => {
 	const dashboard = `https://create.roblox.com/dashboard/creations/experiences/${universeId}`
 
 	return [
@@ -93,14 +115,14 @@ const ownerMenuItems = (universeId: number, placeId: number) => {
 			alert: true,
 			onSelect: () => {
 				closeMenu()
-				void orNull(api.inventory.removeFromCollection({ itemType: "asset", id: placeId }))
+				void removeFromProfile(item, placeId, name)
 			},
 		}),
 	]
 }
 
 /** The owner's ... over an experience's title, as on Roblox's server rows. */
-const ownerMenu = (universeId: number, placeId: number) => {
+const ownerMenu = (item: HTMLElement, universeId: number, placeId: number, name: string) => {
 	const more = iconButton({
 		icon: "regular-three-dots-horizontal",
 		label: "More options",
@@ -117,7 +139,7 @@ const ownerMenu = (universeId: number, placeId: number) => {
 		if (more.getAttribute("aria-expanded") === "true") {
 			closeMenu()
 		} else {
-			menu(more, ownerMenuItems(universeId, placeId), { label: "Experience" })
+			menu(more, ownerMenuItems(item, universeId, placeId, name), { label: "Experience" })
 		}
 	})
 
@@ -177,7 +199,7 @@ const fillItem = async (item: HTMLElement, userId: number, universeId: number, g
 
 	void loggedInUserPromise.then((loggedInUser) => {
 		if (userId === loggedInUser) {
-			item.prepend(ownerMenu(universeId, placeId))
+			item.prepend(ownerMenu(item, universeId, placeId, gameDetails.name))
 		}
 	})
 
