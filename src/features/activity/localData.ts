@@ -37,7 +37,7 @@ export const mergeNotes = (current: NoteBook, incoming: unknown): { book: NoteBo
 	return { book, changed }
 }
 
-/** Lists and name books are joined, so nothing here is lost; single choices take the backup's. */
+/** Lists are joined. Single choices take the backup's value. */
 export const mergeLocal = (key: LocalKey, current: unknown, incoming: unknown): unknown => {
 	if (key === "dislikedPlaces") {
 		const list = (value: unknown) =>

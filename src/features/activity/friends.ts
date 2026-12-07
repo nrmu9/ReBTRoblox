@@ -425,7 +425,7 @@ const onFriendshipNow = async (ownUserId: number, notification: unknown): Promis
 
 		await setState(listKey(ownUserId), withFriendChange(saved, otherId, added))
 	} else {
-		// No list to compare yet: one read now starts it, with this change in, rather than one with only them.
+		// No saved list yet, so one is read now with this change already in it.
 		const ids = await friendIdsOf(ownUserId)
 
 		if (ids) {

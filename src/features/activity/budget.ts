@@ -31,7 +31,6 @@ export interface Limits {
 export const levelOf = (bytes: number, limit: number): 0 | 1 | 2 =>
 	!limit ? 0 : bytes >= limit ? 2 : bytes >= limit * 0.8 ? 1 : 0
 
-/** Each limit stops only its own kind of record. */
 export const mayRecord = (kind: "sample" | "activity", sizes: Sizes, limits: Limits): boolean =>
 	kind === "sample"
 		? levelOf(sizes.samples, limits.samples) < 2

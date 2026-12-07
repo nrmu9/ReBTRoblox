@@ -1,10 +1,9 @@
 import { storage } from "@/platform/extensionStorage"
 import { delay } from "@/util"
 
-// Chrome stops a worker idle for about 30 seconds; an extension call resets that, as pace.ts does.
+// Chrome stops a worker idle for about 30 seconds. Any extension call resets that.
 const AWAKE_EVERY = 10e3
 
-/** A wait in the background that Chrome doesn't cut short by stopping the worker. */
 export const awakeDelay = async (ms: number): Promise<void> => {
 	const until = Date.now() + ms
 

@@ -28,7 +28,7 @@ export const endedByThem = (field: string | null | undefined): boolean =>
 
 const signedInId = async () => (await orNull(api.users.authenticated()))?.id
 
-// Only the background changes them, one change at a time, so none is lost or shown twice.
+// Only the background changes them, one change at a time.
 let changes: Promise<unknown> = Promise.resolve()
 
 const change = <T>(edit: (all: UnfriendAlerts) => T): Promise<T> => {

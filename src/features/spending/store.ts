@@ -209,7 +209,6 @@ export const getScanState = async (userId: number, kind: ScanKind): Promise<Scan
 	return { ...newScanState(), ...state }
 }
 
-/** Every kind's state that was ever saved. */
 export const getScanStates = async (userId: number): Promise<Partial<Record<ScanKind, ScanState>>> => {
 	await restored(userId)
 	const store = (await openDb()).transaction("scans").objectStore("scans")

@@ -319,7 +319,7 @@ for (const [name, currency] of Object.entries(RobuxToCash.Currencies)) {
 	})
 }
 
-/** A currency's rate options, built when first asked for, as most pages want one at most. */
+/** Built on first use, as a page needs one currency at most. */
 const optionsOf = (name: string): RateOption[] => {
 	const currency = RobuxToCash.Currencies[name]
 

@@ -23,7 +23,6 @@ const parseIds = (raw: string): number[] => {
 	}
 }
 
-/** Parsed once per change of the setting, as the background asks for these in loops. */
 export const idsAt = (path: ListPath): number[] => {
 	const raw = SETTINGS.get(path)
 	let entry = parsed.get(path)

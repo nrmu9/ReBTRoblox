@@ -66,7 +66,7 @@ const sameState = (segment: PresenceSegment, observation: Observation) =>
 // Pages hand what they see to the background, which writes it in order.
 let record = (observations: Observation[]) => backgroundScript.send("recordPresences", observations)
 
-// Servers everyone has left, whose players and ends no longer change, so playing together needn't read them again.
+// Servers everyone has left. Their players and end times no longer change.
 const closedServers = new Map<string, Array<{ other: PresenceRecord; end: number }>>()
 const MAX_CLOSED_SERVERS = 5000
 let cachedGeneration = generation
@@ -179,7 +179,7 @@ if (__BACKGROUND__) {
 	// Moves history kept in extension storage, one key per user, into the database once.
 	queue = queue
 		.then(async () => {
-			// Reading all of storage pulls in the spending backup too, so it's done once, not on every start.
+			// Reading all of storage also pulls in the spending backup, so the move runs once.
 			if (await getState(PRESENCE_MOVED)) {
 				return
 			}

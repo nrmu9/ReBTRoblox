@@ -120,7 +120,7 @@ export const showUnfriendToast = (alerts: UnfriendAlert[], ownUserId: number): H
 	return toast
 }
 
-/** The background hands them out, so two tabs asking at once don't both get them. */
+/** The background hands them out, so two tabs can't both show them. */
 const takeAlerts = async (ownUserId: number): Promise<UnfriendAlert[]> => {
 	const waiting = (await storage.get(UNFRIEND_ALERTS_KEY))[UNFRIEND_ALERTS_KEY]?.[ownUserId]
 

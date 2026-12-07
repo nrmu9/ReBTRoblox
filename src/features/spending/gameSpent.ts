@@ -45,7 +45,7 @@ export const addGameSpent = async (
 		}
 	}
 
-	// The background checks for new purchases when asked, and the stat redraws once they're read.
+	// Asking makes the background check for new purchases. The scan's notice then redraws the stat.
 	const update = async () => {
 		const spent = await backgroundScript.ask("spendingGame", { userId, universeId })
 

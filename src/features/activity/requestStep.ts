@@ -47,7 +47,6 @@ export const withFriendChange = (list: readonly number[], otherId: number, added
 	return [...ids]
 }
 
-/** Drops entries older than `keepFor`, for maps that would otherwise grow as long as the background lives. */
 export const pruneOlder = <K>(times: Map<K, number>, now: number, keepFor: number): void => {
 	for (const [key, at] of times) {
 		if (now - at >= keepFor) {

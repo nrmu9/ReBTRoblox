@@ -127,7 +127,7 @@ const renderOverview = async (
 		toolbar.append(chip)
 	}
 
-	// The subject is the id folded into the log's ids, which unfolds back.
+	// Unfolds the id from the log's subject.
 	const id = kind === "game" ? (-subject - 2) / 2 : (-subject - 1) / 2
 
 	const checked = html`<p class="btr-track-checked"></p>`

@@ -21,7 +21,6 @@ export const globalFactor = () => speedOf(globalSpeed()).factor
 
 let parsedOverrides: { raw: string; value: SpeedOverrides } | null = null
 
-/** Parsed once per change, as mostOverdue asks for each person's speed in a loop. */
 const currentOverrides = (): Readonly<SpeedOverrides> => {
 	const raw = SETTINGS.get(OVERRIDES)
 

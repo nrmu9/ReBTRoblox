@@ -118,7 +118,6 @@ export const openDb = (): Promise<IDBDatabase> =>
 			}
 
 			if (ev.oldVersion < 5) {
-				// One kind of someone's events, without reading every sample they have.
 				must(req.transaction, "upgrade")
 					.objectStore("events")
 					.createIndex("userKind", ["userId", "kind", "at"])
@@ -230,7 +229,6 @@ const newest = (source: IDBObjectStore | IDBIndex, range: IDBKeyRange | null, ke
 		}
 	})
 
-// Cached, as counting isn't free.
 const measure = async (fresh = false) => {
 	if (!fresh && cachedSizes && Date.now() - cachedSizes.at < 60e3) {
 		return cachedSizes.sizes
@@ -294,10 +292,7 @@ export const getUsage = async (): Promise<ActivityUsage> => {
 	}
 }
 
-/**
- * What changed for whom. "extend" only pushed someone's current presence later, which a page can show
- * without reading anything again; "presence" changed their history otherwise.
- */
+/** "extend" only moved the end of current presence later. A page can show that without rereading. */
 export type ChangeKind = "extend" | "presence" | "events" | "all"
 
 export interface ActivityChange {
@@ -316,7 +311,7 @@ export interface UserChange {
 
 type Pending = Map<number, UserChange>
 
-/** Adds a change to those waiting to be announced, the bigger one winning. */
+/** The bigger change wins. */
 export const addChange = (pending: Pending, userIds: Iterable<number>, kind: ChangeKind): void => {
 	for (const userId of userIds) {
 		const entry = pending.get(userId) ?? { presence: "none", events: false }
@@ -352,7 +347,7 @@ export const changeOf = (pending: Pending | null, at: number): ActivityChange =>
 	}
 }
 
-/** What changed for this person, or null if nothing did. */
+/** Null if nothing changed for this person. */
 export const changeFor = (change: ActivityChange, userId: number): UserChange | null => {
 	if (change.users === null) {
 		return { presence: "full", events: true }
@@ -430,7 +425,7 @@ export const clearActivity = async (before?: number): Promise<void> => {
 	announceChange(null)
 }
 
-/** Bumped whenever records are taken away or put in among older ones, so caches of old records start over. */
+/** Bumped when older records change, so caches of them start over. */
 export let generation = 0
 
 export const clearUser = async (userId: number): Promise<void> => {
@@ -667,7 +662,7 @@ const seenFor = async (importId: string, store: "presence" | "events", userId: n
 	return seen
 }
 
-/** Whether `record` covers any time already in `sorted`, which never overlap each other, and where it goes. */
+/** Records in `sorted` never overlap. `at` is where `record` goes. */
 export const placeIn = (
 	sorted: readonly PresenceRecord[],
 	record: PresenceRecord,

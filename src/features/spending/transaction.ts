@@ -22,7 +22,6 @@ export interface BaseTransaction {
 	place: Record<string, unknown> | null
 }
 
-/** Null without an id, a time or a finite amount. */
 export const readTransaction = (raw: unknown): BaseTransaction | null => {
 	if (!isRecord(raw) || !isRecord(raw["currency"])) {
 		return null

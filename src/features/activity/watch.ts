@@ -510,7 +510,7 @@ const checkFriends = async (userId: number) => {
 	const readable = ids && readableList(ids, total ?? 0)
 	const shown = readable ? await compareFriendList(userId, readable) : null
 
-	// Your own requests too: on Chrome nothing else compares them, as only Firefox has a live connection.
+	// Only Firefox has a live connection, so on Chrome nothing else compares your own requests.
 	if (userId === ownUserId && SETTINGS.get("profile.friendLog")) {
 		await compareRequests(userId)
 	}
@@ -597,7 +597,7 @@ const ANSWERED = "watchChecksAnswered"
 
 const answeredChecks = (): Promise<WatchChecks | undefined> => getState<WatchChecks>(ANSWERED)
 
-/** When each check last ran and last got an answer, read once per turn and saved after every check. */
+/** When each check last ran and last got an answer. */
 interface CheckLog {
 	due: WatchChecks
 	answered: WatchChecks
@@ -609,7 +609,7 @@ const readCheckLog = async (): Promise<CheckLog> => {
 	return { due, answered: (await answeredChecks()) ?? structuredClone(due) }
 }
 
-/** Saved before it runs too, so a worker stopped part way doesn't run the same checks again. */
+/** Saved before it runs too, so a stopped worker doesn't repeat it. */
 const runCheck = async (log: CheckLog, userId: number, kind: CheckKind, check = CHECKS[kind]) => {
 	const checks = (log.due[userId] ??= {})
 	const previous = checks[kind]
@@ -715,7 +715,7 @@ const tick = async () => {
 			}
 		}
 
-		// Your own friends and followers too, with the friend log, so unfriends and unfollows show up.
+		// Your own account too, so the friend log sees unfriends and unfollows.
 		if (ownUserId && SETTINGS.get("profile.friendLog") && !watched.includes(ownUserId)) {
 			const every = intervalsFor(1, globalFactor())
 
@@ -796,7 +796,7 @@ const forceUser = (userId: number) =>
 		}
 	})
 
-// A "check all" cut off by Chrome stopping the worker goes on from here, if it was this recent.
+// A "check all" stopped with the worker goes on if it stopped this recently.
 const RESUME_WITHIN = 5 * 60e3
 
 const forceAll = async (from = 0) => {
@@ -916,7 +916,7 @@ export const startWatching = (): void => {
 		respond(times)
 	})
 
-	// A worker stopped part way through "check all": the one it was on is skipped, so a check that kills it can't repeat forever.
+	// The check it stopped on is skipped, in case that check stops the worker every time.
 	void storage.get("activityForceProgress").then(({ activityForceProgress: progress }) => {
 		if (!progress?.running || forcingAll) {
 			return

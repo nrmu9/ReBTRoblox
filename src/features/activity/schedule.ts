@@ -110,7 +110,7 @@ export const TRACKED_INTERVALS = {
 	groupGames: 2 * 60 * MINUTE,
 }
 
-/** "every 5 minutes", for a check run on the minute's tick, so never more often than that. */
+/** Never under a minute, as checks run on the minute's tick. */
 export const everyText = (ms: number): string => {
 	const minutes = Math.max(1, Math.round(ms / MINUTE))
 
