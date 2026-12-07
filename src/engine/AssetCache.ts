@@ -6,6 +6,7 @@ import { isRecord, num, str } from "@/api/check"
 import { isApiError } from "@/api/request"
 import { fetchFile } from "@/api/files"
 import type { RBXInstance } from "@/engine/Parser/ModelParser"
+import { ByteLru } from "@/engine/ByteLru"
 
 type AssetLoaderRequest = string | number | Record<string, unknown> | URLSearchParams
 
@@ -52,6 +53,10 @@ class AssetUnavailableError extends Error {
 	override name = "AssetUnavailableError"
 }
 
+class ParseError extends Error {
+	override name = "ParseError"
+}
+
 /** Codes Roblox answers for a file it won't give anyone; a 429 or 5xx is worth another try. */
 const GONE_CODES = new Set([403, 404])
 
@@ -71,10 +76,22 @@ const isGone = (json: unknown): boolean => {
 // Waits before each new try at a whole load, lookup included.
 const RETRY_DELAYS = [1500, 4000, 8000]
 
+// Headers only, as a 100 MB place can take longer to arrive.
+const HEADERS_TIMEOUT = 30e3
+
+const METHOD_CACHE_BUDGET = 48 * 1024 * 1024
+
+const fetchWithTimeout = (url: string) => {
+	const controller = new AbortController()
+	const timer = setTimeout(() => controller.abort(new Error(`No response from '${url}'`)), HEADERS_TIMEOUT)
+
+	return fetchFile(url, { signal: controller.signal }).finally(() => clearTimeout(timer))
+}
+
 /** Retries a dropped connection, 429 or 5xx twice. */
 const fetchWithRetry = async (url: string) => {
 	for (let attempt = 0; ; attempt++) {
-		const res = await fetchFile(url).catch((err: unknown) => {
+		const res = await fetchWithTimeout(url).catch((err: unknown) => {
 			if (attempt >= 2) {
 				throw err
 			}
@@ -282,39 +299,43 @@ export const AssetCache = (() => {
 		return resolvePromise
 	}
 
-	function loadDirect(cdnUrl: string, params?: AssetLoadParams | null): Promise<ArrayBuffer> {
-		const known = cdnCache[cdnUrl]
+	function loadDirect(
+		cdnUrl: string,
+		params?: AssetLoadParams | null,
+		fresh = false,
+	): Promise<ArrayBuffer> {
+		const known = fresh ? undefined : cdnCache[cdnUrl]
 
 		if (known) {
 			return known
 		}
 
-		const cdnPromise = readFile(cdnUrl).then(
-			(kept) =>
-				kept ??
-				fetchWithRetry(cdnUrl)
-					.then((res) => {
-						if (!res.ok) {
-							throw new Error(`Failed to download asset '${cdnUrl}'`)
-						}
+		const download = () =>
+			fetchWithRetry(cdnUrl)
+				.then((res) => {
+					if (!res.ok) {
+						throw new Error(`Failed to download asset '${cdnUrl}'`)
+					}
 
-						return res.arrayBuffer()
-					})
-					.then((buffer) => {
+					return res.arrayBuffer()
+				})
+				.then((buffer) => {
+					if (params?.cache !== false) {
 						void storeFile(cdnUrl, buffer)
-						return buffer
-					}),
-		)
+					}
+					return buffer
+				})
 
-		if (params?.cache !== false) {
-			cdnCache[cdnUrl] = cdnPromise
+		const cdnPromise = fresh ? download() : readFile(cdnUrl).then((kept) => kept ?? download())
 
-			cdnPromise.catch(() => {
-				if (cdnCache[cdnUrl] === cdnPromise) {
-					delete cdnCache[cdnUrl]
-				}
-			})
+		cdnCache[cdnUrl] = cdnPromise
+
+		const settled = () => {
+			if (cdnCache[cdnUrl] === cdnPromise) {
+				delete cdnCache[cdnUrl]
+			}
 		}
+		void cdnPromise.then(settled, settled)
 
 		return cdnPromise
 	}
@@ -323,20 +344,27 @@ export const AssetCache = (() => {
 	function createMethod<T>(
 		constructor: (buffer: ArrayBuffer, request: AssetRequest) => T | PromiseLike<T>,
 	): AssetLoader<T> {
-		const methodCache: Record<string, Promise<T | null>> = {}
+		const methodCache = new ByteLru<Promise<T | null>>(METHOD_CACHE_BUDGET)
 
 		/** A file of Roblox's client, or its published copy when the client's CDN can't be reached. */
 		const loadClient = (request: string, params: AssetLoadParams | null | undefined) => {
 			const cacheKey = request.trim().toLowerCase().replaceAll("\\", "/")
-			let loading = methodCache[cacheKey]
+			let loading = methodCache.get(cacheKey)
 
 			if (!loading) {
-				loading = import("@/engine/ClientContent")
+				const started: Promise<T | null> = import("@/engine/ClientContent")
 					.then(async ({ loadClientFile, clientCopy }) => {
 						const buffer = await loadClientFile(request)
 
 						if (buffer) {
-							return constructor(buffer, { strict: true, request, params, cacheKey })
+							const result = await constructor(buffer, {
+								strict: true,
+								request,
+								params,
+								cacheKey,
+							})
+							methodCache.resize(cacheKey, started, buffer.byteLength)
+							return result
 						}
 
 						const copy = clientCopy(request)
@@ -347,7 +375,8 @@ export const AssetCache = (() => {
 						return null
 					})
 
-				methodCache[cacheKey] = loading
+				loading = started
+				methodCache.set(cacheKey, loading)
 			}
 
 			return loading
@@ -387,21 +416,35 @@ export const AssetCache = (() => {
 			}
 
 			const cacheKey = resolvePromise.assetRequest.cacheKey
-			let methodPromise = methodCache[cacheKey]
+			let methodPromise = methodCache.get(cacheKey)
 
 			if (!methodPromise) {
-				const load = (assetRequest: AssetRequest): Promise<T> => {
-					assert(assetRequest.location, "resolved asset has no location")
+				let sourceSize = 0
 
-					return loadDirect(assetRequest.location, params).then((buffer: ArrayBuffer) =>
-						constructor(buffer, assetRequest),
-					)
+				const load = async (assetRequest: AssetRequest, fresh = false): Promise<T> => {
+					const location = must(assetRequest.location, "resolved asset location")
+					const buffer = await loadDirect(location, params, fresh)
+					sourceSize = buffer.byteLength
+
+					try {
+						return await constructor(buffer, assetRequest)
+					} catch (err) {
+						void dropFile(location)
+						throw new ParseError(`Unable to read asset "${JSON.stringify(assetRequest)}"`, {
+							cause: err,
+						})
+					}
 				}
 
 				const attempt = (resolving: Promise<AssetRequest>) =>
 					resolving.then((assetRequest: AssetRequest) =>
 						load(assetRequest).catch((err: unknown) => {
 							const lookedUp = assetRequest.lookedUp
+
+							// A truncated stored copy or download gets one fresh download.
+							if (err instanceof ParseError) {
+								return load(assetRequest, true)
+							}
 
 							// A kept file that does not load is dropped, so a fresh download gets its chance.
 							if (assetRequest.location) {
@@ -425,8 +468,12 @@ export const AssetCache = (() => {
 					attempt(resolving).catch(async (err: unknown) => {
 						const wait = RETRY_DELAYS[tries]
 
-						// Trying again can't bring back a file Roblox doesn't have.
-						if (wait === undefined || err instanceof AssetUnavailableError) {
+						// Trying again can't bring back a file Roblox doesn't have, or make a bad one read.
+						if (
+							wait === undefined ||
+							err instanceof AssetUnavailableError ||
+							err instanceof ParseError
+						) {
 							throw err
 						}
 
@@ -434,25 +481,29 @@ export const AssetCache = (() => {
 						return retrying(tries + 1, resolveAsset(strict, request, params))
 					})
 
-				const loading: Promise<T | null> = retrying(0, resolvePromise).catch((err: unknown) => {
-					// Deleted and moderated items are expected, not errors worth logging.
-					if (err instanceof AssetUnavailableError) {
-						console.warn(err.message)
-					} else {
-						console.error(err)
-					}
+				const loading: Promise<T | null> = retrying(0, resolvePromise).then(
+					(result) => {
+						methodCache.resize(cacheKey, loading, sourceSize)
+						return result
+					},
+					(err: unknown) => {
+						// Deleted and moderated items are expected, not errors worth logging.
+						if (err instanceof AssetUnavailableError) {
+							console.warn(err.message)
+						} else {
+							console.error(err)
+						}
 
-					// Not cached: a failure is as likely a rate limit or dropped connection as a bad asset.
-					if (methodCache[cacheKey] === loading) {
-						delete methodCache[cacheKey]
-					}
+						// Not cached: a failure is as likely a rate limit or dropped connection as a bad asset.
+						methodCache.delete(cacheKey, loading)
 
-					return null
-				})
+						return null
+					},
+				)
 				methodPromise = loading
 
 				if (params?.cache !== false) {
-					methodCache[cacheKey] = loading
+					methodCache.set(cacheKey, loading)
 				}
 			}
 
@@ -511,15 +562,16 @@ export const AssetCache = (() => {
 			(buffer: ArrayBuffer, assetRequest: AssetRequest) =>
 				new Promise<HTMLImageElement>((resolve, reject) => {
 					const src = URL.createObjectURL(new Blob([new Uint8Array(buffer)], { type: "image/png" }))
-
 					const image = new Image()
-					image.onerror = () => reject(new Error(`invalid image ${JSON.stringify(assetRequest)}`))
-					image.onload = () => resolve(image)
 					image.src = src
 
-					if (image.complete) {
-						resolve(image)
-					}
+					const decoded = image.decode().catch(() => {
+						if (!image.complete || !image.naturalWidth) {
+							throw new Error(`invalid image ${JSON.stringify(assetRequest)}`)
+						}
+					})
+
+					void decoded.finally(() => URL.revokeObjectURL(src)).then(() => resolve(image), reject)
 				}),
 		),
 		loadBuffer: createMethod((buffer: ArrayBuffer, _assetRequest: AssetRequest) => buffer),
