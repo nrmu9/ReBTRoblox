@@ -44,7 +44,7 @@ export const baseCSS = (host: string): string[] =>
 	(BASE_CSS as Record<string, string[]>)[host] ?? BASE_CSS.default
 
 const activeStyleSheets: Record<string, HTMLLinkElement> = {}
-const reloadingStyleSheets: Record<string, number> = {}
+const reloadingStyleSheets: Record<string, ReturnType<typeof setInterval>> = {}
 
 export const startReloadingCSS = (path: string, skipFirst?: boolean) => {
 	if (reloadingStyleSheets[path]) {
@@ -56,15 +56,9 @@ export const startReloadingCSS = (path: string, skipFirst?: boolean) => {
 		return
 	}
 
-	const key = Date.now()
-	reloadingStyleSheets[path] = key
-
 	let lastCssText: string | undefined
 
-	setInterval(async () => {
-		if (reloadingStyleSheets[path] !== key) {
-			return
-		}
+	const key = setInterval(async () => {
 		if (document.visibilityState === "hidden") {
 			return
 		}
@@ -87,6 +81,8 @@ export const startReloadingCSS = (path: string, skipFirst?: boolean) => {
 
 		lastCssText = cssText
 	}, 2000)
+
+	reloadingStyleSheets[path] = key
 }
 
 export const insertCSS = (...paths: string[]) => {
@@ -140,6 +136,7 @@ export const removeCSS = (...paths: string[]) => {
 
 		styleSheet.remove()
 		delete activeStyleSheets[path]
+		clearInterval(reloadingStyleSheets[path])
 		delete reloadingStyleSheets[path]
 	}
 }
