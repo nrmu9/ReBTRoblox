@@ -28,7 +28,7 @@ interface PageEntry {
 	kill: () => void
 }
 
-/** Firefox's menus API, which can rebuild a menu while it's open. */
+/** Firefox only. */
 interface FirefoxMenus {
 	onShown: { addListener(listener: (info: unknown, tab?: chrome.tabs.Tab) => void): void }
 	refresh(): void
@@ -74,11 +74,10 @@ const startBackgroundMenu = () => {
 	const canCopy = !!navigator.clipboard?.writeText
 	const ignoreError = () => void chrome.runtime.lastError
 
-	/** What each tab's hovered elements add, by tab id. */
 	const byTab = new Map<number, ContextMenuItems>()
 	let shownTab: number | null = null
 
-	// The fixed items are made once, then only shown or hidden; page values come and go as their own items.
+	// Fixed items are made once and toggled. Page values carry their value in the id, so they are items of their own.
 	const visible = new Map<string, boolean>()
 	let custom: MenuProps[] = []
 	let built: Promise<void> | null = null
@@ -176,7 +175,7 @@ const startBackgroundMenu = () => {
 	} else {
 		sync()
 
-		// Built for the tab it opened in, so another tab's last hover never shows here.
+		// Rebuilt for the tab it opened in.
 		const menus = (chrome as unknown as { menus?: FirefoxMenus }).menus
 		menus?.onShown.addListener((_, tab) => {
 			if (ready && tab?.id !== undefined && tab.id !== shownTab) {

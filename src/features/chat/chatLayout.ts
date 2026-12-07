@@ -45,7 +45,7 @@ export const chatLayoutFeature = defineFeature({
 		let root: HTMLElement | null = null
 		let collapse: AbortController | null = null
 
-		// The collapsed class is only read while the button is minimized.
+		// css reads the collapsed class only while minimized.
 		const apply = () => {
 			applyClasses(ctx)
 

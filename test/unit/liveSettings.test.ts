@@ -17,7 +17,6 @@ const files = (dir: string): string[] =>
 		.filter((file) => file.endsWith(".ts"))
 		.map((file) => `${dir}/${file}`)
 
-/** The object literal starting at the brace, by counting braces outside strings. */
 const literalAt = (source: string, start: number): string => {
 	let depth = 0
 	let quote: string | null = null

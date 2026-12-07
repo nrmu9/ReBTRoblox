@@ -23,7 +23,7 @@ export const alertButton = (label: string): HTMLButtonElement =>
 		<span class="text-no-wrap text-truncate-end">${label}</span>
 	</button>`
 
-/** A round tick in a card's corner, shown only while picking; a key press clicks it like the card's own click does. */
+/** A round tick in a card's corner, shown only while picking. */
 export const checkMark = (name?: string | null): HTMLElement => {
 	const mark = html`<span
 		class="btr-bulk-check bg-surface-100"

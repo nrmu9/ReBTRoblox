@@ -167,7 +167,6 @@ export const setHidden = (list: NavListName, key: string, hide: boolean) => {
 	SETTINGS.set("navigation.hiddenItems", Object.keys(hidden).length ? JSON.stringify(hidden) : "")
 }
 
-/** Parsed again only when the setting's text changed; read only. */
 const memoized = <T>(read: () => T, raw: () => string) => {
 	let lastRaw: string | null = null
 	let value: T | null = null

@@ -300,7 +300,7 @@ const initInventorySearch = (signal: AbortSignal): void => {
 	)
 }
 
-/** The page's answers go to whichever search is mounted; listeners can't be removed, so they're added once. */
+// injectScript listeners can't be removed, so they are added once.
 let mounted: { onWorn: (ids: unknown) => void } | null = null
 let listening = false
 
@@ -437,7 +437,6 @@ const mountSearch = (tabContent: HTMLElement, userId: number, signal: AbortSigna
 		return card
 	}
 
-	/** Shows the first matches, moving only cards that are out of place, so scroll and thumbnails stay. */
 	const layout = (wanted: number) => {
 		shownCount = Math.min(wanted, matching.length)
 
@@ -472,7 +471,6 @@ const mountSearch = (tabContent: HTMLElement, userId: number, signal: AbortSigna
 		toggle.classList.toggle("btr-inventory-filters-on", active > 0)
 	}
 
-	/** A new search starts from the top; more items or facts arriving keep what's already shown. */
 	const render = (fresh = true) => {
 		const current = query()
 		const active = isFiltering(current)

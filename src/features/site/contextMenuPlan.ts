@@ -166,7 +166,7 @@ export const menuItems = (): MenuItem[] => {
 	return [...items, ...pageItems]
 }
 
-/** What chrome.contextMenus.create is given; Roblox pages only unless the background can copy by itself. */
+/** Roblox pages only, unless the background can copy by itself. */
 export const createProps = (item: MenuItem, canCopy: boolean): MenuProps => {
 	const { disabledByDefault: _, isParent: __, ...props } = item
 
@@ -180,7 +180,7 @@ export const createProps = (item: MenuItem, canCopy: boolean): MenuProps => {
 export interface MenuPlan {
 	/** Each fixed item's visibility, by id. */
 	visible: Record<string, boolean>
-	/** Items carrying a page's value in their id, in menu order. */
+	/** Items carrying a page's value in their id. */
 	custom: MenuProps[]
 }
 
@@ -188,7 +188,6 @@ const CUSTOM_ID = /^custom!([^!]+)!(.*)$/
 
 export const customId = (id: string, value: unknown) => `custom!${id}!${JSON.stringify(value)}`
 
-/** The item id a click came from, and the value it carries if it's a page's own. */
 export const readMenuId = (menuItemId: string | number): { id: string; data: unknown } => {
 	const custom = CUSTOM_ID.exec(String(menuItemId))
 	return custom
@@ -196,7 +195,6 @@ export const readMenuId = (menuItemId: string | number): { id: string; data: unk
 		: { id: String(menuItemId), data: null }
 }
 
-/** The menu for what the pointer is over: page values replace the fixed items they name. */
 export const planMenu = (
 	items: readonly MenuItem[],
 	enabled: boolean,

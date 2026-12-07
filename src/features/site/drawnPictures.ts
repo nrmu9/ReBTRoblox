@@ -5,7 +5,6 @@ import { storage, type StorageKey } from "@/platform/extensionStorage"
 export interface DrawnPicture {
 	look: string
 	url: string
-	/** When it was last shown, so the oldest go first. */
 	at: number
 }
 
@@ -51,7 +50,6 @@ const transaction = async (mode: IDBTransactionMode): Promise<IDBObjectStore | n
 	}
 }
 
-/** The kept drawing, marked as just shown. */
 export const readDrawn = async (key: string): Promise<DrawnPicture | null> => {
 	const store = await transaction("readwrite")
 
@@ -82,7 +80,7 @@ export const readDrawn = async (key: string): Promise<DrawnPicture | null> => {
 	})
 }
 
-/** Saved in one transaction with the trim, so tabs drawing at once can't lose each other's entries. */
+/** One transaction with the trim, so tabs can't lose each other's entries. */
 export const keepDrawn = async (key: string, look: string, url: string): Promise<void> => {
 	const store = await transaction("readwrite")
 
@@ -115,7 +113,7 @@ export const keepDrawn = async (key: string, look: string, url: string): Promise
 	} catch {}
 }
 
-/** Older versions kept drawings in storage.local; this drops them once. */
+/** Older versions kept drawings in storage.local. */
 export const dropStoredDrawings = async (): Promise<void> => {
 	const { drawnPictures } = await storage.get("drawnPictures")
 

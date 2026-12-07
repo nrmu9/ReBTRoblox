@@ -2,7 +2,7 @@ import type { SettingPath } from "@/platform/settings"
 
 // test/unit/liveSettings.test.ts checks both lists against the features' own `live` flags.
 
-/** Settings that gate features, every one of them live, so a change restarts or stops them at once. */
+/** Settings that only gate live features. */
 export const APPLIES_LIVE: ReadonlySet<string> = new Set<SettingPath>([
 	"general.enableContextMenus",
 	"general.hideSponsored",
@@ -46,7 +46,7 @@ export const APPLIES_LIVE: ReadonlySet<string> = new Set<SettingPath>([
 	"general.richLinks",
 ])
 
-/** Settings no feature is gated on, which running features read again whenever they change. */
+/** Settings that running features read again on each change. */
 export const READ_LIVE: ReadonlySet<string> = new Set<SettingPath>([
 	"general.syncSettings",
 	"general.theme",
@@ -63,5 +63,4 @@ export const READ_LIVE: ReadonlySet<string> = new Set<SettingPath>([
 	"profile.activityLimit",
 ])
 
-/** Whether a change shows without reloading the page. */
 export const appliesLive = (path: string): boolean => APPLIES_LIVE.has(path) || READ_LIVE.has(path)

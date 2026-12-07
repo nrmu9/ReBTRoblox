@@ -8,7 +8,6 @@ import { SETTINGS } from "@/platform/settings"
 // Each kind is remembered the first time it shows, so new kinds can be hidden too.
 const SECTIONS = ".friend-carousel-container, .sdui-feed-item-container"
 
-/** A feed item that hasn't said what it is by then likely never will. */
 const FILL_WAIT = 30e3
 
 type KnownSections = Record<string, { example?: string }>

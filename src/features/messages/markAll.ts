@@ -7,7 +7,6 @@ export const PER_READ_REQUEST = 20
 const THREADS = 5
 const PAGE_GAP = 500
 const WRITE_GAP = 500
-/** Tries per request for answers that might go through next time. */
 const TRIES = 3
 const RETRY_GAP = 2000
 
@@ -28,7 +27,6 @@ const transient = (err: unknown): boolean =>
 	isApiError(err) &&
 	(err.kind === "network" || err.kind === "timeout" || (err.kind === "status" && err.status >= 500))
 
-/** Tried again with a growing pause, but only while the failure looks passing. */
 const withTries = async <T>(ask: () => Promise<T>, wait: (ms: number) => Promise<unknown>): Promise<T> => {
 	for (let tries = 1; ; tries++) {
 		try {
@@ -42,7 +40,6 @@ const withTries = async <T>(ask: () => Promise<T>, wait: (ms: number) => Promise
 	}
 }
 
-/** Reads every inbox page for unread ids, then marks them read in paced batches. */
 export const markAllUnread = async ({
 	unreadCount,
 	page,
@@ -118,7 +115,7 @@ export const markAllUnread = async ({
 		{
 			gap: WRITE_GAP,
 			wait,
-			// A blocked write would come back at once for every batch left.
+			// A blocked write fails at once for every batch left.
 			cancelled: () => blocked,
 			onResult: (batch, _, ok) => {
 				if (ok) {

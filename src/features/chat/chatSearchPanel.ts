@@ -167,7 +167,6 @@ const jumpTo = (conversationId: string, messageId: string): Promise<boolean> =>
 		}
 
 		const key = `${conversationId}:${messageId}`
-		// The page world may never answer, such as when Roblox changes its chat.
 		const giveUp = setTimeout(() => {
 			jumps.delete(key)
 			resolve(false)

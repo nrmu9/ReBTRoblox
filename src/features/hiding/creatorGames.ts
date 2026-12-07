@@ -93,7 +93,7 @@ const refreshNow = async (signal: AbortSignal): Promise<void> => {
 
 let running = false
 
-/** One tab reads at a time; the lock dies with its tab, so a navigation mid-read leaves nothing claimed. */
+/** One tab reads at a time. The lock is released when its tab goes away. */
 export const refreshCreatorGames = async (signal: AbortSignal): Promise<void> => {
 	if (running) {
 		return

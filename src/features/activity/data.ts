@@ -18,7 +18,6 @@ const LISTS = {
 	trackedGroups: "profile.trackedGroups",
 } as const
 
-/** Extra holds other data a full backup carries, by its key in the file. */
 export const exportBackup = async (
 	withSettings: boolean,
 	extra: Record<string, unknown> = {},
@@ -83,7 +82,7 @@ export interface Backup {
 	events: unknown[]
 	lists: Partial<Record<keyof typeof LISTS, number[]>>
 	settings: Record<string, unknown> | null
-	/** The file's other top-level data, unchecked. */
+	/** The whole file, unchecked. */
 	extra: Record<string, unknown>
 	exportedAt: string | null
 	from: number | null

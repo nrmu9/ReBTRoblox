@@ -10,7 +10,6 @@ export const readNotes = async (): Promise<NoteBook> => {
 	return book && typeof book === "object" && !Array.isArray(book) ? (book as NoteBook) : {}
 }
 
-/** The notes in a backup file that can be read, by user id. */
 export const notesIn = (value: unknown): Record<string, { text: string; at: number }> => {
 	const notes: Record<string, { text: string; at: number }> = {}
 
@@ -30,7 +29,6 @@ export const notesIn = (value: unknown): Record<string, { text: string; at: numb
 	return notes
 }
 
-/** The newer of each pair wins, so restoring an old file never undoes a later edit. */
 export const mergeNotes = (current: NoteBook, incoming: unknown): { book: NoteBook; changed: number } => {
 	const book = { ...current }
 	let changed = 0

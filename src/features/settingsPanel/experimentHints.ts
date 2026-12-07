@@ -181,7 +181,7 @@ const savePages = () => {
 	btrLocalStorage.setItem(PAGES_KEY, pages)
 }
 
-/** Called for every experiment the page reports, often hundreds, so writes are batched. */
+// Called hundreds of times per page, so writes are batched.
 export const recordExperimentPage = (experiment: string): void => {
 	pages ??= readPages()
 
