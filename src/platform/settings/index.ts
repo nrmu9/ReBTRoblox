@@ -45,6 +45,8 @@ const loadPromise = deferredPromise()
 
 let firstLoad = false
 let loaded = false
+/** Content scripts read private settings after the shared snapshot. */
+let privateLoaded = __BACKGROUND__
 let loadError: chrome.runtime.LastError | false | undefined
 let saveTimer: ReturnType<typeof setTimeout> | null = null
 
@@ -77,6 +79,13 @@ const requireEntry = (path: string) => {
 const requireValid = (path: string, value: unknown) => {
 	if (!isValid(path, value)) {
 		throw new Error(`Invalid value '${typeof value} ${String(value)}' to '${path}'`)
+	}
+}
+
+// A write built from the default would wipe the stored value.
+const requireWritable = (path: string) => {
+	if (!privateLoaded && getSettingDef(path)?.private) {
+		throw new Error(`'${path}' has not loaded yet`)
 	}
 }
 
@@ -183,8 +192,22 @@ const markLoaded = () => {
 	}
 }
 
+const loadLegacy = (done: () => void) => {
+	chrome.storage.local.get(LEGACY_STORAGE_KEY, (data) => {
+		const legacy = chrome.runtime.lastError ? null : readLegacy(data?.[LEGACY_STORAGE_KEY])
+
+		if (legacy) {
+			applyStored(legacy)
+			markLoaded()
+			flush()
+		}
+
+		done()
+	})
+}
+
 const loadFromStorage = () => {
-	chrome.storage.local.get([STORAGE_KEY, LEGACY_STORAGE_KEY], (data) => {
+	chrome.storage.local.get(STORAGE_KEY, (data) => {
 		loadError = chrome.runtime.lastError
 
 		if (loadError) {
@@ -195,14 +218,8 @@ const loadFromStorage = () => {
 			if (stored) {
 				applyStored(stored)
 			} else {
-				// First run on the new format.
-				const legacy = readLegacy(data?.[LEGACY_STORAGE_KEY])
-
-				if (legacy) {
-					applyStored(legacy)
-					markLoaded()
-					flush()
-				}
+				loadLegacy(markLoaded)
+				return
 			}
 		}
 
@@ -247,6 +264,7 @@ const sharedSnapshot = () => {
 const setDynamic = (path: string, value: unknown) => {
 	requireLoaded()
 	requireValid(path, value)
+	requireWritable(path)
 	apply(path, value, getSettingDef(path)?.value === value, true)
 }
 
@@ -337,6 +355,7 @@ export const SETTINGS = {
 		}
 
 		requireValid(path, value)
+		requireWritable(path)
 		apply(path, value, true, true)
 	},
 
@@ -387,7 +406,16 @@ if (__BACKGROUND__) {
 
 	// The snapshot makes settings readable synchronously at document_start, so it stays current.
 	SETTINGS.load(() => SHARED_DATA.set("settings", sharedSnapshot()))
-	SETTINGS.onChange(() => SHARED_DATA.set("settings", sharedSnapshot()))
+	let snapshotQueued = false
+	SETTINGS.onChange(() => {
+		if (!snapshotQueued) {
+			snapshotQueued = true
+			queueMicrotask(() => {
+				snapshotQueued = false
+				SHARED_DATA.set("settings", sharedSnapshot())
+			})
+		}
+	})
 } else {
 	SHARED_DATA.load(() => {
 		const shared = SHARED_DATA.get("settings")
@@ -399,10 +427,17 @@ if (__BACKGROUND__) {
 
 		// Private ones come from storage instead, a moment later; their listeners pick them up.
 		chrome.storage.local.get(STORAGE_KEY, (data) => {
-			const stored = chrome.runtime.lastError ? null : readPayload(data?.[STORAGE_KEY])
+			const error = chrome.runtime.lastError
+			const stored = error ? null : readPayload(data?.[STORAGE_KEY])
 
 			if (stored) {
 				applyStored(stored)
+			}
+
+			if (error) {
+				console.warn("[btr] failed to read settings", error.message)
+			} else {
+				privateLoaded = true
 			}
 
 			// No snapshot comes from a service worker that has only just woken, so storage is all there is.
@@ -433,4 +468,5 @@ chrome.storage.onChanged.addListener((changes, areaName) => {
 
 	// apply ignores a value that already matches, so our own write is a no op.
 	applyStored(stored)
+	privateLoaded = true
 })
