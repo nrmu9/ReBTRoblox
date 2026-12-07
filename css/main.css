@@ -259,10 +259,16 @@ body.btr-minimize-chat .react-chat-root.btr-chat-collapsed > section > div:first
 			text-decoration: none;
 			overflow: hidden;
 			color: var(--color-content-default, light-dark(#494d5a, #bcbec8));
+			/* Roblox's own sidebar links fade like this. */
+			transition: background-color 0.1s linear;
 		}
 
 		.btr-feed:hover {
-			background: var(--color-state-hover, rgba(0, 0, 0, 0.1));
+			background-color: var(--color-state-hover, rgba(0, 0, 0, 0.1));
+		}
+
+		.btr-feed:active {
+			background-color: var(--color-state-press, rgba(0, 0, 0, 0.15));
 		}
 
 		.btr-feeddate {
