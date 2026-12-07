@@ -15,7 +15,7 @@ export const EAGER_HOOKS = [
 	["homeRows"],
 	["accurateContinue", "home.accurateContinue"],
 	["robloxResponses"],
-	["blockedAvatars", "general.blockedAvatars"],
+	["missingPictures", "general.missingPictures"],
 	["friendActions", "profile.friendLog"],
 	["filterGames"],
 	["ignoreR6Warning"],

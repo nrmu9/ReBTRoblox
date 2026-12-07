@@ -1,0 +1,177 @@
+// A see-through pixel standing in for a picture Roblox blocked or gave up on, naming what it is, until ours is ready.
+
+export type Framing = "body" | "head"
+
+export type StandIn =
+	| { kind: "avatar"; framing: Framing; userId: number }
+	| { kind: "outfit"; outfitId: number }
+	| { kind: "pending"; type: string; targetId: number; size: string; format: string }
+
+const PIXEL = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"
+const MARK = "#btr-stand-in:"
+
+// Roblox's picture kinds by the batch endpoint's names and the paths of the plain ones, as the batch names them.
+const KINDS: Record<string, string> = {
+	AvatarHeadshot: "AvatarHeadShot",
+	"users/avatar": "Avatar",
+	"users/avatar-headshot": "AvatarHeadShot",
+	"users/avatar-bust": "AvatarBust",
+	"users/outfits": "Outfit",
+	"groups/icons": "GroupIcon",
+	"games/icons": "GameIcon",
+	"places/gameicons": "PlaceIcon",
+	assets: "Asset",
+	"badges/icons": "BadgeIcon",
+	"bundles/thumbnails": "BundleThumbnail",
+	"game-passes": "GamePass",
+}
+
+/** The kinds the extension can ask for again itself. */
+const ASKABLE = new Set([
+	"AvatarHeadShot",
+	"Avatar",
+	"AvatarBust",
+	"Outfit",
+	"GroupIcon",
+	"GameIcon",
+	"PlaceIcon",
+	"Asset",
+	"BadgeIcon",
+	"BundleThumbnail",
+	"GamePass",
+])
+
+const FRAMINGS: Record<string, Framing> = { Avatar: "body", AvatarHeadShot: "head", AvatarBust: "head" }
+
+/** The batch endpoint's name for a kind, from either of the names Roblox uses. */
+export const kindName = (kind: string): string => KINDS[kind] ?? kind
+
+/** What to draw in place of a blocked picture: avatars and outfits only, as those are built from items. */
+export const blockedStandIn = (kind: string, targetId: number): StandIn | null => {
+	const name = kindName(kind)
+	const framing = FRAMINGS[name]
+
+	if (framing) {
+		return { kind: "avatar", framing, userId: targetId }
+	}
+
+	return name === "Outfit" ? { kind: "outfit", outfitId: targetId } : null
+}
+
+export const pendingStandIn = (
+	kind: string,
+	targetId: number,
+	size: string,
+	format: string,
+): StandIn | null => {
+	const type = kindName(kind)
+	return ASKABLE.has(type) && /^\d+x\d+$/.test(size) && /^[A-Za-z]+$/.test(format)
+		? { kind: "pending", type, targetId, size, format }
+		: null
+}
+
+export const standInUrl = (standIn: StandIn): string => {
+	switch (standIn.kind) {
+		case "avatar":
+			return `${PIXEL}${MARK}avatar:${standIn.framing}:${standIn.userId}`
+		case "outfit":
+			return `${PIXEL}${MARK}outfit:${standIn.outfitId}`
+		case "pending":
+			return `${PIXEL}${MARK}pending:${standIn.type}:${standIn.targetId}:${standIn.size}:${standIn.format}`
+	}
+}
+
+const AVATAR = /^avatar:(body|head):(\d+)$/
+const OUTFIT = /^outfit:(\d+)$/
+const PENDING = /^pending:([A-Za-z]+):(\d+):(\d+x\d+):([A-Za-z]+)$/
+
+const idOf = (text: string | undefined) => {
+	const id = Number(text)
+	return Number.isSafeInteger(id) && id > 0 ? id : null
+}
+
+export const readStandIn = (url: string): StandIn | null => {
+	const at = url.startsWith(PIXEL) ? url.indexOf(MARK) : -1
+	const rest = at < 0 ? "" : url.slice(at + MARK.length)
+	let match
+
+	if ((match = AVATAR.exec(rest))) {
+		const userId = idOf(match[2])
+		return userId ? { kind: "avatar", framing: match[1] as Framing, userId } : null
+	}
+
+	if ((match = OUTFIT.exec(rest))) {
+		const outfitId = idOf(match[1])
+		return outfitId ? { kind: "outfit", outfitId } : null
+	}
+
+	if ((match = PENDING.exec(rest))) {
+		const targetId = idOf(match[2])
+		return targetId ? pendingStandIn(match[1] ?? "", targetId, match[3] ?? "", match[4] ?? "") : null
+	}
+
+	return null
+}
+
+export interface Asked {
+	kind: string
+	size: string
+	format: string
+}
+
+interface Answer {
+	requestId?: unknown
+	targetId?: unknown
+	state?: unknown
+	imageUrl?: unknown
+}
+
+// Roblox asks for a pending picture again four times over about 10 seconds; the third pending answer hands it to us.
+export const PENDING_HANDOFF = 3
+
+/**
+ * Turns the blocked avatars and outfits in a thumbnails answer, and pictures still pending after a few tries,
+ * into stand-ins. askedOf says what a request id asked for; pendings counts each one's pending answers.
+ */
+export const standInAnswers = (
+	json: unknown,
+	askedOf: (requestId: string) => Asked | undefined,
+	pendings: Map<string, number>,
+): void => {
+	const data = (json as { data?: unknown } | null)?.data
+
+	if (!Array.isArray(data)) {
+		return
+	}
+
+	for (const answer of data as (Answer | null)[]) {
+		const targetId = answer?.targetId
+
+		if (!answer || typeof targetId !== "number" || !Number.isSafeInteger(targetId) || targetId <= 0) {
+			continue
+		}
+
+		// Roblox's request ids read like 1::AvatarHeadshot:150x150:webp:regular.
+		const id = typeof answer.requestId === "string" ? answer.requestId : ""
+		const parts = id.split(":")
+		const asked = askedOf(id) ?? { kind: parts[2] ?? "", size: parts[3] ?? "", format: parts[4] ?? "" }
+		let standIn: StandIn | null = null
+
+		if (answer.state === "Blocked") {
+			standIn = blockedStandIn(asked.kind, targetId)
+		} else if (answer.state === "Pending") {
+			const key = `${id}|${asked.kind}:${targetId}:${asked.size}`
+			const count = (pendings.get(key) ?? 0) + 1
+			pendings.set(key, count)
+
+			if (count >= PENDING_HANDOFF) {
+				standIn = pendingStandIn(asked.kind, targetId, asked.size, asked.format)
+			}
+		}
+
+		if (standIn) {
+			answer.state = "Completed"
+			answer.imageUrl = standInUrl(standIn)
+		}
+	}
+}

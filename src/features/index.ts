@@ -14,7 +14,7 @@ import { privateGameRedirectFeature } from "@/features/privateGames/detect"
 import { pinnedFriendsListsFeature } from "@/features/profile/pinnedFriends"
 import { quickPlayFeature } from "@/features/quickPlay/tiles"
 import { richLinksFeature } from "@/features/site/richLinks"
-import { blockedAvatarsFeature } from "@/features/site/blockedAvatars"
+import { missingPicturesFeature } from "@/features/site/missingPictures"
 import { robloxExperimentsFeature } from "@/features/settingsPanel/robloxExperiments"
 import { robuxAfterPurchaseFeature } from "@/features/robux/afterPurchase"
 import { cacheRobuxAmountFeature, higherRobuxPrecisionFeature } from "@/features/robux/balanceHooks"
@@ -76,7 +76,7 @@ export const SITE_FEATURES = [
 	cacheRobuxAmountFeature,
 	higherRobuxPrecisionFeature,
 	richLinksFeature,
-	blockedAvatarsFeature,
+	missingPicturesFeature,
 	lessPlusFeature,
 
 	// Site-wide, create

@@ -8,7 +8,7 @@ import type {
 	ThumbnailSize,
 } from "@/api/endpoints/thumbnails"
 import { BATCH } from "@/api/batches"
-import { blockedAvatarUrl, framingOf } from "@/util/blockedAvatar"
+import { blockedStandIn, pendingStandIn, standInUrl } from "@/util/standIn"
 
 export type ThumbType = BatchThumbnailType
 
@@ -56,13 +56,20 @@ const batcher = new Batcher<ThumbRequest, Thumbnail>({
 	again: { when: (thumb) => thumb.state === "Pending", tries: PENDING_TRIES, wait: PENDING_WAIT },
 })
 
-let drawBlocked = false
+let standIns = false
 
-const urlOf = (thumb: Thumbnail | null, type: ThumbType, placeholders = false) => {
-	const framing = thumb?.state === "Blocked" && drawBlocked ? framingOf(type) : null
+const standInOf = (thumb: Thumbnail, { type, size, format = "Png" }: ThumbRequest) =>
+	thumb.state === "Blocked"
+		? blockedStandIn(type, thumb.targetId)
+		: thumb.state === "Pending"
+			? pendingStandIn(type, thumb.targetId, size, format)
+			: null
 
-	if (thumb && framing) {
-		return blockedAvatarUrl(framing, thumb.targetId)
+const urlOf = (thumb: Thumbnail | null, request: ThumbRequest, placeholders = false) => {
+	const standIn = thumb && standIns ? standInOf(thumb, request) : null
+
+	if (standIn) {
+		return standInUrl(standIn)
 	}
 
 	return thumb && (isReady(thumb) || (placeholders && thumb.state === "Blocked")) ? thumb.imageUrl : null
@@ -79,7 +86,7 @@ export const thumbnails = {
 
 	/** The image url once it's ready, or null. */
 	get: async (request: ThumbRequest, ask?: Ask): Promise<string | null> =>
-		urlOf(await batcher.get(request, ask), request.type),
+		urlOf(await batcher.get(request, ask), request),
 
 	/** Urls by id, for the ones that are ready. */
 	getMany: async (
@@ -94,7 +101,7 @@ export const thumbnails = {
 		const urls = new Map<number, string>()
 
 		unique.forEach((id, index) => {
-			const url = urlOf(found[index] ?? null, type, placeholders)
+			const url = urlOf(found[index] ?? null, { ...options, type, id, size }, placeholders)
 			if (url) {
 				urls.set(id, url)
 			}
@@ -116,10 +123,10 @@ export const thumbnails = {
 		return found.filter((thumb) => thumb !== null)
 	},
 
-	peek: (request: ThumbRequest): string | null => urlOf(batcher.peek(request) ?? null, request.type),
+	peek: (request: ThumbRequest): string | null => urlOf(batcher.peek(request) ?? null, request),
 
-	/** Blocked avatar pictures come back as stand-ins to draw over, while this is on. */
-	drawBlockedAvatars: (on: boolean): void => {
-		drawBlocked = on
+	/** Blocked avatars and outfits, and pictures still pending, come back as stand-ins to draw over while this is on. */
+	useStandIns: (on: boolean): void => {
+		standIns = on
 	},
 }

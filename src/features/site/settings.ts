@@ -74,10 +74,10 @@ export const siteSettings = defineSettings("general", {
 		desc: "Shows Roblox links in descriptions as the game, person, community or item they point to, with its icon",
 		panel: { page: "general", order: 140 },
 	}),
-	blockedAvatars: toggle({
+	missingPictures: toggle({
 		default: true,
-		label: "Redraw Blocked Avatars",
-		desc: "Draws avatars whose pictures Roblox blocked from what they're wearing, so they don't show up empty",
+		label: "Fill In Missing Pictures",
+		desc: "Draws avatars and outfits whose pictures Roblox blocked from what they're wearing, and keeps waiting for pictures Roblox gave up on",
 		panel: { page: "general", order: 145 },
 	}),
 	whatsNew: toggle({

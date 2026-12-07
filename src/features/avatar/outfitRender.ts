@@ -3,7 +3,7 @@ import { AvatarPreviewer } from "@/engine/Preview"
 import { RBXScene } from "@/engine/Scene"
 import { on } from "@/dom/events"
 import { delay, onceFn } from "@/util"
-import type { BlockedFraming } from "@/util/blockedAvatar"
+import type { Framing } from "@/util/standIn"
 
 interface View {
 	fov: number
@@ -38,9 +38,6 @@ const HEAD_FOV = 40
 const HEAD_HALF = THREE.MathUtils.degToRad(HEAD_FOV / 2)
 const HEAD_ROTATION = new THREE.Euler(0.12, 0, 0, "YXZ")
 const HEAD_MARGIN = 1.15
-
-/** A full-body picture, or a headshot. */
-export type Framing = BlockedFraming
 
 // Roblox's thumbnailer fast-forwards every particle effect 240 frames of 1/60 s before its picture.
 const PARTICLE_FRAMES = 240

@@ -88,7 +88,7 @@ export const avatarPictureFeature = defineFeature({
 
 			if (thumb?.state === "Blocked") {
 				if (
-					ctx.settings.get("general.blockedAvatars") &&
+					ctx.settings.get("general.missingPictures") &&
 					!ctx.signal.aborted &&
 					!find(container, "canvas")
 				) {
@@ -115,7 +115,7 @@ export const avatarPictureFeature = defineFeature({
 				ctx.signal.aborted ||
 				!loader.isConnected ||
 				!holder ||
-				!ctx.settings.get("general.blockedAvatars")
+				!ctx.settings.get("general.missingPictures")
 			) {
 				return
 			}

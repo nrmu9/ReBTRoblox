@@ -1,31 +1,42 @@
 import type { InjectedTable } from "@/pageWorld/functions"
 import { hijackXHR } from "@/pageWorld/hooks"
-import { standInBlocked } from "@/util/blockedAvatar"
+import { standInAnswers, type Asked } from "@/util/standIn"
 
 const BATCH = /^https:\/\/thumbnails\.roblox\.com\/v1\/batch(?:\?|$)/i
-const PLAIN = /^https:\/\/thumbnails\.roblox\.com\/v1\/(users\/avatar(?:-headshot|-bust)?)\?/i
+const PLAIN = /^https:\/\/thumbnails\.roblox\.com\/v1\/([a-z-]+(?:\/[a-z-]+)?)\?/i
 
-const kindsAsked = (body: unknown): Map<string, string> => {
-	const kinds = new Map<string, string>()
+const askedInBatch = (body: unknown): Map<string, Asked> => {
+	const asked = new Map<string, Asked>()
 
 	try {
 		const sent: unknown = typeof body === "string" ? JSON.parse(body) : null
 
 		if (Array.isArray(sent)) {
-			for (const item of sent as ({ requestId?: unknown; type?: unknown } | null)[]) {
-				if (typeof item?.requestId === "string" && typeof item.type === "string") {
-					kinds.set(item.requestId, item.type)
+			for (const item of sent as (Record<string, unknown> | null)[]) {
+				if (typeof item?.["requestId"] === "string" && typeof item["type"] === "string") {
+					asked.set(item["requestId"], {
+						kind: item["type"],
+						size: typeof item["size"] === "string" ? item["size"] : "",
+						format: typeof item["format"] === "string" ? item["format"] : "Png",
+					})
 				}
 			}
 		}
 	} catch {}
 
-	return kinds
+	return asked
+}
+
+const askedInUrl = (url: string, kind: string): Asked => {
+	const query = new URL(url).searchParams
+	return { kind, size: query.get("size") ?? "", format: query.get("format") ?? "Png" }
 }
 
 export const thumbnailsFunctions = {
-	// Roblox shows a blocked avatar as nothing, and only asks again for pending ones, for about 10 seconds: too soon for ours.
-	blockedAvatars: () => {
+	// Roblox shows a blocked picture as nothing, and gives up on a pending one after about 10 seconds.
+	missingPictures: () => {
+		const pendings = new Map<string, number>()
+
 		hijackXHR((request) => {
 			const plain = PLAIN.exec(request.url)?.[1]
 
@@ -33,15 +44,18 @@ export const thumbnailsFunctions = {
 				return
 			}
 
-			let kinds = new Map<string, string>()
+			let asked = new Map<string, Asked>()
 
 			if (!plain) {
 				request.onRequest.push(() => {
-					kinds = kindsAsked(request.body)
+					asked = askedInBatch(request.body)
 				})
 			}
 
-			request.onResponse.push((json) => standInBlocked(json, (id) => plain ?? kinds.get(id)))
+			const fromUrl = plain ? askedInUrl(request.url, plain) : undefined
+			request.onResponse.push((json) =>
+				standInAnswers(json, (id) => fromUrl ?? asked.get(id), pendings),
+			)
 		})
 	},
 } satisfies InjectedTable
