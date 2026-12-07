@@ -105,7 +105,7 @@ export const initBulkUnblock = (): void => {
 			row.classList.toggle("btr-unblock-selecting", selecting)
 
 			if (selecting && !row.querySelector(":scope > .btr-bulk-check")) {
-				row.prepend(checkMark())
+				row.prepend(checkMark(usernameOf(row)))
 			}
 
 			setChecked(row.querySelector(":scope > .btr-bulk-check"), selected.has(id))

@@ -250,7 +250,7 @@ export const initInventoryTools = (): void => {
 		const box = card.querySelector(".item-card-container")
 
 		if (box && !box.querySelector(":scope > .btr-bulk-check")) {
-			box.append(checkMark())
+			box.append(checkMark(card.querySelector(".item-card-name")?.textContent?.trim()))
 		}
 	})
 

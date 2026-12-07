@@ -23,11 +23,27 @@ export const alertButton = (label: string): HTMLButtonElement =>
 		<span class="text-no-wrap text-truncate-end">${label}</span>
 	</button>`
 
-/** A round tick in a card's corner, shown only while picking. */
-export const checkMark = (): HTMLElement =>
-	html`<span class="btr-bulk-check bg-surface-100" role="checkbox" aria-checked="false" aria-label="Select">
+/** A round tick in a card's corner, shown only while picking; a key press clicks it like the card's own click does. */
+export const checkMark = (name?: string | null): HTMLElement => {
+	const mark = html`<span
+		class="btr-bulk-check bg-surface-100"
+		role="checkbox"
+		aria-checked="false"
+		aria-label="${name ? `Select ${name}` : "Select"}"
+		tabindex="0"
+	>
 		<span class="icon icon-regular-check" aria-hidden="true"></span>
 	</span>`
+
+	mark.addEventListener("keydown", (ev) => {
+		if (ev.key === " " || ev.key === "Enter") {
+			ev.preventDefault()
+			mark.click()
+		}
+	})
+
+	return mark
+}
 
 export const setChecked = (element: Element | null | undefined, checked: boolean): void => {
 	element?.setAttribute("aria-checked", String(checked))
