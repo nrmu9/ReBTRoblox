@@ -4,6 +4,7 @@ import { delay } from "@/util"
 import { thumbnails } from "@/api/cache"
 import { find } from "@/dom/query"
 import { loggedInUserPromise } from "@/runtime/user"
+import { rebuiltBadge } from "@/ui/rebuiltBadge"
 
 // Roblox gives up on a 3D avatar it can't build and leaves the space empty, for some every time.
 const CANVAS_WAIT = 4000
@@ -30,6 +31,9 @@ const showOwnAvatar = async (container: Element, standsFor: Element, userId: num
 		aria-roledescription="3D view"
 		aria-label="Avatar"
 	></div>`
+	stage.append(
+		rebuiltBadge("Rebuilt by ReBTRoblox from what they're wearing, as Roblox removed their avatar"),
+	)
 	container.append(stage)
 
 	// Switching to 2D keeps the container and swaps what's in it.

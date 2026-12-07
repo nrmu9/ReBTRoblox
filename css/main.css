@@ -2588,6 +2588,10 @@ a:hover .btr-qp,
 	}
 }
 
+.btr-rebuilt-host {
+	position: relative;
+}
+
 .btr-outfit-rebuilt {
 	position: absolute;
 	right: 4px;
@@ -2603,6 +2607,15 @@ a:hover .btr-qp,
 		width: 14px;
 		height: 14px;
 	}
+}
+
+:not(:has(> * > img[title^="Rebuilt by ReBTRoblox"])) > .btr-rebuilt-outer {
+	display: none;
+}
+
+.btr-outfit-rebuilt.btr-rebuilt-round {
+	right: 50%;
+	transform: translateX(50%);
 }
 
 .btr-outfit-stage {

@@ -1355,6 +1355,14 @@ html .btr-profile .btr-profile-hidden-games {
 	touch-action: none;
 }
 
+/* Show Items and the 2D/3D switch take the right-hand corners. */
+.btr-avatar-stage > .btr-outfit-rebuilt,
+.avatar-thumbnail-container > .btr-outfit-rebuilt {
+	right: auto;
+	left: 12px;
+	bottom: 12px;
+}
+
 .btr-avatar-stage:active {
 	cursor: grabbing;
 }
