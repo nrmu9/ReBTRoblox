@@ -11,6 +11,10 @@ const tick = (ms = 5) => new Promise((resolve) => setTimeout(resolve, ms))
 const noListeners = { addListener() {}, removeListener() {} }
 
 test("concurrent join lookups all wait for the client User-Agent rule", async () => {
+	if (!IS_CHROME) {
+		return
+	}
+
 	const rules = chrome.declarativeNetRequest as unknown as Record<string, unknown>
 	const original = rules["updateSessionRules"]
 	let ruleIn = false
