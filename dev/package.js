@@ -22,11 +22,11 @@ const DOS_TIME = 0
 // Never inside artifacts/, which the release uploads: the maps decode users' stacks (dev/decodeStack.js).
 const mapsDir = (version, target) => `sourcemaps/${version}/${target}`
 
-const build = (target, out, maps) =>
+const build = (target, out, maps, extra) =>
 	new Promise((resolve, reject) => {
 		const child = fork(
 			path.join(__dirname, "build.js"),
-			[`--target=${target}`, `--out=${out}`, `--maps=${maps}`],
+			[`--target=${target}`, `--out=${out}`, `--maps=${maps}`, ...extra],
 			{
 				stdio: "inherit",
 			},
@@ -146,7 +146,12 @@ const run = async () => {
 	const written = []
 
 	for (const target of targets) {
-		await build(target, STAGE, mapsDir(version, target))
+		await build(
+			target,
+			STAGE,
+			mapsDir(version, target),
+			args.filter((arg) => arg === "--summary"),
+		)
 
 		const name = `${pkgName}-${version}-${target}.${EXTENSIONS[target]}`
 		const archive = zip(collect(path.join(ROOT, STAGE)))

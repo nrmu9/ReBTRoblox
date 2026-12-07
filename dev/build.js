@@ -947,32 +947,54 @@ const buildInject = async ({ pageWorldGroups }) => {
 
 const kb = (bytes) => `${(bytes / 1024).toFixed(1)} KB`
 
-/** Fails a release build, and warns in a dev one, when a script every tab runs grows past its budget. */
-const checkBudgets = () => {
-	const over = []
-
-	for (const [file, budget] of Object.entries(BUDGETS)) {
-		const size = graph.sizes[file]?.bytes
-
-		if (size > budget) {
-			over.push(`js/${file} is ${kb(size)}, over its ${kb(budget)} budget (node dev/build.js --report)`)
-		}
-	}
+/** What --summary and the budgets measure: [name, bytes, budget or undefined]. */
+const measured = () => {
+	const rows = ["main.js", "inject.js", "background.js"].map((file) => [
+		`js/${file}`,
+		graph.sizes[file]?.bytes ?? 0,
+		BUDGETS[file],
+	])
 
 	// Dev CSS isn't minified, so only release builds measure it.
 	if (!dev && Object.keys(cssSizes).length) {
 		const sum = (files) => files.reduce((total, file) => total + (cssSizes[file] ?? 0), 0)
-		const css = { base: sum(BASE_CSS.default), total: sum(Object.keys(cssSizes)) }
-
-		for (const [part, budget] of Object.entries(CSS_BUDGETS)) {
-			if (css[part] > budget) {
-				over.push(`${part} css is ${kb(css[part])}, over its ${kb(budget)} budget`)
-			}
-		}
+		rows.push(
+			["base css", sum(BASE_CSS.default), CSS_BUDGETS.base],
+			["all css", sum(Object.keys(cssSizes)), CSS_BUDGETS.total],
+		)
 	}
 
+	return rows
+}
+
+const writeSummary = () => {
+	const lines = [
+		`### ${target} build sizes`,
+		"",
+		"| | size | budget |",
+		"| --- | ---: | ---: |",
+		...measured().map(
+			([name, bytes, budget]) => `| ${name} | ${kb(bytes)} | ${budget ? kb(budget) : ""} |`,
+		),
+		"",
+	]
+	const file = process.env.GITHUB_STEP_SUMMARY
+
+	if (file) {
+		fs.appendFileSync(file, lines.join("\n") + "\n")
+	} else {
+		console.log(lines.join("\n"))
+	}
+}
+
+/** Fails a release build, and warns in a dev one, when a script every tab runs grows past its budget. */
+const checkBudgets = () => {
+	const over = measured()
+		.filter(([, bytes, budget]) => budget && bytes > budget)
+		.map(([name, bytes, budget]) => `${name} is ${kb(bytes)}, over its ${kb(budget)} budget`)
+
 	if (over.length && !dev) {
-		throw new Error(over.join("\n"))
+		throw new Error(`${over.join("\n")}\nnode dev/build.js --report lists what each file holds`)
 	}
 
 	for (const line of over) {
@@ -1245,6 +1267,10 @@ const run = async () => {
 	}
 
 	checkBudgets()
+
+	if (args.includes("--summary")) {
+		writeSummary()
+	}
 
 	if (!dev) {
 		moveMaps()

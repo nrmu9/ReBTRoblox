@@ -128,7 +128,8 @@ jobs:
 
       - run: npm ci
 
-      - run: npm run package
+      # Sizes and budgets go to the job summary.
+      - run: npm run package -- --summary
 
       # chrome.yml resubmits a rebuild, which has to match the release byte for byte.
       - name: Check the package is reproducible
