@@ -290,43 +290,55 @@ export const RobuxToCash = {
 	},
 }
 
-// The rate options without their currency, which each gets once every currency is set up.
-const drafts: Record<string, Array<Omit<RateOption, "currency">>> = {
-	None: [{ name: "none", cash: 1, robux: 1 }],
-	USD: [
-		{ name: "devex", label: "DevEx", cash: 380, robux: 1000 },
-		{ name: "devexUS18", label: "DevEx (US 18+)", cash: 540, robux: 1000 },
-	],
+const fractionsOf = (name: string): number => {
+	try {
+		return (
+			new Intl.NumberFormat("en-US", { style: "currency", currency: name }).resolvedOptions()
+				.maximumFractionDigits ?? 2
+		)
+	} catch {
+		return 2
+	}
 }
 
 for (const [name, currency] of Object.entries(RobuxToCash.Currencies)) {
 	currency.name = name
-	currency.numFractions = 2
 
-	if (name === "None") {
-		// The defaulting below keys off a falsy symbol, so None would show a "None " prefix.
-		continue
-	}
-
-	if (!currency.symbol || (currency.usdRate && (currency.symbol === "$" || currency.symbol === "£"))) {
+	// The defaulting below keys off a falsy symbol, so None would show a "None " prefix.
+	if (
+		name !== "None" &&
+		(!currency.symbol || (currency.usdRate && (currency.symbol === "$" || currency.symbol === "£")))
+	) {
 		currency.symbol = `${name} `
 	}
 
-	try {
-		currency.numFractions =
-			new Intl.NumberFormat("en-US", {
-				style: "currency",
-				currency: name,
-			}).resolvedOptions().maximumFractionDigits ?? 2
-	} catch (ex) {}
+	let fractions: number | undefined
+	Object.defineProperty(currency, "numFractions", {
+		enumerable: true,
+		get: () => (fractions ??= name === "None" ? 2 : fractionsOf(name)),
+	})
+}
 
-	const options = (drafts[name] ??= [])
-	const prices = (currency.usdRate ? RobuxToCash.Currencies["USD"] : currency)?.prices
+/** A currency's rate options, built when first asked for, as most pages want one at most. */
+const optionsOf = (name: string): RateOption[] => {
+	const currency = RobuxToCash.Currencies[name]
 
-	if (!prices) {
-		continue
+	if (!currency) {
+		return []
 	}
 
+	if (name === "None") {
+		return [{ name: "none", cash: 1, robux: 1, currency }]
+	}
+
+	const options: RateOption[] =
+		name === "USD"
+			? [
+					{ name: "devex", label: "DevEx", cash: 380, robux: 1000, currency },
+					{ name: "devexUS18", label: "DevEx (US 18+)", cash: 540, robux: 1000, currency },
+				]
+			: []
+	const prices = (currency.usdRate ? RobuxToCash.Currencies["USD"] : currency)?.prices ?? []
 	const tiers = prices.length === PACKAGES.length ? PACKAGES.map((_, i) => i) : CORE_PACKAGES
 
 	for (const [label, column] of [
@@ -347,6 +359,7 @@ for (const [name, currency] of Object.entries(RobuxToCash.Currencies)) {
 				cash: currency.usdRate ? cash * currency.usdRate : cash,
 				robux,
 				...(currency.usdRate ? { usdCash: cash } : {}),
+				currency,
 			})
 		}
 	}
@@ -356,23 +369,44 @@ for (const [name, currency] of Object.entries(RobuxToCash.Currencies)) {
 		name: `${name.toLowerCase()}Custom`,
 		label: "Custom",
 		robux: 1000,
+		currency,
 		get cash() {
 			return customCash()
 		},
 	})
+
+	return options
 }
 
-for (const [name, options] of Object.entries(drafts)) {
-	const currency = RobuxToCash.Currencies[name]
+const lists: Record<string, RateOption[]> = {}
+const options: Record<string, RateOption> = {}
 
-	if (!currency) {
-		continue
+const listOf = (name: string): RateOption[] | undefined => {
+	if (!lists[name] && RobuxToCash.Currencies[name]) {
+		lists[name] = optionsOf(name)
+
+		for (const option of lists[name]) {
+			options[option.name] = option
+		}
 	}
 
-	RobuxToCash.OptionLists[name] = options.map((draft) => {
-		// Assigned, not spread, so the Custom option keeps its getter.
-		const option = Object.assign(draft, { currency })
-		RobuxToCash.Options[option.name] = option
-		return option
-	})
+	return lists[name]
 }
+
+const currencyOfOption = (name: string): string =>
+	name === "none" ? "None" : name.startsWith("devex") ? "USD" : name.slice(0, 3).toUpperCase()
+
+RobuxToCash.OptionLists = new Proxy(lists, {
+	get: (target, key) => (typeof key === "string" ? listOf(key) : Reflect.get(target, key)),
+})
+
+RobuxToCash.Options = new Proxy(options, {
+	get: (target, key) => {
+		if (typeof key !== "string") {
+			return Reflect.get(target, key)
+		}
+
+		listOf(currencyOfOption(key))
+		return target[key]
+	},
+})

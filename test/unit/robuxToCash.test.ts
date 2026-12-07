@@ -52,3 +52,13 @@ test("Every currency has a Custom rate, read as an amount per 1,000 Robux", () =
 	assert.equal(parseCustomRate("abc"), null)
 	assert.equal(parseCustomRate(""), null)
 })
+
+test("Options are found by name before their currency's list was asked for", () => {
+	assert.equal(RobuxToCash.Options["jpyWeb500"]?.currency.numFractions, 0)
+	assert.equal(RobuxToCash.Options["devexUS18"]?.currency.name, "USD")
+	assert.equal(RobuxToCash.Options["none"]?.currency.symbol, "")
+	assert.equal(RobuxToCash.Options["xyzWeb500"], undefined)
+	assert.equal(RobuxToCash.OptionLists["XYZ"], undefined)
+	assert.equal(RobuxToCash.Currencies["KWD"]?.numFractions, 3)
+	assert.equal(RobuxToCash.Currencies["AFN"]?.symbol, "AFN ")
+})
