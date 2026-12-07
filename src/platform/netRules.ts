@@ -1,6 +1,7 @@
 import { IS_CHROME } from "@/platform/env"
 
 // Chrome only. All ids live here, so two features never replace each other's rule.
+// Plain strings, not the API's enums: AMO's checker warns on those, as Firefox lacks them.
 
 export const RULE_IDS = {
 	/** Answers the page's /?btr_settings request with the settings, at document_start. */
@@ -37,17 +38,17 @@ const holdClientAgent = async () => {
 				{
 					id: RULE_IDS.clientUserAgent,
 					action: {
-						type: chrome.declarativeNetRequest.RuleActionType.MODIFY_HEADERS,
+						type: "modifyHeaders" as chrome.declarativeNetRequest.RuleActionType,
 						requestHeaders: [
 							{
 								header: "User-Agent",
-								operation: chrome.declarativeNetRequest.HeaderOperation.SET,
+								operation: "set" as chrome.declarativeNetRequest.HeaderOperation,
 								value: CLIENT_USER_AGENT,
 							},
 						],
 					},
 					condition: {
-						requestMethods: [chrome.declarativeNetRequest.RequestMethod.POST],
+						requestMethods: ["post" as chrome.declarativeNetRequest.RequestMethod],
 						requestDomains: ["gamejoin.roblox.com"],
 						initiatorDomains: [chrome.runtime.id],
 					},
