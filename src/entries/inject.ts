@@ -4,7 +4,6 @@ import { contentScript } from "@/pageWorld/messaging"
 import { reactHook } from "@/pageWorld/react"
 import {
 	markEarlyPages,
-	RobuxToCash,
 	setDevMode,
 	setPageSettings,
 	setSelectedRobuxToCashOption,
@@ -180,7 +179,6 @@ const startInject = () => {
 		markEarlyPages()
 		setDevMode(isDevMode)
 		setSelectedRobuxToCashOption(cashOption)
-		RobuxToCash.selectedRobuxToCashOption = cashOption
 
 		for (const name of SETTINGS_HOOKS) {
 			run(name, [], false)
@@ -193,7 +191,6 @@ const startInject = () => {
 		writeCachedSettings(newSettings)
 		markEarlyPages()
 		setSelectedRobuxToCashOption(cashOption)
-		RobuxToCash.selectedRobuxToCashOption = cashOption
 	})
 
 	reactHook["init"]()

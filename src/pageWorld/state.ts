@@ -96,10 +96,8 @@ export const settings = new Proxy({} as PageWorldSettings, {
 const formatNumber = (num: number | string) => String(num).replace(/(\d\d*?)(?=(?:\d{3})+(?:\.|$))/gy, "$1,") // Intl.NumberFormat().format(num)
 
 export const RobuxToCash = {
-	selectedRobuxToCashOption: null as CashOption | null,
-
 	getSelectedOption() {
-		return this.selectedRobuxToCashOption
+		return selectedRobuxToCashOption
 	},
 	isEnabled() {
 		const option = this.getSelectedOption()
