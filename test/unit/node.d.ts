@@ -3,7 +3,21 @@
 declare const process: { env: Record<string, string | undefined> }
 
 declare module "node:test" {
-	export const test: (name: string, fn: () => unknown) => void
+	type MockTimers = {
+		enable(options?: {
+			apis?: ("setTimeout" | "setInterval" | "setImmediate" | "Date")[]
+			now?: number
+		}): void
+		tick(ms?: number): void
+		reset(): void
+	}
+
+	export type TestContext = {
+		mock: { timers: MockTimers }
+		after(fn: () => unknown): void
+	}
+
+	export const test: (name: string, fn: (t: TestContext) => unknown) => void
 }
 
 declare module "node:assert/strict" {

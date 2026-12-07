@@ -1,4 +1,4 @@
-import { test } from "node:test"
+import { test, type TestContext } from "node:test"
 import assert from "node:assert/strict"
 import { isNonLocal, isScoped, outermost, type ElementOf } from "@/dom/watch/selector"
 import { visibleTimeout } from "@/dom/watch/timeout"
@@ -78,31 +78,40 @@ const fakeDocument = () => {
 	}
 }
 
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+// Mock timers don't cover performance.now, so it reads the mocked Date.
+const fakeClock = (t: TestContext) => {
+	t.mock.timers.enable({ apis: ["setTimeout", "Date"], now: 0 })
+	const real = Object.getOwnPropertyDescriptor(globalThis, "performance")
+	Object.defineProperty(globalThis, "performance", { value: { now: () => Date.now() }, configurable: true })
+	t.after(() => real && Object.defineProperty(globalThis, "performance", real))
+	return (ms: number) => t.mock.timers.tick(ms)
+}
 
-test("a visible timeout doesn't count hidden time", async () => {
+test("a visible timeout doesn't count hidden time", (t) => {
+	const tick = fakeClock(t)
 	const setVisibility = fakeDocument()
 	let fired = 0
 
 	visibleTimeout(60, () => fired++)
-	await sleep(20)
+	tick(20)
 	setVisibility("hidden")
-	await sleep(80)
+	tick(80)
 	assert.equal(fired, 0)
 
 	setVisibility("visible")
-	await sleep(15)
+	tick(39)
 	assert.equal(fired, 0)
-	await sleep(60)
+	tick(1)
 	assert.equal(fired, 1)
 })
 
-test("a visible timeout can be cancelled, and Infinity never fires", async () => {
+test("a visible timeout can be cancelled, and Infinity never fires", (t) => {
+	const tick = fakeClock(t)
 	fakeDocument()
 	let fired = 0
 
 	visibleTimeout(10, () => fired++)()
 	visibleTimeout(Infinity, () => fired++)
-	await sleep(30)
+	tick(1000)
 	assert.equal(fired, 0)
 })
