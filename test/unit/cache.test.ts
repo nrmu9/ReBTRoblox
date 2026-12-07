@@ -376,3 +376,65 @@ test("batches go one after another, or a few at once where asked for", async () 
 	assert.equal(await most(), 1)
 	assert.equal(await most(3), 3)
 })
+
+/** Key 1 answers Pending once. */
+const pendingOnce = (wait: number, retryWait: number) => {
+	const requests: { keys: number[]; at: number }[] = []
+	const start = Date.now()
+	let pendingLeft = 1
+
+	const batcher = new Batcher<number, string>({
+		max: 10,
+		ttl: 1000,
+		wait,
+		key: String,
+		load: async (keys) => {
+			requests.push({ keys, at: Date.now() - start })
+			return new Map(
+				keys.map((key) => [String(key), key === 1 && pendingLeft-- > 0 ? "pending" : `done ${key}`]),
+			)
+		},
+		again: { when: (value) => value === "pending", tries: 4, wait: retryWait },
+	})
+
+	return { batcher, requests }
+}
+
+test("a retry waits its own time, even when a fresh ask's batch goes first", async () => {
+	const { batcher, requests } = pendingOnce(1, 150)
+	const first = batcher.get(1)
+
+	await tick(20)
+	assert.equal(await batcher.get(2), "done 2")
+	assert.equal(await first, "done 1")
+
+	assert.deepEqual(
+		requests.map((request) => request.keys),
+		[[1], [2], [1]],
+	)
+	assert.ok((requests[2]?.at ?? 0) >= 140, `asked again after ${requests[2]?.at}ms`)
+})
+
+test("a fresh ask isn't held back by a retry waiting in its group", async () => {
+	const { batcher, requests } = pendingOnce(1, 300)
+	const first = batcher.get(1)
+
+	await tick(20)
+	const started = Date.now()
+	assert.equal(await batcher.get(2), "done 2")
+	assert.ok(Date.now() - started < 150, "the fresh ask went at once")
+	assert.equal(await first, "done 1")
+	assert.equal(requests.length, 3)
+})
+
+test("answers past their time are dropped from memory, not only hidden", async () => {
+	const { batcher, advance } = squares()
+	const entries = () => (Reflect.get(batcher, "entries") as Map<string, unknown>).size
+
+	await batcher.getMany([1, 2, 3])
+	assert.equal(entries(), 3)
+
+	advance(1001)
+	await batcher.get(4)
+	assert.equal(entries(), 1)
+})

@@ -40,15 +40,21 @@ interface Entry<K, V> {
 	/** Callers with a signal still waiting; null once one waits without a signal. */
 	waiters: number | null
 	queued: boolean
+	/** By Date.now(), not options.now. */
+	due: number
 	tries: number
 }
 
 export const DEFAULT_WAIT = 16
 
+// Timers can fire slightly early.
+const DUE_SLACK = 2
+
 export class Batcher<K, V> {
 	private readonly entries = new Map<string, Entry<K, V>>()
 	private readonly queues = new Map<string, Entry<K, V>[]>()
-	private readonly timers = new Set<string>()
+	private readonly timers = new Map<string, { at: number; timer: ReturnType<typeof setTimeout> }>()
+	private sweptAt = 0
 
 	constructor(private readonly options: BatcherOptions<K, V>) {}
 
@@ -72,7 +78,7 @@ export class Batcher<K, V> {
 		if (!this.live(entry) || (fresh && entry.at !== null)) {
 			let resolve!: (value: V | null) => void
 			const promise = new Promise<V | null>((done) => (resolve = done))
-			entry = { key, promise, resolve, at: null, waiters: 0, queued: false, tries: 0 }
+			entry = { key, promise, resolve, at: null, waiters: 0, queued: false, due: 0, tries: 0 }
 			this.entries.set(id, entry)
 			this.enqueue(entry, this.options.wait ?? DEFAULT_WAIT)
 		}
@@ -122,6 +128,7 @@ export class Batcher<K, V> {
 				value,
 				waiters: null,
 				queued: false,
+				due: 0,
 				tries: 0,
 			})
 		}
@@ -201,17 +208,59 @@ export class Batcher<K, V> {
 		this.queues.set(group, queue)
 		queue.push(entry)
 		entry.queued = true
+		entry.due = Date.now() + wait
 
-		if (!this.timers.has(group)) {
-			this.timers.add(group)
-			setTimeout(() => void this.flush(group), wait)
+		this.schedule(group, entry.due)
+	}
+
+	private schedule(group: string, at: number) {
+		const current = this.timers.get(group)
+
+		if (current && current.at <= at) {
+			return
+		}
+
+		clearTimeout(current?.timer)
+		this.timers.set(group, {
+			at,
+			timer: setTimeout(() => void this.flush(group), Math.max(0, at - Date.now())),
+		})
+	}
+
+	private sweep() {
+		const now = this.now()
+
+		if (now - this.sweptAt < this.options.ttl) {
+			return
+		}
+
+		this.sweptAt = now
+
+		for (const [id, entry] of this.entries) {
+			if (!this.live(entry)) {
+				this.entries.delete(id)
+			}
 		}
 	}
 
 	private async flush(group: string) {
 		this.timers.delete(group)
-		const queue = this.queues.get(group) ?? []
-		this.queues.delete(group)
+		this.sweep()
+
+		const ready = Date.now() + DUE_SLACK
+		const waiting = (this.queues.get(group) ?? []).filter((entry) => entry.queued)
+		const queue = waiting.filter((entry) => entry.due <= ready)
+		const later = waiting.filter((entry) => entry.due > ready)
+
+		if (later.length) {
+			this.queues.set(group, later)
+			this.schedule(
+				group,
+				later.reduce((soonest, entry) => Math.min(soonest, entry.due), Infinity),
+			)
+		} else {
+			this.queues.delete(group)
+		}
 
 		let start = 0
 
