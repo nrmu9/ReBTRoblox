@@ -198,6 +198,13 @@ export const profileSettings = defineSettings("profile", {
 		requires: "none",
 		panel: { page: "profile", order: 250 },
 	}),
+	badgeDates: toggle({
+		default: true,
+		label: "Badge Earned Dates",
+		desc: "Shows when someone earned each of the badges on their profile",
+		requires: "none",
+		panel: { page: "profile", order: 255 },
+	}),
 	bulkUnfriend: toggle({
 		default: true,
 		label: "Unfriend Several at Once",

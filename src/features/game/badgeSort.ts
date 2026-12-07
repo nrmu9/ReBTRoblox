@@ -19,6 +19,7 @@ import { badgeRarity } from "@/features/privateGames/status"
 import { waitForRobloxResponse } from "@/api/robloxResponses"
 import { SETTINGS } from "@/platform/settings"
 import { inBatches } from "@/api/helpers"
+import { BATCH } from "@/api/batches"
 import { loggedInUserPromise } from "@/runtime/user"
 import { on } from "@/dom/events"
 import { dateFormat } from "@/util/date"
@@ -33,8 +34,6 @@ const SHOW_MORE = { list: 15, grid: 24 }
 
 // Past this many pages a game's badges are cut short rather than asked for forever.
 const MAX_PAGES = 20
-
-const AWARDED_BATCH = 100
 
 // Roblox has usually asked for the first page already, by the time its list shows.
 const REUSE_WAIT = 1500
@@ -80,7 +79,7 @@ const fetchBadges = async (universeId: number): Promise<GameBadge[] | null> => {
 	return parseBadges(all)
 }
 
-const getBadges = (universeId: number) => {
+export const getBadges = (universeId: number): Promise<GameBadge[] | null> => {
 	let found = badgeLists.get(universeId)
 
 	if (!found) {
@@ -96,7 +95,7 @@ const getBadges = (universeId: number) => {
 const fetchOwned = async (userId: number, badgeIds: number[]): Promise<Set<number> | null> => {
 	let failed = false
 
-	const awarded = await inBatches(badgeIds, AWARDED_BATCH, async (batch) => {
+	const awarded = await inBatches(badgeIds, BATCH.awardedDates, async (batch) => {
 		const entries = await orNull(api.badges.awardedDates({ userId, badgeIds: batch }))
 		failed ||= !entries
 		return entries ?? []

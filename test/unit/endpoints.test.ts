@@ -164,7 +164,15 @@ test("single answers are checked before anything reads them", () => {
 			updated: "b",
 			statistics: { awardedCount: 12 },
 		}),
-		{ id: 4, name: "Won", created: "a", updated: "b", awardedCount: 12 },
+		{
+			id: 4,
+			name: "Won",
+			created: "a",
+			updated: "b",
+			awardedCount: 12,
+			wonYesterday: null,
+			winRate: null,
+		},
 	)
 	assert.equal(parse("inventory.isOwned", false), false)
 	assert.equal(parse("inventory.isOwned", "yes"), null)

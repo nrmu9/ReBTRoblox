@@ -11,6 +11,8 @@ export const BATCH = {
 	groups: 50,
 	/** catalog.roblox.com/v1/catalog/items/details. */
 	catalogItems: 100,
+	/** badges.roblox.com's awarded dates; one more is refused as "Too many badge Ids". */
+	awardedDates: 100,
 } as const
 
 export const chunks = <T>(items: readonly T[], size: number): T[][] => {

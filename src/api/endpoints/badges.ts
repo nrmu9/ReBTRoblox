@@ -17,6 +17,10 @@ export interface BadgeDetails {
 	created: string
 	updated: string
 	awardedCount: number | null
+	/** Won in the past day. */
+	wonYesterday: number | null
+	/** Share of the game's players who won it, 0 to 1 despite Roblox calling it a percentage. */
+	winRate: number | null
 }
 
 const readAwarded = (item: unknown): AwardedDate | null =>
@@ -24,16 +28,23 @@ const readAwarded = (item: unknown): AwardedDate | null =>
 		? { badgeId: item["badgeId"], awardedDate: str(item["awardedDate"]) ?? "" }
 		: null
 
-const readDetails = (json: unknown): BadgeDetails | null =>
-	isRecord(json) && isId(json["id"])
-		? {
-				id: json["id"],
-				name: str(json["name"]) ?? "",
-				created: str(json["created"]) ?? "",
-				updated: str(json["updated"]) ?? "",
-				awardedCount: isRecord(json["statistics"]) ? num(json["statistics"]["awardedCount"]) : null,
-			}
-		: null
+const readDetails = (json: unknown): BadgeDetails | null => {
+	if (!isRecord(json) || !isId(json["id"])) {
+		return null
+	}
+
+	const stats = isRecord(json["statistics"]) ? json["statistics"] : {}
+
+	return {
+		id: json["id"],
+		name: str(json["name"]) ?? "",
+		created: str(json["created"]) ?? "",
+		updated: str(json["updated"]) ?? "",
+		awardedCount: num(stats["awardedCount"]),
+		wonYesterday: num(stats["pastDayAwardedCount"]),
+		winRate: num(stats["winRatePercentage"]),
+	}
+}
 
 export const badges = {
 	/** A page of someone's badges, kept as Roblox sent each; an empty cursor is still sent if given. */

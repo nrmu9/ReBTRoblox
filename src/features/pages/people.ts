@@ -29,6 +29,7 @@ import { friendCardLabelsFeature, profileLabelsFeature } from "@/features/profil
 import { labelFilterFeature, sortFriendsFeature } from "@/features/profile/friendsView"
 import { wearingGroupsFeature } from "@/features/profile/wearingGroups"
 import { usernameTitleFeature } from "@/features/profile/usernameTitle"
+import { profileBadgeDatesFeature } from "@/features/badges/earnedDates"
 import { quickRemoveFriendsFeature } from "@/features/social/quickRemove"
 import { sendRobuxProfileFeature } from "@/features/robux/sendRobux"
 import { friendCardSubplacesFeature, profileSubplaceFeature } from "@/features/social/subplace"
@@ -62,6 +63,7 @@ export const profile = [
 	lastSeenFeature,
 	embedInventoryFeature,
 	usernameTitleFeature,
+	profileBadgeDatesFeature,
 ] as const satisfies readonly Feature<string, "profile">[]
 
 export const friends = [
