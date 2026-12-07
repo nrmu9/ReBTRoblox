@@ -251,7 +251,6 @@
 	z-index: -1;
 
 	user-select: none;
-	-moz-user-select: none;
 
 	visibility: hidden;
 	transition:
@@ -366,7 +365,6 @@
 	--btr-input-bg: var(--color-shift-300, #e3e3e3);
 	--btr-input-progress: var(--color-action-emphasis-background, #335fff);
 
-	-webkit-appearance: none;
 	appearance: none;
 	display: block;
 	width: 100%;

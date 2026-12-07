@@ -40,8 +40,6 @@ html body .btr-color-selector input {
 	padding: 2px;
 	cursor: pointer;
 	appearance: none;
-	-moz-appearance: none;
-	-webkit-appearance: none;
 }
 
 .btr-color-selector input::-webkit-color-swatch-wrapper {

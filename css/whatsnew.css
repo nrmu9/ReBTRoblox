@@ -224,7 +224,6 @@
 	color: transparent;
 	background: linear-gradient(135deg, var(--btr-major-blue), var(--btr-major-green));
 	background-clip: text;
-	-webkit-background-clip: text;
 }
 
 .btr-major-kicker {
