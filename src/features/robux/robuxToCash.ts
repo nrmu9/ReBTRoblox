@@ -18,7 +18,8 @@ export interface RateOption {
 }
 
 import { SETTINGS } from "@/platform/settings"
-import { formatNumber, must } from "@/util"
+import { must } from "@/util"
+import { formatCash } from "@/features/robux/cashFormat"
 
 // Robux in each package, [website, app]. Buying on the website adds a bonus.
 const PACKAGES = [
@@ -284,9 +285,7 @@ export const RobuxToCash = {
 		const option = this.getSelectedOption()
 
 		const cash = Math.round((robux * option.cash) / option.robux + 0.4999) / 100
-		const cashString = formatNumber(cash.toFixed(option.currency.numFractions))
-
-		return `${option.currency.symbol}${cashString}`
+		return formatCash(cash, option.currency)
 	},
 }
 

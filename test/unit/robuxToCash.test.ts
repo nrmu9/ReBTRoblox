@@ -1,3 +1,4 @@
+import { formatCash } from "@/features/robux/cashFormat"
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import { formatNumber } from "@/util"
@@ -61,4 +62,19 @@ test("Options are found by name before their currency's list was asked for", () 
 	assert.equal(RobuxToCash.OptionLists["XYZ"], undefined)
 	assert.equal(RobuxToCash.Currencies["KWD"]?.numFractions, 3)
 	assert.equal(RobuxToCash.Currencies["AFN"]?.symbol, "AFN ")
+})
+
+test("cash follows the browser's language and keeps the symbol for plain numbers", () => {
+	const local = (options: Intl.NumberFormatOptions) => new Intl.NumberFormat(undefined, options)
+	const sek = { name: "SEK", symbol: "kr", numFractions: 2 }
+
+	assert.equal(
+		formatCash(65, sek),
+		local({ style: "currency", currency: "SEK", minimumFractionDigits: 2 }).format(65),
+	)
+	assert.equal(
+		formatCash(1234.5, { name: "None", symbol: "", numFractions: 2 }),
+		local({ minimumFractionDigits: 2 }).format(1234.5),
+	)
+	assert.equal(formatCash(3, { name: "XYZ1", symbol: "Z ", numFractions: 0 }), `Z ${local({}).format(3)}`)
 })

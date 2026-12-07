@@ -3,6 +3,7 @@ import type { PageSettings, SettingPath, StoredValue } from "@/platform/settings
 import { isRecord } from "@/platform/pageInput"
 import { navigationFlags } from "@/features/navigation/earlyItems"
 import { heldSpace } from "@/dom/holdSpace"
+import { formatCash } from "@/features/robux/cashFormat"
 
 // Hooks run before settings arrive; the cached copy keeps disabled features unhooked.
 const SETTINGS_CACHE_KEY = "ReBTRoblox:pageSettings"
@@ -93,22 +94,6 @@ export const settings = new Proxy({} as PageSettings, {
 	get: (_t, key) => (pageSettings as Record<PropertyKey, unknown> | undefined)?.[key],
 })
 
-const formatters = new Map<number, Intl.NumberFormat>()
-
-const formatNumber = (num: number, fractions: number) => {
-	let formatter = formatters.get(fractions)
-
-	if (!formatter) {
-		formatter = new Intl.NumberFormat("en-US", {
-			minimumFractionDigits: fractions,
-			maximumFractionDigits: fractions,
-		})
-		formatters.set(fractions, formatter)
-	}
-
-	return formatter.format(num)
-}
-
 export const RobuxToCash = {
 	getSelectedOption() {
 		return selectedRobuxToCashOption
@@ -126,8 +111,6 @@ export const RobuxToCash = {
 		}
 
 		const cash = Math.round((robux * option.cash) / option.robux + 0.4999) / 100
-		const cashString = formatNumber(cash, option.currency.numFractions ?? 0)
-
-		return `${option.currency.symbol}${cashString}`
+		return formatCash(cash, option.currency)
 	},
 }
