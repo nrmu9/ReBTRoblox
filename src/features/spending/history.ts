@@ -5,6 +5,7 @@ import {
 	creatorKey,
 	itemTypeLabel,
 	monthKey,
+	newestFirst,
 	totalOf,
 	type GroupTotal,
 	type SpendRecord,
@@ -772,7 +773,7 @@ export const spendTreeOf = (purchases: readonly SpendRecord[]): SpendNode => {
 	const root = branch("", "")
 
 	// Newest first, so each keeps the name and place it has now.
-	for (const record of purchases.toSorted((a, b) => b.at - a.at)) {
+	for (const record of newestFirst(purchases)) {
 		const place = record.placeId ? { placeId: record.placeId } : {}
 		const path: [string, string, PageLink?][] = [
 			record.creatorId && record.creatorType

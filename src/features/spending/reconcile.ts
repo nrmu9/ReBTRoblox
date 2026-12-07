@@ -88,6 +88,8 @@ export const reconcile = (records: readonly SpendRecord[], totals: Totals, now: 
 	const pending = windows.some((window) => (amount(totals[window]!, "pendingRobuxTotal") ?? 0) !== 0)
 	const unread = new Map<number, number>()
 	const stale: Record<string, string> = {}
+	const oldest = now - Math.max(0, ...windows.map((window) => TOTALS_WINDOWS[window]))
+	const recent = records.filter((record) => record.at > oldest && record.at <= now)
 
 	for (const group of TOTALS_GROUPS) {
 		if (group.pends && pending) {
@@ -106,8 +108,8 @@ export const reconcile = (records: readonly SpendRecord[], totals: Totals, now: 
 			}
 
 			const from = now - TOTALS_WINDOWS[window]
-			const read = records
-				.filter((record) => record.at > from && record.at <= now && kinds.has(record.kind))
+			const read = recent
+				.filter((record) => record.at > from && kinds.has(record.kind))
 				.reduce((sum, record) => sum + netOf(record), 0)
 			const missing = values.reduce<number>((sum, value) => sum + value!, 0) - read
 

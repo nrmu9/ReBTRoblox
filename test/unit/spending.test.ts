@@ -11,6 +11,7 @@ import {
 	itemTypeLabel,
 	monthKey,
 	monthsOfYear,
+	newestFirst,
 	parsePrices,
 	parseTransaction,
 	periodRange,
@@ -174,6 +175,25 @@ test("Top items count repeat buys together, biggest first", () => {
 		{ name: "Balloon", robux: 80, count: 1 },
 	])
 	assert.equal(topItemsOf(buys, 5).at(-1)?.name, "Unknown item")
+})
+
+test("Newest first reverses a sorted history and sorts any other", () => {
+	const timed = (times: number[]) =>
+		times.map((time) => ({ ...RECORDS[0], id: String(time), at: time }) as SpendRecord)
+	const sorted = timed([1, 2, 3])
+
+	assert.deepEqual(
+		newestFirst(sorted).map((record) => record.at),
+		[3, 2, 1],
+	)
+	assert.deepEqual(
+		sorted.map((record) => record.at),
+		[1, 2, 3],
+	)
+	assert.deepEqual(
+		newestFirst(timed([2, 3, 1])).map((record) => record.at),
+		[3, 2, 1],
+	)
 })
 
 test("Months group by local month, oldest first", () => {

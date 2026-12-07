@@ -240,6 +240,17 @@ export interface GroupTotal extends Total {
 	last: number
 }
 
+/** Newest first, without sorting a history that is already oldest first. */
+export const newestFirst = (records: readonly SpendRecord[]): SpendRecord[] => {
+	for (let i = 1; i < records.length; i++) {
+		if (records[i - 1]!.at > records[i]!.at) {
+			return records.toSorted((a, b) => b.at - a.at)
+		}
+	}
+
+	return records.toReversed()
+}
+
 export const groupBy = (
 	records: readonly SpendRecord[],
 	describe: (record: SpendRecord) => Omit<GroupTotal, "robux" | "count" | "last"> | null,
@@ -247,7 +258,7 @@ export const groupBy = (
 	const groups = new Map<string, GroupTotal>()
 
 	// Newest first, so each group keeps the name it has now.
-	for (const record of records.toSorted((a, b) => b.at - a.at)) {
+	for (const record of newestFirst(records)) {
 		const description = describe(record)
 
 		if (!description) {
