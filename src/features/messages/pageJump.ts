@@ -7,8 +7,8 @@ const LAST_PAGE_ICON = ".private-message-page .icon-filled-chevron-large-right-t
 
 /** The pager labels itself "3 / 18"; the second number is the page count. */
 const readTotalPages = (pager: HTMLElement) => {
-	for (const node of pager.children) {
-		const match = node.textContent?.match(/^\s*\d+\s*\/\s*(\d+)\s*$/)
+	for (let i = 0; i < pager.children.length; i++) {
+		const match = pager.children[i]?.textContent?.match(/^\s*\d+\s*\/\s*(\d+)\s*$/)
 		if (match) {
 			return Number(match[1])
 		}
