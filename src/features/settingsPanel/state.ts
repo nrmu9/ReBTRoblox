@@ -1,4 +1,5 @@
 import type { ExperimentHint } from "@/features/settingsPanel/experimentHints"
+import type { SavedExperiments } from "@/features/settingsPanel/savedExperiments"
 
 export interface ExperimentEntry {
 	key: string
@@ -16,8 +17,7 @@ export interface ExperimentGroup {
 	sort(): void
 }
 
-/** Saved overrides by experiment, then parameter, as JSON text. */
-export type SavedExperiments = Record<string, Record<string, unknown>>
+export type { SavedExperiments }
 
 export interface SettingsModalState {
 	enabled: boolean

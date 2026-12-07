@@ -4,7 +4,7 @@ import { html } from "@/dom/html"
 import { SETTINGS } from "@/platform/settings"
 import { loggedInUser } from "@/runtime/user"
 import { openActivity } from "@/features/activity/dialog"
-import { setOnList, type ListPath } from "@/features/activity/lists"
+import { setOnList } from "@/features/activity/lists"
 import { openTracked, type TrackedKind } from "@/features/activity/trackDialog"
 import {
 	clearActivityBefore,
@@ -211,11 +211,7 @@ export const setupStoredActivity = (modal: OpenSettingsModal) => {
 	const watchedCard = req(page, ".btr-activity-watched")
 
 	const refreshWatched = async () => {
-		let ids: number[] = []
-
-		try {
-			ids = JSON.parse(SETTINGS.get("profile.watchedUsers") || "[]")
-		} catch {}
+		const ids = SETTINGS.get("profile.watchedUsers")
 
 		if (!ids.length) {
 			watchedCard.replaceChildren(
@@ -261,18 +257,9 @@ export const setupStoredActivity = (modal: OpenSettingsModal) => {
 
 	const trackedCard = req(page, ".btr-activity-tracked")
 
-	const idsOf = (path: ListPath): number[] => {
-		try {
-			const list = JSON.parse(SETTINGS.get(path) || "[]")
-			return Array.isArray(list) ? list : []
-		} catch {
-			return []
-		}
-	}
-
 	const refreshTracked = async () => {
-		const games = idsOf("profile.trackedGames")
-		const groups = idsOf("profile.trackedGroups")
+		const games = SETTINGS.get("profile.trackedGames")
+		const groups = SETTINGS.get("profile.trackedGroups")
 
 		if (!games.length && !groups.length) {
 			trackedCard.replaceChildren(

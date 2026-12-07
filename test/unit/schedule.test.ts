@@ -10,7 +10,7 @@ import {
 	lastAnswer,
 	MAX_CHECKS_PER_TICK,
 	mostOverdue,
-	parseOverrides,
+	readOverrides,
 	sharedInterval,
 	TRACKED_INTERVALS,
 	type WatchChecks,
@@ -138,14 +138,14 @@ test("the furthest behind goes first, by how many intervals it missed", () => {
 })
 
 test("overrides keep only known speeds and win over the global one", () => {
-	const overrides = parseOverrides('{"user:1":"fastest","user:2":"bogus","game:3":"slow"}')
+	const overrides = readOverrides({ "user:1": "fastest", "user:2": "bogus", "game:3": "slow" }) ?? {}
 
 	assert.deepEqual(overrides, { "user:1": "fastest", "game:3": "slow" })
 	assert.equal(factorFor("user", 1, "normal", overrides), 1 / 8)
 	assert.equal(factorFor("user", 2, "fast", overrides), 1 / 2)
 	assert.equal(factorFor("game", 3, "fast", overrides), 2)
-	assert.deepEqual(parseOverrides("[1]"), {})
-	assert.deepEqual(parseOverrides("not json"), {})
+	assert.equal(readOverrides([1]), null)
+	assert.equal(readOverrides("fast"), null)
 })
 
 test("shared checks follow the global speed within a minute and twice the base", () => {

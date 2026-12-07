@@ -1,6 +1,8 @@
 import type { FriendAction } from "@/platform/messages"
 import type { InjectedTable } from "@/pageWorld/functions"
 import { settings, IS_DEV_MODE, RobuxToCash } from "@/pageWorld/state"
+import { parseJson } from "@/platform/settings/json"
+import { readSavedExperiments } from "@/features/settingsPanel/savedExperiments"
 import { onSet, hijackFunction, hijackXHR } from "@/pageWorld/hooks"
 import { contentScript } from "@/pageWorld/messaging"
 import { reactHook, type Wrapped } from "@/pageWorld/react"
@@ -468,18 +470,12 @@ export const commonFunctions = {
 
 		contentScript.listen("updateExperiment", modify)
 
-		try {
-			const saved: unknown = JSON.parse(settings.general?.experiments || "{}")
+		const saved = parseJson(settings.general?.experiments, readSavedExperiments, {})
 
-			if (saved) {
-				for (const [experiment, values] of Object.entries(saved)) {
-					for (const [key, value] of Object.entries(values as object)) {
-						modify(experiment, key, value)
-					}
-				}
+		for (const [experiment, values] of Object.entries(saved)) {
+			for (const [key, value] of Object.entries(values)) {
+				modify(experiment, key, value)
 			}
-		} catch (ex) {
-			console.error(ex)
 		}
 
 		const populate = (experiment: string, key: string | symbol, value: unknown) => {

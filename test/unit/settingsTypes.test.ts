@@ -1,16 +1,29 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { SETTINGS, type SettingPath, type SettingValue } from "@/platform/settings"
+import {
+	SETTINGS,
+	type PageSettings,
+	type SettingPath,
+	type SettingValue,
+	type StoredValue,
+} from "@/platform/settings"
 import { SHARED_DATA } from "@/platform/sharedData"
 
 // Checked by tsc, which fails if an expected error goes away; the calls themselves never run.
 const typeChecks = () => {
 	const sort: "default" | "status" | "name" | "recent" = SETTINGS.get("profile.friendSort")
 	const on: boolean = SETTINGS.get("profile.instantJoin")
-	const text: string = SETTINGS.get("general.experiments")
+	const text: string = SETTINGS.get("gamedetails.preferredRegion")
+	const watched: readonly number[] = SETTINGS.get("profile.watchedUsers")
+	const stored: StoredValue<"profile.watchedUsers"> = "[1]"
+	const page: string | undefined = ({} as PageSettings).home?.hiddenRows
 
 	SETTINGS.set("gamedetails.showServerRegion", "ping")
-	SETTINGS.set("home.hiddenRows", "[]")
+	SETTINGS.set("home.hiddenRows", ["1"])
+	SETTINGS.onChange("home.hiddenSections", (hidden) => {
+		const list: readonly string[] = hidden
+		return list
+	})
 	SETTINGS.onChange("itemdetails.itemPreviewerMode", (mode, isDefault, path) => {
 		const known: "always" | "animations" | "never" = mode
 		const flag: boolean = isDefault
@@ -27,7 +40,11 @@ const typeChecks = () => {
 	// @ts-expect-error not one of its validValues
 	SETTINGS.set("gamedetails.showServerRegion", "regions")
 	// @ts-expect-error a string setting takes no boolean
-	SETTINGS.set("general.experiments", false)
+	SETTINGS.set("gamedetails.preferredRegion", false)
+	// @ts-expect-error a JSON setting takes its value, not its text
+	SETTINGS.set("home.hiddenRows", "[]")
+	// @ts-expect-error a JSON setting's value is not its text
+	const asText: string = SETTINGS.get("profile.watchedUsers")
 	// @ts-expect-error the callback gets a boolean
 	SETTINGS.onChange("profile.instantJoin", (value: string) => value)
 	// @ts-expect-error get gives a boolean here
@@ -39,14 +56,14 @@ const typeChecks = () => {
 
 	if (SETTINGS.hasSetting(dynamic)) {
 		const narrowed: SettingPath = dynamic
-		const value: boolean | string = SETTINGS.get(dynamic)
+		const value: SettingValue = SETTINGS.get(dynamic)
 		return [narrowed, value]
 	}
 
-	const loose: SettingValue = SETTINGS.getDynamic(dynamic)
+	const loose: boolean | string = SETTINGS.getDynamic(dynamic)
 	SETTINGS.setDynamic(dynamic, JSON.parse("true") as unknown)
 
-	return [sort, on, text, wrong, loose]
+	return [sort, on, text, watched, stored, page, asText, wrong, loose]
 }
 
 test("the settings types compile (checked by tsc)", () => {

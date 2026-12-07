@@ -4,7 +4,7 @@ import { makeRow, makeSwitch, type Rows } from "@/features/settingsPanel/rows"
 import type { OpenSettingsModal } from "@/features/settingsPanel/state"
 import { HOME_ROWS_KEY, HOME_SECTIONS_KEY, sectionLabel } from "@/features/home/rowKeys"
 import { btrLocalStorage } from "@/platform/localStorage"
-import { applyRowOrder, parseRowOrder } from "@/features/home/homeOrder"
+import { applyRowOrder } from "@/features/home/homeOrder"
 import { withBookmarkRows } from "@/features/bookmarks/rowKeys"
 import { getBookmarkLists, onBookmarksChange } from "@/features/bookmarks/store"
 import { eyeButton, gripIcon, sortable } from "@/features/settingsPanel/navigation"
@@ -32,14 +32,7 @@ export const addHomeRows = (modal: OpenSettingsModal) => {
 	const known =
 		btrLocalStorage.getItem<Record<string, { title: string; subtitle: unknown }>>(HOME_ROWS_KEY) ?? {}
 
-	const getHidden = (): string[] => {
-		try {
-			const list = JSON.parse(SETTINGS.get("home.hiddenRows") || "[]")
-			return Array.isArray(list) ? list.map(String) : []
-		} catch {
-			return []
-		}
-	}
+	const getHidden = () => SETTINGS.get("home.hiddenRows")
 
 	const setHidden = (id: string, hide: boolean) => {
 		const hidden = new Set(getHidden())
@@ -50,14 +43,14 @@ export const addHomeRows = (modal: OpenSettingsModal) => {
 			hidden.delete(id)
 		}
 
-		SETTINGS.set("home.hiddenRows", hidden.size ? JSON.stringify([...hidden]) : "")
+		SETTINGS.set("home.hiddenRows", [...hidden])
 	}
 
 	// Saving redraws the list, so the moved row's handle gets the focus back.
 	let focusKey: string | null = null
 
 	const render = () => {
-		const order = parseRowOrder(SETTINGS.get("home.rowOrder"))
+		const order = SETTINGS.get("home.rowOrder")
 		const rows = applyRowOrder(
 			withBookmarkRows(
 				Object.entries(known),
@@ -80,7 +73,7 @@ export const addHomeRows = (modal: OpenSettingsModal) => {
 			const reset = html<HTMLButtonElement>`<button type="button" class="btr-nav-reset">
 				Reset order
 			</button>`
-			on(reset, "click", () => SETTINGS.set("home.rowOrder", ""))
+			on(reset, "click", () => SETTINGS.reset("home.rowOrder"))
 			head.append(reset)
 		}
 
@@ -122,7 +115,7 @@ export const addHomeRows = (modal: OpenSettingsModal) => {
 
 	sortable(
 		list,
-		(keys) => SETTINGS.set("home.rowOrder", JSON.stringify(keys)),
+		(keys) => SETTINGS.set("home.rowOrder", keys),
 		(key) => (focusKey = key),
 	)
 
@@ -140,14 +133,7 @@ export const addHomeSections = (modal: OpenSettingsModal, { nextId }: Rows) => {
 
 	const known = btrLocalStorage.getItem<Record<string, { example?: string }>>(HOME_SECTIONS_KEY) ?? {}
 
-	const getHidden = (): string[] => {
-		try {
-			const list = JSON.parse(SETTINGS.get("home.hiddenSections") || "[]")
-			return Array.isArray(list) ? list.map(String) : []
-		} catch {
-			return []
-		}
-	}
+	const getHidden = () => SETTINGS.get("home.hiddenSections")
 
 	const sections = Object.entries(known)
 
@@ -187,7 +173,7 @@ export const addHomeSections = (modal: OpenSettingsModal, { nextId }: Rows) => {
 				hidden.add(key)
 			}
 
-			SETTINGS.set("home.hiddenSections", hidden.size ? JSON.stringify([...hidden]) : "")
+			SETTINGS.set("home.hiddenSections", [...hidden])
 		})
 
 		const update = () => {

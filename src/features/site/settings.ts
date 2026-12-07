@@ -1,4 +1,5 @@
-import { defineSettings, hidden, toggle } from "@/platform/settings/declare"
+import { defineSettings, hidden, json, toggle } from "@/platform/settings/declare"
+import { readSavedExperiments } from "@/features/settingsPanel/savedExperiments"
 
 /** Site-wide features: src/features/site, and the general ones of other areas. */
 export const siteSettings = defineSettings("general", {
@@ -27,7 +28,7 @@ export const siteSettings = defineSettings("general", {
 	chatSearch: toggle(true),
 
 	// Roblox experiment overrides, edited on the Experiments page.
-	experiments: hidden({ default: "" }),
+	experiments: json({ default: {}, read: readSavedExperiments }),
 
 	syncSettings: toggle(true),
 })

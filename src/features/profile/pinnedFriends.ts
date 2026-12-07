@@ -9,7 +9,6 @@ import { injectScript } from "@/platform/messaging"
 import { SETTINGS } from "@/platform/settings"
 import { addProfileMenuItem } from "@/features/profile/profileMenu"
 import { ownFriends } from "@/api/cache"
-import { parsePinned } from "@/features/profile/pinOrder"
 
 const PINNED = "profile.pinnedFriendIds"
 
@@ -19,13 +18,13 @@ const CARD = "#friends-web-app li.avatar-card"
 const PINNED_LOOK = "bg-action-emphasis content-action-emphasis"
 const UNPINNED_LOOK = "bg-surface-100 content-default shadow-transient-high"
 
-export const pinnedFriends = (): number[] => parsePinned(SETTINGS.get(PINNED))
+export const pinnedFriends = (): number[] => [...SETTINGS.get(PINNED)]
 
-export const isPinned = (userId: number): boolean => pinnedFriends().includes(userId)
+export const isPinned = (userId: number): boolean => SETTINGS.get(PINNED).includes(userId)
 
 export const setPinned = (userId: number, on: boolean): void => {
 	const others = pinnedFriends().filter((id) => id !== userId)
-	SETTINGS.set(PINNED, JSON.stringify(on ? [...others, userId] : others))
+	SETTINGS.set(PINNED, on ? [...others, userId] : others)
 }
 
 const profileId = (element: Element): number =>

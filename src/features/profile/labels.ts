@@ -1,32 +1,16 @@
 import { SETTINGS } from "@/platform/settings"
-import {
-	labelsOf,
-	parseLabelBook,
-	serializeLabelBook,
-	type FriendLabel,
-	type LabelBook,
-} from "@/features/profile/labelBook"
+import { labelsOf, type FriendLabel, type LabelBook } from "@/features/profile/labelBook"
 
 const PATH = "profile.friendLabelData"
 
-let cached: { text: string; book: LabelBook } | null = null
-
-export const readLabels = (): LabelBook => {
-	const text = SETTINGS.get(PATH)
-
-	if (cached?.text !== text) {
-		cached = { text, book: parseLabelBook(text) }
-	}
-
-	return cached.book
-}
+export const readLabels = (): LabelBook => SETTINGS.get(PATH)
 
 export const writeLabels = (change: (book: LabelBook) => LabelBook): LabelBook => {
 	const before = readLabels()
 	const after = change(before)
 
 	if (after !== before) {
-		SETTINGS.set(PATH, serializeLabelBook(after))
+		SETTINGS.set(PATH, after)
 	}
 
 	return after

@@ -59,10 +59,10 @@ const pendingBadges: number[] = []
 let badgeDates: GlobalState<Record<string, string>> | null = null
 
 const isOn = () =>
-	settingValue("inventory", "enabled") !== false && settingValue("inventory", "sortAndDates") !== false
+	settingValue("inventory.enabled") !== false && settingValue("inventory.sortAndDates") !== false
 
 const currentSort = (): ItemSort => {
-	const value = settingValue("inventory", SORT_SETTINGS[page].slice("inventory.".length))
+	const value = settingValue(SORT_SETTINGS[page])
 	return isItemSort(value) ? value : "newest"
 }
 

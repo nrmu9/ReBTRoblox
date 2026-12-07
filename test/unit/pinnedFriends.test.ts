@@ -1,6 +1,8 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { parsePinned, pinFirst } from "@/features/profile/pinOrder"
+import { pinFirst, readPinned } from "@/features/profile/pinOrder"
+import { getSettingDef } from "@/features/settings"
+import { decodeJson } from "@/platform/settings/json"
 import { normalizeNote } from "@/features/profile/noteBook"
 
 test("pinned friends come first, in the order they were pinned", () => {
@@ -18,11 +20,13 @@ test("pinned friends come first, in the order they were pinned", () => {
 })
 
 test("the pinned list reads back only real ids, once each", () => {
-	assert.deepEqual(parsePinned('[4,2,4,-1,1.5,"7"]'), [4, 2])
-	assert.deepEqual(parsePinned(""), [])
-	assert.deepEqual(parsePinned("{"), [])
-	assert.deepEqual(parsePinned('{"a":1}'), [])
-	assert.deepEqual(parsePinned(undefined), [])
+	const codec = getSettingDef("profile.pinnedFriendIds")?.json
+	assert.ok(codec)
+	assert.deepEqual(decodeJson(codec, '[4,2,4,-1,1.5,"7"]'), [4, 2])
+	assert.deepEqual(decodeJson(codec, ""), [])
+	assert.deepEqual(decodeJson(codec, "{"), [])
+	assert.deepEqual(decodeJson(codec, '{"a":1}'), [])
+	assert.equal(readPinned(undefined), null)
 })
 
 test("notes are trimmed, capped plain text", () => {

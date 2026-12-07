@@ -1,7 +1,8 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import { parseVipServer, writeError } from "@/features/servers/vipServers"
-import { readHidden } from "@/features/servers/hidePrivateServers"
+import { getSettingDef } from "@/features/settings"
+import { decodeJson } from "@/platform/settings/json"
 
 test("a private server's link and permissions are read from Roblox's answer", () => {
 	assert.deepEqual(
@@ -32,8 +33,10 @@ test("write errors say what happened", () => {
 })
 
 test("the hidden server list survives bad values", () => {
-	assert.deepEqual([...readHidden('["1",2]')], ["1", "2"])
-	assert.deepEqual([...readHidden("")], [])
-	assert.deepEqual([...readHidden("{nope")], [])
-	assert.deepEqual([...readHidden('{"a":1}')], [])
+	const codec = getSettingDef("gamedetails.hiddenPrivateServers")?.json
+	assert.ok(codec)
+	assert.deepEqual(decodeJson(codec, '["1",2]'), ["1", "2"])
+	assert.deepEqual(decodeJson(codec, ""), [])
+	assert.deepEqual(decodeJson(codec, "{nope"), [])
+	assert.deepEqual(decodeJson(codec, '{"a":1}'), [])
 })

@@ -1,6 +1,6 @@
 import { deferredPromise } from "@/util/deferred"
-import type { PageSettings } from "@/platform/messages"
 import { backgroundScript, contentScript } from "@/platform/messaging"
+import { decodeJson, encodeJson } from "@/platform/settings/json"
 import { DEFAULT_SETTINGS, getSettingDef, SETTING_PATHS } from "@/features/settings"
 import {
 	LEGACY_STORAGE_KEY,
@@ -12,15 +12,25 @@ import {
 import type {
 	LoadedSetting,
 	LoadedSettings,
+	PageSettings,
 	SettingListener,
 	SettingPath,
 	SettingValue,
-	SettingValues,
+	StoredValue,
+	StoredValues,
 } from "@/platform/settings/types"
 import { SHARED_DATA } from "@/platform/sharedData"
 
 export { DEFAULT_SETTINGS, getSettingDef, SETTING_PATHS }
-export type { LoadedSettings, SettingListener, SettingPath, SettingValue, SettingValues }
+export type {
+	LoadedSettings,
+	PageSettings,
+	SettingListener,
+	SettingPath,
+	SettingValue,
+	StoredValue,
+	StoredValues,
+}
 
 const SAVE_DEBOUNCE_MS = 120
 const SAVE_RETRY_MS = 400
@@ -38,6 +48,33 @@ for (const [group, defs] of Object.entries(DEFAULT_SETTINGS)) {
 		loadedGroup[name] = entry
 		entries.set(`${group}.${name}`, entry)
 	}
+}
+
+/** Each JSON setting's value, read again only when its text changes. */
+const parsed = new Map<string, { text: unknown; value: unknown }>()
+
+/** What get hands out: the stored value, or a JSON setting's value. */
+const valueOf = (path: string, entry: LoadedSetting): unknown => {
+	const codec = getSettingDef(path)?.json
+
+	if (!codec) {
+		return entry.value
+	}
+
+	let cached = parsed.get(path)
+
+	if (cached?.text !== entry.value) {
+		cached = { text: entry.value, value: decodeJson(codec, entry.value) }
+		parsed.set(path, cached)
+	}
+
+	return cached.value
+}
+
+/** What set stores: a JSON setting's text, else the value as given. */
+const storedOf = (path: string, value: unknown): unknown => {
+	const codec = getSettingDef(path)?.json
+	return codec ? encodeJson(codec, value) : value
 }
 
 const listeners = new Map<string, SettingListener[]>()
@@ -124,10 +161,11 @@ const scheduleSave = () => {
 
 const notify = (path: string, entry: LoadedSetting) => {
 	const called = [...(listeners.get(path) ?? []), ...(listeners.get(ANY) ?? [])]
+	const value = valueOf(path, entry) as SettingValue
 
 	for (const fn of called) {
 		try {
-			fn(entry.value, entry.default, path as SettingPath)
+			fn(value, entry.default, path as SettingPath)
 		} catch (ex) {
 			console.error(ex)
 		}
@@ -324,21 +362,23 @@ export const SETTINGS = {
 		return entries.has(path)
 	},
 
+	/** A JSON setting's value is shared by every caller, so it must not be changed in place. */
 	get<P extends SettingPath>(path: P): SettingValue<P> {
 		requireLoaded()
-		return requireEntry(path).value as SettingValue<P>
+		return valueOf(path, requireEntry(path)) as SettingValue<P>
 	},
 
-	/** For a path built at runtime that was not narrowed with hasSetting; throws if it is not a setting. */
-	getDynamic(path: string): SettingValue {
+	/** The stored value, for a path built at runtime that was not narrowed with hasSetting; throws if it is not a setting. */
+	getDynamic(path: string): StoredValue {
 		requireLoaded()
-		return requireEntry(path).value as SettingValue
+		return requireEntry(path).value as StoredValue
 	},
 
 	set<P extends SettingPath>(path: P, value: SettingValue<P>) {
-		setDynamic(path, value)
+		setDynamic(path, storedOf(path, value))
 	},
 
+	/** Takes the stored value, as getDynamic gives it. */
 	setDynamic,
 
 	getIsDefault(path: SettingPath): boolean {
@@ -378,15 +418,16 @@ export const SETTINGS = {
 
 	onChange,
 
-	serialize(): SettingValues {
+	/** Stored values, so JSON settings stay text. */
+	serialize(): StoredValues {
 		requireLoaded()
-		return groupValues(false) as SettingValues
+		return groupValues(false) as StoredValues
 	},
 
 	/** No private settings: the page side shares the page with every script running there. */
 	serializeForPage(): PageSettings {
 		requireLoaded()
-		return groupValues(true)
+		return groupValues(true) as PageSettings
 	},
 }
 

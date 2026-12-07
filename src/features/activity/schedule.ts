@@ -1,4 +1,5 @@
 import { must } from "@/util"
+import { isRecord } from "@/platform/pageInput"
 export type CheckKind = "friends" | "profile" | "badges" | "favorites" | "follows"
 
 export const CHECK_KINDS: CheckKind[] = ["friends", "profile", "badges", "favorites", "follows"]
@@ -61,23 +62,15 @@ export type Watchable = "user" | "game" | "group"
 /** Speeds set for one person, game or community, by `${kind}:${id}`. */
 export type SpeedOverrides = Record<string, SpeedKey>
 
-export const parseOverrides = (json: string): SpeedOverrides => {
-	try {
-		const parsed: unknown = JSON.parse(json || "{}")
-
-		if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-			return {}
-		}
-
-		return Object.fromEntries(
-			Object.entries(parsed).filter((entry): entry is [string, SpeedKey] =>
-				SPEED_KEYS.includes(entry[1] as SpeedKey),
-			),
-		)
-	} catch {
-		return {}
-	}
-}
+/** Null unless it is a record; entries with an unknown speed are dropped. */
+export const readOverrides = (data: unknown): Readonly<SpeedOverrides> | null =>
+	isRecord(data)
+		? Object.fromEntries(
+				Object.entries(data).filter((entry): entry is [string, SpeedKey] =>
+					SPEED_KEYS.includes(entry[1] as SpeedKey),
+				),
+			)
+		: null
 
 export const overrideKey = (kind: Watchable, id: number) => `${kind}:${id}`
 
@@ -85,7 +78,7 @@ export const factorFor = (
 	kind: Watchable,
 	id: number,
 	globalSpeed: string,
-	overrides: SpeedOverrides,
+	overrides: Readonly<SpeedOverrides>,
 ): number => speedOf(overrides[overrideKey(kind, id)] ?? globalSpeed).factor
 
 const MINUTE = 60e3

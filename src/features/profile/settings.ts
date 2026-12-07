@@ -1,4 +1,6 @@
-import { choice, defineSettings, hidden, toggle } from "@/platform/settings/declare"
+import { choice, defineSettings, hidden, json, toggle } from "@/platform/settings/declare"
+import { LABEL_BOOK } from "@/features/profile/labelBook"
+import { readPinned } from "@/features/profile/pinOrder"
 import { FRIENDS_TABS } from "@/features/site/defaultTabs"
 
 export const profileSettings = defineSettings("profile", {
@@ -24,11 +26,11 @@ export const profileSettings = defineSettings("profile", {
 		FRIENDS_TABS.map(([value]) => value),
 		"none",
 	),
-	// JSON list of the friends pinned first, in the order they were pinned
-	pinnedFriendIds: hidden({ default: "", private: true }),
+	// The friends pinned first, in the order they were pinned
+	pinnedFriendIds: json({ default: [], read: readPinned, private: true }),
 	friendLabels: toggle(true),
-	// JSON of the labels and who has them (src/features/profile/labelBook.ts)
-	friendLabelData: hidden({ default: "", private: true }),
+	// The labels and who has them
+	friendLabelData: json({ ...LABEL_BOOK, private: true }),
 	sortFriends: toggle(true),
 	friendSort: hidden({ default: "default", validValues: ["default", "status", "name", "recent"] }),
 	profileNotes: toggle(true),

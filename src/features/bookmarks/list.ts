@@ -3,6 +3,7 @@
 // first list, so the single list older builds saved reads as is, and those builds still see every game.
 
 import { isId } from "@/api/check"
+import { decodeJson, encodeJson, type JsonCodec } from "@/platform/settings/json"
 import { isListId, MOST_LIST_ID } from "@/features/bookmarks/rowKeys"
 
 export interface Bookmark {
@@ -38,15 +39,7 @@ export const cleanListName = (name: string): string =>
 	name.replace(/\s+/g, " ").trim().slice(0, LIST_NAME_LENGTH).trim()
 
 /** Always at least one list; the first is where one-click bookmarks go. */
-export const parseBookmarkLists = (value: unknown): BookmarkList[] => {
-	let entries: unknown
-
-	try {
-		entries = JSON.parse(typeof value === "string" && value ? value : "[]")
-	} catch {
-		entries = []
-	}
-
+export const readBookmarkLists = (entries: unknown): BookmarkList[] => {
 	const lists: BookmarkList[] = []
 	// Null before the first header; false after one that can't be read, whose games are dropped.
 	let current: BookmarkList | null | false = null
@@ -98,12 +91,8 @@ export const parseBookmarkLists = (value: unknown): BookmarkList[] => {
 const isPlainDefault = (list: BookmarkList | undefined) =>
 	list?.id === DEFAULT_LIST_ID && list.name === DEFAULT_LIST_NAME
 
-/** The empty default is stored as nothing, and a lone Bookmarks list just as older builds stored it. */
-export const serializeBookmarkLists = (lists: readonly BookmarkList[]): string => {
-	if (lists.length === 1 && isPlainDefault(lists[0]) && !lists[0]!.games.length) {
-		return ""
-	}
-
+/** A lone Bookmarks list is stored just as older builds stored it. */
+export const bookmarkEntries = (lists: readonly BookmarkList[]): unknown[] => {
 	const entries: unknown[] = []
 
 	lists.forEach((list, index) => {
@@ -116,8 +105,21 @@ export const serializeBookmarkLists = (lists: readonly BookmarkList[]): string =
 		}
 	})
 
-	return JSON.stringify(entries)
+	return entries
 }
+
+/** How general.bookmarkedGames is stored; the empty default is stored as nothing. */
+export const BOOKMARK_LISTS: JsonCodec<readonly BookmarkList[]> = {
+	default: [defaultList()],
+	read: readBookmarkLists,
+	write: bookmarkEntries,
+}
+
+export const parseBookmarkLists = (text: string | undefined): readonly BookmarkList[] =>
+	decodeJson(BOOKMARK_LISTS, text)
+
+export const serializeBookmarkLists = (lists: readonly BookmarkList[]): string =>
+	encodeJson(BOOKMARK_LISTS, lists)
 
 export const totalBookmarks = (lists: readonly BookmarkList[]): number =>
 	lists.reduce((sum, list) => sum + list.games.length, 0)

@@ -188,6 +188,36 @@ test("the page never gets private settings", () => {
 	assert.equal(SETTINGS.serializeForPage()["profile"]?.["instantJoin"], true)
 })
 
+test("a JSON setting is read and written as its value, and stored as text", async () => {
+	const before = writes.length
+	assert.deepEqual(SETTINGS.get("profile.watchedUsers"), [1])
+	assert.equal(SETTINGS.get("profile.watchedUsers"), SETTINGS.get("profile.watchedUsers"))
+
+	const heard: unknown[] = []
+	const stop = SETTINGS.onChange("profile.watchedUsers", (ids) => heard.push(ids))
+	SETTINGS.set("profile.watchedUsers", [1, 2])
+	stop()
+
+	assert.deepEqual(heard, [[1, 2]])
+	assert.equal(SETTINGS.getDynamic("profile.watchedUsers"), "[1,2]")
+
+	// The default is stored as "", so it reads as untouched.
+	SETTINGS.set("profile.checkSpeeds", { "user:1": "fast" })
+	SETTINGS.set("profile.checkSpeeds", {})
+	assert.equal(SETTINGS.getDynamic("profile.checkSpeeds"), "")
+	assert.equal(SETTINGS.getIsDefault("profile.checkSpeeds"), true)
+
+	SETTINGS.setDynamic("profile.watchedUsers", "[1,")
+	assert.deepEqual(SETTINGS.get("profile.watchedUsers"), [])
+	SETTINGS.setDynamic("profile.watchedUsers", '[1,"2",-3]')
+	assert.deepEqual(SETTINGS.get("profile.watchedUsers"), [1])
+
+	SETTINGS.set("profile.watchedUsers", [1])
+	await wait(SAVE_WAIT_MS)
+	assert.equal(writes.length, before + 1)
+	assert.deepEqual(lastSaved().values["profile.watchedUsers"], { v: "[1]" })
+})
+
 test("a write from another tab applies without being saved back", async () => {
 	const before = writes.length
 	const heard: string[] = []
@@ -205,7 +235,7 @@ test("a write from another tab applies without being saved back", async () => {
 	// Left out of the write, so back to the default.
 	assert.equal(SETTINGS.get("gamedetails.showServerRegion"), "none")
 	assert.equal(SETTINGS.get("create.enabled"), true)
-	assert.equal(SETTINGS.get("profile.watchedUsers"), "")
+	assert.deepEqual(SETTINGS.get("profile.watchedUsers"), [])
 	assert.equal(SETTINGS.get("profile.lastSeen"), false)
 	assert.equal(SETTINGS.get("home.friendsSecondRow"), true)
 	assert.deepEqual(heard.toSorted(), [

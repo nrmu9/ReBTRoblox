@@ -216,7 +216,7 @@ const restoreSettings = (settings: Record<string, unknown>) => {
 			}
 
 			try {
-				if (SETTINGS.get(path) !== value) {
+				if (SETTINGS.getDynamic(path) !== value) {
 					SETTINGS.setDynamic(path, value)
 					changed++
 				}
@@ -287,7 +287,7 @@ export const importBackup = async (
 		const merged = [...new Set([...current, ...incoming])]
 
 		if (merged.length !== current.length) {
-			SETTINGS.set(path, JSON.stringify(merged))
+			SETTINGS.set(path, merged)
 		}
 	}
 

@@ -20,19 +20,21 @@ export const setupReloadPrompt = (modal: OpenSettingsModal) => {
 			)
 		}
 	}
-	// Settings hold only booleans and strings, so values compare directly.
-	const bootValues = new Map<string, unknown>(SETTING_PATHS.map((path) => [path, SETTINGS.get(path)]))
+	// Stored values are only booleans and strings, so they compare directly.
+	const bootValues = new Map<string, unknown>(
+		SETTING_PATHS.map((path) => [path, SETTINGS.getDynamic(path)]),
+	)
 
 	const dirty = new Set<string>()
 
 	on(req(bar, "button"), "click", () => location.reload())
 
-	SETTINGS.onChange((value, _isDefault, settingPath) => {
+	SETTINGS.onChange((_value, _isDefault, settingPath) => {
 		if (!settingPath || appliesLive(settingPath)) {
 			return
 		}
 
-		if (bootValues.get(settingPath) === value) {
+		if (bootValues.get(settingPath) === SETTINGS.getDynamic(settingPath)) {
 			dirty.delete(settingPath)
 		} else {
 			dirty.add(settingPath)

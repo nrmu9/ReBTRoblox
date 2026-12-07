@@ -16,16 +16,7 @@ const MAX_HIDDEN = 200
 const HIDE_LABEL = "Hide this server from the list"
 const UNHIDE_LABEL = "Unhide: show this server in the list again"
 
-export const readHidden = (value: string): Set<string> => {
-	try {
-		const list: unknown = JSON.parse(value || "[]")
-		return new Set(Array.isArray(list) ? list.map(String) : [])
-	} catch {
-		return new Set()
-	}
-}
-
-const hidden = () => readHidden(SETTINGS.get(HIDDEN))
+const hidden = () => new Set(SETTINGS.get(HIDDEN))
 
 const setHidden = (id: string, hide: boolean) => {
 	const ids = hidden()
@@ -36,7 +27,7 @@ const setHidden = (id: string, hide: boolean) => {
 		ids.delete(id)
 	}
 
-	SETTINGS.set(HIDDEN, ids.size ? JSON.stringify([...ids].slice(-MAX_HIDDEN)) : "")
+	SETTINGS.set(HIDDEN, [...ids].slice(-MAX_HIDDEN))
 }
 
 const hideButton = (row: HTMLElement) => {

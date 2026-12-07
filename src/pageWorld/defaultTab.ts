@@ -1,11 +1,12 @@
 import { defaultTabHash, tabPageOf, type TabPage, type TabPageMatch } from "@/features/site/defaultTabs"
 import { settingValue } from "@/pageWorld/state"
+import type { SettingPath } from "@/platform/settings/types"
 
-// Setting group and name, and the group whose master switch must be on.
-const CHOICES: Record<TabPage, [group: string, key: string, master: string | null]> = {
-	inventory: ["inventory", "defaultTab", "inventory"],
-	friends: ["profile", "friendsTab", null],
-	messages: ["messages", "defaultTab", "messages"],
+// The setting, and the master switch that must be on.
+const CHOICES: Record<TabPage, [setting: SettingPath, master: SettingPath | null]> = {
+	inventory: ["inventory.defaultTab", "inventory.enabled"],
+	friends: ["profile.friendsTab", null],
+	messages: ["messages.defaultTab", "messages.enabled"],
 }
 
 const open = (match: TabPageMatch, choice: unknown, isOwn: boolean | null) => {
@@ -29,13 +30,13 @@ export const openDefaultTab = () => {
 		return
 	}
 
-	const [group, key, master] = CHOICES[match.page]
+	const [setting, master] = CHOICES[match.page]
 
-	if (master && settingValue(master, "enabled") === false) {
+	if (master && settingValue(master) === false) {
 		return
 	}
 
-	const choice = settingValue(group, key)
+	const choice = settingValue(setting)
 
 	if (match.page !== "friends" || choice !== "friend-requests" || match.userId === null) {
 		open(match, choice, null)

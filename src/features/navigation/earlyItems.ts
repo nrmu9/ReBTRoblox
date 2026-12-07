@@ -1,3 +1,6 @@
+import { isRecord } from "@/platform/pageInput"
+import { parseJson, recordOf } from "@/platform/settings/json"
+
 /** Whether each shows by default, for items css/early.css hides from first paint. */
 export const EARLY_HIDDEN = {
 	header_robux: false,
@@ -29,16 +32,14 @@ export const isShown = (state: ElementState, byDefault: boolean): boolean => {
 	return typeof enabled === "boolean" ? enabled : byDefault
 }
 
-/** The data-btr-early flags for navigation.elements as saved. */
-export const navigationFlags = (elements: unknown): string[] => {
-	let states: Record<string, ElementState> = {}
+/** navigation.elements: each item's state by name. */
+export const readElementStates = recordOf((state): ElementState | null =>
+	typeof state === "boolean" || isRecord(state) ? state : null,
+)
 
-	try {
-		const parsed: unknown = JSON.parse(typeof elements === "string" && elements ? elements : "{}")
-		if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
-			states = parsed as Record<string, ElementState>
-		}
-	} catch {}
+/** The data-btr-early flags for navigation.elements as saved. */
+export const navigationFlags = (elements: string | undefined): string[] => {
+	const states = parseJson(elements, readElementStates, {})
 
 	return [
 		...Object.entries(EARLY_HIDDEN)

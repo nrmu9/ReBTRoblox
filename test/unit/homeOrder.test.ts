@@ -1,6 +1,7 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { applyRowOrder, parseRowOrder } from "@/features/home/homeOrder"
+import { applyRowOrder } from "@/features/home/homeOrder"
+import { parseStringList } from "@/platform/settings/json"
 
 const ids = (rows: string[], order: string[]) => applyRowOrder(rows, (x) => x, order)
 
@@ -18,8 +19,8 @@ test("Rows that are gone from Home are skipped", () => {
 })
 
 test("A broken saved order reads as none", () => {
-	assert.deepEqual(parseRowOrder(""), [])
-	assert.deepEqual(parseRowOrder("{"), [])
-	assert.deepEqual(parseRowOrder('{"a":1}'), [])
-	assert.deepEqual(parseRowOrder('["1", 2]'), ["1", "2"])
+	assert.deepEqual(parseStringList(""), [])
+	assert.deepEqual(parseStringList("{"), [])
+	assert.deepEqual(parseStringList('{"a":1}'), [])
+	assert.deepEqual(parseStringList('["1", 2]'), ["1", "2"])
 })

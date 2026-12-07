@@ -75,14 +75,13 @@ const keysOf = (items: HTMLElement[]) => {
 	})
 }
 
-export const readOrder = (): Partial<Record<NavListName, string[]>> => {
-	try {
-		const order = JSON.parse(SETTINGS.get("navigation.order") || "{}")
-		return order instanceof Object && !Array.isArray(order) ? order : {}
-	} catch {
-		return {}
-	}
-}
+/** Item keys by list, as navigation.order and navigation.hiddenItems hold them. */
+export type NavLists = Partial<Record<NavListName, readonly string[]>>
+
+const currentOrder = (): NavLists => SETTINGS.get("navigation.order")
+const currentHidden = (): NavLists => SETTINGS.get("navigation.hiddenItems")
+
+export const readOrder = (): NavLists => ({ ...currentOrder() })
 
 export const saveOrder = (list: NavListName, keys: string[] | null) => {
 	const order = readOrder()
@@ -93,7 +92,7 @@ export const saveOrder = (list: NavListName, keys: string[] | null) => {
 		delete order[list]
 	}
 
-	SETTINGS.set("navigation.order", Object.keys(order).length ? JSON.stringify(order) : "")
+	SETTINGS.set("navigation.order", order)
 }
 
 /** Some items already carry an order of their own, like our Home link, which goes first. */
@@ -108,7 +107,7 @@ const naturalKeys = (keyed: Array<{ item: HTMLElement; key: string }>) =>
 		.map(({ key }) => key)
 
 /** Unknown keys go after the item they follow on the page, or first if none does. */
-export const mergeOrder = (saved: string[], keys: string[]) => {
+export const mergeOrder = (saved: readonly string[], keys: string[]) => {
 	const result = saved.filter((key) => keys.includes(key))
 
 	keys.forEach((key, i) => {
@@ -139,14 +138,7 @@ export const currentItems = (list: NavListName) => {
 	return order.flatMap((key) => keyed.filter((entry) => entry.key === key).slice(0, 1))
 }
 
-export const readHidden = (): Partial<Record<NavListName, string[]>> => {
-	try {
-		const hidden = JSON.parse(SETTINGS.get("navigation.hiddenItems") || "{}")
-		return hidden instanceof Object && !Array.isArray(hidden) ? hidden : {}
-	} catch {
-		return {}
-	}
-}
+export const readHidden = (): NavLists => ({ ...currentHidden() })
 
 export const setHidden = (list: NavListName, key: string, hide: boolean) => {
 	const hidden = readHidden()
@@ -164,27 +156,8 @@ export const setHidden = (list: NavListName, key: string, hide: boolean) => {
 		delete hidden[list]
 	}
 
-	SETTINGS.set("navigation.hiddenItems", Object.keys(hidden).length ? JSON.stringify(hidden) : "")
+	SETTINGS.set("navigation.hiddenItems", hidden)
 }
-
-const memoized = <T>(read: () => T, raw: () => string) => {
-	let lastRaw: string | null = null
-	let value: T | null = null
-
-	return (): T => {
-		const now = raw()
-
-		if (value === null || now !== lastRaw) {
-			lastRaw = now
-			value = read()
-		}
-
-		return value
-	}
-}
-
-const currentOrder = memoized(readOrder, () => SETTINGS.get("navigation.order"))
-const currentHidden = memoized(readHidden, () => SETTINGS.get("navigation.hiddenItems"))
 
 const MARKED = ":scope > .btr-nav-item-hidden, :scope > [data-btr-orig-order]"
 

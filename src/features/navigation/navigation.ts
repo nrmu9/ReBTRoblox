@@ -55,17 +55,8 @@ export interface NavigationElement extends NavigationElementInfo {
 export const Navigation = {
 	elements: {} as Record<string, NavigationElement>,
 
-	getElementStates() {
-		const data = SETTINGS.get("navigation.elements")
-		let elements: Record<string, ElementState> = {}
-
-		try {
-			elements = JSON.parse(data || "[]")
-		} catch (ex) {
-			console.error(ex)
-		}
-
-		return Array.isArray(elements) ? {} : elements
+	getElementStates(): Record<string, ElementState> {
+		return { ...SETTINGS.get("navigation.elements") }
 	},
 
 	register(name: string, elementInfo: NavigationInfo) {
@@ -101,7 +92,7 @@ export const Navigation = {
 
 				if (JSON.stringify(prevState) !== JSON.stringify(state)) {
 					states[this.name] = state
-					SETTINGS.set("navigation.elements", JSON.stringify(states))
+					SETTINGS.set("navigation.elements", states)
 				}
 			},
 

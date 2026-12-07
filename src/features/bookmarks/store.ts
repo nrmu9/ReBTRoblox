@@ -3,8 +3,6 @@ import {
 	createList,
 	deleteList,
 	listsHolding,
-	parseBookmarkLists,
-	serializeBookmarkLists,
 	setBookmarked,
 	toggleBookmark,
 	type Bookmark,
@@ -14,10 +12,10 @@ import { rowKeyOf } from "@/features/bookmarks/rowKeys"
 
 const PATH = "general.bookmarkedGames"
 
-export const getBookmarkLists = (): BookmarkList[] => parseBookmarkLists(SETTINGS.get(PATH))
+export const getBookmarkLists = (): readonly BookmarkList[] => SETTINGS.get(PATH)
 
 export const saveBookmarkLists = (lists: readonly BookmarkList[]): void => {
-	SETTINGS.set(PATH, serializeBookmarkLists(lists))
+	SETTINGS.set(PATH, lists)
 }
 
 export const isBookmarked = (universeId: number): boolean =>
@@ -43,15 +41,13 @@ export const addBookmarkList = (name: string, game?: Bookmark): number | null =>
 }
 
 const withoutKey = (path: "home.hiddenRows" | "home.rowOrder", key: string) => {
-	let keys: unknown = []
+	const keys = SETTINGS.get(path)
 
-	try {
-		keys = JSON.parse(SETTINGS.get(path) || "[]")
-	} catch {}
-
-	if (Array.isArray(keys) && keys.map(String).includes(key)) {
-		const kept = keys.map(String).filter((entry) => entry !== key)
-		SETTINGS.set(path, kept.length ? JSON.stringify(kept) : "")
+	if (keys.includes(key)) {
+		SETTINGS.set(
+			path,
+			keys.filter((entry) => entry !== key),
+		)
 	}
 }
 

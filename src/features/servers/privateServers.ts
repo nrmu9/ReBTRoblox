@@ -14,14 +14,7 @@ const MAX_PINS = 200
 const PIN_LABEL = "Pin: keep this server at the top of the list"
 const UNPIN_LABEL = "Unpin: stop keeping this server at the top"
 
-const readPins = (): Set<string> => {
-	try {
-		const list: unknown = JSON.parse(SETTINGS.get(PINS) || "[]")
-		return new Set(Array.isArray(list) ? list.map(String) : [])
-	} catch {
-		return new Set()
-	}
-}
+const readPins = (): Set<string> => new Set(SETTINGS.get(PINS))
 
 const togglePin = (id: string) => {
 	const pins = readPins()
@@ -30,7 +23,7 @@ const togglePin = (id: string) => {
 		pins.add(id)
 	}
 
-	SETTINGS.set(PINS, pins.size ? JSON.stringify([...pins].slice(-MAX_PINS)) : "")
+	SETTINGS.set(PINS, [...pins].slice(-MAX_PINS))
 }
 
 /** Roblox's banner and Create row share the list and must stay first. */

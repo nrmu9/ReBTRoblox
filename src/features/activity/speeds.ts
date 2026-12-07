@@ -4,7 +4,6 @@ import {
 	estimateLoad,
 	factorFor,
 	overrideKey,
-	parseOverrides,
 	speedOf,
 	type Load,
 	type SpeedKey,
@@ -19,17 +18,7 @@ export const globalSpeed = (): SpeedKey => speedOf(SETTINGS.get(GLOBAL)).key
 
 export const globalFactor = () => speedOf(globalSpeed()).factor
 
-let parsedOverrides: { raw: string; value: SpeedOverrides } | null = null
-
-const currentOverrides = (): Readonly<SpeedOverrides> => {
-	const raw = SETTINGS.get(OVERRIDES)
-
-	if (parsedOverrides?.raw !== raw) {
-		parsedOverrides = { raw, value: parseOverrides(raw) }
-	}
-
-	return parsedOverrides.value
-}
+const currentOverrides = (): Readonly<SpeedOverrides> => SETTINGS.get(OVERRIDES)
 
 export const overrides = (): SpeedOverrides => ({ ...currentOverrides() })
 
@@ -51,7 +40,7 @@ export const setOwnSpeed = (kind: Watchable, id: number, key: SpeedKey | null) =
 		delete next[overrideKey(kind, id)]
 	}
 
-	SETTINGS.set(OVERRIDES, Object.keys(next).length ? JSON.stringify(next) : "")
+	SETTINGS.set(OVERRIDES, next)
 }
 
 export const currentLoad = (): Load =>

@@ -10,6 +10,7 @@ import type {
 	importPage,
 } from "@/features/activity/store"
 import type { Observation, PlayedTogether, PresenceSegment } from "@/features/activity/presence"
+import type { PageSettings } from "@/platform/settings/types"
 import type { ForceResult, ForceTarget } from "@/features/activity/data"
 import type { CheckTimes } from "@/features/activity/schedule"
 import type { Meta, Worn } from "@/features/avatar/adjustAccessories"
@@ -223,8 +224,7 @@ export type MessageHandler<K extends BackgroundMessage> = (
 	port: chrome.runtime.Port,
 ) => unknown
 
-/** Every settings group but the private ones. */
-export type PageSettings = Record<string, Record<string, unknown>>
+export type { PageSettings }
 
 export type CashOption = RateOption
 

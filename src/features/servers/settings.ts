@@ -1,4 +1,5 @@
-import { choice, defineSettings, hidden, toggle } from "@/platform/settings/declare"
+import { choice, defineSettings, hidden, json, toggle } from "@/platform/settings/declare"
+import { readStringList } from "@/platform/settings/json"
 
 export const serverSettings = defineSettings("gamedetails", {
 	addServerPager: toggle(true),
@@ -7,8 +8,8 @@ export const serverSettings = defineSettings("gamedetails", {
 	serverList: toggle(true),
 	privateServerGrid: toggle(false),
 	pinPrivateServers: toggle(true),
-	// Private server ids pinned to the top of the list, as a JSON list.
-	pinnedPrivateServers: hidden({ default: "" }),
+	// Private server ids pinned to the top of the list.
+	pinnedPrivateServers: json({ default: [], read: readStringList }),
 	serverUptime: toggle(true),
 	serverVersion: toggle(true),
 	fullServerId: toggle(true),
@@ -27,6 +28,6 @@ export const serverSettings = defineSettings("gamedetails", {
 	// Off by default: it changes a server's settings on Roblox without a click.
 	autoFriendsAllowed: toggle(false),
 	hidePrivateServers: toggle(false),
-	// Private server ids hidden from the list, as a JSON list.
-	hiddenPrivateServers: hidden({ default: "" }),
+	// Private server ids hidden from the list.
+	hiddenPrivateServers: json({ default: [], read: readStringList }),
 })

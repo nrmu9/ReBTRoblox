@@ -10,7 +10,6 @@ import type {
 	SavedExperiments,
 	SettingsModalState,
 } from "@/features/settingsPanel/state"
-import { isRecord } from "@/api/check"
 import { on } from "@/dom/events"
 import { find, req } from "@/dom/query"
 
@@ -63,24 +62,14 @@ export const setupExperimentToolbar = (modal: OpenSettingsModal) => {
 	})
 }
 
-export const getSavedExperiments = (): SavedExperiments => {
-	const data = SETTINGS.get("general.experiments")
-	let saved: unknown
-
-	try {
-		saved = JSON.parse(data || "{}")
-	} catch (ex) {
-		console.error(ex)
-	}
-
-	return isRecord(saved)
-		? Object.fromEntries(
-				Object.entries(saved).filter((entry): entry is [string, Record<string, unknown>] =>
-					isRecord(entry[1]),
-				),
-			)
-		: {}
-}
+/** A copy, so callers can edit it before saving. */
+export const getSavedExperiments = (): SavedExperiments =>
+	Object.fromEntries(
+		Object.entries(SETTINGS.get("general.experiments")).map(([experiment, values]) => [
+			experiment,
+			{ ...values },
+		]),
+	)
 
 export const loadExperimentHints = (modal: SettingsModalState) => {
 	if (modal.experimentHints || modal.loadingHints || !modal.settingsDiv) {
@@ -157,8 +146,7 @@ export const robloxExperimentsChanged = (modal: SettingsModalState) => {
 			}
 		}
 
-		// Nothing left goes back to the default, not to "{}".
-		SETTINGS.set("general.experiments", Object.keys(data).length ? JSON.stringify(data) : "")
+		SETTINGS.set("general.experiments", data)
 	}
 
 	const addGroup = (experiment: string) => {
@@ -367,6 +355,6 @@ export const resetExperiments = (modal: SettingsModalState) => {
 		}
 	}
 
-	SETTINGS.set("general.experiments", "")
+	SETTINGS.reset("general.experiments")
 	modal.robloxExperimentsChanged()
 }

@@ -1,3 +1,5 @@
+import type { JsonCodec } from "@/platform/settings/json"
+
 /** Storage groups, in the order settings are listed and saved; a setting's path is "group.name". */
 export const SETTING_GROUPS = [
 	"general",
@@ -25,6 +27,8 @@ export interface SettingDef {
 	readonly hidden?: boolean
 	/** Never handed to the page, where any script could read it. */
 	readonly private?: boolean
+	/** Stored as JSON text; the store hands out and takes the value it holds. */
+	readonly json?: JsonCodec<unknown>
 }
 
 // Type only: it marks the settings with a panel row, whose text is in the feature's settingsText.ts.
@@ -92,6 +96,32 @@ export function hidden(options: {
 		...(options.private ? { private: true } : {}),
 	}
 }
+
+export interface JsonDef<T> {
+	readonly value: ""
+	readonly hidden: true
+	readonly private?: true
+	readonly json: JsonCodec<T>
+}
+
+/**
+ * A value kept as JSON text, so sync and backups still see a string. Get and set use the value; text
+ * that is empty, broken or that `read` refuses gives the default, and the default is stored as "".
+ */
+export const json = <T>({
+	private: isPrivate,
+	...codec
+}: {
+	readonly default: NoInfer<T>
+	read(data: unknown): T | null
+	write?(value: T): unknown
+	readonly private?: true
+}): JsonDef<T> => ({
+	value: "",
+	hidden: true,
+	...(isPrivate ? { private: true } : {}),
+	json: codec,
+})
 
 export interface SettingsDecl<
 	G extends SettingGroup = SettingGroup,

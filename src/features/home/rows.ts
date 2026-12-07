@@ -55,17 +55,11 @@ export const hiddenRowsNoteFeature = defineFeature({
 	id: "hiddenRowsNote",
 	pages: "home",
 	run(ctx) {
-		let hidden: unknown = []
+		const count = ctx.settings.get("home.hiddenRows").length
 
-		try {
-			hidden = JSON.parse(ctx.settings.get("home.hiddenRows") || "[]")
-		} catch {}
-
-		if (!Array.isArray(hidden) || !hidden.length) {
+		if (!count) {
 			return
 		}
-
-		const count = hidden.length
 
 		ctx.watch<HTMLElement>(
 			".game-home-page-container",

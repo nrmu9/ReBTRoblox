@@ -14,6 +14,7 @@ import { injectedFunctions, type InjectedTable } from "@/pageWorld/functions"
 import type { CashOption, InitArgs, InjectedName, PageSettings } from "@/platform/messages"
 import { leave } from "@/dom/leave"
 import { EAGER_HOOKS } from "@/pageWorld/eagerHooks"
+import type { SettingPath } from "@/platform/settings/types"
 import { mark } from "@/dev/perf"
 import { openDefaultTab } from "@/pageWorld/defaultTab"
 
@@ -41,9 +42,8 @@ const startInject = () => {
 	const EAGER_HOOK_NAMES: readonly InjectedName[] = EAGER_HOOKS.map(([name]) => name)
 
 	// "none" is how the robux conversion says off.
-	const isSettingOn = (path: string) => {
-		const [group = "", key = ""] = path.split(".")
-		const value = settingValue(group, key)
+	const isSettingOn = (path: SettingPath) => {
+		const value = settingValue(path)
 		return value !== false && value !== "none"
 	}
 

@@ -67,7 +67,7 @@ export const addBookmarkLists = (modal: OpenSettingsModal) => {
 	// Saving redraws the list, so the moved row's handle gets the focus back.
 	let focusKey: string | null = null
 
-	const update = (change: (lists: BookmarkList[]) => BookmarkList[]) =>
+	const update = (change: (lists: readonly BookmarkList[]) => BookmarkList[]) =>
 		saveBookmarkLists(change(getBookmarkLists()))
 
 	const moveMenu = (anchor: HTMLElement, list: BookmarkList, universeId: number) => {

@@ -4,7 +4,8 @@ import { hijackXHR } from "@/pageWorld/hooks"
 import { contentScript } from "@/pageWorld/messaging"
 import { reactHook } from "@/pageWorld/react"
 import { fields, isElement, str, type PageFn, type ReactElement } from "@/pageWorld/types"
-import { applyRowOrder, parseRowOrder } from "@/features/home/homeOrder"
+import { applyRowOrder } from "@/features/home/homeOrder"
+import { parseStringList } from "@/platform/settings/json"
 import { hiddenGame, hiddenItem } from "@/pageWorld/hiding"
 import type { HomeRow } from "@/platform/messages"
 
@@ -366,21 +367,15 @@ export const homeFunctions = {
 
 				contentScript.send("homeRows", sorts.map(homeRow))
 
-				let hidden: unknown = []
+				const hidden = parseStringList(settings.home?.hiddenRows)
 
-				try {
-					hidden = JSON.parse(settings.home?.hiddenRows || "[]")
-				} catch {}
-
-				if (Array.isArray(hidden) && hidden.length) {
-					for (let i = sorts.length - 1; i >= 0; i--) {
-						if (hidden.includes(String(sorts[i]?.["topicId"]))) {
-							sorts.splice(i, 1)
-						}
+				for (let i = sorts.length - 1; i >= 0; i--) {
+					if (hidden.includes(String(sorts[i]?.["topicId"]))) {
+						sorts.splice(i, 1)
 					}
 				}
 
-				const order = parseRowOrder(settings.home?.rowOrder)
+				const order = parseStringList(settings.home?.rowOrder)
 
 				if (order.length) {
 					sorts = applyRowOrder(sorts, (sort) => String(sort["topicId"]), order)
@@ -460,7 +455,7 @@ export const homeFunctions = {
 					if (
 						settings.home?.favoritesAtTop &&
 						sorts &&
-						!parseRowOrder(settings.home.rowOrder).length
+						!parseStringList(settings.home.rowOrder).length
 					) {
 						const favoritesSort = sorts.find((x) => x["topicId"] === 100000001)
 						const continueSort = sorts.find((x) => x["topicId"] === 100000003)

@@ -24,14 +24,7 @@ const sectionKey = (section: Element) => {
 	return type ? `feed:${type}` : null
 }
 
-const hiddenSections = (): Set<string> => {
-	try {
-		const list = JSON.parse(SETTINGS.get("home.hiddenSections") || "[]")
-		return new Set(Array.isArray(list) ? list.map(String) : [])
-	} catch {
-		return new Set()
-	}
-}
+const hiddenSections = (): Set<string> => new Set(SETTINGS.get("home.hiddenSections"))
 
 /** Hides the Home sections picked in the settings, and learns which kinds there are to pick. */
 export const homeSectionsFeature = defineFeature({

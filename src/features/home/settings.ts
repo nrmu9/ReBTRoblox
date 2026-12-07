@@ -1,4 +1,5 @@
-import { defineSettings, hidden, toggle } from "@/platform/settings/declare"
+import { defineSettings, json, toggle } from "@/platform/settings/declare"
+import { readStringList } from "@/platform/settings/json"
 
 export const homeSettings = defineSettings("home", {
 	friendsSecondRow: toggle(false),
@@ -10,9 +11,9 @@ export const homeSettings = defineSettings("home", {
 	instantGameHoverAction: toggle(false),
 	accurateContinue: toggle(true),
 	accurateContinueRefresh: toggle(false),
-	// JSON list of the Home row topic ids to hide, managed in the Home page
-	hiddenRows: hidden({ default: "" }),
-	// JSON list of the Home row topic ids in the order to show them
-	rowOrder: hidden({ default: "" }),
-	hiddenSections: hidden({ default: "" }),
+	// The Home row topic ids to hide, managed in the Home page
+	hiddenRows: json({ default: [], read: readStringList }),
+	// The Home row topic ids in the order to show them
+	rowOrder: json({ default: [], read: readStringList }),
+	hiddenSections: json({ default: [], read: readStringList }),
 })

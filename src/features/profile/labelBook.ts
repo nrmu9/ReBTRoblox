@@ -1,5 +1,7 @@
 // Friend labels, kept as one setting so Sync Settings and backups carry them.
 
+import { decodeJson, encodeJson, type JsonCodec } from "@/platform/settings/json"
+
 export const LABEL_COLORS = [
 	"gray",
 	"red",
@@ -67,18 +69,10 @@ const readLabel = (entry: unknown): FriendLabel | null => {
 	return isId(id) && text ? { id, name: text, color: isColor(color) ? color : "gray" } : null
 }
 
-/** Whatever was stored, as far as it makes sense; never throws. */
-export const parseLabelBook = (text: unknown): LabelBook => {
-	let data: unknown
-
-	try {
-		data = JSON.parse(typeof text === "string" && text ? text : "null")
-	} catch {
-		return EMPTY_BOOK
-	}
-
+/** Whatever was stored, as far as it makes sense. */
+const readLabelBook = (data: unknown): LabelBook | null => {
 	if (!data || typeof data !== "object" || Array.isArray(data)) {
-		return EMPTY_BOOK
+		return null
 	}
 
 	const { l: rawLabels, u: rawPeople } = data as { l?: unknown; u?: unknown }
@@ -109,20 +103,31 @@ export const parseLabelBook = (text: unknown): LabelBook => {
 	return { labels, people }
 }
 
-/** Empty for a book with nothing in it, so the setting stays at its default. */
-export const serializeLabelBook = (book: LabelBook): string => {
+/** Null for a book with no labels, as the empty book writes, so the setting stays at its default. */
+const writeLabelBook = (book: LabelBook): unknown => {
 	if (!book.labels.length) {
-		return ""
+		return null
 	}
 
 	const people: Record<string, readonly number[]> = {}
 	book.people.forEach((ids, userId) => (people[userId] = ids))
 
-	return JSON.stringify({
+	return {
 		l: book.labels.map((label) => [label.id, label.name, label.color]),
 		u: people,
-	})
+	}
 }
+
+/** How profile.friendLabelData is stored. */
+export const LABEL_BOOK: JsonCodec<LabelBook> = {
+	default: EMPTY_BOOK,
+	read: readLabelBook,
+	write: writeLabelBook,
+}
+
+export const parseLabelBook = (text: string | undefined): LabelBook => decodeJson(LABEL_BOOK, text)
+
+export const serializeLabelBook = (book: LabelBook): string => encodeJson(LABEL_BOOK, book)
 
 const sameName = (a: string, b: string) => a.localeCompare(b, undefined, { sensitivity: "accent" }) === 0
 
