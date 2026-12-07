@@ -22,7 +22,8 @@ html[data-btr-early~="streamer"]
 		#nav-robux-balance,
 		.btr-robux-after-amount,
 		.btr-send-robux-balance,
-		#account-field-phone .settings-text-span-visible,
+		#account-field-phone .settings-text-span-visible:not(:empty),
+		#account-country-id .settings-text-span-visible,
 		#rbx-account-info-header
 			.settings-text-field-container:not(:has(~ .settings-text-field-container))
 			.settings-text-span-visible,
@@ -47,7 +48,8 @@ html[data-btr-early~="streamer"]
 		#nav-robux-balance,
 		.btr-robux-after-amount,
 		.btr-send-robux-balance,
-		#account-field-phone .settings-text-span-visible,
+		#account-field-phone .settings-text-span-visible:not(:empty),
+		#account-country-id .settings-text-span-visible,
 		#rbx-account-info-header
 			.settings-text-field-container:not(:has(~ .settings-text-field-container))
 			.settings-text-span-visible,

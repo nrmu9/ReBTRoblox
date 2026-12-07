@@ -65,7 +65,7 @@ export const siteSettings = defineSettings("general", {
 	streamerMode: toggle({
 		default: false,
 		label: "Streamer Mode",
-		desc: "Hides your Robux balance, email, phone number, birthday and where your account is signed in, so they can't show on stream",
+		desc: "Hides your Robux balance, email, phone number, birthday, account location and where you're signed in, so they can't show on stream",
 		search: "privacy hide personal info robux balance email phone birthday location",
 		panel: { page: "general", order: 115 },
 	}),
