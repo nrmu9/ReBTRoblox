@@ -40,6 +40,8 @@ export interface StorageValues {
 	/** This device has taken part in browser sync. */
 	btrSyncJoined: boolean
 	errorLog: ErrorEntry[]
+	/** Kept current by the background. */
+	permissionsMissing: boolean
 	/** The write guard's test switch (src/api/guard.ts). */
 	blockWrites: boolean
 	rateLimits: RateLimits
@@ -77,6 +79,8 @@ export interface StorageValues {
 }
 
 export type StorageKey = keyof StorageValues
+
+export const PERMISSIONS_MISSING_KEY = "permissionsMissing" satisfies StorageKey
 
 /** What a read finds: any key can be missing. */
 export type StoredItems<K extends StorageKey> = { [P in K]?: StorageValues[P] }

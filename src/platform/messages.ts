@@ -77,7 +77,6 @@ export interface ContextMenuItems {
 }
 
 export interface BackgroundMessages {
-	checkPermissions: { data: Nothing; answer: boolean }
 	requestPermissions: { data: Nothing; answer: boolean }
 
 	getSharedData: { data: Nothing; answer: import("@/platform/sharedData").SharedValues }

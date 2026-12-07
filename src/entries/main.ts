@@ -5,6 +5,7 @@ import { startErrorLog } from "@/platform/errorLog"
 import { IS_CHROME, IS_DEV_MODE } from "@/platform/env"
 import { html } from "@/dom/html"
 import { backgroundScript, injectScript } from "@/platform/messaging"
+import { PERMISSIONS_MISSING_KEY, storage } from "@/platform/extensionStorage"
 import { currentPage, getCurrentPage, resetPageSignal, setCurrentPage, updatePageCSS } from "@/runtime/page"
 import { find } from "@/dom/query"
 import { watchCreateSignedInUser, watchSignedInUser } from "@/runtime/user"
@@ -59,9 +60,18 @@ SETTINGS.load(() => {
 	injectScript.init(SETTINGS.serializeForPage(), IS_DEV_MODE, RobuxToCash.getSelectedOption())
 
 	// Page hooks read settings per call, so this applies changes without a reload.
-	SETTINGS.onChange(() =>
-		injectScript.send("updateSettings", SETTINGS.serializeForPage(), RobuxToCash.getSelectedOption()),
-	)
+	let settingsQueued = false
+	SETTINGS.onChange(() => {
+		if (settingsQueued) {
+			return
+		}
+
+		settingsQueued = true
+		queueMicrotask(() => {
+			settingsQueued = false
+			injectScript.send("updateSettings", SETTINGS.serializeForPage(), RobuxToCash.getSelectedOption())
+		})
+	})
 
 	let siteStarted = false
 	const features = startFeatures(SITE_FEATURES)
@@ -102,7 +112,17 @@ SETTINGS.load(() => {
 
 	onPageChanged()
 
-	if (location.host !== "create.roblox.com") {
+	if (location.host === "create.roblox.com") {
+		// Creator Hub routes client-side.
+		const routed = () => {
+			if ((getCurrentPage()?.name ?? null) !== (currentPage?.name ?? null)) {
+				onPageChanged()
+			}
+		}
+
+		injectScript.listen("stateChange", routed)
+		window.addEventListener("popstate", routed)
+	} else {
 		watch(
 			"#content",
 			(content) => {
@@ -125,9 +145,8 @@ SETTINGS.load(() => {
 
 SHARED_DATA.init()
 
-backgroundScript.send("checkPermissions", (hasPermissions?: boolean) => {
-	// No answer says nothing about permissions, so only a no shows the banner.
-	if (hasPermissions === false) {
+void storage.get(PERMISSIONS_MISSING_KEY).then((stored) => {
+	if (stored[PERMISSIONS_MISSING_KEY] === true) {
 		const oldBanner = find(document, "#btr-permission-banner")
 		if (oldBanner) {
 			oldBanner.remove()

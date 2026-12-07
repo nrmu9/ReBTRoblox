@@ -1,13 +1,12 @@
 import { IS_DEV_MODE, IS_MANIFEST_V3 } from "@/platform/env"
 import { contentScript } from "@/platform/messaging"
 
-import "@/platform/sharedData"
+import { SHARED_DATA } from "@/platform/sharedData"
 import "@/platform/settings"
 import "@/features/site/contextMenu"
 import "@/features/profile/instantJoinReserve"
 import "@/features/privateGames/redirects"
 import "@/features/hiddenPages/redirects"
-import "@/engine/loadFeature"
 import "@/features/navigation/blogFeed"
 import "@/features/activity/presence"
 import "@/features/activity/live"
@@ -21,7 +20,7 @@ import { startTracking } from "@/features/activity/tracked"
 import { recordUpdate } from "@/features/whatsNew/whatsNew"
 import { startErrorLog } from "@/platform/errorLog"
 import { installRateLimit } from "@/platform/rateLimit"
-import "@/engine/Constants"
+import { PERMISSIONS_MISSING_KEY, storage } from "@/platform/extensionStorage"
 import { answerBackgroundCalls } from "@/api/background"
 import { startPasskeyBroker } from "@/features/creatorHubPasskeys/background"
 
@@ -38,7 +37,13 @@ startTracking()
 
 // Service workers need listeners registered synchronously at startup.
 chrome.runtime.onStartup.addListener(() => {})
-chrome.runtime.onInstalled.addListener((details) => recordUpdate(details))
+chrome.runtime.onInstalled.addListener((details) => {
+	// The previous version's settings rule matches another path.
+	SHARED_DATA.updateData()
+	recordUpdate(details)
+})
+chrome.permissions.onAdded.addListener(() => void notePermissions())
+chrome.permissions.onRemoved.addListener(() => void notePermissions())
 
 const getRequiredPermissions = (): { origins: string[] } => {
 	const manifest = chrome.runtime.getManifest()
@@ -101,21 +106,32 @@ browserAction.onClicked.addListener((tab: chrome.tabs.Tab) => {
 	)
 })
 
-contentScript.listenAll({
-	async checkPermissions(_, respond) {
-		// One at a time: checked together, *.roblox.com wrongly vouches for www (Chrome needs it).
-		for (const host of getRequiredPermissions().origins) {
-			const contains = await new Promise<boolean>((resolve) =>
-				chrome.permissions.contains({ origins: [host] }, resolve),
-			)
-			if (!contains) {
-				return respond(false)
-			}
+const hasPermissions = async (): Promise<boolean> => {
+	// One at a time: checked together, *.roblox.com wrongly vouches for www (Chrome needs it).
+	for (const host of getRequiredPermissions().origins) {
+		const contains = await new Promise<boolean>((resolve) =>
+			chrome.permissions.contains({ origins: [host] }, resolve),
+		)
+		if (!contains) {
+			return false
 		}
+	}
 
-		respond(true)
-	},
+	return true
+}
 
+/** Stored so pages need not wake the worker to ask. */
+const notePermissions = async () => {
+	const missing = !(await hasPermissions())
+
+	if ((await storage.get(PERMISSIONS_MISSING_KEY))[PERMISSIONS_MISSING_KEY] !== missing) {
+		await storage.set(PERMISSIONS_MISSING_KEY, missing)
+	}
+}
+
+void notePermissions()
+
+contentScript.listenAll({
 	requestPermissions(_, respond) {
 		chrome.permissions.request(getRequiredPermissions(), (granted) => respond(granted))
 	},
