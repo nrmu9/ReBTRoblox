@@ -3,11 +3,67 @@ import { html } from "@/dom/html"
 import { delay } from "@/util"
 import { thumbnails } from "@/api/cache"
 import { find } from "@/dom/query"
+import { loggedInUserPromise } from "@/runtime/user"
 
 // Roblox gives up on a 3D avatar it can't build and leaves the space empty, for some every time.
 const CANVAS_WAIT = 4000
 
 const AVATAR = ".profile-avatar-left"
+
+// One at a time, as Roblox swaps the container when switching between 2D and 3D, and browsers cap WebGL contexts.
+let shownAvatar: AbortController | null = null
+
+/** Roblox blocked their avatar, and with it the 3D view; ours is built from what they wear, for as long as standsFor stays. */
+const showOwnAvatar = async (container: Element, standsFor: Element, userId: number, signal: AbortSignal) => {
+	if ((await loggedInUserPromise) <= 0) {
+		return
+	}
+
+	shownAvatar?.abort()
+	const own = (shownAvatar = new AbortController())
+	signal.addEventListener("abort", () => own.abort(), { once: true })
+
+	const stage = html`<div
+		class="btr-avatar-stage"
+		tabindex="0"
+		role="application"
+		aria-roledescription="3D view"
+		aria-label="Avatar"
+	></div>`
+	container.append(stage)
+
+	// Switching to 2D keeps the container and swaps what's in it.
+	const observer = new MutationObserver(() => {
+		if (!standsFor.isConnected) {
+			own.abort()
+		}
+	})
+	observer.observe(container.closest(AVATAR) ?? document.body, { childList: true, subtree: true })
+
+	own.signal.addEventListener(
+		"abort",
+		() => {
+			observer.disconnect()
+			stage.remove()
+		},
+		{ once: true },
+	)
+
+	const { showOutfitStage } = await import("@/features/avatar/outfitRender")
+	const shown = await showOutfitStage(
+		stage,
+		{ type: "Player", id: userId },
+		own.signal,
+		() => own.abort(),
+		{
+			bare: true,
+		},
+	)
+
+	if (!shown) {
+		own.abort()
+	}
+}
 
 export const avatarPictureFeature = defineFeature({
 	id: "avatarPicture",
@@ -28,12 +84,46 @@ export const avatarPictureFeature = defineFeature({
 				return
 			}
 
-			const url = (await thumbnails.lookup({ type: "Avatar", id: userId, size: "720x720" }))?.imageUrl
+			const thumb = await thumbnails.lookup({ type: "Avatar", id: userId, size: "720x720" })
+
+			if (thumb?.state === "Blocked") {
+				if (
+					ctx.settings.get("general.blockedAvatars") &&
+					!ctx.signal.aborted &&
+					!find(container, "canvas")
+				) {
+					await showOwnAvatar(container, container, userId, ctx.signal)
+				}
+				return
+			}
+
+			const url = thumb?.imageUrl
 
 			if (url && !ctx.signal.aborted && !find(container, "canvas")) {
 				const picture = html<HTMLImageElement>`<img class="btr-avatar-picture" src="${url}" alt="" />`
 				container.append(picture)
 				ctx.watch("canvas", () => picture.remove(), { root: container, once: true })
+			}
+		})
+
+		// For a blocked avatar, Roblox's 3D view never gets past its spinner.
+		ctx.watch(`${AVATAR} .avatar-thumbnail-container > .thumbnail-loader`, async (loader) => {
+			await delay(CANVAS_WAIT)
+			const holder = loader.parentElement
+
+			if (
+				ctx.signal.aborted ||
+				!loader.isConnected ||
+				!holder ||
+				!ctx.settings.get("general.blockedAvatars")
+			) {
+				return
+			}
+
+			const thumb = await thumbnails.lookup({ type: "Avatar", id: userId, size: "720x720" })
+
+			if (thumb?.state === "Blocked" && loader.isConnected && !ctx.signal.aborted) {
+				await showOwnAvatar(holder, loader, userId, ctx.signal)
 			}
 		})
 	},

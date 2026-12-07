@@ -8,6 +8,7 @@ import type {
 	ThumbnailSize,
 } from "@/api/endpoints/thumbnails"
 import { BATCH } from "@/api/batches"
+import { blockedAvatarUrl, framingOf } from "@/util/blockedAvatar"
 
 export type ThumbType = BatchThumbnailType
 
@@ -55,8 +56,17 @@ const batcher = new Batcher<ThumbRequest, Thumbnail>({
 	again: { when: (thumb) => thumb.state === "Pending", tries: PENDING_TRIES, wait: PENDING_WAIT },
 })
 
-const urlOf = (thumb: Thumbnail | null, placeholders = false) =>
-	thumb && (isReady(thumb) || (placeholders && thumb.state === "Blocked")) ? thumb.imageUrl : null
+let drawBlocked = false
+
+const urlOf = (thumb: Thumbnail | null, type: ThumbType, placeholders = false) => {
+	const framing = thumb?.state === "Blocked" && drawBlocked ? framingOf(type) : null
+
+	if (thumb && framing) {
+		return blockedAvatarUrl(framing, thumb.targetId)
+	}
+
+	return thumb && (isReady(thumb) || (placeholders && thumb.state === "Blocked")) ? thumb.imageUrl : null
+}
 
 export interface ManyOptions extends ThumbOptions {
 	/** Blocked ones answer with Roblox's placeholder image too. */
@@ -69,7 +79,7 @@ export const thumbnails = {
 
 	/** The image url once it's ready, or null. */
 	get: async (request: ThumbRequest, ask?: Ask): Promise<string | null> =>
-		urlOf(await batcher.get(request, ask)),
+		urlOf(await batcher.get(request, ask), request.type),
 
 	/** Urls by id, for the ones that are ready. */
 	getMany: async (
@@ -84,7 +94,7 @@ export const thumbnails = {
 		const urls = new Map<number, string>()
 
 		unique.forEach((id, index) => {
-			const url = urlOf(found[index] ?? null, placeholders)
+			const url = urlOf(found[index] ?? null, type, placeholders)
 			if (url) {
 				urls.set(id, url)
 			}
@@ -106,5 +116,10 @@ export const thumbnails = {
 		return found.filter((thumb) => thumb !== null)
 	},
 
-	peek: (request: ThumbRequest): string | null => urlOf(batcher.peek(request) ?? null),
+	peek: (request: ThumbRequest): string | null => urlOf(batcher.peek(request) ?? null, request.type),
+
+	/** Blocked avatar pictures come back as stand-ins to draw over, while this is on. */
+	drawBlockedAvatars: (on: boolean): void => {
+		drawBlocked = on
+	},
 }

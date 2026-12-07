@@ -74,6 +74,12 @@ export const siteSettings = defineSettings("general", {
 		desc: "Shows Roblox links in descriptions as the game, person, community or item they point to, with its icon",
 		panel: { page: "general", order: 140 },
 	}),
+	blockedAvatars: toggle({
+		default: true,
+		label: "Redraw Blocked Avatars",
+		desc: "Draws avatars whose pictures Roblox blocked from what they're wearing, so they don't show up empty",
+		panel: { page: "general", order: 145 },
+	}),
 	whatsNew: toggle({
 		default: true,
 		label: "Show What's New",

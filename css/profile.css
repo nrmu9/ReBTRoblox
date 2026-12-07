@@ -1346,3 +1346,18 @@ html .btr-profile .btr-profile-hidden-games {
 .btr-community-hidden {
 	display: none !important;
 }
+
+.btr-avatar-stage {
+	position: absolute;
+	inset: 0;
+	outline: none;
+	cursor: grab;
+	touch-action: none;
+}
+
+.btr-avatar-stage:active {
+	cursor: grabbing;
+}
+.avatar-thumbnail-container:has(> .btr-avatar-stage) > .thumbnail-loader {
+	display: none;
+}

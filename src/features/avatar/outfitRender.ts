@@ -3,6 +3,7 @@ import { AvatarPreviewer } from "@/engine/Preview"
 import { RBXScene } from "@/engine/Scene"
 import { on } from "@/dom/events"
 import { delay, onceFn } from "@/util"
+import type { BlockedFraming } from "@/util/blockedAvatar"
 
 interface View {
 	fov: number
@@ -31,6 +32,15 @@ const ROTATION = new THREE.Euler(
 	0,
 	"YXZ",
 )
+
+const SNUG_MARGIN = 1.1
+const HEAD_FOV = 40
+const HEAD_HALF = THREE.MathUtils.degToRad(HEAD_FOV / 2)
+const HEAD_ROTATION = new THREE.Euler(0.12, 0, 0, "YXZ")
+const HEAD_MARGIN = 1.15
+
+/** A full-body picture, or a headshot. */
+export type Framing = BlockedFraming
 
 // Roblox's thumbnailer fast-forwards every particle effect 240 frames of 1/60 s before its picture.
 const PARTICLE_FRAMES = 240
@@ -117,23 +127,57 @@ const loadOutfit = async (preview: AvatarPreviewer, look: Look, patience = LOAD_
 	}
 }
 
-/** Roblox's outfit picture of the avatar standing still, as its 3D thumbnail frames it. */
-const frameAvatar = (preview: AvatarPreviewer): View => {
+/** Roblox's outfit picture of the avatar standing still, as its 3D thumbnail frames it; snug fits its height instead, as Roblox's 3D view does. */
+const frameAvatar = (preview: AvatarPreviewer, snug = false): View => {
 	const { avatar, scene } = preview
 	const wasDisabled = !!avatar.animationsDisabled
 	avatar.animationsDisabled = true
 	scene.update()
 	avatar.animationsDisabled = wasDisabled
 
-	const box = avatar.expandByPartBoxes(new THREE.Box3())
+	const box = avatar.expandByPartBoxes(new THREE.Box3(), { layered: !snug })
 
 	if (box.isEmpty()) {
 		return { fov: FOV, rotation: ROTATION.clone(), zoom: 10, focus: new THREE.Vector3(0, 3, 0) }
 	}
 
-	const half = Math.min(TILT, Math.atan(Math.tan(TILT) * (scene.camera.aspect || 1)))
-	const zoom = box.getSize(new THREE.Vector3()).length() / 2 / Math.sin(half)
+	const aspect = scene.camera.aspect || 1
+	const size = box.getSize(new THREE.Vector3())
+	const half = Math.min(TILT, Math.atan(Math.tan(TILT) * aspect))
+	const depth = Math.max(size.x, size.z) / 2
+	const zoom = snug
+		? Math.max(size.y / 2 / Math.tan(TILT), depth / (Math.tan(TILT) * aspect)) * SNUG_MARGIN + depth
+		: size.length() / 2 / Math.sin(half)
 	return { fov: FOV, rotation: ROTATION.clone(), zoom, focus: box.getCenter(new THREE.Vector3()) }
+}
+
+/** Roblox's headshot: the head face on from a little above, filling most of the picture. */
+const frameHead = (preview: AvatarPreviewer): View => {
+	const { avatar, scene } = preview
+	const wasDisabled = !!avatar.animationsDisabled
+	avatar.animationsDisabled = true
+	scene.update()
+	avatar.animationsDisabled = wasDisabled
+
+	const box = avatar.expandByPartBoxes(new THREE.Box3(), {
+		only: (name, accessory) => name === "Head" && !accessory,
+	})
+
+	if (box.isEmpty()) {
+		return frameAvatar(preview)
+	}
+
+	const zoom = ((box.getSize(new THREE.Vector3()).length() / 2) * HEAD_MARGIN) / Math.sin(HEAD_HALF)
+	return { fov: HEAD_FOV, rotation: HEAD_ROTATION.clone(), zoom, focus: box.getCenter(new THREE.Vector3()) }
+}
+
+// The stand and the ground's shadow; Roblox's pictures are the avatar alone, with no floor cutting off what hangs below it.
+const hideFloor = (preview: AvatarPreviewer) => {
+	for (const child of preview.scene.scene.children) {
+		if (child instanceof THREE.Mesh) {
+			child.visible = false
+		}
+	}
 }
 
 const applyView = (preview: AvatarPreviewer, view: View) => {
@@ -146,7 +190,7 @@ const applyView = (preview: AvatarPreviewer, view: View) => {
 	scene.cameraZoom = view.zoom
 }
 
-const stills = new Map<number, Promise<string | null>>()
+const stills = new Map<string, Promise<string | null>>()
 
 // One for all stills, as a new context and its shaders take longer than the picture.
 let stillRenderer: THREE.WebGLRenderer | null = null
@@ -174,12 +218,18 @@ const keepPrograms = (renderer: THREE.WebGLRenderer) => {
 	}
 }
 
-const drawStill = async (outfitId: number): Promise<string | null> => {
+interface StillOrder {
+	look: Look
+	framing: Framing
+	size: number
+}
+
+const drawStill = async (order: StillOrder): Promise<string | null> => {
 	clearTimeout(freeTimer)
 	stillsDrawing++
 
 	try {
-		return await drawWith(getStillRenderer(), outfitId)
+		return await drawWith(getStillRenderer(), order)
 	} catch {
 		return null
 	} finally {
@@ -193,7 +243,10 @@ const drawStill = async (outfitId: number): Promise<string | null> => {
 	}
 }
 
-const drawWith = async (renderer: THREE.WebGLRenderer, outfitId: number): Promise<string | null> => {
+const drawWith = async (
+	renderer: THREE.WebGLRenderer,
+	{ look, framing, size }: StillOrder,
+): Promise<string | null> => {
 	const preview = createPreviewer(renderer)
 
 	if (!preview) {
@@ -208,17 +261,16 @@ const drawWith = async (renderer: THREE.WebGLRenderer, outfitId: number): Promis
 	scene.camera.aspect = 1
 	scene.camera.updateProjectionMatrix()
 
-	// The stand and the ground's shadow; Roblox's pictures are the avatar alone, with no floor cutting off what hangs below it.
-	for (const child of scene.scene.children) {
-		if (child instanceof THREE.Mesh) {
-			child.visible = false
-		}
-	}
+	hideFloor(preview)
 
 	try {
-		await loadOutfit(preview, { type: "Outfit", id: outfitId }, STILL_PATIENCE)
+		await loadOutfit(preview, look, STILL_PATIENCE)
 		scene.stop()
-		applyView(preview, frameAvatar(preview))
+		// Roblox fits a person's avatar picture to them, and an outfit's in the sphere around it.
+		applyView(
+			preview,
+			framing === "head" ? frameHead(preview) : frameAvatar(preview, look.type === "Player"),
+		)
 		preview.avatar.fastForwardEffects(PARTICLE_FRAMES)
 		scene.update()
 		// The first one may be gone by now.
@@ -226,6 +278,8 @@ const drawWith = async (renderer: THREE.WebGLRenderer, outfitId: number): Promis
 		// Compiled in the background, as the first render would wait on its shaders.
 		await scene.renderer.compileAsync(scene.scene, scene.camera)
 		scene.renderer = getStillRenderer()
+		// Sized in the same task as the render, as other stills share the renderer.
+		scene.renderer.setSize(size, size, false)
 		scene.render()
 		keepPrograms(scene.renderer)
 		// Read in the same task as the render, before the drawing buffer is cleared.
@@ -235,18 +289,26 @@ const drawWith = async (renderer: THREE.WebGLRenderer, outfitId: number): Promis
 	}
 }
 
-/** A picture of the outfit made by our own renderer, as a data url; null if it couldn't be made. */
-export const renderOutfitStill = (outfitId: number): Promise<string | null> => {
-	let still = stills.get(outfitId)
+/** A picture of the look made by our own renderer, as a data url; null if it couldn't be made. */
+export const renderStill = (
+	look: Look,
+	framing: Framing = "body",
+	size = STILL_SIZE,
+): Promise<string | null> => {
+	const key = `${look.type}:${look.id}:${framing}:${size}`
+	let still = stills.get(key)
 
 	if (!still) {
-		still = drawStill(outfitId)
-		stills.set(outfitId, still)
-		void still.then((url) => url || stills.delete(outfitId))
+		still = drawStill({ look, framing, size })
+		stills.set(key, still)
+		void still.then((url) => url || stills.delete(key))
 	}
 
 	return still
 }
+
+export const renderOutfitStill = (outfitId: number): Promise<string | null> =>
+	renderStill({ type: "Outfit", id: outfitId })
 
 const controlStage = (preview: AvatarPreviewer, stage: HTMLElement, home: View, signal: AbortSignal) => {
 	const { scene } = preview
@@ -426,11 +488,17 @@ export const showOutfitStage = async (
 	look: Look,
 	signal: AbortSignal,
 	onLost: () => void,
+	/** As Roblox's own 3D view: no floor, and the avatar filling the view. */
+	{ bare = false }: { bare?: boolean } = {},
 ): Promise<OutfitStage | null> => {
 	const preview = signal.aborted ? null : createPreviewer()
 
 	if (!preview) {
 		return null
+	}
+
+	if (bare) {
+		hideFloor(preview)
 	}
 
 	const free = onceFn(() => destroy(preview))
@@ -449,7 +517,7 @@ export const showOutfitStage = async (
 		return null
 	}
 
-	const home = frameAvatar(preview)
+	const home = frameAvatar(preview, bare)
 	applyView(preview, home)
 	const reset = controlStage(preview, stage, home, signal)
 

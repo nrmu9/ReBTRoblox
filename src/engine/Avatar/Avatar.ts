@@ -469,6 +469,11 @@ export const RBXAvatar = (() => {
 			THREE.SkinnedMesh.prototype
 
 		self.computeBoundingBox = function (this: RigMesh) {
+			if (!this.geometry.getAttribute("position")) {
+				this.boundingBox = (this.boundingBox ?? new THREE.Box3()).makeEmpty()
+				return
+			}
+
 			if (this.isSkinnedMesh && base.computeBoundingBox) {
 				base.computeBoundingBox.call(this)
 				return
@@ -484,6 +489,12 @@ export const RBXAvatar = (() => {
 		}
 
 		self.computeBoundingSphere = function (this: RigMesh) {
+			// A mesh whose file failed or hasn't come has no positions, which three's skinned bounds read regardless.
+			if (!this.geometry.getAttribute("position")) {
+				this.boundingSphere = (this.boundingSphere ?? new THREE.Sphere()).makeEmpty()
+				return
+			}
+
 			if (this.isSkinnedMesh && base.computeBoundingSphere) {
 				base.computeBoundingSphere.call(this)
 				return
@@ -3964,15 +3975,29 @@ export const RBXAvatar = (() => {
 			this.toolHold = hold
 		}
 
-		/** Grows box by every part's own box, as Roblox measures a model's extents: part sizes, not meshes. */
-		expandByPartBoxes(box: THREE.Box3) {
+		/**
+		 * Grows box by every part's own box, as Roblox measures a model's extents: part sizes, not meshes.
+		 * With only, just the parts and accessories it picks, the latter by the part they hang from; layered false leaves out
+		 * layered clothing, whose part box can be far bigger than what it wraps.
+		 */
+		expandByPartBoxes(
+			box: THREE.Box3,
+			{
+				only,
+				layered = true,
+			}: { only?: (partName: string, accessory: boolean) => boolean; layered?: boolean } = {},
+		) {
 			const partMatrix = new THREE.Matrix4()
 			const partSize = new THREE.Vector3()
 			this.root.updateWorldMatrix(true, false)
 
 			// Roblox leaves see-through parts out, the HumanoidRootPart among them, which stays standing in a lying pose.
 			for (const part of Object.values(this.parts)) {
-				if ((part.rbxBodypart.opacity ?? 1) <= 0 || part.name === "HumanoidRootPart") {
+				if (
+					(part.rbxBodypart.opacity ?? 1) <= 0 ||
+					part.name === "HumanoidRootPart" ||
+					(only && !only(part.name, false))
+				) {
 					continue
 				}
 
@@ -3982,7 +4007,13 @@ export const RBXAvatar = (() => {
 			}
 
 			for (const acc of this.accessories) {
-				if (!acc.parent || !acc.size || acc.opacity <= 0) {
+				if (
+					!acc.parent ||
+					!acc.size ||
+					acc.opacity <= 0 ||
+					(only && !only(acc.parent.name, true)) ||
+					(!layered && acc.wrapLayer)
+				) {
 					continue
 				}
 
