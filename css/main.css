@@ -3104,7 +3104,8 @@ a:hover .btr-qp,
 	}
 }
 
-.btr-dialog:focus {
+.btr-dialog:focus,
+.btr-settings:focus {
 	outline: none;
 }
 

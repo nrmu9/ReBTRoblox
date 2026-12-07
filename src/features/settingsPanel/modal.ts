@@ -29,13 +29,14 @@ import { setupSearch } from "@/features/settingsPanel/search"
 import { setupReloadPrompt } from "@/features/settingsPanel/reload"
 import { upgradeSelects } from "@/features/settingsPanel/select"
 import type { OpenSettingsModal, SettingsModalState } from "@/features/settingsPanel/state"
-import { onEscape, trapFocus } from "@/ui/layers"
+import { onEscape, rememberFocus, trapFocus } from "@/ui/layers"
 import { on } from "@/dom/events"
 import { findAll, req } from "@/dom/query"
 import { waitFor } from "@/dom/watch"
 
 /** Ends when the panel closes, taking its Escape layer and focus trap with it. */
 let openLayer: AbortController | null = null
+let restoreFocus: (() => void) | null = null
 
 export const SettingsPanel: SettingsModalState = {
 	enabled: false,
@@ -58,12 +59,20 @@ export const SettingsPanel: SettingsModalState = {
 			onEscape(() => this.toggle(false), openLayer.signal)
 			trapFocus(settingsDiv, openLayer.signal)
 
+			if (!wasVisible) {
+				restoreFocus = rememberFocus()
+			}
+
 			void waitFor("body").then((body) => {
 				if (!body || !this.visible) {
 					return
 				}
 
 				body.appendChild(settingsDiv)
+
+				if (!settingsDiv.contains(document.activeElement)) {
+					req(settingsDiv, ".btr-settings").focus({ preventScroll: true })
+				}
 
 				// Every style is read before any class is set, or each read restyles the panel.
 				if (!this.iconsChecked) {
@@ -113,6 +122,11 @@ export const SettingsPanel: SettingsModalState = {
 			this.switchContent("main")
 
 			sessionStorage.removeItem("btr-settings-open")
+
+			if (settingsDiv.contains(document.activeElement) || document.activeElement === document.body) {
+				restoreFocus?.()
+			}
+			restoreFocus = null
 
 			// transitionend alone would strand the node if the animation never runs.
 			settingsDiv.classList.remove("btr-settings-open")

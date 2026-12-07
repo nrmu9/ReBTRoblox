@@ -3,7 +3,13 @@ import { html } from "@/dom/html"
 /** The panel's frame; pages.ts builds the pages into its body. */
 export const settingsShell = () =>
 	html` <div class="btr-settings-modal">
-		<div class="btr-settings" role="dialog" aria-modal="true" aria-label="ReBTRoblox settings">
+		<div
+			class="btr-settings"
+			role="dialog"
+			aria-modal="true"
+			aria-label="ReBTRoblox settings"
+			tabindex="-1"
+		>
 			<aside class="btr-settings-sidebar">
 				<div class="btr-settings-brand">
 					<span class="btr-settings-brand-title">ReBTRoblox</span>
