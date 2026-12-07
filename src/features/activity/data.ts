@@ -18,7 +18,11 @@ const LISTS = {
 	trackedGroups: "profile.trackedGroups",
 } as const
 
-export const exportBackup = async (withSettings: boolean): Promise<Blob> => {
+/** Extra holds other data a full backup carries, by its key in the file. */
+export const exportBackup = async (
+	withSettings: boolean,
+	extra: Record<string, unknown> = {},
+): Promise<Blob> => {
 	const lists = Object.fromEntries(Object.entries(LISTS).map(([key, path]) => [key, idsAt(path)]))
 	const parts: string[] = [
 		`{"version":1,"exportedAt":${JSON.stringify(new Date().toISOString())},"lists":${JSON.stringify(lists)}`,
@@ -26,6 +30,10 @@ export const exportBackup = async (withSettings: boolean): Promise<Blob> => {
 
 	if (withSettings) {
 		parts.push(`,"settings":${JSON.stringify(SETTINGS.serialize())}`)
+	}
+
+	for (const [key, value] of Object.entries(extra)) {
+		parts.push(`,${JSON.stringify(key)}:${JSON.stringify(value)}`)
 	}
 
 	for (const store of ["presence", "events"] as const) {
@@ -75,6 +83,8 @@ export interface Backup {
 	events: unknown[]
 	lists: Partial<Record<keyof typeof LISTS, number[]>>
 	settings: Record<string, unknown> | null
+	/** The file's other top-level data, unchecked. */
+	extra: Record<string, unknown>
 	exportedAt: string | null
 	from: number | null
 	to: number | null
@@ -129,6 +139,7 @@ export const readBackup = async (file: File): Promise<Backup> => {
 		events,
 		lists,
 		settings,
+		extra: json,
 		exportedAt: str(json["exportedAt"]),
 		from: times.length ? times.reduce((a, b) => Math.min(a, b)) : null,
 		to: times.length ? times.reduce((a, b) => Math.max(a, b)) : null,

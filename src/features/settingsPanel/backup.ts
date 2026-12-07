@@ -5,6 +5,7 @@ import { req } from "@/dom/query"
 import { on } from "@/dom/events"
 import { dateFormat } from "@/util/date"
 import { must } from "@/util"
+import { NOTES_FIELD, notesIn, readNotes, restoreNotes } from "@/features/settingsPanel/backupNotes"
 
 const count = (value: number) => value.toLocaleString("en-US")
 
@@ -18,9 +19,11 @@ const describeBackup = (backup: Backup, full: boolean) => {
 			: ""
 	const watched = backup.lists.watchedUsers?.length ?? 0
 	const tracked = (backup.lists.trackedGames?.length ?? 0) + (backup.lists.trackedGroups?.length ?? 0)
+	const notes = full ? Object.keys(notesIn(backup.extra[NOTES_FIELD])).length : 0
 	const lists = [
 		watched ? `${watched} watched ${watched === 1 ? "person" : "people"}` : "",
 		tracked ? `${tracked} tracked` : "",
+		notes ? `${notes} ${notes === 1 ? "note" : "notes"}` : "",
 	].filter(Boolean)
 	const settings = full ? (backup.settings ? "Settings and " : "No settings, only ") : ""
 
@@ -92,6 +95,7 @@ export const setupImport = (options: {
 				},
 				{ settings: full },
 			)
+			const notes = full ? await restoreNotes(backup.extra[NOTES_FIELD]) : 0
 
 			reset(
 				[
@@ -99,6 +103,7 @@ export const setupImport = (options: {
 						? `Restored ${result.settingsChanged} ${result.settingsChanged === 1 ? "setting" : "settings"}`
 						: "",
 					`added ${entriesOf(result.added)}`,
+					notes ? `restored ${notes} ${notes === 1 ? "note" : "notes"}` : "",
 					result.skipped ? `skipped ${count(result.skipped)} already here` : "",
 					result.invalid ? `${count(result.invalid)} couldn't be read` : "",
 				]
@@ -121,8 +126,8 @@ export const backupCard = () =>
 			<div class="btr-setting-text">
 				<span class="btr-setting-label">Back Up Everything</span>
 				<span class="btr-setting-desc btr-backup-export-text"
-					>Downloads your settings and all recorded activity as one file. It holds what you recorded
-					about other people, so keep it to yourself</span
+					>Downloads your settings, profile notes and all recorded activity as one file. It holds
+					what you recorded about other people, so keep it to yourself</span
 				>
 			</div>
 			<button type="button" class="btr-settings-button btr-backup-export">Back up</button>
@@ -170,7 +175,7 @@ export const setupBackup = (modal: OpenSettingsModal) => {
 	on(req(page, ".btr-backup-export"), "click", async () => {
 		try {
 			const link = document.createElement("a")
-			link.href = URL.createObjectURL(await exportBackup(true))
+			link.href = URL.createObjectURL(await exportBackup(true, { [NOTES_FIELD]: await readNotes() }))
 			link.download = `rebtroblox-private-backup-${dateFormat(new Date(), "YYYY-MM-DD")}.json`
 			link.click()
 			setTimeout(() => URL.revokeObjectURL(link.href), 60e3)
