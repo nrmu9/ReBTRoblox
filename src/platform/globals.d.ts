@@ -58,7 +58,6 @@ interface AngularGlobal {
 }
 
 declare const Roblox: RobloxGlobal
-declare const SHARED_DATA_PAYLOAD: Record<string, unknown> | undefined
 declare const $: (target: string | ArrayLike<Element>) => RobloxJQuery
 declare const React: import("@/pageWorld/types").ReactLike
 declare const angular: AngularGlobal
