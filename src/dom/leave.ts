@@ -46,7 +46,6 @@ export const leave = (element: Element | null | undefined): Promise<void> => {
 	return removeAfterAnimations(element)
 }
 
-/** Removes the element once its animations end, or now when it has none. */
 export const removeAfterAnimations = (element: Element): Promise<void> => {
 	const animations = afterAnimations(element)
 

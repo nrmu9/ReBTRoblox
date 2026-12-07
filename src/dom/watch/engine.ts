@@ -178,7 +178,6 @@ const sweepAll = (): void => {
 	}
 }
 
-/** The registrations an element could match, in the order they were made. */
 const candidatesFor = (element: Element): Registration[] => {
 	const found: Registration[] = []
 	const add = (key: string) => {
@@ -240,7 +239,6 @@ const combined = (): string | null => {
 	return combinedSelector || null
 }
 
-/** Finds every plain document-wide registration's new matches with one query per added node. */
 const scanCombined = (fresh: readonly Element[]): boolean => {
 	const selector = combined()
 
@@ -275,7 +273,6 @@ const scanCombined = (fresh: readonly Element[]): boolean => {
 	return true
 }
 
-/** Every element a mutation happened directly in, and their ancestors. */
 const mutatedAncestors = (records: MutationRecord[]): Element[] => {
 	const all = new Set<Element>()
 
@@ -549,7 +546,6 @@ export const register = (
 	return () => dispose(registration)
 }
 
-/** Calls fn after each batch of DOM changes, from the observer the watchers already use. */
 export const onBatch = (fn: () => void): (() => void) => {
 	ensureSheet()
 	batchListeners.add(fn)

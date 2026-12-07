@@ -46,7 +46,6 @@ interface Part {
 	lastCombinator: number
 }
 
-/** The comma-separated parts of a selector, read at depth 0. */
 const partsOf = (selector: string): Part[] => {
 	const newPart = (): Part => ({ text: "", has: [], nested: false, lastCombinator: -1 })
 	const parts = [newPart()]
@@ -133,7 +132,7 @@ export const outermost = <N>(nodes: Iterable<N>, parentOf: (node: N) => N | null
 
 const KEY = /^(?:#([\w-]+)|\.([\w-]+)|([a-z][\w-]*))/i
 
-/** The id, class or tag each part's matched element must have, as #id, .class or tag; null if a part has none. */
+/** Per part, the #id, .class or tag its element must have; null if a part has none. */
 export const elementKeys = (selector: string): string[] | null => {
 	if (selector.includes("\\")) {
 		return null
@@ -145,7 +144,6 @@ export const elementKeys = (selector: string): string[] | null => {
 		const compound = part.text.slice(part.lastCombinator + 1).trim()
 		let key: string | null = null
 
-		// The first id or class at depth 0, else the tag.
 		for (let index = 0, depth = 0; index < compound.length && !key; index++) {
 			const char = compound[index] as string
 			depth += char === "(" ? 1 : char === ")" ? -1 : 0

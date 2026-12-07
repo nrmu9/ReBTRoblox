@@ -9,7 +9,6 @@ interface Sent {
 	headers: Headers
 }
 
-/** A fetch that records what it was sent and answers with json. */
 const fakeFetch = (json: unknown) => {
 	const sent: Sent[] = []
 

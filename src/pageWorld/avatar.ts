@@ -34,7 +34,7 @@ const AVATAR_EDITOR = /^\/(?:[a-z]{2}(?:-[a-z]{2})?\/)?my\/avatar(?:\/|$)/i
 // Item pages try outfits on through the same rules module.
 const TRY_ON_PAGES = /^\/(?:[a-z]{2}(?:-[a-z]{2})?\/)?(?:my\/avatar|catalog|bundles)(?:\/|$)/i
 
-/** Calls install now on pages that match, or when Turbopack loads, as Next.js pages can open them without a load. */
+// Next.js pages can reach these pages without a reload.
 const onPagesLike = (path: RegExp, install: () => void) => {
 	if (path.test(location.pathname)) {
 		install()

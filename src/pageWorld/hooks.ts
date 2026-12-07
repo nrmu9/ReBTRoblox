@@ -326,7 +326,6 @@ const hookXHR = () => {
 	const xhrDetails = new WeakMap<XMLHttpRequest, PageRequest>()
 	const opened = new WeakMap<XMLHttpRequest, PageRequest>()
 
-	/** The answer as JSON, or undefined when it isn't any. */
 	const parsed = (xhr: XMLHttpRequest, read: (prop: "response" | "responseText") => unknown): unknown => {
 		try {
 			const json: unknown =

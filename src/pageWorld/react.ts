@@ -99,7 +99,7 @@ interface SetterProxy {
 	transforms: Transform[]
 }
 
-// Fiber tags whose type is a component we may proxy (React 18 and 19); host and other fibers are skipped.
+// Component fiber tags in React 18 and 19.
 const COMPONENT_TAGS = new Set([0, 1, 2, 11, 14, 15, 16, 17, 28])
 
 const noopSubscribe = () => () => {}
@@ -1180,13 +1180,11 @@ export const reactHook = {
 		})
 	},
 
-	/** Calls fn after every React commit, until the returned function is called. */
 	onCommit(fn: () => void): () => void {
 		this.commitListeners.add(fn)
 		return () => this.commitListeners.delete(fn)
 	},
 
-	/** react-dom hands React's DevTools hook its internals as it loads, and reports every commit to it. */
 	hookDevtools() {
 		const scope = globalThis as Record<string, unknown>
 		let hook = fields(scope[DEVTOOLS_HOOK]) as (DevtoolsHook & Record<string, unknown>) | undefined
