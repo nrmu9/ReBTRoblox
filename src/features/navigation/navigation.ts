@@ -14,6 +14,7 @@ import { EARLY_ADDED, EARLY_HIDDEN, type ElementState } from "@/features/navigat
 import { initNavOrder } from "@/features/navigation/navOrder"
 import { isNewShell } from "@/dom/hydration"
 import { on } from "@/dom/events"
+import { openActivityPanel } from "@/features/activity/open"
 
 interface NavigationElementInfo {
 	label?: string
@@ -537,9 +538,7 @@ export const Navigation = {
 
 					on(req(item, "a"), "click", (ev: Event) => {
 						ev.preventDefault()
-						void import("@/features/activity/panel").then(({ openActivityPanel }) =>
-							openActivityPanel(loggedInUser > 0 ? loggedInUser : null),
-						)
+						openActivityPanel(loggedInUser > 0 ? loggedInUser : null)
 					})
 
 					return item

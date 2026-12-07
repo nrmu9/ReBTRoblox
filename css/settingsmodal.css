@@ -110,6 +110,14 @@
 	scrollbar-width: thin;
 }
 
+/* For touch, which trapScroll misses. Lists only: on a clipping box it blocks the wheel. */
+.btr-settings-tabs,
+.btr-settings-body,
+.btr-activity-body,
+.btr-chart-tablebox {
+	overscroll-behavior: contain;
+}
+
 .btr-settings {
 	display: grid;
 	grid-template-columns: 248px minmax(0, 1fr);

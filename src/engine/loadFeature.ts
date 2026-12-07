@@ -1,4 +1,4 @@
-import { insertCSS } from "@/runtime/page"
+import { loadCSS } from "@/runtime/page"
 
 const loaders = {
 	previewer: () => import("@/engine/Preview"),
@@ -11,9 +11,13 @@ type FeatureName = keyof typeof loaders
 
 export type Feature<K extends FeatureName> = Awaited<ReturnType<(typeof loaders)[K]>>
 
-const styles: Record<string, string[]> = {
-	sourceViewer: ["css/sourceviewer.css"],
+// The source viewer takes its colours from the Explorer's sheet.
+const styles: Partial<Record<FeatureName, string[]>> = {
+	explorer: ["css/explorer.css"],
+	sourceViewer: ["css/explorer.css", "css/sourceviewer.css"],
 }
+
+const STYLES_TIMEOUT = 1000
 
 const pending: Record<string, Promise<unknown>> = {}
 
@@ -25,12 +29,10 @@ export const loadOptionalFeature = <K extends FeatureName>(name: K): Promise<Fea
 	}
 
 	if (!pending[name]) {
-		if (styles[name]) {
-			insertCSS(...styles[name])
-		}
+		const styled = Promise.all((styles[name] ?? []).map((path) => loadCSS(path, STYLES_TIMEOUT)))
 
 		// A chunk that failed to load, say mid update, gets another go next time.
-		const loading = loader()
+		const loading = Promise.all([loader(), styled]).then(([module]) => module)
 		pending[name] = loading
 		loading.catch(() => {
 			if (pending[name] === loading) {

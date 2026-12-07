@@ -6,13 +6,15 @@ import { SETTINGS } from "@/platform/settings"
 import type { SettingsModalState } from "@/features/settingsPanel/state"
 import { find, findAll } from "@/dom/query"
 import { on } from "@/dom/events"
+import { openActivityPanel } from "@/features/activity/open"
+import { panelStyles } from "@/features/settingsPanel/styles"
 
 // The panel is a lot of code, so it is loaded once opened rather than on every page.
 
 let panel: SettingsModalState | null = null
 
 const loadPanel = () =>
-	import("@/features/settingsPanel/modal").then((module) => {
+	Promise.all([import("@/features/settingsPanel/modal"), panelStyles()]).then(([module]) => {
 		panel = module.SettingsPanel
 		panel.enabled = true
 		return panel
@@ -143,9 +145,7 @@ export const settingsMenuFeature = defineFeature({
 	live: false,
 	run() {
 		watchSettingsMenu(`a[role=menuitem][href*="/my/account"]`, () => {
-			void import("@/features/activity/panel").then(({ openActivityPanel }) =>
-				openActivityPanel(loggedInUser > 0 ? loggedInUser : null),
-			)
+			openActivityPanel(loggedInUser > 0 ? loggedInUser : null)
 		})
 	},
 })

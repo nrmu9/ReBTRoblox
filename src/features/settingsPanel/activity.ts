@@ -22,6 +22,7 @@ import { on } from "@/dom/events"
 import { dateFormat } from "@/util/date"
 import { req } from "@/dom/query"
 import { must } from "@/util"
+import { openActivityPanel } from "@/features/activity/open"
 
 /** The Activity page's own rows, wired up by setupStoredActivity. */
 export const activityRows = {
@@ -190,9 +191,7 @@ export const setupStoredActivity = (modal: OpenSettingsModal) => {
 	req(page, ".btr-activity-speed").append(globalSpeedControl(new AbortController().signal))
 
 	on(req(page, ".btr-activity-open-panel"), "click", () => {
-		void import("@/features/activity/panel").then(({ openActivityPanel }) =>
-			openActivityPanel(loggedInUser > 0 ? loggedInUser : null),
-		)
+		openActivityPanel(loggedInUser > 0 ? loggedInUser : null)
 	})
 
 	// Rows are rebuilt on every list change, so each build's pickers stop listening with it.
