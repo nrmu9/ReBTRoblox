@@ -1,0 +1,83 @@
+name: Roblox check
+
+on:
+  schedule:
+    - cron: "23 7 * * 1"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: roblox-check
+
+jobs:
+  health:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+
+    env:
+      BTR_CHROME: /usr/bin/google-chrome
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+
+      - run: npm ci --ignore-scripts
+
+      - name: Check the signed-out pages
+        run: |
+          set -o pipefail
+          node dev/health.js --public 2>&1 | tee "$RUNNER_TEMP/health.log"
+
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: health
+          path: ${{ runner.temp }}/health.log
+          retention-days: 30
+
+  report:
+    needs: health
+    if: ${{ !cancelled() && needs.health.result == 'failure' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        continue-on-error: true
+        with:
+          name: health
+          path: ${{ runner.temp }}
+
+      - name: Open or update the roblox-change issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          {
+            echo "The weekly signed-out check failed: $RUN_URL"
+            echo
+            echo '```'
+            tail -n 60 "$RUNNER_TEMP/health.log" 2>/dev/null || echo "no log: the check failed before it ran"
+            echo '```'
+          } > "$RUNNER_TEMP/body.md"
+
+          gh label create roblox-change --force --color d93f0b --description "Roblox changed a page we hook into"
+
+          issue="$(gh issue list --label roblox-change --state open --limit 1 --json number --jq '.[0].number')"
+
+          if [ -n "$issue" ]; then
+            gh issue comment "$issue" --body-file "$RUNNER_TEMP/body.md"
+          else
+            gh issue create --title "Roblox changed a page we hook into" --label roblox-change --body-file "$RUNNER_TEMP/body.md"
+          fi

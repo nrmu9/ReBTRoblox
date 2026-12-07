@@ -1,7 +1,8 @@
 "use strict"
 
 // Lists hooks that never match on any page. Runs a Chrome dev build in headless Chrome: signed out in a
-// throwaway profile, or signed in with --profile=<a test account's Chrome profile>.
+// throwaway profile, or signed in with --profile=<a test account's Chrome profile>. --public checks the
+// signed-out pages against dev/health-public.json.
 
 const { spawnSync } = require("node:child_process")
 const fs = require("node:fs")
@@ -52,6 +53,9 @@ const EXPECTED = [
 
 const expectedReason = (key) => EXPECTED.find(([part]) => key.includes(part))?.[1]
 
+const PUBLIC = ["catalog", "gamedetails", "games", "groups", "itemdetails", "profile", "create_store"]
+const BASELINE_FILE = path.join(__dirname, "health-public.json")
+
 const args = process.argv.slice(2)
 const option = (name) =>
 	args
@@ -64,6 +68,8 @@ const wait = Number(option("wait")) || 20
 const tabs = Number(option("tabs")) || 3
 const profile = option("profile")
 const pages = args.filter((arg) => !arg.startsWith("--"))
+const publicOnly = args.includes("--public")
+const updateBaseline = args.includes("--update-baseline")
 
 // A page counts as loaded once its counts hold still this long.
 const SETTLE = 3000
@@ -172,6 +178,10 @@ const pageList = () => {
 		return pages
 	}
 
+	if (publicOnly) {
+		return PUBLIC.map((name) => SAMPLES[name])
+	}
+
 	const unknown = Object.keys(PAGES).filter((name) => !(name in SAMPLES))
 
 	if (unknown.length) {
@@ -242,6 +252,10 @@ const main = async () => {
 		fs.rmSync(extension, { recursive: true, force: true })
 	}
 
+	if (publicOnly) {
+		return reportPublic(seen, errors, failed)
+	}
+
 	const never = [...seen].filter(([, entry]) => entry.matched.size === 0)
 	never.sort(([a], [b]) => a.localeCompare(b))
 
@@ -295,6 +309,39 @@ const main = async () => {
 	}
 
 	process.exitCode = missing.length || failed.length ? 1 : 0
+}
+
+/** Signed out, only hooks that matched when the baseline was taken are expected to match. */
+const reportPublic = (seen, errors, failed) => {
+	const matched = [...seen].filter(([, entry]) => entry.matched.size).map(([key]) => key)
+	matched.sort()
+
+	if (updateBaseline) {
+		fs.writeFileSync(BASELINE_FILE, `${JSON.stringify(matched, null, "\t")}\n`)
+		console.log(`\n${matched.length} matched hooks written to ${path.relative(ROOT, BASELINE_FILE)}`)
+		return
+	}
+
+	const baseline = JSON.parse(fs.readFileSync(BASELINE_FILE, "utf8"))
+	const lost = baseline.filter((key) => !seen.get(key)?.matched.size)
+	const gained = matched.filter((key) => !baseline.includes(key))
+
+	const section = (title, lines) => {
+		if (lines.length) {
+			console.log(`\n${title}:\n`)
+			for (const line of lines) {
+				console.log(`  ${line}`)
+			}
+		}
+	}
+
+	console.log(`\n${matched.length} hooks matched signed out, ${baseline.length} in the baseline.`)
+	section("Matched in the baseline, no longer match", lost)
+	section("Injected functions that threw", [...errors])
+	section("Pages that could not be checked", failed)
+	section("New matches (node dev/health.js --public --update-baseline adds them)", gained)
+
+	process.exitCode = lost.length || errors.size || failed.length ? 1 : 0
 }
 
 main().catch((err) => {
