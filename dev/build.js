@@ -3,6 +3,7 @@
 const esbuild = require("esbuild")
 const fs = require("node:fs")
 const path = require("node:path")
+const { defines } = require("./defines")
 const { shiftColumns } = require("./sourcemap")
 
 const ROOT = path.join(__dirname, "..")
@@ -40,10 +41,34 @@ const PAGES_DIR = "pages"
 const INJECT_PAGES_DIR = "inject-pages"
 // Unminified bytes would be more, but this is what each tab parses before Roblox's own scripts run.
 const BUDGETS = { "main.js": 380 * 1024, "inject.js": 100 * 1024 }
+// Minified CSS: what every www.roblox.com page gets before first paint (baseCss.json), and all of it.
+const CSS_BUDGETS = { base: 115 * 1024, total: 260 * 1024 }
 const report = args.includes("--report")
+// The packages whose code ships; their licence texts go into the build.
+const LICENSES_FILE = "THIRD_PARTY_LICENSES.txt"
 
 const SRC = path.join(ROOT, "src")
 const entry = (name) => path.join(SRC, "entries", `${name}.ts`)
+const readJson = (file) => JSON.parse(fs.readFileSync(path.join(ROOT, file), "utf8"))
+
+/** Release CSS is minified and lowered for the oldest browsers, which also warns on syntax they lack. */
+const minifyCss = (css, file) => {
+	const result = esbuild.transformSync(css, {
+		loader: "css",
+		minify: true,
+		target: shared.target,
+		sourcefile: `css/${slash(file)}`,
+		logLevel: "silent",
+	})
+
+	for (const warning of result.warnings) {
+		console.warn(`warning: css/${slash(file)}: ${warning.text}`)
+	}
+
+	return result.code
+}
+
+const cssSizes = {}
 
 const copyAssets = () => {
 	for (const dir of ASSETS) {
@@ -53,24 +78,51 @@ const copyAssets = () => {
 		}
 	}
 
-	// Chrome resolves urls in manifest-injected css against the page, so /res/ would ask roblox.com.
-	if (target === "chrome") {
-		for (const file of fs.readdirSync(path.join(OUT, "css"), { recursive: true })) {
-			const cssPath = path.join(OUT, "css", String(file))
+	for (const file of fs.readdirSync(path.join(OUT, "css"), { recursive: true }).map(String)) {
+		const cssPath = path.join(OUT, "css", file)
 
-			if (cssPath.endsWith(".css")) {
-				const css = fs.readFileSync(cssPath, "utf8")
-				const fixed = css.replace(
-					/url\((["']?)\/res\//g,
-					"url($1chrome-extension://__MSG_@@extension_id__/res/",
-				)
-
-				if (fixed !== css) {
-					fs.writeFileSync(cssPath, fixed)
-				}
-			}
+		if (!cssPath.endsWith(".css")) {
+			continue
 		}
+
+		const css = fs.readFileSync(cssPath, "utf8")
+		let fixed = dev ? css : minifyCss(css, file)
+
+		// Chrome resolves urls in manifest-injected css against the page, so /res/ would ask roblox.com.
+		if (target === "chrome") {
+			fixed = fixed.replace(
+				/url\((["']?)\/res\//g,
+				"url($1chrome-extension://__MSG_@@extension_id__/res/",
+			)
+		}
+
+		if (fixed !== css) {
+			fs.writeFileSync(cssPath, fixed)
+		}
+
+		cssSizes[slash(file)] = Buffer.byteLength(fixed)
 	}
+}
+
+/** The licence of every runtime dependency, as MIT and the like ask their notice to ship with the code. */
+const writeLicenses = () => {
+	const { dependencies = {} } = readJson("package.json")
+	const texts = Object.keys(dependencies)
+		.toSorted()
+		.map((name) => {
+			const dir = path.join(ROOT, "node_modules", name)
+			const file = fs.existsSync(dir)
+				? fs.readdirSync(dir).find((child) => /^licen[cs]e(\.(md|txt))?$/i.test(child))
+				: null
+
+			if (!file) {
+				throw new Error(`node_modules/${name} has no LICENSE file to ship`)
+			}
+
+			return `${name}\n${"=".repeat(name.length)}\n\n${fs.readFileSync(path.join(dir, file), "utf8").trim()}\n`
+		})
+
+	fs.writeFileSync(path.join(OUT, LICENSES_FILE), texts.join("\n\n"))
 }
 
 const TARGETS = {
@@ -131,9 +183,9 @@ const TARGETS = {
 	},
 }
 
-// Shared with src/runtime/page.ts.
-const PAGES = JSON.parse(fs.readFileSync(path.join(ROOT, "src/runtime/pages.json"), "utf8"))
-const BASE_CSS = JSON.parse(fs.readFileSync(path.join(ROOT, "src/runtime/baseCss.json"), "utf8"))
+// Shared with src/runtime/page.ts; read again for each manifest, as watch mode rewrites it on edits.
+let PAGES = readJson("src/runtime/pages.json")
+let BASE_CSS = readJson("src/runtime/baseCss.json")
 const DEFAULT_HOSTS = ["www.roblox.com", "web.roblox.com"]
 
 const patterns = (hosts, paths) => hosts.flatMap((host) => paths.map((pattern) => `*://${host}${pattern}`))
@@ -223,8 +275,10 @@ const addPageEntries = (manifest, { pageGroups, framePages, pageWorldGroups }) =
 }
 
 const writeManifest = (layout) => {
-	const shared = JSON.parse(fs.readFileSync(path.join(ROOT, "manifest.json"), "utf8"))
-	const { version } = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"))
+	PAGES = readJson("src/runtime/pages.json")
+	BASE_CSS = readJson("src/runtime/baseCss.json")
+	const shared = readJson("manifest.json")
+	const { version } = readJson("package.json")
 	const spec = TARGETS[target]
 
 	if (!spec) {
@@ -307,19 +361,12 @@ const shared = {
 	// Unminified, the eager bundle loaded too late for page hooks to catch Roblox's render.
 	sourcemap: dev ? "linked" : "external",
 	minify: true,
-	legalComments: "none",
+	// three.js's @license header stays in the file that holds it; the full texts are in LICENSES_FILE.
+	legalComments: "eof",
 	logLevel: "info",
 	alias: { "@": path.join(ROOT, "src") },
 	// __DEV__ is folded so dev-only code drops; runtime IS_DEV_MODE alone would ship the bridge.
-	define: {
-		"process.env.NODE_ENV": JSON.stringify(dev ? "development" : "production"),
-		__DEV__: JSON.stringify(dev),
-		__MV3__: JSON.stringify(target === "chrome"),
-		// Dev builds add the stylesheets from script, which reloads them.
-		__MANIFEST_CSS__: JSON.stringify(!dev),
-		__PASSKEY_PROXY__: JSON.stringify(PASSKEY_PROXY),
-		__BACKGROUND__: "false",
-	},
+	define: defines({ target, dev, passkeyProxy: PASSKEY_PROXY }),
 }
 
 const moduleId = (file) => {
@@ -912,6 +959,18 @@ const checkBudgets = () => {
 		}
 	}
 
+	// Dev CSS isn't minified, so only release builds measure it.
+	if (!dev && Object.keys(cssSizes).length) {
+		const sum = (files) => files.reduce((total, file) => total + (cssSizes[file] ?? 0), 0)
+		const css = { base: sum(BASE_CSS.default), total: sum(Object.keys(cssSizes)) }
+
+		for (const [part, budget] of Object.entries(CSS_BUDGETS)) {
+			if (css[part] > budget) {
+				over.push(`${part} css is ${kb(css[part])}, over its ${kb(budget)} budget`)
+			}
+		}
+	}
+
 	if (over.length && !dev) {
 		throw new Error(over.join("\n"))
 	}
@@ -989,7 +1048,76 @@ const moveMaps = () => {
 	console.log(`${count} source maps in ${slash(path.relative(ROOT, MAPS))}/ (not packaged)`)
 }
 
+// A watch build holds this while it runs, so no other build wipes the folder the browser has loaded.
+const LOCK = `${OUT}.watch-lock`
+
+/** The pid of a live watch build of OUT other than this one, if there is one. */
+const lockHolder = () => {
+	let pid
+
+	try {
+		pid = Number(fs.readFileSync(LOCK, "utf8"))
+	} catch {
+		return null
+	}
+
+	if (!pid || pid === process.pid) {
+		return null
+	}
+
+	try {
+		process.kill(pid, 0)
+		return pid
+	} catch (err) {
+		return err.code === "EPERM" ? pid : null
+	}
+}
+
+const takeLock = () => {
+	fs.writeFileSync(LOCK, String(process.pid))
+
+	process.on("exit", () => {
+		if (lockHolder() === null) {
+			fs.rmSync(LOCK, { force: true })
+		}
+	})
+
+	for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) {
+		process.on(signal, () => process.exit(0))
+	}
+}
+
+const ASSET_SOURCES = [...ASSETS, "manifest.json", "src/runtime/pages.json", "src/runtime/baseCss.json"]
+
+/** CSS, res/ and manifest edits are copied over in watch mode, so they need no restart. */
+const watchAssets = (refresh) => {
+	let timer = null
+
+	for (const source of ASSET_SOURCES) {
+		const full = path.join(ROOT, source)
+
+		if (fs.existsSync(full)) {
+			fs.watch(full, { recursive: fs.statSync(full).isDirectory() }, () => {
+				clearTimeout(timer)
+				timer = setTimeout(refresh, 100)
+			})
+		}
+	}
+}
+
 const run = async () => {
+	const holder = lockHolder()
+
+	if (holder) {
+		throw new Error(
+			`a watch build (pid ${holder}) is using ${path.relative(ROOT, OUT)}/; stop it, or build with --out=<another folder>`,
+		)
+	}
+
+	if (watch) {
+		takeLock()
+	}
+
 	fs.rmSync(OUT, { recursive: true, force: true })
 	if (!dev) {
 		if (path.relative(MAPS, ROOT).split(path.sep)[0] !== ".." || MAPS === OUT) {
@@ -1025,24 +1153,46 @@ const run = async () => {
 			await (await esbuild.context(config)).watch()
 		}
 
-		// The content builds depend on each other's layout, so any change runs them all again.
-		let queue = Promise.resolve()
+		// The content builds depend on each other's layout, so any change runs them all again; edits
+		// that land during a run make one more run, not one each.
+		let building = false
+		let again = false
+		let firstDone
+		const first = new Promise((resolve) => (firstDone = resolve))
+
+		const buildAll = async () => {
+			if (building) {
+				again = true
+				return
+			}
+
+			building = true
+
+			do {
+				again = false
+
+				try {
+					layout = await buildContent()
+					await buildInject(layout)
+					// Page groups can change, and with them the manifest's entries.
+					writeManifest(layout)
+					checkBudgets()
+				} catch (err) {
+					console.error(err)
+				}
+			} while (again)
+
+			building = false
+			firstDone()
+		}
 
 		const rebuild = {
 			name: "rebuild-content",
 			setup(build) {
 				build.onEnd((result) => {
-					if (result.errors.length) {
-						return
+					if (!result.errors.length) {
+						void buildAll()
 					}
-
-					queue = queue
-						.then(async () => {
-							layout = await buildContent()
-							await buildInject(layout)
-							checkBudgets()
-						})
-						.catch((err) => console.error(err))
 				})
 			},
 		}
@@ -1064,9 +1214,19 @@ const run = async () => {
 			logLevel: "silent",
 			plugins: [rebuild],
 		})
+		// watch() makes the first build itself.
 		await watcher.watch()
-		await watcher.rebuild()
-		await queue
+		await first
+
+		watchAssets(() => {
+			try {
+				copyAssets()
+				writeManifest(layout)
+				console.log("copied css, res and the manifest")
+			} catch (err) {
+				console.error(err)
+			}
+		})
 	} else {
 		const content = async () => {
 			const built = await buildContent()
@@ -1079,6 +1239,7 @@ const run = async () => {
 
 	copyAssets()
 	writeManifest(layout)
+	writeLicenses()
 	if (report) {
 		printReport()
 	}
