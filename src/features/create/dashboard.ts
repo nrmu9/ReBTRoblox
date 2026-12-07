@@ -1,4 +1,4 @@
-import { startDownload } from "@/dom/download"
+import { downloadBlob } from "@/dom/download"
 import { defineFeature } from "@/runtime/define"
 import { AssetCache } from "@/engine/AssetCache"
 import { req } from "@/dom/query"
@@ -33,12 +33,10 @@ const download = (button: HTMLElement) => {
 	const fileExt = document.location.href.includes("/creations/experiences/") ? "rbxl" : "rbxm"
 	const fileName = `${placeName}-${assetVersionNumber}.${fileExt}`
 
-	AssetCache.loadBuffer({ id: assetId, version: assetVersionNumber }, (buffer) => {
+	AssetCache.loadBuffer({ id: assetId, version: assetVersionNumber }, { cache: false }, (buffer) => {
 		// A failed load used to save a file holding the word null.
 		if (buffer) {
-			const blobUrl = URL.createObjectURL(new Blob([buffer], { type: "application/octet-stream" }))
-			startDownload(blobUrl, fileName)
-			URL.revokeObjectURL(blobUrl)
+			downloadBlob(new Blob([buffer], { type: "application/octet-stream" }), fileName)
 		}
 
 		downloading = false

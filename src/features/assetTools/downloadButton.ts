@@ -1,4 +1,4 @@
-import { startDownload } from "@/dom/download"
+import { downloadBlob } from "@/dom/download"
 import { IS_DEV_MODE } from "@/platform/env"
 import { html } from "@/dom/html"
 import { find } from "@/dom/query"
@@ -126,9 +126,7 @@ export const initDownloadButton = async (assetId: number, assetTypeId: number | 
 		const name = formatFileName(getItemName(), assetId.toString())
 		const fileName = `${name}${suffix ? `_${suffix}` : ""}.${extension}`
 
-		const blobUrl = URL.createObjectURL(new Blob([data], { type: "binary/octet-stream" }))
-		startDownload(blobUrl, fileName)
-		URL.revokeObjectURL(blobUrl)
+		downloadBlob(new Blob([data], { type: "binary/octet-stream" }), fileName)
 	}
 
 	const setLoading = (loading: boolean) => {
@@ -154,7 +152,7 @@ export const initDownloadButton = async (assetId: number, assetTypeId: number | 
 
 		AssetCache.loadBuffer(
 			assetId,
-			{ browserAssetRequest: assetTypeId === AssetType.Audio, format },
+			{ browserAssetRequest: assetTypeId === AssetType.Audio, format, cache: false },
 			(buffer: ArrayBuffer | null) => {
 				setLoading(false)
 

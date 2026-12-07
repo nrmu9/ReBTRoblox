@@ -6,21 +6,19 @@ import { AssetCache } from "@/engine/AssetCache"
 import { AssetType } from "@/engine/Constants"
 import { getAssetFileType } from "@/engine/assetTypes"
 import { initExplorer } from "@/features/assetTools/explorer"
-import { startDownload } from "@/dom/download"
+import { downloadBlob } from "@/dom/download"
 import { on } from "@/dom/events"
 
 const download = (placeId: number) =>
-	AssetCache.loadBuffer(placeId, (ab: ArrayBuffer | null) => {
+	AssetCache.loadBuffer(placeId, { cache: false }, (ab: ArrayBuffer | null) => {
 		if (!ab) {
 			return
 		}
 
-		const blobUrl = URL.createObjectURL(new Blob([ab]))
 		const splitPath = window.location.pathname.split("/")
 		const type = getAssetFileType(AssetType.Place, ab)
 
-		startDownload(blobUrl, `${splitPath[splitPath.length - 1]}.${type}`)
-		URL.revokeObjectURL(blobUrl)
+		downloadBlob(new Blob([ab]), `${splitPath[splitPath.length - 1]}.${type}`)
 	})
 
 const addExplorer = async (placeId: number, menu: HTMLElement, list: HTMLElement) => {

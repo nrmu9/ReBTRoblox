@@ -6,3 +6,12 @@ export function startDownload(blobUrl: string, fileName: string) {
 	link.click()
 	link.remove()
 }
+
+// Firefox may still read the blob after click() returns.
+const REVOKE_AFTER = 60e3
+
+export function downloadBlob(blob: Blob, fileName: string) {
+	const blobUrl = URL.createObjectURL(blob)
+	startDownload(blobUrl, fileName)
+	setTimeout(() => URL.revokeObjectURL(blobUrl), REVOKE_AFTER)
+}
