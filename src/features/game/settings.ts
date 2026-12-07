@@ -68,6 +68,12 @@ export const gameSettings = defineSettings("gamedetails", {
 		desc: "Marks badges you already have",
 		panel: { page: "gamedetails", order: 260 },
 	}),
+	compareBadges: toggle({
+		default: true,
+		label: "Compare Badges",
+		desc: "Lets you enter someone's username to see which of a game's badges they have and when they earned each",
+		panel: { page: "gamedetails", order: 265 },
+	}),
 	compactBadgeStats: toggle({
 		default: true,
 		label: "Compact Badge Stats",

@@ -992,7 +992,8 @@ html body .server-id-text.btr-server-id-full {
 }
 
 /* Refresh, sort and layout share the title's row on the right; they wrap under it when narrow. */
-.btr-badges-container > .container-header:has(.btr-badge-tools, .btr-badge-refresh) {
+.btr-badges-container
+	> .container-header:has(.btr-badge-tools, .btr-badge-refresh, .btr-badge-compare-toggle) {
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
@@ -1005,13 +1006,48 @@ html body .server-id-text.btr-server-id-full {
 }
 
 .btr-badge-refresh,
+.btr-badge-compare-toggle,
 .btr-badge-tools {
 	flex: none;
 	margin-left: auto;
 }
 
-.btr-badge-refresh ~ .btr-badge-tools {
+.btr-badge-refresh ~ :is(.btr-badge-tools, .btr-badge-compare-toggle),
+.btr-badge-compare-toggle ~ .btr-badge-tools {
 	margin-left: 0;
+}
+
+.btr-badge-compare-toggle[aria-expanded="true"] {
+	background-color: var(--color-state-press, rgba(0, 0, 0, 0.1));
+}
+
+.btr-badge-compare {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+	margin-bottom: 12px;
+}
+
+.btr-badge-compare[hidden],
+.btr-badge-compare button[hidden] {
+	display: none;
+}
+
+.btr-badge-compare .btr-badge-compare-input {
+	width: 220px;
+}
+
+html body .btr-badges-container .badge-row .btr-badge-compare-line {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	margin-top: 2px;
+	font-size: 12px;
+}
+
+html body .btr-badges-container .badge-row .btr-badge-compare-text {
+	min-width: 0;
 }
 
 .btr-badge-tools {
@@ -1126,7 +1162,19 @@ html body .btr-badges-container.btr-badges-grid .badge-row .badge-data-container
 	min-width: 0;
 }
 
-html body .btr-badges-container.btr-badges-grid .badge-row :is(.badge-name, .btr-unlock-date) {
+html body .btr-badges-container.btr-badges-grid .badge-row .btr-badge-compare-line {
+	justify-content: center;
+}
+
+html body .btr-badges-container.btr-badges-grid .badge-row .btr-badge-compare-who {
+	display: none;
+}
+
+html
+	body
+	.btr-badges-container.btr-badges-grid
+	.badge-row
+	:is(.badge-name, .btr-unlock-date, .btr-badge-compare-text) {
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;

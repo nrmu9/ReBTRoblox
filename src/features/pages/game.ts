@@ -2,6 +2,7 @@ import type { Feature } from "@/runtime/define"
 import { gameBookmarkFeature } from "@/features/bookmarks/gamePage"
 import { badgeOwnedFeature, badgeRowsFeature, compactBadgeStatsFeature } from "@/features/game/badges"
 import { badgeSortFeature } from "@/features/game/badgeSort"
+import { badgeCompareFeature } from "@/features/game/badgeCompare"
 import { gameContextMenuFeature } from "@/features/game/contextMenu"
 import { devProductsFeature } from "@/features/game/devProducts"
 import { dislikeTrackingFeature } from "@/features/game/dislikes"
@@ -66,6 +67,7 @@ export const gamedetails = [
 	universeBoxFeature,
 	statDatesFeature,
 	badgeSortFeature,
+	badgeCompareFeature,
 	privateServerToolsFeature,
 	hidePrivateServersFeature,
 	storeSalesFeature,
