@@ -35,120 +35,156 @@ export const initExplorer = async (assetId: number, assetTypeId: number | null, 
 	</div>`
 	btnCont.prepend(toolButton({ glyph: "explorer", label: "Explorer", className: "btr-explorer-button" }))
 
-	void loadOptionalFeature("explorer").then((mod) => {
-		const explorer = new mod.Explorer()
-		let explorerInitialized = false
+	let toggle: (() => void) | null = null
+	let loading: Promise<void> | null = null
+	let openWhenLoaded = false
 
-		const popover = req(btnCont, ".btr-explorer-popover")
-		req(popover, ".btr-explorer-parent").replaceWith(explorer.element)
+	const load = () =>
+		loadOptionalFeature("explorer").then((mod) => {
+			const explorer = new mod.Explorer()
+			let explorerInitialized = false
 
-		let stopEscape: (() => void) | null = null
+			const popover = req(btnCont, ".btr-explorer-popover")
+			req(popover, ".btr-explorer-parent").replaceWith(explorer.element)
 
-		const hide = () => {
-			popover.classList.remove("visible")
-			explorer.setActive(false)
-			stopEscape?.()
-			stopEscape = null
-		}
+			let stopEscape: (() => void) | null = null
 
-		on(btnCont, "click", ".btr-explorer-button", () => {
-			if (popover.classList.contains("visible")) {
-				hide()
-				return
+			const hide = () => {
+				popover.classList.remove("visible")
+				explorer.setActive(false)
+				stopEscape?.()
+				stopEscape = null
 			}
 
-			popover.classList.add("visible")
-			stopEscape = onEscape(() => {
-				if (explorer.clearFilterOnEscape()) {
+			toggle = () => {
+				if (popover.classList.contains("visible")) {
+					hide()
 					return
 				}
 
-				const hadFocus = popover.contains(document.activeElement)
-				hide()
+				popover.classList.add("visible")
+				stopEscape = onEscape(() => {
+					if (explorer.clearFilterOnEscape()) {
+						return
+					}
 
-				if (hadFocus) {
-					req(btnCont, ".btr-explorer-button").focus()
-				}
-			})
-			popover.style.left = `calc(50% - ${popover.clientWidth / 2}px)`
+					const hadFocus = popover.contains(document.activeElement)
+					hide()
 
-			if (!explorerInitialized) {
-				explorerInitialized = true
+					if (hadFocus) {
+						req(btnCont, ".btr-explorer-button").focus()
+					}
+				})
+				popover.style.left = `calc(50% - ${popover.clientWidth / 2}px)`
 
-				const updateLoadingText = (perc: number) =>
-					explorer.setLoadingText(`Loading… ${Math.floor(perc * 100 + 0.5)}%`)
-				explorer.setLoadingText(`Downloading…`)
+				if (!explorerInitialized) {
+					explorerInitialized = true
 
-				if (isBundle) {
-					let first = true
-					void bundleDetails.get(assetId).then((json) => {
-						for (const item of must(readBundleDetails(json), "bundle details").items) {
-							if (item.type === "Asset") {
-								AssetCache.loadModel(
-									item.id,
-									{ async: true, onProgress: first && updateLoadingText },
-									(model) => explorer.addModel(item.name, model),
-								)
-								first = false
+					const updateLoadingText = (perc: number) =>
+						explorer.setLoadingText(`Loading… ${Math.floor(perc * 100 + 0.5)}%`)
+					explorer.setLoadingText(`Downloading…`)
+
+					if (isBundle) {
+						let first = true
+						void bundleDetails.get(assetId).then((json) => {
+							for (const item of must(readBundleDetails(json), "bundle details").items) {
+								if (item.type === "Asset") {
+									AssetCache.loadModel(
+										item.id,
+										{ async: true, onProgress: first && updateLoadingText },
+										(model) => explorer.addModel(item.name, model),
+									)
+									first = false
+								}
 							}
-						}
-					})
-				} else if (assetTypeId === AssetType.Head || assetTypeId === AssetType.DynamicHead) {
-					AssetCache.loadModel(
-						assetId,
-						{ async: true, onProgress: updateLoadingText, format: "avatar_meshpart_head" },
-						(model) => {
-							AssetCache.loadModel(assetId, { async: true }, (model) =>
-								explorer.addModel("SpecialMesh", model),
-							)
-							explorer.addModel("MeshPart", model)
-						},
-					)
-				} else if (assetTypeId !== null && AccessoryAssetTypeIds.includes(assetTypeId)) {
-					AssetCache.loadModel(
-						assetId,
-						{ async: true, onProgress: updateLoadingText, format: "avatar_meshpart_accessory" },
-						(model) => {
-							if (assetTypeId <= AssetType.WaistAccessory) {
-								// is not layered clothing
+						})
+					} else if (assetTypeId === AssetType.Head || assetTypeId === AssetType.DynamicHead) {
+						AssetCache.loadModel(
+							assetId,
+							{ async: true, onProgress: updateLoadingText, format: "avatar_meshpart_head" },
+							(model) => {
 								AssetCache.loadModel(assetId, { async: true }, (model) =>
 									explorer.addModel("SpecialMesh", model),
 								)
-							}
-							explorer.addModel("MeshPart", model)
-						},
-					)
-				} else {
-					AssetCache.loadModel(assetId, { async: true, onProgress: updateLoadingText }, (model) =>
-						explorer.addModel("Default", model, { open: assetTypeId !== AssetType.Place }),
-					)
+								explorer.addModel("MeshPart", model)
+							},
+						)
+					} else if (assetTypeId !== null && AccessoryAssetTypeIds.includes(assetTypeId)) {
+						AssetCache.loadModel(
+							assetId,
+							{
+								async: true,
+								onProgress: updateLoadingText,
+								format: "avatar_meshpart_accessory",
+							},
+							(model) => {
+								if (assetTypeId <= AssetType.WaistAccessory) {
+									// is not layered clothing
+									AssetCache.loadModel(assetId, { async: true }, (model) =>
+										explorer.addModel("SpecialMesh", model),
+									)
+								}
+								explorer.addModel("MeshPart", model)
+							},
+						)
+					} else {
+						AssetCache.loadModel(
+							assetId,
+							{ async: true, onProgress: updateLoadingText },
+							(model) =>
+								explorer.addModel("Default", model, {
+									open: assetTypeId !== AssetType.Place,
+								}),
+						)
+					}
 				}
+
+				explorer.select([])
+				explorer.setActive(true)
+
+				// The properties panel's width and the gap before it, from css/main.css.
+				const popLeft =
+					explorer.element.getBoundingClientRect().right + 348 >=
+					document.documentElement.clientWidth
+				req(explorer.element, ".btr-properties").classList.toggle("left", popLeft)
 			}
 
-			explorer.select([])
-			explorer.setActive(true)
+			on(document.body, "mousedown", (ev) => {
+				const target = ev.target as Node | null
 
-			// The properties panel's width and the gap before it, from css/main.css.
-			const popLeft =
-				explorer.element.getBoundingClientRect().right + 348 >= document.documentElement.clientWidth
-			req(explorer.element, ".btr-properties").classList.toggle("left", popLeft)
+				if (
+					popover.classList.contains("visible") &&
+					!btnCont.contains(target) &&
+					!explorer.getRootElement().contains(target) &&
+					!(
+						target instanceof Element &&
+						target.closest(".btr-explorer-model-menu, .btr-explorer-row-menu")
+					)
+				) {
+					hide()
+				}
+			})
 		})
 
-		on(document.body, "mousedown", (ev) => {
-			const target = ev.target as Node | null
+	on(btnCont, "click", ".btr-explorer-button", () => {
+		if (toggle) {
+			toggle()
+			return
+		}
 
-			if (
-				popover.classList.contains("visible") &&
-				!btnCont.contains(target) &&
-				!explorer.getRootElement().contains(target) &&
-				!(
-					target instanceof Element &&
-					target.closest(".btr-explorer-model-menu, .btr-explorer-row-menu")
-				)
-			) {
-				hide()
-			}
-		})
+		openWhenLoaded = !openWhenLoaded
+
+		loading ??= load().then(
+			() => {
+				if (openWhenLoaded) {
+					toggle?.()
+				}
+			},
+			() => {
+				loading = null
+				openWhenLoaded = false
+			},
+		)
 	})
 
 	return btnCont

@@ -163,6 +163,8 @@ export const Explorer = (() => {
 		lineHeight = 24
 		active = false
 		raf: number | null = null
+		pendingWork = false
+		readonly sizeObserver = new ResizeObserver(() => this.invalidate())
 
 		currentFilter = ""
 		lines: Line[] = []
@@ -202,8 +204,6 @@ export const Explorer = (() => {
 		readonly filterClear: HTMLButtonElement
 
 		constructor() {
-			window.explorer = this
-
 			const element = (this.element = html` <div class="btr-explorer-parent">
 					<div class="btr-explorer">
 						<div class="btr-explorer-header">
@@ -287,6 +287,8 @@ export const Explorer = (() => {
 			})
 
 			on(this.listElement, "keydown", (ev: KeyboardEvent) => this.onListKey(ev))
+			on(this.listElement, "scroll", () => this.invalidate())
+			this.sizeObserver.observe(this.listElement)
 
 			on(element, "click", (ev: Event) => {
 				ev.stopPropagation()
@@ -1194,12 +1196,14 @@ export const Explorer = (() => {
 			}
 
 			this.updateProperties()
+			this.invalidate()
 		}
 
 		setFilter(filter: string) {
 			this.filterInput.value = filter // untrimmed, or typing a space would be eaten
 			this.currentFilter = filter.trim()
 			this.filterClear.hidden = !filter
+			this.invalidate()
 		}
 
 		/** Escape's first stop while typing in the filter; false when there was nothing to clear. */
@@ -1522,6 +1526,8 @@ export const Explorer = (() => {
 			for (const node of branch) {
 				this.bubbleItem(node, view, node === item)
 			}
+
+			this.invalidate()
 		}
 
 		setIsItemOpen(item: TreeNode, bool: boolean, view: View) {
@@ -1536,6 +1542,7 @@ export const Explorer = (() => {
 			}
 
 			this.bubbleItem(item, view)
+			this.invalidate()
 		}
 
 		addModel(
@@ -1562,6 +1569,27 @@ export const Explorer = (() => {
 				this.selectModel(model)
 			} else {
 				this.dropdown.style.display = ""
+			}
+
+			this.invalidate()
+		}
+
+		invalidate() {
+			if (this.active && this.raf === null) {
+				this.raf = requestAnimationFrame(() => {
+					this.raf = null
+
+					if (!this.element.isConnected) {
+						return
+					}
+
+					this.pendingWork = false
+					this.update()
+
+					if (this.pendingWork) {
+						this.invalidate()
+					}
+				})
 			}
 		}
 
@@ -1706,6 +1734,10 @@ export const Explorer = (() => {
 			const view = filterView.query ? filterView : this.defaultView
 			this.activeView = view
 
+			if (!model.calculatedWidths || view.running) {
+				this.pendingWork = true
+			}
+
 			if (!model.calculatedWidths && !model.doingStuff) {
 				model.doingStuff = true
 
@@ -1849,6 +1881,10 @@ export const Explorer = (() => {
 				if (item) {
 					const url = classIcon(item.inst.ClassName, dark)
 
+					if (url === undefined) {
+						this.pendingWork = true
+					}
+
 					const key = url ?? `${url}:${item.inst.ClassName}`
 
 					if (key !== line.iconKey) {
@@ -1944,12 +1980,7 @@ export const Explorer = (() => {
 				this.active = !!bool
 
 				if (this.active) {
-					const updateLoop = () => {
-						this.raf = requestAnimationFrame(updateLoop)
-						this.update()
-					}
-
-					this.raf = requestAnimationFrame(updateLoop)
+					this.invalidate()
 				} else {
 					if (this.raf !== null) {
 						cancelAnimationFrame(this.raf)

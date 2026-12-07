@@ -20,13 +20,19 @@ export interface ClassInfo {
 	ExplorerIcon?: number | undefined
 }
 
-import Data from "@/engine/ApiDump.data.json"
+// JSON.parse reads this faster than a 250 KB object literal.
+import DataText from "@/engine/ApiDump.data.json" with { type: "text" }
 import { must } from "@/util"
 
 export const ApiDump = (() => {
-	const categories = Data.Categories as string[]
-	const rawEnums = Data.Enums as unknown as RawEnum[]
-	const rawClasses = Data.Classes as unknown as RawClass[]
+	const Data = JSON.parse(DataText as unknown as string) as {
+		Categories: string[]
+		Enums: RawEnum[]
+		Classes: RawClass[]
+	}
+	const categories = Data.Categories
+	const rawEnums = Data.Enums
+	const rawClasses = Data.Classes
 
 	const ZeroClassName = must(rawClasses[0], "base class")[0]
 
