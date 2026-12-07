@@ -1,14 +1,13 @@
 import { backgroundScript } from "@/platform/messaging"
 import { onRobloxResponse } from "@/api/robloxResponses"
 import { SETTINGS } from "@/platform/settings"
-import { readJoinDates, readRequests, type FriendRequest } from "@/features/profile/friendRequestFacts"
-import { api, orNull, pages, succeeded } from "@/api"
+import { readRequests, type FriendRequest } from "@/features/profile/friendRequestFacts"
+import { api, pages, succeeded } from "@/api"
 import { users } from "@/api/cache"
-import { chunks } from "@/api/helpers"
+import { joinDates } from "@/features/profile/insights"
 
 const REQUESTS = "https://friends.roblox.com/v1/my/friends/requests"
 const PAGE_LIMIT = 100
-const INSIGHTS_BATCH = 50
 // Roblox's own page has usually answered by then; past it, the card asks for itself.
 const WAIT_FOR_PAGE = 4000
 
@@ -130,39 +129,8 @@ export const loadAllRequests = (onProgress?: (count: number) => void): Promise<F
 	return everything.then((requests) => requests?.filter((request) => !answered.has(request.userId)) ?? null)
 }
 
-const joinDates = new Map<number, number | null>()
-
 /** When each account was made, from the same insights Roblox's own pages read. */
-export const loadJoinDates = async (userIds: readonly number[]): Promise<ReadonlyMap<number, number>> => {
-	const missing = userIds.filter((userId) => !joinDates.has(userId))
-
-	for (const batch of chunks(missing, INSIGHTS_BATCH)) {
-		const json = await orNull(api.profiles.insights({ userIds: batch, rankingStrategy: "tc_info_boost" }))
-
-		// A failed batch is asked for again next time rather than remembered as unknown.
-		if (!json) {
-			continue
-		}
-
-		const found = readJoinDates(json)
-
-		for (const userId of batch) {
-			joinDates.set(userId, found.get(userId) ?? null)
-		}
-	}
-
-	const joined = new Map<number, number>()
-
-	for (const userId of userIds) {
-		const at = joinDates.get(userId)
-
-		if (at) {
-			joined.set(userId, at)
-		}
-	}
-
-	return joined
-}
+export const loadJoinDates = joinDates
 
 export interface RequesterName {
 	name: string

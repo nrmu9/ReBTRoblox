@@ -2,13 +2,12 @@ import { componentOf, waitForComponent } from "@/features/profile/profileData"
 import { btrLocalStorage } from "@/platform/localStorage"
 import { api, orNull } from "@/api"
 import { ownFriends, thumbnails } from "@/api/cache"
-import { chunks, friendIdsOf } from "@/api/helpers"
-import { mutualIds, readInsights, type FriendInsight } from "@/features/profile/socialFacts"
+import { friendIdsOf } from "@/api/helpers"
+import { mutualIds, type FriendInsight } from "@/features/profile/socialFacts"
+import { friendInsight } from "@/features/profile/insights"
 import { field } from "@/api/check"
 
 const FRIENDS_KEPT_FOR = 5 * 60e3
-
-const INSIGHTS_BATCH = 50
 
 const mutuals = new Map<string, Promise<number[] | null>>()
 
@@ -59,39 +58,12 @@ export const getMutualFriendIds = (me: number, userId: number): Promise<number[]
 	return found
 }
 
-const insights = new Map<number, Promise<FriendInsight | null | undefined>>()
-
 /** Only friends have an origin and an age. */
 /** Null when Roblox has nothing on them, undefined when it couldn't be asked (and is asked again next time). */
 export const getFriendInsights = (
 	userIds: readonly number[],
-): Map<number, Promise<FriendInsight | null | undefined>> => {
-	const missing = [...new Set(userIds)].filter((id) => !insights.has(id))
-
-	for (const batch of chunks(missing, INSIGHTS_BATCH)) {
-		const answer = orNull(
-			api.profiles.insights({ userIds: batch, rankingStrategy: "tc_info_boost" }),
-		).then((json) => (json === null ? null : readInsights(json)))
-
-		for (const id of batch) {
-			const insight = answer.then((byUser) => {
-				if (!byUser) {
-					if (insights.get(id) === insight) {
-						insights.delete(id)
-					}
-
-					return undefined
-				}
-
-				return byUser.get(id) ?? null
-			})
-
-			insights.set(id, insight)
-		}
-	}
-
-	return new Map(userIds.map((id) => [id, insights.get(id)!]))
-}
+): Map<number, Promise<FriendInsight | null | undefined>> =>
+	new Map(userIds.map((id) => [id, friendInsight(id)]))
 
 export const followsYou = async (userId: number): Promise<boolean | null> => {
 	const followings = await orNull(api.friends.followingExists({ userIds: [userId] }))
