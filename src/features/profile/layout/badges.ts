@@ -133,24 +133,36 @@ export const initPlayerBadges = ({ root, userId }: Layout): void => {
 		page = Math.max(1, page)
 
 		const lastIndex = page * PAGE_SIZE
-		while (playerBadges.length < lastIndex && hasMorePages) {
-			const badges = await api.badges.ofUser({
-				userId,
-				sortOrder: "Desc",
-				limit: 100,
-				cursor: nextPageCursor,
-			})
+		let failed = false
 
-			nextPageCursor = badges.next
-			hasMorePages = !!nextPageCursor
+		try {
+			while (playerBadges.length < lastIndex && hasMorePages) {
+				const badges = await api.badges.ofUser({
+					userId,
+					sortOrder: "Desc",
+					limit: 100,
+					cursor: nextPageCursor,
+				})
 
-			playerBadges.push(...badges.items.flatMap((item) => readBadge(item) ?? []))
+				nextPageCursor = badges.next
+				hasMorePages = !!nextPageCursor
+
+				playerBadges.push(...badges.items.flatMap((item) => readBadge(item) ?? []))
+			}
+		} catch {
+			failed = true
+		} finally {
+			isLoading = false
 		}
 
-		page = Math.max(1, Math.min(Math.ceil(playerBadges.length / PAGE_SIZE), page))
+		if (failed && !playerBadges.length) {
+			list.replaceChildren(html`<div class="${EMPTY_NOTE}">Couldn't load this user's badges</div>`)
+			return
+		}
 
+		// A failed later page leaves the pager able to ask for it again.
+		page = Math.max(1, Math.min(Math.ceil(playerBadges.length / PAGE_SIZE), page))
 		openPage(page)
-		isLoading = false
 	}
 
 	ready(() => loadPage(1))

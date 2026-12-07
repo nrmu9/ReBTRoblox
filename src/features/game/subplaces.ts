@@ -18,7 +18,7 @@ import {
 import { getPlaceVersions } from "@/features/game/placeVersion"
 import { on } from "@/dom/events"
 import { find, req } from "@/dom/query"
-import { storeSearch } from "@/features/game/storeSales"
+import { onSearch, storeSearch } from "@/features/game/storeSales"
 import { upgradeSelect } from "@/ui/upgradeSelect"
 
 // The first page is asked for with the page, to know if there is more than one place.
@@ -88,11 +88,12 @@ const fillPane = (pane: HTMLElement, places: UniversePlace[], withSort: boolean)
 		void upgradeSelect(select, { label: "Sort places", size: "small", className: "btr-store-sort" })
 	}
 
-	const versions = new Map<number, number>()
+	// Kept as they're asked, so a search shown again while they're on their way doesn't ask twice.
+	const versions = new Map<number, Promise<number | undefined>>()
 	let matching: UniversePlace[] = []
 	let shown = 0
 
-	const showMore = async () => {
+	const showMore = () => {
 		const page = matching.slice(shown, shown + PAGE_SIZE)
 		const cards = new Map<number, HTMLElement>()
 
@@ -114,16 +115,23 @@ const fillPane = (pane: HTMLElement, places: UniversePlace[], withSort: boolean)
 
 		const unknown = page.filter((place) => !versions.has(place.id)).map((place) => place.id)
 
-		for (const [placeId, version] of await getPlaceVersions(unknown)) {
-			versions.set(placeId, version)
+		if (unknown.length) {
+			const asked = getPlaceVersions(unknown)
+
+			for (const placeId of unknown) {
+				versions.set(
+					placeId,
+					asked.then((found) => found.get(placeId)),
+				)
+			}
 		}
 
 		for (const [placeId, card] of cards) {
-			const version = versions.get(placeId)
-
-			if (version) {
-				req(card, ".btr-place-version").textContent = `Version ${version}`
-			}
+			void versions.get(placeId)?.then((version) => {
+				if (version) {
+					req(card, ".btr-place-version").textContent = `Version ${version}`
+				}
+			})
 		}
 	}
 
@@ -135,12 +143,12 @@ const fillPane = (pane: HTMLElement, places: UniversePlace[], withSort: boolean)
 		shown = 0
 		list.replaceChildren()
 		empty.hidden = matching.length > 0
-		void showMore()
+		showMore()
 	}
 
-	on(search, "input", update)
+	onSearch(search, update)
 	on(select, "change", update)
-	on(more, "click", () => void showMore())
+	on(more, "click", showMore)
 	update()
 
 	pane.replaceChildren(content)
@@ -172,28 +180,38 @@ export const addSubplaces = async (universeId: number, withSort: boolean, signal
 	const tab = html`<li class="rbx-tab btr-tab" id="tab-btr-subplaces">
 		<a class="rbx-tab-heading" href="#${PANE_ID}"><span class="text-lead">Subplaces</span></a>
 	</li>`
-	const pane = html`<div class="tab-pane btr-subplaces" id="${PANE_ID}">
-		<div class="btr-subplaces-loading"><span class="spinner spinner-default"></span></div>
+	const pane = html`<div class="tab-pane btr-subplaces" id="${PANE_ID}"></div>`
+	const spinner = html`<div class="btr-subplaces-loading">
+		<span class="spinner spinner-default"></span>
 	</div>`
+	pane.append(spinner)
 
-	let loaded = false
+	let loading: Promise<void> | null = null
 
-	const load = async () => {
-		if (loaded) {
-			return
-		}
+	const load = () =>
+		(loading ??= (async () => {
+			pane.replaceChildren(spinner)
 
-		loaded = true
+			// The first page again only when there are more, to keep the list in one order.
+			const all = first?.next ? await pages(api.develop.places, { universeId }) : first?.items
 
-		// The first page again only when there are more, to keep the list in one order.
-		const places = first?.next
-			? parsePlaces(await pages(api.develop.places, { universeId }))
-			: firstPlaces
+			if (signal.aborted) {
+				return
+			}
 
-		if (!signal.aborted) {
-			fillPane(pane, places, withSort)
-		}
-	}
+			if (!all) {
+				// Opening the tab again tries again.
+				loading = null
+				pane.replaceChildren(
+					html`<p class="section-content-off btr-store-empty">
+						Couldn't load this experience's places.
+					</p>`,
+				)
+				return
+			}
+
+			fillPane(pane, parsePlaces(all), withSort)
+		})())
 
 	on(tab, "click", (event: MouseEvent) => {
 		event.preventDefault()

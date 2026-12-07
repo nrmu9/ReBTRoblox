@@ -219,10 +219,16 @@ export const initFavorites = ({ root, userId }: Layout): void => {
 
 		while (data.hasMore && pageEnd > data.items.length) {
 			isLoading = true
-			const json = await fetchFavorites(userId, category, data.nextPageCursor)
+			const json = await fetchFavorites(userId, category, data.nextPageCursor).catch(() => null)
 			isLoading = false
 
 			if (!json?.data) {
+				if (!data.items.length) {
+					hlist.replaceChildren(
+						html`<div class="${EMPTY_NOTE}">Couldn't load these favorites</div>`,
+					)
+				}
+
 				return
 			}
 
