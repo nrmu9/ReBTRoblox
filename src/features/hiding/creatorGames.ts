@@ -52,8 +52,48 @@ const publicGames = async (creator: HideEntry & { kind: CreatorKind }): Promise<
 	return games?.map((game) => game.id) ?? null
 }
 
+const refreshNow = async (signal: AbortSignal): Promise<void> => {
+	const creators = [...hiddenEntries(), ...shownEntries()].filter(isCreator)
+	const wanted = new Set(creators.map(entryKey))
+
+	for (const key of Object.keys(readStored())) {
+		if (!wanted.has(key)) {
+			store(key, null)
+		}
+	}
+
+	for (const creator of creators) {
+		const key = entryKey(creator)
+		const known = readStored()[key]
+
+		if (signal.aborted) {
+			return
+		}
+
+		if (known && Date.now() - known[0] < FRESH_FOR) {
+			continue
+		}
+
+		const universeIds = await publicGames(creator)
+
+		// Taken off the lists while its games were being read.
+		if (![...hiddenEntries(), ...shownEntries()].some((entry) => entryKey(entry) === key)) {
+			store(key, null)
+			continue
+		}
+
+		store(
+			key,
+			universeIds
+				? [Date.now(), universeIds]
+				: [Date.now() - FRESH_FOR + RETRY_AFTER, known?.[1] ?? []],
+		)
+	}
+}
+
 let running = false
 
+/** One tab reads at a time; the lock dies with its tab, so a navigation mid-read leaves nothing claimed. */
 export const refreshCreatorGames = async (signal: AbortSignal): Promise<void> => {
 	if (running) {
 		return
@@ -62,43 +102,14 @@ export const refreshCreatorGames = async (signal: AbortSignal): Promise<void> =>
 	running = true
 
 	try {
-		const creators = [...hiddenEntries(), ...shownEntries()].filter(isCreator)
-		const wanted = new Set(creators.map(entryKey))
-
-		for (const key of Object.keys(readStored())) {
-			if (!wanted.has(key)) {
-				store(key, null)
-			}
-		}
-
-		for (const creator of creators) {
-			const key = entryKey(creator)
-			const known = readStored()[key]
-
-			if (signal.aborted) {
-				return
-			}
-
-			if (known && Date.now() - known[0] < FRESH_FOR) {
-				continue
-			}
-
-			// Claimed first, so another tab doesn't read the same lists.
-			store(key, [Date.now(), known?.[1] ?? []])
-			const universeIds = await publicGames(creator)
-
-			// Taken off the lists while its games were being read.
-			if (![...hiddenEntries(), ...shownEntries()].some((entry) => entryKey(entry) === key)) {
-				store(key, null)
-				continue
-			}
-
-			store(
-				key,
-				universeIds
-					? [Date.now(), universeIds]
-					: [Date.now() - FRESH_FOR + RETRY_AFTER, known?.[1] ?? []],
-			)
+		if (typeof navigator.locks?.request === "function") {
+			await navigator.locks.request("btr-creator-games", { ifAvailable: true }, async (lock) => {
+				if (lock) {
+					await refreshNow(signal)
+				}
+			})
+		} else {
+			await refreshNow(signal)
 		}
 	} finally {
 		running = false
