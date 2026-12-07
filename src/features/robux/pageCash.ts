@@ -1,4 +1,3 @@
-import { THROW_DEV_WARNING } from "@/platform/env"
 import { modifyAngularTemplate } from "@/dom/angularTemplates"
 import { defineFeature } from "@/runtime/define"
 import { html } from "@/dom/html"
@@ -20,7 +19,8 @@ const addCash = () => {
 	modifyAngularTemplate("configure-group-page", (template) => {
 		const robuxLabel = find(template, `.text-robux[ng-bind="$ctrl.groupFunds | number:0"]`)
 		if (!robuxLabel) {
-			return THROW_DEV_WARNING("Missing robuxLabel")
+			console.warn("[btr] the group funds label is missing")
+			return
 		}
 
 		const cashText = ` (${RobuxToCash.convertAngular("$ctrl.groupFunds")})`
