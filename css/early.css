@@ -15,7 +15,7 @@ html[data-btr-early~="hide-request-count"]
 	display: none !important;
 }
 
-/* Streamer Mode: a fixed-width dots placeholder, so not even the value's length shows. */
+/* Streamer Mode: a fixed-width bar like Roblox's loading placeholders, so not even the value's length shows. */
 html[data-btr-early~="streamer"]
 	:is(
 		#nav-robux-amount,
@@ -34,31 +34,25 @@ html[data-btr-early~="streamer"]
 		.btr-streamer-hide
 	) {
 	display: inline-flex !important;
-	flex-direction: column !important;
-	align-items: flex-start !important;
-	width: 1.6em !important;
+	flex: none !important;
+	align-items: center !important;
+	width: 3.5em !important;
+	min-width: 0 !important;
 	height: 1lh !important;
 	overflow: hidden !important;
-	white-space: nowrap !important;
-}
+	color: transparent !important;
+	vertical-align: top !important;
 
-html[data-btr-early~="streamer"]
-	:is(
-		#nav-robux-amount,
-		#nav-robux-balance,
-		.btr-robux-after-amount,
-		.btr-send-robux-balance,
-		#account-field-phone .settings-text-span-visible:not(:empty),
-		#account-country-id .settings-text-span-visible,
-		#rbx-account-info-header
-			.settings-text-field-container:not(:has(~ .settings-text-field-container))
-			.settings-text-span-visible,
-		#account-field-username:not(#rbx-account-info-header *) .settings-text-span-visible,
-		ul:has(> li:first-child .icon-regular-circle-question):has(> li .icon-regular-chevron-large-right)
-			> li:not(:first-child)
-			.text-body-medium:not(.text-body-medium ~ .text-body-medium),
-		.btr-streamer-hide
-	)::before {
-	content: "\2022\2022\2022";
-	flex: none;
+	* {
+		visibility: hidden !important;
+	}
+
+	&::before {
+		content: "";
+		flex: none;
+		width: 100%;
+		height: 0.875em;
+		border-radius: 999px;
+		background: var(--color-shift-300, rgba(128, 128, 128, 0.3));
+	}
 }
