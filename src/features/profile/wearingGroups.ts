@@ -1,4 +1,5 @@
 import { defineFeature } from "@/runtime/define"
+import { avatarOf } from "@/features/profile/userData"
 import { profileViewer } from "@/features/profile/viewer"
 import { observe, watch } from "@/dom/watch"
 import { html } from "@/dom/html"
@@ -40,7 +41,7 @@ const cardsIn = (carousel: Element): Card[] =>
 
 /** What the avatar API says is worn, by asset id. */
 const wornTypes = async (userId: number): Promise<Map<number, number>> => {
-	const json = await orNull(api.avatar.ofUser({ userId }))
+	const json = await avatarOf(userId)
 	const types = new Map<number, number>()
 
 	const assets = field(json, "assets")

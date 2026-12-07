@@ -1,5 +1,5 @@
 import { defineFeature } from "@/runtime/define"
-import { api, orNull } from "@/api"
+import { users } from "@/api/cache"
 import { titleWithUsername, titleWithoutUsername } from "@/features/profile/titleName"
 
 /** Adds the username to the tab title on profiles. */
@@ -9,7 +9,7 @@ export const usernameTitleFeature = defineFeature({
 	pages: "profile",
 	async run({ params, observe, signal }) {
 		const userId = Number.parseInt(params[0] ?? "", 10)
-		const user = Number.isSafeInteger(userId) ? await orNull(api.users.byId({ userId })) : null
+		const user = Number.isSafeInteger(userId) ? await users.get(userId, { signal }) : null
 
 		if (!user || signal.aborted) {
 			return

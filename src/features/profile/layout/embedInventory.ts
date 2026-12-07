@@ -1,7 +1,7 @@
 import { defineFeature } from "@/runtime/define"
+import { canViewInventory } from "@/features/profile/userData"
 import { html } from "@/dom/html"
 import { ready } from "@/util"
-import { api, orNull } from "@/api"
 import { req } from "@/dom/query"
 import { EMPTY_NOTE } from "@/features/profile/layout/template"
 
@@ -27,7 +27,7 @@ export const embedInventoryFeature = defineFeature({
 			const placeholder = req(section, ".placeholder-inventory")
 
 			// If Roblox doesn't answer, the frame loads as usual and shows whichever it is.
-			if ((await orNull(api.inventory.canView({ userId }))) === false) {
+			if ((await canViewInventory(userId)) === false) {
 				placeholder.replaceWith(html`<div class="${EMPTY_NOTE}">This inventory is private</div>`)
 				return
 			}

@@ -1,4 +1,5 @@
-import { api, orNull, pages } from "@/api"
+import { api, pages } from "@/api"
+import { canViewInventory } from "@/features/profile/userData"
 import { field } from "@/api/check"
 import type { AccessFilter } from "@/api/endpoints/games"
 
@@ -75,7 +76,7 @@ export const groupHiddenGames = (groupId: number): Promise<HiddenGame[] | null> 
 /** None when their inventory is private, as their created places can't be read then. */
 export const userHiddenGames = (userId: number): Promise<HiddenGame[] | null> =>
 	remembered(`user:${userId}`, async () => {
-		const canView = await orNull(api.inventory.canView({ userId }))
+		const canView = await canViewInventory(userId)
 
 		if (canView === null) {
 			return null

@@ -1,6 +1,7 @@
 import { defineFeature } from "@/runtime/define"
+import { avatarOf, canViewInventory } from "@/features/profile/userData"
 import { profileViewer } from "@/features/profile/viewer"
-import { api, orNull } from "@/api"
+import { users } from "@/api/cache"
 import { html } from "@/dom/html"
 import { GROUP_LABELS, GROUP_ORDER, groupOfType } from "@/features/avatar/itemTypes"
 import {
@@ -55,9 +56,7 @@ const wornNow = (userId: number): Shown => {
 		look: { type: "Player", id: userId },
 		items: () => {
 			if (!worn) {
-				const asked = orNull(api.avatar.ofUser({ userId })).then(
-					(json) => json && parseOutfitItems(json),
-				)
+				const asked = avatarOf(userId).then((json) => json && parseOutfitItems(json))
 				worn = asked
 				void asked.then((found) => found || (worn = null))
 			}
@@ -171,7 +170,7 @@ const openOutfits = async (userId: number) => {
 	const dialog = openOutfitDialog(title)
 	dialog.body.append(dialogMessage("Loading outfits…"))
 
-	void orNull(api.users.byId({ userId })).then((user) => {
+	void users.get(userId).then((user) => {
 		if (user) {
 			title = `${user.name}'s outfits`
 
@@ -234,7 +233,7 @@ const openOutfits = async (userId: number) => {
 		dialog.body.replaceChildren(dialogMessage("Couldn't load outfits. Try again later."))
 	} else if (!list.childElementCount) {
 		// Roblox lists no outfits for someone whose inventory is private, but still shows what they wear.
-		const hidden = (await orNull(api.inventory.canView({ userId }))) === false
+		const hidden = (await canViewInventory(userId)) === false
 		const shown = wornNow(userId)
 		const home = html`<div class="flex flex-col gap-medium"></div>`
 		home.append(
