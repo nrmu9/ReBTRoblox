@@ -18,7 +18,7 @@ interface SectionLook {
 	accent: string
 }
 
-/** A major release's sections, in the order they are shown. */
+/** A major release's sections in the order they are shown. */
 const SECTIONS = {
 	people: { name: "Profiles and friends", chip: "Profiles", icon: "filled-two-people", accent: "#335fff" },
 	games: { name: "Games and servers", chip: "Games", icon: "regular-controller", accent: "#00a86b" },
@@ -35,7 +35,7 @@ export type SectionId = keyof typeof SECTIONS
 export interface Note {
 	title: string
 	text: string
-	/** The settings page it is found on, which the note opens. */
+	/** The settings page the note opens. */
 	page?: SettingsPageName
 	/** Where a major release groups it. */
 	section?: SectionId
@@ -57,7 +57,7 @@ interface Group {
 	icon: Icon
 	accent?: string
 	notes: Note[]
-	/** Sits beside the next or previous group, both being short. */
+	/** Sits beside the next or previous group when both are short. */
 	paired?: boolean
 }
 
@@ -299,7 +299,7 @@ export const showMajorRelease = (major: Release, others: Release[], onDismiss?: 
 	function markCurrent() {
 		const top = body.scrollTop + body.offsetTop + 48
 		const atEnd = body.scrollTop + body.clientHeight >= body.scrollHeight - 4
-		// A clicked chip stays lit, even when its section is too near the end to reach the top.
+		// A clicked chip stays lit even when its section is too near the end to reach the top.
 		let current = picked ?? marks[0]?.chip
 
 		for (const [index, mark] of marks.entries()) {

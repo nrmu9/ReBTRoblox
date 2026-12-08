@@ -3,7 +3,7 @@ import { findAll, req } from "@/dom/query"
 import { FLAG_VIEWBOX, flagParts } from "@/features/servers/flags"
 import { iconClass, type Icon } from "@/ui/types"
 
-// Drawn previews of the spotlight features: made up people and numbers, hidden from screen readers.
+// Drawn previews of the spotlight features with made-up people and numbers. Screen readers skip them.
 
 const SVG = "http://www.w3.org/2000/svg"
 
@@ -296,7 +296,7 @@ const bulk = () => {
 	return element
 }
 
-/** In the order they are shown; the first gets the wide card. */
+/** In the order they are shown. The first gets the wide card. */
 const ILLUSTRATIONS = { insights, servers, instantJoin, requests, bulk } satisfies Record<
 	string,
 	() => HTMLElement

@@ -9,7 +9,7 @@ export type { Release } from "@/features/whatsNew/whatsNewMajor"
 const loadShow = () => import("@/features/whatsNew/show").then((show) => show.styled.then(() => show))
 let loaded = false
 
-/** Several updates before a page is seen keep the oldest version, so the card covers all. */
+/** Several updates before a page is seen keep the oldest version so the card covers them all. */
 export const recordUpdate = (details: chrome.runtime.InstalledDetails): void => {
 	const to = chrome.runtime.getManifest().version
 
@@ -38,7 +38,6 @@ export const showCurrentNotes = (): void => {
 	})
 }
 
-/** The card or dialog about what changed since the last version seen. */
 export const whatsNewFeature = defineFeature({
 	id: "whatsNew",
 	pages: "www",
