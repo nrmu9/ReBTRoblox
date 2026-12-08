@@ -1,3 +1,4 @@
+import { toPlaceId } from "@/api/ids"
 import { html } from "@/dom/html"
 import { on } from "@/dom/events"
 import { req } from "@/dom/query"
@@ -112,7 +113,7 @@ const entryFromLink = async (text: string): Promise<{ entry: HideEntry; name: st
 	}
 
 	if (link.kind === "place") {
-		const place = await getPlaceInfo(link.id)
+		const place = await getPlaceInfo(toPlaceId(link.id))
 
 		if (!place) {
 			return "Couldn't find that game"

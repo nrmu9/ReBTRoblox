@@ -1,3 +1,4 @@
+import type { PlaceId } from "@/api/ids"
 import { html } from "@/dom/html"
 import { injectScript } from "@/platform/messaging"
 import { getHeadshots, getPrivateServers, type PrivateServer } from "@/features/quickPlay/servers"
@@ -19,7 +20,7 @@ export const closeServerMenu = () => current?.close()
 const note = (text: string) =>
 	html`<p class="btr-qp-menu-note text-body-small content-muted margin-none">${text}</p>`
 
-const serverRow = (server: PrivateServer, placeId: number, done: () => void) => {
+const serverRow = (server: PrivateServer, placeId: PlaceId, done: () => void) => {
 	const row = html`<li class="btr-qp-server flex items-center gap-small">
 		<img class="btr-qp-server-owner radius-circle bg-shift-200" alt="" />
 		<div class="btr-qp-server-text flex flex-col">
@@ -46,7 +47,7 @@ const serverRow = (server: PrivateServer, placeId: number, done: () => void) => 
 	return row
 }
 
-const fill = async (menu: HTMLElement, placeId: number, myId: number, isOpen: () => boolean) => {
+const fill = async (menu: HTMLElement, placeId: PlaceId, myId: number, isOpen: () => boolean) => {
 	const body = req(menu, ".btr-qp-menu-body")
 	const list = await getPrivateServers(placeId, myId)
 
@@ -97,7 +98,7 @@ const place = (menu: HTMLElement, anchor: HTMLElement) => {
 	menu.style.top = `${rect.bottom + EDGE / 2 + scrollY}px`
 }
 
-export const openServerMenu = (anchor: HTMLElement, placeId: number, myId: number, onClose: () => void) => {
+export const openServerMenu = (anchor: HTMLElement, placeId: PlaceId, myId: number, onClose: () => void) => {
 	current?.close()
 
 	const menu = html`<div

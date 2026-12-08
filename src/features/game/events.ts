@@ -1,3 +1,4 @@
+import type { UniverseId } from "@/api/ids"
 import { defineFeature } from "@/runtime/define"
 import { gameUniverseId } from "@/features/game/dom"
 import { waitFor, watch } from "@/dom/watch"
@@ -60,7 +61,7 @@ const countLabel = (eventId: string, signal: AbortSignal) => {
 	return label
 }
 
-const upcomingEvents = async (universeId: number): Promise<GameEvent[]> => {
+const upcomingEvents = async (universeId: UniverseId): Promise<GameEvent[]> => {
 	const fromRoblox = await waitForRobloxResponse((url) =>
 		url.includes(`/virtual-events/v1/universes/${universeId}/virtual-events`),
 	)
@@ -72,7 +73,7 @@ const upcomingEvents = async (universeId: number): Promise<GameEvent[]> => {
 	)
 }
 
-const markRobloxCards = (universeId: number, signal: AbortSignal) => {
+const markRobloxCards = (universeId: UniverseId, signal: AbortSignal) => {
 	const known = upcomingEvents(universeId)
 
 	watch(
@@ -237,7 +238,7 @@ const placePast = async (events: GameEvent[], signal: AbortSignal) => {
 	signal.addEventListener("abort", () => section.remove(), { once: true })
 }
 
-export const addGameEvents = async (universeId: number, signal: AbortSignal) => {
+export const addGameEvents = async (universeId: UniverseId, signal: AbortSignal) => {
 	markRobloxCards(universeId, signal)
 
 	const now = Date.now()

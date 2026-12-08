@@ -1,5 +1,5 @@
 import type { FeatureContext } from "@/runtime/define"
-import { isId } from "@/platform/pageInput"
+import { asUniverseId, type PlaceId, toPlaceId, type UniverseId } from "@/api/ids"
 
 export const GAME = {
 	page: "#content > #game-detail-page",
@@ -17,14 +17,13 @@ export const GAME = {
 	mainContainer: ".btr-game-main-container",
 } as const
 
-export const routePlaceId = ({ params }: FeatureContext): number => Number.parseInt(params[0] ?? "", 10)
+export const routePlaceId = ({ params }: FeatureContext): PlaceId =>
+	toPlaceId(Number.parseInt(params[0] ?? "", 10))
 
 /** Roblox's meta element, which carries the universe and root place ids. */
 export const gameMeta = (ctx: FeatureContext): Promise<HTMLElement | null> =>
 	ctx.waitFor<HTMLElement>(GAME.meta)
 
 /** The universe id from the meta element, or null once the page goes away. */
-export const gameUniverseId = async (ctx: FeatureContext): Promise<number | null> => {
-	const universeId = Number((await gameMeta(ctx))?.dataset["universeId"])
-	return isId(universeId) ? universeId : null
-}
+export const gameUniverseId = async (ctx: FeatureContext): Promise<UniverseId | null> =>
+	asUniverseId(Number((await gameMeta(ctx))?.dataset["universeId"]))

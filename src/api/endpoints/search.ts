@@ -1,5 +1,6 @@
-import { asId, bool, list, listOf, num, opt, shape, str, type Read } from "@/api/check"
+import { bool, list, listOf, num, opt, shape, str, type Read } from "@/api/check"
 import { defineEndpoint } from "@/api/endpoint"
+import { asPlaceId, asUniverseId } from "@/api/ids"
 import { recentGamesOf } from "@/features/home/continueOrder"
 
 const APIS = "https://apis.roblox.com"
@@ -7,8 +8,8 @@ const APIS = "https://apis.roblox.com"
 export type OmniPageType = "all" | "Game"
 
 const readFoundGame = shape({
-	universeId: asId,
-	rootPlaceId: asId,
+	universeId: asUniverseId,
+	rootPlaceId: asPlaceId,
 	name: str,
 	isSponsored: opt(bool, false),
 	canonicalUrlPath: opt(str, ""),

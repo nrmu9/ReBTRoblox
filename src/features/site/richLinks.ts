@@ -1,3 +1,4 @@
+import { toPlaceId } from "@/api/ids"
 import { defineFeature } from "@/runtime/define"
 import { html } from "@/dom/html"
 import { api, orNull } from "@/api"
@@ -44,7 +45,7 @@ const LOOKUPS: Record<LinkKind, Lookup> = {
 	place: {
 		names: async (ids) =>
 			new Map(
-				(await Promise.all(ids.map((id) => getPlaceInfo(id)))).flatMap((place) =>
+				(await Promise.all(ids.map((id) => getPlaceInfo(toPlaceId(id))))).flatMap((place) =>
 					place ? [[place.placeId, place.name] as const] : [],
 				),
 			),

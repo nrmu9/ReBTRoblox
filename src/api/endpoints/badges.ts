@@ -12,6 +12,7 @@ import {
 	str,
 	type Read,
 } from "@/api/check"
+import type { UniverseId } from "@/api/ids"
 import { defineEndpoint } from "@/api/endpoint"
 
 const BADGES = "https://badges.roblox.com/v1"
@@ -96,7 +97,7 @@ export const badges = {
 
 	ofUniverse: defineEndpoint({
 		url: (p: {
-			universeId: number
+			universeId: UniverseId
 			limit: number
 			sortOrder: SortOrder
 			cursor?: string

@@ -1,4 +1,5 @@
 import { isRecord, listOf, num, str } from "@/api/check"
+import { toUniverseId, type UniverseId } from "@/api/ids"
 import { defineEndpoint } from "@/api/endpoint"
 import { THUMBNAIL_STATES, ThumbnailState } from "@/api/enums"
 import { isOneOf } from "@/platform/pageInput"
@@ -82,15 +83,15 @@ const readThumbnail = (json: unknown): Thumbnail | null => {
 }
 
 export interface GameThumbnails {
-	universeId: number
+	universeId: UniverseId
 	thumbnails: Thumbnail[]
 }
 
 const readGameThumbnails = (json: unknown): GameThumbnails | null => {
-	const universeId = isRecord(json) ? num(json["universeId"]) : null
-	return universeId === null
+	const id = isRecord(json) ? num(json["universeId"]) : null
+	return id === null
 		? null
-		: { universeId, thumbnails: listOf(json, "thumbnails", readThumbnail) ?? [] }
+		: { universeId: toUniverseId(id), thumbnails: listOf(json, "thumbnails", readThumbnail) ?? [] }
 }
 
 export const thumbnails = {
@@ -131,7 +132,11 @@ export const thumbnails = {
 	/** Screenshots in each game's own order. At most BATCH.thumbnails games at once. */
 	gameThumbnails: defineEndpoint({
 		url: () => `${THUMBNAILS}/games/multiget/thumbnails`,
-		query: (p: { universeIds: readonly number[]; size: ThumbnailSize; countPerUniverse?: number }) => ({
+		query: (p: {
+			universeIds: readonly UniverseId[]
+			size: ThumbnailSize
+			countPerUniverse?: number
+		}) => ({
 			universeIds: p.universeIds.join(","),
 			size: p.size,
 			countPerUniverse: p.countPerUniverse ?? 1,

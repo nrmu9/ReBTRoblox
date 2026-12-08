@@ -13,6 +13,7 @@ import {
 	str,
 	type Read,
 } from "@/api/check"
+import type { UniverseId } from "@/api/ids"
 import { defineEndpoint } from "@/api/endpoint"
 import { readEconomyCreator } from "@/api/endpoints/economy"
 
@@ -152,21 +153,21 @@ export const store = {
 	}),
 
 	passes: defineEndpoint({
-		url: (p: { universeId: number; pageSize: number; cursor?: string }) =>
+		url: (p: { universeId: UniverseId; pageSize: number; cursor?: string }) =>
 			`${APIS}/game-passes/v1/universes/${p.universeId}/game-passes`,
 		query: (p) => ({ pageSize: p.pageSize, passView: "Full", pageToken: p.cursor || null }),
 		parse: (json) => readPage(json, readGamePass, { items: "gamePasses", next: "nextPageToken" }),
 	}),
 
 	devProducts: defineEndpoint({
-		url: (p: { universeId: number; cursor?: string }) =>
+		url: (p: { universeId: UniverseId; cursor?: string }) =>
 			`${APIS}/developer-products/v2/universes/${p.universeId}/developerproducts`,
 		query: (p) => ({ limit: 400, cursor: p.cursor || null }),
 		parse: (json) => readPage(json, readDevProduct, { items: "developerProducts" }),
 	}),
 
 	storeProducts: defineEndpoint({
-		url: (p: { universeId: number; cursor?: string }) =>
+		url: (p: { universeId: UniverseId; cursor?: string }) =>
 			`${APIS}/experience-store/v1/universes/${p.universeId}/store`,
 		query: (p) => ({ cursor: p.cursor ?? "", limit: 200 }),
 		parse: (json) => readPage(json, readStoreProduct, { items: "developerProducts" }),
@@ -174,7 +175,7 @@ export const store = {
 
 	subscriptions: defineEndpoint({
 		url: () => `${APIS}/v1/subscriptions/active-subscription-products`,
-		query: (p: { universeId: number }) => ({
+		query: (p: { universeId: UniverseId }) => ({
 			subscriptionProductType: 1,
 			subscriptionProviderId: p.universeId,
 		}),
@@ -184,7 +185,7 @@ export const store = {
 	/** The Roblox Shop widgets on a game's page. Roblox's own page sends a fresh request id each time. */
 	shopWidgets: defineEndpoint({
 		url: () => `${APIS}/marketplace-widgets/v1/widgets/shop-widgets`,
-		query: (p: { universeId: number; requestId: string }) => ({
+		query: (p: { universeId: UniverseId; requestId: string }) => ({
 			universeId: p.universeId,
 			requestId: p.requestId,
 		}),

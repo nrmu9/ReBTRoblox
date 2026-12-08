@@ -1,3 +1,4 @@
+import { toUniverseId } from "@/api/ids"
 import { api, orNull } from "@/api"
 import { games as gameCache, thumbnails } from "@/api/cache"
 import { html } from "@/dom/html"
@@ -27,7 +28,7 @@ const details = new Map<number, CardDetails>()
 
 /** Roblox answers some hidden games with a blank entry. Those keep their list's name. */
 const fetchDetails = async (missing: HiddenGame[]) => {
-	const ids = missing.map((game) => game.universeId)
+	const ids = missing.map((game) => toUniverseId(game.universeId))
 
 	const [infos, votes, icons] = await Promise.all([
 		gameCache.getMany(ids),
@@ -36,7 +37,7 @@ const fetchDetails = async (missing: HiddenGame[]) => {
 	])
 
 	for (const game of missing) {
-		const info = infos.get(game.universeId)
+		const info = infos.get(toUniverseId(game.universeId))
 		const vote = votes.find((entry) => entry.id === game.universeId)
 		const icon = icons.get(game.universeId)
 

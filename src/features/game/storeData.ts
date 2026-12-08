@@ -1,12 +1,13 @@
 import { api, orNull, pages } from "@/api"
 import type { ShopOffers } from "@/api/endpoints/store"
+import type { UniverseId } from "@/api/ids"
 
 // Shared by the Store tab's features, so each list is asked for once per game.
 
-const perUniverse = <T>(load: (universeId: number) => Promise<T | null>) => {
-	const cache = new Map<number, Promise<T | null>>()
+const perUniverse = <T>(load: (universeId: UniverseId) => Promise<T | null>) => {
+	const cache = new Map<UniverseId, Promise<T | null>>()
 
-	return (universeId: number): Promise<T | null> => {
+	return (universeId: UniverseId): Promise<T | null> => {
 		let answer = cache.get(universeId)
 
 		if (!answer) {

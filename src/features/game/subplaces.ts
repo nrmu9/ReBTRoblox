@@ -1,3 +1,4 @@
+import type { UniverseId } from "@/api/ids"
 import { defineFeature } from "@/runtime/define"
 import { gameUniverseId } from "@/features/game/dom"
 import { dateSince, dateFormat } from "@/util/date"
@@ -162,7 +163,7 @@ const openTab = (tab: HTMLElement, pane: HTMLElement) => {
 	history.replaceState(readUnknown(history, "state"), "", TAB_HASH)
 }
 
-export const addSubplaces = async (universeId: number, withSort: boolean, signal: AbortSignal) => {
+export const addSubplaces = async (universeId: UniverseId, withSort: boolean, signal: AbortSignal) => {
 	// The first page is asked for with the page, to know if there is more than one place.
 	const first = await orNull(api.develop.places({ universeId }))
 	const firstPlaces = parsePlaces(first?.items ?? [])

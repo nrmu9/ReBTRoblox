@@ -1,3 +1,4 @@
+import type { PlaceId } from "@/api/ids"
 import { defineFeature } from "@/runtime/define"
 import { isId } from "@/platform/pageInput"
 import { routePlaceId } from "@/features/game/dom"
@@ -121,7 +122,7 @@ const buildMenu = (chosen: RegionPick) => {
 	return menu
 }
 
-export const initRegionPlay = (placeId: number, signal: AbortSignal) => {
+export const initRegionPlay = (placeId: PlaceId, signal: AbortSignal) => {
 	let search: AbortController | null = null
 	let statusTimer: ReturnType<typeof setTimeout> | undefined
 	let menu: HTMLElement | null = null

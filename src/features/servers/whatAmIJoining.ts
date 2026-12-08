@@ -1,3 +1,4 @@
+import { type PlaceId, toPlaceId } from "@/api/ids"
 import { places, presence as presenceCache, thumbnails, users } from "@/api/cache"
 import { defineFeature } from "@/runtime/define"
 import { observe, waitFor } from "@/dom/watch"
@@ -166,7 +167,7 @@ const render = (panel: HTMLElement, state: Joining) => {
 	req(panel, ".btr-joining-rows").replaceChildren(...rowsOf(state))
 }
 
-const gameOf = async (placeId: number) => {
+const gameOf = async (placeId: PlaceId) => {
 	const [place, icon] = await Promise.all([
 		places.get(placeId),
 		thumbnails.get({ type: "PlaceIcon", id: placeId, size: ICON_SIZE, format: "Webp" }),
@@ -184,7 +185,7 @@ const startingStatus = (launch: Launch) =>
 				? "Joining a server"
 				: "Roblox picks a server for you"
 
-const lookUpMatch = async (placeId: number, signal: AbortSignal) => {
+const lookUpMatch = async (placeId: PlaceId, signal: AbortSignal) => {
 	let details: ServerDetails | null = null
 
 	for (let tries = 0; tries < MATCH_TRIES && !signal.aborted; tries++) {
@@ -208,7 +209,7 @@ const gather = async (state: Joining, update: () => void, signal: AbortSignal) =
 	let placeId = launch.kind === "follow" ? null : launch.placeId
 
 	const showGame = (id: number) =>
-		gameOf(id).then((game) => {
+		gameOf(toPlaceId(id)).then((game) => {
 			state.gameName = game.name
 			state.icon = game.icon
 			update()
@@ -244,7 +245,7 @@ const gather = async (state: Joining, update: () => void, signal: AbortSignal) =
 					: null
 				: launch.kind === "follow"
 					? await lookUpJoin({ kind: "follow", userId: launch.userId })
-					: await lookUpMatch(launch.placeId, signal)
+					: await lookUpMatch(toPlaceId(launch.placeId), signal)
 	} else if (launch.kind === "follow") {
 		// Their public location costs no join request.
 		const presence = await presenceCache.get(launch.userId, { fresh: true })

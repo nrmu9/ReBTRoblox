@@ -1,3 +1,4 @@
+import type { UniverseId } from "@/api/ids"
 import { defineFeature } from "@/runtime/define"
 import { gameUniverseId } from "@/features/game/dom"
 import { observe, watch } from "@/dom/watch"
@@ -212,7 +213,7 @@ const addPassFilter = (list: HTMLElement, passes: StorePass[], signal: AbortSign
 	)
 }
 
-const markPasses = async (universeId: number, signal: AbortSignal) => {
+const markPasses = async (universeId: UniverseId, signal: AbortSignal) => {
 	const passes = parsePasses(await loadGamePasses(universeId))
 
 	if (signal.aborted || !passes.length) {
@@ -237,7 +238,7 @@ const markPasses = async (universeId: number, signal: AbortSignal) => {
 	watch(PASS_LIST, (list) => addPassFilter(list as HTMLElement, passes, signal), { signal, once: true })
 }
 
-const markProducts = (universeId: number, signal: AbortSignal) => {
+const markProducts = (universeId: UniverseId, signal: AbortSignal) => {
 	let discounts: Promise<Map<number, Discount>> | null = null
 
 	// Asked for only once Roblox shows products of its own.
@@ -293,7 +294,7 @@ const showOffers = async (store: Element, signal: AbortSignal) => {
 	store.prepend(box)
 }
 
-export const initStoreSales = (universeId: number, signal: AbortSignal) => {
+export const initStoreSales = (universeId: UniverseId, signal: AbortSignal) => {
 	watch(
 		"#store",
 		(store) => {

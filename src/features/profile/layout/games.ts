@@ -1,3 +1,4 @@
+import type { PlaceId, UniverseId } from "@/api/ids"
 import { heldSpace, keepSpace } from "@/dom/holdSpace"
 import { api, orNull, succeeded } from "@/api"
 import { confirm } from "@/ui/dialog"
@@ -74,7 +75,7 @@ const gameItem = () => {
 	return item
 }
 
-const removeFromProfile = async (item: HTMLElement, placeId: number, name: string) => {
+const removeFromProfile = async (item: HTMLElement, placeId: PlaceId, name: string) => {
 	const sure = await confirm({
 		title: "Remove from profile?",
 		text: `${name} will no longer be listed on your profile.`,
@@ -94,7 +95,7 @@ const removeFromProfile = async (item: HTMLElement, placeId: number, name: strin
 	}
 }
 
-const ownerMenuItems = (item: HTMLElement, universeId: number, placeId: number, name: string) => {
+const ownerMenuItems = (item: HTMLElement, universeId: UniverseId, placeId: PlaceId, name: string) => {
 	const dashboard = `https://create.roblox.com/dashboard/creations/experiences/${universeId}`
 
 	return [
@@ -122,7 +123,7 @@ const ownerMenuItems = (item: HTMLElement, universeId: number, placeId: number, 
 }
 
 /** The owner's ... over an experience's title, as on Roblox's server rows. */
-const ownerMenu = (item: HTMLElement, universeId: number, placeId: number, name: string) => {
+const ownerMenu = (item: HTMLElement, universeId: UniverseId, placeId: PlaceId, name: string) => {
 	const more = iconButton({
 		icon: "regular-three-dots-horizontal",
 		label: "More options",
@@ -146,7 +147,7 @@ const ownerMenu = (item: HTMLElement, universeId: number, placeId: number, name:
 	return more
 }
 
-const playButton = (placeId: number) => {
+const playButton = (placeId: PlaceId) => {
 	const play = button({ label: "Play", variant: "emphasis", className: "btr-game-playbutton" })
 	play.dataset["placeid"] = String(placeId)
 	return play
@@ -188,7 +189,12 @@ const transition = (item: HTMLElement, open: boolean, instant = false) => {
 	}
 }
 
-const fillItem = async (item: HTMLElement, userId: number, universeId: number, gameDetails: GameDetails) => {
+const fillItem = async (
+	item: HTMLElement,
+	userId: number,
+	universeId: UniverseId,
+	gameDetails: GameDetails,
+) => {
 	const placeId = gameDetails.rootPlaceId
 
 	req(item, "a.btr-game-thumb-container").href =
@@ -265,8 +271,8 @@ export const initGames = async (
 	const listedIds = componentOf(listed, "Experiences")?.experiences ?? []
 	const publicGames = await games
 
-	const listedExperiences: { universeId: number }[] = [
-		...new Set<number>([
+	const listedExperiences: { universeId: UniverseId }[] = [
+		...new Set<UniverseId>([
 			...listedIds.map((experience) => experience.universeId),
 			...(publicGames ?? []).map((game) => game.id),
 		]),

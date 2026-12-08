@@ -1,10 +1,11 @@
+import type { PlaceId, UniverseId } from "@/api/ids"
 import { api, orNull } from "@/api"
 import { gameShots, games, places, thumbnails, users, type ThumbType } from "@/api/cache"
 import { CreatorType } from "@/api/enums"
 
 export interface PlaceInfo {
-	placeId: number
-	universeId: number
+	placeId: PlaceId
+	universeId: UniverseId
 	name: string
 	description: string
 	builder: string
@@ -46,7 +47,7 @@ export interface Maturity {
 
 const str = (value: unknown): string | null => (typeof value === "string" && value ? value : null)
 
-export const getPlaceInfo = async (placeId: number): Promise<PlaceInfo | null> => {
+export const getPlaceInfo = async (placeId: PlaceId): Promise<PlaceInfo | null> => {
 	const place = await places.get(placeId)
 
 	if (!place?.universeId) {
@@ -66,7 +67,7 @@ export const getPlaceInfo = async (placeId: number): Promise<PlaceInfo | null> =
 	}
 }
 
-export const getGameInfo = async (universeId: number): Promise<GameInfo | null> => {
+export const getGameInfo = async (universeId: UniverseId): Promise<GameInfo | null> => {
 	const game = await games.get(universeId)
 
 	if (!game) {
@@ -111,7 +112,7 @@ export const creatorFromPlace = async (place: PlaceInfo): Promise<Creator | null
 	}
 }
 
-export const getPlayability = async (universeId: number): Promise<Playability | null> => {
+export const getPlayability = async (universeId: UniverseId): Promise<Playability | null> => {
 	const found = await orNull(api.games.playability({ universeIds: [universeId] }))
 	const entry = found?.find((item) => item.universeId === universeId)
 
@@ -124,14 +125,14 @@ export const getPlayability = async (universeId: number): Promise<Playability | 
 		: null
 }
 
-export const getVotes = async (universeId: number): Promise<{ up: number; down: number } | null> => {
+export const getVotes = async (universeId: UniverseId): Promise<{ up: number; down: number } | null> => {
 	const found = await orNull(api.games.votes({ universeIds: [universeId] }))
 	const entry = found?.find((item) => item.id === universeId)
 
 	return entry ? { up: entry.upVotes, down: entry.downVotes } : null
 }
 
-export const getMaturity = async (universeId: number): Promise<Maturity | null> => {
+export const getMaturity = async (universeId: UniverseId): Promise<Maturity | null> => {
 	const json = await orNull(api.games.ageRecommendation({ universeId }))
 	const details = json?.ageRecommendationDetails
 	const summary = details?.summary?.ageRecommendation
@@ -149,7 +150,7 @@ export const getMaturity = async (universeId: number): Promise<Maturity | null> 
 	return { label, descriptors }
 }
 
-export const getThumbnails = async (universeId: number, count: number): Promise<string[]> => {
+export const getThumbnails = async (universeId: UniverseId, count: number): Promise<string[]> => {
 	const shots = await gameShots(universeId, "768x432", count)
 	return (shots?.thumbnails ?? []).flatMap((thumb) => (thumb.imageUrl ? [thumb.imageUrl] : []))
 }

@@ -1,5 +1,6 @@
 import { asId, bool, isRecord, opt, readPage, shape, str } from "@/api/check"
 import { defineEndpoint } from "@/api/endpoint"
+import { asPlaceId, asUniverseId } from "@/api/ids"
 
 const INVENTORY = "https://inventory.roblox.com"
 
@@ -16,7 +17,7 @@ const accepted = (json: unknown): true | null =>
 export type CollectionItemType = "asset" | "bundle"
 
 /** A place the user made. Any place of its experience, not only the root. */
-const readCreatedPlace = shape({ placeId: asId, universeId: asId, name: opt(str, "") })
+const readCreatedPlace = shape({ placeId: asPlaceId, universeId: asUniverseId, name: opt(str, "") })
 
 const readOwnedAsset = shape({ assetId: asId })
 

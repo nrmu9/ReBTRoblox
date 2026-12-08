@@ -17,6 +17,7 @@ import {
 	type Read,
 } from "@/api/check"
 import { isKey } from "@/platform/pageInput"
+import { asPlaceId, asUniverseId, type PlaceId, toPlaceId, toUniverseId, type UniverseId } from "@/api/ids"
 import { defineEndpoint } from "@/api/endpoint"
 import type { AccessFilter } from "@/api/enums"
 
@@ -28,11 +29,11 @@ export type { AccessFilter }
 /** An experience as a creator's or a user's favorites list has it. */
 export const readListedGame = shape({
 	/** The universe id. */
-	id: asId,
+	id: asUniverseId,
 	name: opt(str, ""),
 	description: opt(str, ""),
 	creator: opt(shape({ id: asId, type: opt(creatorType, null), name: opt(str, "") }), null),
-	rootPlace: opt(shape({ id: asId }), null),
+	rootPlace: opt(shape({ id: asPlaceId }), null),
 	/** ISO date. */
 	created: opt(str, ""),
 	updated: opt(str, ""),
@@ -92,7 +93,7 @@ export type PrivateServers = Read<typeof readPrivateServers>
 export type ListOrder = "Asc" | "Desc"
 
 export interface Playability {
-	universeId: number
+	universeId: UniverseId
 	isPlayable: boolean
 	/** Such as "Playable" or "GuestProhibited". */
 	playabilityStatus: string | null
@@ -102,7 +103,7 @@ export interface Playability {
 const readPlayability = (json: unknown): Playability | null =>
 	isRecord(json) && isId(json["universeId"])
 		? {
-				universeId: json["universeId"],
+				universeId: toUniverseId(json["universeId"]),
 				isPlayable: json["isPlayable"] === true,
 				playabilityStatus: str(json["playabilityStatus"]),
 				unplayableDisplayText: str(json["unplayableDisplayText"]),
@@ -111,8 +112,8 @@ const readPlayability = (json: unknown): Playability | null =>
 
 export interface GameDetails {
 	/** The universe id. */
-	id: number
-	rootPlaceId: number
+	id: UniverseId
+	rootPlaceId: PlaceId
 	name: string
 	description: string
 	playing: number | null
@@ -128,9 +129,9 @@ export interface GameDetails {
 }
 
 export interface PlaceDetails {
-	placeId: number
-	universeId: number
-	universeRootPlaceId: number
+	placeId: PlaceId
+	universeId: UniverseId
+	universeRootPlaceId: PlaceId
 	name: string
 	description: string
 	builder: string
@@ -155,8 +156,8 @@ export type GameCreator = Read<typeof readCreator>
 const readGame = (json: unknown): GameDetails | null =>
 	isRecord(json) && isId(json["id"]) && typeof json["name"] === "string"
 		? {
-				id: json["id"],
-				rootPlaceId: isId(json["rootPlaceId"]) ? json["rootPlaceId"] : 0,
+				id: toUniverseId(json["id"]),
+				rootPlaceId: toPlaceId(isId(json["rootPlaceId"]) ? json["rootPlaceId"] : 0),
 				name: json["name"],
 				description: str(json["description"]) ?? "",
 				playing: num(json["playing"]),
@@ -172,16 +173,16 @@ const readGame = (json: unknown): GameDetails | null =>
 			}
 		: null
 
-const readVotes = shape({ id: asId, upVotes: asInt, downVotes: asInt })
+const readVotes = shape({ id: asUniverseId, upVotes: asInt, downVotes: asInt })
 
 export type GameVotes = Read<typeof readVotes>
 
 const readPlace = (json: unknown): PlaceDetails | null =>
 	isRecord(json) && isId(json["placeId"])
 		? {
-				placeId: json["placeId"],
-				universeId: num(json["universeId"]) ?? 0,
-				universeRootPlaceId: num(json["universeRootPlaceId"]) ?? 0,
+				placeId: toPlaceId(json["placeId"]),
+				universeId: toUniverseId(num(json["universeId"]) ?? 0),
+				universeRootPlaceId: toPlaceId(num(json["universeRootPlaceId"]) ?? 0),
 				name: str(json["name"]) ?? "",
 				description: str(json["description"]) ?? "",
 				builder: str(json["builder"]) ?? "",
@@ -199,13 +200,13 @@ export const games = {
 	/** At most BATCH.games at once. A lone universe can come back blank, so ask with another. */
 	details: defineEndpoint({
 		url: () => `${GAMES}/games`,
-		query: (p: { universeIds: readonly number[] }) => ({ universeIds: p.universeIds.join(",") }),
+		query: (p: { universeIds: readonly UniverseId[] }) => ({ universeIds: p.universeIds.join(",") }),
 		parse: (json) => listOf(json, "data", readGame),
 	}),
 
 	votes: defineEndpoint({
 		url: () => `${GAMES}/games/votes`,
-		query: (p: { universeIds: readonly number[] }) => ({ universeIds: p.universeIds.join(",") }),
+		query: (p: { universeIds: readonly UniverseId[] }) => ({ universeIds: p.universeIds.join(",") }),
 		parse: (json) => listOf(json, "data", readVotes),
 	}),
 
@@ -217,20 +218,20 @@ export const games = {
 		csrf: false,
 		url: () =>
 			"https://apis.roblox.com/experience-guidelines-api/experience-guidelines/get-age-recommendation",
-		body: (p: { universeId: number }) => ({ universeId: p.universeId }),
+		body: (p: { universeId: UniverseId }) => ({ universeId: p.universeId }),
 		parse: readAgeRecommendation,
 	}),
 
 	/** At most BATCH.games at once. */
 	placeDetails: defineEndpoint({
 		url: () => `${GAMES}/games/multiget-place-details`,
-		query: (p: { placeIds: readonly number[] }) => ({ placeIds: p.placeIds }),
+		query: (p: { placeIds: readonly PlaceId[] }) => ({ placeIds: p.placeIds }),
 		parse: (json) => arrayOf(json, readPlace),
 	}),
 
 	playability: defineEndpoint({
 		url: () => `${GAMES}/games/multiget-playability-status`,
-		query: (p: { universeIds: readonly number[] }) => ({ universeIds: p.universeIds.join(",") }),
+		query: (p: { universeIds: readonly UniverseId[] }) => ({ universeIds: p.universeIds.join(",") }),
 		parse: (json) => arrayOf(json, readPlayability),
 	}),
 
@@ -278,7 +279,7 @@ export const games = {
 
 	servers: defineEndpoint({
 		url: (p: {
-			placeId: number
+			placeId: PlaceId
 			sortOrder: ListOrder
 			excludeFullGames: boolean
 			limit: number
@@ -295,7 +296,7 @@ export const games = {
 
 	/** Private servers the signed-in user can see, with whether joining each is restricted. */
 	privateServers: defineEndpoint({
-		url: (p: { placeId: number; limit: number }) => `${GAMES}/games/${p.placeId}/private-servers`,
+		url: (p: { placeId: PlaceId; limit: number }) => `${GAMES}/games/${p.placeId}/private-servers`,
 		query: (p) => ({ limit: p.limit, sortOrder: "Desc", excludeFullGames: false }),
 		parse: readPrivateServers,
 	}),

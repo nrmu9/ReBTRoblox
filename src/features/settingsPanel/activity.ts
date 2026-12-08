@@ -1,3 +1,4 @@
+import { toUniverseId } from "@/api/ids"
 import { games as gameCache, groups as groupCache } from "@/api/cache"
 import { displayNameOf, isGone, userNames, usernameOf } from "@/features/activity/users"
 import { html } from "@/dom/html"
@@ -272,7 +273,7 @@ export const setupStoredActivity = (modal: OpenSettingsModal) => {
 		}
 
 		const [gameData, groupData] = await Promise.all([
-			games.length ? gameCache.list(games) : null,
+			games.length ? gameCache.list(games.map(toUniverseId)) : null,
 			groups.length ? groupCache.list(groups) : null,
 		])
 

@@ -3,6 +3,7 @@ import { loggedInUserPromise } from "@/runtime/user"
 import { html } from "@/dom/html"
 import { injectScript } from "@/platform/messaging"
 import { isId } from "@/platform/pageInput"
+import { asPlaceId, type PlaceId } from "@/api/ids"
 import { SETTINGS } from "@/platform/settings"
 import { flipBookmark, getBookmarkLists, onBookmarksChange } from "@/features/bookmarks/store"
 import { listsHolding } from "@/features/bookmarks/list"
@@ -42,7 +43,7 @@ const ICON_BUTTON =
 interface Tile {
 	link: HTMLAnchorElement
 	overlay: HTMLElement
-	placeId: number
+	placeId: PlaceId
 	universeId: number | null
 	info: PlaceInfo | null
 }
@@ -50,10 +51,10 @@ interface Tile {
 const tiles = new WeakMap<HTMLAnchorElement, Tile>()
 const shown = new Set<Tile>()
 
-const placeIdOf = (href: string): number | null => {
+const placeIdOf = (href: string): PlaceId | null => {
 	const match = /\/games\/(\d+)/.exec(new URL(href, location.href).pathname)
 	const id = match ? Number(match[1]) : NaN
-	return isId(id) ? id : null
+	return asPlaceId(id)
 }
 
 const universeIdOf = (link: HTMLAnchorElement): number | null => {

@@ -1,8 +1,9 @@
 import { asId, bool, creatorType, isoTime, listOf, opt, readPage, shape, str, type Read } from "@/api/check"
+import { asPlaceId, type UniverseId } from "@/api/ids"
 import { defineEndpoint } from "@/api/endpoint"
 
 const readPlace = shape({
-	id: asId,
+	id: asPlaceId,
 	name: opt(str, ""),
 	isRootPlace: opt(bool, false),
 	created: opt(isoTime, 0),
@@ -36,7 +37,8 @@ export const develop = {
 	}),
 
 	places: defineEndpoint({
-		url: (p: { universeId: number; cursor?: string }) => `${DEVELOP}/v2/universes/${p.universeId}/places`,
+		url: (p: { universeId: UniverseId; cursor?: string }) =>
+			`${DEVELOP}/v2/universes/${p.universeId}/places`,
 		query: (p) => ({ limit: 100, cursor: p.cursor || null }),
 		parse: (json) => readPage(json, readPlace),
 	}),

@@ -1,3 +1,4 @@
+import type { UniverseId } from "@/api/ids"
 import { defineFeature, type FeatureContext } from "@/runtime/define"
 import { html } from "@/dom/html"
 import { find, findAll } from "@/dom/query"
@@ -64,7 +65,7 @@ const findUser = async (username: string): Promise<Target | null | undefined> =>
 	return found ? (user ? { userId: user.id, name: user.displayName || user.name } : null) : undefined
 }
 
-const setup = (ctx: FeatureContext, badges: HTMLElement, universeId: number) => {
+const setup = (ctx: FeatureContext, badges: HTMLElement, universeId: UniverseId) => {
 	const toggle = iconButton({
 		icon: "regular-two-people",
 		label: "Compare badges",

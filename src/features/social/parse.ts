@@ -3,6 +3,7 @@ import { isId } from "@/api/check"
 import type { BlockedPage } from "@/api/endpoints/account"
 import type { GroupMembership } from "@/api/endpoints/groups"
 import type { UserInsights } from "@/api/endpoints/profiles"
+import type { UniverseId } from "@/api/ids"
 
 export type LinkKind = "user" | "group" | "place" | "asset" | "bundle"
 
@@ -136,7 +137,7 @@ export const readMemberships = (list: readonly GroupMembership[], me = 0): Map<n
 // Roblox's insightCase for played together.
 const INSIGHT_PLAYED_TOGETHER = 8
 
-export const mostPlayedTogether = (users: readonly UserInsights[], userId: number): number | null => {
+export const mostPlayedTogether = (users: readonly UserInsights[], userId: number): UniverseId | null => {
 	for (const user of users) {
 		if (user.targetUser !== userId) {
 			continue

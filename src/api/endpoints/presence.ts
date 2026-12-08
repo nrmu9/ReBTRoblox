@@ -1,15 +1,16 @@
 import { isId, isRecord, listOf } from "@/api/check"
 import { defineEndpoint } from "@/api/endpoint"
+import type { PlaceId, UniverseId } from "@/api/ids"
 
 /** userPresenceType is a Presence, though Roblox may add more. */
 export interface RobloxPresence {
 	userId: number
 	userPresenceType: number
 	lastLocation?: string
-	placeId?: number | null
-	rootPlaceId?: number | null
+	placeId?: PlaceId | null
+	rootPlaceId?: PlaceId | null
 	gameId?: string | null
-	universeId?: number | null
+	universeId?: UniverseId | null
 }
 
 // Kept whole because the activity log stores what Roblox sent.

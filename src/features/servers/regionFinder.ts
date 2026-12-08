@@ -1,3 +1,4 @@
+import type { PlaceId } from "@/api/ids"
 import type { ServerDetails, ServerLocation } from "@/platform/messages"
 import { api, orNull } from "@/api"
 import { must } from "@/util"
@@ -18,7 +19,7 @@ export interface FoundServer {
 }
 
 /** Null once stopped. The background lookup runs on and caches its answer for later. */
-const lookUp = (placeId: number, jobId: string, signal: AbortSignal) =>
+const lookUp = (placeId: PlaceId, jobId: string, signal: AbortSignal) =>
 	new Promise<ServerDetails | null>((resolve) => {
 		const stop = () => resolve(null)
 		signal.addEventListener("abort", stop, { once: true })
@@ -28,7 +29,7 @@ const lookUp = (placeId: number, jobId: string, signal: AbortSignal) =>
 		})
 	})
 
-const serversPage = async (placeId: number, cursor: string, signal: AbortSignal) => {
+const serversPage = async (placeId: PlaceId, cursor: string, signal: AbortSignal) => {
 	const page = await orNull(
 		api.games.servers(
 			{ placeId, sortOrder: "Desc", excludeFullGames: true, limit: PAGE_SIZE, cursor },
@@ -46,7 +47,7 @@ const serversPage = async (placeId: number, cursor: string, signal: AbortSignal)
 
 /** Null when no server in the region has room among the ones it could check. */
 export const findServerInRegion = async (
-	placeId: number,
+	placeId: PlaceId,
 	pick: RegionPick,
 	signal: AbortSignal,
 	onChecked: (checked: number) => void,

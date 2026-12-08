@@ -1,3 +1,4 @@
+import { type PlaceId, toPlaceId } from "@/api/ids"
 import { storage, type ActivityProgress } from "@/platform/extensionStorage"
 import { api, orNull, pages } from "@/api"
 import { places as placeDetails } from "@/api/cache"
@@ -186,7 +187,7 @@ const checkBadges = async (userId: number) => {
 	const badges = page?.items.map((badge) => ({
 		id: badge.id,
 		name: badge.displayName || badge.name,
-		placeId: badge.awarder?.id ?? null,
+		placeId: badge.awarder ? toPlaceId(badge.awarder.id) : null,
 	}))
 
 	if (!badges?.length) {
@@ -223,7 +224,7 @@ const checkBadges = async (userId: number) => {
 		return true
 	}
 
-	const placeIds = [...new Set(earned.map((badge) => badge.placeId).filter((id): id is number => !!id))]
+	const placeIds = [...new Set(earned.map((badge) => badge.placeId).filter((id): id is PlaceId => !!id))]
 	const gameNames = new Map((await placeDetails.list(placeIds)).map((place) => [place.placeId, place.name]))
 
 	const db = await openDb()

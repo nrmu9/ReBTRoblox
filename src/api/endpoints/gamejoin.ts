@@ -1,4 +1,5 @@
 import { num, opt, present, shape, str, type Read } from "@/api/check"
+import type { PlaceId } from "@/api/ids"
 import { defineEndpoint, ignoreBody } from "@/api/endpoint"
 import { CLIENT_USER_AGENT } from "@/platform/netRules"
 
@@ -31,13 +32,13 @@ const lookup = <P>(path: string, body: (params: P) => object) =>
 	})
 
 export const gamejoin = {
-	serverInstance: lookup("join-game-instance", (p: { placeId: number; gameId: string }) => p),
+	serverInstance: lookup("join-game-instance", (p: { placeId: PlaceId; gameId: string }) => p),
 	privateServer: lookup(
 		"join-private-game",
-		(p: { placeId: number; accessCode?: string | undefined; linkCode?: string | undefined }) => p,
+		(p: { placeId: PlaceId; accessCode?: string | undefined; linkCode?: string | undefined }) => p,
 	),
 	friendServer: lookup("play-with-user", (p: { userIdToFollow: number }) => p),
-	anyServer: lookup("join-game", (p: { placeId: number }) => p),
+	anyServer: lookup("join-game", (p: { placeId: PlaceId }) => p),
 
 	/** Keeps a place in a friend's server while the client starts. */
 	reserve: defineEndpoint({

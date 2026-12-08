@@ -1,3 +1,4 @@
+import { toUniverseId, type UniverseId } from "@/api/ids"
 import { api, orNull } from "@/api"
 import { BATCH, chunks } from "@/api/helpers"
 import { everyMinute } from "@/platform/everyMinute"
@@ -34,7 +35,7 @@ const write = async (all: ActivityEvent[]) => {
 	announceChange(new Set(events.map((event) => event.userId)))
 }
 
-const checkGames = async (universeIds: number[]) => {
+const checkGames = async (universeIds: UniverseId[]) => {
 	const events: ActivityEvent[] = []
 	const now = Date.now()
 	const full = await isSamplesFull()
@@ -255,7 +256,7 @@ const checkDue = async (games: number[], groups: number[]) => {
 
 		if (dueGames.length) {
 			dueGames.forEach((id) => mark(`game:${id}`))
-			await checkGames(dueGames)
+			await checkGames(dueGames.map(toUniverseId))
 		}
 
 		for (const groupId of groups) {
@@ -319,7 +320,7 @@ const forceNow = async (kind: "game" | "group", id: number): Promise<boolean> =>
 
 		if (kind === "game") {
 			due[`game:${id}`] = Date.now()
-			await checkGames([id])
+			await checkGames([toUniverseId(id)])
 		} else {
 			due[`group:${id}`] = Date.now()
 			await checkGroup(id)

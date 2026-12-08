@@ -3,6 +3,7 @@ import assert from "node:assert/strict"
 import { Batcher, type BatcherOptions } from "@/api/cache/batcher"
 import { thumbnails } from "@/api/cache/thumbnails"
 import { games } from "@/api/cache/games"
+import { toUniverseId } from "@/api/ids"
 import { ownFriends } from "@/api/cache/friends"
 import { btrLocalStorage } from "@/platform/localStorage"
 import type { ThumbRequest } from "@/api/cache"
@@ -332,9 +333,9 @@ test("a game asked for alone is asked with a companion, which isn't returned", a
 	}) as typeof fetch
 
 	try {
-		assert.equal((await games.get(5))?.name, "game 5")
+		assert.equal((await games.get(toUniverseId(5)))?.name, "game 5")
 		assert.deepEqual(asked, ["https://games.roblox.com/v1/games?universeIds=5%2C1818"])
-		assert.equal(games.peek(1818), undefined)
+		assert.equal(games.peek(toUniverseId(1818)), undefined)
 	} finally {
 		globalThis.fetch = original
 	}

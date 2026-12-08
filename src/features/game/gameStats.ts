@@ -1,3 +1,4 @@
+import type { PlaceId, UniverseId } from "@/api/ids"
 import { api, orNull } from "@/api"
 import { games as gameCache } from "@/api/cache"
 import { defineFeature } from "@/runtime/define"
@@ -99,7 +100,7 @@ class LiveCount {
 	}
 }
 
-const startLiveStats = (universeId: number, exact: boolean, signal: AbortSignal) => {
+const startLiveStats = (universeId: UniverseId, exact: boolean, signal: AbortSignal) => {
 	const format = (value: number) => (exact ? formatNumber(value) : compact(value))
 	const vote = (id: string) =>
 		new LiveCount(
@@ -208,7 +209,7 @@ const startLiveStats = (universeId: number, exact: boolean, signal: AbortSignal)
 	run()
 }
 
-const sessionsIn = async (placeId: number) => {
+const sessionsIn = async (placeId: PlaceId) => {
 	const userId = await loggedInUserPromise
 
 	if (userId <= 0) {
@@ -231,7 +232,7 @@ const sessionsIn = async (placeId: number) => {
 
 const when = (at: number) => dateFormat(new Date(at), `MMM D, ${clockFormat()}`)
 
-const addPlaytime = async (placeId: number, signal: AbortSignal) => {
+const addPlaytime = async (placeId: PlaceId, signal: AbortSignal) => {
 	const sessions = await sessionsIn(placeId)
 	const total = sessions.reduce((sum, session) => sum + session.end - session.from, 0)
 
@@ -254,7 +255,7 @@ const addPlaytime = async (placeId: number, signal: AbortSignal) => {
 	})
 }
 
-const addRecentServers = async (placeId: number, signal: AbortSignal) => {
+const addRecentServers = async (placeId: PlaceId, signal: AbortSignal) => {
 	const sessions = await sessionsIn(placeId)
 	const servers = new Map<string, { from: number; time: number }>()
 

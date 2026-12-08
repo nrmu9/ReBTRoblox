@@ -1,3 +1,4 @@
+import type { UniverseId } from "@/api/ids"
 import { html } from "@/dom/html"
 import { api, orNull, pages } from "@/api"
 import type { GamePassEntry } from "@/api/endpoints/store"
@@ -40,14 +41,14 @@ const readPass = (pass: GamePassEntry): Pass => ({
 	isOwned: pass.isOwned,
 })
 
-const getPasses = async (universeId: number): Promise<Pass[] | null> => {
+const getPasses = async (universeId: UniverseId): Promise<Pass[] | null> => {
 	const passes = (await loadGamePasses(universeId))?.map(readPass)
 
 	// On-sale passes first, as Roblox's store lists only those.
 	return passes?.toSorted((a, b) => Number(a.price === null) - Number(b.price === null)) ?? null
 }
 
-const getProducts = async (universeId: number): Promise<Product[] | null> => {
+const getProducts = async (universeId: UniverseId): Promise<Product[] | null> => {
 	const products = await pages(api.store.storeProducts, { universeId }, { maxPages: MAX_PAGES })
 
 	return (
@@ -60,7 +61,7 @@ const getProducts = async (universeId: number): Promise<Product[] | null> => {
 	)
 }
 
-const getSubscriptions = async (universeId: number): Promise<Subscription[] | null> => {
+const getSubscriptions = async (universeId: UniverseId): Promise<Subscription[] | null> => {
 	const subscriptions = await orNull(api.store.subscriptions({ universeId }))
 
 	if (!subscriptions) {
@@ -113,7 +114,7 @@ const passCard = (pass: Pass, src: string | undefined) => {
 	return card
 }
 
-const productCard = (product: Product, universeId: number, src: string | undefined) => {
+const productCard = (product: Product, universeId: UniverseId, src: string | undefined) => {
 	const card = html`<li class="list-item developer-product-tile">
 		<div class="store-card">
 			<div class="store-product-card-thumbnail">
@@ -164,7 +165,7 @@ const subscriptionCard = (sub: Subscription, src: string | undefined) => {
 	return card
 }
 
-export const loadStore = async (pane: HTMLElement, universeId: number, place: PlaceInfo) => {
+export const loadStore = async (pane: HTMLElement, universeId: UniverseId, place: PlaceInfo) => {
 	pane.classList.add("section-content")
 	pane.append(html`<div class="spinner spinner-default"></div>`)
 

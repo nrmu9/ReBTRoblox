@@ -1,3 +1,4 @@
+import { toPlaceId } from "@/api/ids"
 import { watch } from "@/dom/watch"
 import { html } from "@/dom/html"
 import { isId } from "@/platform/pageInput"
@@ -37,7 +38,7 @@ export const subplaceName = async (placeId: unknown, rootPlaceId?: unknown): Pro
 		return saved[0] === placeId ? null : saved[1]
 	}
 
-	const info = await getPlaceInfo(placeId)
+	const info = await getPlaceInfo(toPlaceId(placeId))
 
 	if (!info?.name) {
 		return null

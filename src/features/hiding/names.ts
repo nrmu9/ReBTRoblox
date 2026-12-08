@@ -1,3 +1,4 @@
+import { toUniverseId } from "@/api/ids"
 import { api, orNull } from "@/api"
 import { games as gameCache, groups as groupCache, users as userCache } from "@/api/cache"
 import { BATCH, chunks } from "@/api/helpers"
@@ -41,7 +42,7 @@ const ask = async (kind: HideKind, ids: number[]): Promise<Map<number, KnownName
 	const found = new Map<number, KnownName>()
 
 	if (kind === "game") {
-		for (const game of await gameCache.list(ids)) {
+		for (const game of await gameCache.list(ids.map(toUniverseId))) {
 			found.set(game.id, [game.name, game.rootPlaceId])
 		}
 	} else if (kind === "user") {

@@ -1,3 +1,4 @@
+import type { PlaceId } from "@/api/ids"
 import { places } from "@/api/cache"
 import { isId, isInt, isRecord } from "@/platform/pageInput"
 
@@ -50,7 +51,7 @@ export const parsePlaceDetails = (json: unknown): Map<number, PlaceInfo> => {
 	return places
 }
 
-export const getPlaceInfo = async (placeId: number): Promise<PlaceInfo | null> => {
+export const getPlaceInfo = async (placeId: PlaceId): Promise<PlaceInfo | null> => {
 	const place = await places.get(placeId)
 	return place && (parsePlaceDetails([place]).get(placeId) ?? null)
 }

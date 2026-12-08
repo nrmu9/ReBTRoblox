@@ -1,4 +1,5 @@
 import { asId, isoTime, list, listOf, num, opt, shape, type Read, type Reader } from "@/api/check"
+import type { UniverseId } from "@/api/ids"
 import { defineEndpoint } from "@/api/endpoint"
 
 const eventId: Reader<string> = (value) => (typeof value === "string" && /^\d+$/.test(value) ? value : null)
@@ -31,14 +32,14 @@ export const events = {
 	}),
 
 	upcoming: defineEndpoint({
-		url: (p: { universeId: number; from: Date }) =>
+		url: (p: { universeId: UniverseId; from: Date }) =>
 			`${EVENTS}/v1/universes/${p.universeId}/virtual-events`,
 		query: (p) => ({ fromUtc: p.from.toISOString() }),
 		parse: readEvents,
 	}),
 
 	past: defineEndpoint({
-		url: (p: { universeId: number; before: Date; limit: number }) =>
+		url: (p: { universeId: UniverseId; before: Date; limit: number }) =>
 			`${EVENTS}/v2/universes/${p.universeId}/experience-events`,
 		query: (p) => ({ endsBefore: p.before.toISOString(), visibility: "public", limit: p.limit }),
 		parse: readEvents,

@@ -7,6 +7,7 @@ import type { BundleDetails } from "@/api/endpoints/catalog"
 import type { AssetDetails } from "@/api/endpoints/economy"
 import type { PassInfo } from "@/api/endpoints/store"
 import type { GameThumbnails, ThumbnailSize } from "@/api/endpoints/thumbnails"
+import type { UniverseId } from "@/api/ids"
 import { MINUTE, SECOND } from "@/util/time"
 
 // Each feature on an item page asks for its details. A short cache lets them share one answer.
@@ -42,7 +43,7 @@ export const bundleDetails: ById<BundleDetails> = byId((bundleId) => api.catalog
 export const passInfo: ById<PassInfo> = byId((passId) => inBackground("store.passInfo", { passId }))
 
 interface ShotsRequest {
-	universeId: number
+	universeId: UniverseId
 	size: ThumbnailSize
 	count: number
 }
@@ -67,7 +68,7 @@ const shotsBatcher = new Batcher<ShotsRequest, GameThumbnails>({
 })
 
 export const gameShots = (
-	universeId: number,
+	universeId: UniverseId,
 	size: ThumbnailSize,
 	count = 1,
 ): Promise<GameThumbnails | null> => shotsBatcher.get({ universeId, size, count })

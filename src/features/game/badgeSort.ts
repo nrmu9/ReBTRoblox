@@ -1,7 +1,7 @@
+import { asUniverseId, type UniverseId } from "@/api/ids"
 import { defineFeature } from "@/runtime/define"
 import { watch } from "@/dom/watch"
 import { html } from "@/dom/html"
-import { isId } from "@/api/check"
 import {
 	BADGE_SORTS,
 	isBadgeSort,
@@ -39,7 +39,7 @@ const fetchOwned = async (userId: number, badgeIds: number[]): Promise<Set<numbe
 	return new Set([...dates].filter(([, date]) => date !== false).map(([id]) => id))
 }
 
-const getOwned = async (universeId: number, badges: GameBadge[]) => {
+const getOwned = async (universeId: UniverseId, badges: GameBadge[]) => {
 	const userId = await loggedInUserPromise
 
 	if (userId <= 0) {
@@ -113,7 +113,7 @@ const savedSort = (): BadgeSort => {
 	return isBadgeSort(value) ? value : "default"
 }
 
-const setup = (container: HTMLElement, universeId: number, signal: AbortSignal) => {
+const setup = (container: HTMLElement, universeId: UniverseId, signal: AbortSignal) => {
 	if (container.querySelector(":scope .btr-badge-tools")) {
 		return
 	}
@@ -263,9 +263,9 @@ export const initBadgeSort = (signal: AbortSignal): void => {
 	watch(
 		"#game-detail-meta-data",
 		(meta) => {
-			const universeId = Number((meta as HTMLElement).dataset["universeId"])
+			const universeId = asUniverseId(Number(meta.getAttribute("data-universe-id")))
 
-			if (isId(universeId)) {
+			if (universeId) {
 				watch(
 					".badge-container",
 					(container) => setup(container as HTMLElement, universeId, signal),

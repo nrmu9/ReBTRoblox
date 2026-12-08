@@ -10,6 +10,7 @@ import { delay } from "@/util"
 import type { RobloxPresence } from "@/api/helpers"
 import { readPresence } from "@/api/endpoints/presence"
 import { isId } from "@/api/check"
+import { asUniverseId } from "@/api/ids"
 import { button } from "@/ui/button"
 import { dialog } from "@/ui/dialog"
 import { spinner } from "@/ui/spinner"
@@ -200,10 +201,11 @@ const currentGame = async (userId: number): Promise<Current> => {
 		return "hidden"
 	}
 
-	const [info, icons] = isId(universeId)
+	const known = asUniverseId(universeId)
+	const [info, icons] = known
 		? await Promise.all([
-				gameCache.get(universeId),
-				thumbnails.getMany("GameIcon", [universeId], "50x50", { placeholders: true }),
+				gameCache.get(known),
+				thumbnails.getMany("GameIcon", [known], "50x50", { placeholders: true }),
 			])
 		: [null, null]
 

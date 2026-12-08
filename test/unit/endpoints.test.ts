@@ -3,6 +3,7 @@ import assert from "node:assert/strict"
 import { endpointOf, type EndpointName, type ParamsOf } from "@/api"
 import { endpointRequest } from "@/api/endpoint"
 import { withQuery } from "@/api/request"
+import { toPlaceId, toUniverseId } from "@/api/ids"
 
 /** The address an endpoint asks, query included. */
 const urlOf = <N extends EndpointName>(name: N, params: ParamsOf<N>): string => {
@@ -25,7 +26,7 @@ test("endpoints ask the same addresses the old raw requests did", () => {
 		],
 		[
 			urlOf("badges.ofUniverse", {
-				universeId: 7,
+				universeId: toUniverseId(7),
 				limit: 100,
 				sortOrder: "Asc",
 				languageCode: "en_us",
@@ -47,7 +48,7 @@ test("endpoints ask the same addresses the old raw requests did", () => {
 		],
 		[
 			urlOf("games.servers", {
-				placeId: 9,
+				placeId: toPlaceId(9),
 				sortOrder: "Desc",
 				excludeFullGames: true,
 				limit: 100,
@@ -56,7 +57,7 @@ test("endpoints ask the same addresses the old raw requests did", () => {
 			"https://games.roblox.com/v1/games/9/servers/Public?sortOrder=Desc&excludeFullGames=true&limit=100&cursor=",
 		],
 		[
-			urlOf("games.privateServers", { placeId: 9, limit: 100 }),
+			urlOf("games.privateServers", { placeId: toPlaceId(9), limit: 100 }),
 			"https://games.roblox.com/v1/games/9/private-servers?limit=100&sortOrder=Desc&excludeFullGames=false",
 		],
 		[
@@ -84,11 +85,11 @@ test("endpoints ask the same addresses the old raw requests did", () => {
 			"https://catalog.roblox.com/v1/catalog/items/3/details?itemType=Asset",
 		],
 		[
-			urlOf("store.storeProducts", { universeId: 4 }),
+			urlOf("store.storeProducts", { universeId: toUniverseId(4) }),
 			"https://apis.roblox.com/experience-store/v1/universes/4/store?cursor=&limit=200",
 		],
 		[
-			urlOf("store.passes", { universeId: 4, pageSize: 100 }),
+			urlOf("store.passes", { universeId: toUniverseId(4), pageSize: 100 }),
 			"https://apis.roblox.com/game-passes/v1/universes/4/game-passes?pageSize=100&passView=Full",
 		],
 		[

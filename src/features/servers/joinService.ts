@@ -1,3 +1,4 @@
+import { toPlaceId } from "@/api/ids"
 import { delay } from "@/util"
 import { contentScript } from "@/platform/messaging"
 import { api, isApiError } from "@/api"
@@ -62,14 +63,14 @@ const joinLookup = (lookup: JoinLookup) => () => {
 	switch (lookup.kind) {
 		case "private":
 			return api.gamejoin.privateServer({
-				placeId: lookup.placeId,
+				placeId: toPlaceId(lookup.placeId),
 				accessCode: lookup.accessCode ?? undefined,
 				linkCode: lookup.linkCode ?? undefined,
 			})
 		case "follow":
 			return api.gamejoin.friendServer({ userIdToFollow: lookup.userId })
 		case "game":
-			return api.gamejoin.anyServer({ placeId: lookup.placeId })
+			return api.gamejoin.anyServer({ placeId: toPlaceId(lookup.placeId) })
 		default:
 			return assertNever(lookup)
 	}
@@ -112,7 +113,7 @@ export const startJoinService = () => {
 			respond(
 				await inTurn(() =>
 					askJoinService(() =>
-						api.gamejoin.serverInstance({ placeId: info.placeId, gameId: info.jobId }),
+						api.gamejoin.serverInstance({ placeId: toPlaceId(info.placeId), gameId: info.jobId }),
 					),
 				),
 			)

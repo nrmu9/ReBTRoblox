@@ -1,3 +1,4 @@
+import type { UniverseId } from "@/api/ids"
 import type { DevProductEntry } from "@/api/endpoints/store"
 import { defineFeature } from "@/runtime/define"
 import { gameUniverseId } from "@/features/game/dom"
@@ -37,7 +38,7 @@ interface SaleInfo {
 	shopNames: Map<string, string>
 }
 
-const productCard = (product: DevProduct, universeId: number, discount: Discount | undefined) => {
+const productCard = (product: DevProduct, universeId: UniverseId, discount: Discount | undefined) => {
 	const card = html`<li class="list-item btr-dev-product">
 		<div class="store-card">
 			<a
@@ -73,7 +74,7 @@ const productCard = (product: DevProduct, universeId: number, discount: Discount
 
 const buildSection = (
 	products: DevProduct[],
-	universeId: number,
+	universeId: UniverseId,
 	signal: AbortSignal,
 	sales: SaleInfo | null,
 ) => {
@@ -179,7 +180,7 @@ const buildSection = (
 }
 
 const loadSaleInfo = async (
-	universeId: number,
+	universeId: UniverseId,
 	raw: readonly DevProductEntry[] | null,
 ): Promise<SaleInfo> => {
 	const shopIds = new Map<string, Set<number>>()
@@ -195,7 +196,7 @@ const loadSaleInfo = async (
 	return { discounts: productDiscounts(raw), shopIds, shopNames }
 }
 
-export const addDevProducts = (universeId: number, signal: AbortSignal, withSales: boolean) => {
+export const addDevProducts = (universeId: UniverseId, signal: AbortSignal, withSales: boolean) => {
 	let started = false
 
 	watch(

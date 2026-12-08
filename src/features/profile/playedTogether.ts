@@ -1,3 +1,4 @@
+import type { UniverseId } from "@/api/ids"
 import { defineFeature } from "@/runtime/define"
 import { profileViewer } from "@/features/profile/viewer"
 import { watch } from "@/dom/watch"
@@ -21,7 +22,7 @@ interface Game {
 	icon: string
 }
 
-const gameOf = async (universeId: number): Promise<Game | null> => {
+const gameOf = async (universeId: UniverseId): Promise<Game | null> => {
 	const [game, icon] = await Promise.all([
 		games.get(universeId),
 		thumbnails.lookup({ type: "GameIcon", id: universeId, size: "50x50", format: "Webp" }),

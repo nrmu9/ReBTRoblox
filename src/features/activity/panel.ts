@@ -1,3 +1,4 @@
+import { toUniverseId } from "@/api/ids"
 import { games as gameDetails, groups as groupCache } from "@/api/cache"
 import { emit, listen } from "@/dom/btrEvents"
 import { storage, type ActivityProgress } from "@/platform/extensionStorage"
@@ -50,7 +51,7 @@ interface Info {
 
 const gameInfo = async (ids: number[]): Promise<Map<number, Info>> =>
 	new Map(
-		(await gameDetails.list(ids)).map((game) => [
+		(await gameDetails.list(ids.map(toUniverseId))).map((game) => [
 			game.id,
 			{
 				name: game.name,

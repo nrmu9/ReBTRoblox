@@ -1,3 +1,4 @@
+import { asPlaceId, type PlaceId, type UniverseId } from "@/api/ids"
 import { defineFeature } from "@/runtime/define"
 import { waitFor, watch } from "@/dom/watch"
 import { html } from "@/dom/html"
@@ -242,7 +243,7 @@ const maturityDetails = (maturity: Maturity) =>
 		</div>
 	</div>`
 
-const loadBadges = async (section: HTMLElement, universeId: number) => {
+const loadBadges = async (section: HTMLElement, universeId: UniverseId) => {
 	const badges = await getBadges(universeId, false)
 
 	if (!badges?.length) {
@@ -274,7 +275,7 @@ const loadBadges = async (section: HTMLElement, universeId: number) => {
 	section.hidden = false
 }
 
-const tabs = (page: HTMLElement, universeId: number, place: PlaceInfo) => {
+const tabs = (page: HTMLElement, universeId: UniverseId, place: PlaceInfo) => {
 	let storeLoaded = false
 
 	const select = (name: string) => {
@@ -427,7 +428,7 @@ const buildPage = ({ place, game, creator, playability, votes, maturity }: PageD
 
 let renderedPlace: number | null = null
 
-const renderPrivateGame = async (placeId: number, signal: AbortSignal) => {
+const renderPrivateGame = async (placeId: PlaceId, signal: AbortSignal) => {
 	if (renderedPlace === placeId) {
 		return
 	}
@@ -492,9 +493,9 @@ export const privateGameFeature = defineFeature({
 	id: "privateGame",
 	pages: "privategame",
 	async run(ctx) {
-		const placeId = Number.parseInt(ctx.params[0] ?? "", 10)
+		const placeId = asPlaceId(Number.parseInt(ctx.params[0] ?? "", 10))
 
-		if (Number.isSafeInteger(placeId) && placeId > 0) {
+		if (placeId) {
 			await renderPrivateGame(placeId, ctx.signal)
 		}
 	},

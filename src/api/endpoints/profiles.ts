@@ -16,6 +16,7 @@ import {
 	type Reader,
 } from "@/api/check"
 import { defineEndpoint } from "@/api/endpoint"
+import { looseUniverseId } from "@/api/ids"
 import { SECOND } from "@/util/time"
 
 export type EntityType = "Asset" | "Bundle"
@@ -36,7 +37,7 @@ const readInsight = shape({
 	friendRequestOriginInsight: opt(shape({ friendRequestOriginSource: opt(asInt) })),
 	friendshipAgeInsight: opt(shape({ friendsSinceDateTime: opt(protoTime) })),
 	accountCreationDateInsight: opt(shape({ accountCreatedDateTime: opt(protoTime) })),
-	playedTogetherInsight: opt(shape({ mostFrequentUniverseId: opt(looseId) })),
+	playedTogetherInsight: opt(shape({ mostFrequentUniverseId: opt(looseUniverseId) })),
 })
 
 export type ProfileInsight = Read<typeof readInsight>
@@ -82,7 +83,7 @@ const readComponents = shape({
 	About: opt(readAbout),
 	Actions: opt(readActions),
 	UserProfileHeader: opt(readHeader),
-	Experiences: opt(shape({ experiences: opt(list(shape({ universeId: looseId })), []) })),
+	Experiences: opt(shape({ experiences: opt(list(shape({ universeId: looseUniverseId })), []) })),
 	CurrentlyWearing: opt(shape({ assets: opt(list(shape({ assetId: looseId })), []) })),
 })
 

@@ -1,3 +1,4 @@
+import type { PlaceId } from "@/api/ids"
 import { thumbnails } from "@/api/cache"
 import type { PrivateServers } from "@/api/endpoints/games"
 import { api, orNull } from "@/api"
@@ -43,7 +44,7 @@ export const parsePrivateServers = (json: PrivateServers): ServerList => ({
 
 const lists = new Map<number, { at: number; list: Promise<ServerList | null> }>()
 
-const loadList = async (placeId: number, myId: number): Promise<ServerList | null> => {
+const loadList = async (placeId: PlaceId, myId: number): Promise<ServerList | null> => {
 	const json = await orNull(api.games.privateServers({ placeId, limit: PAGE_SIZE }))
 
 	if (!json) {
@@ -63,7 +64,7 @@ const loadList = async (placeId: number, myId: number): Promise<ServerList | nul
 	return list
 }
 
-export const getPrivateServers = (placeId: number, myId: number): Promise<ServerList | null> => {
+export const getPrivateServers = (placeId: PlaceId, myId: number): Promise<ServerList | null> => {
 	const kept = lists.get(placeId)
 
 	if (kept && Date.now() - kept.at < KEEP_MS) {

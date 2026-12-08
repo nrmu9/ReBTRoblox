@@ -1,18 +1,33 @@
 import type { Ask, Batcher } from "@/api/cache/batcher"
 
-export interface ByIdService<V> {
-	get(id: number, ask?: Ask): Promise<V | null>
-	getMany(ids: readonly number[], ask?: Ask): Promise<Map<number, V>>
-	list(ids: readonly number[], ask?: Ask): Promise<V[]>
-	peek(id: number): V | undefined
+export interface ByIdService<V, K extends number = number> {
+	get(id: K, ask?: Ask): Promise<V | null>
+	getMany(ids: readonly K[], ask?: Ask): Promise<Map<K, V>>
+	list(ids: readonly K[], ask?: Ask): Promise<V[]>
+	peek(id: K): V | undefined
 	remember(values: readonly V[]): void
-	forget(id?: number): void
+	forget(id?: K): void
 }
 
-export const byIdService = <V>(batcher: Batcher<number, V>, idOf: (value: V) => number): ByIdService<V> => {
-	const getMany = async (ids: readonly number[], ask?: Ask) => {
-		const found = await batcher.getMany([...new Set(ids)], ask)
-		return new Map([...found].map(([key, value]) => [Number(key), value]))
+/** The batcher must key by String(id). */
+export const byIdService = <V, K extends number = number>(
+	batcher: Batcher<K, V>,
+	idOf: (value: V) => K,
+): ByIdService<V, K> => {
+	const getMany = async (ids: readonly K[], ask?: Ask) => {
+		const unique = [...new Set(ids)]
+		const found = await batcher.getMany(unique, ask)
+		const out = new Map<K, V>()
+
+		for (const id of unique) {
+			const value = found.get(String(id))
+
+			if (value !== undefined) {
+				out.set(id, value)
+			}
+		}
+
+		return out
 	}
 
 	return {

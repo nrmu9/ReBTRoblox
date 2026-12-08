@@ -1,3 +1,4 @@
+import type { PlaceId } from "@/api/ids"
 import { defineFeature } from "@/runtime/define"
 import { button as foundationButton, setButtonLabel } from "@/ui/button"
 import { injectScript } from "@/platform/messaging"
@@ -12,14 +13,14 @@ const REGION_LOOKUPS = 10
 const SERVERS_READ = 25
 const RESET_AFTER = 3000
 
-const lookUpLocation = (placeId: number, jobId: string): Promise<ServerLocation | null> =>
+const lookUpLocation = (placeId: PlaceId, jobId: string): Promise<ServerLocation | null> =>
 	new Promise((resolve) =>
 		getServerDetails(placeId, jobId, (details) =>
 			resolve(details.kind === "located" ? details.location : null),
 		),
 	)
 
-const smallestServer = async (placeId: number, button: HTMLButtonElement) => {
+const smallestServer = async (placeId: PlaceId, button: HTMLButtonElement) => {
 	const page = await api.games.servers(
 		{ placeId, sortOrder: "Asc", excludeFullGames: true, limit: SERVERS_READ },
 		{ retries: 0 },
@@ -61,7 +62,7 @@ const smallestServer = async (placeId: number, button: HTMLButtonElement) => {
 	return { server: null, region }
 }
 
-const joinButton = (placeId: number) => {
+const joinButton = (placeId: PlaceId) => {
 	const button = foundationButton({ label: "Join Smallest", size: "small", className: "btr-join-smallest" })
 	button.title = "Joins the public server with the fewest players"
 
