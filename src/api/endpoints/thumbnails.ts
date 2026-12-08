@@ -3,7 +3,6 @@ import { defineEndpoint } from "@/api/endpoint"
 
 const THUMBNAILS = "https://thumbnails.roblox.com/v1"
 
-/** Each kind of thumbnail and the query key its ids go in. */
 export const THUMBNAIL_KINDS = {
 	"users/avatar-headshot": "userIds",
 	"users/avatar": "userIds",

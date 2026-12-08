@@ -32,7 +32,6 @@ export const store = {
 		parse: (json) => readPage(json, asRecord, { items: "developerProducts" }),
 	}),
 
-	/** The products a game's own store lists. */
 	storeProducts: defineEndpoint({
 		url: (p: { universeId: number; cursor?: string }) =>
 			`${APIS}/experience-store/v1/universes/${p.universeId}/store`,

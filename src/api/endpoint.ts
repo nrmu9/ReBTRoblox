@@ -68,7 +68,6 @@ export const endpointRequest = <P, T>(
 	sender: { name, write: endpoint.write === true, what: endpoint.write ? endpoint.what : "lookup" },
 })
 
-/** Every endpoint call goes through here. */
 export const callEndpoint = <P, T>(
 	name: string,
 	endpoint: Endpoint<P, T>,

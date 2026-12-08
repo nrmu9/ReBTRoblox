@@ -20,7 +20,6 @@ export interface RequestOptions {
 	method?: Method | undefined
 	query?: Query | undefined
 	json?: unknown
-	/** For the rare form body. */
 	body?: BodyInit | undefined
 	headers?: Readonly<Record<string, string>> | undefined
 	signal?: AbortSignal | null | undefined
