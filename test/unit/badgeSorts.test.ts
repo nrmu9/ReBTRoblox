@@ -9,6 +9,7 @@ import {
 } from "@/features/game/badgeSorts"
 import { list } from "@/api/check"
 import { readBadge } from "@/api/endpoints/badges"
+import { toBadgeId } from "@/api/ids"
 
 const parseBadges = (json: unknown[]) => fromList(list(readBadge)(json) ?? [])
 
@@ -20,7 +21,7 @@ const badge = (
 	wonEver: number,
 	wonYesterday = 0,
 ): GameBadge => ({
-	id,
+	id: toBadgeId(id),
 	name,
 	description: "",
 	created: Date.parse(created),

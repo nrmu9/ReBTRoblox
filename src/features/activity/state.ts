@@ -5,13 +5,13 @@ import type { GroupEntry, ProfileSnapshot } from "@/features/activity/diff"
 import type { RequestDirection } from "@/features/activity/requestStep"
 import type { Point } from "@/features/activity/samples"
 import { CHECK_KINDS, type UserChecks, type WatchChecks } from "@/features/activity/schedule"
-import { asUserId, asUserIds, type UserId } from "@/api/ids"
+import { asBadgeIds, asUserId, asUserIds, type BadgeId, type UserId } from "@/api/ids"
 
 // The activity database's snapshots and check times, by key, each with the reader its value
 // goes through. Older versions' values read as before: a reader only drops what nothing wrote.
 
 export interface BadgeSnapshot {
-	ids: number[]
+	ids: BadgeId[]
 	checkedAt: number
 }
 
@@ -229,7 +229,7 @@ const readProfile: Reader<ProfileSnapshot> = (value) => {
 }
 
 const readBadges: Reader<BadgeSnapshot> = (value) => {
-	const list = isRecord(value) ? ids(value["ids"]) : null
+	const list = isRecord(value) ? asBadgeIds(value["ids"]) : null
 	const checkedAt = isRecord(value) ? num(value["checkedAt"]) : null
 	return list && checkedAt !== null ? { ids: list, checkedAt } : null
 }

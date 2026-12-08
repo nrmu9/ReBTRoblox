@@ -2,7 +2,7 @@ import type { FeatureContext } from "@/runtime/define"
 import { html } from "@/dom/html"
 import { isOneOf } from "@/platform/pageInput"
 import type { ToolItem } from "@/features/assetTools/item"
-import { type AssetId, type BundleId, toAssetId, toBundleId } from "@/api/ids"
+import { type AssetId, type BadgeId, type BundleId, toAssetId, toBadgeId, toBundleId } from "@/api/ids"
 
 export const ITEM = {
 	content: "#content",
@@ -25,7 +25,7 @@ export type ItemRoute =
 	| { category: "catalog" | "library"; id: AssetId }
 	| { category: "bundles"; id: BundleId }
 	| { category: "game-pass"; id: number }
-	| { category: "badges"; id: number }
+	| { category: "badges"; id: BadgeId }
 
 /** The kind and id from the address, or null for one the page doesn't know. */
 export const itemRoute = ({ params }: FeatureContext): ItemRoute | null => {
@@ -42,6 +42,8 @@ export const itemRoute = ({ params }: FeatureContext): ItemRoute | null => {
 			return { category, id: toAssetId(id) }
 		case "bundles":
 			return { category, id: toBundleId(id) }
+		case "badges":
+			return { category, id: toBadgeId(id) }
 		default:
 			return { category, id }
 	}

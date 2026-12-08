@@ -3,7 +3,7 @@ import assert from "node:assert/strict"
 import { endpointOf, loadEndpoints, type EndpointName, type ParamsOf } from "@/api"
 import { endpointRequest } from "@/api/endpoint"
 import { withQuery } from "@/api/request"
-import { toBundleId, toGroupId, toPlaceId, toUniverseId, toUserId } from "@/api/ids"
+import { toBadgeId, toBundleId, toGroupId, toPlaceId, toUniverseId, toUserId } from "@/api/ids"
 
 await loadEndpoints()
 
@@ -37,7 +37,7 @@ test("endpoints ask the same addresses the old raw requests did", () => {
 			"https://badges.roblox.com/v1/universes/7/badges?languageCode=en_us&limit=100&sortOrder=Asc&cursor=c",
 		],
 		[
-			urlOf("badges.awardedDates", { userId: toUserId(1), badgeIds: [2, 3] }),
+			urlOf("badges.awardedDates", { userId: toUserId(1), badgeIds: [toBadgeId(2), toBadgeId(3)] }),
 			"https://badges.roblox.com/v1/users/1/badges/awarded-dates?badgeIds=2%2C3",
 		],
 		[

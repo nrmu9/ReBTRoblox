@@ -4,7 +4,7 @@ import { awarded } from "@/api/cache"
 import { html } from "@/dom/html"
 import { req } from "@/dom/query"
 import { injectScript } from "@/platform/messaging"
-import { flag, ids, pageEvent } from "@/platform/pageEvents"
+import { flag, pageEvent } from "@/platform/pageEvents"
 import { SETTINGS } from "@/platform/settings"
 import { defineFeature, type FeatureContext } from "@/runtime/define"
 import { formatNumber } from "@/util"
@@ -24,7 +24,7 @@ import {
 	type ItemsPage,
 } from "@/features/inventory/sortOrder"
 import { assertNever } from "@/util/never"
-import { asUserId, type UserId } from "@/api/ids"
+import { asBadgeIds, asUserId, type BadgeId, type UserId } from "@/api/ids"
 
 // Sorting by name needs the whole list. Past MAX_PAGES only the newest are sorted.
 const PAGE_SIZE = 100
@@ -127,7 +127,7 @@ const wholeList = (list: ItemList, onCount: (count: number) => void) => {
 	return found
 }
 
-const showBadgeDates = async (userId: UserId, badgeIds: readonly number[]) => {
+const showBadgeDates = async (userId: UserId, badgeIds: readonly BadgeId[]) => {
 	const dates: Record<string, string> = {}
 
 	for (const [badgeId, date] of await awarded.getMany(userId, badgeIds)) {
@@ -144,7 +144,7 @@ const showBadgeDates = async (userId: UserId, badgeIds: readonly number[]) => {
 type OnList = (url: string, whole: boolean) => void
 
 export const inventoryListEvent = pageEvent("inventoryList", str, flag)
-const inventoryBadgeDatesEvent = pageEvent("inventoryBadgeDates", asUserId, ids)
+const inventoryBadgeDatesEvent = pageEvent("inventoryBadgeDates", asUserId, asBadgeIds)
 
 let onList: OnList | null = null
 let listening = false

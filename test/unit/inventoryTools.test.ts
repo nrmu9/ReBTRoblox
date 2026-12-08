@@ -2,7 +2,7 @@ import { test } from "node:test"
 import assert from "node:assert/strict"
 import { endpointOf, loadEndpoints } from "@/api"
 import { isOwnInventory, madeByRoblox, parseItemLink, REMOVABLE_TYPES } from "@/features/inventory/removable"
-import { toAssetId } from "@/api/ids"
+import { toAssetId, toBadgeId } from "@/api/ids"
 
 await loadEndpoints()
 
@@ -47,7 +47,7 @@ test("Roblox's own items and unremovable types are left alone", () => {
 
 test("badges and assets are removed through their own endpoints", () => {
 	assert.equal(
-		endpointOf("inventory.deleteBadge").url({ badgeId: 7 }),
+		endpointOf("inventory.deleteBadge").url({ badgeId: toBadgeId(7) }),
 		"https://badges.roblox.com/v1/user/badges/7",
 	)
 	assert.equal(

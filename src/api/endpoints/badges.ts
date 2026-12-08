@@ -12,7 +12,7 @@ import {
 	str,
 	type Read,
 } from "@/api/check"
-import type { UniverseId, UserId } from "@/api/ids"
+import { type BadgeId, asBadgeId, toBadgeId, type UniverseId, type UserId } from "@/api/ids"
 import { defineEndpoint } from "@/api/endpoint"
 
 const BADGES = "https://badges.roblox.com/v1"
@@ -20,13 +20,13 @@ const BADGES = "https://badges.roblox.com/v1"
 export type SortOrder = "Asc" | "Desc"
 
 export interface AwardedDate {
-	badgeId: number
+	badgeId: BadgeId
 	/** ISO date. */
 	awardedDate: string
 }
 
 export interface BadgeDetails {
-	id: number
+	id: BadgeId
 	name: string
 	created: string
 	updated: string
@@ -41,7 +41,7 @@ const NO_STATISTICS = { pastDayAwardedCount: 0, awardedCount: 0, winRatePercenta
 
 /** A badge as a user's or a game's badge list has it. */
 export const readBadge = shape({
-	id: asId,
+	id: asBadgeId,
 	name: opt(str, ""),
 	displayName: opt(str, ""),
 	description: opt(str, ""),
@@ -66,7 +66,7 @@ export type ListedBadge = Read<typeof readBadge>
 
 const readAwarded = (item: unknown): AwardedDate | null =>
 	isRecord(item) && isId(item["badgeId"])
-		? { badgeId: item["badgeId"], awardedDate: str(item["awardedDate"]) ?? "" }
+		? { badgeId: toBadgeId(item["badgeId"]), awardedDate: str(item["awardedDate"]) ?? "" }
 		: null
 
 const readDetails = (json: unknown): BadgeDetails | null => {
@@ -77,7 +77,7 @@ const readDetails = (json: unknown): BadgeDetails | null => {
 	const stats = isRecord(json["statistics"]) ? json["statistics"] : {}
 
 	return {
-		id: json["id"],
+		id: toBadgeId(json["id"]),
 		name: str(json["name"]) ?? "",
 		created: str(json["created"]) ?? "",
 		updated: str(json["updated"]) ?? "",
@@ -113,14 +113,14 @@ export const badges = {
 	}),
 
 	awardedDates: defineEndpoint({
-		url: (p: { userId: UserId; badgeIds: readonly number[] }) =>
+		url: (p: { userId: UserId; badgeIds: readonly BadgeId[] }) =>
 			`${BADGES}/users/${p.userId}/badges/awarded-dates`,
 		query: (p) => ({ badgeIds: p.badgeIds.join(",") }),
 		parse: (json) => listOf(json, "data", readAwarded),
 	}),
 
 	details: defineEndpoint({
-		url: (p: { badgeId: number }) => `${BADGES}/badges/${p.badgeId}`,
+		url: (p: { badgeId: BadgeId }) => `${BADGES}/badges/${p.badgeId}`,
 		parse: readDetails,
 	}),
 }

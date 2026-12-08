@@ -7,7 +7,7 @@ import type { BundleDetails } from "@/api/endpoints/catalog"
 import type { AssetDetails } from "@/api/endpoints/economy"
 import type { PassInfo } from "@/api/endpoints/store"
 import type { GameThumbnails, ThumbnailSize } from "@/api/endpoints/thumbnails"
-import type { AssetId, BundleId, UniverseId } from "@/api/ids"
+import type { AssetId, BadgeId, BundleId, UniverseId } from "@/api/ids"
 import { MINUTE, SECOND } from "@/util/time"
 
 // Each feature on an item page asks for its details. A short cache lets them share one answer.
@@ -38,7 +38,7 @@ export const assetDetails: ById<AssetId, AssetDetails> = byId((assetId) =>
 	api.economy.assetDetails({ assetId }),
 )
 
-export const badgeDetails: ById<number, BadgeDetails> = byId((badgeId) => api.badges.details({ badgeId }))
+export const badgeDetails: ById<BadgeId, BadgeDetails> = byId((badgeId) => api.badges.details({ badgeId }))
 
 export const bundleDetails: ById<BundleId, BundleDetails> = byId((bundleId) =>
 	api.catalog.bundle({ bundleId }),

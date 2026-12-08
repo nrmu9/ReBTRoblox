@@ -6,7 +6,7 @@ import { csrfStore } from "@/api/csrf"
 import { defineEndpoint, endpointRequest } from "@/api/endpoint"
 import { blockedWrites } from "@/api/guard"
 import { createClient, withQuery } from "@/api/request"
-import { toUserId } from "@/api/ids"
+import { toBadgeId, toUserId } from "@/api/ids"
 
 interface Call {
 	url: string
@@ -193,7 +193,7 @@ test("BTR_BLOCK_WRITES stops api writes in this world", async () => {
 
 	try {
 		assert.equal((await failure(api.friends.unfriend({ userId: toUserId(5) }))).kind, "blocked")
-		assert.equal(await orNull(api.inventory?.deleteBadge({ badgeId: 3 })), null)
+		assert.equal(await orNull(api.inventory?.deleteBadge({ badgeId: toBadgeId(3) })), null)
 		assert.equal(sent, 0)
 	} finally {
 		globalThis.BTR_BLOCK_WRITES = undefined

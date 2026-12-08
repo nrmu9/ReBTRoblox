@@ -10,7 +10,7 @@ import {
 	earnedLabel,
 	earnedTitle,
 } from "@/features/badges/earned"
-import { toUserId } from "@/api/ids"
+import { toBadgeId, toUserId } from "@/api/ids"
 
 await loadEndpoints()
 
@@ -30,10 +30,10 @@ test("badge links give their id, with or without a locale or a name, and other l
 
 test("every badge asked about is answered, the ones Roblox left out as not earned", () => {
 	const found = awardedByBadge(
-		[1, 2, 3],
+		[toBadgeId(1), toBadgeId(2), toBadgeId(3)],
 		[
-			{ badgeId: 2, awardedDate: "2026-12-06T06:10:11Z" },
-			{ badgeId: 9, awardedDate: "2020-01-01T00:00:00Z" },
+			{ badgeId: toBadgeId(2), awardedDate: "2026-12-06T06:10:11Z" },
+			{ badgeId: toBadgeId(9), awardedDate: "2020-01-01T00:00:00Z" },
 		],
 	)
 
@@ -132,16 +132,16 @@ test("awarded dates are asked 100 at a time per person, and kept", async () => {
 	}) as typeof fetch
 
 	try {
-		const ids = Array.from({ length: 150 }, (_, i) => i + 1)
+		const ids = Array.from({ length: 150 }, (_, i) => toBadgeId(i + 1))
 		const [first, other] = await Promise.all([
 			awarded.getMany(toUserId(31), ids),
-			awarded.getMany(toUserId(32), [2, 3]),
+			awarded.getMany(toUserId(32), [toBadgeId(2), toBadgeId(3)]),
 		])
 
 		assert.deepEqual(asked.toSorted(), ["31:100", "31:50", "32:2"])
 		assert.equal(first.size, 150)
-		assert.equal(first.get(2), "2026-01-01T00:00:00Z")
-		assert.equal(first.get(3), false)
+		assert.equal(first.get(toBadgeId(2)), "2026-01-01T00:00:00Z")
+		assert.equal(first.get(toBadgeId(3)), false)
 		assert.deepEqual(
 			[...other],
 			[
@@ -150,7 +150,7 @@ test("awarded dates are asked 100 at a time per person, and kept", async () => {
 			],
 		)
 
-		assert.equal(await awarded.get(toUserId(31), 4), "2026-01-01T00:00:00Z")
+		assert.equal(await awarded.get(toUserId(31), toBadgeId(4)), "2026-01-01T00:00:00Z")
 		assert.equal(asked.length, 3)
 	} finally {
 		globalThis.fetch = original

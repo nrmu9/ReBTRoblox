@@ -1,7 +1,8 @@
 import type { ListedBadge } from "@/api/endpoints/badges"
+import type { BadgeId } from "@/api/ids"
 
 export interface GameBadge {
-	id: number
+	id: BadgeId
 	name: string
 	description: string
 	created: number

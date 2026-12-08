@@ -4,7 +4,7 @@ import { find, findAll } from "@/dom/query"
 import { awarded } from "@/api/cache"
 import { clockFormat } from "@/util/clock"
 import { badgeIdOfUrl, earnedDay, earnedTitle } from "@/features/badges/earned"
-import { toUserId, type UserId } from "@/api/ids"
+import { type BadgeId, toUserId, type UserId } from "@/api/ids"
 
 // Links that show together are dated together in one call per 100.
 const GATHER_WAIT = 20
@@ -55,7 +55,7 @@ const showDate = (link: HTMLAnchorElement, date: string) => {
 /** Dates every badge on the profile by when userId earned it. A link reused for another badge is dated again. */
 const dateBadgeLinks = (ctx: FeatureContext, userId: UserId) => {
 	const datedFor = new WeakMap<HTMLAnchorElement, number | null>()
-	const queue = new Map<HTMLAnchorElement, number>()
+	const queue = new Map<HTMLAnchorElement, BadgeId>()
 	let timer: ReturnType<typeof setTimeout> | undefined
 
 	const flush = async () => {

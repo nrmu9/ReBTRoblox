@@ -1,6 +1,6 @@
 import { asId, bool, isRecord, opt, readPage, shape, str } from "@/api/check"
 import { defineEndpoint } from "@/api/endpoint"
-import { asAssetId, asPlaceId, type AssetId, asUniverseId, type UserId } from "@/api/ids"
+import { asAssetId, asPlaceId, type AssetId, asUniverseId, type BadgeId, type UserId } from "@/api/ids"
 
 const INVENTORY = "https://inventory.roblox.com"
 
@@ -75,7 +75,7 @@ export const inventory = {
 		method: "DELETE",
 		write: true,
 		what: "delete a badge",
-		url: (p: { badgeId: number }) => `https://badges.roblox.com/v1/user/badges/${p.badgeId}`,
+		url: (p: { badgeId: BadgeId }) => `https://badges.roblox.com/v1/user/badges/${p.badgeId}`,
 		parse: accepted,
 	}),
 

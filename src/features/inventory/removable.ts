@@ -1,10 +1,10 @@
 import { AssetType } from "@/api/enums"
-import { type AssetId, toAssetId } from "@/api/ids"
+import { type AssetId, type BadgeId, toAssetId, toBadgeId } from "@/api/ids"
 
-export type Removable = { id: AssetId; kind: "asset" } | { id: number; kind: "badge" }
+export type Removable = { id: AssetId; kind: "asset" } | { id: BadgeId; kind: "badge" }
 
 export const removable = (id: number, kind: Removable["kind"]): Removable =>
-	kind === "badge" ? { id, kind } : { id: toAssetId(id), kind }
+	kind === "badge" ? { id: toBadgeId(id), kind } : { id: toAssetId(id), kind }
 
 // Models, decals, meshes, audio, animations, classic clothing and badges: what Roblox lets you delete.
 export const REMOVABLE_TYPES: ReadonlySet<number> = new Set([

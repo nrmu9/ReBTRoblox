@@ -2,11 +2,12 @@ import { dateFormat, dateSince } from "@/util/date"
 import { badgeRarity } from "@/features/privateGames/status"
 import { formatNumber } from "@/util"
 import type { Awarded } from "@/api/cache/awarded"
+import { type BadgeId, toBadgeId } from "@/api/ids"
 
 // Roblox puts a locale in front of some addresses: /de/badges/1.
 const BADGE_LINK = /^(?:\/[a-z]{2}(?:-[a-z]{2,3})?)?\/badges\/(\d+)(?:[/?#]|$)/i
 
-export const badgeIdOfUrl = (href: string): number | null => {
+export const badgeIdOfUrl = (href: string): BadgeId | null => {
 	let path: string
 
 	try {
@@ -16,7 +17,7 @@ export const badgeIdOfUrl = (href: string): number | null => {
 	}
 
 	const id = Number(path.match(BADGE_LINK)?.[1])
-	return Number.isSafeInteger(id) && id > 0 ? id : null
+	return Number.isSafeInteger(id) && id > 0 ? toBadgeId(id) : null
 }
 
 /** "Dec 6, 2026", or "" when Roblox sent no date. */

@@ -8,6 +8,7 @@ import { loggedInUserPromise } from "@/runtime/user"
 import { dateSince, dateFormat } from "@/util/date"
 import { on } from "@/dom/events"
 import { req, findAll, find } from "@/dom/query"
+import { type BadgeId, toBadgeId } from "@/api/ids"
 
 // The game's badge list: links, room for long descriptions, compact stats and which you own.
 
@@ -22,9 +23,9 @@ const watchRows = (ctx: FeatureContext, badges: HTMLElement, fn: (row: HTMLEleme
 
 const badgeUrl = (row: HTMLElement) => req(row, ".badge-image>a").href
 
-const badgeIdOf = (row: HTMLElement): number | null => {
+const badgeIdOf = (row: HTMLElement): BadgeId | null => {
 	const id = find(row, ".badge-image>a")?.href.match(/(?:catalog|badges)\/(\d+)(?:[/?#]|$)/)?.[1]
-	return id ? +id : null
+	return id ? toBadgeId(+id) : null
 }
 
 const addSeeMore = (row: HTMLElement) => {
@@ -109,7 +110,7 @@ export const compactBadgeStatsFeature = defineFeature({
 
 interface QueuedBadge {
 	row: HTMLElement
-	badgeId: number
+	badgeId: BadgeId
 }
 
 const markOwned = (row: HTMLElement, date: string | null) => {
