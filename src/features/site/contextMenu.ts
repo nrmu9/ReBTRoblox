@@ -5,15 +5,18 @@ import { SETTINGS } from "@/platform/settings"
 import { off, on } from "@/dom/events"
 import {
 	createProps,
+	menuIdOf,
 	menuItems,
+	PAGE_SUFFIX,
 	planMenu,
 	readMenuId,
 	type MenuContext,
+	type MenuId,
 	type MenuProps,
 } from "@/features/site/contextMenuPlan"
 
 /** What a page element adds to the menu, by item id: true to show it, or the value it copies. */
-export type MenuValues = Record<string, unknown>
+export type MenuValues = Partial<Record<MenuId, unknown>>
 
 interface PageEntry {
 	type: MenuContext
@@ -33,7 +36,7 @@ interface FirefoxMenus {
 }
 
 const copyValue = (menuId: string, data: unknown, linkUrl: string): unknown => {
-	switch (menuId.replace(/_page$/, "")) {
+	switch (menuIdOf(menuId)) {
 		case "assetLink":
 		case "bundleLink":
 		case "badgeLink":
@@ -233,7 +236,7 @@ const createPageMenu = () => {
 				for (const entry of Object.values(targets)) {
 					found.types.push(entry.type)
 
-					const suffix = entry.type === "page" ? "_page" : ""
+					const suffix = entry.type === "page" ? PAGE_SUFFIX : ""
 
 					for (const [key, value] of Object.entries(entry.items)) {
 						found.items[key + suffix] = value

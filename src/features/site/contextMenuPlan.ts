@@ -2,21 +2,44 @@ import type { ContextMenuItems } from "@/platform/messages"
 
 export type MenuContext = "link" | "page"
 
+export type MenuId =
+	| "copyParent"
+	| "assetLink"
+	| "bundleLink"
+	| "badgeLink"
+	| "pluginLink"
+	| "gamepassLink"
+	| "productLink"
+	| "groupLink"
+	| "placeLink"
+	| "universeLink"
+	| "userLink"
+	| "instanceId"
+	| "roleParent"
+	| "roleRank"
+	| "roleId"
+
+/** Ends the id of an item's twin for the page. */
+export const PAGE_SUFFIX = "_page"
+
+export type MenuItemId = MenuId | `${MenuId}${typeof PAGE_SUFFIX}`
+
 /** One entry of the menu, as chrome.contextMenus.create takes it, plus when it shows. */
 export interface MenuItem {
-	id: string
+	id: MenuItemId
 	title: string
 	contexts: [MenuContext]
 	targetUrlPatterns?: string[]
 	documentUrlPatterns?: string[]
-	parentId?: string
+	parentId?: MenuItemId
 	disabledByDefault?: boolean
 	isParent?: boolean
 }
 
-export type MenuProps = Omit<MenuItem, "disabledByDefault" | "isParent">
+/** Items carrying a page's value have an id of their own. */
+export type MenuProps = Omit<MenuItem, "id" | "disabledByDefault" | "isParent"> & { id: string }
 
-const LINK_ITEMS: MenuItem[] = [
+const LINK_ITEMS: (MenuItem & { id: MenuId })[] = [
 	{
 		id: "copyParent",
 		title: "Copy…",
@@ -139,7 +162,13 @@ const LINK_ITEMS: MenuItem[] = [
 
 const ROBLOX_PAGES = ["*://*.roblox.com/*", "*://*.rbxcdn.com/*"]
 
-/** Every item for links, then the same for the page, with ids ending in _page. */
+/** The item for links that an item id belongs to. */
+export const menuIdOf = (id: string): MenuId | null => {
+	const base = id.endsWith(PAGE_SUFFIX) ? id.slice(0, -PAGE_SUFFIX.length) : id
+	return LINK_ITEMS.find((item) => item.id === base)?.id ?? null
+}
+
+/** Every item for links, then the same for the page, with ids ending in PAGE_SUFFIX. */
 export const menuItems = (): MenuItem[] => {
 	const items = structuredClone(LINK_ITEMS)
 
@@ -157,7 +186,7 @@ export const menuItems = (): MenuItem[] => {
 		const { targetUrlPatterns, documentUrlPatterns: _, ...rest } = item
 		return {
 			...rest,
-			id: `${item.id}_page`,
+			id: `${item.id}${PAGE_SUFFIX}`,
 			contexts: ["page"],
 			...(targetUrlPatterns && { documentUrlPatterns: targetUrlPatterns }),
 		}
@@ -167,7 +196,10 @@ export const menuItems = (): MenuItem[] => {
 }
 
 /** Roblox pages only, unless the background can copy by itself. */
-export const createProps = (item: MenuItem, canCopy: boolean): MenuProps => {
+export const createProps = (
+	item: MenuProps & Pick<MenuItem, "disabledByDefault" | "isParent">,
+	canCopy: boolean,
+): MenuProps => {
 	const { disabledByDefault: _, isParent: __, ...props } = item
 
 	if (!props.documentUrlPatterns && !(props.contexts[0] === "link" && canCopy)) {
@@ -185,7 +217,7 @@ export interface MenuPlan {
 
 const CUSTOM_ID = /^custom!([^!]+)!(.*)$/
 
-export const customId = (id: string, value: unknown) => `custom!${id}!${JSON.stringify(value)}`
+export const customId = (id: MenuItemId, value: unknown) => `custom!${id}!${JSON.stringify(value)}`
 
 export const readMenuId = (menuItemId: string | number): { id: string; data: unknown } => {
 	const custom = CUSTOM_ID.exec(String(menuItemId))
@@ -225,8 +257,10 @@ export const planMenu = (
 	}
 
 	for (const [item, value] of values) {
-		const suffix = item.contexts[0] === "page" ? "_page" : ""
-		const parentId = item.id.startsWith("role") ? `roleParent${suffix}` : `copyParent${suffix}`
+		const suffix = item.contexts[0] === "page" ? PAGE_SUFFIX : ""
+		const parentId: MenuItemId = item.id.startsWith("role")
+			? `roleParent${suffix}`
+			: `copyParent${suffix}`
 		const { targetUrlPatterns: _, documentUrlPatterns: __, ...rest } = item
 
 		plan.custom.push(
