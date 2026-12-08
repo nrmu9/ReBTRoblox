@@ -6,11 +6,10 @@ import { gamePlaceId, privateGamePath } from "@/features/privateGames/status"
 import { rememberPageStyles } from "@/features/privateGames/styles"
 import { routePlaceId } from "@/features/game/dom"
 
-// Roblox's error page has no place id, so the last game link clicked tells which game it was.
+// Roblox's error page has no place id. The last game link clicked tells which game it was.
 
 const UNAVAILABLE = "#game-details-unavailable-container"
 
-/** A game link clicked this long ago is still the one its error page is for. */
 const CLICK_TTL = 30e3
 const CLICK_KEY = "privateGames.lastGameClick"
 
@@ -18,7 +17,6 @@ const goToPrivateGame = (placeId: number) => {
 	location.replace(privateGamePath(placeId, location.pathname) + location.hash)
 }
 
-/** A game page Roblox says is unavailable goes to our private game page instead. */
 export const unavailableGameFeature = defineFeature({
 	id: "unavailableGame",
 	settings: "gamedetails.privateGames",
@@ -28,14 +26,14 @@ export const unavailableGameFeature = defineFeature({
 		const unavailable = await ctx.waitFor(UNAVAILABLE)
 
 		if (unavailable && gamePlaceId(location.pathname) === placeId) {
-			// This page has every stylesheet a game page has, which ours reuses.
+			// Our page reuses this page's game stylesheets.
 			rememberPageStyles("game")
 			goToPrivateGame(placeId)
 		}
 	},
 })
 
-// Not sessionStorage, as a middle click opens a new tab with a session of its own.
+// Not sessionStorage, as a middle click opens a new tab with its own session.
 const noteGameClick = (event: MouseEvent) => {
 	if (event.type === "auxclick" && event.button !== 1) {
 		return
@@ -63,7 +61,7 @@ const wasRedirected = () => {
 	return (navigation?.redirectCount ?? 0) > 0
 }
 
-/** Roblox error page for a game you can see privately: goes to our page for it instead. */
+/** Sends Roblox's error page for a private game to our page for it. */
 export const privateGameRedirectFeature = defineFeature({
 	id: "privateGameRedirect",
 	settings: "gamedetails.privateGames",

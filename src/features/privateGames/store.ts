@@ -6,7 +6,7 @@ import { formatNumber, formatUrlName } from "@/util"
 import { type PlaceInfo, getIcons } from "@/features/privateGames/data"
 import { req } from "@/dom/query"
 
-// Nothing here buys anything: there are no Buy buttons.
+// The store is view only, with no Buy buttons.
 
 const MAX_PAGES = 10
 
@@ -54,7 +54,7 @@ const readPass = (pass: Record<string, unknown>): Pass[] => {
 const getPasses = async (universeId: number): Promise<Pass[] | null> => {
 	const passes = (await loadGamePasses(universeId))?.flatMap(readPass)
 
-	// The ones on sale first, as Roblox's store only lists those.
+	// On-sale passes first, as Roblox's store lists only those.
 	return passes?.toSorted((a, b) => Number(a.price === null) - Number(b.price === null)) ?? null
 }
 

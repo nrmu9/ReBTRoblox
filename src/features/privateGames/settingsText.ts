@@ -4,13 +4,13 @@ import { privateGameSettings, privatePassSettings } from "@/features/privateGame
 export const privateGameSettingsText = defineSettingsText(privateGameSettings, {
 	privateGames: {
 		label: "View Private and Moderated Games",
-		desc: "Shows the page of a game Roblox won't show you as it would normally look, with its passes and badges",
+		desc: "Shows a game Roblox won't show you on a normal game page, with its passes and badges",
 		requires: "none",
 		panel: { page: "gamedetails", order: 290 },
 	},
 	privateGamesRobust: {
 		label: "Robust Private Game Detection",
-		desc: "Also finds them when Roblox sends a game link to its error page, by noting which game each tab was opening",
+		desc: "Also finds them when Roblox sends a game link to its error page. It notes which game each tab was opening",
 		requires: "gamedetails.privateGames",
 		panel: { page: "gamedetails", order: 300 },
 	},
@@ -19,7 +19,7 @@ export const privateGameSettingsText = defineSettingsText(privateGameSettings, {
 export const privatePassSettingsText = defineSettingsText(privatePassSettings, {
 	privateGamePasses: {
 		label: "View Passes of Private Games",
-		desc: "Shows the page of a pass whose game is private or moderated, where Roblox shows an error",
+		desc: "Shows a pass page in place of Roblox's error when the pass's game is private or moderated",
 		requires: "none",
 		panel: { page: "itemdetails", order: 40 },
 	},

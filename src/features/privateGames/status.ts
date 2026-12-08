@@ -45,7 +45,6 @@ const MODERATED = new Set(["GameUnapproved", "UnderReview", "ContextualPlayabili
 export const isModeratedStatus = (status: unknown): boolean =>
 	typeof status === "string" && MODERATED.has(status)
 
-/** Statuses that mean only some people may join: the game is private to the rest. */
 const isPrivateStatus = (status: unknown): boolean =>
 	status === "UniverseRootPlaceIsPrivate" ||
 	(typeof status === "string" && status.startsWith("InsufficientPermission"))
@@ -57,7 +56,7 @@ export const statusIcon = (status: unknown): string =>
 			? "icon-regular-lock-closed"
 			: "icon-regular-circle-i"
 
-/** Roblox's names for how rare a badge is, by the share of players who won it, highest first. */
+/** Roblox's badge rarity names by the share of players who won it, highest first. */
 const RARITY = [
 	[90, "Freebie"],
 	[80, "Cake Walk"],
@@ -69,7 +68,7 @@ const RARITY = [
 	[1, "Insane"],
 ] as const
 
-/** A share that rounds to 0.0% but isn't none, as "0.0%" reads like no one has it. */
+/** Tiny shares show as "<0.1%" because "0.0%" reads like no one has it. */
 export const shortPercent = (percent: number): string =>
 	percent > 0 && percent < 0.05 ? "<0.1%" : `${percent.toFixed(1)}%`
 

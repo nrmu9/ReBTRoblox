@@ -18,7 +18,7 @@ const isPassPlace = (value: unknown): value is PassPlace =>
 
 const read = () => readRecent(btrLocalStorage.getItem(PASS_PLACES_KEY), isPassPlace)
 
-// A pass doesn't say its game, which "Use this Pass in" needs.
+// Pass info doesn't include its game, which "Use this Pass in" needs.
 export const rememberPassPlaces = (passIds: readonly number[], place: PassPlace): void => {
 	const kept = putRecent(
 		read(),

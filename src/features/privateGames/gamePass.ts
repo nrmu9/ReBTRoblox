@@ -11,7 +11,7 @@ import { applyPageStyles, rememberPageStyles } from "@/features/privateGames/sty
 import { loggedInUserPromise } from "@/runtime/user"
 import { req } from "@/dom/query"
 
-// A pass of a game Roblox won't show gets its error page, but its product info still answers.
+// Roblox shows its error page for a pass of a hidden game. The pass's product info still loads.
 
 const ERROR_CONTENT = "#content > .request-error-page-content"
 const ITEM_PAGE = "#content > #item-container:not(.btr-private-pass)"
@@ -57,7 +57,7 @@ const ownsPass = async (passId: number): Promise<boolean> => {
 	return (await orNull(api.inventory.isOwned({ userId, itemType: "GamePass", id: passId }))) === true
 }
 
-// A badge page is an item page too, and every account has a badge to read one off.
+// A badge page is also an item page. Every account has a badge to find one with.
 export const anItemPage = async (): Promise<string | null> => {
 	const userId = await loggedInUserPromise
 	const page = await orNull(api.badges.ofUser({ userId, limit: 10, sortOrder: "Desc" }))
@@ -224,7 +224,7 @@ const renderGamePass = async (passId: number, signal: AbortSignal) => {
 	void waitFor(ERROR_CONTENT, { signal }).then((error) => error?.replaceWith(page))
 }
 
-/** Not one of the item page features: it works with them off. */
+/** Separate from the item page features so it works with them off. */
 export const privateGamePassFeature = defineFeature({
 	id: "privateGamePass",
 	settings: "itemdetails.privateGamePasses",

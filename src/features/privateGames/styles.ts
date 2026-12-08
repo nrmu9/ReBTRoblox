@@ -2,7 +2,7 @@ import { btrLocalStorage } from "@/platform/localStorage"
 import { fetchFile } from "@/api/files"
 import { delay } from "@/util"
 
-// Roblox's error page lacks a game or item page's stylesheets, so they're borrowed from one.
+// Roblox's error page lacks the game and item page stylesheets. They're borrowed from a real page.
 
 export type PageKind = "game" | "item"
 
@@ -11,13 +11,13 @@ const STYLES_TTL = 24 * 60 * 60e3
 
 const STYLES_WAIT = 3e3
 
-/** Only Roblox's own stylesheets, as anything on the page could write the list. */
+/** Only Roblox's own stylesheets, as anything on the page could write the stored list. */
 const ROBLOX_STYLESHEET = /^https:\/\/(?:css|static)\.rbxcdn\.com\/[^\s"'<>]+$/
 
 const stylesheetsOf = (doc: Document): string[] => {
 	const hrefs: string[] = []
 
-	// forEach rather than Array.from: Firefox can't iterate a DOM list from content code.
+	// Uses forEach because Firefox can't iterate a DOM list from content code.
 	doc.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]').forEach((link) => {
 		if (ROBLOX_STYLESHEET.test(link.href)) {
 			hrefs.push(link.href)
@@ -49,7 +49,7 @@ const rememberedStyles = (kind: PageKind): string[] | null => {
 
 const fetchPageStyles = async (kind: PageKind, path: string | null): Promise<string[]> => {
 	const text = path
-		? // Whole: Firefox reads a content script's relative address against the extension.
+		? // Firefox resolves a content script's relative URL against the extension.
 			await fetchFile(new URL(path, location.origin).href, { credentials: "include" })
 				.then((res) => (res.ok ? res.text() : null))
 				.catch(() => null)

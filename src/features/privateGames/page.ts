@@ -37,7 +37,7 @@ const BADGES_SHOWN = 3
 const BADGES_MORE = 10
 
 const showErrorPage = () => {
-	// The page code runs before there is a body, when the setting is off.
+	// With the setting off, this runs before the body exists.
 	watch("body", (body) => body.classList.add("btr-private-game-none"), { once: true })
 	find(document, ".btr-private-game-loading")?.remove()
 }
@@ -70,7 +70,7 @@ const verifiedBadge = () =>
 		></path>
 	</svg>`
 
-// A game Roblox calls playable can still be one it won't show you, such as one for some ages.
+// A game Roblox calls playable can still have its page hidden, such as one limited by age.
 const statusBox = (place: PlaceInfo, playability: Playability | null) => {
 	const status = playability?.status ?? place.reasonProhibited
 	const playable = playability?.isPlayable ?? place.isPlayable
@@ -84,7 +84,7 @@ const statusBox = (place: PlaceInfo, playability: Playability | null) => {
 	</div>`
 }
 
-// Favoriting a game you can't play isn't offered.
+// Favoriting a game that can't be played isn't offered.
 const favoritesCount = (count: number) =>
 	html`<li class="game-favorite-button-container btr-private-favorites">
 		<div class="favorite-button" title="Favorites">
@@ -276,7 +276,7 @@ const tabs = (page: HTMLElement, universeId: number, place: PlaceInfo) => {
 	let storeLoaded = false
 
 	const select = (name: string) => {
-		// forEach rather than for...of: Firefox can't iterate a DOM list from content code.
+		// Firefox can't iterate a DOM list with for...of from content code.
 		findAll(page, ".rbx-tab").forEach((tab) => tab.classList.toggle("active", tab.id === `tab-${name}`))
 		findAll(page, ".tab-pane").forEach((pane) => pane.classList.toggle("active", pane.id === name))
 
@@ -486,7 +486,6 @@ const renderPrivateGame = async (placeId: number, signal: AbortSignal) => {
 	tabs(page, universeId, place)
 }
 
-/** Roblox's error page for a game it won't show becomes the game's page. */
 export const privateGameFeature = defineFeature({
 	id: "privateGame",
 	pages: "privategame",

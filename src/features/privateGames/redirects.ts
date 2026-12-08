@@ -2,9 +2,9 @@ import { contentScript } from "@/platform/messaging"
 import { SETTINGS } from "@/platform/settings"
 import { gamePlaceId } from "@/features/privateGames/status"
 
-// Roblox can redirect a game's address to an error page with no place id, so it's noted per tab.
+// Roblox can redirect a game's address to an error page with no place id. The place id is noted per tab.
 
-/** How long a noted redirect stays good: the error page asks as soon as it loads. */
+/** Short because the error page asks as soon as it loads. */
 const REDIRECT_TTL = 60e3
 
 const redirects = new Map<number, { placeId: number; at: number }>()
@@ -18,7 +18,7 @@ const pathOf = (url: string): string => {
 }
 
 const noteRedirect = (details: chrome.webRequest.OnBeforeRedirectDetails) => {
-	// A service worker just woken by this redirect hasn't read the settings yet, so notes it anyway.
+	// A service worker woken by this redirect hasn't loaded the settings yet. It notes the redirect anyway.
 	if (SETTINGS.loaded && !SETTINGS.get("gamedetails.privateGamesRobust")) {
 		return
 	}
@@ -32,7 +32,7 @@ const noteRedirect = (details: chrome.webRequest.OnBeforeRedirectDetails) => {
 }
 
 if (__BACKGROUND__ && chrome.webRequest) {
-	// Registered at startup, as a service worker only wakes for listeners added then.
+	// Registered at startup because a service worker only wakes for listeners added then.
 	chrome.webRequest.onBeforeRedirect.addListener(noteRedirect, {
 		urls: ["*://www.roblox.com/games/*", "*://www.roblox.com/*/games/*"],
 		types: ["main_frame"],

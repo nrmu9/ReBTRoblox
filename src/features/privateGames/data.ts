@@ -95,7 +95,7 @@ export const getGameInfo = async (universeId: number): Promise<GameInfo | null> 
 	}
 }
 
-/** Place details don't say user or community: it's the user if that user id has that name. */
+/** Place details don't say user or community. It's a user when that user id has the same name. */
 export const creatorFromPlace = async (place: PlaceInfo): Promise<Creator | null> => {
 	if (!place.builderId) {
 		return null
