@@ -83,7 +83,7 @@ const startInject = () => {
 			// The dev probe only hooks the content script's console. Failures are kept here for the bridge.
 			if (__DEV__) {
 				try {
-					const errors = ((globalThis as { __btrInjectErrors?: string[] }).__btrInjectErrors ??= [])
+					const errors = (globalThis.__btrInjectErrors ??= [])
 					errors.push(name + ": " + ((ex as Error)?.stack || ex))
 				} catch {}
 			}

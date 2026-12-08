@@ -1,7 +1,5 @@
 // dev/health.js lists lookups that never found anything on any page.
-const counts: Record<string, number> | null = __DEV__
-	? ((globalThis as { __btrHealth?: Record<string, number> }).__btrHealth ??= {})
-	: null
+const counts: Record<string, number> | null = __DEV__ ? (globalThis.__btrHealth ??= {}) : null
 
 export const expectFound = <T>(what: string, value: T): T => {
 	if (counts) {

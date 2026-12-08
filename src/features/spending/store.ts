@@ -421,10 +421,7 @@ export const otherKindId = (record: SpendRecord): string => `${record.id}:${reco
 
 // Dev builds only: a made up history set from the service worker's console, for screenshots.
 export const devRecords = (): SpendRecord[] | null =>
-	__DEV__
-		? ((globalThis as { __btrFakeSpending?: { records: SpendRecord[] } }).__btrFakeSpending?.records ??
-			null)
-		: null
+	__DEV__ ? (globalThis.__btrFakeSpending?.records ?? null) : null
 
 /** Oldest first. */
 export const getRecords = (userId: number): Promise<SpendRecord[]> => {

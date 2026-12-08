@@ -73,6 +73,9 @@ declare const angular: AngularGlobal
 declare var __btrHealth: Record<string, number> | undefined
 declare var __btrStart: boolean | undefined
 declare var __btrInjectErrors: string[] | undefined
+/** A made up spending history, set from the service worker's console in dev builds. */
+declare var __btrFakeSpending:
+	{ records: import("@/features/spending/data").SpendRecord[]; balance: number } | undefined
 declare var TURBOPACK: unknown
 
 interface Window {

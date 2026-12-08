@@ -149,8 +149,7 @@ interface DevHistory {
 }
 
 // Dev builds only: a made up history set from the service worker's console, for screenshots.
-const devHistory = (): DevHistory | null =>
-	__DEV__ ? ((globalThis as { __btrFakeSpending?: DevHistory }).__btrFakeSpending ?? null) : null
+const devHistory = (): DevHistory | null => (__DEV__ ? (globalThis.__btrFakeSpending ?? null) : null)
 
 /** The newest point where every kind's history is whole, from the kinds Roblox stopped paging. */
 const cutoffOf = (

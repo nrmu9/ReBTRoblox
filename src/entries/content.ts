@@ -51,5 +51,5 @@ if (
 	}
 
 	// dev/build.js wraps main.js in a check for this.
-	;(globalThis as { __btrStart?: boolean }).__btrStart = true
+	globalThis.__btrStart = true
 }

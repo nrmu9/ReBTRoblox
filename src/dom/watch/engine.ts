@@ -51,9 +51,7 @@ const byKey = new Map<string, Set<Registration>>()
 const batchListeners = new Set<() => void>()
 
 // dev/health.js reads these to find watchers that stopped matching.
-const health: Record<string, number> | null = __DEV__
-	? ((globalThis as { __btrHealth?: Record<string, number> }).__btrHealth ??= {})
-	: null
+const health: Record<string, number> | null = __DEV__ ? (globalThis.__btrHealth ??= {}) : null
 
 let sheet: CSSStyleSheet | null = null
 let nextId = 0
