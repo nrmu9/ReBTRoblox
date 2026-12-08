@@ -19,7 +19,7 @@ export const parseBundles = (list: readonly unknown[]): Named[] =>
 		return isId(id) && typeof name === "string" ? [{ id, name }] : []
 	})
 
-/** A page of the friends who own an item; null when it isn't one. */
+/** A page of the friends who own an item, or null when the answer isn't one. */
 export const parseOwners = (json: unknown): { ids: number[]; total: number; cursor: string } | null => {
 	const page = json as { connections?: unknown; totalCount?: unknown; cursor?: unknown } | null
 
@@ -74,7 +74,7 @@ export const previousPrice = (details: unknown, now = Date.now()): PreviousPrice
 	return { price, endedAt: ended !== null && ended <= now ? ended : null }
 }
 
-/** Avatar inventory item types: a bundle is listed as the outfit it puts on. */
+/** Avatar inventory item types. A bundle is listed as the outfit it puts on. */
 export const ASSET_ITEM_TYPE = 1
 export const OUTFIT_ITEM_TYPE = 2
 
@@ -97,7 +97,7 @@ const TIME_FIELD: Record<InventorySort, string> = {
 /** Where each sort's time goes in an index entry: [acquired, equipped]. */
 const SLOT: Record<InventorySort, 0 | 1> = { recentAdded: 0, recentEquipped: 1 }
 
-/** How many of a sort's newest entries are kept, to know where the last scan began. */
+/** A sort's newest entries are kept to know where the last scan began. */
 const HEADS_KEPT = 20
 
 export interface SortState {
@@ -131,7 +131,6 @@ interface PageEntry {
 	time: number
 }
 
-/** A page's avatarInventoryItems. */
 export const pageEntries = (items: readonly unknown[], sort: InventorySort): PageEntry[] => {
 	const entries: PageEntry[] = []
 
@@ -150,7 +149,7 @@ export const pageEntries = (items: readonly unknown[], sort: InventorySort): Pag
 
 export const signature = (entry: PageEntry): string => `${entry.key}@${entry.time}`
 
-/** Adds a page's times; true when it reached an entry the last scan began with. */
+/** Adds a page's times. Returns true when it reaches an entry the last scan began with. */
 export const mergePage = (
 	index: InventoryIndex,
 	sort: InventorySort,

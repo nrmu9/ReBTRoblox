@@ -8,7 +8,7 @@ import { showOwnership } from "@/features/itemFacts/ownership"
 import { showPreviousPrice } from "@/features/itemFacts/price"
 import { factRows } from "@/features/itemFacts/rows"
 
-/** Facts rows on catalog items and bundles: part of bundle, previous price, owned since, friends. */
+/** Fact rows on catalog items and bundles. */
 export const itemFactsFeature = defineFeature({
 	id: "itemFacts",
 	settings: "itemdetails.enabled",

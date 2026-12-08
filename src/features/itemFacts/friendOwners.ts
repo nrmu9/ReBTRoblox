@@ -11,7 +11,7 @@ import { on } from "@/dom/events"
 import { req } from "@/dom/query"
 
 const STACK_SIZE = 3
-/** Roblox's friend limit, so a loop of cursors can't run on. */
+/** Roblox's friend limit. It also stops a cursor loop from running forever. */
 const MAX_OWNERS = 1000
 
 const fetchOwners = async (item: ItemRef): Promise<{ ids: number[]; total: number } | null> => {

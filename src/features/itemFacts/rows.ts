@@ -37,7 +37,7 @@ const place = (details: Element, key: FactKey, row: HTMLElement) => {
 	}
 }
 
-/** Shows facts in the details list, again whenever Roblox draws the list anew. */
+/** Shows facts in the details list and puts them back whenever Roblox redraws it. */
 export const factRows = (signal: AbortSignal): ShowFact => {
 	const rows = new Map<FactKey, HTMLElement>()
 	let details: Element | null = null

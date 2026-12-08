@@ -12,15 +12,15 @@ import {
 	parseIndex,
 } from "@/features/itemFacts/parse"
 
-// Only the avatar inventory knows when items were added and worn; kept per user, later looks read only what is new.
+// Only the avatar inventory knows when items were added and worn. It is stored per user and later visits read only what's new.
 
 const STORAGE_KEY = (userId: number) => `avatarInventoryTimes.${userId}` as const
 
-/** Within this, another visit uses what's stored without asking again. */
+/** A visit within this long uses the stored copy without asking again. */
 const FRESH_FOR = 60e3
 const PAGE_SIZE = 120
 const PAGE_DELAY = 150
-/** A quick look past this many new pages means a full scan is cheaper to trust. */
+/** Past this many new pages, a quick look turns into a full scan. */
 const MAX_NEW_PAGES = 5
 const SAVE_EVERY_PAGES = 5
 
@@ -73,7 +73,7 @@ const scanSort = async (
 
 		const finished = !cursor || reachedKnown
 
-		// Only once every new entry is in, or a failed page would leave a gap the next look skips.
+		// Heads move only once every new entry is in. Otherwise a failed page would leave a gap the next look skips.
 		if (finished && heads) {
 			state.heads = heads
 		}
@@ -97,7 +97,7 @@ const scanSort = async (
 	}
 }
 
-// One tab scans at a time; the others then find it fresh.
+// One tab scans at a time. The others then find the index fresh.
 const withLock = <T>(name: string, task: () => Promise<T>): Promise<T> => {
 	try {
 		return navigator.locks.request(name, task)
@@ -106,7 +106,7 @@ const withLock = <T>(name: string, task: () => Promise<T>): Promise<T> => {
 	}
 }
 
-/** Calls back whenever more is known, the last time when it's up to date. */
+/** Calls onUpdate whenever more is known. The last call has the up-to-date index. */
 export const refreshInventoryTimes = (userId: number, onUpdate: (index: InventoryIndex) => void) =>
 	withLock(`btr-avatar-inventory-${userId}`, async () => {
 		const index = await load(userId)
