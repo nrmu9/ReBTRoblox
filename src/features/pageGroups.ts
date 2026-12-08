@@ -70,6 +70,6 @@ export const PAGE_WORLD_GROUPS = [
  * Groups whose page world code the manifest adds to every page of a host. Creator Hub routes client-side
  * from pages outside the group, and its webpack hook has to be in before the site's first chunk.
  */
-export const PAGE_WORLD_HOSTS = {
+export const PAGE_WORLD_HOSTS: Partial<Record<PageGroup, string>> = {
 	create: "create.roblox.com",
-} as const satisfies Partial<Record<(typeof PAGE_WORLD_GROUPS)[number], string>>
+}

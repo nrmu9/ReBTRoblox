@@ -57,10 +57,7 @@ const fromManifest = (group: PageGroup): Promise<(() => GroupExports) | null> =>
 
 /** Adds the page world half the manifest would have added. inject.js holds calls to it until it runs. */
 const addPageWorldCode = (group: PageGroup) => {
-	if (
-		!isOneOf(group, PAGE_WORLD_GROUPS) ||
-		(PAGE_WORLD_HOSTS as Partial<Record<PageGroup, string>>)[group] === location.hostname
-	) {
+	if (!isOneOf(group, PAGE_WORLD_GROUPS) || PAGE_WORLD_HOSTS[group] === location.hostname) {
 		return
 	}
 
