@@ -81,7 +81,7 @@ export const onListsChange = (fn: () => void): (() => void) => {
 
 let built: { key: string; rules: HideRules | null } | null = null
 
-/** The rules as the page world builds them; null when off or nothing is hidden. */
+/** The rules as the page world builds them. Null when off or nothing is hidden. */
 export const currentRules = (): HideRules | null => {
 	if (!SETTINGS.get("general.hiding")) {
 		return null

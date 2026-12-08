@@ -11,7 +11,7 @@ export interface HideEntry {
 	id: number
 }
 
-// Stored as letter and id, comma separated, newest first: games are "e" for experience, communities "c".
+// Stored as a letter and id, comma separated and newest first. Games use "e" for experience and communities "c".
 const PREFIXES = { game: "e", asset: "a", bundle: "b", user: "u", group: "c" } as const satisfies Record<
 	HideKind,
 	string
@@ -25,13 +25,13 @@ const KINDS: Readonly<Record<string, HideKind>> = {
 	c: "group",
 }
 
-/** Settings sync holds about 90 KB in all; at about 12 characters each, these stay well under it. */
+/** Settings sync holds about 90 KB in all. At about 12 characters each, these stay well under it. */
 export const MOST_HIDDEN = 1500
 export const MOST_SHOWN = 300
 export const MOST_KEYWORDS = 100
 export const KEYWORD_LENGTH = 100
 
-/** Names are short; a longer one is cut, which also bounds how long a pattern can run. */
+/** Longer names are cut, which also bounds how long a pattern can run. */
 const NAME_LENGTH = 200
 /** A pattern slower than this on one name is set aside for the rest of the page. */
 const SLOW_MS = 20
@@ -73,7 +73,7 @@ export const hasEntry = (list: readonly HideEntry[], entry: HideEntry): boolean 
 export const withoutEntry = (list: readonly HideEntry[], entry: HideEntry): HideEntry[] =>
 	list.filter((item) => item.kind !== entry.kind || item.id !== entry.id)
 
-/** At the front; null when the list is full. */
+/** Adds it at the front. Null when the list is full. */
 export const withEntry = (list: readonly HideEntry[], entry: HideEntry, most: number): HideEntry[] | null => {
 	const rest = withoutEntry(list, entry)
 	return rest.length < most ? [entry, ...rest] : null
@@ -99,7 +99,7 @@ export const serializeKeywords = (list: readonly string[]): string => list.join(
 
 export interface Keyword {
 	text: string
-	/** Why it can't be used, for the settings panel; it then matches nothing. */
+	/** Why it can't be used, shown in the settings panel. A keyword with a problem matches nothing. */
 	problem: string | null
 	matches(name: string): boolean
 }
@@ -107,8 +107,8 @@ export interface Keyword {
 const REPEATS = /^(?:[*+]|\{\d+(?:,\d*)?\})/
 
 /**
- * Whether a pattern could take very long on some names: a repeated group that itself repeats
- * or has alternatives, like (a+)+ or (a|ab)*, or a backreference.
+ * True for a pattern that could take very long on some names. That is a backreference, or a repeated
+ * group that itself repeats or has alternatives, like (a+)+ or (a|ab)*.
  */
 export const isRiskyPattern = (source: string): boolean => {
 	if (/\\[1-9]|\\k</.test(source)) {
@@ -160,7 +160,7 @@ const NEVER = () => false
 
 const problem = (text: string, why: string): Keyword => ({ text, problem: why, matches: NEVER })
 
-/** Plain text matches anywhere in a name, in any case; /pattern/flags is a regular expression. */
+/** Plain text matches anywhere in a name, ignoring case. /pattern/flags is a regular expression. */
 export const compileKeyword = (text: string): Keyword => {
 	const pattern = /^\/(.+)\/([a-z]*)$/s.exec(text)
 
@@ -216,7 +216,7 @@ export interface HideRules {
 	creatorOf: ReadonlyMap<number, string>
 }
 
-/** Each listed creator's public games, kept in the page's storage: key to [read at, universe ids]. */
+/** Each listed creator's public games by entry key, kept in the page's storage. */
 export type CreatorGames = Record<string, [at: number, universeIds: number[]]>
 
 export const parseCreatorGames = (value: unknown): CreatorGames => {

@@ -11,8 +11,8 @@ import {
 } from "@/features/hiding/rules"
 import { currentRules, onListsChange } from "@/features/hiding/store"
 
-// Roblox's answers are filtered before it draws them (src/pageWorld/hiding.ts); this only catches up
-// the tiles already drawn when something is hidden or shown again.
+// The page world filters Roblox's answers before they're drawn (src/pageWorld/hiding.ts).
+// This only updates tiles already drawn when something is hidden or shown again.
 
 // An attribute, since React rewrites the tiles' class names as they're hovered.
 const HIDDEN_ATTR = "data-btr-hidden"

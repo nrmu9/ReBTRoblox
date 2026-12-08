@@ -73,7 +73,7 @@ const ask = async (kind: HideKind, ids: number[]): Promise<Map<number, KnownName
 	return found
 }
 
-/** Names by entry key; ones not known yet are asked for, and kept. */
+/** Names by entry key. Ones not known yet are asked for and kept. */
 export const namesFor = async (entries: readonly HideEntry[]): Promise<Map<string, KnownName>> => {
 	const names = read()
 	const result = new Map<string, KnownName>()

@@ -3,8 +3,8 @@ import { isRecord } from "@/api/check"
 const record = (value: unknown): Record<string, unknown> | undefined => (isRecord(value) ? value : undefined)
 
 /**
- * Search's grid gives each tile its own cell, so the tiles left are placed again, each in the first
- * free cells that fit it, as Roblox placed them. Null when a tile has no cell to move.
+ * Search's grid gives each tile a fixed cell. The tiles left are placed again in the first free cells
+ * that fit, the way Roblox places them. Null when a tile has no cell to move.
  */
 export const packCells = (
 	configs: unknown[],
