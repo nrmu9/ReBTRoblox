@@ -57,7 +57,7 @@ module.exports = {
 
 		await t.screenshot("servers")
 
-		// Version rows need a server lookup; when one ran, its row must show the faked version.
+		// Version rows need a server lookup. When one ran, its row must show the faked version.
 		if (joins.length) {
 			await t.expect(".btr-server-version")
 			const version = await t.text(".btr-server-version")

@@ -97,7 +97,7 @@ class ChromeRun {
 	async start(extensionDir) {
 		await this.network.attachChrome(this.browser)
 
-		// A signed-in profile keeps Roblox's and our page caches; without them it starts like a replay does.
+		// A signed-in profile keeps Roblox's and our page caches. Without them it starts like a replay does.
 		if (this.network.mode !== "replay") {
 			const page = await this.browser.newPage()
 			const session = await page.createCDPSession()
@@ -329,7 +329,7 @@ const runBrowser = async (browserName, tests, recordings) => {
 
 		await Promise.all(Array.from({ length: Math.min(jobs, tests.length) }, worker))
 
-		// A busy machine makes pages run late; a test that then passes alone failed on timing, not on a bug.
+		// A busy machine makes pages run late. A test that then passes alone failed on timing, not on a bug.
 		const failedTogether = results.filter((result) => result.problems.length)
 		if (mode === "replay" && retry && jobs > 1 && failedTogether.length) {
 			console.log(`  again, one at a time: ${failedTogether.map((result) => result.name).join(", ")}`)

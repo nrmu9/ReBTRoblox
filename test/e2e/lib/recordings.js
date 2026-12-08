@@ -11,7 +11,7 @@ const DIR = path.join(__dirname, "..", ".recordings")
 const BODIES = path.join(DIR, "bodies")
 const SHARED = "_shared"
 
-// Only these response headers are kept; cookies, tokens and tracking ids never are.
+// Only these response headers are kept. Cookies, tokens and tracking ids never are.
 const KEEP_HEADERS = new Set([
 	"content-type",
 	"content-range",
@@ -99,7 +99,7 @@ class Recordings {
 		this.byTest = new Map()
 		this.bodies = new Map()
 		this.writing = new Map()
-		// Each key's responses in order; a key asked for more often than recorded gets the last one again.
+		// Each key's responses in order. A key asked for more often than recorded gets the last one again.
 		this.served = new Map()
 		this.indexes = new WeakMap()
 	}
@@ -184,7 +184,7 @@ class Recordings {
 	}
 
 	/**
-	 * Exact key first, own recording first; then the same address with any query or body. A ranged request
+	 * Exact key first, own recording first. Then the same address with any query or body. A ranged request
 	 * gets the answer recorded for that range, as the parts of a file can be asked for in any order.
 	 */
 	find(test, method, url, body, range) {

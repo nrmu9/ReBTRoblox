@@ -57,7 +57,7 @@ test("a DDS header gives the format and each mip level's blocks", () => {
 		],
 	)
 
-	// A file cut short keeps the levels it has; no mip count still means one level.
+	// A file cut short keeps the levels it has. No mip count still means one level.
 	assert.equal(parseDds(join(header(8, 4, 4, "DXT5"), new Uint8Array(40)))?.levels.length, 1)
 	assert.equal(parseDds(join(header(4, 4, 0, "DXT1"), new Uint8Array(8)))?.levels.length, 1)
 	assert.equal(parseDds(join(header(4, 4, 1, "ATI2"), new Uint8Array(16))), null)

@@ -37,7 +37,7 @@ const READ_POSTS = [
 	/^https:\/\/apis\.roblox\.com\/user-blocking-api\/v1\/users\/batch-check-reciprocal-block$/,
 	/^https:\/\/assetdelivery\.roblox\.com\/v[12]\/assets\/batch$/,
 	/^https:\/\/apis\.roblox\.com\/asset-permissions-api\/v1\/assets\/check-permissions$/,
-	// Draws an avatar wearing something, as Try On does; the avatar itself is not changed.
+	// Draws an avatar wearing something, as Try On does. The avatar itself is not changed.
 	/^https:\/\/avatar\.roblox\.com\/v1\/avatar\/render$/,
 	/^https:\/\/premiumfeatures\.roblox\.com\/v1\/users\/\d+\/validate-membership$/,
 ]
@@ -50,7 +50,7 @@ const SINKS = [
 	/^https:\/\/apis\.roblox\.com\/(user-heartbeats-api|rotating-client-service|otel-collector|client-telemetry|pe|product-experimentation-platform\/v1\/exposure)/,
 	/^https:\/\/apis\.roblox\.com\/(experience-signals-ingest|beacon-api|realtime-replay-api)\//,
 	/^https:\/\/(lms|tracing)\.roblox\.com\//,
-	// Live notifications; Firefox falls back to polling once the replay refuses its socket.
+	// Live notifications. Firefox falls back to polling once the replay refuses its socket.
 	/^https:\/\/realtime-signalr\.roblox\.com\//,
 	/^https:\/\/apis\.roblox\.com\/account-security-service\/v1\/metrics\/record$/,
 	// The same beacon, when Roblox builds its address before knowing the API host.
@@ -79,7 +79,7 @@ const isRead = (method) => method === "GET" || method === "HEAD"
 
 /**
  * One of: pass (not ours to handle), preflight, read, sink, write.
- * Writes are only sent as a fake the test set up; otherwise they are blocked.
+ * Writes are only sent as a fake the test set up. Otherwise they are blocked.
  */
 const classify = (method, url) => {
 	if (!isHttp(url) || isLoopback(url)) {

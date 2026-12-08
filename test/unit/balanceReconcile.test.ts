@@ -132,7 +132,7 @@ test("Pending sales stay out of the walk while totals stand in for unread Robux"
 		unread: [{ at: NOW, robux: -50 }],
 	})
 
-	// 100 now, 150 before the unread 50 left, 250 before the purchase; the pending sale changes nothing.
+	// 100 now, 150 before the unread 50 left, 250 before the purchase. The pending sale changes nothing.
 	assert.equal(valueOn(line, NOW - DAY), 150)
 	assert.equal(line.opening, 250)
 })

@@ -9,7 +9,7 @@ import {
 } from "@/platform/settings"
 import { SHARED_DATA } from "@/platform/sharedData"
 
-// Checked by tsc, which fails if an expected error goes away; the calls themselves never run.
+// Checked by tsc, which fails if an expected error goes away. The calls themselves never run.
 const typeChecks = () => {
 	const sort: "default" | "status" | "name" | "recent" = SETTINGS.get("profile.friendSort")
 	const on: boolean = SETTINGS.get("profile.instantJoin")

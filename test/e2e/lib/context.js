@@ -10,7 +10,7 @@ const ORIGIN = "https://www.roblox.com"
 const OUTPUT = path.join(__dirname, "..", ".output")
 const BASELINES = path.join(__dirname, "..", ".recordings", "baselines")
 const EXTENSION_URL = /(?:chrome|moz)-extension:\/\//
-// A missing response usually comes with siblings; waiting this long lists them all at once.
+// A missing response usually comes with siblings. Waiting this long lists them all at once.
 const PROBLEM_GRACE = 750
 
 class TestFailure extends Error {}
@@ -66,7 +66,7 @@ class Context {
 
 	/**
 	 * Answers matching requests with `response` ({ status, json | body, headers }) instead of sending them.
-	 * It may be a function of { method, url, body } (body is null where the browser hides it), and returns null to pass one on.
+	 * It may be a function of { method, url, body } that returns null to pass a request on. body is null where the browser hides it.
 	 * The only way a test may let a write through. Returns the list of calls it answered.
 	 */
 	fake(match, response = {}, { method } = {}) {
@@ -169,7 +169,7 @@ class Context {
 		await this.expect(['html[btr-loaded="true"]', "style[data-btr-hook]", ...more], options)
 	}
 
-	/** Waits until the page has had no requests out for a moment; a page that keeps polling only costs the wait. */
+	/** Waits until the page has had no requests out for a moment. A page that keeps polling only costs the wait. */
 	async settle({ page = this.page, idle = 500 } = {}) {
 		await this.race(page.waitForNetworkIdle({ idleTime: idle, timeout: this.run.waitTimeout })).catch(
 			(error) => {

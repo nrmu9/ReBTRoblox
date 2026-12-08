@@ -151,7 +151,7 @@ const build = (target) => {
 
 const loadPuppeteer = () => require("puppeteer-core")
 
-/** Replay runs in a throwaway profile with the network cut; record and live need a signed-in profile. */
+/** Replay runs in a throwaway profile with the network cut. Record and live need a signed-in profile. */
 const launchChrome = async ({ mode, profile }) => {
 	const executablePath = findChrome()
 	if (!executablePath) {

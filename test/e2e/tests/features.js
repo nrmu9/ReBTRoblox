@@ -2,7 +2,7 @@
 
 // Features checked by using them, past their parts showing up.
 
-// A row's link only counts if the press lands on it; the page stays put, as navigating would need recordings.
+// A row's link only counts if the press lands on it. The page stays put, as navigating would need recordings.
 const catchOpens = (page) =>
 	page.evaluate(() => {
 		window.__btrOpened = []
@@ -21,7 +21,7 @@ const catchOpens = (page) =>
 		}
 	})
 
-// Roblox's outfit pictures come back removed, so each is rebuilt; other kinds in the batch get a stand-in.
+// Roblox's outfit pictures come back removed, so each is rebuilt. Other kinds in the batch get a stand-in.
 const removedOutfitPictures = ({ body }) => {
 	let list = null
 
@@ -133,7 +133,7 @@ module.exports = [
 			t.fake("thumbnails.roblox.com/v1/batch", removedOutfitPictures, { method: "POST" })
 			await t.page.addStyleTag({ content: ".cookie-banner-bg { display: none !important; }" })
 
-			// Roblox's menu opens on a press; the header keeps a hidden copy for small screens.
+			// Roblox's menu opens on a press. The header keeps a hidden copy for small screens.
 			const more = await t.page.waitForFunction(
 				() =>
 					[...document.querySelectorAll(".user-profile-header button[aria-haspopup]")].find(
@@ -233,7 +233,7 @@ module.exports = [
 					items.map((item) => item.textContent.trim()).join(","),
 				)
 
-			// Shift+F10 opens the row's menu from the keyboard; Escape closes it alone.
+			// Shift+F10 opens the row's menu from the keyboard. Escape closes it alone.
 			await t.page.keyboard.down("Shift")
 			await t.page.keyboard.press("F10")
 			await t.page.keyboard.up("Shift")
@@ -254,7 +254,7 @@ module.exports = [
 				t.fail("Escape in the row menu closed the Explorer too")
 			}
 
-			// A right click opens it at the pointer; Copy path is the Luau path from the root.
+			// A right click opens it at the pointer. Copy path is the Luau path from the root.
 			if (t.browserName === "chrome") {
 				await t.page
 					.browserContext()
@@ -284,7 +284,7 @@ module.exports = [
 				}
 			}
 
-			// Collapse all and Expand all take the whole branch; rows are counted from the list's height.
+			// Collapse all and Expand all take the whole branch. Rows are counted from the list's height.
 			const rows = () =>
 				t.page.$eval(`${panel} .btr-explorer-inner-list`, (list) =>
 					Math.round((parseFloat(list.style.height) - 4) / 24),
@@ -320,7 +320,7 @@ module.exports = [
 				t.fail(`rows: ${all}, then ${collapsed} collapsed and ${expanded} expanded`)
 			}
 
-			// Ctrl+F and / jump to the filter; × and Escape clear it, and a second Escape closes.
+			// Ctrl+F and / jump to the filter. × and Escape clear it, and a second Escape closes.
 			const clearShown = () =>
 				t.page.$eval(`${panel} .btr-explorer-filter-clear`, (button) => !!button.offsetParent)
 			await t.page.focus(`${panel} .btr-explorer-list`)
@@ -548,7 +548,7 @@ module.exports = [
 				"https://www.roblox.com/bundles/192/Robloxian-2-0",
 			]
 
-			// Links as Roblox makes them from a description's text; answers what each shows a task later.
+			// Links as Roblox makes them from a description's text. Resolves with what each shows a task later.
 			const addLinks = async (links) => {
 				const box = document.createElement("div")
 				box.id = "btr-test-links"
@@ -567,7 +567,7 @@ module.exports = [
 				])
 			}
 
-			// Shedletsky's bio links to a community; our profile layout links its bio itself.
+			// Shedletsky's bio links to a community. Our profile layout links its bio itself.
 			// Roblox asks for these counts only sometimes, so a recording can't be counted on to have them.
 			t.fake("friends.roblox.com/v1/users/261/followers/count", { json: { count: 0 } })
 			t.fake("friends.roblox.com/v1/users/261/followings/count", { json: { count: 0 } })

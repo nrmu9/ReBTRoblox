@@ -4,7 +4,7 @@ import { find, findAll, req, scopeSelector } from "@/dom/query"
 import { on } from "@/dom/events"
 import { dateFormat } from "@/util/date"
 
-// Checked by tsc, which fails if an expected error goes away; the calls themselves never run.
+// Checked by tsc, which fails if an expected error goes away. The calls themselves never run.
 const typeChecks = (root: HTMLElement) => {
 	const image: HTMLImageElement | null = find(root, "img.thumb")
 	const input: HTMLInputElement = req(root, ".row > input[type=checkbox]")

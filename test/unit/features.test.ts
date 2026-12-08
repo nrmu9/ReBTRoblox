@@ -389,7 +389,7 @@ test("the error keeps its stack and says which feature", () => {
 })
 
 test("eager page hooks match what the page world installs at document_start", () => {
-	// The full list pulls in the whole content script, which needs a DOM; the dev build checks it.
+	// The full list pulls in the whole content script, which needs a DOM. The dev build checks it.
 	assert.deepEqual(
 		eagerHookProblems([cacheRobuxAmountFeature, higherRobuxPrecisionFeature], EAGER_HOOKS),
 		[],

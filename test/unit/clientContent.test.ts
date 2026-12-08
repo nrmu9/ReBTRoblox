@@ -262,7 +262,7 @@ test("files load from the current client's packages a range at a time", async ()
 	assert.equal(await loadClientFile("rbxasset://textures/particles/missing.dds"), null)
 	assert.equal(await loadClientFile("rbxasset://sounds/missing.ogg"), null)
 
-	// The version, manifest and directory were read once; the fire's longer local header took a second read.
+	// The version, manifest and directory were read once. The fire's longer local header took a second read.
 	assert.ok(!requests.some((request) => request.includes("client-version") || request.includes("Manifest")))
 	assert.equal(requests.filter((request) => request.includes("textures2")).length, 2)
 	assert.equal(requests.filter((request) => request.includes("avatar")).length, 3)

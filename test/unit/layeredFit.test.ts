@@ -16,7 +16,7 @@ const s3Denied = () =>
 		headers: { "content-type": "application/xml" },
 	})
 
-/** Fake renderer and CDN on a fake clock; answers run out to the last one, repeated. */
+/** Fake renderer and CDN on a fake clock. Answers run out to the last one, repeated. */
 const fake = (
 	/** JSON answers, or an ApiError to refuse with. */
 	renders: unknown[],

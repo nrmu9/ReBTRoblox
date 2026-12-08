@@ -47,7 +47,7 @@ test("default clothing goes on as Roblox's renders put it on", () => {
 	assert.deepEqual(neededDefaultClothing(colors("#A3A2A5", "#0D69AC", "#A3A2A5"), 11.4, false, false), both)
 	// 8.8 apart in CIEDE2000 though 16.4 in CIE76.
 	assert.deepEqual(neededDefaultClothing(colors("#CC8E69", "#A8846F"), 11.4, false, false), both)
-	// A shirt leaves only the pants; pants leave nothing, not even a shirt.
+	// A shirt leaves only the pants. Pants leave nothing, not even a shirt.
 	assert.deepEqual(neededDefaultClothing(colors("#A3A2A5", "#A3A2A5"), 11.4, true, false), {
 		shirt: false,
 		pants: true,

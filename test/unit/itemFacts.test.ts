@@ -143,7 +143,7 @@ test("a quick look stops where the last scan began", () => {
 	const heads = newHeads(first, [])
 	assert.deepEqual(heads, first?.map(signature))
 
-	// Item 2 was worn again; item 1 is where the last scan began.
+	// Item 2 was worn again. Item 1 is where the last scan began.
 	const later = pageEntries(
 		page(
 			[

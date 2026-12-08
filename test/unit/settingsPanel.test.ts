@@ -7,7 +7,7 @@ import { SETTINGS_TEXT } from "@/features/settingsText"
 import { CUSTOM_ROWS } from "@/features/settingsPanel/customRows"
 import { planPanel, shownSettings, unlistedSettings, type PanelEntry } from "@/features/settingsPanel/plan"
 
-// Checked by tsc, which fails if an expected error goes away; the calls themselves never run.
+// Checked by tsc, which fails if an expected error goes away. The calls themselves never run.
 const typeChecks = () => {
 	const decl = defineSettings("general", {
 		a: toggle(true),

@@ -266,7 +266,7 @@ test("A control rotates its bone in degrees, and children follow", () => {
 
 	rig.pose(controls({ JawDrop: 1 }), skin, () => false)
 
-	// The lip sits 1 in front of the jaw; 90 degrees about X turns that to 1 below it.
+	// The lip sits 1 in front of the jaw. Turning 90 degrees about X puts it 1 below.
 	assertNear(posed(skin[2], 0, -1, 1), [0, -2, 0], "lip")
 	assertNear(posed(skin[1], 0, -1, 0), [0, -1, 0], "jaw pivot")
 	assert.deepEqual(skin[0]?.matrixWorld.elements, new THREE.Matrix4().makeScale(2, 2, 2).elements)
@@ -465,7 +465,7 @@ test("A bone the head lacks takes the pose of the head under its vertices, and i
 		],
 	}
 	const headTarget = followTarget([0, -1, 1, 0, 5, 0])
-	// Its first vertex, on the brow, sits on the head's jaw vertex; the second, on the tip, far from the head.
+	// Its first vertex, on the brow, sits on the head's jaw vertex. The second, on the tip, sits far from the head.
 	const accessoryTarget = followTarget([0, -1, 0, 0, 3, 0], new THREE.Matrix4().makeTranslation(0, 0, 1))
 	accessoryTarget.geometry.setAttribute(
 		"skinIndex",
@@ -481,7 +481,7 @@ test("A bone the head lacks takes the pose of the head under its vertices, and i
 	rig.pose(controls({ JawDrop: 1 }), skinOf(head), () => false)
 	follower.pose(skin, headTarget, accessoryTarget, () => false)
 
-	// The head's (0, -1, 1) turns to (0, -2, 0); nothing moves under the tip.
+	// The head's (0, -1, 1) turns to (0, -2, 0). Nothing moves under the tip.
 	assertNear(posed(skin[0], 0, -1, 0), [0, -2, -1], "brow")
 	assert.deepEqual(skin[1]?.matrixWorld.elements, new THREE.Matrix4().makeScale(2, 2, 2).elements)
 
@@ -520,7 +520,7 @@ test("An AutoSkin brow takes the face bones under each vertex, and stays rigid w
 })
 
 test("A lash strand takes the skin of its root, the vertices of its piece nearest the head", () => {
-	// Strand A is 0 to 2, strand B 3 to 5; 6 sits where 2 does, split off for its uvs.
+	// Strand A is 0 to 2 and strand B is 3 to 5. Vertex 6 sits where 2 does, split off for its uvs.
 	const positions = [0, 0, 0, 0, 1, 0, 0, 2, 0, 5, 0, 0, 5, 1, 0, 5, 2, 0, 0, 2, 0]
 	const faces = [0, 1, 2, 3, 4, 5]
 	const distances = [0.001, 0.05, 0.1, 0.003, 0.002, NaN, NaN]
@@ -529,12 +529,12 @@ test("A lash strand takes the skin of its root, the vertices of its piece neares
 })
 
 test("A strand lying up the lid keeps its lid root; a piece along the lid keeps its roots", () => {
-	// Strand A runs up from the lid, 0 to 4, its tip touching the skin; piece B runs along the lid, 5 to 9.
+	// Strand A runs up from the lid, 0 to 4, its tip touching the skin. Piece B runs along the lid, 5 to 9.
 	const positions = [0, 0, 0, 0.1, 0.5, 0, 0, 1, 0, 0.1, 1.5, 0, 0, 2, 0]
 	positions.push(5, 0, 0, 5.5, 0, 0, 6, 0, 0, 6.5, 0, 0, 7, 0, 0)
 	const faces = [0, 1, 2, 2, 3, 4, 5, 6, 7, 7, 8, 9]
 	const distances = [0.001, 0.05, 0.05, 0.05, 0.0005, 0.001, 0.05, 0.05, 0.05, 0.002]
-	// The lid moves down as the eyes close; the skin under A's tip and B's far end stays.
+	// The lid moves down as the eyes close. The skin under A's tip and B's far end stays.
 	const lift = [0, -1, 0, 0, -0.5, 0, 0, -0.5, 0, 0, -0.5, 0, 0, 0, 0]
 	lift.push(...lift)
 

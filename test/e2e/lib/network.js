@@ -95,8 +95,8 @@ class Network {
 	}
 
 	/**
-	 * A test's own fakes first, then for writes any running test's, as a page action can make the background
-	 * write. Reads stay with their owner, so one test's faked answers never reach another's pages.
+	 * A test's own fakes come first. Writes then try any running test's fakes, as a page action can make the
+	 * background write. Reads stay with their owner, so one test's faked answers never reach another's pages.
 	 */
 	findFake(owner, method, url, body) {
 		const others =
@@ -227,7 +227,7 @@ class Network {
 			return
 		}
 
-		// Roblox's first answer to a POST is a 403 asking for a token; the retry's answer is the one to keep.
+		// Roblox's first answer to a POST is a 403 asking for a token. The retry's answer is the one to keep.
 		if (status === 403 && headers.some(({ name }) => name.toLowerCase() === "x-csrf-token")) {
 			return
 		}
@@ -247,7 +247,7 @@ class Network {
 
 		session.on("Fetch.requestPaused", (event) => {
 			this.onChromePaused(session, event).catch(() => {
-				// The request went away (a page closed or navigated); nothing to answer.
+				// The request went away (a page closed or navigated). Nothing to answer.
 			})
 		})
 
@@ -307,7 +307,7 @@ class Network {
 		}
 	}
 
-	/** Firefox can only be intercepted per page; its add-on background is not covered. */
+	/** Firefox can only be intercepted per page. Its add-on background is not covered. */
 	async attachFirefoxPage(page, test) {
 		await page.setRequestInterception(true)
 

@@ -649,7 +649,7 @@ test("a request is signed in the popup and the assertion goes back to the frame"
 	signer.receive({ kind: "result", credential: signed() })
 	await settle()
 
-	// The frame hears at once; the popup shows its check mark a moment, then closes.
+	// The frame hears at once. The popup shows its check mark a moment, then closes.
 	assert.deepEqual(port.last(), { kind: "result", id: 4, credential: signed() })
 	assert.ok(state.timers[0]?.cleared)
 	assert.deepEqual(state.closed, [])
@@ -691,7 +691,7 @@ test("each popup token opens the request once, and only in the popup's own tab",
 	assert.ok(second.disconnected)
 	assert.deepEqual(second.sent, [])
 
-	// A stranger's answer is ignored; the request still waits for the real popup.
+	// A stranger's answer is ignored. The request still waits for the real popup.
 	strangers[0]?.receive({ kind: "result", credential: signed() })
 	await settle()
 	assert.deepEqual(port.sent, [{ kind: "armed" }, { kind: "opened", id: 1 }])

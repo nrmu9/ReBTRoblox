@@ -5,7 +5,7 @@ type ChangeListener = (
 	area: string,
 ) => void
 
-/** As an older build saved it; the settings start loading the moment they are imported. */
+/** As an older build saved it. The settings start loading the moment they are imported. */
 export const stored: Record<string, unknown> = {
 	btrSettings: {
 		format: 3,

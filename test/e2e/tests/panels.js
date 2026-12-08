@@ -20,7 +20,7 @@ module.exports = [
 				t.fail("the settings panel has fewer tabs than it should")
 			}
 
-			// Switching pages renders each one; the profile page is a large one.
+			// Switching pages renders each one. The profile page is a large one.
 			await t.click('.btr-settings-tab[data-page="profile"]')
 			await t.expect('.btr-settings-page.selected[data-label="Profile"] input[role="switch"]')
 			// The panel is ours alone, so it should look the same every replay.

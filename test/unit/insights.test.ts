@@ -722,7 +722,7 @@ test("Every kind of transaction lands in the breakdowns, none left out or lost",
 		const total = (list: readonly { robux: number }[]) =>
 			list.reduce((sum, entry) => sum + entry.robux, 0)
 
-		// Robux in, by where they came from; out, by where they went.
+		// Robux in by where they came from, and out by where they went.
 		assert.equal(total(sourcesOf(incoming)), total(incoming))
 		assert.equal(total(destinationsOf(outgoing)), total(outgoing))
 		const flow = robuxFlowOf(records)

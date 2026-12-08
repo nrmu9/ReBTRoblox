@@ -17,7 +17,7 @@ const until = async (done: () => boolean, timeout = 2000) => {
 	await settle()
 }
 
-// Keyframes stay for reuse; each watcher adds and removes one style rule.
+// Keyframes stay for reuse. Each watcher adds and removes one style rule.
 const styleRules = (sheet: CSSStyleSheet) =>
 	Array.from(sheet.cssRules).filter((rule) => rule instanceof CSSStyleRule).length
 

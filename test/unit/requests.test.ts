@@ -38,7 +38,7 @@ test("batches are asked one after another, and a failed one adds nothing", async
 
 type Params = { cursor?: string }
 
-/** A paged call answering from a list of pages by cursor; a missing one fails like a refused request. */
+/** A paged call answering from a list of pages by cursor. A missing one fails like a refused request. */
 const pagedCall = (byCursor: Record<string, { items: number[]; next: string }>) => {
 	const asked: Params[] = []
 

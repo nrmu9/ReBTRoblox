@@ -22,7 +22,7 @@ const fakeClock = (t: TestContext) => {
 	}
 }
 
-/** What a promise has answered so far; awaiting one under a fake clock would hang if it never does. */
+/** What a promise has answered so far. Awaiting one under a fake clock would hang if it never does. */
 const answerOf = <T>(promise: Promise<T>) => {
 	const seen: { value?: T } = {}
 	void promise.then((value) => (seen.value = value))

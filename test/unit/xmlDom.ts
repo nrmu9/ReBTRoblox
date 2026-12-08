@@ -1,4 +1,4 @@
-// Just enough of DOMParser for the XML model parser to run in Node.
+// The part of DOMParser the XML model parser needs to run in Node.
 
 const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" }
 

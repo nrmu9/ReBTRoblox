@@ -1,4 +1,4 @@
-// Browser globals the code reads as it loads, stubbed for Node; tests replace what they need.
+// Browser globals the code reads as it loads, stubbed for Node. Tests replace what they need.
 
 const listeners = { addListener() {}, removeListener() {} }
 const storageArea = {
@@ -32,6 +32,6 @@ globalThis.chrome ??= {
 }
 
 globalThis.browser ??= globalThis.chrome
-// Firefox content scripts' way of handing objects to the page; Node has no page to hand them to.
+// Firefox content scripts' way of handing objects to the page. Node has no page to hand them to.
 globalThis.cloneInto ??= (value) => value
 globalThis.location ??= new URL("https://www.roblox.com/home")

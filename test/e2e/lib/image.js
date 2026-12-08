@@ -2,7 +2,7 @@
 
 // Compares two PNGs inside the browser, which decodes them, so no image library is needed.
 
-// A channel has to move this much for its pixel to count as changed; less is antialiasing noise.
+// A channel has to move this much for its pixel to count as changed. Less is antialiasing noise.
 const CHANNEL_TOLERANCE = 32
 
 const diffImages = (page, before, after) =>

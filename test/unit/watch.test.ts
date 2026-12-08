@@ -11,7 +11,7 @@ import {
 import { visibleTimeout } from "@/dom/watch/timeout"
 import type { watch } from "@/dom/watch"
 
-// Checked by tsc, which fails if an expected error goes away; the calls themselves never run.
+// Checked by tsc, which fails if an expected error goes away. The calls themselves never run.
 const typeChecks = (watchFn: typeof watch) => {
 	const image: ElementOf<"img.thumb"> = {} as HTMLImageElement
 	const link: ElementOf<"#header ul > li a[href^='/users/']"> = {} as HTMLAnchorElement

@@ -73,7 +73,7 @@ module.exports = [
 	{
 		name: "catalog-item-background",
 		async run(t) {
-			// A blank tab in front of the test's own, as after a middle click; it loads nothing, so no recording.
+			// A blank tab in front of the test's own, as after a middle click. It loads nothing, so no recording.
 			const page = (t.page = await t.newPage())
 			const front = new Promise((resolve) => page.once("popup", resolve))
 			await page.evaluate(() => void window.open("about:blank"))
