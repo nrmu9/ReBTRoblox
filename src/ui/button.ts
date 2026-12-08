@@ -3,7 +3,7 @@ import { stateLayer } from "@/ui/stateLayer"
 import { iconClass, type BtrClass, type Icon, type IconSize } from "@/ui/types"
 import { on } from "@/dom/events"
 
-/** Roblox Foundation's button looks; alertText is a standard button with red text, for removals. */
+/** Roblox Foundation's button looks. alertText is a standard button with red text for removals. */
 export type ButtonVariant = "emphasis" | "standard" | "alert" | "alertText"
 export type ButtonSize = "xsmall" | "small" | "medium"
 
@@ -13,7 +13,7 @@ const BASE =
 const VARIANTS = {
 	emphasis: "bg-action-emphasis content-action-emphasis",
 	standard: "bg-action-standard content-action-standard",
-	// Roblox has no content class for text on its alert colour; css gives it white.
+	// Roblox has no content class for text on its alert colour. css gives it white.
 	alert: "bg-system-alert btr-button-alert",
 	alertText: "bg-action-standard content-system-alert",
 } as const satisfies Record<ButtonVariant, string>
@@ -30,7 +30,7 @@ const ICON_SIZES = { xsmall: "small", small: "small", medium: "medium" } as cons
 >
 
 export interface ButtonOptions {
-	/** Text, or nodes such as a Robux amount, which then sit in a row. */
+	/** Text or nodes, such as a Robux amount. Nodes sit in a row. */
 	label: string | Node
 	variant?: ButtonVariant
 	size?: ButtonSize
@@ -142,12 +142,11 @@ export const GLYPHS = {
 
 export type Glyph = keyof typeof GLYPHS
 
-/** An icon button for one of our own glyphs. */
 export const glyphButton = (
 	options: Omit<IconButtonOptions, "icon"> & { glyph: Glyph },
 ): HTMLButtonElement => {
 	const sizes = ICON_BUTTON_SIZES[options.size ?? "medium"]
-	// The colour goes on the button: Roblox's content classes paint an icon's background.
+	// The colour goes on the button because Roblox's content classes paint an icon's background.
 	const element = html<HTMLButtonElement>`<button
 		type="button"
 		class="${ICON_BUTTON} ${sizes.button} content-action-standard"
@@ -180,7 +179,7 @@ export const glyphButton = (
 	return element
 }
 
-/** A compact Refresh, as an icon button the size of Roblox's small buttons. */
+/** An icon button the size of Roblox's small buttons. */
 export const refreshButton = (
 	options: Omit<IconButtonOptions, "icon" | "label" | "size">,
 ): HTMLButtonElement => glyphButton({ ...options, glyph: "refresh", label: "Refresh", size: "small" })

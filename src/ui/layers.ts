@@ -6,7 +6,7 @@ const escapes = createLayerStack<EscapeHandler>()
 let listening = false
 
 const onKey = (ev: KeyboardEvent) => {
-	// Untrusted ones are Roblox's menus closing themselves, and must reach them.
+	// Untrusted ones are Roblox's menus closing themselves and must reach them.
 	if (ev.key !== "Escape" || !ev.isTrusted || ev.defaultPrevented) {
 		return
 	}
@@ -21,13 +21,13 @@ const onKey = (ev: KeyboardEvent) => {
 }
 
 /**
- * Escape goes to the newest of ReBTRoblox's open dialogs, menus and modals only. Returns the
- * removal; the signal, if given, removes it too.
+ * Escape goes only to the newest of ReBTRoblox's open dialogs, menus and modals.
+ * Returns the removal. The signal also removes it.
  */
 export const onEscape = (handler: EscapeHandler, signal?: AbortSignal): (() => void) => {
 	if (!listening) {
 		listening = true
-		// Capture, so it comes before Roblox's own handlers for whatever is underneath.
+		// Capture so it comes before Roblox's own handlers for whatever is underneath.
 		document.addEventListener("keydown", onKey, true)
 	}
 
@@ -38,7 +38,6 @@ export const onEscape = (handler: EscapeHandler, signal?: AbortSignal): (() => v
 
 const TABBABLE = "a[href], button, input, select, textarea, [tabindex]"
 
-/** The elements Tab stops at, in order. */
 export const tabStops = (root: ParentNode): HTMLElement[] =>
 	Array.from(root.querySelectorAll<HTMLElement>(TABBABLE)).filter(
 		(element) =>
@@ -93,7 +92,6 @@ export const rememberFocus = (): (() => void) => {
 	}
 }
 
-/** Calls back on a press outside all of the given elements, until the signal aborts. */
 export const onOutsidePress = (
 	inside: readonly Element[],
 	callback: (ev: PointerEvent) => void,

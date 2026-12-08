@@ -5,20 +5,20 @@ import { iconButton } from "@/ui/button"
 import { textInput } from "@/ui/input"
 
 export interface PagerOptions {
-	/** Asked for a page, counted from 1, by the arrows or the page box. */
+	/** Called with a page counted from 1 when the arrows or the page box ask for one. */
 	onPage: (page: number) => void
-	/** Pages counted as they load: no total, so no box to type one into. */
+	/** For pages counted as they load. With no total there is no box to type a page into. */
 	unknownTotal?: boolean
 }
 
 export interface Pager {
 	element: HTMLElement
 	readonly page: number
-	/** Shows a page as the current one, without asking for it. */
+	/** Shows a page as current without calling onPage. */
 	setPage(page: number): void
-	/** How many pages there are; the pager hides below two. */
+	/** The pager hides below two pages. */
 	setPages(pages: number): void
-	/** Without a total: whether there is a page after this one. */
+	/** Without a total, whether there is a page after this one. */
 	setMore(more: boolean): void
 }
 
@@ -80,7 +80,7 @@ export const createPager = (options: PagerOptions): Pager => {
 			html`<span>of <span class="btr-pager-total">1</span></span>`,
 		)
 
-		// In digits, so it needs no layout and fits before the pager is on the page.
+		// Sized by digit count so it needs no layout and fits before the pager is on the page.
 		const fit = () => (input.style.width = `${Math.min(6, Math.max(1, input.value.length))}ch`)
 
 		showPage = (shown) => {

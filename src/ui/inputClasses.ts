@@ -22,7 +22,7 @@ export const INPUT_TEXT = {
 	large: "text-body-large placeholder:text-body-large",
 } as const satisfies Record<InputSize, string>
 
-/** A text input's box at a size, for markup built elsewhere, as in the page world. */
+/** For markup built elsewhere, such as in the page world. */
 export const textInputBox = (size: InputSize): string =>
 	`${INPUT_BOX} flex items-center width-full ${INPUT_HEIGHTS[size]} padding-x-medium gap-x-small`
 

@@ -9,7 +9,7 @@ export interface TextInputOptions {
 	placeholder?: string
 	value?: string
 	size?: InputSize
-	/** Before the text, as Roblox's search boxes have the magnifying glass. */
+	/** Sits before the text, like the magnifying glass in Roblox's search boxes. */
 	icon?: Icon
 	inputMode?: "text" | "numeric"
 	maxLength?: number
@@ -17,7 +17,7 @@ export interface TextInputOptions {
 }
 
 export interface TextInput {
-	/** The box, to place; it fills its parent's width. */
+	/** The box to place. It fills its parent's width. */
 	element: HTMLElement
 	input: HTMLInputElement
 }

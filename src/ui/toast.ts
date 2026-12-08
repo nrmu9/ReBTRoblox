@@ -13,7 +13,7 @@ export const toastArea = (): HTMLElement => {
 		area.className = "btr-toasts"
 	}
 
-	// Inside the body, where Roblox's theme class sets the colours; before there is one, the root.
+	// Inside the body, where Roblox's theme class sets the colours. The root holds it until there is a body.
 	if (area.parentNode !== document.body) {
 		;(document.body ?? document.documentElement).append(area)
 	}
@@ -30,12 +30,12 @@ export type ToastTone = "default" | "alert"
 
 export interface ToastOptions {
 	text?: string
-	/** Shown instead of the text, stacked; it then needs its own way to close. */
+	/** Shown stacked instead of the text. It then needs its own way to close. */
 	content?: readonly Node[]
 	action?: ToastAction
-	/** A close button; on by default for text toasts. */
+	/** A close button. On by default for text toasts. */
 	dismissible?: boolean
-	/** How long it shows, in ms, counted again after the pointer leaves it; null keeps it. */
+	/** Ms it shows, counted again after the pointer leaves it. Null keeps it open. */
 	duration?: number | null
 	tone?: ToastTone
 	className?: BtrClass
@@ -43,7 +43,7 @@ export interface ToastOptions {
 
 export interface Toast {
 	element: HTMLElement
-	/** Replaces the text and action, and starts the timer again. */
+	/** Replaces the text and action and restarts the timer. */
 	update(text: string, action?: ToastAction): void
 	close(): Promise<void>
 }

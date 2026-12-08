@@ -6,7 +6,7 @@ export interface LayerStack<T> {
 }
 
 export const createLayerStack = <T>(): LayerStack<T> => {
-	// Wrapped, so the same handler pushed twice is still two layers.
+	// Wrapped so the same handler pushed twice is still two layers.
 	const entries: Array<{ layer: T }> = []
 
 	return {
@@ -30,8 +30,8 @@ export const createLayerStack = <T>(): LayerStack<T> => {
 }
 
 /**
- * Where Tab moves inside a focus trap, given how many stops it has and which one has focus (-1 for
- * none). Null leaves it to the browser; -1 means the trap itself, when it has no stops.
+ * Where Tab moves inside a focus trap. `current` is the focused stop, or -1 for none.
+ * Null leaves it to the browser. -1 means the trap itself when it has no stops.
  */
 export const trapTarget = (count: number, current: number, backwards: boolean): number | null => {
 	if (count === 0) {

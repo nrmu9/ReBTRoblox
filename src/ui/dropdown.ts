@@ -8,7 +8,7 @@ import { openList, optionText, typeahead, type OpenList } from "@/ui/dropdownLis
 import { STATE_LAYER } from "@/ui/stateLayer"
 import type { BtrClass } from "@/ui/types"
 
-// Pages load this with import(): main.js would otherwise carry it, as two page scripts use it.
+// Pages load this with import(). Two page scripts use it, so main.js would otherwise carry it.
 
 export type DropdownSize = Exclude<InputSize, "large">
 
@@ -35,28 +35,28 @@ export interface DropdownOptions {
 
 export type DropdownForOptions = Omit<DropdownOptions, "choices" | "value"> & {
 	signal?: AbortSignal
-	/** Holds the list instead of the page, for a dropdown in a layer above Roblox's portals. */
+	/** Holds the list instead of the page for a dropdown in a layer above Roblox's portals. */
 	layer?: HTMLElement
 }
 
 export interface Dropdown {
-	/** The trigger's box, to place; the trigger fills its width. */
+	/** The trigger's box to place. The trigger fills its width. */
 	element: HTMLElement
-	/** Holds the choices and the value and fires change, as a select does; never shown. */
+	/** Holds the choices and the value and fires change. Never shown. */
 	select: HTMLSelectElement
 	trigger: HTMLButtonElement
 	/** Replaces the choices, keeping the value when it is still one of them. */
 	setChoices(choices: readonly DropdownChoice[]): void
-	/** Shows the value code gave the select, which fires nothing. */
+	/** Shows a value set on the select from code, which fires no event. */
 	sync(): void
 }
 
 let lists = 0
 
 /**
- * Roblox Foundation's dropdown, driven by a select: it shows the select's choice and opens
- * Roblox's menu to pick another, which it sets on the select with a change event. The select can
- * be Roblox's own, kept in its place and only hidden.
+ * Roblox Foundation's dropdown, driven by a select. It shows the select's choice and opens Roblox's
+ * menu to pick another, then sets it on the select with a change event. The select can be Roblox's
+ * own, kept in place and hidden.
  */
 export const dropdownFor = (select: HTMLSelectElement, options: DropdownForOptions): Dropdown => {
 	const sizeName = options.size ?? "medium"
@@ -112,7 +112,7 @@ export const dropdownFor = (select: HTMLSelectElement, options: DropdownForOptio
 		return true
 	}
 
-	// Writes only what changed: a list watching its section for changes would see each one.
+	// Writes only what changed because a list watching its section would see each write.
 	const sync = () => {
 		const option = select.options[select.selectedIndex]
 		const text = option?.textContent ?? ""
@@ -196,7 +196,7 @@ export const dropdownFor = (select: HTMLSelectElement, options: DropdownForOptio
 
 	let pointer = ""
 
-	// A mouse opens it on press, as Radix's does; touch and pen wait for the click.
+	// A mouse opens it on press as Radix's does. Touch and pen wait for the click.
 	on(trigger, "pointerdown", (ev: PointerEvent) => {
 		pointer = ev.pointerType
 
@@ -295,7 +295,7 @@ export const dropdownFor = (select: HTMLSelectElement, options: DropdownForOptio
 	}
 }
 
-/** Roblox Foundation's dropdown, holding its own select. */
+/** Roblox Foundation's dropdown with its own select. */
 export const dropdown = (options: DropdownOptions): Dropdown => {
 	const select = document.createElement("select")
 	const shown = dropdownFor(select, options)

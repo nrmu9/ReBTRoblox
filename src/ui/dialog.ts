@@ -14,20 +14,20 @@ const SIZE_ATTRIBUTE = { small: "Small", medium: "Medium", large: "Large" } as c
 >
 
 export interface FrameOptions {
-	/** Roblox's width steps; without one, the class sets the width. */
+	/** Roblox's width steps. Without one the class sets the width. */
 	size?: DialogSize
 	role?: "dialog" | "alertdialog"
 	className?: BtrClass
 	overlayClass?: BtrClass
-	/** The corner close button; on by default. */
+	/** The corner close button. On by default. */
 	closeButton?: boolean
-	/** Whether a press on the backdrop closes it, asked at the press. On by default. */
+	/** Whether a press on the backdrop closes it, checked at the press. On by default. */
 	backdrop?: boolean | (() => boolean)
 	/** Asked before Escape, the backdrop, a close button or close() close it. */
 	canClose?: () => boolean
-	/** Gets the focus once open; the dialog itself otherwise. */
+	/** Gets the focus once open. Otherwise the dialog itself does. */
 	initialFocus?: HTMLElement
-	/** Closes it, whatever canClose says. */
+	/** Aborting closes it whatever canClose says. */
 	signal?: AbortSignal
 	onClose?: () => void
 	/** Read out after the title. */
@@ -39,7 +39,7 @@ export interface Dialog {
 	/** The [role=dialog] box. */
 	content: HTMLElement
 	closeButton: HTMLButtonElement | null
-	/** Resolves once it has gone (or at once when canClose refused). */
+	/** Resolves once it has gone, or at once when canClose refused. */
 	close(): Promise<void>
 	readonly open: boolean
 }
@@ -53,8 +53,8 @@ const labelBy = (content: HTMLElement, attribute: string, element: HTMLElement) 
 }
 
 /**
- * Roblox's dialog box with any content: focus is trapped inside and given back on close, Escape
- * closes the newest one only, and so does a press on the backdrop.
+ * Roblox's dialog box with any content. Focus is trapped inside and given back on close.
+ * Escape and a press on the backdrop close only the newest one.
  */
 export const dialogFrame = (
 	children: readonly Node[],
@@ -165,7 +165,7 @@ export const dialogFrame = (
 export interface DialogOptions extends FrameOptions {
 	title: string
 	body?: readonly Node[]
-	/** Buttons in a row along the bottom. An empty list still makes the row, to fill later. */
+	/** Buttons in a row along the bottom. An empty list still makes the row to fill later. */
 	actions?: readonly HTMLButtonElement[]
 	/** Between the title and each part of the body. */
 	gap?: Space
@@ -175,12 +175,10 @@ export interface DialogOptions extends FrameOptions {
 
 export interface StandardDialog extends Dialog {
 	heading: HTMLElement
-	/** Holds the body; add to it or replace its children. */
 	body: HTMLElement
 	actions: HTMLElement | null
 }
 
-/** A titled dialog with a body and, optionally, a row of buttons. */
 export const dialog = (options: DialogOptions): StandardDialog => {
 	const gap = options.gap ?? "medium"
 	const bottom = options.actions ? (options.bottom ?? "xlarge") : "xlarge"
@@ -215,7 +213,7 @@ export interface ConfirmOptions {
 	/** The confirming button's text, such as "Unfriend". */
 	confirm: string
 	cancel?: string
-	/** Red, for what can't be undone. */
+	/** Red for what can't be undone. */
 	destructive?: boolean
 }
 

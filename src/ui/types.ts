@@ -1,4 +1,4 @@
-/** Our own class names, for hooks and css; Roblox's utility classes come from each builder's typed options. */
+/** The extension's own class names for hooks and css. Roblox's utility classes come from each builder's typed options. */
 export type BtrClass = `btr-${string}`
 
 /** Roblox's spacing steps, as used by its gap and padding classes. */

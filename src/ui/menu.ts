@@ -10,7 +10,7 @@ const MENU =
 const ITEM =
 	"relative clip group/interactable focus-visible:outline-focus disabled:outline-none foundation-web-menu-item flex items-center content-default cursor-pointer stroke-none bg-none text-align-x-left width-full padding-x-large padding-y-medium gap-x-large radius-medium"
 
-/** Space between the anchor and the menu, and the least between the menu and the window's edge. */
+/** GAP sits between the anchor and the menu. EDGE is the least room between the menu and the window's edge. */
 const GAP = 4
 const EDGE = 8
 
@@ -19,7 +19,7 @@ export type MenuItemSize = "medium" | "large"
 export interface MenuItemOptions {
 	label: string
 	role?: "menuitem" | "menuitemcheckbox"
-	/** Red, for removals. */
+	/** Red for removals. */
 	alert?: boolean
 	/** Roblox's account menu uses large text, smaller menus medium. */
 	size?: MenuItemSize
@@ -62,7 +62,7 @@ export interface MenuLinkOptions {
 	className?: BtrClass
 }
 
-/** A menu row that goes to a page, so it opens in a new tab as any link would. */
+/** A menu row that goes to a page so it opens in a new tab as any link would. */
 export const menuLink = (options: MenuLinkOptions): HTMLAnchorElement => {
 	const item = html<HTMLAnchorElement>`<a
 		class="${ITEM} text-body-${options.size ?? "medium"}"
@@ -87,7 +87,7 @@ export interface MenuOptions {
 	/** Read out as the menu's name. */
 	label: string
 	className?: BtrClass
-	/** Which of the anchor's edges it lines up with; the right one by default. */
+	/** Which of the anchor's edges it lines up with. The right one by default. */
 	align?: "start" | "end"
 	onClose?: () => void
 }
@@ -101,12 +101,11 @@ export interface Menu {
 
 let current: Menu | null = null
 
-/** Closes whichever menu is open. */
 export const closeMenu = (): void => current?.close()
 
 /**
- * Opens Roblox's popup menu under the anchor, lined up with one of its edges, kept in the window.
- * Closes on a press outside it, Escape, or a scroll of the page; one menu is open at a time.
+ * Opens Roblox's popup menu under the anchor, lined up with one of its edges and kept in the window.
+ * Closes on a press outside, Escape or a page scroll. Only one menu is open at a time.
  */
 export const menu = (anchor: HTMLElement, children: readonly Node[], options: MenuOptions): Menu => {
 	closeMenu()

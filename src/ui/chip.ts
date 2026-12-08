@@ -13,7 +13,7 @@ export interface ChipOptions {
 	label: string
 	/** Makes it a toggle, shown the way Roblox shows its picked filter. */
 	pressed?: boolean
-	/** Before the label, such as an icon. */
+	/** Sits before the label, such as an icon. */
 	leading?: Node
 	className?: BtrClass
 	onClick?: (ev: MouseEvent) => void

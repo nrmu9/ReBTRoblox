@@ -3,7 +3,7 @@ import { on } from "@/dom/events"
 import { req } from "@/dom/query"
 import { textInput } from "@/ui/input"
 
-// Pagers for pages still in Roblox's older design; src/ui/pager.ts is the Foundation one.
+// Pagers for pages still in Roblox's older design. src/ui/pager.ts is the Foundation one.
 
 export interface LegacyPager extends HTMLElement {
 	curPage: number
@@ -13,7 +13,7 @@ export interface LegacyPager extends HTMLElement {
 	onsetpage?: (page: number) => void
 }
 
-/** Arrows around a page box and the total; hidden below two pages. */
+/** Arrows around a page box and the total. Hidden below two pages. */
 export function createPager(): LegacyPager {
 	const pager = html` <div class="btr-pager-holder">
 		<ul class="btr-pager">
@@ -48,7 +48,7 @@ export function createPager(): LegacyPager {
 	const tot = req(pager, ".btr-pager-total")
 	const cur = box.input
 
-	// In digits, so it needs no layout and fits before the pager is on the page.
+	// Sized by digit count so it needs no layout and fits before the pager is on the page.
 	const fit = () => (cur.style.width = `${Math.min(6, Math.max(1, cur.value.length))}ch`)
 
 	pager.curPage = 1
@@ -113,7 +113,7 @@ export function createPager(): LegacyPager {
 export interface RobloxPagerOptions {
 	/** How many pages there are, at least 1. */
 	pages: number
-	/** Called with the page to show, counted from 1, including the first at once. */
+	/** Gets the page to show, counted from 1. Called for the first page at once. */
 	show: (page: number) => void
 }
 

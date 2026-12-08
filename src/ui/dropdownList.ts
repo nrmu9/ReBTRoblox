@@ -5,7 +5,7 @@ import type { DropdownSize } from "@/ui/dropdown"
 import { onEscape, onOutsidePress } from "@/ui/layers"
 import { STATE_LAYER } from "@/ui/stateLayer"
 
-// Foundation's menu item size table, as its Dropdown passes its own size down to the items.
+// Foundation's menu item size table. Its Dropdown passes its own size down to the items.
 const ITEM_SIZES = {
 	small: "text-body-small padding-x-medium padding-y-small gap-x-medium radius-medium",
 	medium: "text-body-medium padding-x-medium padding-y-small gap-x-medium radius-medium",
@@ -25,10 +25,10 @@ const ITEM =
 	"relative clip group/interactable focus-visible:outline-focus disabled:outline-none foundation-web-menu-item flex items-center content-default text-truncate-split focus-visible:hover:outline-none cursor-pointer stroke-none bg-none text-align-x-left width-full"
 const DISABLED = "opacity-[0.5] pointer-events-none"
 
-/** Radix's collision padding: the least room kept between the list and the window's edge. */
+/** Radix's collision padding, the least room kept between the list and the window's edge. */
 const EDGE = 10
 
-/** Radix's typeahead: keys typed within a second add up, and one key repeated steps through. */
+/** Radix's typeahead. Keys typed within a second add up and one key repeated steps through. */
 export const typeahead = () => {
 	let search = ""
 	let timer: ReturnType<typeof setTimeout> | undefined
@@ -78,7 +78,7 @@ export interface OpenList {
 	list: HTMLElement
 	/** Aborted on close, which takes its listeners with it. */
 	lifetime: AbortController
-	/** Redraws the choices after the select's changed while open. */
+	/** Redraws the choices after the select changed while open. */
 	refresh(): void
 }
 
@@ -104,8 +104,8 @@ const blockOutside = (signal: AbortSignal) => {
 }
 
 /**
- * Roblox's dropdown list, as Radix places it: under the trigger and as wide, or above it when there
- * is more room there. The page under it neither scrolls nor takes presses while it's open.
+ * Roblox's dropdown list, placed as Radix does. It sits under the trigger at the same width, or above
+ * it when there is more room there. The page under it neither scrolls nor takes presses while open.
  */
 export const openList = (options: ListOptions): OpenList => {
 	const { trigger, select } = options
@@ -129,7 +129,7 @@ export const openList = (options: ListOptions): OpenList => {
 	const reveal = (item: HTMLElement | undefined) => item?.scrollIntoView({ block: "nearest" })
 	const pick = (item: HTMLButtonElement) => options.choose(choices[items.indexOf(item)]!)
 
-	/** What the list shows, to redraw only when that changed. */
+	/** What the list shows, so it redraws only when that changed. */
 	const shape = () =>
 		Array.prototype.map
 			.call(select.options, (option: HTMLOptionElement) =>
@@ -151,7 +151,7 @@ export const openList = (options: ListOptions): OpenList => {
 		let group = menu.appendChild(html`<div role="group" class="padding-small"></div>`)
 		let section: Element | null = null
 
-		// By index: Firefox content scripts can't iterate page DOM lists.
+		// By index because Firefox content scripts can't iterate page DOM lists.
 		for (let index = 0; index < select.options.length; index++) {
 			const option = select.options[index]!
 			const picked = index === select.selectedIndex
@@ -208,11 +208,11 @@ export const openList = (options: ListOptions): OpenList => {
 		}
 	}
 
-	// On the list rather than each item, so a redraw keeps them.
+	// On the list rather than each item so a redraw keeps them.
 	const itemOf = (target: EventTarget | null) =>
 		items.find((item) => item === target || item.contains(target as Node))
 
-	// Hover moves the highlight, as Radix's does, so the keys go on from there; leaving drops it.
+	// Hover moves the highlight as in Radix, so the keys go on from there. Leaving drops it.
 	on(
 		list,
 		"pointermove",
@@ -331,7 +331,7 @@ export const openList = (options: ListOptions): OpenList => {
 	reveal(start)
 
 	blockOutside(signal)
-	// Kept from focusing the page, so focus goes back to the trigger.
+	// The press can't focus the page, so focus goes back to the trigger.
 	onOutsidePress(
 		[list, trigger],
 		(ev) => {
