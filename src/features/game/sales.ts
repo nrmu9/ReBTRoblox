@@ -47,7 +47,7 @@ export const SALE_FILTERS = {
 	discounted: "Discounted",
 } as const
 
-const SHOP_FILTER = /^shop:d+$/
+const SHOP_FILTER = /^shop:\d+$/
 
 export const isSaleFilter = (value: string): value is SaleFilter =>
 	Object.hasOwn(SALE_FILTERS, value) || SHOP_FILTER.test(value)

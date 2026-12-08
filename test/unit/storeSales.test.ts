@@ -3,6 +3,7 @@ import assert from "node:assert/strict"
 import {
 	discountsById,
 	hasSales,
+	isSaleFilter,
 	matchesSaleFilter,
 	parsePasses,
 	parseShopCategories,
@@ -185,4 +186,12 @@ test("sale filters", () => {
 			[true, false, true, false, false],
 		],
 	)
+})
+
+test("shop categories are valid filters", () => {
+	assert.equal(isSaleFilter("shop:0"), true)
+	assert.equal(isSaleFilter("shop:12"), true)
+	assert.equal(isSaleFilter("shop:"), false)
+	assert.equal(isSaleFilter("discounted"), true)
+	assert.equal(isSaleFilter("toString"), false)
 })
