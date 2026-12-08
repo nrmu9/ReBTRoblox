@@ -192,7 +192,7 @@ const blockOf = (
 }
 
 const heldTitle = (props: ServerCardProps) =>
-	`${props.currentPlayersCount ?? 0} of ${props.maxPlayers ?? 0} are in, but Roblox turned a join away. It keeps the other slots for friends and players on their way in`
+	`${props.currentPlayersCount ?? 0} of ${props.maxPlayers ?? 0} are in, but Roblox turned a join away. It holds the other slots for friends and players already joining`
 
 const infoLines = (
 	props: ServerCardProps,
