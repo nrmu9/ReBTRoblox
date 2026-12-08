@@ -42,7 +42,7 @@
 	},
 	"home": {
 		"matches": ["^/home"],
-		"paths": ["/home*"],
+		"paths": ["/home*", "/*/home*"],
 		"css": ["home.css"]
 	},
 	"inventory": {
