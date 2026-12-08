@@ -1,6 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { addChange, changeFor, changeOf, type UserChange } from "@/features/activity/store"
+import { addChange, changeFor, changeOf, type UserChange } from "@/features/activity/changes"
 
 test("changes waiting to be announced merge, the bigger one winning", () => {
 	const pending = new Map<number, UserChange>()

@@ -8,7 +8,8 @@ import {
 	noteOwnAction,
 	onFriendshipChanged,
 } from "@/features/activity/friends"
-import { recordPresences, setLiveSince } from "@/features/activity/presence"
+import { recordPresences } from "@/features/activity/presence"
+import { setLiveSince } from "@/features/activity/presenceDb"
 import { repeatedPush } from "@/features/activity/requestStep"
 import { SETTINGS } from "@/platform/settings"
 import { friendIdsOf, getPresences } from "@/api/helpers"
