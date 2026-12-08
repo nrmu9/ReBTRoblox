@@ -1,7 +1,7 @@
 import { assert, assertWarn, bufferToString, must } from "@/util"
 import { ByteReader } from "@/engine/Parser/ByteReader"
 import { yieldToMain } from "@/engine/yieldToMain"
-import { isOneOf } from "@/platform/pageInput"
+import { isOneOf, isRecord } from "@/platform/pageInput"
 
 const RBXDataTypes = [
 	"Unknown",
@@ -284,6 +284,24 @@ export const contentUri = (value: unknown): string => {
 		typeof value.Uri === "string"
 		? value.Uri
 		: ""
+}
+
+export const isContent = (value: unknown): value is RBXContent => {
+	if (!isRecord(value)) {
+		return false
+	}
+
+	switch (value["SourceType"]) {
+		case ContentSource.None:
+		case ContentSource.Opaque:
+			return true
+		case ContentSource.Uri:
+			return typeof value["Uri"] === "string"
+		case ContentSource.Object:
+			return typeof value["Object"] === "number"
+		default:
+			return false
+	}
 }
 
 export class RBXInstance {

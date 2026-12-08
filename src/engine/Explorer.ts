@@ -16,13 +16,14 @@ import { ByteReader } from "@/engine/Parser/ByteReader"
 import {
 	ContentSource,
 	contentUri,
+	isContent,
+	RBXInstance,
 	type RBXColorKey,
-	type RBXContent,
 	type RBXFont,
-	type RBXInstance,
 	type RBXNumberKey,
 	type RBXPhysicalProperties,
 } from "@/engine/Parser/ModelParser"
+import { isRecord } from "@/platform/pageInput"
 import { on } from "@/dom/events"
 import { menu, menuItem, type Menu } from "@/ui/menu"
 import { onEscape } from "@/ui/layers"
@@ -40,6 +41,8 @@ interface TreeItem extends TreeNode {
 	inst: RBXInstance
 	parent: TreeNode
 }
+
+const isTreeItem = (node: TreeNode): node is TreeItem => "inst" in node
 
 interface Walk {
 	stack: number[]
@@ -97,6 +100,49 @@ interface PropertyGroup {
 	Order: number
 	Properties: ([string] | [string, ShownProperty])[]
 }
+
+// A property's value is read by its type. These check it has that type's shape.
+
+const isNumber = (value: unknown): value is number => typeof value === "number"
+
+const numbersOf = (value: unknown): number[] => (Array.isArray(value) && value.every(isNumber) ? value : [])
+
+/** Rect2D, UDim2 and Ray: two lists of numbers. */
+const listsOf = (value: unknown): number[][] => (Array.isArray(value) ? value.map(numbersOf) : [])
+
+const keysOf = <T>(value: unknown, isKey: (key: unknown) => key is T): T[] =>
+	Array.isArray(value) && value.every(isKey) ? value : []
+
+const isNumberKey = (key: unknown): key is Pick<RBXNumberKey, "Time" | "Value"> =>
+	isRecord(key) && isNumber(key["Time"]) && isNumber(key["Value"])
+
+const isColorKey = (key: unknown): key is Pick<RBXColorKey, "Time"> & { Value: number[] } =>
+	isRecord(key) && isNumber(key["Time"]) && Array.isArray(key["Value"]) && key["Value"].every(isNumber)
+
+/** An enum attribute: its enum's name and the item's value. */
+const isEnumItem = (value: unknown): value is [string, number] => {
+	if (!Array.isArray(value) || value.length !== 2) {
+		return false
+	}
+
+	const [enumType, enumValue]: unknown[] = value
+	return typeof enumType === "string" && isNumber(enumValue)
+}
+
+const isFont = (value: unknown): value is Pick<RBXFont, "Family" | "Weight" | "Style"> =>
+	isRecord(value) &&
+	typeof value["Family"] === "string" &&
+	isNumber(value["Weight"]) &&
+	isNumber(value["Style"])
+
+const PhysicalFields = [
+	"Density",
+	"Friction",
+	"Elasticity",
+	"FrictionWeight",
+	"ElasticityWeight",
+	"AcousticAbsorption",
+] as const satisfies readonly (keyof RBXPhysicalProperties)[]
 
 // NaN keeps every relational check on a missing width false.
 const widthOf = (node: TreeNode) => node.width ?? NaN
@@ -1001,12 +1047,12 @@ export const Explorer = (() => {
 							break
 						case "float":
 						case "double":
-							valueItem.textContent = String(fixNum(value as number))
+							valueItem.textContent = String(isNumber(value) ? fixNum(value) : value)
 							break
 						case "string":
 						case "UniqueId": {
 							const input = html<HTMLInputElement>`<input type="text" readonly />`
-							const text = value as string
+							const text = String(value)
 
 							const tooLong = text.length > 120
 							if (tooLong || text.includes("\n") || name.includes("Source")) {
@@ -1039,7 +1085,7 @@ export const Explorer = (() => {
 						}
 						case "bool": {
 							const input = html<HTMLInputElement>`<input type="checkbox" />`
-							const checked = value as boolean
+							const checked = value === true
 							input.checked = checked
 							valueItem.append(input)
 
@@ -1047,17 +1093,17 @@ export const Explorer = (() => {
 							break
 						}
 						case "Instance":
-							valueItem.textContent = value ? (value as RBXInstance).Name : ""
+							valueItem.textContent = value instanceof RBXInstance ? value.Name : ""
 							break
 						case "CFrame":
 						case "Vector2":
 						case "Vector3":
 						case "Vector2int16":
 						case "Vector3int16":
-							valueItem.textContent = fixNums(value as number[]).join(", ")
+							valueItem.textContent = fixNums(numbersOf(value)).join(", ")
 							break
 						case "Color3": {
-							const rgb = (value as number[]).map((x) => Math.round(x * 255))
+							const rgb = numbersOf(value).map((x) => Math.round(x * 255))
 							valueItem.textContent = `[${rgb.join(", ")}]`
 							valueItem.prepend(
 								html`<span
@@ -1068,7 +1114,7 @@ export const Explorer = (() => {
 							break
 						}
 						case "BrickColor": {
-							const brick = BrickColor[value as number]
+							const brick = isNumber(value) ? BrickColor[value] : undefined
 							valueItem.textContent = brick?.name || String(value) + " (Unknown BrickColor)"
 							if (brick) {
 								valueItem.prepend(
@@ -1081,52 +1127,51 @@ export const Explorer = (() => {
 							break
 						}
 						case "EnumAttribute": {
-							const [enumType, enumValue] = value as [string, number]
+							if (!isEnumItem(value)) {
+								valueItem.textContent = String(value)
+								break
+							}
+
+							const [enumType, enumValue] = value
 							valueItem.textContent = `${ApiDump.getEnumName(enumType, enumValue) || `Enum.${enumType} ${enumValue}`}`
 							break
 						}
 						case "Enum":
-							valueItem.textContent = `${ApiDump.getPropertyEnumName(target.ClassName, name, value as number) || value}`
+							valueItem.textContent = `${(isNumber(value) && ApiDump.getPropertyEnumName(target.ClassName, name, value)) || value}`
 							break
 						case "Rect2D":
 						case "UDim2":
 						case "Ray": {
-							const [first, second] = value as [number[], number[]]
+							const [first = [], second = []] = listsOf(value)
 							valueItem.textContent = `{${fixNums(first).join(", ")}}, {${fixNums(second).join(", ")}}`
 							break
 						}
 						case "UDim":
-							valueItem.textContent = `${fixNums(value as number[]).join(", ")}`
+							valueItem.textContent = `${fixNums(numbersOf(value)).join(", ")}`
 							break
 						case "PhysicalProperties": {
-							const physical = value as RBXPhysicalProperties | false
-							valueItem.textContent = physical
-								? fixNums([
-										physical.Density,
-										physical.Friction,
-										physical.Elasticity,
-										physical.FrictionWeight,
-										physical.ElasticityWeight,
-										physical.AcousticAbsorption ?? NaN,
-									]).join(", ")
+							valueItem.textContent = isRecord(value)
+								? fixNums(PhysicalFields.map((field) => Number(value[field] ?? NaN))).join(
+										", ",
+									)
 								: "false"
 							break
 						}
-						case "Font": {
-							const font = value as RBXFont
-							valueItem.textContent = `{ Family = ${font.Family}, Weight = ${ApiDump.getEnumName("FontWeight", font.Weight) ?? font.Weight}, Style = ${ApiDump.getEnumName("FontStyle", font.Style) ?? font.Style} }`
+						case "Font":
+							valueItem.textContent = isFont(value)
+								? `{ Family = ${value.Family}, Weight = ${ApiDump.getEnumName("FontWeight", value.Weight) ?? value.Weight}, Style = ${ApiDump.getEnumName("FontStyle", value.Style) ?? value.Style} }`
+								: String(value)
 							break
-						}
 						case "NumberSequence":
-							valueItem.textContent = (value as RBXNumberKey[])
+							valueItem.textContent = keysOf(value, isNumberKey)
 								.map((x) => `(${fixNums([x.Time, x.Value]).join(", ")})`)
 								.join(", ")
 							break
 						case "NumberRange":
-							valueItem.textContent = `${fixNums(value as number[]).join(", ")}`
+							valueItem.textContent = `${fixNums(numbersOf(value)).join(", ")}`
 							break
 						case "ColorSequence":
-							valueItem.textContent = (value as RBXColorKey[])
+							valueItem.textContent = keysOf(value, isColorKey)
 								.map(
 									(x) =>
 										`(${fixNums([x.Time])[0]}, (${fixNums(x.Value)
@@ -1137,13 +1182,18 @@ export const Explorer = (() => {
 							break
 						case "Axes":
 						case "Faces":
-							valueItem.textContent = Object.entries(value as Record<string, unknown>)
+							valueItem.textContent = Object.entries(isRecord(value) ? value : {})
 								.filter((x) => x[1])
 								.map((x) => x[0])
 								.join(", ")
 							break
 						case "Content": {
-							const content = value as RBXContent
+							if (!isContent(value)) {
+								valueItem.textContent = String(value)
+								break
+							}
+
+							const content = value
 
 							switch (content.SourceType) {
 								case ContentSource.Uri:
@@ -1164,7 +1214,7 @@ export const Explorer = (() => {
 							break
 						}
 						case "SecurityCapabilities":
-							valueItem.textContent = Object.entries(value as Record<string, unknown>)
+							valueItem.textContent = Object.entries(isRecord(value) ? value : {})
 								.filter((x) => x[1])
 								.map((x) => x[0])
 								.join(" | ")
@@ -1265,8 +1315,8 @@ export const Explorer = (() => {
 		/** Studio's right-click menu for a row: at the pointer, or under the row from the keyboard. */
 		openRowMenu(item: TreeItem, row: HTMLElement, at?: { x: number; y: number }) {
 			const names: string[] = []
-			for (let node: TreeNode | undefined = item; node && "inst" in node; node = node.parent) {
-				names.unshift((node as TreeItem).inst.Name)
+			for (let node: TreeNode | undefined = item; node && isTreeItem(node); node = node.parent) {
+				names.unshift(node.inst.Name)
 			}
 
 			const copy = (text: string) => void navigator.clipboard.writeText(text).catch(() => {})
@@ -1388,8 +1438,8 @@ export const Explorer = (() => {
 				case "ArrowLeft":
 					if (current && current.children.length && view.open.has(current)) {
 						this.setIsItemOpen(current, false, view)
-					} else if (current && "inst" in current.parent) {
-						target = current.parent as TreeItem
+					} else if (current && isTreeItem(current.parent)) {
+						target = current.parent
 					}
 					break
 				case "Enter":
