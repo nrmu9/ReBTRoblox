@@ -90,7 +90,7 @@ let saveTimer: ReturnType<typeof setTimeout> | null = null
 
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error))
 
-const isValid = (path: string, value: unknown) => {
+const isValid = (path: string, value: unknown): value is boolean | string => {
 	const def = getSettingDef(path)
 
 	return !!def && typeof value === typeof def.value && (!def.validValues || isOneOf(value, def.validValues))
@@ -173,7 +173,7 @@ const apply = (path: string, value: unknown, isDefault: boolean, save: boolean) 
 		return false
 	}
 
-	entry.value = value as boolean | string
+	entry.value = value
 	entry.default = isDefault
 
 	if (loaded) {

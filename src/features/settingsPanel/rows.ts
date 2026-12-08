@@ -108,7 +108,7 @@ export const createRows = () => {
 
 	const buildToggle = ({ path, row: decl, requires }: Entry<"toggle">, pageToggle: SettingPath | null) => {
 		const inverted = !!decl.inverted
-		const mode = (decl.mode as SettingPath | undefined) ?? null
+		const mode = decl.mode ?? null
 
 		const id = nextId()
 		const row = makeRow(decl.label, decl.desc ?? null, id)

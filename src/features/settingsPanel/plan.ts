@@ -2,7 +2,7 @@ import type { ChoiceRow, ChoiceText, SettingRow, ToggleRow, ToggleText } from "@
 import { getSettingDef, SETTING_PATHS } from "@/features/settings"
 import { SETTINGS_TEXT } from "@/features/settingsText"
 import type { SettingPath } from "@/platform/settings/types"
-import { CUSTOM_ROWS, type CustomRowId } from "@/features/settingsPanel/customRows"
+import { CUSTOM_ROWS, type CustomRowDecl, type CustomRowId } from "@/features/settingsPanel/customRows"
 import { PANEL_PAGES, type RowPlacement, type SettingsPageName } from "@/features/settingsPanel/layout"
 
 /** The setting a row depends on. Inverted rows grey out while it is on. */
@@ -130,8 +130,8 @@ export const shownSettings = (plan: readonly PanelPagePlan[]) => {
 
 		for (const entry of page.sections.flatMap((section) => section.entries)) {
 			if (entry.kind === "custom") {
-				const owns: readonly SettingPath[] =
-					(CUSTOM_ROWS[entry.id] as { owns?: readonly SettingPath[] }).owns ?? []
+				const custom: CustomRowDecl = CUSTOM_ROWS[entry.id]
+				const owns = custom.owns ?? []
 				shown.push(...owns.map((path) => ({ path, as: "custom" as const })))
 				continue
 			}
@@ -139,7 +139,7 @@ export const shownSettings = (plan: readonly PanelPagePlan[]) => {
 			shown.push({ path: entry.path, as: "row" })
 
 			if (entry.kind === "toggle" && entry.row.mode) {
-				shown.push({ path: entry.row.mode as SettingPath, as: "mode" })
+				shown.push({ path: entry.row.mode, as: "mode" })
 			}
 		}
 	}

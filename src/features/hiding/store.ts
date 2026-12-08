@@ -70,7 +70,11 @@ export const creatorGamesStored = (): void => creatorGamesListeners.forEach((fn)
 
 /** Also fires for list changes made in other tabs. */
 export const onListsChange = (fn: () => void): (() => void) => {
-	const stops = [SETTINGS.onChange(HIDDEN, fn), SETTINGS.onChange(SHOWN, fn), SETTINGS.onChange(KEYWORDS, fn)]
+	const stops = [
+		SETTINGS.onChange(HIDDEN, fn),
+		SETTINGS.onChange(SHOWN, fn),
+		SETTINGS.onChange(KEYWORDS, fn),
+	]
 	creatorGamesListeners.add(fn)
 
 	return () => {
