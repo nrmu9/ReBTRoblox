@@ -1,7 +1,8 @@
 import { noteBlocked, writesBlockedNow } from "@/api/guard"
 import type { InjectedTable } from "@/pageWorld/functions"
 import { contentScript } from "@/pageWorld/messaging"
-import { transferStepOf } from "@/features/robux/transfer"
+import { PageStatus, transferStepOf } from "@/features/robux/transfer"
+import { HttpStatus } from "@/api/http"
 import { isFunction } from "@/util/unknown"
 
 // Only Roblox's own HTTP client adds the CSRF and hardware-bound tokens and verification.
@@ -32,14 +33,14 @@ export const robuxFunctions = {
 		const step = typeof url === "string" ? transferStepOf(url) : null
 
 		if (!step) {
-			answer(requestId, 0, { errorMessage: "Not a transfer address" })
+			answer(requestId, PageStatus.NoAnswer, { errorMessage: "Not a transfer address" })
 			return
 		}
 
 		// The content side asks the guard first. This covers a page-world switch too.
 		if (writesBlockedNow()) {
 			noteBlocked(`transfer.${step}`, "a Robux transfer step", url)
-			answer(requestId, 0, { errorMessage: "Writes are blocked" })
+			answer(requestId, PageStatus.NoAnswer, { errorMessage: "Writes are blocked" })
 			return
 		}
 
@@ -47,14 +48,15 @@ export const robuxFunctions = {
 		const post = http?.post
 
 		if (!isFunction(post)) {
-			answer(requestId, -1, null)
+			answer(requestId, PageStatus.NoClient, null)
 			return
 		}
 
 		void (post.call(http, { url, withCredentials: true }, body) as Promise<HttpAnswer | undefined>).then(
-			(res) => answer(requestId, Number(res?.status) || 200, res?.data),
+			(res) => answer(requestId, Number(res?.status) || HttpStatus.Ok, res?.data),
 			// A closed or failed verification rejects with an error that has no status.
-			(err: HttpAnswer | undefined) => answer(requestId, Number(err?.status) || 0, err?.data),
+			(err: HttpAnswer | undefined) =>
+				answer(requestId, Number(err?.status) || PageStatus.NoAnswer, err?.data),
 		)
 	},
 } satisfies InjectedTable

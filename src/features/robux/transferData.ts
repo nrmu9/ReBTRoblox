@@ -5,11 +5,12 @@ import { btrLocalStorage } from "@/platform/localStorage"
 import {
 	lookBackSince,
 	parseLimits,
+	pageAnswerOf,
 	postAnswer,
 	stepRequest,
 	sentAmounts,
 	type Post,
-	type PostAnswer,
+	type PageAnswer,
 	type SentAmounts,
 	type TransferLimits,
 } from "@/features/robux/transfer"
@@ -160,7 +161,7 @@ export const findUserId = async (username: string): Promise<number | null> => {
 	)
 }
 
-const waiting = new Map<string, (answer: PostAnswer) => void>()
+const waiting = new Map<string, (answer: PageAnswer) => void>()
 let listening = false
 
 const listen = () => {
@@ -183,11 +184,11 @@ const listen = () => {
 			data = JSON.parse(json)
 		} catch {}
 
-		resolve({ status, data })
+		resolve(pageAnswerOf(status, data))
 	})
 }
 
-/** Roblox's page client runs its security checks. Status -1 means that client isn't there. */
+/** Roblox's page client runs its security checks. Without that client the extension posts itself. */
 export const pagePost: Post = async (step, params) => {
 	const { url, body } = stepRequest(step, params)
 
@@ -196,7 +197,7 @@ export const pagePost: Post = async (step, params) => {
 		await guardWrite(`transfer.${step}`, url)
 	} catch (err) {
 		if (isApiError(err)) {
-			return { status: 0, data: null }
+			return { kind: "unanswered", data: null }
 		}
 		throw err
 	}
@@ -204,11 +205,11 @@ export const pagePost: Post = async (step, params) => {
 	listen()
 
 	const requestId = crypto.randomUUID()
-	const answer = await new Promise<PostAnswer>((resolve) => {
+	const answer = await new Promise<PageAnswer>((resolve) => {
 		// A page that never answers counts as no answer, so the dialog can close.
 		const timer = setTimeout(() => {
 			waiting.delete(requestId)
-			resolve({ status: 0, data: null })
+			resolve({ kind: "unanswered", data: null })
 		}, PAGE_POST_TIMEOUT_MS)
 
 		waiting.set(requestId, (answer) => {
@@ -218,7 +219,7 @@ export const pagePost: Post = async (step, params) => {
 		injectScript.call("robuxPost", requestId, url, body)
 	})
 
-	return answer.status === -1
+	return answer.kind === "noClient"
 		? postAnswer(callApi(`transfer.${step}`, params as never) as Promise<{ json: unknown }>)
 		: answer
 }

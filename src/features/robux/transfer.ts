@@ -5,7 +5,7 @@ import { formatRobux } from "@/features/robux/amounts"
 import { assertNever } from "@/util/never"
 import { isRecord } from "@/api/check"
 import { DAY } from "@/util/time"
-import { isServerError, isSuccess } from "@/api/http"
+import { HttpStatus, isServerError, isSuccess } from "@/api/http"
 
 // On the website `Post` is Roblox's own HTTP client, so its verification dialog still runs.
 
@@ -36,11 +36,29 @@ const TRANSFER_ORIGIN = 1
 /** How long the daily and monthly limits look back, as Roblox counts them. */
 const MONTH = 30 * DAY
 
-export interface PostAnswer {
-	/** 0 when no answer came or the check Roblox asked for failed. */
-	status: number
-	data: unknown
-}
+/** Statuses the page side reports that aren't Roblox's. */
+export const PageStatus = {
+	/** No answer came, the check Roblox asked for failed, or the post was stopped before it went out. */
+	NoAnswer: 0,
+	/** Roblox's page client isn't there, so the extension posts instead. */
+	NoClient: -1,
+} as const
+
+export type PostAnswer =
+	/** Roblox answered with this HTTP status. */
+	| { kind: "answered"; status: number; data: unknown }
+	/** Nothing says whether it went through. */
+	| { kind: "unanswered"; data: unknown }
+
+/** What a post through Roblox's page client came to. */
+export type PageAnswer = PostAnswer | { kind: "noClient" }
+
+export const answerOf = (status: number, data: unknown): PostAnswer =>
+	status === PageStatus.NoAnswer ? { kind: "unanswered", data } : { kind: "answered", status, data }
+
+/** The page side's status, which is Roblox's own or a PageStatus. */
+export const pageAnswerOf = (status: number, data: unknown): PageAnswer =>
+	status === PageStatus.NoClient ? { kind: "noClient" } : answerOf(status, data)
 
 export type TransferStep = "initiate" | "process" | "askParents"
 
@@ -62,15 +80,14 @@ export const stepRequest = <S extends TransferStep>(step: S, params: StepParams<
 /** A failed request still resolves with its status and answer. */
 export const postAnswer = (answer: Promise<{ json: unknown }>): Promise<PostAnswer> =>
 	answer.then(
-		({ json }) => ({ status: 200, data: json }),
+		({ json }) => answerOf(HttpStatus.Ok, json),
 		(err: unknown) => {
 			if (!isApiError(err)) {
 				throw err
 			}
-			return {
-				status: err.kind === "status" || err.kind === "invalid" ? err.status : 0,
-				data: err.data,
-			}
+			return err.kind === "status" || err.kind === "invalid"
+				? answerOf(err.status, err.data)
+				: { kind: "unanswered", data: err.data }
 		},
 	)
 
@@ -80,7 +97,7 @@ export type TransferResult =
 	/** `unsure` when the amount may have gone out without Roblox saying so. */
 	| { kind: "failed"; message: string; unsure: boolean }
 
-const ok = (answer: PostAnswer) => isSuccess(answer.status)
+const ok = (answer: PostAnswer) => answer.kind === "answered" && isSuccess(answer.status)
 
 export const errorMessage = (data: unknown): string | null => {
 	if (!isRecord(data)) {
@@ -113,6 +130,13 @@ const needsParent = (data: unknown) =>
 	isRecord(data) &&
 	Array.isArray(data["ampRecourseActions"]) &&
 	data["ampRecourseActions"].includes("ParentConsentRecourse")
+
+const unsure = (message: string | null): TransferResult => ({
+	kind: "failed",
+	message:
+		message ?? "Roblox didn't say whether it went through. Check your transactions before you try again.",
+	unsure: true,
+})
 
 /** The only function that sends Robux. */
 export const sendRobuxTransfer = async (
@@ -151,21 +175,21 @@ export const sendRobuxTransfer = async (
 		return { kind: "parentConsent", transferId }
 	}
 
-	// A server error can come after the Robux went out, so it's as unsure as no answer.
-	if (sent.status === 0 || isServerError(sent.status)) {
-		return {
-			kind: "failed",
-			message:
-				(sent.status === 0 ? errorMessage(sent.data) : null) ??
-				"Roblox didn't say whether it went through. Check your transactions before you try again.",
-			unsure: true,
-		}
-	}
-
-	return {
-		kind: "failed",
-		message: errorMessage(sent.data) ?? `Roblox refused the transfer (error ${sent.status}).`,
-		unsure: false,
+	switch (sent.kind) {
+		case "unanswered":
+			return unsure(errorMessage(sent.data))
+		case "answered":
+			// A server error can come after the Robux went out, so it's as unsure as no answer.
+			return isServerError(sent.status)
+				? unsure(null)
+				: {
+						kind: "failed",
+						message:
+							errorMessage(sent.data) ?? `Roblox refused the transfer (error ${sent.status}).`,
+						unsure: false,
+					}
+		default:
+			return assertNever(sent, "transfer answer")
 	}
 }
 
