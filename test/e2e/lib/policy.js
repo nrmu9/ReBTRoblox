@@ -1,3 +1,4 @@
+// @ts-check
 "use strict"
 
 // What each request is allowed to do. Reads are recorded and replayed, writes never leave the browser.
@@ -66,6 +67,7 @@ const SINKS = [
 	/^https:\/\/[^/]*\.(googletagmanager|doubleclick|google)\.com\//,
 ]
 
+/** @type {typeof import("./policy").isRoblox} */
 const isRoblox = (url) => {
 	try {
 		return ROBLOX_HOST.test(new URL(url).hostname)
@@ -74,13 +76,17 @@ const isRoblox = (url) => {
 	}
 }
 
+/** @param {string} url */
 const isHttp = (url) => url.startsWith("https://") || url.startsWith("http://")
+/** @param {string} url */
 const isLoopback = (url) => /^https?:\/\/(127\.0\.0\.1|localhost|\[::1\])[:/]/.test(url)
+/** @param {string} method */
 const isRead = (method) => method === "GET" || method === "HEAD"
 
 /**
  * One of: pass (not ours to handle), preflight, read, sink, write.
  * Writes are only sent as a fake the test set up. Otherwise they are blocked.
+ * @type {typeof import("./policy").classify}
  */
 const classify = (method, url) => {
 	if (!isHttp(url) || isLoopback(url)) {
@@ -99,7 +105,7 @@ const classify = (method, url) => {
 		return "read"
 	}
 
-	const bare = url.split("?")[0]
+	const bare = url.split("?")[0] ?? url
 
 	if (READ_POSTS.some((re) => re.test(bare))) {
 		return "read"
@@ -134,6 +140,7 @@ const VOLATILE = new Set([
 	"_ga",
 ])
 
+/** @type {typeof import("./policy").normalizeUrl} */
 const normalizeUrl = (url) => {
 	const parsed = new URL(url)
 	parsed.hash = ""
@@ -145,11 +152,13 @@ const normalizeUrl = (url) => {
 	return parsed.toString()
 }
 
+/** @type {typeof import("./policy").bareUrl} */
 const bareUrl = (url) => {
 	const parsed = new URL(url)
 	return `${parsed.origin}${parsed.pathname}`
 }
 
+/** @type {typeof import("./policy").matchesRule} */
 const matchesRule = (rule, method, url) => {
 	if (rule.method && rule.method.toUpperCase() !== method) {
 		return false

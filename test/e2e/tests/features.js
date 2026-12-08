@@ -1,21 +1,35 @@
+// @ts-check
 "use strict"
 
 // Features checked by using them, past their parts showing up.
 
+/**
+ * @import { ElementHandle, JSHandle, Page } from "puppeteer-core"
+ * @import { Context } from "../lib/context"
+ * @import { FakeRequest, Test } from "../lib/types"
+ */
+
 const { fakeJoins } = require("../lib/joins")
 
-// A row's link only counts if the press lands on it. The page stays put, as navigating would need recordings.
+/**
+ * A row's link only counts if the press lands on it. The page stays put, as navigating would need recordings.
+ * @param {Page} page
+ */
 const catchOpens = (page) =>
 	page.evaluate(() => {
-		window.__btrOpened = []
-		for (const type of ["click", "auxclick"]) {
+		/** @type {string[]} */
+		const opened = (window.__btrOpened = [])
+		for (const type of /** @type {const} */ (["click", "auxclick"])) {
 			window.addEventListener(
 				type,
 				(ev) => {
-					const link = ev.target.closest?.("#btr-fastsearch-container a[href]")
-					if (link) {
+					const link =
+						ev.target instanceof Element
+							? ev.target.closest("#btr-fastsearch-container a[href]")
+							: null
+					if (link instanceof HTMLAnchorElement) {
 						ev.preventDefault()
-						window.__btrOpened.push(`${ev.button} ${new URL(link.href).pathname}`)
+						opened.push(`${ev.button} ${new URL(link.href).pathname}`)
 					}
 				},
 				true,
@@ -23,7 +37,24 @@ const catchOpens = (page) =>
 		}
 	})
 
-// Roblox's outfit pictures come back removed, so each is rebuilt. Other kinds in the batch get a stand-in.
+/**
+ * The element a page function found, or a failed test.
+ * @param {Context} t
+ * @param {JSHandle<unknown>} handle
+ * @param {string} what
+ */
+const elementOf = (t, handle, what) => {
+	const element = handle.asElement()
+	if (!element) {
+		t.fail(`${what} isn't on the page`)
+	}
+	return /** @type {ElementHandle<Element>} */ (element)
+}
+
+/**
+ * Roblox's outfit pictures come back removed, so each is rebuilt. Other kinds in the batch get a stand-in.
+ * @param {FakeRequest} request
+ */
 const removedOutfitPictures = ({ body }) => {
 	let list = null
 
@@ -51,6 +82,7 @@ const removedOutfitPictures = ({ body }) => {
 	}
 }
 
+/** @type {Test[]} */
 module.exports = [
 	{
 		// Bought, with the item's details saying owned well before the inventory lists the copy.
@@ -134,13 +166,13 @@ module.exports = [
 			const more = await t.page.waitForFunction(
 				() =>
 					[...document.querySelectorAll(".user-profile-header button[aria-haspopup]")].find(
-						(button) => button.offsetParent,
+						(button) => button instanceof HTMLElement && button.offsetParent,
 					),
 				{ timeout: 15000 },
 			)
-			await more.asElement().click()
+			await elementOf(t, more, "the header's menu button").click()
 			await t.expect(".btr-menu-outfits", { visible: true })
-			await t.page.$eval(".btr-menu-outfits", (item) => item.click())
+			await t.page.$eval(".btr-menu-outfits", (item) => /** @type {HTMLElement} */ (item).click())
 			await t.expect(".btr-outfit-dialog .btr-outfit-card")
 
 			const cards = await t.count(".btr-outfit-dialog .btr-outfit-grid > li")
@@ -172,9 +204,10 @@ module.exports = [
 			await t.page
 				.waitForFunction(
 					(panel) => {
-						const icons = [...document.querySelectorAll(`${panel} .btr-explorer-icon`)].filter(
-							(icon) => icon.offsetParent,
+						const all = /** @type {NodeListOf<HTMLElement>} */ (
+							document.querySelectorAll(`${panel} .btr-explorer-icon`)
 						)
+						const icons = [...all].filter((icon) => icon.offsetParent)
 						return (
 							icons.length > 0 &&
 							icons.every((icon) =>
@@ -187,14 +220,20 @@ module.exports = [
 				)
 				.catch(() => t.fail("the rows never got Studio's icons"))
 
-			await t.page.$$eval(`${panel} .btr-explorer-item`, (items) => items[1]?.click())
+			await t.page.$$eval(`${panel} .btr-explorer-item`, (items) =>
+				/** @type {HTMLElement | undefined} */ (items[1])?.click(),
+			)
 			await t.expect(`${panel} .btr-properties-header`, { visible: true })
 			const header = await t.text(`${panel} .btr-properties-header`)
 			if (!header.includes('"Handle"')) {
 				t.fail(`the properties are for ${header}, not the Handle`)
 			}
 
-			// Studio's keys: Left closes then climbs, Right goes down then opens, Down moves on.
+			/**
+			 * Studio's keys: Left closes then climbs, Right goes down then opens, Down moves on.
+			 * @param {import("puppeteer-core").KeyInput} key
+			 * @param {string} name
+			 */
 			const after = async (key, name) => {
 				await t.page.keyboard.press(key)
 				const shown = await t.text(`${panel} .btr-properties-header`)
@@ -260,13 +299,19 @@ module.exports = [
 					),
 				panel,
 			)
-			await row.asElement().click({ button: "right" })
+			await elementOf(t, row, "the HatAttachment row").click({ button: "right" })
 			await t.page
 				.waitForSelector(".btr-explorer-row-menu", { visible: true, timeout: t.run.waitTimeout })
 				.catch(() => t.fail("a right click opened no menu"))
-			await t.page.$$eval(".btr-explorer-row-menu [role=menuitem]", (items) =>
-				items.find((item) => item.textContent.trim() === "Copy path").click(),
-			)
+			await t.page.$$eval(".btr-explorer-row-menu [role=menuitem]", (items) => {
+				const item = /** @type {HTMLElement[]} */ (items).find(
+					(item) => item.textContent.trim() === "Copy path",
+				)
+				if (!item) {
+					throw new Error("the row menu has no Copy path")
+				}
+				item.click()
+			})
 			if (t.browserName === "chrome") {
 				const copied = await t.page.evaluate(() => navigator.clipboard.readText())
 				if (copied !== "Robloxclassicred.Handle.HatAttachment") {
@@ -277,8 +322,12 @@ module.exports = [
 			// Collapse all and Expand all take the whole branch. Rows are counted from the list's height.
 			const rows = () =>
 				t.page.$eval(`${panel} .btr-explorer-inner-list`, (list) =>
-					Math.round((parseFloat(list.style.height) - 4) / 24),
+					Math.round((parseFloat(/** @type {HTMLElement} */ (list).style.height) - 4) / 24),
 				)
+			/**
+			 * @param {string} label
+			 * @param {number} want
+			 */
 			const branch = async (label, want) => {
 				await t.page.waitForFunction(() => !document.querySelector(".btr-explorer-row-menu"), {
 					timeout: t.run.waitTimeout,
@@ -290,11 +339,19 @@ module.exports = [
 						),
 					panel,
 				)
-				await root.asElement().click({ button: "right" })
+				await elementOf(t, root, "the root row").click({ button: "right" })
 				await t.expect(".btr-explorer-row-menu", { visible: true })
 				await t.page.$$eval(
 					".btr-explorer-row-menu [role=menuitem]",
-					(items, label) => items.find((item) => item.textContent.trim() === label).click(),
+					(items, label) => {
+						const item = /** @type {HTMLElement[]} */ (items).find(
+							(item) => item.textContent.trim() === label,
+						)
+						if (!item) {
+							throw new Error(`the row menu has no ${label}`)
+						}
+						item.click()
+					},
 					label,
 				)
 				// The list resizes on the next frame, which a busy machine puts off.
@@ -312,7 +369,10 @@ module.exports = [
 
 			// Ctrl+F and / jump to the filter. × and Escape clear it, and a second Escape closes.
 			const clearShown = () =>
-				t.page.$eval(`${panel} .btr-explorer-filter-clear`, (button) => !!button.offsetParent)
+				t.page.$eval(
+					`${panel} .btr-explorer-filter-clear`,
+					(button) => !!(/** @type {HTMLElement} */ (button).offsetParent),
+				)
 			await t.page.focus(`${panel} .btr-explorer-list`)
 			await t.page.keyboard.down("Control")
 			await t.page.keyboard.press("f")
@@ -332,13 +392,22 @@ module.exports = [
 			// The spinner stands in for it while the filter runs.
 			await t.page
 				.waitForFunction(
-					(panel) => !!document.querySelector(`${panel} .btr-explorer-filter-clear`).offsetParent,
+					(panel) =>
+						!!(
+							/** @type {HTMLElement | null} */ (
+								document.querySelector(`${panel} .btr-explorer-filter-clear`)
+							)?.offsetParent
+						),
 					{ timeout: t.run.waitTimeout },
 					panel,
 				)
 				.catch(() => t.fail("× doesn't show once typed"))
 			await t.click(`${panel} .btr-explorer-filter-clear`)
-			const filter = () => t.page.$eval(`${panel} .btr-explorer-filter-input`, (input) => input.value)
+			const filter = () =>
+				t.page.$eval(
+					`${panel} .btr-explorer-filter-input`,
+					(input) => /** @type {HTMLInputElement} */ (input).value,
+				)
 			if ((await filter()) !== "" || (await clearShown())) {
 				t.fail("× didn't clear the filter")
 			}
@@ -371,7 +440,7 @@ module.exports = [
 			}
 
 			await t.page.$$eval(".btr-explorer-model-menu [role=menuitemcheckbox]", (items) =>
-				items[1].click(),
+				/** @type {HTMLElement | undefined} */ (items[1])?.click(),
 			)
 			await t.page
 				.waitForFunction(
@@ -401,17 +470,24 @@ module.exports = [
 			await t.expect(`${nav} .btr-pager-box input`, { visible: true, timeout: 25000 })
 
 			const state = () =>
-				t.page.$eval(section, (games) => ({
-					box: games.querySelector(".btr-pager-box input").value,
-					total: Number(games.querySelector(".btr-pager-total").textContent),
-					shown: [...games.querySelectorAll(".btr-game")]
-						.map((item, index) => (item.style.display === "none" ? -1 : index))
-						.filter((index) => index >= 0),
-					selected: [...games.querySelectorAll(".btr-game")].findIndex((item) =>
-						item.classList.contains("selected"),
-					),
-				}))
+				t.page.$eval(section, (games) => {
+					const items = /** @type {NodeListOf<HTMLElement>} */ (games.querySelectorAll(".btr-game"))
+					return {
+						box: /** @type {HTMLInputElement | null} */ (
+							games.querySelector(".btr-pager-box input")
+						)?.value,
+						total: Number(games.querySelector(".btr-pager-total")?.textContent),
+						shown: [...items]
+							.map((item, index) => (item.style.display === "none" ? -1 : index))
+							.filter((index) => index >= 0),
+						selected: [...items].findIndex((item) => item.classList.contains("selected")),
+					}
+				})
 
+			/**
+			 * @param {number} page
+			 * @param {string} how
+			 */
 			const expectPage = async (page, how) => {
 				const now = await state()
 				const first = (page - 1) * 5
@@ -429,7 +505,10 @@ module.exports = [
 
 			const prev = `${nav} button[aria-label="Previous page"]`
 			const next = `${nav} button[aria-label="Next page"]`
-			if (!(await t.page.$eval(prev, (button) => button.disabled))) {
+			/** @param {string} selector */
+			const disabled = (selector) =>
+				t.page.$eval(selector, (button) => /** @type {HTMLButtonElement} */ (button).disabled)
+			if (!(await disabled(prev))) {
 				t.fail("Previous is enabled on the first page")
 			}
 
@@ -438,6 +517,7 @@ module.exports = [
 			await t.click(prev)
 			await expectPage(1, "Previous")
 
+			/** @param {string} text */
 			const type = async (text) => {
 				await t.page.click(`${nav} .btr-pager-box input`, { count: 3 })
 				await t.page.keyboard.type(text)
@@ -449,7 +529,7 @@ module.exports = [
 
 			await type("999")
 			await expectPage(start.total, "typing 999")
-			if (!(await t.page.$eval(next, (button) => button.disabled))) {
+			if (!(await disabled(next))) {
 				t.fail("Next is enabled on the last page")
 			}
 
@@ -473,8 +553,16 @@ module.exports = [
 			// A fresh profile gets Roblox's cookie banner over the page.
 			await t.page.addStyleTag({ content: ".cookie-banner-bg { display: none !important; }" })
 
+			/**
+			 * @param {string} name
+			 * @param {number} userId
+			 * @param {"left" | "middle"} button
+			 */
 			const press = async (name, userId, button) => {
 				const input = await t.page.$("#navbar-universal-search input, .navbar-search input")
+				if (!input) {
+					return t.fail("Roblox's search box isn't on the page")
+				}
 				await input.click({ count: 3 })
 				// At once, so Roblox asks for suggestions once and not for every part typed. WebDriver BiDi's
 				// sendCharacter takes a single character, so the name goes in as one edit instead.
@@ -494,7 +582,10 @@ module.exports = [
 						row,
 					)
 					.then((found) => found.jsonValue())
-					.catch(() => t.fail(`not found on /home:\n      ${row}`))
+					.catch(() => null)
+				if (!box) {
+					return t.fail(`not found on /home:\n      ${row}`)
+				}
 
 				await t.page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
 				await t.page.mouse.down({ button })
@@ -502,7 +593,7 @@ module.exports = [
 				await t.page.mouse.up({ button })
 				await t.sleep(300)
 
-				const opened = await t.page.evaluate(() => window.__btrOpened.splice(0))
+				const opened = await t.page.evaluate(() => window.__btrOpened?.splice(0) ?? [])
 				const wanted = `${button === "middle" ? 1 : 0} /users/${userId}/profile`
 				if (!opened.includes(wanted)) {
 					t.fail(`a ${button} press on ${name}'s row opened ${opened.join(", ") || "nothing"}`)
@@ -519,15 +610,19 @@ module.exports = [
 	{
 		name: "rich-links",
 		async run(t) {
-			const LINKS = [
+			const LINKS = /** @type {const} */ ([
 				"https://www.roblox.com/users/156/profile",
 				"https://www.roblox.com/communities/7/Roblox",
 				"https://www.roblox.com/games/920587237/Adopt-Me",
 				"https://www.roblox.com/catalog/1191111625/Beast-Mode-Bandana",
 				"https://www.roblox.com/bundles/192/Robloxian-2-0",
-			]
+			])
 
-			// Links as Roblox makes them from a description's text. Resolves with what each shows a task later.
+			/**
+			 * Links as Roblox makes them from a description's text. Resolves with what each shows a task later.
+			 * @param {readonly string[]} links
+			 * @returns {Promise<[string, string][]>}
+			 */
 			const addLinks = async (links) => {
 				const box = document.createElement("div")
 				box.id = "btr-test-links"
@@ -560,7 +655,7 @@ module.exports = [
 			}
 
 			// Kept in the extension's storage, which only Chrome's service worker reaches from here.
-			const storage = await t.run.extensionStorage()
+			const storage = t.run.browserName === "chrome" ? t.run.extensionStorage() : null
 			const KEPT = "localValues.richLinks"
 
 			await storage?.remove(KEPT)
@@ -596,7 +691,14 @@ module.exports = [
 			}
 
 			// Once all five are kept and saved, one is aged and given a name it has since lost.
-			const keptLinks = async () => (await storage.get(KEPT))?.richLinks?.value ?? {}
+			const keptLinks = async () => {
+				// src/platform/localValues.ts keeps each as [name, icon, at].
+				const stored =
+					/** @type {{ richLinks?: { value?: Record<string, [string, string, number]> } } | undefined} */ (
+						await storage.get(KEPT)
+					)
+				return stored?.richLinks?.value ?? {}
+			}
 			const deadline = Date.now() + t.run.waitTimeout
 
 			while (Object.keys(await keptLinks()).length < LINKS.length) {
@@ -608,7 +710,11 @@ module.exports = [
 
 			await t.sleep(500)
 			const kept = await keptLinks()
-			kept["user:156"] = ["Old Name", kept["user:156"][1], Date.now() - 3600e3]
+			const user = kept["user:156"]
+			if (!user) {
+				return t.fail("the profile link wasn't kept")
+			}
+			kept["user:156"] = ["Old Name", user[1], Date.now() - 3600e3]
 			await storage.set({ [KEPT]: { richLinks: { value: kept } } })
 
 			// Seen before, they show on the next page before any lookup could answer.
@@ -670,6 +776,9 @@ module.exports = [
 
 			const picked = await t.page.$eval(filter, (select) => {
 				const option = [...select.options].find((entry) => entry.value.startsWith("shop:"))
+				if (!option) {
+					throw new Error("the store filter has no shop category")
+				}
 				select.value = option.value
 				select.dispatchEvent(new Event("change", { bubbles: true }))
 				return option.value
@@ -735,8 +844,11 @@ module.exports = [
 				t.fail("the limits line doesn't name the faked 1,000 Robux per transfer")
 			}
 
+			/** @param {string} amount */
 			const typeAmount = async (amount) => {
-				await t.page.$eval(".btr-send-robux-input", (input) => (input.value = ""))
+				await t.page.$eval(".btr-send-robux-input", (input) => {
+					;/** @type {HTMLInputElement} */ (input).value = ""
+				})
 				await t.page.type(".btr-send-robux-input", amount)
 				return t.page.$eval(".btr-send-robux-actions button:last-child", (next) => next.disabled)
 			}
@@ -760,7 +872,8 @@ module.exports = [
 		// The servers come from the viewer's activity history, which only Chrome's service worker reaches.
 		name: "recent-servers",
 		async run(t) {
-			if (!t.run.inBackground) {
+			const run = t.run
+			if (run.browserName !== "chrome") {
 				return
 			}
 
@@ -768,6 +881,7 @@ module.exports = [
 			const RUNNING = "4f0c8a1e-0000-4000-8000-000000000001"
 			const ENDED = "4f0c8a1e-0000-4000-8000-000000000002"
 
+			/** @type {Set<unknown>} */
 			const looked = new Set()
 			fakeJoins(t, PLACE, (asked) => {
 				looked.add(asked.gameId)
@@ -788,6 +902,10 @@ module.exports = [
 				await t.page.$eval('meta[name="user-data"]', (meta) => meta.getAttribute("data-userid")),
 			)
 			const now = Date.now()
+			/**
+			 * @param {string} gameId
+			 * @param {number} hoursAgo
+			 */
 			const visit = (gameId, hoursAgo) => ({
 				userId: viewer,
 				type: 2,
@@ -797,32 +915,36 @@ module.exports = [
 				gameId,
 			})
 
-			const added = await t.run.inBackground(
+			const added = await run.inBackground(
+				/** @param {ReturnType<typeof visit>[]} records */
 				(records) =>
-					new Promise((resolve, reject) => {
-						const open = indexedDB.open("rebtroblox-activity")
-						open.onerror = () => reject(open.error)
-						// The first load asked for the history, which made the background create the database.
-						open.onsuccess = () => {
-							const db = open.result
-							if (!db.objectStoreNames.contains("presence")) {
-								db.close()
-								reject(new Error("the activity database doesn't exist yet"))
-								return
+					/** @type {Promise<IDBValidKey[]>} */ (
+						new Promise((resolve, reject) => {
+							const open = indexedDB.open("rebtroblox-activity")
+							open.onerror = () => reject(open.error)
+							// The first load asked for the history, which made the background create the database.
+							open.onsuccess = () => {
+								const db = open.result
+								if (!db.objectStoreNames.contains("presence")) {
+									db.close()
+									reject(new Error("the activity database doesn't exist yet"))
+									return
+								}
+								const tx = db.transaction("presence", "readwrite")
+								/** @type {IDBValidKey[]} */
+								const ids = []
+								for (const record of records) {
+									const request = tx.objectStore("presence").add(record)
+									request.onsuccess = () => ids.push(request.result)
+								}
+								tx.oncomplete = () => {
+									db.close()
+									resolve(ids)
+								}
+								tx.onerror = () => reject(tx.error)
 							}
-							const tx = db.transaction("presence", "readwrite")
-							const ids = []
-							for (const record of records) {
-								tx.objectStore("presence").add(record).onsuccess = (ev) =>
-									ids.push(ev.target.result)
-							}
-							tx.oncomplete = () => {
-								db.close()
-								resolve(ids)
-							}
-							tx.onerror = () => reject(tx.error)
-						}
-					}),
+						})
+					),
 				[visit(ENDED, 5), visit(RUNNING, 2)],
 			)
 
@@ -843,18 +965,18 @@ module.exports = [
 					".btr-recent-servers .rbx-public-game-server-item",
 					(items) =>
 						items.map((item) => ({
-							status: item.querySelector(".rbx-game-status").textContent,
-							disabled: item.querySelector("button").disabled,
+							status: item.querySelector(".rbx-game-status")?.textContent ?? "",
+							disabled: item.querySelector("button")?.disabled ?? null,
 						})),
 				)
 
 				if (cards.length !== 2) {
 					t.fail(`${cards.length} recent servers show, not the 2 visited`)
 				}
-				if (!cards[0]?.status.includes("Still running") || cards[0].disabled) {
+				if (!cards[0]?.status.includes("Still running") || cards[0].disabled !== false) {
 					t.fail(`the newest server reads "${cards[0]?.status}", not a running one to join`)
 				}
-				if (!cards[1]?.status.includes("Ended") || !cards[1].disabled) {
+				if (!cards[1]?.status.includes("Ended") || cards[1].disabled !== true) {
 					t.fail(`the older server reads "${cards[1]?.status}", not an ended one`)
 				}
 				if (!cards.every((card) => /Joined .+\nPlayed /.test(card.status))) {
@@ -864,18 +986,22 @@ module.exports = [
 					t.fail("gamejoin wasn't asked about both recent servers")
 				}
 			} finally {
-				await t.run.inBackground(
+				await run.inBackground(
+					/** @param {IDBValidKey[]} ids */
 					(ids) =>
-						new Promise((resolve) => {
-							const open = indexedDB.open("rebtroblox-activity")
-							open.onsuccess = () => {
-								const tx = open.result.transaction("presence", "readwrite")
-								for (const id of ids) {
-									tx.objectStore("presence").delete(id)
+						/** @type {Promise<void>} */ (
+							new Promise((resolve) => {
+								const open = indexedDB.open("rebtroblox-activity")
+								open.onerror = () => resolve()
+								open.onsuccess = () => {
+									const tx = open.result.transaction("presence", "readwrite")
+									for (const id of ids) {
+										tx.objectStore("presence").delete(id)
+									}
+									tx.oncomplete = () => resolve()
 								}
-								tx.oncomplete = () => resolve()
-							}
-						}),
+							})
+						),
 					added,
 				)
 			}

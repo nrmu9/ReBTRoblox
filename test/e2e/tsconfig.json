@@ -1,0 +1,30 @@
+{
+	"compilerOptions": {
+		"target": "ES2024",
+		"module": "nodenext",
+		"moduleResolution": "nodenext",
+		// DOM for Puppeteer's types and the callbacks that run in the page. chrome for the service worker's.
+		"lib": ["ES2024", "DOM", "DOM.Iterable"],
+		"types": ["node", "chrome"],
+
+		"allowJs": true,
+		"checkJs": true,
+
+		"strict": true,
+		"noImplicitAny": true,
+		"noImplicitOverride": true,
+		"exactOptionalPropertyTypes": true,
+		"noUnusedLocals": true,
+		"noFallthroughCasesInSwitch": true,
+		"noUncheckedIndexedAccess": true,
+		"noImplicitReturns": true,
+		"noPropertyAccessFromIndexSignature": true,
+
+		"noEmit": true,
+		"skipLibCheck": true
+	},
+	// policy.js is listed by name, as a wildcard leaves out a .js file that has a .d.ts beside it.
+	"files": ["lib/policy.js"],
+	"include": ["**/*.js", "**/*.d.ts"],
+	"exclude": [".recordings", ".output"]
+}

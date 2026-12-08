@@ -1,11 +1,19 @@
+// @ts-check
 "use strict"
 
 // Browser tests: one browser per run, tests in parallel pages, every request replayed or recorded.
 
+/**
+ * @import { Browser, EvaluateFunc, Frame, WebWorker } from "puppeteer-core"
+ * @import { BrowserName, LogEntry, Mode, Run, Test } from "./lib/types"
+ * @import { ReplayProxy } from "./lib/proxy"
+ */
+
 const fs = require("node:fs")
 const path = require("node:path")
+const { setTimeout: delay } = require("node:timers/promises")
 const { build, launchChrome, launchFirefox } = require("./lib/browsers")
-const { Context, TestFailure } = require("./lib/context")
+const { Context, TestFailure, saveTrace } = require("./lib/context")
 const { Network } = require("./lib/network")
 const { startProxy } = require("./lib/proxy")
 const { Recordings, RECORDINGS_DIR } = require("./lib/recordings")
@@ -21,23 +29,41 @@ const KEPT_OUT_STORAGE = "local_storage,indexeddb,cache_storage,service_workers"
 const SHOWN = process.argv.includes("--verbose") ? Infinity : 12
 
 const args = process.argv.slice(2)
+/** @param {string} name */
 const flag = (name) => args.includes(`--${name}`)
-const option = (name, fallback) => args.find((arg) => arg.startsWith(`--${name}=`))?.split("=")[1] ?? fallback
+/**
+ * @template {string | undefined} F
+ * @param {string} name
+ * @param {F} fallback
+ */
+const option = (name, fallback) =>
+	args.find((arg) => arg.startsWith(`--${name}=`))?.slice(name.length + 3) ?? fallback
 
+/** @type {Mode} */
 const mode = flag("record") ? "record" : flag("live") ? "live" : "replay"
 const browserOption = option("browser", "chrome")
-const browsers = browserOption === "both" ? ["chrome", "firefox"] : [browserOption]
-const jobs = Number(option("jobs", 2))
+/** @type {BrowserName[]} */
+const browsers =
+	browserOption === "both"
+		? ["chrome", "firefox"]
+		: browserOption === "chrome" || browserOption === "firefox"
+			? [browserOption]
+			: []
+const jobs = Number(option("jobs", "2"))
 const retry = !flag("no-retry")
-const timeout = Number(option("timeout", mode === "replay" ? 30 : 60)) * 1000
+const timeout = Number(option("timeout", mode === "replay" ? "30" : "60")) * 1000
 const filters = args.filter((arg) => !arg.startsWith("--"))
 const verbose = flag("verbose")
-const profile = option("profile", process.env.BTR_PROFILE)
+const profile = option("profile", process.env["BTR_PROFILE"])
 
+/** @param {number} since */
 const elapsed = (since) => `${((Date.now() - since) / 1000).toFixed(1)}s`
+/** @param {string} text */
 const indent = (text) => text.replace(/\n/g, "\n      ")
 
+/** @returns {Test[]} */
 const loadTests = () => {
+	/** @type {Test[]} */
 	const tests = fs
 		.readdirSync(TESTS_DIR)
 		.filter((file) => file.endsWith(".js"))
@@ -55,7 +81,12 @@ const loadTests = () => {
 	return filters.length ? tests.filter((test) => filters.some((part) => test.name.includes(part))) : tests
 }
 
+/**
+ * @param {string} title
+ * @param {Iterable<string>} lines
+ */
 const listed = (title, lines) => {
+	/** @type {Map<string, number>} */
 	const counts = new Map()
 	for (const line of lines) {
 		counts.set(line, (counts.get(line) ?? 0) + 1)
@@ -66,6 +97,7 @@ const listed = (title, lines) => {
 	return `${title}:\n${list.slice(0, SHOWN).join("\n")}${more}`
 }
 
+/** @param {Context} ctx */
 const problemsOf = (ctx) => {
 	const problems = []
 
@@ -86,15 +118,72 @@ const problemsOf = (ctx) => {
 	return problems
 }
 
+/** @param {LogEntry} entry */
 const logLine = (entry) =>
 	`[${entry.where}] ${entry.page ?? ""} ${entry.message}${entry.count > 1 ? ` (x${entry.count})` : ""}`
 
-class ChromeRun {
-	constructor(browser, network) {
+/**
+ * @typedef {object} Settings
+ * @property {Mode} mode
+ * @property {number} timeout In ms, per test.
+ * @property {number} waitTimeout In ms, per wait for the page.
+ * @property {boolean} updateBaselines
+ * @property {boolean} trace
+ */
+
+/**
+ * @typedef {object} Result
+ * @property {string} name
+ * @property {string[]} problems
+ * @property {string[]} notes
+ * @property {number} time
+ * @property {number} served
+ * @property {number} fuzzy
+ * @property {string} [alone] Set when it passed alone after failing alongside others: the first failure's line.
+ */
+
+/** The settings and steps both browsers' runs share. */
+class BaseRun {
+	/**
+	 * @param {Browser} browser
+	 * @param {Network} network
+	 * @param {Settings} settings
+	 */
+	constructor(browser, network, { mode, timeout, waitTimeout, updateBaselines, trace }) {
 		this.browser = browser
 		this.network = network
+		this.mode = mode
+		this.timeout = timeout
+		this.waitTimeout = waitTimeout
+		this.updateBaselines = updateBaselines
+		this.trace = trace
 	}
 
+	/**
+	 * After each test, once its pages are closed.
+	 * @param {Context} _ctx
+	 */
+	async endTest(_ctx) {}
+}
+
+/** @param {Frame} frame */
+const frameId = (frame) => {
+	// Puppeteer keeps CDP's frame id on the frame without a public name for it.
+	const id = /** @type {{ _id?: unknown }} */ (frame)._id
+	if (typeof id !== "string") {
+		throw new Error("Puppeteer's frames no longer carry _id")
+	}
+	return id
+}
+
+class ChromeRun extends BaseRun {
+	browserName = /** @type {const} */ ("chrome")
+	/** @type {string | undefined} */
+	extensionId = undefined
+	/** @type {WebWorker | null} */
+	workerHandle = null
+
+	/** @param {string} extensionDir */
 	async start(extensionDir) {
 		await this.network.attachChrome(this.browser)
 
@@ -124,23 +213,28 @@ class ChromeRun {
 			{ timeout: 15000 },
 		)
 		this.workerHandle = await target.worker()
+		if (!this.workerHandle) {
+			throw new Error("the extension's service worker target has no worker")
+		}
 		return this.workerHandle
 	}
 
+	/** @returns {Promise<LogEntry[]>} */
 	async readLog() {
-		const read = (worker) =>
-			worker.evaluate(() => chrome.storage.local.get("errorLog").then((data) => data.errorLog ?? []))
-
-		try {
-			return await read(await this.worker())
-		} catch {
-			// The worker was stopped and started again since.
-			this.workerHandle = null
-			return read(await this.worker())
-		}
+		const log = await this.inBackground(() =>
+			chrome.storage.local.get("errorLog").then((data) => data["errorLog"] ?? []),
+		)
+		return /** @type {LogEntry[]} */ (log)
 	}
 
-	/** Runs fn in the service worker. */
+	/**
+	 * Runs fn in the service worker.
+	 * @template {unknown[]} P
+	 * @template {EvaluateFunc<P>} F
+	 * @param {F} fn
+	 * @param {P} args
+	 * @returns {Promise<Awaited<ReturnType<F>>>}
+	 */
 	async inBackground(fn, ...args) {
 		try {
 			return await (await this.worker()).evaluate(fn, ...args)
@@ -153,19 +247,22 @@ class ChromeRun {
 
 	/** chrome.storage.local through the service worker. */
 	extensionStorage() {
-		const run = (fn, ...args) => this.inBackground(fn, ...args)
-
 		return {
-			get: (key) => run((key) => chrome.storage.local.get(key).then((data) => data[key]), key),
-			set: (items) => run((items) => chrome.storage.local.set(items), items),
-			remove: (key) => run((key) => chrome.storage.local.remove(key), key),
+			/** @param {string} key */
+			get: (key) =>
+				this.inBackground((key) => chrome.storage.local.get(key).then((data) => data[key]), key),
+			/** @param {Record<string, unknown>} items */
+			set: (items) => this.inBackground((items) => chrome.storage.local.set(items), items),
+			/** @param {string} key */
+			remove: (key) => this.inBackground((key) => chrome.storage.local.remove(key), key),
 		}
 	}
 
+	/** @param {Context} ctx */
 	async newPage(ctx) {
 		const page = await this.browser.newPage({ type: "window" })
-		this.network.claimFrame(page.mainFrame()._id, ctx)
-		page.on("frameattached", (frame) => this.network.claimFrame(frame._id, ctx))
+		this.network.claimFrame(frameId(page.mainFrame()), ctx)
+		page.on("frameattached", (frame) => this.network.claimFrame(frameId(frame), ctx))
 
 		if (this.network.mode === "record") {
 			await page.setCacheEnabled(false)
@@ -175,14 +272,23 @@ class ChromeRun {
 	}
 }
 
-class FirefoxRun {
-	constructor(browser, network, proxy) {
-		this.browser = browser
-		this.network = network
+class FirefoxRun extends BaseRun {
+	browserName = /** @type {const} */ ("firefox")
+
+	/**
+	 * @param {Browser} browser
+	 * @param {Network} network
+	 * @param {ReplayProxy | null} proxy
+	 * @param {Settings} settings
+	 */
+	constructor(browser, network, proxy, settings) {
+		super(browser, network, settings)
 		this.proxy = proxy
+		/** @type {Map<Context, Promise<{ port: { close(): void }, context: import("puppeteer-core").BrowserContext }>>} */
 		this.contexts = new Map()
 	}
 
+	/** @param {string} extensionDir */
 	async start(extensionDir) {
 		await this.browser.installExtension(extensionDir)
 	}
@@ -190,16 +296,18 @@ class FirefoxRun {
 	/**
 	 * In a replay, each test's pages get a container that sends them to the test's own proxy port. The
 	 * add-on's content scripts fetch in their page's container, so the proxy can tell whose request it is.
+	 * @param {Context} ctx
 	 */
 	async contextOf(ctx) {
-		if (!this.proxy) {
+		const proxy = this.proxy
+		if (!proxy) {
 			return this.browser
 		}
 
 		let entry = this.contexts.get(ctx)
 		if (!entry) {
 			entry = (async () => {
-				const port = await this.proxy.listen(ctx)
+				const port = await proxy.listen(ctx)
 				const context = await this.browser.createBrowserContext({ proxyServer: port.address })
 				return { port, context }
 			})()
@@ -209,6 +317,7 @@ class FirefoxRun {
 		return (await entry).context
 	}
 
+	/** @param {Context} ctx */
 	async newPage(ctx) {
 		// A window each, as in Chrome: a background tab is hidden, and the item preview waits until it isn't.
 		const page = await (await this.contextOf(ctx)).newPage({ type: "window" })
@@ -219,6 +328,10 @@ class FirefoxRun {
 		return page
 	}
 
+	/**
+	 * @override
+	 * @param {Context} ctx
+	 */
 	async endTest(ctx) {
 		const entry = this.contexts.get(ctx)
 		if (entry) {
@@ -230,15 +343,19 @@ class FirefoxRun {
 	}
 
 	// The add-on's background is out of reach here, so its log is read from the settings panel.
-	readLog() {
-		return null
-	}
-
-	extensionStorage() {
+	/** @returns {Promise<null>} */
+	async readLog() {
 		return null
 	}
 }
 
+/**
+ * @param {Test} test
+ * @param {Run} run
+ * @param {Network} network
+ * @param {Recordings} recordings
+ * @returns {Promise<Result>}
+ */
 const runTest = async (test, run, network, recordings) => {
 	const ctx = new Context({ test, run })
 	const started = Date.now()
@@ -248,10 +365,13 @@ const runTest = async (test, run, network, recordings) => {
 		recordings.begin(test.name)
 	}
 
+	/** @type {unknown} */
 	let failure = null
-	let timer = null
+	/** @type {NodeJS.Timeout | undefined} */
+	let timer
 
 	try {
+		/** @type {Promise<never>} */
 		const limit = new Promise((_, reject) => {
 			timer = setTimeout(() => {
 				ctx.aborter.abort(new TestFailure("timed out"))
@@ -260,7 +380,7 @@ const runTest = async (test, run, network, recordings) => {
 		})
 
 		await Promise.race([test.run(ctx), limit])
-		await new Promise((resolve) => setTimeout(resolve, mode === "record" ? RECORD_SETTLE : LOG_SETTLE))
+		await delay(mode === "record" ? RECORD_SETTLE : LOG_SETTLE)
 	} catch (err) {
 		failure = err
 	} finally {
@@ -272,7 +392,11 @@ const runTest = async (test, run, network, recordings) => {
 
 	// "stopped early" only means the problems above made the test give up.
 	if (failure && !(failure instanceof TestFailure && ctx.signal.aborted && problems.length)) {
-		problems.unshift(failure instanceof TestFailure ? failure.message : String(failure.stack ?? failure))
+		problems.unshift(
+			failure instanceof TestFailure
+				? failure.message
+				: String((failure instanceof Error && failure.stack) || failure),
+		)
 	}
 
 	const log = await run.readLog()
@@ -284,7 +408,7 @@ const runTest = async (test, run, network, recordings) => {
 	}
 
 	await Promise.all(ctx.pages.map((page) => page.close().catch(() => {})))
-	await run.endTest?.(ctx)
+	await run.endTest(ctx)
 	network.remove(ctx)
 	ctx.saveTrace()
 
@@ -310,6 +434,7 @@ const runTest = async (test, run, network, recordings) => {
 	}
 }
 
+/** @param {Result} result */
 const report = (result) => {
 	const status = result.problems.length ? "FAIL" : result.alone ? "ok* " : "ok  "
 	const served =
@@ -327,7 +452,11 @@ const report = (result) => {
 	}
 }
 
-// Firefox: opens the settings panel's error log, the only view of the background it gives.
+/**
+ * Firefox: opens the settings panel's error log, the only view of the background it gives.
+ * @param {FirefoxRun} run
+ * @param {Network} network
+ */
 const firefoxLog = async (run, network) => {
 	const ctx = new Context({ test: { name: "_errorlog" }, run })
 	network.add(ctx)
@@ -340,11 +469,11 @@ const firefoxLog = async (run, network) => {
 		await ctx.sleep(1000)
 		const summary = await ctx.text(".btr-error-log-summary")
 		const entries = await ctx.page.$$eval(".btr-error-log-list > li", (items) =>
-			items.map((li) => li.textContent.replace(/\s+/g, " ").trim()),
+			items.map((li) => (li.textContent ?? "").replace(/\s+/g, " ").trim()),
 		)
 		return summary === "No errors" ? [] : [summary, ...entries]
 	} catch (err) {
-		return [`could not read the error log: ${err.message}`]
+		return [`could not read the error log: ${err instanceof Error ? err.message : String(err)}`]
 	} finally {
 		await Promise.all(ctx.pages.map((page) => page.close().catch(() => {})))
 		await run.endTest(ctx)
@@ -352,33 +481,47 @@ const firefoxLog = async (run, network) => {
 	}
 }
 
+/**
+ * @param {BrowserName} browserName
+ * @param {Test[]} tests
+ * @param {Recordings} recordings
+ */
 const runBrowser = async (browserName, tests, recordings) => {
 	const started = Date.now()
 	const extensionDir = build(browserName)
 	const network = new Network({ mode, recordings })
 	// Chrome shows the add-on's requests to the harness. Firefox's come to this proxy instead.
 	const proxy = browserName === "firefox" && mode === "replay" ? await startProxy(network) : null
-	const launch = browserName === "chrome" ? launchChrome : launchFirefox
-	const { browser } = await launch({ mode, profile, proxy: proxy?.address }).catch((err) => {
+	const launched =
+		browserName === "chrome"
+			? launchChrome({ mode, profile })
+			: launchFirefox({ mode, proxy: proxy?.address })
+	const { browser } = await launched.catch((err) => {
 		proxy?.close()
 		throw err
 	})
-	const run = new (browserName === "chrome" ? ChromeRun : FirefoxRun)(browser, network, proxy)
 
-	Object.assign(run, {
+	/** @type {Settings} */
+	const settings = {
 		mode,
-		browserName,
 		timeout,
 		waitTimeout: Math.min(timeout, mode === "replay" ? 15000 : 30000),
 		updateBaselines: flag("update-baselines"),
 		trace: flag("trace"),
-	})
+	}
+	/** @type {Run} */
+	const run =
+		browserName === "chrome"
+			? new ChromeRun(browser, network, settings)
+			: new FirefoxRun(browser, network, proxy, settings)
 
 	if (run.trace) {
 		network.orphan.trace = []
 	}
 
+	/** @type {Result[]} */
 	const results = []
+	/** @type {string[]} */
 	const runProblems = []
 
 	const stop = () => browser.close().finally(() => process.exit(130))
@@ -417,6 +560,9 @@ const runBrowser = async (browserName, tests, recordings) => {
 
 			for (const first of failedTogether) {
 				const test = tests.find((candidate) => candidate.name === first.name)
+				if (!test) {
+					continue
+				}
 				const again = await runTest(test, run, network, recordings)
 
 				if (!again.problems.length) {
@@ -429,7 +575,7 @@ const runBrowser = async (browserName, tests, recordings) => {
 		}
 
 		const { orphan } = network
-		Context.prototype.saveTrace.call({ ...orphan, name: "_background", browserName })
+		saveTrace(browserName, "_background", orphan.trace)
 
 		if (orphan.writes.length) {
 			runProblems.push(listed("blocked writes from the background", orphan.writes))
@@ -441,7 +587,7 @@ const runBrowser = async (browserName, tests, recordings) => {
 			)
 		}
 
-		if (browserName === "chrome") {
+		if (run.browserName === "chrome") {
 			const log = (await run.readLog()).filter((entry) => entry.at >= started && !entry.page)
 			if (log.length) {
 				runProblems.push(listed("extension error log (background)", log.map(logLine)))
@@ -489,6 +635,11 @@ const main = async () => {
 		return
 	}
 
+	if (!browsers.length) {
+		console.error(`--browser takes chrome, firefox or both, not ${browserOption}.`)
+		process.exit(1)
+	}
+
 	if (mode !== "replay" && !profile && browsers.includes("chrome")) {
 		console.error(
 			"Recording and live runs need a signed-in Chrome profile: set BTR_PROFILE or pass --profile=<dir>.",
@@ -528,7 +679,13 @@ const main = async () => {
 	process.exitCode = ok ? 0 : 1
 }
 
-main().catch((err) => {
-	console.error(err)
-	process.exit(1)
-})
+// lib/types.d.ts takes its run types from here, so only running this file starts a run.
+if (require.main === module) {
+	main().catch((err) => {
+		console.error(err)
+		process.exit(1)
+	})
+}
+
+exports.ChromeRun = ChromeRun
+exports.FirefoxRun = FirefoxRun

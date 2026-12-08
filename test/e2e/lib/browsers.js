@@ -1,6 +1,12 @@
+// @ts-check
 "use strict"
 
 // Finds, builds for and launches the test browsers.
+
+/**
+ * @import { Mode } from "./types"
+ * @typedef {Mode | "health" | "local"} LaunchMode Only a replay cuts the network.
+ */
 
 const { execFileSync, spawnSync } = require("node:child_process")
 const fs = require("node:fs")
@@ -14,13 +20,20 @@ const VIEWPORT = { width: 1280, height: 900 }
 // Nothing listens here, so whatever the harness lets through fails at once instead of reaching Roblox.
 const DEAD_PROXY = "127.0.0.1:9"
 
+/** @param {string[]} dirs */
 const newest = (dirs) =>
 	dirs
 		.filter((file) => fs.existsSync(file))
 		.map((file) => ({ file, time: fs.statSync(file).mtimeMs }))
 		.toSorted((a, b) => b.time - a.time)[0]?.file
 
-// Browsers fetched by @puppeteer/browsers into a cache folder: <cache>/<browser>/<build>/<...>/<exe>.
+/**
+ * Browsers fetched by @puppeteer/browsers into a cache folder: <cache>/<browser>/<build>/<...>/<exe>.
+ * @param {string} cache
+ * @param {string} browser
+ * @param {string} exe
+ * @returns {string[]}
+ */
 const cached = (cache, browser, exe) => {
 	const dir = path.join(cache, browser)
 	if (!fs.existsSync(dir)) {
@@ -36,6 +49,7 @@ const cached = (cache, browser, exe) => {
 		)
 }
 
+/** @param {string[]} names */
 const which = (names) => {
 	for (const name of names) {
 		try {
@@ -44,7 +58,7 @@ const which = (names) => {
 				stdio: ["ignore", "pipe", "ignore"],
 			})
 				.split(/\r?\n/)[0]
-				.trim()
+				?.trim()
 			if (found) {
 				return found
 			}
@@ -55,8 +69,8 @@ const which = (names) => {
 }
 
 const findChrome = () => {
-	if (process.env.BTR_CHROME) {
-		return process.env.BTR_CHROME
+	if (process.env["BTR_CHROME"]) {
+		return process.env["BTR_CHROME"]
 	}
 
 	const home = os.homedir()
@@ -75,10 +89,10 @@ const findChrome = () => {
 		process.platform === "win32"
 			? [
 					path.join(
-						process.env.PROGRAMFILES ?? "C:\\Program Files",
+						process.env["PROGRAMFILES"] ?? "C:\\Program Files",
 						"Google\\Chrome\\Application\\chrome.exe",
 					),
-					path.join(process.env.LOCALAPPDATA ?? "", "Google\\Chrome\\Application\\chrome.exe"),
+					path.join(process.env["LOCALAPPDATA"] ?? "", "Google\\Chrome\\Application\\chrome.exe"),
 				]
 			: process.platform === "darwin"
 				? ["/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"]
@@ -92,11 +106,11 @@ const findChrome = () => {
 }
 
 const findFirefox = () => {
-	if (process.env.BTR_FIREFOX) {
-		return process.env.BTR_FIREFOX
+	if (process.env["BTR_FIREFOX"]) {
+		return process.env["BTR_FIREFOX"]
 	}
 
-	const programs = process.env.PROGRAMFILES ?? "C:\\Program Files"
+	const programs = process.env["PROGRAMFILES"] ?? "C:\\Program Files"
 	const installed =
 		process.platform === "win32"
 			? [
@@ -123,7 +137,10 @@ const findFirefox = () => {
 	)
 }
 
-/** A fresh folder every run: Chrome keeps an old service worker for a folder it has seen. */
+/**
+ * A fresh folder every run: Chrome keeps an old service worker for a folder it has seen.
+ * @param {"chrome" | "firefox"} target
+ */
 const build = (target) => {
 	fs.mkdirSync(BUILDS, { recursive: true })
 
@@ -151,7 +168,10 @@ const build = (target) => {
 
 const loadPuppeteer = () => require("puppeteer-core")
 
-/** Replay runs in a throwaway profile with the network cut. Record and live need a signed-in profile. */
+/**
+ * Replay runs in a throwaway profile with the network cut. Record and live need a signed-in profile.
+ * @param {{ mode: LaunchMode, profile?: string | undefined }} options
+ */
 const launchChrome = async ({ mode, profile }) => {
 	const executablePath = findChrome()
 	if (!executablePath) {
@@ -181,7 +201,7 @@ const launchChrome = async ({ mode, profile }) => {
 	}
 
 	// Ubuntu runners stop chrome's sandbox from starting.
-	if (process.env.CI) {
+	if (process.env["CI"]) {
 		args.push("--no-sandbox")
 	}
 
@@ -191,7 +211,7 @@ const launchChrome = async ({ mode, profile }) => {
 		headless: true,
 		pipe: true,
 		enableExtensions: true,
-		userDataDir,
+		...(userDataDir ? { userDataDir } : {}),
 		defaultViewport: VIEWPORT,
 		args,
 	})
@@ -200,7 +220,10 @@ const launchChrome = async ({ mode, profile }) => {
 	return { browser, executablePath }
 }
 
-/** A replay sends its requests to `proxy`, which answers them, or to the dead one. */
+/**
+ * A replay sends its requests to `proxy`, which answers them, or to the dead one.
+ * @param {{ mode: LaunchMode, proxy?: string | undefined }} options
+ */
 const launchFirefox = async ({ mode, proxy = DEAD_PROXY }) => {
 	const executablePath = findFirefox()
 	if (!executablePath) {

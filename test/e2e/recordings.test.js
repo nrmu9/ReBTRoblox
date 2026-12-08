@@ -1,3 +1,4 @@
+// @ts-check
 "use strict"
 
 // Checks that replay puts batches together from recorded answers when a page groups ids differently.
@@ -8,7 +9,11 @@ const { Recordings } = require("./lib/recordings")
 const GAMES = "https://games.roblox.com/v1/games"
 const THUMBS = "https://thumbnails.roblox.com/v1/games/multiget/thumbnails"
 
-/** Recordings holding given answers, with bodies kept in memory instead of on disk. */
+/**
+ * Recordings holding given answers, with bodies kept in memory instead of on disk.
+ * @param {string} bare
+ * @param {{ url: string, json: unknown }[]} entries
+ */
 const recorded = (bare, entries) => {
 	const recordings = new Recordings()
 	recordings.byTest.set(
@@ -29,6 +34,10 @@ const recorded = (bare, entries) => {
 	return recordings
 }
 
+/**
+ * @param {Recordings} recordings
+ * @param {string} url
+ */
 const merged = (recordings, url) => {
 	const result = recordings.batch("t", "GET", url, null)
 	return result ? JSON.parse(result.body.toString("utf8")) : null

@@ -1,4 +1,7 @@
+// @ts-check
 "use strict"
+
+/** @import { Test } from "../lib/types" */
 
 const { fakeJoins } = require("../lib/joins")
 
@@ -17,6 +20,7 @@ const JOIN = {
 	},
 }
 
+/** @type {Test} */
 module.exports = {
 	name: "game",
 	async run(t) {

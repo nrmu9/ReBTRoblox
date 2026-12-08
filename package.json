@@ -12,7 +12,7 @@
 		"watch": "node dev/build.js --dev --watch",
 		"bridge": "node dev/bridge.js",
 		"health": "node dev/health.js",
-		"typecheck": "tsc --noEmit",
+		"typecheck": "tsc --noEmit && tsc -p test/e2e",
 		"typecheck:audit": "node dev/typeAudit.js",
 		"dev": "node dev/dev.js",
 		"test:unit": "node dev/unit.js",
@@ -41,6 +41,7 @@
 	},
 	"devDependencies": {
 		"@types/chrome": "^0.3.9",
+		"@types/node": "^26.6.11",
 		"@types/three": "^0.187.0",
 		"draco3d": "^1.5.7",
 		"esbuild": "^0.28.2",

@@ -1,7 +1,11 @@
+// @ts-check
 "use strict"
 
 // ReBTRoblox's own panels, opened on a page that has nothing else of ours to wait for.
 
+/** @import { Test } from "../lib/types" */
+
+/** @type {Test[]} */
 module.exports = [
 	{
 		name: "settings-panel",
@@ -48,7 +52,9 @@ module.exports = [
 				await t.click(`.btr-activity-tabs [data-tab="${tab}"]`)
 				await t.page.waitForFunction(
 					(tab) => {
-						const panel = document.querySelector(`.btr-activity-panel[data-tab="${tab}"]`)
+						const panel = /** @type {HTMLElement | null} */ (
+							document.querySelector(`.btr-activity-panel[data-tab="${tab}"]`)
+						)
 						return (
 							panel &&
 							!panel.hidden &&

@@ -1,24 +1,41 @@
+// @ts-check
 "use strict"
 
 // Every request the browser makes passes through here: replayed, recorded, faked, or blocked.
 
+/**
+ * @import { Browser, CDPSession, Page, Protocol } from "puppeteer-core"
+ * @import { Decision, FakeResponse, Header, Mode, Owner, Reply, Tally } from "./types"
+ * @import { Recordings } from "./recordings"
+ */
+
 const { classify, isRoblox, matchesRule } = require("./policy")
 
 // A browser fetches some images on its own (touch icons), and a missing picture breaks nothing of ours.
-const isImage = (url) => /\.(png|jpe?g|gif|webp|svg|ico)(\?|$)/i.test(url.split("#")[0])
+/** @param {string} url */
+const isImage = (url) => /\.(png|jpe?g|gif|webp|svg|ico)(\?|$)/i.test(url.split("#")[0] ?? "")
 
+/** @param {number | undefined} ms */
 const sleep = (ms) => (ms ? new Promise((resolve) => setTimeout(resolve, ms)) : null)
 
+/** @param {unknown} value */
 const json = (value) => Buffer.from(JSON.stringify(value))
 
+/** @type {Reply} */
 const SINK_RESPONSE = { status: 200, headers: [["content-type", "application/json"]], body: json({}) }
 
+/**
+ * @param {FakeResponse} fake
+ * @returns {Reply}
+ */
 const toResponse = (fake) => {
 	const body =
 		fake.json !== undefined
 			? json(fake.json)
 			: Buffer.from(fake.body ?? "", fake.base64 ? "base64" : "utf8")
-	const headers = Object.entries(fake.headers ?? {}).map(([name, value]) => [name.toLowerCase(), value])
+	const headers = Object.entries(fake.headers ?? {}).map(
+		([name, value]) => /** @type {Header} */ ([name.toLowerCase(), value]),
+	)
 
 	if (!headers.some(([name]) => name === "content-type")) {
 		headers.push(["content-type", fake.json !== undefined ? "application/json" : "text/plain"])
@@ -27,7 +44,12 @@ const toResponse = (fake) => {
 	return { status: fake.status ?? 200, headers, body }
 }
 
-// Cross-origin page fetches need these to read a faked or replayed answer.
+/**
+ * Cross-origin page fetches need these to read a faked or replayed answer.
+ * @param {Header[]} headers
+ * @param {string | undefined} origin
+ * @returns {Header[]}
+ */
 const withCors = (headers, origin) => {
 	if (!origin || origin === "null") {
 		return headers
@@ -39,7 +61,11 @@ const withCors = (headers, origin) => {
 	return [...rest, ["access-control-allow-origin", origin], ["access-control-allow-credentials", "true"]]
 }
 
-// Every preflight is answered yes: a request it lets through still meets the write guard.
+/**
+ * Every preflight is answered yes: a request it lets through still meets the write guard.
+ * @param {Record<string, string>} headers
+ * @returns {Reply}
+ */
 const preflight = (headers) => ({
 	status: 204,
 	headers: withCors(
@@ -48,22 +74,26 @@ const preflight = (headers) => ({
 			["access-control-allow-headers", headers["access-control-request-headers"] || "content-type"],
 			["access-control-max-age", "600"],
 		],
-		headers.origin,
+		headers["origin"],
 	),
 	body: Buffer.alloc(0),
 })
 
+/** @param {Record<string, string> | undefined} headers */
 const lowerKeys = (headers) =>
 	Object.fromEntries(Object.entries(headers ?? {}).map(([name, value]) => [name.toLowerCase(), value]))
 
 class Network {
-	/** mode is replay, record or live. */
+	/** @param {{ mode: Mode, recordings: Recordings }} options */
 	constructor({ mode, recordings }) {
 		this.mode = mode
 		this.recordings = recordings
+		/** @type {Set<Owner>} */
 		this.tests = new Set()
+		/** @type {Map<string, Owner>} */
 		this.frames = new Map()
 		// Requests no running test can be blamed for: the background, mostly.
+		/** @type {Tally} */
 		this.orphan = {
 			name: null,
 			missing: new Set(),
@@ -75,10 +105,12 @@ class Network {
 		}
 	}
 
+	/** @param {Owner} test */
 	add(test) {
 		this.tests.add(test)
 	}
 
+	/** @param {Owner} test */
 	remove(test) {
 		this.tests.delete(test)
 		// The background may still be finishing what the test started, so its fakes keep answering that.
@@ -90,11 +122,18 @@ class Network {
 		}
 	}
 
-	/** Whether the replay proxy opens a tunnel to a host: Roblox's, and any other with a recording. */
+	/**
+	 * Whether the replay proxy opens a tunnel to a host: Roblox's, and any other with a recording.
+	 * @param {string | null} host
+	 */
 	tunnels(host) {
 		return !!host && (isRoblox(`https://${host}/`) || this.recordings.hosts().has(host))
 	}
 
+	/**
+	 * @param {string} frameId
+	 * @param {Owner} test
+	 */
 	claimFrame(frameId, test) {
 		this.frames.set(frameId, test)
 	}
@@ -102,8 +141,13 @@ class Network {
 	/**
 	 * A test's own fakes come first. Writes then try any running test's fakes, as a page action can make the
 	 * background write. Reads stay with their owner, so one test's faked answers never reach another's pages.
+	 * @param {Owner | null} owner
+	 * @param {string} method
+	 * @param {string} url
+	 * @param {Buffer | null} body
 	 */
 	findFake(owner, method, url, body) {
+		/** @type {Tally[]} */
 		const others =
 			classify(method, url) === "write" ? [...this.tests, ...(owner ? [] : [this.orphan])] : []
 
@@ -134,7 +178,12 @@ class Network {
 		return null
 	}
 
-	/** How long a test asked for this request's answer to be held back. */
+	/**
+	 * How long a test asked for this request's answer to be held back.
+	 * @param {Owner | null} owner
+	 * @param {string} method
+	 * @param {string} url
+	 */
 	delayOf(owner, method, url) {
 		return owner?.slows.find((rule) => matchesRule(rule, method, url))?.ms ?? 0
 	}
@@ -142,6 +191,12 @@ class Network {
 	/**
 	 * Decides what happens to one request. Returns { respond } with a response, { block } with a reason,
 	 * or { send: true } to let it reach the network.
+	 * @param {Owner | null} owner
+	 * @param {string} method
+	 * @param {string} url
+	 * @param {Record<string, string>} headers With lowercase names.
+	 * @param {Buffer | null} body
+	 * @returns {Decision}
 	 */
 	decide(owner, method, url, headers, body) {
 		const decision = this.choose(owner, method, url, headers, body)
@@ -153,6 +208,14 @@ class Network {
 		return decision
 	}
 
+	/**
+	 * @param {Owner | null} owner
+	 * @param {string} method
+	 * @param {string} url
+	 * @param {Record<string, string>} headers
+	 * @param {Buffer | null} body
+	 * @returns {Decision}
+	 */
 	choose(owner, method, url, headers, body) {
 		const test = owner ?? this.orphan
 		const kind = classify(method, url)
@@ -173,12 +236,12 @@ class Network {
 
 		const fake = this.findFake(owner, method, url, body)
 		if (fake) {
-			return { respond: { ...fake, headers: withCors(fake.headers, headers.origin) }, why: "faked" }
+			return { respond: { ...fake, headers: withCors(fake.headers, headers["origin"]) }, why: "faked" }
 		}
 
 		if (kind === "sink") {
 			return {
-				respond: { ...SINK_RESPONSE, headers: withCors(SINK_RESPONSE.headers, headers.origin) },
+				respond: { ...SINK_RESPONSE, headers: withCors(SINK_RESPONSE.headers, headers["origin"]) },
 				why: "sink",
 			}
 		}
@@ -192,7 +255,7 @@ class Network {
 			return { send: true, why: "sent" }
 		}
 
-		const found = this.recordings.find(owner?.name ?? null, method, url, body, headers.range)
+		const found = this.recordings.find(owner?.name ?? null, method, url, body, headers["range"])
 
 		if (!found) {
 			if (isRoblox(url) && !isImage(url)) {
@@ -219,14 +282,18 @@ class Network {
 		return {
 			respond: {
 				status: entry.status,
-				headers: hasCors ? withCors(entry.headers, headers.origin) : entry.headers,
+				headers: hasCors ? withCors(entry.headers, headers["origin"]) : entry.headers,
 				body: method === "HEAD" ? Buffer.alloc(0) : (merged?.body ?? this.recordings.body(entry)),
 			},
 			why: found.exact ? "replayed" : merged ? "merged" : "loosely",
 		}
 	}
 
-	/** Called with every answer that reached the network, when recording. */
+	/**
+	 * Called with every answer that reached the network, when recording.
+	 * @param {Owner | null} owner
+	 * @param {import("./recordings").Recorded} answer
+	 */
 	record(owner, { method, url, requestBody, status, headers, body }) {
 		if (this.mode !== "record" || classify(method, url) !== "read") {
 			return
@@ -245,9 +312,13 @@ class Network {
 		this.recordings.add(owner?.name ?? "_shared", { method, url, requestBody, status, headers, body })
 	}
 
-	/** Browser level, so the extension's service worker is covered as well as every page. */
+	/**
+	 * Browser level, so the extension's service worker is covered as well as every page.
+	 * @param {Browser} browser
+	 */
 	async attachChrome(browser) {
 		const session = await browser.target().createCDPSession()
+		/** @type {Protocol.Fetch.RequestStage[]} */
 		const stages = this.mode === "record" ? ["Request", "Response"] : ["Request"]
 
 		session.on("Fetch.requestPaused", (event) => {
@@ -263,14 +334,18 @@ class Network {
 		return session
 	}
 
+	/**
+	 * @param {CDPSession} session
+	 * @param {Protocol.Fetch.RequestPausedEvent} event
+	 */
 	async onChromePaused(session, event) {
 		const { requestId, request, frameId } = event
 		const owner = this.frames.get(frameId) ?? null
 		const body = requestBody(request)
 
 		if (event.responseStatusCode !== undefined || event.responseErrorReason !== undefined) {
-			if (event.responseErrorReason === undefined) {
-				const status = event.responseStatusCode
+			const status = event.responseStatusCode
+			if (event.responseErrorReason === undefined && status !== undefined) {
 				let data = Buffer.alloc(0)
 
 				if (request.method !== "HEAD" && (status < 300 || status >= 400) && status !== 204) {
@@ -315,6 +390,8 @@ class Network {
 	/**
 	 * Firefox live runs, per page: the add-on's own requests are not covered. Replays go through the
 	 * proxy (lib/proxy.js) instead, which sees all of them.
+	 * @param {Page} page
+	 * @param {Owner} test
 	 */
 	async attachFirefoxPage(page, test) {
 		await page.setRequestInterception(true)
@@ -349,6 +426,7 @@ class Network {
 	}
 }
 
+/** @param {Protocol.Network.Request} request */
 const requestBody = (request) => {
 	if (request.postDataEntries?.length) {
 		return Buffer.concat(request.postDataEntries.map((entry) => Buffer.from(entry.bytes ?? "", "base64")))
@@ -357,4 +435,4 @@ const requestBody = (request) => {
 	return request.postData ? Buffer.from(request.postData) : null
 }
 
-module.exports = { Network }
+exports.Network = Network

@@ -1,7 +1,22 @@
+// @ts-check
 "use strict"
 
 // Firefox replay's network. WebDriver BiDi can't see the add-on's own requests and hides request bodies,
 // so every request comes here instead and is answered by the same rules as Chrome's.
+
+/**
+ * @import { Socket } from "node:net"
+ * @import { Decision, Header, Owner } from "./types"
+ * @import { Network } from "./network"
+ */
+
+/**
+ * @typedef {object} ProxyPort
+ * @property {string} address host:port
+ * @property {() => void} close
+ */
+
+/** @typedef {Awaited<ReturnType<typeof startProxy>>} ReplayProxy */
 
 const { execFileSync } = require("node:child_process")
 const fs = require("node:fs")
@@ -11,11 +26,11 @@ const path = require("node:path")
 const tls = require("node:tls")
 
 const findOpenssl = () => {
-	if (process.env.BTR_OPENSSL) {
-		return process.env.BTR_OPENSSL
+	if (process.env["BTR_OPENSSL"]) {
+		return process.env["BTR_OPENSSL"]
 	}
 
-	const programs = process.env.PROGRAMFILES ?? "C:\\Program Files"
+	const programs = process.env["PROGRAMFILES"] ?? "C:\\Program Files"
 	const candidates =
 		process.platform === "win32"
 			? ["openssl", path.join(programs, "Git", "usr", "bin", "openssl.exe")]
@@ -78,7 +93,12 @@ const makeCertificate = () => {
 	}
 }
 
-/** The full address of a proxied request: absolute for plain HTTP, host-relative inside a CONNECT tunnel. */
+/**
+ * The full address of a proxied request: absolute for plain HTTP, host-relative inside a CONNECT tunnel.
+ * @param {string} url
+ * @param {string | undefined} host
+ * @param {boolean} secure
+ */
 const targetOf = (url, host, secure) => {
 	if (/^https?:\/\//i.test(url)) {
 		return url
@@ -87,11 +107,14 @@ const targetOf = (url, host, secure) => {
 	return `${secure ? "https" : "http"}://${host}${url.startsWith("/") ? url : `/${url}`}`
 }
 
+/** @param {string[]} raw Names and values in turn, as Node's rawHeaders. */
 const lowerHeaders = (raw) => {
+	/** @type {Record<string, string>} */
 	const headers = {}
-	for (let i = 0; i < raw.length; i += 2) {
-		const name = raw[i].toLowerCase()
-		headers[name] = name in headers ? `${headers[name]}, ${raw[i + 1]}` : raw[i + 1]
+	for (let i = 0; i + 1 < raw.length; i += 2) {
+		const name = String(raw[i]).toLowerCase()
+		const value = String(raw[i + 1])
+		headers[name] = name in headers ? `${headers[name]}, ${value}` : value
 	}
 	return headers
 }
@@ -100,6 +123,8 @@ const lowerHeaders = (raw) => {
  * What to write back for a decision, or null to drop the connection: blocks and anything that would
  * reach the network fail in the browser rather than get an answer. Firefox retries a dropped request a
  * few times before it gives up, so a trace lists those more than once.
+ * @param {Partial<Decision>} decision
+ * @param {string | undefined} method
  */
 const toReply = (decision, method) => {
 	if (!decision.respond) {
@@ -112,46 +137,63 @@ const toReply = (decision, method) => {
 	)
 	const data = method === "HEAD" ? Buffer.alloc(0) : body
 
-	return {
-		status,
-		headers: [...kept, ["content-length", String(data.length)]],
-		body: data,
-	}
+	/** @type {Header[]} */
+	const headersOut = [...kept, ["content-length", String(data.length)]]
+	return { status, headers: headersOut, body: data }
 }
 
+/**
+ * @param {http.IncomingMessage} req
+ * @returns {Promise<Buffer | null>}
+ */
 const readBody = (req) =>
 	new Promise((resolve, reject) => {
+		/** @type {Buffer[]} */
 		const chunks = []
 		req.on("data", (chunk) => chunks.push(chunk))
 		req.on("end", () => resolve(chunks.length ? Buffer.concat(chunks) : null))
 		req.on("error", reject)
 	})
 
+/** @param {number | undefined} ms */
 const sleep = (ms) => (ms ? new Promise((resolve) => setTimeout(resolve, ms)) : null)
 
-/** The host of a CONNECT's "host:port", without an IPv6 address's brackets. */
-const tunnelHost = (target) => {
+/**
+ * The host of a CONNECT's "host:port", without an IPv6 address's brackets.
+ * @param {string | undefined} target
+ */
+const tunnelHost = (target = "") => {
 	const match = /^\[([^\]]+)\](?::\d+)?$/.exec(target) ?? /^([^:[\]]+)(?::\d+)?$/.exec(target)
-	return match ? match[1].toLowerCase() : null
+	return match?.[1]?.toLowerCase() ?? null
 }
 
 /**
  * Starts the proxy on a spare loopback port. `network` decides each request as it does BiDi's, and its
  * tunnels(host) says which hosts get a tunnel. Requests to the main port have no owner, like the
  * background's in Chrome. listen(owner) opens another port whose requests are that owner's.
+ * @param {Pick<Network, "decide" | "tunnels">} network
+ * @param {{ certificate?: { key?: Buffer, cert?: Buffer } }} [options]
  */
 const startProxy = async (network, { certificate = makeCertificate() } = {}) => {
+	/** @type {WeakMap<Socket, Owner | null>} */
 	const owners = new WeakMap()
+	/** @type {Set<Socket>} */
 	const sockets = new Set()
 
+	/**
+	 * @param {http.IncomingMessage} req
+	 * @param {http.ServerResponse} res
+	 * @param {boolean} secure
+	 */
 	const answer = async (req, res, secure) => {
 		const headers = lowerHeaders(req.rawHeaders)
-		const url = targetOf(req.url, headers.host, secure)
+		const url = targetOf(req.url ?? "/", headers["host"], secure)
 		const body = await readBody(req)
-		const decision = network.decide(owners.get(req.socket) ?? null, req.method, url, headers, body)
+		const method = req.method ?? "GET"
+		const decision = network.decide(owners.get(req.socket) ?? null, method, url, headers, body)
 		await sleep(decision.delay)
 
-		const reply = toReply(decision, req.method)
+		const reply = toReply(decision, method)
 		if (!reply) {
 			req.socket.destroy()
 			return
@@ -162,8 +204,16 @@ const startProxy = async (network, { certificate = makeCertificate() } = {}) => 
 	}
 
 	// A request that can't be read or answered fails like a blocked one.
+	/**
+	 * @param {boolean} secure
+	 * @returns {http.RequestListener}
+	 */
 	const handle = (secure) => (req, res) => answer(req, res, secure).catch(() => req.socket.destroy())
 
+	/**
+	 * @param {Socket} socket
+	 * @param {Owner | null} owner
+	 */
 	const track = (socket, owner) => {
 		owners.set(socket, owner)
 		sockets.add(socket)
@@ -174,6 +224,10 @@ const startProxy = async (network, { certificate = makeCertificate() } = {}) => 
 	// The tunnels' requests, once their TLS is taken off. It never listens itself.
 	const inner = http.createServer({ keepAliveTimeout: 30e3 }, handle(true))
 
+	/**
+	 * @param {Owner | null} owner
+	 * @returns {Promise<ProxyPort>}
+	 */
 	const listen = async (owner) => {
 		const outer = http.createServer({ keepAliveTimeout: 30e3 }, handle(false))
 		outer.on("connection", (socket) => track(socket, owner))
@@ -197,7 +251,7 @@ const startProxy = async (network, { certificate = makeCertificate() } = {}) => 
 
 		await new Promise((resolve, reject) => {
 			outer.once("error", reject)
-			outer.listen(0, "127.0.0.1", resolve)
+			outer.listen(0, "127.0.0.1", () => resolve(undefined))
 		})
 
 		const close = () => {
@@ -209,7 +263,12 @@ const startProxy = async (network, { certificate = makeCertificate() } = {}) => 
 			outer.close()
 		}
 
-		return { address: `127.0.0.1:${outer.address().port}`, close }
+		const bound = outer.address()
+		if (!bound || typeof bound === "string") {
+			throw new Error(`the proxy listens on ${bound}, not a port`)
+		}
+
+		return { address: `127.0.0.1:${bound.port}`, close }
 	}
 
 	const main = await listen(null)

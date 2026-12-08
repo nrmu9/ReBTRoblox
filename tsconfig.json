@@ -24,5 +24,7 @@
 
 		"paths": { "@/*": ["./src/*"] }
 	},
-	"include": ["src/**/*.ts", "test/**/*.ts"]
+	"include": ["src/**/*.ts", "test/**/*.ts"],
+	// The browser tests run in Node and have their own config.
+	"exclude": ["test/e2e"]
 }

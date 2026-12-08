@@ -1,4 +1,7 @@
+// @ts-check
 "use strict"
+
+/** @import { Owner, RecordedEntry } from "./lib/types" */
 
 // Checks Firefox replay's proxy: how it reads requests, and that it answers them by the harness's rules.
 
@@ -34,19 +37,24 @@ const answered = toReply(
 	},
 	"GET",
 )
+assert.ok(answered)
 assert.equal(answered.status, 201)
 assert.deepEqual(answered.headers, [
 	["content-type", "text/plain"],
 	["content-length", "5"],
 ])
 assert.equal(
-	toReply({ respond: { status: 200, headers: [], body: Buffer.from("x") } }, "HEAD").body.length,
+	toReply({ respond: { status: 200, headers: [], body: Buffer.from("x") } }, "HEAD")?.body.length,
 	0,
 )
 assert.equal(toReply({ block: "BlockedByClient" }, "POST"), null, "a block drops the connection")
 assert.equal(toReply({ send: true }, "GET"), null, "nothing is sent on")
 
-/** What the proxy needs of a test: the fields Network fills in. */
+/**
+ * What the proxy needs of a test: the fields Network fills in.
+ * @param {string} name
+ * @returns {Owner}
+ */
 const testOwner = (name) => ({
 	name,
 	fakes: [],
@@ -61,6 +69,11 @@ const testOwner = (name) => ({
 const recordings = new Recordings()
 recordings.bodies.set("b0", Buffer.from('{"id":1}'))
 recordings.bodies.set("b1", Buffer.from('{"id":2}'))
+/**
+ * @param {string} url
+ * @param {string} body
+ * @returns {RecordedEntry}
+ */
 const entry = (url, body) => ({
 	key: `GET ${url}`,
 	bare: `GET ${url}`,
@@ -85,7 +98,14 @@ owner.fakes.push({
 assert.ok(network.tunnels("users.roblox.com"), "Roblox gets a tunnel")
 assert.ok(!network.tunnels("content-signature-2.cdn.mozilla.net"), "Firefox's own hosts don't")
 
-/** A plain HTTP request through the proxy, as Firefox sends one. Resolves with null if it was dropped. */
+/**
+ * A plain HTTP request through the proxy, as Firefox sends one. Resolves with null if it was dropped.
+ * @param {string} address
+ * @param {string} method
+ * @param {string} url
+ * @param {string} [body]
+ * @returns {Promise<{ status: number | undefined, text: string } | null>}
+ */
 const viaProxy = (address, method, url, body) =>
 	new Promise((resolve) => {
 		const [host, port] = address.split(":")
@@ -98,7 +118,13 @@ const viaProxy = (address, method, url, body) =>
 		req.end(body)
 	})
 
-/** An HTTPS request through a CONNECT tunnel. */
+/**
+ * An HTTPS request through a CONNECT tunnel.
+ * @param {string} address
+ * @param {string} host
+ * @param {string} path
+ * @returns {Promise<{ status: number | undefined, text: string }>}
+ */
 const viaTunnel = (address, host, path, method = "GET") =>
 	new Promise((resolve, reject) => {
 		const [proxyHost, proxyPort] = address.split(":")

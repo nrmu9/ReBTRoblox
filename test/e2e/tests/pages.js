@@ -1,10 +1,14 @@
+// @ts-check
 "use strict"
 
 // One test per page: it loads, ReBTRoblox's main parts are there, and nothing logged an error.
 
+/** @import { Test } from "../lib/types" */
+
 // Site-wide parts every signed-in page gets.
 const NAV = ["#btr-navbar-friends", "#btr-fastsearch-container", "#btr-blogfeed"]
 
+/** @type {Test[]} */
 module.exports = [
 	{
 		name: "home",
