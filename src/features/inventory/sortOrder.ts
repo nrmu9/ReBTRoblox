@@ -1,6 +1,6 @@
 import { dateFormat } from "@/util/date"
 
-// Pure, and the page world imports it too: what only the content script uses is left out of inject.js.
+// The page world imports this file too. Code only the content script needs belongs elsewhere to stay out of inject.js.
 
 export type ItemsPage = "inventory" | "favorites"
 
@@ -37,14 +37,14 @@ export const itemsPageOf = (pathname: string): ItemsPage | null => {
 	return kind === "inventory" || kind === "favorites" ? kind : null
 }
 
-/** The lists the two pages page through, by the request Roblox makes for each. */
+/** The lists Roblox requests on the inventory and favorites pages. */
 export type ListKind =
 	"assets" | "badges" | "bundles" | "favoriteAssets" | "favoriteBundles" | "favoriteGames"
 
 export interface ItemList {
 	kind: ListKind
 	userId: number
-	/** The asset or bundle type, for lists of one. */
+	/** The asset or bundle type when the list holds only one. */
 	typeId: number | null
 	cursor: string
 }
@@ -88,7 +88,7 @@ const OLDEST_FIRST_KINDS: ReadonlySet<ListKind> = new Set(["assets", "badges", "
 export const needsWholeList = (sort: ItemSort, kind: ListKind): boolean =>
 	sort === "nameAsc" || sort === "nameDesc" || (sort === "oldest" && !OLDEST_FIRST_KINDS.has(kind))
 
-/** Roblox's own request, turned to ask for the oldest first where the list allows it. */
+/** Rewrites Roblox's request to ask for the oldest first where the list allows it. */
 export const withSortOrder = (href: string, kind: ListKind, sort: ItemSort): string => {
 	if (sort !== "oldest" || !OLDEST_FIRST_KINDS.has(kind)) {
 		return href
@@ -121,7 +121,7 @@ export const itemName = (item: unknown): string => {
 
 const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" })
 
-/** A whole list, fetched newest first, in the order picked. */
+/** Expects the items newest first, as fetched. */
 export const sortWholeList = <T>(items: readonly T[], sort: ItemSort): T[] => {
 	switch (sort) {
 		case "oldest":
@@ -135,7 +135,7 @@ export const sortWholeList = <T>(items: readonly T[], sort: ItemSort): T[] => {
 	}
 }
 
-/** Puts a page back in the order its list came in; Roblox shuffles other people's pages. */
+/** Roblox shuffles the pages of other people's lists. */
 export const inListOrder = <T>(items: readonly T[], ranks: ReadonlyMap<string, number>): readonly T[] => {
 	const rankOf = (item: T) => ranks.get(itemKey(item) ?? "") ?? Number.MAX_SAFE_INTEGER
 
@@ -153,7 +153,6 @@ export interface ShownDate {
 	title: string
 }
 
-/** clock is the time's format, as clockFormat gives it. */
 export const formatObtained = (iso: string, clock: string): ShownDate | null => {
 	const date = new Date(iso)
 
@@ -167,7 +166,7 @@ export const formatObtained = (iso: string, clock: string): ShownDate | null => 
 	}
 }
 
-/** The hash Roblox's page reads its category from, changed only in case so it loads the list again. */
+/** Changes only the case of the category in the hash, which makes Roblox's page load the list again. */
 export const recasedHash = (hash: string): string | null => {
 	const match = hash.match(/^#!\/(.+)$/)
 	const parts = match?.[1]?.split("/")

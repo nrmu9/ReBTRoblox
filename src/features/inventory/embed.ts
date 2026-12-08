@@ -2,7 +2,7 @@ import { onDomChanged } from "@/dom/util"
 import { defineFeature, type FeatureContext } from "@/runtime/define"
 import { ready } from "@/util"
 
-// The profile's own frame id (src/features/profile/layout/embedInventory.ts).
+// Matches the frame in src/features/profile/layout/embedInventory.ts.
 const FRAME = "#btr-injected-inventory"
 
 const embedFrame = (): HTMLIFrameElement | null => {
@@ -14,7 +14,7 @@ const embedFrame = (): HTMLIFrameElement | null => {
 	return frame?.contentWindow === window ? frame : null
 }
 
-// This frame may not navigate the tab (that stops the frame buster), so the profile follows it.
+// The frame's sandbox blocks top navigation to stop the frame buster. The profile follows its links instead.
 const followLinks = (ctx: FeatureContext) =>
 	ctx.on(document, "click", (ev) => {
 		if (ev.defaultPrevented || ev.button !== 0) {
@@ -31,7 +31,7 @@ const followLinks = (ctx: FeatureContext) =>
 
 		const url = new URL(link.href, location.href)
 
-		// Category tabs and the like change the hash and stay in the frame.
+		// Category tabs change only the hash and stay in the frame.
 		if (url.origin !== location.origin || (url.pathname === location.pathname && url.hash)) {
 			return
 		}
@@ -40,7 +40,7 @@ const followLinks = (ctx: FeatureContext) =>
 		window.parent.postMessage({ btrInventoryNavigate: url.href }, location.origin)
 	})
 
-// The frame grows with its page, so the profile shows it without a scrollbar.
+// Keeps the frame as tall as its page so the profile shows no scrollbar.
 const fitHeight = async (ctx: FeatureContext, frame: HTMLIFrameElement) => {
 	const body = await ctx.waitFor<HTMLElement>("body")
 
@@ -73,7 +73,7 @@ const fitHeight = async (ctx: FeatureContext, frame: HTMLIFrameElement) => {
 	chat?.remove()
 }
 
-// Roblox's frame buster and console warning are inline scripts; removed before they run.
+// Roblox's frame buster and console warning are inline scripts. They are removed before they run.
 const removeFrameBuster = () => {
 	const scripts = document.getElementsByTagName("script")
 	const checked = new WeakSet()
@@ -111,7 +111,7 @@ const removeFrameBuster = () => {
 	})
 }
 
-/** The inventory inside the profile's frame: no frame buster, no chat, and as tall as its page. */
+/** The inventory inside the profile's frame. */
 export const inventoryEmbedFeature = defineFeature({
 	id: "inventoryEmbed",
 	pages: "inventory",

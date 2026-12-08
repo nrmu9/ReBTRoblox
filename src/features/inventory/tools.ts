@@ -23,7 +23,7 @@ const REMOVE_GAP = 600
 const ROOT = "#inventory-container"
 const CARDS = "#assetsItems > li.item-card"
 
-// A 200 that lists errors fails the endpoint's parse, so it counts as a failure.
+// A 200 that lists errors fails the endpoint's parse and counts as a failure.
 const removeItem = (item: Removable): Promise<WriteAnswer> =>
 	sendWrite(() =>
 		item.kind === "badge"
@@ -270,7 +270,7 @@ export const initInventoryTools = (): void => {
 	)
 }
 
-/** Select and remove items on your own inventory page; not in the profile's embedded copy. */
+/** Select and remove items on your own inventory page. Not in the profile's embedded copy. */
 export const inventoryToolsFeature = defineFeature({
 	id: "inventoryTools",
 	settings: ["inventory.enabled", "inventory.inventoryTools"],

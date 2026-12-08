@@ -24,7 +24,7 @@ import {
 	type ItemsPage,
 } from "@/features/inventory/sortOrder"
 
-// Sorting by name needs the whole list; past this many pages, only the newest are sorted.
+// Sorting by name needs the whole list. Past MAX_PAGES only the newest are sorted.
 const PAGE_SIZE = 100
 const MAX_PAGES = 10
 const PAGE_GAP = 400
@@ -33,7 +33,7 @@ const HEADER = ":is(#inventory-container, #favorites-container) .current-items >
 
 interface WholeList {
 	items: unknown[]
-	/** Where the list carries on past the pages loaded, or "". */
+	/** The cursor past the loaded pages, or "" at the end. */
 	next: string
 }
 
@@ -98,7 +98,7 @@ const wholeList = (list: ItemList, onCount: (count: number) => void) => {
 	if (!found) {
 		found = fetchWhole(list, onCount)
 		wholeLists.set(key, found)
-		// A failure is asked again next time rather than kept.
+		// Failures aren't cached so the next call retries.
 		void found.then((whole) => whole ?? wholeLists.delete(key))
 	}
 
@@ -128,7 +128,7 @@ type OnList = (url: unknown, whole: unknown) => void
 let onList: OnList | null = null
 let listening = false
 
-// Page events can't be unlistened, so each page load listens once and the latest run takes them.
+// Page events can't be unlistened. One listener per page load hands them to the latest run.
 const listenOnce = () => {
 	if (listening) {
 		return
@@ -162,7 +162,7 @@ const initSort = (ctx: FeatureContext, page: ItemsPage) => {
 		status.hidden = !text
 	}
 
-	// Roblox's own hashchange is what loads the list again; that one is ours.
+	// The page world reloads the list with a hashchange. The flag tells it apart from a real one.
 	const reload = () => {
 		reloading = true
 
@@ -278,7 +278,7 @@ const initSort = (ctx: FeatureContext, page: ItemsPage) => {
 		}
 	})
 
-	// The page world places these on cards; reused cards get another item's date.
+	// The page world puts dates on cards. Roblox reuses cards for other items, so the date is watched.
 	const showDate = (line: HTMLElement) => {
 		const shown = formatObtained(line.getAttribute("data-btr-obtained") ?? "", clockFormat())
 
@@ -322,7 +322,7 @@ export const inventorySortFeature = defineFeature({
 	run: (ctx) => initSort(ctx, "inventory"),
 })
 
-/** The same menu on favorites; Roblox keeps no date for a favorite, so there are none to show. */
+/** The same menu on favorites. Roblox keeps no date for a favorite. */
 export const favoritesSortFeature = defineFeature({
 	id: "favoritesSort",
 	pages: "favorites",
