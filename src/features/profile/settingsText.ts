@@ -41,13 +41,13 @@ export const profileSettingsText = defineSettingsText(profileSettings, {
 	},
 	instantJoin: {
 		label: "Instant Join",
-		desc: "Adds a button to profiles that waits for someone to be in a game, then puts you in their server. They need joins open to everyone, or you need to be friends",
+		desc: "Adds a button to profiles that waits until someone is in a game and then puts you in their server. Their joins must be open to everyone, or you must be friends",
 		requires: "none",
 		panel: { page: "profile", order: 60 },
 	},
 	instantJoinDeeplink: {
 		label: "Join Through Deeplinks",
-		desc: "Opens Roblox with a link straight to their server. When it's off, it joins through Roblox's own launcher instead",
+		desc: "Opens Roblox with a link straight to their server. When off, it joins through Roblox's own launcher instead",
 		requires: "profile.instantJoin",
 		panel: { page: "profile", order: 70 },
 	},
@@ -65,13 +65,13 @@ export const profileSettingsText = defineSettingsText(profileSettings, {
 	},
 	friendedFrom: {
 		label: "Friended From",
-		desc: "Shows where you became friends with someone, such as in an experience or from search, in their About and on your friends page",
+		desc: "Shows where you became friends with someone, such as in an experience or from search. It appears in their About and on your friends page",
 		requires: "none",
 		panel: { page: "profile", order: 100 },
 	},
 	ageCheckBadge: {
 		label: "Age Check",
-		desc: "Shows in About when someone completed Roblox's age check, if their inventory or avatar shows it",
+		desc: "Shows in About that someone completed Roblox's age check when their inventory or avatar reveals it",
 		requires: "none",
 		panel: { page: "profile", order: 110 },
 	},
@@ -108,13 +108,13 @@ export const profileSettingsText = defineSettingsText(profileSettings, {
 	friendsTab: {
 		options: optionLabels(FRIENDS_TABS),
 		label: "Default Friends Tab",
-		desc: "Which tab friends lists open on when the link doesn't pick one. Requests only applies to your own",
+		desc: "The tab friends lists open on when the link doesn't pick one. Requests only applies to your own list",
 		requires: "none",
 		panel: { page: "profile", order: 175 },
 	},
 	friendLabels: {
 		label: "Friend Labels",
-		desc: "Lets you make labels like Family or School and give them to people from the ... menu on their profile or the tag on their card. They show on profiles and friend cards, and you can filter your friends list by them",
+		desc: "Lets you make labels like Family or School. Give them to people from the ... menu on their profile or the tag on their card. Labels show on profiles and friend cards, and your friends list can filter by them",
 		requires: "none",
 		panel: { page: "profile", order: 172 },
 	},
@@ -144,7 +144,7 @@ export const profileSettingsText = defineSettingsText(profileSettings, {
 	},
 	outfitsViewer: {
 		label: "View Outfits",
-		desc: "Adds View outfits to the ... menu on profiles, which shows someone's saved outfits and what is in each",
+		desc: "Adds View outfits to the ... menu on profiles. It shows someone's saved outfits and what is in each",
 		requires: "none",
 		panel: { page: "profile", order: 220 },
 	},
@@ -156,7 +156,7 @@ export const profileSettingsText = defineSettingsText(profileSettings, {
 	},
 	playedTogether: {
 		label: "Played Together",
-		desc: "Shows the game you and a friend play together most under their name, linking to it",
+		desc: "Shows the game you play most with a friend under their name. It links to the game",
 		requires: "none",
 		panel: { page: "profile", order: 240 },
 	},
@@ -174,7 +174,7 @@ export const profileSettingsText = defineSettingsText(profileSettings, {
 	},
 	bulkUnfriend: {
 		label: "Unfriend Several at Once",
-		desc: "Adds Select to your friends list, so you can unfriend several friends in one go. You can also pick everyone who's offline or shares no friends with you. It lists them and asks first",
+		desc: "Adds Select to your friends list for unfriending several friends at once. It can also pick everyone who's offline or shares no friends with you. It lists them and asks first",
 		requires: "none",
 		panel: { page: "profile", order: 260 },
 	},

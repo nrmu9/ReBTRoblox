@@ -2,17 +2,17 @@ import type { RowKind, RowMark, SettingGroup, SettingsDecl } from "@/platform/se
 import type { SettingPath } from "@/platform/settings/types"
 import type { MasterPlacement, RowPlacement } from "@/features/settingsPanel/layout"
 
-// What the settings panel shows for each row. Only the panel imports these tables, so they stay out of main.js.
+// Only the settings panel imports these tables, which keeps them out of main.js.
 
-/** The setting a row follows (greyed while it is off, or while on with "!"), or "none". */
+/** The setting a row depends on, or "none". The row greys out while it is off, or while it is on with a "!" prefix. */
 export type Requirement = SettingPath | `!${SettingPath}` | "none"
 
 interface RowText {
 	readonly label: string
 	readonly desc?: string
-	/** Extra words search finds the row by. */
+	/** Extra terms that search matches the row on. */
 	readonly search?: string
-	/** Left out: the group's master switch (`<group>.enabled`), when it has one. */
+	/** Defaults to the group's `<group>.enabled` master switch when it has one. */
 	readonly requires?: Requirement
 }
 
@@ -20,13 +20,13 @@ export interface ToggleText extends RowText {
 	readonly panel: RowPlacement | MasterPlacement
 	/** The switch is on while the setting is false. */
 	readonly inverted?: boolean
-	/** A choice setting the switch also sets, to "always" or "never". */
+	/** A choice setting that the switch also sets to "always" or "never". */
 	readonly mode?: SettingPath
 }
 
 export interface ChoiceText<V extends string = string> extends RowText {
 	readonly panel: RowPlacement
-	/** Each value's label; the setting's own list gives the order. */
+	/** Labels by value. The setting's own value list gives the order. */
 	readonly options: Readonly<Record<V, string>>
 }
 
@@ -36,7 +36,6 @@ export interface ToggleRow extends ToggleText {
 
 export interface ChoiceRow extends Omit<ChoiceText, "options"> {
 	readonly kind: "choice"
-	/** Value and label, in the order shown. */
 	readonly options: readonly (readonly [string, string])[]
 }
 
@@ -49,7 +48,6 @@ type TextOf<D> =
 			? ChoiceText<V>
 			: never
 
-/** The text of each setting in D that has a row, and of no other. */
 export type SettingsText<D> = {
 	readonly [K in keyof D as D[K] extends RowMark<RowKind> ? K : never]: TextOf<D[K]>
 }
@@ -64,13 +62,12 @@ export interface SettingsTextDecl<
 	readonly rows: T
 }
 
-/** The panel text for a declaration's rows; tsc fails if a row has none or text names no row. */
+/** tsc fails if a row has no text or the text names a setting without a row. */
 export const defineSettingsText = <const G extends SettingGroup, D extends SettingsDecl["settings"]>(
 	decl: SettingsDecl<G, D>,
 	rows: SettingsText<D>,
 ): SettingsTextDecl<G, SettingsText<D>> => ({ group: decl.group, rows })
 
-/** A choice's labels from a list of value and label pairs. */
 export const optionLabels = <const V extends string>(
 	options: readonly (readonly [V, string])[],
 ): Readonly<Record<V, string>> => Object.fromEntries(options) as Record<V, string>

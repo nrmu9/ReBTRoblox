@@ -35,7 +35,7 @@ export const avatarSettingsText = defineSettingsText(avatarSettings, {
 	},
 	inventorySearch: {
 		label: "Search and Filters",
-		desc: "Adds a search bar to the avatar editor that finds your items across every category, with filters for type, creator, limiteds, UGC and off-sale items, and sorting",
+		desc: "Adds a search bar to the avatar editor that finds your items across every category. It can sort them and filter by type, creator, limiteds, UGC and off-sale items",
 		panel: { page: "avatar", order: 60 },
 	},
 	stickyPreview: {

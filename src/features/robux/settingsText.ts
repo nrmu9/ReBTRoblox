@@ -28,13 +28,13 @@ export const robuxSettingsText = defineSettingsText(robuxSettings, {
 export const purchaseSettingsText = defineSettingsText(purchaseSettings, {
 	robuxAfterPurchase: {
 		label: "Robux After Purchase",
-		desc: "Shows what your balance will be after buying, in Roblox's purchase dialog for items, bundles and game passes",
+		desc: "Shows what your balance will be after buying. It appears in Roblox's purchase dialog for items, bundles and game passes",
 		requires: "none",
 		panel: { page: "catalog", order: 20 },
 	},
 	buyWithoutReload: {
 		label: "Buy Without Reloading",
-		desc: "After buying a game pass, item or bundle, closing Roblox's success dialog updates the page and your Robux in place instead of reloading it",
+		desc: "After you buy a game pass, item or bundle, closing Roblox's success dialog updates the page and your Robux without a reload",
 		requires: "none",
 		panel: { page: "catalog", order: 30 },
 	},

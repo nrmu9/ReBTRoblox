@@ -85,13 +85,13 @@ export const serverSettingsText = defineSettingsText(serverSettings, {
 	},
 	whatAmIJoining: {
 		label: "What Am I Joining",
-		desc: "When you join a game, shows the server's ID, region, version and uptime in Roblox's dialog, and whether it's a private server",
+		desc: "When you join a game, Roblox's dialog shows the server's ID, region, version and uptime. It also shows whether the server is private",
 		requires: "none",
 		panel: { page: "gamedetails", order: 220 },
 	},
 	joiningAlwaysLookUp: {
 		label: "Always Get Server Info",
-		desc: "Asks Roblox about the server when it isn't known yet. For a plain Play, Roblox now and then picks a different server",
+		desc: "Asks Roblox about the server when it isn't known yet. With a plain Play, Roblox sometimes picks a different server",
 		requires: "gamedetails.whatAmIJoining",
 		panel: { page: "gamedetails", order: 230 },
 	},

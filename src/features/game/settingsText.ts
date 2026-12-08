@@ -67,12 +67,12 @@ export const gameSettingsText = defineSettingsText(gameSettings, {
 	},
 	badgeSort: {
 		label: "Badge Sorting",
-		desc: "Sorts a game's badges by rarity, date, how many won them, or the ones you own first, and shows them as a list or a grid",
+		desc: "Sorts a game's badges by rarity, date, how many won them or the ones you own first. Shows them as a list or a grid",
 		panel: { page: "gamedetails", order: 280 },
 	},
 	storeSales: {
 		label: "Store Sales and Filters",
-		desc: "Shows discounts with the old price crossed out, Roblox Shop offers, and filters for passes and products on sale, off sale, or in the in-experience shop",
+		desc: "Shows discounts with the old price crossed out and Roblox Shop offers. Adds filters for passes and products on sale, off sale or in the in-experience shop",
 		panel: { page: "gamedetails", order: 330 },
 	},
 	exactDates: {
