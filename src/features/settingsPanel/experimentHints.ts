@@ -189,7 +189,7 @@ export const recordExperimentPage = (experiment: string): void => {
 		return
 	}
 
-	// Ids become …, and the name slug after an id goes: /games/…, /users/…/profile.
+	// Ids become … and the name slug after an id is dropped, as in /games/… and /users/…/profile.
 	pages[experiment] = location.pathname
 		.split("/")
 		.map((part) => (/^\d+$/.test(part) ? "…" : part))

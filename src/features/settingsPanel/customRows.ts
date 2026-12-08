@@ -7,7 +7,7 @@ export interface CustomRowDecl {
 	readonly owns?: readonly SettingPath[]
 }
 
-/** Panel rows built by code rather than from a setting; custom.ts renders each one. */
+/** Panel rows built by code rather than from a setting. custom.ts renders each one. */
 export const CUSTOM_ROWS = {
 	robuxToCash: {
 		panel: { page: "general", section: "robuxToCash", order: 10 },

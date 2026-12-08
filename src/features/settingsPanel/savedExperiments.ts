@@ -1,7 +1,7 @@
 import { str } from "@/api/check"
 import { recordOf } from "@/platform/settings/json"
 
-// Pure: the page world applies the same overrides at load.
+// Kept pure because the page world applies the same overrides at load.
 
 /** Saved overrides by experiment, then parameter, as JSON text. */
 export type SavedExperiments = Record<string, Record<string, string>>

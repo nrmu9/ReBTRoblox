@@ -12,8 +12,8 @@ import { robuxToCashRow } from "@/features/settingsPanel/robuxToCash"
 import { unlistedCard } from "@/features/settingsPanel/unlisted"
 
 /**
- * The markup of each custom row; the setup functions in modal.ts wire it up once the panel is built.
- * A .btr-setting-row joins the card before it, anything else stands on its own.
+ * The markup of each custom row. The setup functions in modal.ts wire it up once the panel is built.
+ * A .btr-setting-row joins the card before it. Anything else stands on its own.
  */
 export const CUSTOM_RENDERERS = {
 	robuxToCash: robuxToCashRow,

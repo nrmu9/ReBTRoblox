@@ -1,6 +1,6 @@
 import { html } from "@/dom/html"
 
-/** The panel's frame; pages.ts builds the pages into its body. */
+/** The panel's frame. pages.ts builds the pages into its body. */
 export const settingsShell = () =>
 	html` <div class="btr-settings-modal">
 		<div

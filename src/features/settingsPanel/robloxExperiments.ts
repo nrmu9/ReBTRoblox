@@ -22,7 +22,7 @@ export const robloxExperimentsFeature = defineFeature({
 			SettingsModal.robloxExperimentsChanged()
 		})
 
-		// After the listener: the page can answer during the call.
+		// Called after the listener is added because the page can answer during the call.
 		injectScript.call("experiments")
 	},
 })

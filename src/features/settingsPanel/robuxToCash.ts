@@ -62,7 +62,7 @@ export const setupRobuxToCash = (modal: OpenSettingsModal) => {
 	const customInput = req(customField, "input") as HTMLInputElement
 
 	const setRate = () => {
-		// Read first: saving the amount below redraws the list back to the saved rate.
+		// Read first because saving the amount below redraws the list back to the saved rate.
 		const value = rateSelect.value
 		const option = RobuxToCash.Options[value]
 

@@ -6,7 +6,7 @@ import { req, findAll } from "@/dom/query"
 import { on } from "@/dom/events"
 import { must } from "@/util"
 
-/** Runs `action` on a second click within three seconds, the first one counting down. */
+/** Runs `action` on a second click within three seconds. The first click starts a countdown. */
 export const confirmClick = (button: HTMLButtonElement, action: () => void) => {
 	const label = button.textContent ?? ""
 	let timer: ReturnType<typeof setInterval> | null = null
@@ -119,7 +119,7 @@ export const createRows = () => {
 		}
 		row.append(makeReset(path), wrap)
 
-		// A mode is the live half of a feature that needs a reload; one switch sets both.
+		// A mode is the live half of a feature that needs a reload. One switch sets both.
 		on(input, "change", () => {
 			SETTINGS.setDynamic(path, input.checked !== inverted)
 

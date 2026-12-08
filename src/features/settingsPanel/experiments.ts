@@ -84,7 +84,7 @@ export const loadExperimentHints = (modal: SettingsModalState) => {
 
 	void discoverExperimentHints(keys).then(
 		async (hints) => {
-			// Parameters that turned up while the scripts were read; they are cached by now.
+			// Parameters that turned up while the scripts were read. They are cached by now.
 			const missing = Object.values(modal.experiments)
 				.flatMap((group) => Object.keys(group.entries))
 				.filter((key) => !(key in hints))
@@ -309,7 +309,7 @@ export const robloxExperimentsChanged = (modal: SettingsModalState) => {
 		group.entries[key] = entry
 		entry.render()
 
-		// Looked up on its own; the scripts themselves are cached by then.
+		// Looked up on its own. The scripts themselves are cached by then.
 		const known = modal.experimentHints
 
 		if (known && !(key in known)) {

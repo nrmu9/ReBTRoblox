@@ -45,7 +45,7 @@ export const SettingsPanel: SettingsModalState = {
 		assert(this.enabled, "not enabled")
 		const settingsDiv = this.init()
 
-		// Tracked, not derived from the parent: the node stays attached while it closes.
+		// Tracked rather than derived from the parent, since the node stays attached while it closes.
 		const wasVisible = this.visible
 		const visible = typeof force === "boolean" ? force : !this.visible
 		this.visible = visible

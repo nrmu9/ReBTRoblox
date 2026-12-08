@@ -34,7 +34,7 @@ export interface SettingsModalState {
 	loadingHints: boolean
 	toggle(force?: boolean): void
 	switchContent(name: string): void
-	/** Builds the panel once; its root element. */
+	/** Builds the panel once and returns its root element. */
 	init(): HTMLElement
 	getSavedExperiments(): SavedExperiments
 	loadExperimentHints(): void

@@ -101,7 +101,7 @@ export const hidingRows = {
 	],
 }
 
-/** A game, item, person or community from a pasted link; null with why when it isn't one. */
+/** A game, item, person or community from a pasted link. Returns the reason as text when it isn't one. */
 const entryFromLink = async (text: string): Promise<{ entry: HideEntry; name: string } | string> => {
 	const trimmed = text.trim()
 	const href = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`

@@ -5,7 +5,7 @@ import type { SettingPath } from "@/platform/settings/types"
 import { CUSTOM_ROWS, type CustomRowId } from "@/features/settingsPanel/customRows"
 import { PANEL_PAGES, type RowPlacement, type SettingsPageName } from "@/features/settingsPanel/layout"
 
-/** The setting a row follows; inverted rows are greyed while it is on. */
+/** The setting a row depends on. Inverted rows grey out while it is on. */
 export interface Requires {
 	readonly path: SettingPath
 	readonly inverted: boolean

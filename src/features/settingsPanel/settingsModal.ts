@@ -39,7 +39,7 @@ export const SettingsModal = {
 			})
 		})
 
-		// we only want to remember settings visibility when navigating same-origin or through history
+		// Settings visibility is only remembered for same-origin or history navigation.
 		if (
 			sessionStorage.getItem("btr-settings-open") &&
 			(performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined)
@@ -78,7 +78,7 @@ export const SettingsModal = {
 	},
 }
 
-/** Found by the link, not its translated label: react renders the menu on demand. */
+/** Found by the link rather than its translated label. React renders the menu on demand. */
 export const watchSettingsMenu = (settingsLink: string, openActivity?: () => void): void => {
 	// Watched by the link, since a :has() watch re-queries the whole page on every change.
 	watch<HTMLElement>(`.foundation-web-menu ${settingsLink}`, (link) => {
@@ -138,7 +138,7 @@ export const createSettingsModalFeature = defineFeature({
 	run: () => SettingsModal.enable(),
 })
 
-/** BTR Settings, and Activity, in Roblox's settings menu. */
+/** Adds BTR Settings and Activity to Roblox's settings menu. */
 export const settingsMenuFeature = defineFeature({
 	id: "settingsMenu",
 	pages: "www",

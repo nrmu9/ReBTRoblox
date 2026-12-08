@@ -39,7 +39,7 @@ const buildPage = (plan: PanelPagePlan, rows: Rows) => {
 	page.dataset["name"] = plan.name
 	page.dataset["label"] = plan.label
 
-	// Consecutive rows share a card; a heading or any other block starts a new one.
+	// Consecutive rows share a card. A heading or any other block starts a new one.
 	let card: HTMLElement | null = null
 	const cardFor = () => {
 		if (!card) {

@@ -6,7 +6,7 @@ const nativeValue = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,
 
 /**
  * Shows a panel's selects as Roblox's dropdown. Each list opens inside the panel, which sits above
- * Roblox's own portals; the hidden select stays the one place the value lives.
+ * Roblox's own portals. The hidden select stays the only place the value lives.
  */
 export const selectUpgrader =
 	(layer: HTMLElement, signal?: AbortSignal): ((select: HTMLSelectElement) => void) =>

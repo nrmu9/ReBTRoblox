@@ -15,7 +15,7 @@ import type { OpenSettingsModal } from "@/features/settingsPanel/state"
 import { find, findAll, req, toArray } from "@/dom/query"
 import { on } from "@/dom/events"
 
-// Our items keep their switches in navigation.elements; others hide via the order lists.
+// Our items keep their switches in navigation.elements. Others hide through the order lists.
 
 // Names for the items Roblox gives no text, by their key.
 const ITEM_NAMES: Record<string, string> = {
@@ -32,7 +32,7 @@ const ITEM_NAMES: Record<string, string> = {
 	"link:/plus?card": "Roblox Plus banner",
 }
 
-/** Marked on the entry or, for a sidebar link we only hide, on the link inside it. */
+/** Marked on the entry, or on the link inside it for a sidebar link that is only hidden. */
 const elementOf = (key: string, item?: HTMLElement) => {
 	if (key.startsWith("btr:")) {
 		return Navigation.elements[key.slice(4).replace(/#\d+$/, "")] ?? null
@@ -55,7 +55,7 @@ const elementOf = (key: string, item?: HTMLElement) => {
 const elementName = (element: NavigationElement) =>
 	String(element.label ?? element.name).replace(/^Show /, "")
 
-// Counts and "New" badges are elements of their own, and only whole ones are left out, so names keep their digits.
+// Counts and "New" badges are separate elements. Only whole ones are left out, so names keep their digits.
 const BADGE_TEXT = /^(\d[\d,.]*[KMB+]?|New)$/
 
 const labelText = (item: HTMLElement) => {
@@ -239,7 +239,7 @@ export const sortable = (
 		const after = ev.clientY > box.top + box.height / 2
 		const moved = dragging
 
-		// Already there, as dragover fires all the time while it is held still.
+		// Already in place. dragover keeps firing while the drag is held still.
 		if ((after ? over.nextElementSibling : over.previousElementSibling) === moved) {
 			return
 		}

@@ -1,4 +1,4 @@
-/** A page of the settings panel: its tab and its sections, each under its heading (none for null). */
+/** A settings panel page with its tab and sections. Each section shows under its heading, or none for null. */
 export interface PanelPageLayout {
 	readonly label: string
 	/** The tab's icon-regular-* name. */
@@ -65,7 +65,7 @@ export type PanelSection<P extends SettingsPageName = SettingsPageName> = P exte
 	? keyof (typeof PANEL_PAGES)[P]["sections"] & string
 	: never
 
-/** Where a row goes: a page, one of its sections (the first one when left out), and its order there. */
+/** Where a row goes. The section defaults to the page's first one. */
 export type RowPlacement = {
 	[P in SettingsPageName]: { readonly page: P; readonly section?: PanelSection<P>; readonly order: number }
 }[SettingsPageName]
