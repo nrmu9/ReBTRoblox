@@ -121,7 +121,7 @@ export const initGroups = ({ ctx, root, userId }: Layout): void => {
 
 			const thumbs: Record<number, HTMLImageElement> = {}
 			const communityCards: CommunityCard[] = []
-			// Shared ones lead, even ahead of their primary community; that one comes next.
+			// Shared ones lead, even ahead of their primary community. That one comes next.
 			const rank = (entry: Membership) =>
 				(mine.has(entry.group.id) ? 0 : 2) + (entry.isPrimaryGroup ? 0 : 1)
 			const sorted = memberships.toSorted((a, b) => rank(a) - rank(b))

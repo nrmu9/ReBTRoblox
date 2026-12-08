@@ -1,4 +1,4 @@
-/** "Name - Roblox" as "Name (@username) - Roblox"; unchanged when the two names match. */
+/** "Name - Roblox" as "Name (@username) - Roblox". Unchanged when the two names match. */
 export const titleWithUsername = (title: string, displayName: string, username: string): string => {
 	const tag = ` (@${username})`
 

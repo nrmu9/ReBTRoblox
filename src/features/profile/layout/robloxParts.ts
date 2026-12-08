@@ -63,7 +63,7 @@ const showHeaderStatus = ({ ctx }: Layout, header: HTMLElement) =>
 		update()
 	})
 
-// In the banner it's still in the React root; in About the avatar's redirect carries its events.
+// In the banner it's still in the React root. In About the avatar's redirect carries its events.
 const addWearingToggle = (layout: Layout, wearing: HTMLElement) => {
 	const { ctx, root, platform } = layout
 	const toggleItems = button({ label: "Show Items", size: "small", className: "btr-toggle-items" })
@@ -106,7 +106,7 @@ const addWearingToggle = (layout: Layout, wearing: HTMLElement) => {
 export const moveRobloxParts = (layout: Layout): void => {
 	const { root, classic } = layout
 
-	// The carousel measures 0px in the hidden tab, so its wrapper, which React never touches, moves.
+	// The carousel measures 0px in the hidden tab. Its wrapper moves instead, since React never touches it.
 	onPart(layout, ".btr-wrapper-Friends", (friends) => {
 		const container = friends.parentElement!
 

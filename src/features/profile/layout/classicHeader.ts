@@ -5,7 +5,7 @@ import { menuEntry, onProfileMenu } from "@/features/profile/profileMenu"
 // The same menu opens from the mobile buttons, which still show them all.
 const DESKTOP = ".buttons-show-on-desktop"
 
-/** The hidden header buttons stay where React put them; the ... menu clicks them. */
+/** The hidden header buttons stay where React put them. The ... menu clicks them. */
 const foldHeaderButtons = (ctx: FeatureContext, userId: number) =>
 	onProfileMenu(
 		userId,
@@ -37,7 +37,7 @@ const foldHeaderButtons = (ctx: FeatureContext, userId: number) =>
 		ctx.signal,
 	)
 
-/** Roblox's header in the classic layout: one button, the rest in its ... menu. */
+/** Roblox's header in the classic layout, with one button and the rest in its ... menu. */
 export const classicHeaderFeature = defineFeature({
 	id: "classicHeader",
 	settings: ["profile.enabled", "profile.classicLayout", "profile.classicHeader"],

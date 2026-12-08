@@ -17,7 +17,7 @@ import { stateLayer } from "@/ui/stateLayer"
 const SOCIAL_LINK =
 	"relative clip group/interactable focus-visible:outline-focus flex items-center justify-center size-800 radius-medium bg-action-standard"
 
-/** How long the page usually takes to send About; after that, it's asked for. */
+/** How long the page usually takes to send About. After that it's fetched. */
 const ABOUT_WAIT = 4000
 
 // A profile that blocked you leaves About out of everything it sends, so it's asked directly.
@@ -56,7 +56,7 @@ export const addShowMore = (desc: HTMLElement): void => {
 	})
 }
 
-/** Roblox's menu shows who blocked: Unblock when you did, only Block when they did. */
+/** Roblox's menu shows who blocked. It has Unblock when you did and only Block when they did. */
 const markBlocked = (layout: Layout, json: ProfileJson | null) => {
 	const about = componentOf(json, "About")
 	const actions = componentOf(json, "Actions") ?? componentOf(profileSent(layout.profileId), "Actions")
@@ -134,7 +134,7 @@ const showNameHistory = ({ root }: Layout, about: unknown) => {
 	}
 }
 
-/** The bio, links, name history and stats; the place visits add up their public games. */
+/** The bio, links, name history and stats. The place visits add up their public games. */
 export const fillAbout = (layout: Layout, games: Promise<readonly unknown[] | null>): void => {
 	const { root, platform } = layout
 

@@ -59,7 +59,7 @@ const readFavorites = (page: Page<unknown>, read: (item: unknown) => Favorite): 
 	nextPageCursor: page.next,
 })
 
-/** One page of their favorites in a category, as cards' data; places, creator store assets and catalog items each have their own API. */
+/** One page of their favorites in a category as card data. Places, creator store assets and catalog items each have their own API. */
 const fetchFavorites = (userId: number, category: number, cursor: string): Promise<FavoritePage> => {
 	if (category === AssetType.Place) {
 		return api.games.favorites({ userId, limit: FETCH_SIZE, cursor }).then((json) =>

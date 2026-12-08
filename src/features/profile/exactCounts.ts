@@ -13,7 +13,7 @@ const COUNT_FIELDS = {
 	Following: ["followingsCount", "followings"],
 } as const
 
-/** How long the header the page sends usually takes at most; after that, the counts are asked for. */
+/** The longest the page usually takes to send the header. After that the counts are fetched. */
 const HEADER_WAIT = 5000
 
 // Exact text no longer matches the pattern, so only a React re-render asks for it again.

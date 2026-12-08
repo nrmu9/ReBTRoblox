@@ -24,7 +24,7 @@ const CARD = "#friends-web-app li.avatar-card"
 const headerName = () =>
 	document.querySelector("#profile-header-title-container-name")?.textContent?.trim() || "this user"
 
-/** Labels on someone's profile: a ... menu entry, and chips beside their counts. */
+/** Labels on someone's profile, with a ... menu entry and chips beside their counts. */
 export const profileLabelsFeature = defineFeature({
 	id: "profileLabels",
 	settings: "profile.friendLabels",
@@ -84,7 +84,7 @@ export const profileLabelsFeature = defineFeature({
 	},
 })
 
-/** Read each time: Roblox reuses cards when paging, giving each the next person's id. */
+/** Read each time because Roblox reuses cards when paging and gives each the next person's id. */
 const cardUser = (card: HTMLElement) => Number(card.id) || Number(card.dataset["userId"])
 
 /** Chips on friend cards, and a tag button to give labels from the card. */

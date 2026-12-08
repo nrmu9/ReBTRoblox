@@ -146,7 +146,7 @@ interface Choice<T> {
 	color?: LabelColor
 }
 
-/** Roblox's filter chip with a menu of choices, pressed while it isn't on the first. */
+/** Roblox's filter chip with a menu of choices. It shows as pressed unless the first choice is picked. */
 const dropdownChip = <T>(
 	name: string,
 	choices: () => Choice<T>[],
@@ -204,7 +204,7 @@ const dropdownChip = <T>(
 	return { element, update }
 }
 
-/** The bar the chips go in: Roblox's own row on your list, one like it on anyone else's. */
+/** The bar the chips go in. Your own list uses Roblox's row and anyone else's gets one like it. */
 const barFor = (header: Element): HTMLElement | null => {
 	const roblox = find<HTMLElement>(header, ".chip-filters-container:not(.btr-friends-view-bar)")
 

@@ -18,7 +18,7 @@ export const TILE_META = "content-default text-body-medium text-truncate-end tex
 export const STAT_LABEL = "text-body-small content-muted"
 export const STAT_VALUE = "text-title-medium content-emphasis text-truncate-end text-no-wrap"
 
-/** ReBTRoblox's profile: its own sections, and placeholders that Roblox's parts are moved into. */
+/** ReBTRoblox's profile with its own sections and placeholders that Roblox's parts move into. */
 export const layoutTemplate = (userId: number): HTMLElement => {
 	const root = html` <div class="btr-profile-container">
 		<div class="btr-profile-left">

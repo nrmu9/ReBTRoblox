@@ -47,7 +47,7 @@ const overflows = (holder: HTMLElement) => {
 	return cut
 }
 
-/** Whole chips while they fit, then one counting the rest; hidden when there are none. */
+/** Whole chips while they fit, then one counting the rest. Hidden when there are none. */
 export const fillLabelChips = (holder: HTMLElement, labels: readonly FriendLabel[], max: number): void => {
 	const first = labels.length > max ? max - 1 : labels.length
 

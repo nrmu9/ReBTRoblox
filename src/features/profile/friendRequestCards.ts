@@ -11,7 +11,7 @@ const LABELS = ".btr-request-info"
 
 const isMutuals = (footer: Element) => !!footer.querySelector(".mutual-friends-tooltip-label")
 
-/** Roblox names the experience a request came from itself; that beats ours. */
+/** Roblox names the experience a request came from itself. That beats ours. */
 const hasOwnFooter = (caption: Element) => {
 	let found = false
 
@@ -47,7 +47,7 @@ export const labelRequestCard = (card: Element, request: FriendRequest, now = Da
 		.filter((part) => part !== null)
 		.join(" · ")
 
-	// A line each, so neither is cut short; the card has room for both beside a footer.
+	// A line each, so neither is cut short. The card has room for both beside a footer.
 	for (const text of parts) {
 		if (text) {
 			lines.append(
@@ -59,7 +59,7 @@ export const labelRequestCard = (card: Element, request: FriendRequest, now = Da
 	}
 }
 
-/** Only the Requests tab has Ignore all in its header; the other tabs share the same cards. */
+/** Only the Requests tab has Ignore all in its header. The other tabs share the same cards. */
 const onRequestsTab = (card: Element) =>
 	!!card.closest(".friends-content")?.querySelector(".request-tab-header")
 

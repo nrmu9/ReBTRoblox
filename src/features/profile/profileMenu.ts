@@ -73,7 +73,7 @@ export const onProfileMenu = (userId: number, handler: MenuHandler, signal: Abor
 }
 
 const closeMenu = (menu: HTMLElement) =>
-	// The menu only closes for its own entries; deferred, as a detached item misses it.
+	// The menu only closes for its own entries. Deferred because a detached item misses it.
 	setTimeout(() => menu.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })))
 
 /** Null when the menu has no entry to copy. */

@@ -67,7 +67,7 @@ const wornNow = (userId: number): Shown => {
 	}
 }
 
-/** Roblox gives item files only to someone signed in, so nothing could be built without. */
+/** Roblox gives item files only to someone signed in, so nothing can be built while signed out. */
 const canRender = async () => (await loggedInUserPromise) > 0
 
 const groupedItems = (items: OutfitItem[]): HTMLElement[] =>

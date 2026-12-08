@@ -34,7 +34,7 @@ const profileId = (element: Element): number =>
 		)?.[1],
 	)
 
-/** Your friends: Home, your own profile, and the Friends tab of your own list. */
+/** Your friends on Home, your own profile and the Friends tab of your own list. */
 const isOwnList = (me: number, element: Element): boolean => {
 	const path = location.pathname.toLowerCase()
 
@@ -47,7 +47,7 @@ const isOwnList = (me: number, element: Element): boolean => {
 	return path.startsWith("/home") || path === `/users/${me}/profile`
 }
 
-/** Read each time, as Roblox reuses the cards when paging, giving each the next friend's id. */
+/** Read each time because Roblox reuses the cards when paging and gives each the next friend's id. */
 const userIdOf = (element: Element): number =>
 	element.matches(CARD) ? Number(element.id) : profileId(element)
 
@@ -83,7 +83,7 @@ const toggleFor = (element: Element) => {
 
 const MAX_WRAPPERS = 4
 
-/** The row's own item, which order moves: Roblox wraps each friend's tile. */
+/** The row's own item, which order moves, since Roblox wraps each friend's tile. */
 const orderTarget = (tile: Element): Element | null => {
 	let node: Element | null = tile
 

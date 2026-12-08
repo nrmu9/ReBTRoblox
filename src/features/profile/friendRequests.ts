@@ -8,7 +8,7 @@ import { joinDates } from "@/features/profile/insights"
 
 const REQUESTS = "https://friends.roblox.com/v1/my/friends/requests"
 const PAGE_LIMIT = 100
-// Roblox's own page has usually answered by then; past it, the card asks for itself.
+// Roblox's own page has usually answered by then. After that the card asks for itself.
 const WAIT_FOR_PAGE = 4000
 
 const known = new Map<number, FriendRequest>()
@@ -105,7 +105,7 @@ export const findRequest = (userId: number): Promise<FriendRequest | null> =>
 		listeners.add(check)
 	})
 
-/** Every request, in Roblox's order; asked for once until one is answered elsewhere. */
+/** Every request in Roblox's order. Fetched once until one is answered elsewhere. */
 export const loadAllRequests = (onProgress?: (count: number) => void): Promise<FriendRequest[] | null> => {
 	if (!everything) {
 		const loading = pages(

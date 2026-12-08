@@ -42,7 +42,7 @@ const ORIGIN_TEXT: Record<number, string> = {
 export const requestOriginText = (origin: number | null): string | null =>
 	(origin !== null && ORIGIN_TEXT[origin]) || null
 
-/** What the origin filter offers; contacts of every kind count as one. */
+/** What the origin filter offers. Contacts of every kind count as one. */
 export const ORIGIN_CHOICES: ReadonlyArray<{
 	value: string
 	label: string
@@ -221,7 +221,7 @@ const matches = (request: FriendRequest, view: RequestView, facts: RequestFacts,
 	return true
 }
 
-/** Unknown values go last whichever way it sorts; ties keep Roblox's order. */
+/** Unknown values go last whichever way it sorts. Ties keep Roblox's order. */
 const sortValue = (request: FriendRequest, sort: RequestSort, facts: RequestFacts): number | undefined => {
 	switch (sort) {
 		case "newest":

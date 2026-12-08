@@ -42,7 +42,7 @@ export interface FriendLabel {
 export interface LabelBook {
 	/** In the order they were made. */
 	readonly labels: readonly FriendLabel[]
-	/** Label ids by user id; nobody is kept without one. */
+	/** Label ids by user id. Nobody is kept without one. */
 	readonly people: ReadonlyMap<number, readonly number[]>
 }
 
@@ -103,7 +103,7 @@ const readLabelBook = (data: unknown): LabelBook | null => {
 	return { labels, people }
 }
 
-/** Null for a book with no labels, as the empty book writes, so the setting stays at its default. */
+/** Null for a book with no labels, so the setting stays at its default. */
 const writeLabelBook = (book: LabelBook): unknown => {
 	if (!book.labels.length) {
 		return null
@@ -160,7 +160,7 @@ export const addLabel = (
 	return { book: { labels: book.labels.concat(label), people: book.people }, id }
 }
 
-/** Renames and recolours; a taken or empty name leaves the name as it was. */
+/** Renames and recolours. A taken or empty name leaves the name as it was. */
 export const editLabel = (
 	book: LabelBook,
 	id: number,

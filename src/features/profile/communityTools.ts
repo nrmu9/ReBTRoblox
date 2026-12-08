@@ -18,7 +18,7 @@ export interface CommunityCard extends Community {
 	element: HTMLElement
 }
 
-/** Reorders the cards in place and hides the ones the filter leaves out; `shown` then lays them out. */
+/** Reorders the cards in place and hides the ones the filter leaves out. `shown` then lays them out. */
 export const addCommunityControls = (
 	header: Element,
 	cards: () => readonly CommunityCard[],
@@ -105,7 +105,7 @@ const readRoles = (json: unknown): Map<number, Role> =>
 // Roblox's own profile shows communities as a row of tiles.
 const TILE = "[id='collection-carousel-item'], [class*='-carouselItem']"
 
-/** Roblox's profile layout: each tile gets its role, and the section gets the same controls. */
+/** For Roblox's profile layout. Each tile gets its role and the section gets the same controls. */
 export const initRobloxLayoutCommunities = (userId: number, signal: AbortSignal): void => {
 	const roles = memberships(userId).then((found) => readRoles({ data: found ?? [] }))
 
@@ -166,7 +166,7 @@ export const initRobloxLayoutCommunities = (userId: number, signal: AbortSignal)
 				(heading) => {
 					const host = heading.parentElement
 
-					// The heading shares its box with the carousel; the css gives the heading and controls a row.
+					// The heading shares its box with the carousel. The CSS gives the heading and controls a row.
 					if (host) {
 						host.classList.add("btr-community-host")
 						addCommunityControls(host, cards, () => {})

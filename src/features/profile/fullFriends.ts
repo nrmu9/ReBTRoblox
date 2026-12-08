@@ -4,7 +4,7 @@ import { field } from "@/api/check"
 import { formatNumber } from "@/util"
 import { loggedInUserPromise } from "@/runtime/user"
 
-// The most friends Roblox allows; at that, no request to or from them can be accepted.
+// The most friends Roblox allows. At that count no request to or from them can be accepted.
 const FRIEND_LIMIT = 1000
 
 export const fullFriendsFeature = defineFeature({

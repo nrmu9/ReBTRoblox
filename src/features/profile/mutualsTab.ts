@@ -11,7 +11,7 @@ import type { RobloxPresence, RobloxUser } from "@/api/helpers"
 import { on } from "@/dom/events"
 import { req } from "@/dom/query"
 
-// Kept beside React's own tabs: a class on the app hides their panes while this is open.
+// Kept beside React's own tabs. A class on the app hides their panes while this one is open.
 
 /** As many cards as Roblox puts on a page of friends. */
 const PAGE_SIZE = 18

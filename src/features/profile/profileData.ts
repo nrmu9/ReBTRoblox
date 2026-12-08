@@ -41,7 +41,7 @@ const listen = () => {
 	listening = true
 
 	injectScript.listen("profileData", (json: unknown) => {
-		// A user id, as Roblox sends it as a string or a number.
+		// A user id, which Roblox sends as a string or a number.
 		if (
 			!isRecord(json) ||
 			!/^\d{1,20}$/.test(String(json["profileId"])) ||
@@ -59,7 +59,7 @@ const listen = () => {
 	})
 }
 
-/** What the page has sent for this profile so far; cleared when Roblox swaps the page. */
+/** What the page has sent for this profile so far. Cleared when Roblox swaps the page. */
 export const profileSent = (profileId: string): ProfileJson | undefined => {
 	listen()
 	return sent[profileId]

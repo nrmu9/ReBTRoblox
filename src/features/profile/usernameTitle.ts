@@ -2,7 +2,6 @@ import { defineFeature } from "@/runtime/define"
 import { users } from "@/api/cache"
 import { titleWithUsername, titleWithoutUsername } from "@/features/profile/titleName"
 
-/** Adds the username to the tab title on profiles. */
 export const usernameTitleFeature = defineFeature({
 	id: "usernameTitle",
 	settings: "profile.usernameInTitle",

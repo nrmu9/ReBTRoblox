@@ -2,7 +2,7 @@ import { readIdList } from "@/platform/settings/json"
 
 const idOf = (item: unknown) => Number((item as { id?: unknown } | null)?.id)
 
-/** Pinned friends first, in the order they were pinned; everyone else keeps Roblox's order. */
+/** Pinned friends first in the order they were pinned. Everyone else keeps Roblox's order. */
 export const pinFirst = <T>(items: readonly T[], pinned: readonly number[]): T[] => {
 	const rank = new Map(pinned.map((id, index) => [id, index]))
 	const first = items.filter((item) => rank.has(idOf(item)))

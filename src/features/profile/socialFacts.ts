@@ -5,7 +5,7 @@ export interface FriendInsight {
 	origin: number | null
 	/** When you became friends, in ms. */
 	since: number | null
-	/** The friends you have in common, as far as Roblox listed them; null if it said nothing. */
+	/** The friends you have in common, as far as Roblox listed them. Null if it said nothing. */
 	mutual: number[] | null
 }
 
@@ -14,7 +14,7 @@ export interface FriendOrigin {
 	icon: string
 }
 
-// Roblox's site names only a few of these; the rest are as other extensions worked them out.
+// Roblox's site names only a few of these. The rest are as other extensions worked them out.
 const FRIEND_ORIGINS: Record<number, FriendOrigin> = {
 	1: { text: "Friended from search", icon: "icon-filled-magnifying-glass" },
 	2: { text: "Friended in an experience", icon: "icon-regular-controller" },

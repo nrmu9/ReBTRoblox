@@ -11,7 +11,7 @@ import { dialog } from "@/ui/dialog"
 import { textArea } from "@/ui/textArea"
 import { on } from "@/dom/events"
 
-// Kept on this device only: not a setting, so it never syncs and never reaches the page.
+// Kept on this device only. It isn't a setting, so it never syncs and never reaches the page.
 const NOTES_KEY = "profileNotes" satisfies StorageKey
 
 const readBook = async (): Promise<NoteBook> => {
@@ -121,7 +121,7 @@ export const initProfileNotes = async (userId: number, signal: AbortSignal): Pro
 		signal,
 	)
 
-	// Beside the friend and follower counts; a count of 0 is a disabled link with no href.
+	// Beside the friend and follower counts. A count of 0 is a disabled link with no href.
 	watch(
 		COUNT_LINKS,
 		(link) => {

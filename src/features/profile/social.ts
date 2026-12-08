@@ -34,7 +34,7 @@ export const getMutualFriendIds = (me: number, userId: number): Promise<number[]
 				return listed
 			}
 
-			// Nothing listed means none in common; a failed ask is worked out from both lists below.
+			// Nothing listed means none in common. A failed request is worked out from both lists below.
 			if (insight !== undefined && !listed) {
 				return []
 			}
@@ -58,8 +58,10 @@ export const getMutualFriendIds = (me: number, userId: number): Promise<number[]
 	return found
 }
 
-/** Only friends have an origin and an age. */
-/** Null when Roblox has nothing on them, undefined when it couldn't be asked (and is asked again next time). */
+/**
+ * Only friends have an origin and an age. Null when Roblox has nothing on them.
+ * Undefined when it couldn't be asked, and it is asked again next time.
+ */
 export const getFriendInsights = (
 	userIds: readonly number[],
 ): Map<number, Promise<FriendInsight | null | undefined>> =>
@@ -70,12 +72,12 @@ export const followsYou = async (userId: number): Promise<boolean | null> => {
 	return followings?.find((following) => following.userId === userId)?.isFollowed ?? null
 }
 
-// Roblox gives these to everyone who completes its age check; both in case one is taken off.
+// Roblox gives these to everyone who completes its age check. Both are checked in case one is taken off.
 const AGE_CHECK_ITEMS = [119934643965525, 121199209890990]
 
 const WORN_WAIT = 4000
 
-/** Whether what they wear, as the profile page lists it, has one; it shows with a hidden inventory too. */
+/** Whether what they wear, as the profile page lists it, includes one. This shows even with a hidden inventory. */
 const wearsAgeCheckItem = async (userId: number): Promise<boolean> => {
 	const sent = await waitForComponent(String(userId), "CurrentlyWearing", { timeout: WORN_WAIT })
 	const worn = field(componentOf(sent, "CurrentlyWearing"), "assets")

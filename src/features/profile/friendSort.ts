@@ -32,8 +32,8 @@ const byName = (a: FriendName | undefined, b: FriendName | undefined): number =>
 }
 
 /**
- * Pinned first, in the order they were pinned, then everyone else by the sort. Ties, and
- * anyone missing what the sort needs, keep the order they came in.
+ * Pinned first in the order they were pinned, then everyone else by the sort.
+ * Ties and anyone missing what the sort needs keep the order they came in.
  */
 export const orderFriends = (
 	ids: readonly number[],

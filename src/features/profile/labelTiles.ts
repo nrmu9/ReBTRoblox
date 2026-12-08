@@ -14,7 +14,7 @@ const tileUser = (tile: Element) =>
 		)?.[1],
 	)
 
-/** Dots on Roblox's friend tiles, on Home and profiles; chips don't fit under the names. */
+/** Dots on Roblox's friend tiles on Home and profiles, since chips don't fit under the names. */
 export const friendTileLabelsFeature = defineFeature({
 	id: "friendTileLabels",
 	settings: "profile.friendLabels",

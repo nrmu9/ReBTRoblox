@@ -4,7 +4,7 @@ import { delay } from "@/util"
 
 // Asking to play with someone keeps a place in their server while the client starts.
 
-/** How many times, a second apart, the join service is asked to keep a place. */
+/** How many times the join service is asked to keep a place, a second apart. */
 const RESERVATIONS = 10
 const RESERVATION_GAP = 1000
 

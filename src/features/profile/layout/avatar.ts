@@ -11,10 +11,10 @@ const CANVAS_WAIT = 4000
 
 const AVATAR = ".profile-avatar-left"
 
-// One at a time, as Roblox swaps the container when switching between 2D and 3D, and browsers cap WebGL contexts.
+// One at a time. Roblox swaps the container when switching between 2D and 3D, and browsers cap WebGL contexts.
 let shownAvatar: AbortController | null = null
 
-/** Roblox blocked their avatar, and with it the 3D view; ours is built from what they wear, for as long as standsFor stays. */
+/** Roblox blocked their avatar and its 3D view. Ours is built from what they wear and lasts as long as standsFor stays. */
 const showOwnAvatar = async (container: Element, standsFor: Element, userId: number, signal: AbortSignal) => {
 	if ((await loggedInUserPromise) <= 0) {
 		return

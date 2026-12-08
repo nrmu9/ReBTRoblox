@@ -13,7 +13,7 @@ import { getFriendInsights, getHeadshots } from "@/features/profile/social"
 import { on } from "@/dom/events"
 import { findAll } from "@/dom/query"
 
-// Roblox has no stated limit for unfriending; this keeps a long list from looking like a burst.
+// Roblox has no stated limit for unfriending. This keeps a long list from looking like a burst.
 const UNFRIEND_GAP = 800
 const OFFLINE = 0
 const FRIENDS = ["friend", "friends"] as const
@@ -25,7 +25,7 @@ const offlineFriends = async (ids: number[]): Promise<number[]> =>
 		.filter((presence) => presence.userPresenceType === OFFLINE)
 		.map((p) => p.userId)
 
-// Roblox lists the friends two people share; none listed means none in common.
+// Roblox lists the friends two people share. None listed means none in common.
 const friendsWithoutMutuals = async (ids: number[]): Promise<number[]> => {
 	const insights = getFriendInsights(ids)
 	const lonely: number[] = []
@@ -221,7 +221,7 @@ export const initBulkUnfriend = (me: number, signal: AbortSignal): void => {
 			roundIcons: true,
 			gap: UNFRIEND_GAP,
 			write: (item) => {
-				// Said first, so the Friend Log knows this one was you.
+				// Announced first so the Friend Log knows the user removed this friend.
 				backgroundScript.send("ownFriendAction", { otherId: item.id, action: "unfriend" })
 				return sendWrite(() => api.friends.unfriend({ userId: item.id }))
 			},

@@ -18,7 +18,7 @@ export const profileViewer = async ({ params, signal }: FeatureContext): Promise
 	return isId(userId) && me > 0 && !signal.aborted ? { me, userId, own: me === userId } : null
 }
 
-/** The same for a friends list; /users/friends has no id and is your own. */
+/** The same for a friends list. /users/friends has no id and is your own. */
 export const friendsViewer = async ({ params, signal }: FeatureContext): Promise<Viewer | null> => {
 	const me = await loggedInUserPromise
 	const userId = params[0] === undefined ? me : Number(params[0])

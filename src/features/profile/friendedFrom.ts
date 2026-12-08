@@ -9,7 +9,7 @@ import { friendOrigin, type FriendInsight } from "@/features/profile/socialFacts
 import { clockFormat } from "@/util/clock"
 import { dateFormat } from "@/util/date"
 
-/** Cards that turn up together are asked about together, one request a page. */
+/** Cards that appear together are looked up together, with one request per page. */
 const GATHER_FOR = 50
 
 const sinceTitle = (insight: FriendInsight) =>
@@ -61,7 +61,7 @@ export const initFriendedFromCards = async (me: number, signal: AbortSignal): Pr
 		}
 	}
 
-	// Each card is its friend's: Roblox gives it their id.
+	// Roblox gives each card its friend's id.
 	watch(
 		"#friends-web-app li.avatar-card",
 		(card) => {

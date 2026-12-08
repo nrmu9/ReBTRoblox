@@ -76,7 +76,7 @@ const unusedColor = (): LabelColor => {
 	return LABEL_COLORS.find((color) => color !== "gray" && !used.has(color)) ?? "blue"
 }
 
-/** Name, colour and a preview, for making a label; calls `onAdd` with its id. */
+/** Name, colour and a preview for making a label. Calls `onAdd` with its id. */
 const newLabelForm = (onAdd: (id: number) => void) => {
 	const name = textInput({
 		label: "Label name",
@@ -216,7 +216,7 @@ export const openLabelsDialog = (userId: number, name: string, options: { create
 	render()
 }
 
-/** A menu of the labels under `anchor`, ticked where `userId` has them; each pick toggles one. */
+/** A menu of the labels under `anchor`, ticked where `userId` has them. Each pick toggles one. */
 export const openLabelMenu = (anchor: HTMLElement, userId: number, name: () => string): void => {
 	const book = readLabels()
 	const mine = new Set(personLabels(userId).map((label) => label.id))

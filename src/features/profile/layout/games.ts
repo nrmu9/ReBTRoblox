@@ -24,9 +24,9 @@ import { req, find } from "@/dom/query"
 const PAGE_SIZE = 5
 const OPEN_SECONDS = 0.25
 
-/** How long the page usually takes to send Experiences; after that, it's asked for. */
+/** How long the page usually takes to send Experiences. After that it's fetched. */
 const LISTED_WAIT = 4000
-// Their height with a game open, for the next profile's to be held.
+// Their height with a game open, so the next profile can hold the space.
 const HELD_AS = "profileGames"
 const SETTLED_AFTER = 2000
 
@@ -238,7 +238,7 @@ const fillItem = async (item: HTMLElement, userId: number, universeId: number, g
 const clicked = (ev: Event, selector: string) =>
 	(ev.target as Element | null)?.closest?.<HTMLElement>(selector)?.dataset ?? null
 
-/** Their experiences: the ones added to the profile and every public one, five to a page. */
+/** Their experiences, both those added to the profile and every public one, five to a page. */
 export const initGames = async (
 	{ ctx, root, userId, profileId }: Layout,
 	games: Promise<readonly WithId[] | null>,
@@ -258,7 +258,7 @@ export const initGames = async (
 		}
 	})
 
-	// Experiences has the games added to the profile; Roblox doesn't always send it.
+	// Experiences has the games added to the profile. Roblox doesn't always send it.
 	const listed =
 		(await waitForComponent(profileId, "Experiences", { timeout: LISTED_WAIT })) ??
 		(await orNull(api.profiles.components({ userId, components: ["Experiences"] })))

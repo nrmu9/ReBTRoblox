@@ -62,7 +62,7 @@ interface GameChoice {
 	icon: string | null
 }
 
-/** Where they are as the dialog opens: null out of a game, "hidden" when Roblox won't say which. */
+/** Where they are as the dialog opens. Null outside a game, "hidden" when Roblox won't say which. */
 type Current = GameChoice | "hidden" | null
 
 /** In a server we can join. */
@@ -189,7 +189,7 @@ const searchGames = async (query: string, session: string): Promise<GameChoice[]
 	return shown
 }
 
-// A background, as an img without a source draws a broken image for a game without an icon.
+// A background image, since an img without a source draws a broken image for a game without an icon.
 const showIcon = (box: HTMLElement, game: GameChoice) => {
 	box.style.backgroundImage = game.icon ? `url(${JSON.stringify(game.icon)})` : ""
 }
@@ -398,7 +398,7 @@ export const initInstantJoin = (userId: number, signal: AbortSignal): void => {
 	let waiting: AbortController | null = null
 	const buttons = new Set<HTMLButtonElement>()
 
-	// Shared by every copy: Roblox has one row for wide screens and one for narrow.
+	// Shared by every copy, since Roblox has one row for wide screens and one for narrow.
 	let shown: { state: "idle" | "waiting" | "joining"; game: GameChoice | null } = {
 		state: "idle",
 		game: null,

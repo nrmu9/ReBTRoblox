@@ -8,7 +8,7 @@ import { addProfileMenuItem } from "@/features/profile/profileMenu"
 import { downloadBlob } from "@/dom/download"
 import { fetchFile } from "@/api/files"
 
-// The largest full body render the thumbnails API makes; it comes with a clear background.
+// The largest full body render the thumbnails API makes. It comes with a clear background.
 const RENDER_SIZE = "720x720"
 
 // Pending renders are asked again by the cache.
