@@ -16,14 +16,14 @@ export interface PrivateServer {
 
 export interface ServerList {
 	servers: PrivateServer[]
-	/** Roblox says this account can't join private servers, such as by parental controls. */
+	/** Set when Roblox blocks this account from private servers, such as by parental controls. */
 	restricted: boolean
 }
 
-/** One page is plenty for a menu; the game page lists the rest. */
+/** One page is enough for a menu. The game page lists the rest. */
 const PAGE_SIZE = 100
 
-/** Reopening the menu soon after shows the same list without asking again. */
+/** Reopening the menu within this time reuses the list. */
 const KEEP_MS = 60_000
 
 const HEADSHOT_SIZE = "48x48"

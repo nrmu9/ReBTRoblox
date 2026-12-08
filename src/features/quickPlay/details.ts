@@ -1,7 +1,7 @@
 import { places } from "@/api/cache"
 import { isId } from "@/platform/pageInput"
 
-// Asked for only once a tile is hovered; tiles hovered close together share a request.
+// Requested on hover. Tiles hovered close together share a request.
 
 export type PlayState = "play" | "buy" | "blocked"
 

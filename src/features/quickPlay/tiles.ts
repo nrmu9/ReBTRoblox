@@ -15,9 +15,9 @@ import { stateLayer } from "@/ui/stateLayer"
 import { on } from "@/dom/events"
 import { req, find } from "@/dom/query"
 
-// One listener on the document; a tile gets its buttons the first time it's hovered.
+// One document listener. A tile gets its buttons the first time it's hovered.
 
-// The last is the ReBTRoblox profile's own game list.
+// The last selector is the ReBTRoblox profile's game list.
 const TILE_LINK =
 	'a.game-card-link[href*="/games/"], a.sdui-game-tile-wrapper[href*="/games/"], a.sdui-game-tile-primary[href*="/games/"], a.btr-game-thumb-container[href*="/games/"]'
 
@@ -27,10 +27,10 @@ const THUMB =
 /** Search's top result already has Roblox's own Play or price button. */
 const NATIVE_PLAY = "[data-testid='play-button'], [data-testid='play-purchase-button']"
 
-/** Long enough that sweeping the mouse across a row asks about nothing. */
+/** Long enough that sweeping the mouse across a row sends no requests. */
 const HOVER_INTENT_MS = 120
 
-/** Tiles React threw away are forgotten once this many were set up. */
+/** Tiles React removed are pruned once this many are tracked. */
 const PRUNE_AT = 200
 
 const PLAY_BUTTON =
@@ -138,7 +138,7 @@ const load = async (tile: Tile) => {
 	return info
 }
 
-/** Roblox's own handlers on the tile would also open the game page. */
+/** Keeps Roblox's tile handlers from also opening the game page. */
 const keepFromTile = (ev: Event) => ev.stopPropagation()
 
 const makeOverlay = (tile: Omit<Tile, "overlay">, myId: number): HTMLElement => {
@@ -213,7 +213,7 @@ const makeOverlay = (tile: Omit<Tile, "overlay">, myId: number): HTMLElement => 
 
 			const game = { universeId: info.universeId, rootPlaceId: info.rootPlaceId, name: info.name }
 
-			// With one list it stays a one-click toggle; with more, the menu asks which.
+			// One list toggles in one click. More lists open a menu to pick from.
 			if (getBookmarkLists().length === 1) {
 				flipBookmark(game)
 			} else if (bookmark.getAttribute("aria-expanded") === "true") {
@@ -228,7 +228,7 @@ const makeOverlay = (tile: Omit<Tile, "overlay">, myId: number): HTMLElement => 
 		overlay.append(bookmark)
 	}
 
-	// A profile's own list isn't filtered, so it doesn't offer it.
+	// Hiding doesn't filter the profile's game list, so it gets no hide button.
 	if (SETTINGS.get("general.hiding") && !tile.link.classList.contains("btr-game-thumb-container")) {
 		const hide = html<HTMLButtonElement>`<button
 			type="button"

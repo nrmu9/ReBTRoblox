@@ -85,7 +85,7 @@ const fill = async (menu: HTMLElement, placeId: number, myId: number, isOpen: ()
 	})
 }
 
-/** Under the tile's buttons, starting at their left edge where there is room. */
+/** Below the tile's buttons, aligned to their left edge when it fits. */
 const place = (menu: HTMLElement, anchor: HTMLElement) => {
 	const rect = (anchor.parentElement ?? anchor).getBoundingClientRect()
 	const width = Math.min(MENU_WIDTH, document.documentElement.clientWidth - EDGE * 2)
