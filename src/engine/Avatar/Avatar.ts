@@ -293,19 +293,7 @@ export const RBXAvatar = (() => {
 	/** Omit, as three declares isSkinnedMesh readonly true and rigid parts turn it off. */
 	type RigMesh = Omit<
 		THREE.SkinnedMesh,
-		| "isSkinnedMesh"
-		| "boundingBox"
-		| "boundingSphere"
-		| "material"
-		| "skeleton"
-		| "rbxMesh"
-		| "rbxMeshLoading"
-		| "rbxBones"
-		| "rbxScaleMod"
-		| "matrixNoScale"
-		| "layeredMatrix"
-		| "skinnedNoScale"
-		| "skinnedPoseMatrix"
+		"isSkinnedMesh" | "boundingBox" | "boundingSphere" | "material" | "skeleton"
 	> & {
 		isSkinnedMesh: boolean
 		/** Always exactly one standard material. */
