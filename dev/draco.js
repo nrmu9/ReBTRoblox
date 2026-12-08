@@ -66,7 +66,7 @@ const encode = async (draco) => {
 		builder.AddFloatAttributeToMesh(mesh, enc.NORMAL, numPoints, 3, new Float32Array(m.nrm))
 		builder.AddFloatAttributeToMesh(mesh, enc.TEX_COORD, numPoints, 2, new Float32Array(m.uv))
 
-		// Sequential is what roblox emits, and the only method we decode.
+		// Sequential is what roblox emits and the only method the decoder supports.
 		encoder.SetSpeedOptions(10, 10)
 		encoder.SetEncodingMethod(enc.MESH_SEQUENTIAL_ENCODING)
 		encoder.SetAttributeQuantization(enc.POSITION, testCase.quantization)
