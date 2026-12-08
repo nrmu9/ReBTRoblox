@@ -20,6 +20,22 @@ const EXTENSION_URL = /(?:chrome|moz)-extension:\/\//
 // A missing response usually comes with siblings. Waiting this long lists them all at once.
 const PROBLEM_GRACE = 750
 
+// Firefox reports these with no file or stack, so EXTENSION_URL never matches them. They come from
+// crossing between the page and a content script, which page scripts don't do. Their wording is from
+// js/public/friend/ErrorNumbers.msg and js/xpconnect/wrappers/XrayWrapper.cpp. A page touching another
+// origin's frame gets "... on cross-origin object", so that one is left out.
+const CROSS_WORLD_ERRORS = [
+	/Permission denied to access property (?!.*on cross-origin object)/,
+	/Permission denied to access object/,
+	/Permission denied to define accessor property/,
+	/can't access dead object/,
+	/Not allowed to (?:define|overwrite|shadow) .*XrayWrapper/,
+	/Accessing TypedArray data over Xrays/,
+]
+
+/** @param {string} text */
+const isCrossWorldError = (text) => CROSS_WORLD_ERRORS.some((re) => re.test(text))
+
 class TestFailure extends Error {}
 
 /**
@@ -144,7 +160,8 @@ class Context {
 
 		page.on("pageerror", (err) => {
 			const text = String((err instanceof Error && err.stack) || err)
-			if (EXTENSION_URL.test(text)) {
+			const crossWorld = this.browserName === "firefox" && isCrossWorldError(text)
+			if (EXTENSION_URL.test(text) || crossWorld) {
 				this.errors.push(`page error: ${text.split("\n").slice(0, 3).join(" | ")}`)
 			}
 		})
@@ -385,4 +402,5 @@ class Context {
 
 exports.Context = Context
 exports.TestFailure = TestFailure
+exports.isCrossWorldError = isCrossWorldError
 exports.saveTrace = saveTrace
