@@ -3,6 +3,11 @@ import { listOf } from "@/api/check"
 import { readPresence } from "@/api/endpoints/presence"
 import { defineFeature } from "@/runtime/define"
 import { backgroundScript, injectScript } from "@/platform/messaging"
+import {
+	ownFriendActionEvent,
+	robloxFriendshipLiveEvent,
+	robloxPresenceLiveEvent,
+} from "@/platform/pageEvents"
 import { recordPresences } from "@/features/activity/presence"
 import { onRobloxResponse } from "@/api/robloxResponses"
 
@@ -33,7 +38,7 @@ export const presenceRecordingFeature = defineFeature({
 		)
 		presenceCache.onFetched(recordSeen)
 
-		injectScript.listen("robloxPresenceLive", (presences, starts) => {
+		injectScript.listen(robloxPresenceLiveEvent, (presences, starts) => {
 			// Each presence is checked field by field where it is recorded.
 			if (presences.length <= MAX_PRESENCES && settings.get("profile.lastSeen")) {
 				recordPresences(presences, starts)
@@ -48,13 +53,13 @@ export const friendLogRecordingFeature = defineFeature({
 	pages: "www",
 	run({ settings }) {
 		// Declining every request at once has no other person, so otherId is 0.
-		injectScript.listen("ownFriendAction", (otherId, action) => {
+		injectScript.listen(ownFriendActionEvent, (otherId, action) => {
 			if (settings.get("profile.friendLog")) {
 				backgroundScript.send("ownFriendAction", { otherId, action })
 			}
 		})
 
-		injectScript.listen("robloxFriendshipLive", (notifications) => {
+		injectScript.listen(robloxFriendshipLiveEvent, (notifications) => {
 			if (notifications.length && settings.get("profile.friendLog")) {
 				backgroundScript.send("friendshipLive", notifications)
 			}

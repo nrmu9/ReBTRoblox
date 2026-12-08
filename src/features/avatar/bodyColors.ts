@@ -1,6 +1,7 @@
 import { defineFeature } from "@/runtime/define"
 import { html } from "@/dom/html"
 import { injectScript } from "@/platform/messaging"
+import { updateBodyColorsEvent } from "@/features/avatar/pageEvents"
 import { api, orNull } from "@/api"
 import type { AvatarAppearance } from "@/api/endpoints/avatar"
 import { on } from "@/dom/events"
@@ -17,7 +18,7 @@ let listening = false
 const listenForEditorChanges = () => {
 	if (!listening) {
 		listening = true
-		injectScript.listen("updateBodyColors", () => onEditorChange?.())
+		injectScript.listen(updateBodyColorsEvent, () => onEditorChange?.())
 	}
 }
 

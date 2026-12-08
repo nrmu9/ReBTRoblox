@@ -5,6 +5,7 @@ import { startErrorLog } from "@/platform/errorLog"
 import { IS_DEV_MODE } from "@/platform/env"
 import { html } from "@/dom/html"
 import { backgroundScript, injectScript } from "@/platform/messaging"
+import { stateChangeEvent } from "@/platform/pageEvents"
 import { PERMISSIONS_MISSING_KEY, storage } from "@/platform/extensionStorage"
 import { btrLocalStorage, extensionArea } from "@/platform/localStorage"
 import { servePageValues } from "@/platform/pageValues"
@@ -131,7 +132,7 @@ const startSite = () => {
 			}
 		}
 
-		injectScript.listen("stateChange", routed)
+		injectScript.listen(stateChangeEvent, routed)
 		window.addEventListener("popstate", routed)
 	} else {
 		watch(

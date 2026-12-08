@@ -1,6 +1,8 @@
 import { storage } from "@/platform/extensionStorage"
 import { defineFeature } from "@/runtime/define"
 import { injectScript } from "@/platform/messaging"
+import { pageEvent } from "@/platform/pageEvents"
+import { str } from "@/api/check"
 import { SETTINGS } from "@/platform/settings"
 import { compareVersions } from "@/features/whatsNew/version"
 
@@ -65,7 +67,9 @@ export const whatsNewFeature = defineFeature({
 
 		// Dev builds: btrWhatsNew() or btrWhatsNew("4.3.0") in the page console. Nothing is stored.
 		if (__DEV__) {
-			injectScript.listen("devWhatsNew", (from) => {
+			const devWhatsNewEvent = pageEvent("devWhatsNew", { map: str })
+
+			injectScript.listen(devWhatsNewEvent, (from) => {
 				void loadShow().then((show) => {
 					loaded = true
 					show.showSince(from)

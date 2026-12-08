@@ -1,6 +1,7 @@
 import { html } from "@/dom/html"
 import { leave } from "@/dom/leave"
 import { injectScript } from "@/platform/messaging"
+import { pageEvent } from "@/platform/pageEvents"
 import { devHold, onRateLimits } from "@/platform/rateLimit"
 import { SETTINGS } from "@/platform/settings"
 import { stateLayer } from "@/ui/stateLayer"
@@ -64,6 +65,10 @@ export const startRateLimitNotice = (): void => {
 
 	// Dev builds: btrRateLimit(seconds) in the page console.
 	if (__DEV__) {
-		injectScript.listen("devRateLimit", (seconds) => devHold(Math.min(seconds, 300)))
+		const devRateLimitEvent = pageEvent("devRateLimit", (value) =>
+			typeof value === "number" && value > 0 ? value : null,
+		)
+
+		injectScript.listen(devRateLimitEvent, (seconds) => devHold(Math.min(seconds, 300)))
 	}
 }

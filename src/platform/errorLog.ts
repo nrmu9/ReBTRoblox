@@ -1,5 +1,6 @@
 import { storage } from "@/platform/extensionStorage"
 import { backgroundScript, contentScript, injectScript } from "@/platform/messaging"
+import { injectErrorEvent } from "@/platform/pageEvents"
 import { MINUTE } from "@/util/time"
 import { getUnknown, readUnknown } from "@/util/unknown"
 
@@ -216,7 +217,7 @@ export const startErrorLog = (where: "content" | "background") => {
 
 	// Only the content script hears about page side hooks that fail.
 	if (where === "content") {
-		injectScript.listen("injectError", (name, stack) => {
+		injectScript.listen(injectErrorEvent, (name, stack) => {
 			const error = new Error(`${name} failed`)
 			error.stack = stack
 			logError("page", error)

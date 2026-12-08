@@ -1,7 +1,11 @@
 import { defineFeature } from "@/runtime/define"
 import { injectScript } from "@/platform/messaging"
+import { key, pageEvent } from "@/platform/pageEvents"
+import { asId } from "@/api/check"
 import { getServerDetails } from "@/features/servers/serverDetails"
 import { wantsServerLookups } from "@/features/servers/format"
+
+export const getServerRegionEvent = pageEvent("getServerRegion", asId, key(64))
 
 /** Roblox's server list, paged by the page world. */
 export const pagedServersFeature = defineFeature({
@@ -37,7 +41,7 @@ export const serverRegionsFeature = defineFeature({
 		answering = true
 		const requesting = new Set<string>()
 
-		injectScript.listen("getServerRegion", (placeId, jobId) => {
+		injectScript.listen(getServerRegionEvent, (placeId, jobId) => {
 			if (requesting.has(jobId)) {
 				return
 			}

@@ -6,6 +6,7 @@ import { textInput } from "@/ui/input"
 import { upgradeSelect } from "@/ui/upgradeSelect"
 import { html } from "@/dom/html"
 import { injectScript } from "@/platform/messaging"
+import { avatarSearchClickFailedEvent, avatarSearchWornEvent } from "@/features/avatar/pageEvents"
 import { isId } from "@/platform/pageInput"
 import { arrayOf, field, num } from "@/api/check"
 import { delay, formatNumber, formatUrlName } from "@/util"
@@ -315,8 +316,8 @@ const listenToPage = () => {
 	}
 
 	listening = true
-	injectScript.listen("avatarSearchWorn", (ids) => mounted?.onWorn(ids))
-	injectScript.listen("avatarSearchClickFailed", () => {
+	injectScript.listen(avatarSearchWornEvent, (ids) => mounted?.onWorn(ids))
+	injectScript.listen(avatarSearchClickFailedEvent, () => {
 		if (mounted) {
 			toast({ text: "The editor isn't ready for that yet. Try again in a moment." })
 		}

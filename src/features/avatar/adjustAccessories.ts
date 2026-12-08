@@ -3,6 +3,7 @@ import { trapScroll } from "@/dom/util"
 import { defineFeature } from "@/runtime/define"
 import { leave } from "@/dom/leave"
 import { injectScript } from "@/platform/messaging"
+import { adjustOpenEvent, adjustResultEvent, adjustWornEvent } from "@/features/avatar/pageEvents"
 import { api, orNull } from "@/api"
 import type { AvatarRules } from "@/api/endpoints/avatar"
 import { on } from "@/dom/events"
@@ -313,9 +314,9 @@ const initAdjustAccessories = () => {
 	}
 
 	listening = true
-	injectScript.listen("adjustOpen", (list) => openPanel(list))
+	injectScript.listen(adjustOpenEvent, (list) => openPanel(list))
 
-	injectScript.listen("adjustWorn", (list) => {
+	injectScript.listen(adjustWornEvent, (list) => {
 		lastList = list
 
 		if (panel && !panel.querySelector("input:active")) {
@@ -323,7 +324,7 @@ const initAdjustAccessories = () => {
 		}
 	})
 
-	injectScript.listen("adjustResult", (assetId, ok) => {
+	injectScript.listen(adjustResultEvent, (assetId, ok) => {
 		setStatus(assetId, ok ? "Saved" : "Roblox didn't take that change", !ok)
 
 		if (!ok) {

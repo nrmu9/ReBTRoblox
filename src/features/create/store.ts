@@ -2,6 +2,7 @@ import { onDomChanged, type DomListener } from "@/dom/util"
 import { defineFeature } from "@/runtime/define"
 import { html } from "@/dom/html"
 import { injectScript } from "@/platform/messaging"
+import { stateChangeEvent } from "@/platform/pageEvents"
 import { initContentButton } from "@/features/assetTools/contentButton"
 import { initDownloadButton } from "@/features/assetTools/downloadButton"
 import { initExplorer } from "@/features/assetTools/explorer"
@@ -157,6 +158,6 @@ export const createStoreFeature = defineFeature({
 		stateChanged()
 		ctx.on(window, "popstate", stateChanged)
 		// The page world reports router moves. Its listener can't be removed.
-		injectScript.listen("stateChange", stateChanged)
+		injectScript.listen(stateChangeEvent, stateChanged)
 	},
 })

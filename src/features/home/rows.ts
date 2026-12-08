@@ -2,6 +2,8 @@ import { emit } from "@/dom/btrEvents"
 import { defineFeature } from "@/runtime/define"
 import { html } from "@/dom/html"
 import { injectScript } from "@/platform/messaging"
+import { firstOf, key, pageEvent, text } from "@/platform/pageEvents"
+import { opt, shape } from "@/api/check"
 import { isKey, isRecord, isText } from "@/platform/pageInput"
 import { btrLocalStorage } from "@/platform/localStorage"
 import { HOME_ROWS_KEY } from "@/features/home/rowKeys"
@@ -35,6 +37,9 @@ const rememberRows = (rows: unknown) => {
 // One listener serves the whole document. The page world sends every row it draws.
 let recording = false
 
+const readHomeRow = shape({ id: key(), title: text(), subtitle: opt(text()) })
+const homeRowsEvent = pageEvent("homeRows", { map: (value) => firstOf(200, readHomeRow)(value) ?? [] })
+
 /** Remembers Home's rows so the settings can list them to reorder and hide. */
 export const homeRowsFeature = defineFeature({
 	id: "homeRows",
@@ -43,7 +48,7 @@ export const homeRowsFeature = defineFeature({
 	run() {
 		if (!recording) {
 			recording = true
-			injectScript.listen("homeRows", rememberRows)
+			injectScript.listen(homeRowsEvent, rememberRows)
 		}
 	},
 })

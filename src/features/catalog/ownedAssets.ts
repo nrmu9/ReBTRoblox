@@ -2,6 +2,8 @@ import { nextMicrotask } from "@/dom/util"
 import { storage } from "@/platform/extensionStorage"
 import { defineFeature } from "@/runtime/define"
 import { injectScript } from "@/platform/messaging"
+import { pageEvent } from "@/platform/pageEvents"
+import { asId } from "@/api/check"
 import { btrLocalStorage } from "@/platform/localStorage"
 import { loggedInUser } from "@/runtime/user"
 import { delay } from "@/util"
@@ -405,6 +407,8 @@ const answerBatch = (assetIds: number[]) => {
 
 let listening = false
 
+const checkOwnedAssetEvent = pageEvent("checkOwnedAsset", asId)
+
 // The page world asks per card as React draws them. Asks in one tick are answered together.
 const listenForCards = () => {
 	if (listening) {
@@ -414,7 +418,7 @@ const listenForCards = () => {
 	listening = true
 	let pending: number[] | null = null
 
-	injectScript.listen("checkOwnedAsset", (assetId) => {
+	injectScript.listen(checkOwnedAssetEvent, (assetId) => {
 		if (!pending) {
 			const batch: number[] = (pending = [])
 

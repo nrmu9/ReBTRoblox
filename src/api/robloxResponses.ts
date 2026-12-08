@@ -1,4 +1,5 @@
 import { injectScript } from "@/platform/messaging"
+import { robloxResponseEvent } from "@/platform/pageEvents"
 
 // Answers are reused from the page hook because every request counts against Roblox's shared rate limits.
 
@@ -11,7 +12,7 @@ const received: Response[] = []
 const waiters = new Set<(response: Response) => void>()
 
 // Callbacks check the parts of the JSON they use.
-injectScript.listen("robloxResponse", (url, json) => {
+injectScript.listen(robloxResponseEvent, (url, json) => {
 	const response = { url, json }
 
 	received.push(response)

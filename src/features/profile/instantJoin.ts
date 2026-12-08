@@ -3,6 +3,7 @@ import { defineFeature } from "@/runtime/define"
 import { watch } from "@/dom/watch"
 import { html } from "@/dom/html"
 import { backgroundScript, injectScript } from "@/platform/messaging"
+import { robloxPresenceLiveEvent } from "@/platform/pageEvents"
 import { SETTINGS } from "@/platform/settings"
 import { api, isApiError, orNull } from "@/api"
 import { delay } from "@/util"
@@ -44,7 +45,7 @@ let listeningLive = false
 const onLivePresence = (handler: (presence: RobloxPresence) => void, signal: AbortSignal) => {
 	if (!listeningLive) {
 		listeningLive = true
-		injectScript.listen("robloxPresenceLive", (presences) => {
+		injectScript.listen(robloxPresenceLiveEvent, (presences) => {
 			for (const presence of presences.flatMap((entry) => readPresence(entry) ?? [])) {
 				for (const handle of livePresence) {
 					handle(presence)

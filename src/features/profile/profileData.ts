@@ -1,6 +1,12 @@
 import { injectScript } from "@/platform/messaging"
 import { pageSignal } from "@/runtime/page"
-import type { ProfileComponent, ProfileComponents, ProfileJson } from "@/api/endpoints/profiles"
+import {
+	readProfile,
+	type ProfileComponent,
+	type ProfileComponents,
+	type ProfileJson,
+} from "@/api/endpoints/profiles"
+import { pageEvent } from "@/platform/pageEvents"
 
 export type { ProfileJson }
 
@@ -13,6 +19,8 @@ const sent: Record<string, ProfileJson> = {}
 const waiters = new Set<() => void>()
 let listening = false
 let clearsWith: AbortSignal | null = null
+
+const profileDataEvent = pageEvent("profileData", readProfile)
 
 const clear = () => {
 	for (const key of Object.keys(sent)) {
@@ -41,7 +49,7 @@ const listen = () => {
 	listening = true
 
 	// Merged per profile by the page world (src/pageWorld/profile.ts).
-	injectScript.listen("profileData", (json) => {
+	injectScript.listen(profileDataEvent, (json) => {
 		sent[String(json.profileId)] = json
 
 		// A check removes itself, which a Set's iterator allows.

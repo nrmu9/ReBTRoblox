@@ -6,11 +6,10 @@ import type {
 	MessageAnswer,
 	MessageData,
 	MessageHandler,
-	PageEvents,
 	Responder,
 } from "@/platform/messages"
 import type { InjectedFunctions } from "@/pageWorld/functions"
-import { PAGE_EVENT_READERS, type PageEventArgs } from "@/platform/pageEvents"
+import type { PageEvent } from "@/platform/pageEvents"
 import { SECOND } from "@/util/time"
 
 /** Firefox only. */
@@ -238,7 +237,7 @@ const pageArguments = (detail: unknown): unknown[] | null => {
 const forPage = <T>(value: T): T =>
 	IS_FIREFOX ? cloneInto(value, window, { cloneFunctions: true, wrapReflectors: true }) : value
 
-type PageListener = (...args: unknown[]) => void
+type PageListener = (sent: readonly unknown[]) => void
 
 export const injectScript = {
 	messageListeners: {} as Record<string, PageListener[]>,
@@ -252,28 +251,25 @@ export const injectScript = {
 		document.dispatchEvent(new CustomEvent(`btroblox/inject/${action}`, { detail: forPage(args) }))
 	},
 
-	/** Any page script can send these. Each is read by its reader in src/platform/pageEvents.ts first. */
-	listen<K extends keyof PageEvents>(
-		action: K,
-		callback: (...args: PageEventArgs<K>) => void,
+	/** Any page script can send these, so the callback sees only what the event's reader kept. */
+	listen<A extends unknown[]>(
+		{ name, read }: PageEvent<A>,
+		callback: NoInfer<(...args: A) => void>,
 		{ signal }: { signal?: AbortSignal | undefined } = {},
 	): () => void {
 		if (signal?.aborted) {
 			return () => {}
 		}
 
-		let listeners = this.messageListeners[action]
+		let listeners = this.messageListeners[name]
 
 		if (!listeners) {
-			const all: PageListener[] = (listeners = this.messageListeners[action] = [])
+			const all: PageListener[] = (listeners = this.messageListeners[name] = [])
 
-			document.addEventListener(`btroblox/content/${action}`, (ev: Event) => {
+			document.addEventListener(`btroblox/content/${name}`, (ev: Event) => {
 				const sent = pageArguments((ev as CustomEvent<unknown>).detail)
-				const read: ((values: readonly unknown[]) => unknown[] | null) | undefined =
-					PAGE_EVENT_READERS[action]
-				const args = sent && read?.(sent)
 
-				if (!args) {
+				if (!sent) {
 					return
 				}
 
@@ -281,7 +277,7 @@ export const injectScript = {
 
 				for (let i = current.length; i--;) {
 					try {
-						current[i]?.(...args)
+						current[i]?.(sent)
 					} catch (ex) {
 						console.error(ex)
 					}
@@ -290,7 +286,13 @@ export const injectScript = {
 		}
 
 		const list = listeners
-		const listener = callback as PageListener
+		const listener: PageListener = (sent) => {
+			const args = read(sent)
+
+			if (args) {
+				callback(...args)
+			}
+		}
 		list.push(listener)
 
 		const stop = () => {

@@ -1,5 +1,6 @@
 import { defineFeature } from "@/runtime/define"
 import { injectScript } from "@/platform/messaging"
+import { populateExperimentEvent } from "@/platform/pageEvents"
 import { recordExperimentPage } from "@/features/settingsPanel/experimentHints"
 import { SettingsModal } from "@/features/settingsPanel/settingsModal"
 
@@ -10,7 +11,7 @@ export const robloxExperimentsFeature = defineFeature({
 	id: "robloxExperiments",
 	pages: "www",
 	run() {
-		injectScript.listen("populateExperiment", (experiment, key, value) => {
+		injectScript.listen(populateExperimentEvent, (experiment, key, value) => {
 			robloxExperiments[experiment] ??= {}
 			robloxExperiments[experiment][key] = value
 			recordExperimentPage(experiment)

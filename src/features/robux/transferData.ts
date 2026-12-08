@@ -1,6 +1,8 @@
 import { api, callApi, guardWrite, isApiError, orNull } from "@/api"
 import { thumbnails } from "@/api/cache"
 import { injectScript } from "@/platform/messaging"
+import { pageEvent, text } from "@/platform/pageEvents"
+import { num } from "@/api/check"
 import { btrLocalStorage } from "@/platform/localStorage"
 import {
 	lookBackSince,
@@ -161,6 +163,8 @@ export const findUserId = async (username: string): Promise<number | null> => {
 	)
 }
 
+const robuxPostAnswerEvent = pageEvent("robuxPostAnswer", text(100), num, text(100_000))
+
 const waiting = new Map<string, (answer: PageAnswer) => void>()
 let listening = false
 
@@ -170,7 +174,7 @@ const listen = () => {
 	}
 
 	listening = true
-	injectScript.listen("robuxPostAnswer", (requestId, status, json) => {
+	injectScript.listen(robuxPostAnswerEvent, (requestId, status, json) => {
 		const resolve = waiting.get(requestId)
 
 		if (!resolve) {

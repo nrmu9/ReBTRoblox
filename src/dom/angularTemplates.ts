@@ -1,5 +1,6 @@
 import { IS_DEV_MODE } from "@/platform/env"
 import { injectScript } from "@/platform/messaging"
+import { initTemplateEvent } from "@/platform/pageEvents"
 import { onceFn, ready } from "@/util"
 import { SECOND } from "@/util/time"
 
@@ -23,7 +24,7 @@ export const openSelfClosed = (markup: string) =>
 
 // Registered on first use, before the first listenForTemplate can be answered.
 const listenForTemplates = onceFn(() => {
-	injectScript.listen("initTemplate", (key, markup) => {
+	injectScript.listen(initTemplateEvent, (key, markup) => {
 		const cacheEntry = angularTemplateCache[key]
 
 		if (!cacheEntry) {

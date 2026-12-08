@@ -5,7 +5,14 @@ import { watch } from "@/dom/watch"
 import { html } from "@/dom/html"
 import { injectScript } from "@/platform/messaging"
 import { SETTINGS } from "@/platform/settings"
-import { orderByRecent, shortCount, votePercent, type RecentGame } from "@/features/home/continueOrder"
+import { pageEvent } from "@/platform/pageEvents"
+import {
+	orderByRecent,
+	parseRecentGames,
+	shortCount,
+	votePercent,
+	type RecentGame,
+} from "@/features/home/continueOrder"
 import { find, req, toArray } from "@/dom/query"
 import { isHidden } from "@/features/hiding/rules"
 import { currentRules } from "@/features/hiding/store"
@@ -20,6 +27,8 @@ const MOST_NEW_CARDS = 2
 /** Minimum gap between refreshes when coming back to the tab. */
 const REFRESH_GAP = 4000
 const ICON_SIZE = "256x256"
+
+const continueOrderEvent = pageEvent("continueOrder", { map: parseRecentGames })
 
 const universeIdOf = (card: Element): number | null => {
 	const link = find(card, "a.game-card-link")
@@ -163,7 +172,7 @@ export const initAccurateContinue = (): void => {
 		}
 	}
 
-	injectScript.listen("continueOrder", setGames)
+	injectScript.listen(continueOrderEvent, setGames)
 
 	injectScript.send("replayContinueOrder")
 

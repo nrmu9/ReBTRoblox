@@ -5,6 +5,7 @@ import { delay } from "@/util"
 import { html } from "@/dom/html"
 import { clockFormat } from "@/util/clock"
 import { injectScript } from "@/platform/messaging"
+import { flag, key, pageEvent } from "@/platform/pageEvents"
 import { on } from "@/dom/events"
 import { req, find } from "@/dom/query"
 import { dateFormat } from "@/util/date"
@@ -152,6 +153,7 @@ const messageRow = (message: Searchable, query: string, tag: "button" | "div") =
 }
 
 const JUMP_TIMEOUT = 15 * SECOND
+export const chatJumpDoneEvent = pageEvent("chatJumpDone", key(), key(), flag)
 const jumps = new Map<string, (ok: boolean) => void>()
 let listening = false
 
@@ -159,7 +161,7 @@ const jumpTo = (conversationId: string, messageId: string): Promise<boolean> =>
 	new Promise((resolve) => {
 		if (!listening) {
 			listening = true
-			injectScript.listen("chatJumpDone", (conversation, message, ok) => {
+			injectScript.listen(chatJumpDoneEvent, (conversation, message, ok) => {
 				jumps.get(`${conversation}:${message}`)?.(ok)
 				jumps.delete(`${conversation}:${message}`)
 			})

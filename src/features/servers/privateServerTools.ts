@@ -2,6 +2,8 @@ import { defineFeature } from "@/runtime/define"
 import { watch } from "@/dom/watch"
 import { html } from "@/dom/html"
 import { injectScript } from "@/platform/messaging"
+import { pageEvent } from "@/platform/pageEvents"
+import { asId } from "@/api/check"
 import { isId } from "@/platform/pageInput"
 import { getVipServer, newLink, setFriendsAllowed, type VipServer } from "@/features/servers/vipServers"
 import { iconButton } from "@/ui/button"
@@ -158,6 +160,8 @@ export const initPrivateServerTools = (signal: AbortSignal) => {
 	signal.addEventListener("abort", closeMenu, { once: true })
 }
 
+const privateServerCreatedEvent = pageEvent("privateServerCreated", asId)
+
 let watchingCreation = false
 
 /** Roblox makes new servers with Friends Allowed off. This turns it on once the purchase goes through. */
@@ -169,7 +173,7 @@ export const allowFriendsOnNewServers = () => {
 	watchingCreation = true
 	injectScript.call("watchPrivateServerCreation")
 
-	injectScript.listen("privateServerCreated", async (vipServerId) => {
+	injectScript.listen(privateServerCreatedEvent, async (vipServerId) => {
 		const result = await setFriendsAllowed(vipServerId, true)
 		toast(
 			result.ok

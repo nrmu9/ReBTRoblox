@@ -1,9 +1,10 @@
 import { callApiWith, orNull } from "@/api"
-import { readPage, withId, type Page } from "@/api/check"
+import { asId, readPage, str, withId, type Page } from "@/api/check"
 import { awarded } from "@/api/cache"
 import { html } from "@/dom/html"
 import { req } from "@/dom/query"
 import { injectScript } from "@/platform/messaging"
+import { flag, ids, pageEvent } from "@/platform/pageEvents"
 import { SETTINGS } from "@/platform/settings"
 import { defineFeature, type FeatureContext } from "@/runtime/define"
 import { formatNumber } from "@/util"
@@ -141,6 +142,9 @@ const showBadgeDates = async (userId: number, badgeIds: readonly number[]) => {
 
 type OnList = (url: string, whole: boolean) => void
 
+export const inventoryListEvent = pageEvent("inventoryList", str, flag)
+const inventoryBadgeDatesEvent = pageEvent("inventoryBadgeDates", asId, ids)
+
 let onList: OnList | null = null
 let listening = false
 
@@ -151,8 +155,8 @@ const listenOnce = () => {
 	}
 
 	listening = true
-	injectScript.listen("inventoryList", (url, whole) => onList?.(url, whole))
-	injectScript.listen("inventoryBadgeDates", (userId, ids) => void showBadgeDates(userId, ids))
+	injectScript.listen(inventoryListEvent, (url, whole) => onList?.(url, whole))
+	injectScript.listen(inventoryBadgeDatesEvent, (userId, ids) => void showBadgeDates(userId, ids))
 }
 
 const initSort = (ctx: FeatureContext, page: ItemsPage) => {

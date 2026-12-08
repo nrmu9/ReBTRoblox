@@ -1,4 +1,5 @@
 import { injectScript } from "@/platform/messaging"
+import { localGetEvent, localSetEvent } from "@/platform/pageEvents"
 import { btrLocalStorage } from "@/platform/localStorage"
 import { isPageReadable, isPageWritable, readPageValue } from "@/platform/pageLocalValues"
 
@@ -9,13 +10,13 @@ const MAX_PAGE_WRITE = 64 * 1024
 
 export const servePageValues = (): void => {
 	// Answered within the page's own dispatch, so its read is synchronous.
-	injectScript.listen("localGet", (key) => {
+	injectScript.listen(localGetEvent, (key) => {
 		if (isPageReadable(key)) {
 			injectScript.send("localValue", key, btrLocalStorage.getItem(key))
 		}
 	})
 
-	injectScript.listen("localSet", (key, value) => {
+	injectScript.listen(localSetEvent, (key, value) => {
 		if (!isPageWritable(key)) {
 			return
 		}
