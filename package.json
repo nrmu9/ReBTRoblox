@@ -19,7 +19,7 @@
 		"test:hook": "node test/serve.js",
 		"test:dom": "node test/serve.js dom",
 		"test:browser": "node test/serve.js --run --browser=both",
-		"test:tooling": "node dev/lint/btr.test.js && node dev/bridge.test.js && node dev/webstore.test.js && node dev/typeAudit.test.js && node test/e2e/recordings.test.js",
+		"test:tooling": "node dev/lint/btr.test.js && node dev/bridge.test.js && node dev/webstore.test.js && node dev/typeAudit.test.js && node test/e2e/recordings.test.js && node test/e2e/proxy.test.js",
 		"format": "prettier --write .",
 		"format:check": "prettier --check .",
 		"lint": "oxlint --deny-warnings",

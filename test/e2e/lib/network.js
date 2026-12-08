@@ -90,6 +90,11 @@ class Network {
 		}
 	}
 
+	/** Whether the replay proxy opens a tunnel to a host: Roblox's, and any other with a recording. */
+	tunnels(host) {
+		return !!host && (isRoblox(`https://${host}/`) || this.recordings.hosts().has(host))
+	}
+
 	claimFrame(frameId, test) {
 		this.frames.set(frameId, test)
 	}
@@ -307,7 +312,10 @@ class Network {
 		}
 	}
 
-	/** Firefox can only be intercepted per page. Its add-on background is not covered. */
+	/**
+	 * Firefox live runs, per page: the add-on's own requests are not covered. Replays go through the
+	 * proxy (lib/proxy.js) instead, which sees all of them.
+	 */
 	async attachFirefoxPage(page, test) {
 		await page.setRequestInterception(true)
 

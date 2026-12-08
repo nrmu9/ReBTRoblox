@@ -178,6 +178,20 @@ class Recordings {
 		return this.byTest.has(test)
 	}
 
+	/** Every host some recording answered for. */
+	hosts() {
+		if (!this.hostSet) {
+			this.hostSet = new Set()
+			for (const entries of this.byTest.values()) {
+				for (const entry of entries) {
+					this.hostSet.add(new URL(entry.url).hostname)
+				}
+			}
+		}
+
+		return this.hostSet
+	}
+
 	index(entries) {
 		let index = this.indexes.get(entries)
 
@@ -348,6 +362,7 @@ class Recordings {
 			JSON.stringify({ test, recordedAt: new Date().toISOString(), entries }),
 		)
 		this.byTest.set(test, entries)
+		this.hostSet = null
 		this.writing.delete(test)
 	}
 
