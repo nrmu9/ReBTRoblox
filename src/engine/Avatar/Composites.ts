@@ -22,8 +22,7 @@ export interface CompositeSources {
 type TexturedMaterial = THREE.Material & { map: THREE.Texture | null }
 
 export const RBXComposites = (() => {
-	const localAsset = (path: string) =>
-		must((RBXAvatar.LocalAssets as Readonly<Record<string, string | undefined>>)[path], path)
+	const localAsset = (path: string) => must(RBXAvatar.LocalAssets[path], path)
 
 	const rendererSize = new THREE.Vector2()
 

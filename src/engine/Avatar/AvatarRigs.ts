@@ -117,8 +117,7 @@ const matrixOf = (inst: RBXInstance, name: string) =>
 
 export const RBXAvatarRigs = (() => {
 	// Read when used: Avatar imports this module, so RBXAvatar is unset while it first runs.
-	const localAsset = (name: string): string | undefined =>
-		(RBXAvatar.LocalAssets as Record<string, string | undefined>)[name]
+	const localAsset = (name: string): string | undefined => RBXAvatar.LocalAssets[name]
 
 	const RecurseTree = (model: RBXInstance) => {
 		const parts: Record<string, RigTree> = {}

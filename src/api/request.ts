@@ -2,6 +2,7 @@ import { CSRF, CSRF_HEADER, type CsrfStore } from "@/api/csrf"
 import { isReadMethod, isRobloxHost, markOwn, markPaced, noteBlocked, writesBlocked } from "@/api/guard"
 import { delay } from "@/util/delay"
 import { HttpStatus, parseRetryAfter } from "@/api/http"
+import { field } from "@/api/check"
 import type { EndpointName } from "@/api"
 
 export type Method = "GET" | "POST" | "PATCH" | "PUT" | "DELETE"
@@ -80,8 +81,8 @@ export class ApiError extends Error {
 	}
 
 	get code(): number | null {
-		const data = this.data as { errors?: { code?: unknown }[] } | null
-		const code = data?.errors?.[0]?.code
+		const errors = field(this.data, "errors")
+		const code = Array.isArray(errors) ? field(errors[0], "code") : undefined
 		return typeof code === "number" ? code : null
 	}
 }
@@ -216,7 +217,7 @@ export const createClient = ({ fetch: fetchNow, csrf, blocked, retryGap = RETRY_
 			} catch (err) {
 				const kind: ApiErrorKind = options.signal?.aborted
 					? "aborted"
-					: timeout?.aborted || (err as Error | null)?.name === "TimeoutError"
+					: timeout?.aborted || field(err, "name") === "TimeoutError"
 						? "timeout"
 						: "network"
 

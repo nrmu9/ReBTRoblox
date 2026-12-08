@@ -20,6 +20,8 @@ export interface DdsImage {
 
 const BLOCK_BYTES: Record<DdsFormat, number> = { DXT1: 8, DXT3: 16, DXT5: 16 }
 
+const isDdsFormat = (format: string): format is DdsFormat => format in BLOCK_BYTES
+
 /** Null for anything but a block compressed DDS file. */
 export const parseDds = (buffer: ArrayBuffer): DdsImage | null => {
 	const bytes = new Uint8Array(buffer)
@@ -33,11 +35,11 @@ export const parseDds = (buffer: ArrayBuffer): DdsImage | null => {
 	const width = view.getUint32(16, true)
 	const format = String.fromCharCode(...bytes.subarray(84, 88))
 
-	if (!(format in BLOCK_BYTES) || !width || !height || width > 8192 || height > 8192) {
+	if (!isDdsFormat(format) || !width || !height || width > 8192 || height > 8192) {
 		return null
 	}
 
-	const blockBytes = BLOCK_BYTES[format as DdsFormat]
+	const blockBytes = BLOCK_BYTES[format]
 	const count = Math.max(1, view.getUint32(28, true))
 	const levels: DdsLevel[] = []
 	let at = 128
@@ -55,7 +57,7 @@ export const parseDds = (buffer: ArrayBuffer): DdsImage | null => {
 		at += size
 	}
 
-	return levels.length ? { format: format as DdsFormat, width, height, levels } : null
+	return levels.length ? { format, width, height, levels } : null
 }
 
 const expand565 = (color: number, out: number[], at: number) => {
