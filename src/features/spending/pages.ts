@@ -6,7 +6,7 @@ import { initSpendingBreakdown, type Side } from "@/features/spending/breakdown"
 import { initGroupPendingSoon, initPendingSoon } from "@/features/spending/pendingSoon"
 import { initTotalEarned } from "@/features/spending/totalEarned"
 import { initTotalSpent } from "@/features/spending/totalSpent"
-import type { UserId } from "@/api/ids"
+import { toGroupId, type UserId } from "@/api/ids"
 
 // These run once at page load, as the tables they draw can't be removed again.
 
@@ -131,7 +131,7 @@ export const groupPendingSoonFeature = defineFeature({
 	pages: "groupadmin",
 	live: false,
 	run() {
-		const groupId = Number(new URLSearchParams(location.search).get("id"))
+		const groupId = toGroupId(Number(new URLSearchParams(location.search).get("id")))
 
 		if (groupPendingStarted || !Number.isSafeInteger(groupId) || groupId <= 0) {
 			return

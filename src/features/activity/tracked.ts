@@ -1,8 +1,8 @@
-import { toUniverseId, type UniverseId } from "@/api/ids"
+import { type GroupId, toGroupId, toUniverseId, type UniverseId } from "@/api/ids"
 import { api, orNull } from "@/api"
 import { BATCH, chunks } from "@/api/helpers"
 import { everyMinute } from "@/platform/everyMinute"
-import { listIds } from "@/features/activity/lists"
+import { listIds, trackedGroupIds } from "@/features/activity/lists"
 import { sampleDue } from "@/features/activity/samples"
 import { announceChange, isFull, isSamplesFull, openDb } from "@/features/activity/store"
 import { SAMPLE_FIELDS, type ActivityEvent, type SampleField } from "@/features/activity/events"
@@ -113,7 +113,7 @@ const checkGames = async (universeIds: UniverseId[]) => {
 	await write(events)
 }
 
-const checkGroup = async (groupId: number) => {
+const checkGroup = async (groupId: GroupId) => {
 	const group = await orNull(api.groups.details({ groupId }))
 	const name = group?.name
 
@@ -172,7 +172,7 @@ const checkGroup = async (groupId: number) => {
 	await write(events)
 }
 
-const checkGroupGames = async (groupId: number) => {
+const checkGroupGames = async (groupId: GroupId) => {
 	const page = await orNull(
 		api.games.ofGroup({ groupId, list: "games", accessFilter: AccessFilter.Public, limit: 50 }),
 	)
@@ -219,7 +219,7 @@ let round: Promise<unknown> = Promise.resolve()
 
 const tick = (): Promise<void> => {
 	const games = listIds("game")
-	const groups = listIds("group")
+	const groups = trackedGroupIds()
 
 	if (
 		running ||
@@ -236,7 +236,7 @@ const tick = (): Promise<void> => {
 	return run
 }
 
-const checkDue = async (games: number[], groups: number[]) => {
+const checkDue = async (games: number[], groups: GroupId[]) => {
 	try {
 		const due = (await getState("trackChecks")) ?? {}
 		const now = Date.now()
@@ -323,9 +323,9 @@ const forceNow = async (kind: "game" | "group", id: number): Promise<boolean> =>
 			await checkGames([toUniverseId(id)])
 		} else {
 			due[`group:${id}`] = Date.now()
-			await checkGroup(id)
+			await checkGroup(toGroupId(id))
 			due[`groupGames:${id}`] = Date.now()
-			await checkGroupGames(id)
+			await checkGroupGames(toGroupId(id))
 		}
 
 		await setState("trackChecks", due)

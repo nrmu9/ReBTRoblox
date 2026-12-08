@@ -9,8 +9,9 @@ export type AssetId = number & { readonly __asset: true }
 export type PlaceId = AssetId & { readonly __brand: "PlaceId" }
 export type UserId = number & { readonly __brand: "UserId" }
 export type BundleId = number & { readonly __brand: "BundleId" }
+export type GroupId = number & { readonly __brand: "GroupId" }
 
-type BrandedId = UniverseId | PlaceId | UserId | AssetId | BundleId
+type BrandedId = UniverseId | PlaceId | UserId | AssetId | BundleId | GroupId
 
 /** Types a number as the id it is known to be. Checks nothing. */
 const brand = <T extends BrandedId>(id: number): T => id as T
@@ -32,12 +33,14 @@ export const toPlaceId = brand<PlaceId>
 export const toUserId = brand<UserId>
 export const toAssetId = brand<AssetId>
 export const toBundleId = brand<BundleId>
+export const toGroupId = brand<GroupId>
 
 export const asUniverseId = reader<UniverseId>()
 export const asPlaceId = reader<PlaceId>()
 export const asUserId = reader<UserId>()
 export const asAssetId = reader<AssetId>()
 export const asBundleId = reader<BundleId>()
+export const asGroupId = reader<GroupId>()
 
 /** Sent as a number or as a string of digits. */
 export const looseUniverseId = looseReader<UniverseId>()
@@ -51,5 +54,6 @@ const guard =
 
 export const isUserId = guard<UserId>()
 export const isAssetId = guard<AssetId>()
+export const isGroupId = guard<GroupId>()
 
 export const asUserIds: Reader<UserId[]> = (value) => arrayOf(value, asUserId)

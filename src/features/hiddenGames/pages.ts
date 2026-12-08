@@ -13,7 +13,7 @@ import {
 	preloadHiddenGames,
 	profileSection,
 } from "@/features/hiddenGames/section"
-import { toUserId, type UserId } from "@/api/ids"
+import { type GroupId, toGroupId, toUserId, type UserId } from "@/api/ids"
 
 // The section goes under Experiences on a community's About tab, or where they would be.
 const GROUP_ABOUT = "[group-about] .rbx-tab-content"
@@ -66,7 +66,7 @@ const settled = (content: Element, signal: AbortSignal): Promise<void> =>
 		signal.addEventListener("abort", done, { once: true })
 	})
 
-export const showGroupHiddenGames = (groupId: number, signal: AbortSignal): void => {
+export const showGroupHiddenGames = (groupId: GroupId, signal: AbortSignal): void => {
 	const hidden = groupHiddenGames(groupId, signal)
 
 	// Going to another community can keep the same tab on the page.
@@ -125,7 +125,7 @@ export const groupHiddenGamesFeature = defineFeature({
 	settings: ["groups.enabled", "groups.hiddenGames"],
 	pages: "groups",
 	run({ params, signal }) {
-		const groupId = Number(params[0])
+		const groupId = toGroupId(Number(params[0]))
 
 		if (isId(groupId)) {
 			showGroupHiddenGames(groupId, signal)

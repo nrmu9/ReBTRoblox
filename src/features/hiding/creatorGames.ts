@@ -11,7 +11,7 @@ import {
 import { CREATOR_GAMES_KEY, creatorGamesStored, hiddenEntries, shownEntries } from "@/features/hiding/store"
 import { DAY, MINUTE } from "@/util/time"
 import { AccessFilter } from "@/api/enums"
-import { toUserId } from "@/api/ids"
+import { toGroupId, toUserId } from "@/api/ids"
 
 // Roblox's game lists don't say who made each game, so a listed creator's games are read here by id.
 
@@ -50,7 +50,7 @@ const publicGames = async (creator: HideEntry & { kind: CreatorKind }): Promise<
 				)
 			: await pages(
 					api.games.ofGroup,
-					{ groupId: creator.id, accessFilter: AccessFilter.Public, limit: 100 },
+					{ groupId: toGroupId(creator.id), accessFilter: AccessFilter.Public, limit: 100 },
 					{ maxPages: MOST_PAGES },
 				)
 

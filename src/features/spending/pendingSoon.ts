@@ -5,7 +5,7 @@ import { formatNumber, must } from "@/util"
 import type { PendingSoon } from "@/features/spending/earnData"
 import { onScanChange } from "@/features/spending/ui"
 import { HOUR } from "@/util/time"
-import type { UserId } from "@/api/ids"
+import type { GroupId, UserId } from "@/api/ids"
 
 // Worked out from how long past sales were held, so not certain.
 const LABEL = "Likely available within 24 hours"
@@ -233,7 +233,7 @@ export const initPendingSoon = (userId: UserId, signal: AbortSignal): void => {
 	)
 }
 
-export const initGroupPendingSoon = (groupId: number, signal: AbortSignal): void => {
+export const initGroupPendingSoon = (groupId: GroupId, signal: AbortSignal): void => {
 	watch(
 		`span[ng-bind="$ctrl.revenueSummary.pendingRobux | number"]`,
 		(span) => {

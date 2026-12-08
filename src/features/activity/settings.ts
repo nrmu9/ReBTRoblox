@@ -1,7 +1,7 @@
 import { choice, defineSettings, json, setting, toggle } from "@/platform/settings/declare"
 import { readIdList, readIdsOf } from "@/platform/settings/json"
 import { readOverrides } from "@/features/activity/schedule"
-import { isUserId } from "@/api/ids"
+import { isGroupId, isUserId } from "@/api/ids"
 
 export const activitySettings = defineSettings("profile", {
 	lastSeen: toggle(true),
@@ -13,7 +13,7 @@ export const activitySettings = defineSettings("profile", {
 	watchedUsers: json({ default: [], read: readIdsOf(isUserId), private: true }),
 	// Universe ids and community ids.
 	trackedGames: json({ default: [], read: readIdList, private: true }),
-	trackedGroups: json({ default: [], read: readIdList, private: true }),
+	trackedGroups: json({ default: [], read: readIdsOf(isGroupId), private: true }),
 	checkSpeed: setting({
 		default: "normal",
 		validValues: ["slowest", "slow", "normal", "fast", "faster", "fastest"],

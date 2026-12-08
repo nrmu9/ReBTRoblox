@@ -1,4 +1,4 @@
-import { toPlaceId, toUserId } from "@/api/ids"
+import { toGroupId, toPlaceId, toUserId } from "@/api/ids"
 import { defineFeature } from "@/runtime/define"
 import { html } from "@/dom/html"
 import { api, orNull } from "@/api"
@@ -44,7 +44,8 @@ const LOOKUPS: Record<LinkKind, Lookup> = {
 		icons: (ids) => iconsFrom("AvatarHeadShot", ids, "48x48"),
 	},
 	group: {
-		names: async (ids) => new Map((await groupCache.list(ids)).map((group) => [group.id, group.name])),
+		names: async (ids) =>
+			new Map((await groupCache.list(ids.map(toGroupId))).map((group) => [group.id, group.name])),
 		icons: (ids) => iconsFrom("GroupIcon", ids),
 	},
 	place: {

@@ -4,6 +4,7 @@ import { byIdService, mapBy } from "@/api/cache/byId"
 import type { GroupInfo } from "@/api/endpoints/groups"
 import { BATCH } from "@/api/batches"
 import { MINUTE } from "@/util/time"
+import type { GroupId } from "@/api/ids"
 
 // Names and creation dates hardly change.
 const GROUP_TTL = 10 * MINUTE
@@ -11,7 +12,7 @@ const GROUP_TTL = 10 * MINUTE
 const idOf = (group: GroupInfo) => group.id
 
 export const groups = byIdService(
-	new Batcher<number, GroupInfo>({
+	new Batcher<GroupId, GroupInfo>({
 		max: BATCH.groups,
 		ttl: GROUP_TTL,
 		key: String,

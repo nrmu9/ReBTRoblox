@@ -4,7 +4,7 @@ import { field, isId } from "@/api/check"
 import { btrLocalStorage } from "@/platform/localStorage"
 import { MINUTE } from "@/util/time"
 import { AccessFilter } from "@/api/enums"
-import type { UserId } from "@/api/ids"
+import type { GroupId, UserId } from "@/api/ids"
 
 // A community's hidden games are its all-access list minus the public one. A user's list has no such filter.
 
@@ -68,7 +68,7 @@ const remembered = (key: string, read: () => Promise<HiddenGame[] | null>) => {
 
 export const storedUserHiddenGames = (userId: number): HiddenGame[] | undefined => stored(`user:${userId}`)
 
-export const groupHiddenGames = (groupId: number, signal: AbortSignal): Promise<HiddenGame[] | null> =>
+export const groupHiddenGames = (groupId: GroupId, signal: AbortSignal): Promise<HiddenGame[] | null> =>
 	remembered(`group:${groupId}`, async () => {
 		const list = (accessFilter: AccessFilter) =>
 			pages(api.games.ofGroup, { groupId, accessFilter, limit: 100 }, { maxPages: MOST_PAGES, signal })

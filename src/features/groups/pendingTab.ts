@@ -9,12 +9,13 @@ import { setChipPressed } from "@/ui/chip"
 import { GROUPS_SEARCH, groupsListBar } from "@/features/groups/listBar"
 import { on } from "@/dom/events"
 import { find, req } from "@/dom/query"
+import type { GroupId } from "@/api/ids"
 
 // Kept for the tab's life so going back to Pending doesn't start over.
 const TAB_KEY = "btr-communities-tab"
 
 interface Pending {
-	id: number
+	id: GroupId
 	name: string
 	members: number | null
 }

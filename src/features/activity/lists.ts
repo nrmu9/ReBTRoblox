@@ -1,6 +1,6 @@
 import { SETTINGS } from "@/platform/settings"
 import { overrideKey } from "@/features/activity/schedule"
-import type { UserId } from "@/api/ids"
+import type { GroupId, UserId } from "@/api/ids"
 
 export const LIST_SETTINGS = {
 	watched: "profile.watchedUsers",
@@ -17,6 +17,8 @@ export const idsAt = (path: ListPath): number[] => [...SETTINGS.get(path)]
 export const listIds = (list: ListName): number[] => idsAt(LIST_SETTINGS[list])
 
 export const watchedIds = (): UserId[] => [...SETTINGS.get(LIST_SETTINGS.watched)]
+
+export const trackedGroupIds = (): GroupId[] => [...SETTINGS.get(LIST_SETTINGS.group)]
 
 export const onList = (list: ListName, id: number): boolean => {
 	const ids: readonly number[] = SETTINGS.get(LIST_SETTINGS[list])

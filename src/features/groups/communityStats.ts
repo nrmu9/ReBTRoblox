@@ -9,6 +9,7 @@ import { formatNumber } from "@/util"
 import { sumVisits } from "@/features/social/parse"
 import { DAY, HOUR } from "@/util/time"
 import { AccessFilter } from "@/api/enums"
+import { type GroupId, toGroupId } from "@/api/ids"
 
 // A community's creation date never changes. Visits are kept for an hour.
 const CREATED_KEPT_FOR = 30 * DAY
@@ -16,7 +17,7 @@ const VISITS_KEPT_FOR = HOUR
 // Stops a runaway list at 5,000 experiences, far past any real community.
 const MAX_PAGES = 50
 
-const createdAt = async (groupId: number): Promise<number | null> => {
+const createdAt = async (groupId: GroupId): Promise<number | null> => {
 	const key = `groupCreated-${groupId}` as const
 	const cached = btrLocalStorage.getItem(key)
 
@@ -34,7 +35,7 @@ const createdAt = async (groupId: number): Promise<number | null> => {
 	return created
 }
 
-const totalVisits = async (groupId: number): Promise<number | null> => {
+const totalVisits = async (groupId: GroupId): Promise<number | null> => {
 	const key = `groupVisits-${groupId}` as const
 	const cached = btrLocalStorage.getItem(key)
 
@@ -60,7 +61,7 @@ const totalVisits = async (groupId: number): Promise<number | null> => {
 const PILL =
 	"flex items-center bg-surface-300 radius-circle text-caption-medium padding-x-medium padding-y-xsmall profile-insight-pill-button btr-group-visits"
 
-export const showCommunityStats = (groupId: number, signal: AbortSignal): void => {
+export const showCommunityStats = (groupId: GroupId, signal: AbortSignal): void => {
 	const created = createdAt(groupId)
 	const visits = totalVisits(groupId)
 
@@ -123,7 +124,7 @@ export const communityStatsFeature = defineFeature({
 	pages: "groups",
 	live: false,
 	run({ params, signal }) {
-		const groupId = Number(params[0])
+		const groupId = toGroupId(Number(params[0]))
 
 		if (isId(groupId)) {
 			showCommunityStats(groupId, signal)

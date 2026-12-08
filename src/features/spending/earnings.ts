@@ -45,7 +45,8 @@ import {
 	refreshForPage,
 } from "@/features/spending/scan"
 import { getPendingState, getRecords, setPendingState } from "@/features/spending/store"
-import type { UserId } from "@/api/ids"
+import type { TransactionOwner } from "@/api/endpoints/economy"
+import type { GroupId, UserId } from "@/api/ids"
 
 export interface EarningsSummary {
 	status: ScanStatus
@@ -115,13 +116,12 @@ const PENDING_GAP = 2e3
 const PENDING_REFRESH = 30 * 60e3
 
 // Uses the economy host like RoValra does, so it doesn't wait behind the history scan's rate limit.
-const pendingPage = (owner: "users" | "groups", id: number, kind: EarnKind, cursor: string) =>
-	api.economy.transactions({ owner, id, transactionType: EARN_SOURCES[kind].type, cursor })
+const pendingPage = (owner: TransactionOwner, kind: EarnKind, cursor: string) =>
+	api.economy.transactions({ ...owner, transactionType: EARN_SOURCES[kind].type, cursor })
 
 /** Reads the pending sales of each kind and the newest released ones. Null if Roblox refused. */
 const readPending = async (
-	owner: "users" | "groups",
-	id: number,
+	owner: TransactionOwner,
 	kinds: readonly EarnKind[],
 	hold: Hold | null | undefined,
 ): Promise<PendingPage | null> => {
@@ -139,7 +139,7 @@ const readPending = async (
 				await delay(PENDING_GAP)
 			}
 
-			const page = await fetchPage(pendingPage(owner, id, kind, cursor))
+			const page = await fetchPage(pendingPage(owner, kind, cursor))
 
 			if (page.type === "end") {
 				break
@@ -189,7 +189,7 @@ const checkUserPending = (userId: UserId): void => {
 
 		const kinds = PENDING_KINDS.filter((kind) => had.includes(kind))
 		const read = kinds.length
-			? await readPending("users", userId, kinds, state.hold)
+			? await readPending({ owner: "users", id: userId }, kinds, state.hold)
 			: { pending: [], seen: [] }
 
 		if (read) {
@@ -233,14 +233,14 @@ interface GroupPending {
 const groupCache = new Map<number, GroupPending>()
 const groupRuns = new Map<number, Promise<GroupPending | null>>()
 
-const groupPending = async (groupId: number): Promise<PendingSoon | null> => {
+const groupPending = async (groupId: GroupId): Promise<PendingSoon | null> => {
 	let cached = groupCache.get(groupId)
 
 	if (!cached || Date.now() - cached.checkedAt >= PENDING_REFRESH) {
 		let run = groupRuns.get(groupId)
 
 		if (!run) {
-			run = readPending("groups", groupId, ["Sale"], cached?.hold)
+			run = readPending({ owner: "groups", id: groupId }, ["Sale"], cached?.hold)
 				.then((page) => {
 					if (!page) {
 						return null

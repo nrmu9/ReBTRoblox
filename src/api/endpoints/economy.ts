@@ -15,9 +15,11 @@ import {
 } from "@/api/check"
 import { defineEndpoint } from "@/api/endpoint"
 import { readTransactionRecord } from "@/api/endpoints/transactions"
-import { asAssetId, type AssetId, type UserId } from "@/api/ids"
+import { asAssetId, type AssetId, type GroupId, type UserId } from "@/api/ids"
 
 const ECONOMY = "https://economy.roblox.com"
+
+export type TransactionOwner = { owner: "users"; id: UserId } | { owner: "groups"; id: GroupId }
 
 /** The creator in the economy's capitalised fields, which game pass info shares. */
 export const readEconomyCreator = shape({
@@ -68,7 +70,7 @@ export const economy = {
 
 	/** Includes pending sales. */
 	transactions: defineEndpoint({
-		url: (p: { owner: "users" | "groups"; id: number; transactionType: string; cursor?: string }) =>
+		url: (p: TransactionOwner & { transactionType: string; cursor?: string }) =>
 			`${ECONOMY}/v2/${p.owner}/${p.id}/transactions`,
 		query: (p) => ({
 			limit: 100,

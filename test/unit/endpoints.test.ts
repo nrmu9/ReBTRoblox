@@ -3,7 +3,7 @@ import assert from "node:assert/strict"
 import { endpointOf, loadEndpoints, type EndpointName, type ParamsOf } from "@/api"
 import { endpointRequest } from "@/api/endpoint"
 import { withQuery } from "@/api/request"
-import { toBundleId, toPlaceId, toUniverseId, toUserId } from "@/api/ids"
+import { toBundleId, toGroupId, toPlaceId, toUniverseId, toUserId } from "@/api/ids"
 
 await loadEndpoints()
 
@@ -41,7 +41,7 @@ test("endpoints ask the same addresses the old raw requests did", () => {
 			"https://badges.roblox.com/v1/users/1/badges/awarded-dates?badgeIds=2%2C3",
 		],
 		[
-			urlOf("games.ofGroup", { groupId: 5, list: "games", accessFilter: 2, limit: 50 }),
+			urlOf("games.ofGroup", { groupId: toGroupId(5), list: "games", accessFilter: 2, limit: 50 }),
 			"https://games.roblox.com/v2/groups/5/games?accessFilter=2&limit=50&sortOrder=Desc",
 		],
 		[
@@ -100,7 +100,7 @@ test("endpoints ask the same addresses the old raw requests did", () => {
 			"https://apis.roblox.com/game-passes/v1/universes/4/game-passes?pageSize=100&passView=Full",
 		],
 		[
-			urlOf("economy.transactions", { owner: "groups", id: 8, transactionType: "Sale" }),
+			urlOf("economy.transactions", { owner: "groups", id: toGroupId(8), transactionType: "Sale" }),
 			"https://economy.roblox.com/v2/groups/8/transactions?limit=100&transactionType=Sale",
 		],
 		[

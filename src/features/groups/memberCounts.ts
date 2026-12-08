@@ -11,6 +11,7 @@ import { readGroupDetails } from "@/api/endpoints/groups"
 import { putRecent, readRecent } from "@/util/recent"
 import { memberships } from "@/features/groups/memberships"
 import { DAY } from "@/util/time"
+import { type GroupId, toGroupId } from "@/api/ids"
 
 // A count Roblox shortened, like "13.5M+ Members". The words after it stay as Roblox wrote them.
 const ROUNDED_COUNT = /^([\d.,]+[KMB]?\+?)(\s.*)$/i
@@ -71,7 +72,7 @@ const showExactCount = (element: HTMLElement, groupId: string, signal: AbortSign
 }
 
 /** Both counts come from responses Roblox asks for anyway. They arrive before it draws the counts. */
-const showExactMemberCounts = (groupId: number, signal: AbortSignal) => {
+const showExactMemberCounts = (groupId: GroupId, signal: AbortSignal) => {
 	const url = `https://groups.roblox.com/v1/groups/${groupId}`
 
 	watch(
@@ -113,7 +114,7 @@ export const exactMemberCountsFeature = defineFeature({
 	pages: "groups",
 	live: false,
 	run({ params, signal }) {
-		const groupId = Number.parseInt(params[0] ?? "", 10)
+		const groupId = toGroupId(Number.parseInt(params[0] ?? "", 10))
 
 		if (Number.isSafeInteger(groupId)) {
 			showExactMemberCounts(groupId, signal)

@@ -11,7 +11,7 @@ import { req, find, findAll, nodeOf } from "@/dom/query"
 import { on } from "@/dom/events"
 import { isId } from "@/platform/pageInput"
 import { forgetMemberships, memberships } from "@/features/groups/memberships"
-import { toUserId, type UserId } from "@/api/ids"
+import { toGroupId, toUserId, type UserId } from "@/api/ids"
 
 const ICON_BUTTON =
 	"relative clip group/interactable focus-visible:outline-focus cursor-pointer flex items-center justify-center padding-none stroke-none select-none size-800 radius-circle bg-none"
@@ -329,7 +329,7 @@ export const addLeaveButtons = (userId: UserId): void => {
 	// The rows share one wrapper. The button goes in each row's link.
 	watch("a.groups-list-item", async (item) => {
 		const href = item.getAttribute("href")
-		const groupId = Number(href?.match(/\/communities\/(\d+)/)?.[1])
+		const groupId = toGroupId(Number(href?.match(/\/communities\/(\d+)/)?.[1]))
 
 		if (!Number.isSafeInteger(groupId) || find(item, ":scope > .btr-quick-remove")) {
 			return

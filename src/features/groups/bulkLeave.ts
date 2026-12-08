@@ -11,7 +11,7 @@ import { forgetMemberships, memberships as groupMemberships } from "@/features/g
 import { readMemberships, type Membership } from "@/features/social/parse"
 import { on } from "@/dom/events"
 import { closestTo, find, findAll, req } from "@/dom/query"
-import type { UserId } from "@/api/ids"
+import { type GroupId, toGroupId, type UserId } from "@/api/ids"
 
 const LEAVE_GAP = 800
 const OWNER_RANK = 255
@@ -22,13 +22,13 @@ const isOwned = (membership: Membership) => membership.owned || membership.rank 
 const ITEMS = "[group-react-groups-list] .groups-list-items-container a.groups-list-item"
 
 const groupIdOf = (item: Element) =>
-	Number(item.getAttribute("href")?.match(/\/(?:communities|groups)\/(\d+)/)?.[1])
+	toGroupId(Number(item.getAttribute("href")?.match(/\/(?:communities|groups)\/(\d+)/)?.[1]))
 
 export const initBulkLeave = (me: UserId): void => {
 	// Roblox's own list already asked for these. Its answer is reused instead of asking again.
 	const memberships = groupMemberships(me).then((found) => readMemberships(found ?? [], me))
 
-	const selected = new Map<number, BulkItem & { icon: string; primary: boolean }>()
+	const selected = new Map<GroupId, BulkItem<GroupId> & { icon: string; primary: boolean }>()
 	const left = new Set<number>()
 	let known = new Map<number, Membership>()
 	let selecting = false

@@ -21,6 +21,7 @@ import {
 	asPlaceId,
 	asUniverseId,
 	asUserId,
+	type GroupId,
 	type PlaceId,
 	toPlaceId,
 	toUniverseId,
@@ -247,7 +248,7 @@ export const games = {
 	/** "games" is the older list. */
 	ofGroup: defineEndpoint({
 		url: (p: {
-			groupId: number
+			groupId: GroupId
 			list?: "games" | "gamesV2"
 			accessFilter: AccessFilter
 			limit: number

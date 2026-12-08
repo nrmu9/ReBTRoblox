@@ -21,7 +21,7 @@ import type { GroupTotal, SpendRecord, Total } from "@/features/spending/data"
 import type { SpendingSummary } from "@/features/spending/scan"
 import type { RecentGame } from "@/features/home/continueOrder"
 import type { InjectedFunctions } from "@/pageWorld/functions"
-import type { UserId } from "@/api/ids"
+import type { GroupId, UserId } from "@/api/ids"
 
 type Nothing = void
 
@@ -197,7 +197,7 @@ export interface BackgroundMessages {
 		answer: import("@/features/spending/earnings").PendingAnswer | null
 	}
 	/** By community id. Null when its sales can't be read. */
-	groupPending: { data: number; answer: import("@/features/spending/earnData").PendingSoon | null }
+	groupPending: { data: GroupId; answer: import("@/features/spending/earnData").PendingSoon | null }
 
 	/** The banned profile or hidden item this tab was redirected away from, if any. */
 	hiddenPageRedirect: { data: Nothing; answer: import("@/features/hiddenPages/paths").HiddenTarget | null }

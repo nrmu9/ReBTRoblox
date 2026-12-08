@@ -1,4 +1,4 @@
-import { toUniverseId, toUserId, type UserId } from "@/api/ids"
+import { toGroupId, toUniverseId, toUserId, type UserId } from "@/api/ids"
 import { games as gameDetails, groups as groupCache } from "@/api/cache"
 import { emit, listen } from "@/dom/btrEvents"
 import { storage, type ActivityProgress } from "@/platform/extensionStorage"
@@ -62,7 +62,9 @@ const gameInfo = async (ids: number[]): Promise<Map<number, Info>> =>
 	)
 
 const groupInfo = async (ids: number[]): Promise<Map<number, Info>> => {
-	const lists = await Promise.all(chunks(ids, BATCH.groups).map((batch) => groupCache.list(batch)))
+	const lists = await Promise.all(
+		chunks(ids.map(toGroupId), BATCH.groups).map((batch) => groupCache.list(batch)),
+	)
 
 	return new Map(
 		lists.flat().map((group) => [

@@ -10,7 +10,7 @@ import {
 } from "@/features/hiddenPages/parse"
 import { loggedInUserPromise } from "@/runtime/user"
 import { CreatorType, ThumbnailState } from "@/api/enums"
-import { type AssetId, type BundleId, toUserId } from "@/api/ids"
+import { type AssetId, type BundleId, toGroupId, toUserId } from "@/api/ids"
 
 const creatorName = async (creator: HiddenItemInfo["creator"]) => {
 	if (!creator || creator.name) {
@@ -19,7 +19,7 @@ const creatorName = async (creator: HiddenItemInfo["creator"]) => {
 
 	const found =
 		creator.type === CreatorType.Group
-			? await orNull(api.groups.details({ groupId: creator.id }))
+			? await orNull(api.groups.details({ groupId: toGroupId(creator.id) }))
 			: await users.get(toUserId(creator.id))
 
 	return {
