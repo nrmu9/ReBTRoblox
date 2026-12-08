@@ -7,6 +7,7 @@ import { levelOf } from "@/features/activity/budget"
 import { must } from "@/util"
 import { storage } from "@/platform/extensionStorage"
 import { btrLocalStorage } from "@/platform/localStorage"
+import { readLocal } from "@/platform/localValues"
 import type { NoteBook } from "@/features/profile/noteBook"
 import {
 	LOCAL_KEYS,
@@ -34,15 +35,14 @@ const NOTES_KEY = "profileNotes"
 const localData = async (): Promise<LocalData> => {
 	const notes: unknown = (await storage.get(NOTES_KEY))[NOTES_KEY]
 	const stored: LocalData["localStorage"] = {}
+	await btrLocalStorage.ready
 
 	for (const key of LOCAL_KEYS) {
-		try {
-			const value = btrLocalStorage.getItem(key)
+		const value = btrLocalStorage.getItem(key)
 
-			if (value !== null) {
-				stored[key] = value
-			}
-		} catch {}
+		if (value !== null) {
+			stored[key] = value
+		}
 	}
 
 	return { profileNotes: isRecord(notes) ? (notes as NoteBook) : {}, localStorage: stored }
@@ -57,15 +57,18 @@ const restoreLocal = async (local: LocalData): Promise<number> => {
 		await storage.set(NOTES_KEY, book)
 	}
 
+	await btrLocalStorage.ready
+
 	for (const key of LOCAL_KEYS) {
 		if (local.localStorage[key] !== undefined) {
-			let current: unknown = null
+			const merged = readLocal(
+				key,
+				mergeLocal(key, btrLocalStorage.getItem(key), local.localStorage[key]),
+			)
 
-			try {
-				current = btrLocalStorage.getItem(key)
-			} catch {}
-
-			btrLocalStorage.setItem(key, mergeLocal(key, current, local.localStorage[key]))
+			if (merged !== null) {
+				btrLocalStorage.setItem(key, merged)
+			}
 		}
 	}
 

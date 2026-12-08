@@ -10,12 +10,10 @@ const storageKey = (me: number) => `friendIds-${me}` as const
 
 const FRIEND_WRITES: readonly EndpointName[] = ["friends.unfriend", "friends.acceptRequest"]
 
-const hasStorage = () => typeof localStorage !== "undefined"
-
 let current: { me: number; at: number; ids: Promise<number[] | null> } | null = null
 
 const forget = () => {
-	if (current && hasStorage()) {
+	if (current) {
 		btrLocalStorage.removeItem(storageKey(current.me))
 	}
 	current = null
@@ -29,7 +27,7 @@ onWrite((name) => {
 
 // An empty list isn't stored. A first friend added on Roblox's own pages would otherwise stay hidden for minutes.
 const load = async (me: number): Promise<number[] | null> => {
-	const stored = hasStorage() ? btrLocalStorage.getItem<number[]>(storageKey(me)) : null
+	const stored = btrLocalStorage.getItem(storageKey(me))
 
 	if (stored?.length) {
 		return stored
@@ -37,7 +35,7 @@ const load = async (me: number): Promise<number[] | null> => {
 
 	const ids = await friendIdsOf(me)
 
-	if (ids?.length && hasStorage() && current?.me === me) {
+	if (ids?.length && current?.me === me) {
 		btrLocalStorage.setItem(storageKey(me), ids, { expires: Date.now() + FRIENDS_TTL })
 	}
 

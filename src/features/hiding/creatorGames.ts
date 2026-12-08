@@ -4,7 +4,6 @@ import { btrLocalStorage } from "@/platform/localStorage"
 import {
 	entryKey,
 	isCreator,
-	parseCreatorGames,
 	type CreatorGames,
 	type CreatorKind,
 	type HideEntry,
@@ -18,8 +17,7 @@ const RETRY_AFTER = 15 * 60e3
 const MOST_PAGES = 10
 const PUBLIC = 2
 
-const readStored = (): CreatorGames =>
-	parseCreatorGames(btrLocalStorage.getItem(CREATOR_GAMES_KEY, { raw: true }) ?? "")
+const readStored = (): CreatorGames => btrLocalStorage.getItem(CREATOR_GAMES_KEY) ?? {}
 
 /** Merged with what other tabs wrote meanwhile. */
 const store = (key: string, entry: CreatorGames[string] | null) => {

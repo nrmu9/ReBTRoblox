@@ -42,7 +42,7 @@ const gameOf = (universeId: unknown, rootPlaceId: unknown, name: unknown): Hidde
 const present = <T>(items: (T | null)[]): T[] => items.filter((item): item is T => item !== null)
 
 const KEPT_FOR = 10 * 60e3
-const storageKey = (key: string) => `hiddenGames:${key}`
+const storageKey = (key: string) => `hiddenGames:${key}` as const
 
 const known = new Map<string, Promise<HiddenGame[] | null>>()
 

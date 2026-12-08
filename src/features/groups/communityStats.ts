@@ -17,8 +17,8 @@ const PUBLIC_ONLY = 2
 const MAX_PAGES = 50
 
 const createdAt = async (groupId: number): Promise<number | null> => {
-	const key = `groupCreated-${groupId}`
-	const cached = btrLocalStorage.getItem<number>(key)
+	const key = `groupCreated-${groupId}` as const
+	const cached = btrLocalStorage.getItem(key)
 
 	if (cached) {
 		return cached
@@ -35,8 +35,8 @@ const createdAt = async (groupId: number): Promise<number | null> => {
 }
 
 const totalVisits = async (groupId: number): Promise<number | null> => {
-	const key = `groupVisits-${groupId}`
-	const cached = btrLocalStorage.getItem<number>(key)
+	const key = `groupVisits-${groupId}` as const
+	const cached = btrLocalStorage.getItem(key)
 
 	if (cached !== null) {
 		return cached

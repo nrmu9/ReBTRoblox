@@ -8,6 +8,8 @@ import { applyRowOrder } from "@/features/home/homeOrder"
 import { parseStringList } from "@/platform/settings/json"
 import { hiddenGame, hiddenItem } from "@/pageWorld/hiding"
 import type { HomeRow } from "@/platform/messages"
+import { isId } from "@/platform/pageInput"
+import { pageValue, setPageValue } from "@/pageWorld/localValues"
 
 type Json = Record<string, unknown>
 
@@ -33,9 +35,6 @@ interface FriendProfile {
 	names: { username: string }
 }
 
-// Whose row Roblox turned out not to show.
-const NO_FRIENDS_KEY = "ReBTRoblox:homeNoFriends"
-
 interface FriendsListProps {
 	friendsList?: unknown[]
 	carouselName?: string
@@ -48,10 +47,7 @@ export const gameFilter = (): ((game: unknown) => boolean) | null => {
 	let disliked = new Set<string>()
 
 	if (settings.home?.hideDisliked) {
-		try {
-			const saved: unknown = JSON.parse(localStorage.getItem("ReBTRoblox:dislikedPlaces") || "[]")
-			disliked = new Set((saved as unknown[]).map(String))
-		} catch {}
+		disliked = new Set(pageValue("dislikedPlaces"))
 	}
 
 	const hidden = hiddenGame()
@@ -75,9 +71,9 @@ export const homeFunctions = {
 			(props) => "profileUserId" in props && "carouselName" in props,
 			(target, thisArg, args) => {
 				const isHome = args[0]["carouselName"] === "WebHomeFriendsCarousel"
-				const userId = String(args[0]["profileUserId"])
+				const userId = Number(args[0]["profileUserId"])
 				// A row that goes away once loaded is better not drawn before.
-				const noFriends = isHome && localStorage.getItem(NO_FRIENDS_KEY) === userId
+				const noFriends = isHome && pageValue("homeNoFriends") === userId
 
 				// MustHideConnections off, so friends load faster.
 				reactHook.hijackUseState(
@@ -92,11 +88,7 @@ export const homeFunctions = {
 				const shown = reactHook.renderTarget?.state?.[4]?.[0]
 
 				if (isHome && shown === noFriends) {
-					if (shown) {
-						localStorage.removeItem(NO_FRIENDS_KEY)
-					} else {
-						localStorage.setItem(NO_FRIENDS_KEY, userId)
-					}
+					setPageValue("homeNoFriends", shown || !isId(userId) ? null : userId)
 				}
 
 				return result
@@ -132,11 +124,7 @@ export const homeFunctions = {
 								let count = visible.length * 2
 
 								if (carouselName === "WebHomeFriendsCarousel") {
-									const isTwoLines = visible.length < friendsList.length
-									localStorage.setItem(
-										"ReBTRoblox:homeFriendsIsTwoLines",
-										isTwoLines ? "true" : "false",
-									)
+									setPageValue("homeFriendsIsTwoLines", visible.length < friendsList.length)
 
 									// The Add Friends tile takes a slot.
 									count += 1
@@ -168,10 +156,7 @@ export const homeFunctions = {
 					}
 
 					if (carouselName === "WebHomeFriendsCarousel") {
-						if (
-							!friendsList &&
-							localStorage.getItem("ReBTRoblox:homeFriendsIsTwoLines") === "true"
-						) {
+						if (!friendsList && pageValue("homeFriendsIsTwoLines") === true) {
 							try {
 								result.props.className = `${String(result.props.className ?? "")} btr-friends-loading-two-lines`
 							} catch (ex) {

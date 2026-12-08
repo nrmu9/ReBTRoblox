@@ -74,10 +74,7 @@ let kept: Record<string, Kept> | null = null
 let saveTimer: ReturnType<typeof setTimeout> | null = null
 const forgotten = new Set<string>()
 
-const readKept = (): Record<string, Kept> => {
-	const raw = btrLocalStorage.getItem<unknown>(STORE_KEY)
-	return raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as Record<string, Kept>) : {}
-}
+const readKept = (): Record<string, Kept> => btrLocalStorage.getItem(STORE_KEY) ?? {}
 
 const keptLinks = (): Record<string, Kept> => (kept ??= readKept())
 

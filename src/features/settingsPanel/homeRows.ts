@@ -29,8 +29,7 @@ export const addHomeRows = (modal: OpenSettingsModal) => {
 
 	const head = req(card, ".btr-setting-row")
 	const list = req(card, ".btr-nav-list")
-	const known =
-		btrLocalStorage.getItem<Record<string, { title: string; subtitle: unknown }>>(HOME_ROWS_KEY) ?? {}
+	const known = btrLocalStorage.getItem(HOME_ROWS_KEY) ?? {}
 
 	const getHidden = () => SETTINGS.get("home.hiddenRows")
 
@@ -131,7 +130,7 @@ export const addHomeSections = (modal: OpenSettingsModal, { nextId }: Rows) => {
 	const card = html`<div class="btr-setting-card"></div>`
 	placeholder.replaceWith(card)
 
-	const known = btrLocalStorage.getItem<Record<string, { example?: string }>>(HOME_SECTIONS_KEY) ?? {}
+	const known = btrLocalStorage.getItem(HOME_SECTIONS_KEY) ?? {}
 
 	const getHidden = () => SETTINGS.get("home.hiddenSections")
 

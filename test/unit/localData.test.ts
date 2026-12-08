@@ -37,7 +37,7 @@ test("restored local data joins lists and keeps choices from the backup", () => 
 		a: ["A"],
 		b: ["B"],
 	})
-	assert.equal(mergeLocal("itemThumbBg", "#fff", "#000"), "#000")
+	assert.deepEqual(mergeLocal("svSettings", { tabwidth: 2 }, { tabwidth: 4 }), { tabwidth: 4 })
 })
 
 test("a backup's local part keeps only known keys", () => {

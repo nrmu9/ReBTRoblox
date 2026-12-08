@@ -1,6 +1,7 @@
-import { btrLocalStorage } from "@/platform/localStorage"
+import { readSiteValue, writeSiteValue } from "@/platform/siteLocalStorage"
 
 // Heights from the last visit keep late content from pushing down what's under it.
+// In the site's own storage, as the page world reads them before first paint.
 
 const KEPT_FOR = 90 * 24 * 60 * 60e3
 // What hasn't filled its space by then won't.
@@ -11,11 +12,14 @@ const HELD_LONGEST = 15000
 const keyOf = (name: string) => `heldSpace-${name}`
 
 /** The height `name` had when it last settled. */
-export const heldSpace = (name: string): number => btrLocalStorage.getItem<number>(keyOf(name)) ?? 0
+export const heldSpace = (name: string): number => {
+	const height = readSiteValue(keyOf(name))
+	return typeof height === "number" && Number.isFinite(height) ? height : 0
+}
 
 export const keepSpace = (name: string, height: number): void => {
 	if (height > 0 && Math.abs(height - heldSpace(name)) > 1) {
-		btrLocalStorage.setItem(keyOf(name), Math.round(height), { expires: Date.now() + KEPT_FOR })
+		writeSiteValue(keyOf(name), Math.round(height), Date.now() + KEPT_FOR)
 	}
 }
 

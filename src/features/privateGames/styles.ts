@@ -6,7 +6,7 @@ import { delay } from "@/util"
 
 export type PageKind = "game" | "item"
 
-const STYLES_KEY = (kind: PageKind) => `privateGames.styles.${kind}`
+const STYLES_KEY = (kind: PageKind) => `privateGames.styles.${kind}` as const
 const STYLES_TTL = 24 * 60 * 60e3
 
 const STYLES_WAIT = 3e3
@@ -38,7 +38,7 @@ export const rememberPageStyles = (kind: PageKind, doc: Document = document): st
 }
 
 const rememberedStyles = (kind: PageKind): string[] | null => {
-	const hrefs = btrLocalStorage.getItem<unknown>(STYLES_KEY(kind))
+	const hrefs = btrLocalStorage.getItem(STYLES_KEY(kind))
 
 	return Array.isArray(hrefs) &&
 		hrefs.length &&

@@ -13,10 +13,7 @@ const NAME_LENGTH = 100
 /** The name, and for a game its root place, which its link needs. */
 export type KnownName = [name: string, placeId?: number]
 
-const read = (): Record<string, KnownName> => {
-	const raw = btrLocalStorage.getItem<unknown>(STORE_KEY)
-	return raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as Record<string, KnownName>) : {}
-}
+const read = (): Record<string, KnownName> => btrLocalStorage.getItem(STORE_KEY) ?? {}
 
 const save = (names: Record<string, KnownName>) => {
 	const entries = Object.entries(names)

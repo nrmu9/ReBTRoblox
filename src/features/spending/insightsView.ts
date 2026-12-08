@@ -1374,7 +1374,7 @@ export const showInsights = (host: InsightsHost): void => {
 	ui = host.ui
 	const now = () => Date.now()
 	const thisYear = new Date().getFullYear()
-	const remembered = readRange(btrLocalStorage.getItem<unknown>(RANGE_KEY))
+	const remembered = readRange(btrLocalStorage.getItem(RANGE_KEY))
 	let base: Period = remembered && remembered.type !== "custom" ? remembered : { type: "last", months: 12 }
 	let range: InsightsRange = base
 	// What One month and One year go back to, once picked.

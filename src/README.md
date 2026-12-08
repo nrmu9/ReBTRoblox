@@ -5,9 +5,11 @@ Everything is imported as `@/<folder>/...`.
 - `entries/`: the bundles' entry points only: `background`, `content`, `main` (the content script's
   features) and `inject` (the page world).
 - `platform/`: extension plumbing the worlds share: `env`, typed `messages` and `messaging`,
-  `extensionStorage` (typed keys) and page `localStorage`, `netRules`, `rateLimit`, `everyMinute`,
-  `sharedData`, `errorLog`, `pageInput` (checks what the page world sends) and `settings/` (the
-  settings store, its declarations, migrations and sync).
+  `extensionStorage` (typed keys), `localStorage` (our synchronous values, kept in extension storage,
+  with their readers in `localValues` and the page world's share served by `pageValues`),
+  `siteLocalStorage` (the little that stays in roblox.com's own localStorage), `netRules`, `rateLimit`,
+  `everyMinute`, `sharedData`, `errorLog`, `pageInput` (checks what the page world sends) and
+  `settings/` (the settings store, its declarations, migrations and sync).
 - `dom/`: DOM helpers: `query`, typed `events`, the `watch/` engine, `html`, `elements`, `hydration`,
   `leave`, Angular templates, and our own events (`btrEvents`).
 - `runtime/`: the feature runtime (`define`, `featureRuntime`, `install`, eager hooks, page scripts),

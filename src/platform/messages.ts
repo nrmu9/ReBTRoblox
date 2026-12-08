@@ -265,6 +265,8 @@ export interface InjectEvents {
 	setServerRegion: [jobId: string, details: ServerDetails]
 	requestProfileData: [userId: string]
 	replayContinueOrder: []
+	/** The answer to localGet, sent during its dispatch. */
+	localValue: [key: string, value: unknown]
 }
 
 /** Sent once, as btroblox/init. */
@@ -307,6 +309,10 @@ export interface PageEvents {
 	/** An inventory or favorites list's first page once answered. whole is true when it holds every item. */
 	inventoryList: [url: string, whole: boolean]
 	inventoryBadgeDates: [userId: number, badgeIds: number[]]
+	/** btrLocalStorage, for the keys src/platform/localValues.ts opens to the page world. */
+	localGet: [key: string]
+	/** Null removes it. */
+	localSet: [key: string, value: unknown]
 }
 
 export type FromPage<T extends unknown[]> = { [I in keyof T]: unknown }

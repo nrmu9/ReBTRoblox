@@ -45,7 +45,7 @@ export const homeSectionsFeature = defineFeature({
 
 			section.classList.toggle("btr-home-section-hidden", hidden.has(key))
 
-			known ??= btrLocalStorage.getItem<KnownSections>(HOME_SECTIONS_KEY) ?? {}
+			known ??= btrLocalStorage.getItem(HOME_SECTIONS_KEY) ?? {}
 			const example =
 				key === "friends"
 					? undefined
@@ -58,7 +58,7 @@ export const homeSectionsFeature = defineFeature({
 
 			if (!known[key] || (example && known[key].example !== example)) {
 				// Merged with what other tabs wrote meanwhile.
-				known = btrLocalStorage.getItem<KnownSections>(HOME_SECTIONS_KEY) ?? {}
+				known = btrLocalStorage.getItem(HOME_SECTIONS_KEY) ?? {}
 				known[key] = example ? { example } : {}
 				btrLocalStorage.setItem(HOME_SECTIONS_KEY, known)
 			}

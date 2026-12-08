@@ -20,7 +20,7 @@ const knownNames = (): Map<string, Known> =>
 	(known ??= readRecent(btrLocalStorage.getItem(NAMES_KEY), isKnown))
 
 const remember = (placeId: number, rootPlaceId: number, name: string) => {
-	const kept = putRecent(knownNames(), [[String(placeId), [rootPlaceId, name]]], NAMES_KEPT)
+	const kept = putRecent<Known>(knownNames(), [[String(placeId), [rootPlaceId, name]]], NAMES_KEPT)
 	btrLocalStorage.setItem(NAMES_KEY, kept, { expires: Date.now() + NAMES_KEPT_FOR })
 }
 

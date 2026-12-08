@@ -4,6 +4,7 @@ import { onSet, hijackFunction } from "@/pageWorld/hooks"
 import { reactHook } from "@/pageWorld/react"
 import { contentScript } from "@/pageWorld/messaging"
 import { shareChatRequests } from "@/pageWorld/chatRequests"
+import { pageValue, setPageValue } from "@/pageWorld/localValues"
 import { fiberOf, fields, type Fiber } from "@/pageWorld/types"
 import { toArray } from "@/dom/query"
 
@@ -82,17 +83,20 @@ export const navigationFunctions = {
 					const props = args[0]
 
 					if (props.isGetCurrencyCallDone && props.isExperimentCallDone) {
-						if (Number.isSafeInteger(props.robuxAmount)) {
-							localStorage.setItem("ReBTRoblox:cachedRobux", String(props.robuxAmount))
+						if (
+							typeof props.robuxAmount === "number" &&
+							Number.isSafeInteger(props.robuxAmount)
+						) {
+							setPageValue("cachedRobux", props.robuxAmount)
 						}
 					} else if (reactHook.canChangeProps()) {
 						// Not on Next.js: the server sent the loading state. Anything else breaks hydration.
-						const cachedRobux = localStorage.getItem("ReBTRoblox:cachedRobux")
+						const cachedRobux = pageValue("cachedRobux")
 
-						if (cachedRobux) {
+						if (cachedRobux !== null) {
 							props.isExperimentCallDone = true
 							props.isGetCurrencyCallDone = true
-							props.robuxAmount = +cachedRobux
+							props.robuxAmount = cachedRobux
 						}
 					}
 				} catch {}
@@ -343,31 +347,20 @@ export const navigationFunctions = {
 		const SHORT = 2
 
 		// Chats confirmed short, keyed to the message ids they held, shared across tabs.
-		const SHORT_CHATS = "ReBTRoblox:shortChats"
-
-		const shortChats = (): Record<string, string> => {
-			try {
-				const value: unknown = JSON.parse(localStorage.getItem(SHORT_CHATS) ?? "{}")
-				return value && typeof value === "object" ? (value as Record<string, string>) : {}
-			} catch {
-				return {}
-			}
-		}
+		const shortChats = (): Record<string, string> => pageValue("shortChats") ?? {}
 
 		const rememberShort = (conversationId: string, held: string) => {
-			try {
-				const chats = shortChats()
-				delete chats[conversationId]
-				chats[conversationId] = held
+			const chats = shortChats()
+			delete chats[conversationId]
+			chats[conversationId] = held
 
-				// Objects keep insertion order, so the oldest go first.
-				const ids = Object.keys(chats)
-				for (const id of ids.slice(0, Math.max(0, ids.length - 100))) {
-					delete chats[id]
-				}
+			// Objects keep insertion order, so the oldest go first.
+			const ids = Object.keys(chats)
+			for (const id of ids.slice(0, Math.max(0, ids.length - 100))) {
+				delete chats[id]
+			}
 
-				localStorage.setItem(SHORT_CHATS, JSON.stringify(chats))
-			} catch {}
+			setPageValue("shortChats", chats)
 		}
 
 		// Roblox rate limits a chat asked for too often, on top of the page's own asks.

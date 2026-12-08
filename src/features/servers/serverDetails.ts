@@ -11,7 +11,7 @@ const unplacedAddresses = new Set<string>()
 /** V4 holds the location the background found, which content scripts can't work out themselves. */
 export const SERVER_DETAILS_KEY = "serverDetailsV4-"
 
-const cacheKey = (jobId: string) => `${SERVER_DETAILS_KEY}${jobId}`
+const cacheKey = (jobId: string) => `${SERVER_DETAILS_KEY}${jobId}` as const
 
 const CACHE_FOUND = 60 * 60e3
 const CACHE_REFUSED = 15e3
@@ -108,7 +108,7 @@ export const getCachedServerDetails = (jobId: string): ServerDetails | null => {
 		return kept.details
 	}
 
-	const cached = btrLocalStorage.getItem<ServerAddress>(cacheKey(jobId))
+	const cached = btrLocalStorage.getItem(cacheKey(jobId))
 
 	if (!cached) {
 		remembered.delete(jobId)

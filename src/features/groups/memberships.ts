@@ -7,7 +7,7 @@ import { loggedInUserPromise } from "@/runtime/user"
 const KEPT_FOR = 10 * 60e3
 
 const readRoles = endpointOf("groups.rolesOf").parse
-const ownKey = (userId: number) => `ownCommunities-${userId}`
+const ownKey = (userId: number) => `ownCommunities-${userId}` as const
 
 const lists = new Map<number, { at: number; list: Promise<GroupMembership[] | null> }>()
 
@@ -55,10 +55,10 @@ export const memberships = (
 }
 
 export const ownCommunityIds = async (me: number, options?: MembershipsOptions): Promise<Set<number>> => {
-	const saved = btrLocalStorage.getItem<unknown>(ownKey(me))
+	const saved = btrLocalStorage.getItem(ownKey(me))
 
-	if (Array.isArray(saved)) {
-		return new Set(saved.filter((id): id is number => typeof id === "number"))
+	if (saved) {
+		return new Set(saved)
 	}
 
 	const found = await memberships(me, options)

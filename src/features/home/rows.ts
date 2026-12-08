@@ -8,10 +8,8 @@ import { HOME_ROWS_KEY } from "@/features/home/rowKeys"
 import { req } from "@/dom/query"
 import { on } from "@/dom/events"
 
-type KnownRows = Record<string, { title: string; subtitle: unknown }>
-
 const rememberRows = (rows: unknown) => {
-	const known = btrLocalStorage.getItem<KnownRows>(HOME_ROWS_KEY) ?? {}
+	const known = btrLocalStorage.getItem(HOME_ROWS_KEY) ?? {}
 	let changed = false
 
 	for (const row of Array.isArray(rows) ? rows.slice(0, 200) : []) {

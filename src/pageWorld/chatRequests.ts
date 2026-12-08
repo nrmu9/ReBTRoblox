@@ -1,6 +1,7 @@
 import { settings } from "@/pageWorld/state"
 import { hijackFunction } from "@/pageWorld/hooks"
 import { fields } from "@/pageWorld/types"
+import { pageValue, setPageValue } from "@/pageWorld/localValues"
 
 // Roblox's chat rate limit is shared by every tab, so tabs share chat answers to avoid 429s.
 
@@ -207,23 +208,14 @@ export const shareChatRequests = () => {
 	}
 
 	// Also in storage, for tabs opened during a block that never heard it announced.
-	const BLOCKED_UNTIL = "ReBTRoblox:chatBlockedUntil"
 	let blockedAt = 0
 
-	const blockedUntil = () => {
-		try {
-			return Math.max(blockedAt, Number(localStorage.getItem(BLOCKED_UNTIL)) || 0)
-		} catch {
-			return blockedAt
-		}
-	}
+	const blockedUntil = () => Math.max(blockedAt, pageValue("chatBlockedUntil") ?? 0)
 
 	const block = (until: number) => {
-		try {
-			if (until > blockedUntil()) {
-				localStorage.setItem(BLOCKED_UNTIL, String(until))
-			}
-		} catch {}
+		if (until > blockedUntil()) {
+			setPageValue("chatBlockedUntil", until)
+		}
 
 		blockedAt = Math.max(blockedAt, until)
 	}

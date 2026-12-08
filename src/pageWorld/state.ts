@@ -4,9 +4,10 @@ import { isRecord } from "@/platform/pageInput"
 import { navigationFlags } from "@/features/navigation/earlyItems"
 import { heldSpace } from "@/dom/holdSpace"
 import { formatCash } from "@/features/robux/cashFormat"
+import { SITE_PREFIX } from "@/platform/siteLocalStorage"
 
 // Hooks run before settings arrive. The cached copy keeps disabled features unhooked.
-const SETTINGS_CACHE_KEY = "ReBTRoblox:pageSettings"
+const SETTINGS_CACHE_KEY = `${SITE_PREFIX}pageSettings`
 
 /** Only its shape is checked: readers compare or parse each value before using it. */
 const readCachedSettings = (): PageSettings | null => {

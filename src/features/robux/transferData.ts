@@ -29,8 +29,8 @@ const plusAsked = new Map<number, Promise<boolean>>()
 
 /** Read from the profile header, as RoValra does. */
 export const hasRobloxPlus = (userId: number): Promise<boolean> => {
-	const key = `robloxPlus-${userId}`
-	const kept = btrLocalStorage.getItem<boolean>(key)
+	const key = `robloxPlus-${userId}` as const
+	const kept = btrLocalStorage.getItem(key)
 
 	if (typeof kept === "boolean") {
 		return Promise.resolve(kept)
@@ -64,8 +64,8 @@ export const getTransferLimits = async (): Promise<TransferLimits | null> =>
 	parseLimits((await orNull(api.transfer.limits()))?.json)
 
 export const getSentAmounts = async (userId: number): Promise<SentAmounts | null> => {
-	const key = `robuxSent-${userId}`
-	const kept = btrLocalStorage.getItem<SentAmounts>(key)
+	const key = `robuxSent-${userId}` as const
+	const kept = btrLocalStorage.getItem(key)
 
 	if (kept && Number.isSafeInteger(kept.day) && Number.isSafeInteger(kept.month)) {
 		return kept

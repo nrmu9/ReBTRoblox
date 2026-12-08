@@ -4592,8 +4592,8 @@ export const RBXAvatar = (() => {
 		}
 
 		async _fetchLayeredClothing(request: LayeredRequest): Promise<LayeredOutcome> {
-			const cacheKey = `btrLayeredCache-${request.hash}`
-			const cachedHash = btrLocalStorage.getItem<string>(cacheKey)
+			const cacheKey = `btrLayeredCache-${request.hash}` as const
+			const cachedHash = btrLocalStorage.getItem(cacheKey)
 			let objFile = cachedHash ? objCache.get(cachedHash) : undefined
 
 			if (!objFile) {

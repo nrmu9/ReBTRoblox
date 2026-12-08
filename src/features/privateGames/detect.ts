@@ -49,9 +49,9 @@ const noteGameClick = (event: MouseEvent) => {
 }
 
 const lastClickedGame = (): number | null => {
-	const placeId = btrLocalStorage.getItem<unknown>(CLICK_KEY)
+	const placeId = btrLocalStorage.getItem(CLICK_KEY)
 	btrLocalStorage.removeItem(CLICK_KEY)
-	return typeof placeId === "number" && Number.isSafeInteger(placeId) ? placeId : null
+	return placeId
 }
 
 const isErrorPage = () => /^(?:\/[a-z]{2}(?:-[a-z]{2,3})?)?\/request-error\/?$/i.test(location.pathname)

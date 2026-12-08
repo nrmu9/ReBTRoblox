@@ -3,8 +3,8 @@ import { normalizeNote, type NoteBook } from "@/features/profile/noteBook"
 
 // Device-only data that a full backup carries besides settings and activity.
 
-/** Roblox-site localStorage entries that hold choices, not caches that refill themselves. */
-export const LOCAL_KEYS = ["svSettings", "itemThumbBg", "dislikedPlaces", "hiddenNames"] as const
+/** btrLocalStorage values that hold choices, not caches that refill themselves. Backups name them localStorage. */
+export const LOCAL_KEYS = ["svSettings", "dislikedPlaces", "hiddenNames"] as const
 
 export type LocalKey = (typeof LOCAL_KEYS)[number]
 

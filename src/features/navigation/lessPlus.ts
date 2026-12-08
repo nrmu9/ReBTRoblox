@@ -7,8 +7,8 @@ import { loggedInUserPromise } from "@/runtime/user"
 const MEMBERSHIP_KEPT_FOR = 24 * 60 * 60e3
 
 const hasPlus = async (userId: number): Promise<boolean | null> => {
-	const key = `hasPlus-${userId}`
-	const cached = btrLocalStorage.getItem<boolean>(key)
+	const key = `hasPlus-${userId}` as const
+	const cached = btrLocalStorage.getItem(key)
 
 	if (cached !== null) {
 		return cached

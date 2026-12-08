@@ -15,12 +15,12 @@ const mutuals = new Map<string, Promise<number[] | null>>()
 const INSIGHTS_MAY_CUT_AT = 8
 
 export const getMutualFriendIds = (me: number, userId: number): Promise<number[] | null> => {
-	const key = `mutualFriends-${me}-${userId}`
+	const key = `mutualFriends-${me}-${userId}` as const
 	let found = mutuals.get(key)
 
 	if (!found) {
 		found = (async () => {
-			const cached = btrLocalStorage.getItem<number[]>(key)
+			const cached = btrLocalStorage.getItem(key)
 
 			if (cached) {
 				return cached

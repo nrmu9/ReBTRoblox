@@ -19,7 +19,7 @@ export const dislikeTrackingFeature = defineFeature({
 				const update = () => {
 					// Read on every change, so it settles on the vote once it has loaded.
 					const disliked = !!section.querySelector(".icon-dislike.selected")
-					const list = new Set(btrLocalStorage.getItem<string[]>("dislikedPlaces") ?? [])
+					const list = new Set(btrLocalStorage.getItem("dislikedPlaces") ?? [])
 
 					if (disliked !== list.has(placeId)) {
 						if (disliked) {

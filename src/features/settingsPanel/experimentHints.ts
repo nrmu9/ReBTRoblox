@@ -162,16 +162,7 @@ const SAVE_DELAY = 2000
 
 type ExperimentPages = Record<string, string>
 
-const readPages = (): ExperimentPages => {
-	try {
-		const stored = btrLocalStorage.getItem(PAGES_KEY)
-		return stored && typeof stored === "object" && !Array.isArray(stored)
-			? (stored as ExperimentPages)
-			: {}
-	} catch {
-		return {}
-	}
-}
+const readPages = (): ExperimentPages => btrLocalStorage.getItem(PAGES_KEY) ?? {}
 
 let pages: ExperimentPages | null = null
 let saveTimer: ReturnType<typeof setTimeout> | undefined

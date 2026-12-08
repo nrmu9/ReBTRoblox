@@ -5,22 +5,15 @@ import { parseBookmarkLists } from "@/features/bookmarks/list"
 import { addBookmarkRows, type GameStats } from "@/features/bookmarks/homeSorts"
 import { BATCH, chunks } from "@/api/batches"
 import { fields } from "@/pageWorld/types"
+import { pageValue, setPageValue } from "@/pageWorld/localValues"
 
 const HOME_PATH = /^\/(?:[a-z]{2}(?:-[a-z]{2})?\/)?home\/?$/i
 
 const OMNI_RECOMMENDATION = /^https:\/\/apis\.roblox\.com\/discovery-api\/omni-recommendation$/i
 
 // Last known counts, for when Roblox's answer comes in before ours.
-const STATS_KEY = "ReBTRoblox:bookmarkStats"
-
-const readStats = (): Map<number, GameStats> => {
-	try {
-		const saved = JSON.parse(localStorage.getItem(STATS_KEY) || "{}")
-		return new Map(Object.entries(saved).map(([id, stats]) => [Number(id), stats as GameStats]))
-	} catch {
-		return new Map()
-	}
-}
+const readStats = (): Map<number, GameStats> =>
+	new Map(Object.entries(pageValue("bookmarkStats") ?? {}).map(([id, stats]) => [Number(id), stats]))
 
 const count = (value: unknown) =>
 	Number.isSafeInteger(value) && (value as number) >= 0 ? (value as number) : 0
@@ -83,10 +76,7 @@ export const bookmarksFunctions = {
 		void fetchStats(universeIds).then((fresh) => {
 			if (fresh.size) {
 				stats = fresh
-
-				try {
-					localStorage.setItem(STATS_KEY, JSON.stringify(Object.fromEntries(fresh)))
-				} catch {}
+				setPageValue("bookmarkStats", Object.fromEntries(fresh))
 			}
 		})
 

@@ -12,9 +12,7 @@ import {
 	type HideSubject,
 } from "@/features/hiding/rules"
 import { packCells } from "@/features/hiding/gridCells"
-
-// Written by the content script (src/features/hiding/creatorGames.ts).
-const CREATOR_GAMES_KEY = "ReBTRoblox:hiddenCreatorGames"
+import { pageValue } from "@/pageWorld/localValues"
 
 const REREAD_STORAGE = 1000
 
@@ -39,7 +37,7 @@ export const hidingRules = (): HideRules | null => {
 		return built.rules
 	}
 
-	const creatorGames = localStorage.getItem(CREATOR_GAMES_KEY) ?? ""
+	const creatorGames = JSON.stringify(pageValue("hiddenCreatorGames") ?? {})
 
 	if (built?.general !== general || built.creatorGames !== creatorGames) {
 		const rules = buildRules({

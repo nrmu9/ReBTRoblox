@@ -34,8 +34,8 @@ const gameOf = async (universeId: number): Promise<Game | null> => {
 }
 
 const findGame = async (userId: number): Promise<Game | null> => {
-	const key = `playedTogether-${userId}`
-	const cached = btrLocalStorage.getItem<Game | false>(key)
+	const key = `playedTogether-${userId}` as const
+	const cached = btrLocalStorage.getItem(key)
 
 	if (cached !== null) {
 		return cached || null

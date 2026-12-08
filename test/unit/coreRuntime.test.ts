@@ -2,7 +2,6 @@ import { test } from "node:test"
 import assert from "node:assert/strict"
 import { backgroundScript, contentScript } from "@/platform/messaging"
 import { asRobloxClient } from "@/platform/netRules"
-import { btrLocalStorage } from "@/platform/localStorage"
 import { dateFormat, dateSince } from "@/util/date"
 import { formatNumber } from "@/util"
 
@@ -93,41 +92,6 @@ test("an async handler that ends without answering still ends its caller's wait"
 		contentScript.onPortRemoved(port)
 		contentScript.handlers.delete("testSilent")
 		contentScript.handlers.delete("testAnswers")
-	}
-})
-
-test("the localStorage sweep runs at most once a day", () => {
-	const stored = new Map<string, string>([
-		["btr-old", "1"],
-		["ReBTRoblox:gone", `expires=${Date.now() - 1};1`],
-		["ReBTRoblox:kept", `expires=${Date.now() + 60e3};1`],
-	])
-
-	Object.assign(globalThis, {
-		localStorage: {
-			get length() {
-				return stored.size
-			},
-			key: (index: number) => [...stored.keys()][index] ?? null,
-			getItem: (key: string) => stored.get(key) ?? null,
-			setItem: (key: string, value: string) => void stored.set(key, value),
-			removeItem: (key: string) => void stored.delete(key),
-		},
-	})
-
-	try {
-		const now = Date.now()
-		btrLocalStorage.refresh(now)
-		assert.deepEqual([...stored.keys()].toSorted(), ["ReBTRoblox:kept", "ReBTRoblox:sweptAt"])
-
-		stored.set("btr-old", "1")
-		btrLocalStorage.refresh(now + 60e3)
-		assert.ok(stored.has("btr-old"), "not swept again the same day")
-
-		btrLocalStorage.refresh(now + 25 * 3600e3)
-		assert.ok(!stored.has("btr-old"), "swept again a day later")
-	} finally {
-		Reflect.deleteProperty(globalThis, "localStorage")
 	}
 })
 

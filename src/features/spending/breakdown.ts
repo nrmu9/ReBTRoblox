@@ -601,9 +601,9 @@ export const initSpendingBreakdown = (
 	insights: boolean,
 	signal: AbortSignal,
 ): void => {
-	const remembered = btrLocalStorage.getItem<Tab>(SIDE_KEY)
+	const remembered = btrLocalStorage.getItem(SIDE_KEY)
 	const tabs: Tab[] = [...sides, ...(insights ? (["insights"] as const) : [])]
-	const opened = remembered && tabs.includes(remembered) ? remembered : must(tabs[0], "tab")
+	const opened = tabs.find((tab) => tab === remembered) ?? must(tabs[0], "tab")
 	const state: State = {
 		userId,
 		side: opened !== "insights" ? opened : (sides[0] ?? "spending"),

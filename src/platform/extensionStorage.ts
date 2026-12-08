@@ -11,6 +11,7 @@ import type { ScanStatus } from "@/features/spending/data"
 import type { LiveTotals } from "@/features/spending/insightsSource"
 import type { PaceState } from "@/features/spending/pace"
 import type { BackupChunk, HistoryBackup } from "@/features/spending/backup"
+import type { StoredRecord } from "@/platform/localStorage"
 
 /** `look` fingerprints the outfit shown so a change of clothes draws it again. */
 export interface DrawnPicture {
@@ -77,6 +78,9 @@ export interface StorageValues {
 	[key: `drawnPicture:${string}`]: DrawnPicture
 	/** When each was last shown, so the oldest go first. */
 	drawnPictures: Record<string, number>
+	/** btrLocalStorage's values, one key per group of src/platform/localValues.ts. */
+	[key: `localValues.${string}`]: StoredRecord
+	localValuesSweptAt: number
 }
 
 export type StorageKey = keyof StorageValues

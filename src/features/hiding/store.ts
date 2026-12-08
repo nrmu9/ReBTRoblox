@@ -91,7 +91,7 @@ export const currentRules = (): HideRules | null => {
 		hidden: SETTINGS.get(HIDDEN),
 		keywords: SETTINGS.get(KEYWORDS),
 		shown: SETTINGS.get(SHOWN),
-		creatorGames: btrLocalStorage.getItem(CREATOR_GAMES_KEY, { raw: true }) ?? "",
+		creatorGames: JSON.stringify(btrLocalStorage.getItem(CREATOR_GAMES_KEY) ?? {}),
 	}
 	const key = `${lists.hidden}\u0000${lists.keywords}\u0000${lists.shown}\u0000${lists.creatorGames}`
 

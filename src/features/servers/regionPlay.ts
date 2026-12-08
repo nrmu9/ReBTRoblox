@@ -30,7 +30,6 @@ import { findAll, req, find } from "@/dom/query"
 const PICK = "gamedetails.preferredRegion"
 const SEEN = "serverRegionsSeen"
 const MAX_SEEN = 300
-const LOOKUP_KEY = `${btrLocalStorage.keyPrefix}${SERVER_DETAILS_KEY}`
 const STATUS_TIME = 8e3
 /** Roblox takes a moment to start, so a second click soon after doesn't join twice. */
 const JOIN_COOLDOWN = 4e3
@@ -39,7 +38,7 @@ const PLAY_BUTTON = `[data-testid="play-button"]`
 const BUTTON =
 	"foundation-web-button relative clip group/interactable focus-visible:outline-focus disabled:outline-none cursor-pointer flex items-center justify-center stroke-none padding-y-none select-none text-label-large height-1200 bg-action-emphasis content-action-emphasis"
 
-// Walks every key in storage, so only redone after a new lookup.
+// Walks every kept lookup, so only redone after a new one.
 let placesRead: { list: RegionPlace[]; lookups: number } | null = null
 
 /** Roblox's own data centers plus every place a lookup has found. */
@@ -52,19 +51,10 @@ const knownPlaces = (): RegionPlace[] => {
 }
 
 const readPlaces = (): RegionPlace[] => {
-	const stored = btrLocalStorage.getItem<RegionPlace[]>(SEEN)
-	const seen = Array.isArray(stored) ? stored : []
-	const keys: string[] = []
-
-	for (let index = 0; index < localStorage.length; index++) {
-		const key = localStorage.key(index)
-
-		if (key?.startsWith(LOOKUP_KEY)) {
-			keys.push(key.slice(LOOKUP_KEY.length))
-		}
-	}
-
-	const found = keys.map((jobId) => placeOf(getCachedServerLocation(jobId)))
+	const seen = btrLocalStorage.getItem(SEEN) ?? []
+	const found = btrLocalStorage
+		.keysOf(SERVER_DETAILS_KEY)
+		.map((key) => placeOf(getCachedServerLocation(key.slice(SERVER_DETAILS_KEY.length))))
 	const places = uniquePlaces(
 		[...robloxDataCenters().map(placeOf), ...seen, ...found].filter(
 			(place): place is RegionPlace => !!place?.code && !!place.city,

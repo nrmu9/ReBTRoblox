@@ -6,6 +6,9 @@ import { IS_DEV_MODE } from "@/platform/env"
 import { html } from "@/dom/html"
 import { backgroundScript, injectScript } from "@/platform/messaging"
 import { PERMISSIONS_MISSING_KEY, storage } from "@/platform/extensionStorage"
+import { btrLocalStorage, extensionArea } from "@/platform/localStorage"
+import { servePageValues } from "@/platform/pageValues"
+import { siteStorage } from "@/platform/siteLocalStorage"
 import { currentPage, getCurrentPage, resetPageSignal, setCurrentPage, updatePageCSS } from "@/runtime/page"
 import { find } from "@/dom/query"
 import { watchCreateSignedInUser, watchSignedInUser } from "@/runtime/user"
@@ -34,6 +37,10 @@ mark("main")
 
 installRateLimit()
 startErrorLog("content")
+
+void btrLocalStorage.start({ area: extensionArea, site: siteStorage() })
+addEventListener("pagehide", () => void btrLocalStorage.flush())
+servePageValues()
 
 // For the background's chrome.scripting.executeScript, which can't see module scope.
 window.ReBTRoblox = Object.assign(window.ReBTRoblox ?? {}, { SETTINGS, SettingsModal })
@@ -73,7 +80,10 @@ SETTINGS.load(() => {
 			injectScript.send("updateSettings", SETTINGS.serializeForPage(), RobuxToCash.getSelectedOption())
 		})
 	})
+})
 
+// Features read btrLocalStorage synchronously, so they also wait for it to load.
+const startSite = () => {
 	let siteStarted = false
 	const features = startFeatures(SITE_FEATURES)
 
@@ -140,7 +150,9 @@ SETTINGS.load(() => {
 			{ once: true },
 		)
 	}
-})
+}
+
+SETTINGS.load(() => void btrLocalStorage.ready.then(startSite))
 
 SHARED_DATA.init()
 

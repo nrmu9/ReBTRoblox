@@ -29,11 +29,6 @@ interface CacheData {
 	types: Record<string, TypeData>
 }
 
-interface SavedCache {
-	lastUserId?: number | null
-	types?: Record<string, { list?: unknown; lastPopulate?: number }>
-}
-
 /** Bundles use one cursor. Assets use one per batch of types. Null once done. */
 type Cursor = string | string[] | null
 
@@ -129,8 +124,14 @@ const OwnerAssetCache = {
 
 			setTimeout(() => {
 				this.markedDirty = false
-				btrLocalStorage.setItem("ownerAssetCache", this.data, {
-					replacer: (k, v) => (v instanceof Set ? Array.from(v) : v),
+				const types = Object.entries(this.data.types).map(([type, { list, lastPopulate }]) => [
+					type,
+					{ list: [...list], lastPopulate },
+				])
+
+				btrLocalStorage.setItem("ownerAssetCache", {
+					lastUserId: this.data.lastUserId,
+					types: Object.fromEntries(types),
 				})
 			}, 1e3)
 		}
@@ -328,32 +329,24 @@ const OwnerAssetCache = {
 		this.resetData()
 
 		try {
-			const savedCache = btrLocalStorage.getItem<SavedCache>("ownerAssetCache")
+			const savedCache = btrLocalStorage.getItem("ownerAssetCache")
 
 			if (savedCache) {
-				if (savedCache.types) {
-					for (const [type, next] of Object.entries(this.data.types)) {
-						const savedNext = savedCache.types[type]
-						if (!savedNext) {
-							continue
-						}
-
-						const { list, ...rest } = savedNext
-						Object.assign(next, rest)
-
-						if (Array.isArray(list)) {
-							next.list = new Set(list.filter(isId))
-						}
-
-						for (const id of next.list) {
-							this.markAsset(next, id, true)
-						}
+				for (const [type, next] of Object.entries(this.data.types)) {
+					const savedNext = savedCache.types[type]
+					if (!savedNext) {
+						continue
 					}
 
-					delete savedCache.types
+					next.lastPopulate = savedNext.lastPopulate
+					next.list = new Set(savedNext.list)
+
+					for (const id of next.list) {
+						this.markAsset(next, id, true)
+					}
 				}
 
-				Object.assign(this.data, savedCache)
+				this.data.lastUserId = savedCache.lastUserId
 			}
 		} catch (ex) {
 			console.error(ex)
