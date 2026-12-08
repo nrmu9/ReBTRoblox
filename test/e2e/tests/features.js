@@ -722,10 +722,6 @@ module.exports = [
 			await t.open(`/users/${RECIPIENT}/profile`)
 			await t.expectLoaded()
 
-			if (!t.needsOwnRequests(".btr-send-robux-dialog").length) {
-				return
-			}
-
 			// Roblox's menu opens on pointer events, so these are real presses.
 			await t.page.addStyleTag({ content: ".cookie-banner-bg { display: none !important; }" })
 			await t.expect("#user-profile-header-contextual-menu-button", { visible: true })
