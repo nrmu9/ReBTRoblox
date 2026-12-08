@@ -44,6 +44,8 @@ jobs:
 
       - run: npm run typecheck
 
+      - run: npm run typecheck:audit
+
       - run: npm run test:tooling
 
   unit:
