@@ -3,7 +3,7 @@ import { avatarOf } from "@/features/profile/userData"
 import { profileViewer } from "@/features/profile/viewer"
 import { observe, watch } from "@/dom/watch"
 import { html } from "@/dom/html"
-import { field, isId, isRecord } from "@/api/check"
+import { isId } from "@/api/check"
 import { find, findAll } from "@/dom/query"
 import { api, orNull } from "@/api"
 import { assetDetails } from "@/api/cache"
@@ -41,27 +41,15 @@ const cardsIn = (carousel: Element): Card[] =>
 
 /** What the avatar API says is worn, by asset id. */
 const wornTypes = async (userId: number): Promise<Map<number, number>> => {
-	const json = await avatarOf(userId)
+	const avatar = await avatarOf(userId)
 	const types = new Map<number, number>()
 
-	const assets = field(json, "assets")
-	const emotes = field(json, "emotes")
-
-	for (const asset of Array.isArray(assets) ? assets : []) {
-		if (
-			isRecord(asset) &&
-			isId(asset["id"]) &&
-			isRecord(asset["assetType"]) &&
-			isId(asset["assetType"]["id"])
-		) {
-			types.set(asset["id"], asset["assetType"]["id"])
-		}
+	for (const asset of avatar?.assets ?? []) {
+		types.set(asset.id, asset.assetType.id)
 	}
 
-	for (const emote of Array.isArray(emotes) ? emotes : []) {
-		if (isRecord(emote) && isId(emote["assetId"])) {
-			types.set(emote["assetId"], AssetType.EmoteAnimation)
-		}
+	for (const emote of avatar?.emotes ?? []) {
+		types.set(emote.assetId, AssetType.EmoteAnimation)
 	}
 
 	return types

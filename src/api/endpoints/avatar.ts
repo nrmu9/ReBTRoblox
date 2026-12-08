@@ -80,6 +80,7 @@ const readAppearance = shape({
 	scales: opt(readScales),
 	scale: opt(readScales),
 	playerAvatarType: opt(oneOf(PLAYER_TYPES), "R15"),
+	emotes: opt(list(shape({ assetId: asId })), []),
 })
 
 export type AvatarAppearance = Read<typeof readAppearance>
