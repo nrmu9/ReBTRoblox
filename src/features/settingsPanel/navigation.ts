@@ -3,21 +3,25 @@ import { html } from "@/dom/html"
 import { Navigation, type NavigationElement } from "@/features/navigation/navigation"
 import {
 	currentItems,
+	markedName,
 	NAV_LISTS,
+	NODE_CLASS,
+	ownName,
 	readHidden,
 	readOrder,
 	saveOrder,
 	setHidden,
+	type NavItemKey,
 } from "@/features/navigation/navOrder"
 import { SETTINGS } from "@/platform/settings"
 import type { OpenSettingsModal } from "@/features/settingsPanel/state"
-import { find, findAll, req, toArray } from "@/dom/query"
+import { find, findAll, req } from "@/dom/query"
 import { on } from "@/dom/events"
 
 // Our items keep their switches in navigation.elements. Others hide through the order lists.
 
 // Names for the items Roblox gives no text, by their key.
-const ITEM_NAMES: Record<string, string> = {
+const ITEM_NAMES: Readonly<Partial<Record<string, string>>> = {
 	"class:navbar-robux": "Robux",
 	"id:navbar-robux": "Robux",
 	"class:navbar-settings": "Settings",
@@ -29,12 +33,14 @@ const ITEM_NAMES: Record<string, string> = {
 	"id:btr-navbar-voice": "Voice status",
 	"id:btr-navbar-privacy": "Privacy",
 	"link:/plus?card": "Roblox Plus banner",
-}
+} satisfies Record<NavItemKey, string>
 
 /** Marked on the entry, or on the link inside it for a sidebar link that is only hidden. */
 const elementOf = (key: string, item?: HTMLElement) => {
-	if (key.startsWith("btr:")) {
-		return Navigation.elements[key.slice(4).replace(/#\d+$/, "")] ?? null
+	const own = ownName(key)
+
+	if (own !== null) {
+		return Navigation.elements[own] ?? null
 	}
 
 	// Hidden by a rule on the page rather than a marker on the item.
@@ -42,12 +48,8 @@ const elementOf = (key: string, item?: HTMLElement) => {
 		return Navigation.elements["sidebar_referral"] ?? null
 	}
 
-	const marker = item?.querySelector('[class*="btr-nav-node-"]')
-	const name =
-		marker &&
-		toArray(marker.classList)
-			.find((name) => name.startsWith("btr-nav-node-"))
-			?.slice(13)
+	const marker = item && find(item, `[class*="${NODE_CLASS}"]`)
+	const name = marker && markedName(marker)
 	return name ? (Navigation.elements[name] ?? null) : null
 }
 

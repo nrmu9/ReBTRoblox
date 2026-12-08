@@ -13,6 +13,24 @@ export const NAV_LISTS = [
 
 export type NavListName = (typeof NAV_LISTS)[number]["name"]
 
+/** Marks the nodes of one of our navigation elements. The element's name follows it. */
+export const NODE_CLASS = "btr-nav-node-"
+
+/** An item key starts with what it was found by. Repeats of a key on the page end in #1, #2 and so on. */
+export type NavItemKey = `${"btr" | "link" | "id" | "class" | "text"}:${string}`
+
+const OWN_KEY = "btr:"
+
+/** The name of the element whose marker class this node has. */
+export const markedName = (node: Element): string | null => {
+	const marker = toArray(node.classList).find((name) => name.startsWith(NODE_CLASS))
+	return marker ? marker.slice(NODE_CLASS.length) : null
+}
+
+/** The element name in a key of one of our own items. */
+export const ownName = (key: string): string | null =>
+	key.startsWith(OWN_KEY) ? key.slice(OWN_KEY.length).replace(/#\d+$/, "") : null
+
 export const linkKey = (href: string) => {
 	try {
 		const url = new URL(href, location.href)
@@ -35,11 +53,11 @@ export const linkKey = (href: string) => {
 }
 
 /** Stays the same across React renders. */
-const keyOf = (item: Element): string => {
-	const marker = toArray(item.classList).find((name) => name.startsWith("btr-nav-node-"))
+const keyOf = (item: Element): NavItemKey => {
+	const marked = markedName(item)
 
-	if (marker) {
-		return `btr:${marker.slice(13)}`
+	if (marked) {
+		return `${OWN_KEY}${marked}`
 	}
 
 	const anchor = expectFound("a bar item's link", item.querySelector("a[href]"))

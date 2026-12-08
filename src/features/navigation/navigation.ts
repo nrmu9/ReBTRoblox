@@ -11,7 +11,7 @@ import { defineFeature } from "@/runtime/define"
 import { find, findAll, req } from "@/dom/query"
 import { keepSpace } from "@/dom/holdSpace"
 import { EARLY_ADDED, EARLY_HIDDEN, type ElementState } from "@/features/navigation/earlyItems"
-import { initNavOrder } from "@/features/navigation/navOrder"
+import { initNavOrder, NODE_CLASS } from "@/features/navigation/navOrder"
 import { isNewShell } from "@/dom/hydration"
 import { on } from "@/dom/events"
 import { openActivityPanel } from "@/features/activity/open"
@@ -29,7 +29,7 @@ interface NavigationElementInfo {
 	nodeAdded?: (node: HTMLElement) => void
 	init?: () => void
 	/** Set on a setting by the element it belongs to. */
-	nodeSelector?: string
+	nodeClass?: string
 	parent?: NavigationElement
 }
 
@@ -39,7 +39,7 @@ type NavigationInfo = NavigationElementInfo & ThisType<NavigationElement>
 /** Settings register as elements too, hence the parent link. */
 export interface NavigationElement extends NavigationElementInfo {
 	name: string
-	nodeSelector: string
+	nodeClass: string
 	class: string
 	enabled: boolean
 	settings: Record<string, NavigationElement>
@@ -63,7 +63,7 @@ export const Navigation = {
 		const enabledByDefault = elementInfo.enabled !== false
 
 		const element: NavigationElement = (this.elements[name] = {
-			nodeSelector: `.btr-nav-node-${name}`,
+			nodeClass: `${NODE_CLASS}${name}`,
 			class: name,
 
 			update(node: HTMLElement) {
@@ -111,7 +111,7 @@ export const Navigation = {
 			},
 
 			updateAll() {
-				for (const node of findAll(document, this.nodeSelector)) {
+				for (const node of findAll(document, `.${this.nodeClass}`)) {
 					this.updateNode(node)
 					this.update?.(node)
 				}
@@ -130,14 +130,14 @@ export const Navigation = {
 			},
 
 			addNode(node: HTMLElement) {
-				node.classList.add(this.nodeSelector.slice(1))
+				node.classList.add(this.nodeClass)
 
 				this.updateNode(node)
 				this.nodeAdded?.(node)
 				this.update?.(node)
 
 				for (const setting of Object.values(this.settings)) {
-					if (setting.nodeSelector === this.nodeSelector) {
+					if (setting.nodeClass === this.nodeClass) {
 						setting.addNode?.(node)
 					}
 				}
@@ -156,7 +156,7 @@ export const Navigation = {
 
 		if (elementInfo.settings) {
 			for (const [name, setting] of Object.entries(elementInfo.settings)) {
-				setting.nodeSelector = element.nodeSelector
+				setting.nodeClass = element.nodeClass
 				setting.parent = element
 				setting.class ??= name
 				setting.update ??= null
@@ -464,7 +464,7 @@ export const Navigation = {
 			after: string,
 			make: (anchor: HTMLAnchorElement) => HTMLElement,
 		) => {
-			const nodeClass = element.nodeSelector.slice(1)
+			const { nodeClass } = element
 
 			watch<HTMLAnchorElement>(after, (anchor) => {
 				const item = anchor.parentElement
