@@ -112,7 +112,7 @@ const choose = async (key: PrivacyKey, value: string) => {
 	saving.delete(key)
 
 	if (failed) {
-		// Looked up again, as a reload in the meantime replaces the list.
+		// Looked up again because a reload in the meantime replaces the list.
 		const current = stateOf(key)
 		if (current) {
 			current.value = previous
@@ -336,7 +336,7 @@ const open = () => {
 const BAR = "ul.navbar-right"
 
 const attach = () => {
-	// Only ever the bar on the page: one React threw away would pull the button back, over and over.
+	// Only the bar currently on the page. Attaching to one React threw away would pull the button back in a loop.
 	const list = document.querySelector<HTMLElement>(BAR)
 
 	if (!list || !item || !SETTINGS.get(SETTING)) {
@@ -379,7 +379,7 @@ export const initPrivacyToggles = async (): Promise<void> => {
 	item = buildItem()
 	on(req(item, "button"), "click", () => (isOpen() ? close() : open()))
 
-	// React can render the bar again without what it didn't make, so it goes back in.
+	// React can render the bar again without elements it didn't make, so the button is put back.
 	watch<HTMLElement>(BAR, (list) => {
 		attach()
 		new MutationObserver(attach).observe(list, { childList: true })

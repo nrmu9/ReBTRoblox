@@ -10,7 +10,7 @@ const AUDIENCE = {
 	NoOne: "No one",
 }
 
-// Who can join you names the same audiences differently.
+// The join setting names the same audiences differently.
 const JOIN_AUDIENCE = {
 	All: "Everyone",
 	Followers: "Friends, followers & people I follow",
@@ -32,7 +32,7 @@ export type PrivacyKey = (typeof PRIVACY_SETTINGS)[number]["key"]
 export interface PrivacyChoice {
 	value: string
 	label: string
-	/** Why Roblox wants more than a click for this value, null if it doesn't. */
+	/** Why this value needs more than a click, or null. */
 	locked: string | null
 }
 
@@ -59,7 +59,7 @@ const LOCK_REASONS: Record<string, string> = {
 
 const CANT_CHANGE = "Can't be changed on your account"
 
-// Roblox marks values a narrower setting rules out as inherited, like joins wider than online status.
+// Roblox marks values ruled out by a narrower setting as Inherited. Joins can't be wider than online status, for example.
 const INHERITED_FROM: Partial<Record<PrivacyKey, string>> = {
 	whoCanJoinMeInExperiences: "Limited by your online status",
 }
@@ -82,7 +82,7 @@ export const valueLabel = (key: PrivacyKey, value: string): string => {
 	return labels[value] ?? value.replace(/([a-z])([A-Z])/g, "$1 $2")
 }
 
-/** Settings Roblox leaves out of the answer, or sends without a value, are left out. */
+/** Skips settings Roblox leaves out or sends without a value. */
 export const readPrivacy = (json: unknown): PrivacyState[] => {
 	if (!json || typeof json !== "object") {
 		return []
@@ -107,7 +107,7 @@ export const readPrivacy = (json: unknown): PrivacyState[] => {
 			}
 		}
 
-		// Roblox's order, and only values it offers that have a known meaning.
+		// Keeps the labels' order, which follows Roblox's page. Values without a label are dropped.
 		const choices = Object.entries(labels)
 			.filter(([choice]) => offered.has(choice))
 			.map(([choice, label]) => ({
@@ -131,12 +131,12 @@ export const readPrivacy = (json: unknown): PrivacyState[] => {
 	})
 }
 
-/** Roblox's error text when it gives one, so a refusal says why. */
+/** Prefers Roblox's own error text so a refusal says why. */
 export const saveError = (status: number, json: unknown): string => {
 	const errors = field(json, "errors")
 	const message = Array.isArray(errors) ? field(errors[0], "message") : undefined
 
-	// Some changes need a check (2-step verification and the like) only Roblox's own page runs.
+	// Some changes need a challenge like 2-step verification that only Roblox's own page can run.
 	if (typeof message === "string" && /challenge/i.test(message)) {
 		return "Roblox wants you to confirm this in its Privacy settings"
 	}

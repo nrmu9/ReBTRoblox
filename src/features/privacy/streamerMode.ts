@@ -1,14 +1,14 @@
 import { defineFeature } from "@/runtime/define"
 
-// The rows of "Devices where you're logged in"; css/early.css hides their locations.
+// The rows of "Devices where you're logged in". css/early.css hides their locations.
 const SESSION_ROW =
 	"ul:has(> li:first-child .icon-regular-circle-question):has(> li .icon-regular-chevron-large-right) > li:not(:first-child)"
 const HIDE = "btr-streamer-hide"
-// The session's dialog lists device, location, last active and delays; nothing else marks the location.
+// The session dialog lists device, location, last active and delays. Only its position marks the location.
 const DIALOG_LOCATION = '[role="dialog"] ul > li:nth-child(2) .text-body-medium'
 const OPEN_WAIT = 5000
 
-/** Streamer Mode: the location in the dialog a signed-in device opens. */
+/** Streamer Mode hides the location in a signed-in device's dialog. */
 export const streamerSessionsFeature = defineFeature({
 	id: "streamerSessions",
 	settings: "general.streamerMode",

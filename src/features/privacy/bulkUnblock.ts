@@ -43,7 +43,7 @@ const blockedIds = async (): Promise<number[] | null> => {
 	return [...new Set(ids)]
 }
 
-/** Rows only show names, so each is matched to its id by username. */
+/** Rows only show names. Each is matched to its id by username. */
 export const initBulkUnblock = (): void => {
 	const selected = new Set<number>()
 	const unblocked = new Set<number>()
@@ -51,7 +51,7 @@ export const initBulkUnblock = (): void => {
 	let loading = false
 	let users: Map<string, BulkItem> | null = null
 
-	// Select sits on the right above the bar, as on the friends and communities lists.
+	// Holds the load error, and Select when the heading is missing.
 	const head = html`<div class="btr-unblock-bar">
 		<span class="btr-unblock-error text-body-medium content-system-alert" hidden>
 			Couldn't load who you've blocked.
@@ -228,7 +228,7 @@ export const initBulkUnblock = (): void => {
 
 	watch(".blocked-list", (list) => {
 		list.before(head, bar)
-		// Select sits on the "Blocked users" heading, like the other bulk tools' headings.
+		// Select sits on the "Blocked users" heading like the other bulk tools.
 		const title = list.closest(".settings-container-v2")?.querySelector("h3.back-link")
 		title?.classList.add("btr-unblock-title")
 		;(title ?? head).append(toggle)
@@ -242,7 +242,7 @@ export const initBulkUnblock = (): void => {
 	})
 }
 
-// One bar for the document: the blocked list is drawn again on each visit to its tab.
+// One bar per document. The blocked list is drawn again on each visit to its tab.
 let started = false
 
 export const bulkUnblockFeature = defineFeature({
