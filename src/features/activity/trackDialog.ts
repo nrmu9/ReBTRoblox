@@ -221,13 +221,7 @@ const LOG_GROUPS = [
 	["changes", "Name and description"],
 ] as const
 
-/** Games and communities only log changes to their names and descriptions. */
-type TrackedChange = Extract<ProfileChangeEvent, { field: "name" | "description" }>
-
-type TrackedLogEvent = EventOfKind<"gameUpdated" | "shoutChanged" | "groupGameAdded"> | TrackedChange
-
-const isTrackedLogEvent = (event: EventOfKind<TrackedLogEvent["kind"]>): event is TrackedLogEvent =>
-	event.kind !== "profileChanged" || event.field === "name" || event.field === "description"
+type TrackedLogEvent = EventOfKind<"gameUpdated" | "shoutChanged" | "groupGameAdded" | "profileChanged">
 
 const logGroup = (event: TrackedLogEvent) => {
 	switch (event.kind) {
@@ -244,31 +238,32 @@ const logGroup = (event: TrackedLogEvent) => {
 	}
 }
 
-const changeEntry = (event: TrackedChange, item: HTMLElement, title: HTMLElement, body: HTMLElement) => {
-	switch (event.field) {
-		case "name":
-			item.prepend(icon("names"))
-			title.textContent = "Renamed"
-			body.append(swap(event.before, event.after))
-			break
-		case "description": {
-			item.prepend(icon("bio"))
-			title.textContent = "Description changed"
+const compare = (before: unknown, after: unknown) => {
+	const details = html`<details class="btr-change-details">
+		<summary>Compare</summary>
+		<div class="btr-change-before"></div>
+		<div class="btr-change-after"></div>
+	</details>`
 
-			const details = html`<details class="btr-change-details">
-				<summary>Compare</summary>
-				<div class="btr-change-before"></div>
-				<div class="btr-change-after"></div>
-			</details>`
+	req(details, ".btr-change-before").textContent = String(before || "(empty)")
+	req(details, ".btr-change-after").textContent = String(after || "(empty)")
+	return details
+}
 
-			req(details, ".btr-change-before").textContent = event.before || "(empty)"
-			req(details, ".btr-change-after").textContent = event.after || "(empty)"
-			body.append(details)
-			break
-		}
-		default:
-			assertNever(event, "tracked change")
+/** Games and communities only log changes to their names and descriptions. Anything else shows as the latter. */
+const changeEntry = (event: ProfileChangeEvent, item: HTMLElement, title: HTMLElement, body: HTMLElement) => {
+	if (event.field === "name") {
+		item.prepend(icon("names"))
+		title.textContent = "Renamed"
+		body.append(swap(event.before, event.after))
+		return
 	}
+
+	item.prepend(icon("bio"))
+	title.textContent = "Description changed"
+	body.append(
+		compare("before" in event ? event.before : undefined, "after" in event ? event.after : undefined),
+	)
 }
 
 const logEntry = (event: TrackedLogEvent) => {
@@ -334,14 +329,13 @@ const renderLog = async (
 	subject: number,
 	state: { group: string },
 ) => {
-	const events = (
+	const events =
 		(await getActivityEvents(subject, [
 			"gameUpdated",
 			"shoutChanged",
 			"groupGameAdded",
 			"profileChanged",
 		])) ?? []
-	).filter(isTrackedLogEvent)
 
 	if (!events.length) {
 		panel.replaceChildren(

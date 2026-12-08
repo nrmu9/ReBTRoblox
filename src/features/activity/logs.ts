@@ -710,6 +710,7 @@ const groupOf = (event: ProfileChangeEvent): ChangeGroup => {
 		case "followings":
 			return "followers"
 		case "isBanned":
+		case "other":
 			return "account"
 		default:
 			return assertNever(event, "profile change")
@@ -978,6 +979,9 @@ const changeEntry = (event: ProfileChangeEvent) => {
 		}
 		case "isBanned":
 			title.textContent = event.after ? "Account banned" : "Account unbanned"
+			break
+		case "other":
+			title.textContent = `${event.storedField} changed`
 			break
 		default:
 			assertNever(event, "profile change")

@@ -1,7 +1,12 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import { readState } from "@/features/activity/state"
+import { fieldOf } from "@/features/activity/events"
 import { readEvent, readPresence } from "@/features/activity/store"
+import { must } from "@/util"
+
+/** JSON leaves out keys holding undefined. */
+const definedOnly = (event: object): unknown => JSON.parse(JSON.stringify(event))
 
 // Values as earlier versions saved them. Each must read back as it was.
 
@@ -120,7 +125,6 @@ test("presence and events read as the database keeps them", () => {
 		gone: true,
 	})
 	assert.equal(readEvent({ ...sample, kind: "unknown" }), null)
-	assert.equal(readEvent({ ...sample, otherId: "2" }), null)
 })
 
 test("every kind of event reads back exactly as each version wrote it", () => {
@@ -190,26 +194,213 @@ test("every kind of event reads back exactly as each version wrote it", () => {
 	]
 
 	for (const event of written) {
-		assert.deepEqual(readEvent(event), event, `${event.kind} ${"field" in event ? event.field : ""}`)
+		// Keys left holding undefined read as missing.
+		assert.deepEqual(
+			readEvent(event),
+			definedOnly(event),
+			`${event.kind} ${"field" in event ? event.field : ""}`,
+		)
 	}
 })
 
-test("an event that fits no kind is skipped", () => {
+test("shapes from earlier versions read as the log showed them", () => {
+	const base = { id: 1, userId: 1, at: 50 }
+
+	// Before your own friends list left out hidden friends, on 2026-10-20.
+	assert.deepEqual(readEvent({ ...base, kind: "friendRemoved", otherId: -1 }), {
+		...base,
+		kind: "friendRemoved",
+		otherId: -1,
+	})
+	// Requests ended before 2026-10-22 guessed who ended them.
+	assert.equal(
+		fieldOf(must(readEvent({ ...base, kind: "requestDeclined", otherId: 2, field: "byYou" }))),
+		"byYou",
+	)
+	assert.equal(
+		fieldOf(must(readEvent({ ...base, kind: "requestDeclined", otherId: 2, field: "canceled" }))),
+		"canceled",
+	)
+	assert.equal(
+		fieldOf(must(readEvent({ ...base, kind: "followingRemoved", otherId: 2, field: "banned" }))),
+		"banned",
+	)
+	// Names straight from the users API, before 2026-11-30, could lack a display name.
+	assert.deepEqual(
+		readEvent({ ...base, kind: "profileChanged", field: "displayName", before: undefined, after: "New" }),
+		{ ...base, kind: "profileChanged", field: "displayName", before: "", after: "New" },
+	)
+	assert.deepEqual(
+		readEvent({ ...base, kind: "friendAdded", otherId: 2, name: "a", displayName: undefined }),
+		{ ...base, kind: "friendAdded", otherId: 2, name: "a" },
+	)
+	// A role Roblox left out was saved blank, at rank 0.
+	assert.deepEqual(
+		readEvent({
+			...base,
+			kind: "profileChanged",
+			field: "groupRole",
+			before: { id: 3, name: "B", role: "", rank: 0 },
+			after: { id: 3, name: "B", role: "Admin", rank: 200 },
+		}),
+		{
+			...base,
+			kind: "profileChanged",
+			field: "groupRole",
+			before: { id: 3, name: "B", role: "", rank: 0 },
+			after: { id: 3, name: "B", role: "Admin", rank: 200 },
+		},
+	)
+	// A build from before 2026-10-21, run after a newer one, read the new group entries as names.
+	assert.deepEqual(
+		readEvent({
+			...base,
+			kind: "profileChanged",
+			field: "groupLeft",
+			before: { id: 3, name: { name: "B", role: "Member", rank: 1 } },
+		}),
+		{ ...base, kind: "profileChanged", field: "groupLeft", before: { id: 3, name: "B" } },
+	)
+	// Before 2026-11-30 a favorite game without a root place kept the key.
+	assert.deepEqual(
+		readEvent({
+			...base,
+			kind: "profileChanged",
+			field: "favoriteAdded",
+			after: { kind: "game", id: 6, name: "G", placeId: undefined },
+		}),
+		{
+			...base,
+			kind: "profileChanged",
+			field: "favoriteAdded",
+			after: { kind: "game", id: 6, name: "G" },
+		},
+	)
+	assert.deepEqual(
+		readEvent({
+			...base,
+			kind: "profileChanged",
+			field: "avatar",
+			before: "a",
+			after: "b",
+			items: { added: [{ id: 7, name: "Item 7" }], removed: [] },
+		}),
+		{
+			...base,
+			kind: "profileChanged",
+			field: "avatar",
+			before: "a",
+			after: "b",
+			items: { added: [{ id: 7, name: "Item 7" }], removed: [] },
+		},
+	)
+})
+
+test("imported values of another shape read as the log showed them", () => {
 	const base = { userId: 1, at: 50 }
 
-	assert.equal(readEvent({ ...base, kind: "friendAdded" }), null, "no one it is about")
-	assert.equal(readEvent({ ...base, kind: "friendAdded", otherId: 2, field: "maybe" }), null)
-	assert.equal(
-		readEvent({ ...base, kind: "profileChanged", field: "pronouns", before: "a", after: "b" }),
-		null,
+	// Imports before 2026-12-08 kept whatever the file held.
+	assert.deepEqual(
+		readEvent({ ...base, kind: "friendAdded", otherId: 2, name: null, exact: "yes", gone: false }),
+		{ ...base, kind: "friendAdded", otherId: 2 },
+		"a key holding the wrong type is left out, not the event",
 	)
-	assert.equal(readEvent({ ...base, kind: "profileChanged", field: "name", after: "b" }), null)
-	assert.equal(readEvent({ ...base, kind: "profileChanged", field: "badge", after: { id: 4 } }), null)
-	assert.equal(
-		readEvent({ ...base, kind: "profileChanged", field: "avatar", before: "a", after: "b", items: [] }),
-		null,
+	assert.deepEqual(
+		readEvent({ ...base, kind: "friendRemoved", otherId: 2, field: "maybe" }),
+		{ ...base, kind: "friendRemoved", otherId: 2 },
+		"a reason this version doesn't know reads as none, which the log labelled the same",
 	)
-	assert.equal(readEvent({ ...base, kind: "sample", field: "players", after: "12" }), null)
-	assert.equal(readEvent({ ...base, kind: "sample", field: "rating", after: 1 }), null)
-	assert.equal(readEvent({ ...base, kind: "shoutChanged", after: { posterId: 2 } }), null)
+	assert.deepEqual(
+		readEvent({ ...base, kind: "profileChanged", field: "followers", before: "10", after: null }),
+		{ ...base, kind: "profileChanged", field: "followers", before: 10, after: 0 },
+		"counts as the log read them, with Number",
+	)
+	assert.deepEqual(readEvent({ ...base, kind: "sample", field: "players", after: "12" }), {
+		...base,
+		kind: "sample",
+		field: "players",
+		after: 12,
+	})
+	assert.deepEqual(
+		readEvent({ ...base, kind: "profileChanged", field: "isBanned", before: 0, after: "yes" }),
+		{ ...base, kind: "profileChanged", field: "isBanned", before: false, after: true },
+	)
+	assert.deepEqual(
+		readEvent({
+			...base,
+			kind: "profileChanged",
+			field: "favoriteRemoved",
+			before: { kind: "bundle", id: 8, name: "Kit" },
+		}),
+		{
+			...base,
+			kind: "profileChanged",
+			field: "favoriteRemoved",
+			before: { kind: "item", id: 8, name: "Kit" },
+		},
+		"anything but a game linked to the catalog",
+	)
+	assert.deepEqual(readEvent({ ...base, kind: "profileChanged", field: "badge", after: { id: 4 } }), {
+		...base,
+		kind: "profileChanged",
+		field: "badge",
+		after: { id: 4, name: "" },
+	})
+	assert.deepEqual(readEvent({ ...base, userId: -3, kind: "shoutChanged", after: { posterId: 2 } }), {
+		...base,
+		userId: -3,
+		kind: "shoutChanged",
+		after: { body: "", posterId: 2 },
+	})
+	assert.deepEqual(readEvent({ ...base, userId: -3, kind: "groupGameAdded", after: null }), {
+		...base,
+		userId: -3,
+		kind: "groupGameAdded",
+		after: {},
+	})
+	assert.deepEqual(readEvent({ ...base, userId: -4, kind: "gameUpdated" }), {
+		...base,
+		userId: -4,
+		kind: "gameUpdated",
+		after: { name: "" },
+	})
+})
+
+test("a change this version doesn't know is kept under its stored name", () => {
+	const base = { userId: 1, at: 50 }
+	const future = readEvent({ ...base, kind: "profileChanged", field: "pronouns", before: "a", after: "b" })
+
+	assert.deepEqual(future, {
+		...base,
+		kind: "profileChanged",
+		field: "other",
+		storedField: "pronouns",
+		before: "a",
+		after: "b",
+	})
+	assert.equal(fieldOf(must(future)), "pronouns", "imports still match it to the stored one")
+	assert.deepEqual(readEvent({ ...base, kind: "profileChanged", field: "groupJoined", after: "B" }), {
+		...base,
+		kind: "profileChanged",
+		field: "other",
+		storedField: "groupJoined",
+		after: "B",
+	})
+	assert.deepEqual(readEvent({ ...base, kind: "profileChanged" }), {
+		...base,
+		kind: "profileChanged",
+		field: "other",
+		storedField: undefined,
+	})
+})
+
+test("only events no version could show are skipped", () => {
+	const base = { userId: 1, at: 50 }
+
+	assert.equal(readEvent({ ...base, kind: "friendAdded" }), null, "every log linked to the other account")
+	assert.equal(readEvent({ ...base, kind: "friendAdded", otherId: "2" }), null)
+	assert.equal(readEvent({ ...base, kind: "sample", field: "rating", after: 1 }), null, "no chart drew it")
+	assert.equal(readEvent({ ...base, kind: "pinned" }), null, "every page reads by kind")
+	assert.equal(readEvent({ ...base, userId: "1", kind: "friendAdded", otherId: 2 }), null)
+	assert.equal(readEvent({ ...base, at: Number.NaN, kind: "friendAdded", otherId: 2 }), null)
 })

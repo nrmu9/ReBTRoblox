@@ -116,6 +116,8 @@ const changeSummary = (event: ProfileChangeEvent): string => {
 			return `Followers ${event.before} → ${event.after}`
 		case "followings":
 			return `Following ${event.before} → ${event.after}`
+		case "other":
+			return "Profile changed"
 		default:
 			return assertNever(event, "profile change")
 	}

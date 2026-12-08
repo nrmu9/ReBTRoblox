@@ -1,10 +1,11 @@
 import { isInt, isRecord } from "@/api/check"
 import { isOneOf } from "@/platform/pageInput"
-import { optionals } from "@/platform/idb"
 import { assertNever } from "@/util/never"
 
-// Events as the activity database keeps them. Old records read as they always did.
-// One that fits no member below is skipped.
+// Events as the activity database keeps them. The log is the only record of what happened, so
+// values of another shape are read into the closest member, and a change this version doesn't
+// know reads as an OtherChange. Only what no version could show is skipped: a kind not listed
+// here, a person event without the other account's id, or a count of a kind no chart draws.
 
 export const PEOPLE_KINDS = [
 	"friendAdded",
@@ -128,7 +129,17 @@ export type ProfileChange =
 	| { field: "favoriteRemoved"; before: Favorite }
 	| { field: CountField; before: number; after: number }
 
-export type ProfileField = ProfileChange["field"]
+/** A field this version doesn't know, or one whose values fit no member. Shown by its stored name. */
+export interface OtherChange {
+	field: "other"
+	storedField: string | undefined
+	before?: unknown
+	after?: unknown
+}
+
+export type StoredChange = ProfileChange | OtherChange
+
+export type ProfileField = StoredChange["field"]
 
 interface EventBase {
 	id?: number
@@ -150,7 +161,7 @@ export interface PeopleEvent extends EventBase {
 	field?: PeopleReason
 }
 
-export type ProfileChangeEvent = EventBase & { kind: "profileChanged" } & ProfileChange
+export type ProfileChangeEvent = EventBase & { kind: "profileChanged" } & StoredChange
 
 export interface SampleEvent extends EventBase {
 	kind: "sample"
@@ -198,19 +209,19 @@ export const ofKinds = <K extends EventKind>(events: readonly ActivityEvent[], k
 
 const isString = (value: unknown): value is string => typeof value === "string"
 
-const isNumber = (value: unknown): value is number => typeof value === "number"
-
-const isBoolean = (value: unknown): value is boolean => typeof value === "boolean"
-
-const isTrue = (value: unknown): value is true => value === true
-
 const isTime = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value)
 
-/** Missing, undefined or passing `test`. Some writers left keys holding undefined. */
-const maybe =
-	<T>(test: (value: unknown) => value is T) =>
-	(value: unknown): value is T | undefined =>
-		value === undefined || test(value)
+/** As the log always wrote text out, so a missing value is blank. */
+const textOf = (value: unknown): string => (typeof value === "string" ? value : String(value ?? ""))
+
+const optionalText = (value: unknown): string | undefined =>
+	value === undefined || value === null ? undefined : textOf(value)
+
+/** As the log always read numbers, so a missing one is NaN and null is 0. */
+const numberOf = (value: unknown): number => Number(value)
+
+const optionalNumber = (value: unknown): number | undefined =>
+	typeof value === "number" && Number.isFinite(value) ? value : undefined
 
 const isAvatarItem = (value: unknown): value is AvatarItem =>
 	isRecord(value) && isInt(value["id"]) && isString(value["name"])
@@ -222,111 +233,158 @@ const isItems = (value: unknown): value is WornItems =>
 	value["added"].every(isAvatarItem) &&
 	value["removed"].every(isAvatarItem)
 
-const isGroupRef = (value: unknown): value is GroupRef =>
-	isRecord(value) && isInt(value["id"]) && isString(value["name"])
-
-const isGroupRole = (value: unknown): value is GroupRole =>
-	isRecord(value) && isGroupRef(value) && isString(value["role"]) && isNumber(value["rank"])
-
-const isBadge = (value: unknown): value is EarnedBadge =>
-	isRecord(value) &&
-	isInt(value["id"]) &&
-	isString(value["name"]) &&
-	maybe(isInt)(value["placeId"]) &&
-	maybe(isString)(value["gameName"])
-
-const isFavorite = (value: unknown): value is Favorite =>
-	isRecord(value) &&
-	isOneOf(value["kind"], ["game", "item"]) &&
-	isInt(value["id"]) &&
-	isString(value["name"]) &&
-	maybe(isInt)(value["placeId"])
-
-const isGameUpdate = (value: unknown): value is GameUpdatedEvent["after"] =>
-	isRecord(value) && isString(value["name"])
-
-const isShout = (value: unknown): value is Shout =>
-	isRecord(value) &&
-	isString(value["body"]) &&
-	maybe(isInt)(value["posterId"]) &&
-	maybe(isString)(value["posterName"])
-
-const isPublishedGame = (value: unknown): value is PublishedGame =>
-	isRecord(value) &&
-	maybe(isInt)(value["id"]) &&
-	maybe(isString)(value["name"]) &&
-	maybe(isInt)(value["placeId"])
-
-const readChange = (json: Record<string, unknown>): ProfileChange | null => {
-	const { field, before, after } = json
-
-	if (!isString(field)) {
+/** A community as joined or left. Builds from before 2026-10-21 could store a role entry as the name. */
+const readGroup = (value: unknown): GroupRef | null => {
+	if (!isRecord(value)) {
 		return null
 	}
+
+	const name = value["name"]
+	return { id: numberOf(value["id"]), name: textOf(isRecord(name) ? name["name"] : name) }
+}
+
+const readRole = (value: unknown): GroupRole | null => {
+	const group = readGroup(value)
+	return group && isRecord(value)
+		? { ...group, role: textOf(value["role"]), rank: numberOf(value["rank"] ?? 0) }
+		: null
+}
+
+const readBadge = (value: unknown): EarnedBadge | null => {
+	if (!isRecord(value)) {
+		return null
+	}
+
+	const placeId = optionalNumber(value["placeId"])
+	const gameName = optionalText(value["gameName"])
+
+	return {
+		id: numberOf(value["id"]),
+		name: textOf(value["name"]),
+		...(placeId !== undefined ? { placeId } : {}),
+		...(gameName !== undefined ? { gameName } : {}),
+	}
+}
+
+/** Anything but a game showed as a catalog item. */
+const readFavorite = (value: unknown): Favorite | null => {
+	if (!isRecord(value)) {
+		return null
+	}
+
+	const placeId = optionalNumber(value["placeId"])
+
+	return {
+		kind: value["kind"] === "game" ? "game" : "item",
+		id: numberOf(value["id"]),
+		name: textOf(value["name"]),
+		...(placeId !== undefined ? { placeId } : {}),
+	}
+}
+
+const readShout = (value: unknown): Shout => {
+	const shout = isRecord(value) ? value : {}
+	const posterId = optionalNumber(shout["posterId"])
+	const posterName = optionalText(shout["posterName"])
+
+	return {
+		body: textOf(shout["body"]),
+		...(posterId !== undefined ? { posterId } : {}),
+		...(posterName !== undefined ? { posterName } : {}),
+	}
+}
+
+const readPublishedGame = (value: unknown): PublishedGame => {
+	const game = isRecord(value) ? value : {}
+	const id = optionalNumber(game["id"])
+	const name = optionalText(game["name"])
+	const placeId = optionalNumber(game["placeId"])
+
+	return {
+		...(id !== undefined ? { id } : {}),
+		...(name !== undefined ? { name } : {}),
+		...(placeId !== undefined ? { placeId } : {}),
+	}
+}
+
+const otherChange = (json: Record<string, unknown>): OtherChange => ({
+	field: "other",
+	storedField: optionalText(json["field"]),
+	...("before" in json ? { before: json["before"] } : {}),
+	...("after" in json ? { after: json["after"] } : {}),
+})
+
+const readChange = (json: Record<string, unknown>): StoredChange => {
+	const { field, before, after } = json
 
 	switch (field) {
 		case "name":
 		case "displayName":
 		case "description":
-			return isString(before) && isString(after) ? { field, before, after } : null
+			return { field, before: textOf(before), after: textOf(after) }
 		case "isBanned":
-			return isBoolean(before) && isBoolean(after) ? { field, before, after } : null
+			return { field, before: !!before, after: !!after }
 		case "avatar": {
 			const items = json["items"]
-
-			if (!isString(before) || !isString(after)) {
-				return null
+			return {
+				field,
+				before: textOf(before),
+				after: textOf(after),
+				...(isItems(items) ? { items } : {}),
 			}
-
-			return items === undefined
-				? { field, before, after }
-				: isItems(items)
-					? { field, before, after, items }
-					: null
 		}
-		case "groupJoined":
-			return isGroupRef(after) ? { field, after } : null
-		case "groupLeft":
-			return isGroupRef(before) ? { field, before } : null
-		case "groupRole":
-			return isGroupRole(before) && isGroupRole(after) ? { field, before, after } : null
-		case "badge":
-			return isBadge(after) ? { field, after } : null
-		case "favoriteAdded":
-			return isFavorite(after) ? { field, after } : null
-		case "favoriteRemoved":
-			return isFavorite(before) ? { field, before } : null
+		case "groupJoined": {
+			const group = readGroup(after)
+			return group ? { field, after: group } : otherChange(json)
+		}
+		case "groupLeft": {
+			const group = readGroup(before)
+			return group ? { field, before: group } : otherChange(json)
+		}
+		case "groupRole": {
+			const was = readRole(before)
+			const now = readRole(after)
+			return was && now ? { field, before: was, after: now } : otherChange(json)
+		}
+		case "badge": {
+			const badge = readBadge(after)
+			return badge ? { field, after: badge } : otherChange(json)
+		}
+		case "favoriteAdded": {
+			const favorite = readFavorite(after)
+			return favorite ? { field, after: favorite } : otherChange(json)
+		}
+		case "favoriteRemoved": {
+			const favorite = readFavorite(before)
+			return favorite ? { field, before: favorite } : otherChange(json)
+		}
 		case "friends":
 		case "followers":
 		case "followings":
-			return isNumber(before) && isNumber(after) ? { field, before, after } : null
+			return { field, before: numberOf(before), after: numberOf(after) }
 		default:
-			return null
+			return otherChange(json)
 	}
 }
 
-/** Keys any event may have, checked on every event as they always were. */
-interface Optionals {
-	id: number
-	exact: boolean
-	otherId: number
-	name: string
-	displayName: string
-	gone: true
-	field: string
-	items: WornItems
-}
-
+/** The other account must be known: the log always linked to it, and failed without it. */
 const readPeople = (json: Record<string, unknown>, base: EventBase, kind: PeopleKind): PeopleEvent | null => {
-	const { otherId } = json
-	const rest = optionals<Omit<PeopleEvent, keyof EventBase | "kind" | "otherId">>(json, {
-		name: isString,
-		displayName: isString,
-		gone: isTrue,
-		field: (field): field is PeopleReason => isOneOf(field, PEOPLE_REASONS),
-	})
+	const { otherId, field } = json
+	const name = optionalText(json["name"])
+	const displayName = optionalText(json["displayName"])
 
-	return rest && isInt(otherId) ? { ...base, kind, otherId, ...rest } : null
+	// A reason this version doesn't know reads as none, which the log always showed the same way.
+	return isInt(otherId)
+		? {
+				...base,
+				kind,
+				otherId,
+				...(name !== undefined ? { name } : {}),
+				...(displayName !== undefined ? { displayName } : {}),
+				...(json["gone"] === true ? { gone: true } : {}),
+				...(isOneOf(field, PEOPLE_REASONS) ? { field } : {}),
+			}
+		: null
 }
 
 const readOfKind = (
@@ -347,55 +405,51 @@ const readOfKind = (
 		case "requestSent":
 		case "requestDeclined":
 			return readPeople(json, base, kind)
-		case "profileChanged": {
-			const change = readChange(json)
-			return change && { ...base, kind, ...change }
-		}
+		case "profileChanged":
+			return { ...base, kind, ...readChange(json) }
 		case "sample":
-			return isOneOf(field, SAMPLE_FIELDS) && isNumber(after) ? { ...base, kind, field, after } : null
+			// The charts only ever drew these fields, each as a number.
+			return isOneOf(field, SAMPLE_FIELDS) ? { ...base, kind, field, after: numberOf(after) } : null
 		case "gameUpdated":
-			return isGameUpdate(after) ? { ...base, kind, after } : null
+			return { ...base, kind, after: { name: textOf(isRecord(after) ? after["name"] : undefined) } }
 		case "shoutChanged":
-			return isShout(after) ? { ...base, kind, after } : null
+			return { ...base, kind, after: readShout(after) }
 		case "groupGameAdded":
-			return isPublishedGame(after) ? { ...base, kind, after } : null
+			return { ...base, kind, after: readPublishedGame(after) }
 		default:
 			return assertNever(kind, "event kind")
 	}
 }
 
-/** An event as the database keeps it, or null for one that fits no kind. */
+/**
+ * An event as the database keeps it, or null for one no version could show.
+ * Every page of the log reads by user and time, or by kind, so the rest never appeared.
+ */
 export const readEvent = (json: unknown): ActivityEvent | null => {
 	if (!isRecord(json)) {
 		return null
 	}
 
-	const { userId, at, kind } = json
-	const rest = optionals<Optionals>(json, {
-		id: isInt,
-		exact: isBoolean,
-		otherId: isInt,
-		name: isString,
-		displayName: isString,
-		gone: isTrue,
-		field: isString,
-		items: isItems,
-	})
+	const { id, userId, at, kind, exact } = json
 
-	if (!rest || !isInt(userId) || !isTime(at) || !isOneOf(kind, EVENT_KINDS)) {
+	if (!isInt(userId) || !isTime(at) || !isOneOf(kind, EVENT_KINDS)) {
 		return null
 	}
 
 	const base: EventBase = {
-		...(rest.id !== undefined ? { id: rest.id } : {}),
+		...(isInt(id) ? { id } : {}),
 		userId,
 		at,
-		...(rest.exact !== undefined ? { exact: rest.exact } : {}),
+		...(typeof exact === "boolean" ? { exact } : {}),
 	}
 
 	return readOfKind(json, base, kind)
 }
 
-/** The kind's own detail: a profile change's field, a count's name or why someone came or went. */
-export const fieldOf = (event: ActivityEvent): ProfileField | SampleField | PeopleReason | undefined =>
-	"field" in event ? event.field : undefined
+/** The kind's own detail as stored: a profile change's field, a count's name or why someone came or went. */
+export const fieldOf = (event: ActivityEvent): string | undefined =>
+	event.kind === "profileChanged" && event.field === "other"
+		? event.storedField
+		: "field" in event
+			? event.field
+			: undefined
