@@ -716,4 +716,75 @@ module.exports = [
 			}
 		},
 	},
+	{
+		// Our dialog stands in for Roblox's only for Plus accounts, so the account's Plus is faked.
+		name: "send-robux-dialog",
+		async run(t) {
+			const RECIPIENT = "261"
+
+			t.fake("apis.roblox.com/profile-platform-api/v1/profiles/get", ({ body }) => {
+				const asked = JSON.parse(body || "{}")
+				const headerOnly =
+					asked.components?.length === 1 && asked.components[0].component === "UserProfileHeader"
+
+				return asked.profileId !== RECIPIENT && headerOnly
+					? {
+							json: {
+								profileId: asked.profileId,
+								components: { UserProfileHeader: { isRobloxPlus: true } },
+							},
+						}
+					: null
+			})
+			t.fake("apis.roblox.com/transfer/v1/robux-transfer/user-transfer-limit", {
+				json: { perTransferLimit: 1000, dailyLimit: 5000, monthlyLimit: 20000, isParentBound: false },
+			})
+			t.fake(/economy\.roblox\.com\/v1\/users\/\d+\/currency/, { json: { robux: 3000 } })
+			const sends = t.fake(
+				"apis.roblox.com/transfer/v1/robux-transfer/",
+				{ json: {} },
+				{ method: "POST" },
+			)
+
+			await t.open(`/users/${RECIPIENT}/profile`)
+			await t.expectLoaded()
+
+			if (!t.needsOwnRequests(".btr-send-robux-dialog").length) {
+				return
+			}
+
+			// Roblox's menu opens on pointer events, so these are real presses.
+			await t.page.addStyleTag({ content: ".cookie-banner-bg { display: none !important; }" })
+			await t.expect("#user-profile-header-contextual-menu-button", { visible: true })
+			await t.page.click("#user-profile-header-contextual-menu-button")
+			await t.expect(".btr-send-robux-menu-item", { visible: true })
+			await t.page.click(".btr-send-robux-menu-item")
+			await t.expect(".btr-send-robux-dialog .btr-send-robux-input")
+
+			const limits = await t.page.$eval(".btr-send-robux-dialog", (dialog) => dialog.textContent)
+			if (!/up to 1,000 Robux/.test(limits)) {
+				t.fail("the limits line doesn't name the faked 1,000 Robux per transfer")
+			}
+
+			const typeAmount = async (amount) => {
+				await t.page.$eval(".btr-send-robux-input", (input) => (input.value = ""))
+				await t.page.type(".btr-send-robux-input", amount)
+				return t.page.$eval(".btr-send-robux-actions button:last-child", (next) => next.disabled)
+			}
+
+			if (!(await typeAmount("2000"))) {
+				t.fail("Next stayed enabled for more than the per-transfer limit")
+			}
+			if (await typeAmount("25")) {
+				t.fail("Next stayed disabled for an allowed amount")
+			}
+
+			await t.click(".btr-send-robux-actions button:last-child")
+			await t.expect(".btr-send-robux-send")
+
+			if (sends.length) {
+				t.fail("the dialog started a transfer before Send was pressed")
+			}
+		},
+	},
 ]

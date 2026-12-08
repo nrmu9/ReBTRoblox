@@ -18,6 +18,7 @@ const READ_POSTS = [
 	/^https:\/\/apis\.roblox\.com\/marketplace-items\/v1\/items\/details$/,
 	/^https:\/\/apis\.roblox\.com\/marketplace-sales\/v1\/item\/[^/]+\/resellers$/,
 	/^https:\/\/apis\.roblox\.com\/experience-guidelines-api\/experience-guidelines\/get-age-recommendation$/,
+	/^https:\/\/apis\.roblox\.com\/experience-guidelines-service\/v2beta1\/batch-rating-display$/,
 	/^https:\/\/apis\.roblox\.com\/universal-app-configuration\/v1\/behaviors\/[^/]+\/content$/,
 	/^https:\/\/apis\.roblox\.com\/product-experimentation-platform\/v1\/projects\/\d+\/values$/,
 	/^https:\/\/apis\.roblox\.com\/guac-v2\/v1\/bundles\/[^/]+$/,
