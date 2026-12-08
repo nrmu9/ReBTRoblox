@@ -5,7 +5,7 @@ import { awarded } from "@/api/cache"
 import { clockFormat } from "@/util/clock"
 import { badgeIdOfUrl, earnedDay, earnedTitle } from "@/features/badges/earned"
 
-// Links that show together are dated together, in one call per 100.
+// Links that show together are dated together in one call per 100.
 const GATHER_WAIT = 20
 
 // ReBTRoblox's Badges cards, or Roblox's own tiles when the layout is off.
@@ -33,7 +33,7 @@ const showDate = (link: HTMLAnchorElement, date: string) => {
 	const line = html`<div class="${MUTED_LINE} ${DATE_CLASS}" title="${title}">
 		${earnedDay(date) || "Earned"}
 	</div>`
-	// Roblox's tile leaves an empty line for details; ReBTRoblox's card has none.
+	// Roblox's tile leaves an empty line for details. ReBTRoblox's card has none.
 	const meta = find(link, ".base-tile-metadata")
 
 	if (meta) {
@@ -51,7 +51,7 @@ const showDate = (link: HTMLAnchorElement, date: string) => {
 	}
 }
 
-/** Dates every badge on the profile by when userId earned it, again if a link is reused for another badge. */
+/** Dates every badge on the profile by when userId earned it. A link reused for another badge is dated again. */
 const dateBadgeLinks = (ctx: FeatureContext, userId: number) => {
 	// The badge each link was last dated for.
 	const datedFor = new WeakMap<HTMLAnchorElement, number | null>()

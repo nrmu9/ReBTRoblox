@@ -26,7 +26,7 @@ export const earnedDay = (date: string): string => {
 	return Number.isNaN(time) ? "" : dateFormat(new Date(time), "MMM D, YYYY")
 }
 
-/** "Earned Dec 6, 2026"; just "Earned" when Roblox sent no date. */
+/** "Earned Dec 6, 2026", or "Earned" when Roblox sent no date. */
 export const earnedLabel = (date: string): string => `Earned ${earnedDay(date)}`.trim()
 
 /** The hover text, with the time and how long ago: "Earned Dec 6, 2026, 6:10 AM (1 day ago)". */
@@ -57,7 +57,7 @@ export const compareSummary = (name: string, found: ReadonlyMap<number, Awarded>
 
 export type StatRow = [label: string, value: string]
 
-/** A badge page's extra stats, named as the game's badge list names them; any Roblox didn't send is left out. */
+/** A badge page's extra stats, named as the game's badge list names them. Stats Roblox didn't send are left out. */
 export const badgeStatRows = (stats: { wonYesterday: number | null; winRate: number | null }): StatRow[] => {
 	const rows: StatRow[] = []
 
