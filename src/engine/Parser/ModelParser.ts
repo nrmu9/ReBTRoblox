@@ -1,6 +1,7 @@
 import { assert, assertWarn, bufferToString, must } from "@/util"
 import { ByteReader } from "@/engine/Parser/ByteReader"
 import { yieldToMain } from "@/engine/yieldToMain"
+import { isOneOf } from "@/platform/pageInput"
 
 const RBXDataTypes = [
 	"Unknown",
@@ -122,7 +123,7 @@ export interface RBXProperty {
 	value: RBXValue
 }
 
-const isDataType = (type: string): type is RBXDataType => (RBXDataTypes as readonly string[]).includes(type)
+const isDataType = (type: string): type is RBXDataType => isOneOf(type, RBXDataTypes)
 
 const RBXInstanceUtils = {
 	findFirstChild(target: RBXInstance | RBXInstance[], name: string, recursive = false): RBXInstance | null {

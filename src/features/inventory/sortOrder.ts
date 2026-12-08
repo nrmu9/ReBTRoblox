@@ -1,5 +1,6 @@
 import { dateFormat } from "@/util/date"
 import { asRecord } from "@/api/check"
+import { isOneOf } from "@/platform/pageInput"
 
 // The page world imports this file too. Code only the content script needs belongs elsewhere to stay out of inject.js.
 
@@ -28,8 +29,7 @@ export const SORT_SETTINGS = {
 	favorites: "inventory.favoritesSort",
 } as const satisfies Record<ItemsPage, string>
 
-export const isItemSort = (value: unknown): value is ItemSort =>
-	typeof value === "string" && (ITEM_SORTS as readonly string[]).includes(value)
+export const isItemSort = (value: unknown): value is ItemSort => isOneOf(value, ITEM_SORTS)
 
 const ITEMS_PATH = /^(?:\/[a-z]{2}(?:-[a-z]{2,3})?)?\/users\/(?:\d+\/)?(inventory|favorites)\/?$/i
 

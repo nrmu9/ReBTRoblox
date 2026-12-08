@@ -1,4 +1,5 @@
-import { asRecord } from "@/api/check"
+import { asRecord, isInt } from "@/api/check"
+import { isOneOf } from "@/platform/pageInput"
 
 // Only dependency-free imports, so the Insights view can use these without pulling the page script's modules into main.js.
 
@@ -90,7 +91,7 @@ export type InsightsRange =
 	/** Picked by dragging across a chart. Both are local midnights, and to is the day after the last. */
 	| { type: "custom"; from: number; to: number }
 
-export const isLastMonths = (value: unknown): value is LastMonths => LAST_MONTHS.includes(value as LastMonths)
+export const isLastMonths = (value: unknown): value is LastMonths => isOneOf(value, LAST_MONTHS)
 
 const MONTH_KEY = /^\d{4}-(0[1-9]|1[0-2])$/
 
@@ -108,9 +109,7 @@ export const readRange = (value: unknown): InsightsRange | null => {
 				? { type: "month", month: range["month"] }
 				: null
 		case "year":
-			return Number.isSafeInteger(range["year"])
-				? { type: "year", year: range["year"] as number }
-				: null
+			return isInt(range["year"]) ? { type: "year", year: range["year"] } : null
 		case "all":
 			return { type: "all" }
 		case "custom": {

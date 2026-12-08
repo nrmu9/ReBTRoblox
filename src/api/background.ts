@@ -2,6 +2,7 @@ import { callApi, type ParamsOf, type ResultOf } from "@/api"
 import type { AssetLookup } from "@/api/endpoints/assets"
 import { ApiError, isApiError, type ApiErrorKind } from "@/api/request"
 import { backgroundScript, contentScript } from "@/platform/messaging"
+import { isOneOf } from "@/platform/pageInput"
 
 /** Chrome applies the page's CORS to content scripts, and these endpoints fail it. */
 export const BACKGROUND_ENDPOINTS = ["assets.locate", "store.passInfo"] as const
@@ -12,7 +13,7 @@ export type BackgroundAnswer =
 	{ ok: true; result: unknown } | { ok: false; kind: ApiErrorKind; status: number; url: string }
 
 const isBackgroundEndpoint = (name: unknown): name is BackgroundEndpoint =>
-	(BACKGROUND_ENDPOINTS as readonly unknown[]).includes(name)
+	isOneOf(name, BACKGROUND_ENDPOINTS)
 
 export const inBackground = async <N extends BackgroundEndpoint>(
 	name: N,

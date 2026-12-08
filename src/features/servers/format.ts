@@ -1,4 +1,4 @@
-import { isRecord } from "@/platform/pageInput"
+import { isOneOf, isRecord } from "@/platform/pageInput"
 import type { ServerDetails, ServerJoinInfo, ServerLocation } from "@/platform/messages"
 import { DAY, HOUR, MINUTE, SECOND } from "@/util/time"
 import { FULL_STATUSES, JoinStatus } from "@/api/enums"
@@ -93,8 +93,7 @@ export const performanceOf = (fps: unknown): { percent: number; low: boolean } |
 
 export type ServerBlock = "full" | "held" | "paid" | "private" | "ended" | "denied"
 
-export const isFullStatus = (status: number | null | undefined): boolean =>
-	(FULL_STATUSES as readonly unknown[]).includes(status)
+export const isFullStatus = (status: number | null | undefined): boolean => isOneOf(status, FULL_STATUSES)
 
 // Some lookup tables suffix AWS data centers with " (AWS)".
 const AWS = / \(AWS\)$/

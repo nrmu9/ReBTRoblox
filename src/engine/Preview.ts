@@ -18,6 +18,7 @@ import { loggedInUserPromise } from "@/runtime/user"
 import { defaultClothingOf, type DefaultClothing } from "@/engine/Avatar/defaultClothing"
 import { find, findAll, req } from "@/dom/query"
 import { EventEmitter } from "@/engine/EventEmitter"
+import { isOneOf } from "@/platform/pageInput"
 import { on, off } from "@/dom/events"
 import { menu, menuItem, type Menu } from "@/ui/menu"
 import { onOutsidePress } from "@/ui/layers"
@@ -130,8 +131,7 @@ const keepIfGood = <T>(key: string, load: () => Promise<T | null>): Promise<T> =
 
 const isAvatarOutfit = (data: AvatarAppearance | null): data is AvatarOutfit => data?.outfitType === "Avatar"
 
-const isScaleName = (name: string | undefined): name is ScaleName =>
-	(SCALE_NAMES as readonly (string | undefined)[]).includes(name)
+const isScaleName = (name: string | undefined): name is ScaleName => isOneOf(name, SCALE_NAMES)
 
 const isOutfitChoice = (target: string): target is OutfitChoice =>
 	["custom", "current", "bundle", "default"].includes(target) || target.startsWith("plr-")

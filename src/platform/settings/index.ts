@@ -22,6 +22,7 @@ import type {
 import { SHARED_DATA } from "@/platform/sharedData"
 import type { SettingDef } from "@/platform/settings/declare"
 import { storage } from "@/platform/extensionStorage"
+import { isOneOf } from "@/platform/pageInput"
 
 export { DEFAULT_SETTINGS, getSettingDef, SETTING_PATHS }
 export type {
@@ -92,11 +93,7 @@ const messageOf = (error: unknown) => (error instanceof Error ? error.message : 
 const isValid = (path: string, value: unknown) => {
 	const def = getSettingDef(path)
 
-	return (
-		!!def &&
-		typeof value === typeof def.value &&
-		(!def.validValues || def.validValues.includes(value as string))
-	)
+	return !!def && typeof value === typeof def.value && (!def.validValues || isOneOf(value, def.validValues))
 }
 
 const requireLoaded = () => {

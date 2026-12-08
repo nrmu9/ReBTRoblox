@@ -4,7 +4,7 @@ import { eagerHookSettings, type EagerHookName } from "@/pageWorld/eagerHooks"
 import type { SettingPath, SettingValue } from "@/platform/settings"
 import type { ElementOf, WaitOptions, WatchOptions } from "@/dom/watch"
 import type { EventFor, EventName } from "@/dom/events"
-import { isList } from "@/platform/pageInput"
+import { isList, isOneOf } from "@/platform/pageInput"
 
 /** A feature listing one of these runs once per document on that host. */
 export const SITES = ["www", "create"] as const
@@ -118,7 +118,7 @@ export const defineFeature = <const Id extends string, const Scope extends Featu
 		throw new Error(`Feature "${definition.id}" needs an id and at least one page`)
 	}
 
-	const siteWide = pages.some((page) => (SITES as readonly string[]).includes(page))
+	const siteWide = pages.some((page) => isOneOf(page, SITES))
 
 	if (siteWide && pages.length > 1) {
 		throw new Error(`Feature "${definition.id}" mixes a site-wide scope with pages`)

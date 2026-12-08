@@ -1,6 +1,7 @@
 import { api, orNull } from "@/api"
 import { storage } from "@/platform/extensionStorage"
 import { delay } from "@/util"
+import { isOneOf } from "@/platform/pageInput"
 import { isSale } from "@/features/spending/earnData"
 import { netRefunds, type ScanStatus, type SpendRecord } from "@/features/spending/data"
 import {
@@ -254,9 +255,7 @@ export const insightsFor = async (
 			unread: reconciled.unread.reduce((sum, entry) => sum + Math.abs(entry.robux), 0),
 		},
 		stale: Object.fromEntries(
-			Object.entries(reconciled.stale).filter(([kind]) =>
-				(scope.kinds as readonly string[]).includes(kind),
-			),
+			Object.entries(reconciled.stale).filter(([kind]) => isOneOf(kind, scope.kinds)),
 		),
 		updating: found.updating,
 	}
