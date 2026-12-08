@@ -154,9 +154,19 @@ export const backgroundScript = {
 	},
 
 	send<K extends BackgroundMessage>(name: K, ...args: SendArgs<K>) {
-		const callback = (typeof args[0] === "function" ? args[0] : args[1]) as
-			((answer: unknown) => void) | undefined
-		const data = typeof args[0] === "function" ? null : (args[0] ?? null)
+		const parts: [callback?: AnswerCallback<K>] | [data: MessageData<K>, callback?: AnswerCallback<K>] =
+			args
+		const [first, second] = parts
+		const callback = typeof first === "function" ? first : second
+
+		this.request(name, typeof first === "function" ? null : (first ?? null), callback)
+	},
+
+	request<K extends BackgroundMessage>(
+		name: K,
+		data: MessageData<K> | null,
+		callback: AnswerCallback<K> | undefined,
+	) {
 		const info: PortRequest = { name, data }
 
 		if (!this.port) {
@@ -171,7 +181,9 @@ export const backgroundScript = {
 			}
 
 			const id = (info.id = this.responseCounter++)
-			this.pending[id] = { request: info, callback, answered: false, resent: false }
+			// Answers cross the port untyped. Only the message table says they match the name.
+			const portCallback = callback as (answer: unknown) => void
+			this.pending[id] = { request: info, callback: portCallback, answered: false, resent: false }
 		}
 
 		if (this.port && !this.post(info)) {
@@ -212,10 +224,8 @@ export const backgroundScript = {
 
 	/** Resolves with the first answer only. */
 	ask<K extends BackgroundMessage>(name: K, ...data: AskArgs<K>): Promise<MessageAnswer<K> | undefined> {
-		return new Promise((resolve) => {
-			const send = this.send as (name: string, ...args: unknown[]) => void
-			send.call(this, name, ...data, resolve)
-		})
+		const [value]: [] | [data: MessageData<K>] = data
+		return new Promise((resolve) => this.request(name, value ?? null, resolve))
 	},
 }
 
@@ -244,8 +254,7 @@ export const injectScript = {
 	messageListeners: {} as Record<string, PageListener[]>,
 
 	call<K extends InjectedName>(name: K, ...args: Parameters<InjectedFunctions[K]>) {
-		const send = this.send as (action: "call", ...rest: unknown[]) => void
-		send.call(this, "call", name, args)
+		this.send("call", name, args)
 	},
 
 	send<K extends keyof InjectEvents>(action: K, ...args: InjectEvents[K]) {
@@ -411,14 +420,22 @@ export const contentScript = {
 			return
 		}
 
-		this.handlers.set(name, handler as unknown as AnyHandler)
+		// Port data is untyped. Only the message table says it matches the name.
+		this.handlers.set(name, (data, respond, port) => handler(data as MessageData<K>, respond, port))
 	},
 
 	listenAll(handlers: Handlers): void {
-		for (const [name, handler] of Object.entries(handlers)) {
+		const add = <K extends BackgroundMessage>(name: K) => {
+			const handler = handlers[name]
+
 			if (handler) {
-				this.listen(name as BackgroundMessage, handler as MessageHandler<BackgroundMessage>)
+				this.listen(name, handler)
 			}
+		}
+
+		// Object.keys gives strings. Handlers has no other keys.
+		for (const name of Object.keys(handlers)) {
+			add(name as BackgroundMessage)
 		}
 	},
 }

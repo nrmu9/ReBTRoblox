@@ -67,13 +67,17 @@ type Caller<S> =
 
 export type Api = { [G in Group]: { [K in keyof Registry[G]]: Caller<Registry[G][K]> } }
 
-const modules: Record<string, () => Promise<Record<string, unknown>>> = MODULES
+/** Each group's module exports its endpoints under the group's name. */
+const modules: { readonly [G in Group]: () => Promise<Readonly<Record<G, Table>>> } = MODULES
 const loading = new Map<string, Promise<Table>>()
 const loaded = new Map<string, Table>()
 
+const isGroup = (group: string): group is Group => Object.hasOwn(MODULES, group)
+
+const tableOf = async <G extends Group>(group: G): Promise<Table> => (await modules[group]())[group]
+
 const importGroup = async (group: string): Promise<Table> => {
-	const module = await modules[group]?.()
-	const endpoints = module?.[group] as Table | undefined
+	const endpoints = isGroup(group) ? await tableOf(group) : undefined
 
 	if (!endpoints) {
 		throw new Error(`${group} has no endpoints`)
@@ -103,7 +107,7 @@ export const loadEndpoints = async (): Promise<Record<string, Table>> => {
 }
 
 /** Only for a group a call has loaded. */
-export const endpointOf = <N extends EndpointName>(name: N): SpecOf<N> => {
+export const endpointOf = <N extends EndpointName>(name: N): Endpoint<ParamsOf<N>, ResultOf<N>> => {
 	const [group = "", key = ""] = name.split(".")
 	const endpoint = loaded.get(group)?.[key]
 
@@ -111,10 +115,11 @@ export const endpointOf = <N extends EndpointName>(name: N): SpecOf<N> => {
 		throw new Error(`${name} has not loaded`)
 	}
 
-	return endpoint as SpecOf<N>
+	// Tables are kept by their text names, so only the registry's types say which endpoint this is.
+	return endpoint as Endpoint<ParamsOf<N>, ResultOf<N>>
 }
 
-const loadEndpoint = <N extends EndpointName>(name: N): Promise<SpecOf<N>> =>
+const loadEndpoint = <N extends EndpointName>(name: N): Promise<Endpoint<ParamsOf<N>, ResultOf<N>>> =>
 	loadGroup(name.slice(0, name.indexOf("."))).then(
 		() => endpointOf(name),
 		() => {
@@ -135,8 +140,7 @@ export const callApi = <N extends EndpointName>(
 	params: ParamsOf<N>,
 	options?: CallOptions,
 ): Promise<ResultOf<N>> =>
-	loadEndpoint(name).then((spec) => {
-		const endpoint = spec as Endpoint<ParamsOf<N>, ResultOf<N>>
+	loadEndpoint(name).then((endpoint) => {
 		const answer = callEndpoint(name, endpoint, params, options)
 
 		if (endpoint.write) {
@@ -156,14 +160,11 @@ export const callApiWith = <N extends EndpointName, T>(
 	parse: (json: unknown) => T | null,
 	options?: CallOptions,
 ): Promise<T> =>
-	loadEndpoint(name).then((spec) => {
-		const endpoint = spec as Endpoint<ParamsOf<N>, unknown>
-		return callEndpoint(name, { ...endpoint, parse }, params, options)
-	})
+	loadEndpoint(name).then((endpoint) => callEndpoint(name, { ...endpoint, parse }, params, options))
 
 /** For a write sent through Roblox's own page client. */
 export const guardWrite = async (name: EndpointName, url: string): Promise<void> => {
-	const endpoint = (await loadEndpoint(name)) as Endpoint<unknown, unknown>
+	const endpoint = await loadEndpoint(name)
 
 	if (endpoint.write && (await writesBlocked())) {
 		noteBlocked(name, endpoint.what, url)
@@ -178,8 +179,8 @@ const callersOf = (group: string): Record<string, unknown> =>
 		{
 			get: (callers, key) =>
 				typeof key === "string"
-					? (callers[key] ??= (params: unknown, options?: CallOptions) =>
-							callApi(`${group}.${key}` as EndpointName, params as never, options))
+					? (callers[key] ??= (params: ParamsOf<EndpointName>, options?: CallOptions) =>
+							callApi(`${group}.${key}` as EndpointName, params, options))
 					: undefined,
 		},
 	)

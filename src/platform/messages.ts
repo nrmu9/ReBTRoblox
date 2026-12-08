@@ -250,7 +250,8 @@ export type ServerDetails =
 export type InjectedName = keyof InjectedFunctions
 
 export interface InjectEvents {
-	call: { [K in InjectedName]: [name: K, args: Parameters<InjectedFunctions[K]>] }[InjectedName]
+	/** injectScript.call checks the arguments against the function. */
+	call: [name: InjectedName, args: readonly unknown[]]
 	/** A feature's page hook. Called each time the feature starts but installed only the first time. */
 	hook: [name: PageHookName]
 	updateSettings: [settings: PageSettings, cashOption: CashOption]

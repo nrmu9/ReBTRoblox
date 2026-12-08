@@ -1,6 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { backgroundScript, contentScript } from "@/platform/messaging"
+import { backgroundScript, contentScript, injectScript } from "@/platform/messaging"
 import { asRobloxClient } from "@/platform/netRules"
 import { dateFormat, dateSince } from "@/util/date"
 import { formatNumber } from "@/util"
@@ -137,4 +137,51 @@ test("numbers are grouped, and text that isn't a number is left alone", () => {
 	assert.equal(formatNumber(0.125), "0.125")
 	assert.equal(formatNumber("n/a"), "n/a")
 	assert.equal(formatNumber(""), "")
+})
+
+// Checked by tsc, which fails if an expected error goes away. The calls themselves never run.
+const messageChecks = () => {
+	backgroundScript.send("errorLogClear")
+	backgroundScript.send("tabUnlock", { name: "x" })
+	backgroundScript.send("tabLock", { name: "x", ifAvailable: true }, (held) => {
+		const known: boolean | undefined = held
+		return known
+	})
+	const asked: Promise<boolean | undefined> = backgroundScript.ask("tabLock", {
+		name: "x",
+		ifAvailable: true,
+	})
+
+	// @ts-expect-error not a message
+	backgroundScript.send("tabUnlok", { name: "x" })
+	// @ts-expect-error tabUnlock takes data
+	backgroundScript.send("tabUnlock")
+	// @ts-expect-error the answer is a boolean
+	backgroundScript.send("tabLock", { name: "x", ifAvailable: true }, (held: string) => held)
+	// @ts-expect-error errorLogClear takes no data
+	void backgroundScript.ask("errorLogClear", 1)
+	// @ts-expect-error the answer is a boolean
+	const wrongAnswer: Promise<string | undefined> = backgroundScript.ask("tabLock", {
+		name: "x",
+		ifAvailable: true,
+	})
+
+	contentScript.listen("tabLock", (data, respond) => respond(data.ifAvailable))
+	contentScript.listenAll({ tabUnlock: (data) => data.name })
+	// @ts-expect-error tabLock answers a boolean
+	contentScript.listen("tabLock", (_data, respond) => respond("yes"))
+	// @ts-expect-error tabUnlock's data is not a number
+	contentScript.listenAll({ tabUnlock: (data: number) => data })
+
+	injectScript.call("avatarSearchShow", [])
+	// @ts-expect-error avatarSearchShow takes a list
+	injectScript.call("avatarSearchShow", 5)
+	// @ts-expect-error not an injected function
+	injectScript.call("avatarSearchShw", [])
+
+	return [asked, wrongAnswer]
+}
+
+test("the message types compile (checked by tsc)", () => {
+	assert.equal(typeof messageChecks, "function")
 })
