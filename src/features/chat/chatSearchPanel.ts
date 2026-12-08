@@ -15,13 +15,13 @@ interface History {
 	cursor: string | null
 	done: boolean
 	loading: Promise<void> | null
-	/** Messages the running load reads up to; a later search can raise it. */
+	/** How many messages the running load reads. A later search can raise it. */
 	want: number
-	/** Told of each page read: the newest search, so a reopened panel follows along. */
+	/** The newest search's callback, run after each page so a reopened panel follows along. */
 	notify: (() => void) | null
 }
 
-// Roblox's own chat shares the limit, so a refusal waits this long before one more try.
+// Roblox's own chat shares the rate limit. A refusal waits this long before one retry.
 const REFUSED_WAIT = 2000
 
 const isRefused = (err: unknown) => isApiError(err) && err.status === 429
@@ -183,7 +183,7 @@ export const attachSearch = (shell: HTMLElement, button: HTMLButtonElement) => {
 	const conversationId = () => shell.dataset["btrConversation"] ?? ""
 	let panel: HTMLElement | null = null
 
-	// Slides out, then goes; another open in the meantime gets a panel of its own.
+	// The panel slides out before it is removed. Opening again meanwhile makes a new panel.
 	const close = () => {
 		const closing = panel
 		panel = null
@@ -380,7 +380,7 @@ export const attachSearch = (shell: HTMLElement, button: HTMLButtonElement) => {
 		input.focus()
 		render()
 
-		// Back from a jump that could not reach the message: its context instead.
+		// A jump that could not reach the message reopens here to show its context.
 		if (shown) {
 			input.value = shown.query
 			clear.hidden = false

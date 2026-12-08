@@ -32,7 +32,7 @@ interface VoiceState {
 	until?: number | undefined
 }
 
-/** A protobuf timestamp (Seconds is a string); lower case and date strings accepted too. */
+/** Reads a protobuf timestamp whose Seconds is a string. Lower case keys and date strings work too. */
 const readBanEnd = (value: unknown): number | undefined => {
 	let ms = Number.NaN
 
@@ -75,7 +75,7 @@ const readState = (settings: VoiceSettingsResponse, now: number): VoiceState => 
 		return { kind: "off", label: "Voice chat is off" }
 	}
 
-	// Left false by the same stale ban, so it cannot speak for itself here.
+	// A stale ban leaves this false, so it is ignored then.
 	if (settings.isVoiceEnabled === false && !staleBan) {
 		return { kind: "unavailable", label: "Voice chat is unavailable" }
 	}
@@ -206,7 +206,7 @@ function render(): void {
 	setTicking(!!countdown)
 }
 
-/** A ban's end gets a timeout of its own, as a background tab throttles the countdown. */
+/** A ban's end gets its own timeout because background tabs throttle the countdown. */
 const nextPollDelay = (now: number): number => {
 	if (!settings) {
 		return RETRY_INTERVAL
@@ -238,7 +238,7 @@ async function refresh(): Promise<void> {
 		settings = await api.chat.voiceSettings()
 		lastFetch = Date.now()
 	} catch (ex) {
-		// A failed poll hides the icon rather than showing a state we cannot vouch for.
+		// A failed poll hides the icon rather than show an unconfirmed state.
 		settings = null
 	} finally {
 		fetching = false
@@ -291,7 +291,7 @@ export const btrVoiceStatus = {
 
 		SETTINGS.onChange(SETTING, apply)
 
-		// Roblox says live when your voice status changes, such as a suspension ending early.
+		// Roblox announces voice status changes live, such as a suspension ending early.
 		storage.onChanged("voiceChangedAt", () => {
 			if (SETTINGS.get(SETTING)) {
 				void refresh()

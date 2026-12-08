@@ -9,7 +9,7 @@ const applyClasses = (ctx: FeatureContext) => {
 	document.body?.classList.toggle("btr-minimize-chat", isMinimized(ctx))
 }
 
-/** Open chats sit against the full width even when the list collapses, and :has() can't nest. */
+/** Open chats keep the full width even when the list collapses. :has() can't nest, so a class marks it. */
 const watchCollapse = (root: HTMLElement, signal: AbortSignal) => {
 	let section: Element | null = null
 	let sectionWatch: AbortController | null = null
@@ -45,7 +45,7 @@ export const chatLayoutFeature = defineFeature({
 		let root: HTMLElement | null = null
 		let collapse: AbortController | null = null
 
-		// css reads the collapsed class only while minimized.
+		// CSS reads the collapsed class only while minimized.
 		const apply = () => {
 			applyClasses(ctx)
 
