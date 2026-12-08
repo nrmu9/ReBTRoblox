@@ -113,3 +113,15 @@ test("a profile keeps the components the features read", () => {
 		},
 	})
 })
+
+test("a user profile's menu reads the same flat or grouped", () => {
+	// Recorded: most user profiles send the menu as groups.
+	const grouped = readProfile({
+		profileId: 161,
+		components: {
+			Actions: { buttons: [{ type: "AddFriend" }], contextual: [["Follow", "Unblock", "Report"]] },
+		},
+	})
+
+	assert.deepEqual(grouped?.components.Actions?.contextual, ["Follow", "Unblock", "Report"])
+})

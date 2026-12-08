@@ -55,9 +55,13 @@ const readAbout = shape({
 	joinDateTime: opt(isoTime),
 })
 
+/** The menu's entries. Roblox sends them flat or in groups. */
+const menuEntries: Reader<string[]> = (value) =>
+	Array.isArray(value) ? value.flat().filter((entry): entry is string => typeof entry === "string") : null
+
 const readActions = shape({
 	buttons: opt(list(shape({ type: str })), []),
-	contextual: opt(list(str), []),
+	contextual: opt(menuEntries, []),
 })
 
 const readHeaderCounts = shape({
