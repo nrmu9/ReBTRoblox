@@ -3,9 +3,55 @@ import { loggedInUserPromise } from "@/runtime/user"
 import { watch } from "@/dom/watch"
 import { SETTINGS } from "@/platform/settings"
 import { profileViewer } from "@/features/profile/viewer"
-import { findUserId, hasRobloxPlus } from "@/features/robux/transferData"
+import { api, orNull } from "@/api"
+import { btrLocalStorage } from "@/platform/localStorage"
 import { on } from "@/dom/events"
 import { find } from "@/dom/query"
+import { MINUTE } from "@/util/time"
+
+const PLUS_KEEP_MS = 30 * MINUTE
+
+const plusAsked = new Map<number, Promise<boolean>>()
+
+/** Read from the profile header, as RoValra does. */
+const hasRobloxPlus = (userId: number): Promise<boolean> => {
+	const key = `robloxPlus-${userId}` as const
+	const kept = btrLocalStorage.getItem(key)
+
+	if (typeof kept === "boolean") {
+		return Promise.resolve(kept)
+	}
+
+	let asking = plusAsked.get(userId)
+
+	if (!asking) {
+		asking = orNull(api.profiles.components({ userId, components: ["UserProfileHeader"] }))
+			.then((json) => {
+				const header = json?.components.UserProfileHeader
+
+				// No answer isn't a no. It is asked again next time.
+				if (!header) {
+					return false
+				}
+
+				const plus = header.isRobloxPlus
+				btrLocalStorage.setItem(key, plus, { expires: Date.now() + PLUS_KEEP_MS })
+				return plus
+			})
+			.finally(() => plusAsked.delete(userId))
+
+		plusAsked.set(userId, asking)
+	}
+
+	return asking
+}
+
+const findUserId = async (username: string): Promise<number | null> => {
+	const found = await orNull(api.users.byUsernames({ usernames: [username], excludeBannedUsers: true }))
+	return (
+		found?.find((entry) => entry.requestedUsername.toLowerCase() === username.toLowerCase())?.id ?? null
+	)
+}
 
 const open = (me: number, userId: number) =>
 	void import("@/features/robux/sendDialog").then(({ openSendRobux }) => openSendRobux(me, userId))

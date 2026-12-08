@@ -18,49 +18,12 @@ import {
 } from "@/features/robux/transfer"
 import { MINUTE } from "@/util/time"
 
-const PLUS_KEEP_MS = 30 * MINUTE
-
 const SENT_KEEP_MS = 5 * MINUTE
 
 const SENT_MAX_PAGES = 5
 
 // Long enough for Roblox's own verification prompt, which the post waits on.
 const PAGE_POST_TIMEOUT_MS = 5 * MINUTE
-
-const plusAsked = new Map<number, Promise<boolean>>()
-
-/** Read from the profile header, as RoValra does. */
-export const hasRobloxPlus = (userId: number): Promise<boolean> => {
-	const key = `robloxPlus-${userId}` as const
-	const kept = btrLocalStorage.getItem(key)
-
-	if (typeof kept === "boolean") {
-		return Promise.resolve(kept)
-	}
-
-	let asking = plusAsked.get(userId)
-
-	if (!asking) {
-		asking = orNull(api.profiles.components({ userId, components: ["UserProfileHeader"] }))
-			.then((json) => {
-				const header = json?.components.UserProfileHeader
-
-				// No answer isn't a no. It is asked again next time.
-				if (!header) {
-					return false
-				}
-
-				const plus = header.isRobloxPlus
-				btrLocalStorage.setItem(key, plus, { expires: Date.now() + PLUS_KEEP_MS })
-				return plus
-			})
-			.finally(() => plusAsked.delete(userId))
-
-		plusAsked.set(userId, asking)
-	}
-
-	return asking
-}
 
 export const getTransferLimits = async (): Promise<TransferLimits | null> =>
 	parseLimits((await orNull(api.transfer.limits()))?.json)
@@ -154,13 +117,6 @@ export const getRecipient = async (me: number, userId: number): Promise<Recipien
 		created: Number.isFinite(created) ? new Date(created) : null,
 		friends: typeof status === "string" ? status === "Friends" : null,
 	}
-}
-
-export const findUserId = async (username: string): Promise<number | null> => {
-	const found = await orNull(api.users.byUsernames({ usernames: [username], excludeBannedUsers: true }))
-	return (
-		found?.find((entry) => entry.requestedUsername.toLowerCase() === username.toLowerCase())?.id ?? null
-	)
 }
 
 const robuxPostAnswerEvent = pageEvent("robuxPostAnswer", text(100), num, text(100_000))
