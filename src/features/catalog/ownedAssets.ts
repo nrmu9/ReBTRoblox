@@ -15,7 +15,7 @@ interface Operation {
 	promise: Promise<boolean> | null
 }
 
-/** One kind of item; only list and lastPopulate are saved, the rest is defined non-enumerable. */
+/** One kind of item. Only list and lastPopulate are saved. The rest is non-enumerable. */
 interface TypeData {
 	list: Set<number>
 	lastPopulate: number
@@ -34,7 +34,7 @@ interface SavedCache {
 	types?: Record<string, { list?: unknown; lastPopulate?: number }>
 }
 
-/** Bundles take one cursor; assets one per batch of types, or null once each is done. */
+/** Bundles use one cursor. Assets use one per batch of types. Null once done. */
 type Cursor = string | string[] | null
 
 const POPULATE_EVERY = 300e3
@@ -45,7 +45,7 @@ const OwnerAssetCache = {
 	markedDirty: false,
 	assetTypes: ["bundles", "assets"],
 	requestedAssetTypes: [
-		// Batches, as one hit the max URL length with how big the cursor was.
+		// Split into batches because one request with a big cursor hit the max URL length.
 		[
 			"Hat",
 			"Shirt",
@@ -95,7 +95,7 @@ const OwnerAssetCache = {
 		}
 
 		for (const assetType of this.assetTypes) {
-			// The rest of TypeData is defined right after, out of what gets saved.
+			// The rest of TypeData is defined below as non-enumerable so it isn't saved.
 			const typeData = { list: new Set<number>(), lastPopulate: 0 } as TypeData
 			this.data.types[assetType] = typeData
 
@@ -221,7 +221,7 @@ const OwnerAssetCache = {
 
 				if (timeUntilPopulate <= 0) {
 					current.promise = new Promise((resolve, reject) => {
-						// The body settles the promise and keeps running; a throw must still reject it.
+						// The body settles the promise early and keeps running. A throw must still reject it.
 						const run = async () => {
 							const removedSet = new Set(next.list)
 							let cursor: Cursor = ""
@@ -280,7 +280,7 @@ const OwnerAssetCache = {
 					})
 				} else {
 					current.promise = new Promise((resolve, reject) => {
-						// The body settles the promise and keeps running; a throw must still reject it.
+						// The body settles the promise early and keeps running. A throw must still reject it.
 						const run = async () => {
 							try {
 								const [newItems] = await this.request(next, false)
@@ -367,7 +367,7 @@ const sendChanges = (changes: Record<string, boolean>) => injectScript.send("upd
 
 const update = () => OwnerAssetCache.update(sendChanges)
 
-// A full recheck finds items gone as well as new, which a normal update does every 5 min.
+// A full recheck finds removed items as well as new ones. It normally runs every 5 minutes.
 const recheck = () => {
 	for (const next of Object.values(OwnerAssetCache.data.types)) {
 		next.lastPopulate = 0
@@ -410,7 +410,7 @@ const answerBatch = (assetIds: number[]) => {
 
 let listening = false
 
-// The page world asks per card as React draws them; one tick's asks are answered together.
+// The page world asks per card as React draws them. Asks in one tick are answered together.
 const listenForCards = () => {
 	if (listening) {
 		return
@@ -437,7 +437,7 @@ const listenForCards = () => {
 	})
 }
 
-/** A checkmark on Marketplace cards of items you own, from a cache of your inventory. */
+/** Marks owned items on Marketplace cards from a cache of the user's inventory. */
 export const catalogOwnedAssetsFeature = defineFeature({
 	id: "catalogOwnedAssets",
 	pages: "catalog",
