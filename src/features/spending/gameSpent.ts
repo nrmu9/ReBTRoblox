@@ -19,7 +19,7 @@ const statOf = (spent: GameSpent): HTMLElement => {
 	</li>`
 
 	stat.title = !spent.complete
-		? "Still reading your transaction history, so this may go up"
+		? "Still reading your transaction history. This may go up"
 		: [
 				`${purchasesText(spent.count)}${spent.last ? `, last on ${formatDay(spent.last)}` : ""}`,
 				...spent.top.map(

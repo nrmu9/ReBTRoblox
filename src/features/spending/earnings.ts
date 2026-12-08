@@ -63,7 +63,7 @@ export interface EarningsGroups {
 	items: GroupTotal[]
 	experiences: GroupTotal[]
 	buyers: GroupTotal[]
-	/** The communities that paid you, or null if none ever has. */
+	/** Null if no community has ever paid. */
 	communities: GroupTotal[] | null
 }
 
@@ -108,16 +108,16 @@ const groupsOf = async (userId: number, from?: number, to?: number): Promise<Ear
 
 // Pending sales are the newest, so reading stops this many pages after the last one.
 const PAGES_PAST_PENDING = 2
-// For all kinds together, per check.
+// Across all kinds, per check.
 const MAX_PENDING_PAGES = 50
 const PENDING_GAP = 2e3
 const PENDING_REFRESH = 30 * 60e3
 
-// The economy host, as RoValra does, so this doesn't wait behind the history scan's rate limit.
+// Uses the economy host like RoValra does, so it doesn't wait behind the history scan's rate limit.
 const pendingPage = (owner: "users" | "groups", id: number, kind: EarnKind, cursor: string) =>
 	api.economy.transactions({ owner, id, transactionType: EARN_SOURCES[kind].type, cursor })
 
-/** The pending ones of each kind and the newest released ones; null if Roblox refused. */
+/** Reads the pending sales of each kind and the newest released ones. Null if Roblox refused. */
 const readPending = async (
 	owner: "users" | "groups",
 	id: number,

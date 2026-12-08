@@ -107,7 +107,7 @@ export const describe = (soon: PendingSoon | null, checking: boolean, now: numbe
 		}
 	}
 
-	const title = `Worked out from how long Roblox held past sales, about ${formatHold(soon.hold)}`
+	const title = `Worked out from how long Roblox held past sales. That was about ${formatHold(soon.hold)}`
 
 	if (!soon.robux) {
 		return {

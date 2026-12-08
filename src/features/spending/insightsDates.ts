@@ -6,7 +6,7 @@ export const DAYS_IN_YEAR = 366
 export const HOURS = 24
 export const WEEKDAYS = 7
 
-/** A date's place in a leap year: the same date in two years lines up even when one has no 29 February. */
+/** A date's place in a leap year, so the same date lines up across years even when one has no 29 February. */
 export const dayIndex = (at: number): number => {
 	const date = new Date(at)
 	return MONTH_STARTS[date.getMonth()]! + date.getDate() - 1
@@ -39,7 +39,6 @@ export const monthStart = (month: string): number => {
 	return new Date(year, index - 1, 1).getTime()
 }
 
-/** Robux in and out over a stretch of time, by how they moved. */
 export interface Flows {
 	spent: number
 	purchases: number
@@ -62,7 +61,7 @@ export interface DayFlow extends Flows {
 
 export const robuxIn = (flow: Flows): number => flow.bought + flow.premium + flow.earned + flow.received
 
-/** How now compares to before, as a percent, or as times as much once that reads better. */
+/** Compares now to before as a percent, or as a multiple once that reads better. */
 export const changeText = (now: number, before: number): string => {
 	if (!before) {
 		return ""
@@ -86,14 +85,14 @@ export type InsightsRange =
 	| { type: "month"; month: string }
 	| { type: "year"; year: number }
 	| { type: "all" }
-	/** Picked by dragging across a chart: local midnights, to is the day after the last. */
+	/** Picked by dragging across a chart. Both are local midnights, and to is the day after the last. */
 	| { type: "custom"; from: number; to: number }
 
 export const isLastMonths = (value: unknown): value is LastMonths => LAST_MONTHS.includes(value as LastMonths)
 
 const MONTH_KEY = /^\d{4}-(0[1-9]|1[0-2])$/
 
-/** A range as stored, or null; the old "last12" reads as the last 12 months. */
+/** The old "last12" reads as the last 12 months. */
 export const readRange = (value: unknown): InsightsRange | null => {
 	const range = value as Record<string, unknown> | null
 

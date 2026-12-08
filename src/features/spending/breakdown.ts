@@ -50,7 +50,7 @@ type Tab = Side | "insights"
 interface State {
 	userId: number
 	side: Side
-	/** The Insights tab is showing rather than the side's. */
+	/** The Insights tab is showing instead of the side's lists. */
 	insights: boolean
 	mode: Mode
 	year: number
@@ -72,14 +72,14 @@ const THUMBNAILS = {
 	Bundle: ["BundleThumbnail", "150x150"],
 } as const satisfies Record<string, [ThumbType, ThumbnailSize] | null>
 
-// The batch endpoint has no kind for developer products, so theirs are asked by id and kept here.
+// The batch endpoint has no type for developer products. Their icons are asked by id and cached here.
 const productIcons = new Map<number, string>()
 
 type ThumbnailKind = keyof typeof THUMBNAILS
 
 const isThumbnailKind = (kind: string): kind is ThumbnailKind => Object.hasOwn(THUMBNAILS, kind)
 
-// Roblox answers Pending for a thumbnail it is still making, so those are retried.
+// Roblox answers Pending for a thumbnail it is still rendering, so those are retried.
 const THUMBNAIL_TRIES = 3
 const THUMBNAIL_RETRY = 1500
 
@@ -114,7 +114,7 @@ const loadThumbnails = async (kind: ThumbnailKind, images: Map<number, HTMLImage
 		if (attempt > 1) {
 			await delay(THUMBNAIL_RETRY * (attempt - 1))
 
-			// Not asked again for a list that has since been drawn anew.
+			// Stops retrying once the list has been redrawn.
 			if (!images.values().next().value?.isConnected) {
 				break
 			}
@@ -168,7 +168,6 @@ const entryLink = (entry: GroupTotal, list: ListKind) =>
 				? `https://www.roblox.com/games/${entry.placeId}`
 				: null
 
-/** Which thumbnail an entry shows, or null for none. */
 const thumbnailOf = (entry: GroupTotal, list: ListKind): ThumbnailKind | null =>
 	list === "creator" || list === "buyer" || list === "community"
 		? entry.type === "Group"
@@ -180,14 +179,12 @@ const thumbnailOf = (entry: GroupTotal, list: ListKind): ThumbnailKind | null =>
 				: null
 			: "Game"
 
-/** Holders whose image never got a picture show a placeholder instead. */
 const markMissing = (images: Iterable<HTMLImageElement>) => {
 	for (const image of images) {
 		image.parentElement?.classList.toggle("btr-no-icon", !image.src)
 	}
 }
 
-/** Loads each entry's thumbnail into its image, which sits in its round or square holder. */
 const showIcons = (list: ListKind, images: ReadonlyArray<readonly [GroupTotal, HTMLImageElement]>) => {
 	const byKind = new Map<ThumbnailKind, Map<number, HTMLImageElement>>()
 	const without: HTMLImageElement[] = []
@@ -361,7 +358,7 @@ const sectionMarkup = (sides: readonly Tab[]) => {
 	const titles: Record<Tab, string> = { spending: "Spending", revenue: "Revenue", insights: "Insights" }
 
 	if (sides.length > 1) {
-		// Roblox's own tabs, as on a game's page.
+		// Roblox's own tab markup from game pages.
 		const tabs = html`<div class="rbx-tabs-horizontal btr-spending-tabs">
 			<ul class="nav nav-tabs" role="tablist"></ul>
 		</div>`
@@ -518,7 +515,7 @@ const listTable = (state: State, title: string, entries: GroupTotal[], list: Lis
 				nameLink(entry.name, entryLink(entry, list), "btr-spending-link"),
 			)
 			req(row, ".amount").append(robuxAmount(entry.robux))
-			// The name links to its page; the rest of the row opens the purchases.
+			// The name links to its page. The rest of the row opens the purchases.
 			on(row, "click", (ev: MouseEvent) => {
 				if (!(ev.target as Element).closest("a")) {
 					void openRecords(state, entry, list)
@@ -597,7 +594,7 @@ const loadListData = async (state: State, from?: number, to?: number): Promise<L
 		: null
 }
 
-/** Roblox redraws the summary when filters change; the breakdown keeps what was picked. */
+/** Roblox redraws the summary when filters change. The breakdown keeps what was picked. */
 export const initSpendingBreakdown = (
 	userId: number,
 	sides: readonly Side[],
@@ -619,12 +616,11 @@ export const initSpendingBreakdown = (
 	}
 
 	let root: HTMLElement | null = null
-	// Answers to older questions are dropped, as picking months quickly asks many.
+	// Stale answers are dropped, as picking months quickly sends many requests.
 	let listsAsked = 0
 	let summaryAsked = 0
 	let drawn = ""
 
-	/** A loading or error line in place of the lists. */
 	const showLine = (text: string, alert = false) => {
 		if (root) {
 			req(root, ".btr-spending-caption-text").replaceChildren()
@@ -694,7 +690,7 @@ export const initSpendingBreakdown = (
 			return
 		}
 
-		// The scan announces each run, with a new time; an unchanged summary isn't drawn again.
+		// The scan announces each run with a new time. An unchanged summary isn't drawn again.
 		const json = JSON.stringify({ ...summary, status: { ...summary.status, at: 0, scanning: false } })
 
 		if (json === drawn) {
@@ -721,7 +717,7 @@ export const initSpendingBreakdown = (
 		}
 	}
 
-	// Its code loads the first time it's opened, and again for each new breakdown Roblox makes us draw.
+	// Loaded on first open, and again for each new breakdown Roblox redraws.
 	let insightsShown: AbortController | null = null
 
 	const showInsights = () => {
@@ -772,7 +768,7 @@ export const initSpendingBreakdown = (
 		state.side = tab
 		state.selected = null
 		state.months = []
-		// The other side's lists, still on their way, aren't drawn under this one.
+		// Lists still loading for the other side aren't drawn under this one.
 		listsAsked++
 		drawn = ""
 		renderChart(root, state)
@@ -801,7 +797,6 @@ export const initSpendingBreakdown = (
 			ev.preventDefault()
 			switchTo(ev.currentTarget.dataset["side"] as Tab)
 		})
-		// The arrow keys move between tabs, as in any tab list.
 		on(root, "keydown", ".btr-spending-tab", (ev) => {
 			const step = ev.key === "ArrowRight" ? 1 : ev.key === "ArrowLeft" ? -1 : 0
 

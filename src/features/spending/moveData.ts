@@ -1,7 +1,7 @@
 import type { SpendRecord } from "@/features/spending/data"
 import { definedOnly, idOf, readTransaction, textOf } from "@/features/spending/transaction"
 
-// Robux that left the account other than by buying, which only the balance history needs. No browser APIs.
+// Robux that left the account other than by buying. Only the balance history needs these. No browser APIs.
 
 const DAY = 24 * 60 * 60e3
 
@@ -26,7 +26,7 @@ export const MOVE_KINDS = Object.keys(MOVE_SOURCES) as MoveKind[]
 
 export const isMoveKind = (kind: string): kind is MoveKind => Object.hasOwn(MOVE_SOURCES, kind)
 
-/** Transfers are read as earnings; the ones you sent come out of the same history. */
+/** Transfers are read as earnings. Sent ones come out of the same history. */
 export type TransferKind = "CurrencyTransfer" | "RobloxSelectTransfer"
 
 /** A record of Robux moving: where they went, or Returned when Roblox gave some back. */
@@ -53,11 +53,9 @@ const MOVED = new Set<string>(Object.keys(MOVED_LABELS))
 
 export const isMovedKind = (kind: string): kind is MovedKind => MOVED.has(kind)
 
-/** Robux that left the account, rather than came back. */
 export const isMovedOut = (record: SpendRecord): boolean =>
 	isMovedKind(record.kind) && record.kind !== "Returned"
 
-/** Which kinds of these the history has at all, from Roblox's transaction types answer. */
 export const parseMoveTypes = (flags: Record<string, unknown>): MoveKind[] =>
 	MOVE_KINDS.filter((kind) => flags[MOVE_SOURCES[kind].has] === true)
 
@@ -73,7 +71,7 @@ const kindOf = (from: MoveKind | TransferKind, amount: number): MovedKind | null
 	return amount > 0 ? "Returned" : from
 }
 
-/** Robux are kept positive, as in every record; the kind says which way they went. */
+/** Robux are kept positive as in every record. The kind says which way they went. */
 export const parseMove = (
 	raw: unknown,
 	from: MoveKind | TransferKind,

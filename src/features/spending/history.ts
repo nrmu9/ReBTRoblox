@@ -53,9 +53,8 @@ export {
 	type MonthFlow,
 } from "@/features/spending/insightsDates"
 
-// The Insights tab's numbers. No browser APIs here, so it can be unit tested on its own.
+// The Insights tab's numbers. No browser APIs here, so it can be unit tested.
 
-/** Which way a transaction moved Robux, and why. */
 export type Flow = "spent" | "bought" | "premium" | "earned" | "received" | "out"
 
 export const flowOf = (record: SpendRecord): Flow => {
@@ -76,10 +75,9 @@ export const flowOf = (record: SpendRecord): Flow => {
 	}
 }
 
-/** What a transaction did to the balance. */
 export const netOf = (record: SpendRecord): number => (isOutflow(record) ? -record.robux : record.robux)
 
-/** Robux that left the account, bought with or not. */
+/** Robux that left the account, whether or not they bought something. */
 export const isOutflow = (record: SpendRecord): boolean => {
 	const flow = flowOf(record)
 	return flow === "spent" || flow === "out"
@@ -128,7 +126,7 @@ export const resolveRange = (range: InsightsRange, now: number, first: number | 
 	return { from, to, months }
 }
 
-/** Each month given, in order, with nothing in it as zero. */
+/** Every month given, in order. Empty months count as zero. */
 export const monthlyFlow = (records: readonly SpendRecord[], months: readonly string[]): MonthFlow[] => {
 	const flows = new Map(months.map((month) => [month, { month, ...noFlows() }]))
 
@@ -159,7 +157,7 @@ const addFlow = (flow: Flows | undefined, record: SpendRecord) => {
 /** Ranges up to this many days are charted a day at a time, as a month or two is too few bars. */
 export const DAILY_DAYS = 62
 
-/** Each local day from from to to, for a range short enough to chart by day; null for a longer one. */
+/** Each local day of the range. Null for a range too long to chart by day. */
 export const dailyFlow = (records: readonly SpendRecord[], from: number, to: number): DayFlow[] | null => {
 	const length = daysBetween(dayStart(from), dayStart(to - 1)) + 1
 
@@ -177,7 +175,7 @@ export const dailyFlow = (records: readonly SpendRecord[], from: number, to: num
 }
 
 export interface BalancePoint {
-	/** The local day's start. */
+	/** Local start of the day. */
 	at: number
 	/** The balance at the end of that day. */
 	robux: number
@@ -186,7 +184,7 @@ export interface BalancePoint {
 export interface BalanceHistory {
 	/** Oldest first, one per day anything changed, and today last. */
 	points: BalancePoint[]
-	/** Before the first day shown. */
+	/** The balance before the first day shown. */
 	opening: number
 	lowest: number
 }
@@ -198,7 +196,7 @@ export interface BalanceOptions {
 	since?: number
 	/** Sales still pending, which aren't in the balance yet. */
 	pending?: readonly PendingEntry[]
-	/** Net Robux in the balance that the history hasn't read yet, as Roblox's totals tell. */
+	/** Net Robux that Roblox's totals show and the history hasn't read yet. */
 	unread?: readonly { at: number; robux: number }[]
 }
 
@@ -260,7 +258,7 @@ export interface YearCurve {
 	year: number
 	/** Robux spent from 1 January to the end of each day, by dayIndex. */
 	days: number[]
-	/** The last day that has happened yet. */
+	/** The last day reached so far. */
 	through: number
 }
 
@@ -285,7 +283,7 @@ export const cumulativeYear = (purchases: readonly SpendRecord[], year: number, 
 export interface YearCompare {
 	current: YearCurve
 	previous: YearCurve
-	/** Both years up to the same date: today's, or the year's end for a past year. */
+	/** Both years up to the same date. That is today, or the year's end for a past year. */
 	robux: number
 	previousRobux: number
 }
@@ -373,7 +371,7 @@ export const highlightsOf = (purchases: readonly SpendRecord[], months: readonly
 }
 
 export interface WeekHours {
-	/** By weekday, Monday first, times 24 plus the local hour. */
+	/** Indexed by weekday times 24 plus the local hour, with Monday first. */
 	count: number[]
 	robux: number[]
 }
@@ -443,7 +441,7 @@ export interface TopLists {
 	items: GroupTotal[]
 	/** Items bought more than once, most often first. */
 	mostBought: GroupTotal[]
-	/** With each type's name as the page shows it. */
+	/** Each type with its name as the page shows it. */
 	types: (TypeTotal & { label: string })[]
 }
 
@@ -488,11 +486,11 @@ export interface FlowOut extends FlowNode {
 }
 
 export interface RobuxFlow {
-	/** Each way Robux came in, as the sources list has them; past a limit, the smallest under Other. */
+	/** Each way Robux came in, as in the sources list. Past a limit, the smallest are grouped under Other. */
 	sources: FlowNode[]
 	/**
 	 * Each experience, the Marketplace, trades and each way Robux left without buying anything.
-	 * Only experiences are ever put together, so DevEx and the like always show on their own.
+	 * Only experiences are ever grouped, so DevEx and the like always show on their own.
 	 */
 	targets: FlowOut[]
 	/** Robux in less Robux out over the period. */
@@ -524,13 +522,13 @@ const sumTotals = (totals: readonly Total[]): Total => ({
 
 const byRobux = (a: Total, b: Total) => b.robux - a.robux
 
-/** The biggest, then the rest as one that names them, unless that would hold just one. */
+/** Keeps the biggest and folds the rest into one node that names them. A single leftover stays as itself. */
 const foldRest = <T extends FlowNode>(nodes: readonly T[], limit: number, fold: (rest: T[]) => T): T[] => {
 	const sorted = nodes.toSorted(byRobux)
 	return sorted.length > limit + 1 ? [...sorted.slice(0, limit), fold(sorted.slice(limit))] : sorted
 }
 
-/** Robux in by how they came, and out by where they went: each experience, the Marketplace, DevEx and so on. */
+/** Robux in by how they came, and out by where they went. */
 export const robuxFlowOf = (
 	records: readonly SpendRecord[],
 	limits = { sources: FLOW_SOURCES, experiences: FLOW_EXPERIENCES },
@@ -602,7 +600,7 @@ export interface EraLane extends GroupTotal {
 	months: Total[]
 }
 
-/** The experiences most spent in, and how much in each month: when you were into which. */
+/** The experiences most spent in, with how much went to each per month. */
 export const erasOf = (
 	purchases: readonly SpendRecord[],
 	months: readonly string[],
@@ -640,7 +638,7 @@ export interface DayGrid {
 	from: number
 	/** Days the grid covers, including any yet to come. */
 	length: number
-	/** The grid is the whole range; a longer one shows only its last 12 months. */
+	/** The grid covers the whole range. A longer range shows only its last 12 months. */
 	whole: boolean
 	/** Robux and purchases each day up to today, from the first. */
 	robux: number[]
@@ -653,7 +651,7 @@ export interface DayGrid {
 // About as many weeks as fit across the page.
 const CALENDAR_DAYS = 371
 
-/** A picked year as itself, a range that fits as itself, and a longer one as its last 12 months. */
+/** A picked year or a range that fits is used as is. A longer range is cut to its last 12 months. */
 const calendarRange = (range: InsightsRange, now: number, since: number | null) => {
 	if (range.type === "year") {
 		return {
@@ -693,7 +691,7 @@ const longestRun = (days: readonly number[], from: number, start: number, spent:
 	)
 }
 
-/** Records oldest first; since is when the history starts, so the time before it isn't a break. */
+/** Takes records oldest first. Time before since isn't a break, as the history starts there. */
 export const dayGridOf = (
 	purchases: readonly SpendRecord[],
 	range: InsightsRange,
@@ -732,9 +730,9 @@ export const dayGridOf = (
 export interface SpendNode extends Total {
 	key: string
 	name: string
-	/** Biggest first; past TREE_LIMIT, the rest are together under Other. */
+	/** Biggest first. Past TREE_LIMIT, the rest are grouped under Other. */
 	children?: SpendNode[]
-	/** That Other, which only holds the rest of its siblings. */
+	/** Marks that Other node. */
 	other?: true
 	link?: PageLink
 }
@@ -824,7 +822,7 @@ export const spendTreeOf = (purchases: readonly SpendRecord[]): SpendNode => {
 
 const NOT_NAMED = "Not named"
 
-/** Robux sent somewhere other than a purchase, by who got them where the history says. */
+/** Robux sent other than by purchase, grouped by recipient where the history names one. */
 const sentNode = (key: string, name: string, records: readonly SpendRecord[]): SpendNode => {
 	const named = byCreator(records)
 	const total = totalOf(records)
@@ -885,9 +883,9 @@ export const outTreeOf = (outgoing: readonly SpendRecord[]): SpendNode => {
 
 export interface Insights {
 	range: ResolvedRange
-	/** From the first transaction's year to now, oldest first, for picking one; empty with none. */
+	/** Years from the first transaction to now, oldest first. Empty without transactions. */
 	years: number[]
-	/** When the history starts, or null with none. */
+	/** When the history starts. Null without transactions. */
 	since: number | null
 	months: MonthFlow[]
 	/** Each day, for a range short enough to chart that way. */
@@ -904,10 +902,10 @@ export interface Insights {
 	sources: SourceTotal[]
 	/** Where Robux went: purchases, DevEx, sent to others and so on. */
 	destinations: SourceTotal[]
-	/** Your best selling items. */
+	/** Best selling items. */
 	sold: GroupTotal[]
 	sales: number
-	/** The communities that paid you out, the most first. */
+	/** Communities that paid out, the most first. */
 	payers: GroupTotal[]
 	flow: RobuxFlow
 	eras: EraLane[]
@@ -960,7 +958,7 @@ export const insightsOf = (records: readonly SpendRecord[], range: InsightsRange
 	}
 }
 
-/** The balance line within a range: from its left edge, or from the day before the history starts. */
+/** The balance line within a range. It starts at the range's left edge, or the day before the history starts. */
 export const balanceInRange = (history: BalanceHistory, from: number, to: number): BalancePoint[] => {
 	const inside = history.points.filter((point) => point.at >= from && point.at < to)
 	const before = history.points.findLast((point) => point.at < from)

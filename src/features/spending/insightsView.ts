@@ -54,7 +54,7 @@ import {
 
 type SpendingUi = typeof import("@/features/spending/ui")
 
-// Borrowed from the page script: importing it here would make the build move it into main.js.
+// Passed in from the page script. Importing it here would make the build move it into main.js.
 let ui: SpendingUi
 
 export interface InsightsHost {
@@ -70,13 +70,13 @@ export interface InsightsHost {
 
 const RANGE_KEY = "spendingInsightsRange"
 const CHART_HEIGHT = 220
-// About how wide an x label needs to be to not run into the next.
+// Roughly how wide an x label needs to be to clear the next one.
 const TICK_ROOM = 64
 const MONTH_ROOM = 34
 const DAY_ROOM = 44
 const RESIZE_SLACK = 4
 
-// Set by the tab: looks at just the stretch picked on a chart, from and to as local midnights.
+// Set by the tab to show only the stretch picked on a chart. from and to are local midnights.
 let pickSpan: (from: number, to: number) => void = () => {}
 
 const dayRange = (from: number, to: number) =>
@@ -89,7 +89,7 @@ const dayRange = (from: number, to: number) =>
 
 const daysText = (days: number) => (days === 1 ? "1 day" : `${formatNumber(days)} days`)
 
-/** Picking a stretch of days on a chart; units turns its own units into the first day and the day after the last. */
+/** Picks a stretch of days on a chart. units converts chart units into the first day and the day after the last. */
 const brushOf = (
 	data: InsightsAnswer,
 	units: (from: number, to: number) => readonly [number, number],
@@ -150,7 +150,7 @@ const monthLabel = (month: string) => {
 
 const rounded = (robux: number) => ui.robuxAmount(Math.round(robux))
 
-/** Month starts across a time span, spaced so their labels fit, each January named by its year. */
+/** Month starts across a span, spaced so their labels fit. Each January is labelled with its year. */
 const timeTicks = (from: number, to: number, width: number): Tick[] => {
 	const start = new Date(from)
 	const months: { at: number; year: number; month: number }[] = []
@@ -201,7 +201,7 @@ const tile = (label: string, value: Node | string, note: string) => {
 const tilesOf = (data: InsightsAnswer) => {
 	const { highlights, first, received, out, range } = data
 	const none = "None"
-	// Purchases and trades are Spent; the rest left without buying anything.
+	// Purchases and trades are Spent. The rest left without buying anything.
 	const sent = data.destinations.filter((entry) => entry.key !== "purchases" && entry.key !== "trades")
 
 	return [
@@ -297,21 +297,21 @@ const balanceSection = (data: InsightsAnswer, width: number, tip: Tip): Section 
 			? `${formatNumber(notes.pending)} Robux still pending from sales are left out until Roblox releases them.`
 			: "",
 		data.sales
-			? "Sales count from the day they were made, though Roblox may hold their Robux for a few days."
+			? "Sales count from the day they were made. Roblox may hold their Robux for a few days."
 			: "",
 		notes.unread
-			? "Some of your latest transactions aren't read yet, so Roblox's own totals for the last day, week and month stand in for them."
+			? "Some of your latest transactions aren't read yet. Roblox's own totals for the last day, week and month stand in for them."
 			: "",
 		notes.cutoff !== null ? `Starts on ${ui.formatDay(notes.cutoff)}, as ${ui.CUT_OFF}.` : "",
 		lowest < 0
-			? "It dips below zero, which a balance can't, so some Robux that left your account before then aren't in your history."
+			? "It dips below zero, which a real balance can't. Some Robux that left your account before then aren't in your history."
 			: "",
 	]
 
 	return {
 		id: "balance",
 		title: "Balance",
-		subtitle: `Your Robux at the end of each day, worked out back from the ${formatNumber(balance.robux)} you have now. ${BRUSH_HINT}`,
+		subtitle: `Your Robux at the end of each day. It's worked back from the ${formatNumber(balance.robux)} you have now. ${BRUSH_HINT}`,
 		chart,
 		table: () =>
 			dataTable(
@@ -347,7 +347,6 @@ const flowRows = (flow: Flows): TipContent["rows"] => [
 
 const flowTip = (title: string, flow: Flows): TipContent => ({ title, rows: flowRows(flow) })
 
-/** Several periods' flows together. */
 const sumFlows = (flows: readonly Flows[]): Flows => {
 	const sum: Flows = { spent: 0, purchases: 0, bought: 0, premium: 0, earned: 0, received: 0, out: 0 }
 
@@ -366,7 +365,7 @@ const emptySection = (id: string, title: string, text: string): Section => ({
 	chart: html`<p class="text-body-medium content-muted margin-none">${text}</p>`,
 })
 
-/** A label for each month there's room for, Januaries by their year once the year changes. */
+/** A label for each month there's room for. Januaries show the year once it changes. */
 const monthLabels = (months: readonly string[], width: number): string[] => {
 	const everyOther = months.length * MONTH_ROOM > width
 	const many = months.length > 24
@@ -386,7 +385,7 @@ const monthLabels = (months: readonly string[], width: number): string[] => {
 	})
 }
 
-/** A label for each day there's room for: the first and each 1st by their month, the rest by number. */
+/** A label for each day there's room for. The first day and each 1st show the month. The rest show the day number. */
 const dayLabels = (days: readonly DayFlow[], width: number): string[] => {
 	const every = [1, 2, 7].find((step) => days.length * DAY_ROOM <= width * step) ?? 14
 
@@ -456,7 +455,7 @@ const monthsSection = (data: InsightsAnswer, width: number, tip: Tip): Section =
 	return {
 		id: "months",
 		title: bars.title,
-		subtitle: `Robux you spent; Robux you bought, earned, got with Roblox Plus or were sent; and Robux you cashed out or sent. ${BRUSH_HINT}`,
+		subtitle: `Robux you spent, received, and cashed out or sent. Received is what you bought, earned, got with Roblox Plus or were sent. ${BRUSH_HINT}`,
 		legend: legend(FLOW_SERIES, "bar"),
 		chart: barChart({
 			width,
@@ -871,7 +870,7 @@ const flowSection = (host: InsightsHost, data: InsightsAnswer, width: number, ti
 		value: source.robux,
 		color: "second",
 	}))
-	// Coloured as the bars each month are: what was spent, and what was cashed out or sent.
+	// Uses the monthly bars' colours for spent and for cashed out or sent.
 	const right: SankeyNode[] = targets.map((target) => ({
 		label: target.label,
 		value: target.robux,
@@ -903,7 +902,6 @@ const flowSection = (host: InsightsHost, data: InsightsAnswer, width: number, ti
 				: ""
 	}
 
-	/** What an Other holds, each by name. */
 	const partRows = (node: FlowNode | undefined): TipContent["rows"] =>
 		(node?.parts ?? []).map((part) => ({
 			color: null,
@@ -998,7 +996,7 @@ const treeSection = (host: InsightsHost, data: InsightsAnswer, width: number, ti
 	tree.children.filter((node) => node.key === "purchases").forEach(markBought)
 	const names = onlyPurchases ? 3 : 4
 
-	/** Each item with its creator and experience, and each other kind with who got it, the biggest first. */
+	/** Biggest first. Items show their creator and experience. Other kinds show who got the Robux. */
 	const itemRows = () => {
 		const rows: { robux: number; cells: (Node | string)[] }[] = []
 		const walk = (node: SpendNode, path: (Node | string)[]) => {
@@ -1025,11 +1023,11 @@ const treeSection = (host: InsightsHost, data: InsightsAnswer, width: number, ti
 		title,
 		subtitle: onlyPurchases
 			? "Purchases by creator, then experience, then item. Click a box to zoom in"
-			: "Purchases by creator, then experience, then item, beside DevEx, trades and Robux sent. Click a box to zoom in",
+			: "Purchases by creator, then experience, then item. DevEx, trades and Robux sent are shown beside them. Click a box to zoom in",
 		chart: treemap({
 			width,
 			height: TREE_HEIGHT,
-			label: "Robux out by what they went to: purchases by creator, experience and item, then the rest",
+			label: "Robux out by what they went to. Purchases are split by creator, experience and item, followed by the rest",
 			root: tree,
 			path: treePath,
 			rootName: "Everything",
@@ -1293,7 +1291,7 @@ interface Choice {
 	current: boolean
 }
 
-/** Roblox's Foundation dropdown under a label, as the page's own Date Range one becomes. */
+/** A Foundation dropdown under a label, matching the page's own Date Range one. */
 const dropdown = (id: string, label: string, signal: AbortSignal, onPick: (range: InsightsRange) => void) => {
 	const element = html`<div class="dropdown-btn btr-insights-dropdown">
 		<label class="font-caption-header text" for="${id}">${label}</label>
@@ -1318,7 +1316,7 @@ const dropdown = (id: string, label: string, signal: AbortSignal, onPick: (range
 
 	return {
 		element,
-		/** Shown is the trigger's text; one that isn't a choice shows as a disabled one. */
+		/** shown is the trigger's text. If it isn't one of the choices, it is listed as a disabled one. */
 		set(shown: string, next: Choice[]) {
 			choices = next
 			const current = next.findIndex((choice) => choice.current)
@@ -1348,7 +1346,7 @@ type Period = Exclude<InsightsRange, { type: "custom" }>
 
 const PICKED = "Picked on a chart"
 
-/** The Period dropdown's choices: a month and a year stand for picking one in the next dropdown. */
+/** The Period dropdown's choices. One month and One year let the next dropdown pick which. */
 const periodChoices = (base: Period, month: string, year: number, custom: boolean): Choice[] => [
 	...LAST_MONTHS.map((months) => ({
 		label: `Last ${months} months`,
@@ -1360,7 +1358,7 @@ const periodChoices = (base: Period, month: string, year: number, custom: boolea
 	{ label: "All time", range: { type: "all" }, current: !custom && base.type === "all" },
 ]
 
-/** Every month since the history starts, the newest first. */
+/** Newest first. */
 const monthsSince = (since: number | null, now: number): string[] => {
 	const months: string[] = []
 
@@ -1487,12 +1485,12 @@ export const showInsights = (host: InsightsHost): void => {
 			return
 		}
 
-		// The last balance read is drawn first; a newer one takes its place once Roblox answers.
+		// The last balance read is drawn first. A newer one replaces it once Roblox answers.
 		if (answer.updating && !wait) {
 			void load(true)
 		}
 
-		// The scan announces itself often; what didn't change isn't drawn again under the pointer.
+		// The scan announces itself often. Unchanged data isn't redrawn under the pointer.
 		const json = JSON.stringify({ ...answer, updating: false, stale: null })
 
 		if (json === drawn) {
@@ -1504,7 +1502,7 @@ export const showInsights = (host: InsightsHost): void => {
 		renderControls()
 		draw()
 
-		// A month or year remembered from another account's history, or before this one's.
+		// A remembered month or year may come from another account's history or predate this one's.
 		const months = monthsSince(answer.since, now())
 		const firstYear = answer.years[0]
 

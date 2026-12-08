@@ -19,7 +19,6 @@ export interface Tick {
 	label: string
 }
 
-/** What a tooltip shows: a heading, then a value per series. */
 export interface TipContent {
 	title: string
 	rows: { color: SeriesColor | null; label: string; value: Node | string }[]
@@ -42,13 +41,13 @@ const svg = <K extends keyof SVGElementTagNameMap>(
 
 const compact = new Intl.NumberFormat(undefined, { notation: "compact", maximumFractionDigits: 1 })
 
-/** In full under 10,000, compact past it, one style per axis. */
+/** Full numbers under 10,000 and compact ones past it, with one style per axis. */
 const axisFormat = (max: number) => (value: number) =>
 	Math.abs(max) >= 10_000 ? compact.format(value) : formatNumber(Math.round(value))
 
 const NICE_STEPS = [1, 2, 2.5, 5, 10] as const
 
-/** Round ticks from min to max, about count of them. */
+/** About count round ticks from min to max. */
 export const niceTicks = (min: number, max: number, count = 4): number[] => {
 	if (max <= min) {
 		max = min + 1
@@ -71,7 +70,7 @@ export const niceTicks = (min: number, max: number, count = 4): number[] => {
 	return ticks
 }
 
-/** Ticks and the span they cover, where a dip smaller than a step gets just the room it needs below zero. */
+/** A dip below zero smaller than a step gets only the room it needs. */
 export const valueScale = (min: number, max: number): { ticks: number[]; low: number; high: number } => {
 	const ticks = niceTicks(min, max)
 	const step = (ticks[1] ?? 1) - ticks[0]!
@@ -90,7 +89,7 @@ export const createTip = (holder: HTMLElement) => {
 	holder.append(tip)
 
 	return {
-		/** At x and y within the chart drawn in from. */
+		/** x and y are relative to the from chart. */
 		show(content: TipContent, from: Element, x: number, y: number) {
 			tip.replaceChildren(
 				html`<div class="btr-insights-chart-tip-title text-caption-medium content-muted">
@@ -214,21 +213,20 @@ const chartElement = (width: number, height: number, label: string) => {
 	return root
 }
 
-/** Picking a stretch of a chart: dragging across it, or Shift and the arrow keys then Enter. */
+/** Picking a stretch of a chart by dragging across it, or with Shift and the arrow keys then Enter. */
 export interface Brush {
 	/** From and to are in the chart's own units: x values on a line chart, indexes on bars and days. */
 	tipAt(from: number, to: number): TipContent
 	pick(from: number, to: number): void
 }
 
-/** What the arrow keys do to a stretch being picked, by index. */
 interface KeyPick {
 	show(from: number, to: number): void
 	pick(from: number, to: number): void
 	clear(): void
 }
 
-/** Moves a highlight with the arrow keys, so a keyboard gets what hovering shows; Shift picks a stretch. */
+/** Arrow keys move a highlight, so keyboard users get what hovering shows. Shift picks a stretch. */
 const keyboard = (
 	root: Element,
 	count: number,
@@ -298,7 +296,7 @@ const keyboard = (
 // How far a press moves before it's a drag rather than a click or a tap.
 const DRAG_START = 6
 
-/** Dragging across an SVG chart's plot. Hovering waits while it's under way. */
+/** Dragging across an SVG chart's plot. Hovering pauses during a drag. */
 const svgBrush = (
 	root: SVGSVGElement,
 	frame: Frame,
@@ -594,7 +592,7 @@ export interface BarChart {
 	width: number
 	height: number
 	label: string
-	/** One group per x, each with a value per series; an empty label leaves it to the tooltip and table. */
+	/** One group per x with a value per series. An empty label leaves naming to the tooltip and table. */
 	groups: readonly { label: string; values: readonly number[] }[]
 	series: readonly Series[]
 	tip: Tip
@@ -740,9 +738,8 @@ export interface HeatMap {
 	label: string
 	rows: readonly string[]
 	columns: readonly string[]
-	/** Which columns get a label. */
 	labelEvery: number
-	/** By row times columns plus column. */
+	/** Indexed by row times columns plus column. */
 	values: readonly number[]
 	scale?: HeatScale
 	tip: Tip
@@ -756,7 +753,7 @@ const DENSE_COLUMNS = 40
 /** Root spreads out amounts where one big one would leave the rest in the lightest step. */
 export type HeatScale = "linear" | "root"
 
-/** Which of the steps a value falls in, 0 for none at all. */
+/** The step a value falls in. 0 is for no value at all. */
 export const heatStep = (
 	value: number,
 	max: number,
@@ -852,7 +849,7 @@ export interface Calendar {
 	label: string
 	/** Local midnight of the first day. */
 	from: number
-	/** Days the grid covers; those past the last value are yet to come. */
+	/** Days the grid covers. Days past the last value are yet to come. */
 	length: number
 	values: readonly number[]
 	/** Monday first. */
@@ -890,7 +887,7 @@ export const calendar = (chart: Calendar): HTMLElement => {
 		root.append(element)
 	}
 
-	// Monday, Wednesday and Friday, as a reminder of which row is which.
+	// Only Monday, Wednesday and Friday are labelled.
 	for (const [day, name] of chart.weekdays.entries()) {
 		if (day % 2 === 0 && day < WEEKDAYS - 1) {
 			place(
@@ -1052,7 +1049,7 @@ export interface SankeyNode {
 	label: string
 	value: number
 	color: SeriesColor
-	/** Where its label goes. */
+	/** Where its label links to. */
 	link?: string | null
 }
 
@@ -1077,7 +1074,7 @@ const NODE_WIDTH = 10
 const NODE_GAP = 10
 // Two lines of label, the name then the amount, centred on the node.
 const LABEL_ROW = 32
-// How tall all the Robux are together, before the room labels need.
+// Height of all the flows together, not counting room for labels.
 const SANKEY_FLOW = 240
 const SANKEY_PAD = 4
 const LABEL_SPACE = 8
@@ -1338,7 +1335,7 @@ export interface Treemap<N extends TreeNode<N>> {
 	amount(value: number): string
 	tip: Tip
 	tipAt(node: N, parent: N): TipContent
-	/** Its page, for the path above, as a click on a box zooms. */
+	/** A node's page, linked from the path above, as clicking a box zooms instead. */
 	linkOf(node: N): string | null
 	onZoom(path: readonly string[]): void
 }
@@ -1360,7 +1357,7 @@ const insetBy = (rect: Rect, by: number): Rect => ({
 	height: Math.max(0, rect.height - by * 2),
 })
 
-/** Past boxes with only one box in them, which would just frame it. */
+/** Skips boxes holding a single box, which would only frame it. */
 const throughSingles = <N extends TreeNode<N>>(node: N, nodes: N[]): N => {
 	let at = node
 
@@ -1372,7 +1369,7 @@ const throughSingles = <N extends TreeNode<N>>(node: N, nodes: N[]): N => {
 	return at
 }
 
-/** Boxes sized by amount, with what's in each nested inside; a click zooms in, the path above zooms out. */
+/** Boxes sized by amount with their contents nested inside. A click zooms in and the path above zooms out. */
 export const treemap = <N extends TreeNode<N>>(chart: Treemap<N>): HTMLElement => {
 	const holder = html`<div class="btr-insights-tree">
 		<nav class="btr-insights-tree-path text-caption-medium content-muted" aria-label="Zoomed into"></nav>
@@ -1631,7 +1628,7 @@ export interface RankEntry {
 	icon?: HTMLImageElement
 }
 
-/** Names with a bar each for their share of the biggest, values in the open. */
+/** Names with a bar for their share of the biggest, with their values shown. */
 export const rankList = (
 	entries: readonly RankEntry[],
 	color: SeriesColor,

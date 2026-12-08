@@ -1,7 +1,7 @@
 import type { SpendRecord } from "@/features/spending/data"
 import { netOf } from "@/features/spending/history"
 
-// Roblox's own totals against the history read so far. No browser APIs, so it can be unit tested.
+// Compares Roblox's own totals with the history read so far. No browser APIs, so it can be unit tested.
 
 const DAY = 24 * 60 * 60e3
 
@@ -73,7 +73,7 @@ export interface Unread {
 
 export interface Reconciled {
 	unread: Unread[]
-	/** Kinds whose history is behind Roblox's totals, to be read again, and by how much in each window. */
+	/** Kinds whose history is behind Roblox's totals, with the shortfall in each window. These are read again. */
 	stale: Record<string, string>
 }
 

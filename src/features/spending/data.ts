@@ -4,9 +4,9 @@ import type { MovedKind } from "@/features/spending/moveData"
 import { must } from "@/util"
 import { definedOnly, idOf, isRecord, readTransaction, textOf } from "@/features/spending/transaction"
 
-// No browser APIs here, so it can be unit tested on its own.
+// No browser APIs here, so it can be unit tested.
 
-/** Roblox's transaction type names; only Purchase is spending, the rest feed Total Spent. */
+/** Roblox's transaction type names. Only Purchase is spending. The rest feed Total Spent. */
 export const SPEND_KINDS = ["Purchase", "CurrencyPurchase", "PremiumStipend", "TradeRobux"] as const
 export type SpendKind = (typeof SPEND_KINDS)[number]
 
@@ -17,7 +17,7 @@ export interface SpendRecord {
 	kind: SpendKind | EarnKind | MovedKind
 	/** Epoch ms. */
 	at: number
-	/** Robux spent, received, or for moved kinds sent; the kind says which. Never negative. */
+	/** Never negative. The kind says whether the Robux were spent, received or sent. */
 	robux: number
 	itemId?: number
 	itemName?: string
@@ -29,13 +29,13 @@ export interface SpendRecord {
 	universeId?: number
 	placeId?: number
 	gameName?: string
-	/** A Robux transfer's id, which a refund shares with the send it gives back. */
+	/** A Robux transfer's id. A refund shares it with the send it gives back. */
 	transferId?: string
 	/** Robux given back from a transfer of yours that didn't go through. */
 	refund?: true
 }
 
-/** Each refund taken off the send it gives back, for totals; the balance keeps both, as Roblox counts each on its own day. */
+/** Takes each refund off the send it gives back, for totals. The balance keeps both, as Roblox counts each on its own day. */
 export const netRefunds = (records: readonly SpendRecord[]): readonly SpendRecord[] => {
 	const given = new Map<string, number>()
 
@@ -66,19 +66,19 @@ export const SCAN_STATUS_KEY = "spendingScan" satisfies StorageKey
 export interface ScanStatus {
 	userId: number
 	scanning: boolean
-	/** Your whole purchase history has been read once. */
+	/** The whole purchase history has been read once. */
 	complete: boolean
-	/** Roblox stopped paging before the end of your history. */
+	/** Roblox stopped paging before the end of the history. */
 	reachedLimit: boolean
 	purchases: number
-	/** The same for what you earned. */
+	/** The same for earnings. */
 	earningsComplete: boolean
 	earningsReachedLimit: boolean
 	sales: number
 	at: number
 }
 
-// Only negative amounts count here; a positive one is Robux coming back.
+// Only negative amounts count here. A positive one is Robux coming back.
 const SPENT_KINDS: ReadonlySet<SpendKind> = new Set(["Purchase", "TradeRobux"])
 
 export const parseTransaction = (raw: unknown, kind: SpendKind, userId: number): SpendRecord | null => {
@@ -128,7 +128,7 @@ export interface ItemTotal extends Total {
 	name: string
 }
 
-/** What the Robux went on, the biggest first, with the same item bought again counted together. */
+/** Biggest first, with repeat purchases of an item counted together. */
 export const topItemsOf = (records: readonly SpendRecord[], limit: number): ItemTotal[] => {
 	const items = new Map<string, ItemTotal>()
 
@@ -220,7 +220,7 @@ export interface GroupTotal extends Total {
 	last: number
 }
 
-/** Newest first, without sorting a history that is already oldest first. */
+/** Reverses a history that is already oldest first instead of sorting it. */
 export const newestFirst = (records: readonly SpendRecord[]): SpendRecord[] => {
 	for (let i = 1; i < records.length; i++) {
 		if (records[i - 1]!.at > records[i]!.at) {
@@ -389,7 +389,7 @@ export interface MoneyEstimate {
 	unpriced: number
 }
 
-/** At today's prices: Roblox's history keeps how many Robux each gave, not what was paid. */
+/** Uses today's prices, as Roblox's history keeps how many Robux each gave and not what was paid. */
 export const estimateMoney = (records: readonly SpendRecord[], prices: RobuxPrices): MoneyEstimate => {
 	const lines = new Map<string, MoneyLine>()
 
@@ -415,7 +415,7 @@ export const estimateMoney = (records: readonly SpendRecord[], prices: RobuxPric
 	let unpriced = 0
 
 	for (const line of lines.values()) {
-		// Roblox often lists no Premium plans; a plan costs about what its Robux package does.
+		// Roblox often lists no Premium plans. A plan costs about what its Robux package does.
 		const each =
 			(line.kind === "PremiumStipend" ? priceOf(line.each, prices.premium) : null) ??
 			priceOf(line.each, prices.packages)

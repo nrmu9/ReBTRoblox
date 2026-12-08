@@ -21,7 +21,6 @@ export const payoutsText = (count: number): string =>
 export const monthsText = (count: number): string =>
 	count === 1 ? "1 month" : `${formatNumber(count)} months`
 
-/** How many times, as "×3". */
 export const timesText = (count: number): string => `×${formatNumber(count)}`
 
 export const LOADING = "Loading…"
@@ -29,7 +28,6 @@ export const EMPTY = "Nothing in this period"
 export const CUT_OFF = "Roblox doesn't let the oldest part of your history be read"
 const FIRST_READ = "Reading your transaction history. This can take a few minutes the first time"
 
-/** A line in place of what's loading, or of what couldn't be read. */
 export const statusLine = (text: string, alert = false): HTMLElement =>
 	html`<p class="text-body-medium ${alert ? "content-system-alert" : "content-muted"} margin-none">
 		${text}
@@ -78,7 +76,7 @@ export const openDialog = (title: string, onClose?: () => void): Dialog => {
 	return { body: shown.body, close: () => void shown.close() }
 }
 
-// The status changes every few seconds while scanning; pages reload at most this often.
+// The status changes every few seconds while scanning. Pages reload at most this often.
 const RELOAD_GAP = 3e3
 // A first read takes hours, and each reload reads the whole history.
 const FIRST_READ_RELOAD_GAP = 30e3

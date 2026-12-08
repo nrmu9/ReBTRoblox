@@ -7,9 +7,8 @@ import { initGroupPendingSoon, initPendingSoon } from "@/features/spending/pendi
 import { initTotalEarned } from "@/features/spending/totalEarned"
 import { initTotalSpent } from "@/features/spending/totalSpent"
 
-// Read once at page load, as the tables they draw can't be taken back out.
+// These run once at page load, as the tables they draw can't be removed again.
 
-/** Your user id, or null when signed out or the page has moved on. */
 const signedIn = async ({ signal }: FeatureContext): Promise<number | null> => {
 	const userId = await loggedInUserPromise
 	return userId > 0 && !signal.aborted ? userId : null
@@ -48,7 +47,7 @@ export const spendingRefreshFeature = defineFeature({
 
 		refresh()
 
-		// Coming back from buying in another tab reads what's new; the views redraw when the scan announces it.
+		// Coming back from buying in another tab reads what's new. The views redraw when the scan announces it.
 		on(document, "visibilitychange", () => document.visibilityState === "visible" && refresh(), {
 			signal: ctx.signal,
 		})
@@ -121,10 +120,10 @@ export const pendingSoonFeature = defineFeature({
 	},
 })
 
-// Never stopped, as before: its row stays and a second start would add another.
+// Never stopped. Its row stays, and a second start would add another.
 let groupPendingStarted = false
 
-/** The same, for a community's pending Robux on its configure page. */
+/** Pending Robux Soon for a community's configure page. */
 export const groupPendingSoonFeature = defineFeature({
 	id: "groupPendingSoon",
 	settings: "transactions.pendingSoon",

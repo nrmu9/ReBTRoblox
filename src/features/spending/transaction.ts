@@ -1,6 +1,6 @@
 import { isRecord } from "@/api/check"
 
-// What every kind of history entry has. No browser APIs here, so it can be unit tested on its own.
+// Fields every kind of history entry has. No browser APIs here, so it can be unit tested.
 
 export { isRecord }
 

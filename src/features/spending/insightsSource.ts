@@ -23,31 +23,31 @@ import {
 } from "@/features/spending/store"
 import { reconcile, TOTALS_WINDOWS, type Totals, type TotalsWindow } from "@/features/spending/reconcile"
 
-// Background only: the Insights tab's numbers, worked out here so the page stays quick.
+// Background only. The Insights tab's numbers are worked out here so the page stays quick.
 
 export interface InsightsNotes {
 	/** The first read of the history isn't done. */
 	scanning: boolean
-	/** Purchases, or sales and payouts, aren't read as their settings are off. */
+	/** Purchases, or sales and payouts, aren't read because their settings are off. */
 	spendingOff: boolean
 	earningsOff: boolean
 	/** Roblox stopped paging some kind of history here, so the balance line starts at it. */
 	cutoff: number | null
 	/** Robux still pending from sales, left out of the balance line until released. */
 	pending: number
-	/** Robux, in or out, that Roblox's totals have and the history hasn't read yet; the line takes them from the totals. */
+	/** Robux in or out that Roblox's totals have and the history hasn't read yet. The line takes them from the totals. */
 	unread: number
 }
 
 export interface InsightsAnswer extends Insights {
-	/** The range asked for, which range resolves. */
+	/** The range as asked for. range holds the resolved one. */
 	picked: InsightsRange
 	/** Null when the balance couldn't be read. */
 	balance: { line: BalancePoint[]; robux: number; opening: number } | null
 	notes: InsightsNotes
-	/** Kinds behind Roblox's totals, for the scan to read again, and by how much. */
+	/** Kinds behind Roblox's totals and by how much. The scan reads them again. */
 	stale: Record<string, string>
-	/** A newer balance and totals are being read, so asking again with wait gets them. */
+	/** A newer balance and totals are being read. Asking again with wait returns them. */
 	updating: boolean
 }
 
@@ -56,7 +56,7 @@ export interface ScanScope {
 	earnings: boolean
 	kinds: readonly ScanKind[]
 	status: ScanStatus
-	/** Wait for a fresh balance and totals, rather than the last ones read. */
+	/** Waits for a fresh balance and totals instead of using the last ones read. */
 	wait: boolean
 }
 
@@ -95,7 +95,7 @@ const readLive = async (userId: number): Promise<void> => {
 
 	const totals: Totals = {}
 
-	// A window Roblox didn't answer ends the spans there, as each one splits from the last.
+	// Each span splits from the previous window, so a window Roblox didn't answer ends the spans there.
 	for (const [index, answer] of answers.entries()) {
 		if (!answer) {
 			break
@@ -108,7 +108,7 @@ const readLive = async (userId: number): Promise<void> => {
 	void storage.set("spendingLive", live)
 }
 
-/** The last ones read, and whether newer ones are on their way. */
+/** The last values read, and whether newer ones are on their way. */
 const liveOf = async (
 	userId: number,
 	wait: boolean,
@@ -133,7 +133,7 @@ const liveOf = async (
 	return { live: live?.userId === userId ? live : null, updating }
 }
 
-/** The balance now, from one read before the newest transactions were. */
+/** Works out the current balance from one read before the newest transactions. */
 export const balanceSince = (robux: number, at: number, records: readonly SpendRecord[]): number =>
 	records.reduce(
 		// Sales wait to be released, so a new one isn't in the balance yet.
@@ -215,7 +215,7 @@ export const insightsFor = async (
 	const cutoff = dev ? null : cutoffOf(records, scope.kinds, scans)
 	// Covers the kinds only the balance reads, which the scan status leaves out.
 	const unscanned = !dev && scope.kinds.some((kind) => !stateOf(scans, kind).complete)
-	// Older than any wait Roblox was seen holding a sale: released since it was read.
+	// Older than any wait Roblox was seen holding a sale, so released since it was read.
 	const longest = pendingState?.hold?.max ?? Infinity
 	const stillPending = pendingState?.pending.filter((entry) => now - entry.at < longest) ?? []
 	const insights = await cachedInsights(records, range, now)

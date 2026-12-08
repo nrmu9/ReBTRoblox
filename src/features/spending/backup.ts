@@ -1,16 +1,16 @@
 import type { SpendRecord } from "@/features/spending/data"
 import type { ScanKind, ScanState } from "@/features/spending/store"
 
-// A copy of the history in extension storage, which browsers keep when they clear site data, so a lost
-// database comes back without reading years of transactions from Roblox again. No IndexedDB here.
+// A copy of the history in extension storage, which survives clearing site data.
+// A lost database is restored from it instead of reading years of transactions again. No IndexedDB here.
 
-/** The first format: the whole history in one value. Only read now. */
+/** The first format, with the whole history in one value. It is read but no longer written. */
 export interface LegacyBackup {
 	version: 1
 	savedAt: number
 	count: number
 	scans: Partial<Record<ScanKind, ScanState>>
-	/** The records as gzipped JSON, in base64. */
+	/** Gzipped JSON in base64. */
 	data: string
 }
 
@@ -20,14 +20,13 @@ export interface BackupIndex {
 	savedAt: number
 	count: number
 	scans: Partial<Record<ScanKind, ScanState>>
-	/** Each year's signature. */
 	years: Record<string, string>
 }
 
 export interface BackupChunk {
 	count: number
 	sig: string
-	/** The year's records as gzipped JSON, in base64. */
+	/** Gzipped JSON in base64. */
 	data: string
 }
 
@@ -57,7 +56,6 @@ const through = async (bytes: Uint8Array, stream: CompressionStream | Decompress
 		await new Response(new Blob([bytes as BlobPart]).stream().pipeThrough(stream)).arrayBuffer(),
 	)
 
-/** Records as gzipped JSON, in base64. */
 export const pack = async (records: readonly SpendRecord[]): Promise<string> =>
 	toBase64(await through(new TextEncoder().encode(JSON.stringify(records)), new CompressionStream("gzip")))
 
@@ -84,8 +82,8 @@ const unpack = async (data: string, count: number, userId: number): Promise<Spen
 }
 
 /**
- * A run cut short keeps its cursor, which may be stale by the time the backup is used, so that kind starts
- * over; the records it had are kept, and reading them again only finds them known.
+ * A cut short run's cursor may be stale by the time the backup is restored, so that kind starts over.
+ * Its records are kept and reading them again only finds them known.
  */
 export const backupScanState = (state: ScanState): ScanState =>
 	state.cursor === null
@@ -112,7 +110,6 @@ export const backupScans = (
 	return kept
 }
 
-/** By UTC year, oldest first. */
 export const byYear = (records: readonly SpendRecord[]): Map<number, SpendRecord[]> => {
 	const years = new Map<number, SpendRecord[]>()
 
@@ -130,7 +127,7 @@ export const byYear = (records: readonly SpendRecord[]): Map<number, SpendRecord
 	return years
 }
 
-/** FNV-1a over the records' JSON, to tell a changed year from one saved already. */
+/** FNV-1a over the records' JSON, to skip years that are already saved. */
 export const signatureOf = (records: readonly SpendRecord[]): string => {
 	const json = JSON.stringify(records)
 	let hash = 0x811c9dc5
@@ -144,9 +141,7 @@ export const signatureOf = (records: readonly SpendRecord[]): string => {
 
 export interface BackupPlan {
 	index: BackupIndex
-	/** Years to write. */
 	write: Map<number, SpendRecord[]>
-	/** Years no longer in the history. */
 	remove: number[]
 }
 
@@ -184,7 +179,7 @@ export const encodeChunk = async (records: readonly SpendRecord[]): Promise<Back
 	data: await pack(records),
 })
 
-/** Null for a backup of another user, another format, or one that doesn't read back whole. */
+/** Null for another user's backup, an unknown format or one that doesn't read back whole. */
 export const decodeBackup = async (
 	backup: unknown,
 	userId: number,

@@ -20,7 +20,7 @@ export type ScanKind = SpendKind | EarnKind | MoveKind
 export interface ScanState {
 	/** Where an unfinished run picks up, or null if none is under way. */
 	cursor: string | null
-	/** The unfinished run is catching up on new transactions, and stops at what was read before. */
+	/** The unfinished run is catching up on new transactions and stops at what was read before. */
 	catchingUp: boolean
 	/** The whole history has been read once. */
 	complete: boolean
@@ -47,7 +47,6 @@ export const newScanState = (): ScanState => ({
 	failedRuns: 0,
 })
 
-/** The newest and oldest times on a page of Roblox's transactions, or null if none has one. */
 export const pageTimes = (page: readonly unknown[]): { newest: number; oldest: number } | null => {
 	const times = page.flatMap((raw) => {
 		const created = isRecord(raw) ? raw["created"] : undefined
@@ -59,8 +58,8 @@ export const pageTimes = (page: readonly unknown[]): { newest: number; oldest: n
 }
 
 /**
- * A catch-up is done at a page with a record it already has, or one reaching back to what was read
- * before; the second covers kinds that keep few records, like trades that only ever gave Robux.
+ * A catch-up ends at a page with a record already stored, or one reaching back to what was read before.
+ * The second case covers kinds with few records, like trades that only ever gave Robux.
  */
 export const caughtUp = (known: number, oldest: number | undefined, seenTo: number | undefined): boolean =>
 	known > 0 || (oldest !== undefined && seenTo !== undefined && oldest <= seenTo)
@@ -150,7 +149,7 @@ const restoreBackup = async (userId: number): Promise<void> => {
 
 const restoring = new Map<number, Promise<void>>()
 
-// Once per user and background start; a failed restore leaves an ordinary first read.
+// Runs once per user per background start. A failed restore falls back to an ordinary first read.
 const restored = (userId: number): Promise<void> => {
 	let promise = restoring.get(userId)
 
@@ -164,7 +163,7 @@ const restored = (userId: number): Promise<void> => {
 	return promise
 }
 
-/** Saves the copy; the caller decides how often, as it rereads and packs the whole history. */
+/** Rereads and packs the whole history, so the caller decides how often. */
 export const saveBackup = async (userId: number): Promise<void> => {
 	if (devRecords()) {
 		return
@@ -282,7 +281,7 @@ let cached: { userId: number; records: Promise<SpendRecord[]> } | null = null
 let dropTimer: ReturnType<typeof setTimeout> | undefined
 const CACHE_IDLE = 5 * 60e3
 
-/** How many were already stored, so catching up knows where it left off, and whether any is new or different. */
+/** Counts records already stored, so a catch-up knows where it left off. Also says whether any is new or different. */
 export const putRecords = async (
 	records: readonly SpendRecord[],
 ): Promise<{ known: number; changed: boolean }> => {
@@ -333,7 +332,7 @@ const sameRecord = (record: SpendRecord, stored: SpendRecord | undefined): boole
 	)
 }
 
-/** The cached history with these in it, as reading it all again after each page is slow. */
+/** Updates the cached history in place, as reading it all again after each page is slow. */
 const keepCached = (changed: readonly SpendRecord[]): void => {
 	const before = cached
 
@@ -365,7 +364,7 @@ const dropCachedIfFailed = (records: Promise<SpendRecord[]>): void => {
 	})
 }
 
-/** Buying your own item makes a purchase and a sale with one token; the second one read keeps both. */
+/** Buying your own item makes a purchase and a sale with one token. The second one read gets this id so both are kept. */
 export const otherKindId = (record: SpendRecord): string => `${record.id}:${record.kind}`
 
 // Dev builds only: a made up history set from the service worker's console, for screenshots.

@@ -124,7 +124,7 @@ const render = (dialog: Dialog, summary: SpendingSummary, prices: RobuxPrices | 
 	)
 
 	const notes = [
-		"Roblox's history only says how many Robux you got, not what you paid, so money is worked out from today's prices.",
+		"Roblox's history only says how many Robux you got, not what you paid. Money spent is worked out from today's prices.",
 		money?.unpriced
 			? `${formatNumber(money.unpriced)} Robux bought in amounts Roblox doesn't sell today aren't priced.`
 			: "",

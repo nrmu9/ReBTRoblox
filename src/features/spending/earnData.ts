@@ -9,7 +9,7 @@ import {
 } from "@/features/spending/data"
 import { definedOnly, idOf, isRecord, readTransaction, textOf } from "@/features/spending/transaction"
 
-// No browser APIs here, so it can be unit tested on its own.
+// No browser APIs here, so it can be unit tested.
 
 const HOUR = 60 * 60e3
 const DAY = 24 * HOUR
@@ -143,7 +143,7 @@ const sourceOf = (kind: EarnKind): EarnSource => EARN_SOURCES[kind]
 
 export const isEarnKind = (kind: string): kind is EarnKind => Object.hasOwn(EARN_SOURCES, kind)
 
-/** Earned is everything but Robux others gave, which Total Earned shows apart. */
+/** Everything except Robux others gave, which Total Earned shows separately. */
 export const isEarned = (record: SpendRecord): boolean =>
 	isEarnKind(record.kind) && !sourceOf(record.kind).received
 
@@ -155,7 +155,7 @@ export const isSale = (record: SpendRecord): boolean =>
 
 export const PENDING_KINDS = EARN_KINDS.filter((kind) => sourceOf(kind).pends)
 
-/** The kinds transaction-types says the history has; null for an answer that isn't one. */
+/** The kinds the transaction-types answer lists. Null for a malformed answer. */
 export const parseEarnTypes = (json: unknown): EarnKind[] | null => {
 	if (typeof json !== "object" || json === null || Array.isArray(json)) {
 		return null
@@ -178,7 +178,7 @@ export const parseEarning = (raw: unknown, kind: EarnKind, userId: number): Spen
 
 	const { id, at, amount, agent, details, place } = base
 
-	// A transfer's agent is Roblox itself; the sender is in its details.
+	// A transfer's agent is Roblox itself. The sender is in its details.
 	const transfer = kind === "CurrencyTransfer" && details
 	// A refund comes back from whoever it was meant for.
 	const refund = transfer && details["transferRole"] === "SenderRefund"
@@ -268,11 +268,10 @@ export const byBuyer = (records: readonly SpendRecord[]): GroupTotal[] => byCrea
 export const bySaleExperience = (records: readonly SpendRecord[]): GroupTotal[] =>
 	byExperience(records.filter(isSale))
 
-/** A community paying you out, which Roblox names as the payout's agent. */
+/** Roblox names the paying community as the payout's agent. */
 export const isGroupPayout = (record: SpendRecord): boolean =>
 	record.kind === "GroupPayout" && record.creatorType === "Group" && !!record.creatorId
 
-/** The communities that paid you, each with what they paid. */
 export const byPayer = (records: readonly SpendRecord[]): GroupTotal[] =>
 	byCreator(records.filter(isGroupPayout))
 
@@ -281,7 +280,6 @@ export const kindLabel = (kind: string): string | undefined =>
 
 export type RevenueList = "item" | "experience" | "buyer" | "community"
 
-/** Whether a record belongs to an entry of a list, by the entry's key. */
 export const isIn = (record: SpendRecord, list: RevenueList, key: string): boolean => {
 	if (list === "community") {
 		return isGroupPayout(record) && `${record.creatorType}:${record.creatorId}` === key
@@ -352,7 +350,6 @@ export const mergeHold = (last: Hold | null | undefined, next: Hold | null): Hol
 	return max === null || max > min ? { min, max } : next
 }
 
-/** Between the two bounds, when both are known. */
 export const holdEstimate = (hold: Hold | null | undefined): number | null =>
 	hold && hold.max !== null ? (hold.min + hold.max) / 2 : null
 
@@ -366,7 +363,6 @@ export interface PendingPage {
 	seen: Observation[]
 }
 
-/** One page of the newest transactions of a kind that pends, as read at readAt. */
 export const readPendingPage = (data: readonly unknown[], kind: EarnKind, readAt: number): PendingPage => {
 	const page: PendingPage = { pending: [], seen: [] }
 
@@ -421,7 +417,7 @@ export const pendingSoon = (
 	}
 
 	for (const entry of entries) {
-		// Older than any wait seen: released since it was read.
+		// Older than any wait seen, so released since it was read.
 		if (hold?.max != null && now - entry.at >= hold.max) {
 			continue
 		}

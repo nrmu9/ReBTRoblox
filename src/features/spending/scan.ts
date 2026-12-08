@@ -57,7 +57,7 @@ import {
 	type TransferKind,
 } from "@/features/spending/moveData"
 
-// Runs in the background, so it goes on with no Roblox tab open and only once at a time.
+// Runs in the background, so it continues with no Roblox tab open and only one run happens at a time.
 
 const SPENDING_SETTINGS = [
 	"transactions.totalSpent",
@@ -80,12 +80,12 @@ const CHECK_EVERY: Record<SpendKind, number> = {
 	TradeRobux: 24 * 60 * 60e3,
 }
 const REFRESH_AFTER = 2 * 60e3
-// A kind behind Roblox's totals is read again, but not over and over for one that stays just as far behind.
+// A kind behind Roblox's totals is read again. One that stays just as far behind is read again less often.
 const STALE_REFRESH = 30 * 60e3
 const STILL_STALE_REFRESH = 6 * 60 * 60e3
 // How long a scan that Roblox refused or kept failing waits before trying again.
 const RETRY_AFTER = 5 * 60e3
-// Roblox's history sometimes 500s deep into it: back off, then end the run, then the scan.
+// Roblox's history sometimes returns 500 deep into it. Errors back off first, then end the run, then the scan.
 const ERROR_WAIT = 5e3
 const LONGEST_ERROR_WAIT = 60e3
 const ERRORS_PER_RUN = 5
@@ -116,7 +116,7 @@ const typeOf = (kind: ScanKind): string =>
 const isTransfer = (kind: ScanKind): kind is TransferKind =>
 	kind === "CurrencyTransfer" || kind === "RobloxSelectTransfer"
 
-// Kinds that started keeping more than they used to are read again once: who got Robux you sent, then transfer ids for refunds.
+// Kinds that now keep more than before are read again once. The additions were who got sent Robux, then transfer ids for refunds.
 const KIND_VERSIONS: Partial<Record<ScanKind, number>> = {
 	CurrencyTransfer: 3,
 	RobloxSelectTransfer: 2,
@@ -131,7 +131,7 @@ const pace = createPace({
 	now: Date.now,
 })
 
-// Not tried again here: a failed page is noted and the scan goes on later.
+// Not retried here. A failed page is noted and the scan continues later.
 const historyPage = (userId: number, kind: ScanKind, cursor: string) =>
 	api.transactions.list(
 		{ userId, transactionType: typeOf(kind), limit: PAGE_SIZE, cursor },
@@ -149,7 +149,7 @@ type PageResult =
 	| { type: "page"; data: unknown[]; next: string | null }
 	| { type: "end" }
 	| { type: "serverError" }
-	/** Roblox's limit, to be waited out this long at least. */
+	/** Roblox's rate limit, to be waited out for at least ms. */
 	| { type: "limited"; ms: number }
 	| { type: "failed" }
 
@@ -161,7 +161,7 @@ const pastPagingLimit = (data: unknown): boolean => {
 	)
 }
 
-/** A page of a history, told apart from its end, a server error and any other failure. */
+/** Tells a history page apart from its end, a server error and any other failure. */
 export const fetchPage = async (answer: Promise<Page<Record<string, unknown>>>): Promise<PageResult> => {
 	try {
 		const page = await answer
@@ -189,7 +189,7 @@ export const fetchPage = async (answer: Promise<Page<Record<string, unknown>>>):
 let historyTypes: { userId: number; at: number; flags: Record<string, unknown> } | null = null
 let typesAsked: { userId: number; at: number; answer: Promise<void> } | null = null
 
-// Kept, as Chrome starts the background anew every minute or so.
+// Stored, as Chrome restarts the background every minute or so.
 const typesKept = storage.get("spendingTypes").then((data) => {
 	historyTypes ??= data.spendingTypes ?? null
 	lastUserId ??= historyTypes?.userId ?? null
@@ -209,21 +209,21 @@ const askTypes = (userId: number): Promise<void> => {
 	return typesAsked.answer
 }
 
-/** Roblox's flags for which kinds of transactions the history has at all; null if unknown. */
+/** Roblox's flags for which kinds of transactions the history has. Null if unknown. */
 const typesOf = async (userId: number): Promise<Record<string, unknown> | null> => {
 	await typesKept
 
 	if (historyTypes?.userId !== userId) {
 		await askTypes(userId)
 	} else if (Date.now() - historyTypes.at >= TYPES_EVERY) {
-		// The old answer does until the new one is here.
+		// The old answer is used until the new one arrives.
 		void askTypes(userId)
 	}
 
 	return historyTypes?.userId === userId ? historyTypes.flags : null
 }
 
-/** The kinds of earnings the history has at all, so the rest cost no requests; null if unknown. */
+/** The kinds of earnings the history has, so missing kinds cost no requests. Null if unknown. */
 export const earnKindsOf = async (userId: number): Promise<EarnKind[] | null> => {
 	const flags = await typesOf(userId)
 	return flags && parseEarnTypes(flags)
@@ -276,7 +276,7 @@ export const getScanStatus = async (userId: number): Promise<ScanStatus> => {
 
 let announced = ""
 
-/** Tells open pages, if anything they show changed. */
+/** Tells open pages when anything they show has changed. */
 export const announce = async (userId: number, changed = false) => {
 	const status = await statusOf(userId)
 	const json = JSON.stringify({ ...status, at: 0, scanning: false })
@@ -313,7 +313,7 @@ const scanKind = async (userId: number, kind: ScanKind): Promise<boolean> => {
 			runNewest: undefined,
 			...changes,
 		})
-	// Only a run that read through to what it had moves seenTo, not one given up on.
+	// Only a run that read through to known records moves seenTo. A run given up on doesn't.
 	const readThrough = (): Partial<ScanState> =>
 		state.runNewest !== undefined && state.runNewest > (state.seenTo ?? -Infinity)
 			? { seenTo: state.runNewest }
@@ -332,7 +332,7 @@ const scanKind = async (userId: number, kind: ScanKind): Promise<boolean> => {
 		await pace.answered()
 
 		if (page.type === "failed") {
-			// Signed out, or Roblox refused: tried again a little later.
+			// Signed out or refused by Roblox. Tried again a little later.
 			await save({ cursor: cursor || null, catchingUp, checkedAt: Date.now() })
 			return true
 		}
@@ -412,7 +412,7 @@ const backUp = async (userId: number) => {
 	const savedAt = await backupSavedAt(userId)
 	const every = (await getScanState(userId, "Purchase")).complete ? BACKUP_EVERY : FIRST_READ_BACKUP_EVERY
 
-	// No backup yet covers updating from a version without them.
+	// A missing backup is saved at once, which covers updating from a version without backups.
 	if (savedAt && (!unsaved.has(userId) || Date.now() - savedAt < every)) {
 		return
 	}
@@ -452,7 +452,7 @@ const dueKinds = async (userId: number): Promise<ScanKind[]> => {
 	const scans = await getScanStates(userId)
 	const due = kinds.filter((kind) => isDue(stateOf(scans, kind), kind))
 
-	// What a page is waiting for first.
+	// Kinds a page is waiting for go first.
 	return due.toSorted((a, b) => Number(wanted.has(b)) - Number(wanted.has(a)))
 }
 
@@ -513,7 +513,7 @@ const runScan = (): void => {
 const refreshKind = async (userId: number, kind: ScanKind, after = REFRESH_AFTER) => {
 	const state = await getScanState(userId, kind)
 
-	// A page signed in as someone else: the scan asks who it is again.
+	// A page is signed in as someone else, so the scan asks who it is again.
 	if (userId !== lastUserId) {
 		lastUserId = null
 		signedOutAt = 0

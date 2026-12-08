@@ -1,7 +1,7 @@
-// Keeps the history scan under Roblox's limit of 5 pages a minute, which its own page's lists share.
+// Keeps the history scan under Roblox's limit of 5 pages a minute. Roblox's own transactions page shares that limit.
 
 export interface PaceState {
-	/** Nothing is read before this, after Roblox turned a page away. */
+	/** Set when Roblox turns a page away. Nothing is read before it. */
 	restUntil: number
 	/** Pages turned away in a row. */
 	turnedAway: number
@@ -10,7 +10,7 @@ export interface PaceState {
 export interface PaceDeps {
 	load: () => Promise<PaceState | null>
 	save: (state: PaceState) => void
-	/** Called every few seconds of a wait too, as Chrome stops an idle background. */
+	/** Also called every few seconds during a wait, as Chrome stops an idle background. */
 	stayAwake: () => Promise<unknown>
 	wait: (ms: number) => Promise<void>
 	now: () => number
@@ -32,7 +32,6 @@ export const createPace = ({ load, save, stayAwake, wait, now }: PaceDeps) => {
 	const read = async () => (state ??= (await load()) ?? { restUntil: 0, turnedAway: 0 })
 
 	return {
-		/** A transactions page asked for something. */
 		pageAsked: () => {
 			pageAskedAt = now()
 		},
@@ -56,7 +55,7 @@ export const createPace = ({ load, save, stayAwake, wait, now }: PaceDeps) => {
 			}
 		},
 
-		/** Roblox turned a page away: rests at least as long as it asks, longer each time in a row. */
+		/** Rests at least as long as Roblox asks, and longer for each refusal in a row. */
 		limited: async (asked: number) => {
 			const { turnedAway } = await read()
 			const rest = Math.max(asked, Math.min(REST * 2 ** turnedAway, LONGEST_REST))

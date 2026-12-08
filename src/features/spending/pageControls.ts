@@ -9,7 +9,7 @@ type Dropdowns = typeof import("@/ui/dropdown")
 const HEADER = "#transactions-web-app .dropdown-container.container-header"
 const SOURCE = "btr-picker-source"
 
-// Foundation's emphasis button, medium, as our button() builds it.
+// Foundation's medium emphasis button, as button() builds it.
 const EMPHASIS = [
 	"foundation-web-button",
 	"relative",
@@ -32,7 +32,7 @@ const EMPHASIS = [
 	"btr-buy-robux",
 ]
 
-/** Roblox's legacy dropdown as Foundation's: its menu's links become a select, and a choice clicks the link. */
+/** Replaces Roblox's legacy dropdown with a Foundation select. Picking an option clicks its menu link. */
 const upgradeDropdown = (ui: Dropdowns, group: HTMLElement, signal: AbortSignal) => {
 	const menu = find(group, ".dropdown-menu")
 	const toggle = find<HTMLButtonElement>(group, ".input-dropdown-btn")
@@ -73,7 +73,7 @@ const upgradeDropdown = (ui: Dropdowns, group: HTMLElement, signal: AbortSignal)
 	observe(menu, { childList: true, subtree: true, characterData: true, attributes: true }, read, { signal })
 }
 
-/** Buy Robux as Foundation's emphasis button; React keeps the link, and its classes while its props stay. */
+/** Restyles Buy Robux as Foundation's emphasis button. React keeps the link, and keeps its classes while its props don't change. */
 const upgradeBuyRobux = (link: HTMLElement) => {
 	link.classList.remove("btn-growth-md", "btn-more")
 	link.classList.add(...EMPHASIS)
@@ -90,7 +90,7 @@ const upgrade = (ui: Dropdowns, root: Element, signal: AbortSignal) => {
 			}
 		}
 
-		// Ours whose legacy dropdown React has since replaced.
+		// Pickers whose legacy dropdown React has since replaced.
 		for (const picker of findAll(header, ".btr-transactions-picker")) {
 			if (!picker.previousElementSibling?.classList.contains(SOURCE)) {
 				picker.remove()
@@ -105,7 +105,7 @@ const upgrade = (ui: Dropdowns, root: Element, signal: AbortSignal) => {
 	}
 }
 
-/** Roblox's own legacy dropdowns and Buy Robux on the Transactions page, as the Foundation controls we add beside them. */
+/** Restyles the legacy dropdowns and Buy Robux on the Transactions page to match the Foundation controls added beside them. */
 export const transactionControlsFeature = defineFeature({
 	id: "transactionControls",
 	pages: "money",
