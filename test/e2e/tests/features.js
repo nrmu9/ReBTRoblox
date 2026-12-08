@@ -657,4 +657,63 @@ module.exports = [
 				.catch(() => t.fail(`a renamed link kept its old name instead of "${realName}"`))
 		},
 	},
+	{
+		// Recorded with an account that owns and has worn the item.
+		name: "owned-facts",
+		async run(t) {
+			await t.open("/catalog/6984740059")
+			await t.expectLoaded()
+
+			const rows = t.needsOwnRequests('[data-btr-fact="owned"]', '[data-btr-fact="equipped"]')
+			await t.expect(rows)
+
+			for (const row of rows) {
+				const value = await t.text(`${row} .btr-item-fact-value`)
+				if (!/\d{4}/.test(value)) {
+					t.fail(`${row} shows "${value}", not a date`)
+				}
+			}
+		},
+	},
+	{
+		name: "store-shop-filter",
+		async run(t) {
+			t.fake("apis.roblox.com/payments-gateway/v1/payment-sessions", {}, { method: "POST" })
+			// Server details come from asking gamejoin to join, which counts as a write.
+			t.fake(
+				"https://gamejoin.roblox.com/v1/join-game-instance",
+				{ json: { status: 0 } },
+				{ method: "POST" },
+			)
+
+			await t.open("/games/920587237")
+			await t.expectLoaded()
+			await t.click("#tab-store")
+
+			if (!t.needsOwnRequests(".btr-store-filter").length) {
+				return
+			}
+
+			const filter = "select.btr-store-filter:has(option[value^='shop:'])"
+			await t.expect(filter)
+
+			const picked = await t.page.$eval(filter, (select) => {
+				const option = [...select.options].find((entry) => entry.value.startsWith("shop:"))
+				select.value = option.value
+				select.dispatchEvent(new Event("change", { bubbles: true }))
+				return option.value
+			})
+			await t.sleep(1000)
+
+			const now = await t.page.$eval(filter, (select) => select.value)
+			if (now !== picked) {
+				t.fail(`picking the shop category ${picked} left the filter on ${now}`)
+			}
+
+			const count = await t.text(".btr-store-count")
+			if (!/ of /.test(count)) {
+				t.fail(`the store count reads "${count}", not a filtered count`)
+			}
+		},
+	},
 ]
