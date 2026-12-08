@@ -2,7 +2,7 @@ import { defineFeature } from "@/runtime/define"
 import { html } from "@/dom/html"
 import { delay } from "@/util"
 import { thumbnails } from "@/api/cache"
-import { find } from "@/dom/query"
+import { closestTo, find } from "@/dom/query"
 import { loggedInUserPromise } from "@/runtime/user"
 import { rebuiltBadge } from "@/ui/rebuiltBadge"
 import { ThumbnailState } from "@/api/enums"
@@ -152,8 +152,7 @@ export const avatarMenuFeature = defineFeature({
 			(event) => {
 				// In About, the avatar's events are copied to where Roblox put it, which look like its own.
 				if (event.isTrusted) {
-					rightClickOnAvatar =
-						event.button === 2 && !!(event.target as Element | null)?.closest?.(AVATAR)
+					rightClickOnAvatar = event.button === 2 && !!closestTo(event.target, AVATAR)
 				}
 			},
 			{ capture: true },
@@ -167,7 +166,7 @@ export const avatarMenuFeature = defineFeature({
 					return
 				}
 
-				if (rightClickOnAvatar || (event.target as Element | null)?.closest?.(AVATAR)) {
+				if (rightClickOnAvatar || closestTo(event.target, AVATAR)) {
 					event.preventDefault()
 				}
 

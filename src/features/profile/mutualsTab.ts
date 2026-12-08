@@ -9,7 +9,7 @@ import { robloxPager } from "@/ui/legacyPager"
 import { presence, users as userCache } from "@/api/cache"
 import type { RobloxPresence, RobloxUser } from "@/api/helpers"
 import { on } from "@/dom/events"
-import { req } from "@/dom/query"
+import { closestTo, req } from "@/dom/query"
 import { Presence } from "@/api/enums"
 
 // Kept beside React's own tabs. A class on the app hides their panes while this one is open.
@@ -219,7 +219,7 @@ export const initMutualsTab = (me: number, userId: number, signal: AbortSignal):
 			nav.addEventListener(
 				"click",
 				(ev) => {
-					const clicked = (ev.target as Element | null)?.closest?.(".rbx-tab-heading")
+					const clicked = closestTo(ev.target, ".rbx-tab-heading")
 
 					if (clicked && clicked !== heading) {
 						close()

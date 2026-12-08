@@ -5,7 +5,7 @@ import { STATE_LAYER } from "@/ui/stateLayer"
 import { html } from "@/dom/html"
 import { formatNumber } from "@/util"
 import { getHeadshots, getMutualFriendIds } from "@/features/profile/social"
-import { req } from "@/dom/query"
+import { findAll, req } from "@/dom/query"
 
 const FACES_SHOWN = 3
 
@@ -13,10 +13,7 @@ export const MUTUALS_HASH = "#!/mutuals"
 
 // Roblox shows its own mutual count only some of the time, so it's hidden beside ours.
 const hideRobloxMutualCount = (row: Element, ours: Element) => {
-	// By index, as a content script can't iterate a page's list in Firefox.
-	for (let index = 0; index < row.children.length; index++) {
-		const item = row.children[index] as HTMLElement
-
+	for (const item of findAll(row, "> *")) {
 		if (item !== ours && /mutual/i.test(item.textContent ?? "")) {
 			item.hidden = true
 		}

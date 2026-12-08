@@ -1,6 +1,7 @@
 import type { FeatureContext } from "@/runtime/define"
 import { on } from "@/dom/events"
-import { find } from "@/dom/query"
+import { closestTo, find } from "@/dom/query"
+import { must } from "@/util"
 
 // The header's ... button, or its narrow window copy.
 const MENU_BUTTON =
@@ -26,7 +27,7 @@ export const addGroupMenuItem = (ctx: FeatureContext, entry: GroupMenuItem): voi
 		document,
 		"click",
 		(ev) => {
-			if ((ev.target as Element).closest?.(MENU_BUTTON)) {
+			if (closestTo(ev.target, MENU_BUTTON)) {
 				pressed = Date.now()
 			}
 		},
@@ -35,7 +36,7 @@ export const addGroupMenuItem = (ctx: FeatureContext, entry: GroupMenuItem): voi
 
 	// Watches entries because the list can be drawn before them.
 	ctx.watch(".MuiMenu-list > li:not([class*=btr-])", (template) => {
-		const list = template.parentElement!
+		const list = must(template.parentElement, "menu list")
 
 		if (Date.now() - pressed > PRESS_WINDOW) {
 			return

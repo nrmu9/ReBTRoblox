@@ -3,6 +3,7 @@ import { storage, type StorageKey } from "@/platform/extensionStorage"
 import { profileViewer } from "@/features/profile/viewer"
 import { watch } from "@/dom/watch"
 import { html } from "@/dom/html"
+import { must } from "@/util"
 import { addProfileMenuItem } from "@/features/profile/profileMenu"
 import { MAX_NOTE_LENGTH, normalizeNote, type NoteBook } from "@/features/profile/noteBook"
 import { button } from "@/ui/button"
@@ -70,7 +71,7 @@ const editNote = (userId: number, name: string, current: string) => {
 		initialFocus: input,
 	})
 
-	shown.actions!.classList.add("btr-note-actions")
+	must(shown.actions, "note dialog actions").classList.add("btr-note-actions")
 	input.setSelectionRange(input.value.length, input.value.length)
 
 	on(shown.content, "keydown", (event: KeyboardEvent) => {

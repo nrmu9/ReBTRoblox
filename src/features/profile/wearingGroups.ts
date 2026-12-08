@@ -2,7 +2,8 @@ import { defineFeature } from "@/runtime/define"
 import { avatarOf } from "@/features/profile/userData"
 import { profileViewer } from "@/features/profile/viewer"
 import { observe, watch } from "@/dom/watch"
-import { html } from "@/dom/html"
+import { cloneOf, html } from "@/dom/html"
+import { must } from "@/util"
 import { isId } from "@/api/check"
 import { find, findAll } from "@/dom/query"
 import { api, orNull } from "@/api"
@@ -110,7 +111,7 @@ export const initWearingGroups = (userId: number, signal: AbortSignal): void => 
 			if (card.kind === "bundle") {
 				group = bundles.then((found) => found.get(card.id) ?? "body")
 			} else {
-				group = types!.then((known) => {
+				group = must(types, "worn types").then((known) => {
 					const type = known.get(card.id)
 
 					if (type) {
@@ -176,11 +177,12 @@ export const initWearingGroups = (userId: number, signal: AbortSignal): void => 
 					const grid = html`<div class="btr-wearing-grid"></div>`
 
 					for (const card of inGroup) {
-						const copy = card.element.cloneNode(true) as HTMLElement
+						const copy = cloneOf(card.element)
 						fillThumb(copy, card)
 
-						grid.append(html`<div class="btr-wearing-item"></div>`)
-						grid.lastElementChild!.append(copy)
+						const item = html`<div class="btr-wearing-item"></div>`
+						item.append(copy)
+						grid.append(item)
 					}
 
 					const block = html`<section class="btr-wearing-group">

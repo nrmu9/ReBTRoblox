@@ -3,7 +3,7 @@ import { thumbnails } from "@/api/cache"
 import { defineFeature } from "@/runtime/define"
 import { watch } from "@/dom/watch"
 import { html } from "@/dom/html"
-import { formatNumber, formatUrlName } from "@/util"
+import { formatNumber, formatUrlName, must } from "@/util"
 import { chip } from "@/features/bulk/select"
 import { setChipPressed } from "@/ui/chip"
 import { GROUPS_SEARCH, groupsListBar } from "@/features/groups/listBar"
@@ -123,7 +123,7 @@ const showList = async (list: HTMLElement) => {
 
 export const initPendingTab = (): void => {
 	watch(GROUPS_SEARCH, (search) => {
-		const groupsList = search.parentElement as HTMLElement
+		const groupsList = must(search.parentElement, "groups list")
 		const start = req(groupsListBar(search), ".btr-groups-bar-start")
 
 		if (start.querySelector(".btr-pending-toggle")) {

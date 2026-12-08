@@ -11,7 +11,7 @@ import { setChipPressed } from "@/ui/chip"
 import { getHeadshots } from "@/features/profile/social"
 import { readBlocked } from "@/features/social/parse"
 import { on } from "@/dom/events"
-import { findAll, req } from "@/dom/query"
+import { closestTo, findAll, req } from "@/dom/query"
 
 // Unblocking is limited more tightly than most writes, so these go slower.
 const UNBLOCK_GAP = 1200
@@ -202,10 +202,9 @@ export const initBulkUnblock = (): void => {
 	document.addEventListener(
 		"click",
 		(ev) => {
-			const target = ev.target as Element
-			const row = selecting && target.closest?.(".blocked-list > .blocked-users-item")
+			const row = selecting && closestTo(ev.target, ".blocked-list > .blocked-users-item")
 
-			if (!row || target.closest("button")) {
+			if (!row || closestTo(ev.target, "button")) {
 				return
 			}
 

@@ -135,8 +135,8 @@ const messageRow = (message: Searchable, query: string, tag: "button" | "div") =
 	const row: HTMLElement = document.createElement(tag)
 	row.className = "btr-chat-search-row"
 
-	if (tag === "button") {
-		;(row as HTMLButtonElement).type = "button"
+	if (row instanceof HTMLButtonElement) {
+		row.type = "button"
 	}
 
 	row.append(

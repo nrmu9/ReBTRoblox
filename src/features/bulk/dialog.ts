@@ -4,6 +4,7 @@ import { button } from "@/ui/button"
 import { dialog } from "@/ui/dialog"
 import { on } from "@/dom/events"
 import { find, req } from "@/dom/query"
+import { must } from "@/util"
 import { countText } from "@/features/bulk/select"
 
 export interface BulkItem {
@@ -121,7 +122,7 @@ export const openBulkDialog = (job: BulkJob): void => {
 		canClose: () => !running,
 	})
 
-	const closeButton = shown.closeButton!
+	const closeButton = must(shown.closeButton, "bulk dialog close button")
 	const rows = new Map<number, HTMLElement>()
 
 	for (const item of job.items) {

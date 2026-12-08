@@ -11,7 +11,7 @@ import { bulkBar, checkMark, chip, countText, setChecked, setLabel } from "@/fea
 import { setChipPressed } from "@/ui/chip"
 import { getFriendInsights, getHeadshots } from "@/features/profile/social"
 import { on } from "@/dom/events"
-import { findAll } from "@/dom/query"
+import { closestTo, findAll } from "@/dom/query"
 import { Presence } from "@/api/enums"
 
 // Roblox has no stated limit for unfriending. This keeps a long list from looking like a burst.
@@ -295,8 +295,7 @@ export const initBulkUnfriend = (me: number, signal: AbortSignal): void => {
 	document.addEventListener(
 		"click",
 		(ev) => {
-			const card =
-				selecting && (ev.target as Element).closest?.<HTMLElement>("#friends-web-app li.avatar-card")
+			const card = selecting && closestTo<HTMLElement>(ev.target, "#friends-web-app li.avatar-card")
 
 			if (card) {
 				ev.preventDefault()

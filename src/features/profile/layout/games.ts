@@ -5,7 +5,7 @@ import { confirm } from "@/ui/dialog"
 import { toast } from "@/ui/toast"
 import { html } from "@/dom/html"
 import { injectScript } from "@/platform/messaging"
-import { formatNumber, formatUrlName } from "@/util"
+import { formatNumber, formatUrlName, must } from "@/util"
 import { componentOf, waitForComponent } from "@/features/profile/profileData"
 import type { GameDetails, ListedGame } from "@/api/endpoints/games"
 import type { Layout } from "@/features/profile/layout/types"
@@ -19,7 +19,7 @@ import { loggedInUserPromise } from "@/runtime/user"
 import { gameShots, games as gameCache, places, thumbnails } from "@/api/cache"
 import { STATE_LAYER } from "@/ui/stateLayer"
 import { on } from "@/dom/events"
-import { req, find } from "@/dom/query"
+import { closestTo, req, find } from "@/dom/query"
 import { SECOND } from "@/util/time"
 
 const PAGE_SIZE = 5
@@ -240,8 +240,7 @@ const fillItem = async (
 }
 
 /** Dataset numbers of the closest match to a click, as the buttons are drawn again per page. */
-const clicked = (ev: Event, selector: string) =>
-	(ev.target as Element | null)?.closest?.<HTMLElement>(selector)?.dataset ?? null
+const clicked = (ev: Event, selector: string) => closestTo<HTMLElement>(ev.target, selector)?.dataset ?? null
 
 /** Their experiences, both those added to the profile and every public one, five to a page. */
 export const initGames = async (
@@ -259,7 +258,7 @@ export const initGames = async (
 				void gameCache.get(game.id).catch(() => {})
 			}
 
-			void gameShots(list[0]!.id, "768x432")
+			void gameShots(must(list[0], "first game").id, "768x432")
 		}
 	})
 

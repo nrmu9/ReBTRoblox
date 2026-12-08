@@ -8,7 +8,7 @@ import { loggedInUserPromise } from "@/runtime/user"
 import { BATCH, chunks } from "@/api/helpers"
 import { memberships, ownCommunityIds } from "@/features/groups/memberships"
 import { thumbnails } from "@/api/cache"
-import { req, toArray } from "@/dom/query"
+import { findAll, req } from "@/dom/query"
 import type { GroupMembership } from "@/api/endpoints/groups"
 
 const PAGE_SIZE = 8
@@ -66,15 +66,15 @@ export const initGroups = ({ ctx, root, userId }: Layout): void => {
 		pager.setPage(page)
 
 		// Cards the community filter leaves out take no place on any page.
-		const children = toArray(list.children)
+		const children = findAll(list, "> *")
 		const shown = children.filter((obj) => !obj.classList.contains("btr-community-hidden"))
 
 		for (const obj of children) {
-			;(obj as HTMLElement).style.display = "none"
+			obj.style.display = "none"
 		}
 
 		for (const [index, obj] of shown.entries()) {
-			;(obj as HTMLElement).style.display = Math.floor(index / PAGE_SIZE) + 1 === page ? "" : "none"
+			obj.style.display = Math.floor(index / PAGE_SIZE) + 1 === page ? "" : "none"
 		}
 	}
 

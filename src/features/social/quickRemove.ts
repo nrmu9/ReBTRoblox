@@ -7,7 +7,7 @@ import { backgroundScript } from "@/platform/messaging"
 import { html } from "@/dom/html"
 import { api, succeeded } from "@/api"
 import { leave } from "@/dom/leave"
-import { req, find, findAll } from "@/dom/query"
+import { req, find, findAll, nodeOf } from "@/dom/query"
 import { on } from "@/dom/events"
 import { isId } from "@/platform/pageInput"
 import { forgetMemberships, memberships } from "@/features/groups/memberships"
@@ -83,7 +83,7 @@ const addButton = (host: HTMLElement, removal: Removal): (() => void) => {
 	}
 
 	const outside = (ev: Event) => {
-		if (open && !open.contains(ev.target as Node) && !button.contains(ev.target as Node)) {
+		if (open && !open.contains(nodeOf(ev.target)) && !button.contains(nodeOf(ev.target))) {
 			dismiss()
 		}
 	}

@@ -1,5 +1,6 @@
 import { watch } from "@/dom/watch"
 import { find } from "@/dom/query"
+import { cloneOf } from "@/dom/html"
 
 export interface ProfileMenuItem {
 	/** Marks the entry, so each menu gets it once. */
@@ -90,7 +91,7 @@ export const menuEntry = (
 		return null
 	}
 
-	const entry = template.cloneNode(true) as HTMLElement
+	const entry = cloneOf(template)
 	entry.classList.add(className)
 	entry.removeAttribute("data-radix-collection-item")
 

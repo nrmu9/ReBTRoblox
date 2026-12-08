@@ -3,6 +3,7 @@ import { defineFeature } from "@/runtime/define"
 import { html } from "@/dom/html"
 import { on } from "@/dom/events"
 import { req, find } from "@/dom/query"
+import { must } from "@/util"
 
 const BODY_CLASS = "btr-redesign"
 
@@ -32,7 +33,7 @@ const moveAboutSections = (baseTemplate: HTMLElement, aboutTemplate: HTMLElement
 	if (discovery) {
 		discovery.removeAttribute("ng-switch-when")
 		discovery.setAttribute("ng-show", "layout.activeTab !== groupDetailsConstants.tabs.forums")
-		tabs.parentElement!.append(discovery)
+		must(tabs.parentElement, "tabs parent").append(discovery)
 	}
 }
 
@@ -42,12 +43,10 @@ const widenTabs = (template: HTMLElement) => {
 	tab.setAttribute("btr-custom-tab", "btrCustomTab")
 	tab.setAttribute(
 		"ng-class",
-		tab
-			.getAttribute("ng-class")!
-			.replace(
-				/activeTab === tab/,
-				"activeTab.state === tab.state && btrCustomTab.name == tab.btrCustomTab",
-			),
+		must(tab.getAttribute("ng-class"), "tab ng-class").replace(
+			/activeTab === tab/,
+			"activeTab.state === tab.state && btrCustomTab.name == tab.btrCustomTab",
+		),
 	)
 	tab.setAttribute("ng-click", "btrCustomTab.name = tab.btrCustomTab")
 

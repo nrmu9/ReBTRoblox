@@ -2,6 +2,7 @@ import { html } from "@/dom/html"
 import type { Layout } from "@/features/profile/layout/types"
 import { redirectEvents } from "@/dom/elements"
 import { find, req } from "@/dom/query"
+import { must } from "@/util"
 import { button, setButtonLabel } from "@/ui/button"
 
 /** Each part once, when Roblox draws it. */
@@ -68,7 +69,7 @@ const addWearingToggle = (layout: Layout, wearing: HTMLElement) => {
 	const { ctx, root, platform } = layout
 	const toggleItems = button({ label: "Show Items", size: "small", className: "btr-toggle-items" })
 	const avatar = find(root, ".profile-avatar-left") ?? req(platform, ".profile-avatar-left")
-	avatar.parentElement!.append(toggleItems)
+	must(avatar.parentElement, "avatar parent").append(toggleItems)
 
 	wearing.classList.add("btr-currently-wearing", "stroke-muted", "stroke-standard", "shadow-transient-high")
 	toggleItems.after(wearing)
@@ -108,7 +109,7 @@ export const moveRobloxParts = (layout: Layout): void => {
 
 	// The carousel measures 0px in the hidden tab. Its wrapper moves instead, since React never touches it.
 	onPart(layout, ".btr-wrapper-Friends", (friends) => {
-		const container = friends.parentElement!
+		const container = must(friends.parentElement, "friends parent")
 
 		find(root, ".placeholder-friends")?.replaceWith(friends)
 		// A friend tile's hover card is React's pointer enter, which only sees bubbling events.
@@ -117,7 +118,7 @@ export const moveRobloxParts = (layout: Layout): void => {
 
 	if (classic) {
 		onPart(layout, ".btr-wrapper-Avatar", (avatar) => {
-			const container = avatar.parentElement!
+			const container = must(avatar.parentElement, "avatar parent")
 
 			find(root, ".placeholder-avatar")?.replaceWith(avatar)
 			// Its 3D button is a react onClick, so the events have to bubble.
@@ -129,14 +130,14 @@ export const moveRobloxParts = (layout: Layout): void => {
 	onPart(layout, ".btr-wrapper-CurrentlyWearing", (wearing) => addWearingToggle(layout, wearing))
 
 	onPart(layout, ".btr-wrapper-Store", (store) => {
-		const container = store.parentElement!
+		const container = must(store.parentElement, "store parent")
 
 		find(root, ".placeholder-store")?.replaceWith(store)
 		redirectEvents(store, container)
 	})
 
 	onPart(layout, ".btr-wrapper-Collections", (collections) => {
-		const container = collections.parentElement!
+		const container = must(collections.parentElement, "collections parent")
 
 		find(root, ".placeholder-collections")?.replaceWith(collections)
 		redirectEvents(collections, container)

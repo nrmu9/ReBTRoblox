@@ -10,7 +10,7 @@ import { GROUPS_SEARCH, groupsListBar } from "@/features/groups/listBar"
 import { forgetMemberships, memberships as groupMemberships } from "@/features/groups/memberships"
 import { readMemberships, type Membership } from "@/features/social/parse"
 import { on } from "@/dom/events"
-import { find, findAll, req } from "@/dom/query"
+import { closestTo, find, findAll, req } from "@/dom/query"
 
 const LEAVE_GAP = 800
 const OWNER_RANK = 255
@@ -157,7 +157,7 @@ export const initBulkLeave = (me: number): void => {
 	document.addEventListener(
 		"click",
 		(ev) => {
-			const item = selecting && (ev.target as Element).closest?.<HTMLAnchorElement>(ITEMS)
+			const item = selecting && closestTo(ev.target, ITEMS)
 
 			if (!item) {
 				return

@@ -14,7 +14,7 @@ import {
 } from "@/features/privacy/options"
 import { loggedInUserPromise } from "@/runtime/user"
 import { on } from "@/dom/events"
-import { req } from "@/dom/query"
+import { nodeOf, req } from "@/dom/query"
 import { onEscape, rememberFocus, showPopup, tabStops } from "@/ui/layers"
 
 const SETTING = "general.privacyToggles"
@@ -284,9 +284,9 @@ const close = () => {
 }
 
 const onOutside = (event: Event) => {
-	const target = event.target as Node | null
+	const target = nodeOf(event.target)
 
-	if (isOpen() && target && !menu!.contains(target) && !item?.contains(target)) {
+	if (menu && target && !menu.contains(target) && !item?.contains(target)) {
 		close()
 	}
 }
