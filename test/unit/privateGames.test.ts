@@ -7,7 +7,6 @@ import {
 	localePrefix,
 	playabilityText,
 	privateGamePath,
-	privateGamePlaceId,
 	statusIcon,
 } from "@/features/privateGames/status"
 
@@ -21,14 +20,6 @@ test("the place in a game address, with or without a locale", () => {
 	assert.equal(gamePlaceId("/games/12abc"), null)
 	assert.equal(gamePlaceId("/private-games/1"), null)
 	assert.equal(gamePlaceId("/request-error?code=404"), null)
-})
-
-test("the place in a private game address", () => {
-	assert.equal(privateGamePlaceId("/private-games/2249975067"), 2249975067)
-	assert.equal(privateGamePlaceId("/private-games/2249975067/Parkour-Simulator"), 2249975067)
-	assert.equal(privateGamePlaceId("/DE/private-games/5"), 5, "locales in any case")
-	assert.equal(privateGamePlaceId("/private-games/0"), null)
-	assert.equal(privateGamePlaceId("/games/5"), null)
 })
 
 test("a private game page keeps the locale it came from", () => {

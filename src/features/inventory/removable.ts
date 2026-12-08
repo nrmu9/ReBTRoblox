@@ -1,4 +1,3 @@
-import { field } from "@/api/check"
 import { AssetType } from "@/api/enums"
 
 export type RemovableKind = "asset" | "badge"
@@ -47,20 +46,4 @@ const INVENTORY_PATH = /^(?:\/[a-z]{2}(?:-[a-z]{2})?)?\/users\/(?:(\d+)\/)?inven
 export const isOwnInventory = (pathname: string, me: number): boolean => {
 	const match = pathname.match(INVENTORY_PATH)
 	return !!match && (!match[1] || Number(match[1]) === me)
-}
-
-export const removeUrl = (item: Removable): string =>
-	item.kind === "badge"
-		? `https://badges.roblox.com/v1/user/badges/${item.id}`
-		: `https://inventory.roblox.com/v2/inventory/asset/${item.id}`
-
-// A 200 can still say no in its body.
-export const isRefusal = (body: string): boolean => {
-	try {
-		const json: unknown = JSON.parse(body)
-		const errors = field(json, "errors")
-		return field(json, "isValid") === false || (Array.isArray(errors) && errors.length > 0)
-	} catch {
-		return false
-	}
 }

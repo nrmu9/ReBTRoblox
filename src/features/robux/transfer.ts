@@ -24,9 +24,6 @@ export const transferStepOf = (url: string): TransferStep | null =>
 				? "process"
 				: null
 
-/** Every URL a transfer posts to. The page side posts nowhere else. */
-export const isTransferPostUrl = (url: string): boolean => transferStepOf(url) !== null
-
 /** The least Roblox lets you send at once, as RoValra found from Roblox's apps. */
 export const MIN_TRANSFER = 10
 

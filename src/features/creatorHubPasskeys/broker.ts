@@ -296,5 +296,3 @@ export const createBroker = (host: BrokerHost) => {
 		},
 	}
 }
-
-export type PasskeyBroker = ReturnType<typeof createBroker>

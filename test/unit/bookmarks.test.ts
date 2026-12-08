@@ -1,6 +1,7 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import {
+	BOOKMARK_LISTS,
 	bookmarkAction,
 	canAddTo,
 	createList,
@@ -13,7 +14,6 @@ import {
 	orderLists,
 	parseBookmarkLists,
 	renameList,
-	serializeBookmarkLists,
 	setBookmarked,
 	toggleBookmark,
 	type Bookmark,
@@ -29,6 +29,7 @@ import {
 	withBookmarkRows,
 } from "@/features/bookmarks/rowKeys"
 import { field, isId } from "@/api/check"
+import { encodeJson } from "@/platform/settings/json"
 
 const game = (universeId: number, name = `Game ${universeId}`): Bookmark => ({
 	universeId,
@@ -79,7 +80,7 @@ test("the single list older builds saved reads as the first list, Bookmarks", ()
 
 test("a lone Bookmarks list is stored exactly as older builds stored it, so nothing needs rewriting", () => {
 	const old = '[[1,10,"A"],[2,20,"B"]]'
-	assert.equal(serializeBookmarkLists(parseBookmarkLists(old)), old)
+	assert.equal(encodeJson(BOOKMARK_LISTS, parseBookmarkLists(old)), old)
 })
 
 test("reading and storing again changes nothing", () => {
@@ -90,34 +91,34 @@ test("reading and storing again changes nothing", () => {
 		'[["Saved",1],[1,10,"A"],["Later",4]]',
 		'[[1,10,"A"],["Racing",2],[3,30,"C"]]',
 	]) {
-		const once = serializeBookmarkLists(parseBookmarkLists(value))
-		assert.equal(serializeBookmarkLists(parseBookmarkLists(once)), once, value)
+		const once = encodeJson(BOOKMARK_LISTS, parseBookmarkLists(value))
+		assert.equal(encodeJson(BOOKMARK_LISTS, parseBookmarkLists(once)), once, value)
 	}
 })
 
 test("no bookmarks is stored as the empty default", () => {
-	assert.equal(serializeBookmarkLists([defaultList()]), "")
+	assert.equal(encodeJson(BOOKMARK_LISTS, [defaultList()]), "")
 	assert.deepEqual(parseBookmarkLists(""), [defaultList()])
 })
 
 test("several lists keep their names, ids, order and games", () => {
 	const lists = [list(1, "Bookmarks", 1, 2), list(3, "Racing", 5), list(2, "Later")]
-	const stored = serializeBookmarkLists(lists)
+	const stored = encodeJson(BOOKMARK_LISTS, lists)
 	assert.equal(stored, '[[1,10,"Game 1"],[2,20,"Game 2"],["Racing",3],[5,50,"Game 5"],["Later",2]]')
 	assert.deepEqual(parseBookmarkLists(stored), lists)
 })
 
 test("a renamed or moved first list writes its name", () => {
 	const renamed = [list(1, "Saved", 1)]
-	assert.equal(serializeBookmarkLists(renamed), '[["Saved",1],[1,10,"Game 1"]]')
-	assert.deepEqual(parseBookmarkLists(serializeBookmarkLists(renamed)), renamed)
+	assert.equal(encodeJson(BOOKMARK_LISTS, renamed), '[["Saved",1],[1,10,"Game 1"]]')
+	assert.deepEqual(parseBookmarkLists(encodeJson(BOOKMARK_LISTS, renamed)), renamed)
 
 	const moved = [list(2, "Racing", 3), list(1, "Bookmarks", 1)]
-	assert.deepEqual(parseBookmarkLists(serializeBookmarkLists(moved)), moved)
+	assert.deepEqual(parseBookmarkLists(encodeJson(BOOKMARK_LISTS, moved)), moved)
 })
 
 test("older builds still see every game in every list", () => {
-	const stored = serializeBookmarkLists([
+	const stored = encodeJson(BOOKMARK_LISTS, [
 		list(2, "Racing", 3),
 		list(1, "Bookmarks", 1, 3),
 		list(4, "Empty"),

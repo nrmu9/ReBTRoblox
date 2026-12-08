@@ -18,15 +18,12 @@ const toId = (value: string | undefined): number | null => {
 }
 
 const PROFILE_PATH = new RegExp(`^${LOCALE}/users/(\\d+)/profile(?:/|$)`, "i")
-const BANNED_PROFILE_PATH = new RegExp(`^${LOCALE}/banned-users/(\\d+)/profile(?:/|$)`, "i")
 const ITEM_PATH = new RegExp(`^${LOCALE}/(catalog|bundles)/(\\d+)(?:/|$)`, "i")
 const HIDDEN_ITEM_PATH = new RegExp(`^${LOCALE}/hidden-(catalog|bundles)/(\\d+)(?:/|$)`, "i")
 const MARKETPLACE_ROOT = new RegExp(`^${LOCALE}/catalog/?$`, "i")
 const ERROR_PAGE = new RegExp(`^${LOCALE}/request-error/?$`, "i")
 
 export const profileUserId = (path: string): number | null => toId(PROFILE_PATH.exec(path)?.[1])
-
-export const bannedProfileUserId = (path: string): number | null => toId(BANNED_PROFILE_PATH.exec(path)?.[1])
 
 const itemFrom = (pattern: RegExp, path: string): ItemRef | null => {
 	const match = pattern.exec(path)

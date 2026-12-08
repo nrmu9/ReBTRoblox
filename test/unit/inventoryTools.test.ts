@@ -1,13 +1,7 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import {
-	isOwnInventory,
-	isRefusal,
-	madeByRoblox,
-	parseItemLink,
-	REMOVABLE_TYPES,
-	removeUrl,
-} from "@/features/inventory/removable"
+import { endpointOf } from "@/api"
+import { isOwnInventory, madeByRoblox, parseItemLink, REMOVABLE_TYPES } from "@/features/inventory/removable"
 
 test("item links give the id and whether it's a badge", () => {
 	assert.deepEqual(parseItemLink("https://www.roblox.com/catalog/607702162/Roblox-Baseball-Cap"), {
@@ -49,15 +43,20 @@ test("Roblox's own items and unremovable types are left alone", () => {
 })
 
 test("badges and assets are removed through their own endpoints", () => {
-	assert.equal(removeUrl({ id: 7, kind: "badge" }), "https://badges.roblox.com/v1/user/badges/7")
-	assert.equal(removeUrl({ id: 7, kind: "asset" }), "https://inventory.roblox.com/v2/inventory/asset/7")
+	assert.equal(
+		endpointOf("inventory.deleteBadge").url({ badgeId: 7 }),
+		"https://badges.roblox.com/v1/user/badges/7",
+	)
+	assert.equal(
+		endpointOf("inventory.deleteAsset").url({ assetId: 7 }),
+		"https://inventory.roblox.com/v2/inventory/asset/7",
+	)
 })
 
 test("a 200 that lists errors is a refusal", () => {
-	assert.equal(isRefusal("{}"), false)
-	assert.equal(isRefusal(""), false)
-	assert.equal(isRefusal("<html>"), false)
-	assert.equal(isRefusal('{"errors":[{"code":1}]}'), true)
-	assert.equal(isRefusal('{"isValid":false}'), true)
-	assert.equal(isRefusal('{"errors":[]}'), false)
+	const { parse } = endpointOf("inventory.deleteAsset")
+	assert.equal(parse({}), true)
+	assert.equal(parse({ errors: [{ code: 1 }] }), null)
+	assert.equal(parse({ isValid: false }), null)
+	assert.equal(parse({ errors: [] }), true)
 })

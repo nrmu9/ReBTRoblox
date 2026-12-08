@@ -84,7 +84,6 @@ const LOCALE = String.raw`(?:/[a-z]{2}(?:-[a-z]{2,3})?)?`
 const gamePath = (section: string) => new RegExp(`^${LOCALE}/${section}/(\\d+)(?:/|$)`, "i")
 
 const GAME_PATH = gamePath("games")
-const PRIVATE_GAME_PATH = gamePath("private-games")
 
 const idFrom = (pattern: RegExp, path: string): number | null => {
 	const id = Number(pattern.exec(path)?.[1])
@@ -92,8 +91,6 @@ const idFrom = (pattern: RegExp, path: string): number | null => {
 }
 
 export const gamePlaceId = (path: string): number | null => idFrom(GAME_PATH, path)
-
-export const privateGamePlaceId = (path: string): number | null => idFrom(PRIVATE_GAME_PATH, path)
 
 export const localePrefix = (path: string): string => new RegExp(`^${LOCALE}(?=/)`, "i").exec(path)?.[0] ?? ""
 

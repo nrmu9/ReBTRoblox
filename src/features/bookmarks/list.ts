@@ -3,7 +3,7 @@
 // the first list. The single list older builds saved reads as is, and those builds still see every game.
 
 import { isId } from "@/api/check"
-import { decodeJson, encodeJson, type JsonCodec } from "@/platform/settings/json"
+import { decodeJson, type JsonCodec } from "@/platform/settings/json"
 import { isListId, MOST_LIST_ID } from "@/features/bookmarks/rowKeys"
 
 export interface Bookmark {
@@ -117,9 +117,6 @@ export const BOOKMARK_LISTS: JsonCodec<readonly BookmarkList[]> = {
 
 export const parseBookmarkLists = (text: string | undefined): readonly BookmarkList[] =>
 	decodeJson(BOOKMARK_LISTS, text)
-
-export const serializeBookmarkLists = (lists: readonly BookmarkList[]): string =>
-	encodeJson(BOOKMARK_LISTS, lists)
 
 export const totalBookmarks = (lists: readonly BookmarkList[]): number =>
 	lists.reduce((sum, list) => sum + list.games.length, 0)

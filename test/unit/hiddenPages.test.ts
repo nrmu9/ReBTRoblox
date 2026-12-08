@@ -4,7 +4,6 @@ import PAGES from "@/runtime/pages.json"
 import { manifestCovers } from "@/runtime/pathPattern"
 import {
 	bannedProfilePath,
-	bannedProfileUserId,
 	catalogItem,
 	hiddenItem,
 	hiddenItemPath,
@@ -40,7 +39,6 @@ test("items and profiles in addresses, with or without a locale", () => {
 	assert.deepEqual(hiddenItem("/pt-br/hidden-catalog/5"), { type: "Asset", id: 5 })
 	assert.equal(profileUserId("/users/50770459/profile"), 50770459)
 	assert.equal(profileUserId("/users/50770459/inventory"), null)
-	assert.equal(bannedProfileUserId("/banned-users/18/profile"), 18)
 	assert.equal(isMarketplaceRoot("/catalog"), true)
 	assert.equal(isMarketplaceRoot("/de/catalog/"), true)
 	assert.equal(isMarketplaceRoot("/catalog/1"), false)

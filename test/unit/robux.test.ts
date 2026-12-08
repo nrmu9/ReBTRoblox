@@ -7,7 +7,6 @@ import {
 	amountProblem,
 	askParentsToSend,
 	INITIATE_URL,
-	isTransferPostUrl,
 	limitsText,
 	PARENT_REQUEST_URL,
 	parseLimits,
@@ -18,6 +17,7 @@ import {
 	postAnswer,
 	sentAmounts,
 	stepEndpoint,
+	transferStepOf,
 	type Post,
 	type PostAnswer,
 	type TransferStep,
@@ -169,13 +169,13 @@ test("Amounts are checked before they can be sent", () => {
 })
 
 test("The page side only posts to transfer addresses", () => {
-	assert.ok(isTransferPostUrl(INITIATE_URL))
-	assert.ok(isTransferPostUrl(PARENT_REQUEST_URL))
-	assert.ok(isTransferPostUrl(processUrl("RXT-123")))
-	assert.ok(isTransferPostUrl(processUrl("123")))
-	assert.ok(!isTransferPostUrl(processUrl("123/../../x")))
-	assert.ok(!isTransferPostUrl("https://economy.roblox.com/v1/purchases/products/1"))
-	assert.ok(!isTransferPostUrl(`${INITIATE_URL}?x=1`))
+	assert.equal(transferStepOf(INITIATE_URL), "initiate")
+	assert.equal(transferStepOf(PARENT_REQUEST_URL), "askParents")
+	assert.equal(transferStepOf(processUrl("RXT-123")), "process")
+	assert.equal(transferStepOf(processUrl("123")), "process")
+	assert.equal(transferStepOf(processUrl("123/../../x")), null)
+	assert.equal(transferStepOf("https://economy.roblox.com/v1/purchases/products/1"), null)
+	assert.equal(transferStepOf(`${INITIATE_URL}?x=1`), null)
 })
 
 interface Call {

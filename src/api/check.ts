@@ -48,14 +48,6 @@ export const withId =
 
 export const asRecord = (json: unknown): Record<string, unknown> | null => (isRecord(json) ? json : null)
 
-export const recordWithLists = <K extends string>(
-	json: unknown,
-	...keys: K[]
-): (Record<K, unknown[]> & Record<string, unknown>) | null =>
-	isRecord(json) && keys.every((key) => Array.isArray(json[key]))
-		? (json as Record<K, unknown[]> & Record<string, unknown>)
-		: null
-
 /** `next` is "" on the last page. */
 export interface Page<T> {
 	items: T[]

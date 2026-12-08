@@ -11,12 +11,12 @@ import {
 	labelsOf,
 	MAX_LABELLED,
 	MAX_LABELS,
-	parseLabelBook,
-	serializeLabelBook,
+	LABEL_BOOK,
 	setPersonLabel,
 	type LabelBook,
 } from "@/features/profile/labelBook"
 import { orderFriends, statusRank } from "@/features/profile/friendSort"
+import { decodeJson, encodeJson } from "@/platform/settings/json"
 
 const made = (book: LabelBook, name: string, color: "red" | "blue" | "green" = "blue") => {
 	const result = addLabel(book, name, color)
@@ -130,19 +130,20 @@ test("there is a limit on how many people have labels", () => {
 
 test("the book is stored compactly and reads back the same", () => {
 	const { book } = sample()
-	const text = serializeLabelBook(book)
+	const text = encodeJson(LABEL_BOOK, book)
 
 	assert.equal(text, '{"l":[[1,"Family","red"],[2,"School","blue"]],"u":{"10":[1,2],"20":[2]}}')
-	assert.deepEqual(parseLabelBook(text), book)
-	assert.equal(serializeLabelBook(EMPTY_BOOK), "")
+	assert.deepEqual(decodeJson(LABEL_BOOK, text), book)
+	assert.equal(encodeJson(LABEL_BOOK, EMPTY_BOOK), "")
 })
 
 test("reading what was stored never throws and keeps what makes sense", () => {
 	for (const bad of [undefined, "", "{", "[]", "null", "5", '"text"', '{"l":{}}', '{"u":[]}']) {
-		assert.deepEqual(parseLabelBook(bad), EMPTY_BOOK, String(bad))
+		assert.deepEqual(decodeJson(LABEL_BOOK, bad), EMPTY_BOOK, String(bad))
 	}
 
-	const book = parseLabelBook(
+	const book = decodeJson(
+		LABEL_BOOK,
 		JSON.stringify({
 			v: 2,
 			l: [

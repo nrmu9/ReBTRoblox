@@ -2,7 +2,6 @@ import { SETTINGS } from "@/platform/settings"
 import {
 	createList,
 	deleteList,
-	listsHolding,
 	setBookmarked,
 	toggleBookmark,
 	type Bookmark,
@@ -17,9 +16,6 @@ export const getBookmarkLists = (): readonly BookmarkList[] => SETTINGS.get(PATH
 export const saveBookmarkLists = (lists: readonly BookmarkList[]): void => {
 	SETTINGS.set(PATH, lists)
 }
-
-export const isBookmarked = (universeId: number): boolean =>
-	listsHolding(getBookmarkLists(), universeId).length > 0
 
 /** Toggles the game in the first list. */
 export const flipBookmark = (game: Bookmark): void =>

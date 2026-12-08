@@ -57,8 +57,6 @@ export const typeahead = () => {
 	}
 }
 
-export type Typeahead = ReturnType<typeof typeahead>
-
 export const optionText = (option: HTMLOptionElement): string => option.textContent?.trim() ?? ""
 
 const isTyping = (ev: KeyboardEvent) => ev.key.length === 1 && !ev.ctrlKey && !ev.metaKey && !ev.altKey

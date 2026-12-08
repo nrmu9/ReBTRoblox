@@ -1,6 +1,6 @@
 // Friend labels, kept as one setting so Sync Settings and backups carry them.
 
-import { decodeJson, encodeJson, type JsonCodec } from "@/platform/settings/json"
+import type { JsonCodec } from "@/platform/settings/json"
 import { isId, isRecord } from "@/api/check"
 
 export const LABEL_COLORS = [
@@ -125,10 +125,6 @@ export const LABEL_BOOK: JsonCodec<LabelBook> = {
 	read: readLabelBook,
 	write: writeLabelBook,
 }
-
-export const parseLabelBook = (text: string | undefined): LabelBook => decodeJson(LABEL_BOOK, text)
-
-export const serializeLabelBook = (book: LabelBook): string => encodeJson(LABEL_BOOK, book)
 
 const sameName = (a: string, b: string) => a.localeCompare(b, undefined, { sensitivity: "accent" }) === 0
 

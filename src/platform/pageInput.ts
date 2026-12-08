@@ -35,8 +35,6 @@ export const isRobloxUrl = (value: unknown): value is string => {
 export const isOneOf = <const T extends readonly string[]>(value: unknown, options: T): value is T[number] =>
 	typeof value === "string" && options.includes(value)
 
-export const isFlag = (value: unknown): value is boolean => typeof value === "boolean"
-
 export const isRecord = (value: unknown): value is Record<string, unknown> =>
 	!!value && typeof value === "object" && !Array.isArray(value)
 
