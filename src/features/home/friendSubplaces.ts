@@ -1,10 +1,9 @@
 import { defineFeature } from "@/runtime/define"
 import { showFriendTileSubplaces } from "@/features/social/subplaceName"
 
-// Its watch lasts the whole document and skips tiles that already name their subplace.
+// The watch lasts the whole document. It skips tiles that already name their subplace.
 let started = false
 
-/** A friend's tile on Home names the subplace they're in. */
 export const friendTileSubplacesFeature = defineFeature({
 	id: "friendTileSubplaces",
 	settings: "profile.currentSubplace",

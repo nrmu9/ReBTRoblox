@@ -5,14 +5,14 @@ import { observe } from "@/dom/watch"
 import { HOME_SECTIONS_KEY } from "@/features/home/rowKeys"
 import { SETTINGS } from "@/platform/settings"
 
-// Each kind is remembered the first time it shows, so new kinds can be hidden too.
+// Each kind is remembered when first seen so new kinds can be hidden too.
 const SECTIONS = ".friend-carousel-container, .sdui-feed-item-container"
 
 const FILL_WAIT = 30e3
 
 type KnownSections = Record<string, { example?: string }>
 
-/** The same on every visit: Friends, or a feed item by its type. */
+/** Stable across visits: "friends" or the feed item's type. */
 const sectionKey = (section: Element) => {
 	if (section.classList.contains("friend-carousel-container")) {
 		return "friends"
@@ -26,7 +26,7 @@ const sectionKey = (section: Element) => {
 
 const hiddenSections = (): Set<string> => new Set(SETTINGS.get("home.hiddenSections"))
 
-/** Hides the Home sections picked in the settings, and learns which kinds there are to pick. */
+/** Hides the Home sections picked in the settings and learns which kinds exist. */
 export const homeSectionsFeature = defineFeature({
 	id: "homeSections",
 	pages: "home",
@@ -35,7 +35,7 @@ export const homeSectionsFeature = defineFeature({
 		let hidden = hiddenSections()
 		let known: KnownSections | null = null
 
-		/** False until kind and example are known: a feed item fills in its title last. */
+		/** False until kind and example are known. A feed item fills in its title last. */
 		const placeSection = (section: HTMLElement) => {
 			const key = sectionKey(section)
 
@@ -69,7 +69,7 @@ export const homeSectionsFeature = defineFeature({
 		ctx.watch<HTMLElement>(SECTIONS, (section) => {
 			sections.add(section)
 
-			// A feed item can arrive empty, and only says what it is once filled in.
+			// A feed item can arrive empty and only shows its kind once filled in.
 			if (!placeSection(section)) {
 				const stop = observe(
 					section,

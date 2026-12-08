@@ -1,6 +1,6 @@
 import { defineFeature } from "@/runtime/define"
 
-// Home changes made in the page world, on Roblox's own React rows.
+// These run in the page world on Roblox's React rows.
 
 export const favoritesAtTopFeature = defineFeature({
 	id: "favoritesAtTop",

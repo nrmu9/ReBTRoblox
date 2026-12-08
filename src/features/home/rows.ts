@@ -34,10 +34,10 @@ const rememberRows = (rows: unknown) => {
 	}
 }
 
-// One listener serves the whole document; the page world sends every row it draws.
+// One listener serves the whole document. The page world sends every row it draws.
 let recording = false
 
-/** Remembers Home's rows, so the settings can list them to reorder and hide. */
+/** Remembers Home's rows so the settings can list them to reorder and hide. */
 export const homeRowsFeature = defineFeature({
 	id: "homeRows",
 	pages: "home",
@@ -50,7 +50,7 @@ export const homeRowsFeature = defineFeature({
 	},
 })
 
-/** Under Home's rows: how many are hidden, with a way to the settings that hid them. */
+/** Shows how many Home rows are hidden, with a link to the settings that hid them. */
 export const hiddenRowsNoteFeature = defineFeature({
 	id: "hiddenRowsNote",
 	pages: "home",

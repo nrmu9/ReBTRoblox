@@ -18,13 +18,13 @@ import { req, toArray } from "@/dom/query"
 import { isHidden } from "@/features/hiding/rules"
 import { currentRules } from "@/features/hiding/store"
 
-// Cards are ordered with CSS, so Roblox's own drawing of the row is never disturbed.
+// Cards are ordered with CSS so Roblox's own rendering of the row is left alone.
 
-// Every card in the row links with the row's topic, in any language.
+// Every card in the row links with the row's topic id in any language.
 const CONTINUE_CARD = `a.game-card-link[href*="gameSetTypeId=${CONTINUE_TOPIC_ID}"]`
-/** Cards added for games played since the row was drawn, at most this many each time. */
+/** Most cards added per update for games played since the row was drawn. */
 const MOST_NEW_CARDS = 2
-/** Coming back to the tab asks again at most this often. */
+/** Minimum gap between refreshes when coming back to the tab. */
 const REFRESH_GAP = 4000
 const ICON_SIZE = "256x256"
 
@@ -87,7 +87,7 @@ const newCard = (game: RecentGame): HTMLElement => {
 	return card
 }
 
-/** Answers how many cards it added. */
+/** Returns how many cards it added. */
 const orderRow = (games: RecentGame[], maxNew: number) => {
 	const list = document.querySelector(CONTINUE_CARD)?.closest("ul")
 
@@ -129,7 +129,7 @@ const orderRow = (games: RecentGame[], maxNew: number) => {
 		}
 	}
 
-	// The newest game is first, so the row shows its start again.
+	// The newest game is first, so the row scrolls back to its start.
 	if (moved) {
 		const scroller = list.closest(".horizontally-scrollable")
 
@@ -143,11 +143,11 @@ const orderRow = (games: RecentGame[], maxNew: number) => {
 
 export const initAccurateContinue = (): void => {
 	let games: RecentGame[] | null = null
-	// Cards added match the watch below too, and ordering again for them adds no more.
+	// Added cards also match the watch below. newLeft keeps that pass from adding more.
 	let newLeft = 0
 	let pending = false
 
-	// Cards come in one by one, so the row is ordered once they are all in.
+	// Cards arrive one by one, so ordering waits until they are all in.
 	const schedule = () => {
 		if (games && !pending) {
 			pending = true
@@ -196,7 +196,7 @@ export const initAccurateContinue = (): void => {
 	window.addEventListener("focus", refresh)
 }
 
-// Set up once a document: its page world listener can't be taken back.
+// Set up once per document because its page world listener can't be removed.
 let started = false
 
 export const accurateContinueFeature = defineFeature({

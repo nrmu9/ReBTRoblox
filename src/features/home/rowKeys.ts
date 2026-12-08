@@ -1,4 +1,4 @@
-/** Home rows seen so far, by id, with the title and subtitle Roblox gave them. */
+/** Home rows seen so far by id, with Roblox's title and subtitle. */
 export const HOME_ROWS_KEY = "homeRows"
 
 /** Home section kinds seen so far, each with an example title. */

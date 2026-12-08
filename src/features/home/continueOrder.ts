@@ -1,15 +1,15 @@
-// Roblox orders Continue by recommendation; Recently Visited is by your last visit.
+// Roblox orders Continue by recommendation. Recently Visited is ordered by last visit.
 
-/** The Continue row's topic on Home, the same in every language. */
+/** The Continue row's topic id on Home. It's the same in every language. */
 export const CONTINUE_TOPIC_ID = 100000003
 
-/** Where the search page gets its Recently Visited list, newest visit first. */
+/** Where the search page gets its Recently Visited list, newest first. */
 export const recentlyVisitedUrl = (sessionId: string): string =>
 	`https://apis.roblox.com/search-landing-page-api/v1?sessionId=${encodeURIComponent(sessionId)}`
 
 const RECENTLY_VISITED = "RecentlyVisited"
 
-/** More than Roblox ever lists, so a strange answer stays small. */
+/** More than Roblox ever lists. Caps an unexpected answer. */
 const MOST_GAMES = 100
 
 export interface RecentGame {
@@ -66,7 +66,7 @@ export const recentGamesOf = (json: unknown): RecentGame[] | null => {
 	return sort ? parseRecentGames(sort.games) : null
 }
 
-/** Unlisted items follow as they were; at most `maxNew` missing ones come from `make`. */
+/** Unlisted items keep their order at the end. At most `maxNew` missing ones come from `make`. */
 export const orderByRecent = <T>(
 	items: readonly T[],
 	idOf: (item: T) => number | null,
@@ -105,7 +105,7 @@ export const orderByRecent = <T>(
 	return [...ordered, ...items.filter((item) => !placed.has(item))]
 }
 
-/** As Roblox's cards show it, "--" with no votes. */
+/** Matches Roblox's cards, which show "--" with no votes. */
 export const votePercent = (up: number, down: number): string =>
 	up + down > 0 ? `${Math.round((up / (up + down)) * 100)}%` : "--"
 

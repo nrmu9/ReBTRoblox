@@ -1,4 +1,4 @@
-/** A row Roblox adds later has no place in `order`, so it stays where Roblox put it. */
+/** Rows missing from `order`, such as ones Roblox adds later, stay where Roblox put them. */
 export const applyRowOrder = <T>(rows: T[], idOf: (row: T) => string, order: readonly string[]): T[] => {
 	const rank = new Map(order.map((id, index) => [id, index]))
 	const ordered = rows
