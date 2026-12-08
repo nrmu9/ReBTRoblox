@@ -1,8 +1,8 @@
 import * as THREE from "three"
 import { AssetCache } from "@/engine/AssetCache"
-import type { CFrameTuple, Vector3Tuple } from "@/engine/types"
+import { isCFrameTuple, isVector3Tuple, type Vector3Tuple } from "@/engine/types"
 import { RBXAvatar } from "@/engine/Avatar/Avatar"
-import type { RBXInstance } from "@/engine/Parser/ModelParser"
+import { RBXInstance } from "@/engine/Parser/ModelParser"
 import { must } from "@/util"
 
 export interface RigWrapTarget {
@@ -85,35 +85,52 @@ const useDefaultHead = (head: RigTreeChild) => {
 }
 
 // Instances keep their properties as own fields, named as in the file.
-const field = (inst: RBXInstance, name: string): unknown => (inst as unknown as Record<string, unknown>)[name]
+const field = (inst: RBXInstance, name: string): unknown => inst[name]
 
 const textField = (inst: RBXInstance, name: string): string | undefined => {
 	const value = field(inst, name)
 	return typeof value === "string" ? value : undefined
 }
 
-const listField = <T extends readonly unknown[]>(inst: RBXInstance, name: string): T => {
+const cframeField = (inst: RBXInstance, name: string) => {
 	const value = field(inst, name)
 
-	if (!Array.isArray(value)) {
-		throw new TypeError(`${name} is not a list`)
+	if (!isCFrameTuple(value)) {
+		throw new TypeError(`${name} is not a CFrame`)
 	}
 
-	return value as unknown as T
+	return value
+}
+
+const vector3Field = (inst: RBXInstance, name: string) => {
+	const value = field(inst, name)
+
+	if (!isVector3Tuple(value)) {
+		throw new TypeError(`${name} is not a Vector3`)
+	}
+
+	return value
 }
 
 const instField = (inst: RBXInstance, name: string): RBXInstance => {
 	const value = field(inst, name)
 
-	if (typeof value !== "object" || value === null) {
+	if (!(value instanceof RBXInstance)) {
 		throw new TypeError(`${name} is not an instance`)
 	}
 
-	return value as RBXInstance
+	return value
 }
 
-const matrixOf = (inst: RBXInstance, name: string) =>
-	RBXAvatar.CFrameToMatrix4(...listField<CFrameTuple>(inst, name))
+const matrixOf = (inst: RBXInstance, name: string) => RBXAvatar.CFrameToMatrix4(...cframeField(inst, name))
+
+interface AvatarRigs {
+	R6Tree: RigTree | null
+	R15Tree: RigTree | null
+	loadPromise: Promise<void> | null
+	loaded: boolean
+	load(): Promise<void>
+}
 
 export const RBXAvatarRigs = (() => {
 	// Read when used: Avatar imports this module, so RBXAvatar is unset while it first runs.
@@ -134,7 +151,7 @@ export const RBXAvatarRigs = (() => {
 				name: partName,
 				children: [],
 				attachments: {},
-				origSize: [...listField<Vector3Tuple>(part, field(part, "size") ? "size" : "Size")],
+				origSize: [...vector3Field(part, field(part, "size") ? "size" : "Size")],
 			}
 
 			parts[partName] = partData
@@ -199,11 +216,11 @@ export const RBXAvatarRigs = (() => {
 		return parts["HumanoidRootPart"] ?? null
 	}
 
-	return {
-		R6Tree: null as RigTree | null,
-		R15Tree: null as RigTree | null,
+	const rigs: AvatarRigs = {
+		R6Tree: null,
+		R15Tree: null,
 
-		loadPromise: null as Promise<void> | null,
+		loadPromise: null,
 		loaded: false,
 
 		/** Rejects when the rigs can't be had. A later call tries again. */
@@ -243,4 +260,6 @@ export const RBXAvatarRigs = (() => {
 			return promise
 		},
 	}
+
+	return rigs
 })()

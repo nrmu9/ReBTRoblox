@@ -14,7 +14,7 @@ import {
 	FaceFollower,
 	faceRigOf,
 	type FaceRig,
-	type FaceSkinBone,
+	PosedBone,
 } from "@/engine/Avatar/FaceControls"
 import { RBXComposites } from "@/engine/Avatar/Composites"
 import {
@@ -43,10 +43,10 @@ import { decalMesh, NormalId, type PartDecal } from "@/engine/Avatar/Decals"
 import { neededDefaultClothing, type DefaultClothing } from "@/engine/Avatar/defaultClothing"
 import type { Mesh, MeshBone } from "@/engine/Parser/MeshParser"
 import type { PoseClip } from "@/engine/Parser/AnimationParser"
-import type { CFrameTuple, UVBox, Vector3Tuple } from "@/engine/types"
+import { isVector3Tuple, type CFrameTuple, type UVBox, type Vector3Tuple } from "@/engine/types"
 import { MINUTE } from "@/util/time"
 import { isMesh } from "@/engine/meshes"
-import { readUnknown } from "@/util/unknown"
+import { getUnknown, readUnknown } from "@/util/unknown"
 
 const APPEARANCE_RECHECK = 250
 const LAYERED_FIT_KEPT_FOR = 5 * MINUTE
@@ -143,6 +143,10 @@ export const RBXAvatar = (() => {
 		StudsPerTileV?: number
 		OffsetStudsU?: number
 		OffsetStudsV?: number
+		/** An R6 CharacterMesh's limb and textures. Its MeshId is an int64 too. */
+		BodyPart?: number
+		OverlayTextureId?: number | bigint
+		BaseTextureId?: number | bigint
 	}
 
 	const PartClassNames = new Set(["Part", "MeshPart", "WedgePart", "Seat", "VehicleSeat"])
@@ -163,14 +167,6 @@ export const RBXAvatar = (() => {
 	])
 	/** A part's mesh instance, which a SpecialMesh can also make one of the built-in shapes. */
 	const MeshClassNames = new Set(["SpecialMesh", "BlockMesh", "CylinderMesh"])
-
-	/** R6 CharacterMesh, whose asset ids are int64s. */
-	interface CharacterMeshInst {
-		BodyPart?: number
-		MeshId?: number | bigint
-		OverlayTextureId?: number | bigint
-		BaseTextureId?: number | bigint
-	}
 
 	/** The parser's instances, read as what the avatar uses of them. */
 	const asModel = (model: readonly object[]) => model as readonly ModelInst[]
@@ -271,16 +267,26 @@ export const RBXAvatar = (() => {
 		texId: string | null
 	}
 
-	/** Fake bones: three only reads matrixWorld here, the rest is ours. */
-	interface SkinBone {
-		name: string | undefined
-		cframe: THREE.Matrix4
-		count: number
-		matrixWorld: THREE.Matrix4
-		inverse: THREE.Matrix4
+	/** A mesh's own bone, posed like the rig's joint of the same name. */
+	class SkinBone extends PosedBone {
+		constructor(
+			name: string | undefined,
+			readonly cframe: THREE.Matrix4,
+			public weightCount: number,
+		) {
+			super()
+			this.name = name ?? ""
+		}
 	}
 
-	type RigSkeleton = THREE.Skeleton & { btr_apply?: () => void }
+	/** A skeleton over bones the avatar poses itself. three only uploads them when asked. */
+	class RigSkeleton extends THREE.Skeleton {
+		override update() {}
+
+		apply() {
+			super.update()
+		}
+	}
 
 	/** The body's surface for AutoSkin clothing to take skin from, its bones named as the rig's joints. */
 	interface BodySkinSources {
@@ -294,31 +300,122 @@ export const RBXAvatar = (() => {
 		initialScale?: THREE.Vector3 | undefined
 	}
 
-	/** Omit, as three declares isSkinnedMesh readonly true and rigid parts turn it off. */
-	type RigMesh = Omit<
-		THREE.SkinnedMesh,
-		"isSkinnedMesh" | "boundingBox" | "boundingSphere" | "material" | "skeleton"
-	> & {
-		isSkinnedMesh: boolean
-		/** Always exactly one standard material. */
-		material: THREE.MeshStandardMaterial
-		boundingBox: THREE.Box3 | null
-		boundingSphere: THREE.Sphere | null
-		skeleton?: RigSkeleton
-		rbxBodypart?: BodyPart
-		rbxBones?: SkinBone[]
-		rbxLayered?: Layered
-		rbxMesh?: Mesh
-		rbxMeshLoading?: string
-		rbxScaleMod: THREE.Vector3
-		layeredMatrix: THREE.Matrix4
-		matrixNoScale: THREE.Matrix4
-		skinnedNoScale: THREE.Matrix4
-		skinnedPoseMatrix: THREE.Matrix4
+	/** Where a part or accessory sits, worked out each frame. */
+	interface Posed {
+		readonly rbxScaleMod: THREE.Vector3
+		readonly layeredMatrix: THREE.Matrix4
+		readonly matrixNoScale: THREE.Matrix4
+		readonly skinnedNoScale: THREE.Matrix4
+		readonly skinnedPoseMatrix: THREE.Matrix4
 	}
 
-	/** HumanoidRootPart is a bare Group, the rest are meshes. */
-	type RigPart = RigMesh & {
+	/**
+	 * A body part or accessory. Roblox moves rigid ones by their bone instead of skinning them,
+	 * so those turn three's skinning off and keep their geometry's bounds.
+	 */
+	class RigMesh
+		extends THREE.SkinnedMesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>
+		implements Posed
+	{
+		/** three leaves it unset until a skeleton is bound. */
+		declare skeleton: RigSkeleton
+		declare rbxBodypart?: BodyPart
+		declare rbxBones?: SkinBone[]
+		declare rbxLayered?: Layered
+		declare rbxMesh?: Mesh
+		declare rbxMeshLoading?: string
+
+		readonly rbxScaleMod = new THREE.Vector3(1, 1, 1)
+		readonly layeredMatrix = new THREE.Matrix4()
+		readonly matrixNoScale = new THREE.Matrix4()
+		readonly skinnedNoScale = new THREE.Matrix4()
+		readonly skinnedPoseMatrix = new THREE.Matrix4()
+
+		constructor(material: THREE.MeshStandardMaterial) {
+			super(undefined, material)
+			this.skinned = false
+			this.bindMode = "detached"
+			this.matrixAutoUpdate = false
+			this.frustumCulled = false
+			this.castShadow = true
+		}
+
+		/** three types isSkinnedMesh as always true, but its renderer and bounds read it. */
+		get skinned(): boolean {
+			return this.isSkinnedMesh
+		}
+
+		set skinned(on: boolean) {
+			Object.assign(this, { isSkinnedMesh: on })
+		}
+
+		/** three types the bounds as always set, but reads null as not yet computed. */
+		clearBounds() {
+			Object.assign(this, { boundingBox: null, boundingSphere: null })
+		}
+
+		/** Over bones the avatar poses itself. */
+		bindBones(bones: PosedBone[]) {
+			this.skeleton?.dispose()
+			this.bind(
+				new RigSkeleton(
+					bones,
+					bones.map((x) => x.inverse),
+				),
+				new THREE.Matrix4(),
+			)
+		}
+
+		unbindBones() {
+			this.skeleton?.dispose()
+			Reflect.deleteProperty(this, "skeleton")
+		}
+
+		// three computes SkinnedMesh bounds from skin data even when off. Rigid parts have none.
+		override computeBoundingBox() {
+			if (!this.geometry.getAttribute("position")) {
+				this.boundingBox = (this.boundingBox ?? new THREE.Box3()).makeEmpty()
+				return
+			}
+
+			if (this.skinned) {
+				super.computeBoundingBox()
+				return
+			}
+
+			const geometry = this.geometry
+			if (!geometry.boundingBox) {
+				geometry.computeBoundingBox()
+			}
+			this.boundingBox = (this.boundingBox ?? new THREE.Box3()).copy(
+				must(geometry.boundingBox, "geometry bounds"),
+			)
+		}
+
+		override computeBoundingSphere() {
+			// A mesh whose file failed or hasn't come has no positions, which three's skinned bounds read regardless.
+			if (!this.geometry.getAttribute("position")) {
+				this.boundingSphere = (this.boundingSphere ?? new THREE.Sphere()).makeEmpty()
+				return
+			}
+
+			if (this.skinned) {
+				super.computeBoundingSphere()
+				return
+			}
+
+			const geometry = this.geometry
+			if (!geometry.boundingSphere) {
+				geometry.computeBoundingSphere()
+			}
+			this.boundingSphere = (this.boundingSphere ?? new THREE.Sphere()).copy(
+				must(geometry.boundingSphere, "geometry bounds"),
+			)
+		}
+	}
+
+	/** What a rig part carries besides its pose. */
+	interface PartState {
 		rbxBodypart: BodyPart
 		rbxDefaultBodypart: BodyPart
 		rbxMeshId?: string | null | undefined
@@ -327,6 +424,45 @@ export const RBXAvatar = (() => {
 		rbxScaleType?: string | null | undefined
 		rbxSize: Vector3Tuple
 	}
+
+	class PartMesh extends RigMesh implements PartState {
+		declare rbxBodypart: BodyPart
+		declare rbxDefaultBodypart: BodyPart
+		declare rbxMeshId?: string | null | undefined
+		declare rbxOrigSize: Vector3Tuple
+		declare rbxScale: Vector3Tuple
+		declare rbxScaleType?: string | null | undefined
+		declare rbxSize: Vector3Tuple
+	}
+
+	/** HumanoidRootPart, which has no mesh. */
+	class RootPart extends THREE.Group implements PartState, Posed {
+		declare rbxBodypart: BodyPart
+		declare rbxDefaultBodypart: BodyPart
+		declare rbxMeshId?: string | null | undefined
+		declare rbxOrigSize: Vector3Tuple
+		declare rbxScale: Vector3Tuple
+		declare rbxScaleType?: string | null | undefined
+		declare rbxSize: Vector3Tuple
+		declare readonly isMesh?: undefined
+		declare rbxBones?: undefined
+		declare rbxLayered?: undefined
+		declare rbxMesh?: undefined
+		declare rbxMeshLoading?: undefined
+
+		readonly rbxScaleMod = new THREE.Vector3(1, 1, 1)
+		readonly layeredMatrix = new THREE.Matrix4()
+		readonly matrixNoScale = new THREE.Matrix4()
+		readonly skinnedNoScale = new THREE.Matrix4()
+		readonly skinnedPoseMatrix = new THREE.Matrix4()
+
+		constructor() {
+			super()
+			this.matrixAutoUpdate = false
+		}
+	}
+
+	type RigPart = PartMesh | RootPart
 
 	/** One Motor6D. */
 	type RigJoint = {
@@ -415,12 +551,10 @@ export const RBXAvatar = (() => {
 	] as const
 
 	const disposeMaterial = (material: THREE.Material) => {
-		const slots = material as Partial<Record<(typeof TEXTURE_SLOTS)[number], THREE.Texture | null>>
-
 		for (const slot of TEXTURE_SLOTS) {
-			const texture = slots[slot]
+			const texture = getUnknown(material, slot)
 
-			if (texture && !readUnknown(texture.userData, "shared")) {
+			if (texture instanceof THREE.Texture && !readUnknown(texture.userData, "shared")) {
 				texture.dispose()
 			}
 		}
@@ -430,12 +564,21 @@ export const RBXAvatar = (() => {
 
 	const disposeObject = (root: THREE.Object3D) => {
 		root.traverse((obj) => {
-			const mesh = obj as Partial<THREE.Mesh>
-			mesh.geometry?.dispose()
-			;(obj as Partial<THREE.SkinnedMesh>).skeleton?.dispose()
+			const geometry = getUnknown(obj, "geometry")
+			const skeleton = getUnknown(obj, "skeleton")
 
-			for (const material of [mesh.material ?? []].flat()) {
-				disposeMaterial(material)
+			if (geometry instanceof THREE.BufferGeometry) {
+				geometry.dispose()
+			}
+
+			if (skeleton instanceof THREE.Skeleton) {
+				skeleton.dispose()
+			}
+
+			for (const material of [getUnknown(obj, "material") ?? []].flat()) {
+				if (material instanceof THREE.Material) {
+					disposeMaterial(material)
+				}
 			}
 		})
 	}
@@ -475,83 +618,6 @@ export const RBXAvatar = (() => {
 
 	const coversRightArm = (acc: Accessory) => ArmCoveringAssetTypes.has(acc.asset.assetTypeId)
 
-	/** A skeleton over bones the avatar poses itself. three only uploads them when asked. */
-	function bindSkeleton(obj: RigMesh, bones: FaceSkinBone[]) {
-		obj.skeleton?.dispose()
-
-		const skeleton: RigSkeleton = new THREE.Skeleton(
-			bones as unknown as THREE.Bone[],
-			bones.map((x) => x.inverse),
-		)
-		skeleton.btr_apply = skeleton.update
-		skeleton.update = () => {}
-
-		obj.skeleton = skeleton
-		;(obj as unknown as THREE.SkinnedMesh).bind(skeleton, new THREE.Matrix4())
-	}
-
-	/** three computes SkinnedMesh bounds from skin data even when off. Rigid parts have none. */
-	function useGeometryBoundsWhenUnskinned(obj: THREE.SkinnedMesh) {
-		const self = obj as unknown as RigMesh
-		const base: Partial<Pick<THREE.SkinnedMesh, "computeBoundingBox" | "computeBoundingSphere">> =
-			THREE.SkinnedMesh.prototype
-
-		self.computeBoundingBox = function (this: RigMesh) {
-			if (!this.geometry.getAttribute("position")) {
-				this.boundingBox = (this.boundingBox ?? new THREE.Box3()).makeEmpty()
-				return
-			}
-
-			if (this.isSkinnedMesh && base.computeBoundingBox) {
-				base.computeBoundingBox.call(this)
-				return
-			}
-
-			const geometry = this.geometry
-			if (!geometry.boundingBox) {
-				geometry.computeBoundingBox()
-			}
-			this.boundingBox = (this.boundingBox ?? new THREE.Box3()).copy(
-				must(geometry.boundingBox, "geometry bounds"),
-			)
-		}
-
-		self.computeBoundingSphere = function (this: RigMesh) {
-			// A mesh whose file failed or hasn't come has no positions, which three's skinned bounds read regardless.
-			if (!this.geometry.getAttribute("position")) {
-				this.boundingSphere = (this.boundingSphere ?? new THREE.Sphere()).makeEmpty()
-				return
-			}
-
-			if (this.isSkinnedMesh && base.computeBoundingSphere) {
-				base.computeBoundingSphere.call(this)
-				return
-			}
-
-			const geometry = this.geometry
-			if (!geometry.boundingSphere) {
-				geometry.computeBoundingSphere()
-			}
-			this.boundingSphere = (this.boundingSphere ?? new THREE.Sphere()).copy(
-				must(geometry.boundingSphere, "geometry bounds"),
-			)
-		}
-	}
-
-	/** A skeleton over the mesh's own bones, which updateBones poses. */
-	function bindOwnSkeleton(obj: RigMesh, bones: SkinBone[]) {
-		const skeleton: RigSkeleton = new THREE.Skeleton(
-			bones as unknown as THREE.Bone[],
-			bones.map((x) => x.inverse),
-		)
-		obj.skeleton = skeleton
-
-		skeleton.btr_apply = skeleton.update
-		skeleton.update = () => {}
-
-		;(obj as unknown as THREE.SkinnedMesh).bind(skeleton, new THREE.Matrix4())
-	}
-
 	/** AutoSkin clothing skinned from the body it was fitted to, its bones the rig's joints. */
 	function applyBodySkin(obj: RigMesh, sources: BodySkinSources) {
 		const position = obj.geometry.getAttribute("position")
@@ -587,30 +653,23 @@ export const RBXAvatar = (() => {
 			if (local === undefined) {
 				local = bones.length
 				used.set(index, local)
-				bones.push({
-					name: sources.names[index],
-					cframe: new THREE.Matrix4(),
-					count: 0,
-					matrixWorld: new THREE.Matrix4(),
-					inverse: new THREE.Matrix4(),
-				})
+				bones.push(new SkinBone(sources.names[index], new THREE.Matrix4(), 0))
 			}
 
 			skin.skinIndices[i] = local
-			must(bones[local], "bone").count += 1
+			must(bones[local], "bone").weightCount += 1
 		}
 
 		if (bones.length === 0) {
 			return
 		}
 
-		obj.skeleton?.dispose()
-		obj.isSkinnedMesh = true
+		obj.skinned = true
 		obj.rbxBones = bones
 
 		obj.geometry.setAttribute("skinIndex", new THREE.Uint16BufferAttribute(skin.skinIndices, 4))
 		obj.geometry.setAttribute("skinWeight", new THREE.Float32BufferAttribute(skin.skinWeights, 4))
-		bindOwnSkeleton(obj, bones)
+		obj.bindBones(bones)
 	}
 
 	/** A rig part, an accessory, or a composite's plain mesh. */
@@ -619,18 +678,14 @@ export const RBXAvatar = (() => {
 	function applyMesh(obj: MeshTarget, mesh: Mesh) {
 		const geom = obj.geometry
 
-		if (obj instanceof THREE.SkinnedMesh) {
-			const rig = obj as unknown as RigMesh
-
-			if (rig.skeleton) {
-				rig.skeleton.dispose()
-				delete rig.skeleton
-			}
+		if (obj instanceof RigMesh) {
+			const rig = obj
+			rig.unbindBones()
 
 			if (mesh.bones && mesh.skinIndices && mesh.skinWeights) {
 				const bones: SkinBone[] = []
 
-				rig.isSkinnedMesh = true
+				rig.skinned = true
 				rig.rbxBones = bones
 
 				geom.setAttribute("skinIndex", new THREE.Uint16BufferAttribute(mesh.skinIndices, 4))
@@ -646,21 +701,18 @@ export const RBXAvatar = (() => {
 				}
 
 				for (const [i, meshBone] of Object.entries(mesh.bones)) {
-					const bone = {
-						name: meshBone.name,
-						cframe: CFrameToMatrix4(...must(meshBone.cframe, "bone cframe")),
-						count: boneCount[i] ?? 0,
-
-						matrixWorld: new THREE.Matrix4(),
-						inverse: new THREE.Matrix4(),
-					}
-
-					bones.push(bone)
+					bones.push(
+						new SkinBone(
+							meshBone.name,
+							CFrameToMatrix4(...must(meshBone.cframe, "bone cframe")),
+							boneCount[i] ?? 0,
+						),
+					)
 				}
 
-				bindOwnSkeleton(rig, bones)
+				rig.bindBones(bones)
 			} else {
-				rig.isSkinnedMesh = false
+				rig.skinned = false
 				delete rig.rbxBones
 
 				geom.deleteAttribute("skinIndex")
@@ -680,10 +732,8 @@ export const RBXAvatar = (() => {
 		geom.boundingSphere = null
 
 		// Only on SkinnedMesh: on a plain Mesh, three takes the skinned branch and throws.
-		if (obj instanceof THREE.SkinnedMesh) {
-			const bounded = obj as unknown as RigMesh
-			bounded.boundingBox = null
-			bounded.boundingSphere = null
+		if (obj instanceof RigMesh) {
+			obj.clearBounds()
 		}
 
 		obj.visible = true
@@ -692,20 +742,12 @@ export const RBXAvatar = (() => {
 	function clearGeometry(obj: RigMesh) {
 		const geom = obj.geometry
 
-		if (obj instanceof THREE.SkinnedMesh) {
-			const rig: RigMesh = obj
+		obj.unbindBones()
+		obj.skinned = false
+		delete obj.rbxBones
 
-			if (rig.skeleton) {
-				rig.skeleton.dispose()
-				delete rig.skeleton
-			}
-
-			rig.isSkinnedMesh = false
-			delete rig.rbxBones
-
-			geom.deleteAttribute("skinIndex")
-			geom.deleteAttribute("skinWeight")
-		}
+		geom.deleteAttribute("skinIndex")
+		geom.deleteAttribute("skinWeight")
 
 		delete obj.rbxLayered
 
@@ -785,7 +827,7 @@ export const RBXAvatar = (() => {
 		geom.setAttribute("uv", new THREE.BufferAttribute(uvs, 2))
 		geom.setIndex(new THREE.BufferAttribute(Uint32Array.from(group.faces), 1))
 
-		if (obj.isSkinnedMesh) {
+		if (obj.skinned) {
 			geom.setAttribute("skinIndex", new THREE.Uint16BufferAttribute(skinIndices, 4))
 			geom.setAttribute("skinWeight", new THREE.Float32BufferAttribute(skinWeights, 4))
 		}
@@ -1822,7 +1864,9 @@ export const RBXAvatar = (() => {
 
 				bp.attachments.push({
 					target: inst.Name,
-					cframe: new THREE.Matrix4().setPosition(...(inst.Value as Vector3Tuple)),
+					cframe: new THREE.Matrix4().setPosition(
+						...must(isVector3Tuple(inst.Value) ? inst.Value : null, "Value"),
+					),
 
 					part: "Head",
 					scaleType: scaleType,
@@ -1832,11 +1876,13 @@ export const RBXAvatar = (() => {
 			state.bodyparts.push(bp)
 		}
 
-		loadBodyPartsR6(state: AssetState, charmeshes: readonly object[]) {
-			const assetUrl = (id: number | bigint | undefined) =>
-				id ? AssetCache.toAssetUrl(Number(id)) : null
+		loadBodyPartsR6(state: AssetState, charmeshes: readonly ModelInst[]) {
+			const assetUrl = (id: unknown) =>
+				(typeof id === "number" || typeof id === "bigint") && id
+					? AssetCache.toAssetUrl(Number(id))
+					: null
 
-			for (const charmesh of charmeshes as readonly CharacterMeshInst[]) {
+			for (const charmesh of charmeshes) {
 				const target = BodyPartEnum[charmesh.BodyPart ?? 0]
 				if (!target) {
 					continue
@@ -1847,7 +1893,7 @@ export const RBXAvatar = (() => {
 					attachments: [],
 					target: target,
 
-					meshId: this.validateAndPreload("Mesh", assetUrl(charmesh.MeshId)),
+					meshId: this.validateAndPreload("Mesh", assetUrl(getUnknown(charmesh, "MeshId"))),
 					texId: this.validateAndPreload("Image", assetUrl(charmesh.OverlayTextureId)),
 
 					baseTexId: this.validateAndPreload("Image", assetUrl(charmesh.BaseTextureId)),
@@ -1899,7 +1945,7 @@ export const RBXAvatar = (() => {
 				if (wrapTarget) {
 					bp.wrapTarget = {
 						cageMeshId: wrapTarget.CageMeshId ?? "",
-						cageOrigin: CFrameToMatrix4(...(wrapTarget.CageOrigin as CFrameTuple)),
+						cageOrigin: CFrameToMatrix4(...must(wrapTarget.CageOrigin, "CageOrigin")),
 						importOrigin: originOf(wrapTarget.ImportOrigin),
 						stiffness: wrapTarget.Stiffness ?? 0,
 					}
@@ -1912,7 +1958,7 @@ export const RBXAvatar = (() => {
 							continue
 						}
 
-						const cframe = CFrameToMatrix4(...(inst.CFrame as CFrameTuple))
+						const cframe = CFrameToMatrix4(...must(inst.CFrame, "CFrame"))
 
 						if (frame) {
 							cframe.premultiply(frame)
@@ -1958,7 +2004,7 @@ export const RBXAvatar = (() => {
 				if (att.ClassName === "Attachment") {
 					acc.attachments.push({
 						name: att.Name,
-						cframe: CFrameToMatrix4(...(att.CFrame as CFrameTuple)).invert(),
+						cframe: CFrameToMatrix4(...must(att.CFrame, "CFrame")).invert(),
 					})
 				}
 			}
@@ -2108,10 +2154,10 @@ export const RBXAvatar = (() => {
 					// Enabled defaults to true
 					acc.wrapLayer = {
 						cageMeshId: wrapLayer.CageMeshId ?? "",
-						cageOrigin: CFrameToMatrix4(...(wrapLayer.CageOrigin as CFrameTuple)),
+						cageOrigin: CFrameToMatrix4(...must(wrapLayer.CageOrigin, "CageOrigin")),
 						importOrigin: originOf(wrapLayer.ImportOrigin),
 						refMeshId: wrapLayer.ReferenceMeshId ?? "",
-						refOrigin: CFrameToMatrix4(...(wrapLayer.ReferenceOrigin as CFrameTuple)),
+						refOrigin: CFrameToMatrix4(...must(wrapLayer.ReferenceOrigin, "ReferenceOrigin")),
 						puffiness: wrapLayer.Puffiness ?? 0,
 						order: wrapLayer.Order ?? 0,
 						autoSkin: wrapLayer.AutoSkin ?? 0,
@@ -2295,14 +2341,21 @@ export const RBXAvatar = (() => {
 
 	const objCache = new ByteLru<string>(16 * 1024 * 1024)
 
-	type Limb = "head" | "torso" | "leftArm" | "rightArm" | "leftLeg" | "rightLeg"
+	const Limbs = ["head", "torso", "leftArm", "rightArm", "leftLeg", "rightLeg"] as const
+
+	type Limb = (typeof Limbs)[number]
+
+	const isLimb = (name: string): name is Limb => Limbs.some((limb) => limb === name)
 
 	/** The body colour and R15 composite a part takes: LeftLowerArm is leftArm. */
-	const limbOf = (name: string) =>
-		name
+	const limbOf = (name: string) => {
+		const limb = name
 			.replace(/\s|Lower|Upper/g, "")
 			.replace(/Hand|Foot/, (x) => (x === "Hand" ? "Arm" : "Leg"))
-			.replace(/^./, (x) => x.toLowerCase()) as Limb
+			.replace(/^./, (x) => x.toLowerCase())
+
+		return must(isLimb(limb) ? limb : null, `limb of ${name}`)
+	}
 
 	type BodyColors = Record<Limb, string>
 
@@ -2314,6 +2367,15 @@ export const RBXAvatar = (() => {
 		proportion: number
 		bodyType: number
 	}
+
+	const ScaleNames = [
+		"width",
+		"height",
+		"depth",
+		"head",
+		"proportion",
+		"bodyType",
+	] as const satisfies readonly (keyof Scales)[]
 
 	interface AvatarSources {
 		pants: MergeSource
@@ -2577,12 +2639,14 @@ export const RBXAvatar = (() => {
 			const headTexture = (size: number, face: MergeLayer) =>
 				new MergeTexture(size, size, sources.bodyColors.head, headBase, headSource, face)
 
-			const textures = (this.textures = {
-				pbr: {} as Record<string, MergeTexture>,
-				parts: { Head: headTexture(256, sources.face) } as Record<string, MergeTexture>,
+			this.textures = {
+				pbr: {},
+				parts: { Head: headTexture(256, sources.face) },
 				// Finer, as a dynamic head's uvs give its front less of the texture.
 				projectedHead: headTexture(512, faceDecal),
-			})
+			}
+
+			const textures = this.textures
 
 			const composites = (this.composites = createComposites(sources))
 
@@ -2829,7 +2893,7 @@ export const RBXAvatar = (() => {
 			for (const bone of obj.rbxBones ?? []) {
 				const joint = this.joints[bone.name ?? ""]
 
-				if (!joint || bone.count === 0) {
+				if (!joint || bone.weightCount === 0) {
 					bone.matrixWorld.identity()
 					bone.inverse.identity()
 					continue
@@ -2880,6 +2944,7 @@ export const RBXAvatar = (() => {
 
 			if (
 				rig &&
+				head instanceof PartMesh &&
 				headMesh &&
 				mesh &&
 				!acc.obj.rbxBones &&
@@ -2892,10 +2957,10 @@ export const RBXAvatar = (() => {
 
 			if (acc.faceAutoSkin) {
 				acc.faceAutoSkin = null
-				acc.obj.isSkinnedMesh = !!acc.obj.rbxBones
+				acc.obj.skinned = !!acc.obj.rbxBones
 			}
 
-			if (!rig || !headMesh || !mesh || !acc.obj.rbxBones) {
+			if (!rig || !(head instanceof PartMesh) || !headMesh || !mesh || !acc.obj.rbxBones) {
 				acc.faceFollower = null
 				return
 			}
@@ -2909,7 +2974,7 @@ export const RBXAvatar = (() => {
 		}
 
 		/** A rigid AutoSkin brow or lash, skinned to the head's face only while the face moves. */
-		autoSkinFace(acc: WornAccessory, head: RigPart, headMesh: Mesh, rig: FaceRig) {
+		autoSkinFace(acc: WornAccessory, head: PartMesh, headMesh: Mesh, rig: FaceRig) {
 			const obj = acc.obj
 			let autoSkin = acc.faceAutoSkin
 
@@ -2922,16 +2987,16 @@ export const RBXAvatar = (() => {
 			}
 
 			if (!autoSkin.pose(head, obj)) {
-				obj.isSkinnedMesh = false
+				obj.skinned = false
 				return
 			}
 
 			if (obj.skeleton?.bones[0] !== autoSkin.bones[0]) {
-				bindSkeleton(obj, autoSkin.bones)
+				obj.bindBones(autoSkin.bones)
 			}
 
-			obj.isSkinnedMesh = true
-			obj.skeleton?.btr_apply?.()
+			obj.skinned = true
+			obj.skeleton?.apply()
 		}
 
 		update() {
@@ -3050,7 +3115,7 @@ export const RBXAvatar = (() => {
 			for (const part of Object.values(this.parts)) {
 				if (part.rbxBones) {
 					this.updateBones(part)
-					part.skeleton?.btr_apply?.()
+					part.skeleton?.apply()
 				}
 			}
 
@@ -3058,7 +3123,7 @@ export const RBXAvatar = (() => {
 				if (acc.parent && acc.obj.rbxBones) {
 					this.updateBones(acc.obj, acc.parent, acc.bakedCFrame)
 					this.followFace(acc, acc.parent)
-					acc.obj.skeleton?.btr_apply?.()
+					acc.obj.skeleton?.apply()
 				} else if (acc.parent && acc.obj.rbxMesh && isFaceMakeup(acc)) {
 					this.followFace(acc, acc.parent)
 				}
@@ -3131,7 +3196,7 @@ export const RBXAvatar = (() => {
 		}
 
 		setScales(scales: Partial<Scales>) {
-			for (const name of Object.keys(this.scales) as (keyof Scales)[]) {
+			for (const name of ScaleNames) {
 				const value = scales[name]
 
 				if (value !== undefined) {
@@ -3201,8 +3266,10 @@ export const RBXAvatar = (() => {
 
 			this.sources?.bodyColors.R6.update()
 
-			for (const [key, value] of Object.entries(this.bodyColors) as [Limb, string][]) {
-				this.sources?.bodyColors[key].setHex(value)
+			for (const [key, value] of Object.entries(this.bodyColors)) {
+				if (isLimb(key)) {
+					this.sources?.bodyColors[key].setHex(value)
+				}
 			}
 		}
 
@@ -3297,7 +3364,10 @@ export const RBXAvatar = (() => {
 			const recDispose = (tar: THREE.Object3D) => {
 				if (isMesh(tar)) {
 					tar.geometry?.dispose()
-					;(tar.material as THREE.Material | null)?.dispose()
+
+					if (tar.material instanceof THREE.Material) {
+						tar.material.dispose()
+					}
 				}
 
 				for (const child of tar.children) {
@@ -3321,32 +3391,17 @@ export const RBXAvatar = (() => {
 			const joints: Record<string, RigJoint> = (this.joints = {})
 			const parts: Record<string, RigPart> = (this.parts = {})
 
-			const CreateModel = (tree: RigTree, parentJoint?: RigJoint) => {
-				let base: THREE.Object3D
+			const createPart = (tree: RigTree) => {
+				const obj =
+					tree.name !== "HumanoidRootPart"
+						? new PartMesh(
+								new THREE.MeshStandardMaterial({
+									map: this.textures.parts[tree.name] ?? null,
+									transparent: false,
+								}),
+							)
+						: new RootPart()
 
-				if (tree.name !== "HumanoidRootPart") {
-					const mesh = new THREE.SkinnedMesh(
-						undefined,
-						new THREE.MeshStandardMaterial({
-							map: this.textures.parts[tree.name] ?? null,
-							transparent: false,
-						}),
-					)
-					const skinned = mesh as unknown as RigMesh
-					skinned.isSkinnedMesh = false
-					mesh.bindMode = "detached"
-					useGeometryBoundsWhenUnskinned(mesh)
-					mesh.frustumCulled = false
-					mesh.castShadow = true
-					base = mesh
-				} else {
-					base = new THREE.Group()
-				}
-
-				// Becomes a RigPart with what is set here.
-				const obj = base as RigPart
-
-				obj.matrixAutoUpdate = false
 				obj.name = tree.name
 
 				obj.rbxDefaultBodypart = {
@@ -3357,14 +3412,8 @@ export const RBXAvatar = (() => {
 
 				obj.rbxBodypart = obj.rbxDefaultBodypart
 				obj.rbxOrigSize = tree.origSize
-				obj.rbxScaleMod = new THREE.Vector3(1, 1, 1)
 
-				obj.layeredMatrix = new THREE.Matrix4()
-				obj.matrixNoScale = new THREE.Matrix4()
-				obj.skinnedNoScale = new THREE.Matrix4()
-				obj.skinnedPoseMatrix = new THREE.Matrix4()
-
-				this.root.add(base)
+				this.root.add(obj)
 				parts[tree.name] = obj
 
 				for (const [name, cframe] of Object.entries(tree.attachments)) {
@@ -3377,11 +3426,15 @@ export const RBXAvatar = (() => {
 					}
 				}
 
+				return obj
+			}
+
+			const createJoints = (tree: RigTree, obj: RigPart, parentJoint?: RigJoint) => {
 				for (const child of tree.children) {
 					const { C0, C1 } = child
+					const childObj = createPart(child)
 
-					// part0 and part1 are set once the child part exists.
-					const joint = (joints[child.name] = {
+					const joint: RigJoint = (joints[child.name] = {
 						origC0: C0,
 						origC1: C1,
 
@@ -3400,17 +3453,13 @@ export const RBXAvatar = (() => {
 
 						parent: parentJoint,
 						name: child.JointName,
-					} as RigJoint)
+						part0: obj,
+						part1: childObj,
+					})
 
-					const childObj = CreateModel(child, joint)
-
-					joint.part0 = obj
-					joint.part1 = childObj
-
+					createJoints(child, childObj, joint)
 					this.sortedJointsArray.push(joint)
 				}
-
-				return obj
 			}
 
 			const tree: RigTree | null =
@@ -3421,7 +3470,7 @@ export const RBXAvatar = (() => {
 						: null
 
 			if (tree) {
-				CreateModel(tree)
+				createJoints(tree, createPart(tree))
 			}
 
 			this.sortedJointsArray.reverse()
@@ -4314,26 +4363,9 @@ export const RBXAvatar = (() => {
 				}
 			}
 
-			const mesh = new THREE.SkinnedMesh(undefined, material)
-			const skinned = mesh as unknown as RigMesh
-			skinned.isSkinnedMesh = false
-			mesh.bindMode = "detached"
-			useGeometryBoundsWhenUnskinned(mesh)
-			mesh.matrixAutoUpdate = false
-			mesh.frustumCulled = false
+			const obj = new RigMesh(material)
 			// Shown once its mesh loads. A part with only effects has none to wait for.
-			mesh.visible = !acc.meshId && acc.effects.length > 0
-			mesh.castShadow = true
-
-			// Becomes a RigMesh with what is set here.
-			const obj = skinned
-
-			obj.rbxScaleMod = new THREE.Vector3(1, 1, 1)
-
-			obj.layeredMatrix = new THREE.Matrix4()
-			obj.matrixNoScale = new THREE.Matrix4()
-			obj.skinnedNoScale = new THREE.Matrix4()
-			obj.skinnedPoseMatrix = new THREE.Matrix4()
+			obj.visible = !acc.meshId && acc.effects.length > 0
 
 			if (acc.meshId) {
 				obj.rbxMeshLoading = acc.meshId
@@ -4873,12 +4905,12 @@ export const RBXAvatar = (() => {
 			}
 
 			const playerGroups = groups.filter((x) => x.name.startsWith("Player"))
-			const unmatchedParts: RigPart[] = []
+			const unmatchedParts: PartMesh[] = []
 			let numEmptyPartsAccepted = 15 - playerGroups.length
 
 			for (const part of Object.values(this.parts)) {
 				const mesh = part.rbxMesh
-				if (!mesh) {
+				if (!mesh || !(part instanceof PartMesh)) {
 					continue
 				}
 
@@ -5196,7 +5228,7 @@ export const RBXAvatar = (() => {
 							new THREE.BufferAttribute(Float32Array.from(group.uvs), 2),
 						)
 
-						if (obj.isSkinnedMesh && mesh.skinIndices && mesh.skinWeights) {
+						if (obj.skinned && mesh.skinIndices && mesh.skinWeights) {
 							reorderSkin(obj, mesh, group.uvs)
 						}
 					}

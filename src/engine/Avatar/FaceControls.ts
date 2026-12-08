@@ -71,6 +71,11 @@ export interface FaceSkinBone {
 	inverse: THREE.Matrix4
 }
 
+/** A bone of a skeleton the avatar poses itself. three's skeleton reads only its matrixWorld. */
+export class PosedBone extends THREE.Bone implements FaceSkinBone {
+	readonly inverse = new THREE.Matrix4()
+}
+
 const isControlAbbreviation = (name: string): name is keyof typeof FACE_CONTROLS =>
 	Object.hasOwn(FACE_CONTROLS, name)
 
@@ -1058,7 +1063,7 @@ export class FaceAutoSkin {
 	declare strands: boolean
 	/** Per proxy bone, the head bone it poses like. -1 for the one that stays put. */
 	declare proxies: number[]
-	declare bones: FaceSkinBone[]
+	declare bones: PosedBone[]
 	declare toHead: THREE.Matrix4
 	declare fromHead: THREE.Matrix4
 	/** What the skin was made from: the accessory's and the head's position attributes, and toHead. */
@@ -1194,10 +1199,7 @@ export class FaceAutoSkin {
 			}
 		}
 
-		this.bones = this.proxies.map(() => ({
-			matrixWorld: new THREE.Matrix4(),
-			inverse: new THREE.Matrix4(),
-		}))
+		this.bones = this.proxies.map(() => new PosedBone())
 		geometry.setAttribute("skinIndex", new THREE.Uint16BufferAttribute(skinIndices, 4))
 		geometry.setAttribute("skinWeight", new THREE.Float32BufferAttribute(skinWeights, 4))
 	}
