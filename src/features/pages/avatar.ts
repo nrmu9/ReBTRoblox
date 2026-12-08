@@ -4,7 +4,7 @@ import { fullRangeBodyColorsFeature } from "@/features/avatar/bodyColors"
 import { avatarHooksFeature, stickyAvatarFeature } from "@/features/avatar/editorHooks"
 import { inventorySearchFeature } from "@/features/avatar/inventorySearch"
 
-// Avatar editor pages, run from js/pages/avatar.js; each list starts in order.
+// Avatar editor pages, run from js/pages/avatar.js. Each list starts in order.
 
 export const avatar = [
 	avatarHooksFeature,

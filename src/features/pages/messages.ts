@@ -3,7 +3,7 @@ import { messagesLayoutFeature } from "@/features/messages/layout"
 import { markAllAsReadFeature } from "@/features/messages/markAllAsRead"
 import { pageJumpFeature } from "@/features/messages/pageJump"
 
-// Messages pages, run from js/pages/messages.js; each list starts in order.
+// Messages pages, run from js/pages/messages.js. Each list starts in order.
 
 export const messages = [
 	messagesLayoutFeature,

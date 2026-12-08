@@ -10,7 +10,7 @@ import {
 } from "@/features/spending/pages"
 import { transactionControlsFeature } from "@/features/spending/pageControls"
 
-// Transactions and community configure pages, run from js/pages/spending.js; each list starts in order.
+// Transactions and community configure pages, run from js/pages/spending.js. Each list starts in order.
 
 export const money = [
 	transactionsCashFeature,

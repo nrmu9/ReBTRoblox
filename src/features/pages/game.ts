@@ -31,7 +31,7 @@ import { pagedServersFeature, serverRegionsFeature } from "@/features/servers/se
 import { serverLinksFeature } from "@/features/servers/serverLinks"
 import { gameSpentFeature } from "@/features/spending/gameSpent"
 
-// Game and private game pages, run from js/pages/game.js; each list starts in order.
+// Game and private game pages, run from js/pages/game.js. Each list starts in order.
 
 export const gamedetails = [
 	pagedServersFeature,

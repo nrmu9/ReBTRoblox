@@ -4,7 +4,8 @@ import { inventoryEmbedFeature } from "@/features/inventory/embed"
 import { favoritesSortFeature, inventorySortFeature } from "@/features/inventory/sort"
 import { inventoryToolsFeature } from "@/features/inventory/tools"
 
-// Inventory and favorites pages, the inventory also inside the profile's frame, run from js/pages/inventory.js; each list starts in order.
+// Inventory and favorites pages, run from js/pages/inventory.js. Each list starts in order.
+// The inventory list also runs inside the profile's frame.
 
 export const inventory = [
 	inventoryEmbedFeature,

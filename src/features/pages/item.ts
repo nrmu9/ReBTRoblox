@@ -17,7 +17,7 @@ import { badgeStatsFeature } from "@/features/itemDetails/badgeStats"
 import { itemFactsFeature } from "@/features/itemFacts"
 import { privateGamePassFeature } from "@/features/privateGames/gamePass"
 
-// Item and hidden item pages, run from js/pages/item.js; each list starts in order.
+// Item and hidden item pages, run from js/pages/item.js. Each list starts in order.
 
 export const itemdetails = [
 	itemHoverPreviewFeature,

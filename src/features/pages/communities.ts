@@ -10,7 +10,7 @@ import { groupTrackMenuFeature } from "@/features/groups/trackMenu"
 import { groupHideMenuFeature } from "@/features/hiding/creatorMenus"
 import { groupHiddenGamesFeature } from "@/features/hiddenGames/pages"
 
-// Community pages, run from js/pages/communities.js; each list starts in order.
+// Community pages, run from js/pages/communities.js. Each list starts in order.
 
 export const groups = [
 	groupHoverPreviewFeature,

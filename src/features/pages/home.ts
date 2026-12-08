@@ -10,7 +10,7 @@ import {
 import { hiddenRowsNoteFeature, homeRowsFeature } from "@/features/home/rows"
 import { homeSectionsFeature } from "@/features/home/sections"
 
-// Home pages, run from js/pages/home.js; each list starts in order.
+// Home pages, run from js/pages/home.js. Each list starts in order.
 
 export const home = [
 	homeRowsFeature,
