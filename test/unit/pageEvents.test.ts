@@ -17,7 +17,7 @@ test("arguments that may be left out or null read as such", () => {
 	assert.deepEqual(read.robloxPresenceLive([[], undefined]), [[], undefined])
 	assert.equal(read.robloxPresenceLive([[], "x"]), null)
 	assert.deepEqual(read.localSet(["key", null]), ["key", null])
-	assert.deepEqual(read.devWhatsNew([5]), [null])
+	assert.deepEqual(read.inventoryList(["x", "yes"]), ["x", false])
 	assert.deepEqual(read.chatJumpDone(["c", "m", "yes"]), ["c", "m", false])
 	assert.deepEqual(read.onFirstAuth([{ errors: [] }]), [null])
 	assert.deepEqual(read.onFirstAuth([{ id: 156, name: "builderman" }]), [156])

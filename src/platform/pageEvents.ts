@@ -132,6 +132,9 @@ const readHomeRow = shape({ id: key(), title: text(), subtitle: opt(text()) })
 // A page script can send anything, so a push this long is not Roblox's.
 const MAX_NOTIFICATIONS = 50
 
+type PageEventReader = (values: readonly unknown[]) => unknown[] | null
+type DevPageEvent = "devWhatsNew"
+
 export const PAGE_EVENT_READERS = {
 	initTemplate: args(key(), text(2_000_000)),
 	updateBodyColors: args(),
@@ -152,7 +155,8 @@ export const PAGE_EVENT_READERS = {
 	profileData: args(readProfile),
 	getServerRegion: args(asId, key(64)),
 	injectError: args(key(), text(2000)),
-	devWhatsNew: args({ map: (value) => str(value) }),
+	// Only dev builds name it, so a release build carries no trace of the dev hook.
+	...(__DEV__ ? { devWhatsNew: args({ map: (value) => str(value) }) } : {}),
 	devRateLimit: args((value) => (typeof value === "number" && value > 0 ? value : null)),
 	continueOrder: args({ map: parseRecentGames }),
 	robuxPostAnswer: args(text(100), num, text(100_000)),
@@ -164,9 +168,11 @@ export const PAGE_EVENT_READERS = {
 	inventoryBadgeDates: args(asId, ids),
 	localGet: args(key()),
 	localSet: args(key(), { nullable: present }),
-} satisfies { [K in keyof PageEvents]: (values: readonly unknown[]) => unknown[] | null }
+} satisfies { [K in Exclude<keyof PageEvents, DevPageEvent>]: PageEventReader } & {
+	[K in DevPageEvent]?: PageEventReader
+}
 
 /** What a listener of the event gets, once read. */
 export type PageEventArgs<K extends keyof PageEvents> = NonNullable<
-	ReturnType<(typeof PAGE_EVENT_READERS)[K]>
+	ReturnType<NonNullable<(typeof PAGE_EVENT_READERS)[K]>>
 >

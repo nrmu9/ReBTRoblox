@@ -269,8 +269,9 @@ export const injectScript = {
 
 			document.addEventListener(`btroblox/content/${action}`, (ev: Event) => {
 				const sent = pageArguments((ev as CustomEvent<unknown>).detail)
-				const read: (values: readonly unknown[]) => unknown[] | null = PAGE_EVENT_READERS[action]
-				const args = sent && read(sent)
+				const read: ((values: readonly unknown[]) => unknown[] | null) | undefined =
+					PAGE_EVENT_READERS[action]
+				const args = sent && read?.(sent)
 
 				if (!args) {
 					return
