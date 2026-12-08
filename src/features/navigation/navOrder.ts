@@ -16,14 +16,14 @@ export type NavListName = (typeof NAV_LISTS)[number]["name"]
 export const linkKey = (href: string) => {
 	try {
 		const url = new URL(href, location.href)
-		// Ids in a path, like your own user id, differ between people and pages.
+		// Ids in a path differ between people and pages.
 		const path = url.pathname
 			.toLowerCase()
 			.split("/")
 			.filter((part) => part && !/^\d+$/.test(part))
 			.join("/")
 
-		// The sidebar's featured game changes from time to time, so any game link is one item.
+		// The sidebar's featured game changes over time, so any game link counts as one item.
 		const slot = path.startsWith("games/") ? "games" : path
 		// The Plus referral banner links to the same page as Roblox Plus itself.
 		const query = url.searchParams.has("referrals") ? "?referrals" : ""
@@ -34,7 +34,7 @@ export const linkKey = (href: string) => {
 	}
 }
 
-/** The same across renders: our marker, its link, its id, or its class. */
+/** Stays the same across React renders. */
 const keyOf = (item: Element): string => {
 	const marker = toArray(item.classList).find((name) => name.startsWith("btr-nav-node-"))
 
@@ -46,7 +46,7 @@ const keyOf = (item: Element): string => {
 	const href = anchor?.getAttribute("href")
 	const link = href && !href.startsWith("#") ? linkKey(href) : null
 
-	// The Subscribe card links to /plus too, but is an item of its own, without a label.
+	// The Subscribe card also links to /plus but is a separate item without a label.
 	if (link === "/plus" && !anchor?.querySelector(":scope > .text-truncate-end")) {
 		return "link:/plus?card"
 	}
@@ -63,7 +63,6 @@ const keyOf = (item: Element): string => {
 	return name ? `class:${name}` : `text:${(item.textContent ?? "").trim().toLowerCase().slice(0, 40)}`
 }
 
-/** Each item with its key, repeats numbered. */
 const keysOf = (items: HTMLElement[]) => {
 	const seen = new Map<string, number>()
 
@@ -95,7 +94,7 @@ export const saveOrder = (list: NavListName, keys: string[] | null) => {
 	SETTINGS.set("navigation.order", order)
 }
 
-/** Some items already carry an order of their own, like our Home link, which goes first. */
+/** Some items carry their own order. The added Home link goes first. */
 const naturalKeys = (keyed: Array<{ item: HTMLElement; key: string }>) =>
 	keyed
 		.map(({ item, key }, i) => ({
@@ -124,7 +123,7 @@ export const mergeOrder = (saved: readonly string[], keys: string[]) => {
 
 export const currentItems = (list: NavListName) => {
 	const selector = NAV_LISTS.find((entry) => entry.name === list)?.selector
-	// The copy on screen, where the top bar has one for each screen width.
+	// The top bar has a copy for each screen width. This picks the visible one.
 	const found = selector ? findAll<HTMLElement>(document, selector) : []
 	const container = found.find((element) => element.offsetParent !== null) ?? found[0]
 
@@ -176,7 +175,7 @@ const apply = (list: NavListName, container: Element) => {
 	}
 
 	if (!saved?.length) {
-		// Back to how it was, including an order we had set before this did.
+		// Restores each item's earlier order, including one the extension set before this ran.
 		for (const { item } of keyed) {
 			if ("btrOrigOrder" in item.dataset) {
 				item.style.order = item.dataset["btrOrigOrder"] ?? ""
@@ -199,7 +198,7 @@ const apply = (list: NavListName, container: Element) => {
 }
 
 export const initNavOrder = () => {
-	// Every copy of a list: the top bar has one for wide screens and one for narrow.
+	// The top bar has one copy for wide screens and one for narrow.
 	const containers = new Map<Element, { list: NavListName; observer: MutationObserver }>()
 
 	const prune = () => {
@@ -230,7 +229,7 @@ export const initNavOrder = () => {
 					return
 				}
 
-				// React adds, swaps and relinks items after they go in; our own writes are to style.
+				// React adds, swaps and relinks items later. Style is left out because apply writes it.
 				const observer = new MutationObserver(() => apply(name, container))
 				observer.observe(container, {
 					childList: true,
@@ -240,7 +239,7 @@ export const initNavOrder = () => {
 				})
 				containers.set(container, { list: name, observer })
 			},
-			// The top bar's keys need our markers, which come later.
+			// Top bar keys need the btr-nav-node markers, which are added later.
 			{ early: name === "sidebar" },
 		)
 	}

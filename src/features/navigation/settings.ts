@@ -6,7 +6,7 @@ export const navigationSettings = defineSettings("navigation", {
 	enabled: toggle(true),
 	noHamburger: toggle(true),
 	activityMenu: toggle(true),
-	// The top bar and sidebar items, their order and the hidden ones, edited on the Navigation page.
+	// Top bar and sidebar items, edited on the Navigation page.
 	elements: json({ default: {}, read: readElementStates }),
 	order: json({ default: {}, read: recordOf(readStringList) }),
 	hiddenItems: json({ default: {}, read: recordOf(readStringList) }),

@@ -33,10 +33,10 @@ interface NavigationElementInfo {
 	parent?: NavigationElement
 }
 
-/** What register is given; its methods see the registered element as `this`. */
+/** Methods see the registered element as `this`. */
 type NavigationInfo = NavigationElementInfo & ThisType<NavigationElement>
 
-/** Settings are registered as elements too, which is why a parent link lives here. */
+/** Settings register as elements too, hence the parent link. */
 export interface NavigationElement extends NavigationElementInfo {
 	name: string
 	nodeSelector: string
@@ -183,7 +183,7 @@ export const Navigation = {
 					}
 				}
 
-				// Every match: react replaces nav nodes, a sidebar anchor whenever its badge changes.
+				// React replaces nav nodes. A sidebar anchor is replaced each time its badge changes.
 				if (element.selector) {
 					watch<HTMLElement>(element.selector, (node) => {
 						if (element.html) {
@@ -234,14 +234,14 @@ export const Navigation = {
 	init() {
 		this.followChanges()
 
-		// Always on (even when logged out)
+		// These two also attach when logged out.
 
 		Navigation.register("header_home", {
 			label: "Show Home",
 			enabled: EARLY_ADDED.header_home,
 
 			init() {
-				// Until it goes in, css/early.css draws the link on the list itself, where a click lands.
+				// Until the link is added, css/early.css draws it on the list itself, where clicks land.
 				on(document, "click", (ev) => {
 					const list = ev.target
 
@@ -258,7 +258,7 @@ export const Navigation = {
 					}
 				})
 
-				// Any header: on a page react takes over from the server's HTML, it renders it again.
+				// React renders the header again when it takes over from the server's HTML.
 				watch<HTMLElement>("#header ul.rbx-navbar", (navbar) => {
 					const button = html`<li class=cursor-pointer style="order:-1"><a class="font-header-2 nav-menu-title text-header" href=/home>Home</a></li>`
 					navbar.append(button)
@@ -273,7 +273,7 @@ export const Navigation = {
 
 			init() {
 				watch<HTMLElement>("#header ul.rbx-navbar", (navbar) => {
-					// Its item, which in the new shell is not the link's own parent.
+					// In the new shell the item is not the link's own parent.
 					const robuxBtn =
 						find(
 							navbar,
@@ -302,7 +302,7 @@ export const Navigation = {
 
 		const FRIENDS_LINK = `nav a[href*="/users/friends"]`
 		const MESSAGES_LINK = `nav a[href*="/my/messages"]`
-		// Roblox's badge before and after it turned into the smaller blue one.
+		// Roblox's old badge and the newer smaller blue one.
 		const NOTIF_BADGE = ".foundation-web-status-indicator, .foundation-web-badge"
 
 		const mirrorNavItem = (node: HTMLElement, linkSelector: string): void => {
@@ -326,7 +326,7 @@ export const Navigation = {
 			const update = () => Navigation.elements[elementName]?.updateAll()
 			const root = node.closest(".left-nav") ?? node.parentElement ?? node
 
-			// Each replaced anchor comes through here again; one observer per root is enough.
+			// Each replaced anchor comes through here again. One observer per root is enough.
 			if (observedNavSources.get(elementName) === root) {
 				update()
 				return
@@ -344,7 +344,7 @@ export const Navigation = {
 			update()
 		}
 
-		/** If a Roblox rename leaves an icon without its mask, the item falls back to our own. */
+		/** If a Roblox rename leaves an icon without its mask, the item falls back to the extension's icon. */
 		const NAV_BUTTON_CLASS = "btn-navigation-nav-settings-md"
 		const navIconClass = (name: string) =>
 			`btr-nav-icon grow-0 shrink-0 basis-auto icon icon-regular-${name} size-[var(--icon-size-xlarge)] [vertical-align:middle]`
@@ -429,7 +429,7 @@ export const Navigation = {
 			},
 		})
 
-		// css/early.css hides it alone, as react can recreate the node.
+		// Only css/early.css hides it because React can recreate the node.
 		Navigation.register("sidebar_referral", {
 			label: "Show Plus Referral Banner",
 			enabled: EARLY_HIDDEN.sidebar_referral,
@@ -437,7 +437,7 @@ export const Navigation = {
 
 		// Roblox's sidebar items carry no ids or keys, so they are found by where they point.
 		const SIDEBAR_ITEM = ".left-nav nav li"
-		// Links on this site are absolute in the old shell, and just the path in the new one.
+		// Links on this site are absolute in the old shell and bare paths in the new one.
 		const sidebarLink = (path: string) =>
 			path.startsWith("roblox.com/")
 				? `${SIDEBAR_ITEM} > a:is([href*="${path}"], [href="${path.slice(10)}"])`
@@ -484,7 +484,7 @@ export const Navigation = {
 			const link = anchor.cloneNode(true) as HTMLAnchorElement
 
 			link.href = href
-			// Roblox marks the page you are on with this; the copy is a page of its own.
+			// Roblox marks the current page with this class. The copy points to a different page.
 			link.classList.toggle("bg-shift-200", location.pathname.toLowerCase().startsWith(href))
 			const label = expectFound("a sidebar link's label", find(link, ".text-truncate-end"))
 			if (label) {
@@ -505,7 +505,7 @@ export const Navigation = {
 
 		hideSidebarItem("sidebar_home", "Show Home", sidebarLink("roblox.com/home"))
 		hideSidebarItem("sidebar_trade", "Show Trade", sidebarLink("/trades"))
-		// The link itself, not the Subscribe card below the list, which links to the same page.
+		// Only the link, not the Subscribe card below the list that points to the same page.
 		hideSidebarItem(
 			"sidebar_plus",
 			"Show Roblox Plus",
@@ -645,7 +645,7 @@ export const Navigation = {
 			injectScript.call("navigation")
 			initNavOrder()
 
-			// The new shell keeps its react from the page script, so these go in directly.
+			// The new shell hides its React from the page script, so the placeholders go in directly.
 			watch<HTMLElement>("#header ul.navbar-right", (list) => {
 				if (!isNewShell()) {
 					return
@@ -666,7 +666,7 @@ export const Navigation = {
 						const placeholder = html`<div style="display:none"></div>`
 						placeholder.id = `btr-placeholder-${name}`
 
-						// Before the robux, with friends before messages.
+						// Placed before Robux, with friends before messages.
 						const at =
 							(name === "friends" &&
 								list.querySelector(
@@ -684,14 +684,14 @@ export const Navigation = {
 
 				place()
 
-				// React can drop what it did not render while it settles, so it goes back in.
+				// React can drop nodes it did not render while it settles, so they go back in.
 				new MutationObserver(place).observe(list, { childList: true })
 			})
 		}
 	},
 }
 
-// Registered on every site, as the settings panel lists the elements; create's never attach.
+// Registered on create too because the settings panel lists the elements. They never attach there.
 export const navigationFeature = defineFeature({
 	id: "navigation",
 	pages: "www",

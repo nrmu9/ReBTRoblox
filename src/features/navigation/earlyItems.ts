@@ -16,7 +16,7 @@ export const EARLY_HIDDEN = {
 	sidebar_friends: true,
 }
 
-/** The same for items we add, whose place css/early.css holds until React has hydrated the page. */
+/** The same for added items, whose place css/early.css holds until React has hydrated the page. */
 export const EARLY_ADDED = {
 	header_home: true,
 	sidebar_activity: false,
@@ -24,7 +24,7 @@ export const EARLY_ADDED = {
 	sidebar_blogfeed: true,
 }
 
-/** A saved state, as true/false in older versions. */
+/** Older versions saved a plain boolean. */
 export type ElementState = boolean | { enabled?: unknown } | undefined
 
 export const isShown = (state: ElementState, byDefault: boolean): boolean => {
@@ -32,7 +32,6 @@ export const isShown = (state: ElementState, byDefault: boolean): boolean => {
 	return typeof enabled === "boolean" ? enabled : byDefault
 }
 
-/** navigation.elements: each item's state by name. */
 export const readElementStates = recordOf((state): ElementState | null =>
 	typeof state === "boolean" || isRecord(state) ? state : null,
 )

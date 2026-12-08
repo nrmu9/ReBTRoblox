@@ -24,7 +24,7 @@ const hasPlus = async (userId: number): Promise<boolean | null> => {
 	return answer
 }
 
-/** Upsells are hidden by css under this class; a subscriber keeps everything Plus gives them. */
+/** CSS hides upsells under this class. Subscribers keep everything Plus gives them. */
 export const lessPlusFeature = defineFeature({
 	id: "lessPlus",
 	settings: "navigation.lessPlus",

@@ -20,7 +20,7 @@ const BlogFeed = {
 	fetching: null as Promise<BlogPost[]> | null,
 	cached: null as BlogPost[] | null,
 
-	// The time is stored, as the Chrome background worker restarts far more often than this.
+	// The time is stored because the Chrome background worker restarts far more often than this.
 	canRequest() {
 		return Date.now() > this.lastRequest + 30 * 60e3
 	},
