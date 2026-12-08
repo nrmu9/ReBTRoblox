@@ -2,7 +2,6 @@ import type { FeatureContext } from "@/runtime/define"
 import { html } from "@/dom/html"
 import { isOneOf } from "@/platform/pageInput"
 
-/** Selectors for Roblox's item page. */
 export const ITEM = {
 	content: "#content",
 	// The React page shows catalog items and bundles. The older one shows badges and passes.
