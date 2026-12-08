@@ -1,9 +1,42 @@
-import { asRecord, isId, isRecord, listOf, readCount, readIdItem, readPage, str } from "@/api/check"
+import {
+	asId,
+	asInt,
+	isId,
+	isRecord,
+	lengthOf,
+	listOf,
+	opt,
+	readCount,
+	readIdItem,
+	readPage,
+	shape,
+	str,
+	type Read,
+} from "@/api/check"
 import { defineEndpoint, ignoreBody } from "@/api/endpoint"
 
 const FRIENDS = "https://friends.roblox.com/v1"
 
 export type FollowList = "followers" | "followings"
+
+const readFriendRequest = shape({
+	id: asId,
+	friendRequest: opt(
+		shape({
+			sentAt: opt(str),
+			originSourceType: opt(str),
+			sourceUniverseId: opt(asInt),
+		}),
+		{},
+	),
+	// Only how many there are is kept.
+	mutualFriendsList: opt(lengthOf, 0),
+})
+
+export type FriendRequestEntry = Read<typeof readFriendRequest>
+
+/** Also reads the pages Roblox's own list loads. */
+export const readFriendRequests = (json: unknown) => readPage(json, readFriendRequest)
 
 export const friends = {
 	find: defineEndpoint({
@@ -29,7 +62,7 @@ export const friends = {
 	requests: defineEndpoint({
 		url: (_: { cursor?: string }) => `${FRIENDS}/my/friends/requests`,
 		query: (p) => ({ limit: 100, sortOrder: "Desc", cursor: p.cursor || null }),
-		parse: (json) => readPage(json, asRecord),
+		parse: readFriendRequests,
 	}),
 
 	requestCount: defineEndpoint({

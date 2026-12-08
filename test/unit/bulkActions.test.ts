@@ -10,6 +10,11 @@ import { endpointOf } from "@/api"
 const readMemberships = (json: unknown, me?: number) =>
 	fromList(endpointOf("groups.rolesOf").parse(json) ?? [], me)
 
+const blockedOf = (json: unknown) => {
+	const page = endpointOf("account.blocked").parse(json)
+	return page && readBlocked(page)
+}
+
 const failWith =
 	(status: number, headers: Headers | null = null) =>
 	async () => {
@@ -108,16 +113,16 @@ test("a finished run's title says what happened", () => {
 
 test("blocked users are read from either list Roblox gives", () => {
 	assert.deepEqual(
-		readBlocked({
+		blockedOf({
 			data: { blockedUsers: [{ blockedUserId: 5 }, { blockedUserId: "6" }, {}], cursor: "next" },
 		}),
 		{ ids: [5, 6], cursor: "next" },
 	)
-	assert.deepEqual(readBlocked({ data: { blockedUserIds: [7, 7, -1], cursor: null } }), {
+	assert.deepEqual(blockedOf({ data: { blockedUserIds: [7, 7, -1], cursor: null } }), {
 		ids: [7],
 		cursor: "",
 	})
-	assert.deepEqual(readBlocked(null), { ids: [], cursor: "" })
+	assert.deepEqual(blockedOf({}), { ids: [], cursor: "" })
 })
 
 test("memberships keep each community's rank, role and whether it's primary", () => {

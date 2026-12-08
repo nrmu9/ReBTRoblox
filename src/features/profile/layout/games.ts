@@ -6,7 +6,6 @@ import { html } from "@/dom/html"
 import { injectScript } from "@/platform/messaging"
 import { formatNumber, formatUrlName } from "@/util"
 import { componentOf, waitForComponent } from "@/features/profile/profileData"
-import { field, isId } from "@/api/check"
 import type { GameDetails, ListedGame } from "@/api/endpoints/games"
 import type { Layout } from "@/features/profile/layout/types"
 import { createPager } from "@/ui/pager"
@@ -263,18 +262,14 @@ export const initGames = async (
 		(await waitForComponent(profileId, "Experiences", { timeout: LISTED_WAIT })) ??
 		(await orNull(api.profiles.components({ userId, components: ["Experiences"] })))
 
-	const listedIds = field(componentOf(listed, "Experiences"), "experiences")
+	const listedIds = componentOf(listed, "Experiences")?.experiences ?? []
 	const publicGames = await games
 
 	const listedExperiences: { universeId: number }[] = [
-		...new Set<number>(
-			[
-				...(Array.isArray(listedIds) ? listedIds : []).map((experience) =>
-					field(experience, "universeId"),
-				),
-				...(publicGames ?? []).map((game) => game.id),
-			].filter(isId),
-		),
+		...new Set<number>([
+			...listedIds.map((experience) => experience.universeId),
+			...(publicGames ?? []).map((game) => game.id),
+		]),
 	].map((universeId) => ({ universeId }))
 
 	// Asked for first, as Roblox can leave any of them out of its answer.

@@ -1,4 +1,4 @@
-import { isId, isRecord } from "@/api/check"
+import { isRecord } from "@/api/check"
 import type { FriendAction } from "@/platform/messages"
 import { delay } from "@/util"
 import { readChicagoTime } from "@/util/date"
@@ -129,14 +129,10 @@ const incomingRequests = async (): Promise<{ requests: IncomingRequest[]; whole:
 
 	return {
 		whole: read < REQUEST_PAGES,
-		requests: entries.flatMap((entry) => {
-			const request = isRecord(entry["friendRequest"]) ? entry["friendRequest"] : {}
-			const senderId = request["senderId"] ?? entry["id"]
-
-			return isId(senderId)
-				? [{ senderId, sentAt: readChicagoTime(request["sentAt"]) ?? Date.now() }]
-				: []
-		}),
+		requests: entries.map((entry) => ({
+			senderId: entry.id,
+			sentAt: readChicagoTime(entry.friendRequest.sentAt) ?? Date.now(),
+		})),
 	}
 }
 
@@ -265,25 +261,17 @@ const blockBetween = async (otherId: number): Promise<"blockedYou" | "blockedByY
 	await delay(1500)
 
 	const json = await orNull(api.profiles.components({ userId: otherId, components: ["About", "Actions"] }))
-	const found = json?.["components"]
-	const components = isRecord(found) ? found : {}
-	const actions = components["Actions"]
+	const actions = json?.components.Actions
 
-	if (!isRecord(actions)) {
+	if (!actions) {
 		return null
 	}
 
-	const { contextual, buttons } = actions
-
-	if ((Array.isArray(contextual) || typeof contextual === "string") && contextual.includes("Unblock")) {
+	if (actions.contextual.includes("Unblock")) {
 		return "blockedByYou"
 	}
 
-	if (
-		!components["About"] &&
-		Array.isArray(buttons) &&
-		buttons.some((button) => isRecord(button) && button["type"] === "CannotAddFriend")
-	) {
+	if (!json.components.About && actions.buttons.some((button) => button.type === "CannotAddFriend")) {
 		return "blockedYou"
 	}
 

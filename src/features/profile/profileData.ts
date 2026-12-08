@@ -1,12 +1,18 @@
 import { injectScript } from "@/platform/messaging"
 import { pageSignal } from "@/runtime/page"
-import { field, isRecord } from "@/api/check"
+import {
+	readProfile,
+	type ProfileComponent,
+	type ProfileComponents,
+	type ProfileJson,
+} from "@/api/endpoints/profiles"
 
-/** Roblox's profiles/get answer, merged per profile by the page world (src/pageWorld/profile.ts). */
-export type ProfileJson = Record<string, unknown>
+export type { ProfileJson }
 
-export const componentOf = (json: ProfileJson | null | undefined, name: string): unknown =>
-	field(json, "components", name)
+export const componentOf = <K extends ProfileComponent>(
+	json: ProfileJson | null | undefined,
+	name: K,
+): ProfileComponents[K] | undefined => json?.components[name]
 
 const sent: Record<string, ProfileJson> = {}
 const waiters = new Set<() => void>()
@@ -39,17 +45,15 @@ const listen = () => {
 
 	listening = true
 
-	injectScript.listen("profileData", (json: unknown) => {
-		// A user id, which Roblox sends as a string or a number.
-		if (
-			!isRecord(json) ||
-			!/^\d{1,20}$/.test(String(json["profileId"])) ||
-			!isRecord(json["components"] ?? {})
-		) {
+	// Merged per profile by the page world (src/pageWorld/profile.ts).
+	injectScript.listen("profileData", (value: unknown) => {
+		const json = readProfile(value)
+
+		if (!json) {
 			return
 		}
 
-		sent[String(json["profileId"])] = json
+		sent[String(json.profileId)] = json
 
 		// A check removes itself, which a Set's iterator allows.
 		for (const check of waiters) {
@@ -72,7 +76,7 @@ export interface ComponentWait {
 /** Null past the timeout, an abort or a page change. */
 export const waitForComponent = (
 	profileId: string,
-	component: string,
+	component: ProfileComponent,
 	{ timeout, signal }: ComponentWait = {},
 ): Promise<ProfileJson | null> => {
 	listen()

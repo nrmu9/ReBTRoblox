@@ -1,13 +1,34 @@
-import { isRecord } from "@/api/check"
+import { dict, list, looseId, opt, shape, str, type Read } from "@/api/check"
 import { defineEndpoint, ignoreBody } from "@/api/endpoint"
 import type { PrivacyKey } from "@/features/privacy/options"
+
+const readPrivacySetting = shape({
+	currentValue: str,
+	options: opt(list(shape({ option: shape({ optionValue: str }), requirement: opt(str) })), []),
+})
+
+export type PrivacySetting = Read<typeof readPrivacySetting>
+
+const readBlockedPage = shape({
+	// Roblox has sent the list in either form.
+	data: opt(
+		shape({
+			blockedUsers: opt(list(shape({ blockedUserId: looseId }))),
+			blockedUserIds: opt(list(looseId)),
+			cursor: opt(str, ""),
+		}),
+		{ cursor: "" },
+	),
+})
+
+export type BlockedPage = Read<typeof readBlockedPage>
 
 const USER_SETTINGS = "https://apis.roblox.com/user-settings-api/v1/user-settings"
 
 export const account = {
 	privacyOptions: defineEndpoint({
 		url: () => `${USER_SETTINGS}/settings-and-options`,
-		parse: (json) => (isRecord(json) ? json : null),
+		parse: dict(readPrivacySetting),
 	}),
 
 	setPrivacy: defineEndpoint({
@@ -19,11 +40,10 @@ export const account = {
 		parse: ignoreBody,
 	}),
 
-	/** The page's items are under `data`. */
 	blocked: defineEndpoint({
 		url: () => "https://apis.roblox.com/user-blocking-api/v1/users/get-blocked-users",
 		query: (p: { cursor?: string }) => ({ count: 50, cursor: p.cursor || null }),
-		parse: (json) => (isRecord(json) ? json : null),
+		parse: readBlockedPage,
 	}),
 
 	unblock: defineEndpoint({
@@ -42,6 +62,7 @@ export const account = {
 		url: () => "https://privatemessages.roblox.com/v1/messages/mark-read",
 		body: (p: { messageIds: readonly number[] }) => ({ messageIds: p.messageIds }),
 		cache: "no-store",
-		parse: (json) => (isRecord(json) ? json : null),
+		// Any record is an answer. What it holds isn't read.
+		parse: shape({}),
 	}),
 }

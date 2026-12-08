@@ -1,11 +1,113 @@
-import { isId, isRecord, listOf } from "@/api/check"
+import {
+	asCount,
+	asInt,
+	bool,
+	dict,
+	isId,
+	isRecord,
+	isoTime,
+	list,
+	listOf,
+	looseId,
+	opt,
+	shape,
+	str,
+	type Read,
+	type Reader,
+} from "@/api/check"
 import { defineEndpoint } from "@/api/endpoint"
-
-// Read-only POSTs whose answers the features parse themselves.
-
-const record = (json: unknown) => (isRecord(json) ? json : null)
+import { SECOND } from "@/util/time"
 
 export type EntityType = "Asset" | "Bundle"
+
+/** A protobuf timestamp as ms. Its seconds may come as a string. */
+const protoTime: Reader<number> = (value) => {
+	const seconds = isRecord(value) ? Number(value["seconds"]) : Number.NaN
+	return Number.isFinite(seconds) && seconds > 0 ? seconds * SECOND : null
+}
+
+/** A record keyed by user id, as mutual friends come. */
+const idKeys: Reader<number[]> = (value) =>
+	isRecord(value) ? Object.keys(value).map(Number).filter(isId) : null
+
+const readInsight = shape({
+	insightCase: asInt,
+	mutualFriendInsight: opt(shape({ mutualFriends: opt(idKeys, []) })),
+	friendRequestOriginInsight: opt(shape({ friendRequestOriginSource: opt(asInt) })),
+	friendshipAgeInsight: opt(shape({ friendsSinceDateTime: opt(protoTime) })),
+	accountCreationDateInsight: opt(shape({ accountCreatedDateTime: opt(protoTime) })),
+	playedTogetherInsight: opt(shape({ mostFrequentUniverseId: opt(looseId) })),
+})
+
+export type ProfileInsight = Read<typeof readInsight>
+
+const readUserInsights = shape({
+	targetUser: looseId,
+	profileInsights: list(readInsight),
+})
+
+export type UserInsights = Read<typeof readUserInsights>
+
+const readAbout = shape({
+	description: opt(str, ""),
+	socialLinks: opt(dict(shape({ url: str })), {}),
+	nameHistory: opt(list(str), []),
+	joinDateTime: opt(isoTime),
+})
+
+const readActions = shape({
+	buttons: opt(list(shape({ type: str })), []),
+	contextual: opt(list(str), []),
+})
+
+const readHeaderCounts = shape({
+	friendsCount: opt(asCount),
+	followersCount: opt(asCount),
+	followingsCount: opt(asCount),
+})
+
+export type HeaderCounts = Read<typeof readHeaderCounts>
+
+const readHeader = shape({
+	counts: opt(readHeaderCounts, {}),
+	names: opt(shape({ username: opt(str), displayName: opt(str) }), {}),
+	isRobloxPlus: opt(bool, false),
+})
+
+const readComponents = shape({
+	About: opt(readAbout),
+	Actions: opt(readActions),
+	UserProfileHeader: opt(readHeader),
+	Experiences: opt(shape({ experiences: opt(list(shape({ universeId: looseId })), []) })),
+	CurrentlyWearing: opt(shape({ assets: opt(list(shape({ assetId: looseId })), []) })),
+})
+
+export type ProfileComponents = Read<typeof readComponents>
+export type ProfileComponent = keyof ProfileComponents
+
+/** Roblox's profiles/get answer, with the components the features read. */
+export const readProfile = shape({
+	profileId: looseId,
+	components: opt(readComponents, {}),
+})
+
+export type ProfileJson = Read<typeof readProfile>
+
+const readProfileDetails = shape({
+	userId: looseId,
+	names: opt(shape({ username: opt(str), combinedName: opt(str) }), {}),
+	isVerified: opt(bool, false),
+})
+
+export type ProfileDetails = Read<typeof readProfileDetails>
+
+const readOwners = shape({
+	connections: list(shape({ id: looseId })),
+	totalCount: opt(asCount, 0),
+	cursor: opt(str, ""),
+})
+
+export type FriendOwners = Read<typeof readOwners>
 
 export const profiles = {
 	/** From Roblox's talent service. Most people have no record. */
@@ -29,7 +131,7 @@ export const profiles = {
 			userIds: p.userIds.map(String),
 			rankingStrategy: p.rankingStrategy,
 		}),
-		parse: record,
+		parse: (json) => listOf(json, "userInsights", readUserInsights),
 	}),
 
 	/** Some components are left out for viewers the user blocked. */
@@ -37,12 +139,12 @@ export const profiles = {
 		method: "POST",
 		write: false,
 		url: () => "https://apis.roblox.com/profile-platform-api/v1/profiles/get",
-		body: (p: { userId: number; components: readonly string[] }) => ({
+		body: (p: { userId: number; components: readonly ProfileComponent[] }) => ({
 			profileId: String(p.userId),
 			profileType: "User",
 			components: p.components.map((component) => ({ component })),
 		}),
-		parse: record,
+		parse: readProfile,
 	}),
 
 	/** Names and verification. `fields` takes Roblox's field names. */
@@ -54,7 +156,7 @@ export const profiles = {
 			userIds: p.userIds,
 			fields: p.fields,
 		}),
-		parse: record,
+		parse: (json) => listOf(json, "profileDetails", readProfileDetails),
 	}),
 
 	friendOwners: defineEndpoint({
@@ -67,6 +169,6 @@ export const profiles = {
 			connectionType: "Friend",
 			...(p.cursor && { cursor: p.cursor }),
 		}),
-		parse: record,
+		parse: readOwners,
 	}),
 }

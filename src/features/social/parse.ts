@@ -1,6 +1,8 @@
-import { field, isId, isRecord } from "@/api/check"
+import { isId } from "@/api/check"
 
+import type { BlockedPage } from "@/api/endpoints/account"
 import type { GroupMembership } from "@/api/endpoints/groups"
+import type { UserInsights } from "@/api/endpoints/profiles"
 
 export type LinkKind = "user" | "group" | "place" | "asset" | "bundle"
 
@@ -134,26 +136,20 @@ export const readMemberships = (list: readonly GroupMembership[], me = 0): Map<n
 // Roblox's insightCase for played together.
 const INSIGHT_PLAYED_TOGETHER = 8
 
-export const mostPlayedTogether = (json: unknown, userId: number): number | null => {
-	const users = isRecord(json) && Array.isArray(json["userInsights"]) ? json["userInsights"] : []
-
+export const mostPlayedTogether = (users: readonly UserInsights[], userId: number): number | null => {
 	for (const user of users) {
-		if (
-			!isRecord(user) ||
-			Number(user["targetUser"]) !== userId ||
-			!Array.isArray(user["profileInsights"])
-		) {
+		if (user.targetUser !== userId) {
 			continue
 		}
 
-		for (const insight of user["profileInsights"]) {
-			const together = isRecord(insight) && insight["insightCase"] === INSIGHT_PLAYED_TOGETHER
-			const universeId = together
-				? field(insight, "playedTogetherInsight", "mostFrequentUniverseId")
-				: null
+		for (const insight of user.profileInsights) {
+			const universeId =
+				insight.insightCase === INSIGHT_PLAYED_TOGETHER
+					? insight.playedTogetherInsight?.mostFrequentUniverseId
+					: undefined
 
-			if (isId(Number(universeId))) {
-				return Number(universeId)
+			if (universeId !== undefined) {
+				return universeId
 			}
 		}
 	}
@@ -161,18 +157,9 @@ export const mostPlayedTogether = (json: unknown, userId: number): number | null
 	return null
 }
 
-export const readBlocked = (json: unknown): { ids: number[]; cursor: string } => {
-	const data = isRecord(json) && isRecord(json["data"]) ? json["data"] : null
-	const listed = Array.isArray(data?.["blockedUsers"])
-		? data["blockedUsers"].map((user: unknown) => (isRecord(user) ? user["blockedUserId"] : null))
-		: Array.isArray(data?.["blockedUserIds"])
-			? data["blockedUserIds"]
-			: []
-
-	return {
-		ids: [...new Set(listed.map(Number).filter(isId))],
-		cursor: typeof data?.["cursor"] === "string" ? data["cursor"] : "",
-	}
+export const readBlocked = ({ data }: BlockedPage): { ids: number[]; cursor: string } => {
+	const listed = data.blockedUsers?.map((user) => user.blockedUserId) ?? data.blockedUserIds ?? []
+	return { ids: [...new Set(listed)], cursor: data.cursor }
 }
 
 export const sumVisits = (games: readonly { placeVisits: number }[]): number =>

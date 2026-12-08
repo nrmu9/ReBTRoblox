@@ -105,6 +105,33 @@ export const present: Reader<unknown> = (value) => value ?? null
 /** An array's length, whatever its items. */
 export const lengthOf: Reader<number> = (value) => (Array.isArray(value) ? value.length : null)
 
+/** An id sent as a number or as a string of digits, as int64 fields often are. */
+export const looseId: Reader<number> = (value) => {
+	const id = typeof value === "string" && /^\d{1,20}$/.test(value) ? Number(value) : value
+	return isId(id) ? id : null
+}
+
+/** A record keyed by name. Values the reader refuses are left out. */
+export const dict =
+	<T>(read: Reader<T>): Reader<Record<string, T>> =>
+	(value) => {
+		if (!isRecord(value)) {
+			return null
+		}
+
+		const out: Record<string, T> = {}
+
+		for (const [key, item] of Object.entries(value)) {
+			const kept = read(item)
+
+			if (kept !== null) {
+				out[key] = kept
+			}
+		}
+
+		return out
+	}
+
 /** An array whose items the reader refuses are left out. */
 export const list =
 	<T>(read: Reader<T>): Reader<T[]> =>
@@ -189,6 +216,11 @@ export const shape = <S extends Record<string, FieldSpec>>(fields: S): Reader<Sh
 		return out as ShapeOf<S>
 	}
 }
+
+/** Roblox's usual error answer. */
+export const readErrorList = shape({
+	errors: list(shape({ code: opt(asInt), message: opt(str) })),
+})
 
 /** `json?.a?.b?.c` for unknown JSON. */
 export const field = (json: unknown, ...path: string[]): unknown => {

@@ -3,6 +3,7 @@ import { onRobloxResponse } from "@/api/robloxResponses"
 import { SETTINGS } from "@/platform/settings"
 import { readRequests, type FriendRequest } from "@/features/profile/friendRequestFacts"
 import { api, pages, succeeded } from "@/api"
+import { readFriendRequests } from "@/api/endpoints/friends"
 import { users } from "@/api/cache"
 import { joinDates } from "@/features/profile/insights"
 
@@ -44,7 +45,7 @@ export const listenForRequests = (): void => {
 	listening = true
 	onRobloxResponse(
 		(url) => url.startsWith(REQUESTS),
-		(json) => remember(readRequests(json)),
+		(json) => remember(readRequests(readFriendRequests(json)?.items ?? [])),
 	)
 
 	document.addEventListener(
@@ -118,7 +119,7 @@ export const loadAllRequests = (onProgress?: (count: number) => void): Promise<F
 				return null
 			}
 
-			const requests = readRequests({ data: entries })
+			const requests = readRequests(entries)
 			remember(requests)
 			return requests
 		})

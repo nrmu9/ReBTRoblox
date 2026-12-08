@@ -1,6 +1,20 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { asId, bool, list, num, oneOf, opt, readPage, shape, str, type Read } from "@/api/check"
+import {
+	asId,
+	bool,
+	dict,
+	list,
+	looseId,
+	num,
+	oneOf,
+	opt,
+	readPage,
+	shape,
+	str,
+	type Read,
+} from "@/api/check"
+import { readProfile } from "@/api/endpoints/profiles"
 
 const readCreator = shape({ id: asId, type: oneOf(["User", "Group"]) })
 
@@ -65,4 +79,37 @@ test("a refused required field rejects the record, and a list skips it", () => {
 
 test("inherited keys aren't read as fields", () => {
 	assert.equal(shape({ constructor: str })({}), null)
+})
+
+test("ids may come as digit strings, and records keyed by name skip refused values", () => {
+	assert.deepEqual(list(looseId)([5, "6", "x", -1, "07"]), [5, 6, 7])
+	assert.deepEqual(dict(shape({ url: str }))({ x: { url: "u" }, facebook: null, twitch: {} }), {
+		x: { url: "u" },
+	})
+})
+
+test("a profile keeps the components the features read", () => {
+	// Recorded from a community profile.
+	const profile = readProfile({
+		profileType: "Community",
+		profileId: "650266",
+		components: {
+			About: {
+				name: "Trade.",
+				description: "Join",
+				socialLinks: { facebook: null, x: { url: "https://x.com/a", target: "a" } },
+				nameHistory: [],
+			},
+			Actions: { buttons: [{ type: "JoinCommunity" }], contextual: ["CopyLink", "Report"] },
+			CoverPhoto: { coverPhotoId: null },
+		},
+	})
+
+	assert.deepEqual(profile, {
+		profileId: 650266,
+		components: {
+			About: { description: "Join", socialLinks: { x: { url: "https://x.com/a" } }, nameHistory: [] },
+			Actions: { buttons: [{ type: "JoinCommunity" }], contextual: ["CopyLink", "Report"] },
+		},
+	})
 })

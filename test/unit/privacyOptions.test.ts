@@ -1,12 +1,15 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
+import { endpointOf } from "@/api"
 import { lockReason, readPrivacy, saveError, valueLabel } from "@/features/privacy/options"
+
+const privacyOf = (json: unknown) => readPrivacy(endpointOf("account.privacyOptions").parse(json) ?? {})
 
 const option = (value: string, requirement?: string) =>
 	requirement ? { option: { optionValue: value }, requirement } : { option: { optionValue: value } }
 
 test("each setting reads its value, and the values Roblox offers in its order", () => {
-	const states = readPrivacy({
+	const states = privacyOf({
 		whoCanSeeMyOnlineStatus: {
 			currentValue: "AllUsers",
 			options: [
@@ -44,7 +47,7 @@ test("each setting reads its value, and the values Roblox offers in its order", 
 })
 
 test("values Roblox wants more for are locked with the reason", () => {
-	const [join] = readPrivacy({
+	const [join] = privacyOf({
 		whoCanJoinMeInExperiences: {
 			currentValue: "Friends",
 			options: [
@@ -69,7 +72,7 @@ test("values Roblox wants more for are locked with the reason", () => {
 })
 
 test("a setting with nothing else to pick is locked as a whole", () => {
-	const [online, inventory] = readPrivacy({
+	const [online, inventory] = privacyOf({
 		whoCanSeeMyInventory: { currentValue: "Friends", options: [] },
 		whoCanSeeMyOnlineStatus: {
 			currentValue: "NoOne",
@@ -82,8 +85,8 @@ test("a setting with nothing else to pick is locked as a whole", () => {
 })
 
 test("missing or broken settings are skipped", () => {
-	assert.deepEqual(readPrivacy(null), [])
-	assert.deepEqual(readPrivacy({ whoCanSeeMyInventory: { options: [] } }), [])
+	assert.deepEqual(privacyOf(null), [])
+	assert.deepEqual(privacyOf({ whoCanSeeMyInventory: { options: [] } }), [])
 })
 
 test("requirements that a click covers don't lock", () => {

@@ -1,7 +1,8 @@
 import { dateFormat, readChicagoTime } from "@/util/date"
-import { asRecord, field } from "@/api/check"
+import type { FriendRequestEntry } from "@/api/endpoints/friends"
+import type { UserInsights } from "@/api/endpoints/profiles"
 import { assertNever } from "@/util/never"
-import { DAY, HOUR, MINUTE, SECOND } from "@/util/time"
+import { DAY, HOUR, MINUTE } from "@/util/time"
 
 export interface FriendRequest {
 	userId: number
@@ -61,38 +62,14 @@ export const ORIGIN_CHOICES: ReadonlyArray<{
 	{ value: "unknown", label: "From somewhere unknown", origins: [null] },
 ]
 
-export const readRequests = (json: unknown): FriendRequest[] => {
-	const entries = asRecord(json)?.["data"]
-
-	if (!Array.isArray(entries)) {
-		return []
-	}
-
-	const requests: FriendRequest[] = []
-
-	for (const value of entries) {
-		const entry = asRecord(value)
-		const request = asRecord(entry?.["friendRequest"])
-		const userId = Number(entry?.["id"] ?? request?.["senderId"])
-
-		if (!Number.isSafeInteger(userId) || userId <= 0) {
-			continue
-		}
-
-		const sentAt = readChicagoTime(request?.["sentAt"])
-		const origin = ORIGIN_NUMBERS[String(request?.["originSourceType"])] ?? null
-
-		requests.push({
-			userId,
-			sentAt,
-			origin,
-			fromExperience: Number(request?.["sourceUniverseId"]) > 0,
-			mutuals: Array.isArray(entry?.["mutualFriendsList"]) ? entry["mutualFriendsList"].length : 0,
-		})
-	}
-
-	return requests
-}
+export const readRequests = (entries: readonly FriendRequestEntry[]): FriendRequest[] =>
+	entries.map(({ id, friendRequest: request, mutualFriendsList }) => ({
+		userId: id,
+		sentAt: readChicagoTime(request.sentAt),
+		origin: ORIGIN_NUMBERS[request.originSourceType ?? ""] ?? null,
+		fromExperience: (request.sourceUniverseId ?? 0) > 0,
+		mutuals: mutualFriendsList,
+	}))
 
 const SHOW_DAYS_UNDER = 7
 
@@ -123,29 +100,15 @@ export const sentText = (at: number, now: number): string => {
 // Roblox's number for an account's creation date among profile insights.
 const INSIGHT_ACCOUNT_CREATED = 6
 
-export const readJoinDates = (json: unknown): Map<number, number> => {
+export const readJoinDates = (users: readonly UserInsights[] | null): Map<number, number> => {
 	const joined = new Map<number, number>()
-	const users = asRecord(json)?.["userInsights"]
 
-	for (const user of Array.isArray(users) ? users : []) {
-		const userId = Number(asRecord(user)?.["targetUser"])
-		const insights = asRecord(user)?.["profileInsights"]
+	for (const { targetUser, profileInsights } of users ?? []) {
+		for (const insight of profileInsights) {
+			const created = insight.accountCreationDateInsight?.accountCreatedDateTime
 
-		if (!Number.isSafeInteger(userId) || userId <= 0 || !Array.isArray(insights)) {
-			continue
-		}
-
-		for (const insight of insights) {
-			const entry = asRecord(insight)
-
-			if (entry?.["insightCase"] === INSIGHT_ACCOUNT_CREATED) {
-				const seconds = Number(
-					field(entry["accountCreationDateInsight"], "accountCreatedDateTime", "seconds"),
-				)
-
-				if (Number.isFinite(seconds) && seconds > 0) {
-					joined.set(userId, seconds * SECOND)
-				}
+			if (insight.insightCase === INSIGHT_ACCOUNT_CREATED && created !== undefined) {
+				joined.set(targetUser, created)
 			}
 		}
 	}

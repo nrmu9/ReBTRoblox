@@ -1,5 +1,4 @@
-import { asRecord, field, isInt } from "@/api/check"
-import { SECOND } from "@/util/time"
+import type { UserInsights } from "@/api/endpoints/profiles"
 
 export interface FriendInsight {
 	/** Where the friend request was sent from, as Roblox numbers it. */
@@ -40,45 +39,23 @@ const INSIGHT_MUTUAL_FRIENDS = 1
 const INSIGHT_FRIEND_ORIGIN = 2
 const INSIGHT_FRIENDSHIP_AGE = 4
 
-export const readInsights = (json: unknown): Map<number, FriendInsight> => {
+export const readInsights = (users: readonly UserInsights[] | null): Map<number, FriendInsight> => {
 	const byUser = new Map<number, FriendInsight>()
-	const users = asRecord(json)?.["userInsights"]
 
-	if (!Array.isArray(users)) {
-		return byUser
-	}
-
-	for (const user of users) {
-		const userId = Number(asRecord(user)?.["targetUser"])
-		const insights = asRecord(user)?.["profileInsights"]
-
-		if (!Number.isSafeInteger(userId) || userId <= 0 || !Array.isArray(insights)) {
-			continue
-		}
-
+	for (const { targetUser, profileInsights } of users ?? []) {
 		const found: FriendInsight = { origin: null, since: null, mutual: null }
 
-		for (const insight of insights) {
-			const entry = asRecord(insight)
-
-			if (entry?.["insightCase"] === INSIGHT_MUTUAL_FRIENDS) {
-				// Keyed by user id.
-				const ids = Object.keys(asRecord(field(entry["mutualFriendInsight"], "mutualFriends")) ?? {})
-					.map(Number)
-					.filter((id) => Number.isSafeInteger(id) && id > 0)
-				found.mutual = ids
-			} else if (entry?.["insightCase"] === INSIGHT_FRIEND_ORIGIN) {
-				const origin = field(entry["friendRequestOriginInsight"], "friendRequestOriginSource")
-				found.origin = isInt(origin) ? origin : null
-			} else if (entry?.["insightCase"] === INSIGHT_FRIENDSHIP_AGE) {
-				const seconds = Number(
-					field(entry["friendshipAgeInsight"], "friendsSinceDateTime", "seconds"),
-				)
-				found.since = Number.isFinite(seconds) && seconds > 0 ? seconds * SECOND : null
+		for (const insight of profileInsights) {
+			if (insight.insightCase === INSIGHT_MUTUAL_FRIENDS) {
+				found.mutual = insight.mutualFriendInsight?.mutualFriends ?? []
+			} else if (insight.insightCase === INSIGHT_FRIEND_ORIGIN) {
+				found.origin = insight.friendRequestOriginInsight?.friendRequestOriginSource ?? null
+			} else if (insight.insightCase === INSIGHT_FRIENDSHIP_AGE) {
+				found.since = insight.friendshipAgeInsight?.friendsSinceDateTime ?? null
 			}
 		}
 
-		byUser.set(userId, found)
+		byUser.set(targetUser, found)
 	}
 
 	return byUser

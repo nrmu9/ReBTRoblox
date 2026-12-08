@@ -1,4 +1,6 @@
 import { test } from "node:test"
+import { endpointOf } from "@/api"
+import { readFriendRequests } from "@/api/endpoints/friends"
 import assert from "node:assert/strict"
 import {
 	DEFAULT_VIEW,
@@ -11,6 +13,9 @@ import {
 	viewRequests,
 	type FriendRequest,
 } from "@/features/profile/friendRequestFacts"
+
+const requestsOf = (json: unknown) => readRequests(readFriendRequests(json)?.items ?? [])
+const joinDatesOf = (json: unknown) => readJoinDates(endpointOf("profiles.insights").parse(json))
 
 const DAY = 24 * 60 * 60e3
 const NOW = Date.UTC(2026, 10, 29, 12)
@@ -25,7 +30,7 @@ const request = (userId: number, extra: Partial<FriendRequest> = {}): FriendRequ
 })
 
 test("requests give who sent them, when, from where and mutual friends", () => {
-	const requests = readRequests({
+	const requests = requestsOf({
 		data: [
 			{
 				id: 156,
@@ -54,8 +59,8 @@ test("requests give who sent them, when, from where and mutual friends", () => {
 		},
 		{ userId: 261, sentAt: null, origin: null, fromExperience: false, mutuals: 0 },
 	])
-	assert.deepEqual(readRequests(null), [])
-	assert.deepEqual(readRequests({ data: "x" }), [])
+	assert.deepEqual(requestsOf(null), [])
+	assert.deepEqual(requestsOf({ data: "x" }), [])
 })
 
 test("origins read as where the request came from", () => {
@@ -76,7 +81,7 @@ test("sent times read as how long ago, then as a date", () => {
 })
 
 test("account creation dates come from insights", () => {
-	const joined = readJoinDates({
+	const joined = joinDatesOf({
 		userInsights: [
 			{
 				targetUser: 156,
@@ -93,7 +98,7 @@ test("account creation dates come from insights", () => {
 	})
 
 	assert.deepEqual([...joined], [[156, 100e3]])
-	assert.equal(readJoinDates(undefined).size, 0)
+	assert.equal(joinDatesOf(undefined).size, 0)
 })
 
 test("the default view is Roblox's own", () => {

@@ -1,4 +1,5 @@
 import { asRecord, field, isId, isInt } from "@/api/check"
+import type { FriendOwners } from "@/api/endpoints/profiles"
 
 export interface Named {
 	id: number
@@ -11,21 +12,16 @@ const time = (value: unknown): number | null => {
 }
 
 /** A page of the friends who own an item, or null when the answer isn't one. */
-export const parseOwners = (json: unknown): { ids: number[]; total: number; cursor: string } | null => {
-	const page = json as { connections?: unknown; totalCount?: unknown; cursor?: unknown } | null
-
-	if (!page || !Array.isArray(page.connections)) {
+export const parseOwners = (
+	page: FriendOwners | null,
+): { ids: number[]; total: number; cursor: string } | null => {
+	if (!page) {
 		return null
 	}
 
-	const ids = page.connections.map((entry) => Number(field(entry, "id"))).filter(isId)
-	const total = Number(page.totalCount)
+	const ids = page.connections.map((entry) => entry.id)
 
-	return {
-		ids,
-		total: Number.isSafeInteger(total) && total > 0 ? total : ids.length,
-		cursor: typeof page.cursor === "string" ? page.cursor : "",
-	}
+	return { ids, total: page.totalCount || ids.length, cursor: page.cursor }
 }
 
 export interface PreviousPrice {

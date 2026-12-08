@@ -3,9 +3,9 @@ import { html } from "@/dom/html"
 import { injectScript } from "@/platform/messaging"
 import { formatNumber } from "@/util"
 import { componentOf, profileSent, waitForComponent, type ProfileJson } from "@/features/profile/profileData"
-import { field } from "@/api/check"
 import { sumVisits } from "@/features/social/parse"
 import type { ListedGame } from "@/api/endpoints/games"
+import type { ProfileComponents } from "@/api/endpoints/profiles"
 import type { Layout } from "@/features/profile/layout/types"
 import { api, orNull } from "@/api"
 import { showJoinDate } from "@/features/profile/joinDate"
@@ -61,11 +61,8 @@ export const addShowMore = (desc: HTMLElement): void => {
 const markBlocked = (layout: Layout, json: ProfileJson | null) => {
 	const about = componentOf(json, "About")
 	const actions = componentOf(json, "Actions") ?? componentOf(profileSent(layout.profileId), "Actions")
-	const contextual = field(actions, "contextual")
-	const buttons = field(actions, "buttons")
-	const canUnblock = Array.isArray(contextual) && contextual.includes("Unblock")
-	const cannotAdd =
-		Array.isArray(buttons) && buttons.some((button) => field(button, "type") === "CannotAddFriend")
+	const canUnblock = actions?.contextual.includes("Unblock") === true
+	const cannotAdd = actions?.buttons.some((button) => button.type === "CannotAddFriend") === true
 
 	if (canUnblock) {
 		document.body.dataset["btrBlocked"] = "them"
@@ -76,7 +73,7 @@ const markBlocked = (layout: Layout, json: ProfileJson | null) => {
 
 const showDescription = ({ ctx, root }: Layout, json: ProfileJson | null) => {
 	const about = componentOf(json, "About")
-	const descText = field(about, "description")
+	const descText = about?.description
 	const desc = req(root, ".btr-profile-description-content")
 
 	if (!descText) {
@@ -88,7 +85,7 @@ const showDescription = ({ ctx, root }: Layout, json: ProfileJson | null) => {
 		return
 	}
 
-	desc.textContent = String(descText)
+	desc.textContent = descText
 
 	// Linked as Roblox's own layout does, so its Roblox links can show what they point to.
 	if (ctx.settings.isOn("general.richLinks")) {
@@ -99,21 +96,11 @@ const showDescription = ({ ctx, root }: Layout, json: ProfileJson | null) => {
 	addShowMore(desc)
 }
 
-const showSocialLinks = ({ root }: Layout, about: unknown) => {
-	const socialLinks = field(about, "socialLinks")
+type About = ProfileComponents["About"]
 
-	if (!socialLinks) {
-		return
-	}
-
-	for (const [key, entry] of Object.entries(socialLinks)) {
-		if (!entry) {
-			continue
-		}
-
-		const link = html<HTMLAnchorElement>`<a
-			class="btr-social-link ${SOCIAL_LINK}"
-			href=${field(entry, "url")}
+const showSocialLinks = ({ root }: Layout, about: About) => {
+	for (const [key, entry] of Object.entries(about?.socialLinks ?? {})) {
+		const link = html<HTMLAnchorElement>`<a class="btr-social-link ${SOCIAL_LINK}" href=${entry.url}
 			><span
 				class="icon icon-regular-${key === "x" ? "twitter" : key} size-500 content-action-standard"
 			></span
@@ -123,9 +110,8 @@ const showSocialLinks = ({ root }: Layout, about: unknown) => {
 	}
 }
 
-const showNameHistory = ({ root }: Layout, about: unknown) => {
-	const names = field(about, "nameHistory")
-	const nameHistory = Array.isArray(names) ? names.filter((name: unknown) => typeof name === "string") : []
+const showNameHistory = ({ root }: Layout, about: About) => {
+	const nameHistory = about?.nameHistory ?? []
 
 	if (nameHistory.length) {
 		const history = req(root, ".btr-name-history")
@@ -153,8 +139,8 @@ export const fillAbout = (layout: Layout, games: Promise<readonly ListedGame[] |
 		req(root, ".btr-profile-stats").style.display = ""
 		showNameHistory(layout, about)
 
-		const joinDate = field(about, "joinDateTime")
-		if (typeof joinDate === "string" && joinDate) {
+		const joinDate = about?.joinDateTime
+		if (joinDate !== undefined) {
 			showJoinDate(req(root, ".btr-stats-joindate"), new Date(joinDate))
 		}
 

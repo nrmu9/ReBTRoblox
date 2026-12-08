@@ -14,6 +14,8 @@ import {
 } from "@/features/itemFacts/parse"
 import { endpointOf } from "@/api"
 
+const ownersOf = (json: unknown) => parseOwners(endpointOf("profiles.friendOwners").parse(json))
+
 const NOW = Date.parse("2026-11-29T12:00:00Z")
 
 test("previous price only for off-sale items with a real price", () => {
@@ -63,20 +65,20 @@ test("bundles an asset comes in", () => {
 
 test("friends who own it, a page at a time", () => {
 	assert.deepEqual(
-		parseOwners({ connections: [{ id: 1 }, { id: "2" }, { id: -3 }], totalCount: 9, cursor: "x" }),
+		ownersOf({ connections: [{ id: 1 }, { id: "2" }, { id: -3 }], totalCount: 9, cursor: "x" }),
 		{
 			ids: [1, 2],
 			total: 9,
 			cursor: "x",
 		},
 	)
-	assert.deepEqual(parseOwners({ connections: [], totalCount: 0, cursor: "" }), {
+	assert.deepEqual(ownersOf({ connections: [], totalCount: 0, cursor: "" }), {
 		ids: [],
 		total: 0,
 		cursor: "",
 	})
-	assert.deepEqual(parseOwners({ connections: [{ id: 4 }] }), { ids: [4], total: 1, cursor: "" })
-	assert.equal(parseOwners({ errors: [] }), null)
+	assert.deepEqual(ownersOf({ connections: [{ id: 4 }] }), { ids: [4], total: 1, cursor: "" })
+	assert.equal(ownersOf({ errors: [] }), null)
 })
 
 test("a bundle is known to the avatar inventory by its outfit", () => {

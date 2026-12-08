@@ -1,4 +1,5 @@
 import { test } from "node:test"
+import { endpointOf } from "@/api"
 import assert from "node:assert/strict"
 import {
 	matchesFilter,
@@ -7,6 +8,9 @@ import {
 	sortCommunities,
 	sumVisits,
 } from "@/features/social/parse"
+
+const playedTogether = (json: unknown, userId: number) =>
+	mostPlayedTogether(endpointOf("profiles.insights").parse(json) ?? [], userId)
 
 test("only Roblox links that show their own address become rich links", () => {
 	const link = (url: string, text = url) => parseRobloxLink(url, text)
@@ -78,10 +82,10 @@ test("the most played together game comes from its own insight", () => {
 		],
 	}
 
-	assert.equal(mostPlayedTogether(json, 261), 245662005)
-	assert.equal(mostPlayedTogether(json, 7), null)
+	assert.equal(playedTogether(json, 261), 245662005)
+	assert.equal(playedTogether(json, 7), null)
 	assert.equal(
-		mostPlayedTogether(
+		playedTogether(
 			{
 				userInsights: [
 					{

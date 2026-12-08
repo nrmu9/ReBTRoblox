@@ -2,7 +2,6 @@ import { api, callApi, guardWrite, isApiError, orNull } from "@/api"
 import { thumbnails } from "@/api/cache"
 import { injectScript } from "@/platform/messaging"
 import { isText } from "@/platform/pageInput"
-import { field } from "@/api/check"
 import { btrLocalStorage } from "@/platform/localStorage"
 import {
 	lookBackSince,
@@ -42,14 +41,14 @@ export const hasRobloxPlus = (userId: number): Promise<boolean> => {
 	if (!asking) {
 		asking = orNull(api.profiles.components({ userId, components: ["UserProfileHeader"] }))
 			.then((json) => {
-				const header = field(json, "components", "UserProfileHeader")
+				const header = json?.components.UserProfileHeader
 
 				// No answer isn't a no. It is asked again next time.
 				if (!header) {
 					return false
 				}
 
-				const plus = field(header, "isRobloxPlus") === true
+				const plus = header.isRobloxPlus
 				btrLocalStorage.setItem(key, plus, { expires: Date.now() + PLUS_KEEP_MS })
 				return plus
 			})
@@ -134,11 +133,10 @@ export const getRecipient = async (me: number, userId: number): Promise<Recipien
 		orNull(api.friends.statuses({ userId: me, userIds: [userId] })),
 	])
 
-	const list = profiles?.["profileDetails"]
-	const profile = Array.isArray(list) ? list.find((entry) => field(entry, "userId") === userId) : undefined
-	const username = field(profile, "names", "username") ?? user?.name
+	const profile = profiles?.find((entry) => entry.userId === userId)
+	const username = profile?.names.username ?? user?.name
 
-	if (typeof username !== "string") {
+	if (username === undefined) {
 		return profiles === null && user === null ? undefined : null
 	}
 
@@ -148,8 +146,8 @@ export const getRecipient = async (me: number, userId: number): Promise<Recipien
 	return {
 		id: userId,
 		username,
-		displayName: String(field(profile, "names", "combinedName") ?? user?.displayName ?? username),
-		verified: field(profile, "isVerified") === true || user?.hasVerifiedBadge === true,
+		displayName: profile?.names.combinedName ?? user?.displayName ?? username,
+		verified: profile?.isVerified === true || user?.hasVerifiedBadge === true,
 		headshot: headshot?.imageUrl || null,
 		created: Number.isFinite(created) ? new Date(created) : null,
 		friends: typeof status === "string" ? status === "Friends" : null,

@@ -1,4 +1,5 @@
-import { field, isRecord } from "@/api/check"
+import { readErrorList } from "@/api/check"
+import type { PrivacySetting } from "@/api/endpoints/account"
 import { isRateLimited } from "@/api/http"
 
 // Roblox's own wording for each value, from its Privacy settings page.
@@ -65,8 +66,8 @@ const INHERITED_FROM: Partial<Record<PrivacyKey, string>> = {
 	whoCanJoinMeInExperiences: "Limited by your online status",
 }
 
-export const lockReason = (requirement: unknown, key?: PrivacyKey): string | null => {
-	if (requirement === undefined || requirement === null || CAN_SET.has(String(requirement))) {
+export const lockReason = (requirement: string | undefined, key?: PrivacyKey): string | null => {
+	if (requirement === undefined || CAN_SET.has(requirement)) {
 		return null
 	}
 
@@ -74,7 +75,7 @@ export const lockReason = (requirement: unknown, key?: PrivacyKey): string | nul
 		return (key && INHERITED_FROM[key]) || "Limited by another privacy setting"
 	}
 
-	return LOCK_REASONS[String(requirement)] ?? CANT_CHANGE
+	return LOCK_REASONS[requirement] ?? CANT_CHANGE
 }
 
 export const valueLabel = (key: PrivacyKey, value: string): string => {
@@ -84,29 +85,19 @@ export const valueLabel = (key: PrivacyKey, value: string): string => {
 }
 
 /** Skips settings Roblox leaves out or sends without a value. */
-export const readPrivacy = (json: unknown): PrivacyState[] => {
-	if (!isRecord(json)) {
-		return []
-	}
+export const readPrivacy = (settings: Readonly<Record<string, PrivacySetting>>): PrivacyState[] =>
+	PRIVACY_SETTINGS.flatMap((setting): PrivacyState[] => {
+		const entry = settings[setting.key]
+		const value = entry?.currentValue
 
-	return PRIVACY_SETTINGS.flatMap((setting): PrivacyState[] => {
-		const entry = json[setting.key]
-		const value = field(entry, "currentValue")
-		const options = field(entry, "options")
-
-		if (typeof value !== "string" || !value) {
+		if (!entry || !value) {
 			return []
 		}
 
 		const labels: Record<string, string> = setting.labels
-		const offered = new Map<string, unknown>()
-
-		for (const option of Array.isArray(options) ? options : []) {
-			const optionValue = field(option, "option", "optionValue")
-			if (typeof optionValue === "string") {
-				offered.set(optionValue, field(option, "requirement"))
-			}
-		}
+		const offered = new Map(
+			entry.options.map((option) => [option.option.optionValue, option.requirement]),
+		)
 
 		// Keeps the labels' order, which follows Roblox's page. Values without a label are dropped.
 		const choices = Object.entries(labels)
@@ -130,19 +121,17 @@ export const readPrivacy = (json: unknown): PrivacyState[] => {
 			},
 		]
 	})
-}
 
 /** Prefers Roblox's own error text so a refusal says why. */
 export const saveError = (status: number, json: unknown): string => {
-	const errors = field(json, "errors")
-	const message = Array.isArray(errors) ? field(errors[0], "message") : undefined
+	const message = readErrorList(json)?.errors[0]?.message
 
 	// Some changes need a challenge like 2-step verification that only Roblox's own page can run.
-	if (typeof message === "string" && /challenge/i.test(message)) {
+	if (message !== undefined && /challenge/i.test(message)) {
 		return "Roblox wants you to confirm this in its Privacy settings"
 	}
 
-	if (typeof message === "string" && message.trim()) {
+	if (message?.trim()) {
 		return message.trim()
 	}
 

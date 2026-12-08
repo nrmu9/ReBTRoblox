@@ -1,9 +1,12 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
+import { endpointOf } from "@/api"
 import { friendOrigin, mutualIds, readInsights } from "@/features/profile/socialFacts"
 
+const insightsOf = (json: unknown) => readInsights(endpointOf("profiles.insights").parse(json))
+
 test("insights give where and when a friendship started, by user", () => {
-	const byUser = readInsights({
+	const byUser = insightsOf({
 		userInsights: [
 			{
 				targetUser: 156,
@@ -33,10 +36,10 @@ test("insights give where and when a friendship started, by user", () => {
 })
 
 test("a malformed answer reads as nothing rather than throwing", () => {
-	assert.equal(readInsights(null).size, 0)
-	assert.equal(readInsights({ userInsights: "no" }).size, 0)
+	assert.equal(insightsOf(null).size, 0)
+	assert.equal(insightsOf({ userInsights: "no" }).size, 0)
 
-	const byUser = readInsights({
+	const byUser = insightsOf({
 		userInsights: [
 			{ targetUser: -1, profileInsights: [] },
 			{ targetUser: 5, profileInsights: null },
@@ -64,7 +67,7 @@ test("mutual friends keep the order of their list, once each", () => {
 })
 
 test("the friends in common are read from the mutual friends insight", () => {
-	const byUser = readInsights({
+	const byUser = insightsOf({
 		userInsights: [
 			{
 				targetUser: 7,
