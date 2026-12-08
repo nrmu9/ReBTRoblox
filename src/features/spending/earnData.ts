@@ -9,7 +9,8 @@ import {
 	type SpendRecord,
 	type Total,
 } from "@/features/spending/data"
-import { definedOnly, idOf, isRecord, readTransaction, textOf } from "@/features/spending/transaction"
+import type { TransactionRecord } from "@/api/endpoints/transactions"
+import { definedOnly, isRecord, readTransaction, textOf } from "@/features/spending/transaction"
 import { DAY, HOUR } from "@/util/time"
 import { CreatorType } from "@/api/enums"
 
@@ -169,7 +170,7 @@ export const parseEarnTypes = (json: unknown): EarnKind[] | null => {
 const TARGET_USER = 1
 
 /** The agent is who paid: the buyer of a sale, or the community paying out. */
-export const parseEarning = (raw: unknown, kind: EarnKind, userId: number): SpendRecord | null => {
+export const parseEarning = (raw: TransactionRecord, kind: EarnKind, userId: number): SpendRecord | null => {
 	const base = readTransaction(raw)
 
 	if (!base || !(base.amount > 0)) {
@@ -181,29 +182,26 @@ export const parseEarning = (raw: unknown, kind: EarnKind, userId: number): Spen
 	// A transfer's agent is Roblox itself. The sender is in its details.
 	const transfer = kind === "CurrencyTransfer" && details
 	// A refund comes back from whoever it was meant for.
-	const refund = transfer && details["transferRole"] === "SenderRefund"
-	const side = refund ? "receiver" : "sender"
-	const creatorId = transfer ? idOf(details[`${side}TargetId`]) : idOf(agent?.["id"])
+	const refund = transfer && details.transferRole === "SenderRefund"
+	const creatorId = transfer ? (refund ? details.receiverTargetId : details.senderTargetId) : agent?.id
 	const creatorType = transfer
-		? details[`${side}TargetType`] === TARGET_USER
+		? (refund ? details.receiverTargetType : details.senderTargetType) === TARGET_USER
 			? "User"
 			: "Group"
-		: agent?.["type"] === "User" || agent?.["type"] === "Group"
-			? agent["type"]
-			: undefined
-	const creatorName = transfer ? textOf(details["counterPartyName"]) : textOf(agent?.["name"])
+		: agent?.type
+	const creatorName = transfer ? textOf(details.counterPartyName) : textOf(agent?.name)
 
 	const optional = {
-		itemId: transfer ? undefined : idOf(details?.["id"]),
-		itemName: transfer ? undefined : textOf(details?.["name"]),
-		itemType: transfer ? undefined : textOf(details?.["type"]),
+		itemId: transfer ? undefined : details?.id,
+		itemName: transfer ? undefined : textOf(details?.name),
+		itemType: transfer ? undefined : textOf(details?.type),
 		creatorId: creatorType && creatorId,
 		creatorType: creatorId && creatorType,
 		creatorName: creatorId && creatorType ? creatorName : undefined,
-		universeId: idOf(place?.["universeId"]),
-		placeId: idOf(place?.["placeId"]),
-		gameName: textOf(place?.["name"]),
-		transferId: transfer ? textOf(details["transferRequestId"]) : undefined,
+		universeId: place?.universeId,
+		placeId: place?.placeId,
+		gameName: textOf(place?.name),
+		transferId: transfer ? textOf(details.transferRequestId) : undefined,
 		refund: refund || undefined,
 	}
 
@@ -364,14 +362,18 @@ export interface PendingPage {
 	seen: Observation[]
 }
 
-export const readPendingPage = (data: readonly unknown[], kind: EarnKind, readAt: number): PendingPage => {
+export const readPendingPage = (
+	data: readonly TransactionRecord[],
+	kind: EarnKind,
+	readAt: number,
+): PendingPage => {
 	const page: PendingPage = { pending: [], seen: [] }
 
 	for (const raw of data) {
 		const record = parseEarning(raw, kind, 0)
 
 		if (record) {
-			const pending = isRecord(raw) && raw["isPending"] === true
+			const pending = raw.isPending === true
 			page.seen.push({ age: readAt - record.at, pending })
 
 			if (pending) {

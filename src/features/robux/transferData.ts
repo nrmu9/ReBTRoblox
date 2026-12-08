@@ -1,4 +1,5 @@
 import { api, callApi, guardWrite, isApiError, orNull } from "@/api"
+import type { TransactionRecord } from "@/api/endpoints/transactions"
 import { thumbnails } from "@/api/cache"
 import { injectScript } from "@/platform/messaging"
 import { pageEvent, text } from "@/platform/pageEvents"
@@ -6,7 +7,6 @@ import { num } from "@/api/check"
 import { btrLocalStorage } from "@/platform/localStorage"
 import {
 	lookBackSince,
-	parseLimits,
 	pageAnswerOf,
 	postAnswer,
 	stepRequest,
@@ -25,8 +25,7 @@ const SENT_MAX_PAGES = 5
 // Long enough for Roblox's own verification prompt, which the post waits on.
 const PAGE_POST_TIMEOUT_MS = 5 * MINUTE
 
-export const getTransferLimits = async (): Promise<TransferLimits | null> =>
-	parseLimits((await orNull(api.transfer.limits()))?.json)
+export const getTransferLimits = (): Promise<TransferLimits | null> => orNull(api.transfer.limits())
 
 export const getSentAmounts = async (userId: number): Promise<SentAmounts | null> => {
 	const key = `robuxSent-${userId}` as const
@@ -38,7 +37,7 @@ export const getSentAmounts = async (userId: number): Promise<SentAmounts | null
 
 	const now = Date.now()
 	const since = lookBackSince(now)
-	const transactions: unknown[] = []
+	const transactions: TransactionRecord[] = []
 	let cursor = ""
 
 	// Newest first, so reading stops at the first page that reaches back far enough.
@@ -57,7 +56,7 @@ export const getSentAmounts = async (userId: number): Promise<SentAmounts | null
 
 		transactions.push(...page.items)
 
-		const oldest = Date.parse(String(page.items.at(-1)?.["created"]))
+		const oldest = Date.parse(String(page.items.at(-1)?.created))
 		cursor = page.next
 
 		if (!cursor || oldest < since) {

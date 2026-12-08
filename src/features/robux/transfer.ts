@@ -1,5 +1,12 @@
 import { endpointRequest, type Endpoint } from "@/api/endpoint"
-import { INITIATE_URL, PARENT_REQUEST_URL, PROCESS_URL, transfer } from "@/api/endpoints/transfer"
+import type { TransactionRecord } from "@/api/endpoints/transactions"
+import {
+	INITIATE_URL,
+	PARENT_REQUEST_URL,
+	PROCESS_URL,
+	transfer,
+	type TransferLimits,
+} from "@/api/endpoints/transfer"
 import { isApiError } from "@/api/request"
 import { formatRobux } from "@/features/robux/amounts"
 import { assertNever } from "@/util/never"
@@ -9,7 +16,13 @@ import { HttpStatus, isServerError, isSuccess } from "@/api/http"
 
 // On the website `Post` is Roblox's own HTTP client, so its verification dialog still runs.
 
-export { INITIATE_URL, LIMITS_URL, PARENT_REQUEST_URL, processUrl } from "@/api/endpoints/transfer"
+export {
+	INITIATE_URL,
+	LIMITS_URL,
+	PARENT_REQUEST_URL,
+	processUrl,
+	type TransferLimits,
+} from "@/api/endpoints/transfer"
 
 const TRANSFER_ID = /^(?:RXT-)?(\d{1,30})$/
 
@@ -200,61 +213,31 @@ export const askParentsToSend = async (transferId: string, amount: number, post:
 	return ok(await post("askParents", { transferId: id, amount }))
 }
 
-export interface TransferLimits {
-	perTransfer: number
-	daily: number
-	monthly: number
-	/** The account is supervised, so a parent consents to each transfer. */
-	parentBound: boolean
-}
-
-export const parseLimits = (json: unknown): TransferLimits | null => {
-	if (!isRecord(json)) {
-		return null
-	}
-
-	const { perTransferLimit, dailyLimit, monthlyLimit } = json
-
-	if (![perTransferLimit, dailyLimit, monthlyLimit].every((limit) => Number.isSafeInteger(limit))) {
-		return null
-	}
-
-	return {
-		perTransfer: perTransferLimit as number,
-		daily: dailyLimit as number,
-		monthly: monthlyLimit as number,
-		parentBound: json["isParentBound"] === true,
-	}
-}
-
 export interface SentAmounts {
 	day: number
 	month: number
 }
 
 /** A refunded transfer counts as not sent. */
-export const sentAmounts = (transactions: readonly unknown[], userId: number, now: number): SentAmounts => {
+export const sentAmounts = (
+	transactions: readonly TransactionRecord[],
+	userId: number,
+	now: number,
+): SentAmounts => {
 	const byTransfer = new Map<string, { robux: number; at: number }>()
 
 	for (const transaction of transactions) {
-		if (
-			!isRecord(transaction) ||
-			!isRecord(transaction["details"]) ||
-			!isRecord(transaction["currency"])
-		) {
+		const { details, currency } = transaction
+
+		if (!details || !currency) {
 			continue
 		}
 
-		const { details } = transaction
-		const amount = Number(transaction["currency"]["amount"])
-		const at = Date.parse(String(transaction["created"]))
-		const role = details["transferRole"]
+		const amount = Number(currency.amount)
+		const at = Date.parse(String(transaction.created))
+		const role = details.transferRole
 
-		if (
-			String(details["senderTargetId"]) !== String(userId) ||
-			!Number.isFinite(amount) ||
-			!Number.isFinite(at)
-		) {
+		if (details.senderTargetId !== userId || !Number.isFinite(amount) || !Number.isFinite(at)) {
 			continue
 		}
 
@@ -262,7 +245,7 @@ export const sentAmounts = (transactions: readonly unknown[], userId: number, no
 			continue
 		}
 
-		const key = String(details["transferRequestId"] ?? transaction["idHash"] ?? `${at}:${amount}`)
+		const key = details.transferRequestId ?? transaction.idHash ?? `${at}:${amount}`
 		const entry = byTransfer.get(key) ?? { robux: 0, at }
 
 		if (role === "Sender" && amount < 0) {

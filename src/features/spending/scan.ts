@@ -46,6 +46,7 @@ import {
 } from "@/features/spending/store"
 import { SETTINGS } from "@/platform/settings"
 import { isRecord, type Page } from "@/api/check"
+import type { TransactionRecord } from "@/api/endpoints/transactions"
 import { insightsFor } from "@/features/spending/insightsSource"
 import { createPace } from "@/features/spending/pace"
 import {
@@ -140,7 +141,7 @@ const historyPage = (userId: number, kind: ScanKind, cursor: string) =>
 		{ retries: 0, paced: true },
 	)
 
-const parseOf = (raw: unknown, kind: ScanKind, userId: number): SpendRecord | null =>
+const parseOf = (raw: TransactionRecord, kind: ScanKind, userId: number): SpendRecord | null =>
 	isMoveKind(kind)
 		? parseMove(raw, kind, userId)
 		: isEarnKind(kind)
@@ -148,7 +149,7 @@ const parseOf = (raw: unknown, kind: ScanKind, userId: number): SpendRecord | nu
 			: parseTransaction(raw, kind, userId)
 
 type PageResult =
-	| { type: "page"; data: unknown[]; next: string | null }
+	| { type: "page"; data: TransactionRecord[]; next: string | null }
 	| { type: "end" }
 	| { type: "serverError" }
 	/** Roblox's rate limit, to be waited out for at least ms. */
@@ -164,7 +165,7 @@ const pastPagingLimit = (data: unknown): boolean => {
 }
 
 /** Tells a history page apart from its end, a server error and any other failure. */
-export const fetchPage = async (answer: Promise<Page<Record<string, unknown>>>): Promise<PageResult> => {
+export const fetchPage = async (answer: Promise<Page<TransactionRecord>>): Promise<PageResult> => {
 	try {
 		const page = await answer
 		return { type: "page", data: page.items, next: page.next || null }

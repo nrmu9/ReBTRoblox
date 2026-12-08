@@ -1,7 +1,6 @@
 import {
 	asId,
 	asInt,
-	asRecord,
 	bool,
 	creatorType,
 	dict,
@@ -15,6 +14,7 @@ import {
 	type Read,
 } from "@/api/check"
 import { defineEndpoint } from "@/api/endpoint"
+import { readTransactionRecord } from "@/api/endpoints/transactions"
 
 const ECONOMY = "https://economy.roblox.com"
 
@@ -76,6 +76,6 @@ export const economy = {
 			cursor: p.cursor || null,
 		}),
 		retries: 0,
-		parse: (json) => readPage(json, asRecord),
+		parse: (json) => readPage(json, readTransactionRecord),
 	}),
 }

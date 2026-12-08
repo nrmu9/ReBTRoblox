@@ -1,8 +1,20 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { parseMove, parseMoveTypes } from "@/features/spending/moveData"
+import {
+	parseMove as parseRecord,
+	parseMoveTypes,
+	type MoveKind,
+	type TransferKind,
+} from "@/features/spending/moveData"
+import { readTransactionRecord } from "@/api/endpoints/transactions"
 
 const USER = 864
+
+// Read as the history endpoints read them, so a field the reader drops fails here.
+const parseMove = (raw: unknown, from: MoveKind | TransferKind, userId: number) => {
+	const record = readTransactionRecord(raw)
+	return record && parseRecord(record, from, userId)
+}
 
 // As Roblox's transaction history answers, from real ones.
 const devEx = {

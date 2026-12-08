@@ -1,3 +1,4 @@
+import { asInt, bool, opt, shape } from "@/api/check"
 import { defineEndpoint } from "@/api/endpoint"
 
 const TRANSFER_API = "https://apis.roblox.com/transfer/v1/robux-transfer"
@@ -12,10 +13,38 @@ export const processUrl = (transferId: string): string => `${PROCESS_URL}${encod
 /** Accepts any body because the transfer reads Roblox's errors from it. */
 const answer = (json: unknown) => ({ json })
 
+const readLimits = shape({
+	perTransferLimit: asInt,
+	dailyLimit: asInt,
+	monthlyLimit: asInt,
+	isParentBound: opt(bool, false),
+})
+
+export interface TransferLimits {
+	perTransfer: number
+	daily: number
+	monthly: number
+	/** The account is supervised, so a parent consents to each transfer. */
+	parentBound: boolean
+}
+
+export const readTransferLimits = (json: unknown): TransferLimits | null => {
+	const limits = readLimits(json)
+
+	return (
+		limits && {
+			perTransfer: limits.perTransferLimit,
+			daily: limits.dailyLimit,
+			monthly: limits.monthlyLimit,
+			parentBound: limits.isParentBound,
+		}
+	)
+}
+
 export const transfer = {
 	limits: defineEndpoint({
 		url: () => LIMITS_URL,
-		parse: answer,
+		parse: readTransferLimits,
 	}),
 
 	initiate: defineEndpoint({

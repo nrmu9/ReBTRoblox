@@ -13,15 +13,23 @@ import {
 	monthsOfYear,
 	newestFirst,
 	parsePrices,
-	parseTransaction,
+	parseTransaction as parseRecord,
 	periodRange,
 	priceOf,
 	topItemsOf,
 	totalOf,
+	type SpendKind,
 	type SpendRecord,
 } from "@/features/spending/data"
+import { readTransactionRecord } from "@/api/endpoints/transactions"
 
 const USER = 10
+
+// Read as the history endpoints read them, so a field the reader drops fails here.
+const parseTransaction = (raw: unknown, kind: SpendKind, userId: number) => {
+	const record = readTransactionRecord(raw)
+	return record && parseRecord(record, kind, userId)
+}
 
 // As Roblox's transaction history answers, from a real one.
 const RAW_PURCHASE = {

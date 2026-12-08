@@ -14,12 +14,24 @@ import {
 	isReceived,
 	mergeHold,
 	parseEarnTypes,
-	parseEarning,
+	parseEarning as parseRecord,
 	pendingSoon,
-	readPendingPage,
+	readPendingPage as readRecords,
+	type EarnKind,
 } from "@/features/spending/earnData"
+import { list } from "@/api/check"
+import { readTransactionRecord } from "@/api/endpoints/transactions"
 
 const USER = 10
+
+// Read as the history endpoints read them, so a field the reader drops fails here.
+const parseEarning = (raw: unknown, kind: EarnKind, userId: number) => {
+	const record = readTransactionRecord(raw)
+	return record && parseRecord(record, kind, userId)
+}
+
+const readPendingPage = (raw: unknown[], kind: EarnKind, readAt: number) =>
+	readRecords(list(readTransactionRecord)(raw) ?? [], kind, readAt)
 const HOUR = 60 * 60e3
 const DAY = 24 * HOUR
 

@@ -1,5 +1,6 @@
 import type { SpendRecord } from "@/features/spending/data"
-import { definedOnly, idOf, readTransaction, textOf } from "@/features/spending/transaction"
+import type { TransactionRecord } from "@/api/endpoints/transactions"
+import { definedOnly, readTransaction, textOf } from "@/features/spending/transaction"
 import { DAY } from "@/util/time"
 
 // Robux that left the account other than by buying. Only the balance history needs these. No browser APIs.
@@ -72,7 +73,7 @@ const kindOf = (from: MoveKind | TransferKind, amount: number): MovedKind | null
 
 /** Robux are kept positive as in every record. The kind says which way they went. */
 export const parseMove = (
-	raw: unknown,
+	raw: TransactionRecord,
 	from: MoveKind | TransferKind,
 	userId: number,
 ): SpendRecord | null => {
@@ -87,24 +88,22 @@ export const parseMove = (
 	const sentTo = kind === "CurrencyTransferSent" && details
 	// Robux given to a community name it as the agent.
 	const agent = kind === "IndividualToGroup" ? base.agent : null
-	const toGroup = agent?.["type"] === "Group" ? idOf(agent["id"]) : undefined
-	const receiverId = sentTo ? idOf(details["receiverTargetId"]) : toGroup
+	const toGroup = agent?.type === "Group" ? agent.id : undefined
+	const receiverId = sentTo ? details.receiverTargetId : toGroup
 
 	const optional = {
-		itemName: sentTo ? undefined : textOf(details?.["name"]),
+		itemName: sentTo ? undefined : textOf(details?.name),
 		creatorId: receiverId,
 		creatorType: receiverId
-			? sentTo && details["receiverTargetType"] === TARGET_USER
+			? sentTo && details.receiverTargetType === TARGET_USER
 				? "User"
 				: "Group"
 			: undefined,
-		creatorName: receiverId
-			? textOf(toGroup ? agent?.["name"] : details?.["counterPartyName"])
-			: undefined,
-		universeId: idOf(place?.["universeId"]),
-		placeId: idOf(place?.["placeId"]),
-		gameName: textOf(place?.["name"]),
-		transferId: sentTo ? textOf(details["transferRequestId"]) : undefined,
+		creatorName: receiverId ? textOf(toGroup ? agent?.name : details?.counterPartyName) : undefined,
+		universeId: place?.universeId,
+		placeId: place?.placeId,
+		gameName: textOf(place?.name),
+		transferId: sentTo ? textOf(details.transferRequestId) : undefined,
 	}
 
 	return {

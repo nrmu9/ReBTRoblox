@@ -9,7 +9,6 @@ import {
 	INITIATE_URL,
 	limitsText,
 	PARENT_REQUEST_URL,
-	parseLimits,
 	processUrl,
 	sendRobuxTransfer,
 	answerOf,
@@ -22,6 +21,9 @@ import {
 	type PostAnswer,
 	type TransferStep,
 } from "@/features/robux/transfer"
+import { list } from "@/api/check"
+import { readTransactionRecord } from "@/api/endpoints/transactions"
+import { readTransferLimits } from "@/api/endpoints/transfer"
 import { csrfStore } from "@/api/csrf"
 import { endpointRequest } from "@/api/endpoint"
 import { createClient } from "@/api/request"
@@ -84,26 +86,23 @@ const transfer = (id: string, role: string, amount: number, ago: number, sender 
 })
 
 test("Sent Robux are counted per day and month, refunds taken off", () => {
-	const sent = sentAmounts(
-		[
-			transfer("1", "Sender", -100, DAY / 2),
-			transfer("2", "Sender", -50, 2 * DAY),
-			transfer("3", "Sender", -40, 10 * DAY),
-			transfer("3", "SenderRefund", 40, 9 * DAY),
-			transfer("4", "Sender", -500, 31 * DAY),
-			transfer("5", "Receiver", 100, DAY / 4, 99),
-			transfer("6", "Sender", -30, DAY / 3, 99),
-			{ broken: true },
-		],
-		ME,
-		NOW,
-	)
+	const page = list(readTransactionRecord)([
+		transfer("1", "Sender", -100, DAY / 2),
+		transfer("2", "Sender", -50, 2 * DAY),
+		transfer("3", "Sender", -40, 10 * DAY),
+		transfer("3", "SenderRefund", 40, 9 * DAY),
+		transfer("4", "Sender", -500, 31 * DAY),
+		transfer("5", "Receiver", 100, DAY / 4, 99),
+		transfer("6", "Sender", -30, DAY / 3, 99),
+		{ broken: true },
+	])
+	const sent = sentAmounts(page ?? [], ME, NOW)
 
 	assert.deepEqual(sent, { day: 100, month: 150 })
 })
 
 test("Limits come from Roblox's answer, and the smallest one wins", () => {
-	const limits = parseLimits({
+	const limits = readTransferLimits({
 		perTransferLimit: 500,
 		dailyLimit: 500,
 		monthlyLimit: 1000,
@@ -111,7 +110,13 @@ test("Limits come from Roblox's answer, and the smallest one wins", () => {
 	})!
 
 	assert.deepEqual(limits, { perTransfer: 500, daily: 500, monthly: 1000, parentBound: false })
-	assert.equal(parseLimits({ perTransferLimit: 500 }), null)
+	assert.equal(readTransferLimits({ perTransferLimit: 500 }), null)
+	assert.equal(readTransferLimits({ perTransferLimit: 5, dailyLimit: 5, monthlyLimit: 5.5 }), null)
+	assert.equal(
+		readTransferLimits({ perTransferLimit: 5, dailyLimit: 5, monthlyLimit: 5, isParentBound: true })
+			?.parentBound,
+		true,
+	)
 
 	assert.deepEqual(allowance(limits, { day: 0, month: 0 }, 40), { max: 40, reason: "balance" })
 	assert.deepEqual(allowance(limits, { day: 450, month: 450 }, 9000), { max: 50, reason: "daily" })

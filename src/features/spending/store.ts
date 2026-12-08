@@ -1,3 +1,4 @@
+import type { TransactionRecord } from "@/api/endpoints/transactions"
 import { SPEND_KINDS, type SpendKind, type SpendRecord } from "@/features/spending/data"
 import { isEarnKind, type EarnKind, type Hold, type PendingEntry } from "@/features/spending/earnData"
 import { isMoveKind, isMovedKind, type MoveKind } from "@/features/spending/moveData"
@@ -49,10 +50,9 @@ export const newScanState = (): ScanState => ({
 	failedRuns: 0,
 })
 
-export const pageTimes = (page: readonly unknown[]): { newest: number; oldest: number } | null => {
+export const pageTimes = (page: readonly TransactionRecord[]): { newest: number; oldest: number } | null => {
 	const times = page.flatMap((raw) => {
-		const created = isRecord(raw) ? raw["created"] : undefined
-		const at = typeof created === "string" ? Date.parse(created) : Number.NaN
+		const at = raw.created === undefined ? Number.NaN : Date.parse(raw.created)
 		return Number.isFinite(at) ? [at] : []
 	})
 

@@ -2,7 +2,8 @@ import type { StorageKey } from "@/platform/extensionStorage"
 import type { EarnKind } from "@/features/spending/earnData"
 import type { MovedKind } from "@/features/spending/moveData"
 import { must } from "@/util"
-import { definedOnly, idOf, isRecord, readTransaction, textOf } from "@/features/spending/transaction"
+import type { TransactionRecord } from "@/api/endpoints/transactions"
+import { definedOnly, isRecord, readTransaction, textOf } from "@/features/spending/transaction"
 import { creatorKey } from "@/api/enums"
 
 // No browser APIs here, so it can be unit tested.
@@ -81,7 +82,11 @@ export interface ScanStatus {
 // Only negative amounts count here. A positive one is Robux coming back.
 const SPENT_KINDS: ReadonlySet<SpendKind> = new Set(["Purchase", "TradeRobux"])
 
-export const parseTransaction = (raw: unknown, kind: SpendKind, userId: number): SpendRecord | null => {
+export const parseTransaction = (
+	raw: TransactionRecord,
+	kind: SpendKind,
+	userId: number,
+): SpendRecord | null => {
 	const base = readTransaction(raw)
 
 	if (!base || (SPENT_KINDS.has(kind) ? base.amount >= 0 : base.amount <= 0)) {
@@ -89,19 +94,19 @@ export const parseTransaction = (raw: unknown, kind: SpendKind, userId: number):
 	}
 
 	const { id, at, amount, agent, details, place } = base
-	const creatorId = idOf(agent?.["id"])
-	const creatorType = agent?.["type"] === "User" || agent?.["type"] === "Group" ? agent["type"] : undefined
+	const creatorId = agent?.id
+	const creatorType = agent?.type
 
 	const optional = {
-		itemId: idOf(details?.["id"]),
-		itemName: textOf(details?.["name"]),
-		itemType: textOf(details?.["type"]),
+		itemId: details?.id,
+		itemName: textOf(details?.name),
+		itemType: textOf(details?.type),
 		creatorId: creatorType && creatorId,
 		creatorType: creatorId && creatorType,
-		creatorName: creatorId && creatorType ? textOf(agent?.["name"]) : undefined,
-		universeId: idOf(place?.["universeId"]),
-		placeId: idOf(place?.["placeId"]),
-		gameName: textOf(place?.["name"]),
+		creatorName: creatorId && creatorType ? textOf(agent?.name) : undefined,
+		universeId: place?.universeId,
+		placeId: place?.placeId,
+		gameName: textOf(place?.name),
 	}
 
 	return {
