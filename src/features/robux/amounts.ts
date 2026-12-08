@@ -21,7 +21,6 @@ export interface ShownAmount {
 	struck: boolean
 }
 
-/** The price a dialog charges is the last amount it shows that isn't crossed out. */
 export const pickPrice = (amounts: readonly ShownAmount[]): number | null => {
 	return amounts.findLast((amount) => !amount.struck)?.robux ?? null
 }

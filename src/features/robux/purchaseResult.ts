@@ -73,7 +73,6 @@ export const orderIds = (body: unknown): Set<string> => {
 	return ids
 }
 
-/** Matches by the item's product or collectible ids. */
 export const orderHasItem = (ids: ReadonlySet<string>, details: Record<string, unknown>): boolean =>
 	["productId", "collectibleItemId", "collectibleProductId"].some((key) => {
 		const id = details[key]
