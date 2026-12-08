@@ -20,7 +20,7 @@ export type FitFailure = "rateLimited" | "refused" | "badAnswer" | "timeout"
 export type FitResult =
 	| { kind: "done"; hash: string; obj: string }
 	| { kind: "failed"; reason: FitFailure }
-	/** Roblox named assets it won't render; a request without them may work. */
+	/** Roblox named assets it won't render. A request without them may work. */
 	| { kind: "invalidAssets" }
 	/** The avatar moved on to another request. */
 	| { kind: "stale" }
@@ -29,14 +29,14 @@ type TryResult =
 	Exclude<FitResult, { kind: "failed" }> | { kind: "failed"; reason: FitFailure; retryAfter: number | null }
 
 export interface FitDeps {
-	/** The render POST, rejecting with an ApiError when refused; each variant asks for a fresh render. */
+	/** The render POST, rejecting with an ApiError when refused. Each variant asks for a fresh render. */
 	render: (variant: number) => Promise<unknown>
 	fetchFile: (url: string) => Promise<Response>
 	objUrl: (hash: string) => string
 	wait: (ms: number) => Promise<void>
 	now: () => number
 	isCurrent: () => boolean
-	/** A refused render's errors; true when they named an asset not known to be refused before. */
+	/** A refused render's errors. True when they named an asset not known to be refused before. */
 	noteErrors: (errors: unknown[]) => boolean
 	/** The obj hash of an earlier fit of the same request. */
 	cachedHash?: string | null

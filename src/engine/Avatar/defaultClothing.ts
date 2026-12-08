@@ -5,7 +5,7 @@ export interface DefaultClothingRules {
 	minDifference: number
 }
 
-/** The default shirt and pants an avatar is given; null when nothing is known. */
+/** The default shirt and pants an avatar is given. Null when nothing is known. */
 export interface DefaultClothing {
 	shirt: number
 	pants: number
@@ -110,7 +110,7 @@ interface Colors {
 	rightLeg: string
 }
 
-/** Which defaults Roblox puts on: both while neither is worn, and pants alone under a shirt, if a leg looks like the torso. */
+/** Which defaults Roblox puts on. Both go on while neither is worn. Pants go on alone under a shirt if a leg looks like the torso. */
 export const neededDefaultClothing = (
 	colors: Colors,
 	minDifference: number,

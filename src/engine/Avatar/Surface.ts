@@ -26,7 +26,7 @@ export interface TexturePack {
 	roughness: string
 }
 
-// A Content property is {SourceType, Uri}; 1 means it holds a url.
+// A Content property is {SourceType, Uri}. 1 means it holds a url.
 const uriOf = (value: unknown): string => {
 	if (typeof value === "string") {
 		return value.trim()

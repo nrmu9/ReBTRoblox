@@ -19,7 +19,7 @@ export interface PartDecal {
 	color: Vector3Tuple
 	opacity: number
 	zIndex: number
-	/** A Texture's StudsPerTileU/V and OffsetStudsU/V; a Decal has none. */
+	/** A Texture's StudsPerTileU/V and OffsetStudsU/V. A Decal has none. */
 	tiling: { studs: readonly [number, number]; offset: readonly [number, number] } | null
 }
 

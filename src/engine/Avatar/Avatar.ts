@@ -84,7 +84,7 @@ export const RBXAvatar = (() => {
 	type PlayerType = "R6" | "R15"
 	type Vec3 = [number, number, number]
 
-	/** What the avatar reads off a model's instances; the parser sets them by Roblox's property names. */
+	/** What the avatar reads off a model's instances. The parser sets them by Roblox's property names. */
 	interface ModelInst {
 		ClassName: string
 		Name: string
@@ -124,7 +124,7 @@ export const RBXAvatar = (() => {
 		Color3uint8?: Vector3Tuple
 		BrickColor?: number
 		Material?: number
-		/** Part.Shape; older files spell it lowercase. */
+		/** Part.Shape. Older files spell it lowercase. */
 		Shape?: number
 		shape?: number
 		MeshType?: number
@@ -255,7 +255,7 @@ export const RBXAvatar = (() => {
 		scaleType?: string | null
 		opacity?: number
 		wrapTarget?: WrapTarget | undefined
-		/** For each attachment under bones, as a dynamic head's face ones: the bones above it, as one CFrame from the part. */
+		/** For each attachment under bones, the bones above it as one CFrame from the part. A dynamic head's face attachments are like this. */
 		attachmentBones?: Record<string, THREE.Matrix4>
 	}
 
@@ -383,7 +383,7 @@ export const RBXAvatar = (() => {
 		attachmentGrip?: THREE.Matrix4 | undefined
 		/** The tool's ThumbnailPose, how R15 holds it in Roblox's 2D pictures. */
 		thumbnailPose?: PoseClip | null
-		/** A tool's part that no joint holds to its Handle: its saved CFrame and Size, as it stays put while the Handle goes to the hand. */
+		/** A tool's part that no joint holds to its Handle. It keeps its saved CFrame and Size while the Handle goes to the hand. */
 		saved?: { cframe: THREE.Matrix4; size: Vec3 }
 		scaleType: string | null
 		scale?: Vec3 | null
@@ -452,7 +452,7 @@ export const RBXAvatar = (() => {
 		acc.asset.assetTypeId === AssetType.EyebrowAccessory ||
 		acc.asset.assetTypeId === AssetType.EyelashAccessory
 
-	/** AutoSkin clothing that takes its skin from the body; brows and lashes follow the face instead. */
+	/** AutoSkin clothing that takes its skin from the body. Brows and lashes follow the face instead. */
 	const takesBodySkin = (acc: Accessory) => !!acc.wrapLayer?.autoSkin && !acc.ownSkin && !isFaceMakeup(acc)
 
 	/** AutoSkin clothing that is rigid until a layered fit gives it the body's skin. */
@@ -464,7 +464,7 @@ export const RBXAvatar = (() => {
 	const keepsOwnSkin = (acc: Accessory, mesh: Mesh) =>
 		acc.wrapLayer?.autoSkin === AutoSkinEnabledPreserve && !!mesh.bones?.length && !isFaceMakeup(acc)
 
-	/** Roblox always wraps brows and lashes to the head; unwrapped, they sit in it or over the eyes, so they wait for the fit. */
+	/** Roblox always wraps brows and lashes to the head. Unwrapped they sit inside it or over the eyes, so they wait for the fit. */
 	const hideUnfittedFace = (acc: Accessory, obj: MeshTarget) => {
 		if (acc.wrapLayer && isFaceMakeup(acc)) {
 			obj.visible = false
@@ -483,7 +483,7 @@ export const RBXAvatar = (() => {
 
 	const coversRightArm = (acc: Accessory) => ArmCoveringAssetTypes.has(acc.asset.assetTypeId)
 
-	/** A skeleton over bones the avatar poses itself; three only uploads them when asked. */
+	/** A skeleton over bones the avatar poses itself. three only uploads them when asked. */
 	function bindSkeleton(obj: RigMesh, bones: FaceSkinBone[]) {
 		obj.skeleton?.dispose()
 
@@ -498,7 +498,7 @@ export const RBXAvatar = (() => {
 		;(obj as unknown as THREE.SkinnedMesh).bind(skeleton, new THREE.Matrix4())
 	}
 
-	/** three computes SkinnedMesh bounds from skin data even when off; rigid parts have none. */
+	/** three computes SkinnedMesh bounds from skin data even when off. Rigid parts have none. */
 	function useGeometryBoundsWhenUnskinned(obj: THREE.SkinnedMesh) {
 		const self = obj as unknown as RigMesh
 		const base: Partial<Pick<THREE.SkinnedMesh, "computeBoundingBox" | "computeBoundingSphere">> =
@@ -1210,7 +1210,8 @@ export const RBXAvatar = (() => {
 			this.decal.frustumCulled = false
 			this.scene.add(this.decal)
 
-			// Texels no triangle covers (island edges, the default head's mouth slit) showed skin through the smile, so nudged copies pad them.
+			// Texels no triangle covers showed skin through the smile. Island edges and the default head's mouth slit are such texels.
+			// Nudged copies pad them.
 			const directions: [number, number][] = [
 				[1, 0],
 				[-1, 0],
@@ -1357,7 +1358,7 @@ export const RBXAvatar = (() => {
 			"rbxasset://avatar/compositing/R15CompositTorsoBase.mesh",
 	}
 
-	// R6 holds tools by the legacy RightGrip weld, which turns the grip; its rig's grip attachment is not turned.
+	// R6 holds tools by the legacy RightGrip weld, which turns the grip. The R6 rig's grip attachment is not turned.
 	const R6GripCFrame = CFrameToMatrix4(0, -1, 0, 1, 0, 0, 0, 0, 1, 0, -1, 0)
 	// Roblox's R6 pictures stand the root at (0, 18, 22.5) of the saved world facing +Z, and R15 ones at its origin.
 	const R6RootFromSaved = new THREE.Matrix4().makeRotationY(Math.PI).setPosition(0, -18, 22.5)
@@ -1434,7 +1435,7 @@ export const RBXAvatar = (() => {
 
 	const BodyPartEnum = [null, "Torso", "Left Arm", "Right Arm", "Left Leg", "Right Leg"]
 	const R15FolderPriority = ["R15ArtistIntent", "R15", "R15Fixed"]
-	/** Files today's client no longer has, by rbxasset:// path, as Roblox published them; the rest load from the client's CDN. */
+	/** Files today's client no longer has, by rbxasset:// path, as Roblox published them. The rest load from the client's CDN. */
 	const ClientAssets: Record<string, string> = {
 		"rbxasset://fonts/sword.mesh": "rbxassetid://12221720",
 		"rbxasset://textures/SwordTexture.png": "rbxassetid://12224218",
@@ -1646,7 +1647,7 @@ export const RBXAvatar = (() => {
 									this.loadHeadR6(state, child)
 								}
 							} else if (child.ClassName === "MeshPart") {
-								// R6 renders keep it too, at its own size where the classic head sits, on R6's attachments.
+								// R6 renders keep a MeshPart head too. It sits at its own size where the classic head would, on R6's attachments.
 								if (isHead) {
 									this.loadBodyPartsR15(state, [child])
 								}
@@ -1683,7 +1684,7 @@ export const RBXAvatar = (() => {
 						}
 				}
 
-				// A missing texture still shows the item; a missing mesh, which loads as null, does not.
+				// A missing texture still shows the item. A missing mesh, which loads as null, does not.
 				void Promise.allSettled(loaders)
 					.then(() => Promise.all(meshes))
 					.then((loaded) => finish(loaded.every((mesh: unknown) => mesh !== null)))
@@ -2069,7 +2070,7 @@ export const RBXAvatar = (() => {
 			return decals.toSorted((a, b) => a.zIndex - b.zIndex)
 		}
 
-		/** A part's mesh or shape, look and effects, loose ones moved into it included, or null for a part with nothing to show. */
+		/** A part's mesh or shape, look and effects, including loose effects moved into it. Null for a part with nothing to show. */
 		readPart(part: ModelInst, loose: readonly object[] = []): Accessory | null {
 			let baseColor: Vector3Tuple | undefined = part.Color || part.Color3uint8
 			if (!baseColor) {
@@ -2268,7 +2269,7 @@ export const RBXAvatar = (() => {
 	const invalidRenderMetaAssetIds: Record<number, boolean> = {}
 	const invalidLayeredAssetIds: Record<number, boolean> = {}
 
-	/** Notes the assets a refused render names; true if any is new. */
+	/** Notes the assets a refused render names. True if any is new. */
 	const noteRenderErrors = (errors: unknown[]) => {
 		let learned = false
 
@@ -2359,7 +2360,7 @@ export const RBXAvatar = (() => {
 		failedToResolveAllAccessories?: boolean
 	}
 
-	/** How a fit ended; "retry" is for a rig that changed under it, which a moment fixes. */
+	/** How a fit ended. "retry" is for a rig that changed under it, which a moment fixes. */
 	type LayeredOutcome =
 		| { kind: "done" }
 		| { kind: "failed"; reason: FitFailure }
@@ -2422,7 +2423,7 @@ export const RBXAvatar = (() => {
 		// declare, as ES2022 fields would reset what the constructor and init set.
 		declare root: THREE.Group
 		declare animator: InstanceType<typeof RBXAnimator>
-		/** Plays only the tool hold and still pose, which stay on while animations are disabled, as in Roblox's still pictures. */
+		/** Plays only the tool hold and still pose. These stay on while animations are disabled, as in Roblox's still pictures. */
 		declare poseAnimator: InstanceType<typeof RBXAnimator>
 		declare toolHold: {
 			key: string
@@ -2465,7 +2466,7 @@ export const RBXAvatar = (() => {
 		declare layeredCurrentRequest?: LayeredRequest | null
 		declare layeredFinishedRequest?: LayeredRequest | null
 		declare layeredFailedRequest?: LayeredRequest | null
-		/** Why Roblox's renderer gave up on the fit; layered clothing shows unfitted until a retry. */
+		/** Why Roblox's renderer gave up on the fit. Layered clothing shows unfitted until a retry. */
 		declare layeredFitFailed?: FitFailure | null
 		declare hasInvalidLayeredClothing?: boolean | undefined
 		declare hasInvalidAutoSkinnedAccessories?: boolean
@@ -2473,9 +2474,9 @@ export const RBXAvatar = (() => {
 		declare animationsDisabled?: boolean
 		/** Posed as in Roblox's 2D pictures, which stand R15 in an idle pose. */
 		declare thumbnailPosing?: boolean
-		/** The outfit's idle animation, whose pose Roblox's 2D pictures stand in; set by the previewer. */
+		/** The outfit's idle animation, whose pose Roblox's 2D pictures stand in. Set by the previewer. */
 		declare idleAnimation?: number | null
-		/** Roblox's default shirt and pants, worn when its rule asks; set by the previewer. */
+		/** Roblox's default shirt and pants, worn when its rule asks. Set by the previewer. */
 		declare defaultClothing?: { rule: DefaultClothing; shirt: AvatarAsset; pants: AvatarAsset } | null
 
 		constructor() {
@@ -2651,7 +2652,7 @@ export const RBXAvatar = (() => {
 			return texture
 		}
 
-		/** The rigs everything hangs on; without them nothing can show, so a failure is reported. */
+		/** The rigs everything hangs on. Without them nothing can show, so a failure is reported. */
 		loadBase() {
 			this.baseFailed = false
 
@@ -2752,7 +2753,7 @@ export const RBXAvatar = (() => {
 				if (!pending.length) {
 					if (!finalCheck) {
 						finalCheck = true
-						this.update() // force load new accessories, if necessary
+						this.update()
 						continue
 					}
 
@@ -2853,7 +2854,7 @@ export const RBXAvatar = (() => {
 						.multiply(joint.skinnedPoseMatrix)
 						.invert()
 
-					// scale a bit with parent so it looks better when changing scales
+					// Follows the parent's scale, which looks better while scales change.
 					const initialScale = obj.rbxLayered?.initialScale
 
 					if (initialScale && parent) {
@@ -2885,7 +2886,7 @@ export const RBXAvatar = (() => {
 		followFace(acc: WornAccessory, head: RigPart) {
 			const headMesh = head.rbxMesh
 			const mesh = acc.obj.rbxMesh
-			// The rig is shared by every head with this mesh, so it only holds our pose when our head just set it.
+			// Every head with this mesh shares the rig. It only holds this head's pose right after this head set it.
 			const rig = acc.wrapLayer && head.rbxBones ? faceRigOf(headMesh) : null
 
 			if (
@@ -3581,7 +3582,7 @@ export const RBXAvatar = (() => {
 							if (part.rbxMeshLoading === meshId) {
 								delete part.rbxMeshLoading
 
-								// A mesh that failed to parse is null; one bad asset can't take the preview down.
+								// A mesh that failed to parse is null. One bad asset can't take the preview down.
 								if (!mesh) {
 									return
 								}
@@ -3598,7 +3599,7 @@ export const RBXAvatar = (() => {
 					}
 				}
 
-				// Only one part per bodypart determines the used MeshPart.TextureId
+				// One part per body part decides the MeshPart.TextureId.
 				let textureId = bodypart.texId
 
 				switch (part.name) {
@@ -3645,11 +3646,11 @@ export const RBXAvatar = (() => {
 					material.map = pbrMap ?? null
 					material.needsUpdate = true
 
-					// only draw bodycolor if alphamode = 0
+					// Body colour only shows under AlphaMode 0.
 					pbrMap?.setSourceEnabled(0, bodypart.pbrAlphaMode === 0)
 
 					if (bodypart.pbrAlphaMode === 1) {
-						// Transparent
+						// AlphaMode.Transparent
 						material.transparent = true
 					}
 				} else {
@@ -3724,7 +3725,7 @@ export const RBXAvatar = (() => {
 					scalePosition(att.bakedCFrame.copy(att.cframe), att.parent.rbxScaleMod)
 				}
 
-				// Scale rootjoint so that the lowest hip joint aligns with bottom of rootpart
+				// Scales the root joint so the lowest hip lines up with the bottom of the root part.
 				if (this.playerType === "R15") {
 					const rootJoint = jointNamed("LowerTorso")
 					const rightHip = jointNamed("RightUpperLeg")
@@ -3911,7 +3912,7 @@ export const RBXAvatar = (() => {
 						.copy(attachment.bakedCFrame)
 						.multiply(scalePosition(tempMatrix.copy(attCFrame), acc.obj.rbxScaleMod))
 				} else {
-					// Legacy hats, position is not scaled
+					// A legacy hat's position is not scaled.
 					acc.bakedCFrame.makeTranslation(0, 0.5, 0)
 
 					if (acc.legacyHatCFrame) {
@@ -3941,7 +3942,7 @@ export const RBXAvatar = (() => {
 					acc.bakedCFrame.setPosition(tempVector)
 				}
 
-				// Mesh offset (not scaled)
+				// The mesh offset is not scaled.
 				if (acc.offset) {
 					acc.bakedCFrame.multiply(tempMatrix.makeTranslation(...acc.offset))
 				}
@@ -3972,7 +3973,7 @@ export const RBXAvatar = (() => {
 			)
 		}
 
-		/** The body as the fit left it, skinned to the rig's joints: R15+ parts by their own skin, others each as one bone. */
+		/** The body as the fit left it, skinned to the rig's joints. R15+ parts keep their own skin. Other parts are each one bone. */
 		_bodySkinSources(): BodySkinSources {
 			const names: string[] = []
 			const indexOf = (name: string) => {
@@ -4039,7 +4040,7 @@ export const RBXAvatar = (() => {
 
 		/**
 		 * Raises the right arm while a tool is held, unless clothing on that arm can't follow it.
-		 * Posed as in Roblox's 2D pictures, R15 also stands in its idle pose, and a tool's ThumbnailPose replaces the hold.
+		 * Posed as in Roblox's 2D pictures, R15 also stands in its idle pose. A tool's ThumbnailPose then replaces the hold.
 		 */
 		updateToolHold() {
 			const holding =
@@ -4054,7 +4055,7 @@ export const RBXAvatar = (() => {
 				null
 			const holdId =
 				!holding || pose ? null : this.playerType === "R6" ? ToolHoldAnims.R6 : ToolHoldAnims.R15
-			// Roblox's fallback idle pose gives way to a plain tool hold; an equipped idle's pose doesn't.
+			// Roblox's fallback idle pose gives way to a plain tool hold. An equipped idle's pose doesn't.
 			const idleAsset = !posing ? null : (this.idleAnimation ?? (holdId ? null : 0))
 			const key = `${holdId}/${idleAsset}`
 
@@ -4111,8 +4112,8 @@ export const RBXAvatar = (() => {
 
 		/**
 		 * Grows box by every part's own box, as Roblox measures a model's extents: part sizes, not meshes.
-		 * With only, just the parts and accessories it picks, the latter by the part they hang from; layered false leaves out
-		 * layered clothing, whose part box can be far bigger than what it wraps.
+		 * `only` limits it to the parts and accessories it picks. Accessories are picked by the part they hang from.
+		 * `layered` false leaves out layered clothing, whose part box can be far bigger than what it wraps.
 		 */
 		expandByPartBoxes(
 			box: THREE.Box3,
@@ -4125,7 +4126,7 @@ export const RBXAvatar = (() => {
 			const partSize = new THREE.Vector3()
 			this.root.updateWorldMatrix(true, false)
 
-			// Roblox leaves see-through parts out, the HumanoidRootPart among them, which stays standing in a lying pose.
+			// Roblox leaves out see-through parts. That includes the HumanoidRootPart, which stays standing in a lying pose.
 			for (const part of Object.values(this.parts)) {
 				if (
 					(part.rbxBodypart.opacity ?? 1) <= 0 ||
@@ -4154,7 +4155,7 @@ export const RBXAvatar = (() => {
 				const limb = acc.parent
 				const target = limb.rbxBodypart.wrapTarget
 
-				// Roblox leaves a layered accessory's part where its import origin meets its body part's, at its own size, wherever its attachment is.
+				// Roblox leaves a layered accessory's part at its own size, with its import origin on its body part's. Its attachment doesn't move it.
 				if (this.playerType === "R15" && acc.wrapLayer && target) {
 					placeLayeredPart(
 						partMatrix,
@@ -4331,7 +4332,7 @@ export const RBXAvatar = (() => {
 			useGeometryBoundsWhenUnskinned(mesh)
 			mesh.matrixAutoUpdate = false
 			mesh.frustumCulled = false
-			// Shown once its mesh loads; a part with only effects has none to wait for.
+			// Shown once its mesh loads. A part with only effects has none to wait for.
 			mesh.visible = !acc.meshId && acc.effects.length > 0
 			mesh.castShadow = true
 
@@ -4425,7 +4426,7 @@ export const RBXAvatar = (() => {
 					}
 
 					if (accessories.length >= 10) {
-						// too many: drop the first one of lower or equal priority
+						// Full, so the first one of lower or equal priority goes.
 						const index = accessories.findIndex(
 							(x) =>
 								!this.accessories.find(
@@ -4475,7 +4476,7 @@ export const RBXAvatar = (() => {
 
 			const scales = { ...this.scales }
 
-			// sort assets by id for hashing
+			// Sorted so the same assets hash the same.
 			accessories.sort((a, b) => b.id - a.id)
 			bodyparts.sort((a, b) => b.id - a.id)
 
@@ -4494,7 +4495,7 @@ export const RBXAvatar = (() => {
 			}
 
 			if (!request) {
-				// Nothing layered is worn any more; one still loading keeps its failure.
+				// Nothing layered is worn any more. One still loading keeps its failure.
 				if (request === null && this.layeredFitFailed) {
 					this.layeredFitFailed = null
 					this.layeredFailedRequest = null
@@ -4624,7 +4625,7 @@ export const RBXAvatar = (() => {
 					},
 				}
 
-				// sort assets in case roblox's cache cares about the order
+				// Sorted in case Roblox's cache cares about the order.
 				body.avatarDefinition.assets.sort((a, b) => b.id - a.id)
 
 				if (!cachedHash) {
@@ -4783,7 +4784,7 @@ export const RBXAvatar = (() => {
 				.invert()
 				.premultiply(anchorMatrix)
 
-			// The character seems to sit at (0, 100.01 + AABB.Size.Y / 2, 0), so the anchor may be skippable.
+			// The character seems to sit at (0, 100.01 + AABB.Size.Y / 2, 0). The anchor may not be needed.
 
 			const transform = new THREE.Matrix4()
 			const vertex = new THREE.Matrix4()
@@ -4874,7 +4875,7 @@ export const RBXAvatar = (() => {
 			const distanceTo = (group: ObjGroup, matrix: THREE.Matrix4) =>
 				centreOf(group, tempVector).distanceToSquared(position.setFromMatrixPosition(matrix))
 
-			/** Whether the group sits inside the part, so it is the part as a mesh we don't have. */
+			/** Whether the group sits inside the part, which makes it the part as a mesh not loaded here. */
 			const isWithin = (group: ObjGroup, part: RigPart) => {
 				transform.copy(part.layeredMatrix).invert().multiply(inverseRenderMatrix)
 				const local = centreOf(group, tempVector).applyMatrix4(transform)
@@ -5002,7 +5003,7 @@ export const RBXAvatar = (() => {
 					continue
 				}
 
-				// If the whole part was hidden by HSR, it doesn't get added into the render
+				// A part that HSR hides entirely is left out of the render.
 				if (numEmptyPartsAccepted > 0) {
 					numEmptyPartsAccepted -= 1
 				} else {
@@ -5068,7 +5069,7 @@ export const RBXAvatar = (() => {
 					}
 				}
 
-				// The render can split a skinned mesh into pieces, copying the vertices they share, with every face kept.
+				// The render can split a skinned mesh into pieces. Shared vertices are copied and every face is kept.
 				if (matches.length === 0) {
 					obj.layeredMatrix.multiplyMatrices(
 						must(acc.parent, "parent").layeredMatrix,
@@ -5200,7 +5201,7 @@ export const RBXAvatar = (() => {
 					obj.geometry.setAttribute("normal", new THREE.BufferAttribute(normals, 3))
 
 					if (doAutoSkinHack) {
-						// uvs got potentially scrambled, so overwrite them
+						// The render may have scrambled the uvs.
 						obj.geometry.setAttribute(
 							"uv",
 							new THREE.BufferAttribute(Float32Array.from(group.uvs), 2),
@@ -5211,7 +5212,7 @@ export const RBXAvatar = (() => {
 						}
 					}
 
-					// drops hidden faces; face order doesn't matter
+					// Hidden faces are dropped. Face order doesn't matter.
 					const faces = Uint32Array.from(group.faces)
 
 					if (mapping) {

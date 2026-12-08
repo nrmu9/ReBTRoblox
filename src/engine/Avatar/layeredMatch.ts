@@ -1,6 +1,6 @@
-/** How far apart, in uv, a render vertex and its mesh vertex may be; the render rounds its uvs. */
+/** How far apart, in uv, a render vertex and its mesh vertex may be. The render rounds its uvs. */
 const UV_TOLERANCE = 0.005
-/** Uvs this close are the same uv; the render writes 6 decimals. */
+/** Uvs this close are the same uv. The render writes 6 decimals. */
 const UV_SAME = 1e-5
 
 /**
@@ -56,7 +56,7 @@ export const matchVerticesByUv = (
 					const dz = (meshPositions[j * 3 + 2] ?? 0) - (groupPositions[i * 3 + 2] ?? 0)
 					const distance = dx * dx + dy * dy + dz * dz
 
-					// A closer uv wins; among the same uv, the closer position.
+					// A closer uv wins. Among the same uv, the closer position.
 					if (uvDistance < bestUv - UV_SAME || distance < bestDistance) {
 						bestUv = Math.min(bestUv, uvDistance)
 						bestDistance = distance

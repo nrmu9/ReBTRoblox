@@ -64,7 +64,7 @@ export type FaceControlName = (typeof FACE_CONTROLS)[keyof typeof FACE_CONTROLS]
 /** A FaceControls property's value, 0 to 1. */
 export type FaceControlReader = (name: FaceControlName) => number
 
-/** The skeleton's bones, as the avatar keeps them; only matrixWorld times inverse is skinned. */
+/** The skeleton's bones, as the avatar keeps them. Only matrixWorld times inverse is skinned. */
 export interface FaceSkinBone {
 	name?: string | undefined
 	matrixWorld: THREE.Matrix4
@@ -92,7 +92,7 @@ const DEG = Math.PI / 180
 const tempMatrix = new THREE.Matrix4()
 const tempEuler = new THREE.Euler()
 
-/** Poses a head's face bones from FaceControls values; precomputed per mesh, so a frame only sums columns. */
+/** Poses a head's face bones from FaceControls values. Precomputed per mesh, so a frame only sums columns. */
 export class FaceRig {
 	declare controls: (FaceControlName | null)[]
 	declare correctives: number[][]
@@ -275,7 +275,7 @@ export class FaceRig {
 		}
 	}
 
-	/** After the avatar sets its bones; leaves them untouched when every control is 0. */
+	/** After the avatar sets its bones. Leaves them untouched when every control is 0. */
 	pose(read: FaceControlReader, skin: FaceSkinBone[], isJoint: (name: string) => boolean) {
 		if (this.updateWeights(read)) {
 			this.solve()
@@ -327,12 +327,12 @@ export interface HeadSurface {
 	movable: ArrayLike<boolean>
 }
 
-/** Per bound vertex, up to 4 head bones and their weights; -1 pads. */
+/** Per bound vertex, up to 4 head bones and their weights. -1 pads. */
 export interface SurfaceBinding {
 	vertices: Uint32Array
 	bones: Int32Array
 	weights: Float32Array
-	/** Per vertex given, how far its nearest head vertex is; NaN when none is in range. */
+	/** Per vertex given, how far its nearest head vertex is. NaN when none is in range. */
 	distances: Float32Array
 }
 
@@ -413,7 +413,7 @@ class SurfaceGrid {
 		return (cx * sy + cy) * sz + cz
 	}
 
-	/** Calls back with each head vertex and its squared distance, in cells up to `ring` around the point, or only that ring. */
+	/** Calls back with each head vertex and its squared distance. Covers cells up to `ring` around the point, or only that ring. */
 	visit(
 		x: number,
 		y: number,
@@ -612,7 +612,7 @@ interface SurfaceBlend {
 
 /**
  * Moves a layered accessory worn on a head with the head's face.
- * Bones the head also has, as eyebrows and eyelashes are skinned, take the head's pose. When following the surface,
+ * Bones the head also has take the head's pose, as with skinned eyebrows and eyelashes. When following the surface,
  * each bone the head lacks takes the pose of the head under its vertices, so its part of the mesh moves as one.
  */
 export class FaceFollower {
@@ -663,7 +663,7 @@ export class FaceFollower {
 		this.boundTo = new THREE.Matrix4()
 	}
 
-	/** After the avatar sets the accessory's bones this frame; leaves them untouched while the face rests. */
+	/** After the avatar sets the accessory's bones this frame. Leaves them untouched while the face rests. */
 	pose(
 		skin: FaceSkinBone[],
 		head: FaceFollowTarget,
@@ -863,10 +863,10 @@ export class FaceFollower {
 	}
 }
 
-/** A piece's roots are its vertices in this nearest part of its spread of distances from the head, or this near. */
+/** A piece's roots are its vertices nearly as close to the head as its nearest one. The margin is this share of its range of distances, or this much if larger. */
 const ROOT_SHARE = 0.1
 const ROOT_REACH = 0.004
-/** A patch of roots this steep off the lid's line, seen from the root moving most as the eyes close, is a strand resting on the skin. */
+/** A patch of roots this steep off the lid's line is a strand resting on the skin. The slope is seen from the root that moves most as the eyes close. */
 const ROOT_SLOPE = Math.tan(30 * DEG)
 
 const unionFind = (count: number) => {
@@ -892,9 +892,10 @@ const unionFind = (count: number) => {
 }
 
 /**
- * Per vertex, the vertex whose skin it takes: itself on the roots of its connected piece, the ones nearest the head,
- * otherwise the nearest root, so a lash strand moves with its root rather than stretching to the skin under its tip.
- * Given each vertex's motion as the eyes close, a strand lying up the lid toward the brow keeps only its lid end's roots.
+ * Per vertex, the vertex whose skin it takes. The roots of a connected piece are its vertices nearest the head, and
+ * they take their own. The rest take the nearest root's, so a lash strand moves with its root rather than stretching
+ * to the skin under its tip. Given each vertex's motion as the eyes close, a strand lying up the lid toward the brow
+ * keeps only the roots at its lid end.
  */
 export const rootsOf = (
 	positions: ArrayLike<number>,
@@ -1053,9 +1054,9 @@ export const rootsOf = (
 export class FaceAutoSkin {
 	declare head: Mesh
 	declare rig: FaceRig
-	/** Lash strands move with their roots; brows lie on the skin and follow it everywhere. */
+	/** Lash strands move with their roots. Brows lie on the skin and follow it everywhere. */
 	declare strands: boolean
-	/** Per proxy bone, the head bone it poses like; -1 for the one that stays put. */
+	/** Per proxy bone, the head bone it poses like. -1 for the one that stays put. */
 	declare proxies: number[]
 	declare bones: FaceSkinBone[]
 	declare toHead: THREE.Matrix4
@@ -1078,7 +1079,7 @@ export class FaceAutoSkin {
 		this.boundTo = new THREE.Matrix4()
 	}
 
-	/** Poses the proxy bones after the head's this frame; false while the face rests, when the mesh can stay rigid. */
+	/** Poses the proxy bones after the head's this frame. False while the face rests, when the mesh can stay rigid. */
 	pose(head: FaceFollowTarget, accessory: FaceFollowTarget) {
 		const rig = this.rig
 
@@ -1285,7 +1286,7 @@ export class AvatarFace {
 		this.time = 0
 	}
 
-	/** A previewed mood wins over the outfit's; null clears that source. */
+	/** A previewed mood wins over the outfit's. Null clears that source. */
 	setMood(source: MoodSource, assetId: number | null) {
 		this.moods[source] = assetId
 

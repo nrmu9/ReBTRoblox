@@ -61,7 +61,7 @@ interface Look {
 	roughness: number
 	/** How far the height bumps the normals. */
 	bump: number
-	/** Draws the tile; a material without one only changes the shine. */
+	/** Draws the tile. A material without one only changes the shine. */
 	draw?: (seed: number) => Pattern
 }
 
@@ -98,7 +98,7 @@ const noise = (x: number, y: number, px: number, py: number, seed: number) => {
 	return a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy
 }
 
-/** Fractal noise over the tile, about 0 to 1; cx and cy cells across for the first octave. */
+/** Fractal noise over the tile, about 0 to 1. cx and cy cells across for the first octave. */
 const fbm = (u: number, v: number, cx: number, cy: number, octaves: number, seed: number) => {
 	let sum = 0
 	let amp = 1
@@ -626,13 +626,13 @@ export interface MaterialSurface {
 	map: THREE.Texture | null
 	normalMap: THREE.Texture | null
 	roughness: number
-	/** Studs one tile covers; 0 without a tile. */
+	/** Studs one tile covers. 0 without a tile. */
 	studs: number
 }
 
 const surfaces = new Map<Material, MaterialSurface>()
 
-/** What a material adds to a bare part, shared by every part of that material; null for nothing. */
+/** What a material adds to a bare part, shared by every part of that material. Null for nothing. */
 export const materialSurface = (material: Material): MaterialSurface | null => {
 	const look = LOOKS[material]
 

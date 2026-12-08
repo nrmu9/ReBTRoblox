@@ -11,7 +11,7 @@ export interface CompositeSource {
 	getImage(): CanvasImageSource
 }
 
-/** The clothing slots the composites draw; the avatar's sources hold more than these. */
+/** The clothing slots the composites draw. The avatar's sources hold more than these. */
 export interface CompositeSources {
 	pants: CompositeSource
 	shirt: CompositeSource
@@ -26,7 +26,7 @@ export const RBXComposites = (() => {
 
 	const rendererSize = new THREE.Vector2()
 
-	/** Draws a scene onto a 2d canvas; the renderer's own only grows, as resizing it waits on the GPU. */
+	/** Draws a scene onto a 2d canvas. The renderer's own only grows, as resizing it waits on the GPU. */
 	const renderInto = (
 		renderer: THREE.WebGLRenderer,
 		ctx: CanvasRenderingContext2D,

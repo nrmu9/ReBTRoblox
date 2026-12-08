@@ -41,7 +41,7 @@ const DefaultHeadR15 = {
 	},
 	cageMeshId: "rbxassetid://76523574292282",
 	cageOrigin: [0, 0.0353240966796875, 0.012235403060913086],
-	// Not known from the file; Roblox's renders put the frame it makes with cageOrigin on the mesh's Root bone.
+	// Not known from the file. Roblox's renders put the frame it makes with cageOrigin on the mesh's Root bone.
 	importOrigin: [0, -2.5723741, -0.0122254],
 } as const satisfies {
 	meshId: string
@@ -207,7 +207,7 @@ export const RBXAvatarRigs = (() => {
 		loadPromise: null as Promise<void> | null,
 		loaded: false,
 
-		/** Rejects when the rigs can't be had; a later call tries again. */
+		/** Rejects when the rigs can't be had. A later call tries again. */
 		load(): Promise<void> {
 			if (this.loadPromise) {
 				return this.loadPromise

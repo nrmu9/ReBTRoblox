@@ -21,9 +21,9 @@ export interface TransferredSkin {
 	skinWeights: Float32Array
 }
 
-/** Studs between the surface's points; finer than the body's own triangles, so a vertex finds the surface and not a far corner. */
+/** Studs between the surface's points. Finer than the body's own triangles, so a vertex finds the surface and not a far corner. */
 export const SURFACE_SPACING = 0.12
-/** How far, in studs, past the nearest body point a vertex still takes weight from, so neighbours never tear apart at joints. */
+/** How far past the nearest body point, in studs, a vertex still takes weight from. It keeps neighbours from tearing apart at joints. */
 export const SKIN_REACH = 0.2
 
 /** Up to 4 strongest bones of the sums, normalized, into the slots at `at`. */
@@ -103,7 +103,7 @@ export const sampleSurface = (
 			weights.push(...slotWeights)
 		}
 
-		// Corners once each; triangles only add the points between them.
+		// Corners once each. Triangles only add the points between them.
 		for (let vertex = 0; vertex < p.length / 3; vertex++) {
 			positions.push(p[vertex * 3] ?? 0, p[vertex * 3 + 1] ?? 0, p[vertex * 3 + 2] ?? 0)
 			add(vertex, 1)
@@ -235,15 +235,15 @@ class PointGrid {
 		return Math.min(size - 1, Math.max(0, Math.floor((value - (this.min[axis] ?? 0)) / this.cell)))
 	}
 
-	/** How far a point is from a cell along one axis; 0 inside it. */
+	/** How far a point is from a cell along one axis. 0 inside it. */
 	gap(value: number, index: number, axis: number) {
 		const low = (this.min[axis] ?? 0) + index * this.cell
 		return Math.max(0, low - value, value - low - this.cell)
 	}
 
 	/**
-	 * Calls back with each point and its squared distance, in cells up to `ring` around the point, or only that ring,
-	 * skipping cells farther than `within`.
+	 * Calls back with each point and its squared distance. Covers cells up to `ring` around the point, or only that ring.
+	 * Skips cells farther than `within`.
 	 */
 	visit(
 		x: number,
@@ -305,7 +305,7 @@ class PointGrid {
 	}
 }
 
-/** The surface's points merged by cells of `spacing`, each the mean of its points with their bones summed, and the point nearest that mean. */
+/** The surface's points merged by cells of `spacing`. Each is the mean of its points with their bones summed, plus the point nearest that mean. */
 export const coarsen = (
 	surface: BodySurface,
 	spacing: number,
@@ -371,7 +371,7 @@ export const coarsen = (
 
 /** Points farther apart than the fine surface's, for vertices hanging far from the body, where weights change slowly. */
 const COARSE_SPACING = 0.3
-/** From this far off the body, a vertex blends over to the coarse surface, all of the way by FAR + BAND. */
+/** From this far off the body, a vertex starts blending over to the coarse surface. It is fully there by FAR + BAND. */
 const FAR = 0.35
 const BAND = 0.15
 
@@ -426,7 +426,7 @@ class SurfaceSearch {
 		}
 	}
 
-	/** Distance to the nearest point; the last vertex's nearest bounds the search, as neighbouring vertices come in order. */
+	/** Distance to the nearest point. The last vertex's nearest bounds the search, as neighbouring vertices come in order. */
 	distanceTo(x: number, y: number, z: number, cap = Infinity) {
 		const p = this.surface.positions
 		const grid = this.grid

@@ -184,7 +184,7 @@ let s3tc: boolean | null = null
 /** A client file's path, lowercase with forward slashes, as rbxasset:// urls may vary. */
 const pathOf = (url: string) => clientPath(url)?.join("/") ?? ""
 
-// In Roblox's pictures these take their colour from the effect alone; the texture only shapes them.
+// In Roblox's pictures these take their colour from the effect alone. The texture only shapes them.
 const ALPHA_ONLY = new Set([pathOf(SMOKE_TEXTURE), "textures/particles/fire_sparks_main.dds"])
 // Unlike the flames, these are saved with plain alpha, and so are their published copies.
 const STRAIGHT_COPIES = new Set([pathOf(SMOKE_TEXTURE), pathOf(SPARKLES_TEXTURE)])
@@ -202,7 +202,7 @@ const clientColour = (path: string, dds: DdsImage): DdsColour => {
 	return colour
 }
 
-/** A client DDS, or an image; Roblox's DDS files say themselves whether their colour is already multiplied by alpha. */
+/** A client DDS, or an image. Roblox's DDS files say themselves whether their colour is already multiplied by alpha. */
 const loadTexture = async (url: string): Promise<THREE.Texture | null> => {
 	const path = pathOf(url)
 	const clientDds = path.endsWith(".dds")
@@ -260,7 +260,7 @@ const ribbon = (inst: Inst, handle: Inst): RibbonSource | null => {
 	}
 }
 
-/** The first of the names that holds a number; files keep some as name_xml. */
+/** The first of the names that holds a number. Files keep some as name_xml. */
 export const prop = (instance: object | null | undefined, names: string[], fallback: number) => {
 	const inst = instance && view(instance)
 
@@ -534,10 +534,10 @@ const looseIn = (inst: Inst, out: Inst[]) => {
 	return out
 }
 
-/** Particle effects under a container's scripts and folders, not in any part; Roblox's thumbnailer moves them to the nearest part. */
+/** Particle effects under a container's scripts and folders rather than a part. Roblox's thumbnailer moves them to the nearest part. */
 export const looseEffects = (container: object): readonly object[] => looseIn(view(container), [])
 
-/** Each placed in the Handle's space; handle is the accessory's Handle instance, and loose are effects moved into it. */
+/** Each placed in the Handle's space. `loose` are effects moved into the Handle. */
 export const collectEffects = (handleInstance: object, loose: readonly object[] = []): EffectSource[] => {
 	const handle = view(handleInstance)
 	const size = color3(handle["Size"] ?? handle["size"], [1, 1, 1])
@@ -774,7 +774,7 @@ const FRAGMENT = `
 
 		vec3 rgb = texel.rgb * vColor;
 
-		// Only the blended part dims what is behind; Roblox's pictures give pure light its texture's alpha, or its brightness if more.
+		// Only the blended part dims what is behind. Roblox's pictures give pure light its texture's alpha or its brightness, whichever is more.
 		float glow = min(1.0, max(rgb.r, max(rgb.g, rgb.b)));
 		gl_FragColor = vec4(rgb, uEmission < 1.0 ? texel.a * (1.0 - uEmission) : max(texel.a, glow));
 	}
@@ -1209,7 +1209,7 @@ class Emitter {
 		}
 	}
 
-	/** By the last camera, a frame behind, which does not show. */
+	/** By the last camera. Being a frame behind does not show. */
 	private sort(world: THREE.Matrix4) {
 		const order = this.order
 
@@ -1582,7 +1582,7 @@ const tempB = new THREE.Vector3()
 const tempAxisA = new THREE.Vector3()
 const tempAxisB = new THREE.Vector3()
 
-/** Bent along each attachment's X axis by its curve size; width lies along their Y axes. */
+/** Bent along each attachment's X axis by its curve size. Width lies along their Y axes. */
 class BeamRuntime {
 	readonly ribbon: Ribbon
 	private readonly source: BeamSource
@@ -1658,7 +1658,7 @@ class BeamRuntime {
 				distance += section.center.distanceTo(previous.center)
 			}
 
-			// Stretch fits repeats along it; the others repeat every so many studs.
+			// Stretch fits repeats along it. The others repeat every so many studs.
 			section.u =
 				source.textureMode === 0
 					? t * source.textureLength
@@ -1828,12 +1828,12 @@ export class AccessoryEffects {
 		return out.premultiply(handle)
 	}
 
-	/** At the next update, the particles start over and run `frames` frames of 1/60 s where they are then, and trails start empty. */
+	/** At the next update, the particles start over and run `frames` frames of 1/60 s where they are then. Trails start empty. */
 	fastForward(frames: number) {
 		this.ahead = frames
 	}
 
-	/** `handle` is the Handle's place in the avatar's space without scale; `centre` is the body's, which lights tint by how near they are. */
+	/** `handle` is the Handle's place in the avatar's space without scale. `centre` is the body's, and lights tint by how near they are to it. */
 	update(handle: THREE.Matrix4, scale: number, visible: boolean, centre: THREE.Vector3) {
 		const now = performance.now() / 1000
 		// After a pause the preview catches up gently instead of in one jump.

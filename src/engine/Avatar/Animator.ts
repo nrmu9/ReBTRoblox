@@ -597,7 +597,7 @@ export const RBXAnimator = (() => {
 			this.updateFace()
 		}
 
-		/** Higher priorities fill each property first; what they leave is for lower ones, then the mood. */
+		/** Higher priorities fill each property first. What they leave is for lower ones, then the mood. */
 		updateFace() {
 			this.faceValues.clear()
 			this.faceWeights.clear()

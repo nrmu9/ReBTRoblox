@@ -16,7 +16,7 @@ export enum Primitive {
 // Part.Shape (PartType)
 const PartType = { Ball: 0, Block: 1, Cylinder: 2, Wedge: 3 } as const
 
-/** Parts whose Shape picks their shape; a VehicleSeat has no Shape and is a block. */
+/** Parts whose Shape picks their shape. A VehicleSeat has no Shape and is a block. */
 const ShapedClassNames = new Set(["Part", "Seat", "VehicleSeat"])
 
 // SpecialMesh.MeshType
@@ -113,7 +113,7 @@ export const partPrimitive = (
 	}
 }
 
-/** A SpecialMesh, BlockMesh or CylinderMesh that shapes its part instead of loading a file; Scale multiplies the part's Size. */
+/** A SpecialMesh, BlockMesh or CylinderMesh that shapes its part instead of loading a file. Scale multiplies the part's Size. */
 export const meshPrimitive = (
 	className: string,
 	meshType: number | undefined,

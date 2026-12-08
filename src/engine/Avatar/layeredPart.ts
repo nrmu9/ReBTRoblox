@@ -11,7 +11,7 @@ const bonePlaced = new THREE.Matrix4()
 
 /**
  * Where Roblox leaves a layered accessory's part: with its import origin on that of the body part it attaches to.
- * part is that body part's CFrame, bone the bones the attachment sits under, if any, and partScale the part's scale.
+ * `part` is that body part's CFrame. `bone` is the bones the attachment sits under, if any. `partScale` is the part's scale.
  */
 export const placeLayeredPart = (
 	out: THREE.Matrix4,
