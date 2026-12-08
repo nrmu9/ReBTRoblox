@@ -1,7 +1,9 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import {
+	chooseLocalStore,
 	createLocalStore,
+	inPrivateWindow,
 	recordKey,
 	SWEPT_AT_KEY,
 	type SiteStorage,
@@ -348,4 +350,70 @@ test("the page world reaches only its own keys, with checked values", () => {
 			1: { playerCount: 1, totalUpVotes: 2, totalDownVotes: 3 },
 		},
 	)
+})
+
+test("private windows keep values in the site's storage, in the old format", async () => {
+	const now = Date.now()
+	const { map, site } = fakeSite({
+		"ReBTRoblox:dislikedPlaces": '["4"]',
+		"ReBTRoblox:groupVisits-1": `expires=${now - 1};3`,
+		"ReBTRoblox:pageSettings": "{}",
+	})
+	const area = fakeArea({ [recordKey("hiding")]: { dislikedPlaces: { value: ["9"] } } })
+	const reads: unknown[] = []
+	const store = chooseLocalStore(true, () => site)
+
+	await store.start({
+		area: { ...area.tab(), get: async (keys) => (reads.push(keys), {}) },
+		site,
+	})
+	assert.ok(store.isReady)
+	assert.deepEqual(store.getItem("dislikedPlaces"), ["4"])
+	assert.equal(store.getItem("groupVisits-1"), null)
+	assert.ok(!map.has("ReBTRoblox:groupVisits-1"), "expired values go as they are read")
+
+	store.setItem("searchHistory", [{ label: "a" }])
+	store.setItem("groupVisits-2", 6, { expires: now + 60e3 })
+	store.setItem("hasPlus-3", true)
+	store.removeItem("dislikedPlaces")
+	await store.flush()
+
+	assert.equal(map.get("ReBTRoblox:searchHistory"), '[{"label":"a"}]')
+	assert.equal(map.get("ReBTRoblox:groupVisits-2"), `expires=${now + 60e3};6`)
+	assert.equal(store.getItem("groupVisits-2"), 6)
+	assert.ok(!map.has("ReBTRoblox:dislikedPlaces"))
+	assert.deepEqual(store.keysOf("groupVisits-"), ["groupVisits-2"])
+	assert.deepEqual(store.keysOf("hasPlus-"), ["hasPlus-3"])
+
+	assert.deepEqual(reads, [], "nothing read from extension storage")
+	assert.equal(area.writes.length, 0, "nothing written to extension storage")
+	assert.ok(!map.has(MOVED_KEY), "no move")
+	assert.ok(map.has("ReBTRoblox:pageSettings"))
+})
+
+test("regular windows use extension storage", async () => {
+	const { map, site } = fakeSite({})
+	const area = fakeArea({ [SWEPT_AT_KEY]: Date.now() })
+	const store = chooseLocalStore(false, () => site)
+
+	await store.start({ area: area.tab(), site })
+	store.setItem("searchHistory", [{ label: "a" }])
+	await store.flush()
+
+	assert.deepEqual(area.data[recordKey("search")], { searchHistory: { value: [{ label: "a" }] } })
+	assert.ok(!map.has("ReBTRoblox:searchHistory"))
+})
+
+test("a private window is told by chrome.extension.inIncognitoContext", () => {
+	const extension = chrome.extension
+
+	try {
+		assert.equal(inPrivateWindow(), false)
+		Object.defineProperty(extension, "inIncognitoContext", { value: true, configurable: true })
+		assert.equal(inPrivateWindow(), true)
+		Object.defineProperty(extension, "inIncognitoContext", { value: false, configurable: true })
+		assert.equal(inPrivateWindow(), false)
+	} finally {
+		Reflect.deleteProperty(extension, "inIncognitoContext")
+	}
 })

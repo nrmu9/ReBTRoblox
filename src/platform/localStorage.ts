@@ -9,10 +9,18 @@ import {
 	type LocalRecord,
 	type LocalValues,
 } from "@/platform/localValues"
-import { decodeSiteValue, MOVED_KEY, SITE_PREFIX, staysOnSite } from "@/platform/siteLocalStorage"
+import {
+	decodeSiteValue,
+	MOVED_KEY,
+	SITE_PREFIX,
+	siteStorage,
+	staysOnSite,
+} from "@/platform/siteLocalStorage"
 
 // Our values in chrome.storage.local, where Roblox's scripts can't reach them. Each tab loads them
 // once and reads them from memory, so reads stay synchronous. Other tabs' writes arrive as changes.
+// Private windows share chrome.storage.local with regular ones, so they keep using the site's
+// localStorage, which the browser throws away when the private session ends.
 
 export interface StoredEntry {
 	value: unknown
@@ -143,12 +151,32 @@ export const readOldValues = (site: SiteStorage, now: number): OldValues => {
 	return old
 }
 
+export interface LocalStore {
+	/** Resolves once the values are loaded. Reads before that find only this tab's writes. */
+	readonly ready: Promise<void>
+	readonly isReady: boolean
+	/** Loads, keeps up with other tabs and moves over what older versions left in `site`. */
+	start(options: { area: StoreArea; site?: SiteStorage | null }): Promise<void>
+	getItem<K extends LocalKey>(key: K): LocalValues[K] | null
+	/** Null or undefined removes it. The value is kept as JSON keeps it. */
+	setItem<K extends LocalKey>(
+		key: K,
+		value: LocalValues[K] | null | undefined,
+		options?: StorageSetOptions,
+	): void
+	removeItem(key: LocalKey): void
+	/** The keys that start with `prefix` and hold a value. */
+	keysOf(prefix: string): LocalKey[]
+	/** Saves what is waiting now, such as when the page is closing. */
+	flush(): Promise<void>
+}
+
 interface Op {
 	entry: StoredEntry | null
 	seq: number
 }
 
-export const createLocalStore = () => {
+export const createLocalStore = (): LocalStore => {
 	const records = new Map<LocalRecord, StoredRecord>()
 	/** Writes not yet confirmed saved, applied again over what another tab saved meanwhile. */
 	const unsaved = new Map<LocalRecord, Map<string, Op>>()
@@ -312,15 +340,13 @@ export const createLocalStore = () => {
 		} catch {}
 	}
 
-	const store = {
-		/** Resolves once the values are loaded. Reads before that find only this tab's writes. */
+	const store: LocalStore = {
 		ready,
 
 		get isReady() {
 			return loaded
 		},
 
-		/** Loads, keeps up with other tabs and moves over what older versions left in `site`. */
 		async start({
 			area: from,
 			site = null,
@@ -392,7 +418,6 @@ export const createLocalStore = () => {
 			return def.read(copy(entry.value))
 		},
 
-		/** Null or undefined removes it. The value is kept as JSON keeps it. */
 		setItem<K extends LocalKey>(
 			key: K,
 			value: LocalValues[K] | null | undefined,
@@ -429,7 +454,6 @@ export const createLocalStore = () => {
 			store.setItem(key, null)
 		},
 
-		/** The keys that start with `prefix` and hold a value. */
 		keysOf(prefix: string): LocalKey[] {
 			const now = Date.now()
 			const keys: LocalKey[] = []
@@ -445,16 +469,105 @@ export const createLocalStore = () => {
 			return keys
 		},
 
-		/** Saves what is waiting now, such as when the page is closing. */
 		flush,
 	}
 
 	return store
 }
 
-export type LocalStore = ReturnType<typeof createLocalStore>
+/** The format older versions wrote: `ReBTRoblox:<key>` holding an optional `expires=<ms>;` then JSON. */
+export const createSiteStore = (site: SiteStorage | null): LocalStore => {
+	const store: LocalStore = {
+		ready: Promise.resolve(),
+		isReady: true,
 
-export const btrLocalStorage = createLocalStore()
+		// No extension storage, no move and no sweep. Expired values go as they are read.
+		start: async () => {},
+
+		getItem<K extends LocalKey>(key: K): LocalValues[K] | null {
+			try {
+				const name = SITE_PREFIX + key
+				const text = site?.getItem(name) ?? null
+				const found = decodeSiteValue(text)
+
+				if (!found && text !== null) {
+					site?.removeItem(name)
+				}
+
+				return found ? readLocal(key, found.value) : null
+			} catch {
+				return null
+			}
+		},
+
+		setItem<K extends LocalKey>(
+			key: K,
+			value: LocalValues[K] | null | undefined,
+			options?: StorageSetOptions,
+		) {
+			const expires = options?.expires
+
+			try {
+				if (value === null || value === undefined) {
+					site?.removeItem(SITE_PREFIX + key)
+				} else {
+					const prefix = Number.isSafeInteger(expires) ? `expires=${expires};` : ""
+					site?.setItem(SITE_PREFIX + key, prefix + JSON.stringify(value))
+				}
+			} catch {}
+		},
+
+		removeItem(key: LocalKey) {
+			store.setItem(key, null)
+		},
+
+		keysOf(prefix: string): LocalKey[] {
+			const keys: LocalKey[] = []
+
+			if (!site) {
+				return keys
+			}
+
+			try {
+				for (let i = 0; i < site.length; i++) {
+					const name = site.key(i)
+
+					if (name === null || !name.startsWith(SITE_PREFIX)) {
+						continue
+					}
+
+					const key = name.slice(SITE_PREFIX.length)
+
+					if (key.startsWith(prefix) && isLocalKey(key) && decodeSiteValue(site.getItem(name))) {
+						keys.push(key)
+					}
+				}
+			} catch {}
+
+			return keys
+		},
+
+		flush: async () => {},
+	}
+
+	return store
+}
+
+/** Chrome's split incognito and Firefox's private windows. */
+export const inPrivateWindow = (): boolean => {
+	try {
+		return chrome.extension?.inIncognitoContext === true
+	} catch {
+		return false
+	}
+}
+
+export const chooseLocalStore = (
+	isPrivate: boolean,
+	site: () => SiteStorage | null = siteStorage,
+): LocalStore => (isPrivate ? createSiteStore(site()) : createLocalStore())
+
+export const btrLocalStorage = chooseLocalStore(inPrivateWindow())
 
 export const extensionArea: StoreArea = {
 	// Not storage.get, which finds nothing on a failed read.
