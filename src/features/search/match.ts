@@ -16,7 +16,7 @@ export interface FriendMatch {
 	leads: boolean
 }
 
-// 2 to 20 letters, digits and underscores; the oldest accounts have spaces and several underscores.
+// 2 to 20 letters, digits and underscores. The oldest accounts also have spaces and several underscores.
 const USERNAME = /^(?=.{2,20}$)\w+(?: \w+)*$/
 
 export interface PersonQuery {
@@ -121,7 +121,7 @@ export interface CatalogPrice {
 	priceStatus?: string | undefined
 }
 
-/** Robux to show, "Free" or "Off sale", the way the Marketplace card does. */
+/** Picks the price the way the Marketplace card does. */
 export const itemPrice = (item: CatalogPrice): number | "Free" | "Off sale" => {
 	if (item.hasResellers && item.lowestResalePrice) {
 		return item.lowestResalePrice
@@ -147,7 +147,7 @@ export interface HistoryEntry {
 	kind: HistoryKind
 	label: string
 	url: string
-	/** A thumbnail for people, games and items; an icon class for text searches. */
+	/** Set for people, games and items. Text searches use icon instead. */
 	thumb?: string
 	icon?: string | undefined
 }

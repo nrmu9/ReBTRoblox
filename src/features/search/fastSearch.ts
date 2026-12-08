@@ -40,7 +40,7 @@ const CONTAINER_ID = "btr-fastsearch-container"
 const MAX_FRIENDS = 4
 const MAX_GAMES = 2
 const MAX_ITEMS = 2
-// Like RoValra: a name lookup is cheap, the searches wait for a pause in typing.
+// Same timing as RoValra. The cheap name lookup waits briefly and the searches wait for a pause in typing.
 const USER_DELAY = 100
 const USER_RETRY_DELAY = 1000
 const SEARCH_DELAY = 300
@@ -61,7 +61,7 @@ interface SearchInfo {
 }
 
 const getInfo = (): SearchInfo | null => {
-	// Roblox can render more than one search box; a narrow window gets its own.
+	// Roblox can render more than one search box. A narrow window gets its own.
 	const boxes = Array.from(document.querySelectorAll<HTMLElement>(SEARCH_BOX))
 	const box =
 		boxes.find((x) => x.contains(document.activeElement)) ??
@@ -148,7 +148,7 @@ const loadThumb = (row: Row) => {
 
 		if (img.getAttribute("src") !== url) {
 			img.onload = () => (img.hidden = false)
-			// Without it the next draw tries again.
+			// Dropping the src lets the next draw try again.
 			img.onerror = () => img.removeAttribute("src")
 			img.src = url
 			img.hidden = !img.complete
@@ -238,7 +238,7 @@ const userRow = (user: Friend | FoundUser, query: string, friend: boolean): Row 
 	return row
 }
 
-// Foundation icons, as the older game card sprites aren't on Roblox's Next.js pages.
+// Foundation icons, because the older game card sprites aren't on Roblox's Next.js pages.
 const statsLabel = (icon: string, text: string) => [
 	html`<span class="icon icon-filled-${icon} btr-qs-icon"></span>`,
 	html`<span class="btr-qs-stat">${text}</span>`,
@@ -353,7 +353,7 @@ export const btrFastSearch = {
 			for (const row of next) {
 				rows.set(row.li, row)
 
-				// The picture stays as it is, so it doesn't blink on every letter typed.
+				// The old picture is reused so it doesn't blink on every keystroke.
 				const old = before.get(row.li.dataset["key"])
 				if (old) {
 					part(row, "thumb").replaceWith(part(old, "thumb"))
@@ -370,7 +370,7 @@ export const btrFastSearch = {
 			if (kept) {
 				select(info, kept.li)
 			} else if (!picked || previousKey || !selectedRow(info)) {
-				// Enter opens a person like Fast User Search did; for anything else it still searches.
+				// Enter opens a person like Fast User Search did. Otherwise it still searches.
 				const person = next.find((row) => row.entry.kind === "user" && !row.notFirst)
 				select(info, person?.li ?? info.container.nextElementSibling)
 			}
@@ -563,7 +563,7 @@ export const btrFastSearch = {
 			const index = ours.indexOf(selected)
 
 			if (ev.key === "Enter") {
-				// Roblox would search instead; the row opens on keyup.
+				// Stops Roblox's own search. The row opens on keyup.
 				if (index !== -1) {
 					ev.preventDefault()
 					ev.stopImmediatePropagation()
@@ -578,7 +578,7 @@ export const btrFastSearch = {
 				return
 			}
 
-			// Roblox keeps its own place in its rows; when it should move too, the key goes on to it.
+			// Roblox tracks its own selection in its rows. When that should move too, the key is passed on.
 			let next: Element | null = null
 			let passOn = false
 
@@ -629,7 +629,7 @@ export const btrFastSearch = {
 			}
 		}
 
-		// Roblox leaves its first row marked when ours is; one of them has to give way.
+		// Roblox keeps its first row marked while one of ours is. One of them has to give way.
 		let fixing = false
 		const tidyList = () => {
 			if (fixing) {
@@ -642,7 +642,7 @@ export const btrFastSearch = {
 
 				const info = getInfo()
 
-				// A remounted list comes back empty; the rows are still current.
+				// A remounted list comes back empty while the rows are still current.
 				if (info && query && rows.size && !info.container.firstElementChild) {
 					info.container.append(...rows.keys())
 				}

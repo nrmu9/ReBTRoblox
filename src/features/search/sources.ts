@@ -12,7 +12,7 @@ const numberOr = (value: unknown, fallback: number) =>
 const optionalNumber = (value: unknown) =>
 	typeof value === "number" && Number.isFinite(value) ? value : null
 
-// Typing back over a word asks nothing again; asks for the same text at once share one request.
+// Retyping a word reuses its answer. Concurrent asks for the same text share one request.
 const shared = <T>(
 	answers: AnswerCache<T>,
 	asks: Map<string, Promise<T>>,
@@ -101,7 +101,7 @@ const gameAsks = new Map<string, Promise<FoundGame[]>>()
 const SESSION_ID = crypto.randomUUID()
 const GAME_PATH = /^\/games\/\d+\/[^/?#]*$/
 
-/** Roblox's own experience search, sponsored results left out. */
+/** Roblox's own experience search without sponsored results. */
 export const searchGames = (query: string, limit: number, signal: AbortSignal): Promise<FoundGame[]> =>
 	shared(gameAnswers, gameAsks, query.toLowerCase(), async () => {
 		const groups = await api.search.omni({ query, sessionId: SESSION_ID, pageType: "Game" }, { signal })
@@ -146,14 +146,14 @@ export interface FoundItem extends CatalogPrice {
 	name: string
 	url: string
 	creator: string
-	/** As the catalog gives them, for hiding by creator. */
+	/** Raw catalog values, used for hiding by creator. */
 	creatorTargetId: unknown
 	creatorType: unknown
 }
 
 const itemAnswers = new AnswerCache<FoundItem[]>(CACHED_QUERIES)
 const itemAsks = new Map<string, Promise<FoundItem[]>>()
-// The catalog only takes a few page sizes, 10 being the smallest.
+// The catalog only takes a few page sizes. 10 is the smallest.
 const CATALOG_PAGE = 10
 
 export const searchItems = (query: string, limit: number, signal: AbortSignal): Promise<FoundItem[]> =>
@@ -203,7 +203,7 @@ const isFriend = (value: unknown): value is Friend =>
 	!!value["name"] &&
 	isText(value["displayName"], 100)
 
-// Fast User Search kept names by id; at 0 they are asked again on the first update.
+// Fast User Search kept names by id. An `at` of 0 makes the first update ask for them again.
 const fromOldCache = (value: Record<string, unknown>): StoredFriends => ({
 	at: 0,
 	friends: Object.entries(value).flatMap(([id, entry]) => {
@@ -235,13 +235,13 @@ const readStoredFriends = (): StoredFriends | null => {
 let storedFriends: StoredFriends | null | undefined
 let friendsUpdate: Promise<Friend[]> | null = null
 
-/** Last known friends, at once; empty before the first load. */
+/** Last known friends without waiting. Empty before the first load. */
 export const knownFriends = (): Friend[] => {
 	storedFriends ??= readStoredFriends()
 	return storedFriends?.friends ?? []
 }
 
-/** Brings the list up to date, only asking names for friends it hasn't seen. */
+/** Brings the list up to date and only asks names for friends it hasn't seen. */
 export const updateFriends = (me: number): Promise<Friend[]> => {
 	friendsUpdate ??= (async () => {
 		const ids = await ownFriends.ids(me)

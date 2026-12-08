@@ -71,7 +71,7 @@ const section = (entries: readonly HistoryEntry[]) => {
 	root.querySelector(".btr-qs-history-chips")?.append(...entries.map(chip))
 
 	const clear = root.querySelector(".btr-qs-history-clear")
-	// Keeps the search box focused, so the panel stays open.
+	// Keeps the search box focused so the panel stays open.
 	clear?.addEventListener("mousedown", (ev) => ev.preventDefault())
 	clear?.addEventListener("click", () => {
 		btrLocalStorage.removeItem(HISTORY_KEY)
@@ -98,7 +98,7 @@ export const refreshSearchHistory = (): void => {
 	}
 }
 
-/** Adds your recent searches to the panel Roblox opens on an empty, focused search box. */
+/** Adds recent searches to the panel Roblox opens on an empty focused search box. */
 export const watchSearchHistory = (): void => {
 	watch(LANDING_FEED, showHistory)
 }

@@ -1,4 +1,3 @@
-/** What a keydown needs to say for "/" to jump to search. */
 export interface SlashKeyEvent {
 	readonly key: string
 	readonly ctrlKey: boolean
@@ -8,7 +7,6 @@ export interface SlashKeyEvent {
 	readonly defaultPrevented: boolean
 }
 
-/** Where the key was pressed. */
 export interface SlashKeyPlace {
 	/** Typing in an input, textarea, select or contenteditable. */
 	readonly typing: boolean
@@ -16,7 +14,7 @@ export interface SlashKeyPlace {
 	readonly dialogOpen: boolean
 }
 
-// Shift is allowed: on many layouts, such as German or French, "/" itself needs it.
+// Shift is allowed because "/" needs it on many layouts, such as German or French.
 export const isSlashShortcut = (ev: SlashKeyEvent, place: SlashKeyPlace): boolean =>
 	ev.key === "/" &&
 	!ev.ctrlKey &&
