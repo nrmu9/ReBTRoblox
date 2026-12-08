@@ -28,9 +28,9 @@ every feature on or off.
 **Items and avatars**
 
 - 3D previews on item pages and when you hover items. They show your avatar in
-  R6 or R15, with dynamic heads that show their mood, eyebrows and eyelashes
-  that move with the face, gear held in hand, layered clothing that moves with
-  the body, and fire, sparkles and other effects
+  R6 or R15. Dynamic heads show their mood, and eyebrows and eyelashes move with
+  the face. Gear is held in hand, layered clothing moves with the body, and
+  fire, sparkles and other effects show too
 - Look through anyone's saved outfits in 3D. Outfits whose picture Roblox
   removed get one rebuilt, and full names show under each
 - An explorer to look inside an item's model, and downloads that keep the item's
@@ -40,8 +40,8 @@ every feature on or off.
 - Pages for moderated and hidden items instead of a redirect
 - Search everything you own in the avatar editor, and filter by type, creator
   or limiteds
-- No limit on how many accessories you wear, move and resize them, and pick any
-  body color
+- Wear as many accessories as you like, move and resize them, and pick any body
+  color
 
 **Profiles and people**
 
@@ -52,23 +52,23 @@ every feature on or off.
 - Pin friends so they come first, and keep private notes on any profile
 - The exact place someone is in, like a game's trading hub, and the game you
   play together most
-- Hidden experiences on profiles and communities, when the inventory is visible
+- Hidden experiences on profiles and communities when the inventory is visible
 - Each community role on a profile, with sorting and filters, and your mutual
   communities first
 - Friend requests show when and where they came from, with filters and sorting
 - Find out when someone unfriends you
 - What's still public about a banned account, instead of an error page
-- Last seen online, a timeline of when someone was on and what they played, and
-  their friend, follower and profile changes
+- Last seen online and a timeline of when someone was on and what they played.
+  Their friend, follower and profile changes are logged too
 - Download anyone's avatar as a picture
 
 **Games and servers**
 
-- A server list with each server's region, uptime, version and performance,
-  filters, pages and a button to join the smallest server
+- A server list that shows each server's region, uptime, version and
+  performance. It has filters, pages and a button to join the smallest server
 - Pick a region next to Play and join a server there
-- Play any game straight from its card, and bookmark games into lists, each its own row
-  on Home
+- Play any game straight from its card. Bookmark games into lists, and each list
+  gets its own row on Home
 - Exact visits and likes that update live, your playtime and recent servers
 - Developer products in the Store tab, sale prices, subplaces, the place
   version, badge sorting, and pages for private and moderated games
@@ -80,11 +80,11 @@ every feature on or off.
 
 **Robux**
 
-- Everything you've spent and earned, with breakdowns by month, creator and
-  experience, and what you've spent in each game on its page
-- Insights: charts of your balance, each month and each day, where your Robux
-  came from and went, a map of what you bought, your top games, creators and
-  items, and which communities paid you. Drag across a chart to look at any
+- Everything you've spent and earned, broken down by month, creator and
+  experience. Each game's page shows what you've spent in it
+- Insights: charts of your balance, each month and each day. See where your
+  Robux came from and went, a map of what you bought, your top games, creators
+  and items, and which communities paid you. Drag across a chart to look at any
   period
 - When pending Robux become available
 - Robux prices in real money, using Roblox's rate or your own
