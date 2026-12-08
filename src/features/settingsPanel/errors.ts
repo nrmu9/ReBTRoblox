@@ -69,9 +69,9 @@ export const setupErrorLog = (modal: OpenSettingsModal) => {
 
 	const summary = req(card, ".btr-error-log-summary")
 	const list = req(card, ".btr-error-log-list")
-	const copy = req<HTMLButtonElement>(card, ".btr-error-log-copy")
-	const clear = req<HTMLButtonElement>(card, ".btr-error-log-clear")
-	const report = req<HTMLButtonElement>(card, ".btr-error-log-report")
+	const copy = req(card, "button.btr-error-log-copy")
+	const clear = req(card, "button.btr-error-log-clear")
+	const report = req(card, "button.btr-error-log-report")
 	let log: ErrorEntry[] = []
 
 	const render = async () => {

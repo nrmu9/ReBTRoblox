@@ -31,7 +31,7 @@ export const fullFriendsFeature = defineFeature({
 			: `${name} has ${formatNumber(FRIEND_LIMIT)} friends, which is Roblox's limit. They can't accept new friend requests`
 
 		// Found by where it leads, as its text is in the viewer's language.
-		ctx.watch<HTMLElement>('.user-profile-header a[href*="#!/friends"]', (link) => {
+		ctx.watch('.user-profile-header a[href*="#!/friends"]', (link) => {
 			// Setting even the same value is a change the watch sees, and it would run forever.
 			if (!link.classList.contains("btr-friends-full")) {
 				link.classList.add("btr-friends-full")

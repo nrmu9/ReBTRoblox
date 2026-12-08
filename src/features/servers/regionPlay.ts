@@ -158,9 +158,9 @@ export const initRegionPlay = (placeId: number, signal: AbortSignal) => {
 		<button type="button" class="btr-region-play-anyway text-link" hidden>Play anyway</button>
 	</div>`
 
-	const go = req<HTMLButtonElement>(control, ".btr-region-play-go")
-	const more = req<HTMLButtonElement>(control, ".btr-region-play-more")
-	const anyway = req<HTMLButtonElement>(status, ".btr-region-play-anyway")
+	const go = req(control, "button.btr-region-play-go")
+	const more = req(control, "button.btr-region-play-more")
+	const anyway = req(status, "button.btr-region-play-anyway")
 
 	req(go, ".btr-region-play-code").before(spinner(24, "btr-region-play-spinner"))
 
@@ -238,7 +238,7 @@ export const initRegionPlay = (placeId: number, signal: AbortSignal) => {
 		opened.style.right = `${document.documentElement.clientWidth - rect.right - window.scrollX}px`
 		showPopup(opened, control)
 		// Not scrollIntoView, which would scroll the page too.
-		const checked = find<HTMLElement>(opened, `[aria-checked="true"]`)
+		const checked = find(opened, `[aria-checked="true"]`)
 		opened.scrollTop = checked ? checked.offsetTop - opened.clientHeight / 2 : 0
 
 		menuOpen = new AbortController()

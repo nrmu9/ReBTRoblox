@@ -1,16 +1,17 @@
 import { onDomChanged } from "@/dom/util"
+import { find } from "@/dom/query"
 import { defineFeature, type FeatureContext } from "@/runtime/define"
 import { ready } from "@/util"
 
 // Matches the frame in src/features/profile/layout/embedInventory.ts.
-const FRAME = "#btr-injected-inventory"
+const FRAME = "iframe#btr-injected-inventory"
 
 const embedFrame = (): HTMLIFrameElement | null => {
 	if (window.parent === window) {
 		return null
 	}
 
-	const frame = window.top!.document.querySelector<HTMLIFrameElement>(FRAME)
+	const frame = find(window.top!.document, FRAME)
 	return frame?.contentWindow === window ? frame : null
 }
 
@@ -42,7 +43,7 @@ const followLinks = (ctx: FeatureContext) =>
 
 // Keeps the frame as tall as its page so the profile shows no scrollbar.
 const fitHeight = async (ctx: FeatureContext, frame: HTMLIFrameElement) => {
-	const body = await ctx.waitFor<HTMLElement>("body")
+	const body = await ctx.waitFor("body")
 
 	if (!body) {
 		return

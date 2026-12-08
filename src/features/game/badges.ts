@@ -20,12 +20,10 @@ const badgeContainer = async (ctx: FeatureContext): Promise<HTMLElement | null> 
 const watchRows = (ctx: FeatureContext, badges: HTMLElement, fn: (row: HTMLElement) => void) =>
 	ctx.watch<HTMLElement>(GAME.badgeRow, fn, { root: badges })
 
-const badgeUrl = (row: HTMLElement) => req<HTMLAnchorElement>(row, ".badge-image>a").href
+const badgeUrl = (row: HTMLElement) => req(row, ".badge-image>a").href
 
 const badgeIdOf = (row: HTMLElement): number | null => {
-	const id = find<HTMLAnchorElement>(row, ".badge-image>a")?.href.match(
-		/(?:catalog|badges)\/(\d+)(?:[/?#]|$)/,
-	)?.[1]
+	const id = find(row, ".badge-image>a")?.href.match(/(?:catalog|badges)\/(\d+)(?:[/?#]|$)/)?.[1]
 	return id ? +id : null
 }
 

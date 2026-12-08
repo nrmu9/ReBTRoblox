@@ -294,16 +294,13 @@ export const Explorer = (() => {
 				ev.stopPropagation()
 			})
 
-			const filterInput = (this.filterInput = req<HTMLInputElement>(
-				element,
-				".btr-explorer-filter-input",
-			))
+			const filterInput = (this.filterInput = req(element, "input.btr-explorer-filter-input"))
 
 			on(filterInput, "input", () => {
 				this.setFilter(filterInput.value)
 			})
 
-			this.filterClear = req<HTMLButtonElement>(element, ".btr-explorer-filter-clear")
+			this.filterClear = req(element, "button.btr-explorer-filter-clear")
 			on(this.filterClear, "click", () => {
 				this.setFilter("")
 				filterInput.focus()
@@ -497,10 +494,7 @@ export const Explorer = (() => {
 					update(setting)
 				}
 
-				for (const input of findAll<HTMLInputElement>(
-					created,
-					".btr-sourceviewer-setting-value input",
-				)) {
+				for (const input of findAll(created, ".btr-sourceviewer-setting-value input")) {
 					const setting = input.dataset["svSetting"] ?? ""
 
 					if (input.type === "checkbox") {

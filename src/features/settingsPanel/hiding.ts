@@ -145,7 +145,7 @@ interface ListOptions {
 const setupList = (options: ListOptions) => {
 	const { card } = options
 	const add = addRow(options.add.placeholder, options.add.button)
-	const input = req<HTMLInputElement>(add, "input")
+	const input = req(add, "input")
 	const note = req(add, ".btr-hiding-add-note")
 	const rows = html`<div class="btr-hiding-rows"></div>`
 	let limit = FIRST_ROWS
@@ -257,7 +257,7 @@ const setupList = (options: ListOptions) => {
 }
 
 const setupKeywords = (page: HTMLElement) => {
-	const area = req<HTMLTextAreaElement>(page, ".btr-hiding-keywords")
+	const area = req(page, "textarea.btr-hiding-keywords")
 	const problems = req(page, ".btr-hiding-problems")
 	let timer: ReturnType<typeof setTimeout> | undefined
 

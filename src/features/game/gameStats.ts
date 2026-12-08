@@ -304,7 +304,7 @@ const addRecentServers = async (placeId: number, signal: AbortSignal) => {
 		</li>`
 
 		const status = req(card, ".rbx-game-status")
-		const join = req<HTMLButtonElement>(card, "button")
+		const join = req(card, "button")
 		const lines = [`Joined ${when(server.from)}`, `Played ${formatDuration(server.time)}`]
 
 		const show = (state: string) => {

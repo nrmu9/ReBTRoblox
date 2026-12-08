@@ -120,7 +120,7 @@ export const initRobloxLayoutCommunities = (userId: number, signal: AbortSignal)
 		)
 
 	const cards = (): CommunityCard[] =>
-		findAll<HTMLElement>(document, `.profile-communities :is(${TILE})`).flatMap((tile) => {
+		findAll(document, `.profile-communities :is(${TILE})`).flatMap((tile) => {
 			const role = byGroup.get(groupIdOf(tile))
 			const name = tile.querySelector(".base-tile-title")?.textContent?.trim() ?? ""
 			return role ? [{ element: tile, name, ...role }] : []

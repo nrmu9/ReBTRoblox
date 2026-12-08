@@ -203,7 +203,7 @@ const addPassFilter = (list: HTMLElement, passes: StorePass[], signal: AbortSign
 				const card = cards[index]
 
 				if (pass.iconId === iconId && card) {
-					req<HTMLImageElement>(card, "img").src = url
+					req(card, "img").src = url
 				}
 			})
 		},

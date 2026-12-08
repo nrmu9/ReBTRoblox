@@ -83,7 +83,7 @@ const readableReason = (reason: string) =>
 		: "Not available right now"
 
 const showPlay = (tile: Tile) => {
-	const button = req<HTMLButtonElement>(tile.overlay, ".btr-qp-play")
+	const button = req(tile.overlay, "button.btr-qp-play")
 	const label = req(button, ".btr-qp-play-label")
 	const info = tile.info
 
@@ -105,7 +105,7 @@ const showPlay = (tile: Tile) => {
 }
 
 const showBookmark = (tile: Tile) => {
-	const button = find<HTMLButtonElement>(tile.overlay, ".btr-qp-bookmark")
+	const button = find(tile.overlay, "button.btr-qp-bookmark")
 	const universeId = tile.info?.universeId ?? tile.universeId
 
 	if (!button) {
@@ -152,7 +152,7 @@ const makeOverlay = (tile: Omit<Tile, "overlay">, myId: number): HTMLElement => 
 		overlay.addEventListener(type, keepFromTile)
 	}
 
-	const play = req<HTMLButtonElement>(overlay, ".btr-qp-play")
+	const play = req(overlay, "button.btr-qp-play")
 	play.prepend(stateLayer())
 
 	on(play, "click", (ev: MouseEvent) => {

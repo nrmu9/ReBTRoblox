@@ -77,7 +77,7 @@ const mountPicker = async (container: HTMLElement, signal: AbortSignal) => {
 		}
 	}
 
-	for (const input of findAll<HTMLInputElement>(selector, "input")) {
+	for (const input of findAll(selector, "input")) {
 		const name = input.className.slice(INPUT_PREFIX.length)
 		const key = `${name}${COLOR_SUFFIX}`
 

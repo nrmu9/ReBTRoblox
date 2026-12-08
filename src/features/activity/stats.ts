@@ -275,13 +275,13 @@ export const gameRows = (games: ReturnType<typeof statsSince>["games"], limit: n
 		req(row, ".btr-stats-game-name").append(
 			game.placeId ? html`<a href="/games/${game.placeId}">${game.name}</a>` : game.name,
 		)
-		req<HTMLElement>(row, ".btr-stats-bar > span").style.width = `${(game.time / top) * 100}%`
+		req(row, ".btr-stats-bar > span").style.width = `${(game.time / top) * 100}%`
 		return row
 	})
 }
 
 export const fillGameIcons = async (root: HTMLElement): Promise<void> => {
-	const icons = [...findAll<HTMLElement>(root, ".btr-stats-game-icon")]
+	const icons = [...findAll(root, ".btr-stats-game-icon")]
 	const urlOf = await thumbnails(
 		"place",
 		icons.map((icon) => Number(icon.dataset["place"])).filter(Boolean),
@@ -321,7 +321,7 @@ export const renderStats = (
 			section.hidden = period !== state.period
 		}
 
-		for (const chip of findAll<HTMLElement>(toolbar, "[data-period]")) {
+		for (const chip of findAll(toolbar, "[data-period]")) {
 			chip.setAttribute("aria-pressed", String(chip.dataset["period"] === state.period))
 		}
 	}

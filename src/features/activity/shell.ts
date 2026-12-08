@@ -131,7 +131,7 @@ export const openShell = <const T extends string>(options: {
 	}
 
 	const selectTab = (name: T) => {
-		for (const button of findAll<HTMLElement>(tabs, "[data-tab]")) {
+		for (const button of findAll(tabs, "[data-tab]")) {
 			const selected = button.dataset["tab"] === name
 			button.setAttribute("aria-selected", String(selected))
 			button.tabIndex = selected ? 0 : -1
@@ -146,7 +146,7 @@ export const openShell = <const T extends string>(options: {
 
 	// Only the selected tab is in the tab order. Arrows move between them.
 	on(tabs, "keydown", (ev: KeyboardEvent) => {
-		const buttons = findAll<HTMLElement>(tabs, "[data-tab]")
+		const buttons = findAll(tabs, "[data-tab]")
 		let current = 0
 
 		buttons.forEach((button, i) => {
@@ -226,7 +226,7 @@ export const openShell = <const T extends string>(options: {
 	stack.push({ root, close })
 	host.append(root)
 	openModalHost(host)
-	req<HTMLElement>(root, ".btr-activity-close").focus()
+	req(root, "button.btr-activity-close").focus()
 
 	// Waits a frame after mounting, or there is no start state to transition from.
 	requestAnimationFrame(() => root.classList.add("btr-settings-open"))
@@ -244,7 +244,7 @@ export const openShell = <const T extends string>(options: {
 		root,
 		tabs,
 		panels,
-		action: req<HTMLButtonElement>(root, ".btr-activity-watch"),
+		action: req(root, "button.btr-activity-watch"),
 		selectTab,
 		onClose: (fn) => closers.push(fn),
 		signal: lifetime.signal,

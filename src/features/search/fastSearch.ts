@@ -68,7 +68,7 @@ const getInfo = (): SearchInfo | null => {
 		boxes.find((x) => x.getClientRects().length > 0) ??
 		boxes[0]
 
-	const input = box?.querySelector<HTMLInputElement>("input")
+	const input = box?.querySelector("input")
 	const container = box?.querySelector<HTMLElement>(`#${CONTAINER_ID}`)
 	const list = container?.parentElement
 

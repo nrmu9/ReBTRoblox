@@ -206,10 +206,10 @@ const dropdownChip = <T>(
 
 /** The bar the chips go in. Your own list uses Roblox's row and anyone else's gets one like it. */
 const barFor = (header: Element): HTMLElement | null => {
-	const roblox = find<HTMLElement>(header, ".chip-filters-container:not(.btr-friends-view-bar)")
+	const roblox = find(header, ".chip-filters-container:not(.btr-friends-view-bar)")
 
 	if (roblox) {
-		let group = find<HTMLElement>(roblox, ":scope > .btr-friends-view")
+		let group = find(roblox, ":scope > .btr-friends-view")
 
 		if (!group) {
 			group = html`<span class="btr-friends-view flex items-center gap-small"></span>`
@@ -226,7 +226,7 @@ const barFor = (header: Element): HTMLElement | null => {
 		return null
 	}
 
-	let bar = find<HTMLElement>(header, ".btr-friends-view-bar")
+	let bar = find(header, ".btr-friends-view-bar")
 
 	if (!bar) {
 		bar = html`<div class="chip-filters-container btr-friends-view-bar">
@@ -239,7 +239,7 @@ const barFor = (header: Element): HTMLElement | null => {
 }
 
 const showStatus = (group: HTMLElement, signal: AbortSignal) => {
-	let status = find<HTMLElement>(group, ".btr-friends-view-status")
+	let status = find(group, ".btr-friends-view-status")
 
 	if (!status) {
 		status = html`<span

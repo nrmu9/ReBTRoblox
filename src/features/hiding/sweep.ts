@@ -1,4 +1,5 @@
 import { defineFeature } from "@/runtime/define"
+import { find } from "@/dom/query"
 import { isId } from "@/platform/pageInput"
 import { flipHidden } from "@/features/hiding/actions"
 import {
@@ -32,7 +33,7 @@ const idFrom = (value: string | null | undefined): number | null => {
 
 const gameOf = (tile: Element): HideSubject | null => {
 	const marked = parseEntry(tile.getAttribute(MARK) ?? "")
-	const link = tile.querySelector<HTMLAnchorElement>(GAME_LINK)
+	const link = find(tile, GAME_LINK)
 
 	if (!link) {
 		return null

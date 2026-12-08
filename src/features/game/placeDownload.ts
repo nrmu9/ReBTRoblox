@@ -57,7 +57,7 @@ export const placeDownloadFeature = defineFeature({
 		const page = await ctx.waitFor(GAME.page)
 		const placeEdit = page && (await ctx.waitFor(GAME.editPlace, { root: page }))
 		const list = placeEdit?.parentElement?.parentElement
-		const menu = find<HTMLElement>(document, GAME.contextMenu)
+		const menu = find(document, GAME.contextMenu)
 
 		if (!list || !menu || ctx.signal.aborted) {
 			return

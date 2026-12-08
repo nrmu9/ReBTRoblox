@@ -43,8 +43,8 @@ export function createPager(): LegacyPager {
 	box.input.classList.add("btr-pager-cur")
 	req(pager, ".btr-pager-mid > span").after(box.element)
 
-	const prev = req<HTMLButtonElement>(pager, ".btr-pager-prev button")
-	const next = req<HTMLButtonElement>(pager, ".btr-pager-next button")
+	const prev = req(pager, ".btr-pager-prev button")
+	const next = req(pager, ".btr-pager-next button")
 	const tot = req(pager, ".btr-pager-total")
 	const cur = box.input
 
@@ -140,8 +140,8 @@ export const robloxPager = (options: RobloxPagerOptions): HTMLElement => {
 		</ul>
 	</div>`
 
-	const prev = req<HTMLButtonElement>(element, ".pager-prev button")
-	const next = req<HTMLButtonElement>(element, ".pager-next button")
+	const prev = req(element, ".pager-prev button")
+	const next = req(element, ".pager-next button")
 	const current = req(element, ".pager-cur span")
 	const pages = Math.max(1, options.pages)
 	let page = 1

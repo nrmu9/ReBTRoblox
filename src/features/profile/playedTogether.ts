@@ -105,7 +105,7 @@ export const showPlayedTogether = async (userId: number, signal: AbortSignal): P
 			req(pill, ".btr-played-together-name").textContent = game.name
 
 			if (game.icon) {
-				const icon = req<HTMLImageElement>(pill, "img")
+				const icon = req(pill, "img")
 				icon.src = game.icon
 				icon.hidden = false
 			}

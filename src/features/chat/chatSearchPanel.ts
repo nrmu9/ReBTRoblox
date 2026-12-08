@@ -211,7 +211,7 @@ export const attachSearch = (shell: HTMLElement, button: HTMLButtonElement) => {
 			return
 		}
 
-		const header = find<HTMLElement>(shell, ".react-chat-dialog-header")
+		const header = find(shell, ".react-chat-dialog-header")
 		shell.style.position = "relative"
 
 		panel = html`<div class="btr-chat-search bg-surface-100" role="search">
@@ -242,8 +242,8 @@ export const attachSearch = (shell: HTMLElement, button: HTMLButtonElement) => {
 
 		panel.style.top = `${header?.offsetHeight ?? 56}px`
 
-		const input = req<HTMLInputElement>(panel, "input")
-		const clear = req<HTMLButtonElement>(panel, ".btr-chat-search-clear")
+		const input = req(panel, "input")
+		const clear = req(panel, "button.btr-chat-search-clear")
 		const status = req(panel, ".btr-chat-search-status")
 		const results = req(panel, ".btr-chat-search-results")
 		const history = historyOf(id)

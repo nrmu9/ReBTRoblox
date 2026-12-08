@@ -70,7 +70,7 @@ const personRow = (person: Recipient) => {
 		</div>
 	</div>`
 
-	const img = req<HTMLImageElement>(row, ".btr-send-robux-headshot")
+	const img = req(row, "img.btr-send-robux-headshot")
 	if (person.headshot) {
 		img.src = person.headshot
 	} else {
@@ -200,7 +200,7 @@ export const openSendRobux = (me: number, recipientId: number): void => {
 
 		req(field, ".btr-send-robux-amount").prepend(robuxIcon("large"))
 
-		const input = req<HTMLInputElement>(field, "input")
+		const input = req(field, "input")
 		input.value = amount ? String(amount) : ""
 
 		const quick = req(field, ".btr-send-robux-quick")

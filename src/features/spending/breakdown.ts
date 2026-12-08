@@ -369,7 +369,7 @@ const sectionMarkup = (sides: readonly Tab[]) => {
 						<span class="text-lead">${titles[side]}</span>
 					</a>
 				</li>`
-				req<HTMLElement>(tab, "a").dataset["side"] = side
+				req(tab, "a").dataset["side"] = side
 				return tab
 			}),
 		)
@@ -404,7 +404,7 @@ const bar = (
 	item.dataset["period"] = period
 	item.classList.toggle("btr-selected", selected === period)
 	item.classList.toggle("btr-dimmed", !!selected && selected !== period)
-	req<HTMLElement>(item, ".btr-spending-bar-fill").style.height = `${max ? (total.robux / max) * 100 : 0}%`
+	req(item, ".btr-spending-bar-fill").style.height = `${max ? (total.robux / max) * 100 : 0}%`
 	return item
 }
 
@@ -414,18 +414,18 @@ const renderChart = (root: HTMLElement, state: State) => {
 	const firstYear = firstMonth ? Number(firstMonth.month.slice(0, 4)) : lastYear
 	const chart = req(root, ".btr-spending-chart")
 
-	for (const button of findAll<HTMLButtonElement>(root, ".btr-spending-mode")) {
+	for (const button of findAll(root, "button.btr-spending-mode")) {
 		setChipPressed(button, button.dataset["mode"] === state.mode)
 	}
 
-	for (const tab of findAll<HTMLElement>(root, ".btr-spending-tab")) {
+	for (const tab of findAll(root, ".btr-spending-tab")) {
 		const selected = tab.dataset["side"] === (state.insights ? "insights" : state.side)
 		tab.setAttribute("aria-selected", String(selected))
 		tab.tabIndex = selected ? 0 : -1
 		tab.parentElement?.classList.toggle("active", selected)
 	}
 
-	const years = req<HTMLElement>(root, ".btr-spending-years")
+	const years = req(root, ".btr-spending-years")
 	years.hidden = state.mode !== "month"
 	req(root, ".btr-spending-year").textContent = String(state.year)
 	req<HTMLButtonElement>(root, "[data-step='-1']").disabled = state.year <= firstYear
@@ -510,7 +510,7 @@ const listTable = (state: State, title: string, entries: GroupTotal[], list: Lis
 				<td class="amount icon-robux-container"></td>
 			</tr>`
 
-			images.push([entry, req<HTMLImageElement>(row, ".btr-spending-icon img")])
+			images.push([entry, req(row, ".btr-spending-icon img")])
 			req(row, ".btr-spending-name-line").append(
 				nameLink(entry.name, entryLink(entry, list), "btr-spending-link"),
 			)
@@ -644,9 +644,9 @@ export const initSpendingBreakdown = (
 
 		const text = req(root, ".btr-spending-caption-text")
 		text.replaceChildren(captionText(state, lists.total, lists.sales), robuxAmount(lists.total.robux))
-		req<HTMLElement>(root, ".btr-spending-clear").hidden = !state.selected
+		req(root, ".btr-spending-clear").hidden = !state.selected
 
-		const holder = req<HTMLElement>(root, ".btr-spending-lists")
+		const holder = req(root, ".btr-spending-lists")
 		holder.dataset["count"] = String(lists.tables.length)
 		holder.replaceChildren(
 			...lists.tables.map(([title, entries, list]) => listTable(state, title, entries, list)),
@@ -802,7 +802,7 @@ export const initSpendingBreakdown = (
 
 			if (step) {
 				ev.preventDefault()
-				const all = findAll<HTMLElement>(must(root, "breakdown"), ".btr-spending-tab")
+				const all = findAll(must(root, "breakdown"), ".btr-spending-tab")
 				const next = all[(all.indexOf(ev.currentTarget) + step + all.length) % all.length]!
 				next.focus()
 				switchTo(next.dataset["side"] as Tab)

@@ -173,7 +173,7 @@ const buildPage = (user: BannedUser, headshot: string | undefined, avatar: strin
 		req(page, ".btr-profile-description").remove()
 	}
 
-	const joined = req<HTMLElement>(page, ".btr-banned-joined")
+	const joined = req(page, ".btr-banned-joined")
 
 	if (user.created) {
 		showJoinDate(joined, new Date(user.created))

@@ -9,7 +9,7 @@ import { chip } from "@/features/bulk/select"
 import { setChipPressed } from "@/ui/chip"
 import { GROUPS_SEARCH, groupsListBar } from "@/features/groups/listBar"
 import { on } from "@/dom/events"
-import { req } from "@/dom/query"
+import { find, req } from "@/dom/query"
 
 // Kept for the tab's life so going back to Pending doesn't start over.
 const TAB_KEY = "btr-communities-tab"
@@ -94,7 +94,7 @@ const fillIcons = async (list: HTMLElement, ids: number[]) => {
 	})
 
 	for (const [id, url] of icons) {
-		const img = list.querySelector<HTMLImageElement>(`[data-group="${id}"] img`)
+		const img = find(list, `[data-group="${id}"] img`)
 
 		if (img) {
 			img.src = url
@@ -170,7 +170,7 @@ export const initPendingTab = (): void => {
 
 			if (showPending) {
 				// Picking is for the communities you're in.
-				groupsList.querySelector<HTMLButtonElement>(".btr-bulk-toggle[aria-pressed=true]")?.click()
+				find(groupsList, "button.btr-bulk-toggle[aria-pressed=true]")?.click()
 				void showList(list)
 			}
 		}

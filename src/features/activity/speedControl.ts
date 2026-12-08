@@ -81,7 +81,7 @@ export const loadMeter = (signal: AbortSignal) => {
 		</p>
 	</div>`
 
-	const slower = req<HTMLButtonElement>(meter, ".btr-speed-slower")
+	const slower = req(meter, "button.btr-speed-slower")
 	on(slower, "click", () => setGlobalSpeed("normal"))
 
 	const update = () => {
@@ -122,7 +122,7 @@ export const globalSpeedControl = (signal: AbortSignal) => {
 		<span class="btr-setting-desc btr-speed-desc"></span>
 	</div>`
 
-	const input = req<HTMLInputElement>(control, ".btr-speed-range")
+	const input = req(control, "input.btr-speed-range")
 	const ticks = req(control, ".btr-speed-ticks")
 
 	for (const speed of SPEEDS) {

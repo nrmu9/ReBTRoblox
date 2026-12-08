@@ -93,7 +93,7 @@ export const addHomeRows = (modal: OpenSettingsModal) => {
 					req(item, ".btr-nav-text").append(html`<span class="btr-nav-note">${row.subtitle}</span>`)
 				}
 
-				const grip = req<HTMLButtonElement>(item, ".btr-nav-grip")
+				const grip = req(item, "button.btr-nav-grip")
 				grip.append(gripIcon())
 				grip.setAttribute("aria-label", `Move ${row.title}: drag, or use the up and down arrow keys`)
 				grip.title = "Drag to move"
@@ -104,10 +104,7 @@ export const addHomeRows = (modal: OpenSettingsModal) => {
 		)
 
 		if (focusKey) {
-			find<HTMLElement>(
-				list,
-				`.btr-nav-item[data-key="${CSS.escape(focusKey)}"] .btr-nav-grip`,
-			)?.focus()
+			find(list, `.btr-nav-item[data-key="${CSS.escape(focusKey)}"] .btr-nav-grip`)?.focus()
 			focusKey = null
 		}
 	}

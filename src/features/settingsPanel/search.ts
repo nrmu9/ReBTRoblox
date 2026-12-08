@@ -20,7 +20,7 @@ export const setupSearch = (modal: OpenSettingsModal) => {
 		for (const page of Object.values(modal.contentDivs) as HTMLElement[]) {
 			let pageHits = 0
 
-			for (const row of findAll<HTMLElement>(page, ".btr-setting-row")) {
+			for (const row of findAll(page, ".btr-setting-row")) {
 				const text =
 					`${row.textContent} ${row.dataset["search"] ?? ""} ${row.dataset["path"] ?? ""} ${page.dataset["label"]}`.toLowerCase()
 				const hit = !modal["searching"] || words.every((word) => text.includes(word))
@@ -29,7 +29,7 @@ export const setupSearch = (modal: OpenSettingsModal) => {
 				pageHits += hit ? 1 : 0
 			}
 
-			for (const card of findAll<HTMLElement>(page, ".btr-setting-card")) {
+			for (const card of findAll(page, ".btr-setting-card")) {
 				card.classList.toggle(
 					"btr-setting-filtered",
 					modal["searching"] && !card.querySelector(".btr-setting-row:not(.btr-setting-filtered)"),

@@ -140,7 +140,7 @@ const showOutfit = async (
 		req(card, "button").focus({ preventScroll: true })
 	})
 
-	const stage = outfitStage(outfit, find<HTMLImageElement>(card, ".btr-outfit-thumb img")?.src || null)
+	const stage = outfitStage(outfit, find(card, ".btr-outfit-thumb img")?.src || null)
 	const items = html`<div class="flex flex-col gap-medium"></div>`
 	items.append(dialogMessage("Loading items…"))
 	body.replaceChildren(stage.element, items)

@@ -233,9 +233,7 @@ export const SettingsPanel: SettingsModalState = {
 		addBookmarkLists(open)
 		setupRobuxToCash(open)
 
-		confirmClick(req<HTMLButtonElement>(settingsDiv, "#btr-reset-settings"), () =>
-			SETTINGS.resetToDefault(),
-		)
+		confirmClick(req(settingsDiv, "button#btr-reset-settings"), () => SETTINGS.resetToDefault())
 
 		setupStoredActivity(open)
 		setupFriendLabels(open)

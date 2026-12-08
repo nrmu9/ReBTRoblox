@@ -184,8 +184,8 @@ function render(): void {
 	const now = Date.now()
 	const state = readState(settings, now)
 
-	const status = req<HTMLElement>(item, ".btr-voice-status")
-	const timer = req<HTMLElement>(item, ".btr-voice-timer")
+	const status = req(item, ".btr-voice-status")
+	const timer = req(item, ".btr-voice-timer")
 
 	const remaining = state.until ? state.until - now : 0
 	const countdown = state.kind === "banned" && remaining > 0 ? formatRemaining(remaining) : ""

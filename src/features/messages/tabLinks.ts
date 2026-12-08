@@ -13,7 +13,7 @@ export const messagesTabLinksFeature = defineFeature({
 		const tab = settings.get("messages.defaultTab")
 		const changed = new Map<HTMLAnchorElement, string>()
 
-		watch<HTMLAnchorElement>('a[href*="/my/messages"]', (link) => {
+		watch('a[href*="/my/messages"]', (link) => {
 			const href = link.getAttribute("href") ?? ""
 
 			if (INBOX.test(href) && link.closest(NAV)) {

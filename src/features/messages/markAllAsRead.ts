@@ -29,7 +29,7 @@ export const setButtonLabel = (button: HTMLElement, text: string) => {
 }
 
 const setButtonText = (text: string) => {
-	const elem = find<HTMLElement>(document, BUTTON)
+	const elem = find(document, BUTTON)
 
 	if (elem) {
 		setButtonLabel(elem, text)
@@ -74,7 +74,7 @@ const markAllAsRead = async () => {
 /** Roblox only marks the current page as read. This button marks every page. */
 const addButton = (bar: HTMLElement) => {
 	// The clone carries no React fiber, so the click handler below is its only listener.
-	const native = find<HTMLButtonElement>(bar, "button")
+	const native = find(bar, "button")
 
 	if (!native || find(bar, BUTTON)) {
 		return

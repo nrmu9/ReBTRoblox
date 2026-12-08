@@ -18,7 +18,7 @@ const HEADER_WAIT = 5000
 
 // Exact text no longer matches the pattern, so only a React re-render asks for it again.
 const showExactCounts = (ctx: FeatureContext, userId: number, getCounts: () => Promise<unknown>) => {
-	ctx.watch<HTMLElement>(".user-profile-header a span", (span) => {
+	ctx.watch(".user-profile-header a span", (span) => {
 		const update = async () => {
 			const label = ROUNDED_COUNT.exec(span.textContent ?? "")?.[1] as
 				keyof typeof COUNT_FIELDS | undefined

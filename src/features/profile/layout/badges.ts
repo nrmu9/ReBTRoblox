@@ -110,7 +110,7 @@ export const initPlayerBadges = ({ root, userId }: Layout): void => {
 
 						badge.thumb = thumb
 
-						const img = find<HTMLImageElement>(list, `img[data-badgeId="${badge.id}"]`)
+						const img = find(list, `img[data-badgeId="${badge.id}"]`)
 						if (img) {
 							const thumbClass = THUMB_CLASSES[thumb.state] || ""
 

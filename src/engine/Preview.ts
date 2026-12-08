@@ -1245,7 +1245,7 @@ export class ItemPreviewer extends AvatarPreviewer {
 		const disableOrigThumbs = () => {
 			setTimeout(() => {
 				if (this.enabled) {
-					const btn = find<HTMLElement>(document, "#AssetThumbnail .three-dee-animated-icon")
+					const btn = find(document, "#AssetThumbnail .three-dee-animated-icon")
 					if (btn && find(btn, ".icon-pause-fill, .icon-bigstop-fill")) {
 						btn.click()
 					}

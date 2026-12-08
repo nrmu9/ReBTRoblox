@@ -322,12 +322,12 @@ export const setupStoredActivity = (modal: OpenSettingsModal) => {
 	SETTINGS.onChange("profile.activityLimit", () => setTimeout(refresh, 300))
 	SETTINGS.onChange("profile.trackedLimit", () => setTimeout(refresh, 300))
 
-	confirmClick(req<HTMLButtonElement>(page, ".btr-activity-clear-old"), () => {
-		const days = Number(req<HTMLSelectElement>(page, ".btr-activity-age").value)
+	confirmClick(req(page, "button.btr-activity-clear-old"), () => {
+		const days = Number(req(page, "select.btr-activity-age").value)
 		void clearActivityBefore(Date.now() - days * 24 * 60 * 60e3).then(refresh)
 	})
 
-	confirmClick(req<HTMLButtonElement>(page, ".btr-activity-clear-all"), () => {
+	confirmClick(req(page, "button.btr-activity-clear-all"), () => {
 		void clearActivityBefore(null).then(refresh)
 	})
 
@@ -355,9 +355,9 @@ export const setupStoredActivity = (modal: OpenSettingsModal) => {
 
 	setupImport({
 		text: req(page, ".btr-activity-import-text"),
-		button: req<HTMLButtonElement>(page, ".btr-activity-import"),
-		cancel: req<HTMLButtonElement>(page, ".btr-activity-import-cancel"),
-		input: req<HTMLInputElement>(page, ".btr-activity-import-file"),
+		button: req(page, "button.btr-activity-import"),
+		cancel: req(page, "button.btr-activity-import-cancel"),
+		input: req(page, "input.btr-activity-import-file"),
 		full: false,
 		onDone: refresh,
 	})

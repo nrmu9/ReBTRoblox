@@ -68,7 +68,7 @@ export const makeSwitch = (id: string) => {
 		></span>
 	</span>`
 
-	const input = req<HTMLInputElement>(wrap, "input")
+	const input = req(wrap, "input")
 	input.id = id
 
 	return { wrap, input }
@@ -182,7 +182,7 @@ export const createRows = () => {
 export type Rows = ReturnType<typeof createRows>
 
 export const bindResetButtons = (modal: OpenSettingsModal) => {
-	for (const btn of findAll<HTMLButtonElement>(modal.settingsDiv, ".btr-setting-reset[path]")) {
+	for (const btn of findAll(modal.settingsDiv, "button.btr-setting-reset[path]")) {
 		const path = must(btn.getAttribute("path"), "path")
 
 		if (!SETTINGS.hasSetting(path)) {

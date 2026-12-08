@@ -153,7 +153,7 @@ const itemCard = (item: InventoryItem): HTMLElement => {
 	const link = itemLink(item)
 
 	if (link) {
-		for (const anchor of findAll<HTMLAnchorElement>(card, "a")) {
+		for (const anchor of findAll(card, "a")) {
 			anchor.href = link
 		}
 	} else {
@@ -162,7 +162,7 @@ const itemCard = (item: InventoryItem): HTMLElement => {
 
 	void getThumb(item.kind === "Asset" ? "Asset" : "Outfit", item.id).then((url) => {
 		if (url) {
-			req<HTMLImageElement>(card, "img").src = url
+			req(card, "img").src = url
 		}
 	})
 
@@ -322,10 +322,10 @@ const mountSearch = (tabContent: HTMLElement, userId: number, signal: AbortSigna
 	const { bar, text, creator, toggle } = buildBar()
 	const results = buildResults()
 
-	const sortSelect = req<HTMLSelectElement>(bar, ".btr-inventory-sort")
+	const sortSelect = req(bar, "select.btr-inventory-sort")
 	const filters = req(bar, ".btr-inventory-filters")
-	const typeSelect = req<HTMLSelectElement>(bar, ".btr-inventory-type")
-	const showSelect = req<HTMLSelectElement>(bar, ".btr-inventory-show")
+	const typeSelect = req(bar, "select.btr-inventory-type")
+	const showSelect = req(bar, "select.btr-inventory-show")
 	const list = req(results, ".btr-inventory-list")
 	const count = req(results, ".btr-inventory-count")
 	const empty = req(results, ".btr-inventory-empty")

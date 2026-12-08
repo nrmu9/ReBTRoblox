@@ -52,7 +52,7 @@ export const gameHideMenuFeature = defineFeature({
 			{ once: true },
 		)
 
-		ctx.watch<HTMLAnchorElement>(
+		ctx.watch(
 			CREATOR_LINK,
 			(link) => {
 				creator = creatorOf(link)

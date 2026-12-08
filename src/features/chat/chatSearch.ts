@@ -7,7 +7,7 @@ import { req, find } from "@/dom/query"
 export const startChatSearch = (): void => {
 	watch<HTMLElement>(".react-chat-dialog-header-actions", (actions) => {
 		const shell = actions.closest<HTMLElement>(".react-chat-dialog-shell")
-		const template = find<HTMLButtonElement>(actions, "button")
+		const template = find(actions, "button")
 
 		if (!shell || !template || find(actions, ".btr-chat-search-button")) {
 			return

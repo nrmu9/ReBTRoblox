@@ -10,7 +10,7 @@ import { GROUPS_SEARCH, groupsListBar } from "@/features/groups/listBar"
 import { forgetMemberships, memberships as groupMemberships } from "@/features/groups/memberships"
 import { readMemberships, type Membership } from "@/features/social/parse"
 import { on } from "@/dom/events"
-import { findAll, req } from "@/dom/query"
+import { find, findAll, req } from "@/dom/query"
 
 const LEAVE_GAP = 800
 const OWNER_RANK = 255
@@ -43,7 +43,7 @@ export const initBulkLeave = (me: number): void => {
 	const { bar, page, none, go: leave, update } = bulkBar("Leave")
 	bar.classList.add("btr-groups-bulk")
 
-	const items = () => findAll<HTMLAnchorElement>(document, ITEMS)
+	const items = () => findAll(document, ITEMS)
 	const canLeave = (id: number) => {
 		const membership = known.get(id)
 		return !!membership && !isOwned(membership) && !left.has(id)
@@ -76,7 +76,7 @@ export const initBulkLeave = (me: number): void => {
 			id,
 			name: item.querySelector(".text-title-medium")?.textContent?.trim() || `Community ${id}`,
 			detail: membership.primary ? `${membership.role} · Primary` : membership.role,
-			icon: item.querySelector<HTMLImageElement>(".groups-list-item-thumbnail img")?.src ?? "",
+			icon: find(item, ".groups-list-item-thumbnail img")?.src ?? "",
 			primary: membership.primary,
 		})
 	}

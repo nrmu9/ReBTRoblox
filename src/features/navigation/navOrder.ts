@@ -124,7 +124,7 @@ export const mergeOrder = (saved: readonly string[], keys: string[]) => {
 export const currentItems = (list: NavListName) => {
 	const selector = NAV_LISTS.find((entry) => entry.name === list)?.selector
 	// The top bar has a copy for each screen width. This picks the visible one.
-	const found = selector ? findAll<HTMLElement>(document, selector) : []
+	const found = selector ? findAll(document, selector) : []
 	const container = found.find((element) => element.offsetParent !== null) ?? found[0]
 
 	if (!container) {

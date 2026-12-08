@@ -16,7 +16,7 @@ import { readAvatarOutfit, readBundleDetails, type AvatarOutfit } from "@/featur
 
 /** An animation's listed name. Only ReBTRoblox's own item pages carry it. Otherwise Roblox's API is asked. */
 const itemName = async (assetId: number, assetTypeId: number | null): Promise<string> => {
-	const onPage = find<HTMLElement>(document, "#item-container")?.dataset["itemName"]
+	const onPage = find(document, "#item-container")?.dataset["itemName"]
 
 	if (onPage || assetTypeId === null || !AnimationPreviewAssetTypeIds.includes(assetTypeId)) {
 		return onPage || "Asset"

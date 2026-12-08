@@ -71,7 +71,7 @@ const makeLine = () =>
 
 const fill = (line: Element, after: number) => {
 	const value = req(line, ".btr-robux-after-value")
-	const cash = req<HTMLElement>(line, ".btr-robuxToCash")
+	const cash = req(line, ".btr-robuxToCash")
 	const text = formatRobux(after)
 
 	// Each write is a mutation the observer sees.

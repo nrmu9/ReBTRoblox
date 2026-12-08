@@ -46,7 +46,7 @@ const showHeaderStatus = ({ ctx }: Layout, header: HTMLElement) =>
 			}
 
 			const placeId = status?.href?.match(/PlaceId=(\d+)/)?.[1]
-			const game = status && find<HTMLElement>(status, ".game")
+			const game = status && find(status, ".game")
 
 			if (game && placeId) {
 				statusDiv.replaceChildren(

@@ -63,7 +63,7 @@ export const initBulkUnblock = (): void => {
 	const error = req(head, ".btr-unblock-error")
 	const { bar, page, none, go, update } = bulkBar("Unblock")
 
-	const rows = () => findAll<HTMLElement>(document, ".blocked-list > .blocked-users-item")
+	const rows = () => findAll(document, ".blocked-list > .blocked-users-item")
 	const usernameOf = (row: Element) =>
 		row
 			.querySelector(".blocked-user-name .text-secondary")

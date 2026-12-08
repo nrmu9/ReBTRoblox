@@ -269,7 +269,7 @@ const askToStart = (current: Promise<Current>): Promise<{ game: GameChoice | nul
 			</p>
 		</div>`
 
-		const search = req<HTMLInputElement>(picker, ".btr-instant-join-search")
+		const search = req(picker, "input.btr-instant-join-search")
 		const results = req(picker, ".btr-instant-join-results")
 		const picked = req(picker, ".btr-instant-join-picked")
 		const unpick = req(picker, ".btr-instant-join-unpick")
@@ -416,7 +416,7 @@ export const initInstantJoin = (userId: number, signal: AbortSignal): void => {
 						: "Instant Join: join their server the moment they're in a game, often faster than a normal join"
 			button.setAttribute("aria-label", button.title)
 
-			const icon = req<HTMLImageElement>(button, ".btr-instant-join-game")
+			const icon = req(button, "img.btr-instant-join-game")
 			icon.hidden = !game?.icon
 			icon.src = game?.icon ?? ""
 		}
@@ -519,7 +519,7 @@ export const initInstantJoin = (userId: number, signal: AbortSignal): void => {
 				</button>
 			</div>`
 
-			const button = req<HTMLButtonElement>(wrap, "button")
+			const button = req(wrap, "button")
 			button.prepend(stateLayer())
 			req(button, ".btr-instant-join-stop").before(spinner(20, "btr-instant-join-spinner"))
 			on(button, "click", () => void start())

@@ -46,7 +46,7 @@ const upgradeDropdown = (ui: Dropdowns, group: HTMLElement, signal: AbortSignal)
 	let shown: Dropdown | null = null
 
 	const read = () => {
-		const links = findAll<HTMLAnchorElement>(menu, "a")
+		const links = findAll(menu, "a")
 		const active = links.findIndex((link) => link.parentElement?.classList.contains("active"))
 
 		shown?.setChoices(
@@ -61,7 +61,7 @@ const upgradeDropdown = (ui: Dropdowns, group: HTMLElement, signal: AbortSignal)
 		size: "medium",
 		className: "btr-transactions-picker",
 		signal,
-		onChange: (value) => findAll<HTMLAnchorElement>(menu, "a")[Number(value)]?.click(),
+		onChange: (value) => findAll(menu, "a")[Number(value)]?.click(),
 	})
 	shown.element.append(select)
 	shown.trigger.id = toggle.id
@@ -84,7 +84,7 @@ const upgrade = (ui: Dropdowns, root: Element, signal: AbortSignal) => {
 	const header = root.querySelector(HEADER)
 
 	if (header) {
-		for (const group of findAll<HTMLElement>(header, ".dropdown-btn > .input-group-btn")) {
+		for (const group of findAll(header, ".dropdown-btn > .input-group-btn")) {
 			if (!group.classList.contains(SOURCE)) {
 				upgradeDropdown(ui, group, signal)
 			}
@@ -98,7 +98,7 @@ const upgrade = (ui: Dropdowns, root: Element, signal: AbortSignal) => {
 		}
 	}
 
-	const buy = root.querySelector<HTMLElement>("a.btn-growth-md[href*='/upgrades/robux']")
+	const buy = find(root, "a.btn-growth-md[href*='/upgrades/robux']")
 
 	if (buy && !buy.classList.contains("btr-buy-robux")) {
 		upgradeBuyRobux(buy)

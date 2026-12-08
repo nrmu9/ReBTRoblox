@@ -35,7 +35,7 @@ export const renderYou = async (panel: HTMLElement, ownUserId: number | null): P
 		<div class="btr-panel-you-people"></div>
 	</div>`
 
-	for (const button of findAll<HTMLButtonElement>(view, "[data-tab]")) {
+	for (const button of findAll(view, "button[data-tab]")) {
 		on(button, "click", () => {
 			void openActivity(ownUserId, "You", () => false, {
 				isOwn: true,

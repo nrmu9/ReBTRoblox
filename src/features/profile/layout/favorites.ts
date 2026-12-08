@@ -288,7 +288,7 @@ export const initFavorites = ({ root, userId }: Layout): void => {
 						const card = cards[index]
 
 						if (card) {
-							req<HTMLImageElement>(card, ".game-card-thumb").src = thumb.imageUrl ?? ""
+							req(card, "img.game-card-thumb").src = thumb.imageUrl ?? ""
 						}
 					}
 				})

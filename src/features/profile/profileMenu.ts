@@ -1,4 +1,5 @@
 import { watch } from "@/dom/watch"
+import { find } from "@/dom/query"
 
 export interface ProfileMenuItem {
 	/** Marks the entry, so each menu gets it once. */
@@ -83,7 +84,7 @@ export const menuEntry = (
 	label: string,
 	run: () => void,
 ): HTMLElement | null => {
-	const template = menu.querySelector<HTMLElement>("button[role=menuitem]:not([class*=btr-])")
+	const template = find(menu, "button[role=menuitem]:not([class*=btr-])")
 
 	if (!template) {
 		return null

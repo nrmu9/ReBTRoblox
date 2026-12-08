@@ -84,10 +84,7 @@ const showExactMemberCounts = (groupId: number, signal: AbortSignal) => {
 		".groups-list-item",
 		(item) => {
 			const id = item.getAttribute("href")?.match(/\/communities\/(\d+)/)?.[1]
-			const label = find<HTMLElement>(
-				item,
-				".text-body-medium .text-body-medium, span.text-body-medium",
-			)
+			const label = find(item, ".text-body-medium .text-body-medium, span.text-body-medium")
 
 			if (id && label) {
 				showExactCount(label, id, signal)

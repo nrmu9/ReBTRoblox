@@ -88,7 +88,7 @@ export const dropdownFor = (select: HTMLSelectElement, options: DropdownForOptio
 		</button>
 	</div>`
 
-	const trigger = req<HTMLButtonElement>(element, "button")
+	const trigger = req(element, "button")
 	const title = req(trigger, ".foundation-web-menu-item-title")
 	select.classList.add("btr-picker-model")
 	select.tabIndex = -1

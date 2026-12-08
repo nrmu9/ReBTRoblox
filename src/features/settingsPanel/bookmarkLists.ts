@@ -60,7 +60,7 @@ export const addBookmarkLists = (modal: OpenSettingsModal) => {
 	placeholder.replaceWith(card)
 
 	const head = req(card, ".btr-setting-row")
-	const newButton = req<HTMLButtonElement>(card, ".btr-bookmark-lists-new")
+	const newButton = req(card, "button.btr-bookmark-lists-new")
 	const listElem = req(card, ".btr-nav-list")
 	const expanded = new Set<number>()
 
@@ -110,12 +110,12 @@ export const addBookmarkLists = (modal: OpenSettingsModal) => {
 				<button type="button" class="btr-settings-button btr-bookmark-game-remove">Remove</button>
 			</li>`
 
-			const move = req<HTMLButtonElement>(row, ".btr-bookmark-game-move")
+			const move = req(row, "button.btr-bookmark-game-move")
 			move.hidden = !canMove
 			move.setAttribute("aria-label", `Move ${game.name} to another list`)
 			on(move, "click", () => moveMenu(move, list, game.universeId))
 
-			const remove = req<HTMLButtonElement>(row, ".btr-bookmark-game-remove")
+			const remove = req(row, "button.btr-bookmark-game-remove")
 			remove.setAttribute("aria-label", `Remove ${game.name} from ${list.name}`)
 			on(remove, "click", () => update((lists) => setBookmarked(lists, list.id, game, false)))
 
@@ -144,13 +144,13 @@ export const addBookmarkLists = (modal: OpenSettingsModal) => {
 
 		item.dataset["key"] = String(list.id)
 
-		const grip = req<HTMLButtonElement>(item, ".btr-nav-grip")
+		const grip = req(item, "button.btr-nav-grip")
 		grip.append(gripIcon())
 		grip.setAttribute("aria-label", `Move ${list.name}: drag, or use the up and down arrow keys`)
 		grip.title = "Drag to move"
 		grip.hidden = lists.length < 2
 
-		const toggle = req<HTMLButtonElement>(item, ".btr-bookmark-list-open")
+		const toggle = req(item, "button.btr-bookmark-list-open")
 		toggle.setAttribute("aria-expanded", String(open))
 		toggle.title = open ? "Hide games" : "Show games"
 		on(toggle, "click", () => {
@@ -169,7 +169,7 @@ export const addBookmarkLists = (modal: OpenSettingsModal) => {
 			}
 		})
 
-		const remove = req<HTMLButtonElement>(item, ".btr-bookmark-list-delete")
+		const remove = req(item, "button.btr-bookmark-list-delete")
 		remove.hidden = lists.length < 2 && !list.games.length
 		remove.title = "Click twice to delete the list. Its games stay in any other list they're in"
 		confirmClick(remove, () => {
@@ -197,10 +197,7 @@ export const addBookmarkLists = (modal: OpenSettingsModal) => {
 		listElem.replaceChildren(...lists.map((list) => listRow(list, lists)))
 
 		if (focusKey) {
-			find<HTMLElement>(
-				listElem,
-				`.btr-nav-item[data-key="${CSS.escape(focusKey)}"] .btr-nav-grip`,
-			)?.focus()
+			find(listElem, `.btr-nav-item[data-key="${CSS.escape(focusKey)}"] .btr-nav-grip`)?.focus()
 			focusKey = null
 		}
 	}

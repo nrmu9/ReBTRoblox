@@ -4,7 +4,7 @@ import { profileViewer } from "@/features/profile/viewer"
 import { observe, watch } from "@/dom/watch"
 import { html } from "@/dom/html"
 import { field, isId, isRecord } from "@/api/check"
-import { findAll } from "@/dom/query"
+import { find, findAll } from "@/dom/query"
 import { api, orNull } from "@/api"
 import { assetDetails } from "@/api/cache"
 import {
@@ -29,8 +29,8 @@ const MOST_LOOKUPS = 10
 const REBUILD_DEBOUNCE = 100
 
 const cardsIn = (carousel: Element): Card[] =>
-	findAll<HTMLElement>(carousel, ".item-card").flatMap((element) => {
-		const href = element.querySelector<HTMLAnchorElement>("a[href]")?.href ?? ""
+	findAll(carousel, ".item-card").flatMap((element) => {
+		const href = find(element, "a[href]")?.href ?? ""
 		const match = href.match(/\/(catalog|bundles)\/(\d+)/)
 		const id = Number(match?.[2])
 

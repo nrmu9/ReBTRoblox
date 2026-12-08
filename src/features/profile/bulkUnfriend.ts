@@ -91,7 +91,7 @@ export const initBulkUnfriend = (me: number, signal: AbortSignal): void => {
 		filterButtons.map(({ button }) => button),
 	)
 
-	const cards = () => findAll<HTMLElement>(document, "#friends-web-app li.avatar-card")
+	const cards = () => findAll(document, "#friends-web-app li.avatar-card")
 	const nameOf = (card: Element) => card.querySelector(".avatar-name")?.textContent?.trim() ?? ""
 
 	const refresh = () => {

@@ -191,7 +191,7 @@ const transition = (item: HTMLElement, open: boolean, instant = false) => {
 const fillItem = async (item: HTMLElement, userId: number, universeId: number, gameDetails: GameDetails) => {
 	const placeId = gameDetails.rootPlaceId
 
-	req<HTMLAnchorElement>(item, ".btr-game-thumb-container").href =
+	req(item, "a.btr-game-thumb-container").href =
 		`https://www.roblox.com/games/${placeId}/${formatUrlName(gameDetails.name)}`
 	req(item, ".btr-game-title").textContent = gameDetails.name
 	req(item, ".btr-game-title").classList.remove("shimmer")
@@ -209,7 +209,7 @@ const fillItem = async (item: HTMLElement, userId: number, universeId: number, g
 		const url = thumb?.imageUrl
 
 		if (url) {
-			req<HTMLImageElement>(item, ".btr-game-icon").src = url
+			req(item, "img.btr-game-icon").src = url
 		}
 	})
 
@@ -242,7 +242,7 @@ export const initGames = async (
 	{ ctx, root, userId, profileId }: Layout,
 	games: Promise<readonly WithId[] | null>,
 ): Promise<void> => {
-	const content = req<HTMLElement>(root, ".btr-profile-games > .btr-games-content")
+	const content = req(root, ".btr-profile-games > .btr-games-content")
 
 	// Known well before the rest, so their place is held and their details are on the way.
 	void games.then((list) => {
@@ -363,7 +363,7 @@ export const initGames = async (
 			const url = game?.thumbnails[0]?.imageUrl
 
 			if (url) {
-				req<HTMLImageElement>(item, ".btr-game-thumb").src = url
+				req(item, "img.btr-game-thumb").src = url
 			}
 		})
 

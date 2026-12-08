@@ -74,7 +74,7 @@ const fillPane = (pane: HTMLElement, places: UniversePlace[], withSort: boolean)
 	req(content, ".btr-store-controls").append(searchBox)
 	const list = req(content, ".btr-place-cards")
 	const empty = req(content, ".btr-store-empty")
-	const more = req<HTMLButtonElement>(content, ".btr-store-more")
+	const more = req(content, "button.btr-store-more")
 
 	for (const [value, label] of Object.entries(PLACE_SORTS)) {
 		select.append(html`<option value="${value}">${label}</option>`)

@@ -99,7 +99,7 @@ export const groupMorePillFeature = defineFeature({
 			on(pill, "click", (ev: Event) => {
 				ev.preventDefault()
 				ev.stopPropagation()
-				find<HTMLElement>(header, ".description-more-btn")?.click()
+				find(header, ".description-more-btn")?.click()
 			})
 
 			insights.append(pill)

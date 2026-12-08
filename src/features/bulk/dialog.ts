@@ -126,7 +126,7 @@ export const openBulkDialog = (job: BulkJob): void => {
 
 	for (const item of job.items) {
 		const element = row(item, !!job.roundIcons)
-		req<HTMLElement>(element, "[hidden].text-caption-medium").hidden = !item.detail
+		req(element, "[hidden].text-caption-medium").hidden = !item.detail
 		rows.set(item.id, element)
 		list.append(element)
 	}
@@ -136,7 +136,7 @@ export const openBulkDialog = (job: BulkJob): void => {
 	void job.icons?.then((icons) => {
 		for (const [id, element] of rows) {
 			const url = icons.get(id)
-			const img = req<HTMLImageElement>(element, "img")
+			const img = req(element, "img")
 
 			if (url) {
 				img.src = url
@@ -150,7 +150,7 @@ export const openBulkDialog = (job: BulkJob): void => {
 
 	const setStatus = (id: number, text: string, state: "doing" | "done" | "failed" | "") => {
 		const row = rows.get(id)
-		const status = row && find<HTMLElement>(row, ".btr-bulk-status")
+		const status = row && find(row, ".btr-bulk-status")
 
 		if (status) {
 			status.textContent = text

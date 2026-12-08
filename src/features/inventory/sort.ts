@@ -295,7 +295,7 @@ const initSort = (ctx: FeatureContext, page: ItemsPage) => {
 		}
 	})
 
-	ctx.watch<HTMLElement>(".btr-item-obtained", (line) => {
+	ctx.watch("div.btr-item-obtained", (line) => {
 		showDate(line)
 		dateChanges.observe(line, { attributeFilter: ["data-btr-obtained"] })
 	})

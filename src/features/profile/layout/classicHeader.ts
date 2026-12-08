@@ -18,10 +18,7 @@ const foldHeaderButtons = (ctx: FeatureContext, userId: number) =>
 				return
 			}
 
-			const buttons = findAll<HTMLButtonElement>(
-				document,
-				`${DESKTOP} .button-container > button:not(:first-child)`,
-			)
+			const buttons = findAll(document, `${DESKTOP} .button-container > button:not(:first-child)`)
 
 			// Backwards, as each goes in at the top, so they keep their order.
 			for (const button of buttons.toReversed()) {
@@ -44,7 +41,7 @@ export const classicHeaderFeature = defineFeature({
 	pages: "profile",
 	live: false,
 	async run(ctx) {
-		const body = await ctx.waitFor<HTMLElement>("body")
+		const body = await ctx.waitFor("body")
 
 		if (!body) {
 			return

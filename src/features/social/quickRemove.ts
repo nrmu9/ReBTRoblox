@@ -121,8 +121,8 @@ const addButton = (host: HTMLElement, removal: Removal): (() => void) => {
 		req(confirm, ".btr-quick-question").textContent = `${removal.verb} ${target.name}?`
 		confirm.setAttribute("aria-label", `${removal.verb} ${target.name}?`)
 
-		const yes = req<HTMLButtonElement>(confirm, ".btr-quick-yes")
-		const no = req<HTMLButtonElement>(confirm, ".btr-quick-no")
+		const yes = req(confirm, "button.btr-quick-yes")
+		const no = req(confirm, "button.btr-quick-no")
 
 		on(no, "click", () => {
 			dismiss()
@@ -179,7 +179,7 @@ const addButton = (host: HTMLElement, removal: Removal): (() => void) => {
 
 		contain(menu)
 
-		const item = req<HTMLButtonElement>(menu, "[role=menuitem]")
+		const item = req(menu, "button[role=menuitem]")
 		req(item, ".foundation-web-menu-item-title").textContent = removal.item
 		on(item, "click", ask)
 
@@ -219,7 +219,7 @@ export const addFriendListButtons = (ownUserId: number, signal: AbortSignal): vo
 
 	const addTo = (card: HTMLElement) => {
 		const userId = Number(card.id)
-		const box = find<HTMLElement>(card, ".avatar-card-container")
+		const box = find(card, ".avatar-card-container")
 		const current = tab()
 		const key = `${current}:${userId}`
 		const old = shown.get(card)
@@ -280,7 +280,7 @@ export const addFriendListButtons = (ownUserId: number, signal: AbortSignal): vo
 	}
 
 	const cards = ".avatar-cards > li.avatar-card"
-	const refresh = () => findAll<HTMLElement>(document, cards).forEach(addTo)
+	const refresh = () => findAll(document, cards).forEach(addTo)
 
 	// Roblox reuses the cards when paging, giving each the next friend's id.
 	let queued = false
@@ -326,7 +326,7 @@ export const addLeaveButtons = (userId: number): void => {
 	)
 
 	// The rows share one wrapper. The button goes in each row's link.
-	watch<HTMLAnchorElement>("a.groups-list-item", async (item) => {
+	watch("a.groups-list-item", async (item) => {
 		const href = item.getAttribute("href")
 		const groupId = Number(href?.match(/\/communities\/(\d+)/)?.[1])
 

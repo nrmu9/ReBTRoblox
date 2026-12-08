@@ -54,8 +54,8 @@ export const addBookmarkButton = (signal: AbortSignal): void => {
 				</div>
 			</li>`
 
-			const toggle = req<HTMLAnchorElement>(item, ".btr-bookmark-toggle")
-			const pick = req<HTMLButtonElement>(item, ".btr-bookmark-lists")
+			const toggle = req(item, "a.btr-bookmark-toggle")
+			const pick = req(item, "button.btr-bookmark-lists")
 			const game: Bookmark = { universeId, rootPlaceId, name: (meta.dataset["placeName"] ?? "").trim() }
 			let open: Menu | null = null
 

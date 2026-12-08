@@ -201,7 +201,7 @@ const showChip = (anchor: HTMLAnchorElement, link: RobloxLink, name: string): HT
 	anchor.classList.add("btr-rich-link-anchor")
 	anchor.replaceChildren(chip)
 
-	return req<HTMLImageElement>(chip, "img")
+	return req(chip, "img")
 }
 
 const setIcon = (icon: HTMLImageElement, url: string, onFail?: () => void) => {

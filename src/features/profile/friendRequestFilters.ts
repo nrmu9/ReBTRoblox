@@ -96,7 +96,7 @@ const dropdownChip = <T>(choices: Choice<T>[], current: () => T, pick: (value: T
 			<span class="btr-glyph btr-glyph-chevron" aria-hidden="true"></span>
 		</button>
 	</div>`
-	const chip = req<HTMLButtonElement>(holder, "button")
+	const chip = req(holder, "button")
 	chip.prepend(stateLayer())
 
 	const update = () => {
@@ -158,7 +158,7 @@ const dropdownChip = <T>(choices: Choice<T>[], current: () => T, pick: (value: T
 
 		// A click has no detail only from the keyboard, where focus should follow.
 		if (!event.detail) {
-			find<HTMLElement>(menu, "[aria-checked=true]")?.focus()
+			find(menu, "[aria-checked=true]")?.focus()
 		}
 	})
 

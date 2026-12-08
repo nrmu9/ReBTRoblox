@@ -14,7 +14,7 @@ export const embedInventoryFeature = defineFeature({
 	async run(ctx) {
 		const userId = Number.parseInt(ctx.params[0] ?? "", 10)
 		const section = Number.isSafeInteger(userId)
-			? await ctx.waitFor<HTMLElement>(".btr-profile-container .btr-profile-inventory")
+			? await ctx.waitFor(".btr-profile-container div.btr-profile-inventory")
 			: null
 
 		if (!section) {

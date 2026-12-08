@@ -154,7 +154,7 @@ export const fillAbout = (layout: Layout, games: Promise<readonly unknown[] | nu
 
 		const joinDate = field(about, "joinDateTime")
 		if (typeof joinDate === "string" && joinDate) {
-			showJoinDate(req<HTMLElement>(root, ".btr-stats-joindate"), new Date(joinDate))
+			showJoinDate(req(root, ".btr-stats-joindate"), new Date(joinDate))
 		}
 
 		void games.then((list) => {
@@ -163,7 +163,7 @@ export const fillAbout = (layout: Layout, games: Promise<readonly unknown[] | nu
 			}
 		})
 
-		const friendsPlaceholder = find<HTMLElement>(root, ".placeholder-friends")
+		const friendsPlaceholder = find(root, ".placeholder-friends")
 		if (friendsPlaceholder) {
 			friendsPlaceholder.style.display = "none"
 		}

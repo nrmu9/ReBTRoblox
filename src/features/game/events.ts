@@ -146,7 +146,7 @@ const pastSection = (events: GameEvent[], signal: AbortSignal) => {
 	</div>`
 
 	const grid = req(section, ".game-details-page-events-grid")
-	const more = req<HTMLButtonElement>(section, ".btr-past-events-more")
+	const more = req(section, "button.btr-past-events-more")
 	let shown = 0
 	let perRow = 0
 
@@ -187,7 +187,7 @@ const pastSection = (events: GameEvent[], signal: AbortSignal) => {
 					const card = cards[index]
 
 					if (event.thumbnailId === id && card) {
-						req<HTMLImageElement>(card, "img").src = url
+						req(card, "img").src = url
 					}
 				})
 			},

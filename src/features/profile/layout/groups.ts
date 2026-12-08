@@ -136,7 +136,7 @@ export const initGroups = ({ ctx, root, userId }: Layout): void => {
 				const card = communityCard(entry, mine.has(group.id))
 
 				card.style.display = index < PAGE_SIZE ? "" : "none"
-				thumbs[group.id] = req<HTMLImageElement>(card, ".card-thumb")
+				thumbs[group.id] = req(card, "img.card-thumb")
 
 				list.append(card)
 				communityCards.push({

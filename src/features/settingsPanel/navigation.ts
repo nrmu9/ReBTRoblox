@@ -163,7 +163,7 @@ const optionsOf = (element: NavigationElement | null | undefined) => {
 
 const EASE = "cubic-bezier(0.2, 0, 0, 1)"
 
-const rowsIn = (root: HTMLElement) => findAll<HTMLElement>(root, ".btr-nav-item[data-key]")
+const rowsIn = (root: HTMLElement) => findAll(root, ".btr-nav-item[data-key]")
 
 const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches
 
@@ -193,7 +193,7 @@ export const sortable = (
 	focusAfter: (key: string) => void,
 ) => {
 	let dragging: HTMLElement | null = null
-	const keys = () => findAll<HTMLElement>(list, "> *").flatMap((item) => item.dataset["key"] ?? [])
+	const keys = () => findAll(list, "> *").flatMap((item) => item.dataset["key"] ?? [])
 
 	list.addEventListener("pointerdown", (ev) => {
 		const handle = (ev.target as Element).closest(".btr-nav-grip")
@@ -243,7 +243,7 @@ export const sortable = (
 			return
 		}
 
-		glide(findAll<HTMLElement>(list, "> *"), () => over[after ? "after" : "before"](moved))
+		glide(findAll(list, "> *"), () => over[after ? "after" : "before"](moved))
 	})
 
 	list.addEventListener("drop", (ev) => ev.preventDefault())
@@ -273,9 +273,7 @@ export const sortable = (
 		const sibling = ev.key === "ArrowUp" ? item.previousElementSibling : item.nextElementSibling
 
 		if (sibling) {
-			glide(findAll<HTMLElement>(list, "> *"), () =>
-				sibling[ev.key === "ArrowUp" ? "before" : "after"](item),
-			)
+			glide(findAll(list, "> *"), () => sibling[ev.key === "ArrowUp" ? "before" : "after"](item))
 			focusAfter(item.dataset["key"]!)
 			save(keys())
 		}
@@ -348,7 +346,7 @@ export const addNavigationEditor = (modal: OpenSettingsModal) => {
 			row.dataset["key"] = key
 			row.classList.toggle("btr-nav-item-off", !shownNow)
 
-			const grip = req<HTMLButtonElement>(row, ".btr-nav-grip")
+			const grip = req(row, "button.btr-nav-grip")
 			grip.append(gripIcon())
 			grip.setAttribute("aria-label", `Move ${name}: drag, or use the up and down arrow keys`)
 			grip.title = "Drag to move"

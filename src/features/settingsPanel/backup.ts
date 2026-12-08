@@ -189,9 +189,9 @@ export const setupBackup = (modal: OpenSettingsModal) => {
 
 	setupImport({
 		text: req(page, ".btr-backup-import-text"),
-		button: req<HTMLButtonElement>(page, ".btr-backup-import"),
-		cancel: req<HTMLButtonElement>(page, ".btr-backup-import-cancel"),
-		input: req<HTMLInputElement>(page, ".btr-backup-import-file"),
+		button: req(page, "button.btr-backup-import"),
+		cancel: req(page, "button.btr-backup-import-cancel"),
+		input: req(page, "input.btr-backup-import-file"),
 		full: true,
 		onDone: () => modal["refreshActivity"]?.(),
 	})

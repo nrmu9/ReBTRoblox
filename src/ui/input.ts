@@ -38,7 +38,7 @@ export const textInput = (options: TextInputOptions): TextInput => {
 		/>
 	</div>`
 
-	const input = req<HTMLInputElement>(element, "input")
+	const input = req(element, "input")
 	input.value = options.value ?? ""
 
 	if (options.maxLength) {

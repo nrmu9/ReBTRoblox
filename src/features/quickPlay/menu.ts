@@ -81,7 +81,7 @@ const fill = async (menu: HTMLElement, placeId: number, myId: number, isOpen: ()
 		const row = rows[index]
 
 		if (url && row) {
-			req<HTMLImageElement>(row, "img").src = url
+			req(row, "img").src = url
 		}
 	})
 }

@@ -14,7 +14,7 @@ import {
 	votePercent,
 	type RecentGame,
 } from "@/features/home/continueOrder"
-import { req, toArray } from "@/dom/query"
+import { find, req, toArray } from "@/dom/query"
 import { isHidden } from "@/features/hiding/rules"
 import { currentRules } from "@/features/hiding/store"
 
@@ -29,7 +29,7 @@ const REFRESH_GAP = 4000
 const ICON_SIZE = "256x256"
 
 const universeIdOf = (card: Element): number | null => {
-	const link = card.querySelector<HTMLAnchorElement>("a.game-card-link")
+	const link = find(card, "a.game-card-link")
 
 	if (!link) {
 		return null
@@ -55,7 +55,7 @@ const loadIcon = async (card: HTMLElement, universeId: number) => {
 	const url = thumb?.imageUrl
 
 	if (url?.startsWith("https://")) {
-		req<HTMLImageElement>(card, "img").src = url
+		req(card, "img").src = url
 	}
 }
 

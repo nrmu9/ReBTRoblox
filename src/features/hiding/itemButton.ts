@@ -40,7 +40,7 @@ export const itemHideButtonFeature = defineFeature({
 			</div>
 		</div>`
 
-		const button = req<HTMLButtonElement>(wrap, "button")
+		const button = req(wrap, "button")
 
 		const update = () => {
 			const hidden = isListedHidden(entry)

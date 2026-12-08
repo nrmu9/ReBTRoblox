@@ -44,9 +44,7 @@ export const fillThumb = (img: HTMLImageElement, kind: LogThumb, id: number): vo
 }
 
 export const fillFaces = (root: Element): void =>
-	findAll<HTMLImageElement>(root, "img[data-user]").forEach((img) =>
-		fillThumb(img, "headshot", Number(img.dataset["user"])),
-	)
+	findAll(root, "img[data-user]").forEach((img) => fillThumb(img, "headshot", Number(img.dataset["user"])))
 
 export const thumbnails = async (kind: LogThumb, ids: number[]) => {
 	const { type, size, ...options } = THUMBS[kind]
@@ -139,8 +137,8 @@ const searchBox = (placeholder: string, value: string, onInput: (value: string) 
 		</button>
 	</label>`
 
-	const input = req<HTMLInputElement>(box, "input")
-	const clear = req<HTMLButtonElement>(box, ".btr-log-search-clear")
+	const input = req(box, "input")
+	const clear = req(box, "button.btr-log-search-clear")
 	input.value = value
 	clear.hidden = !value
 
@@ -836,7 +834,7 @@ const changeEntry = (event: ActivityEvent) => {
 		</div>`
 
 		// Roblox keeps these images for 30 days.
-		for (const img of findAll<HTMLImageElement>(images, "img")) {
+		for (const img of findAll(images, "img")) {
 			on(img, "error", () => img.closest("figure")?.classList.add("btr-change-expired"))
 		}
 
@@ -1006,9 +1004,7 @@ export const renderChanges = async (panel: HTMLElement, userId: number, state: L
 				const rows = entries.filter((item) => item.dataset[kind])
 				const stacked: HTMLImageElement[] = []
 				entries.forEach((item) =>
-					findAll<HTMLImageElement>(item, `.btr-burst-stack img[data-${kind}]`).forEach((img) =>
-						stacked.push(img),
-					),
+					findAll(item, `.btr-burst-stack img[data-${kind}]`).forEach((img) => stacked.push(img)),
 				)
 
 				const urlOf = await thumbnails(kind, [

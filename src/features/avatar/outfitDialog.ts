@@ -88,7 +88,7 @@ const fillThumb = (
 ) => {
 	void thumbnails.lookup({ type, id, size: "150x150", format: "Webp" }).then((answer) => {
 		if (answer?.state === "Completed" && answer.imageUrl) {
-			req<HTMLImageElement>(thumb, "img").src = answer.imageUrl
+			req(thumb, "img").src = answer.imageUrl
 			return
 		}
 
@@ -195,7 +195,7 @@ export const outfitStage = (outfit: Outfit, picture: string | null): Stage => {
 
 	req(element, ".btr-outfit-stage-spinner").append(spinner(32))
 
-	const image = req<HTMLImageElement>(element, ".btr-outfit-stage-picture")
+	const image = req(element, "img.btr-outfit-stage-picture")
 	const note = req(element, ".btr-outfit-stage-note")
 	const reset = req(element, ".btr-outfit-stage-reset")
 	let onReset: (() => void) | null = null

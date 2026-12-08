@@ -2,6 +2,7 @@ import { defineFeature } from "@/runtime/define"
 import { glyphButton, setGlyph } from "@/ui/button"
 import { SETTINGS } from "@/platform/settings"
 import { on } from "@/dom/events"
+import { find } from "@/dom/query"
 import { must } from "@/util"
 
 // Rows are tagged by inject/serverCards.ts. Layout is all CSS and leaves Roblox's markup alone.
@@ -69,7 +70,7 @@ const showPin = (row: HTMLElement, pins: Set<string>) => {
 	const pinned = pins.has(row.dataset["btrPrivateServerId"] ?? "")
 	row.classList.toggle("btr-private-pinned", pinned)
 
-	const button = row.querySelector<HTMLButtonElement>(".btr-private-pin")
+	const button = find(row, "button.btr-private-pin")
 
 	if (button) {
 		setGlyph(button, pinned ? "unpin" : "pin", pinned ? UNPIN_LABEL : PIN_LABEL)

@@ -91,11 +91,11 @@ const buildSection = (
 	</div>`
 
 	const { element: searchBox, input: search } = storeSearch("Search products")
-	const select = req<HTMLSelectElement>(section, "select")
+	const select = req(section, "select")
 	select.before(searchBox)
 	const list = req(section, "ul")
 	const empty = req(section, ".btr-store-empty")
-	const more = req<HTMLButtonElement>(section, ".btr-store-more")
+	const more = req(section, "button.btr-store-more")
 	const count = req(section, ".btr-store-count")
 
 	for (const [value, label] of Object.entries(PRODUCT_SORTS)) {

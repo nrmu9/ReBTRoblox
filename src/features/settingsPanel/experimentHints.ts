@@ -84,7 +84,7 @@ const loadSources = async () => {
 	// The timing log stops at 250 entries, which Roblox pages pass, so script tags count too.
 	const urls = [
 		...performance.getEntriesByType("resource").map((entry) => entry.name),
-		...findAll<HTMLScriptElement>(document, "script[src]").map((script) => script.src),
+		...findAll(document, "script[src]").map((script) => script.src),
 	].filter((url) => /\.js(?:\?|$)/.test(url) && /\.rbxcdn\.com\//.test(url))
 
 	for (const url of urls) {

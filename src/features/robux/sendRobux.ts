@@ -5,6 +5,7 @@ import { SETTINGS } from "@/platform/settings"
 import { profileViewer } from "@/features/profile/viewer"
 import { findUserId, hasRobloxPlus } from "@/features/robux/transferData"
 import { on } from "@/dom/events"
+import { find } from "@/dom/query"
 
 const open = (me: number, userId: number) =>
 	void import("@/features/robux/sendDialog").then(({ openSendRobux }) => openSendRobux(me, userId))
@@ -45,7 +46,7 @@ export const initSendRobuxProfile = (me: number, userId: number, signal: AbortSi
 				return
 			}
 
-			const template = menu.querySelector<HTMLElement>("button[role=menuitem]:not([class*=btr-])")
+			const template = find(menu, "button[role=menuitem]:not([class*=btr-])")
 
 			if (!template) {
 				return

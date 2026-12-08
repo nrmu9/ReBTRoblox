@@ -41,7 +41,7 @@ export const addGroupMenuItem = (ctx: FeatureContext, entry: GroupMenuItem): voi
 			return
 		}
 
-		let item = find<HTMLElement>(list, `:scope > .${className}`)
+		let item = find(list, `:scope > .${className}`)
 
 		if (!item) {
 			// Roblox's own entries' look, without their ripple.

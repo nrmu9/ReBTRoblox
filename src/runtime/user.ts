@@ -23,14 +23,14 @@ const settle = (userId: number): void => {
 
 /** For www. Reads Roblox's user-data meta, or the top bar's profile link in the new shell. */
 export const watchSignedInUser = (): void => {
-	void waitFor<HTMLMetaElement>('head meta[name="user-data"]').then((meta) => {
+	void waitFor('head meta[name="user-data"]').then((meta) => {
 		if (meta) {
 			const userId = Number(meta.dataset["userid"])
 			settle(Number.isSafeInteger(userId) ? userId : -1)
 		}
 	})
 
-	void waitFor<HTMLAnchorElement>('#header a[href^="/users/"][href$="/profile"]').then((link) => {
+	void waitFor('#header a[href^="/users/"][href$="/profile"]').then((link) => {
 		const userId = Number(link?.getAttribute("href")?.split("/")[2])
 
 		if (link && isNewShell() && Number.isSafeInteger(userId) && userId > 0) {

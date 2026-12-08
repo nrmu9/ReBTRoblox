@@ -114,11 +114,7 @@ export const initDownloadButton = async (assetId: number, assetTypeId: number | 
 			"#item-container .item-name-container h2, #item-details-container h1, .item-name-container h1",
 		)
 
-		return (
-			heading?.textContent?.trim() ||
-			find<HTMLMetaElement>(document, 'meta[property="og:title"]')?.content ||
-			""
-		)
+		return heading?.textContent?.trim() || find(document, 'meta[property="og:title"]')?.content || ""
 	}
 
 	const save = (data: BlobPart, extension: string, suffix?: string) => {

@@ -152,7 +152,7 @@ const buildPanel = () =>
 	</section>`
 
 const render = (panel: HTMLElement, state: Joining) => {
-	const icon = req<HTMLImageElement>(panel, ".btr-joining-icon > img")
+	const icon = req(panel, ".btr-joining-icon > img")
 	icon.hidden = !state.icon
 	if (state.icon && icon.src !== state.icon) {
 		icon.src = state.icon

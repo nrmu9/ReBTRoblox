@@ -42,7 +42,7 @@ export const upgradeSelects = (state: OpenSettingsModal) => {
 	const modal: HTMLElement = state.settingsDiv
 	const upgradeSelect = selectUpgrader(modal)
 
-	for (const select of findAll<HTMLSelectElement>(modal, ".btr-select select")) {
+	for (const select of findAll(modal, ".btr-select select")) {
 		upgradeSelect(select)
 	}
 

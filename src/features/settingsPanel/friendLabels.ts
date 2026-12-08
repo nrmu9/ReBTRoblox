@@ -34,7 +34,7 @@ export const friendLabelsRows = () => [
 
 const colorSelect = (color: LabelColor, label: string) => {
 	const holder = html`<span class="btr-select"><select aria-label="${label}"></select></span>`
-	const select = req<HTMLSelectElement>(holder, "select")
+	const select = req(holder, "select")
 
 	for (const option of LABEL_COLORS) {
 		select.append(html<HTMLOptionElement>`<option value="${option}">${COLOR_NAMES[option]}</option>`)
@@ -112,7 +112,7 @@ export const setupFriendLabels = (modal: OpenSettingsModal) => {
 			on(input, "blur", () => finish(true))
 		})
 
-		confirmClick(req<HTMLButtonElement>(row, ".btr-label-delete"), () =>
+		confirmClick(req(row, "button.btr-label-delete"), () =>
 			writeLabels((book) => deleteLabel(book, label.id)),
 		)
 
@@ -136,7 +136,7 @@ export const setupFriendLabels = (modal: OpenSettingsModal) => {
 			<button type="button" class="btr-settings-button btr-label-add">Add</button>
 		</div>`
 
-		const input = req<HTMLInputElement>(row, "input")
+		const input = req(row, "input")
 		const text = req(row, ".btr-label-new-text")
 		input.maxLength = MAX_LABEL_NAME
 
@@ -149,7 +149,7 @@ export const setupFriendLabels = (modal: OpenSettingsModal) => {
 
 		const full = book.labels.length >= MAX_LABELS
 		input.disabled = full
-		req<HTMLButtonElement>(row, ".btr-label-add").disabled = full
+		req(row, "button.btr-label-add").disabled = full
 		text.textContent = full ? `You can have up to ${MAX_LABELS} labels` : ""
 		text.hidden = !full
 

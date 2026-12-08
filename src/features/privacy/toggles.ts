@@ -150,7 +150,7 @@ const rowFor = (state: PrivacyState) => {
 		</button>
 	</div>`
 
-	const button = req<HTMLButtonElement>(row, ".btr-privacy-setting")
+	const button = req(row, "button.btr-privacy-setting")
 	button.disabled = !!state.locked || busy
 
 	if (state.locked) {

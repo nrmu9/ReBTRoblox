@@ -180,9 +180,7 @@ const render = async (list: Worn[]) => {
 
 	const bounds = await getBounds()
 	const body = req(panel, ".btr-adjust-body")
-	const open = new Set(
-		findAll<HTMLElement>(body, ".btr-adjust-item.btr-adjust-expanded").map((x) => x.dataset["id"]),
-	)
+	const open = new Set(findAll(body, ".btr-adjust-item.btr-adjust-expanded").map((x) => x.dataset["id"]))
 	const focused = (document.activeElement as HTMLElement | null)?.dataset?.["key"]
 
 	body.replaceChildren()
@@ -257,7 +255,7 @@ const render = async (list: Worn[]) => {
 					<output></output>
 				</label>`
 
-				const input = req<HTMLInputElement>(row, "input")
+				const input = req(row, "input")
 				const output = req(row, "output")
 				input.dataset["key"] = key
 

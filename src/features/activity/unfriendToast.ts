@@ -10,7 +10,7 @@ import { stateLayer } from "@/ui/stateLayer"
 import { toast as showToast } from "@/ui/toast"
 import { UNFRIEND_ALERTS_KEY, type UnfriendAlert } from "@/features/activity/unfriendAlert"
 import { openActivity } from "@/features/activity/open"
-import { req } from "@/dom/query"
+import { find, req } from "@/dom/query"
 import { on } from "@/dom/events"
 
 // Taken out of storage as shown, and only by a visible tab, so no other tab shows it again.
@@ -37,7 +37,7 @@ const loadHeadshots = async (toast: HTMLElement, userIds: number[]) => {
 	})
 
 	for (const [id, url] of urls) {
-		const img = toast.querySelector<HTMLImageElement>(`img[data-user-id="${id}"]`)
+		const img = find(toast, `img[data-user-id="${id}"]`)
 
 		if (img && url.startsWith("https://")) {
 			img.src = url

@@ -96,7 +96,7 @@ const setup = (ctx: FeatureContext, badges: HTMLElement, universeId: number) => 
 	const queue = new Set<HTMLElement>()
 	let timer: ReturnType<typeof setTimeout> | undefined
 
-	const rows = () => findAll<HTMLElement>(badges, GAME.badgeRow)
+	const rows = () => findAll(badges, GAME.badgeRow)
 
 	const markRows = async (list: HTMLElement[]) => {
 		const id = run

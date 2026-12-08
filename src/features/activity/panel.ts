@@ -154,7 +154,7 @@ const row = (options: {
 		<span class="btr-friendlog-kind">${options.detail ?? ""}</span>
 	</div>`
 
-	const img = req<HTMLImageElement>(item, "img")
+	const img = req(item, "img")
 	img.classList.toggle("btr-panel-square", !!options.square)
 
 	if (options.thumb) {
@@ -614,7 +614,7 @@ const addSettingsButton = (shell: Shell, reopen: () => void) => {
 
 	// Closed first, as a settings panel already open under it would stay there.
 	on(button, "click", () => {
-		req<HTMLButtonElement>(shell.root, ".btr-activity-close").click()
+		req(shell.root, "button.btr-activity-close").click()
 
 		const back = new AbortController()
 		listen(

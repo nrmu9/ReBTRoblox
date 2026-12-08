@@ -111,7 +111,7 @@ export const Navigation = {
 			},
 
 			updateAll() {
-				for (const node of findAll<HTMLElement>(document, this.nodeSelector)) {
+				for (const node of findAll(document, this.nodeSelector)) {
 					this.updateNode(node)
 					this.update?.(node)
 				}
@@ -259,7 +259,7 @@ export const Navigation = {
 				})
 
 				// React renders the header again when it takes over from the server's HTML.
-				watch<HTMLElement>("#header ul.rbx-navbar", (navbar) => {
+				watch("#header ul.rbx-navbar", (navbar) => {
 					const button = html`<li class=cursor-pointer style="order:-1"><a class="font-header-2 nav-menu-title text-header" href=/home>Home</a></li>`
 					navbar.append(button)
 					this.addNode(button)
@@ -272,7 +272,7 @@ export const Navigation = {
 			enabled: EARLY_HIDDEN.header_robux,
 
 			init() {
-				watch<HTMLElement>("#header ul.rbx-navbar", (navbar) => {
+				watch("#header ul.rbx-navbar", (navbar) => {
 					// In the new shell the item is not the link's own parent.
 					const robuxBtn =
 						find(
@@ -310,7 +310,7 @@ export const Navigation = {
 			const origNotif = orig && find(orig, NOTIF_BADGE)
 
 			const notif = req(node, ".btr-nav-notif")
-			const link = req<HTMLAnchorElement>(node, "a")
+			const link = req(node, "a")
 
 			if (orig) {
 				link.href = orig.href
@@ -351,7 +351,7 @@ export const Navigation = {
 
 		const checkNavIcon = (node: HTMLElement, fallbackClass: string): void => {
 			const check = () => {
-				const icon = find<HTMLElement>(node, ".btr-nav-icon")
+				const icon = find(node, ".btr-nav-icon")
 				if (!icon?.isConnected) {
 					return
 				}
@@ -646,7 +646,7 @@ export const Navigation = {
 			initNavOrder()
 
 			// The new shell hides its React from the page script, so the placeholders go in directly.
-			watch<HTMLElement>("#header ul.navbar-right", (list) => {
+			watch("#header ul.navbar-right", (list) => {
 				if (!isNewShell()) {
 					return
 				}

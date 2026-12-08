@@ -3,7 +3,7 @@ import { observe, watch } from "@/dom/watch"
 import { glyphButton, setGlyph } from "@/ui/button"
 import { html } from "@/dom/html"
 import { SETTINGS } from "@/platform/settings"
-import { req } from "@/dom/query"
+import { find, req } from "@/dom/query"
 import { on } from "@/dom/events"
 
 const ROW = "[data-btr-private-server-id]"
@@ -97,7 +97,7 @@ export const initHidePrivateServers = (signal: AbortSignal) => {
 				row.classList.toggle("btr-ps-hidden", hide)
 				count += Number(hide)
 
-				const button = row.querySelector<HTMLButtonElement>(".btr-ps-hide")
+				const button = find(row, "button.btr-ps-hide")
 				if (button) {
 					setGlyph(button, hide ? "eye" : "eyeSlash", hide ? UNHIDE_LABEL : HIDE_LABEL)
 				}

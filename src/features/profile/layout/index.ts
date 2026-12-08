@@ -14,7 +14,7 @@ import { find } from "@/dom/query"
 const PUBLIC_GAMES = 50
 
 const markBody = async (ctx: FeatureContext, classic: boolean) => {
-	const body = await ctx.waitFor<HTMLElement>("body")
+	const body = await ctx.waitFor("body")
 
 	if (!body) {
 		return

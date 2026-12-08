@@ -98,7 +98,7 @@ export const lastSeenFeature = defineFeature({
 		}
 
 		// Its row of stats stays hidden until About has loaded.
-		void ctx.waitFor<HTMLElement>(".btr-profile-about .btr-stats-lastseen-stat").then((stat) => {
+		void ctx.waitFor(".btr-profile-about div.btr-stats-lastseen-stat").then((stat) => {
 			if (stat) {
 				showLastSeen(ctx, userId, stat)
 			}

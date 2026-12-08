@@ -1,4 +1,5 @@
 import { defineFeature } from "@/runtime/define"
+import { findAll } from "@/dom/query"
 import { listIdOfTopic } from "@/features/bookmarks/rowKeys"
 import { getBookmarkLists, onBookmarksChange } from "@/features/bookmarks/store"
 
@@ -19,7 +20,7 @@ export const syncBookmarkRows = (): (() => void) =>
 		)
 		const left = new Map<Element, number>()
 
-		const links = document.querySelectorAll<HTMLAnchorElement>(CARD)
+		const links = findAll(document, CARD)
 
 		for (let i = 0; i < links.length; i++) {
 			const link = links[i]!

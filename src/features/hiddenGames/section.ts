@@ -103,7 +103,7 @@ const stats = (game: CardDetails, gap: LabelGap) => {
 
 const withIcon = (card: HTMLElement, game: CardDetails) => {
 	if (game.icon) {
-		req<HTMLImageElement>(card, "img").src = game.icon
+		req(card, "img").src = game.icon
 	}
 
 	return card
