@@ -125,10 +125,12 @@ const OwnerAssetCache = {
 
 			setTimeout(() => {
 				this.markedDirty = false
-				const types = Object.entries(this.data.types).map(([type, { list, lastPopulate }]) => [
-					type,
-					{ list: [...list], lastPopulate },
-				])
+				const types = Object.entries(this.data.types).map(
+					([type, { list, lastPopulate }]): [string, { list: number[]; lastPopulate: number }] => [
+						type,
+						{ list: [...list], lastPopulate },
+					],
+				)
 
 				btrLocalStorage.setItem("ownerAssetCache", {
 					lastUserId: this.data.lastUserId,

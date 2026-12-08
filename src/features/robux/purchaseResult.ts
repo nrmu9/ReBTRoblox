@@ -130,7 +130,7 @@ export const standInCopies = (
 	if (
 		details["owned"] !== true ||
 		!Array.isArray(restrictions) ||
-		restrictions.some((entry) => RESTRICTIONS_WITH_COPIES.includes(entry))
+		restrictions.some((entry) => typeof entry === "string" && RESTRICTIONS_WITH_COPIES.includes(entry))
 	) {
 		return null
 	}

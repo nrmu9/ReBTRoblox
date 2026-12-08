@@ -1,4 +1,5 @@
 import { UI_LOCALE } from "@/util/date"
+import { applyUnknown } from "@/util/unknown"
 
 export function assert(value: unknown, ...args: unknown[]): asserts value {
 	if (!value) {
@@ -92,7 +93,7 @@ export const onceFn = <T extends (...args: never[]) => unknown>(fn: T): T => {
 	return function (this: unknown, ...args: Parameters<T>) {
 		if (!called) {
 			called = true
-			result = Reflect.apply(fn, this, args)
+			result = applyUnknown(fn, this, args)
 		}
 
 		return result

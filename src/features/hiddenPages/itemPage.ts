@@ -15,6 +15,7 @@ import { req } from "@/dom/query"
 import { on } from "@/dom/events"
 import { mountItemPreviewer } from "@/features/itemDetails/previewer"
 import { CreatorType } from "@/api/enums"
+import { readUnknown } from "@/util/unknown"
 
 const creatorLink = (creator: Creator) => {
 	const link = html`<a
@@ -223,7 +224,7 @@ export const renderHiddenItem = async (item: ItemRef, ctx: FeatureContext) => {
 
 	document.title = `${info.name || "Item"} - Roblox`
 	history.replaceState(
-		history.state,
+		readUnknown(history, "state"),
 		"",
 		`${location.pathname.replace(/(\/hidden-(?:catalog|bundles)\/\d+).*$/i, "$1")}/${formatUrlName(info.name)}${location.search}${location.hash}`,
 	)

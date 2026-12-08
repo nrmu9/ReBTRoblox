@@ -4,6 +4,7 @@ import { html } from "@/dom/html"
 import { ready } from "@/util"
 import { req } from "@/dom/query"
 import { EMPTY_NOTE } from "@/features/profile/layout/template"
+import { field } from "@/api/check"
 
 /** Their inventory page in a frame at the bottom of ReBTRoblox's layout. */
 export const embedInventoryFeature = defineFeature({
@@ -40,12 +41,12 @@ export const embedInventoryFeature = defineFeature({
 				sandbox="allow-same-origin allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox"
 			></iframe>`
 
-			ctx.on(window, "message", (ev) => {
+			ctx.on(window, "message", (ev: MessageEvent<unknown>) => {
 				if (ev.origin !== location.origin || ev.source !== iframe.contentWindow) {
 					return
 				}
 
-				const href = ev.data?.btrInventoryNavigate
+				const href = field(ev.data, "btrInventoryNavigate")
 				if (typeof href !== "string") {
 					return
 				}

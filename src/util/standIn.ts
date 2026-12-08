@@ -98,7 +98,7 @@ const idOf = (text: string | undefined) => {
 export const readStandIn = (url: string): StandIn | null => {
 	const at = url.startsWith(PIXEL) ? url.indexOf(MARK) : -1
 	const rest = at < 0 ? "" : url.slice(at + MARK.length)
-	let match
+	let match: RegExpExecArray | null
 
 	if ((match = AVATAR.exec(rest))) {
 		const userId = idOf(match[2])

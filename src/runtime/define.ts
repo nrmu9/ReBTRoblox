@@ -4,6 +4,7 @@ import { eagerHookSettings, type EagerHookName } from "@/pageWorld/eagerHooks"
 import type { SettingPath, SettingValue } from "@/platform/settings"
 import type { ElementOf, WaitOptions, WatchOptions } from "@/dom/watch"
 import type { EventFor, EventName } from "@/dom/events"
+import { isList } from "@/platform/pageInput"
 
 /** A feature listing one of these runs once per document on that host. */
 export const SITES = ["www", "create"] as const
@@ -105,7 +106,7 @@ export interface Feature<Id extends string = string, Scope extends FeatureScope 
 }
 
 const list = <T>(value: T | readonly T[] | undefined): readonly T[] =>
-	value === undefined ? [] : Array.isArray(value) ? value : [value as T]
+	value === undefined ? [] : isList(value) ? value : [value]
 
 /** Keeps the id literal so the feature lists can name every id as a type. */
 export const defineFeature = <const Id extends string, const Scope extends FeatureScope>(

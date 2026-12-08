@@ -1,4 +1,4 @@
-import { isCount, isId, isRecord } from "@/api/check"
+import { field, isCount, isId, isRecord } from "@/api/check"
 
 // Roblox orders Continue by recommendation. Recently Visited is ordered by last visit.
 
@@ -52,14 +52,14 @@ export const parseRecentGames = (list: unknown): RecentGame[] | null => {
 }
 
 export const recentGamesOf = (json: unknown): RecentGame[] | null => {
-	const sorts = (json as { sorts?: unknown } | null)?.sorts
+	const sorts = field(json, "sorts")
 
 	if (!Array.isArray(sorts)) {
 		return null
 	}
 
-	const sort = sorts.find((entry) => entry?.sortId === RECENTLY_VISITED)
-	return sort ? parseRecentGames(sort.games) : null
+	const sort = sorts.find((entry) => field(entry, "sortId") === RECENTLY_VISITED)
+	return sort ? parseRecentGames(field(sort, "games")) : null
 }
 
 /** Unlisted items keep their order at the end. At most `maxNew` missing ones come from `make`. */

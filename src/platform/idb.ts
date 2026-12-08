@@ -1,6 +1,7 @@
 import type { Reader } from "@/platform/pageLocalValues"
 import type { DbDef, KeyPath, StoreDefs } from "@/platform/dbDef"
 import { SECOND } from "@/util/time"
+import { readUnknown } from "@/util/unknown"
 
 // IndexedDB by store. Each database is declared once with its stores and indexes, and opening it
 // creates whichever are missing. What comes back is unknown until its store's reader has read it.
@@ -82,7 +83,7 @@ export const optionals = <T>(
 }
 
 /** A request's result, unread. */
-export const request = (req: IDBRequest): Promise<unknown> =>
+export const request = <T>(req: IDBRequest<T>): Promise<unknown> =>
 	new Promise((resolve, reject) => {
 		req.onsuccess = () => resolve(req.result)
 		req.onerror = () => reject(req.error)
@@ -158,7 +159,7 @@ const sourceOf = <V>(raw: IDBObjectStore | IDBIndex, read: Reader<V>, copy: bool
 
 		first: async (query, direction) => {
 			const cursor = await settle(raw.openCursor(query, direction))
-			return cursor ? one(cursor.value) : undefined
+			return cursor ? one(readUnknown(cursor, "value")) : undefined
 		},
 
 		each: (query, direction, visit) =>
@@ -169,7 +170,7 @@ const sourceOf = <V>(raw: IDBObjectStore | IDBIndex, read: Reader<V>, copy: bool
 				req.onsuccess = () => {
 					const cursor = req.result
 
-					if (cursor && visit(one(cursor.value) ?? null, cursor)) {
+					if (cursor && visit(one(readUnknown(cursor, "value")) ?? null, cursor)) {
 						cursor.continue()
 					} else {
 						resolve()

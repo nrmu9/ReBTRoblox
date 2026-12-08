@@ -26,6 +26,7 @@ import { loadStore } from "@/features/privateGames/store"
 import { on } from "@/dom/events"
 import { setStatDate, type StatDate } from "@/features/game/statDates"
 import { CreatorType } from "@/api/enums"
+import { readUnknown } from "@/util/unknown"
 
 // Roblox answers /private-games/<placeId> with its error page, which this page replaces.
 const ERROR_CONTENT = "#content > .request-error-page-content"
@@ -293,7 +294,7 @@ const tabs = (page: HTMLElement, universeId: number, place: PlaceInfo) => {
 
 		if (name) {
 			select(name)
-			history.replaceState(history.state, "", `#${name}`)
+			history.replaceState(readUnknown(history, "state"), "", `#${name}`)
 		}
 	})
 
@@ -466,7 +467,7 @@ const renderPrivateGame = async (placeId: number, signal: AbortSignal) => {
 
 	document.title = `${place.name || "Experience"} - Roblox`
 	history.replaceState(
-		history.state,
+		readUnknown(history, "state"),
 		"",
 		`${location.pathname.replace(/(\/private-games\/\d+).*$/i, "$1")}/${formatUrlName(place.name)}${location.search}${location.hash}`,
 	)

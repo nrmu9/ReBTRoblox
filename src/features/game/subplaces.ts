@@ -20,6 +20,7 @@ import { find, req } from "@/dom/query"
 import { addOptions, selectValue } from "@/dom/select"
 import { onSearch, storeSearch } from "@/features/game/storeSales"
 import { upgradeSelect } from "@/ui/upgradeSelect"
+import { readUnknown } from "@/util/unknown"
 
 /** Cards shown at first and added by each See More: two rows of six. */
 const PAGE_SIZE = 12
@@ -158,7 +159,7 @@ const openTab = (tab: HTMLElement, pane: HTMLElement) => {
 	}
 
 	// Kept in the address like Roblox's tabs, without a hashchange for it to answer.
-	history.replaceState(history.state, "", TAB_HASH)
+	history.replaceState(readUnknown(history, "state"), "", TAB_HASH)
 }
 
 export const addSubplaces = async (universeId: number, withSort: boolean, signal: AbortSignal) => {

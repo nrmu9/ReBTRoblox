@@ -191,7 +191,7 @@ const connect = async () => {
 
 	ws.onopen = () => send({ protocol: "json", version: 1 })
 
-	ws.onmessage = (ev) => {
+	ws.onmessage = (ev: MessageEvent<unknown>) => {
 		lastMessage = Date.now()
 
 		for (const part of String(ev.data).split(SEPARATOR)) {

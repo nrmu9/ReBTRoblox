@@ -1,5 +1,7 @@
 import { SERIALIZE_SRC, serialize } from "@/dev/serialize"
 import { SECOND } from "@/util/time"
+import { isFunction } from "@/util/unknown"
+import { isRecord } from "@/platform/pageInput"
 
 const BRIDGE = "http://127.0.0.1:8787"
 const TAB_MATCHES = ["*://www.roblox.com/*", "*://web.roblox.com/*", "*://create.roblox.com/*"]
@@ -90,7 +92,8 @@ const runInTab = async (code: string): Promise<Result> => {
 
 const runInBackground = async (code: string): Promise<Result> => {
 	try {
-		const value = await new Function(`return (async () => { ${bodyOf(code)} })()`)()
+		const run = new Function(`return (async () => { ${bodyOf(code)} })()`)
+		const value: unknown = isFunction(run) ? await run() : undefined
 		return { ok: true, value: serialize(value) }
 	} catch (err) {
 		return { ok: false, error: String(err instanceof Error ? err.stack : err) }
@@ -122,9 +125,11 @@ const poll = async (): Promise<void> => {
 }
 
 export const startDevBridge = (): void => {
-	chrome.runtime.onMessage.addListener((msg) => {
-		if (msg?.btrDevLog) {
-			post("/log", msg.btrDevLog)
+	chrome.runtime.onMessage.addListener((msg: unknown) => {
+		const log = isRecord(msg) ? msg["btrDevLog"] : undefined
+
+		if (log) {
+			post("/log", log)
 		}
 	})
 

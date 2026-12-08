@@ -25,7 +25,7 @@ export const parseOwners = (json: unknown): { ids: number[]; total: number; curs
 		return null
 	}
 
-	const ids = page.connections.map((entry) => Number(entry?.id)).filter(isId)
+	const ids = page.connections.map((entry) => Number(field(entry, "id"))).filter(isId)
 	const total = Number(page.totalCount)
 
 	return {
@@ -58,7 +58,7 @@ export const previousPrice = (details: unknown, now = Date.now()): PreviousPrice
 	const price = item["price"]
 
 	if (
-		restrictions.some((restriction) => RESOLD.has(restriction)) ||
+		restrictions.some((restriction) => typeof restriction === "string" && RESOLD.has(restriction)) ||
 		typeof price !== "number" ||
 		!Number.isFinite(price) ||
 		price < 0 ||
@@ -74,9 +74,10 @@ export const previousPrice = (details: unknown, now = Date.now()): PreviousPrice
 
 /** The outfit a bundle's details list, which is how the avatar inventory knows the bundle. */
 export const bundleOutfitId = (details: unknown): number | null => {
-	const items = (details as { bundledItems?: unknown } | null)?.bundledItems
-	const outfit = (Array.isArray(items) ? items : []).find((entry) => entry?.type === "UserOutfit")
-	return isId(outfit?.id) ? outfit.id : null
+	const items = field(details, "bundledItems")
+	const outfit = (Array.isArray(items) ? items : []).find((entry) => field(entry, "type") === "UserOutfit")
+	const id = field(outfit, "id")
+	return isId(id) ? id : null
 }
 
 export type InventorySort = "recentAdded" | "recentEquipped"

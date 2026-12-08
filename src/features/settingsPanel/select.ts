@@ -31,7 +31,7 @@ export const selectUpgrader =
 		Object.defineProperty(select, "value", {
 			configurable: true,
 			get: () => nativeValue.get!.call(select),
-			set: (value) => {
+			set: (value: unknown) => {
 				nativeValue.set!.call(select, value)
 				shown.sync()
 			},

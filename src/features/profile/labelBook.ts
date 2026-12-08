@@ -91,7 +91,9 @@ const readLabelBook = (data: unknown): LabelBook | null => {
 	if (isRecord(rawPeople)) {
 		for (const [key, ids] of Object.entries(rawPeople)) {
 			const userId = Number(key)
-			const kept = Array.isArray(ids) ? [...new Set(ids.filter((id) => known.has(id)))] : []
+			const kept = Array.isArray(ids)
+				? [...new Set(ids.filter((id): id is number => typeof id === "number" && known.has(id)))]
+				: []
 
 			if (String(userId) === key && isId(userId) && kept.length && people.size < MAX_LABELLED) {
 				people.set(userId, kept)

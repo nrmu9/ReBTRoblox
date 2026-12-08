@@ -20,6 +20,7 @@ import type {
 	StoredValues,
 } from "@/platform/settings/types"
 import { SHARED_DATA } from "@/platform/sharedData"
+import type { SettingDef } from "@/platform/settings/declare"
 import { storage } from "@/platform/extensionStorage"
 
 export { DEFAULT_SETTINGS, getSettingDef, SETTING_PATHS }
@@ -44,7 +45,7 @@ const loadedSettings = {} as Record<string, Record<string, LoadedSetting>>
 for (const [group, defs] of Object.entries(DEFAULT_SETTINGS)) {
 	const loadedGroup: Record<string, LoadedSetting> = (loadedSettings[group] = {})
 
-	for (const [name, def] of Object.entries(defs)) {
+	for (const [name, def] of Object.entries<SettingDef>(defs)) {
 		const entry: LoadedSetting = { value: def.value, default: true }
 		loadedGroup[name] = entry
 		entries.set(`${group}.${name}`, entry)

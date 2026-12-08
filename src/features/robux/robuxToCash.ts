@@ -20,6 +20,7 @@ export interface RateOption {
 import { SETTINGS } from "@/platform/settings"
 import { must } from "@/util"
 import { formatCash } from "@/features/robux/cashFormat"
+import { getUnknown } from "@/util/unknown"
 
 // Robux in each package, [website, app]. Buying on the website adds a bonus.
 const PACKAGES = [
@@ -395,13 +396,13 @@ const currencyOfOption = (name: string): string =>
 	name === "none" ? "None" : name.startsWith("devex") ? "USD" : name.slice(0, 3).toUpperCase()
 
 RobuxToCash.OptionLists = new Proxy(lists, {
-	get: (target, key) => (typeof key === "string" ? listOf(key) : Reflect.get(target, key)),
+	get: (target, key) => (typeof key === "string" ? listOf(key) : getUnknown(target, key)),
 })
 
 RobuxToCash.Options = new Proxy(options, {
 	get: (target, key) => {
 		if (typeof key !== "string") {
-			return Reflect.get(target, key)
+			return getUnknown(target, key)
 		}
 
 		listOf(currencyOfOption(key))

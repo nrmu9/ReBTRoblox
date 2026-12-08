@@ -64,7 +64,10 @@ export const DEFAULT_SETTINGS = assembleSchema(
 
 const DEFS = new Map<string, SettingDef>(
 	Object.entries(DEFAULT_SETTINGS).flatMap(([group, defs]) =>
-		Object.entries(defs).map(([name, def]): [string, SettingDef] => [`${group}.${name}`, def]),
+		Object.entries<SettingDef>(defs).map(([name, def]): [string, SettingDef] => [
+			`${group}.${name}`,
+			def,
+		]),
 	),
 )
 

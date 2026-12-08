@@ -51,7 +51,7 @@ const getRequiredPermissions = (): { origins: string[] } => {
 	return {
 		origins: [
 			...new Set([
-				...(IS_MANIFEST_V3
+				...(IS_MANIFEST_V3 && manifest.manifest_version === 3
 					? (manifest.host_permissions ?? [])
 					: (manifest.permissions ?? []).filter((x) => typeof x === "string" && x.includes("://"))),
 				// Permissions take only the site, not a page's path.

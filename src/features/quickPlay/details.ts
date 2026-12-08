@@ -1,5 +1,5 @@
 import { places } from "@/api/cache"
-import { isId } from "@/platform/pageInput"
+import { isId, isInt, isRecord } from "@/platform/pageInput"
 
 // Requested on hover. Tiles hovered close together share a request.
 
@@ -23,14 +23,17 @@ export const parsePlaceDetails = (json: unknown): Map<number, PlaceInfo> => {
 	const places = new Map<number, PlaceInfo>()
 
 	for (const item of Array.isArray(json) ? json : []) {
-		const { placeId, universeId, universeRootPlaceId, name, isPlayable, reasonProhibited, price } =
-			item ?? {}
+		if (!isRecord(item)) {
+			continue
+		}
+
+		const { placeId, universeId, universeRootPlaceId, name, isPlayable, reasonProhibited, price } = item
 
 		if (!isId(placeId) || !isId(universeId)) {
 			continue
 		}
 
-		const cost = Number.isSafeInteger(price) && price > 0 ? price : 0
+		const cost = isInt(price) && price > 0 ? price : 0
 		const reason = typeof reasonProhibited === "string" ? reasonProhibited : ""
 
 		places.set(placeId, {

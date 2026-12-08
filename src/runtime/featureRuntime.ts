@@ -9,6 +9,7 @@ import {
 	type SiteName,
 } from "@/runtime/define"
 import type { SettingPath, SettingValue } from "@/platform/settings"
+import { readUnknown } from "@/util/unknown"
 
 /** Injected so the runtime runs without a DOM in tests. */
 export interface RuntimeDeps {
@@ -66,7 +67,7 @@ export const featureError = (id: string, value: unknown): Error => {
 
 const isAbort = (signal: AbortSignal, error: unknown): boolean =>
 	signal.aborted &&
-	(error === signal.reason ||
+	(error === readUnknown(signal, "reason") ||
 		(error instanceof Error && (error.name === "AbortError" || error.message === "aborted")))
 
 export const createFeatureRuntime = (initial: readonly Feature[], deps: RuntimeDeps): FeatureRuntime => {

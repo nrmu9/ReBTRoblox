@@ -1,5 +1,6 @@
 import { isId, isOneOf, isRecord } from "@/platform/pageInput"
 import { MINUTE } from "@/util/time"
+import { getUnknown } from "@/util/unknown"
 
 // create.roblox.com asks for 2-step verification in a www.roblox.com frame.
 // Bitwarden's Firefox passkey shim refuses any request from a frame that isn't same origin with the top.
@@ -470,8 +471,9 @@ export const parseAnswer = (
 
 /** Global constructors, which Node lacks in the unit tests. */
 const prototypeOf = (name: "PublicKeyCredential" | "AuthenticatorAssertionResponse"): object | null => {
-	const constructor: unknown = (globalThis as Record<string, unknown>)[name]
-	return typeof constructor === "function" ? (constructor.prototype as object) : null
+	const constructor = getUnknown(globalThis, name)
+	const proto = typeof constructor === "function" ? getUnknown(constructor, "prototype") : null
+	return typeof proto === "object" ? proto : null
 }
 
 /** A PublicKeyCredential look-alike for the frame's own code, the way password managers make them. */

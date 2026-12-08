@@ -1,3 +1,5 @@
+import { readUnknown } from "@/util/unknown"
+
 const describe = (value: unknown): string => {
 	if (value instanceof Error) {
 		return String(value.stack || value)
@@ -50,6 +52,8 @@ export const startDevProbe = (): void => {
 		}
 	}
 
-	addEventListener("error", (event) => send("error", [describe(event.error ?? event.message)]))
-	addEventListener("unhandledrejection", (event) => send("error", [describe(event.reason)]))
+	addEventListener("error", (event) =>
+		send("error", [describe(readUnknown(event, "error") ?? event.message)]),
+	)
+	addEventListener("unhandledrejection", (event) => send("error", [describe(readUnknown(event, "reason"))]))
 }

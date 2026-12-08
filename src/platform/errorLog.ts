@@ -2,6 +2,7 @@ import { storage } from "@/platform/extensionStorage"
 import { backgroundScript, contentScript, injectScript } from "@/platform/messaging"
 import { isKey, isText } from "@/platform/pageInput"
 import { MINUTE } from "@/util/time"
+import { getUnknown, readUnknown } from "@/util/unknown"
 
 export interface ErrorEntry {
 	at: number
@@ -38,7 +39,10 @@ const clip = (text: string, max: number) => (text.length > max ? `${text.slice(0
 export const cleanStack = (stack: string) =>
 	clip(stack.replace(/(?:moz|chrome)-extension:\/\/[^/\s)]+\//g, "ext/"), 1500)
 
-const ours = (stack: string | undefined) => !!stack && /(?:moz|chrome)-extension:\/\//.test(stack)
+const ours = (stack: unknown) => typeof stack === "string" && /(?:moz|chrome)-extension:\/\//.test(stack)
+
+const stackOf = (error: unknown): unknown =>
+	typeof error === "object" && error !== null ? getUnknown(error, "stack") : undefined
 
 const describe = (value: unknown): { message: string; stack?: string } => {
 	if (value instanceof Error) {
@@ -196,14 +200,18 @@ export const startErrorLog = (where: "content" | "background") => {
 
 	// Uncaught errors from the extension only. The page's own errors reach these too.
 	addEventListener("error", (event) => {
-		if (ours(event.error?.stack) || /(?:moz|chrome)-extension:\/\//.test(event.filename ?? "")) {
-			logError(where, event.error ?? event.message)
+		const error = readUnknown(event, "error")
+
+		if (ours(stackOf(error)) || /(?:moz|chrome)-extension:\/\//.test(event.filename ?? "")) {
+			logError(where, error ?? event.message)
 		}
 	})
 
 	addEventListener("unhandledrejection", (event) => {
-		if (ours((event.reason as Error | undefined)?.stack)) {
-			logError(where, event.reason)
+		const reason = readUnknown(event, "reason")
+
+		if (ours(stackOf(reason))) {
+			logError(where, reason)
 		}
 	})
 

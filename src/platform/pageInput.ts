@@ -39,3 +39,6 @@ export const isFlag = (value: unknown): value is boolean => typeof value === "bo
 
 export const isRecord = (value: unknown): value is Record<string, unknown> =>
 	!!value && typeof value === "object" && !Array.isArray(value)
+
+/** Array.isArray for a value or a list of values, which keeps the list readonly. */
+export const isList = <T>(value: T | readonly T[]): value is readonly T[] => Array.isArray(value)
