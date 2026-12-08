@@ -293,13 +293,20 @@ export const angularHook = {
 					if (!didInitNg) {
 						didInitNg = true
 						const ng = target.call(angular, "ng") as AngularModule
-						ng.filter(
-							"btrCash",
-							() => (robux) =>
-								typeof robux === "number" && RobuxToCash.isEnabled()
-									? RobuxToCash.convert(robux)
-									: "",
-						)
+						// A config block, as $filterProvider only exists once ng's own config has run.
+						ng.config([
+							"$filterProvider",
+							(filters: {
+								register(name: string, factory: () => (robux: unknown) => string): void
+							}) =>
+								filters.register(
+									"btrCash",
+									() => (robux) =>
+										typeof robux === "number" && RobuxToCash.isEnabled()
+											? RobuxToCash.convert(robux)
+											: "",
+								),
+						])
 						this.initModule(ng)
 					}
 
