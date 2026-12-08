@@ -1,15 +1,7 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import {
-	browserName,
-	bugReportUrl,
-	cleanStack,
-	errorKey,
-	errorReport,
-	groupErrors,
-	stackFunction,
-	type ErrorEntry,
-} from "@/platform/errorLog"
+import { cleanStack, errorKey, type ErrorEntry } from "@/platform/errorLog"
+import { browserName, bugReportUrl, errorReport, groupErrors, stackFunction } from "@/platform/errorReport"
 
 test("stacks lose the extension's id, which is unique to each install", () => {
 	const stack = [

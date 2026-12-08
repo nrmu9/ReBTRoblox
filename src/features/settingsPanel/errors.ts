@@ -1,15 +1,13 @@
 import { storage } from "@/platform/extensionStorage"
 import { html } from "@/dom/html"
+import { clearErrorLog, readErrorLog, type ErrorEntry } from "@/platform/errorLog"
 import {
 	bugReportUrl,
-	clearErrorLog,
 	errorReport,
 	groupErrors,
-	readErrorLog,
 	stackFunction,
-	type ErrorEntry,
 	type ErrorGroup,
-} from "@/platform/errorLog"
+} from "@/platform/errorReport"
 import type { OpenSettingsModal } from "@/features/settingsPanel/state"
 import { on } from "@/dom/events"
 import { dateSince } from "@/util/date"
