@@ -24,7 +24,7 @@ const creatorName = async (creator: HiddenItemInfo["creator"]) => {
 	return {
 		...creator,
 		name: found?.name ?? "",
-		hasVerifiedBadge: found?.["hasVerifiedBadge"] === true,
+		hasVerifiedBadge: found?.hasVerifiedBadge === true,
 	}
 }
 

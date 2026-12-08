@@ -1,4 +1,4 @@
-import { isId, isRecord, listOf, str, withId, type WithId } from "@/api/check"
+import { asId, asInt, bool, isId, isRecord, listOf, opt, shape, str, type Read } from "@/api/check"
 import { defineEndpoint, ignoreBody } from "@/api/endpoint"
 
 const GROUPS = "https://groups.roblox.com"
@@ -11,9 +11,6 @@ export interface GroupInfo {
 	hasVerifiedBadge: boolean
 }
 
-/** Roblox's fields such as memberCount, shout and owner. */
-export type GroupDetails = WithId & { name: string }
-
 const readInfo = (json: unknown): GroupInfo | null =>
 	isRecord(json) && isId(json["id"])
 		? {
@@ -24,28 +21,42 @@ const readInfo = (json: unknown): GroupInfo | null =>
 			}
 		: null
 
-const readDetails = (json: unknown): GroupDetails | null =>
-	isRecord(json) && isId(json["id"]) && typeof json["name"] === "string" ? (json as GroupDetails) : null
+const readOwner = shape({ userId: asId, username: opt(str, ""), displayName: opt(str, "") })
 
-export interface GroupMembership {
-	group: { id: number; name: string } & Record<string, unknown>
-	role: { name: string; rank: number } & Record<string, unknown>
-	isPrimaryGroup: boolean
-}
+const readShout = shape({
+	body: opt(str, ""),
+	/** ISO date. */
+	updated: opt(str, null),
+	poster: opt(shape({ userId: opt(asId), username: opt(str, ""), displayName: opt(str, "") }), null),
+})
 
-const readMembership = (json: unknown): GroupMembership | null => {
-	if (!isRecord(json) || !isRecord(json["group"]) || !isId(json["group"]["id"])) {
-		return null
-	}
+/** Also reads the answer Roblox's own community page asked for. */
+export const readGroupDetails = shape({
+	id: asId,
+	name: str,
+	description: opt(str, ""),
+	owner: opt(readOwner, null),
+	shout: opt(readShout, null),
+	memberCount: opt(asInt, null),
+	hasVerifiedBadge: opt(bool, false),
+})
 
-	const role = isRecord(json["role"]) ? json["role"] : {}
+export type GroupDetails = Read<typeof readGroupDetails>
 
-	return {
-		group: { ...json["group"], id: json["group"]["id"], name: String(json["group"]["name"] ?? "") },
-		role: { ...role, name: String(role["name"] ?? ""), rank: Number(role["rank"]) || 0 },
-		isPrimaryGroup: json["isPrimaryGroup"] === true,
-	}
-}
+const readMembership = shape({
+	group: shape({
+		id: asId,
+		name: opt(str, ""),
+		memberCount: opt(asInt, null),
+		owner: opt(readOwner, null),
+	}),
+	role: opt(shape({ name: opt(str, ""), rank: opt(asInt, 0) }), { name: "", rank: 0 }),
+	isPrimaryGroup: opt(bool, false),
+})
+
+export type GroupMembership = Read<typeof readMembership>
+
+const readPendingGroup = shape({ id: asId, name: str, memberCount: opt(asInt, null) })
 
 export const groups = {
 	/** At most BATCH.groups at once. */
@@ -57,12 +68,12 @@ export const groups = {
 
 	details: defineEndpoint({
 		url: (p: { groupId: number }) => `${GROUPS}/v1/groups/${p.groupId}`,
-		parse: readDetails,
+		parse: readGroupDetails,
 	}),
 
 	pending: defineEndpoint({
 		url: () => `${GROUPS}/v1/user/groups/pending`,
-		parse: (json) => listOf(json, "data", withId()),
+		parse: (json) => listOf(json, "data", readPendingGroup),
 	}),
 
 	rolesOf: defineEndpoint({

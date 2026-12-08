@@ -1,9 +1,10 @@
-import { asRecord, field, isId, isRecord } from "@/api/check"
+import { asRecord, isId } from "@/api/check"
 import { AssetType, CreatorType } from "@/api/enums"
 import type { ListedGame } from "@/api/endpoints/games"
 import type { ListedBadge } from "@/api/endpoints/badges"
 import type { DevelopAsset } from "@/api/endpoints/develop"
 import type { AssetDetails } from "@/api/endpoints/economy"
+import type { GroupMembership } from "@/api/endpoints/groups"
 
 export interface Creator {
 	type: CreatorType
@@ -28,7 +29,6 @@ export interface HiddenItemInfo {
 
 const text = (value: unknown): string => (typeof value === "string" ? value : "")
 
-const records = (list: readonly unknown[]): Record<string, unknown>[] => list.filter(isRecord)
 const time = (value: unknown): number | null => {
 	const parsed = typeof value === "string" ? Date.parse(value) : Number.NaN
 	return Number.isFinite(parsed) ? parsed : null
@@ -173,14 +173,11 @@ export interface ProfileCard {
 export const parseBadges = (list: readonly ListedBadge[]): ProfileCard[] =>
 	list.flatMap(({ id, name }) => (name ? [{ id, name, path: `/badges/${id}`, lines: [] }] : []))
 
-export const parseGroups = (list: readonly unknown[]): ProfileCard[] =>
-	records(list).flatMap((entry) => {
-		const id = field(entry, "group", "id")
-		const name = text(field(entry, "group", "name"))
-		const members = field(entry, "group", "memberCount")
-		const role = text(field(entry, "role", "name"))
+export const parseGroups = (list: readonly GroupMembership[]): ProfileCard[] =>
+	list.flatMap(({ group, role: { name: role } }) => {
+		const { id, name, memberCount: members } = group
 
-		return isId(id) && name
+		return name
 			? [
 					{
 						id,

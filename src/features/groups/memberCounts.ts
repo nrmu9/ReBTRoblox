@@ -6,7 +6,8 @@ import { formatNumber } from "@/util"
 import { observe, watch } from "@/dom/watch"
 import { waitForRobloxResponse } from "@/api/robloxResponses"
 import { find } from "@/dom/query"
-import { field, isInt } from "@/api/check"
+import { isInt } from "@/api/check"
+import { readGroupDetails } from "@/api/endpoints/groups"
 import { putRecent, readRecent } from "@/util/recent"
 import { memberships } from "@/features/groups/memberships"
 import { DAY } from "@/util/time"
@@ -25,7 +26,7 @@ const memberCounts = (): Map<string, number> =>
 	(savedCounts ??= readRecent(btrLocalStorage.getItem(COUNTS_KEY), isInt))
 const countUpdaters = new Set<() => void>()
 
-const learnCounts = (entries: Array<[string, unknown]>) => {
+const learnCounts = (entries: Array<[string, number | null | undefined]>) => {
 	const valid = entries.filter((entry): entry is [string, number] => isInt(entry[1]))
 	const kept = putRecent(memberCounts(), valid, COUNTS_KEPT)
 	btrLocalStorage.setItem(COUNTS_KEY, kept, { expires: Date.now() + COUNTS_KEPT_FOR })
@@ -93,14 +94,14 @@ const showExactMemberCounts = (groupId: number, signal: AbortSignal) => {
 	)
 
 	waitForRobloxResponse((responseUrl) => responseUrl === url)
-		.then((json) => json ?? orNull(api.groups.details({ groupId })))
-		.then((group) => learnCounts([[String(groupId), field(group, "memberCount")]]))
+		.then((json) => (json ? readGroupDetails(json) : orNull(api.groups.details({ groupId }))))
+		.then((group) => learnCounts([[String(groupId), group?.memberCount]]))
 		.catch(() => {})
 
 	loggedInUserPromise
 		.then((userId) => (userId > 0 ? memberships(userId) : null))
 		.then((found) =>
-			learnCounts((found ?? []).map((entry) => [String(entry.group.id), entry.group["memberCount"]])),
+			learnCounts((found ?? []).map((entry) => [String(entry.group.id), entry.group.memberCount])),
 		)
 		.catch(() => {})
 }

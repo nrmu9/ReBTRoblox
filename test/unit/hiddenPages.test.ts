@@ -158,7 +158,11 @@ test("what a banned account still shows", () => {
 		{ id: 1, name: "Won", path: "/badges/1", lines: [] },
 	])
 	assert.deepEqual(
-		parseGroups([{ group: { id: 3, name: "crimeware", memberCount: 1047 }, role: { name: "Owner" } }]),
+		parseGroups(
+			endpointOf("groups.rolesOf").parse({
+				data: [{ group: { id: 3, name: "crimeware", memberCount: 1047 }, role: { name: "Owner" } }],
+			}) ?? [],
+		),
 		[{ id: 3, name: "crimeware", path: "/communities/3", lines: ["1,047 Members", "Owner"] }],
 	)
 	assert.deepEqual(

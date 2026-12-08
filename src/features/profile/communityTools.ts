@@ -1,7 +1,8 @@
 import { defineFeature } from "@/runtime/define"
 import { watch } from "@/dom/watch"
 import { html } from "@/dom/html"
-import { field, isId, listOf } from "@/api/check"
+import { isId } from "@/api/check"
+import type { GroupMembership } from "@/api/endpoints/groups"
 import { memberships } from "@/features/groups/memberships"
 import {
 	COMMUNITY_SORTS,
@@ -83,24 +84,12 @@ interface Role {
 	members: number
 }
 
-const readRoles = (json: unknown): Map<number, Role> =>
+const readRoles = (list: readonly GroupMembership[]): Map<number, Role> =>
 	new Map(
-		(listOf(json, "data", (entry) => entry) ?? []).flatMap((entry): Array<[number, Role]> => {
-			const groupId = field(entry, "group", "id")
-
-			return isId(groupId)
-				? [
-						[
-							groupId,
-							{
-								role: String(field(entry, "role", "name") ?? ""),
-								rank: Number(field(entry, "role", "rank")) || 0,
-								members: Number(field(entry, "group", "memberCount")) || 0,
-							},
-						],
-					]
-				: []
-		}),
+		list.map(({ group, role }) => [
+			group.id,
+			{ role: role.name, rank: role.rank, members: group.memberCount ?? 0 },
+		]),
 	)
 
 // Roblox's own profile shows communities as a row of tiles.
@@ -108,7 +97,7 @@ const TILE = "[id='collection-carousel-item'], [class*='-carouselItem']"
 
 /** For Roblox's profile layout. Each tile gets its role and the section gets the same controls. */
 export const initRobloxLayoutCommunities = (userId: number, signal: AbortSignal): void => {
-	const roles = memberships(userId).then((found) => readRoles({ data: found ?? [] }))
+	const roles = memberships(userId).then((found) => readRoles(found ?? []))
 
 	let byGroup = new Map<number, Role>()
 

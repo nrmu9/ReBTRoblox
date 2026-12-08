@@ -1,5 +1,7 @@
 import { field, isId, isRecord } from "@/api/check"
 
+import type { GroupMembership } from "@/api/endpoints/groups"
+
 export type LinkKind = "user" | "group" | "place" | "asset" | "bundle"
 
 export interface RobloxLink {
@@ -115,26 +117,19 @@ export interface Membership {
 	primary: boolean
 }
 
-export const readMemberships = (json: unknown, me = 0): Map<number, Membership> => {
-	const memberships = new Map<number, Membership>()
-
-	for (const entry of isRecord(json) && Array.isArray(json["data"]) ? json["data"] : []) {
-		const group = isRecord(entry) && isRecord(entry["group"]) ? entry["group"] : null
-		const role = isRecord(entry) && isRecord(entry["role"]) ? entry["role"] : null
-
-		if (group && isId(group["id"]) && role) {
-			memberships.set(group["id"], {
-				rank: Number(role["rank"]) || 0,
+export const readMemberships = (list: readonly GroupMembership[], me = 0): Map<number, Membership> =>
+	new Map(
+		list.map(({ group, role, isPrimaryGroup }) => [
+			group.id,
+			{
+				rank: role.rank,
 				// An owner can hold a lower role than the top one.
-				owned: !!me && isRecord(group["owner"]) && group["owner"]["userId"] === me,
-				role: typeof role["name"] === "string" ? role["name"] : "",
-				primary: isRecord(entry) && entry["isPrimaryGroup"] === true,
-			})
-		}
-	}
-
-	return memberships
-}
+				owned: !!me && group.owner?.userId === me,
+				role: role.name,
+				primary: isPrimaryGroup,
+			},
+		]),
+	)
 
 // Roblox's insightCase for played together.
 const INSIGHT_PLAYED_TOGETHER = 8

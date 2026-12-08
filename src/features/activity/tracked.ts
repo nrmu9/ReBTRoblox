@@ -1,7 +1,6 @@
 import { api, orNull } from "@/api"
 import { BATCH, chunks } from "@/api/helpers"
 import { everyMinute } from "@/platform/everyMinute"
-import { isRecord, str } from "@/api/check"
 import { listIds } from "@/features/activity/lists"
 import { sampleDue } from "@/features/activity/samples"
 import { announceChange, isFull, isSamplesFull, openDb, type ActivityEvent } from "@/features/activity/store"
@@ -123,12 +122,11 @@ const checkGroup = async (groupId: number) => {
 	const userId = groupSubject(groupId)
 	const before = await getState(`group:${groupId}`)
 	const now = Date.now()
-	const posted = isRecord(group["shout"]) ? group["shout"] : null
-	const poster = posted && isRecord(posted["poster"]) ? posted["poster"] : null
-	const shout = posted?.["body"] ? String(posted["body"]) : null
-	const shoutAt = str(posted?.["updated"])
+	const poster = group.shout?.poster
+	const shout = group.shout?.body || null
+	const shoutAt = group.shout?.updated ?? null
 	const events: NewEvent[] = [
-		{ userId, at: now, kind: "sample", field: "members", after: group["memberCount"] ?? 0 },
+		{ userId, at: now, kind: "sample", field: "members", after: group.memberCount ?? 0 },
 	]
 
 	if (before && shout && (shout !== before.shout || shoutAt !== before.shoutAt)) {
@@ -141,14 +139,14 @@ const checkGroup = async (groupId: number) => {
 			kind: "shoutChanged",
 			after: {
 				body: shout,
-				posterId: poster?.["userId"],
-				posterName: poster?.["displayName"] || poster?.["username"],
+				posterId: poster?.userId,
+				posterName: poster?.displayName || poster?.username,
 			},
 		})
 	}
 
 	for (const field of ["name", "description"] as const) {
-		const value = String(group[field] ?? "")
+		const value = group[field]
 
 		if (before && before[field] !== value) {
 			events.push({
@@ -165,7 +163,7 @@ const checkGroup = async (groupId: number) => {
 	await setState(`group:${groupId}`, {
 		...before,
 		name,
-		description: String(group["description"] ?? ""),
+		description: group.description,
 		shout,
 		shoutAt,
 	})

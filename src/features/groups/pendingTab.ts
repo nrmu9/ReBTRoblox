@@ -3,7 +3,6 @@ import { thumbnails } from "@/api/cache"
 import { defineFeature } from "@/runtime/define"
 import { watch } from "@/dom/watch"
 import { html } from "@/dom/html"
-import { isId, isInt, isRecord } from "@/api/check"
 import { formatNumber, formatUrlName } from "@/util"
 import { chip } from "@/features/bulk/select"
 import { setChipPressed } from "@/ui/chip"
@@ -20,21 +19,6 @@ interface Pending {
 	members: number | null
 }
 
-const readPending = (list: readonly unknown[]): Pending[] =>
-	list.flatMap((group: unknown) =>
-		isRecord(group) && isId(group["id"]) && typeof group["name"] === "string"
-			? [
-					{
-						id: group["id"],
-						name: group["name"],
-						members: Number.isSafeInteger(group["memberCount"])
-							? (group["memberCount"] as number)
-							: null,
-					},
-				]
-			: [],
-	)
-
 let pending: Promise<Pending[] | null> | null = null
 
 const loadPending = (): Promise<Pending[] | null> =>
@@ -44,14 +28,13 @@ const loadPending = (): Promise<Pending[] | null> =>
 			return null
 		}
 
-		const groups = readPending(list)
+		const groups = list.map(({ id, name, memberCount }): Pending => ({ id, name, members: memberCount }))
 
 		// The pending list may leave out counts. Those few are asked for one at a time.
 		for (const group of groups) {
 			if (group.members === null) {
 				const details = await orNull(api.groups.details({ groupId: group.id }))
-				const members = details?.["memberCount"]
-				group.members = isInt(members) ? members : null
+				group.members = details?.memberCount ?? null
 			}
 		}
 

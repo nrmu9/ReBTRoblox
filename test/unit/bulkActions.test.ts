@@ -4,7 +4,11 @@ import { ApiError } from "@/api/request"
 import { runPaced, sendWrite, type WriteAnswer } from "@/features/bulk/run"
 import { resultTitle, summary } from "@/features/bulk/dialog"
 import { selectedText } from "@/features/bulk/select"
-import { readBlocked, readMemberships } from "@/features/social/parse"
+import { readBlocked, readMemberships as fromList } from "@/features/social/parse"
+import { endpointOf } from "@/api"
+
+const readMemberships = (json: unknown, me?: number) =>
+	fromList(endpointOf("groups.rolesOf").parse(json) ?? [], me)
 
 const failWith =
 	(status: number, headers: Headers | null = null) =>

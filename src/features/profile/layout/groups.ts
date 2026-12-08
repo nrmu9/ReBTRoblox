@@ -9,7 +9,7 @@ import { BATCH, chunks } from "@/api/helpers"
 import { memberships, ownCommunityIds } from "@/features/groups/memberships"
 import { thumbnails } from "@/api/cache"
 import { req, toArray } from "@/dom/query"
-import { field, isId, isRecord } from "@/api/check"
+import type { GroupMembership } from "@/api/endpoints/groups"
 
 const PAGE_SIZE = 8
 
@@ -19,22 +19,11 @@ interface Membership {
 	isPrimaryGroup: boolean
 }
 
-const readMembership = (entry: unknown): Membership | null => {
-	const group = field(entry, "group")
-	const role = field(entry, "role")
-
-	return isRecord(group) && isId(group["id"]) && isRecord(role)
-		? {
-				group: {
-					id: group["id"],
-					name: String(group["name"]),
-					memberCount: Number(group["memberCount"]),
-				},
-				role: { name: String(role["name"]), rank: Number(role["rank"]) },
-				isPrimaryGroup: field(entry, "isPrimaryGroup") === true,
-			}
-		: null
-}
+const readMembership = ({ group, role, isPrimaryGroup }: GroupMembership): Membership => ({
+	group: { id: group.id, name: group.name, memberCount: group.memberCount ?? 0 },
+	role,
+	isPrimaryGroup,
+})
 
 const communityCard = ({ group, role }: Membership, mutual: boolean) => {
 	const card = html` <div class="card">
@@ -107,7 +96,7 @@ export const initGroups = ({ ctx, root, userId }: Layout): void => {
 			}
 
 			const mine = await mineReady
-			const memberships = roles.flatMap((entry) => readMembership(entry) ?? [])
+			const memberships = roles.map(readMembership)
 
 			const numGroups = memberships.length
 

@@ -25,7 +25,7 @@ const groupIdOf = (item: Element) =>
 
 export const initBulkLeave = (me: number): void => {
 	// Roblox's own list already asked for these. Its answer is reused instead of asking again.
-	const memberships = groupMemberships(me).then((found) => readMemberships({ data: found ?? [] }, me))
+	const memberships = groupMemberships(me).then((found) => readMemberships(found ?? [], me))
 
 	const selected = new Map<number, BulkItem & { icon: string; primary: boolean }>()
 	const left = new Set<number>()
