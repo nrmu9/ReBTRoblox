@@ -1,5 +1,29 @@
-import { isRecord, recordWithLists } from "@/api/check"
+import { arrayOf, asId, asInt, list, listOf, opt, shape, str, type Read } from "@/api/check"
 import { defineEndpoint } from "@/api/endpoint"
+
+const readLocation = shape({ location: str })
+
+const readAssetError = shape({ code: opt(asInt) })
+
+const readLocate = shape({
+	locations: list(readLocation),
+	assetTypeId: opt(asInt),
+	errors: opt(list(readAssetError), []),
+})
+
+export type LocateAnswer = Read<typeof readLocate>
+
+/** One asset of a batch: its files, or the errors that refused it. */
+const readLocated = shape({
+	requestId: opt(str),
+	locations: opt(list(readLocation), []),
+	assetTypeId: opt(asInt),
+	errors: opt(list(readAssetError), []),
+})
+
+export type LocatedAsset = Read<typeof readLocated>
+
+const readLatestVersion = shape({ assetId: asId, versionNumber: asInt, status: str })
 
 export interface AssetLookup {
 	/** assetdelivery's query string, such as the id and version. */
@@ -18,7 +42,7 @@ export const assets = {
 			...(p.format ? { "Roblox-AssetFormat": p.format } : {}),
 			...(p.browserAssetRequest ? { "Roblox-Browser-Asset-Request": "true" } : {}),
 		}),
-		parse: (json) => recordWithLists(json, "locations"),
+		parse: readLocate,
 	}),
 
 	/** At most 50 at once. Works for any public place. */
@@ -27,7 +51,7 @@ export const assets = {
 		write: false,
 		url: () => "https://develop.roblox.com/v1/assets/latest-versions",
 		body: (p: { assetIds: readonly number[] }) => ({ assetIds: p.assetIds, versionStatus: "Published" }),
-		parse: (json) => (isRecord(json) ? json : null),
+		parse: (json) => listOf(json, "results", readLatestVersion),
 	}),
 
 	/** Refused entries carry their own errors. */
@@ -38,6 +62,6 @@ export const assets = {
 		csrf: false,
 		url: () => "https://assetdelivery.roblox.com/v2/assets/batch",
 		body: (p: { requests: readonly object[] }) => p.requests,
-		parse: (json) => (Array.isArray(json) ? (json as unknown[]) : null),
+		parse: (json) => arrayOf(json, readLocated),
 	}),
 }

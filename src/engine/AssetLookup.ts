@@ -1,5 +1,6 @@
 import { api, orNull } from "@/api"
-import { isRecord, str } from "@/api/check"
+import { isRecord } from "@/api/check"
+import type { LocatedAsset } from "@/api/endpoints/assets"
 import { delay, must } from "@/util"
 import { DAY, HOUR, MINUTE, SECOND } from "@/util/time"
 import { isClientError, isRateLimited } from "@/api/http"
@@ -105,21 +106,14 @@ interface Pending {
 const queue: Pending[] = []
 let timer: ReturnType<typeof setTimeout> | null = null
 
-const firstLocation = (entry: Record<string, unknown>) => {
-	const locations = entry["locations"]
-	const first: unknown = Array.isArray(locations) ? locations[0] : undefined
-	return isRecord(first) ? str(first["location"]) : null
-}
+const remember = (key: string, entry: LocatedAsset | undefined) => {
+	const location = entry?.locations[0]?.location
 
-const remember = (key: string, entry: unknown) => {
-	const location = isRecord(entry) ? firstLocation(entry) : null
-
-	if (!isRecord(entry) || location === null) {
+	if (!entry || location === undefined) {
 		return null
 	}
 
-	// Kept as Roblox sent it. Readers treat it as a number.
-	const assetTypeId = entry["assetTypeId"] as number | undefined
+	const { assetTypeId } = entry
 	const value: Remembered = { location, assetTypeId, expires: expiryOf(location) }
 	remembered.set(key, value)
 	void writeStored(key, value)
@@ -127,20 +121,12 @@ const remember = (key: string, entry: unknown) => {
 }
 
 /** A 4xx other than a rate limit: a missing or moderated asset, which stays that way. */
-const isFinal = (entry: unknown) => {
-	const errors = isRecord(entry) ? entry["errors"] : null
-
-	return (
-		Array.isArray(errors) &&
-		errors.some((error: unknown) => {
-			const code = isRecord(error) ? error["code"] : null
-			return typeof code === "number" && isClientError(code) && !isRateLimited(code)
-		})
-	)
-}
+const isFinal = (entry: LocatedAsset | undefined) =>
+	entry?.errors.some(({ code }) => code !== undefined && isClientError(code) && !isRateLimited(code)) ===
+	true
 
 const send = async (batch: Pending[]) => {
-	let results: unknown[] | null = null
+	let results: LocatedAsset[] | null = null
 
 	for (let attempt = 0; attempt < RETRIES && !results; attempt++) {
 		if (attempt) {
@@ -150,9 +136,7 @@ const send = async (batch: Pending[]) => {
 		results = await orNull(api.assets.locations({ requests: batch.map((pending) => pending.body) }))
 	}
 
-	const byId = new Map<unknown, unknown>(
-		(results ?? []).map((entry) => [isRecord(entry) ? entry["requestId"] : undefined, entry]),
-	)
+	const byId = new Map((results ?? []).map((entry) => [entry.requestId, entry]))
 	const again: Pending[] = []
 
 	for (const pending of batch) {

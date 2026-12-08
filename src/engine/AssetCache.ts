@@ -1,8 +1,15 @@
 import { loadOptionalFeature } from "@/engine/loadFeature"
 import { assert, bufferToString, delay, must } from "@/util"
-import { dropFile, forgetAsset, lookUpAsset, readFile, storeFile } from "@/engine/AssetLookup"
+import {
+	dropFile,
+	forgetAsset,
+	lookUpAsset,
+	readFile,
+	storeFile,
+	type AssetLocation,
+} from "@/engine/AssetLookup"
 import { locateAsset } from "@/api/background"
-import { isRecord, num, str } from "@/api/check"
+import type { LocateAnswer } from "@/api/endpoints/assets"
 import { isApiError } from "@/api/request"
 import { fetchFile } from "@/api/files"
 import type { RBXInstance } from "@/engine/Parser/ModelParser"
@@ -62,17 +69,15 @@ class ParseError extends Error {
 /** Codes Roblox answers for a file it won't give anyone. A 429 or 5xx is worth another try. */
 const GONE_CODES = new Set<number>([HttpStatus.Forbidden, HttpStatus.NotFound])
 
-const isGone = (json: unknown): boolean => {
-	if (isRecord(json) && json["gone"] === true) {
+type Located = AssetLocation | LocateAnswer
+
+const isGone = (json: Located | null): boolean => {
+	if (json && "gone" in json && json.gone) {
 		return true
 	}
 
-	const errors = isRecord(json) ? json["errors"] : null
-	return (
-		Array.isArray(errors) &&
-		errors.length > 0 &&
-		errors.every((error) => isRecord(error) && GONE_CODES.has(Number(error["code"])))
-	)
+	const errors: readonly { code?: number }[] = json && "errors" in json ? json.errors : []
+	return errors.length > 0 && errors.every((error) => GONE_CODES.has(Number(error.code)))
 }
 
 // Waits before each new try at a whole load, lookup included.
@@ -252,7 +257,7 @@ export const AssetCache = (() => {
 				assetRequest.lookedUp = { id, version }
 			}
 
-			const lookup: Promise<unknown> = plain
+			const lookup: Promise<Located | null> = plain
 				? lookUpAsset(id, version || undefined)
 				: locateAsset({
 						query: urlParams.toString(),
@@ -266,19 +271,16 @@ export const AssetCache = (() => {
 							: err
 					})
 
-			const resolving = lookup.then((json: unknown) => {
-				const locations = isRecord(json) ? json["locations"] : null
+			const resolving = lookup.then((json) => {
+				const first = json?.locations[0]
 
-				if (!Array.isArray(locations) || !locations.length) {
+				if (!json || !first) {
 					const message = `Unable to download asset "${JSON.stringify(assetRequest)}"`
 					throw isGone(json) ? new AssetUnavailableError(message) : new Error(message)
 				}
 
-				const first: unknown = locations[0]
-				assetRequest.location = isRecord(first) ? (str(first["location"]) ?? undefined) : undefined
-				assetRequest.assetTypeId = isRecord(json)
-					? (num(json["assetTypeId"]) ?? undefined)
-					: undefined
+				assetRequest.location = first.location
+				assetRequest.assetTypeId = json.assetTypeId
 
 				return assetRequest
 			})
