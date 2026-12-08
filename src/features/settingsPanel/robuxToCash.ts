@@ -36,8 +36,8 @@ export const robuxToCashRow = () =>
 	</div>`
 
 export const setupRobuxToCash = (modal: OpenSettingsModal) => {
-	const currencySelect = req(modal.settingsDiv, "#btr-robuxToCash-currency") as HTMLSelectElement
-	const rateSelect = req(modal.settingsDiv, "#btr-robuxToCash-rate") as HTMLSelectElement
+	const currencySelect = req(modal.settingsDiv, "select#btr-robuxToCash-currency")
+	const rateSelect = req(modal.settingsDiv, "select#btr-robuxToCash-rate")
 
 	const currencies = Object.values(RobuxToCash.Currencies)
 
@@ -59,7 +59,7 @@ export const setupRobuxToCash = (modal: OpenSettingsModal) => {
 	}
 
 	const customField = req(modal.settingsDiv, ".btr-robuxToCash-custom")
-	const customInput = req(customField, "input") as HTMLInputElement
+	const customInput = req(customField, "input")
 
 	const setRate = () => {
 		// Read first because saving the amount below redraws the list back to the saved rate.

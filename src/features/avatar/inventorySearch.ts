@@ -24,7 +24,6 @@ import {
 	type InventoryQuery,
 	type InventorySort,
 	type ItemFacts,
-	type ShowFilter,
 } from "@/features/avatar/inventory"
 import { ASSET_TYPES, GROUP_LABELS, GROUP_ORDER } from "@/features/avatar/itemTypes"
 import { toast } from "@/ui/toast"
@@ -33,6 +32,7 @@ import { BATCH, chunks } from "@/api/helpers"
 import { loggedInUserPromise } from "@/runtime/user"
 import { on } from "@/dom/events"
 import { findAll, req } from "@/dom/query"
+import { addOptions, selectValue } from "@/dom/select"
 
 type ListSort = Exclude<InventorySort, "name">
 
@@ -331,13 +331,8 @@ const mountSearch = (tabContent: HTMLElement, userId: number, signal: AbortSigna
 	const empty = req(results, ".btr-inventory-empty")
 	const more = req(results, ".btr-inventory-more")
 
-	for (const [value, label] of Object.entries(SORT_LABELS)) {
-		sortSelect.append(html`<option value="${value}">${label}</option>`)
-	}
-
-	for (const [value, label] of Object.entries(SHOW_LABELS)) {
-		showSelect.append(html`<option value="${value}">${label}</option>`)
-	}
+	addOptions(sortSelect, SORT_LABELS)
+	addOptions(showSelect, SHOW_LABELS)
 
 	const pickers = [
 		upgradeSelect(sortSelect, { label: "Sort items", className: "btr-inventory-sort-picker", signal }),
@@ -360,7 +355,7 @@ const mountSearch = (tabContent: HTMLElement, userId: number, signal: AbortSigna
 	const query = (): InventoryQuery => ({
 		text: text.value,
 		type: typeSelect.value,
-		show: showSelect.value as ShowFilter,
+		show: selectValue(showSelect, SHOW_LABELS, "all"),
 		creator: creator.value,
 	})
 
@@ -488,7 +483,7 @@ const mountSearch = (tabContent: HTMLElement, userId: number, signal: AbortSigna
 			return
 		}
 
-		const sort = sortSelect.value as InventorySort
+		const sort = selectValue(sortSelect, SORT_LABELS, "recentAdded")
 		const added = listFor("recentAdded")
 		// Roblox's list for that sort only has worn items, so the rest follow after.
 		const wornList = sort === "recentEquipped" ? listFor("recentEquipped") : null

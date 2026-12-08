@@ -1,6 +1,7 @@
 import { html } from "@/dom/html"
 import { on } from "@/dom/events"
 import { req } from "@/dom/query"
+import { selectValue } from "@/dom/select"
 import { SETTINGS } from "@/platform/settings"
 import { confirmClick } from "@/features/settingsPanel/rows"
 import type { OpenSettingsModal } from "@/features/settingsPanel/state"
@@ -41,7 +42,7 @@ const colorSelect = (color: LabelColor, label: string) => {
 	}
 
 	select.value = color
-	return { holder, select }
+	return { holder, select, value: () => selectValue(select, LABEL_COLORS, color) }
 }
 
 const peopleText = (count: number) => `${formatNumber(count)} ${count === 1 ? "person" : "people"}`
@@ -69,7 +70,7 @@ export const setupFriendLabels = (modal: OpenSettingsModal) => {
 		const color = colorSelect(label.color, `Color of ${label.name}`)
 		req(row, ".btr-setting-text").after(color.holder)
 		on(color.select, "change", () =>
-			writeLabels((book) => editLabel(book, label.id, { color: color.select.value as LabelColor })),
+			writeLabels((book) => editLabel(book, label.id, { color: color.value() })),
 		)
 
 		on(req(row, ".btr-label-rename"), "click", () => {
@@ -163,10 +164,7 @@ export const setupFriendLabels = (modal: OpenSettingsModal) => {
 				return
 			}
 
-			writeLabels(
-				(current) =>
-					addLabel(current, input.value, color.select.value as LabelColor)?.book ?? current,
-			)
+			writeLabels((current) => addLabel(current, input.value, color.value())?.book ?? current)
 		}
 
 		on(req(row, ".btr-label-add"), "click", add)

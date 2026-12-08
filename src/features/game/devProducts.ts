@@ -8,11 +8,11 @@ import { loadDevProducts, loadShopWidget } from "@/features/game/storeData"
 import {
 	discountsById,
 	hasSales,
+	isSaleFilter,
 	matchesSaleFilter,
 	parseShopCategories,
 	SALE_FILTERS,
 	type Discount,
-	type SaleFilter,
 } from "@/features/game/sales"
 import { onSearch, saleSelect, showDiscount, storeSearch } from "@/features/game/storeSales"
 import { upgradeSelect } from "@/ui/upgradeSelect"
@@ -22,10 +22,10 @@ import {
 	PRODUCT_SORTS,
 	sortProducts,
 	type DevProduct,
-	type ProductSort,
 } from "@/features/game/listSort"
 import { on } from "@/dom/events"
 import { req } from "@/dom/query"
+import { addOptions, selectValue } from "@/dom/select"
 
 /** Cards shown at first and added by each See More: five rows of six. */
 const PAGE_SIZE = 30
@@ -98,9 +98,7 @@ const buildSection = (
 	const more = req(section, "button.btr-store-more")
 	const count = req(section, ".btr-store-count")
 
-	for (const [value, label] of Object.entries(PRODUCT_SORTS)) {
-		select.append(html`<option value="${value}">${label}</option>`)
-	}
+	addOptions(select, PRODUCT_SORTS)
 
 	void upgradeSelect(select, { label: "Sort products", size: "small", className: "btr-store-sort", signal })
 
@@ -151,7 +149,7 @@ const buildSection = (
 	}
 
 	const update = () => {
-		const picked = (filter?.select.value ?? "all") as SaleFilter
+		const picked = filter ? selectValue(filter.select, isSaleFilter, "all") : "all"
 
 		matching = sortProducts(
 			products.filter(
@@ -159,7 +157,7 @@ const buildSection = (
 					matchesSearch(product.name, search.value) &&
 					(!sales || matchesSaleFilter(product, picked, sales.discounts, sales.shopIds)),
 			),
-			select.value as ProductSort,
+			selectValue(select, PRODUCT_SORTS, "newest"),
 		)
 		shown = 0
 		list.replaceChildren()

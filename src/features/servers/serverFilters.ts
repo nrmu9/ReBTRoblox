@@ -47,7 +47,7 @@ const initServerControls = (ui: Dropdowns, signal: AbortSignal) => {
 		`${PUBLIC_SERVERS} .server-list-options .rbx-select-group > select:not(.btr-picker-model)`,
 		(select) => {
 			const label = select.closest(".select-group")?.querySelector(".select-label")?.textContent?.trim()
-			const shown = ui.dropdownFor(select as HTMLSelectElement, {
+			const shown = ui.dropdownFor(select, {
 				label: label || "Sort by",
 				size: "medium",
 				className: "btr-server-dropdown",

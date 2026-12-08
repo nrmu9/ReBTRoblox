@@ -12,12 +12,12 @@ import {
 	parsePlaces,
 	PLACE_SORTS,
 	sortPlaces,
-	type PlaceSort,
 	type UniversePlace,
 } from "@/features/game/listSort"
 import { getPlaceVersions } from "@/features/game/placeVersion"
 import { on } from "@/dom/events"
 import { find, req } from "@/dom/query"
+import { addOptions, selectValue } from "@/dom/select"
 import { onSearch, storeSearch } from "@/features/game/storeSales"
 import { upgradeSelect } from "@/ui/upgradeSelect"
 
@@ -76,9 +76,7 @@ const fillPane = (pane: HTMLElement, places: UniversePlace[], withSort: boolean)
 	const empty = req(content, ".btr-store-empty")
 	const more = req(content, "button.btr-store-more")
 
-	for (const [value, label] of Object.entries(PLACE_SORTS)) {
-		select.append(html`<option value="${value}">${label}</option>`)
-	}
+	addOptions(select, PLACE_SORTS)
 
 	if (withSort) {
 		req(content, ".btr-store-controls").append(select)
@@ -134,7 +132,7 @@ const fillPane = (pane: HTMLElement, places: UniversePlace[], withSort: boolean)
 	const update = () => {
 		matching = sortPlaces(
 			places.filter((place) => matchesSearch(place.name, search.value)),
-			select.value as PlaceSort,
+			selectValue(select, PLACE_SORTS, "default"),
 		)
 		shown = 0
 		list.replaceChildren()

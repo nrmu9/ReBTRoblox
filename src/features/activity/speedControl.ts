@@ -3,6 +3,7 @@ import {
 	intervalsFor,
 	PRESENCE_EVERY,
 	sharedInterval,
+	SPEED_KEYS,
 	SPEEDS,
 	speedOf,
 	type Load,
@@ -20,6 +21,7 @@ import {
 } from "@/features/activity/speeds"
 import { on } from "@/dom/events"
 import { req } from "@/dom/query"
+import { selectValue } from "@/dom/select"
 import { must } from "@/util"
 
 const LEVELS = [
@@ -170,7 +172,13 @@ export const globalSpeedSelect = (signal: AbortSignal) => {
 		),
 	)
 
-	on(select, "change", () => setGlobalSpeed(select.value as SpeedKey))
+	on(select, "change", () => {
+		const speed = selectValue(select, SPEED_KEYS, null)
+
+		if (speed) {
+			setGlobalSpeed(speed)
+		}
+	})
 
 	const stop = onSpeedsChange(() => (select.value = globalSpeed()))
 	signal.addEventListener("abort", stop, { once: true })
@@ -203,7 +211,7 @@ export const ownSpeedSelect = (kind: Watchable, id: number, signal: AbortSignal)
 		wrap.toggleAttribute("data-own", !!own)
 	}
 
-	on(select, "change", () => setOwnSpeed(kind, id, (select.value || null) as SpeedKey | null))
+	on(select, "change", () => setOwnSpeed(kind, id, selectValue(select, SPEED_KEYS, null)))
 
 	const stop = onSpeedsChange(fill)
 	signal.addEventListener("abort", stop, { once: true })

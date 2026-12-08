@@ -10,21 +10,22 @@ import { loadDevProducts, loadGamePasses, loadShopOffers } from "@/features/game
 import {
 	discountsById,
 	hasSales,
+	isSaleFilter,
 	matchesSaleFilter,
 	parsePasses,
 	parseShopOffers,
 	SALE_FILTERS,
 	type Discount,
-	type SaleFilter,
 	type StorePass,
 } from "@/features/game/sales"
 import { req } from "@/dom/query"
+import { selectValue } from "@/dom/select"
 import { on } from "@/dom/events"
 import { textInput } from "@/ui/input"
 import { upgradeSelect } from "@/ui/upgradeSelect"
 
 const PASS_LIST = "#rbx-game-passes #rbx-passes-container"
-const PASS_FILTERS: SaleFilter[] = ["forSale", "offSale", "all", "discounted"]
+const PASS_FILTERS: (keyof typeof SALE_FILTERS)[] = ["forSale", "offSale", "all", "discounted"]
 
 const oldPrices = new WeakMap<Element, HTMLElement>()
 let priceSizes: ResizeObserver | null = null
@@ -165,7 +166,7 @@ const addPassFilter = (list: HTMLElement, passes: StorePass[], signal: AbortSign
 	const { wrap, select } = saleSelect(
 		"Show passes",
 		PASS_FILTERS.filter((value) => value !== "discounted" || hasSales(discounts)).map(
-			(value) => [value, SALE_FILTERS[value as keyof typeof SALE_FILTERS]] as const,
+			(value) => [value, SALE_FILTERS[value]] as const,
 		),
 	)
 
@@ -177,7 +178,7 @@ const addPassFilter = (list: HTMLElement, passes: StorePass[], signal: AbortSign
 	const cards = offSale.map(offSaleCard)
 
 	const apply = () => {
-		const picked = select.value as SaleFilter
+		const picked = selectValue(select, isSaleFilter, "all")
 
 		for (let index = 0; index < list.children.length; index++) {
 			const card = list.children[index] as HTMLElement
