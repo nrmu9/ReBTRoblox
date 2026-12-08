@@ -84,9 +84,9 @@ const liveKept = storage.get("spendingLive").then((data) => {
 const readLive = async (userId: number): Promise<void> => {
 	const at = Date.now()
 	const windows = Object.keys(TOTALS_WINDOWS) as TotalsWindow[]
-	const [balance, ...answers] = await Promise.all([
+	const [balance, answers] = await Promise.all([
 		orNull(api.economy.currency({ userId })),
-		...windows.map((timeFrame) => orNull(api.economy.transactionTotals({ userId, timeFrame }))),
+		Promise.all(windows.map((timeFrame) => orNull(api.economy.transactionTotals({ userId, timeFrame })))),
 	])
 
 	if (!balance) {

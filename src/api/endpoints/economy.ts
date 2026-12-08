@@ -4,6 +4,7 @@ import {
 	asRecord,
 	bool,
 	creatorType,
+	dict,
 	isInt,
 	isRecord,
 	num,
@@ -61,7 +62,7 @@ export const economy = {
 		url: (p: { userId: number; timeFrame: "Day" | "Week" | "Month" }) =>
 			`${ECONOMY}/v2/users/${p.userId}/transaction-totals`,
 		query: (p) => ({ timeFrame: p.timeFrame, transactionType: "summary" }),
-		parse: asRecord,
+		parse: dict(num),
 	}),
 
 	/** Includes pending sales. */

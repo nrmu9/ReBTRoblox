@@ -1,4 +1,4 @@
-import { asRecord, readPage } from "@/api/check"
+import { asRecord, bool, dict, readPage } from "@/api/check"
 import { defineEndpoint } from "@/api/endpoint"
 
 const RECORDS = "https://apis.roblox.com/transaction-records/v1/users"
@@ -19,6 +19,6 @@ export const transactions = {
 	/** Which kinds the history has at all, such as HasSale. */
 	types: defineEndpoint({
 		url: (p: { userId: number }) => `${RECORDS}/${p.userId}/transaction-types`,
-		parse: asRecord,
+		parse: dict(bool),
 	}),
 }
