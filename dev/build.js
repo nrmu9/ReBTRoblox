@@ -187,6 +187,8 @@ let PAGES = readJson("src/runtime/pages.json")
 let BASE_CSS = readJson("src/runtime/baseCss.json")
 const DEFAULT_HOSTS = ["www.roblox.com", "web.roblox.com"]
 
+const hostOf = (pattern) => pattern.split("/")[2]
+
 const patterns = (hosts, paths) => hosts.flatMap((host) => paths.map((pattern) => `*://${host}${pattern}`))
 
 /** The manifest adds CSS before first paint. Added from content.js it landed after Roblox had drawn. */
@@ -196,7 +198,7 @@ const addBaseStylesheets = (manifest) => {
 			continue
 		}
 
-		const host = entry.matches.every((match) => match.includes("create.roblox.com"))
+		const host = entry.matches.every((match) => hostOf(match) === "create.roblox.com")
 			? "create.roblox.com"
 			: "default"
 
