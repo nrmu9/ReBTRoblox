@@ -11,7 +11,7 @@ export const GAME = {
 	editPlace: "#game-context-menu .dropdown-menu .VisitButtonEditGLI",
 	badges: ".badge-container",
 	badgeRow: ">.stack-list>.badge-row",
-	statLists: ".game-stat-container,.game-stats-container",
+	statLists: ".game-stat-container",
 	carousel: "#game-details-carousel-container",
 	voting: "#voting-section",
 	mainContainer: ".btr-game-main-container",
