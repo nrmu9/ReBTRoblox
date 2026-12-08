@@ -3,7 +3,8 @@ import { isRecord, str } from "@/api/check"
 import { delay, must } from "@/util"
 import { DAY, HOUR, MINUTE, SECOND } from "@/util/time"
 import { isClientError, isRateLimited } from "@/api/http"
-import { defineDb, openPageDb, type Database } from "@/platform/idb"
+import { defineDb } from "@/platform/dbDef"
+import type { Database } from "@/platform/idb"
 
 export interface AssetLocation {
 	locations: Array<{ location: string }>
@@ -55,7 +56,14 @@ const ASSETS_DB = defineDb({
 	},
 })
 
-const openDb = () => openPageDb(ASSETS_DB)
+const openDb = async (): Promise<Database<typeof ASSETS_DB.stores> | null> => {
+	try {
+		const { openPageDb } = await import("@/platform/idb")
+		return await openPageDb(ASSETS_DB)
+	} catch {
+		return null
+	}
+}
 
 const readStored = async (key: string): Promise<Remembered | null> => {
 	const db = await openDb()

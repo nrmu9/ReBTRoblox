@@ -3,7 +3,8 @@ import { field, isCount, isRecord } from "@/api/check"
 import { must } from "@/util"
 import { HOUR } from "@/util/time"
 import { HttpStatus } from "@/api/http"
-import { defineDb, openPageDb } from "@/platform/idb"
+import { defineDb } from "@/platform/dbDef"
+import { openPageDb } from "@/platform/idb"
 import type { Reader } from "@/platform/pageLocalValues"
 
 // rbxasset:// files come from the packages Roblox's own installer downloads, read a range at a time.

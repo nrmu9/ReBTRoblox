@@ -1,6 +1,6 @@
 import { isRecord } from "@/api/check"
 import { storage } from "@/platform/extensionStorage"
-import { defineDb, openPageDb } from "@/platform/idb"
+import { defineDb } from "@/platform/dbDef"
 
 // Kept in the page's own database: storage.local copies every write into every open tab.
 
@@ -27,9 +27,9 @@ const PICTURES_DB = defineDb({
 })
 
 const transaction = async (mode: IDBTransactionMode) => {
-	const db = await openPageDb(PICTURES_DB)
-
 	try {
+		const { openPageDb } = await import("@/platform/idb")
+		const db = await openPageDb(PICTURES_DB)
 		return db?.transaction("drawn", mode).store("drawn") ?? null
 	} catch {
 		return null

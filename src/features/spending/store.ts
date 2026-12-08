@@ -2,7 +2,8 @@ import { SPEND_KINDS, type SpendKind, type SpendRecord } from "@/features/spendi
 import { isEarnKind, type EarnKind, type Hold, type PendingEntry } from "@/features/spending/earnData"
 import { isMoveKind, isMovedKind, type MoveKind } from "@/features/spending/moveData"
 import { storage } from "@/platform/extensionStorage"
-import { defineDb, openDb as open, optionals, type Database } from "@/platform/idb"
+import { defineDb } from "@/platform/dbDef"
+import { openDb as open, optionals, type Database } from "@/platform/idb"
 import { isOneOf } from "@/platform/pageInput"
 import {
 	backupAtKey,

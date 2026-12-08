@@ -5,7 +5,8 @@ import type { Responder } from "@/platform/messages"
 import { contentScript } from "@/platform/messaging"
 import { SETTINGS } from "@/platform/settings"
 import { must } from "@/util"
-import { defineDb, openDb as open, optionals, type Database, type Source, type StoreOf } from "@/platform/idb"
+import { defineDb } from "@/platform/dbDef"
+import { openDb as open, optionals, type Database, type Source, type StoreOf } from "@/platform/idb"
 import {
 	averageJson,
 	estimateBytes,

@@ -1,29 +1,11 @@
 import type { Reader } from "@/platform/pageLocalValues"
+import type { DbDef, KeyPath, StoreDefs } from "@/platform/dbDef"
 import { SECOND } from "@/util/time"
 
 // IndexedDB by store. Each database is declared once with its stores and indexes, and opening it
 // creates whichever are missing. What comes back is unknown until its store's reader has read it.
 
-type KeyPath = string | readonly string[]
 type Query = IDBValidKey | IDBKeyRange | null | undefined
-
-export interface StoreDef<V = unknown> {
-	read: Reader<V>
-	keyPath?: KeyPath
-	autoIncrement?: true
-	/** Index name to key path. */
-	indexes?: Readonly<Record<string, KeyPath>>
-}
-
-export type StoreDefs = Readonly<Record<string, StoreDef>>
-
-export interface DbDef<S extends StoreDefs = StoreDefs> {
-	name: string
-	version: number
-	stores: S
-}
-
-export const defineDb = <const S extends StoreDefs>(def: DbDef<S>): DbDef<S> => def
 
 type ValueOf<D> = D extends { read: Reader<infer V> } ? V : never
 type IndexOf<D> = D extends { indexes: infer I } ? keyof I & string : never
