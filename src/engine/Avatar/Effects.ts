@@ -342,7 +342,7 @@ const fire = (inst: Inst, local: THREE.Matrix4): EffectSource[] => {
 	const size = Math.min(30, Math.max(2, prop(inst, ["Size", "size_xml"], 5)))
 	// Heat is the speed along the part's Y, downward when negative.
 	const heat = Math.min(25, Math.max(-25, prop(inst, ["Heat", "heat_xml"], 9)))
-	const flame = { texture: FIRE_TEXTURE, emission: 1, rotSpeed: [-90, 90] as Range }
+	const flame = { texture: FIRE_TEXTURE, emission: 1, rotSpeed: [-90, 90] satisfies Range }
 
 	return [
 		legacy(inst, local, {
@@ -948,7 +948,7 @@ const instanced = (length: number, size: number): FloatAttribute<THREE.Instanced
 }
 
 class Emitter {
-	readonly mesh: THREE.Mesh
+	readonly mesh: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>
 	private readonly source: EmitterSource
 	private readonly capacity: number
 	private count = 0
@@ -1353,7 +1353,7 @@ class Emitter {
 		this.mesh.removeFromParent()
 		this.geometry.dispose()
 
-		const material = this.mesh.material as THREE.ShaderMaterial
+		const material = this.mesh.material
 		const map = this.uniforms.uMap.value
 
 		if (map && map !== softDot && map !== star) {

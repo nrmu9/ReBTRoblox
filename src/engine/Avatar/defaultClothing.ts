@@ -100,7 +100,11 @@ export const defaultClothingOf = (rules: DefaultClothingRules, userId: number): 
 	}
 
 	const index = userId % count
-	return { shirt: rules.shirts[index]!, pants: rules.pants[index]!, minDifference: rules.minDifference }
+	const shirt = rules.shirts[index]
+	const pants = rules.pants[index]
+	return shirt === undefined || pants === undefined
+		? null
+		: { shirt, pants, minDifference: rules.minDifference }
 }
 
 interface Colors {

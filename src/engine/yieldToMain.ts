@@ -4,7 +4,7 @@ interface TaskScheduler {
 
 // Unlike rAF, this keeps running in background tabs.
 export const yieldToMain = (): Promise<void> => {
-	const scheduler = (globalThis as { scheduler?: TaskScheduler }).scheduler
+	const scheduler: TaskScheduler | undefined = globalThis.scheduler
 
 	if (typeof scheduler?.yield === "function") {
 		return scheduler.yield()

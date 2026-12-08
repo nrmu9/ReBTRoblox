@@ -20,12 +20,12 @@ export interface ClassInfo {
 	ExplorerIcon?: number | undefined
 }
 
-// JSON.parse reads this faster than a 250 KB object literal.
+// JSON.parse reads this faster than a 250 KB object literal. tsc types the text import as the parsed JSON.
 import DataText from "@/engine/ApiDump.data.json" with { type: "text" }
 import { must } from "@/util"
 
 export const ApiDump = (() => {
-	const Data = JSON.parse(DataText as unknown as string) as {
+	const Data = JSON.parse(String(DataText)) as {
 		Categories: string[]
 		Enums: RawEnum[]
 		Classes: RawClass[]

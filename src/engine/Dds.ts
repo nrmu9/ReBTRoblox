@@ -1,4 +1,5 @@
 import * as THREE from "three"
+import { must } from "@/util"
 
 // Roblox's client textures are DDS files, block compressed as DXT1, DXT3 or DXT5.
 
@@ -272,7 +273,7 @@ export const ddsTexture = (image: DdsImage, colour: DdsColour, s3tc: boolean): T
 
 			return { ...level, data: flipRows(rgba, level.width, level.height) }
 		})
-		const top = mipmaps[0] as DdsLevel
+		const top = must(mipmaps[0], "top mipmap")
 		texture = new THREE.DataTexture(top.data, top.width, top.height, THREE.RGBAFormat)
 		texture.mipmaps = mipmaps
 	}

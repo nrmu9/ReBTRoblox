@@ -1,5 +1,7 @@
 import * as THREE from "three"
 import { contentUri } from "@/engine/Parser/ModelParser"
+import { isOneOf } from "@/platform/pageInput"
+import { getUnknown } from "@/util/unknown"
 
 type RGB = [number, number, number]
 
@@ -36,26 +38,27 @@ const rgb = (value: unknown, fallback: RGB): RGB =>
 
 /** A SurfaceAppearance instance, whose properties are its own fields. */
 export const readSurface = (instance: object): Surface => {
-	const inst = instance as Readonly<Record<string, unknown>>
-	const mask = uriOf(inst["EmissiveMaskContent"] ?? inst["EmissiveMask"])
-	const strength = Number(inst["EmissiveStrength"] ?? 1)
+	const inst = (key: string): unknown => getUnknown(instance, key)
+	const mask = uriOf(inst("EmissiveMaskContent") ?? inst("EmissiveMask"))
+	const strength = Number(inst("EmissiveStrength") ?? 1)
 
 	return {
-		alphaMode: Number(inst["AlphaMode"] ?? 0),
-		color: rgb(inst["Color"], [1, 1, 1]),
-		colorMap: uriOf(inst["ColorMap"]),
-		normalMap: uriOf(inst["NormalMap"]),
-		roughnessMap: uriOf(inst["RoughnessMap"]),
-		metalnessMap: uriOf(inst["MetalnessMap"]),
-		texturePack: uriOf(inst["TexturePack"]),
+		alphaMode: Number(inst("AlphaMode") ?? 0),
+		color: rgb(inst("Color"), [1, 1, 1]),
+		colorMap: uriOf(inst("ColorMap")),
+		normalMap: uriOf(inst("NormalMap")),
+		roughnessMap: uriOf(inst("RoughnessMap")),
+		metalnessMap: uriOf(inst("MetalnessMap")),
+		texturePack: uriOf(inst("TexturePack")),
 		// Without a mask nothing glows, whatever the strength says.
 		emission:
 			mask && Number.isFinite(strength) && strength > 0
-				? { mask, strength, tint: rgb(inst["EmissiveTint"], [1, 1, 1]) }
+				? { mask, strength, tint: rgb(inst("EmissiveTint"), [1, 1, 1]) }
 				: null,
 	}
 }
 
+const PACK_KEYS = ["color", "normal", "metalness", "roughness"] as const
 const PACK_FIELD = /<(color|normal|metalness|roughness)>\s*(\d+)\s*<\/\1>/g
 
 /** A TexturePack asset is a small xml file naming one image id per map. */
@@ -67,8 +70,8 @@ export const parseTexturePack = (text: string): TexturePack | null => {
 	const pack: TexturePack = { color: "", normal: "", metalness: "", roughness: "" }
 
 	for (const [, field, id] of text.matchAll(PACK_FIELD)) {
-		if (id !== "0") {
-			pack[field as keyof TexturePack] = `rbxassetid://${id}`
+		if (id !== "0" && isOneOf(field, PACK_KEYS)) {
+			pack[field] = `rbxassetid://${id}`
 		}
 	}
 
