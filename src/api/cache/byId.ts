@@ -1,14 +1,10 @@
 import type { Ask, Batcher } from "@/api/cache/batcher"
 
-/** The common shape of a service keyed by Roblox id. */
 export interface ByIdService<V> {
 	get(id: number, ask?: Ask): Promise<V | null>
-	/** Every one found, by id. */
 	getMany(ids: readonly number[], ask?: Ask): Promise<Map<number, V>>
-	/** Every one found, in the order asked. */
 	list(ids: readonly number[], ask?: Ask): Promise<V[]>
 	peek(id: number): V | undefined
-	/** Keeps answers got some other way. */
 	remember(values: readonly V[]): void
 	forget(id?: number): void
 }

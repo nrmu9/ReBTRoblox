@@ -10,7 +10,7 @@ const asClient = () => ({ "User-Agent": CLIENT_USER_AGENT })
 
 const record = (json: unknown) => (isRecord(json) ? json : null)
 
-/** What the join service says about a server, without joining it. */
+/** Asks the join service about a server without joining it. */
 const lookup = <P>(path: string, body: (params: P) => object) =>
 	defineEndpoint({
 		method: "POST",

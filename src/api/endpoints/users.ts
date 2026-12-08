@@ -52,7 +52,7 @@ export const users = {
 	byIds: defineEndpoint({
 		method: "POST",
 		write: false,
-		// Sent without a token before the client existed; kept so, as CORS may refuse the header.
+		// CORS may refuse the CSRF header on this host.
 		csrf: false,
 		url: () => `${USERS}/users`,
 		body: (p: { userIds: readonly number[]; excludeBannedUsers?: boolean }) => ({

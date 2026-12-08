@@ -23,7 +23,7 @@ export interface ThumbRequest {
 export type ThumbOptions = Pick<ThumbRequest, "format" | "circular">
 
 const THUMB_TTL = 10 * 60e3
-// Roblox makes a thumbnail nobody looked at in a while on demand, so a pending one is asked again.
+// Roblox renders a thumbnail nobody viewed in a while on demand, so a pending one is asked again.
 const PENDING_TRIES = 4
 const PENDING_WAIT = 1500
 
@@ -39,7 +39,7 @@ const toBatch = (request: ThumbRequest): BatchThumbnailRequest => ({
 	isCircular: request.circular ?? false,
 })
 
-/** Only finished ones are kept: blocked, failed or pending urls are placeholders that may change. */
+/** Blocked, failed and pending urls are placeholders that may change. */
 export const isReady = (thumb: Thumbnail): boolean => thumb.state === "Completed" && !!thumb.imageUrl
 
 const batcher = new Batcher<ThumbRequest, Thumbnail>({
@@ -81,14 +81,12 @@ export interface ManyOptions extends ThumbOptions {
 }
 
 export const thumbnails = {
-	/** Roblox's answer as is, blocked ones included; null if it failed. */
+	/** Roblox's raw answer, including blocked ones. */
 	lookup: (request: ThumbRequest, ask?: Ask): Promise<Thumbnail | null> => batcher.get(request, ask),
 
-	/** The image url once it's ready, or null. */
 	get: async (request: ThumbRequest, ask?: Ask): Promise<string | null> =>
 		urlOf(await batcher.get(request, ask), request),
 
-	/** Urls by id, for the ones that are ready. */
 	getMany: async (
 		type: ThumbType,
 		ids: readonly number[],
@@ -110,7 +108,6 @@ export const thumbnails = {
 		return urls
 	},
 
-	/** Roblox's answers by id, blocked ones included. */
 	lookupMany: async (
 		type: ThumbType,
 		ids: readonly number[],
@@ -125,7 +122,7 @@ export const thumbnails = {
 
 	peek: (request: ThumbRequest): string | null => urlOf(batcher.peek(request) ?? null, request),
 
-	/** Blocked avatars and outfits, and pictures still pending, come back as stand-ins to draw over while this is on. */
+	/** While on, blocked avatars and outfits and pending pictures answer with stand-ins to draw over. */
 	useStandIns: (on: boolean): void => {
 		standIns = on
 	},

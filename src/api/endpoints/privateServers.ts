@@ -7,7 +7,7 @@ const API = "https://games.roblox.com/v1/vip-servers"
 
 const record = (json: unknown) => (isRecord(json) ? json : null)
 
-// A change went through on any 2xx, whatever its answer holds.
+// Any 2xx means the change went through, whatever the body holds.
 const changed = (json: unknown) => (isRecord(json) ? json : {})
 
 export const privateServers = {

@@ -21,7 +21,7 @@ export const THUMBNAIL_KINDS = {
 
 export type ThumbnailKind = keyof typeof THUMBNAIL_KINDS
 
-/** What the batch endpoint calls the kinds it makes. */
+/** The batch endpoint's name for each kind. */
 export const BATCH_TYPES = {
 	"users/avatar-headshot": "AvatarHeadShot",
 	"users/avatar": "Avatar",
@@ -42,7 +42,7 @@ export type ThumbnailSize = `${number}x${number}`
 
 export type ThumbnailFormat = "Png" | "Webp" | "Jpeg"
 
-/** state is "Completed" once imageUrl is ready; "Pending" means ask again soon. */
+/** state is "Completed" once imageUrl is ready. "Pending" means ask again soon. */
 export interface Thumbnail {
 	targetId: number
 	state: string
@@ -106,11 +106,11 @@ export const thumbnails = {
 		parse: (json) => listOf(json, "data", readThumbnail),
 	}),
 
-	/** Several kinds at once; read-only despite the POST. */
+	/** Several kinds at once. */
 	batch: defineEndpoint({
 		method: "POST",
 		write: false,
-		// Sent without a token before the client existed; kept so, as CORS may refuse the header.
+		// CORS may refuse the CSRF header on this host.
 		csrf: false,
 		url: () => `${THUMBNAILS}/batch`,
 		body: (p: { requests: readonly BatchThumbnailRequest[] }) => p.requests,
@@ -122,7 +122,7 @@ export const thumbnails = {
 			}),
 	}),
 
-	/** Each game's screenshots, in its own order; at most BATCH.thumbnails games at once. */
+	/** Screenshots in each game's own order. At most BATCH.thumbnails games at once. */
 	gameThumbnails: defineEndpoint({
 		url: () => `${THUMBNAILS}/games/multiget/thumbnails`,
 		query: (p: { universeIds: readonly number[]; size: ThumbnailSize; countPerUniverse?: number }) => ({

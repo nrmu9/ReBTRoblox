@@ -19,7 +19,7 @@ export interface BadgeDetails {
 	awardedCount: number | null
 	/** Won in the past day. */
 	wonYesterday: number | null
-	/** Share of the game's players who won it, 0 to 1 despite Roblox calling it a percentage. */
+	/** From 0 to 1 despite Roblox calling it a percentage. */
 	winRate: number | null
 }
 
@@ -47,7 +47,6 @@ const readDetails = (json: unknown): BadgeDetails | null => {
 }
 
 export const badges = {
-	/** A page of someone's badges, kept as Roblox sent each; an empty cursor is still sent if given. */
 	ofUser: defineEndpoint({
 		url: (p: { userId: number; limit: number; sortOrder: SortOrder; cursor?: string }) =>
 			`${BADGES}/users/${p.userId}/badges`,
@@ -55,7 +54,6 @@ export const badges = {
 		parse: (json) => readPage(json, withId()),
 	}),
 
-	/** A page of a game's badges, in the language Roblox's own page asked for when given. */
 	ofUniverse: defineEndpoint({
 		url: (p: {
 			universeId: number
@@ -73,7 +71,6 @@ export const badges = {
 		parse: (json) => readPage(json, withId()),
 	}),
 
-	/** Which of these badges someone has, and when they got each. */
 	awardedDates: defineEndpoint({
 		url: (p: { userId: number; badgeIds: readonly number[] }) =>
 			`${BADGES}/users/${p.userId}/badges/awarded-dates`,

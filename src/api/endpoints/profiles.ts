@@ -8,7 +8,7 @@ const record = (json: unknown) => (isRecord(json) ? json : null)
 export type EntityType = "Asset" | "Bundle"
 
 export const profiles = {
-	/** Whether Roblox's talent service verified each one's id; most people have no record. */
+	/** From Roblox's talent service. Most people have no record. */
 	idVerification: defineEndpoint({
 		url: () => "https://apis.roblox.com/talent/v1/users/verification",
 		query: (p: { userIds: readonly number[] }) => ({ userIds: p.userIds.join(",") }),
@@ -20,7 +20,7 @@ export const profiles = {
 			),
 	}),
 
-	/** At most 50 at once; only friends get an origin and age. */
+	/** At most 50 at once. Only friends get an origin and age. */
 	insights: defineEndpoint({
 		method: "POST",
 		write: false,
@@ -45,7 +45,7 @@ export const profiles = {
 		parse: record,
 	}),
 
-	/** Names and verification, by Roblox's field names. */
+	/** Names and verification. `fields` takes Roblox's field names. */
 	details: defineEndpoint({
 		method: "POST",
 		write: false,
@@ -57,7 +57,6 @@ export const profiles = {
 		parse: record,
 	}),
 
-	/** Your friends who own an item, a page at a time. */
 	friendOwners: defineEndpoint({
 		method: "POST",
 		write: false,

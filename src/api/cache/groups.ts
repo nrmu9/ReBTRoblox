@@ -9,7 +9,6 @@ const GROUP_TTL = 10 * 60e3
 
 const idOf = (group: GroupInfo) => group.id
 
-/** Community names, creation dates and verified badges by id. */
 export const groups = byIdService(
 	new Batcher<number, GroupInfo>({
 		max: BATCH.groups,

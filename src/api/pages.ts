@@ -3,18 +3,15 @@ import type { CallOptions } from "@/api/endpoint"
 import { orNull } from "@/api/request"
 
 export interface PagesOptions<T = unknown> extends CallOptions {
-	/** Pages read at most; the list stops there. */
 	maxPages?: number | undefined
-	/** Told before each page is asked for, with how many came before it. */
+	/** Called before each page with the number of pages read so far. */
 	onPage?: ((pagesRead: number) => void) | undefined
-	/** Given each page's items as it comes. */
 	onItems?: ((items: readonly T[]) => void) | undefined
 }
 
-/** A paged endpoint from `api`, such as `api.badges.ofUser`. */
 export type PagedCall<P, T> = (params: P, options?: CallOptions) => Promise<Page<T>>
 
-/** Every page of a cursor list, following its cursor; null if any page failed, which would read as items removed. */
+/** Null if any page failed, since a partial list would read as items removed. */
 export const pages = async <P extends { cursor?: string | undefined }, T>(
 	call: PagedCall<P, T>,
 	params: Omit<P, "cursor">,

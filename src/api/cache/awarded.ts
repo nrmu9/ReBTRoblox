@@ -3,10 +3,10 @@ import { Batcher, type Ask } from "@/api/cache/batcher"
 import { BATCH } from "@/api/batches"
 import type { AwardedDate } from "@/api/endpoints/badges"
 
-// Roblox allows about 10 awarded dates calls a minute, and badges are rarely won while a page is open.
+// Roblox allows about 10 awarded dates calls a minute. Badges are rarely won while a page is open.
 const AWARDED_TTL = 15 * 60e3
 
-/** When someone got a badge, as Roblox's ISO date ("" if it sent none), or false when they don't have it. */
+/** The ISO date a badge was awarded, or false when it isn't owned. The date is "" when Roblox sent none. */
 export type Awarded = string | false
 
 interface AwardedKey {
@@ -14,7 +14,7 @@ interface AwardedKey {
 	badgeId: number
 }
 
-/** Every badge asked about: its date, or false for one Roblox left out of its answer. */
+/** Roblox leaves unowned badges out of its answer. */
 export const awardedByBadge = (
 	badgeIds: readonly number[],
 	found: readonly AwardedDate[],
@@ -41,13 +41,10 @@ const batcher = new Batcher<AwardedKey, Awarded>({
 	},
 })
 
-/** Which badges someone has and when they got them; asks made together share one request per 100. */
 export const awarded = {
-	/** Null when the request failed. */
 	get: (userId: number, badgeId: number, ask?: Ask): Promise<Awarded | null> =>
 		batcher.get({ userId, badgeId }, ask),
 
-	/** By badge id, leaving out any whose request failed. */
 	getMany: async (
 		userId: number,
 		badgeIds: readonly number[],

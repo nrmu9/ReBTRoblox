@@ -1,10 +1,9 @@
 import { isId, isRecord } from "@/platform/pageInput"
 
-// Light checks for Roblox's JSON: the shape the code relies on, nothing more.
+// Light checks for Roblox's JSON. They only verify the shape the code relies on.
 
 export { isId, isRecord }
 
-/** The array at `key`, each item read by `read` and dropped if it fails; null if there's no array. */
 export const listOf = <T>(json: unknown, key: string, read: (item: unknown) => T | null): T[] | null => {
 	const list = isRecord(json) ? json[key] : null
 
@@ -25,7 +24,6 @@ export const listOf = <T>(json: unknown, key: string, read: (item: unknown) => T
 	return out
 }
 
-/** For an answer that is itself the array. */
 export const arrayOf = <T>(json: unknown, read: (item: unknown) => T | null): T[] | null =>
 	Array.isArray(json) ? listOf({ list: json }, "list", read) : null
 
@@ -36,11 +34,10 @@ export const num = (value: unknown): number | null =>
 
 export const bool = (value: unknown): boolean | null => (typeof value === "boolean" ? value : null)
 
-/** A count answer: `{ count: n }`. */
 export const readCount = (json: unknown): number | null =>
 	isRecord(json) && Number.isSafeInteger(json["count"]) ? (json["count"] as number) : null
 
-/** Roblox's record as sent, once its id at `key` is valid; features read the other fields. */
+/** Roblox's record as sent. Only the id is checked. */
 export type WithId<K extends string = "id"> = Record<string, unknown> & { [P in K]: number }
 
 export const withId =
@@ -50,7 +47,6 @@ export const withId =
 
 export const asRecord = (json: unknown): Record<string, unknown> | null => (isRecord(json) ? json : null)
 
-/** The record, once each of `keys` holds an array. */
 export const recordWithLists = <K extends string>(
 	json: unknown,
 	...keys: K[]
@@ -59,7 +55,7 @@ export const recordWithLists = <K extends string>(
 		? (json as Record<K, unknown[]> & Record<string, unknown>)
 		: null
 
-/** Cursor pages: the items and the next cursor ("" at the end). */
+/** `next` is "" on the last page. */
 export interface Page<T> {
 	items: T[]
 	next: string
@@ -77,7 +73,7 @@ export const readPage = <T>(
 export const readIdItem = (item: unknown): number | null =>
 	isRecord(item) && isId(item["id"]) ? item["id"] : null
 
-/** json.a.b.c, or undefined as soon as a step isn't an object: what `json?.a?.b?.c` read from `any`. */
+/** `json?.a?.b?.c` for unknown JSON. */
 export const field = (json: unknown, ...path: string[]): unknown => {
 	let value = json
 

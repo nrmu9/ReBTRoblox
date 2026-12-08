@@ -1,4 +1,4 @@
-// Shared caches in front of the endpoints many features ask: one copy per world, never throwing.
+// Shared caches for endpoints many features use. Each world has its own copy and none of them throw.
 
 export type { Ask } from "@/api/cache/batcher"
 export { awarded, type Awarded } from "@/api/cache/awarded"

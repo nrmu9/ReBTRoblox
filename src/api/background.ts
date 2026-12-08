@@ -3,7 +3,7 @@ import type { AssetLookup } from "@/api/endpoints/assets"
 import { ApiError, isApiError, type ApiErrorKind } from "@/api/request"
 import { backgroundScript, contentScript } from "@/platform/messaging"
 
-/** Endpoints Chrome refuses content scripts: the page's CORS applies to them, and these headers or hosts fail it. */
+/** Chrome applies the page's CORS to content scripts, and these endpoints fail it. */
 export const BACKGROUND_ENDPOINTS = ["assets.locate", "store.passInfo"] as const
 
 export type BackgroundEndpoint = (typeof BACKGROUND_ENDPOINTS)[number]
@@ -14,7 +14,6 @@ export type BackgroundAnswer =
 const isBackgroundEndpoint = (name: unknown): name is BackgroundEndpoint =>
 	(BACKGROUND_ENDPOINTS as readonly unknown[]).includes(name)
 
-/** Calls the endpoint from the background; there, directly. Throws an ApiError like `api`. */
 export const inBackground = async <N extends BackgroundEndpoint>(
 	name: N,
 	params: ParamsOf<N>,
@@ -32,7 +31,7 @@ export const inBackground = async <N extends BackgroundEndpoint>(
 	throw new ApiError(answer?.kind ?? "network", answer?.url ?? "", name, answer?.status ?? 0)
 }
 
-/** Where an asset's file is; asked from the background when Chrome would refuse its headers here. */
+/** Chrome refuses these request headers from content scripts. */
 export const locateAsset = (lookup: AssetLookup): Promise<ResultOf<"assets.locate">> =>
 	lookup.browserAssetRequest || (IS_CHROME && lookup.format)
 		? inBackground("assets.locate", lookup)
@@ -43,7 +42,6 @@ const failure = (err: unknown): BackgroundAnswer =>
 		? { ok: false, kind: err.kind, status: err.status, url: err.url }
 		: { ok: false, kind: "network", status: 0, url: "" }
 
-/** For the background page: answers content scripts' `inBackground` calls. */
 export const answerBackgroundCalls = (): void => {
 	contentScript.listen("apiInBackground", ({ name, params }, respond) => {
 		if (!isBackgroundEndpoint(name)) {

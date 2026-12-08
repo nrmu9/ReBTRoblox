@@ -6,7 +6,6 @@ const FRIENDS = "https://friends.roblox.com/v1"
 export type FollowList = "followers" | "followings"
 
 export const friends = {
-	/** A page of someone's friends, by id only. */
 	find: defineEndpoint({
 		url: (p: { userId: number; cursor?: string; limit?: number }) =>
 			`${FRIENDS}/users/${p.userId}/friends/find`,
@@ -14,7 +13,6 @@ export const friends = {
 		parse: (json) => readPage(json, readIdItem, { items: "PageItems", next: "NextCursor" }),
 	}),
 
-	/** A page of someone's followers or followings, newest first. */
 	follows: defineEndpoint({
 		url: (p: { userId: number; list: FollowList; cursor?: string; limit?: number }) =>
 			`${FRIENDS}/users/${p.userId}/${p.list}`,
@@ -28,7 +26,6 @@ export const friends = {
 		parse: readCount,
 	}),
 
-	/** A page of your friend requests, newest first, each kept as Roblox sent it. */
 	requests: defineEndpoint({
 		url: (_: { cursor?: string }) => `${FRIENDS}/my/friends/requests`,
 		query: (p) => ({ limit: 100, sortOrder: "Desc", cursor: p.cursor || null }),

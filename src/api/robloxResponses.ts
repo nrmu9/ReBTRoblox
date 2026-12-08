@@ -1,7 +1,7 @@
 import { injectScript } from "@/platform/messaging"
 import { isRobloxUrl } from "@/platform/pageInput"
 
-// Reused from the page hook, as every request counts against Roblox's shared rate limits.
+// Answers are reused from the page hook because every request counts against Roblox's shared rate limits.
 
 interface Response {
 	url: string
@@ -11,7 +11,7 @@ interface Response {
 const received: Response[] = []
 const waiters = new Set<(response: Response) => void>()
 
-// What Roblox answered is only read by the callbacks, each checking what it uses.
+// Callbacks check the parts of the JSON they use.
 injectScript.listen("robloxResponse", (url, json: unknown) => {
 	if (!isRobloxUrl(url)) {
 		return
@@ -29,10 +29,10 @@ injectScript.listen("robloxResponse", (url, json: unknown) => {
 	}
 })
 
-// The page hook keeps what it saw before this was listening.
+// The page hook replays what it saw before this listener existed.
 injectScript.send("replayRobloxResponses")
 
-/** Null once the wait is over, in which case the caller asks for itself. */
+/** Null after the timeout. The caller then makes the request itself. */
 export const waitForRobloxResponse = (
 	test: (url: string, json: unknown) => boolean,
 	timeout = 6000,
@@ -52,7 +52,7 @@ export const waitForRobloxResponse = (
 		}
 
 		const timer = setTimeout(() => {
-			// In dev, a sign that Roblox stopped making the request this waits for.
+			// A sign that Roblox stopped making the request this waits for.
 			if (__DEV__) {
 				console.warn("[btr] no Roblox response to reuse, asking instead", String(test))
 			}
@@ -69,7 +69,7 @@ export const waitForRobloxResponse = (
 		waiters.add(waiter)
 	})
 
-/** Every response Roblox gets that passes the test, now and later. */
+/** Replays earlier responses, then follows new ones. */
 export const onRobloxResponse = (
 	test: (url: string) => boolean,
 	handler: (json: unknown) => void,

@@ -1,27 +1,27 @@
 import { isRecord, listOf, str } from "@/api/check"
 import { defineEndpoint } from "@/api/endpoint"
 
-/** A protobuf Timestamp: capitalised fields, and the int64 Seconds arrives as a string. */
+/** A protobuf Timestamp with capitalised fields. The int64 Seconds arrives as a string. */
 export interface VoiceTimestamp {
 	Seconds: string | number
 	Nanos?: string | number
 }
 
-/** An internal API. */
+/** From an internal API. */
 export interface VoiceSettingsResponse {
 	/** Weighs every other field. */
 	isVoiceEnabled: boolean
 	isUserOptIn: boolean
 	isUserEligible: boolean
-	/** Only worth offering the opt in when this is true. */
+	/** The opt in is only worth offering when this is true. */
 	isVerifiedForVoice?: boolean
 	/** Whether verifying would actually grant voice. */
 	canVerifyAgeForVoice?: boolean
 	isBanned: boolean
 	bannedUntil: VoiceTimestamp | string | null
-	/** Undocumented, and absent from the published schema. */
+	/** Undocumented and absent from the published schema. */
 	banReason?: number
-	/** Roblox.Platform.Voice.UserPermissionDenialReasons, 0 when enabled. */
+	/** Roblox.Platform.Voice.UserPermissionDenialReasons. 0 when enabled. */
 	denialReason?: number
 	isOptInDisabled?: boolean
 	hasEverOpted?: boolean
@@ -38,7 +38,7 @@ export interface ChatMessage {
 
 export interface ChatPage {
 	messages: ChatMessage[]
-	/** "" at the end. */
+	/** "" on the last page. */
 	next: string
 }
 
@@ -77,7 +77,6 @@ export const chat = {
 		parse: readChatPage,
 	}),
 
-	/** Whether you have voice chat, and why not. */
 	voiceSettings: defineEndpoint({
 		url: () => "https://voice.roblox.com/v1/settings",
 		parse: readVoiceSettings,

@@ -1,19 +1,20 @@
 import type { StorageKey } from "@/platform/extensionStorage"
-// The write guard: a test switch that stops every write to Roblox before it is sent, in every world.
-// Turn it on with chrome.storage.local `blockWrites: true`, or `globalThis.BTR_BLOCK_WRITES = true` in one world.
+// The write guard is a test switch that stops every write to Roblox before it is sent.
+// Turn it on for every world with chrome.storage.local `blockWrites: true`.
+// `globalThis.BTR_BLOCK_WRITES = true` turns it on in one world.
 
 export const BLOCK_WRITES_KEY = "blockWrites" satisfies StorageKey
 
-/** Set on <html> by the content script, so the page world sees the stored switch too. */
+/** The content script sets this on <html> so the page world sees the stored switch. */
 const ATTRIBUTE = "data-btr-block-writes"
 
 declare global {
 	var BTR_BLOCK_WRITES: boolean | undefined
 }
 
-/** A write the guard stopped, for tests to read back. */
+/** Kept for tests to read back. */
 export interface BlockedWrite {
-	/** The endpoint's name, or null for a write outside the registry. */
+	/** Null for a write outside the endpoint registry. */
 	endpoint: string | null
 	what: string
 	url: string
@@ -31,11 +32,11 @@ const root = (): HTMLElement | null => (typeof document === "undefined" ? null :
 
 const apply = (value: unknown) => {
 	stored = value === true
-	// Only extension worlds own the attribute; the page world just reads it.
+	// Only extension worlds set the attribute. The page world only reads it.
 	root()?.toggleAttribute(ATTRIBUTE, stored)
 }
 
-/** Reads the stored switch once and follows its changes; safe to call from any world. */
+/** Safe to call from any world. */
 export const loadWriteGuard = (): Promise<void> => {
 	loading ??= new Promise<void>((resolve) => {
 		const area = storageArea()
@@ -63,7 +64,7 @@ export const loadWriteGuard = (): Promise<void> => {
 	return loading
 }
 
-/** What the switch says right now, before the stored value has loaded too. */
+/** Works before the stored value has loaded. */
 export const writesBlockedNow = (): boolean =>
 	globalThis.BTR_BLOCK_WRITES === true || stored || !!root()?.hasAttribute(ATTRIBUTE)
 
@@ -77,7 +78,7 @@ export const noteBlocked = (endpoint: string | null, what: string, url: string):
 	console.warn(`[btr] write blocked before sending: ${endpoint ?? "unregistered"} (${what}) ${url}`)
 }
 
-// Requests the client sends, so the fetch wrapper can tell them from raw writes.
+// Lets the fetch wrapper tell the client's requests from raw writes.
 const ownRequests = new WeakSet<RequestInit>()
 
 export const markOwn = (init: RequestInit): RequestInit => {
@@ -87,7 +88,7 @@ export const markOwn = (init: RequestInit): RequestInit => {
 
 export const isOwn = (init: RequestInit | undefined): boolean => !!init && ownRequests.has(init)
 
-// Requests whose caller slows itself down, so a 429 goes straight back to it and holds nothing else.
+// A paced request's 429 goes straight back to its caller and holds nothing else.
 const pacedRequests = new WeakSet<RequestInit>()
 
 export const markPaced = (init: RequestInit): RequestInit => {

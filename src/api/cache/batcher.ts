@@ -1,31 +1,30 @@
-// A short-lived cache in front of a batch endpoint: identical asks share one request,
-// asks made close together go in one batched request, and answers are kept for a while.
+// A short-lived cache in front of a batch endpoint.
+// Identical asks share one request and asks made close together share one batch.
 
 export interface Ask {
-	/** Aborting only drops this caller, who gets null; a batch others wait on still goes. */
+	/** Aborting answers this caller with null. A batch others wait on is still sent. */
 	signal?: AbortSignal | null | undefined
-	/** Skips a kept answer, still sharing one on its way. */
+	/** Skips a kept answer but still shares one in flight. */
 	fresh?: boolean | undefined
 }
 
 export interface BatcherOptions<K, V> {
-	/** Most keys one request may carry. */
+	/** Most keys per request. */
 	max: number
-	/** Requests sent at once for a list longer than max; one unless given. */
+	/** Requests in flight at once when a list is longer than `max`. */
 	atOnce?: number
 	/** Ms an answer is kept. */
 	ttl: number
 	/** Ms to gather keys before sending. */
 	wait?: number
-	/** The cache key; equal keys are asked once. */
 	key: (key: K) => string
 	/** Keys that can't share a request go in different groups. */
 	group?: (key: K) => string
-	/** One request for these keys, answered by `key`; a key left out answers null, a throw fails them all. */
+	/** Answers by `key`. A key left out answers null and a throw fails the whole batch. */
 	load: (keys: K[]) => Promise<ReadonlyMap<string, V>>
 	/** Answers that aren't kept still reach whoever asked. */
 	keep?: (value: V) => boolean
-	/** Answers asked again a little later, such as thumbnails still being made. */
+	/** Retries answers that aren't final yet, such as thumbnails still being made. */
 	again?: { when: (value: V) => boolean; tries: number; wait: number }
 	now?: () => number
 }
@@ -34,10 +33,10 @@ interface Entry<K, V> {
 	key: K
 	promise: Promise<V | null>
 	resolve: (value: V | null) => void
-	/** When it was answered, or null while it is on its way. */
+	/** Null while in flight. */
 	at: number | null
 	value?: V
-	/** Callers with a signal still waiting; null once one waits without a signal. */
+	/** Callers with a signal still waiting. Null once any caller waits without one. */
 	waiters: number | null
 	queued: boolean
 	/** By Date.now(), not options.now. */
@@ -66,7 +65,7 @@ export class Batcher<K, V> {
 		return !!entry && (entry.at === null || this.now() - entry.at < this.options.ttl)
 	}
 
-	/** One answer; null when there is none, the request failed or the signal aborted. Never throws. */
+	/** Null when there is no answer, the request failed or the signal aborted. Never throws. */
 	get(key: K, { signal, fresh }: Ask = {}): Promise<V | null> {
 		if (signal?.aborted) {
 			return Promise.resolve(null)
@@ -86,7 +85,6 @@ export class Batcher<K, V> {
 		return this.wait(entry, signal)
 	}
 
-	/** Answers by cache key, leaving out the ones there are none for. */
 	async getMany(keys: readonly K[], ask: Ask = {}): Promise<Map<string, V>> {
 		const answers = await Promise.all(keys.map((key) => this.get(key, ask)))
 		const out = new Map<string, V>()
@@ -101,19 +99,18 @@ export class Batcher<K, V> {
 		return out
 	}
 
-	/** A kept answer, without asking. */
 	peek(key: K): V | undefined {
 		const entry = this.entries.get(this.options.key(key))
 		return this.live(entry) && entry.at !== null ? entry.value : undefined
 	}
 
-	/** Keeps an answer got some other way, such as one Roblox's own page fetched. */
+	/** Stores an answer from elsewhere, such as one Roblox's own page fetched. */
 	set(key: K, value: V): void {
 		const id = this.options.key(key)
 		const entry = this.entries.get(id)
 
 		if (entry?.at === null) {
-			// Whoever waits gets this now; an unsent request is dropped, a sent one's answer ignored.
+			// Waiters get this value now. An unsent request is dropped and a sent one's answer is ignored.
 			this.unqueue(entry)
 			this.settle(id, entry, value)
 			return
@@ -134,7 +131,7 @@ export class Batcher<K, V> {
 		}
 	}
 
-	/** Drops one kept answer, or all of them; requests on their way still answer their callers. */
+	/** Requests in flight still answer their callers. */
 	forget(key?: K): void {
 		const ids = key === undefined ? [...this.entries.keys()] : [this.options.key(key)]
 
@@ -173,7 +170,6 @@ export class Batcher<K, V> {
 		})
 	}
 
-	/** Nobody waits any more: still unsent, it is taken out of its batch. */
 	private drop(entry: Entry<K, V>) {
 		if (entry.waiters === null || --entry.waiters > 0 || !entry.queued) {
 			return
@@ -264,7 +260,7 @@ export class Batcher<K, V> {
 
 		let start = 0
 
-		// A few batches at a time, so a long list never means many requests at once.
+		// Only `atOnce` senders run so a long list never sends many requests at once.
 		const sendRest = async () => {
 			while (start < queue.length) {
 				const batch = queue.slice(start, start + this.options.max).filter((entry) => entry.queued)

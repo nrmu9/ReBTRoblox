@@ -1,13 +1,13 @@
-// Roblox's CSRF token, one per world: read from the page when there is one, else handed out on a 403.
+// One CSRF token per world. It comes from the page's meta tag or from Roblox's 403 answer.
 
 // Written as Roblox's own client writes it.
 export const CSRF_HEADER = "X-CSRF-TOKEN"
 
 export interface CsrfStore {
 	get(): string
-	/** A token Roblox handed back, replacing the one it refused. */
+	/** A token Roblox sent back with a 403. */
 	set(token: string): void
-	/** A token from elsewhere (the page or another world), taken only if we have none. */
+	/** A token from the page or another world. Taken only when there is no working token. */
 	offer(token: string | null | undefined): void
 }
 
@@ -37,5 +37,4 @@ export const csrfStore = (initial: () => string = fromPage): CsrfStore => {
 	}
 }
 
-/** This world's token. */
 export const CSRF = csrfStore()

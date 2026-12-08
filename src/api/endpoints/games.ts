@@ -15,7 +15,7 @@ import { defineEndpoint } from "@/api/endpoint"
 const GAMES = "https://games.roblox.com/v1"
 const GAMES_V2 = "https://games.roblox.com/v2"
 
-/** Roblox's access filters for a game list: 1 every game, 2 the public ones. */
+/** Roblox's game list filters: 1 is every game and 2 is public games only. */
 export type AccessFilter = 1 | 2
 
 export type ListOrder = "Asc" | "Desc"
@@ -156,11 +156,11 @@ export const games = {
 		parse: (json) => listOf(json, "data", readVotes),
 	}),
 
-	/** The maturity label and what earned it; read-only despite the POST. */
+	/** The maturity label and what earned it. */
 	ageRecommendation: defineEndpoint({
 		method: "POST",
 		write: false,
-		// Sent without a token before the client existed; kept so, as CORS may refuse the header.
+		// CORS may refuse the CSRF header on this host.
 		csrf: false,
 		url: () =>
 			"https://apis.roblox.com/experience-guidelines-api/experience-guidelines/get-age-recommendation",
@@ -181,7 +181,7 @@ export const games = {
 		parse: (json) => arrayOf(json, readPlayability),
 	}),
 
-	/** A page of a community's games, kept as Roblox sent each; "games" is the older list. */
+	/** "games" is the older list. */
 	ofGroup: defineEndpoint({
 		url: (p: {
 			groupId: number
@@ -199,7 +199,6 @@ export const games = {
 		parse: (json) => readPage(json, withId()),
 	}),
 
-	/** A page of someone's games; whatever is left out isn't sent, an empty cursor is. */
 	ofUser: defineEndpoint({
 		url: (p: {
 			userId: number
@@ -217,7 +216,6 @@ export const games = {
 		parse: (json) => readPage(json, withId()),
 	}),
 
-	/** A page of someone's favorite games; an empty cursor is still sent if given. */
 	favorites: defineEndpoint({
 		url: (p: { userId: number; limit: number; sortOrder?: ListOrder; cursor?: string }) =>
 			`${GAMES_V2}/users/${p.userId}/favorite/games`,
@@ -225,7 +223,6 @@ export const games = {
 		parse: (json) => readPage(json, withId()),
 	}),
 
-	/** A page of a place's public servers, each kept as Roblox sent it; an empty cursor is still sent if given. */
 	servers: defineEndpoint({
 		url: (p: {
 			placeId: number
@@ -243,7 +240,7 @@ export const games = {
 		parse: (json) => readPage(json, asRecord),
 	}),
 
-	/** The private servers of a place you can see, with whether joining it is restricted. */
+	/** Private servers the signed-in user can see, with whether joining each is restricted. */
 	privateServers: defineEndpoint({
 		url: (p: { placeId: number; limit: number }) => `${GAMES}/games/${p.placeId}/private-servers`,
 		query: (p) => ({ limit: p.limit, sortOrder: "Desc", excludeFullGames: false }),

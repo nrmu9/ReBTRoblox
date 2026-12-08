@@ -4,11 +4,10 @@ import type { RobloxUser } from "@/api/endpoints/users"
 import { btrLocalStorage } from "@/platform/localStorage"
 import { friendIdsOf } from "@/api/helpers"
 
-// Kept across this site's tabs for a few minutes, as it was before the shared caches.
+// Shared across this site's tabs for a few minutes.
 const FRIENDS_TTL = 5 * 60e3
 const storageKey = (me: number) => `friendIds-${me}` as const
 
-// Our own writes that change who our friends are.
 const FRIEND_WRITES: readonly EndpointName[] = ["friends.unfriend", "friends.acceptRequest"]
 
 const hasStorage = () => typeof localStorage !== "undefined"
@@ -28,7 +27,7 @@ onWrite((name) => {
 	}
 })
 
-// An empty list isn't shared: a first friend added on Roblox's own pages would stay out for minutes.
+// An empty list isn't stored. A first friend added on Roblox's own pages would otherwise stay hidden for minutes.
 const load = async (me: number): Promise<number[] | null> => {
 	const stored = hasStorage() ? btrLocalStorage.getItem<number[]>(storageKey(me)) : null
 
@@ -45,9 +44,8 @@ const load = async (me: number): Promise<number[] | null> => {
 	return ids
 }
 
-/** The signed-in user's friends. */
 export const ownFriends = {
-	/** Their ids, or null if a page of the list failed. */
+	/** Null if any page of the list failed. */
 	ids(me: number): Promise<number[] | null> {
 		if (current?.me === me && Date.now() - current.at < FRIENDS_TTL) {
 			return current.ids
@@ -65,12 +63,11 @@ export const ownFriends = {
 		return entry.ids
 	},
 
-	/** Their names, in the list's order; null if the list failed. */
 	async users(me: number): Promise<RobloxUser[] | null> {
 		const ids = await this.ids(me)
 		return ids && (await users.list(ids))
 	},
 
-	/** After a friend change made some other way. */
+	/** For friend changes made outside the api client. */
 	forget,
 }

@@ -5,7 +5,6 @@ import type { PrivacyKey } from "@/features/privacy/options"
 const USER_SETTINGS = "https://apis.roblox.com/user-settings-api/v1/user-settings"
 
 export const account = {
-	/** Your privacy settings and the options each one has. */
 	privacyOptions: defineEndpoint({
 		url: () => `${USER_SETTINGS}/settings-and-options`,
 		parse: (json) => (isRecord(json) ? json : null),
@@ -20,7 +19,7 @@ export const account = {
 		parse: ignoreBody,
 	}),
 
-	/** A page of the people you blocked, under `data`, as Roblox sent it. */
+	/** The page's items are under `data`. */
 	blocked: defineEndpoint({
 		url: () => "https://apis.roblox.com/user-blocking-api/v1/users/get-blocked-users",
 		query: (p: { cursor?: string }) => ({ count: 50, cursor: p.cursor || null }),

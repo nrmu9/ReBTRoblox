@@ -1,4 +1,4 @@
-// Dev builds count each world's endpoint calls per page, to spot duplicate requests: `__btrRequestCounts`.
+// Dev builds count endpoint calls per page in `__btrRequestCounts` to spot duplicate requests.
 
 type Counts = Record<string, Record<string, number>>
 

@@ -12,7 +12,7 @@ export interface RobloxPresence {
 	universeId?: number | null
 }
 
-// Kept whole, as the activity log stores what Roblox sent.
+// Kept whole because the activity log stores what Roblox sent.
 export const readPresence = (json: unknown): RobloxPresence | null =>
 	isRecord(json) && isId(json["userId"]) && typeof json["userPresenceType"] === "number"
 		? (json as unknown as RobloxPresence)
@@ -23,7 +23,7 @@ export const presence = {
 	ofUsers: defineEndpoint({
 		method: "POST",
 		write: false,
-		// Sent without a token before the client existed; kept so, as CORS may refuse the header.
+		// CORS may refuse the CSRF header on this host.
 		csrf: false,
 		url: () => "https://presence.roblox.com/v1/presence/users",
 		body: (p: { userIds: readonly number[] }) => ({ userIds: p.userIds }),

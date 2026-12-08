@@ -2,7 +2,7 @@
 
 /** Roblox's max ids per request, by API. */
 export const BATCH = {
-	/** users.roblox.com/v1/users, and user profiles. */
+	/** users.roblox.com/v1/users and user profiles. */
 	users: 100,
 	presence: 50,
 	thumbnails: 100,
@@ -11,7 +11,7 @@ export const BATCH = {
 	groups: 50,
 	/** catalog.roblox.com/v1/catalog/items/details. */
 	catalogItems: 100,
-	/** badges.roblox.com's awarded dates; one more is refused as "Too many badge Ids". */
+	/** badges.roblox.com's awarded dates. Roblox refuses one more as "Too many badge Ids". */
 	awardedDates: 100,
 } as const
 
@@ -25,7 +25,7 @@ export const chunks = <T>(items: readonly T[], size: number): T[][] => {
 	return groups
 }
 
-/** Batches run one after another, so a long list never means many requests at once. */
+/** Batches run one after another so a long list never sends many requests at once. */
 export const inBatches = async <T, R>(
 	ids: readonly T[],
 	size: number,

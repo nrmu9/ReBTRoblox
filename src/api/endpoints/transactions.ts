@@ -4,7 +4,6 @@ import { defineEndpoint } from "@/api/endpoint"
 const RECORDS = "https://apis.roblox.com/transaction-records/v1/users"
 
 export const transactions = {
-	/** A page of your transactions of one kind, newest first, each kept as Roblox sent it. */
 	list: defineEndpoint({
 		url: (p: { userId: number; transactionType: string; limit: number; cursor?: string }) =>
 			`${RECORDS}/${p.userId}/transactions`,
@@ -17,7 +16,7 @@ export const transactions = {
 		parse: (json) => readPage(json, asRecord),
 	}),
 
-	/** Which kinds of transactions your history has at all, as HasSale and the like. */
+	/** Which kinds the history has at all, such as HasSale. */
 	types: defineEndpoint({
 		url: (p: { userId: number }) => `${RECORDS}/${p.userId}/transaction-types`,
 		parse: asRecord,

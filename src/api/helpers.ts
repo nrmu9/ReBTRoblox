@@ -5,15 +5,15 @@ export { BATCH, chunks, inBatches } from "@/api/batches"
 export type { RobloxUser } from "@/api/endpoints/users"
 export type { RobloxPresence } from "@/api/endpoints/presence"
 
-// None of these throw: a failed request answers null or nothing.
+// None of these throw. A failed request answers null or nothing.
 
-/** Null if any page failed. Uncached; for the signed-in user, `ownFriends` in "@/api/cache" keeps it. */
+/** Null if any page failed. Uncached, so use `ownFriends` from "@/api/cache" for the signed-in user. */
 export const friendIdsOf = (userId: number): Promise<number[] | null> => pages(api.friends.find, { userId })
 
-/** Uncached, for change checks; anything else uses `users` in "@/api/cache". Banned users included. */
+/** Uncached for change checks. Use `users` from "@/api/cache" elsewhere. Includes banned users. */
 export const getUsers = (userIds: readonly number[]) =>
 	inBatches(userIds, BATCH.users, (batch) => orNull(api.users.byIds({ userIds: batch })))
 
-/** Uncached, for change checks; anything else uses `presence` in "@/api/cache". */
+/** Uncached for change checks. Use `presence` from "@/api/cache" elsewhere. */
 export const getPresences = (userIds: readonly number[]) =>
 	inBatches(userIds, BATCH.presence, (batch) => orNull(api.presence.ofUsers({ userIds: batch })))

@@ -9,7 +9,7 @@ export const PARENT_REQUEST_URL = "https://apis.roblox.com/child-requests-api/v1
 
 export const processUrl = (transferId: string): string => `${PROCESS_URL}${encodeURIComponent(transferId)}`
 
-/** The answer whatever it holds, as the transfer reads Roblox's errors from it. */
+/** Accepts any body because the transfer reads Roblox's errors from it. */
 const answer = (json: unknown) => ({ json })
 
 export const transfer = {

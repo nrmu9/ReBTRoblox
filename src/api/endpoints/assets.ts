@@ -2,16 +2,16 @@ import { isRecord, recordWithLists } from "@/api/check"
 import { defineEndpoint } from "@/api/endpoint"
 
 export interface AssetLookup {
-	/** The asset's id and version and the like, as assetdelivery reads them. */
+	/** assetdelivery's query string, such as the id and version. */
 	query: string
 	/** Asks for the file in this format, such as a mesh version. */
 	format?: string | undefined
-	/** As the browser's own asset requests are marked, for assets only those may read. */
+	/** Marks the request like the browser's own asset requests. Some assets only answer those. */
 	browserAssetRequest?: boolean | undefined
 }
 
 export const assets = {
-	/** Where one asset's file is; Chrome only lets the background send these headers. */
+	/** Chrome only lets the background send these headers. */
 	locate: defineEndpoint({
 		url: (p: AssetLookup) => `https://assetdelivery.roblox.com/v2/asset/?${p.query}`,
 		headers: (p) => ({
@@ -21,7 +21,7 @@ export const assets = {
 		parse: (json) => recordWithLists(json, "locations"),
 	}),
 
-	/** At most 50 at once; works for any public place. */
+	/** At most 50 at once. Works for any public place. */
 	latestVersions: defineEndpoint({
 		method: "POST",
 		write: false,
@@ -30,11 +30,11 @@ export const assets = {
 		parse: (json) => (isRecord(json) ? json : null),
 	}),
 
-	/** Where each asset's file is; entries Roblox refused carry their own errors. */
+	/** Refused entries carry their own errors. */
 	locations: defineEndpoint({
 		method: "POST",
 		write: false,
-		// Sent without a token before the client existed; kept so, as CORS may refuse the header.
+		// CORS may refuse the CSRF header on this host.
 		csrf: false,
 		url: () => "https://assetdelivery.roblox.com/v2/assets/batch",
 		body: (p: { requests: readonly object[] }) => p.requests,

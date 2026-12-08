@@ -31,7 +31,6 @@ export { ApiError, isApiError, orNull, succeeded } from "@/api/request"
 export type { CallOptions } from "@/api/endpoint"
 export { pages, type PagesOptions } from "@/api/pages"
 
-/** Every Roblox endpoint we call, by service. */
 export const ENDPOINTS = {
 	account,
 	assets,
@@ -91,13 +90,12 @@ export const endpointOf = <N extends EndpointName>(name: N): SpecOf<N> => {
 
 const writeListeners = new Set<(name: EndpointName) => void>()
 
-/** Told after each of our writes that went through, so caches can drop what it changed. */
+/** Called after each successful write so caches can drop what it changed. */
 export const onWrite = (listener: (name: EndpointName) => void): (() => void) => {
 	writeListeners.add(listener)
 	return () => writeListeners.delete(listener)
 }
 
-/** Calls one endpoint by name; a cache or batcher can wrap this, or `api`'s functions. */
 export const callApi = <N extends EndpointName>(
 	name: N,
 	params: ParamsOf<N>,
@@ -116,7 +114,7 @@ export const callApi = <N extends EndpointName>(
 	return answer
 }
 
-/** For a write sent some other way (Roblox's own page client): throws if the guard is on. */
+/** For a write sent through Roblox's own page client. */
 export const guardWrite = async (name: EndpointName, url: string): Promise<void> => {
 	const endpoint = endpointOf(name) as Endpoint<unknown, unknown>
 
@@ -142,5 +140,5 @@ const build = (): Api => {
 	return out as Api
 }
 
-/** Typed Roblox endpoints: `await api.users.byIds({ userIds })`. Throws ApiError; see `orNull`. */
+/** Throws ApiError. Wrap a call in `orNull` to get null instead. */
 export const api: Api = build()

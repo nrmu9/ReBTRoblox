@@ -4,14 +4,13 @@ import { byIdService, mapBy } from "@/api/cache/byId"
 import type { RobloxPresence } from "@/api/endpoints/presence"
 import { BATCH } from "@/api/batches"
 
-// Kept briefly: someone joining a game should show soon. Ask with `fresh` where it must be now.
+// Kept briefly so someone joining a game shows soon. Ask with `fresh` when it must be current.
 const PRESENCE_TTL = 30e3
 
 const idOf = (presence: RobloxPresence) => presence.userId
 
 const fetchedListeners = new Set<(presences: RobloxPresence[]) => void>()
 
-/** Where people are: 0 offline, 1 online, 2 in a game, 3 in Studio. */
 export const presence = {
 	...byIdService(
 		new Batcher<number, RobloxPresence>({
@@ -27,7 +26,7 @@ export const presence = {
 		idOf,
 	),
 
-	/** Told of each answer as it arrives from Roblox, not of kept ones. */
+	/** Called for fresh answers from Roblox only, not cached ones. */
 	onFetched(listener: (presences: RobloxPresence[]) => void): () => void {
 		fetchedListeners.add(listener)
 		return () => fetchedListeners.delete(listener)

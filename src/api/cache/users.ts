@@ -8,7 +8,7 @@ const USER_TTL = 10 * 60e3
 
 const idOf = (user: RobloxUser) => user.id
 
-/** Names, display names and verified badges by user id; banned users included, so a log can name someone gone. */
+/** Includes banned users so a log can still name someone gone. */
 export const users = byIdService(
 	new Batcher<number, RobloxUser>({
 		max: BATCH.users,

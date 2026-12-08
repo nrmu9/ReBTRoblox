@@ -3,10 +3,10 @@ import { defineEndpoint } from "@/api/endpoint"
 
 const INVENTORY = "https://inventory.roblox.com"
 
-/** 0 is Roblox's number for an asset; the rest are spelled out. */
+/** Roblox uses 0 for an asset and names the other types. */
 export type OwnedItemType = "Asset" | "Bundle" | "GamePass" | 0
 
-// A 200 can still say no, in its answer; such an answer fails the parse.
+// A 200 can still carry a refusal in its body. Such an answer fails the parse.
 const accepted = (json: unknown): true | null =>
 	isRecord(json) &&
 	(json["isValid"] === false || (Array.isArray(json["errors"]) && json["errors"].length > 0))
@@ -16,7 +16,6 @@ const accepted = (json: unknown): true | null =>
 export type CollectionItemType = "asset" | "bundle"
 
 export const inventory = {
-	/** False when their inventory is private. */
 	canView: defineEndpoint({
 		url: (p: { userId: number }) => `${INVENTORY}/v1/users/${p.userId}/can-view-inventory`,
 		parse: (json) => (isRecord(json) ? bool(json["canView"]) : null),
@@ -28,14 +27,14 @@ export const inventory = {
 		parse: bool,
 	}),
 
-	/** A page of the places someone made: universeId, placeId and name each. */
+	/** Each item has universeId, placeId and name. */
 	createdPlaces: defineEndpoint({
 		url: (p: { userId: number; cursor?: string }) => `${INVENTORY}/v1/users/${p.userId}/places/inventory`,
 		query: (p) => ({ placesTab: "Created", itemsPerPage: 100, cursor: p.cursor || null }),
 		parse: (json) => readPage(json, withId("placeId")),
 	}),
 
-	/** A page of the assets they own of these types, by name such as "Hat"; the cursor is always sent, empty at first. */
+	/** Asset types go by name, such as "Hat". */
 	assets: defineEndpoint({
 		url: (p: { userId: number; assetTypes: readonly string[]; limit: number; cursor: string }) =>
 			`${INVENTORY}/v2/users/${p.userId}/inventory`,
@@ -48,7 +47,6 @@ export const inventory = {
 		parse: (json) => readPage(json, withId("assetId")),
 	}),
 
-	/** A page of the copies they own of one asset type, kept as Roblox sent each, newest first. */
 	ofType: defineEndpoint({
 		url: (p: { userId: number; assetTypeId: number; limit: number; cursor?: string }) =>
 			`${INVENTORY}/v2/users/${p.userId}/inventory/${p.assetTypeId}`,

@@ -3,27 +3,26 @@ import { defineEndpoint } from "@/api/endpoint"
 
 const ECONOMY = "https://economy.roblox.com"
 
-/** An asset's details as Roblox sent them: Name, AssetTypeId, Created, Updated, Sales, Creator and more. */
+/** Roblox's fields such as Name, AssetTypeId, Created, Updated, Sales and Creator. */
 export type AssetDetails = WithId<"AssetId">
 
 const readAsset = (json: unknown): AssetDetails | null =>
 	isRecord(json) && isId(json["AssetId"]) ? (json as AssetDetails) : null
 
 export const economy = {
-	/** Any asset, places included; forgets a moderated one. */
+	/** Works for places too. Answers nothing for a moderated asset. */
 	assetDetails: defineEndpoint({
 		url: (p: { assetId: number }) => `${ECONOMY}/v2/assets/${p.assetId}/details`,
 		parse: readAsset,
 	}),
 
-	/** Your Robux. */
 	currency: defineEndpoint({
 		url: (p: { userId: number }) => `${ECONOMY}/v1/users/${p.userId}/currency`,
 		parse: (json) =>
 			isRecord(json) && Number.isSafeInteger(json["robux"]) ? { robux: json["robux"] as number } : null,
 	}),
 
-	/** Your Robux in and out over the last day, week or month, by kind, as salesTotal and the like. */
+	/** Robux in and out by kind, with fields such as salesTotal. */
 	transactionTotals: defineEndpoint({
 		url: (p: { userId: number; timeFrame: "Day" | "Week" | "Month" }) =>
 			`${ECONOMY}/v2/users/${p.userId}/transaction-totals`,
@@ -31,7 +30,7 @@ export const economy = {
 		parse: asRecord,
 	}),
 
-	/** A page of a user's or community's sales of one kind, pending ones included; items kept as Roblox sent them. */
+	/** Includes pending sales. */
 	transactions: defineEndpoint({
 		url: (p: { owner: "users" | "groups"; id: number; transactionType: string; cursor?: string }) =>
 			`${ECONOMY}/v2/${p.owner}/${p.id}/transactions`,

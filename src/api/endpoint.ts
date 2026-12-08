@@ -5,11 +5,11 @@ interface Common<P, T> {
 	url: (params: P) => string
 	query?: (params: P) => Query
 	headers?: (params: P) => Record<string, string>
-	/** Roblox's JSON to the result; null when it isn't what was expected. */
+	/** Null when the JSON isn't the expected shape. */
 	parse: (json: unknown) => T | null
 	cache?: RequestCache
 	retries?: number
-	/** Leaves out the CSRF token, for hosts whose CORS refuses the header. */
+	/** For hosts whose CORS refuses the CSRF header. */
 	csrf?: false
 }
 
@@ -25,11 +25,11 @@ export interface LookupSpec<P, T> extends Common<P, T> {
 	body: (params: P) => unknown
 }
 
-/** Changes something on Roblox; the write guard stops these. */
+/** Changes something on Roblox. The write guard stops these. */
 export interface WriteSpec<P, T> extends Common<P, T> {
 	method: Exclude<Method, "GET">
 	write: true
-	/** What it does, in a few words, for the guard's log. */
+	/** A few words for the guard's log. */
 	what: string
 	body?: (params: P) => unknown
 }
@@ -42,13 +42,12 @@ export interface CallOptions {
 	signal?: AbortSignal | null | undefined
 	/** Ms for the whole request. */
 	timeout?: number | undefined
-	/** Extra tries for a failed GET, in place of the endpoint's own. */
+	/** Extra tries for a failed GET. Overrides the endpoint's own. */
 	retries?: number | undefined
-	/** For a caller that slows itself down, whose 429s are its own to handle. */
+	/** For a caller that paces itself and handles its own 429s. */
 	paced?: boolean | undefined
 }
 
-/** The request an endpoint makes for these params. */
 export const endpointRequest = <P, T>(
 	name: string,
 	endpoint: Endpoint<P, T>,
@@ -69,7 +68,7 @@ export const endpointRequest = <P, T>(
 	sender: { name, write: endpoint.write === true, what: endpoint.write ? endpoint.what : "lookup" },
 })
 
-/** Sends one endpoint's request; the one place every endpoint call goes through. */
+/** Every endpoint call goes through here. */
 export const callEndpoint = <P, T>(
 	name: string,
 	endpoint: Endpoint<P, T>,
@@ -83,5 +82,4 @@ export const callEndpoint = <P, T>(
 	return robloxRequest(endpointRequest(name, endpoint, params, options), endpoint.parse)
 }
 
-/** No answer needed past its status. */
 export const ignoreBody = (): true => true

@@ -8,16 +8,15 @@ import type { AssetDetails } from "@/api/endpoints/economy"
 import type { PassInfo } from "@/api/endpoints/store"
 import type { GameThumbnails, ThumbnailSize } from "@/api/endpoints/thumbnails"
 
-// An item page's features each ask for its details; kept a little while, so they share one answer.
+// Each feature on an item page asks for its details. A short cache lets them share one answer.
 const DETAILS_TTL = 10e3
 const GAME_SHOTS_TTL = 10 * 60e3
 
 interface ById<V> {
-	/** Null when there is none or the request failed; never throws. */
+	/** Null when there is none or the request failed. Never throws. */
 	get(id: number, ask?: Ask): Promise<V | null>
 }
 
-/** One request per id; asks for the same id close together share it. */
 const byId = <V>(load: (id: number) => Promise<V>): ById<V> => {
 	const batcher = new Batcher<number, V>({
 		max: 1,
@@ -32,14 +31,13 @@ const byId = <V>(load: (id: number) => Promise<V>): ById<V> => {
 	return { get: (id, ask) => batcher.get(id, ask) }
 }
 
-/** economy's asset details, places included. */
+/** Covers places too. */
 export const assetDetails: ById<AssetDetails> = byId((assetId) => api.economy.assetDetails({ assetId }))
 
 export const badgeDetails: ById<BadgeDetails> = byId((badgeId) => api.badges.details({ badgeId }))
 
 export const bundleDetails: ById<BundleDetails> = byId((bundleId) => api.catalog.bundle({ bundleId }))
 
-/** A pass's product info, read by the background in every world. */
 export const passInfo: ById<PassInfo> = byId((passId) => inBackground("store.passInfo", { passId }))
 
 interface ShotsRequest {
@@ -67,7 +65,6 @@ const shotsBatcher = new Batcher<ShotsRequest, GameThumbnails>({
 	},
 })
 
-/** A game's screenshots; asks made together go in one request. */
 export const gameShots = (
 	universeId: number,
 	size: ThumbnailSize,

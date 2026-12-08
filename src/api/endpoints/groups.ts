@@ -3,7 +3,6 @@ import { defineEndpoint, ignoreBody } from "@/api/endpoint"
 
 const GROUPS = "https://groups.roblox.com"
 
-/** What the batch lookup tells of a community. */
 export interface GroupInfo {
 	id: number
 	name: string
@@ -12,7 +11,7 @@ export interface GroupInfo {
 	hasVerifiedBadge: boolean
 }
 
-/** A community's own details, kept as Roblox sent them: memberCount, shout, owner and more. */
+/** Roblox's fields such as memberCount, shout and owner. */
 export type GroupDetails = WithId & { name: string }
 
 const readInfo = (json: unknown): GroupInfo | null =>
@@ -61,13 +60,11 @@ export const groups = {
 		parse: readDetails,
 	}),
 
-	/** The communities you asked to join, each kept as Roblox sent it. */
 	pending: defineEndpoint({
 		url: () => `${GROUPS}/v1/user/groups/pending`,
 		parse: (json) => listOf(json, "data", withId()),
 	}),
 
-	/** Every community someone is in, with their role; locked ones only when asked. */
 	rolesOf: defineEndpoint({
 		url: (p: { userId: number; includeLocked?: boolean }) =>
 			`${GROUPS}/${p.includeLocked ? "v2" : "v1"}/users/${p.userId}/groups/roles`,
@@ -75,7 +72,7 @@ export const groups = {
 		parse: (json) => listOf(json, "data", readMembership),
 	}),
 
-	/** For yourself, this is leaving the community. */
+	/** With the signed-in user's own id this leaves the community. */
 	leave: defineEndpoint({
 		method: "DELETE",
 		write: true,
