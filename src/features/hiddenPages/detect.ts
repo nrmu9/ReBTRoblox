@@ -12,12 +12,12 @@ import {
 } from "@/features/hiddenPages/paths"
 import { isItemListed } from "@/features/hiddenPages/listed"
 
-// Server redirects are noted by the background; Roblox's own script redirect leaves the item page as the referrer.
+// The background notes server redirects. Roblox's own script redirect leaves the item page as the referrer.
 
 const isBanned = async (userId: number): Promise<boolean> =>
 	(await orNull(api.users.byId({ userId })))?.isBanned === true
 
-// Going back to the Marketplace keeps the referrer, which mustn't send you to the item again.
+// Going back to the Marketplace keeps the referrer. That mustn't lead to the item again.
 const isFreshVisit = () => {
 	const [navigation] = performance.getEntriesByType("navigation") as PerformanceNavigationTiming[]
 	return !navigation || navigation.type === "navigate"
@@ -62,7 +62,7 @@ const redirectHiddenPage = async () => {
 	)
 
 	for (const item of candidates) {
-		// The Marketplace is also where a link from an item page goes, so it's only hidden if unlisted.
+		// Item pages also link to the Marketplace. Only an unlisted item counts as hidden.
 		if ((await isItemListed(item)) === false) {
 			location.replace(hiddenItemPath(item, path))
 			return
@@ -70,7 +70,7 @@ const redirectHiddenPage = async () => {
 	}
 }
 
-/** A Roblox error or Marketplace page reached from a banned profile or unlisted item: goes to ours. */
+/** Sends a Roblox error or Marketplace page reached from a banned profile or unlisted item to ours. */
 export const hiddenPageRedirectFeature = defineFeature({
 	id: "hiddenPageRedirect",
 	pages: "www",

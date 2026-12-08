@@ -129,7 +129,7 @@ export const parseBundleMeta = (doc: Document): { item: HiddenItemInfo; creatorN
 
 		if (image.protocol === "https:" && ROBLOX_IMAGE_HOST.test(image.hostname)) {
 			thumbnail = image.href
-			// Rendered pictures come from tr.rbxcdn.com; a moderated bundle gets a placeholder from elsewhere.
+			// Rendered pictures come from tr.rbxcdn.com. A moderated bundle gets a placeholder from elsewhere.
 			moderated = image.hostname !== "tr.rbxcdn.com"
 		}
 	} catch {}
@@ -170,7 +170,7 @@ export interface ProfileCard {
 	/** The id its icon is looked up by. */
 	id: number
 	name: string
-	/** Where it links, before the name in the address. */
+	/** The link path, without the name part of the URL. */
 	path: string
 	lines: string[]
 }
@@ -247,7 +247,7 @@ export const assetTypeName = (assetTypeId: number | null): string | null => {
 	return TYPE_NAMES[assetTypeId] ?? name?.replace(/([a-z])([A-Z])/g, "$1 $2") ?? null
 }
 
-/** Types sold in the Marketplace; others belong on the Creator Store or a game page. */
+/** Types sold in the Marketplace. Others belong on the Creator Store or a game page. */
 const AVATAR_TYPES = new Set<number>([
 	2, 8, 11, 12, 17, 18, 19, 24, 25, 26, 27, 28, 29, 30, 31, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52,
 	53, 54, 55, 56, 57, 58, 61, 64, 65, 66, 67, 68, 69, 70, 71, 72, 76, 77, 78, 79, 88, 89, 90, 92,

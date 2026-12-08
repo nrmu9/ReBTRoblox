@@ -4,7 +4,7 @@ import { bannedProfileSettings, hiddenItemSettings } from "@/features/hiddenPage
 export const bannedProfileSettingsText = defineSettingsText(bannedProfileSettings, {
 	bannedProfiles: {
 		label: "View Banned Profiles",
-		desc: "Shows what's still public about a banned account, where Roblox shows an error",
+		desc: "Shows what's still public about a banned account in place of Roblox's error",
 		requires: "none",
 		panel: { page: "profile", order: 190 },
 	},
@@ -13,7 +13,7 @@ export const bannedProfileSettingsText = defineSettingsText(bannedProfileSetting
 export const hiddenItemSettingsText = defineSettingsText(hiddenItemSettings, {
 	hiddenItems: {
 		label: "View Hidden Items",
-		desc: "Shows the page of a moderated or hidden item or bundle, where Roblox sends you back to the Marketplace",
+		desc: "Shows the page of a moderated or hidden item or bundle instead of sending you back to the Marketplace",
 		requires: "none",
 		panel: { page: "itemdetails", order: 130 },
 	},

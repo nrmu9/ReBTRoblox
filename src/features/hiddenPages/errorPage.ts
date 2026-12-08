@@ -2,12 +2,12 @@ import { waitFor, watch } from "@/dom/watch"
 import { html } from "@/dom/html"
 import { find } from "@/dom/query"
 
-// Roblox answers these addresses with its error page, hidden by our stylesheet until it's replaced.
+// Roblox answers these addresses with its error page. Our stylesheet hides it until it's replaced.
 
 const ERROR_CONTENT = "#content > .request-error-page-content"
 
 export const showErrorPage = () => {
-	// The page code runs before there is a body, when the setting is off.
+	// With the setting off, this runs before the body exists.
 	watch("body", (body) => body.classList.add("btr-hidden-page-none"), { once: true })
 	find(document, ".btr-hidden-loading")?.remove()
 }

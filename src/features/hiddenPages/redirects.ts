@@ -2,7 +2,7 @@ import { contentScript } from "@/platform/messaging"
 import { SETTINGS } from "@/platform/settings"
 import { type HiddenTarget, redirectTarget } from "@/features/hiddenPages/paths"
 
-// A banned profile or hidden item redirects to a page with no id in it, so it's noted per tab.
+// A banned profile or hidden item redirects to a page with no id. The target is noted per tab.
 
 /** The page redirected to asks as soon as it loads. */
 const REDIRECT_TTL = 60e3
@@ -18,7 +18,7 @@ const pathOf = (url: string): string => {
 }
 
 const wanted = (target: HiddenTarget): boolean =>
-	// A service worker just woken by this redirect hasn't read the settings yet, so notes it anyway.
+	// A service worker woken by this redirect hasn't loaded the settings yet. It notes the redirect anyway.
 	!SETTINGS.loaded ||
 	SETTINGS.get(target.kind === "user" ? "profile.bannedProfiles" : "itemdetails.hiddenItems")
 
@@ -35,7 +35,7 @@ if (__BACKGROUND__ && chrome.webRequest) {
 	const hosts = ["www.roblox.com", "web.roblox.com"]
 	const paths = ["/users/*", "/*/users/*", "/catalog/*", "/*/catalog/*", "/bundles/*", "/*/bundles/*"]
 
-	// Registered at startup, as a service worker only wakes for listeners added then.
+	// Registered at startup because a service worker only wakes for listeners added then.
 	chrome.webRequest.onBeforeRedirect.addListener(noteRedirect, {
 		urls: hosts.flatMap((host) => paths.map((path) => `*://${host}${path}`)),
 		types: ["main_frame"],

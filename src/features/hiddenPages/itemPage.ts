@@ -55,7 +55,6 @@ const priceInfo = (info: HiddenItemInfo, owned: boolean) =>
 			</div>`
 		: html`<span class="text-label">${owned ? "Owned" : "Off Sale"}</span>`
 
-// A moderated item was taken down; any other was only taken out of the Marketplace.
 const statusBox = (moderated: boolean) =>
 	html`<div class="btr-hidden-status radius-medium">
 		<span
@@ -143,7 +142,7 @@ const buildPage = (
 	}
 
 	req(page, ".price-info").append(priceInfo(info, owned))
-	// A blocked picture says only the picture was taken down.
+	// A blocked picture only means the picture was taken down.
 	req(page, ".price-container").after(statusBox(info.moderated === true))
 
 	const details = req(page, "#item-details")
@@ -232,7 +231,7 @@ export const renderHiddenItem = async (item: ItemRef, ctx: FeatureContext) => {
 
 	const moderated = info.moderated === true || thumbnail?.blocked === true
 
-	// Same previewer as a listed item's page; initPreview passes on types it can't show.
+	// Same previewer as a listed item's page. initPreview skips types it can't show.
 	if (item.type === "Asset" && !moderated && ctx.settings.get("itemdetails.enabled")) {
 		const thumbnail = req(page, ".item-thumbnail-container")
 
@@ -245,7 +244,7 @@ export const renderHiddenItem = async (item: ItemRef, ctx: FeatureContext) => {
 	}
 }
 
-/** Our page for an item Roblox won't show; with itemdetails.hiddenItems off it is Roblox's error page. */
+/** Not gated by a setting. With itemdetails.hiddenItems off it shows Roblox's error page. */
 export const hiddenItemPageFeature = defineFeature({
 	id: "hiddenItemPage",
 	pages: "hiddenitem",

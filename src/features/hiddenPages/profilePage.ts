@@ -28,7 +28,7 @@ import {
 	TILE_TITLE,
 } from "@/features/profile/layout/template"
 
-// What Roblox still answers about a banned account, in the ReBTRoblox profile layout (css/profile.css).
+// Shows what Roblox still returns about a banned account. Uses the profile layout from css/profile.css.
 
 const CARDS_SHOWN = 8
 // Roblox's access filter for the games anyone can see.
@@ -210,7 +210,7 @@ export const renderBannedProfile = async (userId: number) => {
 		return
 	}
 
-	// A banned account's avatar comes back "Blocked", with a placeholder picture, which reads as none.
+	// A banned account's avatar comes back "Blocked" with a placeholder picture. That reads as no picture.
 	const [headshots, avatar, friends, followers, following] = await Promise.all([
 		getIcons("AvatarHeadShot", [userId]),
 		thumbnails.get({ type: "Avatar", id: userId, size: "420x420" }),
@@ -268,7 +268,7 @@ export const renderBannedProfile = async (userId: number) => {
 	hideErrorPage(page)
 }
 
-// Not gated: with the setting off, the page still gets Roblox's own error page back.
+// Not gated by a setting. With the setting off, the page gets Roblox's own error page back.
 export const bannedProfileFeature = defineFeature({
 	id: "bannedProfile",
 	pages: "bannedprofile",
