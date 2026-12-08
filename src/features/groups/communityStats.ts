@@ -8,12 +8,12 @@ import { btrLocalStorage } from "@/platform/localStorage"
 import { formatNumber } from "@/util"
 import { sumVisits } from "@/features/social/parse"
 
-// A community's creation never changes; visits are kept for an hour.
+// A community's creation date never changes. Visits are kept for an hour.
 const CREATED_KEPT_FOR = 30 * 24 * 60 * 60e3
 const VISITS_KEPT_FOR = 60 * 60e3
 // Roblox's filter for the experiences anyone can see.
 const PUBLIC_ONLY = 2
-// 5,000 experiences, far past any real community, so a runaway list stops.
+// Stops a runaway list at 5,000 experiences, far past any real community.
 const MAX_PAGES = 50
 
 const createdAt = async (groupId: number): Promise<number | null> => {
@@ -71,7 +71,7 @@ export const showCommunityStats = (groupId: number, signal: AbortSignal): void =
 				return
 			}
 
-			// There from the start, as its line would push the header's down.
+			// Added before the date loads so its line doesn't push the header down later.
 			const line = html`<span class="btr-group-created text-body-medium content-muted"> </span>`
 			owner.after(line)
 			const at = await created
@@ -116,7 +116,7 @@ export const showCommunityStats = (groupId: number, signal: AbortSignal): void =
 	)
 }
 
-/** Roblox's own header, so it doesn't depend on the master switch. */
+/** Works on Roblox's own header, so it doesn't need the master switch. */
 export const communityStatsFeature = defineFeature({
 	id: "communityStats",
 	settings: "groups.communityStats",

@@ -3,7 +3,7 @@ import { openTracked } from "@/features/activity/open"
 import { trackLabel } from "@/features/activity/trackMenu"
 import { addGroupMenuItem } from "@/features/groups/headerMenu"
 
-/** Keep track of this community in Activity, from the ... menu in its header. */
+/** Tracks this community in Activity from the ... menu in its header. */
 export const groupTrackMenuFeature = defineFeature({
 	id: "groupTrackMenu",
 	settings: "groups.enabled",

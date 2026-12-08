@@ -19,7 +19,7 @@ export interface GroupMenuItem {
 /** An entry at the end of the ... menu in a community's header. */
 export const addGroupMenuItem = (ctx: FeatureContext, entry: GroupMenuItem): void => {
 	const className = `btr-${entry.key}-menu-item`
-	// Other menus look the same, so only one opened just after the header's button was pressed.
+	// Other menus look the same. Only one opened just after the header's button was pressed counts.
 	let pressed = 0
 
 	ctx.on(
@@ -33,7 +33,7 @@ export const addGroupMenuItem = (ctx: FeatureContext, entry: GroupMenuItem): voi
 		{ capture: true },
 	)
 
-	// Watched by entry, as the list can be drawn before its entries are.
+	// Watches entries because the list can be drawn before them.
 	ctx.watch(".MuiMenu-list > li:not([class*=btr-])", (template) => {
 		const list = template.parentElement!
 

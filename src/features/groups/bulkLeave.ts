@@ -24,7 +24,7 @@ const groupIdOf = (item: Element) =>
 	Number(item.getAttribute("href")?.match(/\/(?:communities|groups)\/(\d+)/)?.[1])
 
 export const initBulkLeave = (me: number): void => {
-	// Roblox's own list asked for these already; that answer is read, not asked again.
+	// Roblox's own list already asked for these. Its answer is reused instead of asking again.
 	const memberships = groupMemberships(me).then((found) => readMemberships({ data: found ?? [] }, me))
 
 	const selected = new Map<number, BulkItem & { icon: string; primary: boolean }>()
@@ -180,7 +180,7 @@ export const initBulkLeave = (me: number): void => {
 	)
 }
 
-// Its state and watches last the whole document, as one Select per list.
+// Its state and watches last the whole document. There is one Select per list.
 let started = false
 
 export const bulkLeaveFeature = defineFeature({

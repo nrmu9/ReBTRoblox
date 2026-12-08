@@ -10,7 +10,7 @@ import { field } from "@/api/check"
 import { putRecent, readRecent } from "@/util/recent"
 import { memberships } from "@/features/groups/memberships"
 
-// A count Roblox shortened, "13.5M+ Members"; the words after stay as Roblox wrote them.
+// A count Roblox shortened, like "13.5M+ Members". The words after it stay as Roblox wrote them.
 const ROUNDED_COUNT = /^([\d.,]+[KMB]?\+?)(\s.*)$/i
 
 // Remembered so a page shows exact counts as soon as Roblox draws its rounded ones.
@@ -18,7 +18,7 @@ const COUNTS_KEY = "memberCounts"
 const COUNTS_KEPT = 200
 const COUNTS_KEPT_FOR = 30 * 86400e3
 
-// Read on first use: every page has this code, and only communities need it.
+// Read on first use. Every page has this code but only communities need it.
 let savedCounts: Map<string, number> | undefined
 const memberCounts = (): Map<string, number> =>
 	(savedCounts ??= readRecent(btrLocalStorage.getItem(COUNTS_KEY), isCount))
@@ -36,7 +36,7 @@ const learnCounts = (entries: Array<[string, unknown]>) => {
 	}
 }
 
-/** Only a count in Roblox's rounded form, or one already rewritten, is touched. */
+/** Only counts in Roblox's rounded form or already rewritten ones are touched. */
 const watchedCounts = new WeakSet<HTMLElement>()
 const showExactCount = (element: HTMLElement, groupId: string, signal: AbortSignal) => {
 	if (watchedCounts.has(element)) {
@@ -70,7 +70,7 @@ const showExactCount = (element: HTMLElement, groupId: string, signal: AbortSign
 	})
 }
 
-/** Both are answers Roblox asks for anyway, in before it draws the counts. */
+/** Both counts come from responses Roblox asks for anyway. They arrive before it draws the counts. */
 const showExactMemberCounts = (groupId: number, signal: AbortSignal) => {
 	const url = `https://groups.roblox.com/v1/groups/${groupId}`
 
@@ -109,7 +109,7 @@ const showExactMemberCounts = (groupId: number, signal: AbortSignal) => {
 		.catch(() => {})
 }
 
-/** The community's member count, and those in your list, as exact numbers. */
+/** Exact member counts for the community and the ones in your list. */
 export const exactMemberCountsFeature = defineFeature({
 	id: "exactMemberCounts",
 	settings: ["groups.enabled", "groups.exactCounts"],

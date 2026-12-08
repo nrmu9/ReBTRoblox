@@ -11,7 +11,7 @@ import { GROUPS_SEARCH, groupsListBar } from "@/features/groups/listBar"
 import { on } from "@/dom/events"
 import { req } from "@/dom/query"
 
-// Kept for the tab's life, so going back to Pending doesn't start over.
+// Kept for the tab's life so going back to Pending doesn't start over.
 const TAB_KEY = "btr-communities-tab"
 
 interface Pending {
@@ -46,7 +46,7 @@ const loadPending = (): Promise<Pending[] | null> =>
 
 		const groups = readPending(list)
 
-		// The pending list may leave out counts; those few are asked one at a time.
+		// The pending list may leave out counts. Those few are asked for one at a time.
 		for (const group of groups) {
 			if (group.members === null) {
 				const details = await orNull(api.groups.details({ groupId: group.id }))
@@ -190,7 +190,7 @@ export const initPendingTab = (): void => {
 // Its watch lasts the whole document and skips a list that already has the chips.
 let started = false
 
-/** Roblox's own list, so it doesn't depend on the master switch. */
+/** Works on Roblox's own list, so it doesn't need the master switch. */
 export const pendingTabFeature = defineFeature({
 	id: "pendingTab",
 	settings: "groups.pendingTab",

@@ -25,7 +25,7 @@ export const groupSettingsText = defineSettingsText(groupSettings, {
 	},
 	pendingTab: {
 		label: "Pending Requests",
-		desc: "Adds Joined and Pending tabs to your communities list, so you can see the communities you've asked to join",
+		desc: "Adds Joined and Pending tabs to your communities list. Pending shows the communities you've asked to join",
 		requires: "none",
 		panel: { page: "groups", order: 50 },
 	},
