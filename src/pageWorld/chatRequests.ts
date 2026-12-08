@@ -533,7 +533,7 @@ export const shareChatRequests = () => {
 			return send()
 		}
 
-		// Reads are POSTs too, named get-; read receipts and prompts change nothing shared.
+		// Reads are POSTs too, named get-. Read receipts and prompts change nothing shared.
 		if (request.method !== "GET") {
 			if (!/\/v\d+\/(get-|mark-|record-)|modal/.test(request.url)) {
 				const at = Date.now()

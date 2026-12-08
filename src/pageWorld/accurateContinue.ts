@@ -113,7 +113,7 @@ export const accurateContinueFunctions = {
 					return undefined
 				}
 
-				// Roblox's answer came first; fetch lets the page's read wait a moment for ours.
+				// Roblox's answer came first. With fetch, the page's read can wait a moment for ours.
 				const timeout = new Promise((resolve) => setTimeout(resolve, WAIT_FOR_LIST))
 
 				return Promise.race([loaded, timeout]).then(() => {

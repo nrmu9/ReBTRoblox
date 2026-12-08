@@ -37,7 +37,7 @@ export const onSet = <T = unknown>(obj: object, key: string, callback: (value: T
 		set(v: T) {
 			delete holder[key]
 			try {
-				// Throws for undefined, the usual case, as before: the plain property then stays.
+				// Throws when there was no descriptor, which leaves the plain property.
 				Object.defineProperty(obj, key, descriptor as PropertyDescriptor)
 			} catch (ex) {}
 			holder[key] = v

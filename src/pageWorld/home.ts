@@ -79,7 +79,7 @@ export const homeFunctions = {
 				// A row that goes away once loaded is better not drawn before.
 				const noFriends = isHome && localStorage.getItem(NO_FRIENDS_KEY) === userId
 
-				// disable MustHideConnections so that friends load in faster
+				// MustHideConnections off, so friends load faster.
 				reactHook.hijackUseState(
 					(value, index) => value === false && index === 4,
 					(value, initial) => (initial && !noFriends ? true : value),
@@ -118,7 +118,7 @@ export const homeFunctions = {
 				} else if (carouselName === "WebProfileFriendsCarousel") {
 					showSecondRow = !!settings.home?.friendsSecondRow
 
-					// Fixes an issue where profile friends list shows one too few friends
+					// The Add Friends tile left the profile row one friend short.
 					props.isAddFriendsTileEnabled = false
 				}
 
@@ -138,7 +138,7 @@ export const homeFunctions = {
 										isTwoLines ? "true" : "false",
 									)
 
-									// account for Add Friends button
+									// The Add Friends tile takes a slot.
 									count += 1
 								}
 

@@ -1,8 +1,9 @@
 import type { InjectedName } from "@/platform/messages"
 import type { SettingPath } from "@/platform/settings"
 
-// Install-only hooks (DOM work here runs once on nothing), in install order; trailing names are setting gates.
-// The one list of them: a feature with page: { name, eager: true } takes its settings from here.
+// Hooks that only install, in install order. DOM work here would run once on an empty page.
+// The names after each hook are the settings that gate it.
+// A feature with page: { name, eager: true } takes its settings from this list.
 export const EAGER_HOOKS = [
 	["avatar", "avatar.enabled"],
 	["fullRangeBodyColors", "avatar.enabled", "avatar.fullRangeBodyColors"],

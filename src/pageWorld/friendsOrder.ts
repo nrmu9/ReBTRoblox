@@ -135,7 +135,7 @@ const hook = () => {
 }
 
 export const friendsOrderFunctions = {
-	/** ids null with pending true holds the list until the next call; both null and false shows Roblox's order. */
+	/** Null ids with pending holds the list until the next call. Null ids without pending shows Roblox's order. */
 	friendsListOrder: (userId: number, ids: number[] | null, pending: boolean) => {
 		if (!Number.isSafeInteger(userId) || userId <= 0) {
 			return

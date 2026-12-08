@@ -188,7 +188,7 @@ export const createFunctions = {
 
 				try {
 					if (isElement(result) && result.props["data-testid"] === "experience-options-menu") {
-						// The menu's entries are elements; a missing one throws and is logged, as before.
+						// A missing entry throws and is logged.
 						const children = [result.props.children].flat(10).filter((x) => x) as ReactElement[]
 						result.props.children = children
 						const { creation } = args[0]
@@ -224,9 +224,10 @@ export const createFunctions = {
 							index = children.findIndex(
 								(x) => x?.props["itemKey"] === "Action.CopyStartPlaceID",
 							)
+							// Hidden rather than removed, as the menu's styling needs it in the DOM.
 							if (index !== -1) {
 								;(children[index] as ReactElement).props["style"] = { display: "none" }
-							} // HACK: Keep in dom for styling purposes
+							}
 
 							const replaceWithLink = (key: string, url: string) => {
 								const at = children.findIndex((x) => x?.key === key)
@@ -261,7 +262,7 @@ export const createFunctions = {
 									stats,
 								)
 
-								// HACK: Make a copy for styling purposes
+								// A copy, as the menu's styling needs one.
 								children.splice(index + 1, 0, {
 									...stats,
 									key: undefined,

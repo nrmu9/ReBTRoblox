@@ -222,7 +222,7 @@ export const avatarFunctions = {
 			(accessoryAssetTypeIds.includes(Number(assetTypeId)) ||
 				layeredAssetTypeIds.includes(Number(assetTypeId)))
 
-		/** addAssetToAvatar's (asset, current assets) and what it kept: puts back what the caps dropped. */
+		/** Takes addAssetToAvatar's (asset, current assets) and its result. Puts back what the caps dropped. */
 		const keptAssets = (result: unknown[], args: unknown[]) => {
 			const assets = [args[0], ...(args[1] as unknown[])]
 
@@ -271,7 +271,7 @@ export const avatarFunctions = {
 			return assets
 		}
 
-		// Module-private category caps (Tops etc. allow 1) skip maxNumber; put back what was dropped.
+		// Module-private category caps skip maxNumber. Tops and the like allow 1. This puts back what they dropped.
 		const keepDroppedAssets = (original: PageFn) =>
 			function (this: unknown, ...args: unknown[]) {
 				const result = original.apply(this, args) as unknown[]
@@ -362,7 +362,7 @@ export const avatarFunctions = {
 					const result = target.apply(thisArg, args)
 
 					if (key === TYPE_KEY) {
-						// addAssetToAvatar skips this namespace but shares its entries; deferred until bound.
+						// addAssetToAvatar skips this namespace but shares its entries. Deferred until they are bound.
 						const namespace = args[0] as Record<string, unknown>
 
 						setTimeout(() => {

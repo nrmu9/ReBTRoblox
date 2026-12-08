@@ -338,7 +338,7 @@ export const navigationFunctions = {
 			query.queryKey.includes("conversationMessages") &&
 			query.queryKey.includes(conversationId)
 
-		// A message landing before the history loads can become the whole history; refetch once.
+		// A message landing before the history loads can become the whole history. Such chats refetch once.
 		const refetched = new Set<string>()
 		const SHORT = 2
 
@@ -518,7 +518,7 @@ export const navigationFunctions = {
 						continue
 					}
 
-					// Refetching mid-send leaves the message stuck as sending; unrecorded, so rechecked.
+					// Refetching mid-send leaves the message stuck as sending. Not recorded, so it is checked again.
 					if (client.isMutating?.() || isSending(shell)) {
 						continue
 					}

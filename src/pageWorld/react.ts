@@ -348,7 +348,7 @@ export const reactHook = {
 						obj.props["id"] = attr.slice(1)
 					} else {
 						if (attr !== "*") {
-							// unset obj.type acts as universal selector
+							// A missing type matches any element.
 							obj.type = attr.toLowerCase()
 						}
 					}
@@ -1078,7 +1078,8 @@ export const reactHook = {
 			}
 		}
 
-		// Hooks dispatcher: React 18 (old pages) ReactCurrentDispatcher.current, React 19 (Next.js) H.
+		// The hooks dispatcher is ReactCurrentDispatcher.current in React 18 on old pages.
+		// React 19 on Next.js keeps it in H.
 		const internals19 = react.__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE
 
 		if (internals19) {
