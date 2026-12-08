@@ -1,4 +1,5 @@
-import { field, isRecord } from "@/api/check"
+import type { ListedBadge } from "@/api/endpoints/badges"
+
 export interface GameBadge {
 	id: number
 	name: string
@@ -11,51 +12,22 @@ export interface GameBadge {
 	wonEver: number
 }
 
-const time = (value: unknown): number => {
-	const parsed = typeof value === "string" ? Date.parse(value) : NaN
-	return Number.isFinite(parsed) ? parsed : 0
-}
-
-const count = (value: unknown): number => (typeof value === "number" && Number.isFinite(value) ? value : 0)
-
-const text = (...values: unknown[]): string => {
-	const found = values.find((value) => typeof value === "string" && value.trim())
-	return typeof found === "string" ? found : ""
-}
+const text = (...values: string[]): string => values.find((value) => value.trim()) ?? ""
 
 /** Disabled badges are left out to match Roblox's own list. */
-export const parseBadges = (list: unknown): GameBadge[] => {
-	if (!Array.isArray(list)) {
-		return []
-	}
-
-	return list.flatMap((entry: unknown): GameBadge[] => {
-		const id = field(entry, "id")
-
-		if (
-			!isRecord(entry) ||
-			typeof id !== "number" ||
-			!Number.isSafeInteger(id) ||
-			id <= 0 ||
-			entry["enabled"] === false
-		) {
-			return []
-		}
-
-		return [
-			{
-				id,
-				name: text(entry["displayName"], entry["name"]),
-				description: text(entry["displayDescription"], entry["description"]),
-				created: time(entry["created"]),
-				updated: time(entry["updated"]),
-				winRate: count(field(entry, "statistics", "winRatePercentage")),
-				wonYesterday: count(field(entry, "statistics", "pastDayAwardedCount")),
-				wonEver: count(field(entry, "statistics", "awardedCount")),
-			},
-		]
-	})
-}
+export const parseBadges = (list: readonly ListedBadge[]): GameBadge[] =>
+	list
+		.filter((badge) => badge.enabled)
+		.map((badge) => ({
+			id: badge.id,
+			name: text(badge.displayName, badge.name),
+			description: text(badge.displayDescription, badge.description),
+			created: badge.created,
+			updated: badge.updated,
+			winRate: badge.statistics.winRatePercentage,
+			wonYesterday: badge.statistics.pastDayAwardedCount,
+			wonEver: badge.statistics.awardedCount,
+		}))
 
 export const BADGE_SORTS = {
 	default: "Default",

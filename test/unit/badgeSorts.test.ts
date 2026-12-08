@@ -1,6 +1,16 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { isBadgeSort, parseBadges, sortBadges, sortDate, type GameBadge } from "@/features/game/badgeSorts"
+import {
+	isBadgeSort,
+	parseBadges as fromList,
+	sortBadges,
+	sortDate,
+	type GameBadge,
+} from "@/features/game/badgeSorts"
+import { list } from "@/api/check"
+import { readBadge } from "@/api/endpoints/badges"
+
+const parseBadges = (json: unknown[]) => fromList(list(readBadge)(json) ?? [])
 
 const badge = (
 	id: number,

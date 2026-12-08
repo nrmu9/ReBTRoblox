@@ -1,5 +1,4 @@
 import { onDomChanged, type DomListener } from "@/dom/util"
-import { field } from "@/api/check"
 import { defineFeature } from "@/runtime/define"
 import { html } from "@/dom/html"
 import { injectScript } from "@/platform/messaging"
@@ -50,8 +49,7 @@ class AssetDetailsPage {
 			if (this.assetId !== assetId) {
 				return
 			}
-			const type = field(json, "AssetTypeId")
-			this.assetTypeId = typeof type === "number" ? type : null
+			this.assetTypeId = json?.AssetTypeId ?? null
 
 			this.updateButtons()
 		})

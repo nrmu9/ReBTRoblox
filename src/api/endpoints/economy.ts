@@ -1,13 +1,48 @@
-import { asRecord, isId, isInt, isRecord, readPage, type WithId } from "@/api/check"
+import {
+	asId,
+	asInt,
+	asRecord,
+	bool,
+	creatorType,
+	isInt,
+	isRecord,
+	num,
+	opt,
+	readPage,
+	shape,
+	str,
+	type Read,
+} from "@/api/check"
 import { defineEndpoint } from "@/api/endpoint"
 
 const ECONOMY = "https://economy.roblox.com"
 
-/** Roblox's fields such as Name, AssetTypeId, Created, Updated, Sales and Creator. */
-export type AssetDetails = WithId<"AssetId">
+/** The creator in the economy's capitalised fields, which game pass info shares. */
+export const readEconomyCreator = shape({
+	Id: opt(asId, null),
+	CreatorTargetId: opt(asId, null),
+	Name: opt(str, ""),
+	CreatorType: opt(creatorType, null),
+	HasVerifiedBadge: opt(bool, false),
+})
 
-const readAsset = (json: unknown): AssetDetails | null =>
-	isRecord(json) && isId(json["AssetId"]) ? (json as AssetDetails) : null
+const readAsset = shape({
+	AssetId: asId,
+	Name: opt(str, ""),
+	Description: opt(str, ""),
+	AssetTypeId: opt(asId, null),
+	/** ISO date. */
+	Created: opt(str, ""),
+	Updated: opt(str, ""),
+	Sales: opt(asInt, null),
+	PriceInRobux: opt(num, null),
+	IsForSale: opt(bool, false),
+	IsLimited: opt(bool, false),
+	IsLimitedUnique: opt(bool, false),
+	Creator: opt(readEconomyCreator, null),
+})
+
+export type AssetDetails = Read<typeof readAsset>
 
 export const economy = {
 	/** Works for places too. Answers nothing for a moderated asset. */

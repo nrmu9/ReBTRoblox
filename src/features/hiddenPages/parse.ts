@@ -1,6 +1,9 @@
 import { asRecord, field, isId, isRecord } from "@/api/check"
 import { AssetType, CreatorType } from "@/api/enums"
 import type { ListedGame } from "@/api/endpoints/games"
+import type { ListedBadge } from "@/api/endpoints/badges"
+import type { DevelopAsset } from "@/api/endpoints/develop"
+import type { AssetDetails } from "@/api/endpoints/economy"
 
 export interface Creator {
 	type: CreatorType
@@ -45,68 +48,54 @@ const base = (): HiddenItemInfo => ({
 	thumbnail: null,
 })
 
-export const parseAssetDetails = (json: unknown): HiddenItemInfo | null => {
-	if (!isRecord(json) || !isId(json["AssetId"])) {
+export const parseAssetDetails = (details: AssetDetails | null): HiddenItemInfo | null => {
+	if (!details) {
 		return null
 	}
 
-	const details = json
-	const creator = details["Creator"]
-	const creatorId = field(creator, "CreatorTargetId") ?? field(creator, "Id")
-	const price = details["PriceInRobux"]
-	const assetTypeId = details["AssetTypeId"]
+	const creator = details.Creator
+	const creatorId = creator?.CreatorTargetId ?? creator?.Id
 
 	return {
 		...base(),
-		name: text(details["Name"]),
-		description: text(details["Description"]),
-		assetTypeId: isId(assetTypeId) ? assetTypeId : null,
-		created: time(details["Created"]),
-		updated: time(details["Updated"]),
-		price: typeof price === "number" && Number.isFinite(price) ? price : null,
-		forSale: details["IsForSale"] === true,
-		limited: details["IsLimitedUnique"] ? "Limited U" : details["IsLimited"] ? "Limited" : null,
-		creator: isId(creatorId)
+		name: details.Name,
+		description: details.Description,
+		assetTypeId: details.AssetTypeId,
+		created: time(details.Created),
+		updated: time(details.Updated),
+		price: details.PriceInRobux,
+		forSale: details.IsForSale,
+		limited: details.IsLimitedUnique ? "Limited U" : details.IsLimited ? "Limited" : null,
+		creator: creatorId
 			? {
-					type:
-						field(creator, "CreatorType") === CreatorType.Group
-							? CreatorType.Group
-							: CreatorType.User,
+					type: creator?.CreatorType === CreatorType.Group ? CreatorType.Group : CreatorType.User,
 					id: creatorId,
-					name: text(field(creator, "Name")),
-					hasVerifiedBadge: field(creator, "HasVerifiedBadge") === true,
+					name: creator?.Name ?? "",
+					hasVerifiedBadge: creator?.HasVerifiedBadge === true,
 				}
 			: null,
 	}
 }
 
-export const parseDevelopAsset = (json: unknown): HiddenItemInfo | null => {
-	const data = field(json, "data")
-	const asset = records(Array.isArray(data) ? data : [])[0]
+export const parseDevelopAsset = (list: readonly DevelopAsset[] | null): HiddenItemInfo | null => {
+	const asset = list?.[0]
 
-	if (!asset || !isId(asset["id"])) {
+	if (!asset) {
 		return null
 	}
 
-	const typeId = asset["typeId"]
-	const moderated = asset["isModerated"]
-	const creatorId = field(asset, "creator", "targetId")
-
 	return {
 		...base(),
-		name: text(asset["name"]),
-		description: text(asset["description"]),
-		assetTypeId: isId(typeId) ? typeId : null,
-		created: time(asset["created"]),
-		updated: time(asset["updated"]),
-		moderated: typeof moderated === "boolean" ? moderated : null,
-		creator: isId(creatorId)
+		name: asset.name,
+		description: asset.description,
+		assetTypeId: asset.typeId,
+		created: time(asset.created),
+		updated: time(asset.updated),
+		moderated: asset.isModerated,
+		creator: asset.creator
 			? {
-					type:
-						field(asset, "creator", "type") === CreatorType.Group
-							? CreatorType.Group
-							: CreatorType.User,
-					id: creatorId,
+					type: asset.creator.type === CreatorType.Group ? CreatorType.Group : CreatorType.User,
+					id: asset.creator.targetId,
 					name: "",
 					hasVerifiedBadge: false,
 				}
@@ -181,12 +170,8 @@ export interface ProfileCard {
 	lines: string[]
 }
 
-export const parseBadges = (list: readonly unknown[]): ProfileCard[] =>
-	records(list).flatMap((badge) => {
-		const id = badge["id"]
-		const name = text(badge["name"])
-		return isId(id) && name ? [{ id, name, path: `/badges/${id}`, lines: [] }] : []
-	})
+export const parseBadges = (list: readonly ListedBadge[]): ProfileCard[] =>
+	list.flatMap(({ id, name }) => (name ? [{ id, name, path: `/badges/${id}`, lines: [] }] : []))
 
 export const parseGroups = (list: readonly unknown[]): ProfileCard[] =>
 	records(list).flatMap((entry) => {

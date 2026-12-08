@@ -1,6 +1,5 @@
 import { api, orNull } from "@/api"
 import { passInfo, thumbnails } from "@/api/cache"
-import { field } from "@/api/check"
 import { html } from "@/dom/html"
 import { defineFeature } from "@/runtime/define"
 import { waitFor } from "@/dom/watch"
@@ -25,10 +24,6 @@ interface PassInfo {
 	creator: { id: number; name: string; type: CreatorType } | null
 }
 
-const num = (value: unknown): number | null =>
-	typeof value === "number" && Number.isFinite(value) ? value : null
-const text = (value: unknown): string => (typeof value === "string" ? value : "")
-
 const getPassInfo = async (passId: number): Promise<PassInfo | null> => {
 	const info = await passInfo.get(passId)
 
@@ -36,21 +31,18 @@ const getPassInfo = async (passId: number): Promise<PassInfo | null> => {
 		return null
 	}
 
-	const creatorId = num(field(info, "Creator", "CreatorTargetId"))
+	const creator = info.Creator
 
 	return {
-		name: text(info["Name"]),
-		description: text(info["Description"]),
-		price: info["IsForSale"] ? (num(info["PriceInRobux"]) ?? 0) : null,
-		iconId: num(info["IconImageAssetId"]) || null,
-		creator: creatorId
+		name: info.Name,
+		description: info.Description,
+		price: info.IsForSale ? (info.PriceInRobux ?? 0) : null,
+		iconId: info.IconImageAssetId || null,
+		creator: creator?.CreatorTargetId
 			? {
-					id: creatorId,
-					name: text(field(info, "Creator", "Name")),
-					type:
-						field(info, "Creator", "CreatorType") === CreatorType.Group
-							? CreatorType.Group
-							: CreatorType.User,
+					id: creator.CreatorTargetId,
+					name: creator.Name,
+					type: creator.CreatorType === CreatorType.Group ? CreatorType.Group : CreatorType.User,
 				}
 			: null,
 	}

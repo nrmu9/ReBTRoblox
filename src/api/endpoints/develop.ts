@@ -1,4 +1,4 @@
-import { asId, bool, isoTime, opt, readPage, recordWithLists, shape, str, type Read } from "@/api/check"
+import { asId, bool, creatorType, isoTime, listOf, opt, readPage, shape, str, type Read } from "@/api/check"
 import { defineEndpoint } from "@/api/endpoint"
 
 const readPlace = shape({
@@ -11,6 +11,20 @@ const readPlace = shape({
 
 export type UniversePlaceEntry = Read<typeof readPlace>
 
+const readAsset = shape({
+	id: asId,
+	typeId: opt(asId, null),
+	name: opt(str, ""),
+	description: opt(str, ""),
+	/** ISO date. */
+	created: opt(str, ""),
+	updated: opt(str, ""),
+	isModerated: opt(bool, null),
+	creator: opt(shape({ targetId: asId, type: opt(creatorType, null) }), null),
+})
+
+export type DevelopAsset = Read<typeof readAsset>
+
 const DEVELOP = "https://develop.roblox.com"
 
 export const develop = {
@@ -18,7 +32,7 @@ export const develop = {
 	assets: defineEndpoint({
 		url: () => `${DEVELOP}/v1/assets`,
 		query: (p: { assetIds: readonly number[] }) => ({ assetIds: p.assetIds.join(",") }),
-		parse: (json) => recordWithLists(json, "data"),
+		parse: (json) => listOf(json, "data", readAsset),
 	}),
 
 	places: defineEndpoint({

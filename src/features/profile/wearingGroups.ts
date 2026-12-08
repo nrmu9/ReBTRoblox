@@ -68,8 +68,8 @@ const wornTypes = async (userId: number): Promise<Map<number, number>> => {
 }
 
 const assetGroup = async (id: number): Promise<ItemGroup> => {
-	const type = (await assetDetails.get(id))?.["AssetTypeId"]
-	return isId(type) ? groupOfType(type) : "other"
+	const type = (await assetDetails.get(id))?.AssetTypeId
+	return type ? groupOfType(type) : "other"
 }
 
 const bundleGroups = async (ids: number[]): Promise<Map<number, ItemGroup>> => {

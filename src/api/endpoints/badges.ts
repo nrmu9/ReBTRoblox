@@ -1,4 +1,17 @@
-import { isId, isRecord, listOf, num, readPage, str, withId } from "@/api/check"
+import {
+	asId,
+	bool,
+	isId,
+	isoTime,
+	isRecord,
+	listOf,
+	num,
+	opt,
+	readPage,
+	shape,
+	str,
+	type Read,
+} from "@/api/check"
 import { defineEndpoint } from "@/api/endpoint"
 
 const BADGES = "https://badges.roblox.com/v1"
@@ -22,6 +35,33 @@ export interface BadgeDetails {
 	/** From 0 to 1 despite Roblox calling it a percentage. */
 	winRate: number | null
 }
+
+const NO_STATISTICS = { pastDayAwardedCount: 0, awardedCount: 0, winRatePercentage: 0 }
+
+/** A badge as a user's or a game's badge list has it. */
+export const readBadge = shape({
+	id: asId,
+	name: opt(str, ""),
+	displayName: opt(str, ""),
+	description: opt(str, ""),
+	displayDescription: opt(str, ""),
+	enabled: opt(bool, true),
+	created: opt(isoTime, 0),
+	updated: opt(isoTime, 0),
+	statistics: opt(
+		shape({
+			pastDayAwardedCount: opt(num, 0),
+			awardedCount: opt(num, 0),
+			/** From 0 to 1 despite the name. */
+			winRatePercentage: opt(num, 0),
+		}),
+		NO_STATISTICS,
+	),
+	/** The game that awards it. */
+	awarder: opt(shape({ id: asId }), null),
+})
+
+export type ListedBadge = Read<typeof readBadge>
 
 const readAwarded = (item: unknown): AwardedDate | null =>
 	isRecord(item) && isId(item["badgeId"])
@@ -51,7 +91,7 @@ export const badges = {
 		url: (p: { userId: number; limit: number; sortOrder: SortOrder; cursor?: string }) =>
 			`${BADGES}/users/${p.userId}/badges`,
 		query: (p) => ({ limit: p.limit, sortOrder: p.sortOrder, cursor: p.cursor }),
-		parse: (json) => readPage(json, withId()),
+		parse: (json) => readPage(json, readBadge),
 	}),
 
 	ofUniverse: defineEndpoint({
@@ -68,7 +108,7 @@ export const badges = {
 			sortOrder: p.sortOrder,
 			cursor: p.cursor || null,
 		}),
-		parse: (json) => readPage(json, withId()),
+		parse: (json) => readPage(json, readBadge),
 	}),
 
 	awardedDates: defineEndpoint({

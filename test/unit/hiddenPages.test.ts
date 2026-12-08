@@ -25,6 +25,11 @@ import {
 } from "@/features/hiddenPages/parse"
 import { list } from "@/api/check"
 import { readListedGame } from "@/api/endpoints/games"
+import { readBadge } from "@/api/endpoints/badges"
+import { endpointOf } from "@/api"
+
+const readDevelopAsset = (json: unknown) => parseDevelopAsset(endpointOf("develop.assets").parse(json))
+const readAssetDetails = (json: unknown) => parseAssetDetails(endpointOf("economy.assetDetails").parse(json))
 
 test("items and profiles in addresses, with or without a locale", () => {
 	assert.deepEqual(catalogItem("/catalog/1028585/jacob"), { type: "Asset", id: 1028585 })
@@ -79,7 +84,7 @@ test("the new pages' stylesheets reach exactly their addresses", () => {
 })
 
 test("a moderated asset is described by the develop API", () => {
-	const info = parseDevelopAsset({
+	const info = readDevelopAsset({
 		data: [
 			{
 				id: 1028585,
@@ -98,11 +103,11 @@ test("a moderated asset is described by the develop API", () => {
 	assert.equal(info?.moderated, true)
 	assert.equal(info?.assetTypeId, 2)
 	assert.deepEqual(info?.creator, { type: "User", id: 23102, name: "", hasVerifiedBadge: false })
-	assert.equal(parseDevelopAsset({ data: [] }), null)
+	assert.equal(readDevelopAsset({ data: [] }), null)
 })
 
 test("economy details of an asset", () => {
-	const info = parseAssetDetails({
+	const info = readAssetDetails({
 		AssetId: 5,
 		Name: "Cap",
 		AssetTypeId: 8,
@@ -115,7 +120,7 @@ test("economy details of an asset", () => {
 	assert.equal(info?.price, 90)
 	assert.equal(info?.limited, "Limited U")
 	assert.deepEqual(info?.creator, { type: "Group", id: 7, name: "Studio", hasVerifiedBadge: true })
-	assert.equal(parseAssetDetails({ errors: [] }), null)
+	assert.equal(readAssetDetails({ errors: [] }), null)
 })
 
 test("asset type names and where other types belong", () => {
@@ -149,7 +154,7 @@ test("what a banned account still shows", () => {
 	)
 	assert.equal(parseBannedUser({ errors: [] }), null)
 
-	assert.deepEqual(parseBadges([{ id: 1, name: "Won" }, { id: 2 }]), [
+	assert.deepEqual(parseBadges(list(readBadge)([{ id: 1, name: "Won" }, { id: 2 }]) ?? []), [
 		{ id: 1, name: "Won", path: "/badges/1", lines: [] },
 	])
 	assert.deepEqual(

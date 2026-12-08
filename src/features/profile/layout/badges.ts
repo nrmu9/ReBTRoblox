@@ -6,7 +6,6 @@ import { EMPTY_NOTE, TILE_THUMB, TILE_TITLE } from "@/features/profile/layout/te
 import { api } from "@/api"
 import { thumbnails } from "@/api/cache"
 import { req, find } from "@/dom/query"
-import { isId, isRecord, str } from "@/api/check"
 import type { Thumbnail } from "@/api/endpoints/thumbnails"
 
 const PAGE_SIZE = 8
@@ -26,9 +25,6 @@ interface PlayerBadge {
 	thumbUrl?: string
 	gettingThumb?: boolean
 }
-
-const readBadge = (item: unknown): PlayerBadge | null =>
-	isRecord(item) && isId(item["id"]) ? { id: item["id"], name: str(item["name"]) ?? "" } : null
 
 /** Their player badges, newest first, a page at a time. */
 export const initPlayerBadges = ({ root, userId }: Layout): void => {
@@ -147,7 +143,7 @@ export const initPlayerBadges = ({ root, userId }: Layout): void => {
 				nextPageCursor = badges.next
 				hasMorePages = !!nextPageCursor
 
-				playerBadges.push(...badges.items.flatMap((item) => readBadge(item) ?? []))
+				playerBadges.push(...badges.items.map(({ id, name }) => ({ id, name })))
 			}
 		} catch {
 			failed = true

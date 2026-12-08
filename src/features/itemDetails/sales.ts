@@ -59,7 +59,7 @@ export const itemSalesFeature = defineFeature({
 
 		if (category === "game-pass") {
 			const data = await passInfo.get(id)
-			showSales(data?.["Sales"])
+			showSales(data?.Sales)
 		} else if (category === "badges") {
 			req(row, ".text-label").textContent = "Awarded"
 			show()
@@ -73,7 +73,7 @@ export const itemSalesFeature = defineFeature({
 			}
 		} else {
 			const data = await assetDetails.get(id)
-			showSales(data?.["Sales"])
+			showSales(data?.Sales)
 		}
 	},
 })

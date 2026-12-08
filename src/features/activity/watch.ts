@@ -6,7 +6,6 @@ import { everyMinute } from "@/platform/everyMinute"
 import { must } from "@/util"
 import { awakeDelay } from "@/features/activity/awake"
 import { pruneOlder } from "@/features/activity/requestStep"
-import { isId, isRecord, num } from "@/api/check"
 import { announceChange, isFull, openDb, type ActivityEvent } from "@/features/activity/store"
 import {
 	getState,
@@ -180,19 +179,14 @@ const quickCheck = async (userIds: number[]): Promise<number[]> => {
 	return [...changed]
 }
 
-const readBadge = (json: unknown) => {
-	if (!isRecord(json) || !isId(json["id"])) {
-		return null
-	}
-
-	const awarder = isRecord(json["awarder"]) ? json["awarder"] : null
-	return { id: json["id"], name: json["displayName"] || json["name"], placeId: num(awarder?.["id"]) }
-}
-
 /** Only awards after the last look count. A deleted badge lets an older one into the 100. */
 const checkBadges = async (userId: number) => {
 	const page = await orNull(api.badges.ofUser({ userId, limit: 100, sortOrder: "Desc" }))
-	const badges = page?.items.flatMap((item) => readBadge(item) ?? [])
+	const badges = page?.items.map((badge) => ({
+		id: badge.id,
+		name: badge.displayName || badge.name,
+		placeId: badge.awarder?.id ?? null,
+	}))
 
 	if (!badges?.length) {
 		return !!page

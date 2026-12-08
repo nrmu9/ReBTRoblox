@@ -126,10 +126,15 @@ test("asset lookups send the format and browser headers only when asked", () => 
 })
 
 test("paged lists read their items and next cursor, keeping only items with an id", () => {
+	const badges = endpointOf("badges.ofUser").parse({
+		data: [{ id: 1, name: "Won" }, { name: "no id" }],
+		nextPageCursor: "n",
+	})
 	assert.deepEqual(
-		parse("badges.ofUser", { data: [{ id: 1, name: "Won" }, { name: "no id" }], nextPageCursor: "n" }),
-		{ items: [{ id: 1, name: "Won" }], next: "n" },
+		badges?.items.map((badge) => [badge.id, badge.name]),
+		[[1, "Won"]],
 	)
+	assert.equal(badges?.next, "n")
 	assert.deepEqual(parse("games.ofGroup", { data: [], nextPageCursor: null }), { items: [], next: "" })
 	assert.equal(parse("games.ofUser", { errors: [{ code: 0 }] }), null)
 	assert.deepEqual(parse("store.passes", { gamePasses: [{ id: 3 }], nextPageToken: "t" }), {

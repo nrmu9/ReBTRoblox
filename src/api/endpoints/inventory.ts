@@ -1,4 +1,4 @@
-import { asId, bool, isRecord, opt, readPage, shape, str, withId } from "@/api/check"
+import { asId, bool, isRecord, opt, readPage, shape, str } from "@/api/check"
 import { defineEndpoint } from "@/api/endpoint"
 
 const INVENTORY = "https://inventory.roblox.com"
@@ -17,6 +17,11 @@ export type CollectionItemType = "asset" | "bundle"
 
 /** A place the user made. Any place of its experience, not only the root. */
 const readCreatedPlace = shape({ placeId: asId, universeId: asId, name: opt(str, "") })
+
+const readOwnedAsset = shape({ assetId: asId })
+
+/** One copy of an asset. Each copy has its own userAssetId. */
+const readAssetCopy = shape({ userAssetId: asId, assetId: opt(asId, null), name: opt(str, "") })
 
 export const inventory = {
 	canView: defineEndpoint({
@@ -46,14 +51,14 @@ export const inventory = {
 			limit: p.limit,
 			cursor: p.cursor,
 		}),
-		parse: (json) => readPage(json, withId("assetId")),
+		parse: (json) => readPage(json, readOwnedAsset),
 	}),
 
 	ofType: defineEndpoint({
 		url: (p: { userId: number; assetTypeId: number; limit: number; cursor?: string }) =>
 			`${INVENTORY}/v2/users/${p.userId}/inventory/${p.assetTypeId}`,
 		query: (p) => ({ limit: p.limit, cursor: p.cursor ?? "", sortOrder: "Desc" }),
-		parse: (json) => readPage(json, withId("userAssetId")),
+		parse: (json) => readPage(json, readAssetCopy),
 	}),
 
 	/** What the Creator Store's own Delete from Inventory calls. */

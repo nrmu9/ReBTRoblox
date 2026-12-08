@@ -64,13 +64,13 @@ export const itemDatesFeature = defineFeature({
 
 		if (category === "game-pass") {
 			const data = await passInfo.get(id)
-			show(data?.["Created"], data?.["Updated"])
+			show(data?.Created, data?.Updated)
 		} else if (category === "badges") {
 			const data = await badgeDetails.get(id)
 			show(data?.created, data?.updated)
 		} else {
 			const data = await assetDetails.get(id)
-			show(data?.["Created"], data?.["Updated"])
+			show(data?.Created, data?.Updated)
 		}
 	},
 })

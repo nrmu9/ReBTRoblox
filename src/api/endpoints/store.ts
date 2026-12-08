@@ -1,15 +1,27 @@
-import { asRecord, isId, isRecord, listOf, readPage, type WithId } from "@/api/check"
+import { asId, asInt, asRecord, bool, listOf, num, opt, readPage, shape, str, type Read } from "@/api/check"
 import { defineEndpoint } from "@/api/endpoint"
+import { readEconomyCreator } from "@/api/endpoints/economy"
 
 // Passes, developer products and subscriptions a game sells, plus the Roblox Shop shown beside them.
 
 const APIS = "https://apis.roblox.com"
 
-/** Roblox's fields such as Name, PriceInRobux, Created, Updated and Sales. */
-export type PassInfo = WithId<"TargetId">
+const readPassInfo = shape({
+	/** The pass id. */
+	TargetId: asId,
+	Name: opt(str, ""),
+	Description: opt(str, ""),
+	IsForSale: opt(bool, false),
+	PriceInRobux: opt(num, null),
+	IconImageAssetId: opt(num, null),
+	Creator: opt(readEconomyCreator, null),
+	/** ISO date. */
+	Created: opt(str, ""),
+	Updated: opt(str, ""),
+	Sales: opt(asInt, null),
+})
 
-const readPassInfo = (json: unknown): PassInfo | null =>
-	isRecord(json) && isId(json["TargetId"]) ? (json as PassInfo) : null
+export type PassInfo = Read<typeof readPassInfo>
 
 export const store = {
 	/** Chrome applies the page's CORS to content scripts, so only the background can read this. */

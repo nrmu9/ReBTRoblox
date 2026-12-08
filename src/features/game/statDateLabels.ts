@@ -4,7 +4,6 @@ import { GAME, routePlaceId } from "@/features/game/dom"
 import { setStatDate } from "@/features/game/statDates"
 import { assetDetails } from "@/api/cache"
 import { findAll } from "@/dom/query"
-import { field } from "@/api/check"
 
 const STAT = ".game-stat .text-lead"
 
@@ -38,13 +37,13 @@ export const statDatesFeature = defineFeature({
 	async run(ctx) {
 		const page = await ctx.waitFor<HTMLElement>(GAME.page)
 		const details = page && (await assetDetails.get(routePlaceId(ctx)))
-		const updated = field(details, "Updated")
+		const updated = details?.Updated
 
 		if (!page || !updated || ctx.signal.aborted) {
 			return
 		}
 
-		const data = { Created: String(field(details, "Created")), Updated: String(updated) }
+		const data = { Created: details.Created, Updated: updated }
 
 		const exact = ctx.settings.get("gamedetails.exactDates")
 
