@@ -57,6 +57,7 @@ interface AngularModule {
 	_invokeQueue: [unknown, string, unknown[]][]
 	/** [provider, method, [[...injected names, config fn]]] */
 	_configBlocks: [unknown, string, [unknown[]]][]
+	filter(name: string, factory: () => (input: unknown) => string): AngularModule
 }
 
 interface AngularGlobal {

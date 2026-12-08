@@ -275,10 +275,9 @@ export const RobuxToCash = {
 		return this.Options[this.resolveName(SETTINGS.get("general.robuxToUSDRate"))] || none
 	},
 
+	/** Angular shows it through the btrCash filter the page world registers. */
 	convertAngular(expr: string) {
-		const option = this.getSelectedOption()
-
-		return `${option.currency.symbol}{{((${expr})*${option.cash}/${option.robux} + 0.4999)/100 | number: ${option.currency.numFractions}}}`
+		return `{{(${expr}) | btrCash}}`
 	},
 
 	convert(robux: number) {

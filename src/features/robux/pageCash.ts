@@ -36,9 +36,7 @@ const addCash = () => {
 	modifyAngularTemplate("transactions", (template) => {
 		for (const elem of findAll(template, `.icon-robux-container > span[ng-bind*="transaction"]`)) {
 			const cashText = cashAfter(elem)
-			elem.after(
-				html`<span class="btr-robuxToCash" title="${cashText.replace(/{{/g, "")}">${cashText}</span>`,
-			)
+			elem.after(html`<span class="btr-robuxToCash" title="${cashText}">${cashText}</span>`)
 		}
 	})
 }

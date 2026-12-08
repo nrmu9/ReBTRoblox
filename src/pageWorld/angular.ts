@@ -2,6 +2,7 @@ import { onSet, hijackFunction } from "@/pageWorld/hooks"
 import { contentScript } from "@/pageWorld/messaging"
 import { healthKey, healthHit, health } from "@/pageWorld/health"
 import type { PageFn } from "@/pageWorld/types"
+import { RobuxToCash } from "@/pageWorld/state"
 
 /** Runs instead of a controller, service or directive factory; argsMap has its injected args by name. */
 export type AngularHook = (
@@ -291,7 +292,15 @@ export const angularHook = {
 				hijackFunction(angular, "module", (target, thisArg, args) => {
 					if (!didInitNg) {
 						didInitNg = true
-						this.initModule(target.call(angular, "ng") as AngularModule)
+						const ng = target.call(angular, "ng") as AngularModule
+						ng.filter(
+							"btrCash",
+							() => (robux) =>
+								typeof robux === "number" && RobuxToCash.isEnabled()
+									? RobuxToCash.convert(robux)
+									: "",
+						)
+						this.initModule(ng)
 					}
 
 					const module = target.apply(thisArg, args) as AngularModule
