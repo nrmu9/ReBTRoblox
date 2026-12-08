@@ -39,7 +39,7 @@ const items = [
 	asset(2, "Straight Blonde Hair", 41),
 	asset(3, "Bloxxer", 2),
 	asset(4, "Stylish Aviators", 42),
-	{ id: 5, name: "Woman", kind: "Bundle", assetTypeId: 0, assets: [] } as InventoryItem,
+	{ id: 5, name: "Woman", kind: "Bundle", assets: [] } satisfies InventoryItem,
 ]
 
 const facts = new Map<number, ItemFacts>([
@@ -62,7 +62,9 @@ test("avatar-inventory entries become assets and bundles", () => {
 	})
 
 	assert.equal(bundle?.kind, "Bundle")
-	assert.deepEqual(bundle?.assets, [{ id: 11, assetType: { id: 79, name: "DynamicHead" } }])
+	assert.deepEqual(bundle?.kind === "Bundle" ? bundle.assets : null, [
+		{ id: 11, assetType: { id: 79, name: "DynamicHead" } },
+	])
 })
 
 test("entries without an id or a known item type are dropped", () => {

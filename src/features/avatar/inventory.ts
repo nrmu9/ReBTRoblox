@@ -3,6 +3,7 @@ import { isId, isRecord } from "@/platform/pageInput"
 import { ASSET_TYPES, groupOfType, type ItemGroup } from "@/features/avatar/itemTypes"
 import { AvatarItemType, CreatorType } from "@/api/enums"
 import type { CatalogItem } from "@/api/endpoints/catalog"
+import { assertNever } from "@/util/never"
 
 export type InventorySort = "recentAdded" | "recentEquipped" | "name"
 
@@ -17,15 +18,23 @@ export interface OutfitAsset {
 	assetType: { id: number; name: string }
 }
 
-export interface InventoryItem {
+export interface InventoryAsset {
+	kind: "Asset"
 	id: number
 	name: string
-	kind: "Asset" | "Bundle"
-	/** 0 for a bundle. */
 	assetTypeId: number
-	/** What the bundle puts on, which the editor takes off again on a second click. */
-	assets?: OutfitAsset[]
 }
+
+/** A bundle, which the editor wears as an outfit. */
+export interface InventoryOutfit {
+	kind: "Bundle"
+	id: number
+	name: string
+	/** What it puts on, which the editor takes off again on a second click. */
+	assets: OutfitAsset[]
+}
+
+export type InventoryItem = InventoryAsset | InventoryOutfit
 
 /** From catalog item details, for the filters only it can answer. */
 export interface ItemFacts {
@@ -90,13 +99,7 @@ export const parseInventoryItem = (entry: unknown): InventoryItem | null => {
 	}
 
 	if (itemType === AvatarItemType.Bundle) {
-		return {
-			id: entry["itemId"],
-			name,
-			kind: "Bundle",
-			assetTypeId: 0,
-			assets: outfitAssets(entry["outfitDetail"]),
-		}
+		return { id: entry["itemId"], name, kind: "Bundle", assets: outfitAssets(entry["outfitDetail"]) }
 	}
 
 	return null
@@ -143,7 +146,6 @@ export const readCachedItem = (value: unknown): InventoryItem | null => {
 			id: value["id"],
 			name: value["name"],
 			kind: "Bundle",
-			assetTypeId: 0,
 			assets: arrayOf(value["assets"], readOutfitAsset) ?? [],
 		}
 	}
@@ -168,8 +170,16 @@ export const readCachedFacts = (value: unknown): [number, ItemFacts] | null => {
 		: null
 }
 
-export const groupOfItem = (item: InventoryItem): ItemGroup | "bundles" =>
-	item.kind === "Bundle" ? "bundles" : groupOfType(item.assetTypeId)
+export const groupOfItem = (item: InventoryItem): ItemGroup | "bundles" => {
+	switch (item.kind) {
+		case "Asset":
+			return groupOfType(item.assetTypeId)
+		case "Bundle":
+			return "bundles"
+		default:
+			return assertNever(item, "inventory item")
+	}
+}
 
 const matchesType = (item: InventoryItem, type: string): boolean => {
 	if (!type) {
@@ -180,11 +190,13 @@ const matchesType = (item: InventoryItem, type: string): boolean => {
 		return item.kind === "Bundle"
 	}
 
-	if (type.startsWith("group:")) {
-		return item.kind === "Asset" && groupOfItem(item) === type.slice(6)
+	if (item.kind !== "Asset") {
+		return false
 	}
 
-	return item.kind === "Asset" && `type:${item.assetTypeId}` === type
+	return type.startsWith("group:")
+		? groupOfItem(item) === type.slice(6)
+		: `type:${item.assetTypeId}` === type
 }
 
 const matchesShow = (facts: ItemFacts, show: ShowFilter): boolean => {
@@ -257,7 +269,9 @@ export const wornFirst = (
 
 /** The type choices for the items owned, grouped like the editor's tabs. */
 export const typeChoices = (items: readonly InventoryItem[]): Map<ItemGroup, number[]> => {
-	const owned = new Set(items.filter((item) => item.kind === "Asset").map((item) => item.assetTypeId))
+	const owned = new Set(
+		items.filter((item): item is InventoryAsset => item.kind === "Asset").map((item) => item.assetTypeId),
+	)
 	const choices = new Map<ItemGroup, number[]>()
 
 	for (const [id, info] of Object.entries(ASSET_TYPES)) {

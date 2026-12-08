@@ -1,14 +1,8 @@
 import type { InjectedTable } from "@/pageWorld/functions"
+import { assertNever } from "@/util/never"
 import { contentScript } from "@/pageWorld/messaging"
 import { reactHook } from "@/pageWorld/react"
-
-interface SearchItem {
-	id: number
-	name: string
-	kind: "Asset" | "Bundle"
-	assetTypeId: number
-	assets?: unknown[]
-}
+import type { InventoryItem as SearchItem } from "@/features/avatar/inventory"
 
 type EditorItem = Record<string, unknown>
 
@@ -23,23 +17,29 @@ let shown: SearchItem[] = []
 let reportTimer: ReturnType<typeof setTimeout> | undefined
 
 // The editor's own item shapes, as it builds them from avatar-inventory.
-const toEditorItem = (item: SearchItem): EditorItem =>
-	item.kind === "Asset"
-		? {
+const toEditorItem = (item: SearchItem): EditorItem => {
+	switch (item.kind) {
+		case "Asset":
+			return {
 				assetType: { id: item.assetTypeId },
 				itemType: "Asset",
 				id: item.id,
 				name: item.name,
 				type: "Asset",
 			}
-		: {
+		case "Bundle":
+			return {
 				itemType: "Bundle",
 				id: item.id,
 				isEditable: true,
 				name: item.name,
 				type: "Outfit",
-				assets: item.assets ?? [],
+				assets: item.assets,
 			}
+		default:
+			return assertNever(item, "inventory item")
+	}
+}
 
 const report = () => {
 	clearTimeout(reportTimer)
