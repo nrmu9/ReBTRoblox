@@ -34,5 +34,9 @@ test("lists keep the items that read and drop the rest", () => {
 	assert.deepEqual(read.robloxFriendshipLive([[friendship, { Type: "Other", EventArgs: {} }]]), [
 		[{ Type: "FriendshipCreated", EventArgs: { UserId1: 1, UserId2: 2 } }],
 	])
-	assert.equal(read.robloxFriendshipLive([Array(51).fill(friendship)]), null, "longer than Roblox sends")
+	assert.equal(
+		read.robloxFriendshipLive([Array.from({ length: 51 }, () => friendship)]),
+		null,
+		"longer than Roblox sends",
+	)
 })
