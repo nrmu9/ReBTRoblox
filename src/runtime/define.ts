@@ -5,7 +5,7 @@ import type { SettingPath, SettingValue } from "@/platform/settings"
 import type { ElementOf, WaitOptions, WatchOptions } from "@/dom/watch"
 import type { EventFor, EventName } from "@/dom/events"
 
-/** Site-wide scopes: a feature listing one runs once per document on that host. */
+/** A feature listing one of these runs once per document on that host. */
 export const SITES = ["www", "create"] as const
 
 export type SiteName = (typeof SITES)[number]
@@ -13,7 +13,7 @@ export type PageName = keyof typeof PAGES
 export type FeatureScope = SiteName | PageName
 
 export interface FeatureLog {
-	/** Goes to the error log, tagged with the feature id. */
+	/** Goes to the error log tagged with the feature id. */
 	error(...args: unknown[]): void
 	warn(...args: unknown[]): void
 }
@@ -27,21 +27,21 @@ export interface FeatureContext {
 	readonly pageName: FeatureScope
 	/** The page's route captures, such as the user id on a profile. */
 	readonly params: readonly string[]
-	/** Aborted when the page resets, the tab navigates away, or the feature is turned off. */
+	/** Aborted when the page resets, the tab navigates away or the feature is turned off. */
 	readonly signal: AbortSignal
 	readonly log: FeatureLog
 	readonly settings: {
 		get<P extends SettingPath>(path: P): SettingValue<P>
 		isOn(path: SettingPath): boolean
 	}
-	/** @/dom/watch watch, stopped with the signal. */
+	/** @/dom/watch's watch, stopped with the signal. */
 	watch<S extends string>(
 		selector: S,
 		fn: (element: ElementOf<S>) => void,
 		options?: FeatureWatchOptions,
 	): void
 	watch<E extends Element>(selector: string, fn: (element: E) => void, options?: FeatureWatchOptions): void
-	/** @/dom/watch waitFor, null once the signal aborts. */
+	/** @/dom/watch's waitFor. Null once the signal aborts. */
 	waitFor<S extends string>(selector: S, options?: FeatureWaitOptions): Promise<ElementOf<S> | null>
 	waitFor<E extends Element>(selector: string, options?: FeatureWaitOptions): Promise<E | null>
 	/** A MutationObserver, disconnected with the signal. */
@@ -64,7 +64,7 @@ export type PageHookName = {
 
 export type PageHook =
 	| { name: PageHookName; eager?: false }
-	/** Installed at document_start, as listed in src/pageWorld/eagerHooks.ts. */
+	/** Installed at document_start from src/pageWorld/eagerHooks.ts. */
 	| { name: EagerHookName & PageHookName; eager: true }
 
 interface FeatureBase<Id extends string, Scope extends FeatureScope> {
@@ -75,7 +75,7 @@ interface FeatureBase<Id extends string, Scope extends FeatureScope> {
 	live?: boolean
 }
 
-// page: a page world function called before each run; the page world installs it only once.
+// `page` is a page world function called before each run. The page world installs it only once.
 type Gates =
 	| {
 			/** Every one must be on. */
@@ -83,7 +83,7 @@ type Gates =
 			page?: Extract<PageHook, { eager?: false }>
 	  }
 	| {
-			/** An eager hook's settings are the ones EAGER_HOOKS gates it on, so the two never disagree. */
+			/** An eager hook's settings come from EAGER_HOOKS so the two never disagree. */
 			settings?: never
 			page: Extract<PageHook, { eager: true }>
 	  }
@@ -96,7 +96,7 @@ export type FeatureDefinition<
 export interface Feature<Id extends string = string, Scope extends FeatureScope = FeatureScope> {
 	readonly id: Id
 	readonly settings: readonly SettingPath[]
-	/** Typed, so a page's list (src/features/pages) can only hold that page's features. */
+	/** Typed so a page's list in src/features/pages can only hold that page's features. */
 	readonly pages: readonly Scope[]
 	readonly siteWide: boolean
 	readonly live: boolean
@@ -107,7 +107,7 @@ export interface Feature<Id extends string = string, Scope extends FeatureScope 
 const list = <T>(value: T | readonly T[] | undefined): readonly T[] =>
 	value === undefined ? [] : Array.isArray(value) ? value : [value as T]
 
-/** The id is kept as its literal, so the feature lists can name every id as a type. */
+/** Keeps the id literal so the feature lists can name every id as a type. */
 export const defineFeature = <const Id extends string, const Scope extends FeatureScope>(
 	definition: FeatureDefinition<Id, Scope>,
 ): Feature<Id, Scope> => {
@@ -136,5 +136,5 @@ export const defineFeature = <const Id extends string, const Scope extends Featu
 	}
 }
 
-/** Same rule as the page world's gates: "none" is how a choice says off. */
+/** Same rule as the page world's gates. "none" is how a choice says off. */
 export const isOnValue = (value: unknown): boolean => value !== false && value !== "none"

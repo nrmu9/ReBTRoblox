@@ -10,7 +10,7 @@ import {
 } from "@/runtime/define"
 import type { SettingPath, SettingValue } from "@/platform/settings"
 
-/** What the runtime needs from the extension, so it runs without a DOM in tests. */
+/** Injected so the runtime runs without a DOM in tests. */
 export interface RuntimeDeps {
 	getSetting<P extends SettingPath>(path: P): SettingValue<P>
 	onSettingChange<P extends SettingPath>(path: P, fn: (value: SettingValue<P>) => void): () => void
@@ -32,9 +32,9 @@ export interface RuntimeDeps {
 }
 
 export interface FeatureRuntime {
-	/** Starts what applies to this page; site-wide features start on the first call only. */
+	/** Site-wide features start on the first call only. */
 	load(site: SiteName, page: string | null, params: readonly string[]): void
-	/** Features that arrive later, such as a page's lazily loaded code; those for the open page start now. */
+	/** For features that arrive later, such as a page's lazily loaded code. Those for the open page start now. */
 	add(features: readonly Feature[]): void
 	/** Stops every page feature, as onPageReset does. */
 	reset(): void
@@ -78,7 +78,7 @@ export const createFeatureRuntime = (initial: readonly Feature[], deps: RuntimeD
 
 	const report = (id: string, error: unknown) => deps.report(featureError(id, error))
 
-	// Off on a bad path, so one typo stops only its own feature.
+	// A bad path reads as off so one typo stops only its own feature.
 	const isOn = (feature: Feature): boolean =>
 		feature.settings.every((path) => {
 			try {
@@ -198,7 +198,7 @@ export const createFeatureRuntime = (initial: readonly Feature[], deps: RuntimeD
 		}
 	}
 
-	// One listener per path; features added later join it.
+	// One listener per path. Features added later join it.
 	const watched = new Map<SettingPath, Feature[]>()
 
 	const watchSettings = (feature: Feature) => {

@@ -1,8 +1,8 @@
 import type { Feature } from "@/runtime/define"
 
 /**
- * The page world installs eager hooks at document_start, before the content script and so before
- * any feature is known; until a build step derives that list, this says where the two disagree.
+ * The page world installs eager hooks at document_start, before any feature is known.
+ * Until a build step derives that list, this reports where the two disagree.
  */
 export const eagerHookProblems = (
 	features: readonly Feature[],

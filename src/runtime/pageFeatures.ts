@@ -4,17 +4,17 @@ import type { FeatureRuntime } from "@/runtime/featureRuntime"
 import { EAGER_HOOKS } from "@/pageWorld/eagerHooks"
 import { mark } from "@/dev/perf"
 
-/** A group's exports: one feature list per page, named after it. */
+/** One feature list per page, named after the page. */
 export type GroupExports = Readonly<Record<string, readonly Feature[] | undefined>>
 
 export interface PageFeatures {
 	/** Starts loading a page's code early, such as while settings are still loading. */
 	preload(page: PageName): void
-	/** Adds the page's features to the runtime the first time; resolves once they have started. */
+	/** Adds the page's features to the runtime the first time. Resolves once they have started. */
 	open(page: PageName, runtime: FeatureRuntime): Promise<void>
 }
 
-/** Page features come in groups of pages, each group's code loaded once, the first time one of its pages opens. */
+/** Each group's code loads once, the first time one of its pages opens. */
 export const createPageFeatures = <Group extends string>(
 	groups: Partial<Record<PageName, Group>>,
 	loadGroup: (group: Group) => Promise<GroupExports>,
@@ -35,7 +35,7 @@ export const createPageFeatures = <Group extends string>(
 			promise = loadGroup(group)
 			loading.set(group, promise)
 
-			// A script that failed, say mid update, gets another go on the next visit.
+			// A script that failed, for example mid update, gets another try on the next visit.
 			promise.catch(() => loading.delete(group))
 		}
 

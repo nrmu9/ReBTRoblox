@@ -7,13 +7,13 @@ import { isId, isRecord } from "@/platform/pageInput"
 import { ready } from "@/util"
 import { waitFor } from "@/dom/watch"
 
-/** The signed-in user's id, -1 when signed out or not known yet. */
+/** -1 when signed out or not known yet. */
 export let loggedInUser = -1
 
-/** Resolves once it is known who is signed in: their id, or -1. */
+/** Resolves once the signed-in user is known. -1 when signed out. */
 export const loggedInUserPromise = deferredPromise<number>()
 
-// The new shell takes this long at most to show the link to your own profile.
+// The new shell takes at most this long to show the link to the user's own profile.
 const SHELL_LINK_WAIT = 10e3
 
 const settle = (userId: number): void => {
@@ -21,7 +21,7 @@ const settle = (userId: number): void => {
 	loggedInUserPromise.$resolve(userId)
 }
 
-/** www: Roblox's user-data meta, or in the new shell the top bar's link to your own profile. */
+/** For www. Reads Roblox's user-data meta, or the top bar's profile link in the new shell. */
 export const watchSignedInUser = (): void => {
 	void waitFor<HTMLMetaElement>('head meta[name="user-data"]').then((meta) => {
 		if (meta) {
@@ -42,16 +42,16 @@ export const watchSignedInUser = (): void => {
 		if (!isNewShell() || !document.body.classList.contains("logged-in")) {
 			loggedInUserPromise.$resolve(-1)
 		} else {
-			// Signed out after all, if the link never shows.
+			// If the link never shows, the user is signed out.
 			setTimeout(() => loggedInUserPromise.$resolve(-1), SHELL_LINK_WAIT)
 		}
 	})
 }
 
-// How long after the page loads Roblox's own answer is waited for, then the waits between our own asks.
+// The first wait is for Roblox's own answer after the page loads. The rest are gaps between retries.
 const AUTH_WAITS = [3e3, 5e3, 15e3, 60e3]
 
-/** create: the answer of Roblox's own auth request says who is signed in, or ours when that isn't seen. */
+/** For create. Reads Roblox's own auth answer, or asks separately when that answer isn't seen. */
 export const watchCreateSignedInUser = (wait: (ms: number) => Promise<void> = delay): Promise<void> => {
 	injectScript.call("hijackAuth")
 

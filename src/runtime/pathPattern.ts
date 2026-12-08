@@ -1,4 +1,4 @@
-/** Matches a manifest path and query the way browsers do: case sensitive. */
+/** Matches a manifest path and query the way browsers do, case sensitive. */
 export const pathPatternMatches = (pattern: string, url: string): boolean => {
 	const escaped = pattern
 		.split("*")

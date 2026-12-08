@@ -8,7 +8,7 @@ import { fetchFile } from "@/api/files"
 interface PageInfo {
 	/** Regexes for routing. */
 	matches: readonly string[]
-	/** Manifest match patterns (dev/build.js). */
+	/** Manifest match patterns for dev/build.js. */
 	paths?: readonly string[]
 	excludePaths?: readonly string[]
 	css: readonly string[]
@@ -29,7 +29,7 @@ export const setCurrentPage = (page: CurrentPage | null): void => {
 
 let pageController = new AbortController()
 
-/** Aborted when Roblox swaps the page; for code that the feature runtime doesn't run. */
+/** Aborted when Roblox swaps the page. For code the feature runtime doesn't run. */
 export const pageSignal = (): AbortSignal => pageController.signal
 
 export const resetPageSignal = (): void => {
@@ -110,7 +110,7 @@ export const insertCSS = (...paths: string[]) => {
 	}
 }
 
-/** Inserts a stylesheet and resolves once it has loaded or failed, or after `timeout` ms. */
+/** Resolves once the stylesheet has loaded or failed, or after `timeout` ms. */
 export const loadCSS = (path: string, timeout: number): Promise<void> => {
 	insertCSS(path)
 	const link = activeStyleSheets[path]
@@ -143,7 +143,7 @@ export const removeCSS = (...paths: string[]) => {
 
 let currentPageCSS: string[] = []
 
-// Injected by the manifest at load; those can't be removed, so they are never added again.
+// Stylesheets the manifest injected at load. They can't be removed, so they are never added again.
 let manifestCSS: Set<string> | null = null
 
 export const updatePageCSS = () => {
@@ -160,7 +160,7 @@ export const updatePageCSS = () => {
 			: [],
 	))
 
-	// Hot reload needs a <link> of our own to reload.
+	// Hot reload needs its own <link> to reload.
 	const added = SETTINGS.get("general.themeHotReload")
 		? cssFiles
 		: cssFiles.filter((path) => !manifest.has(path))
