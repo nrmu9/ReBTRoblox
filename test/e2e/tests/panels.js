@@ -44,7 +44,6 @@ module.exports = [
 				t.fail("the Activity panel should have 5 tabs")
 			}
 
-			// Every tab renders, with its data or with an empty note, and none fails to load.
 			for (const tab of ["recent", "you", "people", "games", "groups"]) {
 				await t.click(`.btr-activity-tabs [data-tab="${tab}"]`)
 				await t.page.waitForFunction(

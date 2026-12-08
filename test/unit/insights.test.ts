@@ -722,7 +722,6 @@ test("Every kind of transaction lands in the breakdowns, none left out or lost",
 		const total = (list: readonly { robux: number }[]) =>
 			list.reduce((sum, entry) => sum + entry.robux, 0)
 
-		// Robux in by where they came from, and out by where they went.
 		assert.equal(total(sourcesOf(incoming)), total(incoming))
 		assert.equal(total(destinationsOf(outgoing)), total(outgoing))
 		const flow = robuxFlowOf(records)
@@ -734,7 +733,6 @@ test("Every kind of transaction lands in the breakdowns, none left out or lost",
 		const [month] = monthlyFlow(records, ["2026-05"])
 		assert.equal(month!.spent + robuxIn(month!) + month!.out, total(records))
 
-		// Each kind under its own name.
 		assert.deepEqual(
 			destinationsOf(outgoing)
 				.map((entry) => entry.label)
@@ -807,7 +805,6 @@ test("The last few months, one month and a picked stretch resolve to local days"
 			[local(2026, 3, 1, 0), local(2026, 4, 1, 0), ["2026-03"]],
 		)
 
-		// A picked stretch keeps its own days, and every month it touches is charted.
 		const picked = resolveRange(
 			{ type: "custom", from: local(2026, 2, 20, 0), to: local(2026, 4, 3, 0) },
 			now,

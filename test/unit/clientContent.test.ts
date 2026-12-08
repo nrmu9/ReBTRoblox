@@ -251,7 +251,6 @@ test("files load from the current client's packages a range at a time", async ()
 
 	assert.deepEqual(bytesOf(await loadClientFile("rbxasset://textures/particles/smoke_main.dds")), smoke)
 
-	// Every request is a range, and none reads a whole package.
 	const ranges = requests.filter((request) => request.includes(".zip"))
 	assert.ok(ranges.every((request) => / bytes=\d+-\d+$/.test(request)))
 	assert.equal(ranges.length, 3)

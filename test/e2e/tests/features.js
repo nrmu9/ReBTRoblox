@@ -177,7 +177,6 @@ module.exports = [
 			await t.click(".btr-explorer-button")
 			await t.expect(`${panel} .btr-explorer-item`, { timeout: 25000 })
 
-			// Every row shown gets Studio's icon, not the old sprite.
 			await t.page
 				.waitForFunction(
 					(panel) => {
@@ -221,7 +220,6 @@ module.exports = [
 			await after("Home", "Robloxclassicred")
 			await after("End", "HatAttachment")
 
-			// The btr- classes of what has focus.
 			const focused = () =>
 				t.page.evaluate(() =>
 					[...(document.activeElement?.classList ?? [])]
@@ -462,14 +460,12 @@ module.exports = [
 			await type("3")
 			await expectPage(3, "typing 3")
 
-			// Past the end goes to the last page.
 			await type("999")
 			await expectPage(start.total, "typing 999")
 			if (!(await t.page.$eval(next, (button) => button.disabled))) {
 				t.fail("Next is enabled on the last page")
 			}
 
-			// Not a number puts the current page back.
 			await type("x")
 			await expectPage(start.total, "typing x")
 		},
@@ -589,7 +585,6 @@ module.exports = [
 			await t.page.evaluate(() => localStorage.removeItem("ReBTRoblox:richLinks"))
 			await t.page.evaluate(addLinks, LINKS)
 
-			// Every kind gets its name and its icon.
 			await t.page
 				.waitForFunction(
 					() =>
@@ -644,7 +639,6 @@ module.exports = [
 				t.fail("a kept link didn't show its kept name first")
 			}
 
-			// The old one is checked again, and its chip takes the new name.
 			await t.page
 				.waitForFunction(
 					(selector, name) => document.querySelector(selector)?.textContent === name,
