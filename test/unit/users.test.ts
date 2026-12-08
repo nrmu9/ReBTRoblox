@@ -4,7 +4,7 @@ import { backgroundScript } from "@/platform/messaging"
 import { arrayOf, field, num } from "@/api/check"
 import { bannedAmong, nameEvents, removedBecause } from "@/features/activity/users"
 import { peopleLabel } from "@/features/activity/labels"
-import type { ActivityEvent } from "@/features/activity/store"
+import type { PeopleEvent, PeopleKind, PeopleReason } from "@/features/activity/events"
 import {
 	displayNameOf,
 	isGone,
@@ -180,7 +180,7 @@ test("events logged without names get them, and the names are stored", async () 
 
 	fakeRoblox((ids) => answer(200, { data: ids.filter((id) => id !== 8003).map(user) }))
 
-	const events: ActivityEvent[] = [
+	const events: PeopleEvent[] = [
 		{ id: 1, userId: 1, at: 1, kind: "followerAdded", otherId: 8001 },
 		{ id: 2, userId: 1, at: 2, kind: "friendAdded", otherId: 8002, name: "kept", displayName: "Kept" },
 		{ id: 3, userId: 1, at: 3, kind: "friendRemoved", otherId: 8003 },
@@ -220,7 +220,7 @@ test("an account Roblox no longer has keeps the name this log last saw, and ever
 
 	fakeRoblox((ids) => answer(200, { data: ids.filter((id) => id < 8102).map(user) }))
 
-	const events: ActivityEvent[] = [
+	const events: PeopleEvent[] = [
 		{ id: 1, userId: 1, at: 1, kind: "friendRemoved", otherId: 8102 },
 		{ id: 2, userId: 1, at: 2, kind: "friendRemoved", otherId: 8103 },
 		{
@@ -267,7 +267,7 @@ test("events that all have names ask for nothing", async () => {
 	const asked = fakeRoblox()
 	const names = await nameEvents([
 		{ id: 1, userId: 1, at: 1, kind: "friendAdded", otherId: 9001, name: "a", displayName: "A" },
-		{ id: 2, userId: 1, at: 2, kind: "profileChanged", field: "description" },
+		{ id: 2, userId: 1, at: 2, kind: "profileChanged", field: "description", before: "", after: "Hi" },
 	])
 
 	assert.equal(asked.length, 0)
@@ -301,7 +301,7 @@ test("banned people are the ones Roblox leaves out when banned users aren't aske
 })
 
 test("a removal caused by a ban or a deletion says so", () => {
-	const removed = (kind: ActivityEvent["kind"], field?: string): ActivityEvent => ({
+	const removed = (kind: PeopleKind, field?: PeopleReason): PeopleEvent => ({
 		userId: 1,
 		at: 1,
 		kind,

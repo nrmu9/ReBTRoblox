@@ -1,4 +1,4 @@
-import type { ActivityEvent } from "@/features/activity/store"
+import { isPeopleEvent, type ActivityEvent, type ProfileField } from "@/features/activity/events"
 import { must } from "@/util"
 
 export const BURST_GAP = 15 * 60e3
@@ -12,7 +12,7 @@ export const itemEvents = <T>(item: LogItem<T>): T[] => (item.burst ? item.event
 export const firstEvent = <T>(item: LogItem<T>): T =>
 	item.burst ? must(item.events[0], "burst event") : item.event
 
-const BURST_FIELDS = new Set([
+const BURST_FIELDS: ReadonlySet<ProfileField> = new Set([
 	"badge",
 	"favoriteAdded",
 	"favoriteRemoved",
@@ -21,23 +21,11 @@ const BURST_FIELDS = new Set([
 	"avatar",
 ])
 
-const PEOPLE_KINDS = new Set<string>([
-	"friendAdded",
-	"friendRemoved",
-	"followerAdded",
-	"followerRemoved",
-	"followingAdded",
-	"followingRemoved",
-	"requestReceived",
-	"requestSent",
-	"requestDeclined",
-])
-
 /** Null for events that always stand alone. */
 export const burstKey = (event: ActivityEvent): string | null =>
-	PEOPLE_KINDS.has(event.kind)
+	isPeopleEvent(event)
 		? `${event.userId}:${event.kind}`
-		: event.kind === "profileChanged" && event.field && BURST_FIELDS.has(event.field)
+		: event.kind === "profileChanged" && BURST_FIELDS.has(event.field)
 			? `${event.userId}:${event.field}`
 			: null
 

@@ -3,6 +3,7 @@ import { api, isApiError, orNull } from "@/api"
 import { SETTINGS } from "@/platform/settings"
 import { contentScript } from "@/platform/messaging"
 import { HttpStatus } from "@/api/http"
+import type { PeopleReason } from "@/features/activity/events"
 
 // The background half. The next Roblox page shows these once, in unfriendToast.ts.
 
@@ -24,7 +25,7 @@ export type UnfriendAlerts = Record<string, UnfriendAlert[]>
 const MOST_WAITING = 20
 
 /** Roblox doesn't say who ended a friendship. Any end not seen here is alerted, worded without saying who. */
-export const endedByThem = (field: string | null | undefined): boolean =>
+export const endedByThem = (field: PeopleReason | null | undefined): boolean =>
 	field !== "you" && field !== "blockedByYou"
 
 const signedInId = async () => (await orNull(api.users.authenticated()))?.id
@@ -69,7 +70,7 @@ if (__BACKGROUND__) {
 export const queueUnfriendAlerts = async (
 	userId: number,
 	removed: readonly number[],
-	field: string | null | undefined,
+	field: PeopleReason | null | undefined,
 ): Promise<void> => {
 	if (!removed.length || !SETTINGS.get("profile.unfriendAlert") || !endedByThem(field)) {
 		return

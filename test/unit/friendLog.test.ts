@@ -8,10 +8,16 @@ import {
 	requestStep,
 	withFriendChange,
 } from "@/features/activity/requestStep"
-import { placeIn, type ActivityEvent } from "@/features/activity/store"
+import { placeIn } from "@/features/activity/store"
+import type { PeopleEvent, PeopleKind, PeopleReason } from "@/features/activity/events"
 
-const event = (kind: ActivityEvent["kind"], field?: string) =>
-	({ userId: 1, at: 0, kind, ...(field ? { field } : {}) }) as ActivityEvent
+const event = (kind: PeopleKind, field?: PeopleReason): PeopleEvent => ({
+	userId: 1,
+	at: 0,
+	kind,
+	otherId: 2,
+	...(field ? { field } : {}),
+})
 
 test("a request is logged once, and corrected when the first look was wrong", () => {
 	assert.equal(requestStep(undefined, "received"), "log")

@@ -3,7 +3,6 @@ import { emit, listen } from "@/dom/btrEvents"
 import { storage, type ActivityProgress } from "@/platform/extensionStorage"
 import { BATCH, chunks } from "@/api/helpers"
 import { delay, must } from "@/util"
-import { isRecord } from "@/api/check"
 import {
 	displayNameOf,
 	nameEvents,
@@ -23,7 +22,13 @@ import { burstKey, firstEvent, groupBursts, itemEvents, openTail } from "@/featu
 import { checkedText, checkNowButton, dayHeading, startOfDay } from "@/features/activity/shared"
 import { openShell, type Shell } from "@/features/activity/shell"
 import { globalSpeedSelect, loadMeter, ownSpeedSelect } from "@/features/activity/speedControl"
-import type { ActivityEvent } from "@/features/activity/store"
+import {
+	isPeopleEvent,
+	type PeopleEvent,
+	type ProfileChangeEvent,
+	type RecentEvent,
+} from "@/features/activity/events"
+import { assertNever } from "@/util/never"
 import { openTracked } from "@/features/activity/trackDialog"
 import { renderYou } from "@/features/activity/you"
 import { dateFormat } from "@/util/date"
@@ -78,62 +83,57 @@ const ownerOf = (userId: number) =>
 			? ({ kind: "game", id: (-userId - 2) / 2 } as const)
 			: ({ kind: "group", id: (-userId - 1) / 2 } as const)
 
-const otherName = (event: ActivityEvent, others: UserNames | null) =>
-	event.displayName || event.name || (others ? displayNameOf(others, must(event.otherId, "other id")) : "")
+const otherName = (event: PeopleEvent, others: UserNames | null) =>
+	event.displayName || event.name || (others ? displayNameOf(others, event.otherId) : "")
 
-const named = (value: unknown) => (value as { name?: string } | undefined)?.name ?? "something"
-
-const summarize = (event: ActivityEvent, ownUserId: number | null, others: UserNames | null): string => {
-	if (event.kind === "profileChanged") {
-		const { before, after } = event
-
-		switch (event.field) {
-			case "name":
-				return `Username changed to @${after}`
-			case "displayName":
-				return `Display name changed to ${after}`
-			case "description":
-				return after ? "Bio changed" : "Bio cleared"
-			case "avatar":
-				return "Avatar changed"
-			case "isBanned":
-				return after ? "Banned" : "Unbanned"
-			case "groupJoined":
-				return `Joined ${named(after)}`
-			case "groupLeft":
-				return `No longer in ${named(before)}`
-			case "groupRole":
-				return `Now ${(isRecord(after) ? after["role"] : undefined) ?? "a new role"} in ${named(after)}`
-			case "badge":
-				return `Earned ${named(after)}`
-			case "favoriteAdded":
-				return `Favorited ${named(after)}`
-			case "favoriteRemoved":
-				return `Unfavorited ${named(before)}`
-			case "friends":
-				return `Friends ${before} → ${after}`
-			case "followers":
-				return `Followers ${before} → ${after}`
-			case "followings":
-				return `Following ${before} → ${after}`
-			default:
-				return "Profile changed"
-		}
+const changeSummary = (event: ProfileChangeEvent): string => {
+	switch (event.field) {
+		case "name":
+			return `Username changed to @${event.after}`
+		case "displayName":
+			return `Display name changed to ${event.after}`
+		case "description":
+			return event.after ? "Bio changed" : "Bio cleared"
+		case "avatar":
+			return "Avatar changed"
+		case "isBanned":
+			return event.after ? "Banned" : "Unbanned"
+		case "groupJoined":
+			return `Joined ${event.after.name}`
+		case "groupLeft":
+			return `No longer in ${event.before.name}`
+		case "groupRole":
+			return `Now ${event.after.role} in ${event.after.name}`
+		case "badge":
+			return `Earned ${event.after.name}`
+		case "favoriteAdded":
+			return `Favorited ${event.after.name}`
+		case "favoriteRemoved":
+			return `Unfavorited ${event.before.name}`
+		case "friends":
+			return `Friends ${event.before} → ${event.after}`
+		case "followers":
+			return `Followers ${event.before} → ${event.after}`
+		case "followings":
+			return `Following ${event.before} → ${event.after}`
+		default:
+			return assertNever(event, "profile change")
 	}
+}
 
-	if (event.kind === "gameUpdated") {
-		return "Updated"
+const summarize = (event: RecentEvent, ownUserId: number | null, others: UserNames | null): string => {
+	switch (event.kind) {
+		case "profileChanged":
+			return changeSummary(event)
+		case "gameUpdated":
+			return "Updated"
+		case "shoutChanged":
+			return "New shout"
+		case "groupGameAdded":
+			return `New game: ${event.after.name ?? "something"}`
+		default:
+			return `${peopleLabel(event, event.userId === ownUserId)} · ${otherName(event, others)}`
 	}
-
-	if (event.kind === "shoutChanged") {
-		return "New shout"
-	}
-
-	if (event.kind === "groupGameAdded") {
-		return `New game: ${named(event.after)}`
-	}
-
-	return `${peopleLabel(event, event.userId === ownUserId)} · ${otherName(event, others)}`
 }
 
 const row = (options: {
@@ -209,7 +209,7 @@ const renderRecent = async (panel: HTMLElement, ownUserId: number | null) => {
 	let before: number | undefined
 	let beforeId: number | undefined
 	let lastDay: number | null = null
-	let pending: ActivityEvent[] = []
+	let pending: RecentEvent[] = []
 	let exhausted = false
 	let anyShown = false
 
@@ -308,21 +308,25 @@ const renderRecent = async (panel: HTMLElement, ownUserId: number | null) => {
 						})
 
 			// Own people events lead with the other person, as the owner's name on each adds nothing.
-			const theirs = (event: ActivityEvent) =>
-				owner.kind === "user" && owner.id === ownUserId && !!event.otherId
+			const theirs = (event: RecentEvent) =>
+				owner.kind === "user" && owner.id === ownUserId && isPeopleEvent(event) && event.otherId
+					? event
+					: null
 
-			const eventRow = (event: ActivityEvent) =>
-				row({
-					thumb: theirs(event) ? { kind: "headshot", id: event.otherId! } : info.thumb,
+			const eventRow = (event: RecentEvent) => {
+				const person = theirs(event)
+
+				return row({
+					thumb: person ? { kind: "headshot", id: person.otherId } : info.thumb,
 					square: owner.kind !== "user",
-					title: theirs(event) ? otherName(event, others) : info.name,
-					href: theirs(event)
-						? event.gone || !others
+					title: person ? otherName(person, others) : info.name,
+					href: person
+						? person.gone || !others
 							? undefined
-							: profileLink(others, must(event.otherId, "other id"))
+							: profileLink(others, person.otherId)
 						: info.href,
 					subtitle: dateFormat(new Date(event.at), clockFormat()),
-					detail: theirs(event) ? peopleLabel(event, true) : summarize(event, ownUserId, others),
+					detail: person ? peopleLabel(person, true) : summarize(event, ownUserId, others),
 					onOpen: () =>
 						owner.kind === "user"
 							? void openActivity(owner.id, info.name, () => false, {
@@ -330,6 +334,7 @@ const renderRecent = async (panel: HTMLElement, ownUserId: number | null) => {
 								})
 							: openTracked(owner.kind, owner.id, info.name, info.href),
 				})
+			}
 
 			if (!item.burst) {
 				return eventRow(first)
@@ -365,8 +370,8 @@ const renderRecent = async (panel: HTMLElement, ownUserId: number | null) => {
 			summary.classList.add("btr-burst-summary")
 			summary.append(chevron())
 
-			if (first.otherId) {
-				const faceRow = faceStack(item.events)
+			if (isPeopleEvent(first) && first.otherId) {
+				const faceRow = faceStack(item.events.filter(isPeopleEvent))
 				faceRow.classList.add("btr-burst-stack-small")
 				fillFaces(faceRow)
 				req(summary, ".btr-friendlog-kind").before(faceRow)

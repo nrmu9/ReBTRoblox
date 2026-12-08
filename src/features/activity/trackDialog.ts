@@ -1,4 +1,3 @@
-import { isRecord } from "@/api/check"
 import { html } from "@/dom/html"
 import { getActivityEvents, getActivityUsage, trackedUsageText } from "@/features/activity/data"
 import { levelOf } from "@/features/activity/budget"
@@ -9,7 +8,8 @@ import { onActivityChange } from "@/features/activity/presence"
 import { heldAt, SAMPLE_HOLD } from "@/features/activity/samples"
 import { checkedAgo, checkNowButton } from "@/features/activity/shared"
 import { openShell } from "@/features/activity/shell"
-import type { ActivityEvent } from "@/features/activity/store"
+import type { EventOfKind, ProfileChangeEvent, SampleEvent, SampleField } from "@/features/activity/events"
+import { assertNever } from "@/util/never"
 import { gameSubject, groupSubject } from "@/features/activity/subjects"
 import { everyText, TRACKED_INTERVALS } from "@/features/activity/schedule"
 import { factorOf } from "@/features/activity/speeds"
@@ -32,25 +32,25 @@ const PERIODS = [
 	["all", "All time"],
 ] as const
 
-const savedOf = (samples: ActivityEvent[], field: string): ChartPoint[] =>
+const savedOf = (samples: SampleEvent[], field: SampleField): ChartPoint[] =>
 	samples
 		.filter((sample) => sample.field === field)
-		.map((sample) => ({ at: sample.at, value: Number(sample.after) }))
+		.map((sample) => ({ at: sample.at, value: sample.after }))
 		.toReversed()
 
 /** A count saved on every check. */
-const pointsOf = (samples: ActivityEvent[], field: string, since: number): ChartPoint[] =>
+const pointsOf = (samples: SampleEvent[], field: SampleField, since: number): ChartPoint[] =>
 	savedOf(samples, field).filter((point) => point.at >= since)
 
 /** A game's count saved only when it changed, filled back in at each check's time. */
-const heldOf = (samples: ActivityEvent[], field: string, since: number): ChartPoint[] =>
+const heldOf = (samples: SampleEvent[], field: SampleField, since: number): ChartPoint[] =>
 	heldAt(
 		savedOf(samples, field),
 		pointsOf(samples, "players", since).map((point) => point.at),
 	)
 
 /** Likes as a share of all votes. */
-const ratingOf = (samples: ActivityEvent[], since: number): ChartPoint[] => {
+const ratingOf = (samples: SampleEvent[], since: number): ChartPoint[] => {
 	const dislikes = new Map(heldOf(samples, "dislikes", since).map((point) => [point.at, point.value]))
 
 	return heldOf(samples, "likes", since)
@@ -160,8 +160,8 @@ const renderOverview = async (
 		const rating = ratingOf(samples, from)
 		const values = players.map((point) => point.value)
 		const peak = players.find((point) => point.value === Math.max(...values))
-		const likes = samples.find((sample) => sample.field === "likes")?.after as number | undefined
-		const dislikes = samples.find((sample) => sample.field === "dislikes")?.after as number | undefined
+		const likes = samples.find((sample) => sample.field === "likes")?.after
+		const dislikes = samples.find((sample) => sample.field === "dislikes")?.after
 
 		cards.append(
 			card("Playing", players.at(-1)?.value.toLocaleString("en-US") ?? "–"),
@@ -221,16 +221,57 @@ const LOG_GROUPS = [
 	["changes", "Name and description"],
 ] as const
 
-const logGroup = (event: ActivityEvent) =>
-	event.kind === "gameUpdated"
-		? "updates"
-		: event.kind === "shoutChanged"
-			? "shouts"
-			: event.kind === "groupGameAdded"
-				? "games"
-				: "changes"
+/** Games and communities only log changes to their names and descriptions. */
+type TrackedChange = Extract<ProfileChangeEvent, { field: "name" | "description" }>
 
-const logEntry = (event: ActivityEvent) => {
+type TrackedLogEvent = EventOfKind<"gameUpdated" | "shoutChanged" | "groupGameAdded"> | TrackedChange
+
+const isTrackedLogEvent = (event: EventOfKind<TrackedLogEvent["kind"]>): event is TrackedLogEvent =>
+	event.kind !== "profileChanged" || event.field === "name" || event.field === "description"
+
+const logGroup = (event: TrackedLogEvent) => {
+	switch (event.kind) {
+		case "gameUpdated":
+			return "updates"
+		case "shoutChanged":
+			return "shouts"
+		case "groupGameAdded":
+			return "games"
+		case "profileChanged":
+			return "changes"
+		default:
+			return assertNever(event, "tracked event")
+	}
+}
+
+const changeEntry = (event: TrackedChange, item: HTMLElement, title: HTMLElement, body: HTMLElement) => {
+	switch (event.field) {
+		case "name":
+			item.prepend(icon("names"))
+			title.textContent = "Renamed"
+			body.append(swap(event.before, event.after))
+			break
+		case "description": {
+			item.prepend(icon("bio"))
+			title.textContent = "Description changed"
+
+			const details = html`<details class="btr-change-details">
+				<summary>Compare</summary>
+				<div class="btr-change-before"></div>
+				<div class="btr-change-after"></div>
+			</details>`
+
+			req(details, ".btr-change-before").textContent = event.before || "(empty)"
+			req(details, ".btr-change-after").textContent = event.after || "(empty)"
+			body.append(details)
+			break
+		}
+		default:
+			assertNever(event, "tracked change")
+	}
+}
+
+const logEntry = (event: TrackedLogEvent) => {
 	const item = html`<div class="btr-change">
 		<div class="btr-change-body">
 			<div class="btr-change-title"></div>
@@ -240,50 +281,43 @@ const logEntry = (event: ActivityEvent) => {
 
 	const title = req(item, ".btr-change-title")
 	const body = req(item, ".btr-change-body")
-	const after = isRecord(event.after) ? event.after : null
 
-	if (event.kind === "gameUpdated") {
-		item.prepend(icon("updates"))
-		title.textContent = "Updated"
-	} else if (event.kind === "shoutChanged") {
-		item.prepend(icon("shouts"))
-		title.append("Shout")
+	switch (event.kind) {
+		case "gameUpdated":
+			item.prepend(icon("updates"))
+			title.textContent = "Updated"
+			break
+		case "shoutChanged": {
+			const { posterId, posterName, body: shout } = event.after
+			item.prepend(icon("shouts"))
+			title.append("Shout")
 
-		if (after?.["posterId"]) {
-			title.append(
-				" by ",
-				html`<a href="/users/${after["posterId"]}/profile">${after["posterName"] ?? "someone"}</a>`,
-			)
+			if (posterId) {
+				title.append(
+					" by ",
+					html`<a href="/users/${posterId}/profile">${posterName ?? "someone"}</a>`,
+				)
+			}
+
+			const text = html`<div class="btr-change-shout"></div>`
+			text.textContent = shout
+			body.append(text)
+			break
 		}
-
-		const text = html`<div class="btr-change-shout"></div>`
-		text.textContent = String(after?.["body"] ?? "")
-		body.append(text)
-	} else if (event.kind === "groupGameAdded") {
-		item.prepend(icon("games"))
-		title.append(
-			"Published ",
-			after?.["placeId"]
-				? html`<a href="/games/${after["placeId"]}">${after["name"]}</a>`
-				: String(after?.["name"] ?? "a game"),
-		)
-	} else if (event.field === "name") {
-		item.prepend(icon("names"))
-		title.textContent = "Renamed"
-		body.append(swap(event.before, event.after))
-	} else {
-		item.prepend(icon("bio"))
-		title.textContent = "Description changed"
-
-		const details = html`<details class="btr-change-details">
-			<summary>Compare</summary>
-			<div class="btr-change-before"></div>
-			<div class="btr-change-after"></div>
-		</details>`
-
-		req(details, ".btr-change-before").textContent = String(event.before || "(empty)")
-		req(details, ".btr-change-after").textContent = String(event.after || "(empty)")
-		body.append(details)
+		case "groupGameAdded": {
+			const { name, placeId } = event.after
+			item.prepend(icon("games"))
+			title.append(
+				"Published ",
+				placeId ? html`<a href="/games/${placeId}">${name}</a>` : (name ?? "a game"),
+			)
+			break
+		}
+		case "profileChanged":
+			changeEntry(event, item, title, body)
+			break
+		default:
+			assertNever(event, "tracked event")
 	}
 
 	// Updates, shouts and new games carry Roblox's own times.
@@ -300,13 +334,14 @@ const renderLog = async (
 	subject: number,
 	state: { group: string },
 ) => {
-	const events =
+	const events = (
 		(await getActivityEvents(subject, [
 			"gameUpdated",
 			"shoutChanged",
 			"groupGameAdded",
 			"profileChanged",
 		])) ?? []
+	).filter(isTrackedLogEvent)
 
 	if (!events.length) {
 		panel.replaceChildren(

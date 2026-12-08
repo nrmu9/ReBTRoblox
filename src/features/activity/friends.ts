@@ -8,7 +8,8 @@ import { pruneReceived, requestStep, withFriendChange } from "@/features/activit
 import { friendIdsOf } from "@/api/helpers"
 import { bannedAmong, namesFor, removedBecause, userNames } from "@/features/activity/users"
 import { queueUnfriendAlerts } from "@/features/activity/unfriendAlert"
-import { announceChange, isFull, openDb, type ActivityEvent } from "@/features/activity/store"
+import { announceChange, isFull, openDb } from "@/features/activity/store"
+import type { PeopleEvent, PeopleKind, PeopleReason } from "@/features/activity/events"
 import { deleteState, getState, setState, type Requests, type StateKey } from "@/features/activity/state"
 import { api, orNull, pages } from "@/api"
 
@@ -29,7 +30,7 @@ const log = async (
 	added: number[],
 	removed: number[],
 	exact: boolean,
-	field?: string | null,
+	field?: PeopleReason | null,
 ) => {
 	if (!added.length && !removed.length) {
 		return
@@ -61,7 +62,7 @@ const log = async (
 			const why =
 				(kind === "friendRemoved" && field !== "you" && removedBecause(names, banned, otherId)) ||
 				field
-			const event: ActivityEvent = {
+			const event: PeopleEvent = {
 				userId,
 				at,
 				kind,
@@ -138,7 +139,7 @@ const incomingRequests = async (): Promise<{ requests: IncomingRequest[]; whole:
 
 const logRequests = async (
 	userId: number,
-	entries: Array<{ kind: ActivityEvent["kind"]; otherId: number; at: number; field?: string }>,
+	entries: Array<{ kind: PeopleKind; otherId: number; at: number; field?: PeopleReason }>,
 ) => {
 	if (!entries.length || (await isFull())) {
 		return
@@ -149,7 +150,8 @@ const logRequests = async (
 	const tx = db.transaction("events", "readwrite")
 
 	for (const entry of entries) {
-		tx.store("events").add({ userId, exact: true, ...entry, ...namesFor(names, entry.otherId) })
+		const event: PeopleEvent = { userId, exact: true, ...entry, ...namesFor(names, entry.otherId) }
+		tx.store("events").add(event)
 	}
 
 	await tx.committed()
@@ -172,9 +174,9 @@ const correctRequest = async (
 	const logged = recent
 		.toReversed()
 		.find(
-			(event) =>
-				event.otherId === otherId &&
-				(event.kind === "requestReceived" || event.kind === "requestSent"),
+			(event): event is PeopleEvent =>
+				(event.kind === "requestReceived" || event.kind === "requestSent") &&
+				event.otherId === otherId,
 		)
 
 	if (logged && logged.kind !== kind) {
@@ -278,7 +280,10 @@ const blockBetween = async (otherId: number): Promise<"blockedYou" | "blockedByY
 	return null
 }
 
-const endedBy = async (otherId: number, yours: string) => {
+const endedBy = async (
+	otherId: number,
+	yours: FriendAction,
+): Promise<Extract<PeopleReason, "you" | "blockedYou" | "blockedByYou"> | null> => {
 	const own = recentOwn(otherId)
 
 	if (own === yours) {
@@ -340,7 +345,7 @@ const onRequestNow = async (ownUserId: number, otherId: number, type: string) =>
 			? "you"
 			: await endedBy(otherId, direction === "sent" ? "unfriend" : "decline")
 		// Roblox pushes the same event for a cancel and a decline, so one not seen here isn't put on either side.
-		const field =
+		const field: PeopleReason | null =
 			(own === "you" && direction === "sent" ? "canceled" : own) ??
 			(direction === "sent" ? "them" : direction === "received" ? "ended" : null)
 
@@ -370,7 +375,7 @@ const onFriendshipNow = async (ownUserId: number, notification: unknown): Promis
 	}
 
 	// Which way the pending request went says who accepted.
-	let field: string | null = null
+	let field: PeopleReason | null = null
 
 	if (added) {
 		const state = await readRequests(ownUserId)

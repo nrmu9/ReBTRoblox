@@ -5,8 +5,13 @@ import type { RobloxUser } from "@/api/endpoints/users"
 import { retryDelay } from "@/platform/rateLimit"
 import { delay } from "@/util/delay"
 import { backgroundScript } from "@/platform/messaging"
-import type { ActivityEvent, EventNames, FoundName } from "@/features/activity/store"
-import { must } from "@/util"
+import type { EventNames, FoundName } from "@/features/activity/store"
+import {
+	isPeopleEvent,
+	type ActivityEvent,
+	type PeopleEvent,
+	type PeopleReason,
+} from "@/features/activity/events"
 import { isRateLimited, isServerError } from "@/api/http"
 // Banned users included, so a log can show who someone was even after they are gone.
 
@@ -129,7 +134,7 @@ export const userNames = async (userIds: readonly number[], wait = delay): Promi
 export const namesFor = (
 	names: UserNames,
 	id: number,
-): Pick<ActivityEvent, "name" | "displayName" | "gone"> => {
+): Pick<PeopleEvent, "name" | "displayName" | "gone"> => {
 	const name = names.get(id)
 
 	return {
@@ -160,7 +165,11 @@ export const bannedAmong = async (
 }
 
 /** Why someone left a list when it was their account, not them: "banned" or "deleted". */
-export const removedBecause = (names: UserNames, banned: Set<number>, id: number): string | undefined =>
+export const removedBecause = (
+	names: UserNames,
+	banned: Set<number>,
+	id: number,
+): Extract<PeopleReason, "banned" | "deleted"> | undefined =>
 	banned.has(id) ? "banned" : isGone(names, id) ? "deleted" : undefined
 
 /** True for an account Roblox no longer has, named or not. */
@@ -186,17 +195,18 @@ export const profileLink = (names: UserNames, id: number): string | undefined =>
 
 /** Looks up people events logged without names, puts the names on them and stores them for next time. */
 export const nameEvents = async (events: readonly ActivityEvent[]): Promise<UserNames> => {
-	const unnamed = events.filter((event) => event.otherId && !event.name)
+	const people = events.filter(isPeopleEvent)
+	const unnamed = people.filter((event) => event.otherId && !event.name)
 
 	if (!unnamed.length) {
 		return new Map()
 	}
 
-	const names = await userNames(unnamed.map((event) => must(event.otherId, "other id")))
+	const names = await userNames(unnamed.map((event) => event.otherId))
 	const found: EventNames[] = []
 
 	// Every event about someone gone is marked, not only the ones that needed a name.
-	for (const event of events) {
+	for (const event of people) {
 		if (!event.otherId) {
 			continue
 		}

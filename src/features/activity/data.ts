@@ -2,7 +2,8 @@ import { isRecord, str } from "@/api/check"
 import { idsAt } from "@/features/activity/lists"
 import { backgroundScript } from "@/platform/messaging"
 import { SETTINGS } from "@/platform/settings"
-import type { ActivityEvent, ActivityUsage } from "@/features/activity/store"
+import type { ActivityUsage } from "@/features/activity/store"
+import { ofKinds, type ActivityEvent, type EventKind, type EventOfKind } from "@/features/activity/events"
 import { levelOf } from "@/features/activity/budget"
 import { storage } from "@/platform/extensionStorage"
 import { btrLocalStorage } from "@/platform/localStorage"
@@ -295,8 +296,24 @@ export const importBackup = async (
 	return result
 }
 
-export const getActivityEvents = (userId: number, kinds?: ActivityEvent["kind"][], since?: number) =>
-	backgroundScript.ask("activityEvents", { userId, kinds, ...(since ? { since } : {}) })
+export function getActivityEvents(userId: number): Promise<ActivityEvent[] | null>
+export function getActivityEvents<K extends EventKind>(
+	userId: number,
+	kinds: readonly K[],
+	since?: number,
+): Promise<Array<EventOfKind<K>> | null>
+export async function getActivityEvents(
+	userId: number,
+	kinds?: readonly EventKind[],
+	since?: number,
+): Promise<ActivityEvent[] | null> {
+	const events = await backgroundScript.ask("activityEvents", {
+		userId,
+		kinds,
+		...(since ? { since } : {}),
+	})
+	return (events && kinds ? ofKinds(events, kinds) : events) ?? null
+}
 
 // One decimal, dropped when it is zero, as in 250 MB and 12.4 MB.
 const oneDecimal = (value: number) => String(Number(value.toFixed(1)))

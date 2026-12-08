@@ -6,7 +6,19 @@ import { clockFormat } from "@/util/clock"
 import { getActivityEvents, getWatchChecks } from "@/features/activity/data"
 import { displayNameOf, isGone, nameEvents, type UserNames } from "@/features/activity/users"
 import { onList } from "@/features/activity/lists"
-import type { ActivityEvent } from "@/features/activity/store"
+import {
+	fieldOf,
+	isCountChange,
+	PEOPLE_KINDS,
+	type ActivityEvent,
+	type CountChangeEvent,
+	type CountField,
+	type Favorite,
+	type PeopleEvent,
+	type ProfileChangeEvent,
+	type WornItems,
+} from "@/features/activity/events"
+import { assertNever } from "@/util/never"
 import { checkedLine, checkNowButton, startOfDay, PAGE_ROWS, dayHeading } from "@/features/activity/shared"
 import { lineChart, type ChartPoint } from "@/features/activity/chart"
 import { on } from "@/dom/events"
@@ -58,26 +70,26 @@ export interface LogState {
 	open?: Set<string>
 }
 
-interface LogOptions {
+interface LogOptions<E extends ActivityEvent> {
 	panel: HTMLElement
-	events: ActivityEvent[]
+	events: E[]
 	/** [key, label] pairs, the first being everything. */
 	groups: ReadonlyArray<readonly [string, string]>
-	groupOf: (event: ActivityEvent) => string
-	entry: (event: ActivityEvent) => HTMLElement
+	groupOf: (event: E) => string
+	entry: (event: E) => HTMLElement
 	/** Kept across rebuilds, so a live update stays on the chosen filter, search and open bursts. */
 	state: LogState
 	intro?: HTMLElement
 	hideEmpty?: boolean
 	onPage?: (entries: HTMLElement[]) => void
 	/** The row a burst folds into, which toggles it. */
-	burst?: (events: ActivityEvent[]) => HTMLElement
-	search?: { placeholder: string; text: (event: ActivityEvent) => string }
+	burst?: (events: E[]) => HTMLElement
+	search?: { placeholder: string; text: (event: E) => string }
 }
 
-interface Burst {
+interface Burst<E extends ActivityEvent> {
 	key: string
-	events: ActivityEvent[]
+	events: E[]
 	summary: HTMLElement
 	rows: HTMLElement
 	entries: HTMLElement[] | null
@@ -87,7 +99,7 @@ interface Burst {
 
 const burstId = (events: ActivityEvent[]) => {
 	const oldest = must(events.at(-1), "burst event")
-	return `${oldest.kind}:${oldest.field ?? ""}:${oldest.id ?? oldest.at}`
+	return `${oldest.kind}:${fieldOf(oldest) ?? ""}:${oldest.id ?? oldest.at}`
 }
 
 export const timeRange = (events: ActivityEvent[]) => {
@@ -158,10 +170,10 @@ const searchBox = (placeholder: string, value: string, onInput: (value: string) 
 }
 
 /** Filters only show and hide what is built, so switching never reloads or redraws it. */
-export const buildLog = (options: LogOptions) => {
+export const buildLog = <E extends ActivityEvent>(options: LogOptions<E>) => {
 	const { panel, events, groups, groupOf, entry, state } = options
 	const allGroup = groups[0]?.[0]
-	const items: LogItem<ActivityEvent>[] = options.burst
+	const items: LogItem<E>[] = options.burst
 		? groupBursts(events, { keyOf: burstKey, dayOf: startOfDay })
 		: events.map((event) => ({ burst: false, event }))
 	const toolbar = html`<div class="btr-friendlog-filters" role="group" aria-label="Show"></div>`
@@ -169,15 +181,15 @@ export const buildLog = (options: LogOptions) => {
 	const empty = html`<p class="btr-activity-empty" hidden>Nothing here yet.</p>`
 	const more = html<HTMLButtonElement>`<button type="button" class="btr-activity-more">Show more</button>`
 	const chips: HTMLElement[] = []
-	const children: Array<{ element: HTMLElement; item?: LogItem<ActivityEvent> }> = []
-	const bursts: Burst[] = []
-	const texts = new Map<ActivityEvent, string>()
+	const children: Array<{ element: HTMLElement; item?: LogItem<E> }> = []
+	const bursts: Burst<E>[] = []
+	const texts = new Map<E, string>()
 	const open = (state.open ??= new Set())
 	let words: string[] = []
 	let built = 0
 	let lastDay = -1
 
-	const found = (event: ActivityEvent) => {
+	const found = (event: E) => {
 		if (!words.length || !options.search) {
 			return true
 		}
@@ -192,11 +204,10 @@ export const buildLog = (options: LogOptions) => {
 		return words.every((word) => text.includes(word))
 	}
 
-	const shows = (event: ActivityEvent) =>
-		(state.group === allGroup || groupOf(event) === state.group) && found(event)
-	const visible = (item: LogItem<ActivityEvent>) => itemEvents(item).some(shows)
+	const shows = (event: E) => (state.group === allGroup || groupOf(event) === state.group) && found(event)
+	const visible = (item: LogItem<E>) => itemEvents(item).some(shows)
 
-	const fill = (burst: Burst) => {
+	const fill = (burst: Burst<E>) => {
 		if (!burst.entries) {
 			burst.entries = burst.events.map(entry)
 			burst.rows.append(...burst.entries)
@@ -206,7 +217,7 @@ export const buildLog = (options: LogOptions) => {
 		return burst.entries
 	}
 
-	const showBurst = (burst: Burst) => {
+	const showBurst = (burst: Burst<E>) => {
 		const matched = words.length ? burst.events.filter(found).length : 0
 		burst.matches.hidden = !matched
 		burst.matches.textContent = `${matched.toLocaleString("en-US")} ${matched === 1 ? "match" : "matches"}`
@@ -223,8 +234,8 @@ export const buildLog = (options: LogOptions) => {
 		}
 	}
 
-	const makeBurst = (events: ActivityEvent[]) => {
-		const burst: Burst = {
+	const makeBurst = (events: E[]) => {
+		const burst: Burst<E> = {
 			key: burstId(events),
 			events,
 			summary: options.burst!(events),
@@ -397,26 +408,25 @@ const PEOPLE_GROUPS = [
 	["requests", "Requests"],
 ] as const
 
-const PEOPLE_KINDS: ActivityEvent["kind"][] = [
-	"friendAdded",
-	"friendRemoved",
-	"followerAdded",
-	"followerRemoved",
-	"followingAdded",
-	"followingRemoved",
-	"requestReceived",
-	"requestSent",
-	"requestDeclined",
-]
-
-const peopleGroup = (event: ActivityEvent) =>
-	event.kind.startsWith("friend")
-		? "friends"
-		: event.kind.startsWith("follower")
-			? "followers"
-			: event.kind.startsWith("request")
-				? "requests"
-				: "following"
+const peopleGroup = (event: PeopleEvent) => {
+	switch (event.kind) {
+		case "friendAdded":
+		case "friendRemoved":
+			return "friends"
+		case "followerAdded":
+		case "followerRemoved":
+			return "followers"
+		case "followingAdded":
+		case "followingRemoved":
+			return "following"
+		case "requestReceived":
+		case "requestSent":
+		case "requestDeclined":
+			return "requests"
+		default:
+			return assertNever(event.kind, "people event")
+	}
+}
 
 /** Names for people logged without them, looked up as the log shows. */
 interface LogNames {
@@ -426,12 +436,10 @@ interface LogNames {
 	waiting: Array<() => void>
 }
 
-const otherIdOf = (event: ActivityEvent) => must(event.otherId, "other id")
+const personName = (event: PeopleEvent, names: LogNames) =>
+	event.displayName || event.name || (names.done ? displayNameOf(names.found, event.otherId) : "")
 
-const personName = (event: ActivityEvent, names: LogNames) =>
-	event.displayName || event.name || (names.done ? displayNameOf(names.found, otherIdOf(event)) : "")
-
-const whenNamed = (events: ActivityEvent[], names: LogNames, paint: () => void) => {
+const whenNamed = (events: PeopleEvent[], names: LogNames, paint: () => void) => {
 	paint()
 
 	if (!names.done && events.some((event) => !event.name)) {
@@ -447,14 +455,14 @@ export const burstStack = (images: HTMLElement[]) => {
 	return stack
 }
 
-export const faceStack = (events: ActivityEvent[]) =>
+export const faceStack = (events: PeopleEvent[]) =>
 	burstStack(
 		[...new Set(events.map((event) => event.otherId))].map(
 			(id) => html`<img class="btr-friendlog-avatar" alt="" data-user="${id}" />`,
 		),
 	)
 
-const friendBurst = (events: ActivityEvent[], isOwn: boolean, names: LogNames) => {
+const friendBurst = (events: PeopleEvent[], isOwn: boolean, names: LogNames) => {
 	const first = must(events[0], "burst event")
 	const summary = html`<button
 		type="button"
@@ -484,7 +492,7 @@ const friendBurst = (events: ActivityEvent[], isOwn: boolean, names: LogNames) =
 
 const loadFaces = (entries: HTMLElement[]) => entries.forEach(fillFaces)
 
-const friendEntry = (event: ActivityEvent, isOwn: boolean, names: LogNames) => {
+const friendEntry = (event: PeopleEvent, isOwn: boolean, names: LogNames) => {
 	const row = html`<a
 		class="btr-friendlog-row"
 		href="/users/${event.otherId}/profile"
@@ -508,7 +516,7 @@ const friendEntry = (event: ActivityEvent, isOwn: boolean, names: LogNames) => {
 		req(row, ".btr-friendlog-name").textContent = personName(event, names)
 		req(row, ".btr-friendlog-username").textContent = event.name ? `@${event.name}` : ""
 
-		if (event.gone || isGone(names.found, otherIdOf(event))) {
+		if (event.gone || isGone(names.found, event.otherId)) {
 			row.removeAttribute("href")
 		}
 	})
@@ -517,7 +525,7 @@ const friendEntry = (event: ActivityEvent, isOwn: boolean, names: LogNames) => {
 }
 
 /** Each change holds until the next. The first change's before value starts the line. */
-const countPoints = (changes: ActivityEvent[]): ChartPoint[] => {
+const countPoints = (changes: CountChangeEvent[]): ChartPoint[] => {
 	const oldest = changes.toReversed()
 	const first = oldest[0]
 
@@ -526,12 +534,12 @@ const countPoints = (changes: ActivityEvent[]): ChartPoint[] => {
 	}
 
 	return [
-		{ at: first.at - 1, value: Number(first.before) },
-		...oldest.map((change) => ({ at: change.at, value: Number(change.after) })),
+		{ at: first.at - 1, value: first.before },
+		...oldest.map((change) => ({ at: change.at, value: change.after })),
 	].filter((point) => Number.isFinite(point.value))
 }
 
-const countCharts = (changes: ActivityEvent[]) => {
+const countCharts = (changes: CountChangeEvent[]) => {
 	const friends = countPoints(changes.filter((change) => change.field === "friends"))
 	const followers = countPoints(changes.filter((change) => change.field === "followers"))
 	const followings = countPoints(changes.filter((change) => change.field === "followings"))
@@ -561,9 +569,7 @@ const countCharts = (changes: ActivityEvent[]) => {
 export const renderFriends = async (panel: HTMLElement, userId: number, isOwn: boolean, state: LogState) => {
 	const [events, counts, checks] = await Promise.all([
 		getActivityEvents(userId, PEOPLE_KINDS).then((list) => list ?? []),
-		getActivityEvents(userId, ["profileChanged"]).then((list) =>
-			(list ?? []).filter((change) => change.field && COUNT_FIELDS.has(change.field)),
-		),
+		getActivityEvents(userId, ["profileChanged"]).then((list) => (list ?? []).filter(isCountChange)),
 		getWatchChecks(userId),
 	])
 
@@ -638,9 +644,7 @@ export const renderFriends = async (panel: HTMLElement, userId: number, isOwn: b
 	})
 }
 
-// Counts logged as profile changes. Friends are logged only when their list can't show who came or went.
-const COUNT_FIELDS = new Set(["friends", "followers", "followings"])
-const COUNT_NAMES: Record<string, string> = {
+const COUNT_NAMES: Record<CountField, string> = {
 	friends: "Friends",
 	followers: "Followers",
 	followings: "Following",
@@ -680,24 +684,37 @@ const CHANGE_GROUPS = [
 	["account", "Account"],
 ] as const
 
-const groupOf = (event: ActivityEvent) =>
-	event.field === "name" || event.field === "displayName"
-		? "names"
-		: event.field === "description"
-			? "bio"
-			: event.field === "avatar"
-				? "avatar"
-				: event.field === "groupJoined" || event.field === "groupLeft" || event.field === "groupRole"
-					? "communities"
-					: event.field === "badge"
-						? "badges"
-						: event.field === "favoriteAdded" || event.field === "favoriteRemoved"
-							? "favorites"
-							: event.field === "friends"
-								? "friends"
-								: event.field === "followers" || event.field === "followings"
-									? "followers"
-									: "account"
+type ChangeGroup = Exclude<(typeof CHANGE_GROUPS)[number][0], "all">
+
+const groupOf = (event: ProfileChangeEvent): ChangeGroup => {
+	switch (event.field) {
+		case "name":
+		case "displayName":
+			return "names"
+		case "description":
+			return "bio"
+		case "avatar":
+			return "avatar"
+		case "groupJoined":
+		case "groupLeft":
+		case "groupRole":
+			return "communities"
+		case "badge":
+			return "badges"
+		case "favoriteAdded":
+		case "favoriteRemoved":
+			return "favorites"
+		case "friends":
+			return "friends"
+		case "followers":
+		case "followings":
+			return "followers"
+		case "isBanned":
+			return "account"
+		default:
+			return assertNever(event, "profile change")
+	}
+}
 
 export const icon = (name: IconName) =>
 	html`<span class="btr-change-icon" data-icon="${name}" aria-hidden="true">
@@ -713,43 +730,55 @@ export const icon = (name: IconName) =>
 		</svg>
 	</span>`
 
-export const swap = (before: unknown, after: unknown) => {
+export const swap = (before: string, after: string) => {
 	const line = html`<div class="btr-change-swap">
 		<span class="btr-change-old"></span>
 		<span aria-label="changed to">→</span>
 		<span class="btr-change-new"></span>
 	</div>`
 
-	req(line, ".btr-change-old").textContent = String(before ?? "")
-	req(line, ".btr-change-new").textContent = String(after ?? "")
+	req(line, ".btr-change-old").textContent = before
+	req(line, ".btr-change-new").textContent = after
 	return line
 }
 
-const changeIcon = (event: ActivityEvent) =>
+const changeIcon = (event: ProfileChangeEvent): IconName =>
 	event.field === "groupJoined" ? "joined" : event.field === "groupLeft" ? "left" : groupOf(event)
 
-const changeThumb = (event: ActivityEvent): ["badge" | "place" | "asset", number] | null => {
-	const value = (event.field === "favoriteRemoved" ? event.before : event.after) as
-		{ id: number; kind?: string; placeId?: number } | undefined
+type ChangeThumb = ["badge" | "place" | "asset", number]
 
-	if (event.field === "badge" && value) {
-		return ["badge", value.id]
+const favoriteThumb = (favorite: Favorite): ChangeThumb | null =>
+	favorite.kind === "item" ? ["asset", favorite.id] : favorite.placeId ? ["place", favorite.placeId] : null
+
+const changeThumb = (event: ProfileChangeEvent): ChangeThumb | null => {
+	switch (event.field) {
+		case "badge":
+			return ["badge", event.after.id]
+		case "favoriteAdded":
+			return favoriteThumb(event.after)
+		case "favoriteRemoved":
+			return favoriteThumb(event.before)
+		default:
+			return null
 	}
-
-	if (event.field === "favoriteAdded" || event.field === "favoriteRemoved") {
-		return value?.kind === "item" ? ["asset", value.id] : value?.placeId ? ["place", value.placeId] : null
-	}
-
-	return null
 }
 
-const changeName = (event: ActivityEvent) =>
-	(
-		(event.field === "favoriteRemoved" || event.field === "groupLeft" ? event.before : event.after) as
-			{ name?: string } | undefined
-	)?.name
+const changeName = (event: ProfileChangeEvent): string | undefined => {
+	switch (event.field) {
+		case "groupLeft":
+		case "favoriteRemoved":
+			return event.before.name
+		case "groupJoined":
+		case "groupRole":
+		case "badge":
+		case "favoriteAdded":
+			return event.after.name
+		default:
+			return undefined
+	}
+}
 
-const changeBurst = (events: ActivityEvent[]) => {
+const changeBurst = (events: ProfileChangeEvent[]) => {
 	const first = must(events[0], "burst event")
 	const summary = html`<button type="button" class="btr-change btr-burst-summary" aria-expanded="false">
 		<span class="btr-change-body">
@@ -774,7 +803,7 @@ const changeBurst = (events: ActivityEvent[]) => {
 			img.dataset[thumb[0]] = String(thumb[1])
 			img.classList.toggle("btr-change-thumb", thumb[0] !== "badge")
 			images.push(img)
-		} else if (event.field === "avatar" && typeof event.after === "string") {
+		} else if (event.field === "avatar") {
 			images.push(html`<img class="btr-change-badge" alt="" src="${event.after}" />`)
 		}
 
@@ -788,7 +817,31 @@ const changeBurst = (events: ActivityEvent[]) => {
 	return summary
 }
 
-const changeEntry = (event: ActivityEvent) => {
+const wornLines = (body: HTMLElement, items: WornItems) => {
+	for (const [label, list] of [
+		["Put on", items.added],
+		["Took off", items.removed],
+	] as const) {
+		if (!list.length) {
+			continue
+		}
+
+		const line = html`<div class="btr-change-sub"></div>`
+		line.append(`${label} `)
+
+		list.forEach((piece, i) => {
+			if (i > 0) {
+				line.append(", ")
+			}
+
+			line.append(html`<a href="/catalog/${piece.id}">${piece.name}</a>`)
+		})
+
+		body.append(line)
+	}
+}
+
+const changeEntry = (event: ProfileChangeEvent) => {
 	const iconName = changeIcon(event)
 
 	const item = html`<div class="btr-change" data-icon="${iconName}">
@@ -803,135 +856,131 @@ const changeEntry = (event: ActivityEvent) => {
 	const title = req(item, ".btr-change-title")
 	const body = req(item, ".btr-change-body")
 
-	if (event.field === "name") {
-		title.textContent = "Username changed"
-		body.append(swap(`@${event.before}`, `@${event.after}`))
-	} else if (event.field === "displayName") {
-		title.textContent = "Display name changed"
-		body.append(swap(event.before, event.after))
-	} else if (event.field === "description") {
-		title.textContent = event.after ? "Bio changed" : "Bio cleared"
+	switch (event.field) {
+		case "name":
+			title.textContent = "Username changed"
+			body.append(swap(`@${event.before}`, `@${event.after}`))
+			break
+		case "displayName":
+			title.textContent = "Display name changed"
+			body.append(swap(event.before, event.after))
+			break
+		case "description": {
+			title.textContent = event.after ? "Bio changed" : "Bio cleared"
 
-		const details = html`<details class="btr-change-details">
-			<summary>Compare</summary>
-			<div class="btr-change-before"></div>
-			<div class="btr-change-after"></div>
-		</details>`
+			const details = html`<details class="btr-change-details">
+				<summary>Compare</summary>
+				<div class="btr-change-before"></div>
+				<div class="btr-change-after"></div>
+			</details>`
 
-		req(details, ".btr-change-before").textContent = String(event.before || "(empty)")
-		req(details, ".btr-change-after").textContent = String(event.after || "(empty)")
-		body.append(details)
-	} else if (event.field === "avatar") {
-		title.textContent = "Avatar changed"
-
-		const images = html`<div class="btr-change-avatars">
-			<figure>
-				<img alt="" src="${event.before}" />
-				<figcaption>Before</figcaption>
-			</figure>
-			<span aria-hidden="true">→</span>
-			<figure>
-				<img alt="" src="${event.after}" />
-				<figcaption>After</figcaption>
-			</figure>
-		</div>`
-
-		// Roblox keeps these images for 30 days.
-		for (const img of findAll(images, "img")) {
-			on(img, "error", () => img.closest("figure")?.classList.add("btr-change-expired"))
+			req(details, ".btr-change-before").textContent = event.before || "(empty)"
+			req(details, ".btr-change-after").textContent = event.after || "(empty)"
+			body.append(details)
+			break
 		}
+		case "avatar": {
+			title.textContent = "Avatar changed"
 
-		body.append(images)
+			const images = html`<div class="btr-change-avatars">
+				<figure>
+					<img alt="" src="${event.before}" />
+					<figcaption>Before</figcaption>
+				</figure>
+				<span aria-hidden="true">→</span>
+				<figure>
+					<img alt="" src="${event.after}" />
+					<figcaption>After</figcaption>
+				</figure>
+			</div>`
 
-		for (const [label, items] of [
-			["Put on", event.items?.added],
-			["Took off", event.items?.removed],
-		] as const) {
-			if (!items?.length) {
-				continue
+			// Roblox keeps these images for 30 days.
+			for (const img of findAll(images, "img")) {
+				on(img, "error", () => img.closest("figure")?.classList.add("btr-change-expired"))
 			}
 
-			const line = html`<div class="btr-change-sub"></div>`
-			line.append(`${label} `)
+			body.append(images)
 
-			items.forEach((piece, i) => {
-				if (i > 0) {
-					line.append(", ")
-				}
+			if (event.items) {
+				wornLines(body, event.items)
+			}
 
-				line.append(html`<a href="/catalog/${piece.id}">${piece.name}</a>`)
-			})
-
-			body.append(line)
+			break
 		}
-	} else if (event.field === "groupJoined" || event.field === "groupLeft") {
-		const { id, name } = (event.field === "groupJoined" ? event.after : event.before) as {
-			id: number
-			name: string
+		case "groupJoined":
+		case "groupLeft": {
+			const { id, name } = event.field === "groupJoined" ? event.after : event.before
+
+			title.append(
+				// Leaving and being removed look the same.
+				event.field === "groupJoined" ? "Joined " : "No longer in ",
+				html`<a href="/communities/${id}">${name}</a>`,
+			)
+			break
 		}
+		case "badge": {
+			const badge = event.after
 
-		title.append(
-			// Leaving and being removed look the same.
-			event.field === "groupJoined" ? "Joined " : "No longer in ",
-			html`<a href="/communities/${id}">${name}</a>`,
-		)
-	} else if (event.field === "badge") {
-		const badge = event.after as { id: number; name: string; placeId?: number; gameName?: string }
+			title.append("Earned ", html`<a href="/badges/${badge.id}">${badge.name}</a>`)
 
-		title.append("Earned ", html`<a href="/badges/${badge.id}">${badge.name}</a>`)
+			if (badge.placeId) {
+				const game = html`<div class="btr-change-sub"></div>`
+				game.append("in ")
+				game.append(html`<a href="/games/${badge.placeId}">${badge.gameName || "an experience"}</a>`)
+				body.append(game)
+			}
 
-		if (badge.placeId) {
-			const game = html`<div class="btr-change-sub"></div>`
-			game.append("in ")
-			game.append(html`<a href="/games/${badge.placeId}">${badge.gameName || "an experience"}</a>`)
-			body.append(game)
+			item.dataset["badge"] = String(badge.id)
+			break
 		}
+		case "favoriteAdded":
+		case "favoriteRemoved": {
+			const favorite = event.field === "favoriteAdded" ? event.after : event.before
+			const href =
+				favorite.kind === "game"
+					? favorite.placeId
+						? `/games/${favorite.placeId}`
+						: null
+					: `/catalog/${favorite.id}`
 
-		item.dataset["badge"] = String(badge.id)
-	} else if (event.field === "favoriteAdded" || event.field === "favoriteRemoved") {
-		const favorite = (event.field === "favoriteAdded" ? event.after : event.before) as {
-			kind: "game" | "item"
-			id: number
-			name: string
-			placeId?: number
+			title.append(
+				event.field === "favoriteAdded" ? "Favorited " : "Unfavorited ",
+				href ? html`<a href="${href}">${favorite.name}</a>` : favorite.name,
+			)
+
+			if (favorite.kind === "game" && favorite.placeId) {
+				item.dataset["place"] = String(favorite.placeId)
+			} else if (favorite.kind === "item") {
+				item.dataset["asset"] = String(favorite.id)
+			}
+
+			break
 		}
-		const href =
-			favorite.kind === "game"
-				? favorite.placeId
-					? `/games/${favorite.placeId}`
-					: null
-				: `/catalog/${favorite.id}`
+		case "friends":
+		case "followers":
+		case "followings": {
+			const { before, after } = event
+			const change = after - before
 
-		title.append(
-			event.field === "favoriteAdded" ? "Favorited " : "Unfavorited ",
-			href ? html`<a href="${href}">${favorite.name}</a>` : favorite.name,
-		)
-
-		if (favorite.kind === "game" && favorite.placeId) {
-			item.dataset["place"] = String(favorite.placeId)
-		} else if (favorite.kind === "item") {
-			item.dataset["asset"] = String(favorite.id)
+			title.textContent = `${COUNT_NAMES[event.field]} ${before.toLocaleString("en-US")} → ${after.toLocaleString("en-US")}`
+			body.append(html`<div class="btr-change-sub">${change > 0 ? `+${change}` : String(change)}</div>`)
+			break
 		}
-	} else if (event.field && COUNT_FIELDS.has(event.field)) {
-		const before = Number(event.before)
-		const after = Number(event.after)
-		const change = after - before
+		case "groupRole": {
+			const { before, after } = event
 
-		title.textContent = `${COUNT_NAMES[event.field]} ${before.toLocaleString("en-US")} → ${after.toLocaleString("en-US")}`
-		body.append(html`<div class="btr-change-sub">${change > 0 ? `+${change}` : String(change)}</div>`)
-	} else if (event.field === "groupRole") {
-		const before = event.before as { id: number; name: string; role: string; rank: number }
-		const after = event.after as { id: number; name: string; role: string; rank: number }
-
-		title.append(
-			after.rank > before.rank ? "Promoted in " : "Demoted in ",
-			html`<a href="/communities/${after.id}">${after.name}</a>`,
-		)
-		body.append(swap(before.role, after.role))
-	} else if (event.field === "isBanned") {
-		title.textContent = event.after ? "Account banned" : "Account unbanned"
-	} else {
-		title.textContent = `${event.field} changed`
+			title.append(
+				after.rank > before.rank ? "Promoted in " : "Demoted in ",
+				html`<a href="/communities/${after.id}">${after.name}</a>`,
+			)
+			body.append(swap(before.role, after.role))
+			break
+		}
+		case "isBanned":
+			title.textContent = event.after ? "Account banned" : "Account unbanned"
+			break
+		default:
+			assertNever(event, "profile change")
 	}
 
 	return item
@@ -975,8 +1024,8 @@ export const renderChanges = async (panel: HTMLElement, userId: number, state: L
 	note.append(...checkNow())
 
 	// Searching reads the built row's text, and the row is kept for when it is shown.
-	const made = new Map<ActivityEvent, HTMLElement>()
-	const entryOf = (event: ActivityEvent) => {
+	const made = new Map<ProfileChangeEvent, HTMLElement>()
+	const entryOf = (event: ProfileChangeEvent) => {
 		let item = made.get(event)
 
 		if (!item) {

@@ -115,7 +115,7 @@ export interface BackgroundMessages {
 	activityClear: { data: number | null; answer: Nothing | null }
 	activityClearUser: { data: number; answer: Nothing | null }
 	activityEvents: {
-		data: { userId: number; kinds?: ActivityEvent["kind"][] | undefined; since?: number }
+		data: { userId: number; kinds?: readonly ActivityEvent["kind"][] | undefined; since?: number }
 		answer: ActivityEvent[] | null
 	}
 	activityRecent: {

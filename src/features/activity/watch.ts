@@ -6,7 +6,8 @@ import { everyMinute } from "@/platform/everyMinute"
 import { must } from "@/util"
 import { awakeDelay } from "@/features/activity/awake"
 import { pruneOlder } from "@/features/activity/requestStep"
-import { announceChange, isFull, openDb, type ActivityEvent } from "@/features/activity/store"
+import { announceChange, isFull, openDb } from "@/features/activity/store"
+import type { ActivityEvent, PeopleKind, ProfileChange } from "@/features/activity/events"
 import {
 	getState,
 	setState,
@@ -251,10 +252,7 @@ const checkBadges = async (userId: number) => {
 	return true
 }
 
-const logChanges = async (
-	userId: number,
-	changes: Array<Pick<ActivityEvent, "field" | "before" | "after" | "items">>,
-) => {
+const logChanges = async (userId: number, changes: ProfileChange[]) => {
 	if (!changes.length || (await isFull())) {
 		return
 	}
@@ -325,7 +323,7 @@ const checkFavorites = async (userId: number) => {
 		return games !== null
 	}
 
-	const changes: Array<Pick<ActivityEvent, "field" | "before" | "after">> = []
+	const changes: ProfileChange[] = []
 
 	const compare = (
 		kind: "game" | "item",
@@ -336,11 +334,19 @@ const checkFavorites = async (userId: number) => {
 		const { added, removed } = favoriteDiff(Object.keys(was), Object.keys(now), cut)
 
 		for (const id of added) {
-			changes.push({ field: "favoriteAdded", after: { kind, id: Number(id), ...now[id] } })
+			const entry = now[id]
+
+			if (entry) {
+				changes.push({ field: "favoriteAdded", after: { kind, id: Number(id), ...entry } })
+			}
 		}
 
 		for (const id of removed) {
-			changes.push({ field: "favoriteRemoved", before: { kind, id: Number(id), ...was[id] } })
+			const entry = was[id]
+
+			if (entry) {
+				changes.push({ field: "favoriteRemoved", before: { kind, id: Number(id), ...entry } })
+			}
 		}
 	}
 
@@ -396,7 +402,7 @@ const checkFollows = async (userId: number) => {
 		return true
 	}
 
-	const counts: Array<Pick<ActivityEvent, "field" | "before" | "after">> = []
+	const counts: ProfileChange[] = []
 
 	if (before.followersCount !== followersCount) {
 		counts.push({ field: "followers", before: before.followersCount, after: followersCount })
@@ -408,17 +414,12 @@ const checkFollows = async (userId: number) => {
 
 	await logChanges(userId, counts)
 
-	const people: Array<[ActivityEvent["kind"], number]> = []
+	const people: Array<[PeopleKind, number]> = []
 
-	const diff = (
-		was: number[],
-		now: number[],
-		added: ActivityEvent["kind"],
-		removed: ActivityEvent["kind"],
-	) => {
+	const diff = (was: number[], now: number[], added: PeopleKind, removed: PeopleKind) => {
 		const change = listDiff(was, now)
-		people.push(...change.added.map((id) => [added, id] as [ActivityEvent["kind"], number]))
-		people.push(...change.removed.map((id) => [removed, id] as [ActivityEvent["kind"], number]))
+		people.push(...change.added.map((id): [PeopleKind, number] => [added, id]))
+		people.push(...change.removed.map((id): [PeopleKind, number] => [removed, id]))
 	}
 
 	if (followers && before.followers && after.followers) {
@@ -426,9 +427,10 @@ const checkFollows = async (userId: number) => {
 	} else if (followers && before.recentFollowers.length) {
 		// Only the top of a long list is read. Leaving cannot be seen this way.
 		people.push(
-			...newAtTop(before.recentFollowers, followers).map(
-				(id) => ["followerAdded", id] as [ActivityEvent["kind"], number],
-			),
+			...newAtTop(before.recentFollowers, followers).map((id): [PeopleKind, number] => [
+				"followerAdded",
+				id,
+			]),
 		)
 	}
 
@@ -441,8 +443,7 @@ const checkFollows = async (userId: number) => {
 	}
 
 	const names = await userNames(people.map(([, id]) => id))
-	const isRemoval = (kind: ActivityEvent["kind"]) =>
-		kind === "followerRemoved" || kind === "followingRemoved"
+	const isRemoval = (kind: PeopleKind) => kind === "followerRemoved" || kind === "followingRemoved"
 	const banned = await bannedAmong(
 		names,
 		people.filter(([kind]) => isRemoval(kind)).map(([, id]) => id),
@@ -485,7 +486,7 @@ const checkFriends = async (userId: number) => {
 		const before = await getState(`friendsCount:${userId}`)
 		await setState(`friendsCount:${userId}`, total)
 
-		if (countNotShown(before, total, shown)) {
+		if (before !== undefined && countNotShown(before, total, shown)) {
 			await logChanges(userId, [{ field: "friends", before, after: total }])
 		}
 	}

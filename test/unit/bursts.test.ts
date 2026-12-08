@@ -2,19 +2,31 @@ import { test } from "node:test"
 import assert from "node:assert/strict"
 import { burstKey, groupBursts, itemEvents, openTail } from "@/features/activity/bursts"
 import { burstLabel, namesLine } from "@/features/activity/labels"
-import type { ActivityEvent } from "@/features/activity/store"
+import type { ActivityEvent, PeopleEvent, PeopleKind, ProfileChange } from "@/features/activity/events"
 
 const MINUTE = 60e3
 const DAY = 24 * 60 * MINUTE
 
-const event = (
-	at: number,
-	kind: ActivityEvent["kind"] = "followerAdded",
-	extra: Partial<ActivityEvent> = {},
-) => ({ userId: 1, at, kind, ...extra }) as ActivityEvent
+const event = (at: number, kind: PeopleKind = "followerAdded", userId = 1): PeopleEvent => ({
+	userId,
+	at,
+	kind,
+	otherId: 2,
+})
+
+const change = (at: number, change: ProfileChange): ActivityEvent => ({
+	userId: 1,
+	at,
+	kind: "profileChanged",
+	...change,
+})
+
+const BADGE = { id: 1, name: "Badge" }
+const GROUP = { id: 1, name: "Builders" }
+const FAVORITE = { kind: "item", id: 1, name: "Hat" } as const
 
 // Newest first, the way the logs list them.
-const run = (count: number, from: number, step: number, kind?: ActivityEvent["kind"]) =>
+const run = (count: number, from: number, step: number, kind?: PeopleKind) =>
 	Array.from({ length: count }, (_, i) => event(from - i * step, kind))
 
 const options = { keyOf: burstKey, dayOf: (at: number) => Math.floor(at / DAY) }
@@ -51,15 +63,15 @@ test("another kind or subject in between breaks a run", () => {
 	assert.deepEqual(shape(events), [4, "single", 4])
 
 	const mixed = Array.from({ length: 6 }, (_, i) =>
-		event(DAY / 2 - i * MINUTE, "followerAdded", { userId: (i % 2) + 1 }),
+		event(DAY / 2 - i * MINUTE, "followerAdded", (i % 2) + 1),
 	)
 	assert.deepEqual(shape(mixed), Array(6).fill("single"))
 })
 
 test("only profile changes that come in numbers burst", () => {
-	assert.equal(burstKey(event(0, "profileChanged", { field: "badge" })), "1:badge")
-	assert.equal(burstKey(event(0, "profileChanged", { field: "description" })), null)
-	assert.equal(burstKey(event(0, "gameUpdated")), null)
+	assert.equal(burstKey(change(0, { field: "badge", after: BADGE })), "1:badge")
+	assert.equal(burstKey(change(0, { field: "description", before: "", after: "Hi" })), null)
+	assert.equal(burstKey({ userId: 1, at: 0, kind: "gameUpdated", after: { name: "Game" } }), null)
 	assert.equal(burstKey(event(0, "requestReceived")), "1:requestReceived")
 })
 
@@ -86,13 +98,13 @@ test("burst labels read naturally for each kind", () => {
 	assert.equal(burstLabel(event(0, "followingAdded"), 12, false), "They followed 12 people")
 	assert.equal(burstLabel(event(0, "requestReceived"), 4, true), "4 friend requests received")
 	assert.equal(burstLabel(event(0, "friendAdded"), 1200, true), "1,200 friends added")
-	assert.equal(burstLabel(event(0, "profileChanged", { field: "badge" }), 9, true), "9 badges earned")
+	assert.equal(burstLabel(change(0, { field: "badge", after: BADGE }), 9, true), "9 badges earned")
 	assert.equal(
-		burstLabel(event(0, "profileChanged", { field: "groupJoined" }), 4, true),
+		burstLabel(change(0, { field: "groupJoined", after: GROUP }), 4, true),
 		"Joined 4 communities",
 	)
 	assert.equal(
-		burstLabel(event(0, "profileChanged", { field: "favoriteAdded" }), 1, true),
+		burstLabel(change(0, { field: "favoriteAdded", after: FAVORITE }), 1, true),
 		"1 favorite added",
 	)
 })

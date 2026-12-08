@@ -3,7 +3,8 @@ import { BATCH, chunks } from "@/api/helpers"
 import { everyMinute } from "@/platform/everyMinute"
 import { listIds } from "@/features/activity/lists"
 import { sampleDue } from "@/features/activity/samples"
-import { announceChange, isFull, isSamplesFull, openDb, type ActivityEvent } from "@/features/activity/store"
+import { announceChange, isFull, isSamplesFull, openDb } from "@/features/activity/store"
+import { SAMPLE_FIELDS, type ActivityEvent, type SampleField } from "@/features/activity/events"
 import { getState, setState, type GameState, type TrackCheckKey } from "@/features/activity/state"
 import { gameSubject, groupSubject } from "@/features/activity/subjects"
 import { SETTINGS } from "@/platform/settings"
@@ -14,9 +15,7 @@ import { AccessFilter } from "@/api/enums"
 
 // Checked from the background with read requests only. Counts are kept as samples.
 
-type NewEvent = Omit<ActivityEvent, "id">
-
-const write = async (all: NewEvent[]) => {
+const write = async (all: ActivityEvent[]) => {
 	const [samplesFull, full] = await Promise.all([isSamplesFull(), isFull()])
 	const events = all.filter((event) => (event.kind === "sample" ? !samplesFull : !full))
 
@@ -36,7 +35,7 @@ const write = async (all: NewEvent[]) => {
 }
 
 const checkGames = async (universeIds: number[]) => {
-	const events: NewEvent[] = []
+	const events: ActivityEvent[] = []
 	const now = Date.now()
 	const full = await isSamplesFull()
 
@@ -51,15 +50,15 @@ const checkGames = async (universeIds: number[]) => {
 			const userId = gameSubject(game.id)
 			const before = await getState(`game:${game.id}`)
 			const vote = votesOf.get(game.id)
-			const counts: Record<string, number> = { visits: game.visits ?? 0 }
+			const counts: Partial<Record<SampleField, number>> = { visits: game.visits ?? 0 }
 
 			if (game.favoritedCount !== null && Number.isSafeInteger(game.favoritedCount)) {
-				counts["favorites"] = game.favoritedCount
+				counts.favorites = game.favoritedCount
 			}
 
 			if (vote) {
-				counts["likes"] = vote.upVotes
-				counts["dislikes"] = vote.downVotes
+				counts.likes = vote.upVotes
+				counts.dislikes = vote.downVotes
 			}
 
 			// Players are saved every check, as their times are where the other counts are drawn.
@@ -67,8 +66,10 @@ const checkGames = async (universeIds: number[]) => {
 
 			const saved = { ...before?.saved }
 
-			for (const [field, value] of Object.entries(counts)) {
-				if (sampleDue(saved[field], value, now)) {
+			for (const field of SAMPLE_FIELDS) {
+				const value = counts[field]
+
+				if (value !== undefined && sampleDue(saved[field], value, now)) {
 					events.push({ userId, at: now, kind: "sample", field, after: value })
 
 					// While full nothing is written, so the last saved count stays.
@@ -125,7 +126,7 @@ const checkGroup = async (groupId: number) => {
 	const poster = group.shout?.poster
 	const shout = group.shout?.body || null
 	const shoutAt = group.shout?.updated ?? null
-	const events: NewEvent[] = [
+	const events: ActivityEvent[] = [
 		{ userId, at: now, kind: "sample", field: "members", after: group.memberCount ?? 0 },
 	]
 
@@ -197,7 +198,7 @@ const checkGroupGames = async (groupId: number) => {
 	await write(
 		games
 			.filter((game) => !known.has(game.id))
-			.map((game): NewEvent => {
+			.map((game): ActivityEvent => {
 				const created = Date.parse(game.created)
 
 				return {

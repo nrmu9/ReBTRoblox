@@ -1,5 +1,4 @@
 import { isInt, isRecord } from "@/api/check"
-import { isOneOf } from "@/platform/pageInput"
 import { storage } from "@/platform/extensionStorage"
 import type { Responder } from "@/platform/messages"
 import { contentScript } from "@/platform/messaging"
@@ -18,6 +17,18 @@ import {
 	type Sizes,
 } from "@/features/activity/budget"
 import { addChange, changeOf, type ChangeKind, type Pending } from "@/features/activity/changes"
+import {
+	EVENT_KINDS,
+	fieldOf,
+	isPeopleEvent,
+	readEvent,
+	type ActivityEvent,
+	type EventKind,
+	type RecentEvent,
+} from "@/features/activity/events"
+
+export { readEvent }
+export type * from "@/features/activity/events"
 
 // IndexedDB, as extension storage caps out at a few megabytes in Chrome.
 
@@ -42,80 +53,11 @@ export interface PresenceRecord {
 	checks?: number
 }
 
-export interface AvatarItem {
-	id: number
-	name: string
-}
-
-export interface ActivityEvent {
-	id?: number
-	/** Whose friends list or profile it is. */
-	userId: number
-	at: number
-	/** Seen as it happened, rather than found by comparing lists later. */
-	exact?: boolean
-	kind:
-		| "friendAdded"
-		| "friendRemoved"
-		| "followerAdded"
-		| "followerRemoved"
-		| "followingAdded"
-		| "followingRemoved"
-		| "requestReceived"
-		| "requestSent"
-		| "requestDeclined"
-		| "profileChanged"
-		| "sample"
-		| "gameUpdated"
-		| "shoutChanged"
-		| "groupGameAdded"
-	/** The friend or follower added or removed, and their names at the time. */
-	otherId?: number
-	name?: string
-	displayName?: string
-	/** Roblox no longer has the other account. */
-	gone?: true
-	field?: string
-	before?: unknown
-	after?: unknown
-	/** For an avatar change, the items put on and taken off. */
-	items?: { added: AvatarItem[]; removed: AvatarItem[] }
-}
-
-type EventKind = ActivityEvent["kind"]
-
-const EVENT_KINDS = [
-	"friendAdded",
-	"friendRemoved",
-	"followerAdded",
-	"followerRemoved",
-	"followingAdded",
-	"followingRemoved",
-	"requestReceived",
-	"requestSent",
-	"requestDeclined",
-	"profileChanged",
-	"sample",
-	"gameUpdated",
-	"shoutChanged",
-	"groupGameAdded",
-] as const satisfies readonly EventKind[]
-
 const isTime = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value)
 
 const isString = (value: unknown): value is string => typeof value === "string"
 
 const isTrue = (value: unknown): value is true => value === true
-
-const isAvatarItem = (value: unknown): value is AvatarItem =>
-	isRecord(value) && isInt(value["id"]) && isString(value["name"])
-
-const isItems = (value: unknown): value is NonNullable<ActivityEvent["items"]> =>
-	isRecord(value) &&
-	Array.isArray(value["added"]) &&
-	Array.isArray(value["removed"]) &&
-	value["added"].every(isAvatarItem) &&
-	value["removed"].every(isAvatarItem)
 
 /** A record as the database keeps it. Any type is kept: only the import limits them. */
 export const readPresence = (json: unknown): PresenceRecord | null => {
@@ -136,36 +78,6 @@ export const readPresence = (json: unknown): PresenceRecord | null => {
 
 	return rest && isInt(userId) && isInt(type) && isTime(from) && isTime(to)
 		? { ...rest, userId, type, from, to }
-		: null
-}
-
-/** An event as the database keeps it. `before` and `after` are whatever its field holds. */
-export const readEvent = (json: unknown): ActivityEvent | null => {
-	if (!isRecord(json)) {
-		return null
-	}
-
-	const { userId, at, kind } = json
-	const rest = optionals<Omit<ActivityEvent, "userId" | "at" | "kind" | "before" | "after">>(json, {
-		id: isInt,
-		exact: (exact): exact is boolean => typeof exact === "boolean",
-		otherId: isInt,
-		name: isString,
-		displayName: isString,
-		gone: isTrue,
-		field: isString,
-		items: isItems,
-	})
-
-	return rest && isInt(userId) && isTime(at) && isOneOf(kind, EVENT_KINDS)
-		? {
-				...rest,
-				userId,
-				at,
-				kind,
-				...("before" in json ? { before: json["before"] } : {}),
-				...("after" in json ? { after: json["after"] } : {}),
-			}
 		: null
 }
 
@@ -387,7 +299,7 @@ export const clearUser = async (userId: number): Promise<void> => {
 /** Newest first. */
 export const getEvents = async (
 	userId: number,
-	kinds?: string[],
+	kinds?: readonly EventKind[],
 	since = -Infinity,
 ): Promise<ActivityEvent[]> => {
 	const db = await openDb()
@@ -442,7 +354,12 @@ export const fillNames = async (found: readonly EventNames[]): Promise<void> => 
 
 		const event = await events.get(id)
 
-		if (event?.otherId && ((named && !event.name) || (gone === true && !event.gone))) {
+		if (
+			event &&
+			isPeopleEvent(event) &&
+			event.otherId &&
+			((named && !event.name) || (gone === true && !event.gone))
+		) {
 			events.put({
 				...event,
 				...(named && !event.name ? { name, displayName } : {}),
@@ -459,15 +376,19 @@ export const getRecentEvents = async (before = Infinity, beforeId = Infinity, li
 	const db = await openDb()
 	const index = db.transaction("events").store("events").index("kind")
 
-	const newestOf = async (kind: string) => {
-		const found: ActivityEvent[] = []
+	const newestOf = async (kind: EventKind) => {
+		const found: RecentEvent[] = []
 
 		await index.each(IDBKeyRange.bound([kind, -Infinity], [kind, before]), "prev", (event) => {
 			if (found.length >= limit) {
 				return false
 			}
 
-			if (event && !(event.at === before && event.id !== undefined && event.id >= beforeId)) {
+			if (
+				event &&
+				event.kind !== "sample" &&
+				!(event.at === before && event.id !== undefined && event.id >= beforeId)
+			) {
 				found.push(event)
 			}
 
@@ -534,7 +455,12 @@ const cleanEvent = (json: unknown): ActivityEvent | null => {
 }
 
 const eventKey = (event: ActivityEvent) =>
-	JSON.stringify([event.at, event.kind, event.field ?? null, event.otherId ?? null])
+	JSON.stringify([
+		event.at,
+		event.kind,
+		fieldOf(event) ?? null,
+		(isPeopleEvent(event) ? event.otherId : undefined) ?? null,
+	])
 
 /** Read once per person per import, so a file in many pages reads no one twice. */
 const seenPerImport = <T>(load: (userId: number) => Promise<T>) => {

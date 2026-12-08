@@ -1,6 +1,7 @@
 import { contentScript } from "@/platform/messaging"
 import { rememberNamesWith } from "@/features/activity/users"
-import { type ActivityEvent, type FoundName, openDb } from "@/features/activity/store"
+import { type FoundName, openDb } from "@/features/activity/store"
+import { isPeopleEvent, type PeopleEvent } from "@/features/activity/events"
 import { readState } from "@/features/activity/state"
 
 /** The last name this log saw for each person. A watched profile wins over the latest event naming them. */
@@ -26,8 +27,9 @@ const knownNames = async (ids: readonly number[]): Promise<FoundName[]> => {
 		}
 
 		const latest = (await read.events)
+			.filter(isPeopleEvent)
 			.filter((event) => event.name)
-			.reduce<ActivityEvent | null>((best, event) => (!best || event.at > best.at ? event : best), null)
+			.reduce<PeopleEvent | null>((best, event) => (!best || event.at > best.at ? event : best), null)
 
 		if (latest?.name) {
 			found.push({ id: read.id, name: latest.name, displayName: latest.displayName || latest.name })

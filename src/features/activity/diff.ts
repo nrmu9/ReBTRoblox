@@ -1,4 +1,4 @@
-import type { ActivityEvent } from "@/features/activity/store"
+import type { ProfileChange } from "@/features/activity/events"
 
 // Kept apart from the fetching and storing so it can be tested.
 
@@ -20,8 +20,6 @@ export interface ProfileSnapshot {
 	/** Asset ids worn, read when the avatar changes. */
 	wearing?: number[]
 }
-
-export type ProfileChange = Pick<ActivityEvent, "field" | "before" | "after" | "items">
 
 export const listDiff = (was: number[], now: number[]) => {
 	const wasSet = new Set(was)
@@ -83,24 +81,27 @@ export const profileChanges = (
 ): ProfileChange[] => {
 	const changes: ProfileChange[] = []
 
-	for (const field of ["name", "displayName", "description", "isBanned"] as const) {
+	for (const field of ["name", "displayName", "description"] as const) {
 		if (before[field] !== after[field]) {
 			changes.push({ field, before: before[field], after: after[field] })
 		}
 	}
 
+	if (before.isBanned !== after.isBanned) {
+		changes.push({ field: "isBanned", before: before.isBanned, after: after.isBanned })
+	}
+
 	// A render that failed says nothing about the avatar.
 	if (before.avatar && after.avatar && avatarHash(before.avatar) !== avatarHash(after.avatar)) {
-		const change: ProfileChange = { field: "avatar", before: before.avatar, after: after.avatar }
 		const worn = wearingDiff(before, after)
+		const named = (ids: number[]) => ids.map((id) => ({ id, name: itemNames.get(id) ?? `Item ${id}` }))
 
-		if (worn) {
-			const named = (ids: number[]) =>
-				ids.map((id) => ({ id, name: itemNames.get(id) ?? `Item ${id}` }))
-			change.items = { added: named(worn.added), removed: named(worn.removed) }
-		}
-
-		changes.push(change)
+		changes.push({
+			field: "avatar",
+			before: before.avatar,
+			after: after.avatar,
+			...(worn ? { items: { added: named(worn.added), removed: named(worn.removed) } } : {}),
+		})
 	}
 
 	for (const [id, entry] of Object.entries(after.groups)) {
