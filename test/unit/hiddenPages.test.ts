@@ -31,6 +31,7 @@ await loadEndpoints()
 
 const readDevelopAsset = (json: unknown) => parseDevelopAsset(endpointOf("develop.assets").parse(json))
 const readAssetDetails = (json: unknown) => parseAssetDetails(endpointOf("economy.assetDetails").parse(json))
+const readBannedUser = (json: unknown) => parseBannedUser(endpointOf("users.byId").parse(json))
 
 test("items and profiles in addresses, with or without a locale", () => {
 	assert.deepEqual(catalogItem("/catalog/1028585/jacob"), { type: "Asset", id: 1028585 })
@@ -135,7 +136,7 @@ test("asset type names and where other types belong", () => {
 
 test("what a banned account still shows", () => {
 	assert.deepEqual(
-		parseBannedUser({
+		readBannedUser({
 			id: 50770459,
 			name: "c00lkidd",
 			displayName: "",
@@ -152,7 +153,8 @@ test("what a banned account still shows", () => {
 			isBanned: true,
 		},
 	)
-	assert.equal(parseBannedUser({ errors: [] }), null)
+	assert.equal(readBannedUser({ errors: [] }), null)
+	assert.equal(readBannedUser({ id: 5, name: "" }), null)
 
 	assert.deepEqual(parseBadges(list(readBadge)([{ id: 1, name: "Won" }, { id: 2 }]) ?? []), [
 		{ id: 1, name: "Won", path: "/badges/1", lines: [] },

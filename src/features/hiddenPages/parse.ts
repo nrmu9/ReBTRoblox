@@ -1,10 +1,10 @@
-import { asRecord, isId } from "@/api/check"
 import { AssetType, CreatorType } from "@/api/enums"
 import type { ListedGame } from "@/api/endpoints/games"
 import type { ListedBadge } from "@/api/endpoints/badges"
 import type { DevelopAsset } from "@/api/endpoints/develop"
 import type { AssetDetails } from "@/api/endpoints/economy"
 import type { GroupMembership } from "@/api/endpoints/groups"
+import type { UserDetails } from "@/api/endpoints/users"
 
 export interface Creator {
 	type: CreatorType
@@ -26,8 +26,6 @@ export interface HiddenItemInfo {
 	creator: Creator | null
 	thumbnail: string | null
 }
-
-const text = (value: unknown): string => (typeof value === "string" ? value : "")
 
 const time = (value: unknown): number | null => {
 	const parsed = typeof value === "string" ? Date.parse(value) : Number.NaN
@@ -144,22 +142,17 @@ export interface BannedUser {
 	isBanned: boolean
 }
 
-export const parseBannedUser = (json: unknown): BannedUser | null => {
-	const user = asRecord(json)
-
-	if (!user || !isId(user["id"]) || !text(user["name"])) {
-		return null
-	}
-
-	return {
-		id: user["id"],
-		name: text(user["name"]),
-		displayName: text(user["displayName"]) || text(user["name"]),
-		description: text(user["description"]),
-		created: time(user["created"]),
-		isBanned: user["isBanned"] === true,
-	}
-}
+export const parseBannedUser = (user: UserDetails | null): BannedUser | null =>
+	user?.name
+		? {
+				id: user.id,
+				name: user.name,
+				displayName: user.displayName,
+				description: user.description,
+				created: time(user.created),
+				isBanned: user.isBanned,
+			}
+		: null
 
 export interface ProfileCard {
 	/** The id its icon is looked up by. */
