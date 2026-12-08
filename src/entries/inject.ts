@@ -18,7 +18,7 @@ import type { SettingPath } from "@/platform/settings/types"
 import { mark } from "@/dev/perf"
 import { openDefaultTab } from "@/pageWorld/defaultTab"
 
-// Runs at document_start: the content bundle can land after Roblox renders, too late for hooks.
+// Runs at document_start because the content bundle can land after Roblox renders, too late for hooks.
 
 mark("inject")
 markEarlyPages()
@@ -28,8 +28,8 @@ let applySettings: ((...args: InitArgs) => void) | null = null
 
 const MAX_WAITING = 100
 
-// js/inject-pages/<group>.js registers its code here rather than running it, so it may come before or
-// after this script; dev/build.js writes the same names.
+// js/inject-pages/<group>.js registers its code here rather than running it, so it may load before or
+// after this script. dev/build.js writes the same names.
 interface InjectPageScope {
 	__btrInjectCode?: Partial<Record<string, () => { functions: InjectedTable }>>
 	__btrInjectArrived?: () => void
@@ -77,7 +77,7 @@ const startInject = () => {
 		try {
 			;(injectedFunctions[name] as (...args: readonly unknown[]) => unknown)(...args)
 		} catch (ex) {
-			// The dev probe only hooks the content script's console; keep failures for the bridge.
+			// The dev probe only hooks the content script's console. Failures are kept here for the bridge.
 			if (__DEV__) {
 				try {
 					const errors = ((globalThis as { __btrInjectErrors?: string[] }).__btrInjectErrors ??= [])
@@ -94,10 +94,10 @@ const startInject = () => {
 		}
 	}
 
-	// A feature restarts on every page change and setting toggle; its hook must not stack up.
+	// A feature restarts on every page change and setting toggle. Its hook must not stack up.
 	const hooked = new Set<InjectedName>()
 
-	// Calls for a page's own code wait for js/inject-pages/<group>.js; capped, as the page can send them too.
+	// Calls for a page's own code wait for js/inject-pages/<group>.js. Capped because the page can send them too.
 	const waiting: [name: InjectedName, args: readonly unknown[], hook: boolean][] = []
 
 	const run = (name: InjectedName, args: readonly unknown[], hook: boolean) => {
@@ -151,7 +151,7 @@ const startInject = () => {
 		run(name, [], true)
 	})
 
-	// This world outlives an extension reload; the content script that drew the notice doesn't.
+	// This world outlives an extension reload. The content script that drew the notice doesn't.
 	document.addEventListener("click", (ev) => {
 		const close = (ev.target as Element | null)?.closest?.(
 			".btr-whatsnew-close, .btr-whatsnew-done, .btr-activity-toast-dismiss, .btr-unfriend-close",
@@ -185,7 +185,7 @@ const startInject = () => {
 		}
 	}
 
-	// init fires once; this keeps settings live without a reload.
+	// init fires once. This keeps settings live without a reload.
 	contentScript.listen("updateSettings", (newSettings: PageSettings, cashOption: CashOption) => {
 		setPageSettings(newSettings)
 		writeCachedSettings(newSettings)

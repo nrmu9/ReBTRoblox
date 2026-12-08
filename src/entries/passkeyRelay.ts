@@ -25,8 +25,9 @@ import {
 } from "@/features/creatorHubPasskeys/protocol"
 import { isRecord } from "@/platform/pageInput"
 
-// The content script beside passkeyFrame.ts (Firefox only): it carries the frame's requests to the
-// background, and in the popup the background opened, the request back to the page to sign.
+// The content script beside passkeyFrame.ts, Firefox only.
+// It carries the frame's requests to the background.
+// In the popup the background opened, it hands the request back to the page to sign.
 
 const toPage = (type: string, message: Answer | Omit<GetMessage, "kind" | "id">) =>
 	document.dispatchEvent(new CustomEvent(type, { detail: JSON.stringify(message) }))
@@ -142,7 +143,7 @@ const relayPopup = (token: string, theme: Theme | null) => {
 	}
 
 	const view = showPopupView(theme, {
-		// As closing the window would: the background refuses the request and closes it.
+		// Acts like closing the window. The background refuses the request and closes it.
 		cancel() {
 			if (!request) {
 				cancelled = true
@@ -179,7 +180,7 @@ const relayPopup = (token: string, theme: Theme | null) => {
 		void chrome.runtime.lastError
 		done = true
 
-		// Not a window the background opened: the page is left as it was.
+		// Not a window the background opened, so the page is left as it was.
 		if (!request) {
 			view.remove()
 		}

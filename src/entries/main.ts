@@ -37,12 +37,12 @@ startErrorLog("content")
 // For the background's chrome.scripting.executeScript, which can't see module scope.
 window.ReBTRoblox = Object.assign(window.ReBTRoblox ?? {}, { SETTINGS, SettingsModal })
 
-// __DEV__ drops it, and the module it imports, from a release build.
+// __DEV__ drops this and its module from a release build.
 if (__DEV__ && IS_DEV_MODE) {
 	void import("@/dev/probe").then(({ startDevProbe }) => startDevProbe())
 }
 
-// Run while settings load; the manifest has usually added the page's code already.
+// Runs while settings load. The manifest has usually added the page's code already.
 const pageFeatures = createPageFeatures(PAGE_GROUPS, loadPageGroup)
 const firstPage = getCurrentPage()
 
@@ -85,7 +85,7 @@ SETTINGS.load(() => {
 
 		const site = location.host === "create.roblox.com" ? "create" : "www"
 
-		// Site-wide features start before the page's, as some of those use them.
+		// Site-wide features start first because some page features use them.
 		if (!siteStarted) {
 			siteStarted = true
 

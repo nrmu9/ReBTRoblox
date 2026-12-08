@@ -54,7 +54,7 @@ const getRequiredPermissions = (): { origins: string[] } => {
 				...(IS_MANIFEST_V3
 					? (manifest.host_permissions ?? [])
 					: (manifest.permissions ?? []).filter((x) => typeof x === "string" && x.includes("://"))),
-				// Only the site: some entries are for a page's path, which permissions don't take.
+				// Permissions take only the site, not a page's path.
 				...(manifest.content_scripts ?? []).flatMap((entry) =>
 					(entry.matches ?? []).map((match) => match.replace(/^([^:]+:\/\/[^/]+)\/.*$/, "$1/*")),
 				),
@@ -97,7 +97,7 @@ browserAction.onClicked.addListener((tab: chrome.tabs.Tab) => {
 			},
 		},
 		(results) => {
-			void chrome.runtime.lastError // reading it is what clears it
+			void chrome.runtime.lastError // Reading it clears the error.
 
 			if (results?.[0]?.result !== true) {
 				chrome.tabs.create({ url: "https://www.roblox.com/home?btr_settings_open=true" })
@@ -107,7 +107,7 @@ browserAction.onClicked.addListener((tab: chrome.tabs.Tab) => {
 })
 
 const hasPermissions = async (): Promise<boolean> => {
-	// One at a time: checked together, *.roblox.com wrongly vouches for www (Chrome needs it).
+	// Checked one at a time because together *.roblox.com wrongly vouches for www. Chrome needs www on its own.
 	for (const host of getRequiredPermissions().origins) {
 		const contains = await new Promise<boolean>((resolve) =>
 			chrome.permissions.contains({ origins: [host] }, resolve),
@@ -136,7 +136,7 @@ contentScript.listenAll({
 		chrome.permissions.request(getRequiredPermissions(), (granted) => respond(granted))
 	},
 })
-// Build-time literals let esbuild drop the bridge; MV3's CSP forbids its eval-by-string.
+// Build-time literals let esbuild drop the bridge. MV3's CSP forbids its eval-by-string.
 if (__DEV__ && !__MV3__ && IS_DEV_MODE) {
 	void import("@/dev/bridge").then(({ startDevBridge }) => startDevBridge())
 }

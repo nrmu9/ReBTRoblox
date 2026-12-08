@@ -9,7 +9,7 @@ if (
 	mark("content")
 	document.documentElement.setAttribute("btr-loaded", "true")
 
-	// The sandboxed inventory frame's frame buster throws; main.js loads too late to stop it.
+	// The sandboxed inventory frame's frame buster throws. main.js loads too late to stop it.
 	let frame: Element | null = null
 	try {
 		frame = window.frameElement

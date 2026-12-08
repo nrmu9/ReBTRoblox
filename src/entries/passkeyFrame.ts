@@ -17,9 +17,10 @@ import {
 } from "@/features/creatorHubPasskeys/protocol"
 import { isRecord } from "@/platform/pageInput"
 
-// The page world of www.roblox.com's challenge page (Firefox only). In the Creator Hub's 2-step
-// frame, roblox.com passkey requests go to passkeyRelay.ts, which takes them only in a Creator Hub
-// tab; in our popup, the request it hands over is signed with the page's own credentials.get.
+// Runs in the page world of www.roblox.com's challenge page, Firefox only.
+// In the Creator Hub's 2-step frame, roblox.com passkey requests go to passkeyRelay.ts.
+// The relay only takes them in a Creator Hub tab.
+// In the extension's popup, the request it hands over is signed with the page's own credentials.get.
 
 const refusal = (name: PasskeyErrorName) => new DOMException("The passkey request was not allowed.", name)
 
@@ -61,7 +62,7 @@ const proxyFrame = () => {
 			cancelable: true,
 		})
 
-		// The relay cancels the event when it takes the request: in a Creator Hub tab, one at a time.
+		// The relay cancels the event when it takes the request. It takes one at a time and only in a Creator Hub tab.
 		if (document.dispatchEvent(event)) {
 			return previous.call(credentials, options)
 		}
@@ -86,7 +87,7 @@ const signInPopup = () => {
 
 		signing = true
 
-		// The page's own: a password manager's shim, which works here as the page is top level.
+		// A password manager's shim works here because the page is top level.
 		navigator.credentials
 			.get({ publicKey: toRequestOptions(request) })
 			.then((credential) => {
@@ -98,13 +99,13 @@ const signInPopup = () => {
 				)
 			})
 			.catch((ex: unknown) => reply({ kind: "error", name: toErrorName(ex) }))
-			// One at a time; the popup's Try again asks again.
+			// One at a time. The popup's Try again button asks again.
 			.finally(() => (signing = false))
 	})
 }
 
 if (window.parent !== window && window.parent === window.top) {
-	// Bitwarden adds its shim to a frame once the frame's DOM is in; this goes on top of it.
+	// Bitwarden adds its shim to a frame once the frame's DOM is in. This goes on top of it.
 	if (document.readyState === "complete") {
 		proxyFrame()
 	} else {
