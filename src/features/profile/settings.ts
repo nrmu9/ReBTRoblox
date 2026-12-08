@@ -29,7 +29,6 @@ export const profileSettings = defineSettings("profile", {
 	// The friends pinned first, in the order they were pinned
 	pinnedFriendIds: json({ default: [], read: readPinned, private: true }),
 	friendLabels: toggle(true),
-	// The labels and who has them
 	friendLabelData: json({ ...LABEL_BOOK, private: true }),
 	sortFriends: toggle(true),
 	friendSort: hidden({ default: "default", validValues: ["default", "status", "name", "recent"] }),

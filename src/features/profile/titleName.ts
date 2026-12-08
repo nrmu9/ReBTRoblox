@@ -13,7 +13,6 @@ export const titleWithUsername = (title: string, displayName: string, username: 
 	return displayName + tag + title.slice(displayName.length)
 }
 
-/** The title as Roblox had it. */
 export const titleWithoutUsername = (title: string, displayName: string, username: string): string =>
 	title.startsWith(`${displayName} (@${username})`)
 		? displayName + title.slice(`${displayName} (@${username})`.length)

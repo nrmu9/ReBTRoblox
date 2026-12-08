@@ -131,7 +131,6 @@ export const serializeLabelBook = (book: LabelBook): string => encodeJson(LABEL_
 
 const sameName = (a: string, b: string) => a.localeCompare(b, undefined, { sensitivity: "accent" }) === 0
 
-/** Why a name can't be used, or null when it can. */
 export const labelNameProblem = (book: LabelBook, name: string, except?: number): string | null => {
 	const text = normalizeLabelName(name)
 
@@ -230,7 +229,6 @@ export const labelsOf = (book: LabelBook, userId: number): FriendLabel[] => {
 	return ids ? book.labels.filter((label) => ids.includes(label.id)) : []
 }
 
-/** How many people have each label. */
 export const labelCounts = (book: LabelBook): Map<number, number> => {
 	const counts = new Map(book.labels.map((label) => [label.id, 0]))
 	book.people.forEach((ids) => ids.forEach((id) => counts.set(id, (counts.get(id) ?? 0) + 1)))

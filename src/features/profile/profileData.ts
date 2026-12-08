@@ -5,7 +5,6 @@ import { field, isRecord } from "@/api/check"
 /** Roblox's profiles/get answer, merged per profile by the page world (src/pageWorld/profile.ts). */
 export type ProfileJson = Record<string, unknown>
 
-/** One of its components, as Roblox sent it. */
 export const componentOf = (json: ProfileJson | null | undefined, name: string): unknown =>
 	field(json, "components", name)
 

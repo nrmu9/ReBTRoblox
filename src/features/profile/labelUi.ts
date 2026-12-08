@@ -48,7 +48,6 @@ export const colorPicker = (initial: LabelColor, onPick: (color: LabelColor) => 
 		onPick(color)
 	}
 
-	// Arrow keys move along the swatches, as in any radio group.
 	on(group, "keydown", (event: KeyboardEvent) => {
 		const step =
 			event.key === "ArrowRight" || event.key === "ArrowDown"

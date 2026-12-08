@@ -188,7 +188,6 @@ const transition = (item: HTMLElement, open: boolean, instant = false) => {
 	}
 }
 
-/** Fills one experience as its details come in. */
 const fillItem = async (item: HTMLElement, userId: number, universeId: number, gameDetails: GameDetails) => {
 	const placeId = gameDetails.rootPlaceId
 

@@ -65,7 +65,6 @@ interface GameChoice {
 /** Where they are as the dialog opens. Null outside a game, "hidden" when Roblox won't say which. */
 type Current = GameChoice | "hidden" | null
 
-/** In a server we can join. */
 type JoinablePresence = RobloxPresence & { placeId: number; gameId: string }
 
 const joinable = (

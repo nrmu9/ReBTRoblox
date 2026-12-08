@@ -3,7 +3,6 @@ import { isId } from "@/platform/pageInput"
 import { loggedInUserPromise } from "@/runtime/user"
 
 export interface Viewer {
-	/** The signed-in user. */
 	me: number
 	/** Whose page it is. */
 	userId: number
