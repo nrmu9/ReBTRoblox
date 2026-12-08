@@ -646,7 +646,7 @@ const COUNT_NAMES: Record<string, string> = {
 	followings: "Following",
 }
 
-const ICONS: Record<string, string> = {
+const ICONS = {
 	names: "M4 20h4L18.5 9.5a2.1 2.1 0 0 0-4-4L4 16v4z",
 	bio: "M5 7h14M5 12h14M5 17h9",
 	avatar: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 20c0-4 4-6 8-6s8 2 8 6",
@@ -662,7 +662,10 @@ const ICONS: Record<string, string> = {
 	updates: "M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3M18 3v4h-4M6 21v-4h4",
 	shouts: "M4 10v4h3l5 4V6L7 10H4zM16 9a4 4 0 0 1 0 6",
 	games: "M6 9h12a3 3 0 0 1 3 3v2a3 3 0 0 1-5 2l-1-1H9l-1 1a3 3 0 0 1-5-2v-2a3 3 0 0 1 3-3zM8 11v3M6.5 12.5h3",
-}
+	communities: "M4 21V9l8-5 8 5v12M9 21v-6h6v6M4 21h16",
+} as const satisfies Record<string, string>
+
+type IconName = keyof typeof ICONS
 
 const CHANGE_GROUPS = [
 	["all", "All"],
@@ -696,7 +699,7 @@ const groupOf = (event: ActivityEvent) =>
 									? "followers"
 									: "account"
 
-export const icon = (name: string) =>
+export const icon = (name: IconName) =>
 	html`<span class="btr-change-icon" data-icon="${name}" aria-hidden="true">
 		<svg viewBox="0 0 24 24" width="16" height="16">
 			<path
