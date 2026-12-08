@@ -96,7 +96,6 @@ export const onSearch = (input: HTMLInputElement, update: () => void) => {
 	})
 }
 
-/** The store headers' search box. */
 export const storeSearch = (label: string) =>
 	textInput({
 		label,
@@ -106,7 +105,6 @@ export const storeSearch = (label: string) =>
 		className: "btr-store-search",
 	})
 
-/** A dropdown beside the store's search. */
 export const saleSelect = (
 	label: string,
 	options: ReadonlyArray<readonly [string, string]>,

@@ -1,7 +1,6 @@
 import type { FeatureContext } from "@/runtime/define"
 import { isId } from "@/platform/pageInput"
 
-/** Selectors for Roblox's game page. */
 export const GAME = {
 	page: "#content > #game-detail-page",
 	meta: "#game-detail-meta-data",

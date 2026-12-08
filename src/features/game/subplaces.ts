@@ -31,7 +31,6 @@ const PANE_ID = "btr-subplaces"
 /** Where Roblox's tabs keep the open one in the address, so a reload opens it again. */
 const TAB_HASH = `#!/${PANE_ID}`
 
-/** Roblox gives up to 100 places a page. */
 const placeCard = (place: UniversePlace) => {
 	const card = html`<div class="grid-item-container game-card-container btr-place-card">
 		<a class="game-card-link" href="/games/${place.id}/${formatUrlName(place.name)}">
