@@ -1,5 +1,6 @@
 import { asRecord, field, isId, isRecord } from "@/api/check"
 import { AssetType, CreatorType } from "@/api/enums"
+import type { ListedGame } from "@/api/endpoints/games"
 
 export interface Creator {
 	type: CreatorType
@@ -211,25 +212,18 @@ export const parseGroups = (list: readonly unknown[]): ProfileCard[] =>
 			: []
 	})
 
-export const parseGames = (list: readonly unknown[]): { card: ProfileCard; visits: number }[] =>
-	records(list).flatMap((game) => {
-		const id = game["id"]
-		const placeId = field(game, "rootPlace", "id")
-		const name = text(game["name"])
-
-		if (!isId(id) || !isId(placeId) || !name) {
+export const parseGames = (list: readonly ListedGame[]): { card: ProfileCard; visits: number }[] =>
+	list.flatMap(({ id, rootPlace, name, placeVisits: visits }) => {
+		if (!rootPlace || !name) {
 			return []
 		}
-
-		const placeVisits = game["placeVisits"]
-		const visits = typeof placeVisits === "number" ? placeVisits : 0
 
 		return [
 			{
 				card: {
 					id,
 					name,
-					path: `/games/${placeId}`,
+					path: `/games/${rootPlace.id}`,
 					lines: [`${visits.toLocaleString("en-US")} ${visits === 1 ? "Visit" : "Visits"}`],
 				},
 				visits,

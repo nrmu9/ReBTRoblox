@@ -1,4 +1,4 @@
-import { bool, isRecord, readPage, withId } from "@/api/check"
+import { asId, bool, isRecord, opt, readPage, shape, str, withId } from "@/api/check"
 import { defineEndpoint } from "@/api/endpoint"
 
 const INVENTORY = "https://inventory.roblox.com"
@@ -15,6 +15,9 @@ const accepted = (json: unknown): true | null =>
 
 export type CollectionItemType = "asset" | "bundle"
 
+/** A place the user made. Any place of its experience, not only the root. */
+const readCreatedPlace = shape({ placeId: asId, universeId: asId, name: opt(str, "") })
+
 export const inventory = {
 	canView: defineEndpoint({
 		url: (p: { userId: number }) => `${INVENTORY}/v1/users/${p.userId}/can-view-inventory`,
@@ -27,11 +30,10 @@ export const inventory = {
 		parse: bool,
 	}),
 
-	/** Each item has universeId, placeId and name. */
 	createdPlaces: defineEndpoint({
 		url: (p: { userId: number; cursor?: string }) => `${INVENTORY}/v1/users/${p.userId}/places/inventory`,
 		query: (p) => ({ placesTab: "Created", itemsPerPage: 100, cursor: p.cursor || null }),
-		parse: (json) => readPage(json, withId("placeId")),
+		parse: (json) => readPage(json, readCreatedPlace),
 	}),
 
 	/** Asset types go by name, such as "Hat". */

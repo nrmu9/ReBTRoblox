@@ -1,4 +1,4 @@
-import { field, isId, isInt, isRecord } from "@/api/check"
+import { field, isId, isRecord } from "@/api/check"
 
 export type LinkKind = "user" | "group" | "place" | "asset" | "bundle"
 
@@ -180,8 +180,5 @@ export const readBlocked = (json: unknown): { ids: number[]; cursor: string } =>
 	}
 }
 
-export const sumVisits = (games: readonly unknown[]): number =>
-	games.reduce<number>((total, game) => {
-		const visits = isRecord(game) ? game["placeVisits"] : null
-		return total + (isInt(visits) ? visits : 0)
-	}, 0)
+export const sumVisits = (games: readonly { placeVisits: number }[]): number =>
+	games.reduce((total, game) => total + game.placeVisits, 0)

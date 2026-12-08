@@ -1,3 +1,4 @@
+import { CreatorType } from "@/api/enums"
 import { isCount, isId, isInt, isRecord } from "@/platform/pageInput"
 
 // Light checks for Roblox's JSON. They only verify the shape the code relies on.
@@ -89,6 +90,20 @@ export const oneOf =
 	<const T extends readonly string[]>(options: T): Reader<T[number]> =>
 	(value) =>
 		typeof value === "string" && options.includes(value) ? value : null
+
+/** An ISO date as ms. */
+export const isoTime: Reader<number> = (value) => {
+	const parsed = typeof value === "string" ? Date.parse(value) : Number.NaN
+	return Number.isFinite(parsed) ? parsed : null
+}
+
+export const creatorType: Reader<CreatorType> = oneOf(Object.values(CreatorType))
+
+/** Any value but null and undefined, for a field whose own parser reads it later. */
+export const present: Reader<unknown> = (value) => value ?? null
+
+/** An array's length, whatever its items. */
+export const lengthOf: Reader<number> = (value) => (Array.isArray(value) ? value.length : null)
 
 /** An array whose items the reader refuses are left out. */
 export const list =

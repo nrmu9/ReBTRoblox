@@ -1,8 +1,11 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { parseVipServer, writeError } from "@/features/servers/vipServers"
+import { parseVipServer as fromJson, writeError } from "@/features/servers/vipServers"
+import { endpointOf } from "@/api"
 import { getSettingDef } from "@/features/settings"
 import { decodeJson } from "@/platform/settings/json"
+
+const parseVipServer = (json: unknown) => fromJson(endpointOf("privateServers.get").parse(json))
 
 test("a private server's link and permissions are read from Roblox's answer", () => {
 	assert.deepEqual(

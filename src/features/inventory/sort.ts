@@ -1,5 +1,5 @@
-import { api, orNull } from "@/api"
-import type { Page } from "@/api/check"
+import { callApiWith, orNull } from "@/api"
+import { readPage, withId, type Page } from "@/api/check"
 import { awarded } from "@/api/cache"
 import { html } from "@/dom/html"
 import { req } from "@/dom/query"
@@ -40,25 +40,43 @@ interface WholeList {
 
 const wholeLists = new Map<string, Promise<WholeList | null>>()
 
+// Roblox's page gets these items back, so they stay as Roblox sent them.
+const whole = (key: string) => (json: unknown) => readPage(json, withId(key))
+const byId = whole("id")
+
 const pageOf = (list: ItemList, cursor: string): Promise<Page<unknown>> | null => {
 	const { userId, typeId } = list
 	const limit = PAGE_SIZE
 
 	switch (list.kind) {
 		case "assets":
-			return typeId ? api.inventory.ofType({ userId, assetTypeId: typeId, limit, cursor }) : null
+			return typeId
+				? callApiWith(
+						"inventory.ofType",
+						{ userId, assetTypeId: typeId, limit, cursor },
+						whole("userAssetId"),
+					)
+				: null
 		case "badges":
-			return api.badges.ofUser({ userId, limit, sortOrder: "Desc", cursor })
+			return callApiWith("badges.ofUser", { userId, limit, sortOrder: "Desc", cursor }, byId)
 		case "bundles":
 			return typeId
-				? api.catalog.userBundlesOfType({ userId, bundleType: typeId, limit, cursor })
-				: api.catalog.userBundles({ userId, limit, cursor })
+				? callApiWith(
+						"catalog.userBundlesOfType",
+						{ userId, bundleType: typeId, limit, cursor },
+						byId,
+					)
+				: callApiWith("catalog.userBundles", { userId, limit, cursor }, byId)
 		case "favoriteAssets":
-			return typeId ? api.catalog.favorites({ userId, assetType: typeId, limit, cursor }) : null
+			return typeId
+				? callApiWith("catalog.favorites", { userId, assetType: typeId, limit, cursor }, byId)
+				: null
 		case "favoriteBundles":
-			return typeId ? api.catalog.favoriteBundles({ userId, bundleType: typeId, limit, cursor }) : null
+			return typeId
+				? callApiWith("catalog.favoriteBundles", { userId, bundleType: typeId, limit, cursor }, byId)
+				: null
 		case "favoriteGames":
-			return api.games.favorites({ userId, limit, sortOrder: "Desc", cursor })
+			return callApiWith("games.favorites", { userId, limit, sortOrder: "Desc", cursor }, byId)
 		default:
 			return assertNever(list.kind)
 	}

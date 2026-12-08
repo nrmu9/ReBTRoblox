@@ -1,7 +1,7 @@
 import { delay } from "@/util"
 import { contentScript } from "@/platform/messaging"
 import { api, isApiError } from "@/api"
-import { isRecord, num, str } from "@/api/check"
+import { readJoinAnswer, type JoinAnswer } from "@/api/endpoints/gamejoin"
 import { asRobloxClient, clearClientAgent } from "@/platform/netRules"
 import type { JoinLookup, ServerAddress } from "@/platform/messages"
 import { joinAddress, parseJoinInfo } from "@/features/servers/format"
@@ -12,20 +12,20 @@ import { isRateLimited } from "@/api/http"
 // Background only. Asks gamejoin as Roblox's client and reports where the server is.
 
 /** One request, and one more only if Roblox asked us to slow down. */
-const askJoinService = async (ask: () => Promise<unknown>): Promise<ServerAddress> => {
+const askJoinService = async (ask: () => Promise<JoinAnswer>): Promise<ServerAddress> => {
 	// A refused lookup still says why, in the same shape as an answer.
-	const answer = async (): Promise<{ status: number; json: unknown }> => {
+	const answer = async (): Promise<{ status: number; json: JoinAnswer | null }> => {
 		try {
 			return { status: 200, json: await ask() }
 		} catch (err) {
 			if (isApiError(err) && err.status) {
-				return { status: err.status, json: err.data }
+				return { status: err.status, json: readJoinAnswer(err.data) }
 			}
 			throw err
 		}
 	}
 
-	let json: unknown
+	let json: JoinAnswer | null
 
 	// Without an answer the page would wait on this server for good.
 	try {
@@ -43,9 +43,8 @@ const askJoinService = async (ask: () => Promise<unknown>): Promise<ServerAddres
 		return { success: false, status: null }
 	}
 
-	const answered = isRecord(json) ? json : {}
-	const address = joinAddress(answered["joinScript"])
-	const info = parseJoinInfo(answered["joinScript"])
+	const address = joinAddress(json?.joinScript)
+	const info = parseJoinInfo(json?.joinScript)
 
 	if (address) {
 		const location = locateAddress(address)
@@ -54,8 +53,8 @@ const askJoinService = async (ask: () => Promise<unknown>): Promise<ServerAddres
 
 	return {
 		success: false,
-		status: num(answered["status"]),
-		message: str(answered["message"]),
+		status: json?.status ?? null,
+		message: json?.message ?? null,
 	}
 }
 

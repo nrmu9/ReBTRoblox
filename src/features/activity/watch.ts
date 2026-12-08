@@ -23,6 +23,7 @@ import { recordPresences } from "@/features/activity/presence"
 import { isLive, latestPresence } from "@/features/activity/presenceDb"
 import { SETTINGS } from "@/platform/settings"
 import type { FollowList } from "@/api/endpoints/friends"
+import type { ListedGame } from "@/api/endpoints/games"
 import { BATCH, chunks, friendIdsOf, getPresences, getUsers } from "@/api/helpers"
 import { forceTrackedCheck } from "@/features/activity/tracked"
 import { listIds } from "@/features/activity/lists"
@@ -281,12 +282,8 @@ const FAVORITE_TYPES = [8, 24, 3, 13, 18, 19, 17, 40, 10, 12, 38, 11, 2]
 const FAVORITE_GAME_PAGES = 5
 const FAVORITE_ITEM_PAGES = 3
 
-const favoriteGame = (game: Record<string, unknown>): FavoriteEntry => {
-	const place = isRecord(game["rootPlace"]) ? game["rootPlace"] : null
-	const name = String(game["name"] ?? "")
-	const placeId = place?.["id"]
-	return isId(placeId) ? { name, placeId } : { name }
-}
+const favoriteGame = ({ name, rootPlace }: ListedGame): FavoriteEntry =>
+	rootPlace ? { name, placeId: rootPlace.id } : { name }
 
 /** A list that fails to load keeps what was seen, so it never reads as all unfavorited. */
 const checkFavorites = async (userId: number) => {

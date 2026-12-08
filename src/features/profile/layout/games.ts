@@ -6,8 +6,8 @@ import { html } from "@/dom/html"
 import { injectScript } from "@/platform/messaging"
 import { formatNumber, formatUrlName } from "@/util"
 import { componentOf, waitForComponent } from "@/features/profile/profileData"
-import { field, isId, type WithId } from "@/api/check"
-import type { GameDetails } from "@/api/endpoints/games"
+import { field, isId } from "@/api/check"
+import type { GameDetails, ListedGame } from "@/api/endpoints/games"
 import type { Layout } from "@/features/profile/layout/types"
 import { createPager } from "@/ui/pager"
 import { button, iconButton } from "@/ui/button"
@@ -241,7 +241,7 @@ const clicked = (ev: Event, selector: string) =>
 /** Their experiences, both those added to the profile and every public one, five to a page. */
 export const initGames = async (
 	{ ctx, root, userId, profileId }: Layout,
-	games: Promise<readonly WithId[] | null>,
+	games: Promise<readonly ListedGame[] | null>,
 ): Promise<void> => {
 	const content = req(root, ".btr-profile-games > .btr-games-content")
 

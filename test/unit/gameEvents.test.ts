@@ -1,6 +1,9 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { eventDay, eventTimeRange, parseEvents, pastEvents } from "@/features/game/eventData"
+import { eventDay, eventTimeRange, parseEvents as fromEvents, pastEvents } from "@/features/game/eventData"
+import { readEvents } from "@/api/endpoints/events"
+
+const parseEvents = (json: unknown) => fromEvents(readEvents(json))
 import { statDateText, statDateTitle } from "@/features/game/statDates"
 
 const event = (id: string, start: string, end: string, extra: Record<string, unknown> = {}) => ({

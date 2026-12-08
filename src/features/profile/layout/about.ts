@@ -5,6 +5,7 @@ import { formatNumber } from "@/util"
 import { componentOf, profileSent, waitForComponent, type ProfileJson } from "@/features/profile/profileData"
 import { field } from "@/api/check"
 import { sumVisits } from "@/features/social/parse"
+import type { ListedGame } from "@/api/endpoints/games"
 import type { Layout } from "@/features/profile/layout/types"
 import { api, orNull } from "@/api"
 import { showJoinDate } from "@/features/profile/joinDate"
@@ -135,7 +136,7 @@ const showNameHistory = ({ root }: Layout, about: unknown) => {
 }
 
 /** The bio, links, name history and stats. The place visits add up their public games. */
-export const fillAbout = (layout: Layout, games: Promise<readonly unknown[] | null>): void => {
+export const fillAbout = (layout: Layout, games: Promise<readonly ListedGame[] | null>): void => {
 	const { root, platform } = layout
 
 	void loadAbout(layout).then((json) => {

@@ -32,13 +32,6 @@ export const withoutPublic = (all: readonly HiddenGame[], publicIds: readonly nu
 	})
 }
 
-const gameOf = (universeId: unknown, rootPlaceId: unknown, name: unknown): HiddenGame | null =>
-	isId(universeId) && isId(rootPlaceId)
-		? { universeId, rootPlaceId, name: typeof name === "string" ? name : "" }
-		: null
-
-const present = <T>(items: (T | null)[]): T[] => items.filter((item): item is T => item !== null)
-
 const KEPT_FOR = 10 * MINUTE
 const storageKey = (key: string) => `hiddenGames:${key}` as const
 
@@ -74,8 +67,6 @@ const remembered = (key: string, read: () => Promise<HiddenGame[] | null>) => {
 
 export const storedUserHiddenGames = (userId: number): HiddenGame[] | undefined => stored(`user:${userId}`)
 
-const rootPlaceOf = (game: Record<string, unknown>): unknown => field(game, "rootPlace", "id")
-
 export const groupHiddenGames = (groupId: number, signal: AbortSignal): Promise<HiddenGame[] | null> =>
 	remembered(`group:${groupId}`, async () => {
 		const list = (accessFilter: AccessFilter) =>
@@ -85,7 +76,11 @@ export const groupHiddenGames = (groupId: number, signal: AbortSignal): Promise<
 
 		return all && shown
 			? withoutPublic(
-					present(all.map((game) => gameOf(game.id, rootPlaceOf(game), game["name"]))),
+					all.flatMap((game) =>
+						game.rootPlace
+							? [{ universeId: game.id, rootPlaceId: game.rootPlace.id, name: game.name }]
+							: [],
+					),
 					shown.map((game) => game.id),
 				)
 			: null
@@ -117,9 +112,11 @@ export const userHiddenGames = (userId: number, signal: AbortSignal): Promise<Hi
 		// A created place can be any place of its experience. The game details fill in the root place later.
 		return created && shown
 			? withoutPublic(
-					present(
-						created.map((place) => gameOf(place["universeId"], place.placeId, place["name"])),
-					),
+					created.map((place) => ({
+						universeId: place.universeId,
+						rootPlaceId: place.placeId,
+						name: place.name,
+					})),
 					shown.map((game) => game.id),
 				)
 			: null

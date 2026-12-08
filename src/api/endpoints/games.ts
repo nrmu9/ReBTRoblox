@@ -1,15 +1,22 @@
 import {
 	arrayOf,
-	asRecord,
+	asId,
+	asInt,
+	bool,
+	creatorType,
 	isId,
 	isRecord,
+	lengthOf,
+	list,
 	listOf,
 	num,
+	opt,
 	readPage,
-	recordWithLists,
+	shape,
 	str,
-	withId,
+	type Read,
 } from "@/api/check"
+import { isKey } from "@/platform/pageInput"
 import { defineEndpoint } from "@/api/endpoint"
 import type { AccessFilter } from "@/api/enums"
 
@@ -17,6 +24,70 @@ const GAMES = "https://games.roblox.com/v1"
 const GAMES_V2 = "https://games.roblox.com/v2"
 
 export type { AccessFilter }
+
+/** An experience as a creator's or a user's favorites list has it. */
+export const readListedGame = shape({
+	/** The universe id. */
+	id: asId,
+	name: opt(str, ""),
+	description: opt(str, ""),
+	creator: opt(shape({ id: asId, type: opt(creatorType, null), name: opt(str, "") }), null),
+	rootPlace: opt(shape({ id: asId }), null),
+	/** ISO date. */
+	created: opt(str, ""),
+	updated: opt(str, ""),
+	placeVisits: opt(asInt, 0),
+})
+
+export type ListedGame = Read<typeof readListedGame>
+
+const readAgeRecommendation = shape({
+	ageRecommendationDetails: opt(
+		shape({
+			summary: opt(
+				shape({
+					ageRecommendation: opt(
+						shape({ displayNameWithHeaderShort: opt(str, ""), contentMaturity: opt(str, "") }),
+					),
+				}),
+			),
+			descriptorUsages: opt(
+				list(shape({ contains: opt(bool), descriptor: opt(shape({ displayName: opt(str, "") })) })),
+				[],
+			),
+		}),
+	),
+})
+
+const readPublicServer = shape({
+	/** The job id. */
+	id: str,
+	playing: num,
+	maxPlayers: num,
+	ping: opt(num),
+})
+
+export type PublicServer = Read<typeof readPublicServer>
+
+const accessCode = (value: unknown): string | null => (isKey(value, 100) ? value : null)
+
+const readPrivateServer = shape({
+	vipServerId: asId,
+	accessCode,
+	name: opt(str, ""),
+	owner: shape({ id: asId, name: opt(str, ""), displayName: opt(str) }),
+	/** How many are in it now. */
+	players: opt(lengthOf, 0),
+	maxPlayers: opt(asInt, 0),
+})
+
+const readPrivateServers = shape({
+	data: list(readPrivateServer),
+	/** Set when Roblox blocks this account from private servers, such as by parental controls. */
+	gameJoinRestricted: opt(bool, false),
+})
+
+export type PrivateServers = Read<typeof readPrivateServers>
 
 export type ListOrder = "Asc" | "Desc"
 
@@ -38,13 +109,6 @@ const readPlayability = (json: unknown): Playability | null =>
 			}
 		: null
 
-export interface GameCreator {
-	id: number
-	name: string
-	type: string
-	hasVerifiedBadge: boolean
-}
-
 export interface GameDetails {
 	/** The universe id. */
 	id: number
@@ -63,12 +127,6 @@ export interface GameDetails {
 	subgenre: string
 }
 
-export interface GameVotes {
-	id: number
-	upVotes: number
-	downVotes: number
-}
-
 export interface PlaceDetails {
 	placeId: number
 	universeId: number
@@ -85,15 +143,14 @@ export interface PlaceDetails {
 	hasVerifiedBadge: boolean
 }
 
-const readCreator = (json: unknown): GameCreator | null =>
-	isRecord(json) && isId(json["id"])
-		? {
-				id: json["id"],
-				name: str(json["name"]) ?? "",
-				type: str(json["type"]) ?? "",
-				hasVerifiedBadge: json["hasVerifiedBadge"] === true,
-			}
-		: null
+const readCreator = shape({
+	id: asId,
+	name: opt(str, ""),
+	type: opt(creatorType, null),
+	hasVerifiedBadge: opt(bool, false),
+})
+
+export type GameCreator = Read<typeof readCreator>
 
 const readGame = (json: unknown): GameDetails | null =>
 	isRecord(json) && isId(json["id"]) && typeof json["name"] === "string"
@@ -115,13 +172,9 @@ const readGame = (json: unknown): GameDetails | null =>
 			}
 		: null
 
-const readVotes = (json: unknown): GameVotes | null =>
-	isRecord(json) &&
-	isId(json["id"]) &&
-	Number.isSafeInteger(json["upVotes"]) &&
-	Number.isSafeInteger(json["downVotes"])
-		? { id: json["id"], upVotes: json["upVotes"] as number, downVotes: json["downVotes"] as number }
-		: null
+const readVotes = shape({ id: asId, upVotes: asInt, downVotes: asInt })
+
+export type GameVotes = Read<typeof readVotes>
 
 const readPlace = (json: unknown): PlaceDetails | null =>
 	isRecord(json) && isId(json["placeId"])
@@ -165,7 +218,7 @@ export const games = {
 		url: () =>
 			"https://apis.roblox.com/experience-guidelines-api/experience-guidelines/get-age-recommendation",
 		body: (p: { universeId: number }) => ({ universeId: p.universeId }),
-		parse: (json) => (isRecord(json) ? json : null),
+		parse: readAgeRecommendation,
 	}),
 
 	/** At most BATCH.games at once. */
@@ -196,7 +249,7 @@ export const games = {
 			sortOrder: "Desc",
 			cursor: p.cursor || null,
 		}),
-		parse: (json) => readPage(json, withId()),
+		parse: (json) => readPage(json, readListedGame),
 	}),
 
 	ofUser: defineEndpoint({
@@ -213,14 +266,14 @@ export const games = {
 			sortOrder: p.sortOrder,
 			cursor: p.cursor,
 		}),
-		parse: (json) => readPage(json, withId()),
+		parse: (json) => readPage(json, readListedGame),
 	}),
 
 	favorites: defineEndpoint({
 		url: (p: { userId: number; limit: number; sortOrder?: ListOrder; cursor?: string }) =>
 			`${GAMES_V2}/users/${p.userId}/favorite/games`,
 		query: (p) => ({ limit: p.limit, sortOrder: p.sortOrder, cursor: p.cursor }),
-		parse: (json) => readPage(json, withId()),
+		parse: (json) => readPage(json, readListedGame),
 	}),
 
 	servers: defineEndpoint({
@@ -237,13 +290,13 @@ export const games = {
 			limit: p.limit,
 			cursor: p.cursor,
 		}),
-		parse: (json) => readPage(json, asRecord),
+		parse: (json) => readPage(json, readPublicServer),
 	}),
 
 	/** Private servers the signed-in user can see, with whether joining each is restricted. */
 	privateServers: defineEndpoint({
 		url: (p: { placeId: number; limit: number }) => `${GAMES}/games/${p.placeId}/private-servers`,
 		query: (p) => ({ limit: p.limit, sortOrder: "Desc", excludeFullGames: false }),
-		parse: (json) => recordWithLists(json, "data"),
+		parse: readPrivateServers,
 	}),
 }

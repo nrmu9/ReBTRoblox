@@ -1,7 +1,6 @@
 import type { ServerDetails, ServerLocation } from "@/platform/messages"
 import { api, orNull } from "@/api"
 import { must } from "@/util"
-import { isRecord } from "@/api/check"
 import { getCachedServerDetails, getServerDetails } from "@/features/servers/serverDetails"
 import { matchesPick, type RegionPick } from "@/features/servers/regions"
 
@@ -17,18 +16,6 @@ export interface FoundServer {
 	jobId: string
 	location: ServerLocation
 }
-
-interface PublicServer {
-	id: string
-	playing: number
-	maxPlayers: number
-}
-
-const isPublicServer = (value: unknown): value is PublicServer =>
-	isRecord(value) &&
-	typeof value["id"] === "string" &&
-	typeof value["playing"] === "number" &&
-	typeof value["maxPlayers"] === "number"
 
 /** Null once stopped. The background lookup runs on and caches its answer for later. */
 const lookUp = (placeId: number, jobId: string, signal: AbortSignal) =>
@@ -49,11 +36,9 @@ const serversPage = async (placeId: number, cursor: string, signal: AbortSignal)
 		),
 	)
 
-	const listed: readonly unknown[] = page?.items ?? []
-
 	return page
 		? {
-				servers: listed.filter(isPublicServer).filter((server) => server.playing < server.maxPlayers),
+				servers: page.items.filter((server) => server.playing < server.maxPlayers),
 				cursor: page.next || null,
 			}
 		: null

@@ -1,7 +1,7 @@
 import { api, orNull } from "@/api"
 import { BATCH, chunks } from "@/api/helpers"
 import { everyMinute } from "@/platform/everyMinute"
-import { isId, isRecord, str } from "@/api/check"
+import { isRecord, str } from "@/api/check"
 import { listIds } from "@/features/activity/lists"
 import { sampleDue } from "@/features/activity/samples"
 import { announceChange, isFull, isSamplesFull, openDb, type ActivityEvent } from "@/features/activity/store"
@@ -190,7 +190,7 @@ const checkGroupGames = async (groupId: number) => {
 	}
 
 	const known = before.games ? new Set(before.games) : null
-	await setState(`group:${groupId}`, { ...before, games: games.map((game) => game["id"]).filter(isId) })
+	await setState(`group:${groupId}`, { ...before, games: games.map((game) => game.id) })
 
 	if (!known) {
 		return
@@ -198,17 +198,16 @@ const checkGroupGames = async (groupId: number) => {
 
 	await write(
 		games
-			.filter((game) => !isId(game["id"]) || !known.has(game["id"]))
+			.filter((game) => !known.has(game.id))
 			.map((game): NewEvent => {
-				const created = Date.parse(String(game["created"]))
-				const place = isRecord(game["rootPlace"]) ? game["rootPlace"] : null
+				const created = Date.parse(game.created)
 
 				return {
 					userId: groupSubject(groupId),
 					at: created || Date.now(),
 					exact: !!created,
 					kind: "groupGameAdded",
-					after: { id: game["id"], name: game["name"], placeId: place?.["id"] },
+					after: { id: game.id, name: game.name, placeId: game.rootPlace?.id },
 				}
 			}),
 	)

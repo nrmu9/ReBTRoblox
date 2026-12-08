@@ -165,7 +165,7 @@ const openTab = (tab: HTMLElement, pane: HTMLElement) => {
 export const addSubplaces = async (universeId: number, withSort: boolean, signal: AbortSignal) => {
 	// The first page is asked for with the page, to know if there is more than one place.
 	const first = await orNull(api.develop.places({ universeId }))
-	const firstPlaces = parsePlaces(first?.items)
+	const firstPlaces = parsePlaces(first?.items ?? [])
 
 	// A game of one place has nothing to list.
 	if (signal.aborted || (firstPlaces.length < 2 && !first?.next)) {

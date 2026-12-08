@@ -1,6 +1,5 @@
 import { api, orNull } from "@/api"
 import { gameShots, games, places, thumbnails, users, type ThumbType } from "@/api/cache"
-import { field } from "@/api/check"
 import { CreatorType } from "@/api/enums"
 
 export interface PlaceInfo {
@@ -112,8 +111,6 @@ export const creatorFromPlace = async (place: PlaceInfo): Promise<Creator | null
 	}
 }
 
-const asList = (value: unknown): unknown[] => (Array.isArray(value) ? value : [])
-
 export const getPlayability = async (universeId: number): Promise<Playability | null> => {
 	const found = await orNull(api.games.playability({ universeIds: [universeId] }))
 	const entry = found?.find((item) => item.universeId === universeId)
@@ -136,17 +133,17 @@ export const getVotes = async (universeId: number): Promise<{ up: number; down: 
 
 export const getMaturity = async (universeId: number): Promise<Maturity | null> => {
 	const json = await orNull(api.games.ageRecommendation({ universeId }))
-	const details = field(json, "ageRecommendationDetails")
-	const summary = field(details, "summary", "ageRecommendation")
-	const label = str(field(summary, "displayNameWithHeaderShort"))
+	const details = json?.ageRecommendationDetails
+	const summary = details?.summary?.ageRecommendation
+	const label = summary?.displayNameWithHeaderShort
 
-	if (!label || field(summary, "contentMaturity") === "unrated") {
+	if (!label || summary.contentMaturity === "unrated") {
 		return null
 	}
 
-	const descriptors = asList(field(details, "descriptorUsages"))
-		.filter((usage) => field(usage, "contains") !== false)
-		.map((usage) => str(field(usage, "descriptor", "displayName")))
+	const descriptors = (details?.descriptorUsages ?? [])
+		.filter((usage) => usage.contains !== false)
+		.map((usage) => usage.descriptor?.displayName)
 		.filter((name): name is string => !!name)
 
 	return { label, descriptors }

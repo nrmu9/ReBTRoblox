@@ -1,6 +1,5 @@
 import { thumbnails } from "@/api/cache"
-import { isKey } from "@/platform/pageInput"
-import { field, isId, isInt, isRecord } from "@/api/check"
+import type { PrivateServers } from "@/api/endpoints/games"
 import { api, orNull } from "@/api"
 import { getVipServer } from "@/features/servers/vipServers"
 import { MINUTE } from "@/util/time"
@@ -29,37 +28,18 @@ const KEEP_MS = MINUTE
 
 const HEADSHOT_SIZE = "48x48"
 
-export const parsePrivateServers = (json: unknown): ServerList => {
-	const servers: PrivateServer[] = []
-	const data = field(json, "data")
-
-	for (const server of Array.isArray(data) ? data : []) {
-		const vipServerId = field(server, "vipServerId")
-		const accessCode = field(server, "accessCode")
-		const ownerId = field(server, "owner", "id")
-
-		if (!isRecord(server) || !isId(vipServerId) || !isKey(accessCode, 100) || !isId(ownerId)) {
-			continue
-		}
-
-		const displayName = field(server, "owner", "displayName")
-		const players = server["players"]
-		const maxPlayers = server["maxPlayers"]
-
-		servers.push({
-			vipServerId,
-			accessCode,
-			name: typeof server["name"] === "string" ? server["name"] : "",
-			ownerId,
-			ownerName:
-				typeof displayName === "string" ? displayName : String(field(server, "owner", "name") ?? ""),
-			players: Array.isArray(players) ? players.length : 0,
-			maxPlayers: isInt(maxPlayers) ? maxPlayers : 0,
-		})
-	}
-
-	return { servers, restricted: field(json, "gameJoinRestricted") === true }
-}
+export const parsePrivateServers = (json: PrivateServers): ServerList => ({
+	servers: json.data.map((server) => ({
+		vipServerId: server.vipServerId,
+		accessCode: server.accessCode,
+		name: server.name,
+		ownerId: server.owner.id,
+		ownerName: server.owner.displayName ?? server.owner.name,
+		players: server.players,
+		maxPlayers: server.maxPlayers,
+	})),
+	restricted: json.gameJoinRestricted,
+})
 
 const lists = new Map<number, { at: number; list: Promise<ServerList | null> }>()
 

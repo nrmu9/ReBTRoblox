@@ -5,32 +5,12 @@ import { GAME, routePlaceId } from "@/features/game/dom"
 import { getCachedServerLocation, getServerDetails, regionLabel } from "@/features/servers/serverDetails"
 import { on } from "@/dom/events"
 import { api } from "@/api"
-import { isRecord } from "@/api/check"
 import type { ServerLocation } from "@/platform/messages"
 
 const REGION_LOOKUPS = 10
 // The emptiest servers come first, so one page is plenty.
 const SERVERS_READ = 25
 const RESET_AFTER = 3000
-
-interface PublicServer {
-	id: string
-	playing: number
-	maxPlayers: number
-	ping?: number
-}
-
-const readServer = (json: unknown): PublicServer | null => {
-	if (!isRecord(json)) {
-		return null
-	}
-
-	const { id, playing, maxPlayers, ping } = json
-
-	return typeof id === "string" && typeof playing === "number" && typeof maxPlayers === "number"
-		? { id, playing, maxPlayers, ...(typeof ping === "number" ? { ping } : {}) }
-		: null
-}
 
 const lookUpLocation = (placeId: number, jobId: string): Promise<ServerLocation | null> =>
 	new Promise((resolve) => getServerDetails(placeId, jobId, (details) => resolve(details.location ?? null)))
@@ -42,7 +22,6 @@ const smallestServer = async (placeId: number, button: HTMLButtonElement) => {
 	)
 
 	const candidates = page.items
-		.flatMap((item) => readServer(item) ?? [])
 		.filter((server) => server.playing < server.maxPlayers)
 		.toSorted((a, b) => a.playing - b.playing || (a.ping ?? 999) - (b.ping ?? 999))
 

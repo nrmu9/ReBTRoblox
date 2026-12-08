@@ -23,6 +23,8 @@ import {
 	parseGames,
 	parseGroups,
 } from "@/features/hiddenPages/parse"
+import { list } from "@/api/check"
+import { readListedGame } from "@/api/endpoints/games"
 
 test("items and profiles in addresses, with or without a locale", () => {
 	assert.deepEqual(catalogItem("/catalog/1028585/jacob"), { type: "Asset", id: 1028585 })
@@ -155,7 +157,12 @@ test("what a banned account still shows", () => {
 		[{ id: 3, name: "crimeware", path: "/communities/3", lines: ["1,047 Members", "Owner"] }],
 	)
 	assert.deepEqual(
-		parseGames([{ id: 9, name: "script testing", rootPlace: { id: 134323087 }, placeVisits: 1 }]),
+		parseGames(
+			list(readListedGame)([
+				{ id: 9, name: "script testing", rootPlace: { id: 134323087 }, placeVisits: 1 },
+				{ id: 10, name: "no place", rootPlace: null },
+			]) ?? [],
+		),
 		[
 			{
 				card: { id: 9, name: "script testing", path: "/games/134323087", lines: ["1 Visit"] },

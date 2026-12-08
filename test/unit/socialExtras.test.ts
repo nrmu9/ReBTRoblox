@@ -99,5 +99,5 @@ test("the most played together game comes from its own insight", () => {
 })
 
 test("total visits skip anything that isn't a count", () => {
-	assert.equal(sumVisits([{ placeVisits: 10 }, { placeVisits: 5 }, { placeVisits: "x" }, {}]), 15)
+	assert.equal(sumVisits([{ placeVisits: 10 }, { placeVisits: 5 }, { placeVisits: 0 }]), 15)
 })

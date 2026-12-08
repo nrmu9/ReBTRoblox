@@ -9,6 +9,7 @@ import {
 	type DevProduct,
 	type UniversePlace,
 } from "@/features/game/listSort"
+import { endpointOf } from "@/api"
 
 const product = (
 	id: number,
@@ -59,8 +60,11 @@ test("developer products are read from Roblox's answer, and broken entries dropp
 })
 
 test("places are read from Roblox's answer", () => {
+	const read = (data: unknown[]) =>
+		parsePlaces(endpointOf("develop.places").parse({ data, nextPageCursor: null })?.items ?? [])
+
 	assert.deepEqual(
-		parsePlaces([
+		read([
 			{
 				id: 1,
 				name: "Lobby",

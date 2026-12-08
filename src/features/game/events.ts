@@ -8,6 +8,7 @@ import { clockFormat } from "@/util/clock"
 import { loadIcons } from "@/features/game/icons"
 import { waitForRobloxResponse } from "@/api/robloxResponses"
 import { eventDay, eventTimeRange, parseEvents, pastEvents, type GameEvent } from "@/features/game/eventData"
+import { readEvents } from "@/api/endpoints/events"
 import { on } from "@/dom/events"
 import { req } from "@/dom/query"
 
@@ -64,7 +65,11 @@ const upcomingEvents = async (universeId: number): Promise<GameEvent[]> => {
 		url.includes(`/virtual-events/v1/universes/${universeId}/virtual-events`),
 	)
 
-	return parseEvents(fromRoblox ?? (await orNull(api.events.upcoming({ universeId, from: new Date() }))))
+	return parseEvents(
+		fromRoblox
+			? readEvents(fromRoblox)
+			: await orNull(api.events.upcoming({ universeId, from: new Date() })),
+	)
 }
 
 const markRobloxCards = (universeId: number, signal: AbortSignal) => {

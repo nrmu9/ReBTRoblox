@@ -114,6 +114,17 @@ export const callApi = <N extends EndpointName>(
 	return answer
 }
 
+/** A read with the caller's own parse, for answers handed back to Roblox's page whole. */
+export const callApiWith = <N extends EndpointName, T>(
+	name: N,
+	params: ParamsOf<N>,
+	parse: (json: unknown) => T | null,
+	options?: CallOptions,
+): Promise<T> => {
+	const endpoint = endpointOf(name) as Endpoint<ParamsOf<N>, unknown>
+	return callEndpoint(name, { ...endpoint, parse }, params, options)
+}
+
 /** For a write sent through Roblox's own page client. */
 export const guardWrite = async (name: EndpointName, url: string): Promise<void> => {
 	const endpoint = endpointOf(name) as Endpoint<unknown, unknown>

@@ -1,5 +1,5 @@
 import { dateFormat } from "@/util/date"
-import { field, isRecord, listOf } from "@/api/check"
+import type { RobloxEvent } from "@/api/endpoints/events"
 
 export interface GameEvent {
 	id: string
@@ -10,40 +10,15 @@ export interface GameEvent {
 	thumbnailId: number
 }
 
-const text = (value: unknown): string => (typeof value === "string" ? value.trim() : "")
-
-export const parseEvents = (json: unknown): GameEvent[] =>
-	(listOf(json, "data", (entry) => (isRecord(entry) ? entry : null)) ?? []).flatMap(
-		(entry): GameEvent[] => {
-			const rawId = entry["id"]
-			const id = typeof rawId === "string" && /^\d+$/.test(rawId) ? rawId : ""
-			const start = Date.parse(String(field(entry, "eventTime", "startUtc") ?? ""))
-			const end = Date.parse(String(field(entry, "eventTime", "endUtc") ?? ""))
-
-			if (!id || !Number.isFinite(start) || !Number.isFinite(end)) {
-				return []
-			}
-
-			const thumbnails = entry["thumbnails"]
-			const thumbnail = Number(
-				field(
-					(Array.isArray(thumbnails) ? thumbnails : []).find((item) => field(item, "mediaId")),
-					"mediaId",
-				),
-			)
-
-			return [
-				{
-					id,
-					title: text(entry["displayTitle"]) || text(entry["title"]),
-					subtitle: text(entry["displaySubtitle"]) || text(entry["subtitle"]),
-					start,
-					end,
-					thumbnailId: Number.isSafeInteger(thumbnail) && thumbnail > 0 ? thumbnail : 0,
-				},
-			]
-		},
-	)
+export const parseEvents = (events: readonly RobloxEvent[] | null): GameEvent[] =>
+	(events ?? []).map((event) => ({
+		id: event.id,
+		title: event.displayTitle || event.title,
+		subtitle: event.displaySubtitle || event.subtitle,
+		start: event.eventTime.startUtc,
+		end: event.eventTime.endUtc,
+		thumbnailId: event.thumbnails[0]?.mediaId ?? 0,
+	}))
 
 /** Newest start first, which is the day each card shows. Roblox's list can repeat events across its pages. */
 export const pastEvents = (events: readonly GameEvent[], now: number): GameEvent[] => {

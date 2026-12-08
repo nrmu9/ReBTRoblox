@@ -1,4 +1,5 @@
 import { isRecord } from "@/api/check"
+import type { UniversePlaceEntry } from "@/api/endpoints/develop"
 
 export interface DevProduct {
 	/** The product id Roblox's own product links use. */
@@ -57,27 +58,14 @@ export const parseDevProducts = (list: unknown): DevProduct[] => {
 	})
 }
 
-export const parsePlaces = (list: unknown): UniversePlace[] => {
-	if (!Array.isArray(list)) {
-		return []
-	}
-
-	return list.filter(isRecord).flatMap((entry): UniversePlace[] => {
-		const placeId = id(entry["id"])
-
-		return placeId
-			? [
-					{
-						id: placeId,
-						name: typeof entry["name"] === "string" ? entry["name"] : "",
-						isRoot: entry["isRootPlace"] === true,
-						created: time(entry["created"]),
-						updated: time(entry["updated"]),
-					},
-				]
-			: []
-	})
-}
+export const parsePlaces = (list: readonly UniversePlaceEntry[]): UniversePlace[] =>
+	list.map(({ id, name, isRootPlace, created, updated }) => ({
+		id,
+		name,
+		isRoot: isRootPlace,
+		created,
+		updated,
+	}))
 
 export const matchesSearch = (name: string, search: string): boolean => {
 	const words = search.toLowerCase().split(/\s+/).filter(Boolean)

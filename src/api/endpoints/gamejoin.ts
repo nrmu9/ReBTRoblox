@@ -1,4 +1,4 @@
-import { isRecord } from "@/api/check"
+import { num, opt, present, shape, str, type Read } from "@/api/check"
 import { defineEndpoint, ignoreBody } from "@/api/endpoint"
 import { CLIENT_USER_AGENT } from "@/platform/netRules"
 
@@ -8,7 +8,15 @@ const JOIN = "https://gamejoin.roblox.com"
 
 const asClient = () => ({ "User-Agent": CLIENT_USER_AGENT })
 
-const record = (json: unknown) => (isRecord(json) ? json : null)
+/** A refused lookup answers in the same shape, with an error status. */
+export const readJoinAnswer = shape({
+	status: opt(num, null),
+	message: opt(str, null),
+	/** Read by src/features/servers/format.ts, which the page world shares. */
+	joinScript: opt(present, null),
+})
+
+export type JoinAnswer = Read<typeof readJoinAnswer>
 
 /** Asks the join service about a server without joining it. */
 const lookup = <P>(path: string, body: (params: P) => object) =>
@@ -19,7 +27,7 @@ const lookup = <P>(path: string, body: (params: P) => object) =>
 		url: () => `${JOIN}/v1/${path}`,
 		headers: asClient,
 		body,
-		parse: record,
+		parse: readJoinAnswer,
 	})
 
 export const gamejoin = {

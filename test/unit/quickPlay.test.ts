@@ -1,7 +1,8 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import { parsePlaceDetails } from "@/features/quickPlay/details"
-import { parsePrivateServers } from "@/features/quickPlay/servers"
+import { parsePrivateServers as fromPage } from "@/features/quickPlay/servers"
+import { endpointOf } from "@/api"
 import { parseVipServer } from "@/features/servers/vipServers"
 
 const place = (extra: Record<string, unknown>) => ({
@@ -58,6 +59,11 @@ test("place details skip broken entries and fall back to the place as root", () 
 	assert.equal(parsePlaceDetails(null).size, 0)
 })
 
+const parsePrivateServers = (json: unknown) => {
+	const page = endpointOf("games.privateServers").parse(json)
+	return page && fromPage(page)
+}
+
 const server = (extra: Record<string, unknown> = {}) => ({
 	vipServerId: 5,
 	accessCode: "aaaaaaaa-1111-2222-3333-444444444444",
@@ -90,17 +96,18 @@ test("servers without a way in are left out", () => {
 	const list = parsePrivateServers({
 		data: [server({ accessCode: null }), server({ owner: null }), server()],
 	})
-	assert.equal(list.servers.length, 1)
-	assert.equal(parsePrivateServers(null).servers.length, 0)
-	assert.equal(parsePrivateServers({ gameJoinRestricted: true, data: [] }).restricted, true)
+	assert.equal(list?.servers.length, 1)
+	assert.equal(parsePrivateServers(null), null)
+	assert.equal(parsePrivateServers({ gameJoinRestricted: true, data: [] })?.restricted, true)
 })
 
 test("your own server counts only while it is active and paid for", () => {
-	const usable = (json: Record<string, unknown>) => parseVipServer({ permissions: {}, ...json })?.usable
+	const read = (json: unknown) => parseVipServer(endpointOf("privateServers.get").parse(json))
+	const usable = (json: Record<string, unknown>) => read({ permissions: {}, ...json })?.usable
 
 	assert.equal(usable({ active: true, subscription: { expired: false } }), true)
 	assert.equal(usable({ active: true }), true)
 	assert.equal(usable({ active: false, subscription: { expired: false } }), false)
 	assert.equal(usable({ active: true, subscription: { expired: true } }), false)
-	assert.equal(parseVipServer(null), null)
+	assert.equal(read(null), null)
 })

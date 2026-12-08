@@ -1,5 +1,5 @@
 import { api, isApiError, orNull } from "@/api"
-import { isRecord } from "@/api/check"
+import type { VipServerJson } from "@/api/endpoints/privateServers"
 import { HttpStatus, isRateLimited } from "@/api/http"
 
 export interface VipServer {
@@ -9,21 +9,12 @@ export interface VipServer {
 	usable: boolean
 }
 
-export const parseVipServer = (json: unknown): VipServer | null => {
-	if (!isRecord(json) || !json["permissions"]) {
-		return null
+export const parseVipServer = (json: VipServerJson | null): VipServer | null =>
+	json && {
+		link: json.link || null,
+		friendsAllowed: json.permissions.friendsAllowed,
+		usable: json.active !== false && json.subscription?.expired !== true,
 	}
-
-	const link = json["link"]
-	const permissions = isRecord(json["permissions"]) ? json["permissions"] : {}
-	const subscription = isRecord(json["subscription"]) ? json["subscription"] : null
-
-	return {
-		link: typeof link === "string" && link ? link : null,
-		friendsAllowed: permissions["friendsAllowed"] === true,
-		usable: json["active"] !== false && subscription?.["expired"] !== true,
-	}
-}
 
 const cache = new Map<number, Promise<VipServer | null>>()
 
@@ -39,7 +30,7 @@ export const getVipServer = (id: number): Promise<VipServer | null> => {
 	return answer
 }
 
-export type WriteResult = { ok: true; json: Record<string, unknown> } | { ok: false; error: string }
+export type WriteResult<T = unknown> = { ok: true; json: T } | { ok: false; error: string }
 
 export const writeError = (status: number, challenged: boolean): string =>
 	challenged
@@ -53,7 +44,7 @@ export const writeError = (status: number, challenged: boolean): string =>
 let writing = false
 
 /** One write at a time, as Roblox's own page does. */
-const patch = async (write: () => Promise<Record<string, unknown>>): Promise<WriteResult> => {
+const patch = async <T>(write: () => Promise<T>): Promise<WriteResult<T>> => {
 	if (writing) {
 		return { ok: false, error: "Still saving the last change." }
 	}
@@ -84,7 +75,7 @@ export const newLink = async (id: number): Promise<WriteResult> => {
 	const result = await patch(() => api.privateServers.newLink({ id }))
 
 	if (result.ok) {
-		remember(id, parseVipServer(result.json))
+		remember(id, parseVipServer(result.json.server))
 	}
 
 	return result
@@ -95,9 +86,9 @@ export const setFriendsAllowed = async (id: number, allowed: boolean): Promise<W
 
 	if (result.ok) {
 		const known = await cache.get(id)
-		const friendsAllowed = result.json["friendsAllowed"]
+		const { friendsAllowed } = result.json
 
-		remember(id, known && typeof friendsAllowed === "boolean" ? { ...known, friendsAllowed } : null)
+		remember(id, known && friendsAllowed !== undefined ? { ...known, friendsAllowed } : null)
 	}
 
 	return result

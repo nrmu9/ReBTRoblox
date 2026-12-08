@@ -1,5 +1,15 @@
-import { readPage, recordWithLists, withId } from "@/api/check"
+import { asId, bool, isoTime, opt, readPage, recordWithLists, shape, str, type Read } from "@/api/check"
 import { defineEndpoint } from "@/api/endpoint"
+
+const readPlace = shape({
+	id: asId,
+	name: opt(str, ""),
+	isRootPlace: opt(bool, false),
+	created: opt(isoTime, 0),
+	updated: opt(isoTime, 0),
+})
+
+export type UniversePlaceEntry = Read<typeof readPlace>
 
 const DEVELOP = "https://develop.roblox.com"
 
@@ -14,6 +24,6 @@ export const develop = {
 	places: defineEndpoint({
 		url: (p: { universeId: number; cursor?: string }) => `${DEVELOP}/v2/universes/${p.universeId}/places`,
 		query: (p) => ({ limit: 100, cursor: p.cursor || null }),
-		parse: (json) => readPage(json, withId()),
+		parse: (json) => readPage(json, readPlace),
 	}),
 }
