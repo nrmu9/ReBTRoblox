@@ -23,6 +23,7 @@ import { req } from "@/dom/query"
 import { must } from "@/util"
 import { quietStretches, type QuietStretch } from "@/features/activity/quiet"
 import { DAY } from "@/util/time"
+import { Presence } from "@/api/enums"
 
 /** Joins back to back sightings of a state into one. Who played along moves to its start. */
 export const joinSightings = (segments: PresenceSegment[], together: Together) => {
@@ -37,7 +38,7 @@ export const joinSightings = (segments: PresenceSegment[], together: Together) =
 			last.type === segment.type &&
 			last.location === segment.location &&
 			last.placeId === segment.placeId &&
-			segment.type !== 0 &&
+			segment.type !== Presence.Offline &&
 			segment.from - last.to < JOIN_GAP
 		) {
 			last.to = Math.max(last.to, segment.to)
@@ -89,9 +90,9 @@ export const loadTogether = async (userId: number): Promise<Together> => {
 const STATE_LABELS = ["Offline", "Online on the website", "In an experience", "In Studio"]
 
 const stateText = (segment: PresenceSegment) =>
-	segment.type === 2 && segment.location
+	segment.type === Presence.InGame && segment.location
 		? `Playing ${segment.location}`
-		: segment.type === 3 && segment.location
+		: segment.type === Presence.InStudio && segment.location
 			? `In Studio, ${segment.location}`
 			: (STATE_LABELS[segment.type] ?? "")
 
@@ -106,7 +107,7 @@ export const blocksByDay = (segments: PresenceSegment[], online: boolean) => {
 	const days = new Map<number, Block[]>()
 
 	segments.forEach((segment, index) => {
-		if (segment.type === 0) {
+		if (segment.type === Presence.Offline) {
 			return
 		}
 
@@ -142,9 +143,9 @@ const entry = (segments: PresenceSegment[], index: number, online: boolean, toge
 
 	const state = req(item, ".btr-activity-state")
 
-	if (segment.type === 0) {
+	if (segment.type === Presence.Offline) {
 		state.textContent = "Went offline"
-	} else if (segment.type === 2 && segment.location && segment.placeId) {
+	} else if (segment.type === Presence.InGame && segment.location && segment.placeId) {
 		state.append("Playing ", html`<a href="/games/${segment.placeId}">${segment.location}</a>`)
 
 		if (segment.subplaceId && SETTINGS.get("profile.currentSubplace")) {
@@ -157,7 +158,7 @@ const entry = (segments: PresenceSegment[], index: number, online: boolean, toge
 	// Offline only matters for when it began, and a state seen once has no span.
 	const when = req(item, ".btr-activity-when")
 
-	if (segment.type === 0) {
+	if (segment.type === Presence.Offline) {
 		when.textContent = dateFormat(from, clockFormat())
 	} else if (!current && end - segment.from < 60e3) {
 		when.textContent = `Seen at ${dateFormat(from, clockFormat())}`
@@ -171,7 +172,7 @@ const entry = (segments: PresenceSegment[], index: number, online: boolean, toge
 		when.title = "First seen at this time"
 	}
 
-	const people = segment.type === 2 ? together.get(segment.from) : undefined
+	const people = segment.type === Presence.InGame ? together.get(segment.from) : undefined
 
 	if (people?.length) {
 		const line = html`<div class="btr-activity-with"></div>`
@@ -245,7 +246,9 @@ const dayRow = (
 		for (let i = segments.length; i--;) {
 			const segment = must(segments[i], "segment")
 			const inDay =
-				segment.type === 0 ? segment.from >= day && segment.from < day + length : inBlocks.has(i)
+				segment.type === Presence.Offline
+					? segment.from >= day && segment.from < day + length
+					: inBlocks.has(i)
 
 			if (inDay) {
 				list.append(entry(segments, i, online, together))

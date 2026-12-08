@@ -1,5 +1,6 @@
 import { thumbnails, type ThumbType } from "@/api/cache"
 import type { ThumbnailSize } from "@/api/endpoints/thumbnails"
+import { ThumbnailState } from "@/api/enums"
 
 export type IconKind = "asset" | "place" | "event"
 
@@ -26,7 +27,7 @@ export const loadIcons = async (
 			const thumb = await thumbnails.lookup({ type, id, size, format: "Webp" }, { signal })
 
 			// Blocked ones show Roblox's placeholder, as before.
-			if (thumb?.imageUrl && thumb.state !== "Pending" && !signal?.aborted) {
+			if (thumb?.imageUrl && thumb.state !== ThumbnailState.Pending && !signal?.aborted) {
 				show(id, thumb.imageUrl)
 			}
 		}),

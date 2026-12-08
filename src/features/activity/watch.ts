@@ -53,6 +53,7 @@ import {
 } from "@/features/activity/schedule"
 import { currentLoad, factorOf, globalFactor } from "@/features/activity/speeds"
 import { heldUntil, turnedAwayCount } from "@/platform/rateLimit"
+import { ThumbnailState } from "@/api/enums"
 
 // Opening someone's profile or activity runs any check older than this.
 const REFRESH_OLDER = 10 * 60e3
@@ -95,7 +96,7 @@ const profileOf = async (userId: number): Promise<ProfileSnapshot | null> => {
 		displayName: user.displayName,
 		description: user.description,
 		isBanned: user.isBanned,
-		avatar: avatar?.[0]?.state === "Completed" ? avatar[0].imageUrl : null,
+		avatar: avatar?.[0]?.state === ThumbnailState.Completed ? avatar[0].imageUrl : null,
 		groups: Object.fromEntries(
 			groups.map((entry) => [
 				entry.group.id,
@@ -165,7 +166,7 @@ const quickCheck = async (userIds: number[]): Promise<number[]> => {
 			const snapshot = before.get(thumb.targetId)
 
 			if (
-				thumb.state === "Completed" &&
+				thumb.state === ThumbnailState.Completed &&
 				snapshot?.avatar &&
 				avatarHash(snapshot.avatar) !== avatarHash(thumb.imageUrl)
 			) {

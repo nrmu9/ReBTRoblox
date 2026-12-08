@@ -6,6 +6,7 @@ import { delay } from "@/util/delay"
 import { friendsViewer, profileViewer } from "@/features/profile/viewer"
 import { appendSubplace, subplaceLabel, subplaceName } from "@/features/social/subplaceName"
 import type { RobloxPresence } from "@/api/helpers"
+import { Presence } from "@/api/enums"
 
 // Roblox fetches presence soon after drawing someone and fills the cache. A short wait saves a request.
 const REUSE_WAIT = 2500
@@ -25,8 +26,6 @@ const presenceOf = async (userId: number): Promise<RobloxPresence | null> => {
 	return presence.get(userId)
 }
 
-const IN_GAME = 2
-
 /** Works in both profile layouts. */
 export const showProfileSubplace = (userId: number, signal: AbortSignal): void => {
 	watch(
@@ -35,7 +34,7 @@ export const showProfileSubplace = (userId: number, signal: AbortSignal): void =
 			const found = await presenceOf(userId)
 			const column = card.querySelector(":scope > .flex-col")
 
-			if (signal.aborted || !column || found?.userPresenceType !== IN_GAME) {
+			if (signal.aborted || !column || found?.userPresenceType !== Presence.InGame) {
 				return
 			}
 
@@ -69,7 +68,7 @@ export const showFriendCardSubplaces = (signal: AbortSignal): void => {
 			}
 
 			void presenceOf(userId).then((found) => {
-				if (found?.userPresenceType === IN_GAME && !signal.aborted) {
+				if (found?.userPresenceType === Presence.InGame && !signal.aborted) {
 					void appendSubplace(game, found.placeId, found.rootPlaceId)
 				}
 			})

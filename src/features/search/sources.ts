@@ -287,13 +287,13 @@ export type ThumbType = Extract<
 export const getThumb = (type: ThumbType, id: number): Promise<string | null> =>
 	thumbnails.get({ type, id, size: "150x150", format: "Webp" })
 
-export interface Presence {
+export interface FoundPresence {
 	type: number
 	place: string
 	placeId: number | null
 }
 
-export const getPresences = (userIds: readonly number[]): Map<number, Promise<Presence | null>> => {
+export const getPresences = (userIds: readonly number[]): Map<number, Promise<FoundPresence | null>> => {
 	const found = presence.getMany(userIds)
 
 	return new Map(

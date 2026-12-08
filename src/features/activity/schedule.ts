@@ -1,6 +1,7 @@
 import { must } from "@/util"
 import { isRecord } from "@/platform/pageInput"
 import { MINUTE } from "@/util/time"
+import { Presence } from "@/api/enums"
 
 export type CheckKind = "friends" | "profile" | "badges" | "favorites" | "follows"
 
@@ -84,7 +85,7 @@ export const factorFor = (
 /** Intervals at Normal by Roblox's presence type: 0 offline, 1 online, 2 in game. Online people change more. */
 export const intervalsFor = (presence: number | null | undefined, factor = 1): Record<CheckKind, number> => {
 	const online = !!presence
-	const playing = presence === 2
+	const playing = presence === Presence.InGame
 
 	return {
 		friends: (online ? 10 : 30) * MINUTE * factor,

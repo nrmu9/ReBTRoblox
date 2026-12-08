@@ -17,6 +17,7 @@ import { dateSince, dateFormat } from "@/util/date"
 import { req } from "@/dom/query"
 import { field, listOf } from "@/api/check"
 import { MINUTE } from "@/util/time"
+import { Presence } from "@/api/enums"
 
 /** A segment that ended this recently is still going. */
 const CURRENT_FOR = MINUTE
@@ -69,7 +70,8 @@ const showLastSeen = (ctx: FeatureContext, userId: number, stat: HTMLElement) =>
 	)
 		.then((json) => json ?? presence.list([userId]).then((userPresences) => ({ userPresences })))
 		.then((presences) => {
-			presenceOnline = Number(field(presenceOf(presences, userId), "userPresenceType")) > 0
+			presenceOnline =
+				Number(field(presenceOf(presences, userId), "userPresenceType")) > Presence.Offline
 			render()
 		})
 

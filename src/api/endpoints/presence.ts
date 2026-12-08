@@ -1,7 +1,7 @@
 import { isId, isRecord, listOf } from "@/api/check"
 import { defineEndpoint } from "@/api/endpoint"
 
-/** userPresenceType: 0 offline, 1 online, 2 in a game, 3 in Studio. */
+/** userPresenceType is a Presence, though Roblox may add more. */
 export interface RobloxPresence {
 	userId: number
 	userPresenceType: number

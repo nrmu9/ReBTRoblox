@@ -1,4 +1,5 @@
 import type { PresenceSegment } from "@/features/activity/presence"
+import { Presence } from "@/api/enums"
 
 export interface QuietStretch {
 	from: number
@@ -16,7 +17,7 @@ export const quietStretches = (segments: readonly PresenceSegment[]): QuietStret
 	let run: QuietStretch | null = null
 
 	for (const segment of segments) {
-		if (segment.type !== 0) {
+		if (segment.type !== Presence.Offline) {
 			run = null
 		} else if (run) {
 			run.to = Math.max(run.to, segment.to)

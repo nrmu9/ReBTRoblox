@@ -17,6 +17,7 @@ import { on } from "@/dom/events"
 import { req } from "@/dom/query"
 import { dateFormat } from "@/util/date"
 import { MINUTE, SECOND } from "@/util/time"
+import { Presence } from "@/api/enums"
 
 /** The latest numbers, which the exact counts read too so neither undoes the other. */
 export const liveCounts: { visits: number | null } = { visits: null }
@@ -220,7 +221,7 @@ const sessionsIn = async (placeId: number) => {
 	segments.forEach((segment, index) => {
 		const end = segmentEnd(segments, index, false)
 
-		if (segment.type === 2 && segment.placeId === placeId && end > segment.from) {
+		if (segment.type === Presence.InGame && segment.placeId === placeId && end > segment.from) {
 			sessions.push(Object.assign({ end }, segment))
 		}
 	})

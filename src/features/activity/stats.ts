@@ -17,6 +17,7 @@ import { dateFormat } from "@/util/date"
 import { req, findAll } from "@/dom/query"
 import { must } from "@/util"
 import { DAY, HOUR } from "@/util/time"
+import { Presence } from "@/api/enums"
 
 interface GameTime {
 	name: string
@@ -43,7 +44,7 @@ export const statsSince = (segments: PresenceSegment[], online: boolean, since: 
 	let session: Session | null = null
 
 	segments.forEach((segment, index) => {
-		if (segment.type === 0) {
+		if (segment.type === Presence.Offline) {
 			return
 		}
 
@@ -61,7 +62,7 @@ export const statsSince = (segments: PresenceSegment[], online: boolean, since: 
 			days.add(day)
 		}
 
-		const gameName = segment.type === 2 ? (segment.location ?? "Hidden experience") : null
+		const gameName = segment.type === Presence.InGame ? (segment.location ?? "Hidden experience") : null
 
 		if (gameName) {
 			gameTime += time
@@ -105,7 +106,7 @@ const eachOnlineHour = (
 	fn: (from: number, to: number) => void,
 ) => {
 	segments.forEach((segment, index) => {
-		if (segment.type === 0) {
+		if (segment.type === Presence.Offline) {
 			return
 		}
 

@@ -1,3 +1,4 @@
+import { Presence } from "@/api/enums"
 export const FRIEND_SORTS = ["default", "status", "name", "recent"] as const
 
 export type FriendSort = (typeof FRIEND_SORTS)[number]
@@ -8,7 +9,7 @@ export interface FriendName {
 }
 
 export interface SortFacts {
-	/** Roblox's userPresenceType: 0 offline, 1 online, 2 in a game, 3 in Studio. */
+	/** Roblox's userPresenceType. */
 	presence?: ReadonlyMap<number, number>
 	names?: ReadonlyMap<number, FriendName>
 	/** When Activity last saw each one online. */
@@ -17,7 +18,7 @@ export interface SortFacts {
 
 /** In a game, then online, then in Studio, then offline. */
 export const statusRank = (type: number | undefined): number =>
-	type === 2 ? 0 : type === 1 ? 1 : type === 3 ? 2 : 3
+	type === Presence.InGame ? 0 : type === Presence.Online ? 1 : type === Presence.InStudio ? 2 : 3
 
 const byName = (a: FriendName | undefined, b: FriendName | undefined): number => {
 	if (!a || !b) {

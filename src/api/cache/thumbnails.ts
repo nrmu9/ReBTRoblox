@@ -10,6 +10,7 @@ import type {
 import { BATCH } from "@/api/batches"
 import { blockedStandIn, pendingStandIn, standInUrl } from "@/util/standIn"
 import { MINUTE } from "@/util/time"
+import { ThumbnailState } from "@/api/enums"
 
 export type ThumbType = BatchThumbnailType
 
@@ -41,7 +42,8 @@ const toBatch = (request: ThumbRequest): BatchThumbnailRequest => ({
 })
 
 /** Blocked, failed and pending urls are placeholders that may change. */
-export const isReady = (thumb: Thumbnail): boolean => thumb.state === "Completed" && !!thumb.imageUrl
+export const isReady = (thumb: Thumbnail): boolean =>
+	thumb.state === ThumbnailState.Completed && !!thumb.imageUrl
 
 const batcher = new Batcher<ThumbRequest, Thumbnail>({
 	// Every kind and size can share one request.
@@ -54,15 +56,19 @@ const batcher = new Batcher<ThumbRequest, Thumbnail>({
 		return new Map(answers.map((answer) => [answer.requestId, answer]))
 	},
 	keep: isReady,
-	again: { when: (thumb) => thumb.state === "Pending", tries: PENDING_TRIES, wait: PENDING_WAIT },
+	again: {
+		when: (thumb) => thumb.state === ThumbnailState.Pending,
+		tries: PENDING_TRIES,
+		wait: PENDING_WAIT,
+	},
 })
 
 let standIns = false
 
 const standInOf = (thumb: Thumbnail, { type, size, format = "Png" }: ThumbRequest) =>
-	thumb.state === "Blocked"
+	thumb.state === ThumbnailState.Blocked
 		? blockedStandIn(type, thumb.targetId)
-		: thumb.state === "Pending"
+		: thumb.state === ThumbnailState.Pending
 			? pendingStandIn(type, thumb.targetId, size, format)
 			: null
 
@@ -73,7 +79,9 @@ const urlOf = (thumb: Thumbnail | null, request: ThumbRequest, placeholders = fa
 		return standInUrl(standIn)
 	}
 
-	return thumb && (isReady(thumb) || (placeholders && thumb.state === "Blocked")) ? thumb.imageUrl : null
+	return thumb && (isReady(thumb) || (placeholders && thumb.state === ThumbnailState.Blocked))
+		? thumb.imageUrl
+		: null
 }
 
 export interface ManyOptions extends ThumbOptions {

@@ -8,6 +8,7 @@ import { contentScript } from "@/pageWorld/messaging"
 import { reactHook, type Wrapped } from "@/pageWorld/react"
 import { fiberOf, fields, type PageFn } from "@/pageWorld/types"
 import { HYDRATED, HYDRATION_GIVE_UP, isNewShell } from "@/dom/hydration"
+import { Presence } from "@/api/enums"
 
 /** Adds the robux in a label's text, in the page's chosen currency, after it. */
 const appendCash = (className: string) => (elem: Wrapped) => {
@@ -390,7 +391,7 @@ export const commonFunctions = {
 
 					// Going offline starts now, not when the last session did.
 					starts[userId as number] =
-						(report["userPresenceType"] as number) > 0
+						(report["userPresenceType"] as number) > Presence.Offline
 							? Date.parse(notification["SessionStarted"] as string) || Date.now()
 							: Date.now()
 				}

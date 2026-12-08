@@ -5,6 +5,7 @@ import { thumbnails } from "@/api/cache"
 import { find } from "@/dom/query"
 import { loggedInUserPromise } from "@/runtime/user"
 import { rebuiltBadge } from "@/ui/rebuiltBadge"
+import { ThumbnailState } from "@/api/enums"
 
 // Roblox gives up on a 3D avatar it can't build and leaves the space empty, for some every time.
 const CANVAS_WAIT = 4000
@@ -88,7 +89,7 @@ export const avatarPictureFeature = defineFeature({
 
 			const thumb = await thumbnails.lookup({ type: "Avatar", id: userId, size: "720x720" })
 
-			if (thumb?.state === "Blocked") {
+			if (thumb?.state === ThumbnailState.Blocked) {
 				if (
 					ctx.settings.get("general.missingPictures") &&
 					!ctx.signal.aborted &&
@@ -124,7 +125,7 @@ export const avatarPictureFeature = defineFeature({
 
 			const thumb = await thumbnails.lookup({ type: "Avatar", id: userId, size: "720x720" })
 
-			if (thumb?.state === "Blocked" && loader.isConnected && !ctx.signal.aborted) {
+			if (thumb?.state === ThumbnailState.Blocked && loader.isConnected && !ctx.signal.aborted) {
 				await showOwnAvatar(holder, loader, userId, ctx.signal)
 			}
 		})

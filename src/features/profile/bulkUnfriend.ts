@@ -12,17 +12,17 @@ import { setChipPressed } from "@/ui/chip"
 import { getFriendInsights, getHeadshots } from "@/features/profile/social"
 import { on } from "@/dom/events"
 import { findAll } from "@/dom/query"
+import { Presence } from "@/api/enums"
 
 // Roblox has no stated limit for unfriending. This keeps a long list from looking like a burst.
 const UNFRIEND_GAP = 800
-const OFFLINE = 0
 const FRIENDS = ["friend", "friends"] as const
 
 const onFriendsTab = () => !location.hash || /^#!\/friends(\/|$)/.test(location.hash)
 
 const offlineFriends = async (ids: number[]): Promise<number[]> =>
 	(await presence.list(ids))
-		.filter((presence) => presence.userPresenceType === OFFLINE)
+		.filter((presence) => presence.userPresenceType === Presence.Offline)
 		.map((p) => p.userId)
 
 // Roblox lists the friends two people share. None listed means none in common.

@@ -27,12 +27,13 @@ import {
 	type FoundGame,
 	type FoundItem,
 	type FoundUser,
-	type Presence,
+	type FoundPresence,
 	type ThumbType,
 } from "@/features/search/sources"
 import { refreshSearchHistory, rememberSearch, watchSearchHistory } from "@/features/search/history"
 import { appendSubplace } from "@/features/social/subplaceName"
 import { isShownGame, isShownItem } from "@/features/hiding/quickSearch"
+import { Presence } from "@/api/enums"
 
 const SEARCH_BOX = "#navbar-universal-search, .navbar-search"
 const CONTAINER_ID = "btr-fastsearch-container"
@@ -46,8 +47,6 @@ const USER_RETRY_DELAY = 1000
 const SEARCH_DELAY = 300
 const MIN_SEARCH_LENGTH = 2
 
-const PRESENCE_ONLINE = 1
-const PRESENCE_IN_GAME = 2
 const PRESENCE_STUDIO = 3
 
 const VERIFIED_BADGE =
@@ -156,7 +155,7 @@ const loadThumb = (row: Row) => {
 	})
 }
 
-const showPresence = (row: Row, userId: number, presence: Presence) => {
+const showPresence = (row: Row, userId: number, presence: FoundPresence) => {
 	const status = ["", "online", "game", "studio"][presence.type]
 	part(row, "thumb").querySelector(".btr-qs-status")?.remove()
 
@@ -166,7 +165,7 @@ const showPresence = (row: Row, userId: number, presence: Presence) => {
 
 	part(row, "thumb").append(html`<span class="btr-qs-status btr-qs-status-${status}"></span>`)
 
-	if (presence.type !== PRESENCE_IN_GAME) {
+	if (presence.type !== Presence.InGame) {
 		return
 	}
 
@@ -385,7 +384,7 @@ export const btrFastSearch = {
 					if (
 						presence &&
 						row.li.isConnected &&
-						presence.type >= PRESENCE_ONLINE &&
+						presence.type >= Presence.Online &&
 						presence.type <= PRESENCE_STUDIO
 					) {
 						showPresence(row, userId, presence)

@@ -10,6 +10,7 @@ import { presence, users as userCache } from "@/api/cache"
 import type { RobloxPresence, RobloxUser } from "@/api/helpers"
 import { on } from "@/dom/events"
 import { req } from "@/dom/query"
+import { Presence } from "@/api/enums"
 
 // Kept beside React's own tabs. A class on the app hides their panes while this one is open.
 
@@ -21,16 +22,26 @@ const ACTIVE_CLASS = "btr-mutuals-active"
 /** What the page's router changes an address it doesn't know to. */
 const DEFAULT_HASH = "#!/friends"
 
-const STATUS_ICONS: Record<number, string> = { 1: "icon-online", 2: "icon-game", 3: "icon-studio" }
+const STATUS_ICONS: Record<number, string> = {
+	[Presence.Online]: "icon-online",
+	[Presence.InGame]: "icon-game",
+	[Presence.InStudio]: "icon-studio",
+}
 
 const card = (user: RobloxUser, headshot: string | undefined, presence: RobloxPresence | undefined) => {
 	const profile = `/users/${user.id}/profile`
-	const type = presence?.userPresenceType ?? 0
-	const gameLink = type === 2 && presence?.rootPlaceId ? `/games/${presence.rootPlaceId}/` : ""
+	const type = presence?.userPresenceType ?? Presence.Offline
+	const gameLink =
+		type === Presence.InGame && presence?.rootPlaceId ? `/games/${presence.rootPlaceId}/` : ""
 	const where =
-		type === 0
+		type === Presence.Offline
 			? "Offline"
-			: presence?.lastLocation || (type === 3 ? "Studio" : type === 2 ? "In an experience" : "Online")
+			: presence?.lastLocation ||
+				(type === Presence.InStudio
+					? "Studio"
+					: type === Presence.InGame
+						? "In an experience"
+						: "Online")
 
 	const item = html`<li id="${user.id}" class="list-item avatar-card">
 		<div class="avatar-card-container">

@@ -1,5 +1,7 @@
 import { isRecord, listOf, num, str } from "@/api/check"
 import { defineEndpoint } from "@/api/endpoint"
+import { THUMBNAIL_STATES, ThumbnailState } from "@/api/enums"
+import { isOneOf } from "@/platform/pageInput"
 
 const THUMBNAILS = "https://thumbnails.roblox.com/v1"
 
@@ -41,10 +43,11 @@ export type ThumbnailSize = `${number}x${number}`
 
 export type ThumbnailFormat = "Png" | "Webp" | "Jpeg"
 
-/** state is "Completed" once imageUrl is ready. "Pending" means ask again soon. */
+/** imageUrl is ready once Completed. Pending means ask again soon. */
 export interface Thumbnail {
 	targetId: number
-	state: string
+	/** A state Roblox adds later reads as Error. */
+	state: ThumbnailState
 	imageUrl: string | null
 }
 
@@ -71,7 +74,11 @@ const readThumbnail = (json: unknown): Thumbnail | null => {
 
 	return targetId === null
 		? null
-		: { targetId, state: str(json["state"]) ?? "", imageUrl: str(json["imageUrl"]) || null }
+		: {
+				targetId,
+				state: isOneOf(json["state"], THUMBNAIL_STATES) ? json["state"] : ThumbnailState.Error,
+				imageUrl: str(json["imageUrl"]) || null,
+			}
 }
 
 export interface GameThumbnails {

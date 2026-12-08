@@ -2,6 +2,7 @@ import { isApiError } from "@/api/request"
 import { isRecord, str } from "@/api/check"
 import { MINUTE, SECOND } from "@/util/time"
 import { isRateLimited } from "@/api/http"
+import { ThumbnailState } from "@/api/enums"
 
 // Getting a layered clothing fit from Roblox's renderer: the render, its Pending polls, the obj file.
 
@@ -112,7 +113,7 @@ const tryFit = async (
 			}
 		}
 
-		if (isRecord(json) && json["state"] === "Pending") {
+		if (isRecord(json) && json["state"] === ThumbnailState.Pending) {
 			if (deps.now() + pollGap > deadline) {
 				return { kind: "failed", reason: "timeout", retryAfter: null }
 			}

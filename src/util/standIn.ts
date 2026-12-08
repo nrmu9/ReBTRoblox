@@ -1,4 +1,5 @@
 import { assertNever } from "@/util/never"
+import { ThumbnailState } from "@/api/enums"
 
 // A transparent pixel stands in for a picture Roblox blocked or gave up on until the extension draws its own.
 // Its address names what it stands for.
@@ -162,9 +163,9 @@ export const standInAnswers = (
 		const asked = askedOf(id) ?? { kind: parts[2] ?? "", size: parts[3] ?? "", format: parts[4] ?? "" }
 		let standIn: StandIn | null = null
 
-		if (answer.state === "Blocked") {
+		if (answer.state === ThumbnailState.Blocked) {
 			standIn = blockedStandIn(asked.kind, targetId)
-		} else if (answer.state === "Pending") {
+		} else if (answer.state === ThumbnailState.Pending) {
 			const key = `${id}|${asked.kind}:${targetId}:${asked.size}`
 			const count = (pendings.get(key) ?? 0) + 1
 			pendings.set(key, count)
@@ -175,7 +176,7 @@ export const standInAnswers = (
 		}
 
 		if (standIn) {
-			answer.state = "Completed"
+			answer.state = ThumbnailState.Completed
 			answer.imageUrl = standInUrl(standIn)
 		}
 	}

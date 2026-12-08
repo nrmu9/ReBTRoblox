@@ -18,6 +18,7 @@ import { on } from "@/dom/events"
 import { req } from "@/dom/query"
 import { MINUTE, SECOND } from "@/util/time"
 import { isRateLimited } from "@/api/http"
+import { Presence } from "@/api/enums"
 
 const ASK_GAPS = [
 	{ after: 0, gap: 50 },
@@ -75,7 +76,7 @@ const joinable = (
 	game: GameChoice | null,
 ): presence is JoinablePresence =>
 	!!presence &&
-	presence.userPresenceType === 2 &&
+	presence.userPresenceType === Presence.InGame &&
 	!!presence.gameId &&
 	!!presence.placeId &&
 	(!game || presence.universeId === game.universeId || presence.rootPlaceId === game.rootPlaceId)
@@ -199,7 +200,7 @@ const showIcon = (box: HTMLElement, game: GameChoice) => {
 const currentGame = async (userId: number): Promise<Current> => {
 	const now = await presenceCache.get(userId, { fresh: true })
 
-	if (now?.userPresenceType !== 2) {
+	if (now?.userPresenceType !== Presence.InGame) {
 		return null
 	}
 

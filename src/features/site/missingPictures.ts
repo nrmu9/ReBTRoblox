@@ -8,6 +8,7 @@ import { blockedStandIn, readStandIn, type Framing, type StandIn } from "@/util/
 import { delay } from "@/util"
 import { rebuiltBadge } from "@/ui/rebuiltBadge"
 import { SECOND } from "@/util/time"
+import { ThumbnailState } from "@/api/enums"
 
 // A little larger than shown. Roblox's profile shows them up to about this size on a sharp screen.
 const SIZES: Record<Framing, number> = { head: 300, body: 420 }
@@ -135,11 +136,11 @@ const waitOut = async (standIn: Extract<StandIn, { kind: "pending" }>): Promise<
 			format: capitalized(standIn.format),
 		})
 
-		if (thumb?.state === "Completed" && thumb.imageUrl) {
+		if (thumb?.state === ThumbnailState.Completed && thumb.imageUrl) {
 			return { url: thumb.imageUrl }
 		}
 
-		if (thumb && thumb.state !== "Pending") {
+		if (thumb && thumb.state !== ThumbnailState.Pending) {
 			break
 		}
 	}

@@ -10,6 +10,7 @@ import { rebuiltBadge } from "@/ui/rebuiltBadge"
 import { formatUrlName } from "@/util"
 import { req } from "@/dom/query"
 import { on } from "@/dom/events"
+import { ThumbnailState } from "@/api/enums"
 
 export interface OutfitDialog {
 	body: HTMLElement
@@ -87,12 +88,12 @@ const fillThumb = (
 	onMissing?: (reason: MissingImage) => void,
 ) => {
 	void thumbnails.lookup({ type, id, size: "150x150", format: "Webp" }).then((answer) => {
-		if (answer?.state === "Completed" && answer.imageUrl) {
+		if (answer?.state === ThumbnailState.Completed && answer.imageUrl) {
 			req(thumb, "img").src = answer.imageUrl
 			return
 		}
 
-		const removed = answer?.state === "Blocked"
+		const removed = answer?.state === ThumbnailState.Blocked
 		thumb.replaceChildren(
 			html`<span class="btr-outfit-no-image content-muted">
 				<span
