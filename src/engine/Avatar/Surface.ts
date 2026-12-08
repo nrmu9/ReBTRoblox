@@ -1,4 +1,5 @@
 import * as THREE from "three"
+import { contentUri } from "@/engine/Parser/ModelParser"
 
 type RGB = [number, number, number]
 
@@ -26,15 +27,7 @@ export interface TexturePack {
 	roughness: string
 }
 
-// A Content property is {SourceType, Uri}. 1 means it holds a url.
-const uriOf = (value: unknown): string => {
-	if (typeof value === "string") {
-		return value.trim()
-	}
-
-	const content = value as { SourceType?: unknown; Uri?: unknown } | null
-	return content?.SourceType === 1 && typeof content.Uri === "string" ? content.Uri.trim() : ""
-}
+const uriOf = (value: unknown): string => contentUri(value).trim()
 
 const rgb = (value: unknown, fallback: RGB): RGB =>
 	Array.isArray(value) && value.length === 3 && value.every((x) => Number.isFinite(Number(x)))

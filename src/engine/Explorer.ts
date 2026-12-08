@@ -3,6 +3,7 @@ import { trapScroll } from "@/dom/util"
 import { html } from "@/dom/html"
 import { btrLocalStorage } from "@/platform/localStorage"
 import { delay, must, stringToBuffer } from "@/util"
+import { assertNever } from "@/util/never"
 import { loadOptionalFeature } from "@/engine/loadFeature"
 import { SourceViewer } from "@/engine/sourceViewer"
 import { ApiDump } from "@/engine/ApiDump"
@@ -13,6 +14,7 @@ import { AssetCache } from "@/engine/AssetCache"
 import { BrickColor } from "@/engine/Constants"
 import { ByteReader } from "@/engine/Parser/ByteReader"
 import {
+	ContentSource,
 	contentUri,
 	type RBXColorKey,
 	type RBXContent,
@@ -1142,14 +1144,21 @@ export const Explorer = (() => {
 							break
 						case "Content": {
 							const content = value as RBXContent
-							const sourceType = ApiDump.getEnumName("ContentSourceType", content.SourceType)
 
-							if (sourceType === "Uri") {
-								valueItem.textContent = content.Uri ?? null
-							} else if (sourceType === "Object") {
-								valueItem.textContent = `{${content.Object}}`
-							} else {
-								valueItem.textContent = sourceType ?? ""
+							switch (content.SourceType) {
+								case ContentSource.Uri:
+									valueItem.textContent = content.Uri
+									break
+								case ContentSource.Object:
+									valueItem.textContent = `{${content.Object}}`
+									break
+								case ContentSource.None:
+								case ContentSource.Opaque:
+									valueItem.textContent =
+										ApiDump.getEnumName("ContentSourceType", content.SourceType) ?? ""
+									break
+								default:
+									assertNever(content, "content")
 							}
 
 							break

@@ -73,11 +73,16 @@ export interface RBXColorKey {
 	Value: RBXVector3
 }
 
-export interface RBXContent {
-	SourceType: number
-	Uri?: string
-	Object?: number
-}
+/** Roblox's ContentSourceType. */
+export const ContentSource = { None: 0, Uri: 1, Object: 2, Opaque: 3 } as const
+
+export type RBXContent =
+	| { SourceType: typeof ContentSource.None }
+	| { SourceType: typeof ContentSource.Uri; Uri: string }
+	/** The referent of an instance in the same file. */
+	| { SourceType: typeof ContentSource.Object; Object: number }
+	/** An object kept outside the file, which isn't read. */
+	| { SourceType: typeof ContentSource.Opaque }
 
 export interface RBXFont {
 	Family: string
@@ -270,12 +275,14 @@ export const contentUri = (value: unknown): string => {
 		return value
 	}
 
-	if (typeof value !== "object" || value === null) {
-		return ""
-	}
-
-	const content = value as Partial<RBXContent>
-	return content.SourceType === 1 && typeof content.Uri === "string" ? content.Uri : ""
+	return typeof value === "object" &&
+		value !== null &&
+		"SourceType" in value &&
+		value.SourceType === ContentSource.Uri &&
+		"Uri" in value &&
+		typeof value.Uri === "string"
+		? value.Uri
+		: ""
 }
 
 export class RBXInstance {
@@ -1011,24 +1018,20 @@ const RBXBinaryParser = {
 					let objectRef = 0
 
 					for (let i = 0; i < count; i++) {
-						const sourceType = sourceTypes[i] ?? 0
-
-						if (sourceType === 1) {
-							values[i] = {
-								SourceType: sourceType,
-								Uri: uris[uriCounter++] ?? "",
-							}
-						} else if (sourceType === 2) {
-							objectRef += objects[objectCounter++] ?? 0
-
-							values[i] = {
-								SourceType: sourceType,
-								Object: objectRef,
-							}
-						} else {
-							values[i] = {
-								SourceType: sourceType,
-							}
+						switch (sourceTypes[i]) {
+							case ContentSource.Uri:
+								values[i] = { SourceType: ContentSource.Uri, Uri: uris[uriCounter++] ?? "" }
+								break
+							case ContentSource.Object:
+								objectRef += objects[objectCounter++] ?? 0
+								values[i] = { SourceType: ContentSource.Object, Object: objectRef }
+								break
+							case ContentSource.Opaque:
+								values[i] = { SourceType: ContentSource.Opaque }
+								break
+							default:
+								// A source newer than this parser reads as None.
+								values[i] = { SourceType: ContentSource.None }
 						}
 					}
 

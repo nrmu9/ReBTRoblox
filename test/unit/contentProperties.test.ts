@@ -1,8 +1,8 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { RBXInstance } from "@/engine/Parser/ModelParser"
+import { ContentSource, contentUri, RBXInstance, type RBXContent } from "@/engine/Parser/ModelParser"
 
-const uri = (Uri: string) => ({ SourceType: 1, Uri })
+const uri = (Uri: string): RBXContent => ({ SourceType: ContentSource.Uri, Uri })
 
 test("A Content-only MeshPart reads under its old names", () => {
 	const part = new RBXInstance("MeshPart")
@@ -40,8 +40,17 @@ test("An empty old property falls back to the Content url", () => {
 
 test("A Content value without a url adds nothing", () => {
 	const decal = new RBXInstance("Decal")
-	decal.setProperty("TextureContent", { SourceType: 0 }, "Content")
+	decal.setProperty("TextureContent", { SourceType: ContentSource.None }, "Content")
 
 	assert.equal(decal["Texture"], undefined)
 	assert.equal(decal.getProperty("Texture"), undefined)
+})
+
+test("Only a url Content reads as a url", () => {
+	assert.equal(contentUri("rbxassetid://4"), "rbxassetid://4")
+	assert.equal(contentUri(uri("rbxassetid://5")), "rbxassetid://5")
+	assert.equal(contentUri({ SourceType: ContentSource.Object, Object: 2 }), "")
+	assert.equal(contentUri({ SourceType: ContentSource.Opaque }), "")
+	assert.equal(contentUri({ SourceType: ContentSource.Uri }), "")
+	assert.equal(contentUri(null), "")
 })
