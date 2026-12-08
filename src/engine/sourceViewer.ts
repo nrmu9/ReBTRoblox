@@ -447,6 +447,9 @@ export const SourceViewer = (() => {
 		"//",
 	])
 
+	/** Lines per block that the browser lays out only near the viewport. */
+	const CHUNK_LINES = 100
+
 	const ScopeIn = new Set(["then", "do", "repeat", "function", "else"])
 	const ScopeOut = new Set(["end", "elseif", "until", "else"])
 
@@ -641,7 +644,19 @@ export const SourceViewer = (() => {
 			current.depth = depth
 		}
 
+		let chunk = linesParent
+
 		for (const lineText of allLines) {
+			if (lineNumber % CHUNK_LINES === 0) {
+				chunk = document.createElement("div")
+				chunk.className = "btr-sourceviewer-chunk"
+				chunk.style.setProperty(
+					"--sv-chunk-lines",
+					String(Math.min(CHUNK_LINES, allLines.length - lineNumber)),
+				)
+				linesParent.append(chunk)
+			}
+
 			lineNumber += 1
 
 			const elem = document.createElement("div")
@@ -669,7 +684,7 @@ export const SourceViewer = (() => {
 				depth: 0,
 			}
 
-			linesParent.append(elem)
+			chunk.append(elem)
 		}
 
 		lineNumber = 0

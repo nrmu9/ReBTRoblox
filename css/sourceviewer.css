@@ -345,9 +345,19 @@
 	display: none;
 }
 
+/* The padding reaches the line numbers 75px left of each line, since content-visibility clips to the chunk. */
+.btr-sourceviewer-source-container .btr-sourceviewer-chunk {
+	content-visibility: auto;
+	contain-intrinsic-block-size: auto calc(var(--sv-chunk-lines) * 20px);
+	margin-left: -75px;
+	padding-left: 75px;
+	pointer-events: none;
+}
+
 .btr-sourceviewer-source-container .btr-line-container {
 	display: block;
 	position: relative;
+	pointer-events: auto;
 }
 
 .btr-sourceviewer-source-container .btr-line-container.btr-collapsed {
