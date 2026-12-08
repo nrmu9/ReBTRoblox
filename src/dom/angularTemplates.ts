@@ -24,7 +24,6 @@ export const openSelfClosed = (markup: string) =>
 // Registered on first use, before the first listenForTemplate can be answered.
 const listenForTemplates = onceFn(() => {
 	injectScript.listen("initTemplate", (key, markup) => {
-		// Only accept templates that were asked for and have a plausible size.
 		const cacheEntry = isKey(key) ? angularTemplateCache[key] : undefined
 
 		if (!cacheEntry || !isText(markup, 2_000_000)) {

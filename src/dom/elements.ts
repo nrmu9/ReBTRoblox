@@ -12,7 +12,6 @@ export const keepText = (
 	const apply = () => {
 		const text = getText()
 
-		// Only write to a leaf. Never write over something that holds markup.
 		if (text !== null && elem.childElementCount === 0 && elem.textContent !== text) {
 			elem.textContent = text
 		}

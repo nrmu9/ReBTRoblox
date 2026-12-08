@@ -4,7 +4,7 @@ import { DEFAULT_WAIT, visibleTimeout } from "@/dom/watch/timeout"
 export interface WaitOptions {
 	signal?: AbortSignal | undefined
 	root?: WatchRoot
-	/** Ms of visible time. Infinity waits for the signal. Defaults to 5 minutes. */
+	/** Ms of visible time. Infinity waits for the signal. */
 	timeout?: number
 }
 

@@ -12,7 +12,6 @@ export type EventMapOf<T> = T extends Window
 
 export type EventName<T> = keyof EventMapOf<T> & string
 
-/** currentTarget is narrowed to the element handling the event. */
 export type EventFor<T, K extends EventName<T>, C = T> = EventMapOf<T>[K] & { readonly currentTarget: C }
 
 type Handler = (event: never) => void

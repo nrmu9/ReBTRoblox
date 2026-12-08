@@ -8,7 +8,6 @@ export type { WaitOptions } from "@/dom/watch/wait"
 
 export interface WatchOptions {
 	signal?: AbortSignal | undefined
-	/** Stops after the first match. */
 	once?: boolean
 	/** A leading > in the selector matches its direct children. */
 	root?: WatchRoot
@@ -60,7 +59,6 @@ export function waitFor(selector: string, options: WaitOptions = {}): Promise<El
 	return firstMatch(selector, options)
 }
 
-/** Disconnects when the signal aborts. Returns the disconnect function. */
 export const observe = (
 	target: Node,
 	options: MutationObserverInit,
