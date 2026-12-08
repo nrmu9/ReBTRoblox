@@ -230,7 +230,6 @@ const checkBadges = async (userId: number) => {
 		return true
 	}
 
-	// The game each was earned in, by the place that awarded it.
 	const placeIds = [...new Set(earned.map((badge) => badge.placeId).filter((id): id is number => !!id))]
 	const gameNames = new Map((await placeDetails.list(placeIds)).map((place) => [place.placeId, place.name]))
 

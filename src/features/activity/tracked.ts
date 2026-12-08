@@ -50,7 +50,6 @@ interface GameState {
 	name: string
 	placeId: number
 	updated: string
-	/** Each count as last saved, by field. */
 	saved?: Record<string, Point>
 }
 

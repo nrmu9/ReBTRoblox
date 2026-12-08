@@ -78,7 +78,6 @@ const ownerOf = (userId: number) =>
 			? ({ kind: "game", id: (-userId - 2) / 2 } as const)
 			: ({ kind: "group", id: (-userId - 1) / 2 } as const)
 
-/** Blank until they're known. */
 const otherName = (event: ActivityEvent, others: UserNames | null) =>
 	event.displayName || event.name || (others ? displayNameOf(others, must(event.otherId, "other id")) : "")
 

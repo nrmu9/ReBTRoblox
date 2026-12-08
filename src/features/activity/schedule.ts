@@ -7,7 +7,6 @@ export const CHECK_KINDS: CheckKind[] = ["friends", "profile", "badges", "favori
 /** When each of someone's checks last ran. */
 export type UserChecks = Partial<Record<CheckKind, number>>
 
-/** By user id. */
 export type WatchChecks = Record<number, UserChecks>
 
 /** When checks last got an answer, and when a newer try failed. Presence covers everyone at once. */

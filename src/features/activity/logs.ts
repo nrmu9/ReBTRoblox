@@ -43,7 +43,6 @@ export const fillThumb = (img: HTMLImageElement, kind: LogThumb, id: number): vo
 	})
 }
 
-/** The same for every `img[data-user]` in root. */
 export const fillFaces = (root: Element): void =>
 	findAll<HTMLImageElement>(root, "img[data-user]").forEach((img) =>
 		fillThumb(img, "headshot", Number(img.dataset["user"])),
@@ -431,7 +430,6 @@ interface LogNames {
 
 const otherIdOf = (event: ActivityEvent) => must(event.otherId, "other id")
 
-/** Blank while still being looked up. */
 const personName = (event: ActivityEvent, names: LogNames) =>
 	event.displayName || event.name || (names.done ? displayNameOf(names.found, otherIdOf(event)) : "")
 
