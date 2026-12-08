@@ -42,7 +42,6 @@ export const watchSignedInUser = (): void => {
 		if (!isNewShell() || !document.body.classList.contains("logged-in")) {
 			loggedInUserPromise.$resolve(-1)
 		} else {
-			// If the link never shows, the user is signed out.
 			setTimeout(() => loggedInUserPromise.$resolve(-1), SHELL_LINK_WAIT)
 		}
 	})
