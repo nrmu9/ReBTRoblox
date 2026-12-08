@@ -5,11 +5,12 @@ import { watch } from "@/dom/watch"
 import { html } from "@/dom/html"
 import { chunks } from "@/api/helpers"
 import { api, orNull } from "@/api"
+import type { PlaceId } from "@/api/ids"
 
 /** How many places Roblox gives the version of in one request. */
 const VERSIONS_BATCH = 50
 
-export const getPlaceVersions = async (placeIds: readonly number[]): Promise<Map<number, number>> => {
+export const getPlaceVersions = async (placeIds: readonly PlaceId[]): Promise<Map<number, number>> => {
 	const versions = new Map<number, number>()
 
 	for (const batch of chunks([...new Set(placeIds)], VERSIONS_BATCH)) {
@@ -25,7 +26,7 @@ export const getPlaceVersions = async (placeIds: readonly number[]): Promise<Map
 	return versions
 }
 
-export const addPlaceVersion = async (placeId: number, signal: AbortSignal) => {
+export const addPlaceVersion = async (placeId: PlaceId, signal: AbortSignal) => {
 	const version = (await getPlaceVersions([placeId])).get(placeId)
 
 	if (!version || signal.aborted) {

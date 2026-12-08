@@ -1,15 +1,16 @@
 import { localePrefix } from "@/features/privateGames/status"
-import { asUserId, type UserId } from "@/api/ids"
+import { type AssetId, asUserId, type BundleId, toAssetId, toBundleId, type UserId } from "@/api/ids"
 
 // Roblox puts a locale in front of some addresses: /de/catalog/1, /pt-br/users/1/profile.
 const LOCALE = String.raw`(?:/[a-z]{2}(?:-[a-z]{2,3})?)?`
 
 export type ItemType = "Asset" | "Bundle"
 
-export interface ItemRef {
-	type: ItemType
-	id: number
-}
+export type ItemRef = { type: "Asset"; id: AssetId } | { type: "Bundle"; id: BundleId }
+
+/** The id from an address, typed by the kind the address names. */
+export const itemRef = (type: ItemType, id: number): ItemRef =>
+	type === "Bundle" ? { type, id: toBundleId(id) } : { type, id: toAssetId(id) }
 
 export type HiddenTarget = { kind: "user"; id: UserId } | { kind: "item"; item: ItemRef }
 
@@ -29,7 +30,7 @@ export const profileUserId = (path: string): UserId | null => asUserId(Number(PR
 const itemFrom = (pattern: RegExp, path: string): ItemRef | null => {
 	const match = pattern.exec(path)
 	const id = toId(match?.[2])
-	return match && id ? { type: match[1]?.toLowerCase() === "bundles" ? "Bundle" : "Asset", id } : null
+	return match && id ? itemRef(match[1]?.toLowerCase() === "bundles" ? "Bundle" : "Asset", id) : null
 }
 
 export const catalogItem = (path: string): ItemRef | null => itemFrom(ITEM_PATH, path)

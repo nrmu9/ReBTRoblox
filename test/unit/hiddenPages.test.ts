@@ -26,6 +26,7 @@ import { list } from "@/api/check"
 import { readListedGame } from "@/api/endpoints/games"
 import { readBadge } from "@/api/endpoints/badges"
 import { endpointOf, loadEndpoints } from "@/api"
+import { toAssetId, toBundleId } from "@/api/ids"
 
 await loadEndpoints()
 
@@ -51,8 +52,8 @@ test("items and profiles in addresses, with or without a locale", () => {
 
 test("our addresses keep the locale", () => {
 	assert.equal(bannedProfilePath(18, "/de/request-error"), "/de/banned-users/18/profile")
-	assert.equal(hiddenItemPath({ type: "Bundle", id: 61 }, "/catalog"), "/hidden-bundles/61")
-	assert.equal(hiddenItemPath({ type: "Asset", id: 5 }, "/fr/catalog"), "/fr/hidden-catalog/5")
+	assert.equal(hiddenItemPath({ type: "Bundle", id: toBundleId(61) }, "/catalog"), "/hidden-bundles/61")
+	assert.equal(hiddenItemPath({ type: "Asset", id: toAssetId(5) }, "/fr/catalog"), "/fr/hidden-catalog/5")
 })
 
 test("only the redirects Roblox makes for hidden pages are noted", () => {

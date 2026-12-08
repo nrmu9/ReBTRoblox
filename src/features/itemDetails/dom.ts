@@ -2,6 +2,7 @@ import type { FeatureContext } from "@/runtime/define"
 import { html } from "@/dom/html"
 import { isOneOf } from "@/platform/pageInput"
 import type { ToolItem } from "@/features/assetTools/item"
+import { type AssetId, type BundleId, toAssetId, toBundleId } from "@/api/ids"
 
 export const ITEM = {
 	content: "#content",
@@ -20,17 +21,30 @@ export const ITEM_CATEGORIES = ["catalog", "library", "game-pass", "badges", "bu
 
 export type ItemCategory = (typeof ITEM_CATEGORIES)[number]
 
-export interface ItemRoute {
-	category: ItemCategory
-	id: number
-}
+export type ItemRoute =
+	| { category: "catalog" | "library"; id: AssetId }
+	| { category: "bundles"; id: BundleId }
+	| { category: "game-pass"; id: number }
+	| { category: "badges"; id: number }
 
 /** The kind and id from the address, or null for one the page doesn't know. */
 export const itemRoute = ({ params }: FeatureContext): ItemRoute | null => {
 	const category = params[0]?.toLowerCase()
 	const id = Number.parseInt(params[1] ?? "", 10)
 
-	return isOneOf(category, ITEM_CATEGORIES) && Number.isSafeInteger(id) ? { category, id } : null
+	if (!isOneOf(category, ITEM_CATEGORIES) || !Number.isSafeInteger(id)) {
+		return null
+	}
+
+	switch (category) {
+		case "catalog":
+		case "library":
+			return { category, id: toAssetId(id) }
+		case "bundles":
+			return { category, id: toBundleId(id) }
+		default:
+			return { category, id }
+	}
 }
 
 /** Waits for the details container of the React or the older page. */
@@ -67,8 +81,12 @@ export const itemButtons = async (ctx: FeatureContext): Promise<ItemButtons | nu
 		element,
 		item:
 			element.dataset["btrItemType"] === "Bundle"
-				? { kind: "Bundle", id }
-				: { kind: "Asset", id, assetTypeId: Number(element.dataset["btrAssetTypeId"]) },
+				? { kind: "Bundle", id: toBundleId(id) }
+				: {
+						kind: "Asset",
+						id: toAssetId(id),
+						assetTypeId: Number(element.dataset["btrAssetTypeId"]),
+					},
 	}
 }
 

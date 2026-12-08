@@ -15,7 +15,7 @@ import {
 } from "@/api/check"
 import { defineEndpoint } from "@/api/endpoint"
 import { readTransactionRecord } from "@/api/endpoints/transactions"
-import type { UserId } from "@/api/ids"
+import { asAssetId, type AssetId, type UserId } from "@/api/ids"
 
 const ECONOMY = "https://economy.roblox.com"
 
@@ -29,7 +29,7 @@ export const readEconomyCreator = shape({
 })
 
 const readAsset = shape({
-	AssetId: asId,
+	AssetId: asAssetId,
 	Name: opt(str, ""),
 	Description: opt(str, ""),
 	AssetTypeId: opt(asId, null),
@@ -49,7 +49,7 @@ export type AssetDetails = Read<typeof readAsset>
 export const economy = {
 	/** Works for places too. Answers nothing for a moderated asset. */
 	assetDetails: defineEndpoint({
-		url: (p: { assetId: number }) => `${ECONOMY}/v2/assets/${p.assetId}/details`,
+		url: (p: { assetId: AssetId }) => `${ECONOMY}/v2/assets/${p.assetId}/details`,
 		parse: readAsset,
 	}),
 

@@ -2,6 +2,7 @@ import { test } from "node:test"
 import assert from "node:assert/strict"
 import { endpointOf, loadEndpoints } from "@/api"
 import { isOwnInventory, madeByRoblox, parseItemLink, REMOVABLE_TYPES } from "@/features/inventory/removable"
+import { toAssetId } from "@/api/ids"
 
 await loadEndpoints()
 
@@ -50,7 +51,7 @@ test("badges and assets are removed through their own endpoints", () => {
 		"https://badges.roblox.com/v1/user/badges/7",
 	)
 	assert.equal(
-		endpointOf("inventory.deleteAsset").url({ assetId: 7 }),
+		endpointOf("inventory.deleteAsset").url({ assetId: toAssetId(7) }),
 		"https://inventory.roblox.com/v2/inventory/asset/7",
 	)
 })

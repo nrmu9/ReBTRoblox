@@ -61,16 +61,14 @@ export const itemDatesFeature = defineFeature({
 
 		show()
 
-		const { category, id } = route
-
-		if (category === "game-pass") {
-			const data = await passInfo.get(id)
+		if (route.category === "game-pass") {
+			const data = await passInfo.get(route.id)
 			show(data?.Created, data?.Updated)
-		} else if (category === "badges") {
-			const data = await badgeDetails.get(id)
+		} else if (route.category === "badges") {
+			const data = await badgeDetails.get(route.id)
 			show(data?.created, data?.updated)
 		} else {
-			const data = await assetDetails.get(id)
+			const data = await assetDetails.get(route.id)
 			show(data?.Created, data?.Updated)
 		}
 	},

@@ -8,7 +8,6 @@ import {
 	isoTime,
 	list,
 	listOf,
-	looseId,
 	opt,
 	shape,
 	str,
@@ -16,7 +15,7 @@ import {
 	type Reader,
 } from "@/api/check"
 import { defineEndpoint } from "@/api/endpoint"
-import { isUserId, looseUniverseId, looseUserId, toUserId, type UserId } from "@/api/ids"
+import { isUserId, looseAssetId, looseUniverseId, looseUserId, toUserId, type UserId } from "@/api/ids"
 import { SECOND } from "@/util/time"
 
 export type EntityType = "Asset" | "Bundle"
@@ -84,7 +83,7 @@ const readComponents = shape({
 	Actions: opt(readActions),
 	UserProfileHeader: opt(readHeader),
 	Experiences: opt(shape({ experiences: opt(list(shape({ universeId: looseUniverseId })), []) })),
-	CurrentlyWearing: opt(shape({ assets: opt(list(shape({ assetId: looseId })), []) })),
+	CurrentlyWearing: opt(shape({ assets: opt(list(shape({ assetId: looseAssetId })), []) })),
 })
 
 export type ProfileComponents = Read<typeof readComponents>

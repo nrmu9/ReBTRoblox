@@ -17,7 +17,7 @@ import {
 	type Reader,
 } from "@/api/check"
 import { defineEndpoint } from "@/api/endpoint"
-import type { UserId } from "@/api/ids"
+import { asAssetId, isAssetId, type UserId } from "@/api/ids"
 
 const AVATAR = "https://avatar.roblox.com"
 
@@ -49,7 +49,7 @@ const readMeta: Reader<AssetMeta> = (value) => {
 }
 
 const readAvatarAsset = shape({
-	id: asId,
+	id: asAssetId,
 	name: opt(str, ""),
 	assetType: shape({ id: asId }),
 	meta: opt(readMeta),
@@ -79,7 +79,7 @@ const readAppearance = shape({
 	scales: opt(readScales),
 	scale: opt(readScales),
 	playerAvatarType: opt(oneOf(PLAYER_TYPES), "R15"),
-	emotes: opt(list(shape({ assetId: asId })), []),
+	emotes: opt(list(shape({ assetId: asAssetId })), []),
 })
 
 export type AvatarAppearance = Read<typeof readAppearance>
@@ -93,8 +93,8 @@ const readRules = shape({
 	wearableAssetTypes: opt(list(shape({ id: asId, maxNumber: asInt })), []),
 	defaultClothingAssetLists: opt(
 		shape({
-			defaultShirtAssetIds: opt(list(asId), []),
-			defaultPantAssetIds: opt(list(asId), []),
+			defaultShirtAssetIds: opt(list(asAssetId), []),
+			defaultPantAssetIds: opt(list(asAssetId), []),
 		}),
 	),
 	minimumDeltaEBodyColorDifference: opt(num),
@@ -136,7 +136,10 @@ const readInventoryEntry = shape({
 	/** A bundle's outfit. */
 	outfitDetail: opt(
 		shape({
-			assets: opt(list(shape({ id: asId, assetType: shape({ id: asId, name: opt(str, "") }) })), []),
+			assets: opt(
+				list(shape({ id: asAssetId, assetType: shape({ id: asId, name: opt(str, "") }) })),
+				[],
+			),
 		}),
 		null,
 	),
@@ -170,7 +173,7 @@ export const avatar = {
 		url: (p: { userId: UserId }) => `${AVATAR}/v1/users/${p.userId}/currently-wearing`,
 		parse: (json) => {
 			const ids = isRecord(json) ? json["assetIds"] : null
-			return Array.isArray(ids) ? ids.filter(isId) : null
+			return Array.isArray(ids) ? ids.filter(isAssetId) : null
 		},
 	}),
 

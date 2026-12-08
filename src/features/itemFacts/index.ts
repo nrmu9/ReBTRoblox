@@ -21,7 +21,8 @@ export const itemFactsFeature = defineFeature({
 		}
 
 		const { settings, signal } = ctx
-		const item: ItemRef = { type: route.category === "bundles" ? "Bundle" : "Asset", id: route.id }
+		const item: ItemRef =
+			route.category === "bundles" ? { type: "Bundle", id: route.id } : { type: "Asset", id: route.id }
 		const show = factRows(signal)
 
 		if (item.type === "Asset" && settings.get("itemdetails.partOfBundle")) {

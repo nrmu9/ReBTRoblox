@@ -10,6 +10,7 @@ import {
 	type UniversePlace,
 } from "@/features/game/listSort"
 import { endpointOf, loadEndpoints } from "@/api"
+import { toPlaceId } from "@/api/ids"
 
 await loadEndpoints()
 
@@ -124,7 +125,7 @@ test("names sort with numbers in order", () => {
 
 test("places keep Roblox's order by default, with the start place first", () => {
 	const place = (id: number, isRoot: boolean, updated: number): UniversePlace => ({
-		id,
+		id: toPlaceId(id),
 		name: `Place ${id}`,
 		isRoot,
 		created: id,

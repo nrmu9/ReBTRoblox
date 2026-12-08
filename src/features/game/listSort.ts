@@ -1,5 +1,6 @@
 import type { UniversePlaceEntry } from "@/api/endpoints/develop"
 import type { DevProductEntry } from "@/api/endpoints/store"
+import type { PlaceId } from "@/api/ids"
 
 export interface DevProduct {
 	/** The product id Roblox's own product links use. */
@@ -15,7 +16,7 @@ export interface DevProduct {
 }
 
 export interface UniversePlace {
-	id: number
+	id: PlaceId
 	name: string
 	isRoot: boolean
 	created: number

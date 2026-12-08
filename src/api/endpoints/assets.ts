@@ -1,5 +1,6 @@
-import { arrayOf, asId, asInt, list, listOf, opt, shape, str, type Read } from "@/api/check"
+import { arrayOf, asInt, list, listOf, opt, shape, str, type Read } from "@/api/check"
 import { defineEndpoint } from "@/api/endpoint"
+import { asAssetId, type AssetId } from "@/api/ids"
 
 const readLocation = shape({ location: str })
 
@@ -23,7 +24,7 @@ const readLocated = shape({
 
 export type LocatedAsset = Read<typeof readLocated>
 
-const readLatestVersion = shape({ assetId: asId, versionNumber: asInt, status: str })
+const readLatestVersion = shape({ assetId: asAssetId, versionNumber: asInt, status: str })
 
 export interface AssetLookup {
 	/** assetdelivery's query string, such as the id and version. */
@@ -50,7 +51,7 @@ export const assets = {
 		method: "POST",
 		write: false,
 		url: () => "https://develop.roblox.com/v1/assets/latest-versions",
-		body: (p: { assetIds: readonly number[] }) => ({ assetIds: p.assetIds, versionStatus: "Published" }),
+		body: (p: { assetIds: readonly AssetId[] }) => ({ assetIds: p.assetIds, versionStatus: "Published" }),
 		parse: (json) => listOf(json, "results", readLatestVersion),
 	}),
 

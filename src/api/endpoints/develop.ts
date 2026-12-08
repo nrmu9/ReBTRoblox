@@ -1,5 +1,5 @@
 import { asId, bool, creatorType, isoTime, listOf, opt, readPage, shape, str, type Read } from "@/api/check"
-import { asPlaceId, type UniverseId } from "@/api/ids"
+import { asAssetId, asPlaceId, type AssetId, type UniverseId } from "@/api/ids"
 import { defineEndpoint } from "@/api/endpoint"
 
 const readPlace = shape({
@@ -13,7 +13,7 @@ const readPlace = shape({
 export type UniversePlaceEntry = Read<typeof readPlace>
 
 const readAsset = shape({
-	id: asId,
+	id: asAssetId,
 	typeId: opt(asId, null),
 	name: opt(str, ""),
 	description: opt(str, ""),
@@ -32,7 +32,7 @@ export const develop = {
 	/** The older asset API. It still describes moderated assets. */
 	assets: defineEndpoint({
 		url: () => `${DEVELOP}/v1/assets`,
-		query: (p: { assetIds: readonly number[] }) => ({ assetIds: p.assetIds.join(",") }),
+		query: (p: { assetIds: readonly AssetId[] }) => ({ assetIds: p.assetIds.join(",") }),
 		parse: (json) => listOf(json, "data", readAsset),
 	}),
 

@@ -1,11 +1,10 @@
 import { AssetType } from "@/api/enums"
+import { type AssetId, toAssetId } from "@/api/ids"
 
-export type RemovableKind = "asset" | "badge"
+export type Removable = { id: AssetId; kind: "asset" } | { id: number; kind: "badge" }
 
-export interface Removable {
-	id: number
-	kind: RemovableKind
-}
+export const removable = (id: number, kind: Removable["kind"]): Removable =>
+	kind === "badge" ? { id, kind } : { id: toAssetId(id), kind }
 
 // Models, decals, meshes, audio, animations, classic clothing and badges: what Roblox lets you delete.
 export const REMOVABLE_TYPES: ReadonlySet<number> = new Set([
@@ -33,7 +32,7 @@ export const parseItemLink = (href: string): Removable | null => {
 		return null
 	}
 
-	return { id, kind: match[1] === "badges" ? "badge" : "asset" }
+	return removable(id, match[1] === "badges" ? "badge" : "asset")
 }
 
 const ROBLOX_PROFILE = /\/users\/1\/profile(?:[/?#]|$)/

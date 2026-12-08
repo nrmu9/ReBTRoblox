@@ -5,6 +5,7 @@ import { getIcons } from "@/features/privateGames/data"
 import type { Named } from "@/features/itemFacts/parse"
 import type { ShowFact } from "@/features/itemFacts/rows"
 import { req } from "@/dom/query"
+import type { AssetId } from "@/api/ids"
 
 /** More would crowd the details list, and items in more than a few bundles are rare. */
 const MAX_BUNDLES = 10
@@ -25,7 +26,7 @@ const bundleLink = (bundle: Named, icon: string | undefined) => {
 	return link
 }
 
-export const showBundles = async (assetId: number, show: ShowFact) => {
+export const showBundles = async (assetId: AssetId, show: ShowFact) => {
 	const page = await orNull(api.catalog.bundlesWith({ assetId, limit: MAX_BUNDLES }))
 	const bundles = page?.items ?? []
 

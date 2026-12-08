@@ -25,7 +25,6 @@ export const itemSalesFeature = defineFeature({
 			return
 		}
 
-		const { category, id } = route
 		const row = field.row("Sales")
 		must(field.type.parentElement, "type row").after(row)
 
@@ -57,14 +56,14 @@ export const itemSalesFeature = defineFeature({
 			}
 		}
 
-		if (category === "game-pass") {
-			const data = await passInfo.get(id)
+		if (route.category === "game-pass") {
+			const data = await passInfo.get(route.id)
 			showSales(data?.Sales)
-		} else if (category === "badges") {
+		} else if (route.category === "badges") {
 			req(row, ".text-label").textContent = "Awarded"
 			show()
 
-			const awarded = (await badgeDetails.get(id))?.awardedCount
+			const awarded = (await badgeDetails.get(route.id))?.awardedCount
 
 			if (typeof awarded === "number" && Number.isSafeInteger(awarded)) {
 				show(awarded)
@@ -72,7 +71,7 @@ export const itemSalesFeature = defineFeature({
 				hide()
 			}
 		} else {
-			const data = await assetDetails.get(id)
+			const data = await assetDetails.get(route.id)
 			showSales(data?.Sales)
 		}
 	},

@@ -19,6 +19,7 @@ import {
 import { joinInfoOf, locationOf } from "@/features/servers/format"
 import { must } from "@/util"
 import type { BtrClass } from "@/ui/types"
+import type { PlaceId } from "@/api/ids"
 
 // Reads what the cards already looked up, so filtering asks Roblox for nothing more.
 
@@ -82,7 +83,7 @@ const setOptions = (select: HTMLSelectElement, options: ReadonlyArray<readonly [
 
 const addFilters = (
 	ui: Dropdowns,
-	placeId: number,
+	placeId: PlaceId,
 	options: HTMLElement,
 	wanted: FilterOptions,
 	signal: AbortSignal,
@@ -263,7 +264,7 @@ const addFilters = (
 
 export const initServerFilters = (
 	ui: Dropdowns,
-	placeId: number,
+	placeId: PlaceId,
 	wanted: FilterOptions,
 	signal: AbortSignal,
 ) => {

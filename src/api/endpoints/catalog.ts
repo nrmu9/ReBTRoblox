@@ -17,7 +17,7 @@ import {
 } from "@/api/check"
 import { defineEndpoint } from "@/api/endpoint"
 import { CreatorType } from "@/api/enums"
-import type { UserId } from "@/api/ids"
+import { asAssetId, asBundleId, type AssetId, type BundleId, type UserId } from "@/api/ids"
 
 const CATALOG = "https://catalog.roblox.com"
 
@@ -62,7 +62,7 @@ export const readCatalogItem = shape({
 export type CatalogItem = Read<typeof readCatalogItem>
 
 const readBundle = shape({
-	id: asId,
+	id: asBundleId,
 	name: opt(str, ""),
 	/** Such as "BodyParts" or "AvatarAnimations". */
 	bundleType: opt(str, null),
@@ -72,7 +72,7 @@ const readBundle = shape({
 export type BundleDetails = Read<typeof readBundle>
 
 /** A bundle as Roblox's bundle lists have it. */
-const readBundleEntry = shape({ id: asId, name: str })
+const readBundleEntry = shape({ id: asBundleId, name: str })
 
 /** The toolbox names a creator by a path such as "user/156". */
 const toolboxCreator: Reader<{ type: CreatorType; id: number }> = (value) => {
@@ -84,7 +84,7 @@ const toolboxCreator: Reader<{ type: CreatorType; id: number }> = (value) => {
 
 /** A Creator Store favorite. */
 const readStoreFavorite = shape({
-	asset: shape({ id: asId, name: opt(str, "") }),
+	asset: shape({ id: asAssetId, name: opt(str, "") }),
 	creator: shape({ creator: toolboxCreator, name: opt(str, "") }),
 })
 
@@ -112,18 +112,18 @@ export const catalog = {
 	}),
 
 	bundle: defineEndpoint({
-		url: (p: { bundleId: number }) => `${CATALOG}/v1/bundles/${p.bundleId}/details`,
+		url: (p: { bundleId: BundleId }) => `${CATALOG}/v1/bundles/${p.bundleId}/details`,
 		parse: readBundle,
 	}),
 
 	bundles: defineEndpoint({
 		url: () => `${CATALOG}/v1/bundles/details`,
-		query: (p: { bundleIds: readonly number[] }) => ({ bundleIds: p.bundleIds }),
+		query: (p: { bundleIds: readonly BundleId[] }) => ({ bundleIds: p.bundleIds }),
 		parse: (json) => arrayOf(json, readBundle),
 	}),
 
 	bundlesWith: defineEndpoint({
-		url: (p: { assetId: number; limit: number }) => `${CATALOG}/v1/assets/${p.assetId}/bundles`,
+		url: (p: { assetId: AssetId; limit: number }) => `${CATALOG}/v1/assets/${p.assetId}/bundles`,
 		query: (p) => ({ limit: p.limit }),
 		parse: (json) => readPage(json, readBundleEntry),
 	}),

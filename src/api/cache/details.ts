@@ -7,26 +7,26 @@ import type { BundleDetails } from "@/api/endpoints/catalog"
 import type { AssetDetails } from "@/api/endpoints/economy"
 import type { PassInfo } from "@/api/endpoints/store"
 import type { GameThumbnails, ThumbnailSize } from "@/api/endpoints/thumbnails"
-import type { UniverseId } from "@/api/ids"
+import type { AssetId, BundleId, UniverseId } from "@/api/ids"
 import { MINUTE, SECOND } from "@/util/time"
 
 // Each feature on an item page asks for its details. A short cache lets them share one answer.
 const DETAILS_TTL = 10 * SECOND
 const GAME_SHOTS_TTL = 10 * MINUTE
 
-interface ById<V> {
+interface ById<K extends number, V> {
 	/** Null when there is none or the request failed. Never throws. */
-	get(id: number, ask?: Ask): Promise<V | null>
+	get(id: K, ask?: Ask): Promise<V | null>
 }
 
-const byId = <V>(load: (id: number) => Promise<V>): ById<V> => {
-	const batcher = new Batcher<number, V>({
+const byId = <K extends number, V>(load: (id: K) => Promise<V>): ById<K, V> => {
+	const batcher = new Batcher<K, V>({
 		max: 1,
 		ttl: DETAILS_TTL,
 		key: String,
 		load: async (ids) => {
-			const id = ids[0] ?? 0
-			return new Map([[String(id), await load(id)]])
+			const id = ids[0]
+			return new Map(id === undefined ? [] : [[String(id), await load(id)]])
 		},
 	})
 
@@ -34,13 +34,17 @@ const byId = <V>(load: (id: number) => Promise<V>): ById<V> => {
 }
 
 /** Covers places too. */
-export const assetDetails: ById<AssetDetails> = byId((assetId) => api.economy.assetDetails({ assetId }))
+export const assetDetails: ById<AssetId, AssetDetails> = byId((assetId) =>
+	api.economy.assetDetails({ assetId }),
+)
 
-export const badgeDetails: ById<BadgeDetails> = byId((badgeId) => api.badges.details({ badgeId }))
+export const badgeDetails: ById<number, BadgeDetails> = byId((badgeId) => api.badges.details({ badgeId }))
 
-export const bundleDetails: ById<BundleDetails> = byId((bundleId) => api.catalog.bundle({ bundleId }))
+export const bundleDetails: ById<BundleId, BundleDetails> = byId((bundleId) =>
+	api.catalog.bundle({ bundleId }),
+)
 
-export const passInfo: ById<PassInfo> = byId((passId) => inBackground("store.passInfo", { passId }))
+export const passInfo: ById<number, PassInfo> = byId((passId) => inBackground("store.passInfo", { passId }))
 
 interface ShotsRequest {
 	universeId: UniverseId

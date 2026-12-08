@@ -17,14 +17,11 @@ import {
 } from "@/features/avatar/itemTypes"
 import { getThumb } from "@/features/search/sources"
 import { AssetType } from "@/api/enums"
-import type { UserId } from "@/api/ids"
+import { type AssetId, type BundleId, toAssetId, toBundleId, type UserId } from "@/api/ids"
 
-interface Card {
-	key: string
-	kind: "asset" | "bundle"
-	id: number
-	element: HTMLElement
-}
+type Card = { key: string; element: HTMLElement } & (
+	{ kind: "asset"; id: AssetId } | { kind: "bundle"; id: BundleId }
+)
 
 // Lookups for the odd item the avatar doesn't list, such as a profile background.
 const MOST_LOOKUPS = 10
@@ -36,9 +33,16 @@ const cardsIn = (carousel: Element): Card[] =>
 		const match = href.match(/\/(catalog|bundles)\/(\d+)/)
 		const id = Number(match?.[2])
 
-		return match && isId(id)
-			? [{ key: `${match[1]}:${id}`, kind: match[1] === "bundles" ? "bundle" : "asset", id, element }]
-			: []
+		if (!match || !isId(id)) {
+			return []
+		}
+
+		const key = `${match[1]}:${id}`
+		return [
+			match[1] === "bundles"
+				? { key, kind: "bundle", id: toBundleId(id), element }
+				: { key, kind: "asset", id: toAssetId(id), element },
+		]
 	})
 
 /** What the avatar API says is worn, by asset id. */
@@ -57,12 +61,12 @@ const wornTypes = async (userId: UserId): Promise<Map<number, number>> => {
 	return types
 }
 
-const assetGroup = async (id: number): Promise<ItemGroup> => {
+const assetGroup = async (id: AssetId): Promise<ItemGroup> => {
 	const type = (await assetDetails.get(id))?.AssetTypeId
 	return type ? groupOfType(type) : "other"
 }
 
-const bundleGroups = async (ids: number[]): Promise<Map<number, ItemGroup>> => {
+const bundleGroups = async (ids: BundleId[]): Promise<Map<number, ItemGroup>> => {
 	const groups = new Map<number, ItemGroup>()
 
 	if (!ids.length) {
@@ -158,9 +162,9 @@ export const initWearingGroups = (userId: UserId, signal: AbortSignal): void => 
 				const lookups = { count: 0 }
 				// All new bundles in one request.
 				const bundles = bundleGroups(
-					cards
-						.filter((card) => card.kind === "bundle" && !groups.has(card.key))
-						.map((card) => card.id),
+					cards.flatMap((card) =>
+						card.kind === "bundle" && !groups.has(card.key) ? [card.id] : [],
+					),
 				)
 				const found = await Promise.all(cards.map((card) => groupOf(card, lookups, bundles)))
 

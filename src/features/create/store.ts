@@ -10,6 +10,7 @@ import { assetDetails } from "@/api/cache"
 import { find } from "@/dom/query"
 import { on } from "@/dom/events"
 import { SECOND } from "@/util/time"
+import { type AssetId, toAssetId } from "@/api/ids"
 
 // The store is a single page app. Its asset page opens and closes as the address changes.
 
@@ -34,7 +35,7 @@ const addRipple = (elem: HTMLElement | null) => {
 }
 
 class AssetDetailsPage {
-	assetId: number | null
+	assetId: AssetId | null
 	assetTypeId: number | null = null
 	buttons: Partial<Record<ButtonName, HTMLElement>> = {}
 	anchor: ParentNode | null = null
@@ -43,7 +44,7 @@ class AssetDetailsPage {
 	downloadPromise: ButtonPromise | null = null
 	explorerPromise: ButtonPromise | null = null
 
-	constructor(assetId: number) {
+	constructor(assetId: AssetId) {
 		this.assetId = assetId
 
 		void assetDetails.get(assetId).then((json) => {
@@ -131,10 +132,10 @@ class AssetDetailsPage {
 	}
 }
 
-let current: { assetId: number; page: AssetDetailsPage } | null = null
+let current: { assetId: AssetId; page: AssetDetailsPage } | null = null
 
 const stateChanged = () => {
-	const assetId = Number.parseInt(location.pathname.match(ASSET_PATH)?.[1] ?? "", 10)
+	const assetId = toAssetId(Number.parseInt(location.pathname.match(ASSET_PATH)?.[1] ?? "", 10))
 
 	if (current?.assetId === assetId) {
 		return

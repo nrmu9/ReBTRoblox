@@ -1,6 +1,6 @@
 import { asId, bool, isRecord, opt, readPage, shape, str } from "@/api/check"
 import { defineEndpoint } from "@/api/endpoint"
-import { asPlaceId, asUniverseId, type UserId } from "@/api/ids"
+import { asAssetId, asPlaceId, type AssetId, asUniverseId, type UserId } from "@/api/ids"
 
 const INVENTORY = "https://inventory.roblox.com"
 
@@ -19,10 +19,10 @@ export type CollectionItemType = "asset" | "bundle"
 /** A place the user made. Any place of its experience, not only the root. */
 const readCreatedPlace = shape({ placeId: asPlaceId, universeId: asUniverseId, name: opt(str, "") })
 
-const readOwnedAsset = shape({ assetId: asId })
+const readOwnedAsset = shape({ assetId: asAssetId })
 
 /** One copy of an asset. Each copy has its own userAssetId. */
-const readAssetCopy = shape({ userAssetId: asId, assetId: opt(asId, null), name: opt(str, "") })
+const readAssetCopy = shape({ userAssetId: asId, assetId: opt(asAssetId, null), name: opt(str, "") })
 
 export const inventory = {
 	canView: defineEndpoint({
@@ -67,7 +67,7 @@ export const inventory = {
 		method: "DELETE",
 		write: true,
 		what: "delete an item from your inventory",
-		url: (p: { assetId: number }) => `https://inventory.roblox.com/v2/inventory/asset/${p.assetId}`,
+		url: (p: { assetId: AssetId }) => `https://inventory.roblox.com/v2/inventory/asset/${p.assetId}`,
 		parse: accepted,
 	}),
 

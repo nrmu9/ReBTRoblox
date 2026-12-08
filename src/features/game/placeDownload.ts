@@ -8,6 +8,7 @@ import { getAssetFileType } from "@/engine/assetTypes"
 import { initExplorer } from "@/features/assetTools/explorer"
 import { downloadBlob } from "@/dom/download"
 import { on } from "@/dom/events"
+import type { PlaceId } from "@/api/ids"
 
 const download = (placeId: number) =>
 	AssetCache.loadBuffer(placeId, { cache: false }, (ab: ArrayBuffer | null) => {
@@ -21,7 +22,7 @@ const download = (placeId: number) =>
 		downloadBlob(new Blob([ab]), `${splitPath[splitPath.length - 1]}.${type}`)
 	})
 
-const addExplorer = async (placeId: number, menu: HTMLElement, list: HTMLElement) => {
+const addExplorer = async (placeId: PlaceId, menu: HTMLElement, list: HTMLElement) => {
 	const btnCont = await initExplorer({ kind: "Asset", id: placeId, assetTypeId: AssetType.Place })
 
 	if (!btnCont) {

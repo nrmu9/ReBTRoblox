@@ -3,7 +3,7 @@ import assert from "node:assert/strict"
 import { endpointOf, loadEndpoints, type EndpointName, type ParamsOf } from "@/api"
 import { endpointRequest } from "@/api/endpoint"
 import { withQuery } from "@/api/request"
-import { toPlaceId, toUniverseId, toUserId } from "@/api/ids"
+import { toBundleId, toPlaceId, toUniverseId, toUserId } from "@/api/ids"
 
 await loadEndpoints()
 
@@ -84,7 +84,7 @@ test("endpoints ask the same addresses the old raw requests did", () => {
 			"https://avatar.roblox.com/v2/avatar/users/1/outfits?outfitType=1&page=1&itemsPerPage=50&isEditable=true&paginationToken=t",
 		],
 		[
-			urlOf("catalog.bundles", { bundleIds: [1, 2] }),
+			urlOf("catalog.bundles", { bundleIds: [toBundleId(1), toBundleId(2)] }),
 			"https://catalog.roblox.com/v1/bundles/details?bundleIds=1&bundleIds=2",
 		],
 		[

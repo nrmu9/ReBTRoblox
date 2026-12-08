@@ -11,6 +11,7 @@ import {
 	isOwnInventory,
 	madeByRoblox,
 	parseItemLink,
+	removable,
 	REMOVABLE_TYPES,
 	type Removable,
 } from "@/features/inventory/removable"
@@ -185,9 +186,9 @@ export const initInventoryTools = (): void => {
 			items: items.map(({ id, name }) => ({ id, name })),
 			icons: Promise.resolve(new Map(items.map((item) => [item.id, item.icon]))),
 			gap: REMOVE_GAP,
-			write: (item) => removeItem({ id: item.id, kind }),
+			write: (item) => removeItem(removable(item.id, kind)),
 			onItemDone: (item) => {
-				removed.add(keyOf({ id: item.id, kind }))
+				removed.add(keyOf(removable(item.id, kind)))
 				selected.delete(item.id)
 				refresh()
 			},

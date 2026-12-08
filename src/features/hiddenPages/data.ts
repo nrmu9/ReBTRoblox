@@ -10,7 +10,7 @@ import {
 } from "@/features/hiddenPages/parse"
 import { loggedInUserPromise } from "@/runtime/user"
 import { CreatorType, ThumbnailState } from "@/api/enums"
-import { toUserId } from "@/api/ids"
+import { type AssetId, type BundleId, toUserId } from "@/api/ids"
 
 const creatorName = async (creator: HiddenItemInfo["creator"]) => {
 	if (!creator || creator.name) {
@@ -30,12 +30,12 @@ const creatorName = async (creator: HiddenItemInfo["creator"]) => {
 }
 
 // The economy API forgets a moderated asset. The older develop API still describes it.
-const getAsset = async (assetId: number): Promise<HiddenItemInfo | null> =>
+const getAsset = async (assetId: AssetId): Promise<HiddenItemInfo | null> =>
 	parseAssetDetails(await orNull(api.economy.assetDetails({ assetId }))) ??
 	parseDevelopAsset(await orNull(api.develop.assets({ assetIds: [assetId] })))
 
 // No API describes a hidden bundle. Its page still has the name and picture for link previews.
-const getBundle = async (bundleId: number): Promise<HiddenItemInfo | null> => {
+const getBundle = async (bundleId: BundleId): Promise<HiddenItemInfo | null> => {
 	const text = await fetchFile(new URL(`/bundles/${bundleId}`, location.origin).href, {
 		credentials: "omit",
 		headers: { Accept: "text/html" },

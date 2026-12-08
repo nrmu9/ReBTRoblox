@@ -4,10 +4,13 @@ import { isId } from "@/platform/pageInput"
 // Roblox's ids are all numbers, and easy to swap. Branded, passing one kind for another is a type error.
 
 export type UniverseId = number & { readonly __brand: "UniverseId" }
-export type PlaceId = number & { readonly __brand: "PlaceId" }
+/** Places are assets too, so a PlaceId passes as an AssetId. */
+export type AssetId = number & { readonly __asset: true }
+export type PlaceId = AssetId & { readonly __brand: "PlaceId" }
 export type UserId = number & { readonly __brand: "UserId" }
+export type BundleId = number & { readonly __brand: "BundleId" }
 
-type BrandedId = UniverseId | PlaceId | UserId
+type BrandedId = UniverseId | PlaceId | UserId | AssetId | BundleId
 
 /** Types a number as the id it is known to be. Checks nothing. */
 const brand = <T extends BrandedId>(id: number): T => id as T
@@ -27,14 +30,19 @@ const looseReader =
 export const toUniverseId = brand<UniverseId>
 export const toPlaceId = brand<PlaceId>
 export const toUserId = brand<UserId>
+export const toAssetId = brand<AssetId>
+export const toBundleId = brand<BundleId>
 
 export const asUniverseId = reader<UniverseId>()
 export const asPlaceId = reader<PlaceId>()
 export const asUserId = reader<UserId>()
+export const asAssetId = reader<AssetId>()
+export const asBundleId = reader<BundleId>()
 
 /** Sent as a number or as a string of digits. */
 export const looseUniverseId = looseReader<UniverseId>()
 export const looseUserId = looseReader<UserId>()
+export const looseAssetId = looseReader<AssetId>()
 
 const guard =
 	<T extends BrandedId>() =>
@@ -42,5 +50,6 @@ const guard =
 		isId(value)
 
 export const isUserId = guard<UserId>()
+export const isAssetId = guard<AssetId>()
 
 export const asUserIds: Reader<UserId[]> = (value) => arrayOf(value, asUserId)

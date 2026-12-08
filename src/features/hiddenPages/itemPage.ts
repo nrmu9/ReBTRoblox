@@ -8,7 +8,7 @@ import { applyPageStyles } from "@/features/privateGames/styles"
 import { getHiddenItem, getItemThumbnail, ownsItem } from "@/features/hiddenPages/data"
 import { isItemListed } from "@/features/hiddenPages/listed"
 import { type Creator, type HiddenItemInfo, assetTypeName, elsewhereUrl } from "@/features/hiddenPages/parse"
-import { type ItemRef, itemPath } from "@/features/hiddenPages/paths"
+import { type ItemRef, itemPath, itemRef } from "@/features/hiddenPages/paths"
 import { hideErrorPage, showErrorPage, showLoading } from "@/features/hiddenPages/errorPage"
 import { dateFormat } from "@/util/date"
 import { req } from "@/dom/query"
@@ -261,7 +261,7 @@ export const hiddenItemPageFeature = defineFeature({
 
 		if (Number.isSafeInteger(id) && id > 0) {
 			void renderHiddenItem(
-				{ type: ctx.params[0]?.toLowerCase() === "bundles" ? "Bundle" : "Asset", id },
+				itemRef(ctx.params[0]?.toLowerCase() === "bundles" ? "Bundle" : "Asset", id),
 				ctx,
 			)
 		}

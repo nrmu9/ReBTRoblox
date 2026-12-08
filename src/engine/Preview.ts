@@ -23,7 +23,7 @@ import { menu, menuItem, type Menu } from "@/ui/menu"
 import { onOutsidePress } from "@/ui/layers"
 import type { RBXInstance } from "@/engine/Parser/ModelParser"
 import { isMesh, isSkinnedMesh } from "@/engine/meshes"
-import { toUserId, type UserId } from "@/api/ids"
+import { type BundleId, toBundleId, toUserId, type UserId } from "@/api/ids"
 
 type AvatarScene = InstanceType<typeof RBXScene.AvatarScene>
 type Avatar = AvatarScene["avatar"]
@@ -1965,8 +1965,8 @@ export const HoverPreview = (() => {
 	}
 
 	/** First, which wearable or animation each lookup found. Then the bundle's own outfit, if any. */
-	const readBundle = async (assetId: number): Promise<[ItemRef[], AvatarOutfit | null]> => {
-		const list = (await bundleDetails.get(assetId))?.items
+	const readBundle = async (bundleId: BundleId): Promise<[ItemRef[], AvatarOutfit | null]> => {
+		const list = (await bundleDetails.get(bundleId))?.items
 
 		if (!list) {
 			throw new Error("bundle details have no items")
@@ -2247,7 +2247,7 @@ export const HoverPreview = (() => {
 					let bundle: [ItemRef[], AvatarOutfit | null]
 
 					try {
-						bundle = await readBundle(assetId)
+						bundle = await readBundle(toBundleId(assetId))
 					} catch {
 						return giveUp()
 					}
