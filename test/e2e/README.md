@@ -16,14 +16,14 @@ In replay, tests that fail alongside others run again one at a time. One that pa
 
 ## Modes and safety
 
-- **replay** (default): every request is answered from `test/e2e/.recordings/`. The browser's network is cut (a dead proxy), so nothing reaches Roblox. A Roblox request with no recording fails its test within a second and is listed with the command that records it.
+- **replay** (default): every request is answered from `test/e2e/.recordings/`. The browser's network is cut (Chrome's by a dead proxy, Firefox's by the harness's proxy, which sends nothing on), so nothing reaches Roblox. A Roblox request with no recording fails its test within a second and is listed with the command that records it.
 - **record** and **live** need a signed-in Chrome profile in `BTR_PROFILE` (or `--profile=<dir>`), not open in another Chrome. Use an alt account. Before a run, that profile's Roblox site storage (not cookies) is cleared, so it starts like a replay does.
 - In every mode, a request that isn't a GET or HEAD is never sent unless it's a known read-only lookup (`READ_POSTS` in `lib/policy.js`) or telemetry (`SINKS`, answered with `{}`). Any other write to Roblox is blocked and fails the test that caused it, or the run when the background made it.
 - Recordings hold a real account's pages, so they are gitignored and never committed. Response headers are cut to a short list (no cookies or tokens) and CSRF tokens in pages are replaced.
 
 Chrome is found in `BTR_CHROME`, then `~/.cache/rebtroblox-chrome` and `~/.cache/puppeteer`, then the usual install places. Firefox is found in `BTR_FIREFOX`, then Developer Edition, Nightly and release. Each run builds into its own folder under `artifacts/e2e/` and uses a throwaway browser profile.
 
-Firefox replays Chrome's recordings. WebDriver BiDi can't see the add-on's own requests in Firefox, from its background or its content scripts, so there they hit the cut network and features that need an answer don't appear. Tests wrap what depends on one in `t.needsOwnRequests(...)`, which leaves it out there.
+Firefox replays Chrome's recordings. WebDriver BiDi can't see the add-on's own requests in Firefox, so a replay sends all of Firefox's traffic to a small proxy in the harness (`lib/proxy.js`) instead of the dead one. It takes the TLS off HTTPS with a throwaway self-signed certificate made by `openssl` at the start of the run (`BTR_OPENSSL` picks one; on Windows Git's own is found too), which Firefox accepts as it runs with `acceptInsecureCerts`. Each request is then answered by the same rules as Chrome's. Each test's pages open in their own container with its own proxy port, so its pages' and content scripts' requests are its own. The background's come to the main port and belong to no test, as in Chrome. Hosts that aren't Roblox's and have no recording get no tunnel and fail at once, which covers Firefox's own traffic.
 
 ## Adding a test
 
