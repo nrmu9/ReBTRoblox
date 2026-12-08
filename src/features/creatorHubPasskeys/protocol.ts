@@ -12,7 +12,6 @@ export const RP_ID = "roblox.com"
 const CHALLENGE_PATH = "/challenge/cdn/hybrid"
 const CHALLENGE_TYPE = "twostepverification"
 
-/** runtime.connect names for the challenge frame and the popup. */
 export const FRAME_PORT = "btr-passkey-frame"
 export const POPUP_PORT = "btr-passkey-popup"
 /** What the background asks the create.roblox.com page with tabs.sendMessage. */
@@ -176,10 +175,8 @@ const popupHash = (href: unknown): RegExpExecArray | null => {
 	return POPUP_HASH.exec(url.hash)
 }
 
-/** The token in a popup's address, or null for any other page. */
 export const popupToken = (href: unknown): string | null => popupHash(href)?.[1] ?? null
 
-/** The theme in a popup's address, when the frame gave one. */
 export const popupTheme = (href: unknown): Theme | null => {
 	const theme = popupHash(href)?.[2]
 	return isOneOf(theme, THEMES) ? theme : null
@@ -446,7 +443,6 @@ export const isAssertionFor = (credential: PlainCredential, request: PasskeyRequ
 	}
 }
 
-/** The request id of a frame's focus message. */
 export const parseFocusMessage = (value: unknown): number | null =>
 	isRecord(value) && value["kind"] === "focus" && isId(value["id"]) ? value["id"] : null
 
@@ -512,7 +508,6 @@ export const toCredential = (value: unknown): PublicKeyCredential | null => {
 	return credential as unknown as PublicKeyCredential
 }
 
-/** The options the popup passes to credentials.get, from a checked request. */
 export const toRequestOptions = (request: PasskeyRequest): PublicKeyCredentialRequestOptions => ({
 	challenge: request.challenge,
 	rpId: request.rpId,
@@ -530,7 +525,6 @@ export const toErrorName = (value: unknown): PasskeyErrorName => {
 	return isOneOf(name, ERROR_NAMES) ? name : "NotAllowedError"
 }
 
-/** A JSON event detail, or null. */
 export const readDetail = (event: Event): unknown => {
 	const detail: unknown = (event as CustomEvent<unknown>).detail
 

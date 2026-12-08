@@ -30,7 +30,6 @@ export interface Opener {
 	readonly incognito?: boolean | undefined
 }
 
-/** What the broker uses of a runtime.Port. */
 export interface BrokerPort {
 	readonly sender?:
 		| {
@@ -53,12 +52,10 @@ export interface Popup {
 export interface BrokerHost {
 	/** The Creator Hub's master switch and create.fixPasskeys. */
 	isOn(): Promise<boolean>
-	/** Asks the tab's top page whether Roblox's 2-step frame is showing. */
 	isFrameShowing(tabId: number): Promise<boolean>
 	openPopup(url: string, opener: Opener): Promise<Popup | null>
 	closePopup(windowId: number): void
 	focusPopup(windowId: number): void
-	/** setTimeout that returns its clear function. */
 	after(ms: number, run: () => void): () => void
 }
 
@@ -75,7 +72,6 @@ interface Session {
 	done: boolean
 }
 
-/** How long the popup shows its check mark before it closes. */
 export const SIGNED_CLOSE_DELAY = 800
 
 const newToken = (): string =>

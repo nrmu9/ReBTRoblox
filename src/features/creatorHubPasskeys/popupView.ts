@@ -68,10 +68,8 @@ export const ICONS = {
 
 type IconName = keyof typeof ICONS
 
-/** Around the icon while the password manager is asked. */
 const RING = `<svg class="ring" viewBox="0 0 56 56" aria-hidden="true"><circle cx="28" cy="28" r="26.5"/></svg>`
 
-/** The theme the Creator Hub gave, or the browser's. */
 export const resolveTheme = (theme: Theme | null): Theme =>
 	theme ?? (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")
 

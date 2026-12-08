@@ -13,7 +13,6 @@ interface Size {
 	readonly height: number
 }
 
-/** A window's bounds as windows.get gives them, any of which can be missing. */
 type Bounds = { readonly [K in keyof Rect]?: number | undefined }
 
 const isRect = (bounds: Bounds | null | undefined): bounds is Rect =>
