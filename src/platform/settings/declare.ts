@@ -40,7 +40,7 @@ export type RowMark<K extends RowKind> = { readonly [P in typeof ROW]: K }
 export type ToggleDef = { readonly value: boolean } & RowMark<"toggle">
 
 export type ChoiceDef<V extends string> = {
-	readonly value: string
+	readonly value: V
 	readonly validValues: readonly V[]
 } & RowMark<"choice">
 
@@ -51,7 +51,7 @@ export const toggle = (value: boolean): ToggleDef => withRow<"toggle", { readonl
 
 /** One of a few strings, with a dropdown in the panel that lists them in this order. */
 export const choice = <const V extends string>(values: readonly V[], value: NoInfer<V>): ChoiceDef<V> =>
-	withRow<"choice", { readonly value: string; readonly validValues: readonly V[] }>({
+	withRow<"choice", { readonly value: V; readonly validValues: readonly V[] }>({
 		value,
 		validValues: values,
 	})
@@ -60,7 +60,7 @@ type Widen<T> = T extends boolean ? boolean : string
 
 type PlainDef<T, V extends string> = [V] extends [never]
 	? { readonly value: Widen<T> }
-	: { readonly value: string; readonly validValues: readonly V[] }
+	: { readonly value: V; readonly validValues: readonly V[] }
 
 /** A setting without a row of its own. A custom row or a switch's mode shows it, or else Unlisted Settings does. */
 export function setting<const V extends string>(options: {
