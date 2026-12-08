@@ -25,6 +25,7 @@ import { applyPageStyles } from "@/features/privateGames/styles"
 import { loadStore } from "@/features/privateGames/store"
 import { on } from "@/dom/events"
 import { setStatDate, type StatDate } from "@/features/game/statDates"
+import { CreatorType } from "@/api/enums"
 
 // Roblox answers /private-games/<placeId> with its error page, which this page replaces.
 const ERROR_CONTENT = "#content > .request-error-page-content"
@@ -45,7 +46,7 @@ const showErrorPage = () => {
 const formatDate = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString() : null)
 
 const creatorUrl = (creator: Creator) =>
-	creator.type === "Group"
+	creator.type === CreatorType.Group
 		? `https://www.roblox.com/communities/${creator.id}/${formatUrlName(creator.name)}`
 		: `https://www.roblox.com/users/${creator.id}/profile`
 

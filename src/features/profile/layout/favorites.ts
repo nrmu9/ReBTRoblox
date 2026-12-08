@@ -9,6 +9,7 @@ import { thumbnails, type ThumbRequest } from "@/api/cache"
 import { on } from "@/dom/events"
 import { req } from "@/dom/query"
 import { field, type Page } from "@/api/check"
+import { CreatorType } from "@/api/enums"
 
 const PAGE_SIZE = 6
 const FETCH_SIZE = 100
@@ -98,7 +99,7 @@ const fetchFavorites = (userId: number, category: number, cursor: string): Promi
 						name: field(x, "asset", "name"),
 						creator: {
 							id: creator.match(/\/(\d+)/)?.[1],
-							type: creator.includes("user/") ? "User" : "Group",
+							type: creator.includes("user/") ? CreatorType.User : CreatorType.Group,
 							name: field(x, "creator", "name"),
 							verified: field(x, "creator", "verified"),
 						},
@@ -139,7 +140,7 @@ const favoriteCard = (item: Favorite) =>
 				<a
 					class="text-link text-overflow btr-creator-link"
 					title="${item.creator.name}"
-					href="${item.creator.type === "User" ? `/users/${item.creator.id}/profile` : `/communities/${item.creator.id}/community`}"
+					href="${item.creator.type === CreatorType.User ? `/users/${item.creator.id}/profile` : `/communities/${item.creator.id}/community`}"
 				>
 					${item.creator.name}
 				</a>

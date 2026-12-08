@@ -10,6 +10,7 @@ import { passPlace } from "@/features/privateGames/passPlaces"
 import { applyPageStyles, rememberPageStyles } from "@/features/privateGames/styles"
 import { loggedInUserPromise } from "@/runtime/user"
 import { req } from "@/dom/query"
+import { CreatorType } from "@/api/enums"
 
 // Roblox shows its error page for a pass of a hidden game. The pass's product info still loads.
 
@@ -21,7 +22,7 @@ interface PassInfo {
 	description: string
 	price: number | null
 	iconId: number | null
-	creator: { id: number; name: string; type: "User" | "Group" } | null
+	creator: { id: number; name: string; type: CreatorType } | null
 }
 
 const num = (value: unknown): number | null =>
@@ -46,7 +47,10 @@ const getPassInfo = async (passId: number): Promise<PassInfo | null> => {
 			? {
 					id: creatorId,
 					name: text(field(info, "Creator", "Name")),
-					type: field(info, "Creator", "CreatorType") === "Group" ? "Group" : "User",
+					type:
+						field(info, "Creator", "CreatorType") === CreatorType.Group
+							? CreatorType.Group
+							: CreatorType.User,
 				}
 			: null,
 	}
@@ -77,7 +81,7 @@ const creatorLink = (creator: NonNullable<PassInfo["creator"]>) =>
 	html`<a
 		class="text-name"
 		href="${
-			creator.type === "Group"
+			creator.type === CreatorType.Group
 				? `https://www.roblox.com/communities/${creator.id}`
 				: `https://www.roblox.com/users/${creator.id}/profile`
 		}"

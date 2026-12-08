@@ -1,6 +1,7 @@
 import { api, orNull } from "@/api"
 import { gameShots, games, places, thumbnails, users, type ThumbType } from "@/api/cache"
 import { field } from "@/api/check"
+import { CreatorType } from "@/api/enums"
 
 export interface PlaceInfo {
 	placeId: number
@@ -17,7 +18,7 @@ export interface PlaceInfo {
 export interface Creator {
 	id: number
 	name: string
-	type: "User" | "Group"
+	type: CreatorType
 	hasVerifiedBadge: boolean
 }
 
@@ -80,7 +81,7 @@ export const getGameInfo = async (universeId: number): Promise<GameInfo | null> 
 			? {
 					id: creator.id,
 					name: creator.name,
-					type: creator.type === "Group" ? "Group" : "User",
+					type: creator.type === CreatorType.Group ? CreatorType.Group : CreatorType.User,
 					hasVerifiedBadge: creator.hasVerifiedBadge,
 				}
 			: null,
@@ -106,7 +107,7 @@ export const creatorFromPlace = async (place: PlaceInfo): Promise<Creator | null
 	return {
 		id: place.builderId,
 		name: place.builder,
-		type: user?.name === place.builder ? "User" : "Group",
+		type: user?.name === place.builder ? CreatorType.User : CreatorType.Group,
 		hasVerifiedBadge: place.hasVerifiedBadge,
 	}
 }

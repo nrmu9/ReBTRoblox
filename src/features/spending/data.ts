@@ -3,6 +3,7 @@ import type { EarnKind } from "@/features/spending/earnData"
 import type { MovedKind } from "@/features/spending/moveData"
 import { must } from "@/util"
 import { definedOnly, idOf, isRecord, readTransaction, textOf } from "@/features/spending/transaction"
+import { creatorKey } from "@/api/enums"
 
 // No browser APIs here, so it can be unit tested.
 
@@ -253,7 +254,7 @@ export const groupBy = (
 	return [...groups.values()].toSorted((a, b) => b.robux - a.robux || b.count - a.count || b.last - a.last)
 }
 
-export const creatorKey = (type: string, id: number): string => `${type}:${id}`
+export { creatorKey }
 
 export const byCreator = (records: readonly SpendRecord[]): GroupTotal[] =>
 	groupBy(records, (record) =>

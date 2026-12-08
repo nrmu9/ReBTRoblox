@@ -14,11 +14,12 @@ import { dateFormat } from "@/util/date"
 import { req } from "@/dom/query"
 import { on } from "@/dom/events"
 import { mountItemPreviewer } from "@/features/itemDetails/previewer"
+import { CreatorType } from "@/api/enums"
 
 const creatorLink = (creator: Creator) => {
 	const link = html`<a
 		class="text-name"
-		href="${creator.type === "Group" ? `/communities/${creator.id}` : `/users/${creator.id}/profile`}"
+		href="${creator.type === CreatorType.Group ? `/communities/${creator.id}` : `/users/${creator.id}/profile`}"
 		>${creator.name}</a
 	>`
 

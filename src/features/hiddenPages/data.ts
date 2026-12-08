@@ -9,6 +9,7 @@ import {
 	parseDevelopAsset,
 } from "@/features/hiddenPages/parse"
 import { loggedInUserPromise } from "@/runtime/user"
+import { CreatorType, ThumbnailState } from "@/api/enums"
 
 const creatorName = async (creator: HiddenItemInfo["creator"]) => {
 	if (!creator || creator.name) {
@@ -16,7 +17,7 @@ const creatorName = async (creator: HiddenItemInfo["creator"]) => {
 	}
 
 	const found =
-		creator.type === "Group"
+		creator.type === CreatorType.Group
 			? await orNull(api.groups.details({ groupId: creator.id }))
 			: await users.get(creator.id)
 
@@ -55,7 +56,12 @@ const getBundle = async (bundleId: number): Promise<HiddenItemInfo | null> => {
 	return {
 		...info.item,
 		creator: user
-			? { type: "User", id: user.id, name: user.name, hasVerifiedBadge: user.hasVerifiedBadge }
+			? {
+					type: CreatorType.User,
+					id: user.id,
+					name: user.name,
+					hasVerifiedBadge: user.hasVerifiedBadge,
+				}
 			: null,
 	}
 }
@@ -70,7 +76,7 @@ export const getItemThumbnail = async (item: ItemRef): Promise<{ url: string; bl
 	const found = await orNull(api.thumbnails.of({ kind, ids: [item.id], size: "420x420" }))
 	const thumb = found?.[0]
 
-	return thumb?.imageUrl ? { url: thumb.imageUrl, blocked: thumb.state === "Blocked" } : null
+	return thumb?.imageUrl ? { url: thumb.imageUrl, blocked: thumb.state === ThumbnailState.Blocked } : null
 }
 
 export const ownsItem = async (item: ItemRef): Promise<boolean> => {

@@ -9,6 +9,7 @@ import {
 } from "@/features/spending/data"
 import { definedOnly, idOf, isRecord, readTransaction, textOf } from "@/features/spending/transaction"
 import { DAY, HOUR } from "@/util/time"
+import { CreatorType } from "@/api/enums"
 
 // No browser APIs here, so it can be unit tested.
 
@@ -267,7 +268,7 @@ export const bySaleExperience = (records: readonly SpendRecord[]): GroupTotal[] 
 
 /** Roblox names the paying community as the payout's agent. */
 export const isGroupPayout = (record: SpendRecord): boolean =>
-	record.kind === "GroupPayout" && record.creatorType === "Group" && !!record.creatorId
+	record.kind === "GroupPayout" && record.creatorType === CreatorType.Group && !!record.creatorId
 
 export const byPayer = (records: readonly SpendRecord[]): GroupTotal[] =>
 	byCreator(records.filter(isGroupPayout))
