@@ -70,25 +70,6 @@ const moveReactAbout = (ctx: FeatureContext, main: HTMLElement, mid: HTMLElement
 	)
 }
 
-const moveLegacyAbout = (ctx: FeatureContext, page: HTMLElement, mid: HTMLElement) => {
-	ctx.watch(
-		"#about",
-		(about) =>
-			ctx.watch<HTMLElement>(
-				"*",
-				(child) => {
-					if (child.id === "private-server-container-about-tab") {
-						child.style.display = "none"
-					} else if (child.id !== "recommended-games-container") {
-						mid.append(child)
-					}
-				},
-				{ root: about },
-			),
-		{ root: page, once: true },
-	)
-}
-
 const moveContent = (ctx: FeatureContext, page: HTMLElement) => {
 	const main = html`<div class="col-xs-12 btr-game-main-container section-content">
 		<div class="placeholder-main"></div>
@@ -109,20 +90,8 @@ const moveContent = (ctx: FeatureContext, page: HTMLElement) => {
 	)
 
 	ctx.watch<HTMLElement>(
-		".game-about-container,#game-details-about-tab-container",
-		(about) => {
-			if (about.id === "game-details-about-tab-container") {
-				ctx.watch<HTMLElement>(
-					"#game-details-about-tab-container",
-					(parent) => moveReactAbout(ctx, main, mid, parent),
-					{ root: page, once: true },
-				)
-			} else {
-				main.append(about)
-				mid.classList.remove(LOADING_CLASS)
-				moveLegacyAbout(ctx, page, mid)
-			}
-		},
+		"#game-details-about-tab-container",
+		(parent) => moveReactAbout(ctx, main, mid, parent),
 		{ root: page, once: true },
 	)
 
