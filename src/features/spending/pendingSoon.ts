@@ -1,5 +1,5 @@
 import { observe, watch } from "@/dom/watch"
-import { html } from "@/dom/html"
+import { cloneOf, html } from "@/dom/html"
 import { backgroundScript } from "@/platform/messaging"
 import { formatNumber, must } from "@/util"
 import type { PendingSoon } from "@/features/spending/earnData"
@@ -127,7 +127,7 @@ export const describe = (soon: PendingSoon | null, checking: boolean, now: numbe
 
 /** A copy of Roblox's own Pending Robux row, so it matches on both its pages. */
 const makeRow = (pendingRow: HTMLTableRowElement) => {
-	const row = pendingRow.cloneNode(true) as HTMLTableRowElement
+	const row = cloneOf(pendingRow)
 	stripAngular(row)
 	row.classList.add("btr-pending-soon")
 

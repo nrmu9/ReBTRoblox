@@ -6,7 +6,8 @@ import { profileViewer } from "@/features/profile/viewer"
 import { api, orNull } from "@/api"
 import { btrLocalStorage } from "@/platform/localStorage"
 import { on } from "@/dom/events"
-import { find } from "@/dom/query"
+import { closestTo, find } from "@/dom/query"
+import { cloneOf } from "@/dom/html"
 import { MINUTE } from "@/util/time"
 import type { UserId } from "@/api/ids"
 
@@ -99,7 +100,7 @@ export const initSendRobuxProfile = (me: UserId, userId: UserId, signal: AbortSi
 				return
 			}
 
-			const item = template.cloneNode(true) as HTMLElement
+			const item = cloneOf(template)
 			item.classList.add("btr-send-robux-menu-item")
 			item.removeAttribute("data-radix-collection-item")
 
@@ -159,7 +160,7 @@ export const initSendRobuxSheet = (me: UserId): void => {
 			return
 		}
 
-		const row = (ev.target as Element | null)?.closest?.(".send-robux-user-row")
+		const row = closestTo(ev.target, ".send-robux-user-row")
 		const username = row ? usernameOf(row) : null
 
 		if (!row || !username || passing.has(row) || plus === false) {

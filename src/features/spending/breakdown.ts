@@ -34,7 +34,7 @@ import {
 } from "@/features/spending/ui"
 import * as ui from "@/features/spending/ui"
 import { on } from "@/dom/events"
-import { req, findAll, find } from "@/dom/query"
+import { closestTo, req, findAll, find } from "@/dom/query"
 import { button, iconButton } from "@/ui/button"
 import { chip, setChipPressed } from "@/ui/chip"
 import type { Icon } from "@/ui/types"
@@ -525,7 +525,7 @@ const listTable = (state: State, title: string, entries: GroupTotal[], list: Lis
 			req(row, ".amount").append(robuxAmount(entry.robux))
 			// The name links to its page. The rest of the row opens the purchases.
 			on(row, "click", (ev: MouseEvent) => {
-				if (!(ev.target as Element).closest("a")) {
+				if (!closestTo(ev.target, "a")) {
 					void openRecords(state, entry, list)
 				}
 			})
@@ -816,19 +816,19 @@ export const initSpendingBreakdown = (
 				switchTo(next.dataset["side"] as Tab)
 			}
 		})
-		on(root, "click", ".btr-spending-mode", (ev: Event) => {
-			const mode = (ev.currentTarget as HTMLElement).dataset["mode"] as Mode
+		on(root, "click", ".btr-spending-mode", (ev) => {
+			const mode = ev.currentTarget.dataset["mode"] as Mode
 			if (mode !== state.mode) {
 				state.mode = mode
 				renderChart(must(root, "breakdown"), state)
 			}
 		})
-		on(root, "click", ".btr-spending-step", (ev: Event) => {
-			state.year += Number((ev.currentTarget as HTMLElement).dataset["step"])
+		on(root, "click", ".btr-spending-step", (ev) => {
+			state.year += Number(ev.currentTarget.dataset["step"])
 			renderChart(must(root, "breakdown"), state)
 		})
-		on(root, "click", ".btr-spending-bar", (ev: Event) => {
-			select((ev.currentTarget as HTMLElement).dataset["period"] ?? null)
+		on(root, "click", ".btr-spending-bar", (ev) => {
+			select(ev.currentTarget.dataset["period"] ?? null)
 		})
 		on(root, "click", ".btr-spending-clear", () => select(null))
 

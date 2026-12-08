@@ -1,7 +1,7 @@
 import { defineFeature } from "@/runtime/define"
 import { loggedInUserPromise } from "@/runtime/user"
 import { watch } from "@/dom/watch"
-import { html } from "@/dom/html"
+import { cloneOf, html } from "@/dom/html"
 import { RobuxToCash } from "@/features/robux/robuxToCash"
 import { formatRobux, parseRobux, pickPrice, type ShownAmount } from "@/features/robux/amounts"
 import { getBalance, onBalance } from "@/features/robux/balance"
@@ -29,7 +29,7 @@ const isStruck = (element: Element, stop: Element): boolean => {
 }
 
 const amountText = (holder: Element): string => {
-	const copy = holder.cloneNode(true) as Element
+	const copy = cloneOf(holder)
 
 	for (const cash of findAll(copy, CASH)) {
 		cash.remove()
