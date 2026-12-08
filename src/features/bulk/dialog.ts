@@ -15,16 +15,16 @@ export interface BulkItem {
 export interface BulkJob {
 	/** Asked as the title, e.g. "Unfriend 3 people?". */
 	title: string
-	/** What the items are, one and many, for the title once it's done. */
+	/** Singular and plural item names for the finished title. */
 	noun: readonly [one: string, many: string]
 	intro: string
 	warning?: string | undefined
-	/** The button's verb, "Unfriend", and what a row says while and once done. */
+	/** The button's verb, such as "Unfriend". `doing` and `done` are a row's status text. */
 	action: string
 	doing: string
 	done: string
 	items: BulkItem[]
-	/** Filled in when they load, so the list shows at once. */
+	/** Filled in as they load so the list shows right away. */
 	icons?: Promise<Map<number, string>>
 	roundIcons?: boolean
 	gap: number
@@ -34,15 +34,14 @@ export interface BulkJob {
 }
 
 const STOP_TEXT = {
-	rateLimit:
-		"Roblox asked ReBTRoblox to slow down, so it stopped here. Try the rest again in a few minutes.",
-	challenge: "Roblox wants to check it's you, so it stopped here. Do one by hand, then try the rest again.",
+	rateLimit: "Stopped because Roblox asked ReBTRoblox to slow down. Try the rest again in a few minutes.",
+	challenge: "Stopped because Roblox wants to check it's you. Do one by hand, then try the rest again.",
 	cancelled: "Stopped.",
 } as const
 
 const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`
 
-/** What went wrong, under the title that already says how many were done; empty when all went through. */
+/** What went wrong, shown under the title. Empty when everything went through. */
 export const summary = (result: RunResult): string => {
 	const parts: string[] = []
 
@@ -57,7 +56,7 @@ export const summary = (result: RunResult): string => {
 	return parts.join(", ")
 }
 
-/** Says what happened, in place of the question, once it's done. */
+/** Replaces the question once the run is done. */
 export const resultTitle = (
 	result: RunResult,
 	total: number,
@@ -169,7 +168,7 @@ export const openBulkDialog = (job: BulkJob): void => {
 		cancelLabel.textContent = "Stop"
 		closeButton.hidden = true
 
-		// Kept as it goes, so a run that throws still says what it did.
+		// Updated as it goes so a run that throws still reports what it did.
 		let result: RunResult = { done: 0, failed: 0, left: count, stoppedBy: null }
 
 		try {

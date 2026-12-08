@@ -3,7 +3,7 @@ import { chip as uiChip } from "@/ui/chip"
 import { STATE_LAYER } from "@/ui/stateLayer"
 import { req } from "@/dom/query"
 
-/** Roblox's filter chip, as on the friends page; pressed shows it the way Roblox shows its picked one. */
+/** Roblox's filter chip from the friends page. Pressed matches Roblox's picked style. */
 export const chip = (label: string): HTMLButtonElement =>
 	uiChip({ label, pressed: false, className: "btr-bulk-chip" })
 
@@ -60,17 +60,17 @@ export const selectedText = (count: number, [one, many]: readonly [string, strin
 
 export interface BulkBar {
 	bar: HTMLElement
-	/** Picks what's on screen; the tool wires it up. */
+	/** Picks what's on screen. Each tool wires it up. */
 	page: HTMLButtonElement
 	none: HTMLButtonElement
-	/** For a status line or a hint, after the chips. */
+	/** A status line or hint after the chips. */
 	note: HTMLElement
 	go: HTMLButtonElement
 	/** Sets the count and the action button for this many picked. */
 	update: (count: number, noun: readonly [string, string]) => void
 }
 
-/** The bar every bulk tool shows while picking: count, This page, the tool's own chips, None, then the action. */
+/** The bar every bulk tool shows while picking. It holds the count, This page, the tool's chips, None and the action. */
 export const bulkBar = (action: string, extra: readonly HTMLElement[] = []): BulkBar => {
 	const bar = html`<div class="btr-bulk-bar flex flex-wrap items-center gap-small" hidden>
 		<span class="btr-bulk-count text-label-medium content-default"></span>

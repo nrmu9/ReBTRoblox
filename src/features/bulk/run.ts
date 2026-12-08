@@ -10,7 +10,7 @@ export interface WriteAnswer {
 	stop: Exclude<StopReason, "cancelled"> | null
 }
 
-/** One write through the api client; a network error is a failed item, not a stop. */
+/** A network error fails the item without stopping the run. */
 export const sendWrite = async (write: () => Promise<unknown>): Promise<WriteAnswer> => {
 	try {
 		await write()
@@ -27,7 +27,7 @@ export const sendWrite = async (write: () => Promise<unknown>): Promise<WriteAns
 }
 
 export interface RunOptions<T> {
-	/** Pause between writes, so a long list never looks like a burst. */
+	/** Pause between writes so a long list never looks like a burst. */
 	gap: number
 	onStart?: (item: T, index: number) => void
 	onResult?: (item: T, index: number, ok: boolean) => void
@@ -61,7 +61,7 @@ export const runPaced = async <T>(
 		}
 
 		onStart?.(item, index)
-		// Anything else that goes wrong is that item failing, so the run still ends with a result.
+		// Any other error fails the item so the run still returns a result.
 		const answer = await write(item).catch((): WriteAnswer => ({ ok: false, stop: null }))
 		result.left--
 
