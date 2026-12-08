@@ -12,7 +12,6 @@ const universeIdOf = (link: HTMLAnchorElement) =>
 const listIdOf = (link: HTMLAnchorElement) =>
 	listIdOfTopic(Number(new URL(link.href, location.href).searchParams.get("gameSetTypeId")))
 
-/** Returns the stop. */
 export const syncBookmarkRows = (): (() => void) =>
 	onBookmarksChange(() => {
 		const saved = new Map(

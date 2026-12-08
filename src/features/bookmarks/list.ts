@@ -159,7 +159,6 @@ export const setBookmarked = (
 	})
 }
 
-/** Toggles the game in the first list. */
 export const toggleBookmark = (lists: readonly BookmarkList[], game: Bookmark): BookmarkList[] => {
 	const first = lists[0] ?? defaultList()
 	const saved = first.games.some((entry) => entry.universeId === game.universeId)
