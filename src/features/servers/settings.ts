@@ -8,7 +8,6 @@ export const serverSettings = defineSettings("gamedetails", {
 	serverList: toggle(true),
 	privateServerGrid: toggle(false),
 	pinPrivateServers: toggle(true),
-	// Private server ids pinned to the top of the list.
 	pinnedPrivateServers: json({ default: [], read: readStringList }),
 	serverUptime: toggle(true),
 	serverVersion: toggle(true),
@@ -28,6 +27,5 @@ export const serverSettings = defineSettings("gamedetails", {
 	// Off by default: it changes a server's settings on Roblox without a click.
 	autoFriendsAllowed: toggle(false),
 	hidePrivateServers: toggle(false),
-	// Private server ids hidden from the list.
 	hiddenPrivateServers: json({ default: [], read: readStringList }),
 })

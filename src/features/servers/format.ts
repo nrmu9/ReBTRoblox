@@ -95,7 +95,6 @@ export const performanceOf = (fps: unknown): { percent: number; low: boolean } |
 
 export type ServerBlock = "full" | "held" | "paid" | "private" | "ended" | "denied"
 
-// Roblox's join status codes.
 export const JOIN_STATUS = { full: [6, 22], ended: 5, denied: 12 } as const
 
 export const isFullStatus = (status: number | null | undefined): boolean =>

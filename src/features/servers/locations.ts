@@ -2034,7 +2034,6 @@ const awsRegions = {
 	},
 }
 
-/** Where a game server's address is located. Null when no table has it. */
 export const locateAddress = (address: string): ServerLocation | null => {
 	if (address.startsWith("128.116")) {
 		return serverRegionsByIp[address.replace(/^(128\.116\.\d+)\.\d+$/, "$1.0")] ?? null
