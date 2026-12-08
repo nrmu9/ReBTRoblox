@@ -1,7 +1,7 @@
 import { api, orNull } from "@/api"
 import { onRobloxResponse } from "@/api/robloxResponses"
 
-// Roblox refetches this after a purchase, so listeners hear the new balance for free.
+// Roblox refetches this after a purchase, which hands listeners the new balance.
 const CURRENCY = /^https:\/\/economy\.roblox\.com\/v1\/users\/(\d+)\/currency(?:\?|$)/i
 
 const FRESH_MS = 30e3

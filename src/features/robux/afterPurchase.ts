@@ -9,7 +9,7 @@ import { findAll, req } from "@/dom/query"
 
 const LINE = "btr-robux-after"
 
-/** The cash conversion ReBTRoblox adds after amounts, which isn't part of them. */
+/** Cash conversions ReBTRoblox appends to amounts. They are not part of the amount. */
 const CASH = ".btr-robuxToCash, .btr-robuxToCash-tile, .btr-robuxToCash-big"
 
 const ROBUX_ICON = ".icon-regular-robux, .icon-filled-robux, .icon-robux-16x16, .icon-robux-gray-16x16"
@@ -74,7 +74,7 @@ const fill = (line: Element, after: number) => {
 	const cash = req<HTMLElement>(line, ".btr-robuxToCash")
 	const text = formatRobux(after)
 
-	// Only changed when it differs, as each change is a mutation the observer sees.
+	// Each write is a mutation the observer sees.
 	if (value.textContent !== text) {
 		value.textContent = text
 	}
@@ -132,7 +132,7 @@ const track = (dialog: Element, userId: number) => {
 	}
 
 	const observer = new MutationObserver((records) => {
-		// Its own line changing isn't the dialog changing.
+		// Changes to its own line aren't changes to the dialog.
 		if (records.some((record) => !line.contains(record.target))) {
 			schedule()
 		}

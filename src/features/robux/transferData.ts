@@ -43,7 +43,7 @@ export const hasRobloxPlus = (userId: number): Promise<boolean> => {
 			.then((json) => {
 				const header = field(json, "components", "UserProfileHeader")
 
-				// No answer is not a no: it is asked again next time.
+				// No answer isn't a no. It is asked again next time.
 				if (!header) {
 					return false
 				}
@@ -193,7 +193,7 @@ const listen = () => {
 	})
 }
 
-/** Roblox's page client runs its security checks; status -1 means that client isn't there. */
+/** Roblox's page client runs its security checks. Status -1 means that client isn't there. */
 export const pagePost: Post = async (step, params) => {
 	const { url, body } = stepRequest(step, params)
 

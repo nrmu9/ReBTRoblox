@@ -11,7 +11,7 @@ export const transactionsCashFeature = defineFeature({
 	page: { name: "money", eager: true },
 })
 
-/** The amount an Angular binding shows, converted, for after it. */
+/** The converted amount to show after an Angular binding. */
 const cashAfter = (elem: Element) =>
 	` (${RobuxToCash.convertAngular((elem.getAttribute("ng-bind") ?? "").replace(/\|.*$/, ""))})`
 
@@ -41,7 +41,7 @@ const addCash = () => {
 	})
 }
 
-// Angular reads each template once a document, so they are rewritten once.
+// Angular reads each template once per document, so they only need rewriting once.
 let templatesChanged = false
 
 /** Cash next to a community's funds, revenue and transactions on its configure page. */

@@ -9,7 +9,7 @@ export { INITIATE_URL, LIMITS_URL, PARENT_REQUEST_URL, processUrl } from "@/api/
 
 const TRANSFER_ID = /^(?:RXT-)?(\d{1,30})$/
 
-/** Every address a transfer posts to, so the page side posts nowhere else. */
+/** Every URL a transfer posts to. The page side posts nowhere else. */
 export const isTransferPostUrl = (url: string): boolean =>
 	url === INITIATE_URL ||
 	url === PARENT_REQUEST_URL ||
@@ -26,7 +26,7 @@ const DAY_MS = 24 * 60 * 60e3
 const MONTH_MS = 30 * DAY_MS
 
 export interface PostAnswer {
-	/** The HTTP status, or 0 when no answer came, or the check Roblox asked for was not passed. */
+	/** 0 when no answer came or the check Roblox asked for failed. */
 	status: number
 	data: unknown
 }
@@ -42,13 +42,13 @@ export type Post = <S extends TransferStep>(step: S, params: StepParams<S>) => P
 export const stepEndpoint = <S extends TransferStep>(step: S) =>
 	transfer[step] as unknown as Endpoint<StepParams<S>, { json: unknown }>
 
-/** The address and body a step posts, for a client other than ours. */
+/** The URL and body a step posts, for an HTTP client other than ours. */
 export const stepRequest = <S extends TransferStep>(step: S, params: StepParams<S>) => {
 	const request = endpointRequest(`transfer.${step}`, stepEndpoint(step), params)
 	return { url: request.url, body: request.json }
 }
 
-/** A failed request still says why, in its status and answer. */
+/** A failed request still resolves with its status and answer. */
 export const postAnswer = (answer: Promise<{ json: unknown }>): Promise<PostAnswer> =>
 	answer.then(
 		({ json }) => ({ status: 200, data: json }),
@@ -121,7 +121,7 @@ export const sendRobuxTransfer = async (
 	}
 
 	const started = await post("initiate", { transferOrigin: TRANSFER_ORIGIN, recipientId })
-	// Sent back as Roblox gave it, RXT- prefix and all, as its apps do.
+	// Sent back exactly as Roblox gave it, including the RXT- prefix, as its apps do.
 	const given = isRecord(started.data) ? String(started.data["transferRequestId"] ?? "") : ""
 	const transferId = parseTransferId(given)
 
@@ -267,7 +267,7 @@ export const sentAmounts = (transactions: readonly unknown[], userId: number, no
 
 export const lookBackSince = (now: number): number => now - MONTH_MS
 
-/** What Roblox's own answers rule out; what was already sent is only counted from the history, so it doesn't block. */
+/** Only what Roblox's own answers rule out. Amounts already sent come from the history and don't block here. */
 export const hardAllowance = (limits: TransferLimits, balance: number): Allowance =>
 	allowance(limits, { day: 0, month: 0 }, balance)
 

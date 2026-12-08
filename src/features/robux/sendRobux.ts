@@ -10,7 +10,7 @@ const open = (me: number, userId: number) =>
 	void import("@/features/robux/sendDialog").then(({ openSendRobux }) => openSendRobux(me, userId))
 
 const closeMenu = (menu: Element) =>
-	// The menu only closes itself for its own entries; deferred, as a detached entry can't reach it.
+	// The menu only closes itself for its own entries. Deferred because a detached entry can't reach it.
 	setTimeout(() => menu.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })))
 
 const titleOf = (item: Element) => item.querySelector(".foundation-web-menu-item-title")
@@ -25,7 +25,7 @@ export const initSendRobuxProfile = (me: number, userId: number, signal: AbortSi
 				return
 			}
 
-			// Found by its label, as it has nothing else of its own. Robux is Robux in every language.
+			// Found by its label since nothing else sets it apart. Robux is Robux in every language.
 			const robloxItem = Array.from(menu.querySelectorAll("[role=menuitem]:not([class*=btr-])")).find(
 				(item) => /robux/i.test(titleOf(item)?.textContent ?? ""),
 			)
@@ -103,7 +103,7 @@ export const initSendRobuxSheet = (me: number): void => {
 	// Asked once the list opens, so it is known by the time someone is picked.
 	watch(".send-robux-search-row", () => void checkPlus())
 
-	// Picks that are let through to Roblox after all.
+	// Picks handed back to Roblox.
 	const passing = new WeakSet<Element>()
 
 	const onPick = (ev: Event) => {
@@ -129,7 +129,7 @@ export const initSendRobuxSheet = (me: number): void => {
 			const userId = plus ? await findUserId(username) : null
 
 			if (!userId) {
-				// Roblox's own way, as if this had never stepped in.
+				// Replays the pick for Roblox as if this feature never intercepted it.
 				passing.add(row)
 				row.dispatchEvent(
 					ev instanceof KeyboardEvent

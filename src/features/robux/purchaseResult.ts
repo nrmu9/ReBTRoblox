@@ -4,7 +4,7 @@ export type PurchaseKind = (typeof PURCHASE_KINDS)[number]
 
 export interface PurchaseTarget {
 	kind: PurchaseKind
-	/** A product id, or a collectible item id. */
+	/** A product id or a collectible item id. */
 	id: string
 }
 
@@ -43,7 +43,7 @@ export const isCartOrder = (method: unknown, url: unknown): boolean =>
 	typeof url === "string" &&
 	/^https:\/\/apis\.roblox\.com\/cloud\/v2\/avatar-marketplace-orders(?:\?|$)/i.test(url)
 
-/** Every id an order's line items name, as text: product ids, collectible ids and the like. */
+/** Every id an order's line items name as text, such as product and collectible ids. */
 export const orderIds = (body: unknown): Set<string> => {
 	const ids = new Set<string>()
 	let parsed = body
@@ -73,7 +73,7 @@ export const orderIds = (body: unknown): Set<string> => {
 	return ids
 }
 
-/** Whether an order bought the item with these details, by its product or collectible ids. */
+/** Matches by the item's product or collectible ids. */
 export const orderHasItem = (ids: ReadonlySet<string>, details: Record<string, unknown>): boolean =>
 	["productId", "collectibleItemId", "collectibleProductId"].some((key) => {
 		const id = details[key]
@@ -82,7 +82,7 @@ export const orderHasItem = (ids: ReadonlySet<string>, details: Record<string, u
 			: false
 	})
 
-/** Only what Roblox's own dialog treats as done; a delayed grant still reloads. */
+/** Only what Roblox's own dialog treats as done. A delayed grant still reloads. */
 export const isPurchaseSuccess = (json: unknown): boolean => {
 	if (!isRecord(json) || json["purchased"] !== true || json["pending"] === true) {
 		return false
@@ -112,15 +112,15 @@ export const expectedPriceOf = (body: unknown): number | null => {
 	return Number.isSafeInteger(price) && (price as number) >= 0 ? (price as number) : null
 }
 
-// About a minute in all: a bought copy has taken longer than 19s to reach the inventory.
+// About a minute in all. A bought copy has taken longer than 19s to reach the inventory.
 const COPY_WAITS_MS = [1000, 2000, 3000, 5000, 8000, 10000, 15000, 15000]
 
-// As Roblox's item page tells limiteds and collectibles apart, whose copies it shows one by one.
+// Matches how Roblox's item page tells limiteds and collectibles apart. It shows their copies one by one.
 const RESTRICTIONS_WITH_COPIES = ["Limited", "LimitedUnique", "Collectible"]
 
 /**
- * A copy for the item page to count while the inventory lags behind details that say owned.
- * Only for regular items, even those sold through collectible ids: one copy each, and the page only counts them.
+ * A stand-in copy for the item page to count while the inventory lags behind details that say owned.
+ * Only for regular items, including those sold through collectible ids. They have one copy each and the page only counts them.
  */
 export const standInCopies = (
 	details: Record<string, unknown>,
@@ -138,7 +138,7 @@ export const standInCopies = (
 
 	const collectibleItemId = details["collectibleItemId"]
 
-	// Shaped as the list it stands in for: collectible instances, or the inventory's.
+	// Shaped like the list it stands in for, either collectible instances or the inventory's.
 	return typeof collectibleItemId === "string"
 		? [
 				{
@@ -153,8 +153,8 @@ export const standInCopies = (
 }
 
 /**
- * Asks for the owned copies again until the bought one shows, as the inventory can lag behind the item's details.
- * null if it never did, or once wanted() turns false.
+ * Asks for the owned copies again until the bought one shows, since the inventory can lag behind the item's details.
+ * Null if it never shows or once wanted() turns false.
  */
 export const waitForCopies = async (
 	getCopies: () => Promise<unknown[] | null>,

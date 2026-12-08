@@ -8,7 +8,7 @@ export const robuxSettings = defineSettings("general", {
 	sendRobuxOpenInApp: toggle(false),
 	// Both set by the Robux to Cash row in the panel.
 	robuxToUSDRate: hidden({ default: "none" }),
-	// The amount 1,000 Robux is worth on the Custom rate, in the chosen currency
+	// The amount 1,000 Robux is worth on the Custom rate in the chosen currency.
 	robuxToCashCustom: hidden({ default: "" }),
 })
 

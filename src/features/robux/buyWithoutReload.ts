@@ -66,7 +66,7 @@ const markPassPage = (productId: string, userId: number): boolean => {
 		>`,
 	)
 
-	// Roblox's menu handles this button through delegation, so it works once added.
+	// Roblox's menu handles this button through event delegation.
 	const menu = page.querySelector("#item-context-menu .dropdown-menu")
 
 	if (menu && !menu.querySelector("#delete-item")) {
@@ -87,7 +87,7 @@ const syncDialogBalance = (userId: number, price: number) => {
 
 	const set = (robux: number) => data.setAttribute("data-user-balance-robux", String(robux))
 
-	// Makes sure the header's refetch is heard; what was known before isn't news.
+	// Makes sure the header's refetch is heard. The balance known before it isn't treated as new.
 	void getBalance(userId)
 
 	const timer = setTimeout(() => {
@@ -115,7 +115,7 @@ export const initBuyWithoutReload = (userId: number): void => {
 			return
 		}
 
-		// Collectibles are catalog items, whose page the page world refreshes itself.
+		// Collectibles are catalog items. The page world refreshes their page itself.
 		let matched = false
 
 		if (kind === "product" && /^\d+$/.test(id)) {

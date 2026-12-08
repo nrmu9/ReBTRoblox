@@ -3,7 +3,7 @@ export interface CurrencyInfo {
 	name?: string
 	usdRate?: number
 	fixed?: boolean
-	// Local price of each package in cents: all of PACKAGES, or the six in CORE_PACKAGES.
+	// Local price of each package in cents. Covers all of PACKAGES or only the six in CORE_PACKAGES.
 	prices?: number[]
 	numFractions?: number
 }
@@ -36,7 +36,7 @@ const PACKAGES = [
 // The packages every currency has a local price for ($4.99, $9.99, $19.99, $49.99, $99.99, $199.99).
 const CORE_PACKAGES = [0, 1, 3, 5, 6, 7]
 
-/** A positive amount, with a dot or a comma. */
+/** A positive amount with a dot or a comma as the decimal mark. */
 export const parseCustomRate = (text: unknown) => {
 	const amount = Number(
 		String(text ?? "")
@@ -50,7 +50,7 @@ export const parseCustomRate = (text: unknown) => {
 const customCash = () =>
 	SETTINGS.loaded ? Math.round((parseCustomRate(SETTINGS.get("general.robuxToCashCustom")) ?? 0) * 100) : 0
 
-// Currencies that were replaced, so an old choice moves to the new one.
+// Replaced currencies. An old choice moves to the new one.
 const REPLACED: Record<string, string> = {
 	ang: "xcg",
 	sll: "sle",
@@ -61,7 +61,7 @@ const REPLACED: Record<string, string> = {
 }
 
 export const RobuxToCash = {
-	// cash is in cents
+	// Cash amounts are in cents.
 
 	UpdateDate: "November 16, 2026",
 
@@ -225,7 +225,7 @@ export const RobuxToCash = {
 
 	Options: {} as Record<string, RateOption>,
 
-	// Maps a saved name from before the package change (usdRegular0, ...) to today's option.
+	// Maps a saved name from before the package change, like usdRegular0, to today's option.
 	resolveName(name: string) {
 		if (this.Options[name]) {
 			return name
@@ -252,7 +252,7 @@ export const RobuxToCash = {
 			return name
 		}
 
-		// Regular was the app price; Premium and Subscription match what the website gives now.
+		// Regular was the app price. Premium and Subscription match what the website gives now.
 		const app = kind === "Regular" || kind === "App"
 		const resolved = `${currency}${app ? "App" : "Web"}${amounts[app ? 1 : 0]}`
 
@@ -362,7 +362,7 @@ const optionsOf = (name: string): RateOption[] => {
 		}
 	}
 
-	// The amount in general.robuxToCashCustom buys 1,000 Robux; the getter keeps it current.
+	// The amount in general.robuxToCashCustom buys 1,000 Robux. The getter keeps it current.
 	options.push({
 		name: `${name.toLowerCase()}Custom`,
 		label: "Custom",

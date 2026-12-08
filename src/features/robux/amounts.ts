@@ -1,6 +1,6 @@
 import { formatNumber } from "@/util"
 
-/** Characters Roblox groups thousands with, depending on your language. */
+/** Thousands separators Roblox uses across languages. */
 const GROUPING = /^\d{1,3}([\s.,'   ’])\d{3}(?:\1\d{3})*$/
 
 /** Null for anything but a whole amount, such as an abbreviated "1.2K" or "Free". */
@@ -17,7 +17,7 @@ export const parseRobux = (text: string): number | null => {
 
 export interface ShownAmount {
 	robux: number
-	/** Crossed out, as an old price is next to a sale price. */
+	/** Crossed out like an old price next to a sale price. */
 	struck: boolean
 }
 

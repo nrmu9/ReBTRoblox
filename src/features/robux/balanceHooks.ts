@@ -1,6 +1,6 @@
 import { defineFeature } from "@/runtime/define"
 
-// Page world only: both patch Roblox's own robux badge.
+// Page world only. Both patch Roblox's own robux badge.
 
 export const cacheRobuxAmountFeature = defineFeature({
 	id: "cacheRobuxAmount",
