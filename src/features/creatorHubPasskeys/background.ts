@@ -16,7 +16,7 @@ const isFrameShowing = (tabId: number) =>
 		}),
 	)
 
-/** The primary screen's work area: Firefox's background page has a screen, Chrome's worker doesn't. */
+/** The primary screen's work area. Firefox's background page has a screen but Chrome's worker doesn't. */
 const workArea = (): Rect | null => {
 	const screen = (globalThis as { screen?: Screen & { availLeft?: number; availTop?: number } }).screen
 
@@ -70,7 +70,7 @@ const openPopup = async (url: string, opener: Opener): Promise<Popup | null> => 
 	)
 }
 
-/** Firefox, and Chrome dev builds made with --passkey-proxy: see ./protocol.ts. */
+/** For Firefox and Chrome dev builds made with --passkey-proxy. See ./protocol.ts. */
 export const startPasskeyBroker = (): void => {
 	const broker = createBroker({
 		isOn,

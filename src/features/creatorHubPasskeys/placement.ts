@@ -1,4 +1,4 @@
-/** windows.create's outer size: Firefox adds its title bar and read-only address bar to the page's. */
+/** Outer size for windows.create. Firefox adds its title bar and read-only address bar to the page size. */
 export const POPUP_SIZE = { width: 380, height: 290 } as const
 
 export interface Rect {
@@ -30,8 +30,8 @@ const clamp = (value: number, min: number, max: number) => Math.max(min, Math.mi
 
 /**
  * Centred on the Creator Hub's window a little above the middle, where Roblox's 2-step dialog is.
- * Kept inside the screen's work area when the window is on it (the background only knows the
- * primary screen), else inside the window itself.
+ * Kept inside the screen's work area when the window is on it, otherwise inside the window itself.
+ * The background only knows the primary screen.
  */
 export const popupPosition = (
 	size: Size,

@@ -1,9 +1,9 @@
 import { isId, isOneOf, isRecord } from "@/platform/pageInput"
 
-// create.roblox.com asks for 2-step verification in a www.roblox.com frame, where Bitwarden's
-// Firefox passkey shim refuses any request (it wants a frame that is same origin with the top).
-// The frame's roblox.com passkey requests go to the background, which signs them in a small
-// top-level www.roblox.com popup: Roblox's server only takes assertions made at that origin.
+// create.roblox.com asks for 2-step verification in a www.roblox.com frame.
+// Bitwarden's Firefox passkey shim refuses any request from a frame that isn't same origin with the top.
+// The frame's roblox.com passkey requests go to the background instead.
+// It signs them in a small top-level www.roblox.com popup, since Roblox's server only takes assertions made at that origin.
 
 export const CHALLENGE_ORIGIN = "https://www.roblox.com"
 export const CREATOR_HUB_ORIGIN = "https://create.roblox.com"
@@ -12,13 +12,13 @@ export const RP_ID = "roblox.com"
 const CHALLENGE_PATH = "/challenge/cdn/hybrid"
 const CHALLENGE_TYPE = "twostepverification"
 
-/** runtime.connect names: the challenge frame's, and the popup's. */
+/** runtime.connect names for the challenge frame and the popup. */
 export const FRAME_PORT = "btr-passkey-frame"
 export const POPUP_PORT = "btr-passkey-popup"
 /** What the background asks the create.roblox.com page with tabs.sendMessage. */
 export const SHOWING_QUERY = "btr-passkey-showing"
 
-/** Page world and content script events; each detail is a JSON string, which crosses worlds as is. */
+/** Page world and content script events. Each detail is a JSON string, which crosses worlds unchanged. */
 export const PASSKEY_EVENTS = {
 	get: "btroblox/passkey/get",
 	answer: "btroblox/passkey/answer",
@@ -56,7 +56,7 @@ const MAX_BUFFER = 64 * 1024
 const MAX_USER_HANDLE = 64
 const MAX_DETAIL = 1024 * 1024
 export const MAX_TIMEOUT = 10 * 60 * 1000
-/** Roblox asks for 5 minutes; a request without a timeout gets the same. */
+/** Roblox asks for 5 minutes. A request without a timeout gets the same. */
 export const DEFAULT_TIMEOUT = 5 * 60 * 1000
 
 export interface AllowedCredential {
@@ -88,7 +88,7 @@ export interface PlainCredential {
 	}
 }
 
-/** The same with base64url buffers: Chrome's runtime messaging is JSON, and so are the events. */
+/** The same with base64url buffers, since Chrome's runtime messaging and the events are both JSON. */
 export interface WireRequest {
 	readonly challenge: string
 	readonly rpId: typeof RP_ID
@@ -114,7 +114,7 @@ export interface WireCredential {
 	}
 }
 
-/** Frame to background: one request, by an id the frame picks. */
+/** Frame to background. One request, keyed by an id the frame picks. */
 export type GetMessage = { readonly kind: "get"; readonly id: number; readonly request: WireRequest }
 
 /** Frame to background: bring that request's popup to the front. */
@@ -124,7 +124,7 @@ export type Answer =
 	| { readonly kind: "result"; readonly id: number; readonly credential: WireCredential }
 	| { readonly kind: "error"; readonly id: number; readonly name: PasskeyErrorName }
 
-/** Background to the frame's content script; "opened" once the request's popup is up. */
+/** Background to the frame's content script. "opened" is sent once the request's popup is up. */
 export type FrameReply =
 	{ readonly kind: "armed" } | { readonly kind: "opened"; readonly id: number } | Answer
 
@@ -277,9 +277,9 @@ const toAllowed = (value: unknown): AllowedCredential | null => {
 }
 
 /**
- * Checks a request's publicKey options and copies only what a roblox.com sign-in uses. Fields
- * Roblox's server adds (status, errorMessage) and extensions are dropped; a missing rpId is
- * refused, as in the frame it would mean www.roblox.com, which the popup must not be asked for.
+ * Checks a request's publicKey options and copies only what a roblox.com sign-in uses.
+ * Extensions and the status and errorMessage fields Roblox's server adds are dropped.
+ * A missing rpId is refused because in the frame it would mean www.roblox.com, which the popup must not be asked for.
  */
 export const parsePasskeyRequest = (value: unknown): PasskeyRequest | null => {
 	if (!isRecord(value) || value["rpId"] !== RP_ID) {
@@ -477,7 +477,7 @@ export const parseAnswer = (
 	return credential && { id, credential }
 }
 
-/** Global constructors, which Node (the unit tests) lacks. */
+/** Global constructors, which Node lacks in the unit tests. */
 const prototypeOf = (name: "PublicKeyCredential" | "AuthenticatorAssertionResponse"): object | null => {
 	const constructor: unknown = (globalThis as Record<string, unknown>)[name]
 	return typeof constructor === "function" ? (constructor.prototype as object) : null
@@ -500,7 +500,7 @@ export const toCredential = (value: unknown): PublicKeyCredential | null => {
 		toJSON: () => ({ ...toWireCredential(plain), clientExtensionResults: {} }),
 	}
 
-	// Own fields shadow the prototypes' getters; the prototypes are only for instanceof.
+	// Own fields shadow the prototypes' getters. The prototypes are only for instanceof.
 	const responseProto = prototypeOf("AuthenticatorAssertionResponse")
 	const credentialProto = prototypeOf("PublicKeyCredential")
 

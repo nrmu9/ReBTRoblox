@@ -2,7 +2,7 @@ import { isChallengeFrameUrl, SHOWING_QUERY } from "@/features/creatorHubPasskey
 import { isRecord } from "@/platform/pageInput"
 import { defineFeature, type FeatureContext } from "@/runtime/define"
 
-/** Roblox's 2-step frame, a child of the body it shows once loaded and removes when the challenge ends. */
+/** Roblox's 2-step frame is a child of the body. Roblox shows it once loaded and removes it when the challenge ends. */
 const isFrameShowing = (): boolean => {
 	const frame = document.getElementById("challenge-frame")
 
@@ -35,7 +35,7 @@ const answerShowing = (ctx: FeatureContext) => {
 	ctx.signal.addEventListener("abort", () => chrome.runtime.onMessage.removeListener(listener))
 }
 
-/** Passkeys from a password manager in the Creator Hub's 2-step frame, in Firefox: see ./protocol.ts. */
+/** Password manager passkeys in the Creator Hub's 2-step frame on Firefox. See ./protocol.ts. */
 export const creatorHubPasskeysFeature = defineFeature({
 	id: "creatorHubPasskeys",
 	pages: "create",

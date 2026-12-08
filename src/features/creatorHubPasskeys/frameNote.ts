@@ -24,7 +24,7 @@ button:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { .note { animation: none; } }
 `
 
-/** Shows the note; returns what removes it. */
+/** Returns a function that removes the note. */
 export const showFrameNote = (theme: Theme | null, showWindow: () => void): (() => void) => {
 	const colours = COLOURS[resolveTheme(theme)]
 	const host = document.createElement("div")
@@ -42,7 +42,7 @@ export const showFrameNote = (theme: Theme | null, showWindow: () => void): (() 
 	shadow.append(style, note)
 	document.documentElement.append(host)
 
-	// Just under Roblox's dialog when it's there and there's room; else at the bottom.
+	// Right under Roblox's dialog when it exists and has room. Otherwise at the bottom.
 	const dialog = find(document, ".modal-dialog .modal-content")
 
 	const place = () => {

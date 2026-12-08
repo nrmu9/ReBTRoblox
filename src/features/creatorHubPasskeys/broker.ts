@@ -20,8 +20,8 @@ import {
 } from "@/features/creatorHubPasskeys/protocol"
 import { isRecord } from "@/platform/pageInput"
 
-// The background's side: one request at a time, from Roblox's 2-step frame in a Creator Hub tab,
-// signed in a popup window it opens on a one-time address and closes again.
+// The background side takes one request at a time from Roblox's 2-step frame in a Creator Hub tab.
+// It signs each one in a popup window that it opens on a one-time URL and closes again.
 
 export interface Opener {
 	readonly id?: number | undefined
@@ -58,7 +58,7 @@ export interface BrokerHost {
 	openPopup(url: string, opener: Opener): Promise<Popup | null>
 	closePopup(windowId: number): void
 	focusPopup(windowId: number): void
-	/** setTimeout; returns what clears it. */
+	/** setTimeout that returns its clear function. */
 	after(ms: number, run: () => void): () => void
 }
 
@@ -88,7 +88,7 @@ const post = (port: BrokerPort, message: FrameReply | PopupReply) => {
 	try {
 		port.postMessage(message)
 	} catch {
-		// Gone: its disconnect listener cleans up.
+		// Already gone. Its disconnect listener cleans up.
 	}
 }
 
@@ -292,7 +292,7 @@ export const createBroker = (host: BrokerHost) => {
 			})
 		},
 
-		/** The user closed the popup: the frame hears NotAllowedError, so Roblox offers to try again. */
+		/** The user closed the popup. The frame gets NotAllowedError, so Roblox offers to try again. */
 		onWindowRemoved(windowId: number) {
 			if (active?.popup?.windowId === windowId) {
 				refuse(active)

@@ -2,8 +2,8 @@ import { html } from "@/dom/html"
 import { find } from "@/dom/query"
 import type { PasskeyErrorName, Theme } from "@/features/creatorHubPasskeys/protocol"
 
-// The popup's page, drawn over Roblox's challenge page from document_start in Roblox's own look:
-// Builder Sans (the page loads it), its modal colours, 8px buttons.
+// The popup's page, drawn over Roblox's challenge page from document_start.
+// It copies Roblox's look with Builder Sans, which the page loads, its modal colours and 8px buttons.
 
 export type PopupState =
 	| { readonly kind: "waiting" }
@@ -197,7 +197,7 @@ export const showPopupView = (theme: Theme | null, actions: PopupActions) => {
 
 	return {
 		show,
-		/** Back to the page as it was: this address wasn't one the background opened. */
+		/** Restores the page. This URL wasn't one the background opened. */
 		remove() {
 			window.removeEventListener("keydown", onKey, true)
 			host.remove()
