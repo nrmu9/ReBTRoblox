@@ -1,5 +1,6 @@
 import { html } from "@/dom/html"
 import { on } from "@/dom/events"
+import { req } from "@/dom/query"
 import { dropdown as foundationDropdown } from "@/ui/dropdown"
 import { button } from "@/ui/button"
 import { backgroundScript } from "@/platform/messaging"
@@ -196,8 +197,8 @@ const tile = (label: string, value: Node | string, note: string) => {
 		<span class="btr-insights-tile-value text-heading-small content-default"></span>
 		<span class="btr-insights-tile-note text-caption-small content-muted">${note}</span>
 	</div>`
-	card.querySelector(".btr-insights-tile-value")!.append(value)
-	card.querySelector(".btr-insights-tile-note")!.setAttribute("title", note)
+	req(card, ".btr-insights-tile-value").append(value)
+	req(card, ".btr-insights-tile-note").setAttribute("title", note)
 	return card
 }
 
@@ -630,7 +631,7 @@ const heatScale = (less: string, more: string) => {
 	for (let step = 1; step <= HEAT_STEPS; step++) {
 		const swatch = html`<span class="btr-insights-heat-cell"></span>`
 		swatch.dataset["step"] = String(step)
-		scale.querySelector(".btr-insights-heat-steps")!.append(swatch)
+		req(scale, ".btr-insights-heat-steps").append(swatch)
 	}
 
 	return scale
@@ -1082,9 +1083,9 @@ const sectionElement = (section: Section, tables: Set<string>) => {
 		</div>
 		<div class="btr-insights-body"></div>
 	</section>`
-	const text = part.querySelector(".btr-insights-section-text")!
-	const head = part.querySelector(".btr-insights-section-head")!
-	const body = part.querySelector<HTMLElement>(".btr-insights-body")!
+	const text = req(part, ".btr-insights-section-text")
+	const head = req(part, ".btr-insights-section-head")
+	const body = req(part, ".btr-insights-body")
 
 	if (section.subtitle) {
 		text.append(html`<p class="text-body-small content-muted margin-none">${section.subtitle}</p>`)
@@ -1401,14 +1402,14 @@ export const showInsights = (host: InsightsHost): void => {
 		const choices = periodChoices(base, lastMonth, lastYear, custom)
 		period.set(custom ? PICKED : (choices.find((choice) => choice.current)?.label ?? ""), choices)
 		reset.hidden = !custom
-		reset.querySelector(".btr-insights-picked")!.textContent =
+		req(reset, ".btr-insights-picked").textContent =
 			range.type === "custom" ? dayRange(range.from, dayAt(range.to, -1)) : ""
 		detail.show(!custom && (base.type === "month" || base.type === "year"))
 
 		const shown = base
 
 		if (shown.type === "month") {
-			detail.element.querySelector("label")!.textContent = "Month"
+			req(detail.element, "label").textContent = "Month"
 			detail.set(
 				ui.formatPeriod(shown.month),
 				monthsSince(data?.since ?? null, now()).map((month) => ({
@@ -1418,7 +1419,7 @@ export const showInsights = (host: InsightsHost): void => {
 				})),
 			)
 		} else if (shown.type === "year") {
-			detail.element.querySelector("label")!.textContent = "Year"
+			req(detail.element, "label").textContent = "Year"
 			const years = data?.years.length ? data.years : [thisYear]
 			detail.set(
 				String(shown.year),

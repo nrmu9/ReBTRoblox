@@ -1,5 +1,6 @@
 import { html } from "@/dom/html"
 import { on } from "@/dom/events"
+import { req } from "@/dom/query"
 import { formatNumber, must } from "@/util"
 import { WEEKDAYS } from "@/features/spending/insightsDates"
 
@@ -101,7 +102,7 @@ export const createTip = (holder: HTMLElement) => {
 						<span class="btr-insights-chart-tip-value text-label-medium content-default"></span>
 						<span class="text-caption-medium content-muted">${row.label}</span>
 					</div>`
-					const key = line.firstElementChild as HTMLElement
+					const key = req(line, ".btr-insights-chart-key")
 
 					if (row.color) {
 						key.dataset["color"] = row.color
@@ -109,7 +110,7 @@ export const createTip = (holder: HTMLElement) => {
 						key.remove()
 					}
 
-					line.querySelector(".btr-insights-chart-tip-value")!.append(row.value)
+					req(line, ".btr-insights-chart-tip-value").append(row.value)
 					return line
 				}),
 			)
@@ -1372,7 +1373,7 @@ export const treemap = <N extends TreeNode<N>>(chart: Treemap<N>): HTMLElement =
 	const holder = html`<div class="btr-insights-tree">
 		<nav class="btr-insights-tree-path text-caption-medium content-muted" aria-label="Zoomed into"></nav>
 	</div>`
-	const nav = holder.querySelector("nav")!
+	const nav = req(holder, "nav")
 	let drawn: SVGSVGElement | null = null
 
 	const zoom = (keys: readonly string[], focus = false) => {
@@ -1643,8 +1644,8 @@ export const rankList = (
 			<span class="btr-rank-value text-body-medium content-default"></span>
 			<span class="btr-rank-track"><span class="btr-rank-bar"></span></span>
 		</li>`
-		item.querySelector(".btr-rank-note")!.append(entry.note)
-		const name = item.querySelector(".btr-rank-name")!
+		req(item, ".btr-rank-note").append(entry.note)
+		const name = req(item, ".btr-rank-name")
 
 		if (entry.icon) {
 			const holder = html`<span class="btr-spending-icon btr-rank-icon"></span>`
@@ -1659,9 +1660,9 @@ export const rankList = (
 				: html`<span>${entry.name}</span>`,
 		)
 		name.setAttribute("title", entry.name)
-		item.querySelector(".btr-rank-value")!.append(amount(entry.value))
+		req(item, ".btr-rank-value").append(amount(entry.value))
 
-		const bar = item.querySelector<HTMLElement>(".btr-rank-bar")!
+		const bar = req(item, ".btr-rank-bar")
 		bar.dataset["color"] = color
 		bar.style.width = `${Math.max(1, (barOf(entry) / max) * 100)}%`
 		list.append(item)
@@ -1683,8 +1684,8 @@ export const dataTable = (
 		</thead>
 		<tbody></tbody>
 	</table>`
-	const head = table.querySelector("tr")!
-	const body = table.querySelector("tbody")!
+	const head = req(table, "tr")
+	const body = req(table, "tbody")
 
 	for (const [index, header] of headers.entries()) {
 		head.append(html`<th class="${index >= names ? "amount" : ""}">${header}</th>`)
@@ -1714,7 +1715,7 @@ export const legend = (series: readonly Series[], shape: "bar" | "line") => {
 		const item = html`<li class="text-caption-medium content-muted">
 			<span class="btr-insights-chart-swatch"></span>${entry.label}
 		</li>`
-		const swatch = item.querySelector<HTMLElement>(".btr-insights-chart-swatch")!
+		const swatch = req(item, ".btr-insights-chart-swatch")
 		swatch.dataset["color"] = entry.color
 		swatch.dataset["shape"] = shape
 		list.append(item)
