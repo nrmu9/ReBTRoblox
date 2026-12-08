@@ -8,7 +8,7 @@ import { api, isApiError, orNull } from "@/api"
 import { delay } from "@/util"
 import type { RobloxPresence } from "@/api/helpers"
 import { readPresence } from "@/api/endpoints/presence"
-import { field, isId } from "@/api/check"
+import { isId } from "@/api/check"
 import { button } from "@/ui/button"
 import { dialog } from "@/ui/dialog"
 import { spinner } from "@/ui/spinner"
@@ -149,18 +149,8 @@ const searchGames = async (query: string, session: string): Promise<GameChoice[]
 			continue
 		}
 
-		for (const game of group.contents) {
-			const universeId = field(game, "universeId")
-			const rootPlaceId = field(game, "rootPlaceId")
-
-			if (Number.isSafeInteger(universeId) && Number.isSafeInteger(rootPlaceId)) {
-				games.push({
-					universeId: universeId as number,
-					rootPlaceId: rootPlaceId as number,
-					name: String(field(game, "name") ?? ""),
-					icon: null,
-				})
-			}
+		for (const { universeId, rootPlaceId, name } of group.contents) {
+			games.push({ universeId, rootPlaceId, name, icon: null })
 		}
 
 		if (games.length >= 6) {

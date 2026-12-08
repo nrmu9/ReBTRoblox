@@ -219,9 +219,35 @@ test("single answers are checked before anything reads them", () => {
 test("searches and conversations come back in their own shapes", () => {
 	assert.deepEqual(
 		parse("search.omni", {
-			searchResults: [{ contentGroupType: "Game", contents: [{ universeId: 1 }, 2] }, "bad"],
+			searchResults: [
+				{
+					contentGroupType: "Game",
+					contents: [
+						{ universeId: 1, rootPlaceId: 2, name: "Game", playerCount: 5 },
+						{ universeId: 3 },
+						2,
+					],
+				},
+				"bad",
+			],
 		}),
-		[{ contentGroupType: "Game", contents: [{ universeId: 1 }] }],
+		[
+			{
+				contentGroupType: "Game",
+				contents: [
+					{
+						universeId: 1,
+						rootPlaceId: 2,
+						name: "Game",
+						isSponsored: false,
+						canonicalUrlPath: "",
+						playerCount: 5,
+						totalUpVotes: 0,
+						totalDownVotes: 0,
+					},
+				],
+			},
+		],
 	)
 	assert.deepEqual(
 		parse("chat.messages", {

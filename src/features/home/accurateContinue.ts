@@ -5,13 +5,7 @@ import { watch } from "@/dom/watch"
 import { html } from "@/dom/html"
 import { injectScript } from "@/platform/messaging"
 import { SETTINGS } from "@/platform/settings"
-import {
-	orderByRecent,
-	recentGamesOf,
-	shortCount,
-	votePercent,
-	type RecentGame,
-} from "@/features/home/continueOrder"
+import { orderByRecent, shortCount, votePercent, type RecentGame } from "@/features/home/continueOrder"
 import { find, req, toArray } from "@/dom/query"
 import { isHidden } from "@/features/hiding/rules"
 import { currentRules } from "@/features/hiding/store"
@@ -188,7 +182,7 @@ export const initAccurateContinue = (): void => {
 		}
 
 		lastAsked = Date.now()
-		setGames(recentGamesOf(await orNull(api.search.landing({ sessionId: crypto.randomUUID() }))))
+		setGames(await orNull(api.search.landing({ sessionId: crypto.randomUUID() })))
 	}
 
 	document.addEventListener("visibilitychange", refresh)

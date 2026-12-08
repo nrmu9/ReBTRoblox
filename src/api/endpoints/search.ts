@@ -1,23 +1,29 @@
-import { asRecord, isRecord, listOf, recordWithLists } from "@/api/check"
+import { asId, bool, list, listOf, num, opt, shape, str, type Read } from "@/api/check"
 import { defineEndpoint } from "@/api/endpoint"
+import { recentGamesOf } from "@/features/home/continueOrder"
 
 const APIS = "https://apis.roblox.com"
 
 export type OmniPageType = "all" | "Game"
 
-export interface SearchGroup {
-	contentGroupType: string
-	contents: Record<string, unknown>[]
-}
+const readFoundGame = shape({
+	universeId: asId,
+	rootPlaceId: asId,
+	name: str,
+	isSponsored: opt(bool, false),
+	canonicalUrlPath: opt(str, ""),
+	playerCount: opt(num, 0),
+	totalUpVotes: opt(num, 0),
+	totalDownVotes: opt(num, 0),
+})
 
-const readGroup = (item: unknown): SearchGroup | null =>
-	isRecord(item)
-		? {
-				contentGroupType:
-					typeof item["contentGroupType"] === "string" ? item["contentGroupType"] : "",
-				contents: listOf(item, "contents", asRecord) ?? [],
-			}
-		: null
+/** Only a Game group's contents are read. Other kinds are left out. */
+const readGroup = shape({
+	contentGroupType: opt(str, ""),
+	contents: opt(list(readFoundGame), []),
+})
+
+export type SearchGroup = Read<typeof readGroup>
 
 export const search = {
 	/** Roblox's search box results, grouped by kind. */
@@ -31,10 +37,10 @@ export const search = {
 		parse: (json) => listOf(json, "searchResults", readGroup),
 	}),
 
-	/** The home page's sorts, including Continue. Roblox expects a fresh session id each time. */
+	/** Recently Visited from the home page's sorts. Roblox expects a fresh session id each time. */
 	landing: defineEndpoint({
 		url: () => `${APIS}/search-landing-page-api/v1`,
 		query: (p: { sessionId: string }) => ({ sessionId: p.sessionId }),
-		parse: (json) => recordWithLists(json, "sorts"),
+		parse: recentGamesOf,
 	}),
 }

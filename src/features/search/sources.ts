@@ -8,9 +8,6 @@ import type { CreatorType } from "@/api/enums"
 
 const CACHED_QUERIES = 50
 
-const numberOr = (value: unknown, fallback: number) =>
-	typeof value === "number" && Number.isFinite(value) ? value : fallback
-
 // Retyping a word reuses its answer. Concurrent asks for the same text share one request.
 const shared = <T>(
 	answers: AnswerCache<T>,
@@ -113,25 +110,23 @@ export const searchGames = (query: string, limit: number, signal: AbortSignal): 
 
 			for (const game of group.contents) {
 				if (
-					game["isSponsored"] === true ||
-					!isId(game["universeId"]) ||
-					!isId(game["rootPlaceId"]) ||
-					!isText(game["name"], 200) ||
-					games.some((x) => x.universeId === game["universeId"])
+					game.isSponsored ||
+					game.name.length > 200 ||
+					games.some((x) => x.universeId === game.universeId)
 				) {
 					continue
 				}
 
-				const path = typeof game["canonicalUrlPath"] === "string" ? game["canonicalUrlPath"] : ""
+				const path = game.canonicalUrlPath
 
 				games.push({
-					universeId: game["universeId"],
-					placeId: game["rootPlaceId"],
-					name: game["name"],
-					url: `https://www.roblox.com${GAME_PATH.test(path) ? path : `/games/${game["rootPlaceId"]}/`}`,
-					playing: numberOr(game["playerCount"], 0),
-					upVotes: numberOr(game["totalUpVotes"], 0),
-					downVotes: numberOr(game["totalDownVotes"], 0),
+					universeId: game.universeId,
+					placeId: game.rootPlaceId,
+					name: game.name,
+					url: `https://www.roblox.com${GAME_PATH.test(path) ? path : `/games/${game.rootPlaceId}/`}`,
+					playing: game.playerCount,
+					upVotes: game.totalUpVotes,
+					downVotes: game.totalDownVotes,
 				})
 			}
 		}
