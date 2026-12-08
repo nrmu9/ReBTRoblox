@@ -3,6 +3,7 @@ import { games as gameCache, groups as groupCache, users as userCache } from "@/
 import { BATCH, chunks } from "@/api/helpers"
 import { btrLocalStorage } from "@/platform/localStorage"
 import { entryKey, type HideEntry, type HideKind } from "@/features/hiding/rules"
+import { assertNever } from "@/util/never"
 
 // Names are kept across pages, so the settings panel names most entries without asking Roblox.
 
@@ -119,5 +120,7 @@ export const hrefFor = (entry: HideEntry, known?: KnownName): string | null => {
 			return `/users/${entry.id}/profile`
 		case "group":
 			return `/communities/${entry.id}/`
+		default:
+			return assertNever(entry.kind)
 	}
 }

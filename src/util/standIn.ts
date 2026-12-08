@@ -1,3 +1,5 @@
+import { assertNever } from "@/util/never"
+
 // A transparent pixel stands in for a picture Roblox blocked or gave up on until the extension draws its own.
 // Its address names what it stands for.
 
@@ -78,6 +80,8 @@ export const standInUrl = (standIn: StandIn): string => {
 			return `${PIXEL}${MARK}outfit:${standIn.outfitId}`
 		case "pending":
 			return `${PIXEL}${MARK}pending:${standIn.type}:${standIn.targetId}:${standIn.size}:${standIn.format}`
+		default:
+			return assertNever(standIn)
 	}
 }
 

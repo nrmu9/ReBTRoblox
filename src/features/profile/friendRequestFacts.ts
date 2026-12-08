@@ -1,5 +1,6 @@
 import { dateFormat, readChicagoTime } from "@/util/date"
 import { field } from "@/api/check"
+import { assertNever } from "@/util/never"
 
 export interface FriendRequest {
 	userId: number
@@ -236,6 +237,8 @@ const sortValue = (request: FriendRequest, sort: RequestSort, facts: RequestFact
 		}
 		case "oldAccounts":
 			return facts.joined.get(request.userId)
+		default:
+			return assertNever(sort)
 	}
 }
 

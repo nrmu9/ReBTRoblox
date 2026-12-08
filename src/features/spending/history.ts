@@ -39,6 +39,7 @@ import {
 	type MonthFlow,
 } from "@/features/spending/insightsDates"
 import { MOVED_LABELS, isMovedKind, isMovedOut } from "@/features/spending/moveData"
+import { assertNever } from "@/util/never"
 
 export {
 	DAYS_IN_YEAR,
@@ -115,6 +116,9 @@ export const resolveRange = (range: InsightsRange, now: number, first: number | 
 			break
 		case "all":
 			from = monthAt(first ?? now)
+			break
+		default:
+			return assertNever(range)
 	}
 
 	const months: string[] = []

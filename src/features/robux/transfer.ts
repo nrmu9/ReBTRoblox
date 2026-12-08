@@ -2,6 +2,7 @@ import { endpointRequest, type Endpoint } from "@/api/endpoint"
 import { INITIATE_URL, PARENT_REQUEST_URL, PROCESS_URL, transfer } from "@/api/endpoints/transfer"
 import { isApiError } from "@/api/request"
 import { formatRobux } from "@/features/robux/amounts"
+import { assertNever } from "@/util/never"
 
 // On the website `Post` is Roblox's own HTTP client, so its verification dialog still runs.
 
@@ -330,6 +331,8 @@ export const amountProblem = (amount: number | null, allowed: Allowance): string
 				return `You can send ${formatRobux(allowed.max)} more Robux today.`
 			case "monthly":
 				return `You can send ${formatRobux(allowed.max)} more Robux this month.`
+			default:
+				return assertNever(allowed.reason)
 		}
 	}
 

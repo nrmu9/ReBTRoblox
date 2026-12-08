@@ -1,6 +1,7 @@
 import * as THREE from "three"
 import type { Mesh } from "@/engine/Parser/MeshParser"
 import type { Vector3Tuple } from "@/engine/types"
+import { assertNever } from "@/util/never"
 
 /** Roblox's built-in shapes, each a unit-sized mesh scaled up to the part. */
 export enum Primitive {
@@ -48,6 +49,8 @@ const createGeometry = (shape: Primitive): THREE.BufferGeometry => {
 			geometry.computeVertexNormals()
 			return geometry
 		}
+		default:
+			return assertNever(shape)
 	}
 }
 

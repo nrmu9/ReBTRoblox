@@ -49,6 +49,7 @@ import {
 	type Tip,
 	type TipContent,
 } from "@/features/spending/insightsCharts"
+import { assertNever } from "@/util/never"
 
 // The Insights tab, loaded only when it's first opened.
 
@@ -137,6 +138,8 @@ const periodText = (range: InsightsRange): string => {
 			return "your whole history"
 		case "custom":
 			return dayRange(range.from, dayAt(range.to, -1))
+		default:
+			return assertNever(range)
 	}
 }
 

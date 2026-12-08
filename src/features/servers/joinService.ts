@@ -6,6 +6,7 @@ import { asRobloxClient, clearClientAgent } from "@/platform/netRules"
 import type { JoinLookup, ServerAddress } from "@/platform/messages"
 import { joinAddress, parseJoinInfo } from "@/features/servers/format"
 import { locateAddress } from "@/features/servers/locations"
+import { assertNever } from "@/util/never"
 
 // Background only. Asks gamejoin as Roblox's client and reports where the server is.
 
@@ -69,6 +70,8 @@ const joinLookup = (lookup: JoinLookup) => () => {
 			return api.gamejoin.friendServer({ userIdToFollow: lookup.userId })
 		case "game":
 			return api.gamejoin.anyServer({ placeId: lookup.placeId })
+		default:
+			return assertNever(lookup)
 	}
 }
 

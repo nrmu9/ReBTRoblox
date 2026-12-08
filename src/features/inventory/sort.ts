@@ -23,6 +23,7 @@ import {
 	type ItemSort,
 	type ItemsPage,
 } from "@/features/inventory/sortOrder"
+import { assertNever } from "@/util/never"
 
 // Sorting by name needs the whole list. Past MAX_PAGES only the newest are sorted.
 const PAGE_SIZE = 100
@@ -58,6 +59,8 @@ const pageOf = (list: ItemList, cursor: string): Promise<Page<unknown>> | null =
 			return typeId ? api.catalog.favoriteBundles({ userId, bundleType: typeId, limit, cursor }) : null
 		case "favoriteGames":
 			return api.games.favorites({ userId, limit, sortOrder: "Desc", cursor })
+		default:
+			return assertNever(list.kind)
 	}
 }
 
