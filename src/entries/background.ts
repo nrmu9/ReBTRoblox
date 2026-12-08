@@ -16,6 +16,7 @@ import "@/features/spending/earnings"
 import { startWatching } from "@/features/activity/watch"
 import { startSettingsSync } from "@/platform/settings/sync"
 import { startJoinService } from "@/features/servers/joinService"
+import { startTabLocks } from "@/platform/tabLockBroker"
 import { startTracking } from "@/features/activity/tracked"
 import { recordUpdate } from "@/features/whatsNew/whatsNew"
 import { startErrorLog } from "@/platform/errorLog"
@@ -32,6 +33,10 @@ if (__PASSKEY_PROXY__) {
 startErrorLog("background")
 startWatching()
 startJoinService()
+
+if (IS_FIREFOX) {
+	startTabLocks()
+}
 startSettingsSync()
 startTracking()
 

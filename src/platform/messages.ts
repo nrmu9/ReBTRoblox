@@ -94,6 +94,10 @@ export interface BackgroundMessages {
 	/** The game this tab was redirected from to Roblox's error page, if any. */
 	privateGameRedirect: { data: Nothing; answer: number | null }
 
+	/** Firefox only. true once held, then false when released. false at once if busy and ifAvailable. */
+	tabLock: { data: { name: string; ifAvailable: boolean }; answer: boolean }
+	tabUnlock: { data: { name: string }; answer: Nothing }
+
 	errorLog: { data: ErrorReport; answer: Nothing }
 	errorLogClear: { data: Nothing; answer: Nothing }
 
