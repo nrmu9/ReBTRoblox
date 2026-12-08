@@ -234,12 +234,17 @@ export const renderHiddenItem = async (item: ItemRef, ctx: FeatureContext) => {
 	const moderated = info.moderated === true || thumbnail?.blocked === true
 
 	// Same previewer as a listed item's page. initPreview skips types it can't show.
-	if (item.type === "Asset" && !moderated && ctx.settings.get("itemdetails.enabled")) {
+	if (
+		item.type === "Asset" &&
+		info.assetTypeId !== null &&
+		!moderated &&
+		ctx.settings.get("itemdetails.enabled")
+	) {
 		const thumbnail = req(page, ".item-thumbnail-container")
 
 		mountItemPreviewer(
 			ctx,
-			{ assetId: item.id, assetTypeId: info.assetTypeId, isBundle: false },
+			{ kind: "Asset", id: item.id, assetTypeId: info.assetTypeId },
 			() => thumbnail.parentElement,
 			() => rendered === key,
 		)

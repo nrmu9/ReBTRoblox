@@ -80,17 +80,17 @@ class AssetDetailsPage {
 		}
 
 		if (!this.contentPromise) {
-			this.contentPromise = initContentButton(assetId, assetTypeId)
+			this.contentPromise = initContentButton({ kind: "Asset", id: assetId, assetTypeId })
 			void this.contentPromise.then((elem) => this.addButton("content", elem))
 		}
 
 		if (!this.downloadPromise) {
-			this.downloadPromise = initDownloadButton(assetId, assetTypeId)
+			this.downloadPromise = initDownloadButton({ kind: "Asset", id: assetId, assetTypeId })
 			void this.downloadPromise.then((elem) => this.addButton("download", elem))
 		}
 
 		if (!this.explorerPromise) {
-			this.explorerPromise = initExplorer(assetId, assetTypeId)
+			this.explorerPromise = initExplorer({ kind: "Asset", id: assetId, assetTypeId })
 			void this.explorerPromise.then((elem) => this.addButton("explorer", elem))
 		}
 

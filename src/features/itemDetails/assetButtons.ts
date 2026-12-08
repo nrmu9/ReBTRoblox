@@ -3,8 +3,9 @@ import { initContentButton } from "@/features/assetTools/contentButton"
 import { initDownloadButton } from "@/features/assetTools/downloadButton"
 import { initExplorer } from "@/features/assetTools/explorer"
 import { itemButtons } from "@/features/itemDetails/dom"
+import type { ToolItem } from "@/features/assetTools/item"
 
-type InitButton = (assetId: number, assetTypeId: number | null, isBundle: boolean) => Promise<unknown>
+type InitButton = (item: ToolItem) => Promise<unknown>
 
 // Each init returns nothing for an item it doesn't apply to.
 const attachButton = async (ctx: FeatureContext, init: InitButton) => {
@@ -14,7 +15,7 @@ const attachButton = async (ctx: FeatureContext, init: InitButton) => {
 		return
 	}
 
-	const button = await init(buttons.assetId, buttons.assetTypeId, buttons.isBundle)
+	const button = await init(buttons.item)
 
 	if (button instanceof HTMLElement && !ctx.signal.aborted) {
 		buttons.element.append(button)

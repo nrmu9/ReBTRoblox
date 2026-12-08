@@ -11,6 +11,7 @@ import { AccessoryAssetTypeIds, getAssetFileType, InvalidDownloadableAssetTypeId
 import { AssetType } from "@/engine/Constants"
 import { menu, menuItem, type Menu } from "@/ui/menu"
 import { on } from "@/dom/events"
+import type { ToolItem } from "@/features/assetTools/item"
 
 interface DownloadOption {
 	label: string
@@ -19,7 +20,7 @@ interface DownloadOption {
 	suffix?: string
 }
 
-const optionsFor = (assetTypeId: number | null): DownloadOption[] => {
+const optionsFor = (assetTypeId: number): DownloadOption[] => {
 	if (assetTypeId === AssetType.Mesh) {
 		return [{ label: "Download as .mesh" }, { label: "Download as .obj", format: "obj" }]
 	}
@@ -31,7 +32,7 @@ const optionsFor = (assetTypeId: number | null): DownloadOption[] => {
 		]
 	}
 
-	if (assetTypeId !== null && AccessoryAssetTypeIds.includes(assetTypeId)) {
+	if (AccessoryAssetTypeIds.includes(assetTypeId)) {
 		// Layered clothing has no SpecialMesh.
 		return assetTypeId <= AssetType.WaistAccessory
 			? [
@@ -82,14 +83,16 @@ const meshToObj = (assetId: number, onDone: (obj: string) => void) =>
 		onDone(lines.join("\n"))
 	})
 
-export const initDownloadButton = async (assetId: number, assetTypeId: number | null, isBundle?: boolean) => {
-	if (isBundle) {
+export const initDownloadButton = async (item: ToolItem) => {
+	if (item.kind === "Bundle") {
 		return
 	}
 
+	const { id: assetId, assetTypeId } = item
+
 	if (
 		!SETTINGS.get("itemdetails.downloadButton") ||
-		(assetTypeId !== null && InvalidDownloadableAssetTypeIds.includes(assetTypeId))
+		InvalidDownloadableAssetTypeIds.includes(assetTypeId)
 	) {
 		return
 	}
@@ -156,8 +159,7 @@ export const initDownloadButton = async (assetId: number, assetTypeId: number | 
 					return
 				}
 
-				// 0 matches no case and is treated as an unknown type.
-				save(buffer, getAssetFileType(assetTypeId ?? 0, buffer), suffix)
+				save(buffer, getAssetFileType(assetTypeId, buffer), suffix)
 			},
 		)
 	}

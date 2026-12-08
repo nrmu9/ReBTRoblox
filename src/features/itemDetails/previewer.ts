@@ -3,17 +3,12 @@ import { find } from "@/dom/query"
 import { initPreview } from "@/features/assetTools/previewer"
 import { ITEM, itemButtons } from "@/features/itemDetails/dom"
 import type { ItemPreviewer } from "@/engine/Preview"
-
-export interface PreviewedItem {
-	assetId: number
-	assetTypeId: number | null
-	isBundle: boolean
-}
+import type { ToolItem } from "@/features/assetTools/item"
 
 /** The 3D previewer over the thumbnail in `parent`. Its setting hides it without a rebuild. */
 export const mountItemPreviewer = (
 	ctx: FeatureContext,
-	item: PreviewedItem,
+	item: ToolItem,
 	parent: () => HTMLElement | null | undefined,
 	isCurrent: () => boolean,
 ) => {
@@ -41,7 +36,7 @@ export const mountItemPreviewer = (
 
 		building = true
 
-		void initPreview(item.assetId, item.assetTypeId, item.isBundle).then((preview) => {
+		void initPreview(item).then((preview) => {
 			building = false
 
 			if (!preview) {
@@ -82,7 +77,7 @@ export const itemPreviewerFeature = defineFeature({
 
 		mountItemPreviewer(
 			ctx,
-			buttons,
+			buttons.item,
 			() => find(document, ITEM.thumbnail)?.parentElement,
 			() => buttons.element.isConnected,
 		)

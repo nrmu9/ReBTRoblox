@@ -22,7 +22,7 @@ const download = (placeId: number) =>
 	})
 
 const addExplorer = async (placeId: number, menu: HTMLElement, list: HTMLElement) => {
-	const btnCont = await initExplorer(placeId, AssetType.Place)
+	const btnCont = await initExplorer({ kind: "Asset", id: placeId, assetTypeId: AssetType.Place })
 
 	if (!btnCont) {
 		return

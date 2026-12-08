@@ -11,20 +11,18 @@ import { req } from "@/dom/query"
 import { must } from "@/util"
 import { toolButton } from "@/features/assetTools/toolButton"
 import { onEscape } from "@/ui/layers"
+import type { ToolItem } from "@/features/assetTools/item"
 
-export const initExplorer = async (assetId: number, assetTypeId: number | null, isBundle?: boolean) => {
+export const initExplorer = async (item: ToolItem) => {
 	if (
 		!SETTINGS.get("itemdetails.explorerButton") ||
-		(!isBundle && assetTypeId !== null && InvalidExplorableAssetTypeIds.includes(assetTypeId))
+		(item.kind === "Asset" && InvalidExplorableAssetTypeIds.includes(item.assetTypeId))
 	) {
 		return
 	}
 
-	if (!isBundle) {
-		const canDownload = await canDownloadAsset(assetId, assetTypeId)
-		if (!canDownload) {
-			return
-		}
+	if (item.kind === "Asset" && !(await canDownloadAsset(item.id, item.assetTypeId))) {
+		return
 	}
 
 	const btnCont = html` <div class="btr-explorer-button-container btr-temp-fixed">
@@ -83,58 +81,66 @@ export const initExplorer = async (assetId: number, assetTypeId: number | null, 
 						explorer.setLoadingText(`Loading… ${Math.floor(perc * 100 + 0.5)}%`)
 					explorer.setLoadingText(`Downloading…`)
 
-					if (isBundle) {
+					if (item.kind === "Bundle") {
 						let first = true
-						void bundleDetails.get(assetId).then((json) => {
-							for (const item of must(json, "bundle details").items) {
-								if (item.type === "Asset") {
+						void bundleDetails.get(item.id).then((json) => {
+							for (const part of must(json, "bundle details").items) {
+								if (part.type === "Asset") {
 									AssetCache.loadModel(
-										item.id,
+										part.id,
 										{ async: true, onProgress: first && updateLoadingText },
-										(model) => explorer.addModel(item.name, model),
+										(model) => explorer.addModel(part.name, model),
 									)
 									first = false
 								}
 							}
 						})
-					} else if (assetTypeId === AssetType.Head || assetTypeId === AssetType.DynamicHead) {
-						AssetCache.loadModel(
-							assetId,
-							{ async: true, onProgress: updateLoadingText, format: "avatar_meshpart_head" },
-							(model) => {
-								AssetCache.loadModel(assetId, { async: true }, (model) =>
-									explorer.addModel("SpecialMesh", model),
-								)
-								explorer.addModel("MeshPart", model)
-							},
-						)
-					} else if (assetTypeId !== null && AccessoryAssetTypeIds.includes(assetTypeId)) {
-						AssetCache.loadModel(
-							assetId,
-							{
-								async: true,
-								onProgress: updateLoadingText,
-								format: "avatar_meshpart_accessory",
-							},
-							(model) => {
-								if (assetTypeId <= AssetType.WaistAccessory) {
-									// Layered clothing has no SpecialMesh.
+					} else {
+						const { id: assetId, assetTypeId } = item
+
+						if (assetTypeId === AssetType.Head || assetTypeId === AssetType.DynamicHead) {
+							AssetCache.loadModel(
+								assetId,
+								{
+									async: true,
+									onProgress: updateLoadingText,
+									format: "avatar_meshpart_head",
+								},
+								(model) => {
 									AssetCache.loadModel(assetId, { async: true }, (model) =>
 										explorer.addModel("SpecialMesh", model),
 									)
-								}
-								explorer.addModel("MeshPart", model)
-							},
-						)
-					} else {
-						AssetCache.loadModel(
-							assetId,
-							{ async: true, onProgress: updateLoadingText },
-							(model) =>
-								explorer.addModel("Default", model, {
-									open: assetTypeId !== AssetType.Place,
-								}),
-						)
+									explorer.addModel("MeshPart", model)
+								},
+							)
+						} else if (AccessoryAssetTypeIds.includes(assetTypeId)) {
+							AssetCache.loadModel(
+								assetId,
+								{
+									async: true,
+									onProgress: updateLoadingText,
+									format: "avatar_meshpart_accessory",
+								},
+								(model) => {
+									if (assetTypeId <= AssetType.WaistAccessory) {
+										// Layered clothing has no SpecialMesh.
+										AssetCache.loadModel(assetId, { async: true }, (model) =>
+											explorer.addModel("SpecialMesh", model),
+										)
+									}
+									explorer.addModel("MeshPart", model)
+								},
+							)
+						} else {
+							AssetCache.loadModel(
+								assetId,
+								{ async: true, onProgress: updateLoadingText },
+								(model) =>
+									explorer.addModel("Default", model, {
+										open: assetTypeId !== AssetType.Place,
+									}),
+							)
+						}
 					}
 				}
 

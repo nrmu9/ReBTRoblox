@@ -13,6 +13,7 @@ import { bundleDetails } from "@/api/cache"
 import { on } from "@/dom/events"
 import type { RBXInstance } from "@/engine/Parser/ModelParser"
 import { readAvatarOutfit, type AvatarOutfit } from "@/features/assetTools/bundle"
+import type { ToolItem } from "@/features/assetTools/item"
 
 /** An animation's listed name. Only ReBTRoblox's own item pages carry it. Otherwise Roblox's API is asked. */
 const itemName = async (assetId: number, assetTypeId: number | null): Promise<string> => {
@@ -47,15 +48,16 @@ const animationIdOf = (animation: RBXInstance) => {
 	return typeof url === "string" ? AssetCache.getAssetIdFromUrl(url) : null
 }
 
-export const initPreview = async (assetId: number, assetTypeId: number | null, isBundle: boolean) => {
+export const initPreview = async (item: ToolItem) => {
 	if (!SETTINGS.get("itemdetails.itemPreviewer") || (await loggedInUserPromise) <= 0) {
 		return
 	}
 
-	const isPreviewable =
-		assetTypeId !== null &&
-		(AnimationPreviewAssetTypeIds.includes(assetTypeId) || WearableAssetTypeIds.includes(assetTypeId))
-	if (!isBundle && !isPreviewable) {
+	if (
+		item.kind === "Asset" &&
+		!AnimationPreviewAssetTypeIds.includes(item.assetTypeId) &&
+		!WearableAssetTypeIds.includes(item.assetTypeId)
+	) {
 		return
 	}
 
@@ -105,7 +107,7 @@ export const initPreview = async (assetId: number, assetTypeId: number | null, i
 		]
 
 		if (
-			(assetTypeId === null || !disabledTypes.includes(assetTypeId)) &&
+			(item.kind === "Bundle" || !disabledTypes.includes(item.assetTypeId)) &&
 			bundleType !== "AvatarAnimations"
 		) {
 			const defaultAnimsR15: DefaultAnims = {
@@ -225,7 +227,7 @@ export const initPreview = async (assetId: number, assetTypeId: number | null, i
 
 						preview.addBundleAnimation(animationId, value.Name, assetName)
 
-						if (!playedAnimation && (!isBundle || value.Name === "idle")) {
+						if (!playedAnimation && (item.kind === "Asset" || value.Name === "idle")) {
 							playedAnimation = true
 							preview.initPlayerTypeFromPlayingAnimation = true
 							preview.playAnimation(animationId)
@@ -260,23 +262,23 @@ export const initPreview = async (assetId: number, assetTypeId: number | null, i
 		)
 	}
 
-	if (isBundle) {
+	if (item.kind === "Bundle") {
 		assetPromises.push(
-			bundleDetails.get(assetId).then((json) => {
+			bundleDetails.get(item.id).then((json) => {
 				const details = must(json, "bundle details")
 				bundleType = details.bundleType
 
 				const outfitPromise = new Promise<AvatarOutfit | null>((resolve) => {
 					const promises: Promise<void>[] = []
 
-					for (const item of details.items) {
-						if (item.type === "UserOutfit") {
+					for (const part of details.items) {
+						if (part.type === "UserOutfit") {
 							promises.push(
 								api.avatar
-									.outfit({ outfitId: item.id })
+									.outfit({ outfitId: part.id })
 									.catch(() =>
 										delay(BUNDLE_RETRY_WAIT).then(() =>
-											api.avatar.outfit({ outfitId: item.id }),
+											api.avatar.outfit({ outfitId: part.id }),
 										),
 									)
 									.then((details) => {
@@ -304,20 +306,20 @@ export const initPreview = async (assetId: number, assetTypeId: number | null, i
 					}),
 				)
 
-				for (const item of details.items) {
-					if (item.type === "Asset") {
+				for (const part of details.items) {
+					if (part.type === "Asset") {
 						bundlePromises.push(
-							AssetCache.resolveAsset(item.id)
+							AssetCache.resolveAsset(part.id)
 								.catch(() =>
-									delay(BUNDLE_RETRY_WAIT).then(() => AssetCache.resolveAsset(item.id)),
+									delay(BUNDLE_RETRY_WAIT).then(() => AssetCache.resolveAsset(part.id)),
 								)
 								.then(async (assetRequest) => {
 									const outfit = await outfitPromise
 									return addAsset(
-										item.id,
+										part.id,
 										assetRequest.assetTypeId ?? null,
-										item.name,
-										outfit?.assets.find((x) => x.id === item.id)?.meta,
+										part.name,
+										outfit?.assets.find((x) => x.id === part.id)?.meta,
 									)
 								}),
 						)
@@ -328,8 +330,9 @@ export const initPreview = async (assetId: number, assetTypeId: number | null, i
 			}),
 		)
 	} else {
+		const { id, assetTypeId } = item
 		assetPromises.push(
-			itemName(assetId, assetTypeId).then((name) => addAsset(assetId, assetTypeId, name, undefined)),
+			itemName(id, assetTypeId).then((name) => addAsset(id, assetTypeId, name, undefined)),
 		)
 	}
 

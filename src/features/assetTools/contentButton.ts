@@ -1,6 +1,7 @@
 import { html } from "@/dom/html"
 import { canDownloadAsset } from "@/features/assetTools/canDownload"
 import { SETTINGS } from "@/platform/settings"
+import type { ToolItem } from "@/features/assetTools/item"
 import { AssetCache } from "@/engine/AssetCache"
 import { AssetType } from "@/engine/Constants"
 import type { RBXInstanceArray, RBXValue } from "@/engine/Parser/ModelParser"
@@ -18,12 +19,13 @@ const ContainerAssetTypeIds: Partial<Record<number, ContentOf>> = {
 	[AssetType.Face]: (x) => x.findFirstChildOfClass("Decal")?.getProperty("Texture"),
 }
 
-export const initContentButton = async (assetId: number, assetTypeId: number | null, _isBundle?: boolean) => {
-	if (!SETTINGS.get("itemdetails.contentButton")) {
+export const initContentButton = async (item: ToolItem) => {
+	if (!SETTINGS.get("itemdetails.contentButton") || item.kind !== "Asset") {
 		return
 	}
 
-	const getAssetUrl = assetTypeId === null ? undefined : ContainerAssetTypeIds[assetTypeId]
+	const { id: assetId, assetTypeId } = item
+	const getAssetUrl = ContainerAssetTypeIds[assetTypeId]
 	if (!getAssetUrl) {
 		return
 	}

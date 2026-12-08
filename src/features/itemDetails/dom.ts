@@ -1,6 +1,7 @@
 import type { FeatureContext } from "@/runtime/define"
 import { html } from "@/dom/html"
 import { isOneOf } from "@/platform/pageInput"
+import type { ToolItem } from "@/features/assetTools/item"
 
 export const ITEM = {
 	content: "#content",
@@ -43,10 +44,7 @@ export const isReactItemPage = (container: HTMLElement): boolean => container.id
 export interface ItemButtons {
 	/** Our slot in the header, which the page world's itemdetails hook adds. */
 	element: HTMLElement
-	assetId: number
-	/** Null for a bundle. */
-	assetTypeId: number | null
-	isBundle: boolean
+	item: ToolItem
 }
 
 /** The React page's button slot and the item it is for. Null on the older page. */
@@ -63,13 +61,14 @@ export const itemButtons = async (ctx: FeatureContext): Promise<ItemButtons | nu
 		return null
 	}
 
-	const isBundle = element.dataset["btrItemType"] === "Bundle"
+	const id = Number(element.dataset["btrAssetId"])
 
 	return {
 		element,
-		assetId: Number(element.dataset["btrAssetId"]),
-		assetTypeId: isBundle ? null : Number(element.dataset["btrAssetTypeId"]),
-		isBundle,
+		item:
+			element.dataset["btrItemType"] === "Bundle"
+				? { kind: "Bundle", id }
+				: { kind: "Asset", id, assetTypeId: Number(element.dataset["btrAssetTypeId"]) },
 	}
 }
 
