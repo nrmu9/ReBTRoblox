@@ -73,7 +73,6 @@ const declaredRows = () =>
 
 const sectionOf = (panel: RowPlacement) => panel.section ?? Object.keys(PANEL_PAGES[panel.page].sections)[0]
 
-/** Every page, section and row of the panel, in order. */
 export const planPanel = (): PanelPagePlan[] => {
 	const placed = new Map<string, { order: number; entry: PanelEntry }[]>()
 	const masters = new Map<SettingsPageName, { path: SettingPath; row: ToggleRow }>()
