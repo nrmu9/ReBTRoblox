@@ -3,7 +3,7 @@ import { on } from "@/dom/events"
 import { req, findAll } from "@/dom/query"
 
 export const setupSearch = (modal: OpenSettingsModal) => {
-	const input = req(modal.settingsDiv, ".btr-settings-search input") as HTMLInputElement
+	const input = req(modal.settingsDiv, ".btr-settings-search input")
 	const empty = req(modal.settingsDiv, ".btr-settings-empty")
 	const main = req(modal.settingsDiv, ".btr-settings")
 

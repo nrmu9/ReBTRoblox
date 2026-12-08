@@ -33,7 +33,7 @@ export const experimentRows = () => [
 ]
 
 export const setupExperimentToolbar = (modal: OpenSettingsModal) => {
-	const filter = req(modal.settingsDiv, ".btr-exp-filter input") as HTMLInputElement
+	const filter = req(modal.settingsDiv, ".btr-exp-filter input")
 
 	on(filter, "input", () => {
 		const words = filter.value.toLowerCase().split(/\s+/).filter(Boolean)
@@ -54,7 +54,7 @@ export const setupExperimentToolbar = (modal: OpenSettingsModal) => {
 
 	on(req(modal.settingsDiv, "#btr-exp-reset"), "click", () => modal.resetExperiments())
 
-	const editedOnly = req(modal.settingsDiv, "#btr-exp-edited") as HTMLButtonElement
+	const editedOnly = req(modal.settingsDiv, "button#btr-exp-edited")
 	on(editedOnly, "click", () => {
 		const active = editedOnly.getAttribute("aria-pressed") !== "true"
 		editedOnly.setAttribute("aria-pressed", String(active))
