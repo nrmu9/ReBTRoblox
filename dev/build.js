@@ -382,10 +382,17 @@ const LAZY_IMPORT = /import\("btr-lazy:([^"]+)"\)/g
 
 // Plain data and functions with no state of their own, so the scripts that use them each have a copy.
 const STATELESS = new Set([
+	"api/check.ts",
+	"api/enums.ts",
+	"api/http.ts",
 	"engine/Constants.ts",
 	"features/avatar/itemTypes.ts",
 	"features/hiddenPages/parse.ts",
 	"features/spending/data.ts",
+	"platform/pageInput.ts",
+	"util/date.ts",
+	"util/delay.ts",
+	"util/time.ts",
 ])
 
 /** Shared by the builds. used stays null, which offers every module, until the page and lazy builds have run. */
@@ -873,7 +880,7 @@ const injectConfig = {
 	plugins: [injectBundle],
 }
 
-/** A group's imports that inject.js has come from its registry. */
+/** A group's imports that inject.js has come from its registry, apart from STATELESS ones. */
 const shareInject = (used) => ({
 	name: "share-inject",
 	setup(build) {
@@ -890,7 +897,7 @@ const shareInject = (used) => ({
 			})
 			const id = moduleId(resolved.path)
 
-			if (resolved.errors.length || !id || !injectGraph.modules.has(id)) {
+			if (resolved.errors.length || !id || STATELESS.has(id) || !injectGraph.modules.has(id)) {
 				return undefined
 			}
 
