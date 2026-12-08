@@ -936,6 +936,17 @@ export const particleBudget = (rate: number, longestLife: number, available: num
 export const squashed = (squash: number): [number, number] =>
 	squash >= 0 ? [1 / (1 + squash), 1 + squash] : [1 - squash, 1 / (1 - squash)]
 
+/** An attribute and the Float32Array it was made over, which three types only as some TypedArray. */
+interface FloatAttribute<A extends THREE.BufferAttribute> {
+	readonly attribute: A
+	readonly array: Float32Array
+}
+
+const instanced = (length: number, size: number): FloatAttribute<THREE.InstancedBufferAttribute> => {
+	const array = new Float32Array(length)
+	return { array, attribute: new THREE.InstancedBufferAttribute(array, size) }
+}
+
 class Emitter {
 	readonly mesh: THREE.Mesh
 	private readonly source: EmitterSource
@@ -977,7 +988,7 @@ class Emitter {
 	private readonly geometry: THREE.InstancedBufferGeometry
 	private readonly attributes: Record<
 		"iCenter" | "iVelocity" | "iSize" | "iAlpha" | "iColor" | "iRotation" | "iFrame",
-		THREE.InstancedBufferAttribute
+		FloatAttribute<THREE.InstancedBufferAttribute>
 	>
 
 	constructor(source: EmitterSource) {
@@ -1015,16 +1026,16 @@ class Emitter {
 		this.geometry.setIndex([0, 1, 2, 0, 2, 3])
 
 		this.attributes = {
-			iCenter: new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3),
-			iVelocity: new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3),
-			iSize: new THREE.InstancedBufferAttribute(new Float32Array(n * 2), 2),
-			iAlpha: new THREE.InstancedBufferAttribute(new Float32Array(n), 1),
-			iColor: new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3),
-			iRotation: new THREE.InstancedBufferAttribute(new Float32Array(n), 1),
-			iFrame: new THREE.InstancedBufferAttribute(new Float32Array(n), 1),
+			iCenter: instanced(n * 3, 3),
+			iVelocity: instanced(n * 3, 3),
+			iSize: instanced(n * 2, 2),
+			iAlpha: instanced(n, 1),
+			iColor: instanced(n * 3, 3),
+			iRotation: instanced(n, 1),
+			iFrame: instanced(n, 1),
 		}
 
-		for (const [name, attribute] of Object.entries(this.attributes)) {
+		for (const [name, { attribute }] of Object.entries(this.attributes)) {
 			attribute.setUsage(THREE.DynamicDrawUsage)
 			this.geometry.setAttribute(name, attribute)
 		}
@@ -1260,13 +1271,13 @@ class Emitter {
 	private write(world: THREE.Matrix4) {
 		const source = this.source
 		const a = this.attributes
-		const center = a.iCenter.array as Float32Array
-		const velocity = a.iVelocity.array as Float32Array
-		const size = a.iSize.array as Float32Array
-		const alpha = a.iAlpha.array as Float32Array
-		const color = a.iColor.array as Float32Array
-		const rotation = a.iRotation.array as Float32Array
-		const frame = a.iFrame.array as Float32Array
+		const center = a.iCenter.array
+		const velocity = a.iVelocity.array
+		const size = a.iSize.array
+		const alpha = a.iAlpha.array
+		const color = a.iColor.array
+		const rotation = a.iRotation.array
+		const frame = a.iFrame.array
 		const cells = source.grid * source.grid
 
 		tempQuat.setFromRotationMatrix(world)
@@ -1329,7 +1340,7 @@ class Emitter {
 			)
 		}
 
-		for (const attribute of Object.values(a)) {
+		for (const { attribute } of Object.values(a)) {
 			attribute.needsUpdate = true
 		}
 
@@ -1437,7 +1448,7 @@ class Ribbon {
 	private disposed = false
 	private readonly attributes: Record<
 		"position" | "aSide" | "aTangent" | "aEdge" | "uv" | "aColor",
-		THREE.BufferAttribute
+		FloatAttribute<THREE.BufferAttribute>
 	>
 	private readonly uniforms: {
 		uMap: { value: THREE.Texture }
@@ -1454,10 +1465,11 @@ class Ribbon {
 		const vertices = capacity * 2
 		this.geometry = new THREE.BufferGeometry()
 
-		const dynamic = (size: number) => {
-			const attribute = new THREE.BufferAttribute(new Float32Array(vertices * size), size)
+		const dynamic = (size: number): FloatAttribute<THREE.BufferAttribute> => {
+			const array = new Float32Array(vertices * size)
+			const attribute = new THREE.BufferAttribute(array, size)
 			attribute.setUsage(THREE.DynamicDrawUsage)
-			return attribute
+			return { array, attribute }
 		}
 
 		this.attributes = {
@@ -1469,11 +1481,11 @@ class Ribbon {
 			aColor: dynamic(4),
 		}
 
-		for (const [name, attribute] of Object.entries(this.attributes)) {
+		for (const [name, { attribute }] of Object.entries(this.attributes)) {
 			this.geometry.setAttribute(name, attribute)
 		}
 
-		const edge = this.attributes.aEdge.array as Float32Array
+		const edge = this.attributes.aEdge.array
 		const index: number[] = []
 
 		for (let i = 0; i < capacity; i++) {
@@ -1542,11 +1554,11 @@ class Ribbon {
 	draw(sections: Section[]) {
 		const count = Math.min(sections.length, this.capacity)
 		const a = this.attributes
-		const position = a.position.array as Float32Array
-		const side = a.aSide.array as Float32Array
-		const tangent = a.aTangent.array as Float32Array
-		const uv = a.uv.array as Float32Array
-		const color = a.aColor.array as Float32Array
+		const position = a.position.array
+		const side = a.aSide.array
+		const tangent = a.aTangent.array
+		const uv = a.uv.array
+		const color = a.aColor.array
 
 		for (let i = 0; i < count; i++) {
 			const section = sections[i]
@@ -1572,7 +1584,7 @@ class Ribbon {
 			}
 		}
 
-		for (const attribute of Object.values(a)) {
+		for (const { attribute } of Object.values(a)) {
 			attribute.needsUpdate = true
 		}
 

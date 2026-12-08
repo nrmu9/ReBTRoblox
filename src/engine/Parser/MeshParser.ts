@@ -454,17 +454,17 @@ export const RBXMeshParser = {
 								switch (attribute.uniqueId) {
 									case 0: // Position
 										mesh.vertices = Float32Array.from(
-											attribute.output as ArrayLike<number>,
+											must(attribute.output, "draco output"),
 										)
 										break
 									case 1: // Normals
 										mesh.normals = Float32Array.from(
-											attribute.output as ArrayLike<number>,
+											must(attribute.output, "draco output"),
 										)
 										break
 									case 2: // UVs
 										const uvs = (mesh.uvs = Float32Array.from(
-											attribute.output as ArrayLike<number>,
+											must(attribute.output, "draco output"),
 										))
 
 										for (let i = 1; i < uvs.length; i += 2) {
@@ -473,7 +473,7 @@ export const RBXMeshParser = {
 										break
 									case 3: // Probably tangents.
 										const tangents = (mesh.tangents = Float32Array.from(
-											attribute.output as ArrayLike<number>,
+											must(attribute.output, "draco output"),
 										))
 
 										for (let i = 0; i < tangents.length; i++) {
@@ -482,7 +482,7 @@ export const RBXMeshParser = {
 										break
 									case 4: // Colors
 										mesh.vertexColors = Uint8Array.from(
-											attribute.output as ArrayLike<number>,
+											must(attribute.output, "draco output"),
 										)
 										break
 									default:
