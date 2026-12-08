@@ -1,5 +1,5 @@
 import type { ChoiceRow, ChoiceText, SettingRow, ToggleRow, ToggleText } from "@/platform/settings/text"
-import { getSettingDef, SETTING_PATHS } from "@/features/settings"
+import { getSettingDef, isSettingPath, SETTING_PATHS } from "@/features/settings"
 import { SETTINGS_TEXT } from "@/features/settingsText"
 import type { SettingPath } from "@/platform/settings/types"
 import { CUSTOM_ROWS, type CustomRowDecl, type CustomRowId } from "@/features/settingsPanel/customRows"
@@ -48,7 +48,7 @@ const resolveRequires = (path: SettingPath, row: SettingRow): Requires | null =>
 	}
 
 	const target = requires.replace(/^!/, "")
-	return getSettingDef(target) ? { path: target as SettingPath, inverted: requires.startsWith("!") } : null
+	return isSettingPath(target) ? { path: target, inverted: requires.startsWith("!") } : null
 }
 
 /** A choice takes its values and their order from the setting, and their labels from the text. */
@@ -65,9 +65,9 @@ const rowOf = (path: string, text: ToggleText | ChoiceText): SettingRow => {
 
 const declaredRows = () =>
 	SETTINGS_TEXT.flatMap(({ group, rows }) =>
-		Object.entries(rows).map(([name, text]) => {
+		Object.entries(rows).flatMap(([name, text]) => {
 			const path = `${group}.${name}`
-			return { path: path as SettingPath, row: rowOf(path, text) }
+			return isSettingPath(path) ? [{ path, row: rowOf(path, text) }] : []
 		}),
 	)
 

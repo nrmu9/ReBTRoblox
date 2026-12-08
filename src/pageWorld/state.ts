@@ -90,9 +90,12 @@ export const setSelectedRobuxToCashOption = (value: CashOption | null) => {
 }
 
 // A proxy, so readers see pageSettings after init replaces it.
-export const settings = new Proxy({} as PageSettings, {
-	get: (_t, key) => (pageSettings as Record<PropertyKey, unknown> | undefined)?.[key],
-})
+export const settings = new Proxy<PageSettings>(
+	{},
+	{
+		get: (_t, key) => (pageSettings as Record<PropertyKey, unknown> | undefined)?.[key],
+	},
+)
 
 export const RobuxToCash = {
 	getSelectedOption() {

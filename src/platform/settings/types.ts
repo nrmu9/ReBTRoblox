@@ -42,6 +42,13 @@ export type SettingPath = PathOf<Defaults>
 /** The value get returns and set takes. For a JSON setting it is the parsed value. */
 export type SettingValue<P extends SettingPath = SettingPath> = ValueOf<Defaults, P>
 
+/** What set takes. For a union of paths, only a value that every one of them takes. */
+export type SettableValue<P extends SettingPath> = (
+	P extends unknown ? (value: SettingValue<P>) => void : never
+) extends (value: infer V) => void
+	? V
+	: never
+
 /** The value as stored, which is the text for a JSON setting. */
 export type StoredValue<P extends SettingPath = SettingPath> = DefValue<DefAt<Defaults, P>>
 
@@ -50,14 +57,10 @@ export type StoredValues = ValuesOf<Defaults>
 /** The values the page world gets. An old cached copy can miss a group or value. Private ones are always missing. */
 export type PageSettings = { [G in keyof StoredValues]?: Partial<StoredValues[G]> }
 
-export interface LoadedSetting<V = boolean | string> {
-	value: V
+export interface LoadedSetting {
+	value: boolean | string
 	/** True while it has never been changed or was reset, so it follows the default. */
 	default: boolean
-}
-
-export type LoadedSettings = {
-	[G in keyof Defaults]: { [N in keyof Defaults[G]]: LoadedSetting<DefValue<Defaults[G][N]>> }
 }
 
 export type SettingListener<P extends SettingPath = SettingPath> = (

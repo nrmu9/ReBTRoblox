@@ -73,4 +73,7 @@ const DEFS = new Map<string, SettingDef>(
 
 export const getSettingDef = (path: string): SettingDef | undefined => DEFS.get(path)
 
-export const SETTING_PATHS = [...DEFS.keys()] as SettingPath[]
+/** For a path only known at runtime, such as one read from markup or storage. */
+export const isSettingPath = (path: string): path is SettingPath => DEFS.has(path)
+
+export const SETTING_PATHS = [...DEFS.keys()].filter(isSettingPath)

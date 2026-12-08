@@ -8,6 +8,7 @@ import {
 	type StoredValue,
 } from "@/platform/settings"
 import { SHARED_DATA } from "@/platform/sharedData"
+import type { ListPath } from "@/features/activity/lists"
 
 // Checked by tsc, which fails if an expected error goes away. The calls themselves never run.
 const typeChecks = () => {
@@ -50,6 +51,13 @@ const typeChecks = () => {
 	// @ts-expect-error get gives a boolean here
 	const wrong: string = SETTINGS.get("profile.enabled")
 
+	const setEither = (path: "profile.instantJoin" | "gamedetails.preferredRegion", lists: ListPath) => {
+		// @ts-expect-error a union of paths takes only a value every one of them takes
+		SETTINGS.set(path, true)
+		// @ts-expect-error watched users and tracked groups hold different ids
+		SETTINGS.set(lists, [1])
+	}
+
 	const dynamic = ["profile", "instantJoin"].join(".")
 	// @ts-expect-error a built path needs hasSetting or getDynamic
 	SETTINGS.get(dynamic)
@@ -63,7 +71,7 @@ const typeChecks = () => {
 	const loose: boolean | string = SETTINGS.getDynamic(dynamic)
 	SETTINGS.setDynamic(dynamic, JSON.parse("true") as unknown)
 
-	return [sort, on, text, watched, stored, page, asText, wrong, loose]
+	return [sort, on, text, watched, stored, page, asText, wrong, loose, setEither]
 }
 
 test("the settings types compile (checked by tsc)", () => {

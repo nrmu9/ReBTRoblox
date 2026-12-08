@@ -1,7 +1,7 @@
 import { deferredPromise } from "@/util/deferred"
 import { backgroundScript, contentScript } from "@/platform/messaging"
 import { decodeJson, encodeJson } from "@/platform/settings/json"
-import { DEFAULT_SETTINGS, getSettingDef, SETTING_PATHS } from "@/features/settings"
+import { DEFAULT_SETTINGS, getSettingDef, isSettingPath, SETTING_PATHS } from "@/features/settings"
 import {
 	LEGACY_STORAGE_KEY,
 	makePayload,
@@ -11,8 +11,8 @@ import {
 } from "@/platform/settings/store"
 import type {
 	LoadedSetting,
-	LoadedSettings,
 	PageSettings,
+	SettableValue,
 	SettingListener,
 	SettingPath,
 	SettingValue,
@@ -23,25 +23,18 @@ import { SHARED_DATA } from "@/platform/sharedData"
 import type { SettingDef } from "@/platform/settings/declare"
 import { storage } from "@/platform/extensionStorage"
 import { isOneOf } from "@/platform/pageInput"
+import { getUnknown } from "@/util/unknown"
 
 export { DEFAULT_SETTINGS, getSettingDef, SETTING_PATHS }
-export type {
-	LoadedSettings,
-	PageSettings,
-	SettingListener,
-	SettingPath,
-	SettingValue,
-	StoredValue,
-	StoredValues,
-}
+export type { PageSettings, SettingListener, SettingPath, SettingValue, StoredValue, StoredValues }
 
 const SAVE_DEBOUNCE_MS = 120
 const SAVE_RETRY_MS = 400
 
 const ANY = "*"
 
-const entries = new Map<string, LoadedSetting>()
-const loadedSettings = {} as Record<string, Record<string, LoadedSetting>>
+const entries = new Map<SettingPath, LoadedSetting>()
+const loadedSettings: Record<string, Record<string, LoadedSetting>> = {}
 
 for (const [group, defs] of Object.entries(DEFAULT_SETTINGS)) {
 	const loadedGroup: Record<string, LoadedSetting> = (loadedSettings[group] = {})
@@ -49,28 +42,34 @@ for (const [group, defs] of Object.entries(DEFAULT_SETTINGS)) {
 	for (const [name, def] of Object.entries<SettingDef>(defs)) {
 		const entry: LoadedSetting = { value: def.value, default: true }
 		loadedGroup[name] = entry
-		entries.set(`${group}.${name}`, entry)
+
+		const path = `${group}.${name}`
+		if (isSettingPath(path)) {
+			entries.set(path, entry)
+		}
 	}
 }
 
 /** Each JSON setting's value, read again only when its text changes. */
 const parsed = new Map<string, { text: unknown; value: unknown }>()
 
-const valueOf = (path: string, entry: LoadedSetting): unknown => {
+// Where a value takes its path's type. apply checked it against the definition, or the codec read it.
+const valueOf = <P extends SettingPath>(path: P, entry: LoadedSetting): SettingValue<P> => {
 	const codec = getSettingDef(path)?.json
+	let value: unknown = entry.value
 
-	if (!codec) {
-		return entry.value
+	if (codec) {
+		let cached = parsed.get(path)
+
+		if (cached?.text !== entry.value) {
+			cached = { text: entry.value, value: decodeJson(codec, entry.value) }
+			parsed.set(path, cached)
+		}
+
+		value = cached.value
 	}
 
-	let cached = parsed.get(path)
-
-	if (cached?.text !== entry.value) {
-		cached = { text: entry.value, value: decodeJson(codec, entry.value) }
-		parsed.set(path, cached)
-	}
-
-	return cached.value
+	return value as SettingValue<P>
 }
 
 const storedOf = (path: string, value: unknown): unknown => {
@@ -103,7 +102,7 @@ const requireLoaded = () => {
 }
 
 const requireEntry = (path: string) => {
-	const entry = entries.get(path)
+	const entry = isSettingPath(path) ? entries.get(path) : undefined
 
 	if (!entry) {
 		throw new TypeError(`'${path}' is not a valid setting`)
@@ -152,13 +151,13 @@ const scheduleSave = () => {
 	}, SAVE_DEBOUNCE_MS)
 }
 
-const notify = (path: string, entry: LoadedSetting) => {
+const notify = (path: SettingPath, entry: LoadedSetting) => {
 	const called = [...(listeners.get(path) ?? []), ...(listeners.get(ANY) ?? [])]
-	const value = valueOf(path, entry) as SettingValue
+	const value = valueOf(path, entry)
 
 	for (const fn of called) {
 		try {
-			fn(value, entry.default, path as SettingPath)
+			fn(value, entry.default, path)
 		} catch (ex) {
 			console.error(ex)
 		}
@@ -167,6 +166,10 @@ const notify = (path: string, entry: LoadedSetting) => {
 
 /** False when the value is invalid or nothing changed. Listeners only hear about it once loaded. */
 const apply = (path: string, value: unknown, isDefault: boolean, save: boolean) => {
+	if (!isSettingPath(path)) {
+		return false
+	}
+
 	const entry = entries.get(path)
 
 	if (!entry || !isValid(path, value) || (entry.value === value && entry.default === isDefault)) {
@@ -208,9 +211,11 @@ const applyShared = (data: unknown) => {
 			continue
 		}
 
-		for (const [name, shared] of Object.entries(settings) as [string, unknown][]) {
-			if (shared instanceof Object && !(shared as LoadedSetting).default) {
-				apply(`${group}.${name}`, (shared as LoadedSetting).value, false, false)
+		for (const name of Object.keys(settings)) {
+			const shared = getUnknown(settings, name)
+
+			if (shared instanceof Object && !getUnknown(shared, "default")) {
+				apply(`${group}.${name}`, getUnknown(shared, "value"), false, false)
 			}
 		}
 	}
@@ -306,9 +311,8 @@ const setDynamic = (path: string, value: unknown) => {
 
 function onChange<P extends SettingPath>(path: P, fn: SettingListener<P>): () => void
 function onChange(fn: SettingListener): () => void
-function onChange(pathOrFn: string | SettingListener, maybeFn?: SettingListener): () => void {
-	const path = typeof pathOrFn === "function" ? ANY : pathOrFn
-	const fn = (typeof pathOrFn === "function" ? pathOrFn : maybeFn) as SettingListener
+function onChange(...args: [path: string, fn: SettingListener] | [fn: SettingListener]): () => void {
+	const [path, fn]: [string, SettingListener] = args.length === 1 ? [ANY, args[0]] : args
 
 	let list = listeners.get(path)
 	if (!list) {
@@ -338,11 +342,6 @@ export const SETTINGS = {
 		return loadError
 	},
 
-	/** Each entry follows the setting's current value. */
-	get loadedSettings() {
-		return loadedSettings as LoadedSettings
-	},
-
 	load(fn: () => void) {
 		if (!firstLoad) {
 			firstLoad = true
@@ -356,23 +355,21 @@ export const SETTINGS = {
 	},
 
 	/** Narrows a path only known at runtime, such as one read from markup. */
-	hasSetting(path: string): path is SettingPath {
-		return entries.has(path)
-	},
+	hasSetting: isSettingPath,
 
 	/** A JSON setting's value is shared by every caller, so it must not be changed in place. */
 	get<P extends SettingPath>(path: P): SettingValue<P> {
 		requireLoaded()
-		return valueOf(path, requireEntry(path)) as SettingValue<P>
+		return valueOf(path, requireEntry(path))
 	},
 
 	/** For a runtime path not narrowed with hasSetting. Throws if it isn't a setting. */
 	getDynamic(path: string): StoredValue {
 		requireLoaded()
-		return requireEntry(path).value as StoredValue
+		return requireEntry(path).value
 	},
 
-	set<P extends SettingPath>(path: P, value: SettingValue<P>) {
+	set<P extends SettingPath>(path: P, value: SettableValue<P>) {
 		setDynamic(path, storedOf(path, value))
 	},
 

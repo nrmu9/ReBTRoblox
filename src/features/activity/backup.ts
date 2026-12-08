@@ -1,5 +1,5 @@
 import { isRecord, str } from "@/api/check"
-import { idsAt } from "@/features/activity/lists"
+import { idsAt, setIds } from "@/features/activity/lists"
 import { backgroundScript } from "@/platform/messaging"
 import { SETTINGS } from "@/platform/settings"
 import { storage } from "@/platform/extensionStorage"
@@ -277,7 +277,7 @@ export const importBackup = async (
 		const merged = [...new Set([...current, ...incoming])]
 
 		if (merged.length !== current.length) {
-			SETTINGS.set(path, merged)
+			setIds(path, merged)
 		}
 	}
 

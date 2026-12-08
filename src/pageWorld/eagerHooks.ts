@@ -48,5 +48,7 @@ export const EAGER_HOOKS = [
 export type EagerHookName = (typeof EAGER_HOOKS)[number][0]
 
 /** The settings that gate an eager hook, and so the feature that owns it. */
-export const eagerHookSettings = (name: EagerHookName): readonly SettingPath[] =>
-	(EAGER_HOOKS.find(([hook]) => hook === name)?.slice(1) ?? []) as SettingPath[]
+export const eagerHookSettings = (name: EagerHookName): readonly SettingPath[] => {
+	const [, ...paths] = EAGER_HOOKS.find(([hook]) => hook === name) ?? [name]
+	return paths
+}

@@ -1,6 +1,6 @@
 import { SETTINGS } from "@/platform/settings"
 import { overrideKey } from "@/features/activity/schedule"
-import type { GroupId, UserId } from "@/api/ids"
+import { toGroupId, toUserId, type GroupId, type UserId } from "@/api/ids"
 
 export const LIST_SETTINGS = {
 	watched: "profile.watchedUsers",
@@ -16,6 +16,16 @@ export const idsAt = (path: ListPath): number[] => [...SETTINGS.get(path)]
 
 export const listIds = (list: ListName): number[] => idsAt(LIST_SETTINGS[list])
 
+export const setIds = (path: ListPath, ids: readonly number[]): void => {
+	if (path === LIST_SETTINGS.watched) {
+		SETTINGS.set(path, ids.map(toUserId))
+	} else if (path === LIST_SETTINGS.group) {
+		SETTINGS.set(path, ids.map(toGroupId))
+	} else {
+		SETTINGS.set(path, ids)
+	}
+}
+
 export const watchedIds = (): UserId[] => [...SETTINGS.get(LIST_SETTINGS.watched)]
 
 export const trackedGroupIds = (): GroupId[] => [...SETTINGS.get(LIST_SETTINGS.group)]
@@ -29,7 +39,7 @@ const SPEED_KIND = { watched: "user", game: "game", group: "group" } as const
 
 export const setOnList = (list: ListName, id: number, on: boolean): void => {
 	const ids = listIds(list).filter((other) => other !== id)
-	SETTINGS.set(LIST_SETTINGS[list], on ? [...ids, id] : ids)
+	setIds(LIST_SETTINGS[list], on ? [...ids, id] : ids)
 
 	const speeds = { ...SETTINGS.get("profile.checkSpeeds") }
 	const key = overrideKey(SPEED_KIND[list], id)
