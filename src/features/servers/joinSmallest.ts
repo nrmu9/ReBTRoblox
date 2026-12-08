@@ -46,7 +46,7 @@ const smallestServer = async (placeId: number, button: HTMLButtonElement) => {
 		.filter((server) => server.playing < server.maxPlayers)
 		.toSorted((a, b) => a.playing - b.playing || (a.ping ?? 999) - (b.ping ?? 999))
 
-	// Known regions are free; the rest take a lookup each, so only a few.
+	// Known regions are free. The rest take a lookup each, so only a few are checked.
 	const region = document.querySelector<HTMLSelectElement>(
 		`${GAME.publicServers} .btr-region-filter select`,
 	)?.value

@@ -95,7 +95,7 @@ const buildItems = (serverId: number) => {
 		const allowed = friends.getAttribute("aria-checked") !== "true"
 		showError("")
 		friends.disabled = true
-		// Shown at once; put back if Roblox refuses.
+		// Shown at once and put back if Roblox refuses.
 		friends.setAttribute("aria-checked", String(allowed))
 		friends.classList.toggle("btr-ps-on", allowed)
 
@@ -128,7 +128,7 @@ const moreButton = (row: HTMLElement) => {
 		ev.preventDefault()
 		ev.stopPropagation()
 
-		// Read at the click: React may hand the row to another server.
+		// Read at click time because React may hand the row to another server.
 		const id = Number(row.dataset["btrPrivateServerId"])
 
 		if (button.getAttribute("aria-expanded") === "true") {
@@ -160,7 +160,7 @@ export const initPrivateServerTools = (signal: AbortSignal) => {
 
 let watchingCreation = false
 
-/** Roblox makes new servers friends-only off; this turns it on, after the purchase went through. */
+/** Roblox makes new servers with Friends Allowed off. This turns it on once the purchase goes through. */
 export const allowFriendsOnNewServers = () => {
 	if (watchingCreation) {
 		return

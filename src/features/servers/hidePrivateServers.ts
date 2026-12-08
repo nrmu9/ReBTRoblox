@@ -42,7 +42,7 @@ const hideButton = (row: HTMLElement) => {
 		ev.preventDefault()
 		ev.stopPropagation()
 
-		// Read at the click: React may hand the row to another server.
+		// Read at click time because React may hand the row to another server.
 		const id = row.dataset["btrPrivateServerId"]
 
 		if (id) {
@@ -83,7 +83,7 @@ export const initHidePrivateServers = (signal: AbortSignal) => {
 
 			let count = 0
 
-			// By index: Firefox content scripts can't iterate page DOM lists.
+			// By index because Firefox content scripts can't iterate page DOM lists.
 			for (let index = 0; index < list.children.length; index++) {
 				const row = list.children[index] as HTMLElement
 

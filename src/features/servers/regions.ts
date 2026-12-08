@@ -135,7 +135,7 @@ export const uniquePlaces = (places: Iterable<RegionPlace>): RegionPlace[] => {
 	for (const place of places) {
 		const known = seen.get(placeKey(place))
 
-		// Roblox's entry for a city has its state, an AWS one may not.
+		// Roblox's entry for a city has its state. An AWS one may not.
 		if (!known || (!known.state && place.state)) {
 			seen.set(placeKey(place), place)
 		}

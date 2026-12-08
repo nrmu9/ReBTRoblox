@@ -144,7 +144,7 @@ export const SERVER_BLOCK_TEXT: Record<ServerBlock, string> = {
 	denied: "Can't join this server",
 }
 
-/** Roblox can turn joins away below the max: it keeps slots for friends and players teleporting in. */
+/** Roblox can turn joins away below the max because it keeps slots for friends and players teleporting in. */
 export const fullBlock = (players: number, max: number, refusedFull: boolean): "full" | "held" | null => {
 	if (refusedFull) {
 		return max > 0 && players < max ? "held" : "full"

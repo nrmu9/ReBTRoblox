@@ -5,7 +5,7 @@ import { isRecord } from "@/api/check"
 import { getCachedServerDetails, getServerDetails } from "@/features/servers/serverDetails"
 import { matchesPick, type RegionPick } from "@/features/servers/regions"
 
-/** As RoValra's local fallback: a few pages of the fullest servers. */
+/** Matches RoValra's local fallback of a few pages of the fullest servers. */
 const MAX_PAGES = 3
 const PAGE_SIZE = 100
 /** Each lookup is a join request, so a search stops after this many. */
@@ -30,7 +30,7 @@ const isPublicServer = (value: unknown): value is PublicServer =>
 	typeof value["playing"] === "number" &&
 	typeof value["maxPlayers"] === "number"
 
-/** Null once stopped: the background lookup runs on and caches its answer for later. */
+/** Null once stopped. The background lookup runs on and caches its answer for later. */
 const lookUp = (placeId: number, jobId: string, signal: AbortSignal) =>
 	new Promise<ServerDetails | null>((resolve) => {
 		const stop = () => resolve(null)
@@ -91,7 +91,7 @@ export const findServerInRegion = async (
 			}
 		}
 
-		// An object, as TypeScript doesn't see the workers set it.
+		// An object because TypeScript doesn't see the workers set it.
 		const result: { found: FoundServer | null } = { found: null }
 
 		const worker = async () => {

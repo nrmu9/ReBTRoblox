@@ -10,7 +10,7 @@ export interface VersionRange {
 
 export type VersionTag = "Newest" | "Oldest"
 
-/** Only tags once the page has seen more than one version; "Newest" is of those, not the game's own latest. */
+/** Only tags once the page has seen more than one version. "Newest" is the newest of those, not the game's own latest. */
 export const versionTag = (version: number, range: VersionRange): VersionTag | null => {
 	if (!(range.newest > range.oldest)) {
 		return null
@@ -41,7 +41,7 @@ export const playerFill = (players: unknown, max: unknown): { percent: number; l
 	return { percent, level }
 }
 
-/** "Ashburn, VA" in the US, where cities are less known abroad; the flag says the rest. */
+/** "Ashburn, VA" in the US, where cities are less known abroad. The flag covers the rest. */
 export const placeName = (location: ServerLocation, countryOnly: boolean): string => {
 	if (countryOnly) {
 		return countryName(location)

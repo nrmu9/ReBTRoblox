@@ -41,7 +41,7 @@ const BUTTON =
 // Walks every key in storage, so only redone after a new lookup.
 let placesRead: { list: RegionPlace[]; lookups: number } | null = null
 
-/** Regions come from lookups: Roblox's own data centers, plus every place a lookup has found. */
+/** Roblox's own data centers plus every place a lookup has found. */
 const knownPlaces = (): RegionPlace[] => {
 	if (placesRead?.lookups !== lookupsKept()) {
 		placesRead = { list: readPlaces(), lookups: lookupsKept() }

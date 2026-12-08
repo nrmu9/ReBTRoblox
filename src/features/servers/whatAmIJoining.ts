@@ -80,7 +80,7 @@ const rowsOf = (state: Joining): HTMLElement[] => {
 	}
 
 	if (state.jobId) {
-		// Hidden until pointed at, as someone could follow you in with it.
+		// Hidden until pointed at, since someone could follow you in with it.
 		rows.push(
 			row(
 				"Server ID",
@@ -243,7 +243,7 @@ const gather = async (state: Joining, update: () => void, signal: AbortSignal) =
 					? await lookUpJoin({ kind: "follow", userId: launch.userId })
 					: await lookUpMatch(launch.placeId, signal)
 	} else if (launch.kind === "follow") {
-		// Where they are, as anyone may see it, costs no join request.
+		// Their public location costs no join request.
 		const presence = await presenceCache.get(launch.userId, { fresh: true })
 
 		if (presence?.gameId) {
@@ -309,7 +309,7 @@ const openOwnDialog = (panel: HTMLElement, close: () => void, signal: AbortSigna
 	on(done, "click", () => void shown.close())
 }
 
-/** Closed by you, the panel goes with it; closed by Roblox, it moves to our dialog. */
+/** Closed by the user, the panel goes with it. Closed by Roblox, it moves to our dialog. */
 const followRobloxDialog = async (
 	panel: HTMLElement,
 	close: () => void,
@@ -322,7 +322,7 @@ const followRobloxDialog = async (
 		const dialog = await waitFor(ROBLOX_DIALOG, { timeout: wait, signal })
 
 		if (!dialog) {
-			// No dialog: some pages launch without one, or Roblox closed its own as the client started.
+			// No dialog. Some pages launch without one, or Roblox closed its own as the client started.
 			if (!signal.aborted) {
 				if (wait === REPLACED_WAIT) {
 					onClientStarted()
@@ -345,7 +345,7 @@ const followRobloxDialog = async (
 		let closedByYou = false
 		let loading = !!dialog.querySelector(ROBLOX_LOADING)
 
-		// Roblox's dialog closes on outside clicks; with the setting off they are kept from it.
+		// Roblox's dialog closes on outside clicks. With the setting off they are kept from it.
 		const onPointer = (ev: Event) => {
 			if (ev.target !== overlay) {
 				closedByYou ||= !!(ev.target as Element).closest?.(".foundation-web-close-affordance")
@@ -396,7 +396,7 @@ const followRobloxDialog = async (
 			return
 		}
 
-		// Closed by Roblox while loading means the client started; otherwise you closed it.
+		// Closed by Roblox while loading means the client started. Otherwise the user closed it.
 		if (closedByYou || !loading) {
 			close()
 			return

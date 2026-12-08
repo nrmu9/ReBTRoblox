@@ -29,7 +29,7 @@ const ANSWER_TIMEOUT = 20e3
 const locateServer = (details: ServerAddress): ServerDetails => {
 	if (!details.success) {
 		switch (details.status) {
-			// The card says it is full elsewhere; the region chip stays a region.
+			// The card says it is full elsewhere. The region chip stays a region.
 			case JOIN_STATUS.full[0]:
 			case JOIN_STATUS.full[1]:
 				return {
@@ -142,7 +142,7 @@ export const lookUpJoin = (lookup: JoinLookup): Promise<ServerDetails> =>
 		})
 	})
 
-/** Written the way the server cards write it: states for the US. */
+/** Written the way the server cards write it, with states for the US. */
 export const regionLabel = (location: ServerLocation | null | undefined): string =>
 	location
 		? `${location.city}, ${isUnitedStates(location) ? location.region?.code : location.country.code}`
@@ -176,7 +176,7 @@ export const getServerDetails = (
 				}
 			}
 
-			// The background can stop before it answers, which drops the reply; not cached.
+			// The background can stop before it answers, which drops the reply. Not cached.
 			const timeout = setTimeout(() => finish({ success: false, status: null }), ANSWER_TIMEOUT)
 
 			backgroundScript.send("getServerAddress", { placeId, jobId }, (details) => {

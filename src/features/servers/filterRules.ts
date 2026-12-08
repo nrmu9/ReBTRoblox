@@ -60,7 +60,7 @@ export const versionPasses = (
 	return version === (choice === "latest" ? latest : Number(choice))
 }
 
-/** Css order for "Newest first" and "Oldest first"; servers not looked up go last. */
+/** CSS order for "Newest first" and "Oldest first". Servers not looked up go last. */
 export const uptimeOrder = (startedAts: ReadonlyArray<number | null>, choice: UptimeChoice): number[] => {
 	if (choice !== "newest" && choice !== "oldest") {
 		return startedAts.map(() => 0)

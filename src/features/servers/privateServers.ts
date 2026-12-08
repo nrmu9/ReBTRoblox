@@ -4,7 +4,7 @@ import { SETTINGS } from "@/platform/settings"
 import { on } from "@/dom/events"
 import { must } from "@/util"
 
-// Rows are tagged by inject/serverCards.ts; layout is all CSS, leaving Roblox's markup.
+// Rows are tagged by inject/serverCards.ts. Layout is all CSS and leaves Roblox's markup alone.
 
 const ROW = "[data-btr-private-server-id]"
 const PINS = "gamedetails.pinnedPrivateServers"
@@ -33,7 +33,7 @@ const markList = (list: Element, grid: boolean) => {
 
 	let beforeRows = true
 
-	// By index: Firefox content scripts can't iterate page DOM lists.
+	// By index because Firefox content scripts can't iterate page DOM lists.
 	for (let index = 0; index < list.children.length; index++) {
 		const child = must(list.children[index], "row")
 		beforeRows &&= !child.matches(ROW)
@@ -54,7 +54,7 @@ const pinButton = (row: HTMLElement) => {
 		ev.preventDefault()
 		ev.stopPropagation()
 
-		// Read at the click: React may hand the row to another server.
+		// Read at click time because React may hand the row to another server.
 		const id = row.dataset["btrPrivateServerId"]
 
 		if (id) {

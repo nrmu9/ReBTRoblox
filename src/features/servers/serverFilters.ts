@@ -41,7 +41,7 @@ const selectGroup = (ui: Dropdowns, className: BtrClass, label: string) => {
 	return group
 }
 
-/** Roblox's own Sort By becomes the same dropdown, its select kept as the value React reads. */
+/** Roblox's own Sort By becomes the same dropdown. Its select stays as the value React reads. */
 const initServerControls = (ui: Dropdowns, signal: AbortSignal) => {
 	watch(
 		`${PUBLIC_SERVERS} .server-list-options .rbx-select-group > select:not(.btr-picker-model)`,
@@ -103,7 +103,7 @@ const addFilters = (
 		setOptions(uptimeSelect, UPTIME_CHOICES)
 	}
 
-	// A row of their own under Sort By, which one line can't fit beside them.
+	// Their own row under Sort By, since one line can't fit them beside it.
 	const row = html`<div class="btr-server-filters"></div>`
 	row.append(...[region, uptime, version].filter((group) => group !== null))
 	options.append(row)
@@ -127,7 +127,7 @@ const addFilters = (
 		const regions = new Set<string>()
 		const rows: Array<{ item: HTMLElement; label: string; info: ServerJoinInfo | undefined }> = []
 
-		// By index: Firefox content scripts can't iterate page DOM lists.
+		// By index because Firefox content scripts can't iterate page DOM lists.
 		for (let index = 0; index < items.length; index++) {
 			const item = must(items[index], "server")
 			const jobId = item.querySelector<HTMLElement>("[data-btr-instance-id]")?.dataset["btrInstanceId"]
@@ -213,7 +213,7 @@ const addFilters = (
 		}
 	}
 
-	// The newest version servers run may not be on this page; Roblox knows the place's.
+	// The newest version servers run may not be on this page. Roblox knows the place's.
 	if (versionSelect) {
 		on(versionSelect, "change", async () => {
 			if (versionSelect.value !== "latest" || askedLatest) {
@@ -234,7 +234,7 @@ const addFilters = (
 	// Roblox rerenders the list on every page, sort and refresh, and lookups arrive one by one.
 	const onMutations = (mutations: MutationRecord[]) => {
 		const theirs = mutations.some((mutation) => {
-			// Sliced by index: Firefox content scripts can't iterate page DOM lists.
+			// Sliced by index because Firefox content scripts can't iterate page DOM lists.
 			const nodes: Node[] = [
 				...Array.prototype.slice.call(mutation.addedNodes),
 				...Array.prototype.slice.call(mutation.removedNodes),

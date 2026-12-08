@@ -7,7 +7,7 @@ import type { JoinLookup, ServerAddress } from "@/platform/messages"
 import { joinAddress, parseJoinInfo } from "@/features/servers/format"
 import { locateAddress } from "@/features/servers/locations"
 
-// Background only: asks gamejoin as Roblox's client and says where the server is.
+// Background only. Asks gamejoin as Roblox's client and reports where the server is.
 
 /** One request, and one more only if Roblox asked us to slow down. */
 const askJoinService = async (ask: () => Promise<unknown>): Promise<ServerAddress> => {
