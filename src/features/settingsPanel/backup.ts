@@ -1,4 +1,4 @@
-import { exportBackup, importBackup, readBackup, type Backup } from "@/features/activity/data"
+import { exportBackup, importBackup, readBackup, type Backup } from "@/features/activity/backup"
 import { html } from "@/dom/html"
 import type { OpenSettingsModal } from "@/features/settingsPanel/state"
 import { req } from "@/dom/query"

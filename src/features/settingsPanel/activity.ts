@@ -9,11 +9,11 @@ import { setOnList } from "@/features/activity/lists"
 import { openTracked, type TrackedKind } from "@/features/activity/trackDialog"
 import {
 	clearActivityBefore,
-	exportActivity,
 	formatBytes,
 	getActivityUsage,
 	trackedUsageText,
 } from "@/features/activity/data"
+import { exportActivity } from "@/features/activity/backup"
 import { setupImport } from "@/features/settingsPanel/backup"
 import { confirmClick } from "@/features/settingsPanel/rows"
 import type { OpenSettingsModal } from "@/features/settingsPanel/state"
