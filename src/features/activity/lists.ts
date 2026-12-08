@@ -1,5 +1,6 @@
 import { SETTINGS } from "@/platform/settings"
 import { overrideKey } from "@/features/activity/schedule"
+import type { UserId } from "@/api/ids"
 
 export const LIST_SETTINGS = {
 	watched: "profile.watchedUsers",
@@ -15,7 +16,12 @@ export const idsAt = (path: ListPath): number[] => [...SETTINGS.get(path)]
 
 export const listIds = (list: ListName): number[] => idsAt(LIST_SETTINGS[list])
 
-export const onList = (list: ListName, id: number): boolean => SETTINGS.get(LIST_SETTINGS[list]).includes(id)
+export const watchedIds = (): UserId[] => [...SETTINGS.get(LIST_SETTINGS.watched)]
+
+export const onList = (list: ListName, id: number): boolean => {
+	const ids: readonly number[] = SETTINGS.get(LIST_SETTINGS[list])
+	return ids.includes(id)
+}
 
 const SPEED_KIND = { watched: "user", game: "game", group: "group" } as const
 

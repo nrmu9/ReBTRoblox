@@ -1,6 +1,7 @@
 import type { InventoryEntry } from "@/api/endpoints/avatar"
 import type { CatalogItem } from "@/api/endpoints/catalog"
 import type { FriendOwners } from "@/api/endpoints/profiles"
+import type { UserId } from "@/api/ids"
 
 export interface Named {
 	id: number
@@ -15,7 +16,7 @@ const time = (value: unknown): number | null => {
 /** A page of the friends who own an item, or null when the answer isn't one. */
 export const parseOwners = (
 	page: FriendOwners | null,
-): { ids: number[]; total: number; cursor: string } | null => {
+): { ids: UserId[]; total: number; cursor: string } | null => {
 	if (!page) {
 		return null
 	}

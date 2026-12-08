@@ -17,7 +17,16 @@ import {
 	type Read,
 } from "@/api/check"
 import { isKey } from "@/platform/pageInput"
-import { asPlaceId, asUniverseId, type PlaceId, toPlaceId, toUniverseId, type UniverseId } from "@/api/ids"
+import {
+	asPlaceId,
+	asUniverseId,
+	asUserId,
+	type PlaceId,
+	toPlaceId,
+	toUniverseId,
+	type UniverseId,
+	type UserId,
+} from "@/api/ids"
 import { defineEndpoint } from "@/api/endpoint"
 import type { AccessFilter } from "@/api/enums"
 
@@ -76,7 +85,7 @@ const readPrivateServer = shape({
 	vipServerId: asId,
 	accessCode,
 	name: opt(str, ""),
-	owner: shape({ id: asId, name: opt(str, ""), displayName: opt(str) }),
+	owner: shape({ id: asUserId, name: opt(str, ""), displayName: opt(str) }),
 	/** How many are in it now. */
 	players: opt(lengthOf, 0),
 	maxPlayers: opt(asInt, 0),
@@ -255,7 +264,7 @@ export const games = {
 
 	ofUser: defineEndpoint({
 		url: (p: {
-			userId: number
+			userId: UserId
 			accessFilter?: AccessFilter
 			limit: number
 			sortOrder?: ListOrder
@@ -271,7 +280,7 @@ export const games = {
 	}),
 
 	favorites: defineEndpoint({
-		url: (p: { userId: number; limit: number; sortOrder?: ListOrder; cursor?: string }) =>
+		url: (p: { userId: UserId; limit: number; sortOrder?: ListOrder; cursor?: string }) =>
 			`${GAMES_V2}/users/${p.userId}/favorite/games`,
 		query: (p) => ({ limit: p.limit, sortOrder: p.sortOrder, cursor: p.cursor }),
 		parse: (json) => readPage(json, readListedGame),

@@ -11,16 +11,17 @@ import { chip, setChipLabel } from "@/ui/chip"
 import { dialog } from "@/ui/dialog"
 import { textArea } from "@/ui/textArea"
 import { on } from "@/dom/events"
+import type { UserId } from "@/api/ids"
 
 // Kept on this device only. It isn't a setting, so it never syncs and never reaches the page.
 const NOTES_KEY = "profileNotes" satisfies StorageKey
 
 const readBook = async (): Promise<NoteBook> => (await storage.get(NOTES_KEY))[NOTES_KEY] ?? {}
 
-export const getNote = async (userId: number): Promise<string> =>
+export const getNote = async (userId: UserId): Promise<string> =>
 	normalizeNote((await readBook())[userId]?.text)
 
-export const setNote = async (userId: number, text: string): Promise<void> => {
+export const setNote = async (userId: UserId, text: string): Promise<void> => {
 	const book = { ...(await readBook()) }
 	const note = normalizeNote(text)
 
@@ -33,7 +34,7 @@ export const setNote = async (userId: number, text: string): Promise<void> => {
 	await storage.set(NOTES_KEY, book)
 }
 
-const editNote = (userId: number, name: string, current: string) => {
+const editNote = (userId: UserId, name: string, current: string) => {
 	const input = textArea({
 		label: "Note",
 		placeholder: "Write a note",
@@ -94,7 +95,7 @@ const COUNT_ROW_LINKS = 3
 const headerName = () =>
 	document.querySelector("#profile-header-title-container-name")?.textContent?.trim() || "this user"
 
-export const initProfileNotes = async (userId: number, signal: AbortSignal): Promise<void> => {
+export const initProfileNotes = async (userId: UserId, signal: AbortSignal): Promise<void> => {
 	let note = await getNote(userId)
 
 	if (signal.aborted) {

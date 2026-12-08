@@ -19,6 +19,7 @@ import {
 } from "@/features/spending/ui"
 import { find } from "@/dom/query"
 import { button } from "@/ui/button"
+import type { UserId } from "@/api/ids"
 
 const sourceRow = (source: SourceTotal) =>
 	row(
@@ -60,7 +61,7 @@ const render = (dialog: Dialog, summary: EarningsSummary) => {
 	)
 }
 
-const openTotalEarned = (userId: number) => {
+const openTotalEarned = (userId: UserId) => {
 	const controller = new AbortController()
 	const dialog = openDialog("Total Earned", () => controller.abort())
 	dialog.body.append(statusLine(LOADING))
@@ -84,7 +85,7 @@ const openTotalEarned = (userId: number) => {
 	onScanChange(userId, () => void load(), controller.signal)
 }
 
-export const initTotalEarned = (userId: number, signal: AbortSignal): void => {
+export const initTotalEarned = (userId: UserId, signal: AbortSignal): void => {
 	watch(
 		"#transactions-web-app .dropdown-container.container-header",
 		(filters) => {

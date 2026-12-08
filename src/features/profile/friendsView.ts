@@ -16,6 +16,7 @@ import { onLabelsChange, readLabels } from "@/features/profile/labels"
 import { labelDot } from "@/features/profile/labelChips"
 import { formatNumber } from "@/util"
 import { MINUTE } from "@/util/time"
+import type { UserId } from "@/api/ids"
 
 // Sorting or filtering needs the whole list, so it is read once and each page Roblox asks for comes from it.
 
@@ -38,7 +39,7 @@ let page: Viewer | null = null
 let view: View = { sort: "default", label: null }
 let run = 0
 const statusListeners = new Set<(text: string) => void>()
-const idCache = new Map<number, { at: number; ids: Promise<number[] | null> }>()
+const idCache = new Map<UserId, { at: number; ids: Promise<UserId[] | null> }>()
 
 let lastStatus = ""
 
@@ -47,7 +48,7 @@ const setStatus = (text: string) => {
 	statusListeners.forEach((listener) => listener(text))
 }
 
-const allIds = (viewer: Viewer): Promise<number[] | null> => {
+const allIds = (viewer: Viewer): Promise<UserId[] | null> => {
 	if (viewer.own) {
 		return ownFriends.ids(viewer.me)
 	}
@@ -64,7 +65,7 @@ const allIds = (viewer: Viewer): Promise<number[] | null> => {
 	return ids
 }
 
-const factsFor = async (ids: number[], sort: FriendSort): Promise<SortFacts> => {
+const factsFor = async (ids: UserId[], sort: FriendSort): Promise<SortFacts> => {
 	const needsPresence = sort === "status" || sort === "recent"
 
 	const [presences, names, lastOnline] = await Promise.all([

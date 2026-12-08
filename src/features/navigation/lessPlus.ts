@@ -3,11 +3,12 @@ import { btrLocalStorage } from "@/platform/localStorage"
 import { api, orNull } from "@/api"
 import { loggedInUserPromise } from "@/runtime/user"
 import { DAY } from "@/util/time"
+import type { UserId } from "@/api/ids"
 
 // Subscribing or cancelling shows up within a day.
 const MEMBERSHIP_KEPT_FOR = DAY
 
-const hasPlus = async (userId: number): Promise<boolean | null> => {
+const hasPlus = async (userId: UserId): Promise<boolean | null> => {
 	const key = `hasPlus-${userId}` as const
 	const cached = btrLocalStorage.getItem(key)
 

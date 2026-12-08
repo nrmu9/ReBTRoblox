@@ -7,6 +7,7 @@ import { addProfileMenuItem } from "@/features/profile/profileMenu"
 import { onLabelsChange, personLabels } from "@/features/profile/labels"
 import { openLabelMenu, openLabelsDialog } from "@/features/profile/labelUi"
 import { fillLabelChips } from "@/features/profile/labelChips"
+import { toUserId } from "@/api/ids"
 
 const COUNT_LINKS = [
 	'.user-profile-header a[href*="#!/friends"]',
@@ -85,7 +86,7 @@ export const profileLabelsFeature = defineFeature({
 })
 
 /** Read each time because Roblox reuses cards when paging and gives each the next person's id. */
-const cardUser = (card: HTMLElement) => Number(card.id) || Number(card.dataset["userId"])
+const cardUser = (card: HTMLElement) => toUserId(Number(card.id) || Number(card.dataset["userId"]))
 
 /** Chips on friend cards, and a tag button to give labels from the card. */
 export const friendCardLabelsFeature = defineFeature({

@@ -1,6 +1,7 @@
-import { dict, list, looseId, opt, shape, str, type Read } from "@/api/check"
+import { dict, list, opt, shape, str, type Read } from "@/api/check"
 import { defineEndpoint, ignoreBody } from "@/api/endpoint"
 import type { PrivacyKey } from "@/features/privacy/options"
+import { looseUserId, type UserId } from "@/api/ids"
 
 const readPrivacySetting = shape({
 	currentValue: str,
@@ -13,8 +14,8 @@ const readBlockedPage = shape({
 	// Roblox has sent the list in either form.
 	data: opt(
 		shape({
-			blockedUsers: opt(list(shape({ blockedUserId: looseId }))),
-			blockedUserIds: opt(list(looseId)),
+			blockedUsers: opt(list(shape({ blockedUserId: looseUserId }))),
+			blockedUserIds: opt(list(looseUserId)),
 			cursor: opt(str, ""),
 		}),
 		{ cursor: "" },
@@ -50,7 +51,7 @@ export const account = {
 		method: "POST",
 		write: true,
 		what: "unblock someone",
-		url: (p: { userId: number }) =>
+		url: (p: { userId: UserId }) =>
 			`https://apis.roblox.com/user-blocking-api/v1/users/${p.userId}/unblock-user`,
 		parse: ignoreBody,
 	}),

@@ -1,5 +1,6 @@
 import { bool, creatorType, dict, looseId, num, opt, readPage, shape, str, type Read } from "@/api/check"
 import { defineEndpoint } from "@/api/endpoint"
+import type { UserId } from "@/api/ids"
 
 const RECORDS = "https://apis.roblox.com/transaction-records/v1/users"
 
@@ -44,7 +45,7 @@ export type TransactionRecord = Read<typeof readTransactionRecord>
 
 export const transactions = {
 	list: defineEndpoint({
-		url: (p: { userId: number; transactionType: string; limit: number; cursor?: string }) =>
+		url: (p: { userId: UserId; transactionType: string; limit: number; cursor?: string }) =>
 			`${RECORDS}/${p.userId}/transactions`,
 		query: (p) => ({
 			limit: p.limit,
@@ -57,7 +58,7 @@ export const transactions = {
 
 	/** Which kinds the history has at all, such as HasSale. */
 	types: defineEndpoint({
-		url: (p: { userId: number }) => `${RECORDS}/${p.userId}/transaction-types`,
+		url: (p: { userId: UserId }) => `${RECORDS}/${p.userId}/transaction-types`,
 		parse: dict(bool),
 	}),
 }

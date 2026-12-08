@@ -3,15 +3,18 @@ import { html } from "@/dom/html"
 import { isId } from "@/platform/pageInput"
 import { onLabelsChange, personLabels } from "@/features/profile/labels"
 import { labelDot } from "@/features/profile/labelChips"
+import { toUserId } from "@/api/ids"
 
 const TILE = ".friends-carousel-tile"
 const TILE_DOTS = 3
 
 const tileUser = (tile: Element) =>
-	Number(
-		/\/users\/(\d+)\/profile/.exec(
-			tile.querySelector("a[href*='/profile']")?.getAttribute("href") ?? "",
-		)?.[1],
+	toUserId(
+		Number(
+			/\/users\/(\d+)\/profile/.exec(
+				tile.querySelector("a[href*='/profile']")?.getAttribute("href") ?? "",
+			)?.[1],
+		),
 	)
 
 /** Dots on Roblox's friend tiles on Home and profiles, since chips don't fit under the names. */

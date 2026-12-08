@@ -27,6 +27,7 @@ import { readTransferLimits } from "@/api/endpoints/transfer"
 import { csrfStore } from "@/api/csrf"
 import { endpointRequest } from "@/api/endpoint"
 import { createClient } from "@/api/request"
+import { toUserId } from "@/api/ids"
 
 /** A Post on a client of its own over a faked fetch, as the page's would send it. */
 const clientPost = (fetchImpl: typeof fetch): Post => {
@@ -74,11 +75,11 @@ test("Amounts below zero keep their separators", () => {
 	assert.equal(formatRobux(0), "0")
 })
 
-const ME = 10
+const ME = toUserId(10)
 const DAY = 24 * 60 * 60e3
 const NOW = Date.parse("2026-11-29T12:00:00Z")
 
-const transfer = (id: string, role: string, amount: number, ago: number, sender = ME) => ({
+const transfer = (id: string, role: string, amount: number, ago: number, sender: number = ME) => ({
 	transactionType: "CurrencyTransfer",
 	created: new Date(NOW - ago).toISOString(),
 	details: { transferRequestId: id, transferRole: role, senderTargetId: String(sender) },
@@ -220,7 +221,7 @@ test("A transfer starts, then sends the amount on the id Roblox gave", async () 
 		{ status: 200, body: {} },
 	])
 
-	const result = await sendRobuxTransfer(156, 25, post)
+	const result = await sendRobuxTransfer(toUserId(156), 25, post)
 
 	assert.deepEqual(result, { kind: "sent", transferId: "777" })
 	assert.equal(calls.length, 2)
@@ -237,7 +238,7 @@ test("A changed CSRF token is picked up and the request tried once more", async 
 		{ status: 200, body: {} },
 	])
 
-	assert.equal((await sendRobuxTransfer(156, 10, post)).kind, "sent")
+	assert.equal((await sendRobuxTransfer(toUserId(156), 10, post)).kind, "sent")
 	assert.deepEqual(
 		calls.map((call) => call.token),
 		["old-token", "new-token", "new-token"],
@@ -246,15 +247,15 @@ test("A changed CSRF token is picked up and the request tried once more", async 
 
 test("Nothing is sent when the transfer can't start or the amount is wrong", async () => {
 	const refused = fakeFetch([{ status: 400, body: { errors: [{ message: "Recipient not eligible" }] } }])
-	const result = await sendRobuxTransfer(156, 25, refused.post)
+	const result = await sendRobuxTransfer(toUserId(156), 25, refused.post)
 
 	assert.deepEqual(result, { kind: "failed", message: "Recipient not eligible", unsure: false })
 	assert.equal(refused.calls.length, 1)
 
 	const none = fakeFetch([])
-	assert.equal((await sendRobuxTransfer(156, 9, none.post)).kind, "failed")
-	assert.equal((await sendRobuxTransfer(156, 10.5, none.post)).kind, "failed")
-	assert.equal((await sendRobuxTransfer(0, 25, none.post)).kind, "failed")
+	assert.equal((await sendRobuxTransfer(toUserId(156), 9, none.post)).kind, "failed")
+	assert.equal((await sendRobuxTransfer(toUserId(156), 10.5, none.post)).kind, "failed")
+	assert.equal((await sendRobuxTransfer(toUserId(0), 25, none.post)).kind, "failed")
 	assert.equal(none.calls.length, 0)
 })
 
@@ -265,7 +266,7 @@ test("A supervised account is sent to ask a parent", async () => {
 		{ status: 200, body: {} },
 	])
 
-	const result = await sendRobuxTransfer(156, 30, post)
+	const result = await sendRobuxTransfer(toUserId(156), 30, post)
 	assert.deepEqual(result, { kind: "parentConsent", transferId: "42" })
 
 	assert.equal(
@@ -281,7 +282,7 @@ test("A supervised account is sent to ask a parent", async () => {
 
 test("A send with no answer says it may have gone through", async () => {
 	const { post } = fakeFetch([{ status: 200, body: { transferRequestId: "RXT-5" } }, "network"])
-	const result = await sendRobuxTransfer(156, 30, post)
+	const result = await sendRobuxTransfer(toUserId(156), 30, post)
 
 	assert.equal(result.kind, "failed")
 	assert.equal(result.kind === "failed" && result.unsure, true)
@@ -292,7 +293,7 @@ test("A server error on the send may have gone through, so there's no Back to se
 		{ status: 200, body: { transferRequestId: "RXT-5" } },
 		{ status: 503, body: { errors: [{ message: "InternalServerError" }] } },
 	])
-	const result = await sendRobuxTransfer(156, 30, post)
+	const result = await sendRobuxTransfer(toUserId(156), 30, post)
 
 	assert.equal(result.kind === "failed" && result.unsure, true)
 	assert.ok(result.kind === "failed" && result.message.includes("Check your transactions"))
@@ -307,7 +308,7 @@ test("Roblox's reason for refusing a send is shown", async () => {
 		},
 	])
 
-	assert.deepEqual(await sendRobuxTransfer(156, 30, post), {
+	assert.deepEqual(await sendRobuxTransfer(toUserId(156), 30, post), {
 		kind: "failed",
 		message: "You've reached your daily limit.",
 		unsure: false,
@@ -352,26 +353,29 @@ test("The page side's statuses become named answers", () => {
 
 test("The extension's own post answers the same way", async () => {
 	const answered = fakeFetch([{ status: 200, body: { transferRequestId: "RXT-1" } }])
-	assert.deepEqual(await answered.post("initiate", { transferOrigin: 1, recipientId: 156 }), {
+	assert.deepEqual(await answered.post("initiate", { transferOrigin: 1, recipientId: toUserId(156) }), {
 		kind: "answered",
 		status: 200,
 		data: { transferRequestId: "RXT-1" },
 	})
 
 	const refused = fakeFetch([{ status: 400, body: { message: "No" } }])
-	assert.deepEqual(await refused.post("initiate", { transferOrigin: 1, recipientId: 156 }), {
+	assert.deepEqual(await refused.post("initiate", { transferOrigin: 1, recipientId: toUserId(156) }), {
 		kind: "answered",
 		status: 400,
 		data: { message: "No" },
 	})
 
 	const none = fakeFetch(["network"])
-	assert.equal((await none.post("initiate", { transferOrigin: 1, recipientId: 156 })).kind, "unanswered")
+	assert.equal(
+		(await none.post("initiate", { transferOrigin: 1, recipientId: toUserId(156) })).kind,
+		"unanswered",
+	)
 })
 
 test("A transfer that can't start sends nothing, whatever the answer", async () => {
 	const unanswered = scripted({ kind: "unanswered", data: { errorMessage: "Writes are blocked" } })
-	assert.deepEqual(await sendRobuxTransfer(156, 25, unanswered.post), {
+	assert.deepEqual(await sendRobuxTransfer(toUserId(156), 25, unanswered.post), {
 		kind: "failed",
 		message: "Writes are blocked",
 		unsure: false,
@@ -379,18 +383,18 @@ test("A transfer that can't start sends nothing, whatever the answer", async () 
 	assert.deepEqual(unanswered.steps, ["initiate"])
 
 	const silent = scripted({ kind: "unanswered", data: null })
-	assert.deepEqual(await sendRobuxTransfer(156, 25, silent.post), {
+	assert.deepEqual(await sendRobuxTransfer(toUserId(156), 25, silent.post), {
 		kind: "failed",
 		message: "Roblox wouldn't start the transfer. Nothing was sent.",
 		unsure: false,
 	})
 
 	const noId = scripted({ kind: "answered", status: 200, data: {} })
-	assert.equal((await sendRobuxTransfer(156, 25, noId.post)).kind, "failed")
+	assert.equal((await sendRobuxTransfer(toUserId(156), 25, noId.post)).kind, "failed")
 	assert.deepEqual(noId.steps, ["initiate"])
 
 	const refused = scripted({ kind: "answered", status: 403, data: { transferRequestId: "RXT-9" } })
-	assert.deepEqual(await sendRobuxTransfer(156, 25, refused.post), {
+	assert.deepEqual(await sendRobuxTransfer(toUserId(156), 25, refused.post), {
 		kind: "failed",
 		message: "Roblox wouldn't start the transfer. Nothing was sent.",
 		unsure: false,
@@ -401,7 +405,7 @@ test("A transfer that can't start sends nothing, whatever the answer", async () 
 test("Each answer to the send has its own result", async () => {
 	const send = async (answer: PostAnswer) => {
 		const { steps, post } = scripted(started(), answer)
-		const result = await sendRobuxTransfer(156, 25, post)
+		const result = await sendRobuxTransfer(toUserId(156), 25, post)
 		assert.deepEqual(steps, ["initiate", "process"])
 		return result
 	}

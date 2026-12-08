@@ -45,6 +45,7 @@ import {
 	refreshForPage,
 } from "@/features/spending/scan"
 import { getPendingState, getRecords, setPendingState } from "@/features/spending/store"
+import type { UserId } from "@/api/ids"
 
 export interface EarningsSummary {
 	status: ScanStatus
@@ -73,9 +74,9 @@ export interface PendingAnswer extends PendingSoon {
 	checking: boolean
 }
 
-const earnedOf = async (userId: number) => netRefunds(await getRecords(userId)).filter(isEarned)
+const earnedOf = async (userId: UserId) => netRefunds(await getRecords(userId)).filter(isEarned)
 
-const summaryOf = async (userId: number): Promise<EarningsSummary> => {
+const summaryOf = async (userId: UserId): Promise<EarningsSummary> => {
 	const records = netRefunds(await getRecords(userId))
 	const earned = records.filter(isEarned)
 	const received = records.filter(isReceived)
@@ -92,7 +93,7 @@ const summaryOf = async (userId: number): Promise<EarningsSummary> => {
 	}
 }
 
-const groupsOf = async (userId: number, from?: number, to?: number): Promise<EarningsGroups> => {
+const groupsOf = async (userId: UserId, from?: number, to?: number): Promise<EarningsGroups> => {
 	const earned = await earnedOf(userId)
 	const shown = inRange(earned, from, to)
 
@@ -168,7 +169,7 @@ const readPending = async (
 
 const userRuns = new Map<number, Promise<void>>()
 
-const checkUserPending = (userId: number): void => {
+const checkUserPending = (userId: UserId): void => {
 	if (userRuns.has(userId)) {
 		return
 	}
@@ -208,7 +209,7 @@ const checkUserPending = (userId: number): void => {
 	userRuns.set(userId, run)
 }
 
-const userPending = async (userId: number, refresh: boolean): Promise<PendingAnswer> => {
+const userPending = async (userId: UserId, refresh: boolean): Promise<PendingAnswer> => {
 	if (refresh) {
 		checkUserPending(userId)
 	}

@@ -17,6 +17,7 @@ import {
 	sortWholeList,
 	withSortOrder,
 } from "@/features/inventory/sortOrder"
+import { toUserId } from "@/api/ids"
 
 await loadEndpoints()
 
@@ -170,15 +171,15 @@ test("saved sorts are checked", () => {
 
 test("the new list endpoints ask what Roblox's pages ask", () => {
 	assert.equal(
-		urlOf("inventory.ofType", { userId: 1, assetTypeId: 8, limit: 100 }),
+		urlOf("inventory.ofType", { userId: toUserId(1), assetTypeId: 8, limit: 100 }),
 		"https://inventory.roblox.com/v2/users/1/inventory/8?limit=100&cursor=&sortOrder=Desc",
 	)
 	assert.equal(
-		urlOf("catalog.userBundlesOfType", { userId: 1, bundleType: 2, limit: 100, cursor: "x" }),
+		urlOf("catalog.userBundlesOfType", { userId: toUserId(1), bundleType: 2, limit: 100, cursor: "x" }),
 		"https://catalog.roblox.com/v1/users/1/bundles/2?sortOrder=Desc&limit=100&cursor=x",
 	)
 	assert.equal(
-		urlOf("catalog.favoriteBundles", { userId: 1, bundleType: 1, limit: 100 }),
+		urlOf("catalog.favoriteBundles", { userId: toUserId(1), bundleType: 1, limit: 100 }),
 		"https://catalog.roblox.com/v1/favorites/users/1/favorites/1/bundles?limit=100&cursor=",
 	)
 })

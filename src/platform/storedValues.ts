@@ -1,4 +1,4 @@
-import { arrayOf, asRecord, bool, field, isId, isInt, isRecord, num, str } from "@/api/check"
+import { arrayOf, asRecord, bool, field, isInt, isRecord, num, str } from "@/api/check"
 import { ids, recordOf, type Reader } from "@/platform/pageLocalValues"
 import type { StoredPayload } from "@/platform/settings/store"
 import type { ErrorEntry } from "@/platform/errorLog"
@@ -13,6 +13,7 @@ import type { PaceState } from "@/features/spending/pace"
 import type { BackupChunk, HistoryBackup } from "@/features/spending/backup"
 import type { StoredEntry, StoredRecord } from "@/platform/localStorage"
 import type { ActivityLevel, ActivityProgress, StorageKey, StorageValues } from "@/platform/extensionStorage"
+import { asUserId, toUserId } from "@/api/ids"
 
 // A reader per chrome.storage.local key, for values on their way out of src/platform/extensionStorage.ts.
 // Only type imports from elsewhere: extensionStorage loads this first, before any feature is ready.
@@ -85,13 +86,13 @@ const readUnfriendAlert: Reader<UnfriendAlert> = (value) => {
 		return null
 	}
 
-	const { userId } = value
+	const userId = asUserId(value["userId"])
 	const name = str(value["name"])
 	const displayName = str(value["displayName"])
 	const blocked = bool(value["blocked"])
 	const at = num(value["at"])
 
-	return isId(userId) && name !== null && displayName !== null && at !== null
+	return userId !== null && name !== null && displayName !== null && at !== null
 		? { userId, name, displayName, ...(blocked !== null && { blocked }), at }
 		: null
 }
@@ -150,14 +151,16 @@ const readLive: Reader<LiveTotals> = (value) => {
 		}
 	}
 
-	return userId !== null && at !== null && robux !== null ? { userId, at, robux, totals } : null
+	return userId !== null && at !== null && robux !== null
+		? { userId: toUserId(userId), at, robux, totals }
+		: null
 }
 
 const readSpendingTypes: Reader<StorageValues["spendingTypes"]> = (value) => {
 	const userId = num(field(value, "userId"))
 	const at = num(field(value, "at"))
 	const flags = asRecord(field(value, "flags"))
-	return userId !== null && at !== null && flags ? { userId, at, flags } : null
+	return userId !== null && at !== null && flags ? { userId: toUserId(userId), at, flags } : null
 }
 
 const readChange: Reader<ActivityChange> = (value) => {

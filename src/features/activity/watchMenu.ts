@@ -1,7 +1,8 @@
 import { onList, setOnList } from "@/features/activity/lists"
 import { addProfileMenuItem } from "@/features/profile/profileMenu"
+import type { UserId } from "@/api/ids"
 
-export const addWatchMenuItem = (userId: number, signal: AbortSignal): void =>
+export const addWatchMenuItem = (userId: UserId, signal: AbortSignal): void =>
 	addProfileMenuItem(
 		userId,
 		{

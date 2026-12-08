@@ -5,6 +5,7 @@ import type { GroupEntry, ProfileSnapshot } from "@/features/activity/diff"
 import type { RequestDirection } from "@/features/activity/requestStep"
 import type { Point } from "@/features/activity/samples"
 import { CHECK_KINDS, type UserChecks, type WatchChecks } from "@/features/activity/schedule"
+import { asUserId, asUserIds, type UserId } from "@/api/ids"
 
 // The activity database's snapshots and check times, by key, each with the reader its value
 // goes through. Older versions' values read as before: a reader only drops what nothing wrote.
@@ -29,10 +30,10 @@ export interface FollowsSnapshot {
 	followersCount: number
 	followingsCount: number
 	/** The whole list, or null when it is too long to read each time. */
-	followers: number[] | null
+	followers: UserId[] | null
 	/** The newest followers, which a long list is checked against. */
-	recentFollowers: number[]
-	followings: number[] | null
+	recentFollowers: UserId[]
+	followings: UserId[] | null
 }
 
 export interface Requests {
@@ -68,7 +69,7 @@ export interface WatchTimes {
 }
 
 export interface OwnUser {
-	id: number
+	id: UserId
 	at: number
 }
 
@@ -90,7 +91,7 @@ export interface FixedState {
 
 /** Keys made from a prefix and an id. */
 export interface TemplateState {
-	[key: `friends:${number}`]: number[]
+	[key: `friends:${number}`]: UserId[]
 	[key: `requests:${number}`]: Requests
 	[key: `friendsCount:${number}`]: number
 	[key: `profile:${number}`]: ProfileSnapshot
@@ -168,9 +169,9 @@ const readWatchTimes: Reader<WatchTimes> = (value) => {
 }
 
 const readOwnUser: Reader<OwnUser> = (value) => {
-	const id = field(value, "id")
+	const id = asUserId(field(value, "id"))
 	const at = num(field(value, "at"))
-	return isId(id) && at !== null ? { id, at } : null
+	return id !== null && at !== null ? { id, at } : null
 }
 
 const readRequests: Reader<Requests> = (value) => {
@@ -253,9 +254,9 @@ const readFollows: Reader<FollowsSnapshot> = (value) => {
 
 	const followersCount = count(value["followersCount"])
 	const followingsCount = count(value["followingsCount"])
-	const followers = nullable(value["followers"], ids)
-	const recentFollowers = ids(value["recentFollowers"])
-	const followings = nullable(value["followings"], ids)
+	const followers = nullable(value["followers"], asUserIds)
+	const recentFollowers = asUserIds(value["recentFollowers"])
+	const followings = nullable(value["followings"], asUserIds)
 
 	return followersCount !== null &&
 		followingsCount !== null &&
@@ -317,7 +318,7 @@ const FIXED: { [K in keyof FixedState]: Reader<FixedState[K]> } = {
 
 /** By prefix. No prefix may start another. */
 const TEMPLATES: Array<[prefix: string, read: Reader<unknown>]> = [
-	["friends:", ids satisfies Reader<ActivityState[`friends:${number}`]>],
+	["friends:", asUserIds satisfies Reader<ActivityState[`friends:${number}`]>],
 	["requests:", readRequests satisfies Reader<ActivityState[`requests:${number}`]>],
 	["friendsCount:", count satisfies Reader<ActivityState[`friendsCount:${number}`]>],
 	["profile:", readProfile satisfies Reader<ActivityState[`profile:${number}`]>],

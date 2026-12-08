@@ -1,6 +1,6 @@
 import { asId, bool, isRecord, opt, readPage, shape, str } from "@/api/check"
 import { defineEndpoint } from "@/api/endpoint"
-import { asPlaceId, asUniverseId } from "@/api/ids"
+import { asPlaceId, asUniverseId, type UserId } from "@/api/ids"
 
 const INVENTORY = "https://inventory.roblox.com"
 
@@ -26,25 +26,25 @@ const readAssetCopy = shape({ userAssetId: asId, assetId: opt(asId, null), name:
 
 export const inventory = {
 	canView: defineEndpoint({
-		url: (p: { userId: number }) => `${INVENTORY}/v1/users/${p.userId}/can-view-inventory`,
+		url: (p: { userId: UserId }) => `${INVENTORY}/v1/users/${p.userId}/can-view-inventory`,
 		parse: (json) => (isRecord(json) ? bool(json["canView"]) : null),
 	}),
 
 	isOwned: defineEndpoint({
-		url: (p: { userId: number; itemType: OwnedItemType; id: number }) =>
+		url: (p: { userId: UserId; itemType: OwnedItemType; id: number }) =>
 			`${INVENTORY}/v1/users/${p.userId}/items/${p.itemType}/${p.id}/is-owned`,
 		parse: bool,
 	}),
 
 	createdPlaces: defineEndpoint({
-		url: (p: { userId: number; cursor?: string }) => `${INVENTORY}/v1/users/${p.userId}/places/inventory`,
+		url: (p: { userId: UserId; cursor?: string }) => `${INVENTORY}/v1/users/${p.userId}/places/inventory`,
 		query: (p) => ({ placesTab: "Created", itemsPerPage: 100, cursor: p.cursor || null }),
 		parse: (json) => readPage(json, readCreatedPlace),
 	}),
 
 	/** Asset types go by name, such as "Hat". */
 	assets: defineEndpoint({
-		url: (p: { userId: number; assetTypes: readonly string[]; limit: number; cursor: string }) =>
+		url: (p: { userId: UserId; assetTypes: readonly string[]; limit: number; cursor: string }) =>
 			`${INVENTORY}/v2/users/${p.userId}/inventory`,
 		query: (p) => ({
 			assetTypes: p.assetTypes.join(","),
@@ -56,7 +56,7 @@ export const inventory = {
 	}),
 
 	ofType: defineEndpoint({
-		url: (p: { userId: number; assetTypeId: number; limit: number; cursor?: string }) =>
+		url: (p: { userId: UserId; assetTypeId: number; limit: number; cursor?: string }) =>
 			`${INVENTORY}/v2/users/${p.userId}/inventory/${p.assetTypeId}`,
 		query: (p) => ({ limit: p.limit, cursor: p.cursor ?? "", sortOrder: "Desc" }),
 		parse: (json) => readPage(json, readAssetCopy),

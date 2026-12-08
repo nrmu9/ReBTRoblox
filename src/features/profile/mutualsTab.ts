@@ -11,6 +11,7 @@ import type { RobloxPresence, RobloxUser } from "@/api/helpers"
 import { on } from "@/dom/events"
 import { closestTo, req } from "@/dom/query"
 import { Presence } from "@/api/enums"
+import type { UserId } from "@/api/ids"
 
 // Kept beside React's own tabs. A class on the app hides their panes while this one is open.
 
@@ -82,7 +83,7 @@ const card = (user: RobloxUser, headshot: string | undefined, presence: RobloxPr
 	return item
 }
 
-const renderPane = async (pane: Element, me: number, userId: number) => {
+const renderPane = async (pane: Element, me: UserId, userId: UserId) => {
 	const section = html`<div class="friends-content section">
 		<div>
 			<div class="container-header">
@@ -135,7 +136,7 @@ const renderPane = async (pane: Element, me: number, userId: number) => {
 	}
 }
 
-export const initMutualsTab = (me: number, userId: number, signal: AbortSignal): void => {
+export const initMutualsTab = (me: UserId, userId: UserId, signal: AbortSignal): void => {
 	// Read now, before the page's router replaces an address it doesn't know.
 	let openOnLoad = location.hash === MUTUALS_HASH
 	let active = false

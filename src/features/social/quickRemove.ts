@@ -11,6 +11,7 @@ import { req, find, findAll, nodeOf } from "@/dom/query"
 import { on } from "@/dom/events"
 import { isId } from "@/platform/pageInput"
 import { forgetMemberships, memberships } from "@/features/groups/memberships"
+import { toUserId, type UserId } from "@/api/ids"
 
 const ICON_BUTTON =
 	"relative clip group/interactable focus-visible:outline-focus cursor-pointer flex items-center justify-center padding-none stroke-none select-none size-800 radius-circle bg-none"
@@ -197,7 +198,7 @@ const addButton = (host: HTMLElement, removal: Removal): (() => void) => {
 	}
 }
 
-export const addFriendListButtons = (ownUserId: number, signal: AbortSignal): void => {
+export const addFriendListButtons = (ownUserId: UserId, signal: AbortSignal): void => {
 	const tab = (): "friends" | "following" | null => {
 		// The own list is /users/friends or /users/<own id>/friends.
 		const listOf = location.pathname.match(/^\/users\/(\d+)\/friends/)?.[1]
@@ -218,7 +219,7 @@ export const addFriendListButtons = (ownUserId: number, signal: AbortSignal): vo
 	const shown = new WeakMap<HTMLElement, { key: string; remove: () => void }>()
 
 	const addTo = (card: HTMLElement) => {
-		const userId = Number(card.id)
+		const userId = toUserId(Number(card.id))
 		const box = find(card, ".avatar-card-container")
 		const current = tab()
 		const key = `${current}:${userId}`
@@ -319,7 +320,7 @@ export const quickRemoveFriendsFeature = defineFeature({
 	},
 })
 
-export const addLeaveButtons = (userId: number): void => {
+export const addLeaveButtons = (userId: UserId): void => {
 	// Only communities the user belongs to get a button. Other people's lists get none.
 	const memberOf = memberships(userId).then(
 		(found) => new Map((found ?? []).map((entry): [number, number] => [entry.group.id, entry.role.rank])),

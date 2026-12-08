@@ -38,6 +38,7 @@ import { req, findAll, find } from "@/dom/query"
 import { button, iconButton } from "@/ui/button"
 import { chip, setChipPressed } from "@/ui/chip"
 import type { Icon } from "@/ui/types"
+import type { UserId } from "@/api/ids"
 
 const LIST_STEP = 5
 const PURCHASE_STEP = 50
@@ -49,7 +50,7 @@ export type ListKind = "creator" | RevenueList
 type Tab = Side | "insights"
 
 interface State {
-	userId: number
+	userId: UserId
 	side: Side
 	/** The Insights tab is showing instead of the side's lists. */
 	insights: boolean
@@ -603,7 +604,7 @@ const loadListData = async (state: State, from?: number, to?: number): Promise<L
 
 /** Roblox redraws the summary when filters change. The breakdown keeps what was picked. */
 export const initSpendingBreakdown = (
-	userId: number,
+	userId: UserId,
 	sides: readonly Side[],
 	insights: boolean,
 	signal: AbortSignal,

@@ -1,11 +1,12 @@
 import { api, orNull } from "@/api"
 import { pageSignal } from "@/runtime/page"
+import type { UserId } from "@/api/ids"
 
-const perPage = <T>(load: (userId: number) => Promise<T | null>) => {
+const perPage = <T>(load: (userId: UserId) => Promise<T | null>) => {
 	let page: AbortSignal | null = null
 	const kept = new Map<number, Promise<T | null>>()
 
-	return (userId: number): Promise<T | null> => {
+	return (userId: UserId): Promise<T | null> => {
 		if (page !== pageSignal()) {
 			page = pageSignal()
 			kept.clear()

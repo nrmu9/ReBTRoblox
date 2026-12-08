@@ -17,6 +17,7 @@ import {
 } from "@/api/check"
 import { defineEndpoint } from "@/api/endpoint"
 import { CreatorType } from "@/api/enums"
+import type { UserId } from "@/api/ids"
 
 const CATALOG = "https://catalog.roblox.com"
 
@@ -128,28 +129,28 @@ export const catalog = {
 	}),
 
 	userBundles: defineEndpoint({
-		url: (p: { userId: number; limit: number; cursor: string }) =>
+		url: (p: { userId: UserId; limit: number; cursor: string }) =>
 			`${CATALOG}/v1/users/${p.userId}/bundles`,
 		query: (p) => ({ sortOrder: "Desc", limit: p.limit, cursor: p.cursor }),
 		parse: (json) => readPage(json, readBundleEntry),
 	}),
 
 	userBundlesOfType: defineEndpoint({
-		url: (p: { userId: number; bundleType: number; limit: number; cursor?: string }) =>
+		url: (p: { userId: UserId; bundleType: number; limit: number; cursor?: string }) =>
 			`${CATALOG}/v1/users/${p.userId}/bundles/${p.bundleType}`,
 		query: (p) => ({ sortOrder: "Desc", limit: p.limit, cursor: p.cursor ?? "" }),
 		parse: (json) => readPage(json, readBundleEntry),
 	}),
 
 	favorites: defineEndpoint({
-		url: (p: { userId: number; assetType: number; limit: number; cursor?: string }) =>
+		url: (p: { userId: UserId; assetType: number; limit: number; cursor?: string }) =>
 			`${CATALOG}/v1/favorites/users/${p.userId}/favorites/${p.assetType}/assets`,
 		query: (p) => ({ limit: p.limit, cursor: p.cursor }),
 		parse: (json) => readPage(json, readCatalogItem),
 	}),
 
 	favoriteBundles: defineEndpoint({
-		url: (p: { userId: number; bundleType: number; limit: number; cursor?: string }) =>
+		url: (p: { userId: UserId; bundleType: number; limit: number; cursor?: string }) =>
 			`${CATALOG}/v1/favorites/users/${p.userId}/favorites/${p.bundleType}/bundles`,
 		query: (p) => ({ limit: p.limit, cursor: p.cursor ?? "" }),
 		parse: (json) => readPage(json, readBundleEntry),
@@ -157,7 +158,7 @@ export const catalog = {
 
 	/** Creator Store favorites. */
 	storeFavorites: defineEndpoint({
-		url: (p: { userId: number; assetType: number; limit: number; cursor: string }) =>
+		url: (p: { userId: UserId; assetType: number; limit: number; cursor: string }) =>
 			`https://apis.roblox.com/toolbox-service/v1/favorites/user/${p.userId}/${p.assetType}`,
 		query: (p) => ({ limit: p.limit, cursor: p.cursor }),
 		parse: (json) => readPage(json, readStoreFavorite),

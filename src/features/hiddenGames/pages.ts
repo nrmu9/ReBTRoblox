@@ -13,6 +13,7 @@ import {
 	preloadHiddenGames,
 	profileSection,
 } from "@/features/hiddenGames/section"
+import { toUserId, type UserId } from "@/api/ids"
 
 // The section goes under Experiences on a community's About tab, or where they would be.
 const GROUP_ABOUT = "[group-about] .rbx-tab-content"
@@ -190,7 +191,7 @@ const collapse = (section: HTMLElement) => {
 	folding.onfinish = folding.oncancel = () => section.remove()
 }
 
-export const showProfileHiddenGames = (userId: number, signal: AbortSignal): void => {
+export const showProfileHiddenGames = (userId: UserId, signal: AbortSignal): void => {
 	const SECTIONS = ".btr-profile-hidden-games, .btr-native-hidden-games"
 
 	// Undefined until the list is read.
@@ -310,7 +311,7 @@ export const profileHiddenGamesFeature = defineFeature({
 	settings: "profile.hiddenGames",
 	pages: "profile",
 	run({ params, signal }) {
-		const userId = Number(params[0])
+		const userId = toUserId(Number(params[0]))
 
 		if (isId(userId)) {
 			showProfileHiddenGames(userId, signal)

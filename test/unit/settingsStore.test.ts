@@ -2,6 +2,7 @@ import { stored, writes, writeExternally } from "./settingsStorage"
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import type { Migration } from "@/platform/settings/migrations"
+import { toUserId } from "@/api/ids"
 
 // Imported once the fake storage is in: static imports in a shared chunk would load first.
 const { SETTINGS } = await import("@/platform/settings")
@@ -195,7 +196,7 @@ test("a JSON setting is read and written as its value, and stored as text", asyn
 
 	const heard: unknown[] = []
 	const stop = SETTINGS.onChange("profile.watchedUsers", (ids) => heard.push(ids))
-	SETTINGS.set("profile.watchedUsers", [1, 2])
+	SETTINGS.set("profile.watchedUsers", [toUserId(1), toUserId(2)])
 	stop()
 
 	assert.deepEqual(heard, [[1, 2]])
@@ -212,7 +213,7 @@ test("a JSON setting is read and written as its value, and stored as text", asyn
 	SETTINGS.setDynamic("profile.watchedUsers", '[1,"2",-3]')
 	assert.deepEqual(SETTINGS.get("profile.watchedUsers"), [1])
 
-	SETTINGS.set("profile.watchedUsers", [1])
+	SETTINGS.set("profile.watchedUsers", [toUserId(1)])
 	await wait(SAVE_WAIT_MS)
 	assert.equal(writes.length, before + 1)
 	assert.deepEqual(lastSaved().values["profile.watchedUsers"], { v: "[1]" })

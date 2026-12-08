@@ -1,13 +1,14 @@
 import { defineFeature } from "@/runtime/define"
 import { users } from "@/api/cache"
 import { titleWithUsername, titleWithoutUsername } from "@/features/profile/titleName"
+import { toUserId } from "@/api/ids"
 
 export const usernameTitleFeature = defineFeature({
 	id: "usernameTitle",
 	settings: "profile.usernameInTitle",
 	pages: "profile",
 	async run({ params, observe, signal }) {
-		const userId = Number.parseInt(params[0] ?? "", 10)
+		const userId = toUserId(Number.parseInt(params[0] ?? "", 10))
 		const user = Number.isSafeInteger(userId) ? await users.get(userId, { signal }) : null
 
 		if (!user || signal.aborted) {

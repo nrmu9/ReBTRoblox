@@ -4,13 +4,14 @@ import { SETTINGS } from "@/platform/settings"
 import { contentScript } from "@/platform/messaging"
 import { HttpStatus } from "@/api/http"
 import type { PeopleReason } from "@/features/activity/events"
+import type { UserId } from "@/api/ids"
 
 // The background half. The next Roblox page shows these once, in unfriendToast.ts.
 
 export const UNFRIEND_ALERTS_KEY = "unfriendAlerts" satisfies StorageKey
 
 export interface UnfriendAlert {
-	userId: number
+	userId: UserId
 	name: string
 	displayName: string
 	/** They blocked you, which also ends a friendship. */
@@ -45,7 +46,7 @@ const change = <T>(edit: (all: UnfriendAlerts) => T): Promise<T> => {
 	return run
 }
 
-const addWaiting = (userId: number, alerts: UnfriendAlert[]) =>
+const addWaiting = (userId: UserId, alerts: UnfriendAlert[]) =>
 	change((all) => {
 		const waiting = (all[userId] ?? []).filter(
 			(alert) => !alerts.some((added) => added.userId === alert.userId),
@@ -54,7 +55,7 @@ const addWaiting = (userId: number, alerts: UnfriendAlert[]) =>
 		all[userId] = [...waiting, ...alerts].slice(-MOST_WAITING)
 	})
 
-const takeWaiting = (userId: number): Promise<UnfriendAlert[]> =>
+const takeWaiting = (userId: UserId): Promise<UnfriendAlert[]> =>
 	change((all) => {
 		const waiting = all[userId]
 		delete all[userId]
@@ -68,8 +69,8 @@ if (__BACKGROUND__) {
 }
 
 export const queueUnfriendAlerts = async (
-	userId: number,
-	removed: readonly number[],
+	userId: UserId,
+	removed: readonly UserId[],
 	field: PeopleReason | null | undefined,
 ): Promise<void> => {
 	if (!removed.length || !SETTINGS.get("profile.unfriendAlert") || !endedByThem(field)) {

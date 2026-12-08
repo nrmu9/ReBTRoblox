@@ -15,6 +15,7 @@ import { on } from "@/dom/events"
 import { findAll } from "@/dom/query"
 import { textInput } from "@/ui/input"
 import type { Dropdown } from "@/ui/dropdown"
+import { toUserId, type UserId } from "@/api/ids"
 
 export interface CommunityCard extends Community {
 	element: HTMLElement
@@ -96,7 +97,7 @@ const readRoles = (list: readonly GroupMembership[]): Map<number, Role> =>
 const TILE = "[id='collection-carousel-item'], [class*='-carouselItem']"
 
 /** For Roblox's profile layout. Each tile gets its role and the section gets the same controls. */
-export const initRobloxLayoutCommunities = (userId: number, signal: AbortSignal): void => {
+export const initRobloxLayoutCommunities = (userId: UserId, signal: AbortSignal): void => {
 	const roles = memberships(userId).then((found) => readRoles(found ?? []))
 
 	let byGroup = new Map<number, Role>()
@@ -175,7 +176,7 @@ export const robloxLayoutCommunitiesFeature = defineFeature({
 	pages: "profile",
 	live: false,
 	run({ params, settings, signal }) {
-		const userId = Number(params[0])
+		const userId = toUserId(Number(params[0]))
 
 		if (isId(userId) && !settings.isOn("profile.enabled")) {
 			initRobloxLayoutCommunities(userId, signal)

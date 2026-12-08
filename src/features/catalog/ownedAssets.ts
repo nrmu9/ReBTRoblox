@@ -9,6 +9,7 @@ import { loggedInUser } from "@/runtime/user"
 import { delay } from "@/util"
 import { api } from "@/api"
 import { MINUTE, SECOND } from "@/util/time"
+import { toUserId, type UserId } from "@/api/ids"
 
 type Changes = Record<string, boolean>
 
@@ -27,7 +28,7 @@ interface TypeData {
 }
 
 interface CacheData {
-	lastUserId: number | null
+	lastUserId: UserId | null
 	types: Record<string, TypeData>
 }
 
@@ -142,7 +143,7 @@ const OwnerAssetCache = {
 	},
 
 	async request(next: TypeData, populate = false, cursor?: Cursor): Promise<[number[], Cursor]> {
-		const userId = this.data.lastUserId ?? 0
+		const userId = this.data.lastUserId ?? toUserId(0)
 
 		if (next.type === "bundles") {
 			const page = await api.catalog.userBundles({

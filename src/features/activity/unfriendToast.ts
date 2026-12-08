@@ -12,6 +12,7 @@ import { UNFRIEND_ALERTS_KEY, type UnfriendAlert } from "@/features/activity/unf
 import { openActivity } from "@/features/activity/open"
 import { find, req } from "@/dom/query"
 import { on } from "@/dom/events"
+import type { UserId } from "@/api/ids"
 
 // Taken out of storage as shown, and only by a visible tab, so no other tab shows it again.
 
@@ -30,7 +31,7 @@ const isAlert = (value: unknown): value is UnfriendAlert => {
 	)
 }
 
-const loadHeadshots = async (toast: HTMLElement, userIds: number[]) => {
+const loadHeadshots = async (toast: HTMLElement, userIds: UserId[]) => {
 	const urls = await thumbnails.getMany("AvatarHeadShot", userIds, HEADSHOT_SIZE, {
 		format: "Webp",
 		placeholders: true,
@@ -66,7 +67,7 @@ const personRow = (alert: UnfriendAlert) => {
 }
 
 /** Exported so it can be shown with real people to check its look. */
-export const showUnfriendToast = (alerts: UnfriendAlert[], ownUserId: number): HTMLElement | null => {
+export const showUnfriendToast = (alerts: UnfriendAlert[], ownUserId: UserId): HTMLElement | null => {
 	const shown = alerts.filter(isAlert)
 
 	if (!shown.length) {
@@ -121,7 +122,7 @@ export const showUnfriendToast = (alerts: UnfriendAlert[], ownUserId: number): H
 }
 
 /** The background hands them out, so two tabs can't both show them. */
-const takeAlerts = async (ownUserId: number): Promise<UnfriendAlert[]> => {
+const takeAlerts = async (ownUserId: UserId): Promise<UnfriendAlert[]> => {
 	const waiting = (await storage.get(UNFRIEND_ALERTS_KEY))[UNFRIEND_ALERTS_KEY]?.[ownUserId]
 
 	if (!waiting?.length) {

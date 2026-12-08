@@ -24,6 +24,7 @@ import { must } from "@/util"
 import { quietStretches, type QuietStretch } from "@/features/activity/quiet"
 import { DAY } from "@/util/time"
 import { Presence } from "@/api/enums"
+import type { UserId } from "@/api/ids"
 
 /** Joins back to back sightings of a state into one. Who played along moves to its start. */
 export const joinSightings = (segments: PresenceSegment[], together: Together) => {
@@ -61,9 +62,9 @@ export const joinSightings = (segments: PresenceSegment[], together: Together) =
 }
 
 /** The people a session was shared with, by the session's start. */
-type Together = Map<number, Array<{ userId: number; name: string; gone?: boolean }>>
+type Together = Map<number, Array<{ userId: UserId; name: string; gone?: boolean }>>
 
-export const loadTogether = async (userId: number): Promise<Together> => {
+export const loadTogether = async (userId: UserId): Promise<Together> => {
 	const together = await getPlayedTogether(userId)
 	const ids = [...new Set(Object.values(together).flatMap((others) => others.map((other) => other.userId)))]
 	const names = await userNames(ids)

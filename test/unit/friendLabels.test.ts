@@ -17,6 +17,7 @@ import {
 } from "@/features/profile/labelBook"
 import { orderFriends, statusRank } from "@/features/profile/friendSort"
 import { decodeJson, encodeJson } from "@/platform/settings/json"
+import { toUserId } from "@/api/ids"
 
 const made = (book: LabelBook, name: string, color: "red" | "blue" | "green" = "blue") => {
 	const result = addLabel(book, name, color)
@@ -28,9 +29,9 @@ const sample = () => {
 	const family = made(EMPTY_BOOK, "Family", "red")
 	const school = made(family.book, "School", "blue")
 	let book = school.book
-	book = setPersonLabel(book, 10, family.id, true)
-	book = setPersonLabel(book, 10, school.id, true)
-	book = setPersonLabel(book, 20, school.id, true)
+	book = setPersonLabel(book, toUserId(10), family.id, true)
+	book = setPersonLabel(book, toUserId(10), school.id, true)
+	book = setPersonLabel(book, toUserId(20), school.id, true)
 	return { book, family: family.id, school: school.id }
 }
 
@@ -71,22 +72,35 @@ test("people get and lose labels, and are dropped with none left", () => {
 	const { book, family, school } = sample()
 
 	assert.deepEqual(
-		labelsOf(book, 10).map((label) => label.name),
+		labelsOf(book, toUserId(10)).map((label) => label.name),
 		["Family", "School"],
 	)
-	assert.equal(setPersonLabel(book, 10, family, true), book, "giving a label twice changes nothing")
-	assert.equal(setPersonLabel(book, 10, 99, true), book, "a label that doesn't exist changes nothing")
+	assert.equal(
+		setPersonLabel(book, toUserId(10), family, true),
+		book,
+		"giving a label twice changes nothing",
+	)
+	assert.equal(
+		setPersonLabel(book, toUserId(10), 99, true),
+		book,
+		"a label that doesn't exist changes nothing",
+	)
 
-	const without = setPersonLabel(setPersonLabel(book, 10, family, false), 10, school, false)
+	const without = setPersonLabel(
+		setPersonLabel(book, toUserId(10), family, false),
+		toUserId(10),
+		school,
+		false,
+	)
 	assert.equal(without.people.has(10), false)
-	assert.deepEqual(labelsOf(without, 10), [])
+	assert.deepEqual(labelsOf(without, toUserId(10)), [])
 })
 
 test("renaming and recolouring keep who has the label", () => {
 	const { book, school } = sample()
 	const renamed = editLabel(book, school, { name: "Class", color: "green" })
 
-	assert.deepEqual(labelsOf(renamed, 20), [{ id: school, name: "Class", color: "green" }])
+	assert.deepEqual(labelsOf(renamed, toUserId(20)), [{ id: school, name: "Class", color: "green" }])
 	assert.equal(
 		editLabel(book, school, { name: "Family" }).labels[1]?.name,
 		"School",
@@ -120,12 +134,12 @@ test("there is a limit on how many people have labels", () => {
 	let book = start
 
 	for (let userId = 1000; book.people.size < MAX_LABELLED; userId++) {
-		book = setPersonLabel(book, userId, family, true)
+		book = setPersonLabel(book, toUserId(userId), family, true)
 	}
 
-	assert.equal(isFull(book, 5), true)
-	assert.equal(isFull(book, 10), false, "someone with labels can still get more")
-	assert.equal(setPersonLabel(book, 5, family, true), book)
+	assert.equal(isFull(book, toUserId(5)), true)
+	assert.equal(isFull(book, toUserId(10)), false, "someone with labels can still get more")
+	assert.equal(setPersonLabel(book, toUserId(5), family, true), book)
 })
 
 test("the book is stored compactly and reads back the same", () => {

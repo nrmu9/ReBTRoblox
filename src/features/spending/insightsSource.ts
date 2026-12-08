@@ -22,6 +22,7 @@ import {
 	type ScanState,
 } from "@/features/spending/store"
 import { reconcile, TOTALS_WINDOWS, type Totals, type TotalsWindow } from "@/features/spending/reconcile"
+import type { UserId } from "@/api/ids"
 
 // Background only. The Insights tab's numbers are worked out here so the page stays quick.
 
@@ -68,20 +69,20 @@ const LIVE_PATIENCE = 10e3
 
 /** The balance and Roblox's totals for the last day, week and month, read together. */
 export interface LiveTotals {
-	userId: number
+	userId: UserId
 	at: number
 	robux: number
 	totals: Totals
 }
 
 let live: LiveTotals | null = null
-let asking: { userId: number; at: number; answer: Promise<void> } | null = null
+let asking: { userId: UserId; at: number; answer: Promise<void> } | null = null
 
 const liveKept = storage.get("spendingLive").then((data) => {
 	live ??= data.spendingLive ?? null
 })
 
-const readLive = async (userId: number): Promise<void> => {
+const readLive = async (userId: UserId): Promise<void> => {
 	const at = Date.now()
 	const windows = Object.keys(TOTALS_WINDOWS) as TotalsWindow[]
 	const [balance, answers] = await Promise.all([
@@ -110,7 +111,7 @@ const readLive = async (userId: number): Promise<void> => {
 
 /** The last values read, and whether newer ones are on their way. */
 const liveOf = async (
-	userId: number,
+	userId: UserId,
 	wait: boolean,
 ): Promise<{ live: LiveTotals | null; updating: boolean }> => {
 	await liveKept
@@ -198,7 +199,7 @@ const cachedInsights = (records: readonly SpendRecord[], range: InsightsRange, n
 }
 
 export const insightsFor = async (
-	userId: number,
+	userId: UserId,
 	range: InsightsRange,
 	scope: ScanScope,
 ): Promise<InsightsAnswer> => {

@@ -5,6 +5,7 @@ import { ready } from "@/util"
 import { req } from "@/dom/query"
 import { EMPTY_NOTE } from "@/features/profile/layout/template"
 import { field } from "@/api/check"
+import { toUserId } from "@/api/ids"
 
 /** Their inventory page in a frame at the bottom of ReBTRoblox's layout. */
 export const embedInventoryFeature = defineFeature({
@@ -13,7 +14,7 @@ export const embedInventoryFeature = defineFeature({
 	pages: "profile",
 	live: false,
 	async run(ctx) {
-		const userId = Number.parseInt(ctx.params[0] ?? "", 10)
+		const userId = toUserId(Number.parseInt(ctx.params[0] ?? "", 10))
 		const section = Number.isSafeInteger(userId)
 			? await ctx.waitFor(".btr-profile-container div.btr-profile-inventory")
 			: null

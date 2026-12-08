@@ -5,6 +5,7 @@ import { findAll } from "@/dom/query"
 import { injectScript } from "@/platform/messaging"
 import { purchaseClosedEvent } from "@/platform/pageEvents"
 import { getBalance, onBalance } from "@/features/robux/balance"
+import type { UserId } from "@/api/ids"
 
 // The header refetches the balance once the page world asks it to.
 const BALANCE_WAIT_MS = 6000
@@ -24,7 +25,7 @@ const markStoreCards = (productId: string): boolean => {
 	return matched
 }
 
-const markPassPage = (productId: string, userId: number): boolean => {
+const markPassPage = (productId: string, userId: UserId): boolean => {
 	const page = document.querySelector(`#item-container[data-product-id="${productId}"]`)
 
 	if (!page || page.getAttribute("data-asset-type") !== "Game Pass") {
@@ -76,7 +77,7 @@ const markPassPage = (productId: string, userId: number): boolean => {
 }
 
 // Later purchase dialogs read the balance from here, not from the header.
-const syncDialogBalance = (userId: number, price: number) => {
+const syncDialogBalance = (userId: UserId, price: number) => {
 	const data = document.getElementById("ItemPurchaseAjaxData")
 	const before = Number(data?.getAttribute("data-user-balance-robux"))
 
@@ -104,7 +105,7 @@ const syncDialogBalance = (userId: number, price: number) => {
 	})
 }
 
-export const initBuyWithoutReload = (userId: number): void => {
+export const initBuyWithoutReload = (userId: UserId): void => {
 	injectScript.listen(purchaseClosedEvent, (token, kind, id, price) => {
 		// Collectibles are catalog items. The page world refreshes their page itself.
 		let matched = false

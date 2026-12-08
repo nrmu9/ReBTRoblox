@@ -9,6 +9,7 @@ import { SETTINGS } from "@/platform/settings"
 import { on } from "@/dom/events"
 import { findAll, req } from "@/dom/query"
 import { DAY } from "@/util/time"
+import type { UserId } from "@/api/ids"
 
 /** Adds a + when the count is at Roblox's cap. */
 const count = (answer: Promise<number>, cap?: number) =>
@@ -16,7 +17,7 @@ const count = (answer: Promise<number>, cap?: number) =>
 		value === null ? "?" : `${value.toLocaleString()}${cap !== undefined && value >= cap ? "+" : ""}`,
 	)
 
-export const renderYou = async (panel: HTMLElement, ownUserId: number | null): Promise<void> => {
+export const renderYou = async (panel: HTMLElement, ownUserId: UserId | null): Promise<void> => {
 	if (!ownUserId) {
 		panel.replaceChildren(
 			html`<p class="btr-activity-empty">Sign in to Roblox to see your own activity.</p>`,

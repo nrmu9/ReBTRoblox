@@ -7,6 +7,7 @@ import type { MessageAnswer } from "@/platform/messages"
 import { formatNumber } from "@/util"
 import { formatDay, onScanChange, purchasesText, timesText } from "@/features/spending/ui"
 import { loggedInUserPromise } from "@/runtime/user"
+import type { UserId } from "@/api/ids"
 
 type GameSpent = NonNullable<MessageAnswer<"spendingGame">>
 
@@ -32,7 +33,7 @@ const statOf = (spent: GameSpent): HTMLElement => {
 }
 
 export const addGameSpent = async (
-	userId: number,
+	userId: UserId,
 	universeId: number,
 	signal: AbortSignal,
 ): Promise<void> => {

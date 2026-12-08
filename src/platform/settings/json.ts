@@ -40,8 +40,13 @@ export const readStringList = (data: unknown): readonly string[] | null =>
 export const parseStringList = (text: string | undefined): readonly string[] =>
 	parseJson(text, readStringList, [])
 
-export const readIdList = (data: unknown): readonly number[] | null =>
-	Array.isArray(data) ? data.filter(isId) : null
+/** Ids of the kind `is` accepts. */
+export const readIdsOf =
+	<T extends number>(is: (value: unknown) => value is T) =>
+	(data: unknown): readonly T[] | null =>
+		Array.isArray(data) ? data.filter(is) : null
+
+export const readIdList = readIdsOf(isId)
 
 /** Drops values that `read` refuses. */
 export const recordOf =

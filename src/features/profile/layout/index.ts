@@ -10,6 +10,7 @@ import type { Layout } from "@/features/profile/layout/types"
 import { requestProfileData } from "@/features/profile/profileData"
 import { api, orNull } from "@/api"
 import { find } from "@/dom/query"
+import { toUserId } from "@/api/ids"
 
 const PUBLIC_GAMES = 50
 
@@ -54,7 +55,7 @@ export const profileLayoutFeature = defineFeature({
 	live: false,
 	async run(ctx) {
 		const profileId = ctx.params[0] ?? ""
-		const userId = Number.parseInt(profileId, 10)
+		const userId = toUserId(Number.parseInt(profileId, 10))
 		const classic = ctx.settings.isOn("profile.classicLayout")
 
 		void markBody(ctx, classic)

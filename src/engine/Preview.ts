@@ -23,6 +23,7 @@ import { menu, menuItem, type Menu } from "@/ui/menu"
 import { onOutsidePress } from "@/ui/layers"
 import type { RBXInstance } from "@/engine/Parser/ModelParser"
 import { isMesh, isSkinnedMesh } from "@/engine/meshes"
+import { toUserId, type UserId } from "@/api/ids"
 
 type AvatarScene = InstanceType<typeof RBXScene.AvatarScene>
 type Avatar = AvatarScene["avatar"]
@@ -184,7 +185,7 @@ const withBodyColors = ({ bodyColor3s, scales = DEFAULT_SCALES, ...data }: Avata
 })
 
 /** Roblox's default shirt and pants for a user's avatar. Saved outfits' pictures don't get them. */
-async function withDefaultClothing(data: Appearance, userId: number): Promise<Appearance> {
+async function withDefaultClothing(data: Appearance, userId: UserId): Promise<Appearance> {
 	const rules = await getAvatarRules().catch(() => null)
 	const lists = rules?.defaultClothingAssetLists
 	const minDifference = rules?.minimumDeltaEBodyColorDifference
@@ -205,7 +206,7 @@ async function withDefaultClothing(data: Appearance, userId: number): Promise<Ap
 	return { ...data, defaultClothing }
 }
 
-function getPlayerAppearance(userId: number) {
+function getPlayerAppearance(userId: UserId) {
 	return keepIfGood(`user${userId}`, () => api.avatar.ofUser({ userId }))
 		.then(withBodyColors)
 		.then((data) => withDefaultClothing(data, userId))
@@ -458,7 +459,7 @@ export class AvatarPreviewer extends EventEmitter {
 		if (outfitType === "Outfit" && outfitId) {
 			outfitPromise = getOutfitData(outfitId)
 		} else if (outfitType === "Player" && outfitId) {
-			outfitPromise = getPlayerAppearance(outfitId)
+			outfitPromise = getPlayerAppearance(toUserId(outfitId))
 		} else {
 			outfitPromise = getCurrentAppearance()
 		}

@@ -8,14 +8,15 @@ import { renderChanges, renderFriends } from "@/features/activity/logs"
 import { renderStats } from "@/features/activity/stats"
 import { on } from "@/dom/events"
 import { req } from "@/dom/query"
+import type { UserId } from "@/api/ids"
 
-const isWatched = (userId: number): boolean => onList("watched", userId)
+const isWatched = (userId: UserId): boolean => onList("watched", userId)
 
 type Tab = "activity" | "stats" | "friends" | "changes"
 
 /** `isOnline` is asked again on every change, as the profile keeps it current. */
 export const openActivity = async (
-	userId: number,
+	userId: UserId,
 	name: string,
 	isOnline: () => boolean,
 	options: { tab?: Tab; isOwn?: boolean } = {},

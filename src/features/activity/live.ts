@@ -13,6 +13,7 @@ import { setLiveSince } from "@/features/activity/presenceDb"
 import { repeatedPush } from "@/features/activity/requestStep"
 import { SETTINGS } from "@/platform/settings"
 import { friendIdsOf, getPresences } from "@/api/helpers"
+import { toUserId, type UserId } from "@/api/ids"
 
 // Chrome won't send Roblox cookies on an extension's websocket, so MV3 relies on Roblox tabs.
 
@@ -34,7 +35,7 @@ let socket: WebSocket | null = null
 let lastMessage = 0
 let attempts = 0
 let reconnectTimer: ReturnType<typeof setTimeout> | undefined
-let ownUserId: number | null = null
+let ownUserId: UserId | null = null
 
 const enabled = () => SETTINGS.get("profile.lastSeen") && SETTINGS.get("profile.liveTracking")
 
@@ -69,7 +70,7 @@ const recordFriends = async () => {
 const onPresenceChanged = async (notifications: unknown[]) => {
 	const presences: unknown[] = []
 	const starts: Record<number, number> = {}
-	const missing: number[] = []
+	const missing: UserId[] = []
 
 	for (const notification of notifications) {
 		const userId = isRecord(notification) ? notification["UserId"] : null
@@ -96,7 +97,7 @@ const onPresenceChanged = async (notifications: unknown[]) => {
 			presences.push({ ...report, userId: report["userId"] ?? userId })
 		} else {
 			// Some changes leave the report out, and Roblox's pages ask for it.
-			missing.push(userId)
+			missing.push(toUserId(userId))
 		}
 	}
 

@@ -15,6 +15,7 @@ import {
 } from "@/api/check"
 import { defineEndpoint } from "@/api/endpoint"
 import { readTransactionRecord } from "@/api/endpoints/transactions"
+import type { UserId } from "@/api/ids"
 
 const ECONOMY = "https://economy.roblox.com"
 
@@ -53,13 +54,13 @@ export const economy = {
 	}),
 
 	currency: defineEndpoint({
-		url: (p: { userId: number }) => `${ECONOMY}/v1/users/${p.userId}/currency`,
+		url: (p: { userId: UserId }) => `${ECONOMY}/v1/users/${p.userId}/currency`,
 		parse: (json) => (isRecord(json) && isInt(json["robux"]) ? { robux: json["robux"] } : null),
 	}),
 
 	/** Robux in and out by kind, with fields such as salesTotal. */
 	transactionTotals: defineEndpoint({
-		url: (p: { userId: number; timeFrame: "Day" | "Week" | "Month" }) =>
+		url: (p: { userId: UserId; timeFrame: "Day" | "Week" | "Month" }) =>
 			`${ECONOMY}/v2/users/${p.userId}/transaction-totals`,
 		query: (p) => ({ timeFrame: p.timeFrame, transactionType: "summary" }),
 		parse: dict(num),

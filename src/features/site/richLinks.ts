@@ -1,4 +1,4 @@
-import { toPlaceId } from "@/api/ids"
+import { toPlaceId, toUserId } from "@/api/ids"
 import { defineFeature } from "@/runtime/define"
 import { html } from "@/dom/html"
 import { api, orNull } from "@/api"
@@ -35,7 +35,12 @@ const itemNames = async (itemType: CatalogItemType, ids: number[]) =>
 const LOOKUPS: Record<LinkKind, Lookup> = {
 	user: {
 		names: async (ids) =>
-			new Map((await userCache.list(ids)).map((user) => [user.id, user.displayName || user.name])),
+			new Map(
+				(await userCache.list(ids.map(toUserId))).map((user) => [
+					user.id,
+					user.displayName || user.name,
+				]),
+			),
 		icons: (ids) => iconsFrom("AvatarHeadShot", ids, "48x48"),
 	},
 	group: {

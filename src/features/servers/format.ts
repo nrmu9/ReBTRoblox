@@ -3,6 +3,7 @@ import type { ServerDetails, ServerJoinInfo, ServerLocation } from "@/platform/m
 import { DAY, HOUR, MINUTE, SECOND } from "@/util/time"
 import { FULL_STATUSES, JoinStatus } from "@/api/enums"
 import { assertNever } from "@/util/never"
+import { asUserId, toUserId, type UserId } from "@/api/ids"
 
 // No browser APIs, so both the content script and the page world can use them.
 
@@ -48,7 +49,7 @@ export const parseJoinInfo = (joinScript: unknown): ServerJoinInfo | null => {
 		startedAt: claimed,
 		rccVersion: text(script["RccVersion"]),
 		channel: text(script["ChannelName"]),
-		privateServerOwnerId: positiveInt(script["PrivateServerOwnerID"]),
+		privateServerOwnerId: asUserId(positiveInt(script["PrivateServerOwnerID"])),
 	}
 }
 
@@ -188,7 +189,7 @@ export const fullBlock = (players: number, max: number, refusedFull: boolean): "
 export type Launch =
 	| { kind: "server"; placeId: number; jobId: string }
 	| { kind: "private"; placeId: number; accessCode: string | null; linkCode: string | null }
-	| { kind: "follow"; userId: number }
+	| { kind: "follow"; userId: UserId }
 	| { kind: "game"; placeId: number }
 
 /** From "roblox-player:1+launchmode:play+...+placelauncherurl:<encoded url>+...". */
@@ -231,7 +232,7 @@ export const parseLaunch = (link: string): Launch | null => {
 
 	if (request === "RequestFollowUser") {
 		const userId = positiveInt(get("userId"))
-		return userId ? { kind: "follow", userId } : null
+		return userId ? { kind: "follow", userId: toUserId(userId) } : null
 	}
 
 	if (!placeId) {

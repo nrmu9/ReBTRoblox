@@ -1,26 +1,26 @@
 import type { FeatureContext } from "@/runtime/define"
-import { isId } from "@/platform/pageInput"
+import { asUserId, type UserId } from "@/api/ids"
 import { loggedInUserPromise } from "@/runtime/user"
 
 export interface Viewer {
-	me: number
+	me: UserId
 	/** Whose page it is. */
-	userId: number
+	userId: UserId
 	own: boolean
 }
 
 /** Who is looking at whose profile, or null when signed out, on a bad id, or once aborted. */
 export const profileViewer = async ({ params, signal }: FeatureContext): Promise<Viewer | null> => {
-	const userId = Number(params[0])
+	const userId = asUserId(Number(params[0]))
 	const me = await loggedInUserPromise
 
-	return isId(userId) && me > 0 && !signal.aborted ? { me, userId, own: me === userId } : null
+	return userId !== null && me > 0 && !signal.aborted ? { me, userId, own: me === userId } : null
 }
 
 /** The same for a friends list. /users/friends has no id and is your own. */
 export const friendsViewer = async ({ params, signal }: FeatureContext): Promise<Viewer | null> => {
 	const me = await loggedInUserPromise
-	const userId = params[0] === undefined ? me : Number(params[0])
+	const userId = params[0] === undefined ? me : asUserId(Number(params[0]))
 
-	return me > 0 && isId(userId) && !signal.aborted ? { me, userId, own: me === userId } : null
+	return me > 0 && userId !== null && !signal.aborted ? { me, userId, own: me === userId } : null
 }

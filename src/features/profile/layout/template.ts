@@ -1,6 +1,7 @@
 import { html } from "@/dom/html"
 import { findAll } from "@/dom/query"
 import { loading } from "@/ui/spinner"
+import type { UserId } from "@/api/ids"
 
 // As Roblox's own profile sections head their carousels.
 export const SECTION_HEADER = "btr-section-header flex items-center"
@@ -19,7 +20,7 @@ export const STAT_LABEL = "text-body-small content-muted"
 export const STAT_VALUE = "text-title-medium content-emphasis text-truncate-end text-no-wrap"
 
 /** ReBTRoblox's profile with its own sections and placeholders that Roblox's parts move into. */
-export const layoutTemplate = (userId: number): HTMLElement => {
+export const layoutTemplate = (userId: UserId): HTMLElement => {
 	const root = html` <div class="btr-profile-container">
 		<div class="btr-profile-left">
 			<div class="btr-profile-about">

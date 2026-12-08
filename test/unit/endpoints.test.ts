@@ -3,7 +3,7 @@ import assert from "node:assert/strict"
 import { endpointOf, loadEndpoints, type EndpointName, type ParamsOf } from "@/api"
 import { endpointRequest } from "@/api/endpoint"
 import { withQuery } from "@/api/request"
-import { toPlaceId, toUniverseId } from "@/api/ids"
+import { toPlaceId, toUniverseId, toUserId } from "@/api/ids"
 
 await loadEndpoints()
 
@@ -19,11 +19,11 @@ const parse = <N extends EndpointName>(name: N, json: unknown) =>
 test("endpoints ask the same addresses the old raw requests did", () => {
 	const cases: [string, string][] = [
 		[
-			urlOf("badges.ofUser", { userId: 156, limit: 100, sortOrder: "Desc" }),
+			urlOf("badges.ofUser", { userId: toUserId(156), limit: 100, sortOrder: "Desc" }),
 			"https://badges.roblox.com/v1/users/156/badges?limit=100&sortOrder=Desc",
 		],
 		[
-			urlOf("badges.ofUser", { userId: 156, limit: 100, sortOrder: "Desc", cursor: "" }),
+			urlOf("badges.ofUser", { userId: toUserId(156), limit: 100, sortOrder: "Desc", cursor: "" }),
 			"https://badges.roblox.com/v1/users/156/badges?limit=100&sortOrder=Desc&cursor=",
 		],
 		[
@@ -37,7 +37,7 @@ test("endpoints ask the same addresses the old raw requests did", () => {
 			"https://badges.roblox.com/v1/universes/7/badges?languageCode=en_us&limit=100&sortOrder=Asc&cursor=c",
 		],
 		[
-			urlOf("badges.awardedDates", { userId: 1, badgeIds: [2, 3] }),
+			urlOf("badges.awardedDates", { userId: toUserId(1), badgeIds: [2, 3] }),
 			"https://badges.roblox.com/v1/users/1/badges/awarded-dates?badgeIds=2%2C3",
 		],
 		[
@@ -45,7 +45,7 @@ test("endpoints ask the same addresses the old raw requests did", () => {
 			"https://games.roblox.com/v2/groups/5/games?accessFilter=2&limit=50&sortOrder=Desc",
 		],
 		[
-			urlOf("games.ofUser", { userId: 156, limit: 50, cursor: "" }),
+			urlOf("games.ofUser", { userId: toUserId(156), limit: 50, cursor: "" }),
 			"https://games.roblox.com/v2/users/156/games?limit=50&cursor=",
 		],
 		[
@@ -63,11 +63,16 @@ test("endpoints ask the same addresses the old raw requests did", () => {
 			"https://games.roblox.com/v1/games/9/private-servers?limit=100&sortOrder=Desc&excludeFullGames=false",
 		],
 		[
-			urlOf("inventory.isOwned", { userId: 1, itemType: 0, id: 2 }),
+			urlOf("inventory.isOwned", { userId: toUserId(1), itemType: 0, id: 2 }),
 			"https://inventory.roblox.com/v1/users/1/items/0/2/is-owned",
 		],
 		[
-			urlOf("inventory.assets", { userId: 1, assetTypes: ["Hat", "Shirt"], limit: 10, cursor: "" }),
+			urlOf("inventory.assets", {
+				userId: toUserId(1),
+				assetTypes: ["Hat", "Shirt"],
+				limit: 10,
+				cursor: "",
+			}),
 			"https://inventory.roblox.com/v2/users/1/inventory?assetTypes=Hat%2CShirt&sortOrder=Desc&limit=10&cursor=",
 		],
 		[
@@ -75,7 +80,7 @@ test("endpoints ask the same addresses the old raw requests did", () => {
 			"https://avatar.roblox.com/v1/avatar-inventory?sortOption=recentAdded&pageLimit=120",
 		],
 		[
-			urlOf("avatar.outfits", { userId: 1, perPage: 50, cursor: "t" }),
+			urlOf("avatar.outfits", { userId: toUserId(1), perPage: 50, cursor: "t" }),
 			"https://avatar.roblox.com/v2/avatar/users/1/outfits?outfitType=1&page=1&itemsPerPage=50&isEditable=true&paginationToken=t",
 		],
 		[
@@ -99,7 +104,12 @@ test("endpoints ask the same addresses the old raw requests did", () => {
 			"https://economy.roblox.com/v2/groups/8/transactions?limit=100&transactionType=Sale",
 		],
 		[
-			urlOf("transactions.list", { userId: 1, transactionType: "Purchase", limit: 100, cursor: "x" }),
+			urlOf("transactions.list", {
+				userId: toUserId(1),
+				transactionType: "Purchase",
+				limit: 100,
+				cursor: "x",
+			}),
 			"https://apis.roblox.com/transaction-records/v1/users/1/transactions?limit=100&transactionType=Purchase&itemPricingType=PaidAndLimited&cursor=x",
 		],
 		[

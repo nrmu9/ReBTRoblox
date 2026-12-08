@@ -1,10 +1,11 @@
 import { bool, isId, isRecord, listOf, str } from "@/api/check"
 import { defineEndpoint } from "@/api/endpoint"
+import { toUserId, type UserId } from "@/api/ids"
 
 const USERS = "https://users.roblox.com/v1"
 
 export interface RobloxUser {
-	id: number
+	id: UserId
 	name: string
 	displayName: string
 	hasVerifiedBadge: boolean
@@ -27,7 +28,7 @@ export const readUser = (json: unknown): RobloxUser | null => {
 	}
 
 	return {
-		id: json["id"],
+		id: toUserId(json["id"]),
 		name: json["name"],
 		displayName: str(json["displayName"]) || json["name"],
 		hasVerifiedBadge: json["hasVerifiedBadge"] === true,
@@ -55,7 +56,7 @@ export const users = {
 		// CORS may refuse the CSRF header on this host.
 		csrf: false,
 		url: () => `${USERS}/users`,
-		body: (p: { userIds: readonly number[]; excludeBannedUsers?: boolean }) => ({
+		body: (p: { userIds: readonly UserId[]; excludeBannedUsers?: boolean }) => ({
 			userIds: p.userIds,
 			excludeBannedUsers: p.excludeBannedUsers ?? false,
 		}),
@@ -63,7 +64,7 @@ export const users = {
 	}),
 
 	byId: defineEndpoint({
-		url: (p: { userId: number }) => `${USERS}/users/${p.userId}`,
+		url: (p: { userId: UserId }) => `${USERS}/users/${p.userId}`,
 		parse: readDetails,
 	}),
 

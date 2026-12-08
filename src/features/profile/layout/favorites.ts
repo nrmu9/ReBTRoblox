@@ -10,6 +10,7 @@ import { on } from "@/dom/events"
 import { req } from "@/dom/query"
 import type { Page } from "@/api/check"
 import { CreatorType } from "@/api/enums"
+import type { UserId } from "@/api/ids"
 
 const PAGE_SIZE = 6
 const FETCH_SIZE = 100
@@ -61,7 +62,7 @@ const readFavorites = <T>(page: Page<T>, read: (item: T) => Favorite | null): Fa
 })
 
 /** One page of their favorites in a category as card data. Places, creator store assets and catalog items each have their own API. */
-const fetchFavorites = (userId: number, category: number, cursor: string): Promise<FavoritePage> => {
+const fetchFavorites = (userId: UserId, category: number, cursor: string): Promise<FavoritePage> => {
 	if (category === AssetType.Place) {
 		return api.games.favorites({ userId, limit: FETCH_SIZE, cursor }).then((json) =>
 			readFavorites(json, (game) =>

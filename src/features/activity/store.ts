@@ -26,6 +26,7 @@ import {
 	type EventKind,
 	type RecentEvent,
 } from "@/features/activity/events"
+import { toUserId, type UserId } from "@/api/ids"
 
 export { readEvent }
 export type * from "@/features/activity/events"
@@ -34,7 +35,7 @@ export type * from "@/features/activity/events"
 
 export interface PresenceRecord {
 	id?: number
-	userId: number
+	userId: UserId
 	/** 0 offline, 1 on the website, 2 in an experience, 3 in Studio. */
 	type: number
 	/** When this state was first and last seen, epoch ms. */
@@ -77,7 +78,7 @@ export const readPresence = (json: unknown): PresenceRecord | null => {
 	})
 
 	return rest && isInt(userId) && isInt(type) && isTime(from) && isTime(to)
-		? { ...rest, userId, type, from, to }
+		? { ...rest, userId: toUserId(userId), type, from, to }
 		: null
 }
 
@@ -326,7 +327,7 @@ export const newestFirst = (events: ActivityEvent[]): ActivityEvent[] =>
 	events.toSorted((a, b) => b.at - a.at || (b.id ?? 0) - (a.id ?? 0))
 
 export interface FoundName {
-	id: number
+	id: UserId
 	name: string
 	displayName: string
 }
@@ -439,7 +440,7 @@ const cleanPresence = (json: unknown): PresenceRecord | null => {
 	}
 
 	return {
-		userId,
+		userId: toUserId(userId),
 		type,
 		from,
 		to,

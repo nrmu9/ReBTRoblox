@@ -1,15 +1,16 @@
 import { storage } from "@/platform/extensionStorage"
-import { isId, isRecord } from "@/platform/pageInput"
+import { isId, isInt, isRecord } from "@/platform/pageInput"
 import { backgroundScript } from "@/platform/messaging"
 import type { PresenceRecord } from "@/features/activity/store"
 import { changeFor, type UserChange } from "@/features/activity/changes"
+import { toUserId, type UserId } from "@/api/ids"
 
 // Roblox no longer reports last online. Only the background writes, in src/features/activity/presenceDb.ts.
 
 export type PresenceSegment = Omit<PresenceRecord, "id" | "userId">
 
 export interface Observation {
-	userId: number
+	userId: UserId
 	type: number
 	location?: string
 	placeId?: number
@@ -47,14 +48,14 @@ export const recordPresences = (
 		const placeId = presence["rootPlaceId"] || presence["placeId"]
 
 		// Invisible and anything newer are not states to show.
-		if (!Number.isSafeInteger(userId) || typeof type !== "number" || !(type >= 0 && type <= 3)) {
+		if (!isInt(userId) || typeof type !== "number" || !(type >= 0 && type <= 3)) {
 			continue
 		}
 
-		const start = starts?.[userId as number]
+		const start = starts?.[userId]
 
 		observations.push({
-			userId: userId as number,
+			userId: toUserId(userId),
 			type,
 			seen,
 			// Website and Studio are all Roblox says when it has nothing more.
@@ -79,13 +80,13 @@ export const recordPresences = (
 	}
 }
 
-export const getPresenceHistory = async (userId: number): Promise<PresenceSegment[]> =>
+export const getPresenceHistory = async (userId: UserId): Promise<PresenceSegment[]> =>
 	(await backgroundScript.ask("getPresenceHistory", userId)) ?? []
 
-export type PlayedTogether = Record<number, Array<{ userId: number; from: number; to: number }>>
+export type PlayedTogether = Record<number, Array<{ userId: UserId; from: number; to: number }>>
 
 /** Who shared a server with the user, by the start of each of their sessions. */
-export const getPlayedTogether = async (userId: number): Promise<PlayedTogether> =>
+export const getPlayedTogether = async (userId: UserId): Promise<PlayedTogether> =>
 	(await backgroundScript.ask("getPlayedTogether", userId)) ?? {}
 
 /** When each was last seen online on this device, for those ever seen. */
@@ -110,7 +111,7 @@ export const onActivityChange = (
 }
 
 export const onPresenceHistoryChange = (
-	userId: number,
+	userId: UserId,
 	callback: (segments: PresenceSegment[]) => void,
 ): (() => void) =>
 	onActivityChange([userId], (change) => {

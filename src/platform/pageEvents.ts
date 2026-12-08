@@ -1,7 +1,8 @@
 import { arrayOf, asCount, asId, dict, num, oneOf, present, shape, type Reader } from "@/api/check"
 import { PURCHASE_KINDS } from "@/features/robux/purchaseResult"
 import { FRIEND_ACTIONS, type PageEvents } from "@/platform/messages"
-import { isId, isKey, isRecord, isRobloxUrl, isText } from "@/platform/pageInput"
+import { isCount, isId, isKey, isRecord, isRobloxUrl, isText } from "@/platform/pageInput"
+import { asUserId, toUserId, type UserId } from "@/api/ids"
 
 // Any page script can send these events, so a listener names the event with its reader and sees only
 // what the reader kept. The events main.js listens to are here. A page's own are read beside its code.
@@ -120,7 +121,10 @@ const readFriendship = shape({
 const MAX_NOTIFICATIONS = 50
 
 export const initTemplateEvent = pageEvent("initTemplate", key(), text(2_000_000))
-export const ownFriendActionEvent = pageEvent("ownFriendAction", asCount, oneOf(FRIEND_ACTIONS))
+// The other account, or 0 for declining every request at once.
+const friendActionOther: Reader<UserId> = (value) => (isCount(value) ? toUserId(value) : null)
+
+export const ownFriendActionEvent = pageEvent("ownFriendAction", friendActionOther, oneOf(FRIEND_ACTIONS))
 export const robloxResponseEvent = pageEvent("robloxResponse", robloxUrl, { nullable: present })
 // Each presence is checked field by field where it is read.
 export const robloxPresenceLiveEvent = pageEvent(
@@ -136,7 +140,7 @@ export const populateExperimentEvent = pageEvent("populateExperiment", key(), ke
 	map: (value) => value,
 })
 export const onFirstAuthEvent = pageEvent("onFirstAuth", {
-	map: (value) => (isRecord(value) && isId(value["id"]) ? value["id"] : null),
+	map: (value) => (isRecord(value) ? asUserId(value["id"]) : null),
 })
 export const stateChangeEvent = pageEvent("stateChange")
 export const injectErrorEvent = pageEvent("injectError", key(), text(2000))

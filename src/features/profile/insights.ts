@@ -3,6 +3,7 @@ import { Batcher } from "@/api/cache/batcher"
 import { readInsights, type FriendInsight } from "@/features/profile/socialFacts"
 import { readJoinDates } from "@/features/profile/friendRequestFacts"
 import { MINUTE } from "@/util/time"
+import type { UserId } from "@/api/ids"
 
 const INSIGHTS_BATCH = 50
 const INSIGHTS_TTL = 10 * MINUTE
@@ -15,7 +16,7 @@ interface ProfileInsights {
 // The ranking decides which fields come back.
 const RANKING = "tc_info_boost"
 
-const batcher = new Batcher<number, ProfileInsights>({
+const batcher = new Batcher<UserId, ProfileInsights>({
 	max: INSIGHTS_BATCH,
 	ttl: INSIGHTS_TTL,
 	key: String,
@@ -34,10 +35,10 @@ const batcher = new Batcher<number, ProfileInsights>({
 })
 
 /** Null when Roblox has nothing on them, undefined when the request failed. */
-export const friendInsight = (userId: number): Promise<FriendInsight | null | undefined> =>
+export const friendInsight = (userId: UserId): Promise<FriendInsight | null | undefined> =>
 	batcher.get(userId).then((found) => (found ? found.friend : undefined))
 
-export const joinDates = async (userIds: readonly number[]): Promise<ReadonlyMap<number, number>> => {
+export const joinDates = async (userIds: readonly UserId[]): Promise<ReadonlyMap<number, number>> => {
 	const found = await batcher.getMany([...new Set(userIds)])
 	const joined = new Map<number, number>()
 

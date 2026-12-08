@@ -3,7 +3,7 @@ import { isId } from "@/api/check"
 import type { BlockedPage } from "@/api/endpoints/account"
 import type { GroupMembership } from "@/api/endpoints/groups"
 import type { UserInsights } from "@/api/endpoints/profiles"
-import type { UniverseId } from "@/api/ids"
+import type { UniverseId, UserId } from "@/api/ids"
 
 export type LinkKind = "user" | "group" | "place" | "asset" | "bundle"
 
@@ -158,7 +158,7 @@ export const mostPlayedTogether = (users: readonly UserInsights[], userId: numbe
 	return null
 }
 
-export const readBlocked = ({ data }: BlockedPage): { ids: number[]; cursor: string } => {
+export const readBlocked = ({ data }: BlockedPage): { ids: UserId[]; cursor: string } => {
 	const listed = data.blockedUsers?.map((user) => user.blockedUserId) ?? data.blockedUserIds ?? []
 	return { ids: [...new Set(listed)], cursor: data.cursor }
 }

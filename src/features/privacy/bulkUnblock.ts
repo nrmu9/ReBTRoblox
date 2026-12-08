@@ -12,6 +12,7 @@ import { getHeadshots } from "@/features/profile/social"
 import { readBlocked } from "@/features/social/parse"
 import { on } from "@/dom/events"
 import { closestTo, findAll, req } from "@/dom/query"
+import type { UserId } from "@/api/ids"
 
 // Unblocking is limited more tightly than most writes, so these go slower.
 const UNBLOCK_GAP = 1200
@@ -19,8 +20,8 @@ const UNBLOCK_GAP = 1200
 const MAX_PAGES = 20
 const PEOPLE = ["person", "people"] as const
 
-const blockedIds = async (): Promise<number[] | null> => {
-	const ids: number[] = []
+const blockedIds = async (): Promise<UserId[] | null> => {
+	const ids: UserId[] = []
 	let cursor = ""
 
 	for (let page = 0; page < MAX_PAGES; page++) {
@@ -49,7 +50,7 @@ export const initBulkUnblock = (): void => {
 	const unblocked = new Set<number>()
 	let selecting = false
 	let loading = false
-	let users: Map<string, BulkItem> | null = null
+	let users: Map<string, BulkItem<UserId>> | null = null
 
 	// Holds the load error, and Select when the heading is missing.
 	const head = html`<div class="btr-unblock-bar">
@@ -165,7 +166,9 @@ export const initBulkUnblock = (): void => {
 	})
 
 	on(go, "click", () => {
-		const byId = new Map([...(users?.values() ?? [])].map((user) => [user.id, user]))
+		const byId = new Map<number, BulkItem<UserId>>(
+			[...(users?.values() ?? [])].map((user) => [user.id, user]),
+		)
 		const items = [...selected].flatMap((id) => byId.get(id) ?? [])
 
 		if (!items.length) {

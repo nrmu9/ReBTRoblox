@@ -8,17 +8,20 @@ import { ready } from "@/util"
 import { waitFor } from "@/dom/watch"
 import { MINUTE, SECOND } from "@/util/time"
 import { HttpStatus } from "@/api/http"
+import { toUserId, type UserId } from "@/api/ids"
+
+const SIGNED_OUT = toUserId(-1)
 
 /** -1 when signed out or not known yet. */
-export let loggedInUser = -1
+export let loggedInUser = SIGNED_OUT
 
 /** Resolves once the signed-in user is known. -1 when signed out. */
-export const loggedInUserPromise = deferredPromise<number>()
+export const loggedInUserPromise = deferredPromise<UserId>()
 
 // The new shell takes at most this long to show the link to the user's own profile.
 const SHELL_LINK_WAIT = 10 * SECOND
 
-const settle = (userId: number): void => {
+const settle = (userId: UserId): void => {
 	loggedInUser = userId
 	loggedInUserPromise.$resolve(userId)
 }
@@ -28,7 +31,7 @@ export const watchSignedInUser = (): void => {
 	void waitFor('head meta[name="user-data"]').then((meta) => {
 		if (meta) {
 			const userId = Number(meta.dataset["userid"])
-			settle(Number.isSafeInteger(userId) ? userId : -1)
+			settle(Number.isSafeInteger(userId) ? toUserId(userId) : SIGNED_OUT)
 		}
 	})
 
@@ -36,15 +39,15 @@ export const watchSignedInUser = (): void => {
 		const userId = Number(link?.getAttribute("href")?.split("/")[2])
 
 		if (link && isNewShell() && Number.isSafeInteger(userId) && userId > 0) {
-			settle(userId)
+			settle(toUserId(userId))
 		}
 	})
 
 	ready(() => {
 		if (!isNewShell() || !document.body.classList.contains("logged-in")) {
-			loggedInUserPromise.$resolve(-1)
+			loggedInUserPromise.$resolve(SIGNED_OUT)
 		} else {
-			setTimeout(() => loggedInUserPromise.$resolve(-1), SHELL_LINK_WAIT)
+			setTimeout(() => loggedInUserPromise.$resolve(SIGNED_OUT), SHELL_LINK_WAIT)
 		}
 	})
 }
@@ -58,7 +61,7 @@ export const watchCreateSignedInUser = (wait: (ms: number) => Promise<void> = de
 
 	let known = false
 
-	const found = (userId: number) => {
+	const found = (userId: UserId) => {
 		if (!known) {
 			known = true
 			settle(userId)
@@ -84,7 +87,7 @@ export const watchCreateSignedInUser = (wait: (ms: number) => Promise<void> = de
 				found((await api.users.authenticated()).id)
 			} catch (err) {
 				if (isApiError(err) && err.status === HttpStatus.Unauthorized) {
-					found(-1)
+					found(SIGNED_OUT)
 				}
 			}
 		}

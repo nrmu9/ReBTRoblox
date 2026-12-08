@@ -21,6 +21,7 @@ import type { GroupTotal, SpendRecord, Total } from "@/features/spending/data"
 import type { SpendingSummary } from "@/features/spending/scan"
 import type { RecentGame } from "@/features/home/continueOrder"
 import type { InjectedFunctions } from "@/pageWorld/functions"
+import type { UserId } from "@/api/ids"
 
 type Nothing = void
 
@@ -51,7 +52,7 @@ export interface ServerJoinInfo {
 	rccVersion: string | null
 	/** Empty for the normal release channel. */
 	channel: string | null
-	privateServerOwnerId: number | null
+	privateServerOwnerId: UserId | null
 }
 
 export type ServerAddress =
@@ -61,7 +62,7 @@ export type ServerAddress =
 
 export type JoinLookup =
 	| { kind: "private"; placeId: number; accessCode: string | null; linkCode: string | null }
-	| { kind: "follow"; userId: number }
+	| { kind: "follow"; userId: UserId }
 	| { kind: "game"; placeId: number }
 
 export interface BlogPost {
@@ -89,7 +90,7 @@ export interface BackgroundMessages {
 	getServerAddress: { data: { placeId: number; jobId: string }; answer: ServerAddress }
 	getJoinInfo: { data: JoinLookup; answer: ServerAddress }
 	/** Holds a slot in this user's server while Instant Join launches the client. */
-	instantJoinReserve: { data: number; answer: Nothing }
+	instantJoinReserve: { data: UserId; answer: Nothing }
 	/** The game this tab was redirected from to Roblox's error page, if any. */
 	privateGameRedirect: { data: Nothing; answer: number | null }
 
@@ -97,10 +98,10 @@ export interface BackgroundMessages {
 	errorLogClear: { data: Nothing; answer: Nothing }
 
 	friendshipLive: { data: FriendshipNotification[]; answer: Nothing }
-	ownFriendAction: { data: { otherId: number; action: FriendAction }; answer: Nothing }
+	ownFriendAction: { data: { otherId: UserId; action: FriendAction }; answer: Nothing }
 	/** Takes the waiting unfriend alerts for this account so only one tab shows them. */
 	unfriendAlertsTake: {
-		data: number
+		data: UserId
 		answer: import("@/features/activity/unfriendAlert").UnfriendAlert[]
 	}
 
@@ -122,7 +123,7 @@ export interface BackgroundMessages {
 		data: { before?: number | undefined; beforeId?: number | undefined; limit?: number }
 		answer: Awaited<ReturnType<typeof getRecentEvents>> | null
 	}
-	activityKnownNames: { data: number[]; answer: FoundName[] | null }
+	activityKnownNames: { data: UserId[]; answer: FoundName[] | null }
 	activityFillNames: { data: EventNames[]; answer: Nothing | null }
 	activityExportPage: {
 		data: { store: "presence" | "events"; after: number; limit: number }
@@ -132,21 +133,21 @@ export interface BackgroundMessages {
 		data: { importId: string; store: "presence" | "events"; records: unknown[] }
 		answer: Awaited<ReturnType<typeof importPage>> | null
 	}
-	activityRefresh: { data: number; answer: Nothing }
+	activityRefresh: { data: UserId; answer: Nothing }
 	activityForceCheck: { data: ForceTarget; answer: ForceResult }
-	activityChecks: { data: number; answer: CheckTimes }
+	activityChecks: { data: UserId; answer: CheckTimes }
 
 	/** By signed-in user id. These answer null when the database fails. */
-	spendingRefresh: { data: number; answer: Nothing | null }
-	spendingSummary: { data: number; answer: SpendingSummary | null }
+	spendingRefresh: { data: UserId; answer: Nothing | null }
+	spendingSummary: { data: UserId; answer: SpendingSummary | null }
 	spendingGroups: {
-		data: { userId: number; from?: number | undefined; to?: number | undefined }
+		data: { userId: UserId; from?: number | undefined; to?: number | undefined }
 		answer: { total: Total; creators: GroupTotal[]; experiences: GroupTotal[] } | null
 	}
 	/** Newest first. creator looks like "User:1". */
 	spendingPurchases: {
 		data: {
-			userId: number
+			userId: UserId
 			creator?: string | undefined
 			universeId?: number | undefined
 			from?: number | undefined
@@ -157,14 +158,14 @@ export interface BackgroundMessages {
 	spendingInsights: {
 		/** Without wait, the balance and Roblox's totals may be the last ones read. */
 		data: {
-			userId: number
+			userId: UserId
 			range: import("@/features/spending/history").InsightsRange
 			wait?: boolean
 		}
 		answer: import("@/features/spending/insightsSource").InsightsAnswer | null
 	}
 	spendingGame: {
-		data: { userId: number; universeId: number }
+		data: { userId: UserId; universeId: number }
 		answer:
 			| (Total & {
 					last: number | null
@@ -173,16 +174,16 @@ export interface BackgroundMessages {
 			  })
 			| null
 	}
-	earningsRefresh: { data: number; answer: Nothing | null }
-	earningsSummary: { data: number; answer: import("@/features/spending/earnings").EarningsSummary | null }
+	earningsRefresh: { data: UserId; answer: Nothing | null }
+	earningsSummary: { data: UserId; answer: import("@/features/spending/earnings").EarningsSummary | null }
 	earningsGroups: {
-		data: { userId: number; from?: number | undefined; to?: number | undefined }
+		data: { userId: UserId; from?: number | undefined; to?: number | undefined }
 		answer: import("@/features/spending/earnings").EarningsGroups | null
 	}
 	/** Newest first. key is the entry's key in that list. */
 	earningsRecords: {
 		data: {
-			userId: number
+			userId: UserId
 			list: import("@/features/spending/earnData").RevenueList
 			key: string
 			from?: number | undefined
@@ -192,7 +193,7 @@ export interface BackgroundMessages {
 	}
 	/** refresh reads the newest sales again if they weren't read in the last few minutes. */
 	earningsPending: {
-		data: { userId: number; refresh: boolean }
+		data: { userId: UserId; refresh: boolean }
 		answer: import("@/features/spending/earnings").PendingAnswer | null
 	}
 	/** By community id. Null when its sales can't be read. */

@@ -30,6 +30,7 @@ import { addProfileMenuItem } from "@/features/profile/profileMenu"
 import { loggedInUserPromise } from "@/runtime/user"
 import { find, req } from "@/dom/query"
 import { on } from "@/dom/events"
+import type { UserId } from "@/api/ids"
 
 const loadRenderer = () => import("@/features/avatar/outfitRender")
 
@@ -48,7 +49,7 @@ const savedOutfit = (outfit: Outfit): Shown => ({
 	empty: "This outfit has no items.",
 })
 
-const wornNow = (userId: number): Shown => {
+const wornNow = (userId: UserId): Shown => {
 	let worn: Promise<OutfitItem[] | null> | null = null
 
 	return {
@@ -165,7 +166,7 @@ const showOutfit = async (
 	)
 }
 
-const openOutfits = async (userId: number) => {
+const openOutfits = async (userId: UserId) => {
 	let title = "Outfits"
 	const dialog = openOutfitDialog(title)
 	dialog.body.append(dialogMessage("Loading outfits…"))
@@ -250,7 +251,7 @@ const openOutfits = async (userId: number) => {
 	}
 }
 
-export const addOutfitsViewer = (userId: number, signal: AbortSignal): void => {
+export const addOutfitsViewer = (userId: UserId, signal: AbortSignal): void => {
 	addProfileMenuItem(
 		userId,
 		{

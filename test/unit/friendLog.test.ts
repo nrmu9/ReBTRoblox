@@ -10,12 +10,13 @@ import {
 } from "@/features/activity/requestStep"
 import { placeIn } from "@/features/activity/store"
 import type { PeopleEvent, PeopleKind, PeopleReason } from "@/features/activity/events"
+import { toUserId } from "@/api/ids"
 
 const event = (kind: PeopleKind, field?: PeopleReason): PeopleEvent => ({
 	userId: 1,
 	at: 0,
 	kind,
-	otherId: 2,
+	otherId: toUserId(2),
 	...(field ? { field } : {}),
 })
 
@@ -95,7 +96,7 @@ test("old entries are pruned from maps the background keeps", () => {
 })
 
 test("imported presence goes where it fits and skips time already recorded", () => {
-	const record = (from: number, to: number) => ({ userId: 1, type: 1, from, to })
+	const record = (from: number, to: number) => ({ userId: toUserId(1), type: 1, from, to })
 	const sorted = [record(0, 10), record(20, 30), record(40, 50)]
 
 	assert.deepEqual(placeIn(sorted, record(10, 20)), { overlaps: false, at: 1 })

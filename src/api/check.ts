@@ -89,9 +89,6 @@ export const readPage = <T, J>(
 	return list && isRecord(record) ? { items: list, next: str(record[next]) ?? "" } : null
 }
 
-export const readIdItem = (item: unknown): number | null =>
-	isRecord(item) && isId(item["id"]) ? item["id"] : null
-
 /** Null means the value isn't what was asked for. */
 export type Reader<T> = (value: unknown) => T | null
 

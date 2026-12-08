@@ -17,6 +17,7 @@ import {
 	type Reader,
 } from "@/api/check"
 import { defineEndpoint } from "@/api/endpoint"
+import type { UserId } from "@/api/ids"
 
 const AVATAR = "https://avatar.roblox.com"
 
@@ -161,12 +162,12 @@ export const avatar = {
 	}),
 
 	ofUser: defineEndpoint({
-		url: (p: { userId: number }) => `${AVATAR}/v2/avatar/users/${p.userId}/avatar`,
+		url: (p: { userId: UserId }) => `${AVATAR}/v2/avatar/users/${p.userId}/avatar`,
 		parse: readAppearance,
 	}),
 
 	wearing: defineEndpoint({
-		url: (p: { userId: number }) => `${AVATAR}/v1/users/${p.userId}/currently-wearing`,
+		url: (p: { userId: UserId }) => `${AVATAR}/v1/users/${p.userId}/currently-wearing`,
 		parse: (json) => {
 			const ids = isRecord(json) ? json["assetIds"] : null
 			return Array.isArray(ids) ? ids.filter(isId) : null
@@ -186,7 +187,7 @@ export const avatar = {
 
 	/** Saved outfits as the editor's Creations tab lists them. */
 	outfits: defineEndpoint({
-		url: (p: { userId: number; perPage: number; cursor?: string }) =>
+		url: (p: { userId: UserId; perPage: number; cursor?: string }) =>
 			`${AVATAR}/v2/avatar/users/${p.userId}/outfits`,
 		query: (p) => ({
 			outfitType: 1,

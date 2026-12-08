@@ -1,4 +1,4 @@
-import type { PlaceId, UniverseId } from "@/api/ids"
+import type { PlaceId, UniverseId, UserId } from "@/api/ids"
 import { heldSpace, keepSpace } from "@/dom/holdSpace"
 import { api, orNull, succeeded } from "@/api"
 import { confirm } from "@/ui/dialog"
@@ -191,7 +191,7 @@ const transition = (item: HTMLElement, open: boolean, instant = false) => {
 
 const fillItem = async (
 	item: HTMLElement,
-	userId: number,
+	userId: UserId,
 	universeId: UniverseId,
 	gameDetails: GameDetails,
 ) => {

@@ -22,6 +22,7 @@ import {
 } from "@/features/spending/ui"
 import { req, find } from "@/dom/query"
 import { button } from "@/ui/button"
+import type { UserId } from "@/api/ids"
 
 const PRICES_KEY = "spendingPrices"
 const PRICES_FOR = 24 * 60 * 60e3
@@ -140,7 +141,7 @@ const render = (dialog: Dialog, summary: SpendingSummary, prices: RobuxPrices | 
 	)
 }
 
-const openTotalSpent = (userId: number) => {
+const openTotalSpent = (userId: UserId) => {
 	const controller = new AbortController()
 	const dialog = openDialog("Total Spent", () => controller.abort())
 	dialog.body.append(statusLine(LOADING))
@@ -166,7 +167,7 @@ const openTotalSpent = (userId: number) => {
 	onScanChange(userId, () => void load(), controller.signal)
 }
 
-export const initTotalSpent = (userId: number, signal: AbortSignal): void => {
+export const initTotalSpent = (userId: UserId, signal: AbortSignal): void => {
 	watch(
 		"#transactions-web-app .dropdown-container.container-header",
 		(filters) => {

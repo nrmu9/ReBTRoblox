@@ -1,5 +1,6 @@
-import { asInt, bool, list, looseId, num, opt, shape, str, type Read, type Reader } from "@/api/check"
+import { asInt, bool, list, num, opt, shape, str, type Read, type Reader } from "@/api/check"
 import { defineEndpoint } from "@/api/endpoint"
+import { looseUserId } from "@/api/ids"
 
 /** An int64 sent as a string or a number. */
 const int64: Reader<string | number> = (value) => str(value) ?? num(value)
@@ -35,7 +36,7 @@ export type VoiceSettingsResponse = Read<typeof readVoiceSettings>
 const readMessage = shape({
 	id: str,
 	content: opt(str, null),
-	sender_user_id: looseId,
+	sender_user_id: looseUserId,
 	created_at: str,
 	type: str,
 	is_deleted: opt(bool, false),

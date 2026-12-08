@@ -3,6 +3,7 @@ import { Batcher, type Ask } from "@/api/cache/batcher"
 import { BATCH } from "@/api/batches"
 import type { AwardedDate } from "@/api/endpoints/badges"
 import { MINUTE } from "@/util/time"
+import { toUserId, type UserId } from "@/api/ids"
 
 // Roblox allows about 10 awarded dates calls a minute. Badges are rarely won while a page is open.
 const AWARDED_TTL = 15 * MINUTE
@@ -11,7 +12,7 @@ const AWARDED_TTL = 15 * MINUTE
 export type Awarded = string | false
 
 interface AwardedKey {
-	userId: number
+	userId: UserId
 	badgeId: number
 }
 
@@ -32,7 +33,7 @@ const batcher = new Batcher<AwardedKey, Awarded>({
 	key: keyOf,
 	group: ({ userId }) => String(userId),
 	load: async (keys) => {
-		const userId = keys[0]?.userId ?? 0
+		const userId = keys[0]?.userId ?? toUserId(0)
 		const badgeIds = keys.map((key) => key.badgeId)
 		const found = await api.badges.awardedDates({ userId, badgeIds })
 
@@ -43,11 +44,11 @@ const batcher = new Batcher<AwardedKey, Awarded>({
 })
 
 export const awarded = {
-	get: (userId: number, badgeId: number, ask?: Ask): Promise<Awarded | null> =>
+	get: (userId: UserId, badgeId: number, ask?: Ask): Promise<Awarded | null> =>
 		batcher.get({ userId, badgeId }, ask),
 
 	getMany: async (
-		userId: number,
+		userId: UserId,
 		badgeIds: readonly number[],
 		ask?: Ask,
 	): Promise<Map<number, Awarded>> => {

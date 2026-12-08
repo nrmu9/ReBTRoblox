@@ -13,6 +13,7 @@ import {
 	viewRequests,
 	type FriendRequest,
 } from "@/features/profile/friendRequestFacts"
+import { toUserId } from "@/api/ids"
 
 await loadEndpoints()
 
@@ -22,9 +23,9 @@ const joinDatesOf = (json: unknown) => readJoinDates(endpointOf("profiles.insigh
 const DAY = 24 * 60 * 60e3
 const NOW = Date.UTC(2026, 10, 29, 12)
 
-const request = (userId: number, extra: Partial<FriendRequest> = {}): FriendRequest => ({
-	userId,
-	sentAt: NOW - userId * DAY,
+const request = (id: number, extra: Partial<FriendRequest> = {}): FriendRequest => ({
+	userId: toUserId(id),
+	sentAt: NOW - id * DAY,
 	origin: null,
 	fromExperience: false,
 	mutuals: 0,

@@ -5,6 +5,7 @@ import { ownFriends, presence, thumbnails, users, type ThumbType as AnyThumbType
 import { AnswerCache, type CatalogPrice, type Friend } from "@/features/search/match"
 import { DAY } from "@/util/time"
 import type { CreatorType } from "@/api/enums"
+import type { UserId } from "@/api/ids"
 
 const CACHED_QUERIES = 50
 
@@ -236,7 +237,7 @@ export const knownFriends = (): Friend[] => {
 }
 
 /** Brings the list up to date and only asks names for friends it hasn't seen. */
-export const updateFriends = (me: number): Promise<Friend[]> => {
+export const updateFriends = (me: UserId): Promise<Friend[]> => {
 	friendsUpdate ??= (async () => {
 		const ids = await ownFriends.ids(me)
 
@@ -286,7 +287,7 @@ export interface FoundPresence {
 	placeId: number | null
 }
 
-export const getPresences = (userIds: readonly number[]): Map<number, Promise<FoundPresence | null>> => {
+export const getPresences = (userIds: readonly UserId[]): Map<number, Promise<FoundPresence | null>> => {
 	const found = presence.getMany(userIds)
 
 	return new Map(

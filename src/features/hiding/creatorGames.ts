@@ -11,6 +11,7 @@ import {
 import { CREATOR_GAMES_KEY, creatorGamesStored, hiddenEntries, shownEntries } from "@/features/hiding/store"
 import { DAY, MINUTE } from "@/util/time"
 import { AccessFilter } from "@/api/enums"
+import { toUserId } from "@/api/ids"
 
 // Roblox's game lists don't say who made each game, so a listed creator's games are read here by id.
 
@@ -39,7 +40,12 @@ const publicGames = async (creator: HideEntry & { kind: CreatorKind }): Promise<
 		creator.kind === "user"
 			? await pages(
 					api.games.ofUser,
-					{ userId: creator.id, accessFilter: AccessFilter.Public, limit: 50, sortOrder: "Desc" },
+					{
+						userId: toUserId(creator.id),
+						accessFilter: AccessFilter.Public,
+						limit: 50,
+						sortOrder: "Desc",
+					},
 					{ maxPages: MOST_PAGES },
 				)
 			: await pages(

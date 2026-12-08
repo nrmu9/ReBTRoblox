@@ -4,6 +4,7 @@ import { byIdService, mapBy } from "@/api/cache/byId"
 import type { RobloxPresence } from "@/api/endpoints/presence"
 import { BATCH } from "@/api/batches"
 import { SECOND } from "@/util/time"
+import type { UserId } from "@/api/ids"
 
 // Kept briefly so someone joining a game shows soon. Ask with `fresh` when it must be current.
 const PRESENCE_TTL = 30 * SECOND
@@ -14,7 +15,7 @@ const fetchedListeners = new Set<(presences: RobloxPresence[]) => void>()
 
 export const presence = {
 	...byIdService(
-		new Batcher<number, RobloxPresence>({
+		new Batcher<UserId, RobloxPresence>({
 			max: BATCH.presence,
 			ttl: PRESENCE_TTL,
 			key: String,

@@ -3,9 +3,10 @@ import type { FriendRequestEntry } from "@/api/endpoints/friends"
 import type { UserInsights } from "@/api/endpoints/profiles"
 import { assertNever } from "@/util/never"
 import { DAY, HOUR, MINUTE } from "@/util/time"
+import type { UserId } from "@/api/ids"
 
 export interface FriendRequest {
-	userId: number
+	userId: UserId
 	/** When it was sent, in ms. */
 	sentAt: number | null
 	/** Where it was sent from, numbered as Roblox's profile insights number it. */

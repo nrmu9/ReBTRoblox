@@ -16,7 +16,7 @@ import {
 	type Reader,
 } from "@/api/check"
 import { defineEndpoint } from "@/api/endpoint"
-import { looseUniverseId } from "@/api/ids"
+import { isUserId, looseUniverseId, looseUserId, toUserId, type UserId } from "@/api/ids"
 import { SECOND } from "@/util/time"
 
 export type EntityType = "Asset" | "Bundle"
@@ -28,8 +28,8 @@ const protoTime: Reader<number> = (value) => {
 }
 
 /** A record keyed by user id, as mutual friends come. */
-const idKeys: Reader<number[]> = (value) =>
-	isRecord(value) ? Object.keys(value).map(Number).filter(isId) : null
+const idKeys: Reader<UserId[]> = (value) =>
+	isRecord(value) ? Object.keys(value).map(Number).filter(isUserId) : null
 
 const readInsight = shape({
 	insightCase: asInt,
@@ -43,7 +43,7 @@ const readInsight = shape({
 export type ProfileInsight = Read<typeof readInsight>
 
 const readUserInsights = shape({
-	targetUser: looseId,
+	targetUser: looseUserId,
 	profileInsights: list(readInsight),
 })
 
@@ -92,14 +92,14 @@ export type ProfileComponent = keyof ProfileComponents
 
 /** Roblox's profiles/get answer, with the components the features read. */
 export const readProfile = shape({
-	profileId: looseId,
+	profileId: looseUserId,
 	components: opt(readComponents, {}),
 })
 
 export type ProfileJson = Read<typeof readProfile>
 
 const readProfileDetails = shape({
-	userId: looseId,
+	userId: looseUserId,
 	names: opt(shape({ username: opt(str), combinedName: opt(str) }), {}),
 	isVerified: opt(bool, false),
 })
@@ -107,7 +107,7 @@ const readProfileDetails = shape({
 export type ProfileDetails = Read<typeof readProfileDetails>
 
 const readOwners = shape({
-	connections: list(shape({ id: looseId })),
+	connections: list(shape({ id: looseUserId })),
 	totalCount: opt(asCount, 0),
 	cursor: opt(str, ""),
 })
@@ -118,11 +118,11 @@ export const profiles = {
 	/** From Roblox's talent service. Most people have no record. */
 	idVerification: defineEndpoint({
 		url: () => "https://apis.roblox.com/talent/v1/users/verification",
-		query: (p: { userIds: readonly number[] }) => ({ userIds: p.userIds.join(",") }),
+		query: (p: { userIds: readonly UserId[] }) => ({ userIds: p.userIds.join(",") }),
 		parse: (json) =>
 			listOf(json, "data", (item) =>
 				isRecord(item) && isId(item["userId"]) && typeof item["isVerified"] === "boolean"
-					? { userId: item["userId"], isVerified: item["isVerified"] }
+					? { userId: toUserId(item["userId"]), isVerified: item["isVerified"] }
 					: null,
 			),
 	}),
@@ -132,7 +132,7 @@ export const profiles = {
 		method: "POST",
 		write: false,
 		url: () => "https://apis.roblox.com/profile-insights-api/v1/multiProfileInsights",
-		body: (p: { userIds: readonly number[]; rankingStrategy: string }) => ({
+		body: (p: { userIds: readonly UserId[]; rankingStrategy: string }) => ({
 			userIds: p.userIds.map(String),
 			rankingStrategy: p.rankingStrategy,
 		}),
@@ -144,7 +144,7 @@ export const profiles = {
 		method: "POST",
 		write: false,
 		url: () => "https://apis.roblox.com/profile-platform-api/v1/profiles/get",
-		body: (p: { userId: number; components: readonly ProfileComponent[] }) => ({
+		body: (p: { userId: UserId; components: readonly ProfileComponent[] }) => ({
 			profileId: String(p.userId),
 			profileType: "User",
 			components: p.components.map((component) => ({ component })),
@@ -157,7 +157,7 @@ export const profiles = {
 		method: "POST",
 		write: false,
 		url: () => "https://apis.roblox.com/user-profile-api/v1/user/profiles/get-profiles",
-		body: (p: { userIds: readonly number[]; fields: readonly string[] }) => ({
+		body: (p: { userIds: readonly UserId[]; fields: readonly string[] }) => ({
 			userIds: p.userIds,
 			fields: p.fields,
 		}),

@@ -4,14 +4,15 @@ import type { RobloxUser } from "@/api/endpoints/users"
 import { btrLocalStorage } from "@/platform/localStorage"
 import { friendIdsOf } from "@/api/helpers"
 import { MINUTE } from "@/util/time"
+import type { UserId } from "@/api/ids"
 
 // Shared across this site's tabs for a few minutes.
 const FRIENDS_TTL = 5 * MINUTE
-const storageKey = (me: number) => `friendIds-${me}` as const
+const storageKey = (me: UserId) => `friendIds-${me}` as const
 
 const FRIEND_WRITES: readonly EndpointName[] = ["friends.unfriend", "friends.acceptRequest"]
 
-let current: { me: number; at: number; ids: Promise<number[] | null> } | null = null
+let current: { me: UserId; at: number; ids: Promise<UserId[] | null> } | null = null
 
 const forget = () => {
 	if (current) {
@@ -27,7 +28,7 @@ onWrite((name) => {
 })
 
 // An empty list isn't stored. A first friend added on Roblox's own pages would otherwise stay hidden for minutes.
-const load = async (me: number): Promise<number[] | null> => {
+const load = async (me: UserId): Promise<UserId[] | null> => {
 	const stored = btrLocalStorage.getItem(storageKey(me))
 
 	if (stored?.length) {
@@ -45,12 +46,12 @@ const load = async (me: number): Promise<number[] | null> => {
 
 export const ownFriends = {
 	/** Null if any page of the list failed. */
-	ids(me: number): Promise<number[] | null> {
+	ids(me: UserId): Promise<UserId[] | null> {
 		if (current?.me === me && Date.now() - current.at < FRIENDS_TTL) {
 			return current.ids
 		}
 
-		const entry = { me, at: Date.now(), ids: Promise.resolve<number[] | null>(null) }
+		const entry = { me, at: Date.now(), ids: Promise.resolve<UserId[] | null>(null) }
 		current = entry
 		entry.ids = load(me).then((ids) => {
 			if (!ids && current === entry) {
@@ -62,7 +63,7 @@ export const ownFriends = {
 		return entry.ids
 	},
 
-	async users(me: number): Promise<RobloxUser[] | null> {
+	async users(me: UserId): Promise<RobloxUser[] | null> {
 		const ids = await this.ids(me)
 		return ids && (await users.list(ids))
 	},

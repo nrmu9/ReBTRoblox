@@ -4,11 +4,12 @@ import { waitForRobloxResponse } from "@/api/robloxResponses"
 import { btrLocalStorage } from "@/platform/localStorage"
 import { loggedInUserPromise } from "@/runtime/user"
 import { MINUTE } from "@/util/time"
+import type { UserId } from "@/api/ids"
 
 const KEPT_FOR = 10 * MINUTE
 
 const readRoles = groups.rolesOf.parse
-const ownKey = (userId: number) => `ownCommunities-${userId}` as const
+const ownKey = (userId: UserId) => `ownCommunities-${userId}` as const
 
 const lists = new Map<number, { at: number; list: Promise<GroupMembership[] | null> }>()
 
@@ -18,7 +19,7 @@ export interface MembershipsOptions {
 
 /** Null when the request failed. */
 export const memberships = (
-	userId: number,
+	userId: UserId,
 	{ reuse = true }: MembershipsOptions = {},
 ): Promise<GroupMembership[] | null> => {
 	const kept = lists.get(userId)
@@ -55,7 +56,7 @@ export const memberships = (
 	return list
 }
 
-export const ownCommunityIds = async (me: number, options?: MembershipsOptions): Promise<Set<number>> => {
+export const ownCommunityIds = async (me: UserId, options?: MembershipsOptions): Promise<Set<number>> => {
 	const saved = btrLocalStorage.getItem(ownKey(me))
 
 	if (saved) {
@@ -66,7 +67,7 @@ export const ownCommunityIds = async (me: number, options?: MembershipsOptions):
 	return new Set(found?.map((entry) => entry.group.id))
 }
 
-export const forgetMemberships = (userId: number): void => {
+export const forgetMemberships = (userId: UserId): void => {
 	lists.delete(userId)
 	btrLocalStorage.removeItem(ownKey(userId))
 }

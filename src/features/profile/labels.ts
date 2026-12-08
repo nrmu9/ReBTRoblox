@@ -1,5 +1,6 @@
 import { SETTINGS } from "@/platform/settings"
 import { labelsOf, type FriendLabel, type LabelBook } from "@/features/profile/labelBook"
+import type { UserId } from "@/api/ids"
 
 const PATH = "profile.friendLabelData"
 
@@ -16,7 +17,7 @@ export const writeLabels = (change: (book: LabelBook) => LabelBook): LabelBook =
 	return after
 }
 
-export const personLabels = (userId: number): FriendLabel[] => labelsOf(readLabels(), userId)
+export const personLabels = (userId: UserId): FriendLabel[] => labelsOf(readLabels(), userId)
 
 /** Also fires for changes made in other tabs. */
 export const onLabelsChange = (fn: () => void): (() => void) => SETTINGS.onChange(PATH, fn)

@@ -11,6 +11,7 @@ import { forgetMemberships, memberships as groupMemberships } from "@/features/g
 import { readMemberships, type Membership } from "@/features/social/parse"
 import { on } from "@/dom/events"
 import { closestTo, find, findAll, req } from "@/dom/query"
+import type { UserId } from "@/api/ids"
 
 const LEAVE_GAP = 800
 const OWNER_RANK = 255
@@ -23,7 +24,7 @@ const ITEMS = "[group-react-groups-list] .groups-list-items-container a.groups-l
 const groupIdOf = (item: Element) =>
 	Number(item.getAttribute("href")?.match(/\/(?:communities|groups)\/(\d+)/)?.[1])
 
-export const initBulkLeave = (me: number): void => {
+export const initBulkLeave = (me: UserId): void => {
 	// Roblox's own list already asked for these. Its answer is reused instead of asking again.
 	const memberships = groupMemberships(me).then((found) => readMemberships(found ?? [], me))
 

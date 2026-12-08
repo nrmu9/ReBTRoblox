@@ -1,6 +1,7 @@
 import { isInt, isRecord } from "@/api/check"
 import { isOneOf } from "@/platform/pageInput"
 import { assertNever } from "@/util/never"
+import { toUserId, type UserId } from "@/api/ids"
 
 // Events as the activity database keeps them. The log is the only record of what happened, so
 // values of another shape are read into the closest member, and a change this version doesn't
@@ -153,7 +154,7 @@ interface EventBase {
 export interface PeopleEvent extends EventBase {
 	kind: PeopleKind
 	/** The friend or follower added or removed, and their names at the time. */
-	otherId: number
+	otherId: UserId
 	name?: string
 	displayName?: string
 	/** Roblox no longer has the other account. */
@@ -374,7 +375,7 @@ const readPeople = (json: Record<string, unknown>, base: EventBase, kind: People
 		? {
 				...base,
 				kind,
-				otherId,
+				otherId: toUserId(otherId),
 				...(name !== undefined ? { name } : {}),
 				...(displayName !== undefined ? { displayName } : {}),
 				...(json["gone"] === true ? { gone: true } : {}),

@@ -1,4 +1,4 @@
-import { toUniverseId } from "@/api/ids"
+import { toUniverseId, toUserId, type UserId } from "@/api/ids"
 import { games as gameDetails, groups as groupCache } from "@/api/cache"
 import { emit, listen } from "@/dom/btrEvents"
 import { storage, type ActivityProgress } from "@/platform/extensionStorage"
@@ -12,7 +12,7 @@ import {
 	usernameOf,
 	type UserNames,
 } from "@/features/activity/users"
-import { listIds, onList } from "@/features/activity/lists"
+import { listIds, onList, watchedIds } from "@/features/activity/lists"
 import { html } from "@/dom/html"
 import { clockFormat } from "@/util/clock"
 import { getRecentEvents, getWatchChecks, forceCheck, type ForceTarget } from "@/features/activity/data"
@@ -79,7 +79,7 @@ const groupInfo = async (ids: number[]): Promise<Map<number, Info>> => {
 /** The event's owner. Games and communities are folded into the same ids as people. */
 const ownerOf = (userId: number) =>
 	userId > 0
-		? ({ kind: "user", id: userId } as const)
+		? ({ kind: "user", id: toUserId(userId) } as const)
 		: -userId % 2 === 0
 			? ({ kind: "game", id: (-userId - 2) / 2 } as const)
 			: ({ kind: "group", id: (-userId - 1) / 2 } as const)
@@ -124,7 +124,7 @@ const changeSummary = (event: ProfileChangeEvent): string => {
 	}
 }
 
-const summarize = (event: RecentEvent, ownUserId: number | null, others: UserNames | null): string => {
+const summarize = (event: RecentEvent, ownUserId: UserId | null, others: UserNames | null): string => {
 	switch (event.kind) {
 		case "profileChanged":
 			return changeSummary(event)
@@ -205,7 +205,7 @@ const NAMES_WAIT = 250
 const RECENT_BATCH = 100
 const RECENT_BURSTS = { keyOf: burstKey, dayOf: startOfDay }
 
-const renderRecent = async (panel: HTMLElement, ownUserId: number | null) => {
+const renderRecent = async (panel: HTMLElement, ownUserId: UserId | null) => {
 	const list = html`<div class="btr-panel-list"></div>`
 	panel.replaceChildren(list)
 
@@ -427,7 +427,7 @@ const renderRecent = async (panel: HTMLElement, ownUserId: number | null) => {
 	}
 }
 
-const checkedOf = async (userId: number) => checkedText(await getWatchChecks(userId))
+const checkedOf = async (userId: UserId) => checkedText(await getWatchChecks(userId))
 
 /** The speed everything follows and what it costs, above the lists it applies to. */
 const checkingBar = (shell: Shell) => {
@@ -451,8 +451,8 @@ const speedPicker = (shell: Shell, kind: "user" | "game" | "group", id: number) 
 	return picker
 }
 
-const renderPeople = async (panel: HTMLElement, ownUserId: number | null, shell: Shell) => {
-	const ids = listIds("watched")
+const renderPeople = async (panel: HTMLElement, ownUserId: UserId | null, shell: Shell) => {
+	const ids = watchedIds()
 
 	if (!ids.length) {
 		panel.replaceChildren(
@@ -643,7 +643,7 @@ const addSettingsButton = (shell: Shell, reopen: () => void) => {
 
 type PanelTab = "recent" | "you" | "people" | "games" | "groups"
 
-export const openActivityPanel = (ownUserId: number | null, firstTab: PanelTab = "recent"): void => {
+export const openActivityPanel = (ownUserId: UserId | null, firstTab: PanelTab = "recent"): void => {
 	let current = firstTab
 
 	const shell = openShell({

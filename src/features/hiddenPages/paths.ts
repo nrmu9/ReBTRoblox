@@ -1,4 +1,5 @@
 import { localePrefix } from "@/features/privateGames/status"
+import { asUserId, type UserId } from "@/api/ids"
 
 // Roblox puts a locale in front of some addresses: /de/catalog/1, /pt-br/users/1/profile.
 const LOCALE = String.raw`(?:/[a-z]{2}(?:-[a-z]{2,3})?)?`
@@ -10,7 +11,7 @@ export interface ItemRef {
 	id: number
 }
 
-export type HiddenTarget = { kind: "user"; id: number } | { kind: "item"; item: ItemRef }
+export type HiddenTarget = { kind: "user"; id: UserId } | { kind: "item"; item: ItemRef }
 
 const toId = (value: string | undefined): number | null => {
 	const id = Number(value)
@@ -23,7 +24,7 @@ const HIDDEN_ITEM_PATH = new RegExp(`^${LOCALE}/hidden-(catalog|bundles)/(\\d+)(
 const MARKETPLACE_ROOT = new RegExp(`^${LOCALE}/catalog/?$`, "i")
 const ERROR_PAGE = new RegExp(`^${LOCALE}/request-error/?$`, "i")
 
-export const profileUserId = (path: string): number | null => toId(PROFILE_PATH.exec(path)?.[1])
+export const profileUserId = (path: string): UserId | null => asUserId(Number(PROFILE_PATH.exec(path)?.[1]))
 
 const itemFrom = (pattern: RegExp, path: string): ItemRef | null => {
 	const match = pattern.exec(path)

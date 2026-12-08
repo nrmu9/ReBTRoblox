@@ -29,12 +29,13 @@ import {
 	TILE_TITLE,
 } from "@/features/profile/layout/template"
 import { AccessFilter } from "@/api/enums"
+import { toUserId, type UserId } from "@/api/ids"
 
 // Shows what Roblox still returns about a banned account. Uses the profile layout from css/profile.css.
 
 const CARDS_SHOWN = 8
 
-const count = (userId: number, list: "friends" | FollowList): Promise<number | null> =>
+const count = (userId: UserId, list: "friends" | FollowList): Promise<number | null> =>
 	orNull(api.friends.count({ userId, list }))
 
 const pill = (value: number | null, label: string) =>
@@ -183,9 +184,9 @@ const buildPage = (user: BannedUser, headshot: string | undefined, avatar: strin
 	return page
 }
 
-let rendered: number | null = null
+let rendered: UserId | null = null
 
-export const renderBannedProfile = async (userId: number) => {
+export const renderBannedProfile = async (userId: UserId) => {
 	if (rendered === userId) {
 		return
 	}
@@ -274,7 +275,7 @@ export const bannedProfileFeature = defineFeature({
 	pages: "bannedprofile",
 	live: false,
 	async run({ params }) {
-		const id = Number.parseInt(params[0] ?? "", 10)
+		const id = toUserId(Number.parseInt(params[0] ?? "", 10))
 
 		if (Number.isSafeInteger(id) && id > 0) {
 			await renderBannedProfile(id)

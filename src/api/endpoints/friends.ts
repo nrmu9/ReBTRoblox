@@ -1,5 +1,4 @@
 import {
-	asId,
 	asInt,
 	isId,
 	isRecord,
@@ -7,20 +6,23 @@ import {
 	listOf,
 	opt,
 	readCount,
-	readIdItem,
 	readPage,
 	shape,
 	str,
 	type Read,
 } from "@/api/check"
 import { defineEndpoint, ignoreBody } from "@/api/endpoint"
+import { asUserId, toUserId, type UserId } from "@/api/ids"
+
+const readUserIdItem = (item: unknown): UserId | null => (isRecord(item) ? asUserId(item["id"]) : null)
 
 const FRIENDS = "https://friends.roblox.com/v1"
 
 export type FollowList = "followers" | "followings"
 
 const readFriendRequest = shape({
-	id: asId,
+	/** The sender. */
+	id: asUserId,
 	friendRequest: opt(
 		shape({
 			sentAt: opt(str),
@@ -40,21 +42,21 @@ export const readFriendRequests = (json: unknown) => readPage(json, readFriendRe
 
 export const friends = {
 	find: defineEndpoint({
-		url: (p: { userId: number; cursor?: string; limit?: number }) =>
+		url: (p: { userId: UserId; cursor?: string; limit?: number }) =>
 			`${FRIENDS}/users/${p.userId}/friends/find`,
 		query: (p) => ({ limit: p.limit ?? 50, cursor: p.cursor || null }),
-		parse: (json) => readPage(json, readIdItem, { items: "PageItems", next: "NextCursor" }),
+		parse: (json) => readPage(json, readUserIdItem, { items: "PageItems", next: "NextCursor" }),
 	}),
 
 	follows: defineEndpoint({
-		url: (p: { userId: number; list: FollowList; cursor?: string; limit?: number }) =>
+		url: (p: { userId: UserId; list: FollowList; cursor?: string; limit?: number }) =>
 			`${FRIENDS}/users/${p.userId}/${p.list}`,
 		query: (p) => ({ limit: p.limit ?? 100, sortOrder: "Desc", cursor: p.cursor || null }),
-		parse: (json) => readPage(json, readIdItem),
+		parse: (json) => readPage(json, readUserIdItem),
 	}),
 
 	count: defineEndpoint({
-		url: (p: { userId: number; list: "friends" | FollowList }) =>
+		url: (p: { userId: UserId; list: "friends" | FollowList }) =>
 			`${FRIENDS}/users/${p.userId}/${p.list}/count`,
 		parse: readCount,
 	}),
@@ -74,24 +76,24 @@ export const friends = {
 		method: "POST",
 		write: false,
 		url: () => `${FRIENDS}/user/following-exists`,
-		body: (p: { userIds: readonly number[] }) => ({ targetUserIds: p.userIds }),
+		body: (p: { userIds: readonly UserId[] }) => ({ targetUserIds: p.userIds }),
 		parse: (json) =>
 			listOf(json, "followings", (item) =>
 				isRecord(item) && isId(item["userId"]) && typeof item["isFollowed"] === "boolean"
-					? { userId: item["userId"], isFollowed: item["isFollowed"] }
+					? { userId: toUserId(item["userId"]), isFollowed: item["isFollowed"] }
 					: null,
 			),
 	}),
 
 	/** "Friends", "NotFriends", "RequestSent" or "RequestReceived" for each. */
 	statuses: defineEndpoint({
-		url: (p: { userId: number; userIds: readonly number[] }) =>
+		url: (p: { userId: UserId; userIds: readonly UserId[] }) =>
 			`${FRIENDS}/users/${p.userId}/friends/statuses`,
 		query: (p) => ({ userIds: p.userIds.join(",") }),
 		parse: (json) =>
 			listOf(json, "data", (item) =>
 				isRecord(item) && isId(item["id"])
-					? { id: item["id"], status: str(item["status"]) ?? "" }
+					? { id: toUserId(item["id"]), status: str(item["status"]) ?? "" }
 					: null,
 			),
 	}),
@@ -100,7 +102,7 @@ export const friends = {
 		method: "POST",
 		write: true,
 		what: "unfriend someone",
-		url: (p: { userId: number }) => `${FRIENDS}/users/${p.userId}/unfriend`,
+		url: (p: { userId: UserId }) => `${FRIENDS}/users/${p.userId}/unfriend`,
 		parse: ignoreBody,
 	}),
 
@@ -108,7 +110,7 @@ export const friends = {
 		method: "POST",
 		write: true,
 		what: "unfollow someone",
-		url: (p: { userId: number }) => `${FRIENDS}/users/${p.userId}/unfollow`,
+		url: (p: { userId: UserId }) => `${FRIENDS}/users/${p.userId}/unfollow`,
 		parse: ignoreBody,
 	}),
 
@@ -116,7 +118,7 @@ export const friends = {
 		method: "POST",
 		write: true,
 		what: "accept a friend request",
-		url: (p: { userId: number }) => `${FRIENDS}/users/${p.userId}/accept-friend-request`,
+		url: (p: { userId: UserId }) => `${FRIENDS}/users/${p.userId}/accept-friend-request`,
 		parse: ignoreBody,
 	}),
 
@@ -124,7 +126,7 @@ export const friends = {
 		method: "POST",
 		write: true,
 		what: "decline a friend request",
-		url: (p: { userId: number }) => `${FRIENDS}/users/${p.userId}/decline-friend-request`,
+		url: (p: { userId: UserId }) => `${FRIENDS}/users/${p.userId}/decline-friend-request`,
 		parse: ignoreBody,
 	}),
 }

@@ -21,7 +21,7 @@ export interface ProfileSnapshot {
 	wearing?: number[]
 }
 
-export const listDiff = (was: number[], now: number[]) => {
+export const listDiff = <K extends number>(was: K[], now: K[]) => {
 	const wasSet = new Set(was)
 	const nowSet = new Set(now)
 
@@ -32,14 +32,14 @@ export const listDiff = (was: number[], now: number[]) => {
 }
 
 /** Friends someone hides from their list come as -1. */
-export const friendDiff = (was: number[], now: number[]) =>
+export const friendDiff = <K extends number>(was: K[], now: K[]) =>
 	listDiff(
 		was.filter((id) => id > 0),
 		now.filter((id) => id > 0),
 	)
 
 /** Whoever is above the newest follower seen last time. If none of those is in sight, nothing is known. */
-export const newAtTop = (recent: number[], top: number[]): number[] => {
+export const newAtTop = <K extends number>(recent: K[], top: K[]): K[] => {
 	const known = new Set(recent)
 	const firstKnown = top.findIndex((id) => known.has(id))
 	return top.slice(0, firstKnown === -1 ? 0 : firstKnown)
@@ -146,7 +146,7 @@ export const earnedSince = <T extends { id: number }>(
 }
 
 /** A hidden list comes back empty while its count still shows, and must not read as everyone leaving. */
-export const readableList = (list: number[] | null, count: number): number[] | null => {
+export const readableList = <K extends number>(list: K[] | null, count: number): K[] | null => {
 	// Someone hidden from a list comes as -1.
 	const ids = list?.filter((id) => id > 0) ?? null
 	return ids && !ids.length && count > 0 ? null : ids

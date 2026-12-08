@@ -1,5 +1,5 @@
 import { callApiWith, orNull } from "@/api"
-import { asId, readPage, str, withId, type Page } from "@/api/check"
+import { readPage, str, withId, type Page } from "@/api/check"
 import { awarded } from "@/api/cache"
 import { html } from "@/dom/html"
 import { req } from "@/dom/query"
@@ -24,6 +24,7 @@ import {
 	type ItemsPage,
 } from "@/features/inventory/sortOrder"
 import { assertNever } from "@/util/never"
+import { asUserId, type UserId } from "@/api/ids"
 
 // Sorting by name needs the whole list. Past MAX_PAGES only the newest are sorted.
 const PAGE_SIZE = 100
@@ -126,7 +127,7 @@ const wholeList = (list: ItemList, onCount: (count: number) => void) => {
 	return found
 }
 
-const showBadgeDates = async (userId: number, badgeIds: readonly number[]) => {
+const showBadgeDates = async (userId: UserId, badgeIds: readonly number[]) => {
 	const dates: Record<string, string> = {}
 
 	for (const [badgeId, date] of await awarded.getMany(userId, badgeIds)) {
@@ -143,7 +144,7 @@ const showBadgeDates = async (userId: number, badgeIds: readonly number[]) => {
 type OnList = (url: string, whole: boolean) => void
 
 export const inventoryListEvent = pageEvent("inventoryList", str, flag)
-const inventoryBadgeDatesEvent = pageEvent("inventoryBadgeDates", asId, ids)
+const inventoryBadgeDatesEvent = pageEvent("inventoryBadgeDates", asUserId, ids)
 
 let onList: OnList | null = null
 let listening = false

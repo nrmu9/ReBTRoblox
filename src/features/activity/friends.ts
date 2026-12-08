@@ -12,8 +12,9 @@ import { announceChange, isFull, openDb } from "@/features/activity/store"
 import type { PeopleEvent, PeopleKind, PeopleReason } from "@/features/activity/events"
 import { deleteState, getState, setState, type Requests, type StateKey } from "@/features/activity/state"
 import { api, orNull, pages } from "@/api"
+import { toUserId, type UserId } from "@/api/ids"
 
-const listKey = (userId: number) => `friends:${userId}` as const
+const listKey = (userId: UserId) => `friends:${userId}` as const
 
 // One at a time, as Roblox can send a pair of notifications for one unfriending.
 let queue: Promise<unknown> = Promise.resolve()
@@ -26,9 +27,9 @@ const inOrder = <T>(task: () => Promise<T>): Promise<T> => {
 
 /** `field` says who did it, when that is known. */
 const log = async (
-	userId: number,
-	added: number[],
-	removed: number[],
+	userId: UserId,
+	added: UserId[],
+	removed: UserId[],
 	exact: boolean,
 	field?: PeopleReason | null,
 ) => {
@@ -49,7 +50,7 @@ const log = async (
 
 	const names = await userNames([...added, ...removed])
 	// A ban or deletion takes them off every list, which matters more than who was thought to end it.
-	const banned = removed.length && field !== "you" ? await bannedAmong(names, removed) : new Set<number>()
+	const banned = removed.length && field !== "you" ? await bannedAmong(names, removed) : new Set<UserId>()
 	const at = Date.now()
 	const db = await openDb()
 	const tx = db.transaction("events", "readwrite")
@@ -81,7 +82,7 @@ const log = async (
 }
 
 /** How many more friends the list shows than last time, or null when there was no last time. */
-const compareNow = async (userId: number, allIds: number[]): Promise<number | null> => {
+const compareNow = async (userId: UserId, allIds: UserId[]): Promise<number | null> => {
 	// Friends someone hides from their list come as -1.
 	const friendIds = allIds.filter((id) => id > 0)
 	const previous = await getState(listKey(userId))
@@ -98,18 +99,18 @@ const compareNow = async (userId: number, allIds: number[]): Promise<number | nu
 
 // Each account now has its own. This key was shared by every account signed in before.
 const LEGACY_REQUESTS_KEY = "requests" satisfies StateKey
-const requestsKey = (ownUserId: number) => `requests:${ownUserId}` as const
+const requestsKey = (ownUserId: UserId) => `requests:${ownUserId}` as const
 
-const readRequests = async (ownUserId: number): Promise<Requests | undefined> =>
+const readRequests = async (ownUserId: UserId): Promise<Requests | undefined> =>
 	(await getState(requestsKey(ownUserId))) ?? (await getState(LEGACY_REQUESTS_KEY))
 
-const saveRequests = async (ownUserId: number, requests: Requests) => {
+const saveRequests = async (ownUserId: UserId, requests: Requests) => {
 	await setState(requestsKey(ownUserId), requests)
 	await deleteState(LEGACY_REQUESTS_KEY)
 }
 
 interface IncomingRequest {
-	senderId: number
+	senderId: UserId
 	sentAt: number
 }
 
@@ -138,8 +139,8 @@ const incomingRequests = async (): Promise<{ requests: IncomingRequest[]; whole:
 }
 
 const logRequests = async (
-	userId: number,
-	entries: Array<{ kind: PeopleKind; otherId: number; at: number; field?: PeopleReason }>,
+	userId: UserId,
+	entries: Array<{ kind: PeopleKind; otherId: UserId; at: number; field?: PeopleReason }>,
 ) => {
 	if (!entries.length || (await isFull())) {
 		return
@@ -160,8 +161,8 @@ const logRequests = async (
 
 /** Fixes the newest request in the last day when it was logged the wrong way round. */
 const correctRequest = async (
-	ownUserId: number,
-	otherId: number,
+	ownUserId: UserId,
+	otherId: UserId,
 	kind: "requestReceived" | "requestSent",
 	at: number,
 ) => {
@@ -187,7 +188,7 @@ const correctRequest = async (
 	announceChange([ownUserId])
 }
 
-const compareRequestsNow = async (ownUserId: number) => {
+const compareRequestsNow = async (ownUserId: UserId) => {
 	const read = await incomingRequests()
 
 	if (!read) {
@@ -238,7 +239,7 @@ const ownActions = new Map<number, { action: FriendAction; at: number }>()
 let declinedAllAt = 0
 const OWN_WINDOW = 2 * 60e3
 
-export const noteOwnAction = (otherId: number, action: FriendAction): void => {
+export const noteOwnAction = (otherId: UserId, action: FriendAction): void => {
 	for (const [id, own] of ownActions) {
 		if (Date.now() - own.at >= OWN_WINDOW) {
 			ownActions.delete(id)
@@ -252,13 +253,13 @@ export const noteOwnAction = (otherId: number, action: FriendAction): void => {
 	}
 }
 
-const recentOwn = (otherId: number) => {
+const recentOwn = (otherId: UserId) => {
 	const own = ownActions.get(otherId)
 	return own && Date.now() - own.at < OWN_WINDOW ? own.action : null
 }
 
 /** Their profile offers Unblock if you blocked, and no About or Add Friend if they did. */
-const blockBetween = async (otherId: number): Promise<"blockedYou" | "blockedByYou" | null> => {
+const blockBetween = async (otherId: UserId): Promise<"blockedYou" | "blockedByYou" | null> => {
 	// The profile can lag the event that a block caused.
 	await delay(1500)
 
@@ -281,7 +282,7 @@ const blockBetween = async (otherId: number): Promise<"blockedYou" | "blockedByY
 }
 
 const endedBy = async (
-	otherId: number,
+	otherId: UserId,
 	yours: FriendAction,
 ): Promise<Extract<PeopleReason, "you" | "blockedYou" | "blockedByYou"> | null> => {
 	const own = recentOwn(otherId)
@@ -297,7 +298,7 @@ const endedBy = async (
 	return await blockBetween(otherId)
 }
 
-const onRequestNow = async (ownUserId: number, otherId: number, type: string) => {
+const onRequestNow = async (ownUserId: UserId, otherId: UserId, type: string) => {
 	const state: Requests = { pending: { ...(await readRequests(ownUserId))?.pending } }
 
 	if (type === "FriendshipRequested") {
@@ -353,17 +354,19 @@ const onRequestNow = async (ownUserId: number, otherId: number, type: string) =>
 	}
 }
 
-const onFriendshipNow = async (ownUserId: number, notification: unknown): Promise<void> => {
+const onFriendshipNow = async (ownUserId: UserId, notification: unknown): Promise<void> => {
 	const note = isRecord(notification) ? notification : {}
 	const type = note["Type"]
 	const added = type === "FriendshipCreated"
 	const removed = type === "FriendshipDestroyed"
 	const { UserId1, UserId2 } = isRecord(note["EventArgs"]) ? note["EventArgs"] : {}
-	const otherId = UserId1 === ownUserId ? UserId2 : UserId2 === ownUserId ? UserId1 : null
+	const other = UserId1 === ownUserId ? UserId2 : UserId2 === ownUserId ? UserId1 : null
 
-	if (typeof otherId !== "number" || !Number.isSafeInteger(otherId)) {
+	if (typeof other !== "number" || !Number.isSafeInteger(other)) {
 		return
 	}
+
+	const otherId = toUserId(other)
 
 	if (type === "FriendshipRequested" || type === "FriendshipDeclined") {
 		await onRequestNow(ownUserId, otherId, type)
@@ -413,11 +416,11 @@ const onFriendshipNow = async (ownUserId: number, notification: unknown): Promis
 	await log(ownUserId, added ? [otherId] : [], removed ? [otherId] : [], true, field)
 }
 
-export const compareFriendList = (userId: number, friendIds: number[]): Promise<number | null> =>
+export const compareFriendList = (userId: UserId, friendIds: UserId[]): Promise<number | null> =>
 	inOrder(() => compareNow(userId, friendIds))
 
-export const onFriendshipChanged = (ownUserId: number, notification: unknown): Promise<void> =>
+export const onFriendshipChanged = (ownUserId: UserId, notification: unknown): Promise<void> =>
 	inOrder(() => onFriendshipNow(ownUserId, notification))
 
-export const compareRequests = (ownUserId: number): Promise<void> =>
+export const compareRequests = (ownUserId: UserId): Promise<void> =>
 	inOrder(() => compareRequestsNow(ownUserId))

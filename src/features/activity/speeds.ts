@@ -1,5 +1,5 @@
 import { SETTINGS } from "@/platform/settings"
-import { LIST_SETTINGS, listIds } from "@/features/activity/lists"
+import { LIST_SETTINGS, listIds, watchedIds } from "@/features/activity/lists"
 import {
 	estimateLoad,
 	factorFor,
@@ -45,7 +45,7 @@ export const setOwnSpeed = (kind: Watchable, id: number, key: SpeedKey | null) =
 
 export const currentLoad = (): Load =>
 	estimateLoad({
-		userFactors: listIds("watched").map((id) => factorOf("user", id)),
+		userFactors: watchedIds().map((id) => factorOf("user", id)),
 		gameFactors: listIds("game").map((id) => factorOf("game", id)),
 		groupFactors: listIds("group").map((id) => factorOf("group", id)),
 		globalFactor: globalFactor(),

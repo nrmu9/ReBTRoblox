@@ -17,6 +17,7 @@ import { recordWith, type Observation, type PresenceSegment } from "@/features/a
 import { arrayOf } from "@/api/check"
 import { request, type Source } from "@/platform/idb"
 import { must } from "@/util"
+import type { UserId } from "@/api/ids"
 
 // The background's side of presence history. Only it writes, so tabs can't race.
 
@@ -289,7 +290,7 @@ contentScript.listen("getPlayedTogether", async (userId, respond) => {
 	const db = await openDb()
 	const presence = db.transaction("presence").store("presence")
 	const records = await presence.index("user").getAll(userRange(userId))
-	const together: Record<number, Array<{ userId: number; from: number; to: number }>> = {}
+	const together: Record<number, Array<{ userId: UserId; from: number; to: number }>> = {}
 	// Everyone else in a server, asked for once however many sessions were in it.
 	const servers = new Map<string, InServer>()
 

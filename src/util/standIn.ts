@@ -1,5 +1,6 @@
 import { assertNever } from "@/util/never"
 import { ThumbnailState } from "@/api/enums"
+import { toUserId, type UserId } from "@/api/ids"
 
 // A transparent pixel stands in for a picture Roblox blocked or gave up on until the extension draws its own.
 // Its address names what it stands for.
@@ -7,7 +8,7 @@ import { ThumbnailState } from "@/api/enums"
 export type Framing = "body" | "head"
 
 export type StandIn =
-	| { kind: "avatar"; framing: Framing; userId: number }
+	| { kind: "avatar"; framing: Framing; userId: UserId }
 	| { kind: "outfit"; outfitId: number }
 	| { kind: "pending"; type: string; targetId: number; size: string; format: string }
 
@@ -55,7 +56,7 @@ export const blockedStandIn = (kind: string, targetId: number): StandIn | null =
 	const framing = FRAMINGS[name]
 
 	if (framing) {
-		return { kind: "avatar", framing, userId: targetId }
+		return { kind: "avatar", framing, userId: toUserId(targetId) }
 	}
 
 	return name === "Outfit" ? { kind: "outfit", outfitId: targetId } : null
@@ -102,7 +103,7 @@ export const readStandIn = (url: string): StandIn | null => {
 
 	if ((match = AVATAR.exec(rest))) {
 		const userId = idOf(match[2])
-		return userId ? { kind: "avatar", framing: match[1] as Framing, userId } : null
+		return userId ? { kind: "avatar", framing: match[1] as Framing, userId: toUserId(userId) } : null
 	}
 
 	if ((match = OUTFIT.exec(rest))) {

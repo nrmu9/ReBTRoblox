@@ -1,5 +1,6 @@
 import { asId, asInt, bool, isId, isRecord, listOf, opt, shape, str, type Read } from "@/api/check"
 import { defineEndpoint, ignoreBody } from "@/api/endpoint"
+import { asUserId, type UserId } from "@/api/ids"
 
 const GROUPS = "https://groups.roblox.com"
 
@@ -21,13 +22,13 @@ const readInfo = (json: unknown): GroupInfo | null =>
 			}
 		: null
 
-const readOwner = shape({ userId: asId, username: opt(str, ""), displayName: opt(str, "") })
+const readOwner = shape({ userId: asUserId, username: opt(str, ""), displayName: opt(str, "") })
 
 const readShout = shape({
 	body: opt(str, ""),
 	/** ISO date. */
 	updated: opt(str, null),
-	poster: opt(shape({ userId: opt(asId), username: opt(str, ""), displayName: opt(str, "") }), null),
+	poster: opt(shape({ userId: opt(asUserId), username: opt(str, ""), displayName: opt(str, "") }), null),
 })
 
 /** Also reads the answer Roblox's own community page asked for. */
@@ -77,7 +78,7 @@ export const groups = {
 	}),
 
 	rolesOf: defineEndpoint({
-		url: (p: { userId: number; includeLocked?: boolean }) =>
+		url: (p: { userId: UserId; includeLocked?: boolean }) =>
 			`${GROUPS}/${p.includeLocked ? "v2" : "v1"}/users/${p.userId}/groups/roles`,
 		query: (p) => ({ includeLocked: p.includeLocked || null }),
 		parse: (json) => listOf(json, "data", readMembership),
@@ -88,7 +89,7 @@ export const groups = {
 		method: "DELETE",
 		write: true,
 		what: "leave a community",
-		url: (p: { groupId: number; userId: number }) => `${GROUPS}/v1/groups/${p.groupId}/users/${p.userId}`,
+		url: (p: { groupId: number; userId: UserId }) => `${GROUPS}/v1/groups/${p.groupId}/users/${p.userId}`,
 		parse: ignoreBody,
 	}),
 }

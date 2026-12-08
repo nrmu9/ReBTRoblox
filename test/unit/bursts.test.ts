@@ -3,6 +3,7 @@ import assert from "node:assert/strict"
 import { burstKey, groupBursts, itemEvents, openTail } from "@/features/activity/bursts"
 import { burstLabel, namesLine } from "@/features/activity/labels"
 import type { ActivityEvent, PeopleEvent, PeopleKind, ProfileChange } from "@/features/activity/events"
+import { toUserId } from "@/api/ids"
 
 const MINUTE = 60e3
 const DAY = 24 * 60 * MINUTE
@@ -11,7 +12,7 @@ const event = (at: number, kind: PeopleKind = "followerAdded", userId = 1): Peop
 	userId,
 	at,
 	kind,
-	otherId: 2,
+	otherId: toUserId(2),
 })
 
 const change = (at: number, change: ProfileChange): ActivityEvent => ({

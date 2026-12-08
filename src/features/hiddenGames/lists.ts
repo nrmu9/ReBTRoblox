@@ -4,6 +4,7 @@ import { field, isId } from "@/api/check"
 import { btrLocalStorage } from "@/platform/localStorage"
 import { MINUTE } from "@/util/time"
 import { AccessFilter } from "@/api/enums"
+import type { UserId } from "@/api/ids"
 
 // A community's hidden games are its all-access list minus the public one. A user's list has no such filter.
 
@@ -87,7 +88,7 @@ export const groupHiddenGames = (groupId: number, signal: AbortSignal): Promise<
 	})
 
 /** Empty when the inventory is private, as created places can't be read then. */
-export const userHiddenGames = (userId: number, signal: AbortSignal): Promise<HiddenGame[] | null> =>
+export const userHiddenGames = (userId: UserId, signal: AbortSignal): Promise<HiddenGame[] | null> =>
 	remembered(`user:${userId}`, async () => {
 		const canView = await canViewInventory(userId)
 

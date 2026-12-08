@@ -25,6 +25,7 @@ import { on } from "@/dom/events"
 import { req, findAll, find } from "@/dom/query"
 import { dateFormat } from "@/util/date"
 import { must } from "@/util"
+import type { UserId } from "@/api/ids"
 
 export type LogThumb = "headshot" | "badge" | "place" | "asset" | "group"
 
@@ -566,7 +567,7 @@ const countCharts = (changes: CountChangeEvent[]) => {
 	return charts
 }
 
-export const renderFriends = async (panel: HTMLElement, userId: number, isOwn: boolean, state: LogState) => {
+export const renderFriends = async (panel: HTMLElement, userId: UserId, isOwn: boolean, state: LogState) => {
 	const [events, counts, checks] = await Promise.all([
 		getActivityEvents(userId, PEOPLE_KINDS).then((list) => list ?? []),
 		getActivityEvents(userId, ["profileChanged"]).then((list) => (list ?? []).filter(isCountChange)),
@@ -990,7 +991,7 @@ const changeEntry = (event: ProfileChangeEvent) => {
 	return item
 }
 
-export const renderChanges = async (panel: HTMLElement, userId: number, state: LogState) => {
+export const renderChanges = async (panel: HTMLElement, userId: UserId, state: LogState) => {
 	const [events, checks] = await Promise.all([
 		getActivityEvents(userId, ["profileChanged"]).then((list) => list ?? []),
 		getWatchChecks(userId),

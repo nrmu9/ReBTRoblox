@@ -6,6 +6,7 @@ import { closestTo, find } from "@/dom/query"
 import { loggedInUserPromise } from "@/runtime/user"
 import { rebuiltBadge } from "@/ui/rebuiltBadge"
 import { ThumbnailState } from "@/api/enums"
+import { toUserId, type UserId } from "@/api/ids"
 
 // Roblox gives up on a 3D avatar it can't build and leaves the space empty, for some every time.
 const CANVAS_WAIT = 4000
@@ -16,7 +17,7 @@ const AVATAR = ".profile-avatar-left"
 let shownAvatar: AbortController | null = null
 
 /** Roblox blocked their avatar and its 3D view. Ours is built from what they wear and lasts as long as standsFor stays. */
-const showOwnAvatar = async (container: Element, standsFor: Element, userId: number, signal: AbortSignal) => {
+const showOwnAvatar = async (container: Element, standsFor: Element, userId: UserId, signal: AbortSignal) => {
 	if ((await loggedInUserPromise) <= 0) {
 		return
 	}
@@ -74,7 +75,7 @@ export const avatarPictureFeature = defineFeature({
 	pages: "profile",
 	live: false,
 	run(ctx) {
-		const userId = Number.parseInt(ctx.params[0] ?? "", 10)
+		const userId = toUserId(Number.parseInt(ctx.params[0] ?? "", 10))
 
 		if (!Number.isSafeInteger(userId)) {
 			return

@@ -1,7 +1,8 @@
 import type { ProfileFact } from "@/features/profile/profileFacts"
 import { isIdVerified } from "@/features/profile/social"
+import type { UserId } from "@/api/ids"
 
-export const idVerificationFact = async (userId: number): Promise<ProfileFact | null> => {
+export const idVerificationFact = async (userId: UserId): Promise<ProfileFact | null> => {
 	const verified = await isIdVerified(userId)
 
 	if (verified === null) {

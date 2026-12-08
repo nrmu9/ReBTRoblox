@@ -9,13 +9,14 @@ import type { ShowFact } from "@/features/itemFacts/rows"
 import { dialog } from "@/ui/dialog"
 import { on } from "@/dom/events"
 import { req } from "@/dom/query"
+import type { UserId } from "@/api/ids"
 
 const STACK_SIZE = 3
 /** Roblox's friend limit. It also stops a cursor loop from running forever. */
 const MAX_OWNERS = 1000
 
-const fetchOwners = async (item: ItemRef): Promise<{ ids: number[]; total: number } | null> => {
-	const ids: number[] = []
+const fetchOwners = async (item: ItemRef): Promise<{ ids: UserId[]; total: number } | null> => {
+	const ids: UserId[] = []
 	let total = 0
 	let cursor = ""
 

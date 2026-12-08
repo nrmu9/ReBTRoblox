@@ -1,5 +1,6 @@
 import { api, orNull, pages } from "@/api"
 import type { AvatarAsset, OutfitEntry } from "@/api/endpoints/avatar"
+import type { UserId } from "@/api/ids"
 
 export type Outfit = OutfitEntry
 
@@ -15,7 +16,7 @@ const MAX_OUTFIT_PAGES = 20
 
 /** Saved outfits only, as the editor's Creations lists them. Each page is also passed on as it comes. Null if one failed. */
 export const getOutfits = (
-	userId: number,
+	userId: UserId,
 	onItems?: (outfits: readonly Outfit[]) => void,
 ): Promise<Outfit[] | null> =>
 	pages(

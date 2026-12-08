@@ -1,4 +1,4 @@
-import type { UniverseId } from "@/api/ids"
+import type { UniverseId, UserId } from "@/api/ids"
 import { defineFeature, type FeatureContext } from "@/runtime/define"
 import { html } from "@/dom/html"
 import { find, findAll } from "@/dom/query"
@@ -20,7 +20,7 @@ const GATHER_WAIT = 20
 const SUMMARY_MAX = 500
 
 interface Target {
-	userId: number
+	userId: UserId
 	name: string
 }
 

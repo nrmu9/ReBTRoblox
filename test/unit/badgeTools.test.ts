@@ -10,6 +10,7 @@ import {
 	earnedLabel,
 	earnedTitle,
 } from "@/features/badges/earned"
+import { toUserId } from "@/api/ids"
 
 await loadEndpoints()
 
@@ -132,7 +133,10 @@ test("awarded dates are asked 100 at a time per person, and kept", async () => {
 
 	try {
 		const ids = Array.from({ length: 150 }, (_, i) => i + 1)
-		const [first, other] = await Promise.all([awarded.getMany(31, ids), awarded.getMany(32, [2, 3])])
+		const [first, other] = await Promise.all([
+			awarded.getMany(toUserId(31), ids),
+			awarded.getMany(toUserId(32), [2, 3]),
+		])
 
 		assert.deepEqual(asked.toSorted(), ["31:100", "31:50", "32:2"])
 		assert.equal(first.size, 150)
@@ -146,7 +150,7 @@ test("awarded dates are asked 100 at a time per person, and kept", async () => {
 			],
 		)
 
-		assert.equal(await awarded.get(31, 4), "2026-01-01T00:00:00Z")
+		assert.equal(await awarded.get(toUserId(31), 4), "2026-01-01T00:00:00Z")
 		assert.equal(asked.length, 3)
 	} finally {
 		globalThis.fetch = original

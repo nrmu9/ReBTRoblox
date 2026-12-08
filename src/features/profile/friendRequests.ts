@@ -6,6 +6,7 @@ import { api, pages, succeeded } from "@/api"
 import { readFriendRequests } from "@/api/endpoints/friends"
 import { users } from "@/api/cache"
 import { joinDates } from "@/features/profile/insights"
+import { toUserId, type UserId } from "@/api/ids"
 
 const REQUESTS = "https://friends.roblox.com/v1/my/friends/requests"
 const PAGE_LIMIT = 100
@@ -62,7 +63,7 @@ export const listenForRequests = (): void => {
 			if (button.classList.contains("ignore-button")) {
 				everything = null
 			} else {
-				forget(Number(button.closest(".avatar-card")?.id))
+				forget(toUserId(Number(button.closest(".avatar-card")?.id)))
 			}
 
 			changed()
@@ -71,12 +72,12 @@ export const listenForRequests = (): void => {
 	)
 }
 
-const forget = (userId: number) => {
+const forget = (userId: UserId) => {
 	answered.add(userId)
 	known.delete(userId)
 }
 
-export const findRequest = (userId: number): Promise<FriendRequest | null> =>
+export const findRequest = (userId: UserId): Promise<FriendRequest | null> =>
 	new Promise((resolve) => {
 		const found = known.get(userId)
 
@@ -139,7 +140,7 @@ export interface RequesterName {
 	verified: boolean
 }
 
-export const loadNames = async (userIds: readonly number[]): Promise<ReadonlyMap<number, RequesterName>> => {
+export const loadNames = async (userIds: readonly UserId[]): Promise<ReadonlyMap<number, RequesterName>> => {
 	const found = new Map<number, RequesterName>()
 
 	for (const [userId, user] of await users.getMany(userIds)) {
@@ -149,7 +150,7 @@ export const loadNames = async (userIds: readonly number[]): Promise<ReadonlyMap
 	return found
 }
 
-export const answerRequest = async (userId: number, accept: boolean): Promise<boolean> => {
+export const answerRequest = async (userId: UserId, accept: boolean): Promise<boolean> => {
 	const ok = await succeeded(
 		accept ? api.friends.acceptRequest({ userId }) : api.friends.declineRequest({ userId }),
 	)

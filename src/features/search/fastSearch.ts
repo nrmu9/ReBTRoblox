@@ -35,6 +35,7 @@ import { refreshSearchHistory, rememberSearch, watchSearchHistory } from "@/feat
 import { appendSubplace } from "@/features/social/subplaceName"
 import { isShownGame, isShownItem } from "@/features/hiding/quickSearch"
 import { Presence } from "@/api/enums"
+import { toUserId } from "@/api/ids"
 
 const SEARCH_BOX = "#navbar-universal-search, .navbar-search"
 const CONTAINER_ID = "btr-fastsearch-container"
@@ -375,7 +376,9 @@ export const btrFastSearch = {
 			}
 
 			const people = next.filter((row) => row.entry.kind === "user")
-			const presences = getPresences(people.map((row) => Number(row.li.dataset["key"]?.split(":")[1])))
+			const presences = getPresences(
+				people.map((row) => toUserId(Number(row.li.dataset["key"]?.split(":")[1]))),
+			)
 
 			for (const row of people) {
 				const userId = Number(row.li.dataset["key"]?.split(":")[1])

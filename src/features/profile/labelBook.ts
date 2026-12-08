@@ -2,6 +2,7 @@
 
 import type { JsonCodec } from "@/platform/settings/json"
 import { isId, isRecord } from "@/api/check"
+import type { UserId } from "@/api/ids"
 
 export const LABEL_COLORS = [
 	"gray",
@@ -193,7 +194,7 @@ export const deleteLabel = (book: LabelBook, id: number): LabelBook => {
 }
 
 /** Unchanged when the label doesn't exist, or the person would be one too many. */
-export const setPersonLabel = (book: LabelBook, userId: number, labelId: number, on: boolean): LabelBook => {
+export const setPersonLabel = (book: LabelBook, userId: UserId, labelId: number, on: boolean): LabelBook => {
 	const current = book.people.get(userId) ?? []
 
 	if (
@@ -221,7 +222,7 @@ export const setPersonLabel = (book: LabelBook, userId: number, labelId: number,
 }
 
 /** Someone's labels, in the order the labels were made. */
-export const labelsOf = (book: LabelBook, userId: number): FriendLabel[] => {
+export const labelsOf = (book: LabelBook, userId: UserId): FriendLabel[] => {
 	const ids = book.people.get(userId)
 	return ids ? book.labels.filter((label) => ids.includes(label.id)) : []
 }
@@ -232,5 +233,5 @@ export const labelCounts = (book: LabelBook): Map<number, number> => {
 	return counts
 }
 
-export const isFull = (book: LabelBook, userId: number): boolean =>
+export const isFull = (book: LabelBook, userId: UserId): boolean =>
 	!book.people.has(userId) && book.people.size >= MAX_LABELLED

@@ -1,4 +1,4 @@
-import type { PlaceId, UniverseId } from "@/api/ids"
+import { type PlaceId, toUserId, type UniverseId } from "@/api/ids"
 import { api, orNull } from "@/api"
 import { gameShots, games, places, thumbnails, users, type ThumbType } from "@/api/cache"
 import { CreatorType } from "@/api/enums"
@@ -102,7 +102,7 @@ export const creatorFromPlace = async (place: PlaceInfo): Promise<Creator | null
 		return null
 	}
 
-	const user = await users.get(place.builderId)
+	const user = await users.get(toUserId(place.builderId))
 
 	return {
 		id: place.builderId,

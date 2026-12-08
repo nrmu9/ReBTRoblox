@@ -3,8 +3,9 @@ import { profileViewer } from "@/features/profile/viewer"
 import { watch } from "@/dom/watch"
 import { html } from "@/dom/html"
 import { followsYou } from "@/features/profile/social"
+import type { UserId } from "@/api/ids"
 
-export const initFollowsYou = async (userId: number, signal: AbortSignal): Promise<void> => {
+export const initFollowsYou = async (userId: UserId, signal: AbortSignal): Promise<void> => {
 	if (!(await followsYou(userId)) || signal.aborted) {
 		return
 	}

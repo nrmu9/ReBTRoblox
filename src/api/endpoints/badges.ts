@@ -12,7 +12,7 @@ import {
 	str,
 	type Read,
 } from "@/api/check"
-import type { UniverseId } from "@/api/ids"
+import type { UniverseId, UserId } from "@/api/ids"
 import { defineEndpoint } from "@/api/endpoint"
 
 const BADGES = "https://badges.roblox.com/v1"
@@ -89,7 +89,7 @@ const readDetails = (json: unknown): BadgeDetails | null => {
 
 export const badges = {
 	ofUser: defineEndpoint({
-		url: (p: { userId: number; limit: number; sortOrder: SortOrder; cursor?: string }) =>
+		url: (p: { userId: UserId; limit: number; sortOrder: SortOrder; cursor?: string }) =>
 			`${BADGES}/users/${p.userId}/badges`,
 		query: (p) => ({ limit: p.limit, sortOrder: p.sortOrder, cursor: p.cursor }),
 		parse: (json) => readPage(json, readBadge),
@@ -113,7 +113,7 @@ export const badges = {
 	}),
 
 	awardedDates: defineEndpoint({
-		url: (p: { userId: number; badgeIds: readonly number[] }) =>
+		url: (p: { userId: UserId; badgeIds: readonly number[] }) =>
 			`${BADGES}/users/${p.userId}/badges/awarded-dates`,
 		query: (p) => ({ badgeIds: p.badgeIds.join(",") }),
 		parse: (json) => listOf(json, "data", readAwarded),

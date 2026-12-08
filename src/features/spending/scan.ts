@@ -59,6 +59,7 @@ import {
 } from "@/features/spending/moveData"
 import { HttpStatus, isRateLimited, isServerError } from "@/api/http"
 import { SECOND } from "@/util/time"
+import type { UserId } from "@/api/ids"
 
 // Runs in the background, so it continues with no Roblox tab open and only one run happens at a time.
 
@@ -135,13 +136,13 @@ const pace = createPace({
 })
 
 // Not retried here. A failed page is noted and the scan continues later.
-const historyPage = (userId: number, kind: ScanKind, cursor: string) =>
+const historyPage = (userId: UserId, kind: ScanKind, cursor: string) =>
 	api.transactions.list(
 		{ userId, transactionType: typeOf(kind), limit: PAGE_SIZE, cursor },
 		{ retries: 0, paced: true },
 	)
 
-const parseOf = (raw: TransactionRecord, kind: ScanKind, userId: number): SpendRecord | null =>
+const parseOf = (raw: TransactionRecord, kind: ScanKind, userId: UserId): SpendRecord | null =>
 	isMoveKind(kind)
 		? parseMove(raw, kind, userId)
 		: isEarnKind(kind)
@@ -189,8 +190,8 @@ export const fetchPage = async (answer: Promise<Page<TransactionRecord>>): Promi
 	}
 }
 
-let historyTypes: { userId: number; at: number; flags: Record<string, unknown> } | null = null
-let typesAsked: { userId: number; at: number; answer: Promise<void> } | null = null
+let historyTypes: { userId: UserId; at: number; flags: Record<string, unknown> } | null = null
+let typesAsked: { userId: UserId; at: number; answer: Promise<void> } | null = null
 
 // Stored, as Chrome restarts the background every minute or so.
 const typesKept = storage.get("spendingTypes").then((data) => {
@@ -198,7 +199,7 @@ const typesKept = storage.get("spendingTypes").then((data) => {
 	lastUserId ??= historyTypes?.userId ?? null
 })
 
-const askTypes = (userId: number): Promise<void> => {
+const askTypes = (userId: UserId): Promise<void> => {
 	if (typesAsked?.userId !== userId || Date.now() - typesAsked.at >= TYPES_RETRY) {
 		const answer = orNull(api.transactions.types({ userId }, { paced: true })).then((flags) => {
 			if (flags) {
@@ -213,7 +214,7 @@ const askTypes = (userId: number): Promise<void> => {
 }
 
 /** Roblox's flags for which kinds of transactions the history has. Null if unknown. */
-const typesOf = async (userId: number): Promise<Record<string, unknown> | null> => {
+const typesOf = async (userId: UserId): Promise<Record<string, unknown> | null> => {
 	await typesKept
 
 	if (historyTypes?.userId !== userId) {
@@ -227,19 +228,19 @@ const typesOf = async (userId: number): Promise<Record<string, unknown> | null> 
 }
 
 /** The kinds of earnings the history has, so missing kinds cost no requests. Null if unknown. */
-export const earnKindsOf = async (userId: number): Promise<EarnKind[] | null> => {
+export const earnKindsOf = async (userId: UserId): Promise<EarnKind[] | null> => {
 	const flags = await typesOf(userId)
 	return flags && parseEarnTypes(flags)
 }
 
-const moveKindsOf = async (userId: number): Promise<MoveKind[]> => {
+const moveKindsOf = async (userId: UserId): Promise<MoveKind[]> => {
 	const flags = await typesOf(userId)
 	return flags ? parseMoveTypes(flags) : []
 }
 
 let scanningUser: number | null = null
 
-const statusOf = async (userId: number): Promise<ScanStatus> => {
+const statusOf = async (userId: UserId): Promise<ScanStatus> => {
 	const [scans, purchaseCount, sales] = await Promise.all([
 		getScanStates(userId),
 		countKind(userId, "Purchase"),
@@ -269,7 +270,7 @@ const statusOf = async (userId: number): Promise<ScanStatus> => {
 	}
 }
 
-export const getScanStatus = async (userId: number): Promise<ScanStatus> => {
+export const getScanStatus = async (userId: UserId): Promise<ScanStatus> => {
 	if (isEarningEnabled()) {
 		await earnKindsOf(userId)
 	}
@@ -280,7 +281,7 @@ export const getScanStatus = async (userId: number): Promise<ScanStatus> => {
 let announced = ""
 
 /** Tells open pages when anything they show has changed. */
-export const announce = async (userId: number, changed = false) => {
+export const announce = async (userId: UserId, changed = false) => {
 	const status = await statusOf(userId)
 	const json = JSON.stringify({ ...status, at: 0, scanning: false })
 
@@ -291,7 +292,7 @@ export const announce = async (userId: number, changed = false) => {
 }
 
 /** False once Roblox's limit is met, which ends the whole run. */
-const scanKind = async (userId: number, kind: ScanKind): Promise<boolean> => {
+const scanKind = async (userId: UserId, kind: ScanKind): Promise<boolean> => {
 	const state = await getScanState(userId, kind)
 	const version = KIND_VERSIONS[kind]
 
@@ -411,7 +412,7 @@ const FIRST_READ_BACKUP_EVERY = 60 * 60e3
 // Users whose new transactions aren't in the backup yet.
 const unsaved = new Set<number>()
 
-const backUp = async (userId: number) => {
+const backUp = async (userId: UserId) => {
 	const savedAt = await backupSavedAt(userId)
 	const every = (await getScanState(userId, "Purchase")).complete ? BACKUP_EVERY : FIRST_READ_BACKUP_EVERY
 
@@ -427,7 +428,7 @@ const backUp = async (userId: number) => {
 	})
 }
 
-let lastUserId: number | null = null
+let lastUserId: UserId | null = null
 let signedOutAt = 0
 let running: Promise<void> | null = null
 // Kinds a page asked to check now, rather than when they're next due.
@@ -446,7 +447,7 @@ const isDue = (state: ScanState, kind: ScanKind) =>
 	Date.now() - state.checkedAt >=
 		(state.cursor !== null || !state.complete ? RETRY_AFTER : checkEvery(kind))
 
-const dueKinds = async (userId: number): Promise<ScanKind[]> => {
+const dueKinds = async (userId: UserId): Promise<ScanKind[]> => {
 	const kinds: ScanKind[] = [
 		...(isSpendingEnabled() ? SPEND_KINDS : []),
 		...(isEarningEnabled() ? ((await earnKindsOf(userId)) ?? []) : []),
@@ -513,7 +514,7 @@ const runScan = (): void => {
 }
 
 /** Checks a kind soon, if it wasn't checked lately. */
-const refreshKind = async (userId: number, kind: ScanKind, after = REFRESH_AFTER) => {
+const refreshKind = async (userId: UserId, kind: ScanKind, after = REFRESH_AFTER) => {
 	const state = await getScanState(userId, kind)
 
 	// A page is signed in as someone else, so the scan asks who it is again.
@@ -532,14 +533,14 @@ const refreshKind = async (userId: number, kind: ScanKind, after = REFRESH_AFTER
 }
 
 /** A transactions page shares Roblox's limit, so the scan leaves it room for a while. */
-export const refreshForPage = async (userId: number, kind: ScanKind): Promise<void> => {
+export const refreshForPage = async (userId: UserId, kind: ScanKind): Promise<void> => {
 	pace.pageAsked()
 	await refreshKind(userId, kind)
 }
 
 const readWhileBehind = new Map<string, { by: string; at: number }>()
 
-const refreshStale = async (userId: number, behind: Readonly<Record<string, string>>) => {
+const refreshStale = async (userId: UserId, behind: Readonly<Record<string, string>>) => {
 	for (const [kind, by] of Object.entries(behind)) {
 		const last = readWhileBehind.get(kind)
 
@@ -564,10 +565,10 @@ export interface SpendingSummary {
 	robuxIn: SpendRecord[]
 }
 
-const purchasesOf = async (userId: number) =>
+const purchasesOf = async (userId: UserId) =>
 	(await getRecords(userId)).filter((record) => record.kind === "Purchase")
 
-const summaryOf = async (userId: number): Promise<SpendingSummary> => {
+const summaryOf = async (userId: UserId): Promise<SpendingSummary> => {
 	const records = await getRecords(userId)
 	const purchases = records.filter((record) => record.kind === "Purchase")
 

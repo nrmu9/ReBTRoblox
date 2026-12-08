@@ -19,12 +19,13 @@ import { listOf } from "@/api/check"
 import { readPresence } from "@/api/endpoints/presence"
 import { MINUTE } from "@/util/time"
 import { Presence } from "@/api/enums"
+import { toUserId, type UserId } from "@/api/ids"
 
 /** A segment that ended this recently is still going. */
 const CURRENT_FOR = MINUTE
 
 /** The Last Seen Online stat in About, which opens their activity. */
-const showLastSeen = (ctx: FeatureContext, userId: number, stat: HTMLElement) => {
+const showLastSeen = (ctx: FeatureContext, userId: UserId, stat: HTMLElement) => {
 	refreshWatched(userId)
 
 	let segments: PresenceSegment[] = []
@@ -84,7 +85,7 @@ const showLastSeen = (ctx: FeatureContext, userId: number, stat: HTMLElement) =>
 	})
 }
 
-const presenceOf = (json: unknown, userId: number) =>
+const presenceOf = (json: unknown, userId: UserId) =>
 	listOf(json, "userPresences", readPresence)?.find((entry) => entry.userId === userId)
 
 /** When they were last online, in About, and a menu entry to watch them. */
@@ -94,7 +95,7 @@ export const lastSeenFeature = defineFeature({
 	pages: "profile",
 	live: false,
 	async run(ctx) {
-		const userId = Number.parseInt(ctx.params[0] ?? "", 10)
+		const userId = toUserId(Number.parseInt(ctx.params[0] ?? "", 10))
 
 		if (!Number.isSafeInteger(userId)) {
 			return

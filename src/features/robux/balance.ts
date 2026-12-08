@@ -1,18 +1,19 @@
 import { api, orNull } from "@/api"
 import { onRobloxResponse } from "@/api/robloxResponses"
 import { SECOND } from "@/util/time"
+import type { UserId } from "@/api/ids"
 
 // Roblox refetches this after a purchase, which hands listeners the new balance.
 const CURRENCY = /^https:\/\/economy\.roblox\.com\/v1\/users\/(\d+)\/currency(?:\?|$)/i
 
 const FRESH_MS = 30 * SECOND
 
-let known: { userId: number; robux: number; at: number } | null = null
+let known: { userId: UserId; robux: number; at: number } | null = null
 let asking: Promise<number | null> | null = null
 const listeners = new Set<(robux: number) => void>()
 const listeningFor = new Set<number>()
 
-const remember = (userId: number, json: unknown) => {
+const remember = (userId: UserId, json: unknown) => {
 	const robux = (json as { robux?: unknown } | null)?.robux
 
 	if (!Number.isSafeInteger(robux)) {
@@ -26,7 +27,7 @@ const remember = (userId: number, json: unknown) => {
 	}
 }
 
-const listen = (userId: number) => {
+const listen = (userId: UserId) => {
 	if (listeningFor.has(userId)) {
 		return
 	}
@@ -38,7 +39,7 @@ const listen = (userId: number) => {
 	)
 }
 
-export const getBalance = (userId: number): Promise<number | null> => {
+export const getBalance = (userId: UserId): Promise<number | null> => {
 	listen(userId)
 
 	if (known?.userId === userId && Date.now() - known.at < FRESH_MS) {

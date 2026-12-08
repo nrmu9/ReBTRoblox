@@ -13,6 +13,7 @@ import { assertNever } from "@/util/never"
 import { isRecord } from "@/api/check"
 import { DAY } from "@/util/time"
 import { HttpStatus, isServerError, isSuccess } from "@/api/http"
+import type { UserId } from "@/api/ids"
 
 // On the website `Post` is Roblox's own HTTP client, so its verification dialog still runs.
 
@@ -150,7 +151,7 @@ const unsure = (message: string | null): TransferResult => ({
 
 /** The only function that sends Robux. */
 export const sendRobuxTransfer = async (
-	recipientId: number,
+	recipientId: UserId,
 	amount: number,
 	post: Post,
 ): Promise<TransferResult> => {
@@ -221,7 +222,7 @@ export interface SentAmounts {
 /** A refunded transfer counts as not sent. */
 export const sentAmounts = (
 	transactions: readonly TransactionRecord[],
-	userId: number,
+	userId: UserId,
 	now: number,
 ): SentAmounts => {
 	const byTransfer = new Map<string, { robux: number; at: number }>()

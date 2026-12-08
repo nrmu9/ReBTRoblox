@@ -12,10 +12,11 @@ import {
 	isMarketplaceRoot,
 } from "@/features/hiddenPages/paths"
 import { isItemListed } from "@/features/hiddenPages/listed"
+import type { UserId } from "@/api/ids"
 
 // The background notes server redirects. Roblox's own script redirect leaves the item page as the referrer.
 
-const isBanned = async (userId: number): Promise<boolean> =>
+const isBanned = async (userId: UserId): Promise<boolean> =>
 	(await orNull(api.users.byId({ userId })))?.isBanned === true
 
 // Going back to the Marketplace keeps the referrer. That mustn't lead to the item again.

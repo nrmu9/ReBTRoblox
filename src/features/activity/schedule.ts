@@ -125,15 +125,15 @@ export const sharedInterval = (base: number, globalFactor: number) =>
 	Math.min(base * 2, Math.max(MINUTE, base * globalFactor))
 
 /** Overdue by how many of their intervals have passed. */
-export const mostOverdue = (
-	userIds: number[],
+export const mostOverdue = <K extends number>(
+	userIds: readonly K[],
 	due: WatchChecks,
-	presenceOf: (userId: number) => number | null | undefined,
-	factorOf: (userId: number) => number,
+	presenceOf: (userId: K) => number | null | undefined,
+	factorOf: (userId: K) => number,
 	now: number,
 	limit: number,
-): Array<{ userId: number; kind: CheckKind }> => {
-	const overdue: Array<{ userId: number; kind: CheckKind; by: number }> = []
+): Array<{ userId: K; kind: CheckKind }> => {
+	const overdue: Array<{ userId: K; kind: CheckKind; by: number }> = []
 
 	for (const userId of userIds) {
 		const intervals = intervalsFor(presenceOf(userId), factorOf(userId))

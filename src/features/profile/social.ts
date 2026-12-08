@@ -6,15 +6,16 @@ import { friendIdsOf } from "@/api/helpers"
 import { mutualIds, type FriendInsight } from "@/features/profile/socialFacts"
 import { friendInsight } from "@/features/profile/insights"
 import { MINUTE } from "@/util/time"
+import type { UserId } from "@/api/ids"
 
 const FRIENDS_KEPT_FOR = 5 * MINUTE
 
-const mutuals = new Map<string, Promise<number[] | null>>()
+const mutuals = new Map<string, Promise<UserId[] | null>>()
 
 // Roblox's own pages ask profile insights for this many, so a longer list may be cut short.
 const INSIGHTS_MAY_CUT_AT = 8
 
-export const getMutualFriendIds = (me: number, userId: number): Promise<number[] | null> => {
+export const getMutualFriendIds = (me: UserId, userId: UserId): Promise<UserId[] | null> => {
 	const key = `mutualFriends-${me}-${userId}` as const
 	let found = mutuals.get(key)
 
@@ -63,11 +64,11 @@ export const getMutualFriendIds = (me: number, userId: number): Promise<number[]
  * Undefined when it couldn't be asked, and it is asked again next time.
  */
 export const getFriendInsights = (
-	userIds: readonly number[],
+	userIds: readonly UserId[],
 ): Map<number, Promise<FriendInsight | null | undefined>> =>
 	new Map(userIds.map((id) => [id, friendInsight(id)]))
 
-export const followsYou = async (userId: number): Promise<boolean | null> => {
+export const followsYou = async (userId: UserId): Promise<boolean | null> => {
 	const followings = await orNull(api.friends.followingExists({ userIds: [userId] }))
 	return followings?.find((following) => following.userId === userId)?.isFollowed ?? null
 }
@@ -78,14 +79,14 @@ const AGE_CHECK_ITEMS = [119934643965525, 121199209890990]
 const WORN_WAIT = 4000
 
 /** Whether what they wear, as the profile page lists it, includes one. This shows even with a hidden inventory. */
-const wearsAgeCheckItem = async (userId: number): Promise<boolean> => {
+const wearsAgeCheckItem = async (userId: UserId): Promise<boolean> => {
 	const sent = await waitForComponent(String(userId), "CurrentlyWearing", { timeout: WORN_WAIT })
 	const worn = componentOf(sent, "CurrentlyWearing")?.assets ?? []
 
 	return worn.some((item) => AGE_CHECK_ITEMS.includes(item.assetId))
 }
 
-export const isAgeChecked = async (userId: number): Promise<boolean> => {
+export const isAgeChecked = async (userId: UserId): Promise<boolean> => {
 	const worn = wearsAgeCheckItem(userId)
 
 	for (const itemId of AGE_CHECK_ITEMS) {
@@ -105,13 +106,13 @@ export const isAgeChecked = async (userId: number): Promise<boolean> => {
 }
 
 /** Null when Roblox's talent service has no record of them, as for most people. */
-export const isIdVerified = async (userId: number): Promise<boolean | null> => {
+export const isIdVerified = async (userId: UserId): Promise<boolean | null> => {
 	const found = await orNull(api.profiles.idVerification({ userIds: [userId] }))
 	return found?.find((user) => user.userId === userId)?.isVerified ?? null
 }
 
 export const getHeadshots = (
-	userIds: readonly number[],
+	userIds: readonly UserId[],
 	size: "48x48" | "150x150",
 ): Promise<Map<number, string>> =>
 	thumbnails.getMany("AvatarHeadShot", userIds, size, { format: "Webp", placeholders: true })

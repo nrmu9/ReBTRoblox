@@ -1,4 +1,4 @@
-import { asUniverseId, type UniverseId } from "@/api/ids"
+import { asUniverseId, type UniverseId, type UserId } from "@/api/ids"
 import { defineFeature } from "@/runtime/define"
 import { watch } from "@/dom/watch"
 import { html } from "@/dom/html"
@@ -29,7 +29,7 @@ const SHOW_MORE = { list: 15, grid: 24 }
 const ownedLists = new Map<string, Promise<Set<number> | null>>()
 const icons = new Map<number, string>()
 
-const fetchOwned = async (userId: number, badgeIds: number[]): Promise<Set<number> | null> => {
+const fetchOwned = async (userId: UserId, badgeIds: number[]): Promise<Set<number> | null> => {
 	const dates = await awarded.getMany(userId, badgeIds)
 
 	if (dates.size < new Set(badgeIds).size) {

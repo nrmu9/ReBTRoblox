@@ -8,6 +8,7 @@ import { getFriendInsights } from "@/features/profile/social"
 import { friendOrigin, type FriendInsight } from "@/features/profile/socialFacts"
 import { clockFormat } from "@/util/clock"
 import { dateFormat } from "@/util/date"
+import { toUserId, type UserId } from "@/api/ids"
 
 /** Cards that appear together are looked up together, with one request per page. */
 const GATHER_FOR = 50
@@ -17,7 +18,7 @@ const sinceTitle = (insight: FriendInsight) =>
 		? `Friends since ${dateFormat(new Date(insight.since), `MMM D, YYYY, ${clockFormat()}`)}`
 		: ""
 
-export const friendedFromFact = async (me: number, userId: number): Promise<ProfileFact | null> => {
+export const friendedFromFact = async (me: UserId, userId: UserId): Promise<ProfileFact | null> => {
 	if (!(await ownFriends.ids(me))?.includes(userId)) {
 		return null
 	}
@@ -28,17 +29,17 @@ export const friendedFromFact = async (me: number, userId: number): Promise<Prof
 	return insight && origin ? { icon: origin.icon, text: origin.text, title: sinceTitle(insight) } : null
 }
 
-export const initFriendedFromCards = async (me: number, signal: AbortSignal): Promise<void> => {
+export const initFriendedFromCards = async (me: UserId, signal: AbortSignal): Promise<void> => {
 	const friends = new Set(await ownFriends.ids(me))
 
 	if (!friends.size || signal.aborted) {
 		return
 	}
 
-	let waiting = new Map<number, Element>()
+	let waiting = new Map<UserId, Element>()
 	let timer: ReturnType<typeof setTimeout> | undefined
 
-	const label = async (cards: Map<number, Element>) => {
+	const label = async (cards: Map<UserId, Element>) => {
 		const insights = getFriendInsights([...cards.keys()])
 
 		for (const [userId, card] of cards) {
@@ -65,7 +66,7 @@ export const initFriendedFromCards = async (me: number, signal: AbortSignal): Pr
 	watch(
 		"#friends-web-app li.avatar-card",
 		(card) => {
-			const userId = Number(card.id)
+			const userId = toUserId(Number(card.id))
 
 			if (!friends.has(userId)) {
 				return

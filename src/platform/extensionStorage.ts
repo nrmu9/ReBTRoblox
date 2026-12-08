@@ -12,6 +12,7 @@ import type { PaceState } from "@/features/spending/pace"
 import type { BackupChunk, HistoryBackup } from "@/features/spending/backup"
 import type { StoredRecord } from "@/platform/localStorage"
 import { readStored } from "@/platform/storedValues"
+import type { UserId } from "@/api/ids"
 
 export interface ActivityLevel {
 	level: number
@@ -48,7 +49,7 @@ export interface StorageValues {
 	spendingPace: PaceState
 	spendingLive: LiveTotals
 	/** Which kinds of transactions the history has, as Roblox's flags. */
-	spendingTypes: { userId: number; at: number; flags: Record<string, unknown> }
+	spendingTypes: { userId: UserId; at: number; flags: Record<string, unknown> }
 	activityChanged: ActivityChange
 	activityLevel: ActivityLevel
 	activityLevelDismissed: number

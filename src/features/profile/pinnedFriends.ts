@@ -9,6 +9,7 @@ import { injectScript } from "@/platform/messaging"
 import { SETTINGS } from "@/platform/settings"
 import { addProfileMenuItem } from "@/features/profile/profileMenu"
 import { ownFriends } from "@/api/cache"
+import { toUserId, type UserId } from "@/api/ids"
 
 const PINNED = "profile.pinnedFriendIds"
 
@@ -20,9 +21,9 @@ const UNPINNED_LOOK = "bg-surface-100 content-default shadow-transient-high"
 
 export const pinnedFriends = (): number[] => [...SETTINGS.get(PINNED)]
 
-export const isPinned = (userId: number): boolean => SETTINGS.get(PINNED).includes(userId)
+export const isPinned = (userId: UserId): boolean => SETTINGS.get(PINNED).includes(userId)
 
-export const setPinned = (userId: number, on: boolean): void => {
+export const setPinned = (userId: UserId, on: boolean): void => {
 	const others = pinnedFriends().filter((id) => id !== userId)
 	SETTINGS.set(PINNED, on ? [...others, userId] : others)
 }
@@ -35,7 +36,7 @@ const profileId = (element: Element): number =>
 	)
 
 /** Your friends on Home, your own profile and the Friends tab of your own list. */
-const isOwnList = (me: number, element: Element): boolean => {
+const isOwnList = (me: UserId, element: Element): boolean => {
 	const path = location.pathname.toLowerCase()
 
 	if (element.matches(CARD)) {
@@ -48,8 +49,8 @@ const isOwnList = (me: number, element: Element): boolean => {
 }
 
 /** Read each time because Roblox reuses the cards when paging and gives each the next friend's id. */
-const userIdOf = (element: Element): number =>
-	element.matches(CARD) ? Number(element.id) : profileId(element)
+const userIdOf = (element: Element): UserId =>
+	toUserId(element.matches(CARD) ? Number(element.id) : profileId(element))
 
 const toggleFor = (element: Element) => {
 	const button = html<HTMLButtonElement>`<button type="button">
@@ -100,7 +101,7 @@ const orderTarget = (tile: Element): Element | null => {
 
 const marked = new Map<Element, { update: () => void }>()
 
-const mark = (me: number, element: Element) => {
+const mark = (me: UserId, element: Element) => {
 	const host = element.matches(CARD) ? element.querySelector(".avatar-card-container") : element
 
 	if (marked.has(element) || !isId(userIdOf(element)) || !host || !isOwnList(me, element)) {
@@ -136,7 +137,7 @@ const refresh = () => {
 let started = false
 
 /** Pinned friends come first in Roblox's lists of your friends. */
-export const initPinnedFriends = (me: number): void => {
+export const initPinnedFriends = (me: UserId): void => {
 	if (started || me <= 0) {
 		return
 	}
@@ -177,7 +178,7 @@ export const initPinnedFriends = (me: number): void => {
 	})
 }
 
-export const addPinMenuItem = async (me: number, userId: number, signal: AbortSignal): Promise<void> => {
+export const addPinMenuItem = async (me: UserId, userId: UserId, signal: AbortSignal): Promise<void> => {
 	if (!(await ownFriends.ids(me))?.includes(userId) || signal.aborted) {
 		return
 	}

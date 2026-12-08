@@ -6,6 +6,7 @@ import { clockFormat } from "@/util/clock"
 import { findRequest, listenForRequests } from "@/features/profile/friendRequests"
 import { requestOriginText, sentText, type FriendRequest } from "@/features/profile/friendRequestFacts"
 import { dateFormat } from "@/util/date"
+import { toUserId } from "@/api/ids"
 
 const LABELS = ".btr-request-info"
 
@@ -69,7 +70,7 @@ export const initRequestCards = (signal: AbortSignal): void => {
 	watch(
 		"#friends-web-app .friends-content li.avatar-card:not(.btr-request-card)",
 		async (card) => {
-			const userId = Number(card.id)
+			const userId = toUserId(Number(card.id))
 
 			if (!Number.isSafeInteger(userId) || userId <= 0 || !onRequestsTab(card)) {
 				return

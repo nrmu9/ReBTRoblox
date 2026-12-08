@@ -15,6 +15,7 @@ import type { HiddenGame } from "@/features/hiddenGames/lists"
 import type { SentAmounts } from "@/features/robux/transfer"
 import type { PassPlace } from "@/features/privateGames/passPlaces"
 import type { RecentEntries } from "@/util/recent"
+import { asUserId, asUserIds, type UserId } from "@/api/ids"
 
 // Every value btrLocalStorage keeps, and how each is read back.
 // Like src/api/check.ts, the readers verify the shape the code relies on. Features may check more.
@@ -26,7 +27,7 @@ export interface PlayedGame {
 }
 
 export interface OwnedAssetCache {
-	lastUserId: number | null
+	lastUserId: UserId | null
 	types: Record<string, { list: number[]; lastPopulate: number }>
 }
 
@@ -59,8 +60,8 @@ export interface FixedValues extends PageValues {
 
 /** Keys made from a prefix and an id. */
 export interface TemplateValues {
-	[key: `friendIds-${number}`]: number[]
-	[key: `mutualFriends-${number}-${number}`]: number[]
+	[key: `friendIds-${number}`]: UserId[]
+	[key: `mutualFriends-${number}-${number}`]: UserId[]
 	[key: `serverDetailsV4-${string}`]: ServerAddress
 	[key: `hasPlus-${number}`]: boolean
 	[key: `robloxPlus-${number}`]: boolean
@@ -242,7 +243,7 @@ const readOwnedAssets: Reader<OwnedAssetCache> = (value) => {
 			: null,
 	)(value["types"])
 
-	return { lastUserId: isId(value["lastUserId"]) ? value["lastUserId"] : null, types: types ?? {} }
+	return { lastUserId: asUserId(value["lastUserId"]), types: types ?? {} }
 }
 
 /** Fixed keys by name. */
@@ -279,8 +280,8 @@ const FIXED: { [K in keyof FixedValues]: LocalDef<FixedValues[K]> } = {
 
 /** Keys built from a prefix, by that prefix. No prefix may start another. */
 const TEMPLATES: Array<[prefix: string, def: LocalDef]> = [
-	["friendIds-", def<`friendIds-${number}`>(ids, "friends")],
-	["mutualFriends-", def<`mutualFriends-${number}-${number}`>(ids, "friends")],
+	["friendIds-", def<`friendIds-${number}`>(asUserIds, "friends")],
+	["mutualFriends-", def<`mutualFriends-${number}-${number}`>(asUserIds, "friends")],
 	["serverDetailsV4-", def<`serverDetailsV4-${string}`>(readServerAddress, "servers")],
 	["hasPlus-", def<`hasPlus-${number}`>(bool, "account")],
 	["robloxPlus-", def<`robloxPlus-${number}`>(bool, "account")],

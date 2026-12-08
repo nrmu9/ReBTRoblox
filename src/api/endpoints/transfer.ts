@@ -1,5 +1,6 @@
 import { asInt, bool, opt, shape } from "@/api/check"
 import { defineEndpoint } from "@/api/endpoint"
+import type { UserId } from "@/api/ids"
 
 const TRANSFER_API = "https://apis.roblox.com/transfer/v1/robux-transfer"
 
@@ -52,7 +53,7 @@ export const transfer = {
 		write: true,
 		what: "start a Robux transfer",
 		url: () => INITIATE_URL,
-		body: (p: { transferOrigin: number; recipientId: number }) => ({
+		body: (p: { transferOrigin: number; recipientId: UserId }) => ({
 			transferOrigin: p.transferOrigin,
 			recipientId: p.recipientId,
 		}),

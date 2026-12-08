@@ -35,7 +35,7 @@ export const pruneReceived = (
 }
 
 /** The saved friend list with one live change made, so the next comparison doesn't log it again. */
-export const withFriendChange = (list: readonly number[], otherId: number, added: boolean): number[] => {
+export const withFriendChange = <K extends number>(list: readonly K[], otherId: K, added: boolean): K[] => {
 	const ids = new Set(list.filter((id) => id > 0))
 
 	if (added) {

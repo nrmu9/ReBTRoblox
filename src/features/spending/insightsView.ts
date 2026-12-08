@@ -49,6 +49,7 @@ import {
 	type TipContent,
 } from "@/features/spending/insightsCharts"
 import { assertNever } from "@/util/never"
+import type { UserId } from "@/api/ids"
 
 // The Insights tab, loaded only when it's first opened.
 
@@ -58,7 +59,7 @@ type SpendingUi = typeof import("@/features/spending/ui")
 let ui: SpendingUi
 
 export interface InsightsHost {
-	userId: number
+	userId: UserId
 	signal: AbortSignal
 	ui: SpendingUi
 	/** Where the range buttons go, in the breakdown's header. */

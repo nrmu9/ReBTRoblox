@@ -1,12 +1,13 @@
 import { defineFeature, type FeatureContext } from "@/runtime/define"
 import { find, findAll } from "@/dom/query"
 import { menuEntry, onProfileMenu } from "@/features/profile/profileMenu"
+import { toUserId, type UserId } from "@/api/ids"
 
 // The same menu opens from the mobile buttons, which still show them all.
 const DESKTOP = ".buttons-show-on-desktop"
 
 /** The hidden header buttons stay where React put them. The ... menu clicks them. */
-const foldHeaderButtons = (ctx: FeatureContext, userId: number) =>
+const foldHeaderButtons = (ctx: FeatureContext, userId: UserId) =>
 	onProfileMenu(
 		userId,
 		(menu) => {
@@ -52,7 +53,7 @@ export const classicHeaderFeature = defineFeature({
 			once: true,
 		})
 
-		const userId = Number.parseInt(ctx.params[0] ?? "", 10)
+		const userId = toUserId(Number.parseInt(ctx.params[0] ?? "", 10))
 
 		if (Number.isSafeInteger(userId)) {
 			foldHeaderButtons(ctx, userId)

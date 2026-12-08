@@ -11,6 +11,7 @@ import { req, find } from "@/dom/query"
 import { dateFormat } from "@/util/date"
 import { SECOND } from "@/util/time"
 import { isRateLimited } from "@/api/http"
+import type { UserId } from "@/api/ids"
 
 interface History {
 	messages: ChatMessage[]
@@ -85,7 +86,7 @@ const loadMore = (conversationId: string, upTo: number, onPage: () => void): Pro
 
 const names = new Map<number, string>()
 
-const loadNames = async (userIds: number[]) => {
+const loadNames = async (userIds: UserId[]) => {
 	for (const user of await users.list(userIds.filter((id) => !names.has(id)))) {
 		names.set(user.id, user.displayName || user.name)
 	}

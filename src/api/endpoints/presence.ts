@@ -1,10 +1,10 @@
 import { isId, isRecord, listOf } from "@/api/check"
 import { defineEndpoint } from "@/api/endpoint"
-import type { PlaceId, UniverseId } from "@/api/ids"
+import type { PlaceId, UniverseId, UserId } from "@/api/ids"
 
 /** userPresenceType is a Presence, though Roblox may add more. */
 export interface RobloxPresence {
-	userId: number
+	userId: UserId
 	userPresenceType: number
 	lastLocation?: string
 	placeId?: PlaceId | null
@@ -27,7 +27,7 @@ export const presence = {
 		// CORS may refuse the CSRF header on this host.
 		csrf: false,
 		url: () => "https://presence.roblox.com/v1/presence/users",
-		body: (p: { userIds: readonly number[] }) => ({ userIds: p.userIds }),
+		body: (p: { userIds: readonly UserId[] }) => ({ userIds: p.userIds }),
 		parse: (json) => listOf(json, "userPresences", readPresence),
 	}),
 }

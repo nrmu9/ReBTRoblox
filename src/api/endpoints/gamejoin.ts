@@ -1,5 +1,5 @@
 import { num, opt, present, shape, str, type Read } from "@/api/check"
-import type { PlaceId } from "@/api/ids"
+import type { PlaceId, UserId } from "@/api/ids"
 import { defineEndpoint, ignoreBody } from "@/api/endpoint"
 import { CLIENT_USER_AGENT } from "@/platform/netRules"
 
@@ -46,7 +46,7 @@ export const gamejoin = {
 		write: true,
 		what: "keep a place in a friend's server",
 		url: () => `${JOIN}/v2/play-with-user`,
-		body: (p: { userId: number }) => ({ userIdToFollow: p.userId }),
+		body: (p: { userId: UserId }) => ({ userIdToFollow: p.userId }),
 		parse: ignoreBody,
 	}),
 }

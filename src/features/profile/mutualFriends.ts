@@ -6,6 +6,7 @@ import { html } from "@/dom/html"
 import { formatNumber } from "@/util"
 import { getHeadshots, getMutualFriendIds } from "@/features/profile/social"
 import { findAll, req } from "@/dom/query"
+import type { UserId } from "@/api/ids"
 
 const FACES_SHOWN = 3
 
@@ -20,7 +21,7 @@ const hideRobloxMutualCount = (row: Element, ours: Element) => {
 	}
 }
 
-export const initMutualFriends = async (me: number, userId: number, signal: AbortSignal): Promise<void> => {
+export const initMutualFriends = async (me: UserId, userId: UserId, signal: AbortSignal): Promise<void> => {
 	const ids = await getMutualFriendIds(me, userId)
 
 	if (!ids?.length || signal.aborted) {

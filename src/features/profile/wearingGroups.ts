@@ -17,6 +17,7 @@ import {
 } from "@/features/avatar/itemTypes"
 import { getThumb } from "@/features/search/sources"
 import { AssetType } from "@/api/enums"
+import type { UserId } from "@/api/ids"
 
 interface Card {
 	key: string
@@ -41,7 +42,7 @@ const cardsIn = (carousel: Element): Card[] =>
 	})
 
 /** What the avatar API says is worn, by asset id. */
-const wornTypes = async (userId: number): Promise<Map<number, number>> => {
+const wornTypes = async (userId: UserId): Promise<Map<number, number>> => {
 	const avatar = await avatarOf(userId)
 	const types = new Map<number, number>()
 
@@ -96,7 +97,7 @@ const fillThumb = (copy: HTMLElement, card: Card) => {
 	})
 }
 
-export const initWearingGroups = (userId: number, signal: AbortSignal): void => {
+export const initWearingGroups = (userId: UserId, signal: AbortSignal): void => {
 	let types: Promise<Map<number, number>> | null = null
 	const groups = new Map<string, Promise<ItemGroup>>()
 

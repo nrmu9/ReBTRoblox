@@ -7,13 +7,13 @@ import { find, req } from "@/dom/query"
 import { must } from "@/util"
 import { countText } from "@/features/bulk/select"
 
-export interface BulkItem {
-	id: number
+export interface BulkItem<K extends number = number> {
+	id: K
 	name: string
 	detail?: string | undefined
 }
 
-export interface BulkJob {
+export interface BulkJob<K extends number = number> {
 	/** Asked as the title, e.g. "Unfriend 3 people?". */
 	title: string
 	/** Singular and plural item names for the finished title. */
@@ -24,13 +24,13 @@ export interface BulkJob {
 	action: string
 	doing: string
 	done: string
-	items: BulkItem[]
+	items: BulkItem<K>[]
 	/** Filled in as they load so the list shows right away. */
 	icons?: Promise<Map<number, string>>
 	roundIcons?: boolean
 	gap: number
-	write: (item: BulkItem) => Promise<WriteAnswer>
-	onItemDone?: (item: BulkItem) => void
+	write: (item: BulkItem<K>) => Promise<WriteAnswer>
+	onItemDone?: (item: BulkItem<K>) => void
 	onFinish?: (result: RunResult) => void
 }
 
@@ -82,7 +82,7 @@ const row = (item: BulkItem, round: boolean) =>
 		<span class="btr-bulk-status text-caption-medium content-muted text-no-wrap shrink-0"></span>
 	</li>`
 
-export const openBulkDialog = (job: BulkJob): void => {
+export const openBulkDialog = <K extends number>(job: BulkJob<K>): void => {
 	const count = job.items.length
 	let running = false
 	let stopping = false

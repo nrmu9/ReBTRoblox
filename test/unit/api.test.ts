@@ -6,6 +6,7 @@ import { csrfStore } from "@/api/csrf"
 import { defineEndpoint, endpointRequest } from "@/api/endpoint"
 import { blockedWrites } from "@/api/guard"
 import { createClient, withQuery } from "@/api/request"
+import { toUserId } from "@/api/ids"
 
 interface Call {
 	url: string
@@ -191,7 +192,7 @@ test("BTR_BLOCK_WRITES stops api writes in this world", async () => {
 	globalThis.BTR_BLOCK_WRITES = true
 
 	try {
-		assert.equal((await failure(api.friends.unfriend({ userId: 5 }))).kind, "blocked")
+		assert.equal((await failure(api.friends.unfriend({ userId: toUserId(5) }))).kind, "blocked")
 		assert.equal(await orNull(api.inventory?.deleteBadge({ badgeId: 3 })), null)
 		assert.equal(sent, 0)
 	} finally {
@@ -204,7 +205,7 @@ test("answers that aren't what was expected fail as invalid", async () => {
 	assert.equal((await failure(sendLookup(client))).kind, "invalid")
 
 	globalThis.fetch = (async () => new Response("<html>")) as typeof fetch
-	assert.equal((await failure(callApi("users.byId", { userId: 1 }))).kind, "invalid")
+	assert.equal((await failure(callApi("users.byId", { userId: toUserId(1) }))).kind, "invalid")
 })
 
 test("a refusal keeps its status, Roblox's error code and a challenge", async () => {
@@ -231,7 +232,7 @@ test("typed endpoints keep what passes their check and drop the rest", async () 
 			}),
 		)) as typeof fetch
 
-	const users = await api.users.byIds({ userIds: [1, 2] })
+	const users = await api.users.byIds({ userIds: [toUserId(1), toUserId(2)] })
 	assert.deepEqual(
 		users.map((user) => [user.id, user.displayName, user.hasVerifiedBadge]),
 		[
@@ -251,7 +252,7 @@ test("queries repeat array keys and skip empty values", () => {
 
 test("endpoint names and params are checked by the compiler", () => {
 	const typed: ResultOf<"users.byIds"> = []
-	const params: ParamsOf<"friends.unfriend"> = { userId: 1 }
+	const params: ParamsOf<"friends.unfriend"> = { userId: toUserId(1) }
 	assert.ok(typed && params)
 
 	// Never run: each line is a typo that must not build.

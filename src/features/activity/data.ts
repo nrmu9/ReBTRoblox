@@ -2,6 +2,7 @@ import { backgroundScript } from "@/platform/messaging"
 import type { ActivityUsage } from "@/features/activity/store"
 import type { ActivityEvent, EventKind, EventOfKind } from "@/features/activity/events"
 import { levelOf } from "@/features/activity/budget"
+import type { UserId } from "@/api/ids"
 
 // Page side of the activity database, which only the background opens.
 
@@ -14,9 +15,9 @@ export const getActivityUsage = () => backgroundScript.ask("activityUsage")
 /** Null clears all of it. */
 export const clearActivityBefore = (before: number | null) => backgroundScript.ask("activityClear", before)
 
-export const getWatchChecks = (userId: number) => backgroundScript.ask("activityChecks", userId)
+export const getWatchChecks = (userId: UserId) => backgroundScript.ask("activityChecks", userId)
 
-export const refreshWatched = (userId: number): void => backgroundScript.send("activityRefresh", userId)
+export const refreshWatched = (userId: UserId): void => backgroundScript.send("activityRefresh", userId)
 
 export function getActivityEvents(userId: number): Promise<ActivityEvent[] | null>
 export function getActivityEvents<K extends EventKind>(
@@ -59,7 +60,8 @@ export const trackedUsageText = (usage: ActivityUsage): string => {
 		: `${used} of their ${formatBytes(usage.sampleLimitBytes)} limit.`
 }
 
-export type ForceTarget = { kind: "user" | "game" | "group"; id: number } | { kind: "all" }
+export type ForceTarget =
+	{ kind: "user"; id: UserId } | { kind: "game" | "group"; id: number } | { kind: "all" }
 
 export interface ForceResult {
 	ok: boolean

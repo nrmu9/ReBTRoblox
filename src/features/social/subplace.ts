@@ -7,12 +7,13 @@ import { friendsViewer, profileViewer } from "@/features/profile/viewer"
 import { appendSubplace, subplaceLabel, subplaceName } from "@/features/social/subplaceName"
 import type { RobloxPresence } from "@/api/helpers"
 import { Presence } from "@/api/enums"
+import { toUserId, type UserId } from "@/api/ids"
 
 // Roblox fetches presence soon after drawing someone and fills the cache. A short wait saves a request.
 const REUSE_WAIT = 2500
 const REUSE_CHECK = 250
 
-const presenceOf = async (userId: number): Promise<RobloxPresence | null> => {
+const presenceOf = async (userId: UserId): Promise<RobloxPresence | null> => {
 	for (let waited = 0; waited < REUSE_WAIT; waited += REUSE_CHECK) {
 		const seen = presence.peek(userId)
 
@@ -27,7 +28,7 @@ const presenceOf = async (userId: number): Promise<RobloxPresence | null> => {
 }
 
 /** Works in both profile layouts. */
-export const showProfileSubplace = (userId: number, signal: AbortSignal): void => {
+export const showProfileSubplace = (userId: UserId, signal: AbortSignal): void => {
 	watch(
 		"a.currently-playing-card",
 		async (card) => {
@@ -59,7 +60,7 @@ export const showFriendCardSubplaces = (signal: AbortSignal): void => {
 		"#friends-web-app li.avatar-card .avatar-status .game",
 		(icon) => {
 			const card = icon.closest<HTMLElement>("li.avatar-card")
-			const userId = Number(card?.id)
+			const userId = toUserId(Number(card?.id))
 			const labels = card?.querySelectorAll(".avatar-card-caption .avatar-card-label")
 			const game = labels?.[labels.length - 1]
 

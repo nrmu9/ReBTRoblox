@@ -13,6 +13,7 @@ import {
 	userNames,
 	usernameOf,
 } from "@/features/activity/users"
+import { toUserId } from "@/api/ids"
 
 // Names found are kept for a while, so each test asks about its own ids.
 
@@ -52,7 +53,7 @@ test("names are asked for a hundred at a time, banned users included", async () 
 		return answer(200, { data: askedIds(body).map(user) })
 	}) as unknown as typeof fetch
 
-	const ids = Array.from({ length: 150 }, (_, i) => i + 1)
+	const ids = Array.from({ length: 150 }, (_, i) => toUserId(i + 1))
 	const names = await userNames(ids)
 
 	assert.deepEqual(
@@ -60,23 +61,23 @@ test("names are asked for a hundred at a time, banned users included", async () 
 		[100, 50],
 	)
 	assert.ok(bodies.every((body) => field(body, "excludeBannedUsers") === false))
-	assert.deepEqual(names.get(150), { name: "user150", displayName: "Person 150" })
+	assert.deepEqual(names.get(toUserId(150)), { name: "user150", displayName: "Person 150" })
 })
 
 test("a batch turned away with a 429 is asked again after the wait Roblox gives", async () => {
 	const waits: number[] = []
 	const asked = fakeRoblox(() => answer(429, {}, { "retry-after": "3" }))
 
-	const names = await userNames([1001, 1002], async (ms) => void waits.push(ms))
+	const names = await userNames([toUserId(1001), toUserId(1002)], async (ms) => void waits.push(ms))
 
 	assert.equal(asked.length, 2)
 	assert.deepEqual(waits, [3000])
-	assert.equal(displayNameOf(names, 1002), "Person 1002")
-	assert.equal(usernameOf(names, 1002), "@user1002")
+	assert.equal(displayNameOf(names, toUserId(1002)), "Person 1002")
+	assert.equal(usernameOf(names, toUserId(1002)), "@user1002")
 })
 
 test("each batch is asked again on its own, so one 429 drops nobody", async () => {
-	const ids = Array.from({ length: 250 }, (_, i) => 2001 + i)
+	const ids = Array.from({ length: 250 }, (_, i) => toUserId(2001 + i))
 	const asked = fakeRoblox(
 		(batch) => answer(200, { data: batch.map(user) }),
 		() => answer(429, {}, { "x-ratelimit-reset": "1" }),
@@ -99,31 +100,31 @@ test("server errors and no connection are tried again too", async () => {
 		},
 	)
 
-	const names = await userNames([3001], noWait)
+	const names = await userNames([toUserId(3001)], noWait)
 
 	assert.equal(asked.length, 3)
-	assert.equal(displayNameOf(names, 3001), "Person 3001")
+	assert.equal(displayNameOf(names, toUserId(3001)), "Person 3001")
 })
 
 test("a lookup that keeps failing leaves the ids out and isn't kept, so the next one asks again", async () => {
 	let asked = fakeRoblox(...Array.from({ length: 4 }, () => () => answer(429, {}, { "retry-after": "1" })))
-	const names = await userNames([4001], noWait)
+	const names = await userNames([toUserId(4001)], noWait)
 
 	assert.equal(asked.length, 4)
-	assert.equal(names.has(4001), false)
-	assert.equal(displayNameOf(names, 4001), "User 4001")
+	assert.equal(names.has(toUserId(4001)), false)
+	assert.equal(displayNameOf(names, toUserId(4001)), "User 4001")
 
 	asked = fakeRoblox()
-	const later = await userNames([4001], noWait)
+	const later = await userNames([toUserId(4001)], noWait)
 
 	assert.equal(asked.length, 1)
-	assert.equal(displayNameOf(later, 4001), "Person 4001")
+	assert.equal(displayNameOf(later, toUserId(4001)), "Person 4001")
 })
 
 test("a long hold gives up at once instead of stalling whoever asked", async () => {
 	const asked = fakeRoblox(() => answer(429, {}, { "retry-after": "120" }))
 	let waited = false
-	const names = await userNames([4501], async () => void (waited = true))
+	const names = await userNames([toUserId(4501)], async () => void (waited = true))
 
 	assert.equal(waited, false)
 	assert.equal(asked.length, 1)
@@ -132,7 +133,7 @@ test("a long hold gives up at once instead of stalling whoever asked", async () 
 
 test("a request Roblox refuses outright isn't asked again", async () => {
 	const asked = fakeRoblox(() => answer(400))
-	const names = await userNames([5001], noWait)
+	const names = await userNames([toUserId(5001)], noWait)
 
 	assert.equal(asked.length, 1)
 	assert.equal(names.size, 0)
@@ -140,26 +141,37 @@ test("a request Roblox refuses outright isn't asked again", async () => {
 
 test("an account Roblox leaves out is shown as Roblox shows it, without a profile link", async () => {
 	fakeRoblox((ids) => answer(200, { data: ids.filter((id) => id !== 6002).map(user) }))
-	const names = await userNames([6001, 6002], noWait)
+	const names = await userNames([toUserId(6001), toUserId(6002)], noWait)
 
-	assert.equal(names.get(6002), null)
-	assert.equal(displayNameOf(names, 6002), UNAVAILABLE)
-	assert.equal(usernameOf(names, 6002), "")
-	assert.equal(profileLink(names, 6002), undefined)
-	assert.equal(profileLink(names, 6001), "/users/6001/profile")
+	assert.equal(names.get(toUserId(6002)), null)
+	assert.equal(displayNameOf(names, toUserId(6002)), UNAVAILABLE)
+	assert.equal(usernameOf(names, toUserId(6002)), "")
+	assert.equal(profileLink(names, toUserId(6002)), undefined)
+	assert.equal(profileLink(names, toUserId(6001)), "/users/6001/profile")
 })
 
 test("names found and accounts gone are kept, and only real ids are asked about", async () => {
 	fakeRoblox((ids) => answer(200, { data: ids.filter((id) => id !== 7002).map(user) }))
-	await userNames([7001, 7002], noWait)
+	await userNames([toUserId(7001), toUserId(7002)], noWait)
 
 	const asked = fakeRoblox()
-	const names = await userNames([7001, 7002, 7002, 7003, 0, -5, Number.NaN], noWait)
+	const names = await userNames(
+		[
+			toUserId(7001),
+			toUserId(7002),
+			toUserId(7002),
+			toUserId(7003),
+			toUserId(0),
+			toUserId(-5),
+			toUserId(Number.NaN),
+		],
+		noWait,
+	)
 
 	assert.deepEqual(asked, [[7003]])
-	assert.equal(displayNameOf(names, 7001), "Person 7001")
-	assert.equal(names.get(7002), null)
-	assert.equal(names.has(0), false)
+	assert.equal(displayNameOf(names, toUserId(7001)), "Person 7001")
+	assert.equal(names.get(toUserId(7002)), null)
+	assert.equal(names.has(toUserId(0)), false)
 })
 
 test("nothing is asked when there is nobody to name", async () => {
@@ -181,10 +193,18 @@ test("events logged without names get them, and the names are stored", async () 
 	fakeRoblox((ids) => answer(200, { data: ids.filter((id) => id !== 8003).map(user) }))
 
 	const events: PeopleEvent[] = [
-		{ id: 1, userId: 1, at: 1, kind: "followerAdded", otherId: 8001 },
-		{ id: 2, userId: 1, at: 2, kind: "friendAdded", otherId: 8002, name: "kept", displayName: "Kept" },
-		{ id: 3, userId: 1, at: 3, kind: "friendRemoved", otherId: 8003 },
-		{ id: 4, userId: 1, at: 4, kind: "requestReceived", otherId: 8001 },
+		{ id: 1, userId: 1, at: 1, kind: "followerAdded", otherId: toUserId(8001) },
+		{
+			id: 2,
+			userId: 1,
+			at: 2,
+			kind: "friendAdded",
+			otherId: toUserId(8002),
+			name: "kept",
+			displayName: "Kept",
+		},
+		{ id: 3, userId: 1, at: 3, kind: "friendRemoved", otherId: toUserId(8003) },
+		{ id: 4, userId: 1, at: 4, kind: "requestReceived", otherId: toUserId(8001) },
 	]
 
 	const names = await nameEvents(events)
@@ -194,7 +214,7 @@ test("events logged without names get them, and the names are stored", async () 
 	assert.equal(events[3]?.name, "user8001")
 	assert.equal(events[1]?.name, "kept", "a name logged at the time stays")
 	assert.equal(events[2]?.name, undefined)
-	assert.equal(names.get(8003), null)
+	assert.equal(names.get(toUserId(8003)), null)
 	assert.deepEqual(sent, [
 		["activityKnownNames", [8003]],
 		[
@@ -221,14 +241,14 @@ test("an account Roblox no longer has keeps the name this log last saw, and ever
 	fakeRoblox((ids) => answer(200, { data: ids.filter((id) => id < 8102).map(user) }))
 
 	const events: PeopleEvent[] = [
-		{ id: 1, userId: 1, at: 1, kind: "friendRemoved", otherId: 8102 },
-		{ id: 2, userId: 1, at: 2, kind: "friendRemoved", otherId: 8103 },
+		{ id: 1, userId: 1, at: 1, kind: "friendRemoved", otherId: toUserId(8102) },
+		{ id: 2, userId: 1, at: 2, kind: "friendRemoved", otherId: toUserId(8103) },
 		{
 			id: 3,
 			userId: 1,
 			at: 0,
 			kind: "friendAdded",
-			otherId: 8102,
+			otherId: toUserId(8102),
 			name: "oldname",
 			displayName: "Old Name",
 		},
@@ -255,18 +275,26 @@ test("an account Roblox no longer has keeps the name this log last saw, and ever
 			{ id: 3, gone: true },
 		],
 	])
-	assert.equal(displayNameOf(names, 8102), "Old Name")
-	assert.equal(usernameOf(names, 8102), "@oldname")
-	assert.equal(profileLink(names, 8102), undefined)
-	assert.equal(isGone(names, 8102), true)
-	assert.equal(displayNameOf(names, 8103), UNAVAILABLE)
-	assert.equal(isGone(names, 8103), true)
+	assert.equal(displayNameOf(names, toUserId(8102)), "Old Name")
+	assert.equal(usernameOf(names, toUserId(8102)), "@oldname")
+	assert.equal(profileLink(names, toUserId(8102)), undefined)
+	assert.equal(isGone(names, toUserId(8102)), true)
+	assert.equal(displayNameOf(names, toUserId(8103)), UNAVAILABLE)
+	assert.equal(isGone(names, toUserId(8103)), true)
 })
 
 test("events that all have names ask for nothing", async () => {
 	const asked = fakeRoblox()
 	const names = await nameEvents([
-		{ id: 1, userId: 1, at: 1, kind: "friendAdded", otherId: 9001, name: "a", displayName: "A" },
+		{
+			id: 1,
+			userId: 1,
+			at: 1,
+			kind: "friendAdded",
+			otherId: toUserId(9001),
+			name: "a",
+			displayName: "A",
+		},
 		{ id: 2, userId: 1, at: 2, kind: "profileChanged", field: "description", before: "", after: "Hi" },
 	])
 
@@ -286,8 +314,8 @@ test("banned people are the ones Roblox leaves out when banned users aren't aske
 		return answer(200, { data: ids.filter((id) => id !== 8203).map(user) })
 	}) as unknown as typeof fetch
 
-	const names = await userNames([8201, 8202, 8203], noWait)
-	const banned = await bannedAmong(names, [8201, 8202, 8203], noWait)
+	const names = await userNames([toUserId(8201), toUserId(8202), toUserId(8203)], noWait)
+	const banned = await bannedAmong(names, [toUserId(8201), toUserId(8202), toUserId(8203)], noWait)
 
 	assert.deepEqual([...banned], [8202])
 	assert.deepEqual(
@@ -295,9 +323,9 @@ test("banned people are the ones Roblox leaves out when banned users aren't aske
 		{ userIds: [8201, 8202], excludeBannedUsers: true },
 		"only accounts Roblox still has",
 	)
-	assert.equal(removedBecause(names, banned, 8201), undefined)
-	assert.equal(removedBecause(names, banned, 8202), "banned")
-	assert.equal(removedBecause(names, banned, 8203), "deleted")
+	assert.equal(removedBecause(names, banned, toUserId(8201)), undefined)
+	assert.equal(removedBecause(names, banned, toUserId(8202)), "banned")
+	assert.equal(removedBecause(names, banned, toUserId(8203)), "deleted")
 })
 
 test("a removal caused by a ban or a deletion says so", () => {
@@ -305,7 +333,7 @@ test("a removal caused by a ban or a deletion says so", () => {
 		userId: 1,
 		at: 1,
 		kind,
-		otherId: 2,
+		otherId: toUserId(2),
 		...(field ? { field } : {}),
 	})
 

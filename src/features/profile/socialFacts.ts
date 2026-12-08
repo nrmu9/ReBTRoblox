@@ -1,4 +1,5 @@
 import type { UserInsights } from "@/api/endpoints/profiles"
+import type { UserId } from "@/api/ids"
 
 export interface FriendInsight {
 	/** Where the friend request was sent from, as Roblox numbers it. */
@@ -6,7 +7,7 @@ export interface FriendInsight {
 	/** When you became friends, in ms. */
 	since: number | null
 	/** The friends you have in common, as far as Roblox listed them. Null if it said nothing. */
-	mutual: number[] | null
+	mutual: UserId[] | null
 }
 
 export interface FriendOrigin {
@@ -61,7 +62,7 @@ export const readInsights = (users: readonly UserInsights[] | null): Map<number,
 	return byUser
 }
 
-export const mutualIds = (theirs: readonly number[], mine: readonly number[]): number[] => {
+export const mutualIds = <K extends number>(theirs: readonly K[], mine: readonly K[]): K[] => {
 	const own = new Set(mine)
 	return [...new Set(theirs)].filter((id) => own.has(id))
 }

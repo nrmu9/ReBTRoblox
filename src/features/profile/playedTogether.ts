@@ -1,4 +1,4 @@
-import type { UniverseId } from "@/api/ids"
+import type { UniverseId, UserId } from "@/api/ids"
 import { defineFeature } from "@/runtime/define"
 import { profileViewer } from "@/features/profile/viewer"
 import { watch } from "@/dom/watch"
@@ -35,7 +35,7 @@ const gameOf = async (universeId: UniverseId): Promise<Game | null> => {
 	return { name: game.name, rootPlaceId: game.rootPlaceId, icon: icon?.imageUrl ?? "" }
 }
 
-const findGame = async (userId: number): Promise<Game | null> => {
+const findGame = async (userId: UserId): Promise<Game | null> => {
 	const key = `playedTogether-${userId}` as const
 	const cached = btrLocalStorage.getItem(key)
 
@@ -81,7 +81,7 @@ const keepClearOfButtons = (row: HTMLElement, signal: AbortSignal) => {
 	signal.addEventListener("abort", () => sizes.disconnect(), { once: true })
 }
 
-export const showPlayedTogether = async (userId: number, signal: AbortSignal): Promise<void> => {
+export const showPlayedTogether = async (userId: UserId, signal: AbortSignal): Promise<void> => {
 	const game = await findGame(userId)
 
 	if (!game || signal.aborted) {

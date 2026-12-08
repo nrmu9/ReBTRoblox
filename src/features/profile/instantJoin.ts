@@ -10,7 +10,7 @@ import { delay } from "@/util"
 import type { RobloxPresence } from "@/api/helpers"
 import { readPresence } from "@/api/endpoints/presence"
 import { isId } from "@/api/check"
-import { asUniverseId } from "@/api/ids"
+import { asUniverseId, toUserId, type UserId } from "@/api/ids"
 import { button } from "@/ui/button"
 import { dialog } from "@/ui/dialog"
 import { spinner } from "@/ui/spinner"
@@ -82,7 +82,7 @@ const joinable = (
 	(!game || presence.universeId === game.universeId || presence.rootPlaceId === game.rootPlaceId)
 
 const waitForGame = async (
-	userId: number,
+	userId: UserId,
 	game: GameChoice | null,
 	signal: AbortSignal,
 ): Promise<JoinablePresence | null> => {
@@ -132,7 +132,7 @@ const waitForGame = async (
 	return signal.aborted ? null : found
 }
 
-const join = (userId: number, presence: JoinablePresence) => {
+const join = (userId: UserId, presence: JoinablePresence) => {
 	backgroundScript.send("instantJoinReserve", userId)
 
 	if (SETTINGS.get("profile.instantJoinDeeplink")) {
@@ -187,7 +187,7 @@ const showIcon = (box: HTMLElement, game: GameChoice) => {
 	box.style.backgroundImage = game.icon ? `url(${JSON.stringify(game.icon)})` : ""
 }
 
-const currentGame = async (userId: number): Promise<Current> => {
+const currentGame = async (userId: UserId): Promise<Current> => {
 	const now = await presenceCache.get(userId, { fresh: true })
 
 	if (now?.userPresenceType !== Presence.InGame) {
@@ -388,7 +388,7 @@ const askToStart = (current: Promise<Current>): Promise<{ game: GameChoice | nul
 	})
 
 /** Not on your own profile. */
-export const initInstantJoin = (userId: number, signal: AbortSignal): void => {
+export const initInstantJoin = (userId: UserId, signal: AbortSignal): void => {
 	let waiting: AbortController | null = null
 	const buttons = new Set<HTMLButtonElement>()
 
@@ -539,7 +539,7 @@ export const instantJoinFeature = defineFeature({
 	settings: "profile.instantJoin",
 	pages: "profile",
 	async run({ params, signal }) {
-		const userId = Number(params[0])
+		const userId = toUserId(Number(params[0]))
 		const own = await loggedInUserPromise
 
 		if (isId(userId) && own !== userId && !signal.aborted) {

@@ -17,6 +17,7 @@ import {
 	type TransferLimits,
 } from "@/features/robux/transfer"
 import { MINUTE } from "@/util/time"
+import type { UserId } from "@/api/ids"
 
 const SENT_KEEP_MS = 5 * MINUTE
 
@@ -27,7 +28,7 @@ const PAGE_POST_TIMEOUT_MS = 5 * MINUTE
 
 export const getTransferLimits = (): Promise<TransferLimits | null> => orNull(api.transfer.limits())
 
-export const getSentAmounts = async (userId: number): Promise<SentAmounts | null> => {
+export const getSentAmounts = async (userId: UserId): Promise<SentAmounts | null> => {
 	const key = `robuxSent-${userId}` as const
 	const kept = btrLocalStorage.getItem(key)
 
@@ -69,12 +70,12 @@ export const getSentAmounts = async (userId: number): Promise<SentAmounts | null
 	return sent
 }
 
-export const forgetSentAmounts = (userId: number): void => {
+export const forgetSentAmounts = (userId: UserId): void => {
 	btrLocalStorage.removeItem(`robuxSent-${userId}`)
 }
 
 export interface Recipient {
-	id: number
+	id: UserId
 	username: string
 	displayName: string
 	verified: boolean
@@ -84,7 +85,7 @@ export interface Recipient {
 }
 
 /** Null when Roblox has no such person, undefined when it couldn't be asked. */
-export const getRecipient = async (me: number, userId: number): Promise<Recipient | null | undefined> => {
+export const getRecipient = async (me: UserId, userId: UserId): Promise<Recipient | null | undefined> => {
 	const [profiles, user, headshot, friends] = await Promise.all([
 		orNull(
 			api.profiles.details({

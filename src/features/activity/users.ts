@@ -13,13 +13,14 @@ import {
 	type PeopleReason,
 } from "@/features/activity/events"
 import { isRateLimited, isServerError } from "@/api/http"
+import type { UserId } from "@/api/ids"
 // Banned users included, so a log can show who someone was even after they are gone.
 
 /** `gone` for an account Roblox no longer has, named as this log last saw it. */
 export type UserName = { name: string; displayName: string; gone?: true }
 
 /** Null for an account Roblox no longer has and this log never named. Ids that couldn't be asked about are left out. */
-export type UserNames = Map<number, UserName | null>
+export type UserNames = Map<UserId, UserName | null>
 
 /** Roblox's own friend cards' name for an account it no longer has. */
 export const UNAVAILABLE = "Unavailable"
@@ -29,9 +30,9 @@ const TRIES = 4
 const LONGEST_WAIT = 30e3
 const GONE_TTL = 10 * 60e3
 
-const gone = new Map<number, number>()
+const gone = new Map<UserId, number>()
 
-type Remembered = (ids: number[]) => Promise<FoundName[] | null | undefined>
+type Remembered = (ids: UserId[]) => Promise<FoundName[] | null | undefined>
 
 let remembered: Remembered = (ids) => backgroundScript.ask("activityKnownNames", ids)
 
@@ -42,7 +43,7 @@ export const rememberNamesWith = (read: Remembered): void => {
 
 /** One batch, retried after a 429, a server error or no connection. Null once it gives up. */
 const askBatch = async (
-	userIds: number[],
+	userIds: UserId[],
 	wait: (ms: number) => Promise<void>,
 	excludeBannedUsers = false,
 ) => {
@@ -81,10 +82,10 @@ const askBatch = async (
 
 const nameOf = (user: RobloxUser): UserName => ({ name: user.name, displayName: user.displayName })
 
-export const userNames = async (userIds: readonly number[], wait = delay): Promise<UserNames> => {
+export const userNames = async (userIds: readonly UserId[], wait = delay): Promise<UserNames> => {
 	const names: UserNames = new Map()
 	const now = Date.now()
-	const missing: number[] = []
+	const missing: UserId[] = []
 
 	for (const id of new Set(userIds)) {
 		const kept = users.peek(id)
@@ -133,7 +134,7 @@ export const userNames = async (userIds: readonly number[], wait = delay): Promi
 /** What to store on an event about them. */
 export const namesFor = (
 	names: UserNames,
-	id: number,
+	id: UserId,
 ): Pick<PeopleEvent, "name" | "displayName" | "gone"> => {
 	const name = names.get(id)
 
@@ -146,10 +147,10 @@ export const namesFor = (
 /** Of the named ids, those Roblox leaves out when banned users aren't asked for. */
 export const bannedAmong = async (
 	names: UserNames,
-	ids: readonly number[],
+	ids: readonly UserId[],
 	wait = delay,
-): Promise<Set<number>> => {
-	const banned = new Set<number>()
+): Promise<Set<UserId>> => {
+	const banned = new Set<UserId>()
 	const named = [...new Set(ids)].filter((id) => names.get(id) && !isGone(names, id))
 
 	for (const batch of chunks(named, BATCH.users)) {
@@ -167,30 +168,30 @@ export const bannedAmong = async (
 /** Why someone left a list when it was their account, not them: "banned" or "deleted". */
 export const removedBecause = (
 	names: UserNames,
-	banned: Set<number>,
-	id: number,
+	banned: Set<UserId>,
+	id: UserId,
 ): Extract<PeopleReason, "banned" | "deleted"> | undefined =>
 	banned.has(id) ? "banned" : isGone(names, id) ? "deleted" : undefined
 
 /** True for an account Roblox no longer has, named or not. */
-export const isGone = (names: UserNames, id: number): boolean => {
+export const isGone = (names: UserNames, id: UserId): boolean => {
 	const name = names.get(id)
 	return name === null || !!name?.gone
 }
 
 /** "Unavailable" when Roblox no longer has them. Their id when they couldn't be asked about. */
-export const displayNameOf = (names: UserNames, id: number): string => {
+export const displayNameOf = (names: UserNames, id: UserId): string => {
 	const name = names.get(id)
 	return name ? name.displayName : name === null ? UNAVAILABLE : `User ${id}`
 }
 
-export const usernameOf = (names: UserNames, id: number): string => {
+export const usernameOf = (names: UserNames, id: UserId): string => {
 	const name = names.get(id)
 	return name ? `@${name.name}` : ""
 }
 
 /** Roblox doesn't link accounts it no longer has. */
-export const profileLink = (names: UserNames, id: number): string | undefined =>
+export const profileLink = (names: UserNames, id: UserId): string | undefined =>
 	isGone(names, id) ? undefined : `/users/${id}/profile`
 
 /** Looks up people events logged without names, puts the names on them and stores them for next time. */

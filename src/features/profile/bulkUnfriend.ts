@@ -13,6 +13,7 @@ import { getFriendInsights, getHeadshots } from "@/features/profile/social"
 import { on } from "@/dom/events"
 import { closestTo, findAll } from "@/dom/query"
 import { Presence } from "@/api/enums"
+import { toUserId, type UserId } from "@/api/ids"
 
 // Roblox has no stated limit for unfriending. This keeps a long list from looking like a burst.
 const UNFRIEND_GAP = 800
@@ -20,15 +21,15 @@ const FRIENDS = ["friend", "friends"] as const
 
 const onFriendsTab = () => !location.hash || /^#!\/friends(\/|$)/.test(location.hash)
 
-const offlineFriends = async (ids: number[]): Promise<number[]> =>
+const offlineFriends = async (ids: UserId[]): Promise<UserId[]> =>
 	(await presence.list(ids))
 		.filter((presence) => presence.userPresenceType === Presence.Offline)
 		.map((p) => p.userId)
 
 // Roblox lists the friends two people share. None listed means none in common.
-const friendsWithoutMutuals = async (ids: number[]): Promise<number[]> => {
+const friendsWithoutMutuals = async (ids: UserId[]): Promise<UserId[]> => {
 	const insights = getFriendInsights(ids)
-	const lonely: number[] = []
+	const lonely: UserId[] = []
 
 	for (const id of ids) {
 		const insight = await insights.get(id)
@@ -45,7 +46,7 @@ interface Filter {
 	label: string
 	busy: string
 	found: (count: number) => string
-	find: (ids: number[]) => Promise<number[]>
+	find: (ids: UserId[]) => Promise<UserId[]>
 }
 
 const FILTERS: Filter[] = [
@@ -64,9 +65,9 @@ const FILTERS: Filter[] = [
 	},
 ]
 
-export const initBulkUnfriend = (me: number, signal: AbortSignal): void => {
-	const selected = new Map<number, string>()
-	const removed = new Set<number>()
+export const initBulkUnfriend = (me: UserId, signal: AbortSignal): void => {
+	const selected = new Map<UserId, string>()
+	const removed = new Set<UserId>()
 	let selecting = false
 	let busy = false
 	let opening = false
@@ -99,7 +100,7 @@ export const initBulkUnfriend = (me: number, signal: AbortSignal): void => {
 		unfriend.disabled ||= busy || opening
 
 		for (const card of cards()) {
-			const id = Number(card.id)
+			const id = toUserId(Number(card.id))
 			card.classList.toggle("btr-bulk-selected", selected.has(id))
 			card.classList.toggle("btr-bulk-removed", removed.has(id))
 			setChecked(card.querySelector(".btr-bulk-check"), selected.has(id))
@@ -123,7 +124,7 @@ export const initBulkUnfriend = (me: number, signal: AbortSignal): void => {
 	}
 
 	const flip = (card: HTMLElement) => {
-		const id = Number(card.id)
+		const id = toUserId(Number(card.id))
 
 		if (!isId(id) || removed.has(id)) {
 			return
@@ -140,7 +141,7 @@ export const initBulkUnfriend = (me: number, signal: AbortSignal): void => {
 
 	on(page, "click", () => {
 		for (const card of cards()) {
-			const id = Number(card.id)
+			const id = toUserId(Number(card.id))
 
 			if (isId(id) && !removed.has(id)) {
 				selected.set(id, nameOf(card))
@@ -166,7 +167,7 @@ export const initBulkUnfriend = (me: number, signal: AbortSignal): void => {
 			note.textContent = `${filter.busy}…`
 			refresh()
 
-			let found: number[] | null = null
+			let found: UserId[] | null = null
 
 			try {
 				const ids = ((await ownFriends.ids(me)) ?? []).filter((id) => !removed.has(id))
@@ -200,7 +201,7 @@ export const initBulkUnfriend = (me: number, signal: AbortSignal): void => {
 		const ids = [...selected.keys()]
 		const users = new Map((await userCache.list(ids)).map((user) => [user.id, user]))
 
-		const items: BulkItem[] = ids.map((id) => {
+		const items: BulkItem<UserId>[] = ids.map((id) => {
 			const user = users.get(id)
 			return {
 				id,

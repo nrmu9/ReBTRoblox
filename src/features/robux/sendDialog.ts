@@ -28,6 +28,7 @@ import { loading } from "@/ui/spinner"
 import { iconClass, type IconSize } from "@/ui/types"
 import { on } from "@/dom/events"
 import { req } from "@/dom/query"
+import type { UserId } from "@/api/ids"
 
 // Only the Send button on the confirm step sends anything.
 const QUICK_AMOUNTS = [25, 50, 100, 200]
@@ -88,7 +89,7 @@ const joinedText = (created: Date | null) =>
 	created ? `Joined ${created.toLocaleDateString(undefined, { year: "numeric", month: "long" })}` : null
 
 interface Loaded {
-	me: number
+	me: UserId
 	person: Recipient
 	balance: number
 	limits: TransferLimits
@@ -97,7 +98,7 @@ interface Loaded {
 	hard: Allowance
 }
 
-const load = async (me: number, recipientId: number): Promise<Loaded | string> => {
+const load = async (me: UserId, recipientId: UserId): Promise<Loaded | string> => {
 	const [person, balance, limits, sent] = await Promise.all([
 		getRecipient(me, recipientId),
 		getBalance(me),
@@ -128,7 +129,7 @@ const load = async (me: number, recipientId: number): Promise<Loaded | string> =
 	}
 }
 
-export const openSendRobux = (me: number, recipientId: number): void => {
+export const openSendRobux = (me: UserId, recipientId: UserId): void => {
 	let busy = false
 
 	const shown = dialog({

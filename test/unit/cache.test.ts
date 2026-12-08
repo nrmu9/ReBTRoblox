@@ -3,7 +3,7 @@ import assert from "node:assert/strict"
 import { Batcher, type BatcherOptions } from "@/api/cache/batcher"
 import { thumbnails } from "@/api/cache/thumbnails"
 import { games } from "@/api/cache/games"
-import { toUniverseId } from "@/api/ids"
+import { toUniverseId, toUserId } from "@/api/ids"
 import { ownFriends } from "@/api/cache/friends"
 import { btrLocalStorage } from "@/platform/localStorage"
 import type { ThumbRequest } from "@/api/cache"
@@ -354,12 +354,12 @@ test("an empty friends list isn't shared across tabs, and a shared empty one is 
 	}) as typeof fetch
 
 	try {
-		assert.deepEqual(await ownFriends.ids(31), [])
+		assert.deepEqual(await ownFriends.ids(toUserId(31)), [])
 		assert.equal(btrLocalStorage.getItem("friendIds-31"), null)
 
 		// One left by an older version, or another tab, before the friends list grew.
 		btrLocalStorage.setItem("friendIds-32", [], { expires: Date.now() + 60e3 })
-		assert.deepEqual(await ownFriends.ids(32), [7, 8])
+		assert.deepEqual(await ownFriends.ids(toUserId(32)), [7, 8])
 		assert.deepEqual(asked, [31, 32])
 		assert.deepEqual(btrLocalStorage.getItem("friendIds-32"), [7, 8])
 	} finally {

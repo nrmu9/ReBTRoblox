@@ -20,6 +20,7 @@ import {
 import { onLabelsChange, personLabels, readLabels, writeLabels } from "@/features/profile/labels"
 import { formatNumber } from "@/util"
 import { labelChip, labelDot, setChipText } from "@/features/profile/labelChips"
+import type { UserId } from "@/api/ids"
 
 /** A radio group of the palette's colours. */
 export const colorPicker = (initial: LabelColor, onPick: (color: LabelColor) => void) => {
@@ -148,7 +149,7 @@ const newLabelForm = (onAdd: (id: number) => void) => {
 }
 
 /** Picks which labels someone has, and makes new ones. */
-export const openLabelsDialog = (userId: number, name: string, options: { create?: boolean } = {}): void => {
+export const openLabelsDialog = (userId: UserId, name: string, options: { create?: boolean } = {}): void => {
 	const list = html`<div class="btr-label-choices flex flex-wrap gap-small" role="group"></div>`
 	const empty = html`<p class="text-body-medium content-muted margin-none">
 		You have no labels yet. Make one below.
@@ -216,7 +217,7 @@ export const openLabelsDialog = (userId: number, name: string, options: { create
 }
 
 /** A menu of the labels under `anchor`, ticked where `userId` has them. Each pick toggles one. */
-export const openLabelMenu = (anchor: HTMLElement, userId: number, name: () => string): void => {
+export const openLabelMenu = (anchor: HTMLElement, userId: UserId, name: () => string): void => {
 	const book = readLabels()
 	const mine = new Set(personLabels(userId).map((label) => label.id))
 	const blocked = isFull(book, userId)

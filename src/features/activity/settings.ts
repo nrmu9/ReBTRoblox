@@ -1,6 +1,7 @@
 import { choice, defineSettings, json, setting, toggle } from "@/platform/settings/declare"
-import { readIdList } from "@/platform/settings/json"
+import { readIdList, readIdsOf } from "@/platform/settings/json"
 import { readOverrides } from "@/features/activity/schedule"
+import { isUserId } from "@/api/ids"
 
 export const activitySettings = defineSettings("profile", {
 	lastSeen: toggle(true),
@@ -9,7 +10,7 @@ export const activitySettings = defineSettings("profile", {
 	unfriendAlert: toggle(true),
 
 	// Private settings never reach the page, where any script could read them.
-	watchedUsers: json({ default: [], read: readIdList, private: true }),
+	watchedUsers: json({ default: [], read: readIdsOf(isUserId), private: true }),
 	// Universe ids and community ids.
 	trackedGames: json({ default: [], read: readIdList, private: true }),
 	trackedGroups: json({ default: [], read: readIdList, private: true }),

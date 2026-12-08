@@ -8,13 +8,14 @@ import { btrLocalStorage } from "@/platform/localStorage"
 import { on } from "@/dom/events"
 import { find } from "@/dom/query"
 import { MINUTE } from "@/util/time"
+import type { UserId } from "@/api/ids"
 
 const PLUS_KEEP_MS = 30 * MINUTE
 
 const plusAsked = new Map<number, Promise<boolean>>()
 
 /** Read from the profile header, as RoValra does. */
-const hasRobloxPlus = (userId: number): Promise<boolean> => {
+const hasRobloxPlus = (userId: UserId): Promise<boolean> => {
 	const key = `robloxPlus-${userId}` as const
 	const kept = btrLocalStorage.getItem(key)
 
@@ -46,14 +47,14 @@ const hasRobloxPlus = (userId: number): Promise<boolean> => {
 	return asking
 }
 
-const findUserId = async (username: string): Promise<number | null> => {
+const findUserId = async (username: string): Promise<UserId | null> => {
 	const found = await orNull(api.users.byUsernames({ usernames: [username], excludeBannedUsers: true }))
 	return (
 		found?.find((entry) => entry.requestedUsername.toLowerCase() === username.toLowerCase())?.id ?? null
 	)
 }
 
-const open = (me: number, userId: number) =>
+const open = (me: UserId, userId: UserId) =>
 	void import("@/features/robux/sendDialog").then(({ openSendRobux }) => openSendRobux(me, userId))
 
 const closeMenu = (menu: Element) =>
@@ -62,7 +63,7 @@ const closeMenu = (menu: Element) =>
 
 const titleOf = (item: Element) => item.querySelector(".foundation-web-menu-item-title")
 
-export const initSendRobuxProfile = (me: number, userId: number, signal: AbortSignal): void => {
+export const initSendRobuxProfile = (me: UserId, userId: UserId, signal: AbortSignal): void => {
 	const plus = hasRobloxPlus(me)
 
 	watch(
@@ -143,7 +144,7 @@ const usernameOf = (row: Element): string | null => {
 	return match?.[1] ?? null
 }
 
-export const initSendRobuxSheet = (me: number): void => {
+export const initSendRobuxSheet = (me: UserId): void => {
 	let plus: boolean | null = null
 	const checkPlus = () => hasRobloxPlus(me).then((answer) => (plus = answer))
 

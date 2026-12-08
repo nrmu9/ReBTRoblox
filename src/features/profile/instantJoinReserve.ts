@@ -1,6 +1,7 @@
 import { api, orNull } from "@/api"
 import { contentScript } from "@/platform/messaging"
 import { delay } from "@/util"
+import type { UserId } from "@/api/ids"
 
 // Asking to play with someone keeps a place in their server while the client starts.
 
@@ -9,7 +10,7 @@ const RESERVATIONS = 10
 const RESERVATION_GAP = 1000
 
 if (__BACKGROUND__) {
-	const reserve = async (userId: number) => {
+	const reserve = async (userId: UserId) => {
 		// Sent as the browser, as RoValra does.
 		for (let i = 0; i < RESERVATIONS; i++) {
 			void orNull(api.gamejoin.reserve({ userId }))

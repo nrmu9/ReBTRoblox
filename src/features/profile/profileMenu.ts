@@ -1,6 +1,7 @@
 import { watch } from "@/dom/watch"
 import { find } from "@/dom/query"
 import { cloneOf } from "@/dom/html"
+import type { UserId } from "@/api/ids"
 
 export interface ProfileMenuItem {
 	/** Marks the entry, so each menu gets it once. */
@@ -15,11 +16,11 @@ type MenuHandler = (menu: HTMLElement) => void
 const MENU = ".foundation-web-menu"
 
 // Found by link address, as the labels are translated.
-const inventoryLink = (userId: number) => `a[role=menuitem][href="/users/${userId}/inventory"]`
+const inventoryLink = (userId: UserId) => `a[role=menuitem][href="/users/${userId}/inventory"]`
 
 const menus = new Map<number, { handlers: Set<MenuHandler>; stop: AbortController }>()
 
-export const onProfileMenu = (userId: number, handler: MenuHandler, signal: AbortSignal): void => {
+export const onProfileMenu = (userId: UserId, handler: MenuHandler, signal: AbortSignal): void => {
 	if (signal.aborted) {
 		return
 	}
@@ -108,7 +109,7 @@ export const menuEntry = (
 	return entry
 }
 
-export const addProfileMenuItem = (userId: number, item: ProfileMenuItem, signal: AbortSignal): void =>
+export const addProfileMenuItem = (userId: UserId, item: ProfileMenuItem, signal: AbortSignal): void =>
 	onProfileMenu(
 		userId,
 		(menu) => {

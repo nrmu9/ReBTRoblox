@@ -4,6 +4,7 @@ import { expectFound } from "@/dev/health"
 import { formatNumber } from "@/util"
 import { componentOf, waitForComponent } from "@/features/profile/profileData"
 import type { HeaderCounts } from "@/api/endpoints/profiles"
+import { toUserId, type UserId } from "@/api/ids"
 
 const ROUNDED_COUNT = /^[\d.,]+[KMB]\+?\s+(Friends|Followers|Following)$/
 
@@ -19,7 +20,7 @@ const HEADER_WAIT = 5000
 // Exact text no longer matches the pattern, so only a React re-render asks for it again.
 const showExactCounts = (
 	ctx: FeatureContext,
-	userId: number,
+	userId: UserId,
 	getCounts: () => Promise<HeaderCounts | null | undefined>,
 ) => {
 	ctx.watch(".user-profile-header a span", (span) => {
@@ -55,7 +56,7 @@ export const profileExactCountsFeature = defineFeature({
 	live: false,
 	run(ctx) {
 		const profileId = ctx.params[0] ?? ""
-		const userId = Number.parseInt(profileId, 10)
+		const userId = toUserId(Number.parseInt(profileId, 10))
 
 		if (!Number.isSafeInteger(userId)) {
 			return

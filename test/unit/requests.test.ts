@@ -3,6 +3,7 @@ import assert from "node:assert/strict"
 import { ApiError, pages } from "@/api"
 import { chunks, friendIdsOf, getPresences, inBatches } from "@/api/helpers"
 import { arrayOf, field, num } from "@/api/check"
+import { toUserId } from "@/api/ids"
 
 const fakeFetch = (pages: Record<string, unknown>) => {
 	const asked: string[] = []
@@ -106,7 +107,7 @@ test("friends are read from the friends list's own keys", async () => {
 		[`${base}&cursor=n`]: { PageItems: [{ id: 3 }], NextCursor: null },
 	})
 
-	assert.deepEqual(await friendIdsOf(7), [1, 2, 3])
+	assert.deepEqual(await friendIdsOf(toUserId(7)), [1, 2, 3])
 })
 
 test("presence is asked fifty people at a time", async () => {
@@ -123,7 +124,7 @@ test("presence is asked fifty people at a time", async () => {
 		)
 	}) as unknown as typeof fetch
 
-	const presences = await getPresences(Array.from({ length: 120 }, (_, i) => i + 1))
+	const presences = await getPresences(Array.from({ length: 120 }, (_, i) => toUserId(i + 1)))
 
 	assert.deepEqual(sizes, [50, 50, 20])
 	assert.equal(presences.length, 120)

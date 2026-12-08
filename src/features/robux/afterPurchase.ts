@@ -6,6 +6,7 @@ import { RobuxToCash } from "@/features/robux/robuxToCash"
 import { formatRobux, parseRobux, pickPrice, type ShownAmount } from "@/features/robux/amounts"
 import { getBalance, onBalance } from "@/features/robux/balance"
 import { findAll, req } from "@/dom/query"
+import type { UserId } from "@/api/ids"
 
 const LINE = "btr-robux-after"
 
@@ -88,7 +89,7 @@ const fill = (line: Element, after: number) => {
 	}
 }
 
-const track = (dialog: Element, userId: number) => {
+const track = (dialog: Element, userId: UserId) => {
 	const line = makeLine()
 	let scheduled = false
 
@@ -150,7 +151,7 @@ const track = (dialog: Element, userId: number) => {
 	schedule()
 }
 
-export const initRobuxAfterPurchase = (userId: number): void => {
+export const initRobuxAfterPurchase = (userId: UserId): void => {
 	// Not all these dialogs have the unified-purchase class, but all have this heading.
 	const tracked = new WeakSet<Element>()
 
