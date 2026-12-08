@@ -5,7 +5,7 @@ import { btrLocalStorage } from "@/platform/localStorage"
 import { getPlaceInfo } from "@/features/quickPlay/details"
 import { putRecent, readRecent } from "@/util/recent"
 
-// A place's name and game rarely change, so they're kept across pages for a day.
+// A place's name and game rarely change. They're kept across pages for a day.
 const NAMES_KEY = "subplaceNames"
 const NAMES_KEPT_FOR = 24 * 60 * 60e3
 const NAMES_KEPT = 300
@@ -46,7 +46,7 @@ export const subplaceName = async (placeId: unknown, rootPlaceId?: unknown): Pro
 	return info.rootPlaceId === placeId ? null : info.name
 }
 
-/** Shown after the game's name, as "Game › Subplace". */
+/** Shown after the game's name as "Game › Subplace". */
 export const subplaceLabel = (name: string, className = ""): HTMLElement =>
 	html`<span class="btr-subplace ${className}" title="${name}"
 		><span class="btr-subplace-arrow" aria-hidden="true"> › </span>${name}</span
@@ -64,7 +64,7 @@ export const appendSubplace = async (
 	}
 }
 
-/** The card Home shows for a friend in a game, which links to the exact place they're in. */
+/** Home's friend card links to the exact place the friend is in. */
 export const showFriendTileSubplaces = (): void => {
 	watch(".friend-tile-dropdown .friend-tile-game-name", async (gameName) => {
 		const placeId = Number(

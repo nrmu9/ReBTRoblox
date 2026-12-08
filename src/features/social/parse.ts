@@ -1,7 +1,5 @@
 import { field, isId, isRecord } from "@/api/check"
 
-// Reading Roblox's answers for the social and community features, kept apart from the page code.
-
 export type LinkKind = "user" | "group" | "place" | "asset" | "bundle"
 
 export interface RobloxLink {
@@ -35,7 +33,7 @@ const sameUrl = (text: string, href: string) => {
 	return plain(text) === plain(href)
 }
 
-/** Only a link that shows its own address, so a link someone named keeps its words. */
+/** Only matches links whose text is their own address. Links with custom text keep it. */
 export const parseRobloxLink = (href: string, text: string): RobloxLink | null => {
 	let url: URL
 
@@ -82,11 +80,11 @@ export interface Community {
 	role: string
 	rank: number
 	members: number
-	/** Shared with whoever is looking, which puts it first in every order. */
+	/** Shared with the viewer. Sorts first in every order. */
 	mutual?: boolean
 }
 
-/** Ties keep their earlier order, so Default is where each sort starts from. */
+/** Sorts are stable, so ties keep the Default order. */
 export const sortCommunities = <T extends Community>(list: readonly T[], by: CommunitySort): T[] => {
 	const byName = (a: T, b: T) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" })
 	const mutualFirst = (a: T, b: T) => Number(!!b.mutual) - Number(!!a.mutual)
@@ -111,7 +109,7 @@ export const matchesFilter = (community: Community, filter: string): boolean => 
 
 export interface Membership {
 	rank: number
-	/** The community's owner is the one asking. */
+	/** The viewer owns the community. */
 	owned: boolean
 	role: string
 	primary: boolean
@@ -138,7 +136,7 @@ export const readMemberships = (json: unknown, me = 0): Map<number, Membership> 
 	return memberships
 }
 
-// Roblox's number for the played together insight.
+// Roblox's insightCase for played together.
 const INSIGHT_PLAYED_TOGETHER = 8
 
 export const mostPlayedTogether = (json: unknown, userId: number): number | null => {

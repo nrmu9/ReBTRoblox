@@ -7,7 +7,7 @@ import { friendsViewer, profileViewer } from "@/features/profile/viewer"
 import { appendSubplace, subplaceLabel, subplaceName } from "@/features/social/subplaceName"
 import type { RobloxPresence } from "@/api/helpers"
 
-// Roblox asks soon after it draws someone, and its answers fill the cache, so a short wait saves a request.
+// Roblox fetches presence soon after drawing someone and fills the cache. A short wait saves a request.
 const REUSE_WAIT = 2500
 const REUSE_CHECK = 250
 
@@ -27,7 +27,7 @@ const presenceOf = async (userId: number): Promise<RobloxPresence | null> => {
 
 const IN_GAME = 2
 
-/** The card under someone's name on their profile, in either layout. */
+/** Works in both profile layouts. */
 export const showProfileSubplace = (userId: number, signal: AbortSignal): void => {
 	watch(
 		"a.currently-playing-card",
@@ -54,7 +54,7 @@ export const showProfileSubplace = (userId: number, signal: AbortSignal): void =
 	)
 }
 
-/** Friend cards on a friends list, whose second line names the game. */
+/** The last caption label on a friend card names the game. */
 export const showFriendCardSubplaces = (signal: AbortSignal): void => {
 	watch(
 		"#friends-web-app li.avatar-card .avatar-status .game",
@@ -92,7 +92,7 @@ export const profileSubplaceFeature = defineFeature({
 	},
 })
 
-// Every list, as the subplace is worth seeing on anyone's.
+// Runs on every friends list, not only the viewer's own.
 export const friendCardSubplacesFeature = defineFeature({
 	id: "friendCardSubplaces",
 	settings: "profile.currentSubplace",

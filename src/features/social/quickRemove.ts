@@ -24,13 +24,13 @@ interface Target {
 }
 
 interface Removal {
-	/** Unfriend, Unfollow, Leave community: the menu item. */
+	/** Menu item text, such as "Leave community". */
 	item: string
-	/** Unfriend, Unfollow, Leave: the action's name, on its buttons. */
+	/** Button text, such as "Leave". */
 	verb: string
-	/** Unfriended, Unfollowed, Left: what the card says once done. */
+	/** Shown on the card once done, such as "Left". */
 	done: string
-	/** Read when asked, so the name shown and the id acted on come from the card at that moment. */
+	/** Read at click time so the name and id match whoever the card holds now. */
 	target: () => Target | null
 	onDone?: () => void
 }
@@ -52,7 +52,7 @@ const showDone = (host: HTMLElement, text: string) => {
 	host.append(html`<span class="btr-quick-done">${text}</span>`)
 }
 
-/** Adds the menu button; the returned function takes it, and anything it showed, off again. */
+/** Returns a function that removes the button and anything it showed. */
 const addButton = (host: HTMLElement, removal: Removal): (() => void) => {
 	host.classList.add("btr-quick-host")
 
@@ -142,7 +142,7 @@ const addButton = (host: HTMLElement, removal: Removal): (() => void) => {
 				removal.onDone?.()
 			}
 
-			// Taken off while sending, as the card now holds someone else.
+			// The card was reused for someone else while sending.
 			if (!confirm.isConnected) {
 				return
 			}
@@ -202,7 +202,7 @@ const addButton = (host: HTMLElement, removal: Removal): (() => void) => {
 
 export const addFriendListButtons = (ownUserId: number, signal: AbortSignal): void => {
 	const tab = (): "friends" | "following" | null => {
-		// Your list is /users/friends, or your own id in the address.
+		// The own list is /users/friends or /users/<own id>/friends.
 		const listOf = location.pathname.match(/^\/users\/(\d+)\/friends/)?.[1]
 
 		if (listOf && Number(listOf) !== ownUserId) {
@@ -216,7 +216,7 @@ export const addFriendListButtons = (ownUserId: number, signal: AbortSignal): vo
 		return /^#!\/following(\/|$)/.test(location.hash) ? "following" : null
 	}
 
-	// Done this visit, by tab and id, so a reused card shows whoever it now holds.
+	// Keyed by tab and id because Roblox reuses cards for other people.
 	const done = new Set<string>()
 	const shown = new WeakMap<HTMLElement, { key: string; remove: () => void }>()
 
@@ -244,7 +244,7 @@ export const addFriendListButtons = (ownUserId: number, signal: AbortSignal): vo
 			return
 		}
 
-		// Checked again when sent, in case the card was given someone else since.
+		// Checked again on send in case the card was reused.
 		const target = (run: () => Promise<boolean>): Target | null =>
 			Number(card.id) === userId
 				? {
@@ -297,7 +297,7 @@ export const addFriendListButtons = (ownUserId: number, signal: AbortSignal): vo
 		}
 	}
 
-	// The tabs share their cards too, so a tab change swaps the buttons.
+	// The tabs share cards too.
 	window.addEventListener("hashchange", refresh, { signal })
 	window.addEventListener("popstate", refresh, { signal })
 	watch(cards, addTo, { signal })
@@ -323,12 +323,12 @@ export const quickRemoveFriendsFeature = defineFeature({
 })
 
 export const addLeaveButtons = (userId: number): void => {
-	// Roblox's own answer for this list says which you are in, so others' lists get none.
+	// Only communities the user belongs to get a button. Other people's lists get none.
 	const memberOf = memberships(userId).then(
 		(found) => new Map((found ?? []).map((entry): [number, number] => [entry.group.id, entry.role.rank])),
 	)
 
-	// The rows share one wrapper, so the button goes in the row's own link.
+	// The rows share one wrapper. The button goes in each row's link.
 	watch<HTMLAnchorElement>("a.groups-list-item", async (item) => {
 		const href = item.getAttribute("href")
 		const groupId = Number(href?.match(/\/communities\/(\d+)/)?.[1])
@@ -339,7 +339,7 @@ export const addLeaveButtons = (userId: number): void => {
 
 		const rank = (await memberOf).get(groupId)
 
-		// Owners cannot leave, they have to hand the community over first.
+		// Owners can't leave until they hand the community over.
 		if (
 			rank === undefined ||
 			rank >= 255 ||
@@ -348,7 +348,7 @@ export const addLeaveButtons = (userId: number): void => {
 			return
 		}
 
-		// The row's link is read again, in case Roblox reused it for another community.
+		// Roblox can reuse the row for another community.
 		const same = () => item.getAttribute("href") === href
 
 		addButton(item, {
