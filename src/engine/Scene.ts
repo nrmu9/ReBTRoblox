@@ -2,6 +2,7 @@ import * as THREE from "three"
 import { RBXAvatar } from "@/engine/Avatar/Avatar"
 import { EventEmitter } from "@/engine/EventEmitter"
 import { IS_DEV_MODE } from "@/platform/env"
+import { getUnknown } from "@/util/unknown"
 
 /** three r155+ uses physical light units. PI is three's documented compensation. */
 const LIGHT_COMPENSATION = Math.PI
@@ -9,11 +10,6 @@ const LIGHT_COMPENSATION = Math.PI
 const MAX_PIXEL_RATIO = 2
 
 type Avatar = InstanceType<typeof RBXAvatar.Avatar>
-
-interface ListenerGroup {
-	target: EventTarget
-	events: Record<string, EventListener>
-}
 
 export const RBXScene = (() => {
 	const createRenderer = () => {
@@ -64,7 +60,9 @@ export const RBXScene = (() => {
 		declare canvas: HTMLCanvasElement
 		declare scene: THREE.Scene
 		declare camera: THREE.PerspectiveCamera
-		declare listeners: ListenerGroup[]
+		/** Camera controls, aborted as the canvas is swapped or the scene removed. */
+		declare canvasEvents: AbortController
+		declare windowEvents: AbortController
 		declare contextLost: boolean
 		declare contextEvents: AbortController
 		/** Given a renderer other scenes draw with too, it only draws when asked. */
@@ -130,103 +128,127 @@ export const RBXScene = (() => {
 			light2.castShadow = false
 			scene.add(light2)
 
-			this.listeners = [
-				{
-					target: canvas,
-					events: {
-						mousedown: ((event: MouseEvent) => {
-							if (!this.cameraControlsEnabled) {
-								return
-							}
+			this.canvasEvents = new AbortController()
+			this.listenCanvas(canvas)
 
-							if (!this.isDragging && event.button >= 0 && event.button <= 2) {
-								this.prevDragEvent = event
-								this.isDragging = true
-								this.dragButton = event.button
-							}
-
-							if (document.activeElement instanceof HTMLElement) {
-								document.activeElement.blur()
-							}
-
-							event.preventDefault()
-						}) as EventListener,
-						contextmenu: (event: Event) => {
-							if (!this.cameraControlsEnabled) {
-								return
-							}
-							event.preventDefault()
-						},
-						wheel: ((event: WheelEvent) => {
-							if (!this.cameraControlsEnabled) {
-								return
-							}
-
-							const deltaY = event.deltaY
-
-							if (deltaY > 0) {
-								this.cameraZoom = Math.min(this.cameraMaxZoom, this.cameraZoom + 1)
-							} else if (deltaY < 0) {
-								this.cameraZoom = Math.max(this.cameraMinZoom, this.cameraZoom - 1)
-							}
-
-							event.preventDefault()
-						}) as EventListener,
-					},
-				},
-				{
-					target: window,
-					events: {
-						mousemove: ((event: MouseEvent) => {
-							if (!this.cameraControlsEnabled) {
-								return
-							}
-
-							const prev = this.prevDragEvent
-							if (!this.isDragging || !prev) {
-								return
-							}
-							const moveX = event.clientX - prev.clientX
-							const moveY = event.clientY - prev.clientY
-							this.prevDragEvent = event
-
-							if (this.dragButton === 1) {
-								this.cameraSlide += (this.cameraZoom * moveY) / this.canvas.clientHeight
-							} else {
-								const rotX =
-									this.cameraRotation.x + (2 * Math.PI * moveY) / this.canvas.clientHeight
-								this.cameraRotation.x = Math.max(-1.4, Math.min(1.4, rotX))
-								this.cameraRotation.y -= (2 * Math.PI * moveX) / this.canvas.clientWidth
-							}
-						}) as EventListener,
-						mouseup: ((event: MouseEvent) => {
-							if (this.isDragging && event.button === this.dragButton) {
-								this.isDragging = false
-							}
-						}) as EventListener,
-						contextmenu: ((event: MouseEvent) => {
-							if (!this.cameraControlsEnabled) {
-								return
-							}
-
-							if (event.button === 2 && event.button === this.dragButton) {
-								this.dragButton = null
-								event.preventDefault()
-							}
-						}) as EventListener,
-					},
-				},
-			]
-
-			for (const listener of this.listeners) {
-				for (const params of Object.entries(listener.events)) {
-					listener.target.addEventListener(...params)
-				}
-			}
+			this.windowEvents = new AbortController()
+			this.listenWindow()
 
 			this.contextLost = false
 			this.contextEvents = new AbortController()
 			this.watchContext(canvas)
+		}
+
+		listenCanvas(canvas: HTMLCanvasElement) {
+			const { signal } = this.canvasEvents
+
+			canvas.addEventListener(
+				"mousedown",
+				(event) => {
+					if (!this.cameraControlsEnabled) {
+						return
+					}
+
+					if (!this.isDragging && event.button >= 0 && event.button <= 2) {
+						this.prevDragEvent = event
+						this.isDragging = true
+						this.dragButton = event.button
+					}
+
+					if (document.activeElement instanceof HTMLElement) {
+						document.activeElement.blur()
+					}
+
+					event.preventDefault()
+				},
+				{ signal },
+			)
+
+			canvas.addEventListener(
+				"contextmenu",
+				(event) => {
+					if (!this.cameraControlsEnabled) {
+						return
+					}
+					event.preventDefault()
+				},
+				{ signal },
+			)
+
+			canvas.addEventListener(
+				"wheel",
+				(event) => {
+					if (!this.cameraControlsEnabled) {
+						return
+					}
+
+					const deltaY = event.deltaY
+
+					if (deltaY > 0) {
+						this.cameraZoom = Math.min(this.cameraMaxZoom, this.cameraZoom + 1)
+					} else if (deltaY < 0) {
+						this.cameraZoom = Math.max(this.cameraMinZoom, this.cameraZoom - 1)
+					}
+
+					event.preventDefault()
+				},
+				{ signal },
+			)
+		}
+
+		listenWindow() {
+			const { signal } = this.windowEvents
+
+			window.addEventListener(
+				"mousemove",
+				(event) => {
+					if (!this.cameraControlsEnabled) {
+						return
+					}
+
+					const prev = this.prevDragEvent
+					if (!this.isDragging || !prev) {
+						return
+					}
+					const moveX = event.clientX - prev.clientX
+					const moveY = event.clientY - prev.clientY
+					this.prevDragEvent = event
+
+					if (this.dragButton === 1) {
+						this.cameraSlide += (this.cameraZoom * moveY) / this.canvas.clientHeight
+					} else {
+						const rotX = this.cameraRotation.x + (2 * Math.PI * moveY) / this.canvas.clientHeight
+						this.cameraRotation.x = Math.max(-1.4, Math.min(1.4, rotX))
+						this.cameraRotation.y -= (2 * Math.PI * moveX) / this.canvas.clientWidth
+					}
+				},
+				{ signal },
+			)
+
+			window.addEventListener(
+				"mouseup",
+				(event) => {
+					if (this.isDragging && event.button === this.dragButton) {
+						this.isDragging = false
+					}
+				},
+				{ signal },
+			)
+
+			window.addEventListener(
+				"contextmenu",
+				(event) => {
+					if (!this.cameraControlsEnabled) {
+						return
+					}
+
+					if (event.button === 2 && event.button === this.dragButton) {
+						this.dragButton = null
+						event.preventDefault()
+					}
+				},
+				{ signal },
+			)
 		}
 
 		// three skips drawing while the context is gone and uploads everything again once it is back.
@@ -262,16 +284,9 @@ export const RBXScene = (() => {
 			const canvas = renderer.domElement
 			renderer.clippingPlanes.push(...old.clippingPlanes)
 
-			for (const listener of this.listeners) {
-				if (listener.target === this.canvas) {
-					for (const params of Object.entries(listener.events)) {
-						listener.target.removeEventListener(...params)
-						canvas.addEventListener(...params)
-					}
-
-					listener.target = canvas
-				}
-			}
+			this.canvasEvents.abort()
+			this.canvasEvents = new AbortController()
+			this.listenCanvas(canvas)
 
 			this.canvas.replaceWith(canvas)
 			this.canvas = canvas
@@ -385,7 +400,7 @@ export const RBXScene = (() => {
 			if (!__DEV__ || !IS_DEV_MODE) {
 				return
 			}
-			;(window as Window & { __btrScene?: Scene }).__btrScene = this
+			Object.assign(window, { __btrScene: this })
 		}
 
 		remove() {
@@ -396,11 +411,8 @@ export const RBXScene = (() => {
 			this.sizeObserver.disconnect()
 			this.sizedParent = null
 
-			for (const listener of this.listeners) {
-				for (const params of Object.entries(listener.events)) {
-					listener.target.removeEventListener(...params)
-				}
-			}
+			this.canvasEvents.abort()
+			this.windowEvents.abort()
 		}
 
 		dispose() {
@@ -410,28 +422,37 @@ export const RBXScene = (() => {
 			const textures = new Set<THREE.Texture>()
 
 			this.scene.traverse((obj) => {
-				const mesh = obj as Partial<THREE.Mesh>
-				mesh.geometry?.dispose()
-				;(obj as Partial<THREE.SkinnedMesh>).skeleton?.dispose()
+				const geometry = getUnknown(obj, "geometry")
+				const skeleton = getUnknown(obj, "skeleton")
+
+				if (geometry instanceof THREE.BufferGeometry) {
+					geometry.dispose()
+				}
+
+				if (skeleton instanceof THREE.Skeleton) {
+					skeleton.dispose()
+				}
 
 				if (obj instanceof THREE.DirectionalLight) {
 					obj.dispose()
 				}
 
-				for (const material of [mesh.material].flat()) {
-					if (!material) {
+				for (const material of [getUnknown(obj, "material")].flat()) {
+					if (!(material instanceof THREE.Material)) {
 						continue
 					}
 
-					for (const value of Object.values(material) as unknown[]) {
+					for (const key of Object.keys(material)) {
+						const value = getUnknown(material, key)
+
 						if (value instanceof THREE.Texture) {
 							textures.add(value)
 						}
 					}
 
-					const uniforms = (material as Partial<THREE.ShaderMaterial>).uniforms
+					const uniforms = material instanceof THREE.ShaderMaterial ? material.uniforms : {}
 
-					for (const uniform of Object.values<{ value: unknown }>(uniforms ?? {})) {
+					for (const uniform of Object.values<{ value: unknown }>(uniforms)) {
 						if (uniform?.value instanceof THREE.Texture) {
 							textures.add(uniform.value)
 						}
