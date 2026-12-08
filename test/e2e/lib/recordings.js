@@ -37,27 +37,81 @@ const SECRETS = [
 	[/(data-(?:token|csrf)=")[A-Za-z0-9+/=_-]{8,}(")/g, "$1recorded$2"],
 ]
 
-// Endpoints that answer each entry by its requestId. How a page groups entries into requests depends on
-// timing, so a replay can ask for a mix no one request was recorded with.
-const BATCHES = [
-	{
-		address: "POST https://assetdelivery.roblox.com/v2/assets/batch",
-		entries: (json) => (Array.isArray(json) ? json : null),
-		wrap: (list) => list,
-	},
-	{
-		address: "POST https://thumbnails.roblox.com/v1/batch",
-		entries: (json) => (Array.isArray(json?.data) ? json.data : null),
-		wrap: (list) => ({ data: list }),
-	},
-]
-
 const parseJson = (data) => {
 	try {
 		return JSON.parse(data.toString("utf8"))
 	} catch {
 		return null
 	}
+}
+
+// Endpoints that answer each entry of a batch. How a page groups entries into requests depends on timing,
+// so a replay can ask for a mix no one request was recorded with.
+const bodyBatch = (address, entries, wrap) => ({
+	address,
+	asked: (url, body) => {
+		const list = body?.length ? parseJson(body) : null
+		return Array.isArray(list) ? list.map((request) => request?.requestId) : null
+	},
+	entries,
+	keyOf: (answer) => answer?.requestId,
+	wrap,
+})
+
+// Ids in the query, repeated or comma separated. Roblox leaves out ids it has nothing for.
+const queryBatch = (address, param, entries, keyOf, wrap) => ({
+	address,
+	param,
+	asked: (url) => {
+		const ids = new URL(url).searchParams.getAll(param).flatMap((value) => value.split(","))
+		return ids.length ? ids : null
+	},
+	entries,
+	keyOf: (answer) => {
+		const id = keyOf(answer)
+		return id === undefined || id === null ? undefined : String(id)
+	},
+	wrap,
+	omits: true,
+})
+
+const dataOf = (json) => (Array.isArray(json?.data) ? json.data : null)
+const listOf = (json) => (Array.isArray(json) ? json : null)
+const inData = (list) => ({ data: list })
+const asList = (list) => list
+
+const BATCHES = [
+	bodyBatch("POST https://assetdelivery.roblox.com/v2/assets/batch", listOf, asList),
+	bodyBatch("POST https://thumbnails.roblox.com/v1/batch", dataOf, inData),
+	queryBatch("GET https://games.roblox.com/v1/games", "universeIds", dataOf, (game) => game?.id, inData),
+	queryBatch(
+		"GET https://games.roblox.com/v1/games/multiget-place-details",
+		"placeIds",
+		listOf,
+		(place) => place?.placeId,
+		asList,
+	),
+	queryBatch(
+		"GET https://thumbnails.roblox.com/v1/games/multiget/thumbnails",
+		"universeIds",
+		dataOf,
+		(game) => game?.universeId,
+		inData,
+	),
+	queryBatch(
+		"GET https://thumbnails.roblox.com/v1/games/icons",
+		"universeIds",
+		dataOf,
+		(icon) => icon?.targetId,
+		inData,
+	),
+]
+
+/** The query without the batched ids, so only requests that differ in nothing else are combined. */
+const otherParams = (url, param) => {
+	const parsed = new URL(url)
+	parsed.searchParams.delete(param)
+	return normalizeUrl(parsed.toString())
 }
 
 /** Whether a recorded 206 answered this Range header: "bytes=a-b" against "bytes a-b/size". */
@@ -150,31 +204,45 @@ class Recordings {
 	batch(test, method, url, body) {
 		const bare = `${method} ${bareUrl(url)}`
 		const kind = BATCHES.find((candidate) => candidate.address === bare)
-		const asked = kind && body?.length ? parseJson(body) : null
+		const asked = kind?.asked(url, body)
 
-		if (!Array.isArray(asked)) {
+		if (!asked) {
 			return null
 		}
 
 		const pools = [this.byTest.get(test), this.byTest.get(SHARED), ...this.byTest.values()].filter(
 			Boolean,
 		)
+		const others = kind.param ? otherParams(url, kind.param) : null
 		const byId = new Map()
+		const recordedAsked = new Set()
 		let template = null
 
 		for (const entries of pools) {
 			for (const entry of this.index(entries).bare.get(bare) ?? []) {
+				if (others !== null && otherParams(entry.url, kind.param) !== others) {
+					continue
+				}
+
 				template ??= entry
 
+				if (kind.omits && entry.status === 200) {
+					for (const id of kind.asked(entry.url) ?? []) {
+						recordedAsked.add(id)
+					}
+				}
+
 				for (const answer of kind.entries(parseJson(this.body(entry))) ?? []) {
-					if (answer?.requestId !== undefined && !byId.has(answer.requestId)) {
-						byId.set(answer.requestId, answer)
+					const id = kind.keyOf(answer)
+					if (id !== undefined && !byId.has(id)) {
+						byId.set(id, answer)
 					}
 				}
 			}
 		}
 
-		const list = asked.map((request) => byId.get(request?.requestId))
+		// An id a recording asked for and got nothing back for is one Roblox leaves out.
+		const list = asked.filter((id) => byId.has(id) || !recordedAsked.has(id)).map((id) => byId.get(id))
 
 		if (!template || list.some((answer) => answer === undefined)) {
 			return null
