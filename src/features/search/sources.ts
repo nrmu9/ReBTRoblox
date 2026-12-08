@@ -4,14 +4,12 @@ import { api } from "@/api"
 import { ownFriends, presence, thumbnails, users, type ThumbType as AnyThumbType } from "@/api/cache"
 import { AnswerCache, type CatalogPrice, type Friend } from "@/features/search/match"
 import { DAY } from "@/util/time"
+import type { CreatorType } from "@/api/enums"
 
 const CACHED_QUERIES = 50
 
 const numberOr = (value: unknown, fallback: number) =>
 	typeof value === "number" && Number.isFinite(value) ? value : fallback
-
-const optionalNumber = (value: unknown) =>
-	typeof value === "number" && Number.isFinite(value) ? value : null
 
 // Retyping a word reuses its answer. Concurrent asks for the same text share one request.
 const shared = <T>(
@@ -147,9 +145,9 @@ export interface FoundItem extends CatalogPrice {
 	name: string
 	url: string
 	creator: string
-	/** Raw catalog values, used for hiding by creator. */
-	creatorTargetId: unknown
-	creatorType: unknown
+	/** For hiding by creator. */
+	creatorTargetId: number | null
+	creatorType: CreatorType | null
 }
 
 const itemAnswers = new AnswerCache<FoundItem[]>(CACHED_QUERIES)
@@ -163,26 +161,26 @@ export const searchItems = (query: string, limit: number, signal: AbortSignal): 
 		const items: FoundItem[] = []
 
 		for (const item of found) {
-			if (!isText(item["name"], 200) || !item["name"]) {
+			if (!isText(item.name, 200) || !item.name) {
 				continue
 			}
 
-			const bundle = item["itemType"] === "Bundle"
+			const bundle = item.itemType === "Bundle"
 
 			items.push({
-				id: item["id"],
+				id: item.id,
 				bundle,
-				name: item["name"],
-				url: `https://www.roblox.com/${bundle ? "bundles" : "catalog"}/${item["id"]}/`,
-				creator: isText(item["creatorName"], 100) ? item["creatorName"] : "",
-				creatorTargetId: item["creatorTargetId"],
-				creatorType: item["creatorType"],
-				price: optionalNumber(item["price"]),
-				lowestPrice: optionalNumber(item["lowestPrice"]),
-				lowestResalePrice: optionalNumber(item["lowestResalePrice"]),
-				hasResellers: item["hasResellers"] === true,
-				isOffSale: item["isOffSale"] === true,
-				priceStatus: typeof item["priceStatus"] === "string" ? item["priceStatus"] : undefined,
+				name: item.name,
+				url: `https://www.roblox.com/${bundle ? "bundles" : "catalog"}/${item.id}/`,
+				creator: isText(item.creatorName, 100) ? item.creatorName : "",
+				creatorTargetId: item.creatorTargetId,
+				creatorType: item.creatorType,
+				price: item.price,
+				lowestPrice: item.lowestPrice,
+				lowestResalePrice: item.lowestResalePrice,
+				hasResellers: item.hasResellers,
+				isOffSale: item.isOffSale,
+				priceStatus: item.priceStatus,
 			})
 		}
 

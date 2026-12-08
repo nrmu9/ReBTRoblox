@@ -1,5 +1,5 @@
 import { api, orNull } from "@/api"
-import { isRecord } from "@/api/check"
+import { readCatalogItem, type CatalogItem } from "@/api/endpoints/catalog"
 import { waitForRobloxResponse } from "@/api/robloxResponses"
 import type { ItemRef } from "@/features/hiddenPages/paths"
 
@@ -18,10 +18,10 @@ const isDetailsUrl = (url: string, item: ItemRef): boolean => {
 	}
 }
 
-const cache = new Map<string, Promise<Record<string, unknown> | null>>()
+const cache = new Map<string, Promise<CatalogItem | null>>()
 
 /** Roblox's item page asks for these itself, so its answer is reused. */
-export const getItemDetails = (item: ItemRef): Promise<Record<string, unknown> | null> => {
+export const getItemDetails = (item: ItemRef): Promise<CatalogItem | null> => {
 	const key = `${item.type}:${item.id}`
 	const cached = cache.get(key)
 
@@ -29,11 +29,11 @@ export const getItemDetails = (item: ItemRef): Promise<Record<string, unknown> |
 		return cached
 	}
 
-	const pending: Promise<Record<string, unknown> | null> = waitForRobloxResponse((url) =>
-		isDetailsUrl(url, item),
-	)
-		.then((json) => json ?? orNull(api.catalog.item({ itemType: item.type, id: item.id })))
-		.then((json) => (isRecord(json) && json["id"] === item.id ? json : null))
+	const pending = waitForRobloxResponse((url) => isDetailsUrl(url, item))
+		.then((json) =>
+			json ? readCatalogItem(json) : orNull(api.catalog.item({ itemType: item.type, id: item.id })),
+		)
+		.then((details) => (details?.id === item.id ? details : null))
 	cache.set(key, pending)
 
 	return pending

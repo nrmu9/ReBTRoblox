@@ -2011,14 +2011,7 @@ export const HoverPreview = (() => {
 		const outfitPromises: Promise<unknown>[] = []
 
 		// A part that fails is left out, so the rest of the bundle still previews.
-		for (const item of list as unknown[]) {
-			const type = isRecord(item) ? item["type"] : null
-			const id = isRecord(item) ? item["id"] : null
-
-			if (!isId(id)) {
-				continue
-			}
-
+		for (const { type, id } of list) {
 			if (type === "Asset") {
 				refPromises.push(
 					AssetCache.resolveAsset(id).then(

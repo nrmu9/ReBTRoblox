@@ -126,6 +126,7 @@ interface Fallback<T> {
 
 /** A field Roblox may leave out or send as null, or send in a shape the reader refuses. Without a fallback the key is left out. */
 export function opt<T>(read: Reader<T>): Optional<T>
+export function opt<T>(read: Reader<T>, fallback: T): Fallback<T>
 export function opt<T, F>(read: Reader<T>, fallback: F): Fallback<T | F>
 export function opt<T, F>(read: Reader<T>, ...fallback: [F?]): Optional<T> | Fallback<T | F> {
 	return fallback.length

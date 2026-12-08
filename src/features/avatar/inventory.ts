@@ -2,6 +2,7 @@ import { arrayOf, bool, str } from "@/api/check"
 import { isId, isRecord } from "@/platform/pageInput"
 import { ASSET_TYPES, groupOfType, type ItemGroup } from "@/features/avatar/itemTypes"
 import { AvatarItemType, CreatorType } from "@/api/enums"
+import type { CatalogItem } from "@/api/endpoints/catalog"
 
 export type InventorySort = "recentAdded" | "recentEquipped" | "name"
 
@@ -101,22 +102,19 @@ export const parseInventoryItem = (entry: unknown): InventoryItem | null => {
 	return null
 }
 
-export const parseItemFacts = (detail: unknown): [number, ItemFacts] | null => {
-	if (!isRecord(detail) || !isId(detail["id"])) {
-		return null
-	}
-
-	const restrictions = Array.isArray(detail["itemRestrictions"]) ? detail["itemRestrictions"] : []
-	const limited = ["Limited", "LimitedUnique", "Collectible"].some((name) => restrictions.includes(name))
+export const parseItemFacts = (detail: CatalogItem): [number, ItemFacts] => {
+	const limited = ["Limited", "LimitedUnique", "Collectible"].some((name) =>
+		detail.itemRestrictions.includes(name),
+	)
 
 	return [
-		detail["id"],
+		detail.id,
 		{
-			creator: typeof detail["creatorName"] === "string" ? detail["creatorName"] : "",
+			creator: detail.creatorName,
 			limited,
-			ugc: !(detail["creatorType"] === CreatorType.User && detail["creatorTargetId"] === ROBLOX_USER),
+			ugc: !(detail.creatorType === CreatorType.User && detail.creatorTargetId === ROBLOX_USER),
 			// A limited is off sale but still resold, as RoValra also counts it.
-			offsale: !limited && (detail["isOffSale"] === true || detail["priceStatus"] === "Off Sale"),
+			offsale: !limited && (detail.isOffSale || detail.priceStatus === "Off Sale"),
 		},
 	]
 }

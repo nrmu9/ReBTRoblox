@@ -75,7 +75,7 @@ const itemNames = async (assetIds: number[]): Promise<Map<number, string>> => {
 		)
 
 		for (const item of items ?? []) {
-			names.set(item.id, String(item["name"] ?? ""))
+			names.set(item.id, item.name)
 		}
 	}
 
@@ -316,7 +316,7 @@ const checkFavorites = async (userId: number) => {
 
 		if (items) {
 			after.items[type] = Object.fromEntries(
-				items.map((item) => [String(item.id), { name: String(item["name"] ?? "") }]),
+				items.map((item) => [String(item.id), { name: item.name }]),
 			)
 
 			if (items.length >= FAVORITE_ITEM_PAGES * 100) {

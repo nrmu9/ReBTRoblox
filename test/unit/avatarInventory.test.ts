@@ -5,7 +5,7 @@ import {
 	isFiltering,
 	needsFacts,
 	parseInventoryItem,
-	parseItemFacts,
+	parseItemFacts as fromItem,
 	readCachedFacts,
 	readCachedItem,
 	sortItems,
@@ -17,6 +17,7 @@ import {
 } from "@/features/avatar/inventory"
 import { groupOfBundle, groupOfType } from "@/features/avatar/itemTypes"
 import { arrayOf } from "@/api/check"
+import { readCatalogItem } from "@/api/endpoints/catalog"
 
 const query = (changes: Partial<InventoryQuery> = {}): InventoryQuery => ({
 	text: "",
@@ -124,6 +125,11 @@ test("only the filters avatar-inventory can't answer ask for facts", () => {
 })
 
 test("catalog details give the creator, limited, UGC and off sale", () => {
+	const parseItemFacts = (json: unknown) => {
+		const item = readCatalogItem(json)
+		return item && fromItem(item)
+	}
+
 	assert.deepEqual(
 		parseItemFacts({
 			id: 1,

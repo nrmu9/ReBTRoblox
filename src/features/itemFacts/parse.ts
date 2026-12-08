@@ -10,13 +10,6 @@ const time = (value: unknown): number | null => {
 	return Number.isFinite(parsed) ? parsed : null
 }
 
-export const parseBundles = (list: readonly unknown[]): Named[] =>
-	list.flatMap((entry) => {
-		const id = field(entry, "id")
-		const name = field(entry, "name")
-		return isId(id) && typeof name === "string" ? [{ id, name }] : []
-	})
-
 /** A page of the friends who own an item, or null when the answer isn't one. */
 export const parseOwners = (json: unknown): { ids: number[]; total: number; cursor: string } | null => {
 	const page = json as { connections?: unknown; totalCount?: unknown; cursor?: unknown } | null

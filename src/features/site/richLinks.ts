@@ -27,7 +27,7 @@ const iconsFrom = (type: ThumbType, ids: number[], size: ThumbnailSize = "150x15
 const itemNames = async (itemType: CatalogItemType, ids: number[]) =>
 	new Map(
 		((await orNull(api.catalog.itemDetails({ items: ids.map((id) => ({ itemType, id })) }))) ?? []).map(
-			(item) => [item.id, String(item["name"] ?? "")],
+			(item) => [item.id, item.name],
 		),
 	)
 

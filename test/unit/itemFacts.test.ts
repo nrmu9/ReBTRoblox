@@ -8,11 +8,11 @@ import {
 	newHeads,
 	ownedTimes,
 	pageEntries,
-	parseBundles,
 	parseOwners,
 	previousPrice,
 	signature,
 } from "@/features/itemFacts/parse"
+import { endpointOf } from "@/api"
 
 const NOW = Date.parse("2026-11-29T12:00:00Z")
 
@@ -49,14 +49,16 @@ test("a timed sale's end, only once it's past", () => {
 
 test("bundles an asset comes in", () => {
 	assert.deepEqual(
-		parseBundles([
-			{ id: 192, name: "Korblox Deathspeaker", items: [] },
-			{ id: 0, name: "bad" },
-			{ id: 5, name: 3 },
-		]),
+		endpointOf("catalog.bundlesWith").parse({
+			data: [
+				{ id: 192, name: "Korblox Deathspeaker", items: [] },
+				{ id: 0, name: "bad" },
+				{ id: 5, name: 3 },
+			],
+			nextPageCursor: null,
+		})?.items,
 		[{ id: 192, name: "Korblox Deathspeaker" }],
 	)
-	assert.deepEqual(parseBundles([]), [])
 })
 
 test("friends who own it, a page at a time", () => {

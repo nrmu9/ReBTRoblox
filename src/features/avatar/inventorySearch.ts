@@ -123,7 +123,7 @@ const askFacts = async (ids: number[]): Promise<[number, ItemFacts][]> => {
 	const items = await orNull(
 		api.catalog.itemDetails({ items: ids.map((id) => ({ itemType: "Asset", id })) }),
 	)
-	return (items ?? []).map(parseItemFacts).filter((entry) => entry !== null)
+	return (items ?? []).map(parseItemFacts)
 }
 
 const itemLink = (item: InventoryItem) =>

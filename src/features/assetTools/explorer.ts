@@ -9,7 +9,6 @@ import { bundleDetails } from "@/api/cache"
 import { on } from "@/dom/events"
 import { req } from "@/dom/query"
 import { must } from "@/util"
-import { readBundleDetails } from "@/features/assetTools/bundle"
 import { toolButton } from "@/features/assetTools/toolButton"
 import { onEscape } from "@/ui/layers"
 
@@ -87,7 +86,7 @@ export const initExplorer = async (assetId: number, assetTypeId: number | null, 
 					if (isBundle) {
 						let first = true
 						void bundleDetails.get(assetId).then((json) => {
-							for (const item of must(readBundleDetails(json), "bundle details").items) {
+							for (const item of must(json, "bundle details").items) {
 								if (item.type === "Asset") {
 									AssetCache.loadModel(
 										item.id,

@@ -61,9 +61,7 @@ const ask = async (kind: HideKind, ids: number[]): Promise<Map<number, KnownName
 			)
 
 			for (const item of items ?? []) {
-				if (typeof item["name"] === "string") {
-					found.set(item.id, [item["name"]])
-				}
+				found.set(item.id, [item.name])
 			}
 		}
 	}

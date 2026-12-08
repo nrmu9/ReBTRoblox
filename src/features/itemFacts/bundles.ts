@@ -2,7 +2,7 @@ import { html } from "@/dom/html"
 import { api, orNull } from "@/api"
 import { formatUrlName } from "@/util"
 import { getIcons } from "@/features/privateGames/data"
-import { type Named, parseBundles } from "@/features/itemFacts/parse"
+import type { Named } from "@/features/itemFacts/parse"
 import type { ShowFact } from "@/features/itemFacts/rows"
 import { req } from "@/dom/query"
 
@@ -27,7 +27,7 @@ const bundleLink = (bundle: Named, icon: string | undefined) => {
 
 export const showBundles = async (assetId: number, show: ShowFact) => {
 	const page = await orNull(api.catalog.bundlesWith({ assetId, limit: MAX_BUNDLES }))
-	const bundles = parseBundles(page?.items ?? [])
+	const bundles = page?.items ?? []
 
 	if (!bundles.length) {
 		return

@@ -8,7 +8,7 @@ import { api } from "@/api"
 import { thumbnails, type ThumbRequest } from "@/api/cache"
 import { on } from "@/dom/events"
 import { req } from "@/dom/query"
-import { field, type Page } from "@/api/check"
+import type { Page } from "@/api/check"
 import { CreatorType } from "@/api/enums"
 
 const PAGE_SIZE = 6
@@ -45,9 +45,8 @@ interface Favorite {
 	url: string
 	id: number
 	gameId?: number
-	assetTypeId: unknown
-	name: unknown
-	creator: { id: unknown; type: unknown; name: unknown; verified: unknown }
+	name: string
+	creator: { id: number; type: CreatorType | null; name: string }
 }
 
 interface FavoritePage {
@@ -55,8 +54,9 @@ interface FavoritePage {
 	nextPageCursor: string
 }
 
-const readFavorites = (page: Page<unknown>, read: (item: unknown) => Favorite): FavoritePage => ({
-	data: page.items.map(read),
+/** Items without what their card links to are left out. */
+const readFavorites = <T>(page: Page<T>, read: (item: T) => Favorite | null): FavoritePage => ({
+	data: page.items.flatMap((item) => read(item) ?? []),
 	nextPageCursor: page.next,
 })
 
@@ -64,23 +64,17 @@ const readFavorites = (page: Page<unknown>, read: (item: unknown) => Favorite): 
 const fetchFavorites = (userId: number, category: number, cursor: string): Promise<FavoritePage> => {
 	if (category === AssetType.Place) {
 		return api.games.favorites({ userId, limit: FETCH_SIZE, cursor }).then((json) =>
-			readFavorites(json, (x) => {
-				const placeId = field(x, "rootPlace", "id")
-
-				return {
-					url: `/games/${placeId}/`,
-					id: Number(placeId),
-					gameId: Number(field(x, "id")),
-					assetTypeId: category,
-					name: field(x, "name"),
-					creator: {
-						id: field(x, "creator", "id"),
-						type: field(x, "creator", "type"),
-						name: field(x, "creator", "name"),
-						verified: false,
-					},
-				}
-			}),
+			readFavorites(json, (game) =>
+				game.rootPlace && game.creator
+					? {
+							url: `/games/${game.rootPlace.id}/`,
+							id: game.rootPlace.id,
+							gameId: game.id,
+							name: game.name,
+							creator: game.creator,
+						}
+					: null,
+			),
 		)
 	}
 
@@ -88,39 +82,26 @@ const fetchFavorites = (userId: number, category: number, cursor: string): Promi
 		return api.catalog
 			.storeFavorites({ userId, assetType: category, limit: FETCH_SIZE, cursor })
 			.then((json) =>
-				readFavorites(json, (x) => {
-					const assetId = field(x, "asset", "id")
-					const creator = String(field(x, "creator", "creator"))
-
-					return {
-						url: `https://create.roblox.com/store/asset/${assetId}/`,
-						id: Number(assetId),
-						assetTypeId: field(x, "asset", "assetTypeId"),
-						name: field(x, "asset", "name"),
-						creator: {
-							id: creator.match(/\/(\d+)/)?.[1],
-							type: creator.includes("user/") ? CreatorType.User : CreatorType.Group,
-							name: field(x, "creator", "name"),
-							verified: field(x, "creator", "verified"),
-						},
-					}
-				}),
+				readFavorites(json, ({ asset, creator }) => ({
+					url: `https://create.roblox.com/store/asset/${asset.id}/`,
+					id: asset.id,
+					name: asset.name,
+					creator: { ...creator.creator, name: creator.name },
+				})),
 			)
 	}
 
 	return api.catalog.favorites({ userId, assetType: category, limit: FETCH_SIZE, cursor }).then((json) =>
-		readFavorites(json, (x) => ({
-			url: `/catalog/${field(x, "id")}/`,
-			id: Number(field(x, "id")),
-			assetTypeId: field(x, "assetType"),
-			name: field(x, "name"),
-			creator: {
-				id: field(x, "creatorTargetId"),
-				type: field(x, "creatorType"),
-				name: field(x, "creatorName"),
-				verified: field(x, "creatorHasVerifiedBadge"),
-			},
-		})),
+		readFavorites(json, (item) =>
+			item.creatorTargetId
+				? {
+						url: `/catalog/${item.id}/`,
+						id: item.id,
+						name: item.name,
+						creator: { id: item.creatorTargetId, type: item.creatorType, name: item.creatorName },
+					}
+				: null,
+		),
 	)
 }
 

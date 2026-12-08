@@ -80,8 +80,8 @@ const bundleGroups = async (ids: number[]): Promise<Map<number, ItemGroup>> => {
 	}
 
 	for (const bundle of (await orNull(api.catalog.bundles({ bundleIds: ids }))) ?? []) {
-		if (typeof bundle["bundleType"] === "string") {
-			groups.set(bundle.id, groupOfBundle(bundle["bundleType"]))
+		if (bundle.bundleType !== null) {
+			groups.set(bundle.id, groupOfBundle(bundle.bundleType))
 		}
 	}
 

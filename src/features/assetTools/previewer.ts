@@ -12,7 +12,7 @@ import { api, orNull } from "@/api"
 import { bundleDetails } from "@/api/cache"
 import { on } from "@/dom/events"
 import type { RBXInstance } from "@/engine/Parser/ModelParser"
-import { readAvatarOutfit, readBundleDetails, type AvatarOutfit } from "@/features/assetTools/bundle"
+import { readAvatarOutfit, type AvatarOutfit } from "@/features/assetTools/bundle"
 
 /** An animation's listed name. Only ReBTRoblox's own item pages carry it. Otherwise Roblox's API is asked. */
 const itemName = async (assetId: number, assetTypeId: number | null): Promise<string> => {
@@ -22,8 +22,8 @@ const itemName = async (assetId: number, assetTypeId: number | null): Promise<st
 		return onPage || "Asset"
 	}
 
-	const name = (await orNull(api.catalog.item({ itemType: "Asset", id: assetId })))?.["name"]
-	return typeof name === "string" && name ? name : "Asset"
+	const name = (await orNull(api.catalog.item({ itemType: "Asset", id: assetId })))?.name
+	return name || "Asset"
 }
 
 /** Never resolves when signed out because Roblox refuses every asset then. */
@@ -263,7 +263,7 @@ export const initPreview = async (assetId: number, assetTypeId: number | null, i
 	if (isBundle) {
 		assetPromises.push(
 			bundleDetails.get(assetId).then((json) => {
-				const details = must(readBundleDetails(json), "bundle details")
+				const details = must(json, "bundle details")
 				bundleType = details.bundleType
 
 				const outfitPromise = new Promise<AvatarOutfit | null>((resolve) => {

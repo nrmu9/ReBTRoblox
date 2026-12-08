@@ -1,26 +1,4 @@
-import { isId, isRecord, listOf, num, str } from "@/api/check"
-
-export interface BundleItem {
-	id: number
-	name: string
-	type: string
-}
-
-export interface BundleDetails {
-	bundleType: string | null
-	items: BundleItem[]
-}
-
-const readBundleItem = (item: unknown): BundleItem | null =>
-	isRecord(item) && isId(item["id"])
-		? { id: item["id"], name: str(item["name"]) ?? "", type: str(item["type"]) ?? "" }
-		: null
-
-/** catalog's /v1/bundles/{id}/details. */
-export const readBundleDetails = (json: unknown): BundleDetails | null => {
-	const items = listOf(json, "items", readBundleItem)
-	return items && isRecord(json) ? { bundleType: str(json["bundleType"]), items } : null
-}
+import { isId, isRecord, listOf, num } from "@/api/check"
 
 export interface OutfitAsset {
 	id: number
