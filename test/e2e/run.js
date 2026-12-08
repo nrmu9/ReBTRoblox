@@ -7,6 +7,7 @@ const path = require("node:path")
 const { build, launchChrome, launchFirefox } = require("./lib/browsers")
 const { Context, TestFailure } = require("./lib/context")
 const { Network } = require("./lib/network")
+const { startProxy } = require("./lib/proxy")
 const { Recordings, RECORDINGS_DIR } = require("./lib/recordings")
 
 const TESTS_DIR = path.join(__dirname, "tests")
@@ -172,20 +173,57 @@ class ChromeRun {
 }
 
 class FirefoxRun {
-	constructor(browser, network) {
+	constructor(browser, network, proxy) {
 		this.browser = browser
 		this.network = network
+		this.proxy = proxy
+		this.contexts = new Map()
 	}
 
 	async start(extensionDir) {
 		await this.browser.installExtension(extensionDir)
 	}
 
+	/**
+	 * In a replay, each test's pages get a container that sends them to the test's own proxy port. The
+	 * add-on's content scripts fetch in their page's container, so the proxy can tell whose request it is.
+	 */
+	async contextOf(ctx) {
+		if (!this.proxy) {
+			return this.browser
+		}
+
+		let entry = this.contexts.get(ctx)
+		if (!entry) {
+			entry = (async () => {
+				const port = await this.proxy.listen(ctx)
+				const context = await this.browser.createBrowserContext({ proxyServer: port.address })
+				return { port, context }
+			})()
+			this.contexts.set(ctx, entry)
+		}
+
+		return (await entry).context
+	}
+
 	async newPage(ctx) {
 		// A window each, as in Chrome: a background tab is hidden, and the item preview waits until it isn't.
-		const page = await this.browser.newPage({ type: "window" })
-		await this.network.attachFirefoxPage(page, ctx)
+		const page = await (await this.contextOf(ctx)).newPage({ type: "window" })
+		// The proxy sees request bodies, which BiDi hides, so in a replay it answers the pages too.
+		if (!this.proxy) {
+			await this.network.attachFirefoxPage(page, ctx)
+		}
 		return page
+	}
+
+	async endTest(ctx) {
+		const entry = this.contexts.get(ctx)
+		if (entry) {
+			this.contexts.delete(ctx)
+			const { port, context } = await entry
+			await context.close().catch(() => {})
+			port.close()
+		}
 	}
 
 	// The add-on's background is out of reach here, so its log is read from the settings panel.
@@ -243,6 +281,7 @@ const runTest = async (test, run, network, recordings) => {
 	}
 
 	await Promise.all(ctx.pages.map((page) => page.close().catch(() => {})))
+	await run.endTest?.(ctx)
 	network.remove(ctx)
 	ctx.saveTrace()
 
@@ -305,6 +344,7 @@ const firefoxLog = async (run, network) => {
 		return [`could not read the error log: ${err.message}`]
 	} finally {
 		await Promise.all(ctx.pages.map((page) => page.close().catch(() => {})))
+		await run.endTest(ctx)
 		network.remove(ctx)
 	}
 }
@@ -312,10 +352,15 @@ const firefoxLog = async (run, network) => {
 const runBrowser = async (browserName, tests, recordings) => {
 	const started = Date.now()
 	const extensionDir = build(browserName)
-	const launch = browserName === "chrome" ? launchChrome : launchFirefox
-	const { browser } = await launch({ mode, profile })
 	const network = new Network({ mode, recordings })
-	const run = new (browserName === "chrome" ? ChromeRun : FirefoxRun)(browser, network)
+	// Chrome shows the add-on's requests to the harness. Firefox's come to this proxy instead.
+	const proxy = browserName === "firefox" && mode === "replay" ? await startProxy(network) : null
+	const launch = browserName === "chrome" ? launchChrome : launchFirefox
+	const { browser } = await launch({ mode, profile, proxy: proxy?.address }).catch((err) => {
+		proxy?.close()
+		throw err
+	})
+	const run = new (browserName === "chrome" ? ChromeRun : FirefoxRun)(browser, network, proxy)
 
 	Object.assign(run, {
 		mode,
@@ -401,6 +446,7 @@ const runBrowser = async (browserName, tests, recordings) => {
 	} finally {
 		process.removeListener("SIGINT", stop)
 		await browser.close().catch(() => {})
+		proxy?.close()
 		fs.rmSync(extensionDir, { recursive: true, force: true })
 		fs.rmSync(`${extensionDir}.maps`, { recursive: true, force: true })
 	}

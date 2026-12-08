@@ -200,7 +200,8 @@ const launchChrome = async ({ mode, profile }) => {
 	return { browser, executablePath }
 }
 
-const launchFirefox = async ({ mode }) => {
+/** A replay sends its requests to `proxy`, which answers them, or to the dead one. */
+const launchFirefox = async ({ mode, proxy = DEAD_PROXY }) => {
 	const executablePath = findFirefox()
 	if (!executablePath) {
 		throw new Error("No Firefox found. Set BTR_FIREFOX to a Firefox binary.")
@@ -217,10 +218,10 @@ const launchFirefox = async ({ mode }) => {
 	if (mode === "replay") {
 		Object.assign(prefs, {
 			"network.proxy.type": 1,
-			"network.proxy.http": DEAD_PROXY.split(":")[0],
-			"network.proxy.http_port": Number(DEAD_PROXY.split(":")[1]),
-			"network.proxy.ssl": DEAD_PROXY.split(":")[0],
-			"network.proxy.ssl_port": Number(DEAD_PROXY.split(":")[1]),
+			"network.proxy.http": proxy.split(":")[0],
+			"network.proxy.http_port": Number(proxy.split(":")[1]),
+			"network.proxy.ssl": proxy.split(":")[0],
+			"network.proxy.ssl_port": Number(proxy.split(":")[1]),
 			"network.proxy.share_proxy_settings": true,
 			"network.proxy.no_proxies_on": "127.0.0.1",
 		})
@@ -232,6 +233,8 @@ const launchFirefox = async ({ mode }) => {
 		executablePath,
 		// Always headless: a visible window would take focus from whoever is using the machine.
 		headless: true,
+		// The replay proxy answers HTTPS with its own certificate, the add-on's requests included.
+		acceptInsecureCerts: mode === "replay",
 		defaultViewport: VIEWPORT,
 		args: ["--no-remote"],
 		extraPrefsFirefox: prefs,
