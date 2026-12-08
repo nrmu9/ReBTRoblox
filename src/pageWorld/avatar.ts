@@ -6,6 +6,7 @@ import { reactHook } from "@/pageWorld/react"
 import { fields, isElement, type PageFn } from "@/pageWorld/types"
 import type { Meta, Worn } from "@/features/avatar/adjustAccessories"
 import { AccessoryAssetTypeIds, LayeredClothingAssetTypeIds } from "@/engine/assetTypes"
+import { AssetType } from "@/api/enums"
 
 interface EditorAsset {
 	id: number
@@ -233,7 +234,8 @@ export const avatarFunctions = {
 				const assetTypeId = fields(fields(asset)?.["assetType"])?.["id"]
 
 				const isAccessory = hasType(accessoryAssetTypeIds, assetTypeId)
-				const isLayered = hasType(layeredAssetTypeIds, assetTypeId) || assetTypeId === 41
+				const isLayered =
+					hasType(layeredAssetTypeIds, assetTypeId) || assetTypeId === AssetType.HairAccessory
 
 				let valid = true
 

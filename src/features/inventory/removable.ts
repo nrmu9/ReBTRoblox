@@ -1,4 +1,5 @@
 import { field } from "@/api/check"
+import { AssetType } from "@/api/enums"
 
 export type RemovableKind = "asset" | "badge"
 
@@ -7,12 +8,20 @@ export interface Removable {
 	kind: RemovableKind
 }
 
-const BADGE_TYPE = 21
-
 // Models, decals, meshes, audio, animations, classic clothing and badges: what Roblox lets you delete.
-export const REMOVABLE_TYPES: ReadonlySet<number> = new Set([2, 3, 10, 11, 12, 13, 24, 40, BADGE_TYPE])
+export const REMOVABLE_TYPES: ReadonlySet<number> = new Set([
+	AssetType.TShirt,
+	AssetType.Audio,
+	AssetType.Model,
+	AssetType.Shirt,
+	AssetType.Pants,
+	AssetType.Decal,
+	AssetType.Animation,
+	AssetType.MeshPart,
+	AssetType.Badge,
+])
 
-export const isBadgeType = (assetTypeId: number): boolean => assetTypeId === BADGE_TYPE
+export const isBadgeType = (assetTypeId: number): boolean => assetTypeId === AssetType.Badge
 
 // Creator Store items link to create.roblox.com/store/asset, the rest to www.
 const ITEM_LINK = /\/(catalog|library|badges|store\/asset)\/(\d+)(?:[/?#]|$)/

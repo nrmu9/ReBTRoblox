@@ -92,7 +92,7 @@ export const initPreview = async (assetId: number, assetTypeId: number | null, i
 			setOutfit(currentOutfitId)
 		}
 
-		const disabledTypes = [
+		const disabledTypes: readonly number[] = [
 			AssetType.ClimbAnimation,
 			AssetType.FallAnimation,
 			AssetType.IdleAnimation,
@@ -169,8 +169,7 @@ export const initPreview = async (assetId: number, assetTypeId: number | null, i
 				ready(() => preview.setEnabled(true))
 			}
 
-			if (assetTypeId === 24) {
-				// Animation asset
+			if (assetTypeId === AssetType.Animation) {
 				preview.addAnimation(assetId, assetName)
 
 				if (!playedAnimation) {
@@ -178,8 +177,8 @@ export const initPreview = async (assetId: number, assetTypeId: number | null, i
 					preview.initPlayerTypeFromPlayingAnimation = true
 					preview.playAnimation(assetId)
 				}
-			} else if (assetTypeId === 61) {
-				// Emote asset holding an Animation
+			} else if (assetTypeId === AssetType.EmoteAnimation) {
+				// It holds an Animation.
 				const model = must(await AssetCache.loadModel(assetId), "emote model")
 				const animation = must(
 					model.find((x) => x.ClassName === "Animation"),

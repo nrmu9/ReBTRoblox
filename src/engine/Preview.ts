@@ -11,6 +11,7 @@ import { AssetType } from "@/engine/Constants"
 import {
 	AccessoryAssetTypeIds,
 	AnimationPreviewAssetTypeIds,
+	LayeredClothingAssetTypeIds,
 	WearableAssetTypeIds,
 } from "@/engine/assetTypes"
 import { loggedInUserPromise } from "@/runtime/user"
@@ -268,22 +269,7 @@ const PREVIEW_BUTTON =
 
 const CONTEXT_RESTORE_WAIT = 3000
 
-const SkippableAssetTypes = [
-	24, // Animation
-	48,
-	49,
-	50,
-	51,
-	52,
-	53,
-	54,
-	55,
-	56,
-	61,
-	78, // Avatar Animations
-]
-
-const LayeredAssetTypes = [64, 65, 66, 67, 68, 69, 70, 71, 72]
+const SkippableAssetTypes = [...AnimationPreviewAssetTypeIds, AssetType.MoodAnimation]
 
 const R15Anims = [507766388, 507766951, 507766666] as const
 const R6Anims = [180435571, 180435792] as const
@@ -667,7 +653,7 @@ export class AvatarPreviewer extends EventEmitter {
 	}
 
 	addAssetPreview(assetId: number, assetTypeId: number, meta?: AssetMeta) {
-		if (LayeredAssetTypes.includes(assetTypeId)) {
+		if (LayeredClothingAssetTypeIds.includes(assetTypeId)) {
 			if (!meta) {
 				meta = { order: 1, version: 1 }
 			}
@@ -2206,7 +2192,7 @@ export const HoverPreview = (() => {
 				}
 
 				const addAssetPreview = (assetId: number, assetTypeId: number, meta?: AssetMeta) => {
-					if (assetTypeId === 24) {
+					if (assetTypeId === AssetType.Animation) {
 						addAnimationPreview(assetId)
 						return
 					}
@@ -2245,18 +2231,21 @@ export const HoverPreview = (() => {
 								outfit?.assets.find((x) => x.id === item.AssetId)?.meta,
 							)
 						} else if (AnimationPreviewAssetTypeIds.includes(type)) {
-							if (!curAnim || type === 61 || (type === 51 && curAnim.AssetTypeId !== 61)) {
+							if (
+								!curAnim ||
+								type === AssetType.EmoteAnimation ||
+								(type === AssetType.IdleAnimation &&
+									curAnim.AssetTypeId !== AssetType.EmoteAnimation)
+							) {
 								curAnim = { AssetId: item.AssetId, AssetTypeId: type }
 							}
 						}
 					}
 
 					if (curAnim) {
-						if (curAnim.AssetTypeId === 24) {
-							// Animation
+						if (curAnim.AssetTypeId === AssetType.Animation) {
 							addAnimationPreview(curAnim.AssetId)
-						} else if (curAnim.AssetTypeId === 61) {
-							// EmoteAnimation
+						} else if (curAnim.AssetTypeId === AssetType.EmoteAnimation) {
 							const model = await AssetCache.loadModel(curAnim.AssetId)
 							if (debounceCounter !== debounce || !model) {
 								return

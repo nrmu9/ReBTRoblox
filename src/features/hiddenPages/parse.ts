@@ -1,8 +1,8 @@
 import { asRecord, field, isId, isRecord } from "@/api/check"
-import { AssetType } from "@/engine/Constants"
+import { AssetType, CreatorType } from "@/api/enums"
 
 export interface Creator {
-	type: "User" | "Group"
+	type: CreatorType
 	id: number
 	name: string
 	hasVerifiedBadge: boolean
@@ -67,7 +67,10 @@ export const parseAssetDetails = (json: unknown): HiddenItemInfo | null => {
 		limited: details["IsLimitedUnique"] ? "Limited U" : details["IsLimited"] ? "Limited" : null,
 		creator: isId(creatorId)
 			? {
-					type: field(creator, "CreatorType") === "Group" ? "Group" : "User",
+					type:
+						field(creator, "CreatorType") === CreatorType.Group
+							? CreatorType.Group
+							: CreatorType.User,
 					id: creatorId,
 					name: text(field(creator, "Name")),
 					hasVerifiedBadge: field(creator, "HasVerifiedBadge") === true,
@@ -98,7 +101,10 @@ export const parseDevelopAsset = (json: unknown): HiddenItemInfo | null => {
 		moderated: typeof moderated === "boolean" ? moderated : null,
 		creator: isId(creatorId)
 			? {
-					type: field(asset, "creator", "type") === "Group" ? "Group" : "User",
+					type:
+						field(asset, "creator", "type") === CreatorType.Group
+							? CreatorType.Group
+							: CreatorType.User,
 					id: creatorId,
 					name: "",
 					hasVerifiedBadge: false,
@@ -248,8 +254,57 @@ export const assetTypeName = (assetTypeId: number | null): string | null => {
 
 /** Types sold in the Marketplace. Others belong on the Creator Store or a game page. */
 const AVATAR_TYPES = new Set<number>([
-	2, 8, 11, 12, 17, 18, 19, 24, 25, 26, 27, 28, 29, 30, 31, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52,
-	53, 54, 55, 56, 57, 58, 61, 64, 65, 66, 67, 68, 69, 70, 71, 72, 76, 77, 78, 79, 88, 89, 90, 92,
+	AssetType.TShirt,
+	AssetType.Hat,
+	AssetType.Shirt,
+	AssetType.Pants,
+	AssetType.Head,
+	AssetType.Face,
+	AssetType.Gear,
+	AssetType.Animation,
+	AssetType.Arms,
+	AssetType.Legs,
+	AssetType.Torso,
+	AssetType.RightArm,
+	AssetType.LeftArm,
+	AssetType.LeftLeg,
+	AssetType.RightLeg,
+	AssetType.HairAccessory,
+	AssetType.FaceAccessory,
+	AssetType.NeckAccessory,
+	AssetType.ShoulderAccessory,
+	AssetType.FrontAccessory,
+	AssetType.BackAccessory,
+	AssetType.WaistAccessory,
+	AssetType.ClimbAnimation,
+	AssetType.DeathAnimation,
+	AssetType.FallAnimation,
+	AssetType.IdleAnimation,
+	AssetType.JumpAnimation,
+	AssetType.RunAnimation,
+	AssetType.SwimAnimation,
+	AssetType.WalkAnimation,
+	AssetType.PoseAnimation,
+	AssetType.EarAccessory,
+	AssetType.EyeAccessory,
+	AssetType.EmoteAnimation,
+	AssetType.TShirtAccessory,
+	AssetType.ShirtAccessory,
+	AssetType.PantsAccessory,
+	AssetType.JacketAccessory,
+	AssetType.SweaterAccessory,
+	AssetType.ShortsAccessory,
+	AssetType.LeftShoeAccessory,
+	AssetType.RightShoeAccessory,
+	AssetType.DressSkirtAccessory,
+	AssetType.EyebrowAccessory,
+	AssetType.EyelashAccessory,
+	AssetType.MoodAnimation,
+	AssetType.DynamicHead,
+	AssetType.FaceMakeup,
+	AssetType.LipMakeup,
+	AssetType.EyeMakeup,
+	AssetType.AvatarBackground,
 ])
 
 export const elsewhereUrl = (assetId: number, assetTypeId: number | null): string | null => {

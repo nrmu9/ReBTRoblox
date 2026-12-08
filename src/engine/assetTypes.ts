@@ -1,23 +1,92 @@
+import { AssetType } from "@/api/enums"
 import { bufferToString } from "@/util"
 
-export const InvalidExplorableAssetTypeIds = [1, 3, 4, 5, 6, 7, 16, 21, 22, 32, 33, 34, 35, 37, 63]
-export const InvalidDownloadableAssetTypeIds = [21, 32, 34]
+// Plain number lists, so any assetTypeId can be looked up.
+type AssetTypeIds = readonly number[]
 
-export const WearableAssetTypeIds = [
-	2, 8, 11, 12, 17, 18, 19, 27, 28, 29, 30, 31, 41, 42, 43, 44, 45, 46, 47, 57, 58, 64, 65, 66, 67, 68, 69,
-	70, 71, 72, 76, 77, 79,
+export const InvalidExplorableAssetTypeIds: AssetTypeIds = [
+	AssetType.Image,
+	AssetType.Audio,
+	AssetType.Mesh,
+	AssetType.Lua,
+	AssetType.HTML,
+	AssetType.Text,
+	AssetType.Avatar,
+	AssetType.Badge,
+	AssetType.GroupEmblem,
+	AssetType.Package,
+	AssetType.YouTubeVideo,
+	AssetType.GamePass,
+	AssetType.App,
+	AssetType.Code,
+	AssetType.TexturePack,
 ]
-export const AnimationPreviewAssetTypeIds = [24, 48, 49, 50, 51, 52, 53, 54, 55, 56, 61]
-export const AccessoryAssetTypeIds = [
-	8, 41, 42, 43, 44, 45, 46, 47, 57, 58, 64, 65, 66, 67, 68, 69, 70, 71, 72, 76, 77,
+export const InvalidDownloadableAssetTypeIds: AssetTypeIds = [
+	AssetType.Badge,
+	AssetType.Package,
+	AssetType.GamePass,
 ]
-export const LayeredClothingAssetTypeIds = [64, 65, 66, 67, 68, 69, 70, 71, 72]
+
+export const LayeredClothingAssetTypeIds: AssetTypeIds = [
+	AssetType.TShirtAccessory,
+	AssetType.ShirtAccessory,
+	AssetType.PantsAccessory,
+	AssetType.JacketAccessory,
+	AssetType.SweaterAccessory,
+	AssetType.ShortsAccessory,
+	AssetType.LeftShoeAccessory,
+	AssetType.RightShoeAccessory,
+	AssetType.DressSkirtAccessory,
+]
+export const AccessoryAssetTypeIds: AssetTypeIds = [
+	AssetType.Hat,
+	AssetType.HairAccessory,
+	AssetType.FaceAccessory,
+	AssetType.NeckAccessory,
+	AssetType.ShoulderAccessory,
+	AssetType.FrontAccessory,
+	AssetType.BackAccessory,
+	AssetType.WaistAccessory,
+	AssetType.EarAccessory,
+	AssetType.EyeAccessory,
+	...LayeredClothingAssetTypeIds,
+	AssetType.EyebrowAccessory,
+	AssetType.EyelashAccessory,
+]
+export const WearableAssetTypeIds: AssetTypeIds = [
+	AssetType.TShirt,
+	AssetType.Shirt,
+	AssetType.Pants,
+	AssetType.Head,
+	AssetType.Face,
+	AssetType.Gear,
+	AssetType.Torso,
+	AssetType.RightArm,
+	AssetType.LeftArm,
+	AssetType.LeftLeg,
+	AssetType.RightLeg,
+	...AccessoryAssetTypeIds,
+	AssetType.DynamicHead,
+]
+export const AnimationPreviewAssetTypeIds: AssetTypeIds = [
+	AssetType.Animation,
+	AssetType.ClimbAnimation,
+	AssetType.DeathAnimation,
+	AssetType.FallAnimation,
+	AssetType.IdleAnimation,
+	AssetType.JumpAnimation,
+	AssetType.RunAnimation,
+	AssetType.SwimAnimation,
+	AssetType.WalkAnimation,
+	AssetType.PoseAnimation,
+	AssetType.EmoteAnimation,
+]
 
 export function getAssetFileType(assetTypeId: number, input: ArrayBuffer | Uint8Array) {
 	const buffer = input instanceof ArrayBuffer ? new Uint8Array(input) : input
 
 	switch (assetTypeId) {
-		case 1:
+		case AssetType.Image:
 			if (buffer) {
 				switch (buffer[0]) {
 					case 0xff:
@@ -37,7 +106,7 @@ export function getAssetFileType(assetTypeId: number, input: ArrayBuffer | Uint8
 			}
 
 			return "png"
-		case 3:
+		case AssetType.Audio:
 			if (buffer) {
 				const header = bufferToString(buffer.subarray(0, 4))
 				switch (header) {
@@ -51,11 +120,11 @@ export function getAssetFileType(assetTypeId: number, input: ArrayBuffer | Uint8
 			}
 
 			return "mp3"
-		case 4:
+		case AssetType.Mesh:
 			return "mesh"
-		case 63:
+		case AssetType.TexturePack:
 			return "xml"
-		case 9:
+		case AssetType.Place:
 			return (buffer && buffer[7] !== 0x21 && "rbxlx") || "rbxl"
 		default:
 			return (buffer && buffer[7] !== 0x21 && "rbxmx") || "rbxm"

@@ -8,7 +8,6 @@ import { find, findAll } from "@/dom/query"
 import { api, orNull } from "@/api"
 import { assetDetails } from "@/api/cache"
 import {
-	EMOTE_TYPE,
 	GROUP_LABELS,
 	GROUP_ORDER,
 	groupOfBundle,
@@ -16,6 +15,7 @@ import {
 	type ItemGroup,
 } from "@/features/avatar/itemTypes"
 import { getThumb } from "@/features/search/sources"
+import { AssetType } from "@/api/enums"
 
 interface Card {
 	key: string
@@ -60,7 +60,7 @@ const wornTypes = async (userId: number): Promise<Map<number, number>> => {
 
 	for (const emote of Array.isArray(emotes) ? emotes : []) {
 		if (isRecord(emote) && isId(emote["assetId"])) {
-			types.set(emote["assetId"], EMOTE_TYPE)
+			types.set(emote["assetId"], AssetType.EmoteAnimation)
 		}
 	}
 

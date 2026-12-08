@@ -1433,7 +1433,7 @@ export const RBXAvatar = (() => {
 	const clientAsset = (url: string) =>
 		clientAssets.get(url.trim().toLowerCase().replaceAll("\\", "/")) ?? url
 
-	const BodyAssetTypeIds = [
+	const BodyAssetTypeIds: readonly number[] = [
 		AssetType.DynamicHead,
 		AssetType.Head,
 		AssetType.Torso,
