@@ -26,7 +26,7 @@ const option = (name, fallback) => args.find((arg) => arg.startsWith(`--${name}=
 const mode = flag("record") ? "record" : flag("live") ? "live" : "replay"
 const browserOption = option("browser", "chrome")
 const browsers = browserOption === "both" ? ["chrome", "firefox"] : [browserOption]
-const jobs = Number(option("jobs", mode === "replay" ? 4 : 2))
+const jobs = Number(option("jobs", 2))
 const retry = !flag("no-retry")
 const timeout = Number(option("timeout", mode === "replay" ? 30 : 60)) * 1000
 const filters = args.filter((arg) => !arg.startsWith("--"))
