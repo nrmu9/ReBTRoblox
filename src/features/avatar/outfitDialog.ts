@@ -13,7 +13,6 @@ import { on } from "@/dom/events"
 
 export interface OutfitDialog {
 	body: HTMLElement
-	/** Aborts once the dialog has closed. */
 	signal: AbortSignal
 	setTitle(title: string): void
 	/** Shows the back arrow, which runs this along with Escape. Null hides it. */
@@ -205,7 +204,6 @@ export const outfitStage = (outfit: Outfit, picture: string | null): Stage => {
 		image.src = picture
 	}
 
-	// Roblox's bigger picture, when it has one.
 	void thumbnails.get({ type: "Outfit", id: outfit.id, size: "420x420", format: "Webp" }).then((url) => {
 		if (url) {
 			image.src = url
