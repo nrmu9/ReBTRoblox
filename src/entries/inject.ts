@@ -18,12 +18,14 @@ import { EAGER_HOOKS } from "@/pageWorld/eagerHooks"
 import type { SettingPath } from "@/platform/settings/types"
 import { mark } from "@/dev/perf"
 import { openDefaultTab } from "@/pageWorld/defaultTab"
+import { repairThemeScript } from "@/pageWorld/themeScript"
 
 // Runs at document_start because the content bundle can land after Roblox renders, too late for hooks.
 
 mark("inject")
 markEarlyPages()
 openDefaultTab()
+repairThemeScript()
 
 let applySettings: ((...args: InitArgs) => void) | null = null
 
