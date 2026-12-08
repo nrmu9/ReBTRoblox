@@ -1,6 +1,7 @@
 import { isApiError } from "@/api/request"
 import { isRecord, str } from "@/api/check"
 import { MINUTE, SECOND } from "@/util/time"
+import { isRateLimited } from "@/api/http"
 
 // Getting a layered clothing fit from Roblox's renderer: the render, its Pending polls, the obj file.
 
@@ -44,11 +45,8 @@ export interface FitDeps {
 }
 
 /** Ms to wait after try number `tried`: doubling from 2 s, and never less than Roblox asked. */
-export const fitRetryDelay = (tried: number, retryAfterSeconds: number | null): number =>
-	Math.max(
-		Math.min(LONGEST_RETRY_WAIT, FIRST_RETRY_WAIT * 2 ** Math.max(0, tried - 1)),
-		(retryAfterSeconds ?? 0) * 1000,
-	)
+export const fitRetryDelay = (tried: number, retryAfter: number | null): number =>
+	Math.max(Math.min(LONGEST_RETRY_WAIT, FIRST_RETRY_WAIT * 2 ** Math.max(0, tried - 1)), retryAfter ?? 0)
 
 const STALE = { kind: "stale" } as const
 const badAnswer = { kind: "failed", reason: "badAnswer", retryAfter: null } as const
@@ -105,12 +103,11 @@ const tryFit = async (
 
 			return {
 				kind: "failed",
-				reason:
-					apiError?.status === 429
-						? "rateLimited"
-						: apiError?.kind === "timeout"
-							? "timeout"
-							: "refused",
+				reason: isRateLimited(apiError?.status)
+					? "rateLimited"
+					: apiError?.kind === "timeout"
+						? "timeout"
+						: "refused",
 				retryAfter: apiError?.retryAfter ?? null,
 			}
 		}

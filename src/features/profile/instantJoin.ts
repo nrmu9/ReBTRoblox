@@ -17,6 +17,7 @@ import { loggedInUserPromise } from "@/runtime/user"
 import { on } from "@/dom/events"
 import { req } from "@/dom/query"
 import { MINUTE, SECOND } from "@/util/time"
+import { isRateLimited } from "@/api/http"
 
 const ASK_GAPS = [
 	{ after: 0, gap: 50 },
@@ -25,6 +26,7 @@ const ASK_GAPS = [
 ] as const
 const HIDDEN_GAP = 1000
 const GIVE_UP_AFTER = 30 * MINUTE
+const LOOKED_FOR = 10 * SECOND
 
 /** How long to stop asking after Roblox says too many requests, as RoValra does. */
 const RATE_LIMIT_PAUSE = 3000
@@ -107,7 +109,7 @@ const waitForGame = async (
 			errors = 0
 		} catch (err) {
 			pause =
-				isApiError(err) && err.status === 429
+				isApiError(err) && isRateLimited(err.status)
 					? RATE_LIMIT_PAUSE
 					: (ERROR_PAUSES[Math.min(errors++, ERROR_PAUSES.length - 1)] ?? 0)
 		}
@@ -445,7 +447,7 @@ export const initInstantJoin = (userId: number, signal: AbortSignal): void => {
 	let looked: { at: number; game: Promise<Current> } | null = null
 
 	const lookUp = () => {
-		if (!looked || Date.now() - looked.at > 10 * SECOND) {
+		if (!looked || Date.now() - looked.at > LOOKED_FOR) {
 			looked = { at: Date.now(), game: currentGame(userId).catch(() => null) }
 		}
 

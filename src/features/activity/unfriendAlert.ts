@@ -2,6 +2,7 @@ import { storage, type StorageKey } from "@/platform/extensionStorage"
 import { api, isApiError, orNull } from "@/api"
 import { SETTINGS } from "@/platform/settings"
 import { contentScript } from "@/platform/messaging"
+import { HttpStatus } from "@/api/http"
 
 // The background half. The next Roblox page shows these once, in unfriendToast.ts.
 
@@ -85,7 +86,9 @@ export const queueUnfriendAlerts = async (
 		// Roblox answers 400 for an account it no longer has.
 		const user = await api.users
 			.byId({ userId: otherId })
-			.catch((err: unknown) => (isApiError(err) && err.status === 400 ? "gone" : null))
+			.catch((err: unknown) =>
+				isApiError(err) && err.status === HttpStatus.BadRequest ? "gone" : null,
+			)
 
 		// A banned or deleted account leaves every friends list, which isn't them unfriending you.
 		if (user === "gone" || user?.isBanned) {

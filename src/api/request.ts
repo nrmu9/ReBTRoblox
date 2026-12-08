@@ -1,6 +1,7 @@
 import { CSRF, CSRF_HEADER, type CsrfStore } from "@/api/csrf"
 import { isReadMethod, isRobloxHost, markOwn, markPaced, noteBlocked, writesBlocked } from "@/api/guard"
 import { delay } from "@/util/delay"
+import { HttpStatus, parseRetryAfter } from "@/api/http"
 
 export type Method = "GET" | "POST" | "PATCH" | "PUT" | "DELETE"
 
@@ -67,14 +68,14 @@ export class ApiError extends Error {
 		return (
 			CHALLENGE_HEADERS.some((name) => this.headers?.get(name)) ||
 			// Roblox also says so in the body in case the headers aren't readable here.
-			(this.status === 403 && /challenge/i.test(this.text))
+			(this.status === HttpStatus.Forbidden && /challenge/i.test(this.text))
 		)
 	}
 
-	/** In seconds. */
+	/** In ms. */
 	get retryAfter(): number | null {
-		const seconds = Number(this.headers?.get("retry-after"))
-		return Number.isFinite(seconds) && seconds > 0 ? seconds : null
+		const wait = parseRetryAfter(this.headers?.get("retry-after"), Date.now())
+		return wait !== null && wait > 0 ? wait : null
 	}
 
 	get code(): number | null {
@@ -106,7 +107,12 @@ export const succeeded = (answer: Promise<unknown>): Promise<boolean> =>
 		},
 	)
 
-const TRANSIENT = new Set([500, 502, 503, 504])
+const TRANSIENT = new Set<number>([
+	HttpStatus.InternalServerError,
+	HttpStatus.BadGateway,
+	HttpStatus.ServiceUnavailable,
+	HttpStatus.GatewayTimeout,
+])
 const RETRY_GAP = 1000
 const GET_RETRIES = 1
 
@@ -221,7 +227,7 @@ export const createClient = ({ fetch: fetchNow, csrf, blocked, retryGap = RETRY_
 				throw new ApiError(kind, url, name)
 			}
 
-			const freshToken = res.status === 403 ? res.headers.get(CSRF_HEADER) : null
+			const freshToken = res.status === HttpStatus.Forbidden ? res.headers.get(CSRF_HEADER) : null
 
 			if (csrfOn && freshToken && !csrfRetried) {
 				csrfRetried = true

@@ -8,6 +8,7 @@ import { pageValue, setPageValue } from "@/pageWorld/localValues"
 import { fiberOf, fields, type Fiber } from "@/pageWorld/types"
 import { toArray } from "@/dom/query"
 import { MINUTE, SECOND } from "@/util/time"
+import { parseRetryAfter } from "@/api/http"
 
 interface RobuxProps {
 	isGetCurrencyCallDone: unknown
@@ -382,15 +383,14 @@ export const navigationFunctions = {
 
 		// Roblox's messages query never retries a failed history (usually a 429).
 		const RETRY_AFTER = [3 * SECOND, 10 * SECOND, 30 * SECOND, MINUTE]
+		const LONGEST_WAIT = 5 * MINUTE
 		const retries = new Map<string, { tries: number; waiting: boolean }>()
 
 		const askedToWait = (error: unknown) => {
 			const header =
 				fields(fields(error)?.["headers"])?.["retry-after"] ??
 				fields(fields(fields(error)?.["response"])?.["headers"])?.["retry-after"]
-			const seconds = Number(header)
-			const at = Number.isFinite(seconds) ? Date.now() + seconds * SECOND : Date.parse(String(header))
-			return Number.isFinite(at) ? Math.min(5 * MINUTE, Math.max(0, at - Date.now())) : 0
+			return Math.min(LONGEST_WAIT, Math.max(0, parseRetryAfter(header, Date.now()) ?? 0))
 		}
 
 		const retryLater = (conversationId: string, client: QueryClient, error: unknown) => {

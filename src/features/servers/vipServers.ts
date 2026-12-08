@@ -1,5 +1,6 @@
 import { api, isApiError, orNull } from "@/api"
 import { isRecord } from "@/api/check"
+import { HttpStatus, isRateLimited } from "@/api/http"
 
 export interface VipServer {
 	link: string | null
@@ -43,9 +44,9 @@ export type WriteResult = { ok: true; json: Record<string, unknown> } | { ok: fa
 export const writeError = (status: number, challenged: boolean): string =>
 	challenged
 		? "Roblox wants to check it's you. Change this on Roblox's configure page."
-		: status === 429
+		: isRateLimited(status)
 			? "Roblox is limiting requests. Try again in a minute."
-			: status === 401 || status === 403
+			: status === HttpStatus.Unauthorized || status === HttpStatus.Forbidden
 				? "Roblox didn't allow this change."
 				: "Couldn't save. Try again in a moment."
 

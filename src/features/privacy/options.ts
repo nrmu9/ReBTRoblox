@@ -1,4 +1,5 @@
 import { field, isRecord } from "@/api/check"
+import { isRateLimited } from "@/api/http"
 
 // Roblox's own wording for each value, from its Privacy settings page.
 const AUDIENCE = {
@@ -145,7 +146,7 @@ export const saveError = (status: number, json: unknown): string => {
 		return message.trim()
 	}
 
-	if (status === 429) {
+	if (isRateLimited(status)) {
 		return "Too many changes. Try again in a moment"
 	}
 

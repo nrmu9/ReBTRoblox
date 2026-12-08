@@ -5,6 +5,7 @@ import { formatRobux } from "@/features/robux/amounts"
 import { assertNever } from "@/util/never"
 import { isRecord } from "@/api/check"
 import { DAY } from "@/util/time"
+import { isServerError, isSuccess } from "@/api/http"
 
 // On the website `Post` is Roblox's own HTTP client, so its verification dialog still runs.
 
@@ -71,7 +72,7 @@ export type TransferResult =
 	/** `unsure` when the amount may have gone out without Roblox saying so. */
 	| { kind: "failed"; message: string; unsure: boolean }
 
-const ok = (answer: PostAnswer) => answer.status >= 200 && answer.status < 300
+const ok = (answer: PostAnswer) => isSuccess(answer.status)
 
 export const errorMessage = (data: unknown): string | null => {
 	if (!isRecord(data)) {
@@ -143,7 +144,7 @@ export const sendRobuxTransfer = async (
 	}
 
 	// A server error can come after the Robux went out, so it's as unsure as no answer.
-	if (sent.status === 0 || sent.status >= 500) {
+	if (sent.status === 0 || isServerError(sent.status)) {
 		return {
 			kind: "failed",
 			message:

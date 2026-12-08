@@ -1,4 +1,5 @@
 import { isCount, isRecord } from "@/api/check"
+import { HttpStatus } from "@/api/http"
 
 export const PURCHASE_KINDS = ["product", "collectible"] as const
 
@@ -88,7 +89,7 @@ export const isPurchaseSuccess = (json: unknown): boolean => {
 
 	const status = json["statusCode"] ?? json["status"]
 
-	if (typeof status === "number" && status >= 400) {
+	if (typeof status === "number" && status >= HttpStatus.BadRequest) {
 		return false
 	}
 

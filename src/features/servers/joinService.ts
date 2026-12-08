@@ -7,6 +7,7 @@ import type { JoinLookup, ServerAddress } from "@/platform/messages"
 import { joinAddress, parseJoinInfo } from "@/features/servers/format"
 import { locateAddress } from "@/features/servers/locations"
 import { assertNever } from "@/util/never"
+import { isRateLimited } from "@/api/http"
 
 // Background only. Asks gamejoin as Roblox's client and reports where the server is.
 
@@ -31,7 +32,7 @@ const askJoinService = async (ask: () => Promise<unknown>): Promise<ServerAddres
 		json = await asRobloxClient(async () => {
 			let result = await answer()
 
-			if (result.status === 429) {
+			if (isRateLimited(result.status)) {
 				await delay(1000)
 				result = await answer()
 			}

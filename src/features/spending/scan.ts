@@ -56,6 +56,8 @@ import {
 	type MoveKind,
 	type TransferKind,
 } from "@/features/spending/moveData"
+import { HttpStatus, isRateLimited, isServerError } from "@/api/http"
+import { SECOND } from "@/util/time"
 
 // Runs in the background, so it continues with no Roblox tab open and only one run happens at a time.
 
@@ -171,16 +173,16 @@ export const fetchPage = async (answer: Promise<Page<Record<string, unknown>>>):
 			throw err
 		}
 
-		if (err.kind === "status" && err.status >= 500) {
+		if (err.kind === "status" && isServerError(err.status)) {
 			return { type: "serverError" }
 		}
 
-		if (err.kind === "status" && err.status === 429) {
+		if (err.kind === "status" && isRateLimited(err.status)) {
 			const reset = Number(err.headers?.get("x-ratelimit-reset"))
-			return { type: "limited", ms: Math.max(err.retryAfter ?? 0, reset || 0) * 1000 }
+			return { type: "limited", ms: Math.max(err.retryAfter ?? 0, (reset || 0) * SECOND) }
 		}
 
-		return err.kind === "status" && err.status === 400 && pastPagingLimit(err.data)
+		return err.kind === "status" && err.status === HttpStatus.BadRequest && pastPagingLimit(err.data)
 			? { type: "end" }
 			: { type: "failed" }
 	}

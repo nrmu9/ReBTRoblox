@@ -10,6 +10,7 @@ import { on } from "@/dom/events"
 import { req, find } from "@/dom/query"
 import { dateFormat } from "@/util/date"
 import { SECOND } from "@/util/time"
+import { isRateLimited } from "@/api/http"
 
 interface History {
 	messages: ChatMessage[]
@@ -25,7 +26,7 @@ interface History {
 // Roblox's own chat shares the rate limit. A refusal waits this long before one retry.
 const REFUSED_WAIT = 2000
 
-const isRefused = (err: unknown) => isApiError(err) && err.status === 429
+const isRefused = (err: unknown) => isApiError(err) && isRateLimited(err.status)
 
 const readPage = async (conversationId: string, cursor: string | null): Promise<ChatPage | null> => {
 	const ask = () => api.chat.messages({ conversationId, cursor })

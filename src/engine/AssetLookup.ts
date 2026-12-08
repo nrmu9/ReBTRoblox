@@ -2,6 +2,7 @@ import { api, orNull } from "@/api"
 import { isRecord, str } from "@/api/check"
 import { delay } from "@/util"
 import { DAY, HOUR, MINUTE, SECOND } from "@/util/time"
+import { isClientError, isRateLimited } from "@/api/http"
 
 export interface AssetLocation {
 	locations: Array<{ location: string }>
@@ -149,7 +150,7 @@ const isFinal = (entry: unknown) => {
 		Array.isArray(errors) &&
 		errors.some((error: unknown) => {
 			const code = isRecord(error) ? error["code"] : null
-			return typeof code === "number" && code >= 400 && code < 500 && code !== 429
+			return typeof code === "number" && isClientError(code) && !isRateLimited(code)
 		})
 	)
 }

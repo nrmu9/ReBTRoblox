@@ -10,6 +10,7 @@ import {
 } from "@/api/guard"
 import { delay } from "@/util/delay"
 import { MINUTE, SECOND } from "@/util/time"
+import { HttpStatus, isRateLimited, parseRetryAfter } from "@/api/http"
 
 // A 429 holds the extension's requests to that host in every world. The page's own are untouched.
 // apis.roblox.com is many services with limits of their own, so there it holds only that service.
@@ -34,20 +35,11 @@ export const retryDelay = (
 	now: number,
 	inARow: number,
 ): number => {
-	const clamp = (ms: number) => Math.min(LONGEST, Math.max(1000, ms))
+	const clamp = (ms: number) => Math.min(LONGEST, Math.max(SECOND, ms))
+	const wait = retryAfter ? parseRetryAfter(retryAfter, now) : null
 
-	if (retryAfter) {
-		const seconds = Number(retryAfter)
-
-		if (Number.isFinite(seconds)) {
-			return clamp(seconds * SECOND)
-		}
-
-		const at = Date.parse(retryAfter)
-
-		if (Number.isFinite(at)) {
-			return clamp(at - now)
-		}
+	if (wait !== null) {
+		return clamp(wait)
 	}
 
 	const reset = Number(ratelimitReset)
@@ -216,8 +208,8 @@ export const installRateLimit = (): void => {
 		if (wait > 0 && (paced || !isReadMethod(method))) {
 			turnedAway += paced ? 0 : 1
 			return new Response(null, {
-				status: 429,
-				headers: { "retry-after": String(Math.ceil(wait / 1000)) },
+				status: HttpStatus.TooManyRequests,
+				headers: { "retry-after": String(Math.ceil(wait / SECOND)) },
 			})
 		}
 
@@ -227,7 +219,7 @@ export const installRateLimit = (): void => {
 
 		const res = await fetchInTime(input, init)
 
-		if (res.status !== 429) {
+		if (!isRateLimited(res.status)) {
 			inARow.delete(bucket)
 			return res
 		}
@@ -257,7 +249,7 @@ export const installRateLimit = (): void => {
 			await holdOff(ms, signal)
 			const again = await fetchInTime(input, init)
 
-			if (again.status !== 429) {
+			if (!isRateLimited(again.status)) {
 				inARow.delete(bucket)
 				return again
 			}

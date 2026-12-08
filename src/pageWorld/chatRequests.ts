@@ -3,6 +3,7 @@ import { hijackFunction } from "@/pageWorld/hooks"
 import { fields } from "@/pageWorld/types"
 import { pageValue, setPageValue } from "@/pageWorld/localValues"
 import { MINUTE, SECOND } from "@/util/time"
+import { HttpStatus, isRateLimited, isSuccess, parseRetryAfter } from "@/api/http"
 
 // Roblox's chat rate limit is shared by every tab, so tabs share chat answers to avoid 429s.
 
@@ -50,7 +51,8 @@ const SKEW = 5000
 const NOT_MESSAGES = /MarkedRead|MetadataUpdated|Typing/i
 
 /** For a 429 without Retry-After. */
-const DEFAULT_BLOCK = 5000
+const DEFAULT_BLOCK = 5 * SECOND
+const LONGEST_BLOCK = MINUTE
 
 const EVERY = "*"
 
@@ -222,16 +224,14 @@ export const shareChatRequests = () => {
 	}
 
 	const retryAfter = (headers: string) => {
-		const value = headers.match(/^retry-after:\s*(.+)$/im)?.[1]?.trim()
-		const seconds = Number(value)
-		const at = Number.isFinite(seconds) ? Date.now() + seconds * SECOND : Date.parse(value ?? "")
-		return Number.isFinite(at) ? Math.min(at, Date.now() + MINUTE) : Date.now() + DEFAULT_BLOCK
+		const wait = parseRetryAfter(headers.match(/^retry-after:\s*(.+)$/im)?.[1]?.trim(), Date.now())
+		return Date.now() + (wait === null ? DEFAULT_BLOCK : Math.min(wait, LONGEST_BLOCK))
 	}
 
 	const tooManyRequests = (): Answer => ({
-		status: 429,
+		status: HttpStatus.TooManyRequests,
 		statusText: "Too Many Requests",
-		headers: `content-type: application/json\r\nretry-after: ${Math.max(1, Math.ceil((blockedUntil() - Date.now()) / 1000))}\r\n`,
+		headers: `content-type: application/json\r\nretry-after: ${Math.max(1, Math.ceil((blockedUntil() - Date.now()) / SECOND))}\r\n`,
 		body: JSON.stringify({ errors: [{ code: 0, message: "TooManyRequests" }] }),
 	})
 
@@ -481,14 +481,14 @@ export const shareChatRequests = () => {
 									body,
 								}
 
-					if (answer?.status === 429 && waits) {
+					if (answer && isRateLimited(answer.status) && waits) {
 						const until = retryAfter(answer.headers)
 						block(until)
 						post({ type: "block", until })
 					}
 
 					const entry: Entry | null =
-						answer && answer.status >= 200 && answer.status < 300
+						answer && isSuccess(answer.status)
 							? {
 									scope,
 									answer,

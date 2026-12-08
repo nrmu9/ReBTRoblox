@@ -8,6 +8,7 @@ import { fetchFile } from "@/api/files"
 import type { RBXInstance } from "@/engine/Parser/ModelParser"
 import { ByteLru } from "@/engine/ByteLru"
 import { SECOND } from "@/util/time"
+import { HttpStatus, isRateLimited, isServerError } from "@/api/http"
 
 type AssetLoaderRequest = string | number | Record<string, unknown> | URLSearchParams
 
@@ -59,7 +60,7 @@ class ParseError extends Error {
 }
 
 /** Codes Roblox answers for a file it won't give anyone. A 429 or 5xx is worth another try. */
-const GONE_CODES = new Set([403, 404])
+const GONE_CODES = new Set<number>([HttpStatus.Forbidden, HttpStatus.NotFound])
 
 const isGone = (json: unknown): boolean => {
 	if (isRecord(json) && json["gone"] === true) {
@@ -100,7 +101,7 @@ const fetchWithRetry = async (url: string) => {
 			return null
 		})
 
-		if (res && (res.ok || attempt >= 2 || (res.status !== 429 && res.status < 500))) {
+		if (res && (res.ok || attempt >= 2 || (!isRateLimited(res.status) && !isServerError(res.status)))) {
 			return res
 		}
 

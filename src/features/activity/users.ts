@@ -7,6 +7,7 @@ import { delay } from "@/util/delay"
 import { backgroundScript } from "@/platform/messaging"
 import type { ActivityEvent, EventNames, FoundName } from "@/features/activity/store"
 import { must } from "@/util"
+import { isRateLimited, isServerError } from "@/api/http"
 // Banned users included, so a log can show who someone was even after they are gone.
 
 /** `gone` for an account Roblox no longer has, named as this log last saw it. */
@@ -48,8 +49,8 @@ const askBatch = async (
 				return null
 			}
 
-			const limited = err.status === 429
-			const transient = err.kind === "network" || err.kind === "timeout" || err.status >= 500
+			const limited = isRateLimited(err.status)
+			const transient = err.kind === "network" || err.kind === "timeout" || isServerError(err.status)
 
 			if (!limited && !transient) {
 				return null

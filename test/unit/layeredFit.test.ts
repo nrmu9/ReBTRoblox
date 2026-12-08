@@ -71,9 +71,9 @@ test("waits double from 2 s up to 30 s, and Retry-After is never cut short", () 
 		[1, 2, 3, 4, 5, 9].map((tried) => fitRetryDelay(tried, null)),
 		[2e3, 4e3, 8e3, 16e3, 30e3, 30e3],
 	)
-	assert.equal(fitRetryDelay(1, 5), 5e3)
-	assert.equal(fitRetryDelay(3, 1), 8e3, "the backoff when it is longer")
-	assert.equal(fitRetryDelay(1, 45), 45e3, "longer than the backoff's cap")
+	assert.equal(fitRetryDelay(1, 5e3), 5e3)
+	assert.equal(fitRetryDelay(3, 1e3), 8e3, "the backoff when it is longer")
+	assert.equal(fitRetryDelay(1, 45e3), 45e3, "longer than the backoff's cap")
 })
 
 test("a Pending render is polled with growing gaps until it is done", async () => {

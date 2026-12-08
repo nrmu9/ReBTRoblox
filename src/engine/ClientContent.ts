@@ -2,6 +2,7 @@ import { fetchFile } from "@/api/files"
 import { must } from "@/util"
 import { field } from "@/api/check"
 import { HOUR } from "@/util/time"
+import { HttpStatus } from "@/api/http"
 
 // rbxasset:// files come from the packages Roblox's own installer downloads, read a range at a time.
 
@@ -302,7 +303,7 @@ const fetchRange = async (url: string, start: number, end: number): Promise<Uint
 	const res = await fetchFile(url, { headers: { Range: `bytes=${start}-${end - 1}` } }).catch(() => null)
 
 	// A server that ignores the range would send the whole package.
-	if (res?.status !== 206) {
+	if (res?.status !== HttpStatus.PartialContent) {
 		void res?.body?.cancel().catch(() => {})
 		return null
 	}

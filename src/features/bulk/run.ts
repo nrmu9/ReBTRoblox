@@ -1,5 +1,6 @@
 import { isApiError } from "@/api"
 import { delay } from "@/util"
+import { isRateLimited } from "@/api/http"
 
 /** Why a run ended before the last item, if it did. */
 export type StopReason = "rateLimit" | "challenge" | "cancelled"
@@ -20,7 +21,7 @@ export const sendWrite = async (write: () => Promise<unknown>): Promise<WriteAns
 			throw err
 		}
 
-		return err.status === 429
+		return isRateLimited(err.status)
 			? { ok: false, stop: "rateLimit" }
 			: { ok: false, stop: err.challenged ? "challenge" : null }
 	}

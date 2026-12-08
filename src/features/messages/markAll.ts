@@ -1,6 +1,7 @@
 import { isApiError } from "@/api"
 import { runPaced, sendWrite, type RunResult, type WriteAnswer } from "@/features/bulk/run"
 import { delay } from "@/util"
+import { isServerError } from "@/api/http"
 
 /** Roblox rejects more than this per request. */
 export const PER_READ_REQUEST = 20
@@ -25,7 +26,7 @@ export interface MarkAllDeps {
 
 const transient = (err: unknown): boolean =>
 	isApiError(err) &&
-	(err.kind === "network" || err.kind === "timeout" || (err.kind === "status" && err.status >= 500))
+	(err.kind === "network" || err.kind === "timeout" || (err.kind === "status" && isServerError(err.status)))
 
 const withTries = async <T>(ask: () => Promise<T>, wait: (ms: number) => Promise<unknown>): Promise<T> => {
 	for (let tries = 1; ; tries++) {

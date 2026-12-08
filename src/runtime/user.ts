@@ -7,6 +7,7 @@ import { isId, isRecord } from "@/platform/pageInput"
 import { ready } from "@/util"
 import { waitFor } from "@/dom/watch"
 import { MINUTE, SECOND } from "@/util/time"
+import { HttpStatus } from "@/api/http"
 
 /** -1 when signed out or not known yet. */
 export let loggedInUser = -1
@@ -84,7 +85,7 @@ export const watchCreateSignedInUser = (wait: (ms: number) => Promise<void> = de
 			try {
 				found((await api.users.authenticated()).id)
 			} catch (err) {
-				if (isApiError(err) && err.status === 401) {
+				if (isApiError(err) && err.status === HttpStatus.Unauthorized) {
 					found(-1)
 				}
 			}

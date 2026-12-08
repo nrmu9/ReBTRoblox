@@ -17,6 +17,7 @@ import type { ServerCardProps } from "@/pageWorld/serverCards"
 import { fields, isElement, str } from "@/pageWorld/types"
 import type { ServerDetails } from "@/platform/messages"
 import { SECOND } from "@/util/time"
+import { isRateLimited } from "@/api/http"
 
 interface Pager {
 	currentPage: number
@@ -103,7 +104,7 @@ export const serversFunctions = {
 				let numRetries = 0
 
 				const tryRetry = async (res: Response) => {
-					if (res.status === 429 && numRetries < 2) {
+					if (isRateLimited(res.status) && numRetries < 2) {
 						numRetries += 1
 						await delay(3 * SECOND)
 						return fetch(url, { credentials: "include" })
