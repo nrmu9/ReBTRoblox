@@ -1,7 +1,7 @@
 import { noteBlocked, writesBlockedNow } from "@/api/guard"
 import type { InjectedTable } from "@/pageWorld/functions"
 import { contentScript } from "@/pageWorld/messaging"
-import { isTransferPostUrl } from "@/features/robux/transfer"
+import { transferStepOf } from "@/features/robux/transfer"
 
 // Only Roblox's own HTTP client adds the CSRF and hardware-bound tokens and verification.
 
@@ -28,14 +28,16 @@ const answer = (requestId: string, status: number, data: unknown) => {
 export const robuxFunctions = {
 	robuxPost: (requestId: string, url: string, body: unknown) => {
 		// Only the transfer endpoints, whatever asks.
-		if (typeof url !== "string" || !isTransferPostUrl(url)) {
+		const step = typeof url === "string" ? transferStepOf(url) : null
+
+		if (!step) {
 			answer(requestId, 0, { errorMessage: "Not a transfer address" })
 			return
 		}
 
 		// The content side asks the guard first. This covers a page-world switch too.
 		if (writesBlockedNow()) {
-			noteBlocked("transfer", "a Robux transfer step", url)
+			noteBlocked(`transfer.${step}`, "a Robux transfer step", url)
 			answer(requestId, 0, { errorMessage: "Writes are blocked" })
 			return
 		}

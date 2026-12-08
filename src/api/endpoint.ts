@@ -1,5 +1,6 @@
 import { countRequest } from "@/api/counts"
 import { robloxRequest, type Method, type Query, type RequestOptions } from "@/api/request"
+import type { EndpointName } from "@/api"
 
 interface Common<P, T> {
 	url: (params: P) => string
@@ -49,7 +50,7 @@ export interface CallOptions {
 }
 
 export const endpointRequest = <P, T>(
-	name: string,
+	name: EndpointName,
 	endpoint: Endpoint<P, T>,
 	params: P,
 	{ signal, timeout, retries, paced }: CallOptions = {},
@@ -69,7 +70,7 @@ export const endpointRequest = <P, T>(
 })
 
 export const callEndpoint = <P, T>(
-	name: string,
+	name: EndpointName,
 	endpoint: Endpoint<P, T>,
 	params: P,
 	options?: CallOptions,

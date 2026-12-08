@@ -13,11 +13,19 @@ export { INITIATE_URL, LIMITS_URL, PARENT_REQUEST_URL, processUrl } from "@/api/
 
 const TRANSFER_ID = /^(?:RXT-)?(\d{1,30})$/
 
+/** The step a transfer URL posts, or null for any other URL. */
+export const transferStepOf = (url: string): TransferStep | null =>
+	url === INITIATE_URL
+		? "initiate"
+		: url === PARENT_REQUEST_URL
+			? "askParents"
+			: url.startsWith(PROCESS_URL) &&
+				  TRANSFER_ID.test(decodeURIComponent(url.slice(PROCESS_URL.length)))
+				? "process"
+				: null
+
 /** Every URL a transfer posts to. The page side posts nowhere else. */
-export const isTransferPostUrl = (url: string): boolean =>
-	url === INITIATE_URL ||
-	url === PARENT_REQUEST_URL ||
-	(url.startsWith(PROCESS_URL) && TRANSFER_ID.test(decodeURIComponent(url.slice(PROCESS_URL.length))))
+export const isTransferPostUrl = (url: string): boolean => transferStepOf(url) !== null
 
 /** The least Roblox lets you send at once, as RoValra found from Roblox's apps. */
 export const MIN_TRANSFER = 10

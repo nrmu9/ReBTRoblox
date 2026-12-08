@@ -57,7 +57,7 @@ export const ENDPOINTS = {
 	transactions,
 	transfer,
 	users,
-}
+} satisfies Record<string, Record<string, Endpoint<never, unknown>>>
 
 type Registry = typeof ENDPOINTS
 type Group = keyof Registry

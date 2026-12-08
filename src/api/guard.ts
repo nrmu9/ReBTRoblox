@@ -1,3 +1,4 @@
+import type { EndpointName } from "@/api"
 import type { StorageKey } from "@/platform/extensionStorage"
 // The write guard is a test switch that stops every write to Roblox before it is sent.
 // Turn it on for every world with chrome.storage.local `blockWrites: true`.
@@ -15,7 +16,7 @@ declare global {
 /** Kept for tests to read back. */
 export interface BlockedWrite {
 	/** Null for a write outside the endpoint registry. */
-	endpoint: string | null
+	endpoint: EndpointName | null
 	what: string
 	url: string
 	at: number
@@ -73,7 +74,7 @@ export const writesBlocked = async (): Promise<boolean> => {
 	return writesBlockedNow()
 }
 
-export const noteBlocked = (endpoint: string | null, what: string, url: string): void => {
+export const noteBlocked = (endpoint: EndpointName | null, what: string, url: string): void => {
 	blockedWrites.push({ endpoint, what, url, at: Date.now() })
 	console.warn(`[btr] write blocked before sending: ${endpoint ?? "unregistered"} (${what}) ${url}`)
 }

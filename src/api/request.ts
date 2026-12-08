@@ -2,6 +2,7 @@ import { CSRF, CSRF_HEADER, type CsrfStore } from "@/api/csrf"
 import { isReadMethod, isRobloxHost, markOwn, markPaced, noteBlocked, writesBlocked } from "@/api/guard"
 import { delay } from "@/util/delay"
 import { HttpStatus, parseRetryAfter } from "@/api/http"
+import type { EndpointName } from "@/api"
 
 export type Method = "GET" | "POST" | "PATCH" | "PUT" | "DELETE"
 
@@ -11,7 +12,7 @@ export type Query = Readonly<Record<string, QueryValue>>
 
 /** Set only by `callEndpoint`. */
 export interface Sender {
-	name: string
+	name: EndpointName
 	write: boolean
 	what: string
 }
@@ -46,7 +47,7 @@ export class ApiError extends Error {
 	constructor(
 		readonly kind: ApiErrorKind,
 		readonly url: string,
-		readonly endpoint: string | null,
+		readonly endpoint: EndpointName | null,
 		readonly status = 0,
 		readonly headers: Headers | null = null,
 		readonly text = "",
