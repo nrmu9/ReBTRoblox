@@ -1,6 +1,6 @@
-// Stored in settings so they sync, as one flat JSON list: [name, id] starts a bookmark list and
-// [universeId, rootPlaceId, name] is a game in it, newest first. Games before any [name, id] are the
-// first list, so the single list older builds saved reads as is, and those builds still see every game.
+// Stored in settings so they sync, as one flat JSON list. [name, id] starts a bookmark list and
+// [universeId, rootPlaceId, name] is a game in it, newest first. Games before any [name, id] belong to
+// the first list. The single list older builds saved reads as is, and those builds still see every game.
 
 import { isId } from "@/api/check"
 import { decodeJson, encodeJson, type JsonCodec } from "@/platform/settings/json"
@@ -13,7 +13,7 @@ export interface Bookmark {
 }
 
 export interface BookmarkList {
-	/** Stable through renames and moves; the Home row's key comes from it. */
+	/** Stable through renames and moves. The Home row's key comes from it. */
 	id: number
 	name: string
 	games: Bookmark[]
@@ -38,10 +38,10 @@ export const defaultList = (): BookmarkList => ({ id: DEFAULT_LIST_ID, name: DEF
 export const cleanListName = (name: string): string =>
 	name.replace(/\s+/g, " ").trim().slice(0, LIST_NAME_LENGTH).trim()
 
-/** Always at least one list; the first is where one-click bookmarks go. */
+/** Always at least one list. One-click bookmarks go in the first. */
 export const readBookmarkLists = (entries: unknown): BookmarkList[] => {
 	const lists: BookmarkList[] = []
-	// Null before the first header; false after one that can't be read, whose games are dropped.
+	// Null before the first header. False after an unreadable header, whose games are dropped.
 	let current: BookmarkList | null | false = null
 	let total = 0
 
@@ -108,7 +108,7 @@ export const bookmarkEntries = (lists: readonly BookmarkList[]): unknown[] => {
 	return entries
 }
 
-/** How general.bookmarkedGames is stored; the empty default is stored as nothing. */
+/** How general.bookmarkedGames is stored. The empty default is stored as nothing. */
 export const BOOKMARK_LISTS: JsonCodec<readonly BookmarkList[]> = {
 	default: [defaultList()],
 	read: readBookmarkLists,
@@ -131,7 +131,7 @@ export const listsHolding = (lists: readonly BookmarkList[], universeId: number)
 export const canAddTo = (lists: readonly BookmarkList[], listId: number): boolean =>
 	totalBookmarks(lists) < MOST_BOOKMARKS || !!lists.find((list) => list.id === listId)?.games.length
 
-/** Adds to the front, or takes it out. When all are full, that list's oldest game makes room. */
+/** Adds to the front or takes it out. When all slots are full, that list's oldest game makes room. */
 export const setBookmarked = (
 	lists: readonly BookmarkList[],
 	listId: number,
@@ -159,7 +159,7 @@ export const setBookmarked = (
 	})
 }
 
-/** Into the first list, or out of it. */
+/** Toggles the game in the first list. */
 export const toggleBookmark = (lists: readonly BookmarkList[], game: Bookmark): BookmarkList[] => {
 	const first = lists[0] ?? defaultList()
 	const saved = first.games.some((entry) => entry.universeId === game.universeId)
@@ -216,7 +216,7 @@ export const orderLists = (lists: readonly BookmarkList[], ids: readonly number[
 	return lists.toSorted((a, b) => (rank.get(a.id) ?? Infinity) - (rank.get(b.id) ?? Infinity))
 }
 
-/** Out of one list and to the front of another; a game the other list has already just leaves. */
+/** Out of one list and to the front of another. A game the other list already has only leaves the first. */
 export const moveBookmark = (
 	lists: readonly BookmarkList[],
 	fromId: number,
@@ -234,7 +234,7 @@ export const moveBookmark = (
 	return setBookmarked(setBookmarked(lists, fromId, game, false), toId, game, true)
 }
 
-/** The title, and what a click on the bookmark does: add, remove, or ask which lists. */
+/** The title and what a click on the bookmark does. Pick asks which lists. */
 export const bookmarkAction = (
 	listNames: readonly string[],
 	savedIn: readonly string[],

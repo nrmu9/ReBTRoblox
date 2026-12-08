@@ -4,7 +4,7 @@ import { bookmarkSettings } from "@/features/bookmarks/settings"
 export const bookmarkSettingsText = defineSettingsText(bookmarkSettings, {
 	bookmarks: {
 		label: "Bookmarks",
-		desc: "Bookmark games from their page or a game's hover buttons into lists. Each list shows as a row on Home, which you can move under Home rows",
+		desc: "Bookmark games into lists from their page or their hover buttons. Each list is a row on Home. You can move the rows under Home rows",
 		panel: { page: "general", section: "gameTiles", order: 30 },
 	},
 })

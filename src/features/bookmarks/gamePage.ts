@@ -9,7 +9,7 @@ import { closeMenu, type Menu } from "@/ui/menu"
 import { on } from "@/dom/events"
 import { req } from "@/dom/query"
 
-// Sits with Favorite and Notify, built from the same markup so it takes their style.
+// Sits with Favorite and Notify and copies their markup to take their style.
 
 export const addBookmarkButton = (signal: AbortSignal): void => {
 	watch(

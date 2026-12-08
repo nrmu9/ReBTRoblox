@@ -24,8 +24,8 @@ const recordAt = (record: Record<string, unknown>, key: string): Record<string, 
 }
 
 /**
- * A row for each list with games, as Roblox's Home answer lists one, games described like Roblox
- * describes them. They go together, in the lists' order, right after Continue. True if any was added.
+ * Adds a row to Roblox's Home answer for each list with games, in Roblox's own shape. The rows go
+ * together in list order right after Continue. True if any was added.
  */
 export const addBookmarkRows = (
 	json: unknown,
@@ -89,7 +89,7 @@ export const addBookmarkRows = (
 	}))
 
 	const after = sorts.findIndex((entry) => field(entry, "topicId") === CONTINUE_TOPIC_ID)
-	// Without Continue, after the first row, which is Friends or the top grid.
+	// Without Continue they go after the first row, which is Friends or the top grid.
 	sorts.splice(after === -1 ? Math.min(1, sorts.length) : after + 1, 0, ...rows)
 
 	return true

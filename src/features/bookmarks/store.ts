@@ -21,7 +21,7 @@ export const saveBookmarkLists = (lists: readonly BookmarkList[]): void => {
 export const isBookmarked = (universeId: number): boolean =>
 	listsHolding(getBookmarkLists(), universeId).length > 0
 
-/** Into the first list, or out of it. */
+/** Toggles the game in the first list. */
 export const flipBookmark = (game: Bookmark): void =>
 	saveBookmarkLists(toggleBookmark(getBookmarkLists(), game))
 

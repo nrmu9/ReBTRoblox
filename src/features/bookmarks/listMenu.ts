@@ -21,7 +21,7 @@ const checkItem = (label: string) => {
 	return item
 }
 
-/** Roblox's menu of the lists, checked where the game is; picking one adds or removes it and stays open. */
+/** Roblox's menu of the lists, checked where the game is. Picking one adds or removes the game and keeps the menu open. */
 export const openListMenu = (anchor: HTMLElement, game: Bookmark, onClose?: () => void): Menu => {
 	const lists = getBookmarkLists()
 	const items = lists.map((list) => {

@@ -2,7 +2,7 @@ import { defineFeature } from "@/runtime/define"
 import { listIdOfTopic } from "@/features/bookmarks/rowKeys"
 import { getBookmarkLists, onBookmarksChange } from "@/features/bookmarks/store"
 
-// The rows are drawn from Roblox's own answer, so a removed game or list is only hidden until the next visit.
+// The rows come from Roblox's own answer. A removed game or list is only hidden until the next visit.
 
 const CARD = 'a.game-card-link[href*="gameSetTypeId="]'
 

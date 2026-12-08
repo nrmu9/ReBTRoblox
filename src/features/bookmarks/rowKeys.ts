@@ -1,15 +1,15 @@
 import { CONTINUE_TOPIC_ID } from "@/features/home/continueOrder"
 
-/** Not a Roblox topic: Roblox's own ids are 100000000 and up in steps, these sit far from them. */
+/** Not a Roblox topic. Roblox's own ids are 100000000 and up in steps, far from these. */
 export const BOOKMARKS_TOPIC_ID = 1_970_000_001
 
-/** Keeps list ids, and so their topics, in a block of their own. */
+/** Keeps list ids and their topics in a block of their own. */
 export const MOST_LIST_ID = 999
 
 export const isListId = (value: unknown): value is number =>
 	Number.isSafeInteger(value) && (value as number) >= 1 && (value as number) <= MOST_LIST_ID
 
-/** By the list's id, so a renamed list keeps its place and hidden state; the first list keeps the old row's. */
+/** By the list's id so a renamed list keeps its place and hidden state. The first list keeps the old single row's. */
 export const topicIdOf = (listId: number): number => BOOKMARKS_TOPIC_ID + listId - 1
 
 export const listIdOfTopic = (topicId: unknown): number | null => {
@@ -29,8 +29,8 @@ export interface KnownRow {
 }
 
 /**
- * Home's rows as last seen, with each list's current name. Lists deleted or emptied since are left
- * out, and lists Home hasn't shown yet go after the other bookmark rows, or Continue, as on Home.
+ * Home's rows as last seen with each list's current name. Lists deleted or emptied since are left out.
+ * Lists Home hasn't shown yet go after the other bookmark rows, or after Continue, as on Home.
  */
 export const withBookmarkRows = (
 	rows: readonly [string, KnownRow][],
