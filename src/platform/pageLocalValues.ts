@@ -1,4 +1,4 @@
-import { arrayOf, bool, isId, isRecord, num, str } from "@/api/check"
+import { arrayOf, bool, isCount, isId, isRecord, num, str } from "@/api/check"
 import type { CreatorGames } from "@/features/hiding/rules"
 import type { GameStats } from "@/features/bookmarks/homeSorts"
 
@@ -10,8 +10,7 @@ export type Reader<T> = (value: unknown) => T | null
 export const id: Reader<number> = (value) => (isId(value) ? value : null)
 export const ids: Reader<number[]> = (value) => arrayOf(value, id)
 export const strings: Reader<string[]> = (value) => arrayOf(value, str)
-export const count: Reader<number> = (value) =>
-	Number.isSafeInteger(value) && (value as number) >= 0 ? (value as number) : null
+export const count: Reader<number> = (value) => (isCount(value) ? value : null)
 
 /** A record of `read` values. Entries that fail are left out. */
 export const recordOf =

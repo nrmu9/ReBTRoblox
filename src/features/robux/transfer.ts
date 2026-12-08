@@ -3,6 +3,7 @@ import { INITIATE_URL, PARENT_REQUEST_URL, PROCESS_URL, transfer } from "@/api/e
 import { isApiError } from "@/api/request"
 import { formatRobux } from "@/features/robux/amounts"
 import { assertNever } from "@/util/never"
+import { isRecord } from "@/api/check"
 
 // On the website `Post` is Roblox's own HTTP client, so its verification dialog still runs.
 
@@ -69,9 +70,6 @@ export type TransferResult =
 	| { kind: "parentConsent"; transferId: string }
 	/** `unsure` when the amount may have gone out without Roblox saying so. */
 	| { kind: "failed"; message: string; unsure: boolean }
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-	!!value && typeof value === "object" && !Array.isArray(value)
 
 const ok = (answer: PostAnswer) => answer.status >= 200 && answer.status < 300
 

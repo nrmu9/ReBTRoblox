@@ -1,4 +1,6 @@
-// No imports, so the Insights view can use these without pulling the page script's modules into main.js.
+import { asRecord } from "@/api/check"
+
+// Only dependency-free imports, so the Insights view can use these without pulling the page script's modules into main.js.
 
 // Days before each month in a leap year, so every date has one place whatever the year.
 const MONTH_STARTS = [0, 31, 60, 91, 121, 152, 182, 213, 244, 274, 305, 335] as const
@@ -94,7 +96,7 @@ const MONTH_KEY = /^\d{4}-(0[1-9]|1[0-2])$/
 
 /** The old "last12" reads as the last 12 months. */
 export const readRange = (value: unknown): InsightsRange | null => {
-	const range = value as Record<string, unknown> | null
+	const range = asRecord(value)
 
 	switch (range?.["type"]) {
 		case "last12":

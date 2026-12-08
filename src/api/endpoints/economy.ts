@@ -1,4 +1,4 @@
-import { asRecord, isId, isRecord, readPage, type WithId } from "@/api/check"
+import { asRecord, isId, isInt, isRecord, readPage, type WithId } from "@/api/check"
 import { defineEndpoint } from "@/api/endpoint"
 
 const ECONOMY = "https://economy.roblox.com"
@@ -18,8 +18,7 @@ export const economy = {
 
 	currency: defineEndpoint({
 		url: (p: { userId: number }) => `${ECONOMY}/v1/users/${p.userId}/currency`,
-		parse: (json) =>
-			isRecord(json) && Number.isSafeInteger(json["robux"]) ? { robux: json["robux"] as number } : null,
+		parse: (json) => (isRecord(json) && isInt(json["robux"]) ? { robux: json["robux"] } : null),
 	}),
 
 	/** Robux in and out by kind, with fields such as salesTotal. */

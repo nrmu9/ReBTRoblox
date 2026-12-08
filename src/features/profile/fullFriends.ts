@@ -1,6 +1,6 @@
 import { defineFeature } from "@/runtime/define"
 import { componentOf, waitForComponent } from "@/features/profile/profileData"
-import { field } from "@/api/check"
+import { field, isInt } from "@/api/check"
 import { formatNumber } from "@/util"
 import { loggedInUserPromise } from "@/runtime/user"
 
@@ -18,7 +18,7 @@ export const fullFriendsFeature = defineFeature({
 		const header = componentOf(json, "UserProfileHeader")
 		const count = field(header, "counts", "friendsCount")
 
-		if (!Number.isSafeInteger(count) || (count as number) < FRIEND_LIMIT) {
+		if (!isInt(count) || count < FRIEND_LIMIT) {
 			return
 		}
 

@@ -3,7 +3,7 @@ import { thumbnails } from "@/api/cache"
 import { defineFeature } from "@/runtime/define"
 import { watch } from "@/dom/watch"
 import { html } from "@/dom/html"
-import { isId, isRecord } from "@/api/check"
+import { isId, isInt, isRecord } from "@/api/check"
 import { formatNumber, formatUrlName } from "@/util"
 import { chip } from "@/features/bulk/select"
 import { setChipPressed } from "@/ui/chip"
@@ -51,7 +51,7 @@ const loadPending = (): Promise<Pending[] | null> =>
 			if (group.members === null) {
 				const details = await orNull(api.groups.details({ groupId: group.id }))
 				const members = details?.["memberCount"]
-				group.members = Number.isSafeInteger(members) ? (members as number) : null
+				group.members = isInt(members) ? members : null
 			}
 		}
 

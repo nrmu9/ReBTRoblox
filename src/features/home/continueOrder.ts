@@ -1,3 +1,5 @@
+import { isCount, isId, isRecord } from "@/api/check"
+
 // Roblox orders Continue by recommendation. Recently Visited is ordered by last visit.
 
 /** The Continue row's topic id on Home. It's the same in every language. */
@@ -21,10 +23,7 @@ export interface RecentGame {
 	totalDownVotes: number
 }
 
-const isId = (value: unknown): value is number => Number.isSafeInteger(value) && (value as number) > 0
-
-const count = (value: unknown) =>
-	Number.isSafeInteger(value) && (value as number) >= 0 ? (value as number) : 0
+const count = (value: unknown) => (isCount(value) ? value : 0)
 
 export const parseRecentGames = (list: unknown): RecentGame[] | null => {
 	if (!Array.isArray(list)) {
@@ -34,20 +33,20 @@ export const parseRecentGames = (list: unknown): RecentGame[] | null => {
 	const games: RecentGame[] = []
 
 	for (const game of list.slice(0, MOST_GAMES)) {
-		if (!game || typeof game !== "object") {
+		if (!isRecord(game)) {
 			continue
 		}
 
-		const { universeId, rootPlaceId, name } = game as Record<string, unknown>
+		const { universeId, rootPlaceId, name } = game
 
 		if (isId(universeId) && isId(rootPlaceId) && typeof name === "string") {
 			games.push({
 				universeId,
 				rootPlaceId,
 				name: name.slice(0, 200),
-				playerCount: count((game as Record<string, unknown>)["playerCount"]),
-				totalUpVotes: count((game as Record<string, unknown>)["totalUpVotes"]),
-				totalDownVotes: count((game as Record<string, unknown>)["totalDownVotes"]),
+				playerCount: count(game["playerCount"]),
+				totalUpVotes: count(game["totalUpVotes"]),
+				totalDownVotes: count(game["totalDownVotes"]),
 			})
 		}
 	}

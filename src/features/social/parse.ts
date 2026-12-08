@@ -1,4 +1,4 @@
-import { field, isId, isRecord } from "@/api/check"
+import { field, isId, isInt, isRecord } from "@/api/check"
 
 export type LinkKind = "user" | "group" | "place" | "asset" | "bundle"
 
@@ -128,7 +128,7 @@ export const readMemberships = (json: unknown, me = 0): Map<number, Membership> 
 				// An owner can hold a lower role than the top one.
 				owned: !!me && isRecord(group["owner"]) && group["owner"]["userId"] === me,
 				role: typeof role["name"] === "string" ? role["name"] : "",
-				primary: (entry as Record<string, unknown>)["isPrimaryGroup"] === true,
+				primary: isRecord(entry) && entry["isPrimaryGroup"] === true,
 			})
 		}
 	}
@@ -183,5 +183,5 @@ export const readBlocked = (json: unknown): { ids: number[]; cursor: string } =>
 export const sumVisits = (games: readonly unknown[]): number =>
 	games.reduce<number>((total, game) => {
 		const visits = isRecord(game) ? game["placeVisits"] : null
-		return total + (Number.isSafeInteger(visits) ? (visits as number) : 0)
+		return total + (isInt(visits) ? visits : 0)
 	}, 0)

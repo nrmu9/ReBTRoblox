@@ -1,11 +1,9 @@
-import { field } from "@/api/check"
+import { asRecord, field, isId } from "@/api/check"
 
 export interface Named {
 	id: number
 	name: string
 }
-
-const isId = (value: unknown): value is number => Number.isSafeInteger(value) && (value as number) > 0
 
 const time = (value: unknown): number | null => {
 	const parsed = typeof value === "string" ? Date.parse(value) : Number.NaN
@@ -50,7 +48,7 @@ const RESOLD = new Set(["Limited", "LimitedUnique", "Collectible"])
 const PLACEHOLDER_PRICE = 1
 
 export const previousPrice = (details: unknown, now = Date.now()): PreviousPrice | null => {
-	const item = details as Record<string, unknown> | null
+	const item = asRecord(details)
 
 	if (!item || item["isOffSale"] !== true) {
 		return null

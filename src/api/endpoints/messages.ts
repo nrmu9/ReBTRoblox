@@ -1,4 +1,4 @@
-import { field, isId, listOf, readCount } from "@/api/check"
+import { field, isId, isInt, listOf, readCount } from "@/api/check"
 import { defineEndpoint } from "@/api/endpoint"
 
 const MESSAGES = "https://privatemessages.roblox.com/v1/messages"
@@ -17,9 +17,7 @@ export const readMessagePage = (json: unknown): MessagePage | null => {
 	})
 	const totalPages = field(json, "totalPages")
 
-	return collection
-		? { collection, totalPages: Number.isSafeInteger(totalPages) ? (totalPages as number) : 0 }
-		: null
+	return collection ? { collection, totalPages: isInt(totalPages) ? totalPages : 0 } : null
 }
 
 export const messages = {

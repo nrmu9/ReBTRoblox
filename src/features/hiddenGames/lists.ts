@@ -1,6 +1,6 @@
 import { api, pages } from "@/api"
 import { canViewInventory } from "@/features/profile/userData"
-import { field } from "@/api/check"
+import { field, isId } from "@/api/check"
 import { btrLocalStorage } from "@/platform/localStorage"
 import type { AccessFilter } from "@/api/endpoints/games"
 
@@ -18,8 +18,6 @@ const ACCESS = { all: 1, public: 2 } as const
 
 /** Caps the pages read so a creator with thousands of places stays a few requests. */
 const MOST_PAGES = 20
-
-const isId = (value: unknown): value is number => Number.isSafeInteger(value) && (value as number) > 0
 
 export const withoutPublic = (all: readonly HiddenGame[], publicIds: readonly number[]): HiddenGame[] => {
 	const skip = new Set(publicIds)

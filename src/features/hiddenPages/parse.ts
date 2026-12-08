@@ -1,4 +1,4 @@
-import { field, isRecord } from "@/api/check"
+import { asRecord, field, isId, isRecord } from "@/api/check"
 import { AssetType } from "@/engine/Constants"
 
 export interface Creator {
@@ -25,7 +25,6 @@ export interface HiddenItemInfo {
 const text = (value: unknown): string => (typeof value === "string" ? value : "")
 
 const records = (list: readonly unknown[]): Record<string, unknown>[] => list.filter(isRecord)
-const isId = (value: unknown): value is number => Number.isSafeInteger(value) && (value as number) > 0
 const time = (value: unknown): number | null => {
 	const parsed = typeof value === "string" ? Date.parse(value) : Number.NaN
 	return Number.isFinite(parsed) ? parsed : null
@@ -150,7 +149,7 @@ export interface BannedUser {
 }
 
 export const parseBannedUser = (json: unknown): BannedUser | null => {
-	const user = json as Record<string, unknown> | null
+	const user = asRecord(json)
 
 	if (!user || !isId(user["id"]) || !text(user["name"])) {
 		return null

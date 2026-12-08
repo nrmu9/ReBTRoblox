@@ -1,4 +1,4 @@
-import { arrayOf, asRecord, bool, isId, isRecord, num, str } from "@/api/check"
+import { arrayOf, asRecord, bool, isId, isInt, isRecord, num, str } from "@/api/check"
 import {
 	id,
 	ids,
@@ -263,7 +263,7 @@ const FIXED: { [K in keyof FixedValues]: LocalDef<FixedValues[K]> } = {
 	spendingSide: def<"spendingSide">(str, "spending"),
 	spendingInsightsRange: def<"spendingInsightsRange">(asRecord, "spending"),
 	memberCounts: def<"memberCounts">(
-		recentOf((value) => (Number.isSafeInteger(value) ? (value as number) : null)),
+		recentOf((value) => (isInt(value) ? value : null)),
 		"groups",
 	),
 	subplaceNames: def<"subplaceNames">(recentOf(readSubplace), "games"),

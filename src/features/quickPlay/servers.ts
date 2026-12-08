@@ -1,6 +1,6 @@
 import { thumbnails } from "@/api/cache"
 import { isKey } from "@/platform/pageInput"
-import { field, isId, isRecord } from "@/api/check"
+import { field, isId, isInt, isRecord } from "@/api/check"
 import { api, orNull } from "@/api"
 import { getVipServer } from "@/features/servers/vipServers"
 
@@ -53,7 +53,7 @@ export const parsePrivateServers = (json: unknown): ServerList => {
 			ownerName:
 				typeof displayName === "string" ? displayName : String(field(server, "owner", "name") ?? ""),
 			players: Array.isArray(players) ? players.length : 0,
-			maxPlayers: Number.isSafeInteger(maxPlayers) ? (maxPlayers as number) : 0,
+			maxPlayers: isInt(maxPlayers) ? maxPlayers : 0,
 		})
 	}
 

@@ -1,4 +1,4 @@
-import { field } from "@/api/check"
+import { asRecord, field, isInt } from "@/api/check"
 
 export interface FriendInsight {
 	/** Where the friend request was sent from, as Roblox numbers it. */
@@ -39,9 +39,6 @@ const INSIGHT_MUTUAL_FRIENDS = 1
 const INSIGHT_FRIEND_ORIGIN = 2
 const INSIGHT_FRIENDSHIP_AGE = 4
 
-const asRecord = (value: unknown): Record<string, unknown> | null =>
-	typeof value === "object" && value !== null ? (value as Record<string, unknown>) : null
-
 export const readInsights = (json: unknown): Map<number, FriendInsight> => {
 	const byUser = new Map<number, FriendInsight>()
 	const users = asRecord(json)?.["userInsights"]
@@ -71,7 +68,7 @@ export const readInsights = (json: unknown): Map<number, FriendInsight> => {
 				found.mutual = ids
 			} else if (entry?.["insightCase"] === INSIGHT_FRIEND_ORIGIN) {
 				const origin = field(entry["friendRequestOriginInsight"], "friendRequestOriginSource")
-				found.origin = Number.isSafeInteger(origin) ? (origin as number) : null
+				found.origin = isInt(origin) ? origin : null
 			} else if (entry?.["insightCase"] === INSIGHT_FRIENDSHIP_AGE) {
 				const seconds = Number(
 					field(entry["friendshipAgeInsight"], "friendsSinceDateTime", "seconds"),

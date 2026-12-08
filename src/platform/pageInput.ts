@@ -1,6 +1,11 @@
 // Any script on the page can send the same events, so nothing from the page world is trusted.
 
-export const isId = (value: unknown): value is number => Number.isSafeInteger(value) && (value as number) > 0
+export const isInt = (value: unknown): value is number => Number.isSafeInteger(value)
+
+/** A whole number from 0 up. */
+export const isCount = (value: unknown): value is number => isInt(value) && value >= 0
+
+export const isId = (value: unknown): value is number => isInt(value) && value > 0
 
 /** Keys that would reach an object's prototype. */
 const UNSAFE_KEYS = new Set(["__proto__", "prototype", "constructor"])

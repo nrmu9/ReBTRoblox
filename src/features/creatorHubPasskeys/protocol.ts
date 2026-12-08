@@ -349,23 +349,17 @@ const BASE64URL_ID = /^[\w-]{1,1400}$/
 
 /** Reads an assertion, whether the browser's or a password manager's look-alike. */
 export const toPlainCredential = (credential: unknown): PlainCredential | null => {
-	if (!credential || typeof credential !== "object") {
+	if (!isRecord(credential)) {
 		return null
 	}
 
-	const { id, rawId, type, authenticatorAttachment, response } = credential as Record<string, unknown>
+	const { id, rawId, type, authenticatorAttachment, response } = credential
 
-	if (
-		type !== "public-key" ||
-		typeof id !== "string" ||
-		!BASE64URL_ID.test(id) ||
-		!response ||
-		typeof response !== "object"
-	) {
+	if (type !== "public-key" || typeof id !== "string" || !BASE64URL_ID.test(id) || !isRecord(response)) {
 		return null
 	}
 
-	const fields = response as Record<string, unknown>
+	const fields = response
 	const raw = toBuffer(rawId, 1, MAX_CREDENTIAL_ID)
 	const clientDataJSON = toBuffer(fields["clientDataJSON"], 1, MAX_BUFFER)
 	const authenticatorData = toBuffer(fields["authenticatorData"], 37, MAX_BUFFER)

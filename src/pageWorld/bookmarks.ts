@@ -6,6 +6,7 @@ import { addBookmarkRows, type GameStats } from "@/features/bookmarks/homeSorts"
 import { BATCH, chunks } from "@/api/batches"
 import { fields } from "@/pageWorld/types"
 import { pageValue, setPageValue } from "@/pageWorld/localValues"
+import { isCount } from "@/api/check"
 
 const HOME_PATH = /^\/(?:[a-z]{2}(?:-[a-z]{2})?\/)?home\/?$/i
 
@@ -15,8 +16,7 @@ const OMNI_RECOMMENDATION = /^https:\/\/apis\.roblox\.com\/discovery-api\/omni-r
 const readStats = (): Map<number, GameStats> =>
 	new Map(Object.entries(pageValue("bookmarkStats") ?? {}).map(([id, stats]) => [Number(id), stats]))
 
-const count = (value: unknown) =>
-	Number.isSafeInteger(value) && (value as number) >= 0 ? (value as number) : 0
+const count = (value: unknown) => (isCount(value) ? value : 0)
 
 const getData = (url: string): Promise<Record<string, unknown>[]> =>
 	fetch(url, { credentials: "include" })

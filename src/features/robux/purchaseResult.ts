@@ -1,3 +1,5 @@
+import { isCount, isRecord } from "@/api/check"
+
 export const PURCHASE_KINDS = ["product", "collectible"] as const
 
 export type PurchaseKind = (typeof PURCHASE_KINDS)[number]
@@ -33,9 +35,6 @@ export const purchaseTarget = (url: unknown): PurchaseTarget | null => {
 
 	return null
 }
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-	!!value && typeof value === "object" && !Array.isArray(value)
 
 /** The shopping cart's checkout: one order for everything picked. */
 export const isCartOrder = (method: unknown, url: unknown): boolean =>
@@ -108,7 +107,7 @@ export const expectedPriceOf = (body: unknown): number | null => {
 	}
 
 	const price = isRecord(parsed) ? parsed["expectedPrice"] : null
-	return Number.isSafeInteger(price) && (price as number) >= 0 ? (price as number) : null
+	return isCount(price) ? price : null
 }
 
 // About a minute in all. A bought copy has taken longer than 19s to reach the inventory.

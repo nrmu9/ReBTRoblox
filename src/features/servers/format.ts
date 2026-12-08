@@ -35,11 +35,11 @@ export const joinAddress = (joinScript: unknown): string | null => {
 }
 
 export const parseJoinInfo = (joinScript: unknown): ServerJoinInfo | null => {
-	if (!joinScript || typeof joinScript !== "object") {
+	if (!isRecord(joinScript)) {
 		return null
 	}
 
-	const script = joinScript as Record<string, unknown>
+	const script = joinScript
 	const claimed = positiveInt(script["ServerClaimedTime"])
 
 	return {

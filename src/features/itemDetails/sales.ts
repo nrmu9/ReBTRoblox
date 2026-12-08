@@ -3,6 +3,7 @@ import { formatNumber } from "@/util"
 import { ITEM, itemContainer, itemRoute, itemTypeField } from "@/features/itemDetails/dom"
 import { assetDetails, badgeDetails, passInfo } from "@/api/cache"
 import { req } from "@/dom/query"
+import { isInt } from "@/api/check"
 
 /** A Sales row, labelled Awarded on badges. Shown only when there are sales or to whoever can configure the item. */
 export const itemSalesFeature = defineFeature({
@@ -49,7 +50,7 @@ export const itemSalesFeature = defineFeature({
 		})
 
 		const showSales = (sales: unknown) => {
-			if (Number.isSafeInteger(sales) && (canConfigure || (sales as number) > 0)) {
+			if (isInt(sales) && (canConfigure || sales > 0)) {
 				show(sales)
 			} else {
 				hide()

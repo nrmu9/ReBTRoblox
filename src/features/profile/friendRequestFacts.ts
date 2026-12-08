@@ -1,5 +1,5 @@
 import { dateFormat, readChicagoTime } from "@/util/date"
-import { field } from "@/api/check"
+import { asRecord, field } from "@/api/check"
 import { assertNever } from "@/util/never"
 
 export interface FriendRequest {
@@ -59,11 +59,6 @@ export const ORIGIN_CHOICES: ReadonlyArray<{
 	{ value: "contacts", label: "From contacts", origins: [4, 5, 8] },
 	{ value: "unknown", label: "From somewhere unknown", origins: [null] },
 ]
-
-const asRecord = (value: unknown): Record<string, unknown> | null =>
-	typeof value === "object" && value !== null && !Array.isArray(value)
-		? (value as Record<string, unknown>)
-		: null
 
 export const readRequests = (json: unknown): FriendRequest[] => {
 	const entries = asRecord(json)?.["data"]

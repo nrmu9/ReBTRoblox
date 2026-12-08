@@ -157,12 +157,11 @@ export const PENDING_KINDS = EARN_KINDS.filter((kind) => sourceOf(kind).pends)
 
 /** The kinds the transaction-types answer lists. Null for a malformed answer. */
 export const parseEarnTypes = (json: unknown): EarnKind[] | null => {
-	if (typeof json !== "object" || json === null || Array.isArray(json)) {
+	if (!isRecord(json)) {
 		return null
 	}
 
-	const flags = json as Record<string, unknown>
-	return EARN_KINDS.filter((kind) => flags[sourceOf(kind).has] === true)
+	return EARN_KINDS.filter((kind) => json[sourceOf(kind).has] === true)
 }
 
 // Roblox's senderTargetType for a person, rather than a community.

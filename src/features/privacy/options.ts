@@ -1,4 +1,4 @@
-import { field } from "@/api/check"
+import { field, isRecord } from "@/api/check"
 
 // Roblox's own wording for each value, from its Privacy settings page.
 const AUDIENCE = {
@@ -84,12 +84,12 @@ export const valueLabel = (key: PrivacyKey, value: string): string => {
 
 /** Skips settings Roblox leaves out or sends without a value. */
 export const readPrivacy = (json: unknown): PrivacyState[] => {
-	if (!json || typeof json !== "object") {
+	if (!isRecord(json)) {
 		return []
 	}
 
 	return PRIVACY_SETTINGS.flatMap((setting): PrivacyState[] => {
-		const entry = (json as Record<string, unknown>)[setting.key]
+		const entry = json[setting.key]
 		const value = field(entry, "currentValue")
 		const options = field(entry, "options")
 

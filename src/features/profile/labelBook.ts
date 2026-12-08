@@ -1,6 +1,7 @@
 // Friend labels, kept as one setting so Sync Settings and backups carry them.
 
 import { decodeJson, encodeJson, type JsonCodec } from "@/platform/settings/json"
+import { isId, isRecord } from "@/api/check"
 
 export const LABEL_COLORS = [
 	"gray",
@@ -48,8 +49,6 @@ export interface LabelBook {
 
 export const EMPTY_BOOK: LabelBook = { labels: [], people: new Map() }
 
-const isId = (value: unknown): value is number => Number.isSafeInteger(value) && (value as number) > 0
-
 const isColor = (value: unknown): value is LabelColor =>
 	typeof value === "string" && (LABEL_COLORS as readonly string[]).includes(value)
 
@@ -89,7 +88,7 @@ const readLabelBook = (data: unknown): LabelBook | null => {
 	const known = new Set(labels.map((label) => label.id))
 	const people = new Map<number, number[]>()
 
-	if (rawPeople && typeof rawPeople === "object" && !Array.isArray(rawPeople)) {
+	if (isRecord(rawPeople)) {
 		for (const [key, ids] of Object.entries(rawPeople)) {
 			const userId = Number(key)
 			const kept = Array.isArray(ids) ? [...new Set(ids.filter((id) => known.has(id)))] : []

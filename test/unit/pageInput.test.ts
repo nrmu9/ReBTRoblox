@@ -1,6 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { isId, isKey, isRecord, isRobloxUrl, isText } from "@/platform/pageInput"
+import { isCount, isId, isInt, isKey, isRecord, isRobloxUrl, isText } from "@/platform/pageInput"
 
 test("ids are whole numbers above zero", () => {
 	assert.ok(isId(1))
@@ -10,6 +10,17 @@ test("ids are whole numbers above zero", () => {
 	assert.ok(!isId(1.5))
 	assert.ok(!isId("12"))
 	assert.ok(!isId(Number.NaN))
+})
+
+test("ints are safe whole numbers and counts start at zero", () => {
+	assert.ok(isInt(-3))
+	assert.ok(!isInt(2.5))
+	assert.ok(!isInt(2 ** 53))
+	assert.ok(!isInt("4"))
+	assert.ok(isCount(0))
+	assert.ok(isCount(12))
+	assert.ok(!isCount(-1))
+	assert.ok(!isCount(Number.POSITIVE_INFINITY))
 })
 
 test("keys refuse names that reach a prototype", () => {

@@ -1,4 +1,5 @@
 import { dateFormat } from "@/util/date"
+import { asRecord } from "@/api/check"
 
 // The page world imports this file too. Code only the content script needs belongs elsewhere to stay out of inject.js.
 
@@ -103,18 +104,15 @@ export const withSortOrder = (href: string, kind: ListKind, sort: ItemSort): str
 	}
 }
 
-const recordOf = (item: unknown): Record<string, unknown> | null =>
-	item && typeof item === "object" ? (item as Record<string, unknown>) : null
-
 /** Each copy of an asset has its own userAssetId; everything else is one per id. */
 export const itemKey = (item: unknown): string | null => {
-	const record = recordOf(item)
+	const record = asRecord(item)
 	const id = record?.["userAssetId"] ?? record?.["id"]
 	return typeof id === "number" || (typeof id === "string" && id) ? String(id) : null
 }
 
 export const itemName = (item: unknown): string => {
-	const record = recordOf(item)
+	const record = asRecord(item)
 	const name = record?.["assetName"] ?? record?.["displayName"] ?? record?.["name"]
 	return typeof name === "string" ? name : ""
 }

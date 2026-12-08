@@ -1,8 +1,8 @@
-import { isId, isRecord } from "@/platform/pageInput"
+import { isCount, isId, isInt, isRecord } from "@/platform/pageInput"
 
 // Light checks for Roblox's JSON. They only verify the shape the code relies on.
 
-export { isId, isRecord }
+export { isCount, isId, isInt, isRecord }
 
 export const listOf = <T>(json: unknown, key: string, read: (item: unknown) => T | null): T[] | null => {
 	const list = isRecord(json) ? json[key] : null
@@ -35,7 +35,7 @@ export const num = (value: unknown): number | null =>
 export const bool = (value: unknown): boolean | null => (typeof value === "boolean" ? value : null)
 
 export const readCount = (json: unknown): number | null =>
-	isRecord(json) && Number.isSafeInteger(json["count"]) ? (json["count"] as number) : null
+	isRecord(json) && isInt(json["count"]) ? json["count"] : null
 
 /** Roblox's record as sent. Only the id is checked. */
 export type WithId<K extends string = "id"> = Record<string, unknown> & { [P in K]: number }

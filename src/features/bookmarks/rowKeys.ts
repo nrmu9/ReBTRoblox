@@ -1,4 +1,5 @@
 import { CONTINUE_TOPIC_ID } from "@/features/home/continueOrder"
+import { isId } from "@/api/check"
 
 /** Not a Roblox topic. Roblox's own ids are 100000000 and up in steps, far from these. */
 export const BOOKMARKS_TOPIC_ID = 1_970_000_001
@@ -6,8 +7,7 @@ export const BOOKMARKS_TOPIC_ID = 1_970_000_001
 /** Keeps list ids and their topics in a block of their own. */
 export const MOST_LIST_ID = 999
 
-export const isListId = (value: unknown): value is number =>
-	Number.isSafeInteger(value) && (value as number) >= 1 && (value as number) <= MOST_LIST_ID
+export const isListId = (value: unknown): value is number => isId(value) && value <= MOST_LIST_ID
 
 /** By the list's id so a renamed list keeps its place and hidden state. The first list keeps the old single row's. */
 export const topicIdOf = (listId: number): number => BOOKMARKS_TOPIC_ID + listId - 1

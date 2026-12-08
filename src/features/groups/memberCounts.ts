@@ -6,7 +6,7 @@ import { formatNumber } from "@/util"
 import { observe, watch } from "@/dom/watch"
 import { waitForRobloxResponse } from "@/api/robloxResponses"
 import { find } from "@/dom/query"
-import { field } from "@/api/check"
+import { field, isInt } from "@/api/check"
 import { putRecent, readRecent } from "@/util/recent"
 import { memberships } from "@/features/groups/memberships"
 
@@ -21,13 +21,11 @@ const COUNTS_KEPT_FOR = 30 * 86400e3
 // Read on first use. Every page has this code but only communities need it.
 let savedCounts: Map<string, number> | undefined
 const memberCounts = (): Map<string, number> =>
-	(savedCounts ??= readRecent(btrLocalStorage.getItem(COUNTS_KEY), isCount))
+	(savedCounts ??= readRecent(btrLocalStorage.getItem(COUNTS_KEY), isInt))
 const countUpdaters = new Set<() => void>()
 
-const isCount = (count: unknown): count is number => typeof count === "number" && Number.isSafeInteger(count)
-
 const learnCounts = (entries: Array<[string, unknown]>) => {
-	const valid = entries.filter((entry): entry is [string, number] => isCount(entry[1]))
+	const valid = entries.filter((entry): entry is [string, number] => isInt(entry[1]))
 	const kept = putRecent(memberCounts(), valid, COUNTS_KEPT)
 	btrLocalStorage.setItem(COUNTS_KEY, kept, { expires: Date.now() + COUNTS_KEPT_FOR })
 

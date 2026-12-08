@@ -1,4 +1,4 @@
-import { field } from "@/api/check"
+import { field, isId } from "@/api/check"
 import { btrLocalStorage } from "@/platform/localStorage"
 import { putRecent, readRecent } from "@/util/recent"
 
@@ -10,8 +10,6 @@ export interface PassPlace {
 	universeId: number
 	name: string
 }
-
-const isId = (value: unknown): value is number => Number.isSafeInteger(value) && (value as number) > 0
 
 const isPassPlace = (value: unknown): value is PassPlace =>
 	isId(field(value, "placeId")) && isId(field(value, "universeId"))

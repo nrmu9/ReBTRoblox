@@ -8,6 +8,7 @@ import { createPager as createLegacyPager } from "@/ui/legacyPager"
 import { createPager } from "@/ui/pager"
 import { findAll, req } from "@/dom/query"
 import { SECTION_HEADER, SECTION_TITLE } from "@/features/profile/layout/template"
+import { isCount } from "@/api/check"
 
 const ICON_SIZE = "150x150" as const
 
@@ -23,8 +24,6 @@ interface CardDetails {
 }
 
 const details = new Map<number, CardDetails>()
-
-const isCount = (value: unknown): value is number => Number.isSafeInteger(value) && (value as number) >= 0
 
 /** Roblox answers some hidden games with a blank entry. Those keep their list's name. */
 const fetchDetails = async (missing: HiddenGame[]) => {

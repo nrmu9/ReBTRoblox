@@ -7,6 +7,7 @@ import { api } from "@/api"
 import type { VoiceSettingsResponse } from "@/api/endpoints/chat"
 import { req } from "@/dom/query"
 import { waitFor } from "@/dom/watch"
+import { isRecord } from "@/api/check"
 
 const SETTING = "general.voiceChatStatus"
 
@@ -38,9 +39,8 @@ const readBanEnd = (value: unknown): number | undefined => {
 
 	if (typeof value === "string") {
 		ms = Date.parse(value)
-	} else if (value && typeof value === "object") {
-		const record = value as Record<string, unknown>
-		ms = Number(record["Seconds"] ?? record["seconds"]) * 1000
+	} else if (isRecord(value)) {
+		ms = Number(value["Seconds"] ?? value["seconds"]) * 1000
 	}
 
 	return Number.isFinite(ms) && ms > 0 ? ms : undefined

@@ -1,5 +1,6 @@
 import { fetchFile } from "@/api/files"
 import { must } from "@/util"
+import { field } from "@/api/check"
 
 // rbxasset:// files come from the packages Roblox's own installer downloads, read a range at a time.
 
@@ -312,8 +313,7 @@ const fetchRange = async (url: string, start: number, end: number): Promise<Uint
 const fetchState = async (client: Client, kept: State | null): Promise<State | null> => {
 	const res = await fetchFile(CLIENTS[client].versionUrl)
 	const json: unknown = res.ok ? await res.json() : null
-	const version =
-		json && typeof json === "object" ? (json as Record<string, unknown>)["clientVersionUpload"] : null
+	const version = field(json, "clientVersionUpload")
 
 	if (typeof version !== "string" || !/^version-[0-9a-f]+$/.test(version)) {
 		return null

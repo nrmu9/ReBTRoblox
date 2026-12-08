@@ -3,7 +3,7 @@ import { loggedInUserPromise } from "@/runtime/user"
 import { html } from "@/dom/html"
 import { findAll } from "@/dom/query"
 import { injectScript } from "@/platform/messaging"
-import { isId, isKey, isOneOf } from "@/platform/pageInput"
+import { isCount, isId, isKey, isOneOf } from "@/platform/pageInput"
 import { getBalance, onBalance } from "@/features/robux/balance"
 import { PURCHASE_KINDS } from "@/features/robux/purchaseResult"
 
@@ -111,7 +111,7 @@ export const initBuyWithoutReload = (userId: number): void => {
 			return
 		}
 
-		if (!Number.isSafeInteger(price) || (price as number) < 0) {
+		if (!isCount(price)) {
 			return
 		}
 
