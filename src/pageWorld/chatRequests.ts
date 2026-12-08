@@ -125,7 +125,7 @@ export const shareChatRequests = () => {
 	const tab = Math.random().toString(36).slice(2)
 
 	const cache = new Map<string, Entry>()
-	// Keys this tab has had an answer for; once dropped here, the others dropped them too.
+	// Keys this tab has had an answer for. Once dropped here, the others dropped them too.
 	const seen = new Set<string>()
 	const others = new Set<string>()
 

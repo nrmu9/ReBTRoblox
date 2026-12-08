@@ -104,7 +104,7 @@ export const avatarFunctions = {
 	},
 	// Uses the editor's own React context state and save, so its next save keeps the change.
 	adjustAccessories: () => {
-		// The types Roblox lets you move, turn and size (avatar-rules accessoryRefinementTypes).
+		// The types Roblox lets users move, turn and size, from avatar-rules accessoryRefinementTypes.
 		const ADJUSTABLE = [8, 42, 43, 44, 45, 46]
 
 		let actions: WearingActions | undefined
@@ -205,7 +205,7 @@ export const avatarFunctions = {
 		const layeredAssetTypeIds = LayeredClothingAssetTypeIds
 		const accessoryAssetTypeIds = AccessoryAssetTypeIds.filter((id) => !layeredAssetTypeIds.includes(id))
 
-		// The avatar bundle has its own rules module copy; other pages still use the global one.
+		// The avatar bundle has its own rules module copy. Other pages still use the global one.
 		const LIMIT_KEY = "getAdvancedAccessoryLimit"
 		const LAYERED_KEY = "maxNumberOfLayeredClothingItems"
 		const TYPE_KEY = "getAssetTypeById"
@@ -321,7 +321,7 @@ export const avatarFunctions = {
 				const isRulesKey =
 					key === LIMIT_KEY || key === LAYERED_KEY || key === TYPE_KEY || key === ADD_KEY
 
-				// Turbopack (Next.js site) defines exports as values; the old webpack build uses getters.
+				// Turbopack (Next.js site) defines exports as values. The old webpack build uses getters.
 				const isValue =
 					isRulesKey &&
 					!!descriptor &&

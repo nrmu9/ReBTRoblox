@@ -97,7 +97,7 @@ const stillDehydrated = (header: Element): boolean => {
 }
 
 export const commonFunctions = {
-	// Only the page can see react's hydration marks; see src/dom/hydration.ts.
+	// Only the page can see react's hydration marks. See src/dom/hydration.ts.
 	markHydrated: () => {
 		const started = Date.now()
 		let done = false
@@ -292,7 +292,7 @@ export const commonFunctions = {
 			}
 		})
 	},
-	// Roblox's friendship events don't say whether you ended it.
+	// Roblox's friendship events don't say which side ended it.
 	friendActions: () => {
 		const ACTIONS: Array<[RegExp, FriendAction]> = [
 			[/^https:\/\/friends\.roblox\.com\/v\d+\/users\/(\d+)\/unfriend$/i, "unfriend"],

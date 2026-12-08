@@ -2,7 +2,7 @@ import type { InjectedTable } from "@/pageWorld/functions"
 import { hijackFunction, hijackXHR } from "@/pageWorld/hooks"
 import { fiberOf, fields, type Fiber } from "@/pageWorld/types"
 
-// The friends page asks for one page of ids at a time; with an order set, each page comes from it.
+// The friends page asks for one page of ids at a time. With an order set, each page comes from it.
 
 const FIND = /^\/v1\/users\/(\d+)\/friends\/find$/i
 const CURSOR = "btr:"

@@ -33,7 +33,7 @@ export const robuxFunctions = {
 			return
 		}
 
-		// The content side asks the guard first; this covers a page-world switch too.
+		// The content side asks the guard first. This covers a page-world switch too.
 		if (writesBlockedNow()) {
 			noteBlocked("transfer", "a Robux transfer step", url)
 			answer(requestId, 0, { errorMessage: "Writes are blocked" })

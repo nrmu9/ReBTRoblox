@@ -25,7 +25,7 @@ let built: {
 	rules: HideRules | null
 } | null = null
 
-/** Read per answer, so changes apply to the next one; null when nothing is hidden. */
+/** Read per answer, so changes apply to the next one. Null when nothing is hidden. */
 export const hidingRules = (): HideRules | null => {
 	const general = settings.general
 
@@ -79,7 +79,7 @@ const SEARCH = /^https:\/\/catalog\.roblox\.com\/v\d+\/search\/items/i
 const RECOMMENDED = /^https:\/\/catalog\.roblox\.com\/v\d+\/recommendations\/(assets|bundles)/i
 const WIDGETS = /^https:\/\/apis\.roblox\.com\/marketplace-widgets\//i
 
-// Inventories and the avatar editor draw the same cards, and there you see what you own.
+// Inventories and the avatar editor draw the same cards. There users see what they own.
 const CARD_PAGES = /^\/(?:[a-z]{2}(?:-[a-z]{2})?\/)?(?:catalog|bundles|home|discover)(?:\/|$)/i
 
 const filterData = (json: unknown, keep: (item: unknown) => boolean) => {

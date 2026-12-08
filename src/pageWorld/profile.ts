@@ -5,7 +5,7 @@ import { contentScript } from "@/pageWorld/messaging"
 import { reactHook } from "@/pageWorld/react"
 import { fields, isElement, str } from "@/pageWorld/types"
 
-/** Whether this is one of our wrappers already. */
+/** Whether this is already one of the wrappers made here. */
 const isWrapper = (element: unknown) =>
 	isElement(element) && !!str(element.props.className)?.startsWith("btr-wrapper-")
 
@@ -55,7 +55,7 @@ export const profileFunctions = {
 					case "Collections":
 					case "Friends":
 					case "Store":
-						// Moving react's own nodes unmounts the profile; the inner wrapper is moved instead.
+						// Moving react's own nodes unmounts the profile. The inner wrapper is moved instead.
 						if (!isWrapper(child.props.children)) {
 							child.props.children = reactHook.createElement("div", {
 								className: `btr-wrapper-container-${String(child.key)}`,

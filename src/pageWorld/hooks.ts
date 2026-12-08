@@ -46,7 +46,7 @@ export const onSet = <T = unknown>(obj: object, key: string, callback: (value: T
 	})
 }
 
-/** A proxy of fn that runs apply instead; with a key, replaces obj[key] with it. */
+/** A proxy of fn that runs apply instead. With a key, replaces obj[key] with it. */
 export function hijackFunction<F extends object>(fn: F, apply: ApplyTrap): F
 export function hijackFunction(obj: object, key: PropertyKey, apply: ApplyTrap): PageFn
 export function hijackFunction(...args: [object, ApplyTrap] | [object, PropertyKey, ApplyTrap]) {
@@ -101,7 +101,7 @@ const runEach = <A extends unknown[]>(fns: readonly ((...args: A) => unknown)[],
 	return results
 }
 
-/** Runs the handlers; with canWait, the promise settles once the ones they returned do. */
+/** Runs the handlers. With canWait, the promise settles once the ones they returned do. */
 const runResponse = (request: PageRequest, json: unknown): Promise<void> | undefined => {
 	const waits = runEach(request.onResponse, json, request).filter(
 		(result): result is Promise<void> => result instanceof Promise,
@@ -223,7 +223,7 @@ const initOf = (input: Request): RequestInit => ({
 	...(input.mode === "navigate" ? {} : { mode: input.mode }),
 })
 
-/** RoSeal's fetch hands on a Request for every call; it goes out as it came unless a hook changes it. */
+/** RoSeal's fetch hands on a Request for every call. It goes out as it came unless a hook changes it. */
 const fetchWithRequest = async (
 	send: Send,
 	input: Request,

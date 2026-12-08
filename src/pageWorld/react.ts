@@ -275,7 +275,7 @@ export const reactHook = {
 	sawTurbopack: false,
 	turbopackCallbacks: [] as (() => void)[],
 
-	/** The page's React, once it has loaded; throws before. */
+	/** The page's React, once it has loaded. Throws before. */
 	get react(): ReactLike {
 		if (!this.React) {
 			throw new TypeError("React is not loaded")
@@ -293,7 +293,7 @@ export const reactHook = {
 		}
 	},
 
-	/** Runs fn once Turbopack, Next.js's module loader, has loaded, before any module runs. */
+	/** Runs fn once Next.js's module loader Turbopack has loaded, before any module runs. */
 	whenTurbopack(fn: () => void) {
 		if (this.sawTurbopack) {
 			fn()
@@ -498,7 +498,7 @@ export const reactHook = {
 		return null
 	},
 
-	/** all collects every match (as paths when path is given); otherwise the first match or its path. */
+	/** all collects every match (as paths when path is given). Otherwise the first match or its path. */
 	_queryList(
 		list: unknown[],
 		selectors: Parsed[],
@@ -644,7 +644,7 @@ export const reactHook = {
 		this.AfterHydration ??= ({ children }) => {
 			const react = this.react
 
-			// The server snapshot is only read while hydrating; later mounts render at once.
+			// The server snapshot is only read while hydrating. Later mounts render at once.
 			if (react.useSyncExternalStore) {
 				const ready = react.useSyncExternalStore(
 					noopSubscribe,
@@ -801,7 +801,7 @@ export const reactHook = {
 				continue
 			}
 
-			// React can pass no props; `in` filters would throw, which unmounts the render.
+			// React can pass no props. `in` filters would throw, which unmounts the render.
 			const props = args[0]
 			if (props === null || typeof props !== "object") {
 				continue
@@ -833,7 +833,7 @@ export const reactHook = {
 									result: reactHook.nextConstructorReplace(render, next, this, args),
 								}
 							} catch (err) {
-								// Suspense throws to suspend; that and Roblox's own errors go on to React.
+								// Suspense throws to suspend. That and Roblox's own errors go on to React.
 								renderThrew = true
 								throw err
 							}
@@ -1257,7 +1257,7 @@ export const reactHook = {
 		hijackFunction(jsx, "jsx", this.onCreateElement.bind(this))
 	},
 
-	/** Chunks push [script, id, factory, ...]; TURBOPACK is an array until its runtime loads. */
+	/** Chunks push [script, id, factory, ...]. TURBOPACK is an array until its runtime loads. */
 	hookTurbopack() {
 		let foundReact = false
 		let foundJSX = false

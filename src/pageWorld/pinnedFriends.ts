@@ -3,7 +3,7 @@ import { hijackXHR } from "@/pageWorld/hooks"
 import { pinFirst } from "@/features/profile/pinOrder"
 import { fields } from "@/pageWorld/types"
 
-// Your own lists only: Home's row, your friends page and your profile's row.
+// The user's own lists only: Home's row, their friends page and their profile's row.
 const FRIEND_LIST = /^https:\/\/friends\.roblox\.com\/v1\/users\/(\d+)\/friends(?:\/find|\/online)?(?:\?|$)/i
 const MAX_PINS = 200
 

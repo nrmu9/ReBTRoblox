@@ -304,7 +304,7 @@ const placeChips = (
 	return chips
 }
 
-/** Roblox's private server list uses a different card; tag rows for the content script. */
+/** Roblox's private server list uses a different card. Its rows are tagged for the content script. */
 export const tagPrivateServerRows = () => {
 	reactHook.hijackConstructor(
 		(props) => "vipServerId" in props && "onJoinClick" in props,
@@ -361,7 +361,7 @@ const insertAfter = ({ parent, element }: Found, additions: unknown[]) => {
 	parent.props.children = siblings
 }
 
-/** Roblox's own gauge is a component of its own, out of reach here, so the css hides it. */
+/** Roblox's own gauge is a separate component out of reach here, so the css hides it. */
 const fillBar = (props: ServerCardProps, block: ServerBlock | null) => {
 	const fill = playerFill(props.currentPlayersCount, props.maxPlayers)
 
@@ -394,7 +394,7 @@ const extendServerId = (
 	const serverDetails =
 		!id && options.fullId && props.id ? locate(result, hasClass("game-server-details")) : null
 
-	// Friends' servers come without an ID line; they get one like the others.
+	// Friends' servers come without an ID line. They get one like the others.
 	if (serverDetails) {
 		const element = h("div", { key: "btr-server-id", className: "server-id-text text-info xsmall" })
 

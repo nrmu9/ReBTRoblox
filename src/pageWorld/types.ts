@@ -1,4 +1,4 @@
-// Shapes of the page's own objects (Roblox's React, Angular and globals), as far as we use them.
+// Shapes of the page's own objects, such as Roblox's React, Angular and globals, as far as this code reads them.
 
 /** One of the page's functions, called with whatever it was called with. */
 export type PageFn = (this: unknown, ...args: unknown[]) => unknown
@@ -38,7 +38,7 @@ export interface ReactLike {
 	Fragment: unknown
 }
 
-/** The props of a React element we built or matched, read as unknown. */
+/** The props of a React element built or matched here, read as unknown. */
 export const isElement = (value: unknown): value is ReactElement =>
 	typeof value === "object" && value !== null && "props" in value && !!value.props
 

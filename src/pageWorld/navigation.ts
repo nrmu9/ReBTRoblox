@@ -37,7 +37,7 @@ interface QueryClient {
 	getQueryCache?(): { findAll(filters: { predicate: (query: ChatQuery) => boolean }): ChatQuery[] }
 }
 
-/** Observes the chat's root once it exists; the whole page only until then. */
+/** Observes the chat's root once it exists. The whole page only until then. */
 const observeChat = (init: MutationObserverInit, onChange: (root: Element) => void) => {
 	let watched: Element | null = null
 
@@ -86,7 +86,7 @@ export const navigationFunctions = {
 							localStorage.setItem("ReBTRoblox:cachedRobux", String(props.robuxAmount))
 						}
 					} else if (reactHook.canChangeProps()) {
-						// Not on Next.js: the server sent the loading state; anything else breaks hydration.
+						// Not on Next.js: the server sent the loading state. Anything else breaks hydration.
 						const cachedRobux = localStorage.getItem("ReBTRoblox:cachedRobux")
 
 						if (cachedRobux) {
@@ -142,7 +142,7 @@ export const navigationFunctions = {
 					dangerouslySetInnerHTML: { __html: "" },
 				})
 
-			// Between search and the bell; falling back to robux only loses the placement.
+			// Between search and the bell. Falling back to robux only loses the placement.
 			const search = elem.find((x) => "toggleUniverseSearch" in x.props)
 
 			if (search) {
@@ -208,7 +208,7 @@ export const navigationFunctions = {
 
 		const count = () => shell.querySelectorAll(".react-chat-message-bubble").length
 
-		// The fiber's alternate holds a stale loader too; the one not yet used is current.
+		// The fiber's alternate holds a stale loader too. The one not yet used is current.
 		const used = new Set<() => void>()
 
 		const list = () => {
@@ -318,7 +318,7 @@ export const navigationFunctions = {
 		const clientOf = (node: Element) =>
 			propAbove(node, "client", (c) => !!fields(c)?.["invalidateQueries"]) as QueryClient | null
 
-		// Previews put a message on one line; the conversation shows it as written.
+		// Previews put a message on one line. The conversation shows it as written.
 		const flatten = (text: string) => text.replace(/\s+/g, " ").trim()
 
 		const isSending = (shell: Element) =>
@@ -477,7 +477,7 @@ export const navigationFunctions = {
 				checkHistories()
 			} catch {}
 
-			// The open chat doesn't re-render on new messages, so its props are stale; rows aren't.
+			// The open chat doesn't re-render on new messages, so its props are stale. Rows aren't.
 			const sources = document.querySelectorAll(ROW).length
 				? document.querySelectorAll(ROW)
 				: document.querySelectorAll(SHELL)
@@ -509,7 +509,7 @@ export const navigationFunctions = {
 						continue
 					}
 
-					// Nothing rendered means still loading; invalidating would cancel the first fetch.
+					// Nothing rendered means still loading. Invalidating would cancel the first fetch.
 					const rendered = shell.querySelectorAll("li").length
 					// A long message's preview is cut short with an ellipsis.
 					const shown = preview.replace(/(\.\.\.|…)$/, "").trim()

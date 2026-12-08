@@ -5,7 +5,7 @@ import { navigationFlags } from "@/features/navigation/earlyItems"
 import { heldSpace } from "@/dom/holdSpace"
 import { formatCash } from "@/features/robux/cashFormat"
 
-// Hooks run before settings arrive; the cached copy keeps disabled features unhooked.
+// Hooks run before settings arrive. The cached copy keeps disabled features unhooked.
 const SETTINGS_CACHE_KEY = "ReBTRoblox:pageSettings"
 
 /** Only its shape is checked: readers compare or parse each value before using it. */
@@ -30,7 +30,7 @@ export const writeCachedSettings = (value: PageSettings) => {
 
 export let pageSettings: PageSettings = readCachedSettings() ?? {}
 
-/** One stored value; undefined for a private setting or one missing from an old cached copy. */
+/** One stored value. Undefined for a private setting or one missing from an old cached copy. */
 export const settingValue = <P extends SettingPath>(path: P): StoredValue<P> | undefined => {
 	const [group, name] = path.split(".") as [string, string]
 	return (pageSettings as Partial<Record<string, Partial<Record<string, StoredValue<P>>>>>)[group]?.[name]

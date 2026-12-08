@@ -273,7 +273,7 @@ const replaceReload = (props: DialogProps): DialogProps => {
 			return props
 		}
 
-		// One success dialog per purchase; a later one for something else keeps its reload.
+		// One success dialog per purchase. A later one for something else keeps its reload.
 		lastSuccess = null
 		replacement = () => closeWithoutReload(success, reload)
 		ours.add(replacement)

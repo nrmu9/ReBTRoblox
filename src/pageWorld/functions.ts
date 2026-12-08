@@ -23,7 +23,7 @@ import type { functions as peopleFunctions } from "@/pageWorld/pages/people"
 
 export type InjectedTable = Record<string, (...args: never[]) => unknown>
 
-/** What every page's inject.js has; src/pageWorld/pages/<group>.ts adds its pages' own. */
+/** What every page's inject.js has. src/pageWorld/pages/<group>.ts adds its pages' own. */
 const coreFunctions = {
 	...avatarFunctions,
 	...catalogFunctions,

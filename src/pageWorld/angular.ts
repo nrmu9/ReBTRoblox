@@ -4,7 +4,7 @@ import { healthKey, healthHit, health } from "@/pageWorld/health"
 import type { PageFn } from "@/pageWorld/types"
 import { RobuxToCash } from "@/pageWorld/state"
 
-/** Runs instead of a controller, service or directive factory; argsMap has its injected args by name. */
+/** Runs instead of a controller, service or directive factory. argsMap has its injected args by name. */
 export type AngularHook = (
 	target: PageFn,
 	thisArg: unknown,

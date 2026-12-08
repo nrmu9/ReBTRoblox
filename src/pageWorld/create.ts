@@ -19,7 +19,7 @@ type ModuleHandler = (module: object, factory: PageFn) => void
 
 let webpackObjects: CreateObjects | null = null
 
-/** The webpack hook's finds; it is installed first, as an eager hook. */
+/** The webpack hook's finds. It is installed first, as an eager hook. */
 const requireObjects = (): CreateObjects => {
 	if (!webpackObjects) {
 		throw new TypeError("webpackHook has not run")

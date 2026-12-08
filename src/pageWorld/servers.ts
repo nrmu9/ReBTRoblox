@@ -556,7 +556,7 @@ export const serversFunctions = {
 					try {
 						refreshGameInstances(options)
 					} catch {
-						// Roblox still thought a load was running; retry after it.
+						// Roblox still thought a load was running. Retried after it ends.
 						starting.current = false
 						waiting.current = { options }
 					}

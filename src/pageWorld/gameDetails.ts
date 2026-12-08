@@ -40,7 +40,7 @@ export const gameDetailsFunctions = {
 			)
 		})
 
-		// Each link is its own component; the list's first state holds the links to match.
+		// Each link is its own component. The list's first state holds the links to match.
 		reactHook.inject(".btn-secondary-lg.border", (elem) => {
 			const socials = reactHook.renderTarget?.state[0]?.[0]
 			const key = Number(elem[0].key)
