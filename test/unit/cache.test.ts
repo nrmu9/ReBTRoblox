@@ -1,4 +1,4 @@
-import { test } from "node:test"
+import { test, type TestContext } from "node:test"
 import assert from "node:assert/strict"
 import { Batcher, type BatcherOptions } from "@/api/cache/batcher"
 import { thumbnails } from "@/api/cache/thumbnails"
@@ -7,6 +7,27 @@ import { ownFriends } from "@/api/cache/friends"
 import type { ThumbRequest } from "@/api/cache"
 
 const tick = (ms = 5) => new Promise((resolve) => setTimeout(resolve, ms))
+
+const settle = () => new Promise<void>((resolve) => setImmediate(resolve))
+
+/** Mocked setTimeout and Date, moved a millisecond at a time with promises settled in between. */
+const fakeClock = (t: TestContext) => {
+	t.mock.timers.enable({ apis: ["setTimeout", "Date"], now: 0 })
+
+	return async (ms: number) => {
+		for (let i = 0; i < ms; i++) {
+			t.mock.timers.tick(1)
+			await settle()
+		}
+	}
+}
+
+/** What a promise has answered so far; awaiting one under a fake clock would hang if it never does. */
+const answerOf = <T>(promise: Promise<T>) => {
+	const seen: { value?: T } = {}
+	void promise.then((value) => (seen.value = value))
+	return seen
+}
 
 /** A batcher of squares, recording each request's keys. */
 const squares = (options: Partial<BatcherOptions<number, number>> = {}) => {
@@ -132,16 +153,22 @@ test("a key nobody waits for any more is left out of its batch", async () => {
 	assert.deepEqual(requests, [[8]])
 })
 
-test("aborting after the request went out doesn't cancel it", async () => {
+test("aborting after the request went out doesn't cancel it", async (t) => {
+	const advance = fakeClock(t)
 	const { batcher, requests } = squares()
 	const abort = new AbortController()
 
-	const mine = batcher.get(4, { signal: abort.signal })
-	await tick(2)
+	const mine = answerOf(batcher.get(4, { signal: abort.signal }))
+	await advance(1)
+	assert.equal(requests.length, 1)
+	assert.ok(!("value" in mine), "still on its way")
 	abort.abort()
+	await settle()
+	assert.equal(mine.value, null)
 
-	assert.equal(await mine, null)
-	assert.equal(await batcher.get(4), 16)
+	const again = answerOf(batcher.get(4))
+	await advance(1)
+	assert.equal(again.value, 16)
 	assert.equal(requests.length, 1)
 })
 
@@ -400,30 +427,38 @@ const pendingOnce = (wait: number, retryWait: number) => {
 	return { batcher, requests }
 }
 
-test("a retry waits its own time, even when a fresh ask's batch goes first", async () => {
+test("a retry waits its own time, even when a fresh ask's batch goes first", async (t) => {
+	const advance = fakeClock(t)
 	const { batcher, requests } = pendingOnce(1, 150)
-	const first = batcher.get(1)
+	const first = answerOf(batcher.get(1))
 
-	await tick(20)
-	assert.equal(await batcher.get(2), "done 2")
-	assert.equal(await first, "done 1")
+	await advance(20)
+	const second = answerOf(batcher.get(2))
+	await advance(1)
+	assert.equal(second.value, "done 2")
+	assert.equal(requests.length, 2)
 
+	await advance(150)
+	assert.equal(first.value, "done 1")
 	assert.deepEqual(
 		requests.map((request) => request.keys),
 		[[1], [2], [1]],
 	)
-	assert.ok((requests[2]?.at ?? 0) >= 140, `asked again after ${requests[2]?.at}ms`)
+	assert.ok((requests[2]?.at ?? 0) >= 150, `asked again after ${requests[2]?.at}ms`)
 })
 
-test("a fresh ask isn't held back by a retry waiting in its group", async () => {
+test("a fresh ask isn't held back by a retry waiting in its group", async (t) => {
+	const advance = fakeClock(t)
 	const { batcher, requests } = pendingOnce(1, 300)
-	const first = batcher.get(1)
+	const first = answerOf(batcher.get(1))
 
-	await tick(20)
-	const started = Date.now()
-	assert.equal(await batcher.get(2), "done 2")
-	assert.ok(Date.now() - started < 150, "the fresh ask went at once")
-	assert.equal(await first, "done 1")
+	await advance(20)
+	const second = answerOf(batcher.get(2))
+	await advance(1)
+	assert.equal(second.value, "done 2", "the fresh ask went at once")
+
+	await advance(300)
+	assert.equal(first.value, "done 1")
 	assert.equal(requests.length, 3)
 })
 

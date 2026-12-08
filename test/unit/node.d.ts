@@ -1,6 +1,7 @@
 // Declared here so the typecheck needs no Node type definitions for the extension's code.
 
 declare const process: { env: Record<string, string | undefined> }
+declare function setImmediate(callback: () => void): unknown
 
 declare module "node:test" {
 	type MockTimers = {
