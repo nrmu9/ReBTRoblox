@@ -110,7 +110,6 @@ export const namesFor = async (entries: readonly HideEntry[]): Promise<Map<strin
 	return result
 }
 
-/** Where an entry's page is, if it has one. */
 export const hrefFor = (entry: HideEntry, known?: KnownName): string | null => {
 	switch (entry.kind) {
 		case "game":
