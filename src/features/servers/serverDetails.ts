@@ -1,8 +1,9 @@
 import { backgroundScript } from "@/platform/messaging"
 import { btrLocalStorage } from "@/platform/localStorage"
 import type { JoinLookup, ServerAddress, ServerDetails, ServerLocation } from "@/platform/messages"
-import { isUnitedStates, JOIN_STATUS } from "@/features/servers/format"
+import { isUnitedStates } from "@/features/servers/format"
 import { HOUR, SECOND } from "@/util/time"
+import { JoinStatus } from "@/api/enums"
 
 const gettingServerDetails: Record<string, Promise<ServerDetails>> = {}
 
@@ -31,15 +32,15 @@ const locateServer = (details: ServerAddress): ServerDetails => {
 	if (!details.success) {
 		switch (details.status) {
 			// The card says it is full elsewhere. The region chip stays a region.
-			case JOIN_STATUS.full[0]:
-			case JOIN_STATUS.full[1]:
+			case JoinStatus.Full:
+			case JoinStatus.ServerFull:
 				return {
 					success: false,
 					status: details.status,
 					statusText: "Unknown",
 					statusTextLong: "Unable to fetch server location: Server is full",
 				}
-			case JOIN_STATUS.denied:
+			case JoinStatus.Denied:
 				return {
 					success: false,
 					status: details.status,
@@ -93,7 +94,7 @@ const resolveServerDetails = (details: ServerAddress): ServerDetails =>
 		: { ...locateServer(details), message: details.message ?? null }
 
 const keptFor = (details: ServerAddress) =>
-	details.success ? CACHE_FOUND : details.status === JOIN_STATUS.ended ? CACHE_ENDED : CACHE_REFUSED
+	details.success ? CACHE_FOUND : details.status === JoinStatus.Ended ? CACHE_ENDED : CACHE_REFUSED
 
 const cacheAnswer = (jobId: string, details: ServerAddress) => {
 	const expires = Date.now() + keptFor(details)

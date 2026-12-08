@@ -19,13 +19,11 @@ import { SETTINGS } from "@/platform/settings"
 import { TRACKED_INTERVALS } from "@/features/activity/schedule"
 import { factorOf } from "@/features/activity/speeds"
 import { heldUntil, turnedAwayCount } from "@/platform/rateLimit"
+import { AccessFilter } from "@/api/enums"
 
 // Checked from the background with read requests only. Counts are kept as samples.
 
 type NewEvent = Omit<ActivityEvent, "id">
-
-// Roblox's access filter for the games anyone can see.
-const PUBLIC_ONLY = 2
 
 const write = async (all: NewEvent[]) => {
 	const [samplesFull, full] = await Promise.all([isSamplesFull(), isFull()])
@@ -199,7 +197,7 @@ const checkGroup = async (groupId: number) => {
 
 const checkGroupGames = async (groupId: number) => {
 	const page = await orNull(
-		api.games.ofGroup({ groupId, list: "games", accessFilter: PUBLIC_ONLY, limit: 50 }),
+		api.games.ofGroup({ groupId, list: "games", accessFilter: AccessFilter.Public, limit: 50 }),
 	)
 
 	if (!page) {

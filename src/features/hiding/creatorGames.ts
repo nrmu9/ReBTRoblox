@@ -10,13 +10,13 @@ import {
 } from "@/features/hiding/rules"
 import { CREATOR_GAMES_KEY, creatorGamesStored, hiddenEntries, shownEntries } from "@/features/hiding/store"
 import { DAY, MINUTE } from "@/util/time"
+import { AccessFilter } from "@/api/enums"
 
 // Roblox's game lists don't say who made each game, so a listed creator's games are read here by id.
 
 const FRESH_FOR = DAY
 const RETRY_AFTER = 15 * MINUTE
 const MOST_PAGES = 10
-const PUBLIC = 2
 
 const readStored = (): CreatorGames => btrLocalStorage.getItem(CREATOR_GAMES_KEY) ?? {}
 
@@ -39,12 +39,12 @@ const publicGames = async (creator: HideEntry & { kind: CreatorKind }): Promise<
 		creator.kind === "user"
 			? await pages(
 					api.games.ofUser,
-					{ userId: creator.id, accessFilter: PUBLIC, limit: 50, sortOrder: "Desc" },
+					{ userId: creator.id, accessFilter: AccessFilter.Public, limit: 50, sortOrder: "Desc" },
 					{ maxPages: MOST_PAGES },
 				)
 			: await pages(
 					api.games.ofGroup,
-					{ groupId: creator.id, accessFilter: PUBLIC, limit: 100 },
+					{ groupId: creator.id, accessFilter: AccessFilter.Public, limit: 100 },
 					{ maxPages: MOST_PAGES },
 				)
 

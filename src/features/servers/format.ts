@@ -1,6 +1,7 @@
 import { isRecord } from "@/platform/pageInput"
 import type { ServerJoinInfo, ServerLocation } from "@/platform/messages"
 import { DAY, HOUR, MINUTE, SECOND } from "@/util/time"
+import { FULL_STATUSES, JoinStatus } from "@/api/enums"
 
 // No browser APIs, so both the content script and the page world can use them.
 
@@ -91,10 +92,8 @@ export const performanceOf = (fps: unknown): { percent: number; low: boolean } |
 
 export type ServerBlock = "full" | "held" | "paid" | "private" | "ended" | "denied"
 
-export const JOIN_STATUS = { full: [6, 22], ended: 5, denied: 12 } as const
-
 export const isFullStatus = (status: number | null | undefined): boolean =>
-	(JOIN_STATUS.full as readonly unknown[]).includes(status)
+	(FULL_STATUSES as readonly unknown[]).includes(status)
 
 // Some lookup tables suffix AWS data centers with " (AWS)".
 const AWS = / \(AWS\)$/
@@ -115,11 +114,11 @@ export const serverBlock = (
 		return "full"
 	}
 
-	if (status === JOIN_STATUS.ended) {
+	if (status === JoinStatus.Ended) {
 		return "ended"
 	}
 
-	if (status === JOIN_STATUS.denied) {
+	if (status === JoinStatus.Denied) {
 		if (/purchase|paid access/i.test(message ?? "")) {
 			return "paid"
 		}

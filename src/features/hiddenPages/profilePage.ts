@@ -28,12 +28,11 @@ import {
 	TILE_THUMB,
 	TILE_TITLE,
 } from "@/features/profile/layout/template"
+import { AccessFilter } from "@/api/enums"
 
 // Shows what Roblox still returns about a banned account. Uses the profile layout from css/profile.css.
 
 const CARDS_SHOWN = 8
-// Roblox's access filter for the games anyone can see.
-const PUBLIC_ONLY = 2
 
 const count = (userId: number, list: "friends" | FollowList): Promise<number | null> =>
 	orNull(api.friends.count({ userId, list }))
@@ -238,7 +237,7 @@ export const renderBannedProfile = async (userId: number) => {
 	const listed = <T>(page: Promise<{ items: T[] }>) => orNull(page).then((found) => found?.items ?? [])
 
 	const gamesAnswer = orNull(
-		api.games.ofUser({ userId, accessFilter: PUBLIC_ONLY, limit: 50, sortOrder: "Asc" }),
+		api.games.ofUser({ userId, accessFilter: AccessFilter.Public, limit: 50, sortOrder: "Asc" }),
 	).then((found) => (found ? parseGames(found.items) : null))
 	const gameList = gamesAnswer.then((list) => list ?? [])
 

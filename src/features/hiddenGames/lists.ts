@@ -2,8 +2,8 @@ import { api, pages } from "@/api"
 import { canViewInventory } from "@/features/profile/userData"
 import { field, isId } from "@/api/check"
 import { btrLocalStorage } from "@/platform/localStorage"
-import type { AccessFilter } from "@/api/endpoints/games"
 import { MINUTE } from "@/util/time"
+import { AccessFilter } from "@/api/enums"
 
 // A community's hidden games are its all-access list minus the public one. A user's list has no such filter.
 
@@ -15,7 +15,6 @@ export interface HiddenGame {
 }
 
 /** Roblox's access filters for a game list. */
-const ACCESS = { all: 1, public: 2 } as const
 
 /** Caps the pages read so a creator with thousands of places stays a few requests. */
 const MOST_PAGES = 20
@@ -82,7 +81,7 @@ export const groupHiddenGames = (groupId: number, signal: AbortSignal): Promise<
 		const list = (accessFilter: AccessFilter) =>
 			pages(api.games.ofGroup, { groupId, accessFilter, limit: 100 }, { maxPages: MOST_PAGES, signal })
 
-		const [all, shown] = await Promise.all([list(ACCESS.all), list(ACCESS.public)])
+		const [all, shown] = await Promise.all([list(AccessFilter.All), list(AccessFilter.Public)])
 
 		return all && shown
 			? withoutPublic(
@@ -110,7 +109,7 @@ export const userHiddenGames = (userId: number, signal: AbortSignal): Promise<Hi
 			// This list goes up to 50 a page.
 			pages(
 				api.games.ofUser,
-				{ userId, accessFilter: ACCESS.public, limit: 50, sortOrder: "Desc" },
+				{ userId, accessFilter: AccessFilter.Public, limit: 50, sortOrder: "Desc" },
 				{ maxPages: MOST_PAGES, signal },
 			),
 		])

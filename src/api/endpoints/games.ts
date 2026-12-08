@@ -11,12 +11,12 @@ import {
 	withId,
 } from "@/api/check"
 import { defineEndpoint } from "@/api/endpoint"
+import type { AccessFilter } from "@/api/enums"
 
 const GAMES = "https://games.roblox.com/v1"
 const GAMES_V2 = "https://games.roblox.com/v2"
 
-/** Roblox's game list filters: 1 is every game and 2 is public games only. */
-export type AccessFilter = 1 | 2
+export type { AccessFilter }
 
 export type ListOrder = "Asc" | "Desc"
 
