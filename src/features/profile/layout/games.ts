@@ -385,7 +385,7 @@ export const initGames = async (
 		const play = clicked(ev, ".btr-game-playbutton")
 
 		if (play) {
-			injectScript.call("profilePlayGame", Number(play["placeid"]))
+			injectScript.call("gamedetailsPlayGame", Number(play["placeid"]))
 			ev.preventDefault()
 		}
 	})

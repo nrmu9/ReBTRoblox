@@ -31,39 +31,6 @@ const appendCash = (className: string) => (elem: Wrapped) => {
 	}
 }
 
-const ROBLOX_LINK = /https?:\/\/(?:[\w-]+\.)*roblox\.com(?:\/[^\s<>"']*)?/gi
-
-/** Roblox addresses in an element's text become links, as Roblox's own linkify plugin does. */
-const linkifyText = (root: Element) => {
-	const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
-	const texts: Text[] = []
-
-	for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-		if (!node.parentElement?.closest("a") && ROBLOX_LINK.test(node.nodeValue ?? "")) {
-			texts.push(node as Text)
-		}
-		ROBLOX_LINK.lastIndex = 0
-	}
-
-	for (const text of texts) {
-		const value = text.nodeValue ?? ""
-		const parts: Node[] = []
-		let last = 0
-
-		for (const match of value.matchAll(ROBLOX_LINK)) {
-			const link = document.createElement("a")
-			link.className = "text-link"
-			link.href = match[0]
-			link.textContent = match[0]
-			parts.push(document.createTextNode(value.slice(last, match.index)), link)
-			last = match.index + match[0].length
-		}
-
-		parts.push(document.createTextNode(value.slice(last)))
-		text.replaceWith(...parts)
-	}
-}
-
 // Suspense and Activity keep their server HTML until they hydrate, which is often after the rest.
 const DEHYDRATABLE = new Set([13, 31])
 
@@ -584,18 +551,5 @@ export const commonFunctions = {
 				}
 			}
 		})
-	},
-	linkify: (selector: string) => {
-		const elements = document.querySelectorAll(selector)
-		const found = window.jQuery?.(elements) as Partial<RobloxJQuery> | undefined
-
-		if (typeof found?.linkify === "function") {
-			found.linkify()
-			return
-		}
-
-		for (const element of elements) {
-			linkifyText(element)
-		}
 	},
 } satisfies InjectedTable
