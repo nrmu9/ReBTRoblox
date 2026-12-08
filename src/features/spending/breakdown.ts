@@ -7,6 +7,7 @@ import { api, orNull } from "@/api"
 import { thumbnails as thumbs, type ThumbType } from "@/api/cache"
 import type { ThumbnailSize } from "@/api/endpoints/thumbnails"
 import { delay, formatNumber, must } from "@/util"
+import { assertNever } from "@/util/never"
 import {
 	byYear,
 	itemTypeLabel,
@@ -159,25 +160,31 @@ const profileLink = (type: "User" | "Group" | undefined, id: number) =>
 		? `https://www.roblox.com/communities/${id}`
 		: `https://www.roblox.com/users/${id}/profile`
 
-const entryLink = (entry: GroupTotal, list: ListKind) =>
-	list === "creator" || list === "buyer" || list === "community"
-		? profileLink(entry.type, entry.id)
-		: list === "item"
-			? itemPage(entry.itemType, entry.id, entry.placeId)
-			: entry.placeId
-				? `https://www.roblox.com/games/${entry.placeId}`
-				: null
+const entryLink = (entry: GroupTotal): string | null => {
+	switch (entry.list) {
+		case "creator":
+			return profileLink(entry.type, entry.id)
+		case "item":
+			return itemPage(entry.itemType, entry.id, entry.placeId)
+		case "experience":
+			return entry.placeId ? `https://www.roblox.com/games/${entry.placeId}` : null
+		default:
+			return assertNever(entry, "list entry")
+	}
+}
 
-const thumbnailOf = (entry: GroupTotal, list: ListKind): ThumbnailKind | null =>
-	list === "creator" || list === "buyer" || list === "community"
-		? entry.type === "Group"
-			? "Group"
-			: "User"
-		: list === "item"
-			? entry.itemType && isThumbnailKind(entry.itemType)
-				? entry.itemType
-				: null
-			: "Game"
+const thumbnailOf = (entry: GroupTotal): ThumbnailKind | null => {
+	switch (entry.list) {
+		case "creator":
+			return entry.type === "Group" ? "Group" : "User"
+		case "item":
+			return isThumbnailKind(entry.itemType) ? entry.itemType : null
+		case "experience":
+			return "Game"
+		default:
+			return assertNever(entry, "list entry")
+	}
+}
 
 const markMissing = (images: Iterable<HTMLImageElement>) => {
 	for (const image of images) {
@@ -185,12 +192,12 @@ const markMissing = (images: Iterable<HTMLImageElement>) => {
 	}
 }
 
-const showIcons = (list: ListKind, images: ReadonlyArray<readonly [GroupTotal, HTMLImageElement]>) => {
+const showIcons = (images: ReadonlyArray<readonly [GroupTotal, HTMLImageElement]>) => {
 	const byKind = new Map<ThumbnailKind, Map<number, HTMLImageElement>>()
 	const without: HTMLImageElement[] = []
 
 	for (const [entry, image] of images) {
-		const kind = thumbnailOf(entry, list)
+		const kind = thumbnailOf(entry)
 		must(image.parentElement, "image holder").classList.toggle("btr-round", kind === "User")
 
 		if (kind) {
@@ -512,7 +519,7 @@ const listTable = (state: State, title: string, entries: GroupTotal[], list: Lis
 
 			images.push([entry, req(row, ".btr-spending-icon img")])
 			req(row, ".btr-spending-name-line").append(
-				nameLink(entry.name, entryLink(entry, list), "btr-spending-link"),
+				nameLink(entry.name, entryLink(entry), "btr-spending-link"),
 			)
 			req(row, ".amount").append(robuxAmount(entry.robux))
 			// The name links to its page. The rest of the row opens the purchases.
@@ -527,7 +534,7 @@ const listTable = (state: State, title: string, entries: GroupTotal[], list: Lis
 		shown += LIST_STEP
 		more.hidden = shown >= entries.length
 
-		showIcons(list, images)
+		showIcons(images)
 	}
 
 	on(more, "click", showMore)

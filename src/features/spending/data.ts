@@ -209,16 +209,20 @@ export const byYear = (months: readonly MonthTotal[], lastYear: number): YearTot
 	return years
 }
 
-export interface GroupTotal extends Total {
-	/** "User:123" or "Group:123" for a creator, the universe id for an experience. */
-	key: string
-	id: number
-	type?: "User" | "Group"
-	name: string
-	placeId?: number
-	itemType?: string
-	last: number
-}
+/** What a group of records shares, as much as is needed to link and picture it. */
+export type GroupSubject =
+	| { list: "creator"; id: number; type: "User" | "Group" }
+	| { list: "experience"; id: number; placeId?: number }
+	| { list: "item"; id: number; itemType: string; placeId?: number }
+
+/** `key` is "User:123" or "Group:123" for a creator, the universe id for an experience. */
+type GroupName = { key: string; name: string }
+
+export type GroupTotal<S extends GroupSubject = GroupSubject> = S & GroupName & Total & { last: number }
+
+export type CreatorGroup = GroupTotal<Extract<GroupSubject, { list: "creator" }>>
+export type ExperienceGroup = GroupTotal<Extract<GroupSubject, { list: "experience" }>>
+export type ItemGroup = GroupTotal<Extract<GroupSubject, { list: "item" }>>
 
 /** Reverses a history that is already oldest first instead of sorting it. */
 export const newestFirst = (records: readonly SpendRecord[]): SpendRecord[] => {
@@ -231,11 +235,11 @@ export const newestFirst = (records: readonly SpendRecord[]): SpendRecord[] => {
 	return records.toReversed()
 }
 
-export const groupBy = (
+export const groupBy = <S extends GroupSubject>(
 	records: readonly SpendRecord[],
-	describe: (record: SpendRecord) => Omit<GroupTotal, "robux" | "count" | "last"> | null,
-): GroupTotal[] => {
-	const groups = new Map<string, GroupTotal>()
+	describe: (record: SpendRecord) => (S & GroupName) | null,
+): GroupTotal<S>[] => {
+	const groups = new Map<string, GroupTotal<S>>()
 
 	// Newest first, so each group keeps the name it has now.
 	for (const record of newestFirst(records)) {
@@ -245,7 +249,9 @@ export const groupBy = (
 			continue
 		}
 
-		const entry = groups.get(description.key) ?? { ...description, robux: 0, count: 0, last: record.at }
+		const entry =
+			groups.get(description.key) ??
+			Object.assign({}, description, { robux: 0, count: 0, last: record.at })
 		entry.robux += record.robux
 		entry.count++
 		groups.set(description.key, entry)
@@ -256,10 +262,11 @@ export const groupBy = (
 
 export { creatorKey }
 
-export const byCreator = (records: readonly SpendRecord[]): GroupTotal[] =>
+export const byCreator = (records: readonly SpendRecord[]): CreatorGroup[] =>
 	groupBy(records, (record) =>
 		record.creatorId && record.creatorType
 			? {
+					list: "creator",
 					key: creatorKey(record.creatorType, record.creatorId),
 					id: record.creatorId,
 					type: record.creatorType,
@@ -268,10 +275,11 @@ export const byCreator = (records: readonly SpendRecord[]): GroupTotal[] =>
 			: null,
 	)
 
-export const byExperience = (records: readonly SpendRecord[]): GroupTotal[] =>
+export const byExperience = (records: readonly SpendRecord[]): ExperienceGroup[] =>
 	groupBy(records, (record) =>
 		record.universeId
 			? {
+					list: "experience",
 					key: String(record.universeId),
 					id: record.universeId,
 					name: record.gameName ?? `Experience ${record.universeId}`,

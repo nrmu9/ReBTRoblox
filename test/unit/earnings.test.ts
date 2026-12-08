@@ -175,10 +175,10 @@ test("Sources split sales by what was sold", () => {
 test("Revenue lists hold sales only", () => {
 	const earned = RECORDS.filter(isEarned)
 	assert.deepEqual(
-		byItem(earned).map((entry) => [entry.key, entry.robux, entry.count]),
+		byItem(earned).map((entry) => [entry.list, entry.key, entry.itemType, entry.robux, entry.count]),
 		[
-			["GamePass:1", 150, 2],
-			["Asset:2", 30, 1],
+			["item", "GamePass:1", "GamePass", 150, 2],
+			["item", "Asset:2", "Asset", 30, 1],
 		],
 	)
 	assert.deepEqual(

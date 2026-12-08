@@ -6,7 +6,6 @@ import { backgroundScript } from "@/platform/messaging"
 import { btrLocalStorage } from "@/platform/localStorage"
 import { formatNumber } from "@/util"
 import type { GroupTotal } from "@/features/spending/data"
-import type { ListKind } from "@/features/spending/breakdown"
 import type { BalancePoint, FlowNode, PageLink, SpendNode } from "@/features/spending/history"
 import {
 	DAYS_IN_YEAR,
@@ -65,8 +64,8 @@ export interface InsightsHost {
 	/** Where the range buttons go, in the breakdown's header. */
 	controls: HTMLElement
 	holder: HTMLElement
-	showIcons(list: ListKind, images: ReadonlyArray<readonly [GroupTotal, HTMLImageElement]>): void
-	linkOf(entry: GroupTotal, list: ListKind): string | null
+	showIcons(images: ReadonlyArray<readonly [GroupTotal, HTMLImageElement]>): void
+	linkOf(entry: GroupTotal): string | null
 }
 
 const RANGE_KEY = "spendingInsightsRange"
@@ -586,7 +585,6 @@ const topList = (
 	host: InsightsHost,
 	title: string,
 	entries: readonly GroupTotal[],
-	list: ListKind,
 	note: (entry: GroupTotal) => Node | string,
 	color: SeriesColor,
 	by: "robux" | "count" = "robux",
@@ -597,7 +595,7 @@ const topList = (
 		images.push([entry, icon])
 		return {
 			name: entry.name,
-			link: host.linkOf(entry, list),
+			link: host.linkOf(entry),
 			note: note(entry),
 			value: entry.robux,
 			...(by === "count" ? { bar: entry.count } : {}),
@@ -609,7 +607,7 @@ const topList = (
 		<h3 class="text-title-medium content-default margin-none">${title}</h3>
 	</section>`
 	part.append(rows.length ? rankList(rows, color, ui.robuxAmount) : ui.emptyLine())
-	host.showIcons(list, images)
+	host.showIcons(images)
 	return part
 }
 
@@ -855,7 +853,7 @@ const BALANCE_OUT = "Added to your balance"
 
 /** The page a creator, experience or item links to, worked out as the top lists do. */
 const pageOf = (host: InsightsHost, name: string, link: PageLink | undefined): string | null =>
-	link ? host.linkOf({ key: "", name, robux: 0, count: 0, last: 0, ...link }, link.list) : null
+	link ? host.linkOf({ key: "", name, robux: 0, count: 0, last: 0, ...link }) : null
 
 const linkedName = (name: string, link: string | null): Node | string =>
 	link ? html`<a class="btr-spending-link text-link" href="${link}">${name}</a>` : name
@@ -1191,24 +1189,10 @@ const render = (host: InsightsHost, data: InsightsAnswer, width: number, tables:
 	const { top } = data
 	const lists = html`<div class="btr-insights-lists"></div>`
 	lists.append(
-		topList(
-			host,
-			"Top experiences",
-			top.experiences,
-			"experience",
-			(entry) => ui.purchasesText(entry.count),
-			"first",
-		),
-		topList(
-			host,
-			"Top creators",
-			top.creators,
-			"creator",
-			(entry) => ui.purchasesText(entry.count),
-			"first",
-		),
-		topList(host, "Top items", top.items, "item", timesText, "first"),
-		topList(host, "Most bought", top.mostBought, "item", timesText, "first", "count"),
+		topList(host, "Top experiences", top.experiences, (entry) => ui.purchasesText(entry.count), "first"),
+		topList(host, "Top creators", top.creators, (entry) => ui.purchasesText(entry.count), "first"),
+		topList(host, "Top items", top.items, timesText, "first"),
+		topList(host, "Most bought", top.mostBought, timesText, "first", "count"),
 	)
 
 	const types = html`<section class="btr-insights-list">
@@ -1258,14 +1242,7 @@ const render = (host: InsightsHost, data: InsightsAnswer, width: number, tables:
 
 		if (data.sold.length) {
 			revenue.append(
-				topList(
-					host,
-					"Top selling items",
-					data.sold,
-					"item",
-					(entry) => ui.salesText(entry.count),
-					"second",
-				),
+				topList(host, "Top selling items", data.sold, (entry) => ui.salesText(entry.count), "second"),
 			)
 		}
 
@@ -1275,7 +1252,6 @@ const render = (host: InsightsHost, data: InsightsAnswer, width: number, tables:
 					host,
 					"Communities that paid you",
 					data.payers,
-					"community",
 					(entry) => ui.payoutsText(entry.count),
 					"second",
 				),

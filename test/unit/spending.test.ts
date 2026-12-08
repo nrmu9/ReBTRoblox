@@ -251,6 +251,15 @@ test("Experiences leave out purchases made outside one", () => {
 	)
 })
 
+test("Each list's entries say which list they belong to", () => {
+	assert.deepEqual(new Set(byCreator(RECORDS).map((entry) => entry.list)), new Set(["creator"]))
+	assert.deepEqual(new Set(byExperience(RECORDS).map((entry) => entry.list)), new Set(["experience"]))
+	assert.deepEqual(
+		byCreator(RECORDS).map((entry) => entry.type),
+		["Group", "User"],
+	)
+})
+
 test("Item types are totalled and named for showing", () => {
 	assert.deepEqual(byItemType(RECORDS)[0], { type: "GamePass", robux: 300, count: 2 })
 	assert.equal(itemTypeLabel("DeveloperProduct"), "Developer Product")

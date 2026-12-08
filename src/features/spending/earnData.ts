@@ -3,7 +3,9 @@ import {
 	byExperience,
 	groupBy,
 	itemTypeLabel,
-	type GroupTotal,
+	type CreatorGroup,
+	type ExperienceGroup,
+	type ItemGroup,
 	type SpendRecord,
 	type Total,
 } from "@/features/spending/data"
@@ -247,10 +249,11 @@ export const bySource = (records: readonly SpendRecord[]): SourceTotal[] => {
 
 export const itemKey = (type: string, id: number): string => `${type}:${id}`
 
-export const byItem = (records: readonly SpendRecord[]): GroupTotal[] =>
+export const byItem = (records: readonly SpendRecord[]): ItemGroup[] =>
 	groupBy(records, (record) =>
 		record.itemId && record.itemType
 			? {
+					list: "item",
 					key: itemKey(record.itemType, record.itemId),
 					id: record.itemId,
 					itemType: record.itemType,
@@ -261,16 +264,16 @@ export const byItem = (records: readonly SpendRecord[]): GroupTotal[] =>
 	)
 
 // The lists are of sales only, so each entry's count is a count of sales.
-export const byBuyer = (records: readonly SpendRecord[]): GroupTotal[] => byCreator(records.filter(isSale))
+export const byBuyer = (records: readonly SpendRecord[]): CreatorGroup[] => byCreator(records.filter(isSale))
 
-export const bySaleExperience = (records: readonly SpendRecord[]): GroupTotal[] =>
+export const bySaleExperience = (records: readonly SpendRecord[]): ExperienceGroup[] =>
 	byExperience(records.filter(isSale))
 
 /** Roblox names the paying community as the payout's agent. */
 export const isGroupPayout = (record: SpendRecord): boolean =>
 	record.kind === "GroupPayout" && record.creatorType === CreatorType.Group && !!record.creatorId
 
-export const byPayer = (records: readonly SpendRecord[]): GroupTotal[] =>
+export const byPayer = (records: readonly SpendRecord[]): CreatorGroup[] =>
 	byCreator(records.filter(isGroupPayout))
 
 export const kindLabel = (kind: string): string | undefined =>

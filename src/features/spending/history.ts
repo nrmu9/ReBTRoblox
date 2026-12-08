@@ -7,6 +7,8 @@ import {
 	monthKey,
 	newestFirst,
 	totalOf,
+	type ExperienceGroup,
+	type GroupSubject,
 	type GroupTotal,
 	type SpendRecord,
 	type Total,
@@ -476,13 +478,7 @@ export interface FlowNode extends Total {
 }
 
 /** Enough to find the page of a creator, experience or item, as the top lists link them. */
-export interface PageLink {
-	list: "creator" | "experience" | "item"
-	id: number
-	type?: "User" | "Group"
-	itemType?: string
-	placeId?: number
-}
+export type PageLink = GroupSubject
 
 export interface FlowOut extends FlowNode {
 	target: FlowTarget
@@ -599,7 +595,7 @@ export const robuxFlowOf = (
 	}
 }
 
-export interface EraLane extends GroupTotal {
+export type EraLane = ExperienceGroup & {
 	/** Robux and purchases in each month of the range, in order. */
 	months: Total[]
 }
@@ -841,7 +837,7 @@ const sentNode = (key: string, name: string, records: readonly SpendRecord[]): S
 		name: entry.name,
 		robux: entry.robux,
 		count: entry.count,
-		link: { list: "creator", id: entry.id, ...(entry.type && { type: entry.type }) },
+		link: { list: "creator", id: entry.id, type: entry.type },
 	}))
 
 	if (unnamed) {
