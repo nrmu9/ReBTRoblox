@@ -8,7 +8,6 @@ import {
 	readOrder,
 	saveOrder,
 	setHidden,
-	type NavListName,
 } from "@/features/navigation/navOrder"
 import { SETTINGS } from "@/platform/settings"
 import type { OpenSettingsModal } from "@/features/settingsPanel/state"
@@ -331,7 +330,9 @@ export const addNavigationEditor = (modal: OpenSettingsModal) => {
 		for (const { key, item } of items) {
 			const element = elementOf(key, item)
 			const name = itemName(key, item)
-			const shownNow = element ? !!element.enabled : !hiddenHere.includes(key)
+			const listedHidden = hiddenHere.includes(key)
+			// An item with its own switch can also sit in the hidden list, and either one hides it.
+			const shownNow = (element ? !!element.enabled : true) && !listedHidden
 
 			if (element) {
 				shown.add(element.name)
@@ -361,11 +362,25 @@ export const addNavigationEditor = (modal: OpenSettingsModal) => {
 			}
 
 			row.append(
-				eyeButton(name, shownNow, () =>
-					element
-						? element.setEnabled(!element.enabled)
-						: setHidden(list.name as NavListName, key, shownNow),
-				),
+				eyeButton(name, shownNow, () => {
+					if (shownNow) {
+						if (element) {
+							element.setEnabled(false)
+						} else {
+							setHidden(list.name, key, true)
+						}
+
+						return
+					}
+
+					if (listedHidden) {
+						setHidden(list.name, key, false)
+					}
+
+					if (element && !element.enabled) {
+						element.setEnabled(true)
+					}
+				}),
 			)
 
 			listElem.append(row)
