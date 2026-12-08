@@ -148,11 +148,6 @@ const readOutfit = (item: unknown): OutfitEntry | null =>
 		? { id: item["id"], name: item["name"] }
 		: null
 
-const field = (key: string) => (json: unknown) =>
-	isRecord(json) && key in json ? { model: json[key] } : null
-
-const SELECTION_TYPES = [0, 1, 2, 3, 4, 5]
-
 export const avatar = {
 	/** Avatar limits and defaults such as scales and accessory refinement bounds. */
 	rules: defineEndpoint({
@@ -213,29 +208,6 @@ export const avatar = {
 	outfit: defineEndpoint({
 		url: (p: { outfitId: number }) => `${AVATAR}/v3/outfits/${p.outfitId}/details`,
 		parse: readAppearance,
-	}),
-
-	/** The current avatar in the editor's own shape. */
-	look: defineEndpoint({
-		url: () => `${AVATAR}/v4/avatar`,
-		query: () => ({ selectionTypes: SELECTION_TYPES }),
-		parse: field("avatarModel"),
-	}),
-
-	outfitLook: defineEndpoint({
-		url: (p: { outfitId: number }) => `${AVATAR}/v4/outfits/${p.outfitId}/details`,
-		query: () => ({ checkAssetAvailability: true }),
-		parse: field("outfitModel"),
-	}),
-
-	/** Sets one part of a look. The editor sends several in a row. */
-	update: defineEndpoint({
-		method: "PATCH",
-		write: true,
-		what: "change your avatar",
-		url: () => `${AVATAR}/v4/avatar`,
-		body: (p: { update: object }) => p.update,
-		parse: (json) => ({ json }),
 	}),
 
 	setBodyColors: defineEndpoint({
