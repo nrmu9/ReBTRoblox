@@ -3,7 +3,7 @@ import { idsAt } from "@/features/activity/lists"
 import { backgroundScript } from "@/platform/messaging"
 import { SETTINGS } from "@/platform/settings"
 import type { ActivityUsage } from "@/features/activity/store"
-import { ofKinds, type ActivityEvent, type EventKind, type EventOfKind } from "@/features/activity/events"
+import type { ActivityEvent, EventKind, EventOfKind } from "@/features/activity/events"
 import { levelOf } from "@/features/activity/budget"
 import { storage } from "@/platform/extensionStorage"
 import { btrLocalStorage } from "@/platform/localStorage"
@@ -17,6 +17,10 @@ import {
 } from "@/features/activity/localData"
 
 // Page side of the activity database, which only the background opens.
+
+// Here rather than beside the event types so main.js doesn't hold the event readers.
+const ofKinds = <K extends EventKind>(events: readonly ActivityEvent[], kinds: readonly K[]) =>
+	events.filter((event): event is EventOfKind<K> => kinds.some((kind) => kind === event.kind))
 
 export const getActivityUsage = () => backgroundScript.ask("activityUsage")
 

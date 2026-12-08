@@ -203,10 +203,6 @@ export const isCountField = (field: ProfileField): field is CountField => isOneO
 export const isCountChange = (event: ProfileChangeEvent): event is CountChangeEvent =>
 	isCountField(event.field)
 
-/** The events of these kinds. */
-export const ofKinds = <K extends EventKind>(events: readonly ActivityEvent[], kinds: readonly K[]) =>
-	events.filter((event): event is EventOfKind<K> => kinds.some((kind) => kind === event.kind))
-
 const isString = (value: unknown): value is string => typeof value === "string"
 
 const isTime = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value)
