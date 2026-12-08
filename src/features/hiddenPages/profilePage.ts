@@ -18,6 +18,7 @@ import {
 } from "@/features/hiddenPages/parse"
 import { showJoinDate } from "@/features/profile/joinDate"
 import { req } from "@/dom/query"
+import { memberships } from "@/features/groups/memberships"
 import {
 	SECTION_HEADER,
 	SECTION_TITLE,
@@ -254,7 +255,7 @@ export const renderBannedProfile = async (userId: number) => {
 	)
 	void fillCards(
 		groups,
-		orNull(api.groups.rolesOf({ userId })).then((roles) => parseGroups(roles ?? [])),
+		memberships(userId, { reuse: false }).then((roles) => parseGroups(roles ?? [])),
 		(ids) => getIcons("GroupIcon", ids),
 	)
 	void fillCards(
