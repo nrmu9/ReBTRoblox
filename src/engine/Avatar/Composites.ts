@@ -3,6 +3,7 @@ import { AssetCache } from "@/engine/AssetCache"
 import { RBXAvatar } from "@/engine/Avatar/Avatar"
 import type { Mesh } from "@/engine/Parser/MeshParser"
 import { must } from "@/util"
+import { isMesh } from "@/engine/meshes"
 
 export interface CompositeSource {
 	toTexture(): THREE.Texture
@@ -105,7 +106,7 @@ export const RBXComposites = (() => {
 			}
 
 			this.scene.traverse((obj) => {
-				if (obj instanceof THREE.Mesh) {
+				if (isMesh(obj)) {
 					obj.geometry.dispose()
 					const material = obj.material as TexturedMaterial
 					material.map?.dispose()

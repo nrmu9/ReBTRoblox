@@ -616,7 +616,8 @@ const toTexture = (rgba: Uint8ClampedArray, colorSpace: THREE.ColorSpace = THREE
 	texture.minFilter = THREE.LinearMipmapLinearFilter
 	texture.generateMipmaps = true
 	texture.needsUpdate = true
-	texture.userData["shared"] = true
+	const userData: Record<string, unknown> = texture.userData
+	userData["shared"] = true
 	return texture
 }
 

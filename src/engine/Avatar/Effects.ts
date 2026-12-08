@@ -11,6 +11,8 @@ import {
 } from "@/engine/Dds"
 import { must } from "@/util"
 import { imageTexture } from "@/engine/imageTexture"
+import type { RBXCFrame } from "@/engine/Parser/ModelParser"
+import { isRecord } from "@/api/check"
 
 // Fire, Sparkles and Smoke, the older effects, become emitters shaped like them.
 
@@ -139,18 +141,39 @@ const childrenOf = (inst: Inst): readonly Inst[] => (inst.Children ?? []).map(vi
 const item = (value: unknown, index: number): unknown => (Array.isArray(value) ? value[index] : undefined)
 
 const range = (value: unknown, fallback: Range): Range =>
-	Array.isArray(value) && value.length === 2 ? [+value[0], +value[1]] : fallback
+	Array.isArray(value) && value.length === 2 ? [Number(value[0]), Number(value[1])] : fallback
+
+const isNumber = (value: unknown): value is number => typeof value === "number"
+
+const isPoint = (point: unknown): point is Sequence[number] =>
+	isRecord(point) &&
+	isNumber(point["Time"]) &&
+	isNumber(point["Value"]) &&
+	(point["Envelope"] === undefined || isNumber(point["Envelope"]))
+
+const isColorPoint = (point: unknown): point is ColorSequence[number] =>
+	isRecord(point) &&
+	isNumber(point["Time"]) &&
+	Array.isArray(point["Value"]) &&
+	point["Value"].length === 3 &&
+	point["Value"].every(isNumber)
+
+const isCFrame = (value: unknown): value is RBXCFrame =>
+	Array.isArray(value) && value.length === 12 && value.every(isNumber)
+
+const points = (value: unknown): Sequence | null =>
+	Array.isArray(value) && value.length > 0 && value.every(isPoint) ? value : null
 
 const sequence = (value: unknown, fallback: number): Sequence =>
-	Array.isArray(value) && value.length
-		? value
-		: [
-				{ Time: 0, Value: fallback },
-				{ Time: 1, Value: fallback },
-			]
+	points(value) ?? [
+		{ Time: 0, Value: fallback },
+		{ Time: 1, Value: fallback },
+	]
 
 const color3 = (value: unknown, fallback: [number, number, number] = [1, 1, 1]): [number, number, number] =>
-	Array.isArray(value) && value.length === 3 ? [+value[0], +value[1], +value[2]] : fallback
+	Array.isArray(value) && value.length === 3
+		? [Number(value[0]), Number(value[1]), Number(value[2])]
+		: fallback
 
 const flat = (rgb: [number, number, number]): ColorSequence => [
 	{ Time: 0, Value: rgb },
@@ -158,12 +181,12 @@ const flat = (rgb: [number, number, number]): ColorSequence => [
 ]
 
 const colorSequence = (value: unknown): ColorSequence =>
-	Array.isArray(value) && value.length ? value : flat([1, 1, 1])
+	Array.isArray(value) && value.length > 0 && value.every(isColorPoint) ? value : flat([1, 1, 1])
 
 const cframe = (value: unknown) => {
 	const matrix = new THREE.Matrix4()
 
-	if (Array.isArray(value) && value.length === 12) {
+	if (isCFrame(value)) {
 		const [x, y, z, r00, r01, r02, r10, r11, r12, r20, r21, r22] = value
 		matrix.set(r00, r01, r02, x, r10, r11, r12, y, r20, r21, r22, z, 0, 0, 0, 1)
 	}
@@ -374,7 +397,7 @@ const fromInstance = (
 
 	switch (inst["ClassName"]) {
 		case "ParticleEmitter": {
-			const squash = inst["Squash"]
+			const squash = points(inst["Squash"])
 
 			return {
 				kind: "particles",
@@ -399,13 +422,7 @@ const fromInstance = (
 				brightness: lit(+(inst["Brightness"] ?? 1), +(inst["LightInfluence"] ?? 0)),
 				orientation: +(inst["Orientation"] ?? 0),
 				zOffset: +(inst["ZOffset"] ?? 0),
-				squash:
-					Array.isArray(squash) &&
-					squash.some(
-						(point: { Value?: unknown; Envelope?: unknown }) => point.Value || point.Envelope,
-					)
-						? squash
-						: null,
+				squash: squash?.some((point) => point.Value || point.Envelope) ? squash : null,
 				locked: !!inst["LockedToPart"],
 				timeScale: +(inst["TimeScale"] ?? 1),
 				grid: FLIPBOOK_GRIDS[Number(inst["FlipbookLayout"] ?? 0)] ?? 1,

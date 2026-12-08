@@ -22,6 +22,7 @@ import { on, off } from "@/dom/events"
 import { menu, menuItem, type Menu } from "@/ui/menu"
 import { onOutsidePress } from "@/ui/layers"
 import type { RBXInstance } from "@/engine/Parser/ModelParser"
+import { isMesh, isSkinnedMesh } from "@/engine/meshes"
 
 type AvatarScene = InstanceType<typeof RBXScene.AvatarScene>
 type Avatar = AvatarScene["avatar"]
@@ -721,7 +722,7 @@ export class AvatarPreviewer extends EventEmitter {
 						if (this.loadingAnim || !current) {
 							return
 						}
-						let animId
+						let animId: AnimId | undefined
 
 						if (isIn(R15Anims, current.id)) {
 							const roll = Math.random()
@@ -1624,7 +1625,7 @@ export class ItemPreviewer extends AvatarPreviewer {
 	addBundleAnimation(assetId: AnimId, animType: string, assetName?: string) {
 		let bundleType = animType
 		let isAlt = false
-		let altText
+		let altText: string | undefined
 
 		if (animType === "pose") {
 			isAlt = true
@@ -1830,7 +1831,7 @@ export const HoverPreview = (() => {
 
 			const expandBy = (object: THREE.Object3D) => {
 				if (
-					object instanceof THREE.Mesh &&
+					isMesh(object) &&
 					object.geometry instanceof THREE.BufferGeometry &&
 					object.geometry.getAttribute("position")
 				) {
@@ -1841,7 +1842,7 @@ export const HoverPreview = (() => {
 
 						// Rigid parts are SkinnedMesh with no skinning attributes, which applyBoneTransform reads.
 						if (
-							object instanceof THREE.SkinnedMesh &&
+							isSkinnedMesh(object) &&
 							object.isSkinnedMesh &&
 							object.geometry.getAttribute("skinIndex")
 						) {

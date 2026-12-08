@@ -37,8 +37,8 @@ const uriOf = (value: unknown): string => {
 }
 
 const rgb = (value: unknown, fallback: RGB): RGB =>
-	Array.isArray(value) && value.length === 3 && value.every((x) => Number.isFinite(+x))
-		? [+value[0], +value[1], +value[2]]
+	Array.isArray(value) && value.length === 3 && value.every((x) => Number.isFinite(Number(x)))
+		? [Number(value[0]), Number(value[1]), Number(value[2])]
 		: fallback
 
 /** A SurfaceAppearance instance, whose properties are its own fields. */

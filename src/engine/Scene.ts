@@ -431,7 +431,7 @@ export const RBXScene = (() => {
 
 					const uniforms = (material as Partial<THREE.ShaderMaterial>).uniforms
 
-					for (const uniform of Object.values(uniforms ?? {})) {
+					for (const uniform of Object.values<{ value: unknown }>(uniforms ?? {})) {
 						if (uniform?.value instanceof THREE.Texture) {
 							textures.add(uniform.value)
 						}

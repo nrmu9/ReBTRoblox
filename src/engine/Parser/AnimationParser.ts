@@ -73,7 +73,7 @@ const numberOf = (value: unknown): number | undefined => (typeof value === "numb
 export const RBXAnimationParser = {
 	CFrameToQuat(cf: CFrameTuple): QuatTuple {
 		const trace = cf[3] + cf[7] + cf[11]
-		let qw, qx, qy, qz
+		let qw: number, qx: number, qy: number, qz: number
 
 		if (trace > 0) {
 			const S = Math.sqrt(1 + trace) * 2

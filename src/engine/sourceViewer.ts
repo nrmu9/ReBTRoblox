@@ -805,7 +805,7 @@ export const SourceViewer = (() => {
 				if (textType === "text" || textType === "property") {
 					const lastIndex = ParseRegex.lastIndex
 
-					let peek, peekType
+					let peek: string | null, peekType: TextType | null
 					do {
 						;[peek, peekType] = nextToken()
 					} while (peekType === "whitespace" || peekType === "comment")

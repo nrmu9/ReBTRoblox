@@ -142,8 +142,8 @@ export const RBXMeshParser = {
 
 		const begin = reader.GetIndex()
 
-		let headerSize
-		let vertexSize
+		let headerSize: number
+		let vertexSize: number
 		let faceSize = 12
 		let lodSize = 4
 		let nameTableSize = 0
@@ -151,8 +151,8 @@ export const RBXMeshParser = {
 		let facsDataSize = 0
 
 		let lodCount = 0
-		let vertexCount
-		let faceCount
+		let vertexCount: number
+		let faceCount: number
 		let boneCount = 0
 		let subsetCount = 0
 
@@ -317,7 +317,7 @@ export const RBXMeshParser = {
 		if (boneCount > 0) {
 			const nameTableStart = reader.GetIndex() + boneCount * 60
 
-			mesh.bones = new Array(boneCount)
+			mesh.bones = new Array<MeshBone>(boneCount)
 
 			for (let i = 0; i < boneCount; i++) {
 				const bone: MeshBone = {}
@@ -559,7 +559,7 @@ export const RBXMeshParser = {
 
 							const numBones = chunk.UInt32LE()
 
-							const bones = (mesh.bones = new Array(numBones))
+							const bones = (mesh.bones = new Array<MeshBone>(numBones))
 							const nameTableOffset = chunk.GetIndex() + numBones * 60 + 4
 
 							for (let i = 0; i < numBones; i++) {

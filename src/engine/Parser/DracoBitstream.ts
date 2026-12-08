@@ -7,6 +7,16 @@ type Point = [number, number]
 /** Draco writes into plain and typed arrays interchangeably. */
 type NumArray = { [index: number]: number; length: number }
 
+/** Undoes a prediction transform for one entry's components. */
+type ComputeOriginalValue = (
+	predictedArray: NumArray,
+	predictedIndex: number,
+	corrArray: NumArray,
+	corrIndex: number,
+	outputArray: NumArray,
+	outputIndex: number,
+) => void
+
 export interface DracoAttribute {
 	attributeType: number
 	dataType: number
@@ -196,7 +206,7 @@ export const DracoBitstream = {
 			const numPoints = (parser.numPoints = this.LEB128(stream))
 			const connectivityMethod = (parser.connectivityMethod = stream.UInt8())
 
-			const faces = (parser.faces = new Array(numFaces * 3))
+			const faces = (parser.faces = new Array<number>(numFaces * 3))
 
 			if (connectivityMethod === SEQUENTIAL_COMPRESSED_INDICES) {
 				throw "draco compressed indices not implemented"
@@ -272,7 +282,7 @@ export const DracoBitstream = {
 		for (const decoder of decoders) {
 			const numAttributes = this.LEB128(stream)
 
-			const attributes = (decoder.attributes = new Array(numAttributes))
+			const attributes = (decoder.attributes = new Array<DracoAttribute>(numAttributes))
 
 			for (let j = 0; j < numAttributes; j++) {
 				const attributeType = stream.UInt8()
@@ -302,7 +312,7 @@ export const DracoBitstream = {
 	generateSequence(parser: DracoParser, encoderMethod: number) {
 		if (encoderMethod === MESH_SEQUENTIAL_ENCODING) {
 			for (const decoder of parser.decoders) {
-				const pointIds = (decoder.pointIds = new Array(parser.numPoints))
+				const pointIds = (decoder.pointIds = new Array<number>(parser.numPoints))
 
 				for (let i = 0; i < parser.numPoints; i++) {
 					pointIds[i] = i
@@ -397,7 +407,7 @@ export const DracoBitstream = {
 	) {
 		// SequentialIntegerAttributeDecoder::DecodeValues
 		const predictionScheme = (attribute.predictionScheme = stream.UInt8())
-		let predictionTransformType
+		let predictionTransformType: number | undefined
 
 		// Draco writes the transform type whenever the scheme is not NONE.
 		if (predictionScheme !== PREDICTION_NONE) {
@@ -418,7 +428,7 @@ export const DracoBitstream = {
 		}
 
 		const numValues = numEntries * numComponents
-		const output = (attribute.output = new Array(numValues))
+		const output = (attribute.output = new Array<number>(numValues))
 
 		if (compressed > 0) {
 			this.decodeSymbols(stream, parser, numValues, numComponents, output)
@@ -457,7 +467,7 @@ export const DracoBitstream = {
 			predictionTransformType !== PREDICTION_TRANSFORM_NORMAL_OCTAHEDRON_CANONICALIZED
 		) {
 			for (let i = 0; i < output.length; i++) {
-				let value = output[i]
+				const value = output[i] ?? 0
 				output[i] = value & 1 ? -(value >>> 1) - 1 : value >>> 1
 			}
 		}
@@ -570,7 +580,7 @@ export const DracoBitstream = {
 		predictionTransformType: number,
 		output: NumArray,
 	) {
-		let computeOriginalValue
+		let computeOriginalValue: ComputeOriginalValue
 
 		if (predictionTransformType === PREDICTION_TRANSFORM_WRAP) {
 			const wrapMax = attribute.wrapMax
@@ -610,7 +620,7 @@ export const DracoBitstream = {
 			let centerValue = maxValue / 2
 
 			const invertDiamond = (s: number, t: number): Point => {
-				let sign_s, sign_t
+				let sign_s: number, sign_t: number
 
 				if (s >= 0 && t >= 0) {
 					sign_s = 1
@@ -744,7 +754,7 @@ export const DracoBitstream = {
 		}
 
 		if (predictionScheme === PREDICTION_DIFFERENCE) {
-			const zeroValues = new Array(numComponents).fill(0)
+			const zeroValues = new Array<number>(numComponents).fill(0)
 
 			computeOriginalValue(zeroValues, 0, output, 0, output, 0)
 
@@ -866,7 +876,7 @@ export const DracoBitstream = {
 	LEB128(stream: ByteReader) {
 		let result = 0
 		let shift = 0
-		let value
+		let value: number
 
 		do {
 			value = stream.UInt8()

@@ -45,6 +45,8 @@ import type { Mesh, MeshBone } from "@/engine/Parser/MeshParser"
 import type { PoseClip } from "@/engine/Parser/AnimationParser"
 import type { CFrameTuple, UVBox, Vector3Tuple } from "@/engine/types"
 import { MINUTE } from "@/util/time"
+import { isMesh } from "@/engine/meshes"
+import { readUnknown } from "@/util/unknown"
 
 const APPEARANCE_RECHECK = 250
 const LAYERED_FIT_KEPT_FOR = 5 * MINUTE
@@ -418,7 +420,7 @@ export const RBXAvatar = (() => {
 		for (const slot of TEXTURE_SLOTS) {
 			const texture = slots[slot]
 
-			if (texture && !texture.userData["shared"]) {
+			if (texture && !readUnknown(texture.userData, "shared")) {
 				texture.dispose()
 			}
 		}
@@ -3293,7 +3295,7 @@ export const RBXAvatar = (() => {
 			this.shouldRefreshRig = false
 
 			const recDispose = (tar: THREE.Object3D) => {
-				if (tar instanceof THREE.Mesh) {
+				if (isMesh(tar)) {
 					tar.geometry?.dispose()
 					;(tar.material as THREE.Material | null)?.dispose()
 				}
@@ -4903,7 +4905,7 @@ export const RBXAvatar = (() => {
 				if (matches.length >= 2) {
 					// Several match: pick the one closest to where the part should be.
 					let closestDistance = Infinity
-					let closest
+					let closest: (typeof matches)[number] | undefined
 
 					for (const match of matches) {
 						const distance = distanceTo(match.group, part.layeredMatrix)
@@ -5127,7 +5129,7 @@ export const RBXAvatar = (() => {
 				if (matches.length >= 2) {
 					// Several match: pick the one closest to where the part should be.
 					let closestDistance = Infinity
-					let closest
+					let closest: (typeof matches)[number] | undefined
 
 					for (const match of matches) {
 						const distance = distanceTo(match.group, obj.layeredMatrix)

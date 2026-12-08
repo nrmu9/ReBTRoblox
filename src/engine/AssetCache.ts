@@ -155,7 +155,7 @@ export const AssetCache = (() => {
 		}
 
 		let urlParams: URLSearchParams | undefined
-		let urlInfo
+		let urlInfo: URL | undefined
 
 		try {
 			urlInfo = new URL(url)

@@ -320,7 +320,7 @@ export class RBXInstance {
 		assert(type != null || value == null, "type cant be null")
 		assert(type == null || isDataType(type), `invalid type ${type}`)
 
-		const canSet = name !== "Children" && name !== "Properties" && !(name in Object.getPrototypeOf(this))
+		const canSet = name !== "Children" && name !== "Properties" && !(name in RBXInstance.prototype)
 
 		if (type != null && value != null) {
 			this.Properties[name] = { type, value }
@@ -439,8 +439,8 @@ const RBXBinaryParser = {
 		reader.Jump(8)
 
 		const parser: BinaryParserState = {
-			instances: new Array(instanceCount),
-			types: new Array(typeCount),
+			instances: new Array<RBXInstance>(instanceCount),
+			types: new Array<BinaryType>(typeCount),
 			sharedStrings: [],
 
 			arrays: [],
@@ -451,7 +451,7 @@ const RBXBinaryParser = {
 		}
 
 		for (let i = 0; i < 10; i++) {
-			parser.arrays.push(new Array(256))
+			parser.arrays.push(new Array<number>(256))
 		}
 
 		const chunks: {
@@ -504,7 +504,7 @@ const RBXBinaryParser = {
 
 			onProgress?.(0)
 			for (const [i, { chunkType, comLength, decomLength, dataStartIndex }] of chunks.entries()) {
-				let data
+				let data: Uint8Array
 
 				reader.SetIndex(dataStartIndex)
 
@@ -1184,7 +1184,7 @@ const RBXXmlParser = {
 				continue
 			}
 			const md5 = child.getAttribute("md5") ?? ""
-			let value
+			let value: string | undefined
 
 			try {
 				value = window.atob((child.textContent ?? "").trim())
