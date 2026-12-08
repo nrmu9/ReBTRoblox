@@ -28,6 +28,16 @@ export function req(root: ParentNode, selector: string): Element {
 	return found
 }
 
+/** An event target as a node, or null for a window or another target outside the DOM tree. */
+export const nodeOf = (target: EventTarget | null): Node | null => (target instanceof Node ? target : null)
+
+/** The closest match to an event target, or null when the target isn't an element. */
+export function closestTo<S extends string>(target: EventTarget | null, selector: S): Found<S> | null
+export function closestTo<E extends Element>(target: EventTarget | null, selector: string): E | null
+export function closestTo(target: EventTarget | null, selector: string): Element | null {
+	return target instanceof Element ? target.closest(selector) : null
+}
+
 /** Returns an array because Firefox content scripts can't always iterate a NodeList. */
 export function findAll<S extends string>(root: ParentNode, selector: S): Found<S>[]
 export function findAll<E extends Element>(root: ParentNode, selector: string): E[]

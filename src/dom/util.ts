@@ -1,5 +1,11 @@
 import { onBatch } from "@/dom/watch/engine"
 
+/** This document's navigation timing. Null where there is none, as in Node. */
+export const navigationEntry = (): PerformanceNavigationTiming | null => {
+	const entry = performance.getEntriesByType("navigation")[0]
+	return entry && entry instanceof PerformanceNavigationTiming ? entry : null
+}
+
 export const nextMicrotask = <A extends unknown[]>(fn: (...args: A) => void, ...args: A): void =>
 	queueMicrotask(() => fn(...args))
 

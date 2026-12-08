@@ -15,7 +15,7 @@ export interface LegacyPager extends HTMLElement {
 
 /** Arrows around a page box and the total. Hidden below two pages. */
 export function createPager(): LegacyPager {
-	const pager = html` <div class="btr-pager-holder">
+	const holder = html` <div class="btr-pager-holder">
 		<ul class="btr-pager">
 			<li class="btr-pager-prev">
 				<button class="btn-generic-left-sm">
@@ -31,7 +31,7 @@ export function createPager(): LegacyPager {
 				</button>
 			</li>
 		</ul>
-	</div>` as LegacyPager
+	</div>`
 
 	const box = textInput({
 		label: "Page",
@@ -41,33 +41,33 @@ export function createPager(): LegacyPager {
 		className: "btr-pager-box",
 	})
 	box.input.classList.add("btr-pager-cur")
-	req(pager, ".btr-pager-mid > span").after(box.element)
+	req(holder, ".btr-pager-mid > span").after(box.element)
 
-	const prev = req(pager, ".btr-pager-prev button")
-	const next = req(pager, ".btr-pager-next button")
-	const tot = req(pager, ".btr-pager-total")
+	const prev = req(holder, ".btr-pager-prev button")
+	const next = req(holder, ".btr-pager-next button")
+	const tot = req(holder, ".btr-pager-total")
 	const cur = box.input
 
 	// Sized by digit count so it needs no layout and fits before the pager is on the page.
 	const fit = () => (cur.style.width = `${Math.min(6, Math.max(1, cur.value.length))}ch`)
 
-	pager.curPage = 1
-	pager.maxPage = 1
-
-	pager.setPage = (page) => {
-		pager.curPage = page
-		cur.value = String(page)
-		fit()
-		prev.disabled = page <= 1
-		next.disabled = page >= pager.maxPage
-	}
-
-	pager.setMaxPage = (maxPage) => {
-		pager.maxPage = maxPage
-		tot.textContent = String(maxPage)
-		pager.style.display = maxPage < 2 ? "none" : ""
-		next.disabled = pager.curPage >= maxPage
-	}
+	const pager: LegacyPager = Object.assign(holder, {
+		curPage: 1,
+		maxPage: 1,
+		setPage: (page: number) => {
+			pager.curPage = page
+			cur.value = String(page)
+			fit()
+			prev.disabled = page <= 1
+			next.disabled = page >= pager.maxPage
+		},
+		setMaxPage: (maxPage: number) => {
+			pager.maxPage = maxPage
+			tot.textContent = String(maxPage)
+			pager.style.display = maxPage < 2 ? "none" : ""
+			next.disabled = pager.curPage >= maxPage
+		},
+	})
 
 	pager.setPage(1)
 	pager.setMaxPage(1)

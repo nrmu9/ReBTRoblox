@@ -1,4 +1,8 @@
-import { assert } from "@/util"
+import { toArray } from "@/dom/query"
+import { assert, must } from "@/util"
+
+/** cloneNode typed as what it copies. */
+export const cloneOf = <T extends Node>(node: T): T => node.cloneNode(true) as T
 
 /** A line break inside text becomes a space as in HTML. One beside a tag is indentation and is dropped. */
 export const markupWithMarkers = (parts: readonly string[]) => {
@@ -49,22 +53,14 @@ const findSlots = (node: Node, path: number[], slots: Slot[]): void => {
 	}
 
 	if (node instanceof Element) {
-		const attributes = node.attributes
-
-		for (let index = 0; index < attributes.length; index++) {
-			const attr = attributes[index] as Attr
-
+		for (const attr of toArray(node.attributes)) {
 			if (!attr.name.toLowerCase().startsWith("on") && attr.value.includes("!btr")) {
 				slots.push({ path, attribute: attr.name })
 			}
 		}
 	}
 
-	const children = node.childNodes
-
-	for (let index = 0; index < children.length; index++) {
-		findSlots(children[index] as Node, [...path, index], slots)
-	}
+	toArray(node.childNodes).forEach((child, index) => findSlots(child, [...path, index], slots))
 }
 
 /** Values never reach the parser. DOMParser is used because stores flag markup assigned to elements. */
@@ -102,14 +98,14 @@ export const htmltemplate = function (
 	...args: unknown[]
 ): HTMLTemplateElement {
 	const { template, slots } = parsedFor(pieces)
-	const copy = template.cloneNode(true) as HTMLTemplateElement
+	const copy = cloneOf(template)
 	const fill = (value: string) => value.replace(MARKER, (_, i: string) => String(args[parseInt(i, 10)]))
 
 	for (const { path, attribute } of slots) {
 		let node: Node = copy.content
 
 		for (const index of path) {
-			node = node.childNodes[index] as Node
+			node = must(node.childNodes[index], "template slot")
 		}
 
 		if (attribute === null) {
@@ -117,11 +113,11 @@ export const htmltemplate = function (
 			continue
 		}
 
-		const element = node as Element
-		const filled = fill(element.getAttribute(attribute) ?? "")
+		assert(node instanceof Element, "template attribute slot is not an element")
+		const filled = fill(node.getAttribute(attribute) ?? "")
 
 		// A value can't add markup, but an address made from one could still run script.
-		element.setAttribute(
+		node.setAttribute(
 			attribute,
 			URL_ATTRIBUTES.has(attribute.toLowerCase()) && isUnsafeUrl(filled) ? "#" : filled,
 		)
@@ -140,5 +136,5 @@ export const html = function <T extends Element = HTMLElement>(
 	assert(elem, "html template produced no node")
 	elem.remove()
 
-	return elem as unknown as T
+	return elem as T
 }

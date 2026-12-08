@@ -28,7 +28,7 @@ export const chip = (options: ChipOptions): HTMLButtonElement => {
 	element.prepend(stateLayer())
 
 	if (options.leading) {
-		element.lastElementChild!.before(options.leading)
+		req(element, "> .btr-chip-label").before(options.leading)
 	}
 
 	if (options.pressed !== undefined) {

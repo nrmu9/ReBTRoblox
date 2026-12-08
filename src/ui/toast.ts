@@ -4,6 +4,7 @@ import { button, roundButton } from "@/ui/button"
 import { showPopup } from "@/ui/layers"
 import type { BtrClass } from "@/ui/types"
 import { on } from "@/dom/events"
+import { must } from "@/util"
 
 /** The one corner every notice stacks in, newest at the bottom. */
 export const toastArea = (): HTMLElement => {
@@ -93,7 +94,7 @@ export const toast = (options: ToastOptions): Toast => {
 		text.textContent = next
 		run = action?.run ?? null
 		actionButton.hidden = !action
-		actionButton.lastElementChild!.textContent = action?.label ?? ""
+		must(actionButton.lastElementChild, "toast action label").textContent = action?.label ?? ""
 		restart()
 	}
 

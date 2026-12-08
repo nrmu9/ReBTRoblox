@@ -1,5 +1,5 @@
 import { UI_LOCALE } from "@/util/date"
-import { applyUnknown } from "@/util/unknown"
+import { applyUnknown, getUnknown } from "@/util/unknown"
 
 export function assert(value: unknown, ...args: unknown[]): asserts value {
 	if (!value) {
@@ -14,6 +14,12 @@ export const must = <T>(value: T | null | undefined, what = "value"): T => {
 	}
 
 	return value
+}
+
+/** A thrown value's message. Read by shape, as an error from another realm isn't instanceof Error. */
+export const messageOf = (error: unknown): string => {
+	const message = typeof error === "object" && error !== null ? getUnknown(error, "message") : undefined
+	return typeof message === "string" ? message : String(error)
 }
 
 export const assertWarn = <T>(value: T, ...args: unknown[]): T => {

@@ -4,6 +4,8 @@ import { exit } from "@/ui/motion"
 import { STATE_LAYER } from "@/ui/stateLayer"
 import type { BtrClass } from "@/ui/types"
 import { on } from "@/dom/events"
+import { nodeOf } from "@/dom/query"
+import { must } from "@/util"
 
 const MENU =
 	"btr-menu foundation-web-menu bg-surface-100 stroke-standard stroke-default shadow-transient-high radius-large"
@@ -115,7 +117,7 @@ export const menu = (anchor: HTMLElement, children: readonly Node[], options: Me
 		<div class="padding-small flex flex-col"></div>
 	</div>`
 
-	element.firstElementChild!.append(...children)
+	must(element.firstElementChild, "menu body").append(...children)
 
 	if (options.className) {
 		element.classList.add(options.className)
@@ -155,7 +157,7 @@ export const menu = (anchor: HTMLElement, children: readonly Node[], options: Me
 		close()
 		anchor.focus()
 	}, lifetime.signal)
-	document.addEventListener("scroll", (ev) => !element.contains(ev.target as Node) && close(), {
+	document.addEventListener("scroll", (ev) => !element.contains(nodeOf(ev.target)) && close(), {
 		capture: true,
 		signal: lifetime.signal,
 	})

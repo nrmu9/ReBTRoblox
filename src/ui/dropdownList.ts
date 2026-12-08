@@ -1,6 +1,7 @@
 import { html } from "@/dom/html"
 import { on } from "@/dom/events"
-import { req } from "@/dom/query"
+import { nodeOf, req, toArray } from "@/dom/query"
+import { must } from "@/util"
 import type { DropdownSize } from "@/ui/dropdown"
 import { onEscape, onOutsidePress, showPopup } from "@/ui/layers"
 import { STATE_LAYER } from "@/ui/stateLayer"
@@ -43,7 +44,7 @@ export const typeahead = () => {
 			timer = setTimeout(() => (search = ""), 1000)
 
 			const repeated = search.length > 1 && search.split("").every((char) => char === search[0])
-			const wanted = (repeated ? search[0]! : search).toLowerCase()
+			const wanted = (repeated ? search.charAt(0) : search).toLowerCase()
 			const start = Math.max(current === undefined ? 0 : items.indexOf(current), 0)
 			let order = [...items.slice(start), ...items.slice(0, start)]
 
@@ -126,7 +127,8 @@ export const openList = (options: ListOptions): OpenList => {
 	const enabled = () => items.filter((item) => item.getAttribute("aria-disabled") !== "true")
 	const focus = (item: HTMLElement | undefined) => item?.focus({ preventScroll: true })
 	const reveal = (item: HTMLElement | undefined) => item?.scrollIntoView({ block: "nearest" })
-	const pick = (item: HTMLButtonElement) => options.choose(choices[items.indexOf(item)]!)
+	const pick = (item: HTMLButtonElement) => options.choose(must(choices[items.indexOf(item)], "choice"))
+	const focusedAt = () => items.findIndex((item) => item === document.activeElement)
 
 	/** What the list shows, so it redraws only when that changed. */
 	const shape = () =>
@@ -150,9 +152,7 @@ export const openList = (options: ListOptions): OpenList => {
 		let group = menu.appendChild(html`<div role="group" class="padding-small"></div>`)
 		let section: Element | null = null
 
-		// By index because Firefox content scripts can't iterate page DOM lists.
-		for (let index = 0; index < select.options.length; index++) {
-			const option = select.options[index]!
+		toArray(select.options).forEach((option, index) => {
 			const picked = index === select.selectedIndex
 			const optgroup = option.parentElement instanceof HTMLOptGroupElement ? option.parentElement : null
 
@@ -204,12 +204,12 @@ export const openList = (options: ListOptions): OpenList => {
 			items.push(item)
 			choices.push(option)
 			group.append(item)
-		}
+		})
 	}
 
 	// On the list rather than each item so a redraw keeps them.
 	const itemOf = (target: EventTarget | null) =>
-		items.find((item) => item === target || item.contains(target as Node))
+		items.find((item) => item === target || item.contains(nodeOf(target)))
 
 	// Hover moves the highlight as in Radix, so the keys go on from there. Leaving drops it.
 	on(
@@ -221,20 +221,15 @@ export const openList = (options: ListOptions): OpenList => {
 
 			if (item && item.getAttribute("aria-disabled") !== "true" && document.activeElement !== item) {
 				focus(item)
-			} else if (!item && items.includes(document.activeElement as HTMLButtonElement)) {
+			} else if (!item && focusedAt() >= 0) {
 				focus(list)
 			}
 		},
 		{ signal },
 	)
-	on(
-		list,
-		"pointerleave",
-		() => items.includes(document.activeElement as HTMLButtonElement) && focus(list),
-		{
-			signal,
-		},
-	)
+	on(list, "pointerleave", () => focusedAt() >= 0 && focus(list), {
+		signal,
+	})
 	on(list, "pointerdown", (ev: PointerEvent) => (pointer = ev.pointerType), { signal })
 	// A mouse picks on release, so pressing on the trigger and letting go on a choice picks it.
 	on(
@@ -264,8 +259,10 @@ export const openList = (options: ListOptions): OpenList => {
 
 	const move = (from: number, step: number) => {
 		for (let index = from + step; index >= 0 && index < items.length; index += step) {
-			if (items[index]!.getAttribute("aria-disabled") !== "true") {
-				items[index]!.focus()
+			const item = items[index]
+
+			if (item && item.getAttribute("aria-disabled") !== "true") {
+				item.focus()
 				return
 			}
 		}
@@ -275,7 +272,8 @@ export const openList = (options: ListOptions): OpenList => {
 		list,
 		"keydown",
 		(ev: KeyboardEvent) => {
-			const at = items.indexOf(document.activeElement as HTMLButtonElement)
+			const at = focusedAt()
+			const current = items[at]
 			const typing = search.typing
 
 			if (isTyping(ev)) {
@@ -283,14 +281,14 @@ export const openList = (options: ListOptions): OpenList => {
 					ev.key,
 					enabled(),
 					(item) => item.textContent?.trim() ?? "",
-					items[at],
+					current,
 				)
 				focus(found)
 				reveal(found)
 			}
 
-			if ((ev.key === "Enter" || (ev.key === " " && !typing)) && at >= 0) {
-				pick(items[at]!)
+			if ((ev.key === "Enter" || (ev.key === " " && !typing)) && current) {
+				pick(current)
 			} else if (ev.key === "ArrowDown") {
 				move(at, 1)
 			} else if (ev.key === "ArrowUp") {
@@ -343,7 +341,7 @@ export const openList = (options: ListOptions): OpenList => {
 
 	// The page under the list doesn't scroll, as Radix locks it.
 	const still = (ev: Event) => {
-		const inside = menu.contains(ev.target as Node) && menu.scrollHeight > menu.clientHeight
+		const inside = menu.contains(nodeOf(ev.target)) && menu.scrollHeight > menu.clientHeight
 
 		if (!inside && ev.cancelable) {
 			ev.preventDefault()
@@ -352,7 +350,7 @@ export const openList = (options: ListOptions): OpenList => {
 
 	document.addEventListener("wheel", still, { capture: true, passive: false, signal })
 	document.addEventListener("touchmove", still, { capture: true, passive: false, signal })
-	document.addEventListener("scroll", (ev) => !list.contains(ev.target as Node) && options.close(), {
+	document.addEventListener("scroll", (ev) => !list.contains(nodeOf(ev.target)) && options.close(), {
 		capture: true,
 		signal,
 	})
@@ -367,7 +365,7 @@ export const openList = (options: ListOptions): OpenList => {
 				return
 			}
 
-			const was = choices[items.indexOf(document.activeElement as HTMLButtonElement)]
+			const was = choices[focusedAt()]
 			draw()
 			const again = (was && items[choices.indexOf(was)]) ?? items[select.selectedIndex] ?? enabled()[0]
 			focus(again ?? list)

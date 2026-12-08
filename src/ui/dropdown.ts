@@ -1,6 +1,6 @@
 import { html } from "@/dom/html"
 import { on } from "@/dom/events"
-import { req } from "@/dom/query"
+import { req, toArray } from "@/dom/query"
 import { observe } from "@/dom/watch"
 import { INPUT_BOX, INPUT_HEIGHTS, INPUT_TEXT, type InputSize } from "@/ui/inputClasses"
 import { exit } from "@/ui/motion"
@@ -106,19 +106,9 @@ export const dropdownFor = (select: HTMLSelectElement, options: DropdownForOptio
 		element.classList.add(options.className)
 	}
 
-	const inert = () => {
-		if (select.disabled) {
-			return true
-		}
-
-		for (let index = 0; index < select.options.length; index++) {
-			if (index !== select.selectedIndex && !select.options[index]!.disabled) {
-				return false
-			}
-		}
-
-		return true
-	}
+	const inert = () =>
+		select.disabled ||
+		toArray(select.options).every((option, index) => index === select.selectedIndex || option.disabled)
 
 	// Writes only what changed because a list watching its section would see each write.
 	const sync = () => {
@@ -243,10 +233,7 @@ export const dropdownFor = (select: HTMLSelectElement, options: DropdownForOptio
 		const typing = search.typing
 
 		if (!shown && ev.key.length === 1 && !ev.ctrlKey && !ev.metaKey && !ev.altKey) {
-			const choices = Array.prototype.filter.call(
-				select.options,
-				(option: HTMLOptionElement) => !option.disabled,
-			) as HTMLOptionElement[]
+			const choices = toArray(select.options).filter((option) => !option.disabled)
 			const found = search.next(ev.key, choices, optionText, select.options[select.selectedIndex])
 
 			if (found) {

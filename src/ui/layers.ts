@@ -1,3 +1,4 @@
+import { nodeOf } from "@/dom/query"
 import { createLayerStack, trapTarget } from "@/ui/layerStack"
 
 type EscapeHandler = (ev: KeyboardEvent) => void
@@ -57,7 +58,7 @@ export const tabStops = (root: ParentNode): HTMLElement[] =>
 	Array.from(root.querySelectorAll<HTMLElement>(TABBABLE)).filter(
 		(element) =>
 			element.tabIndex >= 0 &&
-			!(element as HTMLButtonElement).disabled &&
+			!("disabled" in element && element.disabled === true) &&
 			element.getClientRects().length > 0,
 	)
 
@@ -72,7 +73,7 @@ export const trapFocus = (root: HTMLElement, signal: AbortSignal): void => {
 			const stops = tabStops(root)
 			const target = trapTarget(
 				stops.length,
-				stops.indexOf(document.activeElement as HTMLElement),
+				stops.findIndex((stop) => stop === document.activeElement),
 				ev.shiftKey,
 			)
 
@@ -122,7 +123,7 @@ export const onOutsidePress = (
 	document.addEventListener(
 		"pointerdown",
 		(ev: PointerEvent) => {
-			if (!inside.some((element) => element.contains(ev.target as Node))) {
+			if (!inside.some((element) => element.contains(nodeOf(ev.target)))) {
 				callback(ev)
 			}
 		},
