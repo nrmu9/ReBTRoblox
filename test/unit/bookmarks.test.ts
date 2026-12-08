@@ -28,6 +28,7 @@ import {
 	topicIdOf,
 	withBookmarkRows,
 } from "@/features/bookmarks/rowKeys"
+import { field, isId } from "@/api/check"
 
 const game = (universeId: number, name = `Game ${universeId}`): Bookmark => ({
 	universeId,
@@ -52,12 +53,7 @@ const olderBuildReads = (value: string): number[] => {
 	for (const entry of Array.isArray(list) ? list.slice(0, 200) : []) {
 		const [universeId, rootPlaceId] = Array.isArray(entry) ? entry : []
 
-		if (
-			Number.isSafeInteger(universeId) &&
-			universeId > 0 &&
-			Number.isSafeInteger(rootPlaceId) &&
-			rootPlaceId > 0
-		) {
+		if (isId(universeId) && isId(rootPlaceId)) {
 			seen.add(universeId)
 		}
 	}
@@ -320,8 +316,17 @@ const homeAnswer = () => ({
 	contentMetadata: { Game: { 2: { universeId: 2, name: "Roblox's own copy" } } },
 })
 
+const listIn = (json: unknown, key: string): unknown[] => {
+	const list = field(json, key)
+	return Array.isArray(list) ? list : []
+}
+
+const sortsOf = (json: unknown) => listIn(json, "sorts")
+
+const gameOf = (json: unknown, id: number) => field(json, "contentMetadata", "Game", String(id))
+
 test("each list with games is a row right after Continue, in the lists' order, with Roblox's game details kept", () => {
-	const json: any = homeAnswer()
+	const json = homeAnswer()
 	const stats = new Map([[1, { name: "Fresh name", playerCount: 5, totalUpVotes: 9, totalDownVotes: 1 }]])
 	const lists = [
 		{ id: 1, name: "Bookmarks", games: [game(1, "Old name"), game(2)] },
@@ -331,32 +336,34 @@ test("each list with games is a row right after Continue, in the lists' order, w
 
 	assert.equal(addBookmarkRows(json, lists, stats), true)
 	assert.deepEqual(
-		json.sorts.map((sort: any) => sort.topicId),
+		sortsOf(json).map((sort) => field(sort, "topicId")),
 		[600000000, 100000000, 100000003, BOOKMARKS_TOPIC_ID, BOOKMARKS_TOPIC_ID + 1, 100000008],
 	)
 	assert.deepEqual(
-		json.sorts.slice(3, 5).map((sort: any) => sort.topic),
+		sortsOf(json)
+			.slice(3, 5)
+			.map((sort) => field(sort, "topic")),
 		["Bookmarks", "Racing"],
 	)
 	assert.deepEqual(
-		json.sorts[3].recommendationList.map((item: any) => item.contentId),
+		listIn(sortsOf(json)[3], "recommendationList").map((item) => field(item, "contentId")),
 		[1, 2],
 	)
-	assert.equal(json.contentMetadata.Game[1].name, "Fresh name")
-	assert.equal(json.contentMetadata.Game[1].playerCount, 5)
-	assert.equal(json.contentMetadata.Game[2].name, "Roblox's own copy")
-	assert.equal(json.contentMetadata.Game[4].rootPlaceId, 40)
+	assert.equal(field(gameOf(json, 1), "name"), "Fresh name")
+	assert.equal(field(gameOf(json, 1), "playerCount"), 5)
+	assert.equal(field(gameOf(json, 2), "name"), "Roblox's own copy")
+	assert.equal(field(gameOf(json, 4), "rootPlaceId"), 40)
 })
 
 test("without fresh numbers the saved name is used", () => {
-	const json: any = homeAnswer()
+	const json = homeAnswer()
 	addBookmarkRows(json, [{ id: 1, name: "Bookmarks", games: [game(7, "Saved")] }], new Map())
-	assert.equal(json.contentMetadata.Game[7].name, "Saved")
-	assert.equal(json.contentMetadata.Game[7].rootPlaceId, 70)
+	assert.equal(field(gameOf(json, 7), "name"), "Saved")
+	assert.equal(field(gameOf(json, 7), "rootPlaceId"), 70)
 })
 
 test("no rows without bookmarks, and never twice", () => {
-	const json: any = homeAnswer()
+	const json = homeAnswer()
 	assert.equal(addBookmarkRows(json, [defaultList()], new Map()), false)
 	assert.equal(json.sorts.length, 4)
 	addBookmarkRows(json, [list(1, "Bookmarks", 1)], new Map())
@@ -365,7 +372,7 @@ test("no rows without bookmarks, and never twice", () => {
 })
 
 test("without Continue the rows follow the first row", () => {
-	const json: any = { sorts: [{ topicId: 600000000 }, { topicId: 100000000 }] }
+	const json = { sorts: [{ topicId: 600000000 }, { topicId: 100000000 }] }
 	addBookmarkRows(json, [list(1, "Bookmarks", 1)], new Map())
-	assert.equal(json.sorts[1].topicId, BOOKMARKS_TOPIC_ID)
+	assert.equal(field(json.sorts[1], "topicId"), BOOKMARKS_TOPIC_ID)
 })

@@ -296,4 +296,4 @@ const runWatchTests = async (sheet: CSSStyleSheet) => {
 	check("the shared query finds every watcher's elements", many === 30, "hits=" + many)
 }
 
-run().catch((err) => report("\nTHREW: " + String((err && err.stack) || err)))
+run().catch((err) => report("\nTHREW: " + String((err instanceof Error && err.stack) || err)))

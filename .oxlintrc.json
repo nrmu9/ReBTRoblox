@@ -22,7 +22,7 @@
 		"promise/no-callback-in-promise": "off",
 		"promise/no-multiple-resolved": "off",
 
-		"typescript/no-explicit-any": "off",
+		"typescript/no-explicit-any": "error",
 		"typescript/no-this-alias": "off",
 
 		"oxc/erasing-op": "off",
@@ -47,7 +47,6 @@
 		{
 			"files": ["src/**"],
 			"rules": {
-				"typescript/no-explicit-any": "error",
 				"eslint/require-await": "error",
 				"btr/no-raw-write": "error",
 				"btr/no-html-sink": "error",

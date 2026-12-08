@@ -44,7 +44,7 @@ const fakeRoblox = (...replies: Array<(ids: number[]) => Response>) => {
 const noWait = async () => {}
 
 test("names are asked for a hundred at a time, banned users included", async () => {
-	const bodies: any[] = []
+	const bodies: unknown[] = []
 
 	globalThis.fetch = (async (_url: string, init: RequestInit) => {
 		const body = JSON.parse(String(init.body))
@@ -56,10 +56,10 @@ test("names are asked for a hundred at a time, banned users included", async () 
 	const names = await userNames(ids)
 
 	assert.deepEqual(
-		bodies.map((body) => body.userIds.length),
+		bodies.map((body) => askedIds(body).length),
 		[100, 50],
 	)
-	assert.ok(bodies.every((body) => body.excludeBannedUsers === false))
+	assert.ok(bodies.every((body) => field(body, "excludeBannedUsers") === false))
 	assert.deepEqual(names.get(150), { name: "user150", displayName: "Person 150" })
 })
 
@@ -275,7 +275,7 @@ test("events that all have names ask for nothing", async () => {
 })
 
 test("banned people are the ones Roblox leaves out when banned users aren't asked for", async () => {
-	const bodies: any[] = []
+	const bodies: unknown[] = []
 
 	globalThis.fetch = (async (_url: string, init: RequestInit) => {
 		const body = JSON.parse(String(init.body))

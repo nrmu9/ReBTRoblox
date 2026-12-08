@@ -193,7 +193,7 @@ test("a Roblox sign-in request is copied without the extras", () => {
 
 test("views are read at their offset", () => {
 	const backing = new Uint8Array(64).fill(9)
-	backing.set(new Array(20).fill(5), 10)
+	backing.set(new Array<number>(20).fill(5), 10)
 	const options = robloxOptions()
 	const request = parseGetOptions({
 		publicKey: { ...options.publicKey, challenge: backing.subarray(10, 30), allowCredentials: [] },

@@ -2,6 +2,7 @@ import { test } from "node:test"
 import assert from "node:assert/strict"
 import { endpointOf } from "@/api"
 import { lookUpdates, parseLook, parseOutfitItems, refusedAssets } from "@/features/avatar/outfits"
+import { field } from "@/api/check"
 
 const COLORS = {
 	headColor: "FFCC99",
@@ -67,7 +68,10 @@ test("an outfit goes on in the editor's order, the avatar type only when it chan
 		playerAvatarType: "R6",
 	})!
 	const types = (current: Parameters<typeof lookUpdates>[1]) =>
-		lookUpdates(look, current).map((update: any) => update.updateTypes[0])
+		lookUpdates(look, current).map((update) => {
+			const types = field(update, "updateTypes")
+			return Array.isArray(types) ? types[0] : undefined
+		})
 
 	assert.deepEqual(types(null), ["UpdateBodyColors", "UpdateScales", "UpdateAvatarType", "UpdateAssets"])
 	assert.deepEqual(types({ ...look, playerAvatarType: "R6" }), [

@@ -176,7 +176,7 @@ test("The page side only posts to transfer addresses", () => {
 
 interface Call {
 	url: string
-	body: any
+	body: unknown
 	token: string | null
 }
 

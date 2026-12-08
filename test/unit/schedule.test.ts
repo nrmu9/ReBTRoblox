@@ -158,7 +158,7 @@ test("the load grows with people and speed and gets a level", () => {
 	const none = estimateLoad({ userFactors: [], gameFactors: [], groupFactors: [], globalFactor: 1 })
 	const few = estimateLoad({ userFactors: [1, 1, 1], gameFactors: [1], groupFactors: [1], globalFactor: 1 })
 	const many = estimateLoad({
-		userFactors: Array(40).fill(1 / 8),
+		userFactors: Array<number>(40).fill(1 / 8),
 		gameFactors: [],
 		groupFactors: [],
 		globalFactor: 1 / 8,
@@ -175,7 +175,7 @@ test("games due together share one batch", () => {
 	const one = estimateLoad({ userFactors: [], gameFactors: [1], groupFactors: [], globalFactor: 1 })
 	const ten = estimateLoad({
 		userFactors: [],
-		gameFactors: Array(10).fill(1),
+		gameFactors: Array<number>(10).fill(1),
 		groupFactors: [],
 		globalFactor: 1,
 	})
