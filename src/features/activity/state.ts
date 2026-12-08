@@ -1,0 +1,364 @@
+import { isId, isRecord, num, str } from "@/api/check"
+import { count, ids, recordOf, type Reader } from "@/platform/pageLocalValues"
+import { openDb } from "@/features/activity/store"
+import type { GroupEntry, ProfileSnapshot } from "@/features/activity/diff"
+import type { RequestDirection } from "@/features/activity/requestStep"
+import type { Point } from "@/features/activity/samples"
+import { CHECK_KINDS, type UserChecks, type WatchChecks } from "@/features/activity/schedule"
+
+// The activity database's snapshots and check times, by key, each with the reader its value
+// goes through. Older versions' values read as before: a reader only drops what nothing wrote.
+
+export interface BadgeSnapshot {
+	ids: number[]
+	checkedAt: number
+}
+
+export interface FavoriteEntry {
+	name: string
+	placeId?: number
+}
+
+export interface FavoritesSnapshot {
+	games: Record<string, FavoriteEntry>
+	/** By catalog type, then asset id. */
+	items: Record<string, Record<string, FavoriteEntry>>
+}
+
+export interface FollowsSnapshot {
+	followersCount: number
+	followingsCount: number
+	/** The whole list, or null when it is too long to read each time. */
+	followers: number[] | null
+	/** The newest followers, which a long list is checked against. */
+	recentFollowers: number[]
+	followings: number[] | null
+}
+
+export interface Requests {
+	/** Requests seen, by the other person, and which way each went. */
+	pending: Record<string, RequestDirection>
+}
+
+export interface GameState {
+	name: string
+	placeId: number
+	updated: string
+	saved?: Record<string, Point>
+}
+
+export interface GroupState {
+	name: string
+	description: string
+	shout: string | null
+	shoutAt: string | null
+	games?: number[]
+}
+
+export type TrackCheckKey = `game:${number}` | `group:${number}` | `groupGames:${number}`
+
+/** When each tracked game and community check last ran. */
+export type TrackChecks = Partial<Record<TrackCheckKey, number>>
+
+export interface WatchTimes {
+	/** When presence was last asked for, and last answered. */
+	presence?: number
+	answered?: number
+	quick?: number
+}
+
+export interface OwnUser {
+	id: number
+	at: number
+}
+
+/** Keys with one value each. */
+export interface FixedState {
+	trackChecks: TrackChecks
+	/** When each watch check last ran, which paces them. */
+	watchChecks: WatchChecks
+	/** When each watch check last got an answer. */
+	watchChecksAnswered: WatchChecks
+	watchTimes: WatchTimes
+	/** Who is signed in, and when that was asked. */
+	watchOwnUser: OwnUser
+	/** Presence history has moved out of extension storage. */
+	presenceMoved: true
+	/** Shared by every account signed in before each had its own. Only ever read, then removed. */
+	requests: Requests
+}
+
+/** Keys made from a prefix and an id. */
+export interface TemplateState {
+	[key: `friends:${number}`]: number[]
+	[key: `requests:${number}`]: Requests
+	[key: `friendsCount:${number}`]: number
+	[key: `profile:${number}`]: ProfileSnapshot
+	[key: `badges:${number}`]: BadgeSnapshot
+	[key: `favorites:${number}`]: FavoritesSnapshot
+	[key: `follows:${number}`]: FollowsSnapshot
+	[key: `game:${number}`]: GameState
+	[key: `group:${number}`]: GroupState
+}
+
+export interface ActivityState extends FixedState, TemplateState {}
+
+export type StateKey = keyof ActivityState
+
+const isString = (value: unknown): value is string => typeof value === "string"
+
+const optional = <T>(value: unknown, read: Reader<T>): T | undefined | null =>
+	value === undefined ? undefined : read(value)
+
+const nullable = <T>(value: unknown, read: Reader<T>): T | null | undefined =>
+	value === null ? null : (read(value) ?? undefined)
+
+const readTrackChecks: Reader<TrackChecks> = (value) => {
+	const all = recordOf(num)(value)
+
+	if (!all) {
+		return null
+	}
+
+	const checks: TrackChecks = {}
+
+	for (const [key, at] of Object.entries(all)) {
+		if (/^(?:game|group|groupGames):\d+$/.test(key)) {
+			checks[key as TrackCheckKey] = at
+		}
+	}
+
+	return checks
+}
+
+const readUserChecks: Reader<UserChecks> = (value) => {
+	if (!isRecord(value)) {
+		return null
+	}
+
+	const checks: UserChecks = {}
+
+	for (const kind of CHECK_KINDS) {
+		const at = num(value[kind])
+
+		if (at !== null) {
+			checks[kind] = at
+		}
+	}
+
+	return checks
+}
+
+const readWatchTimes: Reader<WatchTimes> = (value) => {
+	if (!isRecord(value)) {
+		return null
+	}
+
+	const times: WatchTimes = {}
+
+	for (const key of ["presence", "answered", "quick"] as const) {
+		const at = num(value[key])
+
+		if (at !== null) {
+			times[key] = at
+		}
+	}
+
+	return times
+}
+
+const readOwnUser: Reader<OwnUser> = (value) =>
+	isRecord(value) && isId(value["id"]) && num(value["at"]) !== null
+		? { id: value["id"], at: value["at"] as number }
+		: null
+
+const readRequests: Reader<Requests> = (value) => {
+	const pending = isRecord(value)
+		? recordOf<RequestDirection>((way) => (way === "received" || way === "sent" ? way : null))(
+				value["pending"],
+			)
+		: null
+
+	return pending ? { pending } : null
+}
+
+const readGroupEntry: Reader<GroupEntry | string> = (value) =>
+	isString(value)
+		? value
+		: isRecord(value) && isString(value["name"]) && isString(value["role"]) && num(value["rank"]) !== null
+			? { name: value["name"], role: value["role"], rank: value["rank"] as number }
+			: null
+
+const readProfile: Reader<ProfileSnapshot> = (value) => {
+	if (!isRecord(value)) {
+		return null
+	}
+
+	const { name, displayName, description, isBanned } = value
+	const avatar = nullable(value["avatar"], str)
+	const groups = recordOf(readGroupEntry)(value["groups"])
+	const wearing = optional(value["wearing"], ids)
+
+	if (
+		!isString(name) ||
+		!isString(displayName) ||
+		!isString(description) ||
+		typeof isBanned !== "boolean" ||
+		avatar === undefined ||
+		!groups ||
+		wearing === null
+	) {
+		return null
+	}
+
+	return {
+		name,
+		displayName,
+		description,
+		isBanned,
+		avatar,
+		groups,
+		...(wearing ? { wearing } : {}),
+	}
+}
+
+const readBadges: Reader<BadgeSnapshot> = (value) => {
+	const list = isRecord(value) ? ids(value["ids"]) : null
+	const checkedAt = isRecord(value) ? num(value["checkedAt"]) : null
+	return list && checkedAt !== null ? { ids: list, checkedAt } : null
+}
+
+const readFavorite: Reader<FavoriteEntry> = (value) =>
+	isRecord(value) && isString(value["name"])
+		? isId(value["placeId"])
+			? { name: value["name"], placeId: value["placeId"] }
+			: { name: value["name"] }
+		: null
+
+const readFavorites: Reader<FavoritesSnapshot> = (value) => {
+	const games = isRecord(value) ? recordOf(readFavorite)(value["games"]) : null
+	const items = isRecord(value) ? recordOf(recordOf(readFavorite))(value["items"]) : null
+	return games && items ? { games, items } : null
+}
+
+const readFollows: Reader<FollowsSnapshot> = (value) => {
+	if (!isRecord(value)) {
+		return null
+	}
+
+	const followersCount = count(value["followersCount"])
+	const followingsCount = count(value["followingsCount"])
+	const followers = nullable(value["followers"], ids)
+	const recentFollowers = ids(value["recentFollowers"])
+	const followings = nullable(value["followings"], ids)
+
+	return followersCount !== null &&
+		followingsCount !== null &&
+		followers !== undefined &&
+		recentFollowers &&
+		followings !== undefined
+		? { followersCount, followingsCount, followers, recentFollowers, followings }
+		: null
+}
+
+const readPoint: Reader<Point> = (value) =>
+	isRecord(value) && num(value["at"]) !== null && num(value["value"]) !== null
+		? { at: value["at"] as number, value: value["value"] as number }
+		: null
+
+const readGame: Reader<GameState> = (value) => {
+	if (!isRecord(value)) {
+		return null
+	}
+
+	const { name, placeId, updated } = value
+	const saved = optional(value["saved"], recordOf(readPoint))
+
+	return isString(name) && num(placeId) !== null && isString(updated) && saved !== null
+		? { name, placeId: placeId as number, updated, ...(saved ? { saved } : {}) }
+		: null
+}
+
+const readGroup: Reader<GroupState> = (value) => {
+	if (!isRecord(value)) {
+		return null
+	}
+
+	const { name, description } = value
+	const shout = nullable(value["shout"], str)
+	const shoutAt = nullable(value["shoutAt"], str)
+	const games = optional(value["games"], ids)
+
+	return isString(name) &&
+		isString(description) &&
+		shout !== undefined &&
+		shoutAt !== undefined &&
+		games !== null
+		? { name, description, shout, shoutAt, ...(games ? { games } : {}) }
+		: null
+}
+
+const FIXED: { [K in keyof FixedState]: Reader<FixedState[K]> } = {
+	trackChecks: readTrackChecks,
+	watchChecks: recordOf(readUserChecks),
+	watchChecksAnswered: recordOf(readUserChecks),
+	watchTimes: readWatchTimes,
+	watchOwnUser: readOwnUser,
+	presenceMoved: (value) => (value === true ? true : null),
+	requests: readRequests,
+}
+
+/** By prefix. No prefix may start another. */
+const TEMPLATES: Array<[prefix: string, read: Reader<unknown>]> = [
+	["friends:", ids satisfies Reader<ActivityState[`friends:${number}`]>],
+	["requests:", readRequests satisfies Reader<ActivityState[`requests:${number}`]>],
+	["friendsCount:", count satisfies Reader<ActivityState[`friendsCount:${number}`]>],
+	["profile:", readProfile satisfies Reader<ActivityState[`profile:${number}`]>],
+	["badges:", readBadges satisfies Reader<ActivityState[`badges:${number}`]>],
+	["favorites:", readFavorites satisfies Reader<ActivityState[`favorites:${number}`]>],
+	["follows:", readFollows satisfies Reader<ActivityState[`follows:${number}`]>],
+	["game:", readGame satisfies Reader<ActivityState[`game:${number}`]>],
+	["group:", readGroup satisfies Reader<ActivityState[`group:${number}`]>],
+]
+
+const readerOf = <K extends StateKey>(key: K): Reader<ActivityState[K]> | undefined => {
+	const fixed: Partial<Record<string, Reader<unknown>>> = FIXED
+
+	return (fixed[key] ?? TEMPLATES.find(([prefix]) => key.startsWith(prefix))?.[1]) as
+		Reader<ActivityState[K]> | undefined
+}
+
+/** Undefined for a value that doesn't read, as for one never saved. */
+export const readState = <K extends StateKey>(key: K, value: unknown): ActivityState[K] | undefined =>
+	value === undefined ? undefined : (readerOf(key)?.(value) ?? undefined)
+
+export const getState = async <K extends StateKey>(key: K): Promise<ActivityState[K] | undefined> => {
+	const db = await openDb()
+	return readState(key, await db.transaction("state").store("state").get(key))
+}
+
+/** In one transaction, so none is saved without the others. */
+export const setStates = async (values: Partial<ActivityState>): Promise<void> => {
+	const db = await openDb()
+	const tx = db.transaction("state", "readwrite")
+
+	for (const [key, value] of Object.entries(values)) {
+		tx.store("state").put(value, key)
+	}
+
+	await tx.committed()
+}
+
+export const setState = async <K extends StateKey>(key: K, value: ActivityState[K]): Promise<void> => {
+	const db = await openDb()
+	const tx = db.transaction("state", "readwrite")
+	tx.store("state").put(value, key)
+	await tx.committed()
+}
+
+export const deleteState = async (key: StateKey): Promise<void> => {
+	const db = await openDb()
+	const tx = db.transaction("state", "readwrite")
+	tx.store("state").delete(key)
+	await tx.committed()
+}

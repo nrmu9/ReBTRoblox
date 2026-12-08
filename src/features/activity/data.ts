@@ -4,7 +4,6 @@ import { backgroundScript } from "@/platform/messaging"
 import { SETTINGS } from "@/platform/settings"
 import type { ActivityEvent, ActivityUsage } from "@/features/activity/store"
 import { levelOf } from "@/features/activity/budget"
-import { must } from "@/util"
 import { storage } from "@/platform/extensionStorage"
 import { btrLocalStorage } from "@/platform/localStorage"
 import { readLocal } from "@/platform/localValues"
@@ -103,16 +102,16 @@ export const exportBackup = async (withSettings: boolean): Promise<Blob> => {
 				throw new Error("Activity data could not be read")
 			}
 
-			for (const record of page) {
+			for (const record of page.records) {
 				parts.push((first ? "" : ",") + JSON.stringify(record))
 				first = false
 			}
 
-			if (page.length < 5000) {
+			if (page.next === null) {
 				break
 			}
 
-			after = must(page.at(-1), "page").id
+			after = page.next
 		}
 
 		parts.push("]")

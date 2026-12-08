@@ -3,29 +3,15 @@ import type { FriendAction } from "@/platform/messages"
 import { delay } from "@/util"
 import { readChicagoTime } from "@/util/date"
 import { friendDiff } from "@/features/activity/diff"
-import {
-	pruneReceived,
-	requestStep,
-	withFriendChange,
-	type RequestDirection,
-} from "@/features/activity/requestStep"
+import { pruneReceived, requestStep, withFriendChange } from "@/features/activity/requestStep"
 import { friendIdsOf } from "@/api/helpers"
 import { bannedAmong, namesFor, removedBecause, userNames } from "@/features/activity/users"
 import { queueUnfriendAlerts } from "@/features/activity/unfriendAlert"
-import {
-	announceChange,
-	committed,
-	deleteState,
-	done,
-	getState,
-	isFull,
-	openDb,
-	setState,
-	type ActivityEvent,
-} from "@/features/activity/store"
+import { announceChange, isFull, openDb, type ActivityEvent } from "@/features/activity/store"
+import { deleteState, getState, setState, type Requests, type StateKey } from "@/features/activity/state"
 import { api, orNull, pages } from "@/api"
 
-const listKey = (userId: number) => `friends:${userId}`
+const listKey = (userId: number) => `friends:${userId}` as const
 
 // One at a time, as Roblox can send a pair of notifications for one unfriending.
 let queue: Promise<unknown> = Promise.resolve()
@@ -84,11 +70,11 @@ const log = async (
 				...namesFor(names, otherId),
 			}
 
-			tx.objectStore("events").add(event)
+			tx.store("events").add(event)
 		}
 	}
 
-	await committed(tx)
+	await tx.committed()
 	announceChange([userId])
 }
 
@@ -96,7 +82,7 @@ const log = async (
 const compareNow = async (userId: number, allIds: number[]): Promise<number | null> => {
 	// Friends someone hides from their list come as -1.
 	const friendIds = allIds.filter((id) => id > 0)
-	const previous = await getState<number[]>(listKey(userId))
+	const previous = await getState(listKey(userId))
 	await setState(listKey(userId), friendIds)
 
 	if (!previous) {
@@ -109,16 +95,11 @@ const compareNow = async (userId: number, allIds: number[]): Promise<number | nu
 }
 
 // Each account now has its own. This key was shared by every account signed in before.
-const LEGACY_REQUESTS_KEY = "requests"
-const requestsKey = (ownUserId: number) => `requests:${ownUserId}`
-
-interface Requests {
-	/** Requests seen, by the other person, and which way each went. */
-	pending: Record<string, RequestDirection>
-}
+const LEGACY_REQUESTS_KEY = "requests" satisfies StateKey
+const requestsKey = (ownUserId: number) => `requests:${ownUserId}` as const
 
 const readRequests = async (ownUserId: number): Promise<Requests | undefined> =>
-	(await getState<Requests>(requestsKey(ownUserId))) ?? (await getState<Requests>(LEGACY_REQUESTS_KEY))
+	(await getState(requestsKey(ownUserId))) ?? (await getState(LEGACY_REQUESTS_KEY))
 
 const saveRequests = async (ownUserId: number, requests: Requests) => {
 	await setState(requestsKey(ownUserId), requests)
@@ -171,10 +152,10 @@ const logRequests = async (
 	const tx = db.transaction("events", "readwrite")
 
 	for (const entry of entries) {
-		tx.objectStore("events").add({ userId, exact: true, ...entry, ...namesFor(names, entry.otherId) })
+		tx.store("events").add({ userId, exact: true, ...entry, ...namesFor(names, entry.otherId) })
 	}
 
-	await committed(tx)
+	await tx.committed()
 	announceChange([userId])
 }
 
@@ -187,12 +168,10 @@ const correctRequest = async (
 ) => {
 	const db = await openDb()
 	const tx = db.transaction("events", "readwrite")
-	const events = tx.objectStore("events")
-	const recent: ActivityEvent[] = await done(
-		events
-			.index("user")
-			.getAll(IDBKeyRange.bound([ownUserId, Date.now() - 24 * 60 * 60e3], [ownUserId, Infinity])),
-	)
+	const events = tx.store("events")
+	const recent = await events
+		.index("user")
+		.getAll(IDBKeyRange.bound([ownUserId, Date.now() - 24 * 60 * 60e3], [ownUserId, Infinity]))
 	const logged = recent
 		.toReversed()
 		.find(
@@ -205,7 +184,7 @@ const correctRequest = async (
 		events.put({ ...logged, kind, at })
 	}
 
-	await committed(tx)
+	await tx.committed()
 	announceChange([ownUserId])
 }
 
@@ -416,7 +395,7 @@ const onFriendshipNow = async (ownUserId: number, notification: unknown): Promis
 	}
 
 	// The saved list follows, so the next comparison does not log it again.
-	const saved = await getState<number[]>(listKey(ownUserId))
+	const saved = await getState(listKey(ownUserId))
 
 	if (saved) {
 		if (added === saved.includes(otherId)) {

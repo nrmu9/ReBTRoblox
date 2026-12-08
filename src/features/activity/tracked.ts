@@ -3,17 +3,9 @@ import { BATCH, chunks } from "@/api/helpers"
 import { everyMinute } from "@/platform/everyMinute"
 import { isId, isRecord, str } from "@/api/check"
 import { listIds } from "@/features/activity/lists"
-import { sampleDue, type Point } from "@/features/activity/samples"
-import {
-	announceChange,
-	committed,
-	getState,
-	isFull,
-	isSamplesFull,
-	openDb,
-	setState,
-	type ActivityEvent,
-} from "@/features/activity/store"
+import { sampleDue } from "@/features/activity/samples"
+import { announceChange, isFull, isSamplesFull, openDb, type ActivityEvent } from "@/features/activity/store"
+import { getState, setState, type GameState, type TrackCheckKey } from "@/features/activity/state"
 import { gameSubject, groupSubject } from "@/features/activity/subjects"
 import { SETTINGS } from "@/platform/settings"
 import { TRACKED_INTERVALS } from "@/features/activity/schedule"
@@ -37,18 +29,11 @@ const write = async (all: NewEvent[]) => {
 	const tx = db.transaction("events", "readwrite")
 
 	for (const event of events) {
-		tx.objectStore("events").add(event)
+		tx.store("events").add(event)
 	}
 
-	await committed(tx)
+	await tx.committed()
 	announceChange(new Set(events.map((event) => event.userId)))
-}
-
-interface GameState {
-	name: string
-	placeId: number
-	updated: string
-	saved?: Record<string, Point>
 }
 
 const checkGames = async (universeIds: number[]) => {
@@ -65,7 +50,7 @@ const checkGames = async (universeIds: number[]) => {
 
 		for (const game of games ?? []) {
 			const userId = gameSubject(game.id)
-			const before = await getState<GameState>(`game:${game.id}`)
+			const before = await getState(`game:${game.id}`)
 			const vote = votesOf.get(game.id)
 			const counts: Record<string, number> = { visits: game.visits ?? 0 }
 
@@ -127,14 +112,6 @@ const checkGames = async (universeIds: number[]) => {
 	await write(events)
 }
 
-interface GroupState {
-	name: string
-	description: string
-	shout: string | null
-	shoutAt: string | null
-	games?: number[]
-}
-
 const checkGroup = async (groupId: number) => {
 	const group = await orNull(api.groups.details({ groupId }))
 	const name = group?.name
@@ -144,7 +121,7 @@ const checkGroup = async (groupId: number) => {
 	}
 
 	const userId = groupSubject(groupId)
-	const before = await getState<GroupState>(`group:${groupId}`)
+	const before = await getState(`group:${groupId}`)
 	const now = Date.now()
 	const posted = isRecord(group["shout"]) ? group["shout"] : null
 	const poster = posted && isRecord(posted["poster"]) ? posted["poster"] : null
@@ -206,7 +183,7 @@ const checkGroupGames = async (groupId: number) => {
 
 	const games = page.items
 
-	const before = await getState<GroupState>(`group:${groupId}`)
+	const before = await getState(`group:${groupId}`)
 
 	if (!before) {
 		return
@@ -262,13 +239,13 @@ const tick = (): Promise<void> => {
 
 const checkDue = async (games: number[], groups: number[]) => {
 	try {
-		const due = (await getState<Record<string, number>>("trackChecks")) ?? {}
+		const due = (await getState("trackChecks")) ?? {}
 		const now = Date.now()
-		const isDue = (key: string, every: number) => now - (due[key] ?? 0) >= every
+		const isDue = (key: TrackCheckKey, every: number) => now - (due[key] ?? 0) >= every
 		const turnedAway = turnedAwayCount()
-		const ran: Array<[string, number | undefined]> = []
+		const ran: Array<[TrackCheckKey, number | undefined]> = []
 
-		const mark = (key: string) => {
+		const mark = (key: TrackCheckKey) => {
 			ran.push([key, due[key]])
 			due[key] = now
 		}
@@ -340,7 +317,7 @@ export const forceTrackedCheck = async (kind: "game" | "group", id: number): Pro
 
 const forceNow = async (kind: "game" | "group", id: number): Promise<boolean> => {
 	try {
-		const due = (await getState<Record<string, number>>("trackChecks")) ?? {}
+		const due = (await getState("trackChecks")) ?? {}
 
 		if (kind === "game") {
 			due[`game:${id}`] = Date.now()
@@ -368,8 +345,8 @@ export const startTracking = (): void => {
 	SETTINGS.load(() => {
 		void tick()
 
-		const checkNew = (key: string) => () =>
-			void getState<Record<string, number>>("trackChecks").then(async (due = {}) => {
+		const checkNew = (key: "games" | "groups") => () =>
+			void getState("trackChecks").then(async (due = {}) => {
 				// A game just added has no check time of its own, so it is due already.
 				if (key === "groups") {
 					for (const groupId of listIds("group")) {

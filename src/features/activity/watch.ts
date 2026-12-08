@@ -7,16 +7,16 @@ import { must } from "@/util"
 import { awakeDelay } from "@/features/activity/awake"
 import { pruneOlder } from "@/features/activity/requestStep"
 import { isId, isRecord, num } from "@/api/check"
+import { announceChange, isFull, openDb, type ActivityEvent } from "@/features/activity/store"
 import {
-	announceChange,
-	committed,
 	getState,
-	isFull,
-	openDb,
 	setState,
 	setStates,
-	type ActivityEvent,
-} from "@/features/activity/store"
+	type FavoriteEntry,
+	type FavoritesSnapshot,
+	type FollowsSnapshot,
+	type StateKey,
+} from "@/features/activity/state"
 import { compareFriendList, compareRequests } from "@/features/activity/friends"
 import { bannedAmong, namesFor, removedBecause, userNames } from "@/features/activity/users"
 import { isLive, latestPresence, recordPresences } from "@/features/activity/presence"
@@ -120,7 +120,7 @@ const checkProfile = async (userId: number) => {
 		return false
 	}
 
-	const before = await getState<ProfileSnapshot>(`profile:${userId}`)
+	const before = await getState(`profile:${userId}`)
 
 	// What they wear is read only when the avatar looks different, and once to start from.
 	const avatarChanged =
@@ -149,7 +149,7 @@ const quickCheck = async (userIds: number[]): Promise<number[]> => {
 		const [users, avatars, snapshots] = await Promise.all([
 			getUsers(ids),
 			orNull(api.thumbnails.of({ kind: "users/avatar", ids, size: "150x150" })),
-			Promise.all(ids.map((id) => getState<ProfileSnapshot>(`profile:${id}`))),
+			Promise.all(ids.map((id) => getState(`profile:${id}`))),
 		])
 
 		const before = new Map(ids.map((id, index) => [id, snapshots[index]]))
@@ -178,11 +178,6 @@ const quickCheck = async (userIds: number[]): Promise<number[]> => {
 	return [...changed]
 }
 
-interface BadgeSnapshot {
-	ids: number[]
-	checkedAt: number
-}
-
 const readBadge = (json: unknown) => {
 	if (!isRecord(json) || !isId(json["id"])) {
 		return null
@@ -201,7 +196,7 @@ const checkBadges = async (userId: number) => {
 		return !!page
 	}
 
-	const before = await getState<BadgeSnapshot>(`badges:${userId}`)
+	const before = await getState(`badges:${userId}`)
 	const now = Date.now()
 	const ids = badges.map((badge) => badge.id)
 	const save = () => setState(`badges:${userId}`, { ids, checkedAt: now })
@@ -252,10 +247,10 @@ const checkBadges = async (userId: number) => {
 			},
 		}
 
-		tx.objectStore("events").add(event)
+		tx.store("events").add(event)
 	}
 
-	await committed(tx)
+	await tx.committed()
 	announceChange([userId])
 	return true
 }
@@ -273,10 +268,10 @@ const logChanges = async (
 	const tx = db.transaction("events", "readwrite")
 
 	for (const change of changes) {
-		tx.objectStore("events").add({ userId, at, kind: "profileChanged", ...change })
+		tx.store("events").add({ userId, at, kind: "profileChanged", ...change })
 	}
 
-	await committed(tx)
+	await tx.committed()
 	announceChange([userId])
 }
 
@@ -284,17 +279,6 @@ const logChanges = async (
 const FAVORITE_TYPES = [8, 24, 3, 13, 18, 19, 17, 40, 10, 12, 38, 11, 2]
 const FAVORITE_GAME_PAGES = 5
 const FAVORITE_ITEM_PAGES = 3
-
-interface FavoriteEntry {
-	name: string
-	placeId?: number
-}
-
-interface FavoritesSnapshot {
-	games: Record<string, FavoriteEntry>
-	/** By catalog type, then asset id. */
-	items: Record<string, Record<string, FavoriteEntry>>
-}
 
 const favoriteGame = (game: Record<string, unknown>): FavoriteEntry => {
 	const place = isRecord(game["rootPlace"]) ? game["rootPlace"] : null
@@ -305,7 +289,7 @@ const favoriteGame = (game: Record<string, unknown>): FavoriteEntry => {
 
 /** A list that fails to load keeps what was seen, so it never reads as all unfavorited. */
 const checkFavorites = async (userId: number) => {
-	const before = await getState<FavoritesSnapshot>(`favorites:${userId}`)
+	const before = await getState(`favorites:${userId}`)
 	const after: FavoritesSnapshot = { games: before?.games ?? {}, items: { ...before?.items } }
 
 	// Lists that filled every page read, so they were cut off at the bottom.
@@ -381,16 +365,6 @@ const checkFavorites = async (userId: number) => {
 	return games !== null
 }
 
-interface FollowsSnapshot {
-	followersCount: number
-	followingsCount: number
-	/** The whole list, or null when it is too long to read each time. */
-	followers: number[] | null
-	/** The newest followers, which a long list is checked against. */
-	recentFollowers: number[]
-	followings: number[] | null
-}
-
 /** Null if a page failed. */
 const followList = (userId: number, list: FollowList, maxPages: number): Promise<number[] | null> =>
 	pages(api.friends.follows, { userId, list }, { maxPages })
@@ -415,7 +389,7 @@ const checkFollows = async (userId: number) => {
 			? readableList(await followList(userId, "followings", 10), followingsCount)
 			: null
 
-	const before = await getState<FollowsSnapshot>(`follows:${userId}`)
+	const before = await getState(`follows:${userId}`)
 	const after: FollowsSnapshot = {
 		followersCount,
 		followingsCount,
@@ -487,7 +461,7 @@ const checkFollows = async (userId: number) => {
 
 	for (const [kind, otherId] of people) {
 		const why = isRemoval(kind) ? removedBecause(names, banned, otherId) : undefined
-		tx.objectStore("events").add({
+		tx.store("events").add({
 			userId,
 			at,
 			kind,
@@ -497,7 +471,7 @@ const checkFollows = async (userId: number) => {
 		})
 	}
 
-	await committed(tx)
+	await tx.committed()
 	announceChange([userId])
 	return true
 }
@@ -516,7 +490,7 @@ const checkFriends = async (userId: number) => {
 	}
 
 	if (total !== null) {
-		const before = await getState<number>(`friendsCount:${userId}`)
+		const before = await getState(`friendsCount:${userId}`)
 		await setState(`friendsCount:${userId}`, total)
 
 		if (countNotShown(before, total, shown)) {
@@ -538,22 +512,15 @@ const CHECKS: Record<CheckKind, (userId: number) => Promise<boolean>> = {
 
 // Each tick does the few most overdue checks, so a dozen people never means a dozen requests.
 // Saved, as Chrome's worker can restart between ticks.
-const TIMES_KEY = "watchTimes"
-
-interface WatchTimes {
-	/** When presence was last asked for, and last answered. */
-	presence?: number
-	answered?: number
-	quick?: number
-}
+const TIMES_KEY = "watchTimes" satisfies StateKey
 
 // Who is signed in, saved for an hour so it isn't asked on every tick.
-const OWN_USER_KEY = "watchOwnUser"
+const OWN_USER_KEY = "watchOwnUser" satisfies StateKey
 const OWN_USER_EVERY = 60 * 60e3
 let ownUserId: number | null = null
 
 const ownUser = async (): Promise<number | null> => {
-	const saved = await getState<{ id: number; at: number }>(OWN_USER_KEY)
+	const saved = await getState(OWN_USER_KEY)
 
 	if (saved && Date.now() - saved.at < OWN_USER_EVERY) {
 		return (ownUserId = saved.id)
@@ -593,9 +560,9 @@ const askPresence = async (ids: number[]) => {
 }
 
 /** When each check last got an answer. "watchChecks" keeps when each last ran, which paces them. */
-const ANSWERED = "watchChecksAnswered"
+const ANSWERED = "watchChecksAnswered" satisfies StateKey
 
-const answeredChecks = (): Promise<WatchChecks | undefined> => getState<WatchChecks>(ANSWERED)
+const answeredChecks = (): Promise<WatchChecks | undefined> => getState(ANSWERED)
 
 /** When each check last ran and last got an answer. */
 interface CheckLog {
@@ -604,7 +571,7 @@ interface CheckLog {
 }
 
 const readCheckLog = async (): Promise<CheckLog> => {
-	const due = (await getState<WatchChecks>("watchChecks")) ?? {}
+	const due = (await getState("watchChecks")) ?? {}
 	// Data saved before failures were tracked separately counts every past run as answered.
 	return { due, answered: (await answeredChecks()) ?? structuredClone(due) }
 }
@@ -659,7 +626,7 @@ const tick = async () => {
 
 		// Includes the user's own account, so their playtime and recent servers are known.
 		const presenceOf = [...new Set([...watched, ...(ownUserId ? [ownUserId] : [])])]
-		const times = (await getState<WatchTimes>(TIMES_KEY)) ?? {}
+		const times = (await getState(TIMES_KEY)) ?? {}
 		const now = Date.now()
 		const askNow =
 			presenceOf.length > 0 &&
@@ -681,9 +648,7 @@ const tick = async () => {
 
 		if (askNow) {
 			// Friends' presence comes live while connected, so only the rest are asked for.
-			const friends = new Set(
-				(isLive() && ownUserId && (await getState<number[]>(`friends:${ownUserId}`))) || [],
-			)
+			const friends = new Set((isLive() && ownUserId && (await getState(`friends:${ownUserId}`))) || [])
 			const ids = presenceOf.filter((id) => !friends.has(id))
 
 			if (!ids.length || (await askPresence(ids))) {
@@ -870,17 +835,17 @@ const forgetUnwatched = async () => {
 	const keep = new Set([...listIds("watched"), own])
 	const db = await openDb()
 	const tx = db.transaction("state", "readwrite")
-	const store = tx.objectStore("state")
+	const store = tx.store("state")
 
-	store.getAllKeys().onsuccess = function () {
-		for (const key of this.result) {
+	const forget = async () => {
+		for (const key of await store.getAllKeys()) {
 			if (typeof key === "string" && unwatchedSnapshot(key, keep)) {
 				store.delete(key)
 			}
 		}
 	}
 
-	await committed(tx)
+	await Promise.all([forget(), tx.committed()])
 }
 
 const settingsLoaded = () => new Promise<void>((resolve) => SETTINGS.load(resolve))
@@ -898,10 +863,10 @@ export const startWatching = (): void => {
 	contentScript.listen("activityChecks", async (userId, respond) => {
 		await settingsLoaded()
 
-		const due = (await getState<WatchChecks>("watchChecks")) ?? {}
+		const due = (await getState("watchChecks")) ?? {}
 		const tried = due[userId] ?? {}
 		const times = checkTimes(tried, ((await answeredChecks()) ?? due)[userId] ?? {})
-		const { presence = 0, answered = 0 } = (await getState<WatchTimes>(TIMES_KEY)) ?? {}
+		const { presence = 0, answered = 0 } = (await getState(TIMES_KEY)) ?? {}
 
 		if (listIds("watched").includes(userId)) {
 			if (answered) {

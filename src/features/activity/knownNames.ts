@@ -1,6 +1,7 @@
 import { contentScript } from "@/platform/messaging"
 import { rememberNamesWith } from "@/features/activity/users"
-import { type ActivityEvent, done, type FoundName, openDb } from "@/features/activity/store"
+import { type ActivityEvent, type FoundName, openDb } from "@/features/activity/store"
+import { readState } from "@/features/activity/state"
 
 /** The last name this log saw for each person. A watched profile wins over the latest event naming them. */
 const knownNames = async (ids: readonly number[]): Promise<FoundName[]> => {
@@ -8,19 +9,19 @@ const knownNames = async (ids: readonly number[]): Promise<FoundName[]> => {
 	const tx = db.transaction(["events", "state"])
 	const reads = ids.filter(Number.isSafeInteger).map((id) => ({
 		id,
-		profile: done<{ name?: unknown; displayName?: unknown } | undefined>(
-			tx.objectStore("state").get(`profile:${id}`),
-		),
-		events: done<ActivityEvent[]>(tx.objectStore("events").index("other").getAll(id)),
+		profile: tx
+			.store("state")
+			.get(`profile:${id}`)
+			.then((value) => readState(`profile:${id}`, value)),
+		events: tx.store("events").index("other").getAll(id),
 	}))
 	const found: FoundName[] = []
 
 	for (const read of reads) {
 		const profile = await read.profile
 
-		if (typeof profile?.name === "string") {
-			const displayName = typeof profile.displayName === "string" ? profile.displayName : profile.name
-			found.push({ id: read.id, name: profile.name, displayName })
+		if (profile) {
+			found.push({ id: read.id, name: profile.name, displayName: profile.displayName })
 			continue
 		}
 

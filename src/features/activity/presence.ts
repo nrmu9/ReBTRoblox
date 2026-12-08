@@ -4,21 +4,22 @@ import { backgroundScript, contentScript } from "@/platform/messaging"
 import {
 	announceChange,
 	checkLevel,
-	committed,
-	done,
 	generation,
-	getState,
 	isFull,
 	openDb,
+	readPresence,
+	type ActivityStore,
 	type PresenceRecord,
-	setState,
 	userRange,
 	changeFor,
 	type UserChange,
 } from "@/features/activity/store"
+import { getState, setState, type StateKey } from "@/features/activity/state"
+import { arrayOf } from "@/api/check"
+import { request, type Source } from "@/platform/idb"
 import { must } from "@/util"
 
-const PRESENCE_MOVED = "presenceMoved"
+const PRESENCE_MOVED = "presenceMoved" satisfies StateKey
 
 // Roblox no longer reports last online. Only the background writes, so tabs can't race.
 
@@ -81,7 +82,7 @@ if (__BACKGROUND__) {
 
 		const db = await openDb()
 		const tx = db.transaction("presence", "readwrite")
-		const presence = tx.objectStore("presence")
+		const presence = tx.store("presence")
 		const changed = new Set<number>()
 		// Those whose only change was being seen in the same state for longer.
 		const extended = new Set<number>()
@@ -91,10 +92,7 @@ if (__BACKGROUND__) {
 			let last = lastByUser.get(observation.userId)
 
 			if (last === undefined) {
-				const cursor = await done(
-					presence.index("user").openCursor(userRange(observation.userId), "prev"),
-				)
-				last = cursor?.value ?? null
+				last = (await presence.index("user").first(userRange(observation.userId), "prev")) ?? null
 			}
 
 			if (!last) {
@@ -143,7 +141,7 @@ if (__BACKGROUND__) {
 				...(observation.checked ? { checks: 1 } : {}),
 			}
 
-			next.id = (await done(presence.add(next))) as number
+			next.id = Number(await request(presence.add(next)))
 			lastByUser.set(observation.userId, next)
 			changed.add(observation.userId)
 
@@ -153,7 +151,7 @@ if (__BACKGROUND__) {
 			}
 		}
 
-		await committed(tx)
+		await tx.committed()
 
 		if (changed.size) {
 			announceChange(changed, "presence")
@@ -185,20 +183,27 @@ if (__BACKGROUND__) {
 			}
 
 			const all: Record<string, unknown> = await storage.getAll()
-			const keys = Object.keys(all).filter((key) => key.startsWith("presence:"))
+			const keys = Object.keys(all).filter((key): key is `presence:${number}` =>
+				key.startsWith("presence:"),
+			)
 
 			if (keys.length) {
 				const db = await openDb()
 				const tx = db.transaction("presence", "readwrite")
 
 				for (const key of keys) {
-					for (const segment of all[key] as PresenceSegment[]) {
-						tx.objectStore("presence").add({ ...segment, userId: Number(key.slice(9)) })
+					const userId = Number(key.slice(9))
+					const segments = arrayOf(all[key], (segment) =>
+						isRecord(segment) ? readPresence({ ...segment, userId }) : null,
+					)
+
+					for (const segment of segments ?? []) {
+						tx.store("presence").add(segment)
 					}
 				}
 
-				await committed(tx)
-				await storage.remove([...(keys as `presence:${number}`[]), "presencePrunedAt"])
+				await tx.committed()
+				await storage.remove([...keys, "presencePrunedAt"])
 			}
 
 			await setState(PRESENCE_MOVED, true)
@@ -209,39 +214,37 @@ if (__BACKGROUND__) {
 
 	contentScript.listen("getPresenceHistory", async (userId, respond) => {
 		const db = await openDb()
-		const records = await done(
-			db.transaction("presence").objectStore("presence").index("user").getAll(userRange(userId)),
-		)
+		const records = await db
+			.transaction("presence")
+			.store("presence")
+			.index("user")
+			.getAll(userRange(userId))
 
 		respond(records.map(({ id: _id, userId: _userId, ...segment }) => segment))
 	})
 
 	// Walks back from the newest record, as lastSeenAt does over the whole history.
-	const lastOnline = (index: IDBIndex, userId: number) =>
-		new Promise<number | null>((resolve, reject) => {
-			let later: PresenceRecord | undefined
-			const request = index.openCursor(userRange(userId), "prev")
+	const lastOnline = async (index: Source<PresenceRecord>, userId: number): Promise<number | null> => {
+		let later: PresenceRecord | undefined
+		let online: number | null = null
 
-			request.onerror = () => reject(request.error)
-			request.onsuccess = () => {
-				const cursor = request.result
-				const record = cursor?.value as PresenceRecord | undefined
-
-				if (!cursor || !record) {
-					resolve(null)
-				} else if (record.type > 0) {
-					resolve(later?.exact ? later.from : record.to)
-				} else {
-					later = record
-					cursor.continue()
-				}
+		await index.each(userRange(userId), "prev", (record) => {
+			if (record && record.type > 0) {
+				online = later?.exact ? later.from : record.to
+			} else if (record) {
+				later = record
 			}
+
+			return !!record && online === null
 		})
+
+		return online
+	}
 
 	contentScript.listen("getLastOnline", async (userIds, respond) => {
 		const ids = Array.isArray(userIds) ? userIds.filter(isId).slice(0, MAX_LAST_ONLINE) : []
 		const db = await openDb()
-		const index = db.transaction("presence").objectStore("presence").index("user")
+		const index = db.transaction("presence").store("presence").index("user")
 		const times = await Promise.all(ids.map((userId) => lastOnline(index, userId)))
 		const found: Record<number, number> = {}
 
@@ -266,20 +269,18 @@ if (__BACKGROUND__) {
 	}
 
 	/** `closed` once a later record fixes the end. */
-	const endOf = async (presence: IDBObjectStore, record: PresenceRecord) => {
-		const next = await done(
-			presence
-				.index("user")
-				.openCursor(IDBKeyRange.bound([record.userId, record.from], [record.userId, Infinity], true)),
-		)
+	const endOf = async (presence: ActivityStore<"presence">, record: PresenceRecord) => {
+		const next = await presence
+			.index("user")
+			.first(IDBKeyRange.bound([record.userId, record.from], [record.userId, Infinity], true))
 
-		return { end: endGiven(record, next?.value), closed: !!next }
+		return { end: endGiven(record, next), closed: !!next }
 	}
 
 	type InServer = Array<{ other: PresenceRecord; end: number }>
 
 	/** Everyone in a server, with when each left. */
-	const playersIn = async (presence: IDBObjectStore, gameId: string): Promise<InServer> => {
+	const playersIn = async (presence: ActivityStore<"presence">, gameId: string): Promise<InServer> => {
 		if (cachedGeneration !== generation) {
 			closedServers.clear()
 			cachedGeneration = generation
@@ -291,7 +292,7 @@ if (__BACKGROUND__) {
 			return cached
 		}
 
-		const inServer: PresenceRecord[] = await done(presence.index("game").getAll(gameId))
+		const inServer = await presence.index("game").getAll(gameId)
 		const ends = await Promise.all(inServer.map((other) => endOf(presence, other)))
 		const players = inServer.map((other, i) => ({ other, end: must(ends[i], "end").end }))
 
@@ -308,8 +309,8 @@ if (__BACKGROUND__) {
 
 	contentScript.listen("getPlayedTogether", async (userId, respond) => {
 		const db = await openDb()
-		const presence = db.transaction("presence").objectStore("presence")
-		const records = await done(presence.index("user").getAll(userRange(userId)))
+		const presence = db.transaction("presence").store("presence")
+		const records = await presence.index("user").getAll(userRange(userId))
 		const together: Record<number, Array<{ userId: number; from: number; to: number }>> = {}
 		// Everyone else in a server, asked for once however many sessions were in it.
 		const servers = new Map<string, InServer>()

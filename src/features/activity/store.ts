@@ -1,9 +1,11 @@
 import { isRecord } from "@/api/check"
+import { isOneOf } from "@/platform/pageInput"
 import { storage } from "@/platform/extensionStorage"
 import type { Responder } from "@/platform/messages"
 import { contentScript } from "@/platform/messaging"
 import { SETTINGS } from "@/platform/settings"
 import { must } from "@/util"
+import { defineDb, openDb as open, optionals, type Database, type Source, type StoreOf } from "@/platform/idb"
 import {
 	averageJson,
 	estimateBytes,
@@ -78,99 +80,132 @@ export interface ActivityEvent {
 	items?: { added: AvatarItem[]; removed: AvatarItem[] }
 }
 
-const DB_NAME = "rebtroblox-activity"
+type EventKind = ActivityEvent["kind"]
 
-let dbPromise: Promise<IDBDatabase> | null = null
+const EVENT_KINDS = [
+	"friendAdded",
+	"friendRemoved",
+	"followerAdded",
+	"followerRemoved",
+	"followingAdded",
+	"followingRemoved",
+	"requestReceived",
+	"requestSent",
+	"requestDeclined",
+	"profileChanged",
+	"sample",
+	"gameUpdated",
+	"shoutChanged",
+	"groupGameAdded",
+] as const satisfies readonly EventKind[]
 
-export const openDb = (): Promise<IDBDatabase> =>
-	(dbPromise ??= new Promise((resolve, reject) => {
-		const req = indexedDB.open(DB_NAME, 5)
+const isTime = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value)
 
-		req.onupgradeneeded = (ev) => {
-			const db = req.result
+const isInteger = (value: unknown): value is number =>
+	typeof value === "number" && Number.isSafeInteger(value)
 
-			if (ev.oldVersion < 1) {
-				const presence = db.createObjectStore("presence", { keyPath: "id", autoIncrement: true })
-				presence.createIndex("user", ["userId", "from"])
-				presence.createIndex("to", "to")
+const isString = (value: unknown): value is string => typeof value === "string"
 
-				const events = db.createObjectStore("events", { keyPath: "id", autoIncrement: true })
-				events.createIndex("user", ["userId", "at"])
-				events.createIndex("at", "at")
+const isTrue = (value: unknown): value is true => value === true
 
-				// Snapshots compared against to find changes: friend lists, profiles.
-				db.createObjectStore("state")
-			}
+const isAvatarItem = (value: unknown): value is AvatarItem =>
+	isRecord(value) && isInteger(value["id"]) && isString(value["name"])
 
-			if (ev.oldVersion < 2) {
-				// Who else was in a server, for playing together.
-				must(req.transaction, "upgrade").objectStore("presence").createIndex("game", "gameId")
-			}
+const isItems = (value: unknown): value is NonNullable<ActivityEvent["items"]> =>
+	isRecord(value) &&
+	Array.isArray(value["added"]) &&
+	Array.isArray(value["removed"]) &&
+	value["added"].every(isAvatarItem) &&
+	value["removed"].every(isAvatarItem)
 
-			if (ev.oldVersion < 3) {
-				// Who an event is about, so a name seen once outlives the account.
-				must(req.transaction, "upgrade").objectStore("events").createIndex("other", "otherId")
-			}
-
-			if (ev.oldVersion < 4) {
-				// The newest events are found without stepping over samples, which far outnumber them.
-				must(req.transaction, "upgrade").objectStore("events").createIndex("kind", ["kind", "at"])
-			}
-
-			if (ev.oldVersion < 5) {
-				must(req.transaction, "upgrade")
-					.objectStore("events")
-					.createIndex("userKind", ["userId", "kind", "at"])
-			}
-		}
-
-		req.onsuccess = () => resolve(req.result)
-		req.onerror = () => {
-			dbPromise = null
-			reject(req.error)
-		}
-	}))
-
-export const done = <T>(req: IDBRequest<T>): Promise<T> =>
-	new Promise((resolve, reject) => {
-		req.onsuccess = () => resolve(req.result)
-		req.onerror = () => reject(req.error)
-	})
-
-export const committed = (tx: IDBTransaction): Promise<void> =>
-	new Promise((resolve, reject) => {
-		tx.oncomplete = () => resolve()
-		tx.onerror = () => reject(tx.error)
-		tx.onabort = () => reject(tx.error)
-	})
-
-export const userRange = (userId: number) => IDBKeyRange.bound([userId, -Infinity], [userId, Infinity])
-
-export const getState = async <T>(key: string): Promise<T | undefined> => {
-	const db = await openDb()
-	return done(db.transaction("state").objectStore("state").get(key))
-}
-
-export const setState = (key: string, value: unknown): Promise<void> => setStates({ [key]: value })
-
-/** In one transaction, so none is saved without the others. */
-export const setStates = async (values: Record<string, unknown>): Promise<void> => {
-	const db = await openDb()
-	const tx = db.transaction("state", "readwrite")
-
-	for (const [key, value] of Object.entries(values)) {
-		tx.objectStore("state").put(value, key)
+/** A record as the database keeps it. Any type is kept: only the import limits them. */
+export const readPresence = (json: unknown): PresenceRecord | null => {
+	if (!isRecord(json)) {
+		return null
 	}
 
-	await committed(tx)
+	const { userId, type, from, to } = json
+	const rest = optionals<Omit<PresenceRecord, "userId" | "type" | "from" | "to">>(json, {
+		id: isInteger,
+		exact: isTrue,
+		location: isString,
+		placeId: isInteger,
+		subplaceId: isInteger,
+		gameId: isString,
+		checks: isInteger,
+	})
+
+	return rest && isInteger(userId) && isInteger(type) && isTime(from) && isTime(to)
+		? { ...rest, userId, type, from, to }
+		: null
 }
 
-export const deleteState = async (key: string): Promise<void> => {
-	const db = await openDb()
-	const tx = db.transaction("state", "readwrite")
-	tx.objectStore("state").delete(key)
-	await committed(tx)
+/** An event as the database keeps it. `before` and `after` are whatever its field holds. */
+export const readEvent = (json: unknown): ActivityEvent | null => {
+	if (!isRecord(json)) {
+		return null
+	}
+
+	const { userId, at, kind } = json
+	const rest = optionals<Omit<ActivityEvent, "userId" | "at" | "kind" | "before" | "after">>(json, {
+		id: isInteger,
+		exact: (exact): exact is boolean => typeof exact === "boolean",
+		otherId: isInteger,
+		name: isString,
+		displayName: isString,
+		gone: isTrue,
+		field: isString,
+		items: isItems,
+	})
+
+	return rest && isInteger(userId) && isTime(at) && isOneOf(kind, EVENT_KINDS)
+		? {
+				...rest,
+				userId,
+				at,
+				kind,
+				...("before" in json ? { before: json["before"] } : {}),
+				...("after" in json ? { after: json["after"] } : {}),
+			}
+		: null
 }
+
+export const ACTIVITY_DB = defineDb({
+	name: "rebtroblox-activity",
+	version: 5,
+	stores: {
+		presence: {
+			read: readPresence,
+			keyPath: "id",
+			autoIncrement: true,
+			// game: who else was in a server, for playing together.
+			indexes: { user: ["userId", "from"], to: "to", game: "gameId" },
+		},
+		events: {
+			read: readEvent,
+			keyPath: "id",
+			autoIncrement: true,
+			// other: who an event is about, so a name seen once outlives the account.
+			// kind: the newest events are found without stepping over samples, which far outnumber them.
+			indexes: {
+				user: ["userId", "at"],
+				at: "at",
+				other: "otherId",
+				kind: ["kind", "at"],
+				userKind: ["userId", "kind", "at"],
+			},
+		},
+		// Snapshots compared against to find changes. Each key is read in src/features/activity/state.ts.
+		state: { read: (value: unknown): unknown => value },
+	},
+})
+
+export type ActivityStores = typeof ACTIVITY_DB.stores
+export type ActivityStore<M extends keyof ActivityStores> = StoreOf<ActivityStores, M>
+
+export const openDb = (): Promise<Database<ActivityStores>> => open(ACTIVITY_DB)
+
+export const userRange = (userId: number) => IDBKeyRange.bound([userId, -Infinity], [userId, Infinity])
 
 const MB = 1024 * 1024
 
@@ -206,28 +241,24 @@ export const setLimits = (activityMegabytes: number, sampleMegabytes: number): v
 const samplesRange = () => IDBKeyRange.bound(["sample", -Infinity], ["sample", Infinity])
 const MEASURED = 100
 
-const newest = (source: IDBObjectStore | IDBIndex, range: IDBKeyRange | null, keep = (_: unknown) => true) =>
-	new Promise<unknown[]>((resolve, reject) => {
-		const found: unknown[] = []
-		let read = 0
-		const req = source.openCursor(range, "prev")
+const newest = async <V>(source: Source<V>, range: IDBKeyRange | null, keep = (_: V) => true) => {
+	const found: V[] = []
+	let read = 0
 
-		req.onerror = () => reject(req.error)
-		req.onsuccess = () => {
-			const cursor = req.result
-
-			if (!cursor || found.length >= MEASURED || read++ >= MEASURED * 20) {
-				resolve(found)
-				return
-			}
-
-			if (keep(cursor.value)) {
-				found.push(cursor.value)
-			}
-
-			cursor.continue()
+	await source.each(range, "prev", (value) => {
+		if (found.length >= MEASURED || read++ >= MEASURED * 20) {
+			return false
 		}
+
+		if (value !== null && keep(value)) {
+			found.push(value)
+		}
+
+		return true
 	})
+
+	return found
+}
 
 const measure = async (fresh = false) => {
 	if (!fresh && cachedSizes && Date.now() - cachedSizes.at < 60e3) {
@@ -236,14 +267,14 @@ const measure = async (fresh = false) => {
 
 	const db = await openDb()
 	const tx = db.transaction(["presence", "events"])
-	const presence = tx.objectStore("presence")
-	const events = tx.objectStore("events")
+	const presence = tx.store("presence")
+	const events = tx.store("events")
 	const [presenceCount, eventCount, sampleCount, presenceSeen, eventSeen, sampleSeen] = await Promise.all([
-		done(presence.count()),
-		done(events.count()),
-		done(events.index("kind").count(samplesRange())),
+		presence.count(),
+		events.count(),
+		events.index("kind").count(samplesRange()),
 		newest(presence, null),
-		newest(events, null, (event) => (event as ActivityEvent).kind !== "sample"),
+		newest(events, null, (event) => event.kind !== "sample"),
 		newest(events.index("kind"), samplesRange()),
 	])
 
@@ -277,7 +308,7 @@ export const isSamplesFull = async (): Promise<boolean> => !mayRecord("sample", 
 
 export const getUsage = async (): Promise<ActivityUsage> => {
 	const db = await openDb()
-	const first = await done(db.transaction("presence").objectStore("presence").index("to").openCursor())
+	const first = await db.transaction("presence").store("presence").index("to").first()
 	const sizes = await measure(true)
 
 	return {
@@ -285,7 +316,7 @@ export const getUsage = async (): Promise<ActivityUsage> => {
 		limitBytes: limits.activity,
 		presence: sizes.presence,
 		events: sizes.events,
-		oldest: first?.value.to ?? null,
+		oldest: first?.to ?? null,
 		sampleBytes: sizes.samples,
 		sampleLimitBytes: limits.samples,
 		samples: sizes.sampleCount,
@@ -398,28 +429,20 @@ export const clearActivity = async (before?: number): Promise<void> => {
 	const tx = db.transaction(["presence", "events", "state"], "readwrite")
 
 	if (before === undefined) {
-		tx.objectStore("presence").clear()
-		tx.objectStore("events").clear()
+		tx.store("presence").clear()
+		tx.store("events").clear()
 		// The friend lists and profiles stay, so changes keep being noticed.
+		await tx.committed()
 	} else {
 		const range = IDBKeyRange.upperBound(before, true)
-		tx.objectStore("presence").index("to").openCursor(range).onsuccess = function () {
-			const cursor = this.result
-			if (cursor) {
-				cursor.delete()
-				cursor.continue()
-			}
-		}
-		tx.objectStore("events").index("at").openCursor(range).onsuccess = function () {
-			const cursor = this.result
-			if (cursor) {
-				cursor.delete()
-				cursor.continue()
-			}
-		}
+
+		await Promise.all([
+			tx.store("presence").index("to").deleteAll(range),
+			tx.store("events").index("at").deleteAll(range),
+			tx.committed(),
+		])
 	}
 
-	await committed(tx)
 	cachedSizes = null
 	generation++
 	announceChange(null)
@@ -432,17 +455,11 @@ export const clearUser = async (userId: number): Promise<void> => {
 	const db = await openDb()
 	const tx = db.transaction(["presence", "events"], "readwrite")
 
-	for (const name of ["presence", "events"]) {
-		tx.objectStore(name).index("user").openCursor(userRange(userId)).onsuccess = function () {
-			const cursor = this.result
-			if (cursor) {
-				cursor.delete()
-				cursor.continue()
-			}
-		}
-	}
-
-	await committed(tx)
+	await Promise.all([
+		tx.store("presence").index("user").deleteAll(userRange(userId)),
+		tx.store("events").index("user").deleteAll(userRange(userId)),
+		tx.committed(),
+	])
 	cachedSizes = null
 	generation++
 	announceChange([userId], "all")
@@ -455,19 +472,19 @@ export const getEvents = async (
 	since = -Infinity,
 ): Promise<ActivityEvent[]> => {
 	const db = await openDb()
-	const store = db.transaction("events").objectStore("events")
+	const store = db.transaction("events").store("events")
 
 	if (!kinds) {
-		const events: ActivityEvent[] = await done(
-			store.index("user").getAll(IDBKeyRange.bound([userId, since], [userId, Infinity])),
-		)
+		const events = await store
+			.index("user")
+			.getAll(IDBKeyRange.bound([userId, since], [userId, Infinity]))
 		return events.toReversed()
 	}
 
 	const index = store.index("userKind")
 	const lists = await Promise.all(
-		[...new Set(kinds)].map((kind): Promise<ActivityEvent[]> =>
-			done(index.getAll(IDBKeyRange.bound([userId, kind, since], [userId, kind, Infinity]))),
+		[...new Set(kinds)].map((kind) =>
+			index.getAll(IDBKeyRange.bound([userId, kind, since], [userId, kind, Infinity])),
 		),
 	)
 
@@ -495,94 +512,70 @@ export interface EventNames {
 export const fillNames = async (found: readonly EventNames[]): Promise<void> => {
 	const db = await openDb()
 	const tx = db.transaction("events", "readwrite")
-	const events = tx.objectStore("events")
+	const events = tx.store("events")
 
-	for (const { id, name, displayName, gone } of found) {
+	const fill = async ({ id, name, displayName, gone }: EventNames) => {
 		const named = typeof name === "string" && typeof displayName === "string"
 
 		if (!Number.isSafeInteger(id) || (!named && gone !== true)) {
-			continue
+			return
 		}
 
-		const read = events.get(id)
+		const event = await events.get(id)
 
-		read.onsuccess = () => {
-			const event = read.result as ActivityEvent | undefined
-
-			if (event?.otherId && ((named && !event.name) || (gone === true && !event.gone))) {
-				events.put({
-					...event,
-					...(named && !event.name ? { name, displayName } : {}),
-					...(gone === true ? { gone } : {}),
-				})
-			}
+		if (event?.otherId && ((named && !event.name) || (gone === true && !event.gone))) {
+			events.put({
+				...event,
+				...(named && !event.name ? { name, displayName } : {}),
+				...(gone === true ? { gone } : {}),
+			})
 		}
 	}
 
-	await committed(tx)
+	await Promise.all([...found.map(fill), tx.committed()])
 }
 
 /** The newest events except samples, before the one at `before` with id `beforeId`. */
 export const getRecentEvents = async (before = Infinity, beforeId = Infinity, limit = 30) => {
 	const db = await openDb()
-	const index = db.transaction("events").objectStore("events").index("kind")
+	const index = db.transaction("events").store("events").index("kind")
 
-	const newestOf = (kind: string) =>
-		new Promise<ActivityEvent[]>((resolve, reject) => {
-			const found: ActivityEvent[] = []
-			const req = index.openCursor(IDBKeyRange.bound([kind, -Infinity], [kind, before]), "prev")
+	const newestOf = async (kind: string) => {
+		const found: ActivityEvent[] = []
 
-			req.onerror = () => reject(req.error)
-			req.onsuccess = () => {
-				const cursor = req.result
-
-				if (!cursor || found.length >= limit) {
-					resolve(found)
-					return
-				}
-
-				const event = cursor.value as ActivityEvent & { id: number }
-
-				if (!(event.at === before && event.id >= beforeId)) {
-					found.push(event)
-				}
-
-				cursor.continue()
+		await index.each(IDBKeyRange.bound([kind, -Infinity], [kind, before]), "prev", (event) => {
+			if (found.length >= limit) {
+				return false
 			}
+
+			if (event && !(event.at === before && event.id !== undefined && event.id >= beforeId)) {
+				found.push(event)
+			}
+
+			return true
 		})
 
-	const kinds = [...EVENT_KINDS].filter((kind) => kind !== "sample")
+		return found
+	}
+
+	const kinds = EVENT_KINDS.filter((kind) => kind !== "sample")
 	const found = (await Promise.all(kinds.map(newestOf))).flat()
 	return found.toSorted((a, b) => b.at - a.at || (b.id ?? 0) - (a.id ?? 0)).slice(0, limit)
 }
 
-/** Paged, as one message holding all of it can pass the browser's message size limit. */
+/**
+ * Paged, as one message holding all of it can pass the browser's message size limit.
+ * `next` is the id the following page starts after, or null for the last page.
+ */
 export const exportPage = async (store: "presence" | "events", after: number, limit: number) => {
 	const db = await openDb()
-	return done(db.transaction(store).objectStore(store).getAll(IDBKeyRange.lowerBound(after, true), limit))
+	const source = db.transaction(store).store(store)
+	const range = IDBKeyRange.lowerBound(after, true)
+	const [ids, records] = await Promise.all([source.getAllKeys(range, limit), source.getAll(range, limit)])
+	const last = ids.at(-1)
+
+	return { records, next: ids.length === limit && typeof last === "number" ? last : null }
 }
-
-const EVENT_KINDS = new Set<string>([
-	"friendAdded",
-	"friendRemoved",
-	"followerAdded",
-	"followerRemoved",
-	"followingAdded",
-	"followingRemoved",
-	"requestReceived",
-	"requestSent",
-	"requestDeclined",
-	"profileChanged",
-	"sample",
-	"gameUpdated",
-	"shoutChanged",
-	"groupGameAdded",
-])
-
-const isTime = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value)
-
-const isInteger = (value: unknown): value is number =>
-	typeof value === "number" && Number.isSafeInteger(value)
 
 const cleanPresence = (json: unknown): PresenceRecord | null => {
 	const record = isRecord(json) ? json : {}
@@ -611,56 +604,52 @@ const cleanPresence = (json: unknown): PresenceRecord | null => {
 	}
 }
 
+/** Checked as the log reads it, so nothing goes in that the log can't show. The id is the database's own. */
 const cleanEvent = (json: unknown): ActivityEvent | null => {
-	const record = isRecord(json) ? json : {}
-	const kind = record["kind"]
-
-	if (
-		!isInteger(record["userId"]) ||
-		!isTime(record["at"]) ||
-		typeof kind !== "string" ||
-		!EVENT_KINDS.has(kind)
-	) {
+	if (!isRecord(json)) {
 		return null
 	}
 
-	// Checked as far as the log reads it. The rest is kept as exported.
-	const { id: _id, ...event } = record
-	return event as unknown as ActivityEvent
+	const { id: _id, ...event } = json
+	return readEvent(event)
 }
 
 const eventKey = (event: ActivityEvent) =>
 	JSON.stringify([event.at, event.kind, event.field ?? null, event.otherId ?? null])
 
 /** Read once per person per import, so a file in many pages reads no one twice. */
-const importSeen = new Map<string, { id: string; byUser: Map<number, PresenceRecord[] | Set<string>> }>()
+const seenPerImport = <T>(load: (userId: number) => Promise<T>) => {
+	let current: string | null = null
+	const byUser = new Map<number, T>()
 
-const seenFor = async (importId: string, store: "presence" | "events", userId: number) => {
-	let entry = importSeen.get(store)
+	return async (importId: string, userId: number): Promise<T> => {
+		if (importId !== current) {
+			current = importId
+			byUser.clear()
+		}
 
-	if (entry?.id !== importId) {
-		entry = { id: importId, byUser: new Map() }
-		importSeen.set(store, entry)
+		let seen = byUser.get(userId)
+
+		if (!seen) {
+			seen = await load(userId)
+			byUser.set(userId, seen)
+		}
+
+		return seen
 	}
-
-	let seen = entry.byUser.get(userId)
-
-	if (!seen) {
-		const db = await openDb()
-		const records = await done(
-			db.transaction(store).objectStore(store).index("user").getAll(userRange(userId)),
-		)
-
-		seen =
-			store === "presence"
-				? (records as PresenceRecord[]).toSorted((a, b) => a.from - b.from)
-				: new Set((records as ActivityEvent[]).map(eventKey))
-
-		entry.byUser.set(userId, seen)
-	}
-
-	return seen
 }
+
+const presenceSeen = seenPerImport(async (userId) => {
+	const db = await openDb()
+	const records = await db.transaction("presence").store("presence").index("user").getAll(userRange(userId))
+	return records.toSorted((a, b) => a.from - b.from)
+})
+
+const eventsSeen = seenPerImport(async (userId) => {
+	const db = await openDb()
+	const events = await db.transaction("events").store("events").index("user").getAll(userRange(userId))
+	return new Set(events.map(eventKey))
+})
 
 /** Records in `sorted` never overlap. `at` is where `record` goes. */
 export const placeIn = (
@@ -689,59 +678,77 @@ export const placeIn = (
 	return { overlaps, at: low }
 }
 
-/** Skips presence over time already recorded, so two browsers' histories don't double up. */
-export const importPage = async (
-	importId: string,
-	store: "presence" | "events",
-	records: unknown[],
-): Promise<{ added: number; skipped: number; invalid: number }> => {
+const freshPresence = async (importId: string, records: unknown[]) => {
+	const fresh: PresenceRecord[] = []
 	let invalid = 0
-	const fresh: Array<PresenceRecord | ActivityEvent> = []
 
 	for (const raw of records) {
-		const record = store === "presence" ? cleanPresence(raw) : cleanEvent(raw)
+		const record = cleanPresence(raw)
 
 		if (!record) {
 			invalid++
 			continue
 		}
 
-		const seen = await seenFor(importId, store, record.userId)
+		const sorted = await presenceSeen(importId, record.userId)
+		const place = placeIn(sorted, record)
 
-		if (store === "presence") {
-			const sorted = seen as PresenceRecord[]
-			const presence = record as PresenceRecord
+		if (!place.overlaps) {
+			sorted.splice(place.at, 0, record)
+			fresh.push(record)
+		}
+	}
 
-			const place = placeIn(sorted, presence)
+	return { fresh, invalid }
+}
 
-			if (place.overlaps) {
-				continue
-			}
+const freshEvents = async (importId: string, records: unknown[]) => {
+	const fresh: ActivityEvent[] = []
+	let invalid = 0
 
-			sorted.splice(place.at, 0, presence)
-		} else {
-			const keys = seen as Set<string>
-			const key = eventKey(record as ActivityEvent)
+	for (const raw of records) {
+		const record = cleanEvent(raw)
 
-			if (keys.has(key)) {
-				continue
-			}
-
-			keys.add(key)
+		if (!record) {
+			invalid++
+			continue
 		}
 
-		fresh.push(record)
+		const keys = await eventsSeen(importId, record.userId)
+		const key = eventKey(record)
+
+		if (!keys.has(key)) {
+			keys.add(key)
+			fresh.push(record)
+		}
 	}
+
+	return { fresh, invalid }
+}
+
+/** Skips presence over time already recorded, so two browsers' histories don't double up. */
+export const importPage = async (
+	importId: string,
+	store: "presence" | "events",
+	records: unknown[],
+): Promise<{ added: number; skipped: number; invalid: number }> => {
+	const found =
+		store === "presence"
+			? { store, ...(await freshPresence(importId, records)) }
+			: { store, ...(await freshEvents(importId, records)) }
+	const { fresh, invalid } = found
 
 	if (fresh.length) {
 		const db = await openDb()
 		const tx = db.transaction(store, "readwrite")
 
-		for (const record of fresh) {
-			tx.objectStore(store).add(record)
+		if (found.store === "presence") {
+			found.fresh.forEach((record) => tx.store("presence").add(record))
+		} else {
+			found.fresh.forEach((record) => tx.store("events").add(record))
 		}
 
-		await committed(tx)
+		await tx.committed()
 		generation++
 		announceChange(
 			fresh.map((record) => record.userId),
