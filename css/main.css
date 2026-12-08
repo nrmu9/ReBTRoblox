@@ -8,7 +8,7 @@
 	--btr-z-popover-menu: 100001;
 }
 
-/* Inline around a block icon, a link split into stacked line boxes 88px tall. */
+/* An inline link around a block icon split into stacked line boxes 88px tall. */
 #btr-navbar-messages > a,
 #btr-navbar-friends > a {
 	display: inline-block;
@@ -83,7 +83,7 @@
 	display: block;
 }
 
-/* The bell's 10px left margin parts the icons from search; the first of ours before it takes it over. */
+/* The bell's 10px left margin parts the icons from search. The first of ours before it takes that margin over. */
 :is(#btr-navbar-voice.btr-voice-shown, #btr-navbar-privacy):not(.btr-nav-item-hidden) {
 	margin-left: 10px;
 }
@@ -93,7 +93,7 @@
 	margin-left: 0;
 }
 
-/* Below 768px Roblox drops the bell, margin and all; Friends and Messages go too, as the menu has them. */
+/* Below 768px Roblox drops the bell and its margin. Friends and Messages go too, as the menu has them. */
 @media (max-width: 767px) {
 	#btr-navbar-friends,
 	#btr-navbar-messages {
@@ -105,7 +105,7 @@
 	}
 }
 
-/* The kept sidebar lists them too, and here they'd squeeze Roblox's search down to its icon. */
+/* The kept sidebar lists them too. Here they would squeeze Roblox's search down to its icon. */
 @media (min-width: 992px) and (max-width: 1140px) {
 	.btr-no-hamburger :is(#btr-navbar-friends, #btr-navbar-messages) {
 		display: none !important;
@@ -174,7 +174,7 @@
 	display: none !important;
 }
 
-/* The bell's extra gap, always taken out: it only ever looked uneven */
+/* The bell's extra gap is always removed because it only ever looked uneven. */
 #navbar-stream.btr-nav-node-header_notifications {
 	margin-right: 0;
 }
@@ -878,7 +878,7 @@ body div.btr-invalid-layered:hover::after {
 	border: none;
 }
 
-/* Roblox marks an ad tile in its link and footer; a row hides once every tile is an ad. */
+/* Roblox marks an ad tile in its link and footer. A row hides once every tile is an ad. */
 .btr-hide-sponsored li.list-item:has(> .game-card-container > a[href*="isAd=true"]),
 .btr-hide-sponsored li.list-item:has(> .game-card-container [data-testid="game-tile-sponsored-footer"]),
 .btr-hide-sponsored .game-card-container:has(> a[href*="isAd=true"]),
@@ -940,7 +940,7 @@ html
 	.btr-friends-list
 	.friends-carousel-tile:has(.friend-tile-verified-badge)
 	.friends-carousel-display-name {
-	/* account for verified badge (21px wide) */
+	/* Room for the 21px verified badge. */
 	max-width: calc(100% - 21px);
 }
 
@@ -956,7 +956,7 @@ html .btr-friends-list .friends-carousel-tile .btr-friends-carousel-username {
 	overflow: hidden;
 }
 
-/* fix dropdown game thumbnails when loading (shimmer class messes with size) */
+/* The shimmer class breaks the size of dropdown game thumbnails while they load. */
 
 html .btr-friends-list .friends-carousel-tile .friend-tile-dropdown .friend-tile-game-card {
 	float: left;
@@ -964,7 +964,7 @@ html .btr-friends-list .friends-carousel-tile .friend-tile-dropdown .friend-tile
 	height: 100px;
 }
 
-/* friend dropdown "Chat with X" text wrap to second line with long names which looks odd */
+/* Long names would wrap the friend dropdown's "Chat with X" onto a second line. */
 
 html
 	.btr-friends-list
@@ -976,7 +976,7 @@ html
 	overflow: hidden;
 }
 
-/* For touch, which trapScroll misses. Lists only: on a clipping box it blocks the wheel. */
+/* For touch, which trapScroll misses. Lists only, since on a clipping box it blocks the wheel. */
 .btr-adjust-body,
 .btr-chat-search-results {
 	overscroll-behavior: contain;
@@ -1471,7 +1471,7 @@ html
 	}
 }
 
-/* Roblox's menus have no motion of their own, so ours fade on its dialog backdrop's keyframes and timing. */
+/* Roblox's menus have no motion of their own. Ours fade with its dialog backdrop's keyframes and timing. */
 @media (prefers-reduced-motion: no-preference) {
 	:is(.btr-menu, .btr-picker-list, .btr-privacy-menu, .btr-request-menu)[data-state="open"] {
 		animation: foundation-web-dialog-backdrop-fade-in var(--time-100) var(--ease-linear);
@@ -1645,7 +1645,7 @@ html
 	color: var(--color-system-alert, currentColor);
 }
 
-/* As a block it's one bar even where the ID takes two lines, so showing it moves nothing. */
+/* As a block it stays one bar even where the ID takes two lines. Showing it then moves nothing. */
 .btr-joining-spoiler {
 	display: inline-block;
 	vertical-align: top;
@@ -1670,7 +1670,7 @@ html
 	width: 100%;
 }
 
-/* Inline, so the amount shares the sentence's baseline; a flex box takes it from the icon. */
+/* Inline so the amount shares the sentence's baseline. A flex box takes it from the icon. */
 .btr-robux-after-amount {
 	margin-left: 0.25em;
 }
@@ -1780,7 +1780,7 @@ html
 		center / 100% 100% no-repeat;
 }
 
-/* Hidden after it was drawn; Roblox's answers leave the rest out before it draws them. */
+/* Hidden after it was drawn. Roblox's answers leave the rest out before it draws them. */
 [data-btr-hidden],
 .btr-hidden-card,
 .item-list-item-card:has(.btr-hidden-card) {
@@ -1966,7 +1966,7 @@ a:hover .btr-qp,
 	right: 44px;
 }
 
-/* Friend labels: Roblox's extended palette, a light tint with dark text, or the other way round in dark. */
+/* Friend labels use Roblox's extended palette. A light tint has dark text, and the dark theme swaps them. */
 
 .btr-label-gray {
 	--btr-label-bg: var(--color-extended-gray-300, #e6e7ea);
@@ -2090,7 +2090,7 @@ a:hover .btr-qp,
 	}
 }
 
-/* Roblox's own badge: 24px, its text 12px on a 12px line, centred by flex. */
+/* Sized like Roblox's own badge: 24px with 12px text on a 12px line, centred by flex. */
 .btr-label-chip {
 	display: inline-flex;
 	flex: none;
@@ -2696,7 +2696,7 @@ a:hover .btr-qp,
 	max-width: none;
 }
 
-/* Our own icon glyphs: Roblox paints its icon buttons' children as masked boxes. */
+/* Our own icon glyphs. Roblox paints its icon buttons' children as masked boxes. */
 .foundation-web-icon-button > svg.btr-glyph {
 	flex: none;
 	background: none;
@@ -2880,7 +2880,7 @@ a:hover .btr-qp,
 	margin: 8px 0 12px;
 }
 
-/* Only the load error lives here; Select is on the heading. */
+/* Only the load error lives here. Select is on the heading. */
 .btr-unblock-bar:not(:has(> :not([hidden]))) {
 	display: none;
 }
@@ -2914,7 +2914,7 @@ a:hover .btr-qp,
 		flex: 1;
 	}
 
-	/* The bar's button unblocks; a row click picks. */
+	/* The bar's button unblocks and a row click picks. */
 	.user-blocking-btn {
 		display: none;
 	}

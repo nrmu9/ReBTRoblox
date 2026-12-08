@@ -1,4 +1,4 @@
-/* Roblox design tokens; fallbacks cover pages without them, like older create.roblox.com. */
+/* Roblox design tokens. The fallbacks cover pages without them, like older create.roblox.com. */
 .btr-settings-modal {
 	--btr-surface-0: var(--color-surface-0, #ffffff);
 	--btr-surface: var(--color-surface-100, #f7f7f8);
@@ -90,7 +90,7 @@
 	opacity: 0;
 	transition: opacity 100ms linear;
 
-	/* Lists inside still pan as scroll containers; trapScroll keeps the wheel and keys in. */
+	/* Lists inside still pan as scroll containers. trapScroll keeps the wheel and keys in. */
 	touch-action: none;
 }
 
@@ -110,7 +110,7 @@
 	scrollbar-width: thin;
 }
 
-/* For touch, which trapScroll misses. Lists only: on a clipping box it blocks the wheel. */
+/* For touch, which trapScroll misses. Lists only, since on a clipping box it blocks the wheel. */
 .btr-settings-tabs,
 .btr-settings-body,
 .btr-activity-body,
@@ -156,7 +156,7 @@
 	mask-repeat: no-repeat;
 }
 
-/* Roblox only ships the icons a page uses; a missing one renders as a solid square. */
+/* Roblox only ships the icons a page uses. A missing one renders as a solid square. */
 .btr-settings .icon.btr-icon-missing {
 	visibility: hidden;
 }
@@ -739,7 +739,7 @@ div.btr-setting-text {
 
 /* The native select is kept for its value and hidden. */
 
-/* Roblox's dropdown fills a set width; sized to its text alone, the chevron would touch it. */
+/* Roblox's dropdown fills a set width. Sized to its text alone, the chevron would touch it. */
 .btr-select {
 	display: block;
 	flex: none;
@@ -1618,7 +1618,7 @@ div.btr-setting-text {
 	text-align: center;
 }
 
-/* Pills wrap rather than squeeze, which broke a count onto a line the pill can't fit. */
+/* Pills wrap rather than squeeze. Squeezing broke a count onto a line the pill can't fit. */
 .btr-friendlog-filters {
 	display: flex;
 	flex-wrap: wrap;
@@ -1657,7 +1657,7 @@ div.btr-setting-text {
 	}
 }
 
-/* Log search, and bursts: runs of one kind folded into a summary row. */
+/* Log search and bursts. A burst is a run of one kind folded into a summary row. */
 .btr-log-search {
 	display: flex;
 	flex: 1 1 160px;
@@ -3472,7 +3472,7 @@ div.btr-setting-text {
 	margin-top: 0;
 }
 
-/* A long spell seen only offline, between the days around it; nothing to open. */
+/* A long spell seen only offline, between the days around it. It has nothing to open. */
 .btr-activity-quiet .btr-activity-day-row {
 	cursor: default;
 

@@ -1,4 +1,4 @@
-/* Roblox's game page stylesheets draw this page (privateGames/styles.ts); these are extras. */
+/* Roblox's game page stylesheets draw this page (privateGames/styles.ts). These rules are extras. */
 
 #content > .request-error-page-content {
 	visibility: hidden;
@@ -31,7 +31,7 @@
 	opacity: 0.8;
 }
 
-/* Counts only: you can't vote on a game you can't play. */
+/* Counts only, since a game that can't be played can't be voted on. */
 .btr-private-game .btr-private-favorites,
 .btr-private-game .btr-private-votes .upvote,
 .btr-private-game .btr-private-votes .downvote {

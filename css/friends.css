@@ -151,7 +151,7 @@
 	display: inline;
 }
 
-/* Sort and label filter, in Roblox's chip row on your list and a row like it on others'. */
+/* Sort and label filter. It sits in Roblox's chip row on the user's own list and in a matching row on others' lists. */
 #friends-web-app .btr-friends-view[hidden],
 #friends-web-app .btr-friends-view-chip[hidden] {
 	display: none;

@@ -39,7 +39,7 @@
 	gap: 12px;
 }
 
-/* Roblox's rules for the class other extensions look for: a float and clearfix boxes that would join the row. */
+/* Roblox gives the class other extensions look for a float and clearfix boxes that would join the row. */
 .btr-section-header.container-header {
 	margin: 0 0 14px;
 
@@ -256,7 +256,7 @@ button.btr-toggle-items {
 	transition: opacity 0.3s;
 	z-index: 25;
 
-	/* As Roblox's menus: its stroke and shadow classes are on the element. */
+	/* Styled as Roblox's menus. Its stroke and shadow classes are on the element. */
 	background: var(--color-surface-100, light-dark(#f7f7f8, #191a1f));
 	border-radius: var(--radius-large, 16px);
 	padding: 20px;
@@ -283,7 +283,7 @@ button.btr-toggle-items {
 	}
 }
 
-/* Scoped to .btr-profile: without the profile feature nothing puts the description back. */
+/* Scoped to .btr-profile because without the profile feature nothing puts the description back. */
 .btr-profile .user-profile-header {
 	margin-bottom: 10px;
 
@@ -322,7 +322,7 @@ button.btr-toggle-items {
 		margin-top: 12px;
 	}
 
-	/* Roblox nudges it down beside a game being played, out of the card here. */
+	/* Roblox nudges it down beside a game being played. Here that would push it out of the card. */
 	.buttons-show-on-desktop {
 		grid-area: buttons;
 		align-self: start;
@@ -756,7 +756,7 @@ html .btr-profile :is(.btr-profile-favorites, .btr-profile-hidden-games) {
 	}
 }
 
-/* Opposite the title, as the communities' tools are; ends over the cards' edge. */
+/* Opposite the title, as the communities' tools are. It ends over the cards' edge. */
 .btr-favorites-category {
 	flex: 0 1 144px;
 	min-width: 112px;
@@ -855,7 +855,7 @@ body[data-btr-blocked="them"] .user-profile-header .button-container::before {
 	min-width: 40px;
 }
 
-/* Roblox fixes the row at 331px, room for its own buttons only, so ours cut its labels short. */
+/* Roblox fixes the row at 331px, which only fits its own buttons. Ours cut its labels short. */
 .user-profile-header .buttons-show-on-desktop:has(.btr-instant-join-wrap) {
 	width: auto;
 	/* Back down to Roblox's width before the name beside it gets cut. */
@@ -871,13 +871,13 @@ body[data-btr-blocked="them"] .user-profile-header .button-container::before {
 		width: auto;
 	}
 
-	/* Under the game they're playing, the row is the card's width, and Roblox's buttons fill what ours leave. */
+	/* Under the game they're playing the row is the card's width. Roblox's buttons fill what ours leave. */
 	&:has(> .currently-playing-card) .button-container {
 		flex-grow: 1;
 	}
 }
 
-/* A label that doesn't fit wraps onto a second line, out of sight, leaving the icon. */
+/* A label that doesn't fit wraps onto a hidden second line and leaves the icon. */
 .btr-instant-join-wrap > .btr-instant-join {
 	flex-wrap: wrap;
 	align-content: flex-start;
@@ -1139,7 +1139,7 @@ html .btr-profile .btr-profile-hidden-games {
 	grid-template-columns: repeat(auto-fill, var(--btr-tile-width, minmax(150px, 1fr)));
 	gap: 12px;
 
-	/* While loading it holds one row, however many fit, with names two lines tall as most rows have one. */
+	/* While loading it holds one row of however many fit. Names are two lines tall as most rows have one. */
 	.btr-hidden-games-loading > & {
 		grid-auto-rows: 0;
 		grid-template-rows: auto;
@@ -1193,7 +1193,7 @@ html .btr-profile .btr-profile-hidden-games {
 	resize: vertical;
 }
 
-/* Currently Wearing, grouped by kind, the groups side by side as space allows */
+/* Currently Wearing is grouped by kind, with the groups side by side as space allows. */
 
 .btr-wearing-grouped .profile-carousel [class*="-carouselContainer"] {
 	display: none;
@@ -1266,7 +1266,7 @@ html .btr-profile .btr-profile-hidden-games {
 	text-decoration: none !important;
 }
 
-/* Roblox nudges its buttons down beside a game being played, over the end of the counts row; the counts wrap under instead. */
+/* Roblox nudges its buttons down beside a game being played, over the end of the counts row. The counts wrap under instead. */
 .user-profile-header:has(.currently-playing-card) > .flex-nowrap.gap-small.flex {
 	flex-wrap: wrap;
 	max-width: calc(100% - var(--btr-header-buttons-width, 331px) - var(--gap-large, 16px));
@@ -1282,7 +1282,7 @@ html .btr-profile .btr-profile-hidden-games {
 	flex-shrink: 0;
 }
 
-/* The tools sit opposite the title, shrinking to stay there; only a phone's width drops them to a row of their own. */
+/* The tools sit opposite the title and shrink to stay there. Only a phone's width drops them to a row of their own. */
 .btr-profile-groups .btr-section-header:has(.btr-community-tools) {
 	flex-wrap: wrap;
 	gap: 8px 12px;
@@ -1297,7 +1297,7 @@ html .btr-profile .btr-profile-hidden-games {
 	}
 }
 
-/* Roblox's layout stacks its heading and carousel in one box; the heading and tools share its first row. Doubled to outrank Roblox's own class, added later. */
+/* Roblox's layout stacks its heading and carousel in one box. The heading and tools share its first row. Doubled to outrank Roblox's own class, which is added later. */
 .btr-community-host.btr-community-host {
 	flex-flow: row wrap;
 	align-items: center;
@@ -1315,7 +1315,7 @@ html .btr-profile .btr-profile-hidden-games {
 		align-self: center;
 	}
 
-	/* Taller than the heading; the negative margin keeps Roblox's row height. */
+	/* Taller than the heading. The negative margin keeps Roblox's row height. */
 	> .btr-community-tools {
 		order: -1;
 		margin-block: -4px;
@@ -1335,7 +1335,7 @@ html .btr-profile .btr-profile-hidden-games {
 	margin-left: auto;
 }
 
-/* With another extension's bar by the title there's no room left, so the tools take the next row, edge to edge. */
+/* With another extension's bar by the title there's no room left. The tools take the next row, edge to edge. */
 .btr-profile-groups .btr-section-header:has(> h2 ~ :not(.btr-community-tools)) > .btr-community-tools {
 	flex: 1 0 100%;
 	max-width: none;

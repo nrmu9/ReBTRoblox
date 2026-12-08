@@ -200,7 +200,7 @@
 	}
 }
 
-/* Only the body shrinks; the rest keeps its height in the capped dialog. */
+/* Only the body shrinks. The rest keeps its height in the capped dialog. */
 .btr-major-hero,
 .btr-major-chips,
 .btr-major-actions {
@@ -498,7 +498,7 @@
 	}
 }
 
-/* The rest: a two column list, each row opening its settings. */
+/* The rest form a two column list. Each row opens its settings. */
 
 .btr-major-list {
 	display: grid;

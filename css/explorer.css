@@ -1,4 +1,4 @@
-/* Studio's newer look in Roblox's theme colors; the fallbacks are for pages without them. */
+/* Studio's newer look in Roblox's theme colors. The fallbacks are for pages without them. */
 .btr-explorer-parent,
 .btr-sourceviewer-modal {
 	--btr-x-surface: var(--color-surface-100, #f7f7f8);

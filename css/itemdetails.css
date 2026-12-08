@@ -424,7 +424,7 @@
 	box-shadow: 0 1px 3px rgb(0 0 0 / 0.4);
 }
 
-/* fix default bundle animation button positioning */
+/* Default bundle animation button position */
 
 @media (min-width: 992px) {
 	body .bundle-animation-btn-container {
@@ -604,7 +604,7 @@
 	margin-top: 4px;
 }
 
-/* Item facts (feat/itemFacts), rows like Roblox's own above. */
+/* Item facts (feat/itemFacts) in rows like Roblox's own above. */
 /* A flex item like Roblox's values, which may shrink to fit a narrow window. */
 .btr-item-fact .btr-item-fact-value {
 	display: flex;
@@ -740,7 +740,7 @@
 	}
 }
 
-/* Hide, beside Report and styled like it; Roblox scopes Report's style to its id. */
+/* Hide sits beside Report and is styled like it. Roblox scopes Report's style to its id. */
 .btr-item-hide {
 	float: left;
 	display: flex;

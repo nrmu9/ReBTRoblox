@@ -210,7 +210,7 @@ html body .btr-universe-box {
 	row-gap: 12px;
 }
 
-/* Narrow cards would stack the avatars one per line; the cards have no visible edge anyway. */
+/* Narrow cards would stack the avatars one per line. The cards have no visible edge anyway. */
 @media (max-width: 1199px) {
 	.btr-gamedetails .server-list-section:not(#rbx-private-running-games) .card-list .card-item {
 		margin-right: 0;
@@ -277,7 +277,7 @@ html body .btr-universe-box {
 	}
 }
 
-/* Roblox's Refresh, drawn as the small icon button with the refresh glyph ours use; the text is its name. */
+/* Roblox's Refresh, drawn as the small icon button with the refresh glyph ours use. The text stays as its name. */
 .btr-gamedetails .server-list-container-header .rbx-refresh.refresh-link-icon {
 	position: relative;
 	display: inline-grid;
@@ -313,7 +313,7 @@ html body .btr-universe-box {
 		margin-left: auto;
 	}
 
-	/* Out of the flow: the hidden text is still a grid row and pushed the glyph down. */
+	/* Out of the flow, since the hidden text is still a grid row and pushed the glyph down. */
 	&::after {
 		position: absolute;
 		inset: 0;
@@ -410,7 +410,7 @@ html body .btr-universe-box {
 	background: var(--color-system-alert, currentColor);
 }
 
-/* One line on every card, so a row's chips line up; the place gives way first. */
+/* One line on every card so a row's chips line up. The place gives way first. */
 .btr-server-chips {
 	display: flex;
 	gap: 4px;
@@ -648,7 +648,7 @@ html body .server-id-text.btr-server-id-full {
 	visibility: hidden;
 }
 
-/* Roblox gives Play's column what the 640px gallery leaves, which the kept sidebar can squeeze to nothing. */
+/* Roblox gives Play's column what the 640px gallery leaves. The kept sidebar can squeeze that to nothing. */
 @media (min-width: 992px) {
 	.btr-gamedetails .game-main-content > #game-details-carousel-container {
 		flex: 0 1 640px;
@@ -662,7 +662,7 @@ html body .server-id-text.btr-server-id-full {
 	}
 }
 
-/* Play in a Region: a split button beside Play, in Play's own colours. */
+/* Play in a Region is a split button beside Play in Play's own colours. */
 /* By :has, as React rewrites the container's classes. */
 #game-details-play-button-container:has(> .btr-region-play) {
 	display: flex;
@@ -798,7 +798,7 @@ html body .server-id-text.btr-server-id-full {
 	visibility: visible;
 }
 
-/* Sort By and the filters share one row, Exclude Full Servers last; it wraps as space runs out. */
+/* Sort By and the filters share one row with Exclude Full Servers last. It wraps as space runs out. */
 .btr-gamedetails #rbx-public-running-games .server-list-options {
 	display: flex;
 	flex-wrap: wrap;
@@ -843,7 +843,7 @@ html body .server-id-text.btr-server-id-full {
 	width: 152px;
 }
 
-/* The list is a grid; its clearfix would sort first and take a cell. */
+/* The list is a grid. Its clearfix would sort first and take a cell. */
 .btr-gamedetails .server-list-section .card-list.btr-server-sorted::before,
 .btr-gamedetails .server-list-section .card-list.btr-server-sorted::after {
 	display: none;
@@ -944,7 +944,7 @@ html body .server-id-text.btr-server-id-full {
 	}
 }
 
-/* Drawn like Roblox's sprite icons in this row: a 2px outline in their grays, filled on hover, sitting as low in its box. */
+/* Drawn like Roblox's sprite icons in this row. It has a 2px outline in their grays, fills on hover and sits as low in its box. */
 .btr-bookmark-icon {
 	display: inline-block;
 	width: 28px;
@@ -971,7 +971,7 @@ html body .server-id-text.btr-server-id-full {
 	background-color: #393b3d;
 }
 
-/* Refresh, sort and layout share the title's row on the right; they wrap under it when narrow. */
+/* Refresh, sort and layout share the title's row on the right. They wrap under it when narrow. */
 .btr-badges-container
 	> .container-header:has(.btr-badge-tools, .btr-badge-refresh, .btr-badge-compare-toggle) {
 	display: flex;
@@ -1197,7 +1197,7 @@ html body .btr-badges-container.btr-badges-grid .badge-row .badge-stats-containe
 }
 
 /* Store sales */
-/* One line, so a discounted card's Buy button stays level with the rest; a long old price gives way. */
+/* One line so a discounted card's Buy button stays level with the rest. A long old price gives way. */
 .btr-sale-price {
 	display: flex;
 	align-items: center;

@@ -191,7 +191,7 @@
 	border-radius: 6px 6px 0 0;
 }
 
-/* Years are few, so they get wider bars, centred. */
+/* Years are few, so they get wider, centred bars. */
 .btr-spending-chart[data-mode="year"] {
 	justify-content: center;
 }
@@ -396,7 +396,7 @@
 	margin-left: auto;
 }
 
-/* Roblox's tabs share the row evenly, as on a game's page; the rest of their look is Roblox's own. */
+/* Roblox's tabs share the row evenly, as on a game's page. The rest of their look is Roblox's own. */
 .btr-spending-tabs .nav-tabs {
 	display: flex;
 }
@@ -514,7 +514,7 @@
 	display: none !important;
 }
 
-/* Holds the month or year, or Reset, in the same room, so nothing beside it moves. */
+/* The month, year or Reset all take the same room so nothing beside them moves. */
 .btr-insights-slot {
 	display: flex;
 	min-width: 200px;
@@ -635,7 +635,7 @@
 	pointer-events: none;
 }
 
-/* A chart a stretch can be picked on: sideways drags pick, up and down still scroll the page. */
+/* Charts where a stretch can be picked. Sideways drags pick and vertical drags still scroll the page. */
 .btr-insights-brush {
 	touch-action: pan-y;
 	user-select: none;
@@ -776,7 +776,7 @@
 	background: color-mix(in srgb, currentColor 6%, transparent);
 }
 
-/* One hue, from the surface to full strength, so more reads as stronger in either theme. */
+/* One hue from the surface to full strength so more reads as stronger in either theme. */
 .btr-insights-heat-cell[data-step="1"] {
 	background: color-mix(in srgb, var(--btr-series-1) 28%, var(--btr-surface));
 }
@@ -901,7 +901,7 @@
 	fill: color-mix(in srgb, var(--btr-series-1) 12%, var(--btr-surface));
 }
 
-/* Darker for more, on the series blue; four steps, so each has a label colour that reads on it. */
+/* Darker for more, on the series blue. Four steps leave each one a label colour that reads on it. */
 .btr-insights-tree-leaf {
 	fill: var(--btr-series-1);
 }
@@ -944,7 +944,7 @@
 	font-weight: 400;
 }
 
-/* White on the darker steps, near-black on the two light ones; in the dark theme every step is dark. */
+/* White on the darker steps and near-black on the two light ones. In the dark theme every step is dark. */
 .btr-insights-tree-label {
 	fill: #fff;
 }

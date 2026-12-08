@@ -329,7 +329,7 @@
 	cursor: text;
 	user-select: text;
 
-	outline: none !important; /* Weird chrome outline */
+	outline: none !important; /* Chrome's own focus outline */
 }
 
 .btr-sourceviewer-source-container .btr-linenumber {

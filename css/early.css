@@ -1,11 +1,11 @@
-/* Applies before first paint; inject.js sets data-btr-early from cached settings. */
+/* Applies before first paint. inject.js sets data-btr-early from cached settings. */
 
 html[data-btr-early~="profile"] .profile-content,
 html[data-btr-early~="profile"] .user-profile-header div:has(> .description-content) {
 	display: none !important;
 }
 
-/* Links to the inbox and friends carry their count as a badge, wherever they are. */
+/* Links to the inbox and friends carry their count as a badge wherever they appear. */
 html[data-btr-early~="hide-message-count"]
 	a[href*="/my/messages"]
 	:is(.foundation-web-badge, .foundation-web-status-indicator, .notification-blue, .btr-nav-notif),
@@ -15,7 +15,7 @@ html[data-btr-early~="hide-request-count"]
 	display: none !important;
 }
 
-/* Streamer Mode: a fixed-width bar like Roblox's loading placeholders, so not even the value's length shows. */
+/* Streamer Mode draws a fixed-width bar like Roblox's loading placeholders. Not even the value's length shows. */
 html[data-btr-early~="streamer"]
 	:is(
 		#nav-robux-amount,
@@ -57,7 +57,7 @@ html[data-btr-early~="streamer"]
 	}
 }
 
-/* Navigation items inject.js flags as hidden, or as ours, which only go in once React has hydrated. */
+/* Navigation items inject.js flags as hidden or as ours. Ours only go in once React has hydrated. */
 
 html[data-btr-early~="hide-header_robux"]
 	#header
@@ -72,7 +72,7 @@ html[data-btr-early~="hide-sidebar_shop"] .left-nav nav li:has(> button .icon-re
 html[data-btr-early~="hide-sidebar_giftcards"] .left-nav nav li:has(> a[href*="/giftcards"]),
 html[data-btr-early~="hide-sidebar_messages"] .left-nav nav li:has(> a[href*="/my/messages"]),
 html[data-btr-early~="hide-sidebar_friends"] .left-nav nav li:has(> a[href*="/users/friends"]),
-/* The item goes too, or its gap stays; the link alone is the fallback outside an item. */
+/* The item goes too, or its gap would stay. The link alone is the fallback outside an item. */
 html[data-btr-early~="hide-sidebar_referral"] nav li:has(> a[href*="/plus?referrals"]),
 html[data-btr-early~="hide-sidebar_referral"] nav a[href*="/plus?referrals"] {
 	display: none !important;
