@@ -40,7 +40,7 @@ const PAGES_DIR = "pages"
 // js/inject-pages/<group>.js: a group's page world code (src/pageWorld/pages), beside inject.js.
 const INJECT_PAGES_DIR = "inject-pages"
 // Minified sizes. Each tab parses these scripts before Roblox's own scripts run.
-const BUDGETS = { "main.js": 355 * 1024, "inject.js": 100 * 1024 }
+const BUDGETS = { "main.js": 355 * 1024, "inject.js": 91 * 1024 }
 // Minified CSS. base is what every www.roblox.com page gets before first paint (baseCss.json). total is all of it.
 const CSS_BUDGETS = { base: 115 * 1024, total: 260 * 1024 }
 const report = args.includes("--report")
