@@ -1,4 +1,5 @@
-import type { StorageKey } from "@/platform/extensionStorage"
+import { isRecord, num } from "@/api/check"
+import { storage, type StorageKey } from "@/platform/extensionStorage"
 import { SETTINGS } from "@/platform/settings"
 import { asRecord } from "@/api/check"
 
@@ -20,19 +21,23 @@ interface Header {
 	chunks: number
 }
 
-interface LocalPayload {
-	format: number
-	values: Record<string, unknown>
-	savedAt?: number
+const readHeader = (value: unknown): Header | null => {
+	const format = isRecord(value) ? num(value["format"]) : null
+	const savedAt = isRecord(value) ? num(value["savedAt"]) : null
+	const chunks = isRecord(value) ? num(value["chunks"]) : null
+
+	return format !== null && savedAt !== null && chunks !== null && Number.isInteger(chunks)
+		? { format, savedAt, chunks }
+		: null
 }
 
 const area = () => (chrome.storage as typeof chrome.storage | undefined)?.sync ?? null
 
-/** Null when it failed or sync is not there. */
-const call = <T>(run: (done: (value: T) => void) => void) =>
-	new Promise<T | null>((resolve) => {
+/** Null when it failed. */
+const readAll = (sync: chrome.storage.StorageArea) =>
+	new Promise<Record<string, unknown> | null>((resolve) => {
 		try {
-			run((value) => resolve(chrome.runtime.lastError ? null : value))
+			sync.get(null, (data: Record<string, unknown>) => resolve(chrome.runtime.lastError ? null : data))
 		} catch {
 			resolve(null)
 		}
@@ -175,17 +180,14 @@ export const mergeSynced = (
 let lastSent: string | null = null
 let sentChunks = 0
 
-const readLocal = () =>
-	call<Record<string, unknown>>((done) => chrome.storage.local.get(LOCAL_KEY, done)).then(
-		(data) => (data?.[LOCAL_KEY] as LocalPayload | undefined) ?? null,
-	)
+const readLocal = async () => (await storage.get(LOCAL_KEY))[LOCAL_KEY] ?? null
 
 const readSync = async () => {
 	const sync = area()
-	const data = sync ? await call<Record<string, unknown>>((done) => sync.get(null, done)) : null
-	const header = data?.[HEADER] as Header | undefined
+	const data = sync ? await readAll(sync) : null
+	const header = readHeader(data?.[HEADER])
 
-	if (!data || !header || !Number.isInteger(header.chunks)) {
+	if (!data || !header) {
 		return null
 	}
 
@@ -274,12 +276,9 @@ const push = async (joining = false) => {
 // Until set, sync wins. A fresh install's newer save would otherwise put near defaults over it.
 const JOINED_KEY = "btrSyncJoined" satisfies StorageKey
 
-const hasJoined = () =>
-	call<Record<string, unknown>>((done) => chrome.storage.local.get(JOINED_KEY, done)).then(
-		(data) => !!data?.[JOINED_KEY],
-	)
+const hasJoined = async () => (await storage.get(JOINED_KEY))[JOINED_KEY] === true
 
-const markJoined = () => act((done) => chrome.storage.local.set({ [JOINED_KEY]: true }, done))
+const markJoined = () => storage.set(JOINED_KEY, true)
 
 const pull = async () => {
 	const synced = await readSync()
@@ -299,12 +298,7 @@ const pull = async () => {
 	lastSent = synced.text
 
 	// Every context applies it from the change event, this one included.
-	await act((done) =>
-		chrome.storage.local.set(
-			{ [LOCAL_KEY]: { format: synced.header.format, values, savedAt: synced.header.savedAt } },
-			done,
-		),
-	)
+	await storage.set(LOCAL_KEY, { format: synced.header.format, values, savedAt: synced.header.savedAt })
 
 	return true
 }
@@ -339,11 +333,11 @@ export const startSettingsSync = (): void => {
 		return
 	}
 
+	// Either can wake the worker before its settings are read.
+	storage.onChanged(LOCAL_KEY, () => SETTINGS.load(schedulePush))
+
 	chrome.storage.onChanged.addListener((changes, areaName) => {
-		// Either can wake the worker before its settings are read.
-		if (areaName === "local" && changes[LOCAL_KEY]) {
-			SETTINGS.load(schedulePush)
-		} else if (areaName === "sync" && changes[HEADER]) {
+		if (areaName === "sync" && changes[HEADER]) {
 			SETTINGS.load(() => void pull())
 		}
 	})

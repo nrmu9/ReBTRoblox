@@ -66,7 +66,7 @@ const loaded = new Promise<void>((resolve) => {
 	void storage.get(["cachedBlogFeedV3", "blogFeedFetchedAt"]).then((data) => {
 		if (data.cachedBlogFeedV3 && !BlogFeed.cached) {
 			BlogFeed.cached = data.cachedBlogFeedV3
-			BlogFeed.lastRequest = Math.max(BlogFeed.lastRequest, Number(data.blogFeedFetchedAt) || 0)
+			BlogFeed.lastRequest = Math.max(BlogFeed.lastRequest, data.blogFeedFetchedAt ?? 0)
 			SHARED_DATA.set("blogfeed", BlogFeed.cached)
 		}
 

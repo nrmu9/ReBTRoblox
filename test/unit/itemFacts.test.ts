@@ -9,7 +9,6 @@ import {
 	ownedTimes,
 	pageEntries,
 	parseBundles,
-	parseIndex,
 	parseOwners,
 	previousPrice,
 	signature,
@@ -167,12 +166,4 @@ test("a quick look stops where the last scan began", () => {
 		"not read past the stop",
 	)
 	assert.equal(newHeads(later, heads)[0], signature(later[0]!))
-})
-
-test("a stored index is only used when it's whole", () => {
-	const index = emptyIndex()
-	assert.equal(parseIndex(index), index)
-	assert.equal(parseIndex({ times: {}, checkedAt: 0 }), null)
-	assert.equal(parseIndex("nope"), null)
-	assert.equal(parseIndex(undefined), null)
 })

@@ -7,7 +7,6 @@ import { levelOf } from "@/features/activity/budget"
 import { storage } from "@/platform/extensionStorage"
 import { btrLocalStorage } from "@/platform/localStorage"
 import { readLocal } from "@/platform/localValues"
-import type { NoteBook } from "@/features/profile/noteBook"
 import {
 	LOCAL_KEYS,
 	mergeLocal,
@@ -32,7 +31,7 @@ const LISTS = {
 const NOTES_KEY = "profileNotes"
 
 const localData = async (): Promise<LocalData> => {
-	const notes: unknown = (await storage.get(NOTES_KEY))[NOTES_KEY]
+	const notes = (await storage.get(NOTES_KEY))[NOTES_KEY] ?? {}
 	const stored: LocalData["localStorage"] = {}
 	await btrLocalStorage.ready
 
@@ -44,13 +43,13 @@ const localData = async (): Promise<LocalData> => {
 		}
 	}
 
-	return { profileNotes: isRecord(notes) ? (notes as NoteBook) : {}, localStorage: stored }
+	return { profileNotes: notes, localStorage: stored }
 }
 
 /** How many notes it changed. */
 const restoreLocal = async (local: LocalData): Promise<number> => {
-	const notes: unknown = (await storage.get(NOTES_KEY))[NOTES_KEY]
-	const { book, changed } = mergeNotes(isRecord(notes) ? (notes as NoteBook) : {}, local.profileNotes)
+	const notes = (await storage.get(NOTES_KEY))[NOTES_KEY] ?? {}
+	const { book, changed } = mergeNotes(notes, local.profileNotes)
 
 	if (changed) {
 		await storage.set(NOTES_KEY, book)

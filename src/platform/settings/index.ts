@@ -20,6 +20,7 @@ import type {
 	StoredValues,
 } from "@/platform/settings/types"
 import { SHARED_DATA } from "@/platform/sharedData"
+import { storage } from "@/platform/extensionStorage"
 
 export { DEFAULT_SETTINGS, getSettingDef, SETTING_PATHS }
 export type {
@@ -82,8 +83,10 @@ let firstLoad = false
 let loaded = false
 /** Content scripts read private settings after the shared snapshot. */
 let privateLoaded = __BACKGROUND__
-let loadError: chrome.runtime.LastError | false | undefined
+let loadError: Error | false | undefined
 let saveTimer: ReturnType<typeof setTimeout> | null = null
+
+const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error))
 
 const isValid = (path: string, value: unknown) => {
 	const def = getSettingDef(path)
@@ -130,14 +133,8 @@ const flush = (isRetry = false) => {
 		.map(([path, entry]): [string, unknown] => [path, entry.value])
 	const payload = makePayload(overrides, Date.now())
 
-	chrome.storage.local.set({ [STORAGE_KEY]: payload }, () => {
-		const error = chrome.runtime.lastError
-
-		if (!error) {
-			return
-		}
-
-		console.warn("[btr] failed to save settings", error.message)
+	storage.setOrThrow(STORAGE_KEY, payload).catch((error: unknown) => {
+		console.warn("[btr] failed to save settings", messageOf(error))
 
 		// One retry covers a transient quota or a write racing shutdown.
 		if (!isRetry) {
@@ -229,38 +226,43 @@ const markLoaded = () => {
 }
 
 const loadLegacy = (done: () => void) => {
-	chrome.storage.local.get(LEGACY_STORAGE_KEY, (data) => {
-		const legacy = chrome.runtime.lastError ? null : readLegacy(data?.[LEGACY_STORAGE_KEY])
+	void storage
+		.getOrThrow(LEGACY_STORAGE_KEY)
+		.then(
+			(data) => readLegacy(data[LEGACY_STORAGE_KEY]),
+			() => null,
+		)
+		.then((legacy) => {
+			if (legacy) {
+				applyStored(legacy)
+				markLoaded()
+				flush()
+			}
 
-		if (legacy) {
-			applyStored(legacy)
-			markLoaded()
-			flush()
-		}
-
-		done()
-	})
+			done()
+		})
 }
 
 const loadFromStorage = () => {
-	chrome.storage.local.get(STORAGE_KEY, (data) => {
-		loadError = chrome.runtime.lastError
+	void storage.getOrThrow(STORAGE_KEY).then(
+		(data) => {
+			loadError = undefined
+			const stored = readPayload(data[STORAGE_KEY])
 
-		if (loadError) {
-			console.warn("[btr] failed to read settings", loadError.message)
-		} else {
-			const stored = readPayload(data?.[STORAGE_KEY])
-
-			if (stored) {
-				applyStored(stored)
-			} else {
+			if (!stored) {
 				loadLegacy(markLoaded)
 				return
 			}
-		}
 
-		markLoaded()
-	})
+			applyStored(stored)
+			markLoaded()
+		},
+		(error: unknown) => {
+			loadError = error instanceof Error ? error : new Error(messageOf(error))
+			console.warn("[btr] failed to read settings", loadError.message)
+			markLoaded()
+		},
+	)
 }
 
 const groupValues = (skipPrivate: boolean) => {
@@ -465,32 +467,32 @@ if (__BACKGROUND__) {
 		}
 
 		// Private ones come from storage a moment later. Their listeners pick them up.
-		chrome.storage.local.get(STORAGE_KEY, (data) => {
-			const error = chrome.runtime.lastError
-			const stored = error ? null : readPayload(data?.[STORAGE_KEY])
+		// A freshly woken service worker has no snapshot, so storage is all there is.
+		void storage.getOrThrow(STORAGE_KEY).then(
+			(data) => {
+				const stored = readPayload(data[STORAGE_KEY])
 
-			if (stored) {
-				applyStored(stored)
-			}
+				if (stored) {
+					applyStored(stored)
+				}
 
-			if (error) {
-				console.warn("[btr] failed to read settings", error.message)
-			} else {
 				privateLoaded = true
-			}
-
-			// A freshly woken service worker has no snapshot, so storage is all there is.
-			markLoaded()
-		})
+				markLoaded()
+			},
+			(error: unknown) => {
+				console.warn("[btr] failed to read settings", messageOf(error))
+				markLoaded()
+			},
+		)
 	})
 }
 
-chrome.storage.onChanged.addListener((changes, areaName) => {
-	if (areaName !== "local" || !changes[STORAGE_KEY] || !loaded) {
+storage.onChanged(STORAGE_KEY, (changes) => {
+	if (!loaded) {
 		return
 	}
 
-	const stored = readPayload(changes[STORAGE_KEY].newValue)
+	const stored = readPayload(changes[STORAGE_KEY]?.newValue)
 
 	if (!stored) {
 		return

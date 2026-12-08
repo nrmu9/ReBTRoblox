@@ -124,7 +124,7 @@ export const showUnfriendToast = (alerts: UnfriendAlert[], ownUserId: number): H
 const takeAlerts = async (ownUserId: number): Promise<UnfriendAlert[]> => {
 	const waiting = (await storage.get(UNFRIEND_ALERTS_KEY))[UNFRIEND_ALERTS_KEY]?.[ownUserId]
 
-	if (!Array.isArray(waiting) || !waiting.length) {
+	if (!waiting?.length) {
 		return []
 	}
 

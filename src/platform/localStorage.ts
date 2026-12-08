@@ -1,4 +1,4 @@
-import { isRecord } from "@/api/check"
+import { readLocalRecord } from "@/platform/storedValues"
 import { storage, type StorageKey, type StorageValues } from "@/platform/extensionStorage"
 import {
 	isLocalKey,
@@ -56,31 +56,6 @@ const RECORDS = Object.keys(LOCAL_RECORDS) as LocalRecord[]
 export const recordKey = (name: LocalRecord) => `${RECORD_PREFIX}${name}` as const
 
 const isLive = (entry: StoredEntry, now: number) => entry.expires === undefined || entry.expires > now
-
-const readEntry = (value: unknown): StoredEntry | null => {
-	if (!isRecord(value) || !("value" in value)) {
-		return null
-	}
-
-	const expires = value["expires"]
-	return Number.isSafeInteger(expires)
-		? { value: value["value"], expires: expires as number }
-		: { value: value["value"] }
-}
-
-const readRecord = (value: unknown): StoredRecord => {
-	const record: StoredRecord = {}
-
-	for (const [key, entry] of Object.entries(isRecord(value) ? value : {})) {
-		const read = readEntry(entry)
-
-		if (read) {
-			record[key] = read
-		}
-	}
-
-	return record
-}
 
 /** True if any were dropped. */
 const dropExpired = (record: StoredRecord, now: number): boolean => {
@@ -283,7 +258,7 @@ export const createLocalStore = (): LocalStore => {
 				continue
 			}
 
-			const record = readRecord(change.newValue)
+			const record = readLocalRecord(change.newValue) ?? {}
 			applyUnsaved(name, record)
 			records.set(name, record)
 
@@ -380,7 +355,7 @@ export const createLocalStore = (): LocalStore => {
 
 			for (const name of RECORDS) {
 				if (!changedEarly.has(name)) {
-					const record = readRecord(data[recordKey(name)])
+					const record = readLocalRecord(data[recordKey(name)]) ?? {}
 					applyUnsaved(name, record)
 					records.set(name, record)
 				}
@@ -572,13 +547,7 @@ export const btrLocalStorage = chooseLocalStore(inPrivateWindow())
 
 export const extensionArea: StoreArea = {
 	// Not storage.get, which finds nothing on a failed read.
-	get: (keys) =>
-		new Promise((resolve, reject) =>
-			chrome.storage.local.get(keys, (data) => {
-				const error = chrome.runtime.lastError
-				return error ? reject(new Error(error.message)) : resolve(data ?? {})
-			}),
-		),
+	get: (keys) => storage.getOrThrow(keys),
 	set: (items) => storage.setMany(items),
 	onChanged: (keys, fn) => void storage.onChanged(keys, fn),
 }

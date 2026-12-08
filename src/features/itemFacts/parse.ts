@@ -167,17 +167,6 @@ export const mergePage = (
 export const newHeads = (entries: PageEntry[], previous: readonly string[]): string[] =>
 	[...new Set([...entries.map(signature), ...previous])].slice(0, HEADS_KEPT)
 
-export const parseIndex = (stored: unknown): InventoryIndex | null => {
-	const index = stored as InventoryIndex | null
-
-	return index &&
-		typeof index.times === "object" &&
-		INVENTORY_SORTS.every((sort) => Array.isArray(index.sorts?.[sort]?.heads)) &&
-		typeof index.checkedAt === "number"
-		? index
-		: null
-}
-
 export const ownedTimes = (
 	index: InventoryIndex,
 	key: string,

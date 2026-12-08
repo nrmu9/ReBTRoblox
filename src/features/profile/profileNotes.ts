@@ -14,10 +14,7 @@ import { on } from "@/dom/events"
 // Kept on this device only. It isn't a setting, so it never syncs and never reaches the page.
 const NOTES_KEY = "profileNotes" satisfies StorageKey
 
-const readBook = async (): Promise<NoteBook> => {
-	const book: unknown = (await storage.get(NOTES_KEY))[NOTES_KEY]
-	return book && typeof book === "object" && !Array.isArray(book) ? (book as NoteBook) : {}
-}
+const readBook = async (): Promise<NoteBook> => (await storage.get(NOTES_KEY))[NOTES_KEY] ?? {}
 
 export const getNote = async (userId: number): Promise<string> =>
 	normalizeNote((await readBook())[userId]?.text)

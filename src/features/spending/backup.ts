@@ -9,7 +9,7 @@ export interface LegacyBackup {
 	version: 1
 	savedAt: number
 	count: number
-	scans: Partial<Record<ScanKind, ScanState>>
+	scans: Partial<Record<ScanKind, unknown>>
 	/** Gzipped JSON in base64. */
 	data: string
 }
@@ -19,7 +19,8 @@ export interface BackupIndex {
 	version: 2
 	savedAt: number
 	count: number
-	scans: Partial<Record<ScanKind, ScanState>>
+	/** Each kind's ScanState, read by the scans store once restored. */
+	scans: Partial<Record<ScanKind, unknown>>
 	years: Record<string, string>
 }
 

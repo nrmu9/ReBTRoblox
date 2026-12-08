@@ -27,7 +27,7 @@ const LIMIT = 50
 
 const load = async (): Promise<ErrorEntry[]> => {
 	const { errorLog } = await storage.get("errorLog")
-	return Array.isArray(errorLog) ? errorLog : []
+	return errorLog ?? []
 }
 
 const save = (log: ErrorEntry[] | null) => (log ? storage.set("errorLog", log) : storage.remove("errorLog"))

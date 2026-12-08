@@ -9,7 +9,6 @@ import {
 	mergePage,
 	newHeads,
 	pageEntries,
-	parseIndex,
 } from "@/features/itemFacts/parse"
 import { MINUTE } from "@/util/time"
 
@@ -26,7 +25,7 @@ const MAX_NEW_PAGES = 5
 const SAVE_EVERY_PAGES = 5
 
 const load = async (userId: number): Promise<InventoryIndex> =>
-	parseIndex((await storage.get(STORAGE_KEY(userId)))[STORAGE_KEY(userId)]) ?? emptyIndex()
+	(await storage.get(STORAGE_KEY(userId)))[STORAGE_KEY(userId)] ?? emptyIndex()
 
 const save = (userId: number, index: InventoryIndex): Promise<void> => storage.set(STORAGE_KEY(userId), index)
 
