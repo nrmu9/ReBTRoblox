@@ -15,7 +15,7 @@ export const startRateLimitNotice = (): void => {
 	let note: HTMLElement | null = null
 	let timer: ReturnType<typeof setInterval> | undefined
 	let until = 0
-	// Closed by hand, it stays closed for that wait.
+	// A note closed by hand stays closed until that wait ends.
 	let dismissed = 0
 
 	const render = () => {

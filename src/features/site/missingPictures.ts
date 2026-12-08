@@ -8,21 +8,21 @@ import { blockedStandIn, readStandIn, type Framing, type StandIn } from "@/util/
 import { delay } from "@/util"
 import { rebuiltBadge } from "@/ui/rebuiltBadge"
 
-// Drawn a little larger than shown, as Roblox's profile shows them up to about this size on a sharp screen.
+// A little larger than shown. Roblox's profile shows them up to about this size on a sharp screen.
 const SIZES: Record<Framing, number> = { head: 300, body: 420 }
-// Smaller pictures, like the header's, only get the hint; a badge would cover most of them.
+// Smaller pictures only get the hint, since a badge would cover most of them.
 const BADGE_MIN = 64
 
 type Drawable = Exclude<StandIn, { kind: "pending" }>
 
 const HINTS: Record<Drawable["kind"], Record<"removed" | "missing", string>> = {
 	avatar: {
-		removed: "Rebuilt by ReBTRoblox from what they're wearing, as Roblox removed their picture",
-		missing: "Rebuilt by ReBTRoblox from what they're wearing, as Roblox couldn't make their picture",
+		removed: "Roblox removed their picture. ReBTRoblox rebuilt it from what they're wearing",
+		missing: "Roblox couldn't make their picture. ReBTRoblox rebuilt it from what they're wearing",
 	},
 	outfit: {
-		removed: "Rebuilt by ReBTRoblox from the outfit's items, as Roblox removed its picture",
-		missing: "Rebuilt by ReBTRoblox from the outfit's items, as Roblox has no picture of it",
+		removed: "Roblox removed this outfit's picture. ReBTRoblox rebuilt it from the outfit's items",
+		missing: "Roblox has no picture of this outfit. ReBTRoblox rebuilt it from the outfit's items",
 	},
 }
 
@@ -225,7 +225,7 @@ const fillIn = (img: HTMLImageElement) => {
 			return
 		}
 
-		// Back to how Roblox shows it; the element stays, as React owns it.
+		// Back to how Roblox shows it. The element stays because React owns it.
 		img.style.visibility = "hidden"
 
 		if (standIn.kind !== "pending") {
@@ -234,10 +234,7 @@ const fillIn = (img: HTMLImageElement) => {
 	})
 }
 
-/**
- * Pictures Roblox blocked or gave up on come back as stand-ins, from the page hook and the thumbnail cache,
- * and are filled in here.
- */
+/** Pictures Roblox blocked or gave up on arrive as stand-ins from the page hook and the thumbnail cache. */
 export const missingPicturesFeature = defineFeature({
 	id: "missingPictures",
 	pages: "www",

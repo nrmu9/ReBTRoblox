@@ -27,7 +27,6 @@ interface PageEntry {
 	kill: () => void
 }
 
-/** Firefox only. */
 interface FirefoxMenus {
 	onShown: { addListener(listener: (info: unknown, tab?: chrome.tabs.Tab) => void): void }
 	refresh(): void

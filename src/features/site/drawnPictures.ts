@@ -63,7 +63,7 @@ export const readDrawn = async (key: string): Promise<DrawnPicture | null> => {
 			const request = store.get(key)
 
 			request.onsuccess = () => {
-				// Firefox: what comes back belongs to the page; structuredClone makes it ours.
+				// In Firefox the result belongs to the page. structuredClone makes it ours.
 				const found =
 					request.result == null ? null : (structuredClone(request.result) as DrawnPicture)
 

@@ -178,7 +178,6 @@ export const createProps = (item: MenuItem, canCopy: boolean): MenuProps => {
 }
 
 export interface MenuPlan {
-	/** Each fixed item's visibility, by id. */
 	visible: Record<string, boolean>
 	/** Items carrying a page's value in their id. */
 	custom: MenuProps[]

@@ -1,7 +1,7 @@
 import { defineFeature } from "@/runtime/define"
 import type { SettingPath } from "@/platform/settings"
 
-// Css does the rest; a class toggle is fully reversible, so these need no reload.
+// CSS does the rest. Removing the class undoes it, so no reload is needed.
 const bodyClass = <const Id extends string>(id: Id, settings: SettingPath, className: string) =>
 	defineFeature({
 		id,

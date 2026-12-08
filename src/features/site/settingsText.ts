@@ -63,7 +63,7 @@ export const siteSettingsText = defineSettingsText(siteSettings, {
 	},
 	bulkUnblock: {
 		label: "Unblock Several at Once",
-		desc: "Adds Select to your blocked users in Roblox's settings, to unblock several people in one go. It lists them and asks first",
+		desc: "Adds Select to your blocked users in Roblox's settings so you can unblock several people in one go. It lists them and asks first",
 		panel: { page: "general", order: 130 },
 	},
 	richLinks: {
@@ -73,7 +73,7 @@ export const siteSettingsText = defineSettingsText(siteSettings, {
 	},
 	missingPictures: {
 		label: "Fill In Missing Pictures",
-		desc: "Draws avatars and outfits whose pictures Roblox blocked from what they're wearing, and keeps waiting for pictures Roblox gave up on",
+		desc: "When Roblox blocks an avatar or outfit picture, draws it from what they're wearing. Also keeps waiting for pictures Roblox gave up on",
 		panel: { page: "general", order: 145 },
 	},
 	whatsNew: {

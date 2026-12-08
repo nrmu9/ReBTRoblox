@@ -50,7 +50,7 @@ export type TabPage = "inventory" | "friends" | "messages"
 
 export interface TabPageMatch {
 	readonly page: TabPage
-	/** The user in the address, null for your own page without one. */
+	/** The user in the address, or null for the viewer's own page without one. */
 	readonly userId: number | null
 }
 
@@ -78,8 +78,8 @@ export const tabPageOf = (pathname: string): TabPageMatch | null => {
 export const namesTab = (hash: string): boolean => !/^(?:#!?\/?)?$/.test(hash)
 
 /**
- * The hash to open the page on, or null to leave it. Requests is only for your own friends page;
- * isOwn is null while that isn't known yet.
+ * The hash to open the page on, or null to leave it. Requests only opens on the viewer's own friends page.
+ * isOwn is null until that is known.
  */
 export const defaultTabHash = (
 	match: TabPageMatch,

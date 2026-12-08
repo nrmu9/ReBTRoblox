@@ -62,7 +62,7 @@ const BATCH_SIZE: Record<LinkKind, number> = {
 	bundle: BATCH.catalogItems,
 }
 
-// Kept across pages, so a link seen before shows at once, and checked again in the background once a while old.
+// Kept across pages so a link seen before shows at once. Old entries are checked again in the background.
 const STORE_KEY = "richLinks"
 const KEEP_MS = 7 * 24 * 3600e3
 const CHECK_MS = 15 * 60e3
@@ -84,7 +84,7 @@ const keptLinks = (): Record<string, Kept> => (kept ??= readKept())
 const save = () => {
 	saveTimer = null
 	const now = Date.now()
-	// Merged with what other tabs kept meanwhile, the newer of each winning.
+	// Merged with what other tabs kept meanwhile. The newer entry wins.
 	const merged = readKept()
 	for (const [key, entry] of Object.entries(keptLinks())) {
 		if ((merged[key]?.[2] ?? 0) < entry[2]) {
@@ -235,7 +235,7 @@ const enrich = (anchor: HTMLAnchorElement) => {
 	const found = recall(key)
 
 	if (found) {
-		// A kept icon url Roblox has since dropped is forgotten, to be asked for again.
+		// An icon url Roblox has since dropped is forgotten so it gets asked for again.
 		const icon = showChip(anchor, link, found.name)
 		setIcon(icon, found.icon, () => keep(key, null))
 
@@ -260,7 +260,7 @@ const enrich = (anchor: HTMLAnchorElement) => {
 
 	const pending = lookUp(link, key)
 
-	// The name goes up as soon as it's known; the icon can take seconds while Roblox makes it.
+	// The name shows as soon as it's known. The icon can take seconds while Roblox makes it.
 	void pending.name.then((name) => {
 		if (!name || !anchor.isConnected || anchor.querySelector(".btr-rich-link")) {
 			return
