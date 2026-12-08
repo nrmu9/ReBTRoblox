@@ -240,7 +240,7 @@ export interface ModelParseParams {
 	onProgress?: ((progress: number) => void) | null
 }
 
-/** Newer uploads only have the Content property; callers still look up the old names. */
+/** Newer uploads only have the Content property. Callers still look up the old names. */
 const ContentLegacyNames: Record<string, string[]> = {
 	MeshContent: ["MeshId"],
 	TextureContent: ["TextureId", "Texture"],
@@ -455,7 +455,6 @@ const RBXBinaryParser = {
 			parser.arrays.push(new Array(256))
 		}
 
-		// preallocate a buffer that fits the biggest decompressed chunk
 		const chunks: {
 			chunkType: string
 			comLength: number
@@ -766,7 +765,7 @@ const RBXBinaryParser = {
 					break
 				}
 				case "Vector2int16": {
-					// Best guess, not used anywhere
+					// A guess, as no known file uses this type.
 					const vecX = chunk.RBXInterleavedUInt16(count, scratch(parser))
 					const vecY = chunk.RBXInterleavedUInt16(count, scratch(parser))
 
@@ -873,7 +872,7 @@ const RBXBinaryParser = {
 								Value: [chunk.FloatLE(), chunk.FloatLE(), chunk.FloatLE()],
 							})
 
-							chunk.FloatLE() // unused (enveloipe?)
+							chunk.FloatLE() // Unused, possibly the envelope.
 						}
 
 						values[i] = sequence
@@ -1036,7 +1035,7 @@ const RBXBinaryParser = {
 
 					break
 				}
-				case "Quaternion": // Not used anywhere?
+				case "Quaternion": // Possibly unused.
 				default:
 					if (!typeName) {
 						console.warn(
@@ -1154,7 +1153,7 @@ const RBXXmlParser = {
 			meta: {},
 		}
 
-		// Parsed now, like the binary parser; a failure rejects the promise.
+		// Parsed now, like the binary parser. A failure rejects the promise.
 		try {
 			for (const child of xml.children) {
 				switch (child.nodeName) {
@@ -1168,7 +1167,6 @@ const RBXXmlParser = {
 						parser.meta[child.attributes.getNamedItem("name")?.value ?? ""] = child.textContent
 						break
 					case "External":
-						// not needed
 						break
 					default:
 						console.warn(`[RBXXmlParser] unknown node ${child.nodeName}`)
@@ -1387,7 +1385,7 @@ const RBXXmlParser = {
 						"Rect2D",
 					)
 					break
-				// Flat numbers: time, value, envelope; for colours time, r, g, b and an unused 0.
+				// Flat numbers: time, value, envelope. For colours time, r, g, b and an unused 0.
 				case "NumberSequence": {
 					const numbers = value.trim().split(/\s+/).map(Number)
 					const sequence: RBXNumberKey[] = []

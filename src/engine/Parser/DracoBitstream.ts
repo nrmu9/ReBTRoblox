@@ -16,7 +16,7 @@ export interface DracoAttribute {
 	decoderType: number | null
 	values?: ArrayLike<number>
 
-	// Assigned while decoding; declared, as the index signature below gives unknown.
+	// Assigned while decoding. Declared, as the index signature below gives unknown.
 	output?: NumArray
 	input?: NumArray
 	predictionScheme?: number
@@ -462,7 +462,7 @@ export const DracoBitstream = {
 			}
 		}
 
-		// The transform type is set exactly when the scheme is not NONE; testing it narrows it.
+		// The transform type is set exactly when the scheme is not NONE. Testing it narrows it.
 		if (predictionScheme !== PREDICTION_NONE && predictionTransformType !== undefined) {
 			this.decodePredictionData(
 				stream,
@@ -713,7 +713,7 @@ export const DracoBitstream = {
 					pred = rotatePoint(pred, rotationCount)
 				}
 
-				// Draco adds these as signed int32; unsigned wraparound corrupts later normals.
+				// Draco adds these as signed int32. Unsigned wraparound corrupts later normals.
 				let orig: Point = [modMax(pred[0] + corr[0]), modMax(pred[1] + corr[1])]
 
 				if (!isInBottomLeft) {

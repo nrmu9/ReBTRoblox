@@ -21,7 +21,7 @@ const SETUP_URL = "https://setup.rbxcdn.com/"
 const VERSION_LIFE = 6 * 60 * 60e3
 // Enough of a zip's end to hold its end of central directory record.
 const TAIL = 1024
-// A local header's extra field can differ from the central one; this covers the usual ones.
+// A local header's extra field can differ from the central one. This covers the usual ones.
 const LOCAL_SLACK = 256
 
 /** The packages each top folder of rbxasset:// is unpacked from, searched in order. */
@@ -141,7 +141,7 @@ export const findDirectory = (tail: Uint8Array): { offset: number; length: numbe
 		if (u32(tail, at) === 0x06054b50) {
 			const length = u32(tail, at + 12)
 			const offset = u32(tail, at + 16)
-			// Zip64 marks these as all ones; Roblox's packages are far smaller.
+			// Zip64 marks these as all ones. Roblox's packages are far smaller.
 			return offset === 0xffffffff || length === 0xffffffff ? null : { offset, length }
 		}
 	}
@@ -149,7 +149,7 @@ export const findDirectory = (tail: Uint8Array): { offset: number; length: numbe
 	return null
 }
 
-/** A central directory's files by lowercase path with forward slashes; folders are left out. */
+/** A central directory's files by lowercase path with forward slashes. Folders are left out. */
 export const parseDirectory = (bytes: Uint8Array): Record<string, ZipEntry> => {
 	const entries: Record<string, ZipEntry> = {}
 	const decoder = new TextDecoder()
@@ -180,7 +180,7 @@ export const parseDirectory = (bytes: Uint8Array): Record<string, ZipEntry> => {
 	return entries
 }
 
-/** A file's packed bytes, from bytes read at its local header; null if they don't reach that far. */
+/** A file's packed bytes, from bytes read at its local header. Null if they don't reach that far. */
 export const entryData = (bytes: Uint8Array, entry: ZipEntry): Uint8Array | null => {
 	if (bytes.length < 30 || u32(bytes, 0) !== 0x04034b50) {
 		return null
@@ -251,7 +251,7 @@ const read = async <T>(key: string): Promise<T | null> => {
 	return new Promise((resolve) => {
 		try {
 			const request = must(db).transaction("content").objectStore("content").get(key)
-			// Firefox: what comes back belongs to the page; structuredClone makes it ours.
+			// Firefox: what comes back belongs to the page. structuredClone makes it ours.
 			request.onsuccess = () =>
 				resolve(request.result == null ? null : structuredClone(request.result as T))
 			request.onerror = () => resolve(null)
@@ -424,7 +424,7 @@ const extract = (state: State, name: string, info: PackageInfo, path: string, en
 		return file
 	})
 
-/** An rbxasset:// file from the current Roblox client's packages; null if it has none or they can't be reached. */
+/** An rbxasset:// file from the current Roblox client's packages. Null if it has none or they can't be reached. */
 export const loadClientFile = async (url: string): Promise<ArrayBuffer | null> => {
 	const path = clientPath(url)
 	const state = path && (await currentState("player"))
@@ -453,7 +453,7 @@ const packageFile = async (state: State, name: string, path: string) => {
 	return info && entry ? extract(state, name, info, path, entry) : undefined
 }
 
-/** A file from one of the current Studio's packages, by its lowercase path; null if missing or unreachable. */
+/** A file from one of the current Studio's packages, by its lowercase path. Null if missing or unreachable. */
 export const loadStudioFile = async (name: string, path: string): Promise<ArrayBuffer | null> => {
 	const state = await currentState("studio")
 	return (state && (await packageFile(state, name, path))) ?? null

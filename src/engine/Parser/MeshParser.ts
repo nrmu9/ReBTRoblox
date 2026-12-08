@@ -29,7 +29,7 @@ export interface Mesh {
 	firstLod?: Mesh
 }
 
-/** Skin indices are per subset; this turns them into indices into the mesh's bones. */
+/** Skin indices are per subset. This turns them into indices into the mesh's bones. */
 const remapBones = (
 	skinIndices: Uint16Array,
 	boneIndices: number[],
@@ -461,7 +461,7 @@ export const RBXMeshParser = {
 											uvs[i] = 1 - (uvs[i] ?? 0)
 										}
 										break
-									case 3: // Tangents?
+									case 3: // Probably tangents.
 										const tangents = (mesh.tangents = Float32Array.from(
 											attribute.output as ArrayLike<number>,
 										))

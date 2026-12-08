@@ -234,7 +234,10 @@ export const looksPremultiplied = (rgba: Uint8Array) => {
 	return over * 100 < rgba.length / 4
 }
 
-/** How a texture's colour is read: as saved, already multiplied by alpha; multiplied by alpha now; or white, shaped by alpha alone. */
+/**
+ * How a texture's colour is read. "premultiplied" is as saved, already multiplied by alpha.
+ * "straight" is multiplied by alpha now. "alpha" is white, shaped by alpha alone.
+ */
 export type DdsColour = "premultiplied" | "straight" | "alpha"
 
 /** Colour multiplied by alpha, or replaced by it, in place. */
@@ -249,7 +252,7 @@ export const premultiply = (rgba: Uint8Array, alphaOnly = false) => {
 	return rgba
 }
 
-/** A premultiplied texture the right way up for three; compressed when the GPU reads S3TC and the colour needs no change. */
+/** A premultiplied texture the right way up for three. Compressed when the GPU reads S3TC and the colour needs no change. */
 export const ddsTexture = (image: DdsImage, colour: DdsColour, s3tc: boolean): THREE.Texture => {
 	const full = image.levels.length === Math.floor(Math.log2(Math.max(image.width, image.height))) + 1
 	let texture: THREE.Texture

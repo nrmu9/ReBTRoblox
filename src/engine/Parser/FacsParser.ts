@@ -11,7 +11,7 @@ export interface FacsData {
 	controlNames: string[]
 	/** Control index sets whose columns follow the controls', pairs first, then triples. */
 	correctives: number[][]
-	/** Row major, rows are boneNames and columns the controls then the correctives; rotations in degrees. */
+	/** Row major. Rows are boneNames, and columns are the controls then the correctives. Rotations are in degrees. */
 	transforms: Record<FacsAxis, Float32Array>
 	cols: number
 }
