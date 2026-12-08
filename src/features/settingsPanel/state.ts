@@ -1,5 +1,6 @@
 import type { ExperimentHint } from "@/features/settingsPanel/experimentHints"
 import type { SavedExperiments } from "@/features/settingsPanel/savedExperiments"
+import type { SettingsPageName } from "@/features/settingsPanel/pageNames"
 
 export interface ExperimentEntry {
 	key: string
@@ -24,8 +25,8 @@ export interface SettingsModalState {
 	visible?: boolean
 	/** Made on first open. */
 	settingsDiv?: HTMLElement
-	contentDivs: Record<string, HTMLElement>
-	currentContent?: string
+	contentDivs: Partial<Record<SettingsPageName, HTMLElement>>
+	currentContent?: SettingsPageName
 	themeObserver?: MutationObserver | null
 	iconsChecked?: boolean
 	searching?: boolean

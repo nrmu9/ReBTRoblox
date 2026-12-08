@@ -29,6 +29,7 @@ import { setupSearch } from "@/features/settingsPanel/search"
 import { setupReloadPrompt } from "@/features/settingsPanel/reload"
 import { upgradeSelects } from "@/features/settingsPanel/select"
 import type { OpenSettingsModal, SettingsModalState } from "@/features/settingsPanel/state"
+import { isSettingsPage, type SettingsPageName } from "@/features/settingsPanel/pageNames"
 import { fadeOutModalHost, modalHost, onEscape, openModalHost, rememberFocus, trapFocus } from "@/ui/layers"
 import { on } from "@/dom/events"
 import { findAll, req } from "@/dom/query"
@@ -118,7 +119,7 @@ export const SettingsPanel: SettingsModalState = {
 			}
 
 			const lastContentOpen = sessionStorage.getItem("btr-settings-open")
-			if (lastContentOpen && this.contentDivs[lastContentOpen]) {
+			if (isSettingsPage(lastContentOpen) && this.contentDivs[lastContentOpen]) {
 				this.switchContent(lastContentOpen)
 			} else {
 				this.switchContent("main")
@@ -154,13 +155,11 @@ export const SettingsPanel: SettingsModalState = {
 		}
 	},
 
-	switchContent(name: string) {
+	switchContent(asked: string) {
 		assert(this.enabled, "not enabled")
 
 		// "main" is what older sessions stored for the front page.
-		if (name === "main" || !this.contentDivs[name]) {
-			name = "general"
-		}
+		const name: SettingsPageName = isSettingsPage(asked) && this.contentDivs[asked] ? asked : "general"
 
 		if (this.currentContent === name && !this.searching) {
 			return
