@@ -44,6 +44,7 @@ import {
 	type RankEntry,
 	type SankeyNode,
 	type SankeySide,
+	type Series,
 	type SeriesColor,
 	type Tick,
 	type Tip,
@@ -504,9 +505,9 @@ const compareSection = (data: InsightsAnswer, width: number, tip: Tip): Section 
 	const subtitle = thisYear
 		? `${formatNumber(robux)} Robux so far${change ? `, ${change} by this date in ${previous.year}` : ""}`
 		: `${formatNumber(robux)} Robux in all${change ? `, ${change} in ${previous.year}` : ""}`
-	const series = [
-		{ label: String(current.year), color: "first" as SeriesColor },
-		{ label: String(previous.year), color: "context" as SeriesColor },
+	const series: [Series, Series] = [
+		{ label: String(current.year), color: "first" },
+		{ label: String(previous.year), color: "context" },
 	]
 	const monthStarts = Array.from({ length: 12 }, (_, month) =>
 		dayIndex(new Date(LEAP_YEAR, month, 1).getTime()),
@@ -534,10 +535,10 @@ const compareSection = (data: InsightsAnswer, width: number, tip: Tip): Section 
 			),
 			series: [
 				{
-					...series[0]!,
+					...series[0],
 					values: current.days.map((value, index) => (index > current.through ? NaN : value)),
 				},
-				{ ...series[1]!, values: previous.days },
+				{ ...series[1], values: previous.days },
 			],
 			tip,
 			tipAt: (index) => ({

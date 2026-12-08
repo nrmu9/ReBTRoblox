@@ -113,19 +113,20 @@ export const hidingFunctions = {
 
 						args[0] = {
 							...args[0],
-							items: packed
-								? {
-										...items,
-										configs: packed.configs,
-										poolLayout: {
-											...layout,
-											rowCount: Math.min(
-												Number(layout!["rowCount"]) || Infinity,
-												packed.rows,
-											),
-										},
-									}
-								: { ...items, configs: kept },
+							items:
+								packed && layout
+									? {
+											...items,
+											configs: packed.configs,
+											poolLayout: {
+												...layout,
+												rowCount: Math.min(
+													Number(layout["rowCount"]) || Infinity,
+													packed.rows,
+												),
+											},
+										}
+									: { ...items, configs: kept },
 						}
 					}
 				}
@@ -163,14 +164,18 @@ export const hidingFunctions = {
 					const hidden = hiddenItem()
 					const widgets = fields(fields(json)?.["widgets"])
 
-					for (const widget of hidden && widgets ? Object.values(widgets) : []) {
+					if (!hidden || !widgets) {
+						return
+					}
+
+					for (const widget of Object.values(widgets)) {
 						const entry = fields(widget)
 						const content = entry?.["content"]
 
 						if (entry && Array.isArray(content)) {
 							entry["content"] = content.filter(
 								(item) =>
-									!hidden!({ id: fields(item)?.["id"], itemType: fields(item)?.["type"] }),
+									!hidden({ id: fields(item)?.["id"], itemType: fields(item)?.["type"] }),
 							)
 						}
 					}

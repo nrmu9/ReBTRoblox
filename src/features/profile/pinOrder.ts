@@ -1,6 +1,7 @@
 import { readIdList } from "@/platform/settings/json"
+import { isRecord } from "@/platform/pageInput"
 
-const idOf = (item: unknown) => Number((item as { id?: unknown } | null)?.id)
+const idOf = (item: unknown) => Number(isRecord(item) ? item["id"] : undefined)
 
 /** Pinned friends first in the order they were pinned. Everyone else keeps Roblox's order. */
 export const pinFirst = <T>(items: readonly T[], pinned: readonly number[]): T[] => {

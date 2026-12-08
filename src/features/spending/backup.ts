@@ -1,5 +1,6 @@
 import type { SpendRecord } from "@/features/spending/data"
 import type { ScanKind, ScanState } from "@/features/spending/store"
+import { isRecord } from "@/platform/pageInput"
 
 // A copy of the history in extension storage, which survives clearing site data.
 // A lost database is restored from it instead of reading years of transactions again. No IndexedDB here.
@@ -71,12 +72,13 @@ const unpack = async (data: string, count: number, userId: number): Promise<Spen
 			return null
 		}
 
-		return (records as SpendRecord[]).every(
-			(record) =>
-				record.userId === userId && typeof record.id === "string" && typeof record.at === "number",
-		)
-			? (records as SpendRecord[])
-			: null
+		const isOwnRecord = (record: unknown): record is SpendRecord =>
+			isRecord(record) &&
+			record["userId"] === userId &&
+			typeof record["id"] === "string" &&
+			typeof record["at"] === "number"
+
+		return records.every(isOwnRecord) ? records : null
 	} catch {
 		return null
 	}
@@ -186,18 +188,18 @@ export const decodeBackup = async (
 	userId: number,
 	chunks: Record<string, unknown> = {},
 ): Promise<SpendRecord[] | null> => {
-	if (!backup || typeof backup !== "object") {
+	if (!isRecord(backup)) {
 		return null
 	}
 
-	const { version, count } = backup as Partial<HistoryBackup>
+	const { version, count } = backup
 
 	if (typeof count !== "number") {
 		return null
 	}
 
 	if (version === 1) {
-		const { data } = backup as Partial<LegacyBackup>
+		const { data } = backup
 		return typeof data === "string" ? unpack(data, count, userId) : null
 	}
 
@@ -207,14 +209,14 @@ export const decodeBackup = async (
 
 	const records: SpendRecord[] = []
 
-	for (const year of Object.keys((backup as BackupIndex).years ?? {})) {
-		const chunk = chunks[year] as Partial<BackupChunk> | undefined
+	for (const year of Object.keys(backup["years"] ?? {})) {
+		const chunk = chunks[year]
 
-		if (!chunk || typeof chunk.data !== "string" || typeof chunk.count !== "number") {
+		if (!isRecord(chunk) || typeof chunk["data"] !== "string" || typeof chunk["count"] !== "number") {
 			return null
 		}
 
-		const list = await unpack(chunk.data, chunk.count, userId)
+		const list = await unpack(chunk["data"], chunk["count"], userId)
 
 		if (!list) {
 			return null

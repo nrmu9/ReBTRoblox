@@ -1,5 +1,5 @@
 import { must } from "@/util"
-import { isRecord } from "@/platform/pageInput"
+import { isOneOf, isRecord } from "@/platform/pageInput"
 import { MINUTE } from "@/util/time"
 import { Presence } from "@/api/enums"
 
@@ -68,7 +68,7 @@ export const readOverrides = (data: unknown): Readonly<SpeedOverrides> | null =>
 	isRecord(data)
 		? Object.fromEntries(
 				Object.entries(data).filter((entry): entry is [string, SpeedKey] =>
-					SPEED_KEYS.includes(entry[1] as SpeedKey),
+					isOneOf(entry[1], SPEED_KEYS),
 				),
 			)
 		: null

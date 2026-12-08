@@ -1,5 +1,6 @@
 import { assertNever } from "@/util/never"
 import { ThumbnailState } from "@/api/enums"
+import { isRecord } from "@/platform/pageInput"
 
 // A transparent pixel stands in for a picture Roblox blocked or gave up on until the extension draws its own.
 // Its address names what it stands for.
@@ -124,13 +125,6 @@ export interface Asked {
 	format: string
 }
 
-interface Answer {
-	requestId?: unknown
-	targetId?: unknown
-	state?: unknown
-	imageUrl?: unknown
-}
-
 // Roblox asks for a pending picture again four times over about 10 seconds.
 // The extension takes over after the third pending answer.
 export const PENDING_HANDOFF = 3
@@ -144,28 +138,33 @@ export const standInAnswers = (
 	askedOf: (requestId: string) => Asked | undefined,
 	pendings: Map<string, number>,
 ): void => {
-	const data = (json as { data?: unknown } | null)?.data
+	const data = isRecord(json) ? json["data"] : undefined
 
 	if (!Array.isArray(data)) {
 		return
 	}
 
-	for (const answer of data as (Answer | null)[]) {
-		const targetId = answer?.targetId
+	for (const answer of data) {
+		if (!isRecord(answer)) {
+			continue
+		}
 
-		if (!answer || typeof targetId !== "number" || !Number.isSafeInteger(targetId) || targetId <= 0) {
+		const targetId = answer["targetId"]
+
+		if (typeof targetId !== "number" || !Number.isSafeInteger(targetId) || targetId <= 0) {
 			continue
 		}
 
 		// Roblox's request ids read like 1::AvatarHeadshot:150x150:webp:regular.
-		const id = typeof answer.requestId === "string" ? answer.requestId : ""
+		const requestId = answer["requestId"]
+		const id = typeof requestId === "string" ? requestId : ""
 		const parts = id.split(":")
 		const asked = askedOf(id) ?? { kind: parts[2] ?? "", size: parts[3] ?? "", format: parts[4] ?? "" }
 		let standIn: StandIn | null = null
 
-		if (answer.state === ThumbnailState.Blocked) {
+		if (answer["state"] === ThumbnailState.Blocked) {
 			standIn = blockedStandIn(asked.kind, targetId)
-		} else if (answer.state === ThumbnailState.Pending) {
+		} else if (answer["state"] === ThumbnailState.Pending) {
 			const key = `${id}|${asked.kind}:${targetId}:${asked.size}`
 			const count = (pendings.get(key) ?? 0) + 1
 			pendings.set(key, count)
@@ -176,8 +175,8 @@ export const standInAnswers = (
 		}
 
 		if (standIn) {
-			answer.state = ThumbnailState.Completed
-			answer.imageUrl = standInUrl(standIn)
+			answer["state"] = ThumbnailState.Completed
+			answer["imageUrl"] = standInUrl(standIn)
 		}
 	}
 }

@@ -137,10 +137,16 @@ export const sortWholeList = <T>(items: readonly T[], sort: ItemSort): T[] => {
 export const inListOrder = <T>(items: readonly T[], ranks: ReadonlyMap<string, number>): readonly T[] => {
 	const rankOf = (item: T) => ranks.get(itemKey(item) ?? "") ?? Number.MAX_SAFE_INTEGER
 
-	for (let i = 1; i < items.length; i++) {
-		if (rankOf(items[i - 1] as T) > rankOf(items[i] as T)) {
+	let previous = -Infinity
+
+	for (const item of items) {
+		const rank = rankOf(item)
+
+		if (previous > rank) {
 			return items.toSorted((a, b) => rankOf(a) - rankOf(b))
 		}
+
+		previous = rank
 	}
 
 	return items
