@@ -1,11 +1,47 @@
+/* Our dialogs, menus and notices are in the top layer. These are for what stays in the page. */
 :root {
+	/* Under a modal of Roblox's that opened over ours: above its header (1030), below its backdrops (1040). */
+	--btr-z-yielded: 1039;
+	--btr-z-panel: 1060;
 	--btr-z-tooltip: 10000;
-	--btr-z-modal: 10000;
-	--btr-z-toast: 10001;
-	--btr-z-modal-menu: 10001;
-	--btr-z-modal-dialog: 10002;
 	--btr-z-popover: 100000;
-	--btr-z-popover-menu: 100001;
+}
+
+/* The <dialog> only lifts what it holds into the top layer. That draws the backdrop as before. */
+dialog.btr-layer {
+	position: fixed;
+	inset: 0;
+	width: auto;
+	height: auto;
+	max-width: none;
+	max-height: none;
+	margin: 0;
+	padding: 0;
+	border: none;
+	overflow: visible;
+	background: none;
+	color: inherit;
+}
+
+dialog.btr-layer::backdrop {
+	background: none;
+}
+
+dialog.btr-layer:not(:modal) {
+	z-index: var(--btr-z-yielded);
+}
+
+/* Undoes the browser's popover box. Without specificity, so Roblox's classes and ours still win. */
+:where(.btr-popup) {
+	inset: auto;
+	width: auto;
+	height: auto;
+	margin: 0;
+	padding: 0;
+	border: none;
+	overflow: visible;
+	background: none;
+	color: inherit;
 }
 
 /* An inline link around a block icon split into stacked line boxes 88px tall. */
@@ -990,12 +1026,10 @@ html
 	user-select: none;
 }
 
-/* Above the settings, which the What's new card can open. */
 .btr-toasts {
 	position: fixed;
 	left: 24px;
 	bottom: 24px;
-	z-index: var(--btr-z-toast);
 
 	display: flex;
 	flex-direction: column;
@@ -1836,7 +1870,6 @@ a:hover .btr-qp,
 
 .btr-qp-menu {
 	position: absolute;
-	z-index: 1100;
 	box-sizing: border-box;
 	max-height: 360px;
 	overflow-y: auto;
@@ -1869,9 +1902,7 @@ a:hover .btr-qp,
 	display: none !important;
 }
 
-/* Above the settings panel too, where games move between lists. */
 .btr-menu.btr-bookmark-menu {
-	z-index: var(--btr-z-modal-menu);
 	max-width: 280px;
 
 	.foundation-web-menu-item:disabled {
@@ -1895,11 +1926,6 @@ a:hover .btr-qp,
 
 .btr-bookmark-name-dialog {
 	max-width: 400px;
-}
-
-/* Over the settings panel, where lists are named too. */
-.foundation-web-dialog-overlay.btr-bookmark-name-overlay {
-	z-index: var(--btr-z-modal-dialog);
 }
 
 /* Pinned friends */
@@ -2300,7 +2326,6 @@ a:hover .btr-qp,
 
 .btr-privacy-menu {
 	position: fixed;
-	z-index: 1050;
 	width: 320px;
 	max-height: calc(100vh - 64px);
 	overflow-y: auto;
@@ -2666,7 +2691,6 @@ a:hover .btr-qp,
 
 .btr-menu {
 	position: fixed;
-	z-index: 1050;
 	min-width: 200px;
 }
 

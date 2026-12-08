@@ -35,7 +35,7 @@ export interface DropdownOptions {
 
 export type DropdownForOptions = Omit<DropdownOptions, "choices" | "value"> & {
 	signal?: AbortSignal
-	/** Holds the list instead of the page for a dropdown in a layer above Roblox's portals. */
+	/** Holds the list instead of the page, for styles it takes from there. */
 	layer?: HTMLElement
 }
 
@@ -186,7 +186,7 @@ export const dropdownFor = (select: HTMLSelectElement, options: DropdownForOptio
 			id,
 			label: options.label,
 			size: sizeName,
-			layer: options.layer ?? document.body,
+			layer: options.layer,
 			choose,
 			close,
 		})

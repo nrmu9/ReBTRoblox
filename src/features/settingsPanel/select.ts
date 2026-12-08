@@ -5,8 +5,8 @@ import { dropdownFor } from "@/ui/dropdown"
 const nativeValue = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!
 
 /**
- * Shows a panel's selects as Roblox's dropdown. Each list opens inside the panel, which sits above
- * Roblox's own portals. The hidden select stays the only place the value lives.
+ * Shows a panel's selects as Roblox's dropdown. Each list opens inside the panel, so it takes the
+ * panel's styles and stays out of the inert page. The hidden select stays the only place the value lives.
  */
 export const selectUpgrader =
 	(layer: HTMLElement, signal?: AbortSignal): ((select: HTMLSelectElement) => void) =>

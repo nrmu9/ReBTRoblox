@@ -9,6 +9,7 @@ import { SETTINGS } from "@/platform/settings"
 import { getCachedServerLocation, lookupsKept, SERVER_DETAILS_KEY } from "@/features/servers/serverDetails"
 import { robloxDataCenters } from "@/features/servers/locations"
 import { findServerInRegion } from "@/features/servers/regionFinder"
+import { onEscape, showPopup } from "@/ui/layers"
 import { spinner } from "@/ui/spinner"
 import { stateLayer } from "@/ui/stateLayer"
 import {
@@ -220,14 +221,6 @@ export const initRegionPlay = (placeId: number, signal: AbortSignal) => {
 		}
 	}
 
-	const onKey = (ev: KeyboardEvent) => {
-		if (ev.key === "Escape") {
-			ev.stopPropagation()
-			closeMenu()
-			more.focus()
-		}
-	}
-
 	const openMenu = () => {
 		if (menu) {
 			closeMenu()
@@ -249,18 +242,21 @@ export const initRegionPlay = (placeId: number, signal: AbortSignal) => {
 			}
 		})
 
-		// On the body, so no box of Roblox's can clip it.
+		// In the top layer, so no box of Roblox's can clip it. Absolute there is against the whole page.
 		const rect = control.getBoundingClientRect()
 		opened.style.top = `${rect.bottom + window.scrollY + 4}px`
 		opened.style.right = `${document.documentElement.clientWidth - rect.right - window.scrollX}px`
-		document.body.append(opened)
+		showPopup(opened, control)
 		// Not scrollIntoView, which would scroll the page too.
 		const checked = find<HTMLElement>(opened, `[aria-checked="true"]`)
 		opened.scrollTop = checked ? checked.offsetTop - opened.clientHeight / 2 : 0
 
 		menuOpen = new AbortController()
 		document.addEventListener("mousedown", onOutside, { capture: true, signal: menuOpen.signal })
-		document.addEventListener("keydown", onKey, { capture: true, signal: menuOpen.signal })
+		onEscape(() => {
+			closeMenu()
+			more.focus()
+		}, menuOpen.signal)
 	}
 
 	const stop = () => {

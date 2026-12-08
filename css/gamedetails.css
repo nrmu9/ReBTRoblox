@@ -751,7 +751,6 @@ html body .server-id-text.btr-server-id-full {
 
 .btr-region-menu {
 	position: absolute;
-	z-index: 1060;
 	width: 240px;
 	max-height: min(420px, 60vh);
 	overflow-y: auto;
@@ -1332,7 +1331,6 @@ html body .btr-badges-container.btr-badges-grid .badge-row .badge-stats-containe
 
 .btr-ps-menu {
 	position: fixed;
-	z-index: 1050;
 	width: 240px;
 }
 

@@ -28,6 +28,7 @@ import "@/features/site/contextMenu"
 import "@/engine/loadFeature"
 import { mark } from "@/dev/perf"
 import { on } from "@/dom/events"
+import { showPopup } from "@/ui/layers"
 
 mark("main")
 
@@ -152,13 +153,13 @@ void storage.get(PERMISSIONS_MISSING_KEY).then((stored) => {
 
 		const alert = html` <div
 			id="btr-permission-banner"
-			style="position:fixed;width:100%;height:24px;left:0;top:40px;background:red;color:white;cursor:pointer;z-index:100000;text-align:center;user-select:none;"
+			style="position:fixed;inset:40px auto auto 0;margin:0;padding:0;border:0;overflow:visible;width:100%;height:24px;background:red;color:white;cursor:pointer;text-align:center;user-select:none;"
 		>
 			ReBTRoblox needs some permissions to work properly. Click here or click the extension button to
 			fix the issue.
 		</div>`
 
-		void waitFor("body", { timeout: Infinity }).then((body) => body?.append(alert))
+		void waitFor("body", { timeout: Infinity }).then((body) => body && showPopup(alert, null, body))
 
 		if (IS_CHROME) {
 			on(alert, "click", () => {

@@ -2,7 +2,7 @@ import { html } from "@/dom/html"
 import { on } from "@/dom/events"
 import { req } from "@/dom/query"
 import type { DropdownSize } from "@/ui/dropdown"
-import { onEscape, onOutsidePress } from "@/ui/layers"
+import { onEscape, onOutsidePress, showPopup } from "@/ui/layers"
 import { STATE_LAYER } from "@/ui/stateLayer"
 
 // Foundation's menu item size table. Its Dropdown passes its own size down to the items.
@@ -69,7 +69,8 @@ export interface ListOptions {
 	id: string
 	label: string
 	size: DropdownSize
-	layer: HTMLElement
+	/** Holds the list. By default the page, or the modal the trigger is in. */
+	layer?: HTMLElement | undefined
 	choose(option: HTMLOptionElement): void
 	close(): void
 }
@@ -309,7 +310,7 @@ export const openList = (options: ListOptions): OpenList => {
 	)
 
 	draw()
-	options.layer.append(list)
+	showPopup(list, trigger, options.layer)
 
 	const rect = trigger.getBoundingClientRect()
 	list.style.width = `${rect.width}px`

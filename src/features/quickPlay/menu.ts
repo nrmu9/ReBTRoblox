@@ -1,6 +1,7 @@
 import { html } from "@/dom/html"
 import { injectScript } from "@/platform/messaging"
 import { getHeadshots, getPrivateServers, type PrivateServer } from "@/features/quickPlay/servers"
+import { onEscape, onOutsidePress, showPopup } from "@/ui/layers"
 import { stateLayer } from "@/ui/stateLayer"
 import { on } from "@/dom/events"
 import { req } from "@/dom/query"
@@ -110,37 +111,16 @@ export const openServerMenu = (anchor: HTMLElement, placeId: number, myId: numbe
 		</div>
 	</div>`
 
-	let open = true
-
-	const onOutside = (ev: PointerEvent) => {
-		if (!menu.contains(ev.target as Node) && !anchor.contains(ev.target as Node)) {
-			close()
-		}
-	}
-
-	const onKey = (ev: KeyboardEvent) => {
-		if (ev.key === "Escape") {
-			close()
-			anchor.focus()
-		}
-	}
-
-	const onScroll = (ev: Event) => {
-		if (!menu.contains(ev.target as Node)) {
-			close()
-		}
-	}
+	const lifetime = new AbortController()
+	const { signal } = lifetime
 
 	const close = () => {
-		if (!open) {
+		if (signal.aborted) {
 			return
 		}
 
-		open = false
+		lifetime.abort()
 		menu.remove()
-		document.removeEventListener("pointerdown", onOutside, true)
-		document.removeEventListener("keydown", onKey, true)
-		document.removeEventListener("scroll", onScroll, true)
 		anchor.setAttribute("aria-expanded", "false")
 
 		if (current?.menu === menu) {
@@ -152,12 +132,18 @@ export const openServerMenu = (anchor: HTMLElement, placeId: number, myId: numbe
 
 	current = { menu, close }
 	anchor.setAttribute("aria-expanded", "true")
-	document.body.append(menu)
+	showPopup(menu, anchor)
 	place(menu, anchor)
 
-	document.addEventListener("pointerdown", onOutside, true)
-	document.addEventListener("keydown", onKey, true)
-	document.addEventListener("scroll", onScroll, true)
+	onOutsidePress([menu, anchor], close, signal)
+	onEscape(() => {
+		close()
+		anchor.focus()
+	}, signal)
+	document.addEventListener("scroll", (ev) => !menu.contains(ev.target as Node) && close(), {
+		capture: true,
+		signal,
+	})
 
-	void fill(menu, placeId, myId, () => open)
+	void fill(menu, placeId, myId, () => !signal.aborted)
 }

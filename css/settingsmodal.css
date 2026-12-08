@@ -71,7 +71,6 @@
 .btr-settings-modal {
 	position: fixed;
 	inset: 0;
-	z-index: var(--btr-z-modal);
 
 	display: flex;
 	align-items: center;

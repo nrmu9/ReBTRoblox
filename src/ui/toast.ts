@@ -1,6 +1,7 @@
 import { html } from "@/dom/html"
 import { leave } from "@/dom/leave"
 import { button, roundButton } from "@/ui/button"
+import { showPopup } from "@/ui/layers"
 import type { BtrClass } from "@/ui/types"
 import { on } from "@/dom/events"
 
@@ -13,11 +14,8 @@ export const toastArea = (): HTMLElement => {
 		area.className = "btr-toasts"
 	}
 
-	// Inside the body, where Roblox's theme class sets the colours. The root holds it until there is a body.
-	if (area.parentNode !== document.body) {
-		;(document.body ?? document.documentElement).append(area)
-	}
-
+	// Inside the body, where Roblox's theme class sets the colours, or inside our newest modal.
+	showPopup(area)
 	return area
 }
 

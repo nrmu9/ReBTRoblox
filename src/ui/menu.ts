@@ -1,5 +1,5 @@
 import { html } from "@/dom/html"
-import { onEscape, onOutsidePress } from "@/ui/layers"
+import { onEscape, onOutsidePress, showPopup } from "@/ui/layers"
 import { exit } from "@/ui/motion"
 import { STATE_LAYER } from "@/ui/stateLayer"
 import type { BtrClass } from "@/ui/types"
@@ -105,6 +105,7 @@ export const closeMenu = (): void => current?.close()
 
 /**
  * Opens Roblox's popup menu under the anchor, lined up with one of its edges and kept in the window.
+ * It is a manual popover, since a light-dismiss one would close and reopen on a press of its anchor.
  * Closes on a press outside, Escape or a page scroll. Only one menu is open at a time.
  */
 export const menu = (anchor: HTMLElement, children: readonly Node[], options: MenuOptions): Menu => {
@@ -160,7 +161,7 @@ export const menu = (anchor: HTMLElement, children: readonly Node[], options: Me
 	})
 
 	anchor.setAttribute("aria-expanded", "true")
-	document.body.append(element)
+	showPopup(element, anchor)
 	place()
 
 	return shown

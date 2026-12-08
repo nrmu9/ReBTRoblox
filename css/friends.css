@@ -50,11 +50,9 @@
 	height: 20px;
 }
 
+/* Placed against the page from script, as it is in the top layer. */
 .btr-request-menu {
 	position: absolute;
-	top: calc(100% + 4px);
-	left: 0;
-	z-index: 1002;
 	min-width: 240px;
 
 	.foundation-web-menu-item-title {

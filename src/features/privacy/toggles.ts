@@ -15,7 +15,7 @@ import {
 import { loggedInUserPromise } from "@/runtime/user"
 import { on } from "@/dom/events"
 import { req } from "@/dom/query"
-import { onEscape, rememberFocus, tabStops } from "@/ui/layers"
+import { onEscape, rememberFocus, showPopup, tabStops } from "@/ui/layers"
 
 const SETTING = "general.privacyToggles"
 
@@ -317,7 +317,7 @@ const open = () => {
 	expanded = null
 	render()
 	restoreFocus = rememberFocus()
-	document.body.append(menu)
+	showPopup(menu, item)
 	place()
 	setExpanded(true)
 

@@ -1,6 +1,6 @@
 import { html } from "@/dom/html"
 import { button, dialogCloseButton } from "@/ui/button"
-import { onEscape, rememberFocus, trapFocus } from "@/ui/layers"
+import { fadeOutModalHost, modalHost, onEscape, openModalHost, rememberFocus, trapFocus } from "@/ui/layers"
 import { exit } from "@/ui/motion"
 import type { BtrClass, Space } from "@/ui/types"
 import { on } from "@/dom/events"
@@ -53,8 +53,8 @@ const labelBy = (content: HTMLElement, attribute: string, element: HTMLElement) 
 }
 
 /**
- * Roblox's dialog box with any content. Focus is trapped inside and given back on close.
- * Escape and a press on the backdrop close only the newest one.
+ * Roblox's dialog box with any content, held by a modal <dialog> in the top layer. Focus is trapped
+ * inside and given back on close. Escape and a press on the backdrop close only the newest one.
  */
 export const dialogFrame = (
 	children: readonly Node[],
@@ -76,6 +76,7 @@ export const dialogFrame = (
 	const content = req(overlay, "[role=dialog]")
 	const lifetime = new AbortController()
 	const restoreFocus = rememberFocus()
+	const host = modalHost(() => void close())
 	let closing: Promise<void> | null = null
 
 	if (options.role) {
@@ -107,13 +108,8 @@ export const dialogFrame = (
 			return closing
 		}
 
-		const hadFocus = overlay.contains(document.activeElement)
 		lifetime.abort()
-		closing = exit(overlay, [overlay, content])
-
-		if (hadFocus || document.activeElement === document.body) {
-			restoreFocus()
-		}
+		closing = fadeOutModalHost(host, exit(overlay, [overlay, content]), restoreFocus)
 
 		options.onClose?.()
 		return closing
@@ -144,7 +140,8 @@ export const dialogFrame = (
 	trapFocus(overlay, lifetime.signal)
 	options.signal?.addEventListener("abort", () => void finish(), { once: true, signal: lifetime.signal })
 
-	document.body.append(overlay)
+	host.append(overlay)
+	openModalHost(host)
 	;(options.initialFocus ?? content).focus()
 
 	if (options.signal?.aborted) {

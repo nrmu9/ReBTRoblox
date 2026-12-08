@@ -29,7 +29,7 @@ import { setupSearch } from "@/features/settingsPanel/search"
 import { setupReloadPrompt } from "@/features/settingsPanel/reload"
 import { upgradeSelects } from "@/features/settingsPanel/select"
 import type { OpenSettingsModal, SettingsModalState } from "@/features/settingsPanel/state"
-import { onEscape, rememberFocus, trapFocus } from "@/ui/layers"
+import { fadeOutModalHost, modalHost, onEscape, openModalHost, rememberFocus, trapFocus } from "@/ui/layers"
 import { on } from "@/dom/events"
 import { findAll, req } from "@/dom/query"
 import { waitFor } from "@/dom/watch"
@@ -37,6 +37,8 @@ import { waitFor } from "@/dom/watch"
 /** Ends when the panel closes, taking its Escape layer and focus trap with it. */
 let openLayer: AbortController | null = null
 let restoreFocus: (() => void) | null = null
+/** The modal <dialog> holding the panel. It stays open while the panel fades out. */
+let host: HTMLDialogElement | null = null
 
 export const SettingsPanel: SettingsModalState = {
 	enabled: false,
@@ -59,18 +61,21 @@ export const SettingsPanel: SettingsModalState = {
 			onEscape(() => this.toggle(false), openLayer.signal)
 			trapFocus(settingsDiv, openLayer.signal)
 
-			if (!wasVisible) {
+			// Reopened while fading out, it keeps where the focus goes back to.
+			if (!wasVisible && !host?.open) {
 				restoreFocus = rememberFocus()
 			}
 
 			void waitFor("body").then((body) => {
-				if (!body || !this.visible) {
+				if (!body || !this.visible || !host) {
 					return
 				}
 
-				body.appendChild(settingsDiv)
+				const hadFocus = host.contains(document.activeElement)
+				openModalHost(host)
 
-				if (!settingsDiv.contains(document.activeElement)) {
+				// showModal() focuses the first control. The panel itself takes it instead.
+				if (!hadFocus) {
 					req(settingsDiv, ".btr-settings").focus({ preventScroll: true })
 				}
 
@@ -101,7 +106,7 @@ export const SettingsPanel: SettingsModalState = {
 				void waitFor(".light-theme:not(.btr-settings-modal), .dark-theme:not(.btr-settings-modal)", {
 					late: true,
 				}).then((target) => {
-					if (!target || this.themeObserver || !settingsDiv.parentNode) {
+					if (!target || this.themeObserver || !settingsDiv.isConnected) {
 						return
 					}
 
@@ -123,22 +128,20 @@ export const SettingsPanel: SettingsModalState = {
 
 			sessionStorage.removeItem("btr-settings-open")
 
-			if (settingsDiv.contains(document.activeElement) || document.activeElement === document.body) {
-				restoreFocus?.()
-			}
-			restoreFocus = null
-
 			// transitionend alone would strand the node if the animation never runs.
 			settingsDiv.classList.remove("btr-settings-open")
 
-			const unmount = () => {
-				if (!this.visible) {
-					settingsDiv.remove()
-				}
-			}
+			if (host?.open) {
+				const faded = new Promise<void>((resolve) => {
+					settingsDiv.addEventListener("transitionend", () => resolve(), { once: true })
+					setTimeout(resolve, 320)
+				})
 
-			settingsDiv.addEventListener("transitionend", unmount, { once: true })
-			setTimeout(unmount, 320)
+				void fadeOutModalHost(host, faded, () => {
+					restoreFocus?.()
+					restoreFocus = null
+				})
+			}
 
 			if (this.themeObserver) {
 				this.themeObserver.disconnect()
@@ -201,6 +204,8 @@ export const SettingsPanel: SettingsModalState = {
 		const settingsDiv = settingsShell()
 		const open: OpenSettingsModal = Object.assign(this, { settingsDiv })
 		trapScroll(settingsDiv, { covers: true })
+		host = modalHost(() => this.toggle(false))
+		host.append(settingsDiv)
 
 		const body: HTMLElement = req(settingsDiv, ".btr-settings-body")
 

@@ -1,9 +1,10 @@
 import { html } from "@/dom/html"
 import { trapScroll } from "@/dom/util"
 import { selectUpgrader } from "@/features/settingsPanel/select"
-import { onEscape, trapFocus } from "@/ui/layers"
+import { fadeOutModalHost, modalHost, onEscape, openModalHost, trapFocus } from "@/ui/layers"
 import { on } from "@/dom/events"
 import { req, findAll } from "@/dom/query"
+import { delay } from "@/util/delay"
 
 export interface Shell<T extends string = string> {
 	root: HTMLElement
@@ -179,6 +180,8 @@ export const openShell = <const T extends string>(options: {
 	closers.push(() => lifetime.abort())
 	const upgradeSelect = selectUpgrader(root, lifetime.signal)
 
+	const host = modalHost(() => close())
+
 	const close = () => {
 		if (stack.at(-1)?.root !== root) {
 			return
@@ -196,8 +199,7 @@ export const openShell = <const T extends string>(options: {
 		}
 
 		root.classList.remove("btr-settings-open")
-		setTimeout(() => root.remove(), 320)
-		opener?.focus()
+		void fadeOutModalHost(host, delay(320), () => opener?.focus())
 	}
 
 	// An open dropdown is a layer of its own, so it takes Escape before this does.
@@ -222,7 +224,8 @@ export const openShell = <const T extends string>(options: {
 	})
 
 	stack.push({ root, close })
-	document.body.append(root)
+	host.append(root)
+	openModalHost(host)
 	req<HTMLElement>(root, ".btr-activity-close").focus()
 
 	// Waits a frame after mounting, or there is no start state to transition from.

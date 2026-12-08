@@ -125,13 +125,7 @@
 	}
 }
 
-.btr-menu.btr-explorer-row-menu {
-	z-index: var(--btr-z-popover-menu);
-}
-
 .btr-menu.btr-explorer-model-menu {
-	/* Above the Explorer, which sits above Roblox's own layers. */
-	z-index: var(--btr-z-popover-menu);
 	max-width: 260px;
 
 	[aria-checked="true"] .foundation-web-menu-item-title {

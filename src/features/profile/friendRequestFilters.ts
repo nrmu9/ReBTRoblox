@@ -2,6 +2,7 @@ import { defineFeature } from "@/runtime/define"
 import { watch } from "@/dom/watch"
 import { friendsViewer } from "@/features/profile/viewer"
 import { stateLayer } from "@/ui/stateLayer"
+import { onEscape, showPopup } from "@/ui/layers"
 import { exit } from "@/ui/motion"
 import { html } from "@/dom/html"
 import { formatNumber } from "@/util"
@@ -78,8 +79,15 @@ const setChip = (chip: HTMLElement, active: boolean) => {
 }
 
 const OPEN_MENU = ".btr-request-menu:not([data-state=closed])"
+const MENU_GAP = 4
 
-const closeMenus = () => document.querySelectorAll(OPEN_MENU).forEach((menu) => void exit(menu))
+let menuLayer: AbortController | null = null
+
+const closeMenus = () => {
+	menuLayer?.abort()
+	menuLayer = null
+	document.querySelectorAll(OPEN_MENU).forEach((menu) => void exit(menu))
+}
 
 const dropdownChip = <T>(choices: Choice<T>[], current: () => T, pick: (value: T) => void) => {
 	const holder = html`<div class="btr-request-chip-holder">
@@ -98,10 +106,13 @@ const dropdownChip = <T>(choices: Choice<T>[], current: () => T, pick: (value: T
 		setChip(chip, value !== choices[0]?.value)
 	}
 
+	let shown: HTMLElement | null = null
+
 	on(chip, "click", (event: MouseEvent) => {
 		event.stopPropagation()
-		const open = find(holder, OPEN_MENU)
+		const open = shown?.matches(OPEN_MENU)
 		closeMenus()
+		shown = null
 
 		if (open) {
 			return
@@ -128,7 +139,22 @@ const dropdownChip = <T>(choices: Choice<T>[], current: () => T, pick: (value: T
 			req(menu, "[role=group]").append(item)
 		}
 
-		holder.append(menu)
+		// Under the chip, against the whole page so it scrolls with it.
+		const rect = holder.getBoundingClientRect()
+		menu.style.top = `${rect.bottom + scrollY + MENU_GAP}px`
+		menu.style.left = `${rect.left + scrollX}px`
+		showPopup(menu, chip)
+		shown = menu
+
+		menuLayer = new AbortController()
+		onEscape(() => {
+			const hadFocus = menu.contains(document.activeElement)
+			closeMenus()
+
+			if (hadFocus) {
+				chip.focus()
+			}
+		}, menuLayer.signal)
 
 		// A click has no detail only from the keyboard, where focus should follow.
 		if (!event.detail) {
@@ -403,18 +429,18 @@ const attach = (header: Element, signal: AbortSignal) => {
 	header.after(bar)
 
 	const outside = (event: Event) => {
-		if (!(event.target instanceof Node) || !bar.contains(event.target)) {
+		const target = event.target instanceof Element ? event.target : null
+
+		if (!target || (!bar.contains(target) && !target.closest(".btr-request-menu"))) {
 			closeMenus()
 		}
 	}
-	const escape = (event: KeyboardEvent) => event.key === "Escape" && closeMenus()
 	document.addEventListener("pointerdown", outside, true)
-	document.addEventListener("keydown", escape, true)
 
 	const cleanup = () => {
 		run++
+		closeMenus()
 		document.removeEventListener("pointerdown", outside, true)
-		document.removeEventListener("keydown", escape, true)
 		window.removeEventListener("hashchange", switchTab)
 	}
 

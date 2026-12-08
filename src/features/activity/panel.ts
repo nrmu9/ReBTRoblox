@@ -612,7 +612,7 @@ const addSettingsButton = (shell: Shell, reopen: () => void) => {
 		</svg>
 	</button>`
 
-	// Closed first, as the settings panel opens beneath anything already open.
+	// Closed first, as a settings panel already open under it would stay there.
 	on(button, "click", () => {
 		req<HTMLButtonElement>(shell.root, ".btr-activity-close").click()
 
