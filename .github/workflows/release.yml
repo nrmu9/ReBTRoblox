@@ -73,7 +73,7 @@ jobs:
       - name: Read the store settings
         id: stores
         run: |
-          # [skip store] in the tag message skips both stores, [skip amo] and [skip cws] one each.
+          # [skip store] in the tag message skips both stores. [skip amo] and [skip cws] skip one each.
           message="$(git tag -l --format='%(contents)' "$GITHUB_REF_NAME")"
           skip() { grep -qiE "\[skip ($1|store)\]" <<< "$message" && echo true || echo false; }
 
@@ -111,7 +111,7 @@ jobs:
       contents: read
 
     env:
-      # "unlisted" signs for self distribution, "listed" submits to the store.
+      # "unlisted" signs for self distribution and "listed" submits to the store.
       AMO_CHANNEL: ${{ vars.AMO_CHANNEL || 'unlisted' }}
       WEB_EXT_VERSION: 10.9.0
       SKIP_AMO: ${{ needs.build.outputs.skip_amo }}
@@ -152,7 +152,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/xpi"
           unzip -q "$unsigned" -d "$RUNNER_TEMP/xpi"
 
-          # Listed reviews need the sources and take days, so don't wait for the signature.
+          # Listed reviews need the sources and take days, so the job doesn't wait for the signature.
           args=()
           if [ "$AMO_CHANNEL" = "listed" ]; then
             git archive --format=zip --prefix="rebtroblox/" HEAD -o "$RUNNER_TEMP/source.zip"

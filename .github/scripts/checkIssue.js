@@ -1,11 +1,11 @@
 "use strict"
 
-// Reads the version from a bug report and, when it is older than the latest
-// release, says so on the issue and labels it. Editing the issue runs it again:
-// the comment is updated in place, and both go once the version is current.
+// Reads the version from a bug report. When it is older than the latest release
+// it comments on the issue and labels it. Editing the issue runs it again. The
+// comment is updated in place, and both are removed once the version is current.
 //
-// Runs from .github/workflows/issues.yml. The issue body comes in through the
-// environment, never the command line, as anyone can write it.
+// Runs from .github/workflows/issues.yml. Anyone can write the issue body, so it
+// comes in through the environment rather than the command line.
 //
 //   DRY_RUN=1 ISSUE_BODY="..." LATEST=4.7.3 node .github/scripts/checkIssue.js
 
