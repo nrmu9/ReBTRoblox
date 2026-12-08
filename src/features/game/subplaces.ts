@@ -21,8 +21,6 @@ import { find, req } from "@/dom/query"
 import { onSearch, storeSearch } from "@/features/game/storeSales"
 import { upgradeSelect } from "@/ui/upgradeSelect"
 
-// The first page is asked for with the page, to know if there is more than one place.
-
 /** Cards shown at first and added by each See More: two rows of six. */
 const PAGE_SIZE = 12
 
@@ -166,6 +164,7 @@ const openTab = (tab: HTMLElement, pane: HTMLElement) => {
 }
 
 export const addSubplaces = async (universeId: number, withSort: boolean, signal: AbortSignal) => {
+	// The first page is asked for with the page, to know if there is more than one place.
 	const first = await orNull(api.develop.places({ universeId }))
 	const firstPlaces = parsePlaces(first?.items)
 
