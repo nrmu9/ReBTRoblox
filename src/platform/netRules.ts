@@ -1,3 +1,5 @@
+import { SECOND } from "@/util/time"
+
 // Chrome only. All ids live here so two features never replace each other's rule.
 // Plain strings rather than the API's enums. AMO's checker warns on those because Firefox lacks them.
 
@@ -19,7 +21,7 @@ export const updateSessionRules = (options: chrome.declarativeNetRequest.UpdateR
 		.catch((err: unknown) => console.warn("[btr] could not update the network rules", err)))
 
 // Chrome won't let fetch set User-Agent. Firefox takes it from fetch, which callers also set.
-const AGENT_LINGER = 5e3
+const AGENT_LINGER = 5 * SECOND
 let holders = 0
 let agentReady: Promise<void> | null = null
 let agentRemoval: ReturnType<typeof setTimeout> | undefined

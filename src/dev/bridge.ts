@@ -1,4 +1,5 @@
 import { SERIALIZE_SRC, serialize } from "@/dev/serialize"
+import { SECOND } from "@/util/time"
 
 const BRIDGE = "http://127.0.0.1:8787"
 const TAB_MATCHES = ["*://www.roblox.com/*", "*://web.roblox.com/*", "*://create.roblox.com/*"]
@@ -109,7 +110,7 @@ const poll = async (): Promise<void> => {
 			const result = await Promise.race([
 				run,
 				new Promise<Result>((resolve) =>
-					setTimeout(() => resolve({ ok: false, error: "job did not settle" }), 28e3),
+					setTimeout(() => resolve({ ok: false, error: "job did not settle" }), 28 * SECOND),
 				),
 			])
 

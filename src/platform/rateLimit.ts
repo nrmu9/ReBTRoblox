@@ -9,6 +9,7 @@ import {
 	writesBlocked,
 } from "@/api/guard"
 import { delay } from "@/util/delay"
+import { MINUTE, SECOND } from "@/util/time"
 
 // A 429 holds the extension's requests to that host in every world. The page's own are untouched.
 // apis.roblox.com is many services with limits of their own, so there it holds only that service.
@@ -19,13 +20,13 @@ export const RATE_LIMITS_KEY = "rateLimits" satisfies StorageKey
 export type RateLimits = Record<string, number>
 
 // For a 429 with no wait given. Each one in a row waits longer.
-const LONGEST_FALLBACK = 120e3
-const FALLBACK = [10e3, 30e3, 60e3, LONGEST_FALLBACK]
-const LONGEST = 5 * 60e3
+const LONGEST_FALLBACK = 120 * SECOND
+const FALLBACK = [10 * SECOND, 30 * SECOND, MINUTE, LONGEST_FALLBACK]
+const LONGEST = 5 * MINUTE
 // A GET turned away is retried once if the wait is this short.
-const RETRY_WITHIN = 30e3
+const RETRY_WITHIN = 30 * SECOND
 // Only until the answer begins, since some are large. A hang would stall the activity checks.
-export const ANSWER_TIMEOUT = 30e3
+export const ANSWER_TIMEOUT = 30 * SECOND
 
 export const retryDelay = (
 	retryAfter: string | null,
@@ -39,7 +40,7 @@ export const retryDelay = (
 		const seconds = Number(retryAfter)
 
 		if (Number.isFinite(seconds)) {
-			return clamp(seconds * 1000)
+			return clamp(seconds * SECOND)
 		}
 
 		const at = Date.parse(retryAfter)
@@ -52,7 +53,7 @@ export const retryDelay = (
 	const reset = Number(ratelimitReset)
 
 	if (ratelimitReset && Number.isFinite(reset)) {
-		return clamp(reset * 1000)
+		return clamp(reset * SECOND)
 	}
 
 	return FALLBACK[Math.min(inARow, FALLBACK.length - 1)] ?? LONGEST_FALLBACK
@@ -119,7 +120,7 @@ const onStoredLimits = (stored: RateLimits) => {
 }
 
 // Chrome stops an idle MV3 worker after 30 s. Extension calls reset that timer.
-const AWAKE_EVERY = 20e3
+const AWAKE_EVERY = 20 * SECOND
 
 const holdOff = async (ms: number, signal: AbortSignal | null) => {
 	if (!(__BACKGROUND__ && __MV3__)) {
@@ -135,7 +136,7 @@ const holdOff = async (ms: number, signal: AbortSignal | null) => {
 /** Dev only. Holds a made-up host so the notice shows while no real request waits. */
 export const devHold = (seconds: number): void => {
 	if (__DEV__) {
-		hold("dev-test.roblox.com", Date.now() + seconds * 1000)
+		hold("dev-test.roblox.com", Date.now() + seconds * SECOND)
 	}
 }
 

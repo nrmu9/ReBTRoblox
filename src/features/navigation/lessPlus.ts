@@ -2,9 +2,10 @@ import { defineFeature } from "@/runtime/define"
 import { btrLocalStorage } from "@/platform/localStorage"
 import { api, orNull } from "@/api"
 import { loggedInUserPromise } from "@/runtime/user"
+import { DAY } from "@/util/time"
 
 // Subscribing or cancelling shows up within a day.
-const MEMBERSHIP_KEPT_FOR = 24 * 60 * 60e3
+const MEMBERSHIP_KEPT_FOR = DAY
 
 const hasPlus = async (userId: number): Promise<boolean | null> => {
 	const key = `hasPlus-${userId}` as const

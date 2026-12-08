@@ -20,6 +20,7 @@ import { gameShots, games as gameCache, places, thumbnails } from "@/api/cache"
 import { STATE_LAYER } from "@/ui/stateLayer"
 import { on } from "@/dom/events"
 import { req, find } from "@/dom/query"
+import { SECOND } from "@/util/time"
 
 const PAGE_SIZE = 5
 const OPEN_SECONDS = 0.25
@@ -181,7 +182,7 @@ const transition = (item: HTMLElement, open: boolean, instant = false) => {
 		content.style.transition = `max-height ${OPEN_SECONDS}s ease`
 
 		if (open) {
-			content._timeout = setTimeout(() => (content.style.maxHeight = "none"), OPEN_SECONDS * 1e3)
+			content._timeout = setTimeout(() => (content.style.maxHeight = "none"), OPEN_SECONDS * SECOND)
 		} else {
 			content._timeout = setTimeout(() => (content.style.maxHeight = "0px"), 0)
 		}

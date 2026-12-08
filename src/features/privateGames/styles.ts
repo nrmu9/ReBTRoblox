@@ -1,15 +1,16 @@
 import { btrLocalStorage } from "@/platform/localStorage"
 import { fetchFile } from "@/api/files"
 import { delay } from "@/util"
+import { DAY, SECOND } from "@/util/time"
 
 // Roblox's error page lacks the game and item page stylesheets. They're borrowed from a real page.
 
 export type PageKind = "game" | "item"
 
 const STYLES_KEY = (kind: PageKind) => `privateGames.styles.${kind}` as const
-const STYLES_TTL = 24 * 60 * 60e3
+const STYLES_TTL = DAY
 
-const STYLES_WAIT = 3e3
+const STYLES_WAIT = 3 * SECOND
 
 /** Only Roblox's own stylesheets, as anything on the page could write the stored list. */
 const ROBLOX_STYLESHEET = /^https:\/\/(?:css|static)\.rbxcdn\.com\/[^\s"'<>]+$/

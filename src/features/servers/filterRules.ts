@@ -1,7 +1,6 @@
-// No browser APIs, so the unit tests can use them.
+import { DAY, HOUR } from "@/util/time"
 
-const HOUR = 60 * 60e3
-const DAY = 24 * HOUR
+// No browser APIs, so the unit tests can use them.
 
 export type UptimeChoice = "" | "newest" | "oldest" | "under1h" | "under6h" | "over6h" | "over1d"
 

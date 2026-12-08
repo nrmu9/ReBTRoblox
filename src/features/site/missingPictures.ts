@@ -7,6 +7,7 @@ import { dropStoredDrawings, keepDrawn, readDrawn } from "@/features/site/drawnP
 import { blockedStandIn, readStandIn, type Framing, type StandIn } from "@/util/standIn"
 import { delay } from "@/util"
 import { rebuiltBadge } from "@/ui/rebuiltBadge"
+import { SECOND } from "@/util/time"
 
 // A little larger than shown. Roblox's profile shows them up to about this size on a sharp screen.
 const SIZES: Record<Framing, number> = { head: 300, body: 420 }
@@ -27,7 +28,7 @@ const HINTS: Record<Drawable["kind"], Record<"removed" | "missing", string>> = {
 }
 
 // Roblox makes a picture nobody looked at in a while on demand, which can take a minute or two.
-const PENDING_WAITS = [3, 5, 8, 13, 21, 34].map((seconds) => seconds * 1000)
+const PENDING_WAITS = [3, 5, 8, 13, 21, 34].map((seconds) => seconds * SECOND)
 
 const hash = (text: string) => {
 	let value = 0x811c9dc5

@@ -11,6 +11,7 @@ import type {
 	Responder,
 } from "@/platform/messages"
 import type { InjectedFunctions } from "@/pageWorld/functions"
+import { SECOND } from "@/util/time"
 
 /** Firefox only. */
 declare const cloneInto: <T>(
@@ -51,7 +52,7 @@ type SendArgs<K extends BackgroundMessage> = [MessageData<K>] extends [void]
 type AskArgs<K extends BackgroundMessage> = [MessageData<K>] extends [void] ? [] : [data: MessageData<K>]
 
 // An open port keeps the background alive, so idle ports are closed.
-const PORT_IDLE = 10e3
+const PORT_IDLE = 10 * SECOND
 
 export const backgroundScript = {
 	port: null as chrome.runtime.Port | null,

@@ -3,6 +3,7 @@ import { isKey } from "@/platform/pageInput"
 import { field, isId, isInt, isRecord } from "@/api/check"
 import { api, orNull } from "@/api"
 import { getVipServer } from "@/features/servers/vipServers"
+import { MINUTE } from "@/util/time"
 
 export interface PrivateServer {
 	vipServerId: number
@@ -24,7 +25,7 @@ export interface ServerList {
 const PAGE_SIZE = 100
 
 /** Reopening the menu within this time reuses the list. */
-const KEEP_MS = 60_000
+const KEEP_MS = MINUTE
 
 const HEADSHOT_SIZE = "48x48"
 

@@ -9,11 +9,12 @@ import {
 	type HideEntry,
 } from "@/features/hiding/rules"
 import { CREATOR_GAMES_KEY, creatorGamesStored, hiddenEntries, shownEntries } from "@/features/hiding/store"
+import { DAY, MINUTE } from "@/util/time"
 
 // Roblox's game lists don't say who made each game, so a listed creator's games are read here by id.
 
-const FRESH_FOR = 24 * 3600e3
-const RETRY_AFTER = 15 * 60e3
+const FRESH_FOR = DAY
+const RETRY_AFTER = 15 * MINUTE
 const MOST_PAGES = 10
 const PUBLIC = 2
 

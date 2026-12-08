@@ -4,6 +4,7 @@ import { RBXScene } from "@/engine/Scene"
 import { on } from "@/dom/events"
 import { delay, onceFn } from "@/util"
 import type { Framing } from "@/util/standIn"
+import { SECOND } from "@/util/time"
 
 interface View {
 	fov: number
@@ -44,13 +45,13 @@ const HEAD_MARGIN = 1.15
 // Roblox's thumbnailer fast-forwards every particle effect 240 frames of 1/60 s before its picture.
 const PARTICLE_FRAMES = 240
 
-const LOAD_TIMEOUT = 45e3
+const LOAD_TIMEOUT = 45 * SECOND
 // Counted from when the outfit's list came. Deleted items take seconds of retries before they give up.
 const STAGE_PATIENCE = 4000
-const STILL_PATIENCE = 10e3
-const LAYERED_TIMEOUT = 15e3
+const STILL_PATIENCE = 10 * SECOND
+const LAYERED_TIMEOUT = 15 * SECOND
 const CONTEXT_RESTORE_WAIT = 3000
-const STILL_RENDERER_KEPT = 10e3
+const STILL_RENDERER_KEPT = 10 * SECOND
 const STILLS_AT_ONCE = 2
 
 const PITCH_LIMIT = 1.4

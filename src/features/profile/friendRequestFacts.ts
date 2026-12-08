@@ -1,6 +1,7 @@
 import { dateFormat, readChicagoTime } from "@/util/date"
 import { asRecord, field } from "@/api/check"
 import { assertNever } from "@/util/never"
+import { DAY, HOUR, MINUTE, SECOND } from "@/util/time"
 
 export interface FriendRequest {
 	userId: number
@@ -93,9 +94,6 @@ export const readRequests = (json: unknown): FriendRequest[] => {
 	return requests
 }
 
-const MINUTE = 60e3
-const HOUR = 60 * MINUTE
-const DAY = 24 * HOUR
 const SHOW_DAYS_UNDER = 7
 
 export const sentText = (at: number, now: number): string => {
@@ -146,7 +144,7 @@ export const readJoinDates = (json: unknown): Map<number, number> => {
 				)
 
 				if (Number.isFinite(seconds) && seconds > 0) {
-					joined.set(userId, seconds * 1000)
+					joined.set(userId, seconds * SECOND)
 				}
 			}
 		}

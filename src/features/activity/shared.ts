@@ -5,11 +5,10 @@ import { on } from "@/dom/events"
 import { dateFormat } from "@/util/date"
 import { must } from "@/util"
 import { lastAnswer, type CheckTimes } from "@/features/activity/schedule"
+import { DAY } from "@/util/time"
 
 // Pages check only every quarter hour or so, so sightings this close are one stretch.
 export const JOIN_GAP = 30 * 60e3
-
-export const DAY = 24 * 60 * 60e3
 
 // Ends when the next one began if that was seen live, otherwise when last seen.
 export const segmentEnd = (segments: PresenceSegment[], index: number, online: boolean) => {

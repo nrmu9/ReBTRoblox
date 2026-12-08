@@ -16,9 +16,10 @@ import {
 	waitForCopies,
 	type PurchaseTarget,
 } from "@/features/robux/purchaseResult"
+import { SECOND } from "@/util/time"
 
 // Roblox opens its success dialog right after the purchase answers.
-const SUCCESS_WINDOW_MS = 30e3
+const SUCCESS_WINDOW_MS = 30 * SECOND
 const ANSWER_TIMEOUT_MS = 5000
 // As many owned copies as Roblox's item page asks for.
 const OWNED_LIMIT = 500

@@ -9,6 +9,7 @@ import { injectScript } from "@/platform/messaging"
 import { on } from "@/dom/events"
 import { req, find } from "@/dom/query"
 import { dateFormat } from "@/util/date"
+import { SECOND } from "@/util/time"
 
 interface History {
 	messages: ChatMessage[]
@@ -150,7 +151,7 @@ const messageRow = (message: Searchable, query: string, tag: "button" | "div") =
 	return row
 }
 
-const JUMP_TIMEOUT = 15e3
+const JUMP_TIMEOUT = 15 * SECOND
 const jumps = new Map<string, (ok: boolean) => void>()
 let listening = false
 

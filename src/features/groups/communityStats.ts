@@ -7,10 +7,11 @@ import { html } from "@/dom/html"
 import { btrLocalStorage } from "@/platform/localStorage"
 import { formatNumber } from "@/util"
 import { sumVisits } from "@/features/social/parse"
+import { DAY, HOUR } from "@/util/time"
 
 // A community's creation date never changes. Visits are kept for an hour.
-const CREATED_KEPT_FOR = 30 * 24 * 60 * 60e3
-const VISITS_KEPT_FOR = 60 * 60e3
+const CREATED_KEPT_FOR = 30 * DAY
+const VISITS_KEPT_FOR = HOUR
 // Roblox's filter for the experiences anyone can see.
 const PUBLIC_ONLY = 2
 // Stops a runaway list at 5,000 experiences, far past any real community.

@@ -7,6 +7,7 @@ import { shareChatRequests } from "@/pageWorld/chatRequests"
 import { pageValue, setPageValue } from "@/pageWorld/localValues"
 import { fiberOf, fields, type Fiber } from "@/pageWorld/types"
 import { toArray } from "@/dom/query"
+import { MINUTE, SECOND } from "@/util/time"
 
 interface RobuxProps {
 	isGetCurrencyCallDone: unknown
@@ -364,7 +365,7 @@ export const navigationFunctions = {
 		}
 
 		// Roblox rate limits a chat asked for too often, on top of the page's own asks.
-		const ASK_EVERY = 10e3
+		const ASK_EVERY = 10 * SECOND
 		const askedAt = new Map<string, number>()
 
 		const askAgain = (conversationId: string, client: QueryClient) => {
@@ -380,7 +381,7 @@ export const navigationFunctions = {
 		}
 
 		// Roblox's messages query never retries a failed history (usually a 429).
-		const RETRY_AFTER = [3e3, 10e3, 30e3, 60e3]
+		const RETRY_AFTER = [3 * SECOND, 10 * SECOND, 30 * SECOND, MINUTE]
 		const retries = new Map<string, { tries: number; waiting: boolean }>()
 
 		const askedToWait = (error: unknown) => {
@@ -388,8 +389,8 @@ export const navigationFunctions = {
 				fields(fields(error)?.["headers"])?.["retry-after"] ??
 				fields(fields(fields(error)?.["response"])?.["headers"])?.["retry-after"]
 			const seconds = Number(header)
-			const at = Number.isFinite(seconds) ? Date.now() + seconds * 1000 : Date.parse(String(header))
-			return Number.isFinite(at) ? Math.min(5 * 60e3, Math.max(0, at - Date.now())) : 0
+			const at = Number.isFinite(seconds) ? Date.now() + seconds * SECOND : Date.parse(String(header))
+			return Number.isFinite(at) ? Math.min(5 * MINUTE, Math.max(0, at - Date.now())) : 0
 		}
 
 		const retryLater = (conversationId: string, client: QueryClient, error: unknown) => {
@@ -411,7 +412,7 @@ export const navigationFunctions = {
 						{ cancelRefetch: false },
 					)
 					// A chat stuck like this may draw nothing new to set off a check.
-					setTimeout(check, 5e3)
+					setTimeout(check, 5 * SECOND)
 				},
 				Math.max(RETRY_AFTER[entry.tries] ?? 0, askedToWait(error)),
 			)

@@ -9,6 +9,7 @@ import type {
 } from "@/api/endpoints/thumbnails"
 import { BATCH } from "@/api/batches"
 import { blockedStandIn, pendingStandIn, standInUrl } from "@/util/standIn"
+import { MINUTE } from "@/util/time"
 
 export type ThumbType = BatchThumbnailType
 
@@ -22,7 +23,7 @@ export interface ThumbRequest {
 
 export type ThumbOptions = Pick<ThumbRequest, "format" | "circular">
 
-const THUMB_TTL = 10 * 60e3
+const THUMB_TTL = 10 * MINUTE
 // Roblox renders a thumbnail nobody viewed in a while on demand, so a pending one is asked again.
 const PENDING_TRIES = 4
 const PENDING_WAIT = 1500

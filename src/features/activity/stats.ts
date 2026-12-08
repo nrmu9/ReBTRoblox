@@ -2,7 +2,6 @@ import { html } from "@/dom/html"
 import { clockFormat } from "@/util/clock"
 import type { PresenceSegment } from "@/features/activity/presence"
 import {
-	DAY,
 	segmentEnd,
 	formatDuration,
 	startOfDay,
@@ -17,6 +16,7 @@ import { on } from "@/dom/events"
 import { dateFormat } from "@/util/date"
 import { req, findAll } from "@/dom/query"
 import { must } from "@/util"
+import { DAY, HOUR } from "@/util/time"
 
 interface GameTime {
 	name: string
@@ -97,8 +97,6 @@ export const statsSince = (segments: PresenceSegment[], online: boolean, since: 
 		sessions: sessions.toSorted((a, b) => b.to - b.from - (a.to - a.from)),
 	}
 }
-
-const HOUR = 60 * 60e3
 
 const eachOnlineHour = (
 	segments: PresenceSegment[],

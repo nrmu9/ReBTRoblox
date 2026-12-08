@@ -16,6 +16,7 @@ import { wantsServerLookups } from "@/features/servers/format"
 import type { ServerCardProps } from "@/pageWorld/serverCards"
 import { fields, isElement, str } from "@/pageWorld/types"
 import type { ServerDetails } from "@/platform/messages"
+import { SECOND } from "@/util/time"
 
 interface Pager {
 	currentPage: number
@@ -104,7 +105,7 @@ export const serversFunctions = {
 				const tryRetry = async (res: Response) => {
 					if (res.status === 429 && numRetries < 2) {
 						numRetries += 1
-						await delay(3e3)
+						await delay(3 * SECOND)
 						return fetch(url, { credentials: "include" })
 					}
 

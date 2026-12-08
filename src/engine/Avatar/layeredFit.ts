@@ -1,19 +1,20 @@
 import { isApiError } from "@/api/request"
 import { isRecord, str } from "@/api/check"
+import { MINUTE, SECOND } from "@/util/time"
 
 // Getting a layered clothing fit from Roblox's renderer: the render, its Pending polls, the obj file.
 
 /** Tries of the whole fit, the first included. */
 export const FIT_TRIES = 4
 /** Ms the fit may take in all, waits and polls included. */
-export const FIT_TIMEOUT = 60e3
+export const FIT_TIMEOUT = MINUTE
 /** Ms for any one request. */
-export const FIT_REQUEST_TIMEOUT = 15e3
+export const FIT_REQUEST_TIMEOUT = 15 * SECOND
 
-const FIRST_RETRY_WAIT = 2e3
-const LONGEST_RETRY_WAIT = 30e3
-const FIRST_POLL_GAP = 1e3
-const LONGEST_POLL_GAP = 4e3
+const FIRST_RETRY_WAIT = 2 * SECOND
+const LONGEST_RETRY_WAIT = 30 * SECOND
+const FIRST_POLL_GAP = SECOND
+const LONGEST_POLL_GAP = 4 * SECOND
 
 export type FitFailure = "rateLimited" | "refused" | "badAnswer" | "timeout"
 

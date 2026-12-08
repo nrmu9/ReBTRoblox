@@ -3,6 +3,7 @@ import { isId, isRecord, isText } from "@/platform/pageInput"
 import { api } from "@/api"
 import { ownFriends, presence, thumbnails, users, type ThumbType as AnyThumbType } from "@/api/cache"
 import { AnswerCache, type CatalogPrice, type Friend } from "@/features/search/match"
+import { DAY } from "@/util/time"
 
 const CACHED_QUERIES = 50
 
@@ -189,7 +190,7 @@ export const searchItems = (query: string, limit: number, signal: AbortSignal): 
 	})
 
 const FRIENDS_KEY = "fastsearchCache"
-const NAMES_FRESH_FOR = 24 * 60 * 60e3
+const NAMES_FRESH_FOR = DAY
 
 interface StoredFriends {
 	at: number

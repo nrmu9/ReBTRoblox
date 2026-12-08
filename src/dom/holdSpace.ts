@@ -1,9 +1,10 @@
 import { readSiteValue, writeSiteValue } from "@/platform/siteLocalStorage"
+import { DAY } from "@/util/time"
 
 // Heights from the last visit keep late content from pushing down what's under it.
 // In the site's own storage, as the page world reads them before first paint.
 
-const KEPT_FOR = 90 * 24 * 60 * 60e3
+const KEPT_FOR = 90 * DAY
 // What hasn't filled its space by then won't.
 const HELD_FOR = 5000
 // Content still short of its usual height may be waiting for Roblox.

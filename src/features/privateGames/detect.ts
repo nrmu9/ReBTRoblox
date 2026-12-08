@@ -5,12 +5,13 @@ import { SETTINGS } from "@/platform/settings"
 import { gamePlaceId, privateGamePath } from "@/features/privateGames/status"
 import { rememberPageStyles } from "@/features/privateGames/styles"
 import { routePlaceId } from "@/features/game/dom"
+import { SECOND } from "@/util/time"
 
 // Roblox's error page has no place id. The last game link clicked tells which game it was.
 
 const UNAVAILABLE = "#game-details-unavailable-container"
 
-const CLICK_TTL = 30e3
+const CLICK_TTL = 30 * SECOND
 const CLICK_KEY = "privateGames.lastGameClick"
 
 const goToPrivateGame = (placeId: number) => {

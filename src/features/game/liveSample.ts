@@ -1,6 +1,8 @@
+import { MINUTE } from "@/util/time"
+
 // Roblox answers game counts from caches that disagree, so a polled count can flip.
 
-const RECENT = 60e3
+const RECENT = MINUTE
 // This many samples in a row agreeing is believed, even on a value seen before.
 const AGREE = 4
 

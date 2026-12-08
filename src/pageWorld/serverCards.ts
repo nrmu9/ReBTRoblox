@@ -18,10 +18,11 @@ import {
 	type VersionRange,
 } from "@/features/servers/cardInfo"
 import { FLAG_VIEWBOX, flagParts } from "@/features/servers/flags"
+import { SECOND } from "@/util/time"
 
 // Page world: a changed React render survives rerenders, where DOM changes would be undone.
 
-const UPTIME_TICK = 30e3
+const UPTIME_TICK = 30 * SECOND
 
 /** Line height plus gap, as css/gamedetails.css sets them. */
 const INFO_ROW_HEIGHT = 20

@@ -1,6 +1,7 @@
 import { fetchFile } from "@/api/files"
 import { must } from "@/util"
 import { field } from "@/api/check"
+import { HOUR } from "@/util/time"
 
 // rbxasset:// files come from the packages Roblox's own installer downloads, read a range at a time.
 
@@ -19,7 +20,7 @@ const CLIENTS = {
 export type Client = keyof typeof CLIENTS
 const SETUP_URL = "https://setup.rbxcdn.com/"
 // How long a client version is used before asking for the current one again.
-const VERSION_LIFE = 6 * 60 * 60e3
+const VERSION_LIFE = 6 * HOUR
 // Enough of a zip's end to hold its end of central directory record.
 const TAIL = 1024
 // A local header's extra field can differ from the central one. This covers the usual ones.

@@ -1,4 +1,5 @@
 import { isId, isOneOf, isRecord } from "@/platform/pageInput"
+import { MINUTE } from "@/util/time"
 
 // create.roblox.com asks for 2-step verification in a www.roblox.com frame.
 // Bitwarden's Firefox passkey shim refuses any request from a frame that isn't same origin with the top.
@@ -54,9 +55,9 @@ const MAX_ALLOWED = 64
 const MAX_BUFFER = 64 * 1024
 const MAX_USER_HANDLE = 64
 const MAX_DETAIL = 1024 * 1024
-export const MAX_TIMEOUT = 10 * 60 * 1000
+export const MAX_TIMEOUT = 10 * MINUTE
 /** Roblox asks for 5 minutes. A request without a timeout gets the same. */
-export const DEFAULT_TIMEOUT = 5 * 60 * 1000
+export const DEFAULT_TIMEOUT = 5 * MINUTE
 
 export interface AllowedCredential {
 	readonly type: "public-key"

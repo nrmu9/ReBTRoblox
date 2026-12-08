@@ -15,11 +15,12 @@ import { labelsOf, type LabelColor } from "@/features/profile/labelBook"
 import { onLabelsChange, readLabels } from "@/features/profile/labels"
 import { labelDot } from "@/features/profile/labelChips"
 import { formatNumber } from "@/util"
+import { MINUTE } from "@/util/time"
 
 // Sorting or filtering needs the whole list, so it is read once and each page Roblox asks for comes from it.
 
 /** Kept while the page is open, as the list rarely changes while you look at it. */
-const IDS_TTL = 5 * 60e3
+const IDS_TTL = 5 * MINUTE
 
 const SORT_NAMES: Record<FriendSort, string> = {
 	default: "Default order",

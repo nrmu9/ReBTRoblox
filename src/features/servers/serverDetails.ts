@@ -2,6 +2,7 @@ import { backgroundScript } from "@/platform/messaging"
 import { btrLocalStorage } from "@/platform/localStorage"
 import type { JoinLookup, ServerAddress, ServerDetails, ServerLocation } from "@/platform/messages"
 import { isUnitedStates, JOIN_STATUS } from "@/features/servers/format"
+import { HOUR, SECOND } from "@/util/time"
 
 const gettingServerDetails: Record<string, Promise<ServerDetails>> = {}
 
@@ -13,9 +14,9 @@ export const SERVER_DETAILS_KEY = "serverDetailsV4-"
 
 const cacheKey = (jobId: string) => `${SERVER_DETAILS_KEY}${jobId}` as const
 
-const CACHE_FOUND = 60 * 60e3
-const CACHE_REFUSED = 15e3
-const CACHE_ENDED = 6 * 60 * 60e3
+const CACHE_FOUND = HOUR
+const CACHE_REFUSED = 15 * SECOND
+const CACHE_ENDED = 6 * HOUR
 
 const remembered = new Map<string, { details: ServerDetails; expires: number }>()
 
@@ -24,7 +25,7 @@ let answered = 0
 export const lookupsKept = (): number => answered
 
 /** Waits this long for the background, which can stop before it answers. */
-const ANSWER_TIMEOUT = 20e3
+const ANSWER_TIMEOUT = 20 * SECOND
 
 const locateServer = (details: ServerAddress): ServerDetails => {
 	if (!details.success) {

@@ -4,6 +4,7 @@ import { SHARED_DATA } from "@/platform/sharedData"
 import type { BlogPost } from "@/platform/messages"
 import { arrayOf, isRecord, str } from "@/api/check"
 import { fetchFile } from "@/api/files"
+import { MINUTE } from "@/util/time"
 
 const readPost = (post: unknown) => {
 	const url = isRecord(post) && post["page_type"] === "newsroom" ? post["url"] : null
@@ -14,6 +15,8 @@ const readPost = (post: unknown) => {
 		: null
 }
 
+const REQUEST_EVERY = 30 * MINUTE
+
 const BlogFeed = {
 	lastRequest: 0,
 
@@ -22,7 +25,7 @@ const BlogFeed = {
 
 	// The time is stored because the Chrome background worker restarts far more often than this.
 	canRequest() {
-		return Date.now() > this.lastRequest + 30 * 60e3
+		return Date.now() > this.lastRequest + REQUEST_EVERY
 	},
 
 	request() {

@@ -1,9 +1,8 @@
 import type { SpendRecord } from "@/features/spending/data"
 import { netOf } from "@/features/spending/history"
+import { DAY } from "@/util/time"
 
 // Compares Roblox's own totals with the history read so far. No browser APIs, so it can be unit tested.
-
-const DAY = 24 * 60 * 60e3
 
 /** Roblox's transaction-totals windows, which end now. */
 export const TOTALS_WINDOWS = { Day: DAY, Week: 7 * DAY, Month: 30 * DAY } as const

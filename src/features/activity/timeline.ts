@@ -6,7 +6,6 @@ import { appendSubplace } from "@/features/social/subplaceName"
 import { getPlayedTogether, type PresenceSegment } from "@/features/activity/presence"
 import {
 	JOIN_GAP,
-	DAY,
 	segmentEnd,
 	lastSeenAt,
 	formatDuration,
@@ -23,6 +22,7 @@ import { dateFormat, dateSince } from "@/util/date"
 import { req } from "@/dom/query"
 import { must } from "@/util"
 import { quietStretches, type QuietStretch } from "@/features/activity/quiet"
+import { DAY } from "@/util/time"
 
 /** Joins back to back sightings of a state into one. Who played along moves to its start. */
 export const joinSightings = (segments: PresenceSegment[], together: Together) => {

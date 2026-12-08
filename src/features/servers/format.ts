@@ -1,12 +1,8 @@
 import { isRecord } from "@/platform/pageInput"
 import type { ServerJoinInfo, ServerLocation } from "@/platform/messages"
+import { DAY, HOUR, MINUTE, SECOND } from "@/util/time"
 
 // No browser APIs, so both the content script and the page world can use them.
-
-const SECOND = 1e3
-const MINUTE = 60 * SECOND
-const HOUR = 60 * MINUTE
-const DAY = 24 * HOUR
 
 /** Roblox servers run at most this many frames a second. */
 export const SERVER_MAX_FPS = 60

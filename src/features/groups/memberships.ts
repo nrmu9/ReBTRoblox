@@ -3,8 +3,9 @@ import type { GroupMembership } from "@/api/endpoints/groups"
 import { waitForRobloxResponse } from "@/api/robloxResponses"
 import { btrLocalStorage } from "@/platform/localStorage"
 import { loggedInUserPromise } from "@/runtime/user"
+import { MINUTE } from "@/util/time"
 
-const KEPT_FOR = 10 * 60e3
+const KEPT_FOR = 10 * MINUTE
 
 const readRoles = endpointOf("groups.rolesOf").parse
 const ownKey = (userId: number) => `ownCommunities-${userId}` as const

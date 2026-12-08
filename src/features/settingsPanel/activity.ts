@@ -23,6 +23,7 @@ import { dateFormat } from "@/util/date"
 import { req } from "@/dom/query"
 import { must } from "@/util"
 import { openActivityPanel } from "@/features/activity/open"
+import { DAY, MINUTE } from "@/util/time"
 
 /** The Activity page's own rows, wired up by setupStoredActivity. */
 export const activityRows = {
@@ -324,7 +325,7 @@ export const setupStoredActivity = (modal: OpenSettingsModal) => {
 
 	confirmClick(req(page, "button.btr-activity-clear-old"), () => {
 		const days = Number(req(page, "select.btr-activity-age").value)
-		void clearActivityBefore(Date.now() - days * 24 * 60 * 60e3).then(refresh)
+		void clearActivityBefore(Date.now() - days * DAY).then(refresh)
 	})
 
 	confirmClick(req(page, "button.btr-activity-clear-all"), () => {
@@ -346,7 +347,7 @@ export const setupStoredActivity = (modal: OpenSettingsModal) => {
 			link.href = URL.createObjectURL(await exportActivity())
 			link.download = `rebtroblox-private-activity-${dateFormat(new Date(), "YYYY-MM-DD")}.json`
 			link.click()
-			setTimeout(() => URL.revokeObjectURL(link.href), 60e3)
+			setTimeout(() => URL.revokeObjectURL(link.href), MINUTE)
 			exportText.textContent = exportDefault
 		} catch (err) {
 			exportText.textContent = `Couldn't export: ${(err as Error).message}`

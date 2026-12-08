@@ -1,3 +1,5 @@
+import { DAY, HOUR, MINUTE, SECOND } from "@/util/time"
+
 const Months = [
 	"January",
 	"February",
@@ -79,17 +81,15 @@ const timeOf = (date: DateLike): number =>
 // The UI text is English.
 export const UI_LOCALE = "en-US"
 
-const DAY = 24 * 3600
-
 // A month counts as 31 days.
-const SINCE_UNITS: readonly [unit: Intl.RelativeTimeFormatUnit, seconds: number][] = [
+const SINCE_UNITS: readonly [unit: Intl.RelativeTimeFormatUnit, ms: number][] = [
 	["year", 365 * DAY],
 	["month", 31 * DAY],
 	["week", 7 * DAY],
 	["day", DAY],
-	["hour", 3600],
-	["minute", 60],
-	["second", 1],
+	["hour", HOUR],
+	["minute", MINUTE],
+	["second", SECOND],
 ]
 
 const relativeFormats = new Map<string, Intl.RelativeTimeFormat>()
@@ -99,9 +99,9 @@ export const dateSince = (date: DateLike, relativeTo?: DateLike, short = false):
 		relativeTo instanceof Date || typeof relativeTo === "string" || relativeTo
 			? timeOf(relativeTo)
 			: Date.now()
-	const since = Math.floor((now - timeOf(date)) / 1000)
+	const since = now - timeOf(date)
 
-	if (!(since > 0)) {
+	if (!(since >= SECOND)) {
 		return "Just now"
 	}
 
@@ -113,8 +113,8 @@ export const dateSince = (date: DateLike, relativeTo?: DateLike, short = false):
 		relativeFormats.set(style, format)
 	}
 
-	const [unit, seconds] = SINCE_UNITS.find(([, seconds]) => since >= seconds) ?? ["second", 1]
-	return format.format(-Math.floor(since / seconds), unit)
+	const [unit, ms] = SINCE_UNITS.find(([, ms]) => since >= ms) ?? ["second", SECOND]
+	return format.format(-Math.floor(since / ms), unit)
 }
 
 /** Any locale's date has a 4-digit year. Counts like "29,900,013" never have a 4-digit group. */
@@ -153,13 +153,13 @@ const chicagoOffset = (at: number): number => {
 		parts["second"] ?? 0,
 	)
 
-	return wall - Math.floor(at / 1000) * 1000
+	return wall - Math.floor(at / SECOND) * SECOND
 }
 
 // Before Roblox existed. Its placeholder for no time is year 1.
 const EARLIEST = Date.UTC(2004, 0, 1)
 // If Roblox starts sending real UTC, the shift would land at least this far ahead.
-const FUTURE_SLACK = 5 * 60e3
+const FUTURE_SLACK = 5 * MINUTE
 
 /**
  * A friend request's sentAt, which is Chicago's clock time marked as UTC.

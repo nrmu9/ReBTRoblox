@@ -6,6 +6,7 @@ import { injectScript } from "@/platform/messaging"
 import { isId, isRecord } from "@/platform/pageInput"
 import { ready } from "@/util"
 import { waitFor } from "@/dom/watch"
+import { MINUTE, SECOND } from "@/util/time"
 
 /** -1 when signed out or not known yet. */
 export let loggedInUser = -1
@@ -14,7 +15,7 @@ export let loggedInUser = -1
 export const loggedInUserPromise = deferredPromise<number>()
 
 // The new shell takes at most this long to show the link to the user's own profile.
-const SHELL_LINK_WAIT = 10e3
+const SHELL_LINK_WAIT = 10 * SECOND
 
 const settle = (userId: number): void => {
 	loggedInUser = userId
@@ -48,7 +49,7 @@ export const watchSignedInUser = (): void => {
 }
 
 // The first wait is for Roblox's own answer after the page loads. The rest are gaps between retries.
-const AUTH_WAITS = [3e3, 5e3, 15e3, 60e3]
+const AUTH_WAITS = [3 * SECOND, 5 * SECOND, 15 * SECOND, MINUTE]
 
 /** For create. Reads Roblox's own auth answer, or asks separately when that answer isn't seen. */
 export const watchCreateSignedInUser = (wait: (ms: number) => Promise<void> = delay): Promise<void> => {

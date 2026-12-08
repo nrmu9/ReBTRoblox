@@ -16,9 +16,10 @@ import { presence } from "@/api/cache"
 import { dateSince, dateFormat } from "@/util/date"
 import { req } from "@/dom/query"
 import { field, listOf } from "@/api/check"
+import { MINUTE } from "@/util/time"
 
 /** A segment that ended this recently is still going. */
-const CURRENT_FOR = 60e3
+const CURRENT_FOR = MINUTE
 
 /** The Last Seen Online stat in About, which opens their activity. */
 const showLastSeen = (ctx: FeatureContext, userId: number, stat: HTMLElement) => {

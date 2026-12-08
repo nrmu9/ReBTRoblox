@@ -4,11 +4,12 @@ import { btrLocalStorage } from "@/platform/localStorage"
 import { observe } from "@/dom/watch"
 import { HOME_SECTIONS_KEY } from "@/features/home/rowKeys"
 import { SETTINGS } from "@/platform/settings"
+import { SECOND } from "@/util/time"
 
 // Each kind is remembered when first seen so new kinds can be hidden too.
 const SECTIONS = ".friend-carousel-container, .sdui-feed-item-container"
 
-const FILL_WAIT = 30e3
+const FILL_WAIT = 30 * SECOND
 
 type KnownSections = Record<string, { example?: string }>
 

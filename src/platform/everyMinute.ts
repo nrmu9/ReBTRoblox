@@ -1,4 +1,5 @@
 import { SETTINGS } from "@/platform/settings"
+import { MINUTE } from "@/util/time"
 
 // Chrome kills an idle worker and its timers after ~30s. Firefox has no alarms permission.
 
@@ -36,7 +37,7 @@ if (__BACKGROUND__) {
 			}
 		})
 	} else {
-		setInterval(runAll, 60e3)
+		setInterval(runAll, MINUTE)
 	}
 }
 

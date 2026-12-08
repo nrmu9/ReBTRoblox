@@ -1,6 +1,7 @@
 import { api, orNull } from "@/api"
 import { isRecord, str } from "@/api/check"
 import { delay } from "@/util"
+import { DAY, HOUR, MINUTE, SECOND } from "@/util/time"
 
 export interface AssetLocation {
 	locations: Array<{ location: string }>
@@ -19,8 +20,8 @@ const BATCH_SIZE = 50
 const BATCH_WAIT = 10
 const RETRIES = 3
 // A link is used up to this long before it expires, then asked for again.
-const MARGIN = 10 * 60e3
-const DEFAULT_LIFE = 60 * 60e3
+const MARGIN = 10 * MINUTE
+const DEFAULT_LIFE = HOUR
 
 const remembered = new Map<string, Remembered>()
 
@@ -106,7 +107,7 @@ const writeStored = async (key: string, value: Remembered | null) => {
 /** In ms, from the link's own Expires. */
 const expiryOf = (location: string) => {
 	const seconds = Number(location.match(/[?&]Expires=(\d+)/)?.[1] ?? location.match(/exp=(\d+)/)?.[1])
-	return Number.isFinite(seconds) && seconds > 0 ? seconds * 1000 : Date.now() + DEFAULT_LIFE
+	return Number.isFinite(seconds) && seconds > 0 ? seconds * SECOND : Date.now() + DEFAULT_LIFE
 }
 
 interface Pending {
@@ -237,7 +238,7 @@ export const forgetAsset = (assetId: number, version?: number) => {
 // Files are keyed by content hash. Sizes are kept apart so trimming never reads a file.
 const FILE_CAP = 200 * 1024 * 1024
 // How stale a file's last use may get before a hit writes it down again.
-const USED_SLACK = 24 * 60 * 60e3
+const USED_SLACK = DAY
 
 interface FileInfo {
 	size: number

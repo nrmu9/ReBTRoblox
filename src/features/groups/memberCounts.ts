@@ -9,6 +9,7 @@ import { find } from "@/dom/query"
 import { field, isInt } from "@/api/check"
 import { putRecent, readRecent } from "@/util/recent"
 import { memberships } from "@/features/groups/memberships"
+import { DAY } from "@/util/time"
 
 // A count Roblox shortened, like "13.5M+ Members". The words after it stay as Roblox wrote them.
 const ROUNDED_COUNT = /^([\d.,]+[KMB]?\+?)(\s.*)$/i
@@ -16,7 +17,7 @@ const ROUNDED_COUNT = /^([\d.,]+[KMB]?\+?)(\s.*)$/i
 // Remembered so a page shows exact counts as soon as Roblox draws its rounded ones.
 const COUNTS_KEY = "memberCounts"
 const COUNTS_KEPT = 200
-const COUNTS_KEPT_FOR = 30 * 86400e3
+const COUNTS_KEPT_FOR = 30 * DAY
 
 // Read on first use. Every page has this code but only communities need it.
 let savedCounts: Map<string, number> | undefined

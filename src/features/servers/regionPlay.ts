@@ -26,13 +26,14 @@ import {
 import { loggedInUserPromise } from "@/runtime/user"
 import { on } from "@/dom/events"
 import { findAll, req, find } from "@/dom/query"
+import { SECOND } from "@/util/time"
 
 const PICK = "gamedetails.preferredRegion"
 const SEEN = "serverRegionsSeen"
 const MAX_SEEN = 300
-const STATUS_TIME = 8e3
+const STATUS_TIME = 8 * SECOND
 /** Roblox takes a moment to start, so a second click soon after doesn't join twice. */
-const JOIN_COOLDOWN = 4e3
+const JOIN_COOLDOWN = 4 * SECOND
 const PLAY_BUTTON = `[data-testid="play-button"]`
 
 const BUTTON =

@@ -4,6 +4,7 @@ import { isApiError } from "@/api/request"
 import { formatRobux } from "@/features/robux/amounts"
 import { assertNever } from "@/util/never"
 import { isRecord } from "@/api/check"
+import { DAY } from "@/util/time"
 
 // On the website `Post` is Roblox's own HTTP client, so its verification dialog still runs.
 
@@ -24,8 +25,7 @@ export const MIN_TRANSFER = 10
 const TRANSFER_ORIGIN = 1
 
 /** How long the daily and monthly limits look back, as Roblox counts them. */
-const DAY_MS = 24 * 60 * 60e3
-const MONTH_MS = 30 * DAY_MS
+const MONTH = 30 * DAY
 
 export interface PostAnswer {
 	/** 0 when no answer came or the check Roblox asked for failed. */
@@ -252,11 +252,11 @@ export const sentAmounts = (transactions: readonly unknown[], userId: number, no
 			continue
 		}
 
-		if (at > now - DAY_MS) {
+		if (at > now - DAY) {
 			sent.day += robux
 		}
 
-		if (at > now - MONTH_MS) {
+		if (at > now - MONTH) {
 			sent.month += robux
 		}
 	}
@@ -264,7 +264,7 @@ export const sentAmounts = (transactions: readonly unknown[], userId: number, no
 	return sent
 }
 
-export const lookBackSince = (now: number): number => now - MONTH_MS
+export const lookBackSince = (now: number): number => now - MONTH
 
 /** Only what Roblox's own answers rule out. Amounts already sent come from the history and don't block here. */
 export const hardAllowance = (limits: TransferLimits, balance: number): Allowance =>

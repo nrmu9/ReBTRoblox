@@ -9,10 +9,11 @@ import { api, orNull } from "@/api"
 import { games, thumbnails } from "@/api/cache"
 import { mostPlayedTogether } from "@/features/social/parse"
 import { req } from "@/dom/query"
+import { HOUR } from "@/util/time"
 
 // Roblox only gives the played together insight for this ranking.
 const RANKING = "profile_info_boost"
-const KEPT_FOR = 6 * 60 * 60e3
+const KEPT_FOR = 6 * HOUR
 
 interface Game {
 	name: string

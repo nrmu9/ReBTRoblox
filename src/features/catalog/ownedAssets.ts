@@ -7,6 +7,7 @@ import { loggedInUser } from "@/runtime/user"
 import { delay } from "@/util"
 import { api } from "@/api"
 import { isId } from "@/api/check"
+import { MINUTE, SECOND } from "@/util/time"
 
 type Changes = Record<string, boolean>
 
@@ -32,9 +33,9 @@ interface CacheData {
 /** Bundles use one cursor. Assets use one per batch of types. Null once done. */
 type Cursor = string | string[] | null
 
-const POPULATE_EVERY = 300e3
-const UPDATE_EVERY = 5e3
-const RETRY_AFTER = 60e3
+const POPULATE_EVERY = 5 * MINUTE
+const UPDATE_EVERY = 5 * SECOND
+const RETRY_AFTER = MINUTE
 
 const OwnerAssetCache = {
 	markedDirty: false,
@@ -133,7 +134,7 @@ const OwnerAssetCache = {
 					lastUserId: this.data.lastUserId,
 					types: Object.fromEntries(types),
 				})
-			}, 1e3)
+			}, SECOND)
 		}
 	},
 
@@ -236,7 +237,7 @@ const OwnerAssetCache = {
 										break
 									} catch (ex) {
 										console.error(ex)
-										await delay(2e3)
+										await delay(2 * SECOND)
 									}
 								}
 

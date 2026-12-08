@@ -2,6 +2,7 @@ import { IS_DEV_MODE } from "@/platform/env"
 import { injectScript } from "@/platform/messaging"
 import { isKey, isText } from "@/platform/pageInput"
 import { onceFn, ready } from "@/util"
+import { SECOND } from "@/util/time"
 
 interface TemplateEntry {
 	body?: HTMLElement
@@ -109,7 +110,7 @@ export const modifyAngularTemplate = (
 				if (!listener.finished) {
 					console.warn(`Missing templates in modifyTemplate ${JSON.stringify(keyArray)}`)
 				}
-			}, 5e3),
+			}, 5 * SECOND),
 		)
 	}
 }

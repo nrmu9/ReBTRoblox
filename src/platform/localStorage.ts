@@ -16,6 +16,7 @@ import {
 	siteStorage,
 	staysOnSite,
 } from "@/platform/siteLocalStorage"
+import { DAY } from "@/util/time"
 
 // Our values in chrome.storage.local, where Roblox's scripts can't reach them. Each tab loads them
 // once and reads them from memory, so reads stay synchronous. Other tabs' writes arrive as changes.
@@ -49,7 +50,7 @@ export type SiteStorage = Pick<Storage, "length" | "key" | "getItem" | "setItem"
 
 const RECORD_PREFIX = "localValues."
 export const SWEPT_AT_KEY = "localValuesSweptAt" satisfies StorageKey
-const SWEEP_EVERY = 24 * 60 * 60e3
+const SWEEP_EVERY = DAY
 
 const RECORDS = Object.keys(LOCAL_RECORDS) as LocalRecord[]
 export const recordKey = (name: LocalRecord) => `${RECORD_PREFIX}${name}` as const

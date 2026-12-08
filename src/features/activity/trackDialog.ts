@@ -7,7 +7,7 @@ import { lineChart, type ChartMarker, type ChartPoint } from "@/features/activit
 import { buildLog, icon, swap } from "@/features/activity/logs"
 import { onActivityChange } from "@/features/activity/presence"
 import { heldAt, SAMPLE_HOLD } from "@/features/activity/samples"
-import { checkedAgo, checkNowButton, DAY } from "@/features/activity/shared"
+import { checkedAgo, checkNowButton } from "@/features/activity/shared"
 import { openShell } from "@/features/activity/shell"
 import type { ActivityEvent } from "@/features/activity/store"
 import { gameSubject, groupSubject } from "@/features/activity/subjects"
@@ -19,6 +19,7 @@ import { req } from "@/dom/query"
 import { dateFormat } from "@/util/date"
 import { on } from "@/dom/events"
 import { must } from "@/util"
+import { DAY } from "@/util/time"
 
 export type TrackedKind = "game" | "group"
 

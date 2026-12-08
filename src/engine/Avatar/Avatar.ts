@@ -44,8 +44,10 @@ import { neededDefaultClothing, type DefaultClothing } from "@/engine/Avatar/def
 import type { Mesh, MeshBone } from "@/engine/Parser/MeshParser"
 import type { PoseClip } from "@/engine/Parser/AnimationParser"
 import type { CFrameTuple, UVBox, Vector3Tuple } from "@/engine/types"
+import { MINUTE } from "@/util/time"
 
 const APPEARANCE_RECHECK = 250
+const LAYERED_FIT_KEPT_FOR = 5 * MINUTE
 
 export const RBXAvatar = (() => {
 	function getFirstLod(mesh: Mesh) {
@@ -4648,7 +4650,7 @@ export const RBXAvatar = (() => {
 					return fit
 				}
 
-				btrLocalStorage.setItem(cacheKey, fit.hash, { expires: Date.now() + 5 * 60e3 })
+				btrLocalStorage.setItem(cacheKey, fit.hash, { expires: Date.now() + LAYERED_FIT_KEPT_FOR })
 				objCache.set(fit.hash, fit.obj, fit.obj.length * 2)
 				objFile = fit.obj
 			}

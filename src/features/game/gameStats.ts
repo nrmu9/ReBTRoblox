@@ -16,12 +16,13 @@ import { loggedInUserPromise } from "@/runtime/user"
 import { on } from "@/dom/events"
 import { req } from "@/dom/query"
 import { dateFormat } from "@/util/date"
+import { MINUTE, SECOND } from "@/util/time"
 
 /** The latest numbers, which the exact counts read too so neither undoes the other. */
 export const liveCounts: { visits: number | null } = { visits: null }
 
 // Visits move every few seconds on a busy game, so sooner shows nothing new.
-const LIVE_EVERY = 10e3
+const LIVE_EVERY = 10 * SECOND
 const ROLL = 800
 
 const compact = (value: number) =>
@@ -233,7 +234,7 @@ const addPlaytime = async (placeId: number, signal: AbortSignal) => {
 	const sessions = await sessionsIn(placeId)
 	const total = sessions.reduce((sum, session) => sum + session.end - session.from, 0)
 
-	if (total < 60e3) {
+	if (total < MINUTE) {
 		return
 	}
 

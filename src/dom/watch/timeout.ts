@@ -1,5 +1,7 @@
+import { MINUTE } from "@/util/time"
+
 /** Long enough for any page to render. It only ends waits nobody else stopped. */
-export const DEFAULT_WAIT = 5 * 60_000
+export const DEFAULT_WAIT = 5 * MINUTE
 
 /**
  * Calls fn after ms of visible time. Hidden tabs skip rendering and lazy sections, so their time

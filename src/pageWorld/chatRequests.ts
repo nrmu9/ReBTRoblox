@@ -2,6 +2,7 @@ import { settings } from "@/pageWorld/state"
 import { hijackFunction } from "@/pageWorld/hooks"
 import { fields } from "@/pageWorld/types"
 import { pageValue, setPageValue } from "@/pageWorld/localValues"
+import { MINUTE, SECOND } from "@/util/time"
 
 // Roblox's chat rate limit is shared by every tab, so tabs share chat answers to avoid 429s.
 
@@ -40,7 +41,7 @@ const ASK_WAIT = 150
 const WAIT_LIMIT = 8000
 
 /** Max answer age: some changes are never announced, like a chat read on another device. */
-const CEILING = 5 * 60e3
+const CEILING = 5 * MINUTE
 
 /** How far apart tabs may hear the same change. */
 const SKEW = 5000
@@ -165,7 +166,7 @@ export const shareChatRequests = () => {
 		// Now, so forgetting the change later changes nothing.
 		dropOutdated()
 
-		while ((changes[0]?.at ?? Infinity) < change.at - 60e3) {
+		while ((changes[0]?.at ?? Infinity) < change.at - MINUTE) {
 			changes.shift()
 		}
 	}
@@ -223,8 +224,8 @@ export const shareChatRequests = () => {
 	const retryAfter = (headers: string) => {
 		const value = headers.match(/^retry-after:\s*(.+)$/im)?.[1]?.trim()
 		const seconds = Number(value)
-		const at = Number.isFinite(seconds) ? Date.now() + seconds * 1000 : Date.parse(value ?? "")
-		return Number.isFinite(at) ? Math.min(at, Date.now() + 60e3) : Date.now() + DEFAULT_BLOCK
+		const at = Number.isFinite(seconds) ? Date.now() + seconds * SECOND : Date.parse(value ?? "")
+		return Number.isFinite(at) ? Math.min(at, Date.now() + MINUTE) : Date.now() + DEFAULT_BLOCK
 	}
 
 	const tooManyRequests = (): Answer => ({

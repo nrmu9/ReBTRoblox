@@ -6,8 +6,9 @@ import { friendIdsOf } from "@/api/helpers"
 import { mutualIds, type FriendInsight } from "@/features/profile/socialFacts"
 import { friendInsight } from "@/features/profile/insights"
 import { field } from "@/api/check"
+import { MINUTE } from "@/util/time"
 
-const FRIENDS_KEPT_FOR = 5 * 60e3
+const FRIENDS_KEPT_FOR = 5 * MINUTE
 
 const mutuals = new Map<string, Promise<number[] | null>>()
 

@@ -7,10 +7,11 @@ import type { BundleDetails } from "@/api/endpoints/catalog"
 import type { AssetDetails } from "@/api/endpoints/economy"
 import type { PassInfo } from "@/api/endpoints/store"
 import type { GameThumbnails, ThumbnailSize } from "@/api/endpoints/thumbnails"
+import { MINUTE, SECOND } from "@/util/time"
 
 // Each feature on an item page asks for its details. A short cache lets them share one answer.
-const DETAILS_TTL = 10e3
-const GAME_SHOTS_TTL = 10 * 60e3
+const DETAILS_TTL = 10 * SECOND
+const GAME_SHOTS_TTL = 10 * MINUTE
 
 interface ById<V> {
 	/** Null when there is none or the request failed. Never throws. */

@@ -4,10 +4,11 @@ import { isId } from "@/platform/pageInput"
 import { btrLocalStorage } from "@/platform/localStorage"
 import { getPlaceInfo } from "@/features/quickPlay/details"
 import { putRecent, readRecent } from "@/util/recent"
+import { DAY } from "@/util/time"
 
 // A place's name and game rarely change. They're kept across pages for a day.
 const NAMES_KEY = "subplaceNames"
-const NAMES_KEPT_FOR = 24 * 60 * 60e3
+const NAMES_KEPT_FOR = DAY
 const NAMES_KEPT = 300
 
 type Known = [rootPlaceId: number, name: string]

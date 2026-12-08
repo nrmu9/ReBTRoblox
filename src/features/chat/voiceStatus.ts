@@ -8,17 +8,18 @@ import type { VoiceSettingsResponse } from "@/api/endpoints/chat"
 import { req } from "@/dom/query"
 import { waitFor } from "@/dom/watch"
 import { isRecord } from "@/api/check"
+import { MINUTE, SECOND } from "@/util/time"
 
 const SETTING = "general.voiceChatStatus"
 
-const POLL_INTERVAL = 5 * 60 * 1000
-const RETRY_INTERVAL = 60 * 1000
+const POLL_INTERVAL = 5 * MINUTE
+const RETRY_INTERVAL = MINUTE
 
 /** How stale the last poll has to be before returning to the tab refetches. */
-const STALE_AFTER = 60 * 1000
+const STALE_AFTER = MINUTE
 
 /** After a ban ends, Roblox can go on answering isBanned with the passed end time. */
-const EXPIRED_RECHECK = 20 * 1000
+const EXPIRED_RECHECK = 20 * SECOND
 const EXPIRED_RECHECK_LIMIT = 15
 
 /** Past this a timeout fires at once, so long waits are split into polls. */

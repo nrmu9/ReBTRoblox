@@ -11,13 +11,14 @@ import {
 	pageEntries,
 	parseIndex,
 } from "@/features/itemFacts/parse"
+import { MINUTE } from "@/util/time"
 
 // Only the avatar inventory knows when items were added and worn. It is stored per user and later visits read only what's new.
 
 const STORAGE_KEY = (userId: number) => `avatarInventoryTimes.${userId}` as const
 
 /** A visit within this long uses the stored copy without asking again. */
-const FRESH_FOR = 60e3
+const FRESH_FOR = MINUTE
 const PAGE_SIZE = 120
 const PAGE_DELAY = 150
 /** Past this many new pages, a quick look turns into a full scan. */

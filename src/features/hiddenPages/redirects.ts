@@ -1,11 +1,12 @@
 import { contentScript } from "@/platform/messaging"
 import { SETTINGS } from "@/platform/settings"
 import { type HiddenTarget, redirectTarget } from "@/features/hiddenPages/paths"
+import { MINUTE } from "@/util/time"
 
 // A banned profile or hidden item redirects to a page with no id. The target is noted per tab.
 
 /** The page redirected to asks as soon as it loads. */
-const REDIRECT_TTL = 60e3
+const REDIRECT_TTL = MINUTE
 
 const redirects = new Map<number, { target: HiddenTarget; at: number }>()
 

@@ -3,6 +3,7 @@ import { canViewInventory } from "@/features/profile/userData"
 import { field, isId } from "@/api/check"
 import { btrLocalStorage } from "@/platform/localStorage"
 import type { AccessFilter } from "@/api/endpoints/games"
+import { MINUTE } from "@/util/time"
 
 // A community's hidden games are its all-access list minus the public one. A user's list has no such filter.
 
@@ -39,7 +40,7 @@ const gameOf = (universeId: unknown, rootPlaceId: unknown, name: unknown): Hidde
 
 const present = <T>(items: (T | null)[]): T[] => items.filter((item): item is T => item !== null)
 
-const KEPT_FOR = 10 * 60e3
+const KEPT_FOR = 10 * MINUTE
 const storageKey = (key: string) => `hiddenGames:${key}` as const
 
 const known = new Map<string, Promise<HiddenGame[] | null>>()

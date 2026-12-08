@@ -9,10 +9,11 @@ import { initExplorer } from "@/features/assetTools/explorer"
 import { assetDetails } from "@/api/cache"
 import { find } from "@/dom/query"
 import { on } from "@/dom/events"
+import { SECOND } from "@/util/time"
 
 // The store is a single page app. Its asset page opens and closes as the address changes.
 
-const RIPPLE_TIME = 1e3
+const RIPPLE_TIME = SECOND
 const ASSET_PATH = /\/(?:marketplace|store)\/asset\/(\d+)/i
 const GET_ASSET = `button[data-testid="getAsset"],button[data-testid="PLAYWRIGHT_getAsset"]`
 

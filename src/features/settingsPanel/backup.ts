@@ -6,6 +6,7 @@ import { on } from "@/dom/events"
 import { dateFormat } from "@/util/date"
 import { must } from "@/util"
 import { normalizeNote } from "@/features/profile/noteBook"
+import { MINUTE } from "@/util/time"
 
 const count = (value: number) => value.toLocaleString("en-US")
 const notesText = (notes: number) => `${count(notes)} ${notes === 1 ? "note" : "notes"}`
@@ -180,7 +181,7 @@ export const setupBackup = (modal: OpenSettingsModal) => {
 			link.href = URL.createObjectURL(await exportBackup(true))
 			link.download = `rebtroblox-private-backup-${dateFormat(new Date(), "YYYY-MM-DD")}.json`
 			link.click()
-			setTimeout(() => URL.revokeObjectURL(link.href), 60e3)
+			setTimeout(() => URL.revokeObjectURL(link.href), MINUTE)
 			text.textContent = defaultText
 		} catch (err) {
 			text.textContent = `Couldn't back up: ${(err as Error).message}`

@@ -1,3 +1,5 @@
+import { MINUTE } from "@/util/time"
+
 function startDownload(blobUrl: string, fileName: string) {
 	const link = document.createElement("a")
 	link.setAttribute("download", fileName || "file")
@@ -8,7 +10,7 @@ function startDownload(blobUrl: string, fileName: string) {
 }
 
 // Firefox may still read the blob after click() returns.
-const REVOKE_AFTER = 60e3
+const REVOKE_AFTER = MINUTE
 
 export function downloadBlob(blob: Blob, fileName: string) {
 	const blobUrl = URL.createObjectURL(blob)

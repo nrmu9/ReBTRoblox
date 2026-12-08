@@ -1,11 +1,12 @@
 import { contentScript } from "@/platform/messaging"
 import { SETTINGS } from "@/platform/settings"
 import { gamePlaceId } from "@/features/privateGames/status"
+import { MINUTE } from "@/util/time"
 
 // Roblox can redirect a game's address to an error page with no place id. The place id is noted per tab.
 
 /** Short because the error page asks as soon as it loads. */
-const REDIRECT_TTL = 60e3
+const REDIRECT_TTL = MINUTE
 
 const redirects = new Map<number, { placeId: number; at: number }>()
 

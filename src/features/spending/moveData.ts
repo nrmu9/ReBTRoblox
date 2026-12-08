@@ -1,9 +1,8 @@
 import type { SpendRecord } from "@/features/spending/data"
 import { definedOnly, idOf, readTransaction, textOf } from "@/features/spending/transaction"
+import { DAY } from "@/util/time"
 
 // Robux that left the account other than by buying. Only the balance history needs these. No browser APIs.
-
-const DAY = 24 * 60 * 60e3
 
 interface MoveSource {
 	/** Roblox's transactionType. */

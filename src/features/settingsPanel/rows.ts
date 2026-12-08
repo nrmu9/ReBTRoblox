@@ -5,6 +5,7 @@ import type { OpenSettingsModal } from "@/features/settingsPanel/state"
 import { req, findAll } from "@/dom/query"
 import { on } from "@/dom/events"
 import { must } from "@/util"
+import { SECOND } from "@/util/time"
 
 /** Runs `action` on a second click within three seconds. The first click starts a countdown. */
 export const confirmClick = (button: HTMLButtonElement, action: () => void) => {
@@ -33,7 +34,7 @@ export const confirmClick = (button: HTMLButtonElement, action: () => void) => {
 				} else {
 					stop()
 				}
-			}, 1e3)
+			}, SECOND)
 			return
 		}
 

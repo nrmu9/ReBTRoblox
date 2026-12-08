@@ -2,9 +2,10 @@ import { api } from "@/api"
 import { Batcher, type Ask } from "@/api/cache/batcher"
 import { BATCH } from "@/api/batches"
 import type { AwardedDate } from "@/api/endpoints/badges"
+import { MINUTE } from "@/util/time"
 
 // Roblox allows about 10 awarded dates calls a minute. Badges are rarely won while a page is open.
-const AWARDED_TTL = 15 * 60e3
+const AWARDED_TTL = 15 * MINUTE
 
 /** The ISO date a badge was awarded, or false when it isn't owned. The date is "" when Roblox sent none. */
 export type Awarded = string | false

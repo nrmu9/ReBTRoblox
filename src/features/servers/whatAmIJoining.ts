@@ -20,6 +20,7 @@ import { button } from "@/ui/button"
 import { dialogFrame } from "@/ui/dialog"
 import { on } from "@/dom/events"
 import { req } from "@/dom/query"
+import { SECOND } from "@/util/time"
 
 // Roblox launches the client via a hidden iframe#gamelaunch whose src names the join.
 
@@ -27,17 +28,17 @@ const ROBLOX_DIALOG = ".foundation-web-dialog-overlay > .download-dialog"
 /** Roblox's dialog shows a spinner while it waits for the client, which it then closes. */
 const ROBLOX_LOADING = ".foundation-web-loading-spinner"
 
-const DIALOG_WAIT = 2e3
+const DIALOG_WAIT = 2 * SECOND
 /** Launching again swaps Roblox's dialog for a new one within this long. */
 const REPLACED_WAIT = 500
 
 /** A new match can take a few tries while Roblox starts a server for it. */
 const MATCH_TRIES = 3
-const MATCH_RETRY = 2e3
+const MATCH_RETRY = 2 * SECOND
 /** Roblox's join statuses for "not yet, ask again". */
 const STATUS_WAITING = [0, 1]
 
-const UPTIME_TICK = 30e3
+const UPTIME_TICK = 30 * SECOND
 const ICON_SIZE = "150x150"
 
 interface Joining {

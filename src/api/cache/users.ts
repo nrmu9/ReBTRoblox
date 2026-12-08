@@ -3,8 +3,9 @@ import { Batcher } from "@/api/cache/batcher"
 import { byIdService, mapBy } from "@/api/cache/byId"
 import type { RobloxUser } from "@/api/endpoints/users"
 import { BATCH } from "@/api/batches"
+import { MINUTE } from "@/util/time"
 
-const USER_TTL = 10 * 60e3
+const USER_TTL = 10 * MINUTE
 
 const idOf = (user: RobloxUser) => user.id
 

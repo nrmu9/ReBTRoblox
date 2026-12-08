@@ -7,6 +7,7 @@ import { isApiError } from "@/api/request"
 import { fetchFile } from "@/api/files"
 import type { RBXInstance } from "@/engine/Parser/ModelParser"
 import { ByteLru } from "@/engine/ByteLru"
+import { SECOND } from "@/util/time"
 
 type AssetLoaderRequest = string | number | Record<string, unknown> | URLSearchParams
 
@@ -77,7 +78,7 @@ const isGone = (json: unknown): boolean => {
 const RETRY_DELAYS = [1500, 4000, 8000]
 
 // Headers only, as a 100 MB place can take longer to arrive.
-const HEADERS_TIMEOUT = 30e3
+const HEADERS_TIMEOUT = 30 * SECOND
 
 const METHOD_CACHE_BUDGET = 48 * 1024 * 1024
 

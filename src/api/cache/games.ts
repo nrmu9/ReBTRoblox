@@ -3,10 +3,11 @@ import { Batcher } from "@/api/cache/batcher"
 import { byIdService, mapBy } from "@/api/cache/byId"
 import type { GameDetails, PlaceDetails } from "@/api/endpoints/games"
 import { BATCH } from "@/api/batches"
+import { MINUTE } from "@/util/time"
 
 // Player counts change often. Places hardly change.
-const GAME_TTL = 60e3
-const PLACE_TTL = 5 * 60e3
+const GAME_TTL = MINUTE
+const PLACE_TTL = 5 * MINUTE
 
 /** An old Roblox game sent with a lone universe id so it is never asked for alone. */
 export const GAME_COMPANION = 1818

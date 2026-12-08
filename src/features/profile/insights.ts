@@ -2,9 +2,10 @@ import { api } from "@/api"
 import { Batcher } from "@/api/cache/batcher"
 import { readInsights, type FriendInsight } from "@/features/profile/socialFacts"
 import { readJoinDates } from "@/features/profile/friendRequestFacts"
+import { MINUTE } from "@/util/time"
 
 const INSIGHTS_BATCH = 50
-const INSIGHTS_TTL = 10 * 60e3
+const INSIGHTS_TTL = 10 * MINUTE
 
 interface ProfileInsights {
 	friend: FriendInsight | null

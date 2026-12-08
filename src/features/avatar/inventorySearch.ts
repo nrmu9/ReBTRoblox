@@ -36,6 +36,7 @@ import { loggedInUserPromise } from "@/runtime/user"
 import { on } from "@/dom/events"
 import { findAll, req } from "@/dom/query"
 import { addOptions, selectValue } from "@/dom/select"
+import { MINUTE } from "@/util/time"
 
 type ListSort = Exclude<InventorySort, "name">
 
@@ -49,7 +50,7 @@ interface InventoryList {
 const PAGE_LIMIT = 120
 // Delay between pages, matching how RoValra paces the same scan.
 const PAGE_GAP = 150
-const CACHE_FOR = 15 * 60e3
+const CACHE_FOR = 15 * MINUTE
 const CARDS_PER_STEP = 60
 const RENDER_DEBOUNCE = 80
 

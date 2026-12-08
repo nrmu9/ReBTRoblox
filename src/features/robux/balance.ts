@@ -1,10 +1,11 @@
 import { api, orNull } from "@/api"
 import { onRobloxResponse } from "@/api/robloxResponses"
+import { SECOND } from "@/util/time"
 
 // Roblox refetches this after a purchase, which hands listeners the new balance.
 const CURRENCY = /^https:\/\/economy\.roblox\.com\/v1\/users\/(\d+)\/currency(?:\?|$)/i
 
-const FRESH_MS = 30e3
+const FRESH_MS = 30 * SECOND
 
 let known: { userId: number; robux: number; at: number } | null = null
 let asking: Promise<number | null> | null = null

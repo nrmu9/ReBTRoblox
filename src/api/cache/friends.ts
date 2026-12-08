@@ -3,9 +3,10 @@ import { users } from "@/api/cache/users"
 import type { RobloxUser } from "@/api/endpoints/users"
 import { btrLocalStorage } from "@/platform/localStorage"
 import { friendIdsOf } from "@/api/helpers"
+import { MINUTE } from "@/util/time"
 
 // Shared across this site's tabs for a few minutes.
-const FRIENDS_TTL = 5 * 60e3
+const FRIENDS_TTL = 5 * MINUTE
 const storageKey = (me: number) => `friendIds-${me}` as const
 
 const FRIEND_WRITES: readonly EndpointName[] = ["friends.unfriend", "friends.acceptRequest"]

@@ -3,9 +3,10 @@ import { Batcher } from "@/api/cache/batcher"
 import { byIdService, mapBy } from "@/api/cache/byId"
 import type { RobloxPresence } from "@/api/endpoints/presence"
 import { BATCH } from "@/api/batches"
+import { SECOND } from "@/util/time"
 
 // Kept briefly so someone joining a game shows soon. Ask with `fresh` when it must be current.
-const PRESENCE_TTL = 30e3
+const PRESENCE_TTL = 30 * SECOND
 
 const idOf = (presence: RobloxPresence) => presence.userId
 

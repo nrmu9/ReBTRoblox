@@ -8,11 +8,9 @@ import {
 	type Total,
 } from "@/features/spending/data"
 import { definedOnly, idOf, isRecord, readTransaction, textOf } from "@/features/spending/transaction"
+import { DAY, HOUR } from "@/util/time"
 
 // No browser APIs here, so it can be unit tested.
-
-const HOUR = 60 * 60e3
-const DAY = 24 * HOUR
 
 interface EarnSource {
 	/** Roblox's transactionType. */

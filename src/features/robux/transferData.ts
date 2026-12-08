@@ -15,15 +15,16 @@ import {
 	type SentAmounts,
 	type TransferLimits,
 } from "@/features/robux/transfer"
+import { MINUTE } from "@/util/time"
 
-const PLUS_KEEP_MS = 30 * 60e3
+const PLUS_KEEP_MS = 30 * MINUTE
 
-const SENT_KEEP_MS = 5 * 60e3
+const SENT_KEEP_MS = 5 * MINUTE
 
 const SENT_MAX_PAGES = 5
 
 // Long enough for Roblox's own verification prompt, which the post waits on.
-const PAGE_POST_TIMEOUT_MS = 5 * 60e3
+const PAGE_POST_TIMEOUT_MS = 5 * MINUTE
 
 const plusAsked = new Map<number, Promise<boolean>>()
 

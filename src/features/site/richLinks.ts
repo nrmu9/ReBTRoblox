@@ -9,6 +9,7 @@ import { BATCH, chunks } from "@/api/helpers"
 import { parseRobloxLink, type LinkKind, type RobloxLink } from "@/features/social/parse"
 import { req } from "@/dom/query"
 import { btrLocalStorage } from "@/platform/localStorage"
+import { DAY, MINUTE } from "@/util/time"
 
 interface Found {
 	name: string
@@ -64,8 +65,8 @@ const BATCH_SIZE: Record<LinkKind, number> = {
 
 // Kept across pages so a link seen before shows at once. Old entries are checked again in the background.
 const STORE_KEY = "richLinks"
-const KEEP_MS = 7 * 24 * 3600e3
-const CHECK_MS = 15 * 60e3
+const KEEP_MS = 7 * DAY
+const CHECK_MS = 15 * MINUTE
 const KEEP_MAX = 400
 
 type Kept = [name: string, icon: string, at: number]

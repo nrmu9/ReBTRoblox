@@ -1,4 +1,5 @@
 import { asRecord, field, isInt } from "@/api/check"
+import { SECOND } from "@/util/time"
 
 export interface FriendInsight {
 	/** Where the friend request was sent from, as Roblox numbers it. */
@@ -73,7 +74,7 @@ export const readInsights = (json: unknown): Map<number, FriendInsight> => {
 				const seconds = Number(
 					field(entry["friendshipAgeInsight"], "friendsSinceDateTime", "seconds"),
 				)
-				found.since = Number.isFinite(seconds) && seconds > 0 ? seconds * 1000 : null
+				found.since = Number.isFinite(seconds) && seconds > 0 ? seconds * SECOND : null
 			}
 		}
 

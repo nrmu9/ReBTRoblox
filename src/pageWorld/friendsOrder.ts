@@ -1,6 +1,7 @@
 import type { InjectedTable } from "@/pageWorld/functions"
 import { hijackFunction, hijackXHR } from "@/pageWorld/hooks"
 import { fiberOf, fields, type Fiber } from "@/pageWorld/types"
+import { SECOND } from "@/util/time"
 
 // The friends page asks for one page of ids at a time. With an order set, each page comes from it.
 
@@ -9,7 +10,7 @@ const CURSOR = "btr:"
 /** Anything else, such as a trusted friends filter, is a list this doesn't order. */
 const PLAIN_KEYS = ["limit", "cursor", "userSort"]
 /** Longer than any order takes to work out, short enough that a lost one costs little. */
-const HOLD_FOR = 10e3
+const HOLD_FOR = 10 * SECOND
 const MAX_IDS = 5000
 const MAX_DEPTH = 40
 

@@ -1,6 +1,7 @@
 import { storage } from "@/platform/extensionStorage"
 import { backgroundScript, contentScript, injectScript } from "@/platform/messaging"
 import { isKey, isText } from "@/platform/pageInput"
+import { MINUTE } from "@/util/time"
 
 export interface ErrorEntry {
 	at: number
@@ -152,7 +153,7 @@ export const logError = (where: string, value: unknown) => {
 }
 
 // Each report is a storage read and write, so an error repeating on every change is sent once a minute.
-const REPEAT_GAP = 60e3
+const REPEAT_GAP = MINUTE
 const lastSent = new Map<string, number>()
 
 const send = (where: string, value: unknown) => {

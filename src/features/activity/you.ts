@@ -3,11 +3,12 @@ import { html } from "@/dom/html"
 import { openActivity } from "@/features/activity/dialog"
 import { renderFriends } from "@/features/activity/logs"
 import { getPresenceHistory } from "@/features/activity/presence"
-import { DAY, formatDuration, onlineSince, seenNote, startOfDay } from "@/features/activity/shared"
+import { formatDuration, onlineSince, seenNote, startOfDay } from "@/features/activity/shared"
 import { fillGameIcons, gameRows, statCard, statsSince } from "@/features/activity/stats"
 import { SETTINGS } from "@/platform/settings"
 import { on } from "@/dom/events"
 import { findAll, req } from "@/dom/query"
+import { DAY } from "@/util/time"
 
 /** Adds a + when the count is at Roblox's cap. */
 const count = (answer: Promise<number>, cap?: number) =>

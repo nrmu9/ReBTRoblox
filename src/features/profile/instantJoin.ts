@@ -16,18 +16,19 @@ import { stateLayer } from "@/ui/stateLayer"
 import { loggedInUserPromise } from "@/runtime/user"
 import { on } from "@/dom/events"
 import { req } from "@/dom/query"
+import { MINUTE, SECOND } from "@/util/time"
 
 const ASK_GAPS = [
 	{ after: 0, gap: 50 },
-	{ after: 2 * 60e3, gap: 250 },
-	{ after: 10 * 60e3, gap: 1000 },
+	{ after: 2 * MINUTE, gap: 250 },
+	{ after: 10 * MINUTE, gap: 1000 },
 ] as const
 const HIDDEN_GAP = 1000
-const GIVE_UP_AFTER = 30 * 60e3
+const GIVE_UP_AFTER = 30 * MINUTE
 
 /** How long to stop asking after Roblox says too many requests, as RoValra does. */
 const RATE_LIMIT_PAUSE = 3000
-const ERROR_PAUSES = [500, 1000, 2000, 5000, 10e3]
+const ERROR_PAUSES = [500, SECOND, 2 * SECOND, 5 * SECOND, 10 * SECOND]
 
 const askGap = (waited: number, hidden: boolean): number => {
 	const gap = ASK_GAPS.findLast((step) => waited >= step.after)?.gap ?? ASK_GAPS[0].gap
@@ -444,7 +445,7 @@ export const initInstantJoin = (userId: number, signal: AbortSignal): void => {
 	let looked: { at: number; game: Promise<Current> } | null = null
 
 	const lookUp = () => {
-		if (!looked || Date.now() - looked.at > 10e3) {
+		if (!looked || Date.now() - looked.at > 10 * SECOND) {
 			looked = { at: Date.now(), game: currentGame(userId).catch(() => null) }
 		}
 

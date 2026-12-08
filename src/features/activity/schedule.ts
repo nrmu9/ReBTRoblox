@@ -1,5 +1,7 @@
 import { must } from "@/util"
 import { isRecord } from "@/platform/pageInput"
+import { MINUTE } from "@/util/time"
+
 export type CheckKind = "friends" | "profile" | "badges" | "favorites" | "follows"
 
 export const CHECK_KINDS: CheckKind[] = ["friends", "profile", "badges", "favorites", "follows"]
@@ -78,8 +80,6 @@ export const factorFor = (
 	globalSpeed: string,
 	overrides: Readonly<SpeedOverrides>,
 ): number => speedOf(overrides[overrideKey(kind, id)] ?? globalSpeed).factor
-
-const MINUTE = 60e3
 
 /** Intervals at Normal by Roblox's presence type: 0 offline, 1 online, 2 in game. Online people change more. */
 export const intervalsFor = (presence: number | null | undefined, factor = 1): Record<CheckKind, number> => {
