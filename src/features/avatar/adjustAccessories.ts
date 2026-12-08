@@ -5,6 +5,7 @@ import { leave } from "@/dom/leave"
 import { injectScript } from "@/platform/messaging"
 import { isFlag, isId, isRecord, isText } from "@/platform/pageInput"
 import { api, orNull } from "@/api"
+import type { AvatarRules } from "@/api/endpoints/avatar"
 import { on } from "@/dom/events"
 import { req, findAll } from "@/dom/query"
 import { onEscape, rememberFocus } from "@/ui/layers"
@@ -65,11 +66,6 @@ interface Range {
 /** Keyed by group, such as position, then by axis. Roblox may leave any out. */
 type Bounds = Partial<Record<string, Partial<Record<string, Range>>>>
 
-const recordAt = (value: unknown, key: string): Record<string, unknown> => {
-	const found = isRecord(value) ? value[key] : null
-	return isRecord(found) ? found : {}
-}
-
 const DEFAULT_META = (): Meta => ({
 	position: { X: 0, Y: 0, Z: 0 },
 	rotation: { X: 0, Y: 0, Z: 0 },
@@ -78,25 +74,20 @@ const DEFAULT_META = (): Meta => ({
 })
 
 /** avatar-rules keys the limits by type name without spaces, like xPosition. */
-const readBounds = (rules: unknown): Record<string, Bounds> => {
+const readBounds = (rules: AvatarRules | null): Record<string, Bounds> => {
 	const out: Record<string, Bounds> = {}
-	const lower = recordAt(rules, "accessoryRefinementLowerBounds")
-	const upper = recordAt(rules, "accessoryRefinementUpperBounds")
+	const lower = rules?.accessoryRefinementLowerBounds ?? {}
+	const upper = rules?.accessoryRefinementUpperBounds ?? {}
 
-	for (const typeName of Object.keys(lower)) {
+	for (const [typeName, groups] of Object.entries(lower)) {
 		const bounds: Bounds = {}
-		const groups = recordAt(lower, typeName)
-		const upperGroups = recordAt(upper, typeName)
 
-		for (const group of Object.keys(groups)) {
+		for (const [group, values] of Object.entries(groups)) {
 			const ranges: Partial<Record<string, Range>> = {}
-			const upperValues = recordAt(upperGroups, group)
+			const upperValues = upper[typeName]?.[group] ?? {}
 
-			for (const [key, min] of Object.entries(recordAt(groups, group))) {
-				ranges[key.slice(0, 1).toUpperCase()] = {
-					min: Number(min),
-					max: Number(upperValues[key] ?? min),
-				}
+			for (const [key, min] of Object.entries(values)) {
+				ranges[key.slice(0, 1).toUpperCase()] = { min, max: upperValues[key] ?? min }
 			}
 
 			bounds[group] = ranges

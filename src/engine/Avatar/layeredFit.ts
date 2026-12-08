@@ -1,5 +1,5 @@
 import { isApiError } from "@/api/request"
-import { isRecord, str } from "@/api/check"
+import { readRenderAnswer, readRenderFile, type RenderError } from "@/api/endpoints/avatar"
 import { MINUTE, SECOND } from "@/util/time"
 import { isRateLimited } from "@/api/http"
 import { ThumbnailState } from "@/api/enums"
@@ -40,7 +40,7 @@ export interface FitDeps {
 	now: () => number
 	isCurrent: () => boolean
 	/** A refused render's errors. True when they named an asset not known to be refused before. */
-	noteErrors: (errors: unknown[]) => boolean
+	noteErrors: (errors: RenderError[]) => boolean
 	/** The obj hash of an earlier fit of the same request. */
 	cachedHash?: string | null
 }
@@ -93,9 +93,9 @@ const tryFit = async (
 			return STALE
 		}
 
-		const errors = isRecord(json) ? json["errors"] : null
+		const answer = readRenderAnswer(json)
 
-		if (Array.isArray(errors) && deps.noteErrors(errors)) {
+		if (answer?.errors && deps.noteErrors(answer.errors)) {
 			return { kind: "invalidAssets" }
 		}
 
@@ -113,7 +113,7 @@ const tryFit = async (
 			}
 		}
 
-		if (isRecord(json) && json["state"] === ThumbnailState.Pending) {
+		if (answer?.state === ThumbnailState.Pending) {
 			if (deps.now() + pollGap > deadline) {
 				return { kind: "failed", reason: "timeout", retryAfter: null }
 			}
@@ -127,7 +127,7 @@ const tryFit = async (
 			continue
 		}
 
-		imageUrl = isRecord(json) ? str(json["imageUrl"]) : null
+		imageUrl = answer?.imageUrl ?? null
 		break
 	}
 
@@ -143,7 +143,7 @@ const tryFit = async (
 		return STALE
 	}
 
-	const hash = isRecord(render) ? str(render["obj"]) : null
+	const hash = readRenderFile(render)?.obj ?? null
 	const obj = hash ? await loadObj(deps, hash) : null
 
 	if (!deps.isCurrent()) {

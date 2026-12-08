@@ -4,8 +4,8 @@ import { delay, must, ready } from "@/util"
 import { SETTINGS } from "@/platform/settings"
 import { AssetCache } from "@/engine/AssetCache"
 import { bundleDetails, thumbnails } from "@/api/cache"
-import { isId, isRecord } from "@/api/check"
 import { api, orNull } from "@/api"
+import type { AvatarAppearance, AvatarRules, AvatarScales } from "@/api/endpoints/avatar"
 import { RBXScene } from "@/engine/Scene"
 import { AssetType } from "@/engine/Constants"
 import {
@@ -43,42 +43,19 @@ type OutfitChoice = "custom" | "current" | "bundle" | "default" | `plr-${string}
 
 const SCALE_NAMES = ["height", "width", "head", "depth", "proportion", "bodyType"] as const
 type ScaleName = (typeof SCALE_NAMES)[number]
-type Scales = Record<ScaleName, number>
+type Scales = AvatarScales
 
-interface AppearanceAsset {
-	id: number
-	assetType: { id: number }
-	meta?: AssetMeta
-}
+/** Roblox's own defaults, for an answer that leaves its scales out. */
+const DEFAULT_SCALES: Scales = { height: 1, width: 1, head: 1, depth: 1, proportion: 0, bodyType: 0 }
 
-/** Roblox's avatar and outfit answers, as far as isAppearance checks them. */
-interface RawAppearance {
-	assets: AppearanceAsset[]
-	bodyColor3s: Record<string, string>
-	scale?: Scales
-	scales?: Scales
-	playerAvatarType: PlayerType
-}
-
-interface Appearance extends Omit<RawAppearance, "bodyColor3s" | "scale"> {
+interface Appearance extends Omit<AvatarAppearance, "bodyColor3s" | "scale" | "scales"> {
 	scales: Scales
 	bodyColors: Record<string, string>
 	defaultClothing?: DefaultClothing | null
 }
 
-interface AvatarRules {
-	scales: Record<string, { min: number; max: number; increment: number }>
-	wearableAssetTypes?: { id: number; maxNumber: number }[]
-	defaultClothingAssetLists?: { defaultShirtAssetIds?: unknown[]; defaultPantAssetIds?: unknown[] }
-	minimumDeltaEBodyColorDifference?: unknown
-}
-
-/** A bundle outfit from getOutfitDetails. */
-interface AvatarOutfit {
-	id: number
-	outfitType: "Avatar"
-	assets: { id: number; meta?: AssetMeta }[]
-}
+/** A bundle's whole-avatar outfit. */
+type AvatarOutfit = AvatarAppearance
 
 interface ItemRef {
 	AssetId: number
@@ -117,18 +94,14 @@ const outfitCache: Record<string, Promise<unknown> | undefined> = {}
 const LOOKUP_RETRY_DELAYS = [1000, 3000]
 
 /** Only a good answer is kept. A failed one is tried again, and again on the next call. */
-const keepIfGood = <T>(
-	key: string,
-	load: () => Promise<unknown>,
-	isGood: (data: unknown) => data is T,
-): Promise<T> => {
+const keepIfGood = <T>(key: string, load: () => Promise<T | null>): Promise<T> => {
 	let cached = outfitCache[key] as Promise<T> | undefined
 
 	if (!cached) {
 		const tryFetch = async (tries: number): Promise<T> => {
 			const data = await load().catch(() => null)
 
-			if (isGood(data)) {
+			if (data !== null) {
 				return data
 			}
 
@@ -154,13 +127,7 @@ const keepIfGood = <T>(
 	return cached
 }
 
-const isAppearance = (data: unknown): data is RawAppearance =>
-	isRecord(data) && Array.isArray(data["assets"]) && !!data["bodyColor3s"]
-
-const isRules = (data: unknown): data is AvatarRules => isRecord(data) && !!data["scales"]
-
-const isAvatarOutfit = (data: unknown): data is AvatarOutfit =>
-	isRecord(data) && data["outfitType"] === "Avatar"
+const isAvatarOutfit = (data: AvatarAppearance | null): data is AvatarOutfit => data?.outfitType === "Avatar"
 
 const isScaleName = (name: string | undefined): name is ScaleName =>
 	(SCALE_NAMES as readonly (string | undefined)[]).includes(name)
@@ -171,7 +138,7 @@ const isOutfitChoice = (target: string): target is OutfitChoice =>
 const isBundleAnimation = (anim: AnyAnimation): anim is BundleAnimation => !!anim.isBundleAnim
 
 function getAvatarRules() {
-	return keepIfGood("rules", () => api.avatar.rules(), isRules)
+	return keepIfGood("rules", () => api.avatar.rules())
 }
 
 function solveBodyColors(bodyColor3s: Record<string, string>) {
@@ -186,10 +153,10 @@ function solveBodyColors(bodyColor3s: Record<string, string>) {
 }
 
 function getOutfitData(id: number): Promise<Appearance> {
-	return keepIfGood(`outfit${id}`, () => api.avatar.outfit({ outfitId: id }), isAppearance).then(
-		({ scale, bodyColor3s, ...data }) => ({
+	return keepIfGood(`outfit${id}`, () => api.avatar.outfit({ outfitId: id })).then(
+		({ scale, scales, bodyColor3s, ...data }) => ({
 			...data,
-			scales: scale as Scales,
+			scales: scale ?? scales ?? DEFAULT_SCALES,
 			bodyColors: solveBodyColors(bodyColor3s),
 		}),
 	)
@@ -210,15 +177,11 @@ const avatarDepth = (width: number) => {
 }
 
 /** The avatar answers carry `scales` already. Saved outfits keep their stored depth, avatars don't. */
-const withBodyColors = ({ bodyColor3s, ...data }: RawAppearance): Appearance => {
-	const scales = data.scales
-
-	return {
-		...data,
-		scales: (scales && { ...scales, depth: avatarDepth(scales.width) }) as Scales,
-		bodyColors: solveBodyColors(bodyColor3s),
-	}
-}
+const withBodyColors = ({ bodyColor3s, scales = DEFAULT_SCALES, ...data }: AvatarAppearance): Appearance => ({
+	...data,
+	scales: { ...scales, depth: avatarDepth(scales.width) },
+	bodyColors: solveBodyColors(bodyColor3s),
+})
 
 /** Roblox's default shirt and pants for a user's avatar. Saved outfits' pictures don't get them. */
 async function withDefaultClothing(data: Appearance, userId: number): Promise<Appearance> {
@@ -226,14 +189,14 @@ async function withDefaultClothing(data: Appearance, userId: number): Promise<Ap
 	const lists = rules?.defaultClothingAssetLists
 	const minDifference = rules?.minimumDeltaEBodyColorDifference
 
-	if (!lists || typeof minDifference !== "number") {
+	if (!lists || minDifference === undefined) {
 		return data
 	}
 
 	const defaultClothing = defaultClothingOf(
 		{
-			shirts: (lists.defaultShirtAssetIds ?? []).filter(isId),
-			pants: (lists.defaultPantAssetIds ?? []).filter(isId),
+			shirts: lists.defaultShirtAssetIds,
+			pants: lists.defaultPantAssetIds,
 			minDifference,
 		},
 		userId,
@@ -243,7 +206,7 @@ async function withDefaultClothing(data: Appearance, userId: number): Promise<Ap
 }
 
 function getPlayerAppearance(userId: number) {
-	return keepIfGood(`user${userId}`, () => api.avatar.ofUser({ userId }), isAppearance)
+	return keepIfGood(`user${userId}`, () => api.avatar.ofUser({ userId }))
 		.then(withBodyColors)
 		.then((data) => withDefaultClothing(data, userId))
 }
@@ -258,7 +221,7 @@ const setPressed = (button: HTMLElement, pressed: boolean) => {
 const DEFAULT_OUTFIT_ID = 1116516198
 
 function getCurrentAppearance() {
-	return keepIfGood("current", () => api.avatar.current(), isAppearance).then(
+	return keepIfGood("current", () => api.avatar.current()).then(
 		async (data) => withDefaultClothing(withBodyColors(data), await loggedInUserPromise),
 		// Signed out or refused: the default look still shows the item.
 		() => getOutfitData(DEFAULT_OUTFIT_ID),
@@ -2008,7 +1971,7 @@ export const HoverPreview = (() => {
 			throw new Error("bundle details have no items")
 		}
 		const refPromises: Promise<ItemRef | null>[] = []
-		const outfitPromises: Promise<unknown>[] = []
+		const outfitPromises: Promise<AvatarAppearance | null>[] = []
 
 		// A part that fails is left out, so the rest of the bundle still previews.
 		for (const { type, id } of list) {

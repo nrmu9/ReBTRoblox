@@ -1,5 +1,5 @@
 import { api, orNull, pages } from "@/api"
-import type { OutfitEntry } from "@/api/endpoints/avatar"
+import type { AvatarAsset, OutfitEntry } from "@/api/endpoints/avatar"
 import { isId, isRecord } from "@/platform/pageInput"
 
 export type Outfit = OutfitEntry
@@ -42,23 +42,8 @@ export const getOutfits = (
 		{ maxPages: MAX_OUTFIT_PAGES, ...(onItems && { onItems }) },
 	)
 
-export const parseOutfitItems = (json: unknown): OutfitItem[] =>
-	isRecord(json) && Array.isArray(json["assets"])
-		? json["assets"].flatMap((asset: unknown) =>
-				isRecord(asset) &&
-				isId(asset["id"]) &&
-				isRecord(asset["assetType"]) &&
-				isId(asset["assetType"]["id"])
-					? [
-							{
-								id: asset["id"],
-								name: String(asset["name"] ?? ""),
-								assetTypeId: asset["assetType"]["id"],
-							},
-						]
-					: [],
-			)
-		: []
+export const parseOutfitItems = (json: { assets: readonly AvatarAsset[] }): OutfitItem[] =>
+	json.assets.map((asset) => ({ id: asset.id, name: asset.name, assetTypeId: asset.assetType.id }))
 
 const outfitItems = new Map<number, Promise<OutfitItem[] | null>>()
 

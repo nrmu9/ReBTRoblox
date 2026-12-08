@@ -27,7 +27,7 @@ import {
 } from "@/engine/Avatar/Surface"
 import { AssetType, BrickColor } from "@/engine/Constants"
 import { api } from "@/api"
-import { isRecord, str } from "@/api/check"
+import type { RenderError } from "@/api/endpoints/avatar"
 import { fetchFile } from "@/api/files"
 import { FIT_REQUEST_TIMEOUT, fitLayered, type FitFailure } from "@/engine/Avatar/layeredFit"
 import { placeLayeredPart } from "@/engine/Avatar/layeredPart"
@@ -2259,15 +2259,15 @@ export const RBXAvatar = (() => {
 	const invalidLayeredAssetIds: Record<number, boolean> = {}
 
 	/** Notes the assets a refused render names. True if any is new. */
-	const noteRenderErrors = (errors: unknown[]) => {
+	const noteRenderErrors = (errors: readonly RenderError[]) => {
 		let learned = false
 
 		for (const error of errors) {
-			if (!isRecord(error) || error["code"] !== 2) {
+			if (error.code !== 2) {
 				continue
 			}
 
-			const field = str(error["field"])
+			const field = error.field
 			const assetId = parseInt(field?.match(/AssetId: (\d+)/)?.[1] ?? "", 10)
 			if (!Number.isSafeInteger(assetId)) {
 				continue

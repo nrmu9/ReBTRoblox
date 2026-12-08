@@ -2,7 +2,7 @@ import { defineFeature } from "@/runtime/define"
 import { html } from "@/dom/html"
 import { injectScript } from "@/platform/messaging"
 import { api, orNull } from "@/api"
-import { isRecord } from "@/api/check"
+import type { AvatarAppearance } from "@/api/endpoints/avatar"
 import { on } from "@/dom/events"
 import { findAll, req } from "@/dom/query"
 
@@ -22,12 +22,7 @@ const listenForEditorChanges = () => {
 }
 
 /** The avatar's body colours as hex, keyed by part like headColor3. */
-const colorsOf = (json: unknown): Record<string, string> => {
-	const colors = isRecord(json) && isRecord(json["bodyColor3s"]) ? json["bodyColor3s"] : {}
-	return Object.fromEntries(
-		Object.entries(colors).filter((entry): entry is [string, string] => typeof entry[1] === "string"),
-	)
-}
+const colorsOf = (json: AvatarAppearance | null): Record<string, string> => json?.bodyColor3s ?? {}
 
 const mountPicker = async (container: HTMLElement, signal: AbortSignal) => {
 	const bodyColor3s = colorsOf(await orNull(api.avatar.current()))
@@ -70,7 +65,7 @@ const mountPicker = async (container: HTMLElement, signal: AbortSignal) => {
 	const setBodyColors = async () => {
 		const json = await orNull(api.avatar.setBodyColors({ bodyColor3s }))
 
-		if (json && !json["errors"]) {
+		if (json && json.errors === undefined) {
 			injectScript.send("forceRefreshThumbnail")
 		} else {
 			injectScript.send("skinColorError")

@@ -14,6 +14,7 @@ import {
 	str,
 	type Read,
 } from "@/api/check"
+import { endpointOf } from "@/api"
 import { readProfile } from "@/api/endpoints/profiles"
 
 const readCreator = shape({ id: asId, type: oneOf(["User", "Group"]) })
@@ -124,4 +125,34 @@ test("a user profile's menu reads the same flat or grouped", () => {
 	})
 
 	assert.deepEqual(grouped?.components.Actions?.contextual, ["Follow", "Unblock", "Report"])
+})
+
+test("an avatar keeps each asset's meta whole, for the renderer", () => {
+	// Recorded, with a meta key the engine doesn't read.
+	const avatar = endpointOf("avatar.ofUser").parse({
+		scales: { height: 1, width: 1, head: 1, depth: 1, proportion: 0, bodyType: 0 },
+		playerAvatarType: "R15",
+		bodyColor3s: { headColor3: "CDCDCD", torsoColor3: "CDCDCD" },
+		assets: [
+			{
+				id: 301819935,
+				name: "Oakley's Hair",
+				assetType: { id: 41, name: "HairAccessory" },
+				meta: { order: 11, version: 1, headShape: "x", position: "bad" },
+			},
+			{ id: 5, name: "No type" },
+		],
+		emotes: [],
+	})
+
+	assert.deepEqual(avatar?.assets, [
+		{
+			id: 301819935,
+			name: "Oakley's Hair",
+			assetType: { id: 41 },
+			meta: { headShape: "x", order: 11, version: 1 },
+		},
+	])
+	assert.equal(avatar?.playerAvatarType, "R15")
+	assert.equal(endpointOf("avatar.ofUser").parse({ assets: [] }), null, "no body colors")
 })
