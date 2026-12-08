@@ -57,7 +57,7 @@ class ParseError extends Error {
 	override name = "ParseError"
 }
 
-/** Codes Roblox answers for a file it won't give anyone; a 429 or 5xx is worth another try. */
+/** Codes Roblox answers for a file it won't give anyone. A 429 or 5xx is worth another try. */
 const GONE_CODES = new Set([403, 404])
 
 const isGone = (json: unknown): boolean => {

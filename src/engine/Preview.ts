@@ -114,7 +114,7 @@ const outfitCache: Record<string, Promise<unknown> | undefined> = {}
 // Waits before each new try at an avatar or outfit lookup.
 const LOOKUP_RETRY_DELAYS = [1000, 3000]
 
-/** Only a good answer is kept; a failed one is tried again, and again on the next call. */
+/** Only a good answer is kept. A failed one is tried again, and again on the next call. */
 const keepIfGood = <T>(
 	key: string,
 	load: () => Promise<unknown>,
@@ -176,7 +176,7 @@ function solveBodyColors(bodyColor3s: Record<string, string>) {
 	const bodyColors: Record<string, string> = {}
 
 	for (const [name, value] of Object.entries(bodyColor3s)) {
-		const key = name.slice(0, -6) // remove Color3 from the end
+		const key = name.slice(0, -6)
 		bodyColors[key] = `#${value}`
 	}
 
@@ -193,10 +193,10 @@ function getOutfitData(id: number): Promise<Appearance> {
 	)
 }
 
-// Widths whose half-hundredth depth Roblox rounds down; every other one it rounds up.
+// Widths whose half-hundredth depth Roblox rounds down. Every other one it rounds up.
 const DEPTH_ROUNDS_DOWN = new Set([77, 79, 89, 93])
 
-/** The depth Roblox draws an avatar at: halfway from its width to 1, to the hundredth, whatever depth it stores. */
+/** The depth Roblox draws an avatar at, whatever depth it stores. It is halfway from its width to 1, to the hundredth. */
 const avatarDepth = (width: number) => {
 	const doubled = 100 + Math.round(width * 100)
 
@@ -207,7 +207,7 @@ const avatarDepth = (width: number) => {
 	return (DEPTH_ROUNDS_DOWN.has(doubled - 100) ? doubled - 1 : doubled + 1) / 200
 }
 
-/** The avatar answers carry `scales` already; saved outfits keep their stored depth, avatars don't. */
+/** The avatar answers carry `scales` already. Saved outfits keep their stored depth, avatars don't. */
 const withBodyColors = ({ bodyColor3s, ...data }: RawAppearance): Appearance => {
 	const scales = data.scales
 
@@ -218,7 +218,7 @@ const withBodyColors = ({ bodyColor3s, ...data }: RawAppearance): Appearance => 
 	}
 }
 
-/** Roblox's default shirt and pants for a user's avatar; saved outfits' pictures don't get them. */
+/** Roblox's default shirt and pants for a user's avatar. Saved outfits' pictures don't get them. */
 async function withDefaultClothing(data: Appearance, userId: number): Promise<Appearance> {
 	const rules = await getAvatarRules().catch(() => null)
 	const lists = rules?.defaultClothingAssetLists
@@ -458,7 +458,7 @@ export class AvatarPreviewer extends EventEmitter {
 		this.updateOutfitAccessories()
 	}
 
-	// Like Roblox's try-on, frees single-item slots (hair, face...); hats are left alone.
+	// Like Roblox's try-on, frees single-item slots (hair, face...). Hats are left alone.
 	updateOutfitAccessories() {
 		const previewed = new Set<number>()
 
@@ -1370,7 +1370,7 @@ export class ItemPreviewer extends AvatarPreviewer {
 			}
 		})
 
-		// A lost context usually comes back by itself; only one that stays lost gets the Retry.
+		// A lost context usually comes back by itself. Only one that stays lost gets the Retry.
 		this.scene.on("contextLost", () => {
 			setTimeout(() => {
 				if (this.scene.contextLost && !this.destroyed) {
@@ -1386,7 +1386,7 @@ export class ItemPreviewer extends AvatarPreviewer {
 			}
 		})
 
-		// A new fit, for an outfit changed after one failed, clears that failure.
+		// When the outfit changes after a failed fit, the new fit clears that failure.
 		this.avatar.on("layeredRequestStateChanged", () => {
 			if (
 				!this.destroyed &&
@@ -1683,7 +1683,6 @@ export class ItemPreviewer extends AvatarPreviewer {
 			cont.prepend(btn)
 
 			if (btn.nextElementSibling?.textContent === "NONE") {
-				// keep NONE as topmost
 				btn.nextElementSibling.after(btn)
 			}
 
@@ -1950,7 +1949,7 @@ export const HoverPreview = (() => {
 					document.documentElement,
 					"click",
 					(ev) => {
-						// ignore next click event
+						// Swallows the click the release makes.
 						ev.preventDefault()
 						ev.stopImmediatePropagation()
 					},
@@ -2015,7 +2014,7 @@ export const HoverPreview = (() => {
 		requestIdleCallback(() => void warmUp(), { timeout: 3000 })
 	}
 
-	/** First, which wearable or animation each lookup found; then the bundle's own outfit, if any. */
+	/** First, which wearable or animation each lookup found. Then the bundle's own outfit, if any. */
 	const readBundle = async (assetId: number): Promise<[ItemRef[], AvatarOutfit | null]> => {
 		const list = (await bundleDetails.get(assetId))?.items
 

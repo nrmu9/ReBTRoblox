@@ -15,7 +15,7 @@ const SHARED: ReadonlyArray<[RegExp, string]> = [
 	[/Service$/, "Service"],
 ]
 
-/** A loaded icon's url; null when Studio's package can't be reached, so the old icons stay. */
+/** A loaded icon's url. Null when Studio's package can't be reached, so the old icons stay. */
 const icons = new Map<string, string | null>()
 const loading = new Set<string>()
 

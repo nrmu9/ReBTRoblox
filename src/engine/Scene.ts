@@ -3,7 +3,7 @@ import { RBXAvatar } from "@/engine/Avatar/Avatar"
 import { EventEmitter } from "@/engine/EventEmitter"
 import { IS_DEV_MODE } from "@/platform/env"
 
-/** three r155+ uses physical light units; PI is three's documented compensation. */
+/** three r155+ uses physical light units. PI is three's documented compensation. */
 const LIGHT_COMPENSATION = Math.PI
 
 const MAX_PIXEL_RATIO = 2
@@ -403,7 +403,7 @@ export const RBXScene = (() => {
 			}
 		}
 
-		/** Frees everything on the GPU; the scene can't be used after. */
+		/** Frees everything on the GPU. The scene can't be used after. */
 		dispose() {
 			this.remove()
 			this.contextEvents.abort()
@@ -555,7 +555,7 @@ export const RBXScene = (() => {
 
 			this.avatar.update()
 
-			// The avatar stays on its stand; only what is cut off and shadowed moves down.
+			// The avatar stays on its stand. Only what is cut off and shadowed moves down.
 			this.ground.position.y = 0.001 - this.avatar.groundDepth
 			this.groundClip.constant = this.avatar.groundDepth
 

@@ -1,8 +1,8 @@
 import { ApiDump } from "@/engine/ApiDump"
 
 /**
- * Whether an instance matches every word of an Explorer filter, as Studio's does: a plain word is part of
- * its name or class, `is:` takes inherited classes too, and `classname:` is one class exactly. Words are lowercase.
+ * Whether an instance matches every word of an Explorer filter, as in Studio. A plain word is part of its name
+ * or class. `is:` also matches inherited classes. `classname:` matches one class exactly. Words are lowercase.
  */
 export const filterMatches = (words: readonly string[], name: string, className: string): boolean => {
 	const lowerName = name.toLowerCase()

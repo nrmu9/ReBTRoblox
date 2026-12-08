@@ -132,7 +132,7 @@ const remember = (key: string, entry: unknown) => {
 		return null
 	}
 
-	// Kept as Roblox sent it; readers treat it as a number.
+	// Kept as Roblox sent it. Readers treat it as a number.
 	const assetTypeId = entry["assetTypeId"] as number | undefined
 	const value: Remembered = { location, assetTypeId, expires: expiryOf(location) }
 	remembered.set(key, value)
@@ -234,7 +234,7 @@ export const forgetAsset = (assetId: number, version?: number) => {
 	void writeStored(key, null)
 }
 
-// Files are keyed by content hash; sizes are kept apart so trimming never reads a file.
+// Files are keyed by content hash. Sizes are kept apart so trimming never reads a file.
 const FILE_CAP = 200 * 1024 * 1024
 // How stale a file's last use may get before a hit writes it down again.
 const USED_SLACK = 24 * 60 * 60e3
@@ -292,7 +292,7 @@ export const readFile = async (url: string): Promise<ArrayBuffer | null> => {
 				.put({ size: info.size, used: Date.now() }, key)
 		}
 
-		// Firefox: the stored buffer is the page's; slice() would be too, structuredClone isn't.
+		// In Firefox the stored buffer belongs to the page. A slice() would too, but a structuredClone doesn't.
 		return structuredClone(data)
 	} catch {
 		return null

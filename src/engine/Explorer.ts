@@ -96,7 +96,7 @@ interface PropertyGroup {
 	Properties: ([string] | [string, ShownProperty])[]
 }
 
-// Relational checks with a missing width are false, as they were with undefined.
+// NaN keeps every relational check on a missing width false.
 const widthOf = (node: TreeNode) => node.width ?? NaN
 
 export const Explorer = (() => {
@@ -1206,7 +1206,7 @@ export const Explorer = (() => {
 			this.invalidate()
 		}
 
-		/** Escape's first stop while typing in the filter; false when there was nothing to clear. */
+		/** Escape's first stop while typing in the filter. False when there was nothing to clear. */
 		clearFilterOnEscape(): boolean {
 			if (document.activeElement !== this.filterInput || !this.filterInput.value) {
 				return false
@@ -1349,7 +1349,7 @@ export const Explorer = (() => {
 			}
 
 			if (ev.key === "ContextMenu" || (ev.key === "F10" && ev.shiftKey)) {
-				// The rows follow the selection a frame later; a key pressed sooner needs its row now.
+				// The rows follow the selection a frame later. A key pressed sooner needs its row now.
 				this.update()
 				const line = this.lines.find((entry) => entry.item && entry.item === current)
 
@@ -1801,7 +1801,7 @@ export const Explorer = (() => {
 				setTimeout(() => {
 					view.doingStuff = false
 
-					// The filter changed since this was queued; the old walk would add its matches to the new one.
+					// The filter changed since this was queued. The old walk would add its matches to the new one.
 					if (view.running !== viewRunning) {
 						return
 					}
