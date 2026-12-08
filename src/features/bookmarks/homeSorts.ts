@@ -1,7 +1,7 @@
 import { field, isRecord } from "@/api/check"
 import type { BookmarkList } from "@/features/bookmarks/list"
 import { topicIdOf } from "@/features/bookmarks/rowKeys"
-import { CONTINUE_TOPIC_ID } from "@/features/home/continueOrder"
+import { HomeTopic } from "@/api/enums"
 
 export interface GameStats {
 	name?: string
@@ -88,7 +88,7 @@ export const addBookmarkRows = (
 		})),
 	}))
 
-	const after = sorts.findIndex((entry) => field(entry, "topicId") === CONTINUE_TOPIC_ID)
+	const after = sorts.findIndex((entry) => field(entry, "topicId") === HomeTopic.Continue)
 	// Without Continue they go after the first row, which is Friends or the top grid.
 	sorts.splice(after === -1 ? Math.min(1, sorts.length) : after + 1, 0, ...rows)
 

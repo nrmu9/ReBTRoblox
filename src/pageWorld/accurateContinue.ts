@@ -5,12 +5,12 @@ import { contentScript } from "@/pageWorld/messaging"
 import { settings } from "@/pageWorld/state"
 import { fields } from "@/pageWorld/types"
 import {
-	CONTINUE_TOPIC_ID,
 	orderByRecent,
 	recentGamesOf,
 	recentlyVisitedUrl,
 	type RecentGame,
 } from "@/features/home/continueOrder"
+import { HomeTopic } from "@/api/enums"
 
 // If the list arrives after Roblox draws the row, the content script reorders it.
 
@@ -35,7 +35,7 @@ const reorderAnswer = (json: unknown, games: RecentGame[]) => {
 	const answer = fields(json)
 	const sorts = answer?.["sorts"]
 	const sort = Array.isArray(sorts)
-		? fields(sorts.find((entry) => fields(entry)?.["topicId"] === CONTINUE_TOPIC_ID))
+		? fields(sorts.find((entry) => fields(entry)?.["topicId"] === HomeTopic.Continue))
 		: null
 	const list = sort?.["recommendationList"]
 

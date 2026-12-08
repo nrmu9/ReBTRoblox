@@ -1,23 +1,19 @@
 import { SETTINGS } from "@/platform/settings"
 import type { ItemRef } from "@/features/hiddenPages/paths"
 import { refreshInventoryTimes } from "@/features/itemFacts/inventory"
-import {
-	ASSET_ITEM_TYPE,
-	OUTFIT_ITEM_TYPE,
-	bundleOutfitId,
-	inventoryKey,
-	ownedTimes,
-} from "@/features/itemFacts/parse"
+import { bundleOutfitId, inventoryKey, ownedTimes } from "@/features/itemFacts/parse"
 import { type ShowFact, formatFactDate } from "@/features/itemFacts/rows"
 import { loggedInUserPromise } from "@/runtime/user"
+import { AvatarItemType } from "@/api/enums"
 
 const inventoryKeyOf = (item: ItemRef, details: Record<string, unknown>): string | null => {
 	if (item.type === "Asset") {
-		return inventoryKey(ASSET_ITEM_TYPE, item.id)
+		return inventoryKey(AvatarItemType.Asset, item.id)
 	}
 
+	// The inventory lists a bundle as the outfit it puts on.
 	const outfitId = bundleOutfitId(details)
-	return outfitId ? inventoryKey(OUTFIT_ITEM_TYPE, outfitId) : null
+	return outfitId ? inventoryKey(AvatarItemType.Bundle, outfitId) : null
 }
 
 export const showOwnership = async (

@@ -1,5 +1,5 @@
-import { CONTINUE_TOPIC_ID } from "@/features/home/continueOrder"
 import { isId } from "@/api/check"
+import { HomeTopic } from "@/api/enums"
 
 /** Not a Roblox topic. Roblox's own ids are 100000000 and up in steps, far from these. */
 export const BOOKMARKS_TOPIC_ID = 1_970_000_001
@@ -63,7 +63,7 @@ export const withBookmarkRows = (
 		.map((list): [string, KnownRow] => [rowKeyOf(list.id), { title: list.name, subtitle: null }])
 
 	if (insertAt === -1) {
-		const continueAt = out.findIndex(([key]) => key === String(CONTINUE_TOPIC_ID))
+		const continueAt = out.findIndex(([key]) => key === String(HomeTopic.Continue))
 		insertAt = continueAt === -1 ? out.length : continueAt + 1
 	}
 

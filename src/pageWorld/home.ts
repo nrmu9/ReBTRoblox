@@ -10,6 +10,7 @@ import { hiddenGame, hiddenItem } from "@/pageWorld/hiding"
 import type { HomeRow } from "@/platform/messages"
 import { isId } from "@/platform/pageInput"
 import { pageValue, setPageValue } from "@/pageWorld/localValues"
+import { HomeTopic } from "@/api/enums"
 
 type Json = Record<string, unknown>
 
@@ -447,8 +448,8 @@ export const homeFunctions = {
 						sorts &&
 						!parseStringList(settings.home.rowOrder).length
 					) {
-						const favoritesSort = sorts.find((x) => x["topicId"] === 100000001)
-						const continueSort = sorts.find((x) => x["topicId"] === 100000003)
+						const favoritesSort = sorts.find((x) => x["topicId"] === HomeTopic.Favorites)
+						const continueSort = sorts.find((x) => x["topicId"] === HomeTopic.Continue)
 
 						if (favoritesSort) {
 							sorts.splice(sorts.indexOf(favoritesSort), 1)

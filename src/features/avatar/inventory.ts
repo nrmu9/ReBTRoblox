@@ -1,6 +1,7 @@
 import { arrayOf, bool, str } from "@/api/check"
 import { isId, isRecord } from "@/platform/pageInput"
 import { ASSET_TYPES, groupOfType, type ItemGroup } from "@/features/avatar/itemTypes"
+import { AvatarItemType, CreatorType } from "@/api/enums"
 
 export type InventorySort = "recentAdded" | "recentEquipped" | "name"
 
@@ -83,11 +84,11 @@ export const parseInventoryItem = (entry: unknown): InventoryItem | null => {
 	const name = typeof entry["itemName"] === "string" ? entry["itemName"] : ""
 	const { itemType, itemSubType } = entry["itemCategory"]
 
-	if (itemType === 1 && isId(itemSubType)) {
+	if (itemType === AvatarItemType.Asset && isId(itemSubType)) {
 		return { id: entry["itemId"], name, kind: "Asset", assetTypeId: itemSubType }
 	}
 
-	if (itemType === 2) {
+	if (itemType === AvatarItemType.Bundle) {
 		return {
 			id: entry["itemId"],
 			name,
@@ -113,7 +114,7 @@ export const parseItemFacts = (detail: unknown): [number, ItemFacts] | null => {
 		{
 			creator: typeof detail["creatorName"] === "string" ? detail["creatorName"] : "",
 			limited,
-			ugc: !(detail["creatorType"] === "User" && detail["creatorTargetId"] === ROBLOX_USER),
+			ugc: !(detail["creatorType"] === CreatorType.User && detail["creatorTargetId"] === ROBLOX_USER),
 			// A limited is off sale but still resold, as RoValra also counts it.
 			offsale: !limited && (detail["isOffSale"] === true || detail["priceStatus"] === "Off Sale"),
 		},

@@ -1,4 +1,4 @@
-import { asRecord, field, isId } from "@/api/check"
+import { asRecord, field, isId, isInt } from "@/api/check"
 
 export interface Named {
 	id: number
@@ -72,10 +72,6 @@ export const previousPrice = (details: unknown, now = Date.now()): PreviousPrice
 	return { price, endedAt: ended !== null && ended <= now ? ended : null }
 }
 
-/** Avatar inventory item types. A bundle is listed as the outfit it puts on. */
-export const ASSET_ITEM_TYPE = 1
-export const OUTFIT_ITEM_TYPE = 2
-
 /** The outfit a bundle's details list, which is how the avatar inventory knows the bundle. */
 export const bundleOutfitId = (details: unknown): number | null => {
 	const items = (details as { bundledItems?: unknown } | null)?.bundledItems
@@ -137,8 +133,8 @@ export const pageEntries = (items: readonly unknown[], sort: InventorySort): Pag
 		const itemType = field(item, "itemCategory", "itemType")
 		const at = time(field(item, TIME_FIELD[sort]))
 
-		if (isId(itemId) && Number.isSafeInteger(itemType) && at !== null) {
-			entries.push({ key: inventoryKey(itemType as number, itemId), time: at })
+		if (isId(itemId) && isInt(itemType) && at !== null) {
+			entries.push({ key: inventoryKey(itemType, itemId), time: at })
 		}
 	}
 

@@ -6,7 +6,6 @@ import { html } from "@/dom/html"
 import { injectScript } from "@/platform/messaging"
 import { SETTINGS } from "@/platform/settings"
 import {
-	CONTINUE_TOPIC_ID,
 	orderByRecent,
 	parseRecentGames,
 	recentGamesOf,
@@ -17,11 +16,12 @@ import {
 import { find, req, toArray } from "@/dom/query"
 import { isHidden } from "@/features/hiding/rules"
 import { currentRules } from "@/features/hiding/store"
+import { HomeTopic } from "@/api/enums"
 
 // Cards are ordered with CSS so Roblox's own rendering of the row is left alone.
 
 // Every card in the row links with the row's topic id in any language.
-const CONTINUE_CARD = `a.game-card-link[href*="gameSetTypeId=${CONTINUE_TOPIC_ID}"]`
+const CONTINUE_CARD = `a.game-card-link[href*="gameSetTypeId=${HomeTopic.Continue}"]`
 /** Most cards added per update for games played since the row was drawn. */
 const MOST_NEW_CARDS = 2
 /** Minimum gap between refreshes when coming back to the tab. */
@@ -60,7 +60,7 @@ const loadIcon = async (card: HTMLElement, universeId: number) => {
 }
 
 const newCard = (game: RecentGame): HTMLElement => {
-	const href = `https://www.roblox.com/games/${game.rootPlaceId}/${slug(game.name)}?gameSetTypeId=${CONTINUE_TOPIC_ID}&universeId=${game.universeId}`
+	const href = `https://www.roblox.com/games/${game.rootPlaceId}/${slug(game.name)}?gameSetTypeId=${HomeTopic.Continue}&universeId=${game.universeId}`
 
 	const card = html`<li class="list-item game-card game-tile btr-continue-card">
 		<div class="game-card-container" data-testid="game-tile">

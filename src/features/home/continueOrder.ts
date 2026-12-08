@@ -2,9 +2,6 @@ import { isCount, isId, isRecord } from "@/api/check"
 
 // Roblox orders Continue by recommendation. Recently Visited is ordered by last visit.
 
-/** The Continue row's topic id on Home. It's the same in every language. */
-export const CONTINUE_TOPIC_ID = 100000003
-
 /** Where the search page gets its Recently Visited list, newest first. */
 export const recentlyVisitedUrl = (sessionId: string): string =>
 	`https://apis.roblox.com/search-landing-page-api/v1?sessionId=${encodeURIComponent(sessionId)}`
