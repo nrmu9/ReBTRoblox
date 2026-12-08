@@ -493,8 +493,8 @@ export const commonFunctions = {
 			contentScript.send("populateExperiment", experiment, key, value)
 		}
 
-		onSet<object>(window, "Roblox", (Roblox) => {
-			onSet<object>(Roblox, "ExperimentationService", (ExperimentationService) => {
+		onSet(window, "Roblox", (Roblox) => {
+			onSet(Roblox, "ExperimentationService", (ExperimentationService) => {
 				hijackFunction(ExperimentationService, "getAllValuesForLayer", (target, thisArg, args) => {
 					let result = target.apply(thisArg, args)
 

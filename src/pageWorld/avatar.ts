@@ -389,8 +389,8 @@ export const avatarFunctions = {
 			}),
 		)
 
-		onSet<object>(window, "Roblox", (Roblox) => {
-			onSet<object>(Roblox, "AvatarAccoutrementService", (AvatarAccoutrementService) => {
+		onSet(window, "Roblox", (Roblox) => {
+			onSet(Roblox, "AvatarAccoutrementService", (AvatarAccoutrementService) => {
 				hijackFunction(
 					AvatarAccoutrementService,
 					"getAdvancedAccessoryLimit",

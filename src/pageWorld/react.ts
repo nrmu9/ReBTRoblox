@@ -1395,7 +1395,7 @@ export const reactHook = {
 	init() {
 		this.hookDevtools()
 		onSet(window, "React", this.onReact.bind(this))
-		onSet<object>(window, "ReactJSX", this.onJSX.bind(this))
+		onSet(window, "ReactJSX", this.onJSX.bind(this))
 		this.hookTurbopack()
 	},
 }

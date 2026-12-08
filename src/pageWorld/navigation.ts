@@ -1,6 +1,6 @@
 import type { InjectedTable } from "@/pageWorld/functions"
 import { settings } from "@/pageWorld/state"
-import { onSet, hijackFunction } from "@/pageWorld/hooks"
+import { isObjectLike, onSet, hijackFunction } from "@/pageWorld/hooks"
 import { reactHook } from "@/pageWorld/react"
 import { contentScript } from "@/pageWorld/messaging"
 import { shareChatRequests } from "@/pageWorld/chatRequests"
@@ -108,8 +108,14 @@ export const navigationFunctions = {
 		)
 	},
 	higherRobuxPrecision: () => {
-		onSet<{ abbreviateNumber: object }>(window, "CoreUtilities", (CoreUtilities) => {
-			hijackFunction(CoreUtilities.abbreviateNumber, "getTruncValue", (target, thisArg, args) => {
+		onSet(window, "CoreUtilities", (CoreUtilities) => {
+			const abbreviateNumber: unknown = Reflect.get(CoreUtilities, "abbreviateNumber")
+
+			if (!isObjectLike(abbreviateNumber)) {
+				return
+			}
+
+			hijackFunction(abbreviateNumber, "getTruncValue", (target, thisArg, args) => {
 				// Only the robux badge passes a lone value. Settings may not have arrived yet.
 				if (args.length === 1 && settings.general?.higherRobuxPrecision !== false) {
 					try {

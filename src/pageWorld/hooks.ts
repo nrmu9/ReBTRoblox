@@ -17,12 +17,14 @@ export const util = {
 	},
 }
 
-/** Calls back with obj[key] now if it's set, else the first time the page sets it. */
-export const onSet = <T = unknown>(obj: object, key: string, callback: (value: T) => void): void => {
-	const holder = obj as Record<string, T>
-	const now = holder[key]
+export const isObjectLike = (value: unknown): value is object =>
+	(typeof value === "object" && value !== null) || typeof value === "function"
 
-	if (now) {
+/** Calls back with obj[key] now if it's set, else the first time the page sets it. Only objects and functions count. */
+export const onSet = (obj: object, key: string, callback: (value: object) => void): void => {
+	const now: unknown = Reflect.get(obj, key)
+
+	if (isObjectLike(now)) {
 		return callback(now)
 	}
 
@@ -34,14 +36,17 @@ export const onSet = <T = unknown>(obj: object, key: string, callback: (value: T
 	Object.defineProperty(obj, key, {
 		enumerable: false,
 		configurable: true,
-		set(v: T) {
-			delete holder[key]
+		set(v: unknown) {
+			Reflect.deleteProperty(obj, key)
 			try {
 				// Throws when there was no descriptor, which leaves the plain property.
 				Object.defineProperty(obj, key, descriptor as PropertyDescriptor)
 			} catch (ex) {}
-			holder[key] = v
-			callback(v)
+			Reflect.set(obj, key, v)
+
+			if (isObjectLike(v)) {
+				callback(v)
+			}
 		},
 	})
 }

@@ -55,7 +55,12 @@ export const createFunctions = {
 			},
 
 			init() {
-				onSet<unknown[][]>(window, "webpackChunk_N_E", (chunks) => {
+				onSet(window, "webpackChunk_N_E", (value) => {
+					if (!Array.isArray(value)) {
+						return
+					}
+
+					const chunks: unknown[] = value
 					const addChunk = (chunk: object) => {
 						for (const id of Object.keys(chunk)) {
 							hijackFunction(chunk, id, (target, thisArg, args) => {
@@ -115,8 +120,10 @@ export const createFunctions = {
 					})
 
 					for (const chunk of chunks) {
+						const modules: unknown = Array.isArray(chunk) ? chunk[1] : null
+
 						try {
-							addChunk(chunk[1] as object)
+							addChunk(modules as object)
 						} catch (ex) {
 							console.error(ex)
 						}

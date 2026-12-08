@@ -285,7 +285,7 @@ export const angularHook = {
 			this.templateListeners[key] = true
 		})
 
-		onSet<AngularGlobal>(window, "angular", (angular) => {
+		onSet(window, "angular", (angular) => {
 			onSet(angular, "module", () => {
 				let didInitNg = false
 
