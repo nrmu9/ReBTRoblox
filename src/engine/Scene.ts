@@ -145,8 +145,8 @@ export const RBXScene = (() => {
 								this.dragButton = event.button
 							}
 
-							if (document.activeElement) {
-								;(document.activeElement as HTMLElement | null)?.blur()
+							if (document.activeElement instanceof HTMLElement) {
+								document.activeElement.blur()
 							}
 
 							event.preventDefault()

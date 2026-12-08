@@ -1684,7 +1684,7 @@ export const Explorer = (() => {
 							const open = !this.activeView.open.has(line.item)
 
 							// Shift takes the whole branch along.
-							if ((ev as MouseEvent).shiftKey) {
+							if (ev.shiftKey) {
 								this.setBranchOpen(line.item, open, this.activeView)
 							} else {
 								this.setIsItemOpen(line.item, open, this.activeView)

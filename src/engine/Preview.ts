@@ -1886,8 +1886,8 @@ export const HoverPreview = (() => {
 
 			reqId = requestAnimationFrame(update)
 
-			const mouseup = (ev: Event) => {
-				if ((ev as MouseEvent).button !== 0) {
+			const mouseup = (ev: MouseEvent) => {
+				if (ev.button !== 0) {
 					return
 				}
 				ev.preventDefault()
@@ -2061,7 +2061,7 @@ export const HoverPreview = (() => {
 				}
 
 				const img = find(thumbCont, "img")
-				if (img && invalidThumbnails.includes((img as HTMLImageElement).src)) {
+				if (img && invalidThumbnails.includes(img.src)) {
 					return
 				}
 
