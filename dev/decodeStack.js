@@ -1,12 +1,12 @@
 "use strict"
 
-// Turns a stack from the error log (Copy report, or a bare stack) into source file:line, using the
-// release source maps the build keeps beside its output.
+// Turns a stack from the error log into source file:line with the release source maps the build
+// keeps beside its output. Takes a copied report or a bare stack.
 //
 //   node dev/decodeStack.js [file] [--maps=<dir>] [--version=4.7.4] [--target=chrome|firefox]
 //
-// Reads the file, or stdin. Without --maps it looks in sourcemaps/<version>/<target>/, which
-// `npm run package` writes; the version and browser come from the report's first line when given.
+// Reads the file or stdin. Without --maps it looks in sourcemaps/<version>/<target>/, which
+// `npm run package` writes. The version and browser come from the report's first line when it has one.
 
 const fs = require("node:fs")
 const path = require("node:path")
@@ -30,7 +30,7 @@ const firefox = /Firefox\//.test(header?.[2] ?? "") || /moz-extension:\/\/|^\S*@
 const target = option("target") ?? (firefox ? "firefox" : "chrome")
 const mapsDir = path.resolve(ROOT, option("maps") ?? path.join("sourcemaps", version, target))
 
-// The log writes ext/ for the extension's own address, which says which install it came from.
+// The log writes ext/ in place of the extension's address, which would identify the install.
 const LOCATION = /(?:(?:chrome|moz)-extension:\/\/[^/\s)]+\/|\bext\/)(js\/[^\s():]+?\.js):(\d+):(\d+)/g
 
 const maps = new Map()

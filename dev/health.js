@@ -1,7 +1,7 @@
 "use strict"
 
-// Lists hooks that never match on any page. Runs a Chrome dev build in headless Chrome: signed out in a
-// throwaway profile, or signed in with --profile=<a test account's Chrome profile>. --public checks the
+// Lists hooks that never match on any page. Runs a Chrome dev build in headless Chrome, signed out in a
+// throwaway profile or signed in with --profile=<a test account's Chrome profile>. --public checks the
 // signed-out pages against dev/health-public.json.
 
 const { spawnSync } = require("node:child_process")
@@ -12,7 +12,7 @@ const { launchChrome } = require("../test/e2e/lib/browsers")
 const ROOT = path.join(__dirname, "..")
 const PAGES = require("../src/runtime/pages.json")
 
-// A page of each kind in src/runtime/pages.json; null where only some accounts have one.
+// A page of each kind in src/runtime/pages.json. null where only some accounts have one.
 const SAMPLES = {
 	avatar: "https://www.roblox.com/my/avatar",
 	catalog: "https://www.roblox.com/catalog",

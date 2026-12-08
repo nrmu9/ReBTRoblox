@@ -1,6 +1,6 @@
 "use strict"
 
-// Zipped here, sorted with a fixed timestamp, so any OS makes a byte-identical archive.
+// Zipped here with sorted entries and a fixed timestamp so any OS makes a byte-identical archive.
 
 const { fork } = require("node:child_process")
 const fs = require("node:fs")

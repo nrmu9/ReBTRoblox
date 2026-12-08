@@ -1,6 +1,6 @@
 "use strict"
 
-// Regenerates src/engine/ApiDump.data.json; --dry only reports what would change.
+// Regenerates src/engine/ApiDump.data.json. --dry only reports what would change.
 
 const fs = require("node:fs")
 const path = require("node:path")

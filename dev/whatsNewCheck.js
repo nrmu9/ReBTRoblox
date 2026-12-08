@@ -1,6 +1,6 @@
 "use strict"
 
-// Fails a release with feat commits but no What's New entry for its version; fix-only releases only warn.
+// Fails a release with feat commits but no What's New entry for its version. Fix-only releases only warn.
 
 const { execFileSync } = require("node:child_process")
 const fs = require("node:fs")

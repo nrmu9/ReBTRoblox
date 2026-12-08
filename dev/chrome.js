@@ -1,6 +1,6 @@
 "use strict"
 
-// The only run of the chrome build in chrome; signed out, so only public pages are covered.
+// The only run of the chrome build in chrome. It is signed out, so only public pages are covered.
 
 const { fork } = require("node:child_process")
 const os = require("node:os")

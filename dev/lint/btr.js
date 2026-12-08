@@ -4,7 +4,7 @@
 
 const READ_METHODS = new Set(["GET", "HEAD"])
 
-// Take a method in their second argument.
+// Fetch helpers that take a method in their second argument.
 const FETCHES = new Set(["fetch", "xsrfFetch"])
 // Deprecated helpers that only ever POST outside the registry.
 const RAW_POSTS = new Set(["postJson", "postWithXsrf"])

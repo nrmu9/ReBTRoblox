@@ -1,6 +1,6 @@
 "use strict"
 
-// Bundles the unit tests once per browser build (Firefox MV2, Chrome MV3), with shared chunks, and runs them.
+// Bundles the unit tests with shared chunks once per browser build (Firefox MV2 and Chrome MV3) and runs them.
 
 const esbuild = require("esbuild")
 const fs = require("node:fs")

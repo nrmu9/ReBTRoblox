@@ -15,13 +15,13 @@ const watch = args.includes("--watch")
 const target = (args.find((arg) => arg.startsWith("--target=")) || "--target=firefox").split("=")[1]
 
 const OUT = path.join(ROOT, (args.find((arg) => arg.startsWith("--out=")) || "--out=dist").split("=")[1])
-// Release maps stay out of the package, beside it, so stacks in users' error logs can be decoded.
+// Release maps sit beside the package rather than in it. They decode stacks from users' error logs.
 const MAPS = path.join(
 	ROOT,
 	args.find((arg) => arg.startsWith("--maps="))?.split("=")[1] ?? `${path.relative(ROOT, OUT)}.maps`,
 )
 
-// Bitwarden's Firefox passkeys fail in Creator Hub's 2-step frame; Chrome dev builds can opt in to test it.
+// Bitwarden's Firefox passkeys fail in Creator Hub's 2-step frame. Chrome dev builds can opt in to test the proxy.
 const PASSKEY_PROXY = target === "firefox" || (dev && args.includes("--passkey-proxy"))
 // The challenge page's page world script and content script, for the frame and the popup that signs.
 const PASSKEY_FRAME = "passkeyFrame"
@@ -39,12 +39,12 @@ const LAZY_DIR = "lazy"
 const PAGES_DIR = "pages"
 // js/inject-pages/<group>.js: a group's page world code (src/pageWorld/pages), beside inject.js.
 const INJECT_PAGES_DIR = "inject-pages"
-// Unminified bytes would be more, but this is what each tab parses before Roblox's own scripts run.
+// Minified sizes. Each tab parses these scripts before Roblox's own scripts run.
 const BUDGETS = { "main.js": 380 * 1024, "inject.js": 100 * 1024 }
-// Minified CSS: what every www.roblox.com page gets before first paint (baseCss.json), and all of it.
+// Minified CSS. base is what every www.roblox.com page gets before first paint (baseCss.json). total is all of it.
 const CSS_BUDGETS = { base: 115 * 1024, total: 260 * 1024 }
 const report = args.includes("--report")
-// The packages whose code ships; their licence texts go into the build.
+// Licence texts of the packages whose code ships.
 const LICENSES_FILE = "THIRD_PARTY_LICENSES.txt"
 
 const SRC = path.join(ROOT, "src")
@@ -130,7 +130,7 @@ const TARGETS = {
 		manifest_version: 2,
 		apply(manifest, shared) {
 			manifest.browser_action = { default_title: shared.action_title, default_icon: shared.icons }
-			// data_collection_permissions needs 140 (142 on Android); AMO warns on a lower floor.
+			// data_collection_permissions needs 140, or 142 on Android. AMO warns on a lower floor.
 			manifest.browser_specific_settings = {
 				gecko: {
 					id: "btroblox@nrmu.eu",
@@ -159,7 +159,7 @@ const TARGETS = {
 			manifest.incognito = "split"
 			manifest.action = { default_title: shared.action_title, default_icon: shared.icons }
 			// DNR: see src/platform/netRules.ts. Alarms: Chrome stops an idle service worker's timers.
-			// unlimitedStorage: the transaction history and its backup outgrow 10 MB, and it shows no warning.
+			// unlimitedStorage: the transaction history and its backup outgrow 10 MB. It shows no permission warning.
 			manifest.permissions = [
 				"declarativeNetRequestWithHostAccess",
 				"alarms",
@@ -183,14 +183,14 @@ const TARGETS = {
 	},
 }
 
-// Shared with src/runtime/page.ts; read again for each manifest, as watch mode rewrites it on edits.
+// Shared with src/runtime/page.ts. Read again for each manifest because watch mode rewrites it on edits.
 let PAGES = readJson("src/runtime/pages.json")
 let BASE_CSS = readJson("src/runtime/baseCss.json")
 const DEFAULT_HOSTS = ["www.roblox.com", "web.roblox.com"]
 
 const patterns = (hosts, paths) => hosts.flatMap((host) => paths.map((pattern) => `*://${host}${pattern}`))
 
-/** The manifest adds CSS before first paint; from content.js Roblox had already drawn. */
+/** The manifest adds CSS before first paint. Added from content.js it landed after Roblox had drawn. */
 const addBaseStylesheets = (manifest) => {
 	for (const entry of manifest.content_scripts) {
 		if (entry.world === "MAIN") {
@@ -206,8 +206,8 @@ const addBaseStylesheets = (manifest) => {
 }
 
 /**
- * Scripts run in the top frame only, but on FRAME_PAGES, which get entries of their own that include
- * frames; the other entries leave those pages out, so no frame runs a script twice.
+ * Scripts run in the top frame only. FRAME_PAGES get their own entries that include frames. The other
+ * entries leave those pages out so no frame runs a script twice.
  */
 const addFramePages = (manifest, framePages) => {
 	const framed = framePages.map((name) => PAGES[name])
@@ -361,11 +361,11 @@ const shared = {
 	// Unminified, the eager bundle loaded too late for page hooks to catch Roblox's render.
 	sourcemap: dev ? "linked" : "external",
 	minify: true,
-	// three.js's @license header stays in the file that holds it; the full texts are in LICENSES_FILE.
+	// three.js's @license header stays in the file that holds it. The full texts are in LICENSES_FILE.
 	legalComments: "eof",
 	logLevel: "info",
 	alias: { "@": path.join(ROOT, "src") },
-	// __DEV__ is folded so dev-only code drops; runtime IS_DEV_MODE alone would ship the bridge.
+	// __DEV__ is folded so dev-only code drops. Runtime IS_DEV_MODE alone would ship the bridge.
 	define: defines({ target, dev, passkeyProxy: PASSKEY_PROXY }),
 }
 
@@ -389,15 +389,15 @@ const STATELESS = new Set([
 	"features/spending/data.ts",
 ])
 
-/** Shared by the builds; used is null (every module offered) until the page and lazy builds have run. */
+/** Shared by the builds. used stays null, which offers every module, until the page and lazy builds have run. */
 const graph = {
 	startup: new Set(),
 	eager: new Set(),
 	lazy: new Set(),
 	used: null,
-	// Page code that more than one script reaches: main.js holds it, so there is one copy.
+	// Page code that more than one script reaches. main.js holds it so there is one copy.
 	promoted: new Set(),
-	// Per output file, its modules' sizes: for the budget and --report.
+	// Module sizes per output file, for the budget and --report.
 	sizes: {},
 }
 
@@ -621,7 +621,7 @@ const startupConfig = {
 	format: "iife",
 	write: false,
 	metafile: true,
-	// content.js sets __btrStart; "use strict" leads as esbuild's isn't a directive inside the if.
+	// content.js sets __btrStart. "use strict" comes first because esbuild's own isn't a directive inside the if.
 	banner: { js: '"use strict";if(globalThis.__btrStart){' },
 	footer: { js: "}" },
 	plugins: [lazyImports, startupBundle],
@@ -641,8 +641,8 @@ const lazyConfig = (used) => ({
 	plugins: [shareStartup(used)],
 })
 
-// src/runtime/pageScripts.ts reads these names. Registered rather than run, so the order the
-// manifest adds it and main.js in doesn't matter, and main.js runs it once.
+// src/runtime/pageScripts.ts reads these names. Page scripts register rather than run, so their
+// manifest order next to main.js doesn't matter. main.js runs each one once.
 const pageConfig = (group, used) => ({
 	...shared,
 	entryPoints: { [`${PAGES_DIR}/${group}`]: path.join(GROUPS_DIR, `${group}.ts`) },
@@ -666,7 +666,7 @@ const pageConfig = (group, used) => ({
 const GROUPS_ID = "features/pages"
 const GROUPS_DIR = path.join(SRC, GROUPS_ID)
 
-/** src/features/pageGroups.ts, which may import types only: the layout of the page scripts. */
+/** The page script layout from src/features/pageGroups.ts, which may import types only. */
 const readPageGroups = async () => {
 	const file = path.join(SRC, "features", "pageGroups.ts")
 	const result = await esbuild.build({
@@ -753,13 +753,13 @@ const reachedBy = async (entries) => {
 	return reach
 }
 
-/** Page code two scripts would each hold a copy of, with its own state, unless main.js has it. */
+/** Page code that two scripts would each copy with its own state unless main.js holds it. */
 const sharedPageCode = async (groups) => {
 	const reach = new Map()
 	const seen = new Set()
 	let entries = groups.map((group) => [`page:${group}`, path.join(GROUPS_DIR, `${group}.ts`)])
 
-	// Page code can import() more lazy code, which needs looking into as well.
+	// Page code can import() more lazy code, which is walked too.
 	while (entries.length) {
 		for (const [name] of entries) {
 			seen.add(name)
@@ -809,7 +809,7 @@ const buildContent = async () => {
 		...layout.groups.map((group) => esbuild.build(pageConfig(group, used))),
 	])
 
-	// Again, registering only what the others turned out to use.
+	// Rebuilt to register only what the others use.
 	graph.used = used
 	await esbuild.build(startupConfig)
 
@@ -913,7 +913,7 @@ const shareInject = (used) => ({
 	},
 })
 
-// src/entries/inject.ts reads these names, and runs the code once it is in, whichever came first.
+// src/entries/inject.ts reads these names. It runs a group once both are loaded, in either order.
 const pageWorldConfig = (group, used) => ({
 	...shared,
 	entryPoints: { [`${INJECT_PAGES_DIR}/${group}`]: path.join(PAGE_WORLD_DIR, `${group}.ts`) },
@@ -933,7 +933,7 @@ const pageWorldConfig = (group, used) => ({
 	],
 })
 
-/** inject.js, then the page world groups against it, then inject.js again registering only what they use. */
+/** Builds inject.js, then the page world groups against it, then inject.js again with only what they use. */
 const buildInject = async ({ pageWorldGroups }) => {
 	injectGraph.used = null
 	await esbuild.build(injectConfig)
@@ -1174,7 +1174,7 @@ const run = async () => {
 			await (await esbuild.context(config)).watch()
 		}
 
-		// The content builds depend on each other's layout, so any change runs them all again; edits
+		// The content builds depend on each other's layout, so any change runs them all again. Edits
 		// that land during a run make one more run, not one each.
 		let building = false
 		let again = false

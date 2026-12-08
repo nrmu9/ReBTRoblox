@@ -44,7 +44,7 @@ for (const file of walk("src")) {
 		continue
 	}
 
-	// Comments blanked to keep line numbers; Angular's $watch takes an expression.
+	// Comments are blanked to keep line numbers. Angular's $watch takes an expression, not a selector.
 	const blank = (m) => " ".repeat(m.length)
 	const src = fs
 		.readFileSync(file, "utf8")

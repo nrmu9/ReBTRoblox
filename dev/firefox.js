@@ -1,6 +1,6 @@
 "use strict"
 
-// Firefox's Xray wrappers break code that works in node and chrome; only Firefox shows it.
+// Firefox's Xray wrappers break code that works in node and chrome. Only a run in Firefox shows it.
 
 const { fork } = require("node:child_process")
 const os = require("node:os")
@@ -112,7 +112,7 @@ const main = async () => {
 			await page.close()
 		}
 
-		// The background is unreachable here, so read the panel's log; home needs a sign-in.
+		// The background is unreachable here, so the panel's log is read. Home needs a sign-in.
 		const page = await visit(PAGES[1])
 		if (page) {
 			await page.evaluate(() => sessionStorage.setItem("btr-settings-open", "advanced"))

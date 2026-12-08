@@ -1,6 +1,6 @@
 "use strict"
 
-// Just enough of the source map format for the build to shift columns and decodeStack to look lines up.
+// The part of the source map format the build needs to shift columns and decodeStack needs to look lines up.
 
 const CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
 const VALUES = new Map([...CHARS].map((char, index) => [char, index]))

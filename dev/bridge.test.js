@@ -87,7 +87,7 @@ const main = async () => {
 		)
 		check("the extension can post logs", extension.status === 200, extension.text)
 
-		// The job waits for an extension that never polls; its request is dropped once queued.
+		// The job waits for an extension that never polls. Its request is dropped once queued.
 		const queued = await new Promise((resolve) => {
 			const req = http.request({
 				host: "127.0.0.1",

@@ -69,7 +69,7 @@ const recordingText = recordingFiles.map((file) => fs.readFileSync(file, "latin1
 const escapeRe = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
 const mentioned = (text, name) => new RegExp(String.raw`(?<![\w-])${escapeRe(name)}(?![\w-])`).test(text)
 
-// Built from a prefix, like `btr-label-${color}`; the rest has to be a string or key in src.
+// Classes built from a prefix like `btr-label-${color}`. The rest has to be a string or key in src.
 const dynamicPrefixes = [
 	...new Set(
 		[...srcText.matchAll(/([a-z][\w-]*-)(?:\$\{|["'`]\s*\+)/g)]
