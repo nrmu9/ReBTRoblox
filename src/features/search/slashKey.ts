@@ -10,7 +10,6 @@ export interface SlashKeyEvent {
 export interface SlashKeyPlace {
 	/** Typing in an input, textarea, select or contenteditable. */
 	readonly typing: boolean
-	/** A dialog or modal is open. */
 	readonly dialogOpen: boolean
 }
 
