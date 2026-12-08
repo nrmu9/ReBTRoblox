@@ -238,7 +238,17 @@ const addFramePages = (manifest, framePages) => {
 }
 
 /** Each page's features (js/pages/<group>.js) and stylesheets, added at document_start like main.js. */
-const addPageEntries = (manifest, { pageGroups, framePages, pageWorldGroups }) => {
+const addPageEntries = (manifest, { pageGroups, framePages, pageWorldGroups, pageWorldHosts }) => {
+	for (const [group, host] of Object.entries(pageWorldHosts)) {
+		manifest.content_scripts.push({
+			matches: [`*://${host}/*`],
+			js: [`js/${INJECT_PAGES_DIR}/${group}.js`],
+			run_at: "document_start",
+			all_frames: false,
+			world: "MAIN",
+		})
+	}
+
 	for (const [name, page] of Object.entries(PAGES)) {
 		const group = pageGroups[name]
 		const css = dev ? [] : page.css.map((file) => `css/${file}`)
@@ -261,7 +271,7 @@ const addPageEntries = (manifest, { pageGroups, framePages, pageWorldGroups }) =
 			all_frames: framePages.includes(name),
 		})
 
-		if (pageWorldGroups.includes(group)) {
+		if (pageWorldGroups.includes(group) && !Object.hasOwn(pageWorldHosts, group)) {
 			manifest.content_scripts.push({
 				...where,
 				js: [`js/${INJECT_PAGES_DIR}/${group}.js`],
@@ -701,6 +711,7 @@ const readPageGroups = async () => {
 		PAGE_GROUPS: pageGroups,
 		FRAME_PAGES: framePages,
 		PAGE_WORLD_GROUPS: pageWorldGroups,
+		PAGE_WORLD_HOSTS: pageWorldHosts,
 	} = module.exports
 	const groups = [...new Set(Object.values(pageGroups))].toSorted()
 	const files = fs
@@ -731,7 +742,18 @@ const readPageGroups = async () => {
 		throw new Error(`PAGE_WORLD_GROUPS names ${strays.join(", ")}, which PAGE_GROUPS doesn't`)
 	}
 
-	return { pageGroups, framePages, groups, pageWorldGroups }
+	// A host-wide group's pages must all be on its host, or some of them would go without its code.
+	for (const [group, host] of Object.entries(pageWorldHosts)) {
+		const away = Object.keys(pageGroups).filter(
+			(name) => pageGroups[name] === group && !PAGES[name]?.domainMatches?.includes(host),
+		)
+
+		if (away.length) {
+			throw new Error(`PAGE_WORLD_HOSTS puts ${group} on ${host}, but ${away.join(", ")} isn't there`)
+		}
+	}
+
+	return { pageGroups, framePages, groups, pageWorldGroups, pageWorldHosts }
 }
 
 /** Every module outside main.js that each of these entries pulls in. */

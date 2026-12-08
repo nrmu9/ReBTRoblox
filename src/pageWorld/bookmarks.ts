@@ -7,10 +7,7 @@ import { BATCH, chunks } from "@/api/batches"
 import { fields } from "@/pageWorld/types"
 import { pageValue, setPageValue } from "@/pageWorld/localValues"
 import { isCount } from "@/api/check"
-
-const HOME_PATH = /^\/(?:[a-z]{2}(?:-[a-z]{2})?\/)?home\/?$/i
-
-const OMNI_RECOMMENDATION = /^https:\/\/apis\.roblox\.com\/discovery-api\/omni-recommendation$/i
+import { HOME_PATH, OMNI_RECOMMENDATION } from "@/pageWorld/accurateContinue"
 
 // Last known counts, for when Roblox's answer comes in before ours.
 const readStats = (): Map<number, GameStats> =>

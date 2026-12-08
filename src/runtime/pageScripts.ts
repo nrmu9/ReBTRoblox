@@ -2,7 +2,7 @@ import type { GroupExports } from "@/runtime/pageFeatures"
 import { getCurrentPage } from "@/runtime/page"
 import { manifestCovers } from "@/runtime/pathPattern"
 import { isOneOf } from "@/platform/pageInput"
-import { PAGE_GROUPS, PAGE_WORLD_GROUPS, type PageGroup } from "@/features/pageGroups"
+import { PAGE_GROUPS, PAGE_WORLD_GROUPS, PAGE_WORLD_HOSTS, type PageGroup } from "@/features/pageGroups"
 
 // js/pages/<group>.js registers its code here rather than running it, so the manifest can add it
 // before or after main.js. dev/build.js writes the same names.
@@ -57,7 +57,10 @@ const fromManifest = (group: PageGroup): Promise<(() => GroupExports) | null> =>
 
 /** Adds the page world half the manifest would have added. inject.js holds calls to it until it runs. */
 const addPageWorldCode = (group: PageGroup) => {
-	if (!isOneOf(group, PAGE_WORLD_GROUPS)) {
+	if (
+		!isOneOf(group, PAGE_WORLD_GROUPS) ||
+		(PAGE_WORLD_HOSTS as Partial<Record<PageGroup, string>>)[group] === location.hostname
+	) {
 		return
 	}
 

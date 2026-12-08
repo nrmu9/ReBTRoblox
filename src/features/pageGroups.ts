@@ -59,7 +59,17 @@ export const FRAME_PAGES = ["inventory"] as const satisfies readonly PageName[]
 /** Groups with their own page world code in src/pageWorld/pages/<group>.ts. Each builds to js/inject-pages/<group>.js. */
 export const PAGE_WORLD_GROUPS = [
 	"communities",
+	"create",
 	"game",
+	"home",
 	"inventory",
 	"people",
 ] as const satisfies readonly PageGroup[]
+
+/**
+ * Groups whose page world code the manifest adds to every page of a host. Creator Hub routes client-side
+ * from pages outside the group, and its webpack hook has to be in before the site's first chunk.
+ */
+export const PAGE_WORLD_HOSTS = {
+	create: "create.roblox.com",
+} as const satisfies Partial<Record<(typeof PAGE_WORLD_GROUPS)[number], string>>

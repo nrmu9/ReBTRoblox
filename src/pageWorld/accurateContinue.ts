@@ -15,11 +15,11 @@ import { HomeTopic } from "@/api/enums"
 // If the list arrives after Roblox draws the row, the content script reorders it.
 
 // Home, also under a language prefix such as /de/home.
-const HOME_PATH = /^\/(?:[a-z]{2}(?:-[a-z]{2})?\/)?home\/?$/i
+export const HOME_PATH = /^\/(?:[a-z]{2}(?:-[a-z]{2})?\/)?home\/?$/i
 
 const WAIT_FOR_LIST = 1500
 
-const OMNI_RECOMMENDATION = /^https:\/\/apis\.roblox\.com\/discovery-api\/omni-recommendation$/i
+export const OMNI_RECOMMENDATION = /^https:\/\/apis\.roblox\.com\/discovery-api\/omni-recommendation$/i
 
 /** A Continue entry for a game Roblox left out of its row, built like Roblox's. */
 const entryFor = (universeId: number) => ({
