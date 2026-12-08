@@ -117,7 +117,7 @@ export const dateSince = (date: DateLike, relativeTo?: DateLike, short = false):
 	return format.format(-Math.floor(since / seconds), unit)
 }
 
-/** Any locale's date has a 4-digit year; counts like "29,900,013" never have a 4-digit group. */
+/** Any locale's date has a 4-digit year. Counts like "29,900,013" never have a 4-digit group. */
 export const looksLikeDate = (text: string): boolean => {
 	const groups = text.match(/\d+/g)
 	return groups?.length === 3 && groups.some((group) => group.length === 4)
@@ -125,7 +125,7 @@ export const looksLikeDate = (text: string): boolean => {
 
 let chicago: Intl.DateTimeFormat | undefined
 
-// How far Chicago's clock is ahead of UTC at an instant, in ms: -6 hours in winter, -5 in summer.
+// Chicago's offset from UTC in ms at an instant. It is -6 hours in winter and -5 in summer.
 const chicagoOffset = (at: number): number => {
 	chicago ??= new Intl.DateTimeFormat("en-US", {
 		timeZone: "America/Chicago",
@@ -156,14 +156,14 @@ const chicagoOffset = (at: number): number => {
 	return wall - Math.floor(at / 1000) * 1000
 }
 
-// Before Roblox existed: its placeholder for no time is year 1.
+// Before Roblox existed. Its placeholder for no time is year 1.
 const EARLIEST = Date.UTC(2004, 0, 1)
-// Should Roblox start sending real UTC, the shift would land this far ahead or more.
+// If Roblox starts sending real UTC, the shift would land at least this far ahead.
 const FUTURE_SLACK = 5 * 60e3
 
 /**
  * A friend request's sentAt, which is Chicago's clock time marked as UTC.
- * null for a missing time, or the year 1 Roblox sends for none.
+ * Null for a missing time or for the year 1 Roblox sends for none.
  */
 export const readChicagoTime = (value: unknown, now = Date.now()): number | null => {
 	const wall = typeof value === "string" ? Date.parse(value) : Number.NaN
@@ -172,7 +172,7 @@ export const readChicagoTime = (value: unknown, now = Date.now()): number | null
 		return null
 	}
 
-	// Asked twice, as the offset at the guess can differ near a clock change.
+	// Asked twice because the offset at the guess can differ near a clock change.
 	const at = wall - chicagoOffset(wall - chicagoOffset(wall))
 	return at > now + FUTURE_SLACK ? wall : at
 }

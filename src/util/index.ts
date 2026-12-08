@@ -6,7 +6,7 @@ export function assert(value: unknown, ...args: unknown[]): asserts value {
 	}
 }
 
-/** A value the code knows is there (an index in range, a key just set); throws if it isn't. */
+/** For a value the code knows is there, such as an index in range. Throws if it isn't. */
 export const must = <T>(value: T | null | undefined, what = "value"): T => {
 	if (value === null || value === undefined) {
 		throw new Error(`${what} is missing`)

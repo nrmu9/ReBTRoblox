@@ -1,4 +1,4 @@
-// Pairs, not an object: objects order integer keys by size, not insertion.
+// Pairs rather than an object because objects order integer keys by size instead of insertion.
 
 export type RecentEntries<V> = Array<[id: string, value: V]>
 

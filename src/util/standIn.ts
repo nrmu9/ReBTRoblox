@@ -1,4 +1,5 @@
-// A see-through pixel standing in for a picture Roblox blocked or gave up on, naming what it is, until ours is ready.
+// A transparent pixel stands in for a picture Roblox blocked or gave up on until the extension draws its own.
+// Its address names what it stands for.
 
 export type Framing = "body" | "head"
 
@@ -10,7 +11,7 @@ export type StandIn =
 const PIXEL = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"
 const MARK = "#btr-stand-in:"
 
-// Roblox's picture kinds by the batch endpoint's names and the paths of the plain ones, as the batch names them.
+// Maps the batch endpoint's kind names and the plain endpoints' paths to the batch names.
 const KINDS: Record<string, string> = {
 	AvatarHeadshot: "AvatarHeadShot",
 	"users/avatar": "Avatar",
@@ -43,10 +44,9 @@ const ASKABLE = new Set([
 
 const FRAMINGS: Record<string, Framing> = { Avatar: "body", AvatarHeadShot: "head", AvatarBust: "head" }
 
-/** The batch endpoint's name for a kind, from either of the names Roblox uses. */
 export const kindName = (kind: string): string => KINDS[kind] ?? kind
 
-/** What to draw in place of a blocked picture: avatars and outfits only, as those are built from items. */
+/** Only avatars and outfits, since those are built from items. */
 export const blockedStandIn = (kind: string, targetId: number): StandIn | null => {
 	const name = kindName(kind)
 	const framing = FRAMINGS[name]
@@ -126,12 +126,13 @@ interface Answer {
 	imageUrl?: unknown
 }
 
-// Roblox asks for a pending picture again four times over about 10 seconds; the third pending answer hands it to us.
+// Roblox asks for a pending picture again four times over about 10 seconds.
+// The extension takes over after the third pending answer.
 export const PENDING_HANDOFF = 3
 
 /**
- * Turns the blocked avatars and outfits in a thumbnails answer, and pictures still pending after a few tries,
- * into stand-ins. askedOf says what a request id asked for; pendings counts each one's pending answers.
+ * Swaps blocked avatars, blocked outfits and pictures still pending after a few tries for stand-ins.
+ * askedOf says what a request id asked for. pendings counts each one's pending answers.
  */
 export const standInAnswers = (
 	json: unknown,
