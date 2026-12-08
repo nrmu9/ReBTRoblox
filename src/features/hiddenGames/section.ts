@@ -15,7 +15,7 @@ interface CardDetails {
 	universeId: number
 	rootPlaceId: number
 	name: string
-	/** Null when Roblox didn't say, shown as -- like votes. */
+	/** Null when Roblox didn't say. Shown as -- like votes. */
 	playing: number | null
 	upVotes: number
 	downVotes: number
@@ -26,7 +26,7 @@ const details = new Map<number, CardDetails>()
 
 const isCount = (value: unknown): value is number => Number.isSafeInteger(value) && (value as number) >= 0
 
-/** Roblox answers some hidden games with a blank entry, so those keep their list's name. */
+/** Roblox answers some hidden games with a blank entry. Those keep their list's name. */
 const fetchDetails = async (missing: HiddenGame[]) => {
 	const ids = missing.map((game) => game.universeId)
 
@@ -53,7 +53,7 @@ const fetchDetails = async (missing: HiddenGame[]) => {
 	}
 }
 
-// Each asked for once: the first page is fetched ahead, then asked for again when drawn.
+// Each game is fetched once. The first page is preloaded and then asked for again when drawn.
 const asked = new Map<number, Promise<void>>()
 
 const loadDetails = (games: HiddenGame[]) => {
@@ -73,14 +73,13 @@ const loadDetails = (games: HiddenGame[]) => {
 /** Whole rows of the four that fit on a community page and the six on Roblox's profile. */
 const PAGE_SIZE = 12
 
-/** Fetches the first page's details ahead of the section being drawn. */
 export const preloadHiddenGames = (games: HiddenGame[]): void => {
 	loadDetails(games.slice(0, PAGE_SIZE)).catch(() => {})
 }
 
 const gameUrl = (game: CardDetails) => `https://www.roblox.com/games/${game.rootPlaceId}`
 
-/** Roblox's Angular cards have a space between their labels, its React ones none. */
+/** Roblox's Angular cards have a space between their labels. Its React cards have none. */
 type LabelGap = "space" | "none"
 
 const stats = (game: CardDetails, gap: LabelGap) => {
@@ -118,10 +117,10 @@ const unloaded = (game: HiddenGame): CardDetails => ({
 	icon: null,
 })
 
-/** Held for a row while the list loads; the space keeps a name's line. */
+/** Fills a row while the list loads. The space keeps the name's line. */
 const BLANK = unloaded({ universeId: 0, rootPlaceId: 0, name: " " })
 
-/** As Roblox's own tiles load: the thumbnail shimmers, and the stats keep their space. */
+/** Matches Roblox's loading tiles. The thumbnail shimmers and the stats keep their space. */
 const loadingCard = (card: HTMLElement) => {
 	card.querySelector("img")?.remove()
 	;(
@@ -168,7 +167,7 @@ const profileCard = (game: CardDetails) => {
 	return withIcon(card, game)
 }
 
-/** Every layout pages the same way, with the pager under the cards; shows the first page. */
+/** Every layout pages the same way, with the pager under the cards. Shows the first page. */
 const pageThrough = (
 	games: HiddenGame[],
 	list: HTMLElement,
@@ -206,7 +205,7 @@ const pageThrough = (
 
 	const pages = Math.ceil(games.length / pageSize)
 
-	// A community's tab is still in Roblox's older design; profiles are in Foundation.
+	// A community's tab is still in Roblox's older design. Profiles are in Foundation.
 	if (design === "legacy") {
 		const pager = createLegacyPager()
 
@@ -232,7 +231,7 @@ const pageThrough = (
 	}
 }
 
-/** Cards in place of a list still loading, no pager; the section's class marks it. */
+/** Loading cards with no pager. The section's class marks it as loading. */
 const loadingRow = (list: HTMLElement, count: number, makeCard: (game: CardDetails) => HTMLElement) => {
 	list.closest(".btr-native-hidden-games, .btr-profile-hidden-games")?.classList.add(
 		"btr-hidden-games-loading",
@@ -277,7 +276,7 @@ const nativeProfileCard = (game: CardDetails) => {
 	return withIcon(card, game)
 }
 
-/** Null while the list loads: one row of loading tiles, clipped to a row in css/profile.css. */
+/** Null while the list loads. Shows loading tiles, clipped to one row in css/profile.css. */
 export const nativeProfileSection = (games: HiddenGame[] | null): HTMLElement => {
 	const section = html`<div class="btr-native-hidden-games">
 		<div class="btr-native-hidden-games-header flex items-center">
@@ -300,7 +299,7 @@ export const nativeProfileSection = (games: HiddenGame[] | null): HTMLElement =>
 /** The same page size as Favorites next to it. */
 const PROFILE_PAGE_SIZE = 6
 
-/** Null while the list loads: one row of three loading cards. */
+/** Null while the list loads. Shows one row of three loading cards. */
 export const profileSection = (games: HiddenGame[] | null): HTMLElement => {
 	const section = html`<div class="btr-profile-hidden-games">
 		<div class="${SECTION_HEADER}">

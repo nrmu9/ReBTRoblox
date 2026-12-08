@@ -4,9 +4,9 @@ import { field } from "@/api/check"
 import { btrLocalStorage } from "@/platform/localStorage"
 import type { AccessFilter } from "@/api/endpoints/games"
 
-// Hidden ones are the all-access list minus the public one; a person's has no such filter.
+// A community's hidden games are its all-access list minus the public one. A user's list has no such filter.
 
-/** As its list names it, for when Roblox won't say more about it. */
+/** Keeps the list's name for when Roblox won't say more about the game. */
 export interface HiddenGame {
 	universeId: number
 	rootPlaceId: number
@@ -16,7 +16,7 @@ export interface HiddenGame {
 /** Roblox's access filters for a game list. */
 const ACCESS = { all: 1, public: 2 } as const
 
-/** Pages of a list read at most, so a creator with thousands of places stays a few requests. */
+/** Caps the pages read so a creator with thousands of places stays a few requests. */
 const MOST_PAGES = 20
 
 const isId = (value: unknown): value is number => Number.isSafeInteger(value) && (value as number) > 0
@@ -93,7 +93,7 @@ export const groupHiddenGames = (groupId: number, signal: AbortSignal): Promise<
 			: null
 	})
 
-/** None when their inventory is private, as their created places can't be read then. */
+/** Empty when the inventory is private, as created places can't be read then. */
 export const userHiddenGames = (userId: number, signal: AbortSignal): Promise<HiddenGame[] | null> =>
 	remembered(`user:${userId}`, async () => {
 		const canView = await canViewInventory(userId)
@@ -116,7 +116,7 @@ export const userHiddenGames = (userId: number, signal: AbortSignal): Promise<Hi
 			),
 		])
 
-		// A created place can be any place of its experience; the details put the root in.
+		// A created place can be any place of its experience. The game details fill in the root place later.
 		return created && shown
 			? withoutPublic(
 					present(

@@ -14,7 +14,7 @@ import {
 	profileSection,
 } from "@/features/hiddenGames/section"
 
-// A community's About tab: under its Experiences, or where they would be.
+// The section goes under Experiences on a community's About tab, or where they would be.
 const GROUP_ABOUT = "[group-about] .rbx-tab-content"
 
 const placeInAbout = (content: Element, section: HTMLElement) => {
@@ -36,7 +36,7 @@ const LONGEST_UNSETTLED = 4000
 // The community's header, still loading above the tab.
 const HEADER_LOADING = ".group-profile-header .MuiSkeleton-root"
 
-/** Once the page has drawn its own parts of the tab, which would each push ours down. */
+/** Waits for the page to draw its own parts of the tab. Each would push ours down. */
 const settled = (content: Element, signal: AbortSignal): Promise<void> =>
 	new Promise((resolve) => {
 		const done = () => {
@@ -77,7 +77,7 @@ export const showGroupHiddenGames = (groupId: number, signal: AbortSignal): void
 		},
 	)
 
-	// The tab is drawn again each time you come back to it.
+	// The tab is redrawn each time it's revisited.
 	watch(
 		GROUP_ABOUT,
 		(content) => {
@@ -105,7 +105,7 @@ export const showGroupHiddenGames = (groupId: number, signal: AbortSignal): void
 		{ signal },
 	)
 
-	// Experiences can be drawn after the tab, and the section follows them.
+	// Experiences can be drawn after the tab. The section moves to follow them.
 	watch(
 		`${GROUP_ABOUT} group-games`,
 		(games) => {
@@ -132,17 +132,17 @@ export const groupHiddenGamesFeature = defineFeature({
 	},
 })
 
-// A profile in ReBTRoblox's layout: under its Experiences.
+// In ReBTRoblox's profile layout the section goes under Experiences.
 const BTR_PROFILE_GAMES = ".btr-profile-games"
 
-// Roblox's own profile: under its Games, or under what you're wearing when it has none.
+// On Roblox's own profile it goes under Games, or under Currently Wearing when there are none.
 const NATIVE_PROFILE = ".profile-platform-container .profile-content"
 const NATIVE_ANCHORS = ":scope > .profile-experiences, :scope > .profile-currently-wearing"
 
 const NATIVE_TILE = `${NATIVE_PROFILE} > :is(.profile-experiences, .profile-favorite-experiences) [data-testid=game-tile]`
 const TILE_WIDTH = "--btr-tile-width"
 
-// Roblox sizes its carousel tiles in script, so the grid copies their width (css/profile.css).
+// Roblox sizes its carousel tiles in script. The grid in css/profile.css copies their width.
 const matchTileWidth = (signal: AbortSignal) => {
 	const sizes = new ResizeObserver((entries) => {
 		for (const entry of entries) {
@@ -169,7 +169,7 @@ const matchTileWidth = (signal: AbortSignal) => {
 	watch(NATIVE_TILE, (tile) => sizes.observe(tile), { signal })
 }
 
-/** Folds away a section that turned out to have nothing in it. */
+/** Folds away a section that turned out empty. */
 const collapse = (section: HTMLElement) => {
 	if (document.hidden || matchMedia("(prefers-reduced-motion: reduce)").matches) {
 		section.remove()
@@ -230,7 +230,7 @@ export const showProfileHiddenGames = (userId: number, signal: AbortSignal): voi
 	signal.addEventListener("abort", () => near.disconnect(), { once: true })
 	matchTileWidth(signal)
 
-	// Drawn as the page's own sections are, holding a row's place while the list loads.
+	// Like the page's own sections, it holds a row's place while the list loads.
 	const mount = (
 		put: (section: HTMLElement) => void,
 		build: (games: HiddenGame[] | null) => HTMLElement,
@@ -276,7 +276,7 @@ export const showProfileHiddenGames = (userId: number, signal: AbortSignal): voi
 			content.querySelector(":scope > .profile-experiences") ?? content.querySelector(NATIVE_ANCHORS)
 		const section = content.querySelector(":scope > .btr-native-hidden-games")
 
-		// ReBTRoblox's layout keeps Roblox's hidden on the page.
+		// ReBTRoblox's layout keeps Roblox's profile hidden on the page.
 		if (!anchor || signal.aborted || document.body.classList.contains("btr-profile")) {
 			return
 		}
@@ -292,7 +292,7 @@ export const showProfileHiddenGames = (userId: number, signal: AbortSignal): voi
 
 	watch(NATIVE_PROFILE, placeNative, { signal })
 
-	// Roblox draws the profile's sections one by one, and Games can come after ours.
+	// Roblox draws the profile's sections one by one. Games can come after ours.
 	watch(
 		`${NATIVE_PROFILE} > :is(.profile-experiences, .profile-currently-wearing)`,
 		(anchor) => {

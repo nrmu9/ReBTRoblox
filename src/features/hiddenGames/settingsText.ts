@@ -4,7 +4,7 @@ import { profileHiddenGameSettings, groupHiddenGameSettings } from "@/features/h
 export const profileHiddenGameSettingsText = defineSettingsText(profileHiddenGameSettings, {
 	hiddenGames: {
 		label: "Hidden Experiences",
-		desc: "Shows the experiences someone made that aren't public, when their inventory is visible",
+		desc: "Shows experiences someone made that aren't public. Needs their inventory to be visible",
 		requires: "none",
 		panel: { page: "profile", order: 140 },
 	},
