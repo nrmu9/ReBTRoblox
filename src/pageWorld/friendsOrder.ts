@@ -2,6 +2,7 @@ import type { InjectedTable } from "@/pageWorld/functions"
 import { hijackFunction, hijackXHR } from "@/pageWorld/hooks"
 import { fiberOf, fields, type Fiber } from "@/pageWorld/types"
 import { SECOND } from "@/util/time"
+import { isFunction } from "@/util/unknown"
 
 // The friends page asks for one page of ids at a time. With an order set, each page comes from it.
 
@@ -40,7 +41,7 @@ const refreshList = () => {
 	for (let depth = 0; fiber && depth < MAX_DEPTH; depth++, fiber = fiber.return) {
 		const refresh = fiber.memoizedProps?.["refreshFriendsList"]
 
-		if (typeof refresh === "function") {
+		if (isFunction(refresh)) {
 			refresh()
 			return
 		}

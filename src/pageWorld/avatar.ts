@@ -317,7 +317,7 @@ export const avatarFunctions = {
 		onPagesLike(TRY_ON_PAGES, () =>
 			hijackFunction(Object, "defineProperty", (target, thisArg, args) => {
 				const key = args[1]
-				const descriptor = args[2] as PropertyDescriptor | undefined
+				const descriptor = args[2] as TypedPropertyDescriptor<unknown> | undefined
 
 				const isRulesKey =
 					key === LIMIT_KEY || key === LAYERED_KEY || key === TYPE_KEY || key === ADD_KEY
@@ -334,9 +334,7 @@ export const avatarFunctions = {
 				const getter = descriptor?.get
 
 				if (isRulesKey && descriptor && (typeof getter === "function" || isValue)) {
-					const readOriginal = isValue
-						? () => descriptor.value as unknown
-						: (getter as () => unknown)
+					const readOriginal = isValue ? () => descriptor.value : (getter as () => unknown)
 					let replacement: unknown
 					let resolved = false
 

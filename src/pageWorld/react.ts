@@ -1,5 +1,7 @@
 import { onSet, hijackFunction, util } from "@/pageWorld/hooks"
 import { healthKey, healthHit } from "@/pageWorld/health"
+import { isList } from "@/platform/pageInput"
+import { getUnknown, isFunction } from "@/util/unknown"
 import { contentScript } from "@/pageWorld/messaging"
 import { fields, isElement, type PageFn, type ReactElement, type ReactLike } from "@/pageWorld/types"
 
@@ -371,7 +373,7 @@ export const reactHook = {
 	},
 
 	parseReactSelector(selectors: Query | readonly Query[]): Parsed[] {
-		const list = Array.isArray(selectors) ? selectors : [selectors]
+		const list = isList(selectors) ? selectors : [selectors]
 		const result: Parsed[] = []
 
 		for (const selector of list) {
@@ -452,7 +454,7 @@ export const reactHook = {
 		mustMatchRoot = false,
 	): ReactElement | null {
 		const targetList: unknown[] = Array.isArray(targets) ? targets : [targets]
-		const queryList: readonly Query[] = Array.isArray(queries) ? queries : [queries]
+		const queryList = isList(queries) ? queries : [queries]
 
 		for (const target of targetList) {
 			if (!isElement(target)) {
@@ -882,7 +884,7 @@ export const reactHook = {
 		let render: unknown
 
 		if (typeof type === "function") {
-			const proto = fields(type.prototype)
+			const proto = fields(getUnknown(type, "prototype"))
 
 			if (proto?.["isReactComponent"]) {
 				target = proto
@@ -1041,7 +1043,7 @@ export const reactHook = {
 		const setter: SetterProxy = {
 			transforms: [],
 			proxy: new Proxy(original, {
-				apply(target, thisArg, args: unknown[]) {
+				apply(target, thisArg: unknown, args: unknown[]) {
 					for (const transform of setter.transforms) {
 						args[0] = transform(args[0], false)
 					}
@@ -1108,7 +1110,7 @@ export const reactHook = {
 			get() {
 				return current
 			},
-			set(value) {
+			set(value: unknown) {
 				current = value
 				const hooks = fields(current)
 
@@ -1138,7 +1140,7 @@ export const reactHook = {
 			get() {
 				return undefined
 			},
-			set(this: Record<string, unknown>, value) {
+			set(this: Record<string, unknown>, value: unknown) {
 				Object.defineProperty(this, "lanes", {
 					enumerable: true,
 					configurable: true,
@@ -1167,7 +1169,7 @@ export const reactHook = {
 					get() {
 						return type
 					},
-					set(newType) {
+					set(newType: unknown) {
 						type = newType
 						try {
 							reactHook.applyProxy(fiber)
@@ -1299,9 +1301,9 @@ export const reactHook = {
 			for (let i = 1; i < chunk.length; i++) {
 				const factory: unknown = chunk[i]
 
-				if (typeof factory === "function") {
+				if (isFunction(factory)) {
 					chunk[i] = function (this: unknown, ...args: unknown[]) {
-						const result: unknown = factory.apply(this, args)
+						const result = factory.apply(this, args)
 
 						if (!foundReact || !foundJSX) {
 							try {

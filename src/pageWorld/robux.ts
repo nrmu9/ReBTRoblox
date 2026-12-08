@@ -2,6 +2,7 @@ import { noteBlocked, writesBlockedNow } from "@/api/guard"
 import type { InjectedTable } from "@/pageWorld/functions"
 import { contentScript } from "@/pageWorld/messaging"
 import { transferStepOf } from "@/features/robux/transfer"
+import { isFunction } from "@/util/unknown"
 
 // Only Roblox's own HTTP client adds the CSRF and hardware-bound tokens and verification.
 
@@ -45,7 +46,7 @@ export const robuxFunctions = {
 		const http = window.CoreUtilities?.httpService as HttpService | undefined
 		const post = http?.post
 
-		if (typeof post !== "function") {
+		if (!isFunction(post)) {
 			answer(requestId, -1, null)
 			return
 		}

@@ -93,7 +93,7 @@ export const createFunctions = {
 
 					const override = (pushfn: PageFn) =>
 						new Proxy(pushfn, {
-							apply: (target, thisArg, args: unknown[]) => {
+							apply: (target, thisArg: unknown, args: unknown[]) => {
 								for (const chunk of args) {
 									try {
 										addChunk((chunk as unknown[])[1] as object)

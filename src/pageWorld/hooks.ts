@@ -1,4 +1,5 @@
 import type { ApplyTrap, PageFn } from "@/pageWorld/types"
+import { getUnknown, readUnknown } from "@/util/unknown"
 
 export const util = {
 	ready(fn: () => void) {
@@ -22,7 +23,7 @@ export const isObjectLike = (value: unknown): value is object =>
 
 /** Calls back with obj[key] now if it's set, else the first time the page sets it. Only objects and functions count. */
 export const onSet = (obj: object, key: string, callback: (value: object) => void): void => {
-	const now: unknown = Reflect.get(obj, key)
+	const now = getUnknown(obj, key)
 
 	if (isObjectLike(now)) {
 		return callback(now)
@@ -351,7 +352,7 @@ const hookXHR = () => {
 					return
 				}
 
-				const json = parsed(xhr, (prop) => xhr[prop])
+				const json = parsed(xhr, (prop) => readUnknown(xhr, prop))
 
 				if (json !== undefined) {
 					runResponse(request, json)

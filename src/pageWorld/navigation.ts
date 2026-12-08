@@ -8,6 +8,7 @@ import { pageValue, setPageValue } from "@/pageWorld/localValues"
 import { fiberOf, fields, type Fiber } from "@/pageWorld/types"
 import { toArray } from "@/dom/query"
 import { MINUTE, SECOND } from "@/util/time"
+import { getUnknown } from "@/util/unknown"
 import { parseRetryAfter } from "@/api/http"
 
 interface RobuxProps {
@@ -109,7 +110,7 @@ export const navigationFunctions = {
 	},
 	higherRobuxPrecision: () => {
 		onSet(window, "CoreUtilities", (CoreUtilities) => {
-			const abbreviateNumber: unknown = Reflect.get(CoreUtilities, "abbreviateNumber")
+			const abbreviateNumber = getUnknown(CoreUtilities, "abbreviateNumber")
 
 			if (!isObjectLike(abbreviateNumber)) {
 				return

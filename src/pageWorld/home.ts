@@ -491,14 +491,14 @@ export const homeFunctions = {
 			props.className = className
 
 			props["onMouseOver"] = new Proxy((props["onMouseOver"] ?? (() => {})) as PageFn, {
-				apply(target, thisArg, args: unknown[]) {
+				apply(target, thisArg: unknown, args: unknown[]) {
 					setIsFocused(true)
 					return target.apply(thisArg, args)
 				},
 			})
 
 			props["onMouseLeave"] = new Proxy((props["onMouseLeave"] ?? (() => {})) as PageFn, {
-				apply(target, thisArg, args: unknown[]) {
+				apply(target, thisArg: unknown, args: unknown[]) {
 					setIsFocused(false)
 					return target.apply(thisArg, args)
 				},

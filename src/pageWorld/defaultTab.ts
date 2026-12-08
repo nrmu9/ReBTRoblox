@@ -1,6 +1,7 @@
 import { defaultTabHash, tabPageOf, type TabPage, type TabPageMatch } from "@/features/site/defaultTabs"
 import { settingValue } from "@/pageWorld/state"
 import type { SettingPath } from "@/platform/settings/types"
+import { readUnknown } from "@/util/unknown"
 
 const CHOICES: Record<TabPage, [setting: SettingPath, master: SettingPath | null]> = {
 	inventory: ["inventory.defaultTab", "inventory.enabled"],
@@ -12,7 +13,7 @@ const open = (match: TabPageMatch, choice: unknown, isOwn: boolean | null) => {
 	const hash = defaultTabHash(match, location.hash, choice, isOwn)
 
 	if (hash) {
-		history.replaceState(history.state, "", location.pathname + location.search + hash)
+		history.replaceState(readUnknown(history, "state"), "", location.pathname + location.search + hash)
 	}
 }
 

@@ -3,6 +3,7 @@ import { hijackFunction } from "@/pageWorld/hooks"
 import { fields } from "@/pageWorld/types"
 import { pageValue, setPageValue } from "@/pageWorld/localValues"
 import { MINUTE, SECOND } from "@/util/time"
+import { readUnknown } from "@/util/unknown"
 import { HttpStatus, isRateLimited, isSuccess, parseRetryAfter } from "@/api/http"
 
 // Roblox's chat rate limit is shared by every tab, so tabs share chat answers to avoid 429s.
@@ -466,7 +467,7 @@ export const shareChatRequests = () => {
 						xhr.status <= 0
 							? null
 							: xhr.responseType === "json"
-								? JSON.stringify(xhr.response)
+								? JSON.stringify(readUnknown(xhr, "response"))
 								: xhr.responseType === "" || xhr.responseType === "text"
 									? xhr.responseText
 									: null

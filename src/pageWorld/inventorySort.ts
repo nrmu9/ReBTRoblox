@@ -20,6 +20,7 @@ import {
 	type ItemSort,
 	type ItemsPage,
 } from "@/features/inventory/sortOrder"
+import { readUnknown } from "@/util/unknown"
 
 interface ListProps {
 	assets: unknown
@@ -217,7 +218,7 @@ const reloadList = () => {
 	}
 
 	const oldURL = location.href
-	history.replaceState(history.state, "", hash)
+	history.replaceState(readUnknown(history, "state"), "", hash)
 	window.dispatchEvent(new HashChangeEvent("hashchange", { oldURL, newURL: location.href }))
 
 	reloadTimer = setTimeout(() => location.reload(), RELOAD_FALLBACK)
