@@ -8,11 +8,11 @@ export type { WaitOptions } from "@/dom/watch/wait"
 
 export interface WatchOptions {
 	signal?: AbortSignal | undefined
-	/** Only the first match, then it stops. */
+	/** Stops after the first match. */
 	once?: boolean
-	/** Only matches inside it; a leading > in the selector means its direct children. */
+	/** A leading > in the selector matches its direct children. */
 	root?: WatchRoot
-	/** True doesn't wait for React to take over the page: only for changes to classes and styles. */
+	/** Skips waiting for React hydration. Only safe for class and style changes. */
 	early?: boolean
 }
 
@@ -21,9 +21,9 @@ export type Stop = () => void
 const noop: Stop = () => {}
 
 /**
- * Calls fn once for every element matching selector, now and as they appear, until the signal
- * aborts or the returned function is called. The element type follows the selector's tag
- * ("img.x" gives an HTMLImageElement), or name it: watch<HTMLAnchorElement>(".link", ...).
+ * Calls fn once for each matching element, now and as they appear. Stops when the signal aborts or
+ * the returned function runs. The element type follows the selector's tag, so "img.x" gives an
+ * HTMLImageElement. A type argument also works, as in watch<HTMLAnchorElement>(".link", ...).
  */
 export function watch<S extends string>(
 	selector: S,
@@ -53,14 +53,14 @@ export function watch(selector: string, fn: (element: Element) => void, options:
 	return stop
 }
 
-/** The first element matching selector, or null when the signal aborts or the wait times out. */
+/** Null when the signal aborts or the wait times out. */
 export function waitFor<S extends string>(selector: S, options?: WaitOptions): Promise<ElementOf<S> | null>
 export function waitFor<E extends Element>(selector: string, options?: WaitOptions): Promise<E | null>
 export function waitFor(selector: string, options: WaitOptions = {}): Promise<Element | null> {
 	return firstMatch(selector, options)
 }
 
-/** A MutationObserver on target that disconnects when the signal aborts. Returns the disconnect. */
+/** Disconnects when the signal aborts. Returns the disconnect function. */
 export const observe = (
 	target: Node,
 	options: MutationObserverInit,

@@ -1,9 +1,9 @@
-/** Long enough for any page to render; it only stops waits nobody stopped. */
+/** Long enough for any page to render. It only ends waits nobody else stopped. */
 export const DEFAULT_WAIT = 5 * 60_000
 
 /**
- * Calls fn after ms of the tab being visible: hidden tabs skip rendering and lazy sections, so
- * their time doesn't count. Returns a cancel function.
+ * Calls fn after ms of visible time. Hidden tabs skip rendering and lazy sections, so their time
+ * doesn't count. Returns a cancel function.
  */
 export const visibleTimeout = (ms: number, fn: () => void): (() => void) => {
 	if (ms === Infinity) {

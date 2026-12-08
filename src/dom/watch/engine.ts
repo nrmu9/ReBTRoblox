@@ -1,5 +1,5 @@
-// New elements come from each mutation batch's added subtrees; a CSS animation per selector catches
-// elements that start matching later (a class or attribute change) once they render.
+// New elements come from each mutation batch's added subtrees.
+// A CSS animation per selector catches elements that start matching later through a class or attribute change.
 
 import { scopeSelector } from "@/dom/query"
 import { mustWait, whenHydrated } from "@/dom/hydration"
@@ -10,7 +10,7 @@ export type WatchRoot = Element | Document | DocumentFragment
 export interface EngineOptions {
 	once?: boolean
 	root?: WatchRoot
-	/** True doesn't wait for React to take over the page: only for changes to classes and styles. */
+	/** Skips waiting for React hydration. Only safe for class and style changes. */
 	early?: boolean
 }
 
@@ -27,7 +27,7 @@ interface Registration {
 	sweepRoot: boolean
 	/** Inserts and removals anywhere can change the matches. */
 	nonLocal: boolean
-	/** A :has() of descendants: only the mutated nodes' ancestors and the added subtrees can match. */
+	/** A :has() of descendants. Only the mutated nodes' ancestors and the added subtrees can match. */
 	localHas: boolean
 	/** Found through the shared query of every plain document-wide selector. */
 	combined: boolean
@@ -43,7 +43,7 @@ const ANIMATION_PREFIX = "btr-hook-"
 const registrations = new Map<number, Registration>()
 const byAnimation = new Map<string, Registration>()
 
-/** Registrations by the id, class or tag their element must have; unkeyed ones are under "". */
+/** Keyed by the id, class or tag the element must have. Unkeyed ones are under "". */
 const byKey = new Map<string, Set<Registration>>()
 
 // Keyframes stay in the sheet and their names are reused, so a short wait adds only one rule.
@@ -52,7 +52,7 @@ let animationCount = 0
 
 const batchListeners = new Set<() => void>()
 
-// Dev only: dev/health.js reads these to find watchers that stopped matching.
+// dev/health.js reads these to find watchers that stopped matching.
 const health: Record<string, number> | null = __DEV__
 	? ((globalThis as { __btrHealth?: Record<string, number> }).__btrHealth ??= {})
 	: null
@@ -65,7 +65,6 @@ let combinedSelector: string | null = null
 const contains = (root: WatchRoot, element: Element): boolean =>
 	root === document ? element.isConnected : root === element || root.contains(element)
 
-/** The node can hold matches for the root: it is inside it, or it holds the root. */
 const touches = (root: WatchRoot, node: Node): boolean =>
 	root === document || root.contains(node) || node.contains(root)
 
@@ -116,7 +115,7 @@ const deliver = (registration: Registration, element: Element): void => {
 	}
 }
 
-// Indexed, not for...of: Firefox content scripts see DOM lists through Xrays.
+// Indexed rather than for...of because Firefox content scripts see DOM lists through Xrays.
 const deliverAll = (registration: Registration, found: ArrayLike<Element>): void => {
 	for (let index = 0; index < found.length; index++) {
 		const element = found[index]
@@ -145,11 +144,10 @@ const sweep = (registration: Registration): void => {
 	deliverAll(registration, found)
 }
 
-/** Checks an added element and its descendants. */
 const scan = (registration: Registration, added: Element): void => {
 	const { root, selector } = registration
 
-	// Moved back in with the root inside: what was there may never have been seen.
+	// An added node that holds the root may carry matches that were never seen.
 	if (root !== document && added !== root && added.contains(root)) {
 		sweep(registration)
 		return
@@ -169,7 +167,7 @@ const scan = (registration: Registration, added: Element): void => {
 }
 
 const sweepAll = (): void => {
-	// Copied on purpose: sweeping a registration can dispose others.
+	// Copied on purpose because sweeping a registration can dispose others.
 	// oxlint-disable-next-line unicorn/no-useless-spread
 	for (const registration of [...registrations.values()]) {
 		if (!registration.disposed) {
@@ -315,7 +313,7 @@ const handleRecords = (
 	const combinedDone = shared && fresh.length > 0 && scanCombined(fresh)
 	let ancestors: Element[] | null = null
 
-	// Copied on purpose: a handler can dispose or add registrations.
+	// Copied on purpose because a handler can dispose or add registrations.
 	// oxlint-disable-next-line unicorn/no-useless-spread
 	for (const registration of [...targets]) {
 		if (registration.disposed || (registration.combined && combinedDone)) {
@@ -484,7 +482,6 @@ const addRule = (target: CSSStyleSheet, registration: Registration): void => {
 	}
 }
 
-/** Calls handler once for every element matching selector inside root, now and later. */
 export const register = (
 	selector: string,
 	handler: (element: Element) => void,

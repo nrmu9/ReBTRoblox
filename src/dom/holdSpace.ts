@@ -1,11 +1,11 @@
 import { btrLocalStorage } from "@/platform/localStorage"
 
-// Space kept from the last visit, so what loads late doesn't push down what's under it.
+// Heights from the last visit keep late content from pushing down what's under it.
 
 const KEPT_FOR = 90 * 24 * 60 * 60e3
 // What hasn't filled its space by then won't.
 const HELD_FOR = 5000
-// Still short of its usual height, it may be waiting for Roblox.
+// Content still short of its usual height may be waiting for Roblox.
 const HELD_LONGEST = 15000
 
 const keyOf = (name: string) => `heldSpace-${name}`
@@ -19,7 +19,7 @@ export const keepSpace = (name: string, height: number): void => {
 	}
 }
 
-/** Gives `above` its usual height as a grid row of `holder`, so what's under it stays put while it loads. */
+/** Gives `above` its usual height as a grid row of `holder` so what's under it stays put while it loads. */
 export const holdRow = (holder: HTMLElement, above: HTMLElement, name: string, signal: AbortSignal): void => {
 	const { style } = holder
 	const learn = () => keepSpace(name, above.offsetHeight)

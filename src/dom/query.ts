@@ -6,17 +6,16 @@ const LEADING_CHILD = /(^|,)\s*(?=>)/g
 
 export const scopeSelector = (selector: string): string => selector.replace(LEADING_CHILD, "$&:scope")
 
-/** Like querySelector's typing, but a selector without a tag gives an HTMLElement, not an Element. */
+/** A selector without a tag types as HTMLElement instead of Element. */
 export type Found<S extends string> = ElementOf<S, HTMLElement>
 
-/** The first match under root, or null. A leading > in the selector means root's direct children. */
+/** A leading > in the selector matches root's direct children. */
 export function find<S extends string>(root: ParentNode, selector: S): Found<S> | null
 export function find<E extends Element>(root: ParentNode, selector: string): E | null
 export function find(root: ParentNode, selector: string): Element | null {
 	return root.querySelector(scopeSelector(selector))
 }
 
-/** Like find, but throws when nothing matches. */
 export function req<S extends string>(root: ParentNode, selector: S): Found<S>
 export function req<E extends Element>(root: ParentNode, selector: string): E
 export function req(root: ParentNode, selector: string): Element {
@@ -29,14 +28,14 @@ export function req(root: ParentNode, selector: string): Element {
 	return found
 }
 
-/** Every match under root, as an array, since Firefox content scripts can't always iterate a NodeList. */
+/** Returns an array because Firefox content scripts can't always iterate a NodeList. */
 export function findAll<S extends string>(root: ParentNode, selector: S): Found<S>[]
 export function findAll<E extends Element>(root: ParentNode, selector: string): E[]
 export function findAll(root: ParentNode, selector: string): Element[] {
 	return toArray(root.querySelectorAll(scopeSelector(selector)))
 }
 
-/** A DOM list (children, classList, a NodeList) as an array, read by index rather than its iterator. */
+/** Reads a DOM list by index rather than through its iterator. */
 export const toArray = <T>(list: { readonly length: number; item(index: number): T | null }): T[] => {
 	const result: T[] = []
 

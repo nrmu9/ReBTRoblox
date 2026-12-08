@@ -1,4 +1,4 @@
-// React re-renders server HTML changed before it hydrates; the page script marks <html> after.
+// React re-renders server HTML that changed before it hydrates. The page script marks <html> once hydrated.
 
 export const HYDRATED = "data-btr-hydrated"
 

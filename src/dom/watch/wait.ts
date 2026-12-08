@@ -4,13 +4,13 @@ import { DEFAULT_WAIT, visibleTimeout } from "@/dom/watch/timeout"
 export interface WaitOptions {
 	signal?: AbortSignal | undefined
 	root?: WatchRoot
-	/** Milliseconds; Infinity waits until the signal. Default: 5 minutes of the tab being visible. */
+	/** Ms of visible time. Infinity waits for the signal. Defaults to 5 minutes. */
 	timeout?: number
 }
 
 const noop = (): void => {}
 
-/** The first match that passes test, or null on abort or timeout. */
+/** Null on abort or timeout. */
 export const firstMatch = (
 	selector: string,
 	{ signal, root, timeout }: WaitOptions,

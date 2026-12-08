@@ -2,7 +2,7 @@ import { injectScript } from "@/platform/messaging"
 import { observe } from "@/dom/watch"
 import { on } from "@/dom/events"
 
-/** Null leaves it as is. The observer runs before paint, so Roblox's own text is never seen. */
+/** A null text leaves the element as is. The observer runs before paint, so Roblox's own text is never seen. */
 export const keepText = (
 	elem: HTMLElement,
 	getText: () => string | null,
@@ -12,7 +12,7 @@ export const keepText = (
 	const apply = () => {
 		const text = getText()
 
-		// A count is a leaf. Never write over something that holds markup.
+		// Only write to a leaf. Never write over something that holds markup.
 		if (text !== null && elem.childElementCount === 0 && elem.textContent !== text) {
 			elem.textContent = text
 		}

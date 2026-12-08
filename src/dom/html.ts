@@ -1,6 +1,6 @@
 import { assert } from "@/util"
 
-/** A break inside text becomes a space, as in HTML; one beside a tag is just indentation. */
+/** A line break inside text becomes a space as in HTML. One beside a tag is indentation and is dropped. */
 export const markupWithMarkers = (parts: readonly string[]) => {
 	let result = parts[0] ?? ""
 
@@ -24,7 +24,7 @@ export const isUnsafeUrl = (value: string): boolean => {
 	)
 }
 
-/** A node holding markers, as child indexes from the template's content, and the attribute if it's one. */
+/** `path` is child indexes from the template's content. `attribute` is set when the markers sit in one. */
 interface Slot {
 	path: number[]
 	attribute: string | null
@@ -67,7 +67,7 @@ const findSlots = (node: Node, path: number[], slots: Slot[]): void => {
 	}
 }
 
-/** Values never reach the parser. DOMParser, as stores flag markup assigned to elements. */
+/** Values never reach the parser. DOMParser is used because stores flag markup assigned to elements. */
 const parse = (parts: readonly string[]): Parsed => {
 	// A template in a document of its own ends up in that document's head.
 	const template = new DOMParser()

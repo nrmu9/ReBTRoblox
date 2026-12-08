@@ -1,6 +1,5 @@
 import type { Found } from "@/dom/query"
 
-/** The events a target fires, by name, as addEventListener types them. */
 export type EventMapOf<T> = T extends Window
 	? WindowEventMap
 	: T extends Document
@@ -13,7 +12,7 @@ export type EventMapOf<T> = T extends Window
 
 export type EventName<T> = keyof EventMapOf<T> & string
 
-/** The event of that name, with currentTarget narrowed to the element handling it. */
+/** currentTarget is narrowed to the element handling the event. */
 export type EventFor<T, K extends EventName<T>, C = T> = EventMapOf<T>[K] & { readonly currentTarget: C }
 
 type Handler = (event: never) => void
@@ -38,9 +37,8 @@ const forget = (target: EventTarget, entry: Delegated): void => {
 }
 
 /**
- * Adds an event listener; pass options.signal to remove it. With a selector, the listener is
- * delegated: it runs for each element under target matching selector that the event bubbles
- * through, with currentTarget set to that element.
+ * With a selector the listener is delegated. It runs for each matching element under target that
+ * the event bubbles through, with currentTarget set to that element.
  */
 export function on<T extends EventTarget, K extends EventName<T>>(
 	target: T,
@@ -114,7 +112,7 @@ export function on(
 	options?.signal?.addEventListener("abort", () => forget(target, entry), { once: true })
 }
 
-/** Removes a listener added by on, with the same type, selector, function and capture. */
+/** Matches on type, selector, function and capture. */
 export function off<T extends EventTarget>(
 	target: T,
 	type: EventName<T>,

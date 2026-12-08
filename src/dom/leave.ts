@@ -4,7 +4,7 @@ const FALLBACK = 400
 
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
 
-/** Resolves once the element's own running animations end; null when it has none. */
+/** Null when the element has no running animations. */
 export const afterAnimations = (element: Element): Promise<void> | null => {
 	if (document.hidden) {
 		return null
@@ -33,7 +33,6 @@ export const afterAnimations = (element: Element): Promise<void> | null => {
 	}
 }
 
-/** Fades an element out, then removes it; resolves once it is gone. */
 export const leave = (element: Element | null | undefined): Promise<void> => {
 	if (!element?.isConnected) {
 		return Promise.resolve()

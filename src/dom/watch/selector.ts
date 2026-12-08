@@ -1,9 +1,9 @@
-// Pure selector helpers, so they run in Node tests.
+// Pure selector helpers so they run in Node tests.
 
 type Cut<S extends string, D extends string> = S extends `${infer Head}${D}${string}` ? Head : S
 type Trim<S extends string> = S extends ` ${infer R}` ? Trim<R> : S extends `${infer R} ` ? Trim<R> : S
 
-/** The last compound selector, the one the matched element itself must satisfy. */
+/** The last compound selector, which the matched element itself must satisfy. */
 type LastCompound<S extends string> = S extends `${string} ${infer R}`
 	? LastCompound<R>
 	: S extends `${string}>${infer R}`
@@ -18,7 +18,7 @@ type TagOf<S extends string> = Lowercase<Cut<Cut<Cut<Cut<Trim<LastCompound<Trim<
 
 type TagMap = HTMLElementTagNameMap & Omit<SVGElementTagNameMap, keyof HTMLElementTagNameMap>
 
-/** What querySelector would type the element as: "img.x" is an HTMLImageElement, ".x" an Element (or Loose). */
+/** querySelector's type for the match. "img.x" gives HTMLImageElement and ".x" gives Loose. */
 export type ElementOf<S extends string, Loose extends Element = Element> = string extends S
 	? Loose
 	: S extends `${string},${string}`
@@ -27,7 +27,7 @@ export type ElementOf<S extends string, Loose extends Element = Element> = strin
 			? TagMap[TagOf<S>]
 			: Loose
 
-/** A leading > means "direct child of the root", which only a sweep of the root can see. */
+/** A leading > means "direct child of the root". Only a sweep of the root can see those. */
 export const isScoped = (selector: string): boolean => selector.includes(":scope")
 
 const QUOTED = /"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|\[[^\]]*\]/g
@@ -38,7 +38,7 @@ export const isNonLocal = (selector: string): boolean => NONLOCAL.test(selector.
 
 interface Part {
 	text: string
-	/** Each :has( at depth 0: where it starts in text, and its argument. */
+	/** Each :has( at depth 0 with its start in text and its argument. */
 	has: { at: number; arg: string }[]
 	/** A :has( inside another pseudo-class, such as :not(:has(a)). */
 	nested: boolean
@@ -85,7 +85,7 @@ const partsOf = (selector: string): Part[] => {
 	return parts
 }
 
-/** True for `.menu:has(a)`: a :has() of descendants on the element itself, so only additions inside it count. */
+/** True for `.menu:has(a)`, a :has() of descendants on the element itself. Only additions inside it count. */
 export const isLocalHas = (selector: string): boolean => {
 	const parts = partsOf(selector.replace(QUOTED, "x").trim())
 
@@ -132,7 +132,7 @@ export const outermost = <N>(nodes: Iterable<N>, parentOf: (node: N) => N | null
 
 const KEY = /^(?:#([\w-]+)|\.([\w-]+)|([a-z][\w-]*))/i
 
-/** Per part, the #id, .class or tag its element must have; null if a part has none. */
+/** The #id, .class or tag each part's element must have. Null if a part has none. */
 export const elementKeys = (selector: string): string[] | null => {
 	if (selector.includes("\\")) {
 		return null
