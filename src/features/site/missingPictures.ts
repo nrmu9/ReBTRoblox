@@ -9,6 +9,7 @@ import { delay } from "@/util"
 import { rebuiltBadge } from "@/ui/rebuiltBadge"
 import { SECOND } from "@/util/time"
 import { ThumbnailState } from "@/api/enums"
+import { toUserId } from "@/api/ids"
 
 // A little larger than shown. Roblox's profile shows them up to about this size on a sharp screen.
 const SIZES: Record<Framing, number> = { head: 300, body: 420 }
@@ -43,9 +44,10 @@ const hash = (text: string) => {
 
 /** What the drawing shows, so one kept from before is used only while they still wear the same. */
 const lookOf = async (standIn: StandIn): Promise<string | null> => {
+	// StandIn comes from a file inject.js shares, which stays clear of ids.ts.
 	const json =
 		standIn.kind === "avatar"
-			? await orNull(api.avatar.ofUser({ userId: standIn.userId }))
+			? await orNull(api.avatar.ofUser({ userId: toUserId(standIn.userId) }))
 			: standIn.kind === "outfit"
 				? await orNull(api.avatar.outfit({ outfitId: standIn.outfitId }))
 				: null

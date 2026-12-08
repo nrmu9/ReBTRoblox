@@ -52,7 +52,7 @@ export interface ServerJoinInfo {
 	rccVersion: string | null
 	/** Empty for the normal release channel. */
 	channel: string | null
-	privateServerOwnerId: UserId | null
+	privateServerOwnerId: number | null
 }
 
 export type ServerAddress =

@@ -1,4 +1,4 @@
-import { type PlaceId, toPlaceId } from "@/api/ids"
+import { type PlaceId, toPlaceId, toUserId } from "@/api/ids"
 import { places, presence as presenceCache, thumbnails, users } from "@/api/cache"
 import { defineFeature } from "@/runtime/define"
 import { observe, waitFor } from "@/dom/watch"
@@ -217,8 +217,9 @@ const gather = async (state: Joining, update: () => void, signal: AbortSignal) =
 
 	const games: Promise<void>[] = placeId ? [showGame(placeId)] : []
 
+	// format.ts is shared with inject.js, so its ids stay plain numbers until here.
 	if (launch.kind === "follow") {
-		const user = await users.get(launch.userId)
+		const user = await users.get(toUserId(launch.userId))
 		state.followed = user ? `${user.displayName} (@${user.name})` : `User ${launch.userId}`
 		update()
 	}
@@ -244,11 +245,11 @@ const gather = async (state: Joining, update: () => void, signal: AbortSignal) =
 					? await lookUpJoin(launch)
 					: null
 				: launch.kind === "follow"
-					? await lookUpJoin({ kind: "follow", userId: launch.userId })
+					? await lookUpJoin({ kind: "follow", userId: toUserId(launch.userId) })
 					: await lookUpMatch(toPlaceId(launch.placeId), signal)
 	} else if (launch.kind === "follow") {
 		// Their public location costs no join request.
-		const presence = await presenceCache.get(launch.userId, { fresh: true })
+		const presence = await presenceCache.get(toUserId(launch.userId), { fresh: true })
 
 		if (presence?.gameId) {
 			state.jobId = presence.gameId
@@ -281,7 +282,7 @@ const gather = async (state: Joining, update: () => void, signal: AbortSignal) =
 	}
 
 	if (info?.privateServerOwnerId) {
-		const owner = await users.get(info.privateServerOwnerId)
+		const owner = await users.get(toUserId(info.privateServerOwnerId))
 		state.owner = owner ?? null
 	}
 

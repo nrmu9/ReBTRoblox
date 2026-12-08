@@ -1,6 +1,5 @@
 import { dateFormat } from "@/util/date"
 import { asRecord } from "@/api/check"
-import { toUserId, type UserId } from "@/api/ids"
 
 // The page world imports this file too. Code only the content script needs belongs elsewhere to stay out of inject.js.
 
@@ -45,7 +44,7 @@ export type ListKind =
 
 export interface ItemList {
 	kind: ListKind
-	userId: UserId
+	userId: number
 	/** The asset or bundle type when the list holds only one. */
 	typeId: number | null
 	cursor: string
@@ -75,7 +74,7 @@ export const parseListUrl = (href: string, base?: string): ItemList | null => {
 
 		if (match && Number.isSafeInteger(userId) && userId > 0) {
 			const typeId = match[2] ? Number(match[2]) : null
-			return { kind, userId: toUserId(userId), typeId, cursor: url.searchParams.get("cursor") ?? "" }
+			return { kind, userId, typeId, cursor: url.searchParams.get("cursor") ?? "" }
 		}
 	}
 

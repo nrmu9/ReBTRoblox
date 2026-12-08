@@ -24,7 +24,7 @@ import {
 	type ItemsPage,
 } from "@/features/inventory/sortOrder"
 import { assertNever } from "@/util/never"
-import { asBadgeIds, asUserId, type BadgeId, type UserId } from "@/api/ids"
+import { asBadgeIds, asUserId, type BadgeId, toUserId, type UserId } from "@/api/ids"
 
 // Sorting by name needs the whole list. Past MAX_PAGES only the newest are sorted.
 const PAGE_SIZE = 100
@@ -46,7 +46,9 @@ const whole = (key: string) => (json: unknown) => readPage(json, withId(key))
 const byId = whole("id")
 
 const pageOf = (list: ItemList, cursor: string): Promise<Page<unknown>> | null => {
-	const { userId, typeId } = list
+	const { typeId } = list
+	// ItemList comes from a file inject.js shares, which stays clear of ids.ts.
+	const userId = toUserId(list.userId)
 	const limit = PAGE_SIZE
 
 	switch (list.kind) {

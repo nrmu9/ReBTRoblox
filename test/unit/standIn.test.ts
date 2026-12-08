@@ -10,12 +10,11 @@ import {
 	standInUrl,
 	type StandIn,
 } from "@/util/standIn"
-import { toUserId } from "@/api/ids"
 
 test("a stand-in names what it stands for", () => {
 	const standIns: StandIn[] = [
-		{ kind: "avatar", framing: "head", userId: toUserId(2492963061) },
-		{ kind: "avatar", framing: "body", userId: toUserId(1) },
+		{ kind: "avatar", framing: "head", userId: 2492963061 },
+		{ kind: "avatar", framing: "body", userId: 1 },
 		{ kind: "outfit", outfitId: 42 },
 		{ kind: "pending", type: "GameIcon", targetId: 7, size: "150x150", format: "Webp" },
 	]
