@@ -2,7 +2,7 @@ import { isApiError } from "@/api"
 import { runPaced, sendWrite, type RunResult, type WriteAnswer } from "@/features/bulk/run"
 import { delay } from "@/util"
 
-/** More than this in one request errors. */
+/** Roblox rejects more than this per request. */
 export const PER_READ_REQUEST = 20
 const THREADS = 5
 const PAGE_GAP = 500
@@ -73,7 +73,7 @@ export const markAllUnread = async ({
 		totalPages = (await read(0)).totalPages
 		const pages: number[] = []
 
-		// Pages count from 0; asking one past the end only gives an empty page.
+		// Pages count from 0. Asking one past the end returns an empty page.
 		for (let i = 1; i <= totalPages; i++) {
 			pages.push(i)
 		}

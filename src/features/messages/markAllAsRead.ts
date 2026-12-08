@@ -13,7 +13,7 @@ const STOPPED = {
 	cancelled: "Writes are blocked right now.",
 } as const
 
-/** The label is nested a couple of levels down, so write to the node holding the text. */
+/** The label is nested a few levels down. This writes to the node holding the text. */
 export const setButtonLabel = (button: HTMLElement, text: string) => {
 	let target: HTMLElement = button
 
@@ -36,7 +36,7 @@ const setButtonText = (text: string) => {
 	}
 }
 
-// Outlives the feature, so a page reset mid-run can't start a second one.
+// Module scope so a page reset mid-run can't start a second run.
 let running = false
 
 const markAllAsRead = async () => {
@@ -56,7 +56,7 @@ const markAllAsRead = async () => {
 		})
 
 		if (!result.stoppedBy && !result.failed) {
-			// A reload is the only way to make React's list show the read state just written.
+			// Only a reload makes React's list show the new read state.
 			location.reload()
 			return
 		}
@@ -71,7 +71,7 @@ const markAllAsRead = async () => {
 	}
 }
 
-/** Roblox only marks the current page as read; this marks every page. */
+/** Roblox only marks the current page as read. This button marks every page. */
 const addButton = (bar: HTMLElement) => {
 	// The clone carries no React fiber, so the click handler below is its only listener.
 	const native = find<HTMLButtonElement>(bar, "button")

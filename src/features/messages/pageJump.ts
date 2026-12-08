@@ -5,7 +5,7 @@ import { find } from "@/dom/query"
 const INPUT = ".btr-page-jump"
 const LAST_PAGE_ICON = ".private-message-page .icon-filled-chevron-large-right-to-line"
 
-/** The pager labels itself "3 / 18"; the second number is the page count. */
+/** The pager reads like "3 / 18". The second number is the page count. */
 const readTotalPages = (pager: HTMLElement) => {
 	for (let i = 0; i < pager.children.length; i++) {
 		const match = pager.children[i]?.textContent?.match(/^\s*\d+\s*\/\s*(\d+)\s*$/)
@@ -17,7 +17,7 @@ const readTotalPages = (pager: HTMLElement) => {
 	return 0
 }
 
-/** Paging lives in the hash as #!/<tab>?page=N, so keep whichever tab is open. */
+/** Paging lives in the hash as #!/<tab>?page=N. The open tab is kept. */
 const currentTab = () => location.hash.match(/^#!\/([a-z]+)/i)?.[1] ?? "inbox"
 
 // React drives paging off the hash, so setting it is enough to jump.
@@ -54,7 +54,6 @@ const addPageJump = (pager: HTMLElement) => {
 	pager.append(element)
 }
 
-/** A box in the pager to type a page number into. */
 export const pageJumpFeature = defineFeature({
 	id: "messagesPageJump",
 	settings: ["messages.enabled", "messages.pageJump"],

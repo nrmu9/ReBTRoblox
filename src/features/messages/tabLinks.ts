@@ -1,6 +1,6 @@
 import { defineFeature } from "@/runtime/define"
 
-// The sidebar and top bar always name the inbox, which would win over the chosen default tab.
+// The sidebar and top bar always link the inbox, which would override the default tab.
 const NAV = "#navigation-container, #header, .left-nav, nav"
 const INBOX = /\/my\/messages\/?#!\/inbox$/i
 
