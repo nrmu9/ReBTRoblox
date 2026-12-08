@@ -67,7 +67,7 @@ export const findServerInRegion = async (
 		for (const server of answer.servers) {
 			const cached = getCachedServerDetails(server.id)
 
-			if (cached?.location && matchesPick(cached.location, pick)) {
+			if (cached?.kind === "located" && matchesPick(cached.location, pick)) {
 				return { jobId: server.id, location: cached.location }
 			}
 
@@ -91,7 +91,7 @@ export const findServerInRegion = async (
 
 				onChecked(checked)
 
-				if (details.location && matchesPick(details.location, pick)) {
+				if (details.kind === "located" && matchesPick(details.location, pick)) {
 					result.found ??= { jobId, location: details.location }
 				}
 			}

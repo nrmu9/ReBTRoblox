@@ -1,7 +1,7 @@
 import { backgroundScript } from "@/platform/messaging"
 import { btrLocalStorage } from "@/platform/localStorage"
 import type { JoinLookup, ServerAddress, ServerDetails, ServerLocation } from "@/platform/messages"
-import { isUnitedStates } from "@/features/servers/format"
+import { isUnitedStates, locationOf } from "@/features/servers/format"
 import { HOUR, SECOND } from "@/util/time"
 import { JoinStatus } from "@/api/enums"
 
@@ -28,44 +28,14 @@ export const lookupsKept = (): number => answered
 /** Waits this long for the background, which can stop before it answers. */
 const ANSWER_TIMEOUT = 20 * SECOND
 
-const locateServer = (details: ServerAddress): ServerDetails => {
+const resolveServerDetails = (details: ServerAddress): ServerDetails => {
 	if (!details.success) {
-		switch (details.status) {
-			// The card says it is full elsewhere. The region chip stays a region.
-			case JoinStatus.Full:
-			case JoinStatus.ServerFull:
-				return {
-					success: false,
-					status: details.status,
-					statusText: "Unknown",
-					statusTextLong: "Unable to fetch server location: Server is full",
-				}
-			case JoinStatus.Denied:
-				return {
-					success: false,
-					status: details.status,
-					statusText: "Unknown",
-					statusTextLong: "Unable to fetch server location: You do not have access to this place",
-				}
-			case null:
-				return {
-					success: false,
-					status: null,
-					statusText: "Unknown",
-					statusTextLong: "Unable to fetch server location: Roblox did not answer",
-				}
-			default:
-				return {
-					success: false,
-					status: details.status,
-					statusText: "Unknown",
-					statusTextLong: `Unable to fetch server location: Unknown status ${details.status}`,
-				}
-		}
+		return { kind: "refused", status: details.status, message: details.message ?? null }
 	}
 
 	// The background places the address (src/features/servers/locations.ts).
 	const { address, location } = details
+	const info = details.info ? { info: details.info } : {}
 
 	if (!location) {
 		if (__DEV__ && !unplacedAddresses.has(address)) {
@@ -73,25 +43,11 @@ const locateServer = (details: ServerAddress): ServerDetails => {
 			console.warn("[btr] no region for server address", address)
 		}
 
-		return {
-			success: false,
-			address: address,
-			statusText: "Unknown",
-			statusTextLong: `Unknown server address ${address}`,
-		}
+		return { kind: "unplaced", address, ...info }
 	}
 
-	return {
-		success: true,
-		address: address,
-		location: location,
-	}
+	return { kind: "located", address, location, ...info }
 }
-
-const resolveServerDetails = (details: ServerAddress): ServerDetails =>
-	details.success
-		? { ...locateServer(details), ...(details.info ? { info: details.info } : {}) }
-		: { ...locateServer(details), message: details.message ?? null }
 
 const keptFor = (details: ServerAddress) =>
 	details.success ? CACHE_FOUND : details.status === JoinStatus.Ended ? CACHE_ENDED : CACHE_REFUSED
@@ -151,7 +107,7 @@ export const regionLabel = (location: ServerLocation | null | undefined): string
 		: ""
 
 export const getCachedServerLocation = (jobId: string): ServerLocation | null =>
-	getCachedServerDetails(jobId)?.location ?? null
+	locationOf(getCachedServerDetails(jobId)) ?? null
 
 export const getServerDetails = (
 	placeId: number,

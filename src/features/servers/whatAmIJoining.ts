@@ -10,6 +10,8 @@ import {
 	countryName,
 	formatUptime,
 	isUnitedStates,
+	joinInfoOf,
+	locationOf,
 	parseLaunch,
 	SERVER_BLOCK_TEXT,
 	serverBlock,
@@ -72,7 +74,7 @@ const row = (label: string, value: string | Node, className = "") => {
 
 const rowsOf = (state: Joining): HTMLElement[] => {
 	const { launch, details } = state
-	const info = details?.info
+	const info = joinInfoOf(details)
 	const rows: HTMLElement[] = []
 	const isPrivate = launch.kind === "private" || !!info?.privateServerOwnerId
 
@@ -104,7 +106,7 @@ const rowsOf = (state: Joining): HTMLElement[] => {
 		)
 	}
 
-	const region = regionText(details?.location)
+	const region = regionText(locationOf(details))
 	if (region) {
 		rows.push(row("Region", region))
 	}
@@ -128,7 +130,7 @@ const rowsOf = (state: Joining): HTMLElement[] => {
 		rows.push(row("Channel", info.channel))
 	}
 
-	const block = serverBlock(details?.status, details?.message)
+	const block = details?.kind === "refused" ? serverBlock(details.status, details.message) : null
 	if (block && block !== "private") {
 		rows.push(row("Note", SERVER_BLOCK_TEXT[block], "btr-joining-alert"))
 	}
@@ -192,7 +194,7 @@ const lookUpMatch = async (placeId: number, signal: AbortSignal) => {
 
 		details = await lookUpJoin({ kind: "game", placeId })
 
-		if (details.info || !STATUS_WAITING.includes(details.status ?? -1)) {
+		if (details.kind !== "refused" || !STATUS_WAITING.includes(details.status ?? -1)) {
 			break
 		}
 	}
@@ -259,13 +261,13 @@ const gather = async (state: Joining, update: () => void, signal: AbortSignal) =
 		return
 	}
 
-	const info = details?.info
+	const info = joinInfoOf(details)
 	state.details = details
 	state.jobId = info?.jobId ?? state.jobId
 	state.status =
 		info && launch.kind === "game"
 			? "Roblox will most likely put you in this server"
-			: info || details?.location || !details
+			: info || details?.kind === "located" || !details
 				? startingStatus(launch)
 				: "Couldn't look up the server"
 

@@ -13,7 +13,11 @@ const SERVERS_READ = 25
 const RESET_AFTER = 3000
 
 const lookUpLocation = (placeId: number, jobId: string): Promise<ServerLocation | null> =>
-	new Promise((resolve) => getServerDetails(placeId, jobId, (details) => resolve(details.location ?? null)))
+	new Promise((resolve) =>
+		getServerDetails(placeId, jobId, (details) =>
+			resolve(details.kind === "located" ? details.location : null),
+		),
+	)
 
 const smallestServer = async (placeId: number, button: HTMLButtonElement) => {
 	const page = await api.games.servers(

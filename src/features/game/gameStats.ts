@@ -318,8 +318,8 @@ const addRecentServers = async (placeId: number, signal: AbortSignal) => {
 
 		// A server still up answers with where it is; one that has ended does not.
 		getServerDetails(placeId, jobId, (details) => {
-			const full = !details.success && isFullStatus(details.status)
-			const up = details.success || full
+			const full = details.kind === "refused" && isFullStatus(details.status)
+			const up = details.kind === "located" || full
 			show(up ? (full ? "Running, full" : "Still running") : "Ended")
 			join.disabled = !up
 

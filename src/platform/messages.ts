@@ -235,17 +235,12 @@ export interface ServerLocation {
 	country: { name: string; code: string }
 }
 
-export interface ServerDetails {
-	success: boolean
-	status?: number | null
-	address?: string
-	location?: ServerLocation
-	statusText?: string
-	statusTextLong?: string
-	info?: ServerJoinInfo
-	/** Roblox's refusal reason, which tells paid access from a private server. */
-	message?: string | null
-}
+export type ServerDetails =
+	| { kind: "located"; address: string; location: ServerLocation; info?: ServerJoinInfo }
+	/** Roblox gave an address that none of the background's tables place. */
+	| { kind: "unplaced"; address: string; info?: ServerJoinInfo }
+	/** `message` is Roblox's refusal reason, which tells paid access from a private server. */
+	| { kind: "refused"; status: number | null; message: string | null }
 
 export type InjectedName = keyof InjectedFunctions
 

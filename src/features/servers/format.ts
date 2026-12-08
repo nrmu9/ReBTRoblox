@@ -1,7 +1,8 @@
 import { isRecord } from "@/platform/pageInput"
-import type { ServerJoinInfo, ServerLocation } from "@/platform/messages"
+import type { ServerDetails, ServerJoinInfo, ServerLocation } from "@/platform/messages"
 import { DAY, HOUR, MINUTE, SECOND } from "@/util/time"
 import { FULL_STATUSES, JoinStatus } from "@/api/enums"
+import { assertNever } from "@/util/never"
 
 // No browser APIs, so both the content script and the page world can use them.
 
@@ -101,6 +102,43 @@ const AWS = / \(AWS\)$/
 export const countryName = (location: ServerLocation): string => location.country.name.replace(AWS, "")
 
 export const isUnitedStates = (location: ServerLocation): boolean => countryName(location) === "United States"
+
+export const locationOf = (details: ServerDetails | null | undefined): ServerLocation | undefined =>
+	details?.kind === "located" ? details.location : undefined
+
+/** Only a server Roblox gave an address for has join info. */
+export const joinInfoOf = (details: ServerDetails | null | undefined): ServerJoinInfo | undefined =>
+	details && details.kind !== "refused" ? details.info : undefined
+
+export const addressOf = (details: ServerDetails | null | undefined): string | undefined =>
+	details && details.kind !== "refused" ? details.address : undefined
+
+const refusalReason = (status: number | null): string => {
+	switch (status) {
+		// The card says it is full elsewhere. The region chip stays a region.
+		case JoinStatus.Full:
+		case JoinStatus.ServerFull:
+			return "Unable to fetch server location: Server is full"
+		case JoinStatus.Denied:
+			return "Unable to fetch server location: You do not have access to this place"
+		case null:
+			return "Unable to fetch server location: Roblox did not answer"
+		default:
+			return `Unable to fetch server location: Unknown status ${status}`
+	}
+}
+
+/** Why a server has no region, for the region chip's title. */
+export const unlocatedReason = (details: Exclude<ServerDetails, { kind: "located" }>): string => {
+	switch (details.kind) {
+		case "unplaced":
+			return `Unknown server address ${details.address}`
+		case "refused":
+			return refusalReason(details.status)
+		default:
+			return assertNever(details, "server details")
+	}
+}
 
 export const serverBlock = (
 	status: number | null | undefined,

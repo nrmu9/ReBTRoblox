@@ -12,7 +12,7 @@ import {
 	tagPrivateServerRows,
 	useServerVersions,
 } from "@/pageWorld/serverCards"
-import { wantsServerLookups } from "@/features/servers/format"
+import { joinInfoOf, wantsServerLookups } from "@/features/servers/format"
 import type { ServerCardProps } from "@/pageWorld/serverCards"
 import { fields, isElement, str } from "@/pageWorld/types"
 import type { ServerDetails } from "@/platform/messages"
@@ -650,7 +650,7 @@ export const serversFunctions = {
 						const known = regionOf()
 
 						setDetails(known)
-						if (!known?.location && !known?.info && jobId) {
+						if (known?.kind !== "located" && !joinInfoOf(known) && jobId) {
 							// The content script drops a missing place id.
 							contentScript.send("getServerRegion", placeId as number, jobId)
 						}

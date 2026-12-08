@@ -16,6 +16,7 @@ import {
 	versionPasses,
 	type UptimeChoice,
 } from "@/features/servers/filterRules"
+import { joinInfoOf, locationOf } from "@/features/servers/format"
 import { must } from "@/util"
 import type { BtrClass } from "@/ui/types"
 
@@ -132,17 +133,18 @@ const addFilters = (
 			const item = must(items[index], "server")
 			const jobId = item.querySelector<HTMLElement>("[data-btr-instance-id]")?.dataset["btrInstanceId"]
 			const details = jobId ? getCachedServerDetails(jobId) : null
-			const label = regionLabel(details?.location)
+			const label = regionLabel(locationOf(details))
+			const info = joinInfoOf(details)
 
 			if (label) {
 				regions.add(label)
 			}
 
-			if (details?.info?.placeVersion) {
-				versionsSeen.add(details.info.placeVersion)
+			if (info?.placeVersion) {
+				versionsSeen.add(info.placeVersion)
 			}
 
-			rows.push({ item, label, info: details?.info })
+			rows.push({ item, label, info })
 		}
 
 		const uptimeChoice: UptimeChoice =

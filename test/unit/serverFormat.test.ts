@@ -12,6 +12,10 @@ import {
 	isFullStatus,
 	isUnitedStates,
 	countryName,
+	addressOf,
+	joinInfoOf,
+	locationOf,
+	unlocatedReason,
 } from "@/features/servers/format"
 
 test("both of Roblox's full statuses read as full", () => {
@@ -102,6 +106,54 @@ test("join statuses say why a server can't be joined", () => {
 	assert.equal(serverBlock(12, null), "denied")
 	assert.equal(serverBlock(2), null)
 	assert.equal(serverBlock(null), null)
+})
+
+test("a server without a region says why, and only answered servers carry an address", () => {
+	const info = {
+		jobId: "job",
+		placeId: 1,
+		dataCenterId: 2,
+		placeVersion: 3,
+		startedAt: null,
+		rccVersion: null,
+		channel: null,
+		privateServerOwnerId: null,
+	}
+	const location = { city: "Paris", country: { name: "France", code: "FR" } }
+
+	const located = { kind: "located", address: "1.2.3.4", location, info } as const
+	const unplaced = { kind: "unplaced", address: "5.6.7.8" } as const
+	const refused = { kind: "refused", status: 12, message: null } as const
+
+	assert.equal(locationOf(located), location)
+	assert.equal(locationOf(unplaced), undefined)
+	assert.equal(locationOf(null), undefined)
+	assert.equal(joinInfoOf(located), info)
+	assert.equal(joinInfoOf(refused), undefined)
+	assert.equal(addressOf(unplaced), "5.6.7.8")
+	assert.equal(addressOf(refused), undefined)
+
+	assert.equal(unlocatedReason(unplaced), "Unknown server address 5.6.7.8")
+	assert.equal(
+		unlocatedReason({ kind: "refused", status: 6, message: null }),
+		"Unable to fetch server location: Server is full",
+	)
+	assert.equal(
+		unlocatedReason({ kind: "refused", status: 22, message: null }),
+		"Unable to fetch server location: Server is full",
+	)
+	assert.equal(
+		unlocatedReason(refused),
+		"Unable to fetch server location: You do not have access to this place",
+	)
+	assert.equal(
+		unlocatedReason({ kind: "refused", status: null, message: null }),
+		"Unable to fetch server location: Roblox did not answer",
+	)
+	assert.equal(
+		unlocatedReason({ kind: "refused", status: 5, message: null }),
+		"Unable to fetch server location: Unknown status 5",
+	)
 })
 
 test("a join turned away below the max reads as held, not as a wrong count", () => {

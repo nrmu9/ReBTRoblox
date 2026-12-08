@@ -2,11 +2,14 @@ import { reactHook, type GlobalState } from "@/pageWorld/react"
 import { isElement, type ReactElement } from "@/pageWorld/types"
 import type { ServerDetails } from "@/platform/messages"
 import {
+	addressOf,
 	formatUptime,
 	fullBlock,
+	joinInfoOf,
 	performanceOf,
 	SERVER_BLOCK_TEXT,
 	serverBlock,
+	unlocatedReason,
 	type ServerBlock,
 } from "@/features/servers/format"
 import {
@@ -87,7 +90,7 @@ const versionRange = () =>
 	(versionState ??= reactHook.createGlobalState({ newest: 0, oldest: 0 } satisfies VersionRange))
 
 export const noteServerVersion = (details: ServerDetails | null | undefined) => {
-	const version = details?.info?.placeVersion
+	const version = joinInfoOf(details)?.placeVersion
 
 	if (!version) {
 		return
@@ -181,7 +184,7 @@ const blockOf = (
 	details: ServerDetails | null,
 	options: CardOptions,
 ): ServerBlock | null => {
-	const block = serverBlock(details?.status, details?.message)
+	const block = details?.kind === "refused" ? serverBlock(details.status, details.message) : null
 	const { maxPlayers = 0, currentPlayersCount = 0 } = props
 	const full = fullBlock(currentPlayersCount, maxPlayers, block === "full")
 
@@ -203,7 +206,7 @@ const infoLines = (
 	block: ServerBlock | null,
 ) => {
 	const lines: unknown[] = []
-	const info = details?.info
+	const info = joinInfoOf(details)
 
 	if (options.uptime && info?.startedAt) {
 		lines.push(
@@ -254,18 +257,17 @@ const infoLines = (
 }
 
 const regionChip = (details: ServerDetails | null, countryOnly: boolean) => {
-	const location = details?.location
-
-	if (!location) {
+	if (details?.kind !== "located") {
 		return chip(
 			"region",
-			details?.statusTextLong ?? "Looking up where this server is",
+			details ? unlocatedReason(details) : "Looking up where this server is",
 			icon("filled-globe-simplified"),
-			label(details ? (details.statusText ?? "Unknown") : "Loading"),
+			label(details ? "Unknown" : "Loading"),
 		)
 	}
 
-	const title = placeTitle(location) + (details.address ? ` (${details.address})` : "")
+	const { location, address } = details
+	const title = placeTitle(location) + (address ? ` (${address})` : "")
 	return chip("region", title, flag(location.country.code), label(placeName(location, countryOnly)))
 }
 
@@ -427,13 +429,13 @@ const extendServerId = (
 	}
 
 	if (options.address) {
-		const dataCenter = details?.info?.dataCenterId
+		const dataCenter = joinInfoOf(details)?.dataCenterId
 
 		insertAfter(id, [
 			h(
 				"div",
 				{ key: "btr-server-address", className: "btr-server-address text-info xsmall" },
-				h("span", { title: "Server IP" }, details?.address ?? "---"),
+				h("span", { title: "Server IP" }, addressOf(details) ?? "---"),
 				h("span", { title: "Datacenter ID" }, dataCenter ? `DC ${dataCenter}` : "---"),
 			),
 		])
