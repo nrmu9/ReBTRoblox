@@ -13,7 +13,7 @@ import {
 	str,
 	type Read,
 } from "@/api/check"
-import type { UniverseId } from "@/api/ids"
+import { asGamePassId, type GamePassId, type UniverseId } from "@/api/ids"
 import { defineEndpoint } from "@/api/endpoint"
 import { readEconomyCreator } from "@/api/endpoints/economy"
 
@@ -23,7 +23,7 @@ const APIS = "https://apis.roblox.com"
 
 const readPassInfo = shape({
 	/** The pass id. */
-	TargetId: asId,
+	TargetId: asGamePassId,
 	Name: opt(str, ""),
 	Description: opt(str, ""),
 	IsForSale: opt(bool, false),
@@ -52,7 +52,7 @@ const readDiscountDetail = shape({
 export type DiscountDetail = Read<typeof readDiscountDetail>
 
 const readGamePass = shape({
-	id: asId,
+	id: asGamePassId,
 	name: opt(str, ""),
 	displayName: opt(str, ""),
 	price: opt(asCount, null),
@@ -148,7 +148,7 @@ export type ShopOffers = Read<typeof readShopOffers>
 export const store = {
 	/** Chrome applies the page's CORS to content scripts, so only the background can read this. */
 	passInfo: defineEndpoint({
-		url: (p: { passId: number }) => `${APIS}/game-passes/v1/game-passes/${p.passId}/product-info`,
+		url: (p: { passId: GamePassId }) => `${APIS}/game-passes/v1/game-passes/${p.passId}/product-info`,
 		parse: readPassInfo,
 	}),
 

@@ -7,7 +7,7 @@ import type { BundleDetails } from "@/api/endpoints/catalog"
 import type { AssetDetails } from "@/api/endpoints/economy"
 import type { PassInfo } from "@/api/endpoints/store"
 import type { GameThumbnails, ThumbnailSize } from "@/api/endpoints/thumbnails"
-import type { AssetId, BadgeId, BundleId, UniverseId } from "@/api/ids"
+import type { AssetId, BadgeId, BundleId, GamePassId, UniverseId } from "@/api/ids"
 import { MINUTE, SECOND } from "@/util/time"
 
 // Each feature on an item page asks for its details. A short cache lets them share one answer.
@@ -44,7 +44,9 @@ export const bundleDetails: ById<BundleId, BundleDetails> = byId((bundleId) =>
 	api.catalog.bundle({ bundleId }),
 )
 
-export const passInfo: ById<number, PassInfo> = byId((passId) => inBackground("store.passInfo", { passId }))
+export const passInfo: ById<GamePassId, PassInfo> = byId((passId) =>
+	inBackground("store.passInfo", { passId }),
+)
 
 interface ShotsRequest {
 	universeId: UniverseId

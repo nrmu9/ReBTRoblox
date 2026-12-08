@@ -11,8 +11,9 @@ export type UserId = number & { readonly __brand: "UserId" }
 export type BundleId = number & { readonly __brand: "BundleId" }
 export type GroupId = number & { readonly __brand: "GroupId" }
 export type BadgeId = number & { readonly __brand: "BadgeId" }
+export type GamePassId = number & { readonly __brand: "GamePassId" }
 
-type BrandedId = UniverseId | PlaceId | UserId | AssetId | BundleId | GroupId | BadgeId
+type BrandedId = UniverseId | PlaceId | UserId | AssetId | BundleId | GroupId | BadgeId | GamePassId
 
 /** Types a number as the id it is known to be. Checks nothing. */
 const brand = <T extends BrandedId>(id: number): T => id as T
@@ -36,6 +37,7 @@ export const toAssetId = brand<AssetId>
 export const toBundleId = brand<BundleId>
 export const toGroupId = brand<GroupId>
 export const toBadgeId = brand<BadgeId>
+export const toGamePassId = brand<GamePassId>
 
 export const asUniverseId = reader<UniverseId>()
 export const asPlaceId = reader<PlaceId>()
@@ -44,6 +46,7 @@ export const asAssetId = reader<AssetId>()
 export const asBundleId = reader<BundleId>()
 export const asGroupId = reader<GroupId>()
 export const asBadgeId = reader<BadgeId>()
+export const asGamePassId = reader<GamePassId>()
 
 /** Sent as a number or as a string of digits. */
 export const looseUniverseId = looseReader<UniverseId>()

@@ -10,6 +10,7 @@ import { applyPageStyles, rememberPageStyles } from "@/features/privateGames/sty
 import { loggedInUserPromise } from "@/runtime/user"
 import { req } from "@/dom/query"
 import { CreatorType } from "@/api/enums"
+import { type GamePassId, toGamePassId } from "@/api/ids"
 
 // Roblox shows its error page for a pass of a hidden game. The pass's product info still loads.
 
@@ -24,7 +25,7 @@ interface PassInfo {
 	creator: { id: number; name: string; type: CreatorType } | null
 }
 
-const getPassInfo = async (passId: number): Promise<PassInfo | null> => {
+const getPassInfo = async (passId: GamePassId): Promise<PassInfo | null> => {
 	const info = await passInfo.get(passId)
 
 	if (!info || info.TargetId !== passId) {
@@ -188,7 +189,7 @@ const buildPage = (passId: number, pass: PassInfo, icon: string | null, owned: b
 
 let renderedPass: number | null = null
 
-const renderGamePass = async (passId: number, signal: AbortSignal) => {
+const renderGamePass = async (passId: GamePassId, signal: AbortSignal) => {
 	if (renderedPass === passId) {
 		return
 	}
@@ -234,7 +235,7 @@ export const privateGamePassFeature = defineFeature({
 		if (category === "game-pass") {
 			ctx.watch(
 				ERROR_CONTENT,
-				() => void renderGamePass(Number.parseInt(itemId ?? "", 10), ctx.signal),
+				() => void renderGamePass(toGamePassId(Number.parseInt(itemId ?? "", 10)), ctx.signal),
 				{
 					once: true,
 				},
