@@ -1,3 +1,4 @@
+import { getUnknown } from "@/util/unknown"
 import type {
 	BackgroundMessage,
 	InitArgs,
@@ -267,7 +268,7 @@ export const injectScript = {
 			const all: PageListener[] = (listeners = this.messageListeners[name] = [])
 
 			document.addEventListener(`btroblox/content/${name}`, (ev: Event) => {
-				const sent = pageArguments((ev as CustomEvent<unknown>).detail)
+				const sent = pageArguments(getUnknown(ev, "detail"))
 
 				if (!sent) {
 					return

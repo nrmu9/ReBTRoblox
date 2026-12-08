@@ -40,11 +40,11 @@ export function onMouseEnter(
 
 	let hovering = false
 
-	on(element, "mouseover", selector, (event: Event) => {
+	on(element, "mouseover", selector, (event) => {
 		if (!hovering) {
 			hovering = true
 
-			const currentTarget = event.currentTarget as HTMLElement
+			const currentTarget = event.currentTarget
 			on(
 				currentTarget,
 				"mouseleave",

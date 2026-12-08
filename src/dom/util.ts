@@ -116,7 +116,11 @@ export const trapScroll = (root: HTMLElement, options: { covers?: boolean } = {}
 			const vertical = Math.abs(ev.deltaY) >= Math.abs(ev.deltaX)
 			const delta = vertical ? ev.deltaY : ev.deltaX
 
-			for (let element = ev.target as Element | null; element; element = element.parentElement) {
+			for (
+				let element = ev.target instanceof Element ? ev.target : null;
+				element;
+				element = element.parentElement
+			) {
 				if (element instanceof HTMLElement && canScrollBy(element, delta, vertical)) {
 					return
 				}

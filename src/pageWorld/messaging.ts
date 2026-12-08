@@ -1,3 +1,4 @@
+import { getUnknown } from "@/util/unknown"
 import type { InjectEvents, PageEvents } from "@/platform/messages"
 
 type Listener = (...args: unknown[]) => void
@@ -17,7 +18,7 @@ export const contentScript = {
 			const all: Listener[] = (listeners = this.messageListeners[action] = [])
 
 			document.addEventListener(`btroblox/inject/${action}`, (ev) => {
-				const detail = (ev as CustomEvent<unknown>).detail
+				const detail = getUnknown(ev, "detail")
 				const args = Array.isArray(detail) ? detail : []
 
 				for (let i = all.length; i--;) {

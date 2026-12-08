@@ -1,3 +1,4 @@
+import { getUnknown } from "@/util/unknown"
 import { isSettingsPage, type SettingsPageName } from "@/features/settingsPanel/pageNames"
 
 /** Custom DOM events the content script sends itself on document. */
@@ -31,7 +32,7 @@ export const listen = <K extends BtrEventName>(
 	document.addEventListener(
 		type,
 		(event) => {
-			const detail = PARSE[type]((event as CustomEvent<unknown>).detail)
+			const detail = PARSE[type](getUnknown(event, "detail"))
 
 			if (detail !== null) {
 				fn(detail)

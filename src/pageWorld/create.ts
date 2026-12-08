@@ -1,3 +1,4 @@
+import { closestTo } from "@/dom/query"
 import type { InjectedTable } from "@/pageWorld/functions"
 import { onSet, hijackFunction } from "@/pageWorld/hooks"
 import { contentScript } from "@/pageWorld/messaging"
@@ -174,15 +175,12 @@ export const createFunctions = {
 		const MenuItem = (children: string) => jsxOf(objects)(objects.Mui.MenuItem, { children })
 
 		document.addEventListener("click", (ev) => {
-			const anchor =
-				(ev.target as HTMLElement).nodeName === "A"
-					? ev.target
-					: (ev.target as HTMLElement).closest("a")
+			const anchor = closestTo(ev.target, "a")
 
-			if ((anchor as HTMLElement | null)?.classList.contains("btr-next-anchor")) {
+			if (anchor?.classList.contains("btr-next-anchor")) {
 				if (!ev.shiftKey && !ev.ctrlKey && window.next?.router) {
 					ev.preventDefault()
-					window.next?.router.push((anchor as HTMLAnchorElement).href)
+					window.next?.router.push(anchor.href)
 				}
 			}
 		})

@@ -523,7 +523,7 @@ export const toErrorName = (value: unknown): PasskeyErrorName => {
 }
 
 export const readDetail = (event: Event): unknown => {
-	const detail: unknown = (event as CustomEvent<unknown>).detail
+	const detail = getUnknown(event, "detail")
 
 	try {
 		return typeof detail === "string" && detail.length <= MAX_DETAIL ? JSON.parse(detail) : null

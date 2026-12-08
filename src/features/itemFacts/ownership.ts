@@ -32,7 +32,7 @@ export const showOwnership = async (
 	}
 
 	const userId = await loggedInUserPromise
-	let shown = { acquired: null as number | null, equipped: null as number | null }
+	let shown: { acquired: number | null; equipped: number | null } = { acquired: null, equipped: null }
 
 	await refreshInventoryTimes(userId, (index) => {
 		const times = ownedTimes(index, key)

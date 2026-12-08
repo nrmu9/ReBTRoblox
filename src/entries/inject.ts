@@ -1,3 +1,4 @@
+import { closestTo } from "@/dom/query"
 import { angularHook } from "@/pageWorld/angular"
 import { setHealthOwner } from "@/pageWorld/health"
 import { contentScript } from "@/pageWorld/messaging"
@@ -153,7 +154,8 @@ const startInject = () => {
 
 	// This world outlives an extension reload. The content script that drew the notice doesn't.
 	document.addEventListener("click", (ev) => {
-		const close = (ev.target as Element | null)?.closest?.(
+		const close = closestTo(
+			ev.target,
 			".btr-whatsnew-close, .btr-whatsnew-done, .btr-activity-toast-dismiss, .btr-unfriend-close",
 		)
 
