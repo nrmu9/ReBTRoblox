@@ -32,7 +32,6 @@ export type IconName =
 
 export type Icon = `${"regular" | "filled"}-${IconName}`
 
-/** The sizes Roblox's icon tokens come in. */
 export type IconSize = "small" | "medium" | "large"
 
 export const iconClass = (icon: Icon, size: IconSize): string =>

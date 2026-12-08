@@ -46,7 +46,6 @@ export const tabStops = (root: ParentNode): HTMLElement[] =>
 			element.getClientRects().length > 0,
 	)
 
-/** Keeps Tab and Shift+Tab inside root until the signal aborts. */
 export const trapFocus = (root: HTMLElement, signal: AbortSignal): void => {
 	root.addEventListener(
 		"keydown",
