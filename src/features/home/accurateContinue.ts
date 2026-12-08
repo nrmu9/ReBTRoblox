@@ -7,7 +7,6 @@ import { injectScript } from "@/platform/messaging"
 import { SETTINGS } from "@/platform/settings"
 import {
 	orderByRecent,
-	parseRecentGames,
 	recentGamesOf,
 	shortCount,
 	votePercent,
@@ -170,7 +169,7 @@ export const initAccurateContinue = (): void => {
 		}
 	}
 
-	injectScript.listen("continueOrder", (list) => setGames(parseRecentGames(list)))
+	injectScript.listen("continueOrder", setGames)
 
 	injectScript.send("replayContinueOrder")
 

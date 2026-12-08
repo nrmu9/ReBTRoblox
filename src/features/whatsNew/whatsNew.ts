@@ -65,10 +65,10 @@ export const whatsNewFeature = defineFeature({
 
 		// Dev builds: btrWhatsNew() or btrWhatsNew("4.3.0") in the page console. Nothing is stored.
 		if (__DEV__) {
-			injectScript.listen("devWhatsNew", (from: unknown) => {
+			injectScript.listen("devWhatsNew", (from) => {
 				void loadShow().then((show) => {
 					loaded = true
-					show.showSince(typeof from === "string" ? from : null)
+					show.showSince(from)
 				})
 			})
 		}

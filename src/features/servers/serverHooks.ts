@@ -1,6 +1,5 @@
 import { defineFeature } from "@/runtime/define"
 import { injectScript } from "@/platform/messaging"
-import { isId, isKey } from "@/platform/pageInput"
 import { getServerDetails } from "@/features/servers/serverDetails"
 import { wantsServerLookups } from "@/features/servers/format"
 
@@ -39,7 +38,7 @@ export const serverRegionsFeature = defineFeature({
 		const requesting = new Set<string>()
 
 		injectScript.listen("getServerRegion", (placeId, jobId) => {
-			if (!isId(placeId) || !isKey(jobId, 64) || requesting.has(jobId)) {
+			if (requesting.has(jobId)) {
 				return
 			}
 			requesting.add(jobId)

@@ -170,10 +170,6 @@ export const allowFriendsOnNewServers = () => {
 	injectScript.call("watchPrivateServerCreation")
 
 	injectScript.listen("privateServerCreated", async (vipServerId) => {
-		if (!isId(vipServerId)) {
-			return
-		}
-
 		const result = await setFriendsAllowed(vipServerId, true)
 		toast(
 			result.ok

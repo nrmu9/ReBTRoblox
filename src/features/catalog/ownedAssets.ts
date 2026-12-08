@@ -6,7 +6,6 @@ import { btrLocalStorage } from "@/platform/localStorage"
 import { loggedInUser } from "@/runtime/user"
 import { delay } from "@/util"
 import { api } from "@/api"
-import { isId } from "@/api/check"
 import { MINUTE, SECOND } from "@/util/time"
 
 type Changes = Record<string, boolean>
@@ -416,10 +415,6 @@ const listenForCards = () => {
 	let pending: number[] | null = null
 
 	injectScript.listen("checkOwnedAsset", (assetId) => {
-		if (!isId(assetId)) {
-			return
-		}
-
 		if (!pending) {
 			const batch: number[] = (pending = [])
 

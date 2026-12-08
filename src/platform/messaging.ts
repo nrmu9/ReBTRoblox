@@ -1,6 +1,5 @@
 import type {
 	BackgroundMessage,
-	FromPage,
 	InitArgs,
 	InjectEvents,
 	InjectedName,
@@ -11,6 +10,7 @@ import type {
 	Responder,
 } from "@/platform/messages"
 import type { InjectedFunctions } from "@/pageWorld/functions"
+import { PAGE_EVENT_READERS, type PageEventArgs } from "@/platform/pageEvents"
 import { SECOND } from "@/util/time"
 
 /** Firefox only. */
@@ -252,10 +252,10 @@ export const injectScript = {
 		document.dispatchEvent(new CustomEvent(`btroblox/inject/${action}`, { detail: forPage(args) }))
 	},
 
-	/** Any page script can send these, so every argument needs a check from src/platform/pageInput.ts. */
+	/** Any page script can send these. Each is read by its reader in src/platform/pageEvents.ts first. */
 	listen<K extends keyof PageEvents>(
 		action: K,
-		callback: (...args: FromPage<PageEvents[K]>) => void,
+		callback: (...args: PageEventArgs<K>) => void,
 		{ signal }: { signal?: AbortSignal | undefined } = {},
 	): () => void {
 		if (signal?.aborted) {
@@ -268,7 +268,9 @@ export const injectScript = {
 			const all: PageListener[] = (listeners = this.messageListeners[action] = [])
 
 			document.addEventListener(`btroblox/content/${action}`, (ev: Event) => {
-				const args = pageArguments((ev as CustomEvent<unknown>).detail)
+				const sent = pageArguments((ev as CustomEvent<unknown>).detail)
+				const read: (values: readonly unknown[]) => unknown[] | null = PAGE_EVENT_READERS[action]
+				const args = sent && read(sent)
 
 				if (!args) {
 					return

@@ -3,7 +3,6 @@ import { deferredPromise } from "@/util/deferred"
 import { delay } from "@/util/delay"
 import { isNewShell } from "@/dom/hydration"
 import { injectScript } from "@/platform/messaging"
-import { isId, isRecord } from "@/platform/pageInput"
 import { ready } from "@/util"
 import { waitFor } from "@/dom/watch"
 import { MINUTE, SECOND } from "@/util/time"
@@ -65,11 +64,9 @@ export const watchCreateSignedInUser = (wait: (ms: number) => Promise<void> = de
 		}
 	}
 
-	injectScript.listen("onFirstAuth", (json) => {
-		const userId = isRecord(json) ? json["id"] : null
-
-		// An error says nothing about who is signed in.
-		if (isId(userId)) {
+	// An error answer says nothing about who is signed in.
+	injectScript.listen("onFirstAuth", (userId) => {
+		if (userId !== null) {
 			found(userId)
 		}
 	})

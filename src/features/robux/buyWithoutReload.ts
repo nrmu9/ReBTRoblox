@@ -3,9 +3,7 @@ import { loggedInUserPromise } from "@/runtime/user"
 import { html } from "@/dom/html"
 import { findAll } from "@/dom/query"
 import { injectScript } from "@/platform/messaging"
-import { isCount, isId, isKey, isOneOf } from "@/platform/pageInput"
 import { getBalance, onBalance } from "@/features/robux/balance"
-import { PURCHASE_KINDS } from "@/features/robux/purchaseResult"
 
 // The header refetches the balance once the page world asks it to.
 const BALANCE_WAIT_MS = 6000
@@ -107,14 +105,6 @@ const syncDialogBalance = (userId: number, price: number) => {
 
 export const initBuyWithoutReload = (userId: number): void => {
 	injectScript.listen("purchaseClosed", (token, kind, id, price) => {
-		if (!isId(token) || !isOneOf(kind, PURCHASE_KINDS) || !isKey(id, 64)) {
-			return
-		}
-
-		if (!isCount(price)) {
-			return
-		}
-
 		// Collectibles are catalog items. The page world refreshes their page itself.
 		let matched = false
 

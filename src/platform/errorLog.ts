@@ -1,6 +1,5 @@
 import { storage } from "@/platform/extensionStorage"
 import { backgroundScript, contentScript, injectScript } from "@/platform/messaging"
-import { isKey, isText } from "@/platform/pageInput"
 import { MINUTE } from "@/util/time"
 import { getUnknown, readUnknown } from "@/util/unknown"
 
@@ -217,12 +216,10 @@ export const startErrorLog = (where: "content" | "background") => {
 
 	// Only the content script hears about page side hooks that fail.
 	if (where === "content") {
-		injectScript.listen("injectError", (name: unknown, stack: unknown) => {
-			if (isKey(name) && isText(stack, 2000)) {
-				const error = new Error(`${name} failed`)
-				error.stack = stack
-				logError("page", error)
-			}
+		injectScript.listen("injectError", (name, stack) => {
+			const error = new Error(`${name} failed`)
+			error.stack = stack
+			logError("page", error)
 		})
 	}
 

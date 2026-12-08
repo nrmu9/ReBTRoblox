@@ -64,10 +64,6 @@ export const startRateLimitNotice = (): void => {
 
 	// Dev builds: btrRateLimit(seconds) in the page console.
 	if (__DEV__) {
-		injectScript.listen("devRateLimit", (seconds: unknown) => {
-			if (typeof seconds === "number" && seconds > 0) {
-				devHold(Math.min(seconds, 300))
-			}
-		})
+		injectScript.listen("devRateLimit", (seconds) => devHold(Math.min(seconds, 300)))
 	}
 }

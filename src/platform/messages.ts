@@ -314,5 +314,3 @@ export interface PageEvents {
 	/** Null removes it. */
 	localSet: [key: string, value: unknown]
 }
-
-export type FromPage<T extends unknown[]> = { [I in keyof T]: unknown }

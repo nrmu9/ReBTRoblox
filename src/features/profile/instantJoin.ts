@@ -45,11 +45,9 @@ const onLivePresence = (handler: (presence: RobloxPresence) => void, signal: Abo
 	if (!listeningLive) {
 		listeningLive = true
 		injectScript.listen("robloxPresenceLive", (presences) => {
-			if (Array.isArray(presences)) {
-				for (const presence of presences.flatMap((entry) => readPresence(entry) ?? [])) {
-					for (const handle of livePresence) {
-						handle(presence)
-					}
+			for (const presence of presences.flatMap((entry) => readPresence(entry) ?? [])) {
+				for (const handle of livePresence) {
+					handle(presence)
 				}
 			}
 		})

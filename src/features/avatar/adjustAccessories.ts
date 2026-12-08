@@ -3,7 +3,6 @@ import { trapScroll } from "@/dom/util"
 import { defineFeature } from "@/runtime/define"
 import { leave } from "@/dom/leave"
 import { injectScript } from "@/platform/messaging"
-import { isFlag, isId, isRecord, isText } from "@/platform/pageInput"
 import { api, orNull } from "@/api"
 import type { AvatarRules } from "@/api/endpoints/avatar"
 import { on } from "@/dom/events"
@@ -31,32 +30,6 @@ export interface Worn {
 	assetTypeName: string
 	meta: Meta | null
 }
-
-const isVector = (value: unknown): value is Vector =>
-	isRecord(value) &&
-	[value["X"], value["Y"], value["Z"]].every((n) => typeof n === "number" && Number.isFinite(n))
-
-const isMeta = (value: unknown): value is Meta =>
-	isRecord(value) &&
-	isVector(value["position"]) &&
-	isVector(value["rotation"]) &&
-	isVector(value["scale"]) &&
-	typeof value["version"] === "number"
-
-const wornList = (list: unknown): Worn[] =>
-	Array.isArray(list)
-		? list
-				.slice(0, 100)
-				.filter(
-					(item): item is Worn =>
-						isRecord(item) &&
-						isId(item["id"]) &&
-						isText(item["name"]) &&
-						isId(item["assetTypeId"]) &&
-						isText(item["assetTypeName"]) &&
-						(item["meta"] === null || isMeta(item["meta"])),
-				)
-		: []
 
 interface Range {
 	min: number
@@ -340,10 +313,10 @@ const initAdjustAccessories = () => {
 	}
 
 	listening = true
-	injectScript.listen("adjustOpen", (list) => openPanel(wornList(list)))
+	injectScript.listen("adjustOpen", (list) => openPanel(list))
 
 	injectScript.listen("adjustWorn", (list) => {
-		lastList = wornList(list)
+		lastList = list
 
 		if (panel && !panel.querySelector("input:active")) {
 			void render(lastList)
@@ -351,10 +324,6 @@ const initAdjustAccessories = () => {
 	})
 
 	injectScript.listen("adjustResult", (assetId, ok) => {
-		if (!isId(assetId) || !isFlag(ok)) {
-			return
-		}
-
 		setStatus(assetId, ok ? "Saved" : "Roblox didn't take that change", !ok)
 
 		if (!ok) {

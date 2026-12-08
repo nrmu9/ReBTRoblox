@@ -1,5 +1,4 @@
 import { users } from "@/api/cache"
-import { isKey } from "@/platform/pageInput"
 import { api, isApiError, orNull } from "@/api"
 import type { ChatMessage, ChatPage } from "@/api/endpoints/chat"
 import { delay } from "@/util"
@@ -161,10 +160,8 @@ const jumpTo = (conversationId: string, messageId: string): Promise<boolean> =>
 		if (!listening) {
 			listening = true
 			injectScript.listen("chatJumpDone", (conversation, message, ok) => {
-				if (isKey(conversation) && isKey(message)) {
-					jumps.get(`${conversation}:${message}`)?.(ok === true)
-					jumps.delete(`${conversation}:${message}`)
-				}
+				jumps.get(`${conversation}:${message}`)?.(ok)
+				jumps.delete(`${conversation}:${message}`)
 			})
 		}
 

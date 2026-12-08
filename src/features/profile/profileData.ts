@@ -1,11 +1,6 @@
 import { injectScript } from "@/platform/messaging"
 import { pageSignal } from "@/runtime/page"
-import {
-	readProfile,
-	type ProfileComponent,
-	type ProfileComponents,
-	type ProfileJson,
-} from "@/api/endpoints/profiles"
+import type { ProfileComponent, ProfileComponents, ProfileJson } from "@/api/endpoints/profiles"
 
 export type { ProfileJson }
 
@@ -46,13 +41,7 @@ const listen = () => {
 	listening = true
 
 	// Merged per profile by the page world (src/pageWorld/profile.ts).
-	injectScript.listen("profileData", (value: unknown) => {
-		const json = readProfile(value)
-
-		if (!json) {
-			return
-		}
-
+	injectScript.listen("profileData", (json) => {
 		sent[String(json.profileId)] = json
 
 		// A check removes itself, which a Set's iterator allows.

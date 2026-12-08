@@ -1,7 +1,6 @@
 import { api, callApi, guardWrite, isApiError, orNull } from "@/api"
 import { thumbnails } from "@/api/cache"
 import { injectScript } from "@/platform/messaging"
-import { isText } from "@/platform/pageInput"
 import { btrLocalStorage } from "@/platform/localStorage"
 import {
 	lookBackSince,
@@ -171,10 +170,6 @@ const listen = () => {
 
 	listening = true
 	injectScript.listen("robuxPostAnswer", (requestId, status, json) => {
-		if (!isText(requestId, 100) || typeof status !== "number" || !isText(json, 100_000)) {
-			return
-		}
-
 		const resolve = waiting.get(requestId)
 
 		if (!resolve) {

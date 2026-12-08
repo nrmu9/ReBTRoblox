@@ -306,7 +306,7 @@ const initInventorySearch = (signal: AbortSignal): void => {
 }
 
 // injectScript listeners can't be removed, so they are added once.
-let mounted: { onWorn: (ids: unknown) => void } | null = null
+let mounted: { onWorn: (ids: readonly number[]) => void } | null = null
 let listening = false
 
 const listenToPage = () => {
@@ -564,12 +564,8 @@ const mountSearch = (tabContent: HTMLElement, userId: number, signal: AbortSigna
 	moreObserver.observe(more)
 
 	const self = {
-		onWorn(ids: unknown) {
-			if (!Array.isArray(ids)) {
-				return
-			}
-
-			worn = new Set(ids.filter(isId))
+		onWorn(ids: readonly number[]) {
+			worn = new Set(ids)
 
 			for (const [id, card] of cards) {
 				showWorn(card, id)

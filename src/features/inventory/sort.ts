@@ -4,7 +4,6 @@ import { awarded } from "@/api/cache"
 import { html } from "@/dom/html"
 import { req } from "@/dom/query"
 import { injectScript } from "@/platform/messaging"
-import { isId } from "@/platform/pageInput"
 import { SETTINGS } from "@/platform/settings"
 import { defineFeature, type FeatureContext } from "@/runtime/define"
 import { formatNumber } from "@/util"
@@ -126,14 +125,10 @@ const wholeList = (list: ItemList, onCount: (count: number) => void) => {
 	return found
 }
 
-const showBadgeDates = async (userId: unknown, badgeIds: unknown) => {
-	if (!isId(userId) || !Array.isArray(badgeIds)) {
-		return
-	}
-
+const showBadgeDates = async (userId: number, badgeIds: readonly number[]) => {
 	const dates: Record<string, string> = {}
 
-	for (const [badgeId, date] of await awarded.getMany(userId, badgeIds.filter(isId))) {
+	for (const [badgeId, date] of await awarded.getMany(userId, badgeIds)) {
 		if (date) {
 			dates[`badge:${badgeId}`] = date
 		}
@@ -144,7 +139,7 @@ const showBadgeDates = async (userId: unknown, badgeIds: unknown) => {
 	}
 }
 
-type OnList = (url: unknown, whole: unknown) => void
+type OnList = (url: string, whole: boolean) => void
 
 let onList: OnList | null = null
 let listening = false
@@ -244,14 +239,14 @@ const initSort = (ctx: FeatureContext, page: ItemsPage) => {
 	}
 
 	onList = (url, whole) => {
-		const found = typeof url === "string" ? parseListUrl(url) : null
+		const found = parseListUrl(url)
 
 		if (ctx.signal.aborted || !found) {
 			return
 		}
 
 		list = found
-		listWhole = whole === true
+		listWhole = whole
 		box.hidden = false
 
 		if (loadsMore(found)) {
