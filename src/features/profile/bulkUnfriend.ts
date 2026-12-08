@@ -314,7 +314,7 @@ export const initBulkUnfriend = (me: number, signal: AbortSignal): void => {
 
 	// Roblox switches tabs with pushState, which fires no hashchange, so the active tab is watched too.
 	window.addEventListener("hashchange", syncTab, { signal })
-	watch("#friends-web-app .rbx-tab-heading.active", () => setTimeout(syncTab), { signal })
+	watch("#friends-web-app .rbx-tab-heading.active", () => setTimeout(syncTab), { signal, late: true })
 }
 
 export const bulkUnfriendFeature = defineFeature({

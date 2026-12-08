@@ -13,6 +13,11 @@ export interface WatchOptions {
 	root?: WatchRoot
 	/** Skips waiting for React hydration. Only safe for class and style changes. */
 	early?: boolean
+	/**
+	 * Also finds elements that start matching after they were added, through a class, attribute or state change.
+	 * Costs a CSS animation on every match, which replaces the element's own.
+	 */
+	late?: boolean
 }
 
 export type Stop = () => void

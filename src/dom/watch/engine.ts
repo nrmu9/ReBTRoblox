@@ -1,5 +1,6 @@
 // New elements come from each mutation batch's added subtrees.
-// A CSS animation per selector catches elements that start matching later through a class or attribute change.
+// Late registrations also get a CSS animation, which catches elements that start matching later through a class or
+// attribute change. Others leave the page's own animations alone.
 
 import { scopeSelector } from "@/dom/query"
 import { mustWait, whenHydrated } from "@/dom/hydration"
@@ -12,6 +13,8 @@ export interface EngineOptions {
 	root?: WatchRoot
 	/** Skips waiting for React hydration. Only safe for class and style changes. */
 	early?: boolean
+	/** Also finds elements that start matching after they were added, through a class, attribute or state change. */
+	late?: boolean
 }
 
 interface Registration {
@@ -22,7 +25,6 @@ interface Registration {
 	early: boolean
 	root: WatchRoot
 	seen: WeakSet<Element>
-	animation: string
 	/** Matches can't be found inside added subtrees, so the whole root is swept. */
 	sweepRoot: boolean
 	/** Inserts and removals anywhere can change the matches. */
@@ -32,7 +34,8 @@ interface Registration {
 	/** Found through the shared query of every plain document-wide selector. */
 	combined: boolean
 	keys: string[] | null
-	rule: CSSStyleRule | null
+	/** A late registration's keyframes and style rule. */
+	rules: CSSRule[]
 	disposed: boolean
 	/** A root outside the document needs its own observer. */
 	own: MutationObserver | null
@@ -41,14 +44,9 @@ interface Registration {
 const ANIMATION_PREFIX = "btr-hook-"
 
 const registrations = new Map<number, Registration>()
-const byAnimation = new Map<string, Registration>()
 
 /** Keyed by the id, class or tag the element must have. Unkeyed ones are under "". */
 const byKey = new Map<string, Set<Registration>>()
-
-// Keyframes stay in the sheet and their names are reused, so a short wait adds only one rule.
-const freeAnimations: string[] = []
-let animationCount = 0
 
 const batchListeners = new Set<() => void>()
 
@@ -374,12 +372,9 @@ const onAnimationStart = (event: AnimationEvent): void => {
 		return
 	}
 
-	const target = event.target
-	const named = byAnimation.get(event.animationName)
-
 	// An element shows one animation, so others it now matches are found here too.
 	try {
-		deliverMatching(target, (registration) => registration.rule !== null || registration === named)
+		deliverMatching(event.target, (registration) => registration.rules.length > 0)
 	} catch {}
 }
 
@@ -434,50 +429,43 @@ const dispose = (registration: Registration): void => {
 		combinedSelector = null
 	}
 
-	const rule = registration.rule
-
-	if (!sheet || !rule) {
-		return
+	if (sheet) {
+		removeRules(sheet, registration.rules)
 	}
 
-	registration.rule = null
-	byAnimation.delete(registration.animation)
-	freeAnimations.push(registration.animation)
+	registration.rules = []
+}
 
-	for (let index = sheet.cssRules.length - 1; index >= 0; index--) {
-		if (sheet.cssRules[index] === rule) {
-			sheet.deleteRule(index)
-			break
+const removeRules = (target: CSSStyleSheet, rules: readonly CSSRule[]): void => {
+	for (let index = target.cssRules.length - 1; index >= 0; index--) {
+		const rule = target.cssRules[index]
+
+		if (rule && rules.includes(rule)) {
+			target.deleteRule(index)
 		}
 	}
 }
 
-const addRule = (target: CSSStyleSheet, registration: Registration): void => {
+// A name per registration, since an element showing one animation only starts another when the name changes.
+const addRules = (target: CSSStyleSheet, registration: Registration): void => {
+	const name = ANIMATION_PREFIX + registration.id
+	const rules: CSSRule[] = []
+
 	try {
-		let name = freeAnimations.pop()
+		for (const text of [
+			`@keyframes ${name}{from{outline-color:rgba(0,0,0,0)}to{outline-color:rgba(0,0,0,0)}}`,
+			`${registration.selector}{animation-duration:.0001s;animation-name:${name}}`,
+		]) {
+			const rule = target.cssRules[target.insertRule(text, target.cssRules.length)]
 
-		if (!name) {
-			name = `${ANIMATION_PREFIX}${animationCount++}`
-			target.insertRule(
-				`@keyframes ${name}{from{outline-color:rgba(0,0,0,0)}to{outline-color:rgba(0,0,0,0)}}`,
-				target.cssRules.length,
-			)
+			if (rule) {
+				rules.push(rule)
+			}
 		}
 
-		try {
-			const index = target.insertRule(
-				`${registration.selector}{animation-duration:.0001s;animation-name:${name}}`,
-				target.cssRules.length,
-			)
-
-			registration.rule = target.cssRules[index] as CSSStyleRule
-			registration.animation = name
-			byAnimation.set(name, registration)
-		} catch (err) {
-			freeAnimations.push(name)
-			throw err
-		}
+		registration.rules = rules
 	} catch (err) {
+		removeRules(target, rules)
 		console.error(`[btr] could not install rule for "${registration.selector}"`, err)
 	}
 }
@@ -501,13 +489,12 @@ export const register = (
 		early: options.early ?? false,
 		root,
 		seen: new WeakSet(),
-		animation: "",
 		sweepRoot,
 		nonLocal,
 		localHas,
 		combined: root === document && !sweepRoot && !nonLocal && !localHas,
 		keys: elementKeys(scoped),
-		rule: null,
+		rules: [],
 		disposed: false,
 		own: null,
 	}
@@ -526,8 +513,8 @@ export const register = (
 	const target = ensureSheet()
 
 	// A stylesheet cannot express :scope, so those rely on the observer alone.
-	if (!sweepRoot) {
-		addRule(target, registration)
+	if (options.late && !sweepRoot) {
+		addRules(target, registration)
 	}
 
 	if (root !== document && !root.isConnected) {

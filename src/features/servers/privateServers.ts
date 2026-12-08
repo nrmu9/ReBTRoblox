@@ -113,27 +113,31 @@ export const privateServerListFeature = defineFeature({
 			}
 		}
 
-		ctx.watch<HTMLElement>(ROW, (row) => {
-			const list = row.parentElement
+		ctx.watch<HTMLElement>(
+			ROW,
+			(row) => {
+				const list = row.parentElement
 
-			// Each mark walks the whole list.
-			if (list) {
-				if (!unmarked.size) {
-					queueMicrotask(markLists)
+				// Each mark walks the whole list.
+				if (list) {
+					if (!unmarked.size) {
+						queueMicrotask(markLists)
+					}
+
+					unmarked.add(list)
 				}
 
-				unmarked.add(list)
-			}
+				if (!pin) {
+					return
+				}
 
-			if (!pin) {
-				return
-			}
-
-			// Beside Join, in the box Roblox keeps the row's buttons in.
-			row.querySelector("button")?.parentElement?.parentElement?.prepend(pinButton(row))
-			rows.add(row)
-			showPin(row, readPins())
-		})
+				// Beside Join, in the box Roblox keeps the row's buttons in.
+				row.querySelector("button")?.parentElement?.parentElement?.prepend(pinButton(row))
+				rows.add(row)
+				showPin(row, readPins())
+			},
+			{ late: true },
+		)
 
 		if (pin) {
 			ctx.onSettingChange(PINS, showAll)

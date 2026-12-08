@@ -17,9 +17,8 @@ const until = async (done: () => boolean, timeout = 2000) => {
 	await settle()
 }
 
-// Keyframes stay for reuse. Each watcher adds and removes one style rule.
-const styleRules = (sheet: CSSStyleSheet) =>
-	Array.from(sheet.cssRules).filter((rule) => rule instanceof CSSStyleRule).length
+// A late watcher adds a style rule and its keyframes. Others add none.
+const styleRules = (sheet: CSSStyleSheet) => sheet.cssRules.length
 
 const add = (cls: string, hidden = false) => {
 	const el = document.createElement("div")
@@ -88,15 +87,30 @@ const run = async () => {
 	const sheetEl = document.querySelector("style[data-btr-hook]") as HTMLStyleElement
 	const sheet = sheetEl.sheet as CSSStyleSheet
 	const before = styleRules(sheet)
-	const stop2 = watch(".t-rules", () => {})
+	const stopPlain = watch(".t-rules", () => {})
+	const plain = styleRules(sheet)
+	stopPlain()
+	const stop2 = watch(".t-rules", () => {}, { late: true })
 	const during = styleRules(sheet)
 	stop2()
 	const restored = styleRules(sheet)
 	check(
-		"css rules added and removed",
-		during === before + 1 && restored === before,
-		before + "/" + during + "/" + restored,
+		"only a late watcher adds css rules, and they go with it",
+		plain === before && during === before + 2 && restored === before,
+		before + "/" + plain + "/" + during + "/" + restored,
 	)
+
+	const own = document.createElement("style")
+	own.textContent = ":where(.t-animated){animation:t-own 1s infinite}"
+	document.head.append(own)
+	const animated = add("t-animated")
+	const stopAnimated = watch(".t-animated", () => {})
+	check(
+		"a watcher that isn't late keeps the element's own animation",
+		getComputedStyle(animated).animationName === "t-own",
+		getComputedStyle(animated).animationName,
+	)
+	stopAnimated()
 
 	await runWatchTests(sheet)
 	report()
@@ -116,15 +130,21 @@ const runWatchTests = async (sheet: CSSStyleSheet) => {
 	check("finds matches deep in an added subtree", nested === 1, "hits=" + nested)
 
 	let later = 0
+	let missed = 0
 	const plain = add("t-plain")
-	watch(".t-plain.t-later", () => later++)
+	watch(".t-plain.t-later", () => later++, { late: true })
+	watch(".t-plain.t-later", () => missed++)
 	plain.classList.add("t-later")
 	await until(() => later > 0)
-	check("finds an element that starts matching through a class", later === 1, "hits=" + later)
+	check(
+		"a late watcher finds an element that starts matching through a class, and only it",
+		later === 1 && missed === 0,
+		`hits=${later}/${missed}`,
+	)
 
 	let shown = 0
 	const hidden = add("t-shown", true)
-	watch(".t-shown.t-on", () => shown++)
+	watch(".t-shown.t-on", () => shown++, { late: true })
 	hidden.classList.add("t-on")
 	await settle()
 	hidden.style.display = ""
@@ -179,7 +199,7 @@ const runWatchTests = async (sheet: CSSStyleSheet) => {
 	const controller = new AbortController()
 	let aborted = 0
 	const rules = styleRules(sheet)
-	watch(".t-abort", () => aborted++, { signal: controller.signal })
+	watch(".t-abort", () => aborted++, { signal: controller.signal, late: true })
 	controller.abort()
 	add("t-abort")
 	await settle()
@@ -214,26 +234,37 @@ const runWatchTests = async (sheet: CSSStyleSheet) => {
 
 	const beforeChain = styleRules(sheet)
 	let chained = 0
-	void waitFor(".t-chain-never", { timeout: 30 }).then((element) => element && chained++)
+	void waitFor(".t-chain-never", { timeout: 30, late: true }).then((element) => element && chained++)
 	const duringChain = styleRules(sheet)
 	await new Promise((r) => setTimeout(r, 60))
 	add("t-chain-never")
 	await settle()
 	check(
 		"a timed out waitFor drops its rules",
-		chained === 0 && duringChain === beforeChain + 1 && styleRules(sheet) === beforeChain,
+		chained === 0 && duringChain === beforeChain + 2 && styleRules(sheet) === beforeChain,
 		`hits=${chained} rules=${beforeChain}/${duringChain}/${styleRules(sheet)}`,
 	)
 
 	let first = 0
 	let latter = 0
-	watch(".t-late.t-both", () => first++)
-	watch(".t-late", () => latter++)
+	watch(".t-late.t-both", () => first++, { late: true })
+	watch(".t-late", () => latter++, { late: true })
 	const late = add("t-other")
 	await settle()
 	late.className = "t-late t-both"
 	await new Promise((r) => setTimeout(r, 100))
 	check("two watchers both see a late class change", first === 1 && latter === 1, `${first}/${latter}`)
+
+	let stepA = 0
+	let stepB = 0
+	watch(".t-step.t-a", () => stepA++, { late: true })
+	watch(".t-step.t-b", () => stepB++, { late: true })
+	const step = add("t-step")
+	step.classList.add("t-a")
+	await until(() => stepA > 0)
+	step.classList.add("t-b")
+	await until(() => stepB > 0)
+	check("a second late match on the same element is seen", stepA === 1 && stepB === 1, `${stepA}/${stepB}`)
 
 	let menus = 0
 	const deepMenu = add("t-deep-menu")

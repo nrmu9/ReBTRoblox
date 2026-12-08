@@ -6,6 +6,8 @@ export interface WaitOptions {
 	root?: WatchRoot
 	/** Ms of visible time. Infinity waits for the signal. */
 	timeout?: number
+	/** As in watch. */
+	late?: boolean
 }
 
 const noop = (): void => {}
@@ -13,7 +15,7 @@ const noop = (): void => {}
 /** Null on abort or timeout. */
 export const firstMatch = (
 	selector: string,
-	{ signal, root, timeout }: WaitOptions,
+	{ signal, root, timeout, late }: WaitOptions,
 	test?: (element: Element) => boolean,
 ): Promise<Element | null> => {
 	if (signal?.aborted) {
@@ -49,6 +51,7 @@ export const firstMatch = (
 		stop = register(selector, handler, {
 			once: !test,
 			...(root ? { root } : {}),
+			...(late ? { late } : {}),
 		})
 
 		if (settled) {

@@ -152,7 +152,7 @@ export const initPrivateServerTools = (signal: AbortSignal) => {
 				actions.lastElementChild?.before(moreButton(row as HTMLElement))
 			}
 		},
-		{ signal },
+		{ signal, late: true },
 	)
 
 	signal.addEventListener("abort", closeMenu, { once: true })

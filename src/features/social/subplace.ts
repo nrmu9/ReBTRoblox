@@ -74,7 +74,7 @@ export const showFriendCardSubplaces = (signal: AbortSignal): void => {
 				}
 			})
 		},
-		{ signal },
+		{ signal, late: true },
 	)
 }
 

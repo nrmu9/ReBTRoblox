@@ -45,15 +45,19 @@ export const serverLinksFeature = defineFeature({
 	run(ctx) {
 		const placeId = routePlaceId(ctx)
 
-		ctx.watch<HTMLElement>("[data-btr-instance-id]", (join) => {
-			const jobId = join.dataset["btrInstanceId"]
+		ctx.watch<HTMLElement>(
+			"[data-btr-instance-id]",
+			(join) => {
+				const jobId = join.dataset["btrInstanceId"]
 
-			if (
-				jobId &&
-				!(join.parentElement && find(join.parentElement, ":scope > .btr-copy-server-link"))
-			) {
-				join.after(shareButton(placeId, jobId))
-			}
-		})
+				if (
+					jobId &&
+					!(join.parentElement && find(join.parentElement, ":scope > .btr-copy-server-link"))
+				) {
+					join.after(shareButton(placeId, jobId))
+				}
+			},
+			{ late: true },
+		)
 	},
 })

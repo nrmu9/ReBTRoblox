@@ -98,9 +98,9 @@ export const SettingsPanel: SettingsModalState = {
 					settingsDiv.classList.toggle("btr-dark-theme", target.classList.contains("dark-theme"))
 				}
 
-				void waitFor(
-					".light-theme:not(.btr-settings-modal), .dark-theme:not(.btr-settings-modal)",
-				).then((target) => {
+				void waitFor(".light-theme:not(.btr-settings-modal), .dark-theme:not(.btr-settings-modal)", {
+					late: true,
+				}).then((target) => {
 					if (!target || this.themeObserver || !settingsDiv.parentNode) {
 						return
 					}

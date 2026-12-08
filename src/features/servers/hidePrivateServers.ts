@@ -159,7 +159,7 @@ export const initHidePrivateServers = (signal: AbortSignal) => {
 
 			schedule()
 		},
-		{ signal },
+		{ signal, late: true },
 	)
 
 	const stop = SETTINGS.onChange(HIDDEN, schedule)
