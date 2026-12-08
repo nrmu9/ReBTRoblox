@@ -10,7 +10,7 @@ import { assetDetails } from "@/api/cache"
 import { find } from "@/dom/query"
 import { on } from "@/dom/events"
 
-// The store is a single page app, so its asset page is opened and closed as the address changes.
+// The store is a single page app. Its asset page opens and closes as the address changes.
 
 const RIPPLE_TIME = 1e3
 const ASSET_PATH = /\/(?:marketplace|store)\/asset\/(\d+)/i
@@ -19,7 +19,7 @@ const GET_ASSET = `button[data-testid="getAsset"],button[data-testid="PLAYWRIGHT
 type ButtonName = "content" | "download" | "explorer"
 type ButtonPromise = Promise<HTMLElement | undefined>
 
-/** Roblox's material ripple, which its own buttons have and ours would lack. */
+/** Copies the material ripple that Roblox's own buttons have. */
 const addRipple = (elem: HTMLElement | null) => {
 	if (!elem) {
 		return
@@ -157,7 +157,7 @@ export const createStoreFeature = defineFeature({
 
 		stateChanged()
 		ctx.on(window, "popstate", stateChanged)
-		// The page world says when the store's router moves; its listener can't be taken back.
+		// The page world reports router moves. Its listener can't be removed.
 		injectScript.listen("stateChange", stateChanged)
 	},
 })

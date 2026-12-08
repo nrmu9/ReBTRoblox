@@ -3,7 +3,7 @@ import { defineFeature } from "@/runtime/define"
 import { AssetCache } from "@/engine/AssetCache"
 import { req } from "@/dom/query"
 
-/** More options in an asset's menu on the Creator Dashboard, added in the page world. */
+/** Extra options in an asset's menu on the Creator Dashboard. Added in the page world. */
 export const createAssetOptionsFeature = defineFeature({
 	id: "createAssetOptions",
 	pages: "create_dashboard",
@@ -34,7 +34,7 @@ const download = (button: HTMLElement) => {
 	const fileName = `${placeName}-${assetVersionNumber}.${fileExt}`
 
 	AssetCache.loadBuffer({ id: assetId, version: assetVersionNumber }, { cache: false }, (buffer) => {
-		// A failed load used to save a file holding the word null.
+		// Without this check a failed load saved a file containing "null".
 		if (buffer) {
 			downloadBlob(new Blob([buffer], { type: "application/octet-stream" }), fileName)
 		}
@@ -52,7 +52,7 @@ export const createDownloadVersionFeature = defineFeature({
 	page: { name: "createDownloadVersion", eager: true },
 	live: false,
 	run(ctx) {
-		// The page world draws the buttons, so their clicks are caught here.
+		// The page world draws the buttons. Their clicks are caught here.
 		ctx.on(document, "click", (ev) => {
 			const button =
 				ev.target instanceof Element ? ev.target.closest<HTMLElement>(DOWNLOAD_BUTTON) : null
