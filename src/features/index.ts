@@ -99,5 +99,5 @@ export const SITE_FEATURES = [
 
 type PageFeature = { [P in PageWithFeatures]: PageFeatureList<P>[number] }[PageWithFeatures]
 
-/** Every feature: these site-wide ones, and each page's, which come with that page (src/features/pageGroups.ts). */
+/** Site-wide features plus each page's own, which load with that page (src/features/pageGroups.ts). */
 export type FeatureId = (typeof SITE_FEATURES)[number]["id"] | PageFeature["id"]

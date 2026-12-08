@@ -26,7 +26,7 @@ import type { SettingPath } from "@/platform/settings/types"
 import { siteSettings } from "@/features/site/settings"
 import { gameSpendingSettings, transactionSettings } from "@/features/spending/settings"
 
-/** Every setting, declared next to its features; a setting's path is "group.name". */
+/** Every setting, declared next to its features. A setting's path is "group.name". */
 export const DEFAULT_SETTINGS = assembleSchema(
 	siteSettings,
 	robuxSettings,
