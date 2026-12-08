@@ -10,21 +10,21 @@ import {
 } from "@/api/guard"
 import { delay } from "@/util/delay"
 
-// A 429 holds all of our requests to that host, in every world; the page's own are untouched.
-// apis.roblox.com is many services with limits of their own, so there it holds only the one.
+// A 429 holds the extension's requests to that host in every world. The page's own are untouched.
+// apis.roblox.com is many services with limits of their own, so there it holds only that service.
 
 export const RATE_LIMITS_KEY = "rateLimits" satisfies StorageKey
 
 /** Hold-until epoch ms, by bucketOf. */
 export type RateLimits = Record<string, number>
 
-// For a 429 that gives no wait, longer each time in a row.
+// For a 429 with no wait given. Each one in a row waits longer.
 const LONGEST_FALLBACK = 120e3
 const FALLBACK = [10e3, 30e3, 60e3, LONGEST_FALLBACK]
 const LONGEST = 5 * 60e3
 // A GET turned away is retried once if the wait is this short.
 const RETRY_WITHIN = 30e3
-// Until the answer begins only, as some are large; a hang would stall the activity checks.
+// Only until the answer begins, since some are large. A hang would stall the activity checks.
 export const ANSWER_TIMEOUT = 30e3
 
 export const retryDelay = (
@@ -62,10 +62,10 @@ let limits: RateLimits = {}
 const listeners = new Set<(limits: RateLimits) => void>()
 let turnedAway = 0
 
-/** 429s handed back to callers in this world, so a caller can tell if its requests met one. */
+/** 429s handed back to callers in this world so a caller can tell if its requests met one. */
 export const turnedAwayCount = () => turnedAway
 
-/** When the last of our holds on Roblox ends, or 0. */
+/** When the last hold on Roblox ends, or 0. */
 export const heldUntil = (now = Date.now()): number =>
 	Math.max(0, ...Object.values(limits).filter((until) => until > now))
 
@@ -118,7 +118,7 @@ const onStoredLimits = (stored: RateLimits) => {
 	}
 }
 
-// Chrome stops an idle MV3 worker after 30 s; extension calls reset that.
+// Chrome stops an idle MV3 worker after 30 s. Extension calls reset that timer.
 const AWAKE_EVERY = 20e3
 
 const holdOff = async (ms: number, signal: AbortSignal | null) => {
@@ -132,7 +132,7 @@ const holdOff = async (ms: number, signal: AbortSignal | null) => {
 	}
 }
 
-/** Dev only: a made-up host, so the notice shows while no real request waits. */
+/** Dev only. Holds a made-up host so the notice shows while no real request waits. */
 export const devHold = (seconds: number): void => {
 	if (__DEV__) {
 		hold("dev-test.roblox.com", Date.now() + seconds * 1000)
@@ -141,7 +141,7 @@ export const devHold = (seconds: number): void => {
 
 const SERVICES_HOST = "apis.roblox.com"
 
-/** What one of Roblox's limits covers, as far as we know: a host, or one service of the shared one. */
+/** What one of Roblox's limits is known to cover. That is a host, or one service on the shared host. */
 export const bucketOf = (url: URL | null): string =>
 	url?.hostname === SERVICES_HOST ? `${SERVICES_HOST}/${url.pathname.split("/")[1]}` : (url?.hostname ?? "")
 
@@ -193,7 +193,7 @@ export const installRateLimit = (): void => {
 
 		const method = (init?.method ?? (input instanceof Request ? input.method : "GET")).toUpperCase()
 
-		// Every write is meant to go through a registered endpoint; this catches any that doesn't.
+		// Every write should go through a registered endpoint. This catches any that doesn't.
 		if (!isReadMethod(method) && !isOwn(init)) {
 			const url = urlOf(input)?.href ?? ""
 

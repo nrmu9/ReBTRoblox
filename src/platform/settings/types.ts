@@ -12,14 +12,14 @@ export type PathOf<S extends SettingsSchema> = {
 	[G in keyof S & string]: `${G}.${keyof S[G] & string}`
 }[keyof S & string]
 
-/** The values a definition stores: its validValues, else any boolean or any string. */
+/** A definition's validValues, else any boolean or any string. */
 export type DefValue<D> = D extends { validValues: readonly (infer U)[] }
 	? U
 	: D extends { value: boolean }
 		? boolean
 		: string
 
-/** What get and set use: a JSON setting's value, else what it stores. */
+/** What get and set use. A JSON setting's parsed value, else what it stores. */
 export type DefParsed<D> = D extends { json: JsonCodec<infer T> } ? T : DefValue<D>
 
 type DefAt<S extends SettingsSchema, P extends string> = P extends `${infer G}.${infer N}`
@@ -41,15 +41,15 @@ type Defaults = typeof DEFAULT_SETTINGS
 
 export type SettingPath = PathOf<Defaults>
 
-/** The value get returns and set takes; for a JSON setting it is the parsed value. */
+/** The value get returns and set takes. For a JSON setting it is the parsed value. */
 export type SettingValue<P extends SettingPath = SettingPath> = ValueOf<Defaults, P>
 
-/** The value as stored: a JSON setting's text. */
+/** The value as stored, which is the text for a JSON setting. */
 export type StoredValue<P extends SettingPath = SettingPath> = DefValue<DefAt<Defaults, P>>
 
 export type StoredValues = ValuesOf<Defaults>
 
-/** The values the page world gets; a group or value can be missing from an old cached copy, private ones always are. */
+/** The values the page world gets. An old cached copy can miss a group or value. Private ones are always missing. */
 export type PageSettings = { [G in keyof StoredValues]?: Partial<StoredValues[G]> }
 
 export interface LoadedSetting<V = boolean | string> {

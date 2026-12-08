@@ -1,5 +1,5 @@
-// Chrome only. All ids live here, so two features never replace each other's rule.
-// Plain strings, not the API's enums: AMO's checker warns on those, as Firefox lacks them.
+// Chrome only. All ids live here so two features never replace each other's rule.
+// Plain strings rather than the API's enums. AMO's checker warns on those because Firefox lacks them.
 
 export const RULE_IDS = {
 	/** Answers sharedData's settings probe at document_start. */
@@ -10,7 +10,7 @@ export const RULE_IDS = {
 /** The join service only answers some things for Roblox's client. */
 export const CLIENT_USER_AGENT = "Roblox/WinInet"
 
-// Serialized, so a removal and an addition made close together can't land out of order.
+// Serialized so a removal and an addition made close together can't land out of order.
 let updates: Promise<void> = Promise.resolve()
 
 export const updateSessionRules = (options: chrome.declarativeNetRequest.UpdateRuleOptions): Promise<void> =>
@@ -18,7 +18,7 @@ export const updateSessionRules = (options: chrome.declarativeNetRequest.UpdateR
 		.then(() => chrome.declarativeNetRequest.updateSessionRules(options))
 		.catch((err: unknown) => console.warn("[btr] could not update the network rules", err)))
 
-// Chrome won't let fetch set User-Agent; Firefox takes it from fetch, which callers also set.
+// Chrome won't let fetch set User-Agent. Firefox takes it from fetch, which callers also set.
 const AGENT_LINGER = 5e3
 let holders = 0
 let agentReady: Promise<void> | null = null
@@ -79,7 +79,7 @@ export const asRobloxClient = async <T>(request: () => Promise<T>): Promise<T> =
 	}
 }
 
-/** Background only: clears a rule left by a worker that stopped while it was set. */
+/** Background only. Clears a rule left by a worker that stopped while it was set. */
 export const clearClientAgent = (): void => {
 	if (IS_CHROME) {
 		void updateSessionRules({ removeRuleIds: [RULE_IDS.clientUserAgent] })

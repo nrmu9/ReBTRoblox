@@ -1,6 +1,6 @@
 import type { JsonCodec } from "@/platform/settings/json"
 
-/** Storage groups, in the order settings are listed and saved; a setting's path is "group.name". */
+/** Storage groups in the order settings are listed and saved. A setting's path is "group.name". */
 export const SETTING_GROUPS = [
 	"general",
 	"create",
@@ -19,7 +19,6 @@ export const SETTING_GROUPS = [
 
 export type SettingGroup = (typeof SETTING_GROUPS)[number]
 
-/** One setting's default and what it accepts, as stored and checked. */
 export interface SettingDef {
 	readonly value: boolean | string
 	readonly validValues?: readonly string[]
@@ -27,11 +26,11 @@ export interface SettingDef {
 	readonly hidden?: boolean
 	/** Never handed to the page, where any script could read it. */
 	readonly private?: boolean
-	/** Stored as JSON text; the store hands out and takes the value it holds. */
+	/** Stored as JSON text. The store gets and sets the parsed value. */
 	readonly json?: JsonCodec<unknown>
 }
 
-// Type only: it marks the settings with a panel row, whose text is in the feature's settingsText.ts.
+// Type only. It marks settings with a panel row, whose text is in the feature's settingsText.ts.
 declare const ROW: unique symbol
 
 export type RowKind = "toggle" | "choice"
@@ -63,7 +62,7 @@ type PlainDef<T, V extends string> = [V] extends [never]
 	? { readonly value: Widen<T> }
 	: { readonly value: string; readonly validValues: readonly V[] }
 
-/** A setting without a row of its own: a custom row or a switch's mode shows it, else Unlisted Settings does. */
+/** A setting without a row of its own. A custom row or a switch's mode shows it, or else Unlisted Settings does. */
 export function setting<const V extends string>(options: {
 	default: NoInfer<V>
 	validValues: readonly V[]
@@ -75,7 +74,7 @@ export function setting(options: { default: boolean | string; validValues?: read
 		: { value: options.default }
 }
 
-/** Kept out of the panel's lists; `private` also keeps it from the page. */
+/** Kept out of the panel's lists. `private` also keeps it from the page. */
 export function hidden<const V extends string>(options: {
 	default: NoInfer<V>
 	validValues: readonly V[]
@@ -105,8 +104,8 @@ export interface JsonDef<T> {
 }
 
 /**
- * A value kept as JSON text, so sync and backups still see a string. Get and set use the value; text
- * that is empty, broken or that `read` refuses gives the default, and the default is stored as "".
+ * A value kept as JSON text so sync and backups still see a string. Get and set use the parsed value.
+ * Text that is empty, broken or refused by `read` gives the default. The default is stored as "".
  */
 export const json = <T>({
 	private: isPrivate,
@@ -131,7 +130,7 @@ export interface SettingsDecl<
 	readonly settings: D
 }
 
-/** Some of a group's settings; a group may be declared in several files. */
+/** A group may be declared across several files. */
 export const defineSettings = <const G extends SettingGroup, D extends Readonly<Record<string, SettingDef>>>(
 	group: G,
 	settings: D,
@@ -148,7 +147,6 @@ export type SchemaOf<A extends SettingsDecl> = {
 	[G in A["group"]]: Flat<UnionToIntersection<A extends SettingsDecl<G, infer D> ? D : never>>
 }
 
-/** Merges the declarations into one schema. */
 export const assembleSchema = <const A extends readonly SettingsDecl[]>(...decls: A): SchemaOf<A[number]> => {
 	const schema: Record<string, Record<string, SettingDef>> = {}
 

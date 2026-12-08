@@ -1,6 +1,6 @@
 import { SETTINGS } from "@/platform/settings"
 
-// Chrome kills an idle worker and its timers after ~30s; Firefox has no alarms permission.
+// Chrome kills an idle worker and its timers after ~30s. Firefox has no alarms permission.
 
 const ALARM = "btr-every-minute"
 
@@ -18,7 +18,7 @@ const runTasks = () => {
 	}
 }
 
-// The alarm can wake a cold worker before its settings are read, which tasks read.
+// The alarm can wake a cold worker before its settings are loaded, and tasks read settings.
 const runAll = () => SETTINGS.load(runTasks)
 
 if (__BACKGROUND__) {

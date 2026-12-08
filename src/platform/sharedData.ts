@@ -16,7 +16,7 @@ export interface SharedValues {
 
 type SharedKey = Exclude<keyof SharedValues, "version">
 
-// Firefox only; @types/chrome types browser as chrome, which has no contentScripts.
+// Firefox only. @types/chrome types browser as chrome, which has no contentScripts.
 interface FirefoxBrowser {
 	contentScripts: {
 		register(details: Record<string, unknown>): Promise<{ unregister(): void }>
@@ -62,7 +62,7 @@ const writeRule = (url: string) => {
 				addRules: [
 					{
 						action: { type: "redirect", redirect: { url } },
-						// Any roblox.com address, as the pages on web. and create. ask their own.
+						// Any roblox.com host, since pages on web. and create. ask their own.
 						condition: { urlFilter: PROBE_FILTER },
 						id: RULE_IDS.sharedData,
 					},
@@ -123,7 +123,7 @@ export const SHARED_DATA = {
 		// Old and new can both run on one page.
 		const code = `{const btr = (window.ReBTRoblox ??= {}); if (!(btr.payload?.index >= ${thisIndex})) { btr.payload = { index: ${thisIndex}, data: ${dataString} }; btr.SHARED_DATA?.payloadPromise?.$resolve() }}`
 
-		// One per entry: they differ in frames, and the frame pages' entries are excluded from the rest.
+		// One per entry. They differ in frames and the frame pages' entries are excluded from the rest.
 		const registered = await Promise.all(
 			entries.map((entry) =>
 				(browser as unknown as FirefoxBrowser).contentScripts
@@ -210,7 +210,7 @@ export const SHARED_DATA = {
 			if (dataPayload instanceof Object) {
 				sessionStorage.removeItem("syncLoadError")
 			} else {
-				// Some browsers, Brave among them, block the request above; the background has the data.
+				// Some browsers such as Brave block the request above. The background has the data too.
 				sessionStorage.setItem("syncLoadError", String(syncLoadErrorCounter + 1))
 
 				dataPayload = await backgroundScript.ask("getSharedData")

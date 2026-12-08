@@ -1,4 +1,4 @@
-// Any script on the page can send page events, so their arguments arrive unknown (src/platform/pageInput.ts).
+// Any script on the page can send page events, so their arguments arrive unknown. See src/platform/pageInput.ts.
 
 import type {
 	ActivityEvent,
@@ -24,7 +24,7 @@ import type { InjectedFunctions } from "@/pageWorld/functions"
 
 type Nothing = void
 
-/** Friend actions taken on this browser, to tell apart from ones taken elsewhere. */
+/** Tells friend actions taken on this browser apart from ones taken elsewhere. */
 export const FRIEND_ACTIONS = [
 	"unfriend",
 	"request",
@@ -55,7 +55,7 @@ export interface ServerJoinInfo {
 }
 
 export type ServerAddress =
-	/** location: where the background placed the address, null when it is in none of its tables. */
+	/** `location` is null when the address is in none of the background's tables. */
 	| { success: true; address: string; location: ServerLocation | null; info?: ServerJoinInfo }
 	| { success: false; status: number | null; message?: string | null }
 
@@ -71,7 +71,7 @@ export interface BlogPost {
 	desc: string
 }
 
-/** For each menu item, what it copies or opens, or false to hide it. */
+/** Per menu item, what it copies or opens. False hides it. */
 export interface ContextMenuItems {
 	types: string[]
 	items: Record<string, unknown>
@@ -98,7 +98,7 @@ export interface BackgroundMessages {
 
 	friendshipLive: { data: FriendshipNotification[]; answer: Nothing }
 	ownFriendAction: { data: { otherId: number; action: FriendAction }; answer: Nothing }
-	/** Takes the waiting unfriend alerts for this account, so only one tab shows them. */
+	/** Takes the waiting unfriend alerts for this account so only one tab shows them. */
 	unfriendAlertsTake: {
 		data: number
 		answer: import("@/features/activity/unfriendAlert").UnfriendAlert[]
@@ -107,7 +107,7 @@ export interface BackgroundMessages {
 	recordPresences: { data: Observation[]; answer: Nothing }
 	getPresenceHistory: { data: number; answer: PresenceSegment[] }
 	getPlayedTogether: { data: number; answer: PlayedTogether }
-	/** When each was last seen online, by user id, for those ever seen. */
+	/** Last seen online times by user id, for those ever seen. */
 	getLastOnline: { data: number[]; answer: Record<number, number> }
 
 	/** These answer null when the database fails. */
@@ -143,7 +143,7 @@ export interface BackgroundMessages {
 		data: { userId: number; from?: number | undefined; to?: number | undefined }
 		answer: { total: Total; creators: GroupTotal[]; experiences: GroupTotal[] } | null
 	}
-	/** Newest first; creator is like "User:1". */
+	/** Newest first. creator looks like "User:1". */
 	spendingPurchases: {
 		data: {
 			userId: number
@@ -179,7 +179,7 @@ export interface BackgroundMessages {
 		data: { userId: number; from?: number | undefined; to?: number | undefined }
 		answer: import("@/features/spending/earnings").EarningsGroups | null
 	}
-	/** Newest first; key is the entry's key in that list. */
+	/** Newest first. key is the entry's key in that list. */
 	earningsRecords: {
 		data: {
 			userId: number
@@ -195,7 +195,7 @@ export interface BackgroundMessages {
 		data: { userId: number; refresh: boolean }
 		answer: import("@/features/spending/earnings").PendingAnswer | null
 	}
-	/** By community id; null when its sales can't be read. */
+	/** By community id. Null when its sales can't be read. */
 	groupPending: { data: number; answer: import("@/features/spending/earnData").PendingSoon | null }
 
 	/** The banned profile or hidden item this tab was redirected away from, if any. */
@@ -212,7 +212,7 @@ export type BackgroundMessage = keyof BackgroundMessages
 export type MessageData<K extends BackgroundMessage> = BackgroundMessages[K]["data"]
 export type MessageAnswer<K extends BackgroundMessage> = BackgroundMessages[K]["answer"]
 
-/** Answers can come in parts, each but the last with `hasMore`; cancel ends with no answer. */
+/** Answers can come in parts, each but the last with `hasMore`. cancel ends with no answer. */
 export interface Responder<T> {
 	(answer: T, hasMore?: boolean): void
 	cancel(): void
@@ -252,7 +252,7 @@ export type InjectedName = keyof InjectedFunctions
 export interface InjectEvents {
 	/** See src/pageWorld/functions.ts. */
 	call: { [K in InjectedName]: [name: K, args: Parameters<InjectedFunctions[K]>] }[InjectedName]
-	/** A feature's page hook: called each time the feature starts, installed only the first time. */
+	/** A feature's page hook. Called each time the feature starts but installed only the first time. */
 	hook: [name: PageHookName]
 	updateSettings: [settings: PageSettings, cashOption: CashOption]
 	adjustAsset: [assetId: number, meta: Meta | null]
@@ -305,7 +305,7 @@ export interface PageEvents {
 	privateServerCreated: [vipServerId: number]
 	avatarSearchWorn: [assetIds: number[]]
 	avatarSearchClickFailed: [itemId: number]
-	/** An inventory or favorites list's first page, once answered; whole when it holds every item. */
+	/** An inventory or favorites list's first page once answered. whole is true when it holds every item. */
 	inventoryList: [url: string, whole: boolean]
 	inventoryBadgeDates: [userId: number, badgeIds: number[]]
 }

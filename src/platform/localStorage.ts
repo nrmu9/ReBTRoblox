@@ -84,7 +84,7 @@ export const btrLocalStorage = {
 		return !!this.getItem(key, { raw: true })
 	},
 
-	/** At most once a day; getItem already drops expired entries. */
+	/** Runs at most once a day. getItem already drops expired entries. */
 	refresh(now = Date.now()): void {
 		const sweptAt = Number(localStorage.getItem(SWEPT_AT_KEY))
 
@@ -124,7 +124,7 @@ export const btrLocalStorage = {
 	},
 }
 
-// The MV3 worker imports this and has no localStorage; throwing here kills the worker.
+// The MV3 worker imports this and has no localStorage. Throwing here kills the worker.
 if (typeof localStorage !== "undefined") {
 	btrLocalStorage.refresh()
 }

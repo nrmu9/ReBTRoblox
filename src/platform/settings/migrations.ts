@@ -1,10 +1,10 @@
-/** A stored setting: its value, and the version older builds stamped on a few of them. */
+/** `ver` is the version older builds stamped on a few settings. */
 export interface StoredEntry {
 	v: unknown
 	ver?: unknown
 }
 
-/** Path to entry, as stored; a migration may rename, convert or drop entries. */
+/** Path to entry as stored. A migration may rename, convert or drop entries. */
 export type StoredValues = Record<string, StoredEntry>
 
 export interface Migration {
@@ -19,7 +19,7 @@ const dropUnlessVersion = (values: StoredValues, path: string, version: number) 
 	}
 }
 
-/** Applied in order, each once; append new ones at the end. */
+/** Applied in order and once each. Append new ones at the end. */
 export const MIGRATIONS: readonly Migration[] = [
 	// 2023: Create turned on for everyone, so a choice saved before then went back to the default.
 	{ id: "create.enabled@2", run: (values) => dropUnlessVersion(values, "create.enabled", 2) },

@@ -33,7 +33,7 @@ const save = (log: ErrorEntry[] | null) => (log ? storage.set("errorLog", log) :
 
 const clip = (text: string, max: number) => (text.length > max ? `${text.slice(0, max)}…` : text)
 
-/** A stack without the extension's address, which says which install it came from. */
+/** Strips the extension's address, which identifies the install. */
 export const cleanStack = (stack: string) =>
 	clip(stack.replace(/(?:moz|chrome)-extension:\/\/[^/\s)]+\//g, "ext/"), 1500)
 
@@ -55,7 +55,7 @@ const describe = (value: unknown): { message: string; stack?: string } => {
 	}
 }
 
-/** No line numbers (every release moves them) or page (one failure happens on many). */
+/** Leaves out line numbers because every release moves them. Leaves out the page because one failure happens on many. */
 export const errorKey = (entry: Pick<ErrorEntry, "where" | "message" | "stack">) =>
 	[entry.where, entry.message, (entry.stack ?? "").replace(/:\d+:\d+/g, "").replace(/\s+/g, " ")].join("|")
 
@@ -119,7 +119,7 @@ const record = (entry: ErrorReport) => {
 			const key = errorKey(entry)
 			const index = log.findIndex((other) => errorKey(other) === key)
 
-			// A repeat, however long after, only adds to the count and moves to the end.
+			// A repeat only adds to the count and moves to the end, however long after.
 			const same = index === -1 ? undefined : log.splice(index, 1)[0]
 
 			if (same) {
@@ -134,7 +134,7 @@ const record = (entry: ErrorReport) => {
 		.catch(() => {})
 }
 
-// Set while an error is being sent, so one that sending causes is not sent too.
+// Set while an error is being sent so an error caused by sending isn't sent too.
 let busy = false
 
 export const logError = (where: string, value: unknown) => {
@@ -193,7 +193,7 @@ export const startErrorLog = (where: "content" | "background") => {
 		} catch {}
 	}
 
-	// Uncaught ones, but only ours: the page's own errors reach these too.
+	// Uncaught errors from the extension only. The page's own errors reach these too.
 	addEventListener("error", (event) => {
 		if (ours(event.error?.stack) || /(?:moz|chrome)-extension:\/\//.test(event.filename ?? "")) {
 			logError(where, event.error ?? event.message)
@@ -206,7 +206,7 @@ export const startErrorLog = (where: "content" | "background") => {
 		}
 	})
 
-	// Page side hooks that fail, which only the content script hears about.
+	// Only the content script hears about page side hooks that fail.
 	if (where === "content") {
 		injectScript.listen("injectError", (name: unknown, stack: unknown) => {
 			if (isKey(name) && isText(stack, 2000)) {
@@ -282,7 +282,7 @@ export const browserName = (userAgent: string) => {
 	return ""
 }
 
-// Only the version and browser go in the address; the report itself is pasted.
+// Only the version and browser go in the address. The report itself is pasted.
 export const bugReportUrl = (version: string, userAgent: string) =>
 	`https://github.com/nrmu9/ReBTRoblox/issues/new?${new URLSearchParams({
 		template: "bug_report.yml",

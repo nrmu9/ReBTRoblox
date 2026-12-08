@@ -1,7 +1,7 @@
 import type { StorageKey } from "@/platform/extensionStorage"
 import { SETTINGS } from "@/platform/settings"
 
-// Only the background writes, the newest save wins, and activity stays on this device.
+// Only the background writes and the newest save wins. Activity stays on this device.
 
 const LOCAL_KEY = "btrSettings" satisfies StorageKey
 const HEADER = "btrSync"
@@ -10,7 +10,7 @@ const CHUNK = "btrSync:"
 const ITEM_BYTES = 8000
 const TOTAL_BYTES = 100_000
 const PUSH_DELAY = 3000
-// Kept per device: turning sync off on one computer should not turn it off on all of them.
+// Kept per device so turning sync off on one computer doesn't turn it off on all of them.
 const OWN = "general.syncSettings"
 
 interface Header {
@@ -143,7 +143,7 @@ export const fromChunks = (data: Record<string, unknown>, count: number): string
 	return text
 }
 
-/** Always on a device's first sync, then when saved later, never across formats. */
+/** Always true on a device's first sync. After that only when saved later, and never across formats. */
 export const takesSynced = (
 	local: { format: number; savedAt?: number } | null,
 	synced: { format: number; savedAt: number },
@@ -265,7 +265,7 @@ const push = async (joining = false) => {
 	sentChunks = chunks
 }
 
-// Until set, sync wins: a fresh install's newer save would put near defaults over it.
+// Until set, sync wins. A fresh install's newer save would otherwise put near defaults over it.
 const JOINED_KEY = "btrSyncJoined" satisfies StorageKey
 
 const hasJoined = () =>
@@ -292,7 +292,7 @@ const pull = async () => {
 
 	lastSent = synced.text
 
-	// Every context, this one included, applies it from the change event.
+	// Every context applies it from the change event, this one included.
 	await act((done) =>
 		chrome.storage.local.set(
 			{ [LOCAL_KEY]: { format: synced.header.format, values, savedAt: synced.header.savedAt } },

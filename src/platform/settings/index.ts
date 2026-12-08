@@ -53,7 +53,6 @@ for (const [group, defs] of Object.entries(DEFAULT_SETTINGS)) {
 /** Each JSON setting's value, read again only when its text changes. */
 const parsed = new Map<string, { text: unknown; value: unknown }>()
 
-/** What get hands out: the stored value, or a JSON setting's value. */
 const valueOf = (path: string, entry: LoadedSetting): unknown => {
 	const codec = getSettingDef(path)?.json
 
@@ -71,7 +70,6 @@ const valueOf = (path: string, entry: LoadedSetting): unknown => {
 	return cached.value
 }
 
-/** What set stores: a JSON setting's text, else the value as given. */
 const storedOf = (path: string, value: unknown): unknown => {
 	const codec = getSettingDef(path)?.json
 	return codec ? encodeJson(codec, value) : value
@@ -172,7 +170,7 @@ const notify = (path: string, entry: LoadedSetting) => {
 	}
 }
 
-/** False when the value is invalid or nothing changed; listeners only hear about it once loaded. */
+/** False when the value is invalid or nothing changed. Listeners only hear about it once loaded. */
 const apply = (path: string, value: unknown, isDefault: boolean, save: boolean) => {
 	const entry = entries.get(path)
 
@@ -281,7 +279,7 @@ const groupValues = (skipPrivate: boolean) => {
 	return values
 }
 
-/** What content scripts load from; page scripts can request it too, so private settings stay out. */
+/** What content scripts load from. Page scripts can request it too, so private settings stay out. */
 const sharedSnapshot = () => {
 	const snapshot: Record<string, Record<string, LoadedSetting>> = {}
 
@@ -298,7 +296,7 @@ const sharedSnapshot = () => {
 	return snapshot
 }
 
-/** For a path or value only known at runtime; throws unless both are valid. */
+/** For a path or value only known at runtime. Throws unless both are valid. */
 const setDynamic = (path: string, value: unknown) => {
 	requireLoaded()
 	requireValid(path, value)
@@ -340,7 +338,7 @@ export const SETTINGS = {
 		return loadError
 	},
 
-	/** Live: each entry follows the setting's current value. */
+	/** Each entry follows the setting's current value. */
 	get loadedSettings() {
 		return loadedSettings as LoadedSettings
 	},
@@ -368,7 +366,7 @@ export const SETTINGS = {
 		return valueOf(path, requireEntry(path)) as SettingValue<P>
 	},
 
-	/** The stored value, for a path built at runtime that was not narrowed with hasSetting; throws if it is not a setting. */
+	/** For a runtime path not narrowed with hasSetting. Throws if it isn't a setting. */
 	getDynamic(path: string): StoredValue {
 		requireLoaded()
 		return requireEntry(path).value as StoredValue
@@ -424,7 +422,7 @@ export const SETTINGS = {
 		return groupValues(false) as StoredValues
 	},
 
-	/** No private settings: the page side shares the page with every script running there. */
+	/** Leaves out private settings because every script on the page can read this. */
 	serializeForPage(): PageSettings {
 		requireLoaded()
 		return groupValues(true) as PageSettings
@@ -466,7 +464,7 @@ if (__BACKGROUND__) {
 			markLoaded()
 		}
 
-		// Private ones come from storage instead, a moment later; their listeners pick them up.
+		// Private ones come from storage a moment later. Their listeners pick them up.
 		chrome.storage.local.get(STORAGE_KEY, (data) => {
 			const error = chrome.runtime.lastError
 			const stored = error ? null : readPayload(data?.[STORAGE_KEY])
@@ -481,7 +479,7 @@ if (__BACKGROUND__) {
 				privateLoaded = true
 			}
 
-			// No snapshot comes from a service worker that has only just woken, so storage is all there is.
+			// A freshly woken service worker has no snapshot, so storage is all there is.
 			markLoaded()
 		})
 	})
@@ -498,7 +496,7 @@ chrome.storage.onChanged.addListener((changes, areaName) => {
 		return
 	}
 
-	// Applied without saving, or every tab writes the change back and can undo a newer one.
+	// Applied without saving. Otherwise every tab writes the change back and can undo a newer one.
 	for (const [path, entry] of entries) {
 		const def = getSettingDef(path)
 
@@ -507,7 +505,7 @@ chrome.storage.onChanged.addListener((changes, areaName) => {
 		}
 	}
 
-	// apply ignores a value that already matches, so our own write is a no op.
+	// apply ignores a value that already matches, so this tab's own write is a no op.
 	applyStored(stored)
 	privateLoaded = true
 })

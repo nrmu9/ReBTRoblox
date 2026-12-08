@@ -12,7 +12,7 @@ import type { LiveTotals } from "@/features/spending/insightsSource"
 import type { PaceState } from "@/features/spending/pace"
 import type { BackupChunk, HistoryBackup } from "@/features/spending/backup"
 
-/** A drawing, and a fingerprint of the look it shows, so a change of clothes draws it again. */
+/** `look` fingerprints the outfit shown so a change of clothes draws it again. */
 export interface DrawnPicture {
 	look: string
 	url: string
@@ -34,19 +34,19 @@ export interface ActivityProgress {
 
 /** Every chrome.storage.local key the extension uses, with the shape it stores. */
 export interface StorageValues {
-	/** Settings that differ from their default (src/platform/settings/store.ts). */
+	/** Settings that differ from their default. See src/platform/settings/store.ts. */
 	btrSettings: StoredPayload
-	/** The settings format before btrSettings, kept as the way back. */
+	/** The settings format before btrSettings, kept as a way back. */
 	settings: unknown
 	/** This device has taken part in browser sync. */
 	btrSyncJoined: boolean
 	errorLog: ErrorEntry[]
 	/** Kept current by the background. */
 	permissionsMissing: boolean
-	/** The write guard's test switch (src/api/guard.ts). */
+	/** The write guard's test switch in src/api/guard.ts. */
 	blockWrites: boolean
 	rateLimits: RateLimits
-	/** Waiting What's New card: the versions it covers. */
+	/** The versions a waiting What's New card covers. */
 	whatsNew: { from: string; to: string }
 	profileNotes: NoteBook
 	unfriendAlerts: UnfriendAlerts
@@ -59,22 +59,22 @@ export interface StorageValues {
 	activityLevel: ActivityLevel
 	activityLevelDismissed: number
 	activityForceProgress: ActivityProgress
-	/** Roblox said live that something changed, at this time. */
+	/** When Roblox last sent a live change notice. */
 	assetOwnershipChangedAt: number
 	voiceChangedAt: number
 	cachedBlogFeedV3: BlogPost[]
 	blogFeedFetchedAt: number
-	/** Only ever removed: an older cache. */
+	/** An older cache that is only ever removed. */
 	cachedBlogFeedV2: unknown
-	/** Only ever removed: presence history moved to the database. */
+	/** Only ever removed. Presence history moved to the database. */
 	presencePrunedAt: number
 	[key: `presence:${number}`]: PresenceSegment[]
 	[key: `avatarInventoryTimes.${number}`]: InventoryIndex
-	/** The transaction history's copy (src/features/spending/backup.ts), and when it was saved. */
+	/** The transaction history's backup from src/features/spending/backup.ts and when it was saved. */
 	[key: `spendingBackup:${number}`]: HistoryBackup
 	[key: `spendingBackupAt:${number}`]: number
 	[key: `spendingBackupChunk:${number}:${number}`]: BackupChunk
-	/** Pictures the extension drew for ones Roblox blocked, by what they show (src/features/site/missingPictures.ts). */
+	/** Pictures drawn for ones Roblox blocked, keyed by what they show. See src/features/site/missingPictures.ts. */
 	[key: `drawnPicture:${string}`]: DrawnPicture
 	/** When each was last shown, so the oldest go first. */
 	drawnPictures: Record<string, number>
@@ -84,7 +84,7 @@ export type StorageKey = keyof StorageValues
 
 export const PERMISSIONS_MISSING_KEY = "permissionsMissing" satisfies StorageKey
 
-/** What a read finds: any key can be missing. */
+/** Any key can be missing. */
 export type StoredItems<K extends StorageKey> = { [P in K]?: StorageValues[P] }
 
 export interface StorageChange<V> {
@@ -96,7 +96,7 @@ export type StorageChanges<K extends StorageKey> = { [P in K]?: StorageChange<St
 
 const area = () => chrome.storage.local
 
-// Through callbacks: Firefox's chrome namespace under MV2 returns no promises.
+// Callbacks because Firefox's chrome namespace under MV2 returns no promises.
 const warnIfFailed = (what: string) => {
 	const error = chrome.runtime.lastError
 
@@ -144,7 +144,7 @@ export const storage = {
 		return new Promise((resolve) => area().remove(keys as string | string[], done("remove", resolve)))
 	},
 
-	/** Calls fn when any of keys changes, in this or another tab, until the signal aborts. */
+	/** Includes changes from other tabs. Stops when the signal aborts. */
 	onChanged<K extends StorageKey>(
 		keys: K | readonly K[],
 		fn: (changes: StorageChanges<K>) => void,

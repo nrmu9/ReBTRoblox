@@ -2,7 +2,7 @@
 declare const __DEV__: boolean
 /** Build-time IS_MANIFEST_V3. */
 declare const __MV3__: boolean
-// Globals rather than exports, as esbuild folds defines but not constants imported from another file.
+// Globals rather than exports because esbuild folds defines but not constants imported from another file.
 /** The Chrome (MV3) build. */
 declare const IS_CHROME: boolean
 /** The Firefox (MV2) build. */
@@ -10,12 +10,12 @@ declare const IS_FIREFOX: boolean
 declare const IS_MANIFEST_V3: boolean
 /** The background script, whose code the other scripts then leave out. */
 declare const __BACKGROUND__: boolean
-/** Release builds: the manifest injects the stylesheets; dev builds reload them. */
+/** True in release builds, where the manifest injects the stylesheets. Dev builds reload them. */
 declare const __MANIFEST_CSS__: boolean
-/** Firefox builds, and Chrome dev builds made with --passkey-proxy: see src/features/creatorHubPasskeys. */
+/** Firefox builds and Chrome dev builds made with --passkey-proxy. See src/features/creatorHubPasskeys. */
 declare const __PASSKEY_PROXY__: boolean
 
-// Page world, from Roblox: only the parts we call, unchecked.
+// Roblox's page world globals. Only the parts in use, unchecked.
 
 interface RobloxRealTimeClient {
 	Subscribe(name: string, callback: (notifications: unknown) => void): void
@@ -69,7 +69,7 @@ declare const $: (target: string | ArrayLike<Element>) => RobloxJQuery
 declare const React: import("@/pageWorld/types").ReactLike
 declare const angular: AngularGlobal
 
-// Ours, on globalThis: dev hook counts, the content script's start flag, and Next.js's chunk list.
+// On globalThis: dev hook counts, the content script's start flag and Next.js's chunk list.
 declare var __btrHealth: Record<string, number> | undefined
 declare var __btrStart: boolean | undefined
 declare var __btrInjectErrors: string[] | undefined

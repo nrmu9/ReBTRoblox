@@ -19,7 +19,7 @@ declare const cloneInto: <T>(
 	options?: { cloneFunctions?: boolean; wrapReflectors?: boolean },
 ) => T
 
-/** An id only when a reply is wanted. */
+/** Has an id only when a reply is wanted. */
 interface PortRequest {
 	name: string
 	data?: unknown
@@ -81,7 +81,7 @@ export const backgroundScript = {
 
 		port.onMessage.addListener((msg: PortResponse) => this.onPortMessage(msg))
 		port.onDisconnect.addListener(() => {
-			void chrome.runtime.lastError // reading it clears it
+			void chrome.runtime.lastError // Reading it clears the error.
 
 			if (this.port === port) {
 				this.port = null
@@ -103,7 +103,7 @@ export const backgroundScript = {
 		this.onPortLost()
 	},
 
-	/** Unanswered requests are resent once on a new port; the rest end with undefined. */
+	/** Unanswered requests are resent once on a new port. The rest end with undefined. */
 	onPortLost() {
 		const lost = Object.entries(this.pending)
 		this.pending = {}
@@ -218,7 +218,7 @@ export const backgroundScript = {
 	},
 }
 
-/** Firefox: page data is Xray-wrapped and can't be spread or iterated until cloned. */
+/** On Firefox page data is Xray-wrapped and can't be spread or iterated until cloned. */
 const pageArguments = (detail: unknown): unknown[] | null => {
 	let args = detail
 
@@ -233,7 +233,7 @@ const pageArguments = (detail: unknown): unknown[] | null => {
 	return Array.isArray(args) ? args : null
 }
 
-/** Firefox: the page can't read content script objects unless cloned into its scope. */
+/** On Firefox the page can't read content script objects unless they are cloned into its scope. */
 const forPage = <T>(value: T): T =>
 	IS_FIREFOX ? cloneInto(value, window, { cloneFunctions: true, wrapReflectors: true }) : value
 
@@ -252,7 +252,7 @@ export const injectScript = {
 		document.dispatchEvent(new CustomEvent(`btroblox/inject/${action}`, { detail: forPage(args) }))
 	},
 
-	/** Any page script can send these, so check every argument (src/platform/pageInput.ts). */
+	/** Any page script can send these, so every argument needs a check from src/platform/pageInput.ts. */
 	listen<K extends keyof PageEvents>(
 		action: K,
 		callback: (...args: FromPage<PageEvents[K]>) => void,
@@ -315,7 +315,7 @@ type Handlers = { [K in BackgroundMessage]?: MessageHandler<K> }
 export const contentScript = {
 	handlers: new Map<string, AnyHandler>(),
 	ports: [] as chrome.runtime.Port[],
-	/** Each handler runs through this; settings set it to wait until they're read. */
+	/** Each handler runs through this. Settings set it to wait until they're read. */
 	whenReady: (run: () => void): void => run(),
 
 	onPortAdded(port: chrome.runtime.Port) {
@@ -418,6 +418,6 @@ export const contentScript = {
 }
 
 if (__BACKGROUND__) {
-	// Named ports are a feature's own (src/features/creatorHubPasskeys).
+	// Named ports belong to features such as src/features/creatorHubPasskeys.
 	chrome.runtime.onConnect.addListener((port) => !port.name && contentScript.onPortAdded(port))
 }
