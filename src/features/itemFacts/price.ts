@@ -1,3 +1,4 @@
+import type { CatalogItem } from "@/api/endpoints/catalog"
 import { html } from "@/dom/html"
 import { formatNumber } from "@/util"
 import { RobuxToCash } from "@/features/robux/robuxToCash"
@@ -5,7 +6,7 @@ import { previousPrice } from "@/features/itemFacts/parse"
 import type { ShowFact } from "@/features/itemFacts/rows"
 import { dateFormat } from "@/util/date"
 
-export const showPreviousPrice = (details: Record<string, unknown> | null, show: ShowFact) => {
+export const showPreviousPrice = (details: CatalogItem | null, show: ShowFact) => {
 	const previous = previousPrice(details)
 
 	if (!previous) {

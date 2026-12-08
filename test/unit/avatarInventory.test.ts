@@ -18,6 +18,12 @@ import {
 import { groupOfBundle, groupOfType } from "@/features/avatar/itemTypes"
 import { arrayOf } from "@/api/check"
 import { readCatalogItem } from "@/api/endpoints/catalog"
+import { endpointOf } from "@/api"
+
+const fromEntry = (json: unknown) => {
+	const [entry] = endpointOf("avatar.inventory").parse({ avatarInventoryItems: [json] })?.items ?? []
+	return entry ? parseInventoryItem(entry) : null
+}
 
 const query = (changes: Partial<InventoryQuery> = {}): InventoryQuery => ({
 	text: "",
@@ -50,11 +56,11 @@ const facts = new Map<number, ItemFacts>([
 
 test("avatar-inventory entries become assets and bundles", () => {
 	assert.deepEqual(
-		parseInventoryItem({ itemId: 7, itemName: "Cap", itemCategory: { itemType: 1, itemSubType: 8 } }),
+		fromEntry({ itemId: 7, itemName: "Cap", itemCategory: { itemType: 1, itemSubType: 8 } }),
 		{ id: 7, name: "Cap", kind: "Asset", assetTypeId: 8 },
 	)
 
-	const bundle = parseInventoryItem({
+	const bundle = fromEntry({
 		itemId: 9,
 		itemName: "Woman",
 		itemCategory: { itemType: 2, itemSubType: 1 },
@@ -68,13 +74,13 @@ test("avatar-inventory entries become assets and bundles", () => {
 })
 
 test("entries without an id or a known item type are dropped", () => {
-	assert.equal(parseInventoryItem({ itemName: "x", itemCategory: { itemType: 1, itemSubType: 8 } }), null)
-	assert.equal(parseInventoryItem({ itemId: 1, itemCategory: { itemType: 3, itemSubType: 1 } }), null)
-	assert.equal(parseInventoryItem("nope"), null)
+	assert.equal(fromEntry({ itemName: "x", itemCategory: { itemType: 1, itemSubType: 8 } }), null)
+	assert.equal(fromEntry({ itemId: 1, itemCategory: { itemType: 3, itemSubType: 1 } }), null)
+	assert.equal(fromEntry("nope"), null)
 })
 
 test("cached items and facts read back as they were written", () => {
-	const bundle = parseInventoryItem({
+	const bundle = fromEntry({
 		itemId: 9,
 		itemName: "Woman",
 		itemCategory: { itemType: 2, itemSubType: 1 },

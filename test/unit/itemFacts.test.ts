@@ -16,37 +16,50 @@ import { endpointOf } from "@/api"
 
 const ownersOf = (json: unknown) => parseOwners(endpointOf("profiles.friendOwners").parse(json))
 
+const details = (json: object) => endpointOf("catalog.item").parse({ id: 1, ...json })
+
 const NOW = Date.parse("2026-11-29T12:00:00Z")
 
 test("previous price only for off-sale items with a real price", () => {
-	assert.deepEqual(previousPrice({ isOffSale: true, price: 31000, itemRestrictions: [] }, NOW), {
+	assert.deepEqual(previousPrice(details({ isOffSale: true, price: 31000, itemRestrictions: [] }), NOW), {
 		price: 31000,
 		endedAt: null,
 	})
 	assert.deepEqual(
-		previousPrice({ isOffSale: true, price: 0 }, NOW),
+		previousPrice(details({ isOffSale: true, price: 0 }), NOW),
 		{ price: 0, endedAt: null },
 		"was free",
 	)
-	assert.equal(previousPrice({ isOffSale: false, price: 90 }, NOW), null, "still on sale")
-	assert.equal(previousPrice({ price: 90 }, NOW), null)
-	assert.equal(previousPrice({ isOffSale: true }, NOW), null, "never sold on its own")
-	assert.equal(previousPrice({ isOffSale: true, price: 1 }, NOW), null, "earned in an experience")
-	assert.equal(previousPrice({ isOffSale: true, price: 7, itemRestrictions: ["Limited"] }, NOW), null)
-	assert.equal(previousPrice({ isOffSale: true, price: 7, itemRestrictions: ["Collectible"] }, NOW), null)
+	assert.equal(previousPrice(details({ isOffSale: false, price: 90 }), NOW), null, "still on sale")
+	assert.equal(previousPrice(details({ price: 90 }), NOW), null)
+	assert.equal(previousPrice(details({ isOffSale: true }), NOW), null, "never sold on its own")
+	assert.equal(previousPrice(details({ isOffSale: true, price: 1 }), NOW), null, "earned in an experience")
+	assert.equal(
+		previousPrice(details({ isOffSale: true, price: 7, itemRestrictions: ["Limited"] }), NOW),
+		null,
+	)
+	assert.equal(
+		previousPrice(details({ isOffSale: true, price: 7, itemRestrictions: ["Collectible"] }), NOW),
+		null,
+	)
 	assert.equal(previousPrice(null, NOW), null)
 })
 
 test("a timed sale's end, only once it's past", () => {
 	assert.equal(
-		previousPrice({ isOffSale: true, price: 50, offSaleDeadline: "2026-10-31T00:00:00Z" }, NOW)?.endedAt,
+		previousPrice(details({ isOffSale: true, price: 50, offSaleDeadline: "2026-10-31T00:00:00Z" }), NOW)
+			?.endedAt,
 		Date.parse("2026-10-31T00:00:00Z"),
 	)
 	assert.equal(
-		previousPrice({ isOffSale: true, price: 50, offSaleDeadline: "2027-01-01T00:00:00Z" }, NOW)?.endedAt,
+		previousPrice(details({ isOffSale: true, price: 50, offSaleDeadline: "2027-01-01T00:00:00Z" }), NOW)
+			?.endedAt,
 		null,
 	)
-	assert.equal(previousPrice({ isOffSale: true, price: 50, offSaleDeadline: "soon" }, NOW)?.endedAt, null)
+	assert.equal(
+		previousPrice(details({ isOffSale: true, price: 50, offSaleDeadline: "soon" }), NOW)?.endedAt,
+		null,
+	)
 })
 
 test("bundles an asset comes in", () => {
@@ -83,24 +96,28 @@ test("friends who own it, a page at a time", () => {
 
 test("a bundle is known to the avatar inventory by its outfit", () => {
 	assert.equal(
-		bundleOutfitId({
-			bundledItems: [
-				{ id: 139607570, type: "Asset" },
-				{ id: 131929437, type: "UserOutfit" },
-			],
-		}),
+		bundleOutfitId(
+			details({
+				bundledItems: [
+					{ id: 139607570, type: "Asset" },
+					{ id: 131929437, type: "UserOutfit" },
+				],
+			})!,
+		),
 		131929437,
 	)
-	assert.equal(bundleOutfitId({ bundledItems: [{ id: 1, type: "Asset" }] }), null)
-	assert.equal(bundleOutfitId(null), null)
+	assert.equal(bundleOutfitId(details({ bundledItems: [{ id: 1, type: "Asset" }] })!), null)
+	assert.equal(bundleOutfitId(details({})!), null)
 })
 
 const page = (items: { itemId: number; itemType?: number; time: string }[], field: string) =>
-	items.map((item) => ({
-		itemId: item.itemId,
-		itemCategory: { itemType: item.itemType ?? 1, itemSubType: 8 },
-		[field]: item.time,
-	}))
+	endpointOf("avatar.inventory").parse({
+		avatarInventoryItems: items.map((item) => ({
+			itemId: item.itemId,
+			itemCategory: { itemType: item.itemType ?? 1, itemSubType: 8 },
+			[field]: item.time,
+		})),
+	})?.items ?? []
 
 test("avatar inventory pages become times by item", () => {
 	const entries = pageEntries(

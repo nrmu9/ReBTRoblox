@@ -3,6 +3,7 @@ import { isId, isRecord } from "@/platform/pageInput"
 import { ASSET_TYPES, groupOfType, type ItemGroup } from "@/features/avatar/itemTypes"
 import { AvatarItemType, CreatorType } from "@/api/enums"
 import type { CatalogItem } from "@/api/endpoints/catalog"
+import type { InventoryEntry } from "@/api/endpoints/avatar"
 import { assertNever } from "@/util/never"
 
 export type InventorySort = "recentAdded" | "recentEquipped" | "name"
@@ -65,41 +66,17 @@ export interface InventoryQuery {
 // Roblox's own account, which makes everything that isn't UGC.
 const ROBLOX_USER = 1
 
-const outfitAssets = (detail: unknown): OutfitAsset[] =>
-	isRecord(detail) && Array.isArray(detail["assets"])
-		? detail["assets"].flatMap((asset: unknown) =>
-				isRecord(asset) &&
-				isId(asset["id"]) &&
-				isRecord(asset["assetType"]) &&
-				isId(asset["assetType"]["id"])
-					? [
-							{
-								id: asset["id"],
-								assetType: {
-									id: asset["assetType"]["id"],
-									name: String(asset["assetType"]["name"] ?? ""),
-								},
-							},
-						]
-					: [],
-			)
-		: []
-
 /** Item type 1 is an asset. Type 2 is a bundle the editor wears as an outfit. */
-export const parseInventoryItem = (entry: unknown): InventoryItem | null => {
-	if (!isRecord(entry) || !isId(entry["itemId"]) || !isRecord(entry["itemCategory"])) {
-		return null
-	}
+export const parseInventoryItem = (entry: InventoryEntry): InventoryItem | null => {
+	const { itemId: id, itemName: name } = entry
+	const { itemType, itemSubType } = entry.itemCategory
 
-	const name = typeof entry["itemName"] === "string" ? entry["itemName"] : ""
-	const { itemType, itemSubType } = entry["itemCategory"]
-
-	if (itemType === AvatarItemType.Asset && isId(itemSubType)) {
-		return { id: entry["itemId"], name, kind: "Asset", assetTypeId: itemSubType }
+	if (itemType === AvatarItemType.Asset && itemSubType !== null) {
+		return { id, name, kind: "Asset", assetTypeId: itemSubType }
 	}
 
 	if (itemType === AvatarItemType.Bundle) {
-		return { id: entry["itemId"], name, kind: "Bundle", assets: outfitAssets(entry["outfitDetail"]) }
+		return { id, name, kind: "Bundle", assets: entry.outfitDetail?.assets ?? [] }
 	}
 
 	return null

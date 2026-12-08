@@ -159,10 +159,22 @@ test("paged lists read their items and next cursor, keeping only items with an i
 	)
 	assert.deepEqual(
 		parse("avatar.inventory", {
-			avatarInventoryItems: [{ itemId: 1 }],
+			avatarInventoryItems: [{ itemId: 1, itemCategory: { itemType: 1 } }, { itemId: 2 }],
 			nextPageToken: "x",
 		}),
-		{ items: [{ itemId: 1 }], next: "x" },
+		{
+			items: [
+				{
+					itemId: 1,
+					itemName: "",
+					itemCategory: { itemType: 1, itemSubType: null },
+					acquisitionTime: null,
+					lastEquipTime: null,
+					outfitDetail: null,
+				},
+			],
+			next: "x",
+		},
 	)
 })
 

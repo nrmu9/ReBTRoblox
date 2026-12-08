@@ -1,4 +1,5 @@
-import { asRecord, field, isId, isInt } from "@/api/check"
+import type { InventoryEntry } from "@/api/endpoints/avatar"
+import type { CatalogItem } from "@/api/endpoints/catalog"
 import type { FriendOwners } from "@/api/endpoints/profiles"
 
 export interface Named {
@@ -36,47 +37,36 @@ const RESOLD = new Set(["Limited", "LimitedUnique", "Collectible"])
 /** Items only earned in experiences are listed at this. */
 const PLACEHOLDER_PRICE = 1
 
-export const previousPrice = (details: unknown, now = Date.now()): PreviousPrice | null => {
-	const item = asRecord(details)
-
-	if (!item || item["isOffSale"] !== true) {
-		return null
-	}
-
-	const restrictions = Array.isArray(item["itemRestrictions"]) ? item["itemRestrictions"] : []
-	const price = item["price"]
+export const previousPrice = (item: CatalogItem | null, now = Date.now()): PreviousPrice | null => {
+	const price = item?.price ?? null
 
 	if (
-		restrictions.some((restriction) => typeof restriction === "string" && RESOLD.has(restriction)) ||
-		typeof price !== "number" ||
-		!Number.isFinite(price) ||
+		!item?.isOffSale ||
+		item.itemRestrictions.some((restriction) => RESOLD.has(restriction)) ||
+		price === null ||
 		price < 0 ||
 		price === PLACEHOLDER_PRICE
 	) {
 		return null
 	}
 
-	const ended = time(item["offSaleDeadline"])
+	const ended = time(item.offSaleDeadline)
 
 	return { price, endedAt: ended !== null && ended <= now ? ended : null }
 }
 
 /** The outfit a bundle's details list, which is how the avatar inventory knows the bundle. */
-export const bundleOutfitId = (details: unknown): number | null => {
-	const items = field(details, "bundledItems")
-	const outfit = (Array.isArray(items) ? items : []).find((entry) => field(entry, "type") === "UserOutfit")
-	const id = field(outfit, "id")
-	return isId(id) ? id : null
-}
+export const bundleOutfitId = (details: CatalogItem): number | null =>
+	details.bundledItems.find((entry) => entry.type === "UserOutfit")?.id ?? null
 
 export type InventorySort = "recentAdded" | "recentEquipped"
 
 export const INVENTORY_SORTS: InventorySort[] = ["recentAdded", "recentEquipped"]
 
-const TIME_FIELD: Record<InventorySort, string> = {
+const TIME_FIELD = {
 	recentAdded: "acquisitionTime",
 	recentEquipped: "lastEquipTime",
-}
+} as const satisfies Record<InventorySort, keyof InventoryEntry>
 
 /** Where each sort's time goes in an index entry: [acquired, equipped]. */
 const SLOT: Record<InventorySort, 0 | 1> = { recentAdded: 0, recentEquipped: 1 }
@@ -115,16 +105,14 @@ interface PageEntry {
 	time: number
 }
 
-export const pageEntries = (items: readonly unknown[], sort: InventorySort): PageEntry[] => {
+export const pageEntries = (items: readonly InventoryEntry[], sort: InventorySort): PageEntry[] => {
 	const entries: PageEntry[] = []
 
 	for (const item of items) {
-		const itemId = field(item, "itemId")
-		const itemType = field(item, "itemCategory", "itemType")
-		const at = time(field(item, TIME_FIELD[sort]))
+		const at = item[TIME_FIELD[sort]]
 
-		if (isId(itemId) && isInt(itemType) && at !== null) {
-			entries.push({ key: inventoryKey(itemType, itemId), time: at })
+		if (at !== null) {
+			entries.push({ key: inventoryKey(item.itemCategory.itemType, item.itemId), time: at })
 		}
 	}
 

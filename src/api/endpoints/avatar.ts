@@ -1,10 +1,10 @@
 import {
 	asId,
 	asInt,
-	asRecord,
 	dict,
 	isId,
 	isRecord,
+	isoTime,
 	lengthOf,
 	list,
 	num,
@@ -19,8 +19,6 @@ import {
 import { defineEndpoint } from "@/api/endpoint"
 
 const AVATAR = "https://avatar.roblox.com"
-
-const record = asRecord
 
 const readVector = shape({ X: opt(num), Y: opt(num), Z: opt(num) })
 
@@ -127,6 +125,24 @@ export interface OutfitEntry {
 
 export type InventorySortOption = "recentAdded" | "recentEquipped"
 
+const readInventoryEntry = shape({
+	itemId: asId,
+	itemName: opt(str, ""),
+	/** itemType is an AvatarItemType. For an asset, itemSubType is its asset type. */
+	itemCategory: shape({ itemType: asInt, itemSubType: opt(asId, null) }),
+	acquisitionTime: opt(isoTime, null),
+	lastEquipTime: opt(isoTime, null),
+	/** A bundle's outfit. */
+	outfitDetail: opt(
+		shape({
+			assets: opt(list(shape({ id: asId, assetType: shape({ id: asId, name: opt(str, "") }) })), []),
+		}),
+		null,
+	),
+})
+
+export type InventoryEntry = Read<typeof readInventoryEntry>
+
 const readOutfit = (item: unknown): OutfitEntry | null =>
 	isRecord(item) && isId(item["id"]) && typeof item["name"] === "string"
 		? { id: item["id"], name: item["name"] }
@@ -169,7 +185,8 @@ export const avatar = {
 			pageLimit: p.pageLimit,
 			pageToken: p.cursor || null,
 		}),
-		parse: (json) => readPage(json, record, { items: "avatarInventoryItems", next: "nextPageToken" }),
+		parse: (json) =>
+			readPage(json, readInventoryEntry, { items: "avatarInventoryItems", next: "nextPageToken" }),
 	}),
 
 	/** Saved outfits as the editor's Creations tab lists them. */

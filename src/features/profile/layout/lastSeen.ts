@@ -15,7 +15,8 @@ import { loggedInUser } from "@/runtime/user"
 import { presence } from "@/api/cache"
 import { dateSince, dateFormat } from "@/util/date"
 import { req } from "@/dom/query"
-import { field, listOf } from "@/api/check"
+import { listOf } from "@/api/check"
+import { readPresence } from "@/api/endpoints/presence"
 import { MINUTE } from "@/util/time"
 import { Presence } from "@/api/enums"
 
@@ -68,10 +69,9 @@ const showLastSeen = (ctx: FeatureContext, userId: number, stat: HTMLElement) =>
 	void waitForRobloxResponse(
 		(url, json) => url.includes("presence.roblox.com/v1/presence/users") && !!presenceOf(json, userId),
 	)
-		.then((json) => json ?? presence.list([userId]).then((userPresences) => ({ userPresences })))
-		.then((presences) => {
-			presenceOnline =
-				Number(field(presenceOf(presences, userId), "userPresenceType")) > Presence.Offline
+		.then((json) => (json ? presenceOf(json, userId) : presence.list([userId]).then(([found]) => found)))
+		.then((found) => {
+			presenceOnline = (found?.userPresenceType ?? Presence.Offline) > Presence.Offline
 			render()
 		})
 
@@ -85,7 +85,7 @@ const showLastSeen = (ctx: FeatureContext, userId: number, stat: HTMLElement) =>
 }
 
 const presenceOf = (json: unknown, userId: number) =>
-	listOf(json, "userPresences", (entry) => (field(entry, "userId") === userId ? entry : null))?.[0]
+	listOf(json, "userPresences", readPresence)?.find((entry) => entry.userId === userId)
 
 /** When they were last online, in About, and a menu entry to watch them. */
 export const lastSeenFeature = defineFeature({
