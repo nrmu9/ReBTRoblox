@@ -352,16 +352,19 @@ export const fillNames = async (found: readonly EventNames[]): Promise<void> => 
 			return
 		}
 
-		const event = await events.get(id)
+		// Written back as stored, so nothing this version reads differently is lost.
+		const stored = await events.getStored(id)
+		const event = readEvent(stored)
 
 		if (
+			isRecord(stored) &&
 			event &&
 			isPeopleEvent(event) &&
 			event.otherId &&
 			((named && !event.name) || (gone === true && !event.gone))
 		) {
-			events.put({
-				...event,
+			events.putStored({
+				...stored,
 				...(named && !event.name ? { name, displayName } : {}),
 				...(gone === true ? { gone } : {}),
 			})
@@ -411,7 +414,11 @@ export const exportPage = async (store: "presence" | "events", after: number, li
 	const db = await openDb()
 	const source = db.transaction(store).store(store)
 	const range = IDBKeyRange.lowerBound(after, true)
-	const [ids, records] = await Promise.all([source.getAllKeys(range, limit), source.getAll(range, limit)])
+	// As stored, so a backup keeps what this version can't read.
+	const [ids, records] = await Promise.all([
+		source.getAllKeys(range, limit),
+		source.getAllStored(range, limit),
+	])
 	const last = ids.at(-1)
 
 	return { records, next: ids.length === limit && typeof last === "number" ? last : null }
@@ -444,14 +451,34 @@ const cleanPresence = (json: unknown): PresenceRecord | null => {
 	}
 }
 
-/** Checked as the log reads it, so nothing goes in that the log can't show. The id is the database's own. */
-const cleanEvent = (json: unknown): ActivityEvent | null => {
+/** Every key any version wrote. The id is the database's own. */
+const STORED_KEYS = [
+	"userId",
+	"at",
+	"exact",
+	"kind",
+	"otherId",
+	"name",
+	"displayName",
+	"gone",
+	"field",
+	"before",
+	"after",
+	"items",
+] as const
+
+/**
+ * Checked as the log reads it, so nothing goes in that the log can't show.
+ * What goes in is the file's own record, so a backup restores as it was taken.
+ */
+const cleanEvent = (json: unknown): { event: ActivityEvent; stored: Record<string, unknown> } | null => {
 	if (!isRecord(json)) {
 		return null
 	}
 
-	const { id: _id, ...event } = json
-	return readEvent(event)
+	const stored = Object.fromEntries(STORED_KEYS.filter((key) => key in json).map((key) => [key, json[key]]))
+	const event = readEvent(stored)
+	return event && { event, stored }
 }
 
 const eventKey = (event: ActivityEvent) =>
@@ -548,7 +575,7 @@ const freshPresence = async (importId: string, records: unknown[]) => {
 }
 
 const freshEvents = async (importId: string, records: unknown[]) => {
-	const fresh: ActivityEvent[] = []
+	const fresh: Array<{ userId: number; stored: Record<string, unknown> }> = []
 	let invalid = 0
 
 	for (const raw of records) {
@@ -559,12 +586,13 @@ const freshEvents = async (importId: string, records: unknown[]) => {
 			continue
 		}
 
-		const keys = await eventsSeen(importId, record.userId)
-		const key = eventKey(record)
+		const { event, stored } = record
+		const keys = await eventsSeen(importId, event.userId)
+		const key = eventKey(event)
 
 		if (!keys.has(key)) {
 			keys.add(key)
-			fresh.push(record)
+			fresh.push({ userId: event.userId, stored })
 		}
 	}
 
@@ -590,7 +618,7 @@ export const importPage = async (
 		if (found.store === "presence") {
 			found.fresh.forEach((record) => tx.store("presence").add(record))
 		} else {
-			found.fresh.forEach((record) => tx.store("events").add(record))
+			found.fresh.forEach((record) => tx.store("events").putStored(record.stored))
 		}
 
 		await tx.committed()

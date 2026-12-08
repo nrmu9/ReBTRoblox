@@ -15,6 +15,9 @@ type IndexOf<D> = D extends { indexes: infer I } ? keyof I & string : never
 export interface Source<V> {
 	get(query: IDBValidKey | IDBKeyRange): Promise<V | undefined>
 	getAll(query?: Query, count?: number): Promise<V[]>
+	/** As stored, unread, for backups and for writing a record back with nothing lost. */
+	getStored(query: IDBValidKey | IDBKeyRange): Promise<unknown>
+	getAllStored(query?: Query, count?: number): Promise<unknown[]>
 	/** Primary keys, in the source's order. */
 	getAllKeys(query?: Query, count?: number): Promise<IDBValidKey[]>
 	/** Primary keys with their values, in the source's order. */
@@ -34,6 +37,8 @@ export interface Source<V> {
 export interface Store<V, I extends string> extends Source<V> {
 	index(name: I): Source<V>
 	put(value: V, key?: IDBValidKey): IDBRequest<IDBValidKey>
+	/** A record as getStored gave it, or a backup's, which its reader has read. */
+	putStored(value: Record<string, unknown>, key?: IDBValidKey): IDBRequest<IDBValidKey>
 	add(value: V, key?: IDBValidKey): IDBRequest<IDBValidKey>
 	delete(query: IDBValidKey | IDBKeyRange): IDBRequest<undefined>
 	clear(): IDBRequest<undefined>
@@ -143,6 +148,10 @@ const sourceOf = <V>(raw: IDBObjectStore | IDBIndex, read: Reader<V>, copy: bool
 		getAll: async (query, count) =>
 			list(await request(raw.getAll(query, count))).flatMap((value) => read(value) ?? []),
 
+		getStored: async (query) => own(await request(raw.get(query))),
+
+		getAllStored: async (query, count) => list(await request(raw.getAll(query, count))),
+
 		getAllKeys: keys,
 
 		entries: async (query) => {
@@ -210,6 +219,7 @@ const wrap = <S extends StoreDefs>(db: IDBDatabase, def: DbDef<S>, copy: boolean
 					...sourceOf(raw, read, copy),
 					index: (index: IndexOf<S[M]>) => sourceOf(raw.index(index), read, copy),
 					put: (value: ValueOf<S[M]>, key?: IDBValidKey) => raw.put(value, key),
+					putStored: (value: Record<string, unknown>, key?: IDBValidKey) => raw.put(value, key),
 					add: (value: ValueOf<S[M]>, key?: IDBValidKey) => raw.add(value, key),
 					delete: (query: IDBValidKey | IDBKeyRange) => raw.delete(query),
 					clear: () => raw.clear(),
