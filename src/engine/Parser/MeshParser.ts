@@ -22,7 +22,6 @@ export interface Mesh {
 	skinIndices?: Uint16Array
 	skinWeights?: Float32Array
 	bones?: MeshBone[]
-	/** A dynamic head's face rig. */
 	facs?: FacsData
 
 	/** Highest detail level, extracted lazily by the avatar when lods allow. */

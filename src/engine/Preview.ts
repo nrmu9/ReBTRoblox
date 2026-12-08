@@ -537,7 +537,6 @@ export class AvatarPreviewer extends EventEmitter {
 		)
 	}
 
-	/** Everything that failed to load, tried again. */
 	retryFailed() {
 		this.avatar.retryBase()
 		this.avatar.retryLayered()

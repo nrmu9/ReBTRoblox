@@ -373,7 +373,6 @@ export class RBXInstance {
 	}
 }
 
-/** The chunk's next scratch array. */
 const scratch = (parser: BinaryParserState): number[] => (parser.arrays[parser.arrayIndex++] ??= [])
 
 type PropSlot = RBXValue | null | undefined

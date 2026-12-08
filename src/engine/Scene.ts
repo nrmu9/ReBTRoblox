@@ -403,7 +403,6 @@ export const RBXScene = (() => {
 			}
 		}
 
-		/** Frees everything on the GPU. The scene can't be used after. */
 		dispose() {
 			this.remove()
 			this.contextEvents.abort()

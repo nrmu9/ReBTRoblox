@@ -569,7 +569,6 @@ const LOOKS: Partial<Record<Material, Look>> = {
 	},
 }
 
-/** The material's tile, or null for a material without one. */
 export const materialPattern = (material: Material): Pattern | null =>
 	LOOKS[material]?.draw?.(material) ?? null
 

@@ -894,7 +894,6 @@ export const RBXAvatar = (() => {
 
 	const corner = new THREE.Vector3()
 
-	/** Grows box by a part's box of this size, placed by matrix. */
 	const expandByPartBox = (box: THREE.Box3, matrix: THREE.Matrix4, size: Vector3Tuple) => {
 		for (let i = 0; i < 8; i++) {
 			corner.set(

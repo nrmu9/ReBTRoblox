@@ -30,7 +30,6 @@ const toDataUrl = (buffer: ArrayBuffer) => {
 	return `data:image/png;base64,${btoa(text)}`
 }
 
-/** The icon names to try for a class, in order. */
 export const iconCandidates = (className: string): string[] => [
 	className,
 	...SHARED.filter(([test]) => test.test(className)).map(([, name]) => name),

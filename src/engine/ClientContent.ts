@@ -87,7 +87,6 @@ export const clientPath = (url: string): [string, string] | null => {
 	return PACKAGES[root] ? [root, path.slice(slash + 1)] : null
 }
 
-/** The published copy of a client file, if there is one. */
 export const clientCopy = (url: string) => {
 	const path = clientPath(url)
 	const id = path && COPIES[path.join("/")]

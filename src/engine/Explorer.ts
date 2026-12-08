@@ -1228,7 +1228,6 @@ export const Explorer = (() => {
 			this.select([])
 		}
 
-		/** The rows the list shows, top to bottom. */
 		visibleRows(): TreeItem[] {
 			const view = this.activeView
 			const rows: TreeItem[] = []

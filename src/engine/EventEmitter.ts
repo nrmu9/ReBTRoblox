@@ -1,6 +1,5 @@
 // Listeners live in a WeakMap, so subclasses can use any instance property name.
 
-/** Each event's name and its listeners' arguments. The default allows any name and arguments. */
 export type EventArgs = Record<string, unknown[]>
 
 /** An untyped emitter takes listeners of any shape, as the arguments aren't known. */

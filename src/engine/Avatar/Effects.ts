@@ -1684,7 +1684,6 @@ class TrailRuntime {
 		this.ribbon = new Ribbon(source, 256)
 	}
 
-	/** Forgets where the trail has been. */
 	clear() {
 		this.points.length = 0
 		this.travelled = 0

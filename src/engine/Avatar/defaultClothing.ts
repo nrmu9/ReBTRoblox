@@ -5,7 +5,6 @@ export interface DefaultClothingRules {
 	minDifference: number
 }
 
-/** The default shirt and pants an avatar is given. Null when nothing is known. */
 export interface DefaultClothing {
 	shirt: number
 	pants: number
