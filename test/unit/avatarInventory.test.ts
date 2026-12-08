@@ -6,6 +6,8 @@ import {
 	needsFacts,
 	parseInventoryItem,
 	parseItemFacts,
+	readCachedFacts,
+	readCachedItem,
 	sortItems,
 	typeChoices,
 	wornFirst,
@@ -14,6 +16,7 @@ import {
 	type ItemFacts,
 } from "@/features/avatar/inventory"
 import { groupOfBundle, groupOfType } from "@/features/avatar/itemTypes"
+import { arrayOf } from "@/api/check"
 
 const query = (changes: Partial<InventoryQuery> = {}): InventoryQuery => ({
 	text: "",
@@ -65,6 +68,23 @@ test("entries without an id or a known item type are dropped", () => {
 	assert.equal(parseInventoryItem({ itemName: "x", itemCategory: { itemType: 1, itemSubType: 8 } }), null)
 	assert.equal(parseInventoryItem({ itemId: 1, itemCategory: { itemType: 3, itemSubType: 1 } }), null)
 	assert.equal(parseInventoryItem("nope"), null)
+})
+
+test("cached items and facts read back as they were written", () => {
+	const bundle = parseInventoryItem({
+		itemId: 9,
+		itemName: "Woman",
+		itemCategory: { itemType: 2, itemSubType: 1 },
+		outfitDetail: { assets: [{ id: 11, assetType: { id: 79, name: "DynamicHead" } }] },
+	})
+	const stored: unknown = JSON.parse(
+		JSON.stringify([...items.slice(0, 2), bundle, { id: 1, kind: "Asset" }]),
+	)
+
+	assert.deepEqual(arrayOf(stored, readCachedItem), [items[0], items[1], bundle])
+
+	const pairs: unknown = JSON.parse(JSON.stringify([...facts, [4, { creator: "x" }]]))
+	assert.deepEqual(new Map(arrayOf(pairs, readCachedFacts)), facts)
 })
 
 test("search matches every word, in any order and case", () => {

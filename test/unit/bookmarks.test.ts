@@ -47,7 +47,9 @@ const idsIn = (lists: readonly BookmarkList[]) => lists.map((entry) => entry.gam
 const olderBuildReads = (value: string): number[] => {
 	const seen = new Set<number>()
 
-	for (const entry of JSON.parse(value || "[]").slice(0, 200)) {
+	const list: unknown = JSON.parse(value || "[]")
+
+	for (const entry of Array.isArray(list) ? list.slice(0, 200) : []) {
 		const [universeId, rootPlaceId] = Array.isArray(entry) ? entry : []
 
 		if (

@@ -179,10 +179,15 @@ export const homeFunctions = {
 					request.url === "https://apis.roblox.com/user-profile-api/v1/user/profiles/get-profiles"
 				) {
 					request.onRequest.push((request) => {
-						const json = JSON.parse(request.body as string) as { fields: string[] }
+						const json = fields(JSON.parse(String(request.body)))
+						const asked = json?.["fields"]
 
-						if (!json.fields.includes("names.username")) {
-							json.fields.push("names.username")
+						if (!json || !Array.isArray(asked)) {
+							return
+						}
+
+						if (!asked.includes("names.username")) {
+							asked.push("names.username")
 						}
 
 						request.body = JSON.stringify(json)

@@ -1,6 +1,7 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import { backgroundScript } from "@/platform/messaging"
+import { arrayOf, field, num } from "@/api/check"
 import { bannedAmong, nameEvents, removedBecause } from "@/features/activity/users"
 import { peopleLabel } from "@/features/activity/labels"
 import type { ActivityEvent } from "@/features/activity/store"
@@ -20,6 +21,9 @@ backgroundScript.ask = (async () => null) as typeof backgroundScript.ask
 
 const user = (id: number) => ({ id, name: `user${id}`, displayName: `Person ${id}` })
 
+/** The user ids a users request asked for. */
+const askedIds = (body: unknown): number[] => arrayOf(field(body, "userIds"), num) ?? []
+
 const answer = (status: number, body: unknown = {}, headers: Record<string, string> = {}) =>
 	new Response(JSON.stringify(body), { status, headers })
 
@@ -28,7 +32,7 @@ const fakeRoblox = (...replies: Array<(ids: number[]) => Response>) => {
 	const asked: number[][] = []
 
 	globalThis.fetch = (async (_url: string, init: RequestInit) => {
-		const ids: number[] = JSON.parse(String(init.body)).userIds
+		const ids = askedIds(JSON.parse(String(init.body)))
 		asked.push(ids)
 		const reply = replies.shift()
 		return reply ? reply(ids) : answer(200, { data: ids.map(user) })
@@ -45,7 +49,7 @@ test("names are asked for a hundred at a time, banned users included", async () 
 	globalThis.fetch = (async (_url: string, init: RequestInit) => {
 		const body = JSON.parse(String(init.body))
 		bodies.push(body)
-		return answer(200, { data: body.userIds.map(user) })
+		return answer(200, { data: askedIds(body).map(user) })
 	}) as unknown as typeof fetch
 
 	const ids = Array.from({ length: 150 }, (_, i) => i + 1)
@@ -276,9 +280,9 @@ test("banned people are the ones Roblox leaves out when banned users aren't aske
 	globalThis.fetch = (async (_url: string, init: RequestInit) => {
 		const body = JSON.parse(String(init.body))
 		bodies.push(body)
-		const ids: number[] = body.excludeBannedUsers
-			? body.userIds.filter((id: number) => id !== 8202)
-			: body.userIds
+		const ids = field(body, "excludeBannedUsers")
+			? askedIds(body).filter((id) => id !== 8202)
+			: askedIds(body)
 		return answer(200, { data: ids.filter((id) => id !== 8203).map(user) })
 	}) as unknown as typeof fetch
 

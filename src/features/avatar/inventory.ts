@@ -1,3 +1,4 @@
+import { arrayOf, bool, str } from "@/api/check"
 import { isId, isRecord } from "@/platform/pageInput"
 import { ASSET_TYPES, groupOfType, type ItemGroup } from "@/features/avatar/itemTypes"
 
@@ -117,6 +118,55 @@ export const parseItemFacts = (detail: unknown): [number, ItemFacts] | null => {
 			offsale: !limited && (detail["isOffSale"] === true || detail["priceStatus"] === "Off Sale"),
 		},
 	]
+}
+
+const readOutfitAsset = (value: unknown): OutfitAsset | null =>
+	isRecord(value) &&
+	isId(value["id"]) &&
+	isRecord(value["assetType"]) &&
+	isId(value["assetType"]["id"]) &&
+	typeof value["assetType"]["name"] === "string"
+		? { id: value["id"], assetType: { id: value["assetType"]["id"], name: value["assetType"]["name"] } }
+		: null
+
+/** An item as the session cache keeps it. */
+export const readCachedItem = (value: unknown): InventoryItem | null => {
+	if (!isRecord(value) || !isId(value["id"]) || typeof value["name"] !== "string") {
+		return null
+	}
+
+	if (value["kind"] === "Asset" && isId(value["assetTypeId"])) {
+		return { id: value["id"], name: value["name"], kind: "Asset", assetTypeId: value["assetTypeId"] }
+	}
+
+	if (value["kind"] === "Bundle") {
+		return {
+			id: value["id"],
+			name: value["name"],
+			kind: "Bundle",
+			assetTypeId: 0,
+			assets: arrayOf(value["assets"], readOutfitAsset) ?? [],
+		}
+	}
+
+	return null
+}
+
+/** An `[id, facts]` pair as the session cache keeps it. */
+export const readCachedFacts = (value: unknown): [number, ItemFacts] | null => {
+	if (!Array.isArray(value) || !isId(value[0]) || !isRecord(value[1])) {
+		return null
+	}
+
+	const facts = value[1]
+	const creator = str(facts["creator"])
+	const limited = bool(facts["limited"])
+	const ugc = bool(facts["ugc"])
+	const offsale = bool(facts["offsale"])
+
+	return creator !== null && limited !== null && ugc !== null && offsale !== null
+		? [value[0], { creator, limited, ugc, offsale }]
+		: null
 }
 
 export const groupOfItem = (item: InventoryItem): ItemGroup | "bundles" =>

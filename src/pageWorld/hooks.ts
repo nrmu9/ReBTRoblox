@@ -329,7 +329,7 @@ const hookXHR = () => {
 	const parsed = (xhr: XMLHttpRequest, read: (prop: "response" | "responseText") => unknown): unknown => {
 		try {
 			const json: unknown =
-				xhr.responseType === "json" ? read("response") : JSON.parse(read("responseText") as string)
+				xhr.responseType === "json" ? read("response") : JSON.parse(String(read("responseText")))
 
 			// Bare values pass too, such as the favorite count.
 			return json === null ? undefined : json

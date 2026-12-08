@@ -84,3 +84,12 @@ interface Window {
 	/** Roblox's http client on its older pages. */
 	CoreUtilities?: { httpService?: unknown }
 }
+
+// As ts-reset does: parsed JSON is unchecked, so it must be read before use.
+interface JSON {
+	parse(text: string, reviver?: (this: unknown, key: string, value: unknown) => unknown): unknown
+}
+
+interface Body {
+	json(): Promise<unknown>
+}

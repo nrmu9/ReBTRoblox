@@ -2,6 +2,7 @@ import { test } from "node:test"
 import assert from "node:assert/strict"
 import { ApiError, pages } from "@/api"
 import { chunks, friendIdsOf, getPresences, inBatches } from "@/api/helpers"
+import { arrayOf, field, num } from "@/api/check"
 
 const fakeFetch = (pages: Record<string, unknown>) => {
 	const asked: string[] = []
@@ -112,7 +113,7 @@ test("presence is asked fifty people at a time", async () => {
 	const sizes: number[] = []
 
 	globalThis.fetch = (async (_url: string, init: RequestInit) => {
-		const { userIds } = JSON.parse(String(init.body))
+		const userIds = arrayOf(field(JSON.parse(String(init.body)), "userIds"), num) ?? []
 		sizes.push(userIds.length)
 
 		return new Response(

@@ -1,6 +1,7 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import { hijackXHR } from "@/pageWorld/hooks"
+import { asRecord } from "@/api/check"
 
 // The hooks wrap the page's fetch once, so every test shares this one.
 
@@ -34,7 +35,7 @@ hijackXHR((request) => {
 
 	if (request.url.includes("/edited")) {
 		request.onRequest.push((request) => {
-			request.body = JSON.stringify({ ...JSON.parse(String(request.body)), added: true })
+			request.body = JSON.stringify({ ...asRecord(JSON.parse(String(request.body))), added: true })
 		})
 	}
 

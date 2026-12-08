@@ -1,5 +1,6 @@
 import type { StorageKey } from "@/platform/extensionStorage"
 import { SETTINGS } from "@/platform/settings"
+import { asRecord } from "@/api/check"
 
 // Only the background writes and the newest save wins. Activity stays on this device.
 
@@ -192,8 +193,13 @@ const readSync = async () => {
 
 	const text = fromChunks(data, header.chunks)
 
+	if (text === null) {
+		return null
+	}
+
 	try {
-		return text === null ? null : { header, values: JSON.parse(text) as Record<string, unknown>, text }
+		const values = asRecord(JSON.parse(text))
+		return values && { header, values, text }
 	} catch {
 		return null
 	}

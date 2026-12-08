@@ -1,3 +1,5 @@
+import { field } from "@/api/check"
+
 export type RemovableKind = "asset" | "badge"
 
 export interface Removable {
@@ -46,8 +48,9 @@ export const removeUrl = (item: Removable): string =>
 // A 200 can still say no in its body.
 export const isRefusal = (body: string): boolean => {
 	try {
-		const json = JSON.parse(body)
-		return json?.isValid === false || (Array.isArray(json?.errors) && json.errors.length > 0)
+		const json: unknown = JSON.parse(body)
+		const errors = field(json, "errors")
+		return field(json, "isValid") === false || (Array.isArray(errors) && errors.length > 0)
 	} catch {
 		return false
 	}

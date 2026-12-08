@@ -7,6 +7,7 @@ import { upgradeSelect } from "@/ui/upgradeSelect"
 import { html } from "@/dom/html"
 import { injectScript } from "@/platform/messaging"
 import { isId } from "@/platform/pageInput"
+import { arrayOf, field, num } from "@/api/check"
 import { delay, formatNumber, formatUrlName } from "@/util"
 import {
 	filterItems,
@@ -15,6 +16,8 @@ import {
 	needsFacts,
 	parseInventoryItem,
 	parseItemFacts,
+	readCachedFacts,
+	readCachedItem,
 	SHOW_LABELS,
 	SORT_LABELS,
 	sortItems,
@@ -52,10 +55,11 @@ const RENDER_DEBOUNCE = 80
 
 const cacheKey = (userId: number, what: string) => `btr-avatarInventory:${userId}:${what}`
 
-const readCache = <T>(key: string): T | null => {
+const readCache = <T>(key: string, read: (item: unknown) => T | null): T[] | null => {
 	try {
-		const cached = JSON.parse(sessionStorage.getItem(key) ?? "null")
-		return cached && Date.now() - cached.at < CACHE_FOR ? (cached.value as T) : null
+		const cached: unknown = JSON.parse(sessionStorage.getItem(key) ?? "null")
+		const at = num(field(cached, "at"))
+		return at !== null && Date.now() - at < CACHE_FOR ? arrayOf(field(cached, "value"), read) : null
 	} catch {
 		return null
 	}
@@ -70,7 +74,7 @@ const writeCache = (key: string, value: unknown) => {
 }
 
 const loadList = async (userId: number, sort: ListSort, list: InventoryList, onPage: () => void) => {
-	const cached = readCache<InventoryItem[]>(cacheKey(userId, sort))
+	const cached = readCache(cacheKey(userId, sort), readCachedItem)
 
 	if (cached) {
 		list.items = cached
@@ -341,9 +345,7 @@ const mountSearch = (tabContent: HTMLElement, userId: number, signal: AbortSigna
 	]
 
 	const lists: Partial<Record<ListSort, InventoryList>> = {}
-	const facts = new Map<number, ItemFacts>(
-		readCache<[number, ItemFacts][]>(cacheKey(userId, "facts")) ?? [],
-	)
+	const facts = new Map<number, ItemFacts>(readCache(cacheKey(userId, "facts"), readCachedFacts) ?? [])
 	const askedFacts = new Set<number>(facts.keys())
 	const cards = new Map<number, HTMLElement>()
 	let worn = new Set<number>()
