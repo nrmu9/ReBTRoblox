@@ -5,7 +5,7 @@ import { toast } from "@/ui/toast"
 import { thumbnails } from "@/api/cache"
 import { formatFileName } from "@/util"
 import { addProfileMenuItem } from "@/features/profile/profileMenu"
-import { startDownload } from "@/dom/download"
+import { downloadBlob } from "@/dom/download"
 import { fetchFile } from "@/api/files"
 
 // The largest full body render the thumbnails API makes; it comes with a clear background.
@@ -29,9 +29,7 @@ const download = async (userId: number) => {
 	}
 
 	const name = formatFileName(user?.name ?? "", String(userId))
-	const blobUrl = URL.createObjectURL(image)
-	startDownload(blobUrl, `${name}.png`)
-	setTimeout(() => URL.revokeObjectURL(blobUrl), 10e3)
+	downloadBlob(image, `${name}.png`)
 }
 
 export const addAvatarDownload = (userId: number, signal: AbortSignal): void => {
