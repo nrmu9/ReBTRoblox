@@ -48,6 +48,9 @@ jobs:
 
       - run: npm run test:tooling
 
+      # Recordings stay out of git, so CI checks only our own btr- classes.
+      - run: node dev/cssHealth.js --strict
+
   unit:
     runs-on: ubuntu-latest
     timeout-minutes: 15

@@ -72,7 +72,11 @@ const mentioned = (text, name) => new RegExp(String.raw`(?<![\w-])${escapeRe(nam
 // Classes built from a prefix like `btr-label-${color}`. The rest has to be a string or key in src.
 const dynamicPrefixes = [
 	...new Set(
-		[...srcText.matchAll(/([a-z][\w-]*-)(?:\$\{|["'`]\s*\+)/g)]
+		[
+			...srcText.matchAll(/([a-z][\w-]*-)(?:\$\{|["'`]\s*\+)/g),
+			// A prefix kept in a constant, like NODE_CLASS = "btr-nav-node-".
+			...srcText.matchAll(/=\s*["'`](btr-[\w-]*-)["'`]/g),
+		]
 			.map((m) => m[1])
 			.filter((p) => p !== "btr-"),
 	),
