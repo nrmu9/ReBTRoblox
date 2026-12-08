@@ -6,7 +6,6 @@ import type { Awarded } from "@/api/cache/awarded"
 // Roblox puts a locale in front of some addresses: /de/badges/1.
 const BADGE_LINK = /^(?:\/[a-z]{2}(?:-[a-z]{2,3})?)?\/badges\/(\d+)(?:[/?#]|$)/i
 
-/** The badge a link points to, or null for any other link. */
 export const badgeIdOfUrl = (href: string): number | null => {
 	let path: string
 

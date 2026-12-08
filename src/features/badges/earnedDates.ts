@@ -53,7 +53,6 @@ const showDate = (link: HTMLAnchorElement, date: string) => {
 
 /** Dates every badge on the profile by when userId earned it. A link reused for another badge is dated again. */
 const dateBadgeLinks = (ctx: FeatureContext, userId: number) => {
-	// The badge each link was last dated for.
 	const datedFor = new WeakMap<HTMLAnchorElement, number | null>()
 	const queue = new Map<HTMLAnchorElement, number>()
 	let timer: ReturnType<typeof setTimeout> | undefined
