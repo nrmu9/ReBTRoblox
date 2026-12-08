@@ -3,7 +3,7 @@ import { loadPreviewer } from "@/features/assetTools/previewer"
 
 const registered = new Set<string>()
 
-// The listener is delegated from document and can't be removed, so each kind of card registers once.
+// The delegated document listener can't be removed. Each kind of card registers once.
 const registerHoverPreview = (cards: string, thumbnail: string, warm = false) => {
 	const key = `${cards} ${thumbnail}`
 
@@ -15,7 +15,7 @@ const registerHoverPreview = (cards: string, thumbnail: string, warm = false) =>
 	void loadPreviewer().then(({ HoverPreview }) => HoverPreview.register(cards, thumbnail, warm))
 }
 
-/** Hovering an item card's thumbnail shows it on your avatar. */
+/** Hovering an item card's thumbnail previews it on the user's avatar. */
 export const itemHoverPreviewFeature = defineFeature({
 	id: "itemHoverPreview",
 	settings: "general.hoverPreview",

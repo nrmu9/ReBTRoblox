@@ -8,12 +8,12 @@ export const canDownloadAsset = (assetId: number, assetTypeId: number | null) =>
 	(canDownloadAssetCache[assetId] =
 		canDownloadAssetCache[assetId] ||
 		(async () => {
-			// Roblox refuses every asset to anyone signed out, so these buttons would only fail.
+			// Roblox refuses every asset to signed-out users, so these buttons would only fail.
 			if ((await loggedInUserPromise) <= 0) {
 				return false
 			}
 
-			// Assumes the item's page is open; pages for models you can't access are hidden.
+			// Assumes the item's page is open. Roblox hides pages for models the user can't access.
 
 			if (
 				/*assetTypeId === AssetType.Model ||*/ assetTypeId === AssetType.Plugin ||

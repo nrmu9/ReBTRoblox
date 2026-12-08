@@ -3,7 +3,7 @@ import { on } from "@/dom/events"
 import { STATE_LAYER } from "@/ui/stateLayer"
 import type { BtrClass } from "@/ui/types"
 
-/** Outlines in the style of Roblox's regular icons, for the item tools Roblox has no icon for. */
+/** Outline icons in Roblox's regular style for tools Roblox has no icon for. */
 const GLYPHS = {
 	explorer: "M4 4h5v5H4zM6.5 9v8.5H13M6.5 12H13M13 9.5h7v5h-7zM13 15h7v5h-7z",
 	download: "M12 4v11M7.5 10.5 12 15l4.5-4.5M4 15v3.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V15",
@@ -24,7 +24,7 @@ export interface ToolButtonOptions {
 	link?: boolean
 }
 
-/** A bare round icon button, as Roblox's own header icons are. */
+/** A bare round icon button like Roblox's header icons. */
 export const toolButton = ({ glyph, label, className, link }: ToolButtonOptions): HTMLAnchorElement => {
 	const element = html<HTMLAnchorElement>`<a
 		class="${BUTTON} btr-tool-button ${className}"

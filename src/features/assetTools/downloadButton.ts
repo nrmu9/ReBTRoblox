@@ -14,7 +14,7 @@ import { on } from "@/dom/events"
 
 interface DownloadOption {
 	label: string
-	/** The format asked of AssetCache, or obj for a mesh made into a .obj. */
+	/** The AssetCache format, or "obj" to convert a mesh to .obj. */
 	format?: string
 	suffix?: string
 }
@@ -70,7 +70,6 @@ const meshToObj = (assetId: number, onDone: (obj: string) => void) =>
 
 		lines.push("")
 
-		// Only the first lod.
 		const faces = mesh.faces.subarray((mesh.lods[0] ?? 0) * 3, (mesh.lods[1] ?? 0) * 3)
 
 		for (let i = 0, len = faces.length; i < len; i += 3) {
@@ -108,7 +107,7 @@ export const initDownloadButton = async (assetId: number, assetTypeId: number | 
 	})
 	btnCont.append(downloadButton)
 
-	/** Tries the markup, then the metadata, which does not depend on the layout. */
+	/** Falls back to og:title, which doesn't depend on the layout. */
 	const getItemName = () => {
 		const heading = find(
 			document,
@@ -161,7 +160,7 @@ export const initDownloadButton = async (assetId: number, assetTypeId: number | 
 					return
 				}
 
-				// No case matches 0, the same as an unknown type.
+				// 0 matches no case and is treated as an unknown type.
 				save(buffer, getAssetFileType(assetTypeId ?? 0, buffer), suffix)
 			},
 		)
@@ -171,7 +170,7 @@ export const initDownloadButton = async (assetId: number, assetTypeId: number | 
 	const single = options.length === 1 && !(IS_DEV_MODE && assetTypeId === AssetType.Mesh)
 
 	if (single) {
-		// A link too, so it can be opened or copied as Roblox's file.
+		// Also a link so Roblox's file can be opened or copied.
 		downloadButton.href = AssetCache.toAssetUrl(assetId)
 		on(downloadButton, "click", (ev: MouseEvent) => {
 			ev.preventDefault()

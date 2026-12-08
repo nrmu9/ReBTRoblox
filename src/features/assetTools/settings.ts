@@ -2,7 +2,7 @@ import { choice, defineSettings, setting, toggle } from "@/platform/settings/dec
 
 export const previewSettings = defineSettings("general", {
 	hoverPreview: toggle(true),
-	// Set along with hoverPreview by its switch, and applies without a reload.
+	// Set with hoverPreview by its switch. Applies without a reload.
 	hoverPreviewMode: setting({ default: "always", validValues: ["always", "never"] }),
 	previewLayeredClothing: toggle(true),
 })

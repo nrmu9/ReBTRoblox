@@ -14,7 +14,7 @@ import { on } from "@/dom/events"
 import type { RBXInstance } from "@/engine/Parser/ModelParser"
 import { readAvatarOutfit, readBundleDetails, type AvatarOutfit } from "@/features/assetTools/bundle"
 
-/** The name an animation is listed by; only our own item pages still carry it, so Roblox's are asked. */
+/** An animation's listed name. Only ReBTRoblox's own item pages carry it. Otherwise Roblox's API is asked. */
 const itemName = async (assetId: number, assetTypeId: number | null): Promise<string> => {
 	const onPage = find<HTMLElement>(document, "#item-container")?.dataset["itemName"]
 
@@ -26,7 +26,7 @@ const itemName = async (assetId: number, assetTypeId: number | null): Promise<st
 	return typeof name === "string" && name ? name : "Asset"
 }
 
-/** Roblox refuses every asset to anyone signed out, so for them it never loads. */
+/** Never resolves when signed out because Roblox refuses every asset then. */
 export const loadPreviewer = async (): Promise<Feature<"previewer">> => {
 	if ((await loggedInUserPromise) <= 0) {
 		return new Promise(() => {})
@@ -170,7 +170,7 @@ export const initPreview = async (assetId: number, assetTypeId: number | null, i
 			}
 
 			if (assetTypeId === 24) {
-				// Animation asset, no need to process
+				// Animation asset
 				preview.addAnimation(assetId, assetName)
 
 				if (!playedAnimation) {
@@ -179,7 +179,7 @@ export const initPreview = async (assetId: number, assetTypeId: number | null, i
 					preview.playAnimation(assetId)
 				}
 			} else if (assetTypeId === 61) {
-				// Emote asset, contains an Animation
+				// Emote asset holding an Animation
 				const model = must(await AssetCache.loadModel(assetId), "emote model")
 				const animation = must(
 					model.find((x) => x.ClassName === "Animation"),
@@ -235,7 +235,7 @@ export const initPreview = async (assetId: number, assetTypeId: number | null, i
 				}
 			}
 		} else if (assetTypeId === AssetType.MoodAnimation) {
-			// Only from bundles: a dynamic head's bundle brings the mood it shows with.
+			// Only from bundles. A dynamic head's bundle includes the mood it shows with.
 			const preview = await loadPreview()
 			preview.avatar.face.setMood("preview", assetId)
 		} else if (assetTypeId !== null && WearableAssetTypeIds.includes(assetTypeId)) {
@@ -291,7 +291,7 @@ export const initPreview = async (assetId: number, assetTypeId: number | null, i
 						}
 					}
 
-					// Settled, not all: one failed lookup left every bundle item waiting forever.
+					// allSettled because with Promise.all one failed lookup left every bundle item waiting forever.
 					void Promise.allSettled(promises).then(() => resolve(null))
 				})
 
@@ -351,7 +351,7 @@ export const initPreview = async (assetId: number, assetTypeId: number | null, i
 				}
 			}
 
-			// A failed load shows its Retry; only an item with nothing to show is hidden.
+			// A failed load keeps its Retry button. Only an item with nothing to show is hidden.
 			if (!gotAnything && !currentOutfitId && !playedAnimation && !preview.hasFailedLoads()) {
 				preview.setEnabled(false)
 				preview.setVisible(false)

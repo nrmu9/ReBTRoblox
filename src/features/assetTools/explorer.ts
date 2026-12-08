@@ -119,7 +119,7 @@ export const initExplorer = async (assetId: number, assetTypeId: number | null, 
 							},
 							(model) => {
 								if (assetTypeId <= AssetType.WaistAccessory) {
-									// is not layered clothing
+									// Layered clothing has no SpecialMesh.
 									AssetCache.loadModel(assetId, { async: true }, (model) =>
 										explorer.addModel("SpecialMesh", model),
 									)

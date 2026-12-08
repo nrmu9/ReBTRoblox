@@ -49,7 +49,7 @@ export const initContentButton = async (assetId: number, assetTypeId: number | n
 		const contentId = typeof contentUrl === "string" ? AssetCache.getAssetIdFromUrl(contentUrl) : null
 
 		if (contentId) {
-			button.href = `https://www.roblox.com/library/${contentId}/` // marketplace needs full domain
+			button.href = `https://www.roblox.com/library/${contentId}/` // The Marketplace needs the full domain.
 			button.classList.remove("disabled")
 			button.removeAttribute("aria-disabled")
 		}
