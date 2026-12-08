@@ -1,4 +1,4 @@
-import { field, isId, isInt, listOf, readCount } from "@/api/check"
+import { asId, asInt, bool, list, opt, readCount, shape } from "@/api/check"
 import { defineEndpoint } from "@/api/endpoint"
 
 const MESSAGES = "https://privatemessages.roblox.com/v1/messages"
@@ -10,15 +10,10 @@ export interface MessagePage {
 	totalPages: number
 }
 
-export const readMessagePage = (json: unknown): MessagePage | null => {
-	const collection = listOf(json, "collection", (message) => {
-		const id = field(message, "id")
-		return isId(id) ? { id, isRead: field(message, "isRead") === true } : null
-	})
-	const totalPages = field(json, "totalPages")
-
-	return collection ? { collection, totalPages: isInt(totalPages) ? totalPages : 0 } : null
-}
+export const readMessagePage: (json: unknown) => MessagePage | null = shape({
+	collection: list(shape({ id: asId, isRead: opt(bool, false) })),
+	totalPages: opt(asInt, 0),
+})
 
 export const messages = {
 	/** One numbered page of a tab, read fresh as messages are being marked. */

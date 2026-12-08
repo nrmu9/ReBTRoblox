@@ -1,40 +1,49 @@
-import { isRecord, listOf, str } from "@/api/check"
+import { asInt, bool, list, looseId, num, opt, shape, str, type Read, type Reader } from "@/api/check"
 import { defineEndpoint } from "@/api/endpoint"
 
-/** A protobuf Timestamp with capitalised fields. The int64 Seconds arrives as a string. */
-export interface VoiceTimestamp {
-	Seconds: string | number
-	Nanos?: string | number
-}
+/** An int64 sent as a string or a number. */
+const int64: Reader<string | number> = (value) => str(value) ?? num(value)
 
-/** From an internal API. */
-export interface VoiceSettingsResponse {
-	/** Weighs every other field. */
-	isVoiceEnabled: boolean
-	isUserOptIn: boolean
-	isUserEligible: boolean
+/** A protobuf Timestamp with capitalised fields. */
+const readVoiceTimestamp = shape({ Seconds: int64, Nanos: opt(int64) })
+
+export type VoiceTimestamp = Read<typeof readVoiceTimestamp>
+
+const banEnd: Reader<VoiceTimestamp | string> = (value) => str(value) ?? readVoiceTimestamp(value)
+
+/** From an internal API. isVoiceEnabled weighs every other field. */
+const readVoiceSettings = shape({
+	isVoiceEnabled: bool,
+	isUserOptIn: opt(bool),
+	isUserEligible: opt(bool),
 	/** The opt in is only worth offering when this is true. */
-	isVerifiedForVoice?: boolean
+	isVerifiedForVoice: opt(bool),
 	/** Whether verifying would actually grant voice. */
-	canVerifyAgeForVoice?: boolean
-	isBanned: boolean
-	bannedUntil: VoiceTimestamp | string | null
+	canVerifyAgeForVoice: opt(bool),
+	isBanned: opt(bool, false),
+	bannedUntil: opt(banEnd, null),
 	/** Undocumented and absent from the published schema. */
-	banReason?: number
+	banReason: opt(asInt),
 	/** Roblox.Platform.Voice.UserPermissionDenialReasons. 0 when enabled. */
-	denialReason?: number
-	isOptInDisabled?: boolean
-	hasEverOpted?: boolean
-}
+	denialReason: opt(asInt),
+	isOptInDisabled: opt(bool),
+	hasEverOpted: opt(bool),
+})
 
-export interface ChatMessage {
-	id: string
-	content: string | null
-	sender_user_id: number
-	created_at: string
-	type: string
-	is_deleted?: boolean
-}
+export type VoiceSettingsResponse = Read<typeof readVoiceSettings>
+
+const readMessage = shape({
+	id: str,
+	content: opt(str, null),
+	sender_user_id: looseId,
+	created_at: str,
+	type: str,
+	is_deleted: opt(bool, false),
+})
+
+export type ChatMessage = Read<typeof readMessage>
+
+const readChatAnswer = shape({ messages: list(readMessage), next_cursor: opt(str, "") })
 
 export interface ChatPage {
 	messages: ChatMessage[]
@@ -42,27 +51,10 @@ export interface ChatPage {
 	next: string
 }
 
-const readMessage = (item: unknown): ChatMessage | null =>
-	isRecord(item)
-		? {
-				id: String(item["id"]),
-				content: typeof item["content"] === "string" ? item["content"] : null,
-				sender_user_id: Number(item["sender_user_id"]),
-				created_at: String(item["created_at"]),
-				type: String(item["type"]),
-				is_deleted: item["is_deleted"] === true,
-			}
-		: null
-
 export const readChatPage = (json: unknown): ChatPage | null => {
-	const messages = listOf(json, "messages", readMessage)
-	return messages && isRecord(json) ? { messages, next: str(json["next_cursor"]) ?? "" } : null
+	const page = readChatAnswer(json)
+	return page && { messages: page.messages, next: page.next_cursor }
 }
-
-const readVoiceSettings = (json: unknown): VoiceSettingsResponse | null =>
-	isRecord(json) && typeof json["isVoiceEnabled"] === "boolean"
-		? (json as unknown as VoiceSettingsResponse)
-		: null
 
 export const chat = {
 	/** A page of a conversation, newest first. */
