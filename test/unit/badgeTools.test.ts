@@ -1,7 +1,7 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import { awarded, awardedByBadge, type Awarded } from "@/api/cache/awarded"
-import { endpointOf } from "@/api"
+import { endpointOf, loadEndpoints } from "@/api"
 import {
 	badgeIdOfUrl,
 	badgeStatRows,
@@ -10,6 +10,8 @@ import {
 	earnedLabel,
 	earnedTitle,
 } from "@/features/badges/earned"
+
+await loadEndpoints()
 
 test("badge links give their id, with or without a locale or a name, and other links none", () => {
 	assert.equal(badgeIdOfUrl("/badges/2127715318/Welcome"), 2127715318)

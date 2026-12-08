@@ -1,8 +1,10 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { ENDPOINTS, type EndpointName } from "@/api"
+import { loadEndpoints, type EndpointName } from "@/api"
 import type { Endpoint } from "@/api/endpoint"
 import { classify } from "../e2e/lib/policy.js"
+
+const ENDPOINTS = await loadEndpoints()
 
 // Any param an address needs reads as 1, so each endpoint gives a sample address.
 const ANY_PARAMS = new Proxy({}, { get: () => 1 })

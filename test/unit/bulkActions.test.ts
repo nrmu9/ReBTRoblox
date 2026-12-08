@@ -5,7 +5,9 @@ import { runPaced, sendWrite, type WriteAnswer } from "@/features/bulk/run"
 import { resultTitle, summary } from "@/features/bulk/dialog"
 import { selectedText } from "@/features/bulk/select"
 import { readBlocked, readMemberships as fromList } from "@/features/social/parse"
-import { endpointOf } from "@/api"
+import { endpointOf, loadEndpoints } from "@/api"
+
+await loadEndpoints()
 
 const readMemberships = (json: unknown, me?: number) =>
 	fromList(endpointOf("groups.rolesOf").parse(json) ?? [], me)

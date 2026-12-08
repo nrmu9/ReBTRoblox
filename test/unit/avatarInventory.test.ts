@@ -18,7 +18,9 @@ import {
 import { groupOfBundle, groupOfType } from "@/features/avatar/itemTypes"
 import { arrayOf } from "@/api/check"
 import { readCatalogItem } from "@/api/endpoints/catalog"
-import { endpointOf } from "@/api"
+import { endpointOf, loadEndpoints } from "@/api"
+
+await loadEndpoints()
 
 const fromEntry = (json: unknown) => {
 	const [entry] = endpointOf("avatar.inventory").parse({ avatarInventoryItems: [json] })?.items ?? []

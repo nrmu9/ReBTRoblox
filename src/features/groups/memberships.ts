@@ -1,5 +1,5 @@
-import { api, endpointOf, orNull } from "@/api"
-import type { GroupMembership } from "@/api/endpoints/groups"
+import { api, orNull } from "@/api"
+import { groups, type GroupMembership } from "@/api/endpoints/groups"
 import { waitForRobloxResponse } from "@/api/robloxResponses"
 import { btrLocalStorage } from "@/platform/localStorage"
 import { loggedInUserPromise } from "@/runtime/user"
@@ -7,7 +7,7 @@ import { MINUTE } from "@/util/time"
 
 const KEPT_FOR = 10 * MINUTE
 
-const readRoles = endpointOf("groups.rolesOf").parse
+const readRoles = groups.rolesOf.parse
 const ownKey = (userId: number) => `ownCommunities-${userId}` as const
 
 const lists = new Map<number, { at: number; list: Promise<GroupMembership[] | null> }>()

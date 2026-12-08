@@ -1,7 +1,9 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { endpointOf } from "@/api"
+import { endpointOf, loadEndpoints } from "@/api"
 import { isOwnInventory, madeByRoblox, parseItemLink, REMOVABLE_TYPES } from "@/features/inventory/removable"
+
+await loadEndpoints()
 
 test("item links give the id and whether it's a badge", () => {
 	assert.deepEqual(parseItemLink("https://www.roblox.com/catalog/607702162/Roblox-Baseball-Cap"), {

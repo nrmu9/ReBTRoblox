@@ -1,5 +1,5 @@
 import { test } from "node:test"
-import { endpointOf } from "@/api"
+import { endpointOf, loadEndpoints } from "@/api"
 import { readFriendRequests } from "@/api/endpoints/friends"
 import assert from "node:assert/strict"
 import {
@@ -13,6 +13,8 @@ import {
 	viewRequests,
 	type FriendRequest,
 } from "@/features/profile/friendRequestFacts"
+
+await loadEndpoints()
 
 const requestsOf = (json: unknown) => readRequests(readFriendRequests(json)?.items ?? [])
 const joinDatesOf = (json: unknown) => readJoinDates(endpointOf("profiles.insights").parse(json))

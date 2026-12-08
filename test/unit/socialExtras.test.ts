@@ -1,5 +1,5 @@
 import { test } from "node:test"
-import { endpointOf } from "@/api"
+import { endpointOf, loadEndpoints } from "@/api"
 import assert from "node:assert/strict"
 import {
 	matchesFilter,
@@ -8,6 +8,8 @@ import {
 	sortCommunities,
 	sumVisits,
 } from "@/features/social/parse"
+
+await loadEndpoints()
 
 const playedTogether = (json: unknown, userId: number) =>
 	mostPlayedTogether(endpointOf("profiles.insights").parse(json) ?? [], userId)

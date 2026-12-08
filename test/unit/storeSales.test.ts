@@ -1,6 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { endpointOf } from "@/api"
+import { endpointOf, loadEndpoints } from "@/api"
 import {
 	hasSales,
 	isSaleFilter,
@@ -10,6 +10,8 @@ import {
 	parseShopOffers,
 	productDiscounts,
 } from "@/features/game/sales"
+
+await loadEndpoints()
 
 const readProducts = (list: unknown[]) =>
 	endpointOf("store.devProducts").parse({ developerProducts: list })?.items ?? null

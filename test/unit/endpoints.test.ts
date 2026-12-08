@@ -1,9 +1,11 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { endpointOf, type EndpointName, type ParamsOf } from "@/api"
+import { endpointOf, loadEndpoints, type EndpointName, type ParamsOf } from "@/api"
 import { endpointRequest } from "@/api/endpoint"
 import { withQuery } from "@/api/request"
 import { toPlaceId, toUniverseId } from "@/api/ids"
+
+await loadEndpoints()
 
 /** The address an endpoint asks, query included. */
 const urlOf = <N extends EndpointName>(name: N, params: ParamsOf<N>): string => {

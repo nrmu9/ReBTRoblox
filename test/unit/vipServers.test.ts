@@ -1,9 +1,11 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import { parseVipServer as fromJson, writeError } from "@/features/servers/vipServers"
-import { endpointOf } from "@/api"
+import { endpointOf, loadEndpoints } from "@/api"
 import { getSettingDef } from "@/features/settings"
 import { decodeJson } from "@/platform/settings/json"
+
+await loadEndpoints()
 
 const parseVipServer = (json: unknown) => fromJson(endpointOf("privateServers.get").parse(json))
 

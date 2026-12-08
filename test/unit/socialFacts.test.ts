@@ -1,7 +1,9 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { endpointOf } from "@/api"
+import { endpointOf, loadEndpoints } from "@/api"
 import { friendOrigin, mutualIds, readInsights } from "@/features/profile/socialFacts"
+
+await loadEndpoints()
 
 const insightsOf = (json: unknown) => readInsights(endpointOf("profiles.insights").parse(json))
 

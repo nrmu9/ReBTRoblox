@@ -9,7 +9,9 @@ import {
 	type DevProduct,
 	type UniversePlace,
 } from "@/features/game/listSort"
-import { endpointOf } from "@/api"
+import { endpointOf, loadEndpoints } from "@/api"
+
+await loadEndpoints()
 
 const product = (
 	id: number,

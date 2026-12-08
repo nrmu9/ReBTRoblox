@@ -12,7 +12,9 @@ import {
 	previousPrice,
 	signature,
 } from "@/features/itemFacts/parse"
-import { endpointOf } from "@/api"
+import { endpointOf, loadEndpoints } from "@/api"
+
+await loadEndpoints()
 
 const ownersOf = (json: unknown) => parseOwners(endpointOf("profiles.friendOwners").parse(json))
 

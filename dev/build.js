@@ -395,6 +395,10 @@ const STATELESS = new Set([
 	"util/time.ts",
 ])
 
+// Endpoint tables have no state either. src/api/index.ts loads them with import(), and page code may import
+// their parsers. Each gets a copy rather than main.js holding them.
+const isEndpointTable = (id) => id.startsWith("api/endpoints/")
+
 /** Shared by the builds. used stays null, which offers every module, until the page and lazy builds have run. */
 const graph = {
 	startup: new Set(),
@@ -783,7 +787,12 @@ const sharedPageCode = async (groups) => {
 	const promoted = new Set()
 
 	for (const [id, by] of reach) {
-		if (by.length > 1 && !STATELESS.has(id) && by.some((name) => name.startsWith("page:"))) {
+		if (
+			by.length > 1 &&
+			!STATELESS.has(id) &&
+			!isEndpointTable(id) &&
+			by.some((name) => name.startsWith("page:"))
+		) {
 			if (graph.lazy.has(id)) {
 				throw new Error(`${id} is loaded with import(), but ${by.join(", ")} import it statically`)
 			}

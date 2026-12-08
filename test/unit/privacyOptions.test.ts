@@ -1,7 +1,9 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { endpointOf } from "@/api"
+import { endpointOf, loadEndpoints } from "@/api"
 import { lockReason, readPrivacy, saveError, valueLabel } from "@/features/privacy/options"
+
+await loadEndpoints()
 
 const privacyOf = (json: unknown) => readPrivacy(endpointOf("account.privacyOptions").parse(json) ?? {})
 

@@ -1,6 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { endpointOf, type EndpointName, type ParamsOf } from "@/api"
+import { endpointOf, loadEndpoints, type EndpointName, type ParamsOf } from "@/api"
 import { endpointRequest } from "@/api/endpoint"
 import { withQuery } from "@/api/request"
 import {
@@ -17,6 +17,8 @@ import {
 	sortWholeList,
 	withSortOrder,
 } from "@/features/inventory/sortOrder"
+
+await loadEndpoints()
 
 const urlOf = <N extends EndpointName>(name: N, params: ParamsOf<N>): string => {
 	const request = endpointRequest(name, endpointOf(name) as never, params)

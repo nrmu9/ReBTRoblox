@@ -25,7 +25,9 @@ import {
 import { list } from "@/api/check"
 import { readListedGame } from "@/api/endpoints/games"
 import { readBadge } from "@/api/endpoints/badges"
-import { endpointOf } from "@/api"
+import { endpointOf, loadEndpoints } from "@/api"
+
+await loadEndpoints()
 
 const readDevelopAsset = (json: unknown) => parseDevelopAsset(endpointOf("develop.assets").parse(json))
 const readAssetDetails = (json: unknown) => parseAssetDetails(endpointOf("economy.assetDetails").parse(json))

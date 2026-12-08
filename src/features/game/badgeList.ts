@@ -1,7 +1,8 @@
 import type { UniverseId } from "@/api/ids"
 import { html } from "@/dom/html"
 import { req } from "@/dom/query"
-import { api, endpointOf, orNull } from "@/api"
+import { api, orNull } from "@/api"
+import { badges } from "@/api/endpoints/badges"
 import { waitForRobloxResponse } from "@/api/robloxResponses"
 import { formatNumber, formatUrlName } from "@/util"
 import { dateFormat } from "@/util/date"
@@ -14,7 +15,7 @@ const REUSE_WAIT = 1500
 
 const badgeLists = new Map<number, Promise<GameBadge[] | null>>()
 
-const readBadgePage = endpointOf("badges.ofUniverse").parse
+const readBadgePage = badges.ofUniverse.parse
 
 const fetchBadges = async (universeId: UniverseId, reuse: boolean): Promise<GameBadge[] | null> => {
 	const base = `https://badges.roblox.com/v1/universes/${universeId}/badges?`

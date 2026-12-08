@@ -14,8 +14,10 @@ import {
 	str,
 	type Read,
 } from "@/api/check"
-import { endpointOf } from "@/api"
+import { endpointOf, loadEndpoints } from "@/api"
 import { readProfile } from "@/api/endpoints/profiles"
+
+await loadEndpoints()
 
 const readCreator = shape({ id: asId, type: oneOf(["User", "Group"]) })
 

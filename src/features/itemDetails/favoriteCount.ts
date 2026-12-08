@@ -1,4 +1,5 @@
-import { api, ENDPOINTS, orNull } from "@/api"
+import { api, orNull } from "@/api"
+import { catalog } from "@/api/endpoints/catalog"
 import { defineFeature } from "@/runtime/define"
 import { keepText } from "@/dom/elements"
 import { formatNumber } from "@/util"
@@ -19,7 +20,7 @@ export const itemFavoriteCountFeature = defineFeature({
 		}
 
 		const params = { kind: route.category === "bundles" ? "bundles" : "assets", id: route.id } as const
-		const url = ENDPOINTS.catalog.favoriteCount.url(params)
+		const url = catalog.favoriteCount.url(params)
 
 		// Roblox asks for the count itself, and its answer is in before the button is drawn.
 		const answer: unknown = await waitForRobloxResponse((responseUrl) => responseUrl === url)

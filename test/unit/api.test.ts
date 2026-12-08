@@ -1,5 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
+import { readdirSync, readFileSync } from "node:fs"
 import { api, ApiError, callApi, orNull, type ParamsOf, type ResultOf } from "@/api"
 import { csrfStore } from "@/api/csrf"
 import { defineEndpoint, endpointRequest } from "@/api/endpoint"
@@ -297,4 +298,12 @@ test("a raw write that skips the client is stopped by the fetch wrapper when the
 	} finally {
 		globalThis.BTR_BLOCK_WRITES = undefined
 	}
+})
+
+test("source code reads endpoints only through calls, which load their group", () => {
+	const readers = readdirSync("src", { recursive: true })
+		.map((file) => file.replaceAll("\\", "/"))
+		.filter((file) => file.endsWith(".ts") && readFileSync(`src/${file}`, "utf8").includes("endpointOf("))
+
+	assert.deepEqual(readers, ["api/index.ts"])
 })

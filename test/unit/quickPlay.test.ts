@@ -2,8 +2,10 @@ import { test } from "node:test"
 import assert from "node:assert/strict"
 import { parsePlaceDetails } from "@/features/quickPlay/details"
 import { parsePrivateServers as fromPage } from "@/features/quickPlay/servers"
-import { endpointOf } from "@/api"
+import { endpointOf, loadEndpoints } from "@/api"
 import { parseVipServer } from "@/features/servers/vipServers"
+
+await loadEndpoints()
 
 const place = (extra: Record<string, unknown>) => ({
 	placeId: 10,
