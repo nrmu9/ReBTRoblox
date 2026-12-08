@@ -768,7 +768,6 @@ export const heatStep = (
 	return Math.max(1, Math.ceil(share * steps))
 }
 
-/** A grid of cells, darker for more. */
 export const heatMap = (chart: HeatMap): HTMLElement => {
 	const max = Math.max(0, ...chart.values)
 	const root = html`<div class="btr-insights-heat" role="img" tabindex="0"></div>`
@@ -1049,7 +1048,6 @@ export interface SankeyNode {
 	label: string
 	value: number
 	color: SeriesColor
-	/** Where its label links to. */
 	link?: string | null
 }
 

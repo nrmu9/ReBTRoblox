@@ -98,7 +98,6 @@ export const initTotalEarned = (userId: number, signal: AbortSignal): void => {
 				onClick: () => openTotalEarned(userId),
 			})
 
-			// Beside Total Spent when it's there.
 			const spent = find(filters, ".btr-total-spent")
 			if (spent) {
 				spent.after(shown)

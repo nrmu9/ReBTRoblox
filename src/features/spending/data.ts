@@ -71,7 +71,6 @@ export interface ScanStatus {
 	/** Roblox stopped paging before the end of the history. */
 	reachedLimit: boolean
 	purchases: number
-	/** The same for earnings. */
 	earningsComplete: boolean
 	earningsReachedLimit: boolean
 	sales: number
