@@ -242,7 +242,6 @@ type PageListener = (...args: unknown[]) => void
 export const injectScript = {
 	messageListeners: {} as Record<string, PageListener[]>,
 
-	/** See src/pageWorld/functions.ts. */
 	call<K extends InjectedName>(name: K, ...args: Parameters<InjectedFunctions[K]>) {
 		const send = this.send as (action: "call", ...rest: unknown[]) => void
 		send.call(this, "call", name, args)

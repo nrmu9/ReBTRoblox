@@ -38,7 +38,6 @@ export interface StorageValues {
 	btrSettings: StoredPayload
 	/** The settings format before btrSettings, kept as a way back. */
 	settings: unknown
-	/** This device has taken part in browser sync. */
 	btrSyncJoined: boolean
 	errorLog: ErrorEntry[]
 	/** Kept current by the background. */
@@ -84,7 +83,6 @@ export type StorageKey = keyof StorageValues
 
 export const PERMISSIONS_MISSING_KEY = "permissionsMissing" satisfies StorageKey
 
-/** Any key can be missing. */
 export type StoredItems<K extends StorageKey> = { [P in K]?: StorageValues[P] }
 
 export interface StorageChange<V> {

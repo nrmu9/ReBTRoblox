@@ -250,7 +250,6 @@ export interface ServerDetails {
 export type InjectedName = keyof InjectedFunctions
 
 export interface InjectEvents {
-	/** See src/pageWorld/functions.ts. */
 	call: { [K in InjectedName]: [name: K, args: Parameters<InjectedFunctions[K]>] }[InjectedName]
 	/** A feature's page hook. Called each time the feature starts but installed only the first time. */
 	hook: [name: PageHookName]

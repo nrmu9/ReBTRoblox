@@ -4,7 +4,6 @@ import { isId, isRecord } from "@/platform/pageInput"
 
 export interface JsonCodec<T> {
 	readonly default: T
-	/** Null when the data is not a T. */
 	read(data: unknown): T | null
 	/** Defaults to storing the value itself. */
 	write?(value: T): unknown

@@ -4,10 +4,8 @@ import type { JsonCodec } from "@/platform/settings/json"
 
 export type { SettingDef }
 
-/** Group name to setting name to its definition. */
 export type SettingsSchema = Readonly<Record<string, Readonly<Record<string, SettingDef>>>>
 
-/** Every "group.name" in a schema. */
 export type PathOf<S extends SettingsSchema> = {
 	[G in keyof S & string]: `${G}.${keyof S[G] & string}`
 }[keyof S & string]
