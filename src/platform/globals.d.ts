@@ -77,10 +77,7 @@ declare var TURBOPACK: unknown
 
 interface Window {
 	next?: { router?: { push(url: string): unknown } }
-	explorer?: unknown
-	preview?: unknown
 	ReBTRoblox?: Record<string, unknown>
-	scene?: unknown
 	Roblox?: RobloxGlobal
 	jQuery?: (target: string | ArrayLike<Element>) => RobloxJQuery
 	angular?: AngularGlobal
