@@ -40,7 +40,7 @@ export const friendDiff = (was: number[], now: number[]) =>
 		now.filter((id) => id > 0),
 	)
 
-/** Whoever is above the newest follower seen last time; with none in sight, nothing is known. */
+/** Whoever is above the newest follower seen last time. If none of those is in sight, nothing is known. */
 export const newAtTop = (recent: number[], top: number[]): number[] => {
 	const known = new Set(recent)
 	const firstKnown = top.findIndex((id) => known.has(id))
@@ -58,13 +58,11 @@ export const favoriteDiff = (was: string[], now: string[], capped: boolean) => {
 	}
 }
 
-/** Whether a saved snapshot of someone belongs to a person no longer watched. */
 export const unwatchedSnapshot = (key: string, keep: Set<number>): boolean => {
 	const match = key.match(/^(?:badges|favorites|follows|friends|profile):(\d+)$/)
 	return !!match && !keep.has(Number(match[1]))
 }
 
-/** The part of an avatar image's address that changes with the avatar. */
 export const avatarHash = (url: string | null) => url?.match(/-([0-9A-F]{32})-/i)?.[1] ?? url
 
 const groupName = (entry: GroupEntry | string) => (typeof entry === "string" ? entry : entry.name)
@@ -153,6 +151,6 @@ export const readableList = (list: number[] | null, count: number): number[] | n
 	return ids && !ids.length && count > 0 ? null : ids
 }
 
-/** Whether a friend count's change is more than the list showed: hidden friends, or a list that won't load. */
+/** Whether a friend count changed by more than the list showed, as with hidden friends or a list that won't load. */
 export const countNotShown = (before: unknown, after: number, shown: number | null): boolean =>
 	typeof before === "number" && before !== after && shown !== after - before

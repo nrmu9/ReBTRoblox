@@ -18,7 +18,7 @@ import { friendIdsOf, getPresences } from "@/api/helpers"
 const ENDPOINT = "wss://realtime-signalr.roblox.com/userhub"
 const USE_SOCKET = !__MV3__
 
-// Pushes that only signal a change; Roblox's site reads neither, so any message counts.
+// Pushes that only signal a change. Roblox's site reads neither, so any message counts.
 const SIGNALS: Record<string, "assetOwnershipChangedAt" | "voiceChangedAt"> = {
 	AvatarAssetOwnershipNotifications: "assetOwnershipChangedAt",
 	VoiceNotifications: "voiceChangedAt",
@@ -112,7 +112,7 @@ const onMessage = (message: unknown) => {
 	}
 
 	if (message["type"] === 1 && message["target"] === "subscriptionStatus") {
-		// Signed in and listening: fill in where everyone stands, then count the rest as live.
+		// Signed in and listening. Where everyone stands is read first, and later changes count as live.
 		attempts = 0
 		recordFriends()
 			.catch((err) => console.warn("[btr] could not read friends' presence", err))
@@ -143,7 +143,7 @@ const onMessage = (message: unknown) => {
 			} catch {}
 		}
 	} else if (message["type"] === 7) {
-		// The server is closing the connection, to be opened again.
+		// The server is closing the connection so it can be opened again.
 		socket?.close()
 	}
 }
@@ -170,7 +170,7 @@ const connect = async () => {
 
 	clearTimeout(reconnectTimer)
 
-	// Signed out, Roblox refuses the socket with a console error, so wait for a sign-in.
+	// Roblox refuses the socket with a console error when signed out, so this waits for a sign-in.
 	connecting = true
 	const me = await signedInAs()
 	connecting = false
@@ -260,7 +260,7 @@ contentScript.listen("friendshipLive", async (notifications) => {
 	}
 })
 
-// Friend actions taken in any tab, so the log can tell yours from theirs.
+// Friend actions taken in any tab, so the log can tell the user's own from the other person's.
 contentScript.listen("ownFriendAction", ({ otherId, action }) => noteOwnAction(otherId, action))
 
 SETTINGS.load(() => {

@@ -229,7 +229,7 @@ const restoreSettings = (settings: Record<string, unknown>) => {
 	return { changed, ignored }
 }
 
-/** Adds to what is recorded and to the lists; nothing is replaced. */
+/** Adds to what is recorded and to the lists. Nothing is replaced. */
 export const importBackup = async (
 	backup: Backup,
 	onProgress: (share: number) => void,
@@ -297,7 +297,7 @@ export const importBackup = async (
 export const getActivityEvents = (userId: number, kinds?: ActivityEvent["kind"][], since?: number) =>
 	backgroundScript.ask("activityEvents", { userId, kinds, ...(since ? { since } : {}) })
 
-// One decimal, dropped when it is a zero: 250 MB, 12.4 MB.
+// One decimal, dropped when it is zero, as in 250 MB and 12.4 MB.
 const oneDecimal = (value: number) => String(Number(value.toFixed(1)))
 
 export const formatBytes = (bytes: number): string =>

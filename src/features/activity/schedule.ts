@@ -10,7 +10,7 @@ export type UserChecks = Partial<Record<CheckKind, number>>
 /** By user id. */
 export type WatchChecks = Record<number, UserChecks>
 
-/** When checks last got an answer, and when a newer try failed; presence is everyone's at once. */
+/** When checks last got an answer, and when a newer try failed. Presence covers everyone at once. */
 export type CheckTimes = UserChecks & { presence?: number; failedAt?: number }
 
 /** A try that failed doesn't count as checked, but is told apart from never trying. */
@@ -28,7 +28,6 @@ export const checkTimes = (tried: UserChecks, answered: UserChecks): CheckTimes 
 	return times
 }
 
-/** The newest answer of any check. */
 export const lastAnswer = (times: CheckTimes | null | undefined): number | null => {
 	const all = [...CHECK_KINDS.map((kind) => times?.[kind]), times?.presence]
 	const known = all.filter((at): at is number => typeof at === "number" && at > 0)
@@ -62,7 +61,7 @@ export type Watchable = "user" | "game" | "group"
 /** Speeds set for one person, game or community, by `${kind}:${id}`. */
 export type SpeedOverrides = Record<string, SpeedKey>
 
-/** Null unless it is a record; entries with an unknown speed are dropped. */
+/** Null unless it is a record. Entries with an unknown speed are dropped. */
 export const readOverrides = (data: unknown): Readonly<SpeedOverrides> | null =>
 	isRecord(data)
 		? Object.fromEntries(
@@ -83,7 +82,7 @@ export const factorFor = (
 
 const MINUTE = 60e3
 
-/** At Normal, by Roblox's presence type (0 offline, 1 online, 2 in game); online people change more. */
+/** Intervals at Normal by Roblox's presence type: 0 offline, 1 online, 2 in game. Online people change more. */
 export const intervalsFor = (presence: number | null | undefined, factor = 1): Record<CheckKind, number> => {
 	const online = !!presence
 	const playing = presence === 2
@@ -119,7 +118,7 @@ export const everyText = (ms: number): string => {
 	return hours === 1 ? "every hour" : `every ${hours} hours`
 }
 
-// Everyone at once, so these follow the global speed only, within limits.
+// These cover everyone at once, so they follow only the global speed, within limits.
 export const PRESENCE_EVERY = 2 * MINUTE
 export const QUICK_EVERY = 5 * MINUTE
 export const sharedInterval = (base: number, globalFactor: number) =>

@@ -3,7 +3,7 @@ import { api, isApiError, orNull } from "@/api"
 import { SETTINGS } from "@/platform/settings"
 import { contentScript } from "@/platform/messaging"
 
-// The background half; the next Roblox page shows these once (src/features/activity/unfriendToast.ts).
+// The background half. The next Roblox page shows these once, in unfriendToast.ts.
 
 export const UNFRIEND_ALERTS_KEY = "unfriendAlerts" satisfies StorageKey
 
@@ -22,7 +22,7 @@ export type UnfriendAlerts = Record<string, UnfriendAlert[]>
 /** More than any page shows, so a flood of lost friends stays small. */
 const MOST_WAITING = 20
 
-/** Roblox doesn't say who ended it, so any end not seen here is alerted, worded so it doesn't say who. */
+/** Roblox doesn't say who ended a friendship. Any end not seen here is alerted, worded without saying who. */
 export const endedByThem = (field: string | null | undefined): boolean =>
 	field !== "you" && field !== "blockedByYou"
 

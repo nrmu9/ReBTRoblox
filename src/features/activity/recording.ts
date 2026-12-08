@@ -62,7 +62,7 @@ export const friendLogRecordingFeature = defineFeature({
 	id: "friendLogRecording",
 	pages: "www",
 	run({ settings }) {
-		// Declining every request at once has no other person: 0.
+		// Declining every request at once has no other person, so otherId is 0.
 		injectScript.listen("ownFriendAction", (otherId, action) => {
 			if (
 				(isId(otherId) || otherId === 0) &&
@@ -82,7 +82,7 @@ export const friendLogRecordingFeature = defineFeature({
 				return
 			}
 
-			// Only what the friend log reads, each checked.
+			// Keeps only the fields the friend log reads, each validated.
 			const valid = notifications.flatMap((notification) => {
 				const type = isRecord(notification) ? notification["Type"] : null
 				const args = isRecord(notification) ? notification["EventArgs"] : null

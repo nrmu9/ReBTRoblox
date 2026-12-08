@@ -27,11 +27,11 @@ const LEVELS = [
 	{ name: "Moderate", note: "" },
 	{
 		name: "Heavy",
-		note: "Roblox may now and then ask ReBTRoblox to slow down. It waits as long as Roblox says, then carries on.",
+		note: "Roblox may sometimes ask ReBTRoblox to slow down. It waits as long as Roblox says, then continues.",
 	},
 	{
 		name: "Very heavy",
-		note: "Expect Roblox to slow you down often, which can also make Roblox pages slower for you. Try a slower speed, or slower speeds for some people.",
+		note: "Expect Roblox to slow you down often. This can also make Roblox pages slower for you. Try a slower speed for everyone or for some people.",
 	},
 ] as const
 
@@ -71,7 +71,6 @@ const loadText = (load: Load) => {
 	return `${amount} a minute to Roblox · ${LEVELS[load.level].name}`
 }
 
-/** The load line and its warning, kept current. */
 export const loadMeter = (signal: AbortSignal) => {
 	const meter = html`<div class="btr-speed-load" role="status">
 		<span class="btr-speed-dot" aria-hidden="true"></span>
@@ -145,7 +144,7 @@ export const globalSpeedControl = (signal: AbortSignal) => {
 
 	const indexOf = (key: SpeedKey) => SPEEDS.findIndex((speed) => speed.key === key)
 
-	// Dragging only previews; the setting is written once it's let go.
+	// Dragging only previews. The setting is written once it's let go.
 	on(input, "input", () => show(Number(input.value)))
 	on(input, "change", () => setGlobalSpeed(must(SPEEDS[Number(input.value)], "speed").key))
 
@@ -180,7 +179,7 @@ export const globalSpeedSelect = (signal: AbortSignal) => {
 	return wrap
 }
 
-/** A select for one person, game or community; upgrade it to the panel's dropdown after adding it. */
+/** A select for one person, game or community. Upgrade it to the panel's dropdown after adding it to the page. */
 export const ownSpeedSelect = (kind: Watchable, id: number, signal: AbortSignal) => {
 	const select = html<HTMLSelectElement>`<select
 		class="btr-speed-select"

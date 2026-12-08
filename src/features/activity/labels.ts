@@ -47,7 +47,7 @@ const peopleKindLabel = (kind: ActivityEvent["kind"], field: string | undefined,
 
 const count = (n: number) => n.toLocaleString("en-US")
 
-// "#" is the count; the last two forms, when given, are for someone else's log.
+// "#" is the count. The optional last two forms are for someone else's log.
 const BURST_LABELS: Record<string, readonly [string, string, string?, string?]> = {
 	followerAdded: ["# new follower", "# new followers"],
 	followerRemoved: ["# unfollowed you", "# unfollowed you", "# unfollowed them", "# unfollowed them"],

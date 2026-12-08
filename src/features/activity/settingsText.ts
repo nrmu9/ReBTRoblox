@@ -4,13 +4,13 @@ import { activitySettings } from "@/features/activity/settings"
 export const activitySettingsText = defineSettingsText(activitySettings, {
 	lastSeen: {
 		label: "Last Seen Online",
-		desc: "Shows when someone was last online and what they were doing, and turns all activity recording on or off. It's based on what ReBTRoblox has seen on this device",
+		desc: "Shows when someone was last online and what they were doing. It also turns all activity recording on or off. It's based on what ReBTRoblox has seen on this device",
 		requires: "none",
 		panel: { page: "activity", order: 10 },
 	},
 	liveTracking: {
 		label: "Track Friends in the Background",
-		// Chrome stops a background connection, so there friends are recorded only through open Roblox tabs.
+		// Chrome stops background connections, so it records friends only through open Roblox tabs.
 		desc: __MV3__
 			? "Firefox only. In Chrome, friends are recorded while a Roblox tab is open"
 			: "Keeps recording your friends' activity while your browser is open, even without a Roblox tab",

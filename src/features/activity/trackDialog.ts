@@ -41,7 +41,7 @@ const savedOf = (samples: ActivityEvent[], field: string): ChartPoint[] =>
 const pointsOf = (samples: ActivityEvent[], field: string, since: number): ChartPoint[] =>
 	savedOf(samples, field).filter((point) => point.at >= since)
 
-/** A game's count saved only when it changed, put back at each check's time. */
+/** A game's count saved only when it changed, filled back in at each check's time. */
 const heldOf = (samples: ActivityEvent[], field: string, since: number): ChartPoint[] =>
 	heldAt(
 		savedOf(samples, field),
@@ -73,7 +73,7 @@ const card = (label: string, value: string, detail = "") =>
 const signed = (value: number) =>
 	value > 0 ? `+${value.toLocaleString("en-US")}` : value.toLocaleString("en-US")
 
-/** From the first point to the last, or a dash with fewer than two. */
+/** From the first point to the last. A dash with fewer than two. */
 const gainOf = (points: ChartPoint[]) => {
 	const first = points[0]
 	const last = points.at(-1)

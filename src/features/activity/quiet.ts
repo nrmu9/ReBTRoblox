@@ -3,7 +3,7 @@ import type { PresenceSegment } from "@/features/activity/presence"
 export interface QuietStretch {
 	from: number
 	to: number
-	/** The watcher's checks that found them offline; 0 when only Roblox's pages saw it. */
+	/** The watcher's checks that found them offline. 0 when only Roblox's pages saw it. */
 	checks: number
 }
 

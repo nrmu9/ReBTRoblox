@@ -9,7 +9,7 @@ import { SETTINGS } from "@/platform/settings"
 import { on } from "@/dom/events"
 import { findAll, req } from "@/dom/query"
 
-/** With a + when it is at the most Roblox will say. */
+/** Adds a + when the count is at Roblox's cap. */
 const count = (answer: Promise<number>, cap?: number) =>
 	orNull(answer).then((value) =>
 		value === null ? "?" : `${value.toLocaleString()}${cap !== undefined && value >= cap ? "+" : ""}`,

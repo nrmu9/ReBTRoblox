@@ -20,7 +20,7 @@ import { TRACKED_INTERVALS } from "@/features/activity/schedule"
 import { factorOf } from "@/features/activity/speeds"
 import { heldUntil, turnedAwayCount } from "@/platform/rateLimit"
 
-// Checked from the background with read requests only; counts are kept as samples.
+// Checked from the background with read requests only. Counts are kept as samples.
 
 type NewEvent = Omit<ActivityEvent, "id">
 
@@ -81,7 +81,7 @@ const checkGames = async (universeIds: number[]) => {
 				counts["dislikes"] = vote.downVotes
 			}
 
-			// Players every check, as the times the other counts are drawn at.
+			// Players are saved every check, as their times are where the other counts are drawn.
 			events.push({ userId, at: now, kind: "sample", field: "players", after: game.playing ?? 0 })
 
 			const saved = { ...before?.saved }
@@ -304,7 +304,7 @@ const checkDue = async (games: number[], groups: number[]) => {
 			}
 		}
 
-		// Turned away: what ran stays due for after the hold.
+		// Turned away by Roblox. What ran stays due for after the hold.
 		if (turnedAwayCount() !== turnedAway) {
 			for (const [key, previous] of ran) {
 				if (previous === undefined) {

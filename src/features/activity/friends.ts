@@ -48,7 +48,7 @@ const log = async (
 		return
 	}
 
-	// Before the size check: a full history stops the log, not the alert.
+	// Comes before the size check, as a full history stops the log but not the alert.
 	const theirs = removed.filter((otherId) => !["unfriend", "block"].includes(recentOwn(otherId) ?? ""))
 
 	await queueUnfriendAlerts(userId, theirs, field).catch((err) =>
@@ -108,7 +108,7 @@ const compareNow = async (userId: number, allIds: number[]): Promise<number | nu
 	return added.length - removed.length
 }
 
-// Each account has its own; this one was shared by every account signed in before.
+// Each account now has its own. This key was shared by every account signed in before.
 const LEGACY_REQUESTS_KEY = "requests"
 const requestsKey = (ownUserId: number) => `requests:${ownUserId}`
 
@@ -229,7 +229,7 @@ const compareRequestsNow = async (ownUserId: number) => {
 				: { ...saved?.pending },
 	}
 	const fresh = incoming.filter((request) => !state.pending[request.senderId])
-	// Logged as yours, though it is waiting for you: a live event got there first.
+	// Logged as sent though it is waiting for the user. A live event got there first.
 	const mistaken = incoming.filter((request) => state.pending[request.senderId] === "sent")
 
 	for (const request of incoming) {
@@ -331,7 +331,7 @@ const onRequestNow = async (ownUserId: number, otherId: number, type: string) =>
 		const findIncoming = async () =>
 			(await incomingRequests())?.requests.find((request) => request.senderId === otherId) ?? null
 
-		// Add Friend can accept their request, and Roblox's list can lag its event, so ask again.
+		// Add Friend can accept their request and Roblox's list can lag its event, so this asks again.
 		let received = await findIncoming()
 
 		if (recentOwn(otherId) !== "request") {

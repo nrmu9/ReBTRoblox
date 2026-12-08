@@ -1,7 +1,7 @@
 import type { TrackedKind } from "@/features/activity/trackDialog"
 import { panelStyles } from "@/features/settingsPanel/styles"
 
-// Loaded on demand: the dialogs and charts are only needed once one is opened.
+// Loaded on demand, as the dialogs and charts are only needed once one is opened.
 
 export const openActivity = (...args: Parameters<typeof import("@/features/activity/dialog").openActivity>) =>
 	Promise.all([import("@/features/activity/dialog"), panelStyles()]).then(([module]) =>

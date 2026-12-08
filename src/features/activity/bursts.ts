@@ -58,14 +58,14 @@ const joins = <T extends { at: number }>(a: T, b: T, options: BurstOptions<T>) =
 	)
 }
 
-/** Whether events[i] joins the one before it; false past either end. */
+/** Whether events[i] joins the one before it. False past either end. */
 const joinsAt = <T extends { at: number }>(events: T[], i: number, options: BurstOptions<T>) => {
 	const before = events[i - 1]
 	const event = events[i]
 	return !!before && !!event && joins(before, event, options)
 }
 
-/** `events` sorted by time, either way; long enough runs become one burst. */
+/** Takes `events` sorted by time in either direction. Long enough runs become one burst. */
 export const groupBursts = <T extends { at: number }>(
 	events: T[],
 	options: BurstOptions<T>,
@@ -93,7 +93,7 @@ export const groupBursts = <T extends { at: number }>(
 	return items
 }
 
-/** Where the last run starts, which events still to come could join. */
+/** Where the last run starts, since events still to come could join it. */
 export const openTail = <T extends { at: number }>(events: T[], options: BurstOptions<T>): number => {
 	let start = events.length - 1
 

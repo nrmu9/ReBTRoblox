@@ -67,7 +67,7 @@ export const activityWarningFeature = defineFeature({
 		storage.onChanged(
 			["activityLevel", "activityLevelDismissed"],
 			(changes) => {
-				// Back under the limit, a later warning should show again.
+				// Once back under the limit, a later warning shows again.
 				if (changes.activityLevel?.newValue?.level === 0) {
 					void storage.set("activityLevelDismissed", 0)
 				}

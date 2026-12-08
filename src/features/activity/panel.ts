@@ -70,7 +70,7 @@ const groupInfo = async (ids: number[]): Promise<Map<number, Info>> => {
 	)
 }
 
-/** Whose event it is: a person, or a game or community folded into the same ids. */
+/** The event's owner. Games and communities are folded into the same ids as people. */
 const ownerOf = (userId: number) =>
 	userId > 0
 		? ({ kind: "user", id: userId } as const)
@@ -197,7 +197,7 @@ const pager = (panel: HTMLElement, next: () => Promise<boolean>) => {
 	return more
 }
 
-// Names not here by then are put in as they come; Roblox can hold them up for long.
+// Later names are filled in as they arrive. Roblox can be slow to answer.
 const NAMES_WAIT = 250
 
 const RECENT_BATCH = 100
@@ -308,7 +308,7 @@ const renderRecent = async (panel: HTMLElement, ownUserId: number | null) => {
 							href: undefined,
 						})
 
-			// Your own people events lead with the other person; your name on each says nothing.
+			// Own people events lead with the other person, as the owner's name on each adds nothing.
 			const theirs = (event: ActivityEvent) =>
 				owner.kind === "user" && owner.id === ownUserId && !!event.otherId
 
@@ -382,7 +382,7 @@ const renderRecent = async (panel: HTMLElement, ownUserId: number | null) => {
 		let drawn = false
 		let redraw = 0
 
-		// What comes after the first draw is put in together, at most once a frame.
+		// Items after the first draw are added in batches, at most once a frame.
 		const late = () => {
 			if (drawn) {
 				cancelAnimationFrame(redraw)

@@ -20,7 +20,7 @@ import { must } from "@/util"
 
 const PRESENCE_MOVED = "presenceMoved"
 
-// Roblox no longer reports last online; only the background writes, so tabs can't race.
+// Roblox no longer reports last online. Only the background writes, so tabs can't race.
 
 export type PresenceSegment = Omit<PresenceRecord, "id" | "userId">
 
@@ -37,9 +37,9 @@ export interface Observation {
 	checked?: boolean
 }
 
-// Unseen this long, a state may have ended and restarted; pages poll every quarter hour or so.
+// Unseen this long, a state may have ended and restarted. Pages poll every quarter hour or so.
 const GAP = 30 * 60e3
-/** Roblox caps friends at 1,000; anyone asking for more gets the first ones. */
+/** Above Roblox's cap of 1,000 friends. A page asking for more gets the first ones. */
 const MAX_LAST_ONLINE = 2000
 
 /** Since when the live connection has missed nothing, or null while it is down. */

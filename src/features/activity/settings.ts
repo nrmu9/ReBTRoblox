@@ -10,10 +10,9 @@ export const activitySettings = defineSettings("profile", {
 
 	// Private settings never reach the page, where any script could read them.
 	watchedUsers: json({ default: [], read: readIdList, private: true }),
-	// The universe and community ids being tracked
+	// Universe ids and community ids.
 	trackedGames: json({ default: [], read: readIdList, private: true }),
 	trackedGroups: json({ default: [], read: readIdList, private: true }),
-	// Set by the Checking speed row.
 	checkSpeed: setting({
 		default: "normal",
 		validValues: ["slowest", "slow", "normal", "fast", "faster", "fastest"],

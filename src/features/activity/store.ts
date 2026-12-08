@@ -175,7 +175,7 @@ export const deleteState = async (key: string): Promise<void> => {
 const MB = 1024 * 1024
 
 export interface ActivityUsage {
-	/** Presence and events but tracked counts. */
+	/** Presence and every event except tracked counts. */
 	bytes: number
 	/** 0 for no limit. */
 	limitBytes: number
@@ -296,7 +296,7 @@ export const getUsage = async (): Promise<ActivityUsage> => {
 export type ChangeKind = "extend" | "presence" | "events" | "all"
 
 export interface ActivityChange {
-	/** Everyone changed, or null for everyone. */
+	/** Users who changed, or null for everyone. */
 	users: number[] | null
 	at: number
 	presence?: number[]
@@ -491,7 +491,7 @@ export interface EventNames {
 	gone?: true
 }
 
-/** Names found since for events logged without them, and accounts found gone; events that have names keep theirs. */
+/** Fills in names found since for events logged without them, and marks accounts found gone. Events that have names keep theirs. */
 export const fillNames = async (found: readonly EventNames[]): Promise<void> => {
 	const db = await openDb()
 	const tx = db.transaction("events", "readwrite")
@@ -522,7 +522,7 @@ export const fillNames = async (found: readonly EventNames[]): Promise<void> => 
 	await committed(tx)
 }
 
-/** The newest events but samples, before one at `before` with id `beforeId`. */
+/** The newest events except samples, before the one at `before` with id `beforeId`. */
 export const getRecentEvents = async (before = Infinity, beforeId = Infinity, limit = 30) => {
 	const db = await openDb()
 	const index = db.transaction("events").objectStore("events").index("kind")
@@ -624,7 +624,7 @@ const cleanEvent = (json: unknown): ActivityEvent | null => {
 		return null
 	}
 
-	// Checked as far as the log reads it; the rest is kept as exported.
+	// Checked as far as the log reads it. The rest is kept as exported.
 	const { id: _id, ...event } = record
 	return event as unknown as ActivityEvent
 }

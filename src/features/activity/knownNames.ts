@@ -2,7 +2,7 @@ import { contentScript } from "@/platform/messaging"
 import { rememberNamesWith } from "@/features/activity/users"
 import { type ActivityEvent, done, type FoundName, openDb } from "@/features/activity/store"
 
-/** The last names this log saw people under: a watched profile, else the latest event naming them. */
+/** The last name this log saw for each person. A watched profile wins over the latest event naming them. */
 const knownNames = async (ids: readonly number[]): Promise<FoundName[]> => {
 	const db = await openDb()
 	const tx = db.transaction(["events", "state"])

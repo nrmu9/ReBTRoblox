@@ -1,4 +1,4 @@
-// Roblox can send an event twice, and its list can lag it so the first direction is wrong.
+// Roblox can send an event twice. Its list can also lag behind, so the first direction read is wrong.
 
 export type RequestDirection = "received" | "sent"
 
@@ -7,7 +7,7 @@ export const requestStep = (
 	now: RequestDirection,
 ): "log" | "correct" | "skip" => (!before ? "log" : before !== now ? "correct" : "skip")
 
-/** Whether the same push came within `window` ms of its first sighting, noting it if not. */
+/** Whether the same push came within `window` ms of its first sighting. Notes it if not. */
 export const repeatedPush = (seen: Map<string, number>, key: string, now: number, window = 10e3): boolean => {
 	for (const [other, at] of seen) {
 		if (now - at >= window) {

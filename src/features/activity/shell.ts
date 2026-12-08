@@ -13,7 +13,6 @@ export interface Shell<T extends string = string> {
 	action: HTMLButtonElement
 	selectTab(name: T): void
 	onClose: (fn: () => void) => void
-	/** Aborts when the shell closes. */
 	signal: AbortSignal
 	/** Gives a select in the shell the settings panel's dropdown. */
 	upgradeSelect: (select: HTMLSelectElement) => void
@@ -34,7 +33,6 @@ export const openShell = <const T extends string>(options: {
 	subtitle: string
 	subtitleHref?: string | undefined
 	tabs: ReadonlyArray<readonly [T, string]>
-	/** Called whenever a tab is shown. */
 	onTab: (name: T, panel: HTMLElement) => void
 }): Shell<T> => {
 	const below = stack.at(-1)
@@ -70,8 +68,8 @@ export const openShell = <const T extends string>(options: {
 
 	trapScroll(root, { covers: true })
 
-	// A picture that fails leaves the empty circle behind it rather than a broken image.
-	// Most start loading before they're added, so a failure can come before the listener can see it.
+	// A picture that fails leaves the empty circle behind it instead of a broken image.
+	// Most start loading before they're added, so a failure can come before a listener is attached.
 	const blank = (img: HTMLImageElement) => img.removeAttribute("src")
 	const guard = (img: HTMLImageElement) => {
 		if (img.getAttribute("src") && img.complete && !img.naturalWidth) {
@@ -145,7 +143,7 @@ export const openShell = <const T extends string>(options: {
 		options.onTab(name, panels[name])
 	}
 
-	// Only the selected tab is in the tab order; arrows move between them.
+	// Only the selected tab is in the tab order. Arrows move between them.
 	on(tabs, "keydown", (ev: KeyboardEvent) => {
 		const buttons = findAll<HTMLElement>(tabs, "[data-tab]")
 		let current = 0
@@ -227,7 +225,7 @@ export const openShell = <const T extends string>(options: {
 	document.body.append(root)
 	req<HTMLElement>(root, ".btr-activity-close").focus()
 
-	// A later frame than the mount, or there is no start to transition from.
+	// Waits a frame after mounting, or there is no start state to transition from.
 	requestAnimationFrame(() => root.classList.add("btr-settings-open"))
 
 	// The one below is hidden once covered, as its backdrop would still catch clicks.

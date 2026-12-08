@@ -24,7 +24,7 @@ import { req } from "@/dom/query"
 import { must } from "@/util"
 import { quietStretches, type QuietStretch } from "@/features/activity/quiet"
 
-/** Back to back sightings of a state joined into one, who played along moved to its start. */
+/** Joins back to back sightings of a state into one. Who played along moves to its start. */
 export const joinSightings = (segments: PresenceSegment[], together: Together) => {
 	const joined: PresenceSegment[] = []
 	const startOf = new Map<number, number>()
@@ -387,7 +387,7 @@ export const render = (
 		),
 	)
 
-	// Newest first, a long offline spell between the days around it.
+	// Newest first, with a long offline spell placed between the days around it.
 	const rows: Array<{ at: number; make: () => HTMLElement }> = [
 		...[...blocksByDay(segments, online)].map(([day, blocks]) => ({
 			at: day,

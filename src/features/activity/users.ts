@@ -12,14 +12,14 @@ import { must } from "@/util"
 /** `gone` for an account Roblox no longer has, named as this log last saw it. */
 export type UserName = { name: string; displayName: string; gone?: true }
 
-/** A name, or null for an account Roblox no longer has and this log never named; ids that couldn't be asked about are left out. */
+/** Null for an account Roblox no longer has and this log never named. Ids that couldn't be asked about are left out. */
 export type UserNames = Map<number, UserName | null>
 
 /** Roblox's own friend cards' name for an account it no longer has. */
 export const UNAVAILABLE = "Unavailable"
 
 const TRIES = 4
-// A longer wait gives up for now; the log asks again when it is shown.
+// A longer wait gives up for now. The log asks again when it is shown.
 const LONGEST_WAIT = 30e3
 const GONE_TTL = 10 * 60e3
 
@@ -34,7 +34,7 @@ export const rememberNamesWith = (read: Remembered): void => {
 	remembered = read
 }
 
-/** One batch, asked again after a 429, a server error or no connection; null once it gives up. */
+/** One batch, retried after a 429, a server error or no connection. Null once it gives up. */
 const askBatch = async (
 	userIds: number[],
 	wait: (ms: number) => Promise<void>,
@@ -168,7 +168,7 @@ export const isGone = (names: UserNames, id: number): boolean => {
 	return name === null || !!name?.gone
 }
 
-/** Their display name, "Unavailable" when Roblox no longer has them, or their id when they couldn't be asked about. */
+/** "Unavailable" when Roblox no longer has them. Their id when they couldn't be asked about. */
 export const displayNameOf = (names: UserNames, id: number): string => {
 	const name = names.get(id)
 	return name ? name.displayName : name === null ? UNAVAILABLE : `User ${id}`
@@ -179,7 +179,7 @@ export const usernameOf = (names: UserNames, id: number): string => {
 	return name ? `@${name.name}` : ""
 }
 
-/** Roblox links nobody it no longer has. */
+/** Roblox doesn't link accounts it no longer has. */
 export const profileLink = (names: UserNames, id: number): string | undefined =>
 	isGone(names, id) ? undefined : `/users/${id}/profile`
 

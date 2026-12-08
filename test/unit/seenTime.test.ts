@@ -26,6 +26,6 @@ test("the note only shows when much of the period wasn't watched", () => {
 	const part = [{ type: 0, from: 0, to: 2 * H }]
 	assert.equal(
 		seenNote([["today", 0]], part, 10 * H),
-		"Seen for 2h 0m of today, only while a browser with ReBTRoblox was open.",
+		"Seen for 2h 0m of today. Activity is only seen while a browser with ReBTRoblox is open.",
 	)
 })

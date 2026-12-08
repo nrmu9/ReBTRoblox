@@ -1,4 +1,4 @@
-// Players are saved every check; other counts only when changed, and drawn at each check's time.
+// Players are saved every check. Other counts are saved only when changed and drawn at each check's time.
 
 export interface Point {
 	at: number
@@ -11,7 +11,7 @@ export const SAMPLE_HOLD = 6 * 60 * 60e3
 export const sampleDue = (last: Point | undefined, value: number, now: number): boolean =>
 	!last || last.value !== value || now - last.at >= SAMPLE_HOLD
 
-/** A count at each of `times`, oldest first, held from the last one saved at or before it. */
+/** A count at each of `times`, oldest first. Each takes the last value saved at or before it. */
 export const heldAt = (saved: Point[], times: number[]): Point[] => {
 	const points: Point[] = []
 	let next = 0

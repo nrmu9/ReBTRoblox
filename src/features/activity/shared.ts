@@ -23,7 +23,7 @@ export const segmentEnd = (segments: PresenceSegment[], index: number, online: b
 	return next?.exact ? next.from : segment.to
 }
 
-/** How much of since..now was watched; gaps up to JOIN_GAP are only the time between checks. */
+/** How much of since..now was watched. Gaps up to JOIN_GAP are only the time between checks. */
 export const seenSince = (segments: PresenceSegment[], since: number, now = Date.now()): number => {
 	let total = 0
 	let counted = since
@@ -56,7 +56,7 @@ export const seenNote = (
 	}
 
 	const amounts = seen.map(([label, watched]) => `${formatDuration(watched)} of ${label}`)
-	return `Seen for ${amounts.join(" and ")}, only while a browser with ReBTRoblox was open.`
+	return `Seen for ${amounts.join(" and ")}. Activity is only seen while a browser with ReBTRoblox is open.`
 }
 
 export const lastSeenAt = (segments: PresenceSegment[]): number | null => {
@@ -119,7 +119,7 @@ export const checkedAgo = (at: number) => {
 const NO_ANSWER = "Couldn't check yet. Roblox didn't answer"
 const LAST_FAILED = ", but the last try failed"
 
-/** Answered times only; a try that failed since is said so. */
+/** Uses answered times only. A try that failed since is mentioned. */
 export const checkedLine = (parts: Array<[string, number | undefined]>, failedAt?: number): string | null => {
 	const ran = parts.filter((part): part is [string, number] => !!part[1])
 
@@ -151,13 +151,13 @@ export const checkedText = (times: CheckTimes | null | undefined): string => {
 
 export const startOfDay = (time: number) => new Date(time).setHours(0, 0, 0, 0)
 
-/** Not by zeroing the minutes: when clocks go back, that can land at or before `time`. */
+/** Not done by zeroing the minutes, as that can land at or before `time` when clocks go back. */
 export const nextHour = (time: number) => {
 	const date = new Date(time)
 	return time + 60 * 60e3 - (date.getMinutes() * 60e3 + date.getSeconds() * 1e3 + date.getMilliseconds())
 }
 
-// Through the date rather than adding 24 hours, which DST days are not.
+// Steps the date rather than adding 24 hours, as DST days aren't 24 hours long.
 export const nextDay = (day: number) => {
 	const date = new Date(day)
 	date.setDate(date.getDate() + 1)

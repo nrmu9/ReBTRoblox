@@ -58,7 +58,7 @@ import { heldUntil, turnedAwayCount } from "@/platform/rateLimit"
 const REFRESH_OLDER = 10 * 60e3
 const REFRESH_FAVORITES_OLDER = 60 * 60e3
 
-// Longer followers lists only have their top checked; reading them whole is too much.
+// Longer followers lists only have their top checked. Reading them whole is too much.
 const FULL_FOLLOW_LIST = 1000
 
 const wearingOf = (userId: number): Promise<number[] | null> => orNull(api.avatar.wearing({ userId }))
@@ -191,7 +191,7 @@ const readBadge = (json: unknown) => {
 	return { id: json["id"], name: json["displayName"] || json["name"], placeId: num(awarder?.["id"]) }
 }
 
-/** Only awards after the last look count: a deleted badge lets an older one into the 100. */
+/** Only awards after the last look count. A deleted badge lets an older one into the 100. */
 const checkBadges = async (userId: number) => {
 	const page = await orNull(api.badges.ofUser({ userId, limit: 100, sortOrder: "Desc" }))
 	const badges = page?.items.flatMap((item) => readBadge(item) ?? [])
@@ -280,7 +280,7 @@ const logChanges = async (
 	announceChange([userId])
 }
 
-// Catalog types the profile's favorites list offers; places are read as games instead.
+// Catalog types the profile's favorites list offers. Places are read as games instead.
 const FAVORITE_TYPES = [8, 24, 3, 13, 18, 19, 17, 40, 10, 12, 38, 11, 2]
 const FAVORITE_GAME_PAGES = 5
 const FAVORITE_ITEM_PAGES = 3
@@ -308,7 +308,7 @@ const checkFavorites = async (userId: number) => {
 	const before = await getState<FavoritesSnapshot>(`favorites:${userId}`)
 	const after: FavoritesSnapshot = { games: before?.games ?? {}, items: { ...before?.items } }
 
-	// Lists that filled every page read, so were cut off at the bottom.
+	// Lists that filled every page read, so they were cut off at the bottom.
 	const capped = new Set<string>()
 
 	const games = await pages(
@@ -510,7 +510,7 @@ const checkFriends = async (userId: number) => {
 	const readable = ids && readableList(ids, total ?? 0)
 	const shown = readable ? await compareFriendList(userId, readable) : null
 
-	// Only Firefox has a live connection, so on Chrome nothing else compares your own requests.
+	// Only Firefox has a live connection. On Chrome nothing else compares the user's own requests.
 	if (userId === ownUserId && SETTINGS.get("profile.friendLog")) {
 		await compareRequests(userId)
 	}
@@ -592,7 +592,7 @@ const askPresence = async (ids: number[]) => {
 	return found.length > 0
 }
 
-/** When each check last got an answer; "watchChecks" keeps when each last ran, which paces them. */
+/** When each check last got an answer. "watchChecks" keeps when each last ran, which paces them. */
 const ANSWERED = "watchChecksAnswered"
 
 const answeredChecks = (): Promise<WatchChecks | undefined> => getState<WatchChecks>(ANSWERED)
@@ -605,7 +605,7 @@ interface CheckLog {
 
 const readCheckLog = async (): Promise<CheckLog> => {
 	const due = (await getState<WatchChecks>("watchChecks")) ?? {}
-	// Saved before failures were kept apart, every past run counts as answered.
+	// Data saved before failures were tracked separately counts every past run as answered.
 	return { due, answered: (await answeredChecks()) ?? structuredClone(due) }
 }
 
@@ -657,7 +657,7 @@ const tick = async () => {
 	await exclusive(async () => {
 		await ownUser()
 
-		// You too, so your own playtime and recent servers are known.
+		// Includes the user's own account, so their playtime and recent servers are known.
 		const presenceOf = [...new Set([...watched, ...(ownUserId ? [ownUserId] : [])])]
 		const times = (await getState<WatchTimes>(TIMES_KEY)) ?? {}
 		const now = Date.now()
@@ -715,7 +715,7 @@ const tick = async () => {
 			}
 		}
 
-		// Your own account too, so the friend log sees unfriends and unfollows.
+		// The user's own account too, so the friend log sees unfriends and unfollows.
 		if (ownUserId && SETTINGS.get("profile.friendLog") && !watched.includes(ownUserId)) {
 			const every = intervalsFor(1, globalFactor())
 
@@ -776,7 +776,7 @@ const pause = () => awakeDelay(FORCE_PAUSE)
 
 const saveProgress = (value: ActivityProgress) => storage.set("activityForceProgress", value)
 
-// Your own account isn't watched, but these keep the friend log.
+// The user's own account isn't watched, but these checks feed the friend log.
 const OWN_KINDS = ["friends", "follows"] as const
 
 const forceUser = (userId: number) =>
@@ -824,7 +824,7 @@ const forceAll = async (from = 0) => {
 	}
 }
 
-/** "all" answers as soon as it starts and reports progress in storage; others once done. */
+/** "all" answers as soon as it starts and reports progress in storage. Others answer once done. */
 const forceCheck = async (target: ForceTarget) => {
 	if (!SETTINGS.get("profile.lastSeen")) {
 		return { ok: false, reason: "off" }
@@ -862,7 +862,7 @@ const forceCheck = async (target: ForceTarget) => {
 const forgetUnwatched = async () => {
 	const own = await ownUser()
 
-	// Your own friends and followers stay for the friend log, so who you are must be known.
+	// The user's own friends and followers stay for the friend log, so the signed in user must be known.
 	if (!own) {
 		return
 	}

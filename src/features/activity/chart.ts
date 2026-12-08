@@ -27,7 +27,7 @@ export interface ChartOptions {
 	step?: boolean
 	/** Carries the last value of a step chart on to this time. */
 	until?: number
-	/** Offers a per day view: what each day gained, or its highest value. */
+	/** Offers a per day view of each day's gain or its highest value. */
 	daily?: "gain" | "peak"
 }
 

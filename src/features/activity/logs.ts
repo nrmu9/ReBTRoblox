@@ -290,7 +290,7 @@ export const buildLog = (options: LogOptions) => {
 		options.onPage?.(entries)
 	}
 
-	// Loads on until a page shows something, so a filter or search never stops at an empty page.
+	// Keeps loading until a page shows something, so a filter or search never stops at an empty page.
 	const appendShown = () => {
 		const from = built
 
@@ -520,7 +520,7 @@ const friendEntry = (event: ActivityEvent, isOwn: boolean, names: LogNames) => {
 	return row
 }
 
-/** Each change holds until the next; the first change's before value starts the line. */
+/** Each change holds until the next. The first change's before value starts the line. */
 const countPoints = (changes: ActivityEvent[]): ChartPoint[] => {
 	const oldest = changes.toReversed()
 	const first = oldest[0]
@@ -571,7 +571,7 @@ export const renderFriends = async (panel: HTMLElement, userId: number, isOwn: b
 		getWatchChecks(userId),
 	])
 
-	// Your own friends come live, so only your followers are checked.
+	// The user's own friends come in live, so only their followers are checked.
 	const checked = checkedLine(
 		isOwn
 			? [["followers", checks?.follows]]
@@ -642,7 +642,7 @@ export const renderFriends = async (panel: HTMLElement, userId: number, isOwn: b
 	})
 }
 
-// Counts logged as profile changes; friends only when their list can't show who came or went.
+// Counts logged as profile changes. Friends are logged only when their list can't show who came or went.
 const COUNT_FIELDS = new Set(["friends", "followers", "followings"])
 const COUNT_NAMES: Record<string, string> = {
 	friends: "Friends",

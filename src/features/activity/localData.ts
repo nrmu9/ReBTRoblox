@@ -1,7 +1,7 @@
 import { isRecord } from "@/api/check"
 import { normalizeNote, type NoteBook } from "@/features/profile/noteBook"
 
-// What a full backup carries besides settings and activity: data kept only on this device.
+// Device-only data that a full backup carries besides settings and activity.
 
 /** Roblox-site localStorage entries that hold choices, not caches that refill themselves. */
 export const LOCAL_KEYS = ["svSettings", "itemThumbBg", "dislikedPlaces", "hiddenNames"] as const

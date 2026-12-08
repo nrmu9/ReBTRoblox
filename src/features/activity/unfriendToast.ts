@@ -132,7 +132,7 @@ const takeAlerts = async (ownUserId: number): Promise<UnfriendAlert[]> => {
 	return Array.isArray(taken) ? taken : []
 }
 
-/** A notice on the next page you open about friends you lost without removing them on the site; Roblox doesn't say who ended it. */
+/** A notice on the next page opened about friends lost without removing them on the site. Roblox doesn't say who ended it. */
 export const unfriendAlertsFeature = defineFeature({
 	id: "unfriendAlerts",
 	pages: "www",
