@@ -1,4 +1,5 @@
 import { storage } from "@/platform/extensionStorage"
+import { withTabLock } from "@/platform/tabLock"
 import { api, orNull } from "@/api"
 import { delay } from "@/util"
 import {
@@ -97,18 +98,12 @@ const scanSort = async (
 	}
 }
 
-// One tab scans at a time. The others then find the index fresh.
-const withLock = <T>(name: string, task: () => Promise<T>): Promise<T> => {
-	try {
-		return navigator.locks.request(name, task)
-	} catch {
-		return task()
-	}
-}
-
-/** Calls onUpdate whenever more is known. The last call has the up-to-date index. */
+/**
+ * Calls onUpdate whenever more is known. The last call has the up-to-date index. One tab scans at a time,
+ * and the others then find the index fresh.
+ */
 export const refreshInventoryTimes = (userId: number, onUpdate: (index: InventoryIndex) => void) =>
-	withLock(`btr-avatar-inventory-${userId}`, async () => {
+	withTabLock(`btr-avatar-inventory-${userId}`, async () => {
 		const index = await load(userId)
 		onUpdate(index)
 

@@ -1,6 +1,7 @@
 import { defineFeature } from "@/runtime/define"
 import { api, pages } from "@/api"
 import { btrLocalStorage } from "@/platform/localStorage"
+import { withTabLock } from "@/platform/tabLock"
 import {
 	entryKey,
 	isCreator,
@@ -107,15 +108,15 @@ export const refreshCreatorGames = async (signal: AbortSignal): Promise<void> =>
 	running = true
 
 	try {
-		if (typeof navigator.locks?.request === "function") {
-			await navigator.locks.request("btr-creator-games", { ifAvailable: true }, async (lock) => {
-				if (lock) {
+		await withTabLock(
+			"btr-creator-games",
+			async (held) => {
+				if (held) {
 					await refreshNow(signal)
 				}
-			})
-		} else {
-			await refreshNow(signal)
-		}
+			},
+			{ ifAvailable: true },
+		)
 	} finally {
 		running = false
 	}
