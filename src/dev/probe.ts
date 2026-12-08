@@ -25,7 +25,7 @@ const describe = (value: unknown): string => {
 
 const send = (level: string, parts: string[]): void => {
 	try {
-		// The callback reads lastError, else a missing listener rejects and gets forwarded again.
+		// The callback reads lastError. Otherwise a missing listener rejects and gets forwarded again.
 		chrome.runtime.sendMessage(
 			{ btrDevLog: { level, url: location.href, parts } },
 			() => void chrome.runtime.lastError,

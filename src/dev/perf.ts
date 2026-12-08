@@ -1,4 +1,4 @@
-/** Startup milestones, as Performance marks named btr:<name>; dev builds only. */
+/** Performance marks named btr:<name>. Dev builds only. */
 export type StartupMark =
 	"inject" | "inject-ready" | "content" | "main" | "settings" | "page-code" | "features"
 

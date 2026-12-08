@@ -17,7 +17,7 @@ const post = (path: string, data: unknown) =>
 		body: typeof data === "string" ? data : JSON.stringify(data),
 	})
 
-// Expression bodies get their value returned, statement bodies must return themselves.
+// Expression bodies get their value returned. Statement bodies must return their own value.
 const bodyOf = (code: string): string => {
 	try {
 		Function(`return (${code})`)
@@ -27,7 +27,7 @@ const bodyOf = (code: string): string => {
 	}
 }
 
-// Firefox MV2 exposes chrome.* as callback based, so do not await it directly.
+// Firefox MV2's chrome.* is callback based and can't be awaited directly.
 const call = <T>(run: (done: (result: T) => void) => void): Promise<T> => new Promise(run)
 
 const findTab = async (): Promise<chrome.tabs.Tab | null> => {
@@ -104,7 +104,7 @@ const poll = async (): Promise<void> => {
 				continue
 			}
 
-			// A job that never settles (its tab navigated away) would otherwise kill the bridge loop.
+			// A job whose tab navigated away never settles and would otherwise kill the bridge loop.
 			const run = job.target === "bg" ? runInBackground(job.code) : runInTab(job.code)
 			const result = await Promise.race([
 				run,
