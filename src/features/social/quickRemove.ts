@@ -1,6 +1,7 @@
 import { defineFeature } from "@/runtime/define"
 import { observe, watch } from "@/dom/watch"
 import { STATE_LAYER } from "@/ui/stateLayer"
+import { onEscape } from "@/ui/layers"
 import { loggedInUserPromise } from "@/runtime/user"
 import { backgroundScript } from "@/platform/messaging"
 import { html } from "@/dom/html"
@@ -87,20 +88,16 @@ const addButton = (host: HTMLElement, removal: Removal): (() => void) => {
 		}
 	}
 
-	const escape = (ev: KeyboardEvent) => {
-		if (ev.key === "Escape") {
-			dismiss()
-			button.focus()
-		}
-	}
-
 	const show = (element: HTMLElement) => {
 		dismiss()
 		open = element
 		host.append(element)
 		listening = new AbortController()
 		document.addEventListener("pointerdown", outside, { capture: true, signal: listening.signal })
-		document.addEventListener("keydown", escape, { capture: true, signal: listening.signal })
+		onEscape(() => {
+			dismiss()
+			button.focus()
+		}, listening.signal)
 	}
 
 	const ask = () => {
