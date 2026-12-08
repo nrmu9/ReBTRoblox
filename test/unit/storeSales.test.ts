@@ -1,19 +1,29 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
+import { endpointOf } from "@/api"
 import {
-	discountsById,
 	hasSales,
 	isSaleFilter,
 	matchesSaleFilter,
 	parsePasses,
 	parseShopCategories,
 	parseShopOffers,
-	readDiscount,
+	productDiscounts,
 } from "@/features/game/sales"
+
+const readProducts = (list: unknown[]) =>
+	endpointOf("store.devProducts").parse({ developerProducts: list })?.items ?? null
+
+const readPasses = (list: unknown[]) => endpointOf("store.passes").parse({ gamePasses: list })?.items ?? null
+
+const productDiscount = (json: object) =>
+	productDiscounts(readProducts([{ ProductId: 1, ...json }])).get(1) ?? null
+
+const passDiscount = (json: object) => parsePasses(readPasses([{ id: 1, ...json }]))[0]?.discount ?? null
 
 test("a developer product's discount uses Roblox's percent and base price", () => {
 	assert.deepEqual(
-		readDiscount({
+		productDiscount({
 			PriceInRobux: 29,
 			UserBasePriceInRobux: 49,
 			PriceDiscountDetails: [
@@ -26,7 +36,7 @@ test("a developer product's discount uses Roblox's percent and base price", () =
 
 test("a game pass's discount adds up its parts when the base price is missing", () => {
 	assert.deepEqual(
-		readDiscount({
+		passDiscount({
 			price: 70,
 			priceDiscountDetails: [{ amountInRobux: 20 }, { amountInRobux: 10 }],
 		}),
@@ -35,14 +45,14 @@ test("a game pass's discount adds up its parts when the base price is missing", 
 })
 
 test("a Roblox Plus discount alone is the buyer's perk, not a sale", () => {
-	const plus = readDiscount({
+	const plus = passDiscount({
 		price: 267,
 		userBasePriceInRobux: 333,
 		priceDiscountDetails: [
 			{ Type: "RobloxPlusSubscription", AmountInRobux: 66, Percent: 20, EndTime: null },
 		],
 	})
-	const both = readDiscount({
+	const both = passDiscount({
 		price: 200,
 		userBasePriceInRobux: 333,
 		priceDiscountDetails: [
@@ -67,15 +77,15 @@ test("a Roblox Plus discount alone is the buyer's perk, not a sale", () => {
 })
 
 test("no discount without details, or when nothing is taken off", () => {
-	assert.equal(readDiscount({ price: 333, userBasePriceInRobux: 333, priceDiscountDetails: [] }), null)
-	assert.equal(readDiscount({ PriceInRobux: 50, PriceDiscountDetails: [{ AmountInRobux: 0 }] }), null)
-	assert.equal(readDiscount({ price: null, priceDiscountDetails: [{ amountInRobux: 5 }] }), null)
-	assert.equal(readDiscount(null), null)
+	assert.equal(passDiscount({ price: 333, userBasePriceInRobux: 333, priceDiscountDetails: [] }), null)
+	assert.equal(productDiscount({ PriceInRobux: 50, PriceDiscountDetails: [{ AmountInRobux: 0 }] }), null)
+	assert.equal(passDiscount({ price: null, priceDiscountDetails: [{ amountInRobux: 5 }] }), null)
+	assert.equal(passDiscount({}), null)
 })
 
 test("discounts are keyed by the id the cards link to", () => {
-	const found = discountsById(
-		[
+	const found = productDiscounts(
+		readProducts([
 			{
 				ProductId: 1,
 				PriceInRobux: 80,
@@ -84,20 +94,21 @@ test("discounts are keyed by the id the cards link to", () => {
 			},
 			{ ProductId: 2, PriceInRobux: 80, PriceDiscountDetails: [] },
 			{ PriceInRobux: 1, PriceDiscountDetails: [{ AmountInRobux: 1 }] },
-		],
-		"ProductId",
+		]),
 	)
 
 	assert.deepEqual([...found.keys()], [1])
-	assert.equal(discountsById(null, "id").size, 0)
+	assert.equal(productDiscounts(null).size, 0)
 })
 
 test("passes keep off-sale ones, which Roblox's store leaves out", () => {
-	const passes = parsePasses([
-		{ id: 5, displayName: "VIP", isForSale: true, price: 100, displayIconImageAssetId: 9 },
-		{ id: 6, name: "Old pass", isForSale: false, price: null },
-		{ id: 0, name: "Broken" },
-	])
+	const passes = parsePasses(
+		readPasses([
+			{ id: 5, displayName: "VIP", isForSale: true, price: 100, displayIconImageAssetId: 9 },
+			{ id: 6, name: "Old pass", isForSale: false, price: null },
+			{ id: 0, name: "Broken" },
+		]),
+	)
 
 	assert.deepEqual(
 		passes.map((pass) => [pass.id, pass.name, pass.forSale, pass.iconId]),
@@ -109,25 +120,28 @@ test("passes keep off-sale ones, which Roblox's store leaves out", () => {
 })
 
 test("shop categories keep the game's products and passes, not Robux packs", () => {
-	const categories = parseShopCategories({
-		categories: [
-			{
-				name: "Top picks",
-				items: [
-					{ id: 1, type: "Product" },
-					{ id: 2, type: "GamePass" },
-				],
-			},
-			{ name: "Robux", items: [{ id: 3242, type: "Robux" }] },
-			{ name: "", items: [{ id: 4, type: "Product" }] },
-		],
-	})
+	const categories = parseShopCategories(
+		endpointOf("store.shopWidgets").parse({
+			categories: [
+				{
+					name: "Top picks",
+					items: [
+						{ id: 1, type: "Product" },
+						{ id: 2, type: "GamePass" },
+					],
+				},
+				{ name: "Robux", items: [{ id: 3242, type: "Robux" }] },
+				{ name: "", items: [{ id: 4, type: "Product" }] },
+			],
+		}),
+	)
 
 	assert.equal(categories.length, 1)
 	assert.equal(categories[0]!.name, "Top picks")
 	assert.deepEqual([...categories[0]!.productIds], [1])
 	assert.deepEqual([...categories[0]!.passIds], [2])
-	assert.deepEqual(parseShopCategories(undefined), [])
+	assert.deepEqual(parseShopCategories(null), [])
+	assert.deepEqual(parseShopCategories(endpointOf("store.shopWidgets").parse({})), [])
 })
 
 test("shop offers that are available and not yet over", () => {
@@ -135,7 +149,7 @@ test("shop offers that are available and not yet over", () => {
 	const banner = (title: string) => [{ type: "BANNER", banner: { title, modal: { body: "More Robux" } } }]
 
 	const offers = parseShopOffers(
-		{
+		endpointOf("store.shopOffers").parse({
 			offers: [
 				{
 					offerStatus: "AVAILABLE",
@@ -153,7 +167,7 @@ test("shop offers that are available and not yet over", () => {
 					presentationData: [{ type: "MENU_BADGE", menuBadge: { title: "Badge only" } }],
 				},
 			],
-		},
+		}),
 		now,
 	)
 

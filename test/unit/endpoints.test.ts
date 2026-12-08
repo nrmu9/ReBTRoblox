@@ -137,8 +137,20 @@ test("paged lists read their items and next cursor, keeping only items with an i
 	assert.equal(badges?.next, "n")
 	assert.deepEqual(parse("games.ofGroup", { data: [], nextPageCursor: null }), { items: [], next: "" })
 	assert.equal(parse("games.ofUser", { errors: [{ code: 0 }] }), null)
-	assert.deepEqual(parse("store.passes", { gamePasses: [{ id: 3 }], nextPageToken: "t" }), {
-		items: [{ id: 3 }],
+	assert.deepEqual(parse("store.passes", { gamePasses: [{ id: 3 }, { id: "4" }], nextPageToken: "t" }), {
+		items: [
+			{
+				id: 3,
+				name: "",
+				displayName: "",
+				price: null,
+				userBasePriceInRobux: null,
+				priceDiscountDetails: [],
+				isForSale: false,
+				isOwned: false,
+				displayIconImageAssetId: null,
+			},
+		],
 		next: "t",
 	})
 	assert.deepEqual(

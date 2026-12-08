@@ -28,7 +28,10 @@ const product = (
 })
 
 test("developer products are read from Roblox's answer, and broken entries dropped", () => {
-	const parsed = parseDevProducts([
+	const read = (developerProducts: unknown[]) =>
+		parseDevProducts(endpointOf("store.devProducts").parse({ developerProducts })?.items ?? null)
+
+	const parsed = read([
 		{
 			ProductId: 91052155,
 			Name: "530 Bucks",

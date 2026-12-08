@@ -1,5 +1,5 @@
-import { isRecord } from "@/api/check"
 import type { UniversePlaceEntry } from "@/api/endpoints/develop"
+import type { DevProductEntry } from "@/api/endpoints/store"
 
 export interface DevProduct {
 	/** The product id Roblox's own product links use. */
@@ -22,41 +22,16 @@ export interface UniversePlace {
 	updated: number
 }
 
-const time = (value: unknown): number => {
-	const parsed = typeof value === "string" ? Date.parse(value) : NaN
-	return Number.isFinite(parsed) ? parsed : 0
-}
-
-const id = (value: unknown): number | null =>
-	typeof value === "number" && Number.isSafeInteger(value) && value > 0 ? value : null
-
-export const parseDevProducts = (list: unknown): DevProduct[] => {
-	if (!Array.isArray(list)) {
-		return []
-	}
-
-	return list.filter(isRecord).flatMap((entry): DevProduct[] => {
-		const productId = id(entry["ProductId"])
-
-		if (!productId) {
-			return []
-		}
-
-		const price = entry["PriceInRobux"]
-
-		return [
-			{
-				id: productId,
-				name: typeof entry["Name"] === "string" ? entry["Name"] : "",
-				price: typeof price === "number" && Number.isSafeInteger(price) && price >= 0 ? price : null,
-				forSale: entry["IsForSale"] !== false,
-				iconId: id(entry["IconImageAssetId"]) ?? 0,
-				created: time(entry["Created"]),
-				updated: time(entry["Updated"]),
-			},
-		]
-	})
-}
+export const parseDevProducts = (list: readonly DevProductEntry[] | null): DevProduct[] =>
+	(list ?? []).map((entry) => ({
+		id: entry.ProductId,
+		name: entry.Name,
+		price: entry.PriceInRobux,
+		forSale: entry.IsForSale,
+		iconId: entry.IconImageAssetId ?? 0,
+		created: entry.Created,
+		updated: entry.Updated,
+	}))
 
 export const parsePlaces = (list: readonly UniversePlaceEntry[]): UniversePlace[] =>
 	list.map(({ id, name, isRootPlace, created, updated }) => ({

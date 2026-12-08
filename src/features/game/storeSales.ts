@@ -8,7 +8,7 @@ import { clockFormat } from "@/util/clock"
 import { loadIcons } from "@/features/game/icons"
 import { loadDevProducts, loadGamePasses, loadShopOffers } from "@/features/game/storeData"
 import {
-	discountsById,
+	productDiscounts,
 	hasSales,
 	isSaleFilter,
 	matchesSaleFilter,
@@ -244,7 +244,7 @@ const markProducts = (universeId: number, signal: AbortSignal) => {
 	watch(
 		"#rbx-developer-products .developer-product-tile",
 		(card) => {
-			discounts ??= loadDevProducts(universeId).then((raw) => discountsById(raw, "ProductId"))
+			discounts ??= loadDevProducts(universeId).then(productDiscounts)
 
 			void discounts.then((found) => {
 				const id = Number(card.querySelector("[data-product-id]")?.getAttribute("data-product-id"))

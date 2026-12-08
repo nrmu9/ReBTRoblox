@@ -1,4 +1,5 @@
 import { api, orNull, pages } from "@/api"
+import type { ShopOffers } from "@/api/endpoints/store"
 
 // Shared by the Store tab's features, so each list is asked for once per game.
 
@@ -30,8 +31,7 @@ export const loadShopWidget = perUniverse((universeId) =>
 	orNull(api.store.shopWidgets({ universeId, requestId: crypto.randomUUID() })),
 )
 
-let offers: Promise<Record<string, unknown> | null> | null = null
+let offers: Promise<ShopOffers | null> | null = null
 
 /** Roblox Shop offers are the account's, not the game's. */
-export const loadShopOffers = (): Promise<Record<string, unknown> | null> =>
-	(offers ??= orNull(api.store.shopOffers()))
+export const loadShopOffers = (): Promise<ShopOffers | null> => (offers ??= orNull(api.store.shopOffers()))

@@ -1,5 +1,6 @@
 import { html } from "@/dom/html"
 import { api, orNull, pages } from "@/api"
+import type { GamePassEntry } from "@/api/endpoints/store"
 import { loadGamePasses } from "@/features/game/storeData"
 import { rememberPassPlaces } from "@/features/privateGames/passPlaces"
 import { formatNumber, formatUrlName } from "@/util"
@@ -32,27 +33,15 @@ interface Subscription {
 	iconId: number | null
 }
 
-const num = (value: unknown): number | null =>
-	typeof value === "number" && Number.isFinite(value) ? value : null
-const text = (value: unknown): string => (typeof value === "string" ? value : "")
-
-const readPass = (pass: Record<string, unknown>): Pass[] => {
-	const id = num(pass["id"])
-
-	return id
-		? [
-				{
-					id,
-					name: text(pass["displayName"]) || text(pass["name"]),
-					price: pass["isForSale"] ? num(pass["price"]) : null,
-					isOwned: pass["isOwned"] === true,
-				},
-			]
-		: []
-}
+const readPass = (pass: GamePassEntry): Pass => ({
+	id: pass.id,
+	name: pass.displayName || pass.name,
+	price: pass.isForSale ? pass.price : null,
+	isOwned: pass.isOwned,
+})
 
 const getPasses = async (universeId: number): Promise<Pass[] | null> => {
-	const passes = (await loadGamePasses(universeId))?.flatMap(readPass)
+	const passes = (await loadGamePasses(universeId))?.map(readPass)
 
 	// On-sale passes first, as Roblox's store lists only those.
 	return passes?.toSorted((a, b) => Number(a.price === null) - Number(b.price === null)) ?? null
@@ -62,20 +51,12 @@ const getProducts = async (universeId: number): Promise<Product[] | null> => {
 	const products = await pages(api.store.storeProducts, { universeId }, { maxPages: MAX_PAGES })
 
 	return (
-		products?.flatMap((product): Product[] => {
-			const productId = num(product["ProductId"])
-
-			return productId
-				? [
-						{
-							productId,
-							name: text(product["displayName"]) || text(product["Name"]),
-							price: num(product["PriceInRobux"]),
-							iconId: num(product["displayIcon"]) ?? num(product["IconImageAssetId"]),
-						},
-					]
-				: []
-		}) ?? null
+		products?.map((product) => ({
+			productId: product.ProductId,
+			name: product.displayName || product.Name,
+			price: product.PriceInRobux,
+			iconId: product.displayIcon ?? product.IconImageAssetId,
+		})) ?? null
 	)
 }
 
@@ -87,13 +68,13 @@ const getSubscriptions = async (universeId: number): Promise<Subscription[] | nu
 	}
 
 	return subscriptions
-		.filter((sub) => sub["isForSale"] !== false)
+		.filter((sub) => sub.isForSale)
 		.map((sub) => ({
-			name: text(sub["name"]),
-			description: text(sub["description"]),
-			price: text(sub["displayPrice"]) || String(num(sub["priceInRobux"]) ?? ""),
-			period: text(sub["subscriptionPeriod"]).toLowerCase() || "month",
-			iconId: num(sub["iconImageAssetId"]),
+			name: sub.name,
+			description: sub.description,
+			price: sub.displayPrice || String(sub.priceInRobux ?? ""),
+			period: sub.subscriptionPeriod.toLowerCase() || "month",
+			iconId: sub.iconImageAssetId,
 		}))
 }
 

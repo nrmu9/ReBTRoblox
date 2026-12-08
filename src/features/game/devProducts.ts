@@ -1,3 +1,4 @@
+import type { DevProductEntry } from "@/api/endpoints/store"
 import { defineFeature } from "@/runtime/define"
 import { gameUniverseId } from "@/features/game/dom"
 import { observe, watch } from "@/dom/watch"
@@ -6,7 +7,7 @@ import { formatNumber } from "@/util"
 import { loadIcons } from "@/features/game/icons"
 import { loadDevProducts, loadShopWidget } from "@/features/game/storeData"
 import {
-	discountsById,
+	productDiscounts,
 	hasSales,
 	isSaleFilter,
 	matchesSaleFilter,
@@ -177,7 +178,10 @@ const buildSection = (
 	return section
 }
 
-const loadSaleInfo = async (universeId: number, raw: unknown): Promise<SaleInfo> => {
+const loadSaleInfo = async (
+	universeId: number,
+	raw: readonly DevProductEntry[] | null,
+): Promise<SaleInfo> => {
 	const shopIds = new Map<string, Set<number>>()
 	const shopNames = new Map<string, string>()
 
@@ -188,7 +192,7 @@ const loadSaleInfo = async (universeId: number, raw: unknown): Promise<SaleInfo>
 		}
 	})
 
-	return { discounts: discountsById(raw, "ProductId"), shopIds, shopNames }
+	return { discounts: productDiscounts(raw), shopIds, shopNames }
 }
 
 export const addDevProducts = (universeId: number, signal: AbortSignal, withSales: boolean) => {
