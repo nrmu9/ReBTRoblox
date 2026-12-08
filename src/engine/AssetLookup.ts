@@ -1,8 +1,9 @@
 import { api, orNull } from "@/api"
 import { isRecord, str } from "@/api/check"
-import { delay } from "@/util"
+import { delay, must } from "@/util"
 import { DAY, HOUR, MINUTE, SECOND } from "@/util/time"
 import { isClientError, isRateLimited } from "@/api/http"
+import { defineDb, openPageDb, type Database } from "@/platform/idb"
 
 export interface AssetLocation {
 	locations: Array<{ location: string }>
@@ -26,76 +27,51 @@ const DEFAULT_LIFE = HOUR
 
 const remembered = new Map<string, Remembered>()
 
-// The page's own database, so links and files last across pages.
-let dbPromise: Promise<IDBDatabase | null> | null = null
+const isNumber = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value)
 
-const openDb = () =>
-	(dbPromise ??= new Promise((resolve) => {
-		// Loading never waits long on it: without it, everything is fetched.
-		const giveUp = setTimeout(() => resolve(null), 2000)
-		const done = (db: IDBDatabase | null) => {
-			clearTimeout(giveUp)
-			resolve(db)
-		}
+const readRemembered = (value: unknown): Remembered | null => {
+	if (!isRecord(value) || typeof value["location"] !== "string" || !isNumber(value["expires"])) {
+		return null
+	}
 
-		try {
-			const request = indexedDB.open("rebtroblox-assets", 2)
+	const { location, expires, assetTypeId } = value
+	return isNumber(assetTypeId) ? { location, assetTypeId, expires } : { location, expires }
+}
 
-			request.onupgradeneeded = () => {
-				const db = request.result
+const readFileInfo = (value: unknown): FileInfo | null =>
+	isRecord(value) && isNumber(value["size"]) && isNumber(value["used"])
+		? { size: value["size"], used: value["used"] }
+		: null
 
-				for (const name of ["locations", "files"]) {
-					if (!db.objectStoreNames.contains(name)) {
-						db.createObjectStore(name)
-					}
-				}
+// The page's own database, so links and files last across pages. Without it, everything is fetched.
+const ASSETS_DB = defineDb({
+	name: "rebtroblox-assets",
+	version: 2,
+	stores: {
+		locations: { read: readRemembered },
+		// Files are keyed by content hash. Sizes are kept apart so trimming never reads a file.
+		files: { read: (value: unknown) => (value instanceof ArrayBuffer ? value : null) },
+		fileInfo: { read: readFileInfo, indexes: { used: "used" } },
+	},
+})
 
-				if (!db.objectStoreNames.contains("fileInfo")) {
-					db.createObjectStore("fileInfo").createIndex("used", "used")
-				}
-			}
-
-			request.onsuccess = () => {
-				const db = request.result
-
-				// A newer version in another tab waits on this one, so it steps aside.
-				db.onversionchange = () => {
-					db.close()
-					dbPromise = null
-				}
-
-				done(db)
-			}
-
-			request.onerror = () => done(null)
-		} catch {
-			done(null)
-		}
-	}))
+const openDb = () => openPageDb(ASSETS_DB)
 
 const readStored = async (key: string): Promise<Remembered | null> => {
 	const db = await openDb()
 
-	if (!db) {
+	try {
+		return (await db?.transaction("locations").store("locations").get(key)) ?? null
+	} catch {
 		return null
 	}
-
-	return new Promise((resolve) => {
-		try {
-			const request = db.transaction("locations").objectStore("locations").get(key)
-			request.onsuccess = () => resolve(request.result ?? null)
-			request.onerror = () => resolve(null)
-		} catch {
-			resolve(null)
-		}
-	})
 }
 
 const writeStored = async (key: string, value: Remembered | null) => {
 	const db = await openDb()
 
 	try {
-		const store = db?.transaction("locations", "readwrite").objectStore("locations")
+		const store = db?.transaction("locations", "readwrite").store("locations")
 
 		if (value) {
 			store?.put(value, key)
@@ -236,7 +212,6 @@ export const forgetAsset = (assetId: number, version?: number) => {
 	void writeStored(key, null)
 }
 
-// Files are keyed by content hash. Sizes are kept apart so trimming never reads a file.
 const FILE_CAP = 200 * 1024 * 1024
 // How stale a file's last use may get before a hit writes it down again.
 const USED_SLACK = DAY
@@ -262,12 +237,6 @@ export const fileKey = (url: string) => {
 	}
 }
 
-const request = <T>(req: IDBRequest<T>) =>
-	new Promise<T | null>((resolve) => {
-		req.onsuccess = () => resolve(req.result)
-		req.onerror = () => resolve(null)
-	})
-
 export const readFile = async (url: string): Promise<ArrayBuffer | null> => {
 	const key = fileKey(url)
 	const db = key ? await openDb() : null
@@ -278,24 +247,19 @@ export const readFile = async (url: string): Promise<ArrayBuffer | null> => {
 
 	try {
 		const tx = db.transaction(["files", "fileInfo"])
-		const [data, info] = await Promise.all([
-			request<ArrayBuffer | undefined>(tx.objectStore("files").get(key)),
-			request<FileInfo | undefined>(tx.objectStore("fileInfo").get(key)),
-		])
+		const [data, info] = await Promise.all([tx.store("files").get(key), tx.store("fileInfo").get(key)])
 
-		// Not instanceof: in a Firefox content script it comes from the page's side.
-		if (typeof data?.byteLength !== "number") {
+		if (!data) {
 			return null
 		}
 
 		if (info && Date.now() - info.used > USED_SLACK) {
 			db.transaction("fileInfo", "readwrite")
-				.objectStore("fileInfo")
+				.store("fileInfo")
 				.put({ size: info.size, used: Date.now() }, key)
 		}
 
-		// In Firefox the stored buffer belongs to the page. A slice() would too, but a structuredClone doesn't.
-		return structuredClone(data)
+		return data
 	} catch {
 		return null
 	}
@@ -303,7 +267,7 @@ export const readFile = async (url: string): Promise<ArrayBuffer | null> => {
 
 let trimming = false
 
-const trim = async (db: IDBDatabase) => {
+const trim = async (db: Database<typeof ASSETS_DB.stores>) => {
 	if (trimming) {
 		return
 	}
@@ -311,15 +275,9 @@ const trim = async (db: IDBDatabase) => {
 	trimming = true
 
 	try {
-		// Oldest used first, sizes and keys read together so they line up.
-		const index = db.transaction("fileInfo").objectStore("fileInfo").index("used")
-		const [infos, keys] = await Promise.all([request(index.getAll()), request(index.getAllKeys())])
-
-		if (!infos || !keys) {
-			return
-		}
-
-		let total = infos.reduce((sum: number, info: FileInfo) => sum + info.size, 0)
+		// Oldest used first.
+		const infos = await db.transaction("fileInfo").store("fileInfo").index("used").entries()
+		let total = infos.reduce((sum, [, info]) => sum + info.size, 0)
 
 		if (total <= FILE_CAP) {
 			return
@@ -327,16 +285,11 @@ const trim = async (db: IDBDatabase) => {
 
 		const tx = db.transaction(["files", "fileInfo"], "readwrite")
 
-		for (let i = 0; i < keys.length && total > FILE_CAP * 0.9; i++) {
-			const key = keys[i]
-
-			if (key === undefined) {
-				break
-			}
-
-			tx.objectStore("files").delete(key)
-			tx.objectStore("fileInfo").delete(key)
-			total -= (infos[i] as FileInfo | undefined)?.size ?? 0
+		for (let i = 0; i < infos.length && total > FILE_CAP * 0.9; i++) {
+			const [key, info] = must(infos[i], "file info")
+			tx.store("files").delete(key)
+			tx.store("fileInfo").delete(key)
+			total -= info.size
 		}
 	} catch {
 	} finally {
@@ -356,8 +309,8 @@ export const storeFile = async (url: string, data: ArrayBuffer) => {
 
 	try {
 		const tx = db.transaction(["files", "fileInfo"], "readwrite")
-		tx.objectStore("files").put(data, key)
-		tx.objectStore("fileInfo").put({ size: data.byteLength, used: Date.now() }, key)
+		tx.store("files").put(data, key)
+		tx.store("fileInfo").put({ size: data.byteLength, used: Date.now() }, key)
 	} catch {
 		return
 	}
@@ -377,7 +330,7 @@ export const dropFile = async (url: string) => {
 
 	try {
 		const tx = db.transaction(["files", "fileInfo"], "readwrite")
-		tx.objectStore("files").delete(key)
-		tx.objectStore("fileInfo").delete(key)
+		tx.store("files").delete(key)
+		tx.store("fileInfo").delete(key)
 	} catch {}
 }

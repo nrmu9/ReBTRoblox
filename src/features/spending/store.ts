@@ -1,7 +1,9 @@
-import type { SpendKind, SpendRecord } from "@/features/spending/data"
-import type { EarnKind, Hold, PendingEntry } from "@/features/spending/earnData"
-import type { MoveKind } from "@/features/spending/moveData"
+import { SPEND_KINDS, type SpendKind, type SpendRecord } from "@/features/spending/data"
+import { isEarnKind, type EarnKind, type Hold, type PendingEntry } from "@/features/spending/earnData"
+import { isMoveKind, isMovedKind, type MoveKind } from "@/features/spending/moveData"
 import { storage } from "@/platform/extensionStorage"
+import { defineDb, openDb as open, optionals, type Database } from "@/platform/idb"
+import { isOneOf } from "@/platform/pageInput"
 import {
 	backupAtKey,
 	backupChunkKey,
@@ -11,7 +13,6 @@ import {
 	planBackup,
 } from "@/features/spending/backup"
 import { isRecord } from "@/platform/pageInput"
-import { must } from "@/util"
 
 export type ScanKind = SpendKind | EarnKind | MoveKind
 
@@ -64,50 +65,106 @@ export const pageTimes = (page: readonly unknown[]): { newest: number; oldest: n
 export const caughtUp = (known: number, oldest: number | undefined, seenTo: number | undefined): boolean =>
 	known > 0 || (oldest !== undefined && seenTo !== undefined && oldest <= seenTo)
 
-const DB_NAME = "rebtroblox-spending"
+const isNumber = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value)
 
-let dbPromise: Promise<IDBDatabase> | null = null
+const isText = (value: unknown): value is string => typeof value === "string"
 
-const openDb = (): Promise<IDBDatabase> =>
-	(dbPromise ??= new Promise((resolve, reject) => {
-		const req = indexedDB.open(DB_NAME, 2)
+const isRecordKind = (kind: unknown): kind is SpendRecord["kind"] =>
+	isOneOf(kind, SPEND_KINDS) || (typeof kind === "string" && (isEarnKind(kind) || isMovedKind(kind)))
 
-		req.onupgradeneeded = (ev) => {
-			const db = req.result
+const isScanKind = (kind: string): kind is ScanKind =>
+	isOneOf(kind, SPEND_KINDS) || isEarnKind(kind) || isMoveKind(kind)
 
-			if (ev.oldVersion < 1) {
-				const records = db.createObjectStore("transactions", { keyPath: ["userId", "id"] })
-				records.createIndex("time", ["userId", "at"])
-				// Each kind's ScanState, by "userId:kind".
-				db.createObjectStore("scans")
-			}
+export const readSpendRecord = (json: unknown): SpendRecord | null => {
+	if (!isRecord(json)) {
+		return null
+	}
 
-			if (ev.oldVersion < 2) {
-				must(req.transaction, "upgrade")
-					.objectStore("transactions")
-					.createIndex("kind", ["userId", "kind"])
-			}
-		}
-
-		req.onsuccess = () => resolve(req.result)
-		req.onerror = () => {
-			dbPromise = null
-			reject(req.error)
-		}
-	}))
-
-const done = <T>(req: IDBRequest<T>): Promise<T> =>
-	new Promise((resolve, reject) => {
-		req.onsuccess = () => resolve(req.result)
-		req.onerror = () => reject(req.error)
+	const { userId, id, kind, at, robux } = json
+	const rest = optionals<Omit<SpendRecord, "userId" | "id" | "kind" | "at" | "robux">>(json, {
+		itemId: isNumber,
+		itemName: isText,
+		itemType: isText,
+		creatorId: isNumber,
+		creatorType: (type): type is "User" | "Group" => type === "User" || type === "Group",
+		creatorName: isText,
+		universeId: isNumber,
+		placeId: isNumber,
+		gameName: isText,
+		transferId: isText,
+		refund: (refund): refund is true => refund === true,
 	})
 
-const committed = (tx: IDBTransaction): Promise<void> =>
-	new Promise((resolve, reject) => {
-		tx.oncomplete = () => resolve()
-		tx.onerror = () => reject(tx.error)
-		tx.onabort = () => reject(tx.error)
-	})
+	return rest && isNumber(userId) && isText(id) && isRecordKind(kind) && isNumber(at) && isNumber(robux)
+		? { userId, id, kind, at, robux, ...rest }
+		: null
+}
+
+/** What a stored state has of ScanState. A missing or unreadable field takes newScanState's. */
+export const readScanState = (json: unknown): Partial<ScanState> => {
+	if (!isRecord(json)) {
+		return {}
+	}
+
+	const { cursor, catchingUp, complete, reachedLimit, checkedAt, failedRuns, version, seenTo, runNewest } =
+		json
+	const flag = (value: unknown): value is boolean => typeof value === "boolean"
+
+	return {
+		...(cursor === null || isText(cursor) ? { cursor } : {}),
+		...(flag(catchingUp) ? { catchingUp } : {}),
+		...(flag(complete) ? { complete } : {}),
+		...(flag(reachedLimit) ? { reachedLimit } : {}),
+		...(isNumber(checkedAt) ? { checkedAt } : {}),
+		...(isNumber(failedRuns) ? { failedRuns } : {}),
+		...(isNumber(version) ? { version } : {}),
+		...(isNumber(seenTo) ? { seenTo } : {}),
+		...(isNumber(runNewest) ? { runNewest } : {}),
+	}
+}
+
+const readPendingEntry = (json: unknown): PendingEntry | null =>
+	isRecord(json) && isNumber(json["at"]) && isNumber(json["robux"])
+		? { at: json["at"], robux: json["robux"] }
+		: null
+
+const readHold = (json: unknown): Hold | null =>
+	isRecord(json) && isNumber(json["min"]) && (json["max"] === null || isNumber(json["max"]))
+		? { min: json["min"], max: json["max"] }
+		: null
+
+/** What a stored state has of PendingState. A missing or unreadable field takes the default. */
+export const readPendingState = (json: unknown): Partial<PendingState> => {
+	if (!isRecord(json)) {
+		return {}
+	}
+
+	const { checkedAt, hold, pending } = json
+
+	return {
+		...(isNumber(checkedAt) ? { checkedAt } : {}),
+		...(hold === null ? { hold } : readHold(hold) ? { hold: readHold(hold) } : {}),
+		...(Array.isArray(pending)
+			? { pending: pending.flatMap((entry) => readPendingEntry(entry) ?? []) }
+			: {}),
+	}
+}
+
+const SPENDING_DB = defineDb({
+	name: "rebtroblox-spending",
+	version: 2,
+	stores: {
+		transactions: {
+			read: readSpendRecord,
+			keyPath: ["userId", "id"],
+			indexes: { time: ["userId", "at"], kind: ["userId", "kind"] },
+		},
+		// Each kind's ScanState and the PendingState, by scanKey.
+		scans: { read: (value: unknown): unknown => value },
+	},
+})
+
+const openDb = (): Promise<Database<typeof SPENDING_DB.stores>> => open(SPENDING_DB)
 
 const scanKey = (userId: number, kind: ScanKind | "pending") => `${userId}:${kind}`
 const userScans = (userId: number) => IDBKeyRange.bound(`${userId}:`, `${userId}:￿`)
@@ -116,7 +173,7 @@ const kindOfKey = (userId: number, key: IDBValidKey) => String(key).slice(String
 /** Puts the backup back when the database has nothing for this user, as after the browser cleared it. */
 const restoreBackup = async (userId: number): Promise<void> => {
 	const db = await openDb()
-	const keys = await done(db.transaction("scans").objectStore("scans").getAllKeys(userScans(userId)))
+	const keys = await db.transaction("scans").store("scans").getAllKeys(userScans(userId))
 
 	if (keys.some((key) => kindOfKey(userId, key) !== "pending")) {
 		return
@@ -136,14 +193,16 @@ const restoreBackup = async (userId: number): Promise<void> => {
 	const tx = db.transaction(["transactions", "scans"], "readwrite")
 
 	for (const record of records) {
-		tx.objectStore("transactions").put(record)
+		tx.store("transactions").put(record)
 	}
 
 	for (const [kind, state] of Object.entries(backup.scans)) {
-		tx.objectStore("scans").put(state, scanKey(userId, kind as ScanKind))
+		if (isScanKind(kind)) {
+			tx.store("scans").put(state, scanKey(userId, kind))
+		}
 	}
 
-	await committed(tx)
+	await tx.committed()
 	cached = null
 }
 
@@ -202,28 +261,22 @@ export const backupSavedAt = async (userId: number): Promise<number> => {
 export const getScanState = async (userId: number, kind: ScanKind): Promise<ScanState> => {
 	await restored(userId)
 	const db = await openDb()
-	const state = await done<ScanState | undefined>(
-		db.transaction("scans").objectStore("scans").get(scanKey(userId, kind)),
-	)
-	return { ...newScanState(), ...state }
+	const state = await db.transaction("scans").store("scans").get(scanKey(userId, kind))
+	return { ...newScanState(), ...readScanState(state) }
 }
 
 export const getScanStates = async (userId: number): Promise<Partial<Record<ScanKind, ScanState>>> => {
 	await restored(userId)
-	const store = (await openDb()).transaction("scans").objectStore("scans")
-	const [keys, states] = await Promise.all([
-		done(store.getAllKeys(userScans(userId))),
-		done<ScanState[]>(store.getAll(userScans(userId))),
-	])
+	const store = (await openDb()).transaction("scans").store("scans")
 	const scans: Partial<Record<ScanKind, ScanState>> = {}
 
-	keys.forEach((key, i) => {
+	for (const [key, state] of await store.entries(userScans(userId))) {
 		const kind = kindOfKey(userId, key)
 
-		if (kind !== "pending" && states[i]) {
-			scans[kind as ScanKind] = { ...newScanState(), ...states[i] }
+		if (isScanKind(kind)) {
+			scans[kind] = { ...newScanState(), ...readScanState(state) }
 		}
-	})
+	}
 
 	return scans
 }
@@ -239,16 +292,16 @@ export const countKind = async (userId: number, kind: SpendRecord["kind"]): Prom
 	}
 
 	await restored(userId)
-	const index = (await openDb()).transaction("transactions").objectStore("transactions").index("kind")
-	return done(index.count([userId, kind]))
+	const index = (await openDb()).transaction("transactions").store("transactions").index("kind")
+	return index.count([userId, kind])
 }
 
 export const setScanState = async (userId: number, kind: ScanKind, state: ScanState): Promise<void> => {
 	await restored(userId)
 	const db = await openDb()
 	const tx = db.transaction("scans", "readwrite")
-	tx.objectStore("scans").put(state, scanKey(userId, kind))
-	await committed(tx)
+	tx.store("scans").put(state, scanKey(userId, kind))
+	await tx.committed()
 }
 
 export interface PendingState {
@@ -262,18 +315,16 @@ export interface PendingState {
 export const getPendingState = async (userId: number): Promise<PendingState> => {
 	await restored(userId)
 	const db = await openDb()
-	const state = await done<PendingState | undefined>(
-		db.transaction("scans").objectStore("scans").get(scanKey(userId, "pending")),
-	)
-	return { checkedAt: 0, hold: null, pending: [], ...state }
+	const state = await db.transaction("scans").store("scans").get(scanKey(userId, "pending"))
+	return { checkedAt: 0, hold: null, pending: [], ...readPendingState(state) }
 }
 
 export const setPendingState = async (userId: number, state: PendingState): Promise<void> => {
 	await restored(userId)
 	const db = await openDb()
 	const tx = db.transaction("scans", "readwrite")
-	tx.objectStore("scans").put(state, scanKey(userId, "pending"))
-	await committed(tx)
+	tx.store("scans").put(state, scanKey(userId, "pending"))
+	await tx.committed()
 }
 
 // Cached, as the transactions page asks for it several ways at once.
@@ -292,8 +343,8 @@ export const putRecords = async (
 	await Promise.all([...new Set(records.map((record) => record.userId))].map(restored))
 	const db = await openDb()
 	const tx = db.transaction("transactions", "readwrite")
-	const store = tx.objectStore("transactions")
-	const read = (record: SpendRecord) => done<SpendRecord | undefined>(store.get([record.userId, record.id]))
+	const store = tx.store("transactions")
+	const read = (record: SpendRecord) => store.get([record.userId, record.id])
 	const pairs = await Promise.all(
 		records.map(async (record) => {
 			const stored = await read(record)
@@ -314,7 +365,7 @@ export const putRecords = async (
 		store.put(record)
 	}
 
-	await committed(tx)
+	await tx.committed()
 
 	if (changed.length) {
 		keepCached(changed)
@@ -384,13 +435,11 @@ export const getRecords = (userId: number): Promise<SpendRecord[]> => {
 
 	if (cached?.userId !== userId) {
 		const records = Promise.all([openDb(), restored(userId)]).then(([db]) =>
-			done<SpendRecord[]>(
-				db
-					.transaction("transactions")
-					.objectStore("transactions")
-					.index("time")
-					.getAll(IDBKeyRange.bound([userId, -Infinity], [userId, Infinity])),
-			),
+			db
+				.transaction("transactions")
+				.store("transactions")
+				.index("time")
+				.getAll(IDBKeyRange.bound([userId, -Infinity], [userId, Infinity])),
 		)
 
 		cached = { userId, records }

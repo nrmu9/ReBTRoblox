@@ -1,8 +1,10 @@
 import { fetchFile } from "@/api/files"
+import { field, isRecord } from "@/api/check"
 import { must } from "@/util"
-import { field } from "@/api/check"
 import { HOUR } from "@/util/time"
 import { HttpStatus } from "@/api/http"
+import { defineDb, openPageDb } from "@/platform/idb"
+import type { Reader } from "@/platform/pageLocalValues"
 
 // rbxasset:// files come from the packages Roblox's own installer downloads, read a range at a time.
 
@@ -217,57 +219,97 @@ interface State {
 	packages: Record<string, PackageInfo>
 }
 
-// Its own database, so its keys never mix with the asset cache's.
-let dbPromise: Promise<IDBDatabase | null> | null = null
+const isCount = (value: unknown): value is number => Number.isSafeInteger(value) && Number(value) >= 0
 
-const openDb = () =>
-	(dbPromise ??= new Promise((resolve) => {
-		const giveUp = setTimeout(() => resolve(null), 2000)
-		const done = (db: IDBDatabase | null) => {
-			clearTimeout(giveUp)
-			resolve(db)
+const readPackage = (value: unknown): PackageInfo | null =>
+	isRecord(value) && typeof value["md5"] === "string" && isCount(value["size"])
+		? { md5: value["md5"], size: value["size"] }
+		: null
+
+/** Older versions saved it without the client, which is put back from the key. */
+const readState = (value: unknown): Omit<State, "client"> | null => {
+	if (!isRecord(value) || typeof value["version"] !== "string" || typeof value["checked"] !== "number") {
+		return null
+	}
+
+	const packages: Record<string, PackageInfo> = {}
+
+	for (const [name, info] of Object.entries(isRecord(value["packages"]) ? value["packages"] : {})) {
+		const read = readPackage(info)
+
+		if (!read) {
+			return null
 		}
 
-		try {
-			const request = indexedDB.open("rebtroblox-client", 1)
-			request.onupgradeneeded = () => request.result.createObjectStore("content")
-			request.onsuccess = () => {
-				const db = request.result
+		packages[name] = read
+	}
 
-				db.onversionchange = () => {
-					db.close()
-					dbPromise = null
-				}
-
-				done(db)
-			}
-			request.onerror = () => done(null)
-		} catch {
-			done(null)
-		}
-	}))
-
-const read = async <T>(key: string): Promise<T | null> => {
-	const db = await openDb()
-
-	return new Promise((resolve) => {
-		try {
-			const request = must(db).transaction("content").objectStore("content").get(key)
-			// Firefox: what comes back belongs to the page. structuredClone makes it ours.
-			request.onsuccess = () =>
-				resolve(request.result == null ? null : structuredClone(request.result as T))
-			request.onerror = () => resolve(null)
-		} catch {
-			resolve(null)
-		}
-	})
+	return { version: value["version"], checked: value["checked"], packages }
 }
 
-const write = async (key: string, value: unknown) => {
+const readEntry = (value: unknown): ZipEntry | null =>
+	isRecord(value) &&
+	isCount(value["offset"]) &&
+	isCount(value["packed"]) &&
+	isCount(value["size"]) &&
+	isCount(value["method"]) &&
+	isCount(value["head"])
+		? {
+				offset: value["offset"],
+				packed: value["packed"],
+				size: value["size"],
+				method: value["method"],
+				head: value["head"],
+			}
+		: null
+
+const readDirectory = (value: unknown): Record<string, ZipEntry> | null => {
+	if (!isRecord(value)) {
+		return null
+	}
+
+	const entries: Record<string, ZipEntry> = {}
+
+	for (const [path, entry] of Object.entries(value)) {
+		const read = readEntry(entry)
+
+		if (!read) {
+			return null
+		}
+
+		entries[path] = read
+	}
+
+	return entries
+}
+
+const readBuffer = (value: unknown): ArrayBuffer | null => (value instanceof ArrayBuffer ? value : null)
+
+// Its own database, so its keys never mix with the asset cache's.
+const CLIENT_DB = defineDb({
+	name: "rebtroblox-client",
+	version: 1,
+	// Each client's state, directories and files, told apart by key.
+	stores: { content: { read: (value: unknown): unknown => value } },
+})
+
+const openDb = () => openPageDb(CLIENT_DB)
+
+const read = async <T>(key: string, reader: Reader<T>): Promise<T | null> => {
 	const db = await openDb()
 
 	try {
-		db?.transaction("content", "readwrite").objectStore("content").put(value, key)
+		return reader(await must(db).transaction("content").store("content").get(key))
+	} catch {
+		return null
+	}
+}
+
+const write = async (key: string, value: Omit<State, "client"> | Record<string, ZipEntry> | ArrayBuffer) => {
+	const db = await openDb()
+
+	try {
+		db?.transaction("content", "readwrite").store("content").put(value, key)
 	} catch {}
 }
 
@@ -283,17 +325,11 @@ const prune = async (client: Client, packages: Record<string, PackageInfo>) => {
 	const current = new Set(Object.values(packages).map((info) => info.md5))
 
 	try {
-		const store = must(db).transaction("content", "readwrite").objectStore("content")
-		const request = store.getAllKeys()
+		const store = must(db).transaction("content", "readwrite").store("content")
 
-		request.onsuccess = () => {
-			// Firefox content scripts can't iterate the page's arrays.
-			for (let i = 0; i < request.result.length; i++) {
-				const key = request.result[i] ?? ""
-
-				if (isStaleKey(client, key, current)) {
-					store.delete(key)
-				}
+		for (const key of await store.getAllKeys()) {
+			if (isStaleKey(client, key, current)) {
+				store.delete(key)
 			}
 		}
 	} catch {}
@@ -335,7 +371,7 @@ const statePromises: Partial<Record<Client, Promise<State | null>>> = {}
 
 const currentState = (client: Client) =>
 	(statePromises[client] ??= (async () => {
-		const saved = await read<State>(`${CLIENTS[client].prefix}state`)
+		const saved = await read(`${CLIENTS[client].prefix}state`, readState)
 		// Saved before the client was written down.
 		const kept = saved && { ...saved, client }
 
@@ -376,7 +412,7 @@ const files = new Map<string, Promise<ArrayBuffer | null>>()
 const directory = (state: State, name: string, info: PackageInfo) =>
 	memo(directories, `${state.client}:${info.md5}`, async () => {
 		const key = `${CLIENTS[state.client].prefix}dir:${info.md5}`
-		const kept = await read<Record<string, ZipEntry>>(key)
+		const kept = await read(key, readDirectory)
 
 		if (kept) {
 			return kept
@@ -399,7 +435,7 @@ const directory = (state: State, name: string, info: PackageInfo) =>
 const extract = (state: State, name: string, info: PackageInfo, path: string, entry: ZipEntry) =>
 	memo(files, `${state.client}:${info.md5}/${path}`, async () => {
 		const key = `${CLIENTS[state.client].prefix}file:${info.md5}/${path}`
-		const kept = await read<ArrayBuffer>(key)
+		const kept = await read(key, readBuffer)
 
 		if (kept) {
 			return kept

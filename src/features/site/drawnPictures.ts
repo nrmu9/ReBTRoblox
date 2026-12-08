@@ -1,4 +1,6 @@
-import { storage, type StorageKey } from "@/platform/extensionStorage"
+import { isRecord } from "@/api/check"
+import { storage } from "@/platform/extensionStorage"
+import { defineDb, openPageDb } from "@/platform/idb"
 
 // Kept in the page's own database: storage.local copies every write into every open tab.
 
@@ -8,43 +10,27 @@ export interface DrawnPicture {
 	at: number
 }
 
-const STORE = "drawn"
 const KEPT_MAX = 200
 
-let dbPromise: Promise<IDBDatabase | null> | null = null
+const readDrawnPicture = (value: unknown): DrawnPicture | null =>
+	isRecord(value) &&
+	typeof value["look"] === "string" &&
+	typeof value["url"] === "string" &&
+	typeof value["at"] === "number"
+		? { look: value["look"], url: value["url"], at: value["at"] }
+		: null
 
-const openDb = () =>
-	(dbPromise ??= new Promise((resolve) => {
-		const giveUp = setTimeout(() => resolve(null), 2000)
-		const done = (db: IDBDatabase | null) => {
-			clearTimeout(giveUp)
-			resolve(db)
-		}
+const PICTURES_DB = defineDb({
+	name: "rebtroblox-pictures",
+	version: 1,
+	stores: { drawn: { read: readDrawnPicture, indexes: { at: "at" } } },
+})
 
-		try {
-			const request = indexedDB.open("rebtroblox-pictures", 1)
-			request.onupgradeneeded = () => request.result.createObjectStore(STORE).createIndex("at", "at")
-			request.onsuccess = () => {
-				const db = request.result
-
-				db.onversionchange = () => {
-					db.close()
-					dbPromise = null
-				}
-
-				done(db)
-			}
-			request.onerror = () => done(null)
-		} catch {
-			done(null)
-		}
-	}))
-
-const transaction = async (mode: IDBTransactionMode): Promise<IDBObjectStore | null> => {
-	const db = await openDb()
+const transaction = async (mode: IDBTransactionMode) => {
+	const db = await openPageDb(PICTURES_DB)
 
 	try {
-		return db?.transaction(STORE, mode).objectStore(STORE) ?? null
+		return db?.transaction("drawn", mode).store("drawn") ?? null
 	} catch {
 		return null
 	}
@@ -53,31 +39,17 @@ const transaction = async (mode: IDBTransactionMode): Promise<IDBObjectStore | n
 export const readDrawn = async (key: string): Promise<DrawnPicture | null> => {
 	const store = await transaction("readwrite")
 
-	return new Promise((resolve) => {
-		if (!store) {
-			resolve(null)
-			return
+	try {
+		const found = (await store?.get(key)) ?? null
+
+		if (found) {
+			store?.put({ ...found, at: Date.now() }, key)
 		}
 
-		try {
-			const request = store.get(key)
-
-			request.onsuccess = () => {
-				// In Firefox the result belongs to the page. structuredClone makes it ours.
-				const found =
-					request.result == null ? null : (structuredClone(request.result) as DrawnPicture)
-
-				if (found) {
-					store.put({ ...found, at: Date.now() }, key)
-				}
-
-				resolve(found)
-			}
-			request.onerror = () => resolve(null)
-		} catch {
-			resolve(null)
-		}
-	})
+		return found
+	} catch {
+		return null
+	}
 }
 
 /** One transaction with the trim, so tabs can't lose each other's entries. */
@@ -89,25 +61,12 @@ export const keepDrawn = async (key: string, look: string, url: string): Promise
 	}
 
 	try {
-		store.put({ look, url, at: Date.now() } satisfies DrawnPicture, key)
-		const counted = store.count()
+		store.put({ look, url, at: Date.now() }, key)
+		const extra = (await store.count()) - KEPT_MAX
 
-		counted.onsuccess = () => {
-			let extra = counted.result - KEPT_MAX
-
-			if (extra <= 0) {
-				return
-			}
-
-			const oldest = store.index("at").openKeyCursor()
-
-			oldest.onsuccess = () => {
-				const cursor = oldest.result
-
-				if (cursor && extra-- > 0) {
-					store.delete(cursor.primaryKey)
-					cursor.continue()
-				}
+		if (extra > 0) {
+			for (const oldest of await store.index("at").getAllKeys(null, extra)) {
+				store.delete(oldest)
 			}
 		}
 	} catch {}
@@ -123,6 +82,8 @@ export const dropStoredDrawings = async (): Promise<void> => {
 
 	// A lost write could leave a drawing out of the old index, so every key is checked once.
 	const all = await storage.getAll()
-	const keys = Object.keys(all).filter((key) => key.startsWith("drawnPicture")) as StorageKey[]
+	const keys = Object.keys(all).filter((key): key is `drawnPicture:${string}` | "drawnPictures" =>
+		key.startsWith("drawnPicture"),
+	)
 	await storage.remove(keys)
 }
