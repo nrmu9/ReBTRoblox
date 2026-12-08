@@ -2,6 +2,7 @@ import { isId, isRecord } from "@/api/check"
 import type { FriendAction } from "@/platform/messages"
 import { delay } from "@/util"
 import { readChicagoTime } from "@/util/date"
+import { DAY } from "@/util/time"
 import { friendDiff } from "@/features/activity/diff"
 import { pruneReceived, requestStep, withFriendChange } from "@/features/activity/requestStep"
 import { friendIdsOf } from "@/api/helpers"
@@ -171,7 +172,7 @@ const correctRequest = async (
 	const events = tx.store("events")
 	const recent = await events
 		.index("user")
-		.getAll(IDBKeyRange.bound([ownUserId, Date.now() - 24 * 60 * 60e3], [ownUserId, Infinity]))
+		.getAll(IDBKeyRange.bound([ownUserId, Date.now() - DAY], [ownUserId, Infinity]))
 	const logged = recent
 		.toReversed()
 		.find(

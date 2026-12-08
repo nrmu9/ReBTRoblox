@@ -1,4 +1,5 @@
 import type { Reader } from "@/platform/pageLocalValues"
+import { SECOND } from "@/util/time"
 
 // IndexedDB by store. Each database is declared once with its stores and indexes, and opening it
 // creates whichever are missing. What comes back is unknown until its store's reader has read it.
@@ -271,7 +272,7 @@ export const openPageDb = <S extends StoreDefs>(def: DbDef<S>): Promise<Database
 
 	if (!promise) {
 		promise = new Promise((resolve) => {
-			const giveUp = setTimeout(() => resolve(null), 2000)
+			const giveUp = setTimeout(() => resolve(null), 2 * SECOND)
 			const done = (db: Database<S> | null) => {
 				clearTimeout(giveUp)
 				resolve(db)

@@ -1,4 +1,4 @@
-import { arrayOf, asRecord, bool, isId, isRecord, num, str } from "@/api/check"
+import { arrayOf, asRecord, bool, field, isId, isInt, isRecord, num, str } from "@/api/check"
 import { ids, recordOf, type Reader } from "@/platform/pageLocalValues"
 import type { StoredPayload } from "@/platform/settings/store"
 import type { ErrorEntry } from "@/platform/errorLog"
@@ -34,9 +34,9 @@ const def = <K extends StorageKey>(read: Reader<StorageValues[K]>): Reader<unkno
 const anything: Reader<unknown> = (value) => value
 
 const readPayload: Reader<StoredPayload> = (value) => {
-	const values = isRecord(value) ? asRecord(value["values"]) : null
-	const format = isRecord(value) ? num(value["format"]) : null
-	const savedAt = isRecord(value) ? num(value["savedAt"]) : null
+	const values = asRecord(field(value, "values"))
+	const format = num(field(value, "format"))
+	const savedAt = num(field(value, "savedAt"))
 
 	return values && format !== null ? { format, values, ...(savedAt !== null && { savedAt }) } : null
 }
@@ -70,10 +70,10 @@ const readErrorEntry: Reader<ErrorEntry> = (value) => {
 }
 
 const readBlogPost: Reader<BlogPost> = (value) => {
-	const url = isRecord(value) ? str(value["url"]) : null
-	const date = isRecord(value) ? str(value["date"]) : null
-	const title = isRecord(value) ? str(value["title"]) : null
-	const desc = isRecord(value) ? str(value["desc"]) : null
+	const url = str(field(value, "url"))
+	const date = str(field(value, "date"))
+	const title = str(field(value, "title"))
+	const desc = str(field(value, "desc"))
 
 	return url !== null && date !== null && title !== null && desc !== null
 		? { url, date, title, desc }
@@ -123,15 +123,15 @@ const readScanStatus: Reader<ScanStatus> = (value) => {
 }
 
 const readPace: Reader<PaceState> = (value) => {
-	const restUntil = isRecord(value) ? num(value["restUntil"]) : null
-	const turnedAway = isRecord(value) ? num(value["turnedAway"]) : null
+	const restUntil = num(field(value, "restUntil"))
+	const turnedAway = num(field(value, "turnedAway"))
 	return restUntil !== null && turnedAway !== null ? { restUntil, turnedAway } : null
 }
 
 const TOTALS_WINDOWS = ["Day", "Week", "Month"] as const satisfies ReadonlyArray<keyof LiveTotals["totals"]>
 
 const readLive: Reader<LiveTotals> = (value) => {
-	const stored = isRecord(value) ? asRecord(value["totals"]) : null
+	const stored = asRecord(field(value, "totals"))
 
 	if (!isRecord(value) || !stored) {
 		return null
@@ -154,9 +154,9 @@ const readLive: Reader<LiveTotals> = (value) => {
 }
 
 const readSpendingTypes: Reader<StorageValues["spendingTypes"]> = (value) => {
-	const userId = isRecord(value) ? num(value["userId"]) : null
-	const at = isRecord(value) ? num(value["at"]) : null
-	const flags = isRecord(value) ? asRecord(value["flags"]) : null
+	const userId = num(field(value, "userId"))
+	const at = num(field(value, "at"))
+	const flags = asRecord(field(value, "flags"))
 	return userId !== null && at !== null && flags ? { userId, at, flags } : null
 }
 
@@ -184,9 +184,9 @@ const readChange: Reader<ActivityChange> = (value) => {
 }
 
 const readLevel: Reader<ActivityLevel> = (value) => {
-	const level = isRecord(value) ? num(value["level"]) : null
-	const bytes = isRecord(value) ? num(value["bytes"]) : null
-	const limitBytes = isRecord(value) ? num(value["limitBytes"]) : null
+	const level = num(field(value, "level"))
+	const bytes = num(field(value, "bytes"))
+	const limitBytes = num(field(value, "limitBytes"))
 	return level !== null && bytes !== null && limitBytes !== null ? { level, bytes, limitBytes } : null
 }
 
@@ -214,18 +214,18 @@ const readTimes: Reader<[number | null, number | null]> = (value) =>
 
 /** As lenient as the check it replaced, which looked only at the heads. */
 const readSort: Reader<SortState> = (value) => {
-	const heads = isRecord(value) ? arrayOf(value["heads"], str) : null
+	const heads = arrayOf(field(value, "heads"), str)
 	return heads && isRecord(value)
 		? { heads, complete: value["complete"] === true, cursor: str(value["cursor"]) }
 		: null
 }
 
 const readInventoryIndex: Reader<InventoryIndex> = (value) => {
-	const sorts = isRecord(value) ? asRecord(value["sorts"]) : null
+	const sorts = asRecord(field(value, "sorts"))
 	const recentAdded = sorts && readSort(sorts["recentAdded"])
 	const recentEquipped = sorts && readSort(sorts["recentEquipped"])
-	const times = isRecord(value) ? recordOf(readTimes)(value["times"]) : null
-	const checkedAt = isRecord(value) ? num(value["checkedAt"]) : null
+	const times = recordOf(readTimes)(field(value, "times"))
+	const checkedAt = num(field(value, "checkedAt"))
 
 	return recentAdded && recentEquipped && times && checkedAt !== null
 		? { times, sorts: { recentAdded, recentEquipped }, checkedAt }
@@ -234,7 +234,7 @@ const readInventoryIndex: Reader<InventoryIndex> = (value) => {
 
 /** The scan states stay unread here. The scans store reads them once restored. */
 const readBackup: Reader<HistoryBackup> = (value) => {
-	const count = isRecord(value) ? num(value["count"]) : null
+	const count = num(field(value, "count"))
 
 	if (!isRecord(value) || count === null) {
 		return null
@@ -253,9 +253,9 @@ const readBackup: Reader<HistoryBackup> = (value) => {
 }
 
 const readChunk: Reader<BackupChunk> = (value) => {
-	const count = isRecord(value) ? num(value["count"]) : null
-	const sig = isRecord(value) ? str(value["sig"]) : null
-	const data = isRecord(value) ? str(value["data"]) : null
+	const count = num(field(value, "count"))
+	const sig = str(field(value, "sig"))
+	const data = str(field(value, "data"))
 	return count !== null && sig !== null && data !== null ? { count, sig, data } : null
 }
 
@@ -265,9 +265,7 @@ const readEntry: Reader<StoredEntry> = (value) => {
 	}
 
 	const expires = value["expires"]
-	return typeof expires === "number" && Number.isSafeInteger(expires)
-		? { value: value["value"], expires }
-		: { value: value["value"] }
+	return isInt(expires) ? { value: value["value"], expires } : { value: value["value"] }
 }
 
 /** btrLocalStorage's records. Entries that don't read are left out. */
@@ -282,8 +280,8 @@ const FIXED: { [K in FixedKey]: Reader<StorageValues[K]> } = {
 	blockWrites: bool,
 	rateLimits: recordOf(num),
 	whatsNew: (value) => {
-		const from = isRecord(value) ? str(value["from"]) : null
-		const to = isRecord(value) ? str(value["to"]) : null
+		const from = str(field(value, "from"))
+		const to = str(field(value, "to"))
 		return from !== null && to !== null ? { from, to } : null
 	},
 	profileNotes: recordOf<NonNullable<NoteBook[string]>>(asRecord),

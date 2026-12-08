@@ -1,4 +1,4 @@
-import { isRecord } from "@/api/check"
+import { isInt, isRecord } from "@/api/check"
 import { isOneOf } from "@/platform/pageInput"
 import { storage } from "@/platform/extensionStorage"
 import type { Responder } from "@/platform/messages"
@@ -101,15 +101,12 @@ const EVENT_KINDS = [
 
 const isTime = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value)
 
-const isInteger = (value: unknown): value is number =>
-	typeof value === "number" && Number.isSafeInteger(value)
-
 const isString = (value: unknown): value is string => typeof value === "string"
 
 const isTrue = (value: unknown): value is true => value === true
 
 const isAvatarItem = (value: unknown): value is AvatarItem =>
-	isRecord(value) && isInteger(value["id"]) && isString(value["name"])
+	isRecord(value) && isInt(value["id"]) && isString(value["name"])
 
 const isItems = (value: unknown): value is NonNullable<ActivityEvent["items"]> =>
 	isRecord(value) &&
@@ -126,16 +123,16 @@ export const readPresence = (json: unknown): PresenceRecord | null => {
 
 	const { userId, type, from, to } = json
 	const rest = optionals<Omit<PresenceRecord, "userId" | "type" | "from" | "to">>(json, {
-		id: isInteger,
+		id: isInt,
 		exact: isTrue,
 		location: isString,
-		placeId: isInteger,
-		subplaceId: isInteger,
+		placeId: isInt,
+		subplaceId: isInt,
 		gameId: isString,
-		checks: isInteger,
+		checks: isInt,
 	})
 
-	return rest && isInteger(userId) && isInteger(type) && isTime(from) && isTime(to)
+	return rest && isInt(userId) && isInt(type) && isTime(from) && isTime(to)
 		? { ...rest, userId, type, from, to }
 		: null
 }
@@ -148,9 +145,9 @@ export const readEvent = (json: unknown): ActivityEvent | null => {
 
 	const { userId, at, kind } = json
 	const rest = optionals<Omit<ActivityEvent, "userId" | "at" | "kind" | "before" | "after">>(json, {
-		id: isInteger,
+		id: isInt,
 		exact: (exact): exact is boolean => typeof exact === "boolean",
-		otherId: isInteger,
+		otherId: isInt,
 		name: isString,
 		displayName: isString,
 		gone: isTrue,
@@ -158,7 +155,7 @@ export const readEvent = (json: unknown): ActivityEvent | null => {
 		items: isItems,
 	})
 
-	return rest && isInteger(userId) && isTime(at) && isOneOf(kind, EVENT_KINDS)
+	return rest && isInt(userId) && isTime(at) && isOneOf(kind, EVENT_KINDS)
 		? {
 				...rest,
 				userId,
@@ -582,7 +579,7 @@ const cleanPresence = (json: unknown): PresenceRecord | null => {
 	const { userId, type, from, to, placeId, subplaceId, location, gameId } = record
 
 	if (
-		!isInteger(userId) ||
+		!isInt(userId) ||
 		!(type === 0 || type === 1 || type === 2 || type === 3) ||
 		!isTime(from) ||
 		!isTime(to) ||
@@ -598,8 +595,8 @@ const cleanPresence = (json: unknown): PresenceRecord | null => {
 		to,
 		...(record["exact"] === true ? { exact: true } : {}),
 		...(typeof location === "string" ? { location } : {}),
-		...(isInteger(placeId) ? { placeId } : {}),
-		...(isInteger(subplaceId) ? { subplaceId } : {}),
+		...(isInt(placeId) ? { placeId } : {}),
+		...(isInt(subplaceId) ? { subplaceId } : {}),
 		...(typeof gameId === "string" ? { gameId } : {}),
 	}
 }

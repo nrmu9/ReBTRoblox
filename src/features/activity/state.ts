@@ -1,4 +1,4 @@
-import { isId, isRecord, num, str } from "@/api/check"
+import { field, isId, isRecord, num, str } from "@/api/check"
 import { count, ids, recordOf, type Reader } from "@/platform/pageLocalValues"
 import { openDb } from "@/features/activity/store"
 import type { GroupEntry, ProfileSnapshot } from "@/features/activity/diff"
@@ -167,10 +167,11 @@ const readWatchTimes: Reader<WatchTimes> = (value) => {
 	return times
 }
 
-const readOwnUser: Reader<OwnUser> = (value) =>
-	isRecord(value) && isId(value["id"]) && num(value["at"]) !== null
-		? { id: value["id"], at: value["at"] as number }
-		: null
+const readOwnUser: Reader<OwnUser> = (value) => {
+	const id = field(value, "id")
+	const at = num(field(value, "at"))
+	return isId(id) && at !== null ? { id, at } : null
+}
 
 const readRequests: Reader<Requests> = (value) => {
 	const pending = isRecord(value)
@@ -182,12 +183,16 @@ const readRequests: Reader<Requests> = (value) => {
 	return pending ? { pending } : null
 }
 
-const readGroupEntry: Reader<GroupEntry | string> = (value) =>
-	isString(value)
-		? value
-		: isRecord(value) && isString(value["name"]) && isString(value["role"]) && num(value["rank"]) !== null
-			? { name: value["name"], role: value["role"], rank: value["rank"] as number }
-			: null
+const readGroupEntry: Reader<GroupEntry | string> = (value) => {
+	if (isString(value)) {
+		return value
+	}
+
+	const name = str(field(value, "name"))
+	const role = str(field(value, "role"))
+	const rank = num(field(value, "rank"))
+	return name !== null && role !== null && rank !== null ? { name, role, rank } : null
+}
 
 const readProfile: Reader<ProfileSnapshot> = (value) => {
 	if (!isRecord(value)) {
@@ -261,21 +266,23 @@ const readFollows: Reader<FollowsSnapshot> = (value) => {
 		: null
 }
 
-const readPoint: Reader<Point> = (value) =>
-	isRecord(value) && num(value["at"]) !== null && num(value["value"]) !== null
-		? { at: value["at"] as number, value: value["value"] as number }
-		: null
+const readPoint: Reader<Point> = (value) => {
+	const at = num(field(value, "at"))
+	const point = num(field(value, "value"))
+	return at !== null && point !== null ? { at, value: point } : null
+}
 
 const readGame: Reader<GameState> = (value) => {
 	if (!isRecord(value)) {
 		return null
 	}
 
-	const { name, placeId, updated } = value
+	const { name, updated } = value
+	const placeId = num(value["placeId"])
 	const saved = optional(value["saved"], recordOf(readPoint))
 
-	return isString(name) && num(placeId) !== null && isString(updated) && saved !== null
-		? { name, placeId: placeId as number, updated, ...(saved ? { saved } : {}) }
+	return isString(name) && placeId !== null && isString(updated) && saved !== null
+		? { name, placeId, updated, ...(saved ? { saved } : {}) }
 		: null
 }
 

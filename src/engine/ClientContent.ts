@@ -1,5 +1,5 @@
 import { fetchFile } from "@/api/files"
-import { field, isRecord } from "@/api/check"
+import { field, isCount, isRecord } from "@/api/check"
 import { must } from "@/util"
 import { HOUR } from "@/util/time"
 import { HttpStatus } from "@/api/http"
@@ -218,8 +218,6 @@ interface State {
 	checked: number
 	packages: Record<string, PackageInfo>
 }
-
-const isCount = (value: unknown): value is number => Number.isSafeInteger(value) && Number(value) >= 0
 
 const readPackage = (value: unknown): PackageInfo | null =>
 	isRecord(value) && typeof value["md5"] === "string" && isCount(value["size"])
