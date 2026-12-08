@@ -107,8 +107,8 @@ const fillThumb = (
 }
 
 const REBUILT_HINT: Record<MissingImage, string> = {
-	removed: "Rebuilt by ReBTRoblox from the outfit's items, as Roblox removed its picture",
-	missing: "Rebuilt by ReBTRoblox from the outfit's items, as Roblox has no picture of it",
+	removed: "Roblox removed this outfit's picture. ReBTRoblox rebuilt it from the outfit's items",
+	missing: "Roblox has no picture of this outfit. ReBTRoblox rebuilt it from the outfit's items",
 }
 
 /** Our own picture in place of Roblox's, marked so it isn't taken for theirs. */

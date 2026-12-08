@@ -32,7 +32,7 @@ const showOwnAvatar = async (container: Element, standsFor: Element, userId: num
 		aria-label="Avatar"
 	></div>`
 	stage.append(
-		rebuiltBadge("Rebuilt by ReBTRoblox from what they're wearing, as Roblox removed their avatar"),
+		rebuiltBadge("Roblox removed their avatar. ReBTRoblox rebuilt it from what they're wearing"),
 	)
 	container.append(stage)
 
