@@ -373,7 +373,7 @@ test("no rows without bookmarks, and never twice", () => {
 })
 
 test("without Continue the rows follow the first row", () => {
-	const json = { sorts: [{ topicId: 600000000 }, { topicId: 100000000 }] }
+	const json: { sorts: unknown[] } = { sorts: [{ topicId: 600000000 }, { topicId: 100000000 }] }
 	addBookmarkRows(json, [list(1, "Bookmarks", 1)], new Map())
 	assert.equal(field(json.sorts[1], "topicId"), BOOKMARKS_TOPIC_ID)
 })

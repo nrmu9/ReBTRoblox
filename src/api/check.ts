@@ -5,8 +5,26 @@ import { isCount, isId, isInt, isRecord } from "@/platform/pageInput"
 
 export { isCount, isId, isInt, isRecord }
 
-export const listOf = <T>(json: unknown, key: string, read: (item: unknown) => T | null): T[] | null => {
-	const list = isRecord(json) ? json[key] : null
+type Typed<J> = J extends object
+	? J extends readonly unknown[]
+		? never
+		: string extends keyof J
+			? never
+			: [keyof J] extends [never]
+				? never
+				: J
+	: never
+
+/**
+ * Refuses a value whose keys are known, such as a shape reader's result. The reader dropped every field it
+ * doesn't list, so reading one by key gives undefined. Read it by property instead.
+ */
+export type Raw<J> = [Typed<J>] extends [never]
+	? unknown
+	: { readonly "typed values are read by property, not by key": Typed<J> }
+
+export const arrayOf = <T, J>(json: J & Raw<J>, read: (item: unknown) => T | null): T[] | null => {
+	const list: unknown = json
 
 	if (!Array.isArray(list)) {
 		return null
@@ -25,8 +43,14 @@ export const listOf = <T>(json: unknown, key: string, read: (item: unknown) => T
 	return out
 }
 
-export const arrayOf = <T>(json: unknown, read: (item: unknown) => T | null): T[] | null =>
-	Array.isArray(json) ? listOf({ list: json }, "list", read) : null
+export const listOf = <T, J>(
+	json: J & Raw<J>,
+	key: string,
+	read: (item: unknown) => T | null,
+): T[] | null => {
+	const record: unknown = json
+	return isRecord(record) ? arrayOf(record[key], read) : null
+}
 
 export const str = (value: unknown): string | null => (typeof value === "string" ? value : null)
 
@@ -35,7 +59,7 @@ export const num = (value: unknown): number | null =>
 
 export const bool = (value: unknown): boolean | null => (typeof value === "boolean" ? value : null)
 
-export const readCount = (json: unknown): number | null =>
+export const readCount = <J>(json: J & Raw<J>): number | null =>
 	isRecord(json) && isInt(json["count"]) ? json["count"] : null
 
 /** Roblox's record as sent. Only the id is checked. */
@@ -46,7 +70,8 @@ export const withId =
 	(item: unknown): WithId<K> | null =>
 		isRecord(item) && isId(item[key]) ? (item as WithId<K>) : null
 
-export const asRecord = (json: unknown): Record<string, unknown> | null => (isRecord(json) ? json : null)
+export const asRecord = <J>(json: J & Raw<J>): Record<string, unknown> | null =>
+	isRecord(json) ? json : null
 
 /** `next` is "" on the last page. */
 export interface Page<T> {
@@ -54,13 +79,14 @@ export interface Page<T> {
 	next: string
 }
 
-export const readPage = <T>(
-	json: unknown,
+export const readPage = <T, J>(
+	json: J & Raw<J>,
 	read: (item: unknown) => T | null,
 	{ items = "data", next = "nextPageCursor" } = {},
 ): Page<T> | null => {
-	const list = listOf(json, items, read)
-	return list && isRecord(json) ? { items: list, next: str(json[next]) ?? "" } : null
+	const record: unknown = json
+	const list = listOf(record, items, read)
+	return list && isRecord(record) ? { items: list, next: str(record[next]) ?? "" } : null
 }
 
 export const readIdItem = (item: unknown): number | null =>
@@ -215,8 +241,8 @@ export const readErrorList = shape({
 })
 
 /** `json?.a?.b?.c` for unknown JSON. */
-export const field = (json: unknown, ...path: string[]): unknown => {
-	let value = json
+export const field = <J>(json: J & Raw<J>, ...path: string[]): unknown => {
+	let value: unknown = json
 
 	for (const key of path) {
 		if (!isRecord(value)) {

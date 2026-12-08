@@ -1,10 +1,14 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import {
+	arrayOf,
 	asId,
+	asRecord,
 	bool,
 	dict,
+	field,
 	list,
+	listOf,
 	looseId,
 	num,
 	oneOf,
@@ -69,15 +73,43 @@ test("missing optional fields fall back or are left out", () => {
 })
 
 test("a refused required field rejects the record, and a list skips it", () => {
+	const page: unknown = { data: [{ id: 1, name: "a" }, { id: 2 }, null], nextPageCursor: "c" }
+
 	assert.equal(readGame({ id: "1", name: "n" }), null)
 	assert.equal(readGame({ name: "n" }), null)
 	assert.equal(readGame([]), null)
 	assert.deepEqual(
-		readPage({ data: [{ id: 1, name: "a" }, { id: 2 }, null], nextPageCursor: "c" }, readGame)?.items.map(
-			(game) => game.id,
-		),
+		readPage(page, readGame)?.items.map((game) => game.id),
 		[1],
 	)
+})
+
+test("raw readers refuse a typed value, whose unlisted fields are gone", () => {
+	const game = readGame({ id: 1, name: "n", playing: 3 })
+	const raw: unknown = game
+	const sent: Record<string, unknown> = { id: 1 }
+
+	assert.equal(field(raw, "playing"), 3)
+	assert.equal(field(sent, "id"), 1)
+	assert.deepEqual(
+		arrayOf([game], (item) => item),
+		[game],
+	)
+
+	// Never run: each line reads a typed value by key.
+	const typos = () => {
+		// @ts-expect-error read game.playing instead
+		field(game, "playing")
+		// @ts-expect-error a typed value also when it may be null
+		field(game ?? undefined, "creator", "id")
+		// @ts-expect-error a page reader takes the answer as sent
+		readPage({ data: [] }, readGame)
+		// @ts-expect-error same for listOf
+		listOf(game, "tags", str)
+		// @ts-expect-error and asRecord
+		asRecord(game)
+	}
+	assert.equal(typeof typos, "function")
 })
 
 test("inherited keys aren't read as fields", () => {
