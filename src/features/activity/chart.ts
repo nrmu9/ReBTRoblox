@@ -57,13 +57,20 @@ const svg = <K extends keyof SVGElementTagNameMap>(tag: K, attrs: Record<string,
 /** 1,234,567 as 1.2M. */
 export const compactNumber = (value: number, decimals?: number): string => {
 	const abs = Math.abs(value)
-	const unit = abs >= 1e9 ? [1e9, "B"] : abs >= 1e6 ? [1e6, "M"] : abs >= 1e3 ? [1e3, "K"] : null
+	const unit =
+		abs >= 1e9
+			? ([1e9, "B"] as const)
+			: abs >= 1e6
+				? ([1e6, "M"] as const)
+				: abs >= 1e3
+					? ([1e3, "K"] as const)
+					: null
 
 	if (!unit) {
 		return decimals ? String(Number(value.toFixed(decimals))) : String(Math.round(value))
 	}
 
-	const scaled = value / (unit[0] as number)
+	const scaled = value / unit[0]
 	return `${Number(scaled.toFixed(decimals ?? (Math.abs(scaled) < 10 ? 1 : 0)))}${unit[1]}`
 }
 

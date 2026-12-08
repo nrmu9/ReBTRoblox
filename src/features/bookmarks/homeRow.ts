@@ -22,8 +22,7 @@ export const syncBookmarkRows = (): (() => void) =>
 
 		const links = findAll(document, CARD)
 
-		for (let i = 0; i < links.length; i++) {
-			const link = links[i]!
+		for (const link of links) {
 			const listId = listIdOf(link)
 
 			if (listId === null) {

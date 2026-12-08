@@ -5,7 +5,7 @@ import { getHeadshots, getPrivateServers, type PrivateServer } from "@/features/
 import { onEscape, onOutsidePress, showPopup } from "@/ui/layers"
 import { stateLayer } from "@/ui/stateLayer"
 import { on } from "@/dom/events"
-import { req } from "@/dom/query"
+import { nodeOf, req } from "@/dom/query"
 
 const MENU_WIDTH = 300
 const EDGE = 8
@@ -141,7 +141,7 @@ export const openServerMenu = (anchor: HTMLElement, placeId: PlaceId, myId: numb
 		close()
 		anchor.focus()
 	}, signal)
-	document.addEventListener("scroll", (ev) => !menu.contains(ev.target as Node) && close(), {
+	document.addEventListener("scroll", (ev) => !menu.contains(nodeOf(ev.target)) && close(), {
 		capture: true,
 		signal,
 	})

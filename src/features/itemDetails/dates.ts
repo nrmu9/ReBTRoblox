@@ -1,5 +1,6 @@
 import { defineFeature } from "@/runtime/define"
 import { findAll, find, req } from "@/dom/query"
+import { must } from "@/util"
 import { clockFormat } from "@/util/clock"
 import { isReactItemPage, itemContainer, itemRoute, itemTypeField } from "@/features/itemDetails/dom"
 import { assetDetails, badgeDetails, passInfo } from "@/api/cache"
@@ -45,7 +46,7 @@ export const itemDatesFeature = defineFeature({
 
 		const created = field.row("Created")
 		const updated = field.row("Updated")
-		field.type.parentElement!.after(created, updated)
+		must(field.type.parentElement, "type row").after(created, updated)
 
 		const show = (createdAt?: unknown, updatedAt?: unknown) => {
 			if (createdAt) {

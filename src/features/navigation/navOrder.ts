@@ -149,7 +149,7 @@ export const currentItems = (list: NavListName) => {
 		return null
 	}
 
-	const keyed = keysOf(toArray(container.children) as HTMLElement[])
+	const keyed = keysOf(findAll(container, "> *"))
 	const order = mergeOrder(readOrder()[list] ?? [], naturalKeys(keyed))
 
 	return order.flatMap((key) => keyed.filter((entry) => entry.key === key).slice(0, 1))
@@ -186,7 +186,7 @@ const apply = (list: NavListName, container: Element) => {
 		return
 	}
 
-	const keyed = keysOf(toArray(container.children) as HTMLElement[])
+	const keyed = keysOf(findAll(container, "> *"))
 
 	for (const { item, key } of keyed) {
 		item.classList.toggle("btr-nav-item-hidden", hidden.includes(key))

@@ -14,7 +14,7 @@ import { closeServerMenu, openServerMenu } from "@/features/quickPlay/menu"
 import { hideFromTile } from "@/features/hiding/sweep"
 import { stateLayer } from "@/ui/stateLayer"
 import { on } from "@/dom/events"
-import { req, find } from "@/dom/query"
+import { closestTo, nodeOf, req, find } from "@/dom/query"
 
 // One document listener. A tile gets its buttons the first time it's hovered.
 
@@ -310,7 +310,7 @@ const listenForTiles = (myId: number): void => {
 	let intent: ReturnType<typeof setTimeout> | undefined
 
 	const enter = (ev: Event) => {
-		const link = (ev.target as Element | null)?.closest?.<HTMLAnchorElement>(TILE_LINK)
+		const link = closestTo<HTMLAnchorElement>(ev.target, TILE_LINK)
 
 		if (!link || link === hovered) {
 			return
@@ -326,8 +326,8 @@ const listenForTiles = (myId: number): void => {
 		}
 	}
 
-	const leave = (ev: Event) => {
-		const related = (ev as PointerEvent).relatedTarget as Node | null
+	const leave = (ev: PointerEvent) => {
+		const related = nodeOf(ev.relatedTarget)
 
 		if (hovered && !hovered.contains(related)) {
 			hovered = null

@@ -22,7 +22,7 @@ import type { Watchable } from "@/features/activity/schedule"
 import { on } from "@/dom/events"
 import { dateFormat } from "@/util/date"
 import { req } from "@/dom/query"
-import { must } from "@/util"
+import { messageOf, must } from "@/util"
 import { openActivityPanel } from "@/features/activity/open"
 import { DAY, MINUTE } from "@/util/time"
 
@@ -351,7 +351,7 @@ export const setupStoredActivity = (modal: OpenSettingsModal) => {
 			setTimeout(() => URL.revokeObjectURL(link.href), MINUTE)
 			exportText.textContent = exportDefault
 		} catch (err) {
-			exportText.textContent = `Couldn't export: ${(err as Error).message}`
+			exportText.textContent = `Couldn't export: ${messageOf(err)}`
 		}
 	})
 

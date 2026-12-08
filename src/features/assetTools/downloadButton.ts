@@ -172,7 +172,7 @@ export const initDownloadButton = async (item: ToolItem) => {
 		downloadButton.href = AssetCache.toAssetUrl(assetId)
 		on(downloadButton, "click", (ev: MouseEvent) => {
 			ev.preventDefault()
-			download(options[0]!)
+			download(must(options[0], "download option"))
 		})
 
 		return btnCont

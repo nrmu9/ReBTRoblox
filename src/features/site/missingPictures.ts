@@ -251,10 +251,8 @@ export const missingPicturesFeature = defineFeature({
 			document,
 			"load",
 			(event) => {
-				const target = event.target as Element | null
-
-				if (target?.tagName === "IMG") {
-					fillIn(target as HTMLImageElement)
+				if (event.target instanceof HTMLImageElement) {
+					fillIn(event.target)
 				}
 			},
 			{ capture: true },

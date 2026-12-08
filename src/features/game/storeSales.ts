@@ -19,7 +19,7 @@ import {
 	type Discount,
 	type StorePass,
 } from "@/features/game/sales"
-import { req } from "@/dom/query"
+import { findAll, req } from "@/dom/query"
 import { selectValue } from "@/dom/select"
 import { on } from "@/dom/events"
 import { textInput } from "@/ui/input"
@@ -181,8 +181,7 @@ const addPassFilter = (list: HTMLElement, passes: StorePass[], signal: AbortSign
 	const apply = () => {
 		const picked = selectValue(select, isSaleFilter, "all")
 
-		for (let index = 0; index < list.children.length; index++) {
-			const card = list.children[index] as HTMLElement
+		for (const card of findAll(list, "> *")) {
 			const id = passIdOf(card)
 			// Roblox lists the passes for sale. Ones it lists that the API missed stay as they are.
 			const pass = byId.get(id) ?? { id, price: 0, forSale: true }
@@ -235,7 +234,10 @@ const markPasses = async (universeId: UniverseId, signal: AbortSignal) => {
 		{ signal },
 	)
 
-	watch(PASS_LIST, (list) => addPassFilter(list as HTMLElement, passes, signal), { signal, once: true })
+	watch(PASS_LIST, (list) => list instanceof HTMLElement && addPassFilter(list, passes, signal), {
+		signal,
+		once: true,
+	})
 }
 
 const markProducts = (universeId: UniverseId, signal: AbortSignal) => {

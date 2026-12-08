@@ -1,3 +1,4 @@
+import { navigationEntry } from "@/dom/util"
 import { defineFeature } from "@/runtime/define"
 import { backgroundScript } from "@/platform/messaging"
 import { btrLocalStorage } from "@/platform/localStorage"
@@ -58,8 +59,7 @@ const lastClickedGame = (): number | null => {
 const isErrorPage = () => /^(?:\/[a-z]{2}(?:-[a-z]{2,3})?)?\/request-error\/?$/i.test(location.pathname)
 
 const wasRedirected = () => {
-	const [navigation] = performance.getEntriesByType("navigation") as PerformanceNavigationTiming[]
-	return (navigation?.redirectCount ?? 0) > 0
+	return (navigationEntry()?.redirectCount ?? 0) > 0
 }
 
 /** Sends Roblox's error page for a private game to our page for it. */

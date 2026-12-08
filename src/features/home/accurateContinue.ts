@@ -3,6 +3,7 @@ import { thumbnails } from "@/api/cache"
 import { defineFeature } from "@/runtime/define"
 import { watch } from "@/dom/watch"
 import { html } from "@/dom/html"
+import { must } from "@/util"
 import { injectScript } from "@/platform/messaging"
 import { SETTINGS } from "@/platform/settings"
 import { pageEvent } from "@/platform/pageEvents"
@@ -114,7 +115,7 @@ const orderRow = (games: RecentGame[], maxNew: number) => {
 		universeIdOf,
 		games.map((game) => game.universeId),
 		(universeId) => {
-			const card = newCard(byId.get(universeId)!)
+			const card = newCard(must(byId.get(universeId), "continue game"))
 			list.append(card)
 			added++
 			return card

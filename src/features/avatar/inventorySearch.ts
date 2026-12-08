@@ -297,8 +297,13 @@ const initInventorySearch = (signal: AbortSignal): void => {
 			}
 
 			void loggedInUserPromise.then((userId) => {
-				if (isId(userId) && !signal.aborted && tabContent.isConnected) {
-					mountSearch(tabContent as HTMLElement, userId, signal)
+				if (
+					isId(userId) &&
+					!signal.aborted &&
+					tabContent instanceof HTMLElement &&
+					tabContent.isConnected
+				) {
+					mountSearch(tabContent, userId, signal)
 				}
 			})
 		},
@@ -367,10 +372,11 @@ const mountSearch = (tabContent: HTMLElement, userId: number, signal: AbortSigna
 		let list = lists[sort]
 
 		if (!list) {
-			list = lists[sort] = { items: [], done: false, failed: false }
-			void loadList(userId, sort, list, () => {
+			const created: InventoryList = { items: [], done: false, failed: false }
+			list = lists[sort] = created
+			void loadList(userId, sort, created, () => {
 				if (sort === "recentAdded") {
-					fillTypeChoices(typeSelect, list!.items)
+					fillTypeChoices(typeSelect, created.items)
 				}
 				scheduleRender()
 			})
@@ -439,14 +445,14 @@ const mountSearch = (tabContent: HTMLElement, userId: number, signal: AbortSigna
 	const layout = (wanted: number) => {
 		shownCount = Math.min(wanted, matching.length)
 
-		for (let i = 0; i < shownCount; i++) {
-			const card = cardFor(matching[i]!)
+		matching.slice(0, shownCount).forEach((item, i) => {
+			const card = cardFor(item)
 			const at = list.children[i] ?? null
 
 			if (at !== card) {
 				list.insertBefore(card, at)
 			}
-		}
+		})
 
 		while (list.children.length > shownCount) {
 			list.lastElementChild?.remove()

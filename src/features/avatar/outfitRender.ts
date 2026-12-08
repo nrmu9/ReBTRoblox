@@ -2,6 +2,7 @@ import * as THREE from "three"
 import { AvatarPreviewer } from "@/engine/Preview"
 import { RBXScene } from "@/engine/Scene"
 import { on } from "@/dom/events"
+import { closestTo } from "@/dom/query"
 import { delay, onceFn } from "@/util"
 import type { Framing } from "@/util/standIn"
 import { SECOND } from "@/util/time"
@@ -423,7 +424,7 @@ const controlStage = (preview: AvatarPreviewer, stage: HTMLElement, home: View, 
 		stage,
 		"pointerdown",
 		(ev) => {
-			if (ev.button > 2 || (ev.target as Element).closest("button")) {
+			if (ev.button > 2 || closestTo(ev.target, "button")) {
 				return
 			}
 

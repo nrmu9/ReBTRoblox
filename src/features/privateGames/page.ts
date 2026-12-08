@@ -289,9 +289,9 @@ const tabs = (page: HTMLElement, universeId: UniverseId, place: PlaceInfo) => {
 		}
 	}
 
-	on(page, "click", ".rbx-tab-heading", (event: Event) => {
+	on(page, "click", ".rbx-tab-heading", (event) => {
 		event.preventDefault()
-		const name = (event.currentTarget as HTMLAnchorElement).getAttribute("href")?.slice(1)
+		const name = event.currentTarget.getAttribute("href")?.slice(1)
 
 		if (name) {
 			select(name)

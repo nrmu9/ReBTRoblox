@@ -268,7 +268,7 @@ export const initBadgeSort = (signal: AbortSignal): void => {
 			if (universeId) {
 				watch(
 					".badge-container",
-					(container) => setup(container as HTMLElement, universeId, signal),
+					(container) => container instanceof HTMLElement && setup(container, universeId, signal),
 					{
 						signal,
 					},

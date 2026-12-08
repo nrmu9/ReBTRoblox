@@ -1,7 +1,7 @@
 import { onDomChanged } from "@/dom/util"
-import { find } from "@/dom/query"
+import { closestTo, find } from "@/dom/query"
 import { defineFeature, type FeatureContext } from "@/runtime/define"
-import { ready } from "@/util"
+import { must, ready } from "@/util"
 
 // Matches the frame in src/features/profile/layout/embedInventory.ts.
 const FRAME = "iframe#btr-injected-inventory"
@@ -11,7 +11,7 @@ const embedFrame = (): HTMLIFrameElement | null => {
 		return null
 	}
 
-	const frame = find(window.top!.document, FRAME)
+	const frame = find(must(window.top, "top window").document, FRAME)
 	return frame?.contentWindow === window ? frame : null
 }
 
@@ -25,7 +25,7 @@ const followLinks = (ctx: FeatureContext) =>
 			return
 		}
 
-		const link = (ev.target as Element | null)?.closest?.<HTMLAnchorElement>("a[href]")
+		const link = closestTo(ev.target, "a[href]")
 		if (!link || (link.target && link.target !== "_self" && link.target !== "_top")) {
 			return
 		}

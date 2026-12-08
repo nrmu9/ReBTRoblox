@@ -1,5 +1,5 @@
 import { defineFeature } from "@/runtime/define"
-import { find } from "@/dom/query"
+import { find, toArray } from "@/dom/query"
 import { isId } from "@/platform/pageInput"
 import { flipHidden } from "@/features/hiding/actions"
 import {
@@ -97,17 +97,11 @@ const show = (tile: Element, subject: HideSubject | null, rules: HideRules | nul
 
 const sweep = () => {
 	const rules = currentRules()
-	const tiles = document.querySelectorAll(GAME_TILE)
-
-	for (let i = 0; i < tiles.length; i++) {
-		const tile = tiles[i]!
+	for (const tile of toArray(document.querySelectorAll(GAME_TILE))) {
 		show(tile, gameOf(tile), rules)
 	}
 
-	const cards = document.querySelectorAll(ITEM_CARD)
-
-	for (let i = 0; i < cards.length; i++) {
-		const card = cards[i]!
+	for (const card of toArray(document.querySelectorAll(ITEM_CARD))) {
 		const tile = itemTileOf(card)
 
 		if (tile) {
@@ -138,10 +132,8 @@ export const hidingSweepFeature = defineFeature({
 			"abort",
 			() => {
 				stop()
-				const hidden = document.querySelectorAll(`[${HIDDEN_ATTR}]`)
-
-				for (let i = 0; i < hidden.length; i++) {
-					hidden[i]!.removeAttribute(HIDDEN_ATTR)
+				for (const element of toArray(document.querySelectorAll(`[${HIDDEN_ATTR}]`))) {
+					element.removeAttribute(HIDDEN_ATTR)
 				}
 			},
 			{ once: true },

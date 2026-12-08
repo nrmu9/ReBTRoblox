@@ -22,7 +22,7 @@ import { SETTINGS } from "@/platform/settings"
 import { button } from "@/ui/button"
 import { dialogFrame } from "@/ui/dialog"
 import { on } from "@/dom/events"
-import { req } from "@/dom/query"
+import { closestTo, req } from "@/dom/query"
 import { SECOND } from "@/util/time"
 
 // Roblox launches the client via a hidden iframe#gamelaunch whose src names the join.
@@ -352,7 +352,7 @@ const followRobloxDialog = async (
 		// Roblox's dialog closes on outside clicks. With the setting off they are kept from it.
 		const onPointer = (ev: Event) => {
 			if (ev.target !== overlay) {
-				closedByYou ||= !!(ev.target as Element).closest?.(".foundation-web-close-affordance")
+				closedByYou ||= !!closestTo(ev.target, ".foundation-web-close-affordance")
 				return
 			}
 

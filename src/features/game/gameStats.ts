@@ -12,7 +12,7 @@ import { clockFormat } from "@/util/clock"
 import { createSettler, rampValue } from "@/features/game/liveSample"
 import { getCachedServerLocation, getServerDetails, regionLabel } from "@/features/servers/serverDetails"
 import { isFullStatus } from "@/features/servers/format"
-import { formatNumber } from "@/util"
+import { formatNumber, must } from "@/util"
 import { loggedInUserPromise } from "@/runtime/user"
 import { on } from "@/dom/events"
 import { req } from "@/dom/query"
@@ -240,7 +240,7 @@ const addPlaytime = async (placeId: PlaceId, signal: AbortSignal) => {
 		return
 	}
 
-	const last = sessions.at(-1)!
+	const last = must(sessions.at(-1), "last session")
 	const stat = html`<li class="game-stat btr-playtime">
 		<p class="text-label text-overflow font-caption-header">Your Playtime</p>
 		<p class="text-lead font-caption-body">${formatDuration(total)}</p>

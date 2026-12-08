@@ -1,6 +1,7 @@
 // Shared by the page world, which drops hidden games and items from Roblox's answers, and the content script.
 
 import { isId, isRecord } from "@/api/check"
+import { must } from "@/util"
 
 export type HideKind = "game" | "asset" | "bundle" | "user" | "group"
 
@@ -120,7 +121,7 @@ export const isRiskyPattern = (source: string): boolean => {
 
 	for (let i = 0; i < source.length; i++) {
 		const char = source[i]
-		const top = groups[groups.length - 1]!
+		const top = must(groups.at(-1), "group")
 
 		if (char === "\\") {
 			i++
@@ -137,8 +138,8 @@ export const isRiskyPattern = (source: string): boolean => {
 		} else if (char === "(") {
 			groups.push({ repeats: false, alternates: false })
 		} else if (char === ")" && groups.length > 1) {
-			const group = groups.pop()!
-			const parent = groups[groups.length - 1]!
+			const group = must(groups.pop(), "group")
+			const parent = must(groups.at(-1), "group")
 			const repeated = REPEATS.test(source.slice(i + 1))
 
 			if (repeated && (group.repeats || group.alternates)) {

@@ -311,7 +311,9 @@ const initSort = (ctx: FeatureContext, page: ItemsPage) => {
 
 	const dateChanges = new MutationObserver((records) => {
 		for (const record of records) {
-			showDate(record.target as HTMLElement)
+			if (record.target instanceof HTMLElement) {
+				showDate(record.target)
+			}
 		}
 	})
 

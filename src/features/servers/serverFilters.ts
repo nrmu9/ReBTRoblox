@@ -273,7 +273,7 @@ export const initServerFilters = (
 
 	watch(
 		`${PUBLIC_SERVERS} .server-list-options`,
-		(options) => addFilters(ui, placeId, options as HTMLElement, wanted, signal),
+		(options) => options instanceof HTMLElement && addFilters(ui, placeId, options, wanted, signal),
 		{ signal },
 	)
 }

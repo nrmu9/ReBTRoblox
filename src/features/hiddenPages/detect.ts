@@ -1,3 +1,4 @@
+import { navigationEntry } from "@/dom/util"
 import { api, orNull } from "@/api"
 import { defineFeature } from "@/runtime/define"
 import { backgroundScript } from "@/platform/messaging"
@@ -19,7 +20,7 @@ const isBanned = async (userId: number): Promise<boolean> =>
 
 // Going back to the Marketplace keeps the referrer. That mustn't lead to the item again.
 const isFreshVisit = () => {
-	const [navigation] = performance.getEntriesByType("navigation") as PerformanceNavigationTiming[]
+	const navigation = navigationEntry()
 	return !navigation || navigation.type === "navigate"
 }
 

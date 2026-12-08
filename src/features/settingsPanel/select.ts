@@ -1,8 +1,9 @@
 import type { OpenSettingsModal } from "@/features/settingsPanel/state"
 import { findAll } from "@/dom/query"
+import { must } from "@/util"
 import { dropdownFor } from "@/ui/dropdown"
 
-const nativeValue = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!
+const nativeValue = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")
 
 /**
  * Shows a panel's selects as Roblox's dropdown. Each list opens inside the panel, so it takes the
@@ -30,9 +31,9 @@ export const selectUpgrader =
 		// The rest of the panel sets the value directly, which fires no event.
 		Object.defineProperty(select, "value", {
 			configurable: true,
-			get: () => nativeValue.get!.call(select),
+			get: () => must(nativeValue?.get, "select value getter").call(select),
 			set: (value: unknown) => {
-				nativeValue.set!.call(select, value)
+				must(nativeValue?.set, "select value setter").call(select, value)
 				shown.sync()
 			},
 		})

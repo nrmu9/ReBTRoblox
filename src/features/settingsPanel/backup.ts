@@ -4,7 +4,7 @@ import type { OpenSettingsModal } from "@/features/settingsPanel/state"
 import { req } from "@/dom/query"
 import { on } from "@/dom/events"
 import { dateFormat } from "@/util/date"
-import { must } from "@/util"
+import { messageOf, must } from "@/util"
 import { normalizeNote } from "@/features/profile/noteBook"
 import { MINUTE } from "@/util/time"
 
@@ -75,7 +75,7 @@ export const setupImport = (options: {
 			button.textContent = full ? "Restore" : `Add ${count(entries)}`
 			cancel.hidden = false
 		} catch (err) {
-			reset((err as Error).message)
+			reset(messageOf(err))
 		}
 	})
 
@@ -116,7 +116,7 @@ export const setupImport = (options: {
 					(full && result.settingsChanged ? ". Reload Roblox pages for all of them to apply." : ""),
 			)
 		} catch (err) {
-			reset(`Couldn't import: ${(err as Error).message}`)
+			reset(`Couldn't import: ${messageOf(err)}`)
 		}
 
 		void options.onDone?.()
@@ -184,7 +184,7 @@ export const setupBackup = (modal: OpenSettingsModal) => {
 			setTimeout(() => URL.revokeObjectURL(link.href), MINUTE)
 			text.textContent = defaultText
 		} catch (err) {
-			text.textContent = `Couldn't back up: ${(err as Error).message}`
+			text.textContent = `Couldn't back up: ${messageOf(err)}`
 		}
 	})
 

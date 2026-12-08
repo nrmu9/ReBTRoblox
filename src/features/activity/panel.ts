@@ -34,7 +34,7 @@ import { openTracked } from "@/features/activity/trackDialog"
 import { renderYou } from "@/features/activity/you"
 import { dateFormat } from "@/util/date"
 import { on } from "@/dom/events"
-import { req } from "@/dom/query"
+import { closestTo, req } from "@/dom/query"
 
 const PAGE = 20
 
@@ -171,8 +171,8 @@ const row = (options: {
 		req(item, ".btr-friendlog-name").replaceWith(link)
 	}
 
-	on(item, "click", (ev: Event) => {
-		if (!(ev.target as Element).closest("button, a")) {
+	on(item, "click", (ev) => {
+		if (!closestTo(ev.target, "button, a")) {
 			options.onOpen()
 		}
 	})

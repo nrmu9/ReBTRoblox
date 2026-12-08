@@ -1,6 +1,7 @@
 import { api } from "@/api"
 import { defineFeature } from "@/runtime/define"
 import { find } from "@/dom/query"
+import { cloneOf } from "@/dom/html"
 import { toast } from "@/ui/toast"
 import { markAllUnread } from "@/features/messages/markAll"
 
@@ -80,7 +81,7 @@ const addButton = (bar: HTMLElement) => {
 		return
 	}
 
-	const button = native.cloneNode(true) as HTMLButtonElement
+	const button = cloneOf(native)
 	button.classList.add(BUTTON.slice(1))
 	button.removeAttribute("disabled")
 	setButtonLabel(button, LABEL)

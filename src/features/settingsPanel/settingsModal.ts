@@ -5,6 +5,8 @@ import { watch } from "@/dom/watch"
 import { SETTINGS } from "@/platform/settings"
 import type { SettingsModalState } from "@/features/settingsPanel/state"
 import { find, findAll } from "@/dom/query"
+import { cloneOf } from "@/dom/html"
+import { navigationEntry } from "@/dom/util"
 import { on } from "@/dom/events"
 import { openActivityPanel } from "@/features/activity/open"
 import { panelStyles } from "@/features/settingsPanel/styles"
@@ -40,11 +42,7 @@ export const SettingsModal = {
 		})
 
 		// Settings visibility is only remembered for same-origin or history navigation.
-		if (
-			sessionStorage.getItem("btr-settings-open") &&
-			(performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined)
-				?.type === "navigate"
-		) {
+		if (sessionStorage.getItem("btr-settings-open") && navigationEntry()?.type === "navigate") {
 			let sameOrigin = false
 
 			try {
@@ -95,7 +93,7 @@ export const watchSettingsMenu = (settingsLink: string, openActivity?: () => voi
 			})
 
 		const copyOfLink = (text: string, className: string) => {
-			const item = link.cloneNode(true) as HTMLElement
+			const item = cloneOf(link)
 			item.removeAttribute("href")
 			item.classList.add(className)
 

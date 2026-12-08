@@ -110,7 +110,7 @@ export const buildPages = (modal: OpenSettingsModal, plan: readonly PanelPagePla
 export const followTabKeys = (modal: OpenSettingsModal, tabs: HTMLElement) => {
 	on(tabs, "keydown", (ev: KeyboardEvent) => {
 		const all = findAll(tabs, "> *")
-		const index = all.indexOf(document.activeElement as HTMLElement)
+		const index = all.findIndex((tab) => tab === document.activeElement)
 
 		const target =
 			ev.key === "ArrowDown"

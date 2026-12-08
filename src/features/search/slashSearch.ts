@@ -24,7 +24,10 @@ const shownSearchInput = (): HTMLInputElement | null => {
 
 const isTyping = (target: EventTarget | null): boolean => {
 	const element = target instanceof Element ? target : document.activeElement
-	return !!element && (!!element.closest(TYPING) || (element as HTMLElement).isContentEditable === true)
+	return (
+		!!element &&
+		(!!element.closest(TYPING) || (element instanceof HTMLElement && element.isContentEditable))
+	)
 }
 
 const isDialogOpen = (): boolean => {

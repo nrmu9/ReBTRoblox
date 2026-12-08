@@ -37,7 +37,7 @@ export const openShell = <const T extends string>(options: {
 	onTab: (name: T, panel: HTMLElement) => void
 }): Shell<T> => {
 	const below = stack.at(-1)
-	const opener = document.activeElement as HTMLElement | null
+	const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null
 	const root = html`<div class="btr-settings-modal btr-activity-modal">
 		<div class="btr-activity" role="dialog" aria-modal="true" aria-labelledby="btr-activity-title">
 			<header class="btr-activity-header">

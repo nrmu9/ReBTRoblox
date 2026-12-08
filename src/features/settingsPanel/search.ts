@@ -17,7 +17,7 @@ export const setupSearch = (modal: OpenSettingsModal) => {
 
 		let any = false
 
-		for (const page of Object.values(modal.contentDivs) as HTMLElement[]) {
+		for (const page of Object.values(modal.contentDivs)) {
 			let pageHits = 0
 
 			for (const row of findAll(page, ".btr-setting-row")) {

@@ -15,7 +15,7 @@ import {
 } from "@/features/navigation/navOrder"
 import { SETTINGS } from "@/platform/settings"
 import type { OpenSettingsModal } from "@/features/settingsPanel/state"
-import { find, findAll, req } from "@/dom/query"
+import { closestTo, find, findAll, req } from "@/dom/query"
 import { on } from "@/dom/events"
 
 // Our items keep their switches in navigation.elements. Others hide through the order lists.
@@ -198,7 +198,7 @@ export const sortable = (
 	const keys = () => findAll(list, "> *").flatMap((item) => item.dataset["key"] ?? [])
 
 	list.addEventListener("pointerdown", (ev) => {
-		const handle = (ev.target as Element).closest(".btr-nav-grip")
+		const handle = closestTo(ev.target, ".btr-nav-grip")
 		const item = handle?.closest<HTMLElement>(".btr-nav-item")
 
 		// Only the handle starts a drag, so the eye and options stay clickable.
@@ -208,7 +208,7 @@ export const sortable = (
 	})
 
 	list.addEventListener("dragstart", (ev) => {
-		dragging = (ev.target as Element).closest<HTMLElement>(".btr-nav-item")
+		dragging = closestTo(ev.target, ".btr-nav-item")
 
 		if (!dragging) {
 			return
@@ -230,7 +230,7 @@ export const sortable = (
 
 		ev.preventDefault()
 
-		const over = (ev.target as Element).closest<HTMLElement>(".btr-nav-item")
+		const over = closestTo(ev.target, ".btr-nav-item")
 
 		if (!over || over === dragging || over.parentElement !== list) {
 			return
@@ -262,9 +262,7 @@ export const sortable = (
 	})
 
 	list.addEventListener("keydown", (ev) => {
-		const item = (ev.target as Element)
-			.closest<HTMLElement>(".btr-nav-grip")
-			?.closest<HTMLElement>(".btr-nav-item")
+		const item = closestTo(ev.target, ".btr-nav-grip")?.closest<HTMLElement>(".btr-nav-item")
 
 		if (!item || (ev.key !== "ArrowUp" && ev.key !== "ArrowDown")) {
 			return
@@ -276,7 +274,7 @@ export const sortable = (
 
 		if (sibling) {
 			glide(findAll(list, "> *"), () => sibling[ev.key === "ArrowUp" ? "before" : "after"](item))
-			focusAfter(item.dataset["key"]!)
+			focusAfter(item.dataset["key"] ?? "")
 			save(keys())
 		}
 	})
@@ -436,7 +434,7 @@ export const addNavigationEditor = (modal: OpenSettingsModal) => {
 		}
 
 		const before = new Map(
-			(rowsIn(host) as HTMLElement[]).map((row) => [
+			rowsIn(host).map((row) => [
 				row.dataset["key"],
 				{ top: row.getBoundingClientRect().top, off: row.classList.contains("btr-nav-item-off") },
 			]),
@@ -445,7 +443,7 @@ export const addNavigationEditor = (modal: OpenSettingsModal) => {
 		host.replaceChildren(...cards)
 
 		if (!calm()) {
-			for (const row of rowsIn(host) as HTMLElement[]) {
+			for (const row of rowsIn(host)) {
 				const was = before.get(row.dataset["key"])
 
 				if (!was) {
@@ -471,12 +469,7 @@ export const addNavigationEditor = (modal: OpenSettingsModal) => {
 		}
 
 		if (focusKey) {
-			;(
-				find(
-					host,
-					`.btr-nav-item[data-key="${CSS.escape(focusKey)}"] .btr-nav-grip`,
-				) as HTMLElement | null
-			)?.focus()
+			find(host, `.btr-nav-item[data-key="${CSS.escape(focusKey)}"] .btr-nav-grip`)?.focus()
 			focusKey = null
 		}
 	}

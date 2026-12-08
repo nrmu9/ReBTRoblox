@@ -14,20 +14,14 @@ let loaded = false
 /** Several updates before a page is seen keep the oldest version so the card covers them all. */
 export const recordUpdate = (details: chrome.runtime.InstalledDetails): void => {
 	const to = chrome.runtime.getManifest().version
+	const previous = details.previousVersion
 
-	if (
-		details.reason !== "update" ||
-		!details.previousVersion ||
-		compareVersions(to, details.previousVersion) <= 0
-	) {
+	if (details.reason !== "update" || !previous || compareVersions(to, previous) <= 0) {
 		return
 	}
 
 	void storage.get("whatsNew").then(({ whatsNew: pending }) => {
-		const from =
-			pending && compareVersions(pending.from, details.previousVersion!) < 0
-				? pending.from
-				: details.previousVersion!
+		const from = pending && compareVersions(pending.from, previous) < 0 ? pending.from : previous
 
 		return storage.set("whatsNew", { from, to })
 	})

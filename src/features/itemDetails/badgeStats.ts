@@ -2,6 +2,7 @@ import { defineFeature } from "@/runtime/define"
 import { itemContainer, itemRoute, itemTypeField } from "@/features/itemDetails/dom"
 import { badgeDetails } from "@/api/cache"
 import { find, req } from "@/dom/query"
+import { must } from "@/util"
 import { badgeStatRows } from "@/features/badges/earned"
 
 /** Won Yesterday and Rarity rows on a badge's page. */
@@ -40,7 +41,7 @@ export const badgeStatsFeature = defineFeature({
 		if (description) {
 			description.before(...rows)
 		} else {
-			field.type.parentElement!.after(...rows)
+			must(field.type.parentElement, "type row").after(...rows)
 		}
 	},
 })

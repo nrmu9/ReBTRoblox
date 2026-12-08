@@ -149,9 +149,14 @@ export const initPrivateServerTools = (signal: AbortSignal) => {
 		(row) => {
 			const actions = row.lastElementChild
 
-			if (actions && actions !== row.firstElementChild && !actions.querySelector(".btr-ps-more")) {
+			if (
+				row instanceof HTMLElement &&
+				actions &&
+				actions !== row.firstElementChild &&
+				!actions.querySelector(".btr-ps-more")
+			) {
 				// Beside Roblox's Configure button, before Join.
-				actions.lastElementChild?.before(moreButton(row as HTMLElement))
+				actions.lastElementChild?.before(moreButton(row))
 			}
 		},
 		{ signal, late: true },

@@ -96,7 +96,9 @@ const dateBadgeLinks = (ctx: FeatureContext, userId: number) => {
 
 	const hrefs = new MutationObserver((records) => {
 		for (const record of records) {
-			consider(record.target as HTMLAnchorElement)
+			if (record.target instanceof HTMLAnchorElement) {
+				consider(record.target)
+			}
 		}
 	})
 	ctx.signal.addEventListener("abort", () => hrefs.disconnect(), { once: true })

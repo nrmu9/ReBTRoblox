@@ -1,5 +1,5 @@
 import { defineFeature } from "@/runtime/define"
-import { formatNumber } from "@/util"
+import { formatNumber, must } from "@/util"
 import { ITEM, itemContainer, itemRoute, itemTypeField } from "@/features/itemDetails/dom"
 import { assetDetails, badgeDetails, passInfo } from "@/api/cache"
 import { req } from "@/dom/query"
@@ -27,7 +27,7 @@ export const itemSalesFeature = defineFeature({
 
 		const { category, id } = route
 		const row = field.row("Sales")
-		field.type.parentElement!.after(row)
+		must(field.type.parentElement, "type row").after(row)
 
 		const show = (sales?: unknown) => {
 			if (typeof sales === "number") {

@@ -1,6 +1,7 @@
 import { defineFeature } from "@/runtime/define"
 import { STATE_LAYER } from "@/ui/stateLayer"
 import { html } from "@/dom/html"
+import { closestTo, findAll, req } from "@/dom/query"
 import { watch } from "@/dom/watch"
 import { injectScript } from "@/platform/messaging"
 import { formatNumber } from "@/util"
@@ -83,7 +84,7 @@ const getInfo = (): SearchInfo | null => {
 	}
 }
 
-const ourRows = (info: SearchInfo) => Array.from(info.container.children) as HTMLElement[]
+const ourRows = (info: SearchInfo) => findAll(info.container, "> *")
 
 const selectedRow = (info: SearchInfo) =>
 	info.list.querySelector<HTMLElement>(
@@ -132,8 +133,7 @@ const makeRow = (key: string, entry: HistoryEntry, thumb: Row["thumb"], round: b
 	return { li, entry, thumb }
 }
 
-const part = (row: Row, name: "thumb" | "title" | "sub" | "anchor") =>
-	row.li.querySelector(`.btr-qs-${name}`) as HTMLElement
+const part = (row: Row, name: "thumb" | "title" | "sub" | "anchor") => req(row.li, `.btr-qs-${name}`)
 
 const loadThumb = (row: Row) => {
 	const img = part(row, "thumb").querySelector("img")
@@ -460,7 +460,7 @@ export const btrFastSearch = {
 		}
 
 		const press = (ev: PointerEvent) => {
-			if (pressed || ev.button > 1 || !(ev.target as Element).closest?.(`#${CONTAINER_ID}`)) {
+			if (pressed || ev.button > 1 || !closestTo(ev.target, `#${CONTAINER_ID}`)) {
 				return
 			}
 
@@ -660,11 +660,15 @@ export const btrFastSearch = {
 		}
 
 		watch(SEARCH_BOX, (box) => {
+			if (!(box instanceof HTMLElement)) {
+				return
+			}
+
 			const isInput = (ev: Event) => ev.target instanceof HTMLInputElement
 
-			box.addEventListener("keydown", (ev) => isInput(ev) && keyDown(ev as KeyboardEvent), true)
-			box.addEventListener("keyup", (ev) => isInput(ev) && keyUp(ev as KeyboardEvent), true)
-			box.addEventListener("pointerdown", (ev) => press(ev as PointerEvent), true)
+			box.addEventListener("keydown", (ev) => isInput(ev) && keyDown(ev), true)
+			box.addEventListener("keyup", (ev) => isInput(ev) && keyUp(ev), true)
+			box.addEventListener("pointerdown", (ev) => press(ev), true)
 			box.addEventListener("input", (ev) => isInput(ev) && update())
 			box.addEventListener("focusin", (ev) => {
 				if (isInput(ev)) {
@@ -675,7 +679,7 @@ export const btrFastSearch = {
 
 			box.addEventListener("mouseover", (ev) => {
 				const info = getInfo()
-				const li = (ev.target as Element).closest?.(`#${CONTAINER_ID} > li`)
+				const li = closestTo(ev.target, `#${CONTAINER_ID} > li`)
 
 				if (info && li && !li.classList.contains(info.selectedClass)) {
 					picked = true
@@ -686,11 +690,11 @@ export const btrFastSearch = {
 			box.addEventListener(
 				"click",
 				(ev) => {
-					const li = (ev.target as Element).closest?.("li")
-					const row = li && rows.get(li as HTMLElement)
+					const li = closestTo(ev.target, "li")
+					const row = li && rows.get(li)
 
 					if (row) {
-						if (!(ev.target as Element).closest(".btr-qs-join")) {
+						if (!closestTo(ev.target, ".btr-qs-join")) {
 							rememberSearch({ ...row.entry })
 						}
 					} else if (li?.closest(".new-dropdown-menu, .dropdown-menu")) {

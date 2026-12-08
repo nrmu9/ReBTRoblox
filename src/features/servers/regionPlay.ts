@@ -26,7 +26,7 @@ import {
 } from "@/features/servers/regions"
 import { loggedInUserPromise } from "@/runtime/user"
 import { on } from "@/dom/events"
-import { findAll, req, find } from "@/dom/query"
+import { closestTo, findAll, req, find, nodeOf } from "@/dom/query"
 import { SECOND } from "@/util/time"
 
 const PICK = "gamedetails.preferredRegion"
@@ -208,7 +208,7 @@ export const initRegionPlay = (placeId: PlaceId, signal: AbortSignal) => {
 	}
 
 	const onOutside = (ev: MouseEvent) => {
-		if (menu && !menu.contains(ev.target as Node) && !control.contains(ev.target as Node)) {
+		if (menu && !menu.contains(nodeOf(ev.target)) && !control.contains(nodeOf(ev.target))) {
 			closeMenu()
 		}
 	}
@@ -224,7 +224,7 @@ export const initRegionPlay = (placeId: PlaceId, signal: AbortSignal) => {
 		more.setAttribute("aria-expanded", "true")
 
 		on(opened, "click", (ev: MouseEvent) => {
-			const item = (ev.target as Element).closest<HTMLElement>(".btr-region-menu-item")
+			const item = closestTo(ev.target, ".btr-region-menu-item")
 
 			if (item) {
 				SETTINGS.set(PICK, item.dataset["pick"] ?? "")

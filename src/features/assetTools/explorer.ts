@@ -7,7 +7,7 @@ import { AccessoryAssetTypeIds, InvalidExplorableAssetTypeIds } from "@/engine/a
 import { AssetType } from "@/engine/Constants"
 import { bundleDetails } from "@/api/cache"
 import { on } from "@/dom/events"
-import { req } from "@/dom/query"
+import { nodeOf, req } from "@/dom/query"
 import { must } from "@/util"
 import { toolButton } from "@/features/assetTools/toolButton"
 import { onEscape } from "@/ui/layers"
@@ -155,7 +155,7 @@ export const initExplorer = async (item: ToolItem) => {
 			}
 
 			on(document.body, "mousedown", (ev) => {
-				const target = ev.target as Node | null
+				const target = nodeOf(ev.target)
 
 				if (
 					popover.classList.contains("visible") &&

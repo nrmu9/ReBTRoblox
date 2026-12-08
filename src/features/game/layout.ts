@@ -3,7 +3,7 @@ import { html } from "@/dom/html"
 import { injectScript } from "@/platform/messaging"
 import { req } from "@/dom/query"
 import { GAME, gameMeta } from "@/features/game/dom"
-import { formatUrlName } from "@/util"
+import { formatUrlName, must } from "@/util"
 import { redirectEvents } from "@/dom/elements"
 import { on } from "@/dom/events"
 
@@ -30,7 +30,7 @@ const moveTabs = (ctx: FeatureContext, page: HTMLElement) => {
 					aboutTab.classList.remove("active")
 					gameTab.classList.add("active")
 
-					const parent = aboutTab.parentElement!
+					const parent = must(aboutTab.parentElement, "tab list")
 					parent.append(aboutTab)
 					parent.prepend(gameTab)
 				},

@@ -146,7 +146,8 @@ const render = async (list: Worn[]) => {
 	const bounds = await getBounds()
 	const body = req(panel, ".btr-adjust-body")
 	const open = new Set(findAll(body, ".btr-adjust-item.btr-adjust-expanded").map((x) => x.dataset["id"]))
-	const focused = (document.activeElement as HTMLElement | null)?.dataset?.["key"]
+	const focused =
+		document.activeElement instanceof HTMLElement ? document.activeElement.dataset["key"] : undefined
 
 	body.replaceChildren()
 

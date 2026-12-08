@@ -238,7 +238,7 @@ export const buildLog = <E extends ActivityEvent>(options: LogOptions<E>) => {
 		const burst: Burst<E> = {
 			key: burstId(events),
 			events,
-			summary: options.burst!(events),
+			summary: must(options.burst, "burst summary")(events),
 			rows: html`<div class="btr-burst-rows" hidden></div>`,
 			entries: null,
 			searchOpen: true,

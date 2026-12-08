@@ -3,7 +3,7 @@ import { observe, watch } from "@/dom/watch"
 import { glyphButton, setGlyph } from "@/ui/button"
 import { html } from "@/dom/html"
 import { SETTINGS } from "@/platform/settings"
-import { find, req } from "@/dom/query"
+import { find, findAll, req } from "@/dom/query"
 import { on } from "@/dom/events"
 
 const ROW = "[data-btr-private-server-id]"
@@ -83,10 +83,7 @@ export const initHidePrivateServers = (signal: AbortSignal) => {
 
 			let count = 0
 
-			// By index because Firefox content scripts can't iterate page DOM lists.
-			for (let index = 0; index < list.children.length; index++) {
-				const row = list.children[index] as HTMLElement
-
+			for (const row of findAll(list, "> *")) {
 				if (!row.matches(ROW)) {
 					continue
 				}
@@ -103,14 +100,15 @@ export const initHidePrivateServers = (signal: AbortSignal) => {
 				}
 			}
 
-			let note = list.nextElementSibling
+			const next = list.nextElementSibling
+			const note =
+				next instanceof HTMLElement && next.classList.contains("btr-ps-hidden-note") ? next : footer()
 
-			if (!note?.classList.contains("btr-ps-hidden-note")) {
-				note = footer()
+			if (note !== next) {
 				list.after(note)
 			}
 
-			;(note as HTMLElement).hidden = !count
+			note.hidden = !count
 			req(note, ".btr-ps-hidden-count").textContent =
 				count === 1 ? "1 private server hidden" : `${count} private servers hidden`
 
@@ -134,8 +132,11 @@ export const initHidePrivateServers = (signal: AbortSignal) => {
 
 	watch(
 		OTHERS_ROW,
-		(element) => {
-			const row = element as HTMLElement
+		(row) => {
+			if (!(row instanceof HTMLElement)) {
+				return
+			}
+
 			const actions = row.lastElementChild
 
 			if (actions && actions !== row.firstElementChild && !actions.querySelector(".btr-ps-hide")) {

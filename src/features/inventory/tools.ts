@@ -15,7 +15,7 @@ import {
 	type Removable,
 } from "@/features/inventory/removable"
 import { on } from "@/dom/events"
-import { find, findAll } from "@/dom/query"
+import { closestTo, find, findAll } from "@/dom/query"
 
 // Roblox states no limit for deleting; this keeps a long list from looking like a burst.
 const REMOVE_GAP = 600
@@ -258,7 +258,7 @@ export const initInventoryTools = (): void => {
 	document.addEventListener(
 		"click",
 		(ev) => {
-			const card = selecting && (ev.target as Element).closest?.<HTMLElement>(CARDS)
+			const card = selecting && closestTo(ev.target, CARDS)
 
 			if (card) {
 				ev.preventDefault()

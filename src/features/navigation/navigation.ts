@@ -1,7 +1,7 @@
 import { watch } from "@/dom/watch"
 import type { BlogPost } from "@/platform/messages"
 import { dateSince } from "@/util/date"
-import { html } from "@/dom/html"
+import { cloneOf, html } from "@/dom/html"
 import { expectFound } from "@/dev/health"
 import { backgroundScript, injectScript } from "@/platform/messaging"
 import { SETTINGS } from "@/platform/settings"
@@ -52,8 +52,10 @@ export interface NavigationElement extends NavigationElementInfo {
 	saveState: () => void
 }
 
+const elements: Record<string, NavigationElement> = {}
+
 export const Navigation = {
-	elements: {} as Record<string, NavigationElement>,
+	elements,
 
 	getElementStates(): Record<string, ElementState> {
 		return { ...SETTINGS.get("navigation.elements") }
@@ -187,7 +189,7 @@ export const Navigation = {
 				if (element.selector) {
 					watch<HTMLElement>(element.selector, (node) => {
 						if (element.html) {
-							const newNode = element.html.cloneNode(true) as HTMLElement
+							const newNode = cloneOf(element.html)
 							node.replaceWith(newNode)
 							node = newNode
 						}
@@ -213,7 +215,7 @@ export const Navigation = {
 		SETTINGS.onChange("navigation.elements", () => {
 			const states = Navigation.getElementStates()
 
-			for (const element of Object.values(Navigation.elements) as NavigationElement[]) {
+			for (const element of Object.values(Navigation.elements)) {
 				let state = states[element.name]
 
 				if (typeof state === "boolean") {
@@ -481,7 +483,7 @@ export const Navigation = {
 
 		const copySidebarLink = (anchor: HTMLAnchorElement, href: string, text: string, icon: string) => {
 			const item = html`<li></li>`
-			const link = anchor.cloneNode(true) as HTMLAnchorElement
+			const link = cloneOf(anchor)
 
 			link.href = href
 			// Roblox marks the current page with this class. The copy points to a different page.

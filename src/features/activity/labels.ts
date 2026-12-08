@@ -61,34 +61,35 @@ const peopleKindLabel = (kind: PeopleKind, field: PeopleReason | undefined, isOw
 const count = (n: number) => n.toLocaleString("en-US")
 
 // "#" is the count. The optional last two forms are for someone else's log.
-const BURST_LABELS: Partial<Record<PeopleKind | ProfileField, readonly [string, string, string?, string?]>> =
-	{
-		followerAdded: ["# new follower", "# new followers"],
-		followerRemoved: ["# unfollowed you", "# unfollowed you", "# unfollowed them", "# unfollowed them"],
-		followingAdded: [
-			"You followed # person",
-			"You followed # people",
-			"They followed # person",
-			"They followed # people",
-		],
-		followingRemoved: [
-			"You unfollowed # person",
-			"You unfollowed # people",
-			"They unfollowed # person",
-			"They unfollowed # people",
-		],
-		friendAdded: ["# friend added", "# friends added"],
-		friendRemoved: ["# friend removed", "# friends removed"],
-		requestReceived: ["# friend request received", "# friend requests received"],
-		requestSent: ["# friend request sent", "# friend requests sent"],
-		requestDeclined: ["# friend request ended", "# friend requests ended"],
-		badge: ["# badge earned", "# badges earned"],
-		favoriteAdded: ["# favorite added", "# favorites added"],
-		favoriteRemoved: ["# favorite removed", "# favorites removed"],
-		groupJoined: ["Joined # community", "Joined # communities"],
-		groupLeft: ["No longer in # community", "No longer in # communities"],
-		avatar: ["# avatar change", "# avatar changes"],
-	}
+const BURST_LABELS: Partial<
+	Record<PeopleKind | ProfileField, readonly [string, string] | readonly [string, string, string, string]>
+> = {
+	followerAdded: ["# new follower", "# new followers"],
+	followerRemoved: ["# unfollowed you", "# unfollowed you", "# unfollowed them", "# unfollowed them"],
+	followingAdded: [
+		"You followed # person",
+		"You followed # people",
+		"They followed # person",
+		"They followed # people",
+	],
+	followingRemoved: [
+		"You unfollowed # person",
+		"You unfollowed # people",
+		"They unfollowed # person",
+		"They unfollowed # people",
+	],
+	friendAdded: ["# friend added", "# friends added"],
+	friendRemoved: ["# friend removed", "# friends removed"],
+	requestReceived: ["# friend request received", "# friend requests received"],
+	requestSent: ["# friend request sent", "# friend requests sent"],
+	requestDeclined: ["# friend request ended", "# friend requests ended"],
+	badge: ["# badge earned", "# badges earned"],
+	favoriteAdded: ["# favorite added", "# favorites added"],
+	favoriteRemoved: ["# favorite removed", "# favorites removed"],
+	groupJoined: ["Joined # community", "Joined # communities"],
+	groupLeft: ["No longer in # community", "No longer in # communities"],
+	avatar: ["# avatar change", "# avatar changes"],
+}
 
 export const burstLabel = (event: ActivityEvent, n: number, isOwn: boolean): string => {
 	const forms = isPeopleEvent(event)
@@ -101,7 +102,7 @@ export const burstLabel = (event: ActivityEvent, n: number, isOwn: boolean): str
 		return `${count(n)} changes`
 	}
 
-	const [one, many] = !isOwn && forms[2] ? [forms[2], forms[3]!] : [forms[0], forms[1]]
+	const [one, many] = !isOwn && forms.length === 4 ? [forms[2], forms[3]] : [forms[0], forms[1]]
 	return (n === 1 ? one : many).replace("#", count(n))
 }
 
