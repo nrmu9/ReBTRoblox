@@ -31,9 +31,7 @@ const showOwnAvatar = async (container: Element, standsFor: Element, userId: num
 		aria-roledescription="3D view"
 		aria-label="Avatar"
 	></div>`
-	stage.append(
-		rebuiltBadge("Roblox removed their avatar. ReBTRoblox rebuilt it from what they're wearing"),
-	)
+	stage.append(rebuiltBadge("Roblox removed their avatar. ReBTRoblox rebuilt it from what they're wearing"))
 	container.append(stage)
 
 	// Switching to 2D keeps the container and swaps what's in it.
