@@ -10,7 +10,6 @@ interface SearchItem {
 	assets?: unknown[]
 }
 
-/** The editor's own item, as it builds them from avatar-inventory. */
 type EditorItem = Record<string, unknown>
 
 interface EditorProps {

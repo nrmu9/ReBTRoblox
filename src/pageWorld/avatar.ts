@@ -7,7 +7,6 @@ import { fields, isElement, type PageFn } from "@/pageWorld/types"
 import type { Meta, Worn } from "@/features/avatar/adjustAccessories"
 import { AccessoryAssetTypeIds, LayeredClothingAssetTypeIds } from "@/engine/assetTypes"
 
-/** An asset as the avatar editor keeps it, unchecked. */
 interface EditorAsset {
 	id: number
 	name: string

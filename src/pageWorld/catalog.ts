@@ -3,7 +3,6 @@ import { contentScript } from "@/pageWorld/messaging"
 import { reactHook, type GlobalState } from "@/pageWorld/react"
 import { isElement, str } from "@/pageWorld/types"
 
-/** Roblox's ItemCard props, unchecked. */
 interface ItemCardProps {
 	type?: string
 	id?: number

@@ -2,7 +2,6 @@ import { defaultTabHash, tabPageOf, type TabPage, type TabPageMatch } from "@/fe
 import { settingValue } from "@/pageWorld/state"
 import type { SettingPath } from "@/platform/settings/types"
 
-// The setting, and the master switch that must be on.
 const CHOICES: Record<TabPage, [setting: SettingPath, master: SettingPath | null]> = {
 	inventory: ["inventory.defaultTab", "inventory.enabled"],
 	friends: ["profile.friendsTab", null],

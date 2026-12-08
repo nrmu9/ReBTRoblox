@@ -31,7 +31,6 @@ const requireObjects = (): CreateObjects => {
 /** The site's own jsx, which throws like a missing function would until its module loads. */
 const jsxOf = (objects: CreateObjects): Jsx => objects.jsx as Jsx
 
-/** Roblox's creation menu props, unchecked. */
 interface CreationMenuProps {
 	itemType?: unknown
 	updateItem?: unknown

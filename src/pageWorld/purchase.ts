@@ -39,7 +39,6 @@ interface Waiting {
 
 type Setter = (value: unknown) => void
 
-/** The item page app's props, unchecked. */
 interface ItemAppProps {
 	targetId: unknown
 	isBundle: unknown

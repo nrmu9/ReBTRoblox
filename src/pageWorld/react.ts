@@ -612,7 +612,6 @@ export const reactHook = {
 		return Array.isArray(result) ? result : null
 	},
 
-	/** Every match's path from element down. */
 	queryPathsAll(element: unknown, selectors: Query | readonly Query[], depth = 5): ReactElement[][] | null {
 		if (!isElement(element)) {
 			return null

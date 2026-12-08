@@ -35,7 +35,6 @@ interface ServerPage {
 
 const isServerPage = (json: unknown): json is ServerPage => Array.isArray(fields(json)?.["data"])
 
-/** Roblox's server list props, unchecked. */
 interface ServerListProps {
 	getGameServers?: unknown
 	type?: string

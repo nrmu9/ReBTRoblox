@@ -1,6 +1,5 @@
 // Shapes of the page's own objects, such as Roblox's React, Angular and globals, as far as this code reads them.
 
-/** One of the page's functions, called with whatever it was called with. */
 export type PageFn = (this: unknown, ...args: unknown[]) => unknown
 
 /** A Proxy apply trap: the original, its this, and its arguments, which the trap may change. */

@@ -5,7 +5,6 @@ import { contentScript } from "@/pageWorld/messaging"
 import { reactHook } from "@/pageWorld/react"
 import { fields, isElement, str } from "@/pageWorld/types"
 
-/** Whether this is already one of the wrappers made here. */
 const isWrapper = (element: unknown) =>
 	isElement(element) && !!str(element.props.className)?.startsWith("btr-wrapper-")
 

@@ -76,7 +76,6 @@ export const markEarlyPages = () => {
 export let IS_DEV_MODE = false
 export let selectedRobuxToCashOption: CashOption | null = null
 
-/** Sent by the content script as its setting values. */
 export const setPageSettings = (value: PageSettings) => {
 	pageSettings = value
 }

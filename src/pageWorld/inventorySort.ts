@@ -21,7 +21,6 @@ import {
 	type ItemsPage,
 } from "@/features/inventory/sortOrder"
 
-/** The list component's props, unchecked. */
 interface ListProps {
 	assets: unknown
 	assetsPager: unknown
