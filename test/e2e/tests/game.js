@@ -30,7 +30,7 @@ module.exports = {
 			".btr-game-main-container",
 			"#btr-description-wrapper",
 			"#btr-recommendations-wrapper",
-			...t.needsOwnRequests("#btr-subplaces"),
+			"#btr-subplaces",
 			".btr-badges-container",
 			".btr-compact-stats",
 			".btr-bookmark-toggle",
@@ -38,13 +38,7 @@ module.exports = {
 		await t.screenshot("about")
 
 		await t.click("#tab-store")
-		await t.expect(
-			t.needsOwnRequests(
-				".btr-store-controls",
-				".btr-store-search",
-				".btr-dev-products .btr-dev-product",
-			),
-		)
+		await t.expect([".btr-store-controls", ".btr-store-search", ".btr-dev-products .btr-dev-product"])
 		await t.screenshot("store")
 
 		await t.click("#tab-game-instances")

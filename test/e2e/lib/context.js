@@ -180,14 +180,6 @@ class Context {
 		)
 	}
 
-	/**
-	 * Selectors that need an answer to one of the extension's own requests. Firefox never shows those to
-	 * the tests, so in a replay there they get none.
-	 */
-	needsOwnRequests(...selectors) {
-		return this.browserName === "firefox" && this.mode === "replay" ? [] : selectors
-	}
-
 	/** Fails if any selector matches right now. */
 	async expectNone(selectors, { page = this.page } = {}) {
 		const list = Array.isArray(selectors) ? selectors : [selectors]

@@ -125,11 +125,6 @@ module.exports = [
 			await t.open("/users/161/profile")
 			await t.expectLoaded([".profile-header-buttons, .user-profile-header"])
 
-			// The outfits and their pictures come from the extension's own requests.
-			if (!t.needsOwnRequests(true).length) {
-				return
-			}
-
 			t.fake("thumbnails.roblox.com/v1/batch", removedOutfitPictures, { method: "POST" })
 			await t.page.addStyleTag({ content: ".cookie-banner-bg { display: none !important; }" })
 
@@ -167,11 +162,6 @@ module.exports = [
 			t.fake("apis.roblox.com/payments-gateway/v1/payment-sessions", {}, { method: "POST" })
 			await t.open("/catalog/48474313")
 			await t.expectLoaded([".btr-explorer-button"])
-
-			// The model, its icons and Studio's packages come from the extension's own requests.
-			if (!t.needsOwnRequests(true).length) {
-				return
-			}
 
 			const panel = ".btr-explorer-popover.visible"
 			await t.click(".btr-explorer-button")
@@ -403,11 +393,6 @@ module.exports = [
 			await t.open("/users/261/profile")
 			await t.expectLoaded([".btr-profile-games"])
 
-			// The experiences come from the extension's own requests.
-			if (!t.needsOwnRequests(true).length) {
-				return
-			}
-
 			await t.page.addStyleTag({ content: ".cookie-banner-bg { display: none !important; }" })
 			const section = ".btr-profile-games"
 			const nav = `${section} .btr-page-nav`
@@ -476,11 +461,6 @@ module.exports = [
 			await t.open("/home")
 			await t.expectLoaded(["#btr-fastsearch-container"])
 
-			// The rows come from the extension's own requests.
-			if (!t.needsOwnRequests(true).length) {
-				return
-			}
-
 			// Roblox's header can re-render while it still loads, closing its dropdown under a focused input.
 			await t.settle()
 
@@ -494,8 +474,9 @@ module.exports = [
 			const press = async (name, userId, button) => {
 				const input = await t.page.$("#navbar-universal-search input, .navbar-search input")
 				await input.click({ count: 3 })
-				// At once, so Roblox asks for suggestions once and not for every part typed.
-				await t.page.keyboard.sendCharacter(name)
+				// At once, so Roblox asks for suggestions once and not for every part typed. WebDriver BiDi's
+				// sendCharacter takes a single character, so the name goes in as one edit instead.
+				await input.evaluate((el, text) => document.execCommand("insertText", false, text), name)
 
 				const row = `#btr-fastsearch-container [data-key="user:${userId}"]`
 				// Measured in one go: rows redraw as results come in, so a found row may be gone a moment later.
@@ -569,10 +550,6 @@ module.exports = [
 			t.fake("friends.roblox.com/v1/users/261/followings/count", { json: { count: 0 } })
 			await t.open("/users/261/profile")
 			await t.expectLoaded([".btr-profile-description-content"])
-
-			if (!t.needsOwnRequests(true).length) {
-				return
-			}
 
 			const BIO_LINK = '.btr-profile-description-content a[href*="/communities/2"] .btr-rich-link-name'
 			await t.expect(BIO_LINK)
@@ -664,7 +641,7 @@ module.exports = [
 			await t.open("/catalog/6984740059")
 			await t.expectLoaded()
 
-			const rows = t.needsOwnRequests('[data-btr-fact="owned"]', '[data-btr-fact="equipped"]')
+			const rows = ['[data-btr-fact="owned"]', '[data-btr-fact="equipped"]']
 			await t.expect(rows)
 
 			for (const row of rows) {
@@ -689,10 +666,6 @@ module.exports = [
 			await t.open("/games/920587237")
 			await t.expectLoaded()
 			await t.click("#tab-store")
-
-			if (!t.needsOwnRequests(".btr-store-filter").length) {
-				return
-			}
 
 			const filter = "select.btr-store-filter:has(option[value^='shop:'])"
 			await t.expect(filter)
