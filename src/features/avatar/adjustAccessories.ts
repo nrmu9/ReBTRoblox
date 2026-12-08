@@ -62,7 +62,7 @@ interface Range {
 	max: number
 }
 
-/** By group (position, rotation, scale), then axis; Roblox may leave any out. */
+/** Keyed by group, such as position, then by axis. Roblox may leave any out. */
 type Bounds = Partial<Record<string, Partial<Record<string, Range>>>>
 
 const recordAt = (value: unknown, key: string): Record<string, unknown> => {
@@ -77,7 +77,7 @@ const DEFAULT_META = (): Meta => ({
 	version: 1,
 })
 
-/** avatar-rules gives the limits per type name without spaces, as xPosition and so on. */
+/** avatar-rules keys the limits by type name without spaces, like xPosition. */
 const readBounds = (rules: unknown): Record<string, Bounds> => {
 	const out: Record<string, Bounds> = {}
 	const lower = recordAt(rules, "accessoryRefinementLowerBounds")
@@ -129,7 +129,7 @@ const getBounds = () => (rulesPromise ??= orNull(api.avatar.rules()).then(readBo
 
 const EASE = "cubic-bezier(0.2, 0, 0, 1)"
 
-/** Slid by script: Firefox lacks interpolate-size, so CSS can't animate to height: auto. */
+/** Animated by script because Firefox lacks interpolate-size, so CSS can't animate to height: auto. */
 const slideOpen = (item: HTMLDetailsElement) => {
 	const panel = req(item, ".btr-adjust-panel")
 	let running: Animation | null = null
@@ -145,7 +145,7 @@ const slideOpen = (item: HTMLDetailsElement) => {
 			return
 		}
 
-		// From wherever a running slide got to, so a quick second click turns it around.
+		// Starts from where a running slide got to, so a quick second click reverses it.
 		const from = running ? panel.getBoundingClientRect().height : opening ? 0 : panel.offsetHeight
 		running?.cancel()
 		item.open = true

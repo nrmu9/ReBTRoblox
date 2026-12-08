@@ -42,9 +42,9 @@ interface InventoryList {
 	failed: boolean
 }
 
-// The most avatar-inventory gives per page; 200 is turned away.
+// The most avatar-inventory gives per page. It rejects 200.
 const PAGE_LIMIT = 120
-// Between pages, as RoValra paces the same scan.
+// Delay between pages, matching how RoValra paces the same scan.
 const PAGE_GAP = 150
 const CACHE_FOR = 15 * 60e3
 const CARDS_PER_STEP = 60
@@ -490,7 +490,7 @@ const mountSearch = (tabContent: HTMLElement, userId: number, signal: AbortSigna
 
 		const sort = sortSelect.value as InventorySort
 		const added = listFor("recentAdded")
-		// Roblox lists only what has been worn by that sort, so the rest follows.
+		// Roblox's list for that sort only has worn items, so the rest follow after.
 		const wornList = sort === "recentEquipped" ? listFor("recentEquipped") : null
 		const items = wornList ? wornFirst(wornList.items, added.items) : added.items
 

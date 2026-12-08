@@ -23,7 +23,9 @@ export interface OutfitStage {
 }
 
 const STILL_SIZE = 300
-// Roblox's outfit pictures use its 3D thumbnail's camera: 70°, 35° off the front toward up and the avatar's left, backed off until the sphere around every part's box fits.
+// Roblox's outfit pictures use its 3D thumbnail camera with a 70° field of view.
+// It looks from 35° off the front, up and toward the avatar's left.
+// It backs off until the sphere around every part's box fits.
 const FOV = 70
 const TILT = THREE.MathUtils.degToRad(FOV / 2)
 const ROTATION = new THREE.Euler(
@@ -43,7 +45,7 @@ const HEAD_MARGIN = 1.15
 const PARTICLE_FRAMES = 240
 
 const LOAD_TIMEOUT = 45e3
-// Counted from when the outfit's list came: deleted items take seconds of retries to give up.
+// Counted from when the outfit's list came. Deleted items take seconds of retries before they give up.
 const STAGE_PATIENCE = 4000
 const STILL_PATIENCE = 10e3
 const LAYERED_TIMEOUT = 15e3
@@ -64,8 +66,7 @@ const LINE_HEIGHT = 33
 
 const nextFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
 
-/** null when the browser gives no WebGL. */
-/** A still shares the given renderer. */
+/** Null when the browser gives no WebGL. A still shares the given renderer. */
 const createPreviewer = (sharedRenderer?: THREE.WebGLRenderer): AvatarPreviewer | null => {
 	let preview: AvatarPreviewer
 
@@ -89,7 +90,7 @@ const destroy = (preview: AvatarPreviewer) => {
 }
 
 /**
- * Resolves once the outfit is on and its layered clothing fitted, or patience after its list came.
+ * Resolves once the outfit is on and its layered clothing is fitted, or when patience runs out after its list came.
  * Items that fail, such as ones Roblox deleted, are left off.
  */
 const loadOutfit = async (preview: AvatarPreviewer, look: Look, patience = LOAD_TIMEOUT) => {
@@ -133,7 +134,7 @@ const loadOutfit = async (preview: AvatarPreviewer, look: Look, patience = LOAD_
 	}
 }
 
-/** Roblox's outfit picture of the avatar standing still, as its 3D thumbnail frames it; snug fits its height instead, as Roblox's 3D view does. */
+/** Frames the still avatar like Roblox's 3D thumbnail. Snug fits its height instead, like Roblox's 3D view. */
 const frameAvatar = (preview: AvatarPreviewer, snug = false): View => {
 	const { avatar, scene } = preview
 	const wasDisabled = !!avatar.animationsDisabled
@@ -157,7 +158,7 @@ const frameAvatar = (preview: AvatarPreviewer, snug = false): View => {
 	return { fov: FOV, rotation: ROTATION.clone(), zoom, focus: box.getCenter(new THREE.Vector3()) }
 }
 
-/** Roblox's headshot: the head face on from a little above, filling most of the picture. */
+/** Matches Roblox's headshot, with the head face on from a little above and filling most of the picture. */
 const frameHead = (preview: AvatarPreviewer): View => {
 	const { avatar, scene } = preview
 	const wasDisabled = !!avatar.animationsDisabled
@@ -177,7 +178,7 @@ const frameHead = (preview: AvatarPreviewer): View => {
 	return { fov: HEAD_FOV, rotation: HEAD_ROTATION.clone(), zoom, focus: box.getCenter(new THREE.Vector3()) }
 }
 
-// The stand and the ground's shadow; Roblox's pictures are the avatar alone, with no floor cutting off what hangs below it.
+// Hides the stand and the ground's shadow. Roblox's pictures show the avatar alone with no floor cutting off what hangs below it.
 const hideFloor = (preview: AvatarPreviewer) => {
 	for (const child of preview.scene.scene.children) {
 		if (child instanceof THREE.Mesh) {
@@ -198,7 +199,7 @@ const applyView = (preview: AvatarPreviewer, view: View) => {
 
 const stills = new Map<string, Promise<string | null>>()
 
-// One for all stills, as a new context and its shaders take longer than the picture.
+// Shared by all stills, since a new context and its shaders take longer than the picture itself.
 let stillRenderer: THREE.WebGLRenderer | null = null
 let stillsDrawing = 0
 let freeTimer: ReturnType<typeof setTimeout> | undefined
@@ -316,7 +317,7 @@ const drawWith = async (
 	try {
 		await loadOutfit(preview, look, STILL_PATIENCE)
 		scene.stop()
-		// Roblox fits a person's avatar picture to them, and an outfit's in the sphere around it.
+		// Roblox fits a person's avatar picture to the avatar, and an outfit's picture to the sphere around it.
 		applyView(
 			preview,
 			framing === "head" ? frameHead(preview) : frameAvatar(preview, look.type === "Player"),
@@ -339,7 +340,7 @@ const drawWith = async (
 	}
 }
 
-/** A picture of the look made by our own renderer, as a data url; null if it couldn't be made. */
+/** A picture of the look from our own renderer as a data URL. Null if it couldn't be made. */
 export const renderStill = (
 	look: Look,
 	framing: Framing = "body",
@@ -530,15 +531,15 @@ const controlStage = (preview: AvatarPreviewer, stage: HTMLElement, home: View, 
 }
 
 /**
- * Builds the outfit in 3D inside stage, to turn, zoom and move. null if it can't show; aborting the
- * signal frees its WebGL context, and onLost runs if the browser takes the context for good.
+ * Builds the outfit in 3D inside stage to turn, zoom and move. Null if it can't show.
+ * Aborting the signal frees its WebGL context. onLost runs if the browser takes the context for good.
  */
 export const showOutfitStage = async (
 	stage: HTMLElement,
 	look: Look,
 	signal: AbortSignal,
 	onLost: () => void,
-	/** As Roblox's own 3D view: no floor, and the avatar filling the view. */
+	/** Like Roblox's own 3D view, with no floor and the avatar filling the view. */
 	{ bare = false }: { bare?: boolean } = {},
 ): Promise<OutfitStage | null> => {
 	const preview = signal.aborted ? null : createPreviewer()

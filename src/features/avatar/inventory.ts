@@ -73,7 +73,7 @@ const outfitAssets = (detail: unknown): OutfitAsset[] =>
 			)
 		: []
 
-/** One avatar-inventory entry: item type 1 is an asset, 2 a bundle the editor wears as an outfit. */
+/** Item type 1 is an asset. Type 2 is a bundle the editor wears as an outfit. */
 export const parseInventoryItem = (entry: unknown): InventoryItem | null => {
 	if (!isRecord(entry) || !isId(entry["itemId"]) || !isRecord(entry["itemCategory"])) {
 		return null
@@ -188,7 +188,7 @@ export const filterItems = (
 	})
 }
 
-/** Name order sorts the list Roblox gave; the other sorts are the order it came in. */
+/** Only name order re-sorts the list. The other sorts keep the order Roblox gave. */
 export const sortItems = (items: readonly InventoryItem[], sort: InventorySort): InventoryItem[] =>
 	sort === "name"
 		? items.toSorted((a, b) =>

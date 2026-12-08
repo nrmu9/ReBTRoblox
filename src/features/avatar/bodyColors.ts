@@ -6,7 +6,7 @@ import { isRecord } from "@/api/check"
 import { on } from "@/dom/events"
 import { findAll, req } from "@/dom/query"
 
-// Roblox's keys end in this, such as headColor3; the inputs are named without it.
+// Roblox's keys end in this, like headColor3. The inputs are named without it.
 const COLOR_SUFFIX = "Color3"
 const INPUT_PREFIX = "btr-color-"
 
@@ -21,7 +21,7 @@ const listenForEditorChanges = () => {
 	}
 }
 
-/** The avatar's body colours as hex, by part ("headColor3" and so on). */
+/** The avatar's body colours as hex, keyed by part like headColor3. */
 const colorsOf = (json: unknown): Record<string, string> => {
 	const colors = isRecord(json) && isRecord(json["bodyColor3s"]) ? json["bodyColor3s"] : {}
 	return Object.fromEntries(

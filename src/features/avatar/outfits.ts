@@ -17,7 +17,7 @@ export interface AvatarLook {
 	assets: { id: number; meta?: unknown }[]
 }
 
-// Roblox caps a page at 50; the bound stops a looping token from going on forever.
+// Roblox caps a page at 50. The page bound stops a looping cursor from going on forever.
 const OUTFITS_PER_PAGE = 50
 const MAX_OUTFIT_PAGES = 20
 
@@ -31,7 +31,7 @@ const BODY_PARTS = [
 ]
 const SCALES = ["height", "width", "head", "depth", "proportion", "bodyType"]
 
-/** Saved outfits only, as the editor's Creations lists them, each page also given as it comes; null if one failed. */
+/** Saved outfits only, as the editor's Creations lists them. Each page is also passed on as it comes. Null if one failed. */
 export const getOutfits = (
 	userId: number,
 	onItems?: (outfits: readonly Outfit[]) => void,

@@ -16,12 +16,12 @@ export interface OutfitDialog {
 	/** Aborts once the dialog has closed. */
 	signal: AbortSignal
 	setTitle(title: string): void
-	/** Shows the back arrow, which runs this, as does Escape; null hides it. */
+	/** Shows the back arrow, which runs this along with Escape. Null hides it. */
 	setBack(back: (() => void) | null): void
 	close(): void
 }
 
-/** Why a card shows our picture: Roblox blocked its own, or never made one. */
+/** Why a card shows our picture. Roblox either blocked its own or never made one. */
 export type MissingImage = "removed" | "missing"
 
 export type StageState = "loading" | "ready" | "failed"
@@ -64,7 +64,7 @@ export const openOutfitDialog = (title: string): OutfitDialog => {
 			back = next
 			backButton.hidden = !next
 			stopEscape?.()
-			// Newer than the dialog's own, so Escape goes back first and closes after.
+			// Registered after the dialog's own, so Escape goes back first and closes after.
 			stopEscape = next ? onEscape(() => back?.(), lifetime.signal) : null
 		},
 		close: () => void shown.close(),
@@ -76,7 +76,7 @@ export const dialogMessage = (text: string): HTMLElement =>
 
 export const outfitGrid = (): HTMLElement => html`<ul class="btr-outfit-grid"></ul>`
 
-/** The name as its owner typed it; Roblox allows ones that are only spaces. */
+/** Roblox allows names that are only spaces. */
 export const outfitName = (name: string): string => (name.trim() ? name : "Untitled outfit")
 
 type CardThumb = Extract<ThumbType, "Outfit" | "Avatar" | "Asset">
@@ -157,7 +157,7 @@ export interface Stage {
 	onReset(reset: () => void): void
 }
 
-/** Where the outfit turns in 3D; until then, and if it can't, its picture. */
+/** Where the outfit turns in 3D. Its picture shows until then, or for good if 3D can't load. */
 export const outfitStage = (outfit: Outfit, picture: string | null): Stage => {
 	const element = html`<div
 		class="btr-outfit-stage bg-shift-200 radius-medium"
@@ -256,7 +256,7 @@ export const createRebuilder = (root: HTMLElement, signal: AbortSignal) => {
 		void next()
 	}
 
-	// A card off the page, as while an outfit is open, counts as out of view.
+	// A card off the page counts as out of view, such as while an outfit is open.
 	const observer = new IntersectionObserver(
 		(entries) => {
 			entries.forEach((entry) => {
