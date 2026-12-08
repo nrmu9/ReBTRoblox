@@ -22,7 +22,7 @@ import { req } from "@/dom/query"
 const SORT_SETTING = "gamedetails.badgeSortBy"
 const GRID_SETTING = "gamedetails.badgeGrid"
 
-// Roblox's list starts with three; a grid has room for a few rows of them.
+// Roblox's list starts with three. A grid has room for a few rows of them.
 const FIRST_SHOWN = { list: 3, grid: 12 }
 const SHOW_MORE = { list: 15, grid: 24 }
 

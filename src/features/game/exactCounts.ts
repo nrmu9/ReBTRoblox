@@ -17,7 +17,7 @@ const exactText = (value: unknown) => {
 	return typeof number === "number" && Number.isSafeInteger(number) ? formatNumber(number) : null
 }
 
-/** Votes carry the exact number in their title attribute; visits take one games API call. */
+/** Votes carry the exact number in their title attribute. Visits take one games API call. */
 export const exactCountsFeature = defineFeature({
 	id: "exactCounts",
 	settings: ["gamedetails.enabled", "gamedetails.exactCounts"],
@@ -39,7 +39,7 @@ export const exactCountsFeature = defineFeature({
 			return
 		}
 
-		// Roblox asks for the game's details itself; that answer carries the visits.
+		// Roblox asks for the game's details itself, and that answer carries the visits.
 		const json = await waitForRobloxResponse(
 			(url, json) =>
 				url.includes("games.roblox.com/v1/games?universeIds=") && !!gameIn(json, universeId),

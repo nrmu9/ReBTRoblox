@@ -80,7 +80,7 @@ export const showDiscount = (price: HTMLElement, discount: Discount) => {
 	const old = html`<span class="btr-sale-was">${formatNumber(discount.original)}</span>`
 	price.append(old, off)
 
-	// Dropped whole, as it's still in the title, on a card too narrow for all of it.
+	// Dropped whole on a card too narrow for all of it, since it's still in the title.
 	oldPrices.set(price, old)
 	;(priceSizes ??= new ResizeObserver(fitPrices)).observe(price)
 }
@@ -184,7 +184,7 @@ const addPassFilter = (list: HTMLElement, passes: StorePass[], signal: AbortSign
 		for (let index = 0; index < list.children.length; index++) {
 			const card = list.children[index] as HTMLElement
 			const id = passIdOf(card)
-			// Roblox lists the passes for sale; ones it lists that the API missed stay as they are.
+			// Roblox lists the passes for sale. Ones it lists that the API missed stay as they are.
 			const pass = byId.get(id) ?? { id, price: 0, forSale: true }
 			card.hidden = !matchesSaleFilter(pass, picked, discounts)
 		}

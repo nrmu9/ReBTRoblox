@@ -153,9 +153,9 @@ const fillPane = (pane: HTMLElement, places: UniversePlace[], withSort: boolean)
 	pane.replaceChildren(content)
 }
 
-/** Roblox's own handler does the same once bound; any other tab closes this one through it. */
+/** Roblox's own handler does the same once bound. Any other tab closes this one through it. */
 const openTab = (tab: HTMLElement, pane: HTMLElement) => {
-	// Array.prototype, not for...of: Firefox content scripts can't iterate page DOM lists.
+	// Array.prototype rather than for...of, since Firefox content scripts can't iterate page DOM lists.
 	for (const active of [tab, pane]) {
 		Array.prototype.forEach.call(active.parentElement?.children ?? [], (other: Element) =>
 			other.classList.toggle("active", other === active),

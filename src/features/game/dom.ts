@@ -1,7 +1,7 @@
 import type { FeatureContext } from "@/runtime/define"
 import { isId } from "@/platform/pageInput"
 
-/** Roblox's game page, as the game page features find it. */
+/** Selectors for Roblox's game page. */
 export const GAME = {
 	page: "#content > #game-detail-page",
 	meta: "#game-detail-meta-data",
@@ -18,7 +18,6 @@ export const GAME = {
 	mainContainer: ".btr-game-main-container",
 } as const
 
-/** The place id from the address. */
 export const routePlaceId = ({ params }: FeatureContext): number => Number.parseInt(params[0] ?? "", 10)
 
 /** Roblox's meta element, which carries the universe and root place ids. */

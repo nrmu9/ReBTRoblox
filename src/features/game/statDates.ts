@@ -29,7 +29,7 @@ export const showStatDate = (label: HTMLElement, value: string) => {
 	label.replaceChildren(day, html`<span class="btr-stat-time">${time}</span>`)
 }
 
-/** Exact dates, or else Created keeps its day and Updated reads as time since, with the full date on hover. */
+/** Exact dates. Otherwise Created keeps its day and Updated shows the time since, with the full date on hover. */
 export const setStatDate = (label: HTMLElement, stat: StatDate, value: string, exact: boolean) => {
 	if (exact) {
 		showStatDate(label, value)

@@ -99,7 +99,7 @@ export type ProductSort = keyof typeof PRODUCT_SORTS
 const byName = (a: { name: string }, b: { name: string }) =>
 	a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" })
 
-/** Ties keep Roblox's order; off sale products go last when sorting by price. */
+/** Ties keep Roblox's order. Off sale products go last when sorting by price. */
 export const sortProducts = (products: readonly DevProduct[], sort: ProductSort): DevProduct[] => {
 	const price = (product: DevProduct) => (product.forSale ? product.price : null)
 

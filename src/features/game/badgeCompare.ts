@@ -12,10 +12,10 @@ import { getBadges } from "@/features/game/badgeList"
 import { badgeIdOfUrl, compareSummary, earnedLabel, earnedTitle } from "@/features/badges/earned"
 import { clockFormat } from "@/util/clock"
 
-// Rows that show together, as See More adds them, are asked about together.
+// Rows that appear together, such as from See More, are looked up together.
 const GATHER_WAIT = 20
 
-// Past this many badges the count would take too many calls; the rows still get marked as they show.
+// Past this many badges the count would take too many calls. The rows still get marked as they show.
 const SUMMARY_MAX = 500
 
 interface Target {
@@ -25,7 +25,7 @@ interface Target {
 
 const rowBadgeId = (row: HTMLElement) => badgeIdOfUrl(find(row, ".badge-image>a")?.getAttribute("href") ?? "")
 
-/** "Name: Earned Dec 4, 2026" with a tick, or "Name: Not earned"; the grid drops the name. */
+/** "Name: Earned Dec 4, 2026" with a tick, or "Name: Not earned". The grid drops the name. */
 const compareLine = (name: string, date: Awarded) => {
 	const line = html`<div class="btr-badge-compare-line text-label">
 		<span class="btr-badge-compare-text"

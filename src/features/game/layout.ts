@@ -7,7 +7,7 @@ import { formatUrlName } from "@/util"
 import { redirectEvents } from "@/dom/elements"
 import { on } from "@/dom/events"
 
-// Servers first, the description in its own box, and the about tab's rest below it.
+// Servers first, then the description in its own box, then the rest of the about tab.
 
 /** Wraps the description and recommendations so the layout can move them out of React's tree. */
 export const gameReactHooksFeature = defineFeature({

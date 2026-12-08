@@ -48,7 +48,7 @@ const addExplorer = async (placeId: number, menu: HTMLElement, list: HTMLElement
 	})
 }
 
-/** Only the games you can edit have Edit in their ... menu, and those get Download and Explorer. */
+/** Only games you can edit have Edit in their ... menu. Those get Download and Explorer. */
 export const placeDownloadFeature = defineFeature({
 	id: "placeDownload",
 	pages: "gamedetails",

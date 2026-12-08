@@ -23,7 +23,7 @@ const text = (...values: unknown[]): string => {
 	return typeof found === "string" ? found : ""
 }
 
-/** Disabled badges are left out, as Roblox's own list leaves them out. */
+/** Disabled badges are left out to match Roblox's own list. */
 export const parseBadges = (list: unknown): GameBadge[] => {
 	if (!Array.isArray(list)) {
 		return []

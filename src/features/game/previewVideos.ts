@@ -1,7 +1,7 @@
 import { defineFeature } from "@/runtime/define"
 import { GAME } from "@/features/game/dom"
 
-/** The carousel can't turn autoplay off, so a first play not from using it is paused. */
+/** The carousel can't turn autoplay off, so a first play the user didn't start is paused. */
 export const pausePreviewVideosFeature = defineFeature({
 	id: "pausePreviewVideos",
 	settings: ["gamedetails.enabled", "gamedetails.previewVideos"],

@@ -54,7 +54,7 @@ class LiveCount {
 			return
 		}
 
-		// From what is on screen, which is partway there when a new value comes mid-count.
+		// Starts from what is on screen, which is partway there when a new value arrives mid-count.
 		const from = this.shown ?? value
 		this.target = value
 		cancelAnimationFrame(this.frame)

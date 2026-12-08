@@ -45,7 +45,7 @@ export const parseEvents = (json: unknown): GameEvent[] =>
 		},
 	)
 
-/** Newest start first, the day each card shows; Roblox's list can repeat events across its pages. */
+/** Newest start first, which is the day each card shows. Roblox's list can repeat events across its pages. */
 export const pastEvents = (events: readonly GameEvent[], now: number): GameEvent[] => {
 	const seen = new Set<string>()
 

@@ -48,7 +48,7 @@ export const statDatesFeature = defineFeature({
 
 		const exact = ctx.settings.get("gamedetails.exactDates")
 
-		// Told apart by value, as labels are localized; Created (signed in only) precedes Updated.
+		// Told apart by value since labels are localized. Created only shows when signed in and comes before Updated.
 		// Array.prototype.filter, as Firefox content scripts can't iterate page DOM lists.
 		const dateStats = (lead: HTMLElement): HTMLElement[] =>
 			Array.prototype.filter.call(

@@ -55,7 +55,7 @@ const positiveId = (value: unknown): number | null =>
 
 const text = (value: unknown): string => (typeof value === "string" ? value.trim() : "")
 
-/** The first of these fields that is set, as `a ?? b ?? c` read them. */
+/** The first of these fields that is set, like `a ?? b ?? c`. */
 const either = (entry: unknown, ...keys: string[]): unknown => {
 	for (const key of keys) {
 		const value = field(entry, key)

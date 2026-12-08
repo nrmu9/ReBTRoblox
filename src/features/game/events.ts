@@ -11,16 +11,16 @@ import { eventDay, eventTimeRange, parseEvents, pastEvents, type GameEvent } fro
 import { on } from "@/dom/events"
 import { req } from "@/dom/query"
 
-/** Past events read at most. */
+/** The most past events read. */
 const PAST_LIMIT = 40
 const DESCRIPTION = "#btr-description-wrapper, .game-description-container"
 const DESCRIPTION_WAIT = 3000
 const ROBLOX_EVENTS = ".virtual-event-game-details-container:not(.btr-past-events)"
-/** Below this width Roblox shows its events two to a row, else three. */
+/** Below this width Roblox shows two events per row instead of three. */
 const NARROW = 900
 /** See More adds this many rows. */
 const MORE_ROWS = 2
-/** Counts are asked one at a time, this far apart. */
+/** Counts are fetched one at a time with this gap between them. */
 const COUNT_SPACING = 250
 
 const counts = new Map<string, Promise<number | null>>()
