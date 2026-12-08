@@ -31,7 +31,6 @@ const bundle = (files, target, out) =>
 		outExtension: { ".js": ".mjs" },
 		target: `node${NODE_MAJOR}`,
 		alias: { "@": path.join(ROOT, "src") },
-		inject: [path.join(TESTS, "setup.js")],
 		// The background's view: unit tests reach code that branches on it.
 		define: defines({ target, background: true }),
 		logLevel: "error",
@@ -52,6 +51,9 @@ const run = async () => {
 			process.execPath,
 			[
 				"--test",
+				// Preloaded, as bundled into each file it could run after the shared code that reads its globals.
+				"--require",
+				path.join(TESTS, "setup.js"),
 				`--test-concurrency=${CONCURRENCY}`,
 				...targets.flatMap((target) =>
 					files.map((file) => path.join(out, target, file.replace(/\.ts$/, ".mjs"))),
