@@ -18,19 +18,19 @@ const CHEVRONS = { small: "size-400", medium: "size-500" } as const satisfies Re
 const TRIGGER = `relative clip group/interactable outline-none ${INPUT_BOX} flex items-center justify-between width-full cursor-pointer content-default padding-x-medium`
 const DISABLED = ["opacity-[0.5]", "pointer-events-none"]
 
-export interface DropdownChoice {
-	value: string
+export interface DropdownChoice<V extends string = string> {
+	value: V
 	label: string
 }
 
-export interface DropdownOptions {
+export interface DropdownOptions<V extends string = string> {
 	/** Read out as its name. */
 	label: string
-	choices?: readonly DropdownChoice[]
-	value?: string
+	choices?: readonly DropdownChoice<V>[]
+	value?: NoInfer<V>
 	size?: DropdownSize
 	className?: BtrClass
-	onChange?: (value: string) => void
+	onChange?: (value: V) => void
 }
 
 export type DropdownForOptions = Omit<DropdownOptions, "choices" | "value"> & {
@@ -39,17 +39,25 @@ export type DropdownForOptions = Omit<DropdownOptions, "choices" | "value"> & {
 	layer?: HTMLElement
 }
 
-export interface Dropdown {
+export interface Dropdown<V extends string = string> {
 	/** The trigger's box to place. The trigger fills its width. */
 	element: HTMLElement
 	/** Holds the choices and the value and fires change. Never shown. */
 	select: HTMLSelectElement
 	trigger: HTMLButtonElement
 	/** Replaces the choices, keeping the value when it is still one of them. */
-	setChoices(choices: readonly DropdownChoice[]): void
+	setChoices(choices: readonly DropdownChoice<V>[]): void
+	/** The picked choice, or null while the select holds none of them. */
+	value(): V | null
 	/** Shows a value set on the select from code, which fires no event. */
 	sync(): void
 }
+
+/** A choice per entry of labels, in their order. */
+export const labelChoices = <V extends string>(labels: Readonly<Record<V, string>>): DropdownChoice<V>[] =>
+	Object.keys(labels)
+		.filter((value): value is V => Object.hasOwn(labels, value))
+		.map((value) => ({ value, label: labels[value] }))
 
 let lists = 0
 
@@ -274,6 +282,7 @@ export const dropdownFor = (select: HTMLSelectElement, options: DropdownForOptio
 		element,
 		select,
 		trigger,
+		value: () => select.value,
 		setChoices(choices) {
 			const value = select.value
 			select.replaceChildren(
@@ -296,16 +305,41 @@ export const dropdownFor = (select: HTMLSelectElement, options: DropdownForOptio
 }
 
 /** Roblox Foundation's dropdown with its own select. */
-export const dropdown = (options: DropdownOptions): Dropdown => {
+export const dropdown = <V extends string>(options: DropdownOptions<V>): Dropdown<V> => {
+	const { choices: first = [], value: initial, onChange, ...rest } = options
 	const select = document.createElement("select")
-	const shown = dropdownFor(select, options)
-	shown.element.append(select)
-	shown.setChoices(options.choices ?? [])
+	let choices = first
 
-	if (options.value !== undefined) {
-		select.value = options.value
+	const value = () => choices.find((choice) => choice.value === select.value)?.value ?? null
+
+	const shown = dropdownFor(select, {
+		...rest,
+		...(onChange
+			? {
+					onChange: () => {
+						const picked = value()
+
+						if (picked !== null) {
+							onChange(picked)
+						}
+					},
+				}
+			: {}),
+	})
+	shown.element.append(select)
+	shown.setChoices(choices)
+
+	if (initial !== undefined) {
+		select.value = initial
 		shown.sync()
 	}
 
-	return shown
+	return {
+		...shown,
+		value,
+		setChoices(next) {
+			choices = next
+			shown.setChoices(next)
+		},
+	}
 }

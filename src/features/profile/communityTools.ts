@@ -13,6 +13,7 @@ import {
 import { on } from "@/dom/events"
 import { findAll } from "@/dom/query"
 import { textInput } from "@/ui/input"
+import type { Dropdown } from "@/ui/dropdown"
 
 export interface CommunityCard extends Community {
 	element: HTMLElement
@@ -40,10 +41,10 @@ export const addCommunityControls = (
 	element.append(box)
 
 	// Default order until the sort arrives.
-	let sort: HTMLSelectElement | null = null
+	let sort: Dropdown<CommunitySort> | null = null
 
 	const apply = () => {
-		const ordered = sortCommunities(cards(), (sort?.value ?? "default") as CommunitySort)
+		const ordered = sortCommunities(cards(), sort?.value() ?? "default")
 		const visible: HTMLElement[] = []
 
 		for (const card of ordered) {
@@ -62,16 +63,16 @@ export const addCommunityControls = (
 	on(filter, "input", apply)
 	header.append(element)
 
-	void import("@/ui/dropdown").then(({ dropdown }) => {
+	void import("@/ui/dropdown").then(({ dropdown, labelChoices }) => {
 		const picker = dropdown({
 			label: "Sort communities",
 			size: "small",
 			className: "btr-community-sort",
-			choices: Object.entries(COMMUNITY_SORTS).map(([value, label]) => ({ value, label })),
+			choices: labelChoices(COMMUNITY_SORTS),
 		})
 
-		sort = picker.select
-		on(sort, "change", apply)
+		sort = picker
+		on(picker.select, "change", apply)
 		element.append(picker.element)
 	})
 }
