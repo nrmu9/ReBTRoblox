@@ -54,6 +54,8 @@ export const readCatalogItem = shape({
 	/** Such as "Limited" or "Collectible". */
 	itemRestrictions: opt(list(str), []),
 	bundledItems: opt(list(readBundledItem), []),
+	/** Whether the signed in user owns it. */
+	owned: opt(bool, false),
 })
 
 export type CatalogItem = Read<typeof readCatalogItem>

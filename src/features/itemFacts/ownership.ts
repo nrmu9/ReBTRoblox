@@ -1,3 +1,4 @@
+import type { CatalogItem } from "@/api/endpoints/catalog"
 import { SETTINGS } from "@/platform/settings"
 import type { ItemRef } from "@/features/hiddenPages/paths"
 import { refreshInventoryTimes } from "@/features/itemFacts/inventory"
@@ -6,7 +7,7 @@ import { type ShowFact, formatFactDate } from "@/features/itemFacts/rows"
 import { loggedInUserPromise } from "@/runtime/user"
 import { AvatarItemType } from "@/api/enums"
 
-const inventoryKeyOf = (item: ItemRef, details: Record<string, unknown>): string | null => {
+const inventoryKeyOf = (item: ItemRef, details: CatalogItem): string | null => {
 	if (item.type === "Asset") {
 		return inventoryKey(AvatarItemType.Asset, item.id)
 	}
@@ -18,13 +19,13 @@ const inventoryKeyOf = (item: ItemRef, details: Record<string, unknown>): string
 
 export const showOwnership = async (
 	item: ItemRef,
-	details: Record<string, unknown> | null,
+	details: CatalogItem | null,
 	show: ShowFact,
 	signal: AbortSignal,
 ) => {
 	const wantsOwned = SETTINGS.get("itemdetails.ownedSince")
 	const wantsEquipped = SETTINGS.get("itemdetails.lastEquipped")
-	const key = details?.["owned"] === true ? inventoryKeyOf(item, details) : null
+	const key = details?.owned ? inventoryKeyOf(item, details) : null
 
 	if (!key || !(wantsOwned || wantsEquipped)) {
 		return

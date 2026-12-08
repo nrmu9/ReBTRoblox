@@ -200,6 +200,7 @@ test("single answers are checked before anything reads them", () => {
 	assert.equal(parse("economy.assetDetails", { TargetId: 0, AssetId: 6516141723 })?.constructor, Object)
 	assert.equal(parse("economy.assetDetails", { errors: [] }), null)
 	assert.equal(parse("store.passInfo", { TargetId: 0 }), null)
+	assert.equal(endpointOf("catalog.item").parse({ id: 4, owned: true })?.owned, true)
 	assert.equal(parse("events.going", { counters: { going: 31 } }), 31)
 	assert.equal(parse("premium.isMember", true), true)
 	assert.equal(parse("messages.unreadCount", { count: 3 }), 3)
