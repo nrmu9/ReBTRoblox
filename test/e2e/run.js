@@ -140,17 +140,20 @@ class ChromeRun {
 		}
 	}
 
+	/** Runs fn in the service worker. */
+	async inBackground(fn, ...args) {
+		try {
+			return await (await this.worker()).evaluate(fn, ...args)
+		} catch {
+			// The worker was stopped and started again since.
+			this.workerHandle = null
+			return (await this.worker()).evaluate(fn, ...args)
+		}
+	}
+
 	/** chrome.storage.local through the service worker. */
 	extensionStorage() {
-		const run = async (fn, ...args) => {
-			try {
-				return await (await this.worker()).evaluate(fn, ...args)
-			} catch {
-				// The worker was stopped and started again since.
-				this.workerHandle = null
-				return (await this.worker()).evaluate(fn, ...args)
-			}
-		}
+		const run = (fn, ...args) => this.inBackground(fn, ...args)
 
 		return {
 			get: (key) => run((key) => chrome.storage.local.get(key).then((data) => data[key]), key),
@@ -386,7 +389,14 @@ const runBrowser = async (browserName, tests, recordings) => {
 		const version = await browser.version()
 		console.log(`\n${browserName} (${version}), ${mode}, ${tests.length} test(s), ${jobs} at a time`)
 
-		const queue = [...tests]
+		// Firefox's add-on storage can't be cleared from here, so tests that need it empty run first, alone.
+		for (const test of tests.filter((candidate) => candidate.freshStorage)) {
+			const result = await runTest(test, run, network, recordings)
+			results.push(result)
+			report(result)
+		}
+
+		const queue = tests.filter((test) => !test.freshStorage)
 		const worker = async () => {
 			for (let test = queue.shift(); test; test = queue.shift()) {
 				const result = await runTest(test, run, network, recordings)
@@ -398,7 +408,10 @@ const runBrowser = async (browserName, tests, recordings) => {
 		await Promise.all(Array.from({ length: Math.min(jobs, tests.length) }, worker))
 
 		// A busy machine makes pages run late. A test that then passes alone failed on timing, not on a bug.
-		const failedTogether = results.filter((result) => result.problems.length)
+		const failedTogether = results.filter(
+			(result) =>
+				result.problems.length && !tests.find((test) => test.name === result.name)?.freshStorage,
+		)
 		if (mode === "replay" && retry && jobs > 1 && failedTogether.length) {
 			console.log(`  again, one at a time: ${failedTogether.map((result) => result.name).join(", ")}`)
 

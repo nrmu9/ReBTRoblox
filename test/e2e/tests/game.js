@@ -1,5 +1,7 @@
 "use strict"
 
+const { fakeJoins } = require("../lib/joins")
+
 // A game page and its Store and Servers tabs.
 
 const FAKE_VERSION = 4242
@@ -18,11 +20,7 @@ const JOIN = {
 module.exports = {
 	name: "game",
 	async run(t) {
-		const joins = t.fake(
-			"https://gamejoin.roblox.com/v1/join-game-instance",
-			{ json: JOIN },
-			{ method: "POST" },
-		)
+		const joins = fakeJoins(t, 6516141723, JOIN)
 
 		await t.open("/games/6516141723")
 		await t.expectLoaded([

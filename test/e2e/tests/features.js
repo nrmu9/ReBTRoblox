@@ -2,6 +2,8 @@
 
 // Features checked by using them, past their parts showing up.
 
+const { fakeJoins } = require("../lib/joins")
+
 // A row's link only counts if the press lands on it. The page stays put, as navigating would need recordings.
 const catchOpens = (page) =>
 	page.evaluate(() => {
@@ -657,11 +659,7 @@ module.exports = [
 		async run(t) {
 			t.fake("apis.roblox.com/payments-gateway/v1/payment-sessions", {}, { method: "POST" })
 			// Server details come from asking gamejoin to join, which counts as a write.
-			t.fake(
-				"https://gamejoin.roblox.com/v1/join-game-instance",
-				{ json: { status: 0 } },
-				{ method: "POST" },
-			)
+			fakeJoins(t, 920587237, { status: 0 })
 
 			await t.open("/games/920587237")
 			await t.expectLoaded()
@@ -692,6 +690,8 @@ module.exports = [
 	{
 		// Our dialog stands in for Roblox's only for Plus accounts, so the account's Plus is faked.
 		name: "send-robux-dialog",
+		// Profile visits keep the viewer's real Plus state for half an hour.
+		freshStorage: true,
 		async run(t) {
 			const RECIPIENT = "261"
 
@@ -753,6 +753,131 @@ module.exports = [
 
 			if (sends.length) {
 				t.fail("the dialog started a transfer before Send was pressed")
+			}
+		},
+	},
+	{
+		// The servers come from the viewer's activity history, which only Chrome's service worker reaches.
+		name: "recent-servers",
+		async run(t) {
+			if (!t.run.inBackground) {
+				return
+			}
+
+			const PLACE = 606849621
+			const RUNNING = "4f0c8a1e-0000-4000-8000-000000000001"
+			const ENDED = "4f0c8a1e-0000-4000-8000-000000000002"
+
+			const looked = new Set()
+			fakeJoins(t, PLACE, (asked) => {
+				looked.add(asked.gameId)
+				return asked.gameId === RUNNING
+					? {
+							status: 2,
+							joinScript: { UdmuxEndpoints: [{ Address: "128.116.1.10" }], PlaceId: PLACE },
+						}
+					: asked.gameId === ENDED
+						? { status: 5 }
+						: { status: 0 }
+			})
+
+			await t.open(`/games/${PLACE}`)
+			await t.expectLoaded()
+
+			const viewer = Number(
+				await t.page.$eval('meta[name="user-data"]', (meta) => meta.getAttribute("data-userid")),
+			)
+			const now = Date.now()
+			const visit = (gameId, hoursAgo) => ({
+				userId: viewer,
+				type: 2,
+				from: now - hoursAgo * 3600e3,
+				to: now - (hoursAgo - 1) * 3600e3,
+				placeId: PLACE,
+				gameId,
+			})
+
+			const added = await t.run.inBackground(
+				(records) =>
+					new Promise((resolve, reject) => {
+						const open = indexedDB.open("rebtroblox-activity")
+						open.onerror = () => reject(open.error)
+						// The first load asked for the history, which made the background create the database.
+						open.onsuccess = () => {
+							const db = open.result
+							if (!db.objectStoreNames.contains("presence")) {
+								db.close()
+								reject(new Error("the activity database doesn't exist yet"))
+								return
+							}
+							const tx = db.transaction("presence", "readwrite")
+							const ids = []
+							for (const record of records) {
+								tx.objectStore("presence").add(record).onsuccess = (ev) =>
+									ids.push(ev.target.result)
+							}
+							tx.oncomplete = () => {
+								db.close()
+								resolve(ids)
+							}
+							tx.onerror = () => reject(tx.error)
+						}
+					}),
+				[visit(ENDED, 5), visit(RUNNING, 2)],
+			)
+
+			try {
+				await t.open(`/games/${PLACE}`)
+				await t.expectLoaded()
+				await t.click("#tab-game-instances")
+				await t.expect(".btr-recent-servers .rbx-public-game-server-item")
+				await t.page.waitForFunction(
+					() =>
+						[...document.querySelectorAll(".btr-recent-servers .rbx-game-status")].every(
+							(status) => !status.textContent.includes("Checking"),
+						),
+					{ timeout: t.run.waitTimeout, signal: t.signal },
+				)
+
+				const cards = await t.page.$$eval(
+					".btr-recent-servers .rbx-public-game-server-item",
+					(items) =>
+						items.map((item) => ({
+							status: item.querySelector(".rbx-game-status").textContent,
+							disabled: item.querySelector("button").disabled,
+						})),
+				)
+
+				if (cards.length !== 2) {
+					t.fail(`${cards.length} recent servers show, not the 2 visited`)
+				}
+				if (!cards[0]?.status.includes("Still running") || cards[0].disabled) {
+					t.fail(`the newest server reads "${cards[0]?.status}", not a running one to join`)
+				}
+				if (!cards[1]?.status.includes("Ended") || !cards[1].disabled) {
+					t.fail(`the older server reads "${cards[1]?.status}", not an ended one`)
+				}
+				if (!cards.every((card) => /Joined .+\nPlayed /.test(card.status))) {
+					t.fail("a recent server is missing when it was joined or how long it was played")
+				}
+				if (!looked.has(RUNNING) || !looked.has(ENDED)) {
+					t.fail("gamejoin wasn't asked about both recent servers")
+				}
+			} finally {
+				await t.run.inBackground(
+					(ids) =>
+						new Promise((resolve) => {
+							const open = indexedDB.open("rebtroblox-activity")
+							open.onsuccess = () => {
+								const tx = open.result.transaction("presence", "readwrite")
+								for (const id of ids) {
+									tx.objectStore("presence").delete(id)
+								}
+								tx.oncomplete = () => resolve()
+							}
+						}),
+					added,
+				)
 			}
 		},
 	},
