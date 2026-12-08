@@ -580,9 +580,13 @@ module.exports = [
 				t.fail("the bio's community link became a chip without a name")
 			}
 
+			// Kept in the extension's storage, which only Chrome's service worker reaches from here.
+			const storage = await t.run.extensionStorage()
+			const KEPT = "localValues.richLinks"
+
+			await storage?.remove(KEPT)
 			await t.open("/transactions")
 			await t.expectLoaded()
-			await t.page.evaluate(() => localStorage.removeItem("ReBTRoblox:richLinks"))
 			await t.page.evaluate(addLinks, LINKS)
 
 			await t.page
@@ -608,21 +612,25 @@ module.exports = [
 			const USER = '#btr-test-links a[href*="/users/156/"] .btr-rich-link-name'
 			const realName = await t.text(USER)
 
+			if (!storage) {
+				return
+			}
+
 			// Once all five are kept and saved, one is aged and given a name it has since lost.
-			await t.page.waitForFunction(
-				(count) =>
-					Object.keys(JSON.parse(localStorage.getItem("ReBTRoblox:richLinks") ?? "{}")).length >=
-					count,
-				{ timeout: t.run.waitTimeout, signal: t.signal },
-				LINKS.length,
-			)
+			const keptLinks = async () => (await storage.get(KEPT))?.richLinks?.value ?? {}
+			const deadline = Date.now() + t.run.waitTimeout
+
+			while (Object.keys(await keptLinks()).length < LINKS.length) {
+				if (Date.now() > deadline) {
+					t.fail("the links were never kept")
+				}
+				await t.sleep(200)
+			}
+
 			await t.sleep(500)
-			await t.page.evaluate(() => {
-				const key = "ReBTRoblox:richLinks"
-				const kept = JSON.parse(localStorage.getItem(key))
-				kept["user:156"] = ["Old Name", kept["user:156"][1], Date.now() - 3600e3]
-				localStorage.setItem(key, JSON.stringify(kept))
-			})
+			const kept = await keptLinks()
+			kept["user:156"] = ["Old Name", kept["user:156"][1], Date.now() - 3600e3]
+			await storage.set({ [KEPT]: { richLinks: { value: kept } } })
 
 			// Seen before, they show on the next page before any lookup could answer.
 			await t.open("/transactions")

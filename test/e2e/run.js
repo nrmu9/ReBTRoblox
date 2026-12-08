@@ -139,6 +139,25 @@ class ChromeRun {
 		}
 	}
 
+	/** chrome.storage.local through the service worker. */
+	extensionStorage() {
+		const run = async (fn, ...args) => {
+			try {
+				return await (await this.worker()).evaluate(fn, ...args)
+			} catch {
+				// The worker was stopped and started again since.
+				this.workerHandle = null
+				return (await this.worker()).evaluate(fn, ...args)
+			}
+		}
+
+		return {
+			get: (key) => run((key) => chrome.storage.local.get(key).then((data) => data[key]), key),
+			set: (items) => run((items) => chrome.storage.local.set(items), items),
+			remove: (key) => run((key) => chrome.storage.local.remove(key), key),
+		}
+	}
+
 	async newPage(ctx) {
 		const page = await this.browser.newPage({ type: "window" })
 		this.network.claimFrame(page.mainFrame()._id, ctx)
@@ -171,6 +190,10 @@ class FirefoxRun {
 
 	// The add-on's background is out of reach here, so its log is read from the settings panel.
 	readLog() {
+		return null
+	}
+
+	extensionStorage() {
 		return null
 	}
 }
