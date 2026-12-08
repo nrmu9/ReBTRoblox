@@ -44,7 +44,6 @@ const BUDGETS = { "main.js": 380 * 1024, "inject.js": 100 * 1024 }
 // Minified CSS. base is what every www.roblox.com page gets before first paint (baseCss.json). total is all of it.
 const CSS_BUDGETS = { base: 115 * 1024, total: 260 * 1024 }
 const report = args.includes("--report")
-// Licence texts of the packages whose code ships.
 const LICENSES_FILE = "THIRD_PARTY_LICENSES.txt"
 
 const SRC = path.join(ROOT, "src")
