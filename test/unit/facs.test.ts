@@ -201,8 +201,10 @@ test("A mesh with broken FACS data still loads, without a face rig", () => {
 })
 
 // Row major rotation, as the mesh stores bone cframes.
-const ROT_Y_90 = [0, 0, 1, 0, 1, 0, -1, 0, 0]
-const IDENTITY = [1, 0, 0, 0, 1, 0, 0, 0, 1]
+type Rotation = readonly [number, number, number, number, number, number, number, number, number]
+
+const ROT_Y_90: Rotation = [0, 0, 1, 0, 1, 0, -1, 0, 0]
+const IDENTITY: Rotation = [1, 0, 0, 0, 1, 0, 0, 0, 1]
 
 const rigMesh = (jawRotation = IDENTITY): Mesh => {
 	const head: MeshBone = { name: "Head", cframe: [0, 0, 0, ...IDENTITY] }

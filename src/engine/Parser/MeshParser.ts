@@ -2,13 +2,32 @@ import { assert, assertWarn, bufferToString, must } from "@/util"
 import { ByteReader } from "@/engine/Parser/ByteReader"
 import { DracoBitstream } from "@/engine/Parser/DracoBitstream"
 import { parseFacs, type FacsData } from "@/engine/Parser/FacsParser"
+import type { CFrameTuple } from "@/engine/types"
 
 export interface MeshBone {
 	name?: string
 	parent?: MeshBone | undefined
 	lodParent?: MeshBone | undefined
 	culling?: number
-	cframe?: number[]
+	cframe?: CFrameTuple
+}
+
+/** Stored as the rotation, then the position. */
+const readBoneCFrame = (reader: ByteReader): CFrameTuple => {
+	const r00 = reader.FloatLE()
+	const r01 = reader.FloatLE()
+	const r02 = reader.FloatLE()
+	const r10 = reader.FloatLE()
+	const r11 = reader.FloatLE()
+	const r12 = reader.FloatLE()
+	const r20 = reader.FloatLE()
+	const r21 = reader.FloatLE()
+	const r22 = reader.FloatLE()
+	const x = reader.FloatLE()
+	const y = reader.FloatLE()
+	const z = reader.FloatLE()
+
+	return [x, y, z, r00, r01, r02, r10, r11, r12, r20, r21, r22]
 }
 
 export interface Mesh {
@@ -310,15 +329,7 @@ export const RBXMeshParser = {
 				bone.parent = mesh.bones[reader.UInt16LE()]
 				bone.lodParent = mesh.bones[reader.UInt16LE()]
 				bone.culling = reader.FloatLE()
-				bone.cframe = new Array(12)
-
-				for (let i = 0; i < 9; i++) {
-					bone.cframe[i + 3] = reader.FloatLE()
-				}
-
-				for (let i = 0; i < 3; i++) {
-					bone.cframe[i] = reader.FloatLE()
-				}
+				bone.cframe = readBoneCFrame(reader)
 
 				mesh.bones[i] = bone
 			}
@@ -561,15 +572,7 @@ export const RBXMeshParser = {
 								bone.parent = bones[chunk.UInt16LE()]
 								bone.lodParent = bones[chunk.UInt16LE()]
 								bone.culling = chunk.FloatLE()
-								bone.cframe = new Array(12)
-
-								for (let i = 0; i < 9; i++) {
-									bone.cframe[i + 3] = chunk.FloatLE()
-								}
-
-								for (let i = 0; i < 3; i++) {
-									bone.cframe[i] = chunk.FloatLE()
-								}
+								bone.cframe = readBoneCFrame(chunk)
 
 								bones[i] = bone
 							}

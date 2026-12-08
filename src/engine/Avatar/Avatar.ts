@@ -656,9 +656,7 @@ export const RBXAvatar = (() => {
 				for (const [i, meshBone] of Object.entries(mesh.bones)) {
 					const bone = {
 						name: meshBone.name,
-						cframe: CFrameToMatrix4(
-							...(must(meshBone.cframe, "bone cframe") as readonly number[] as CFrameTuple),
-						),
+						cframe: CFrameToMatrix4(...must(meshBone.cframe, "bone cframe")),
 						count: boneCount[i] ?? 0,
 
 						matrixWorld: new THREE.Matrix4(),
