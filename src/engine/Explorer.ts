@@ -234,7 +234,7 @@ export const Explorer = (() => {
 								class="btr-explorer-filter-input"
 								type="text"
 								placeholder="Filter model"
-								title="Words match names and classes. is:BasePart takes inherited classes too, classname:Script one class exactly."
+								title="Words match names and classes. is:BasePart also matches classes that inherit from it. classname:Script matches one class exactly."
 							/>
 							<button
 								type="button"
