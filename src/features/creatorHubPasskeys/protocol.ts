@@ -220,7 +220,7 @@ export const base64url = (buffer: ArrayBuffer): string => {
 	let binary = ""
 
 	for (let i = 0; i < bytes.length; i++) {
-		binary += String.fromCharCode(bytes[i] as number)
+		binary += String.fromCharCode(bytes[i] ?? 0)
 	}
 
 	return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "")

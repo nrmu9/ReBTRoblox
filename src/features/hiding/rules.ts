@@ -244,7 +244,7 @@ export const parseCreatorGames = (value: unknown): CreatorGames => {
 			typeof entry[0] === "number" &&
 			Array.isArray(entry[1])
 		) {
-			games[key] = [entry[0], (entry[1] as unknown[]).filter(isId)]
+			games[key] = [entry[0], entry[1].filter(isId)]
 		}
 	}
 

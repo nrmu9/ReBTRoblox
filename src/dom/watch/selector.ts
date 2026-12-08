@@ -145,7 +145,7 @@ export const elementKeys = (selector: string): string[] | null => {
 		let key: string | null = null
 
 		for (let index = 0, depth = 0; index < compound.length && !key; index++) {
-			const char = compound[index] as string
+			const char = compound.charAt(index)
 			depth += char === "(" ? 1 : char === ")" ? -1 : 0
 
 			if (depth === 0 && (char === "#" || char === ".")) {

@@ -188,8 +188,8 @@ const readSection: Reader<{ example?: string }> = (value) =>
 	isRecord(value) ? (typeof value["example"] === "string" ? { example: value["example"] } : {}) : null
 
 const readSent: Reader<SentAmounts> = (value) =>
-	isRecord(value) && Number.isSafeInteger(value["day"]) && Number.isSafeInteger(value["month"])
-		? { day: value["day"] as number, month: value["month"] as number }
+	isRecord(value) && isInt(value["day"]) && isInt(value["month"])
+		? { day: value["day"], month: value["month"] }
 		: null
 
 const readPlayedGame: Reader<PlayedGame | false> = (value) =>

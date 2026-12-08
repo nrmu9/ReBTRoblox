@@ -62,7 +62,7 @@ export const readBookmarkLists = (entries: unknown): BookmarkList[] => {
 			continue
 		}
 
-		const [first, second, name] = entry as unknown[]
+		const [first, second, name] = entry
 
 		if (typeof first === "string") {
 			current = isListId(second) ? listFor(second, first) : false

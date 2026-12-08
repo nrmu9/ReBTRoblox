@@ -13,6 +13,7 @@ import { openActivity } from "@/features/activity/open"
 import { find, req } from "@/dom/query"
 import { on } from "@/dom/events"
 import type { UserId } from "@/api/ids"
+import { isId, isRecord } from "@/api/check"
 
 // Taken out of storage as shown, and only by a visible tab, so no other tab shows it again.
 
@@ -20,16 +21,11 @@ import type { UserId } from "@/api/ids"
 const MOST_SHOWN = 3
 const HEADSHOT_SIZE = "48x48"
 
-const isAlert = (value: unknown): value is UnfriendAlert => {
-	const alert = value as UnfriendAlert | null
-	return (
-		!!alert &&
-		Number.isSafeInteger(alert.userId) &&
-		alert.userId > 0 &&
-		typeof alert.name === "string" &&
-		typeof alert.displayName === "string"
-	)
-}
+const isAlert = (value: unknown): value is UnfriendAlert =>
+	isRecord(value) &&
+	isId(value["userId"]) &&
+	typeof value["name"] === "string" &&
+	typeof value["displayName"] === "string"
 
 const loadHeadshots = async (toast: HTMLElement, userIds: UserId[]) => {
 	const urls = await thumbnails.getMany("AvatarHeadShot", userIds, HEADSHOT_SIZE, {

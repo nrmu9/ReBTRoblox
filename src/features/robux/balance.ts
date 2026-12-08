@@ -1,4 +1,5 @@
 import { api, orNull } from "@/api"
+import { field, isInt } from "@/api/check"
 import { onRobloxResponse } from "@/api/robloxResponses"
 import { SECOND } from "@/util/time"
 import type { UserId } from "@/api/ids"
@@ -14,16 +15,16 @@ const listeners = new Set<(robux: number) => void>()
 const listeningFor = new Set<number>()
 
 const remember = (userId: UserId, json: unknown) => {
-	const robux = (json as { robux?: unknown } | null)?.robux
+	const robux = field(json, "robux")
 
-	if (!Number.isSafeInteger(robux)) {
+	if (!isInt(robux)) {
 		return
 	}
 
-	known = { userId, robux: robux as number, at: Date.now() }
+	known = { userId, robux, at: Date.now() }
 
 	for (const listener of listeners) {
-		listener(robux as number)
+		listener(robux)
 	}
 }
 

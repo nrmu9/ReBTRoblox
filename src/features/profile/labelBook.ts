@@ -2,6 +2,7 @@
 
 import type { JsonCodec } from "@/platform/settings/json"
 import { isId, isRecord } from "@/api/check"
+import { isOneOf } from "@/platform/pageInput"
 import type { UserId } from "@/api/ids"
 
 export const LABEL_COLORS = [
@@ -50,8 +51,7 @@ export interface LabelBook {
 
 export const EMPTY_BOOK: LabelBook = { labels: [], people: new Map() }
 
-const isColor = (value: unknown): value is LabelColor =>
-	typeof value === "string" && (LABEL_COLORS as readonly string[]).includes(value)
+const isColor = (value: unknown): value is LabelColor => isOneOf(value, LABEL_COLORS)
 
 /** One line, trimmed and capped. */
 export const normalizeLabelName = (value: unknown): string =>
@@ -62,7 +62,7 @@ const readLabel = (entry: unknown): FriendLabel | null => {
 		return null
 	}
 
-	const [id, name, color] = entry as unknown[]
+	const [id, name, color] = entry
 	const text = normalizeLabelName(name)
 
 	// A colour this version doesn't know still keeps the label.
@@ -71,11 +71,11 @@ const readLabel = (entry: unknown): FriendLabel | null => {
 
 /** Whatever was stored, as far as it makes sense. */
 const readLabelBook = (data: unknown): LabelBook | null => {
-	if (!data || typeof data !== "object" || Array.isArray(data)) {
+	if (!isRecord(data)) {
 		return null
 	}
 
-	const { l: rawLabels, u: rawPeople } = data as { l?: unknown; u?: unknown }
+	const { l: rawLabels, u: rawPeople } = data
 	const labels: FriendLabel[] = []
 
 	for (const entry of Array.isArray(rawLabels) ? rawLabels : []) {

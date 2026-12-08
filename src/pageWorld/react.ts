@@ -133,15 +133,8 @@ const wrappedProto: Omit<Wrapped, 0 | "path" | "classList"> & ThisType<Wrapped> 
 
 	_children(flatten = false) {
 		const props = this[0].props
-		let children = props.children
-
-		if (!children) {
-			children = props.children = []
-		} else if (!Array.isArray(children)) {
-			children = props.children = [children]
-		}
-
-		let list = children as unknown[]
+		const children = props.children
+		let list = Array.isArray(children) ? children : (props.children = children ? [children] : [])
 
 		if (flatten && !this._flattened) {
 			this._flattened = true

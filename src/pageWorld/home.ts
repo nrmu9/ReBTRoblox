@@ -260,11 +260,15 @@ export const homeFunctions = {
 					const result = target.apply(thisArg, args)
 
 					try {
-						const children = (result as ReactElement).props.children as unknown[] | undefined
-						const card = children?.[0]
+						const children = isElement(result) ? result.props.children : undefined
+						const card = Array.isArray(children) ? children[0] : undefined
 
-						if (isElement(card) && str(card.props.className)?.includes("in-game-friend-card")) {
-							;(children as unknown[])[0] = reactHook.createElement("a", {
+						if (
+							Array.isArray(children) &&
+							isElement(card) &&
+							str(card.props.className)?.includes("in-game-friend-card")
+						) {
+							children[0] = reactHook.createElement("a", {
 								href: args[0].gameUrl,
 								style: { display: "contents" },
 								onClick: (event: Event) => event.preventDefault(),

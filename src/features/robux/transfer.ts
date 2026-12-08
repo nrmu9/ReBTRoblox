@@ -116,8 +116,10 @@ export const errorMessage = (data: unknown): string | null => {
 	}
 
 	for (const key of ["errorMessage", "message", "failureReason", "userFacingMessage"]) {
-		if (typeof data[key] === "string" && data[key]) {
-			return data[key] as string
+		const message = data[key]
+
+		if (typeof message === "string" && message) {
+			return message
 		}
 	}
 

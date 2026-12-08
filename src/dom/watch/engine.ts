@@ -254,7 +254,11 @@ const scanCombined = (fresh: readonly Element[]): boolean => {
 				const inside = node.querySelectorAll(selector)
 
 				for (let index = 0; index < inside.length; index++) {
-					found.push(inside[index] as Element)
+					const element = inside.item(index)
+
+					if (element) {
+						found.push(element)
+					}
 				}
 			}
 		}
@@ -269,16 +273,18 @@ const scanCombined = (fresh: readonly Element[]): boolean => {
 	return true
 }
 
+const isElement = (node: Node): node is Element => node.nodeType === Node.ELEMENT_NODE
+
 const mutatedAncestors = (records: MutationRecord[]): Element[] => {
 	const all = new Set<Element>()
 
 	for (let at = 0; at < records.length; at++) {
 		for (let node = records[at]?.target ?? null; node; node = node.parentNode) {
-			if (node.nodeType !== Node.ELEMENT_NODE || all.has(node as Element)) {
+			if (!isElement(node) || all.has(node)) {
 				break
 			}
 
-			all.add(node as Element)
+			all.add(node)
 		}
 	}
 
@@ -301,8 +307,8 @@ const handleRecords = (
 		for (let index = 0; index < nodes.length; index++) {
 			const node = nodes[index]
 
-			if (node?.nodeType === Node.ELEMENT_NODE) {
-				added.push(node as Element)
+			if (node && isElement(node)) {
+				added.push(node)
 			}
 		}
 	}

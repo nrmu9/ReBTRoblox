@@ -33,7 +33,7 @@ export const profileFunctions = {
 				return
 			}
 
-			for (const child of list as unknown[]) {
+			for (const child of list) {
 				// Sections left out by a condition are false or null.
 				if (!isElement(child)) {
 					continue

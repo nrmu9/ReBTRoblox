@@ -49,13 +49,12 @@ export const catalogFunctions = {
 						)
 
 						if (parent) {
-							let children = parent.props.children
+							const current = parent.props.children
+							const children = Array.isArray(current)
+								? current
+								: (parent.props.children = current ? [current] : [])
 
-							if (!Array.isArray(children)) {
-								children = parent.props.children = children ? [children] : []
-							}
-
-							;(children as unknown[]).unshift(
+							children.unshift(
 								reactHook.createElement("span", {
 									className: "btr-item-owned",
 									children: reactHook.createElement("span", {

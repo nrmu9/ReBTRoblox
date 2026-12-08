@@ -98,9 +98,9 @@ export const hidingFunctions = {
 			(target, thisArg, args) => {
 				const hidden = hiddenGame()
 				const items = fields(args[0]["items"])
-				const configs = items?.["configs"] as unknown[]
+				const configs = items?.["configs"]
 
-				if (hidden && items) {
+				if (hidden && items && Array.isArray(configs)) {
 					const kept = configs.filter((config) => {
 						const props = fields(fields(config)?.["props"])
 						const universeId = Number(props?.["universeId"])

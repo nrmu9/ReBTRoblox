@@ -17,6 +17,7 @@ import {
 	staysOnSite,
 } from "@/platform/siteLocalStorage"
 import { DAY } from "@/util/time"
+import { isInt } from "@/platform/pageInput"
 
 // Our values in chrome.storage.local, where Roblox's scripts can't reach them. Each tab loads them
 // once and reads them from memory, so reads stay synchronous. Other tabs' writes arrive as changes.
@@ -417,8 +418,8 @@ export const createLocalStore = (): LocalStore => {
 
 			const json = JSON.stringify(value)
 			const expires = options?.expires
-			const entry: StoredEntry = Number.isSafeInteger(expires)
-				? { value: JSON.parse(json), expires: expires as number }
+			const entry: StoredEntry = isInt(expires)
+				? { value: JSON.parse(json), expires }
 				: { value: JSON.parse(json) }
 
 			if (!current || current.expires !== entry.expires || JSON.stringify(current.value) !== json) {
