@@ -19,7 +19,7 @@ export const itemDetailSettingsText = defineSettingsText(itemDetailSettings, {
 	},
 	badgeStats: {
 		label: "Badge Rarity",
-		desc: "Shows how many won a badge yesterday and how rare it is on the badge's page",
+		desc: "Shows on a badge's page how many people won it yesterday and how rare it is",
 		panel: { page: "itemdetails", order: 25 },
 	},
 	exactCounts: {

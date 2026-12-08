@@ -4,7 +4,7 @@ import { ITEM, itemContainer, itemRoute, itemTypeField } from "@/features/itemDe
 import { assetDetails, badgeDetails, passInfo } from "@/api/cache"
 import { req } from "@/dom/query"
 
-/** A Sales row (Awarded on badges); only shown with sales, or to whoever can configure the item. */
+/** A Sales row, labelled Awarded on badges. Shown only when there are sales or to whoever can configure the item. */
 export const itemSalesFeature = defineFeature({
 	id: "itemSales",
 	settings: ["itemdetails.enabled", "itemdetails.showSales"],

@@ -2,10 +2,10 @@ import type { FeatureContext } from "@/runtime/define"
 import { html } from "@/dom/html"
 import { isOneOf } from "@/platform/pageInput"
 
-/** Roblox's item page, as the item page features find it. */
+/** Selectors for Roblox's item page. */
 export const ITEM = {
 	content: "#content",
-	// The React page (catalog items, bundles) or the older one (badges, passes).
+	// The React page shows catalog items and bundles. The older one shows badges and passes.
 	container: ">#item-details-container, >#item-container",
 	reactContainer: "item-details-container",
 	typeField: "#type-content, .item-type-field-container .field-content",
@@ -33,7 +33,7 @@ export const itemRoute = ({ params }: FeatureContext): ItemRoute | null => {
 	return isOneOf(category, ITEM_CATEGORIES) && Number.isSafeInteger(id) ? { category, id } : null
 }
 
-/** The item's details container, React's or the older page's, once it shows. */
+/** Waits for the details container of the React or the older page. */
 export const itemContainer = async (ctx: FeatureContext): Promise<HTMLElement | null> => {
 	const content = await ctx.waitFor<HTMLElement>(ITEM.content)
 	return content && ctx.waitFor<HTMLElement>(ITEM.container, { root: content })
@@ -50,7 +50,7 @@ export interface ItemButtons {
 	isBundle: boolean
 }
 
-/** The React page's button slot and the item it is for; null on the older page. */
+/** The React page's button slot and the item it is for. Null on the older page. */
 export const itemButtons = async (ctx: FeatureContext): Promise<ItemButtons | null> => {
 	const container = await itemContainer(ctx)
 
@@ -80,7 +80,7 @@ export interface ItemField {
 	row: (label: string) => HTMLElement
 }
 
-/** The type row, and a maker for rows in the same style as it, hidden until shown. */
+/** The type row and a maker for rows in its style. New rows start hidden. */
 export const itemTypeField = async (
 	ctx: FeatureContext,
 	container: HTMLElement,

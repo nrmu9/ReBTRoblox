@@ -3,7 +3,7 @@ import { html } from "@/dom/html"
 import { ITEM, isReactItemPage, itemContainer } from "@/features/itemDetails/dom"
 import { RobuxToCash } from "@/features/robux/robuxToCash"
 
-/** The older item page (badges, passes): the price in cash next to the Robux. */
+/** The cash price next to the Robux on the older item page for badges and passes. */
 export const itemLegacyCashFeature = defineFeature({
 	id: "itemLegacyCash",
 	settings: "itemdetails.enabled",

@@ -10,7 +10,7 @@ export interface PreviewedItem {
 	isBundle: boolean
 }
 
-/** The 3D previewer over the thumbnail in `parent`; its own setting hides it without a rebuild. */
+/** The 3D previewer over the thumbnail in `parent`. Its setting hides it without a rebuild. */
 export const mountItemPreviewer = (
 	ctx: FeatureContext,
 	item: PreviewedItem,

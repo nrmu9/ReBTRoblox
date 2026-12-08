@@ -4,7 +4,7 @@ import { badgeDetails } from "@/api/cache"
 import { find, req } from "@/dom/query"
 import { badgeStatRows } from "@/features/badges/earned"
 
-/** Won Yesterday and Rarity on a badge's page, after its other stats and before its description. */
+/** Won Yesterday and Rarity rows on a badge's page. */
 export const badgeStatsFeature = defineFeature({
 	id: "badgeStats",
 	settings: ["itemdetails.enabled", "itemdetails.badgeStats"],
@@ -34,7 +34,7 @@ export const badgeStatsFeature = defineFeature({
 			return row
 		})
 
-		// Created, Updated and Awarded go in right after Type, whenever they arrive.
+		// Created, Updated and Awarded go right after Type whenever they arrive. These rows stay below them.
 		const description = find(container, "#item-details-description")?.closest(".item-field-container")
 
 		if (description) {
