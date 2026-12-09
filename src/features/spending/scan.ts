@@ -35,6 +35,7 @@ import {
 	getRecords,
 	getScanState,
 	getScanStates,
+	isScanKind,
 	newScanState,
 	pageTimes,
 	putRecords,
@@ -544,11 +545,12 @@ const refreshStale = async (userId: UserId, behind: Readonly<Record<string, stri
 	for (const [kind, by] of Object.entries(behind)) {
 		const last = readWhileBehind.get(kind)
 
-		if (last?.by === by && Date.now() - last.at < STILL_STALE_REFRESH) {
+		// Sent transfers and Returned come from the history of another kind in their group.
+		if (!isScanKind(kind) || (last?.by === by && Date.now() - last.at < STILL_STALE_REFRESH)) {
 			continue
 		}
 
-		if (await refreshKind(userId, kind as ScanKind, STALE_REFRESH)) {
+		if (await refreshKind(userId, kind, STALE_REFRESH)) {
 			readWhileBehind.set(kind, { by, at: Date.now() })
 		}
 	}

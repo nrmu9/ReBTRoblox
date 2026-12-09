@@ -51,12 +51,11 @@ const toBase64 = (bytes: Uint8Array): string => {
 	return btoa(text)
 }
 
-const fromBase64 = (text: string): Uint8Array => Uint8Array.from(atob(text), (char) => char.charCodeAt(0))
+const fromBase64 = (text: string): Uint8Array<ArrayBuffer> =>
+	Uint8Array.from(atob(text), (char) => char.charCodeAt(0))
 
-const through = async (bytes: Uint8Array, stream: CompressionStream | DecompressionStream) =>
-	new Uint8Array(
-		await new Response(new Blob([bytes as BlobPart]).stream().pipeThrough(stream)).arrayBuffer(),
-	)
+const through = async (bytes: Uint8Array<ArrayBuffer>, stream: CompressionStream | DecompressionStream) =>
+	new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer())
 
 export const pack = async (records: readonly SpendRecord[]): Promise<string> =>
 	toBase64(await through(new TextEncoder().encode(JSON.stringify(records)), new CompressionStream("gzip")))

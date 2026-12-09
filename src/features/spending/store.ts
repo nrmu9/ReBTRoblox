@@ -15,6 +15,7 @@ import {
 	planBackup,
 } from "@/features/spending/backup"
 import { isRecord } from "@/platform/pageInput"
+import { getUnknown } from "@/util/unknown"
 
 export type ScanKind = SpendKind | EarnKind | MoveKind
 
@@ -73,7 +74,7 @@ const isText = (value: unknown): value is string => typeof value === "string"
 const isRecordKind = (kind: unknown): kind is SpendRecord["kind"] =>
 	isOneOf(kind, SPEND_KINDS) || (typeof kind === "string" && (isEarnKind(kind) || isMovedKind(kind)))
 
-const isScanKind = (kind: string): kind is ScanKind =>
+export const isScanKind = (kind: string): kind is ScanKind =>
 	isOneOf(kind, SPEND_KINDS) || isEarnKind(kind) || isMoveKind(kind)
 
 export const readSpendRecord = (json: unknown): SpendRecord | null => {
@@ -376,11 +377,11 @@ export const putRecords = async (
 }
 
 const sameRecord = (record: SpendRecord, stored: SpendRecord | undefined): boolean => {
-	const keys = Object.keys(record) as (keyof SpendRecord)[]
+	const fields = Object.entries(record)
 	return (
 		!!stored &&
-		keys.length === Object.keys(stored).length &&
-		keys.every((key) => record[key] === stored[key])
+		fields.length === Object.keys(stored).length &&
+		fields.every(([key, value]) => getUnknown(stored, key) === value)
 	)
 }
 

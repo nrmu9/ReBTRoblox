@@ -1110,8 +1110,9 @@ const sectionElement = (section: Section, tables: Set<string>) => {
 		text.append(html`<p class="text-body-small content-muted margin-none">${section.subtitle}</p>`)
 	}
 
-	const showTable = section.table && tables.has(section.id)
-	body.append(showTable ? section.table!() : section.chart)
+	const table = tables.has(section.id) ? section.table : undefined
+	const showTable = !!table
+	body.append(table ? table() : section.chart)
 
 	if (section.legend && !showTable) {
 		part.insertBefore(section.legend, body)
