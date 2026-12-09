@@ -31,7 +31,7 @@ const readHeader = (value: unknown): Header | null => {
 		: null
 }
 
-const area = () => (chrome.storage as typeof chrome.storage | undefined)?.sync ?? null
+const area = () => chrome.storage?.sync ?? null
 
 /** Null when it failed. */
 const readAll = (sync: chrome.storage.StorageArea) =>

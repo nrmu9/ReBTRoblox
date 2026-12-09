@@ -36,17 +36,17 @@ const holdClientAgent = (): Promise<void> => {
 			{
 				id: RULE_IDS.clientUserAgent,
 				action: {
-					type: "modifyHeaders" as chrome.declarativeNetRequest.RuleActionType,
+					type: "modifyHeaders",
 					requestHeaders: [
 						{
 							header: "User-Agent",
-							operation: "set" as chrome.declarativeNetRequest.HeaderOperation,
+							operation: "set",
 							value: CLIENT_USER_AGENT,
 						},
 					],
 				},
 				condition: {
-					requestMethods: ["post" as chrome.declarativeNetRequest.RequestMethod],
+					requestMethods: ["post"],
 					requestDomains: ["gamejoin.roblox.com"],
 					initiatorDomains: [chrome.runtime.id],
 				},

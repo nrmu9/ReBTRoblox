@@ -30,11 +30,6 @@ interface PageEntry {
 	kill: () => void
 }
 
-interface FirefoxMenus {
-	onShown: { addListener(listener: (info: unknown, tab?: chrome.tabs.Tab) => void): void }
-	refresh(): void
-}
-
 const copyValue = (menuId: string, data: unknown, linkUrl: string): unknown => {
 	switch (menuIdOf(menuId)) {
 		case "assetLink":
@@ -177,7 +172,7 @@ const startBackgroundMenu = () => {
 		sync()
 
 		// Rebuilt for the tab it opened in.
-		const menus = (chrome as unknown as { menus?: FirefoxMenus }).menus
+		const menus = chrome.menus
 		menus?.onShown.addListener((_, tab) => {
 			if (ready && tab?.id !== undefined && tab.id !== shownTab) {
 				shownTab = tab.id

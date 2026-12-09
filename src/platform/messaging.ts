@@ -54,11 +54,11 @@ type AskArgs<K extends BackgroundMessage> = [MessageData<K>] extends [void] ? []
 // An open port keeps the background alive, so idle ports are closed.
 const PORT_IDLE = 10 * SECOND
 
-export const backgroundScript = {
-	port: null as chrome.runtime.Port | null,
-	portTimeout: null as ReturnType<typeof setTimeout> | null,
-	pending: {} as Record<number, PendingRequest>,
-	responseCounter: 0,
+class BackgroundPort {
+	port: chrome.runtime.Port | null = null
+	portTimeout: ReturnType<typeof setTimeout> | null = null
+	pending: Record<number, PendingRequest> = {}
+	responseCounter = 0
 
 	resetTimeout() {
 		if (this.portTimeout) {
@@ -69,7 +69,7 @@ export const backgroundScript = {
 		if (this.port && Object.keys(this.pending).length === 0) {
 			this.portTimeout = setTimeout(() => this.disconnectPort(), PORT_IDLE)
 		}
-	},
+	}
 
 	initPort() {
 		// An extension reloaded under the page leaves no context to connect from.
@@ -91,7 +91,7 @@ export const backgroundScript = {
 		})
 
 		this.resetTimeout()
-	},
+	}
 
 	disconnectPort() {
 		if (!this.port) {
@@ -102,7 +102,7 @@ export const backgroundScript = {
 		this.port = null
 
 		this.onPortLost()
-	},
+	}
 
 	/** Unanswered requests are resent once on a new port. The rest end with undefined. */
 	onPortLost() {
@@ -130,7 +130,7 @@ export const backgroundScript = {
 		}
 
 		this.resetTimeout()
-	},
+	}
 
 	onPortMessage(msg: PortResponse) {
 		const entry = this.pending[msg.id]
@@ -151,7 +151,7 @@ export const backgroundScript = {
 		}
 
 		entry.callback(msg.data)
-	},
+	}
 
 	send<K extends BackgroundMessage>(name: K, ...args: SendArgs<K>) {
 		const parts: [callback?: AnswerCallback<K>] | [data: MessageData<K>, callback?: AnswerCallback<K>] =
@@ -160,7 +160,7 @@ export const backgroundScript = {
 		const callback = typeof first === "function" ? first : second
 
 		this.request(name, typeof first === "function" ? null : (first ?? null), callback)
-	},
+	}
 
 	request<K extends BackgroundMessage>(
 		name: K,
@@ -199,7 +199,7 @@ export const backgroundScript = {
 		if (this.port) {
 			this.resetTimeout()
 		}
-	},
+	}
 
 	/** False if the port died before onDisconnect fired. */
 	post(message: PortRequest): boolean {
@@ -213,21 +213,23 @@ export const backgroundScript = {
 		} catch {
 			return false
 		}
-	},
+	}
 
 	portDied() {
 		if (this.port) {
 			this.port = null
 			this.onPortLost()
 		}
-	},
+	}
 
 	/** Resolves with the first answer only. */
 	ask<K extends BackgroundMessage>(name: K, ...data: AskArgs<K>): Promise<MessageAnswer<K> | undefined> {
 		const [value]: [] | [data: MessageData<K>] = data
 		return new Promise((resolve) => this.request(name, value ?? null, resolve))
-	},
+	}
 }
+
+export const backgroundScript = new BackgroundPort()
 
 /** On Firefox page data is Xray-wrapped and can't be spread or iterated until cloned. */
 const pageArguments = (detail: unknown): unknown[] | null => {
@@ -250,9 +252,9 @@ const forPage = <T>(value: T): T =>
 
 type PageListener = (sent: readonly unknown[]) => void
 
-export const injectScript = {
-	messageListeners: {} as Record<string, PageListener[]>,
+const pageListeners: Record<string, PageListener[]> = {}
 
+export const injectScript = {
 	call<K extends InjectedName>(name: K, ...args: Parameters<InjectedFunctions[K]>) {
 		this.send("call", name, args)
 	},
@@ -271,10 +273,10 @@ export const injectScript = {
 			return () => {}
 		}
 
-		let listeners = this.messageListeners[name]
+		let listeners = pageListeners[name]
 
 		if (!listeners) {
-			const all: PageListener[] = (listeners = this.messageListeners[name] = [])
+			const all: PageListener[] = (listeners = pageListeners[name] = [])
 
 			document.addEventListener(`btroblox/content/${name}`, (ev: Event) => {
 				const sent = pageArguments(getUnknown(ev, "detail"))
@@ -327,24 +329,25 @@ export const injectScript = {
 type AnyHandler = (data: unknown, respond: Responder<unknown>, port: chrome.runtime.Port) => unknown
 type Handlers = { [K in BackgroundMessage]?: MessageHandler<K> }
 
+const ports: chrome.runtime.Port[] = []
+
 export const contentScript = {
 	handlers: new Map<string, AnyHandler>(),
-	ports: [] as chrome.runtime.Port[],
 	/** Each handler runs through this. Settings set it to wait until they're read. */
 	whenReady: (run: () => void): void => run(),
 
 	onPortAdded(port: chrome.runtime.Port) {
-		this.ports.push(port)
+		ports.push(port)
 
 		port.onMessage.addListener((msg: PortRequest) => this.onPortMessage(port, msg))
 		port.onDisconnect.addListener(() => this.onPortRemoved(port))
 	},
 
 	onPortRemoved(port: chrome.runtime.Port) {
-		const index = this.ports.indexOf(port)
+		const index = ports.indexOf(port)
 
 		if (index !== -1) {
-			this.ports.splice(index, 1)
+			ports.splice(index, 1)
 		}
 	},
 
@@ -354,7 +357,7 @@ export const contentScript = {
 
 		// Posting to a closed port throws, and Firefox can close it between the check and the post.
 		const post = (message: PortResponse) => {
-			if (!this.ports.includes(port)) {
+			if (!ports.includes(port)) {
 				return
 			}
 

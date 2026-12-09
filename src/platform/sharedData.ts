@@ -5,6 +5,7 @@ import { backgroundScript, contentScript } from "@/platform/messaging"
 import { RULE_IDS } from "@/platform/netRules"
 import type { BlogPost } from "@/platform/messages"
 import type { LoadedSetting } from "@/platform/settings/types"
+import { getUnknown } from "@/util/unknown"
 
 /** What the background hands every tab before it can answer messages. */
 export interface SharedValues {
@@ -15,18 +16,6 @@ export interface SharedValues {
 }
 
 type SharedKey = Exclude<keyof SharedValues, "version">
-
-// Firefox only. @types/chrome types browser as chrome, which has no contentScripts.
-interface FirefoxBrowser {
-	contentScripts: {
-		register(details: Record<string, unknown>): Promise<{ unregister(): void }>
-	}
-}
-
-interface Payload {
-	index: number
-	data: unknown
-}
 
 /** Same origin as the page. A static file is cheap for Roblox if the rule is missing. */
 export const PROBE_PATH = "/robots.txt?btr_settings"
@@ -77,17 +66,20 @@ const writeRule = (url: string) => {
 		})
 }
 
-const payloadOf = (): unknown => (window.ReBTRoblox?.["payload"] as Payload | undefined)?.data
+const payloadOf = (): unknown => {
+	const payload = window.ReBTRoblox?.["payload"]
+	return typeof payload === "object" && payload !== null ? getUnknown(payload, "data") : undefined
+}
 
-export const SHARED_DATA = {
-	payloadIndex: 0,
-	payloadScripts: [] as { unregister: () => void }[],
-	payloadPromise: undefined as DeferredPromise | undefined,
-	_loadPromise: deferredPromise(),
-	_loaded: false,
+class SharedData {
+	payloadIndex = 0
+	payloadScripts: { unregister: () => void }[] = []
+	payloadPromise: DeferredPromise | undefined = undefined
+	_loadPromise = deferredPromise()
+	_loaded = false
 
-	lastDataString: null as string | null,
-	data: { version: 1 } as SharedValues,
+	lastDataString: string | null = null
+	data: SharedValues = { version: 1 }
 
 	updateData() {
 		const dataString = JSON.stringify(this.data)
@@ -104,7 +96,7 @@ export const SHARED_DATA = {
 		} else {
 			void this.registerPayload(dataString)
 		}
-	},
+	}
 
 	/** Registers before unregistering so no page load misses a payload. */
 	async registerPayload(dataString: string) {
@@ -115,7 +107,9 @@ export const SHARED_DATA = {
 			entry.js?.some((file) => file.endsWith("js/content.js")),
 		)
 
-		if (!entries.length) {
+		const { contentScripts } = browser
+
+		if (!entries.length || !contentScripts) {
 			console.error("[btr] no content script entry to give the settings to")
 			return
 		}
@@ -126,7 +120,7 @@ export const SHARED_DATA = {
 		// One per entry. They differ in frames and the frame pages' entries are excluded from the rest.
 		const registered = await Promise.all(
 			entries.map((entry) =>
-				(browser as unknown as FirefoxBrowser).contentScripts
+				contentScripts
 					.register({
 						matches: entry.matches ?? [],
 						// Firefox refuses an empty list.
@@ -157,11 +151,11 @@ export const SHARED_DATA = {
 		for (const script of old) {
 			script.unregister()
 		}
-	},
+	}
 
 	get<K extends SharedKey>(key: K): SharedValues[K] {
 		return this.data[key]
-	},
+	}
 
 	set<K extends SharedKey>(key: K, value: SharedValues[K]) {
 		this.data[key] = value
@@ -169,11 +163,11 @@ export const SHARED_DATA = {
 		if (__BACKGROUND__ && this._loaded) {
 			nextMicrotask(() => this.updateData())
 		}
-	},
+	}
 
 	load(fn: () => void) {
 		void this._loadPromise.then(fn)
-	},
+	}
 
 	async init() {
 		if (__BACKGROUND__) {
@@ -233,8 +227,10 @@ export const SHARED_DATA = {
 
 		this._loaded = true
 		this._loadPromise.$resolve()
-	},
+	}
 }
+
+export const SHARED_DATA = new SharedData()
 
 // Published for the registered payload script, which cannot see module scope.
 if (!__BACKGROUND__) {
