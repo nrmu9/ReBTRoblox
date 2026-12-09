@@ -124,17 +124,17 @@ const startSite = () => {
 
 	onPageChanged()
 
-	if (location.host === "create.roblox.com") {
-		// Creator Hub routes client-side.
-		const routed = () => {
-			if ((getCurrentPage()?.name ?? null) !== (currentPage?.name ?? null)) {
-				onPageChanged()
-			}
+	// Creator Hub and the Next.js pages on www route client-side.
+	const routed = () => {
+		if ((getCurrentPage()?.name ?? null) !== (currentPage?.name ?? null)) {
+			onPageChanged()
 		}
+	}
 
-		injectScript.listen(stateChangeEvent, routed)
-		window.addEventListener("popstate", routed)
-	} else {
+	injectScript.listen(stateChangeEvent, routed)
+	window.addEventListener("popstate", routed)
+
+	if (location.host !== "create.roblox.com") {
 		watch(
 			"#content",
 			(content) => {

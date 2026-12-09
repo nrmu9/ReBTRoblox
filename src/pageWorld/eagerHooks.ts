@@ -27,7 +27,6 @@ export const EAGER_HOOKS = [
 	["removeAccessoryLimits", "avatar.removeAccessoryLimits"],
 	["createAssetOptions", "create.enabled", "create.assetOptions"],
 	["createDownloadVersion", "create.enabled", "create.downloadVersion"],
-	["marketplacePageChanged", "create.enabled"],
 	["gamedetails", "gamedetails.enabled"],
 	["groupsModifyLayout", "groups.enabled", "groups.modifyLayout"],
 	["showRecommendationPlayerCount", "home.showRecommendationPlayerCount"],

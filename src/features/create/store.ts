@@ -149,7 +149,6 @@ const stateChanged = () => {
 export const createStoreFeature = defineFeature({
 	id: "createStore",
 	pages: "create_store",
-	page: { name: "marketplacePageChanged", eager: true },
 	live: false,
 	async run(ctx) {
 		if (!(await ctx.waitFor("body"))) {

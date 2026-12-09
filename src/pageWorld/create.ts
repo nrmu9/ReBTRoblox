@@ -1,7 +1,6 @@
 import { closestTo } from "@/dom/query"
 import type { InjectedTable } from "@/pageWorld/functions"
 import { onSet, hijackFunction } from "@/pageWorld/hooks"
-import { contentScript } from "@/pageWorld/messaging"
 import { reactHook } from "@/pageWorld/react"
 import { fields, isElement, str, type PageFn, type ReactElement } from "@/pageWorld/types"
 import { logCaught, own, ownerOf, shapeChanged } from "@/pageWorld/shape"
@@ -494,18 +493,5 @@ export const createFunctions = {
 				return result
 			},
 		)
-	},
-	marketplacePageChanged: () => {
-		hijackFunction(history, "pushState", (target, thisArg, args) => {
-			const result = target.apply(thisArg, args)
-			contentScript.send("stateChange")
-			return result
-		})
-
-		hijackFunction(history, "replaceState", (target, thisArg, args) => {
-			const result = target.apply(thisArg, args)
-			contentScript.send("stateChange")
-			return result
-		})
 	},
 } satisfies InjectedTable
