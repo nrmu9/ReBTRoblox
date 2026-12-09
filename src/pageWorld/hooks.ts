@@ -368,23 +368,28 @@ const hookXHR = () => {
 		}
 	}
 
+	// Not load: Roblox acts on the answer before it.
 	const onlyRead = (xhr: XMLHttpRequest, request: PageRequest) => {
-		xhr.addEventListener(
-			"load",
-			() => {
-				if (opened.get(xhr) !== request) {
-					return
-				}
+		const done = () => {
+			if (xhr.readyState !== XMLHttpRequest.DONE) {
+				return
+			}
 
-				const json = parsed(xhr, (prop) => readUnknown(xhr, prop))
+			xhr.removeEventListener("readystatechange", done)
 
-				if (json !== undefined) {
-					request.status = xhr.status
-					runResponse(request, json)
-				}
-			},
-			{ once: true },
-		)
+			if (opened.get(xhr) !== request) {
+				return
+			}
+
+			const json = parsed(xhr, (prop) => readUnknown(xhr, prop))
+
+			if (json !== undefined) {
+				request.status = xhr.status
+				runResponse(request, json)
+			}
+		}
+
+		xhr.addEventListener("readystatechange", done)
 	}
 
 	const edit = (xhr: XMLHttpRequest, request: PageRequest) => {

@@ -1,9 +1,9 @@
 "use strict"
 
-// Bundles the browser tests (hook, dom) and serves them. With --run, opens each in headless browsers and
+// Bundles the browser tests (hook, dom, xhr) and serves them. With --run, opens each in headless browsers and
 // waits for the page title to read ALL PASS.
 // node test/serve.js [dom]                       serve one suite; open the printed URL
-// node test/serve.js --run [--browser=both] [hook dom]
+// node test/serve.js --run [--browser=both] [hook dom xhr]
 
 const esbuild = require("esbuild")
 const http = require("node:http")
@@ -12,7 +12,7 @@ const { defines } = require("../dev/defines")
 
 const ROOT = path.join(__dirname, "..")
 const PORT = 8790
-const SUITES = { hook: "hook.test.ts", dom: "dom.test.ts" }
+const SUITES = { hook: "hook.test.ts", dom: "dom.test.ts", xhr: "xhr.test.ts" }
 const TIMEOUT = 30000
 
 const args = process.argv.slice(2)
