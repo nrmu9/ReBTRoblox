@@ -566,7 +566,7 @@ module.exports = [
 				await input.click({ count: 3 })
 				// At once, so Roblox asks for suggestions once and not for every part typed. WebDriver BiDi's
 				// sendCharacter takes a single character, so the name goes in as one edit instead.
-				await input.evaluate((el, text) => document.execCommand("insertText", false, text), name)
+				await input.evaluate((_el, text) => document.execCommand("insertText", false, text), name)
 
 				const row = `#btr-fastsearch-container [data-key="user:${userId}"]`
 				// Measured in one go: rows redraw as results come in, so a found row may be gone a moment later.

@@ -360,7 +360,7 @@ export const DracoBitstream = {
 
 	decodeAttribute_Generic(
 		stream: ByteReader,
-		parser: DracoParser,
+		_parser: DracoParser,
 		decoder: DracoDecoder,
 		attribute: DracoAttribute,
 	) {
@@ -538,11 +538,11 @@ export const DracoBitstream = {
 
 	decodePredictionData(
 		stream: ByteReader,
-		parser: DracoParser,
-		decoder: DracoDecoder,
+		_parser: DracoParser,
+		_decoder: DracoDecoder,
 		attribute: DracoAttribute,
-		numValues: number,
-		numComponents: number,
+		_numValues: number,
+		_numComponents: number,
 		predictionScheme: number,
 		predictionTransformType: number,
 	) {
@@ -571,8 +571,8 @@ export const DracoBitstream = {
 	},
 
 	computeOriginalValues(
-		parser: DracoParser,
-		decoder: DracoDecoder,
+		_parser: DracoParser,
+		_decoder: DracoDecoder,
 		attribute: DracoAttribute,
 		numValues: number,
 		numComponents: number,
@@ -775,7 +775,7 @@ export const DracoBitstream = {
 
 	decodeAndTransformAttribute_Quantized(
 		stream: ByteReader,
-		parser: DracoParser,
+		_parser: DracoParser,
 		decoder: DracoDecoder,
 		attribute: DracoAttribute,
 	) {
@@ -807,7 +807,7 @@ export const DracoBitstream = {
 
 	decodeAndTransformAttribute_Normals(
 		stream: ByteReader,
-		parser: DracoParser,
+		_parser: DracoParser,
 		decoder: DracoDecoder,
 		attribute: DracoAttribute,
 	) {
@@ -849,7 +849,7 @@ export const DracoBitstream = {
 		}
 	},
 
-	transformAttribute_Generic(parser: DracoParser, decoder: DracoDecoder, attribute: DracoAttribute) {
+	transformAttribute_Generic(_parser: DracoParser, _decoder: DracoDecoder, attribute: DracoAttribute) {
 		const output = attribute.output
 		assert(output, "draco: attribute has no output buffer")
 
