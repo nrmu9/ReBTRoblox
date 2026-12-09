@@ -44,10 +44,20 @@ export const watchSignedInUser = (): void => {
 	})
 
 	ready(() => {
-		if (!isNewShell() || !document.body.classList.contains("logged-in")) {
+		const body = document.body
+
+		if (!body.classList.contains("logged-in")) {
+			loggedInUserPromise.$resolve(SIGNED_OUT)
+		} else if (isNewShell()) {
+			setTimeout(() => loggedInUserPromise.$resolve(SIGNED_OUT), SHELL_LINK_WAIT)
+		} else if (body.classList.contains("rbx-body") || document.querySelector('meta[name="user-data"]')) {
 			loggedInUserPromise.$resolve(SIGNED_OUT)
 		} else {
-			setTimeout(() => loggedInUserPromise.$resolve(SIGNED_OUT), SHELL_LINK_WAIT)
+			// Some Next.js pages, such as gift cards, have neither the meta nor the shell's profile link.
+			void api.users.authenticated().then(
+				(user) => settle(user.id),
+				() => loggedInUserPromise.$resolve(SIGNED_OUT),
+			)
 		}
 	})
 }
