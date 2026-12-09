@@ -55,11 +55,11 @@ const resolveRequires = (path: SettingPath, row: SettingRow): Requires | null =>
 const rowOf = (path: string, text: ToggleText | ChoiceText): SettingRow => {
 	const values = getSettingDef(path)?.validValues
 
-	if (!values) {
+	if (!values || !("options" in text)) {
 		return { kind: "toggle", ...text }
 	}
 
-	const { options, ...rest } = text as ChoiceText
+	const { options, ...rest } = text
 	return { kind: "choice", ...rest, options: values.map((value) => [value, options[value] ?? value]) }
 }
 
@@ -87,12 +87,12 @@ export const planPanel = (): PanelPagePlan[] => {
 	}
 
 	for (const { path, row } of declaredRows()) {
-		if ("master" in row.panel) {
-			masters.set(row.panel.page, { path, row: row as ToggleRow })
-		} else if (row.kind === "toggle") {
-			place(row.panel, { kind: "toggle", path, row, requires: resolveRequires(path, row) })
-		} else {
+		if (row.kind === "choice") {
 			place(row.panel, { kind: "choice", path, row, requires: resolveRequires(path, row) })
+		} else if ("master" in row.panel) {
+			masters.set(row.panel.page, { path, row })
+		} else {
+			place(row.panel, { kind: "toggle", path, row, requires: resolveRequires(path, row) })
 		}
 	}
 

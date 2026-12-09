@@ -1,7 +1,7 @@
 import { defineFeature } from "@/runtime/define"
 import { api, orNull } from "@/api"
-import { thumbnails, type ThumbType } from "@/api/cache"
-import type { ThumbnailFormat, ThumbnailSize } from "@/api/endpoints/thumbnails"
+import { thumbnails } from "@/api/cache"
+import type { ThumbnailFormat } from "@/api/endpoints/thumbnails"
 import { loggedInUserPromise } from "@/runtime/user"
 import { dropStoredDrawings, keepDrawn, readDrawn } from "@/features/site/drawnPictures"
 import { blockedStandIn, readStandIn, type Framing, type StandIn } from "@/util/standIn"
@@ -132,9 +132,9 @@ const waitOut = async (standIn: Extract<StandIn, { kind: "pending" }>): Promise<
 		await delay(wait)
 
 		const thumb = await thumbnails.lookup({
-			type: standIn.type as ThumbType,
+			type: standIn.type,
 			id: standIn.targetId,
-			size: standIn.size as ThumbnailSize,
+			size: standIn.size,
 			format: capitalized(standIn.format),
 		})
 

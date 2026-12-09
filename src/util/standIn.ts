@@ -1,6 +1,7 @@
 import { assertNever } from "@/util/never"
 import { ThumbnailState } from "@/api/enums"
 import { isRecord } from "@/platform/pageInput"
+import type { BatchThumbnailType, ThumbnailSize } from "@/api/endpoints/thumbnails"
 
 // A transparent pixel stands in for a picture Roblox blocked or gave up on until the extension draws its own.
 // Its address names what it stands for.
@@ -10,7 +11,7 @@ export type Framing = "body" | "head"
 export type StandIn =
 	| { kind: "avatar"; framing: Framing; userId: number }
 	| { kind: "outfit"; outfitId: number }
-	| { kind: "pending"; type: string; targetId: number; size: string; format: string }
+	| { kind: "pending"; type: BatchThumbnailType; targetId: number; size: ThumbnailSize; format: string }
 
 const PIXEL = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"
 const MARK = "#btr-stand-in:"
@@ -32,7 +33,7 @@ const KINDS: Record<string, string> = {
 }
 
 /** The kinds the extension can ask for again itself. */
-const ASKABLE = new Set([
+const ASKABLE: ReadonlySet<string> = new Set<BatchThumbnailType>([
 	"AvatarHeadShot",
 	"Avatar",
 	"AvatarBust",
@@ -45,6 +46,10 @@ const ASKABLE = new Set([
 	"BundleThumbnail",
 	"GamePass",
 ])
+
+const isAskable = (type: string): type is BatchThumbnailType => ASKABLE.has(type)
+
+const isSize = (size: string): size is ThumbnailSize => /^\d+x\d+$/.test(size)
 
 const FRAMINGS: Record<string, Framing> = { Avatar: "body", AvatarHeadShot: "head", AvatarBust: "head" }
 
@@ -69,7 +74,7 @@ export const pendingStandIn = (
 	format: string,
 ): StandIn | null => {
 	const type = kindName(kind)
-	return ASKABLE.has(type) && /^\d+x\d+$/.test(size) && /^[A-Za-z]+$/.test(format)
+	return isAskable(type) && isSize(size) && /^[A-Za-z]+$/.test(format)
 		? { kind: "pending", type, targetId, size, format }
 		: null
 }
@@ -103,7 +108,8 @@ export const readStandIn = (url: string): StandIn | null => {
 
 	if ((match = AVATAR.exec(rest))) {
 		const userId = idOf(match[2])
-		return userId ? { kind: "avatar", framing: match[1] as Framing, userId } : null
+		const framing = match[1] === "head" ? "head" : "body"
+		return userId ? { kind: "avatar", framing, userId } : null
 	}
 
 	if ((match = OUTFIT.exec(rest))) {
