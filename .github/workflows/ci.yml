@@ -220,7 +220,10 @@ jobs:
 
       # Keep in step with CHROME_MIN and FIREFOX_MIN in dev/build.js.
       - run: npm run test:chrome -- --install --channel=125
+        timeout-minutes: 5
 
       - run: npm run test:firefox -- --install --channel=esr_140.0esr
+        timeout-minutes: 5
 
       - run: npm run test:browser
+        timeout-minutes: 5
