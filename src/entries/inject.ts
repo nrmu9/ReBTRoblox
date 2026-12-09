@@ -1,9 +1,8 @@
 import { closestTo } from "@/dom/query"
 import { angularHook } from "@/pageWorld/angular"
-import { setHealthOwner } from "@/pageWorld/health"
 import { contentScript } from "@/pageWorld/messaging"
 import { reactHook } from "@/pageWorld/react"
-import { ShapeError, shapeChanged } from "@/pageWorld/shape"
+import { ShapeError, setOwner, shapeChanged } from "@/pageWorld/shape"
 import {
 	markEarlyPages,
 	setDevMode,
@@ -76,7 +75,7 @@ const startInject = () => {
 			registered.add(name)
 		}
 
-		setHealthOwner(name)
+		setOwner(name)
 
 		try {
 			;(injectedFunctions[name] as (...args: readonly unknown[]) => unknown)(...args)
@@ -99,7 +98,7 @@ const startInject = () => {
 			// For the error log, which this side cannot reach itself.
 			contentScript.send("injectError", name, String((ex as Error)?.stack || ex).slice(0, 2000))
 		} finally {
-			setHealthOwner("")
+			setOwner("")
 		}
 	}
 

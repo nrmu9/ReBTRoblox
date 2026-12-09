@@ -53,15 +53,15 @@ test("a report goes out once per feature and field", () => {
 	])
 })
 
-test("a hook's catch reports a ShapeError and leaves other errors to the console", () => {
+test("a hook's catch reports a ShapeError as a shape change and other errors to the console", () => {
 	reports.length = 0
 	const logged: unknown[] = []
 	const error = console.error
 	console.error = (...args: unknown[]) => logged.push(args)
 
 	try {
-		logCaught(new ShapeError("caughtFeature", "a field"))
-		logCaught(new TypeError("a bug"), "[btr] label")
+		logCaught(new ShapeError("caughtFeature", "a field"), "caughtFeature")
+		logCaught(new TypeError("a bug"), "caughtFeature", "[btr] label")
 	} finally {
 		console.error = error
 	}

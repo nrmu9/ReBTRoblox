@@ -4,7 +4,7 @@ import { onSet, hijackFunction } from "@/pageWorld/hooks"
 import { contentScript } from "@/pageWorld/messaging"
 import { reactHook } from "@/pageWorld/react"
 import { fields, isElement, str, type PageFn, type ReactElement } from "@/pageWorld/types"
-import { logCaught, shapeChanged } from "@/pageWorld/shape"
+import { logCaught, own, ownerOf, shapeChanged } from "@/pageWorld/shape"
 import { isFunction } from "@/util/unknown"
 
 // create.roblox.com is a Next app, reached through its webpack chunks.
@@ -57,7 +57,7 @@ export const createFunctions = {
 			objects,
 
 			onModule(fn: ModuleHandler) {
-				this.moduleHandlers.push(fn)
+				this.moduleHandlers.push(own(fn))
 			},
 
 			init() {
@@ -91,7 +91,7 @@ export const createFunctions = {
 											try {
 												fn(module, target)
 											} catch (ex) {
-												logCaught(ex)
+												logCaught(ex, ownerOf(fn))
 											}
 										}
 									}
@@ -356,7 +356,7 @@ export const createFunctions = {
 						}
 					}
 				} catch (ex) {
-					logCaught(ex)
+					logCaught(ex, "createAssetOptions")
 				}
 
 				return result
@@ -400,7 +400,7 @@ export const createFunctions = {
 						),
 					)
 				} catch (ex) {
-					logCaught(ex)
+					logCaught(ex, "createAssetOptions")
 				}
 
 				return result
@@ -488,7 +488,7 @@ export const createFunctions = {
 						}),
 					)
 				} catch (ex) {
-					logCaught(ex)
+					logCaught(ex, "createDownloadVersion")
 				}
 
 				return result

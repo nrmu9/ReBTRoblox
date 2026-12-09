@@ -1,4 +1,5 @@
 import { contentScript } from "@/pageWorld/messaging"
+import { getUnknown } from "@/util/unknown"
 
 // A feature that finds Roblox's data in a shape it doesn't know leaves the page as Roblox drew it.
 
@@ -24,12 +25,44 @@ export class ShapeError extends Error {
 	}
 }
 
-/** For a hook's catch: a ShapeError goes to the error log, anything else to the page's console. */
-export const logCaught = (ex: unknown, ...label: string[]): void => {
+let owner = ""
+const owners = new WeakMap<object, string>()
+const crashed = new Set<string>()
+
+/** Names the injected function now running. Hooks it adds are reported under its name. */
+export const setOwner = (name: string): void => {
+	owner = name
+}
+
+export const currentOwner = (): string => owner
+
+/** Tags a hook callback with the injected function that adds it. */
+export const own = <T extends object>(callback: T, name = owner): T => {
+	if (name) {
+		owners.set(callback, name)
+	}
+	return callback
+}
+
+export const ownerOf = (callback: object): string => owners.get(callback) ?? ""
+
+/**
+ * For a catch around our own code only, with Roblox's calls left outside the try. A ShapeError goes to the
+ * error log as a shape change. Anything else goes to the page's console, and once per name and page load to
+ * the error log as "<name> failed".
+ */
+export const logCaught = (ex: unknown, name: string, ...label: string[]): void => {
 	if (ex instanceof ShapeError) {
 		shapeChanged(ex.feature, ex.what)
 	} else {
 		console.error(...label, ex)
+		name ||= "page hook"
+
+		if (!crashed.has(name)) {
+			crashed.add(name)
+			const stack = typeof ex === "object" && ex !== null ? getUnknown(ex, "stack") : undefined
+			contentScript.send("injectError", name, String(stack || ex).slice(0, 2000))
+		}
 	}
 }
 

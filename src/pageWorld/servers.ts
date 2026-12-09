@@ -630,7 +630,7 @@ export const serversFunctions = {
 						}
 					}
 				} catch (ex) {
-					logCaught(ex)
+					logCaught(ex, "pagedServers")
 				}
 
 				return result

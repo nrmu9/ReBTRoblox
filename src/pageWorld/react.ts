@@ -3,7 +3,7 @@ import { healthKey, healthHit } from "@/pageWorld/health"
 import { isList } from "@/platform/pageInput"
 import { getUnknown, isFunction } from "@/util/unknown"
 import { contentScript } from "@/pageWorld/messaging"
-import { logCaught } from "@/pageWorld/shape"
+import { logCaught, own, ownerOf } from "@/pageWorld/shape"
 import { fields, isElement, type PageFn, type ReactElement, type ReactLike } from "@/pageWorld/types"
 
 /** A parsed piece of a selector such as `div.name > #id`. */
@@ -285,7 +285,7 @@ export const reactHook = {
 		if (this.React) {
 			fn(this.React)
 		} else {
-			this.readyCallbacks.push(fn)
+			this.readyCallbacks.push(own(fn))
 		}
 	},
 
@@ -294,7 +294,7 @@ export const reactHook = {
 		if (this.sawTurbopack) {
 			fn()
 		} else {
-			this.turbopackCallbacks.push(fn)
+			this.turbopackCallbacks.push(own(fn))
 		}
 	},
 
@@ -727,7 +727,7 @@ export const reactHook = {
 		const info: ConstructorReplace<P> = {
 			index: this.constructorReplaces.length,
 			filter,
-			handler,
+			handler: own(handler),
 			healthKey:
 				__DEV__ && healthKey(`constructor ${String(filter).replace(/\s+/g, " ").slice(0, 90)}`),
 
@@ -779,7 +779,7 @@ export const reactHook = {
 			healthKey: __DEV__ && healthKey(`inject ${selector}`),
 			selector: parsed,
 			tokens: tokens.length ? tokens : null,
-			callback: callback,
+			callback: own(callback),
 		})
 	},
 
@@ -807,7 +807,7 @@ export const reactHook = {
 			try {
 				matches = info.filter(props as Record<string, unknown>)
 			} catch (err) {
-				console.error("[btr] constructor filter failed", err)
+				logCaught(err, ownerOf(info.handler), "[btr] constructor filter failed")
 				continue
 			}
 
@@ -843,7 +843,7 @@ export const reactHook = {
 						throw err
 					}
 
-					logCaught(err, "[btr] constructor hook failed")
+					logCaught(err, ownerOf(info.handler), "[btr] constructor hook failed")
 
 					// Rendering twice would run its hooks twice, so a finished render is kept.
 					return rendered
@@ -971,7 +971,7 @@ export const reactHook = {
 					}
 				}
 			} catch (ex) {
-				logCaught(ex)
+				logCaught(ex, ownerOf(content.callback))
 			}
 		}
 
@@ -1069,7 +1069,7 @@ export const reactHook = {
 			try {
 				fn(react)
 			} catch (ex) {
-				logCaught(ex)
+				logCaught(ex, ownerOf(fn))
 			}
 		}
 
@@ -1359,7 +1359,7 @@ export const reactHook = {
 				try {
 					fn()
 				} catch (ex) {
-					console.error(ex)
+					logCaught(ex, ownerOf(fn))
 				}
 			}
 

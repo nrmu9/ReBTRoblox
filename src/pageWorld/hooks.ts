@@ -1,6 +1,6 @@
 import type { ApplyTrap, PageFn } from "@/pageWorld/types"
 import { getUnknown, readUnknown } from "@/util/unknown"
-import { logCaught } from "@/pageWorld/shape"
+import { logCaught, own, ownerOf } from "@/pageWorld/shape"
 
 export const util = {
 	ready(fn: () => void) {
@@ -102,13 +102,32 @@ const runEach = <A extends unknown[]>(fns: readonly ((...args: A) => unknown)[],
 
 	for (const fn of fns) {
 		try {
-			results.push(fn(...args))
+			const result = fn(...args)
+			results.push(
+				result instanceof Promise
+					? result.catch((ex: unknown) => logCaught(ex, ownerOf(fn)))
+					: result,
+			)
 		} catch (ex) {
-			logCaught(ex)
+			logCaught(ex, ownerOf(fn))
 		}
 	}
 
 	return results
+}
+
+/** Runs the transforms. The handlers each one adds are reported under its owner. */
+const runTransforms = (transforms: readonly Transform[], request: PageRequest) => {
+	for (const transform of transforms) {
+		const lists = [request.onRequest, request.onResponse, request.onRead]
+		const counts = lists.map((list) => list.length)
+
+		runEach([transform], request)
+
+		lists.forEach((list, i) =>
+			list.slice(counts[i]).forEach((handler) => own(handler, ownerOf(transform))),
+		)
+	}
 }
 
 /** Runs the handlers. With canWait, the promise settles once the ones they returned do. */
@@ -122,7 +141,7 @@ const runResponse = (request: PageRequest, json: unknown): Promise<void> | undef
 		return undefined
 	}
 
-	return Promise.all(waits.map((wait) => wait.catch(logCaught))).then(() => {
+	return Promise.all(waits).then(() => {
 		runEach(request.onRead, json, request)
 	})
 }
@@ -244,7 +263,7 @@ const fetchWithRequest = async (
 	const method = init?.method ?? input.method
 	const request = newRequest(method, input.url, true)
 
-	runEach(transforms, request)
+	runTransforms(transforms, request)
 
 	const moved = () => request.url !== input.url || request.method !== method
 
@@ -311,7 +330,7 @@ export const hookedFetch = (
 	const method = init?.method || "GET"
 	const request = newRequest(method, url, true)
 
-	runEach(transforms, request)
+	runTransforms(transforms, request)
 
 	if (!request.onRequest.length && !isHooked(request) && request.url === url && request.method === method) {
 		return send(...args)
@@ -451,7 +470,7 @@ const hookXHR = () => {
 		if (typeof method === "string" && typeof url === "string") {
 			const request = newRequest(method, url, false)
 
-			runEach(xhrTransforms, request)
+			runTransforms(xhrTransforms, request)
 
 			if (request.onResponse.length) {
 				edit(xhr, request)
@@ -489,7 +508,7 @@ const hookXHR = () => {
 }
 
 export const hijackXHR = (fn: Transform) => {
-	xhrTransforms.push(fn)
+	xhrTransforms.push(own(fn))
 
 	if (xhrTransforms.length === 1) {
 		hijackFunction(window, "fetch", (target, thisArg, args) =>

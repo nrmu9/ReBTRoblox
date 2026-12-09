@@ -1,5 +1,5 @@
 import { onSet, hijackFunction } from "@/pageWorld/hooks"
-import { logCaught, shapeChanged } from "@/pageWorld/shape"
+import { logCaught, own, ownerOf, shapeChanged } from "@/pageWorld/shape"
 import { getUnknown } from "@/util/unknown"
 import { contentScript } from "@/pageWorld/messaging"
 import { healthKey, healthHit, health } from "@/pageWorld/health"
@@ -70,7 +70,7 @@ export const angularHook = {
 			try {
 				;(callback as AngularValueHook)(data[1])
 			} catch (ex) {
-				logCaught(ex)
+				logCaught(ex, ownerOf(callback))
 			}
 			return
 		}
@@ -121,6 +121,10 @@ export const angularHook = {
 			}
 
 			objects = counted
+		}
+
+		for (const callback of Object.values(objects)) {
+			own(callback)
 		}
 
 		let module: AngularModule | undefined
