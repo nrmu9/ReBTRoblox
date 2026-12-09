@@ -16,6 +16,7 @@ jobs:
     outputs:
       skip_amo: ${{ steps.stores.outputs.skip_amo }}
       skip_cws: ${{ steps.stores.outputs.skip_cws }}
+      draft_cws: ${{ steps.stores.outputs.draft_cws }}
 
     steps:
       # The tag object is needed to check its signature.
@@ -74,12 +75,14 @@ jobs:
         id: stores
         run: |
           # [skip store] in the tag message skips both stores. [skip amo] and [skip cws] skip one each.
+          # [draft cws] uploads to the Web Store without submitting it for review.
           message="$(git tag -l --format='%(contents)' "$GITHUB_REF_NAME")"
           skip() { grep -qiE "\[skip ($1|store)\]" <<< "$message" && echo true || echo false; }
 
           {
             echo "skip_amo=$(skip amo)"
             echo "skip_cws=$(skip cws)"
+            echo "draft_cws=$(grep -qiF "[draft cws]" <<< "$message" && echo true || echo false)"
           } >> "$GITHUB_OUTPUT"
 
       - run: npm ci --ignore-scripts
@@ -291,10 +294,15 @@ jobs:
           CWS_ITEM_ID: ${{ vars.CWS_ITEM_ID }}
           # Under Publisher > Settings on the developer dashboard.
           CWS_PUBLISHER_ID: ${{ vars.CWS_PUBLISHER_ID }}
+          DRAFT_CWS: ${{ needs.build.outputs.draft_cws }}
         run: |
           if [ -z "$CWS_CLIENT_ID" ] || [ -z "$CWS_ITEM_ID" ]; then
             echo "no Web Store secrets: nothing submitted"
             exit 0
           fi
 
-          node dev/webstore.js
+          if [ "$DRAFT_CWS" = "true" ]; then
+            node dev/webstore.js --no-publish
+          else
+            node dev/webstore.js
+          fi
