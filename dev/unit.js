@@ -41,6 +41,14 @@ const run = async () => {
 		.readdirSync(TESTS)
 		.filter((file) => file.endsWith(".test.ts"))
 		.filter((file) => !filters.length || filters.some((part) => file.includes(part)))
+
+	// With no files, node --test looks through the whole repo and finds the e2e tooling tests.
+	if (!files.length) {
+		console.error(`no unit test file matches ${filters.join(", ")}`)
+		process.exitCode = 1
+		return
+	}
+
 	const targets = only ? [only] : TARGETS
 	const out = fs.mkdtempSync(path.join(os.tmpdir(), "rebtroblox-unit-"))
 
