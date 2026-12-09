@@ -27,7 +27,7 @@ jobs:
         run: |
           found="$(git ls-files -- ':(glob,icase)**/*listing*.md' ':(glob,icase)**/amo*.md' ':(glob,icase)**/releasing*.md')"
           if [ -n "$found" ]; then
-            echo "::error::Private docs are tracked: $(echo $found)"
+            echo "::error::Private docs are tracked: ${found//$'\n'/ }"
             exit 1
           fi
 
