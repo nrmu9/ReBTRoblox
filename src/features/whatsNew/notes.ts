@@ -4,6 +4,59 @@ import type { Release } from "@/features/whatsNew/whatsNewMajor"
 
 export const NOTES: Release[] = [
 	{
+		version: "5.2.0",
+		notes: [
+			{
+				title: "Streamer Mode",
+				text: "Hides your Robux, email, phone, birthday, account location and sign-in locations behind a placeholder bar.",
+				page: "general",
+			},
+			{
+				title: "Friend labels",
+				text: "Give people your own colored labels. Sort or filter friends lists by status, name, last seen or label.",
+				page: "profile",
+			},
+			{
+				title: "Hiding",
+				text: "Hide games, items, creators and keywords from Home, Charts, search and the Marketplace.",
+				page: "general",
+			},
+			{
+				title: "Bookmarks",
+				text: "Keep several named bookmark lists, each with its own row on Home.",
+				page: "home",
+			},
+			{
+				title: "Inventory and badges",
+				text: "Sort inventories and favorites by date or name, and see when you got each item. Profiles show when each badge was earned. Badge pages show how many won it yesterday and how rare it is. Compare a game's badges with anyone by username.",
+				page: "inventory",
+			},
+			{
+				title: "Blocked pictures",
+				text: "Avatars and outfits Roblox won't show are drawn from what they wear, in pictures and in the profile's 3D view, marked Rebuilt. Pictures Roblox gave up on keep loading.",
+			},
+			{
+				title: "Activity",
+				text: "Watched people are logged at every check, offline too. Each check shows on that day's bar, and long offline spells fold into one row.",
+				page: "activity",
+			},
+			{
+				title: "Navigation",
+				text: "Press / anywhere to search. Choose which tab Inventory, Friends and Messages open on, and hide the unread counts. Profile tabs show the username next to the display name.",
+				page: "navigation",
+			},
+			{
+				title: "Item previews",
+				text: "Lighting and colors match Roblox's own.",
+				page: "itemdetails",
+			},
+			{
+				title: "Fixes",
+				text: "Features show up after moving between Roblox's newer pages without a reload, such as into the avatar editor, and on the Creator Hub's newest pages. Robux to cash uses your language's number format. The game page's ... menu stays inside the window. Roblox's header keeps its look when another extension breaks it. In Firefox, two tabs no longer run the same scan at once.",
+			},
+		],
+	},
+	{
 		version: "5.1.2",
 		notes: [
 			{
