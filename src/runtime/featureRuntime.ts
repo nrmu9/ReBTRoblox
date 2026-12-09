@@ -90,10 +90,12 @@ export const createFeatureRuntime = (initial: readonly Feature[], deps: RuntimeD
 			}
 		})
 
-	const applies = (feature: Feature): boolean =>
-		feature.siteWide
-			? site !== null && feature.pages.includes(site)
-			: page !== null && feature.pages.includes(page.name as FeatureScope)
+	const applies = (feature: Feature): boolean => {
+		const pages: readonly string[] = feature.pages
+		return feature.siteWide
+			? site !== null && pages.includes(site)
+			: page !== null && pages.includes(page.name)
+	}
 
 	const guard =
 		<A extends unknown[]>(id: string, signal: AbortSignal, fn: (...args: A) => void) =>

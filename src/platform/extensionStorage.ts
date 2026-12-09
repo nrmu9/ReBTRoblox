@@ -179,7 +179,12 @@ export const storage = {
 	},
 
 	remove(keys: StorageKey | readonly StorageKey[]): Promise<void> {
-		return new Promise((resolve) => area().remove(keys as string | string[], done("remove", resolve)))
+		return new Promise((resolve) =>
+			area().remove<Record<string, unknown>>(
+				typeof keys === "string" ? keys : [...keys],
+				done("remove", resolve),
+			),
+		)
 	},
 
 	/** Includes changes from other tabs. Stops when the signal aborts. Values that don't read are left out. */

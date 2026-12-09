@@ -5,6 +5,7 @@
 import { scopeSelector } from "@/dom/query"
 import { mustWait, whenHydrated } from "@/dom/hydration"
 import { elementKeys, isLocalHas, isNonLocal, isScoped, outermost } from "@/dom/watch/selector"
+import { must } from "@/util"
 
 export type WatchRoot = Element | Document | DocumentFragment
 
@@ -391,7 +392,7 @@ const ensureSheet = (): CSSStyleSheet => {
 	style.dataset["btrHook"] = ""
 	;(document.head ?? document.documentElement).append(style)
 
-	sheet = style.sheet as CSSStyleSheet
+	sheet = must(style.sheet, "hook stylesheet")
 
 	document.addEventListener("animationstart", onAnimationStart, true)
 	new MutationObserver(onMutations).observe(document.documentElement, { childList: true, subtree: true })

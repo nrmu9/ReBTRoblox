@@ -11,7 +11,7 @@ import {
 	settingValue,
 	writeCachedSettings,
 } from "@/pageWorld/state"
-import { injectedFunctions, type InjectedTable } from "@/pageWorld/functions"
+import { injectedFunctions } from "@/pageWorld/functions"
 import type { CashOption, InitArgs, InjectedName, PageSettings } from "@/platform/messages"
 import { leave } from "@/dom/leave"
 import { EAGER_HOOKS } from "@/pageWorld/eagerHooks"
@@ -20,6 +20,8 @@ import { mark } from "@/dev/perf"
 import { openDefaultTab } from "@/pageWorld/defaultTab"
 import { repairThemeScript } from "@/pageWorld/themeScript"
 import { watchHistory } from "@/pageWorld/history"
+import { fields } from "@/pageWorld/types"
+import { applyUnknown } from "@/util/unknown"
 
 // Runs at document_start because the content bundle can land after Roblox renders, too late for hooks.
 
@@ -33,15 +35,7 @@ let applySettings: ((...args: InitArgs) => void) | null = null
 
 const MAX_WAITING = 100
 
-// js/inject-pages/<group>.js registers its code here rather than running it, so it may load before or
-// after this script. dev/build.js writes the same names.
-interface InjectPageScope {
-	__btrInjectCode?: Partial<Record<string, () => { functions: InjectedTable }>>
-	__btrInjectArrived?: () => void
-}
-
-const scope = globalThis as typeof globalThis & InjectPageScope
-const pageCode = (scope.__btrInjectCode ??= {})
+const pageCode = (globalThis.__btrInjectCode ??= {})
 
 const startInject = () => {
 	const EAGER_HOOK_NAMES: readonly InjectedName[] = EAGER_HOOKS.map(([name]) => name)
@@ -64,7 +58,9 @@ const startInject = () => {
 
 	const callInjected = (name: InjectedName, args: readonly unknown[] = []) => {
 		// The content script names these, but anything on the page can send the event.
-		if (!Object.hasOwn(injectedFunctions, name)) {
+		const fn = Object.hasOwn(injectedFunctions, name) ? injectedFunctions[name] : undefined
+
+		if (!fn) {
 			return
 		}
 
@@ -80,7 +76,7 @@ const startInject = () => {
 		setOwner(name)
 
 		try {
-			;(injectedFunctions[name] as (...args: readonly unknown[]) => unknown)(...args)
+			applyUnknown(fn, undefined, args)
 		} catch (ex) {
 			if (ex instanceof ShapeError) {
 				shapeChanged(ex.feature, ex.what)
@@ -91,14 +87,14 @@ const startInject = () => {
 			if (__DEV__) {
 				try {
 					const errors = (globalThis.__btrInjectErrors ??= [])
-					errors.push(name + ": " + ((ex as Error)?.stack || ex))
+					errors.push(name + ": " + (fields(ex)?.["stack"] || ex))
 				} catch {}
 			}
 
 			console.error("[btr] injected function " + name + " failed", ex)
 
 			// For the error log, which this side cannot reach itself.
-			contentScript.send("injectError", name, String((ex as Error)?.stack || ex).slice(0, 2000))
+			contentScript.send("injectError", name, String(fields(ex)?.["stack"] || ex).slice(0, 2000))
 		} finally {
 			setOwner("")
 		}
@@ -150,7 +146,7 @@ const startInject = () => {
 		}
 	}
 
-	scope.__btrInjectArrived = takePageCode
+	globalThis.__btrInjectArrived = takePageCode
 	takePageCode()
 
 	contentScript.listen("call", (name, args) => {

@@ -45,9 +45,9 @@ interface RobloxGlobal {
 	ExperimentationService?: unknown
 }
 
-/** $ is Roblox's jQuery, with its linkify plugin. */
+/** $ is Roblox's jQuery. Its plugins are only on the pages that load them. */
 interface RobloxJQuery {
-	linkify(): unknown
+	linkify?(): unknown
 	popover?(action: string): unknown
 }
 
@@ -78,9 +78,24 @@ declare var __btrFakeSpending:
 	{ records: import("@/features/spending/data").SpendRecord[]; balance: number } | undefined
 declare var TURBOPACK: unknown
 
+// js/inject-pages/<group>.js and js/pages/<group>.js register their code here rather than running it, so they
+// may load before or after the script that runs it. dev/build.js writes the same names.
+declare var __btrInjectCode:
+	Partial<Record<string, () => { functions: import("@/pageWorld/functions").InjectedTable }>> | undefined
+declare var __btrInjectArrived: (() => void) | undefined
+declare var __btrPageCode:
+	Partial<Record<string, () => import("@/runtime/pageFeatures").GroupExports>> | undefined
+declare var __btrPageArrived: ((group: string) => void) | undefined
+
+/** What the content entry publishes for the background's chrome.scripting.executeScript. */
+interface PublishedBtr {
+	SETTINGS?: { load(callback: () => void): void }
+	SettingsModal?: { enabled?: boolean; toggle(open: boolean): void }
+}
+
 interface Window {
 	next?: { router?: { push(url: string): unknown } }
-	ReBTRoblox?: Record<string, unknown>
+	ReBTRoblox?: Record<string, unknown> & PublishedBtr
 	Roblox?: RobloxGlobal
 	jQuery?: (target: string | ArrayLike<Element>) => RobloxJQuery
 	angular?: AngularGlobal

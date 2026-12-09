@@ -48,8 +48,8 @@ interface Part {
 
 const partsOf = (selector: string): Part[] => {
 	const newPart = (): Part => ({ text: "", has: [], nested: false, lastCombinator: -1 })
-	const parts = [newPart()]
-	let part = parts[0] as Part
+	let part = newPart()
+	const parts = [part]
 	let depth = 0
 	let hasAt = -1
 

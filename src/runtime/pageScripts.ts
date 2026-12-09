@@ -4,18 +4,11 @@ import { manifestCovers } from "@/runtime/pathPattern"
 import { isOneOf } from "@/platform/pageInput"
 import { PAGE_GROUPS, PAGE_WORLD_GROUPS, PAGE_WORLD_HOSTS, type PageGroup } from "@/features/pageGroups"
 
-// js/pages/<group>.js registers its code here rather than running it, so the manifest can add it
-// before or after main.js. dev/build.js writes the same names.
-interface PageScriptScope {
-	__btrPageCode?: Partial<Record<string, () => GroupExports>>
-	__btrPageArrived?: (group: string) => void
-}
-
-const scope = globalThis as typeof globalThis & PageScriptScope
-const code = (scope.__btrPageCode ??= {})
+// The manifest can add js/pages/<group>.js before or after main.js.
+const code = (globalThis.__btrPageCode ??= {})
 const waiting = new Set<() => void>()
 
-scope.__btrPageArrived = () => {
+globalThis.__btrPageArrived = () => {
 	for (const check of waiting) {
 		check()
 	}
@@ -23,10 +16,12 @@ scope.__btrPageArrived = () => {
 
 const pageAtStart = getCurrentPage()
 
+const groupOf: Partial<Record<string, PageGroup>> = PAGE_GROUPS
+
 /** The manifest adds this group to the document it loads, as it does the page's stylesheet. */
 const manifestGroup: PageGroup | null =
 	pageAtStart && manifestCovers(pageAtStart, location.pathname + location.search)
-		? ((PAGE_GROUPS as Partial<Record<string, PageGroup>>)[pageAtStart.name] ?? null)
+		? (groupOf[pageAtStart.name] ?? null)
 		: null
 
 /** All document_start scripts are in by the time the document stops loading. */

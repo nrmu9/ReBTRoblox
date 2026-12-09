@@ -1,4 +1,4 @@
-import { readUnknown } from "@/util/unknown"
+import { getUnknown, readUnknown } from "@/util/unknown"
 
 const describe = (value: unknown): string => {
 	if (value instanceof Error) {
@@ -6,10 +6,10 @@ const describe = (value: unknown): string => {
 	}
 
 	// DOMExceptions and page-side errors aren't this world's Error, and JSON makes them {}.
-	const error = value as { name?: unknown; message?: unknown; stack?: unknown } | null
-
-	if (error && typeof error === "object" && ("message" in error || "name" in error)) {
-		return [`${String(error.name ?? "Error")}: ${String(error.message ?? "")}`, error.stack]
+	if (value && typeof value === "object" && ("message" in value || "name" in value)) {
+		const name = getUnknown(value, "name")
+		const message = getUnknown(value, "message")
+		return [`${String(name ?? "Error")}: ${String(message ?? "")}`, getUnknown(value, "stack")]
 			.filter(Boolean)
 			.join("\n")
 	}
