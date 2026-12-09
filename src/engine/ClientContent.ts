@@ -186,7 +186,10 @@ export const parseDirectory = (bytes: Uint8Array): Record<string, ZipEntry> => {
 }
 
 /** A file's packed bytes, from bytes read at its local header. Null if they don't reach that far. */
-export const entryData = (bytes: Uint8Array, entry: ZipEntry): Uint8Array | null => {
+export const entryData = <B extends ArrayBufferLike>(
+	bytes: Uint8Array<B>,
+	entry: ZipEntry,
+): Uint8Array<B> | null => {
 	if (bytes.length < 30 || u32(bytes, 0) !== 0x04034b50) {
 		return null
 	}
@@ -196,15 +199,13 @@ export const entryData = (bytes: Uint8Array, entry: ZipEntry): Uint8Array | null
 }
 
 /** A file's contents from its packed bytes, or null if the zip isn't what it said. */
-export const unpack = async (data: Uint8Array, entry: ZipEntry): Promise<ArrayBuffer | null> => {
+export const unpack = async (data: Uint8Array<ArrayBuffer>, entry: ZipEntry): Promise<ArrayBuffer | null> => {
 	let out: ArrayBuffer
 
 	if (entry.method === 0) {
 		out = new Uint8Array(data).buffer
 	} else if (entry.method === 8) {
-		const stream = new Blob([data as Uint8Array<ArrayBuffer>])
-			.stream()
-			.pipeThrough(new DecompressionStream("deflate-raw"))
+		const stream = new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate-raw"))
 		out = await new Response(stream).arrayBuffer()
 	} else {
 		return null
@@ -334,7 +335,11 @@ const prune = async (client: Client, packages: Record<string, PackageInfo>) => {
 	} catch {}
 }
 
-const fetchRange = async (url: string, start: number, end: number): Promise<Uint8Array | null> => {
+const fetchRange = async (
+	url: string,
+	start: number,
+	end: number,
+): Promise<Uint8Array<ArrayBuffer> | null> => {
 	const res = await fetchFile(url, { headers: { Range: `bytes=${start}-${end - 1}` } }).catch(() => null)
 
 	// A server that ignores the range would send the whole package.
@@ -394,11 +399,11 @@ const currentState = (client: Client) =>
 		return fresh
 	})())
 
-const memo = <T>(cache: Map<string, Promise<T>>, key: string, load: () => Promise<T>) => {
+const memo = <T>(cache: Map<string, Promise<T | null>>, key: string, load: () => Promise<T | null>) => {
 	let promise = cache.get(key)
 
 	if (!promise) {
-		promise = load().catch(() => null as T)
+		promise = load().catch(() => null)
 		cache.set(key, promise)
 	}
 

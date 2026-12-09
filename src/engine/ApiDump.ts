@@ -3,8 +3,13 @@
 type RawEnum = [string, string[]]
 type RawMember = number | [number, number?]
 type RawMeta = number | [number, number?]
+/** 0 for a class with none of its own. */
+type RawMembers = Record<string, RawMember> | 0
+type WithSuperclass = [name: string, superclass: number, members?: RawMembers, meta?: RawMeta]
 /** Name, then the superclass index when there is one, members and explorer meta. */
-type RawClass = [string, unknown, unknown, unknown]
+type RawClass = WithSuperclass | [name: string, members?: RawMembers, meta?: RawMeta]
+
+const hasSuperclass = (entry: RawClass): entry is WithSuperclass => typeof entry[1] === "number"
 
 export interface PropInfo {
 	Group: string
@@ -54,10 +59,10 @@ export const ApiDump = (() => {
 		}
 
 		for (const entry of rawClasses) {
-			const [className, second, third, fourth] = entry
-			const superClass = typeof second === "number" ? second : null
-			const members = (superClass === null ? second : third) as Record<string, RawMember> | undefined
-			const rmd = (superClass === null ? third : fourth) as RawMeta | undefined
+			const [className] = entry
+			const superClass = hasSuperclass(entry) ? entry[1] : null
+			const members = hasSuperclass(entry) ? entry[2] : entry[1]
+			const rmd = hasSuperclass(entry) ? entry[3] : entry[2]
 
 			const parentName = must(rawClasses[superClass || 0], "superclass")[0]
 			const parent = className === parentName ? null : (classesByName[parentName] ?? null)

@@ -442,14 +442,14 @@ const RBXBinaryParser = {
 	HeaderBytes: [
 		0x3c, 0x72, 0x6f, 0x62, 0x6c, 0x6f, 0x78, 0x21, 0x89, 0xff, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00,
 	],
-	Faces: <RBXVector3[]>[
+	Faces: [
 		[1, 0, 0],
 		[0, 1, 0],
 		[0, 0, 1],
 		[-1, 0, 0],
 		[0, -1, 0],
 		[0, 0, -1],
-	],
+	] satisfies RBXVector3[],
 
 	parse(buffer: ArrayBuffer | Uint8Array, params?: ModelParseParams): Parsed<BinaryParserState> {
 		const reader = new ByteReader(buffer)

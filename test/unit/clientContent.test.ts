@@ -120,7 +120,7 @@ const smoke = text("smoke texture ".repeat(40))
 const fire = text("fire texture")
 const head = text("version 1.00\nhead mesh ".repeat(20))
 
-let zips: Promise<{ textures: Uint8Array; avatar: Uint8Array }> | null = null
+let zips: Promise<{ textures: Uint8Array<ArrayBuffer>; avatar: Uint8Array<ArrayBuffer> }> | null = null
 
 const fixtures = () =>
 	(zips ??= (async () => ({

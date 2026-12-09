@@ -61,10 +61,15 @@ export const parseFacs = (data: Uint8Array): FacsData => {
 	const cols = controlNames.length + twoPoseCount + threePoseCount
 
 	const transformsEnd = reader.GetIndex() + transformsSize
-	const transforms = {} as Record<FacsAxis, Float32Array>
-
-	for (const axis of FACS_AXES) {
-		transforms[axis] = readMatrix(reader, boneNames.length, cols)
+	const matrix = () => readMatrix(reader, boneNames.length, cols)
+	// Read one after another, so in the order the file stores them.
+	const transforms: Record<FacsAxis, Float32Array> = {
+		px: matrix(),
+		py: matrix(),
+		pz: matrix(),
+		rx: matrix(),
+		ry: matrix(),
+		rz: matrix(),
 	}
 
 	assert(reader.GetIndex() === transformsEnd, "FACS transforms size mismatch")

@@ -1,7 +1,9 @@
 import { assert, bufferToString } from "@/util"
 import * as fzstd from "fzstd"
 
-export class ByteReader extends Uint8Array {
+const optionalNumber = (value: unknown) => (typeof value === "number" ? value : undefined)
+
+export class ByteReader extends Uint8Array<ArrayBuffer> {
 	static Converter = new DataView(new ArrayBuffer(8))
 
 	index = 0
@@ -9,21 +11,21 @@ export class ByteReader extends Uint8Array {
 
 	// Permissive signature: Uint8Array methods like subarray construct via species.
 	constructor(...args: unknown[]) {
-		const source = args[0]
-
-		if (source instanceof Uint8Array) {
-			args[1] = source.byteOffset
-			args[2] = source.byteLength
-			args[0] = source.buffer
-		}
+		const [source, offset, length] = args
+		const view = source instanceof Uint8Array ? source : null
+		const buffer = view ? view.buffer : source
 
 		assert(
-			args[0] instanceof ArrayBuffer || args[0] instanceof window.ArrayBuffer,
+			buffer instanceof ArrayBuffer || buffer instanceof window.ArrayBuffer,
 			"buffer is not an ArrayBuffer",
 		)
-		super(...(args as [ArrayBuffer, number?, number?]))
+		super(
+			buffer,
+			view ? view.byteOffset : optionalNumber(offset),
+			view ? view.byteLength : optionalNumber(length),
+		)
 
-		this.view = new DataView(this.buffer as ArrayBuffer, this.byteOffset, this.byteLength)
+		this.view = new DataView(this.buffer, this.byteOffset, this.byteLength)
 	}
 
 	SetIndex(n: number): void {
