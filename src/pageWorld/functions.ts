@@ -1,6 +1,6 @@
 // The table's type is what lets injectScript.call check each name and its arguments.
 
-import { avatarFunctions } from "@/pageWorld/avatar"
+import { accessoryLimitsFunctions } from "@/pageWorld/accessoryLimits"
 import { catalogFunctions } from "@/pageWorld/catalog"
 import { commonFunctions } from "@/pageWorld/common"
 import { gameDetailsFunctions } from "@/pageWorld/gameDetails"
@@ -10,10 +10,10 @@ import { purchaseFunctions } from "@/pageWorld/purchase"
 import { robuxFunctions } from "@/pageWorld/robux"
 import { quickPlayFunctions } from "@/pageWorld/quickPlay"
 import { pinnedFriendsFunctions } from "@/pageWorld/pinnedFriends"
-import { avatarSearchFunctions } from "@/pageWorld/avatarSearch"
 import { thumbnailsFunctions } from "@/pageWorld/thumbnails"
 import { hidingFunctions } from "@/pageWorld/hiding"
 import { mergeTables, type Disjoint } from "@/pageWorld/mergeTables"
+import type { functions as avatarPageFunctions } from "@/pageWorld/pages/avatar"
 import type { functions as communitiesFunctions } from "@/pageWorld/pages/communities"
 import type { functions as createPageFunctions } from "@/pageWorld/pages/create"
 import type { functions as gameFunctions } from "@/pageWorld/pages/game"
@@ -25,7 +25,7 @@ export type InjectedTable = Record<string, (...args: never[]) => unknown>
 
 /** What every page's inject.js has. src/pageWorld/pages/<group>.ts adds its pages' own. */
 const coreFunctions = mergeTables(
-	avatarFunctions,
+	accessoryLimitsFunctions,
 	catalogFunctions,
 	commonFunctions,
 	navigationFunctions,
@@ -35,7 +35,6 @@ const coreFunctions = mergeTables(
 	purchaseFunctions,
 	quickPlayFunctions,
 	pinnedFriendsFunctions,
-	avatarSearchFunctions,
 	thumbnailsFunctions,
 	hidingFunctions,
 )
@@ -44,6 +43,7 @@ const coreFunctions = mergeTables(
 export type InjectedFunctions = Disjoint<
 	[
 		typeof coreFunctions,
+		typeof avatarPageFunctions,
 		typeof communitiesFunctions,
 		typeof createPageFunctions,
 		typeof gameFunctions,

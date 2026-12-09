@@ -58,6 +58,7 @@ export const FRAME_PAGES = ["inventory"] as const satisfies readonly PageName[]
 
 /** Groups with their own page world code in src/pageWorld/pages/<group>.ts. Each builds to js/inject-pages/<group>.js. */
 export const PAGE_WORLD_GROUPS = [
+	"avatar",
 	"communities",
 	"create",
 	"game",
