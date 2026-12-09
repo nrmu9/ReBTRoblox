@@ -6,7 +6,8 @@ import { readSavedExperiments } from "@/features/settingsPanel/savedExperiments"
 import { onSet, hijackFunction, hijackXHR } from "@/pageWorld/hooks"
 import { contentScript } from "@/pageWorld/messaging"
 import { reactHook, type Wrapped } from "@/pageWorld/react"
-import { fiberOf, fields, type PageFn } from "@/pageWorld/types"
+import { fiberOf, fields, isElement, type PageFn } from "@/pageWorld/types"
+import { shapeChanged } from "@/pageWorld/shape"
 import { HYDRATED, HYDRATION_GIVE_UP, isNewShell } from "@/dom/hydration"
 import { Presence } from "@/api/enums"
 
@@ -245,9 +246,15 @@ export const commonFunctions = {
 
 		reactHook.inject(".icon-robux-container", (elem) => {
 			const child = elem.find((x) => "amount" in x.props)
+			const amount = child?.[0].props["amount"] ?? 0
+
+			if (typeof amount !== "number") {
+				shapeChanged("initReactRobuxToCash", "icon-robux-container amount")
+				return
+			}
 
 			if (child && RobuxToCash.isEnabled()) {
-				const cash = RobuxToCash.convert((child[0].props["amount"] ?? 0) as number)
+				const cash = RobuxToCash.convert(amount)
 
 				child.after(
 					reactHook.createElement("span", {
@@ -468,7 +475,16 @@ export const commonFunctions = {
 					if (result instanceof Promise) {
 						const experiment = args[0] as string
 
-						result = result.then((layer: Values) => {
+						result = result.then((answer: unknown) => {
+							const layer = fields(answer)
+
+							if (!layer) {
+								if (answer != null) {
+									shapeChanged("experiments", "experiment layer")
+								}
+								return answer
+							}
+
 							try {
 								for (const [key, value] of Object.entries(layer)) {
 									populate(experiment, key, value)
@@ -532,23 +548,32 @@ export const commonFunctions = {
 	},
 	money: () => {
 		reactHook.inject(".balance-label.icon-robux-container", (elem) => {
-			const first = (elem[0].props.children as unknown[])[0] as
-				{ props: { children: unknown } } | undefined
-			const list = first?.props.children
+			const children = elem[0].props.children
+			const first = Array.isArray(children) ? children[0] : undefined
+			const list = isElement(first) ? first.props.children : undefined
 
-			if (Array.isArray(list)) {
-				const robux = parseInt((list.at(-1) as string).replace(/\D/g, ""), 10)
+			if (!Array.isArray(list)) {
+				return
+			}
 
-				if (Number.isSafeInteger(robux) && RobuxToCash.isEnabled()) {
-					const cash = RobuxToCash.convert(robux)
+			const text = list.at(-1)
 
-					list.push(
-						reactHook.createElement("span", {
-							className: "btr-robuxToCash",
-							children: ` (${cash})`,
-						}),
-					)
-				}
+			if (typeof text !== "string") {
+				shapeChanged("money", "balance-label text")
+				return
+			}
+
+			const robux = parseInt(text.replace(/\D/g, ""), 10)
+
+			if (Number.isSafeInteger(robux) && RobuxToCash.isEnabled()) {
+				const cash = RobuxToCash.convert(robux)
+
+				list.push(
+					reactHook.createElement("span", {
+						className: "btr-robuxToCash",
+						children: ` (${cash})`,
+					}),
+				)
 			}
 		})
 	},

@@ -10,6 +10,7 @@ import { toArray } from "@/dom/query"
 import { MINUTE, SECOND } from "@/util/time"
 import { getUnknown } from "@/util/unknown"
 import { parseRetryAfter } from "@/api/http"
+import { shapeChanged } from "@/pageWorld/shape"
 
 interface RobuxProps {
 	isGetCurrencyCallDone: unknown
@@ -437,6 +438,12 @@ export const navigationFunctions = {
 				const query = client
 					.getQueryCache?.()
 					.findAll({ predicate: isMessages(conversation.id) })?.[0]
+
+				if (query && !fields(query.state)) {
+					shapeChanged("fixChatMessages", "chat query state")
+					continue
+				}
+
 				const data = query?.state.data
 
 				if (!data && query?.state.status === "error" && query.state.fetchStatus === "idle") {

@@ -7,6 +7,8 @@ import { fields, isElement, type PageFn } from "@/pageWorld/types"
 import type { Meta, Worn } from "@/features/avatar/adjustAccessories"
 import { AccessoryAssetTypeIds, LayeredClothingAssetTypeIds } from "@/engine/assetTypes"
 import { AssetType } from "@/api/enums"
+import { shapeChanged } from "@/pageWorld/shape"
+import { isFunction } from "@/util/unknown"
 
 interface EditorAsset {
 	id: number
@@ -25,6 +27,27 @@ interface WearingActions {
 }
 
 type Callback = () => unknown
+
+type Context = Record<string, unknown>
+
+const isWearingActions = (context: Context): context is Context & WearingActions =>
+	isFunction(context["setWearingAssets"])
+
+const isWornContext = (context: Context): context is Context & WornContext =>
+	Array.isArray(context["currentlyWornAssetsList"])
+
+/** A callback prop the editor passes down, or null until it is a function. */
+const callbackProp = (feature: string, name: string, value: unknown): Callback | null => {
+	if (isFunction(value)) {
+		return value
+	}
+
+	if (value != null) {
+		shapeChanged(feature, name)
+	}
+
+	return null
+}
 
 const hasType = (list: readonly number[], assetTypeId: unknown) =>
 	typeof assetTypeId === "number" && list.includes(assetTypeId)
@@ -45,12 +68,16 @@ const onPagesLike = (path: RegExp, install: () => void) => {
 
 export const avatarFunctions = {
 	avatar: () => {
-		let openAdvancedAccessories: Callback | undefined
+		let openAdvancedAccessories: Callback | null = null
 
-		reactHook.hijackConstructor<{ openAdvancedAccessories: Callback }>(
+		reactHook.hijackConstructor<{ openAdvancedAccessories?: unknown }>(
 			(props) => !openAdvancedAccessories && "openAdvancedAccessories" in props,
 			(target, thisArg, args) => {
-				openAdvancedAccessories = args[0].openAdvancedAccessories
+				openAdvancedAccessories = callbackProp(
+					"avatar",
+					"openAdvancedAccessories",
+					args[0].openAdvancedAccessories,
+				)
 				return target.apply(thisArg, args)
 			},
 		)
@@ -63,7 +90,10 @@ export const avatarFunctions = {
 					"a",
 					{
 						className: "text-link btr-advanced-button",
-						onClick: () => (openAdvancedAccessories as Callback)(),
+						onClick: () =>
+							openAdvancedAccessories
+								? openAdvancedAccessories()
+								: shapeChanged("avatar", "openAdvancedAccessories"),
 					},
 					"Advanced",
 				),
@@ -71,12 +101,16 @@ export const avatarFunctions = {
 		})
 	},
 	fullRangeBodyColors: () => {
-		let forceRefreshThumbnail: Callback | undefined
+		let forceRefreshThumbnail: Callback | null = null
 
-		reactHook.hijackConstructor<{ forceRefreshThumbnail: Callback }>(
+		reactHook.hijackConstructor<{ forceRefreshThumbnail?: unknown }>(
 			(props) => !forceRefreshThumbnail && "forceRefreshThumbnail" in props,
 			(target, thisArg, args) => {
-				forceRefreshThumbnail = args[0].forceRefreshThumbnail
+				forceRefreshThumbnail = callbackProp(
+					"fullRangeBodyColors",
+					"forceRefreshThumbnail",
+					args[0].forceRefreshThumbnail,
+				)
 				return target.apply(thisArg, args)
 			},
 		)
@@ -110,7 +144,7 @@ export const avatarFunctions = {
 		let actions: WearingActions | undefined
 		let worn: WornContext | undefined
 		let lastList: unknown
-		let refreshThumbnail: Callback | undefined
+		let refreshThumbnail: Callback | null = null
 		let pending: ReturnType<typeof setTimeout> | undefined
 
 		const adjustable = (): Worn[] =>
@@ -132,10 +166,10 @@ export const avatarFunctions = {
 					const context = fields(value)
 
 					if (context) {
-						if (typeof context["setWearingAssets"] === "function") {
-							actions = context as unknown as WearingActions
-						} else if (Array.isArray(context["currentlyWornAssetsList"])) {
-							worn = context as unknown as WornContext
+						if (isWearingActions(context)) {
+							actions = context
+						} else if (isWornContext(context)) {
+							worn = context
 
 							// Never during render: tell the panel once the list settles.
 							if (worn.currentlyWornAssetsList !== lastList) {
@@ -151,10 +185,14 @@ export const avatarFunctions = {
 			}),
 		)
 
-		reactHook.hijackConstructor<{ forceRefreshThumbnail: Callback }>(
+		reactHook.hijackConstructor<{ forceRefreshThumbnail?: unknown }>(
 			(props) => !refreshThumbnail && "forceRefreshThumbnail" in props,
 			(target, thisArg, args) => {
-				refreshThumbnail = args[0].forceRefreshThumbnail
+				refreshThumbnail = callbackProp(
+					"adjustAccessories",
+					"forceRefreshThumbnail",
+					args[0].forceRefreshThumbnail,
+				)
 				return target.apply(thisArg, args)
 			},
 		)
@@ -176,7 +214,11 @@ export const avatarFunctions = {
 			const list = worn?.currentlyWornAssetsList
 			const editor = actions
 
-			if (!editor || !Array.isArray(list) || !list.some((asset) => asset.id === assetId)) {
+			if (!editor || !Array.isArray(list)) {
+				shapeChanged("adjustAccessories", "editor contexts")
+			}
+
+			if (!editor || !Array.isArray(list) || !list.some((asset) => asset?.id === assetId)) {
 				contentScript.send("adjustResult", assetId, false)
 				return
 			}
@@ -202,6 +244,7 @@ export const avatarFunctions = {
 		})
 	},
 	removeAccessoryLimits: () => {
+		const FEATURE = "removeAccessoryLimits"
 		const layeredAssetTypeIds = LayeredClothingAssetTypeIds
 		const accessoryAssetTypeIds = AccessoryAssetTypeIds.filter((id) => !layeredAssetTypeIds.includes(id))
 
@@ -223,8 +266,15 @@ export const avatarFunctions = {
 				layeredAssetTypeIds.includes(Number(assetTypeId)))
 
 		/** Takes addAssetToAvatar's (asset, current assets) and its result. Puts back what the caps dropped. */
-		const keptAssets = (result: unknown[], args: unknown[]) => {
-			const assets = [args[0], ...(args[1] as unknown[])]
+		const keptAssets = (result: unknown, args: unknown[]) => {
+			const worn = args[1]
+
+			if (!Array.isArray(result) || !Array.isArray(worn)) {
+				shapeChanged(FEATURE, "addAssetToAvatar")
+				return result
+			}
+
+			const assets = [args[0], ...worn]
 
 			let accessoriesLeft = 10
 			let layeredLeft = 10
@@ -275,7 +325,7 @@ export const avatarFunctions = {
 		// Module-private category caps skip maxNumber. Tops and the like allow 1. This puts back what they dropped.
 		const keepDroppedAssets = (original: PageFn) =>
 			function (this: unknown, ...args: unknown[]) {
-				const result = original.apply(this, args) as unknown[]
+				const result = original.apply(this, args)
 
 				if (!bypassEnabled()) {
 					return result
@@ -285,33 +335,39 @@ export const avatarFunctions = {
 			}
 
 		const replaceValue = (key: string, original: unknown) => {
-			if (key === ADD_KEY) {
-				return keepDroppedAssets(original as PageFn)
-			}
-
 			if (key === LAYERED_KEY) {
 				// A plain number the editor compares a running count against.
 				return settings.avatar?.removeLayeredLimits ? RAISED_LIMIT : original
 			}
 
-			const lookup = original as (assetTypeId: unknown) => unknown
+			if (!isFunction(original)) {
+				shapeChanged(FEATURE, key)
+				return original
+			}
+
+			if (key === ADD_KEY) {
+				return keepDroppedAssets(original)
+			}
 
 			if (key === TYPE_KEY) {
 				// Mutated in place: the editor compares entry identity elsewhere.
 				return (assetTypeId: unknown) => {
-					const assetType = lookup(assetTypeId) as { id?: unknown; maxNumber: number } | undefined
+					const found = original(assetTypeId)
+					const assetType = fields(found)
 
-					if (assetType && isBypassed(assetType.id ?? assetTypeId)) {
-						if (assetType.maxNumber < RAISED_LIMIT) {
-							assetType.maxNumber = RAISED_LIMIT
+					if (assetType && isBypassed(assetType["id"] ?? assetTypeId)) {
+						const max = assetType["maxNumber"]
+
+						if (typeof max === "number" && max < RAISED_LIMIT) {
+							assetType["maxNumber"] = RAISED_LIMIT
 						}
 					}
 
-					return assetType
+					return found
 				}
 			}
 
-			return (assetTypeId: unknown) => (isBypassed(assetTypeId) ? undefined : lookup(assetTypeId))
+			return (assetTypeId: unknown) => (isBypassed(assetTypeId) ? undefined : original(assetTypeId))
 		}
 
 		onPagesLike(TRY_ON_PAGES, () =>
@@ -362,17 +418,19 @@ export const avatarFunctions = {
 
 					if (key === TYPE_KEY) {
 						// addAssetToAvatar skips this namespace but shares its entries. Deferred until they are bound.
-						const namespace = args[0] as Record<string, unknown>
+						const namespace = args[0]
 
 						setTimeout(() => {
 							try {
-								const getAssetType = namespace[TYPE_KEY] as (assetTypeId: number) => unknown
+								const getAssetType = fields(namespace)?.[TYPE_KEY]
 
-								for (const assetTypeId of [
-									...accessoryAssetTypeIds,
-									...layeredAssetTypeIds,
-								]) {
-									getAssetType(assetTypeId)
+								if (isFunction(getAssetType)) {
+									for (const assetTypeId of [
+										...accessoryAssetTypeIds,
+										...layeredAssetTypeIds,
+									]) {
+										getAssetType(assetTypeId)
+									}
 								}
 							} catch (ex) {
 								console.error(ex)
@@ -405,7 +463,7 @@ export const avatarFunctions = {
 				)
 
 				hijackFunction(AvatarAccoutrementService, "addAssetToAvatar", (target, thisArg, args) =>
-					keptAssets(target.apply(thisArg, args) as unknown[], args),
+					keptAssets(target.apply(thisArg, args), args),
 				)
 			})
 		})
@@ -429,9 +487,9 @@ export const avatarFunctions = {
 						elem.props?.["variant"] === "Emphasis" &&
 						typeof elem.props?.["onClick"] === "function",
 				)
-				const onClick = isElement(action) ? (action.props["onClick"] as Callback) : null
+				const onClick = isElement(action) ? action.props["onClick"] : null
 
-				if (onClick) {
+				if (isFunction(onClick)) {
 					confirming = true
 
 					// Never during render: the click sets state.

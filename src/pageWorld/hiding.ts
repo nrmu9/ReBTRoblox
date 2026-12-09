@@ -1,6 +1,7 @@
 import type { InjectedTable } from "@/pageWorld/functions"
 import { settings } from "@/pageWorld/state"
-import { hijackXHR } from "@/pageWorld/hooks"
+import { hijackXHR, type PageRequest } from "@/pageWorld/hooks"
+import { answerChanged } from "@/pageWorld/shape"
 import { reactHook } from "@/pageWorld/react"
 import { fields } from "@/pageWorld/types"
 import {
@@ -80,12 +81,14 @@ const WIDGETS = /^https:\/\/apis\.roblox\.com\/marketplace-widgets\//i
 // Inventories and the avatar editor draw the same cards. There users see what they own.
 const CARD_PAGES = /^\/(?:[a-z]{2}(?:-[a-z]{2})?\/)?(?:catalog|bundles|home|discover)(?:\/|$)/i
 
-const filterData = (json: unknown, keep: (item: unknown) => boolean) => {
+const filterData = (json: unknown, request: PageRequest, keep: (item: unknown) => boolean) => {
 	const answer = fields(json)
 	const data = answer?.["data"]
 
 	if (answer && Array.isArray(data)) {
 		answer["data"] = data.filter(keep)
+	} else {
+		answerChanged(request, "filterItems", "catalog item list")
 	}
 }
 
@@ -146,7 +149,7 @@ export const hidingFunctions = {
 					const hidden = hiddenItem()
 
 					if (hidden) {
-						filterData(json, (item) => !hidden(item))
+						filterData(json, request, (item) => !hidden(item))
 					}
 				})
 			} else if (recommended) {
@@ -156,7 +159,7 @@ export const hidingFunctions = {
 					const itemType = recommended === "bundles" ? "Bundle" : "Asset"
 
 					if (hidden) {
-						filterData(json, (id) => !hidden({ id, itemType }))
+						filterData(json, request, (id) => !hidden({ id, itemType }))
 					}
 				})
 			} else if (WIDGETS.test(url)) {

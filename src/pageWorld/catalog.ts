@@ -1,7 +1,8 @@
 import type { InjectedTable } from "@/pageWorld/functions"
 import { contentScript } from "@/pageWorld/messaging"
 import { reactHook, type GlobalState } from "@/pageWorld/react"
-import { isElement, str } from "@/pageWorld/types"
+import { fields, isElement, str } from "@/pageWorld/types"
+import { shapeChanged } from "@/pageWorld/shape"
 
 interface ItemCardProps {
 	type?: string
@@ -9,7 +10,7 @@ interface ItemCardProps {
 }
 
 interface ItemDetailsProps {
-	itemDetails: { id: unknown; assetType: unknown; itemType: unknown }
+	itemDetails?: unknown
 }
 
 export const catalogFunctions = {
@@ -77,31 +78,33 @@ export const catalogFunctions = {
 			(target, thisArg, args) => {
 				const result = target.apply(thisArg, args)
 
-				try {
-					const props = args[0]
-
-					if (
-						isElement(result) &&
-						str(result.props.className)?.includes("item-details-info-header")
-					) {
-						const { itemDetails } = props
-
-						;(result.props.children as unknown[]).splice(
-							1,
-							0,
-							reactHook.createElement("div", {
-								className: "btr-buttons",
-								dangerouslySetInnerHTML: { __html: "" },
-
-								"data-btr-asset-id": itemDetails.id,
-								"data-btr-asset-type-id": itemDetails.assetType,
-								"data-btr-item-type": itemDetails.itemType,
-							}),
-						)
-					}
-				} catch (ex) {
-					console.error(ex)
+				if (
+					!isElement(result) ||
+					!str(result.props.className)?.includes("item-details-info-header")
+				) {
+					return result
 				}
+
+				const children = result.props.children
+				const itemDetails = fields(args[0].itemDetails)
+
+				if (!Array.isArray(children) || !itemDetails) {
+					shapeChanged("itemdetails", "item-details-info-header")
+					return result
+				}
+
+				children.splice(
+					1,
+					0,
+					reactHook.createElement("div", {
+						className: "btr-buttons",
+						dangerouslySetInnerHTML: { __html: "" },
+
+						"data-btr-asset-id": itemDetails["id"],
+						"data-btr-asset-type-id": itemDetails["assetType"],
+						"data-btr-item-type": itemDetails["itemType"],
+					}),
+				)
 
 				return result
 			},

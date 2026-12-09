@@ -3,21 +3,23 @@ import { settings } from "@/pageWorld/state"
 import { hijackXHR } from "@/pageWorld/hooks"
 import { contentScript } from "@/pageWorld/messaging"
 import { reactHook } from "@/pageWorld/react"
-import { fields, isElement, str, type PageFn, type ReactElement } from "@/pageWorld/types"
+import { fields, isElement, str } from "@/pageWorld/types"
+import { answerChanged, shapeChanged } from "@/pageWorld/shape"
+import { isFunction } from "@/util/unknown"
 import { applyRowOrder } from "@/features/home/homeOrder"
 import { parseStringList } from "@/platform/settings/json"
 import { hiddenGame, hiddenItem } from "@/pageWorld/hiding"
 import type { HomeRow } from "@/platform/messages"
-import { isId } from "@/platform/pageInput"
+import { isId, isRecord } from "@/platform/pageInput"
 import { pageValue, setPageValue } from "@/pageWorld/localValues"
 import { HomeTopic } from "@/api/enums"
 
 type Json = Record<string, unknown>
 
-/** A Home sort as omni-recommendation answers it, unchecked past being an object. */
+/** omni-recommendation's sorts, each unchecked past being an object. */
 const sortsOf = (json: unknown): Json[] | null => {
 	const sorts = fields(json)?.["sorts"]
-	return Array.isArray(sorts) ? (sorts as Json[]) : null
+	return Array.isArray(sorts) && sorts.every(isRecord) ? sorts : null
 }
 
 const homeRow = (sort: Json): HomeRow => {
@@ -35,6 +37,10 @@ interface FriendProfile {
 	userId: number
 	names: { username: string }
 }
+
+const isFriendProfile = (value: unknown): value is FriendProfile =>
+	typeof fields(value)?.["userId"] === "number" &&
+	typeof fields(fields(value)?.["names"])?.["username"] === "string"
 
 interface FriendsListProps {
 	friendsList?: unknown[]
@@ -120,12 +126,11 @@ export const homeFunctions = {
 						// visibleFriendsList
 						(value) => value === friendsList,
 						(value, initial) => {
-							if (value && friendsList && !initial) {
-								const visible = value as unknown[]
-								let count = visible.length * 2
+							if (Array.isArray(value) && Array.isArray(friendsList) && !initial) {
+								let count = value.length * 2
 
 								if (carouselName === "WebHomeFriendsCarousel") {
-									setPageValue("homeFriendsIsTwoLines", visible.length < friendsList.length)
+									setPageValue("homeFriendsIsTwoLines", value.length < friendsList.length)
 
 									// The Add Friends tile takes a slot.
 									count += 1
@@ -140,29 +145,21 @@ export const homeFunctions = {
 					)
 				}
 
-				// Throws, and so logs, where Roblox's list rendered nothing.
-				const result = target.apply(thisArg, args) as ReactElement
+				const result = target.apply(thisArg, args)
 
-				try {
-					result.props.className = `${String(result.props.className ?? "")} btr-friends-list`
-				} catch (ex) {
-					console.error(ex)
+				// Roblox's list renders nothing without friends.
+				if (!isElement(result)) {
+					return result
 				}
 
+				result.props.className = `${String(result.props.className ?? "")} btr-friends-list`
+
 				if (showSecondRow) {
-					try {
-						result.props.className = `${String(result.props.className ?? "")} btr-friends-secondRow`
-					} catch (ex) {
-						console.error(ex)
-					}
+					result.props.className = `${String(result.props.className ?? "")} btr-friends-secondRow`
 
 					if (carouselName === "WebHomeFriendsCarousel") {
 						if (!friendsList && pageValue("homeFriendsIsTwoLines") === true) {
-							try {
-								result.props.className = `${String(result.props.className ?? "")} btr-friends-loading-two-lines`
-							} catch (ex) {
-								console.error(ex)
-							}
+							result.props.className = `${String(result.props.className ?? "")} btr-friends-loading-two-lines`
 						}
 					}
 				}
@@ -196,12 +193,18 @@ export const homeFunctions = {
 
 					request.onResponse.push((json) => {
 						const profiles = fields(json)?.["profileDetails"]
-
 						if (!Array.isArray(profiles)) {
+							answerChanged(request, "initReactFriends", "get-profiles usernames")
 							return
 						}
 
-						for (const user of profiles as FriendProfile[]) {
+						const users = profiles.filter(isFriendProfile)
+
+						if (users.length !== profiles.length) {
+							answerChanged(request, "initReactFriends", "get-profiles usernames")
+						}
+
+						for (const user of users) {
 							friendsState.value[user.userId] = user
 						}
 
@@ -307,9 +310,14 @@ export const homeFunctions = {
 
 					if (Array.isArray(games)) {
 						answer["games"] = games.filter(keep)
+					} else {
+						answerChanged(request, "filterGames", "similar games")
 					}
 				} else if (charts) {
-					for (const sort of (answer["sorts"] ?? [json]) as unknown[]) {
+					// get-sort-ids shares the address and answers without games.
+					const sorts = answer["sorts"] ?? [json]
+
+					for (const sort of Array.isArray(sorts) ? sorts : []) {
 						const entry = fields(sort)
 						const games = entry?.["games"]
 
@@ -357,6 +365,7 @@ export const homeFunctions = {
 				let sorts = sortsOf(json)
 
 				if (!answer || !sorts) {
+					answerChanged(request, "homeRows", "omni-recommendation sorts")
 					return
 				}
 
@@ -382,7 +391,7 @@ export const homeFunctions = {
 
 				if (keep || hiddenCatalog) {
 					const metadata = fields(answer["contentMetadata"])
-					const games = (fields(metadata?.["Game"]) ?? {}) as Json
+					const games: Json = fields(metadata?.["Game"]) ?? {}
 
 					for (const sort of sorts) {
 						const list = sort["recommendationList"]
@@ -483,9 +492,18 @@ export const homeFunctions = {
 		reactHook.inject(".hover-game-tile.old-hover", (elem) => {
 			const props = elem[0].props
 
+			// Before any return: the hook must run on every render.
 			const [isFocused, setIsFocused] = reactHook.react.useState(false)
+			const original = props.className ?? ""
+			const onMouseOver = props["onMouseOver"] ?? (() => {})
+			const onMouseLeave = props["onMouseLeave"] ?? (() => {})
 
-			let className = ((props.className ?? "") as string).replace(/\bfocused\b/, "")
+			if (typeof original !== "string" || !isFunction(onMouseOver) || !isFunction(onMouseLeave)) {
+				shapeChanged("instantGameHoverAction", "hover-game-tile props")
+				return
+			}
+
+			let className = original.replace(/\bfocused\b/, "")
 			className += " btr-game-hover-fix"
 
 			if (isFocused) {
@@ -494,14 +512,14 @@ export const homeFunctions = {
 
 			props.className = className
 
-			props["onMouseOver"] = new Proxy((props["onMouseOver"] ?? (() => {})) as PageFn, {
+			props["onMouseOver"] = new Proxy(onMouseOver, {
 				apply(target, thisArg: unknown, args: unknown[]) {
 					setIsFocused(true)
 					return target.apply(thisArg, args)
 				},
 			})
 
-			props["onMouseLeave"] = new Proxy((props["onMouseLeave"] ?? (() => {})) as PageFn, {
+			props["onMouseLeave"] = new Proxy(onMouseLeave, {
 				apply(target, thisArg: unknown, args: unknown[]) {
 					setIsFocused(false)
 					return target.apply(thisArg, args)

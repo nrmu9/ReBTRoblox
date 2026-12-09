@@ -1,6 +1,8 @@
 import type { InjectedTable } from "@/pageWorld/functions"
 import { hijackXHR } from "@/pageWorld/hooks"
 import { standInAnswers, type Asked } from "@/util/standIn"
+import { answerChanged } from "@/pageWorld/shape"
+import { fields } from "@/pageWorld/types"
 
 const BATCH = /^https:\/\/thumbnails\.roblox\.com\/v1\/batch(?:\?|$)/i
 const PLAIN = /^https:\/\/thumbnails\.roblox\.com\/v1\/([a-z-]+(?:\/[a-z-]+)?)\?/i
@@ -53,9 +55,13 @@ export const thumbnailsFunctions = {
 			}
 
 			const fromUrl = plain ? askedInUrl(request.url, plain) : undefined
-			request.onResponse.push((json) =>
-				standInAnswers(json, (id) => fromUrl ?? asked.get(id), pendings),
-			)
+			request.onResponse.push((json) => {
+				if (!Array.isArray(fields(json)?.["data"])) {
+					answerChanged(request, "missingPictures", "thumbnail list")
+				}
+
+				standInAnswers(json, (id) => fromUrl ?? asked.get(id), pendings)
+			})
 		})
 	},
 } satisfies InjectedTable
