@@ -38,6 +38,9 @@ const READ_POSTS = [
 	/^https:\/\/develop\.roblox\.com\/v1\/assets\/latest-versions$/,
 	/^https:\/\/apis\.roblox\.com\/user-blocking-api\/v1\/users\/batch-check-reciprocal-block$/,
 	/^https:\/\/assetdelivery\.roblox\.com\/v[12]\/assets\/batch$/,
+	/^https:\/\/apis\.roblox\.com\/toolbox-service\/v2\/assets:search$/,
+	/^https:\/\/apis\.roblox\.com\/analytics-query-gateway\/v1\/metrics\/resource\/RESOURCE_TYPE_[A-Z]+\/id\/\d+$/,
+	/^https:\/\/apis\.roblox\.com\/content-licensing-api\/v1\/recommendations\/license-recommendations$/,
 	/^https:\/\/apis\.roblox\.com\/asset-permissions-api\/v1\/assets\/check-permissions$/,
 	// Draws an avatar wearing something, as Try On does. The avatar itself is not changed.
 	/^https:\/\/avatar\.roblox\.com\/v1\/avatar\/render$/,

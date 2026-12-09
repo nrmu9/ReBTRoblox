@@ -12,8 +12,11 @@
 const { classify, isRoblox, matchesRule } = require("./policy")
 
 // A browser fetches some images on its own (touch icons), and a missing picture breaks nothing of ours.
+// Thumbnail addresses have no extension.
 /** @param {string} url */
-const isImage = (url) => /\.(png|jpe?g|gif|webp|svg|ico)(\?|$)/i.test(url.split("#")[0] ?? "")
+const isImage = (url) =>
+	/\.(png|jpe?g|gif|webp|svg|ico)(\?|$)/i.test(url.split("#")[0] ?? "") ||
+	url.startsWith("https://tr.rbxcdn.com/")
 
 /** @param {number | undefined} ms */
 const sleep = (ms) => (ms ? new Promise((resolve) => setTimeout(resolve, ms)) : null)
