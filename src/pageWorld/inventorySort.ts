@@ -1,6 +1,7 @@
 import type { InjectedTable } from "@/pageWorld/functions"
 import { hijackXHR, type PageRequest } from "@/pageWorld/hooks"
 import { contentScript } from "@/pageWorld/messaging"
+import { answerChanged } from "@/pageWorld/shape"
 import { reactHook, type GlobalState } from "@/pageWorld/react"
 import { settingValue } from "@/pageWorld/state"
 import { fields, isElement, str } from "@/pageWorld/types"
@@ -100,21 +101,26 @@ const onListRequest = (request: PageRequest) => {
 
 	request.onResponse.push((json) => {
 		const answer = fields(json)
+		const data = answer?.["data"]
 
-		if (answer && Array.isArray(answer["data"])) {
+		if (!Array.isArray(data)) {
+			answerChanged(request, "inventorySort", "item list")
+		} else if (answer) {
+			let items = data
+
 			if (whole) {
-				answer["data"] = sortWholeList(whole.items, sort)
+				items = answer["data"] = sortWholeList(whole.items, sort)
 				answer["nextPageCursor"] = whole.next || null
 			} else if (shown && !answer["nextPageCursor"]) {
 				// One page holds them all, so there's nothing more to load.
 				shown.whole = true
 
 				if (needsWholeList(sort, list.kind)) {
-					answer["data"] = sortWholeList(answer["data"], sort)
+					items = answer["data"] = sortWholeList(data, sort)
 				}
 			}
 
-			for (const item of answer["data"] as unknown[]) {
+			for (const item of items) {
 				const key = itemKey(item)
 
 				if (key && !ranks.has(key)) {

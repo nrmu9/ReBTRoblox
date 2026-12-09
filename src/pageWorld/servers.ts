@@ -18,6 +18,7 @@ import { fields, isElement, str } from "@/pageWorld/types"
 import type { ServerDetails } from "@/platform/messages"
 import { SECOND } from "@/util/time"
 import { isRateLimited } from "@/api/http"
+import { logCaught, shapeChanged, ShapeError } from "@/pageWorld/shape"
 
 interface Pager {
 	currentPage: number
@@ -69,6 +70,8 @@ export const serversFunctions = {
 		}
 		const promises: Record<string, Promise<unknown>> = {}
 		const cursors: unknown[] = []
+		// Set once Roblox's servers or list look different. The list goes back to Roblox's own paging.
+		let pagerBroken = false
 
 		const btrPagerState = reactHook.createGlobalState(btrPager)
 		const serverParams = { sortOrder: "Desc", orderBy: "", excludeFullGames: false }
@@ -127,6 +130,8 @@ export const serversFunctions = {
 			}
 
 			if (!isServerPage(json)) {
+				pagerBroken = true
+				shapeChanged("pagedServers", "servers page")
 				throw new TypeError("Not a page of servers")
 			}
 
@@ -522,7 +527,7 @@ export const serversFunctions = {
 			(target, thisArg, args) => {
 				const props = args[0]
 
-				if (addServerPager && props.type === "public") {
+				if (addServerPager && props.type === "public" && !pagerBroken) {
 					props.getGameServers = btrGetPublicGameInstances
 				}
 
@@ -584,7 +589,7 @@ export const serversFunctions = {
 			(target, thisArg, args) => {
 				const props = args[0]
 
-				if (addServerPager && props.type === "public") {
+				if (addServerPager && props.type === "public" && !pagerBroken) {
 					props.btrPagerEnabled = true
 					props.showLoadMoreButton = false
 				}
@@ -595,13 +600,16 @@ export const serversFunctions = {
 					const list = reactHook.queryElement(result, (x) =>
 						str(x.props.id)?.includes("running-games"),
 					)
+					const children = list?.props.children
 
 					if (props.btrPagerEnabled) {
-						if (!list) {
-							throw new TypeError("No running-games list to add the pager to")
+						if (!Array.isArray(children)) {
+							// Roblox's own Load More comes back on the next render.
+							pagerBroken = true
+							throw new ShapeError("pagedServers", "running-games list")
 						}
 
-						;(list.props.children as unknown[]).push(
+						children.push(
 							React.createElement(btrPagerConstructor, {
 								refreshGameInstances: props.refreshGameInstances,
 							}),
@@ -610,18 +618,19 @@ export const serversFunctions = {
 
 					const ul = reactHook.queryElement(list, (x) => x.type === "ul", 5)
 					const servers = ul?.props.children
+					const instances = props.gameInstances
 
-					if (servers) {
+					if (servers && Array.isArray(instances)) {
 						for (const server of [servers].flat()) {
 							if (isElement(server)) {
-								const instance = props.gameInstances?.find((x) => x.id === server.props.id)
+								const instance = instances.find((x) => x?.id === server.props.id)
 								server.props["ping"] = instance?.ping
 								server.props["fps"] = instance?.fps
 							}
 						}
 					}
 				} catch (ex) {
-					console.error(ex)
+					logCaught(ex)
 				}
 
 				return result

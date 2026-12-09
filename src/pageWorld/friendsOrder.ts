@@ -1,6 +1,7 @@
 import type { InjectedTable } from "@/pageWorld/functions"
 import { hijackFunction, hijackXHR } from "@/pageWorld/hooks"
 import { fiberOf, fields, type Fiber } from "@/pageWorld/types"
+import { answerChanged } from "@/pageWorld/shape"
 import { SECOND } from "@/util/time"
 import { isFunction } from "@/util/unknown"
 
@@ -95,7 +96,12 @@ const hook = () => {
 			const answer = fields(json)
 			served = order
 
-			if (answer && order) {
+			if (!answer || !Array.isArray(answer["PageItems"])) {
+				answerChanged(request, "friendsListOrder", "friends/find page")
+				return
+			}
+
+			if (order) {
 				Object.assign(answer, pageFrom(order, offset, limit))
 			}
 		})

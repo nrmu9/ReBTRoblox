@@ -1,6 +1,7 @@
 import type { InjectedTable } from "@/pageWorld/functions"
 import { gameFilter } from "@/pageWorld/home"
-import { hijackXHR } from "@/pageWorld/hooks"
+import { hijackXHR, type PageRequest } from "@/pageWorld/hooks"
+import { answerChanged } from "@/pageWorld/shape"
 import { contentScript } from "@/pageWorld/messaging"
 import { settings } from "@/pageWorld/state"
 import { fields } from "@/pageWorld/types"
@@ -31,20 +32,26 @@ const entryFor = (universeId: number) => ({
 })
 
 /** Roblox's omni-recommendation answer, which this edits in place. */
-const reorderAnswer = (json: unknown, games: RecentGame[]) => {
+const reorderAnswer = (json: unknown, games: RecentGame[], request: PageRequest) => {
 	const answer = fields(json)
 	const sorts = answer?.["sorts"]
 	const sort = Array.isArray(sorts)
 		? fields(sorts.find((entry) => fields(entry)?.["topicId"] === HomeTopic.Continue))
 		: null
-	const list = sort?.["recommendationList"]
 
-	if (!answer || !sort || !Array.isArray(list)) {
+	// Without games played there is no Continue row.
+	if (!answer || !sort) {
 		return
 	}
 
-	const metadata = (answer["contentMetadata"] ??= {}) as Record<string, unknown>
-	const known = (metadata["Game"] ??= {}) as Record<number, unknown>
+	const list = sort["recommendationList"]
+	const metadata = Array.isArray(list) ? fields((answer["contentMetadata"] ??= {})) : undefined
+	const known = metadata && fields((metadata["Game"] ??= {}))
+
+	if (!Array.isArray(list) || !known) {
+		answerChanged(request, "accurateContinue", "Continue row")
+		return
+	}
 	const keep = gameFilter()
 	const byId = new Map(games.map((game) => [game.universeId, game]))
 
@@ -108,7 +115,7 @@ export const accurateContinueFunctions = {
 
 				if (games || !request.canWait) {
 					if (games) {
-						reorderAnswer(json, games)
+						reorderAnswer(json, games, request)
 					}
 					return undefined
 				}
@@ -118,7 +125,7 @@ export const accurateContinueFunctions = {
 
 				return Promise.race([loaded, timeout]).then(() => {
 					if (games) {
-						reorderAnswer(json, games)
+						reorderAnswer(json, games, request)
 					}
 				})
 			})
