@@ -247,10 +247,12 @@ export const createClient = ({ fetch: fetchNow, csrf, blocked, retryGap = RETRY_
 		}
 	}
 
-	const request = async <T = unknown>(
+	function request(options: RequestOptions): Promise<unknown>
+	function request<T>(options: RequestOptions, parse: (json: unknown) => T | null | undefined): Promise<T>
+	async function request<T>(
 		options: RequestOptions,
 		parse?: (json: unknown) => T | null | undefined,
-	): Promise<T> => {
+	): Promise<unknown> {
 		const res = await send(options)
 		const url = res.url || withQuery(options.url, options.query)
 		const name = options.sender?.name ?? null
@@ -281,7 +283,7 @@ export const createClient = ({ fetch: fetchNow, csrf, blocked, retryGap = RETRY_
 		}
 
 		if (!parse) {
-			return json as T
+			return json
 		}
 
 		const result = parse(json)

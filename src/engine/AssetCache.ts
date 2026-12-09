@@ -21,6 +21,8 @@ type AssetLoaderRequest = string | number | Record<string, unknown> | URLSearchP
 
 type AssetLoaderCallback<T> = (value: T | null) => void
 
+type ResolveTail = [request: AssetLoaderRequest, params?: AssetLoadParams | null | undefined]
+
 /** Not any, so a callback in the third position can't satisfy the params slot. */
 export interface AssetLoadParams {
 	format?: string | undefined
@@ -114,18 +116,23 @@ const fetchWithRetry = async (url: string) => {
 	}
 }
 
-/** A loader's arguments: [strict], request, [params], [callback]. */
-const loaderArgs = <T>(args: unknown[]) => {
-	const strict = typeof args[0] === "boolean" ? args[0] : false
-	const [request, second, third] = typeof args[0] === "boolean" ? args.slice(1) : args
-	const takesParams = typeof second !== "function"
+/** The arguments after an optional leading strict flag. A request is never a boolean. */
+const startsStrict = <A extends unknown[]>(args: A | [boolean, ...A]): args is [boolean, ...A] =>
+	typeof args[0] === "boolean"
 
-	return {
-		strict,
-		request: request as AssetLoaderRequest,
-		params: takesParams ? (second as AssetLoadParams | null | undefined) : null,
-		cb: (takesParams ? third : second) as AssetLoaderCallback<T> | undefined,
-	}
+type LoaderTail<T> =
+	| [request: AssetLoaderRequest, cb?: AssetLoaderCallback<T> | undefined]
+	| [request: AssetLoaderRequest, params: AssetLoadParams, cb?: AssetLoaderCallback<T> | undefined]
+
+/** A loader's arguments: [strict], request, [params], [callback]. */
+type LoaderArgs<T> = LoaderTail<T> | [strict: boolean, ...LoaderTail<T>]
+
+const loaderArgs = <T>(args: LoaderArgs<T>) => {
+	const [strict, request, second, third] = startsStrict<LoaderTail<T>>(args) ? args : [false, ...args]
+
+	return typeof second === "function"
+		? { strict, request, params: null, cb: second }
+		: { strict, request, params: second, cb: third }
 }
 
 /** rbxasset:// paths name files the Roblox client ships with. */
@@ -201,13 +208,8 @@ export const AssetCache = (() => {
 		request: AssetLoaderRequest,
 		params?: AssetLoadParams | null,
 	): ResolvePromise
-	function resolveAsset(...args: unknown[]): ResolvePromise {
-		const strict = typeof args[0] === "boolean" ? args[0] : false
-		const [request, rawParams] = (typeof args[0] === "boolean" ? args.slice(1) : args) as [
-			AssetLoaderRequest,
-			AssetLoadParams | null | undefined,
-		]
-		const params = rawParams
+	function resolveAsset(...args: ResolveTail | [strict: boolean, ...ResolveTail]): ResolvePromise {
+		const [strict, request, params] = startsStrict<ResolveTail>(args) ? args : [false, ...args]
 
 		let urlParams: URLSearchParams | undefined
 
@@ -386,7 +388,7 @@ export const AssetCache = (() => {
 			return loading
 		}
 
-		const method = ((...args: unknown[]): Promise<T | null> => {
+		const method: AssetLoader<T> = (...args: LoaderArgs<T>): Promise<T | null> => {
 			const { strict, request, params, cb } = loaderArgs<T>(args)
 
 			if (typeof request === "string" && isClientUrl(request)) {
@@ -516,7 +518,7 @@ export const AssetCache = (() => {
 			}
 
 			return methodPromise
-		}) as AssetLoader<T>
+		}
 
 		return method
 	}

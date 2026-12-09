@@ -65,10 +65,12 @@ export const readCount = <J>(json: J & Raw<J>): number | null =>
 /** Roblox's record as sent. Only the id is checked. */
 export type WithId<K extends string = "id"> = Record<string, unknown> & { [P in K]: number }
 
+const hasId = <K extends string>(item: Record<string, unknown>, key: K): item is WithId<K> => isId(item[key])
+
 export const withId =
-	<K extends string = "id">(key: K = "id" as K) =>
+	<K extends string>(key: K) =>
 	(item: unknown): WithId<K> | null =>
-		isRecord(item) && isId(item[key]) ? (item as WithId<K>) : null
+		isRecord(item) && hasId(item, key) ? item : null
 
 export const asRecord = <J>(json: J & Raw<J>): Record<string, unknown> | null =>
 	isRecord(json) ? json : null
@@ -170,9 +172,9 @@ interface Fallback<T> {
 export function opt<T>(read: Reader<T>): Optional<T>
 export function opt<T>(read: Reader<T>, fallback: T): Fallback<T>
 export function opt<T, F>(read: Reader<T>, fallback: F): Fallback<T | F>
-export function opt<T, F>(read: Reader<T>, ...fallback: [F?]): Optional<T> | Fallback<T | F> {
-	return fallback.length
-		? { [OPTIONAL]: false, read, fallback: fallback[0] as F }
+export function opt<T, F>(read: Reader<T>, ...fallback: [] | [F]): Optional<T> | Fallback<T | F> {
+	return fallback.length === 1
+		? { [OPTIONAL]: false, read, fallback: fallback[0] }
 		: { [OPTIONAL]: true, read }
 }
 

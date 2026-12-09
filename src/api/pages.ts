@@ -12,9 +12,9 @@ export interface PagesOptions<T = unknown> extends CallOptions {
 export type PagedCall<P, T> = (params: P, options?: CallOptions) => Promise<Page<T>>
 
 /** Null if any page failed, since a partial list would read as items removed. */
-export const pages = async <P extends { cursor?: string | undefined }, T>(
-	call: PagedCall<P, T>,
-	params: Omit<P, "cursor">,
+export const pages = async <const Q extends object, T>(
+	call: PagedCall<Q & { cursor?: string }, T>,
+	params: Q,
 	{ maxPages = Infinity, onPage, onItems, ...options }: PagesOptions<T> = {},
 ): Promise<T[] | null> => {
 	const all: T[] = []
@@ -24,7 +24,7 @@ export const pages = async <P extends { cursor?: string | undefined }, T>(
 	for (let read = 0; read < maxPages; read++) {
 		onPage?.(read)
 		// The first page goes without a cursor, as Roblox's own lists ask for it.
-		const page = await orNull(call({ ...params, ...(cursor ? { cursor } : {}) } as P, options))
+		const page = await orNull(call({ ...params, ...(cursor ? { cursor } : {}) }, options))
 
 		if (!page) {
 			return null
