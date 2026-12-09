@@ -207,12 +207,10 @@ export const angularHook = {
 
 										const html = args[1]
 
-										if (this.templateListeners[key]) {
+										// $http caches its raw response under the key before the template text.
+										if (this.templateListeners[key] && typeof html === "string") {
 											delete this.templateListeners[key]
-
-											if (typeof html === "string") {
-												contentScript.send("initTemplate", key, html)
-											}
+											contentScript.send("initTemplate", key, html)
 										}
 
 										if (this.cachedTemplates[key]) {
