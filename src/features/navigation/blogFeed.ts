@@ -17,16 +17,16 @@ const readPost = (post: unknown) => {
 
 const REQUEST_EVERY = 30 * MINUTE
 
-const BlogFeed = {
-	lastRequest: 0,
+class BlogFeedCache {
+	lastRequest = 0
 
-	fetching: null as Promise<BlogPost[]> | null,
-	cached: null as BlogPost[] | null,
+	fetching: Promise<BlogPost[]> | null = null
+	cached: BlogPost[] | null = null
 
 	// The time is stored because the Chrome background worker restarts far more often than this.
 	canRequest() {
 		return Date.now() > this.lastRequest + REQUEST_EVERY
-	},
+	}
 
 	request() {
 		if (!this.fetching && this.canRequest()) {
@@ -58,8 +58,10 @@ const BlogFeed = {
 		}
 
 		return this.fetching || Promise.reject()
-	},
+	}
 }
+
+const BlogFeed = new BlogFeedCache()
 
 // Requests wait for this, or a worker that just woke would fetch again.
 const loaded = new Promise<void>((resolve) => {

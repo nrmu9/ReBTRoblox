@@ -1,7 +1,7 @@
 import { api, orNull } from "@/api"
 import { defineFeature, type FeatureContext } from "@/runtime/define"
 import { expectFound } from "@/dev/health"
-import { formatNumber } from "@/util"
+import { formatNumber, isOwnKey } from "@/util"
 import { componentOf, waitForComponent } from "@/features/profile/profileData"
 import type { HeaderCounts } from "@/api/endpoints/profiles"
 import { toUserId, type UserId } from "@/api/ids"
@@ -25,10 +25,9 @@ const showExactCounts = (
 ) => {
 	ctx.watch(".user-profile-header a span", (span) => {
 		const update = async () => {
-			const label = ROUNDED_COUNT.exec(span.textContent ?? "")?.[1] as
-				keyof typeof COUNT_FIELDS | undefined
+			const label = ROUNDED_COUNT.exec(span.textContent ?? "")?.[1]
 
-			if (!label) {
+			if (!label || !isOwnKey(COUNT_FIELDS, label)) {
 				return
 			}
 

@@ -175,11 +175,9 @@ export const loadStore = async (pane: HTMLElement, universeId: UniverseId, place
 		getProducts(universeId),
 	])
 	const failed = found.includes(null)
-	const [subscriptions, passes, products] = found.map((list) => list ?? []) as [
-		Subscription[],
-		Pass[],
-		Product[],
-	]
+	const subscriptions = found[0] ?? []
+	const passes = found[1] ?? []
+	const products = found[2] ?? []
 
 	const assetIds = [...subscriptions, ...products]
 		.map((x) => x.iconId)

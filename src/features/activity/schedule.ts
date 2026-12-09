@@ -225,7 +225,8 @@ export const estimateLoad = ({ userFactors, gameFactors, groupFactors, globalFac
 		requests += (GROUP_GAMES_REQUESTS * MINUTE) / (TRACKED_INTERVALS.groupGames * factor)
 	}
 
-	const level = LOAD_LEVELS.findLastIndex((from) => requests >= from) as Load["level"]
+	const level: Load["level"] =
+		requests >= LOAD_LEVELS[3] ? 3 : requests >= LOAD_LEVELS[2] ? 2 : requests >= LOAD_LEVELS[1] ? 1 : 0
 
 	return {
 		requestsPerMinute: requests,

@@ -2,6 +2,7 @@ import { createBroker, type Opener, type Popup } from "@/features/creatorHubPass
 import { POPUP_SIZE, popupPosition, type Rect } from "@/features/creatorHubPasskeys/placement"
 import { FRAME_PORT, POPUP_PORT, SHOWING_QUERY } from "@/features/creatorHubPasskeys/protocol"
 import { SETTINGS } from "@/platform/settings"
+import { getUnknown } from "@/util/unknown"
 
 const isOn = () =>
 	new Promise<boolean>((resolve) =>
@@ -18,12 +19,17 @@ const isFrameShowing = (tabId: number) =>
 
 /** The primary screen's work area. Firefox's background page has a screen but Chrome's worker doesn't. */
 const workArea = (): Rect | null => {
-	const screen = (globalThis as { screen?: Screen & { availLeft?: number; availTop?: number } }).screen
+	const screen = "screen" in globalThis ? globalThis.screen : null
+	// Non-standard, so the DOM types leave them out.
+	const offset = (key: "availLeft" | "availTop") => {
+		const value = screen && getUnknown(screen, key)
+		return typeof value === "number" ? value : 0
+	}
 
 	return screen
 		? {
-				left: screen.availLeft ?? 0,
-				top: screen.availTop ?? 0,
+				left: offset("availLeft"),
+				top: offset("availTop"),
 				width: screen.availWidth,
 				height: screen.availHeight,
 			}

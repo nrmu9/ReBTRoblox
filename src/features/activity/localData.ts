@@ -52,6 +52,13 @@ export const mergeLocal = (key: LocalKey, current: unknown, incoming: unknown): 
 	return incoming
 }
 
+const readNoteBook = (value: unknown): NoteBook =>
+	Object.fromEntries(
+		Object.entries(isRecord(value) ? value : {}).filter(
+			(pair): pair is [string, Record<string, unknown>] => isRecord(pair[1]),
+		),
+	)
+
 export const readLocalData = (json: unknown): LocalData | null => {
 	if (!isRecord(json)) {
 		return null
@@ -60,7 +67,7 @@ export const readLocalData = (json: unknown): LocalData | null => {
 	const stored = isRecord(json["localStorage"]) ? json["localStorage"] : {}
 
 	return {
-		profileNotes: isRecord(json["profileNotes"]) ? (json["profileNotes"] as NoteBook) : {},
+		profileNotes: readNoteBook(json["profileNotes"]),
 		localStorage: Object.fromEntries(
 			LOCAL_KEYS.filter((key) => stored[key] !== undefined && stored[key] !== null).map((key) => [
 				key,

@@ -18,7 +18,7 @@ interface Operation {
 	promise: Promise<boolean> | null
 }
 
-/** One kind of item. Only list and lastPopulate are saved. The rest is non-enumerable. */
+/** One kind of item. Only list and lastPopulate are saved. */
 interface TypeData {
 	list: Set<number>
 	lastPopulate: number
@@ -38,6 +38,9 @@ type Cursor = string | string[] | null
 const POPULATE_EVERY = 5 * MINUTE
 const UPDATE_EVERY = 5 * SECOND
 const RETRY_AFTER = MINUTE
+
+const emptyCache = (): CacheData => ({ lastUserId: null, types: {} })
+const noAssets = (): Record<string, true> => ({})
 
 const OwnerAssetCache = {
 	markedDirty: false,
@@ -81,30 +84,25 @@ const OwnerAssetCache = {
 			"EyeMakeup",
 		],
 	],
-	assetMap: {} as Record<string, true>,
-	data: { lastUserId: null, types: {} } as CacheData,
+	assetMap: noAssets(),
+	data: emptyCache(),
 
 	initialized: false,
 
 	resetData() {
-		this.data = {
-			lastUserId: null,
-			types: {},
-		}
+		this.data = emptyCache()
 
 		for (const assetType of this.assetTypes) {
-			// The rest of TypeData is defined below as non-enumerable so it isn't saved.
-			const typeData = { list: new Set<number>(), lastPopulate: 0 } as TypeData
-			this.data.types[assetType] = typeData
-
-			Object.defineProperties(typeData, {
-				type: { configurable: true, value: assetType },
-				lastUpdate: { configurable: true, value: 0, writable: true },
-				currentOperation: { configurable: true, value: null, writable: true },
-			})
+			this.data.types[assetType] = {
+				list: new Set<number>(),
+				lastPopulate: 0,
+				type: assetType,
+				lastUpdate: 0,
+				currentOperation: null,
+			}
 		}
 
-		this.assetMap = {}
+		this.assetMap = noAssets()
 	},
 
 	markAsset(next: TypeData, assetId: number, owned: boolean, copyTo?: Changes) {

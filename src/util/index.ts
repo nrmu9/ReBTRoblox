@@ -29,6 +29,10 @@ export const assertWarn = <T>(value: T, ...args: unknown[]): T => {
 	return value
 }
 
+/** A key the object has itself, such as a row of a lookup table written as a literal. */
+export const isOwnKey = <T extends object>(object: T, key: PropertyKey): key is keyof T =>
+	Object.hasOwn(object, key)
+
 export const hashString = (str: string): string => {
 	let hash = 0
 

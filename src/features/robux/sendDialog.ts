@@ -29,6 +29,7 @@ import { iconClass, type IconSize } from "@/ui/types"
 import { on } from "@/dom/events"
 import { req } from "@/dom/query"
 import type { UserId } from "@/api/ids"
+import { must } from "@/util"
 
 // Only the Send button on the confirm step sends anything.
 const QUICK_AMOUNTS = [25, 50, 100, 200]
@@ -144,7 +145,7 @@ export const openSendRobux = (me: UserId, recipientId: UserId): void => {
 	})
 
 	const { content, heading, body } = shown
-	const actions = shown.actions!
+	const actions = must(shown.actions, "dialog actions")
 	const balanceLabel = html`<span
 		class="flex items-center gap-xsmall text-label-medium content-emphasis btr-send-robux-balance"
 	></span>`
@@ -249,18 +250,22 @@ export const openSendRobux = (me: UserId, recipientId: UserId): void => {
 			check()
 		})
 
+		const toConfirm = () => {
+			const amount = typed()
+
+			if (check(true) && amount !== null) {
+				askConfirm(data, amount)
+			}
+		}
+
 		on(input, "keydown", (ev: KeyboardEvent) => {
-			if (ev.key === "Enter" && check(true)) {
-				askConfirm(data, typed()!)
+			if (ev.key === "Enter") {
+				toConfirm()
 			}
 		})
 
 		on(cancel, "click", close)
-		on(next, "click", () => {
-			if (check(true)) {
-				askConfirm(data, typed()!)
-			}
-		})
+		on(next, "click", toConfirm)
 
 		// With nothing left to send, the limits line already says why.
 		show(

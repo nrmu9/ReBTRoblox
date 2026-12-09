@@ -15,11 +15,13 @@ import {
 
 // Apart from data.ts so backups load with the settings panel rather than in main.js.
 
+const LIST_KEYS = ["watchedUsers", "trackedGames", "trackedGroups"] as const
+
 const LISTS = {
 	watchedUsers: "profile.watchedUsers",
 	trackedGames: "profile.trackedGames",
 	trackedGroups: "profile.trackedGroups",
-} as const
+} as const satisfies Record<(typeof LIST_KEYS)[number], string>
 
 const NOTES_KEY = "profileNotes"
 
@@ -162,7 +164,7 @@ export const readBackup = async (file: File): Promise<Backup> => {
 	const lists: Backup["lists"] = {}
 	const savedLists = isRecord(json["lists"]) ? json["lists"] : {}
 
-	for (const key of Object.keys(LISTS) as Array<keyof typeof LISTS>) {
+	for (const key of LIST_KEYS) {
 		const list = savedLists[key]
 		if (Array.isArray(list)) {
 			lists[key] = list.filter((id): id is number => Number.isSafeInteger(id))
@@ -269,9 +271,8 @@ export const importBackup = async (
 		}
 	}
 
-	for (const [key, path] of Object.entries(LISTS) as Array<
-		[keyof typeof LISTS, (typeof LISTS)[keyof typeof LISTS]]
-	>) {
+	for (const key of LIST_KEYS) {
+		const path = LISTS[key]
 		const incoming = backup.lists[key] ?? []
 		const current = idsAt(path)
 		const merged = [...new Set([...current, ...incoming])]

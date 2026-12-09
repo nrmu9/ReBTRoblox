@@ -114,6 +114,8 @@ const optional = <T>(value: unknown, read: Reader<T>): T | undefined | null =>
 const nullable = <T>(value: unknown, read: Reader<T>): T | null | undefined =>
 	value === null ? null : (read(value) ?? undefined)
 
+const isTrackCheckKey = (key: string): key is TrackCheckKey => /^(?:game|group|groupGames):\d+$/.test(key)
+
 const readTrackChecks: Reader<TrackChecks> = (value) => {
 	const all = recordOf(num)(value)
 
@@ -124,8 +126,8 @@ const readTrackChecks: Reader<TrackChecks> = (value) => {
 	const checks: TrackChecks = {}
 
 	for (const [key, at] of Object.entries(all)) {
-		if (/^(?:game|group|groupGames):\d+$/.test(key)) {
-			checks[key as TrackCheckKey] = at
+		if (isTrackCheckKey(key)) {
+			checks[key] = at
 		}
 	}
 

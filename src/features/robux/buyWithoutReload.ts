@@ -116,7 +116,7 @@ export const initBuyWithoutReload = (userId: UserId): void => {
 			matched = onCards || onPage
 		}
 
-		syncDialogBalance(userId, price as number)
+		syncDialogBalance(userId, price)
 		injectScript.call("purchaseApplied", token, matched)
 	})
 }

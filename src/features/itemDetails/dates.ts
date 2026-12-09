@@ -6,8 +6,7 @@ import { isReactItemPage, itemContainer, itemRoute, itemTypeField } from "@/feat
 import { assetDetails, badgeDetails, passInfo } from "@/api/cache"
 import { dateFormat } from "@/util/date"
 
-const formatDate = (time: unknown) =>
-	dateFormat(new Date(time as string), `MMM DD, YYYY ${clockFormat(true)}`)
+const formatDate = (time: string) => dateFormat(new Date(time), `MMM DD, YYYY ${clockFormat(true)}`)
 
 // Roblox's own single date row, which ours replace.
 const removeRobloxDate = (isReact: boolean) => {
@@ -48,7 +47,7 @@ export const itemDatesFeature = defineFeature({
 		const updated = field.row("Updated")
 		must(field.type.parentElement, "type row").after(created, updated)
 
-		const show = (createdAt?: unknown, updatedAt?: unknown) => {
+		const show = (createdAt?: string, updatedAt?: string) => {
 			if (createdAt) {
 				req(created, ".btr-row-value").textContent = formatDate(createdAt)
 			}

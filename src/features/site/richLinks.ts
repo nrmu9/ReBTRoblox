@@ -183,11 +183,10 @@ const lookUp = (link: RobloxLink, key: string): Pending => {
 	let pending = known.get(key)
 
 	if (!pending) {
-		const asked = {} as Asked
-		pending = {
-			name: new Promise((resolve) => (asked.name = resolve)),
-			icon: new Promise((resolve) => (asked.icon = resolve)),
-		}
+		const name = Promise.withResolvers<string | null>()
+		const icon = Promise.withResolvers<string>()
+		const asked: Asked = { name: name.resolve, icon: icon.resolve }
+		pending = { name: name.promise, icon: icon.promise }
 
 		const ofKind = waiting.get(link.kind) ?? new Map<number, Asked>()
 		ofKind.set(link.id, asked)
