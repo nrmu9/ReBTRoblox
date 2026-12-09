@@ -2,6 +2,7 @@ import type { SpendRecord } from "@/features/spending/data"
 import type { TransactionRecord } from "@/api/endpoints/transactions"
 import { definedOnly, readTransaction, textOf } from "@/features/spending/transaction"
 import { DAY } from "@/util/time"
+import { keysOf } from "@/util"
 
 // Robux that left the account other than by buying. Only the balance history needs these. No browser APIs.
 
@@ -22,7 +23,7 @@ export const MOVE_SOURCES = {
 
 /** Kinds of history read only for the balance. */
 export type MoveKind = keyof typeof MOVE_SOURCES
-export const MOVE_KINDS = Object.keys(MOVE_SOURCES) as MoveKind[]
+export const MOVE_KINDS = keysOf(MOVE_SOURCES)
 
 export const isMoveKind = (kind: string): kind is MoveKind => Object.hasOwn(MOVE_SOURCES, kind)
 

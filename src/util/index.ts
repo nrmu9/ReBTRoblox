@@ -33,6 +33,10 @@ export const assertWarn = <T>(value: T, ...args: unknown[]): T => {
 export const isOwnKey = <T extends object>(object: T, key: PropertyKey): key is keyof T =>
 	Object.hasOwn(object, key)
 
+/** Object.keys of a lookup table written as a literal, typed as its keys. */
+export const keysOf = <T extends object>(table: T): (keyof T & string)[] =>
+	Object.keys(table).filter((key) => isOwnKey(table, key))
+
 export const hashString = (str: string): string => {
 	let hash = 0
 
@@ -114,12 +118,13 @@ export { delay } from "@/util/delay"
 
 let numberFormat: Intl.NumberFormat | undefined
 
+const isNumeric = (text: string): text is Intl.StringNumericLiteral =>
+	!!text.trim() && Number.isFinite(Number(text))
+
 /** 1234567.5 becomes 1,234,567.5, and -1204 becomes -1,204. */
 export const formatNumber = (num: number | string): string => {
 	numberFormat ??= new Intl.NumberFormat(UI_LOCALE, { maximumFractionDigits: 20 })
-	return typeof num === "string" && (!num.trim() || !Number.isFinite(Number(num)))
-		? num
-		: numberFormat.format(num as Intl.StringNumericLiteral)
+	return typeof num === "number" || isNumeric(num) ? numberFormat.format(num) : num
 }
 
 /** A name as Roblox writes it in a page's address, such as /games/1/My-Game. */

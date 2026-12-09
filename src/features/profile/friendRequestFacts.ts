@@ -3,6 +3,7 @@ import type { FriendRequestEntry } from "@/api/endpoints/friends"
 import type { UserInsights } from "@/api/endpoints/profiles"
 import { assertNever } from "@/util/never"
 import { DAY, HOUR, MINUTE } from "@/util/time"
+import { keysOf } from "@/util"
 import type { UserId } from "@/api/ids"
 
 export interface FriendRequest {
@@ -138,7 +139,7 @@ export const DEFAULT_VIEW: RequestView = {
 }
 
 export const isDefaultView = (view: RequestView): boolean =>
-	(Object.keys(DEFAULT_VIEW) as (keyof RequestView)[]).every((key) => view[key] === DEFAULT_VIEW[key])
+	keysOf(DEFAULT_VIEW).every((key) => view[key] === DEFAULT_VIEW[key])
 
 export const needsJoinDates = (view: RequestView): boolean =>
 	view.accountDays !== 0 || view.sort === "newAccounts" || view.sort === "oldAccounts"

@@ -4,6 +4,7 @@ import BASE_CSS from "@/runtime/baseCss.json"
 import { manifestCovers } from "@/runtime/pathPattern"
 import type { PageName } from "@/runtime/define"
 import { fetchFile } from "@/api/files"
+import { keysOf } from "@/util"
 
 interface PageInfo {
 	/** Regexes for routing. */
@@ -40,8 +41,9 @@ export const resetPageSignal = (): void => {
 export const PAGE_INFO: Readonly<Record<PageName, PageInfo>> = PAGES
 
 /** dev/build.js reads the same file. */
-export const baseCSS = (host: string): string[] =>
-	(BASE_CSS as Record<string, string[]>)[host] ?? BASE_CSS.default
+const CSS_BY_HOST: Partial<Record<string, string[]>> = BASE_CSS
+
+export const baseCSS = (host: string): string[] => CSS_BY_HOST[host] ?? BASE_CSS.default
 
 const activeStyleSheets: Record<string, HTMLLinkElement> = {}
 const reloadingStyleSheets: Record<string, ReturnType<typeof setInterval>> = {}
@@ -172,7 +174,8 @@ export const updatePageCSS = () => {
 }
 
 export const getCurrentPage = (): CurrentPage | null => {
-	for (const [name, page] of Object.entries(PAGE_INFO) as [PageName, PageInfo][]) {
+	for (const name of keysOf(PAGE_INFO)) {
+		const page = PAGE_INFO[name]
 		const domainMatches = page.domainMatches ?? ["www.roblox.com", "web.roblox.com"]
 
 		if (!domainMatches.includes(location.hostname)) {

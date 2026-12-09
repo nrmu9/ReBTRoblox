@@ -19,3 +19,6 @@ export const applyUnknown: (
 	thisArg: unknown,
 	args: ArrayLike<unknown>,
 ) => unknown = Reflect.apply
+
+/** The value, typed as the wider T it is checked against. For a field's start value in an object literal. */
+export const typed = <T>(value: T): T => value

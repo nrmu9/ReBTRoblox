@@ -1,4 +1,5 @@
 import { getUnknown } from "@/util/unknown"
+import { keysOf } from "@/util"
 import type {
 	BackgroundMessage,
 	InitArgs,
@@ -436,9 +437,8 @@ export const contentScript = {
 			}
 		}
 
-		// Object.keys gives strings. Handlers has no other keys.
-		for (const name of Object.keys(handlers)) {
-			add(name as BackgroundMessage)
+		for (const name of keysOf(handlers)) {
+			add(name)
 		}
 	},
 }

@@ -7,6 +7,7 @@ import { stateLayer, STATE_LAYER } from "@/ui/stateLayer"
 import { findAll, req } from "@/dom/query"
 import { on } from "@/dom/events"
 import { iconClass, type Icon } from "@/ui/types"
+import { keysOf } from "@/util"
 import { illustrate, SPOTLIGHT_ORDER, type Spotlight } from "@/features/whatsNew/illustrations"
 
 interface SectionLook {
@@ -172,7 +173,7 @@ const groupsOf = (major: Release, others: Release[]) => {
 	const listed = major.notes.filter((note) => !note.spotlight)
 	const groups: Group[] = []
 
-	for (const id of Object.keys(SECTIONS) as SectionId[]) {
+	for (const id of keysOf(SECTIONS)) {
 		groups.push({ ...SECTIONS[id], notes: listed.filter((note) => note.section === id) })
 	}
 

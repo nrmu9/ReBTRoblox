@@ -10,6 +10,7 @@ import {
 	type Total,
 } from "@/features/spending/data"
 import type { TransactionRecord } from "@/api/endpoints/transactions"
+import { keysOf } from "@/util"
 import { definedOnly, isRecord, readTransaction, textOf } from "@/features/spending/transaction"
 import { DAY, HOUR } from "@/util/time"
 import { CreatorType } from "@/api/enums"
@@ -139,7 +140,7 @@ export const EARN_SOURCES = {
 } satisfies Record<string, EarnSource>
 
 export type EarnKind = keyof typeof EARN_SOURCES
-export const EARN_KINDS = Object.keys(EARN_SOURCES) as EarnKind[]
+export const EARN_KINDS = keysOf(EARN_SOURCES)
 
 const sourceOf = (kind: EarnKind): EarnSource => EARN_SOURCES[kind]
 

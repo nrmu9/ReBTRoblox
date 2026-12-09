@@ -4,6 +4,7 @@ import { SETTINGS_TEXT } from "@/features/settingsText"
 import type { SettingPath } from "@/platform/settings/types"
 import { CUSTOM_ROWS, type CustomRowDecl, type CustomRowId } from "@/features/settingsPanel/customRows"
 import { PANEL_PAGES, type RowPlacement, type SettingsPageName } from "@/features/settingsPanel/layout"
+import { keysOf } from "@/util"
 
 /** The setting a row depends on. Inverted rows grey out while it is on. */
 export interface Requires {
@@ -96,11 +97,11 @@ export const planPanel = (): PanelPagePlan[] => {
 		}
 	}
 
-	for (const [id, custom] of Object.entries(CUSTOM_ROWS)) {
-		place(custom.panel, { kind: "custom", id: id as CustomRowId })
+	for (const id of keysOf(CUSTOM_ROWS)) {
+		place(CUSTOM_ROWS[id].panel, { kind: "custom", id })
 	}
 
-	return (Object.keys(PANEL_PAGES) as SettingsPageName[]).map((name) => {
+	return keysOf(PANEL_PAGES).map((name) => {
 		const layout = PANEL_PAGES[name]
 
 		return {

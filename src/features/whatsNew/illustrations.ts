@@ -2,6 +2,7 @@ import { html } from "@/dom/html"
 import { findAll, req } from "@/dom/query"
 import { FLAG_VIEWBOX, flagParts } from "@/features/servers/flags"
 import { iconClass, type Icon } from "@/ui/types"
+import { keysOf } from "@/util"
 
 // Drawn previews of the spotlight features with made-up people and numbers. Screen readers skip them.
 
@@ -304,6 +305,6 @@ const ILLUSTRATIONS = { insights, servers, instantJoin, requests, bulk } satisfi
 
 export type Spotlight = keyof typeof ILLUSTRATIONS
 
-export const SPOTLIGHT_ORDER = Object.keys(ILLUSTRATIONS) as Spotlight[]
+export const SPOTLIGHT_ORDER = keysOf(ILLUSTRATIONS)
 
 export const illustrate = (spotlight: Spotlight): HTMLElement => ILLUSTRATIONS[spotlight]()

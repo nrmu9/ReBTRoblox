@@ -1,4 +1,5 @@
 import { readLocalRecord } from "@/platform/storedValues"
+import { keysOf } from "@/util"
 import { storage, type StorageKey, type StorageValues } from "@/platform/extensionStorage"
 import {
 	isLocalKey,
@@ -53,7 +54,7 @@ const RECORD_PREFIX = "localValues."
 export const SWEPT_AT_KEY = "localValuesSweptAt" satisfies StorageKey
 const SWEEP_EVERY = DAY
 
-const RECORDS = Object.keys(LOCAL_RECORDS) as LocalRecord[]
+const RECORDS = keysOf(LOCAL_RECORDS)
 export const recordKey = (name: LocalRecord) => `${RECORD_PREFIX}${name}` as const
 
 const isLive = (entry: StoredEntry, now: number) => entry.expires === undefined || entry.expires > now

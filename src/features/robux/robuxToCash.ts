@@ -20,7 +20,7 @@ export interface RateOption {
 import { SETTINGS } from "@/platform/settings"
 import { must } from "@/util"
 import { formatCash } from "@/features/robux/cashFormat"
-import { getUnknown } from "@/util/unknown"
+import { getUnknown, typed } from "@/util/unknown"
 
 // Robux in each package, [website, app]. Buying on the website adds a bonus.
 const PACKAGES = [
@@ -66,7 +66,7 @@ export const RobuxToCash = {
 
 	UpdateDate: "November 16, 2026",
 
-	Currencies: <Record<string, CurrencyInfo>>{
+	Currencies: typed<Record<string, CurrencyInfo>>({
 		None: { symbol: "" },
 
 		USD: { symbol: "$", prices: [499, 999, 1499, 1999, 3499, 4999, 9999, 19999] },
@@ -220,11 +220,11 @@ export const RobuxToCash = {
 		XAF: { symbol: "FCFA ", usdRate: 594.28454 },
 		YER: { symbol: "", usdRate: 236.7461 },
 		ZMW: { symbol: "K ", usdRate: 20.431723 },
-	},
+	}),
 
-	OptionLists: {} as Record<string, RateOption[]>,
+	OptionLists: typed<Record<string, RateOption[]>>({}),
 
-	Options: {} as Record<string, RateOption>,
+	Options: typed<Record<string, RateOption>>({}),
 
 	// Maps a saved name from before the package change, like usdRegular0, to today's option.
 	resolveName(name: string) {

@@ -1,6 +1,7 @@
 import type { SpendRecord } from "@/features/spending/data"
 import type { ScanKind, ScanState } from "@/features/spending/store"
 import { isRecord } from "@/platform/pageInput"
+import { isOwnKey } from "@/util"
 
 // A copy of the history in extension storage, which survives clearing site data.
 // A lost database is restored from it instead of reading years of transactions again. No IndexedDB here.
@@ -105,8 +106,10 @@ export const backupScans = (
 ): Partial<Record<ScanKind, ScanState>> => {
 	const kept: Partial<Record<ScanKind, ScanState>> = {}
 
-	for (const [kind, state] of Object.entries(scans) as [ScanKind, ScanState][]) {
-		kept[kind] = backupScanState(state)
+	for (const [kind, state] of Object.entries(scans)) {
+		if (isOwnKey(scans, kind)) {
+			kept[kind] = backupScanState(state)
+		}
 	}
 
 	return kept
