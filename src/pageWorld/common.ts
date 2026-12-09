@@ -6,10 +6,11 @@ import { readSavedExperiments } from "@/features/settingsPanel/savedExperiments"
 import { onSet, hijackFunction, hijackXHR } from "@/pageWorld/hooks"
 import { contentScript } from "@/pageWorld/messaging"
 import { reactHook, type Wrapped } from "@/pageWorld/react"
-import { fiberOf, fields, isElement, type PageFn } from "@/pageWorld/types"
+import { fiberOf, fields, isElement } from "@/pageWorld/types"
 import { shapeChanged } from "@/pageWorld/shape"
 import { HYDRATED, HYDRATION_GIVE_UP, isNewShell } from "@/dom/hydration"
 import { Presence } from "@/api/enums"
+import { getUnknown, isFunction } from "@/util/unknown"
 
 /** Adds the robux in a label's text, in the page's chosen currency, after it. */
 const appendCash = (className: string) => (elem: Wrapped) => {
@@ -33,7 +34,7 @@ const appendCash = (className: string) => (elem: Wrapped) => {
 }
 
 // Suspense and Activity keep their server HTML until they hydrate, which is often after the rest.
-const DEHYDRATABLE = new Set([13, 31])
+const DEHYDRATABLE: ReadonlySet<unknown> = new Set([13, 31])
 
 const stillDehydrated = (header: Element): boolean => {
 	let top = fiberOf(header)
@@ -48,7 +49,7 @@ const stillDehydrated = (header: Element): boolean => {
 
 	const stack = [root]
 	for (let fiber = stack.pop(); fiber; fiber = stack.pop()) {
-		if (DEHYDRATABLE.has(fiber["tag"] as number) && fields(fiber["memoizedState"])?.["dehydrated"]) {
+		if (DEHYDRATABLE.has(fiber["tag"]) && fields(fiber["memoizedState"])?.["dehydrated"]) {
 			return true
 		}
 
@@ -194,9 +195,7 @@ export const commonFunctions = {
 				event.type,
 				new Proxy(event, {
 					get(target, prop) {
-						return prop === "bubbles"
-							? bubbles && target.bubbles
-							: (target as unknown as Record<string | symbol, unknown>)[prop]
+						return prop === "bubbles" ? bubbles && target.bubbles : getUnknown(target, prop)
 					},
 				}),
 			)
@@ -206,21 +205,19 @@ export const commonFunctions = {
 				bubbles: { value: event.bubbles },
 			})
 
-			const cloned = clone as unknown as Record<string, PageFn>
-			const original = event as unknown as Record<string, PageFn>
-
 			for (const method of methods) {
-				const own = cloned[method]
+				const own = getUnknown(clone, method)
 
-				if (typeof own === "function") {
-					cloned[method] = function (this: unknown, ...args: unknown[]) {
+				if (isFunction(own)) {
+					Reflect.set(clone, method, function (this: unknown, ...args: unknown[]) {
 						if (this !== clone) {
 							return own.apply(this, args)
 						}
 
 						own.apply(this, args)
-						return (original[method] as PageFn).apply(event, args)
-					}
+						const native = getUnknown(event, method)
+						return isFunction(native) ? native.apply(event, args) : undefined
+					})
 				}
 			}
 
@@ -349,7 +346,7 @@ export const commonFunctions = {
 
 			client.Subscribe("PresenceBulkNotifications", (notifications) => {
 				const presences: unknown[] = []
-				const starts: Record<number, number> = {}
+				const starts: Record<string, number> = {}
 
 				for (const item of Array.isArray(notifications) ? notifications : []) {
 					const notification = fields(item)
@@ -364,9 +361,9 @@ export const commonFunctions = {
 					presences.push({ ...report, userId: report["userId"] ?? userId })
 
 					// Going offline starts now, not when the last session did.
-					starts[userId as number] =
-						(report["userPresenceType"] as number) > Presence.Offline
-							? Date.parse(notification["SessionStarted"] as string) || Date.now()
+					starts[String(userId)] =
+						Number(report["userPresenceType"]) > Presence.Offline
+							? Date.parse(String(notification["SessionStarted"])) || Date.now()
 							: Date.now()
 				}
 
@@ -471,10 +468,9 @@ export const commonFunctions = {
 			onSet(Roblox, "ExperimentationService", (ExperimentationService) => {
 				hijackFunction(ExperimentationService, "getAllValuesForLayer", (target, thisArg, args) => {
 					let result = target.apply(thisArg, args)
+					const experiment = args[0]
 
-					if (result instanceof Promise) {
-						const experiment = args[0] as string
-
+					if (result instanceof Promise && typeof experiment === "string") {
 						result = result.then((answer: unknown) => {
 							const layer = fields(answer)
 
@@ -510,7 +506,7 @@ export const commonFunctions = {
 								return new Proxy(layer, {
 									get(target, key) {
 										populate(experiment, key, undefined)
-										return target[key as string]
+										return getUnknown(target, key)
 									},
 								})
 							} catch (ex) {

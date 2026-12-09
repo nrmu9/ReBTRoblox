@@ -2,6 +2,7 @@ import type { InjectedTable } from "@/pageWorld/functions"
 import { hijackFunction } from "@/pageWorld/hooks"
 import { reactHook } from "@/pageWorld/react"
 import { fields } from "@/pageWorld/types"
+import { isFunction } from "@/util/unknown"
 
 export const gameDetailsFunctions = {
 	gamedetailsSetupMenu: () => {
@@ -58,8 +59,12 @@ export const gameDetailsFunctions = {
 				elem[0].props["href"] = entry["url"]
 
 				hijackFunction(elem[0].props, "onClick", (target, thisArg, args) => {
-					const event = args[0] as Event
-					event.preventDefault()
+					const event = fields(args[0])
+					const preventDefault = event?.["preventDefault"]
+
+					if (isFunction(preventDefault)) {
+						preventDefault.call(event)
+					}
 
 					const result = target.apply(thisArg, args)
 					return result

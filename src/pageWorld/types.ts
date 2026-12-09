@@ -1,5 +1,7 @@
 // Shapes of the page's own objects, such as Roblox's React, Angular and globals, as far as this code reads them.
 
+import { getUnknown } from "@/util/unknown"
+
 export type PageFn = (this: unknown, ...args: unknown[]) => unknown
 
 /** A Proxy apply trap: the original, its this, and its arguments, which the trap may change. */
@@ -64,18 +66,16 @@ export const fiberOf = (node: object | null | undefined): Fiber | null => {
 		return null
 	}
 
-	const record = node as Record<string, unknown>
-
-	if (fiberKey && record[fiberKey]) {
-		return record[fiberKey] as Fiber
-	}
-
-	const key = Object.keys(node).find((k) => k.startsWith("__reactFiber$"))
+	const key =
+		fiberKey && getUnknown(node, fiberKey)
+			? fiberKey
+			: Object.keys(node).find((k) => k.startsWith("__reactFiber$"))
 
 	if (!key) {
 		return null
 	}
 
 	fiberKey = key
-	return record[key] as Fiber
+	// React's own object, as far as the fields above go.
+	return getUnknown(node, key) as Fiber
 }

@@ -12,16 +12,17 @@ const askedInBatch = (body: unknown): Map<string, Asked> => {
 
 	try {
 		const sent: unknown = typeof body === "string" ? JSON.parse(body) : null
+		const items: readonly unknown[] = Array.isArray(sent) ? sent : []
 
-		if (Array.isArray(sent)) {
-			for (const item of sent as (Record<string, unknown> | null)[]) {
-				if (typeof item?.["requestId"] === "string" && typeof item["type"] === "string") {
-					asked.set(item["requestId"], {
-						kind: item["type"],
-						size: typeof item["size"] === "string" ? item["size"] : "",
-						format: typeof item["format"] === "string" ? item["format"] : "Png",
-					})
-				}
+		for (const entry of items) {
+			const item = fields(entry)
+
+			if (typeof item?.["requestId"] === "string" && typeof item["type"] === "string") {
+				asked.set(item["requestId"], {
+					kind: item["type"],
+					size: typeof item["size"] === "string" ? item["size"] : "",
+					format: typeof item["format"] === "string" ? item["format"] : "Png",
+				})
 			}
 		}
 	} catch {}

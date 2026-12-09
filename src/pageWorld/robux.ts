@@ -3,19 +3,11 @@ import type { InjectedTable } from "@/pageWorld/functions"
 import { contentScript } from "@/pageWorld/messaging"
 import { PageStatus, transferStepOf } from "@/features/robux/transfer"
 import { HttpStatus } from "@/api/http"
-import { isFunction } from "@/util/unknown"
+import { getUnknown, isFunction } from "@/util/unknown"
+import { isObjectLike } from "@/pageWorld/hooks"
+import { fields } from "@/pageWorld/types"
 
 // Only Roblox's own HTTP client adds the CSRF and hardware-bound tokens and verification.
-
-interface HttpAnswer {
-	status?: unknown
-	data?: unknown
-}
-
-/** Roblox's CoreUtilities.httpService, unchecked. */
-interface HttpService {
-	post?: unknown
-}
 
 const answer = (requestId: string, status: number, data: unknown) => {
 	let json = "null"
@@ -44,19 +36,24 @@ export const robuxFunctions = {
 			return
 		}
 
-		const http = window.CoreUtilities?.httpService as HttpService | undefined
-		const post = http?.post
+		const http = window.CoreUtilities?.httpService
+		const post = isObjectLike(http) ? getUnknown(http, "post") : undefined
 
 		if (!isFunction(post)) {
 			answer(requestId, PageStatus.NoClient, null)
 			return
 		}
 
-		void (post.call(http, { url, withCredentials: true }, body) as Promise<HttpAnswer | undefined>).then(
-			(res) => answer(requestId, Number(res?.status) || HttpStatus.Ok, res?.data),
+		void Promise.resolve(post.call(http, { url, withCredentials: true }, body)).then(
+			(res) =>
+				answer(requestId, Number(fields(res)?.["status"]) || HttpStatus.Ok, fields(res)?.["data"]),
 			// A closed or failed verification rejects with an error that has no status.
-			(err: HttpAnswer | undefined) =>
-				answer(requestId, Number(err?.status) || PageStatus.NoAnswer, err?.data),
+			(err: unknown) =>
+				answer(
+					requestId,
+					Number(fields(err)?.["status"]) || PageStatus.NoAnswer,
+					fields(err)?.["data"],
+				),
 		)
 	},
 } satisfies InjectedTable

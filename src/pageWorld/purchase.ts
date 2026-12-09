@@ -4,7 +4,8 @@ import { hijackXHR } from "@/pageWorld/hooks"
 import { contentScript } from "@/pageWorld/messaging"
 import { reactHook } from "@/pageWorld/react"
 import { settings } from "@/pageWorld/state"
-import { fields, type PageFn } from "@/pageWorld/types"
+import { fields } from "@/pageWorld/types"
+import { isFunction } from "@/util/unknown"
 import {
 	expectedPriceOf,
 	isCartOrder,
@@ -39,6 +40,9 @@ interface Waiting {
 }
 
 type Setter = (value: unknown) => void
+
+const isStatePair = (value: unknown): value is [unknown, Setter] =>
+	Array.isArray(value) && typeof value[1] === "function"
 
 interface ItemAppProps {
 	targetId: unknown
@@ -169,14 +173,22 @@ const watchItemApp = () => {
 			"targetId" in props && "isBundle" in props && "permissions" in props && "translate" in props,
 		(target, thisArg, args) => {
 			// Swapped for one render only, so its setters can be told apart by order.
-			const React = reactHook.react as unknown as { useState: PageFn }
+			const React: { useState: unknown } = reactHook.react
 			const props = args[0]
 			const calls: Array<{ initial: unknown; pair: [unknown, Setter] }> = []
 			const useState = React.useState
 
+			if (!isFunction(useState)) {
+				return target.apply(thisArg, args)
+			}
+
 			React.useState = function (this: unknown, ...useArgs: unknown[]) {
-				const pair = useState.apply(this, useArgs) as [unknown, Setter]
-				calls.push({ initial: useArgs[0], pair })
+				const pair = useState.apply(this, useArgs)
+
+				if (isStatePair(pair)) {
+					calls.push({ initial: useArgs[0], pair })
+				}
+
 				return pair
 			}
 

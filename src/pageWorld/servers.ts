@@ -546,7 +546,7 @@ export const serversFunctions = {
 				const latest = React.useRef(props)
 				// Two refreshes in the same moment both still see the list idle.
 				const starting = React.useRef(false)
-				const waiting = React.useRef(null as { options: unknown } | null)
+				const waiting = React.useRef<{ options: unknown } | null>(null)
 				latest.current = props
 
 				const refresh = React.useCallback((options?: unknown) => {
@@ -659,9 +659,13 @@ export const serversFunctions = {
 						const known = regionOf()
 
 						setDetails(known)
-						if (known?.kind !== "located" && !joinInfoOf(known) && jobId) {
-							// The content script drops a missing place id.
-							contentScript.send("getServerRegion", placeId as number, jobId)
+						if (
+							known?.kind !== "located" &&
+							!joinInfoOf(known) &&
+							jobId &&
+							placeId !== undefined
+						) {
+							contentScript.send("getServerRegion", placeId, jobId)
 						}
 
 						const callback = () => setDetails(regionOf())

@@ -16,8 +16,12 @@ const linkifyText = (root: Element) => {
 	const texts: Text[] = []
 
 	for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-		if (!node.parentElement?.closest("a") && ROBLOX_LINK.test(node.nodeValue ?? "")) {
-			texts.push(node as Text)
+		if (
+			node instanceof Text &&
+			!node.parentElement?.closest("a") &&
+			ROBLOX_LINK.test(node.nodeValue ?? "")
+		) {
+			texts.push(node)
 		}
 		ROBLOX_LINK.lastIndex = 0
 	}
@@ -151,7 +155,7 @@ export const profileFunctions = {
 	},
 	linkify: (selector: string) => {
 		const elements = document.querySelectorAll(selector)
-		const found = window.jQuery?.(elements) as Partial<RobloxJQuery> | undefined
+		const found = window.jQuery?.(elements)
 
 		if (typeof found?.linkify === "function") {
 			found.linkify()

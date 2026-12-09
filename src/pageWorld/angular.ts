@@ -1,6 +1,6 @@
-import { onSet, hijackFunction } from "@/pageWorld/hooks"
+import { onSet, hijackFunction, isObjectLike } from "@/pageWorld/hooks"
 import { logCaught, own, ownerOf, shapeChanged } from "@/pageWorld/shape"
-import { getUnknown } from "@/util/unknown"
+import { applyUnknown, getUnknown, typed } from "@/util/unknown"
 import { contentScript } from "@/pageWorld/messaging"
 import { healthKey, healthHit, health } from "@/pageWorld/health"
 import type { PageFn } from "@/pageWorld/types"
@@ -36,7 +36,7 @@ const hijackInjected = (
 	injects: ArrayLike<unknown>,
 	callback: AngularHook,
 ) => {
-	if (typeof (holder as Record<PropertyKey, unknown>)[key] !== "function") {
+	if (typeof getUnknown(holder, key) !== "function") {
 		return
 	}
 
@@ -52,12 +52,12 @@ const hijackInjected = (
 }
 
 export const angularHook = {
-	templateListeners: {} as Record<string, boolean>,
-	cachedTemplates: {} as Record<string, string>,
-	templateCaches: [] as TemplateCache[],
+	templateListeners: typed<Record<string, boolean>>({}),
+	cachedTemplates: typed<Record<string, string>>({}),
+	templateCaches: typed<TemplateCache[]>([]),
 
-	moduleListeners: {} as Record<string, ModuleListeners>,
-	loadedModules: {} as Record<string, AngularModule>,
+	moduleListeners: typed<Record<string, ModuleListeners>>({}),
+	loadedModules: typed<Record<string, AngularModule>>({}),
 
 	listenersOf(moduleName: string): ModuleListeners {
 		return (this.moduleListeners[moduleName] ??= { entries: {}, configs: [] })
@@ -116,7 +116,7 @@ export const angularHook = {
 					if (__DEV__) {
 						healthHit(key)
 					}
-					return (callback as PageFn).apply(this, args)
+					return applyUnknown(callback, this, args)
 				}
 			}
 
@@ -180,7 +180,13 @@ export const angularHook = {
 
 		if (ngConfig) {
 			hijackFunction(ngConfig, 1, (target, thisArg, args) => {
-				hijackFunction(args[0] as object, "provider", (target, thisArg, args) => {
+				const provide = args[0]
+
+				if (!isObjectLike(provide)) {
+					return target.apply(thisArg, args)
+				}
+
+				hijackFunction(provide, "provider", (target, thisArg, args) => {
 					const providers = args[0]
 
 					if (providers instanceof Object && "$templateCache" in providers) {
@@ -199,9 +205,14 @@ export const angularHook = {
 									hijackFunction(cache, "put", (target, thisArg, args) => {
 										const key = String(args[0])
 
+										const html = args[1]
+
 										if (this.templateListeners[key]) {
 											delete this.templateListeners[key]
-											contentScript.send("initTemplate", key, args[1] as string)
+
+											if (typeof html === "string") {
+												contentScript.send("initTemplate", key, html)
+											}
 										}
 
 										if (this.cachedTemplates[key]) {
@@ -289,7 +300,9 @@ export const angularHook = {
 				const html = cache.get(key)
 
 				if (html) {
-					contentScript.send("initTemplate", key, html as string)
+					if (typeof html === "string") {
+						contentScript.send("initTemplate", key, html)
+					}
 					return
 				}
 			}

@@ -108,7 +108,7 @@ const hook = () => {
 	})
 
 	hijackFunction(XMLHttpRequest.prototype, "open", (target, thisArg, args) => {
-		opening = thisArg as XMLHttpRequest
+		opening = thisArg instanceof XMLHttpRequest ? thisArg : null
 
 		try {
 			return target.apply(thisArg, args)
@@ -119,13 +119,11 @@ const hook = () => {
 
 	// The first page waits for the order, so Roblox's own order never shows first.
 	hijackFunction(XMLHttpRequest.prototype, "send", (target, thisArg, args) => {
-		const xhr = thisArg as XMLHttpRequest
-
-		if (!holding.has(xhr)) {
+		if (!(thisArg instanceof XMLHttpRequest) || !holding.has(thisArg)) {
 			return target.apply(thisArg, args)
 		}
 
-		holding.delete(xhr)
+		holding.delete(thisArg)
 
 		if (!waiting) {
 			return target.apply(thisArg, args)

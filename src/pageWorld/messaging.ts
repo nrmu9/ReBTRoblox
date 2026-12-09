@@ -1,10 +1,10 @@
-import { getUnknown } from "@/util/unknown"
+import { getUnknown, typed } from "@/util/unknown"
 import type { InjectEvents, PageEvents } from "@/platform/messages"
 
 type Listener = (...args: unknown[]) => void
 
 export const contentScript = {
-	messageListeners: {} as Record<string, Listener[]>,
+	messageListeners: typed<Record<string, Listener[]>>({}),
 
 	send<K extends keyof PageEvents>(action: K, ...args: PageEvents[K]) {
 		document.dispatchEvent(new CustomEvent(`btroblox/content/${action}`, { detail: args }))

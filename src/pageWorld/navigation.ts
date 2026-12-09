@@ -12,6 +12,15 @@ import { getUnknown } from "@/util/unknown"
 import { parseRetryAfter } from "@/api/http"
 import { shapeChanged } from "@/pageWorld/shape"
 
+interface LoadingList {
+	onLoadMore: () => unknown
+	hasNextPage?: unknown
+}
+
+const isLoadingList = (
+	props: Record<string, unknown> | null | undefined,
+): props is Record<string, unknown> & LoadingList => typeof props?.["onLoadMore"] === "function"
+
 interface RobuxProps {
 	isGetCurrencyCallDone: unknown
 	isExperimentCallDone: unknown
@@ -233,10 +242,7 @@ export const navigationFunctions = {
 				fiber = fiber.return
 			}
 
-			type ListProps = { onLoadMore: () => void; hasNextPage?: boolean }
-			const copies = [fiber?.memoizedProps, fiber?.alternate?.memoizedProps].filter(
-				(props) => typeof props?.["onLoadMore"] === "function",
-			) as ListProps[]
+			const copies = [fiber?.memoizedProps, fiber?.alternate?.memoizedProps].filter(isLoadingList)
 
 			return copies.find((props) => !used.has(props.onLoadMore))
 		}
@@ -342,7 +348,7 @@ export const navigationFunctions = {
 						propAbove(
 							bubble,
 							"message",
-							(m) => typeof m === "object" && "isSending" in (m as object),
+							(m) => typeof m === "object" && m !== null && "isSending" in m,
 						),
 					)?.["isSending"],
 			)

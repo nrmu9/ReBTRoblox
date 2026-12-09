@@ -1,7 +1,7 @@
 import { onSet, hijackFunction, util } from "@/pageWorld/hooks"
 import { healthKey, healthHit } from "@/pageWorld/health"
 import { isList } from "@/platform/pageInput"
-import { getUnknown, isFunction } from "@/util/unknown"
+import { getUnknown, isFunction, typed } from "@/util/unknown"
 import { contentScript } from "@/pageWorld/messaging"
 import { logCaught, own, ownerOf } from "@/pageWorld/shape"
 import { fields, isElement, type PageFn, type ReactElement, type ReactLike } from "@/pageWorld/types"
@@ -107,16 +107,14 @@ const COMPONENT_TAGS = new Set([0, 1, 2, 11, 14, 15, 16, 17, 28])
 
 const noopSubscribe = () => () => {}
 
-/** React's DevTools hook: react-dom hands it its internals on load and reports every commit. */
-interface DevtoolsHook {
-	inject?: (internals: unknown) => unknown
-	onCommitFiberRoot?: (...args: unknown[]) => unknown
-}
-
 const DEVTOOLS_HOOK = "__REACT_DEVTOOLS_GLOBAL_HOOK__"
 
 // Next.js pages that load no React this long after load have lost every React hook.
 const MISSING_REACT_REPORT = 15_000
+
+const isWrapped = (value: unknown): value is Wrapped => !!fields(value)?.["btrIsWrapped"]
+
+const hasProps = (args: unknown[]): args is [Record<string, unknown>, ...unknown[]] => !!fields(args[0])
 
 // className is Roblox's prop: a string, or missing.
 const classNamesOf = (elem: ReactElement): string[] => ((elem.props.className ?? "") as string).split(" ")
@@ -129,7 +127,9 @@ const wrappedProto: Omit<Wrapped, 0 | "path" | "classList"> & ThisType<Wrapped> 
 	},
 
 	parent() {
-		return this.path.length <= 2 ? null : reactHook.wrap(this.path.slice(0, -1) as WrapPath)
+		const [list, ...elements] = this.path
+		elements.pop()
+		return elements.length ? reactHook.wrap([list, ...elements]) : null
 	},
 
 	_children(flatten = false) {
@@ -250,26 +250,26 @@ Object.defineProperties(wrappedProto, {
 })
 
 export const reactHook = {
-	cachedSelectors: {} as Record<string, Selector[]>,
+	cachedSelectors: typed<Record<string, Selector[]>>({}),
 	constructorProxies: new WeakMap<object, boolean>(),
-	constructorReplaces: [] as ConstructorReplace[],
-	injectedContent: [] as InjectedContent[],
-	globalHijackState: [] as StateHijack[],
-	renderTarget: null as RenderTarget | null,
-	readyCallbacks: [] as ((React: ReactLike) => void)[],
-	React: undefined as ReactLike | undefined,
+	constructorReplaces: typed<ConstructorReplace[]>([]),
+	injectedContent: typed<InjectedContent[]>([]),
+	globalHijackState: typed<StateHijack[]>([]),
+	renderTarget: typed<RenderTarget | null>(null),
+	readyCallbacks: typed<((React: ReactLike) => void)[]>([]),
+	React: typed<ReactLike | undefined>(undefined),
 	// Next.js pages are server-rendered then hydrated: the first render must match.
 	hydrates: false,
 	/** Set by markHydrated once React has taken over the whole page. */
 	hydrated: false,
-	AfterHydration: null as ((props: { children: unknown }) => unknown) | null,
+	AfterHydration: typed<((props: { children: unknown }) => unknown) | null>(null),
 	setterProxies: new WeakMap<object, SetterProxy>(),
 	hookedReacts: new WeakSet<object>(),
 	hookedDispatchers: new WeakSet<object>(),
 	fibersHooked: false,
 	commitListeners: new Set<() => void>(),
 	sawTurbopack: false,
-	turbopackCallbacks: [] as (() => void)[],
+	turbopackCallbacks: typed<(() => void)[]>([]),
 
 	/** The page's React, once it has loaded. Throws before. */
 	get react(): ReactLike {
@@ -620,7 +620,7 @@ export const reactHook = {
 	},
 
 	unwrap(elem: unknown): unknown {
-		return (elem as Partial<Wrapped> | null | undefined)?.btrIsWrapped ? (elem as Wrapped)[0] : elem
+		return isWrapped(elem) ? elem[0] : elem
 	},
 
 	/** Not while a page hydrates: a prop changed in a part still hydrating throws it away (418). */
@@ -797,15 +797,14 @@ export const reactHook = {
 			}
 
 			// React can pass no props. `in` filters would throw, which unmounts the render.
-			const props = args[0]
-			if (props === null || typeof props !== "object") {
+			if (!hasProps(args)) {
 				continue
 			}
 
 			let matches: unknown = false
 
 			try {
-				matches = info.filter(props as Record<string, unknown>)
+				matches = info.filter(args[0])
 			} catch (err) {
 				logCaught(err, ownerOf(info.handler), "[btr] constructor filter failed")
 				continue
@@ -817,37 +816,36 @@ export const reactHook = {
 				}
 
 				const next = index + 1
-				let rendered: { result: unknown } | null = null
-				let renderThrew = false
+				const attempt: { rendered?: { result: unknown }; threw?: boolean } = {}
 
 				try {
 					return info.handler(
 						function (this: unknown, ...args: unknown[]) {
 							try {
-								rendered = {
+								attempt.rendered = {
 									result: reactHook.nextConstructorReplace(render, next, this, args),
 								}
 							} catch (err) {
 								// Suspense throws to suspend. That and Roblox's own errors go on to React.
-								renderThrew = true
+								attempt.threw = true
 								throw err
 							}
 
-							return rendered.result
+							return attempt.rendered.result
 						},
 						thisArg,
-						args as [Record<string, unknown>, ...unknown[]],
+						args,
 					)
 				} catch (err) {
-					if (renderThrew) {
+					if (attempt.threw) {
 						throw err
 					}
 
 					logCaught(err, ownerOf(info.handler), "[btr] constructor hook failed")
 
 					// Rendering twice would run its hooks twice, so a finished render is kept.
-					return rendered
-						? (rendered as { result: unknown }).result
+					return attempt.rendered
+						? attempt.rendered.result
 						: reactHook.nextConstructorReplace(render, next, thisArg, args)
 				}
 			}
@@ -889,22 +887,22 @@ export const reactHook = {
 				key = "type"
 				render = type
 			}
-		} else if (typeof type === "object") {
-			const component = type as Record<string, unknown>
+		} else {
+			const component = fields(type)
 
-			if (typeof component["render"] === "function") {
+			if (typeof component?.["render"] === "function") {
 				target = component
 				key = "render"
 				render = component["render"]
-			} else if (typeof component["type"] === "function") {
+			} else if (typeof component?.["type"] === "function") {
 				target = component
 				key = "type"
 				render = component["type"]
 			}
 		}
 
-		if (target && typeof render === "function" && !this.constructorProxies.get(render)) {
-			const proxy = new Proxy(render as PageFn, this.renderProxyProps)
+		if (target && isFunction(render) && !this.constructorProxies.get(render)) {
+			const proxy = new Proxy(render, this.renderProxyProps)
 			this.constructorProxies.set(proxy, true)
 			target[key] = proxy
 		}
@@ -1182,8 +1180,7 @@ export const reactHook = {
 	},
 
 	hookDevtools() {
-		const scope = globalThis as Record<string, unknown>
-		let hook = fields(scope[DEVTOOLS_HOOK]) as (DevtoolsHook & Record<string, unknown>) | undefined
+		let hook = fields(getUnknown(globalThis, DEVTOOLS_HOOK))
 
 		if (!hook) {
 			let renderers = 0
@@ -1198,7 +1195,13 @@ export const reactHook = {
 
 			// On Window.prototype: the real DevTools checks window's own property and still installs over it.
 			try {
-				Object.defineProperty(Object.getPrototypeOf(window) as object, DEVTOOLS_HOOK, {
+				const proto = Reflect.getPrototypeOf(window)
+
+				if (!proto) {
+					return
+				}
+
+				Object.defineProperty(proto, DEVTOOLS_HOOK, {
 					configurable: true,
 					writable: true,
 					value: hook,
@@ -1209,11 +1212,11 @@ export const reactHook = {
 		}
 
 		const target = hook
-		const inject = target.inject
-		const onCommit = target.onCommitFiberRoot
+		const inject = target["inject"]
+		const onCommit = target["onCommitFiberRoot"]
 
 		try {
-			target.inject = function (this: unknown, internals: unknown) {
+			target["inject"] = function (this: unknown, internals: unknown) {
 				// A fallback for when the React export itself wasn't found.
 				try {
 					const ref = fields(fields(internals)?.["currentDispatcherRef"])
@@ -1226,10 +1229,10 @@ export const reactHook = {
 					console.error(ex)
 				}
 
-				return inject?.call(this, internals)
+				return isFunction(inject) ? inject.call(this, internals) : undefined
 			}
 
-			target.onCommitFiberRoot = function (this: unknown, ...args: unknown[]) {
+			target["onCommitFiberRoot"] = function (this: unknown, ...args: unknown[]) {
 				for (const fn of reactHook.commitListeners) {
 					try {
 						fn()
@@ -1238,7 +1241,7 @@ export const reactHook = {
 					}
 				}
 
-				return onCommit?.apply(this, args)
+				return isFunction(onCommit) ? onCommit.apply(this, args) : undefined
 			}
 		} catch {}
 	},
@@ -1367,7 +1370,12 @@ export const reactHook = {
 				value.forEach((chunk) => wrapChunk(chunk))
 			}
 
-			const push = target["push"] as PageFn
+			const push = target["push"]
+
+			if (!isFunction(push)) {
+				return
+			}
+
 			target["push"] = function (this: unknown, ...chunks: unknown[]) {
 				if (!foundReact || !foundJSX) {
 					chunks.forEach((chunk) => wrapChunk(chunk))

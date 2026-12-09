@@ -5,6 +5,7 @@ import { navigationFlags } from "@/features/navigation/earlyItems"
 import { heldSpace } from "@/dom/holdSpace"
 import { formatCash } from "@/features/robux/cashFormat"
 import { SITE_PREFIX } from "@/platform/siteLocalStorage"
+import { getUnknown } from "@/util/unknown"
 
 // Hooks run before settings arrive. The cached copy keeps disabled features unhooked.
 const SETTINGS_CACHE_KEY = `${SITE_PREFIX}pageSettings`
@@ -33,8 +34,10 @@ export let pageSettings: PageSettings = readCachedSettings() ?? {}
 
 /** One stored value. Undefined for a private setting or one missing from an old cached copy. */
 export const settingValue = <P extends SettingPath>(path: P): StoredValue<P> | undefined => {
-	const [group, name] = path.split(".") as [string, string]
-	return (pageSettings as Partial<Record<string, Partial<Record<string, StoredValue<P>>>>>)[group]?.[name]
+	const [group = "", name = ""] = path.split(".")
+	const groups: Partial<Record<string, Partial<Record<string, unknown>>>> = pageSettings
+	// Each path's value type is in the settings table, which a lookup by name can't reach.
+	return groups[group]?.[name] as StoredValue<P> | undefined
 }
 
 // css/early.css and gamedetails.css style these pages before first paint.
@@ -93,7 +96,7 @@ export const setSelectedRobuxToCashOption = (value: CashOption | null) => {
 export const settings = new Proxy<PageSettings>(
 	{},
 	{
-		get: (_t, key) => (pageSettings as Record<PropertyKey, unknown> | undefined)?.[key],
+		get: (_t, key) => (pageSettings ? getUnknown(pageSettings, key) : undefined),
 	},
 )
 

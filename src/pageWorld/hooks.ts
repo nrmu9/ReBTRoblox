@@ -41,8 +41,10 @@ export const onSet = (obj: object, key: string, callback: (value: object) => voi
 		set(v: unknown) {
 			Reflect.deleteProperty(obj, key)
 			try {
-				// Throws when there was no descriptor, which leaves the plain property.
-				Object.defineProperty(obj, key, descriptor as PropertyDescriptor)
+				// Without a descriptor the plain property is left.
+				if (descriptor) {
+					Object.defineProperty(obj, key, descriptor)
+				}
 			} catch (ex) {}
 			Reflect.set(obj, key, v)
 
@@ -161,7 +163,7 @@ interface SharedAnswer {
 	result: Promise<Answer> | null
 }
 
-const nativeText = (res: unknown) => (Response.prototype.text as PageFn).call(res) as Promise<string>
+const nativeText = (res: unknown) => Response.prototype.text.call(res)
 
 const hijackResponse = (
 	request: PageRequest,
@@ -291,10 +293,7 @@ const fetchWithRequest = async (
 	runEach(request.onRequest, request)
 
 	if (!moved()) {
-		const sent =
-			request.body === body
-				? send(input, init)
-				: send(input, { ...init, body: request.body as BodyInit })
+		const sent = request.body === body ? send(input, init) : send(input, { ...init, body: request.body })
 
 		return hijackResponse(request, await sent)
 	}
@@ -315,7 +314,8 @@ export const hookedFetch = (
 	args: unknown[],
 	transforms: readonly Transform[] = xhrTransforms,
 ): Promise<Response> => {
-	const [input, init] = args as [unknown, RequestInit | undefined]
+	const input = args[0]
+	const init: RequestInit | undefined = isObjectLike(args[1]) ? args[1] : undefined
 
 	if (input instanceof Request) {
 		return fetchWithRequest(send, input, init, transforms)
@@ -339,12 +339,12 @@ export const hookedFetch = (
 	request.body = init?.body ?? undefined
 	runEach(request.onRequest, request)
 
-	const sent: RequestInit = { ...init, method: request.method }
+	const sent: Record<string, unknown> = { ...init, method: request.method }
 
 	if (request.body === undefined) {
-		delete sent.body
+		delete sent["body"]
 	} else {
-		sent.body = request.body as BodyInit
+		sent["body"] = request.body
 	}
 
 	return send(request.url, sent).then((res) => hijackResponse(request, res))
@@ -387,15 +387,21 @@ const hookXHR = () => {
 		)
 	}
 
-	const edit = (xhr: XMLHttpRequest & Record<string, unknown>, request: PageRequest) => {
+	const edit = (xhr: XMLHttpRequest, request: PageRequest) => {
 		// Both are hooked: Angular reads response, not responseText.
 		let transformed: { json: unknown; text: string | null } | typeof FAILED | null = null
-		const descriptors: Record<string, PropertyDescriptor> = {}
+		const descriptors: Partial<Record<"response" | "responseText", PropertyDescriptor>> = {}
 
-		const native = (prop: string) => {
-			delete xhr[prop]
-			const value = xhr[prop]
-			Object.defineProperty(xhr, prop, descriptors[prop] as PropertyDescriptor)
+		const native = (prop: "response" | "responseText") => {
+			Reflect.deleteProperty(xhr, prop)
+			const value = readUnknown(xhr, prop)
+			const descriptor = descriptors[prop]
+
+			// Set before either getter can run.
+			if (descriptor) {
+				Object.defineProperty(xhr, prop, descriptor)
+			}
+
 			return value
 		}
 
@@ -454,18 +460,21 @@ const hookXHR = () => {
 		Object.defineProperty(xhr, "response", response)
 	}
 
-	hijackFunction(XMLHttpRequest.prototype, "open", (target, thisArg, args) => {
-		const xhr = thisArg as XMLHttpRequest & Record<string, unknown>
+	hijackFunction(XMLHttpRequest.prototype, "open", (target, xhr, args) => {
+		// The native open refuses anything else.
+		if (!(xhr instanceof XMLHttpRequest)) {
+			return target.apply(xhr, args)
+		}
+
 		const method = args[0]
 		const url = args[1]
-		const own = xhr as Record<string, unknown>
 
 		xhrDetails.delete(xhr)
 		opened.delete(xhr)
 
 		// A reused request keeps the last one's getters, and with them its answer.
-		delete own["response"]
-		delete own["responseText"]
+		Reflect.deleteProperty(xhr, "response")
+		Reflect.deleteProperty(xhr, "responseText")
 
 		if (typeof method === "string" && typeof url === "string") {
 			const request = newRequest(method, url, false)
@@ -491,8 +500,11 @@ const hookXHR = () => {
 		return target.apply(xhr, args)
 	})
 
-	hijackFunction(XMLHttpRequest.prototype, "send", (target, thisArg, args) => {
-		const xhr = thisArg as XMLHttpRequest
+	hijackFunction(XMLHttpRequest.prototype, "send", (target, xhr, args) => {
+		if (!(xhr instanceof XMLHttpRequest)) {
+			return target.apply(xhr, args)
+		}
+
 		const request = xhrDetails.get(xhr)
 
 		if (request) {

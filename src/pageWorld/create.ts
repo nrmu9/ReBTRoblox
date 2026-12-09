@@ -4,7 +4,7 @@ import { onSet, hijackFunction } from "@/pageWorld/hooks"
 import { reactHook } from "@/pageWorld/react"
 import { fields, isElement, str, type PageFn, type ReactElement } from "@/pageWorld/types"
 import { logCaught, own, ownerOf, shapeChanged } from "@/pageWorld/shape"
-import { isFunction } from "@/util/unknown"
+import { isFunction, typed } from "@/util/unknown"
 
 // create.roblox.com is a Next app, reached through its webpack chunks.
 
@@ -52,7 +52,7 @@ export const createFunctions = {
 
 		const webpackHook = {
 			processedModules: new WeakSet<object>(),
-			moduleHandlers: [] as ModuleHandler[],
+			moduleHandlers: typed<ModuleHandler[]>([]),
 			objects,
 
 			onModule(fn: ModuleHandler) {
@@ -118,7 +118,7 @@ export const createFunctions = {
 							},
 						})
 
-					let pushoverride = override(chunks.push as PageFn)
+					let pushoverride = override(chunks.push)
 
 					Object.defineProperty(chunks, "push", {
 						enumerable: false,

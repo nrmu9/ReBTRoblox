@@ -287,7 +287,7 @@ const placeChips = (
 				{
 					key: "performance",
 					className: `btr-server-chip btr-server-performance${performance.low ? " btr-server-low" : ""}`,
-					title: `Runs at ${Math.round(props.fps as number)} frames a second`,
+					title: `Runs at ${Math.round(Number(props.fps))} frames a second`,
 				},
 				icon(performance.low ? "filled-wifi-signal-poor" : "filled-wifi-signal-good"),
 				`${performance.percent}%`,

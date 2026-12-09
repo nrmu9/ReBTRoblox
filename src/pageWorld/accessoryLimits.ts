@@ -155,7 +155,7 @@ export const accessoryLimitsFunctions = {
 		onPagesLike(TRY_ON_PAGES, () =>
 			hijackFunction(Object, "defineProperty", (target, thisArg, args) => {
 				const key = args[1]
-				const descriptor = args[2] as TypedPropertyDescriptor<unknown> | undefined
+				const descriptor = fields(args[2])
 
 				const isRulesKey =
 					key === LIMIT_KEY || key === LAYERED_KEY || key === TYPE_KEY || key === ADD_KEY
@@ -166,13 +166,13 @@ export const accessoryLimitsFunctions = {
 					!!descriptor &&
 					"value" in descriptor &&
 					(key === LAYERED_KEY
-						? typeof descriptor.value === "number"
-						: typeof descriptor.value === "function")
+						? typeof descriptor["value"] === "number"
+						: typeof descriptor["value"] === "function")
 
-				const getter = descriptor?.get
+				const getter = descriptor?.["get"]
 
-				if (isRulesKey && descriptor && (typeof getter === "function" || isValue)) {
-					const readOriginal = isValue ? () => descriptor.value : (getter as () => unknown)
+				if (isRulesKey && descriptor && (isFunction(getter) || isValue)) {
+					const readOriginal = isFunction(getter) && !isValue ? getter : () => descriptor["value"]
 					let replacement: unknown
 					let resolved = false
 

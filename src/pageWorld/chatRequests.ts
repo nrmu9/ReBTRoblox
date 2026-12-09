@@ -514,12 +514,19 @@ export const shareChatRequests = () => {
 	const opened = new WeakMap<XMLHttpRequest, { method: string; url: string }>()
 
 	hijackFunction(XMLHttpRequest.prototype, "open", (target, xhr, args) => {
-		opened.set(xhr as XMLHttpRequest, { method: String(args[0]).toUpperCase(), url: String(args[1]) })
+		if (xhr instanceof XMLHttpRequest) {
+			opened.set(xhr, { method: String(args[0]).toUpperCase(), url: String(args[1]) })
+		}
+
 		return target.apply(xhr, args)
 	})
 
-	hijackFunction(XMLHttpRequest.prototype, "send", (target, thisArg, args) => {
-		const xhr = thisArg as XMLHttpRequest
+	hijackFunction(XMLHttpRequest.prototype, "send", (target, xhr, args) => {
+		// The native send refuses anything else.
+		if (!(xhr instanceof XMLHttpRequest)) {
+			return target.apply(xhr, args)
+		}
+
 		const request = opened.get(xhr)
 		const send = () => target.apply(xhr, args)
 
