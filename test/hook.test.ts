@@ -132,6 +132,8 @@ const runWatchTests = async (sheet: CSSStyleSheet) => {
 	let later = 0
 	let missed = 0
 	const plain = add("t-plain")
+	// Otherwise the insertion is handled after the class change, as an element that already matches.
+	await settle()
 	watch(".t-plain.t-later", () => later++, { late: true })
 	watch(".t-plain.t-later", () => missed++)
 	plain.classList.add("t-later")
