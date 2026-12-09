@@ -9,7 +9,15 @@ const assert = require("node:assert/strict")
 const http = require("node:http")
 const tls = require("node:tls")
 const { Network } = require("./lib/network")
-const { findOpenssl, lowerHeaders, startProxy, targetOf, toReply, tunnelHost } = require("./lib/proxy")
+const {
+	findOpenssl,
+	lowerHeaders,
+	makeCertificate,
+	startProxy,
+	targetOf,
+	toReply,
+	tunnelHost,
+} = require("./lib/proxy")
 const { Recordings } = require("./lib/recordings")
 
 assert.equal(targetOf("http://a.roblox.com/x?y=1", "ignored", false), "http://a.roblox.com/x?y=1", "absolute")
@@ -121,11 +129,12 @@ const viaProxy = (address, method, url, body) =>
 /**
  * An HTTPS request through a CONNECT tunnel.
  * @param {string} address
+ * @param {Buffer | undefined} ca
  * @param {string} host
  * @param {string} path
  * @returns {Promise<{ status: number | undefined, text: string }>}
  */
-const viaTunnel = (address, host, path, method = "GET") =>
+const viaTunnel = (address, ca, host, path, method = "GET") =>
 	new Promise((resolve, reject) => {
 		const [proxyHost, proxyPort] = address.split(":")
 		http.request({
@@ -142,7 +151,12 @@ const viaTunnel = (address, host, path, method = "GET") =>
 					return
 				}
 
-				const secured = tls.connect({ socket, servername: host, rejectUnauthorized: false })
+				const secured = tls.connect({
+					socket,
+					servername: host,
+					ca,
+					checkServerIdentity: () => undefined,
+				})
 				const req = http.request(
 					{ method, path, headers: { host }, createConnection: () => secured },
 					(answer) => {
@@ -160,7 +174,9 @@ const viaTunnel = (address, host, path, method = "GET") =>
 
 const main = async () => {
 	const openssl = findOpenssl()
-	const proxy = await startProxy(network, openssl ? {} : { certificate: {} })
+	/** @type {{ key?: Buffer, cert?: Buffer }} */
+	const certificate = openssl ? makeCertificate() : {}
+	const proxy = await startProxy(network, { certificate })
 	const port = await proxy.listen(owner)
 
 	try {
@@ -200,13 +216,24 @@ const main = async () => {
 		)
 
 		if (openssl) {
-			const secure = await viaTunnel(port.address, "users.roblox.com", "/v1/users/2")
+			const secure = await viaTunnel(port.address, certificate.cert, "users.roblox.com", "/v1/users/2")
 			assert.deepEqual(secure, { status: 200, text: '{"id":2}' }, "HTTPS through a tunnel")
 
-			const sink = await viaTunnel(port.address, "metrics.roblox.com", "/v1/x", "POST")
+			const sink = await viaTunnel(
+				port.address,
+				certificate.cert,
+				"metrics.roblox.com",
+				"/v1/x",
+				"POST",
+			)
 			assert.deepEqual(sink, { status: 200, text: "{}" }, "telemetry is answered, never sent")
 
-			const refused = await viaTunnel(port.address, "content-signature-2.cdn.mozilla.net", "/")
+			const refused = await viaTunnel(
+				port.address,
+				certificate.cert,
+				"content-signature-2.cdn.mozilla.net",
+				"/",
+			)
 			assert.equal(refused.status, 502, "no tunnel to a host nothing answers for")
 		} else {
 			console.log("e2e proxy: no openssl, so the HTTPS tunnel is not checked")

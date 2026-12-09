@@ -24,7 +24,7 @@ const features = git("log", previous ? `${previous}..${tag}` : tag, "--no-merges
 	.filter((subject) => /^feat(\([^)]*\))?!?: /.test(subject))
 
 const notes = fs.readFileSync(path.join(ROOT, NOTES_FILE), "utf8")
-const hasEntry = new RegExp(`version:\\s*"${version.replace(/\./g, "\\.")}"`).test(notes)
+const hasEntry = [...notes.matchAll(/version:\s*"([^"]+)"/g)].some((match) => match[1] === version)
 
 if (hasEntry) {
 	console.log(`${NOTES_FILE} has notes for ${version}`)

@@ -63,7 +63,7 @@ const TEXT_TYPE = /^(text\/|application\/(json|javascript|x-javascript|xml)|imag
 
 // Tokens Roblox puts in its pages, which must not be stored.
 /** @type {[RegExp, string][]} */
-const SECRETS = [
+const REDACTIONS = [
 	[/(<meta name="csrf-token" data-token=")[^"]*(")/g, "$1recorded$2"],
 	[/("(?:csrfToken|xsrfToken|XsrfToken|csrf_token)"\s*:\s*")[^"]*(")/g, "$1recorded$2"],
 	[/(data-(?:token|csrf)=")[A-Za-z0-9+/=_-]{8,}(")/g, "$1recorded$2"],
@@ -229,7 +229,7 @@ const redact = (body, contentType) => {
 	}
 
 	let text = body.toString("utf8")
-	for (const [re, replacement] of SECRETS) {
+	for (const [re, replacement] of REDACTIONS) {
 		text = text.replace(re, replacement)
 	}
 

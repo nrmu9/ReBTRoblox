@@ -233,7 +233,7 @@ const server = http.createServer(async (req, res) => {
 	} catch (err) {
 		console.error(err)
 		if (!res.headersSent) {
-			reply(res, 500, { error: String((err && err.message) || err) })
+			reply(res, 500, { error: "internal error, see the bridge console" })
 		}
 	}
 })

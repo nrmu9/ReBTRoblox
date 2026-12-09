@@ -50,13 +50,21 @@ export interface ItemList {
 	cursor: string
 }
 
-const LISTS: readonly (readonly [host: string, path: RegExp, kind: ListKind])[] = [
-	["inventory.roblox.com", /^\/v2\/users\/(\d+)\/inventory\/(\d+)$/, "assets"],
-	["badges.roblox.com", /^\/v1\/users\/(\d+)\/badges$/, "badges"],
-	["catalog.roblox.com", /^\/v1\/users\/(\d+)\/bundles(?:\/(\d+))?$/, "bundles"],
-	["catalog.roblox.com", /^\/v1\/favorites\/users\/(\d+)\/favorites\/(\d+)\/assets$/, "favoriteAssets"],
-	["catalog.roblox.com", /^\/v1\/favorites\/users\/(\d+)\/favorites\/(\d+)\/bundles$/, "favoriteBundles"],
-	["games.roblox.com", /^\/v2\/users\/(\d+)\/favorite\/games$/, "favoriteGames"],
+const LISTS: readonly { host: string; path: RegExp; kind: ListKind }[] = [
+	{ host: "inventory.roblox.com", path: /^\/v2\/users\/(\d+)\/inventory\/(\d+)$/, kind: "assets" },
+	{ host: "badges.roblox.com", path: /^\/v1\/users\/(\d+)\/badges$/, kind: "badges" },
+	{ host: "catalog.roblox.com", path: /^\/v1\/users\/(\d+)\/bundles(?:\/(\d+))?$/, kind: "bundles" },
+	{
+		host: "catalog.roblox.com",
+		path: /^\/v1\/favorites\/users\/(\d+)\/favorites\/(\d+)\/assets$/,
+		kind: "favoriteAssets",
+	},
+	{
+		host: "catalog.roblox.com",
+		path: /^\/v1\/favorites\/users\/(\d+)\/favorites\/(\d+)\/bundles$/,
+		kind: "favoriteBundles",
+	},
+	{ host: "games.roblox.com", path: /^\/v2\/users\/(\d+)\/favorite\/games$/, kind: "favoriteGames" },
 ]
 
 export const parseListUrl = (href: string, base?: string): ItemList | null => {
@@ -68,8 +76,8 @@ export const parseListUrl = (href: string, base?: string): ItemList | null => {
 		return null
 	}
 
-	for (const [host, path, kind] of LISTS) {
-		const match = url.hostname === host ? url.pathname.match(path) : null
+	for (const { host, path, kind } of LISTS) {
+		const match = url.hostname === host ? path.exec(url.pathname) : null
 		const userId = Number(match?.[1])
 
 		if (match && Number.isSafeInteger(userId) && userId > 0) {
