@@ -40,7 +40,7 @@
 		"publish:chrome:auth": "node dev/webstore.js --auth"
 	},
 	"devDependencies": {
-		"@types/chrome": "^0.3.9",
+		"@types/chrome": "^0.3.10",
 		"@types/node": "^26.6.11",
 		"@types/three": "^0.187.0",
 		"draco3d": "^1.5.7",
