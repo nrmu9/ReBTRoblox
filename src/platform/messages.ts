@@ -298,6 +298,8 @@ export interface PageEvents {
 	profileData: [json: unknown]
 	getServerRegion: [placeId: number, jobId: string]
 	injectError: [name: string, stack: string]
+	/** A page world feature found Roblox's data in a shape it doesn't know, and left it alone. */
+	shapeChanged: [feature: string, what: string]
 	devWhatsNew: [since: string | null]
 	devRateLimit: [seconds: number]
 	/** Newest visit first. */

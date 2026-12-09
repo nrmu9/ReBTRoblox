@@ -3,6 +3,7 @@ import { angularHook } from "@/pageWorld/angular"
 import { setHealthOwner } from "@/pageWorld/health"
 import { contentScript } from "@/pageWorld/messaging"
 import { reactHook } from "@/pageWorld/react"
+import { ShapeError, shapeChanged } from "@/pageWorld/shape"
 import {
 	markEarlyPages,
 	setDevMode,
@@ -80,6 +81,11 @@ const startInject = () => {
 		try {
 			;(injectedFunctions[name] as (...args: readonly unknown[]) => unknown)(...args)
 		} catch (ex) {
+			if (ex instanceof ShapeError) {
+				shapeChanged(ex.feature, ex.what)
+				return
+			}
+
 			// The dev probe only hooks the content script's console. Failures are kept here for the bridge.
 			if (__DEV__) {
 				try {

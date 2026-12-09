@@ -144,6 +144,7 @@ export const onFirstAuthEvent = pageEvent("onFirstAuth", {
 })
 export const stateChangeEvent = pageEvent("stateChange")
 export const injectErrorEvent = pageEvent("injectError", key(), text(2000))
+export const shapeChangedEvent = pageEvent("shapeChanged", key(64), key(200))
 export const purchaseClosedEvent = pageEvent("purchaseClosed", asId, oneOf(PURCHASE_KINDS), key(64), asCount)
 export const localGetEvent = pageEvent("localGet", key())
 export const localSetEvent = pageEvent("localSet", key(), { nullable: present })

@@ -1,5 +1,6 @@
 import type { ApplyTrap, PageFn } from "@/pageWorld/types"
 import { getUnknown, readUnknown } from "@/util/unknown"
+import { logCaught } from "@/pageWorld/shape"
 
 export const util = {
 	ready(fn: () => void) {
@@ -73,6 +74,8 @@ export interface PageRequest {
 	body?: unknown
 	/** True for fetch, where the page's read waits for a promise an onResponse handler returns. */
 	canWait: boolean
+	/** The answer's HTTP status, 0 until it comes. */
+	status: number
 	onRequest: ((request: PageRequest) => void)[]
 	/** Handlers that edit the answer in place. A returned promise is only waited for when canWait. */
 	onResponse: ((json: unknown, request: PageRequest) => unknown)[]
@@ -88,6 +91,7 @@ export const newRequest = (method: string, url: string, canWait: boolean): PageR
 	method,
 	url,
 	canWait,
+	status: 0,
 	onRequest: [],
 	onResponse: [],
 	onRead: [],
@@ -100,7 +104,7 @@ const runEach = <A extends unknown[]>(fns: readonly ((...args: A) => unknown)[],
 		try {
 			results.push(fn(...args))
 		} catch (ex) {
-			console.error(ex)
+			logCaught(ex)
 		}
 	}
 
@@ -118,7 +122,7 @@ const runResponse = (request: PageRequest, json: unknown): Promise<void> | undef
 		return undefined
 	}
 
-	return Promise.all(waits.map((wait) => wait.catch((ex: unknown) => console.error(ex)))).then(() => {
+	return Promise.all(waits.map((wait) => wait.catch(logCaught))).then(() => {
 		runEach(request.onRead, json, request)
 	})
 }
@@ -150,6 +154,7 @@ const hijackResponse = (
 	}
 
 	const edits = request.onResponse.length > 0
+	request.status = res.status
 
 	hijackFunction(res, "clone", (target, thisArg, args) => {
 		shared.copies++
@@ -355,6 +360,7 @@ const hookXHR = () => {
 				const json = parsed(xhr, (prop) => readUnknown(xhr, prop))
 
 				if (json !== undefined) {
+					request.status = xhr.status
 					runResponse(request, json)
 				}
 			},
@@ -386,6 +392,7 @@ const hookXHR = () => {
 				return null
 			}
 
+			request.status = xhr.status
 			void runResponse(request, json)
 
 			transformed = { json, text: null }

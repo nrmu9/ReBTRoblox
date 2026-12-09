@@ -3,6 +3,7 @@ import { healthKey, healthHit } from "@/pageWorld/health"
 import { isList } from "@/platform/pageInput"
 import { getUnknown, isFunction } from "@/util/unknown"
 import { contentScript } from "@/pageWorld/messaging"
+import { logCaught } from "@/pageWorld/shape"
 import { fields, isElement, type PageFn, type ReactElement, type ReactLike } from "@/pageWorld/types"
 
 /** A parsed piece of a selector such as `div.name > #id`. */
@@ -842,7 +843,7 @@ export const reactHook = {
 						throw err
 					}
 
-					console.error("[btr] constructor hook failed", err)
+					logCaught(err, "[btr] constructor hook failed")
 
 					// Rendering twice would run its hooks twice, so a finished render is kept.
 					return rendered
@@ -970,7 +971,7 @@ export const reactHook = {
 					}
 				}
 			} catch (ex) {
-				console.error(ex)
+				logCaught(ex)
 			}
 		}
 
@@ -1068,7 +1069,7 @@ export const reactHook = {
 			try {
 				fn(react)
 			} catch (ex) {
-				console.error(ex)
+				logCaught(ex)
 			}
 		}
 

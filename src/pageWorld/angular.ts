@@ -1,4 +1,6 @@
 import { onSet, hijackFunction } from "@/pageWorld/hooks"
+import { logCaught, shapeChanged } from "@/pageWorld/shape"
+import { getUnknown } from "@/util/unknown"
 import { contentScript } from "@/pageWorld/messaging"
 import { healthKey, healthHit, health } from "@/pageWorld/health"
 import type { PageFn } from "@/pageWorld/types"
@@ -68,7 +70,7 @@ export const angularHook = {
 			try {
 				;(callback as AngularValueHook)(data[1])
 			} catch (ex) {
-				console.error(ex)
+				logCaught(ex)
 			}
 			return
 		}
@@ -77,8 +79,9 @@ export const angularHook = {
 		const factory = data[1]
 
 		if (typeof factory === "function") {
-			// Annotated by name: fn.$inject = ["$scope", ...].
-			hijackInjected(data, 1, (factory as typeof factory & { $inject: string[] }).$inject, hook)
+			// Annotated by name: fn.$inject = ["$scope", ...]. A factory that injects nothing has none.
+			const injects = getUnknown(factory, "$inject")
+			hijackInjected(data, 1, Array.isArray(injects) ? injects : [], hook)
 		} else {
 			hijackInjected(data, data.length - 1, data, hook)
 		}
@@ -163,6 +166,11 @@ export const angularHook = {
 			return
 		}
 		this.loadedModules[module.name] = module
+
+		if (!Array.isArray(module._invokeQueue) || !Array.isArray(module._configBlocks)) {
+			shapeChanged("angularHook", "module queues")
+			return
+		}
 
 		const ngConfig = module.name === "ng" ? module._configBlocks[0]?.[2][0] : undefined
 

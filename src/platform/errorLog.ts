@@ -1,6 +1,6 @@
 import { storage } from "@/platform/extensionStorage"
 import { backgroundScript, contentScript, injectScript } from "@/platform/messaging"
-import { injectErrorEvent } from "@/platform/pageEvents"
+import { injectErrorEvent, shapeChangedEvent } from "@/platform/pageEvents"
 import { MINUTE } from "@/util/time"
 import { getUnknown, readUnknown } from "@/util/unknown"
 
@@ -167,6 +167,10 @@ export const startErrorLog = (where: "content" | "background") => {
 			const error = new Error(`${name} failed`)
 			error.stack = stack
 			logError("page", error)
+		})
+
+		injectScript.listen(shapeChangedEvent, (feature, what) => {
+			logError("page", `${feature}: Roblox changed ${what}`)
 		})
 	}
 
