@@ -56,7 +56,7 @@ const SINKS = [
 	/^https:\/\/apis\.roblox\.com\/(experience-signals-ingest|beacon-api|realtime-replay-api)\//,
 	/^https:\/\/(lms|tracing)\.roblox\.com\//,
 	// Live notifications. Firefox falls back to polling once the replay refuses its socket.
-	/^https:\/\/realtime-signalr\.roblox\.com\//,
+	/^https:\/\/realtime(-signalr)?\.roblox\.com\//,
 	/^https:\/\/apis\.roblox\.com\/account-security-service\/v1\/metrics\/record$/,
 	// The same beacon, when Roblox builds its address before knowing the API host.
 	/^https:\/\/www\.roblox\.com\/.*\/account-security-service\/v1\/metrics\/record$/,

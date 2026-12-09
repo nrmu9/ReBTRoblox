@@ -17,6 +17,38 @@ const REACT_REPORT_WAIT = 16000
 /** @type {Test[]} */
 module.exports = [
 	{
+		// Gift cards is a Next.js page with neither shell's user data, so the editor's features need both
+		// the route change and the signed-in user found another way.
+		name: "avatar-soft-navigation",
+		async run(t) {
+			await t.open("/giftcards")
+			await t.expect('html[btr-loaded="true"]')
+
+			const routed = await t.page.evaluate(() => {
+				const router = Reflect.get(Reflect.get(window, "next") ?? {}, "router")
+				if (typeof router?.push !== "function") {
+					return false
+				}
+				Reflect.set(window, "btrSameDocument", true)
+				router.push("/my/avatar")
+				return true
+			})
+			if (!routed) {
+				t.fail("the gift cards page has no Next.js router")
+			}
+
+			await t.expect([
+				".btr-advanced-button",
+				".btr-adjust-button",
+				".btr-inventory-search",
+				".btr-color-selector",
+			])
+			if (!(await t.page.evaluate(() => Reflect.get(window, "btrSameDocument") === true))) {
+				t.fail("the avatar editor was loaded, not routed to")
+			}
+		},
+	},
+	{
 		name: "home-bookmarks-row",
 		async run(t) {
 			t.fake("apis.roblox.com/payments-gateway/v1/payment-sessions", {}, { method: "POST" })
