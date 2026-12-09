@@ -563,7 +563,10 @@ module.exports = [
 				if (!input) {
 					return t.fail("Roblox's search box isn't on the page")
 				}
-				await input.click({ count: 3 })
+				await input.click()
+				// Starts from an empty, closed menu. A press on a row can leave Roblox's menu closed under text it
+				// doesn't reopen for.
+				await t.page.keyboard.press("Escape")
 				// At once, so Roblox asks for suggestions once and not for every part typed. WebDriver BiDi's
 				// sendCharacter takes a single character, so the name goes in as one edit instead.
 				await input.evaluate((_el, text) => document.execCommand("insertText", false, text), name)
@@ -603,8 +606,9 @@ module.exports = [
 				await t.expect('#btr-fastsearch-container [data-key^="game:"]')
 			}
 
-			await press("Roblox", 1, "left")
+			// A middle press leaves the page open for the next search. A left one would have left it.
 			await press("builderman", 156, "middle")
+			await press("Roblox", 1, "left")
 		},
 	},
 	{
