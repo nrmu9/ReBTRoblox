@@ -74,14 +74,19 @@ export const niceTicks = (min: number, max: number, count = 4): number[] => {
 /** A dip below zero smaller than a step gets only the room it needs. */
 export const valueScale = (min: number, max: number): { ticks: number[]; low: number; high: number } => {
 	const ticks = niceTicks(min, max)
-	const step = (ticks[1] ?? 1) - ticks[0]!
+	const low = must(ticks[0], "tick")
+	const step = (ticks[1] ?? 1) - low
 
 	if (min < 0 && -min < step) {
 		const above = ticks.filter((tick) => tick >= 0)
-		return { ticks: above, low: -niceTicks(0, -min, 1).at(-1)!, high: above.at(-1)! }
+		return {
+			ticks: above,
+			low: -must(niceTicks(0, -min, 1).at(-1), "tick"),
+			high: must(above.at(-1), "tick"),
+		}
 	}
 
-	return { ticks, low: ticks[0]!, high: ticks.at(-1)! }
+	return { ticks, low, high: must(ticks.at(-1), "tick") }
 }
 
 /** The one tooltip a chart shows, kept inside its holder. */
@@ -418,14 +423,14 @@ const nearest = (xs: readonly number[], value: number): number => {
 	while (low < high) {
 		const mid = (low + high) >> 1
 
-		if (xs[mid]! < value) {
+		if (must(xs[mid], "x") < value) {
 			low = mid + 1
 		} else {
 			high = mid
 		}
 	}
 
-	return low > 0 && value - xs[low - 1]! < xs[low]! - value ? low - 1 : low
+	return low > 0 && value - must(xs[low - 1], "x") < must(xs[low], "x") - value ? low - 1 : low
 }
 
 const pathOf = (points: readonly [number, number][], step: boolean): string => {
@@ -465,6 +470,7 @@ export const lineChart = (chart: LineChart): SVGSVGElement => {
 	drawXTicks(root, frame, chart.xTicks, x)
 
 	const ends: [SVGCircleElement, LineSeries][] = []
+	const xAt = (index: number) => must(chart.xs[index], "x")
 
 	// The context line first, so the one that matters is drawn over it.
 	for (const line of chart.series.toReversed()) {
@@ -472,11 +478,14 @@ export const lineChart = (chart: LineChart): SVGSVGElement => {
 
 		for (const [index, value] of line.values.entries()) {
 			if (!Number.isNaN(value)) {
-				points.push([x(chart.xs[index]!), y(value)])
+				points.push([x(xAt(index)), y(value)])
 			}
 		}
 
-		if (!points.length) {
+		const start = points[0]
+		const end = points.at(-1)
+
+		if (!start || !end) {
 			continue
 		}
 
@@ -487,7 +496,7 @@ export const lineChart = (chart: LineChart): SVGSVGElement => {
 			svg(
 				"path",
 				{
-					d: `${path}V${base}H${points[0]![0].toFixed(1)}Z`,
+					d: `${path}V${base}H${start[0].toFixed(1)}Z`,
 					class: "btr-insights-chart-area",
 					"data-color": line.color,
 				},
@@ -496,7 +505,6 @@ export const lineChart = (chart: LineChart): SVGSVGElement => {
 		}
 
 		svg("path", { d: path, class: "btr-insights-chart-line", "data-color": line.color }, root)
-		const end = points.at(-1)!
 		ends.push([
 			svg(
 				"circle",
@@ -513,24 +521,25 @@ export const lineChart = (chart: LineChart): SVGSVGElement => {
 		root,
 	)
 	cross.style.display = "none"
-	const dots = chart.series.map((line) =>
-		svg(
+	const dots = chart.series.map((line) => ({
+		line,
+		dot: svg(
 			"circle",
 			{ r: 4, class: "btr-insights-chart-dot", "data-color": line.color, display: "none" },
 			root,
 		),
-	)
+	}))
 
 	const show = (index: number) => {
-		const at = x(chart.xs[index]!)
+		const at = x(xAt(index))
 		cross.setAttribute("x1", String(at))
 		cross.setAttribute("x2", String(at))
 		cross.style.display = ""
 		let top = frame.height
 
-		for (const [series, line] of chart.series.entries()) {
-			const value = line.values[index]!
-			const dot = dots[series]!
+		for (const { line, dot } of dots) {
+			// NaN is a gap in the line.
+			const value = line.values[index] ?? NaN
 
 			if (Number.isNaN(value)) {
 				dot.setAttribute("display", "none")
@@ -548,7 +557,7 @@ export const lineChart = (chart: LineChart): SVGSVGElement => {
 
 	const hide = () => {
 		cross.style.display = "none"
-		dots.forEach((dot) => dot.setAttribute("display", "none"))
+		dots.forEach(({ dot }) => dot.setAttribute("display", "none"))
 		chart.tip.hide()
 	}
 
@@ -578,9 +587,9 @@ export const lineChart = (chart: LineChart): SVGSVGElement => {
 			? {
 					show: (from, to) => {
 						hide()
-						picking.show(chart.xs[from]!, chart.xs[to]!)
+						picking.show(xAt(from), xAt(to))
 					},
-					pick: (from, to) => brush.pick(chart.xs[from]!, chart.xs[to]!),
+					pick: (from, to) => brush.pick(xAt(from), xAt(to)),
 					clear: picking.clear,
 				}
 			: undefined,
@@ -620,9 +629,9 @@ const barPath = (left: number, width: number, base: number, top: number): string
 export const barChart = (chart: BarChart): SVGSVGElement => {
 	const max = Math.max(1, ...chart.groups.flatMap((group) => group.values))
 	const yTicks = niceTicks(0, max)
-	const format = axisFormat(yTicks.at(-1)!)
+	const yMax = must(yTicks.at(-1), "tick")
+	const format = axisFormat(yMax)
 	const frame = frameOf(chart.width, chart.height, yTicks.map(format))
-	const yMax = yTicks.at(-1)!
 	const y = (value: number) => frame.top + (1 - value / yMax) * plotHeight(frame)
 	const band = plotWidth(frame) / Math.max(1, chart.groups.length)
 	const count = chart.series.length
@@ -668,10 +677,16 @@ export const barChart = (chart: BarChart): SVGSVGElement => {
 	}
 
 	const show = (index: number) => {
+		const group = chart.groups[index]
+
+		if (!group) {
+			return
+		}
+
 		hover.setAttribute("x", String(frame.left + band * index))
 		hover.setAttribute("width", String(band))
 		hover.style.display = ""
-		const top = Math.min(...chart.groups[index]!.values.map(y))
+		const top = Math.min(...group.values.map(y))
 		chart.tip.show(chart.tipAt(index), root, frame.left + band * (index + 0.5), top)
 	}
 
@@ -944,14 +959,17 @@ export const calendar = (chart: Calendar): HTMLElement => {
 	let start: { index: number; x: number; y: number; pointer: number } | null = null
 	let dragging = false
 
-	const showSpan = (a: number, b: number) => {
+	const showSpan = (picking: Brush, a: number, b: number) => {
 		const [from, to] = [Math.min(a, b), Math.max(a, b)]
 		picked.forEach((square) => square.classList.remove("btr-picked"))
 		picked = cells.slice(from, to + 1)
 		picked.forEach((square) => square.classList.add("btr-picked"))
-		const end = cells[b]!
+		const end = cells[b]
 		hide()
-		chart.tip.show(brush!.tipAt(from, to), end, end.offsetWidth / 2, end.offsetHeight / 2)
+
+		if (end) {
+			chart.tip.show(picking.tipAt(from, to), end, end.offsetWidth / 2, end.offsetHeight / 2)
+		}
 	}
 
 	const clearSpan = () => {
@@ -1015,7 +1033,7 @@ export const calendar = (chart: Calendar): HTMLElement => {
 					root.setPointerCapture(ev.pointerId)
 				}
 
-				showSpan(start.index, index)
+				showSpan(brush, start.index, index)
 			}
 		})
 		on(root, "pointerup", (ev: PointerEvent) => end(ev, true))
@@ -1039,7 +1057,13 @@ export const calendar = (chart: Calendar): HTMLElement => {
 		hide,
 		1,
 		WEEKDAYS,
-		brush ? { show: showSpan, pick: (from, to) => brush.pick(from, to), clear: clearSpan } : undefined,
+		brush
+			? {
+					show: (from, to) => showSpan(brush, from, to),
+					pick: (from, to) => brush.pick(from, to),
+					clear: clearSpan,
+				}
+			: undefined,
 	)
 
 	return root
@@ -1081,14 +1105,15 @@ const LABEL_SPACE = 8
 /** Node tops down a side, spaced so each label has a row of its own beside its node. */
 const stackNodes = (sizes: readonly number[]): { tops: number[]; height: number } => {
 	const tops: number[] = []
+	let top = 0
 
 	for (const [index, size] of sizes.entries()) {
 		const before = sizes[index - 1]
-		tops.push(
+		top =
 			before === undefined
 				? Math.max(0, (LABEL_ROW - size) / 2)
-				: tops[index - 1]! + before + Math.max(NODE_GAP, LABEL_ROW - (before + size) / 2),
-		)
+				: top + before + Math.max(NODE_GAP, LABEL_ROW - (before + size) / 2)
+		tops.push(top)
 	}
 
 	const last = sizes.at(-1) ?? 0
@@ -1108,8 +1133,11 @@ export const sankey = (chart: Sankey): SVGSVGElement => {
 	const sides = [chart.sources, chart.targets] as const
 	const total = Math.max(1, ...sides.map((nodes) => nodes.reduce((sum, node) => sum + node.value, 0)))
 	const scale = SANKEY_FLOW / total
-	const stacks = sides.map((nodes) => stackNodes(nodes.map((node) => node.value * scale)))
-	const height = Math.max(SANKEY_FLOW, ...stacks.map((stack) => stack.height)) + SANKEY_PAD * 2
+	const stacks = sides.map((nodes) => ({
+		nodes,
+		stack: stackNodes(nodes.map((node) => node.value * scale)),
+	}))
+	const height = Math.max(SANKEY_FLOW, ...stacks.map(({ stack }) => stack.height)) + SANKEY_PAD * 2
 	const longest = Math.max(
 		...sides.flatMap((nodes) =>
 			nodes.map((node) => Math.max(node.label.length, chart.amount(node.value).length)),
@@ -1126,7 +1154,7 @@ export const sankey = (chart: Sankey): SVGSVGElement => {
 	const root = chartElement(chart.width, height, chart.label)
 	const parts: { side: SankeySide; index: number; group: SVGGElement; x: number; y: number }[] = []
 
-	for (const [sideIndex, nodes] of sides.entries()) {
+	for (const [sideIndex, { nodes, stack }] of stacks.entries()) {
 		const side: SankeySide = sideIndex ? "targets" : "sources"
 
 		// Between the two sides, so the arrow keys go left to right.
@@ -1161,14 +1189,13 @@ export const sankey = (chart: Sankey): SVGSVGElement => {
 		}
 
 		const x = across[side]
-		const stack = stacks[sideIndex]!
 		const offset = (height - stack.height) / 2
 		const label = side === "sources" ? x - LABEL_SPACE : x + NODE_WIDTH + LABEL_SPACE
 		let into = pooledTop
 
 		for (const [index, node] of nodes.entries()) {
 			const size = node.value * scale
-			const top = offset + stack.tops[index]!
+			const top = offset + must(stack.tops[index], "node top")
 			const group = svg("g", { class: "btr-insights-sankey-node", "data-color": node.color }, root)
 			group.dataset["part"] = String(parts.length)
 			svg(
@@ -1260,23 +1287,23 @@ export const squarify = (values: readonly number[], box: Rect): Rect[] => {
 
 	const areas = values.map((value) => (Math.max(0, value) / total) * box.width * box.height)
 	let { x, y, width, height } = box
-	let row: number[] = []
+	let row: { index: number; area: number }[] = []
 
-	const worst = (indexes: readonly number[], side: number) => {
-		const sum = indexes.reduce((all, index) => all + areas[index]!, 0)
-		const most = Math.max(...indexes.map((index) => areas[index]!))
-		const least = Math.min(...indexes.map((index) => areas[index]!))
+	const worst = (cells: readonly { area: number }[], side: number) => {
+		const sum = cells.reduce((all, cell) => all + cell.area, 0)
+		const most = Math.max(...cells.map((cell) => cell.area))
+		const least = Math.min(...cells.map((cell) => cell.area))
 		return Math.max((side * side * most) / (sum * sum), (sum * sum) / (side * side * least))
 	}
 
-	const lay = (indexes: readonly number[]) => {
-		const sum = indexes.reduce((all, index) => all + areas[index]!, 0)
+	const lay = (cells: readonly { index: number; area: number }[]) => {
+		const sum = cells.reduce((all, cell) => all + cell.area, 0)
 		const tall = width >= height
 		const thickness = sum / (tall ? height : width)
 		let along = tall ? y : x
 
-		for (const index of indexes) {
-			const length = areas[index]! / thickness
+		for (const { index, area } of cells) {
+			const length = area / thickness
 			rects[index] = tall
 				? { x, y: along, width: thickness, height: length }
 				: { x: along, y, width: length, height: thickness }
@@ -1299,12 +1326,12 @@ export const squarify = (values: readonly number[], box: Rect): Rect[] => {
 
 		const side = Math.min(width, height)
 
-		if (row.length && worst([...row, index], side) > worst(row, side)) {
+		if (row.length && worst([...row, { area }], side) > worst(row, side)) {
 			lay(row)
 			row = []
 		}
 
-		row.push(index)
+		row.push({ index, area })
 	}
 
 	if (row.length) {
@@ -1360,8 +1387,14 @@ const insetBy = (rect: Rect, by: number): Rect => ({
 const throughSingles = <N extends TreeNode<N>>(node: N, nodes: N[]): N => {
 	let at = node
 
-	while (at.children?.length === 1 && at.children[0]!.children?.length) {
-		at = at.children[0]!
+	while (at.children?.length === 1) {
+		const only = at.children[0]
+
+		if (!only?.children?.length) {
+			break
+		}
+
+		at = only
 		nodes.push(at)
 	}
 
@@ -1378,18 +1411,20 @@ export const treemap = <N extends TreeNode<N>>(chart: Treemap<N>): HTMLElement =
 
 	const zoom = (keys: readonly string[], focus = false) => {
 		const nodes = [chart.root]
+		let last = chart.root
 
 		for (const key of keys) {
-			const next = nodes.at(-1)!.children?.find((child) => child.key === key)
+			const next = last.children?.find((child) => child.key === key)
 
 			if (!next) {
 				break
 			}
 
 			nodes.push(next)
+			last = next
 		}
 
-		const at = throughSingles(nodes.at(-1)!, nodes)
+		const at = throughSingles(last, nodes)
 		const path = nodes.slice(1).map((node) => node.key)
 		// A box with one box in it is passed through on the way in, so it's no stop on the way out.
 		const stops = nodes.flatMap((node, depth) =>
@@ -1491,7 +1526,7 @@ export const treemap = <N extends TreeNode<N>>(chart: Treemap<N>): HTMLElement =
 		}
 
 		for (const [index, group] of groups.entries()) {
-			const box = insetBy(boxes[index]!, TREE_INSET)
+			const box = insetBy(must(boxes[index], "box"), TREE_INSET)
 
 			if (box.width < 1 || box.height < 1) {
 				continue
@@ -1533,7 +1568,7 @@ export const treemap = <N extends TreeNode<N>>(chart: Treemap<N>): HTMLElement =
 				children.map((child) => child.robux),
 				area,
 			).entries()) {
-				const child = children[childIndex]!
+				const child = must(children[childIndex], "child")
 				const childBox = insetBy(rect, TREE_INSET)
 
 				if (childBox.width >= 1 && childBox.height >= 1) {
@@ -1603,8 +1638,12 @@ export const treemap = <N extends TreeNode<N>>(chart: Treemap<N>): HTMLElement =
 			root,
 			tops.length,
 			(index) => {
-				current = index
-				show(tops[index]!)
+				const top = tops[index]
+
+				if (top !== undefined) {
+					current = index
+					show(top)
+				}
 			},
 			hide,
 		)

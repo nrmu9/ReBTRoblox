@@ -5,7 +5,7 @@ import { dropdown as foundationDropdown } from "@/ui/dropdown"
 import { button } from "@/ui/button"
 import { backgroundScript } from "@/platform/messaging"
 import { btrLocalStorage } from "@/platform/localStorage"
-import { formatNumber } from "@/util"
+import { formatNumber, must } from "@/util"
 import type { GroupTotal } from "@/features/spending/data"
 import type { BalancePoint, FlowNode, PageLink, SpendNode } from "@/features/spending/history"
 import {
@@ -274,7 +274,9 @@ const balanceSection = (data: InsightsAnswer, width: number, tip: Tip): Section 
 		points.push({ at: end, robux: last.robux })
 	}
 
-	if (points.length < 2) {
+	const first = points[0]
+
+	if (!first || points.length < 2) {
 		return null
 	}
 
@@ -284,16 +286,19 @@ const balanceSection = (data: InsightsAnswer, width: number, tip: Tip): Section 
 	const chart = lineChart({
 		width,
 		height: CHART_HEIGHT,
-		label: `Your balance from ${ui.formatDay(xs[0]!)} to ${ui.formatDay(end)}`,
+		label: `Your balance from ${ui.formatDay(first.at)} to ${ui.formatDay(end)}`,
 		xs,
-		xDomain: [Math.min(range.from, xs[0]!), end],
-		xTicks: timeTicks(Math.min(range.from, xs[0]!), end, width),
+		xDomain: [Math.min(range.from, first.at), end],
+		xTicks: timeTicks(Math.min(range.from, first.at), end, width),
 		series: [{ label: "Balance", color: "first", values, step: true, area: true }],
 		tip,
-		tipAt: (index) => ({
-			title: index === points.length - 1 && end === now ? "Now" : ui.formatDay(xs[index]!),
-			rows: [{ color: "first", label: "End of the day", value: ui.robuxAmount(values[index]!) }],
-		}),
+		tipAt: (index) => {
+			const point = must(points[index], "point")
+			return {
+				title: index === points.length - 1 && end === now ? "Now" : ui.formatDay(point.at),
+				rows: [{ color: "first", label: "End of the day", value: ui.robuxAmount(point.robux) }],
+			}
+		},
 		brush: brushOf(data, (from, to) => [dayStart(from), dayAt(to, 1)]),
 	})
 
@@ -352,17 +357,19 @@ const flowRows = (flow: Flows): TipContent["rows"] => [
 
 const flowTip = (title: string, flow: Flows): TipContent => ({ title, rows: flowRows(flow) })
 
-const sumFlows = (flows: readonly Flows[]): Flows => {
-	const sum: Flows = { spent: 0, purchases: 0, bought: 0, premium: 0, earned: 0, received: 0, out: 0 }
-
-	for (const flow of flows) {
-		for (const key of Object.keys(sum) as (keyof Flows)[]) {
-			sum[key] += flow[key]
-		}
-	}
-
-	return sum
-}
+const sumFlows = (flows: readonly Flows[]): Flows =>
+	flows.reduce<Flows>(
+		(sum, flow) => ({
+			spent: sum.spent + flow.spent,
+			purchases: sum.purchases + flow.purchases,
+			bought: sum.bought + flow.bought,
+			premium: sum.premium + flow.premium,
+			earned: sum.earned + flow.earned,
+			received: sum.received + flow.received,
+			out: sum.out + flow.out,
+		}),
+		{ spent: 0, purchases: 0, bought: 0, premium: 0, earned: 0, received: 0, out: 0 },
+	)
 
 const emptySection = (id: string, title: string, text: string): Section => ({
 	id,
@@ -423,15 +430,19 @@ const flowBars = (data: InsightsAnswer, width: number): FlowBars => {
 	const { daily, months } = data
 
 	if (daily) {
+		const dayOf = (index: number) => must(daily[index], "day").at
+
 		return {
 			title: "Day by day",
 			unit: "Day",
 			labels: dayLabels(daily, width),
 			flows: daily,
-			name: (index) => ui.formatDay(daily[index]!.at),
-			span: (index) => [daily[index]!.at, dayAt(daily[index]!.at, 1)],
+			name: (index) => ui.formatDay(dayOf(index)),
+			span: (index) => [dayOf(index), dayAt(dayOf(index), 1)],
 		}
 	}
+
+	const monthOf = (index: number) => must(months[index], "month").month
 
 	return {
 		title: "Each month",
@@ -441,9 +452,9 @@ const flowBars = (data: InsightsAnswer, width: number): FlowBars => {
 			width,
 		),
 		flows: months,
-		name: (index) => ui.formatPeriod(months[index]!.month),
+		name: (index) => ui.formatPeriod(monthOf(index)),
 		span: (index) => {
-			const from = monthStart(months[index]!.month)
+			const from = monthStart(monthOf(index))
 			return [from, monthAt(from, 1)]
 		},
 	}
@@ -467,9 +478,12 @@ const monthsSection = (data: InsightsAnswer, width: number, tip: Tip): Section =
 			height: CHART_HEIGHT,
 			label: `Robux spent, received, and cashed out or sent, by ${bars.unit.toLowerCase()}`,
 			series: FLOW_SERIES,
-			groups: flows.map((flow, index) => ({ label: bars.labels[index]!, values: flowValues(flow) })),
+			groups: flows.map((flow, index) => ({
+				label: must(bars.labels[index], "label"),
+				values: flowValues(flow),
+			})),
 			tip,
-			tipAt: (index) => flowTip(bars.name(index), flows[index]!),
+			tipAt: (index) => flowTip(bars.name(index), must(flows[index], "flow")),
 			brush: brushOf(
 				data,
 				(from, to) => [bars.span(from)[0], bars.span(to)[1]],
@@ -549,14 +563,14 @@ const compareSection = (data: InsightsAnswer, width: number, tip: Tip): Section 
 								{
 									color: "first" as const,
 									label: String(current.year),
-									value: ui.robuxAmount(current.days[index]!),
+									value: ui.robuxAmount(must(current.days[index], "day")),
 								},
 							]
 						: []),
 					{
 						color: "context",
 						label: String(previous.year),
-						value: ui.robuxAmount(previous.days[index]!),
+						value: ui.robuxAmount(must(previous.days[index], "day")),
 					},
 				],
 			}),
@@ -570,8 +584,8 @@ const compareSection = (data: InsightsAnswer, width: number, tip: Tip): Section 
 						dayLabel(last),
 						start > current.through
 							? ""
-							: ui.robuxAmount(current.days[Math.min(last, current.through)]!),
-						ui.robuxAmount(previous.days[last]!),
+							: ui.robuxAmount(must(current.days[Math.min(last, current.through)], "day")),
+						ui.robuxAmount(must(previous.days[last], "day")),
 					]
 				}),
 			),
@@ -663,8 +677,8 @@ const weekSection = (data: InsightsAnswer, tip: Tip): Section => {
 				rows: [
 					{
 						color: null,
-						label: ui.purchasesText(count[index]!),
-						value: ui.robuxAmount(robux[index]!),
+						label: ui.purchasesText(must(count[index], "count")),
+						value: ui.robuxAmount(must(robux[index], "robux")),
 					},
 				],
 			}),
@@ -673,7 +687,9 @@ const weekSection = (data: InsightsAnswer, tip: Tip): Section => {
 			const table = dataTable(
 				["Hour", ...days],
 				hours.map((hour, column) =>
-					[hour].concat(days.map((_, day) => formatNumber(count[day * HOURS + column]!))),
+					[hour].concat(
+						days.map((_, day) => formatNumber(must(count[day * HOURS + column], "count"))),
+					),
 				),
 			)
 			const holder = html`<div class="btr-insights-scroll"></div>`
@@ -740,8 +756,8 @@ const daysSection = (data: InsightsAnswer, width: number, tip: Tip): Section => 
 				rows: [
 					{
 						color: null,
-						label: ui.purchasesText(count[index]!),
-						value: ui.robuxAmount(robux[index]!),
+						label: ui.purchasesText(must(count[index], "count")),
+						value: ui.robuxAmount(must(robux[index], "robux")),
 					},
 				],
 			}),
@@ -771,7 +787,7 @@ const daysSection = (data: InsightsAnswer, width: number, tip: Tip): Section => 
 								? [
 										[
 											ui.formatDay(dayOf(from, index)),
-											formatNumber(count[index]!),
+											formatNumber(must(count[index], "count")),
 											ui.robuxAmount(value),
 										],
 									]
@@ -817,11 +833,11 @@ const erasSection = (data: InsightsAnswer, width: number, tip: Tip): Section => 
 			scale: "root",
 			tip,
 			tipAt: (index) => {
-				const lane = lanes[Math.floor(index / months.length)]!
+				const lane = must(lanes[Math.floor(index / months.length)], "lane")
 				const column = index % months.length
-				const month = lane.months[column]!
+				const month = must(lane.months[column], "month")
 				return {
-					title: `${lane.name}, ${ui.formatPeriod(months[column]!)}`,
+					title: `${lane.name}, ${ui.formatPeriod(must(months[column], "month"))}`,
 					rows: [
 						{
 							color: null,
@@ -836,11 +852,13 @@ const erasSection = (data: InsightsAnswer, width: number, tip: Tip): Section => 
 			const table = dataTable(
 				["Month", ...lanes.map((lane) => lane.name)],
 				months.flatMap((month, column) =>
-					lanes.some((lane) => lane.months[column]!.robux)
+					lanes.some((lane) => must(lane.months[column], "month").robux)
 						? [
 								[
 									ui.formatPeriod(month),
-									...lanes.map((lane) => ui.robuxAmount(lane.months[column]!.robux)),
+									...lanes.map((lane) =>
+										ui.robuxAmount(must(lane.months[column], "month").robux),
+									),
 								],
 							]
 						: [],
@@ -951,7 +969,7 @@ const flowSection = (host: InsightsHost, data: InsightsAnswer, width: number, ti
 					}
 				}
 
-				const node = (side === "sources" ? left : right)[index]!
+				const node = must((side === "sources" ? left : right)[index], "node")
 				const note = countText(side, index)
 				return {
 					title: node.label,
@@ -986,7 +1004,7 @@ const treeSection = (host: InsightsHost, data: InsightsAnswer, width: number, ti
 	const { tree } = data
 	const title = "What your Robux went to"
 	// Purchases alone open straight on their creators, as they always have.
-	const onlyPurchases = tree.children?.length === 1 && tree.children[0]!.key === "purchases"
+	const onlyPurchases = tree.children?.length === 1 && tree.children[0]?.key === "purchases"
 
 	if (!tree.children?.length) {
 		return emptySection("tree", title, "Nothing spent, cashed out or sent in this period")
@@ -1308,8 +1326,9 @@ const dropdown = (id: string, label: string, signal: AbortSignal, onPick: (range
 				...extra,
 			])
 
-			if (extra.length) {
-				const option = picker.select.options[picker.select.options.length - 1]!
+			const option = picker.select.options[picker.select.options.length - 1]
+
+			if (extra.length && option) {
 				option.disabled = true
 				picker.select.value = "shown"
 			} else {
@@ -1340,13 +1359,17 @@ const periodChoices = (base: Period, month: string, year: number, custom: boolea
 	{ label: "All time", range: { type: "all" }, current: !custom && base.type === "all" },
 ]
 
+const monthKey = (at: number) => {
+	const date = new Date(at)
+	return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`
+}
+
 /** Newest first. */
 const monthsSince = (since: number | null, now: number): string[] => {
 	const months: string[] = []
 
 	for (let at = monthAt(now); at >= monthAt(since ?? now); at = monthAt(at, -1)) {
-		const date = new Date(at)
-		months.push(`${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`)
+		months.push(monthKey(at))
 	}
 
 	return months
@@ -1360,7 +1383,7 @@ export const showInsights = (host: InsightsHost): void => {
 	let base: Period = remembered && remembered.type !== "custom" ? remembered : { type: "last", months: 12 }
 	let range: InsightsRange = base
 	// What One month and One year go back to, once picked.
-	let lastMonth = base.type === "month" ? base.month : monthsSince(null, now())[0]!
+	let lastMonth = base.type === "month" ? base.month : monthKey(now())
 	let lastYear = base.type === "year" ? base.year : thisYear
 	let data: InsightsAnswer | null = null
 	let drawn = ""
@@ -1486,12 +1509,20 @@ export const showInsights = (host: InsightsHost): void => {
 
 		// A remembered month or year may come from another account's history or predate this one's.
 		const months = monthsSince(answer.since, now())
+		const [newest] = months
+		const oldest = months.at(-1)
 		const firstYear = answer.years[0]
 
 		if (range.type === "year" && firstYear !== undefined && !answer.years.includes(range.year)) {
 			pick({ type: "year", year: Math.max(firstYear, Math.min(range.year, thisYear)) })
-		} else if (range.type === "month" && answer.since !== null && !months.includes(range.month)) {
-			pick({ type: "month", month: range.month < months.at(-1)! ? months.at(-1)! : months[0]! })
+		} else if (
+			range.type === "month" &&
+			answer.since !== null &&
+			newest !== undefined &&
+			oldest !== undefined &&
+			!months.includes(range.month)
+		) {
+			pick({ type: "month", month: range.month < oldest ? oldest : newest })
 		}
 	}
 

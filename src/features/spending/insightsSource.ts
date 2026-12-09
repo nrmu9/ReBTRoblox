@@ -22,7 +22,7 @@ import {
 	type ScanKind,
 	type ScanState,
 } from "@/features/spending/store"
-import { reconcile, TOTALS_WINDOWS, type Totals, type TotalsWindow } from "@/features/spending/reconcile"
+import { reconcile, WINDOW_ORDER, type Totals } from "@/features/spending/reconcile"
 import type { UserId } from "@/api/ids"
 
 // Background only. The Insights tab's numbers are worked out here so the page stays quick.
@@ -85,10 +85,14 @@ const liveKept = storage.get("spendingLive").then((data) => {
 
 const readLive = async (userId: UserId): Promise<void> => {
 	const at = Date.now()
-	const windows = Object.keys(TOTALS_WINDOWS) as TotalsWindow[]
 	const [balance, answers] = await Promise.all([
 		orNull(api.economy.currency({ userId })),
-		Promise.all(windows.map((timeFrame) => orNull(api.economy.transactionTotals({ userId, timeFrame })))),
+		Promise.all(
+			WINDOW_ORDER.map(async (timeFrame) => ({
+				timeFrame,
+				answer: await orNull(api.economy.transactionTotals({ userId, timeFrame })),
+			})),
+		),
 	])
 
 	if (!balance) {
@@ -98,12 +102,12 @@ const readLive = async (userId: UserId): Promise<void> => {
 	const totals: Totals = {}
 
 	// Each span splits from the previous window, so a window Roblox didn't answer ends the spans there.
-	for (const [index, answer] of answers.entries()) {
+	for (const { timeFrame, answer } of answers) {
 		if (!answer) {
 			break
 		}
 
-		totals[windows[index]!] = answer
+		totals[timeFrame] = answer
 	}
 
 	live = { userId, at, robux: balance.robux, totals }

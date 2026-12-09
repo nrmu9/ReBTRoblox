@@ -8,6 +8,7 @@ import { thumbnails as thumbs, type ThumbType } from "@/api/cache"
 import type { ThumbnailSize } from "@/api/endpoints/thumbnails"
 import { delay, formatNumber, must } from "@/util"
 import { assertNever } from "@/util/never"
+import { isOneOf } from "@/platform/pageInput"
 import {
 	byYear,
 	itemTypeLabel,
@@ -44,7 +45,8 @@ const LIST_STEP = 5
 const PURCHASE_STEP = 50
 const SIDE_KEY = "spendingSide"
 
-type Mode = "month" | "year"
+const MODES = ["month", "year"] as const
+type Mode = (typeof MODES)[number]
 export type Side = "spending" | "revenue"
 export type ListKind = "creator" | RevenueList
 type Tab = Side | "insights"
@@ -342,7 +344,7 @@ const sectionMarkup = (sides: readonly Tab[]) => {
 	</div>`
 
 	req(root, ".btr-spending-modes").append(
-		...(["month", "year"] as const).map((mode) => {
+		...MODES.map((mode) => {
 			const element = chip({
 				label: mode === "month" ? "Months" : "Years",
 				className: "btr-spending-mode",
@@ -801,9 +803,17 @@ export const initSpendingBreakdown = (
 		insightsShown?.abort()
 		insightsShown = null
 
+		const switchToTab = (element: HTMLElement) => {
+			const tab = tabs.find((name) => name === element.dataset["side"])
+
+			if (tab) {
+				switchTo(tab)
+			}
+		}
+
 		on(root, "click", ".btr-spending-tab", (ev) => {
 			ev.preventDefault()
-			switchTo(ev.currentTarget.dataset["side"] as Tab)
+			switchToTab(ev.currentTarget)
 		})
 		on(root, "keydown", ".btr-spending-tab", (ev) => {
 			const step = ev.key === "ArrowRight" ? 1 : ev.key === "ArrowLeft" ? -1 : 0
@@ -811,14 +821,17 @@ export const initSpendingBreakdown = (
 			if (step) {
 				ev.preventDefault()
 				const all = findAll(must(root, "breakdown"), ".btr-spending-tab")
-				const next = all[(all.indexOf(ev.currentTarget) + step + all.length) % all.length]!
-				next.focus()
-				switchTo(next.dataset["side"] as Tab)
+				const next = all[(all.indexOf(ev.currentTarget) + step + all.length) % all.length]
+
+				if (next) {
+					next.focus()
+					switchToTab(next)
+				}
 			}
 		})
 		on(root, "click", ".btr-spending-mode", (ev) => {
-			const mode = ev.currentTarget.dataset["mode"] as Mode
-			if (mode !== state.mode) {
+			const mode = ev.currentTarget.dataset["mode"]
+			if (isOneOf(mode, MODES) && mode !== state.mode) {
 				state.mode = mode
 				renderChart(must(root, "breakdown"), state)
 			}

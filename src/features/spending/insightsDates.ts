@@ -1,10 +1,11 @@
 import { asRecord, isInt } from "@/api/check"
 import { isOneOf } from "@/platform/pageInput"
+import { DAY } from "@/util/time"
 
 // Only dependency-free imports, so the Insights view can use these without pulling the page script's modules into main.js.
 
-// Days before each month in a leap year, so every date has one place whatever the year.
-const MONTH_STARTS = [0, 31, 60, 91, 121, 152, 182, 213, 244, 274, 305, 335] as const
+// A leap year, so every date has one place whatever the year.
+const LEAP_YEAR = 2024
 export const DAYS_IN_YEAR = 366
 export const HOURS = 24
 export const WEEKDAYS = 7
@@ -12,7 +13,7 @@ export const WEEKDAYS = 7
 /** A date's place in a leap year, so the same date lines up across years even when one has no 29 February. */
 export const dayIndex = (at: number): number => {
 	const date = new Date(at)
-	return MONTH_STARTS[date.getMonth()]! + date.getDate() - 1
+	return (Date.UTC(LEAP_YEAR, date.getMonth(), date.getDate()) - Date.UTC(LEAP_YEAR, 0, 1)) / DAY
 }
 
 /** Local midnight, which isn't always 24 hours after the last one. */

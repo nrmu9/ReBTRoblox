@@ -7,6 +7,8 @@ import { DAY } from "@/util/time"
 /** Roblox's transaction-totals windows, which end now. */
 export const TOTALS_WINDOWS = { Day: DAY, Week: 7 * DAY, Month: 30 * DAY } as const
 export type TotalsWindow = keyof typeof TOTALS_WINDOWS
+/** Shortest first. Each span between windows is split from the one before. */
+export const WINDOW_ORDER = ["Day", "Week", "Month"] as const satisfies readonly TotalsWindow[]
 
 export type Totals = Partial<Record<TotalsWindow, Record<string, unknown>>>
 
@@ -83,11 +85,14 @@ const amount = (totals: Record<string, unknown>, name: string): number | null =>
 
 /** What each window's totals say the history is missing, split into the spans between the windows. */
 export const reconcile = (records: readonly SpendRecord[], totals: Totals, now: number): Reconciled => {
-	const windows = (Object.keys(TOTALS_WINDOWS) as TotalsWindow[]).filter((window) => totals[window])
-	const pending = windows.some((window) => (amount(totals[window]!, "pendingRobuxTotal") ?? 0) !== 0)
+	const windows = WINDOW_ORDER.flatMap((window) => {
+		const answer = totals[window]
+		return answer ? [{ window, answer }] : []
+	})
+	const pending = windows.some(({ answer }) => (amount(answer, "pendingRobuxTotal") ?? 0) !== 0)
 	const unread = new Map<number, number>()
 	const stale: Record<string, string> = {}
-	const oldest = now - Math.max(0, ...windows.map((window) => TOTALS_WINDOWS[window]))
+	const oldest = now - Math.max(0, ...windows.map(({ window }) => TOTALS_WINDOWS[window]))
 	const recent = records.filter((record) => record.at > oldest && record.at <= now)
 
 	for (const group of TOTALS_GROUPS) {
@@ -99,10 +104,10 @@ export const reconcile = (records: readonly SpendRecord[], totals: Totals, now: 
 		let counted = 0
 		const behind: number[] = []
 
-		for (const window of windows) {
-			const values = group.totals.map((name) => amount(totals[window]!, name))
+		for (const [index, { window, answer }] of windows.entries()) {
+			const values = group.totals.map((name) => amount(answer, name))
 
-			if (values.some((value) => value === null)) {
+			if (!values.every((value) => value !== null)) {
 				break
 			}
 
@@ -110,12 +115,12 @@ export const reconcile = (records: readonly SpendRecord[], totals: Totals, now: 
 			const read = recent
 				.filter((record) => record.at > from && kinds.has(record.kind))
 				.reduce((sum, record) => sum + netOf(record), 0)
-			const missing = values.reduce<number>((sum, value) => sum + value!, 0) - read
+			const missing = values.reduce((sum, value) => sum + value, 0) - read
 
 			if (missing !== counted) {
+				const previous = windows[index - 1]
 				// The newest end of the span, as nothing says when in it they happened.
-				const at =
-					window === windows[0] ? now : now - TOTALS_WINDOWS[windows[windows.indexOf(window) - 1]!]
+				const at = previous ? now - TOTALS_WINDOWS[previous.window] : now
 				unread.set(at, (unread.get(at) ?? 0) + missing - counted)
 			}
 

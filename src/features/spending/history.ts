@@ -41,6 +41,7 @@ import {
 	type MonthFlow,
 } from "@/features/spending/insightsDates"
 import { MOVED_LABELS, isMovedKind, isMovedOut } from "@/features/spending/moveData"
+import { must } from "@/util"
 import { assertNever } from "@/util/never"
 
 export {
@@ -236,21 +237,21 @@ export const balanceHistory = (
 		.concat(unread.map((entry) => ({ at: entry.at, net: entry.robux })))
 		.toSorted((a, b) => a.at - b.at)
 
-	const points: BalancePoint[] = [{ at: dayStart(now), robux: balance }]
+	let lastDay = dayStart(now)
+	const points: BalancePoint[] = [{ at: lastDay, robux: balance }]
 	let robux = balance
 	let lowest = balance
 
-	for (let index = changes.length - 1; index >= 0; index--) {
-		const change = changes[index]!
-
+	for (const change of changes.toReversed()) {
 		if (change.at < since) {
 			break
 		}
 
 		const day = dayStart(change.at)
 
-		if (points.at(-1)!.at !== day) {
+		if (lastDay !== day) {
 			points.push({ at: day, robux })
+			lastDay = day
 		}
 
 		robux -= change.net
@@ -269,17 +270,17 @@ export interface YearCurve {
 }
 
 export const cumulativeYear = (purchases: readonly SpendRecord[], year: number, now: number): YearCurve => {
-	const days = Array.from({ length: DAYS_IN_YEAR }, () => 0)
+	const daily = Array.from({ length: DAYS_IN_YEAR }, () => 0)
 
 	for (const record of purchases) {
 		if (new Date(record.at).getFullYear() === year) {
-			days[dayIndex(record.at)]! += record.robux
+			const day = dayIndex(record.at)
+			daily[day] = (daily[day] ?? 0) + record.robux
 		}
 	}
 
-	for (let index = 1; index < DAYS_IN_YEAR; index++) {
-		days[index]! += days[index - 1]!
-	}
+	let total = 0
+	const days = daily.map((robux) => (total += robux))
 
 	const current = new Date(now).getFullYear()
 	const through = year < current ? DAYS_IN_YEAR - 1 : year === current ? dayIndex(now) : -1
@@ -302,8 +303,8 @@ export const compareYears = (purchases: readonly SpendRecord[], year: number, no
 	return {
 		current,
 		previous,
-		robux: current.through < 0 ? 0 : current.days[through]!,
-		previousRobux: previous.days[through]!,
+		robux: current.through < 0 ? 0 : must(current.days[through], "day"),
+		previousRobux: must(previous.days[through], "day"),
 	}
 }
 
@@ -389,8 +390,8 @@ export const weekHours = (purchases: readonly SpendRecord[]): WeekHours => {
 	for (const record of purchases) {
 		const date = new Date(record.at)
 		const cell = ((date.getDay() + 6) % WEEKDAYS) * HOURS + date.getHours()
-		count[cell]!++
-		robux[cell]! += record.robux
+		count[cell] = (count[cell] ?? 0) + 1
+		robux[cell] = (robux[cell] ?? 0) + record.robux
 	}
 
 	return { count, robux }
@@ -674,8 +675,12 @@ const longestRun = (days: readonly number[], from: number, start: number, spent:
 	let best: { at: number; days: number } | null = null
 	let run = 0
 
-	for (let index = start; index < days.length; index++) {
-		run = days[index]! > 0 === spent ? run + 1 : 0
+	for (const [index, robux] of days.entries()) {
+		if (index < start) {
+			continue
+		}
+
+		run = robux > 0 === spent ? run + 1 : 0
 
 		if (run && (!best || run > best.days)) {
 			best = { at: index - run + 1, days: run }
@@ -708,8 +713,8 @@ export const dayGridOf = (
 		const index = daysBetween(from, dayStart(record.at))
 
 		if (index >= 0 && index < shown) {
-			robux[index]! += record.robux
-			count[index]!++
+			robux[index] = (robux[index] ?? 0) + record.robux
+			count[index] = (count[index] ?? 0) + 1
 		}
 	}
 

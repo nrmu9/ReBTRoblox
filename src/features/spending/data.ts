@@ -231,10 +231,14 @@ export type ItemGroup = GroupTotal<Extract<GroupSubject, { list: "item" }>>
 
 /** Reverses a history that is already oldest first instead of sorting it. */
 export const newestFirst = (records: readonly SpendRecord[]): SpendRecord[] => {
-	for (let i = 1; i < records.length; i++) {
-		if (records[i - 1]!.at > records[i]!.at) {
+	let previous = -Infinity
+
+	for (const record of records) {
+		if (previous > record.at) {
 			return records.toSorted((a, b) => b.at - a.at)
 		}
+
+		previous = record.at
 	}
 
 	return records.toReversed()
