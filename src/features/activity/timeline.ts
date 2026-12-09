@@ -128,6 +128,43 @@ export const blocksByDay = (segments: PresenceSegment[], online: boolean) => {
 	return days
 }
 
+/** Offline time the watcher checked, cut at midnight. Spells long enough for their own row are left to it. */
+export const checkedOfflineByDay = (segments: PresenceSegment[], quiet: readonly QuietStretch[]) => {
+	const days = new Map<number, Block[]>()
+
+	segments.forEach((segment, index) => {
+		if (
+			segment.type !== Presence.Offline ||
+			!segment.checks ||
+			quiet.some((stretch) => segment.from >= stretch.from && segment.to <= stretch.to)
+		) {
+			return
+		}
+
+		let day = startOfDay(segment.from)
+
+		do {
+			const next = nextDay(day)
+			const blocks = days.get(day) ?? []
+
+			blocks.push({ index, start: Math.max(segment.from, day), end: Math.min(segment.to, next) })
+			days.set(day, blocks)
+			day = next
+		} while (day < segment.to)
+	})
+
+	return days
+}
+
+const checkedText = (segment: PresenceSegment) => {
+	const from = dateFormat(new Date(segment.from), clockFormat())
+	const checks = segment.checks ?? 0
+
+	return segment.to - segment.from < 60e3
+		? `Checked at ${from}`
+		: `${from} – ${dateFormat(new Date(segment.to), clockFormat())} · ${checks.toLocaleString()} check${checks === 1 ? "" : "s"}`
+}
+
 const entry = (segments: PresenceSegment[], index: number, online: boolean, together: Together) => {
 	const segment = must(segments[index], "segment")
 	const from = new Date(segment.from)
@@ -145,7 +182,7 @@ const entry = (segments: PresenceSegment[], index: number, online: boolean, toge
 	const state = req(item, ".btr-activity-state")
 
 	if (segment.type === Presence.Offline) {
-		state.textContent = "Went offline"
+		state.textContent = segment.checks ? "Offline when checked" : "Went offline"
 	} else if (segment.type === Presence.InGame && segment.location && segment.placeId) {
 		state.append("Playing ", html`<a href="/games/${segment.placeId}">${segment.location}</a>`)
 
@@ -160,7 +197,7 @@ const entry = (segments: PresenceSegment[], index: number, online: boolean, toge
 	const when = req(item, ".btr-activity-when")
 
 	if (segment.type === Presence.Offline) {
-		when.textContent = dateFormat(from, clockFormat())
+		when.textContent = segment.checks ? checkedText(segment) : dateFormat(from, clockFormat())
 	} else if (!current && end - segment.from < 60e3) {
 		when.textContent = `Seen at ${dateFormat(from, clockFormat())}`
 	} else {
@@ -203,6 +240,7 @@ const dayRow = (
 	together: Together,
 	day: number,
 	blocks: Block[],
+	checked: Block[],
 	expanded: Set<number>,
 ) => {
 	const length = nextDay(day) - day
@@ -268,7 +306,10 @@ const dayRow = (
 		details.inert = !open
 	}
 
-	toggle.setAttribute("aria-label", `${label}, online ${formatDuration(total)}`)
+	toggle.setAttribute(
+		"aria-label",
+		blocks.length ? `${label}, online ${formatDuration(total)}` : `${label}, offline when checked`,
+	)
 	on(toggle, "click", () => {
 		const open = !expanded.has(day)
 
@@ -284,6 +325,19 @@ const dayRow = (
 	setOpen(expanded.has(day))
 
 	const bar = req(row, ".btr-activity-bar")
+
+	// Under the online time, which a check can fall inside of.
+	for (const block of checked) {
+		const segment = must(segments[block.index], "segment")
+		const piece = document.createElement("span")
+		piece.className = "btr-activity-block"
+		piece.dataset["type"] = String(Presence.Offline)
+		piece.style.left = `${((block.start - day) / length) * 100}%`
+		piece.style.width = `${((block.end - block.start) / length) * 100}%`
+		piece.title = `Offline when checked
+${checkedText(segment)}`
+		bar.append(piece)
+	}
 
 	for (const block of blocks) {
 		const segment = must(segments[block.index], "segment")
@@ -392,12 +446,26 @@ export const render = (
 	)
 
 	// Newest first, with a long offline spell placed between the days around it.
+	const quiet = quietStretches(segments)
+	const onlineDays = blocksByDay(segments, online)
+	const checkedDays = checkedOfflineByDay(segments, quiet)
+	const days = [...new Set([...onlineDays.keys(), ...checkedDays.keys()])]
+
 	const rows: Array<{ at: number; make: () => HTMLElement }> = [
-		...[...blocksByDay(segments, online)].map(([day, blocks]) => ({
+		...days.map((day) => ({
 			at: day,
-			make: () => dayRow(segments, online, together, day, blocks, expanded),
+			make: () =>
+				dayRow(
+					segments,
+					online,
+					together,
+					day,
+					onlineDays.get(day) ?? [],
+					checkedDays.get(day) ?? [],
+					expanded,
+				),
 		})),
-		...quietStretches(segments).map((stretch) => ({ at: stretch.from, make: () => quietRow(stretch) })),
+		...quiet.map((stretch) => ({ at: stretch.from, make: () => quietRow(stretch) })),
 	].toSorted((a, b) => b.at - a.at)
 	const limit = shownDays.get(body) ?? PAGE_DAYS
 

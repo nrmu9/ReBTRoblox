@@ -1291,6 +1291,11 @@ div.btr-setting-text {
 		background: #f68802;
 	}
 
+	&[data-type="0"] {
+		background: var(--btr-content-muted);
+		opacity: 0.45;
+	}
+
 	transition: filter 150ms var(--btr-ease-out);
 
 	&:hover {

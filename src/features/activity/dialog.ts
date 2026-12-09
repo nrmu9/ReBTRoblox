@@ -3,7 +3,14 @@ import { SETTINGS } from "@/platform/settings"
 import { getActivityEvents, refreshWatched } from "@/features/activity/data"
 import { getPresenceHistory, onActivityChange, type PresenceSegment } from "@/features/activity/presence"
 import { openShell } from "@/features/activity/shell"
-import { blocksByDay, joinSightings, loadTogether, render } from "@/features/activity/timeline"
+import {
+	blocksByDay,
+	checkedOfflineByDay,
+	joinSightings,
+	loadTogether,
+	render,
+} from "@/features/activity/timeline"
+import { quietStretches } from "@/features/activity/quiet"
 import { renderChanges, renderFriends } from "@/features/activity/logs"
 import { renderStats } from "@/features/activity/stats"
 import { on } from "@/dom/events"
@@ -75,7 +82,10 @@ export const openActivity = async (
 	const { segments, together } = joinSightings(history, playedTogether)
 	shown = segments
 
-	const latest = Math.max(...blocksByDay(segments, isOnline()).keys())
+	const latest = Math.max(
+		...blocksByDay(segments, isOnline()).keys(),
+		...checkedOfflineByDay(segments, quietStretches(segments)).keys(),
+	)
 	const expanded = new Set(Number.isFinite(latest) ? [latest] : [])
 
 	render(panels.activity, segments, isOnline(), together, expanded, true)
