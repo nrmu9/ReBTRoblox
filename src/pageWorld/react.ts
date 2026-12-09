@@ -1285,17 +1285,20 @@ export const reactHook = {
 			}
 		}
 
-		const wrapChunk = (chunk: unknown) => {
+		const wrapChunk = (chunk: unknown, first = 1) => {
 			if (!Array.isArray(chunk) || wrapped.has(chunk)) {
 				return
 			}
 
 			wrapped.add(chunk)
 
-			for (let i = 1; i < chunk.length; i++) {
+			for (let i = first; i < chunk.length; i++) {
 				const factory: unknown = chunk[i]
 
-				if (isFunction(factory)) {
+				// Newer chunks hold their ids and factories in one array: [script, [id, factory, ...]].
+				if (Array.isArray(factory)) {
+					wrapChunk(factory, 0)
+				} else if (isFunction(factory)) {
 					chunk[i] = function (this: unknown, ...args: unknown[]) {
 						const result = factory.apply(this, args)
 
@@ -1361,13 +1364,13 @@ export const reactHook = {
 			}
 
 			if (Array.isArray(value)) {
-				value.forEach(wrapChunk)
+				value.forEach((chunk) => wrapChunk(chunk))
 			}
 
 			const push = target["push"] as PageFn
 			target["push"] = function (this: unknown, ...chunks: unknown[]) {
 				if (!foundReact || !foundJSX) {
-					chunks.forEach(wrapChunk)
+					chunks.forEach((chunk) => wrapChunk(chunk))
 				}
 
 				return push.apply(this, chunks)
