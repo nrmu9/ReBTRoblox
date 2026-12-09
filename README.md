@@ -31,13 +31,16 @@ every feature on or off.
   R6 or R15. Dynamic heads show their mood, and eyebrows and eyelashes move with
   the face. Gear is held in hand, layered clothing moves with the body, and
   fire, sparkles and other effects show too
-- Look through anyone's saved outfits in 3D. Outfits whose picture Roblox
-  removed get one rebuilt, and full names show under each
+- Look through anyone's saved outfits in 3D, with full names under each
+- Avatars and outfits Roblox won't show a picture of are drawn from what they
+  wear, in pictures and in the profile's 3D view
 - An explorer to look inside an item's model, and downloads that keep the item's
   name
 - Item pages show which bundle an item is in, its last price when off-sale, when
   you got it and last wore it, and which friends own it
 - Pages for moderated and hidden items instead of a redirect
+- Sort inventories and favorites by date or name, and see when you got each
+  item
 - Search everything you own in the avatar editor, and filter by type, creator
   or limiteds
 - Wear as many accessories as you like, move and resize them, and pick any body
@@ -50,6 +53,8 @@ every feature on or off.
 - See if someone follows you, your mutual friends, how you became friends, and
   whether they're age checked or ID verified
 - Pin friends so they come first, and keep private notes on any profile
+- Give people your own colored labels, and sort or filter friends lists by
+  status, name, last seen or label
 - The exact place someone is in, like a game's trading hub, and the game you
   play together most
 - Hidden experiences on profiles and communities when the inventory is visible
@@ -59,7 +64,9 @@ every feature on or off.
 - Find out when someone unfriends you
 - What's still public about a banned account, instead of an error page
 - Last seen online and a timeline of when someone was on and what they played.
-  Their friend, follower and profile changes are logged too
+  People you watch are checked even while offline, and their friend, follower
+  and profile changes are logged too
+- Badges on profiles show when they were earned
 - Download anyone's avatar as a picture
 
 **Games and servers**
@@ -72,6 +79,8 @@ every feature on or off.
 - Exact visits and likes that update live, your playtime and recent servers
 - Developer products in the Store tab, sale prices, subplaces, the place
   version, badge sorting, and pages for private and moderated games
+- Badge pages show how many won it yesterday and how rare it is. Compare a
+  game's badges with anyone's by username
 - Copy or renew your private server links and switch Friends allowed from the
   server list
 - A Continue row sorted by when you last played each game
@@ -95,14 +104,19 @@ every feature on or off.
 
 **Everything else**
 
-- Quick search: friends, games and items as you type, and your recent searches
+- Quick search: friends, games and items as you type, and your recent searches.
+  Press / anywhere to start
 - A privacy menu in the top bar for who can see you online, join you, invite you
   and see your inventory
+- Streamer Mode hides your Robux, email, phone, birthday and sign-in locations
+- Hide games, items, creators and keywords from Home, Charts, search and the
+  Marketplace
 - An activity panel with searchable logs of the people, games and communities
   you watch
 - Unfriend, leave communities or unblock people several at a time
 - Chat search, fixes for missing messages, and mark all messages as read
-- Reorder and hide rows on Home, and customise the top bar and sidebar
+- Reorder and hide rows on Home, and customise the top bar and sidebar. Choose
+  which tab Inventory, Friends and Messages open on, and hide the unread counts
 - Copy IDs from the right-click menu
 - In Firefox, passkeys work in the Creator Hub's 2-step verification
 - A payouts tab on community pages, and downloads of old versions of your places
