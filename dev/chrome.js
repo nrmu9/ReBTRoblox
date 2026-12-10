@@ -76,7 +76,7 @@ const main = async () => {
 			(t) => t.type() === "service_worker" && t.url().endsWith("/js/background.js"),
 			{ timeout: 15000 },
 		)
-		// Chrome 125's service worker never answers Puppeteer's evaluate, so an extension page reads instead.
+		// Chrome 125's service worker never answers evaluate.
 		const extensionPage = await browser.newPage()
 		await extensionPage.goto(`chrome-extension://${new URL(target.url()).host}/manifest.json`)
 		const version = await extensionPage.evaluate(() => chrome.runtime.getManifest().version)
