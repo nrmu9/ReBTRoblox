@@ -1,6 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { pinFirst, readPinned } from "@/features/profile/pinOrder"
+import { pinFirst, readPinned, withPins } from "@/features/profile/pinOrder"
 import { getSettingDef } from "@/features/settings"
 import { decodeJson } from "@/platform/settings/json"
 import { normalizeNote } from "@/features/profile/noteBook"
@@ -17,6 +17,14 @@ test("pinned friends come first, in the order they were pinned", () => {
 		[1, 2, 3, 4, 5],
 	)
 	assert.deepEqual(pinFirst([null, { id: "3" }, { id: 1 }], [3]), [{ id: "3" }, null, { id: 1 }])
+})
+
+test("pinned friends a page lacks are added first, in the order they were pinned", () => {
+	const page = [{ id: 1 }, { id: 2 }, { id: 3 }]
+
+	assert.deepEqual(withPins(page, [7, 2, 5]), [{ id: 7 }, { id: 2 }, { id: 5 }, { id: 1 }, { id: 3 }])
+	assert.deepEqual(withPins([], [4]), [{ id: 4 }])
+	assert.deepEqual(withPins(page, []), page)
 })
 
 test("the pinned list reads back only real ids, once each", () => {

@@ -18,3 +18,10 @@ export const readPinned = (data: unknown): readonly number[] | null => {
 	const ids = readIdList(data)
 	return ids && [...new Set(ids)]
 }
+
+/** Like pinFirst, with pinned friends the list lacks added as bare ids. */
+export const withPins = (items: readonly unknown[], pinned: readonly number[]): unknown[] => {
+	const listed = new Set(items.map(idOf))
+	const added = pinned.filter((id) => !listed.has(id)).map((id) => ({ id }))
+	return pinFirst([...added, ...items], pinned)
+}

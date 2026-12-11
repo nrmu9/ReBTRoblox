@@ -9,6 +9,7 @@ import { injectScript } from "@/platform/messaging"
 import { SETTINGS } from "@/platform/settings"
 import { addProfileMenuItem } from "@/features/profile/profileMenu"
 import { ownFriends } from "@/api/cache"
+import { api, orNull } from "@/api"
 import { toUserId, type UserId } from "@/api/ids"
 
 const PINNED = "profile.pinnedFriendIds"
@@ -134,6 +135,29 @@ const refresh = () => {
 	})
 }
 
+const STATUS_BATCH = 50
+
+// The rows add pins Roblox didn't list, so a pin kept after an unfriend would show there.
+const unpinFormerFriends = async (me: UserId) => {
+	const pins = pinnedFriends().map(toUserId)
+
+	for (let start = 0; start < pins.length; start += STATUS_BATCH) {
+		const statuses = await orNull(
+			api.friends.statuses({ userId: me, userIds: pins.slice(start, start + STATUS_BATCH) }),
+		)
+
+		if (!statuses) {
+			return
+		}
+
+		for (const { id, status } of statuses) {
+			if (status && status !== "Friends") {
+				setPinned(id, false)
+			}
+		}
+	}
+}
+
 let started = false
 
 /** Pinned friends come first in Roblox's lists of your friends. */
@@ -145,9 +169,22 @@ export const initPinnedFriends = (me: UserId): void => {
 	started = true
 	injectScript.call("pinFriends", me, pinnedFriends())
 
+	const path = location.pathname.toLowerCase()
+	let checked = !path.startsWith("/home") && path !== `/users/${me}/profile`
+
+	// Pins are private, so they usually arrive as a change after this runs.
+	const checkPins = () => {
+		if (!checked && pinnedFriends().length) {
+			checked = true
+			void unpinFormerFriends(me)
+		}
+	}
+
+	checkPins()
 	SETTINGS.onChange(PINNED, () => {
 		injectScript.call("pinFriends", me, pinnedFriends())
 		refresh()
+		checkPins()
 	})
 
 	watch(TILE, (tile) => mark(me, tile))
