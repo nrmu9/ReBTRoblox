@@ -48,6 +48,22 @@ export interface GameState {
 	saved?: Record<string, Point>
 }
 
+/** What Roblox lets people hide, as last seen. Each part has when it was last seen. */
+export interface KeptProfile {
+	bio?: { text: string; at: number }
+	/** Every past username seen, newest first. */
+	names?: { list: string[]; at: number }
+	friends?: { ids: UserId[]; at: number }
+}
+
+/** A round through the user's friends, saving one profile at a time. */
+export interface KeptPass {
+	friends: UserId[]
+	next: number
+	/** When the friend list was read. */
+	at: number
+}
+
 export interface GroupState {
 	name: string
 	description: string
@@ -87,6 +103,7 @@ export interface FixedState {
 	presenceMoved: true
 	/** Shared by every account signed in before each had its own. Only ever read, then removed. */
 	requests: Requests
+	keptPass: KeptPass
 }
 
 /** Keys made from a prefix and an id. */
@@ -100,6 +117,7 @@ export interface TemplateState {
 	[key: `follows:${number}`]: FollowsSnapshot
 	[key: `game:${number}`]: GameState
 	[key: `group:${number}`]: GroupState
+	[key: `kept:${number}`]: KeptProfile
 }
 
 export interface ActivityState extends FixedState, TemplateState {}
@@ -308,6 +326,45 @@ const readGroup: Reader<GroupState> = (value) => {
 		: null
 }
 
+const readKeptPass: Reader<KeptPass> = (value) => {
+	const friends = asUserIds(field(value, "friends"))
+	const next = num(field(value, "next"))
+	const at = num(field(value, "at"))
+	return friends && next !== null && at !== null ? { friends, next, at } : null
+}
+
+/** Each part reads on its own, so one that doesn't still leaves the others. */
+const readKept: Reader<KeptProfile> = (value) => {
+	if (!isRecord(value)) {
+		return null
+	}
+
+	const kept: KeptProfile = {}
+	const bio = value["bio"]
+	const names = value["names"]
+	const friends = value["friends"]
+	const bioText = str(field(bio, "text"))
+	const bioAt = num(field(bio, "at"))
+	const nameList = field(names, "list")
+	const namesAt = num(field(names, "at"))
+	const friendIds = asUserIds(field(friends, "ids"))
+	const friendsAt = num(field(friends, "at"))
+
+	if (bioText && bioAt !== null) {
+		kept.bio = { text: bioText, at: bioAt }
+	}
+
+	if (Array.isArray(nameList) && nameList.every(isString) && namesAt !== null) {
+		kept.names = { list: nameList, at: namesAt }
+	}
+
+	if (friendIds && friendsAt !== null) {
+		kept.friends = { ids: friendIds, at: friendsAt }
+	}
+
+	return kept
+}
+
 const FIXED: { [K in keyof FixedState]: Reader<FixedState[K]> } = {
 	trackChecks: readTrackChecks,
 	watchChecks: recordOf(readUserChecks),
@@ -316,6 +373,7 @@ const FIXED: { [K in keyof FixedState]: Reader<FixedState[K]> } = {
 	watchOwnUser: readOwnUser,
 	presenceMoved: (value) => (value === true ? true : null),
 	requests: readRequests,
+	keptPass: readKeptPass,
 }
 
 /** By prefix. No prefix may start another. */
@@ -329,6 +387,7 @@ const TEMPLATES: Array<[prefix: string, read: Reader<unknown>]> = [
 	["follows:", readFollows satisfies Reader<ActivityState[`follows:${number}`]>],
 	["game:", readGame satisfies Reader<ActivityState[`game:${number}`]>],
 	["group:", readGroup satisfies Reader<ActivityState[`group:${number}`]>],
+	["kept:", readKept satisfies Reader<ActivityState[`kept:${number}`]>],
 ]
 
 const readerOf = <K extends StateKey>(key: K): Reader<ActivityState[K]> | undefined => {

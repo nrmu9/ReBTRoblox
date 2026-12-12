@@ -1793,6 +1793,26 @@ div.btr-setting-text {
 	}
 }
 
+.btr-kept-friends > summary {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	list-style: none;
+	cursor: pointer;
+
+	&::-webkit-details-marker {
+		display: none;
+	}
+
+	.btr-burst-chevron {
+		margin-left: 0;
+	}
+}
+
+.btr-kept-friends[open] > summary .btr-burst-chevron {
+	transform: rotate(180deg);
+}
+
 /* Each face is cut where the one before it sits, so the gap shows whatever is behind. */
 .btr-burst-stack {
 	--btr-stack-size: 36px;

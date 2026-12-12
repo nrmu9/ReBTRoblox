@@ -7,7 +7,8 @@ import { everyMinute } from "@/platform/everyMinute"
 import { must } from "@/util"
 import { awakeDelay } from "@/features/activity/awake"
 import { pruneOlder } from "@/features/activity/requestStep"
-import { announceChange, isFull, openDb } from "@/features/activity/store"
+import { announceChange, isFull, newestFirst, openDb } from "@/features/activity/store"
+import { keep } from "@/features/activity/kept"
 import type { ActivityEvent, PeopleKind, ProfileChange } from "@/features/activity/events"
 import {
 	getState,
@@ -83,21 +84,24 @@ const itemNames = async (assetIds: number[]): Promise<Map<number, string>> => {
 	return names
 }
 
-const profileOf = async (userId: UserId): Promise<ProfileSnapshot | null> => {
-	const [user, avatar, groups] = await Promise.all([
+/** The bio and past usernames are blank when hidden, and the bio is only on the profile now. */
+const profileOf = async (userId: UserId): Promise<{ snapshot: ProfileSnapshot; names: string[] } | null> => {
+	const [user, avatar, groups, profile] = await Promise.all([
 		orNull(api.users.byId({ userId })),
 		orNull(api.thumbnails.of({ kind: "users/avatar", ids: [userId], size: "150x150" })),
 		orNull(api.groups.rolesOf({ userId, includeLocked: true })),
+		orNull(api.profiles.components({ userId, components: ["About"] })),
 	])
 
 	if (!user?.name || !groups) {
 		return null
 	}
 
-	return {
+	const about = profile?.components.About
+	const snapshot: ProfileSnapshot = {
 		name: user.name,
 		displayName: user.displayName,
-		description: user.description,
+		description: about?.description ?? "",
 		isBanned: user.isBanned,
 		avatar: avatar?.[0]?.state === ThumbnailState.Completed ? avatar[0].imageUrl : null,
 		groups: Object.fromEntries(
@@ -107,6 +111,41 @@ const profileOf = async (userId: UserId): Promise<ProfileSnapshot | null> => {
 			]),
 		),
 	}
+
+	return { snapshot, names: about?.nameHistory ?? [] }
+}
+
+// When Roblox stopped sending bios with users, each one logged as cleared.
+const FALSE_CLEARS_SINCE = Date.UTC(2026, 11, 1)
+
+/** Removes that clear once the bio is read again, and gives the bio it had. */
+const undoFalseClear = async (userId: UserId): Promise<string | null> => {
+	const db = await openDb()
+	const tx = db.transaction("events", "readwrite")
+	const index = tx.store("events").index("userKind")
+	const events = await index.getAll(
+		IDBKeyRange.bound(
+			[userId, "profileChanged", FALSE_CLEARS_SINCE],
+			[userId, "profileChanged", Infinity],
+		),
+	)
+	const last = newestFirst(events).find(
+		(event) => event.kind === "profileChanged" && event.field === "description",
+	)
+	const cleared =
+		last?.kind === "profileChanged" &&
+		last.field === "description" &&
+		last.after === "" &&
+		last.id !== undefined
+			? last
+			: null
+
+	if (cleared?.id !== undefined) {
+		tx.store("events").delete(cleared.id)
+	}
+
+	await tx.committed()
+	return cleared?.before ?? null
 }
 
 const compareProfile = async (userId: UserId, before: ProfileSnapshot, after: ProfileSnapshot) => {
@@ -117,13 +156,31 @@ const compareProfile = async (userId: UserId, before: ProfileSnapshot, after: Pr
 }
 
 const checkProfile = async (userId: UserId) => {
-	const after = await profileOf(userId)
+	const read = await profileOf(userId)
 
-	if (!after) {
+	if (!read) {
 		return false
 	}
 
+	const { snapshot: after, names } = read
+	const bio = after.description
 	const before = await getState(`profile:${userId}`)
+
+	// A rename seen here is kept even when Roblox hides the list.
+	const renamed = before && before.name !== after.name ? [before.name] : []
+	await keep(userId, { bio, names: [...renamed, ...names] })
+
+	// A hidden bio reads as none, so a bio is never logged as removed.
+	after.description = bio || before?.description || ""
+
+	if (before && !before.description && bio) {
+		const restored = await undoFalseClear(userId)
+
+		if (restored !== null) {
+			before.description = restored
+			announceChange([userId])
+		}
+	}
 
 	// What they wear is read only when the avatar looks different, and once to start from.
 	const avatarChanged =
@@ -480,6 +537,10 @@ const checkFriends = async (userId: UserId) => {
 	const readable = ids && readableList(ids, total ?? 0)
 	const shown = readable ? await compareFriendList(userId, readable) : null
 
+	if (readable && userId !== ownUserId) {
+		await keep(userId, { friends: readable })
+	}
+
 	// Only Firefox has a live connection. On Chrome nothing else compares the user's own requests.
 	if (userId === ownUserId && SETTINGS.get("profile.friendLog")) {
 		await compareRequests(userId)
@@ -515,7 +576,7 @@ const OWN_USER_KEY = "watchOwnUser" satisfies StateKey
 const OWN_USER_EVERY = 60 * 60e3
 let ownUserId: UserId | null = null
 
-const ownUser = async (): Promise<UserId | null> => {
+export const ownUser = async (): Promise<UserId | null> => {
 	const saved = await getState(OWN_USER_KEY)
 
 	if (saved && Date.now() - saved.at < OWN_USER_EVERY) {

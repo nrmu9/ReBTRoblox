@@ -29,6 +29,17 @@ export const activitySettingsText = defineSettingsText(activitySettings, {
 		requires: "profile.friendLog",
 		panel: { page: "activity", order: 40 },
 	},
+	keepHidden: {
+		options: {
+			watched: "People you watch",
+			friends: "People you watch and your friends",
+			opened: "Everyone whose profile you open",
+		},
+		label: "Keep Hidden Profile Details",
+		desc: "Saves bios, past usernames and friend lists so they still show once someone hides them. Friend lists come from people you watch, and with the last choice from any friends page you open",
+		requires: "profile.lastSeen",
+		panel: { page: "activity", order: 45 },
+	},
 	activityLimit: {
 		options: {
 			"100": "100 MB",

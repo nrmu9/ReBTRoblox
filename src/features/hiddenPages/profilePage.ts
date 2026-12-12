@@ -18,6 +18,8 @@ import {
 } from "@/features/hiddenPages/parse"
 import { showJoinDate } from "@/features/profile/joinDate"
 import { req } from "@/dom/query"
+import { keptOf, savedOn } from "@/features/activity/keptView"
+import { EMPTY_NOTE } from "@/features/profile/layout/template"
 import { memberships } from "@/features/groups/memberships"
 import {
 	SECTION_HEADER,
@@ -167,10 +169,23 @@ const buildPage = (user: BannedUser, headshot: string | undefined, avatar: strin
 	}
 
 	const description = req(page, ".btr-profile-description-content")
+	const block = req(page, ".btr-profile-description")
+
 	if (user.description) {
 		description.textContent = user.description
 	} else {
-		req(page, ".btr-profile-description").remove()
+		// Roblox no longer sends bios with users, so only a saved one can show.
+		block.style.display = "none"
+		void keptOf(toUserId(user.id)).then((kept) => {
+			if (!kept?.bio) {
+				block.remove()
+				return
+			}
+
+			description.textContent = kept.bio.text
+			description.prepend(html`<div class="${EMPTY_NOTE}">Saved ${savedOn(kept.bio.at)}</div>`)
+			block.style.display = ""
+		})
 	}
 
 	const joined = req(page, ".btr-banned-joined")

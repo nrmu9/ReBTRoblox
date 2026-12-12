@@ -14,6 +14,7 @@ import "@/features/activity/knownNames"
 import "@/features/spending/scan"
 import "@/features/spending/earnings"
 import { startWatching } from "@/features/activity/watch"
+import { startKeeping } from "@/features/activity/kept"
 import { startSettingsSync } from "@/platform/settings/sync"
 import { startJoinService } from "@/features/servers/joinService"
 import { startTabLocks } from "@/platform/tabLockBroker"
@@ -32,6 +33,7 @@ if (__PASSKEY_PROXY__) {
 }
 startErrorLog("background")
 startWatching()
+startKeeping()
 startJoinService()
 
 if (IS_FIREFOX) {

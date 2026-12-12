@@ -8,6 +8,7 @@ export const activitySettings = defineSettings("profile", {
 	liveTracking: toggle(true),
 	friendLog: toggle(true),
 	unfriendAlert: toggle(true),
+	keepHidden: choice(["watched", "friends", "opened"], "friends"),
 
 	// Private settings never reach the page, where any script could read them.
 	watchedUsers: json({ default: [], read: readIdsOf(isUserId), private: true }),

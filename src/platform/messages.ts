@@ -13,6 +13,8 @@ import type { Observation, PlayedTogether, PresenceSegment } from "@/features/ac
 import type { PageSettings } from "@/platform/settings/types"
 import type { ForceResult, ForceTarget } from "@/features/activity/data"
 import type { CheckTimes } from "@/features/activity/schedule"
+import type { KeptUpdate } from "@/features/activity/diff"
+import type { KeptProfile } from "@/features/activity/state"
 import type { Meta, Worn } from "@/features/avatar/adjustAccessories"
 import type { ErrorReport } from "@/platform/errorLog"
 import type { RateOption } from "@/features/robux/robuxToCash"
@@ -140,6 +142,9 @@ export interface BackgroundMessages {
 	activityRefresh: { data: UserId; answer: Nothing }
 	activityForceCheck: { data: ForceTarget; answer: ForceResult }
 	activityChecks: { data: UserId; answer: CheckTimes }
+	/** Saved only for the people the user chose to keep. */
+	activityKeep: { data: KeptUpdate & { userId: UserId }; answer: Nothing }
+	activityKept: { data: UserId; answer: KeptProfile | null }
 
 	/** By signed-in user id. These answer null when the database fails. */
 	spendingRefresh: { data: UserId; answer: Nothing | null }

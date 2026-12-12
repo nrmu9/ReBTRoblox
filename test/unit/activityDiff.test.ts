@@ -1,11 +1,13 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
+import { toUserId } from "@/api/ids"
 import {
 	avatarHash,
 	countNotShown,
 	earnedSince,
 	favoriteDiff,
 	friendDiff,
+	mergeKept,
 	newAtTop,
 	profileChanges,
 	readableList,
@@ -190,4 +192,26 @@ test("a friend count is logged only when the list didn't show the change", () =>
 	assert.equal(countNotShown(10, 12, null), true, "the list wouldn't load")
 	assert.equal(countNotShown(10, 10, null), false, "no change")
 	assert.equal(countNotShown(undefined, 12, null), false, "nothing to compare with yet")
+})
+
+test("a hidden bio, name list or friend list never replaces the saved one", () => {
+	const ids = [1, 2].map(toUserId)
+	const saved = mergeKept(undefined, { bio: "hi", names: ["old"], friends: ids }, 10)
+
+	assert.deepEqual(saved, {
+		bio: { text: "hi", at: 10 },
+		names: { list: ["old"], at: 10 },
+		friends: { ids, at: 10 },
+	})
+	assert.deepEqual(mergeKept(saved, { bio: "", names: [], friends: [] }, 20), saved)
+	assert.deepEqual(mergeKept(saved, {}, 20), saved)
+})
+
+test("past usernames add up, newest first, and each part keeps when it was last seen", () => {
+	const saved = mergeKept(undefined, { names: ["b", "a"] }, 10)
+	const later = mergeKept(saved, { bio: "new", names: ["c", "b"] }, 20)
+
+	assert.deepEqual(later.names, { list: ["c", "b", "a"], at: 20 })
+	assert.deepEqual(later.bio, { text: "new", at: 20 })
+	assert.deepEqual(mergeKept(later, { friends: [toUserId(5)] }, 30).names, later.names)
 })

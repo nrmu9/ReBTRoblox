@@ -13,6 +13,8 @@ import { req, find } from "@/dom/query"
 import { on } from "@/dom/events"
 import { EMPTY_NOTE } from "@/features/profile/layout/template"
 import { stateLayer } from "@/ui/stateLayer"
+import { keptOf, savedOn } from "@/features/activity/keptView"
+import type { KeptProfile } from "@/features/activity/state"
 
 // Roblox's small icon button, as a link.
 const SOCIAL_LINK =
@@ -110,14 +112,33 @@ const showSocialLinks = ({ root }: Layout, about: About) => {
 	}
 }
 
-const showNameHistory = ({ root }: Layout, about: About) => {
-	const nameHistory = about?.nameHistory ?? []
+const showNameHistory = ({ root }: Layout, names: readonly string[], savedAt?: number) => {
+	if (!names.length) {
+		return
+	}
 
-	if (nameHistory.length) {
-		const history = req(root, ".btr-name-history")
-		req(history, ".btr-name-history-tip").textContent = nameHistory.join("\n")
-		history.setAttribute("aria-label", `Previous usernames: ${nameHistory.join(", ")}`)
-		history.style.display = ""
+	const saved = savedAt === undefined ? "" : `Saved ${savedOn(savedAt)}, not shown on Roblox now`
+	const history = req(root, ".btr-name-history")
+	req(history, ".btr-name-history-tip").textContent = [saved, ...names].filter(Boolean).join("\n")
+	history.setAttribute("aria-label", `Previous usernames${saved && `, ${saved}`}: ${names.join(", ")}`)
+	history.style.display = ""
+}
+
+/** What Roblox hides or no longer shows, from the copy saved when it did. */
+const showSaved = (layout: Layout, about: About, kept: KeptProfile | null) => {
+	if (kept?.bio && !about?.description) {
+		const desc = req(layout.root, ".btr-profile-description-content")
+		const text = html`<div class="btr-kept-bio"></div>`
+		text.textContent = kept.bio.text
+		desc.replaceChildren(
+			html`<div class="${EMPTY_NOTE}">Not shown on Roblox now. Saved ${savedOn(kept.bio.at)}</div>`,
+			text,
+		)
+		addShowMore(desc)
+	}
+
+	if (kept?.names && !about?.nameHistory.length) {
+		showNameHistory(layout, kept.names.list, kept.names.at)
 	}
 }
 
@@ -137,7 +158,15 @@ export const fillAbout = (layout: Layout, games: Promise<readonly ListedGame[] |
 		showSocialLinks(layout, about)
 
 		req(root, ".btr-profile-stats").style.display = ""
-		showNameHistory(layout, about)
+		showNameHistory(layout, about?.nameHistory ?? [])
+
+		if (!about?.description || !about.nameHistory.length) {
+			void keptOf(layout.userId).then((kept) => {
+				if (document.contains(platform)) {
+					showSaved(layout, about, kept)
+				}
+			})
+		}
 
 		const joinDate = about?.joinDateTime
 		if (joinDate !== undefined) {

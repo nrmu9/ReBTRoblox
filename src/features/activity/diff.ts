@@ -1,4 +1,6 @@
 import type { ProfileChange } from "@/features/activity/events"
+import type { KeptProfile } from "@/features/activity/state"
+import type { UserId } from "@/api/ids"
 
 // Kept apart from the fetching and storing so it can be tested.
 
@@ -155,3 +157,30 @@ export const readableList = <K extends number>(list: K[] | null, count: number):
 /** Whether a friend count changed by more than the list showed, as with hidden friends or a list that won't load. */
 export const countNotShown = (before: unknown, after: number, shown: number | null): boolean =>
 	typeof before === "number" && before !== after && shown !== after - before
+
+export interface KeptUpdate {
+	bio?: string | undefined
+	names?: readonly string[] | undefined
+	friends?: readonly UserId[] | undefined
+}
+
+/** Hidden reads as empty, so an empty bio, name list or friend list never replaces a saved one. */
+export const mergeKept = (before: KeptProfile | undefined, update: KeptUpdate, at: number): KeptProfile => {
+	const kept: KeptProfile = { ...before }
+	const names = update.names ?? []
+
+	if (update.bio) {
+		kept.bio = { text: update.bio, at }
+	}
+
+	if (names.length) {
+		const older = before?.names?.list.filter((name) => !names.includes(name)) ?? []
+		kept.names = { list: [...names, ...older], at }
+	}
+
+	if (update.friends?.length) {
+		kept.friends = { ids: [...update.friends], at }
+	}
+
+	return kept
+}

@@ -404,3 +404,25 @@ test("only events no version could show are skipped", () => {
 	assert.equal(readEvent({ ...base, userId: "1", kind: "friendAdded", otherId: 2 }), null)
 	assert.equal(readEvent({ ...base, at: Number.NaN, kind: "friendAdded", otherId: 2 }), null)
 })
+
+test("saved profile parts read on their own, so a damaged one leaves the rest", () => {
+	const kept = {
+		bio: { text: "hello", at: 1 },
+		names: { list: ["a", "b"], at: 2 },
+		friends: { ids: [3, 4], at: 3 },
+	}
+
+	assert.deepEqual(readState("kept:1", kept), kept)
+	assert.deepEqual(readState("kept:1", { ...kept, names: { list: ["a", 5], at: 2 } }), {
+		bio: kept.bio,
+		friends: kept.friends,
+	})
+	assert.deepEqual(readState("kept:1", { bio: { text: "", at: 1 } }), {})
+	assert.equal(readState("kept:1", "text"), undefined)
+	assert.deepEqual(readState("keptPass", { friends: [1, 2], next: 1, at: 5 }), {
+		friends: [1, 2],
+		next: 1,
+		at: 5,
+	})
+	assert.equal(readState("keptPass", { friends: [1], at: 5 }), undefined)
+})

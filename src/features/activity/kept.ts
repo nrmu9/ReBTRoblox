@@ -1,0 +1,132 @@
+import { api, orNull } from "@/api"
+import { friendIdsOf } from "@/api/helpers"
+import { everyMinute } from "@/platform/everyMinute"
+import { contentScript } from "@/platform/messaging"
+import { heldUntil } from "@/platform/rateLimit"
+import { SETTINGS } from "@/platform/settings"
+import { isFull } from "@/features/activity/store"
+import { getState, setState } from "@/features/activity/state"
+import { mergeKept, type KeptUpdate } from "@/features/activity/diff"
+import { watchedIds } from "@/features/activity/lists"
+import { ownUser } from "@/features/activity/watch"
+import { DAY } from "@/util/time"
+import { toUserId, type UserId } from "@/api/ids"
+
+// Roblox lets people hide their bio, past usernames and friend list. What was seen before is kept.
+
+const FRIENDS_EVERY = DAY
+
+const keepNow = async (userId: UserId, update: KeptUpdate) => {
+	if (!SETTINGS.get("profile.lastSeen") || (await isFull())) {
+		return
+	}
+
+	const key = `kept:${userId}` as const
+	await setState(key, mergeKept(await getState(key), update, Date.now()))
+}
+
+// One at a time, as a check and an opened page can save parts of the same person together.
+let saving = Promise.resolve()
+
+export const keep = (userId: UserId, update: KeptUpdate): Promise<void> =>
+	(saving = saving.then(() => keepNow(userId, update)).catch(() => {}))
+
+/** Watched users are kept at every level. Friends are known from the last round through them. */
+const inScope = async (userId: UserId): Promise<boolean> => {
+	const level = SETTINGS.get("profile.keepHidden")
+
+	if (level === "opened" || watchedIds().includes(userId)) {
+		return true
+	}
+
+	return level === "friends" && !!(await getState("keptPass"))?.friends.includes(userId)
+}
+
+const keepAbout = async (userId: UserId) => {
+	const json = await orNull(api.profiles.components({ userId, components: ["About"] }))
+	const about = json?.components.About
+
+	if (about) {
+		await keep(userId, { bio: about.description, names: about.nameHistory })
+	}
+
+	return !!json
+}
+
+let running = false
+
+/** One friend a minute. Watched friends are already kept by their checks. */
+const tick = async () => {
+	if (
+		running ||
+		!SETTINGS.get("profile.lastSeen") ||
+		SETTINGS.get("profile.keepHidden") === "watched" ||
+		heldUntil() > Date.now()
+	) {
+		return
+	}
+
+	running = true
+
+	try {
+		const pass = await getState("keptPass")
+
+		if (!pass || (pass.next >= pass.friends.length && Date.now() - pass.at >= FRIENDS_EVERY)) {
+			const me = await ownUser()
+			const friends = me && (await friendIdsOf(me))
+
+			if (friends) {
+				await setState("keptPass", {
+					friends: friends.filter((id) => id > 0),
+					next: 0,
+					at: Date.now(),
+				})
+			}
+
+			return
+		}
+
+		const watched = new Set(watchedIds())
+		let next = pass.next
+		let userId = pass.friends[next]
+
+		while (userId !== undefined && watched.has(userId)) {
+			userId = pass.friends[++next]
+		}
+
+		if (userId === undefined) {
+			return
+		}
+
+		// A failed read stays first, unless Roblox is holding requests back for a while.
+		if ((await keepAbout(userId)) || heldUntil() <= Date.now()) {
+			next++
+		}
+
+		await setState("keptPass", { ...pass, next })
+	} finally {
+		running = false
+	}
+}
+
+export const startKeeping = (): void => {
+	everyMinute(() => void tick())
+
+	contentScript.listenAll({
+		activityKeep({ userId, ...update }) {
+			const id = toUserId(userId)
+
+			void inScope(id).then(async (yes) => {
+				if (yes) {
+					await keep(id, update)
+				}
+			})
+		},
+		activityKept(userId, respond) {
+			void getState(`kept:${toUserId(userId)}`).then(
+				(kept) => respond(kept ?? null),
+				() => respond(null),
+			)
+		},
+	})
+}

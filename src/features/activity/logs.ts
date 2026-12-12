@@ -4,7 +4,14 @@ import { burstKey, firstEvent, groupBursts, itemEvents, type LogItem } from "@/f
 import { html } from "@/dom/html"
 import { clockFormat } from "@/util/clock"
 import { getActivityEvents, getWatchChecks } from "@/features/activity/data"
-import { displayNameOf, isGone, nameEvents, type UserNames } from "@/features/activity/users"
+import {
+	displayNameOf,
+	isGone,
+	nameEvents,
+	userNames,
+	usernameOf,
+	type UserNames,
+} from "@/features/activity/users"
 import { onList } from "@/features/activity/lists"
 import {
 	fieldOf,
@@ -24,7 +31,9 @@ import { lineChart, type ChartPoint } from "@/features/activity/chart"
 import { on } from "@/dom/events"
 import { req, findAll, find } from "@/dom/query"
 import { dateFormat } from "@/util/date"
-import { must } from "@/util"
+import { formatNumber, must } from "@/util"
+import { keptOf, savedOn } from "@/features/activity/keptView"
+import type { KeptProfile } from "@/features/activity/state"
 import type { UserId } from "@/api/ids"
 
 export type LogThumb = "headshot" | "badge" | "place" | "asset" | "group"
@@ -567,11 +576,69 @@ const countCharts = (changes: CountChangeEvent[]) => {
 	return charts
 }
 
+const friendRow = (id: UserId) =>
+	html`<a class="btr-friendlog-row" href="/users/${id}/profile">
+		<img class="btr-friendlog-avatar" alt="" data-user="${id}" />
+		<span class="btr-friendlog-names">
+			<span class="btr-friendlog-name"></span>
+			<span class="btr-friendlog-username"></span>
+		</span>
+	</a>`
+
+/** The whole friend list as last saved, drawn when opened as it can be long. */
+const savedFriends = (kept: KeptProfile | null): HTMLElement | null => {
+	const saved = kept?.friends
+
+	if (!saved?.ids.length) {
+		return null
+	}
+
+	const section = html`<details class="btr-kept-friends">
+		<summary class="btr-track-checked">
+			Friend list saved ${savedOn(saved.at)}: ${formatNumber(saved.ids.length)}
+			${saved.ids.length === 1 ? "friend" : "friends"}
+		</summary>
+		<div class="btr-kept-friends-list"></div>
+	</details>`
+	const list = req(section, ".btr-kept-friends-list")
+	req(section, "summary").append(chevron())
+
+	on(section, "toggle", () => {
+		if (list.childElementCount) {
+			return
+		}
+
+		const rows = saved.ids.map(friendRow)
+		list.append(...rows)
+		fillFaces(list)
+
+		void userNames(saved.ids).then((names) => {
+			saved.ids.forEach((id, index) => {
+				const row = rows[index]
+
+				if (!row) {
+					return
+				}
+
+				req(row, ".btr-friendlog-name").textContent = displayNameOf(names, id)
+				req(row, ".btr-friendlog-username").textContent = usernameOf(names, id)
+
+				if (isGone(names, id)) {
+					row.removeAttribute("href")
+				}
+			})
+		})
+	})
+
+	return section
+}
+
 export const renderFriends = async (panel: HTMLElement, userId: UserId, isOwn: boolean, state: LogState) => {
-	const [events, counts, checks] = await Promise.all([
+	const [events, counts, checks, kept] = await Promise.all([
 		getActivityEvents(userId, PEOPLE_KINDS).then((list) => list ?? []),
 		getActivityEvents(userId, ["profileChanged"]).then((list) => (list ?? []).filter(isCountChange)),
 		getWatchChecks(userId),
+		isOwn ? null : keptOf(userId),
 	])
 
 	// The user's own friends come in live, so only their followers are checked.
@@ -596,6 +663,12 @@ export const renderFriends = async (panel: HTMLElement, userId: UserId, isOwn: b
 		)
 	} else if (checked) {
 		intro.append(html`<p class="btr-track-checked">${checked}</p>`)
+	}
+
+	const saved = savedFriends(kept)
+
+	if (saved) {
+		intro.append(saved)
 	}
 
 	const charts = countCharts(counts)

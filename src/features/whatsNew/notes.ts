@@ -4,6 +4,20 @@ import type { Release } from "@/features/whatsNew/whatsNewMajor"
 
 export const NOTES: Release[] = [
 	{
+		version: "5.3.0",
+		notes: [
+			{
+				title: "Hidden profile details",
+				text: "Roblox now lets people hide their bio, past usernames and friend list. ReBTRoblox saves them for people you watch and your friends, and shows the saved copy once they're hidden. Choose whose to keep in Activity.",
+				page: "activity",
+			},
+			{
+				title: "Fixes",
+				text: "Watched people's bios are no longer logged as cleared after Roblox moved them. Those entries go away at the next check.",
+			},
+		],
+	},
+	{
 		version: "5.2.0",
 		notes: [
 			{
