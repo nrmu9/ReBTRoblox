@@ -380,13 +380,29 @@ export const navigationFunctions = {
 		}
 
 		// Roblox rate limits a chat asked for too often, on top of the page's own asks.
-		const ASK_EVERY = 10 * SECOND
+		const ASK_EVERY = 5 * SECOND
 		const askedAt = new Map<string, number>()
+		const later = new Set<string>()
+		// Roblox's own refetch usually lands soon after the list updates.
+		const behind = new Map<string, { preview: string; at: number }>()
+		let soon: ReturnType<typeof setTimeout> | undefined
+		const checkSoon = () => {
+			clearTimeout(soon)
+			soon = setTimeout(check, 1600)
+		}
 
 		const askAgain = (conversationId: string, client: QueryClient) => {
 			const wait = (askedAt.get(conversationId) ?? 0) + ASK_EVERY - Date.now()
 
 			if (wait > 0) {
+				// Nothing may change on the page to set off another check.
+				if (!later.has(conversationId)) {
+					later.add(conversationId)
+					setTimeout(() => {
+						later.delete(conversationId)
+						check()
+					}, wait + 100)
+				}
 				return false
 			}
 
@@ -491,7 +507,7 @@ export const navigationFunctions = {
 				checkHistories()
 			} catch {}
 
-			// The open chat doesn't re-render on new messages, so its props are stale. Rows aren't.
+			// The open chat doesn't re-render on new messages, so its props are stale.
 			const sources = document.querySelectorAll(ROW).length
 				? document.querySelectorAll(ROW)
 				: document.querySelectorAll(SHELL)
@@ -503,8 +519,10 @@ export const navigationFunctions = {
 						continue
 					}
 
+					// A row's props can lag its text by a message.
 					const preview = flatten(
-						String(fields(conversation.preview)?.["text"] ?? conversation.preview ?? ""),
+						row.querySelector(".react-chat-row-preview")?.textContent ??
+							String(fields(conversation.preview)?.["text"] ?? conversation.preview ?? ""),
 					)
 					if (!preview || seen.get(conversation.id) === preview) {
 						continue
@@ -532,8 +550,26 @@ export const navigationFunctions = {
 						continue
 					}
 
+					const fetching = client
+						.getQueryCache?.()
+						.findAll({ predicate: isMessages(conversation.id) })
+						?.some((query) => query.state?.fetchStatus === "fetching")
+
 					// Refetching mid-send leaves the message stuck as sending. Not recorded, so it is checked again.
-					if (client.isMutating?.() || isSending(shell)) {
+					if (fetching || client.isMutating?.() || isSending(shell)) {
+						checkSoon()
+						continue
+					}
+
+					const since = behind.get(conversation.id)
+					if (since?.preview !== preview) {
+						behind.set(conversation.id, { preview, at: Date.now() })
+						checkSoon()
+						continue
+					}
+
+					if (Date.now() - since.at < 1500) {
+						checkSoon()
 						continue
 					}
 

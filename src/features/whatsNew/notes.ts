@@ -13,7 +13,7 @@ export const NOTES: Release[] = [
 			},
 			{
 				title: "Fixes",
-				text: "Watched people's bios are no longer logged as cleared after Roblox moved them. Those entries go away at the next check. Backups now include saved details. The People tab updates right after you stop watching someone. New chat messages no longer wait on other Roblox tabs to show up.",
+				text: "Watched people's bios are no longer logged as cleared after Roblox moved them. Those entries go away at the next check. Backups now include saved details. The People tab updates right after you stop watching someone. Open chats no longer fall behind the chat list when Roblox misses a new message.",
 			},
 		],
 	},
