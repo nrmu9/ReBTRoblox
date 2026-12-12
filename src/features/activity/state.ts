@@ -58,6 +58,8 @@ export interface KeptProfile {
 
 /** A round through the user's friends, saving one profile at a time. */
 export interface KeptPass {
+	/** Whose friends, as the signed-in account can change. */
+	owner: UserId
 	friends: UserId[]
 	next: number
 	/** When the friend list was read. */
@@ -328,10 +330,11 @@ const readGroup: Reader<GroupState> = (value) => {
 }
 
 const readKeptPass: Reader<KeptPass> = (value) => {
+	const owner = asUserId(field(value, "owner"))
 	const friends = asUserIds(field(value, "friends"))
 	const next = num(field(value, "next"))
 	const at = num(field(value, "at"))
-	return friends && next !== null && at !== null ? { friends, next, at } : null
+	return owner !== null && friends && next !== null && at !== null ? { owner, friends, next, at } : null
 }
 
 /** Each part reads on its own, so one that doesn't still leaves the others. */

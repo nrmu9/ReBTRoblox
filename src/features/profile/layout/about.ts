@@ -125,8 +125,8 @@ const showNameHistory = ({ root }: Layout, names: readonly string[], savedAt?: n
 }
 
 /** What Roblox hides or no longer shows, from the copy saved when it did. */
-const showSaved = (layout: Layout, about: About, kept: KeptProfile | null) => {
-	if (kept?.bio && !about?.description) {
+const showSaved = (layout: Layout, about: NonNullable<About>, kept: KeptProfile | null) => {
+	if (kept?.bio && !about.description) {
 		const desc = req(layout.root, ".btr-profile-description-content")
 		const text = html`<div class="btr-kept-bio"></div>`
 		text.textContent = kept.bio.text
@@ -137,7 +137,7 @@ const showSaved = (layout: Layout, about: About, kept: KeptProfile | null) => {
 		addShowMore(desc)
 	}
 
-	if (kept?.names && !about?.nameHistory.length) {
+	if (kept?.names && !about.nameHistory.length) {
 		showNameHistory(layout, kept.names.list, kept.names.at)
 	}
 }
@@ -160,7 +160,8 @@ export const fillAbout = (layout: Layout, games: Promise<readonly ListedGame[] |
 		req(root, ".btr-profile-stats").style.display = ""
 		showNameHistory(layout, about?.nameHistory ?? [])
 
-		if (!about?.description || !about.nameHistory.length) {
+		// Only a loaded About can tell what Roblox hides.
+		if (about && (!about.description || !about.nameHistory.length)) {
 			void keptOf(layout.userId).then((kept) => {
 				if (document.contains(platform)) {
 					showSaved(layout, about, kept)

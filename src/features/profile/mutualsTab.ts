@@ -102,7 +102,8 @@ const renderPane = async (pane: Element, me: UserId, userId: UserId) => {
 	let note = ids ? "You have no friends in common" : "Couldn't load your friends in common"
 	let savedAt: number | null = null
 
-	if (!ids && (await friendListHidden(userId))) {
+	// Roblox's insights list no mutuals for a hidden list, which reads as none in common.
+	if (!ids?.length && (await friendListHidden(userId))) {
 		const saved = await savedMutualIds(me, userId)
 		ids = saved?.ids ?? null
 		savedAt = saved?.at ?? null

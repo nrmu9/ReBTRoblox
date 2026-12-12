@@ -419,12 +419,18 @@ test("saved profile parts read on their own, so a damaged one leaves the rest", 
 	})
 	assert.deepEqual(readState("kept:1", { bio: { text: "", at: 1 } }), {})
 	assert.equal(readState("kept:1", "text"), undefined)
-	assert.deepEqual(readState("keptPass", { friends: [1, 2], next: 1, at: 5 }), {
+	assert.deepEqual(readState("keptPass", { owner: 9, friends: [1, 2], next: 1, at: 5 }), {
+		owner: 9,
 		friends: [1, 2],
 		next: 1,
 		at: 5,
 	})
-	assert.equal(readState("keptPass", { friends: [1], at: 5 }), undefined)
+	assert.equal(readState("keptPass", { owner: 9, friends: [1], at: 5 }), undefined)
+	assert.equal(
+		readState("keptPass", { friends: [1, 2], next: 1, at: 5 }),
+		undefined,
+		"a round from before owners",
+	)
 })
 
 test("a hidden friend list reads back as a change and as a flag", () => {

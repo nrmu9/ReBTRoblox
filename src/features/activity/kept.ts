@@ -39,7 +39,8 @@ const inScope = async (userId: UserId): Promise<boolean> => {
 		return true
 	}
 
-	return level === "friends" && !!(await getState("keptPass"))?.friends.includes(userId)
+	const pass = level === "friends" ? await getState("keptPass") : undefined
+	return !!pass && pass.owner === (await ownUser()) && pass.friends.includes(userId)
 }
 
 const keepAbout = async (userId: UserId) => {
@@ -69,14 +70,22 @@ const tick = async () => {
 	running = true
 
 	try {
-		const pass = await getState("keptPass")
+		const [pass, me] = await Promise.all([getState("keptPass"), ownUser()])
 
-		if (!pass || (pass.next >= pass.friends.length && Date.now() - pass.at >= FRIENDS_EVERY)) {
-			const me = await ownUser()
-			const friends = me && (await friendIdsOf(me))
+		if (!me) {
+			return
+		}
+
+		if (
+			!pass ||
+			pass.owner !== me ||
+			(pass.next >= pass.friends.length && Date.now() - pass.at >= FRIENDS_EVERY)
+		) {
+			const friends = await friendIdsOf(me)
 
 			if (friends) {
 				await setState("keptPass", {
+					owner: me,
 					friends: friends.filter((id) => id > 0),
 					next: 0,
 					at: Date.now(),
@@ -124,7 +133,7 @@ const importKept = async (entries: Record<string, unknown>) => {
 		const userId = Number(id)
 		const incoming = Number.isSafeInteger(userId) && userId > 0 && readState(`kept:${userId}`, value)
 
-		if (incoming) {
+		if (incoming && (incoming.bio || incoming.names || incoming.friends)) {
 			const key = `kept:${userId}` as const
 			const current = await getState(key)
 			const joined = joinKept(current, incoming)

@@ -73,7 +73,10 @@ export const friendsPageFeature = defineFeature({
 			return
 		}
 
-		if (await friendListHidden(viewer.userId)) {
+		const keepAll = SETTINGS.get("profile.lastSeen") && SETTINGS.get("profile.keepHidden") === "opened"
+		const ids = keepAll ? await friendIdsOf(viewer.userId) : null
+
+		if (!ids && (await friendListHidden(viewer.userId))) {
 			const note = await hiddenNote(viewer.userId)
 
 			let empty: HTMLElement | null = null
@@ -102,14 +105,10 @@ export const friendsPageFeature = defineFeature({
 			return
 		}
 
-		if (!SETTINGS.get("profile.lastSeen") || SETTINGS.get("profile.keepHidden") !== "opened") {
-			return
-		}
+		const readable = ids?.filter((id) => id > 0)
 
-		const ids = (await friendIdsOf(viewer.userId))?.filter((id) => id > 0)
-
-		if (ids?.length && !ctx.signal.aborted) {
-			backgroundScript.send("activityKeep", { userId: viewer.userId, friends: ids })
+		if (readable?.length && !ctx.signal.aborted) {
+			backgroundScript.send("activityKeep", { userId: viewer.userId, friends: readable })
 		}
 	},
 })
