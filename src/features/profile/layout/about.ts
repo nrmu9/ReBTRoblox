@@ -144,7 +144,6 @@ const showSaved = (layout: Layout, about: NonNullable<About>, kept: KeptProfile 
 	}
 }
 
-/** The bio, links, name history and stats. The place visits add up their public games. */
 /** Roblox leaves the section out for a hidden list. */
 const showHiddenFriends = async (layout: Layout, placeholder: HTMLElement) => {
 	if ((await loggedInUserPromise) === layout.userId || !(await friendListHidden(layout.userId))) {
@@ -160,6 +159,7 @@ const showHiddenFriends = async (layout: Layout, placeholder: HTMLElement) => {
 	}
 }
 
+/** The bio, links, name history and stats. The place visits add up their public games. */
 export const fillAbout = (layout: Layout, games: Promise<readonly ListedGame[] | null>): void => {
 	const { root, platform } = layout
 
