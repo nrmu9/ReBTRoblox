@@ -1,4 +1,9 @@
 import { backgroundScript } from "@/platform/messaging"
+import { html } from "@/dom/html"
+import { on } from "@/dom/events"
+import { users } from "@/api/cache"
+import { formatNumber } from "@/util"
+import { openActivity } from "@/features/activity/open"
 import { SETTINGS } from "@/platform/settings"
 import { dateFormat } from "@/util/date"
 import type { KeptProfile } from "@/features/activity/state"
@@ -10,3 +15,29 @@ export const keptOf = async (userId: UserId): Promise<KeptProfile | null> =>
 		: null
 
 export const savedOn = (at: number): string => dateFormat(new Date(at), "MMM D, YYYY")
+
+/** Says the list is hidden, with a button to the saved copy when there is one. */
+export const hiddenFriendsNote = async (userId: UserId) => {
+	const kept = await keptOf(userId)
+	const saved = kept?.friends
+	const note = html`<div class="btr-hidden-friends text-body-medium content-muted">
+		<p>Their friend list is hidden, so Roblox shows it as empty.</p>
+	</div>`
+
+	if (saved) {
+		const button = html`<button type="button" class="btn-control-md">
+			Show the list saved ${savedOn(saved.at)} (${formatNumber(saved.ids.length)})
+		</button>`
+
+		on(button, "click", async () => {
+			const user = await users.get(userId)
+			void openActivity(userId, user?.displayName ?? `User ${userId}`, () => false, {
+				tab: "friends",
+				savedFriends: true,
+			})
+		})
+		note.append(button)
+	}
+
+	return note
+}

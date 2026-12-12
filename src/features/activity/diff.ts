@@ -159,6 +159,8 @@ export const countNotShown = (before: unknown, after: number, shown: number | nu
 	typeof before === "number" && before !== after && shown !== after - before
 
 export interface KeptUpdate {
+	/** The current username. */
+	name?: string | undefined
 	bio?: string | undefined
 	names?: readonly string[] | undefined
 	friends?: readonly UserId[] | undefined
@@ -167,14 +169,21 @@ export interface KeptUpdate {
 /** Hidden reads as empty, so an empty bio, name list or friend list never replaces a saved one. */
 export const mergeKept = (before: KeptProfile | undefined, update: KeptUpdate, at: number): KeptProfile => {
 	const kept: KeptProfile = { ...before }
-	const names = update.names ?? []
+	const was = before?.username?.name
+	const renamed = update.name && was && was !== update.name ? [was] : []
+	const names = [...new Set([...renamed, ...(update.names ?? [])])].filter((name) => name !== update.name)
 
 	if (update.bio) {
 		kept.bio = { text: update.bio, at }
 	}
 
+	if (update.name) {
+		kept.username = { name: update.name, at }
+	}
+
 	if (names.length) {
-		const older = before?.names?.list.filter((name) => !names.includes(name)) ?? []
+		const older =
+			before?.names?.list.filter((name) => !names.includes(name) && name !== update.name) ?? []
 		kept.names = { list: [...names, ...older], at }
 	}
 
@@ -194,6 +203,9 @@ export const joinKept = (current: KeptProfile | undefined, incoming: KeptProfile
 	const bio = newer(current?.bio, incoming.bio)
 	const friends = newer(current?.friends, incoming.friends)
 	const names = newer(current?.names, incoming.names)
+	const username = newer(current?.username, incoming.username)
+	const oldName = username === current?.username ? incoming.username?.name : current?.username?.name
+	const renamed = oldName && oldName !== username?.name ? [oldName] : []
 
 	if (bio) {
 		joined.bio = bio
@@ -203,10 +215,17 @@ export const joinKept = (current: KeptProfile | undefined, incoming: KeptProfile
 		joined.friends = friends
 	}
 
-	if (names) {
+	if (username) {
+		joined.username = username
+	}
+
+	if (names || renamed.length) {
 		const other = names === current?.names ? incoming.names : current?.names
-		const extra = other?.list.filter((name) => !names.list.includes(name)) ?? []
-		joined.names = { list: [...names.list, ...extra], at: names.at }
+		const list = [...new Set([...renamed, ...(names?.list ?? []), ...(other?.list ?? [])])]
+		joined.names = {
+			list: list.filter((name) => name !== username?.name),
+			at: names?.at ?? username?.at ?? 0,
+		}
 	}
 
 	return joined

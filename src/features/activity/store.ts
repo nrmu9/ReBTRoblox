@@ -256,6 +256,9 @@ export const announceChange = (userIds: Iterable<number> | null, kind: ChangeKin
 	}, ANNOUNCE_AFTER)
 }
 
+/** Every saved profile, as kept:<id>. */
+export const keptKeys = () => IDBKeyRange.bound("kept:", "kept:\uffff")
+
 export const clearActivity = async (before?: number): Promise<void> => {
 	const db = await openDb()
 	const tx = db.transaction(["presence", "events", "state"], "readwrite")
@@ -263,6 +266,7 @@ export const clearActivity = async (before?: number): Promise<void> => {
 	if (before === undefined) {
 		tx.store("presence").clear()
 		tx.store("events").clear()
+		tx.store("state").delete(keptKeys())
 		// The friend lists and profiles stay, so changes keep being noticed.
 		await tx.committed()
 	} else {

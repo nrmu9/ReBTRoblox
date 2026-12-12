@@ -8,12 +8,12 @@ export const NOTES: Release[] = [
 		notes: [
 			{
 				title: "Hidden profile details",
-				text: "Roblox now lets people hide their bio, past usernames and friend list. ReBTRoblox saves them for people you watch and your friends, and shows the saved copy once they're hidden. Watched people's Changes note when they hide their friend list. Choose whose to keep in Activity.",
+				text: "Roblox now lets people hide their bio, past usernames and friend list. ReBTRoblox saves them for people you watch and your friends, and shows the saved copy once they're hidden. Past usernames are saved when a friend renames. Watched people's Changes note when they hide their friend list. Choose whose to keep in Activity.",
 				page: "activity",
 			},
 			{
 				title: "Fixes",
-				text: "Watched people's bios are no longer logged as cleared after Roblox moved them. Those entries go away at the next check. Backups now include saved details.",
+				text: "Watched people's bios are no longer logged as cleared after Roblox moved them. Those entries go away at the next check. Backups now include saved details. The People tab updates right after you stop watching someone.",
 			},
 		],
 	},

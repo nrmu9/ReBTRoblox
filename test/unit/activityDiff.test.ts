@@ -237,3 +237,27 @@ test("a restored backup keeps the newer copy of each part and adds up past usern
 	assert.deepEqual(joinKept(undefined, backup), backup)
 	assert.deepEqual(joinKept(here, {}), here)
 })
+
+test("a rename adds the old username to the saved ones", () => {
+	const first = mergeKept(undefined, { name: "Old" }, 1)
+	assert.deepEqual(first, { username: { name: "Old", at: 1 } }, "the first sight has nothing to compare")
+
+	const renamed = mergeKept(first, { name: "New" }, 2)
+	assert.deepEqual(renamed.names, { list: ["Old"], at: 2 })
+	assert.deepEqual(renamed.username, { name: "New", at: 2 })
+
+	const back = mergeKept(renamed, { name: "Old" }, 3)
+	assert.deepEqual(back.names, { list: ["New"], at: 3 }, "the current name is never a past one")
+
+	assert.deepEqual(mergeKept(renamed, { name: "New" }, 4).names, renamed.names)
+})
+
+test("a restored backup adds a username it last saw", () => {
+	const here = { username: { name: "Now", at: 20 } }
+	const backup = { username: { name: "Then", at: 10 }, names: { list: ["Older"], at: 10 } }
+
+	assert.deepEqual(joinKept(here, backup), {
+		username: here.username,
+		names: { list: ["Then", "Older"], at: 10 },
+	})
+})

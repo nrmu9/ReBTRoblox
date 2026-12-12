@@ -145,6 +145,8 @@ export interface BackgroundMessages {
 	/** Saved only for the people the user chose to keep. */
 	activityKeep: { data: KeptUpdate & { userId: UserId }; answer: Nothing }
 	activityKept: { data: UserId; answer: KeptProfile | null }
+	activityKeptCount: { data: Nothing; answer: number | null }
+	activityKeptClear: { data: Nothing; answer: boolean | null }
 	/** Every saved profile by user id, for a backup. */
 	activityKeptExport: { data: Nothing; answer: Record<string, unknown> | null }
 	/** How many were added or changed. */

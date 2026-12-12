@@ -20,6 +20,7 @@ import type { OpenSettingsModal } from "@/features/settingsPanel/state"
 import { globalSpeedControl, ownSpeedSelect } from "@/features/activity/speedControl"
 import type { Watchable } from "@/features/activity/schedule"
 import { on } from "@/dom/events"
+import { backgroundScript } from "@/platform/messaging"
 import { dateFormat } from "@/util/date"
 import { req } from "@/dom/query"
 import { messageOf, must } from "@/util"
@@ -137,11 +138,27 @@ export const activityRows = {
 			<input type="file" class="btr-activity-import-file" accept=".json,application/json" hidden />
 		</div>`,
 
+	keptDetails: () =>
+		html`<div
+			class="btr-setting-row"
+			data-search="saved hidden profile details bio usernames friend lists clear"
+		>
+			<div class="btr-setting-text">
+				<span class="btr-setting-label">Saved Profile Details</span>
+				<span class="btr-setting-desc btr-kept-count">Checking…</span>
+			</div>
+			<button type="button" class="btr-settings-button btr-settings-button-alert btr-kept-clear">
+				Clear
+			</button>
+		</div>`,
+
 	activityClearAll: () =>
 		html`<div class="btr-setting-row" data-search="clear all activity delete everything">
 			<div class="btr-setting-text">
 				<span class="btr-setting-label">Clear All Activity</span>
-				<span class="btr-setting-desc">Deletes everything recorded. Settings are kept</span>
+				<span class="btr-setting-desc"
+					>Deletes everything recorded, saved profile details too. Settings are kept</span
+				>
 			</div>
 			<button
 				type="button"
@@ -160,7 +177,22 @@ export const setupStoredActivity = (modal: OpenSettingsModal) => {
 	const warning = req(page, ".btr-activity-warning")
 	const tracked = req(page, ".btr-activity-tracked-usage")
 
+	const keptCount = req(page, ".btr-kept-count")
+	const keptClear = req(page, "button.btr-kept-clear")
+
+	const refreshKept = async () => {
+		const people = await backgroundScript.ask("activityKeptCount").catch(() => null)
+		keptCount.textContent =
+			people === null || people === undefined
+				? "Couldn't read the saved details"
+				: people
+					? `Bios, past usernames and friend lists saved for ${people.toLocaleString("en-US")} ${people === 1 ? "person" : "people"}`
+					: "Nothing saved yet"
+		keptClear.disabled = !people
+	}
+
 	const refresh = async () => {
+		void refreshKept()
 		const usage = await getActivityUsage()
 
 		if (!usage) {
@@ -327,6 +359,10 @@ export const setupStoredActivity = (modal: OpenSettingsModal) => {
 	confirmClick(req(page, "button.btr-activity-clear-old"), () => {
 		const days = Number(req(page, "select.btr-activity-age").value)
 		void clearActivityBefore(Date.now() - days * DAY).then(refresh)
+	})
+
+	confirmClick(keptClear, () => {
+		void backgroundScript.ask("activityKeptClear").then(refreshKept)
 	})
 
 	confirmClick(req(page, "button.btr-activity-clear-all"), () => {

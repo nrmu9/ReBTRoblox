@@ -1,16 +1,10 @@
 import { defineFeature } from "@/runtime/define"
-import { html } from "@/dom/html"
-import { on } from "@/dom/events"
 import { backgroundScript } from "@/platform/messaging"
 import { SETTINGS } from "@/platform/settings"
-import { users } from "@/api/cache"
 import { friendIdsOf, friendListHidden } from "@/api/helpers"
-import { formatNumber } from "@/util"
 import { componentOf, waitForComponent } from "@/features/profile/profileData"
 import { friendsViewer, profileViewer } from "@/features/profile/viewer"
-import { keptOf, savedOn } from "@/features/activity/keptView"
-import { openActivity } from "@/features/activity/open"
-import type { UserId } from "@/api/ids"
+import { hiddenFriendsNote } from "@/features/activity/keptView"
 
 // What an opened profile shows, sent to be kept. The background keeps only the people the user chose.
 
@@ -27,6 +21,7 @@ export const keepProfileFeature = defineFeature({
 		if (viewer && about) {
 			backgroundScript.send("activityKeep", {
 				userId: viewer.userId,
+				name: about.name,
 				bio: about.description,
 				names: about.nameHistory,
 			})
@@ -35,31 +30,6 @@ export const keepProfileFeature = defineFeature({
 })
 
 const onFriendsTab = () => !location.hash || /^#!\/friends(\/|$)/i.test(location.hash)
-
-const hiddenNote = async (userId: UserId) => {
-	const kept = await keptOf(userId)
-	const saved = kept?.friends
-	const note = html`<div class="btr-hidden-friends text-body-medium content-muted">
-		<p>Their friend list is hidden, so Roblox shows it as empty.</p>
-	</div>`
-
-	if (saved) {
-		const button = html`<button type="button" class="btn-control-md">
-			Show the list saved ${savedOn(saved.at)} (${formatNumber(saved.ids.length)})
-		</button>`
-
-		on(button, "click", async () => {
-			const user = await users.get(userId)
-			void openActivity(userId, user?.displayName ?? `User ${userId}`, () => false, {
-				tab: "friends",
-				savedFriends: true,
-			})
-		})
-		note.append(button)
-	}
-
-	return note
-}
 
 /** The list is read only for the widest choice, as it takes a request for each page of friends. */
 export const friendsPageFeature = defineFeature({
@@ -77,7 +47,7 @@ export const friendsPageFeature = defineFeature({
 		const ids = keepAll ? await friendIdsOf(viewer.userId) : null
 
 		if (!ids && (await friendListHidden(viewer.userId))) {
-			const note = await hiddenNote(viewer.userId)
+			const note = await hiddenFriendsNote(viewer.userId)
 
 			let empty: HTMLElement | null = null
 			const place = () => {

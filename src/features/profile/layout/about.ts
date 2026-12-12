@@ -13,7 +13,9 @@ import { req, find } from "@/dom/query"
 import { on } from "@/dom/events"
 import { EMPTY_NOTE } from "@/features/profile/layout/template"
 import { stateLayer } from "@/ui/stateLayer"
-import { keptOf, savedOn } from "@/features/activity/keptView"
+import { hiddenFriendsNote, keptOf, savedOn } from "@/features/activity/keptView"
+import { friendListHidden } from "@/api/helpers"
+import { loggedInUserPromise } from "@/runtime/user"
 import type { KeptProfile } from "@/features/activity/state"
 
 // Roblox's small icon button, as a link.
@@ -143,6 +145,21 @@ const showSaved = (layout: Layout, about: NonNullable<About>, kept: KeptProfile 
 }
 
 /** The bio, links, name history and stats. The place visits add up their public games. */
+/** Roblox leaves the section out for a hidden list. */
+const showHiddenFriends = async (layout: Layout, placeholder: HTMLElement) => {
+	if ((await loggedInUserPromise) === layout.userId || !(await friendListHidden(layout.userId))) {
+		return
+	}
+
+	const note = await hiddenFriendsNote(layout.userId)
+	const body = find(placeholder, ":scope > :last-child")
+
+	if (body && document.contains(placeholder)) {
+		body.replaceChildren(note)
+		placeholder.style.display = ""
+	}
+}
+
 export const fillAbout = (layout: Layout, games: Promise<readonly ListedGame[] | null>): void => {
 	const { root, platform } = layout
 
@@ -183,6 +200,7 @@ export const fillAbout = (layout: Layout, games: Promise<readonly ListedGame[] |
 		const friendsPlaceholder = find(root, ".placeholder-friends")
 		if (friendsPlaceholder) {
 			friendsPlaceholder.style.display = "none"
+			void showHiddenFriends(layout, friendsPlaceholder)
 		}
 	})
 }

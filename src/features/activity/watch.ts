@@ -169,7 +169,7 @@ const checkProfile = async (userId: UserId) => {
 
 	// A rename seen here is kept even when Roblox hides the list.
 	const renamed = before && before.name !== after.name ? [before.name] : []
-	await keep(userId, { bio, names: [...renamed, ...names] })
+	await keep(userId, { name: after.name, bio, names: [...renamed, ...names] })
 
 	// A hidden bio reads as none, so a bio is never logged as removed.
 	after.description = bio || before?.description || ""

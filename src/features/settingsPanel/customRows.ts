@@ -56,6 +56,7 @@ export const CUSTOM_ROWS = {
 	activityClearOld: { panel: { page: "activity", section: "stored", order: 30 } },
 	activityExport: { panel: { page: "activity", section: "stored", order: 40 } },
 	activityImport: { panel: { page: "activity", section: "stored", order: 50 } },
+	keptDetails: { panel: { page: "activity", section: "stored", order: 55 } },
 	activityClearAll: { panel: { page: "activity", section: "stored", order: 60 } },
 
 	errorLog: { panel: { page: "advanced", section: "errors", order: 10 } },

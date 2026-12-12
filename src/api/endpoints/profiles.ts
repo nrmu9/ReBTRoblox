@@ -49,6 +49,8 @@ const readUserInsights = shape({
 export type UserInsights = Read<typeof readUserInsights>
 
 const readAbout = shape({
+	/** The username. */
+	name: opt(str),
 	description: opt(str, ""),
 	socialLinks: opt(dict(shape({ url: str })), {}),
 	nameHistory: opt(list(str), []),

@@ -4,7 +4,7 @@ import { everyMinute } from "@/platform/everyMinute"
 import { contentScript } from "@/platform/messaging"
 import { heldUntil } from "@/platform/rateLimit"
 import { SETTINGS } from "@/platform/settings"
-import { isFull, openDb } from "@/features/activity/store"
+import { isFull, keptKeys, openDb } from "@/features/activity/store"
 import { getState, readState, setState } from "@/features/activity/state"
 import { joinKept, mergeKept, type KeptUpdate } from "@/features/activity/diff"
 import { watchedIds } from "@/features/activity/lists"
@@ -48,7 +48,7 @@ const keepAbout = async (userId: UserId) => {
 	const about = json?.components.About
 
 	if (about) {
-		await keep(userId, { bio: about.description, names: about.nameHistory })
+		await keep(userId, { name: about.name, bio: about.description, names: about.nameHistory })
 	}
 
 	return !!json
@@ -118,12 +118,19 @@ const tick = async () => {
 	}
 }
 
-const KEPT_KEYS = IDBKeyRange.bound("kept:", "kept:\uffff")
-
 const exportKept = async () => {
 	const store = (await openDb()).transaction("state").store("state")
-	const [keys, values] = await Promise.all([store.getAllKeys(KEPT_KEYS), store.getAll(KEPT_KEYS)])
+	const [keys, values] = await Promise.all([store.getAllKeys(keptKeys()), store.getAll(keptKeys())])
 	return Object.fromEntries(keys.map((key, index) => [String(key).slice(5), values[index]]))
+}
+
+const countKept = async () => (await openDb()).transaction("state").store("state").count(keptKeys())
+
+const clearKept = async () => {
+	const tx = (await openDb()).transaction("state", "readwrite")
+	tx.store("state").delete(keptKeys())
+	await tx.committed()
+	return true
 }
 
 const importKept = async (entries: Record<string, unknown>) => {
@@ -133,7 +140,7 @@ const importKept = async (entries: Record<string, unknown>) => {
 		const userId = Number(id)
 		const incoming = Number.isSafeInteger(userId) && userId > 0 && readState(`kept:${userId}`, value)
 
-		if (incoming && (incoming.bio || incoming.names || incoming.friends)) {
+		if (incoming && (incoming.bio || incoming.names || incoming.friends || incoming.username)) {
 			const key = `kept:${userId}` as const
 			const current = await getState(key)
 			const joined = joinKept(current, incoming)
@@ -160,6 +167,12 @@ export const startKeeping = (): void => {
 					await keep(id, update)
 				}
 			})
+		},
+		activityKeptCount(_, respond) {
+			void countKept().then(respond, () => respond(null))
+		},
+		activityKeptClear(_, respond) {
+			void clearKept().then(respond, () => respond(null))
 		},
 		activityKeptExport(_, respond) {
 			void exportKept().then(respond, () => respond(null))

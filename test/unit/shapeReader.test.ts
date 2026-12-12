@@ -143,7 +143,12 @@ test("a profile keeps the components the features read", () => {
 	assert.deepEqual(profile, {
 		profileId: 650266,
 		components: {
-			About: { description: "Join", socialLinks: { x: { url: "https://x.com/a" } }, nameHistory: [] },
+			About: {
+				name: "Trade.",
+				description: "Join",
+				socialLinks: { x: { url: "https://x.com/a" } },
+				nameHistory: [],
+			},
 			Actions: { buttons: [{ type: "JoinCommunity" }], contextual: ["CopyLink", "Report"] },
 		},
 	})

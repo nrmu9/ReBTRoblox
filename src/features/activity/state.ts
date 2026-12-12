@@ -53,6 +53,8 @@ export interface KeptProfile {
 	bio?: { text: string; at: number }
 	/** Every past username seen, newest first. */
 	names?: { list: string[]; at: number }
+	/** The username last seen, so a rename adds the old one to names. */
+	username?: { name: string; at: number }
 	friends?: { ids: UserId[]; at: number }
 }
 
@@ -353,6 +355,8 @@ const readKept: Reader<KeptProfile> = (value) => {
 	const namesAt = num(field(names, "at"))
 	const friendIds = asUserIds(field(friends, "ids"))
 	const friendsAt = num(field(friends, "at"))
+	const username = str(field(value["username"], "name"))
+	const usernameAt = num(field(value["username"], "at"))
 
 	if (bioText && bioAt !== null) {
 		kept.bio = { text: bioText, at: bioAt }
@@ -364,6 +368,10 @@ const readKept: Reader<KeptProfile> = (value) => {
 
 	if (friendIds && friendsAt !== null) {
 		kept.friends = { ids: friendIds, at: friendsAt }
+	}
+
+	if (username && usernameAt !== null) {
+		kept.username = { name: username, at: usernameAt }
 	}
 
 	return kept
