@@ -48,6 +48,27 @@ test("each setting reads its value, and the values Roblox offers in its order", 
 	)
 })
 
+test("profile visibility settings keep values without a label", () => {
+	const [bio, friends] = privacyOf({
+		whoCanSeeMyFriendsList: {
+			currentValue: "Friends",
+			options: [option("AllUsers"), option("Friends"), option("FriendsAndGroups")],
+		},
+		whoCanSeeMyAboutSection: { currentValue: "NoOne", options: [option("NoOne"), option("AllUsers")] },
+	})
+
+	assert.equal(bio?.title, "Bio visibility")
+	assert.deepEqual(
+		bio?.choices.map((choice) => choice.label),
+		["Everyone", "No one"],
+	)
+	assert.equal(friends?.title, "Friend list visibility")
+	assert.deepEqual(
+		friends?.choices.map((choice) => choice.label),
+		["Everyone", "Friends", "Friends And Groups"],
+	)
+})
+
 test("values Roblox wants more for are locked with the reason", () => {
 	const [join] = privacyOf({
 		whoCanJoinMeInExperiences: {

@@ -27,7 +27,21 @@ export const PRIVACY_SETTINGS = [
 	{ key: "whoCanJoinMeInExperiences", title: "Who can join you", labels: JOIN_AUDIENCE },
 	{ key: "privateServerPrivacy", title: "Private server invites", labels: AUDIENCE },
 	{ key: "whoCanSeeMyInventory", title: "Inventory visibility", labels: AUDIENCE },
-] as const satisfies readonly { key: string; title: string; labels: Record<string, string> }[]
+	// Their values weren't seen yet, so unknown ones are kept rather than dropped.
+	{ key: "whoCanSeeMyAboutSection", title: "Bio visibility", labels: AUDIENCE, keepUnknown: true },
+	{
+		key: "whoCanSeeMyPastUsernames",
+		title: "Past usernames visibility",
+		labels: AUDIENCE,
+		keepUnknown: true,
+	},
+	{ key: "whoCanSeeMyFriendsList", title: "Friend list visibility", labels: AUDIENCE, keepUnknown: true },
+] as const satisfies readonly {
+	key: string
+	title: string
+	labels: Record<string, string>
+	keepUnknown?: boolean
+}[]
 
 export type PrivacyKey = (typeof PRIVACY_SETTINGS)[number]["key"]
 
@@ -78,10 +92,12 @@ export const lockReason = (requirement: string | undefined, key?: PrivacyKey): s
 	return LOCK_REASONS[requirement] ?? CANT_CHANGE
 }
 
+const spaced = (value: string) => value.replace(/([a-z])([A-Z])/g, "$1 $2")
+
 export const valueLabel = (key: PrivacyKey, value: string): string => {
 	const labels: Record<string, string> =
 		PRIVACY_SETTINGS.find((setting) => setting.key === key)?.labels ?? {}
-	return labels[value] ?? value.replace(/([a-z])([A-Z])/g, "$1 $2")
+	return labels[value] ?? spaced(value)
 }
 
 /** Skips settings Roblox leaves out or sends without a value. */
@@ -99,14 +115,21 @@ export const readPrivacy = (settings: Readonly<Record<string, PrivacySetting>>):
 			entry.options.map((option) => [option.option.optionValue, option.requirement]),
 		)
 
-		// Keeps the labels' order, which follows Roblox's page. Values without a label are dropped.
-		const choices = Object.entries(labels)
-			.filter(([choice]) => offered.has(choice))
-			.map(([choice, label]) => ({
+		const unknown =
+			"keepUnknown" in setting
+				? [...offered.keys()]
+						.filter((choice) => !(choice in labels))
+						.map((choice): [string, string] => [choice, spaced(choice)])
+				: []
+
+		// Keeps the labels' order, which follows Roblox's page. Other values are dropped unless kept above.
+		const choices = [...Object.entries(labels).filter(([choice]) => offered.has(choice)), ...unknown].map(
+			([choice, label]) => ({
 				value: choice,
 				label,
 				locked: choice === value ? null : lockReason(offered.get(choice), setting.key),
-			}))
+			}),
+		)
 
 		const others = choices.filter((choice) => choice.value !== value)
 		const open = others.some((choice) => !choice.locked)
