@@ -149,7 +149,6 @@ test("what a banned account still shows", () => {
 			id: 50770459,
 			name: "c00lkidd",
 			displayName: "c00lkidd",
-			description: "Current project",
 			created: Date.parse("2013-11-02T22:00:00Z"),
 			isBanned: true,
 		},

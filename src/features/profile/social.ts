@@ -5,6 +5,7 @@ import { ownFriends, thumbnails } from "@/api/cache"
 import { friendIdsOf } from "@/api/helpers"
 import { mutualIds, type FriendInsight } from "@/features/profile/socialFacts"
 import { friendInsight } from "@/features/profile/insights"
+import { keptOf } from "@/features/activity/keptView"
 import { MINUTE } from "@/util/time"
 import type { UserId } from "@/api/ids"
 
@@ -67,6 +68,15 @@ export const getFriendInsights = (
 	userIds: readonly UserId[],
 ): Map<number, Promise<FriendInsight | null | undefined>> =>
 	new Map(userIds.map((id) => [id, friendInsight(id)]))
+
+/** From the copy saved before their list was hidden. Null when it can't be worked out. */
+export const savedMutualIds = async (
+	me: UserId,
+	userId: UserId,
+): Promise<{ ids: UserId[]; at: number } | null> => {
+	const [kept, mine] = await Promise.all([keptOf(userId), ownFriends.ids(me)])
+	return kept?.friends && mine ? { ids: mutualIds(kept.friends.ids, mine), at: kept.friends.at } : null
+}
 
 export const followsYou = async (userId: UserId): Promise<boolean | null> => {
 	const followings = await orNull(api.friends.followingExists({ userIds: [userId] }))

@@ -26,7 +26,7 @@ export const openActivity = async (
 	userId: UserId,
 	name: string,
 	isOnline: () => boolean,
-	options: { tab?: Tab; isOwn?: boolean } = {},
+	options: { tab?: Tab; isOwn?: boolean; savedFriends?: boolean } = {},
 ): Promise<void> => {
 	refreshWatched(userId)
 
@@ -57,7 +57,7 @@ export const openActivity = async (
 			if (tab === "stats") {
 				renderStats(panel, shown, isOnline(), statsState)
 			} else if (tab === "friends") {
-				void renderFriends(panel, userId, !!options.isOwn, friendFilter)
+				void renderFriends(panel, userId, !!options.isOwn, friendFilter, options.savedFriends)
 			} else if (tab === "changes") {
 				void renderChanges(panel, userId, changeFilter)
 			}
@@ -93,7 +93,10 @@ export const openActivity = async (
 	const updateTabs = () => {
 		const watched = !options.isOwn && isWatched(userId)
 		friendsTab.hidden =
-			!options.isOwn && !watched && !events?.some((event) => event.kind !== "profileChanged")
+			!options.isOwn &&
+			!watched &&
+			!options.savedFriends &&
+			!events?.some((event) => event.kind !== "profileChanged")
 		changesTab.hidden = !watched && !events?.some((event) => event.kind === "profileChanged")
 	}
 
@@ -159,7 +162,13 @@ export const openActivity = async (
 			updateTabs()
 
 			if (panels.friends.childElementCount) {
-				void renderFriends(panels.friends, userId, !!options.isOwn, friendFilter)
+				void renderFriends(
+					panels.friends,
+					userId,
+					!!options.isOwn,
+					friendFilter,
+					options.savedFriends,
+				)
 			}
 
 			if (panels.changes.childElementCount) {

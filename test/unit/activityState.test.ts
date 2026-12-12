@@ -426,3 +426,19 @@ test("saved profile parts read on their own, so a damaged one leaves the rest", 
 	})
 	assert.equal(readState("keptPass", { friends: [1], at: 5 }), undefined)
 })
+
+test("a hidden friend list reads back as a change and as a flag", () => {
+	const event = {
+		id: 1,
+		userId: 5,
+		at: 9,
+		kind: "profileChanged",
+		field: "friendsHidden",
+		before: false,
+		after: true,
+	}
+
+	assert.deepEqual(definedOnly(must(readEvent(event))), event)
+	assert.equal(readState("friendsHidden:5", true), true)
+	assert.equal(readState("friendsHidden:5", "yes"), undefined)
+})

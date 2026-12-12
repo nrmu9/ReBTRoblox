@@ -114,9 +114,20 @@ const main = async () => {
 
 		// The background is unreachable here, so the panel's log is read. Home needs a sign-in.
 		const page = await visit(PAGES[1])
-		if (page) {
-			await page.evaluate(() => sessionStorage.setItem("btr-settings-open", "advanced"))
-			await page.reload({ waitUntil: "commit" })
+		const reloaded =
+			page &&
+			(await page
+				.evaluate(() => sessionStorage.setItem("btr-settings-open", "advanced"))
+				.then(() => page.reload({ waitUntil: "commit", timeout: 30000 }))
+				.then(
+					() => true,
+					(err) => {
+						skipped.push(`${PAGES[1]} (settings panel): ${err.message}`)
+						return false
+					},
+				))
+
+		if (page && reloaded) {
 			await sleep(SETTLE)
 
 			const log = await page.evaluate(() => {
@@ -132,9 +143,9 @@ const main = async () => {
 			} else if (log.summary !== "No errors") {
 				problems.push(`error log: ${log.summary}`, ...log.entries.map((entry) => `  ${entry}`))
 			}
-
-			await page.close()
 		}
+
+		await page?.close()
 	} finally {
 		await browser.close()
 	}

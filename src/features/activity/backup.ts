@@ -111,7 +111,13 @@ export const exportBackup = async (withSettings: boolean): Promise<Blob> => {
 		parts.push("]")
 	}
 
-	parts.push("}")
+	const kept = await backgroundScript.ask("activityKeptExport")
+
+	if (!kept) {
+		throw new Error("Activity data could not be read")
+	}
+
+	parts.push(`,"kept":${JSON.stringify(kept)}}`)
 	return new Blob(parts, { type: "application/json" })
 }
 
@@ -120,6 +126,8 @@ export const exportActivity = () => exportBackup(false)
 export interface Backup {
 	presence: unknown[]
 	events: unknown[]
+	/** Saved bios, past usernames and friend lists by user id. Older backups have none. */
+	kept: Record<string, unknown>
 	lists: Partial<Record<keyof typeof LISTS, number[]>>
 	settings: Record<string, unknown> | null
 	/** Profile notes and other data kept only on this device, in a full backup. */
@@ -176,6 +184,7 @@ export const readBackup = async (file: File): Promise<Backup> => {
 	return {
 		presence,
 		events,
+		kept: isRecord(json["kept"]) ? json["kept"] : {},
 		lists,
 		settings,
 		local: readLocalData(json["local"]),
@@ -236,6 +245,7 @@ export const importBackup = async (
 		settingsChanged: 0,
 		settingsIgnored: 0,
 		notesChanged: 0,
+		keptChanged: 0,
 	}
 	let sent = 0
 
@@ -269,6 +279,21 @@ export const importBackup = async (
 			sent += Math.min(IMPORT_PAGE, records.length - i)
 			onProgress(total ? sent / total : 1)
 		}
+	}
+
+	const kept = Object.entries(backup.kept)
+
+	for (let i = 0; i < kept.length; i += IMPORT_PAGE) {
+		const changed = await backgroundScript.ask(
+			"activityKeptImport",
+			Object.fromEntries(kept.slice(i, i + IMPORT_PAGE)),
+		)
+
+		if (changed === null || changed === undefined) {
+			throw new Error("The background stopped while importing")
+		}
+
+		result.keptChanged += changed
 	}
 
 	for (const key of LIST_KEYS) {

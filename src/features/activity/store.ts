@@ -288,6 +288,7 @@ export const clearUser = async (userId: number): Promise<void> => {
 	const tx = db.transaction(["presence", "events", "state"], "readwrite")
 
 	tx.store("state").delete(`kept:${userId}`)
+	tx.store("state").delete(`friendsHidden:${userId}`)
 	await Promise.all([
 		tx.store("presence").index("user").deleteAll(userRange(userId)),
 		tx.store("events").index("user").deleteAll(userRange(userId)),

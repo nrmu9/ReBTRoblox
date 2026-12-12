@@ -11,6 +11,7 @@ import { announceChange, isFull, newestFirst, openDb } from "@/features/activity
 import { keep } from "@/features/activity/kept"
 import type { ActivityEvent, PeopleKind, ProfileChange } from "@/features/activity/events"
 import {
+	deleteState,
 	getState,
 	setState,
 	setStates,
@@ -26,7 +27,7 @@ import { isLive, latestPresence } from "@/features/activity/presenceDb"
 import { SETTINGS } from "@/platform/settings"
 import type { FollowList } from "@/api/endpoints/friends"
 import type { ListedGame } from "@/api/endpoints/games"
-import { BATCH, chunks, friendIdsOf, getPresences, getUsers } from "@/api/helpers"
+import { BATCH, chunks, friendIdsOf, friendListHidden, getPresences, getUsers } from "@/api/helpers"
 import { forceTrackedCheck } from "@/features/activity/tracked"
 import { listIds, watchedIds } from "@/features/activity/lists"
 import { contentScript } from "@/platform/messaging"
@@ -529,6 +530,24 @@ const checkFollows = async (userId: UserId) => {
 	return true
 }
 
+/** Only a list seen before counts, as someone may have hidden it before being watched. */
+const compareHidden = async (userId: UserId, hidden: boolean) => {
+	const key = `friendsHidden:${userId}` as const
+	const wasHidden = (await getState(key)) === true
+
+	if (hidden === wasHidden || (hidden && !(await getState(`friends:${userId}`)))) {
+		return
+	}
+
+	if (hidden) {
+		await setState(key, true)
+	} else {
+		await deleteState(key)
+	}
+
+	await logChanges(userId, [{ field: "friendsHidden", before: wasHidden, after: hidden }])
+}
+
 const checkFriends = async (userId: UserId) => {
 	const [ids, total] = await Promise.all([
 		friendIdsOf(userId),
@@ -539,6 +558,17 @@ const checkFriends = async (userId: UserId) => {
 
 	if (readable && userId !== ownUserId) {
 		await keep(userId, { friends: readable })
+	}
+
+	if (userId !== ownUserId && ids) {
+		await compareHidden(userId, false)
+	} else if (
+		userId !== ownUserId &&
+		total !== null &&
+		!(await getState(`profile:${userId}`))?.isBanned &&
+		(await friendListHidden(userId))
+	) {
+		await compareHidden(userId, true)
 	}
 
 	// Only Firefox has a live connection. On Chrome nothing else compares the user's own requests.

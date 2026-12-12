@@ -586,14 +586,14 @@ const friendRow = (id: UserId) =>
 	</a>`
 
 /** The whole friend list as last saved, drawn when opened as it can be long. */
-const savedFriends = (kept: KeptProfile | null): HTMLElement | null => {
+const savedFriends = (kept: KeptProfile | null, open: boolean): HTMLElement | null => {
 	const saved = kept?.friends
 
 	if (!saved?.ids.length) {
 		return null
 	}
 
-	const section = html`<details class="btr-kept-friends">
+	const section = html<HTMLDetailsElement>`<details class="btr-kept-friends">
 		<summary class="btr-track-checked">
 			Friend list saved ${savedOn(saved.at)}: ${formatNumber(saved.ids.length)}
 			${saved.ids.length === 1 ? "friend" : "friends"}
@@ -602,6 +602,7 @@ const savedFriends = (kept: KeptProfile | null): HTMLElement | null => {
 	</details>`
 	const list = req(section, ".btr-kept-friends-list")
 	req(section, "summary").append(chevron())
+	section.open = open
 
 	on(section, "toggle", () => {
 		if (list.childElementCount) {
@@ -633,7 +634,13 @@ const savedFriends = (kept: KeptProfile | null): HTMLElement | null => {
 	return section
 }
 
-export const renderFriends = async (panel: HTMLElement, userId: UserId, isOwn: boolean, state: LogState) => {
+export const renderFriends = async (
+	panel: HTMLElement,
+	userId: UserId,
+	isOwn: boolean,
+	state: LogState,
+	openSaved = false,
+) => {
 	const [events, counts, checks, kept] = await Promise.all([
 		getActivityEvents(userId, PEOPLE_KINDS).then((list) => list ?? []),
 		getActivityEvents(userId, ["profileChanged"]).then((list) => (list ?? []).filter(isCountChange)),
@@ -658,14 +665,14 @@ export const renderFriends = async (panel: HTMLElement, userId: UserId, isOwn: b
 		must(intro.lastElementChild, "intro").append(
 			checkNowButton(
 				{ kind: "user", id: userId },
-				() => void renderFriends(panel, userId, isOwn, state),
+				() => void renderFriends(panel, userId, isOwn, state, openSaved),
 			),
 		)
 	} else if (checked) {
 		intro.append(html`<p class="btr-track-checked">${checked}</p>`)
 	}
 
-	const saved = savedFriends(kept)
+	const saved = savedFriends(kept, openSaved)
 
 	if (saved) {
 		intro.append(saved)
@@ -779,6 +786,7 @@ const groupOf = (event: ProfileChangeEvent): ChangeGroup => {
 		case "favoriteRemoved":
 			return "favorites"
 		case "friends":
+		case "friendsHidden":
 			return "friends"
 		case "followers":
 		case "followings":
@@ -1053,6 +1061,9 @@ const changeEntry = (event: ProfileChangeEvent) => {
 		}
 		case "isBanned":
 			title.textContent = event.after ? "Account banned" : "Account unbanned"
+			break
+		case "friendsHidden":
+			title.textContent = event.after ? "Hid their friend list" : "Showed their friend list again"
 			break
 		case "other":
 			title.textContent = `${event.storedField} changed`

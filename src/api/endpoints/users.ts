@@ -11,8 +11,8 @@ export interface RobloxUser {
 	hasVerifiedBadge: boolean
 }
 
+/** Bios come only with profiles/get, which applies who may see them. */
 export interface UserDetails extends RobloxUser {
-	description: string
 	/** ISO date. */
 	created: string
 	isBanned: boolean
@@ -41,7 +41,6 @@ const readDetails = (json: unknown): UserDetails | null => {
 	return user && isRecord(json)
 		? {
 				...user,
-				description: str(json["description"]) ?? "",
 				created: str(json["created"]) ?? "",
 				isBanned: bool(json["isBanned"]) ?? false,
 			}

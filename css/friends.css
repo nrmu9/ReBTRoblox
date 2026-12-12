@@ -182,3 +182,16 @@
 .btr-bulk-selecting li.avatar-card .btr-label-toggle {
 	display: none;
 }
+
+.btr-hidden-friends {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+	align-items: center;
+	padding: 12px 0;
+	text-align: center;
+
+	p {
+		margin: 0;
+	}
+}

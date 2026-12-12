@@ -145,6 +145,10 @@ export interface BackgroundMessages {
 	/** Saved only for the people the user chose to keep. */
 	activityKeep: { data: KeptUpdate & { userId: UserId }; answer: Nothing }
 	activityKept: { data: UserId; answer: KeptProfile | null }
+	/** Every saved profile by user id, for a backup. */
+	activityKeptExport: { data: Nothing; answer: Record<string, unknown> | null }
+	/** How many were added or changed. */
+	activityKeptImport: { data: Record<string, unknown>; answer: number | null }
 
 	/** By signed-in user id. These answer null when the database fails. */
 	spendingRefresh: { data: UserId; answer: Nothing | null }

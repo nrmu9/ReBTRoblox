@@ -120,6 +120,8 @@ export type ProfileChange =
 	| TextChange<"displayName">
 	| TextChange<"description">
 	| { field: "isBanned"; before: boolean; after: boolean }
+	/** Roblox answers for the count but not the list. */
+	| { field: "friendsHidden"; before: boolean; after: boolean }
 	/** The avatar images' addresses. */
 	| { field: "avatar"; before: string; after: string; items?: WornItems }
 	| { field: "groupJoined"; after: GroupRef }
@@ -320,6 +322,7 @@ const readChange = (json: Record<string, unknown>): StoredChange => {
 		case "description":
 			return { field, before: textOf(before), after: textOf(after) }
 		case "isBanned":
+		case "friendsHidden":
 			return { field, before: !!before, after: !!after }
 		case "avatar": {
 			const items = json["items"]

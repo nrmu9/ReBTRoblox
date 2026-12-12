@@ -115,6 +115,8 @@ const changeSummary = (event: ProfileChangeEvent): string => {
 			return `Unfavorited ${event.before.name}`
 		case "friends":
 			return `Friends ${event.before} → ${event.after}`
+		case "friendsHidden":
+			return event.after ? "Hid their friend list" : "Showed their friend list"
 		case "followers":
 			return `Followers ${event.before} → ${event.after}`
 		case "followings":

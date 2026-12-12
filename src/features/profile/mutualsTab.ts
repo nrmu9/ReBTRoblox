@@ -4,7 +4,9 @@ import { friendsViewer } from "@/features/profile/viewer"
 import { html } from "@/dom/html"
 import { formatNumber } from "@/util"
 import { MUTUALS_HASH } from "@/features/profile/mutualFriends"
-import { getHeadshots, getMutualFriendIds } from "@/features/profile/social"
+import { getHeadshots, getMutualFriendIds, savedMutualIds } from "@/features/profile/social"
+import { friendListHidden } from "@/api/helpers"
+import { savedOn } from "@/features/activity/keptView"
 import { robloxPager } from "@/ui/legacyPager"
 import { presence, users as userCache } from "@/api/cache"
 import type { RobloxPresence, RobloxUser } from "@/api/helpers"
@@ -95,19 +97,34 @@ const renderPane = async (pane: Element, me: UserId, userId: UserId) => {
 
 	pane.replaceChildren(section)
 
-	const ids = await getMutualFriendIds(me, userId)
 	const body = req(section, ".btr-mutuals-body")
+	let ids = await getMutualFriendIds(me, userId)
+	let note = ids ? "You have no friends in common" : "Couldn't load your friends in common"
+	let savedAt: number | null = null
+
+	if (!ids && (await friendListHidden(userId))) {
+		const saved = await savedMutualIds(me, userId)
+		ids = saved?.ids ?? null
+		savedAt = saved?.at ?? null
+		note = saved
+			? `Their friend list is hidden. You had no friends in common on ${savedOn(saved.at)}`
+			: "Their friend list is hidden, so friends in common can't be found"
+	}
 
 	if (!ids?.length) {
-		body.replaceChildren(
-			html`<div class="section-content-off">
-				${ids ? "You have no friends in common" : "Couldn't load your friends in common"}
-			</div>`,
-		)
+		body.replaceChildren(html`<div class="section-content-off">${note}</div>`)
 		return
 	}
 
 	req(section, "h2").textContent = `Mutual Friends (${formatNumber(ids.length)})`
+
+	if (savedAt !== null) {
+		req(section, ".friends-subtitle").after(
+			html`<div class="text-body-medium content-muted">
+				Their friend list is hidden. These are from the copy saved ${savedOn(savedAt)}
+			</div>`,
+		)
+	}
 
 	const [users, headshots, presences] = await Promise.all([
 		userCache.list(ids),

@@ -7,6 +7,7 @@ import {
 	earnedSince,
 	favoriteDiff,
 	friendDiff,
+	joinKept,
 	mergeKept,
 	newAtTop,
 	profileChanges,
@@ -214,4 +215,25 @@ test("past usernames add up, newest first, and each part keeps when it was last 
 	assert.deepEqual(later.names, { list: ["c", "b", "a"], at: 20 })
 	assert.deepEqual(later.bio, { text: "new", at: 20 })
 	assert.deepEqual(mergeKept(later, { friends: [toUserId(5)] }, 30).names, later.names)
+})
+
+test("a restored backup keeps the newer copy of each part and adds up past usernames", () => {
+	const here = {
+		bio: { text: "now", at: 20 },
+		names: { list: ["b"], at: 20 },
+		friends: { ids: [toUserId(1)], at: 5 },
+	}
+	const backup = {
+		bio: { text: "then", at: 10 },
+		names: { list: ["a", "b"], at: 10 },
+		friends: { ids: [toUserId(2)], at: 15 },
+	}
+
+	assert.deepEqual(joinKept(here, backup), {
+		bio: here.bio,
+		names: { list: ["b", "a"], at: 20 },
+		friends: backup.friends,
+	})
+	assert.deepEqual(joinKept(undefined, backup), backup)
+	assert.deepEqual(joinKept(here, {}), here)
 })

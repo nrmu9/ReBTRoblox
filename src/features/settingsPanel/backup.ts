@@ -107,6 +107,9 @@ export const setupImport = (options: {
 						: "",
 					`added ${entriesOf(result.added)}`,
 					result.notesChanged ? `restored ${notesText(result.notesChanged)}` : "",
+					result.keptChanged
+						? `restored saved details of ${count(result.keptChanged)} ${result.keptChanged === 1 ? "person" : "people"}`
+						: "",
 					result.skipped ? `skipped ${count(result.skipped)} already here` : "",
 					result.invalid ? `${count(result.invalid)} couldn't be read` : "",
 				]

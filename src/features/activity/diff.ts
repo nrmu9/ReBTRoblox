@@ -59,7 +59,7 @@ export const favoriteDiff = (was: string[], now: string[], capped: boolean) => {
 }
 
 export const unwatchedSnapshot = (key: string, keep: Set<number>): boolean => {
-	const match = key.match(/^(?:badges|favorites|follows|friends|profile):(\d+)$/)
+	const match = key.match(/^(?:badges|favorites|follows|friends|friendsHidden|profile):(\d+)$/)
 	return !!match && !keep.has(Number(match[1]))
 }
 
@@ -183,4 +183,31 @@ export const mergeKept = (before: KeptProfile | undefined, update: KeptUpdate, a
 	}
 
 	return kept
+}
+
+const newer = <T extends { at: number }>(a: T | undefined, b: T | undefined) =>
+	!a ? b : !b ? a : b.at > a.at ? b : a
+
+/** For a restored backup. The newer of each part wins, and past usernames add up. */
+export const joinKept = (current: KeptProfile | undefined, incoming: KeptProfile): KeptProfile => {
+	const joined: KeptProfile = { ...current }
+	const bio = newer(current?.bio, incoming.bio)
+	const friends = newer(current?.friends, incoming.friends)
+	const names = newer(current?.names, incoming.names)
+
+	if (bio) {
+		joined.bio = bio
+	}
+
+	if (friends) {
+		joined.friends = friends
+	}
+
+	if (names) {
+		const other = names === current?.names ? incoming.names : current?.names
+		const extra = other?.list.filter((name) => !names.list.includes(name)) ?? []
+		joined.names = { list: [...names.list, ...extra], at: names.at }
+	}
+
+	return joined
 }

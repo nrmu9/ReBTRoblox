@@ -118,6 +118,7 @@ export interface TemplateState {
 	[key: `game:${number}`]: GameState
 	[key: `group:${number}`]: GroupState
 	[key: `kept:${number}`]: KeptProfile
+	[key: `friendsHidden:${number}`]: true
 }
 
 export interface ActivityState extends FixedState, TemplateState {}
@@ -388,6 +389,7 @@ const TEMPLATES: Array<[prefix: string, read: Reader<unknown>]> = [
 	["game:", readGame satisfies Reader<ActivityState[`game:${number}`]>],
 	["group:", readGroup satisfies Reader<ActivityState[`group:${number}`]>],
 	["kept:", readKept satisfies Reader<ActivityState[`kept:${number}`]>],
+	["friendsHidden:", ((value) => (value === true ? true : null)) satisfies Reader<true>],
 ]
 
 const readerOf = <K extends StateKey>(key: K): Reader<ActivityState[K]> | undefined => {

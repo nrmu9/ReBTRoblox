@@ -137,7 +137,6 @@ export interface BannedUser {
 	id: number
 	name: string
 	displayName: string
-	description: string
 	created: number | null
 	isBanned: boolean
 }
@@ -148,7 +147,6 @@ export const parseBannedUser = (user: UserDetails | null): BannedUser | null =>
 				id: user.id,
 				name: user.name,
 				displayName: user.displayName,
-				description: user.description,
 				created: time(user.created),
 				isBanned: user.isBanned,
 			}

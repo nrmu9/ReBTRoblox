@@ -34,7 +34,7 @@ import { quickRemoveFriendsFeature } from "@/features/social/quickRemove"
 import { sendRobuxProfileFeature } from "@/features/robux/sendRobux"
 import { friendCardSubplacesFeature, profileSubplaceFeature } from "@/features/social/subplace"
 import { profileHideMenuFeature } from "@/features/hiding/creatorMenus"
-import { keepFriendsFeature, keepProfileFeature } from "@/features/activity/keepPages"
+import { friendsPageFeature, keepProfileFeature } from "@/features/activity/keepPages"
 
 // Profile, friends, banned profile and account pages, run from js/pages/people.js. Each list starts in order.
 
@@ -79,7 +79,7 @@ export const friends = [
 	sortFriendsFeature,
 	labelFilterFeature,
 	friendCardLabelsFeature,
-	keepFriendsFeature,
+	friendsPageFeature,
 ] as const satisfies readonly Feature<string, "friends">[]
 
 export const bannedprofile = [bannedProfileFeature] as const satisfies readonly Feature<

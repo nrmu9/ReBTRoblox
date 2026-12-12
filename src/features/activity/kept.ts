@@ -4,9 +4,9 @@ import { everyMinute } from "@/platform/everyMinute"
 import { contentScript } from "@/platform/messaging"
 import { heldUntil } from "@/platform/rateLimit"
 import { SETTINGS } from "@/platform/settings"
-import { isFull } from "@/features/activity/store"
-import { getState, setState } from "@/features/activity/state"
-import { mergeKept, type KeptUpdate } from "@/features/activity/diff"
+import { isFull, openDb } from "@/features/activity/store"
+import { getState, readState, setState } from "@/features/activity/state"
+import { joinKept, mergeKept, type KeptUpdate } from "@/features/activity/diff"
 import { watchedIds } from "@/features/activity/lists"
 import { ownUser } from "@/features/activity/watch"
 import { DAY } from "@/util/time"
@@ -109,6 +109,36 @@ const tick = async () => {
 	}
 }
 
+const KEPT_KEYS = IDBKeyRange.bound("kept:", "kept:\uffff")
+
+const exportKept = async () => {
+	const store = (await openDb()).transaction("state").store("state")
+	const [keys, values] = await Promise.all([store.getAllKeys(KEPT_KEYS), store.getAll(KEPT_KEYS)])
+	return Object.fromEntries(keys.map((key, index) => [String(key).slice(5), values[index]]))
+}
+
+const importKept = async (entries: Record<string, unknown>) => {
+	let changed = 0
+
+	for (const [id, value] of Object.entries(entries)) {
+		const userId = Number(id)
+		const incoming = Number.isSafeInteger(userId) && userId > 0 && readState(`kept:${userId}`, value)
+
+		if (incoming) {
+			const key = `kept:${userId}` as const
+			const current = await getState(key)
+			const joined = joinKept(current, incoming)
+
+			if (JSON.stringify(joined) !== JSON.stringify(current)) {
+				await setState(key, joined)
+				changed++
+			}
+		}
+	}
+
+	return changed
+}
+
 export const startKeeping = (): void => {
 	everyMinute(() => void tick())
 
@@ -121,6 +151,12 @@ export const startKeeping = (): void => {
 					await keep(id, update)
 				}
 			})
+		},
+		activityKeptExport(_, respond) {
+			void exportKept().then(respond, () => respond(null))
+		},
+		activityKeptImport(entries, respond) {
+			void importKept(entries).then(respond, () => respond(null))
 		},
 		activityKept(userId, respond) {
 			void getState(`kept:${toUserId(userId)}`).then(
