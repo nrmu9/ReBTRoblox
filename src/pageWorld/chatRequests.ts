@@ -39,8 +39,11 @@ const HANDOFF = 30
 /** How long to give the other tabs to say what they have. */
 const ASK_WAIT = 150
 
-/** How long anything waits on another tab before asking Roblox itself. */
+/** How long a tab holds the lock at most. */
 const WAIT_LIMIT = 8000
+
+/** How long a tab waits for another tab's lock before asking Roblox itself. */
+const LOCK_WAIT = 2000
 
 /** Max answer age: some changes are never announced, like a chat read on another device. */
 const CEILING = 5 * MINUTE
@@ -441,8 +444,8 @@ export const shareChatRequests = () => {
 		xhr.getAllResponseHeaders = () => answer.headers
 		xhr.getResponseHeader = (name: string) => headers.get(String(name).toLowerCase()) ?? null
 
-		// Async, as a real answer would be, once the page is done sending.
-		setTimeout(() => {
+		// Async, as a real answer would be, once the page is done sending. Hidden tabs slow timers to a second.
+		queueMicrotask(() => {
 			xhr.dispatchEvent(new Event("readystatechange"))
 			xhr.dispatchEvent(new ProgressEvent("load"))
 			xhr.dispatchEvent(new ProgressEvent("loadend"))
@@ -558,13 +561,6 @@ export const shareChatRequests = () => {
 			return undefined
 		}
 
-		const kept = cache.get(shared.key)
-
-		if (usable(kept, requestedAt)) {
-			answerWith(xhr, request.url, kept.answer)
-			return undefined
-		}
-
 		const decide = async () => {
 			// Another tab may have answered while this one waited for the lock.
 			const now = cache.get(shared.key)
@@ -579,7 +575,8 @@ export const shareChatRequests = () => {
 				return
 			}
 
-			if (others.size && !seen.has(shared.key)) {
+			// A hidden tab's timers run a second late, which would hold every other tab up.
+			if (others.size && !seen.has(shared.key) && !document.hidden) {
 				const offered = await ask(shared.key)
 
 				if (offered && !outdated(offered)) {
@@ -592,15 +589,32 @@ export const shareChatRequests = () => {
 			await sendToRoblox(xhr, send, shared.key, shared.scope, shared.waits)
 
 			// Holds the lock briefly so the broadcast answer reaches the next waiting tab first.
-			await new Promise((resolve) => setTimeout(resolve, HANDOFF))
+			if (!document.hidden) {
+				await new Promise((resolve) => setTimeout(resolve, HANDOFF))
+			}
 		}
 
-		if (navigator.locks?.request) {
+		const start = () => {
+			const kept = cache.get(shared.key)
+
+			if (usable(kept, requestedAt)) {
+				answerWith(xhr, request.url, kept.answer)
+			} else {
+				locked()
+			}
+		}
+
+		const locked = () => {
+			if (!navigator.locks?.request) {
+				void decide()
+				return
+			}
+
 			let done = false
 			const release = new Promise<void>((resolve) => setTimeout(resolve, WAIT_LIMIT))
 
 			navigator.locks
-				.request(`btr-chat:${shared.key}`, () =>
+				.request(`btr-chat:${shared.key}`, { signal: AbortSignal.timeout(LOCK_WAIT) }, () =>
 					Promise.race([
 						decide().finally(() => {
 							done = true
@@ -613,9 +627,10 @@ export const shareChatRequests = () => {
 						void decide()
 					}
 				})
-		} else {
-			void decide()
 		}
+
+		// The realtime client may tell the chat of a new message before telling this file.
+		queueMicrotask(start)
 
 		// Answered later, from the cache, another tab or Roblox.
 		return undefined
