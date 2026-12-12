@@ -13,6 +13,7 @@ import {
 	type UserNames,
 } from "@/features/activity/users"
 import { listIds, onList, watchedIds } from "@/features/activity/lists"
+import { SETTINGS } from "@/platform/settings"
 import { html } from "@/dom/html"
 import { clockFormat } from "@/util/clock"
 import { getRecentEvents, getWatchChecks, forceCheck, type ForceTarget } from "@/features/activity/data"
@@ -647,6 +648,12 @@ const addSettingsButton = (shell: Shell, reopen: () => void) => {
 
 type PanelTab = "recent" | "you" | "people" | "games" | "groups"
 
+const LIST_TABS = [
+	["profile.watchedUsers", "people"],
+	["profile.trackedGames", "games"],
+	["profile.trackedGroups", "groups"],
+] as const satisfies ReadonlyArray<readonly [string, PanelTab]>
+
 export const openActivityPanel = (ownUserId: UserId | null, firstTab: PanelTab = "recent"): void => {
 	let current = firstTab
 
@@ -697,6 +704,19 @@ export const openActivityPanel = (ownUserId: UserId | null, firstTab: PanelTab =
 			load()
 		},
 	})
+
+	// A dialog opened from a tab can change who is on its list.
+	for (const [setting, tab] of LIST_TABS) {
+		shell.onClose(
+			SETTINGS.onChange(setting, () => {
+				shell.panels[tab].replaceChildren()
+
+				if (current === tab) {
+					shell.selectTab(tab)
+				}
+			}),
+		)
+	}
 
 	setUpCheckAll(shell.action, shell.onClose)
 	addSettingsButton(shell, () => openActivityPanel(ownUserId, current))
