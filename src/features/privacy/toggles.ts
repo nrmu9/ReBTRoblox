@@ -8,6 +8,7 @@ import { SETTINGS } from "@/platform/settings"
 import {
 	readPrivacy,
 	saveError,
+	savesWithV2,
 	valueLabel,
 	type PrivacyKey,
 	type PrivacyState,
@@ -62,8 +63,11 @@ const isOpen = () => !!menu
 const stateOf = (key: PrivacyKey) => states?.find((state) => state.key === key)
 
 const load = async () => {
-	const json = await orNull(api.account.privacyOptions())
-	const read = json ? readPrivacy(json) : []
+	const [json, subset] = await Promise.all([
+		orNull(api.account.privacyOptions()),
+		orNull(api.account.privacyOptionsSubset()),
+	])
+	const read = json || subset ? readPrivacy({ ...subset, ...json }) : []
 
 	loadFailed = !read.length && !states
 
@@ -83,7 +87,7 @@ const load = async () => {
 
 const post = async (key: PrivacyKey, value: string): Promise<string | null> => {
 	try {
-		await api.account.setPrivacy({ key, value })
+		await api.account.setPrivacy({ key, value, v2: savesWithV2(key) })
 		return null
 	} catch (err) {
 		if (!isApiError(err)) {

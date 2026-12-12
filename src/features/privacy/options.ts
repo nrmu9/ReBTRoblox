@@ -27,21 +27,13 @@ export const PRIVACY_SETTINGS = [
 	{ key: "whoCanJoinMeInExperiences", title: "Who can join you", labels: JOIN_AUDIENCE },
 	{ key: "privateServerPrivacy", title: "Private server invites", labels: AUDIENCE },
 	{ key: "whoCanSeeMyInventory", title: "Inventory visibility", labels: AUDIENCE },
-	// Their values weren't seen yet, so unknown ones are kept rather than dropped.
-	{ key: "whoCanSeeMyAboutSection", title: "Bio visibility", labels: AUDIENCE, keepUnknown: true },
-	{
-		key: "whoCanSeeMyPastUsernames",
-		title: "Past usernames visibility",
-		labels: AUDIENCE,
-		keepUnknown: true,
-	},
-	{ key: "whoCanSeeMyFriendsList", title: "Friend list visibility", labels: AUDIENCE, keepUnknown: true },
-] as const satisfies readonly {
-	key: string
-	title: string
-	labels: Record<string, string>
-	keepUnknown?: boolean
-}[]
+	{ key: "whoCanSeeMyAboutSection", title: "Bio visibility", labels: AUDIENCE, v2: true },
+	{ key: "whoCanSeeMyPastUsernames", title: "Past usernames visibility", labels: AUDIENCE, v2: true },
+	{ key: "whoCanSeeMyFriendsList", title: "Friend list visibility", labels: AUDIENCE, v2: true },
+] as const satisfies readonly { key: string; title: string; labels: Record<string, string>; v2?: true }[]
+
+export const savesWithV2 = (key: PrivacyKey) =>
+	PRIVACY_SETTINGS.some((setting) => setting.key === key && "v2" in setting)
 
 export type PrivacyKey = (typeof PRIVACY_SETTINGS)[number]["key"]
 
@@ -92,12 +84,15 @@ export const lockReason = (requirement: string | undefined, key?: PrivacyKey): s
 	return LOCK_REASONS[requirement] ?? CANT_CHANGE
 }
 
-const spaced = (value: string) => value.replace(/([a-z])([A-Z])/g, "$1 $2")
-
 export const valueLabel = (key: PrivacyKey, value: string): string => {
 	const labels: Record<string, string> =
 		PRIVACY_SETTINGS.find((setting) => setting.key === key)?.labels ?? {}
-	return labels[value] ?? spaced(value)
+	return labels[value] ?? value.replace(/([a-z])([A-Z])/g, "$1 $2")
+}
+
+const requirementOf = ({ requirement, requiredActions }: PrivacySetting["options"][number]) => {
+	const [action] = requiredActions ?? []
+	return requirement ?? (action === undefined ? undefined : typeof action === "string" ? action : "")
 }
 
 /** Skips settings Roblox leaves out or sends without a value. */
@@ -112,24 +107,17 @@ export const readPrivacy = (settings: Readonly<Record<string, PrivacySetting>>):
 
 		const labels: Record<string, string> = setting.labels
 		const offered = new Map(
-			entry.options.map((option) => [option.option.optionValue, option.requirement]),
+			entry.options.map((option) => [option.option.optionValue, requirementOf(option)]),
 		)
 
-		const unknown =
-			"keepUnknown" in setting
-				? [...offered.keys()]
-						.filter((choice) => !(choice in labels))
-						.map((choice): [string, string] => [choice, spaced(choice)])
-				: []
-
-		// Keeps the labels' order, which follows Roblox's page. Other values are dropped unless kept above.
-		const choices = [...Object.entries(labels).filter(([choice]) => offered.has(choice)), ...unknown].map(
-			([choice, label]) => ({
+		// Keeps the labels' order, which follows Roblox's page. Values without a label are dropped.
+		const choices = Object.entries(labels)
+			.filter(([choice]) => offered.has(choice))
+			.map(([choice, label]) => ({
 				value: choice,
 				label,
 				locked: choice === value ? null : lockReason(offered.get(choice), setting.key),
-			}),
-		)
+			}))
 
 		const others = choices.filter((choice) => choice.value !== value)
 		const open = others.some((choice) => !choice.locked)

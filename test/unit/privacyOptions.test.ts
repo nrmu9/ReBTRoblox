@@ -48,24 +48,41 @@ test("each setting reads its value, and the values Roblox offers in its order", 
 	)
 })
 
-test("profile visibility settings keep values without a label", () => {
-	const [bio, friends] = privacyOf({
-		whoCanSeeMyFriendsList: {
-			currentValue: "Friends",
-			options: [option("AllUsers"), option("Friends"), option("FriendsAndGroups")],
-		},
-		whoCanSeeMyAboutSection: { currentValue: "NoOne", options: [option("NoOne"), option("AllUsers")] },
+test("the v2 subset's settings read their required actions", () => {
+	const action = (value: string, requiredActions: unknown[] = []) => ({
+		option: { optionValue: value },
+		requiredActions,
 	})
+	const [bio, friends] = readPrivacy(
+		endpointOf("account.privacyOptionsSubset").parse({
+			whoCanSeeMyFriendsList: {
+				currentValue: "NoOne",
+				options: [action("AllUsers", ["ParentalConsent"]), action("TrustedFriends"), action("NoOne")],
+			},
+			whoCanSeeMyAboutSection: {
+				currentValue: "NoOne",
+				options: [action("AllUsers"), action("FriendsAndFollowing"), action("NoOne")],
+			},
+		}) ?? {},
+	)
 
 	assert.equal(bio?.title, "Bio visibility")
 	assert.deepEqual(
-		bio?.choices.map((choice) => choice.label),
-		["Everyone", "No one"],
+		bio?.choices.map((choice) => [choice.label, choice.locked]),
+		[
+			["Everyone", null],
+			["Friends & people I follow", null],
+			["No one", null],
+		],
 	)
 	assert.equal(friends?.title, "Friend list visibility")
 	assert.deepEqual(
-		friends?.choices.map((choice) => choice.label),
-		["Everyone", "Friends", "Friends And Groups"],
+		friends?.choices.map((choice) => [choice.value, choice.locked]),
+		[
+			["AllUsers", "Needs a parent's permission"],
+			["TrustedFriends", null],
+			["NoOne", null],
+		],
 	)
 })
 

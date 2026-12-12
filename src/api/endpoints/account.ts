@@ -1,11 +1,21 @@
-import { dict, list, opt, shape, str, type Read } from "@/api/check"
+import { dict, list, opt, present, shape, str, type Read } from "@/api/check"
 import { defineEndpoint, ignoreBody } from "@/api/endpoint"
 import type { PrivacyKey } from "@/features/privacy/options"
 import { looseUserId, type UserId } from "@/api/ids"
 
 const readPrivacySetting = shape({
 	currentValue: str,
-	options: opt(list(shape({ option: shape({ optionValue: str }), requirement: opt(str) })), []),
+	options: opt(
+		list(
+			shape({
+				option: shape({ optionValue: str }),
+				requirement: opt(str),
+				// The v2 subset lists what each value needs instead.
+				requiredActions: opt(list(present)),
+			}),
+		),
+		[],
+	),
 })
 
 export type PrivacySetting = Read<typeof readPrivacySetting>
@@ -32,12 +42,20 @@ export const account = {
 		parse: dict(readPrivacySetting),
 	}),
 
+	// Newer settings, like who can see your bio, are only here.
+	privacyOptionsSubset: defineEndpoint({
+		url: () => "https://apis.roblox.com/user-settings-api/v2/user-settings/settings-and-options-subset",
+		parse: dict(readPrivacySetting),
+	}),
+
 	setPrivacy: defineEndpoint({
 		method: "POST",
 		write: true,
 		what: "change a privacy setting",
-		url: () => USER_SETTINGS,
-		body: (p: { key: PrivacyKey; value: string }) => ({ [p.key]: p.value }),
+		// v1 answers 200 for the newer settings but leaves them unchanged.
+		url: (p: { key: PrivacyKey; value: string; v2?: boolean }) =>
+			p.v2 ? USER_SETTINGS.replace("/v1/", "/v2/") : USER_SETTINGS,
+		body: (p: { key: PrivacyKey; value: string; v2?: boolean }) => ({ [p.key]: p.value }),
 		parse: ignoreBody,
 	}),
 

@@ -8,7 +8,7 @@ export const NOTES: Release[] = [
 		notes: [
 			{
 				title: "Hidden profile details",
-				text: "Roblox now lets people hide their bio, past usernames and friend list. ReBTRoblox saves them for people you watch and your friends, and shows the saved copy once they're hidden. Past usernames are saved when a friend renames. Watched people's Changes note when they hide their friend list. Choose whose to keep in Activity. The Privacy menu in the top bar gets the same three settings for your own profile once Roblox turns them on for your account.",
+				text: "Roblox now lets people hide their bio, past usernames and friend list. ReBTRoblox saves them for people you watch and your friends, and shows the saved copy once they're hidden. Past usernames are saved when a friend renames. Watched people's Changes note when they hide their friend list. Choose whose to keep in Activity. The Privacy menu in the top bar now has these three settings for your own profile.",
 				page: "activity",
 			},
 			{
