@@ -25,7 +25,7 @@ export interface CommunityCard extends Community {
 export const addCommunityControls = (
 	header: Element,
 	cards: () => readonly CommunityCard[],
-	shown: (visible: HTMLElement[]) => void,
+	shown: () => void,
 ): void => {
 	if (header.querySelector(".btr-community-tools")) {
 		return
@@ -46,20 +46,12 @@ export const addCommunityControls = (
 	let sort: Dropdown<CommunitySort> | null = null
 
 	const apply = () => {
-		const ordered = sortCommunities(cards(), sort?.value() ?? "default")
-		const visible: HTMLElement[] = []
-
-		for (const card of ordered) {
-			const show = matchesFilter(card, filter.value)
-			card.element.classList.toggle("btr-community-hidden", !show)
+		for (const card of sortCommunities(cards(), sort?.value() ?? "default")) {
+			card.element.classList.toggle("btr-community-hidden", !matchesFilter(card, filter.value))
 			card.element.parentElement?.append(card.element)
-
-			if (show) {
-				visible.push(card.element)
-			}
 		}
 
-		shown(visible)
+		shown()
 	}
 
 	on(filter, "input", apply)
