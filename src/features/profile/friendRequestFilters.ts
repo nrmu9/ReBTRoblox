@@ -641,11 +641,10 @@ const attach = (header: Element, signal: AbortSignal) => {
 		}
 
 		syncing = true
-		const token = run
 		void schedule(async () => {
 			while (dirty) {
 				dirty = false
-				await sync(token)
+				await sync(run)
 			}
 		}).finally(() => {
 			syncing = false
@@ -672,8 +671,6 @@ const attach = (header: Element, signal: AbortSignal) => {
 		verified = new Set()
 		checked.clear()
 		page = 1
-		dirty = false
-		syncing = false
 
 		if (
 			!list.querySelector(".btr-request-card:not(.btr-request-placeholder)") ||

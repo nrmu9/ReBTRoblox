@@ -149,6 +149,11 @@ export const serversFunctions = {
 				throw new TypeError("Not a page of servers")
 			}
 
+			// Its cursor and servers belong to an order Roblox has since left.
+			if (serversUrl(placeId, cursor) !== url) {
+				return json
+			}
+
 			pagesData[largePageIndex] = json
 
 			const maxServer = (largePageIndex - 1) * largePageSize + json.data.length
