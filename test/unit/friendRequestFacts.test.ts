@@ -27,7 +27,7 @@ const request = (id: number, extra: Partial<FriendRequest> = {}): FriendRequest 
 	userId: toUserId(id),
 	sentAt: NOW - id * DAY,
 	origin: null,
-	fromExperience: false,
+	universeId: null,
 	mutuals: 0,
 	...extra,
 })
@@ -57,10 +57,10 @@ test("requests give who sent them, when, from where and mutual friends", () => {
 			// Chicago's 10:00 in November is 16:00 UTC.
 			sentAt: Date.parse("2026-11-20T16:00:00.000Z"),
 			origin: 2,
-			fromExperience: true,
+			universeId: 2753915549,
 			mutuals: 2,
 		},
-		{ userId: 261, sentAt: null, origin: null, fromExperience: false, mutuals: 0 },
+		{ userId: 261, sentAt: null, origin: null, universeId: null, mutuals: 0 },
 	])
 	assert.deepEqual(requestsOf(null), [])
 	assert.deepEqual(requestsOf({ data: "x" }), [])

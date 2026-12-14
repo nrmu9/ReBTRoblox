@@ -14,6 +14,10 @@ import {
 	loadAllRequests,
 	loadJoinDates,
 	loadNames,
+	onRequestsChanged,
+	requestEnd,
+	requestsVersion,
+	type RequestEnd,
 	type RequesterName,
 } from "@/features/profile/friendRequests"
 import {
@@ -23,13 +27,21 @@ import {
 	ORIGIN_CHOICES,
 	viewRequests,
 	type FriendRequest,
+	type RequestFacts,
 	type RequestSort,
 	type RequestView,
 } from "@/features/profile/friendRequestFacts"
 import { on } from "@/dom/events"
 import { req, find } from "@/dom/query"
+import { robloxPager } from "@/ui/legacyPager"
+import { games, presence } from "@/api/cache"
+import { Presence } from "@/api/enums"
+import type { GameDetails } from "@/api/endpoints/games"
+import type { RobloxPresence } from "@/api/helpers"
+import type { UserId } from "@/api/ids"
 
-const PAGE_SIZE = 36
+// As many as Roblox's own list shows on a page.
+const PAGE_SIZE = 18
 
 const CHIP =
 	"relative clip group/interactable focus-visible:outline-focus cursor-pointer flex justify-center items-center radius-circle stroke-none padding-left-medium padding-right-medium height-800 text-label-medium gap-xsmall"
@@ -184,8 +196,54 @@ const toggleChip = (label: string, current: () => boolean, flip: () => void) => 
 
 const mutualText = (count: number) => `${formatNumber(count)} mutual friend${count === 1 ? "" : "s"}`
 
-const makeCard = (request: FriendRequest, name: RequesterName | undefined, image: string | undefined) => {
+const END_TEXT: Record<RequestEnd, string> = {
+	accepted: "Accepted",
+	ignored: "Ignored",
+	ended: "No longer pending",
+}
+
+const STATUS_ICONS: Record<number, string> = {
+	[Presence.Online]: "online icon-online",
+	[Presence.InGame]: "game icon-game",
+	[Presence.InStudio]: "studio icon-studio",
+}
+
+interface CardFacts {
+	names: ReadonlyMap<number, RequesterName>
+	images: ReadonlyMap<number, string>
+	presences: ReadonlyMap<number, RobloxPresence>
+	experiences: ReadonlyMap<number, GameDetails>
+}
+
+/** What a page of cards shows besides the requests themselves. */
+const loadCardFacts = async (page: readonly FriendRequest[]): Promise<CardFacts> => {
+	const ids = page.map((request) => request.userId)
+	const universes = page.flatMap((request) => (request.universeId === null ? [] : [request.universeId]))
+
+	const [images, names, presences, experiences] = await Promise.all([
+		getHeadshots(ids, "150x150"),
+		loadNames(ids),
+		presence.list(ids).catch(() => []),
+		universes.length ? games.list(universes).catch(() => []) : [],
+	])
+
+	return {
+		names,
+		images,
+		presences: new Map(presences.map((found) => [found.userId, found])),
+		experiences: new Map(experiences.map((game) => [game.id, game])),
+	}
+}
+
+const showEnd = (buttons: Element, how: RequestEnd) =>
+	buttons.replaceChildren(html`<span class="text-label btr-request-answered">${END_TEXT[how]}</span>`)
+
+/** Roblox's own request card, except a deleted account still links to its profile. */
+const makeCard = (request: FriendRequest, facts: CardFacts) => {
 	const profile = `/users/${request.userId}/profile`
+	const name = facts.names.get(request.userId)
+	// Roblox answers nothing about a deleted account.
+	const deleted = !name
 	const card = html`<li class="list-item avatar-card btr-request-card">
 		<div class="avatar-card-container">
 			<div class="avatar-card-content">
@@ -193,15 +251,16 @@ const makeCard = (request: FriendRequest, name: RequesterName | undefined, image
 					<a href="${profile}" class="avatar-card-link">
 						<span class="thumbnail-2d-container avatar-card-image"></span>
 					</a>
+					<div class="avatar-status"></div>
 				</div>
 				<div class="avatar-card-caption">
 					<span>
 						<div class="avatar-name-container">
 							<a href="${profile}" class="text-overflow avatar-name"
-								>${name?.displayName ?? "Unavailable"}</a
+								>${name?.displayName ?? "Account Deleted"}</a
 							>
 						</div>
-						<div class="avatar-card-label">@${name?.name ?? "Unavailable"}</div>
+						<div class="avatar-card-label">@${name?.name ?? "Account Deleted"}</div>
 					</span>
 				</div>
 			</div>
@@ -212,15 +271,22 @@ const makeCard = (request: FriendRequest, name: RequesterName | undefined, image
 		</div>
 	</li>`
 
+	card.id = String(request.userId)
 	card.dataset["userId"] = String(request.userId)
 
 	// Roblox's own cards show its broken picture for a user it won't draw.
 	const picture = req(card, ".avatar-card-image")
+	const image = facts.images.get(request.userId)
 
 	if (image) {
 		picture.append(html`<img src="${image}" alt="" />`)
 	} else {
 		picture.classList.add("icon-broken")
+	}
+
+	const icon = STATUS_ICONS[facts.presences.get(request.userId)?.userPresenceType ?? Presence.Offline]
+	if (icon) {
+		req(card, ".avatar-status").append(html`<span class="${icon}"></span>`)
 	}
 
 	if (name?.verified) {
@@ -229,27 +295,53 @@ const makeCard = (request: FriendRequest, name: RequesterName | undefined, image
 		)
 	}
 
+	if (deleted) {
+		req(card, ".avatar-card-caption > span").append(html`<div class="avatar-card-label">Inactive</div>`)
+	}
+
+	// One footer like Roblox's: mutual friends first, then the experience it came from.
+	const experience = request.universeId === null ? null : facts.experiences.get(request.universeId)
+	const caption = req(card, ".avatar-card-caption")
+
 	if (request.mutuals > 0) {
-		req(card, ".avatar-card-caption").append(
+		caption.append(
 			html`<div class="avatar-card-footer avatar-card-label">
-				<span class="mutual-friends-tooltip-label">${mutualText(request.mutuals)}</span>
+				<span class="tooltip-container"
+					><span class="mutual-friends-tooltip-label">${mutualText(request.mutuals)}</span></span
+				>
 			</div>`,
 		)
+	} else if (experience) {
+		const footer = html`<div class="avatar-card-footer avatar-card-label"></div>`
+		footer.append(
+			"Sent from ",
+			html`<a href="/games/${experience.rootPlaceId}" class="text-link avatar-card-footer-link"
+				>${experience.name}</a
+			>`,
+		)
+		caption.append(footer)
 	}
 
 	labelRequestCard(card, request)
 
 	const buttons = req(card, ".avatar-card-btns")
+	const ended = requestEnd(request.userId)
+
+	if (ended) {
+		showEnd(buttons, ended)
+		return card
+	}
+
+	// A deleted account can't become a friend, but its request can still be cleared.
+	req<HTMLButtonElement>(buttons, ".accept-friend").disabled = deleted
+
 	const answer = async (accept: boolean) => {
 		buttons.querySelectorAll("button").forEach((button) => (button.disabled = true))
 		find(buttons, ":scope > .btr-request-answered")?.remove()
 
-		if (await answerRequest(request.userId, accept)) {
-			buttons.replaceChildren(
-				html`<span class="text-label btr-request-answered">${accept ? "Accepted" : "Ignored"}</span>`,
-			)
-		} else {
+		if (!(await answerRequest(request.userId, accept))) {
 			buttons.querySelectorAll("button").forEach((button) => (button.disabled = false))
+			req<HTMLButtonElement>(buttons, ".accept-friend").disabled = deleted
 			buttons.prepend(html`<span class="text-error btr-request-answered">Something went wrong</span>`)
 		}
 	}
@@ -260,17 +352,42 @@ const makeCard = (request: FriendRequest, name: RequesterName | undefined, image
 	return card
 }
 
+/** Holds a card's place while the requests load, so the page doesn't jump when they arrive. */
+const placeholderCard = () => {
+	const card = html`<li class="list-item avatar-card btr-request-card btr-request-placeholder">
+		<div class="avatar-card-container">
+			<div class="avatar-card-content">
+				<div class="avatar avatar-card-fullbody">
+					<span class="thumbnail-2d-container avatar-card-image"></span>
+				</div>
+				<div class="avatar-card-caption"><span></span></div>
+			</div>
+			<div class="avatar-card-btns">
+				<button type="button" class="btn-secondary-md btn-min-width" disabled>Ignore</button>
+			</div>
+		</div>
+	</li>`
+	card.setAttribute("aria-hidden", "true")
+	return card
+}
+
 const contentOf = (bar: Element) => bar.closest(".friends-content")
 
 const showNative = (content: Element | null) => {
 	content?.classList.remove("btr-requests-filtered")
 	content
-		?.querySelectorAll(".btr-request-results, .btr-request-more")
+		?.querySelectorAll(".btr-request-results, .btr-request-pager")
 		.forEach((element) => element.remove())
 }
 
+const onRequestsTab = () => location.hash.includes("friend-requests")
+
 const attach = (header: Element, signal: AbortSignal) => {
-	if (header.parentElement?.querySelector(".btr-request-filters")) {
+	// Trusted friend requests are a list of their own above this one.
+	if (
+		header.closest(".trusted-friend-requests-section") ||
+		header.parentElement?.querySelector(".btr-request-filters")
+	) {
 		return
 	}
 
@@ -279,41 +396,89 @@ const attach = (header: Element, signal: AbortSignal) => {
 		<span class="btr-request-status text-body-medium content-muted" role="status"></span>
 	</div>`
 	const status = req(bar, ".btr-request-status")
+	const list = html`<ul class="hlist avatar-cards btr-request-results"></ul>`
+	let ready = false
+	// The pager asks for its first page as it's made, before there's anything to show.
+	const pager = robloxPager({ pages: 1, show: (page) => ready && void showPage(page, run, true) })
+	pager.classList.add("btr-request-pager")
+
 	let run = 0
-	let matches: FriendRequest[] = []
-	let shown = 0
+	let built = -1
+	// The view in order. Answered requests keep their place until the view is built again.
+	let entries: FriendRequest[] = []
+	let facts: RequestFacts = { joined: new Map(), verified: new Set() }
+	let all = 0
+	let page = 1
+	let shown: string | null = null
 
-	const showMore = async (list: Element, more: HTMLButtonElement, token: number) => {
-		const page = matches.slice(shown, shown + PAGE_SIZE)
-		shown += page.length
-		more.disabled = true
+	const pendingCount = (requests: readonly FriendRequest[]) =>
+		requests.filter((request) => !requestEnd(request.userId)).length
 
-		const ids = page.map((request) => request.userId)
-		const [images, names] = await Promise.all([getHeadshots(ids, "150x150"), loadNames(ids)])
+	const updateStatus = () => {
+		const left = pendingCount(entries)
+		status.textContent = isDefaultView(view)
+			? `${formatNumber(left)} request${left === 1 ? "" : "s"}`
+			: left
+				? `${formatNumber(left)} of ${formatNumber(all)}`
+				: "No requests match"
+	}
+
+	const pages = () => Math.max(1, Math.ceil(entries.length / PAGE_SIZE))
+
+	const showPage = async (to: number, token = run, paged = false) => {
+		page = Math.min(Math.max(1, to), pages())
+		pager.setPages(pages())
+		pager.setPage(page)
+
+		const slice = entries.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
+		const key = slice.map((request) => request.userId).join()
+		const cardFacts = await loadCardFacts(slice)
 
 		if (token !== run || !list.isConnected) {
 			return
 		}
 
-		for (const request of page) {
-			list.append(makeCard(request, names.get(request.userId), images.get(request.userId)))
+		shown = key
+		list.replaceChildren(...slice.map((request) => makeCard(request, cardFacts)))
+
+		// Paged from the pager below, so the new page starts at the top.
+		const top = list.getBoundingClientRect().top
+		const header = document.querySelector("#header")?.getBoundingClientRect().bottom ?? 0
+		if (paged && top < header) {
+			window.scrollBy(0, top - header - 12)
 		}
 
-		more.disabled = false
-		more.hidden = shown >= matches.length
+		// The next page is ready by the time it's asked for.
+		const next = entries.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE)
+		if (next.length) {
+			void loadCardFacts(next).catch(() => {})
+		}
 	}
 
-	const apply = async () => {
+	const build = async () => {
 		const token = ++run
 		const content = contentOf(bar)
-		showNative(content)
 		reset.hidden = isDefaultView(view)
 
-		if (isDefaultView(view) || !content) {
-			status.textContent = ""
+		if (!content || !onRequestsTab()) {
 			return
 		}
 
+		content.classList.add("btr-requests-filtered")
+		content.append(list, pager)
+		shown = null
+
+		// As many places as Roblox's own first page fills.
+		if (!list.querySelector(".btr-request-card:not(.btr-request-placeholder)")) {
+			const listed = Number(
+				/\d+/.exec(content.querySelector(".request-tab-header h2")?.textContent ?? "")?.[0],
+			)
+			const places = Number.isFinite(listed) && listed > 0 ? Math.min(listed, PAGE_SIZE) : PAGE_SIZE
+			list.replaceChildren(...Array.from({ length: places }, placeholderCard))
+			pager.setPages(1)
+		}
+
+		const version = requestsVersion()
 		status.textContent = "Loading requests…"
 		const requests = await loadAllRequests((count) => {
 			if (token === run && count) {
@@ -325,8 +490,15 @@ const attach = (header: Element, signal: AbortSignal) => {
 			return
 		}
 
+		// Ignore all emptied the list while it loaded.
+		if (version !== requestsVersion()) {
+			void build()
+			return
+		}
+
 		if (!requests) {
 			status.textContent = "Couldn't load your requests"
+			showNative(content)
 			return
 		}
 
@@ -349,27 +521,75 @@ const attach = (header: Element, signal: AbortSignal) => {
 		const verified = new Set<number>()
 		verifiedNames.forEach((name, userId) => name.verified && verified.add(userId))
 
-		matches = viewRequests(requests, view, { joined, verified }, Date.now())
-		shown = 0
-		status.textContent = matches.length
-			? `${formatNumber(matches.length)} of ${formatNumber(requests.length)}`
-			: "No requests match"
+		facts = { joined, verified }
+		all = requests.length
+		entries = viewRequests(requests, view, facts, Date.now())
+		built = version
+		updateStatus()
 
-		content.classList.add("btr-requests-filtered")
-		const list = html`<ul class="hlist avatar-cards btr-request-results"></ul>`
-		const more = html<HTMLButtonElement>`<button
-			type="button"
-			class="btn-control-md btr-request-more"
-			hidden
-		>
-			Show more
-		</button>`
-		on(more, "click", () => showMore(list, more, token))
-		content.append(list, more)
-
-		if (matches.length) {
-			await showMore(list, more, token)
+		if (!entries.length) {
+			list.replaceChildren()
+			pager.setPages(1)
+			return
 		}
+
+		await showPage(1, token)
+	}
+
+	// A request arrived or stopped being pending, here or anywhere else.
+	const refresh = async () => {
+		if (!list.isConnected || built === -1) {
+			return
+		}
+
+		if (built !== requestsVersion()) {
+			void build()
+			return
+		}
+
+		const token = run
+		const requests = await loadAllRequests()
+
+		if (token !== run || !requests) {
+			return
+		}
+
+		const listed = new Set(entries.map((request) => request.userId))
+		const arrived = requests.filter((request) => !listed.has(request.userId))
+
+		if (arrived.length) {
+			all = requests.length
+			entries = viewRequests([...entries, ...arrived], view, facts, Date.now())
+		}
+
+		updateStatus()
+		pager.setPages(pages())
+
+		const key = entries
+			.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
+			.map((request) => request.userId)
+			.join()
+
+		if (key !== shown) {
+			await showPage(page, token)
+			return
+		}
+
+		// Answered elsewhere while on this page.
+		list.querySelectorAll<HTMLElement>(".btr-request-card[data-user-id]").forEach((card) => {
+			const how = requestEnd(Number(card.dataset["userId"]) as UserId)
+			const buttons = card.querySelector(".avatar-card-btns")
+
+			if (how && buttons?.querySelector("button")) {
+				showEnd(buttons, how)
+			}
+		})
+	}
+
+	const apply = () => {
+		entries = []
+		built = -1
+		void build()
 	}
 
 	const chips = [
@@ -378,7 +598,7 @@ const attach = (header: Element, signal: AbortSignal) => {
 			() => view.sort,
 			(sort) => {
 				view = { ...view, sort }
-				void apply()
+				apply()
 			},
 		),
 		dropdownChip(
@@ -386,7 +606,7 @@ const attach = (header: Element, signal: AbortSignal) => {
 			() => view.origin,
 			(origin) => {
 				view = { ...view, origin }
-				void apply()
+				apply()
 			},
 		),
 		dropdownChip(
@@ -394,7 +614,7 @@ const attach = (header: Element, signal: AbortSignal) => {
 			() => view.accountDays,
 			(accountDays) => {
 				view = { ...view, accountDays }
-				void apply()
+				apply()
 			},
 		),
 		toggleChip(
@@ -402,7 +622,7 @@ const attach = (header: Element, signal: AbortSignal) => {
 			() => view.withMutuals,
 			() => {
 				view = { ...view, withMutuals: !view.withMutuals }
-				void apply()
+				apply()
 			},
 		),
 		toggleChip(
@@ -410,7 +630,7 @@ const attach = (header: Element, signal: AbortSignal) => {
 			() => view.verifiedOnly,
 			() => {
 				view = { ...view, verifiedOnly: !view.verifiedOnly }
-				void apply()
+				apply()
 			},
 		),
 	]
@@ -421,7 +641,7 @@ const attach = (header: Element, signal: AbortSignal) => {
 	on(reset, "click", () => {
 		view = { ...DEFAULT_VIEW }
 		chips.forEach((chip) => chip.update())
-		void apply()
+		apply()
 	})
 
 	reset.hidden = isDefaultView(view)
@@ -436,26 +656,30 @@ const attach = (header: Element, signal: AbortSignal) => {
 		}
 	}
 	document.addEventListener("pointerdown", outside, true)
+	const stopListening = onRequestsChanged(() => void refresh())
 
 	const cleanup = () => {
 		run++
 		closeMenus()
+		stopListening()
 		document.removeEventListener("pointerdown", outside, true)
 		window.removeEventListener("hashchange", switchTab)
 	}
 
-	// The tabs share one section, so the filtered list must not stay for another tab.
+	// The tabs share one section, so this list must not stay for another tab.
 	const switchTab = () => {
 		if (!bar.isConnected) {
 			cleanup()
-		} else if (!location.hash.includes("friend-requests")) {
+		} else if (!onRequestsTab()) {
 			run++
+			built = -1
 			showNative(contentOf(bar))
-		} else if (!isDefaultView(view)) {
-			void apply()
+		} else {
+			apply()
 		}
 	}
 
+	ready = true
 	window.addEventListener("hashchange", switchTab, { signal })
 	signal.addEventListener("abort", () => {
 		showNative(contentOf(bar))
@@ -463,9 +687,7 @@ const attach = (header: Element, signal: AbortSignal) => {
 		cleanup()
 	})
 
-	if (!isDefaultView(view)) {
-		void apply()
-	}
+	apply()
 }
 
 export const initRequestFilters = (signal: AbortSignal): void => {

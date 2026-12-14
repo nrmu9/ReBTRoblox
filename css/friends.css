@@ -77,26 +77,51 @@
 	}
 }
 
+/* Roblox's pager sits beside the section rather than in it. */
 .btr-requests-filtered > ul.avatar-cards:not(.btr-request-results),
-.btr-requests-filtered > .pager-holder,
-.btr-requests-filtered > .section-content-off {
-	display: none;
+.btr-requests-filtered > .section-content-off,
+.tab-pane:has(> .btr-requests-filtered) > .pager-holder {
+	/* Over the row layout below, which reaches Roblox's list too. */
+	display: none !important;
 }
 
-.btr-request-more {
-	display: block;
-	margin: 12px auto 0;
-
-	&[hidden] {
-		display: none;
-	}
-}
-
-/* Roblox's 120px plus our extra line, so every request card is as tall as the fullest. */
-#friends-web-app .friends-content:has(.btr-request-info) li.avatar-card .avatar-card-caption {
+/* Roblox's 120px plus our extra line, so most request cards are as tall as the fullest. */
+#friends-web-app
+	.friends-content:has(.btr-request-info, .btr-request-placeholder)
+	li.avatar-card
+	.avatar-card-caption {
 	min-height: 134px;
 	/* Roblox spaces the footer to the bottom, which leaves a gap where a missing line would be. */
 	justify-content: flex-start;
+}
+
+/* Floated cards of uneven height catch on each other and leave gaps. Rows line up instead. */
+#friends-web-app .friends-content:has(.request-tab-header) > ul.avatar-cards {
+	display: flex;
+	flex-wrap: wrap;
+
+	&::before,
+	&::after {
+		display: none;
+	}
+
+	& > li.avatar-card {
+		float: none;
+	}
+
+	& > li.avatar-card > .avatar-card-container {
+		display: flex;
+		flex-direction: column;
+		height: 100%;
+	}
+
+	& .avatar-card-btns {
+		margin-top: auto;
+	}
+}
+
+.btr-request-placeholder .avatar-card-container > * {
+	visibility: hidden;
 }
 
 .btr-request-card .avatar-card-btns:has(.btr-request-answered) {
