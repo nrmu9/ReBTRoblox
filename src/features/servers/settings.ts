@@ -3,7 +3,7 @@ import { readStringList } from "@/platform/settings/json"
 
 export const serverSettings = defineSettings("gamedetails", {
 	addServerPager: toggle(true),
-	showServerRegion: choice(["none", "ping", "region", "both", "combined"], "none"),
+	showServerRegion: choice(["none", "ping", "region", "both", "combined"], "both"),
 	serverTools: toggle(true),
 	serverList: toggle(true),
 	privateServerGrid: toggle(false),

@@ -234,7 +234,7 @@ test("a write from another tab applies without being saved back", async () => {
 	stop()
 
 	// Left out of the write, so back to the default.
-	assert.equal(SETTINGS.get("gamedetails.showServerRegion"), "none")
+	assert.equal(SETTINGS.get("gamedetails.showServerRegion"), "both")
 	assert.equal(SETTINGS.get("create.enabled"), true)
 	assert.deepEqual(SETTINGS.get("profile.watchedUsers"), [])
 	assert.equal(SETTINGS.get("profile.lastSeen"), false)
