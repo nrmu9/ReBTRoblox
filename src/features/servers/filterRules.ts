@@ -1,4 +1,6 @@
 import { DAY, HOUR } from "@/util/time"
+import type { ServerDetails } from "@/platform/messages"
+import { joinInfoOf, locationOf, regionLabel } from "@/features/servers/format"
 
 // No browser APIs, so the unit tests can use them.
 
@@ -73,4 +75,31 @@ export const uptimeOrder = (startedAts: ReadonlyArray<number | null>, choice: Up
 	const order = startedAts.map(() => ranked.length + 1)
 	ranked.forEach((entry, rank) => (order[entry.index] = rank + 1))
 	return order
+}
+
+/** What the filters above the server list ask for. latest is the newest version known. */
+export interface ServerFilter {
+	region: string
+	uptime: UptimeChoice
+	version: VersionChoice
+	latest: number
+}
+
+/** Whether only some servers pass. The uptime sorts only reorder. */
+export const isFiltering = (filter: ServerFilter): boolean =>
+	!!filter.region || !!UPTIME_RANGE[filter.uptime] || !!filter.version
+
+/** A server not looked up has no region, so choosing one hides it. */
+export const serverPasses = (
+	details: ServerDetails | null | undefined,
+	filter: ServerFilter,
+	now: number,
+): boolean => {
+	const info = joinInfoOf(details)
+
+	return (
+		(!filter.region || regionLabel(locationOf(details)) === filter.region) &&
+		uptimePasses(info?.startedAt, now, filter.uptime) &&
+		versionPasses(info?.placeVersion, filter.version, filter.latest)
+	)
 }

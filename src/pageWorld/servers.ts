@@ -17,8 +17,9 @@ import type { ServerCardProps } from "@/pageWorld/serverCards"
 import { fields, isElement, str } from "@/pageWorld/types"
 import type { ServerDetails } from "@/platform/messages"
 import { SECOND } from "@/util/time"
-import { isRateLimited } from "@/api/http"
+import { isRateLimited, parseRetryAfter } from "@/api/http"
 import { logCaught, shapeChanged, ShapeError } from "@/pageWorld/shape"
+import { isFiltering, serverPasses, type ServerFilter } from "@/features/servers/filterRules"
 
 interface Pager {
 	currentPage: number
@@ -28,6 +29,7 @@ interface Pager {
 	foundMaxPage?: boolean
 	hasMore?: boolean
 	updatingMaxPage?: boolean
+	filtering?: boolean
 }
 
 /** A page of games.roblox.com's public servers. */
@@ -61,6 +63,8 @@ export const serversFunctions = {
 	pagedServers: () => {
 		const largePageSize = 100
 		const pageSize = 12
+		const MAX_RETRIES = 4
+		const MAX_RETRY_WAIT = 15 * SECOND
 
 		const btrPager: Pager = {
 			currentPage: 1,
@@ -70,6 +74,8 @@ export const serversFunctions = {
 		}
 		const promises: Record<string, Promise<unknown>> = {}
 		const cursors: unknown[] = []
+		// Pages of 100 as loaded, kept for the filters until Roblox asks for the list again.
+		let pagesData: Record<number, ServerPage> = {}
 		// Set once Roblox's servers or list look different. The list goes back to Roblox's own paging.
 		let pagerBroken = false
 
@@ -104,21 +110,29 @@ export const serversFunctions = {
 			let promise = promises[url]
 
 			if (!promise) {
-				let numRetries = 0
+				// Jumping far ahead asks for several pages in a row, which Roblox soon refuses for a while.
+				// It also drops the odd request, which is worth asking again too.
+				const ask = async (tries: number): Promise<unknown> => {
+					const res = await fetch(url, { credentials: "include" }).catch(() => null)
 
-				const tryRetry = async (res: Response) => {
-					if (isRateLimited(res.status) && numRetries < 2) {
-						numRetries += 1
-						await delay(3 * SECOND)
-						return fetch(url, { credentials: "include" })
+					if (res?.ok) {
+						return res.json()
 					}
 
-					return res
+					const again = !res || isRateLimited(res.status) || res.status >= 500
+
+					if (!again || tries >= MAX_RETRIES) {
+						return null
+					}
+
+					const wait =
+						parseRetryAfter(res?.headers.get("retry-after"), Date.now()) ??
+						2 ** tries * 2 * SECOND
+					await delay(Math.min(wait, MAX_RETRY_WAIT))
+					return ask(tries + 1)
 				}
 
-				promise = promises[url] = fetch(url, { credentials: "include" })
-					.then(tryRetry)
-					.then((res): Promise<unknown> | null => (res.ok ? res.json() : null))
+				promise = promises[url] = ask(0)
 					.catch(() => null)
 					.finally(() => delete promises[url])
 			}
@@ -134,6 +148,8 @@ export const serversFunctions = {
 				shapeChanged("pagedServers", "servers page")
 				throw new TypeError("Not a page of servers")
 			}
+
+			pagesData[largePageIndex] = json
 
 			const maxServer = (largePageIndex - 1) * largePageSize + json.data.length
 			const maxPage = Math.max(1, Math.floor((maxServer - 1) / pageSize) + 1)
@@ -192,6 +208,7 @@ export const serversFunctions = {
 
 		const loadServers = async (placeId: number) => {
 			const largePages: Record<number, ServerPage> = {}
+			let fellBack = false
 
 			outer: while (true) {
 				const targetPage = btrPager.targetPage
@@ -209,7 +226,20 @@ export const serversFunctions = {
 					const json = largePages[largePageIndex]
 
 					if (!json) {
-						largePages[largePageIndex] = await loadLargePage(placeId, largePageIndex)
+						try {
+							largePages[largePageIndex] = await loadLargePage(placeId, largePageIndex)
+						} catch (err) {
+							// Short of a far page, the furthest one already reached is shown instead.
+							const reached = Math.floor((cursors.length * largePageSize) / pageSize)
+
+							if (pagerBroken || fellBack || reached < 1 || reached >= targetPage) {
+								throw err
+							}
+
+							fellBack = true
+							btrPager.targetPage = reached
+							btrPagerState.update()
+						}
 						continue outer
 					}
 
@@ -245,11 +275,199 @@ export const serversFunctions = {
 					)
 				}
 
-				if (!btrPager.updatingMaxPage) {
+				if (!btrPager.updatingMaxPage && !filtering()) {
 					void updateMaxPage(placeId, largeTo)
 				}
 
 				return result
+			}
+		}
+
+		const NO_FILTER: ServerFilter = { region: "", uptime: "", version: "", latest: 0 }
+		const LOOKUPS_AT_ONCE = 12
+		const LOOKUP_TIMEOUT = 20 * SECOND
+		const SHOW_PARTIAL_AFTER = 2.5 * SECOND
+
+		let filter = NO_FILTER
+		let latestRefresh: Refresh | null = null
+
+		/** How far the filters have read through the servers, and what passed. */
+		interface Scan {
+			matches: unknown[]
+			scanned: number
+			done: boolean
+		}
+
+		const freshScan = (): Scan => ({ matches: [], scanned: 0, done: false })
+		let scan = freshScan()
+
+		const detailsOf = (placeId: number, jobId: string): Promise<ServerDetails | null> => {
+			const known = globalServerRegions[jobId]
+
+			if (known) {
+				return Promise.resolve(known)
+			}
+
+			return new Promise((resolve) => {
+				const done = (details: ServerDetails | null) => {
+					clearTimeout(timer)
+					onRegionsChanged.delete(check)
+					resolve(details)
+				}
+				const check = () => {
+					const details = globalServerRegions[jobId]
+					if (details) {
+						done(details)
+					}
+				}
+				const timer = setTimeout(() => done(null), LOOKUP_TIMEOUT)
+
+				onRegionsChanged.add(check)
+				contentScript.send("getServerRegion", placeId, jobId)
+			})
+		}
+
+		const filtering = () => lookups && isFiltering(filter)
+
+		const progress = new Set<() => void>()
+		let scanning: Promise<void> | null = null
+		let scanWanted = 0
+
+		/** Looks servers up in order until enough pass or the list ends. */
+		const runScan = async (placeId: number) => {
+			const current = scan
+
+			while (true) {
+				if (scan !== current || current.matches.length >= scanWanted || current.done) {
+					break
+				}
+
+				const largePageIndex = Math.floor(current.scanned / largePageSize) + 1
+				let json: ServerPage
+
+				try {
+					json = pagesData[largePageIndex] ?? (await loadLargePage(placeId, largePageIndex))
+				} catch {
+					current.done = true
+					break
+				}
+
+				const offset = current.scanned - (largePageIndex - 1) * largePageSize
+				const batch = json.data.slice(offset, offset + LOOKUPS_AT_ONCE)
+				const details = await Promise.all(
+					batch.map((server) => {
+						const jobId = str(fields(server)?.["id"])
+						return jobId ? detailsOf(placeId, jobId) : null
+					}),
+				)
+
+				if (scan !== current) {
+					break
+				}
+
+				const now = Date.now()
+				batch.forEach((server, index) => {
+					if (serverPasses(details[index], filter, now)) {
+						current.matches.push(server)
+					}
+				})
+
+				current.scanned += batch.length
+
+				if (offset + batch.length >= json.data.length) {
+					if (json.nextPageCursor) {
+						current.scanned = largePageIndex * largePageSize
+					} else {
+						current.done = true
+					}
+				}
+
+				btrPager.maxPage = Math.max(1, Math.ceil(current.matches.length / pageSize))
+				btrPager.foundMaxPage = current.done
+				btrPager.hasMore = !current.done
+				btrPagerState.update()
+				progress.forEach((callback) => callback())
+			}
+
+			progress.forEach((callback) => callback())
+		}
+
+		const scanUntil = (placeId: number, count: number) => {
+			scanWanted = Math.max(scanWanted, count)
+			scanning ??= runScan(placeId).finally(() => (scanning = null))
+		}
+
+		/** Until the page is full, or after a moment has something to show. */
+		const waitForPage = (current: Scan, page: number) =>
+			new Promise<void>((resolve) => {
+				const started = Date.now()
+				const check = () => {
+					const full = current.matches.length >= page * pageSize || current.done || scan !== current
+					const some = current.matches.length > (page - 1) * pageSize
+
+					if (full || (some && Date.now() - started >= SHOW_PARTIAL_AFTER)) {
+						clearInterval(timer)
+						progress.delete(check)
+						resolve()
+					}
+				}
+				const timer = setInterval(check, 250)
+				progress.add(check)
+				check()
+			})
+
+		/** Pages through the servers that pass the filters, looking up only as many as a page needs. */
+		const loadFilteredServers = async (placeId: number): Promise<unknown[]> => {
+			while (true) {
+				if (!filtering()) {
+					return loadServers(placeId)
+				}
+
+				const current = scan
+				const targetPage = btrPager.targetPage
+
+				// Filling in the page already shown answers at once, so the pager isn't held up.
+				const filling =
+					targetPage === btrPager.currentPage &&
+					current.matches.length > (targetPage - 1) * pageSize
+
+				if (current.matches.length < targetPage * pageSize && !current.done) {
+					scanUntil(placeId, targetPage * pageSize)
+
+					if (!filling) {
+						await waitForPage(current, targetPage)
+					}
+
+					if (scan !== current || targetPage !== btrPager.targetPage) {
+						continue
+					}
+				}
+
+				const maxPage = Math.max(1, Math.ceil(current.matches.length / pageSize))
+
+				if (targetPage > maxPage) {
+					btrPager.targetPage = maxPage
+					continue
+				}
+
+				btrPager.currentPage = targetPage
+				btrPagerState.update()
+
+				// The page fills in as the rest of its servers are looked up.
+				if (current.matches.length < targetPage * pageSize && !current.done) {
+					const shown = current.matches.length
+					const grew = () => {
+						if (scan !== current || btrPager.currentPage !== targetPage) {
+							progress.delete(grew)
+						} else if (current.matches.length > shown || current.done) {
+							progress.delete(grew)
+							latestRefresh?.({ btrRefresh: true })
+						}
+					}
+					progress.add(grew)
+				}
+
+				return current.matches.slice((targetPage - 1) * pageSize, targetPage * pageSize)
 			}
 		}
 
@@ -258,6 +476,10 @@ export const serversFunctions = {
 			const options = fields(params)
 
 			if (!options?.["btrRefresh"]) {
+				// Roblox asked for the list again, so what the filters read is old.
+				pagesData = {}
+				scan = freshScan()
+
 				const sortOrder = options?.["sortOrder"] === "Asc" ? "Asc" : "Desc"
 				const orderBy = str(options?.["orderBy"]) ?? ""
 				const excludeFullGames = !!options?.["excludeFullGames"]
@@ -286,7 +508,7 @@ export const serversFunctions = {
 				btrPager.loading = true
 				btrPagerState.update()
 
-				const thisPromise = (getGameInstancesPromise = loadServers(placeId)
+				const thisPromise = (getGameInstancesPromise = loadFilteredServers(placeId)
 					.then(
 						(servers) => ({
 							data: {
@@ -311,11 +533,14 @@ export const serversFunctions = {
 
 		const btrPagerConstructor = ({ refreshGameInstances }: { refreshGameInstances: Refresh }) => {
 			const btrPager = reactHook.useGlobalState(btrPagerState)
+			latestRefresh = refreshGameInstances
 
 			const canPrev = !btrPager.loading && btrPager.currentPage > 1
 			const canNext =
 				!btrPager.loading &&
 				(!btrPager.foundMaxPage || btrPager.currentPage < (btrPager.maxPage ?? 2))
+			// Jumping far ahead while filtering would look up every server on the way.
+			const canLast = canNext && (!btrPager.filtering || !!btrPager.foundMaxPage)
 
 			const inputRef = React.useRef<HTMLInputElement>()
 
@@ -442,7 +667,7 @@ export const serversFunctions = {
 								},
 								btrPager.foundMaxPage
 									? `${btrPager.maxPage}`
-									: btrPager.maxPage > 1
+									: btrPager.maxPage > 1 || btrPager.hasMore
 										? `${btrPager.maxPage}+`
 										: "1",
 							),
@@ -476,15 +701,15 @@ export const serversFunctions = {
 							"button",
 							{
 								className: "btn-generic-last-page-sm",
-								disabled: !canNext,
+								disabled: !canLast,
 								onClick() {
-									if (!canNext) {
+									if (!canLast) {
 										return
 									}
-									btrPager.targetPage = Math.max(
-										btrPager.maxPage ?? 1,
-										btrPager.currentPage + 50,
-									)
+									// Past the end, so the list loads up to its real last page.
+									btrPager.targetPage = btrPager.foundMaxPage
+										? btrPager.maxPage
+										: Number.MAX_SAFE_INTEGER / pageSize
 									refreshGameInstances({ btrRefresh: true })
 								},
 							},
@@ -497,6 +722,19 @@ export const serversFunctions = {
 
 		const globalServerRegions: Record<string, ServerDetails> = {}
 		const onRegionsChanged = new Set<() => void>()
+
+		contentScript.listen("setServerFilter", (next) => {
+			filter = next
+			scan = freshScan()
+			btrPager.filtering = filtering()
+			btrPager.targetPage = 1
+			// The page count belongs to the old filter. Unfiltered it comes back as pages load.
+			btrPager.maxPage = 1
+			btrPager.foundMaxPage = false
+			btrPager.hasMore = false
+			btrPagerState.update()
+			latestRefresh?.({ btrRefresh: true })
+		})
 
 		contentScript.listen("setServerRegion", (jobId, details) => {
 			globalServerRegions[jobId] = details

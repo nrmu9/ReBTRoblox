@@ -1,7 +1,8 @@
 import { backgroundScript } from "@/platform/messaging"
 import { btrLocalStorage } from "@/platform/localStorage"
 import type { JoinLookup, ServerAddress, ServerDetails, ServerLocation } from "@/platform/messages"
-import { isUnitedStates, locationOf } from "@/features/servers/format"
+import { locationOf } from "@/features/servers/format"
+export { regionLabel } from "@/features/servers/format"
 import { HOUR, SECOND } from "@/util/time"
 import { JoinStatus } from "@/api/enums"
 
@@ -100,14 +101,16 @@ export const lookUpJoin = (lookup: JoinLookup): Promise<ServerDetails> =>
 		})
 	})
 
-/** Written the way the server cards write it, with states for the US. */
-export const regionLabel = (location: ServerLocation | null | undefined): string =>
-	location
-		? `${location.city}, ${isUnitedStates(location) ? location.region?.code : location.country.code}`
-		: ""
-
 export const getCachedServerLocation = (jobId: string): ServerLocation | null =>
 	locationOf(getCachedServerDetails(jobId)) ?? null
+
+const detailListeners = new Set<(details: ServerDetails) => void>()
+
+/** Every server looked up from now on, shown or not. */
+export const onServerDetails = (listener: (details: ServerDetails) => void, signal: AbortSignal): void => {
+	detailListeners.add(listener)
+	signal.addEventListener("abort", () => detailListeners.delete(listener), { once: true })
+}
 
 export const getServerDetails = (
 	placeId: number,
@@ -130,7 +133,9 @@ export const getServerDetails = (
 
 				if (gettingServerDetails[jobId] === promise) {
 					delete gettingServerDetails[jobId]
-					resolve(resolveServerDetails(details))
+					const resolved = resolveServerDetails(details)
+					resolve(resolved)
+					detailListeners.forEach((listener) => listener(resolved))
 				}
 			}
 
