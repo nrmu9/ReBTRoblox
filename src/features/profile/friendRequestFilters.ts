@@ -14,10 +14,10 @@ import {
 	loadAllRequests,
 	loadJoinDates,
 	loadNames,
+	loadProfileNames,
 	onRequestsChanged,
-	requestEnd,
+	requestsSoFar,
 	requestsVersion,
-	type RequestEnd,
 	type RequesterName,
 } from "@/features/profile/friendRequests"
 import {
@@ -27,7 +27,6 @@ import {
 	ORIGIN_CHOICES,
 	viewRequests,
 	type FriendRequest,
-	type RequestFacts,
 	type RequestSort,
 	type RequestView,
 } from "@/features/profile/friendRequestFacts"
@@ -38,7 +37,6 @@ import { games, presence } from "@/api/cache"
 import { Presence } from "@/api/enums"
 import type { GameDetails } from "@/api/endpoints/games"
 import type { RobloxPresence } from "@/api/helpers"
-import type { UserId } from "@/api/ids"
 
 // As many as Roblox's own list shows on a page.
 const PAGE_SIZE = 18
@@ -196,12 +194,6 @@ const toggleChip = (label: string, current: () => boolean, flip: () => void) => 
 
 const mutualText = (count: number) => `${formatNumber(count)} mutual friend${count === 1 ? "" : "s"}`
 
-const END_TEXT: Record<RequestEnd, string> = {
-	accepted: "Accepted",
-	ignored: "Ignored",
-	ended: "No longer pending",
-}
-
 const STATUS_ICONS: Record<number, string> = {
 	[Presence.Online]: "online icon-online",
 	[Presence.InGame]: "game icon-game",
@@ -215,14 +207,14 @@ interface CardFacts {
 	experiences: ReadonlyMap<number, GameDetails>
 }
 
-/** What a page of cards shows besides the requests themselves. */
-const loadCardFacts = async (page: readonly FriendRequest[]): Promise<CardFacts> => {
-	const ids = page.map((request) => request.userId)
-	const universes = page.flatMap((request) => (request.universeId === null ? [] : [request.universeId]))
+/** What cards show besides the requests themselves. */
+const loadCardFacts = async (requests: readonly FriendRequest[]): Promise<CardFacts> => {
+	const ids = requests.map((request) => request.userId)
+	const universes = requests.flatMap((request) => (request.universeId === null ? [] : [request.universeId]))
 
 	const [images, names, presences, experiences] = await Promise.all([
-		getHeadshots(ids, "150x150"),
-		loadNames(ids),
+		getHeadshots(ids, "150x150", true),
+		loadProfileNames(ids),
 		presence.list(ids).catch(() => []),
 		universes.length ? games.list(universes).catch(() => []) : [],
 	])
@@ -235,15 +227,12 @@ const loadCardFacts = async (page: readonly FriendRequest[]): Promise<CardFacts>
 	}
 }
 
-const showEnd = (buttons: Element, how: RequestEnd) =>
-	buttons.replaceChildren(html`<span class="text-label btr-request-answered">${END_TEXT[how]}</span>`)
-
 /** Roblox's own request card, except a deleted account still links to its profile. */
 const makeCard = (request: FriendRequest, facts: CardFacts) => {
 	const profile = `/users/${request.userId}/profile`
 	const name = facts.names.get(request.userId)
-	// Roblox answers nothing about a deleted account.
-	const deleted = !name
+	const deleted = !name || name.deleted === true
+	const shown = deleted ? null : name
 	const card = html`<li class="list-item avatar-card btr-request-card">
 		<div class="avatar-card-container">
 			<div class="avatar-card-content">
@@ -257,10 +246,10 @@ const makeCard = (request: FriendRequest, facts: CardFacts) => {
 					<span>
 						<div class="avatar-name-container">
 							<a href="${profile}" class="text-overflow avatar-name"
-								>${name?.displayName ?? "Account Deleted"}</a
+								>${shown?.displayName ?? "Account Deleted"}</a
 							>
 						</div>
-						<div class="avatar-card-label">@${name?.name ?? "Account Deleted"}</div>
+						<div class="avatar-card-label">@${shown?.name ?? "Account Deleted"}</div>
 					</span>
 				</div>
 			</div>
@@ -284,14 +273,32 @@ const makeCard = (request: FriendRequest, facts: CardFacts) => {
 		picture.classList.add("icon-broken")
 	}
 
-	const icon = STATUS_ICONS[facts.presences.get(request.userId)?.userPresenceType ?? Presence.Offline]
+	const found = facts.presences.get(request.userId)
+	const icon = STATUS_ICONS[found?.userPresenceType ?? Presence.Offline]
 	if (icon) {
-		req(card, ".avatar-status").append(html`<span class="${icon}"></span>`)
+		const status = html`<span data-testid="presence-icon" class="${icon}"></span>`
+		if (found?.lastLocation) {
+			status.title = found.lastLocation
+		}
+		req(card, ".avatar-status").append(status)
 	}
 
-	if (name?.verified) {
-		req(card, ".avatar-name-container").append(
+	const nameRow = req(card, ".avatar-name-container")
+
+	if (shown?.verified) {
+		nameRow.append(
 			html`<img class="verified-badge-friends-img" src="${VERIFIED_BADGE}" alt="Verified badge" />`,
+		)
+	}
+
+	if (shown?.plus) {
+		nameRow.append(
+			html`<span
+				aria-hidden="true"
+				data-testid="foundation-web-icon"
+				class="grow-0 shrink-0 basis-auto icon icon-regular-roblox-plus size-[var(--icon-size-small)] icon-display-name-badge-plus"
+				aria-label="Roblox Plus subscriber"
+			></span>`,
 		)
 	}
 
@@ -325,13 +332,6 @@ const makeCard = (request: FriendRequest, facts: CardFacts) => {
 	labelRequestCard(card, request)
 
 	const buttons = req(card, ".avatar-card-btns")
-	const ended = requestEnd(request.userId)
-
-	if (ended) {
-		showEnd(buttons, ended)
-		return card
-	}
-
 	// A deleted account can't become a friend, but its request can still be cleared.
 	req<HTMLButtonElement>(buttons, ".accept-friend").disabled = deleted
 
@@ -358,9 +358,15 @@ const placeholderCard = () => {
 		<div class="avatar-card-container">
 			<div class="avatar-card-content">
 				<div class="avatar avatar-card-fullbody">
-					<span class="thumbnail-2d-container avatar-card-image"></span>
+					<span class="thumbnail-2d-container avatar-card-image shimmer"></span>
 				</div>
-				<div class="avatar-card-caption"><span></span></div>
+				<div class="avatar-card-caption">
+					<span>
+						<div class="shimmer btr-request-skeleton"></div>
+						<div class="shimmer btr-request-skeleton"></div>
+						<div class="shimmer btr-request-skeleton"></div>
+					</span>
+				</div>
 			</div>
 			<div class="avatar-card-btns">
 				<button type="button" class="btn-secondary-md btn-min-width" disabled>Ignore</button>
@@ -382,6 +388,70 @@ const showNative = (content: Element | null) => {
 
 const onRequestsTab = () => location.hash.includes("friend-requests")
 
+const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches
+
+const LEAVE: Keyframe[] = [
+	{ opacity: 1, transform: "scale(1)" },
+	{ opacity: 0, transform: "scale(0.94)" },
+]
+const ENTER: Keyframe[] = [
+	{ opacity: 0, transform: "scale(0.94)" },
+	{ opacity: 1, transform: "scale(1)" },
+]
+const EASE = "cubic-bezier(0.2, 0, 0, 1)"
+
+const finished = (animations: readonly Animation[]) =>
+	Promise.all(animations.map((animation) => animation.finished.catch(() => {})))
+
+const childrenOf = (list: Element) => {
+	const children: HTMLElement[] = []
+	list.querySelectorAll<HTMLElement>(":scope > li").forEach((child) => children.push(child))
+	return children
+}
+
+/** Fades out the cards that go, then slides the rest to their new places. */
+const moveCards = async (list: HTMLElement, next: readonly HTMLElement[]) => {
+	const current = childrenOf(list)
+	const keep = new Set(next)
+	const leaving = current.filter((card) => !keep.has(card))
+
+	current.forEach((card) => card.getAnimations().forEach((animation) => animation.finish()))
+	await finished(
+		leaving.map((card) => card.animate(LEAVE, { duration: 180, easing: "ease-in", fill: "forwards" })),
+	)
+
+	const before = new Map(current.map((card) => [card, card.getBoundingClientRect()]))
+	list.replaceChildren(...next)
+
+	const moves: Animation[] = []
+	for (const card of next) {
+		const was = before.get(card)
+
+		if (!was) {
+			moves.push(card.animate(ENTER, { duration: 220, delay: 120, easing: EASE, fill: "backwards" }))
+			continue
+		}
+
+		const now = card.getBoundingClientRect()
+		const dx = was.left - now.left
+
+		// A card that wraps to the row above comes in from that row's end rather than across the others.
+		const keyframes =
+			was.top === now.top
+				? [{ transform: `translateX(${dx}px)` }, { transform: "none" }]
+				: [
+						{ opacity: 0, transform: `translateX(${now.width / 2}px)` },
+						{ opacity: 1, transform: "none" },
+					]
+
+		if (dx || was.top !== now.top) {
+			moves.push(card.animate(keyframes, { duration: 300, easing: EASE }))
+		}
+	}
+
+	await finished(moves)
+}
+
 const attach = (header: Element, signal: AbortSignal) => {
 	// Trusted friend requests are a list of their own above this one.
 	if (
@@ -399,64 +469,194 @@ const attach = (header: Element, signal: AbortSignal) => {
 	const list = html`<ul class="hlist avatar-cards btr-request-results"></ul>`
 	let ready = false
 	// The pager asks for its first page as it's made, before there's anything to show.
-	const pager = robloxPager({ pages: 1, show: (page) => ready && void showPage(page, run, true) })
+	const pager = robloxPager({ pages: 1, show: (to) => ready && goTo(to) })
 	pager.classList.add("btr-request-pager")
 
 	let run = 0
-	let built = -1
-	// The view in order. Answered requests keep their place until the view is built again.
+	let version = -1
+	// The view in order, pending requests only.
 	let entries: FriendRequest[] = []
-	let facts: RequestFacts = { joined: new Map(), verified: new Set() }
+	let joined = new Map<number, number>()
+	let verified = new Set<number>()
+	const checked = new Set<number>()
 	let all = 0
+	let complete = false
 	let page = 1
 	let shown: string | null = null
-
-	const pendingCount = (requests: readonly FriendRequest[]) =>
-		requests.filter((request) => !requestEnd(request.userId)).length
+	// The cards on screen, by user.
+	const cards = new Map<number, HTMLElement>()
 
 	const updateStatus = () => {
-		const left = pendingCount(entries)
-		status.textContent = isDefaultView(view)
-			? `${formatNumber(left)} request${left === 1 ? "" : "s"}`
-			: left
-				? `${formatNumber(left)} of ${formatNumber(all)}`
-				: "No requests match"
+		const count = formatNumber(entries.length)
+
+		if (!complete) {
+			status.textContent = `Loading requests… ${formatNumber(all)}`
+		} else if (isDefaultView(view)) {
+			status.textContent = `${count} request${entries.length === 1 ? "" : "s"}`
+		} else {
+			status.textContent = entries.length ? `${count} of ${formatNumber(all)}` : "No requests match"
+		}
 	}
 
 	const pages = () => Math.max(1, Math.ceil(entries.length / PAGE_SIZE))
 
-	const showPage = async (to: number, token = run, paged = false) => {
-		page = Math.min(Math.max(1, to), pages())
+	const showPlaceholders = (content: Element) => {
+		const listed = Number(
+			/\d+/.exec(content.querySelector(".request-tab-header h2")?.textContent ?? "")?.[0],
+		)
+		const places = Number.isFinite(listed) && listed > 0 ? Math.min(listed, PAGE_SIZE) : PAGE_SIZE
+		cards.clear()
+		shown = null
+		list.replaceChildren(...Array.from({ length: places }, placeholderCard))
+		pager.setPages(1)
+	}
+
+	// Renders one at a time, so animations never overlap.
+	let queue = Promise.resolve()
+	const schedule = (task: () => Promise<void>) => {
+		queue = queue.then(task).catch(() => {})
+		return queue
+	}
+
+	const render = async (token: number, paged: boolean) => {
+		page = Math.min(Math.max(1, page), pages())
 		pager.setPages(pages())
 		pager.setPage(page)
 
 		const slice = entries.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
 		const key = slice.map((request) => request.userId).join()
-		const cardFacts = await loadCardFacts(slice)
+
+		if (key === shown && !paged) {
+			return
+		}
+
+		const fresh = slice.filter((request) => !cards.has(request.userId))
+		if (fresh.length) {
+			const cardFacts = await loadCardFacts(fresh)
+			fresh.forEach((request) => cards.set(request.userId, makeCard(request, cardFacts)))
+		}
 
 		if (token !== run || !list.isConnected) {
 			return
 		}
 
+		const next = slice.flatMap((request) => cards.get(request.userId) ?? [])
+
+		const animate = shown !== null && !paged && !still()
 		shown = key
-		list.replaceChildren(...slice.map((request) => makeCard(request, cardFacts)))
+
+		if (animate) {
+			await moveCards(list, next)
+		} else {
+			list.replaceChildren(...next)
+		}
+
+		const kept = new Set<number>(slice.map((request) => request.userId))
+		cards.forEach((_, userId) => !kept.has(userId) && cards.delete(userId))
 
 		// Paged from the pager below, so the new page starts at the top.
 		const top = list.getBoundingClientRect().top
-		const header = document.querySelector("#header")?.getBoundingClientRect().bottom ?? 0
-		if (paged && top < header) {
-			window.scrollBy(0, top - header - 12)
+		const headerBottom = document.querySelector("#header")?.getBoundingClientRect().bottom ?? 0
+		if (paged && top < headerBottom) {
+			window.scrollBy(0, top - headerBottom - 12)
 		}
 
-		// The next page is ready by the time it's asked for.
-		const next = entries.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE)
-		if (next.length) {
-			void loadCardFacts(next).catch(() => {})
+		// The next pages are ready by the time they're asked for.
+		const ahead = entries.slice(page * PAGE_SIZE, (page + 2) * PAGE_SIZE)
+		if (ahead.length) {
+			void loadCardFacts(ahead).catch(() => {})
 		}
 	}
 
-	const build = async () => {
-		const token = ++run
+	const goTo = (to: number) => {
+		const token = run
+		void schedule(async () => {
+			page = to
+			await render(token, true)
+		})
+	}
+
+	// Brings the view up to date with what's loaded and what's still pending.
+	const sync = async (token: number) => {
+		const loaded = requestsSoFar()
+
+		if (!loaded || token !== run) {
+			return
+		}
+
+		const unchecked = loaded.requests
+			.filter((request) => !checked.has(request.userId))
+			.map((r) => r.userId)
+		const needsDates = needsJoinDates(view)
+
+		if (unchecked.length && (needsDates || view.verifiedOnly)) {
+			const [dates, names] = await Promise.all([
+				needsDates ? loadJoinDates(unchecked) : null,
+				view.verifiedOnly ? loadNames(unchecked) : null,
+			])
+
+			if (token !== run) {
+				return
+			}
+
+			dates?.forEach((date, userId) => joined.set(userId, date))
+			names?.forEach((name, userId) => name.verified && verified.add(userId))
+		}
+
+		unchecked.forEach((userId) => checked.add(userId))
+		complete = loaded.complete
+		all = loaded.requests.length
+
+		// Newest first can show what's loaded, since Roblox's order is close to it. Other orders need everything.
+		const early = view.sort === "newest" && loaded.pagesRead > 0
+		if (!complete && !early) {
+			updateStatus()
+			return
+		}
+
+		entries = viewRequests(loaded.requests, view, { joined, verified }, Date.now())
+		updateStatus()
+
+		if (!entries.length) {
+			// The placeholders stay until something matches or everything is loaded.
+			if (complete) {
+				cards.clear()
+				shown = ""
+				list.replaceChildren()
+				pager.setPages(1)
+			}
+			return
+		}
+
+		await render(token, false)
+	}
+
+	let dirty = false
+	let syncing = false
+	const requestSync = () => {
+		dirty = true
+
+		if (syncing) {
+			return
+		}
+
+		syncing = true
+		const token = run
+		void schedule(async () => {
+			while (dirty) {
+				dirty = false
+				await sync(token)
+			}
+		}).finally(() => {
+			syncing = false
+			if (dirty) {
+				requestSync()
+			}
+		})
+	}
+
+	const build = () => {
+		run++
 		const content = contentOf(bar)
 		reset.hidden = isDefaultView(view)
 
@@ -466,131 +666,50 @@ const attach = (header: Element, signal: AbortSignal) => {
 
 		content.classList.add("btr-requests-filtered")
 		content.append(list, pager)
-		shown = null
-
-		// As many places as Roblox's own first page fills.
-		if (!list.querySelector(".btr-request-card:not(.btr-request-placeholder)")) {
-			const listed = Number(
-				/\d+/.exec(content.querySelector(".request-tab-header h2")?.textContent ?? "")?.[0],
-			)
-			const places = Number.isFinite(listed) && listed > 0 ? Math.min(listed, PAGE_SIZE) : PAGE_SIZE
-			list.replaceChildren(...Array.from({ length: places }, placeholderCard))
-			pager.setPages(1)
-		}
-
-		const version = requestsVersion()
-		status.textContent = "Loading requests…"
-		const requests = await loadAllRequests((count) => {
-			if (token === run && count) {
-				status.textContent = `Loading requests… ${formatNumber(count)}`
-			}
-		})
-
-		if (token !== run) {
-			return
-		}
-
-		// Ignore all emptied the list while it loaded.
-		if (version !== requestsVersion()) {
-			void build()
-			return
-		}
-
-		if (!requests) {
-			status.textContent = "Couldn't load your requests"
-			showNative(content)
-			return
-		}
-
-		const ids = requests.map((request) => request.userId)
-		const needsDates = needsJoinDates(view)
-
-		if (needsDates || view.verifiedOnly) {
-			status.textContent = "Checking accounts…"
-		}
-
-		const [joined, verifiedNames] = await Promise.all([
-			needsDates ? loadJoinDates(ids) : new Map<number, number>(),
-			view.verifiedOnly ? loadNames(ids) : new Map<number, RequesterName>(),
-		])
-
-		if (token !== run) {
-			return
-		}
-
-		const verified = new Set<number>()
-		verifiedNames.forEach((name, userId) => name.verified && verified.add(userId))
-
-		facts = { joined, verified }
-		all = requests.length
-		entries = viewRequests(requests, view, facts, Date.now())
-		built = version
-		updateStatus()
-
-		if (!entries.length) {
-			list.replaceChildren()
-			pager.setPages(1)
-			return
-		}
-
-		await showPage(1, token)
-	}
-
-	// A request arrived or stopped being pending, here or anywhere else.
-	const refresh = async () => {
-		if (!list.isConnected || built === -1) {
-			return
-		}
-
-		if (built !== requestsVersion()) {
-			void build()
-			return
-		}
-
-		const token = run
-		const requests = await loadAllRequests()
-
-		if (token !== run || !requests) {
-			return
-		}
-
-		const listed = new Set(entries.map((request) => request.userId))
-		const arrived = requests.filter((request) => !listed.has(request.userId))
-
-		if (arrived.length) {
-			all = requests.length
-			entries = viewRequests([...entries, ...arrived], view, facts, Date.now())
-		}
-
-		updateStatus()
-		pager.setPages(pages())
-
-		const key = entries
-			.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
-			.map((request) => request.userId)
-			.join()
-
-		if (key !== shown) {
-			await showPage(page, token)
-			return
-		}
-
-		// Answered elsewhere while on this page.
-		list.querySelectorAll<HTMLElement>(".btr-request-card[data-user-id]").forEach((card) => {
-			const how = requestEnd(Number(card.dataset["userId"]) as UserId)
-			const buttons = card.querySelector(".avatar-card-btns")
-
-			if (how && buttons?.querySelector("button")) {
-				showEnd(buttons, how)
-			}
-		})
-	}
-
-	const apply = () => {
+		version = requestsVersion()
 		entries = []
-		built = -1
-		void build()
+		joined = new Map()
+		verified = new Set()
+		checked.clear()
+		page = 1
+		dirty = false
+		syncing = false
+
+		if (
+			!list.querySelector(".btr-request-card:not(.btr-request-placeholder)") ||
+			!requestsSoFar()?.complete
+		) {
+			showPlaceholders(content)
+		} else {
+			shown = null
+		}
+
+		status.textContent = "Loading requests…"
+		const token = run
+		void loadAllRequests().then((requests) => {
+			if (token === run && !requests && version === requestsVersion() && !requestsSoFar()) {
+				status.textContent = "Couldn't load your requests"
+				showNative(content)
+			}
+		})
+		requestSync()
 	}
+
+	// A request arrived, loaded or stopped being pending, here or anywhere else.
+	const refresh = () => {
+		if (!list.isConnected || version === -1) {
+			return
+		}
+
+		if (version !== requestsVersion()) {
+			build()
+			return
+		}
+
+		requestSync()
+	}
+
+	const apply = () => build()
 
 	const chips = [
 		dropdownChip(
@@ -656,7 +775,7 @@ const attach = (header: Element, signal: AbortSignal) => {
 		}
 	}
 	document.addEventListener("pointerdown", outside, true)
-	const stopListening = onRequestsChanged(() => void refresh())
+	const stopListening = onRequestsChanged(refresh)
 
 	const cleanup = () => {
 		run++
@@ -672,7 +791,7 @@ const attach = (header: Element, signal: AbortSignal) => {
 			cleanup()
 		} else if (!onRequestsTab()) {
 			run++
-			built = -1
+			version = -1
 			showNative(contentOf(bar))
 		} else {
 			apply()

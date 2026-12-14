@@ -120,8 +120,40 @@
 	}
 }
 
-.btr-request-placeholder .avatar-card-container > * {
+.btr-request-placeholder .avatar-card-btns {
 	visibility: hidden;
+}
+
+.btr-request-placeholder .avatar-card-image,
+.btr-request-skeleton {
+	background-color: var(--color-shift-200);
+	animation: btr-request-pulse 1.4s ease-in-out infinite alternate;
+
+	@media (prefers-reduced-motion: reduce) {
+		animation: none;
+	}
+}
+
+.btr-request-skeleton {
+	width: 70%;
+	height: 14px;
+	margin-bottom: 8px;
+	border-radius: 4px;
+
+	&:first-child {
+		width: 55%;
+		height: 18px;
+	}
+
+	&:last-child {
+		width: 40%;
+	}
+}
+
+@keyframes btr-request-pulse {
+	to {
+		opacity: 0.5;
+	}
 }
 
 .btr-request-card .avatar-card-btns:has(.btr-request-answered) {

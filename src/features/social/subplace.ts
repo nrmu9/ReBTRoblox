@@ -54,7 +54,7 @@ export const showProfileSubplace = (userId: UserId, signal: AbortSignal): void =
 	)
 }
 
-/** The last caption label on a friend card names the game. */
+/** The last caption label on a friend card names the game. Request cards name none. */
 export const showFriendCardSubplaces = (signal: AbortSignal): void => {
 	watch(
 		"#friends-web-app li.avatar-card .avatar-status .game",
@@ -64,7 +64,7 @@ export const showFriendCardSubplaces = (signal: AbortSignal): void => {
 			const labels = card?.querySelectorAll(".avatar-card-caption .avatar-card-label")
 			const game = labels?.[labels.length - 1]
 
-			if (!isId(userId) || !game) {
+			if (!isId(userId) || !game || card?.querySelector(".accept-friend")) {
 				return
 			}
 

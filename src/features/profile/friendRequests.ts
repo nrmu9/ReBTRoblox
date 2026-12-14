@@ -3,14 +3,13 @@ import { robloxFriendshipLiveEvent } from "@/platform/pageEvents"
 import { onRobloxResponse } from "@/api/robloxResponses"
 import { SETTINGS } from "@/platform/settings"
 import { readRequests, type FriendRequest } from "@/features/profile/friendRequestFacts"
-import { api, pages, succeeded } from "@/api"
+import { api, orNull, pages, succeeded } from "@/api"
 import { readFriendRequests } from "@/api/endpoints/friends"
 import { users } from "@/api/cache"
 import { joinDates } from "@/features/profile/insights"
 import { toUserId, type UserId } from "@/api/ids"
 
 const REQUESTS = "https://friends.roblox.com/v1/my/friends/requests"
-const PAGE_LIMIT = 100
 // Roblox's own page has usually answered by then. After that the card asks for itself.
 const WAIT_FOR_PAGE = 4000
 
@@ -23,8 +22,10 @@ export type RequestEnd = "accepted" | "ignored" | "ended"
 const ended = new Map<number, RequestEnd>()
 
 let everything: Promise<FriendRequest[] | null> | null = null
-// The whole list once loaded, with requests seen since added in.
-let loaded: FriendRequest[] | null = null
+// What's loaded of the list in Roblox's order, with requests seen since added in.
+let loaded: Map<number, FriendRequest> | null = null
+let pagesRead = 0
+let complete = false
 let version = 0
 
 /** Changes when the list has to be loaded again, as after Ignore all. */
@@ -42,8 +43,6 @@ export const onRequestsChanged = (listener: () => void): (() => void) => {
 	return () => listeners.delete(listener)
 }
 
-export const requestEnd = (userId: UserId): RequestEnd | null => ended.get(userId) ?? null
-
 const remember = (requests: readonly FriendRequest[]) => {
 	for (const request of requests) {
 		if (ended.has(request.userId)) {
@@ -51,15 +50,7 @@ const remember = (requests: readonly FriendRequest[]) => {
 		}
 
 		known.set(request.userId, request)
-
-		if (loaded) {
-			const at = loaded.findIndex((other) => other.userId === request.userId)
-			if (at === -1) {
-				loaded.push(request)
-			} else {
-				loaded[at] = request
-			}
-		}
+		loaded?.set(request.userId, request)
 	}
 
 	changed()
@@ -94,7 +85,7 @@ export const listenForRequests = (): void => {
 			}
 
 			for (const userId of [toUserId(args.UserId1), toUserId(args.UserId2)]) {
-				const pending = known.has(userId) || loaded?.some((request) => request.userId === userId)
+				const pending = known.has(userId) || loaded?.has(userId)
 
 				if (pending && !ended.has(userId)) {
 					end(userId, type === "FriendshipCreated" ? "accepted" : "ended")
@@ -122,6 +113,7 @@ export const listenForRequests = (): void => {
 			if (button.classList.contains("ignore-button")) {
 				everything = null
 				loaded = null
+				complete = false
 				version++
 			} else {
 				end(
@@ -166,14 +158,41 @@ export const findRequest = (userId: UserId): Promise<FriendRequest | null> =>
 		listeners.add(check)
 	})
 
+const pendingOf = (requests: Map<number, FriendRequest>) => {
+	const pending: FriendRequest[] = []
+	requests.forEach((request) => !ended.has(request.userId) && pending.push(request))
+	return pending
+}
+
+export interface LoadedRequests {
+	requests: FriendRequest[]
+	/** Pages of our own load, not counting Roblox's. */
+	pagesRead: number
+	complete: boolean
+}
+
+/** The pending requests loaded so far. Null before loading starts. */
+export const requestsSoFar = (): LoadedRequests | null =>
+	loaded && { requests: pendingOf(loaded), pagesRead, complete }
+
 /** Every pending request in Roblox's order. Fetched once until Ignore all empties the list. */
-export const loadAllRequests = (onProgress?: (count: number) => void): Promise<FriendRequest[] | null> => {
+export const loadAllRequests = (): Promise<FriendRequest[] | null> => {
 	if (!everything) {
 		const at = version
+		loaded = new Map()
+		pagesRead = 0
+		complete = false
 		everything = pages(
 			api.friends.requests,
 			{},
-			{ onPage: (read) => onProgress?.(read * PAGE_LIMIT) },
+			{
+				onItems: (items) => {
+					if (at === version) {
+						pagesRead++
+						remember(readRequests(items))
+					}
+				},
+			},
 		).then((entries) => {
 			// Ignore all started the list over while this was loading.
 			if (at !== version) {
@@ -182,16 +201,18 @@ export const loadAllRequests = (onProgress?: (count: number) => void): Promise<F
 
 			if (!entries) {
 				everything = null
+				loaded = null
+				changed()
 				return null
 			}
 
-			loaded = readRequests(entries)
-			remember(loaded)
-			return loaded
+			complete = true
+			changed()
+			return pendingOf(loaded ?? new Map())
 		})
 	}
 
-	return everything.then(() => loaded?.filter((request) => !ended.has(request.userId)) ?? null)
+	return everything
 }
 
 /** When each account was made, from the same insights Roblox's own pages read. */
@@ -201,6 +222,63 @@ export interface RequesterName {
 	name: string
 	displayName: string
 	verified: boolean
+	plus?: boolean
+	deleted?: boolean
+}
+
+const PROFILE_FIELDS = [
+	"names.combinedName",
+	"names.username",
+	"isVerified",
+	"isDeleted",
+	"hasRobloxSubscription",
+]
+const PROFILES_AT_ONCE = 100
+const profileNames = new Map<number, RequesterName>()
+
+/** Names as Roblox's own cards show them, with its badges. */
+export const loadProfileNames = async (
+	userIds: readonly UserId[],
+): Promise<ReadonlyMap<number, RequesterName>> => {
+	const missing = [...new Set(userIds)].filter((userId) => !profileNames.has(userId))
+	const asks: Promise<boolean>[] = []
+
+	for (let at = 0; at < missing.length; at += PROFILES_AT_ONCE) {
+		const ids = missing.slice(at, at + PROFILES_AT_ONCE)
+		asks.push(
+			orNull(api.profiles.details({ userIds: ids, fields: PROFILE_FIELDS })).then((found) => {
+				for (const profile of found ?? []) {
+					const name = profile.names.username
+
+					if (name) {
+						profileNames.set(profile.userId, {
+							name,
+							displayName: profile.names.combinedName ?? name,
+							verified: profile.isVerified,
+							plus: profile.hasRobloxSubscription,
+							deleted: profile.isDeleted,
+						})
+					}
+				}
+
+				return found !== null
+			}),
+		)
+	}
+
+	// The users endpoint covers what this one couldn't answer.
+	const failed = (await Promise.all(asks)).includes(false)
+	const fallback = failed ? await loadNames(userIds.filter((userId) => !profileNames.has(userId))) : null
+	const found = new Map<number, RequesterName>()
+
+	for (const userId of userIds) {
+		const name = profileNames.get(userId) ?? fallback?.get(userId)
+		if (name) {
+			found.set(userId, name)
+		}
+	}
+
+	return found
 }
 
 export const loadNames = async (userIds: readonly UserId[]): Promise<ReadonlyMap<number, RequesterName>> => {

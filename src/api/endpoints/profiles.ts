@@ -103,6 +103,8 @@ const readProfileDetails = shape({
 	userId: looseUserId,
 	names: opt(shape({ username: opt(str), combinedName: opt(str) }), {}),
 	isVerified: opt(bool, false),
+	isDeleted: opt(bool, false),
+	hasRobloxSubscription: opt(bool, false),
 })
 
 export type ProfileDetails = Read<typeof readProfileDetails>
@@ -153,7 +155,7 @@ export const profiles = {
 		parse: readProfile,
 	}),
 
-	/** Names and verification. `fields` takes Roblox's field names. */
+	/** Names, verification and Roblox Plus. `fields` takes Roblox's field names. */
 	details: defineEndpoint({
 		method: "POST",
 		write: false,
