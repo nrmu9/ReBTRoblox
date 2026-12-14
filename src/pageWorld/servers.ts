@@ -86,7 +86,7 @@ export const serversFunctions = {
 		const isSignedIn = () => !!document.querySelector(`meta[name="user-data"]`)
 
 		const serversUrl = (placeId: number, cursor: string) => {
-			const common = `excludeFullGames=${serverParams.excludeFullGames}&limit=${largePageSize}&cursor=${cursor}`
+			const common = `excludeFullGames=${serverParams.excludeFullGames}&limit=${largePageSize}&cursor=${encodeURIComponent(cursor)}`
 
 			if (isSignedIn()) {
 				const orderBy =
