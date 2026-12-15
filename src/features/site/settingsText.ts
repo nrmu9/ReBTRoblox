@@ -98,6 +98,12 @@ export const siteSettingsText = defineSettingsText(siteSettings, {
 		requires: "!general.hideChat",
 		panel: { page: "general", section: "chat", order: 20 },
 	},
+	classicChat: {
+		label: "Classic Chat Windows",
+		desc: "Opens each chat in its own small window, instead of Roblox's new single window. Only works while Roblox keeps the old version around",
+		requires: "!general.hideChat",
+		panel: { page: "general", section: "chat", order: 25 },
+	},
 	fixChatMessages: {
 		label: "Fix Missing Messages",
 		desc: "Fixes chats that are missing messages or only show the newest one. Also stops chat from breaking when you have a lot of Roblox tabs open",

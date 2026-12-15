@@ -24,6 +24,7 @@ export const siteSettings = defineSettings("general", {
 
 	hideChat: toggle(false),
 	smallChatButton: toggle(true),
+	classicChat: toggle(false),
 	fixChatMessages: toggle(true),
 	chatSearch: toggle(true),
 

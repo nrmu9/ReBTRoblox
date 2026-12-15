@@ -407,6 +407,10 @@ export const commonFunctions = {
 				return { IsGamePreviewVideoEnabled: false }
 			}
 
+			if (experiment === "Website.WebChat.UnifiedChatWindow" && settings.general?.classicChat) {
+				return { isUnifiedChatWindowEnabled: false }
+			}
+
 			return {}
 		}
 
