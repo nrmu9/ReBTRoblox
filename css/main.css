@@ -265,27 +265,32 @@ body.btr-hide-chat #chat-container {
 	--btr-chat-collapsed-width: 100px;
 }
 
-body.btr-minimize-chat .react-chat-root.btr-chat-collapsed > section {
+/* Roblox's one-window chat draws its bar beside the hidden window, and only while collapsed. */
+body.btr-minimize-chat
+	:is(
+		.react-chat-root.btr-chat-collapsed > section,
+		.react-chat-root > div > section:has(+ .react-chat-window)
+	) {
 	width: var(--btr-chat-collapsed-width) !important;
 	min-width: 0 !important;
+
+	/* The new chat button gave the header its height, so it keeps its own once hidden. */
+	> div:first-child {
+		height: 48px;
+
+		> div:first-child {
+			justify-content: center;
+		}
+
+		> button {
+			display: none;
+		}
+	}
 }
 
 /* Open conversations sit against the full list width, so slide them by the difference. */
 body.btr-minimize-chat .react-chat-root.btr-chat-collapsed > div {
 	transform: translateX(calc(var(--btr-chat-width) - var(--btr-chat-collapsed-width)));
-}
-
-/* The new chat button gave the header its height, so it keeps its own once hidden. */
-body.btr-minimize-chat .react-chat-root.btr-chat-collapsed > section > div:first-child {
-	height: 48px;
-}
-
-body.btr-minimize-chat .react-chat-root.btr-chat-collapsed > section > div:first-child > div:first-child {
-	justify-content: center;
-}
-
-body.btr-minimize-chat .react-chat-root.btr-chat-collapsed > section > div:first-child > button {
-	display: none;
 }
 
 #btr-blogfeed-container {

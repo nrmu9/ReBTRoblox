@@ -8,6 +8,7 @@ import { injectScript } from "@/platform/messaging"
 import { flag, key, pageEvent } from "@/platform/pageEvents"
 import { on } from "@/dom/events"
 import { req, find } from "@/dom/query"
+import { observe } from "@/dom/watch"
 import { dateFormat } from "@/util/date"
 import { SECOND } from "@/util/time"
 import { isRateLimited } from "@/api/http"
@@ -184,11 +185,13 @@ const jumpTo = (conversationId: string, messageId: string): Promise<boolean> =>
 export const attachSearch = (shell: HTMLElement, button: HTMLButtonElement) => {
 	const conversationId = () => shell.dataset["btrConversation"] ?? ""
 	let panel: HTMLElement | null = null
+	let headerWatch: AbortController | null = null
 
 	// The panel slides out before it is removed. Opening again meanwhile makes a new panel.
 	const close = () => {
 		const closing = panel
 		panel = null
+		headerWatch?.abort()
 		button.setAttribute("aria-pressed", "false")
 
 		if (!closing) {
@@ -310,7 +313,7 @@ export const attachSearch = (shell: HTMLElement, button: HTMLButtonElement) => {
 				on(row, "click", () => {
 					close()
 					void jumpTo(id, message.id).then((ok) => {
-						if (!ok) {
+						if (!ok && button.isConnected) {
 							open({ message, query })
 						}
 					})
@@ -374,11 +377,22 @@ export const attachSearch = (shell: HTMLElement, button: HTMLButtonElement) => {
 
 		// Keys and clicks stay here rather than reaching the chat around it.
 		for (const type of ["click", "pointerdown", "keydown", "keyup", "keypress"]) {
-			panel.addEventListener(type, (ev) => ev.stopPropagation())
+			panel.addEventListener(type, (ev) => {
+				// Roblox's own shortcut for folding the chat.
+				if (!(ev instanceof KeyboardEvent && ev.ctrlKey && ev.key === "/")) {
+					ev.stopPropagation()
+				}
+			})
 		}
 
 		shell.append(panel)
 		button.setAttribute("aria-pressed", "true")
+
+		// The chat's details replace the header, and the panel would cover them.
+		headerWatch = new AbortController()
+		observe(shell, { childList: true }, () => !button.isConnected && close(), {
+			signal: headerWatch.signal,
+		})
 		input.focus()
 		render()
 
