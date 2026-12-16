@@ -42,6 +42,19 @@ module.exports = [
 				".btr-currently-wearing",
 			])
 			await t.screenshot("page")
+
+			// Rayward 3.4.0 filters by marking cards with this class, and only where the attribute is.
+			const card = ".btr-profile-groups[data-btr-filterable] .btr-card-list > .card:has(a.card-link)"
+			await t.expect([card], { visible: true })
+			await t.page.evaluate(
+				(sel) => document.querySelector(sel)?.classList.add("btr-filtered-out"),
+				card,
+			)
+			await t.page.waitForFunction(
+				(sel) => document.querySelector(sel)?.getClientRects().length === 0,
+				{ timeout: 5000 },
+				card,
+			)
 		},
 	},
 	{
