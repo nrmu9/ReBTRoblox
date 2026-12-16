@@ -834,6 +834,21 @@ html body .server-id-text.btr-server-id-full {
 	}
 }
 
+.btr-server-scan {
+	display: flex;
+	order: 2;
+	align-items: center;
+	gap: 12px;
+	width: 100%;
+	min-height: 32px;
+	margin: 0;
+
+	&[hidden],
+	> [hidden] {
+		display: none;
+	}
+}
+
 .btr-server-dropdown {
 	width: 200px;
 }

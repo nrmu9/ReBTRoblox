@@ -8,9 +8,13 @@ import { req } from "@/dom/query"
 import type { ServerJoinInfo } from "@/platform/messages"
 import { getCachedServerDetails, onServerDetails, regionLabel } from "@/features/servers/serverDetails"
 import { injectScript } from "@/platform/messaging"
+import { pageEvent } from "@/platform/pageEvents"
+import { asCount, oneOf, shape } from "@/api/check"
 import { getPlaceVersions } from "@/features/game/placeVersion"
 import {
 	isUptimeChoice,
+	SCAN_STATES,
+	scanText,
 	UPTIME_CHOICES,
 	uptimeOrder,
 	uptimePasses,
@@ -23,9 +27,13 @@ import { must } from "@/util"
 import type { BtrClass } from "@/ui/types"
 import type { PlaceId } from "@/api/ids"
 
-// Reads what the cards already looked up, so filtering asks Roblox for nothing more.
+// Reads what the cards already looked up. The page world looks up the servers on other pages.
 
 const PUBLIC_SERVERS = "#rbx-public-running-games"
+
+const serverScanEvent = pageEvent("serverScan", {
+	nullable: shape({ state: oneOf(SCAN_STATES), checked: asCount, matches: asCount, unknown: asCount }),
+})
 
 export interface FilterOptions {
 	region: boolean
@@ -113,6 +121,36 @@ const addFilters = (
 	options.append(row)
 
 	const empty = html`<p class="btr-server-filter-empty text-label">No servers match the filters</p>`
+
+	const scan = html`<div class="btr-server-scan" hidden>
+		<span class="btr-server-scan-text text-label"></span>
+		<button type="button" class="btn-control-xs btr-server-scan-button"></button>
+	</div>`
+	const scanButton = req(scan, "button")
+	let scanAction: "stop" | "continue" = "stop"
+	options.append(scan)
+
+	on(scanButton, "click", () => injectScript.send("setServerScan", scanAction))
+
+	injectScript.listen(
+		serverScanEvent,
+		(status) => {
+			const was = scan.hidden
+			scan.hidden = !status
+
+			if (status) {
+				scanAction = status.state === "looking" ? "stop" : "continue"
+				req(scan, ".btr-server-scan-text").textContent = scanText(status)
+				scanButton.textContent = scanAction === "stop" ? "Stop" : "Continue"
+				scanButton.hidden = status.state === "done" || status.state === "paused"
+			}
+
+			if (was !== scan.hidden) {
+				apply()
+			}
+		},
+		{ signal },
+	)
 
 	// Kept across pages, so the choices don't shrink to what one page has.
 	const regions = new Set<string>()
@@ -204,7 +242,8 @@ const addFilters = (
 			])
 		}
 
-		if (shown || !rows.length) {
+		// The line above the list already says how many match.
+		if (shown || !rows.length || !scan.hidden) {
 			empty.remove()
 		} else if (empty.previousElementSibling !== list) {
 			list.after(empty)
@@ -269,7 +308,8 @@ const addFilters = (
 	}
 
 	const ours = (node: Node) =>
-		node === empty || (node instanceof Element && !!node.closest(".btr-server-filters, .btr-picker"))
+		node === empty ||
+		(node instanceof Element && !!node.closest(".btr-server-filters, .btr-server-scan, .btr-picker"))
 
 	let frame = 0
 

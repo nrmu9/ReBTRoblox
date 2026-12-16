@@ -24,7 +24,7 @@ import type { SpendingSummary } from "@/features/spending/scan"
 import type { RecentGame } from "@/features/home/continueOrder"
 import type { InjectedFunctions } from "@/pageWorld/functions"
 import type { GroupId, UserId } from "@/api/ids"
-import type { ServerFilter } from "@/features/servers/filterRules"
+import type { ScanStatus, ServerFilter } from "@/features/servers/filterRules"
 
 type Nothing = void
 
@@ -277,6 +277,7 @@ export interface InjectEvents {
 	listenForTemplate: [key: string]
 	setServerRegion: [jobId: string, details: ServerDetails]
 	setServerFilter: [filter: ServerFilter]
+	setServerScan: [action: "stop" | "continue"]
 	requestProfileData: [userId: string]
 	replayContinueOrder: []
 	/** The answer to localGet, sent during its dispatch. */
@@ -310,6 +311,8 @@ export interface PageEvents {
 	chatJumpDone: [conversation: string, message: string, ok: boolean]
 	profileData: [json: unknown]
 	getServerRegion: [placeId: number, jobId: string]
+	/** Null when no filter is on. */
+	serverScan: [status: ScanStatus | null]
 	injectError: [name: string, stack: string]
 	/** A page world feature found Roblox's data in a shape it doesn't know, and left it alone. */
 	shapeChanged: [feature: string, what: string]

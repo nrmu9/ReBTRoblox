@@ -103,3 +103,53 @@ export const serverPasses = (
 		versionPasses(info?.placeVersion, filter.version, filter.latest)
 	)
 }
+
+/** Whether the answer says what the filters ask for. Roblox leaves the start time out for many servers. */
+export const canJudge = (details: ServerDetails | null | undefined, filter: ServerFilter): boolean => {
+	if (!details || details.kind === "refused") {
+		return false
+	}
+
+	const info = joinInfoOf(details)
+
+	return (
+		(!UPTIME_RANGE[filter.uptime] || !!info?.startedAt) &&
+		(!filter.version || !!info?.placeVersion) &&
+		(!filter.region || !!locationOf(details))
+	)
+}
+
+/** Roblox gave no reason, unlike a full or closed server. */
+export const isUnanswered = (details: ServerDetails | null | undefined): boolean =>
+	!details || (details.kind === "refused" && details.status === null)
+
+export const SCAN_STATES = ["looking", "paused", "done", "stopped", "failed"] as const
+export type ScanState = (typeof SCAN_STATES)[number]
+
+/** How far the filters have read through the servers. */
+export interface ScanStatus {
+	state: ScanState
+	checked: number
+	matches: number
+	/** Full servers, lookups Roblox didn't answer and answers without what the filters ask for. */
+	unknown: number
+}
+
+const count = (value: number) => value.toLocaleString("en-US")
+
+export const scanText = ({ state, checked, matches, unknown }: ScanStatus): string => {
+	const servers = `${count(checked)} ${checked === 1 ? "server" : "servers"}`
+	const found = `${count(matches)} ${matches === 1 ? "match" : "matches"}`
+	const skipped = unknown ? `. ${count(unknown)} couldn't be checked` : ""
+
+	switch (state) {
+		case "done":
+			return `Checked all ${servers}, ${found}${skipped}`
+		case "stopped":
+			return `Stopped after ${servers}, ${found}${skipped}`
+		case "failed":
+			return `Roblox stopped answering after ${servers}, ${found}${skipped}`
+		default:
+			return `Checked ${servers}, ${found}${skipped}`
+	}
+}

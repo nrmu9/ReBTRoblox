@@ -19,7 +19,14 @@ import type { ServerDetails } from "@/platform/messages"
 import { SECOND } from "@/util/time"
 import { isRateLimited, parseRetryAfter } from "@/api/http"
 import { logCaught, shapeChanged, ShapeError } from "@/pageWorld/shape"
-import { isFiltering, serverPasses, type ServerFilter } from "@/features/servers/filterRules"
+import {
+	canJudge,
+	isFiltering,
+	isUnanswered,
+	serverPasses,
+	type ServerFilter,
+} from "@/features/servers/filterRules"
+import { ServerScan, type ServerPage } from "@/pageWorld/serverScan"
 
 interface Pager {
 	currentPage: number
@@ -30,12 +37,6 @@ interface Pager {
 	hasMore?: boolean
 	updatingMaxPage?: boolean
 	filtering?: boolean
-}
-
-/** A page of games.roblox.com's public servers. */
-interface ServerPage {
-	data: unknown[]
-	nextPageCursor?: unknown
 }
 
 const isServerPage = (json: unknown): json is ServerPage => Array.isArray(fields(json)?.["data"])
@@ -289,29 +290,21 @@ export const serversFunctions = {
 		}
 
 		const NO_FILTER: ServerFilter = { region: "", uptime: "", version: "", latest: 0 }
-		const LOOKUPS_AT_ONCE = 12
 		const LOOKUP_TIMEOUT = 20 * SECOND
 		const SHOW_PARTIAL_AFTER = 2.5 * SECOND
 
 		let filter = NO_FILTER
 		let latestRefresh: Refresh | null = null
 
-		/** How far the filters have read through the servers, and what passed. */
-		interface Scan {
-			matches: unknown[]
-			scanned: number
-			done: boolean
-		}
-
-		const freshScan = (): Scan => ({ matches: [], scanned: 0, done: false })
-		let scan = freshScan()
-
 		const detailsOf = (placeId: number, jobId: string): Promise<ServerDetails | null> => {
 			const known = globalServerRegions[jobId]
 
-			if (known) {
+			if (known && !isUnanswered(known)) {
 				return Promise.resolve(known)
 			}
+
+			// Asked again, so the old refusal can't pass for the new answer.
+			delete globalServerRegions[jobId]
 
 			return new Promise((resolve) => {
 				const done = (details: ServerDetails | null) => {
@@ -335,79 +328,52 @@ export const serversFunctions = {
 		const filtering = () => lookups && isFiltering(filter)
 
 		const progress = new Set<() => void>()
-		let scanning: Promise<void> | null = null
-		let scanWanted = 0
+		let scan: ServerScan | null = null
 
-		/** Looks servers up in order until enough pass or the list ends. */
-		const runScan = async (placeId: number) => {
-			const current = scan
-
-			while (true) {
-				if (scan !== current || current.matches.length >= scanWanted || current.done) {
-					break
-				}
-
-				const largePageIndex = Math.floor(current.scanned / largePageSize) + 1
-				let json: ServerPage
-
-				try {
-					json = pagesData[largePageIndex] ?? (await loadLargePage(placeId, largePageIndex))
-				} catch {
-					current.done = true
-					break
-				}
-
-				const offset = current.scanned - (largePageIndex - 1) * largePageSize
-				const batch = json.data.slice(offset, offset + LOOKUPS_AT_ONCE)
-				const details = await Promise.all(
-					batch.map((server) => {
-						const jobId = str(fields(server)?.["id"])
-						return jobId ? detailsOf(placeId, jobId) : null
-					}),
-				)
-
-				if (scan !== current) {
-					break
-				}
-
-				const now = Date.now()
-				batch.forEach((server, index) => {
-					if (serverPasses(details[index], filter, now)) {
-						current.matches.push(server)
-					}
-				})
-
-				current.scanned += batch.length
-
-				if (offset + batch.length >= json.data.length) {
-					if (json.nextPageCursor) {
-						current.scanned = largePageIndex * largePageSize
-					} else {
-						current.done = true
-					}
-				}
-
-				btrPager.maxPage = Math.max(1, Math.ceil(current.matches.length / pageSize))
-				btrPager.foundMaxPage = current.done
-				btrPager.hasMore = !current.done
-				btrPagerState.update()
-				progress.forEach((callback) => callback())
-			}
-
-			progress.forEach((callback) => callback())
+		const dropScan = () => {
+			const old = scan
+			scan = null
+			old?.stop()
+			contentScript.send("serverScan", null)
 		}
 
-		const scanUntil = (placeId: number, count: number) => {
-			scanWanted = Math.max(scanWanted, count)
-			scanning ??= runScan(placeId).finally(() => (scanning = null))
+		const startScan = (placeId: number): ServerScan => {
+			const wanted = filter
+
+			const started: ServerScan = new ServerScan({
+				loadPage: (index) => {
+					const kept = pagesData[index]
+					return kept ? Promise.resolve(kept) : loadLargePage(placeId, index)
+				},
+				lookUp: (server) => {
+					const jobId = str(fields(server)?.["id"])
+					return jobId ? detailsOf(placeId, jobId) : Promise.resolve(null)
+				},
+				passes: (details) => serverPasses(details, wanted, Date.now()),
+				canJudge: (details) => canJudge(details, wanted),
+				onProgress: () => {
+					if (scan !== started) {
+						return
+					}
+
+					btrPager.maxPage = Math.max(1, Math.ceil(started.matches.length / pageSize))
+					btrPager.foundMaxPage = started.over
+					btrPager.hasMore = !started.over
+					btrPagerState.update()
+					contentScript.send("serverScan", started.status)
+					progress.forEach((callback) => callback())
+				},
+			})
+
+			return started
 		}
 
 		/** Until the page is full, or after a moment has something to show. */
-		const waitForPage = (current: Scan, page: number) =>
+		const waitForPage = (current: ServerScan, page: number) =>
 			new Promise<void>((resolve) => {
 				const started = Date.now()
 				const check = () => {
-					const full = current.matches.length >= page * pageSize || current.done || scan !== current
+					const full = current.matches.length >= page * pageSize || current.over || scan !== current
 					const some = current.matches.length > (page - 1) * pageSize
 
 					if (full || (some && Date.now() - started >= SHOW_PARTIAL_AFTER)) {
@@ -428,7 +394,7 @@ export const serversFunctions = {
 					return loadServers(placeId)
 				}
 
-				const current = scan
+				const current = (scan ??= startScan(placeId))
 				const targetPage = btrPager.targetPage
 
 				// Filling in the page already shown answers at once, so the pager isn't held up.
@@ -436,8 +402,8 @@ export const serversFunctions = {
 					targetPage === btrPager.currentPage &&
 					current.matches.length > (targetPage - 1) * pageSize
 
-				if (current.matches.length < targetPage * pageSize && !current.done) {
-					scanUntil(placeId, targetPage * pageSize)
+				if (current.matches.length < targetPage * pageSize && !current.over) {
+					current.until(targetPage * pageSize)
 
 					if (!filling) {
 						await waitForPage(current, targetPage)
@@ -459,12 +425,12 @@ export const serversFunctions = {
 				btrPagerState.update()
 
 				// The page fills in as the rest of its servers are looked up.
-				if (current.matches.length < targetPage * pageSize && !current.done) {
+				if (current.matches.length < targetPage * pageSize && !current.over) {
 					const shown = current.matches.length
 					const grew = () => {
 						if (scan !== current || btrPager.currentPage !== targetPage) {
 							progress.delete(grew)
-						} else if (current.matches.length > shown || current.done) {
+						} else if (current.matches.length > shown || current.over) {
 							progress.delete(grew)
 							latestRefresh?.({ btrRefresh: true })
 						}
@@ -483,7 +449,7 @@ export const serversFunctions = {
 			if (!options?.["btrRefresh"]) {
 				// Roblox asked for the list again, so what the filters read is old.
 				pagesData = {}
-				scan = freshScan()
+				dropScan()
 
 				const sortOrder = options?.["sortOrder"] === "Asc" ? "Asc" : "Desc"
 				const orderBy = str(options?.["orderBy"]) ?? ""
@@ -730,7 +696,7 @@ export const serversFunctions = {
 
 		contentScript.listen("setServerFilter", (next) => {
 			filter = next
-			scan = freshScan()
+			dropScan()
 			btrPager.filtering = filtering()
 			btrPager.targetPage = 1
 			// The page count belongs to the old filter. Unfiltered it comes back as pages load.
@@ -739,6 +705,15 @@ export const serversFunctions = {
 			btrPager.hasMore = false
 			btrPagerState.update()
 			latestRefresh?.({ btrRefresh: true })
+		})
+
+		contentScript.listen("setServerScan", (action) => {
+			if (action === "stop") {
+				scan?.stop()
+			} else if (scan) {
+				scan.resume()
+				latestRefresh?.({ btrRefresh: true })
+			}
 		})
 
 		contentScript.listen("setServerRegion", (jobId, details) => {

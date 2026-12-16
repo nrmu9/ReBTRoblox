@@ -60,6 +60,25 @@ module.exports = {
 			if (!version.includes(String(FAKE_VERSION))) {
 				t.fail(`a server card shows "${version}", not the faked version ${FAKE_VERSION}`)
 			}
+
+			// Every faked server runs this version, so the first twelve fill the page.
+			await t.page.waitForFunction(
+				(version) => document.querySelector(`.btr-version-filter option[value="${version}"]`),
+				{},
+				FAKE_VERSION,
+			)
+			await t.page.evaluate((version) => {
+				const select = /** @type {HTMLSelectElement} */ (
+					document.querySelector(".btr-version-filter select")
+				)
+				select.value = String(version)
+				select.dispatchEvent(new Event("change", { bubbles: true }))
+			}, FAKE_VERSION)
+			await t.page.waitForFunction(() =>
+				document
+					.querySelector(".btr-server-scan-text")
+					?.textContent?.startsWith("Checked 12 servers"),
+			)
 		}
 	},
 }
