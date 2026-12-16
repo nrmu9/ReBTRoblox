@@ -1,10 +1,11 @@
 import { html } from "@/dom/html"
-import { button, dialogCloseButton } from "@/ui/button"
+import { button, dialogCloseButton, setButtonLabel } from "@/ui/button"
 import { fadeOutModalHost, modalHost, onEscape, openModalHost, rememberFocus, trapFocus } from "@/ui/layers"
 import { exit } from "@/ui/motion"
 import type { BtrClass, Space } from "@/ui/types"
 import { on } from "@/dom/events"
 import { req } from "@/dom/query"
+import { SECOND } from "@/util/time"
 
 export type DialogSize = "small" | "medium" | "large"
 
@@ -205,6 +206,8 @@ export const dialog = (options: DialogOptions): StandardDialog => {
 export interface ConfirmOptions {
 	title: string
 	text?: string
+	/** Red text under the title, for what is lost for good. */
+	warning?: string
 	/** What it affects, listed under the text. */
 	items?: readonly string[]
 	/** The confirming button's text, such as "Unfriend". */
@@ -212,6 +215,8 @@ export interface ConfirmOptions {
 	cancel?: string
 	/** Red for what can't be undone. */
 	destructive?: boolean
+	/** Seconds the confirming button counts down before it can be pressed. */
+	wait?: number
 }
 
 /** Asks before a write. Resolves true only for the confirming button. */
@@ -221,6 +226,18 @@ export const confirm = (options: ConfirmOptions): Promise<boolean> =>
 
 		const text = options.text
 			? html`<p class="text-body-medium content-default margin-none">${options.text}</p>`
+			: null
+
+		const warning = options.warning
+			? html`<div
+					class="btr-confirm-warning flex items-start gap-small text-body-medium content-system-alert"
+				>
+					<span
+						class="icon icon-regular-triangle-exclamation size-[var(--icon-size-small)] shrink-0"
+						aria-hidden="true"
+					></span>
+					<span>${options.warning}</span>
+				</div>`
 			: null
 
 		const list = options.items?.length
@@ -233,12 +250,31 @@ export const confirm = (options: ConfirmOptions): Promise<boolean> =>
 			list?.append(html`<li class="text-body-medium content-default text-truncate-end">${item}</li>`)
 		}
 
+		const description = warning ?? text
 		const cancel = button({ label: options.cancel ?? "Cancel", fill: true })
 		const yes = button({
 			label: options.confirm,
 			variant: options.destructive ? "alert" : "emphasis",
 			fill: true,
+			disabled: !!options.wait,
 		})
+
+		let left = options.wait ?? 0
+		let timer: ReturnType<typeof setInterval> | undefined
+
+		const countDown = () => {
+			setButtonLabel(yes, left > 0 ? `${options.confirm} (${left})` : options.confirm)
+
+			if (left-- <= 0) {
+				clearInterval(timer)
+				yes.disabled = false
+			}
+		}
+
+		if (left > 0) {
+			countDown()
+			timer = setInterval(countDown, SECOND)
+		}
 
 		on(cancel, "click", () => void shown.close())
 		on(yes, "click", () => {
@@ -248,7 +284,7 @@ export const confirm = (options: ConfirmOptions): Promise<boolean> =>
 
 		const shown = dialog({
 			title: options.title,
-			body: [text, list].filter((node): node is HTMLElement => !!node),
+			body: [warning, text, list].filter((node): node is HTMLElement => !!node),
 			actions: [cancel, yes],
 			size: "small",
 			role: "alertdialog",
@@ -257,7 +293,10 @@ export const confirm = (options: ConfirmOptions): Promise<boolean> =>
 			gap: "small",
 			bottom: "large",
 			initialFocus: cancel,
-			...(text && { description: text }),
-			onClose: () => resolve(answer),
+			...(description && { description }),
+			onClose: () => {
+				clearInterval(timer)
+				resolve(answer)
+			},
 		})
 	})

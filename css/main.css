@@ -2698,6 +2698,10 @@ a:hover .btr-qp,
 	max-width: 400px;
 }
 
+.btr-confirm .btr-confirm-warning {
+	font-weight: 600;
+}
+
 .btr-confirm-list {
 	max-height: min(240px, 40vh);
 	overflow-y: auto;

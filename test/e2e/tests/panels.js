@@ -39,6 +39,13 @@ module.exports = [
 					(link) => link.textContent === "Catalog",
 				),
 			)
+
+			await t.click('.btr-settings-tab[data-page="activity"]')
+			await t.click("button.btr-activity-clear-all")
+			await t.expect([".btr-confirm .btr-confirm-warning", ".btr-confirm button:disabled"])
+			await t.page.keyboard.press("Escape")
+			await t.page.waitForFunction(() => !document.querySelector(".btr-confirm"), { timeout: 5000 })
+			await t.expect(".btr-settings-modal.btr-settings-open")
 		},
 	},
 	{

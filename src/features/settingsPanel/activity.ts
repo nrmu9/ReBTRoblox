@@ -24,6 +24,7 @@ import { backgroundScript } from "@/platform/messaging"
 import { dateFormat } from "@/util/date"
 import { req } from "@/dom/query"
 import { messageOf, must } from "@/util"
+import { confirm } from "@/ui/dialog"
 import { openActivityPanel } from "@/features/activity/open"
 import { DAY, MINUTE } from "@/util/time"
 
@@ -356,17 +357,48 @@ export const setupStoredActivity = (modal: OpenSettingsModal) => {
 	SETTINGS.onChange("profile.activityLimit", () => setTimeout(refresh, 300))
 	SETTINGS.onChange("profile.trackedLimit", () => setTimeout(refresh, 300))
 
-	confirmClick(req(page, "button.btr-activity-clear-old"), () => {
+	const clearOld = req(page, "button.btr-activity-clear-old")
+	const clearAll = req(page, "button.btr-activity-clear-all")
+
+	const clear = async (button: HTMLButtonElement, before: number | null) => {
+		const label = button.textContent
+		clearOld.disabled = clearAll.disabled = true
+		button.textContent = "Clearing…"
+
+		const cleared = await clearActivityBefore(before).catch(() => null)
+
+		button.textContent = label
+		clearOld.disabled = clearAll.disabled = false
+		await refresh()
+
+		if (!cleared) {
+			text.textContent = "Couldn't clear all of it. Try again in a moment."
+		}
+	}
+
+	confirmClick(clearOld, () => {
 		const days = Number(req(page, "select.btr-activity-age").value)
-		void clearActivityBefore(Date.now() - days * DAY).then(refresh)
+		void clear(clearOld, Date.now() - days * DAY)
 	})
 
 	confirmClick(keptClear, () => {
 		void backgroundScript.ask("activityKeptClear").then(refreshKept)
 	})
 
-	confirmClick(req(page, "button.btr-activity-clear-all"), () => {
-		void clearActivityBefore(null).then(refresh)
+	on(clearAll, "click", async () => {
+		const sure = await confirm({
+			title: "Delete all activity?",
+			warning:
+				"This can't be undone. Once deleted, this data is gone for good and nobody can recover it.",
+			text: "Everything ReBTRoblox has recorded will be deleted. That includes online history, friend changes, tracked counts and saved profile details. Export a backup first if you might want any of it back.",
+			confirm: "Delete all",
+			destructive: true,
+			wait: 10,
+		})
+
+		if (sure) {
+			void clear(clearAll, null)
+		}
 	})
 
 	on(req(page, ".btr-activity-friendlog"), "click", () => {
