@@ -1,6 +1,6 @@
 import type { InjectedTable } from "@/pageWorld/functions"
 import { hijackXHR } from "@/pageWorld/hooks"
-import { standInAnswers, type Asked } from "@/util/standIn"
+import { kindName, standInAnswers, type Asked } from "@/util/standIn"
 import { answerChanged } from "@/pageWorld/shape"
 import { fields } from "@/pageWorld/types"
 
@@ -43,7 +43,8 @@ export const thumbnailsFunctions = {
 		hijackXHR((request) => {
 			const plain = PLAIN.exec(request.url)?.[1]
 
-			if (!plain && !BATCH.test(request.url)) {
+			// Endpoints without a kind never get a stand-in, and some answer with one object instead of a list.
+			if (plain ? kindName(plain) === plain : !BATCH.test(request.url)) {
 				return
 			}
 
