@@ -24,6 +24,7 @@ import type { SpendingSummary } from "@/features/spending/scan"
 import type { RecentGame } from "@/features/home/continueOrder"
 import type { InjectedFunctions } from "@/pageWorld/functions"
 import type { GroupId, UserId } from "@/api/ids"
+import type { ServerFilter } from "@/features/servers/filterRules"
 
 type Nothing = void
 
@@ -275,6 +276,7 @@ export interface InjectEvents {
 	updateTemplate: [key: string, html: string]
 	listenForTemplate: [key: string]
 	setServerRegion: [jobId: string, details: ServerDetails]
+	setServerFilter: [filter: ServerFilter]
 	requestProfileData: [userId: string]
 	replayContinueOrder: []
 	/** The answer to localGet, sent during its dispatch. */

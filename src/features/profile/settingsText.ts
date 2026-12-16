@@ -77,7 +77,7 @@ export const profileSettingsText = defineSettingsText(profileSettings, {
 	},
 	idVerifiedBadge: {
 		label: "ID Verification",
-		desc: "Shows in About whether someone verified their identity with an ID, when Roblox has a record of it",
+		desc: "Shows in About whether someone verified their identity with an ID, when Roblox has a record of it or they have the Verified Badge",
 		requires: "none",
 		panel: { page: "profile", order: 120 },
 	},

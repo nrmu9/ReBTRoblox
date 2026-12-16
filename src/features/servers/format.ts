@@ -102,6 +102,12 @@ export const countryName = (location: ServerLocation): string => location.countr
 
 export const isUnitedStates = (location: ServerLocation): boolean => countryName(location) === "United States"
 
+/** Written the way the server cards write it, with states for the US. */
+export const regionLabel = (location: ServerLocation | null | undefined): string =>
+	location
+		? `${location.city}, ${isUnitedStates(location) ? location.region?.code : location.country.code}`
+		: ""
+
 export const locationOf = (details: ServerDetails | null | undefined): ServerLocation | undefined =>
 	details?.kind === "located" ? details.location : undefined
 

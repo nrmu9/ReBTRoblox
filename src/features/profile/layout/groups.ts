@@ -12,6 +12,7 @@ import { findAll, req } from "@/dom/query"
 import type { GroupMembership } from "@/api/endpoints/groups"
 
 const PAGE_SIZE = 8
+const OTHER_FILTER = "btr-filtered-out"
 
 interface Membership {
 	group: { id: number; name: string; memberCount: number }
@@ -62,12 +63,38 @@ export const initGroups = ({ ctx, root, userId }: Layout): void => {
 	const pager = createPager({ onPage: loadPage })
 	list.after(pager.element)
 
+	// Our filter and Rayward's leave cards out with these classes.
+	const isShown = (card: Element) =>
+		!card.classList.contains("btr-community-hidden") && !card.classList.contains(OTHER_FILTER)
+
+	function repage() {
+		const count = findAll(list, "> *").filter(isShown).length
+		pager.setPages(Math.max(1, Math.floor((count - 1) / PAGE_SIZE) + 1))
+		loadPage(1)
+	}
+
+	// Tells Rayward it may mark cards with its class.
+	groups.toggleAttribute("data-btr-filterable", true)
+	new MutationObserver((records) => {
+		const changed = records.some(
+			({ target, oldValue }) =>
+				target instanceof Element &&
+				target.parentElement === list &&
+				(oldValue ?? "").split(" ").includes(OTHER_FILTER) !==
+					target.classList.contains(OTHER_FILTER),
+		)
+
+		if (changed) {
+			repage()
+		}
+	}).observe(list, { attributes: true, attributeFilter: ["class"], attributeOldValue: true, subtree: true })
+
 	function loadPage(page: number) {
 		pager.setPage(page)
 
-		// Cards the community filter leaves out take no place on any page.
+		// Cards a filter leaves out take no place on any page.
 		const children = findAll(list, "> *")
-		const shown = children.filter((obj) => !obj.classList.contains("btr-community-hidden"))
+		const shown = children.filter(isShown)
 
 		for (const obj of children) {
 			obj.style.display = "none"
@@ -139,14 +166,7 @@ export const initGroups = ({ ctx, root, userId }: Layout): void => {
 			}
 
 			if (ctx.settings.isOn("profile.communityTools") && communityCards.length > 1) {
-				addCommunityControls(
-					req(groups, ".btr-section-header"),
-					() => communityCards,
-					(visible) => {
-						pager.setPages(Math.max(1, Math.floor((visible.length - 1) / PAGE_SIZE) + 1))
-						loadPage(1)
-					},
-				)
+				addCommunityControls(req(groups, ".btr-section-header"), () => communityCards, repage)
 			}
 
 			list.style.minHeight = `${list.scrollHeight + 1}px`

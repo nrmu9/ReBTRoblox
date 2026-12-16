@@ -124,5 +124,6 @@ export const isIdVerified = async (userId: UserId): Promise<boolean | null> => {
 export const getHeadshots = (
 	userIds: readonly UserId[],
 	size: "48x48" | "150x150",
+	frame = false,
 ): Promise<Map<number, string>> =>
-	thumbnails.getMany("AvatarHeadShot", userIds, size, { format: "Webp", placeholders: true })
+	thumbnails.getMany("AvatarHeadShot", userIds, size, { format: "Webp", placeholders: true, frame })

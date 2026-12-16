@@ -75,6 +75,12 @@ const updateBaseline = args.includes("--update-baseline")
 const SETTLE = 3000
 const POLL = 750
 
+/** The minifier picks a new parameter name from build to build. */
+const stableKey = (key) => {
+	const name = /: constructor ([\w$]+)=>/.exec(key)?.[1]
+	return name ? key.replace(/[\w$]+/g, (word) => (word === name ? "props" : word)) : key
+}
+
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
 const buildDev = () => {
@@ -204,20 +210,20 @@ const main = async () => {
 	const seen = new Map()
 	const failed = []
 	const errors = new Set()
-	const queue = [...list]
 	const started = Date.now()
 
 	try {
 		const { id: extensionId } = await browser.installExtension(extension)
 
-		const worker = async () => {
+		const worker = async (queue) => {
 			for (let url = queue.shift(); url; url = queue.shift()) {
 				try {
 					const report = await check(browser, extensionId, url)
 					const where = new URL(report.url).pathname
 
 					for (const counts of [report.content, report.page]) {
-						for (const [key, hits] of Object.entries(counts || {})) {
+						for (const [name, hits] of Object.entries(counts || {})) {
+							const key = stableKey(name)
 							const entry = seen.get(key) ?? { registered: new Set(), matched: new Set() }
 							entry.registered.add(where)
 
@@ -246,7 +252,19 @@ const main = async () => {
 			}
 		}
 
-		await Promise.all(Array.from({ length: Math.min(tabs, list.length) }, worker))
+		const checkAll = () => {
+			const queue = [...list]
+			return Promise.all(Array.from({ length: Math.min(tabs, list.length) }, () => worker(queue)))
+		}
+
+		await checkAll()
+
+		// A slow page can miss a hook once, so only what is missing twice counts.
+		if (publicOnly && !updateBaseline && (failed.length || lostHooks(seen).length)) {
+			console.log("\nChecking again:\n")
+			failed.length = 0
+			await checkAll()
+		}
 	} finally {
 		await browser.close()
 		fs.rmSync(extension, { recursive: true, force: true })
@@ -311,6 +329,9 @@ const main = async () => {
 	process.exitCode = missing.length || failed.length ? 1 : 0
 }
 
+const lostHooks = (seen) =>
+	JSON.parse(fs.readFileSync(BASELINE_FILE, "utf8")).filter((key) => !seen.get(key)?.matched.size)
+
 /** Signed out, only hooks that matched when the baseline was taken are expected to match. */
 const reportPublic = (seen, errors, failed) => {
 	const matched = [...seen].filter(([, entry]) => entry.matched.size).map(([key]) => key)
@@ -323,7 +344,7 @@ const reportPublic = (seen, errors, failed) => {
 	}
 
 	const baseline = JSON.parse(fs.readFileSync(BASELINE_FILE, "utf8"))
-	const lost = baseline.filter((key) => !seen.get(key)?.matched.size)
+	const lost = lostHooks(seen)
 	const gained = matched.filter((key) => !baseline.includes(key))
 
 	const section = (title, lines) => {

@@ -117,8 +117,15 @@ export interface RobloxPagerOptions {
 	show: (page: number) => void
 }
 
+export interface RobloxPager extends HTMLElement {
+	/** Shows a page as current without calling show. */
+	setPage(page: number): void
+	/** Hidden below two pages. */
+	setPages(pages: number): void
+}
+
 /** Roblox's older previous and next pager, as under its friends lists. */
-export const robloxPager = (options: RobloxPagerOptions): HTMLElement => {
+export const robloxPager = (options: RobloxPagerOptions): RobloxPager => {
 	const element = html`<div class="pager-holder">
 		<ul class="pager">
 			<li class="pager-prev">
@@ -143,20 +150,32 @@ export const robloxPager = (options: RobloxPagerOptions): HTMLElement => {
 	const prev = req(element, ".pager-prev button")
 	const next = req(element, ".pager-next button")
 	const current = req(element, ".pager-cur span")
-	const pages = Math.max(1, options.pages)
+	let pages = 1
 	let page = 1
 
+	const pager: RobloxPager = Object.assign(element, {
+		setPage(to: number) {
+			page = Math.min(Math.max(to, 1), pages)
+			current.textContent = String(page)
+			prev.disabled = page <= 1
+			next.disabled = page >= pages
+		},
+		setPages(count: number) {
+			pages = Math.max(1, count)
+			element.style.display = pages < 2 ? "none" : ""
+			pager.setPage(page)
+		},
+	})
+
 	const go = (to: number) => {
-		page = Math.min(Math.max(to, 1), pages)
-		current.textContent = String(page)
-		prev.disabled = page <= 1
-		next.disabled = page >= pages
+		pager.setPage(to)
 		options.show(page)
 	}
 
 	on(prev, "click", () => go(page - 1))
 	on(next, "click", () => go(page + 1))
+	pager.setPages(options.pages)
 	go(1)
 
-	return element
+	return pager
 }

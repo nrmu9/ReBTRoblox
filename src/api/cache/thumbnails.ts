@@ -20,17 +20,26 @@ export interface ThumbRequest {
 	size: ThumbnailSize
 	format?: ThumbnailFormat
 	circular?: boolean
+	/** The frame Roblox draws around some headshots. */
+	frame?: boolean
 }
 
-export type ThumbOptions = Pick<ThumbRequest, "format" | "circular">
+export type ThumbOptions = Pick<ThumbRequest, "format" | "circular" | "frame">
 
 const THUMB_TTL = 10 * MINUTE
 // Roblox renders a thumbnail nobody viewed in a while on demand, so a pending one is asked again.
 const PENDING_TRIES = 4
 const PENDING_WAIT = 1500
 
-export const thumbKey = ({ type, id, size, format = "Png", circular = false }: ThumbRequest): string =>
-	`${id}:${type}:${size}:${format}:${circular ? "circular" : "regular"}`
+export const thumbKey = ({
+	type,
+	id,
+	size,
+	format = "Png",
+	circular = false,
+	frame = false,
+}: ThumbRequest): string =>
+	`${id}:${type}:${size}:${format}:${circular ? "circular" : "regular"}${frame ? ":frame" : ""}`
 
 const toBatch = (request: ThumbRequest): BatchThumbnailRequest => ({
 	requestId: thumbKey(request),
@@ -39,6 +48,7 @@ const toBatch = (request: ThumbRequest): BatchThumbnailRequest => ({
 	size: request.size,
 	format: request.format ?? "Png",
 	isCircular: request.circular ?? false,
+	...(request.frame && request.type === "AvatarHeadShot" ? { includeProfileFrame: true } : {}),
 })
 
 /** Blocked, failed and pending urls are placeholders that may change. */

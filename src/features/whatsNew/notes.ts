@@ -4,6 +4,31 @@ import type { Release } from "@/features/whatsNew/whatsNewMajor"
 
 export const NOTES: Release[] = [
 	{
+		version: "5.4.0",
+		notes: [
+			{
+				title: "Roblox's new chat window",
+				text: "Search Messages and Minimize Chat work in the new single window. Prefer the old one? Classic Chat Windows opens each chat in its own small window again, for as long as Roblox keeps it around.",
+				page: "general",
+			},
+			{
+				title: "Friend requests",
+				text: "Requests sort by the exact time they were sent and come in pages. The first ones show while the rest load, and cards slide into place after you accept or ignore one.",
+				page: "profile",
+			},
+			{
+				title: "Servers",
+				text: "Server Info shows ping and region unless you picked something else. Filters look through every server until the page is full, and the last page button goes to the real last page.",
+				page: "gamedetails",
+			},
+			{
+				title: "ID verification",
+				text: "People with Roblox's Verified Badge show as ID verified, as the badge requires it.",
+				page: "profile",
+			},
+		],
+	},
+	{
 		version: "5.3.0",
 		notes: [
 			{

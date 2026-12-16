@@ -63,6 +63,8 @@ export interface BatchThumbnailRequest {
 	size: ThumbnailSize
 	format?: ThumbnailFormat
 	isCircular?: boolean
+	/** Only for AvatarHeadShot. */
+	includeProfileFrame?: boolean
 	token?: string
 }
 

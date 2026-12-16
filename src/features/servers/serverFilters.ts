@@ -6,7 +6,8 @@ import { html } from "@/dom/html"
 import { on } from "@/dom/events"
 import { req } from "@/dom/query"
 import type { ServerJoinInfo } from "@/platform/messages"
-import { getCachedServerDetails, regionLabel } from "@/features/servers/serverDetails"
+import { getCachedServerDetails, onServerDetails, regionLabel } from "@/features/servers/serverDetails"
+import { injectScript } from "@/platform/messaging"
 import { getPlaceVersions } from "@/features/game/placeVersion"
 import {
 	isUptimeChoice,
@@ -14,6 +15,7 @@ import {
 	uptimeOrder,
 	uptimePasses,
 	versionPasses,
+	type ServerFilter,
 	type UptimeChoice,
 } from "@/features/servers/filterRules"
 import { joinInfoOf, locationOf } from "@/features/servers/format"
@@ -110,10 +112,10 @@ const addFilters = (
 	row.append(...[region, uptime, version].filter((group) => group !== null))
 	options.append(row)
 
-	const empty = html`<p class="btr-server-filter-empty text-label">
-		No servers on this page match the filters
-	</p>`
+	const empty = html`<p class="btr-server-filter-empty text-label">No servers match the filters</p>`
 
+	// Kept across pages, so the choices don't shrink to what one page has.
+	const regions = new Set<string>()
 	const versionsSeen = new Set<number>()
 	let latest = 0
 	let askedLatest = false
@@ -126,7 +128,6 @@ const addFilters = (
 		}
 
 		const items = list.querySelectorAll<HTMLElement>(":scope > li")
-		const regions = new Set<string>()
 		const rows: Array<{ item: HTMLElement; label: string; info: ServerJoinInfo | undefined }> = []
 
 		// By index because Firefox content scripts can't iterate page DOM lists.
@@ -210,11 +211,48 @@ const addFilters = (
 		}
 	}
 
+	const currentFilter = (): ServerFilter => ({
+		region: regionSelect?.value ?? "",
+		uptime: uptimeSelect && isUptimeChoice(uptimeSelect.value) ? uptimeSelect.value : "",
+		version: versionSelect?.value ?? "",
+		latest: Math.max(latest, ...versionsSeen),
+	})
+
+	// The page world pages through the servers that pass, so the filters cover every page.
+	const sendFilter = () => injectScript.send("setServerFilter", currentFilter())
+
 	for (const select of [regionSelect, uptimeSelect, versionSelect]) {
 		if (select) {
-			on(select, "change", apply)
+			on(select, "change", () => {
+				apply()
+				sendFilter()
+			})
 		}
 	}
+
+	let seenFrame = 0
+
+	// Servers looked up for the filter but not shown still add their region and version.
+	onServerDetails((details) => {
+		const label = regionLabel(locationOf(details))
+		const version = joinInfoOf(details)?.placeVersion
+		const before = regions.size + versionsSeen.size
+
+		if (label) {
+			regions.add(label)
+		}
+
+		if (version) {
+			versionsSeen.add(version)
+		}
+
+		if (regions.size + versionsSeen.size !== before && !seenFrame) {
+			seenFrame = requestAnimationFrame(() => {
+				seenFrame = 0
+				apply()
+			})
+		}
+	}, signal)
 
 	// The newest version servers run may not be on this page. Roblox knows the place's.
 	if (versionSelect) {
@@ -226,6 +264,7 @@ const addFilters = (
 			askedLatest = true
 			latest = (await getPlaceVersions([placeId])).get(placeId) ?? 0
 			apply()
+			sendFilter()
 		})
 	}
 

@@ -4,7 +4,7 @@ import type { UserInsights } from "@/api/endpoints/profiles"
 import { assertNever } from "@/util/never"
 import { DAY, HOUR, MINUTE } from "@/util/time"
 import { keysOf } from "@/util"
-import type { UserId } from "@/api/ids"
+import { toUniverseId, type UniverseId, type UserId } from "@/api/ids"
 
 export interface FriendRequest {
 	userId: UserId
@@ -12,8 +12,8 @@ export interface FriendRequest {
 	sentAt: number | null
 	/** Where it was sent from, numbered as Roblox's profile insights number it. */
 	origin: number | null
-	/** Sent from inside an experience Roblox names on the card itself. */
-	fromExperience: boolean
+	/** The experience it was sent from, which Roblox names on the card. */
+	universeId: UniverseId | null
 	mutuals: number
 }
 
@@ -69,7 +69,7 @@ export const readRequests = (entries: readonly FriendRequestEntry[]): FriendRequ
 		userId: id,
 		sentAt: readChicagoTime(request.sentAt),
 		origin: ORIGIN_NUMBERS[request.originSourceType ?? ""] ?? null,
-		fromExperience: (request.sourceUniverseId ?? 0) > 0,
+		universeId: (request.sourceUniverseId ?? 0) > 0 ? toUniverseId(request.sourceUniverseId ?? 0) : null,
 		mutuals: mutualFriendsList,
 	}))
 

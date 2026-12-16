@@ -64,40 +64,55 @@ export const labelRequestCard = (card: Element, request: FriendRequest, now = Da
 const onRequestsTab = (card: Element) =>
 	!!card.closest(".friends-content")?.querySelector(".request-tab-header")
 
+/** Drops the lines a recycled card had and labels it for whoever it shows now. */
+const label = async (card: Element) => {
+	card.querySelector(".avatar-card-caption")
+		?.querySelectorAll(LABELS)
+		.forEach((line) => line.remove())
+
+	const userId = toUserId(Number(card.id))
+
+	if (!Number.isSafeInteger(userId) || userId <= 0) {
+		return
+	}
+
+	const request = await findRequest(userId)
+
+	if (request && card.isConnected && Number(card.id) === userId) {
+		labelRequestCard(card, request)
+	}
+}
+
 export const initRequestCards = (signal: AbortSignal): void => {
 	listenForRequests()
 
 	watch(
 		"#friends-web-app .friends-content li.avatar-card:not(.btr-request-card)",
-		async (card) => {
-			const userId = toUserId(Number(card.id))
-
-			if (!Number.isSafeInteger(userId) || userId <= 0 || !onRequestsTab(card)) {
+		(card) => {
+			if (!onRequestsTab(card)) {
 				return
 			}
 
-			const request = await findRequest(userId)
-			const caption = card.querySelector(".avatar-card-caption")
+			void label(card)
 
-			if (!request || !caption || !card.isConnected || Number(card.id) !== userId) {
-				return
-			}
-
-			labelRequestCard(card, request)
-
-			// Roblox adds the experience a request came from once it has its name.
-			const stop = observe(
-				caption,
-				{ childList: true },
-				() => {
-					if (Number(card.id) === userId && card.isConnected) {
-						labelRequestCard(card, request)
-					} else {
-						stop()
-					}
-				},
+			// Roblox keeps its cards from page to page and only changes whose they are.
+			const stopId = observe(
+				card,
+				{ attributes: true, attributeFilter: ["id"] },
+				() => (card.isConnected ? void label(card) : stopId()),
 				{ signal },
 			)
+
+			// Roblox adds the experience a request came from once it has its name.
+			const caption = card.querySelector(".avatar-card-caption")
+			if (caption) {
+				const stop = observe(
+					caption,
+					{ childList: true },
+					() => (card.isConnected ? void label(card) : stop()),
+					{ signal },
+				)
+			}
 		},
 		{ signal },
 	)
