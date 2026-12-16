@@ -35,5 +35,9 @@ export const createSettler = () => {
 	}
 }
 
+/** The number the page already shows, or null for a shortened one such as "8.4M+". */
+export const pageNumber = (text: string): number | null =>
+	/^\d{1,3}(?:,?\d{3})*$/.test(text.trim()) ? Number(text.replace(/\D/g, "")) : null
+
 export const rampValue = (from: number, to: number, elapsed: number, duration: number): number =>
 	elapsed >= duration ? to : Math.round(from + (to - from) * Math.max(0, elapsed / duration))

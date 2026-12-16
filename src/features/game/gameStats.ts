@@ -9,13 +9,13 @@ import { injectScript } from "@/platform/messaging"
 import { getPresenceHistory } from "@/features/activity/presence"
 import { formatDuration, segmentEnd } from "@/features/activity/shared"
 import { clockFormat } from "@/util/clock"
-import { createSettler, rampValue } from "@/features/game/liveSample"
+import { createSettler, pageNumber, rampValue } from "@/features/game/liveSample"
 import { getCachedServerLocation, getServerDetails, regionLabel } from "@/features/servers/serverDetails"
 import { isFullStatus } from "@/features/servers/format"
 import { formatNumber, must } from "@/util"
 import { loggedInUserPromise } from "@/runtime/user"
 import { on } from "@/dom/events"
-import { req } from "@/dom/query"
+import { closestTo, req } from "@/dom/query"
 import { dateFormat } from "@/util/date"
 import { MINUTE, SECOND } from "@/util/time"
 import { Presence } from "@/api/enums"
@@ -25,7 +25,13 @@ export const liveCounts: { visits: number | null } = { visits: null }
 
 // Visits move every few seconds on a busy game, so sooner shows nothing new.
 const LIVE_EVERY = 10 * SECOND
+// The counts only start moving at the second sample, so that one comes early.
+const SECOND_AFTER = 3 * SECOND
+// Roblox takes a moment to count the user's own vote or favorite.
+const AFTER_CLICK = 1.5 * SECOND
 const ROLL = 800
+// The player count changes about once a minute, in jumps.
+const GLIDE = 8 * SECOND
 
 const compact = (value: number) =>
 	value < 1e4
@@ -46,6 +52,19 @@ class LiveCount {
 		private readonly onValue?: (value: number, element: HTMLElement) => void,
 	) {}
 
+	/** What is on screen, counting what Roblox drew before the first sample. */
+	current(): number | null {
+		const element = this.find()
+		return this.shown ?? (element && (pageNumber(element.title) ?? pageNumber(element.textContent)))
+	}
+
+	/** Roblox changes the number itself on a click, so what we last wrote no longer holds. */
+	forget() {
+		cancelAnimationFrame(this.frame)
+		this.shown = null
+		this.target = null
+	}
+
 	set(value: number, duration = ROLL) {
 		const element = this.find()
 
@@ -58,7 +77,7 @@ class LiveCount {
 		}
 
 		// Starts from what is on screen, which is partway there when a new value arrives mid-count.
-		const from = this.shown ?? value
+		const from = this.current() ?? value
 		this.target = value
 		cancelAnimationFrame(this.frame)
 
@@ -67,11 +86,14 @@ class LiveCount {
 			return
 		}
 
-		// Only a jump gets the tint. Visits creeping up all the time would never lose it.
-		if (duration === ROLL) {
+		// Digits of one width, so the number doesn't shake as it counts.
+		element.style.fontVariantNumeric = "tabular-nums"
+
+		// Visits creep up all the time and would never lose the tint.
+		if (duration <= GLIDE) {
 			element.animate(
 				{ color: [value > from ? "#3fb950" : "#f85149", getComputedStyle(element).color] },
-				{ duration: 1200, easing: "ease-out" },
+				{ duration: Math.max(1200, duration), easing: "ease-in" },
 			)
 		}
 
@@ -140,8 +162,6 @@ const startLiveStats = (universeId: UniverseId, exact: boolean, signal: AbortSig
 		up: createSettler(),
 		down: createSettler(),
 	}
-	let visits = 0
-
 	const refresh = async () => {
 		const [game, votes] = await Promise.all([
 			gameCache.get(universeId, { fresh: true }),
@@ -153,7 +173,7 @@ const startLiveStats = (universeId: UniverseId, exact: boolean, signal: AbortSig
 
 		if (game) {
 			if (game.playing !== null && Number.isSafeInteger(game.playing)) {
-				counts.playing.set(settle.playing(game.playing, now))
+				counts.playing.set(settle.playing(game.playing, now), GLIDE)
 			}
 
 			if (game.favoritedCount !== null && Number.isSafeInteger(game.favoritedCount)) {
@@ -161,11 +181,13 @@ const startLiveStats = (universeId: UniverseId, exact: boolean, signal: AbortSig
 			}
 
 			// Visits only go up, so an older cache's lower count is ignored.
-			if (game.visits !== null && Number.isSafeInteger(game.visits) && game.visits > visits) {
-				const first = !visits
-				visits = game.visits
-				// A little longer than until the next sample, so the count never stops between them.
-				counts.visits.set(visits, first ? undefined : LIVE_EVERY * 1.5)
+			if (
+				game.visits !== null &&
+				Number.isSafeInteger(game.visits) &&
+				game.visits > (counts.visits.current() ?? 0)
+			) {
+				// Longer than until the next sample, so the count never stops between them.
+				counts.visits.set(game.visits, LIVE_EVERY * 2)
 			}
 		}
 
@@ -205,7 +227,24 @@ const startLiveStats = (universeId: UniverseId, exact: boolean, signal: AbortSig
 	)
 	signal.addEventListener("abort", () => clearInterval(timer), { once: true })
 
+	document.addEventListener(
+		"click",
+		(ev) => {
+			if (closestTo(ev.target, ".upvote, .downvote, .favorite-button")) {
+				setTimeout(() => {
+					for (const name of ["up", "down", "favorites"] as const) {
+						counts[name].forget()
+						settle[name] = createSettler()
+					}
+					void refresh()
+				}, AFTER_CLICK)
+			}
+		},
+		{ signal, capture: true },
+	)
+
 	void refresh()
+	setTimeout(refresh, SECOND_AFTER)
 	run()
 }
 
