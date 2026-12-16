@@ -1335,6 +1335,11 @@ html .btr-profile .btr-profile-hidden-games {
 	margin-left: auto;
 }
 
+/* Firefox drops the bottom line of Rayward's selected chip when the row sits between pixels. A transform snaps it to whole ones. */
+.btr-profile-groups .btr-section-header > h2 ~ :not(.btr-community-tools) {
+	transform: translateY(0);
+}
+
 /* With another extension's bar by the title there's no room left. The tools take the next row, edge to edge. */
 .btr-profile-groups .btr-section-header:has(> h2 ~ :not(.btr-community-tools)) > .btr-community-tools {
 	flex: 1 0 100%;
