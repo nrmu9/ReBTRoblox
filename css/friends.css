@@ -78,7 +78,7 @@
 }
 
 /* Roblox's pager sits beside the section rather than in it. */
-.btr-requests-filtered > ul.avatar-cards:not(.btr-request-results),
+.btr-requests-filtered > ul.hlist:not(.btr-request-results),
 .btr-requests-filtered > .section-content-off,
 .tab-pane:has(> .btr-requests-filtered) > .pager-holder {
 	/* Over the row layout below, which reaches Roblox's list too. */

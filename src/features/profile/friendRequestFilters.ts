@@ -379,8 +379,19 @@ const placeholderCard = () => {
 
 const contentOf = (bar: Element) => bar.closest(".friends-content")
 
+const NATIVE_LIST = "ul.hlist:not(.btr-request-results)"
+
+/** Rayward keeps one badge per user, so it must not take the hidden list for a friend list too. */
+const disguise = (list: Element) => list.classList.remove("avatar-cards")
+
+const hideNative = (content: Element) => {
+	content.classList.add("btr-requests-filtered")
+	content.querySelectorAll(`:scope > ${NATIVE_LIST}`).forEach(disguise)
+}
+
 const showNative = (content: Element | null) => {
 	content?.classList.remove("btr-requests-filtered")
+	content?.querySelectorAll(`:scope > ${NATIVE_LIST}`).forEach((list) => list.classList.add("avatar-cards"))
 	content
 		?.querySelectorAll(".btr-request-results, .btr-request-pager")
 		.forEach((element) => element.remove())
@@ -663,7 +674,7 @@ const attach = (header: Element, signal: AbortSignal) => {
 			return
 		}
 
-		content.classList.add("btr-requests-filtered")
+		hideNative(content)
 		content.append(list, pager)
 		version = requestsVersion()
 		entries = []
@@ -809,6 +820,7 @@ const attach = (header: Element, signal: AbortSignal) => {
 export const initRequestFilters = (signal: AbortSignal): void => {
 	listenForRequests()
 	watch("#friends-web-app .request-tab-header", (header) => attach(header, signal), { signal })
+	watch(`.btr-requests-filtered > ${NATIVE_LIST}`, disguise, { early: true, signal })
 }
 
 export const friendRequestFiltersFeature = defineFeature({
