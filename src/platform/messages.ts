@@ -120,8 +120,7 @@ export interface BackgroundMessages {
 
 	/** These answer null when the database fails. */
 	activityUsage: { data: Nothing; answer: ActivityUsage | null }
-	activityClear: { data: number | null; answer: Nothing | null }
-	activityClearUser: { data: number; answer: Nothing | null }
+	activityClear: { data: number | null; answer: boolean | null }
 	activityEvents: {
 		data: { userId: number; kinds?: readonly ActivityEvent["kind"][] | undefined; since?: number }
 		answer: ActivityEvent[] | null

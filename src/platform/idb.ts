@@ -30,8 +30,8 @@ export interface Source<V> {
 		direction: IDBCursorDirection,
 		visit: (value: V | null, cursor: IDBCursor) => boolean,
 	): Promise<void>
-	/** Deletes every record in range, without reading them. */
-	deleteAll(query: Query): Promise<void>
+	/** Deletes up to `limit` records in range and gives how many it found. */
+	deleteSome(query: Query, limit: number): Promise<number>
 }
 
 export interface Store<V, I extends string> extends Source<V> {
@@ -107,6 +107,30 @@ export const committed = (tx: IDBTransaction): Promise<void> =>
 		tx.onerror = () => reject(tx.error)
 		tx.onabort = () => reject(tx.error)
 	})
+
+/** Keys as ranges, with whole numbers in a row as one. A delete per record is over ten times slower. */
+export const keySpans = (keys: readonly IDBValidKey[]): Array<[IDBValidKey, IDBValidKey]> => {
+	const spans: Array<[IDBValidKey, IDBValidKey]> = []
+	const numbers = keys.filter((key) => typeof key === "number").toSorted((a, b) => a - b)
+
+	for (const key of numbers) {
+		const last = spans.at(-1)
+
+		if (last && Number.isInteger(key) && last[1] === key - 1) {
+			last[1] = key
+		} else {
+			spans.push([key, key])
+		}
+	}
+
+	for (const key of keys) {
+		if (typeof key !== "number") {
+			spans.push([key, key])
+		}
+	}
+
+	return spans
+}
 
 const keyPathOf = (path: KeyPath): string | string[] => (typeof path === "string" ? path : [...path])
 
@@ -187,22 +211,16 @@ const sourceOf = <V>(raw: IDBObjectStore | IDBIndex, read: Reader<V>, copy: bool
 				}
 			}),
 
-		deleteAll: (query) =>
-			new Promise((resolve, reject) => {
-				const req = raw.openCursor(query)
+		deleteSome: async (query, limit) => {
+			const store = "objectStore" in raw ? raw.objectStore : raw
+			const found = await settle(raw.getAllKeys(query, limit))
 
-				req.onerror = () => reject(req.error)
-				req.onsuccess = () => {
-					const cursor = req.result
+			for (const [from, to] of keySpans(found)) {
+				store.delete(IDBKeyRange.bound(from, to))
+			}
 
-					if (cursor) {
-						cursor.delete()
-						cursor.continue()
-					} else {
-						resolve()
-					}
-				}
-			}),
+			return found.length
+		},
 	}
 }
 

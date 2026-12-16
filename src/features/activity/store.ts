@@ -16,6 +16,7 @@ import {
 	type Limits,
 	type Sizes,
 } from "@/features/activity/budget"
+import { keepAwake } from "@/features/activity/awake"
 import { addChange, changeOf, type ChangeKind, type Pending } from "@/features/activity/changes"
 import {
 	EVENT_KINDS,
@@ -259,48 +260,43 @@ export const announceChange = (userIds: Iterable<number> | null, kind: ChangeKin
 /** Every saved profile, as kept:<id>. */
 export const keptKeys = () => IDBKeyRange.bound("kept:", "kept:\uffff")
 
-export const clearActivity = async (before?: number): Promise<void> => {
-	const db = await openDb()
-	const tx = db.transaction(["presence", "events", "state"], "readwrite")
+const CLEAR_BATCH = 10_000
 
+// Each batch commits by itself, so a clear cut short keeps its progress and recording waits on one at most.
+const clearBefore = async (before: number) => {
+	const db = await openDb()
+	const range = IDBKeyRange.upperBound(before, true)
+	let found: number
+
+	do {
+		const tx = db.transaction("presence", "readwrite")
+		found = await tx.store("presence").index("to").deleteSome(range, CLEAR_BATCH)
+		await tx.committed()
+	} while (found === CLEAR_BATCH)
+
+	do {
+		const tx = db.transaction("events", "readwrite")
+		found = await tx.store("events").index("at").deleteSome(range, CLEAR_BATCH)
+		await tx.committed()
+	} while (found === CLEAR_BATCH)
+}
+
+export const clearActivity = async (before?: number): Promise<void> => {
 	if (before === undefined) {
+		const db = await openDb()
+		const tx = db.transaction(["presence", "events", "state"], "readwrite")
+
 		tx.store("presence").clear()
 		tx.store("events").clear()
 		tx.store("state").delete(keptKeys())
 		// The friend lists and profiles stay, so changes keep being noticed.
 		await tx.committed()
 	} else {
-		const range = IDBKeyRange.upperBound(before, true)
-
-		await Promise.all([
-			tx.store("presence").index("to").deleteAll(range),
-			tx.store("events").index("at").deleteAll(range),
-			tx.committed(),
-		])
+		await clearBefore(before)
 	}
 
 	cachedSizes = null
-	generation++
 	announceChange(null)
-}
-
-/** Bumped when older records change, so caches of them start over. */
-export let generation = 0
-
-export const clearUser = async (userId: number): Promise<void> => {
-	const db = await openDb()
-	const tx = db.transaction(["presence", "events", "state"], "readwrite")
-
-	tx.store("state").delete(`kept:${userId}`)
-	tx.store("state").delete(`friendsHidden:${userId}`)
-	await Promise.all([
-		tx.store("presence").index("user").deleteAll(userRange(userId)),
-		tx.store("events").index("user").deleteAll(userRange(userId)),
-		tx.committed(),
-	])
-	cachedSizes = null
-	generation++
-	announceChange([userId], "all")
 }
 
 /** Newest first. */
@@ -629,7 +625,6 @@ export const importPage = async (
 		}
 
 		await tx.committed()
-		generation++
 		announceChange(
 			fresh.map((record) => record.userId),
 			"all",
@@ -654,6 +649,15 @@ export const checkLevel = async (fresh = false): Promise<void> => {
 		lastLevel = level
 		void storage.set("activityLevel", { level, bytes, limitBytes: limits.activity })
 	}
+}
+
+const RECOUNT_AFTER = 1000
+let recountTimer: ReturnType<typeof setTimeout> | undefined
+
+/** Once an import's pages stop coming, as counting takes a good part of a page's time. */
+const recountSoon = () => {
+	clearTimeout(recountTimer)
+	recountTimer = setTimeout(() => void checkLevel(true), RECOUNT_AFTER)
 }
 
 if (__BACKGROUND__) {
@@ -687,13 +691,10 @@ if (__BACKGROUND__) {
 		},
 		activityClear(before, respond) {
 			answer(
-				clearActivity(before ?? undefined).then(() => checkLevel(true)),
-				respond,
-			)
-		},
-		activityClearUser(userId, respond) {
-			answer(
-				clearUser(userId).then(() => checkLevel(true)),
+				keepAwake(clearActivity(before ?? undefined)).then(async () => {
+					await checkLevel(true)
+					return true
+				}),
 				respond,
 			)
 		},
@@ -713,13 +714,8 @@ if (__BACKGROUND__) {
 			answer(exportPage(store, after, limit), respond)
 		},
 		activityImportPage({ importId, store, records }, respond) {
-			answer(
-				importPage(importId, store, Array.isArray(records) ? records : []).then(async (result) => {
-					await checkLevel(true)
-					return result
-				}),
-				respond,
-			)
+			answer(importPage(importId, store, Array.isArray(records) ? records : []), respond)
+			recountSoon()
 		},
 	})
 }
