@@ -3,6 +3,7 @@ import { defineSettings, hidden, toggle } from "@/platform/settings/declare"
 export const robuxSettings = defineSettings("general", {
 	higherRobuxPrecision: toggle(true),
 	cacheRobuxAmount: toggle(true),
+	robuxAutoRefresh: toggle(true),
 	// Only does anything for Roblox Plus subscribers, so it is on for everyone.
 	sendRobux: toggle(true),
 	sendRobuxOpenInApp: toggle(false),

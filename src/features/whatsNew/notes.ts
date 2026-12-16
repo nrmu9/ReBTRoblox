@@ -37,6 +37,11 @@ export const NOTES: Release[] = [
 				page: "gamedetails",
 			},
 			{
+				title: "Robux stays up to date",
+				text: "Bought Robux or spent some in another tab? Your balance updates when you come back, and Roblox's purchase dialogs use the new amount without a reload.",
+				page: "general",
+			},
+			{
 				title: "ID verification",
 				text: "People with Roblox's Verified Badge show as ID verified, as the badge requires it.",
 				page: "profile",

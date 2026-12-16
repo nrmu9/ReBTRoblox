@@ -1,0 +1,102 @@
+import { writeExternally, stored } from "./settingsStorage"
+import { test } from "node:test"
+import assert from "node:assert/strict"
+import { toUserId } from "@/api/ids"
+
+const ME = toUserId(7)
+
+const attributes: Record<string, string> = { "data-user-balance-robux": "5" }
+const dialogData = {
+	getAttribute: (name: string) => attributes[name] ?? null,
+	setAttribute: (name: string, value: string) => void (attributes[name] = value),
+}
+
+const page = Object.assign(new EventTarget(), {
+	hidden: false,
+	getElementById: (id: string) => (id === "ItemPurchaseAjaxData" ? dialogData : null),
+})
+
+let robux = 5
+let asked = 0
+let headerRefreshes = 0
+
+Object.assign(globalThis, {
+	Node: EventTarget,
+	window: globalThis,
+	document: page,
+	fetch: () => {
+		asked++
+		return Promise.resolve(new Response(JSON.stringify({ robux })))
+	},
+})
+
+const events = new EventTarget()
+Object.assign(globalThis, {
+	addEventListener: events.addEventListener.bind(events),
+	removeEventListener: events.removeEventListener.bind(events),
+	dispatchEvent: events.dispatchEvent.bind(events),
+})
+events.addEventListener("navigation-update-user-currency", () => headerRefreshes++)
+
+const settle = () => new Promise((resolve) => setTimeout(resolve, 20))
+
+const returnToTab = async () => {
+	page.hidden = false
+	page.dispatchEvent(new Event("visibilitychange"))
+	events.dispatchEvent(new Event("focus"))
+	await settle()
+}
+
+// Its imports listen on the page as they load.
+const { startRobuxRefresh } = await import("@/features/robux/autoRefresh")
+startRobuxRefresh(ME, new AbortController().signal)
+
+test("coming back asks once, and every copy follows the new balance", async () => {
+	robux = 900
+	await returnToTab()
+	assert.equal(asked, 1)
+	assert.equal(headerRefreshes, 1)
+	assert.equal(attributes["data-user-balance-robux"], "900")
+	assert.deepEqual({ ...(stored["robuxBalance"] as object), at: 0 }, { userId: 7, robux: 900, at: 0 })
+
+	await returnToTab()
+	assert.equal(asked, 1)
+	assert.equal(headerRefreshes, 1)
+})
+
+test("a balance another tab learned is used without asking", async () => {
+	writeExternally({ robuxBalance: { userId: 7, robux: 400, at: Date.now() } })
+	await settle()
+	assert.equal(asked, 1)
+	assert.equal(headerRefreshes, 2)
+	assert.equal(attributes["data-user-balance-robux"], "400")
+})
+
+test("older news and another account's balance are left out", async () => {
+	writeExternally({ robuxBalance: { userId: 7, robux: 1, at: Date.now() - 60_000 } })
+	writeExternally({ robuxBalance: { userId: 8, robux: 2, at: Date.now() } })
+	await settle()
+	assert.equal(headerRefreshes, 2)
+	assert.equal(attributes["data-user-balance-robux"], "400")
+})
+
+test("a hidden tab waits until it is shown", async () => {
+	page.hidden = true
+	writeExternally({ robuxBalance: { userId: 7, robux: 650, at: Date.now() } })
+	await settle()
+	assert.equal(headerRefreshes, 2)
+
+	await returnToTab()
+	assert.equal(asked, 1)
+	assert.equal(headerRefreshes, 3)
+	assert.equal(attributes["data-user-balance-robux"], "650")
+})
+
+test("something bought elsewhere asks right away", async () => {
+	robux = 50
+	writeExternally({ assetOwnershipChangedAt: Date.now() })
+	await settle()
+	assert.equal(asked, 2)
+	assert.equal(headerRefreshes, 4)
+	assert.equal(attributes["data-user-balance-robux"], "50")
+})

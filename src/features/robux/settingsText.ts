@@ -12,6 +12,11 @@ export const robuxSettingsText = defineSettingsText(robuxSettings, {
 		desc: "Shows your last balance while the current one loads",
 		panel: { page: "general", order: 100 },
 	},
+	robuxAutoRefresh: {
+		label: "Keep Robux Up to Date",
+		desc: "Updates your balance when you come back to a tab or buy something in another one. Roblox's purchase dialogs use the new balance too, so you can buy without a reload",
+		panel: { page: "general", order: 105 },
+	},
 	sendRobux: {
 		label: "Send Robux",
 		desc: "With Roblox Plus, lets you send Robux on the website. Pick Send Robux in the ... menu on someone's profile, or use the Send button on the Buy Robux page. It shows your limits and asks you to confirm the amount and person first",

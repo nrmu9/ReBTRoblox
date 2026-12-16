@@ -19,6 +19,7 @@ import type { functions as createPageFunctions } from "@/pageWorld/pages/create"
 import type { functions as gameFunctions } from "@/pageWorld/pages/game"
 import type { functions as homePageFunctions } from "@/pageWorld/pages/home"
 import type { functions as inventoryFunctions } from "@/pageWorld/pages/inventory"
+import type { functions as itemFunctions } from "@/pageWorld/pages/item"
 import type { functions as peopleFunctions } from "@/pageWorld/pages/people"
 
 export type InjectedTable = Record<string, (...args: never[]) => unknown>
@@ -49,6 +50,7 @@ export type InjectedFunctions = Disjoint<
 		typeof gameFunctions,
 		typeof homePageFunctions,
 		typeof inventoryFunctions,
+		typeof itemFunctions,
 		typeof peopleFunctions,
 	],
 	true

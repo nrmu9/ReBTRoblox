@@ -4,7 +4,7 @@ import { html } from "@/dom/html"
 import { findAll } from "@/dom/query"
 import { injectScript } from "@/platform/messaging"
 import { purchaseClosedEvent } from "@/platform/pageEvents"
-import { getBalance, onBalance } from "@/features/robux/balance"
+import { getBalance, onBalance, setDialogBalance } from "@/features/robux/balance"
 import type { UserId } from "@/api/ids"
 
 // The header refetches the balance once the page world asks it to.
@@ -76,7 +76,6 @@ const markPassPage = (productId: string, userId: UserId): boolean => {
 	return true
 }
 
-// Later purchase dialogs read the balance from here, not from the header.
 const syncDialogBalance = (userId: UserId, price: number) => {
 	const data = document.getElementById("ItemPurchaseAjaxData")
 	const before = Number(data?.getAttribute("data-user-balance-robux"))
@@ -85,8 +84,6 @@ const syncDialogBalance = (userId: UserId, price: number) => {
 		return
 	}
 
-	const set = (robux: number) => data.setAttribute("data-user-balance-robux", String(robux))
-
 	// Makes sure the header's refetch is heard. The balance known before it isn't treated as new.
 	void getBalance(userId)
 
@@ -94,14 +91,14 @@ const syncDialogBalance = (userId: UserId, price: number) => {
 		stop()
 
 		if (Number.isSafeInteger(before)) {
-			set(Math.max(0, before - price))
+			setDialogBalance(Math.max(0, before - price))
 		}
 	}, BALANCE_WAIT_MS)
 
-	const stop = onBalance((robux) => {
+	const stop = onBalance(({ robux }) => {
 		clearTimeout(timer)
 		stop()
-		set(robux)
+		setDialogBalance(robux)
 	})
 }
 

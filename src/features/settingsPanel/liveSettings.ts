@@ -21,6 +21,7 @@ export const APPLIES_LIVE: ReadonlySet<string> = new Set<SettingPath>([
 	"itemdetails.contentButton",
 	"general.slashToSearch",
 	"general.streamerMode",
+	"general.robuxAutoRefresh",
 	"navigation.hideMessageCount",
 	"navigation.hideRequestCount",
 	"inventory.defaultTab",

@@ -23,6 +23,7 @@ import { missingPicturesFeature } from "@/features/site/missingPictures"
 import { robloxExperimentsFeature } from "@/features/settingsPanel/robloxExperiments"
 import { robuxAfterPurchaseFeature } from "@/features/robux/afterPurchase"
 import { cacheRobuxAmountFeature, higherRobuxPrecisionFeature } from "@/features/robux/balanceHooks"
+import { robuxAutoRefreshFeature } from "@/features/robux/autoRefresh"
 import { buyWithoutReloadFeature } from "@/features/robux/buyWithoutReload"
 import { navbarRobuxCashFeature, reactRobuxToCashFeature } from "@/features/robux/navbarCash"
 import { sendRobuxSheetFeature } from "@/features/robux/sendRobux"
@@ -68,6 +69,7 @@ export const SITE_FEATURES = [
 	robuxAfterPurchaseFeature,
 	sendRobuxSheetFeature,
 	buyWithoutReloadFeature,
+	robuxAutoRefreshFeature,
 	voiceStatusFeature,
 	privacyTogglesFeature,
 	hideFriendActivityFeature,

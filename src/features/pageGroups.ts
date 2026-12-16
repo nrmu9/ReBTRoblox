@@ -64,6 +64,7 @@ export const PAGE_WORLD_GROUPS = [
 	"game",
 	"home",
 	"inventory",
+	"item",
 	"people",
 ] as const satisfies readonly PageGroup[]
 

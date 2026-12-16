@@ -57,6 +57,8 @@ export interface StorageValues {
 	/** When Roblox last sent a live change notice. */
 	assetOwnershipChangedAt: number
 	voiceChangedAt: number
+	/** The last balance a tab learned, so the others can follow it without asking. */
+	robuxBalance: { userId: UserId; robux: number; at: number }
 	cachedBlogFeedV3: BlogPost[]
 	blogFeedFetchedAt: number
 	/** An older cache that is only ever removed. */

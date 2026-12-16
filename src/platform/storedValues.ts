@@ -163,6 +163,13 @@ const readSpendingTypes: Reader<StorageValues["spendingTypes"]> = (value) => {
 	return userId !== null && at !== null && flags ? { userId: toUserId(userId), at, flags } : null
 }
 
+const readRobuxBalance: Reader<StorageValues["robuxBalance"]> = (value) => {
+	const userId = num(field(value, "userId"))
+	const robux = num(field(value, "robux"))
+	const at = num(field(value, "at"))
+	return userId !== null && robux !== null && at !== null ? { userId: toUserId(userId), robux, at } : null
+}
+
 const readChange: Reader<ActivityChange> = (value) => {
 	if (!isRecord(value)) {
 		return null
@@ -299,6 +306,7 @@ const FIXED: { [K in FixedKey]: Reader<StorageValues[K]> } = {
 	activityForceProgress: readProgress,
 	assetOwnershipChangedAt: num,
 	voiceChangedAt: num,
+	robuxBalance: readRobuxBalance,
 	cachedBlogFeedV3: (value) => arrayOf(value, readBlogPost),
 	blogFeedFetchedAt: num,
 	cachedBlogFeedV2: anything,
