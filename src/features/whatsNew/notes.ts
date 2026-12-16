@@ -32,11 +32,6 @@ export const NOTES: Release[] = [
 				page: "general",
 			},
 			{
-				title: "Live stats",
-				text: "Visits now count up smoothly. The player count no longer jumps. Your own vote or favorite shows almost right away.",
-				page: "gamedetails",
-			},
-			{
 				title: "Robux stays up to date",
 				text: "Your balance updates when you come back to a tab. You don't have to reload the page before buying something.",
 				page: "general",
