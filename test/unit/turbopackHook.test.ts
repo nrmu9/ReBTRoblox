@@ -1,6 +1,7 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import { reactHook } from "@/pageWorld/react"
+import { onTurbopackExport } from "@/pageWorld/create"
 
 Object.assign(globalThis, {
 	window: globalThis,
@@ -17,9 +18,9 @@ const fakeReact = { createElement() {}, useContext() {}, version: "19.0.0" }
 const fakeJSX = { jsx() {}, jsxs() {}, Fragment: Symbol("fragment") }
 
 type Factory = (context: object, module: { exports: unknown }, exports: object) => void
-const run = (factory: unknown) => {
+const run = (factory: unknown, context: object = {}) => {
 	assert.equal(typeof factory, "function")
-	;(factory as Factory)({}, { exports: {} }, {})
+	;(factory as Factory)(context, { exports: {} }, {})
 }
 
 const factoryFor =
@@ -40,4 +41,31 @@ test("finds React in a flat chunk and JSX in a nested one", () => {
 	run((nested[1] as unknown[])[1])
 
 	assert.deepEqual(found, ["react", "jsx"])
+})
+
+test("listeners get a module's exports until they stop, after React was found", () => {
+	const seen: unknown[] = []
+	const defined: unknown[] = []
+	const context = { s: (list: unknown) => void defined.push(list) }
+	const stop = onTurbopackExport((value) => void seen.push(value))
+
+	const button = { render() {} }
+	let late: unknown
+	const chunk = [
+		null,
+		3,
+		(ctx: typeof context) => {
+			ctx.s(["B", 0, button, "late", () => late])
+			late = "set after"
+		},
+	]
+	;(globalThis.TURBOPACK as unknown[]).push(chunk)
+
+	run(chunk[2], context)
+	assert.deepEqual(seen, [button, "set after"])
+	assert.equal(defined.length, 1)
+
+	stop()
+	run(chunk[2], { s: context.s })
+	assert.equal(seen.length, 2)
 })

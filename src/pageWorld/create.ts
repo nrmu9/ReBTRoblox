@@ -4,17 +4,17 @@ import { onSet, hijackFunction } from "@/pageWorld/hooks"
 import { reactHook } from "@/pageWorld/react"
 import { fields, isElement, str, type PageFn, type ReactElement } from "@/pageWorld/types"
 import { logCaught, own, ownerOf, shapeChanged } from "@/pageWorld/shape"
+import { isList } from "@/platform/pageInput"
 import { isFunction, typed } from "@/util/unknown"
 
-// create.roblox.com is a Next app, reached through its webpack chunks.
+// The dashboard is built with Turbopack. The store and the docs still use webpack.
 
 type Jsx = (type: unknown, props: object) => ReactElement
 
 /** What the webpack hook found in the site's modules. */
 interface CreateObjects {
 	jsx?: unknown
-	React?: unknown
-	Mui: { MenuItem?: unknown; Button?: unknown; Divider?: unknown }
+	Mui: { MenuItem?: unknown; Button?: unknown }
 }
 
 type ModuleHandler = (exports: Record<string, unknown>, factory: PageFn) => void
@@ -30,11 +30,19 @@ const requireObjects = (): CreateObjects => {
 	return webpackObjects
 }
 
-/** The site's own jsx. Check canBuild first. */
-const jsxOf = (objects: CreateObjects): Jsx => objects.jsx as Jsx
+/** The site's own jsx, or React's createElement where only that was found. Check canBuild first. */
+const jsxOf = (objects: CreateObjects): Jsx =>
+	isFunction(objects.jsx) ? (objects.jsx as Jsx) : (type, props) => reactHook.createElement(type, props)
 
 /** Whether the site's jsx and a Mui component were found in its modules. */
-const canBuild = (objects: CreateObjects, component: unknown) => isFunction(objects.jsx) && !!component
+const canBuild = (objects: CreateObjects, component: unknown) =>
+	(isFunction(objects.jsx) || !!reactHook.React) && !!component
+
+/** Whether this is the Mui component of that name. Only its render function's text tells them apart. */
+const isMui = (value: unknown, name: string) => {
+	const render = fields(value)?.["render"]
+	return isFunction(render) && String(render).includes(`name:"${name}"`)
+}
 
 interface CreationMenuProps {
 	itemType?: unknown
@@ -42,8 +50,84 @@ interface CreationMenuProps {
 	creation?: unknown
 }
 
+type ExtraLinks = { group: string; items: Array<[title: string, href: string]> }
+
+/** Links Roblox's creation menus lack, by item type, and the group of the menu they go to the top of. */
+const EXTRA_LINKS: Record<string, (creation: Record<string, unknown>) => ExtraLinks> = {
+	Game: ({ universeId, assetId }) => {
+		const experience = `/dashboard/creations/experiences/${String(universeId)}`
+		return {
+			group: "experience",
+			items: [
+				["Configure Experience", `${experience}/overview`],
+				["Configure Start Place", `${experience}/places/${String(assetId)}/configure`],
+			],
+		}
+	},
+	CatalogAsset: ({ assetId }) => ({
+		group: "actions",
+		items: [
+			["View on Roblox", `https://www.roblox.com/catalog/${String(assetId)}/`],
+			["Configure Asset", `/dashboard/creations/catalog/${String(assetId)}/configure`],
+		],
+	}),
+}
+
 interface VersionProps {
 	version?: unknown
+}
+
+/**
+ * Calls fn with every value Turbopack's ES modules export, until the returned function is called.
+ * A module passes its exports to its context's s() as [name, 0, value] or [name, getter].
+ */
+export const onTurbopackExport = (fn: (value: unknown) => void): (() => void) => {
+	const read = (list: unknown) => {
+		if (!Array.isArray(list)) {
+			return
+		}
+
+		for (let i = 0; i < list.length; i++) {
+			const next: unknown = list[i + 1]
+
+			if (typeof list[i] !== "string") {
+				continue
+			}
+
+			if (next === 0) {
+				fn(list[i + 2])
+				i += 2
+			} else if (isFunction(next)) {
+				fn(next())
+				i++
+			}
+		}
+	}
+
+	const hook = (args: unknown[]) => {
+		const context = fields(args[0])
+		const define = context?.["s"]
+		const lists: unknown[] = []
+
+		if (context && isFunction(define)) {
+			context["s"] = function (this: unknown, ...given: unknown[]) {
+				lists.push(given[0])
+				return define.apply(this, given)
+			}
+		}
+
+		// Getters only work once the module has run.
+		return () => {
+			try {
+				lists.forEach(read)
+			} catch (ex) {
+				logCaught(ex, "webpackHook")
+			}
+		}
+	}
+
+	reactHook.moduleHook = hook
+	return () => void (reactHook.moduleHook = null)
 }
 
 export const createFunctions = {
@@ -149,7 +233,6 @@ export const createFunctions = {
 				objects.jsx = exports["jsx"]
 			} else if ("useState" in exports && "useCallback" in exports) {
 				reactHook.onReact(exports)
-				objects.React = exports
 			}
 
 			const moduleCode = target.toString()
@@ -158,8 +241,18 @@ export const createFunctions = {
 				objects.Mui.MenuItem = Object.values(exports)[0]
 			} else if (moduleCode.includes(`name:"Button"`)) {
 				objects.Mui.Button = Object.values(exports)[0]
-			} else if (moduleCode.includes(`name:"Divider"`)) {
-				objects.Mui.Divider = Object.values(exports)[0]
+			}
+		})
+
+		const stop = onTurbopackExport((value) => {
+			if (isMui(value, "MuiMenuItem")) {
+				objects.Mui.MenuItem = value
+			} else if (isMui(value, "MuiButton")) {
+				objects.Mui.Button = value
+			}
+
+			if (objects.Mui.MenuItem && objects.Mui.Button) {
+				stop()
 			}
 		})
 
@@ -192,170 +285,48 @@ export const createFunctions = {
 			}
 		})
 
+		const addLinks = (menu: ReactElement, props: CreationMenuProps) => {
+			const creation = fields(props.creation)
+			const links = creation && EXTRA_LINKS[String(props.itemType)]?.(creation)
+
+			if (!links) {
+				return
+			}
+
+			const item = reactHook.queryElement(menu, (x) => "itemKey" in x.props && "title" in x.props, 12)
+			const group = reactHook.queryElement(menu, (x) => x.key === links.group, 12)
+			const items =
+				group && reactHook.queryElement(group, (x) => x !== group && isList(x.props.children), 4)
+
+			if (!item || !items) {
+				shapeChanged("createAssetOptions", "creation menu")
+				return
+			}
+
+			items.props.children = [
+				...links.items.map(([title, href]) =>
+					reactHook.createElement(item.type, {
+						key: `btr-${title}`,
+						itemKey: `btr-${title}`,
+						title,
+						href,
+					}),
+				),
+				...[items.props.children].flat(),
+			]
+		}
+
 		reactHook.hijackConstructor<CreationMenuProps>(
-			(props) => props.itemType && props.updateItem,
+			(props) => props.itemType && "updateItem" in props,
 			(target, thisArg, args) => {
 				const result = target.apply(thisArg, args)
 
-				if (!isElement(result) || result.props["data-testid"] !== "experience-options-menu") {
-					return result
-				}
-
-				const children = [result.props.children].flat(10).filter((x) => x)
-				const creation = fields(args[0].creation)
-
-				if (!children.every(isElement) || !creation || !canBuild(objects, objects.Mui.MenuItem)) {
-					shapeChanged("createAssetOptions", "experience-options-menu")
-					return result
-				}
-
-				try {
-					result.props.children = children
-
-					if (args[0].itemType === "Game") {
-						let index = children.findIndex(
-							(x) =>
-								x?.props?.["onClick"] &&
-								reactHook.queryElement(x, (x) => x?.props?.["itemKey"] === "Action.CopyURL"),
-						)
-						if (index !== -1) {
-							children.splice(index, 1)
-						}
-
-						index = children.findIndex((x) => x?.key === "Action.OpenInNewTab")
-						if (index !== -1) {
-							children.splice(index, 1)
-						}
-
-						index = children.findIndex((x) => x?.key === "Action.CopyURL")
-						if (index !== -1) {
-							children.splice(index, 1)
-						}
-
-						index = children.findIndex((x) => x?.key === "Action.CopyUniverseID")
-						if (index !== -1) {
-							children.splice(index, 1)
-						}
-
-						const startPlace = children.find(
-							(x) => x?.props["itemKey"] === "Action.CopyStartPlaceID",
-						)
-						// Hidden rather than removed, as the menu's styling needs it in the DOM.
-						if (startPlace) {
-							startPlace.props["style"] = { display: "none" }
-						}
-
-						const replaceWithLink = (key: string, url: string) => {
-							const at = children.findIndex((x) => x?.key === key)
-							const entry = children[at]
-
-							if (entry) {
-								delete entry.props["onClick"]
-								children[at] = Link(url, entry)
-							}
-
-							return at
-						}
-
-						replaceWithLink(
-							"Action.OpenExperienceDetails",
-							`https://www.roblox.com/games/${String(creation["assetId"])}/`,
-						)
-
-						replaceWithLink(
-							"Action.ConfigureLocalization",
-							`/dashboard/creations/experiences/${String(creation["universeId"])}/localization`,
-						)
-
-						index = children.findIndex((x) => x?.key === "Action.ViewRealTimeStats")
-						const stats = children[index]
-
-						if (stats) {
-							delete stats.props["onClick"]
-
-							children[index] = Link(
-								`/dashboard/creations/experiences/${String(creation["universeId"])}/analytics/performance`,
-								stats,
-							)
-
-							// A copy, as the menu's styling needs one.
-							children.splice(index + 1, 0, {
-								...stats,
-								key: undefined,
-								props: {
-									...stats.props,
-									children: null,
-									style: { display: "none" },
-								},
-							})
-						}
-
-						replaceWithLink(
-							"Action.CreateBadge",
-							`/dashboard/creations/experiences/${String(creation["universeId"])}/badges/create`,
-						)
-
-						index = children.findIndex((x) => x?.key === "Action.OpenExperienceDetails")
-						children.splice(
-							index + 1,
-							0,
-							Link(
-								`/dashboard/creations/experiences/${String(creation["universeId"])}/overview`,
-								MenuItem("Configure Experience"),
-							),
-							Link(
-								`/dashboard/creations/experiences/${String(creation["universeId"])}/places/${String(creation["assetId"])}/configure`,
-								MenuItem("Configure Start Place"),
-							),
-						)
-					} else if (args[0].itemType === "CatalogAsset") {
-						let index = children.findIndex((x) => x?.key === "Action.OpenInNewTab")
-						if (index !== -1) {
-							children.splice(index, 1)
-						}
-
-						children.splice(
-							0,
-							0,
-							Link(
-								`https://www.roblox.com/catalog/${String(creation["assetId"])}/`,
-								MenuItem("View on Roblox"),
-							),
-							Link(
-								`/dashboard/creations/catalog/${String(creation["assetId"])}/configure`,
-								MenuItem("Configure Asset"),
-							),
-						)
-
-						index = children.findIndex((x) => x?.props?.["itemKey"] === "Action.Analytics")
-						const analytics = children[index]
-
-						if (analytics) {
-							delete analytics.props["onClick"]
-
-							children[index] = Link(
-								`/dashboard/creations/catalog/${String(creation["assetId"])}/analytics`,
-								analytics,
-							)
-						}
-
-						index = children.findIndex((x) => x?.key === "Action.CopyURL")
-						if (index !== -1) {
-							children.splice(index, 1)
-						}
-
-						index = children.findIndex((x) => x?.props.children === "Copy Asset ID")
-						if (index !== -1) {
-							children.splice(index, 1)
-						}
-
-						index = children.findIndex((x) => x?.props.children === "Copy Asset URI")
-						if (index !== -1) {
-							children.splice(index, 1)
-						}
+				if (isElement(result)) {
+					try {
+						addLinks(result, args[0])
+					} catch (ex) {
+						logCaught(ex, "createAssetOptions")
 					}
-				} catch (ex) {
-					logCaught(ex, "createAssetOptions")
 				}
 
 				return result

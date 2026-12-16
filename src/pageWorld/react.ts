@@ -270,6 +270,8 @@ export const reactHook = {
 	commitListeners: new Set<() => void>(),
 	sawTurbopack: false,
 	turbopackCallbacks: typed<(() => void)[]>([]),
+	/** Called with the arguments of each Turbopack module before it runs. What it returns runs after. */
+	moduleHook: typed<((args: unknown[]) => () => void) | null>(null),
 
 	/** The page's React, once it has loaded. Throws before. */
 	get react(): ReactLike {
@@ -1270,8 +1272,8 @@ export const reactHook = {
 
 			if (
 				!foundReact &&
-				typeof exports["createElement"] === "function" &&
-				typeof exports["useContext"] === "function" &&
+				isFunction(exports["createElement"]) &&
+				isFunction(exports["useContext"]) &&
 				typeof exports["version"] === "string"
 			) {
 				foundReact = true
@@ -1279,8 +1281,8 @@ export const reactHook = {
 				this.onReact(exports)
 			} else if (
 				!foundJSX &&
-				typeof exports["jsx"] === "function" &&
-				typeof exports["jsxs"] === "function" &&
+				isFunction(exports["jsx"]) &&
+				isFunction(exports["jsxs"]) &&
 				"Fragment" in exports
 			) {
 				foundJSX = true
@@ -1303,7 +1305,9 @@ export const reactHook = {
 					wrapChunk(factory, 0)
 				} else if (isFunction(factory)) {
 					chunk[i] = function (this: unknown, ...args: unknown[]) {
+						const after = reactHook.moduleHook?.(args)
 						const result = factory.apply(this, args)
+						after?.()
 
 						if (!foundReact || !foundJSX) {
 							try {
@@ -1349,8 +1353,9 @@ export const reactHook = {
 
 		const wrapPush = (value: unknown) => {
 			const target = fields(value)
+			const push = target?.["push"]
 
-			if (!target || typeof target["push"] !== "function" || wrapped.has(target)) {
+			if (!target || !isFunction(push) || wrapped.has(target)) {
 				return
 			}
 
@@ -1370,14 +1375,8 @@ export const reactHook = {
 				value.forEach((chunk) => wrapChunk(chunk))
 			}
 
-			const push = target["push"]
-
-			if (!isFunction(push)) {
-				return
-			}
-
 			target["push"] = function (this: unknown, ...chunks: unknown[]) {
-				if (!foundReact || !foundJSX) {
+				if (!foundReact || !foundJSX || reactHook.moduleHook) {
 					chunks.forEach((chunk) => wrapChunk(chunk))
 				}
 
