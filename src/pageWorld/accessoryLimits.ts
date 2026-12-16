@@ -28,7 +28,11 @@ export const accessoryLimitsFunctions = {
 	removeAccessoryLimits: () => {
 		const FEATURE = "removeAccessoryLimits"
 		const layeredAssetTypeIds = LayeredClothingAssetTypeIds
-		const accessoryAssetTypeIds = AccessoryAssetTypeIds.filter((id) => !layeredAssetTypeIds.includes(id))
+		// Roblox doesn't count brows and lashes toward the accessory limit.
+		const uncounted: readonly number[] = [AssetType.EyebrowAccessory, AssetType.EyelashAccessory]
+		const accessoryAssetTypeIds = AccessoryAssetTypeIds.filter(
+			(id) => !layeredAssetTypeIds.includes(id) && !uncounted.includes(id),
+		)
 
 		// The avatar bundle has its own rules module copy. Other pages still use the global one.
 		const LIMIT_KEY = "getAdvancedAccessoryLimit"
