@@ -4,7 +4,6 @@ import { contentScript } from "@/platform/messaging"
 import {
 	announceChange,
 	checkLevel,
-	generation,
 	isFull,
 	openDb,
 	readPresence,
@@ -16,7 +15,6 @@ import { getState, setState, type StateKey } from "@/features/activity/state"
 import { recordWith, type Observation, type PresenceSegment } from "@/features/activity/presence"
 import { arrayOf } from "@/api/check"
 import { request, type Source } from "@/platform/idb"
-import { must } from "@/util"
 import type { UserId } from "@/api/ids"
 
 // The background's side of presence history. Only it writes, so tabs can't race.
@@ -48,11 +46,6 @@ const sameState = (segment: PresenceSegment, observation: Observation) =>
 	segment.placeId === observation.placeId &&
 	segment.subplaceId === observation.subplaceId &&
 	segment.gameId === observation.gameId
-
-// Servers everyone has left. Their players and end times no longer change.
-const closedServers = new Map<string, Array<{ other: PresenceRecord; end: number }>>()
-const MAX_CLOSED_SERVERS = 5000
-let cachedGeneration = generation
 
 let queue = Promise.resolve()
 
@@ -125,11 +118,6 @@ const apply = async (observations: Observation[]) => {
 		next.id = Number(await request(presence.add(next)))
 		lastByUser.set(observation.userId, next)
 		changed.add(observation.userId)
-
-		// Someone back in a server that had emptied.
-		if (next.gameId) {
-			closedServers.delete(next.gameId)
-		}
 	}
 
 	await tx.committed()
@@ -247,55 +235,42 @@ const endGiven = (record: PresenceRecord, next: PresenceRecord | undefined) => {
 	return liveSince !== null && record.to >= liveSince ? Date.now() : record.to
 }
 
-/** `closed` once a later record fixes the end. */
-const endOf = async (presence: ActivityStore<"presence">, record: PresenceRecord) => {
-	const next = await presence
-		.index("user")
-		.first(IDBKeyRange.bound([record.userId, record.from], [record.userId, Infinity], true))
-
-	return { end: endGiven(record, next), closed: !!next }
-}
-
-type InServer = Array<{ other: PresenceRecord; end: number }>
-
-/** Everyone in a server, with when each left. */
-const playersIn = async (presence: ActivityStore<"presence">, gameId: string): Promise<InServer> => {
-	if (cachedGeneration !== generation) {
-		closedServers.clear()
-		cachedGeneration = generation
-	}
-
-	const cached = closedServers.get(gameId)
-
-	if (cached) {
-		return cached
-	}
-
-	const inServer = await presence.index("game").getAll(gameId)
-	const ends = await Promise.all(inServer.map((other) => endOf(presence, other)))
-	const players = inServer.map((other, i) => ({ other, end: must(ends[i], "end").end }))
-
-	if (ends.every((end) => end.closed)) {
-		closedServers.set(gameId, players)
-
-		if (closedServers.size > MAX_CLOSED_SERVERS) {
-			closedServers.delete(must(closedServers.keys().next().value, "oldest server"))
-		}
-	}
-
-	return players
+/** Whether someone was still in their server at `at`, when their own record was last seen before then. */
+const stayedPast = async (presence: ActivityStore<"presence">, record: PresenceRecord, at: number) => {
+	const later = IDBKeyRange.bound([record.userId, record.from], [record.userId, Infinity], true)
+	const [next] = await presence.index("user").getAll(later, 1)
+	return endGiven(record, next) > at
 }
 
 contentScript.listen("getPlayedTogether", async (userId, respond) => {
 	const db = await openDb()
 	const presence = db.transaction("presence").store("presence")
 	const records = await presence.index("user").getAll(userRange(userId))
-	const together: Record<number, Array<{ userId: UserId; from: number; to: number }>> = {}
-	// Everyone else in a server, asked for once however many sessions were in it.
-	const servers = new Map<string, InServer>()
+	const servers = new Set(records.flatMap((record) => record.gameId ?? []))
+	const others = new Map<string, PresenceRecord[]>()
+
+	await Promise.all(
+		[...servers].map(async (gameId) => {
+			const players = await presence.index("game").getAll(gameId)
+			others.set(
+				gameId,
+				players.filter((other) => other.userId !== userId),
+			)
+		}),
+	)
+
+	const met = new Map<number, Set<UserId>>()
+	const unsure: Array<{ from: number; other: PresenceRecord }> = []
+
+	const meet = (from: number, other: UserId) => {
+		const people = met.get(from) ?? new Set()
+		met.set(from, people.add(other))
+	}
 
 	for (const [index, session] of records.entries()) {
-		if (!session.gameId) {
+		const players = session.gameId ? others.get(session.gameId) : undefined
+
+		if (!players?.length) {
 			continue
 		}
 
@@ -307,25 +282,23 @@ contentScript.listen("getPlayedTogether", async (userId, respond) => {
 		}
 
 		const end = endGiven(session, records[next])
-		let others = servers.get(session.gameId)
 
-		if (!others) {
-			others = (await playersIn(presence, session.gameId)).filter(
-				({ other }) => other.userId !== userId,
-			)
-			servers.set(session.gameId, others)
-		}
-
-		for (const { other, end: otherEnd } of others) {
-			if (other.from < end && otherEnd > session.from) {
-				;(together[session.from] ??= []).push({
-					userId: other.userId,
-					from: other.from,
-					to: otherEnd,
-				})
+		for (const other of players) {
+			if (other.from < end && other.to > session.from) {
+				meet(session.from, other.userId)
+			} else if (other.from < end) {
+				unsure.push({ from: session.from, other })
 			}
 		}
 	}
 
-	respond(together)
+	await Promise.all(
+		unsure.map(async ({ from, other }) => {
+			if (await stayedPast(presence, other, from)) {
+				meet(from, other.userId)
+			}
+		}),
+	)
+
+	respond(Object.fromEntries([...met].map(([from, people]) => [from, [...people]])))
 })

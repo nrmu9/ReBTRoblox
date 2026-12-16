@@ -9,15 +9,20 @@ import {
 	joinSightings,
 	loadTogether,
 	render,
+	type Together,
 } from "@/features/activity/timeline"
 import { quietStretches } from "@/features/activity/quiet"
 import { renderChanges, renderFriends } from "@/features/activity/logs"
 import { renderStats } from "@/features/activity/stats"
 import { on } from "@/dom/events"
 import { req } from "@/dom/query"
+import { delay } from "@/util/delay"
 import type { UserId } from "@/api/ids"
 
 const isWatched = (userId: UserId): boolean => onList("watched", userId)
+
+/** Ms the timeline waits for who played along before it shows without them. */
+const TOGETHER_PATIENCE = 400
 
 type Tab = "activity" | "stats" | "friends" | "changes"
 
@@ -74,11 +79,24 @@ export const openActivity = async (
 
 	const loadEvents = () => (options.isOwn ? Promise.resolve(null) : getActivityEvents(userId))
 
-	let [history, playedTogether, events] = await Promise.all([
-		getPresenceHistory(userId),
-		loadTogether(userId),
-		loadEvents(),
-	])
+	let playedTogether: Together = new Map()
+	let drawn = false
+
+	const togetherLoaded = loadTogether(userId).then(
+		(found) => {
+			playedTogether = found
+
+			if (drawn) {
+				redraw()
+			}
+		},
+		(err: unknown) => console.error(err),
+	)
+
+	let [history, events] = await Promise.all([getPresenceHistory(userId), loadEvents()])
+	// Names can take Roblox a while, so the rest shows without them.
+	await Promise.race([togetherLoaded, delay(TOGETHER_PATIENCE)])
+
 	const { segments, together } = joinSightings(history, playedTogether)
 	shown = segments
 
@@ -89,6 +107,7 @@ export const openActivity = async (
 	const expanded = new Set(Number.isFinite(latest) ? [latest] : [])
 
 	render(panels.activity, segments, isOnline(), together, expanded, true)
+	drawn = true
 
 	const updateTabs = () => {
 		const watched = !options.isOwn && isWatched(userId)
@@ -125,7 +144,7 @@ export const openActivity = async (
 
 	shell.selectTab(options.tab ?? "activity")
 
-	const redraw = () => {
+	function redraw() {
 		const joined = joinSightings(history, playedTogether)
 		render(panels.activity, joined.segments, isOnline(), joined.together, expanded)
 		shown = joined.segments

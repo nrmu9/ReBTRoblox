@@ -62,30 +62,22 @@ export const joinSightings = (segments: PresenceSegment[], together: Together) =
 }
 
 /** The people a session was shared with, by the session's start. */
-type Together = Map<number, Array<{ userId: UserId; name: string; gone?: boolean }>>
+export type Together = Map<number, Array<{ userId: UserId; name: string; gone?: boolean }>>
 
 export const loadTogether = async (userId: UserId): Promise<Together> => {
 	const together = await getPlayedTogether(userId)
-	const ids = [...new Set(Object.values(together).flatMap((others) => others.map((other) => other.userId)))]
-	const names = await userNames(ids)
-	const result: Together = new Map()
+	const names = await userNames([...new Set(Object.values(together).flat())])
 
-	for (const [from, others] of Object.entries(together)) {
-		const people = new Map(
-			others.map((other) => [
-				other.userId,
-				{
-					userId: other.userId,
-					name: displayNameOf(names, other.userId),
-					...(isGone(names, other.userId) ? { gone: true } : {}),
-				},
-			]),
-		)
-
-		result.set(Number(from), [...people.values()])
-	}
-
-	return result
+	return new Map(
+		Object.entries(together).map(([from, others]) => [
+			Number(from),
+			others.map((userId) => ({
+				userId,
+				name: displayNameOf(names, userId),
+				...(isGone(names, userId) ? { gone: true } : {}),
+			})),
+		]),
+	)
 }
 
 const STATE_LABELS = ["Offline", "Online on the website", "In an experience", "In Studio"]

@@ -83,9 +83,9 @@ export const recordPresences = (
 export const getPresenceHistory = async (userId: UserId): Promise<PresenceSegment[]> =>
 	(await backgroundScript.ask("getPresenceHistory", userId)) ?? []
 
-export type PlayedTogether = Record<number, Array<{ userId: UserId; from: number; to: number }>>
-
 /** Who shared a server with the user, by the start of each of their sessions. */
+export type PlayedTogether = Record<number, UserId[]>
+
 export const getPlayedTogether = async (userId: UserId): Promise<PlayedTogether> =>
 	(await backgroundScript.ask("getPlayedTogether", userId)) ?? {}
 
