@@ -68,6 +68,18 @@ const readFacs = (mesh: Mesh, data: Uint8Array) => {
 	}
 }
 
+/** Some uploads have spaces after the version. */
+const skipHeader = (reader: ByteReader, version: string) => {
+	assert(reader.String(12) === `version ${version}`, "Bad header")
+
+	let byte = reader.UInt8()
+	while (byte === 0x20 || byte === 0x0d) {
+		byte = reader.UInt8()
+	}
+
+	assert(byte === 0x0a, "Bad newline")
+}
+
 export const RBXMeshParser = {
 	parse(buffer: ArrayBuffer | Uint8Array): Mesh {
 		const reader = new ByteReader(buffer)
@@ -97,7 +109,7 @@ export const RBXMeshParser = {
 		const lines = str.split(/\r?\n/)
 		assert(lines.length === 3, "Invalid mesh version 1 file (Wrong amount of lines)")
 
-		const version = lines[0]
+		const version = lines[0]?.trimEnd()
 		const faceCount = Number(lines[1])
 		const data = lines[2] ?? ""
 
@@ -135,10 +147,7 @@ export const RBXMeshParser = {
 
 	parseBin(buffer: ArrayBuffer | Uint8Array, version: string): Mesh {
 		const reader = new ByteReader(buffer)
-		assert(reader.String(12) === `version ${version}`, "Bad header")
-
-		const newline = reader.UInt8()
-		assert(newline === 0x0a || (newline === 0x0d && reader.UInt8() === 0x0a), "Bad newline")
+		skipHeader(reader, version)
 
 		const begin = reader.GetIndex()
 
@@ -373,10 +382,7 @@ export const RBXMeshParser = {
 
 	parseChunked(buffer: ArrayBuffer | Uint8Array, version: string): Mesh {
 		const reader = new ByteReader(buffer)
-		assert(reader.String(12) === `version ${version}`, "Bad header")
-
-		const newline = reader.UInt8()
-		assert(newline === 0x0a || (newline === 0x0d && reader.UInt8() === 0x0a), "Bad newline")
+		skipHeader(reader, version)
 
 		const mesh = {} as Mesh
 

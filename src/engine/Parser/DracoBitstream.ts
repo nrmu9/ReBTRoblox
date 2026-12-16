@@ -160,9 +160,8 @@ export const DracoBitstream = {
 			throw "draco encoderType not implemented"
 		}
 
-		// DecodeMetadata
 		if (flags & METADATA_FLAG_MASK) {
-			throw "draco flags not implemented"
+			this.skipMetadata(stream)
 		}
 
 		this.decodeConnectivityData(stream, parser, encoderMethod)
@@ -176,6 +175,28 @@ export const DracoBitstream = {
 		parser.attributes = parser.decoders.at(-1)?.attributes ?? []
 
 		return parser
+	},
+
+	/** Names and values that don't affect the geometry: one set per listed attribute, then the file's own. */
+	skipMetadata(stream: ByteReader): void {
+		const skipSet = () => {
+			for (let entries = this.LEB128(stream); entries > 0; entries--) {
+				stream.Jump(stream.UInt8())
+				stream.Jump(this.LEB128(stream))
+			}
+
+			for (let nested = this.LEB128(stream); nested > 0; nested--) {
+				stream.Jump(stream.UInt8())
+				skipSet()
+			}
+		}
+
+		for (let attributes = this.LEB128(stream); attributes > 0; attributes--) {
+			this.LEB128(stream)
+			skipSet()
+		}
+
+		skipSet()
 	},
 
 	parseHeader(stream: ByteReader): DracoHeader {

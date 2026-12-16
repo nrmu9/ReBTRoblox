@@ -47,6 +47,7 @@ const CASES = [
 	{ name: "sphere-small", mesh: () => sphere(6, 8), quantization: 14 },
 	{ name: "sphere-big", mesh: () => sphere(24, 32), quantization: 14 },
 	{ name: "sphere-coarse", mesh: () => sphere(12, 16), quantization: 8 },
+	{ name: "sphere-metadata", mesh: () => sphere(6, 8), quantization: 14, metadata: true },
 ]
 
 const encode = async (draco) => {
@@ -62,9 +63,26 @@ const encode = async (draco) => {
 		const numPoints = m.pos.length / 3
 
 		builder.AddFacesToMesh(mesh, m.idx.length / 3, new Uint32Array(m.idx))
-		builder.AddFloatAttributeToMesh(mesh, enc.POSITION, numPoints, 3, new Float32Array(m.pos))
+		const position = builder.AddFloatAttributeToMesh(
+			mesh,
+			enc.POSITION,
+			numPoints,
+			3,
+			new Float32Array(m.pos),
+		)
 		builder.AddFloatAttributeToMesh(mesh, enc.NORMAL, numPoints, 3, new Float32Array(m.nrm))
 		builder.AddFloatAttributeToMesh(mesh, enc.TEX_COORD, numPoints, 2, new Float32Array(m.uv))
+
+		if (testCase.metadata) {
+			const names = new enc.MetadataBuilder()
+			const file = new enc.Metadata()
+			const attribute = new enc.Metadata()
+			names.AddStringEntry(file, "name", "x".repeat(200))
+			names.AddIntEntry(file, "count", 3)
+			names.AddStringEntry(attribute, "name", "position")
+			builder.AddMetadata(mesh, file)
+			builder.SetMetadataForAttribute(mesh, position, attribute)
+		}
 
 		// Sequential is what roblox emits and the only method the decoder supports.
 		encoder.SetSpeedOptions(10, 10)
