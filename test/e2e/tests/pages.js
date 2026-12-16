@@ -55,6 +55,14 @@ module.exports = [
 				{ timeout: 5000 },
 				card,
 			)
+
+			await t.page.evaluate(
+				(sel) => document.querySelectorAll(sel).forEach((el) => el.classList.add("btr-filtered-out")),
+				card,
+			)
+			await t.expect([".btr-profile-groups .btr-card-list > .btr-section-content-off"], {
+				visible: true,
+			})
 		},
 	},
 	{

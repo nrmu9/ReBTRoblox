@@ -472,6 +472,10 @@ button.btr-toggle-items {
 	flex-wrap: wrap;
 	row-gap: 10px;
 
+	> .btr-section-content-off {
+		flex: 1;
+	}
+
 	.card {
 		display: flex;
 		flex-direction: column;

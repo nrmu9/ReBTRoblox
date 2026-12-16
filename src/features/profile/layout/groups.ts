@@ -67,8 +67,10 @@ export const initGroups = ({ ctx, root, userId }: Layout): void => {
 	const isShown = (card: Element) =>
 		!card.classList.contains("btr-community-hidden") && !card.classList.contains(OTHER_FILTER)
 
+	const noMatch = html`<div class="${EMPTY_NOTE}">No communities match</div>`
+
 	function repage() {
-		const count = findAll(list, "> *").filter(isShown).length
+		const count = findAll(list, "> .card").filter(isShown).length
 		pager.setPages(Math.max(1, Math.floor((count - 1) / PAGE_SIZE) + 1))
 		loadPage(1)
 	}
@@ -93,8 +95,14 @@ export const initGroups = ({ ctx, root, userId }: Layout): void => {
 		pager.setPage(page)
 
 		// Cards a filter leaves out take no place on any page.
-		const children = findAll(list, "> *")
+		const children = findAll(list, "> .card")
 		const shown = children.filter(isShown)
+
+		if (children.length && !shown.length) {
+			list.append(noMatch)
+		} else {
+			noMatch.remove()
+		}
 
 		for (const obj of children) {
 			obj.style.display = "none"
