@@ -37,11 +37,15 @@ module.exports = [
 				".btr-profile-groups .container-header h2",
 				".btr-profile-favorites",
 				".btr-profile-playerbadges",
-				"#btr-injected-inventory",
+				".btr-profile-inventory",
 				".btr-wrapper-Friends",
 				".btr-currently-wearing",
 			])
 			await t.screenshot("page")
+
+			// The frame is a page of its own, so it loads once scrolled to.
+			await t.page.$eval(".btr-profile-inventory", (el) => el.scrollIntoView())
+			await t.expect("#btr-injected-inventory")
 
 			// Rayward 3.4.0 filters by marking cards with this class, and only where the attribute is.
 			const card = ".btr-profile-groups[data-btr-filterable] .btr-card-list > .card:has(a.card-link)"

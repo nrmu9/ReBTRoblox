@@ -7,6 +7,40 @@ import { EMPTY_NOTE } from "@/features/profile/layout/template"
 import { field } from "@/api/check"
 import { toUserId } from "@/api/ids"
 
+/** Px below the view the frame starts to load at. */
+const NEAR = 600
+/** Ms the section stays near without scrolling before it counts. The profile is short until its sections fill in. */
+const SETTLE = 1500
+
+const comesNear = (element: Element, signal: AbortSignal) =>
+	new Promise<void>((resolve) => {
+		let timer: ReturnType<typeof setTimeout> | undefined
+
+		const observer = new IntersectionObserver(
+			(entries) => {
+				clearTimeout(timer)
+
+				if (entries.at(-1)?.isIntersecting) {
+					timer = setTimeout(done, window.scrollY > 0 ? 0 : SETTLE)
+				}
+			},
+			{ rootMargin: `${NEAR}px 0px` },
+		)
+
+		const stop = () => {
+			clearTimeout(timer)
+			observer.disconnect()
+		}
+
+		const done = () => {
+			stop()
+			resolve()
+		}
+
+		observer.observe(element)
+		signal.addEventListener("abort", stop, { once: true })
+	})
+
 /** Their inventory page in a frame at the bottom of ReBTRoblox's layout. */
 export const embedInventoryFeature = defineFeature({
 	id: "embedInventory",
@@ -27,6 +61,9 @@ export const embedInventoryFeature = defineFeature({
 
 		ready(async () => {
 			const placeholder = req(section, ".placeholder-inventory")
+
+			// The frame is a whole page of its own, with over a hundred requests.
+			await comesNear(section, ctx.signal)
 
 			// If Roblox doesn't answer, the frame loads as usual and shows whichever it is.
 			if ((await canViewInventory(userId)) === false) {
