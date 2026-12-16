@@ -7,10 +7,11 @@ import { onEscape } from "@/ui/layers"
 import { STATE_LAYER } from "@/ui/stateLayer"
 import { spinner } from "@/ui/spinner"
 import { rebuiltBadge } from "@/ui/rebuiltBadge"
-import { formatUrlName } from "@/util"
+import { delay, formatUrlName } from "@/util"
 import { req } from "@/dom/query"
 import { on } from "@/dom/events"
 import { ThumbnailState } from "@/api/enums"
+import { SECOND } from "@/util/time"
 
 export interface OutfitDialog {
 	body: HTMLElement
@@ -21,8 +22,8 @@ export interface OutfitDialog {
 	close(): void
 }
 
-/** Why a card shows our picture. Roblox either blocked its own or never made one. */
-export type MissingImage = "removed" | "missing"
+/** Why a card shows our picture. Roblox blocked its own, never made one, or it didn't download. */
+export type MissingImage = "removed" | "missing" | "failed"
 
 export type StageState = "loading" | "ready" | "failed"
 
@@ -81,34 +82,76 @@ export const outfitName = (name: string): string => (name.trim() ? name : "Untit
 
 type CardThumb = Extract<ThumbType, "Outfit" | "Avatar" | "Asset">
 
+const RETRY_WAITS = [0, SECOND, 4 * SECOND]
+const STALLED = 15 * SECOND
+
+/** Kept off the page until it's loaded, as Firefox draws a border around one that isn't. */
+const loadPicture = async (url: string): Promise<HTMLImageElement | null> => {
+	for (const wait of RETRY_WAITS) {
+		await delay(wait)
+
+		// Not from html: an element from a template only starts downloading once it is on the page.
+		const picture = document.createElement("img")
+		picture.alt = ""
+		const loaded = await new Promise<boolean>((resolve) => {
+			on(picture, "load", () => resolve(true))
+			on(picture, "error", () => resolve(false))
+			setTimeout(() => resolve(false), STALLED)
+			picture.src = url
+		})
+
+		if (loaded) {
+			return picture
+		}
+
+		picture.removeAttribute("src")
+	}
+
+	return null
+}
+
+const NO_IMAGE: Record<MissingImage, string> = {
+	removed: "Image removed",
+	missing: "No image",
+	failed: "Couldn't load",
+}
+
 const fillThumb = (
 	thumb: HTMLElement,
 	type: CardThumb,
 	id: number,
 	onMissing?: (reason: MissingImage) => void,
 ) => {
-	void thumbnails.lookup({ type, id, size: "150x150", format: "Webp" }).then((answer) => {
-		if (answer?.state === ThumbnailState.Completed && answer.imageUrl) {
-			req(thumb, "img").src = answer.imageUrl
+	const fill = async () => {
+		const answer = await thumbnails.lookup({ type, id, size: "150x150", format: "Webp" })
+		const url = answer?.state === ThumbnailState.Completed ? answer.imageUrl : null
+		const picture = url ? await loadPicture(url) : null
+
+		if (picture) {
+			thumb.replaceChildren(picture)
 			return
 		}
 
 		const removed = answer?.state === ThumbnailState.Blocked
+		const reason = removed ? "removed" : url ? "failed" : "missing"
 		thumb.replaceChildren(
 			html`<span class="btr-outfit-no-image content-muted">
 				<span
 					class="icon ${removed ? "icon-regular-circle-slash" : "icon-regular-circle-i"} size-600"
 				></span>
-				<span class="text-body-small">${removed ? "Image removed" : "No image"}</span>
+				<span class="text-body-small">${NO_IMAGE[reason]}</span>
 			</span>`,
 		)
-		onMissing?.(removed ? "removed" : "missing")
-	})
+		onMissing?.(reason)
+	}
+
+	void fill()
 }
 
 const REBUILT_HINT: Record<MissingImage, string> = {
 	removed: "Roblox removed this outfit's picture. ReBTRoblox rebuilt it from the outfit's items",
 	missing: "Roblox has no picture of this outfit. ReBTRoblox rebuilt it from the outfit's items",
+	failed: "Roblox's picture of this outfit didn't load. ReBTRoblox rebuilt it from the outfit's items",
 }
 
 /** Our own picture in place of Roblox's, marked so it isn't taken for theirs. */
