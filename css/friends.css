@@ -206,6 +206,73 @@
 	display: inline;
 }
 
+/* Roblox raises the help icon like a superscript and leaves room only under the title. Here they line up. */
+#friends-web-app .friends-content .friends-subtitle {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+
+	> h2 {
+		padding-block: 2.5px;
+	}
+
+	> .tooltip-container {
+		margin-left: 4px;
+	}
+
+	> .friends-filter {
+		margin-left: auto;
+	}
+}
+
+#friends-web-app .request-tab-header > .ignore-button {
+	margin-top: 8.5px;
+}
+
+/* Rayward puts its bar under this heading. It goes beside the title, so the chips keep the row below. */
+#friends-web-app div:has(> .container-header + .rotector-scan-host) {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	padding: 7px 0 18px 6px;
+
+	@media (max-width: 991px) {
+		padding-inline: 21px 15px;
+	}
+
+	> .container-header,
+	> .container-header > .friends-subtitle {
+		display: contents;
+	}
+
+	.friends-subtitle > * {
+		flex: none;
+	}
+
+	> .rotector-scan-host {
+		flex: 1 1 0;
+		order: 1;
+		min-width: 72px;
+		margin: 0 12px;
+	}
+
+	.friends-filter {
+		order: 2;
+	}
+
+	> .container-header > :not(.friends-subtitle) {
+		flex: 0 0 100%;
+		order: 3;
+		margin: 16px 0 0;
+		padding: 0;
+	}
+
+	> :not(.container-header, .rotector-scan-host) {
+		flex: 0 0 100%;
+		order: 4;
+	}
+}
+
 /* Sort and label filter. It sits in Roblox's chip row on the user's own list and in a matching row on others' lists. */
 #friends-web-app .btr-friends-view[hidden],
 #friends-web-app .btr-friends-view-chip[hidden] {
