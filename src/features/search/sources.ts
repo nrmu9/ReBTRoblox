@@ -1,3 +1,4 @@
+import { PassingError } from "@/util/passing"
 import { btrLocalStorage } from "@/platform/localStorage"
 import { isId, isRecord, isText } from "@/platform/pageInput"
 import { api } from "@/api"
@@ -242,7 +243,7 @@ export const updateFriends = (me: UserId): Promise<Friend[]> => {
 		const ids = await ownFriends.ids(me)
 
 		if (!ids) {
-			throw new Error("friends list failed")
+			throw new PassingError("friends list failed")
 		}
 
 		const known = knownFriends()

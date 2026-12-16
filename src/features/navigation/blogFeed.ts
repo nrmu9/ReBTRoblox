@@ -1,3 +1,4 @@
+import { PassingError } from "@/util/passing"
 import { storage } from "@/platform/extensionStorage"
 import { contentScript } from "@/platform/messaging"
 import { SHARED_DATA } from "@/platform/sharedData"
@@ -35,7 +36,11 @@ class BlogFeedCache {
 			// The newsroom's search index lists every post with its date and summary.
 			const feedUrl = "https://about.roblox.com/search-index/en.json"
 
-			this.fetching = fetchFile(feedUrl).then(async (res) => {
+			const fetching = fetchFile(feedUrl).then(async (res) => {
+				if (!res.ok) {
+					throw new PassingError(`The blog feed answered ${res.status}`)
+				}
+
 				const list = arrayOf(await res.json(), readPost)
 
 				if (!list) {
@@ -52,7 +57,7 @@ class BlogFeedCache {
 				return this.cached
 			})
 
-			void this.fetching.finally(() => {
+			this.fetching = fetching.finally(() => {
 				this.fetching = null
 			})
 		}

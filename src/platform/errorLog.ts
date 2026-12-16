@@ -1,6 +1,7 @@
 import { storage } from "@/platform/extensionStorage"
 import { backgroundScript, contentScript, injectScript } from "@/platform/messaging"
 import { injectErrorEvent, shapeChangedEvent } from "@/platform/pageEvents"
+import { isPassing } from "@/util/passing"
 import { MINUTE } from "@/util/time"
 import { getUnknown, readUnknown } from "@/util/unknown"
 
@@ -134,8 +135,22 @@ const send = (where: string, value: unknown) => {
 
 export const startErrorLog = (where: "content" | "background") => {
 	const original = console.error.bind(console)
+	const warn = console.warn.bind(console)
+
+	console.warn = (...args: unknown[]) => {
+		if (args.some(isPassing)) {
+			console.debug(...args)
+		} else {
+			warn(...args)
+		}
+	}
 
 	console.error = (...args: unknown[]) => {
+		if (args.some(isPassing)) {
+			console.debug(...args)
+			return
+		}
+
 		original(...args)
 
 		try {
@@ -156,7 +171,14 @@ export const startErrorLog = (where: "content" | "background") => {
 	addEventListener("unhandledrejection", (event) => {
 		const reason = readUnknown(event, "reason")
 
-		if (ours(stackOf(reason))) {
+		if (!ours(stackOf(reason))) {
+			return
+		}
+
+		if (isPassing(reason)) {
+			event.preventDefault()
+			console.debug(reason)
+		} else {
 			logError(where, reason)
 		}
 	})

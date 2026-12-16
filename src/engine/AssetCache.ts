@@ -16,6 +16,7 @@ import type { RBXInstance } from "@/engine/Parser/ModelParser"
 import { ByteLru } from "@/engine/ByteLru"
 import { SECOND } from "@/util/time"
 import { HttpStatus, isRateLimited, isServerError } from "@/api/http"
+import { PassingError } from "@/util/passing"
 
 type AssetLoaderRequest = string | number | Record<string, unknown> | URLSearchParams
 
@@ -92,7 +93,10 @@ const METHOD_CACHE_BUDGET = 48 * 1024 * 1024
 
 const fetchWithTimeout = (url: string) => {
 	const controller = new AbortController()
-	const timer = setTimeout(() => controller.abort(new Error(`No response from '${url}'`)), HEADERS_TIMEOUT)
+	const timer = setTimeout(
+		() => controller.abort(new PassingError(`No response from '${url}'`)),
+		HEADERS_TIMEOUT,
+	)
 
 	return fetchFile(url, { signal: controller.signal }).finally(() => clearTimeout(timer))
 }
@@ -320,7 +324,10 @@ export const AssetCache = (() => {
 			fetchWithRetry(cdnUrl)
 				.then((res) => {
 					if (!res.ok) {
-						throw new Error(`Failed to download asset '${cdnUrl}'`)
+						const message = `Failed to download asset '${cdnUrl}'`
+						throw isRateLimited(res.status) || isServerError(res.status)
+							? new PassingError(message)
+							: new Error(message)
 					}
 
 					return res.arrayBuffer()
