@@ -1857,20 +1857,29 @@ a:hover .btr-qp,
 	width: min(280px, 55%);
 }
 
-.btr-qp-play {
-	flex: 1 1 auto;
-	min-width: 0;
+/* All shrink alike on a small card. Where there is room Play takes it. */
+.btr-qp > button {
+	flex: 0 1 32px;
+	min-width: 28px;
+
+	&[hidden] {
+		display: none;
+	}
+}
+
+.btr-qp > .btr-qp-play {
+	flex-grow: 1;
+	padding-inline: 0;
+
+	&[data-state="buy"] {
+		min-width: max-content;
+		padding-inline: 6px;
+	}
 }
 
 .btr-qp-play:disabled {
 	opacity: 0.5;
 	cursor: not-allowed;
-}
-
-.btr-qp-servers,
-.btr-qp-bookmark,
-.btr-qp-hide {
-	flex: none;
 }
 
 .btr-qp-menu {

@@ -1,6 +1,7 @@
 import { activityRows } from "@/features/settingsPanel/activity"
 import { bookmarkListsRow } from "@/features/settingsPanel/bookmarkLists"
 import { backupCard, resetAllCard } from "@/features/settingsPanel/backup"
+import { cardButtonsRow } from "@/features/settingsPanel/cardButtons"
 import type { CustomRowId } from "@/features/settingsPanel/customRows"
 import { errorLogCard } from "@/features/settingsPanel/errors"
 import { experimentRows } from "@/features/settingsPanel/experiments"
@@ -18,6 +19,7 @@ import { unlistedCard } from "@/features/settingsPanel/unlisted"
 export const CUSTOM_RENDERERS = {
 	robuxToCash: robuxToCashRow,
 	...hidingRows,
+	cardButtons: cardButtonsRow,
 	bookmarkLists: bookmarkListsRow,
 	navEditor: navigationEditorRows,
 	homeSections: homeSectionsRow,

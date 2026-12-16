@@ -18,6 +18,7 @@ import {
 	robloxExperimentsChanged,
 	setupExperimentToolbar,
 } from "@/features/settingsPanel/experiments"
+import { addCardButtons } from "@/features/settingsPanel/cardButtons"
 import { addHomeRows, addHomeSections } from "@/features/settingsPanel/homeRows"
 import { addBookmarkLists } from "@/features/settingsPanel/bookmarkLists"
 import { bindResetButtons, confirmClick, createRows } from "@/features/settingsPanel/rows"
@@ -229,6 +230,7 @@ export const SettingsPanel: SettingsModalState = {
 		addNavigationEditor(open)
 		addHomeRows(open)
 		addHomeSections(open, rows)
+		addCardButtons(open)
 		addBookmarkLists(open)
 		setupRobuxToCash(open)
 

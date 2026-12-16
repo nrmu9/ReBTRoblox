@@ -4,17 +4,22 @@ import { html } from "@/dom/html"
 import { injectScript } from "@/platform/messaging"
 import { isId } from "@/platform/pageInput"
 import { asPlaceId, type PlaceId } from "@/api/ids"
-import { SETTINGS } from "@/platform/settings"
 import { flipBookmark, getBookmarkLists, onBookmarksChange } from "@/features/bookmarks/store"
 import { listsHolding } from "@/features/bookmarks/list"
 import { openListMenu } from "@/features/bookmarks/listMenu"
 import { closeMenu } from "@/ui/menu"
+import {
+	availableButtons,
+	isButtonShown,
+	onCardButtonsChange,
+	type CardButton,
+} from "@/features/quickPlay/buttons"
 import { getPlaceInfo, type PlaceInfo } from "@/features/quickPlay/details"
 import { closeServerMenu, openServerMenu } from "@/features/quickPlay/menu"
 import { hideFromTile } from "@/features/hiding/sweep"
 import { stateLayer } from "@/ui/stateLayer"
 import { on } from "@/dom/events"
-import { closestTo, nodeOf, req, find } from "@/dom/query"
+import { closestTo, nodeOf, req, find, findAll } from "@/dom/query"
 
 // One document listener. A tile gets its buttons the first time it's hovered.
 
@@ -84,7 +89,12 @@ const readableReason = (reason: string) =>
 		: "Not available right now"
 
 const showPlay = (tile: Tile) => {
-	const button = req(tile.overlay, "button.btr-qp-play")
+	const button = find(tile.overlay, "button.btr-qp-play")
+
+	if (!button) {
+		return
+	}
+
 	const label = req(button, ".btr-qp-play-label")
 	const info = tile.info
 
@@ -134,6 +144,7 @@ const load = async (tile: Tile) => {
 		tile.info = info
 		showPlay(tile)
 		showBookmark(tile)
+		fit(tile.overlay)
 	}
 
 	return info
@@ -142,125 +153,168 @@ const load = async (tile: Tile) => {
 /** Keeps Roblox's tile handlers from also opening the game page. */
 const keepFromTile = (ev: Event) => ev.stopPropagation()
 
-const makeOverlay = (tile: Omit<Tile, "overlay">, myId: number): HTMLElement => {
-	const overlay = html`<div class="btr-qp" data-btr-quick-play="">
-		<button type="button" class="${PLAY_BUTTON} btr-qp-play">
-			<span class="btr-qp-play-label flex items-center gap-xsmall"></span>
-		</button>
-	</div>`
+const keepOpen = (overlay: HTMLElement) => {
+	overlay.classList.add("btr-qp-open")
+	return () => overlay.classList.remove("btr-qp-open")
+}
 
-	for (const type of ["click", "pointerdown", "mousedown", "mouseup", "auxclick", "keydown"]) {
-		overlay.addEventListener(type, keepFromTile)
-	}
+type TileBase = Omit<Tile, "overlay">
 
-	const play = req(overlay, "button.btr-qp-play")
-	play.prepend(stateLayer())
+const infoOf = async (link: HTMLAnchorElement) => {
+	const tile = tiles.get(link)
+	return tile ? (tile.info ?? (await load(tile))) : null
+}
+
+const makePlay = ({ link, placeId }: TileBase) => {
+	const play = html<HTMLButtonElement>`<button type="button" class="${PLAY_BUTTON} btr-qp-play">
+		<span class="btr-qp-play-label flex items-center gap-xsmall"></span>
+	</button>`
 
 	on(play, "click", (ev: MouseEvent) => {
-		const full = tiles.get(tile.link)
-
 		// Paid games open their page, where Roblox sells access.
-		if (full?.info?.state === "buy") {
+		if (tiles.get(link)?.info?.state === "buy") {
 			return
 		}
 
 		ev.preventDefault()
 		closeServerMenu()
-		injectScript.call("quickPlayJoin", tile.placeId)
+		injectScript.call("quickPlayJoin", placeId)
 	})
 
-	if (SETTINGS.get("general.quickPlayServers") && myId > 0) {
-		const servers = html<HTMLButtonElement>`<button
-			type="button"
-			class="${ICON_BUTTON} btr-qp-servers"
-			aria-haspopup="dialog"
-			aria-expanded="false"
-			aria-label="Private servers"
-			title="Private servers"
-		>
-			<span class="icon icon-regular-chevron-large-down size-400 content-emphasis"></span>
-		</button>`
+	return play
+}
 
-		servers.prepend(stateLayer())
-		on(servers, "click", (ev: MouseEvent) => {
-			ev.preventDefault()
-
-			if (servers.getAttribute("aria-expanded") === "true") {
-				closeServerMenu()
-				return
-			}
-
-			overlay.classList.add("btr-qp-open")
-			openServerMenu(servers, tile.placeId, myId, () => overlay.classList.remove("btr-qp-open"))
-		})
-
-		overlay.append(servers)
+const makeServers = ({ placeId }: TileBase, overlay: HTMLElement, myId: number) => {
+	if (myId <= 0) {
+		return null
 	}
 
-	if (SETTINGS.get("general.bookmarks")) {
-		const bookmark = html<HTMLButtonElement>`<button type="button" class="${ICON_BUTTON} btr-qp-bookmark">
-			<span class="icon btr-icon-bookmark size-500 content-emphasis"></span>
-		</button>`
+	const servers = html<HTMLButtonElement>`<button
+		type="button"
+		class="${ICON_BUTTON} btr-qp-servers"
+		aria-haspopup="dialog"
+		aria-expanded="false"
+		aria-label="Private servers"
+		title="Private servers"
+	>
+		<span class="icon icon-regular-chevron-large-down size-400 content-emphasis"></span>
+	</button>`
 
-		bookmark.prepend(stateLayer())
-		on(bookmark, "click", async (ev: MouseEvent) => {
-			ev.preventDefault()
-			const full = tiles.get(tile.link)
-			const info = full?.info ?? (full ? await load(full) : null)
+	on(servers, "click", (ev: MouseEvent) => {
+		ev.preventDefault()
 
-			if (!info) {
-				return
-			}
+		if (servers.getAttribute("aria-expanded") === "true") {
+			closeServerMenu()
+		} else {
+			openServerMenu(servers, placeId, myId, keepOpen(overlay))
+		}
+	})
 
-			const game = { universeId: info.universeId, rootPlaceId: info.rootPlaceId, name: info.name }
+	return servers
+}
 
-			// One list toggles in one click. More lists open a menu to pick from.
-			if (getBookmarkLists().length === 1) {
-				flipBookmark(game)
-			} else if (bookmark.getAttribute("aria-expanded") === "true") {
-				closeMenu()
-			} else {
-				closeServerMenu()
-				overlay.classList.add("btr-qp-open")
-				openListMenu(bookmark, game, () => overlay.classList.remove("btr-qp-open"))
-			}
-		})
+const makeBookmark = ({ link }: TileBase, overlay: HTMLElement) => {
+	const bookmark = html<HTMLButtonElement>`<button type="button" class="${ICON_BUTTON} btr-qp-bookmark">
+		<span class="icon btr-icon-bookmark size-500 content-emphasis"></span>
+	</button>`
 
-		overlay.append(bookmark)
-	}
+	on(bookmark, "click", async (ev: MouseEvent) => {
+		ev.preventDefault()
+		const info = await infoOf(link)
 
+		if (!info) {
+			return
+		}
+
+		const game = { universeId: info.universeId, rootPlaceId: info.rootPlaceId, name: info.name }
+
+		// One list toggles in one click. More lists open a menu to pick from.
+		if (getBookmarkLists().length === 1) {
+			flipBookmark(game)
+		} else if (bookmark.getAttribute("aria-expanded") === "true") {
+			closeMenu()
+		} else {
+			closeServerMenu()
+			openListMenu(bookmark, game, keepOpen(overlay))
+		}
+	})
+
+	return bookmark
+}
+
+const makeHide = ({ link }: TileBase) => {
 	// Hiding doesn't filter the profile's game list, so it gets no hide button.
-	if (SETTINGS.get("general.hiding") && !tile.link.classList.contains("btr-game-thumb-container")) {
-		const hide = html<HTMLButtonElement>`<button
-			type="button"
-			class="${ICON_BUTTON} btr-qp-hide"
-			title="Hide this game"
-			aria-label="Hide this game"
-		>
-			<span class="icon btr-icon-hide size-500 content-emphasis"></span>
-		</button>`
+	if (link.classList.contains("btr-game-thumb-container")) {
+		return null
+	}
 
-		hide.prepend(stateLayer())
-		on(hide, "click", async (ev: MouseEvent) => {
-			ev.preventDefault()
-			const full = tiles.get(tile.link)
-			const info = full?.info ?? (full ? await load(full) : null)
+	const hide = html<HTMLButtonElement>`<button
+		type="button"
+		class="${ICON_BUTTON} btr-qp-hide"
+		title="Hide this game"
+		aria-label="Hide this game"
+	>
+		<span class="icon btr-icon-hide size-500 content-emphasis"></span>
+	</button>`
 
-			if (info) {
-				hideFromTile(tile.link, info)
-			}
-		})
+	on(hide, "click", async (ev: MouseEvent) => {
+		ev.preventDefault()
+		const info = await infoOf(link)
 
-		overlay.append(hide)
+		if (info) {
+			hideFromTile(link, info)
+		}
+	})
+
+	return hide
+}
+
+const MAKE: Record<
+	CardButton,
+	(tile: TileBase, overlay: HTMLElement, myId: number) => HTMLButtonElement | null
+> = { play: makePlay, servers: makeServers, bookmark: makeBookmark, hide: makeHide }
+
+const makeOverlay = (tile: TileBase, myId: number): HTMLElement => {
+	const overlay = html`<div class="btr-qp" data-btr-quick-play=""></div>`
+
+	for (const type of ["click", "pointerdown", "mousedown", "mouseup", "auxclick", "keydown"]) {
+		overlay.addEventListener(type, keepFromTile)
+	}
+
+	for (const name of availableButtons().filter(isButtonShown)) {
+		const button = MAKE[name](tile, overlay, myId)
+
+		if (button) {
+			button.prepend(stateLayer())
+			overlay.append(button)
+		}
 	}
 
 	return overlay
+}
+
+/** Leaves out the last buttons when the card is too narrow for all of them. Play always stays. */
+const fit = (overlay: HTMLElement) => {
+	const buttons = findAll(overlay, "button")
+
+	for (const button of buttons) {
+		button.hidden = false
+	}
+
+	for (const button of buttons.toReversed()) {
+		if (overlay.scrollWidth <= overlay.clientWidth) {
+			return
+		}
+
+		button.hidden = !button.classList.contains("btr-qp-play")
+	}
 }
 
 const setUp = (link: HTMLAnchorElement, myId: number): Tile | null => {
 	const existing = tiles.get(link)
 
 	if (existing?.overlay.isConnected) {
+		fit(existing.overlay)
 		return existing
 	}
 
@@ -297,6 +351,7 @@ const setUp = (link: HTMLAnchorElement, myId: number): Tile | null => {
 	shown.add(tile)
 	showPlay(tile)
 	showBookmark(tile)
+	fit(tile.overlay)
 	return tile
 }
 
@@ -338,6 +393,17 @@ const listenForTiles = (myId: number): void => {
 	document.addEventListener("pointerover", enter, { passive: true })
 	document.addEventListener("pointerout", leave, { passive: true })
 	document.addEventListener("focusin", enter)
+
+	// The next hover draws them again.
+	onCardButtonsChange(() => {
+		hovered = null
+
+		for (const tile of shown) {
+			tile.overlay.remove()
+		}
+
+		shown.clear()
+	})
 
 	onBookmarksChange(() => {
 		for (const tile of shown) {

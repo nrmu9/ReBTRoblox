@@ -22,6 +22,10 @@ export const CUSTOM_ROWS = {
 		panel: { page: "general", section: "hiddenKeywords", order: 20 },
 		owns: ["general.alwaysShown"],
 	},
+	cardButtons: {
+		panel: { page: "general", section: "gameTiles", order: 20 },
+		owns: ["general.quickPlayServers", "general.quickPlayOrder", "general.quickPlayHidden"],
+	},
 	bookmarkLists: {
 		panel: { page: "general", section: "gameTiles", order: 40 },
 		owns: ["general.bookmarkedGames"],
