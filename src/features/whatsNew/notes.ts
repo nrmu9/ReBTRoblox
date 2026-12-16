@@ -8,47 +8,47 @@ export const NOTES: Release[] = [
 		notes: [
 			{
 				title: "Roblox's new chat window",
-				text: "Search Messages and Minimize Chat work in the new single window. Prefer the old one? Classic Chat Windows opens each chat in its own small window again, for as long as Roblox keeps it around.",
+				text: "You can now search messages and minimize the chat in Roblox's new chat window. Turn on Classic Chat Windows if you want the old separate windows back.",
 				page: "general",
 			},
 			{
 				title: "Friend requests",
-				text: "Requests sort by the exact time they were sent and come in pages. The first ones show while the rest load, and cards slide into place after you accept or ignore one.",
+				text: "Requests are now sorted by the exact time they were sent. They are split into pages. You can use the first page while the rest still loads.",
 				page: "profile",
 			},
 			{
 				title: "Servers",
-				text: "Server Info shows ping and region unless you picked something else. Filters look through every server until the page is full, show how far they are and can be stopped. The last page button goes to the real last page.",
+				text: "Servers now show their ping and region by default. Filters keep searching until the page is full. You can see how far the search is and stop it.",
 				page: "gamedetails",
 			},
 			{
 				title: "Rename menu items",
-				text: "Click the pencil next to an item in the top bar or sidebar list to give it your own name. An empty name brings Roblox's back.",
+				text: "You can give items in the top bar and sidebar your own names. Click the pencil next to an item in the settings. Clear the name to undo it.",
 				page: "navigation",
 			},
 			{
 				title: "Game card buttons",
-				text: "Choose which buttons show when you hover a game and put them in any order.",
+				text: "Pick which buttons show when you hover over a game. You can also change their order.",
 				page: "general",
 			},
 			{
 				title: "Live stats",
-				text: "Visits count up without stopping, players glide to each new number, and your own vote or favorite shows within a couple of seconds.",
+				text: "Visits now count up smoothly. The player count no longer jumps. Your own vote or favorite shows almost right away.",
 				page: "gamedetails",
 			},
 			{
 				title: "Robux stays up to date",
-				text: "Bought Robux or spent some in another tab? Your balance updates when you come back, and Roblox's purchase dialogs use the new amount without a reload.",
+				text: "Your balance updates when you come back to a tab. You don't have to reload the page before buying something.",
 				page: "general",
 			},
 			{
 				title: "ID verification",
-				text: "People with Roblox's Verified Badge show as ID verified, as the badge requires it.",
+				text: "People with Roblox's Verified Badge now show as ID verified. Roblox only gives that badge to people who verified their ID.",
 				page: "profile",
 			},
 			{
 				title: "Fixes",
-				text: "Old versions of your places can be downloaded from the Creator Hub again, and the extra links in its menus are back. Rate limits and dropped connections no longer fill the error log. Headings on the friends page line up. Opening these settings on a game page no longer draws the bookmark lists over them.",
+				text: "You can download old versions of your places from the Creator Hub again. The extra links in the Creator Hub menus are back. The error log no longer fills up with connection problems. The settings window no longer looks broken on game pages.",
 			},
 		],
 	},

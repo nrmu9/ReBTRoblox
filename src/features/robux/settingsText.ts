@@ -14,7 +14,7 @@ export const robuxSettingsText = defineSettingsText(robuxSettings, {
 	},
 	robuxAutoRefresh: {
 		label: "Keep Robux Up to Date",
-		desc: "Updates your balance when you come back to a tab or buy something in another one. Roblox's purchase dialogs use the new balance too, so you can buy without a reload",
+		desc: "Updates your balance when you come back to a tab. You don't have to reload the page before buying something",
 		panel: { page: "general", order: 105 },
 	},
 	sendRobux: {
