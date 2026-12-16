@@ -28,6 +28,7 @@ const share = async (balance: Balance) => {
 export const startRobuxRefresh = (userId: UserId, signal: AbortSignal): void => {
 	// What the header shows. Null when Roblox's server sent it with the page.
 	let shown: number | null = null
+	let refreshing = false
 
 	const show = (robux: number) => {
 		if (document.hidden) {
@@ -36,6 +37,7 @@ export const startRobuxRefresh = (userId: UserId, signal: AbortSignal): void => 
 
 		if (robux !== shown) {
 			shown = robux
+			refreshing = true
 			// Roblox's header asks for the balance again on this.
 			window.dispatchEvent(new CustomEvent("navigation-update-user-currency"))
 		}
@@ -56,6 +58,14 @@ export const startRobuxRefresh = (userId: UserId, signal: AbortSignal): void => 
 	}
 
 	const stop = onBalance((balance, fromRoblox) => {
+		// Passing on the header's answer would keep two windows asking in turns while a balance keeps moving.
+		if (fromRoblox && refreshing) {
+			refreshing = false
+			shown = balance.robux
+			setDialogBalance(balance.robux)
+			return
+		}
+
 		if (fromRoblox) {
 			shown ??= balance.robux
 		}

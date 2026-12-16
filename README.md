@@ -99,6 +99,7 @@ every feature on or off.
 - Robux prices in real money, using Roblox's rate or your own
 - Your balance after a purchase, and pages that update after you buy instead of
   reloading
+- A balance that stays up to date when you buy or spend Robux in another tab
 - Send Robux from someone's profile, with Roblox Plus
 - Fewer Roblox Plus ads
 

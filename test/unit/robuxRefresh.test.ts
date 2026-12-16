@@ -36,7 +36,20 @@ Object.assign(globalThis, {
 	removeEventListener: events.removeEventListener.bind(events),
 	dispatchEvent: events.dispatchEvent.bind(events),
 })
-events.addEventListener("navigation-update-user-currency", () => headerRefreshes++)
+
+/** Roblox's header asks on this event. Each answer is worth this much more than the last. */
+let earnings = 0
+events.addEventListener("navigation-update-user-currency", () => {
+	headerRefreshes++
+	setTimeout(() => {
+		robux += earnings
+		page.dispatchEvent(
+			new CustomEvent("btroblox/content/robloxResponse", {
+				detail: ["https://economy.roblox.com/v1/users/7/currency", { robux }],
+			}),
+		)
+	})
+})
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 20))
 
@@ -65,6 +78,7 @@ test("coming back asks once, and every copy follows the new balance", async () =
 })
 
 test("a balance another tab learned is used without asking", async () => {
+	robux = 400
 	writeExternally({ robuxBalance: { userId: 7, robux: 400, at: Date.now() } })
 	await settle()
 	assert.equal(asked, 1)
@@ -82,6 +96,7 @@ test("older news and another account's balance are left out", async () => {
 
 test("a hidden tab waits until it is shown", async () => {
 	page.hidden = true
+	robux = 650
 	writeExternally({ robuxBalance: { userId: 7, robux: 650, at: Date.now() } })
 	await settle()
 	assert.equal(headerRefreshes, 2)
@@ -99,4 +114,17 @@ test("something bought elsewhere asks right away", async () => {
 	assert.equal(asked, 2)
 	assert.equal(headerRefreshes, 4)
 	assert.equal(attributes["data-user-balance-robux"], "50")
+})
+
+test("a balance that moves with every answer doesn't keep asking", async () => {
+	const before = headerRefreshes
+	earnings = 1
+	robux = 100
+	writeExternally({ assetOwnershipChangedAt: Date.now() + 1 })
+	await settle()
+	await settle()
+	assert.equal(headerRefreshes, before + 1)
+	assert.equal(attributes["data-user-balance-robux"], "101")
+	// Sharing the header's own answer would set off another window, and that one this.
+	assert.equal((stored["robuxBalance"] as { robux: number }).robux, 100)
 })
