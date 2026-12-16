@@ -47,7 +47,7 @@ export const addBookmarkLists = (modal: OpenSettingsModal) => {
 		return
 	}
 
-	const card = html`<div class="btr-setting-card btr-bookmark-lists">
+	const card = html`<div class="btr-setting-card btr-bookmark-lists-card">
 		<div class="btr-setting-row" data-search="bookmark lists list new rename delete remove games">
 			<div class="btr-setting-text">
 				<span class="btr-setting-label">Bookmark Lists</span>

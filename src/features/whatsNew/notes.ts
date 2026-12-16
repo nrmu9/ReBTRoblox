@@ -43,7 +43,7 @@ export const NOTES: Release[] = [
 			},
 			{
 				title: "Fixes",
-				text: "Old versions of your places can be downloaded from the Creator Hub again, and the extra links in its menus are back. Rate limits and dropped connections no longer fill the error log. Headings on the friends page line up.",
+				text: "Old versions of your places can be downloaded from the Creator Hub again, and the extra links in its menus are back. Rate limits and dropped connections no longer fill the error log. Headings on the friends page line up. Opening these settings on a game page no longer draws the bookmark lists over them.",
 			},
 		],
 	},

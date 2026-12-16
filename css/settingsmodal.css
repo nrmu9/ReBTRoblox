@@ -3243,6 +3243,10 @@ div.btr-setting-text {
 	color: var(--btr-content-muted);
 	cursor: grab;
 
+	&[hidden] {
+		display: none;
+	}
+
 	&:hover {
 		background: var(--btr-hover);
 		color: var(--btr-content-emphasis);
@@ -3412,7 +3416,7 @@ div.btr-setting-text {
 }
 
 /* Bookmark lists: each row opens to show its games underneath. */
-.btr-bookmark-lists .btr-nav-list {
+.btr-bookmark-lists-card .btr-nav-list {
 	padding: 0 0 8px;
 }
 

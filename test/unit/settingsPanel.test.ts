@@ -1,5 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
+import { readdirSync, readFileSync } from "node:fs"
 import { assembleSchema, choice, defineSettings, hidden, setting, toggle } from "@/platform/settings/declare"
 import { defineSettingsText } from "@/platform/settings/text"
 import { getSettingDef, SETTING_PATHS } from "@/features/settings"
@@ -188,4 +189,24 @@ test("pages with a master switch", () => {
 			"create:create.enabled",
 		],
 	)
+})
+
+test("page stylesheets leave the panel's classes alone", () => {
+	const panel = readdirSync("src/features/settingsPanel")
+		.map((file) => readFileSync(`src/features/settingsPanel/${file}`, "utf8"))
+		.join("\n")
+	const ours = new Set(panel.match(/(?<![\w-])btr-[\w-]*\w/g))
+
+	// The panel is designed on top of these, which are on every page.
+	const shared = ["settingsmodal.css", "main.css", "early.css"]
+	const clashes = readdirSync("css")
+		.filter((file) => file.endsWith(".css") && !shared.includes(file))
+		.flatMap((file) =>
+			[...readFileSync(`css/${file}`, "utf8").matchAll(/\.(btr-[\w-]+)/g)]
+				.map((match) => match[1] ?? "")
+				.filter((name) => ours.has(name))
+				.map((name) => `${file} ${name}`),
+		)
+
+	assert.deepEqual(clashes, [])
 })
