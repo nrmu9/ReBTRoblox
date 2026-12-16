@@ -18,13 +18,32 @@ export const NOTES: Release[] = [
 			},
 			{
 				title: "Servers",
-				text: "Server Info shows ping and region unless you picked something else. Filters look through every server until the page is full, and the last page button goes to the real last page.",
+				text: "Server Info shows ping and region unless you picked something else. Filters look through every server until the page is full, show how far they are and can be stopped. The last page button goes to the real last page.",
+				page: "gamedetails",
+			},
+			{
+				title: "Rename menu items",
+				text: "Click the pencil next to an item in the top bar or sidebar list to give it your own name. An empty name brings Roblox's back.",
+				page: "navigation",
+			},
+			{
+				title: "Game card buttons",
+				text: "Choose which buttons show when you hover a game and put them in any order.",
+				page: "general",
+			},
+			{
+				title: "Live stats",
+				text: "Visits count up without stopping, players glide to each new number, and your own vote or favorite shows within a couple of seconds.",
 				page: "gamedetails",
 			},
 			{
 				title: "ID verification",
 				text: "People with Roblox's Verified Badge show as ID verified, as the badge requires it.",
 				page: "profile",
+			},
+			{
+				title: "Fixes",
+				text: "Old versions of your places can be downloaded from the Creator Hub again, and the extra links in its menus are back. Rate limits and dropped connections no longer fill the error log. Headings on the friends page line up.",
 			},
 		],
 	},

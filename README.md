@@ -74,8 +74,8 @@ every feature on or off.
 - A server list that shows each server's region, uptime, version and
   performance. It has filters, pages and a button to join the smallest server
 - Pick a region next to Play and join a server there
-- Play any game straight from its card. Bookmark games into lists, and each list
-  gets its own row on Home
+- Play any game straight from its card, and choose which buttons cards show.
+  Bookmark games into lists, and each list gets its own row on Home
 - Exact visits and likes that update live, your playtime and recent servers
 - Developer products in the Store tab, sale prices, subplaces, the place
   version, badge sorting, and pages for private and moderated games
@@ -115,8 +115,9 @@ every feature on or off.
   you watch
 - Unfriend, leave communities or unblock people several at a time
 - Chat search, fixes for missing messages, and mark all messages as read
-- Reorder and hide rows on Home, and customise the top bar and sidebar. Choose
-  which tab Inventory, Friends and Messages open on, and hide the unread counts
+- Reorder and hide rows on Home, and reorder, hide and rename what's in the top
+  bar and sidebar. Choose which tab Inventory, Friends and Messages open on, and
+  hide the unread counts
 - Copy IDs from the right-click menu
 - In Firefox, passkeys work in the Creator Hub's 2-step verification
 - A payouts tab on community pages, and downloads of old versions of your places
