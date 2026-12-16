@@ -3302,6 +3302,13 @@ div.btr-setting-text {
 	}
 }
 
+.btr-nav-name-input {
+	max-width: 260px;
+	height: 32px;
+	font-family: inherit;
+}
+
+.btr-nav-button,
 .btr-nav-eye {
 	display: flex;
 	align-items: center;
@@ -3318,6 +3325,10 @@ div.btr-setting-text {
 
 	&:hover {
 		background: var(--btr-hover);
+	}
+
+	&:focus-visible {
+		outline: var(--btr-ring-width) solid var(--btr-ring);
 	}
 
 	.btr-nav-eye-slash {
@@ -3362,7 +3373,25 @@ div.btr-setting-text {
 	}
 }
 
+.btr-nav-note[hidden] {
+	display: none;
+}
+
+.btr-nav-rename,
+.btr-nav-save {
+	margin-right: -4px;
+}
+
+.btr-nav-rename {
+	color: var(--btr-content-muted);
+}
+
+.btr-nav-editing :is(.btr-nav-rename, .btr-nav-eye) {
+	display: none;
+}
+
 .btr-nav-grip,
+.btr-nav-button,
 .btr-nav-eye,
 .btr-nav-option,
 .btr-nav-reset {

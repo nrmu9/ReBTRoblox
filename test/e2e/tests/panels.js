@@ -29,6 +29,16 @@ module.exports = [
 			await t.expect('.btr-settings-page.selected[data-label="Profile"] input[role="switch"]')
 			// The panel is ours alone, so it should look the same every replay.
 			await t.screenshot("profile-page", { selector: ".btr-settings", diff: 0.01 })
+
+			await t.click('.btr-settings-tab[data-page="navigation"]')
+			await t.click('.btr-nav-item[data-key="link:/catalog"] .btr-nav-rename')
+			await t.page.keyboard.type("Catalog")
+			await t.page.keyboard.press("Enter")
+			await t.page.waitForFunction(() =>
+				Array.from(document.querySelectorAll("ul.rbx-navbar a[href*='/catalog']")).every(
+					(link) => link.textContent === "Catalog",
+				),
+			)
 		},
 	},
 	{

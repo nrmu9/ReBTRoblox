@@ -4,7 +4,7 @@ import { navigationSettings } from "@/features/navigation/settings"
 export const navigationSettingsText = defineSettingsText(navigationSettings, {
 	enabled: {
 		label: "Customize navigation",
-		desc: "Uses your order and hidden items below for the top bar and sidebar",
+		desc: "Uses your order, names and hidden items below for the top bar and sidebar",
 		panel: { page: "navigation", master: true },
 	},
 	noHamburger: {

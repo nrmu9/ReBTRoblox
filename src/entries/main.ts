@@ -27,7 +27,7 @@ import { SITE_FEATURES } from "@/features"
 import { PAGE_GROUPS } from "@/features/pageGroups"
 
 import "@/features/search/fastSearch"
-import "@/features/navigation/navigation"
+import { startNavOrder } from "@/features/navigation/navigation"
 import "@/features/site/contextMenu"
 import "@/engine/loadFeature"
 import { mark } from "@/dev/perf"
@@ -153,6 +153,7 @@ const startSite = () => {
 	}
 }
 
+SETTINGS.load(startNavOrder)
 SETTINGS.load(() => void btrLocalStorage.ready.then(startSite))
 
 SHARED_DATA.init()

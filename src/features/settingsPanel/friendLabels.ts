@@ -1,5 +1,6 @@
 import { html } from "@/dom/html"
 import { on } from "@/dom/events"
+import { onEscape } from "@/ui/layers"
 import { req } from "@/dom/query"
 import { selectValue } from "@/dom/select"
 import { SETTINGS } from "@/platform/settings"
@@ -94,6 +95,7 @@ export const setupFriendLabels = (modal: OpenSettingsModal) => {
 				}
 
 				done = true
+				stopEscape()
 				const problem = save ? labelNameProblem(readLabels(), input.value, label.id) : null
 
 				if (save && !problem && input.value.trim() !== label.name) {
@@ -103,11 +105,14 @@ export const setupFriendLabels = (modal: OpenSettingsModal) => {
 				}
 			}
 
+			// On the shared stack, or the panel would take Escape and close.
+			const stopEscape = onEscape(() => finish(false))
+
 			on(input, "keydown", (event: KeyboardEvent) => {
-				if (event.key === "Enter" || event.key === "Escape") {
+				if (event.key === "Enter") {
 					event.preventDefault()
 					event.stopPropagation()
-					finish(event.key === "Enter")
+					finish(true)
 				}
 			})
 			on(input, "blur", () => finish(true))

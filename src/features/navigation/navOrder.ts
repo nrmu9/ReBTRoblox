@@ -2,6 +2,7 @@ import { watch } from "@/dom/watch"
 import { expectFound } from "@/dev/health"
 import { SETTINGS } from "@/platform/settings"
 import { findAll, toArray } from "@/dom/query"
+import { onlyLabel, originalTextContent, setItemName } from "@/features/navigation/navNames"
 
 // React renders these lists, so its nodes stay put and only their CSS order changes.
 
@@ -78,7 +79,7 @@ const keyOf = (item: Element): NavItemKey => {
 	}
 
 	const name = toArray(item.classList).find((name) => !name.startsWith("btr-"))
-	return name ? `class:${name}` : `text:${(item.textContent ?? "").trim().toLowerCase().slice(0, 40)}`
+	return name ? `class:${name}` : `text:${originalTextContent(item).trim().toLowerCase().slice(0, 40)}`
 }
 
 const keysOf = (items: HTMLElement[]) => {
@@ -176,6 +177,51 @@ export const setHidden = (list: NavListName, key: string, hide: boolean) => {
 	SETTINGS.set("navigation.hiddenItems", hidden)
 }
 
+/** The user's names by list and item key. */
+export type NavNames = Partial<Record<NavListName, Readonly<Record<string, string>>>>
+
+export const readNames = (): NavNames => SETTINGS.get("navigation.names")
+
+export const saveName = (list: NavListName, key: string, name: string | null) => {
+	const names: NavNames = { ...readNames() }
+	const { [key]: _old, ...rest } = names[list] ?? {}
+	const kept = name ? { ...rest, [key]: name } : rest
+
+	if (Object.keys(kept).length) {
+		names[list] = kept
+	} else {
+		delete names[list]
+	}
+
+	SETTINGS.set("navigation.names", names)
+}
+
+/** The icons have no text, and the featured game's is a different game each time. */
+export const canRename = (list: NavListName, key: string, item: Element): boolean =>
+	list !== "icons" &&
+	!key.startsWith("link:/games") &&
+	ownName(key) !== "sidebar_blogfeed" &&
+	onlyLabel(item) !== null
+
+/** Lists that had a name at some point, so clearing the last one puts Roblox's back. */
+const everNamed = new WeakSet<Element>()
+
+const applyNames = (list: NavListName, container: Element) => {
+	const names = readNames()[list]
+
+	if (!names && !everNamed.has(container)) {
+		return
+	}
+
+	everNamed.add(container)
+
+	for (const { item, key } of keysOf(findAll(container, "> *"))) {
+		if (canRename(list, key, item)) {
+			setItemName(item, names?.[key] ?? null, () => applyNames(list, container))
+		}
+	}
+}
+
 const MARKED = ":scope > .btr-nav-item-hidden, :scope > [data-btr-orig-order]"
 
 const apply = (list: NavListName, container: Element) => {
@@ -215,6 +261,20 @@ const apply = (list: NavListName, container: Element) => {
 	}
 }
 
+export const homeName = (): string | undefined => readNames().links?.[`${OWN_KEY}header_home`]
+
+/** css/early.css draws our Home link until it is added. */
+const drawHomeName = () => {
+	const name = homeName()
+	const { style } = document.documentElement
+
+	if (name) {
+		style.setProperty("--btr-home-name", JSON.stringify(name))
+	} else {
+		style.removeProperty("--btr-home-name")
+	}
+}
+
 export const initNavOrder = () => {
 	// The top bar has one copy for wide screens and one for narrow.
 	const containers = new Map<Element, { list: NavListName; observer: MutationObserver }>()
@@ -230,11 +290,15 @@ export const initNavOrder = () => {
 
 	const applyAll = () => {
 		prune()
+		drawHomeName()
 
 		for (const [container, { list }] of containers) {
 			apply(list, container)
+			applyNames(list, container)
 		}
 	}
+
+	drawHomeName()
 
 	for (const { name, selector } of NAV_LISTS) {
 		watch<Element>(
@@ -242,16 +306,21 @@ export const initNavOrder = () => {
 			(container) => {
 				prune()
 				apply(name, container)
+				applyNames(name, container)
 
 				if (containers.has(container)) {
 					return
 				}
 
 				// React adds, swaps and relinks items later. Style is left out because apply writes it.
-				const observer = new MutationObserver(() => apply(name, container))
+				const observer = new MutationObserver(() => {
+					apply(name, container)
+					applyNames(name, container)
+				})
 				observer.observe(container, {
 					childList: true,
 					subtree: true,
+					characterData: true,
 					attributes: true,
 					attributeFilter: ["href", "class"],
 				})
@@ -262,6 +331,10 @@ export const initNavOrder = () => {
 		)
 	}
 
+	// Links keep their key without the markers, so their names don't wait for them.
+	watch<Element>("ul.rbx-navbar", (container) => applyNames("links", container), { early: true })
+
+	SETTINGS.onChange("navigation.names", applyAll)
 	SETTINGS.onChange("navigation.order", applyAll)
 	SETTINGS.onChange("navigation.hiddenItems", applyAll)
 }

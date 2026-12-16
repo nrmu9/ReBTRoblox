@@ -57,6 +57,7 @@ export const READ_LIVE: ReadonlySet<string> = new Set<SettingPath>([
 	"navigation.elements",
 	"navigation.order",
 	"navigation.hiddenItems",
+	"navigation.names",
 	"home.hiddenSections",
 	"general.hoverPreviewMode",
 	"profile.activityLimit",

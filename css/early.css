@@ -110,7 +110,7 @@ html[data-btr-early~="hold-sidebar_blogfeed"]
 html[data-btr-early~="hold-header_home"]
 	#header
 	ul.rbx-navbar:not(:has(> .btr-nav-node-header_home))::before {
-	content: "Home";
+	content: var(--btr-home-name, "Home");
 	display: block;
 	order: -1;
 	flex-grow: 1;
@@ -125,4 +125,14 @@ html[data-btr-early~="hold-header_home"]
 	color: var(--color-content-emphasis);
 	cursor: pointer;
 	user-select: none;
+}
+
+/* A renamed item. Its text only changes once React has hydrated. */
+:is(ul.rbx-navbar, .left-nav nav) [data-btr-name] {
+	font-size: 0 !important;
+
+	&::before {
+		content: attr(data-btr-name);
+		font-size: 16px;
+	}
 }

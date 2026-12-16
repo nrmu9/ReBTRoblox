@@ -11,7 +11,8 @@ import { defineFeature } from "@/runtime/define"
 import { find, findAll, req } from "@/dom/query"
 import { keepSpace } from "@/dom/holdSpace"
 import { EARLY_ADDED, EARLY_HIDDEN, type ElementState } from "@/features/navigation/earlyItems"
-import { initNavOrder, NODE_CLASS } from "@/features/navigation/navOrder"
+import { homeName, initNavOrder, NODE_CLASS } from "@/features/navigation/navOrder"
+import { NAME_ATTRIBUTE } from "@/features/navigation/navNames"
 import { isNewShell } from "@/dom/hydration"
 import { on } from "@/dom/events"
 import { openActivityPanel } from "@/features/activity/open"
@@ -53,6 +54,8 @@ export interface NavigationElement extends NavigationElementInfo {
 }
 
 const elements: Record<string, NavigationElement> = {}
+
+const isAttached = () => SETTINGS.get("navigation.enabled") && location.host !== "create.roblox.com"
 
 export const Navigation = {
 	elements,
@@ -251,7 +254,7 @@ export const Navigation = {
 						this.enabled &&
 						list instanceof HTMLElement &&
 						list.matches("#header ul.rbx-navbar") &&
-						getComputedStyle(list, "::before").content === '"Home"' &&
+						getComputedStyle(list, "::before").content === JSON.stringify(homeName() ?? "Home") &&
 						ev.clientX <
 							list.getBoundingClientRect().left +
 								parseFloat(getComputedStyle(list, "::before").width)
@@ -445,7 +448,7 @@ export const Navigation = {
 				? `${SIDEBAR_ITEM} > a:is([href*="${path}"], [href="${path.slice(10)}"])`
 				: `${SIDEBAR_ITEM} > a[href*="${path}"]`
 
-		const attached = SETTINGS.get("navigation.enabled") && location.host !== "create.roblox.com"
+		const attached = isAttached()
 
 		// A server-rendered sidebar shows long before it can be changed, so css/early.css hides it until then.
 		const hideSidebarItem = (name: keyof typeof EARLY_HIDDEN, label: string, selector: string) => {
@@ -484,6 +487,7 @@ export const Navigation = {
 		const copySidebarLink = (anchor: HTMLAnchorElement, href: string, text: string, icon: string) => {
 			const item = html`<li></li>`
 			const link = cloneOf(anchor)
+			find(link, `[${NAME_ATTRIBUTE}]`)?.removeAttribute(NAME_ATTRIBUTE)
 
 			link.href = href
 			// Roblox marks the current page with this class. The copy points to a different page.
@@ -645,7 +649,6 @@ export const Navigation = {
 
 		if (attached) {
 			injectScript.call("navigation")
-			initNavOrder()
 
 			// The new shell hides its React from the page script, so the placeholders go in directly.
 			watch("#header ul.navbar-right", (list) => {
@@ -691,6 +694,13 @@ export const Navigation = {
 			})
 		}
 	},
+}
+
+/** Runs before the features, which wait for btrLocalStorage. Roblox's menu can paint before that has loaded. */
+export const startNavOrder = () => {
+	if (isAttached()) {
+		initNavOrder()
+	}
 }
 
 // Registered on create too because the settings panel lists the elements. They never attach there.

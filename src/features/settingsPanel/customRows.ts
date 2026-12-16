@@ -28,7 +28,7 @@ export const CUSTOM_ROWS = {
 	},
 	navEditor: {
 		panel: { page: "navigation", order: 40 },
-		owns: ["navigation.elements", "navigation.order", "navigation.hiddenItems"],
+		owns: ["navigation.elements", "navigation.order", "navigation.hiddenItems", "navigation.names"],
 	},
 	homeSections: { panel: { page: "home", section: "sections", order: 10 }, owns: ["home.hiddenSections"] },
 	homeRows: {

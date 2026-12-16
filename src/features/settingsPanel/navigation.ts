@@ -7,16 +7,22 @@ import {
 	NAV_LISTS,
 	NODE_CLASS,
 	ownName,
+	canRename,
 	readHidden,
+	readNames,
 	readOrder,
+	saveName,
 	saveOrder,
 	setHidden,
 	type NavItemKey,
 } from "@/features/navigation/navOrder"
+import { labelNodes, originalText } from "@/features/navigation/navNames"
+import { MAX_NAME_LENGTH, readName } from "@/features/navigation/settings"
 import { SETTINGS } from "@/platform/settings"
 import type { OpenSettingsModal } from "@/features/settingsPanel/state"
 import { closestTo, find, findAll, req } from "@/dom/query"
 import { on } from "@/dom/events"
+import { onEscape } from "@/ui/layers"
 
 // Our items keep their switches in navigation.elements. Others hide through the order lists.
 
@@ -56,23 +62,11 @@ const elementOf = (key: string, item?: HTMLElement) => {
 const elementName = (element: NavigationElement) =>
 	String(element.label ?? element.name).replace(/^Show /, "")
 
-// Counts and "New" badges are separate elements. Only whole ones are left out, so names keep their digits.
-const BADGE_TEXT = /^(\d[\d,.]*[KMB+]?|New)$/
-
-const labelText = (item: HTMLElement) => {
-	const parts: string[] = []
-	const walker = document.createTreeWalker(item, NodeFilter.SHOW_TEXT)
-
-	for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-		const text = (node.textContent ?? "").trim()
-
-		if (text && !BADGE_TEXT.test(text)) {
-			parts.push(text)
-		}
-	}
-
-	return parts.join(" ").replace(/\s+/g, " ")
-}
+const labelText = (item: HTMLElement) =>
+	labelNodes(item)
+		.map((node) => originalText(node).trim())
+		.join(" ")
+		.replace(/\s+/g, " ")
 
 const itemName = (key: string, item: HTMLElement) => {
 	const element = elementOf(key, item)
@@ -130,6 +124,118 @@ const eyeIcon = () =>
 		<circle cx="12" cy="12" r="3" />
 		<path class="btr-nav-eye-slash" d="M4 4l16 16" />
 	</svg>`
+
+const ROW_ICONS = {
+	rename: "M4 20l1-4.5L16.5 4a2.1 2.1 0 0 1 3 3L8 18.5 4 20z",
+	save: "M5 12.5l4.5 4.5L19 7.5",
+	cancel: "M6 6l12 12M18 6L6 18",
+}
+
+const rowButton = (icon: keyof typeof ROW_ICONS, title: string, label: string, onClick: () => void) => {
+	const button = html<HTMLButtonElement>`<button type="button" class="btr-nav-button btr-nav-${icon}">
+		<svg
+			viewBox="0 0 24 24"
+			width="20"
+			height="20"
+			aria-hidden="true"
+			fill="none"
+			stroke="currentColor"
+			stroke-width="2"
+			stroke-linecap="round"
+			stroke-linejoin="round"
+		>
+			<path d="${ROW_ICONS[icon]}" />
+		</svg>
+	</button>`
+	button.title = title
+	button.setAttribute("aria-label", label)
+	on(button, "click", onClick)
+	return button
+}
+
+interface Rename {
+	original: string
+	current: string | undefined
+	onSave: (name: string | null) => void
+}
+
+/** Swaps the row's name for a text box, which saves when it loses focus. Roblox's name shows under a changed one. */
+const addRename = (row: HTMLElement, { original, current, onSave }: Rename) => {
+	const shown = req(row, ".btr-nav-name")
+	const note = html`<span class="btr-nav-note"></span>`
+	note.textContent = original
+	shown.after(note)
+
+	const draw = () => {
+		shown.textContent = current ?? original
+		note.hidden = !current
+	}
+
+	const edit = () => {
+		const input = html<HTMLInputElement>`<input type="text" class="btr-exp-input btr-nav-name-input" />`
+		input.maxLength = MAX_NAME_LENGTH
+		input.placeholder = original
+		input.value = current ?? ""
+		input.setAttribute("aria-label", `Name for ${original}`)
+		const save = rowButton("save", "Save", `Save the name for ${original}`, () => end(true))
+		const cancel = rowButton("cancel", "Cancel", `Keep the old name for ${original}`, () => end(false))
+
+		for (const button of [save, cancel]) {
+			// Pressing one must not take the focus, which would save first.
+			on(button, "mousedown", (ev) => ev.preventDefault())
+		}
+
+		shown.replaceWith(input)
+		row.classList.add("btr-nav-editing")
+		row.append(save, cancel)
+		input.focus()
+		input.select()
+
+		let closed = false
+
+		const close = (keep: boolean) => {
+			if (closed) {
+				return
+			}
+
+			closed = true
+			stopEscape()
+			const typed = readName(input.value)
+			const name = typed === original ? null : typed
+
+			if (keep && name !== (current ?? null)) {
+				current = name ?? undefined
+				onSave(name)
+			}
+
+			draw()
+			input.replaceWith(shown)
+			row.classList.remove("btr-nav-editing")
+			save.remove()
+			cancel.remove()
+		}
+
+		const end = (keep: boolean) => {
+			close(keep)
+			pencil.focus()
+		}
+
+		// On the shared stack, or the panel would take Escape and close.
+		const stopEscape = onEscape(() => end(false))
+
+		on(input, "blur", () => close(true))
+		on(input, "keydown", (ev) => {
+			if (ev.key === "Enter") {
+				ev.preventDefault()
+				end(true)
+			}
+		})
+	}
+
+	const pencil = rowButton("rename", "Rename", `Rename ${original}`, edit)
+	draw()
+	row.append(pencil)
+}
 
 /** Pressed while it is shown. */
 export const eyeButton = (name: string, shown: boolean, onToggle: () => void) => {
@@ -283,7 +389,8 @@ export const sortable = (
 export const navigationEditorRows = () => [
 	html`<p class="btr-exp-note">
 		These are the top bar and sidebar of the current page. Drag an item by its handle to move it, or click
-		the eye to hide it. New items that Roblox adds later stay next to the item before them.
+		the eye to hide it. The pencil renames it, and an empty name brings Roblox's back. New items that
+		Roblox adds later stay next to the item before them.
 	</p>`,
 	html`<div class="btr-settings-nav-editor"></div>`,
 ]
@@ -297,6 +404,8 @@ export const addNavigationEditor = (modal: OpenSettingsModal) => {
 
 	// Saving redraws the lists, so the moved item's handle gets the focus back.
 	let focusKey: string | null = null
+	// The row redraws itself. A full redraw would swallow the click that ended the edit.
+	let savingName = false
 
 	const listCard = (list: (typeof NAV_LISTS)[number], shown: Set<string>) => {
 		const card = html`<section class="btr-nav-card">
@@ -357,6 +466,18 @@ export const addNavigationEditor = (modal: OpenSettingsModal) => {
 
 			if (options) {
 				req(row, ".btr-nav-text").append(options)
+			}
+
+			if (canRename(list.name, key, item)) {
+				addRename(row, {
+					original: name,
+					current: readNames()[list.name]?.[key],
+					onSave: (next) => {
+						savingName = true
+						saveName(list.name, key, next)
+						savingName = false
+					},
+				})
 			}
 
 			row.append(
@@ -477,6 +598,7 @@ export const addNavigationEditor = (modal: OpenSettingsModal) => {
 	SETTINGS.onChange("navigation.order", render)
 	SETTINGS.onChange("navigation.hiddenItems", render)
 	SETTINGS.onChange("navigation.elements", render)
+	SETTINGS.onChange("navigation.names", () => savingName || render())
 	render()
 
 	// The panel can be built before Roblox draws its bars, so the lists are read again.
@@ -487,8 +609,8 @@ export const addNavigationEditor = (modal: OpenSettingsModal) => {
 	const soon = () => {
 		clearTimeout(pending)
 		pending = setTimeout(() => {
-			// Not under a drag, which a redraw would cut short.
-			if (selected() && !host.querySelector(".btr-nav-dragging")) {
+			// Not under a drag or a name being typed, which a redraw would cut short.
+			if (selected() && !host.querySelector(".btr-nav-dragging, .btr-nav-name-input")) {
 				render()
 			}
 		}, 150)
