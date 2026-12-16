@@ -865,10 +865,12 @@ html body .server-id-text.btr-server-id-full {
 
 /* Bookmark, beside Favorite and Notify */
 
-/* By id, to outrank Roblox's fixed button widths. Cells clip as Roblox's own do when narrow. */
+/* By id, to outrank Roblox's own widths. Evenly apart, and the votes wrap when narrow, as without a third button. */
 #game-detail-page .favorite-follow-vote-share.btr-has-bookmark {
 	display: flex;
 	flex-wrap: wrap;
+	justify-content: space-between;
+	column-gap: 12px;
 
 	> li {
 		float: none;
@@ -877,14 +879,11 @@ html body .server-id-text.btr-server-id-full {
 	> .game-favorite-button-container,
 	> .game-follow-button-container,
 	> .btr-bookmark-item {
-		flex: 1 1 0;
+		flex: none;
 		width: auto;
-		min-width: 0;
-		overflow: hidden;
 		white-space: nowrap;
 	}
 
-	/* Each button fills its cell, so the three sit evenly apart. */
 	> li > .tooltip-container {
 		display: block;
 	}
