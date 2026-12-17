@@ -60,6 +60,18 @@ export const stringToBuffer = (str: string): ArrayBuffer => {
 
 export const bufferToString = (source: ArrayBuffer | Uint8Array): string => {
 	const view = source instanceof ArrayBuffer ? new Uint8Array(source) : source
+
+	// Most are a few letters, where spreading costs more than the letters.
+	if (view.length < 32) {
+		let text = ""
+
+		for (let i = 0; i < view.length; i++) {
+			text += String.fromCharCode(view[i] ?? 0)
+		}
+
+		return text
+	}
+
 	const parts: string[] = []
 
 	for (let index = 0; index < view.length; index += 0x8000) {

@@ -1,7 +1,7 @@
 import { assert, assertWarn, bufferToString, must } from "@/util"
 import { ByteReader } from "@/engine/Parser/ByteReader"
 import { yieldToMain } from "@/engine/yieldToMain"
-import { isOneOf, isRecord } from "@/platform/pageInput"
+import { isRecord } from "@/platform/pageInput"
 
 const RBXDataTypes = [
 	"Unknown",
@@ -123,7 +123,8 @@ export interface RBXProperty {
 	value: RBXValue
 }
 
-const isDataType = (type: string): type is RBXDataType => isOneOf(type, RBXDataTypes)
+const dataTypes: ReadonlySet<string> = new Set(RBXDataTypes)
+const isDataType = (type: string): type is RBXDataType => dataTypes.has(type)
 
 const RBXInstanceUtils = {
 	findFirstChild(target: RBXInstance | RBXInstance[], name: string, recursive = false): RBXInstance | null {
@@ -274,6 +275,21 @@ for (const [contentName, legacyNames] of Object.entries(ContentLegacyNames)) {
 	}
 }
 
+const contentNames = new Map<string, string | null>()
+
+/** The Content property that replaced the one with this exact name, if any. */
+const contentNameOf = (name: string): string | null => {
+	let found = contentNames.get(name)
+
+	if (found === undefined) {
+		const contentName = LegacyContentName[name.toLowerCase()]
+		found = contentName && ContentLegacyNames[contentName]?.includes(name) ? contentName : null
+		contentNames.set(name, found)
+	}
+
+	return found
+}
+
 export const contentUri = (value: unknown): string => {
 	if (typeof value === "string") {
 		return value
@@ -349,7 +365,7 @@ export class RBXInstance {
 		assert(type != null || value == null, "type cant be null")
 		assert(type == null || isDataType(type), `invalid type ${type}`)
 
-		const canSet = name !== "Children" && name !== "Properties" && !(name in RBXInstance.prototype)
+		const canSet = canMirror(name)
 
 		if (type != null && value != null) {
 			this.Properties[name] = { type, value }
@@ -369,8 +385,8 @@ export class RBXInstance {
 				this.syncLegacyName(legacyName, name)
 			}
 		} else {
-			const contentName = LegacyContentName[name.toLowerCase()]
-			if (contentName && ContentLegacyNames[contentName]?.includes(name)) {
+			const contentName = contentNameOf(name)
+			if (contentName) {
 				this.syncLegacyName(name, contentName)
 			}
 		}
@@ -401,6 +417,10 @@ export class RBXInstance {
 		return RBXInstanceUtils.findFirstChildOfClass(this, className, recursive)
 	}
 }
+
+/** False for names the instance itself uses. */
+const canMirror = (name: string) =>
+	name !== "Children" && name !== "Properties" && !(name in RBXInstance.prototype)
 
 const scratch = (parser: BinaryParserState): number[] => (parser.arrays[parser.arrayIndex++] ??= [])
 
@@ -434,10 +454,23 @@ const SECURITY_CAPABILITIES = {
 	CapabilityControl: 34359738368n,
 }
 
-const securityCapabilities = (value: bigint): Record<string, boolean> =>
-	Object.fromEntries(
-		Object.entries(SECURITY_CAPABILITIES).map(([name, bit]) => [name, (value & bit) !== 0n]),
-	)
+const capabilitiesOf = new Map<bigint, Readonly<Record<string, boolean>>>()
+
+/** Shared by every instance with the same value, as nearly all have the same one. */
+const securityCapabilities = (value: bigint): Record<string, boolean> => {
+	let found = capabilitiesOf.get(value)
+
+	if (!found) {
+		found = Object.freeze(
+			Object.fromEntries(
+				Object.entries(SECURITY_CAPABILITIES).map(([name, bit]) => [name, (value & bit) !== 0n]),
+			),
+		)
+		capabilitiesOf.set(value, found)
+	}
+
+	return found
+}
 
 // http://www.classy-studios.com/Downloads/RobloxFileSpec.pdf
 
@@ -1082,10 +1115,20 @@ const RBXBinaryParser = {
 
 		const [values, valueType] = parseProperties(scratch(parser))
 
+		// A name with no Content counterpart needs none of setProperty's checks past the first.
+		const plain = canMirror(name) && !ContentLegacyNames[name] && !contentNameOf(name)
+
 		type.instances.forEach((inst, i) => {
 			const value = values[i]
 
-			if (value != null) {
+			if (value == null) {
+				return
+			}
+
+			if (plain) {
+				inst.Properties[name] = { type: valueType, value }
+				inst[name] = value
+			} else {
 				inst.setProperty(name, value, valueType)
 			}
 		})
