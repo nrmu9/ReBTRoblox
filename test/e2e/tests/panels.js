@@ -3,7 +3,14 @@
 
 // ReBTRoblox's own panels, opened on a page that has nothing else of ours to wait for.
 
-/** @import { Test } from "../lib/types" */
+/**
+ * @import { ElementHandle } from "puppeteer-core"
+ * @import { Test } from "../lib/types"
+ */
+
+const fs = require("node:fs")
+const os = require("node:os")
+const path = require("node:path")
 
 /** @type {Test[]} */
 module.exports = [
@@ -46,6 +53,31 @@ module.exports = [
 			await t.page.keyboard.press("Escape")
 			await t.page.waitForFunction(() => !document.querySelector(".btr-confirm"), { timeout: 5000 })
 			await t.expect(".btr-settings-modal.btr-settings-open")
+
+			// Two of the three overlap, and nothing else on the page records sessions this old.
+			const backup = path.join(os.tmpdir(), `btr-e2e-${t.run.browserName}-${process.pid}.json`)
+			const session = { userId: 156, type: 1, from: 1e12, to: 1e12 + 6e4 }
+			const presence = [session, session, { ...session, from: 1e12 + 1e5, to: 1e12 + 2e5 }]
+			fs.writeFileSync(backup, JSON.stringify({ version: 1, presence, events: [] }))
+
+			try {
+				const input = /** @type {ElementHandle<HTMLInputElement>} */ (
+					await t.page.$("input.btr-activity-import-file")
+				)
+				await input.uploadFile(backup)
+				const importSays = (/** @type {string} */ text) =>
+					t.page.waitForFunction(
+						(text) =>
+							document.querySelector(".btr-activity-import-text")?.textContent?.includes(text),
+						{ timeout: 10000, signal: t.signal },
+						text,
+					)
+				await importSays("3 entries")
+				await t.click("button.btr-activity-import")
+				await importSays("Added 2 entries, skipped 1")
+			} finally {
+				fs.rmSync(backup, { force: true })
+			}
 		},
 	},
 	{

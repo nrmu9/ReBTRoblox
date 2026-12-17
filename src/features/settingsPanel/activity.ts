@@ -14,7 +14,8 @@ import {
 	trackedUsageText,
 } from "@/features/activity/data"
 import { exportActivity } from "@/features/activity/backup"
-import { setupImport } from "@/features/settingsPanel/backup"
+import { setupExport, setupImport } from "@/features/settingsPanel/backup"
+import { countedText, rowProgress, type RowProgress } from "@/features/settingsPanel/progress"
 import { confirmClick } from "@/features/settingsPanel/rows"
 import type { OpenSettingsModal } from "@/features/settingsPanel/state"
 import { globalSpeedControl, ownSpeedSelect } from "@/features/activity/speedControl"
@@ -23,10 +24,10 @@ import { on } from "@/dom/events"
 import { backgroundScript } from "@/platform/messaging"
 import { dateFormat } from "@/util/date"
 import { req } from "@/dom/query"
-import { messageOf, must } from "@/util"
+import { must } from "@/util"
 import { confirm } from "@/ui/dialog"
 import { openActivityPanel } from "@/features/activity/open"
-import { DAY, MINUTE } from "@/util/time"
+import { DAY } from "@/util/time"
 
 /** The Activity page's own rows, wired up by setupStoredActivity. */
 export const activityRows = {
@@ -94,7 +95,9 @@ export const activityRows = {
 		html`<div class="btr-setting-row" data-search="clear old entries delete">
 			<div class="btr-setting-text">
 				<span class="btr-setting-label">Clear Old Entries</span>
-				<span class="btr-setting-desc">Deletes activity last seen before then</span>
+				<span class="btr-setting-desc btr-activity-clear-old-text"
+					>Deletes activity last seen before then</span
+				>
 			</div>
 			<div class="btr-activity-clear-controls">
 				<span class="btr-select"
@@ -157,7 +160,7 @@ export const activityRows = {
 		html`<div class="btr-setting-row" data-search="clear all activity delete everything">
 			<div class="btr-setting-text">
 				<span class="btr-setting-label">Clear All Activity</span>
-				<span class="btr-setting-desc"
+				<span class="btr-setting-desc btr-activity-clear-all-text"
 					>Deletes everything recorded, saved profile details too. Settings are kept</span
 				>
 			</div>
@@ -360,25 +363,25 @@ export const setupStoredActivity = (modal: OpenSettingsModal) => {
 	const clearOld = req(page, "button.btr-activity-clear-old")
 	const clearAll = req(page, "button.btr-activity-clear-all")
 
-	const clear = async (button: HTMLButtonElement, before: number | null) => {
-		const label = button.textContent
+	const oldProgress = rowProgress(req(page, ".btr-activity-clear-old-text"))
+	const allProgress = rowProgress(req(page, ".btr-activity-clear-all-text"))
+
+	const clear = async (progress: RowProgress, before: number | null) => {
 		clearOld.disabled = clearAll.disabled = true
-		button.textContent = "Clearing…"
+		progress.show("Clearing…", before === null ? null : 0)
 
-		const cleared = await clearActivityBefore(before).catch(() => null)
+		const cleared = await clearActivityBefore(before, (done, total) =>
+			progress.show(countedText("Cleared", done, total), total ? done / total : null),
+		)
 
-		button.textContent = label
+		progress.end(cleared ? undefined : "Couldn't clear all of it. Try again in a moment.")
 		clearOld.disabled = clearAll.disabled = false
 		await refresh()
-
-		if (!cleared) {
-			text.textContent = "Couldn't clear all of it. Try again in a moment."
-		}
 	}
 
 	confirmClick(clearOld, () => {
 		const days = Number(req(page, "select.btr-activity-age").value)
-		void clear(clearOld, Date.now() - days * DAY)
+		void clear(oldProgress, Date.now() - days * DAY)
 	})
 
 	confirmClick(keptClear, () => {
@@ -397,7 +400,7 @@ export const setupStoredActivity = (modal: OpenSettingsModal) => {
 		})
 
 		if (sure) {
-			void clear(clearAll, null)
+			void clear(allProgress, null)
 		}
 	})
 
@@ -407,20 +410,11 @@ export const setupStoredActivity = (modal: OpenSettingsModal) => {
 		}
 	})
 
-	const exportText = req(page, ".btr-activity-export-text")
-	const exportDefault = exportText.textContent
-
-	on(req(page, ".btr-activity-export"), "click", async () => {
-		try {
-			const link = document.createElement("a")
-			link.href = URL.createObjectURL(await exportActivity())
-			link.download = `rebtroblox-private-activity-${dateFormat(new Date(), "YYYY-MM-DD")}.json`
-			link.click()
-			setTimeout(() => URL.revokeObjectURL(link.href), MINUTE)
-			exportText.textContent = exportDefault
-		} catch (err) {
-			exportText.textContent = `Couldn't export: ${messageOf(err)}`
-		}
+	setupExport({
+		text: req(page, ".btr-activity-export-text"),
+		button: req(page, "button.btr-activity-export"),
+		fileName: "rebtroblox-private-activity",
+		make: exportActivity,
 	})
 
 	setupImport({

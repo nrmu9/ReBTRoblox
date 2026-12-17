@@ -3,13 +3,14 @@
 import type {
 	ActivityEvent,
 	ActivityUsage,
+	ClearProgress,
 	exportPage,
 	FoundName,
 	EventNames,
 	getRecentEvents,
 	importPage,
-} from "@/features/activity/store"
 	SampleColumns,
+} from "@/features/activity/store"
 import type { Observation, PlayedTogether, PresenceSegment } from "@/features/activity/presence"
 import type { PageSettings } from "@/platform/settings/types"
 import type { ForceResult, ForceTarget } from "@/features/activity/data"
@@ -121,14 +122,15 @@ export interface BackgroundMessages {
 
 	/** These answer null when the database fails. */
 	activityUsage: { data: Nothing; answer: ActivityUsage | null }
-	activityClear: { data: number | null; answer: boolean | null }
+	/** Answers as it goes, with `done` at the end. */
+	activityClear: { data: number | null; answer: ClearProgress | null }
 	activityEvents: {
 		data: { userId: number; kinds?: readonly ActivityEvent["kind"][] | undefined; since?: number }
 		answer: ActivityEvent[] | null
 	}
+	activitySamples: { data: { userId: number; since?: number }; answer: SampleColumns | null }
 	activityRecent: {
 		data: { before?: number | undefined; beforeId?: number | undefined; limit?: number }
-	activitySamples: { data: { userId: number; since?: number }; answer: SampleColumns | null }
 		answer: Awaited<ReturnType<typeof getRecentEvents>> | null
 	}
 	activityKnownNames: { data: UserId[]; answer: FoundName[] | null }

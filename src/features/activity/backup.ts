@@ -3,6 +3,7 @@ import { idsAt, setIds } from "@/features/activity/lists"
 import { backgroundScript } from "@/platform/messaging"
 import { SETTINGS } from "@/platform/settings"
 import { storage } from "@/platform/extensionStorage"
+import { readLargeObject } from "@/util/jsonStream"
 import { btrLocalStorage } from "@/platform/localStorage"
 import { readLocal } from "@/platform/localValues"
 import {
@@ -68,9 +69,17 @@ const restoreLocal = async (local: LocalData): Promise<number> => {
 	return changed
 }
 
-export const exportBackup = async (withSettings: boolean): Promise<Blob> => {
+export type OnProgress = (done: number, total: number) => void
+
+const PAGE = 5000
+
+export const exportBackup = async (withSettings: boolean, onProgress: OnProgress): Promise<Blob> => {
+	const usage = await backgroundScript.ask("activityUsage")
+	const total = usage ? usage.presence + usage.events : 0
+	let done = 0
 	const lists = Object.fromEntries(Object.entries(LISTS).map(([key, path]) => [key, idsAt(path)]))
-	const parts: string[] = [
+	// Records go in as blobs, as making one from many strings freezes the page.
+	const parts: Array<string | Blob> = [
 		`{"version":1,"exportedAt":${JSON.stringify(new Date().toISOString())},"lists":${JSON.stringify(lists)}`,
 	]
 
@@ -82,13 +91,12 @@ export const exportBackup = async (withSettings: boolean): Promise<Blob> => {
 	for (const store of ["presence", "events"] as const) {
 		parts.push(`,"${store}":[`)
 		let after = 0
-		let first = true
 
 		for (;;) {
 			const page = await backgroundScript.ask("activityExportPage", {
 				store,
 				after,
-				limit: 5000,
+				limit: PAGE,
 			})
 
 			// A missing page would otherwise end the file early and look complete.
@@ -96,10 +104,12 @@ export const exportBackup = async (withSettings: boolean): Promise<Blob> => {
 				throw new Error("Activity data could not be read")
 			}
 
-			for (const record of page.records) {
-				parts.push((first ? "" : ",") + JSON.stringify(record))
-				first = false
+			if (page.json) {
+				parts.push(new Blob([after ? "," : "", page.json]))
 			}
+
+			done += page.count
+			onProgress(Math.min(done, total), total)
 
 			if (page.next === null) {
 				break
@@ -121,7 +131,7 @@ export const exportBackup = async (withSettings: boolean): Promise<Blob> => {
 	return new Blob(parts, { type: "application/json" })
 }
 
-export const exportActivity = () => exportBackup(false)
+export const exportActivity = (onProgress: OnProgress) => exportBackup(false, onProgress)
 
 export interface Backup {
 	presence: unknown[]
@@ -138,35 +148,49 @@ export interface Backup {
 	people: number
 }
 
-export const readBackup = async (file: File): Promise<Backup> => {
-	let json: unknown
-
-	try {
-		json = JSON.parse(await file.text())
-	} catch {
-		throw new Error("That file isn't JSON")
-	}
-
-	const presence = isRecord(json) ? json["presence"] : null
-	const events = isRecord(json) ? json["events"] : null
-
-	if (!isRecord(json) || !Array.isArray(presence) || !Array.isArray(events)) {
-		throw new Error("That file isn't a ReBTRoblox export")
-	}
-
-	const times: number[] = []
+export const readBackup = async (file: Blob, onProgress?: (share: number) => void): Promise<Backup> => {
+	let presence: unknown[] | undefined
+	let events: unknown[] | undefined
+	let from = Infinity
+	let to = -Infinity
 	const people = new Set<number>()
 
-	for (const record of [...presence, ...events]) {
-		const item = isRecord(record) ? record : {}
-		const at = item["from"] ?? item["at"]
-		const userId = item["userId"]
-		if (typeof at === "number") {
-			times.push(at)
+	const addTo = (list: unknown[] = [], records: unknown[]) => {
+		for (const record of records) {
+			const item = isRecord(record) ? record : {}
+			const at = item["from"] ?? item["at"]
+			const userId = item["userId"]
+
+			if (typeof at === "number") {
+				from = Math.min(from, at)
+				to = Math.max(to, at)
+			}
+			if (typeof userId === "number" && Number.isSafeInteger(userId) && userId > 0) {
+				people.add(userId)
+			}
+
+			list.push(record)
 		}
-		if (typeof userId === "number" && Number.isSafeInteger(userId) && userId > 0) {
-			people.add(userId)
-		}
+
+		return list
+	}
+
+	const json = await readLargeObject(file, {
+		lists: {
+			presence: (records) => {
+				presence = addTo(presence, records)
+			},
+			events: (records) => {
+				events = addTo(events, records)
+			},
+		},
+		onProgress,
+	}).catch((err: unknown) => {
+		throw new Error(err instanceof SyntaxError ? "That file isn't JSON" : "That file couldn't be read")
+	})
+
+	if (!presence || !events) {
+		throw new Error("That file isn't a ReBTRoblox export")
 	}
 
 	const lists: Backup["lists"] = {}
@@ -189,8 +213,8 @@ export const readBackup = async (file: File): Promise<Backup> => {
 		settings,
 		local: readLocalData(json["local"]),
 		exportedAt: str(json["exportedAt"]),
-		from: times.length ? times.reduce((a, b) => Math.min(a, b)) : null,
-		to: times.length ? times.reduce((a, b) => Math.max(a, b)) : null,
+		from: Number.isFinite(from) ? from : null,
+		to: Number.isFinite(to) ? to : null,
 		people: people.size,
 	}
 }
@@ -233,7 +257,7 @@ const restoreSettings = (settings: Record<string, unknown>) => {
 /** Adds to what is recorded and to the lists. Nothing is replaced. */
 export const importBackup = async (
 	backup: Backup,
-	onProgress: (share: number) => void,
+	onProgress: OnProgress,
 	options: { settings?: boolean } = {},
 ) => {
 	const importId = `${Date.now()}-${Math.random()}`
@@ -277,7 +301,7 @@ export const importBackup = async (
 			result.skipped += page.skipped
 			result.invalid += page.invalid
 			sent += Math.min(IMPORT_PAGE, records.length - i)
-			onProgress(total ? sent / total : 1)
+			onProgress(sent, total)
 		}
 	}
 

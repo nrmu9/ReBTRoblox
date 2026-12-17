@@ -780,6 +780,12 @@ div.btr-setting-text {
 	box-shadow: inset 0 0 0 100px var(--btr-press);
 }
 
+.btr-settings-button:disabled {
+	box-shadow: none;
+	opacity: 0.5;
+	cursor: default;
+}
+
 .btr-settings-button-emphasis {
 	background: var(--btr-emphasis);
 	color: var(--btr-emphasis-content);
@@ -1525,6 +1531,28 @@ div.btr-setting-text {
 		background: var(--btr-contrast);
 		border-radius: inherit;
 		transition: width 300ms var(--btr-ease-out);
+	}
+}
+
+/* Slides while there is no share to show. */
+.btr-row-progress[data-unknown] > span {
+	width: 30%;
+	animation: btr-row-progress 1.4s var(--btr-ease-out) infinite;
+
+	@media (prefers-reduced-motion: reduce) {
+		width: 100%;
+		opacity: 0.5;
+		animation: none;
+	}
+}
+
+@keyframes btr-row-progress {
+	from {
+		transform: translateX(-100%);
+	}
+
+	to {
+		transform: translateX(334%);
 	}
 }
 

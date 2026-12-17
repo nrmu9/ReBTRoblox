@@ -12,8 +12,20 @@ const ofKinds = <K extends EventKind>(events: readonly ActivityEvent[], kinds: r
 
 export const getActivityUsage = () => backgroundScript.ask("activityUsage")
 
-/** Null clears all of it. */
-export const clearActivityBefore = (before: number | null) => backgroundScript.ask("activityClear", before)
+/** Null clears all of it. Resolves false if it stopped early. */
+export const clearActivityBefore = (
+	before: number | null,
+	onProgress: (cleared: number, total: number) => void,
+): Promise<boolean> =>
+	new Promise((resolve) => {
+		backgroundScript.send("activityClear", before, (answer) => {
+			if (answer && !answer.done) {
+				onProgress(answer.cleared, answer.total)
+			} else {
+				resolve(!!answer)
+			}
+		})
+	})
 
 export const getSamples = (userId: number, since?: number) =>
 	backgroundScript.ask("activitySamples", { userId, ...(since ? { since } : {}) })

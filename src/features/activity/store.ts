@@ -263,26 +263,49 @@ export const keptKeys = () => IDBKeyRange.bound("kept:", "kept:\uffff")
 
 const CLEAR_BATCH = 10_000
 
+export interface ClearProgress {
+	cleared: number
+	total: number
+	done?: true
+}
+
+type OnCleared = (cleared: number, total: number) => void
+
 // Each batch commits by itself, so a clear cut short keeps its progress and recording waits on one at most.
-const clearBefore = async (before: number) => {
+const clearBefore = async (before: number, onCleared: OnCleared) => {
 	const db = await openDb()
 	const range = IDBKeyRange.upperBound(before, true)
+	const counting = db.transaction(["presence", "events"])
+	const counts = await Promise.all([
+		counting.store("presence").index("to").count(range),
+		counting.store("events").index("at").count(range),
+	])
+	const total = counts[0] + counts[1]
+	let cleared = 0
 	let found: number
+
+	const clearedMore = () => {
+		cleared += found
+		// More can be recorded meanwhile.
+		onCleared(Math.min(cleared, total), total)
+	}
 
 	do {
 		const tx = db.transaction("presence", "readwrite")
 		found = await tx.store("presence").index("to").deleteSome(range, CLEAR_BATCH)
 		await tx.committed()
+		clearedMore()
 	} while (found === CLEAR_BATCH)
 
 	do {
 		const tx = db.transaction("events", "readwrite")
 		found = await tx.store("events").index("at").deleteSome(range, CLEAR_BATCH)
 		await tx.committed()
+		clearedMore()
 	} while (found === CLEAR_BATCH)
 }
 
-export const clearActivity = async (before?: number): Promise<void> => {
+export const clearActivity = async (before?: number, onCleared: OnCleared = () => {}): Promise<void> => {
 	if (before === undefined) {
 		const db = await openDb()
 		const tx = db.transaction(["presence", "events", "state"], "readwrite")
@@ -293,7 +316,7 @@ export const clearActivity = async (before?: number): Promise<void> => {
 		// The friend lists and profiles stay, so changes keep being noticed.
 		await tx.committed()
 	} else {
-		await clearBefore(before)
+		await clearBefore(before, onCleared)
 	}
 
 	cachedSizes = null
@@ -410,29 +433,6 @@ export const getRecentEvents = async (before = Infinity, beforeId = Infinity, li
 	return found.toSorted((a, b) => b.at - a.at || (b.id ?? 0) - (a.id ?? 0)).slice(0, limit)
 }
 
-/**
- * Paged, as one message holding all of it can pass the browser's message size limit.
- * `next` is the id the following page starts after, or null for the last page.
- */
-export const exportPage = async (store: "presence" | "events", after: number, limit: number) => {
-	const db = await openDb()
-	const source = db.transaction(store).store(store)
-	const range = IDBKeyRange.lowerBound(after, true)
-	// As stored, so a backup keeps what this version can't read.
-	const [ids, records] = await Promise.all([
-		source.getAllKeys(range, limit),
-		source.getAllStored(range, limit),
-	])
-	const last = ids.at(-1)
-
-	return { records, next: ids.length === limit && typeof last === "number" ? last : null }
-}
-
-const cleanPresence = (json: unknown): PresenceRecord | null => {
-	const record = isRecord(json) ? json : {}
-	const { userId, type, from, to, placeId, subplaceId, location, gameId } = record
-
-	if (
 export type SampleColumns = Partial<Record<SampleField, { at: number[]; value: number[] }>>
 
 /** Tracked counts by field, oldest first. As columns, since a game has tens of thousands. */
@@ -453,6 +453,34 @@ export const getSamples = async (userId: number, since = -Infinity): Promise<Sam
 	return columns
 }
 
+/**
+ * Paged, as one message holding all of it can pass the browser's message size limit.
+ * The records are JSON with commas between, made here to keep the work off the page.
+ * `next` is the id the following page starts after, or null for the last page.
+ */
+export const exportPage = async (store: "presence" | "events", after: number, limit: number) => {
+	const db = await openDb()
+	const source = db.transaction(store).store(store)
+	const range = IDBKeyRange.lowerBound(after, true)
+	// As stored, so a backup keeps what this version can't read.
+	const [ids, records] = await Promise.all([
+		source.getAllKeys(range, limit),
+		source.getAllStored(range, limit),
+	])
+	const last = ids.at(-1)
+
+	return {
+		json: records.map((record) => JSON.stringify(record)).join(","),
+		count: records.length,
+		next: ids.length === limit && typeof last === "number" ? last : null,
+	}
+}
+
+const cleanPresence = (json: unknown): PresenceRecord | null => {
+	const record = isRecord(json) ? json : {}
+	const { userId, type, from, to, placeId, subplaceId, location, gameId } = record
+
+	if (
 		!isInt(userId) ||
 		!(type === 0 || type === 1 || type === 2 || type === 3) ||
 		!isTime(from) ||
@@ -711,16 +739,23 @@ if (__BACKGROUND__) {
 			answer(getUsage(), respond)
 		},
 		activityClear(before, respond) {
+			const clearing = clearActivity(before ?? undefined, (cleared, total) =>
+				respond({ cleared, total }, true),
+			)
+
 			answer(
-				keepAwake(clearActivity(before ?? undefined)).then(async () => {
+				keepAwake(clearing).then(async (): Promise<ClearProgress> => {
 					await checkLevel(true)
-					return true
+					return { cleared: 0, total: 0, done: true }
 				}),
 				respond,
 			)
 		},
 		activityEvents({ userId, kinds, since }, respond) {
 			answer(getEvents(userId, kinds, since), respond)
+		},
+		activitySamples({ userId, since }, respond) {
+			answer(getSamples(userId, since), respond)
 		},
 		activityRecent({ before, beforeId, limit }, respond) {
 			answer(
@@ -740,6 +775,3 @@ if (__BACKGROUND__) {
 		},
 	})
 }
-		activitySamples({ userId, since }, respond) {
-			answer(getSamples(userId, since), respond)
-		},

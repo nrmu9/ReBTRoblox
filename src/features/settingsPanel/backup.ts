@@ -1,4 +1,11 @@
-import { exportBackup, importBackup, readBackup, type Backup } from "@/features/activity/backup"
+import {
+	exportBackup,
+	importBackup,
+	readBackup,
+	type Backup,
+	type OnProgress,
+} from "@/features/activity/backup"
+import { countedText, rowProgress } from "@/features/settingsPanel/progress"
 import { html } from "@/dom/html"
 import type { OpenSettingsModal } from "@/features/settingsPanel/state"
 import { req } from "@/dom/query"
@@ -34,6 +41,39 @@ const describeBackup = (backup: Backup, full: boolean) => {
 	return `${settings}${entriesOf(entries)}${span}${lists.length ? `, with ${lists.join(" and ")}` : ""}`
 }
 
+/** Downloads what `make` gives, named with today's date. */
+export const setupExport = (options: {
+	text: HTMLElement
+	button: HTMLButtonElement
+	fileName: string
+	make: (onProgress: OnProgress) => Promise<Blob>
+}) => {
+	const { text, button, fileName, make } = options
+	const progress = rowProgress(text)
+
+	on(button, "click", async () => {
+		button.disabled = true
+		progress.show("Exporting…", 0)
+
+		try {
+			const link = document.createElement("a")
+			link.href = URL.createObjectURL(
+				await make((done, total) =>
+					progress.show(countedText("Exported", done, total), total ? done / total : null),
+				),
+			)
+			link.download = `${fileName}-${dateFormat(new Date(), "YYYY-MM-DD")}.json`
+			link.click()
+			setTimeout(() => URL.revokeObjectURL(link.href), MINUTE)
+			progress.end()
+		} catch (err) {
+			progress.end(`Couldn't export: ${messageOf(err)}`)
+		}
+
+		button.disabled = false
+	})
+}
+
 /** A full backup restores settings too. */
 export const setupImport = (options: {
 	text: HTMLElement
@@ -44,13 +84,13 @@ export const setupImport = (options: {
 	onDone?: () => unknown
 }) => {
 	const { text, button, cancel, input, full } = options
-	const defaultText = text.textContent
 	const idle = button.textContent?.trim() ?? "Import"
+	const progress = rowProgress(text)
 	let pending: Backup | null = null
 
-	const reset = (message = defaultText) => {
+	const reset = (message?: string) => {
 		pending = null
-		text.textContent = message
+		progress.end(message)
 		button.textContent = idle
 		button.disabled = false
 		cancel.hidden = true
@@ -64,14 +104,19 @@ export const setupImport = (options: {
 			return
 		}
 
-		text.textContent = "Reading the file…"
+		button.disabled = true
+		cancel.hidden = true
+		progress.show("Reading the file…", 0)
 
 		try {
-			pending = await readBackup(file)
+			pending = await readBackup(file, (share) => progress.show("Reading the file…", share))
 			const entries = pending.presence.length + pending.events.length
-			text.textContent = full
-				? `${describeBackup(pending, true)}. Your settings will be replaced. Activity you already have is kept.`
-				: `${describeBackup(pending, false)}. Entries you already have are skipped.`
+			progress.end(
+				full
+					? `${describeBackup(pending, true)}. Your settings will be replaced. Activity you already have is kept.`
+					: `${describeBackup(pending, false)}. Entries you already have are skipped.`,
+			)
+			button.disabled = false
 			button.textContent = full ? "Restore" : `Add ${count(entries)}`
 			cancel.hidden = false
 		} catch (err) {
@@ -94,9 +139,8 @@ export const setupImport = (options: {
 		try {
 			const result = await importBackup(
 				backup,
-				(share) => {
-					button.textContent = `${Math.round(share * 100)}%`
-				},
+				(done, total) =>
+					progress.show(countedText("Importing", done, total), total ? done / total : null),
 				{ settings: full },
 			)
 
@@ -175,20 +219,12 @@ export const resetAllCard = () =>
 
 export const setupBackup = (modal: OpenSettingsModal) => {
 	const page = must(modal.contentDivs["backup"], "backup page")
-	const text = req(page, ".btr-backup-export-text")
-	const defaultText = text.textContent
 
-	on(req(page, ".btr-backup-export"), "click", async () => {
-		try {
-			const link = document.createElement("a")
-			link.href = URL.createObjectURL(await exportBackup(true))
-			link.download = `rebtroblox-private-backup-${dateFormat(new Date(), "YYYY-MM-DD")}.json`
-			link.click()
-			setTimeout(() => URL.revokeObjectURL(link.href), MINUTE)
-			text.textContent = defaultText
-		} catch (err) {
-			text.textContent = `Couldn't back up: ${messageOf(err)}`
-		}
+	setupExport({
+		text: req(page, ".btr-backup-export-text"),
+		button: req(page, "button.btr-backup-export"),
+		fileName: "rebtroblox-private-backup",
+		make: (onProgress) => exportBackup(true, onProgress),
 	})
 
 	setupImport({
