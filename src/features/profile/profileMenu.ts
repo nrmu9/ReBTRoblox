@@ -1,5 +1,6 @@
 import { watch } from "@/dom/watch"
 import { find } from "@/dom/query"
+import { on } from "@/dom/events"
 import { cloneOf } from "@/dom/html"
 import type { UserId } from "@/api/ids"
 
@@ -9,6 +10,8 @@ export interface ProfileMenuItem {
 	/** Read each time the menu opens. */
 	label: () => string
 	run: () => void
+	/** The pointer is on the entry, so it may run next. */
+	onPoint?: () => void
 }
 
 type MenuHandler = (menu: HTMLElement) => void
@@ -123,6 +126,12 @@ export const addProfileMenuItem = (userId: UserId, item: ProfileMenuItem, signal
 			const entry = menuEntry(menu, `btr-menu-${item.key}`, item.label(), item.run)
 
 			if (entry) {
+				const { onPoint } = item
+
+				if (onPoint) {
+					on(entry, "pointerenter", onPoint, { once: true })
+				}
+
 				after.after(entry)
 			}
 		},

@@ -3,12 +3,10 @@ import { html } from "@/dom/html"
 import { delay, must, ready } from "@/util"
 import { SETTINGS } from "@/platform/settings"
 import { AssetCache } from "@/engine/AssetCache"
-import { bundleDetails, thumbnails } from "@/api/cache"
+import { bundleDetails, outfitDetails, thumbnails } from "@/api/cache"
 import { api, orNull } from "@/api"
 import type { AvatarAppearance, AvatarRules, AvatarScales } from "@/api/endpoints/avatar"
 import { RBXScene } from "@/engine/Scene"
-import { RBXAvatar } from "@/engine/Avatar/Avatar"
-import { RBXAvatarRigs } from "@/engine/Avatar/AvatarRigs"
 import { AssetType } from "@/engine/Constants"
 import {
 	AccessoryAssetTypeIds,
@@ -156,7 +154,7 @@ function solveBodyColors(bodyColor3s: Record<string, string>) {
 }
 
 function getOutfitData(id: number): Promise<Appearance> {
-	return keepIfGood(`outfit${id}`, () => api.avatar.outfit({ outfitId: id })).then(
+	return keepIfGood(`outfit${id}`, () => outfitDetails.get(id)).then(
 		({ scale, scales, bodyColor3s, ...data }) => ({
 			...data,
 			scales: scale ?? scales ?? DEFAULT_SCALES,
@@ -255,23 +253,6 @@ const R6Anims = [180435571, 180435792] as const
 
 const isIn = (list: readonly AnimId[], id: AnimId) => list.includes(id)
 
-/** Downloads and reads the files of a look, so that showing it soon after only has to draw. */
-export const preloadLook = async (id: number, type: OutfitType): Promise<void> => {
-	const { assets, playerAvatarType } = await getAppearance(id, type)
-	const avatar = new RBXAvatar.Avatar()
-
-	for (const { id, assetType, meta } of assets) {
-		if (!SkippableAssetTypes.includes(assetType.id)) {
-			avatar.addAsset(id, assetType.id, meta).load(playerAvatarType)
-		}
-	}
-
-	await Promise.all([
-		RBXAvatarRigs.load(),
-		AssetCache.loadAnimation(playerAvatarType === "R15" ? R15Anims[0] : R6Anims[0]),
-	])
-}
-
 const R6AnimParts = ["Torso", "Left Arm", "Right Arm", "Left Leg", "Right Leg"]
 
 // declare, as ES2022 fields would emit and reset what the constructors set.
@@ -307,7 +288,9 @@ export class AvatarPreviewer extends EventEmitter {
 		opts: {
 			autoLoadPlayerType?: boolean
 			defaultAnimationsDisabled?: boolean
-			sharedRenderer?: THREE.WebGLRenderer | undefined
+			renderer?: THREE.WebGLRenderer | undefined
+			/** Other scenes draw with the renderer too. */
+			sharesRenderer?: boolean
 		} = {},
 	) {
 		super()
@@ -315,7 +298,7 @@ export class AvatarPreviewer extends EventEmitter {
 		this.enabled = false
 		this.initialized = false
 
-		this.scene = new RBXScene.AvatarScene(opts.sharedRenderer)
+		this.scene = new RBXScene.AvatarScene(opts.renderer, opts.sharesRenderer)
 		this.avatar = this.scene.avatar
 
 		this.container = html`<div class="btr-preview-container"></div>`

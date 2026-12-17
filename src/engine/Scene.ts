@@ -85,7 +85,7 @@ export const RBXScene = (() => {
 		/** Only an AvatarScene has one. */
 		declare avatar?: Avatar
 
-		constructor(sharedRenderer?: THREE.WebGLRenderer) {
+		constructor(renderer?: THREE.WebGLRenderer, shared = false) {
 			super()
 			this._prevRes = { width: -1, height: -1 }
 			this.sizedParent = null
@@ -110,8 +110,8 @@ export const RBXScene = (() => {
 
 			this.shadersOf = new WeakMap()
 			this.compiling = null
-			this.sharesRenderer = !!sharedRenderer
-			this.renderer = sharedRenderer ?? createRenderer()
+			this.sharesRenderer = shared
+			this.renderer = renderer ?? createRenderer()
 			const canvas = (this.canvas = this.renderer.domElement)
 
 			const scene = (this.scene = new THREE.Scene())
@@ -480,7 +480,7 @@ export const RBXScene = (() => {
 			this.windowEvents.abort()
 		}
 
-		dispose() {
+		dispose(keepRenderer = this.sharesRenderer) {
 			this.remove()
 			this.contextEvents.abort()
 
@@ -531,7 +531,7 @@ export const RBXScene = (() => {
 				texture.dispose()
 			}
 
-			if (this.sharesRenderer) {
+			if (keepRenderer) {
 				return
 			}
 
@@ -607,8 +607,8 @@ export const RBXScene = (() => {
 		declare ground: THREE.Mesh
 		declare groundClip: THREE.Plane
 
-		constructor(sharedRenderer?: THREE.WebGLRenderer) {
-			super(sharedRenderer)
+		constructor(renderer?: THREE.WebGLRenderer, shared = false) {
+			super(renderer, shared)
 
 			const avatar = (this.avatar = new RBXAvatar.Avatar())
 			this.scene.add(avatar.root)
@@ -644,9 +644,9 @@ export const RBXScene = (() => {
 			}
 		}
 
-		override dispose() {
+		override dispose(keepRenderer?: boolean) {
 			this.avatar.dispose()
-			super.dispose()
+			super.dispose(keepRenderer)
 		}
 
 		override update() {

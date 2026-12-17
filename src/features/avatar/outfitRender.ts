@@ -1,5 +1,5 @@
 import * as THREE from "three"
-import { AvatarPreviewer, preloadLook } from "@/engine/Preview"
+import { AvatarPreviewer } from "@/engine/Preview"
 import { RBXScene } from "@/engine/Scene"
 import { on } from "@/dom/events"
 import { closestTo } from "@/dom/query"
@@ -54,6 +54,7 @@ const LAYERED_TIMEOUT = 15 * SECOND
 const CONTEXT_RESTORE_WAIT = 3000
 const STILL_RENDERER_KEPT = 10 * SECOND
 const STILLS_AT_ONCE = 2
+const STAGE_KEPT = 30 * SECOND
 
 const PITCH_LIMIT = 1.4
 const MIN_ZOOM = 0.3
@@ -68,12 +69,12 @@ const LINE_HEIGHT = 33
 
 const nextFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
 
-/** Null when the browser gives no WebGL. A still shares the given renderer. */
-const createPreviewer = (sharedRenderer?: THREE.WebGLRenderer): AvatarPreviewer | null => {
+/** Null when the browser gives no WebGL. */
+const createPreviewer = (renderer?: THREE.WebGLRenderer, still = false): AvatarPreviewer | null => {
 	let preview: AvatarPreviewer
 
 	try {
-		preview = new AvatarPreviewer({ defaultAnimationsDisabled: !!sharedRenderer, sharedRenderer })
+		preview = new AvatarPreviewer({ defaultAnimationsDisabled: still, renderer, sharesRenderer: still })
 	} catch {
 		return null
 	}
@@ -300,7 +301,7 @@ const drawWith = async (
 	renderer: THREE.WebGLRenderer,
 	{ look, framing, size }: StillOrder,
 ): Promise<string | null> => {
-	const preview = createPreviewer(renderer)
+	const preview = createPreviewer(renderer, true)
 
 	if (!preview) {
 		return null
@@ -362,8 +363,6 @@ export const renderStill = (
 
 export const renderOutfitStill = (outfitId: number): Promise<string | null> =>
 	renderStill({ type: "Outfit", id: outfitId })
-
-export const preloadStage = ({ id, type }: Look): Promise<void> => preloadLook(id, type).catch(() => {})
 
 const controlStage = (preview: AvatarPreviewer, stage: HTMLElement, home: View, signal: AbortSignal) => {
 	const { scene } = preview
@@ -534,6 +533,115 @@ const controlStage = (preview: AvatarPreviewer, stage: HTMLElement, home: View, 
 	return reset
 }
 
+// Kept between stages, as every new context compiles its shaders again.
+let idleRenderer: THREE.WebGLRenderer | null = null
+let idleTimer: ReturnType<typeof setTimeout> | undefined
+
+const freeIdleRenderer = () => {
+	idleRenderer?.dispose()
+	idleRenderer?.forceContextLoss()
+	idleRenderer = null
+}
+
+const takeIdleRenderer = () => {
+	clearTimeout(idleTimer)
+
+	if (idleRenderer?.getContext().isContextLost()) {
+		freeIdleRenderer()
+	}
+
+	const renderer = idleRenderer
+	idleRenderer = null
+	return renderer ?? undefined
+}
+
+const retireStage = (preview: AvatarPreviewer) => {
+	const { scene } = preview
+	const { renderer } = scene
+	const keep = !idleRenderer && !scene.contextLost
+
+	if (keep) {
+		keepPrograms(renderer)
+	}
+
+	preview.setEnabled(false)
+	preview.avatar.disposeEffects()
+	scene.dispose(keep)
+
+	if (keep) {
+		renderer.clippingPlanes.length = 0
+		idleRenderer = renderer
+		idleTimer = setTimeout(freeIdleRenderer, STAGE_KEPT)
+	}
+}
+
+const nextDrawn = (preview: AvatarPreviewer) =>
+	new Promise<void>((resolve) => preview.scene.once("drawn", () => resolve()))
+
+interface BuiltStage {
+	look: Look
+	preview: AvatarPreviewer
+	loaded: Promise<void>
+}
+
+const buildStage = (look: Look): BuiltStage | null => {
+	const preview = createPreviewer(takeIdleRenderer())
+	return preview && { look, preview, loaded: loadOutfit(preview, look, STAGE_PATIENCE) }
+}
+
+let prepared: BuiltStage | null = null
+let preparedTimer: ReturnType<typeof setTimeout> | undefined
+
+const takePrepared = () => {
+	const stage = prepared
+	prepared = null
+	clearTimeout(preparedTimer)
+	return stage
+}
+
+const dropPrepared = () => {
+	const stage = takePrepared()
+
+	if (stage) {
+		retireStage(stage.preview)
+	}
+}
+
+const isLook = (a: Look, b: Look) => a.type === b.type && a.id === b.id
+
+/** Builds and draws the look off the page, for a showOutfitStage soon after. Only the last one is kept. */
+export const prepareStage = async (look: Look): Promise<void> => {
+	if (prepared && isLook(prepared.look, look)) {
+		return
+	}
+
+	dropPrepared()
+	const stage = (prepared = buildStage(look))
+
+	if (!stage) {
+		return
+	}
+
+	preparedTimer = setTimeout(dropPrepared, STAGE_KEPT)
+
+	try {
+		await stage.loaded
+
+		if (prepared === stage) {
+			applyView(stage.preview, frameAvatar(stage.preview))
+			await nextDrawn(stage.preview)
+		}
+
+		if (prepared === stage) {
+			stage.preview.scene.stop()
+		}
+	} catch {
+		if (prepared === stage) {
+			dropPrepared()
+		}
+	}
+}
+
 /**
  * Builds the outfit in 3D inside stage to turn, zoom and move. Null if it can't show.
  * Aborting the signal frees its WebGL context. onLost runs if the browser takes the context for good.
@@ -546,22 +654,32 @@ export const showOutfitStage = async (
 	/** Like Roblox's own 3D view, with no floor and the avatar filling the view. */
 	{ bare = false }: { bare?: boolean } = {},
 ): Promise<OutfitStage | null> => {
-	const preview = signal.aborted ? null : createPreviewer()
-
-	if (!preview) {
+	if (signal.aborted) {
 		return null
 	}
+
+	if (bare || !prepared || !isLook(prepared.look, look) || prepared.preview.scene.contextLost) {
+		dropPrepared()
+	}
+
+	const built = takePrepared() ?? buildStage(look)
+
+	if (!built) {
+		return null
+	}
+
+	const { preview, loaded } = built
 
 	if (bare) {
 		hideFloor(preview)
 	}
 
-	const free = onceFn(() => destroy(preview))
+	const free = onceFn(() => retireStage(preview))
 	signal.addEventListener("abort", free, { once: true })
 	stage.prepend(preview.container)
 
 	try {
-		await loadOutfit(preview, look, STAGE_PATIENCE)
+		await loaded
 	} catch {
 		free()
 		preview.container.remove()
@@ -574,6 +692,13 @@ export const showOutfitStage = async (
 
 	const home = frameAvatar(preview, bare)
 	applyView(preview, home)
+	preview.scene.start()
+	await nextDrawn(preview)
+
+	if (signal.aborted) {
+		return null
+	}
+
 	const reset = controlStage(preview, stage, home, signal)
 
 	// Out of view below the items, it stops drawing.

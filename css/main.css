@@ -2613,6 +2613,7 @@ a:hover .btr-qp,
 }
 
 .btr-outfit-stage-spinner {
+	animation: btr-quick-in 150ms 150ms backwards;
 	position: absolute;
 	inset: 0;
 	display: flex;

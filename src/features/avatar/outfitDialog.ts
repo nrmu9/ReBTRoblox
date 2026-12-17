@@ -82,6 +82,9 @@ export const outfitName = (name: string): string => (name.trim() ? name : "Untit
 
 type CardThumb = Extract<ThumbType, "Outfit" | "Avatar" | "Asset">
 
+export const lookUpThumb = (type: CardThumb, id: number) =>
+	thumbnails.lookup({ type, id, size: "150x150", format: "Webp" })
+
 const RETRY_WAITS = [0, SECOND, 4 * SECOND]
 const STALLED = 15 * SECOND
 
@@ -123,7 +126,7 @@ const fillThumb = (
 	onMissing?: (reason: MissingImage) => void,
 ) => {
 	const fill = async () => {
-		const answer = await thumbnails.lookup({ type, id, size: "150x150", format: "Webp" })
+		const answer = await lookUpThumb(type, id)
 		const url = answer?.state === ThumbnailState.Completed ? answer.imageUrl : null
 		const picture = url ? await loadPicture(url) : null
 

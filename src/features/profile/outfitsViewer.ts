@@ -8,6 +8,7 @@ import {
 	createRebuilder,
 	dialogMessage,
 	itemCard,
+	lookUpThumb,
 	openOutfitDialog,
 	outfitCard,
 	outfitGrid,
@@ -21,6 +22,7 @@ import {
 import {
 	getOutfitItems,
 	getOutfits,
+	loadOutfitsAhead,
 	parseOutfitItems,
 	type Outfit,
 	type OutfitItem,
@@ -89,31 +91,27 @@ const groupedItems = (items: OutfitItem[]): HTMLElement[] =>
 		return [section]
 	})
 
-const preload = async (look: Look) => {
+const prepare = async (look: Look) => {
 	if (await canRender()) {
-		await loadRenderer().then(({ preloadStage }) => preloadStage(look))
+		const { prepareStage } = await loadRenderer()
+		await prepareStage(look)
 	}
 }
 
 const REST = 100
 
-/** Once, when the pointer stays on the element rather than passing over it. */
+/** When the pointer stays on the element rather than passing over it. */
 const onRest = (element: HTMLElement, run: () => void) => {
-	const done = new AbortController()
 	let timer: ReturnType<typeof setTimeout> | undefined
+	const cancel = () => clearTimeout(timer)
 
-	on(
-		element,
-		"pointerenter",
-		() => {
-			timer = setTimeout(() => {
-				done.abort()
-				run()
-			}, REST)
-		},
-		{ signal: done.signal },
-	)
-	on(element, "pointerleave", () => clearTimeout(timer), { signal: done.signal })
+	on(element, "pointerenter", () => {
+		cancel()
+		timer = setTimeout(run, REST)
+	})
+	on(element, "pointerleave", cancel)
+	// Opening the outfit takes the card off the page, which fires no pointerleave.
+	on(element, "click", cancel)
 }
 
 const startStage = async (stage: Stage, look: Look, signal: AbortSignal) => {
@@ -193,6 +191,15 @@ const showOutfit = async (
 	)
 }
 
+const loadAhead = async (userId: UserId) => {
+	void users.get(userId)
+	void canRender().then((signedIn) => (signedIn ? loadRenderer() : null))
+
+	for (const { id } of await loadOutfitsAhead(userId)) {
+		void lookUpThumb("Outfit", id)
+	}
+}
+
 const openOutfits = async (userId: UserId) => {
 	let title = "Outfits"
 	const dialog = openOutfitDialog(title)
@@ -237,7 +244,7 @@ const openOutfits = async (userId: UserId) => {
 		on(opener, "click", () => void showOutfit(dialog, shown, card, home, () => title))
 		// On its way before the click that shows it.
 		on(opener, "pointerenter", () => void shown.items(), { once: true })
-		onRest(opener, () => void preload(shown.look))
+		onRest(opener, () => void prepare(shown.look))
 		list.append(card)
 	}
 
@@ -286,6 +293,7 @@ export const addOutfitsViewer = (userId: UserId, signal: AbortSignal): void => {
 			key: "outfits",
 			label: () => "View outfits",
 			run: () => void openOutfits(userId),
+			onPoint: () => void loadAhead(userId),
 		},
 		signal,
 	)

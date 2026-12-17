@@ -21,11 +21,12 @@ test("outfit lists keep entries with an id and a name", () => {
 test("outfit details give each item's type", () => {
 	assert.deepEqual(
 		parseOutfitItems(
-			endpointOf("avatar.outfitItems").parse({
+			endpointOf("avatar.outfit").parse({
 				assets: [
 					{ id: 11844853, name: "Hard Hat", assetType: { id: 8, name: "Hat" } },
 					{ id: 5, name: "No type" },
 				],
+				bodyColor3s: {},
 			}) ?? { assets: [] },
 		),
 		[{ id: 11844853, name: "Hard Hat", assetTypeId: 8 }],

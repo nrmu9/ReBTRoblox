@@ -202,12 +202,6 @@ export const avatar = {
 		parse: (json) => readPage(json, readOutfit, { next: "paginationToken" }),
 	}),
 
-	/** The outfit's assets with their types. */
-	outfitItems: defineEndpoint({
-		url: (p: { outfitId: number }) => `${AVATAR}/v1/outfits/${p.outfitId}/details`,
-		parse: shape({ assets: list(readAvatarAsset) }),
-	}),
-
 	/** The whole look with assets, body colors, scale and outfitType. */
 	outfit: defineEndpoint({
 		url: (p: { outfitId: number }) => `${AVATAR}/v3/outfits/${p.outfitId}/details`,

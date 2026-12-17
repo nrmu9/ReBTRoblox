@@ -2,6 +2,7 @@ import { api } from "@/api"
 import { inBackground } from "@/api/background"
 import { Batcher, type Ask } from "@/api/cache/batcher"
 import { BATCH } from "@/api/batches"
+import type { AvatarAppearance } from "@/api/endpoints/avatar"
 import type { BadgeDetails } from "@/api/endpoints/badges"
 import type { BundleDetails } from "@/api/endpoints/catalog"
 import type { AssetDetails } from "@/api/endpoints/economy"
@@ -13,16 +14,17 @@ import { MINUTE, SECOND } from "@/util/time"
 // Each feature on an item page asks for its details. A short cache lets them share one answer.
 const DETAILS_TTL = 10 * SECOND
 const GAME_SHOTS_TTL = 10 * MINUTE
+const OUTFIT_TTL = 10 * MINUTE
 
 interface ById<K extends number, V> {
 	/** Null when there is none or the request failed. Never throws. */
 	get(id: K, ask?: Ask): Promise<V | null>
 }
 
-const byId = <K extends number, V>(load: (id: K) => Promise<V>): ById<K, V> => {
+const byId = <K extends number, V>(load: (id: K) => Promise<V>, ttl = DETAILS_TTL): ById<K, V> => {
 	const batcher = new Batcher<K, V>({
 		max: 1,
-		ttl: DETAILS_TTL,
+		ttl,
 		key: String,
 		load: async (ids) => {
 			const id = ids[0]
@@ -39,6 +41,12 @@ export const assetDetails: ById<AssetId, AssetDetails> = byId((assetId) =>
 )
 
 export const badgeDetails: ById<BadgeId, BadgeDetails> = byId((badgeId) => api.badges.details({ badgeId }))
+
+/** The whole look of a saved outfit. */
+export const outfitDetails: ById<number, AvatarAppearance> = byId(
+	(outfitId) => api.avatar.outfit({ outfitId }),
+	OUTFIT_TTL,
+)
 
 export const bundleDetails: ById<BundleId, BundleDetails> = byId((bundleId) =>
 	api.catalog.bundle({ bundleId }),
