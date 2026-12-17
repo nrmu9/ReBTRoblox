@@ -1,6 +1,6 @@
 import { api, orNull } from "@/api"
 import { isRecord } from "@/api/check"
-import type { LocatedAsset } from "@/api/endpoints/assets"
+import type { LocateAnswer, LocatedAsset } from "@/api/endpoints/assets"
 import { delay, must } from "@/util"
 import { DAY, HOUR, MINUTE, SECOND } from "@/util/time"
 import { isClientError, isRateLimited } from "@/api/http"
@@ -13,6 +13,8 @@ export interface AssetLocation {
 	/** Roblox won't give anyone this file: missing or moderated. */
 	gone?: true
 }
+
+export type Located = AssetLocation | LocateAnswer
 
 interface Remembered {
 	location: string
@@ -27,7 +29,11 @@ const RETRIES = 3
 const MARGIN = 10 * MINUTE
 const DEFAULT_LIFE = HOUR
 
+// A moderated asset may be approved later, so a refusal isn't kept for long.
+const GONE_LIFE = 10 * MINUTE
+
 const remembered = new Map<string, Remembered>()
+const goneUntil = new Map<string, number>()
 
 const isNumber = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value)
 
@@ -106,7 +112,7 @@ interface Pending {
 const queue: Pending[] = []
 let timer: ReturnType<typeof setTimeout> | null = null
 
-const remember = (key: string, entry: LocatedAsset | undefined) => {
+const remember = (key: string, entry: LocatedAsset | LocateAnswer | undefined) => {
 	const location = entry?.locations[0]?.location
 
 	if (!entry || location === undefined) {
@@ -150,6 +156,10 @@ const send = async (batch: Pending[]) => {
 			// Refused alone in a batch that went through, such as a rate limit on that asset.
 			again.push(pending)
 		} else {
+			if (final) {
+				goneUntil.set(pending.key, Date.now() + GONE_LIFE)
+			}
+
 			pending.resolve(final ? { locations: [], gone: true } : null)
 		}
 	}
@@ -177,13 +187,43 @@ const schedule = () => {
 	}
 }
 
-export const lookUpAsset = async (assetId: number, version?: number): Promise<AssetLocation | null> => {
-	const key = version ? `${assetId}@${version}` : String(assetId)
+const recall = async (key: string): Promise<AssetLocation | null> => {
 	const known = remembered.get(key) ?? (await readStored(key))
 
-	if (known && known.expires - MARGIN > Date.now()) {
-		remembered.set(key, known)
-		return { locations: [{ location: known.location }], assetTypeId: known.assetTypeId }
+	if (!known || known.expires - MARGIN <= Date.now()) {
+		return null
+	}
+
+	remembered.set(key, known)
+	return { locations: [{ location: known.location }], assetTypeId: known.assetTypeId }
+}
+
+export const assetKey = (assetId: number, version?: number) =>
+	version ? `${assetId}@${version}` : String(assetId)
+
+/** For a lookup the batch endpoint can't make, such as one for a format. */
+export const lookUpWith = async (key: string, ask: () => Promise<LocateAnswer>): Promise<Located> => {
+	const known = await recall(key)
+
+	if (known) {
+		return known
+	}
+
+	const answer = await ask()
+	remember(key, answer)
+	return answer
+}
+
+export const lookUpAsset = async (assetId: number, version?: number): Promise<AssetLocation | null> => {
+	const key = assetKey(assetId, version)
+	const known = await recall(key)
+
+	if (known) {
+		return known
+	}
+
+	if ((goneUntil.get(key) ?? 0) > Date.now()) {
+		return { locations: [], gone: true }
 	}
 
 	return new Promise((resolve) => {
@@ -198,8 +238,7 @@ export const lookUpAsset = async (assetId: number, version?: number): Promise<As
 }
 
 /** For a link that stopped working before it should have. */
-export const forgetAsset = (assetId: number, version?: number) => {
-	const key = version ? `${assetId}@${version}` : String(assetId)
+export const forgetAsset = (key: string) => {
 	remembered.delete(key)
 	void writeStored(key, null)
 }

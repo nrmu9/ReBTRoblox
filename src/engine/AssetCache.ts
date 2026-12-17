@@ -1,15 +1,16 @@
 import { loadOptionalFeature } from "@/engine/loadFeature"
 import { assert, bufferToString, delay, must } from "@/util"
 import {
+	assetKey,
 	dropFile,
 	forgetAsset,
 	lookUpAsset,
+	lookUpWith,
 	readFile,
 	storeFile,
-	type AssetLocation,
+	type Located,
 } from "@/engine/AssetLookup"
 import { locateAsset } from "@/api/background"
-import type { LocateAnswer } from "@/api/endpoints/assets"
 import { isApiError } from "@/api/request"
 import { fetchFile } from "@/api/files"
 import type { RBXInstance } from "@/engine/Parser/ModelParser"
@@ -42,8 +43,8 @@ export interface AssetRequest {
 	urlParams?: string
 	location?: string | undefined
 	assetTypeId?: number | undefined
-	/** A plain id (and version) lookup, which can be forgotten and asked again. */
-	lookedUp?: { id: number; version: number }
+	/** What its link is remembered under, to forget it and ask again. */
+	lookupKey?: string
 }
 
 type ResolvePromise = Promise<AssetRequest> & { assetRequest: AssetRequest }
@@ -72,8 +73,6 @@ class ParseError extends Error {
 
 /** Codes Roblox answers for a file it won't give anyone. A 429 or 5xx is worth another try. */
 const GONE_CODES = new Set<number>([HttpStatus.Forbidden, HttpStatus.NotFound])
-
-type Located = AssetLocation | LocateAnswer
 
 const isGone = (json: Located | null): boolean => {
 	if (json && "gone" in json && json.gone) {
@@ -260,23 +259,30 @@ export const AssetCache = (() => {
 				!params?.format &&
 				!params?.browserAssetRequest
 
-			if (plain) {
-				assetRequest.lookedUp = { id, version }
-			}
+			const locate = () =>
+				locateAsset({
+					query: urlParams.toString(),
+					format: params?.format,
+					browserAssetRequest: params?.browserAssetRequest,
+				}).catch((err: unknown) => {
+					throw isApiError(err) && GONE_CODES.has(err.status)
+						? new AssetUnavailableError(
+								`Unable to download asset "${JSON.stringify(assetRequest)}"`,
+							)
+						: err
+				})
 
-			const lookup: Promise<Located | null> = plain
-				? lookUpAsset(id, version || undefined)
-				: locateAsset({
-						query: urlParams.toString(),
-						format: params?.format,
-						browserAssetRequest: params?.browserAssetRequest,
-					}).catch((err: unknown) => {
-						throw isApiError(err) && GONE_CODES.has(err.status)
-							? new AssetUnavailableError(
-									`Unable to download asset "${JSON.stringify(assetRequest)}"`,
-								)
-							: err
-					})
+			let lookup: Promise<Located | null>
+
+			if (plain) {
+				assetRequest.lookupKey = assetKey(id, version || undefined)
+				lookup = lookUpAsset(id, version || undefined)
+			} else if (params?.format && !params.browserAssetRequest) {
+				assetRequest.lookupKey = cacheKey
+				lookup = lookUpWith(cacheKey, locate)
+			} else {
+				lookup = locate()
+			}
 
 			const resolving = lookup.then((json) => {
 				const first = json?.locations[0]
@@ -454,7 +460,7 @@ export const AssetCache = (() => {
 				const attempt = (resolving: Promise<AssetRequest>) =>
 					resolving.then((assetRequest: AssetRequest) =>
 						load(assetRequest).catch((err: unknown) => {
-							const lookedUp = assetRequest.lookedUp
+							const { lookupKey } = assetRequest
 
 							// A truncated stored copy or download gets one fresh download.
 							if (err instanceof ParseError) {
@@ -466,12 +472,12 @@ export const AssetCache = (() => {
 								void dropFile(assetRequest.location)
 							}
 
-							if (!lookedUp) {
+							if (lookupKey === undefined) {
 								throw err
 							}
 
 							// A remembered link can stop working early, so look it up afresh once.
-							forgetAsset(lookedUp.id, lookedUp.version || undefined)
+							forgetAsset(lookupKey)
 							delete resolveCache[assetRequest.cacheKey]
 
 							return resolveAsset(strict, request, params).then(load)

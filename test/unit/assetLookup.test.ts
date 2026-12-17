@@ -1,6 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { fileKey, lookUpAsset } from "@/engine/AssetLookup"
+import { fileKey, forgetAsset, lookUpAsset, lookUpWith } from "@/engine/AssetLookup"
 
 // No IndexedDB in Node, so only the module's in-memory cache lasts between calls.
 
@@ -71,6 +71,30 @@ test("a refused lookup is tried again, a missing asset is not", async () => {
 		!batches.slice(1).some((batch) => batch.includes("2002")),
 		"the missing one is not asked for again",
 	)
+
+	batches = []
+	assert.deepEqual(await lookUpAsset(2002), { locations: [], gone: true })
+	assert.equal(batches.length, 0)
+})
+
+test("a formatted link is kept until it is forgotten, a refusal is not kept", async () => {
+	const location = `https://c0.rbxcdn.com/${"a".repeat(32)}?Expires=${expires}`
+	let asked = 0
+	const ask = async () => {
+		asked++
+		return { locations: asked === 1 ? [] : [{ location }], assetTypeId: 17, errors: [] }
+	}
+
+	await lookUpWith("id=5@f:head", ask)
+	await lookUpWith("id=5@f:head", ask)
+	const kept = await lookUpWith("id=5@f:head", ask)
+
+	assert.equal(asked, 2)
+	assert.deepEqual(kept, { locations: [{ location }], assetTypeId: 17 })
+
+	forgetAsset("id=5@f:head")
+	await lookUpWith("id=5@f:head", ask)
+	assert.equal(asked, 3)
 })
 
 test("files are known by their content hash and encoding", () => {
