@@ -170,10 +170,20 @@
 	display: none;
 }
 
+.btr-preview-container-itempage:not([data-btr-shown]) > .btr-preview-container {
+	opacity: 0;
+}
+
 .btr-preview-active .item-thumbnail-container,
 .btr-preview-active #item-thumbnail-container-frontend {
-	opacity: 0 !important;
 	pointer-events: none !important;
+}
+
+/* Roblox's own buttons over its thumbnail. */
+.btr-preview-active .thumbnail-ui-container,
+.btr-preview-active:has(> [data-btr-shown]) .item-thumbnail-container,
+.btr-preview-active:has(> [data-btr-shown]) #item-thumbnail-container-frontend {
+	opacity: 0 !important;
 }
 
 .btr-thumb-btn,

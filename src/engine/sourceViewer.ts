@@ -3,7 +3,7 @@ import { ApiDump } from "@/engine/ApiDump"
 import { on } from "@/dom/events"
 import { req } from "@/dom/query"
 import { must } from "@/util"
-import { yieldToMain } from "@/engine/yieldToMain"
+import { yieldToMain } from "@/engine/pace"
 
 type TextType =
 	| "text"

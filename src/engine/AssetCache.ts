@@ -15,6 +15,7 @@ import { fetchFile } from "@/api/files"
 import type { RBXInstance } from "@/engine/Parser/ModelParser"
 import { ByteLru } from "@/engine/ByteLru"
 import { SECOND } from "@/util/time"
+import { untilIdle } from "@/engine/pace"
 import { HttpStatus, isRateLimited, isServerError } from "@/api/http"
 import { PassingError } from "@/util/passing"
 
@@ -438,6 +439,7 @@ export const AssetCache = (() => {
 					const location = must(assetRequest.location, "resolved asset location")
 					const buffer = await loadDirect(location, params, fresh)
 					sourceSize = buffer.byteLength
+					await untilIdle()
 
 					try {
 						return await constructor(buffer, assetRequest)

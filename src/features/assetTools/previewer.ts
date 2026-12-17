@@ -5,6 +5,7 @@ import { delay, must, onceFn, ready } from "@/util"
 import { loadOptionalFeature, type Feature } from "@/engine/loadFeature"
 import { SETTINGS } from "@/platform/settings"
 import { AssetCache } from "@/engine/AssetCache"
+import { untilIdle } from "@/engine/pace"
 import { AnimationPreviewAssetTypeIds, WearableAssetTypeIds } from "@/engine/assetTypes"
 import { AssetType } from "@/engine/Constants"
 import type { ItemPreviewer } from "@/engine/Preview"
@@ -86,7 +87,9 @@ export const initPreview = async (item: ToolItem) => {
 	}
 
 	const loadPreview = onceFn(async () => {
+		await untilIdle()
 		const { ItemPreviewer } = await loadOptionalFeature("previewer")
+		await untilIdle()
 		const created = new ItemPreviewer()
 		preview = created
 

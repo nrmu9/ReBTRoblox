@@ -89,7 +89,7 @@ module.exports = [
 		async run(t) {
 			await t.open("/catalog/607702162")
 			await t.expectLoaded([
-				".btr-preview-container-itempage",
+				".btr-preview-container-itempage[data-btr-shown]",
 				".btr-preview-btn",
 				".btr-download-button",
 				".btr-explorer-button",
@@ -119,7 +119,7 @@ module.exports = [
 			await t.expectNone(".btr-preview-container-itempage")
 			await page.bringToFront()
 			await t.expectLoaded([
-				".btr-preview-container-itempage",
+				".btr-preview-container-itempage[data-btr-shown]",
 				".btr-preview-btn",
 				".btr-download-button",
 				".btr-explorer-button",

@@ -4,11 +4,15 @@ import { EventEmitter } from "@/engine/EventEmitter"
 import { IS_DEV_MODE } from "@/platform/env"
 import { getUnknown } from "@/util/unknown"
 import { isMesh } from "@/engine/meshes"
+import { isHeldBack, untilIdle } from "@/engine/pace"
 
 /** three r155+ uses physical light units. PI is three's documented compensation. */
 const LIGHT_COMPENSATION = Math.PI
 
 const MAX_PIXEL_RATIO = 2
+
+/** Drawn at this size until it is on the page, which is the item page's size. */
+const WARM_UP_SIZE = 420
 
 /** The longest a frame waits for shaders, in ms. */
 const COMPILE_PATIENCE = 1500
@@ -77,6 +81,7 @@ export const RBXScene = (() => {
 		declare shadersOf: WeakMap<THREE.Material, number>
 		declare compiling: Promise<void> | null
 		declare drawnAt?: number
+		declare idleStep?: Promise<void>
 		/** Only an AvatarScene has one. */
 		declare avatar?: Avatar
 
@@ -341,8 +346,8 @@ export const RBXScene = (() => {
 			}
 
 			this.sizeDirty = false
-			const width = parent.clientWidth
-			const height = parent.clientHeight
+			const width = parent.isConnected ? parent.clientWidth : WARM_UP_SIZE
+			const height = parent.isConnected ? parent.clientHeight : WARM_UP_SIZE
 			const res = this._prevRes
 
 			if (
@@ -452,6 +457,7 @@ export const RBXScene = (() => {
 			this.compiling = null
 			this.drawnAt = now
 			this.render()
+			this.trigger("drawn")
 		}
 
 		/** Dev only: lets the bridge inspect the previewer. */
@@ -546,6 +552,22 @@ export const RBXScene = (() => {
 			const innerUpdate = () => {
 				this._afId = requestAnimationFrame(innerUpdate)
 
+				// Held back, a frame is only drawn to get things ready.
+				if (isHeldBack()) {
+					this.idleStep ??= untilIdle().then(() => {
+						delete this.idleStep
+
+						if (this.started) {
+							step()
+						}
+					})
+					return
+				}
+
+				step()
+			}
+
+			const step = () => {
 				try {
 					this.update()
 

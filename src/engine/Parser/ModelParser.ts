@@ -1,6 +1,6 @@
 import { assert, assertWarn, bufferToString, must } from "@/util"
 import { ByteReader } from "@/engine/Parser/ByteReader"
-import { yieldToMain } from "@/engine/yieldToMain"
+import { yieldToMain } from "@/engine/pace"
 import { isRecord } from "@/platform/pageInput"
 
 const RBXDataTypes = [

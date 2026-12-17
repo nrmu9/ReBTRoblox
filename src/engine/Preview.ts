@@ -229,10 +229,22 @@ function getCurrentAppearance() {
 	)
 }
 
+const getAppearance = (...[outfitId, outfitType]: OutfitArgs): Promise<Appearance> => {
+	if (outfitType === "Outfit" && outfitId) {
+		return getOutfitData(outfitId)
+	}
+
+	return outfitType === "Player" && outfitId
+		? getPlayerAppearance(toUserId(outfitId))
+		: getCurrentAppearance()
+}
+
 const PREVIEW_BUTTON =
 	"foundation-web-button relative clip group/interactable focus-visible:outline-focus cursor-pointer flex items-center justify-center stroke-none padding-y-none select-none radius-medium text-label-medium height-1000 padding-x-medium"
 
 const CONTEXT_RESTORE_WAIT = 3000
+/** The longest Roblox's thumbnail stays over an avatar that is still loading, in ms. */
+const SHOW_PATIENCE = 4000
 
 const SkippableAssetTypes = [...AnimationPreviewAssetTypeIds, AssetType.MoodAnimation]
 
@@ -449,20 +461,11 @@ export class AvatarPreviewer extends EventEmitter {
 	}
 
 	_loadOutfit(...args: OutfitArgs) {
-		const [outfitId, outfitType] = args
 		const debounce = performance.now()
-		let outfitPromise: Promise<Appearance>
 
 		this.outfitDebounce = debounce
 		delete this.shouldLoadOutfit
-
-		if (outfitType === "Outfit" && outfitId) {
-			outfitPromise = getOutfitData(outfitId)
-		} else if (outfitType === "Player" && outfitId) {
-			outfitPromise = getPlayerAppearance(toUserId(outfitId))
-		} else {
-			outfitPromise = getCurrentAppearance()
-		}
+		const outfitPromise = getAppearance(...args)
 
 		this.outfitFailed = false
 		this.lastOutfitArgs = args
@@ -773,12 +776,16 @@ export class ItemPreviewer extends AvatarPreviewer {
 	declare hasBundleAnims?: boolean
 	declare hasDropdown?: boolean
 	declare onScreen: boolean
+	/** Draws off screen until everything is loaded, so it is complete once shown. */
+	declare warmingUp: boolean
+	declare showTimer?: ReturnType<typeof setTimeout>
 	declare visibility: IntersectionObserver
 
 	constructor() {
 		super()
 
 		this.onScreen = false
+		this.warmingUp = true
 		this.visibility = new IntersectionObserver((entries) => {
 			const entry = entries[entries.length - 1]
 			this.onScreen = !!entry?.isIntersecting
@@ -1297,8 +1304,13 @@ export class ItemPreviewer extends AvatarPreviewer {
 
 			if (state === "error") {
 				this.container.append(errorBox)
+				this.show()
 			} else {
 				errorBox.remove()
+			}
+
+			if (state === "ready") {
+				this.scene.once("drawn", () => this.show())
 			}
 		}
 
@@ -1379,6 +1391,7 @@ export class ItemPreviewer extends AvatarPreviewer {
 		}
 
 		this.destroyed = true
+		clearTimeout(this.showTimer)
 		this.visibility.disconnect()
 		this.setEnabled(false)
 		this.setVisible(false)
@@ -1453,7 +1466,27 @@ export class ItemPreviewer extends AvatarPreviewer {
 	}
 
 	override shouldDraw() {
-		return this.enabled && this.isVisible && this.onScreen
+		return this.enabled && this.isVisible && (this.onScreen || this.warmingUp)
+	}
+
+	override syncDrawing() {
+		super.syncDrawing()
+
+		if (this.warmingUp && this.enabled && this.isVisible && this.onScreen) {
+			this.showTimer ??= setTimeout(() => this.show(), SHOW_PATIENCE)
+		}
+	}
+
+	/** Takes the place of Roblox's thumbnail, for good. */
+	show() {
+		if (!this.warmingUp) {
+			return
+		}
+
+		this.warmingUp = false
+		clearTimeout(this.showTimer)
+		this.container.dataset["btrShown"] = ""
+		this.syncDrawing()
 	}
 
 	updateParent() {
