@@ -26,6 +26,7 @@ import {
 	type ActivityEvent,
 	type EventKind,
 	type RecentEvent,
+	type SampleField,
 } from "@/features/activity/events"
 import { toUserId, type UserId } from "@/api/ids"
 
@@ -432,6 +433,26 @@ const cleanPresence = (json: unknown): PresenceRecord | null => {
 	const { userId, type, from, to, placeId, subplaceId, location, gameId } = record
 
 	if (
+export type SampleColumns = Partial<Record<SampleField, { at: number[]; value: number[] }>>
+
+/** Tracked counts by field, oldest first. As columns, since a game has tens of thousands. */
+export const getSamples = async (userId: number, since = -Infinity): Promise<SampleColumns> => {
+	const db = await openDb()
+	const range = IDBKeyRange.bound([userId, "sample", since], [userId, "sample", Infinity])
+	const samples = await db.transaction("events").store("events").index("userKind").getAll(range)
+	const columns: SampleColumns = {}
+
+	for (const sample of samples) {
+		if (sample.kind === "sample") {
+			const column = (columns[sample.field] ??= { at: [], value: [] })
+			column.at.push(sample.at)
+			column.value.push(sample.after)
+		}
+	}
+
+	return columns
+}
+
 		!isInt(userId) ||
 		!(type === 0 || type === 1 || type === 2 || type === 3) ||
 		!isTime(from) ||
@@ -719,3 +740,6 @@ if (__BACKGROUND__) {
 		},
 	})
 }
+		activitySamples({ userId, since }, respond) {
+			answer(getSamples(userId, since), respond)
+		},

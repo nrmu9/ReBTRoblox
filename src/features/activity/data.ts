@@ -15,6 +15,9 @@ export const getActivityUsage = () => backgroundScript.ask("activityUsage")
 /** Null clears all of it. */
 export const clearActivityBefore = (before: number | null) => backgroundScript.ask("activityClear", before)
 
+export const getSamples = (userId: number, since?: number) =>
+	backgroundScript.ask("activitySamples", { userId, ...(since ? { since } : {}) })
+
 export const getWatchChecks = (userId: UserId) => backgroundScript.ask("activityChecks", userId)
 
 export const refreshWatched = (userId: UserId): void => backgroundScript.send("activityRefresh", userId)

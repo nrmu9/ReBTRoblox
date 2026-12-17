@@ -44,7 +44,9 @@ const MARGIN = { top: 12, right: 10, bottom: 24, left: 46 }
 const MAX_POINTS = 240
 const BAR_MAX = 24
 
-const defaultFormat = (value: number) => Math.round(value).toLocaleString("en-US")
+// One for all, as toLocaleString takes several times as long and charts format thousands of values.
+const numbers = new Intl.NumberFormat("en-US")
+const defaultFormat = (value: number) => numbers.format(Math.round(value))
 
 const svg = <K extends keyof SVGElementTagNameMap>(tag: K, attrs: Record<string, string | number>) => {
 	const element = document.createElementNS(SVG, tag)
@@ -159,16 +161,21 @@ const fullTime = (at: number) => dateFormat(new Date(at), `MMM D, YYYY, ${clockF
 const fullDay = (at: number) => dateFormat(new Date(at), "DDD, MMM D, YYYY")
 
 const perDay = (points: ChartPoint[], mode: "gain" | "peak"): ChartBar[] => {
-	const days = new Map<number, ChartPoint[]>()
+	const sorted: Array<[number, ChartPoint[]]> = []
+	let ends = -Infinity
 
+	// Oldest first, so a day's date is worked out once rather than for each point.
 	for (const point of points) {
-		const day = startOfDay(point.at)
-		const list = days.get(day) ?? []
-		list.push(point)
-		days.set(day, list)
-	}
+		const last = sorted.at(-1)
 
-	const sorted = [...days].toSorted((a, b) => a[0] - b[0])
+		if (last && point.at < ends) {
+			last[1].push(point)
+		} else {
+			const day = startOfDay(point.at)
+			ends = nextDay(day)
+			sorted.push([day, [point]])
+		}
+	}
 
 	return sorted.map(([day, list], i) => {
 		if (mode === "peak") {

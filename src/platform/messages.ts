@@ -9,6 +9,7 @@ import type {
 	getRecentEvents,
 	importPage,
 } from "@/features/activity/store"
+	SampleColumns,
 import type { Observation, PlayedTogether, PresenceSegment } from "@/features/activity/presence"
 import type { PageSettings } from "@/platform/settings/types"
 import type { ForceResult, ForceTarget } from "@/features/activity/data"
@@ -127,6 +128,7 @@ export interface BackgroundMessages {
 	}
 	activityRecent: {
 		data: { before?: number | undefined; beforeId?: number | undefined; limit?: number }
+	activitySamples: { data: { userId: number; since?: number }; answer: SampleColumns | null }
 		answer: Awaited<ReturnType<typeof getRecentEvents>> | null
 	}
 	activityKnownNames: { data: UserId[]; answer: FoundName[] | null }

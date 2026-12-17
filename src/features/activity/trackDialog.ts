@@ -1,5 +1,5 @@
 import { html } from "@/dom/html"
-import { getActivityEvents, getActivityUsage, trackedUsageText } from "@/features/activity/data"
+import { getActivityEvents, getActivityUsage, getSamples, trackedUsageText } from "@/features/activity/data"
 import { levelOf } from "@/features/activity/budget"
 import { LIST_SETTINGS, onList, setOnList } from "@/features/activity/lists"
 import { lineChart, type ChartMarker, type ChartPoint } from "@/features/activity/chart"
@@ -7,8 +7,9 @@ import { buildLog, icon, swap } from "@/features/activity/logs"
 import { onActivityChange } from "@/features/activity/presence"
 import { heldAt, SAMPLE_HOLD } from "@/features/activity/samples"
 import { checkedAgo, checkNowButton } from "@/features/activity/shared"
+import type { SampleColumns } from "@/features/activity/store"
 import { openShell } from "@/features/activity/shell"
-import type { EventOfKind, ProfileChangeEvent, SampleEvent, SampleField } from "@/features/activity/events"
+import type { EventOfKind, ProfileChangeEvent, SampleField } from "@/features/activity/events"
 import { assertNever } from "@/util/never"
 import { gameSubject, groupSubject } from "@/features/activity/subjects"
 import { everyText, TRACKED_INTERVALS } from "@/features/activity/schedule"
@@ -32,25 +33,30 @@ const PERIODS = [
 	["all", "All time"],
 ] as const
 
-const savedOf = (samples: SampleEvent[], field: SampleField): ChartPoint[] =>
-	samples
-		.filter((sample) => sample.field === field)
-		.map((sample) => ({ at: sample.at, value: sample.after }))
-		.toReversed()
+const savedOf = (samples: SampleColumns, field: SampleField): ChartPoint[] => {
+	const column = samples[field]
+	return column ? column.at.map((at, i) => ({ at, value: must(column.value[i], field) })) : []
+}
+
+const highestOf = (points: ChartPoint[]): ChartPoint | undefined =>
+	points.reduce<ChartPoint | undefined>(
+		(highest, point) => (highest && highest.value >= point.value ? highest : point),
+		undefined,
+	)
 
 /** A count saved on every check. */
-const pointsOf = (samples: SampleEvent[], field: SampleField, since: number): ChartPoint[] =>
+const pointsOf = (samples: SampleColumns, field: SampleField, since: number): ChartPoint[] =>
 	savedOf(samples, field).filter((point) => point.at >= since)
 
 /** A game's count saved only when it changed, filled back in at each check's time. */
-const heldOf = (samples: SampleEvent[], field: SampleField, since: number): ChartPoint[] =>
+const heldOf = (samples: SampleColumns, field: SampleField, since: number): ChartPoint[] =>
 	heldAt(
 		savedOf(samples, field),
 		pointsOf(samples, "players", since).map((point) => point.at),
 	)
 
 /** Likes as a share of all votes. */
-const ratingOf = (samples: SampleEvent[], since: number): ChartPoint[] => {
+const ratingOf = (samples: SampleColumns, since: number): ChartPoint[] => {
 	const dislikes = new Map(heldOf(samples, "dislikes", since).map((point) => [point.at, point.value]))
 
 	return heldOf(samples, "likes", since)
@@ -100,8 +106,8 @@ const renderOverview = async (
 	const [usage, samples, happenings] = await Promise.all([
 		getActivityUsage(),
 		// From further back, for the counts last saved before the period.
-		getActivityEvents(subject, ["sample"], since === undefined ? undefined : since - SAMPLE_HOLD).then(
-			(events) => events ?? [],
+		getSamples(subject, since === undefined ? undefined : since - SAMPLE_HOLD).then(
+			(columns): SampleColumns => columns ?? {},
 		),
 		getActivityEvents(subject, kind === "game" ? ["gameUpdated"] : ["shoutChanged"], since).then(
 			(events) => events ?? [],
@@ -132,7 +138,7 @@ const renderOverview = async (
 	const id = kind === "game" ? (-subject - 2) / 2 : (-subject - 1) / 2
 
 	const checked = html`<p class="btr-track-checked"></p>`
-	const latest = samples[0]?.at
+	const latest = Math.max(0, ...Object.values(samples).map((column) => column?.at.at(-1) ?? 0))
 	checked.textContent = latest
 		? `Last checked ${checkedAgo(latest)}, ${everyText(TRACKED_INTERVALS[kind] * factorOf(kind, id))}`
 		: "Not checked yet"
@@ -158,10 +164,9 @@ const renderOverview = async (
 		const visits = heldOf(samples, "visits", from)
 		const favorites = heldOf(samples, "favorites", from)
 		const rating = ratingOf(samples, from)
-		const values = players.map((point) => point.value)
-		const peak = players.find((point) => point.value === Math.max(...values))
-		const likes = samples.find((sample) => sample.field === "likes")?.after
-		const dislikes = samples.find((sample) => sample.field === "dislikes")?.after
+		const peak = highestOf(players)
+		const likes = samples["likes"]?.value.at(-1)
+		const dislikes = samples["dislikes"]?.value.at(-1)
 
 		cards.append(
 			card("Playing", players.at(-1)?.value.toLocaleString("en-US") ?? "–"),
@@ -172,9 +177,9 @@ const renderOverview = async (
 			),
 			card(
 				"Average",
-				values.length
+				players.length
 					? Math.round(
-							values.reduce((sum, value) => sum + value, 0) / values.length,
+							players.reduce((sum, point) => sum + point.value, 0) / players.length,
 						).toLocaleString("en-US")
 					: "–",
 			),
