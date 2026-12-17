@@ -530,42 +530,28 @@ export const AssetCache = (() => {
 		return method
 	}
 
+	/** Big models take a while, so the parser lets the page run in between. */
+	const parseModel = async (buffer: ArrayBuffer, assetRequest: AssetRequest) => {
+		const { RBXModelParser } = await loadOptionalFeature("parser")
+		const state = RBXModelParser.parse(buffer, {
+			async: true,
+			onProgress: assetRequest.params?.onProgress || null,
+		})
+
+		await must(state.promise, "parser promise")
+		return state.result
+	}
+
 	return {
 		resolveAsset,
 		loadDirect,
 
 		loadAnimation: createMethod(async (buffer: ArrayBuffer, assetRequest: AssetRequest) => {
-			const { RBXAnimationParser, RBXModelParser } = await loadOptionalFeature("parser")
-
-			if (assetRequest.params?.async) {
-				const state = RBXModelParser.parse(buffer, {
-					async: true,
-					onProgress: assetRequest.params.onProgress || null,
-				})
-
-				return must(state.promise, "parser promise").then(() =>
-					RBXAnimationParser.parse(must(findSequence(state.result), "animation sequence")),
-				)
-			}
-
-			return RBXAnimationParser.parse(
-				must(findSequence(RBXModelParser.parse(buffer).result), "animation sequence"),
-			)
+			const { RBXAnimationParser } = await loadOptionalFeature("parser")
+			const model = await parseModel(buffer, assetRequest)
+			return RBXAnimationParser.parse(must(findSequence(model), "animation sequence"))
 		}),
-		loadModel: createMethod(async (buffer: ArrayBuffer, assetRequest: AssetRequest) => {
-			const { RBXModelParser } = await loadOptionalFeature("parser")
-
-			if (assetRequest.params?.async) {
-				const state = RBXModelParser.parse(buffer, {
-					async: true,
-					onProgress: assetRequest.params.onProgress || null,
-				})
-
-				return must(state.promise, "parser promise").then(() => state.result)
-			}
-
-			return RBXModelParser.parse(buffer).result
-		}),
+		loadModel: createMethod(parseModel),
 		loadMesh: createMethod(async (buffer: ArrayBuffer, _assetRequest: AssetRequest) => {
 			const { RBXMeshParser } = await loadOptionalFeature("parser")
 			return RBXMeshParser.parse(buffer)

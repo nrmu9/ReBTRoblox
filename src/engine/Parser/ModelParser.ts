@@ -241,6 +241,9 @@ export interface ModelParserState {
 /** The state, filled once `promise` settles (at once unless parsed with async). */
 export type Parsed<S> = S & { promise: Promise<S> }
 
+/** Ms of parsing before the page gets a turn. */
+const SLICE = 12
+
 export interface ModelParseParams {
 	async?: boolean
 	onProgress?: ((progress: number) => void) | null
@@ -567,7 +570,7 @@ const RBXBinaryParser = {
 						console.warn(`[RBXBinaryParser] Unknown chunk '${chunkType}'`)
 				}
 
-				if (isAsync && performance.now() > lastYielded + 33) {
+				if (isAsync && performance.now() > lastYielded + SLICE) {
 					onProgress?.(i / chunks.length)
 					await yieldToMain()
 					lastYielded = performance.now()

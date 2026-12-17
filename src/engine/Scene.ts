@@ -3,11 +3,15 @@ import { RBXAvatar } from "@/engine/Avatar/Avatar"
 import { EventEmitter } from "@/engine/EventEmitter"
 import { IS_DEV_MODE } from "@/platform/env"
 import { getUnknown } from "@/util/unknown"
+import { isMesh } from "@/engine/meshes"
 
 /** three r155+ uses physical light units. PI is three's documented compensation. */
 const LIGHT_COMPENSATION = Math.PI
 
 const MAX_PIXEL_RATIO = 2
+
+/** The longest a frame waits for shaders, in ms. */
+const COMPILE_PATIENCE = 1500
 
 type Avatar = InstanceType<typeof RBXAvatar.Avatar>
 
@@ -69,6 +73,10 @@ export const RBXScene = (() => {
 		declare sharesRenderer: boolean
 		declare started?: boolean
 		declare _afId?: number
+		/** The version each material's shader was last compiled for. */
+		declare shadersOf: WeakMap<THREE.Material, number>
+		declare compiling: Promise<void> | null
+		declare drawnAt?: number
 		/** Only an AvatarScene has one. */
 		declare avatar?: Avatar
 
@@ -95,6 +103,8 @@ export const RBXScene = (() => {
 			this.prevDragEvent = null
 			this.isDragging = false
 
+			this.shadersOf = new WeakMap()
+			this.compiling = null
 			this.sharesRenderer = !!sharedRenderer
 			this.renderer = sharedRenderer ?? createRenderer()
 			const canvas = (this.canvas = this.renderer.domElement)
@@ -270,6 +280,7 @@ export const RBXScene = (() => {
 				() => {
 					if (canvas === this.canvas) {
 						this.contextLost = false
+						this.shadersOf = new WeakMap()
 						this.trigger("contextRestored")
 					}
 				},
@@ -297,6 +308,8 @@ export const RBXScene = (() => {
 			old.dispose()
 
 			this.contextLost = false
+			this.shadersOf = new WeakMap()
+			this.compiling = null
 			this.trigger("contextRestored")
 		}
 
@@ -395,6 +408,52 @@ export const RBXScene = (() => {
 			this.renderer.render(this.scene, this.camera)
 		}
 
+		hasNewShaders() {
+			let found = false
+
+			this.scene.traverseVisible((obj) => {
+				const material = isMesh(obj) ? obj.material : null
+
+				if (material instanceof THREE.Material && this.shadersOf.get(material) !== material.version) {
+					this.shadersOf.set(material, material.version)
+					found = true
+				}
+			})
+
+			return found
+		}
+
+		/** Keeps the last frame up while new shaders compile, as drawing with them sooner freezes the page. */
+		renderWhenReady() {
+			const now = performance.now()
+			this.drawnAt ??= now
+
+			// Drawn anyway after a while, for materials that keep changing or shaders that never report done.
+			if (now - this.drawnAt < COMPILE_PATIENCE) {
+				if (this.compiling) {
+					return
+				}
+
+				if (!this.contextLost && this.hasNewShaders()) {
+					const compiling = this.renderer
+						.compileAsync(this.scene, this.camera)
+						.catch(() => {})
+						.then(() => {
+							if (this.compiling === compiling) {
+								this.compiling = null
+							}
+						})
+
+					this.compiling = compiling
+					return
+				}
+			}
+
+			this.compiling = null
+			this.drawnAt = now
+			this.render()
+		}
+
 		/** Dev only: lets the bridge inspect the previewer. */
 		exposeForDebug() {
 			if (!__DEV__ || !IS_DEV_MODE) {
@@ -491,7 +550,7 @@ export const RBXScene = (() => {
 					this.update()
 
 					if (!this.sharesRenderer) {
-						this.render()
+						this.renderWhenReady()
 					}
 				} catch (err) {
 					if (!reported) {
@@ -510,6 +569,7 @@ export const RBXScene = (() => {
 				return
 			}
 			this.started = false
+			delete this.drawnAt
 
 			if (this._afId !== undefined) {
 				cancelAnimationFrame(this._afId)
