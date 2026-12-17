@@ -7,7 +7,7 @@ export const readUnknown = <K extends PropertyKey>(
 ): unknown => target[key]
 
 /** Reflect.get for a key the target's type doesn't list. */
-export const getUnknown: (target: object, key: PropertyKey) => unknown = Reflect.get
+export const getUnknown: (target: object, key: PropertyKey, receiver?: unknown) => unknown = Reflect.get
 
 /** typeof "function", as a function of unknown arguments and result rather than Function, whose calls give any. */
 export const isFunction = (value: unknown): value is (this: unknown, ...args: unknown[]) => unknown =>

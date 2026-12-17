@@ -76,6 +76,8 @@ export interface PageRequest {
 	body?: unknown
 	/** True for fetch, where the page's read waits for a promise an onResponse handler returns. */
 	canWait: boolean
+	/** True when another extension already set its own answer on the request. */
+	answered: boolean
 	/** The answer's HTTP status, 0 until it comes. */
 	status: number
 	onRequest: ((request: PageRequest) => void)[]
@@ -89,10 +91,11 @@ type Transform = (request: PageRequest) => void
 
 const xhrTransforms: Transform[] = []
 
-export const newRequest = (method: string, url: string, canWait: boolean): PageRequest => ({
+export const newRequest = (method: string, url: string, canWait: boolean, answered = false): PageRequest => ({
 	method,
 	url,
 	canWait,
+	answered,
 	status: 0,
 	onRequest: [],
 	onResponse: [],
@@ -351,12 +354,16 @@ export const hookedFetch = (
 }
 
 const FAILED = Symbol("failed")
+const ANSWER_PROPS = ["response", "responseText"] as const
+
+type AnswerProp = (typeof ANSWER_PROPS)[number]
 
 const hookXHR = () => {
 	const xhrDetails = new WeakMap<XMLHttpRequest, PageRequest>()
 	const opened = new WeakMap<XMLHttpRequest, PageRequest>()
+	const ourGetters = new WeakSet<() => unknown>()
 
-	const parsed = (xhr: XMLHttpRequest, read: (prop: "response" | "responseText") => unknown): unknown => {
+	const parsed = (xhr: XMLHttpRequest, read: (prop: AnswerProp) => unknown): unknown => {
 		try {
 			const json: unknown =
 				xhr.responseType === "json" ? read("response") : JSON.parse(String(read("responseText")))
@@ -395,19 +402,16 @@ const hookXHR = () => {
 	const edit = (xhr: XMLHttpRequest, request: PageRequest) => {
 		// Both are hooked: Angular reads response, not responseText.
 		let transformed: { json: unknown; text: string | null } | typeof FAILED | null = null
-		const descriptors: Partial<Record<"response" | "responseText", PropertyDescriptor>> = {}
+		const theirs = new Map(ANSWER_PROPS.map((prop) => [prop, Object.getOwnPropertyDescriptor(xhr, prop)]))
 
-		const native = (prop: "response" | "responseText") => {
-			Reflect.deleteProperty(xhr, prop)
-			const value = readUnknown(xhr, prop)
-			const descriptor = descriptors[prop]
+		const native = (prop: AnswerProp): unknown => {
+			const set = theirs.get(prop)
 
-			// Set before either getter can run.
-			if (descriptor) {
-				Object.defineProperty(xhr, prop, descriptor)
+			if (set) {
+				return set.get ? set.get.call(xhr) : set.value
 			}
 
-			return value
+			return getUnknown(Reflect.getPrototypeOf(xhr) ?? xhr, prop, xhr)
 		}
 
 		const transform = () => {
@@ -429,40 +433,22 @@ const hookXHR = () => {
 			return transformed
 		}
 
-		const textOf = (answer: { json: unknown; text: string | null }) =>
-			(answer.text ??= JSON.stringify(answer.json))
+		for (const prop of ANSWER_PROPS) {
+			const get = (): unknown => {
+				const isText = xhr.responseType === "" || xhr.responseType === "text"
+				const isJson = prop === "response" && xhr.responseType === "json"
+				const answer = isText || isJson ? transform() : null
 
-		const isText = () => xhr.responseType === "" || xhr.responseType === "text"
-
-		const responseText: PropertyDescriptor = {
-			configurable: true,
-			get() {
-				const answer = isText() ? transform() : null
-				return answer ? textOf(answer) : native("responseText")
-			},
-		}
-
-		const response: PropertyDescriptor = {
-			configurable: true,
-			get() {
-				if (isText()) {
-					const answer = transform()
-					return answer ? textOf(answer) : native("response")
+				if (!answer) {
+					return native(prop)
 				}
 
-				if (xhr.responseType === "json") {
-					return transform()?.json ?? native("response")
-				}
+				return isText ? (answer.text ??= JSON.stringify(answer.json)) : answer.json
+			}
 
-				return native("response")
-			},
+			ourGetters.add(get)
+			Object.defineProperty(xhr, prop, { configurable: true, get })
 		}
-
-		descriptors["responseText"] = responseText
-		descriptors["response"] = response
-
-		Object.defineProperty(xhr, "responseText", responseText)
-		Object.defineProperty(xhr, "response", response)
 	}
 
 	hijackFunction(XMLHttpRequest.prototype, "open", (target, xhr, args) => {
@@ -477,12 +463,21 @@ const hookXHR = () => {
 		xhrDetails.delete(xhr)
 		opened.delete(xhr)
 
-		// A reused request keeps the last one's getters, and with them its answer.
-		Reflect.deleteProperty(xhr, "response")
-		Reflect.deleteProperty(xhr, "responseText")
+		let answered = false
+
+		// A reused request keeps the last one's getters, and with them its answer. Another extension's stay.
+		for (const prop of ANSWER_PROPS) {
+			const set = Object.getOwnPropertyDescriptor(xhr, prop)
+
+			if (set?.get && ourGetters.has(set.get)) {
+				Reflect.deleteProperty(xhr, prop)
+			} else if (set) {
+				answered = true
+			}
+		}
 
 		if (typeof method === "string" && typeof url === "string") {
-			const request = newRequest(method, url, false)
+			const request = newRequest(method, url, false, answered)
 
 			runTransforms(xhrTransforms, request)
 

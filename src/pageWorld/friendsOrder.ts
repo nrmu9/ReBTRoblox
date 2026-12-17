@@ -67,7 +67,8 @@ const hook = () => {
 		let plain = true
 		url.searchParams.forEach((_, key) => (plain &&= PLAIN_KEYS.includes(key)))
 
-		if (!listOf || Number(listOf) !== owner || !plain) {
+		// Rayward answers with the friends its filter leaves.
+		if (!listOf || Number(listOf) !== owner || !plain || request.answered) {
 			return
 		}
 
