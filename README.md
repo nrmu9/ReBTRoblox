@@ -8,11 +8,10 @@ A browser extension that adds features to the Roblox website. You get 3D item
 and outfit previews, a server list with regions and filters, Instant Join,
 insights into your Robux, more on every profile, and a lot more.
 
-ReBTRoblox is a fork of [BTRoblox](https://github.com/AntiBoomz/BTRoblox) by
-[AntiBoomz](https://github.com/AntiBoomz). BTRoblox is barely maintained now.
+ReBTRoblox started as a fork of [BTRoblox](https://github.com/AntiBoomz/BTRoblox)
+and has since been almost entirely rewritten. BTRoblox is barely maintained now.
 Most of its features have broken as Roblox changed the site, and its settings
-don't even open anymore. This fork fixes what broke and keeps adding new things.
-Most of the code is still AntiBoomz's work.
+don't even open anymore.
 
 ## Install
 
@@ -162,7 +161,8 @@ Each release also has an `-unsigned.xpi`. It's the Firefox build without
 Mozilla's signature, for Nightly and Developer Edition. Normal Firefox only
 installs the signed version from the add-on site.
 
-## Links
+## Credits
 
-- [Roblox API notes](docs/roblox-apis.md), carried over from BTRoblox
-- [BTRoblox](https://github.com/AntiBoomz/BTRoblox)
+[AntiBoomz](https://github.com/AntiBoomz) made BTRoblox, the extension this one
+grew out of. Parts of the 3D engine and some of the styles still come from it,
+and so do the [Roblox API notes](docs/roblox-apis.md).
