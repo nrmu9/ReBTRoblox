@@ -4,6 +4,30 @@ import type { Release } from "@/features/whatsNew/whatsNewMajor"
 
 export const NOTES: Release[] = [
 	{
+		version: "5.4.1",
+		notes: [
+			{
+				title: "Faster 3D previews",
+				text: "3D avatars on item pages load much faster. Most are ready by the time the page opens.",
+				page: "itemdetails",
+			},
+			{
+				title: "Faster outfits",
+				text: "The outfits list opens right away. Outfits load much faster when you click them.",
+				page: "profile",
+			},
+			{
+				title: "Activity",
+				text: "The activity window opens faster. Exports and imports now have a progress bar and don't freeze the page. Clear All Activity now has a 10 second countdown so you can't delete everything by accident.",
+				page: "activity",
+			},
+			{
+				title: "Fixes",
+				text: "Live stats work like they did in 5.3.0 again. Some items that didn't show in 3D now do. Outfit pictures that didn't load now get another try. Eyebrows and eyelashes don't count toward the accessory limit anymore. Clearing a lot of old activity no longer stops halfway in Chrome. The Bookmark button isn't cut off anymore. Rayward's badges stay on friend requests.",
+			},
+		],
+	},
+	{
 		version: "5.4.0",
 		notes: [
 			{
