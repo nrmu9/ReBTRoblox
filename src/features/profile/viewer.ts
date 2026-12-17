@@ -9,6 +9,10 @@ export interface Viewer {
 	own: boolean
 }
 
+/** The friends page's open tab. Rayward's filter adds a query to the hash. */
+export const onFriendsPageTab = (tab: "friends" | "following", hash = location.hash): boolean =>
+	hash ? new RegExp(`^#!/${tab}([/?]|$)`, "i").test(hash) : tab === "friends"
+
 /** Who is looking at whose profile, or null when signed out, on a bad id, or once aborted. */
 export const profileViewer = async ({ params, signal }: FeatureContext): Promise<Viewer | null> => {
 	const userId = asUserId(Number(params[0]))

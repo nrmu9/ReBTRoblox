@@ -2,7 +2,7 @@ import { api } from "@/api"
 import { ownFriends, presence, users as userCache } from "@/api/cache"
 import { defineFeature } from "@/runtime/define"
 import { observe, watch } from "@/dom/watch"
-import { friendsViewer } from "@/features/profile/viewer"
+import { friendsViewer, onFriendsPageTab } from "@/features/profile/viewer"
 import { backgroundScript } from "@/platform/messaging"
 import { isId } from "@/platform/pageInput"
 import { openBulkDialog, type BulkItem } from "@/features/bulk/dialog"
@@ -18,8 +18,6 @@ import { toUserId, type UserId } from "@/api/ids"
 // Roblox has no stated limit for unfriending. This keeps a long list from looking like a burst.
 const UNFRIEND_GAP = 800
 const FRIENDS = ["friend", "friends"] as const
-
-const onFriendsTab = () => !location.hash || /^#!\/friends(\/|$)/.test(location.hash)
 
 const offlineFriends = async (ids: UserId[]): Promise<UserId[]> =>
 	(await presence.list(ids))
@@ -108,7 +106,7 @@ export const initBulkUnfriend = (me: UserId, signal: AbortSignal): void => {
 	}
 
 	const setSelecting = (active: boolean) => {
-		selecting = active && onFriendsTab()
+		selecting = active && onFriendsPageTab("friends")
 		setChipPressed(toggle, selecting)
 		setLabel(toggle, selecting ? "Done" : "Select")
 		bar.hidden = !selecting
@@ -257,7 +255,7 @@ export const initBulkUnfriend = (me: UserId, signal: AbortSignal): void => {
 		(chips) => {
 			chips.append(toggle)
 			chips.after(bar)
-			toggle.hidden = !onFriendsTab()
+			toggle.hidden = !onFriendsPageTab("friends")
 		},
 		{ signal },
 	)
@@ -308,7 +306,7 @@ export const initBulkUnfriend = (me: UserId, signal: AbortSignal): void => {
 	)
 
 	const syncTab = () => {
-		toggle.hidden = !onFriendsTab()
+		toggle.hidden = !onFriendsPageTab("friends")
 		setSelecting(selecting)
 	}
 

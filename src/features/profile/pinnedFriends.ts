@@ -1,6 +1,6 @@
 import { defineFeature } from "@/runtime/define"
 import { loggedInUserPromise } from "@/runtime/user"
-import { profileViewer } from "@/features/profile/viewer"
+import { onFriendsPageTab, profileViewer } from "@/features/profile/viewer"
 import { observe, watch } from "@/dom/watch"
 import { findAll } from "@/dom/query"
 import { isId } from "@/platform/pageInput"
@@ -42,8 +42,7 @@ const isOwnList = (me: UserId, element: Element): boolean => {
 
 	if (element.matches(CARD)) {
 		const listOf = /^\/users\/(\d+)\/friends/.exec(path)?.[1]
-		const onFriendsTab = !location.hash || /^#!\/friends(\/|$)/.test(location.hash)
-		return onFriendsTab && (!listOf || Number(listOf) === me)
+		return onFriendsPageTab("friends") && (!listOf || Number(listOf) === me)
 	}
 
 	return path.startsWith("/home") || path === `/users/${me}/profile`

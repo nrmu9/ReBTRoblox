@@ -11,6 +11,7 @@ import { req, find, findAll, nodeOf } from "@/dom/query"
 import { on } from "@/dom/events"
 import { isId } from "@/platform/pageInput"
 import { forgetMemberships, memberships } from "@/features/groups/memberships"
+import { onFriendsPageTab } from "@/features/profile/viewer"
 import { toGroupId, toUserId, type UserId } from "@/api/ids"
 
 const ICON_BUTTON =
@@ -207,11 +208,11 @@ export const addFriendListButtons = (ownUserId: UserId, signal: AbortSignal): vo
 			return null
 		}
 
-		if (!location.hash || /^#!\/friends(\/|$)/.test(location.hash)) {
+		if (onFriendsPageTab("friends")) {
 			return "friends"
 		}
 
-		return /^#!\/following(\/|$)/.test(location.hash) ? "following" : null
+		return onFriendsPageTab("following") ? "following" : null
 	}
 
 	// Keyed by tab and id because Roblox reuses cards for other people.

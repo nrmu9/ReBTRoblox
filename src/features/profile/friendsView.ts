@@ -1,5 +1,5 @@
 import { defineFeature, type FeatureContext } from "@/runtime/define"
-import { friendsViewer, type Viewer } from "@/features/profile/viewer"
+import { friendsViewer, onFriendsPageTab, type Viewer } from "@/features/profile/viewer"
 import { html } from "@/dom/html"
 import { find, req } from "@/dom/query"
 import { injectScript } from "@/platform/messaging"
@@ -140,8 +140,6 @@ const setView = (change: Partial<View>) => {
 	}
 }
 
-const onFriendsTab = () => !location.hash || /^#!\/friends(\/|$)/i.test(location.hash)
-
 interface Choice<T> {
 	value: T
 	label: string
@@ -278,7 +276,7 @@ const addChip = (ctx: FeatureContext, make: () => { element: HTMLElement; update
 	const placed = new Set<HTMLElement>()
 
 	ctx.watch("#friends-web-app .friends-content .container-header", (header) => {
-		if (header.classList.contains("request-tab-header") || !onFriendsTab()) {
+		if (header.classList.contains("request-tab-header") || !onFriendsPageTab("friends")) {
 			return
 		}
 

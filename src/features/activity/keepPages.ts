@@ -3,7 +3,7 @@ import { backgroundScript } from "@/platform/messaging"
 import { SETTINGS } from "@/platform/settings"
 import { friendIdsOf, friendListHidden } from "@/api/helpers"
 import { componentOf, waitForComponent } from "@/features/profile/profileData"
-import { friendsViewer, profileViewer } from "@/features/profile/viewer"
+import { friendsViewer, onFriendsPageTab, profileViewer } from "@/features/profile/viewer"
 import { hiddenFriendsNote } from "@/features/activity/keptView"
 
 // What an opened profile shows, sent to be kept. The background keeps only the people the user chose.
@@ -29,8 +29,6 @@ export const keepProfileFeature = defineFeature({
 	},
 })
 
-const onFriendsTab = () => !location.hash || /^#!\/friends(\/|$)/i.test(location.hash)
-
 /** The list is read only for the widest choice, as it takes a request for each page of friends. */
 export const friendsPageFeature = defineFeature({
 	id: "hiddenFriends",
@@ -51,7 +49,7 @@ export const friendsPageFeature = defineFeature({
 
 			let empty: HTMLElement | null = null
 			const place = () => {
-				const show = onFriendsTab()
+				const show = onFriendsPageTab("friends")
 				empty?.style.setProperty("display", show ? "none" : "")
 				if (show) {
 					empty?.after(note)
