@@ -1,5 +1,5 @@
 import * as THREE from "three"
-import { AvatarPreviewer } from "@/engine/Preview"
+import { AvatarPreviewer, preloadLook } from "@/engine/Preview"
 import { RBXScene } from "@/engine/Scene"
 import { on } from "@/dom/events"
 import { closestTo } from "@/dom/query"
@@ -362,6 +362,8 @@ export const renderStill = (
 
 export const renderOutfitStill = (outfitId: number): Promise<string | null> =>
 	renderStill({ type: "Outfit", id: outfitId })
+
+export const preloadStage = ({ id, type }: Look): Promise<void> => preloadLook(id, type).catch(() => {})
 
 const controlStage = (preview: AvatarPreviewer, stage: HTMLElement, home: View, signal: AbortSignal) => {
 	const { scene } = preview

@@ -89,6 +89,33 @@ const groupedItems = (items: OutfitItem[]): HTMLElement[] =>
 		return [section]
 	})
 
+const preload = async (look: Look) => {
+	if (await canRender()) {
+		await loadRenderer().then(({ preloadStage }) => preloadStage(look))
+	}
+}
+
+const REST = 100
+
+/** Once, when the pointer stays on the element rather than passing over it. */
+const onRest = (element: HTMLElement, run: () => void) => {
+	const done = new AbortController()
+	let timer: ReturnType<typeof setTimeout> | undefined
+
+	on(
+		element,
+		"pointerenter",
+		() => {
+			timer = setTimeout(() => {
+				done.abort()
+				run()
+			}, REST)
+		},
+		{ signal: done.signal },
+	)
+	on(element, "pointerleave", () => clearTimeout(timer), { signal: done.signal })
+}
+
 const startStage = async (stage: Stage, look: Look, signal: AbortSignal) => {
 	if (!(await canRender())) {
 		stage.setState("failed", "Sign in to see outfits in 3D")
@@ -210,6 +237,7 @@ const openOutfits = async (userId: UserId) => {
 		on(opener, "click", () => void showOutfit(dialog, shown, card, home, () => title))
 		// On its way before the click that shows it.
 		on(opener, "pointerenter", () => void shown.items(), { once: true })
+		onRest(opener, () => void preload(shown.look))
 		list.append(card)
 	}
 

@@ -7,6 +7,8 @@ import { bundleDetails, thumbnails } from "@/api/cache"
 import { api, orNull } from "@/api"
 import type { AvatarAppearance, AvatarRules, AvatarScales } from "@/api/endpoints/avatar"
 import { RBXScene } from "@/engine/Scene"
+import { RBXAvatar } from "@/engine/Avatar/Avatar"
+import { RBXAvatarRigs } from "@/engine/Avatar/AvatarRigs"
 import { AssetType } from "@/engine/Constants"
 import {
 	AccessoryAssetTypeIds,
@@ -252,6 +254,23 @@ const R15Anims = [507766388, 507766951, 507766666] as const
 const R6Anims = [180435571, 180435792] as const
 
 const isIn = (list: readonly AnimId[], id: AnimId) => list.includes(id)
+
+/** Downloads and reads the files of a look, so that showing it soon after only has to draw. */
+export const preloadLook = async (id: number, type: OutfitType): Promise<void> => {
+	const { assets, playerAvatarType } = await getAppearance(id, type)
+	const avatar = new RBXAvatar.Avatar()
+
+	for (const { id, assetType, meta } of assets) {
+		if (!SkippableAssetTypes.includes(assetType.id)) {
+			avatar.addAsset(id, assetType.id, meta).load(playerAvatarType)
+		}
+	}
+
+	await Promise.all([
+		RBXAvatarRigs.load(),
+		AssetCache.loadAnimation(playerAvatarType === "R15" ? R15Anims[0] : R6Anims[0]),
+	])
+}
 
 const R6AnimParts = ["Torso", "Left Arm", "Right Arm", "Left Leg", "Right Leg"]
 
