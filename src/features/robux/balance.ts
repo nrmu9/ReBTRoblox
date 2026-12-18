@@ -19,10 +19,11 @@ const CURRENCY = /^https:\/\/economy\.roblox\.com\/v1\/users\/(\d+)\/currency(?:
 
 const FRESH_MS = 30 * SECOND
 
-let known: Balance | null = null
-let asking: Promise<number | null> | null = null
+let known: Balance | undefined
+let asking: Promise<void> | undefined
+let askedAt = 0
 const listeners = new Set<BalanceListener>()
-const listeningFor = new Set<number>()
+let listening = false
 
 const tell = (balance: Balance, fromRoblox: boolean) => {
 	known = balance
@@ -47,37 +48,38 @@ export const learnBalance = (balance: Balance): void => {
 	}
 }
 
-/** Follows Roblox's own balance requests, earlier ones included. */
+/** Follows Roblox's own balance requests, earlier ones included. `userId` is always the signed-in user. */
 export const listenForBalance = (userId: UserId) => {
-	if (listeningFor.has(userId)) {
+	if (listening) {
 		return
 	}
 
-	listeningFor.add(userId)
+	listening = true
 	onRobloxResponse(
 		(url) => Number(CURRENCY.exec(url)?.[1]) === userId,
 		(json) => remember(userId, json, true),
 	)
 }
 
-/** Asks Roblox only when the known balance is older than maxAge. */
-export const getBalance = (userId: UserId, maxAge = FRESH_MS): Promise<number | null> => {
+/**
+ * Asks Roblox at most once per maxAge. Null at once when Roblox refuses, which is common on item pages:
+ * 30 a minute are allowed and the page itself uses 4.
+ */
+export const checkBalance = async (userId: UserId, maxAge = FRESH_MS): Promise<number | null> => {
 	listenForBalance(userId)
 
-	if (known?.userId === userId && Date.now() - known.at < maxAge) {
-		return Promise.resolve(known.robux)
+	const now = Date.now()
+	const fresh = () => (known && known.at >= now - maxAge ? known.robux : null)
+
+	if (fresh() === null && now - askedAt >= maxAge) {
+		askedAt = now
+		asking = orNull(api.economy.currency({ userId }, { paced: true })).then((json) =>
+			remember(userId, json, false),
+		)
 	}
 
-	asking ??= orNull(api.economy.currency({ userId }))
-		.then((json) => {
-			remember(userId, json, false)
-			return known?.userId === userId ? known.robux : null
-		})
-		.finally(() => {
-			asking = null
-		})
-
-	return asking
+	await asking
+	return fresh()
 }
 
 /** fromRoblox is true for an answer to one of the page's own requests. */

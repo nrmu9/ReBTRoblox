@@ -1,6 +1,6 @@
 import { html } from "@/dom/html"
 import { formatRobux, parseRobux } from "@/features/robux/amounts"
-import { getBalance } from "@/features/robux/balance"
+import { checkBalance, learnBalance } from "@/features/robux/balance"
 import {
 	allowance,
 	hardAllowance,
@@ -29,6 +29,7 @@ import { iconClass, type IconSize } from "@/ui/types"
 import { on } from "@/dom/events"
 import { req } from "@/dom/query"
 import type { UserId } from "@/api/ids"
+import { api, orNull } from "@/api"
 import { must } from "@/util"
 
 // Only the Send button on the confirm step sends anything.
@@ -97,6 +98,23 @@ interface Loaded {
 	sent: SentAmounts
 	allowed: Allowance
 	hard: Allowance
+}
+
+/** Someone is waiting for this one, so it waits out a rate limit. */
+const getBalance = async (me: UserId): Promise<number | null> => {
+	const known = await checkBalance(me)
+
+	if (known !== null) {
+		return known
+	}
+
+	const robux = (await orNull(api.economy.currency({ userId: me })))?.robux ?? null
+
+	if (robux !== null) {
+		learnBalance({ userId: me, robux, at: Date.now() })
+	}
+
+	return robux
 }
 
 const load = async (me: UserId, recipientId: UserId): Promise<Loaded | string> => {

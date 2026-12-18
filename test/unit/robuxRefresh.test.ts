@@ -19,6 +19,7 @@ const page = Object.assign(new EventTarget(), {
 let robux = 5
 let asked = 0
 let headerRefreshes = 0
+let refusing = false
 
 Object.assign(globalThis, {
 	Node: EventTarget,
@@ -26,7 +27,9 @@ Object.assign(globalThis, {
 	document: page,
 	fetch: () => {
 		asked++
-		return Promise.resolve(new Response(JSON.stringify({ robux })))
+		return Promise.resolve(
+			refusing ? new Response(null, { status: 429 }) : new Response(JSON.stringify({ robux })),
+		)
 	},
 })
 
@@ -127,4 +130,28 @@ test("a balance that moves with every answer doesn't keep asking", async () => {
 	assert.equal(attributes["data-user-balance-robux"], "101")
 	// Sharing the header's own answer would set off another window, and that one this.
 	assert.equal((stored["robuxBalance"] as { robux: number }).robux, 100)
+})
+
+test("a refused check is dropped, and the next one waits its turn", async () => {
+	earnings = 0
+	refusing = true
+	const before = { asked, headerRefreshes }
+	const realNow = Date.now
+	let now = realNow() + 60_000
+	Date.now = () => now
+
+	await returnToTab()
+	assert.equal(asked, before.asked + 1)
+	assert.equal(headerRefreshes, before.headerRefreshes)
+
+	refusing = false
+	robux = 70
+	await returnToTab()
+	assert.equal(asked, before.asked + 1)
+
+	now += 31_000
+	await returnToTab()
+	assert.equal(asked, before.asked + 2)
+	assert.equal(attributes["data-user-balance-robux"], "70")
+	Date.now = realNow
 })

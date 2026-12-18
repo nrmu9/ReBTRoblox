@@ -4,7 +4,7 @@ import { html } from "@/dom/html"
 import { findAll } from "@/dom/query"
 import { injectScript } from "@/platform/messaging"
 import { purchaseClosedEvent } from "@/platform/pageEvents"
-import { getBalance, onBalance, setDialogBalance } from "@/features/robux/balance"
+import { checkBalance, onBalance, setDialogBalance } from "@/features/robux/balance"
 import type { UserId } from "@/api/ids"
 
 // The header refetches the balance once the page world asks it to.
@@ -85,7 +85,7 @@ const syncDialogBalance = (userId: UserId, price: number) => {
 	}
 
 	// Makes sure the header's refetch is heard. The balance known before it isn't treated as new.
-	void getBalance(userId)
+	void checkBalance(userId)
 
 	const timer = setTimeout(() => {
 		stop()

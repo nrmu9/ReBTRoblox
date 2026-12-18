@@ -3,7 +3,7 @@ import { loggedInUserPromise } from "@/runtime/user"
 import { on } from "@/dom/events"
 import { storage } from "@/platform/extensionStorage"
 import {
-	getBalance,
+	checkBalance,
 	learnBalance,
 	listenForBalance,
 	onBalance,
@@ -16,6 +16,7 @@ import type { UserId } from "@/api/ids"
 const BUY_BUTTON = ".PurchaseButton, .shopping-cart-buy-button"
 /** Returning to a tab fires both focus and visibilitychange. */
 const RECENT_MS = 10 * SECOND
+const RETRY_MS = 30 * SECOND
 
 const share = async (balance: Balance) => {
 	const { robuxBalance: last } = await storage.get("robuxBalance")
@@ -31,7 +32,7 @@ export const startRobuxRefresh = (userId: UserId, signal: AbortSignal): void => 
 	let refreshing = false
 
 	const show = (robux: number) => {
-		if (document.hidden) {
+		if (document.hidden || signal.aborted) {
 			return
 		}
 
@@ -50,10 +51,12 @@ export const startRobuxRefresh = (userId: UserId, signal: AbortSignal): void => 
 			return
 		}
 
-		const robux = await getBalance(userId, maxAge)
+		const robux = await checkBalance(userId, maxAge)
 
-		if (robux !== null && !signal.aborted) {
+		if (robux !== null) {
 			show(robux)
+		} else if (!maxAge) {
+			setTimeout(() => void check(), RETRY_MS)
 		}
 	}
 

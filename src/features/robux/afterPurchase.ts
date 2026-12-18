@@ -4,7 +4,7 @@ import { watch } from "@/dom/watch"
 import { cloneOf, html } from "@/dom/html"
 import { RobuxToCash } from "@/features/robux/robuxToCash"
 import { formatRobux, parseRobux, pickPrice, type ShownAmount } from "@/features/robux/amounts"
-import { getBalance, onBalance } from "@/features/robux/balance"
+import { checkBalance, onBalance } from "@/features/robux/balance"
 import { findAll, req } from "@/dom/query"
 import type { UserId } from "@/api/ids"
 
@@ -110,7 +110,7 @@ const track = (dialog: Element, userId: UserId) => {
 			return
 		}
 
-		const balance = await getBalance(userId)
+		const balance = await checkBalance(userId)
 
 		// A balance can't go below zero, so a price over it has no after to show.
 		if (balance === null || balance < price || !dialog.isConnected) {
