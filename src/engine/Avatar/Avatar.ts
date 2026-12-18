@@ -4666,7 +4666,10 @@ export const RBXAvatar = (() => {
 							headColor,
 						}
 
-						return api.avatar.render({ request: payload }, { timeout: FIT_REQUEST_TIMEOUT })
+						return api.avatar.render(
+							{ request: payload },
+							{ timeout: FIT_REQUEST_TIMEOUT, paced: true },
+						)
 					},
 					fetchFile: (url) => fetchFile(url, { signal: AbortSignal.timeout(FIT_REQUEST_TIMEOUT) }),
 					objUrl: (hash) => AssetCache.getHashUrl(hash, "t"),

@@ -15,7 +15,11 @@ export const FIT_REQUEST_TIMEOUT = 15 * SECOND
 
 const FIRST_RETRY_WAIT = 2 * SECOND
 const LONGEST_RETRY_WAIT = 30 * SECOND
-const FIRST_POLL_GAP = SECOND
+/** Roblox allows 30 renders a minute. FIT_TRIES tries this far apart cover that minute. */
+const LIMITED_WAIT = 20 * SECOND
+/** New renders take about 3 s. Polls count towards the same limit. */
+const FIRST_POLL_GAP = 3.5 * SECOND
+const NEXT_POLL_GAP = 1.5 * SECOND
 const LONGEST_POLL_GAP = 4 * SECOND
 
 export type FitFailure = "rateLimited" | "refused" | "badAnswer" | "timeout"
@@ -75,6 +79,7 @@ const tryFit = async (
 	}
 
 	let pollGap = FIRST_POLL_GAP
+	let nextGap = NEXT_POLL_GAP
 	let imageUrl: string | null
 
 	while (true) {
@@ -123,7 +128,8 @@ const tryFit = async (
 				return STALE
 			}
 
-			pollGap = Math.min(LONGEST_POLL_GAP, pollGap * 1.5)
+			pollGap = nextGap
+			nextGap = Math.min(LONGEST_POLL_GAP, nextGap * 1.5)
 			continue
 		}
 
@@ -153,9 +159,12 @@ const tryFit = async (
 	return hash && obj !== null ? { kind: "done", hash, obj } : badAnswer
 }
 
-/** Asks for the fit until it comes, with waits that grow, for at most FIT_TRIES tries and FIT_TIMEOUT ms. */
+/**
+ * Asks for the fit until it comes, with waits that grow, for at most FIT_TRIES tries and FIT_TIMEOUT ms.
+ * Waits for a rate limit don't count towards that time.
+ */
 export const fitLayered = async (deps: FitDeps): Promise<FitResult> => {
-	const deadline = deps.now() + FIT_TIMEOUT
+	let deadline = deps.now() + FIT_TIMEOUT
 	let cachedHash = deps.cachedHash ?? null
 	let variant = 0
 
@@ -176,10 +185,17 @@ export const fitLayered = async (deps: FitDeps): Promise<FitResult> => {
 			variant += 1
 		}
 
-		const wait = fitRetryDelay(tried, result.retryAfter)
+		const limited = result.reason === "rateLimited"
+		const wait = limited
+			? Math.max(LIMITED_WAIT, result.retryAfter ?? 0)
+			: fitRetryDelay(tried, result.retryAfter)
 
 		if (tried >= FIT_TRIES || deps.now() + wait > deadline) {
 			return { kind: "failed", reason: result.reason }
+		}
+
+		if (limited) {
+			deadline += wait
 		}
 
 		await deps.wait(wait)

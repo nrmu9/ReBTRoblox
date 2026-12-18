@@ -81,23 +81,37 @@ test("a Pending render is polled with growing gaps until it is done", async () =
 
 	assert.deepEqual(await fitLayered(deps), { kind: "done", hash: "1DAY-objhash", obj: OBJ })
 	assert.equal(calls.render, 3)
-	assert.deepEqual(calls.waits, [1000, 1500])
+	assert.deepEqual(calls.waits, [3500, 1500])
 })
 
-test("a 429 waits as long as Retry-After says, then tries again", async () => {
-	const { deps, calls } = fake([refused(429, { "retry-after": "5" }), done], goodFiles())
+test("a 429 waits 20 s, or as long as Retry-After says when that is longer", async () => {
+	const { deps, calls } = fake(
+		[refused(429, { "retry-after": "5" }), refused(429, { "retry-after": "45" }), done],
+		goodFiles(),
+	)
 
 	assert.equal((await fitLayered(deps)).kind, "done")
-	assert.equal(calls.render, 2)
-	assert.deepEqual(calls.waits, [5000])
+	assert.equal(calls.render, 3)
+	assert.deepEqual(calls.waits, [20000, 45000])
 })
 
 test("a render that keeps failing gives up after FIT_TRIES tries with growing waits", async () => {
-	const { deps, calls } = fake([refused(429)])
+	const { deps, calls } = fake([refused(500)])
 
-	assert.deepEqual(await fitLayered(deps), { kind: "failed", reason: "rateLimited" })
+	assert.deepEqual(await fitLayered(deps), { kind: "failed", reason: "refused" })
 	assert.equal(calls.render, FIT_TRIES)
 	assert.deepEqual(calls.waits, [2000, 4000, 8000])
+})
+
+test("a poll turned away keeps trying for the whole minute the limit lasts", async () => {
+	const { deps, calls } = fake(
+		[{ state: "Pending" }, refused(429), refused(429), refused(429), done],
+		goodFiles(),
+	)
+
+	assert.equal((await fitLayered(deps)).kind, "done")
+	assert.deepEqual(calls.waits, [3500, 20000, 20000, 20000])
+	assert.deepEqual(calls.variants, [0, 0, 0, 0, 0])
 })
 
 test("a wait that would pass the time limit gives up at once", async () => {
