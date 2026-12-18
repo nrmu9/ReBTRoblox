@@ -2,7 +2,8 @@ import { html } from "@/dom/html"
 import { injectScript } from "@/platform/messaging"
 import { SETTINGS } from "@/platform/settings"
 import { robloxExperiments } from "@/features/settingsPanel/robloxExperiments"
-import { discoverExperimentHints, getExperimentPage } from "@/features/settingsPanel/experimentHints"
+import { discoverExperimentHints } from "@/features/settingsPanel/experimentHints"
+import { getExperimentPage } from "@/features/settingsPanel/experimentPages"
 import type {
 	ExperimentEntry,
 	ExperimentGroup,

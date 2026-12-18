@@ -1,21 +1,14 @@
 import { thumbnails } from "@/api/cache"
-import { storage } from "@/platform/extensionStorage"
-import { backgroundScript } from "@/platform/messaging"
-import { defineFeature } from "@/runtime/define"
-import { loggedInUserPromise } from "@/runtime/user"
 import { html } from "@/dom/html"
-import { SETTINGS } from "@/platform/settings"
 import { roundButton } from "@/ui/button"
 import { stateLayer } from "@/ui/stateLayer"
 import { toast as showToast } from "@/ui/toast"
-import { UNFRIEND_ALERTS_KEY, type UnfriendAlert } from "@/features/activity/unfriendAlert"
+import type { UnfriendAlert } from "@/features/activity/unfriendAlert"
 import { openActivity } from "@/features/activity/open"
 import { find, req } from "@/dom/query"
 import { on } from "@/dom/events"
 import type { UserId } from "@/api/ids"
 import { isId, isRecord } from "@/api/check"
-
-// Taken out of storage as shown, and only by a visible tab, so no other tab shows it again.
 
 /** People named in one notice; the rest are counted. */
 const MOST_SHOWN = 3
@@ -116,60 +109,3 @@ export const showUnfriendToast = (alerts: UnfriendAlert[], ownUserId: UserId): H
 
 	return toast
 }
-
-/** The background hands them out, so two tabs can't both show them. */
-const takeAlerts = async (ownUserId: UserId): Promise<UnfriendAlert[]> => {
-	const waiting = (await storage.get(UNFRIEND_ALERTS_KEY))[UNFRIEND_ALERTS_KEY]?.[ownUserId]
-
-	if (!waiting?.length) {
-		return []
-	}
-
-	const taken = await backgroundScript.ask("unfriendAlertsTake", ownUserId)
-	return Array.isArray(taken) ? taken : []
-}
-
-/** A notice on the next page opened about friends lost without removing them on the site. Roblox doesn't say who ended it. */
-export const unfriendAlertsFeature = defineFeature({
-	id: "unfriendAlerts",
-	pages: "www",
-	run({ watch, signal }) {
-		let checking = false
-
-		const check = async () => {
-			if (
-				checking ||
-				document.hidden ||
-				!SETTINGS.get("profile.friendLog") ||
-				!SETTINGS.get("profile.unfriendAlert")
-			) {
-				return
-			}
-
-			checking = true
-
-			try {
-				const userId = await loggedInUserPromise
-
-				if (userId > 0) {
-					showUnfriendToast(await takeAlerts(userId), userId)
-				}
-			} finally {
-				checking = false
-			}
-		}
-
-		storage.onChanged(
-			UNFRIEND_ALERTS_KEY,
-			(changes) => {
-				if (changes[UNFRIEND_ALERTS_KEY]?.newValue) {
-					void check()
-				}
-			},
-			{ signal },
-		)
-
-		on(document, "visibilitychange", () => void check(), { signal })
-		watch("body", () => void check(), { once: true })
-	},
-})

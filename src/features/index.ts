@@ -41,7 +41,7 @@ import {
 	reactFriendsFeature,
 	removeAccessoryLimitsFeature,
 } from "@/features/site/siteHooks"
-import { unfriendAlertsFeature } from "@/features/activity/unfriendToast"
+import { unfriendAlertsFeature } from "@/features/activity/unfriendNotice"
 import { voiceStatusFeature } from "@/features/chat/voiceStatus"
 import { whatsNewFeature } from "@/features/whatsNew/whatsNew"
 import { creatorHubPasskeysFeature } from "@/features/creatorHubPasskeys/feature"

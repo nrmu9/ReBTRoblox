@@ -6,7 +6,7 @@ import { HttpStatus } from "@/api/http"
 import type { PeopleReason } from "@/features/activity/events"
 import type { UserId } from "@/api/ids"
 
-// The background half. The next Roblox page shows these once, in unfriendToast.ts.
+// The background half. The next Roblox page shows these once, in unfriendNotice.ts.
 
 export const UNFRIEND_ALERTS_KEY = "unfriendAlerts" satisfies StorageKey
 
