@@ -1,9 +1,9 @@
 import { settings } from "@/pageWorld/state"
+import { answerOf, answerWith, type Answer } from "@/pageWorld/answerXhr"
 import { hijackFunction } from "@/pageWorld/hooks"
 import { fields } from "@/pageWorld/types"
 import { pageValue, setPageValue } from "@/pageWorld/localValues"
 import { MINUTE, SECOND } from "@/util/time"
-import { readUnknown } from "@/util/unknown"
 import { HttpStatus, isRateLimited, isSuccess, parseRetryAfter } from "@/api/http"
 
 // Roblox's chat rate limit is shared by every tab, so tabs share chat answers to avoid 429s.
@@ -59,13 +59,6 @@ const DEFAULT_BLOCK = 5 * SECOND
 const LONGEST_BLOCK = MINUTE
 
 const EVERY = "*"
-
-interface Answer {
-	status: number
-	statusText: string
-	headers: string
-	body: string
-}
 
 interface Entry {
 	scope: string
@@ -407,51 +400,6 @@ export const shareChatRequests = () => {
 
 	findClient()
 
-	/** Fakes the XHR completing with this answer, without sending it. */
-	const answerWith = (xhr: XMLHttpRequest, url: string, answer: Answer) => {
-		let response: unknown = answer.body
-
-		if (xhr.responseType === "json") {
-			try {
-				response = JSON.parse(answer.body)
-			} catch {
-				response = null
-			}
-		}
-
-		const values: Record<string, unknown> = {
-			readyState: 4,
-			status: answer.status,
-			statusText: answer.statusText,
-			responseURL: url,
-			responseText: answer.body,
-			response,
-		}
-
-		for (const [name, value] of Object.entries(values)) {
-			Object.defineProperty(xhr, name, { configurable: true, get: () => value })
-		}
-
-		const headers = new Map<string, string>()
-
-		for (const line of answer.headers.split(/\r?\n/)) {
-			const colon = line.indexOf(":")
-			if (colon > 0) {
-				headers.set(line.slice(0, colon).trim().toLowerCase(), line.slice(colon + 1).trim())
-			}
-		}
-
-		xhr.getAllResponseHeaders = () => answer.headers
-		xhr.getResponseHeader = (name: string) => headers.get(String(name).toLowerCase()) ?? null
-
-		// Async, as a real answer would be, once the page is done sending. Hidden tabs slow timers to a second.
-		queueMicrotask(() => {
-			xhr.dispatchEvent(new Event("readystatechange"))
-			xhr.dispatchEvent(new ProgressEvent("load"))
-			xhr.dispatchEvent(new ProgressEvent("loadend"))
-		})
-	}
-
 	const sendToRoblox = (
 		xhr: XMLHttpRequest,
 		send: () => void,
@@ -466,24 +414,7 @@ export const shareChatRequests = () => {
 
 			xhr.addEventListener("loadend", () => {
 				try {
-					const body =
-						xhr.status <= 0
-							? null
-							: xhr.responseType === "json"
-								? JSON.stringify(readUnknown(xhr, "response"))
-								: xhr.responseType === "" || xhr.responseType === "text"
-									? xhr.responseText
-									: null
-
-					const answer: Answer | null =
-						body === null
-							? null
-							: {
-									status: xhr.status,
-									statusText: xhr.statusText,
-									headers: xhr.getAllResponseHeaders(),
-									body,
-								}
+					const answer = answerOf(xhr)
 
 					if (answer && isRateLimited(answer.status) && waits) {
 						const until = retryAfter(answer.headers)

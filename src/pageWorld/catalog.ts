@@ -1,16 +1,11 @@
 import type { InjectedTable } from "@/pageWorld/functions"
 import { contentScript } from "@/pageWorld/messaging"
 import { reactHook, type GlobalState } from "@/pageWorld/react"
-import { fields, isElement, str } from "@/pageWorld/types"
-import { shapeChanged } from "@/pageWorld/shape"
+import { isElement, str } from "@/pageWorld/types"
 
 interface ItemCardProps {
 	type?: string
 	id?: number
-}
-
-interface ItemDetailsProps {
-	itemDetails?: unknown
 }
 
 export const catalogFunctions = {
@@ -67,44 +62,6 @@ export const catalogFunctions = {
 						}
 					}
 				}
-
-				return result
-			},
-		)
-	},
-	itemdetails: () => {
-		reactHook.hijackConstructor<ItemDetailsProps>(
-			(props) => "itemDetails" in props,
-			(target, thisArg, args) => {
-				const result = target.apply(thisArg, args)
-
-				if (
-					!isElement(result) ||
-					!str(result.props.className)?.includes("item-details-info-header")
-				) {
-					return result
-				}
-
-				const children = result.props.children
-				const itemDetails = fields(args[0].itemDetails)
-
-				if (!Array.isArray(children) || !itemDetails) {
-					shapeChanged("itemdetails", "item-details-info-header")
-					return result
-				}
-
-				children.splice(
-					1,
-					0,
-					reactHook.createElement("div", {
-						className: "btr-buttons",
-						dangerouslySetInnerHTML: { __html: "" },
-
-						"data-btr-asset-id": itemDetails["id"],
-						"data-btr-asset-type-id": itemDetails["assetType"],
-						"data-btr-item-type": itemDetails["itemType"],
-					}),
-				)
 
 				return result
 			},

@@ -62,8 +62,8 @@ export const listenForBalance = (userId: UserId) => {
 }
 
 /**
- * Asks Roblox at most once per maxAge. Null at once when Roblox refuses, which is common on item pages:
- * 30 a minute are allowed and the page itself uses 4.
+ * Asks Roblox at most once per maxAge. Null at once when Roblox refuses: 30 a minute are allowed, shared with
+ * the page's own requests.
  */
 export const checkBalance = async (userId: UserId, maxAge = FRESH_MS): Promise<number | null> => {
 	listenForBalance(userId)

@@ -32,6 +32,7 @@ export const EAGER_HOOKS = [
 	["showRecommendationPlayerCount", "home.showRecommendationPlayerCount"],
 	["instantGameHoverAction", "home.instantGameHoverAction"],
 	["itemdetails", "itemdetails.enabled"],
+	["shareBalance"],
 	["money", "general.robuxToUSDRate"],
 	["profile", "profile.enabled"],
 	["fastsearch", "general.fastSearch"],

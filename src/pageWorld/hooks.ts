@@ -358,6 +358,9 @@ const ANSWER_PROPS = ["response", "responseText"] as const
 
 type AnswerProp = (typeof ANSWER_PROPS)[number]
 
+/** Requests given an earlier answer again. onRead skips them, as it would take the answer for a new one. */
+export const reused = new WeakSet<XMLHttpRequest>()
+
 const hookXHR = () => {
 	const xhrDetails = new WeakMap<XMLHttpRequest, PageRequest>()
 	const opened = new WeakMap<XMLHttpRequest, PageRequest>()
@@ -384,7 +387,7 @@ const hookXHR = () => {
 
 			xhr.removeEventListener("readystatechange", done)
 
-			if (opened.get(xhr) !== request) {
+			if (opened.get(xhr) !== request || reused.has(xhr)) {
 				return
 			}
 
