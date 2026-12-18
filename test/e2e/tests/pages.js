@@ -21,6 +21,10 @@ module.exports = [
 	{
 		name: "profile",
 		async run(t) {
+			// Has the worn items copied while Roblox's own cards still load their pictures.
+			t.slow(/avatar\.roblox\.com\/v2\/avatar\/users\/156\/avatar/, 1500)
+			t.slow(/rbxcdn\.com\/.*\/150\/150\/Hat\//, 3000)
+
 			await t.open("/users/156/profile")
 			await t.expectLoaded([
 				".btr-profile-container",
@@ -40,7 +44,10 @@ module.exports = [
 				".btr-profile-inventory",
 				".btr-wrapper-Friends",
 				".btr-currently-wearing",
+				".btr-wearing-groups .thumbnail-2d-container img",
 			])
+			await t.expect(".btr-currently-wearing .profile-carousel .item-card img:not(.loading)")
+			await t.expectNone(".btr-wearing-groups img.loading")
 			await t.screenshot("page")
 
 			// The frame is a page of its own, so it loads once scrolled to.

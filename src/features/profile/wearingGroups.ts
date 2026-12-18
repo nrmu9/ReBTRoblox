@@ -86,6 +86,9 @@ const bundleGroups = async (ids: BundleId[]): Promise<Map<number, ItemGroup>> =>
 const fillThumb = (copy: HTMLElement, card: Card) => {
 	const holder = copy.querySelector(".thumbnail-2d-container")
 
+	// Roblox hides a picture with this class until it loads, and only clears it on its own card.
+	holder?.querySelector("img.loading")?.classList.remove("loading")
+
 	if (!holder || holder.querySelector("img[src]")) {
 		return
 	}
