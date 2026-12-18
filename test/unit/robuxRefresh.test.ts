@@ -54,6 +54,12 @@ events.addEventListener("navigation-update-user-currency", () => {
 	})
 })
 
+/** When the page loaded. Long ago, apart from the test of a new page. */
+const loadedAt = (value: number) =>
+	Object.defineProperty(performance, "timeOrigin", { configurable: true, value })
+
+loadedAt(0)
+
 const settle = () => new Promise((resolve) => setTimeout(resolve, 20))
 
 const returnToTab = async () => {
@@ -66,6 +72,14 @@ const returnToTab = async () => {
 // Its imports listen on the page as they load.
 const { startRobuxRefresh } = await import("@/features/robux/autoRefresh")
 startRobuxRefresh(ME, new AbortController().signal)
+
+test("a page that just loaded doesn't ask", async () => {
+	loadedAt(Date.now())
+	await returnToTab()
+	assert.equal(asked, 0)
+	assert.equal(headerRefreshes, 0)
+	loadedAt(0)
+})
 
 test("coming back asks once, and every copy follows the new balance", async () => {
 	robux = 900

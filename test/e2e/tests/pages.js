@@ -87,6 +87,12 @@ module.exports = [
 	{
 		name: "catalog-item",
 		async run(t) {
+			let balances = 0
+			t.fake(/economy\.roblox\.com\/v1\/users\/\d+\/currency/, () => {
+				balances++
+				return null
+			})
+
 			await t.open("/catalog/607702162")
 			await t.expectLoaded([
 				".btr-preview-container-itempage[data-btr-shown]",
@@ -95,7 +101,15 @@ module.exports = [
 				".btr-explorer-button",
 				".btr-thumb-btn-container",
 				".btr-item-fact",
+				"#ItemPurchaseAjaxData[data-user-balance-robux]",
 			])
+			await t.settle()
+
+			// Roblox's page asks several times as it loads.
+			if (balances !== 1) {
+				t.fail(`the item page sent ${balances} balance requests, not 1`)
+			}
+
 			await t.screenshot("page")
 		},
 	},

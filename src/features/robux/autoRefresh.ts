@@ -47,7 +47,8 @@ export const startRobuxRefresh = (userId: UserId, signal: AbortSignal): void => 
 	}
 
 	const check = async (maxAge = RECENT_MS) => {
-		if (document.hidden) {
+		// A page this new came with a fresh balance, or is asking for it. Firefox fires focus while it loads.
+		if (document.hidden || Date.now() - performance.timeOrigin < maxAge) {
 			return
 		}
 
