@@ -11,12 +11,15 @@ class FakeXHR extends EventTarget {
 	status = 0
 	statusText = ""
 	responseType = ""
-	responseText = ""
 	readyState = 0
+	body = ""
 
 	open(_method: string, url: string) {
 		this.url = url
 		this.readyState = 1
+	}
+	get responseText() {
+		return this.body
 	}
 	send() {
 		FakeXHR.sent.push(this)
@@ -25,7 +28,7 @@ class FakeXHR extends EventTarget {
 		return "content-type: application/json\r\n"
 	}
 	answer(status: number, body: string) {
-		Object.assign(this, { status, responseText: body, readyState: 4 })
+		Object.assign(this, { status, body, readyState: 4 })
 		this.dispatchEvent(new Event("readystatechange"))
 		this.dispatchEvent(new Event("loadend"))
 	}
@@ -57,8 +60,7 @@ const start = () => {
 	balanceRequestsFunctions.shareBalance()
 }
 
-const ask = (url = URL, method = "GET") => {
-	const xhr = new FakeXHR()
+const ask = (url = URL, method = "GET", xhr = new FakeXHR()) => {
 	const got: string[] = []
 	xhr.addEventListener("loadend", () => got.push(`${xhr.status} ${xhr.responseText}`))
 	xhr.addEventListener("readystatechange", () => got.push(`state ${xhr.readyState}`))
@@ -95,6 +97,34 @@ test("a refused first request leaves the others to ask for themselves", async ()
 	assert.equal(FakeXHR.sent.length, 2)
 	FakeXHR.sent[1]?.answer(200, body)
 	assert.deepEqual(second, ["state 4", `200 ${body}`])
+})
+
+test("a first request that hangs doesn't hold the others up for long", async (t) => {
+	t.mock.timers.enable({ apis: ["setTimeout"] })
+	start()
+	ask()
+	const second = ask()
+	t.mock.timers.tick(2900)
+	await Promise.resolve()
+	assert.equal(FakeXHR.sent.length, 1)
+	t.mock.timers.tick(200)
+	await Promise.resolve()
+	assert.equal(FakeXHR.sent.length, 2)
+	FakeXHR.sent[1]?.answer(200, body)
+	assert.deepEqual(second, ["state 4", `200 ${body}`])
+})
+
+test("a request another extension answers is left to it", async () => {
+	start()
+	ask()
+	FakeXHR.sent[0]?.answer(200, body)
+	const theirs = new FakeXHR()
+	Object.defineProperty(theirs, "responseText", { value: '{"robux":9}' })
+	const got = ask(URL, "GET", theirs)
+	await settle()
+	assert.equal(FakeXHR.sent.length, 2)
+	theirs.answer(200, body)
+	assert.deepEqual(got, ["state 4", '200 {"robux":9}'])
 })
 
 test("a purchase or a changed balance ends the sharing", async () => {

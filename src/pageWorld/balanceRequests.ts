@@ -5,8 +5,11 @@ import { hijackFunction, hijackXHR, reused } from "@/pageWorld/hooks"
 import { SECOND } from "@/util/time"
 
 const BALANCE = /^https:\/\/economy\.roblox\.com\/v1\/users\/\d+\/currency$/i
+const ANSWERS = ["response", "responseText"]
 const SPENDS = /purchas|order|economy/i
 const SHARE_MS = 10 * SECOND
+/** How long the others wait for the first answer before they ask too. */
+const WAIT_MS = 3 * SECOND
 
 export const balanceRequestsFunctions = {
 	/** Roblox's item page asks for the balance 4 times as it loads, out of 30 a minute. The first answer serves them all. */
@@ -46,7 +49,13 @@ export const balanceRequestsFunctions = {
 		hijackFunction(XMLHttpRequest.prototype, "send", (target, xhr, args) => {
 			const url = xhr instanceof XMLHttpRequest ? opened.get(xhr) : undefined
 
-			if (changed || !url || !(xhr instanceof XMLHttpRequest)) {
+			// One with its own response is another extension's to answer.
+			if (
+				changed ||
+				!url ||
+				!(xhr instanceof XMLHttpRequest) ||
+				ANSWERS.some((prop) => Object.hasOwn(xhr, prop))
+			) {
 				return target.apply(xhr, args)
 			}
 
@@ -66,6 +75,7 @@ export const balanceRequestsFunctions = {
 				url,
 				at: Date.now(),
 				answer: new Promise((resolve) => {
+					setTimeout(() => resolve(null), WAIT_MS)
 					xhr.addEventListener(
 						"loadend",
 						() => resolve(isSuccess(xhr.status) ? answerOf(xhr) : null),
