@@ -73,6 +73,10 @@ const wornNow = (userId: UserId): Shown => {
 /** Roblox gives item files only to someone signed in, so nothing can be built while signed out. */
 const canRender = async () => (await loggedInUserPromise) > 0
 
+/** Leaving the page cuts a load short, which only matters once it is used. */
+const preloadRenderer = () =>
+	void canRender().then((signedIn) => (signedIn ? loadRenderer().catch(() => null) : null))
+
 const groupedItems = (items: OutfitItem[]): HTMLElement[] =>
 	GROUP_ORDER.flatMap((group) => {
 		const inGroup = items.filter((item) => groupOfType(item.assetTypeId) === group)
@@ -193,7 +197,7 @@ const showOutfit = async (
 
 const loadAhead = async (userId: UserId) => {
 	void users.get(userId)
-	void canRender().then((signedIn) => (signedIn ? loadRenderer() : null))
+	preloadRenderer()
 
 	for (const { id } of await loadOutfitsAhead(userId)) {
 		void lookUpThumb("Outfit", id)
@@ -244,7 +248,7 @@ const openOutfits = async (userId: UserId) => {
 		on(opener, "click", () => void showOutfit(dialog, shown, card, home, () => title))
 		// On its way before the click that shows it.
 		on(opener, "pointerenter", () => void shown.items(), { once: true })
-		onRest(opener, () => void prepare(shown.look))
+		onRest(opener, () => void prepare(shown.look).catch(() => {}))
 		list.append(card)
 	}
 
@@ -255,7 +259,7 @@ const openOutfits = async (userId: UserId) => {
 
 		if (outfits.length && !list.isConnected && !dialog.body.dataset["btrShowing"]) {
 			dialog.body.replaceChildren(list)
-			void canRender().then((signedIn) => (signedIn ? loadRenderer() : null))
+			preloadRenderer()
 		}
 	}
 
@@ -282,7 +286,7 @@ const openOutfits = async (userId: UserId) => {
 		)
 		addCard(outfitCard(shown.outfit, undefined, "Avatar"), shown, home)
 		dialog.body.replaceChildren(home)
-		void canRender().then((signedIn) => (signedIn ? loadRenderer() : null))
+		preloadRenderer()
 	}
 }
 
