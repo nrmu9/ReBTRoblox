@@ -12,6 +12,8 @@ import { loadCSS } from "@/runtime/page"
 
 // Loaded only when there is something to show, so the notes and their styles stay out of every page load.
 
+const SHOWN = NOTES.filter((release) => release.notes.length)
+
 /** Long enough for a stylesheet from the extension's own files, which never comes from the network. */
 const STYLES_TIMEOUT = 1000
 
@@ -19,7 +21,7 @@ const STYLES_TIMEOUT = 1000
 export const styled = loadCSS("css/whatsnew.css", STYLES_TIMEOUT)
 
 const notesBetween = (from: string, to: string) =>
-	NOTES.filter(
+	SHOWN.filter(
 		(release) => compareVersions(release.version, from) > 0 && compareVersions(release.version, to) <= 0,
 	)
 
@@ -117,7 +119,7 @@ const showReleases = (releases: Release[], onDismiss?: () => void): void => {
 export const showCurrentNotes = (): void => {
 	const version = chrome.runtime.getManifest().version
 	// A build made before its version is bumped has no notes yet, so it shows the newest.
-	const current = NOTES.find((release) => compareVersions(release.version, version) <= 0) ?? NOTES[0]
+	const current = SHOWN.find((release) => compareVersions(release.version, version) <= 0) ?? SHOWN[0]
 
 	if (current) {
 		showReleases([current])
@@ -134,6 +136,6 @@ export const hideNotes = (): void => {
 
 /** Dev builds: everything since a version, or just the newest. */
 export const showSince = (from: string | null): void => {
-	const latest = NOTES[0]
-	showReleases(latest && from ? notesBetween(from, latest.version) : NOTES.slice(0, 1))
+	const latest = SHOWN[0]
+	showReleases(latest && from ? notesBetween(from, latest.version) : SHOWN.slice(0, 1))
 }

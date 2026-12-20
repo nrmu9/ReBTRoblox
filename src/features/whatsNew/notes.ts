@@ -3,6 +3,7 @@ import type { Release } from "@/features/whatsNew/whatsNewMajor"
 // Newest first. A release with nothing worth telling has no notes and shows no card.
 
 export const NOTES: Release[] = [
+	{ version: "5.4.5", notes: [] },
 	{
 		version: "5.4.1",
 		notes: [
