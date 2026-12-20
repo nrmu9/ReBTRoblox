@@ -17,9 +17,25 @@ export interface ProfileMenuItem {
 type MenuHandler = (menu: HTMLElement) => void
 
 const MENU = ".foundation-web-menu"
+const ROBLOX_ENTRY = `${MENU} [role=menuitem]:not([class*=btr-])`
+const HEADER_BUTTON = "user-profile-header-contextual-menu-button"
 
-// Found by link address, as the labels are translated.
-const inventoryLink = (userId: UserId) => `a[role=menuitem][href="/users/${userId}/inventory"]`
+/** The menu has no links when they blocked you, so the button that opened it also counts. */
+const isMenuOf = (menu: HTMLElement, userId: UserId): boolean => {
+	const inventory = find(menu, 'a[role=menuitem][href$="/inventory"]')
+
+	if (inventory) {
+		return inventory.getAttribute("href") === `/users/${userId}/inventory`
+	}
+
+	const popup = menu.closest("[role=dialog]")
+	return !!popup?.id && !!document.querySelector(`#${HEADER_BUTTON}[aria-controls="${popup.id}"]`)
+}
+
+const menuOf = (entry: Element, userId: UserId): HTMLElement | null => {
+	const menu = entry.closest<HTMLElement>(MENU)
+	return menu && isMenuOf(menu, userId) ? menu : null
+}
 
 const menus = new Map<number, { handlers: Set<MenuHandler>; stop: AbortController }>()
 
@@ -31,10 +47,11 @@ export const onProfileMenu = (userId: UserId, handler: MenuHandler, signal: Abor
 	let shared = menus.get(userId)
 
 	if (shared) {
-		const open = document.querySelectorAll(inventoryLink(userId))
+		const open = document.querySelectorAll(ROBLOX_ENTRY)
 
 		for (let index = 0; index < open.length; index++) {
-			const menu = open[index]?.closest<HTMLElement>(MENU)
+			const entry = open[index]
+			const menu = entry && menuOf(entry, userId)
 
 			if (menu) {
 				handler(menu)
@@ -47,9 +64,9 @@ export const onProfileMenu = (userId: UserId, handler: MenuHandler, signal: Abor
 		menus.set(userId, shared)
 
 		watch(
-			inventoryLink(userId),
-			(link) => {
-				const menu = link.closest<HTMLElement>(MENU)
+			ROBLOX_ENTRY,
+			(entry) => {
+				const menu = menuOf(entry, userId)
 
 				if (menu) {
 					for (const run of handlers) {
@@ -118,8 +135,9 @@ export const addProfileMenuItem = (userId: UserId, item: ProfileMenuItem, signal
 		(menu) => {
 			const links = menu.querySelectorAll("a[role=menuitem]")
 			const after = links[links.length - 1]
+			const before = find(menu, "[role=menuitem]:not(.btr-folded-menu-item)")
 
-			if (!after || menu.querySelector(`.btr-menu-${item.key}`)) {
+			if (!before || menu.querySelector(`.btr-menu-${item.key}`)) {
 				return
 			}
 
@@ -132,7 +150,11 @@ export const addProfileMenuItem = (userId: UserId, item: ProfileMenuItem, signal
 					on(entry, "pointerenter", onPoint, { once: true })
 				}
 
-				after.after(entry)
+				if (after) {
+					after.after(entry)
+				} else {
+					before.before(entry)
+				}
 			}
 		},
 		signal,

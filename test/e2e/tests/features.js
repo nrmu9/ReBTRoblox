@@ -52,6 +52,75 @@ const elementOf = (t, handle, what) => {
 }
 
 /**
+ * The profile of someone who blocked you. Its menu has no links.
+ * @param {FakeRequest} request
+ */
+const blockedProfile = ({ body }) =>
+	body?.includes('"161"')
+		? {
+				json: {
+					profileType: "User",
+					profileId: "161",
+					componentOrdering: ["UserProfileHeader", "Actions"],
+					components: {
+						UserProfileHeader: {
+							userId: 161,
+							isPremium: false,
+							isVerified: false,
+							isRobloxAdmin: false,
+							counts: {
+								friendsCount: 0,
+								followersCount: 0,
+								followingsCount: 0,
+								mutualFriendsCount: 0,
+								isFriendsCountEnabled: true,
+								isFollowersCountEnabled: true,
+								isFollowingsCountEnabled: true,
+								isMutualFriendsCountEnabled: false,
+							},
+							names: {
+								primaryName: "roblox_user_161",
+								username: "roblox_user_161",
+								displayName: "roblox_user_161",
+							},
+							school: null,
+							contextualInformation: { context: "None" },
+							editName: null,
+							viewerRelationship: {
+								friendshipStatus: "None",
+								trustedFriendStatus: "NotEligible",
+							},
+						},
+						Actions: {
+							buttons: [{ type: "CannotAddFriend" }],
+							contextual: [["Block", "Report"]],
+						},
+					},
+					onlyEssentialComponents: null,
+					gracefulDegradationEnabled: false,
+				},
+			}
+		: null
+
+/**
+ * Presses the profile's ... button. The header keeps a hidden copy for small screens.
+ * @param {Context} t
+ */
+const openProfileMenu = async (t) => {
+	await t.page.addStyleTag({ content: ".cookie-banner-bg { display: none !important; }" })
+
+	// Roblox's menu opens on a press.
+	const more = await t.page.waitForFunction(
+		() =>
+			[...document.querySelectorAll(".user-profile-header button[aria-haspopup]")].find(
+				(button) => button instanceof HTMLElement && button.offsetParent,
+			),
+		{ timeout: 15000 },
+	)
+	await elementOf(t, more, "the header's menu button").click()
+}
+
+/**
  * Roblox's outfit pictures come back removed, so each is rebuilt. Other kinds in the batch get a stand-in.
  * @param {FakeRequest} request
  */
@@ -160,17 +229,7 @@ module.exports = [
 			await t.expectLoaded([".profile-header-buttons, .user-profile-header"])
 
 			t.fake("thumbnails.roblox.com/v1/batch", removedOutfitPictures, { method: "POST" })
-			await t.page.addStyleTag({ content: ".cookie-banner-bg { display: none !important; }" })
-
-			// Roblox's menu opens on a press. The header keeps a hidden copy for small screens.
-			const more = await t.page.waitForFunction(
-				() =>
-					[...document.querySelectorAll(".user-profile-header button[aria-haspopup]")].find(
-						(button) => button instanceof HTMLElement && button.offsetParent,
-					),
-				{ timeout: 15000 },
-			)
-			await elementOf(t, more, "the header's menu button").click()
+			await openProfileMenu(t)
 			await t.expect(".btr-menu-outfits", { visible: true })
 			await t.page.$eval(".btr-menu-outfits", (item) => /** @type {HTMLElement} */ (item).click())
 			await t.expect(".btr-outfit-dialog .btr-outfit-card")
@@ -186,6 +245,24 @@ module.exports = [
 			if (!picture.startsWith("data:image/webp")) {
 				t.fail(`the rebuilt picture is ${picture.slice(0, 30)}…, not a webp`)
 			}
+
+			t.fake("apis.roblox.com/profile-platform-api/v1/profiles/get", blockedProfile, { method: "POST" })
+			await t.open("/users/161/profile")
+			await openProfileMenu(t)
+			await t.expect(".btr-menu-outfits", { visible: true })
+
+			const menu = await t.page.$eval(".btr-menu-outfits", (item) => ({
+				links: item.closest(".foundation-web-menu")?.querySelectorAll("a[role=menuitem]").length,
+				entries: [...(item.parentElement?.children ?? [])].map((entry) => entry.textContent?.trim()),
+			}))
+			if (menu.links !== 0) {
+				t.fail("the blocked profile's menu has links, so this tests nothing")
+			}
+			if (menu.entries.filter((entry) => entry === "View outfits").length !== 1) {
+				t.fail(`the blocked profile's menu has ${menu.entries.join(", ")}`)
+			}
+			await t.page.$eval(".btr-menu-outfits", (item) => /** @type {HTMLElement} */ (item).click())
+			await t.expect(".btr-outfit-dialog .btr-outfit-card")
 		},
 	},
 	{
