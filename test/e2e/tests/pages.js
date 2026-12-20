@@ -21,6 +21,10 @@ module.exports = [
 	{
 		name: "profile",
 		async run(t) {
+			// Roblox's header asks for these only sometimes, so a recording can't be counted on to have them.
+			t.fake("friends.roblox.com/v1/users/156/followers/count", { json: { count: 0 } })
+			t.fake("friends.roblox.com/v1/users/156/followings/count", { json: { count: 0 } })
+
 			// Has the worn items copied while Roblox's own cards still load their pictures.
 			t.slow(/avatar\.roblox\.com\/v2\/avatar\/users\/156\/avatar/, 1500)
 			t.slow(/rbxcdn\.com\/.*\/150\/150\/Hat\//, 3000)
