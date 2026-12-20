@@ -1,5 +1,5 @@
 import { watch } from "@/dom/watch"
-import { find } from "@/dom/query"
+import { find, toArray } from "@/dom/query"
 import { on } from "@/dom/events"
 import { cloneOf } from "@/dom/html"
 import type { UserId } from "@/api/ids"
@@ -99,6 +99,21 @@ const closeMenu = (menu: HTMLElement) =>
 	// The menu only closes for its own entries. Deferred because a detached item misses it.
 	setTimeout(() => menu.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })))
 
+/** Your own menu has only links to copy. */
+const buttonFromLink = (link: HTMLElement): HTMLElement => {
+	const entry = document.createElement("button")
+
+	for (const { name, value } of link.attributes) {
+		if (name !== "href") {
+			entry.setAttribute(name, value)
+		}
+	}
+
+	entry.type = "button"
+	entry.append(...toArray(cloneOf(link).childNodes))
+	return entry
+}
+
 /** Null when the menu has no entry to copy. */
 export const menuEntry = (
 	menu: HTMLElement,
@@ -106,13 +121,14 @@ export const menuEntry = (
 	label: string,
 	run: () => void,
 ): HTMLElement | null => {
-	const template = find(menu, "button[role=menuitem]:not([class*=btr-])")
+	const button = find(menu, "button[role=menuitem]:not([class*=btr-])")
+	const link = find(menu, "a[role=menuitem]:not([class*=btr-])")
+	const entry = button ? cloneOf(button) : link && buttonFromLink(link)
 
-	if (!template) {
+	if (!entry) {
 		return null
 	}
 
-	const entry = cloneOf(template)
 	entry.classList.add(className)
 	entry.removeAttribute("data-radix-collection-item")
 

@@ -6,7 +6,7 @@
 /**
  * @import { ElementHandle, JSHandle, Page } from "puppeteer-core"
  * @import { Context } from "../lib/context"
- * @import { FakeRequest, Test } from "../lib/types"
+ * @import { FakeRequest, FakeResponse, Test } from "../lib/types"
  */
 
 const { fakeJoins } = require("../lib/joins")
@@ -52,55 +52,58 @@ const elementOf = (t, handle, what) => {
 }
 
 /**
- * The profile of someone who blocked you. Its menu has no links.
- * @param {FakeRequest} request
+ * User 161's profile with only these entries in its menu.
+ * @param {string[]} entries
+ * @returns {(request: FakeRequest) => FakeResponse | null}
  */
-const blockedProfile = ({ body }) =>
-	body?.includes('"161"')
-		? {
-				json: {
-					profileType: "User",
-					profileId: "161",
-					componentOrdering: ["UserProfileHeader", "Actions"],
-					components: {
-						UserProfileHeader: {
-							userId: 161,
-							isPremium: false,
-							isVerified: false,
-							isRobloxAdmin: false,
-							counts: {
-								friendsCount: 0,
-								followersCount: 0,
-								followingsCount: 0,
-								mutualFriendsCount: 0,
-								isFriendsCountEnabled: true,
-								isFollowersCountEnabled: true,
-								isFollowingsCountEnabled: true,
-								isMutualFriendsCountEnabled: false,
+const profileWithMenu =
+	(entries) =>
+	({ body }) =>
+		body?.includes('"161"')
+			? {
+					json: {
+						profileType: "User",
+						profileId: "161",
+						componentOrdering: ["UserProfileHeader", "Actions"],
+						components: {
+							UserProfileHeader: {
+								userId: 161,
+								isPremium: false,
+								isVerified: false,
+								isRobloxAdmin: false,
+								counts: {
+									friendsCount: 0,
+									followersCount: 0,
+									followingsCount: 0,
+									mutualFriendsCount: 0,
+									isFriendsCountEnabled: true,
+									isFollowersCountEnabled: true,
+									isFollowingsCountEnabled: true,
+									isMutualFriendsCountEnabled: false,
+								},
+								names: {
+									primaryName: "roblox_user_161",
+									username: "roblox_user_161",
+									displayName: "roblox_user_161",
+								},
+								school: null,
+								contextualInformation: { context: "None" },
+								editName: null,
+								viewerRelationship: {
+									friendshipStatus: "None",
+									trustedFriendStatus: "NotEligible",
+								},
 							},
-							names: {
-								primaryName: "roblox_user_161",
-								username: "roblox_user_161",
-								displayName: "roblox_user_161",
-							},
-							school: null,
-							contextualInformation: { context: "None" },
-							editName: null,
-							viewerRelationship: {
-								friendshipStatus: "None",
-								trustedFriendStatus: "NotEligible",
+							Actions: {
+								buttons: [{ type: "CannotAddFriend" }],
+								contextual: [entries],
 							},
 						},
-						Actions: {
-							buttons: [{ type: "CannotAddFriend" }],
-							contextual: [["Block", "Report"]],
-						},
+						onlyEssentialComponents: null,
+						gracefulDegradationEnabled: false,
 					},
-					onlyEssentialComponents: null,
-					gracefulDegradationEnabled: false,
-				},
-			}
-		: null
+				}
+			: null
 
 /**
  * Presses the profile's ... button. The header keeps a hidden copy for small screens.
@@ -246,23 +249,38 @@ module.exports = [
 				t.fail(`the rebuilt picture is ${picture.slice(0, 30)}…, not a webp`)
 			}
 
-			t.fake("apis.roblox.com/profile-platform-api/v1/profiles/get", blockedProfile, { method: "POST" })
-			await t.open("/users/161/profile")
-			await openProfileMenu(t)
-			await t.expect(".btr-menu-outfits", { visible: true })
+			let shownProfile = profileWithMenu([])
+			t.fake(
+				"apis.roblox.com/profile-platform-api/v1/profiles/get",
+				(request) => shownProfile(request),
+				{ method: "POST" },
+			)
 
-			const menu = await t.page.$eval(".btr-menu-outfits", (item) => ({
-				links: item.closest(".foundation-web-menu")?.querySelectorAll("a[role=menuitem]").length,
-				entries: [...(item.parentElement?.children ?? [])].map((entry) => entry.textContent?.trim()),
-			}))
-			if (menu.links !== 0) {
-				t.fail("the blocked profile's menu has links, so this tests nothing")
+			// Someone who blocked you has no links in their menu. Your own has nothing else.
+			for (const entries of [
+				["Block", "Report"],
+				["ViewInventory", "ViewFavorites"],
+			]) {
+				const what = entries.join(" and ")
+				shownProfile = profileWithMenu(entries)
+				await t.open("/users/161/profile")
+				await openProfileMenu(t)
+				await t.expect(".btr-menu-outfits", { visible: true })
+
+				const own = ".foundation-web-menu [role=menuitem]:not([class*=btr-])"
+				const native = await t.count(own)
+				if (native !== entries.length) {
+					t.fail(`the menu has ${native} of Roblox's entries, not only ${what}`)
+				}
+
+				const label = await t.text(".btr-menu-outfits")
+				if (label?.trim() !== "View outfits") {
+					t.fail(`the outfits entry beside ${what} reads ${label}`)
+				}
+
+				await t.page.$eval(".btr-menu-outfits", (item) => /** @type {HTMLElement} */ (item).click())
+				await t.expect(".btr-outfit-dialog .btr-outfit-card")
 			}
-			if (menu.entries.filter((entry) => entry === "View outfits").length !== 1) {
-				t.fail(`the blocked profile's menu has ${menu.entries.join(", ")}`)
-			}
-			await t.page.$eval(".btr-menu-outfits", (item) => /** @type {HTMLElement} */ (item).click())
-			await t.expect(".btr-outfit-dialog .btr-outfit-card")
 		},
 	},
 	{
