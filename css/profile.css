@@ -62,8 +62,12 @@
 	text-align: center;
 }
 
-.btr-profile .react-friends-carousel-container {
+.btr-profile :is(.react-friends-carousel-container, .placeholder-friends) {
 	margin-bottom: 24px;
+}
+
+.btr-profile .btr-hidden-friends > button {
+	margin-top: 12px;
 }
 
 /* Roblox's "more" under its own bio. */

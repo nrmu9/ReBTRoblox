@@ -16,12 +16,12 @@ export const keptOf = async (userId: UserId): Promise<KeptProfile | null> =>
 
 export const savedOn = (at: number): string => dateFormat(new Date(at), "MMM D, YYYY")
 
-/** Says the list is hidden, with a button to the saved copy when there is one. */
-export const hiddenFriendsNote = async (userId: UserId) => {
+/** Says the list is hidden, with a button to the saved copy when there is one. `look` is the page's own empty note. */
+export const hiddenFriendsNote = async (userId: UserId, look: string) => {
 	const kept = await keptOf(userId)
 	const saved = kept?.friends
-	const note = html`<div class="btr-hidden-friends text-body-medium content-muted">
-		<p>Their friend list is hidden, so Roblox shows it as empty.</p>
+	const note = html`<div class="btr-hidden-friends ${look}">
+		<div>Their friend list is hidden, so Roblox shows it as empty.</div>
 	</div>`
 
 	if (saved) {

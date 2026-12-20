@@ -150,7 +150,7 @@ const showHiddenFriends = async (layout: Layout, placeholder: HTMLElement) => {
 		return
 	}
 
-	const note = await hiddenFriendsNote(layout.userId)
+	const note = await hiddenFriendsNote(layout.userId, EMPTY_NOTE)
 	const body = find(placeholder, ":scope > :last-child")
 
 	if (body && document.contains(placeholder)) {

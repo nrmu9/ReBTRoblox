@@ -45,7 +45,7 @@ export const friendsPageFeature = defineFeature({
 		const ids = keepAll ? await friendIdsOf(viewer.userId) : null
 
 		if (!ids && (await friendListHidden(viewer.userId))) {
-			const note = await hiddenFriendsNote(viewer.userId)
+			const note = await hiddenFriendsNote(viewer.userId, "section-content-off")
 
 			let empty: HTMLElement | null = null
 			const place = () => {
@@ -59,7 +59,8 @@ export const friendsPageFeature = defineFeature({
 			}
 
 			// Roblox's "No results found." under a count of 0.
-			ctx.watch("#friends-web-app .friends-content .section-content-off", (found) => {
+			const native = "#friends-web-app .friends-content .section-content-off:not(.btr-hidden-friends)"
+			ctx.watch(native, (found) => {
 				if (found instanceof HTMLElement && found !== empty && !found.closest(".btr-mutuals-pane")) {
 					empty = found
 					place()
