@@ -14,9 +14,9 @@ import { on } from "@/dom/events"
 import { EMPTY_NOTE } from "@/features/profile/layout/template"
 import { stateLayer } from "@/ui/stateLayer"
 import { hiddenFriendsNote, keptOf, savedOn } from "@/features/activity/keptView"
+import { bioHistoryLink } from "@/features/activity/bioHistory"
 import { friendListHidden } from "@/api/helpers"
 import { loggedInUserPromise } from "@/runtime/user"
-import type { KeptProfile } from "@/features/activity/state"
 
 // Roblox's small icon button, as a link.
 const SOCIAL_LINK =
@@ -83,7 +83,7 @@ const showDescription = ({ ctx, root }: Layout, json: ProfileJson | null) => {
 	if (!descText) {
 		desc.replaceChildren(
 			html`<div class="${EMPTY_NOTE}">
-				${about ? "No bio yet" : json ? "Hidden from you" : "Couldn't load the bio"}
+				${about ? "No bio set" : json ? "Hidden from you" : "Couldn't load the bio"}
 			</div>`,
 		)
 		return
@@ -126,21 +126,21 @@ const showNameHistory = ({ root }: Layout, names: readonly string[], savedAt?: n
 	history.style.display = ""
 }
 
-/** What Roblox hides or no longer shows, from the copy saved when it did. */
-const showSaved = (layout: Layout, about: NonNullable<About>, kept: KeptProfile | null) => {
-	if (kept?.bio && !about.description) {
-		const desc = req(layout.root, ".btr-profile-description-content")
-		const text = html`<div class="btr-kept-bio"></div>`
-		text.textContent = kept.bio.text
-		desc.replaceChildren(
-			html`<div class="${EMPTY_NOTE}">Not shown on Roblox now. Saved ${savedOn(kept.bio.at)}</div>`,
-			text,
-		)
-		addShowMore(desc)
+const showBioHistory = async ({ root, platform, userId }: Layout, about: About) => {
+	const link = await bioHistoryLink(userId, about ? about.description : null)
+
+	if (!link || !document.contains(platform)) {
+		return
 	}
 
-	if (kept?.names && !about.nameHistory.length) {
-		showNameHistory(layout, kept.names.list, kept.names.at)
+	const empty = find(root, ".btr-profile-description-content > .btr-section-content-off")
+
+	if (empty) {
+		empty.append(" · ", link)
+	} else {
+		const row = html`<div class="btr-bio-history-row text-body-small content-muted"></div>`
+		row.append(link)
+		req(root, ".btr-profile-description").append(row)
 	}
 }
 
@@ -177,11 +177,13 @@ export const fillAbout = (layout: Layout, games: Promise<readonly ListedGame[] |
 		req(root, ".btr-profile-stats").style.display = ""
 		showNameHistory(layout, about?.nameHistory ?? [])
 
+		void showBioHistory(layout, about)
+
 		// Only a loaded About can tell what Roblox hides.
-		if (about && (!about.description || !about.nameHistory.length)) {
+		if (about && !about.nameHistory.length) {
 			void keptOf(layout.userId).then((kept) => {
-				if (document.contains(platform)) {
-					showSaved(layout, about, kept)
+				if (kept?.names && document.contains(platform)) {
+					showNameHistory(layout, kept.names.list, kept.names.at)
 				}
 			})
 		}

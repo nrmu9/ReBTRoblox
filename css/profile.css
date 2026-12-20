@@ -70,6 +70,26 @@
 	margin-top: 12px;
 }
 
+.btr-bio-history-row {
+	margin-top: 4px;
+	text-align: center;
+}
+
+.btr-bio-history-link {
+	color: inherit;
+	font: inherit;
+}
+
+.btr-bio-history {
+	max-height: 60vh;
+	overflow-y: auto;
+}
+
+.btr-bio-version {
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+
 /* Roblox's "more" under its own bio. */
 .btr-toggle-description {
 	padding: 0;
