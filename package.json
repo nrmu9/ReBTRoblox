@@ -45,10 +45,10 @@
 		"@types/three": "^0.187.0",
 		"draco3d": "^1.5.7",
 		"esbuild": "^0.28.2",
-		"oxlint": "^1.97.0",
-		"prettier": "^3.10.2",
-		"puppeteer-core": "26.1.0",
-		"typescript": "^7.0.2"
+		"oxlint": "^1.98.0",
+		"prettier": "^3.10.3",
+		"puppeteer-core": "26.3.0",
+		"typescript": "^7.1.2"
 	},
 	"dependencies": {
 		"fzstd": "^0.1.1",
