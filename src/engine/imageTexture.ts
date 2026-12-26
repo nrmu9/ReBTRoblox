@@ -6,13 +6,13 @@ export const imageTexture = (img: HTMLImageElement): THREE.Texture => {
 	const texture = new THREE.Texture(img)
 	const shared = sources.get(img)
 
+	// Before the shared source goes in, as this marks the current one for another upload.
+	texture.needsUpdate = true
+
 	if (shared) {
 		texture.source = shared
-		// Not needsUpdate, which would upload the shared image again.
-		texture.version++
 	} else {
 		sources.set(img, texture.source)
-		texture.needsUpdate = true
 	}
 
 	return texture

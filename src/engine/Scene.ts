@@ -5,6 +5,9 @@ import { IS_DEV_MODE } from "@/platform/env"
 import { getUnknown } from "@/util/unknown"
 import { isMesh } from "@/engine/meshes"
 import { isHeldBack, untilIdle } from "@/engine/pace"
+import { withoutAmbientReflection } from "@/engine/ambientReflection"
+
+THREE.ShaderChunk.lights_pars_begin = withoutAmbientReflection(THREE.ShaderChunk.lights_pars_begin)
 
 /** three r155+ uses physical light units. PI is three's documented compensation. */
 const LIGHT_COMPENSATION = Math.PI
