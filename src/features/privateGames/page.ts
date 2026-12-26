@@ -1,6 +1,6 @@
 import { asPlaceId, type PlaceId, type UniverseId } from "@/api/ids"
 import { defineFeature } from "@/runtime/define"
-import { waitFor, watch } from "@/dom/watch"
+import { observe, waitFor, watch } from "@/dom/watch"
 import { html } from "@/dom/html"
 import { find, req, findAll } from "@/dom/query"
 import { formatNumber, formatUrlName } from "@/util"
@@ -426,6 +426,12 @@ const buildPage = ({ place, game, creator, playability, votes, maturity }: PageD
 	return page
 }
 
+const removeAll = (elements: readonly Element[]) => {
+	for (const element of elements) {
+		element.remove()
+	}
+}
+
 let renderedPlace: number | null = null
 
 const renderPrivateGame = async (placeId: PlaceId, signal: AbortSignal) => {
@@ -439,9 +445,12 @@ const renderPrivateGame = async (placeId: PlaceId, signal: AbortSignal) => {
 		return
 	}
 
-	void waitFor("#content", { signal }).then((content) => {
-		if (content && !content.querySelector(".btr-private-game-loading")) {
-			content.prepend(html`<div class="spinner spinner-default btr-private-game-loading"></div>`)
+	// Another extension can draw its own page over the error page. Roblox's game styles would break it.
+	const errorShown = waitFor(ERROR_CONTENT, { signal })
+
+	void errorShown.then((error) => {
+		if (error && !find(document, ".btr-private-game-loading")) {
+			error.before(html`<div class="spinner spinner-default btr-private-game-loading"></div>`)
 		}
 	})
 
@@ -452,9 +461,15 @@ const renderPrivateGame = async (placeId: PlaceId, signal: AbortSignal) => {
 		return
 	}
 
+	const error = await errorShown
+
+	if (!error?.isConnected) {
+		return
+	}
+
 	const { universeId } = place
 
-	const [game, playability, votes, maturity] = await Promise.all([
+	const [game, playability, votes, maturity, styles] = await Promise.all([
 		getGameInfo(universeId),
 		getPlayability(universeId),
 		getVotes(universeId),
@@ -464,6 +479,13 @@ const renderPrivateGame = async (placeId: PlaceId, signal: AbortSignal) => {
 	])
 
 	const creator = game?.creator ?? (await creatorFromPlace(place))
+	const content = error.parentElement
+
+	if (!error.isConnected || !content) {
+		removeAll(styles)
+		return
+	}
+
 	const page = buildPage({ place, game, creator, playability, votes, maturity })
 
 	document.title = `${place.name || "Experience"} - Roblox`
@@ -473,14 +495,16 @@ const renderPrivateGame = async (placeId: PlaceId, signal: AbortSignal) => {
 		`${location.pathname.replace(/(\/private-games\/\d+).*$/i, "$1")}/${formatUrlName(place.name)}${location.search}${location.hash}`,
 	)
 
-	const error = await waitFor(ERROR_CONTENT, { signal })
-
-	if (!error) {
-		return
-	}
-
 	find(document, ".btr-private-game-loading")?.remove()
 	error.replaceWith(page)
+
+	// Not stopped by the signal, as the address change above restarts this feature.
+	const stop = observe(content, { childList: true }, () => {
+		if (!page.isConnected) {
+			removeAll(styles)
+			stop()
+		}
+	})
 
 	void getThumbnails(universeId, THUMBNAIL_COUNT).then((images) =>
 		carousel(req(page, ".game-details-carousel-container"), images, place.name),

@@ -68,19 +68,20 @@ const loaded = (link: HTMLLinkElement) =>
 export const applyPageStyles = async (
 	kind: PageKind,
 	source: () => Promise<string | null>,
-): Promise<void> => {
+): Promise<HTMLLinkElement[]> => {
 	const hrefs = rememberedStyles(kind) ?? (await fetchPageStyles(kind, await source()))
 	const present = new Set(stylesheetsOf(document))
 
-	const waiting = hrefs
+	const added = hrefs
 		.filter((href) => !present.has(href))
 		.map((href) => {
 			const link = document.createElement("link")
 			link.rel = "stylesheet"
 			link.href = href
 			document.head.append(link)
-			return loaded(link)
+			return link
 		})
 
-	await Promise.race([Promise.all(waiting), delay(STYLES_WAIT)])
+	await Promise.race([Promise.all(added.map(loaded)), delay(STYLES_WAIT)])
+	return added
 }
