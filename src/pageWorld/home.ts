@@ -71,8 +71,28 @@ export const gameFilter = (): ((game: unknown) => boolean) | null => {
 
 const CATALOG_TYPES: Record<string, string> = { CatalogAsset: "Asset", CatalogBundle: "Bundle" }
 
+const MUST_HIDE_FRIENDS =
+	/^https:\/\/apis\.roblox\.com\/access-management\/v1\/upsell-feature-access\?(?:.*&)?featureName=MustHideConnections(?:&|$)/i
+
 export const homeFunctions = {
 	initReactFriends: () => {
+		// Roblox hides some lists that its servers still send. A list hidden by its owner isn't sent at all.
+		hijackXHR((request) => {
+			if (!MUST_HIDE_FRIENDS.test(request.url)) {
+				return
+			}
+
+			request.onResponse.push((json) => {
+				const answer = fields(json)
+
+				if (typeof answer?.["access"] !== "string") {
+					answerChanged(request, "initReactFriends", "MustHideConnections access")
+				} else if (answer["access"] === "Granted") {
+					answer["access"] = "Denied"
+				}
+			})
+		})
+
 		reactHook.hijackConstructor(
 			// FriendsCarouselContainer
 			(props) => "profileUserId" in props && "carouselName" in props,
