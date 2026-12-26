@@ -36,13 +36,13 @@ const lowered = (counts, baseline) =>
 	Object.fromEntries(RATCHETED.map((key) => [key, Math.min(counts[key], baseline[key] ?? counts[key])]))
 
 const audit = () => {
-	const { API, TypeFlags } = require("typescript/unstable/sync")
-	const { SyntaxKind } = require("typescript/unstable/ast")
+	const { API, TypeFlags } = require("typescript/sync")
+	const { SyntaxKind } = require("typescript/ast")
 
 	const api = new API({ cwd: ROOT })
 
 	try {
-		const [project] = api.updateSnapshot({ openProject: "tsconfig.json" }).getProjects()
+		const [project] = api.createSnapshot({ openProjects: ["tsconfig.json"] }).getProjects()
 		const { program, checker } = project
 		const counts = { asCast: 0, asUnknownAs: 0, nonNull: 0, anyBindings: 0, anyExpressions: 0 }
 		const sites = []
