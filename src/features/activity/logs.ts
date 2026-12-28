@@ -29,6 +29,7 @@ import {
 } from "@/features/activity/events"
 import { assertNever } from "@/util/never"
 import { DAY } from "@/util/time"
+import { joinCounts } from "@/features/activity/countRows"
 import { checkedLine, checkNowButton, startOfDay, PAGE_ROWS, dayHeading } from "@/features/activity/shared"
 import { lineChart, type ChartPoint } from "@/features/activity/chart"
 import { on } from "@/dom/events"
@@ -1113,7 +1114,10 @@ const changeEntry = (event: ProfileChangeEvent) => {
 export const renderChanges = async (panel: HTMLElement, userId: UserId, state: LogState) => {
 	const [events, checks] = await Promise.all([
 		getActivityEvents(userId, ["profileChanged"]).then((list) =>
-			(list ?? []).filter((event) => !isNamedCount(event)),
+			joinCounts(
+				(list ?? []).filter((event) => !isNamedCount(event)),
+				startOfDay,
+			),
 		),
 		getWatchChecks(userId),
 	])

@@ -30,6 +30,7 @@ import {
 	type LogThumb,
 } from "@/features/activity/logs"
 import { burstKey, firstEvent, groupBursts, itemEvents, openTail } from "@/features/activity/bursts"
+import { joinCounts } from "@/features/activity/countRows"
 import { checkedText, checkNowButton, dayHeading, startOfDay } from "@/features/activity/shared"
 import { openShell, type Shell } from "@/features/activity/shell"
 import { globalSpeedSelect, loadMeter, ownSpeedSelect } from "@/features/activity/speedControl"
@@ -244,7 +245,7 @@ const renderRecent = async (panel: HTMLElement, ownUserId: UserId | null) => {
 			beforeId = last.id
 		}
 
-		pending.push(...events)
+		pending = joinCounts([...pending, ...events], startOfDay)
 		return events.length < RECENT_BATCH
 	}
 
