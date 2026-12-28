@@ -29,6 +29,7 @@ import { changeEvents, sinceLook, writeLog, type AlongWith } from "@/features/ac
 import { announceChange, getEvents, isFull, openDb } from "@/features/activity/store"
 import type { ActivityEvent, PeopleEvent, PeopleKind, PeopleReason } from "@/features/activity/events"
 import {
+	deleteState,
 	getState,
 	setState,
 	stateOf,
@@ -413,6 +414,17 @@ const correctRequest = async (
 }
 
 const compareRequestsNow = async (ownUserId: UserId) => {
+	const me = await orNull(api.users.authenticated())
+
+	// The requests are those of whoever is signed in, which can have changed since `ownUserId` was read.
+	if (me?.id !== ownUserId) {
+		if (me?.id) {
+			await deleteState("watchOwnUser")
+		}
+
+		return
+	}
+
 	const read = await incomingRequests()
 
 	if (!read) {

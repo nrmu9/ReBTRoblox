@@ -74,6 +74,13 @@ export const unwatchedSnapshot = (key: string, keep: Set<number>): boolean => {
 	return !!match && !keep.has(Number(match[1]))
 }
 
+/** Accounts the user has signed in with. Only those have requests saved. */
+export const ownAccounts = (keys: readonly string[]): number[] =>
+	keys.flatMap((key) => {
+		const match = key.match(/^requests:(\d+)$/)
+		return match ? [Number(match[1])] : []
+	})
+
 export const avatarHash = (url: string | null) => url?.match(/-([0-9A-F]{32})-/i)?.[1] ?? url
 
 const groupName = (entry: GroupEntry | string) => (typeof entry === "string" ? entry : entry.name)

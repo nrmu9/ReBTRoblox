@@ -108,6 +108,24 @@ const onPresenceChanged = async (notifications: unknown[]) => {
 	recordPresences(presences, starts)
 }
 
+const isAbout = (notification: unknown, userId: UserId) => {
+	const args: unknown = isRecord(notification) ? notification["EventArgs"] : null
+	return isRecord(args) && (args["UserId1"] === userId || args["UserId2"] === userId)
+}
+
+/** Switching accounts keeps this running, so one about neither side asks again who is signed in. */
+const passOn = async (notifications: unknown[]) => {
+	for (const notification of notifications) {
+		if (!ownUserId || !isAbout(notification, ownUserId)) {
+			ownUserId = (await signedInAs())?.id ?? ownUserId
+		}
+
+		if (ownUserId) {
+			void onFriendshipChanged(ownUserId, notification)
+		}
+	}
+}
+
 const onMessage = (message: unknown) => {
 	if (!isRecord(message)) {
 		return
@@ -131,17 +149,10 @@ const onMessage = (message: unknown) => {
 			} catch {}
 		} else if (signal) {
 			void storage.set(signal, Date.now())
-		} else if (
-			namespace === "FriendshipNotifications" &&
-			ownUserId &&
-			SETTINGS.get("profile.friendLog")
-		) {
+		} else if (namespace === "FriendshipNotifications" && SETTINGS.get("profile.friendLog")) {
 			try {
 				const notifications: unknown = JSON.parse(String(detail))
-
-				for (const notification of Array.isArray(notifications) ? notifications : [notifications]) {
-					void onFriendshipChanged(ownUserId, notification)
-				}
+				void passOn(Array.isArray(notifications) ? notifications : [notifications])
 			} catch {}
 		}
 	} else if (message["type"] === 7) {
@@ -247,19 +258,14 @@ contentScript.listen("friendshipLive", async (notifications) => {
 		return
 	}
 
-	ownUserId ??= (await signedInAs())?.id ?? null
+	const fresh = notifications.filter((notification) => {
+		const args: unknown = isRecord(notification) ? notification["EventArgs"] : null
+		const users = isRecord(args) ? `${args["UserId1"]}:${args["UserId2"]}` : ""
+		const type: unknown = isRecord(notification) ? notification["Type"] : null
+		return !repeatedPush(relayed, `${String(type)}:${users}`, Date.now())
+	})
 
-	if (ownUserId) {
-		for (const notification of notifications) {
-			const args: unknown = isRecord(notification) ? notification["EventArgs"] : null
-			const users = isRecord(args) ? `${args["UserId1"]}:${args["UserId2"]}` : ""
-			const type: unknown = isRecord(notification) ? notification["Type"] : null
-
-			if (!repeatedPush(relayed, `${String(type)}:${users}`, Date.now())) {
-				void onFriendshipChanged(ownUserId, notification)
-			}
-		}
-	}
+	await passOn(fresh)
 })
 
 // Friend actions taken in any tab, so the log can tell the user's own from the other person's.

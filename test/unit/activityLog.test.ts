@@ -1,5 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
+import { ownAccounts, unwatchedSnapshot } from "@/features/activity/diff"
 import { readEvent, type ActivityEvent } from "@/features/activity/events"
 import { placeOnSteps } from "@/features/activity/matching"
 import { eventKey } from "@/features/activity/store"
@@ -41,4 +42,14 @@ test("a change says how early it could have been only after a long gap", () => {
 
 	const step = { id: 1, at: 60 * HOUR, before: 2, after: 1, from: 5 }
 	assert.deepEqual(placeOnSteps([step], 0, 1)?.left, { at: 60 * HOUR, from: 5, workedOut: true })
+})
+
+test("unwatching forgets that person, but none of the user's own accounts", () => {
+	const keys = ["requests:10", "friends:10", "follows:10", "friends:11", "friendsCount:11", "game:11"]
+	const keep = new Set([12, ...ownAccounts(keys)])
+
+	assert.deepEqual(
+		keys.filter((key) => unwatchedSnapshot(key, keep)),
+		["friends:11", "friendsCount:11"],
+	)
 })

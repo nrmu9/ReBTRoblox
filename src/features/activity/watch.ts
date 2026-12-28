@@ -13,6 +13,7 @@ import { keep } from "@/features/activity/kept"
 import type { ActivityEvent, PeopleEvent, PeopleKind, ProfileChange } from "@/features/activity/events"
 import {
 	getState,
+	readState,
 	stateOf,
 	setState,
 	setStates,
@@ -47,6 +48,7 @@ import {
 	newAtTop,
 	readableList,
 	profileChanges,
+	ownAccounts,
 	unwatchedSnapshot,
 	wearingDiff,
 	type ProfileSnapshot,
@@ -981,20 +983,30 @@ const forceCheck = async (target: ForceTarget) => {
 const forgetUnwatched = async () => {
 	const own = await ownUser()
 
-	// The user's own friends and followers stay for the friend log, so the signed in user must be known.
+	// The friends and followers of the user's own accounts stay for the friend log.
 	if (!own) {
 		return
 	}
 
-	const keep = new Set([...watchedIds(), own])
 	const db = await openDb()
 	const tx = db.transaction("state", "readwrite")
 	const store = tx.store("state")
 
 	const forget = async () => {
-		for (const key of await store.getAllKeys()) {
-			if (typeof key === "string" && unwatchedSnapshot(key, keep)) {
-				store.delete(key)
+		const keys = (await store.getAllKeys()).filter((key) => typeof key === "string")
+		const keep = new Set([...watchedIds(), own, ...ownAccounts(keys)])
+
+		keys.filter((key) => unwatchedSnapshot(key, keep)).forEach((key) => store.delete(key))
+
+		// Someone watched again is looked at straight away.
+		for (const key of ["watchChecks", ANSWERED] as const) {
+			const checks = readState(key, await store.get(key))
+
+			if (checks) {
+				store.put(
+					Object.fromEntries(Object.entries(checks).filter(([id]) => keep.has(Number(id)))),
+					key,
+				)
 			}
 		}
 	}
