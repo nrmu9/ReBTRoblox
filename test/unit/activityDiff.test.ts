@@ -2,6 +2,7 @@ import { test } from "node:test"
 import assert from "node:assert/strict"
 import { toUserId } from "@/api/ids"
 import {
+	addedTo,
 	avatarHash,
 	countNotShown,
 	earnedSince,
@@ -157,12 +158,26 @@ test("a badge without an award date is not counted", () => {
 })
 
 test("a favorites list read up to its cap logs additions only", () => {
-	assert.deepEqual(favoriteDiff(["1", "2", "3"], ["4", "1", "2"], false), { added: ["4"], removed: ["3"] })
+	assert.deepEqual(favoriteDiff(["1", "2", "3"], ["4", "1", "2"]), { added: ["4"], removed: ["3"] })
 	assert.deepEqual(
-		favoriteDiff(["1", "2", "3"], ["4", "1", "2"], true),
+		favoriteDiff(["1", "2", "3"], ["4", "1", "2"], { nowCut: true }),
 		{ added: ["4"], removed: [] },
 		"3 was pushed out of the read, not unfavorited",
 	)
+})
+
+test("older favorites sliding into a cut off list are not new", () => {
+	const was = ["9", "8", "7"]
+
+	assert.deepEqual(
+		favoriteDiff(was, ["10", "9", "7", "6"], { wasCut: true, nowCut: true }),
+		{ added: ["10"], removed: [] },
+		"8 was unfavorited, which let 6 in",
+	)
+	assert.deepEqual(favoriteDiff(was, ["9", "7", "6"], { wasCut: true }), { added: [], removed: ["8"] })
+	assert.deepEqual(addedTo(was, ["3", "2"], true), [], "nothing known in sight")
+	assert.deepEqual(addedTo([7, 5], [7, 6, 5], true), [6], "a game made earlier but opened now")
+	assert.deepEqual(addedTo([], [2, 1], false), [2, 1])
 })
 
 test("snapshots of people no longer watched are found, others kept", () => {

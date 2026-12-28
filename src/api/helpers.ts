@@ -11,6 +11,24 @@ export type { RobloxPresence } from "@/api/endpoints/presence"
 /** Null if any page failed. Uncached, so use `ownFriends` from "@/api/cache" for the signed-in user. */
 export const friendIdsOf = (userId: UserId): Promise<UserId[] | null> => pages(api.friends.find, { userId })
 
+export interface FriendList {
+	ids: UserId[]
+	/** Friends Roblox lists as "Unavailable", without saying who. */
+	blanks: number
+}
+
+/** Null if any page failed. */
+export const friendListOf = async (userId: UserId): Promise<FriendList | null> => {
+	const listed = await pages(api.friends.findListed, { userId })
+
+	if (!listed) {
+		return null
+	}
+
+	const ids = listed.flatMap((friend) => friend.id ?? [])
+	return { ids, blanks: listed.length - ids.length }
+}
+
 /** Roblox answers a hidden friend list as if the account didn't exist, while its count still loads. */
 export const friendListHidden = async (userId: UserId): Promise<boolean> => {
 	try {

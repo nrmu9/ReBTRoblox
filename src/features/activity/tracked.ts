@@ -4,9 +4,17 @@ import { BATCH, chunks } from "@/api/helpers"
 import { everyMinute } from "@/platform/everyMinute"
 import { listIds, trackedGroupIds } from "@/features/activity/lists"
 import { sampleDue } from "@/features/activity/samples"
-import { announceChange, isFull, isSamplesFull, openDb } from "@/features/activity/store"
+import { isSamplesFull } from "@/features/activity/store"
+import { addedTo } from "@/features/activity/diff"
+import { writeLog } from "@/features/activity/write"
 import { SAMPLE_FIELDS, type ActivityEvent, type SampleField } from "@/features/activity/events"
-import { getState, setState, type GameState, type TrackCheckKey } from "@/features/activity/state"
+import {
+	getState,
+	setState,
+	stateOf,
+	type ActivityState,
+	type TrackCheckKey,
+} from "@/features/activity/state"
 import { gameSubject, groupSubject } from "@/features/activity/subjects"
 import { SETTINGS } from "@/platform/settings"
 import { TRACKED_INTERVALS } from "@/features/activity/schedule"
@@ -16,31 +24,13 @@ import { AccessFilter } from "@/api/enums"
 
 // Checked from the background with read requests only. Counts are kept as samples.
 
-const write = async (all: ActivityEvent[]) => {
-	const [samplesFull, full] = await Promise.all([isSamplesFull(), isFull()])
-	const events = all.filter((event) => (event.kind === "sample" ? !samplesFull : !full))
-
-	if (!events.length) {
-		return
-	}
-
-	const db = await openDb()
-	const tx = db.transaction("events", "readwrite")
-
-	for (const event of events) {
-		tx.store("events").add(event)
-	}
-
-	await tx.committed()
-	announceChange(new Set(events.map((event) => event.userId)))
-}
-
 const checkGames = async (universeIds: UniverseId[]) => {
-	const events: ActivityEvent[] = []
 	const now = Date.now()
 	const full = await isSamplesFull()
 
 	for (const batch of chunks(universeIds, BATCH.games)) {
+		const events: ActivityEvent[] = []
+		const states: Partial<ActivityState> = {}
 		const [games, votes] = await Promise.all([
 			orNull(api.games.details({ universeIds: batch })),
 			orNull(api.games.votes({ universeIds: batch })),
@@ -101,16 +91,16 @@ const checkGames = async (universeIds: UniverseId[]) => {
 				})
 			}
 
-			await setState(`game:${game.id}`, {
+			states[`game:${game.id}`] = {
 				name: game.name,
 				placeId: game.rootPlaceId,
 				updated: game.updated,
 				saved,
-			} satisfies GameState)
+			}
 		}
-	}
 
-	await write(events)
+		await writeLog(events, { states })
+	}
 }
 
 const checkGroup = async (groupId: GroupId) => {
@@ -162,14 +152,15 @@ const checkGroup = async (groupId: GroupId) => {
 		}
 	}
 
-	await setState(`group:${groupId}`, {
-		...before,
-		name,
-		description: group.description,
-		shout,
-		shoutAt,
+	await writeLog(events, {
+		states: stateOf(`group:${groupId}`, {
+			...before,
+			name,
+			description: group.description,
+			shout,
+			shoutAt,
+		}),
 	})
-	await write(events)
 }
 
 const checkGroupGames = async (groupId: GroupId) => {
@@ -189,27 +180,36 @@ const checkGroupGames = async (groupId: GroupId) => {
 		return
 	}
 
-	const known = before.games ? new Set(before.games) : null
-	await setState(`group:${groupId}`, { ...before, games: games.map((game) => game.id) })
+	const ids = games.map((game) => game.id)
+	const { gamesAt = Infinity } = before
+	const added = new Set(before.games ? addedTo(before.games, ids, before.gamesCut ?? !!page.next) : [])
+	const now = Date.now()
 
-	if (!known) {
-		return
-	}
-
-	await write(
+	await writeLog(
 		games
-			.filter((game) => !known.has(game.id))
+			.filter((game) => added.has(game.id))
 			.map((game): ActivityEvent => {
 				const created = Date.parse(game.created)
+				// One made earlier was only opened to the public now.
+				const isNew = created > gamesAt
 
 				return {
 					userId: groupSubject(groupId),
-					at: created || Date.now(),
-					exact: !!created,
+					at: isNew ? created : now,
+					exact: isNew,
 					kind: "groupGameAdded",
 					after: { id: game.id, name: game.name, placeId: game.rootPlace?.id },
 				}
 			}),
+		{
+			states: stateOf(`group:${groupId}`, {
+				...before,
+				// After a wrongly empty answer every game would look new.
+				games: ids.length ? ids : (before.games ?? []),
+				gamesAt: now,
+				gamesCut: !!page.next,
+			}),
+		},
 	)
 }
 

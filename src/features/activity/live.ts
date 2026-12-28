@@ -12,7 +12,7 @@ import { recordPresences } from "@/features/activity/presence"
 import { setLiveSince } from "@/features/activity/presenceDb"
 import { repeatedPush } from "@/features/activity/requestStep"
 import { SETTINGS } from "@/platform/settings"
-import { friendIdsOf, getPresences } from "@/api/helpers"
+import { friendListOf, getPresences } from "@/api/helpers"
 import { toUserId, type UserId } from "@/api/ids"
 
 // Chrome won't send Roblox cookies on an extension's websocket, so MV3 relies on Roblox tabs.
@@ -53,16 +53,16 @@ const recordFriends = async () => {
 
 	ownUserId = me.id
 
-	const friendIds = await friendIdsOf(me.id)
+	const list = await friendListOf(me.id)
 
-	if (!friendIds) {
+	if (!list) {
 		return
 	}
 
-	recordPresences(await getPresences(friendIds))
+	recordPresences(await getPresences(list.ids))
 
 	if (SETTINGS.get("profile.friendLog")) {
-		await compareFriendList(me.id, friendIds)
+		await compareFriendList(me.id, { list, isOwn: true, before: undefined, total: null })
 		await compareRequests(me.id)
 	}
 }

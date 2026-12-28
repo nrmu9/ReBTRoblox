@@ -7,6 +7,8 @@ export interface PagesOptions<T = unknown> extends CallOptions {
 	/** Called before each page with the number of pages read so far. */
 	onPage?: ((pagesRead: number) => void) | undefined
 	onItems?: ((items: readonly T[]) => void) | undefined
+	/** Called when `maxPages` stopped it with more left. Pages often hold fewer than asked for, so a count can't tell. */
+	onCut?: (() => void) | undefined
 }
 
 export type PagedCall<P, T> = (params: P, options?: CallOptions) => Promise<Page<T>>
@@ -15,7 +17,7 @@ export type PagedCall<P, T> = (params: P, options?: CallOptions) => Promise<Page
 export const pages = async <const Q extends object, T>(
 	call: PagedCall<Q & { cursor?: string }, T>,
 	params: Q,
-	{ maxPages = Infinity, onPage, onItems, ...options }: PagesOptions<T> = {},
+	{ maxPages = Infinity, onPage, onItems, onCut, ...options }: PagesOptions<T> = {},
 ): Promise<T[] | null> => {
 	const all: T[] = []
 	const seen = new Set<string>()
@@ -39,6 +41,10 @@ export const pages = async <const Q extends object, T>(
 
 		seen.add(page.next)
 		cursor = page.next
+
+		if (read === maxPages - 1) {
+			onCut?.()
+		}
 	}
 
 	return all

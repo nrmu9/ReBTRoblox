@@ -3,7 +3,7 @@ import { games as gameDetails, groups as groupCache } from "@/api/cache"
 import { emit, listen } from "@/dom/btrEvents"
 import { storage, type ActivityProgress } from "@/platform/extensionStorage"
 import { BATCH, chunks } from "@/api/helpers"
-import { delay, must } from "@/util"
+import { delay, formatNumber, must } from "@/util"
 import {
 	displayNameOf,
 	nameEvents,
@@ -19,7 +19,16 @@ import { clockFormat } from "@/util/clock"
 import { getRecentEvents, getWatchChecks, forceCheck, type ForceTarget } from "@/features/activity/data"
 import { openActivity } from "@/features/activity/dialog"
 import { burstLabel, peopleLabel } from "@/features/activity/labels"
-import { chevron, faceStack, fillFaces, fillThumb, timeRange, type LogThumb } from "@/features/activity/logs"
+import {
+	chevron,
+	faceStack,
+	fillFaces,
+	fillThumb,
+	bioChange,
+	timeNote,
+	timeRange,
+	type LogThumb,
+} from "@/features/activity/logs"
 import { burstKey, firstEvent, groupBursts, itemEvents, openTail } from "@/features/activity/bursts"
 import { checkedText, checkNowButton, dayHeading, startOfDay } from "@/features/activity/shared"
 import { openShell, type Shell } from "@/features/activity/shell"
@@ -97,7 +106,7 @@ const changeSummary = (event: ProfileChangeEvent): string => {
 		case "displayName":
 			return `Display name changed to ${event.after}`
 		case "description":
-			return event.after ? "Bio changed" : "Bio cleared"
+			return bioChange(event)
 		case "avatar":
 			return "Avatar changed"
 		case "isBanned":
@@ -115,13 +124,13 @@ const changeSummary = (event: ProfileChangeEvent): string => {
 		case "favoriteRemoved":
 			return `Unfavorited ${event.before.name}`
 		case "friends":
-			return `Friends ${event.before} → ${event.after}`
+			return `Friends ${formatNumber(event.before)} → ${formatNumber(event.after)}`
 		case "friendsHidden":
 			return event.after ? "Hid their friend list" : "Showed their friend list"
 		case "followers":
-			return `Followers ${event.before} → ${event.after}`
+			return `Followers ${formatNumber(event.before)} → ${formatNumber(event.after)}`
 		case "followings":
-			return `Following ${event.before} → ${event.after}`
+			return `Following ${formatNumber(event.before)} → ${formatNumber(event.after)}`
 		case "other":
 			return "Profile changed"
 		default:
@@ -333,7 +342,9 @@ const renderRecent = async (panel: HTMLElement, ownUserId: UserId | null) => {
 							? undefined
 							: profileLink(others, person.otherId)
 						: info.href,
-					subtitle: dateFormat(new Date(event.at), clockFormat()),
+					subtitle: [dateFormat(new Date(event.at), clockFormat()), timeNote(event)]
+						.filter(Boolean)
+						.join(" · "),
 					detail: person ? peopleLabel(person, true) : summarize(event, ownUserId, others),
 					onOpen: () =>
 						owner.kind === "user"

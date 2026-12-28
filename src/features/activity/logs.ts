@@ -16,6 +16,8 @@ import { onList } from "@/features/activity/lists"
 import {
 	fieldOf,
 	isCountChange,
+	isNamedCount,
+	isPeopleEvent,
 	PEOPLE_KINDS,
 	type ActivityEvent,
 	type CountChangeEvent,
@@ -26,6 +28,7 @@ import {
 	type WornItems,
 } from "@/features/activity/events"
 import { assertNever } from "@/util/never"
+import { DAY } from "@/util/time"
 import { checkedLine, checkNowButton, startOfDay, PAGE_ROWS, dayHeading } from "@/features/activity/shared"
 import { lineChart, type ChartPoint } from "@/features/activity/chart"
 import { on } from "@/dom/events"
@@ -118,6 +121,23 @@ export const timeRange = (events: ActivityEvent[]) => {
 	const to = dateFormat(new Date(Math.max(...times)), clockFormat())
 	return from === to ? from : `${from} – ${to}`
 }
+
+/** The span it happened in when that is wide, or that it was only named later. */
+export const timeNote = (event: ActivityEvent): string => {
+	if (event.from === undefined) {
+		return isPeopleEvent(event) && event.workedOut ? "worked out later" : ""
+	}
+
+	const days = (startOfDay(event.at) - startOfDay(event.from)) / DAY
+	// A weekday alone is only clear within the week.
+	const format = days < 0.5 ? clockFormat() : `${days < 6.5 ? "DDD" : "MMM D,"} ${clockFormat()}`
+	const [from, to] = [event.from, event.at].map((at) => dateFormat(new Date(at), format))
+	return `between ${from} and ${to}`
+}
+
+/** A hidden bio reads the same as none. */
+export const bioChange = ({ before, after }: { before: string; after: string }): string =>
+	!after ? "Bio cleared" : before ? "Bio changed" : "Bio added or shown"
 
 export const chevron = () =>
 	html`<span class="btr-burst-chevron" aria-hidden="true">
@@ -422,6 +442,8 @@ const peopleGroup = (event: PeopleEvent) => {
 	switch (event.kind) {
 		case "friendAdded":
 		case "friendRemoved":
+		case "friendHidden":
+		case "friendShown":
 			return "friends"
 		case "followerAdded":
 		case "followerRemoved":
@@ -519,12 +541,19 @@ const friendEntry = (event: PeopleEvent, isOwn: boolean, names: LogNames) => {
 
 	// Found by comparing lists, so it happened some time before this.
 	if (!event.exact) {
-		req(row, ".btr-friendlog-time").title = "Noticed at this time"
+		req(row, ".btr-friendlog-time").title = event.workedOut
+			? "The count changed at this time"
+			: "Noticed at this time"
 	}
 
 	whenNamed([event], names, () => {
 		req(row, ".btr-friendlog-name").textContent = personName(event, names)
-		req(row, ".btr-friendlog-username").textContent = event.name ? `@${event.name}` : ""
+		req(row, ".btr-friendlog-username").textContent = [
+			event.name ? `@${event.name}` : "",
+			timeNote(event),
+		]
+			.filter(Boolean)
+			.join(" · ")
 
 		if (event.gone || isGone(names.found, event.otherId)) {
 			row.removeAttribute("href")
@@ -949,7 +978,7 @@ const changeEntry = (event: ProfileChangeEvent) => {
 			body.append(swap(event.before, event.after))
 			break
 		case "description": {
-			title.textContent = event.after ? "Bio changed" : "Bio cleared"
+			title.textContent = bioChange(event)
 
 			const details = html`<details class="btr-change-details">
 				<summary>Compare</summary>
@@ -1072,12 +1101,20 @@ const changeEntry = (event: ProfileChangeEvent) => {
 			assertNever(event, "profile change")
 	}
 
+	const note = timeNote(event)
+
+	if (note) {
+		body.append(html`<div class="btr-change-sub">${note}</div>`)
+	}
+
 	return item
 }
 
 export const renderChanges = async (panel: HTMLElement, userId: UserId, state: LogState) => {
 	const [events, checks] = await Promise.all([
-		getActivityEvents(userId, ["profileChanged"]).then((list) => list ?? []),
+		getActivityEvents(userId, ["profileChanged"]).then((list) =>
+			(list ?? []).filter((event) => !isNamedCount(event)),
+		),
 		getWatchChecks(userId),
 	])
 	const checked = checkedLine(

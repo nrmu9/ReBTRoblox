@@ -21,6 +21,10 @@ export interface ProfileSnapshot {
 	groups: Record<string, GroupEntry | string>
 	/** Asset ids worn, read when the avatar changes. */
 	wearing?: number[]
+	/** The bio has failed to load so far, so the first one read is not a change. */
+	bioUnread?: true
+	/** The last answer had no communities while `groups` keeps those from before. */
+	groupsEmpty?: true
 }
 
 export const listDiff = <K extends number>(was: K[], now: K[]) => {
@@ -33,7 +37,7 @@ export const listDiff = <K extends number>(was: K[], now: K[]) => {
 	}
 }
 
-/** Friends someone hides from their list come as -1. */
+/** Friends Roblox lists as "Unavailable" come as -1. */
 export const friendDiff = <K extends number>(was: K[], now: K[]) =>
 	listDiff(
 		was.filter((id) => id > 0),
@@ -47,19 +51,26 @@ export const newAtTop = <K extends number>(recent: K[], top: K[]): K[] => {
 	return top.slice(0, firstKnown === -1 ? 0 : firstKnown)
 }
 
-/** A list read up to its cap is cut off at the bottom, so what fell out isn't known to be removed. */
-export const favoriteDiff = (was: string[], now: string[], capped: boolean) => {
-	const wasSet = new Set(was)
-	const nowSet = new Set(now)
+/**
+ * For lists sorted newest first. Below a list that was cut off last time are older entries,
+ * which come into view once something above them goes.
+ */
+export const addedTo = <K>(was: Iterable<K>, now: readonly K[], wasCut: boolean): K[] => {
+	const known = new Set(was)
+	const end = wasCut ? now.findLastIndex((id) => known.has(id)) : now.length
+	return now.slice(0, Math.max(0, end)).filter((id) => !known.has(id))
+}
 
-	return {
-		added: now.filter((id) => !wasSet.has(id)),
-		removed: capped ? [] : was.filter((id) => !nowSet.has(id)),
-	}
+/** What fell out of a list that is cut off isn't known to be removed. */
+export const favoriteDiff = (was: string[], now: string[], { wasCut = false, nowCut = false } = {}) => {
+	const nowSet = new Set(now)
+	return { added: addedTo(was, now, wasCut), removed: nowCut ? [] : was.filter((id) => !nowSet.has(id)) }
 }
 
 export const unwatchedSnapshot = (key: string, keep: Set<number>): boolean => {
-	const match = key.match(/^(?:badges|favorites|follows|friends|friendsHidden|profile):(\d+)$/)
+	const match = key.match(
+		/^(?:badges|favorites|follows|friends|friendsCount|friendsHidden|friendsRead|profile):(\d+)$/,
+	)
 	return !!match && !keep.has(Number(match[1]))
 }
 
@@ -149,7 +160,7 @@ export const earnedSince = <T extends { id: number }>(
 
 /** A hidden list comes back empty while its count still shows, and must not read as everyone leaving. */
 export const readableList = <K extends number>(list: K[] | null, count: number): K[] | null => {
-	// Someone hidden from a list comes as -1.
+	// Roblox lists some friends as -1.
 	const ids = list?.filter((id) => id > 0) ?? null
 	return ids && !ids.length && count > 0 ? null : ids
 }

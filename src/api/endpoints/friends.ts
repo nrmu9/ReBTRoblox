@@ -16,6 +16,12 @@ import { asUserId, toUserId, type UserId } from "@/api/ids"
 
 const readUserIdItem = (item: unknown): UserId | null => (isRecord(item) ? asUserId(item["id"]) : null)
 
+/** Roblox lists some friends as -1, "Unavailable". They still count as friends. */
+const readListedFriend = (item: unknown): { id: UserId | null } | null => {
+	const id = readUserIdItem(item)
+	return id !== null || (isRecord(item) && item["id"] === -1) ? { id } : null
+}
+
 const FRIENDS = "https://friends.roblox.com/v1"
 
 export type FollowList = "followers" | "followings"
@@ -46,6 +52,14 @@ export const friends = {
 			`${FRIENDS}/users/${p.userId}/friends/find`,
 		query: (p) => ({ limit: p.limit ?? 50, cursor: p.cursor || null }),
 		parse: (json) => readPage(json, readUserIdItem, { items: "PageItems", next: "NextCursor" }),
+	}),
+
+	/** The same list with its "Unavailable" friends, whose id is null. */
+	findListed: defineEndpoint({
+		url: (p: { userId: UserId; cursor?: string; limit?: number }) =>
+			`${FRIENDS}/users/${p.userId}/friends/find`,
+		query: (p) => ({ limit: p.limit ?? 50, cursor: p.cursor || null }),
+		parse: (json) => readPage(json, readListedFriend, { items: "PageItems", next: "NextCursor" }),
 	}),
 
 	follows: defineEndpoint({

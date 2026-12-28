@@ -1,7 +1,8 @@
-import { field, isId, isRecord, num, str } from "@/api/check"
+import { field, isId, isRecord, list, num, str } from "@/api/check"
 import { count, ids, recordOf, type Reader } from "@/platform/pageLocalValues"
 import { openDb } from "@/features/activity/store"
 import type { GroupEntry, ProfileSnapshot } from "@/features/activity/diff"
+import type { ListRead } from "@/features/activity/matching"
 import type { RequestDirection } from "@/features/activity/requestStep"
 import type { Point } from "@/features/activity/samples"
 import { CHECK_KINDS, type UserChecks, type WatchChecks } from "@/features/activity/schedule"
@@ -24,6 +25,10 @@ export interface FavoritesSnapshot {
 	games: Record<string, FavoriteEntry>
 	/** By catalog type, then asset id. */
 	items: Record<string, Record<string, FavoriteEntry>>
+	/** Lists too long to be read whole, as "games" or a catalog type. */
+	cut?: string[]
+	/** Lists that last came back empty while the entries from before are kept. */
+	empty?: string[]
 }
 
 export interface FollowsSnapshot {
@@ -34,6 +39,22 @@ export interface FollowsSnapshot {
 	/** The newest followers, which a long list is checked against. */
 	recentFollowers: UserId[]
 	followings: UserId[] | null
+	/** When each whole list was last read. */
+	followersRead?: ListRead
+	followingsRead?: ListRead
+}
+
+/** What a saved friend list alone doesn't tell. */
+export interface FriendsRead {
+	at: number
+	/** The friend count then, when it was read too. */
+	count?: number
+	/** How many friends were listed as -1. */
+	blanks: number
+	/** Friends known to be behind one of those. */
+	hidden: UserId[]
+	/** Friends logged as added less those lost, since the count was last read. */
+	live?: number
 }
 
 export interface Requests {
@@ -74,6 +95,9 @@ export interface GroupState {
 	shout: string | null
 	shoutAt: string | null
 	games?: number[]
+	/** When `games` was read, and whether there were more. */
+	gamesAt?: number
+	gamesCut?: boolean
 }
 
 export type TrackCheckKey = `game:${number}` | `group:${number}` | `groupGames:${number}`
@@ -108,6 +132,8 @@ export interface FixedState {
 	/** Shared by every account signed in before each had its own. Only ever read, then removed. */
 	requests: Requests
 	keptPass: KeptPass
+	/** Friend changes logged before they could be worked out have been gone through. */
+	pastFriendsNamed: true
 }
 
 /** Keys made from a prefix and an id. */
@@ -123,6 +149,7 @@ export interface TemplateState {
 	[key: `group:${number}`]: GroupState
 	[key: `kept:${number}`]: KeptProfile
 	[key: `friendsHidden:${number}`]: true
+	[key: `friendsRead:${number}`]: FriendsRead
 }
 
 export interface ActivityState extends FixedState, TemplateState {}
@@ -250,6 +277,8 @@ const readProfile: Reader<ProfileSnapshot> = (value) => {
 		avatar,
 		groups,
 		...(wearing ? { wearing } : {}),
+		...(value["bioUnread"] === true ? { bioUnread: true } : {}),
+		...(value["groupsEmpty"] === true ? { groupsEmpty: true } : {}),
 	}
 }
 
@@ -267,9 +296,41 @@ const readFavorite: Reader<FavoriteEntry> = (value) =>
 		: null
 
 const readFavorites: Reader<FavoritesSnapshot> = (value) => {
-	const games = isRecord(value) ? recordOf(readFavorite)(value["games"]) : null
-	const items = isRecord(value) ? recordOf(recordOf(readFavorite))(value["items"]) : null
-	return games && items ? { games, items } : null
+	if (!isRecord(value)) {
+		return null
+	}
+
+	const games = recordOf(readFavorite)(value["games"])
+	const items = recordOf(recordOf(readFavorite))(value["items"])
+	const cut = list(str)(value["cut"])
+	const empty = list(str)(value["empty"])
+
+	return games && items
+		? {
+				games,
+				items,
+				...(cut ? { cut } : {}),
+				...(empty ? { empty } : {}),
+			}
+		: null
+}
+
+const readListRead: Reader<ListRead> = (value) => {
+	const at = num(field(value, "at"))
+	const read = count(field(value, "count"))
+	return at !== null && read !== null ? { at, count: read } : null
+}
+
+const readFriendsRead: Reader<FriendsRead> = (value) => {
+	const at = num(field(value, "at"))
+	const blanks = count(field(value, "blanks"))
+	const hidden = asUserIds(field(value, "hidden"))
+	const total = count(field(value, "count"))
+	const live = num(field(value, "live"))
+
+	return at !== null && blanks !== null && hidden
+		? { at, blanks, hidden, ...(total === null ? {} : { count: total }), ...(live ? { live } : {}) }
+		: null
 }
 
 const readFollows: Reader<FollowsSnapshot> = (value) => {
@@ -282,13 +343,23 @@ const readFollows: Reader<FollowsSnapshot> = (value) => {
 	const followers = nullable(value["followers"], asUserIds)
 	const recentFollowers = asUserIds(value["recentFollowers"])
 	const followings = nullable(value["followings"], asUserIds)
+	const followersRead = readListRead(value["followersRead"])
+	const followingsRead = readListRead(value["followingsRead"])
 
 	return followersCount !== null &&
 		followingsCount !== null &&
 		followers !== undefined &&
 		recentFollowers &&
 		followings !== undefined
-		? { followersCount, followingsCount, followers, recentFollowers, followings }
+		? {
+				followersCount,
+				followingsCount,
+				followers,
+				recentFollowers,
+				followings,
+				...(followersRead ? { followersRead } : {}),
+				...(followingsRead ? { followingsRead } : {}),
+			}
 		: null
 }
 
@@ -321,13 +392,23 @@ const readGroup: Reader<GroupState> = (value) => {
 	const shout = nullable(value["shout"], str)
 	const shoutAt = nullable(value["shoutAt"], str)
 	const games = optional(value["games"], ids)
+	const gamesAt = num(value["gamesAt"])
+	const gamesCut = value["gamesCut"]
 
 	return isString(name) &&
 		isString(description) &&
 		shout !== undefined &&
 		shoutAt !== undefined &&
 		games !== null
-		? { name, description, shout, shoutAt, ...(games ? { games } : {}) }
+		? {
+				name,
+				description,
+				shout,
+				shoutAt,
+				...(games ? { games } : {}),
+				...(gamesAt !== null ? { gamesAt } : {}),
+				...(typeof gamesCut === "boolean" ? { gamesCut } : {}),
+			}
 		: null
 }
 
@@ -386,6 +467,7 @@ const FIXED: { [K in keyof FixedState]: Reader<FixedState[K]> } = {
 	presenceMoved: (value) => (value === true ? true : null),
 	requests: readRequests,
 	keptPass: readKeptPass,
+	pastFriendsNamed: (value) => (value === true ? true : null),
 }
 
 /** By prefix. No prefix may start another. */
@@ -401,6 +483,7 @@ const TEMPLATES: Array<[prefix: string, read: Reader<unknown>]> = [
 	["group:", readGroup satisfies Reader<ActivityState[`group:${number}`]>],
 	["kept:", readKept satisfies Reader<ActivityState[`kept:${number}`]>],
 	["friendsHidden:", ((value) => (value === true ? true : null)) satisfies Reader<true>],
+	["friendsRead:", readFriendsRead satisfies Reader<ActivityState[`friendsRead:${number}`]>],
 ]
 
 const readerOf = <K extends StateKey>(key: K): Reader<ActivityState[K]> | undefined => {
@@ -429,6 +512,13 @@ export const setStates = async (values: Partial<ActivityState>): Promise<void> =
 	}
 
 	await tx.committed()
+}
+
+/** One value to save along with others. Keeps the value checked against its key. */
+export const stateOf = <K extends StateKey>(key: K, value: ActivityState[K]): Partial<ActivityState> => {
+	const states: Partial<ActivityState> = {}
+	states[key] = value
+	return states
 }
 
 export const setState = async <K extends StateKey>(key: K, value: ActivityState[K]): Promise<void> => {

@@ -7,12 +7,13 @@ import { everyMinute } from "@/platform/everyMinute"
 import { must } from "@/util"
 import { awakeDelay } from "@/features/activity/awake"
 import { pruneOlder } from "@/features/activity/requestStep"
-import { announceChange, isFull, newestFirst, openDb } from "@/features/activity/store"
+import { changeEvents, sinceLook, writeLog } from "@/features/activity/write"
+import { announceChange, getEvents, isFull, newestFirst, openDb } from "@/features/activity/store"
 import { keep } from "@/features/activity/kept"
-import type { ActivityEvent, PeopleKind, ProfileChange } from "@/features/activity/events"
+import type { ActivityEvent, PeopleEvent, PeopleKind, ProfileChange } from "@/features/activity/events"
 import {
-	deleteState,
 	getState,
+	stateOf,
 	setState,
 	setStates,
 	type FavoriteEntry,
@@ -20,14 +21,20 @@ import {
 	type FollowsSnapshot,
 	type StateKey,
 } from "@/features/activity/state"
-import { compareFriendList, compareRequests } from "@/features/activity/friends"
+import {
+	compareFriendList,
+	compareRequests,
+	nameFromOthers,
+	namePastFriends,
+} from "@/features/activity/friends"
+import { placeOnSteps, stepsAfter, type ListRead, type Placed } from "@/features/activity/matching"
 import { bannedAmong, namesFor, removedBecause, userNames } from "@/features/activity/users"
 import { recordPresences } from "@/features/activity/presence"
 import { isLive, latestPresence } from "@/features/activity/presenceDb"
 import { SETTINGS } from "@/platform/settings"
 import type { FollowList } from "@/api/endpoints/friends"
 import type { ListedGame } from "@/api/endpoints/games"
-import { BATCH, chunks, friendIdsOf, friendListHidden, getPresences, getUsers } from "@/api/helpers"
+import { BATCH, chunks, friendListHidden, friendListOf, getPresences, getUsers } from "@/api/helpers"
 import { forceTrackedCheck } from "@/features/activity/tracked"
 import { listIds, watchedIds } from "@/features/activity/lists"
 import { contentScript } from "@/platform/messaging"
@@ -66,6 +73,12 @@ const REFRESH_FAVORITES_OLDER = 60 * 60e3
 
 // Longer followers lists only have their top checked. Reading them whole is too much.
 const FULL_FOLLOW_LIST = 1000
+
+/** Set when the last answer was hours ago. */
+type Since = { from?: number }
+
+/** `every` is how often it normally runs. */
+type Check = (userId: UserId, since: Since, every: number) => Promise<boolean>
 
 const wearingOf = (userId: UserId): Promise<number[] | null> => orNull(api.avatar.wearing({ userId }))
 
@@ -111,6 +124,7 @@ const profileOf = async (userId: UserId): Promise<{ snapshot: ProfileSnapshot; n
 				{ name: entry.group.name, role: entry.role.name, rank: entry.role.rank },
 			]),
 		),
+		...(profile ? {} : { bioUnread: true }),
 	}
 
 	return { snapshot, names: about?.nameHistory ?? [] }
@@ -119,11 +133,10 @@ const profileOf = async (userId: UserId): Promise<{ snapshot: ProfileSnapshot; n
 // When Roblox stopped sending bios with users, each one logged as cleared.
 const FALSE_CLEARS_SINCE = Date.UTC(2026, 11, 1)
 
-/** Removes that clear once the bio is read again, and gives the bio it had. */
-const undoFalseClear = async (userId: UserId): Promise<string | null> => {
+/** That clear and the bio it had, for one whose bio is read again. */
+const falseClear = async (userId: UserId): Promise<{ id: number; bio: string } | null> => {
 	const db = await openDb()
-	const tx = db.transaction("events", "readwrite")
-	const index = tx.store("events").index("userKind")
+	const index = db.transaction("events").store("events").index("userKind")
 	const events = await index.getAll(
 		IDBKeyRange.bound(
 			[userId, "profileChanged", FALSE_CLEARS_SINCE],
@@ -133,30 +146,16 @@ const undoFalseClear = async (userId: UserId): Promise<string | null> => {
 	const last = newestFirst(events).find(
 		(event) => event.kind === "profileChanged" && event.field === "description",
 	)
-	const cleared =
-		last?.kind === "profileChanged" &&
+
+	return last?.kind === "profileChanged" &&
 		last.field === "description" &&
 		last.after === "" &&
 		last.id !== undefined
-			? last
-			: null
-
-	if (cleared?.id !== undefined) {
-		tx.store("events").delete(cleared.id)
-	}
-
-	await tx.committed()
-	return cleared?.before ?? null
+		? { id: last.id, bio: last.before }
+		: null
 }
 
-const compareProfile = async (userId: UserId, before: ProfileSnapshot, after: ProfileSnapshot) => {
-	const worn = wearingDiff(before, after)
-	const names = worn ? await itemNames([...worn.added, ...worn.removed]) : undefined
-
-	await logChanges(userId, profileChanges(before, after, names))
-}
-
-const checkProfile = async (userId: UserId) => {
+const checkProfile = async (userId: UserId, since: Since) => {
 	const read = await profileOf(userId)
 
 	if (!read) {
@@ -174,13 +173,27 @@ const checkProfile = async (userId: UserId) => {
 	// A hidden bio reads as none, so a bio is never logged as removed.
 	after.description = bio || before?.description || ""
 
-	if (before && !before.description && bio) {
-		const restored = await undoFalseClear(userId)
+	if (before?.bioUnread) {
+		before.description = bio
+	} else if (before) {
+		delete after.bioUnread
+	}
 
-		if (restored !== null) {
-			before.description = restored
-			announceChange([userId])
-		}
+	// Leaving every community at once is only believed the second time.
+	if (
+		before &&
+		!Object.keys(after.groups).length &&
+		Object.keys(before.groups).length &&
+		!before.groupsEmpty
+	) {
+		after.groups = before.groups
+		after.groupsEmpty = true
+	}
+
+	const cleared = before && !before.description && bio ? await falseClear(userId) : null
+
+	if (before && cleared) {
+		before.description = cleared.bio
 	}
 
 	// What they wear is read only when the avatar looks different, and once to start from.
@@ -192,11 +205,18 @@ const checkProfile = async (userId: UserId) => {
 		after.wearing = wearing
 	}
 
-	// An avatar that failed to render keeps the last one, so it isn't seen as changed twice.
-	await setState(`profile:${userId}`, { ...after, avatar: after.avatar ?? before?.avatar ?? null })
+	const worn = before ? wearingDiff(before, after) : null
+	const itemsNamed = worn ? await itemNames([...worn.added, ...worn.removed]) : undefined
+	const changes = before ? profileChanges(before, after, itemsNamed) : []
 
-	if (before) {
-		await compareProfile(userId, before, after)
+	await writeLog(changeEvents(userId, Date.now(), changes, since), {
+		// An avatar that failed to render keeps the last one, so it isn't seen as changed twice.
+		states: stateOf(`profile:${userId}`, { ...after, avatar: after.avatar ?? before?.avatar ?? null }),
+		drop: cleared ? [cleared.id] : [],
+	})
+
+	if (cleared) {
+		announceChange([userId])
 	}
 
 	return true
@@ -250,18 +270,19 @@ const checkBadges = async (userId: UserId) => {
 		placeId: badge.awarder ? toPlaceId(badge.awarder.id) : null,
 	}))
 
-	if (!badges?.length) {
+	const before = await getState(`badges:${userId}`)
+
+	if (!badges || (!badges.length && before)) {
 		return !!page
 	}
 
-	const before = await getState(`badges:${userId}`)
 	const now = Date.now()
 	const ids = badges.map((badge) => badge.id)
-	const save = () => setState(`badges:${userId}`, { ids, checkedAt: now })
+	const states = stateOf(`badges:${userId}`, { ids, checkedAt: now })
 	const fresh = before ? listDiff(before.ids, ids).added : []
 
 	if (!before || !fresh.length || (await isFull())) {
-		await save()
+		await writeLog([], { states })
 		return true
 	}
 
@@ -272,27 +293,19 @@ const checkBadges = async (userId: UserId) => {
 		return false
 	}
 
-	await save()
-
 	const awardedAt = new Map<number, number>(
 		dates.map((entry) => [entry.badgeId, Date.parse(entry.awardedDate)]),
 	)
 
 	const earned = earnedSince(badges, before.ids, awardedAt, before.checkedAt)
 
-	if (!earned.length) {
-		return true
-	}
-
 	const placeIds = [...new Set(earned.map((badge) => badge.placeId).filter((id): id is PlaceId => !!id))]
 	const gameNames = new Map((await placeDetails.list(placeIds)).map((place) => [place.placeId, place.name]))
 
-	const db = await openDb()
-	const tx = db.transaction("events", "readwrite")
-
-	for (const badge of earned) {
+	const events = earned.map((badge): ActivityEvent => {
 		const placeId = badge.placeId
-		const event: ActivityEvent = {
+
+		return {
 			userId,
 			at: must(awardedAt.get(badge.id), "award date"),
 			exact: true,
@@ -304,98 +317,40 @@ const checkBadges = async (userId: UserId) => {
 				...(placeId ? { placeId, gameName: gameNames.get(placeId) } : {}),
 			},
 		}
+	})
 
-		tx.store("events").add(event)
-	}
-
-	await tx.committed()
-	announceChange([userId])
+	await writeLog(events, { states })
 	return true
 }
 
-const logChanges = async (userId: UserId, changes: ProfileChange[]) => {
-	if (!changes.length || (await isFull())) {
-		return
-	}
-
-	const at = Date.now()
-	const db = await openDb()
-	const tx = db.transaction("events", "readwrite")
-
-	for (const change of changes) {
-		tx.store("events").add({ userId, at, kind: "profileChanged", ...change })
-	}
-
-	await tx.committed()
-	announceChange([userId])
-}
-
 // Catalog types the profile's favorites list offers. Places are read as games instead.
-const FAVORITE_TYPES = [8, 24, 3, 13, 18, 19, 17, 40, 10, 12, 38, 11, 2]
+const FAVORITE_TYPES = [8, 24, 3, 13, 18, 19, 17, 40, 10, 12, 38, 11, 2].map(String)
 const FAVORITE_GAME_PAGES = 5
 const FAVORITE_ITEM_PAGES = 3
 
 const favoriteGame = ({ name, rootPlace }: ListedGame): FavoriteEntry =>
 	rootPlace ? { name, placeId: rootPlace.id } : { name }
 
+type Favorites = Record<string, FavoriteEntry>
+
 /** A list that fails to load keeps what was seen, so it never reads as all unfavorited. */
-const checkFavorites = async (userId: UserId) => {
+const checkFavorites: Check = async (userId, since) => {
 	const before = await getState(`favorites:${userId}`)
-	const after: FavoritesSnapshot = { games: before?.games ?? {}, items: { ...before?.items } }
+	const cut = new Set<string>()
+	const empty = new Set<string>()
+	const now = Date.now()
+	const events: ActivityEvent[] = []
 
-	// Lists that filled every page read, so they were cut off at the bottom.
-	const capped = new Set<string>()
-
-	const games = await pages(
-		api.games.favorites,
-		{ userId, limit: 100, sortOrder: "Desc" },
-		{ maxPages: FAVORITE_GAME_PAGES },
-	)
-
-	if (games) {
-		after.games = Object.fromEntries(games.map((game) => [String(game.id), favoriteGame(game)]))
-
-		if (games.length >= FAVORITE_GAME_PAGES * 100) {
-			capped.add("games")
-		}
-	}
-
-	for (const type of FAVORITE_TYPES) {
-		const items = await pages(
-			api.catalog.favorites,
-			{ userId, assetType: type, limit: 100 },
-			{ maxPages: FAVORITE_ITEM_PAGES },
-		)
-
-		if (items) {
-			after.items[type] = Object.fromEntries(
-				items.map((item) => [String(item.id), { name: item.name }]),
-			)
-
-			if (items.length >= FAVORITE_ITEM_PAGES * 100) {
-				capped.add(String(type))
-			}
-		}
-	}
-
-	await setState(`favorites:${userId}`, after)
-
-	if (!before) {
-		return games !== null
-	}
-
-	const changes: ProfileChange[] = []
-
-	const compare = (
-		kind: "game" | "item",
-		was: Record<string, FavoriteEntry>,
-		now: Record<string, FavoriteEntry>,
-		cut: boolean,
-	) => {
-		const { added, removed } = favoriteDiff(Object.keys(was), Object.keys(now), cut)
+	const compare = (key: string, was: Favorites, shown: Favorites, order: string[]) => {
+		const changes: ProfileChange[] = []
+		const kind = key === "games" ? "game" : "item"
+		const nowCut = cut.has(key)
+		// Older snapshots don't say whether they were cut off.
+		const wasCut = before?.cut?.includes(key) ?? nowCut
+		const { added, removed } = favoriteDiff(Object.keys(was), order, { wasCut, nowCut })
 
 		for (const id of added) {
-			const entry = now[id]
+			const entry = shown[id]
 
 			if (entry) {
 				changes.push({ field: "favoriteAdded", after: { kind, id: Number(id), ...entry } })
@@ -409,18 +364,87 @@ const checkFavorites = async (userId: UserId) => {
 				changes.push({ field: "favoriteRemoved", before: { kind, id: Number(id), ...entry } })
 			}
 		}
+
+		events.push(...changeEvents(userId, now, changes, since))
 	}
 
-	compare("game", before.games, after.games, capped.has("games"))
+	/** The list to save. `was` is missing when there is nothing to compare with yet. */
+	const settle = (
+		key: string,
+		was: Favorites | undefined,
+		read: Array<[id: string, FavoriteEntry]> | null,
+	): Favorites | undefined => {
+		// Unfavoriting everything at once is only believed the second time.
+		const doubted =
+			read?.length === 0 && was && Object.keys(was).length > 0 && !before?.empty?.includes(key)
+
+		if (!read || doubted) {
+			if (before?.cut?.includes(key)) {
+				cut.add(key)
+			}
+
+			if (doubted || before?.empty?.includes(key)) {
+				empty.add(key)
+			}
+
+			return was
+		}
+
+		const shown = Object.fromEntries(read)
+
+		if (was) {
+			compare(
+				key,
+				was,
+				shown,
+				read.map(([id]) => id),
+			)
+		}
+
+		return shown
+	}
+
+	const games = await pages(
+		api.games.favorites,
+		{ userId, limit: 100, sortOrder: "Desc" },
+		{ maxPages: FAVORITE_GAME_PAGES, onCut: () => cut.add("games") },
+	)
+
+	// Without a first list to compare with, the next one would all look new.
+	if (!before && !games) {
+		return false
+	}
+
+	const after: FavoritesSnapshot = {
+		games:
+			settle(
+				"games",
+				before?.games,
+				games && games.map((game) => [String(game.id), favoriteGame(game)]),
+			) ?? {},
+		items: {},
+	}
 
 	for (const type of FAVORITE_TYPES) {
-		// A type first read now has nothing to compare against.
-		if (before.items[type]) {
-			compare("item", before.items[type], after.items[type] ?? {}, capped.has(String(type)))
+		const items = await pages(
+			api.catalog.favorites,
+			{ userId, assetType: Number(type), limit: 100 },
+			{ maxPages: FAVORITE_ITEM_PAGES, onCut: () => cut.add(type) },
+		)
+		const list = settle(
+			type,
+			before?.items[type],
+			items && items.map((item) => [String(item.id), { name: item.name }]),
+		)
+
+		if (list) {
+			after.items[type] = list
 		}
 	}
 
-	await logChanges(userId, changes)
+	await writeLog(events, {
+		states: stateOf(`favorites:${userId}`, { ...after, cut: [...cut], empty: [...empty] }),
+	})
 	return games !== null
 }
 
@@ -428,7 +452,9 @@ const checkFavorites = async (userId: UserId) => {
 const followList = (userId: UserId, list: FollowList, maxPages: number): Promise<UserId[] | null> =>
 	pages(api.friends.follows, { userId, list }, { maxPages })
 
-const checkFollows = async (userId: UserId) => {
+type PersonFound = [kind: PeopleKind, id: UserId, placed: Partial<Placed>]
+
+const checkFollows: Check = async (userId, since, every) => {
 	const [followersCount, followingsCount] = await Promise.all([
 		orNull(api.friends.count({ userId, list: "followers" })),
 		orNull(api.friends.count({ userId, list: "followings" })),
@@ -448,18 +474,26 @@ const checkFollows = async (userId: UserId) => {
 			? readableList(await followList(userId, "followings", 10), followingsCount)
 			: null
 
+	const checkedAt = Date.now()
 	const before = await getState(`follows:${userId}`)
+	const readOf = (list: UserId[] | null, count: number, was: ListRead | undefined) =>
+		list ? { at: checkedAt, count } : was
+	const followersRead = readOf(fullFollowers ? followers : null, followersCount, before?.followersRead)
+	const followingsRead = readOf(followings, followingsCount, before?.followingsRead)
 	const after: FollowsSnapshot = {
 		followersCount,
 		followingsCount,
 		followers: fullFollowers ? (followers ?? before?.followers ?? null) : null,
 		recentFollowers: followers?.slice(0, 200) ?? before?.recentFollowers ?? [],
 		followings: followings ?? (followingsCount <= FULL_FOLLOW_LIST ? (before?.followings ?? null) : null),
+		...(followersRead ? { followersRead } : {}),
+		...(followingsRead ? { followingsRead } : {}),
 	}
 
-	await setState(`follows:${userId}`, after)
+	const states = stateOf(`follows:${userId}`, after)
 
 	if (!before) {
+		await writeLog([], { states })
 		return true
 	}
 
@@ -473,34 +507,57 @@ const checkFollows = async (userId: UserId) => {
 		counts.push({ field: "followings", before: before.followingsCount, after: followingsCount })
 	}
 
-	await logChanges(userId, counts)
+	// Nothing would be logged, so nobody needs a name.
+	if (await isFull()) {
+		await writeLog([], { states })
+		return true
+	}
 
-	const people: Array<[PeopleKind, UserId]> = []
+	const people: PersonFound[] = []
 
-	const diff = (was: UserId[], now: UserId[], added: PeopleKind, removed: PeopleKind) => {
+	const diff = async (list: FollowList, was: UserId[], now: UserId[]) => {
 		const change = listDiff(was, now)
-		people.push(...change.added.map((id): [PeopleKind, UserId] => [added, id]))
-		people.push(...change.removed.map((id): [PeopleKind, UserId] => [removed, id]))
+		const read = list === "followers" ? before.followersRead : before.followingsRead
+		const [added, removed] =
+			list === "followers"
+				? (["followerAdded", "followerRemoved"] as const)
+				: (["followingAdded", "followingRemoved"] as const)
+
+		// Counts that changed while the list wouldn't load say when these were.
+		const past =
+			read && (change.added.length || change.removed.length)
+				? stepsAfter(await getEvents(userId, ["profileChanged"], read.at), list, read)
+				: []
+		const steps = [
+			...past,
+			...counts.flatMap((count) =>
+				count.field === list
+					? [{ at: checkedAt, before: count.before, after: count.after, ...since }]
+					: [],
+			),
+		]
+		const placed = past.length ? placeOnSteps(steps, change.added.length, change.removed.length) : null
+		const unread = read ? sinceLook(read.at, checkedAt, every) : since
+
+		people.push(...change.added.map((id): PersonFound => [added, id, placed?.joined ?? unread]))
+		people.push(...change.removed.map((id): PersonFound => [removed, id, placed?.left ?? unread]))
 	}
 
 	if (followers && before.followers && after.followers) {
-		diff(before.followers, after.followers, "followerAdded", "followerRemoved")
+		await diff("followers", before.followers, after.followers)
 	} else if (followers && before.recentFollowers.length) {
 		// Only the top of a long list is read. Leaving cannot be seen this way.
 		people.push(
-			...newAtTop(before.recentFollowers, followers).map((id): [PeopleKind, UserId] => [
+			...newAtTop(before.recentFollowers, followers).map((id): PersonFound => [
 				"followerAdded",
 				id,
+				since,
 			]),
 		)
 	}
 
 	if (followings && before.followings) {
-		diff(before.followings, followings, "followingAdded", "followingRemoved")
-	}
-
-	if (!people.length || (await isFull())) {
-		return true
+		await diff("followings", before.followings, followings)
 	}
 
 	const names = await userNames(people.map(([, id]) => id))
@@ -509,29 +566,26 @@ const checkFollows = async (userId: UserId) => {
 		names,
 		people.filter(([kind]) => isRemoval(kind)).map(([, id]) => id),
 	)
-	const at = Date.now()
-	const db = await openDb()
-	const tx = db.transaction("events", "readwrite")
-
-	for (const [kind, otherId] of people) {
+	const eventOf = ([kind, otherId, placed]: PersonFound): PeopleEvent => {
 		const why = isRemoval(kind) ? removedBecause(names, banned, otherId) : undefined
-		tx.store("events").add({
+
+		return {
 			userId,
-			at,
+			at: checkedAt,
 			kind,
 			otherId,
 			...(why ? { field: why } : {}),
 			...namesFor(names, otherId),
-		})
+			...placed,
+		}
 	}
 
-	await tx.committed()
-	announceChange([userId])
+	await writeLog([...changeEvents(userId, checkedAt, counts, since), ...people.map(eventOf)], { states })
 	return true
 }
 
 /** Only a list seen before counts, as someone may have hidden it before being watched. */
-const compareHidden = async (userId: UserId, hidden: boolean) => {
+const compareHidden = async (userId: UserId, hidden: boolean, since: Since) => {
 	const key = `friendsHidden:${userId}` as const
 	const wasHidden = (await getState(key)) === true
 
@@ -539,36 +593,44 @@ const compareHidden = async (userId: UserId, hidden: boolean) => {
 		return
 	}
 
-	if (hidden) {
-		await setState(key, true)
-	} else {
-		await deleteState(key)
-	}
-
-	await logChanges(userId, [{ field: "friendsHidden", before: wasHidden, after: hidden }])
+	await writeLog(
+		changeEvents(
+			userId,
+			Date.now(),
+			[{ field: "friendsHidden", before: wasHidden, after: hidden }],
+			since,
+		),
+		hidden ? { states: stateOf(key, true) } : { forget: [key] },
+	)
 }
 
-const checkFriends = async (userId: UserId) => {
-	const [ids, total] = await Promise.all([
-		friendIdsOf(userId),
+const checkFriends: Check = async (userId, since, every) => {
+	const [list, total] = await Promise.all([
+		friendListOf(userId),
 		orNull(api.friends.count({ userId, list: "friends" })),
 	])
-	const readable = ids && readableList(ids, total ?? 0)
-	const shown = readable ? await compareFriendList(userId, readable) : null
+	const isOwn = userId === ownUserId
+	// A list of only "Unavailable" friends still loaded.
+	const readable = list && (list.blanks ? list.ids : readableList(list.ids, total ?? 0))
+	const before = await getState(`friendsCount:${userId}`)
+
+	if (list && readable) {
+		await compareFriendList(userId, { list, isOwn, before, total, since, every })
+	}
 
 	if (readable && userId !== ownUserId) {
 		await keep(userId, { friends: readable })
 	}
 
-	if (userId !== ownUserId && ids) {
-		await compareHidden(userId, false)
+	if (userId !== ownUserId && list) {
+		await compareHidden(userId, false, since)
 	} else if (
 		userId !== ownUserId &&
 		total !== null &&
 		!(await getState(`profile:${userId}`))?.isBanned &&
 		(await friendListHidden(userId))
 	) {
-		await compareHidden(userId, true)
+		await compareHidden(userId, true, since)
 	}
 
 	// Only Firefox has a live connection. On Chrome nothing else compares the user's own requests.
@@ -576,20 +638,24 @@ const checkFriends = async (userId: UserId) => {
 		await compareRequests(userId)
 	}
 
-	if (total !== null) {
-		const before = await getState(`friendsCount:${userId}`)
-		await setState(`friendsCount:${userId}`, total)
+	if (total !== null && !readable) {
+		await writeLog(
+			countNotShown(before, total, null) && before !== undefined
+				? changeEvents(userId, Date.now(), [{ field: "friends", before, after: total }], since)
+				: [],
+			{ states: stateOf(`friendsCount:${userId}`, total) },
+		)
 
-		if (before !== undefined && countNotShown(before, total, shown)) {
-			await logChanges(userId, [{ field: "friends", before, after: total }])
+		if (!isOwn) {
+			await nameFromOthers(userId, total)
 		}
 	}
 
-	return !!ids || total !== null
+	return !!list || total !== null
 }
 
 /** Each says whether Roblox answered, so a failed one doesn't read as checked. */
-const CHECKS: Record<CheckKind, (userId: UserId) => Promise<boolean>> = {
+const CHECKS: Record<CheckKind, Check> = {
 	friends: checkFriends,
 	profile: checkProfile,
 	badges: checkBadges,
@@ -671,7 +737,8 @@ const runCheck = async (log: CheckLog, userId: UserId, kind: CheckKind, check = 
 	const at = (checks[kind] = Date.now())
 
 	await setState("watchChecks", log.due)
-	const answered = await check(userId)
+	const every = intervalsFor(null, factorOf("user", userId))[kind]
+	const answered = await check(userId, sinceLook(log.answered[userId]?.[kind], at, every), every)
 
 	if (turnedAwayCount() === turnedAway) {
 		if (answered) {
@@ -980,6 +1047,10 @@ export const startWatching = (): void => {
 			void saveProgress({ ...progress, running: false })
 		}
 	})
+
+	void settingsLoaded()
+		.then(() => namePastFriends(watchedIds()))
+		.catch((err) => console.warn("[btr] could not name past friends", err))
 
 	SETTINGS.load(() => {
 		void tick()

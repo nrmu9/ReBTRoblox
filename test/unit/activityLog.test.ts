@@ -1,0 +1,32 @@
+import { test } from "node:test"
+import assert from "node:assert/strict"
+import { readEvent, type ActivityEvent } from "@/features/activity/events"
+import { placeOnSteps } from "@/features/activity/matching"
+import { sinceLook } from "@/features/activity/write"
+
+const HOUR = 3600e3
+
+const event = (values: Record<string, unknown>): ActivityEvent => {
+	const read = readEvent({ userId: 1, at: 0, kind: "profileChanged", ...values })
+
+	if (!read) {
+		throw new Error("not an event")
+	}
+
+	return read
+}
+
+const followers = (at: number, before: number, after: number, more = {}) =>
+	event({ at, field: "followers", before, after, ...more })
+
+test("a change says how early it could have been only after a long gap", () => {
+	assert.deepEqual(sinceLook(0, 2 * HOUR), {})
+	assert.deepEqual(sinceLook(0, 60 * HOUR), { from: 0 })
+	assert.deepEqual(sinceLook(undefined, 60 * HOUR), {})
+	assert.deepEqual(sinceLook(0, 5 * HOUR, 4 * HOUR), {}, "checks slowed down to every four hours")
+	assert.deepEqual(sinceLook(0, 9 * HOUR, 4 * HOUR), { from: 0 })
+	assert.equal(followers(5, 1, 2, { from: 3 }).from, 3, "kept when stored")
+
+	const step = { id: 1, at: 60 * HOUR, before: 2, after: 1, from: 5 }
+	assert.deepEqual(placeOnSteps([step], 0, 1)?.left, { at: 60 * HOUR, from: 5, workedOut: true })
+})

@@ -3,18 +3,56 @@ import type { FriendAction } from "@/platform/messages"
 import { delay } from "@/util"
 import { readChicagoTime } from "@/util/date"
 import { DAY } from "@/util/time"
-import { friendDiff } from "@/features/activity/diff"
+import { countNotShown, friendDiff } from "@/features/activity/diff"
 import { pruneReceived, requestStep, withFriendChange } from "@/features/activity/requestStep"
-import { friendIdsOf } from "@/api/helpers"
-import { bannedAmong, namesFor, removedBecause, userNames } from "@/features/activity/users"
+import { friendIdsOf, friendListHidden, inBatches, type FriendList } from "@/api/helpers"
+import {
+	friendsFromOthers,
+	pastMatches,
+	placeOnSteps,
+	sortFriends,
+	stepsAfter,
+	stepsOf,
+	type CountStep,
+	type Placed,
+} from "@/features/activity/matching"
+import {
+	bannedAmong,
+	isGone,
+	namesFor,
+	removedBecause,
+	userNames,
+	type UserNames,
+} from "@/features/activity/users"
 import { queueUnfriendAlerts } from "@/features/activity/unfriendAlert"
-import { announceChange, isFull, openDb } from "@/features/activity/store"
-import type { PeopleEvent, PeopleKind, PeopleReason } from "@/features/activity/events"
-import { deleteState, getState, setState, type Requests, type StateKey } from "@/features/activity/state"
+import { changeEvents, sinceLook, writeLog, type AlongWith } from "@/features/activity/write"
+import { announceChange, getEvents, isFull, openDb } from "@/features/activity/store"
+import type { ActivityEvent, PeopleEvent, PeopleKind, PeopleReason } from "@/features/activity/events"
+import {
+	getState,
+	setState,
+	stateOf,
+	type ActivityState,
+	type FriendsRead,
+	type Requests,
+	type StateKey,
+} from "@/features/activity/state"
 import { api, orNull, pages } from "@/api"
 import { toUserId, type UserId } from "@/api/ids"
 
 const listKey = (userId: UserId) => `friends:${userId}` as const
+const readKey = (userId: UserId) => `friendsRead:${userId}` as const
+
+const listStates = (userId: UserId, ids: UserId[], read: FriendsRead | undefined): Partial<ActivityState> => {
+	const states: Partial<ActivityState> = {}
+	states[listKey(userId)] = ids
+
+	if (read) {
+		states[readKey(userId)] = read
+	}
+
+	return states
+}
 
 // One at a time, as Roblox can send a pair of notifications for one unfriending.
 let queue: Promise<unknown> = Promise.resolve()
@@ -25,76 +63,265 @@ const inOrder = <T>(task: () => Promise<T>): Promise<T> => {
 	return run
 }
 
-/** `field` says who did it, when that is known. */
-const log = async (
-	userId: UserId,
-	added: UserId[],
-	removed: UserId[],
-	exact: boolean,
-	field?: PeopleReason | null,
-) => {
-	if (!added.length && !removed.length) {
+interface PersonChange extends Partial<Placed> {
+	kind: Extract<PeopleKind, "friendAdded" | "friendRemoved" | "friendHidden" | "friendShown">
+	otherId: UserId
+	field?: PeopleReason | null | undefined
+}
+
+interface Recorded {
+	exact?: boolean
+	names?: UserNames
+	/** Count changes these people were. */
+	steps?: readonly CountStep[]
+	/** Count changes nobody could be named for. */
+	counts?: ActivityEvent[]
+	states?: Partial<ActivityState>
+	forget?: StateKey[]
+}
+
+const DROPS: readonly PeopleKind[] = ["friendRemoved", "friendHidden"]
+
+const record = async (userId: UserId, changes: PersonChange[], also: Recorded = {}): Promise<void> => {
+	const { states = {}, forget = [] } = also
+
+	// Nothing would be logged, so nobody needs a name.
+	if (await isFull()) {
+		await writeLog([], { states, forget })
 		return
 	}
 
-	// Comes before the size check, as a full history stops the log but not the alert.
-	const theirs = removed.filter((otherId) => !["unfriend", "block"].includes(recentOwn(otherId) ?? ""))
+	const names = also.names ?? (await userNames(changes.map((change) => change.otherId)))
+	// A ban or deletion matters more than who was thought to end it.
+	const drops = changes.filter((change) => DROPS.includes(change.kind) && change.field !== "you")
+	const banned = drops.length
+		? await bannedAmong(
+				names,
+				drops.map((change) => change.otherId),
+			)
+		: new Set<UserId>()
+	const now = Date.now()
+
+	const found = changes.map(({ kind, otherId, field, at = now, from, workedOut }): PeopleEvent => {
+		const why =
+			(DROPS.includes(kind) && field !== "you" && removedBecause(names, banned, otherId)) || field
+
+		return {
+			userId,
+			at,
+			kind,
+			otherId,
+			...(also.exact ? { exact: true } : {}),
+			...(why ? { field: why } : {}),
+			...(workedOut ? { workedOut } : {}),
+			...(from === undefined ? {} : { from }),
+			...namesFor(names, otherId),
+		}
+	})
+
+	await writeLog([...found, ...(also.counts ?? [])], {
+		states,
+		forget,
+		named: (also.steps ?? []).flatMap((step) => step.id ?? []),
+	})
+}
+
+const alertLost = async (userId: UserId, lost: readonly UserId[], field?: PeopleReason | null) => {
+	const theirs = lost.filter((otherId) => !["unfriend", "block"].includes(recentOwn(otherId) ?? ""))
 
 	await queueUnfriendAlerts(userId, theirs, field).catch((err) =>
 		console.warn("[btr] could not queue unfriend alerts", err),
 	)
+}
 
-	if (await isFull()) {
-		return
+const people = (
+	kind: PersonChange["kind"],
+	ids: readonly UserId[],
+	more: Omit<PersonChange, "kind" | "otherId"> = {},
+): PersonChange[] => ids.map((otherId) => ({ kind, otherId, ...more }))
+
+const STATUS_BATCH = 50
+const MOST_ASKED = 10
+
+/** Of friends missing from a list, those most likely listed as -1 rather than gone. */
+const likelyHidden = async (userId: UserId, isOwn: boolean, ids: UserId[]): Promise<UserId[]> => {
+	if (isOwn) {
+		const found = await inBatches(ids, STATUS_BATCH, (batch) =>
+			orNull(api.friends.statuses({ userId, userIds: batch })),
+		)
+		return found.filter((entry) => entry.status === "Friends").map((entry) => entry.id)
 	}
 
-	const names = await userNames([...added, ...removed])
-	// A ban or deletion takes them off every list, which matters more than who was thought to end it.
-	const banned = removed.length && field !== "you" ? await bannedAmong(names, removed) : new Set<UserId>()
-	const at = Date.now()
-	const db = await openDb()
-	const tx = db.transaction("events", "readwrite")
+	if (ids.length > MOST_ASKED) {
+		return []
+	}
 
-	for (const [kind, ids] of [
-		["friendAdded", added],
-		["friendRemoved", removed],
-	] as const) {
-		for (const otherId of ids) {
-			const why =
-				(kind === "friendRemoved" && field !== "you" && removedBecause(names, banned, otherId)) ||
-				field
-			const event: PeopleEvent = {
-				userId,
-				at,
-				kind,
-				otherId,
-				...(exact ? { exact } : {}),
-				...(why ? { field: why } : {}),
-				...namesFor(names, otherId),
-			}
+	const hidden: UserId[] = []
 
-			tx.store("events").add(event)
+	for (const id of ids) {
+		if (await friendListHidden(id)) {
+			hidden.push(id)
 		}
 	}
 
-	await tx.committed()
-	announceChange([userId])
+	return hidden
 }
 
-/** How many more friends the list shows than last time, or null when there was no last time. */
-const compareNow = async (userId: UserId, allIds: UserId[]): Promise<number | null> => {
-	// Friends someone hides from their list come as -1.
-	const friendIds = allIds.filter((id) => id > 0)
-	const previous = await getState(listKey(userId))
-	await setState(listKey(userId), friendIds)
+/** When the list was hidden, for one saved before the time it was read was kept. */
+const hiddenSince = (events: readonly ActivityEvent[]): number | undefined =>
+	events.find((event) => event.kind === "profileChanged" && event.field === "friendsHidden" && event.after)
+		?.at
 
-	if (!previous) {
-		return null
+const countStepsSince = async (userId: UserId, read: FriendsRead | undefined): Promise<CountStep[]> => {
+	if (read) {
+		return read.count === undefined
+			? []
+			: stepsAfter(await getEvents(userId, ["profileChanged"], read.at), "friends", {
+					at: read.at,
+					count: read.count,
+				})
 	}
 
+	if ((await getState(`friendsHidden:${userId}`)) !== true) {
+		return []
+	}
+
+	const events = await getEvents(userId, ["profileChanged"])
+	const at = hiddenSince(events)
+	return at === undefined ? [] : stepsOf(events, "friends").filter((step) => step.at >= at)
+}
+
+export interface FriendCheck {
+	list: FriendList
+	isOwn: boolean
+	/** The friend count last time and now, when known. */
+	before: number | undefined
+	total: number | null
+	/** Set when the last check was hours ago. */
+	since?: { from?: number }
+	/** How often the list is normally read. */
+	every?: number
+}
+
+const compareNow = async (userId: UserId, check: FriendCheck): Promise<void> => {
+	const { isOwn, before, total, since = {}, every } = check
+	const { ids: friendIds, blanks } = check.list
+	const [previous, read] = await Promise.all([getState(listKey(userId)), getState(readKey(userId))])
+	const at = Date.now()
+	const nowRead = (hidden: UserId[], live = 0): FriendsRead => ({
+		at,
+		blanks,
+		hidden,
+		...(total === null ? { live } : { count: total }),
+	})
+
+	const countStates = total === null ? {} : stateOf(`friendsCount:${userId}`, total)
+	const countEvents = (shown: number | null) =>
+		before !== undefined && total !== null && countNotShown(before, total, shown)
+			? changeEvents(userId, at, [{ field: "friends", before, after: total }], since)
+			: []
+
+	if (!previous) {
+		await writeLog(countEvents(null), {
+			states: { ...listStates(userId, friendIds, nowRead([])), ...countStates },
+		})
+		return
+	}
+
+	const past = await countStepsSince(userId, read)
+	const countThen = read?.count ?? past[0]?.before ?? before
 	const { added, removed } = friendDiff(previous, friendIds)
-	await log(userId, added, removed, false)
-	return added.length - removed.length
+	const names = added.length || removed.length ? await userNames([...added, ...removed]) : new Map()
+
+	const changes = await sortFriends({
+		was: previous,
+		now: friendIds,
+		// Lists saved by older versions left the -1 entries out, but the count had them.
+		blanksWas: read?.blanks ?? (countThen === undefined ? 0 : Math.max(0, countThen - previous.length)),
+		blanksNow: blanks,
+		hidden: read?.hidden ?? [],
+		isGone: (id) => isGone(names, id),
+		likelyHidden: (missing) => likelyHidden(userId, isOwn, missing),
+	})
+
+	const steps: CountStep[] =
+		before !== undefined && total !== null && before !== total
+			? [...past, { at, before, after: total, ...since }]
+			: past
+	const placed =
+		past.length && changes.settled
+			? placeOnSteps(steps, changes.joined.length, changes.left.length)
+			: null
+
+	if (isOwn) {
+		await alertLost(userId, changes.left)
+	}
+
+	const shown = changes.joined.length - changes.left.length + (read?.live ?? 0)
+	// Changes already logged as counts were not in this check.
+	const shownNow = shown - past.reduce((sum, step) => sum + step.after - step.before, 0)
+	const unread = sinceLook(read?.at, at, every)
+
+	await record(
+		userId,
+		[
+			...people("friendAdded", changes.joined, placed?.joined ?? unread),
+			...people("friendRemoved", changes.left, placed?.left ?? unread),
+			...people("friendHidden", changes.hid, unread),
+			...people("friendShown", changes.shown, unread),
+			...people("friendShown", changes.unsureJoined, { field: "unsure", ...unread }),
+			...people("friendRemoved", changes.unsureLeft, { field: "unsure", ...unread }),
+		],
+		{
+			...(placed ? { steps: past } : {}),
+			names,
+			counts: countEvents(shownNow),
+			states: { ...listStates(userId, friendIds, nowRead(changes.hidden, shown)), ...countStates },
+		},
+	)
+}
+
+/** Someone else tracked can have lost or added them, which names them while the list still won't load. */
+const nameFromOthersNow = async (userId: UserId, total: number): Promise<void> => {
+	const [saved, read] = await Promise.all([getState(listKey(userId)), getState(readKey(userId))])
+
+	if (!saved || !read) {
+		return
+	}
+
+	const steps = await countStepsSince(userId, read)
+
+	if (!steps.length || steps.at(-1)?.after !== total) {
+		return
+	}
+
+	const db = await openDb()
+	const about = await db.transaction("events").store("events").index("other").getAll(userId)
+	const { joined, left } = friendsFromOthers(about, saved, read.at)
+	const placed = placeOnSteps(steps, joined.length, left.length)
+
+	if (!placed) {
+		return
+	}
+
+	const joinedIds = joined.map(toUserId)
+	const leftIds = left.map(toUserId)
+
+	await record(
+		userId,
+		[
+			...people("friendAdded", joinedIds, placed.joined),
+			...people("friendRemoved", leftIds, placed.left),
+		],
+		{
+			steps,
+			states: listStates(userId, [...saved.filter((id) => !leftIds.includes(id)), ...joinedIds], {
+				...read,
+				at: Date.now(),
+				count: total,
+			}),
+		},
+	)
 }
 
 // Each account now has its own. This key was shared by every account signed in before.
@@ -104,10 +331,10 @@ const requestsKey = (ownUserId: UserId) => `requests:${ownUserId}` as const
 const readRequests = async (ownUserId: UserId): Promise<Requests | undefined> =>
 	(await getState(requestsKey(ownUserId))) ?? (await getState(LEGACY_REQUESTS_KEY))
 
-const saveRequests = async (ownUserId: UserId, requests: Requests) => {
-	await setState(requestsKey(ownUserId), requests)
-	await deleteState(LEGACY_REQUESTS_KEY)
-}
+const requestsSaved = (ownUserId: UserId, requests: Requests): AlongWith => ({
+	states: stateOf(requestsKey(ownUserId), requests),
+	forget: [LEGACY_REQUESTS_KEY],
+})
 
 interface IncomingRequest {
 	senderId: UserId
@@ -141,22 +368,19 @@ const incomingRequests = async (): Promise<{ requests: IncomingRequest[]; whole:
 const logRequests = async (
 	userId: UserId,
 	entries: Array<{ kind: PeopleKind; otherId: UserId; at: number; field?: PeopleReason }>,
+	also: AlongWith,
 ) => {
-	if (!entries.length || (await isFull())) {
-		return
-	}
+	const logged = (await isFull()) ? [] : entries
+	const names = await userNames(logged.map((entry) => entry.otherId))
 
-	const names = await userNames(entries.map((entry) => entry.otherId))
-	const db = await openDb()
-	const tx = db.transaction("events", "readwrite")
+	const eventOf = (entry: (typeof entries)[number]): PeopleEvent => ({
+		userId,
+		exact: true,
+		...entry,
+		...namesFor(names, entry.otherId),
+	})
 
-	for (const entry of entries) {
-		const event: PeopleEvent = { userId, exact: true, ...entry, ...namesFor(names, entry.otherId) }
-		tx.store("events").add(event)
-	}
-
-	await tx.committed()
-	announceChange([userId])
+	await writeLog(logged.map(eventOf), also)
 }
 
 /** Fixes the newest request in the last day when it was logged the wrong way round. */
@@ -215,23 +439,20 @@ const compareRequestsNow = async (ownUserId: UserId) => {
 		state.pending[request.senderId] = "received"
 	}
 
-	await saveRequests(ownUserId, state)
-
 	for (const request of mistaken) {
 		await correctRequest(ownUserId, request.senderId, "requestReceived", request.sentAt)
 	}
 
 	// Those already waiting when this starts are not news.
-	if (!first) {
-		await logRequests(
-			ownUserId,
-			fresh.map((request) => ({
-				kind: "requestReceived",
-				otherId: request.senderId,
-				at: request.sentAt,
-			})),
-		)
-	}
+	await logRequests(
+		ownUserId,
+		(first ? [] : fresh).map((request) => ({
+			kind: "requestReceived",
+			otherId: request.senderId,
+			at: request.sentAt,
+		})),
+		requestsSaved(ownUserId, state),
+	)
 }
 
 // Roblox's events don't say who ended something, and blocking ends both kinds.
@@ -325,19 +546,21 @@ const onRequestNow = async (ownUserId: UserId, otherId: UserId, type: string) =>
 		const before = state.pending[otherId]
 
 		state.pending[otherId] = direction
-		await saveRequests(ownUserId, state)
 
 		const step = requestStep(before, direction)
 
-		if (step === "log") {
-			await logRequests(ownUserId, [{ kind, otherId, at }])
-		} else if (step === "correct") {
+		if (step === "correct") {
 			await correctRequest(ownUserId, otherId, kind, at)
 		}
+
+		await logRequests(
+			ownUserId,
+			step === "log" ? [{ kind, otherId, at }] : [],
+			requestsSaved(ownUserId, state),
+		)
 	} else {
 		const direction = state.pending[otherId]
 		delete state.pending[otherId]
-		await saveRequests(ownUserId, state)
 
 		const at = Date.now()
 		const declinedAll = direction === "received" && at - declinedAllAt < OWN_WINDOW
@@ -350,7 +573,11 @@ const onRequestNow = async (ownUserId: UserId, otherId: UserId, type: string) =>
 			(own === "you" && direction === "sent" ? "canceled" : own) ??
 			(direction === "sent" ? "them" : direction === "received" ? "ended" : null)
 
-		await logRequests(ownUserId, [{ kind: "requestDeclined", otherId, at, ...(field ? { field } : {}) }])
+		await logRequests(
+			ownUserId,
+			[{ kind: "requestDeclined", otherId, at, ...(field ? { field } : {}) }],
+			requestsSaved(ownUserId, state),
+		)
 	}
 }
 
@@ -379,6 +606,8 @@ const onFriendshipNow = async (ownUserId: UserId, notification: unknown): Promis
 
 	// Which way the pending request went says who accepted.
 	let field: PeopleReason | null = null
+	let states: Partial<ActivityState> = {}
+	const forget: StateKey[] = []
 
 	if (added) {
 		const state = await readRequests(ownUserId)
@@ -387,40 +616,109 @@ const onFriendshipNow = async (ownUserId: UserId, notification: unknown): Promis
 		if (state && direction) {
 			field = direction === "received" ? "you" : "them"
 			delete state.pending[otherId]
-			await saveRequests(ownUserId, state)
+			states = stateOf(requestsKey(ownUserId), state)
+			forget.push(LEGACY_REQUESTS_KEY)
 		}
 	}
 
 	// The saved list follows, so the next comparison does not log it again.
-	const saved = await getState(listKey(ownUserId))
+	const [saved, read] = await Promise.all([getState(listKey(ownUserId)), getState(readKey(ownUserId))])
 
 	if (saved) {
-		if (added === saved.includes(otherId)) {
+		// Someone listed as -1 is a friend the saved list doesn't have.
+		const wasHidden = !!read?.hidden.includes(otherId)
+
+		if (added === (saved.includes(otherId) || wasHidden)) {
+			await writeLog([], { states, forget })
 			return
 		}
 
-		await setState(listKey(ownUserId), withFriendChange(saved, otherId, added))
+		const nowRead: FriendsRead | undefined = read && {
+			...read,
+			live: (read.live ?? 0) + (added ? 1 : -1),
+			...(wasHidden
+				? {
+						blanks: Math.max(0, read.blanks - 1),
+						hidden: read.hidden.filter((id) => id !== otherId),
+					}
+				: {}),
+		}
+
+		states = { ...states, ...listStates(ownUserId, withFriendChange(saved, otherId, added), nowRead) }
 	} else {
 		// No saved list yet, so one is read now with this change already in it.
 		const ids = await friendIdsOf(ownUserId)
 
 		if (ids) {
-			await setState(listKey(ownUserId), withFriendChange(ids, otherId, added))
+			states = {
+				...states,
+				...listStates(ownUserId, withFriendChange(ids, otherId, added), undefined),
+			}
 		}
 	}
 
 	if (removed) {
 		field = await endedBy(otherId, "unfriend")
+		await alertLost(ownUserId, [otherId], field)
 	}
 
-	await log(ownUserId, added ? [otherId] : [], removed ? [otherId] : [], true, field)
+	await record(ownUserId, people(added ? "friendAdded" : "friendRemoved", [otherId], { field }), {
+		exact: true,
+		states,
+		forget,
+	})
 }
 
-export const compareFriendList = (userId: UserId, friendIds: UserId[]): Promise<number | null> =>
-	inOrder(() => compareNow(userId, friendIds))
+export const compareFriendList = (userId: UserId, check: FriendCheck): Promise<void> =>
+	inOrder(() => compareNow(userId, check))
+
+/** For a list that won't load. `total` is the friend count now. */
+export const nameFromOthers = (userId: UserId, total: number): Promise<void> =>
+	inOrder(() => nameFromOthersNow(userId, total))
 
 export const onFriendshipChanged = (ownUserId: UserId, notification: unknown): Promise<void> =>
 	inOrder(() => onFriendshipNow(ownUserId, notification))
+
+const NAMED_KINDS = ["friendAdded", "friendRemoved", "profileChanged"] as const
+
+/** Once, for lists hidden and shown again before this was worked out as it happened. */
+export const namePastFriends = (userIds: readonly UserId[]): Promise<void> =>
+	inOrder(async () => {
+		if (await getState("pastFriendsNamed")) {
+			return
+		}
+
+		for (const userId of userIds) {
+			const matches = pastMatches(await getEvents(userId, NAMED_KINDS))
+
+			if (!matches.length) {
+				continue
+			}
+
+			const db = await openDb()
+			const tx = db.transaction("events", "readwrite")
+			const events = tx.store("events")
+
+			const change = async (id: number, values: { named: true } | Placed) => {
+				const stored = await events.getStored(id)
+
+				if (isRecord(stored)) {
+					events.putStored({ ...stored, ...values })
+				}
+			}
+
+			const changed = matches.flatMap((match) =>
+				match.steps
+					.map((id) => change(id, { named: true }))
+					.concat(match.people.map(({ id, ...placed }) => change(id, placed))),
+			)
+
+			await Promise.all([...changed, tx.committed()])
+			announceChange([userId])
+		}
+
+		await setState("pastFriendsNamed", true)
+	})
 
 export const compareRequests = (ownUserId: UserId): Promise<void> =>
 	inOrder(() => compareRequestsNow(ownUserId))

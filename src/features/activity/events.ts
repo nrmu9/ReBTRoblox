@@ -11,6 +11,9 @@ import { toUserId, type UserId } from "@/api/ids"
 export const PEOPLE_KINDS = [
 	"friendAdded",
 	"friendRemoved",
+	/** Still friends, but Roblox lists them as "Unavailable" now, or no longer does. */
+	"friendHidden",
+	"friendShown",
 	"followerAdded",
 	"followerRemoved",
 	"followingAdded",
@@ -36,6 +39,7 @@ export type EventKind = (typeof EVENT_KINDS)[number]
 /**
  * Who started or ended it, or why someone left a list.
  * "them", "byYou" and "byThem" on an ended request were guessed from its direction.
+ * "unsure" is a friend who left or became "Unavailable", or the other way round.
  */
 export const PEOPLE_REASONS = [
 	"you",
@@ -48,6 +52,7 @@ export const PEOPLE_REASONS = [
 	"blockedByYou",
 	"banned",
 	"deleted",
+	"unsure",
 ] as const
 
 export type PeopleReason = (typeof PEOPLE_REASONS)[number]
@@ -130,7 +135,8 @@ export type ProfileChange =
 	| { field: "badge"; after: EarnedBadge }
 	| { field: "favoriteAdded"; after: Favorite }
 	| { field: "favoriteRemoved"; before: Favorite }
-	| { field: CountField; before: number; after: number }
+	/** `named` once the people behind it are in the log themselves. */
+	| { field: CountField; before: number; after: number; named?: true }
 
 /** A field this version doesn't know, or one whose values fit no member. Shown by its stored name. */
 export interface OtherChange {
@@ -151,6 +157,8 @@ interface EventBase {
 	at: number
 	/** Seen as it happened, rather than found by comparing lists later. */
 	exact?: boolean
+	/** The earliest it could have been, when that is long before or not known better. */
+	from?: number
 }
 
 export interface PeopleEvent extends EventBase {
@@ -162,6 +170,8 @@ export interface PeopleEvent extends EventBase {
 	/** Roblox no longer has the other account. */
 	gone?: true
 	field?: PeopleReason
+	/** Named only later, once their list or someone else's log told who it was. */
+	workedOut?: true
 }
 
 export type ProfileChangeEvent = EventBase & { kind: "profileChanged" } & StoredChange
@@ -203,9 +213,11 @@ export type CountChangeEvent = Extract<ProfileChangeEvent, { field: CountField }
 
 export const isCountField = (field: ProfileField): field is CountField => isOneOf(field, COUNT_FIELDS)
 
-export const isCountChange = (event: ProfileChangeEvent): event is CountChangeEvent =>
-	isCountField(event.field)
+export const isCountChange = (event: ActivityEvent): event is CountChangeEvent =>
+	event.kind === "profileChanged" && isCountField(event.field)
 
+/** A count change whose people are in the log themselves. */
+export const isNamedCount = (event: ActivityEvent): boolean => isCountChange(event) && event.named === true
 const isString = (value: unknown): value is string => typeof value === "string"
 
 const isTime = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value)
@@ -361,7 +373,12 @@ const readChange = (json: Record<string, unknown>): StoredChange => {
 		case "friends":
 		case "followers":
 		case "followings":
-			return { field, before: numberOf(before), after: numberOf(after) }
+			return {
+				field,
+				before: numberOf(before),
+				after: numberOf(after),
+				...(json["named"] === true ? { named: true } : {}),
+			}
 		default:
 			return otherChange(json)
 	}
@@ -383,6 +400,7 @@ const readPeople = (json: Record<string, unknown>, base: EventBase, kind: People
 				...(displayName !== undefined ? { displayName } : {}),
 				...(json["gone"] === true ? { gone: true } : {}),
 				...(isOneOf(field, PEOPLE_REASONS) ? { field } : {}),
+				...(json["workedOut"] === true ? { workedOut: true } : {}),
 			}
 		: null
 }
@@ -397,6 +415,8 @@ const readOfKind = (
 	switch (kind) {
 		case "friendAdded":
 		case "friendRemoved":
+		case "friendHidden":
+		case "friendShown":
 		case "followerAdded":
 		case "followerRemoved":
 		case "followingAdded":
@@ -441,6 +461,7 @@ export const readEvent = (json: unknown): ActivityEvent | null => {
 		userId,
 		at,
 		...(typeof exact === "boolean" ? { exact } : {}),
+		...(isTime(json["from"]) ? { from: json["from"] } : {}),
 	}
 
 	return readOfKind(json, base, kind)

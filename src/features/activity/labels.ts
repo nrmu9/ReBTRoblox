@@ -48,9 +48,13 @@ const peopleKindLabel = (kind: PeopleKind, field: PeopleReason | undefined, isOw
 						? "Blocked you"
 						: field === "blockedByYou"
 							? "You blocked them"
-							: isOwn
-								? "No longer friends"
-								: "Friend removed",
+							: field === "unsure"
+								? "Removed or unavailable"
+								: isOwn
+									? "No longer friends"
+									: "Friend removed",
+			friendHidden: "Unavailable in friend list",
+			friendShown: field === "unsure" ? "Now in friend list" : "Back in friend list",
 			followerAdded: isOwn ? "Followed you" : "Followed them",
 			followerRemoved: isOwn ? "Unfollowed you" : "Unfollowed them",
 			followingAdded: isOwn ? "You followed" : "They followed",
@@ -80,6 +84,8 @@ const BURST_LABELS: Partial<
 	],
 	friendAdded: ["# friend added", "# friends added"],
 	friendRemoved: ["# friend removed", "# friends removed"],
+	friendHidden: ["# friend unavailable", "# friends unavailable"],
+	friendShown: ["# friend back in the list", "# friends back in the list"],
 	requestReceived: ["# friend request received", "# friend requests received"],
 	requestSent: ["# friend request sent", "# friend requests sent"],
 	requestDeclined: ["# friend request ended", "# friend requests ended"],

@@ -21,6 +21,7 @@ import { addChange, changeOf, type ChangeKind, type Pending } from "@/features/a
 import {
 	EVENT_KINDS,
 	fieldOf,
+	isNamedCount,
 	isPeopleEvent,
 	readEvent,
 	type ActivityEvent,
@@ -417,6 +418,7 @@ export const getRecentEvents = async (before = Infinity, beforeId = Infinity, li
 			if (
 				event &&
 				event.kind !== "sample" &&
+				!isNamedCount(event) &&
 				!(event.at === before && event.id !== undefined && event.id >= beforeId)
 			) {
 				found.push(event)
@@ -517,6 +519,9 @@ const STORED_KEYS = [
 	"before",
 	"after",
 	"items",
+	"named",
+	"workedOut",
+	"from",
 ] as const
 
 /**
