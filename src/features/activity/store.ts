@@ -538,12 +538,20 @@ const cleanEvent = (json: unknown): { event: ActivityEvent; stored: Record<strin
 	return event && { event, stored }
 }
 
-const eventKey = (event: ActivityEvent) =>
+/** What a change is about, as one check can log several of a kind. */
+const subjectOf = (event: ActivityEvent): unknown => {
+	const values: unknown[] = ["after" in event && event.after, "before" in event && event.before]
+	const about = values.filter(isRecord).find((value) => value["id"] !== undefined)
+	return about ? [about["kind"] ?? null, about["id"]] : null
+}
+
+export const eventKey = (event: ActivityEvent): string =>
 	JSON.stringify([
 		event.at,
 		event.kind,
 		fieldOf(event) ?? null,
 		(isPeopleEvent(event) ? event.otherId : undefined) ?? null,
+		subjectOf(event),
 	])
 
 /** Read once per person per import, so a file in many pages reads no one twice. */

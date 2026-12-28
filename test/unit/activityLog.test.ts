@@ -2,6 +2,7 @@ import { test } from "node:test"
 import assert from "node:assert/strict"
 import { readEvent, type ActivityEvent } from "@/features/activity/events"
 import { placeOnSteps } from "@/features/activity/matching"
+import { eventKey } from "@/features/activity/store"
 import { sinceLook } from "@/features/activity/write"
 
 const HOUR = 3600e3
@@ -18,6 +19,17 @@ const event = (values: Record<string, unknown>): ActivityEvent => {
 
 const followers = (at: number, before: number, after: number, more = {}) =>
 	event({ at, field: "followers", before, after, ...more })
+
+test("changes of a kind found in one check are told apart in a backup", () => {
+	const joined = [1, 2].map((id) => event({ field: "groupJoined", after: { id, name: "Group" } }))
+	const lost = [1, 2].map((id) =>
+		event({ field: "favoriteRemoved", before: { kind: "game", id, name: "A" } }),
+	)
+	const item = event({ field: "favoriteRemoved", before: { kind: "item", id: 1, name: "A" } })
+
+	assert.equal(new Set([...joined, ...lost, item].map(eventKey)).size, 5)
+	assert.equal(eventKey(followers(5, 1, 2)), eventKey(followers(5, 1, 2)))
+})
 
 test("a change says how early it could have been only after a long gap", () => {
 	assert.deepEqual(sinceLook(0, 2 * HOUR), {})
