@@ -3,7 +3,9 @@ import assert from "node:assert/strict"
 import { endpointOf, loadEndpoints, type EndpointName, type ParamsOf } from "@/api"
 import { endpointRequest } from "@/api/endpoint"
 import { withQuery } from "@/api/request"
+import { readPage, withId } from "@/api/check"
 import {
+	answerKeys,
 	formatObtained,
 	inListOrder,
 	isItemSort,
@@ -62,6 +64,21 @@ test("Roblox's list requests are read, and others ignored", () => {
 	assert.equal(parseListUrl("https://inventory.roblox.com/v2/users/0/inventory/8"), null)
 	assert.equal(parseListUrl("https://badges.roblox.com/v1/users/5/badges/awarded-dates"), null)
 	assert.equal(parseListUrl("not a url"), null)
+})
+
+test("favorite bundles come under other names than every other list", () => {
+	const favorites = [{ id: 3, name: "Knight" }]
+	const json: unknown = { favorites, moreFavorites: true, nextCursor: "x" }
+
+	assert.deepEqual(readPage(json, withId("id"), answerKeys("favoriteBundles")), {
+		items: favorites,
+		next: "x",
+	})
+	assert.deepEqual(endpointOf("catalog.favoriteBundles").parse(json as never), {
+		items: favorites,
+		next: "x",
+	})
+	assert.deepEqual(answerKeys("bundles"), { items: "data", next: "nextPageCursor" })
 })
 
 test("each list and type has its own key, whatever the cursor", () => {

@@ -14,6 +14,7 @@ import {
 	ITEM_SORTS,
 	SORT_LABELS,
 	SORT_SETTINGS,
+	answerKeys,
 	formatObtained,
 	isItemSort,
 	listKey,
@@ -42,7 +43,8 @@ interface WholeList {
 const wholeLists = new Map<string, Promise<WholeList | null>>()
 
 // Roblox's page gets these items back, so they stay as Roblox sent them.
-const whole = (key: string) => (json: unknown) => readPage(json, withId(key))
+const whole = (key: string, keys?: ReturnType<typeof answerKeys>) => (json: unknown) =>
+	readPage(json, withId(key), keys)
 const byId = whole("id")
 
 const pageOf = (list: ItemList, cursor: string): Promise<Page<unknown>> | null => {
@@ -76,7 +78,11 @@ const pageOf = (list: ItemList, cursor: string): Promise<Page<unknown>> | null =
 				: null
 		case "favoriteBundles":
 			return typeId
-				? callApiWith("catalog.favoriteBundles", { userId, bundleType: typeId, limit, cursor }, byId)
+				? callApiWith(
+						"catalog.favoriteBundles",
+						{ userId, bundleType: typeId, limit, cursor },
+						whole("id", answerKeys(list.kind)),
+					)
 				: null
 		case "favoriteGames":
 			return callApiWith("games.favorites", { userId, limit, sortOrder: "Desc", cursor }, byId)

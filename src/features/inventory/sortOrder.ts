@@ -89,6 +89,12 @@ export const parseListUrl = (href: string, base?: string): ItemList | null => {
 	return null
 }
 
+/** Where each list's answer holds its items and the next cursor. */
+export const answerKeys = (kind: ListKind): { items: string; next: string } =>
+	kind === "favoriteBundles"
+		? { items: "favorites", next: "nextCursor" }
+		: { items: "data", next: "nextPageCursor" }
+
 export const listKey = (list: ItemList): string => `${list.kind}:${list.userId}:${list.typeId ?? ""}`
 
 // Favorites refuse sortOrder=Asc, so their oldest first needs the whole list.

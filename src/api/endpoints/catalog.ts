@@ -149,11 +149,12 @@ export const catalog = {
 		parse: (json) => readPage(json, readCatalogItem),
 	}),
 
+	/** Only the signed in user's own. Anyone else's answer 403. */
 	favoriteBundles: defineEndpoint({
 		url: (p: { userId: UserId; bundleType: number; limit: number; cursor?: string }) =>
 			`${CATALOG}/v1/favorites/users/${p.userId}/favorites/${p.bundleType}/bundles`,
 		query: (p) => ({ limit: p.limit, cursor: p.cursor ?? "" }),
-		parse: (json) => readPage(json, readBundleEntry),
+		parse: (json) => readPage(json, readBundleEntry, { items: "favorites", next: "nextCursor" }),
 	}),
 
 	/** Creator Store favorites. */

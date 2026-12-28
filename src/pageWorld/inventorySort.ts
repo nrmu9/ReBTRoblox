@@ -7,6 +7,7 @@ import { settingValue } from "@/pageWorld/state"
 import { fields, isElement, str } from "@/pageWorld/types"
 import {
 	SORT_SETTINGS,
+	answerKeys,
 	inListOrder,
 	isItemSort,
 	itemKey,
@@ -101,7 +102,8 @@ const onListRequest = (request: PageRequest) => {
 
 	request.onResponse.push((json) => {
 		const answer = fields(json)
-		const data = answer?.["data"]
+		const keys = answerKeys(list.kind)
+		const data = answer?.[keys.items]
 
 		if (!Array.isArray(data)) {
 			answerChanged(request, "inventorySort", "item list")
@@ -109,14 +111,14 @@ const onListRequest = (request: PageRequest) => {
 			let items = data
 
 			if (whole) {
-				items = answer["data"] = sortWholeList(whole.items, sort)
-				answer["nextPageCursor"] = whole.next || null
-			} else if (shown && !answer["nextPageCursor"]) {
+				items = answer[keys.items] = sortWholeList(whole.items, sort)
+				answer[keys.next] = whole.next || null
+			} else if (shown && !answer[keys.next]) {
 				// One page holds them all, so there's nothing more to load.
 				shown.whole = true
 
 				if (needsWholeList(sort, list.kind)) {
-					items = answer["data"] = sortWholeList(data, sort)
+					items = answer[keys.items] = sortWholeList(data, sort)
 				}
 			}
 
