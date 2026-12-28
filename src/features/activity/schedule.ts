@@ -158,7 +158,7 @@ const REQUESTS: Record<CheckKind, number> = {
 	friends: 2,
 	profile: 3,
 	badges: 1.5,
-	favorites: 15,
+	favorites: 17,
 	follows: 6,
 }
 const GAME_REQUESTS = 2

@@ -29,6 +29,10 @@ export interface FavoritesSnapshot {
 	cut?: string[]
 	/** Lists that last came back empty while the entries from before are kept. */
 	empty?: string[]
+	/** When each list was last read, as the item types take turns. */
+	readAt?: Record<string, number>
+	/** The item type the next check starts from. */
+	next?: number
 }
 
 export interface FollowsSnapshot {
@@ -304,6 +308,8 @@ const readFavorites: Reader<FavoritesSnapshot> = (value) => {
 	const items = recordOf(recordOf(readFavorite))(value["items"])
 	const cut = list(str)(value["cut"])
 	const empty = list(str)(value["empty"])
+	const readAt = recordOf(num)(value["readAt"])
+	const next = count(value["next"])
 
 	return games && items
 		? {
@@ -311,6 +317,8 @@ const readFavorites: Reader<FavoritesSnapshot> = (value) => {
 				items,
 				...(cut ? { cut } : {}),
 				...(empty ? { empty } : {}),
+				...(readAt ? { readAt } : {}),
+				...(next !== null ? { next } : {}),
 			}
 		: null
 }

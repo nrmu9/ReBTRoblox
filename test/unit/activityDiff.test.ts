@@ -13,6 +13,7 @@ import {
 	newAtTop,
 	profileChanges,
 	readableList,
+	takeTurn,
 	unwatchedSnapshot,
 	wearingDiff,
 	type ProfileSnapshot,
@@ -178,6 +179,17 @@ test("older favorites sliding into a cut off list are not new", () => {
 	assert.deepEqual(addedTo(was, ["3", "2"], true), [], "nothing known in sight")
 	assert.deepEqual(addedTo([7, 5], [7, 6, 5], true), [6], "a game made earlier but opened now")
 	assert.deepEqual(addedTo([], [2, 1], false), [2, 1])
+})
+
+test("types take turns until each was read, then start over", () => {
+	const all = ["a", "b", "c", "d", "e"]
+	const first = takeTurn(all, 0, 2)
+	const second = takeTurn(all, first.next, 2)
+	const third = takeTurn(all, second.next, 2)
+
+	assert.deepEqual([first.turn, second.turn, third.turn].flat(), all)
+	assert.equal(third.next, 0)
+	assert.deepEqual(takeTurn(all, 9, 2).turn, ["a", "b"], "after the list got shorter")
 })
 
 test("snapshots of people no longer watched are found, others kept", () => {

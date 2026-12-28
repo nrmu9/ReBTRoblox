@@ -44,6 +44,7 @@ import {
 	countNotShown,
 	earnedSince,
 	favoriteDiff,
+	takeTurn,
 	listDiff,
 	newAtTop,
 	readableList,
@@ -325,8 +326,20 @@ const checkBadges = async (userId: UserId) => {
 	return true
 }
 
-// Catalog types the profile's favorites list offers. Places are read as games instead.
-const FAVORITE_TYPES = [8, 24, 3, 13, 18, 19, 17, 40, 10, 12, 38, 11, 2].map(String)
+// Catalog types the favorites page offers. Places are read as games instead.
+const FAVORITE_TYPES = [
+	// Classic clothing, heads, faces and gear, then what creators make.
+	2, 11, 12, 17, 18, 19, 3, 10, 13, 24, 38, 40, 62,
+	// Accessories and hair.
+	8, 41, 42, 43, 44, 45, 46, 47,
+	// Layered clothing and shoes.
+	64, 65, 66, 67, 68, 69, 70, 71, 72,
+	// Emotes, avatar animations, makeup and backgrounds.
+	61, 48, 50, 51, 52, 53, 54, 55, 76, 77, 88, 89, 90, 92,
+].map(String)
+/** Asking for every type at once gets turned away, so each check reads some. */
+const TYPES_PER_CHECK = 15
+const TYPE_ROUNDS = Math.ceil(FAVORITE_TYPES.length / TYPES_PER_CHECK)
 const FAVORITE_GAME_PAGES = 5
 const FAVORITE_ITEM_PAGES = 3
 
@@ -336,10 +349,11 @@ const favoriteGame = ({ name, rootPlace }: ListedGame): FavoriteEntry =>
 type Favorites = Record<string, FavoriteEntry>
 
 /** A list that fails to load keeps what was seen, so it never reads as all unfavorited. */
-const checkFavorites: Check = async (userId, since) => {
+const checkFavorites: Check = async (userId, since, every) => {
 	const before = await getState(`favorites:${userId}`)
 	const cut = new Set<string>()
 	const empty = new Set<string>()
+	const readAt = { ...before?.readAt }
 	const now = Date.now()
 	const events: ActivityEvent[] = []
 
@@ -367,7 +381,10 @@ const checkFavorites: Check = async (userId, since) => {
 			}
 		}
 
-		events.push(...changeEvents(userId, now, changes, since))
+		const looked = before?.readAt?.[key]
+		const unread =
+			kind === "game" || looked === undefined ? since : sinceLook(looked, now, every * TYPE_ROUNDS)
+		events.push(...changeEvents(userId, now, changes, unread))
 	}
 
 	/** The list to save. `was` is missing when there is nothing to compare with yet. */
@@ -393,6 +410,7 @@ const checkFavorites: Check = async (userId, since) => {
 		}
 
 		const shown = Object.fromEntries(read)
+		readAt[key] = now
 
 		if (was) {
 			compare(
@@ -427,12 +445,16 @@ const checkFavorites: Check = async (userId, since) => {
 		items: {},
 	}
 
+	const { turn, next } = takeTurn(FAVORITE_TYPES, before?.next ?? 0, TYPES_PER_CHECK)
+
 	for (const type of FAVORITE_TYPES) {
-		const items = await pages(
-			api.catalog.favorites,
-			{ userId, assetType: Number(type), limit: 100 },
-			{ maxPages: FAVORITE_ITEM_PAGES, onCut: () => cut.add(type) },
-		)
+		const items = turn.includes(type)
+			? await pages(
+					api.catalog.favorites,
+					{ userId, assetType: Number(type), limit: 100 },
+					{ maxPages: FAVORITE_ITEM_PAGES, onCut: () => cut.add(type) },
+				)
+			: null
 		const list = settle(
 			type,
 			before?.items[type],
@@ -445,7 +467,7 @@ const checkFavorites: Check = async (userId, since) => {
 	}
 
 	await writeLog(events, {
-		states: stateOf(`favorites:${userId}`, { ...after, cut: [...cut], empty: [...empty] }),
+		states: stateOf(`favorites:${userId}`, { ...after, cut: [...cut], empty: [...empty], readAt, next }),
 	})
 	return games !== null
 }

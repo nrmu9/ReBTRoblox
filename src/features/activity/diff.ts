@@ -61,6 +61,13 @@ export const addedTo = <K>(was: Iterable<K>, now: readonly K[], wasCut: boolean)
 	return now.slice(0, Math.max(0, end)).filter((id) => !known.has(id))
 }
 
+/** The next `size` of a list that is gone through over several checks, and where the one after starts. */
+export const takeTurn = <T>(all: readonly T[], start: number, size: number): { turn: T[]; next: number } => {
+	const from = start < all.length ? start : 0
+	const next = from + size
+	return { turn: all.slice(from, next), next: next < all.length ? next : 0 }
+}
+
 /** What fell out of a list that is cut off isn't known to be removed. */
 export const favoriteDiff = (was: string[], now: string[], { wasCut = false, nowCut = false } = {}) => {
 	const nowSet = new Set(now)
